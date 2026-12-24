@@ -1,10 +1,9 @@
 {
   "faction": {
-    "presence": [{"map": "innenstadt", "groups": 2}, {"map": "hafenviertel", "groups": 3}, {"map": "aussenbezirk", "groups": 3}, {"map": "dietiefe", "groups": 2}, {"map": "industriebezirk", "groups": 1}],
+    "presence": [{"map": "dietiefe", "groups": 4}, {"map": "aussenbezirk", "groups": 2}, {"map": "innenstadt", "groups": 2}, {"map": "hafenviertel", "groups": 1}, {"map": "industriebezirk", "groups": 1}],
     "id": "rustjack",
     "name": "Rostbuben-Pluenderer",
     "motto": "Was nicht festgeschraubt ist, gehoert uns.",
-    "levels": [1, 10],
     "colour": [0.80, 0.44, 0.20],
     "hideout": "junk_pile"
   },
@@ -53,7 +52,6 @@
     {
       "id": "junk_snatcher",
       "name": "Schrottdieb",
-      "level": 2,
       "rank": "common",
       "archetype": "melee",
       "model": "models/enemies/rustjack/junk_snatcher.glb",
@@ -65,7 +63,7 @@
       "patrol": {"kind": "wander", "radius": 7, "pause": [1.5, 4.0]},
       "preferred": [1.0, 1.7],
       "partyHealth": 0.15,
-      "xp": 22,
+      "xp": 30,
       "loot": "schrottdieb",
       "posture": {"spine": 0.34, "neck": -0.30, "crouch": 0.10, "arms": 0.35, "elbows": 0.55},
       "attack": {"id": "krallenhieb", "name": "Krallenhieb", "kind": "strike", "anim": "claw_swipe",
@@ -80,7 +78,6 @@
     {
       "id": "lookout",
       "name": "Spaeher",
-      "level": 5,
       "rank": "specialist",
       "archetype": "ranged",
       "model": "models/enemies/rustjack/lookout.glb",
@@ -92,7 +89,7 @@
       "patrol": {"kind": "route", "pause": [2.0, 4.0], "route": [[-9, -4], [6, -9], [10, 5], [-5, 9]]},
       "preferred": [9.0, 14.0],
       "partyHealth": 0.2,
-      "xp": 48,
+      "xp": 65,
       "loot": "spaeher",
       "light": {"colour": [0.25, 0.62, 1.0], "strength": 2.2, "bone": "hand_l"},
       "posture": {"spine": 0.05, "carryLeft": 1.0},
@@ -110,7 +107,6 @@
     {
       "id": "boiler_bruiser",
       "name": "Kesselbrecher",
-      "level": 8,
       "rank": "elite",
       "archetype": "melee",
       "model": "models/enemies/rustjack/boiler_bruiser.glb",
@@ -122,7 +118,7 @@
       "patrol": {"kind": "wander", "radius": 5, "pause": [3.0, 6.0]},
       "preferred": [1.4, 2.4],
       "partyHealth": 0.45,
-      "xp": 190,
+      "xp": 260,
       "loot": "kesselbrecher",
       "light": {"colour": [1.0, 0.45, 0.12], "strength": 1.6, "bone": "shoulder_r"},
       "posture": {"spine": 0.12, "neck": -0.08, "arms": 0.12, "spread": 0.22, "elbows": 0.35},
@@ -142,7 +138,6 @@
     {
       "id": "scrap_baron",
       "name": "Schrottbaron",
-      "level": 10,
       "rank": "boss",
       "archetype": "melee",
       "model": "models/enemies/rustjack/scrap_baron.glb",
@@ -154,7 +149,7 @@
       "patrol": {"kind": "guard"},
       "preferred": [1.8, 3.0],
       "partyHealth": 0.6,
-      "xp": 900,
+      "xp": 1200,
       "loot": "schrottbaron",
       "light": {"colour": [1.0, 0.50, 0.15], "strength": 3.0, "bone": "chest"},
       "posture": {"spine": 0.06, "spread": 0.16, "elbows": 0.25},
@@ -182,26 +177,26 @@
 
   "groups": [
     {"id": "schrottsammler", "name": "Schrottsammler", "distance": [45, 5000], "ambush": 0.35, "limit": 3, "respawn": 20,
-     "maps": [{"map": "innenstadt", "weight": 3}, {"map": "hafenviertel", "weight": 3}, {"map": "aussenbezirk", "weight": 3}, {"map": "dietiefe", "weight": 2}, {"map": "industriebezirk", "weight": 1}],
+     "maps": [{"map": "dietiefe", "weight": 3}, {"map": "aussenbezirk", "weight": 3}, {"map": "innenstadt", "weight": 3}, {"map": "hafenviertel", "weight": 3}, {"map": "industriebezirk", "weight": 3}],
      "members": [{"enemy": "junk_snatcher", "count": [2, 4]}]},
     {"id": "signaltrupp", "name": "Signaltrupp", "distance": [120, 5000], "ambush": 0.15, "limit": 2, "respawn": 45,
-     "maps": [{"map": "innenstadt", "weight": 2}, {"map": "hafenviertel", "weight": 3}, {"map": "aussenbezirk", "weight": 3}, {"map": "dietiefe", "weight": 3}, {"map": "industriebezirk", "weight": 1}],
+     "maps": [{"map": "dietiefe", "weight": 3}, {"map": "aussenbezirk", "weight": 2}, {"map": "innenstadt", "weight": 2}, {"map": "hafenviertel", "weight": 2}, {"map": "industriebezirk", "weight": 2}],
      "members": [{"enemy": "lookout", "count": [1, 2]}, {"enemy": "junk_snatcher", "count": [1, 3]}]},
     {"id": "kesseltrupp", "name": "Kesseltrupp", "distance": [220, 5000], "limit": 1, "respawn": 150,
-     "maps": [{"map": "hafenviertel", "weight": 1.5}, {"map": "aussenbezirk", "weight": 1.5}, {"map": "dietiefe", "weight": 2}],
+     "maps": [{"map": "dietiefe", "weight": 1.2}, {"map": "aussenbezirk", "weight": 0.6}, {"map": "innenstadt", "weight": 0.6}, {"map": "hafenviertel", "weight": 0.6}, {"map": "industriebezirk", "weight": 0.6}],
      "members": [{"enemy": "boiler_bruiser", "count": [1, 1]}, {"enemy": "lookout", "count": [0, 1]}, {"enemy": "junk_snatcher", "count": [1, 3]}]},
     {"id": "gefolge_des_barons", "name": "Gefolge des Schrottbarons", "distance": [320, 5000], "limit": 1, "respawn": 420,
-     "maps": [{"map": "hafenviertel", "weight": 0.5}, {"map": "aussenbezirk", "weight": 0.5}, {"map": "dietiefe", "weight": 0.7}],
+     "maps": [{"map": "dietiefe", "weight": 0.5}],
      "members": [{"enemy": "scrap_baron", "count": [1, 1]}, {"enemy": "lookout", "count": [1, 2]}, {"enemy": "junk_snatcher", "count": [1, 2]}]}
   ],
   "quests": [
     {"id": "langfinger", "name": "Langfinger unterwegs", "text": "Rostbuben ziehen pluendernd durch die Strassen. Vertreibe die Schrottdiebe.",
-     "kill": "junk_snatcher", "count": 6, "xp": 120, "coins": 25},
+     "kill": "junk_snatcher", "count": 6, "xp": 300, "coins": 30},
     {"id": "blinde_signale", "name": "Blinde Signale", "text": "Nimm den Spaehern ihre Signalkristalle ab.",
-     "collect": "signalkristall", "count": 2, "after": "langfinger", "xp": 180, "coins": 40},
+     "collect": "signalkristall", "count": 2, "after": "langfinger", "xp": 450, "coins": 50},
     {"id": "druck_ablassen", "name": "Druck ablassen", "text": "Ein Kesselbrecher stampft mit seinem Trupp durch den Aussenbezirk. Bringe ihn zu Fall.",
-     "map": "aussenbezirk", "kill": "boiler_bruiser", "count": 1, "after": "blinde_signale", "xp": 260, "coins": 60},
+     "map": "dietiefe", "kill": "boiler_bruiser", "count": 1, "after": "blinde_signale", "xp": 700, "coins": 80},
     {"id": "schrottbaron", "name": "Der Schrottbaron", "text": "Stuerze den Anfuehrer der Rostbuben. Er zieht mit seinem Gefolge weit draussen umher.",
-     "map": "aussenbezirk", "kill": "scrap_baron", "count": 1, "after": "druck_ablassen", "xp": 600, "coins": 200, "power": 0.05}
+     "map": "dietiefe", "kill": "scrap_baron", "count": 1, "after": "druck_ablassen", "xp": 1500, "coins": 250, "power": 0.05}
   ]
 }

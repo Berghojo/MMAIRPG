@@ -10,155 +10,12 @@
       "xp": 260,
       "coins": 45,
       "sites": [
-        {
-          "at": [
-            -44,
-            80
-          ],
-          "entries": [
-            [
-              24,
-              14
-            ],
-            [
-              -28,
-              16
-            ],
-            [
-              20,
-              -18
-            ]
-          ],
-          "objectives": [
-            [
-              -16,
-              -6
-            ],
-            [
-              -4,
-              -6
-            ],
-            [
-              -14,
-              10
-            ]
-          ]
-        },
-        {
-          "at": [
-            -28,
-            395
-          ],
-          "entries": [
-            [
-              24,
-              -16
-            ],
-            [
-              -30,
-              14
-            ],
-            [
-              6,
-              28
-            ]
-          ],
-          "objectives": [
-            [
-              22,
-              14
-            ],
-            [
-              -9,
-              -11
-            ],
-            [
-              -18,
-              -4
-            ]
-          ]
-        },
-        {
-          "at": [
-            420,
-            -84
-          ],
-          "entries": [
-            [
-              -26,
-              14
-            ],
-            [
-              24,
-              -20
-            ],
-            [
-              0,
-              28
-            ]
-          ],
-          "objectives": [
-            [
-              12,
-              16
-            ],
-            [
-              19,
-              8
-            ],
-            [
-              -8,
-              -18
-            ]
-          ]
-        }
+        {"at": [-44, 80], "entries": [[24, 14], [-28, 16], [20, -18]], "objectives": [[-16, -6], [-4, -6], [-14, 10]]},
+        {"at": [-28, 395], "entries": [[24, -16], [-30, 14], [6, 28]], "objectives": [[22, 14], [-9, -11], [-18, -4]]},
+        {"at": [420, -84], "entries": [[-26, 14], [24, -20], [0, 28]], "objectives": [[12, 16], [19, 8], [-8, -18]]}
       ],
       "stages": [
-        {
-          "id": "halten",
-          "text": "Schuetze die Marktstaende",
-          "goal": "defend",
-          "time": 240,
-          "waves": [
-            {
-              "delay": 0,
-              "enemies": [
-                {
-                  "enemy": "junk_snatcher",
-                  "count": 3,
-                  "perExtraMember": 0.5
-                }
-              ]
-            },
-            {
-              "delay": 35,
-              "enemies": [
-                {
-                  "enemy": "junk_snatcher",
-                  "count": 2,
-                  "perExtraMember": 0.5
-                },
-                {
-                  "enemy": "lookout",
-                  "count": 1
-                }
-              ]
-            },
-            {
-              "delay": 80,
-              "enemies": [
-                {
-                  "enemy": "boiler_bruiser",
-                  "count": 1
-                },
-                {
-                  "enemy": "junk_snatcher",
-                  "count": 2
-                }
-              ]
-            }
-          ]
-        }
+        {"id": "halten", "text": "Schuetze die Marktstaende", "goal": "defend", "time": 240, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}, {"delay": 80, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -171,142 +28,12 @@
       "xp": 220,
       "coins": 40,
       "sites": [
-        {
-          "at": [
-            16,
-            232
-          ],
-          "entries": [
-            [
-              22,
-              8
-            ],
-            [
-              -22,
-              -6
-            ],
-            [
-              4,
-              -26
-            ]
-          ],
-          "objectives": [
-            [
-              -9,
-              7
-            ],
-            [
-              12,
-              6
-            ],
-            [
-              0,
-              -12
-            ]
-          ]
-        },
-        {
-          "at": [
-            -92,
-            272
-          ],
-          "entries": [
-            [
-              24,
-              -10
-            ],
-            [
-              -20,
-              -14
-            ],
-            [
-              6,
-              22
-            ]
-          ],
-          "objectives": [
-            [
-              -12,
-              4
-            ],
-            [
-              10,
-              8
-            ],
-            [
-              2,
-              -14
-            ]
-          ]
-        },
-        {
-          "at": [
-            20,
-            -505
-          ],
-          "entries": [
-            [
-              26,
-              6
-            ],
-            [
-              -26,
-              10
-            ],
-            [
-              2,
-              26
-            ]
-          ],
-          "objectives": [
-            [
-              -12,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              0,
-              14
-            ]
-          ]
-        }
+        {"at": [16, 232], "entries": [[22, 8], [-22, -6], [4, -26]], "objectives": [[-9, 7], [12, 6], [0, -12]]},
+        {"at": [-92, 272], "entries": [[24, -10], [-20, -14], [6, 22]], "objectives": [[-12, 4], [10, 8], [2, -14]]},
+        {"at": [20, -505], "entries": [[26, 6], [-26, 10], [2, 26]], "objectives": [[-12, 0], [12, 0], [0, 14]]}
       ],
       "stages": [
-        {
-          "id": "ventile",
-          "text": "Schliesse die drei Ventile",
-          "goal": "valves",
-          "time": 150,
-          "waves": [
-            {
-              "delay": 8,
-              "enemies": [
-                {
-                  "enemy": "junk_snatcher",
-                  "count": 2,
-                  "perExtraMember": 0.5
-                }
-              ]
-            },
-            {
-              "delay": 45,
-              "enemies": [
-                {
-                  "enemy": "junk_snatcher",
-                  "count": 2,
-                  "perExtraMember": 0.5
-                },
-                {
-                  "enemy": "lookout",
-                  "count": 1
-                }
-              ]
-            }
-          ]
-        }
+        {"id": "ventile", "text": "Schliesse die drei Ventile", "goal": "valves", "time": 150, "waves": [{"delay": 8, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
@@ -318,86 +45,11 @@
       "xp": 180,
       "coins": 35,
       "sites": [
-        {
-          "at": [
-            -44,
-            80
-          ],
-          "entries": [
-            [
-              -16,
-              -6
-            ]
-          ],
-          "objectives": [
-            [
-              14,
-              -4
-            ],
-            [
-              10,
-              14
-            ],
-            [
-              -14,
-              12
-            ],
-            [
-              -16,
-              -6
-            ]
-          ]
-        },
-        {
-          "at": [
-            -28,
-            395
-          ],
-          "entries": [
-            [
-              -18,
-              -4
-            ]
-          ],
-          "objectives": [
-            [
-              20,
-              12
-            ],
-            [
-              2,
-              22
-            ],
-            [
-              -16,
-              4
-            ],
-            [
-              -9,
-              -11
-            ]
-          ]
-        }
+        {"at": [-44, 80], "entries": [[-16, -6]], "objectives": [[14, -4], [10, 14], [-14, 12], [-16, -6]]},
+        {"at": [-28, 395], "entries": [[-18, -4]], "objectives": [[20, 12], [2, 22], [-16, 4], [-9, -11]]}
       ],
       "stages": [
-        {
-          "id": "jagd",
-          "text": "Fang den Suppendieb",
-          "goal": "chase",
-          "time": 75,
-          "alias": "Suppendieb",
-          "waves": [
-            {
-              "delay": 0,
-              "enemies": [
-                {
-                  "enemy": "lookout",
-                  "count": 1
-                }
-              ]
-            }
-          ]
-        }
+        {"id": "jagd", "text": "Fang den Suppendieb", "goal": "chase", "time": 75, "alias": "Suppendieb", "waves": [{"delay": 0, "enemies": [{"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
@@ -410,91 +62,11 @@
       "coins": 35,
       "prop": "prop_cargo_handcart",
       "sites": [
-        {
-          "at": [
-            -44,
-            80
-          ],
-          "entries": [
-            [
-              24,
-              14
-            ],
-            [
-              -28,
-              16
-            ],
-            [
-              20,
-              -18
-            ]
-          ],
-          "objectives": [
-            [
-              -12,
-              -6
-            ],
-            [
-              0,
-              -6
-            ],
-            [
-              -10,
-              10
-            ],
-            [
-              12,
-              4
-            ]
-          ]
-        },
-        {
-          "at": [
-            420,
-            -84
-          ],
-          "entries": [
-            [
-              24,
-              14
-            ],
-            [
-              -28,
-              16
-            ],
-            [
-              20,
-              -18
-            ]
-          ],
-          "objectives": [
-            [
-              12,
-              16
-            ],
-            [
-              19,
-              8
-            ],
-            [
-              -8,
-              -18
-            ],
-            [
-              0,
-              4
-            ]
-          ]
-        }
+        {"at": [-44, 80], "entries": [[24, 14], [-28, 16], [20, -18]], "objectives": [[-12, -6], [0, -6], [-10, 10], [12, 4]]},
+        {"at": [420, -84], "entries": [[24, 14], [-28, 16], [20, -18]], "objectives": [[12, 16], [19, 8], [-8, -18], [0, 4]]}
       ],
       "stages": [
-        {
-          "id": "fangen",
-          "text": "Fang die ausgebuexten Karren",
-          "goal": "collect",
-          "time": 100,
-          "flee": 3.5
-        }
+        {"id": "fangen", "text": "Fang die ausgebuexten Karren", "goal": "collect", "time": 100, "flee": 3.5}
       ]
     },
     {
@@ -507,86 +79,12 @@
       "coins": 30,
       "prop": "prop_steam_boiler_unit",
       "sites": [
-        {
-          "at": [
-            16,
-            232
-          ],
-          "entries": [
-            [
-              24,
-              14
-            ],
-            [
-              -28,
-              16
-            ],
-            [
-              20,
-              -18
-            ]
-          ]
-        },
-        {
-          "at": [
-            -92,
-            272
-          ],
-          "entries": [
-            [
-              24,
-              -10
-            ],
-            [
-              -20,
-              -14
-            ],
-            [
-              6,
-              22
-            ]
-          ]
-        },
-        {
-          "at": [
-            20,
-            -505
-          ],
-          "entries": [
-            [
-              26,
-              6
-            ],
-            [
-              -26,
-              10
-            ],
-            [
-              2,
-              26
-            ]
-          ]
-        }
+        {"at": [16, 232], "entries": [[24, 14], [-28, 16], [20, -18]]},
+        {"at": [-92, 272], "entries": [[24, -10], [-20, -14], [6, 22]]},
+        {"at": [20, -505], "entries": [[26, 6], [-26, 10], [2, 26]]}
       ],
       "stages": [
-        {
-          "id": "huepfen",
-          "text": "Huepf ihn wieder auf",
-          "goal": "jump",
-          "time": 90,
-          "amount": 15,
-          "waves": [
-            {
-              "delay": 12,
-              "enemies": [
-                {
-                  "enemy": "junk_snatcher",
-                  "count": 2
-                }
-              ]
-            }
-          ]
-        }
+        {"id": "huepfen", "text": "Huepf ihn wieder auf", "goal": "jump", "time": 90, "amount": 15, "waves": [{"delay": 12, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -599,75 +97,83 @@
       "coins": 40,
       "prop": "prop_noodle_stall",
       "sites": [
-        {
-          "at": [
-            -28,
-            395
-          ],
-          "entries": [
-            [
-              24,
-              14
-            ],
-            [
-              -28,
-              16
-            ],
-            [
-              20,
-              -18
-            ]
-          ]
-        },
-        {
-          "at": [
-            420,
-            -84
-          ],
-          "entries": [
-            [
-              24,
-              14
-            ],
-            [
-              -28,
-              16
-            ],
-            [
-              20,
-              -18
-            ]
-          ]
-        }
+        {"at": [-28, 395], "entries": [[24, 14], [-28, 16], [20, -18]]},
+        {"at": [420, -84], "entries": [[24, 14], [-28, 16], [20, -18]]}
       ],
       "stages": [
-        {
-          "id": "ruehren",
-          "text": "Halte die Pluenderer von der Suppe fern",
-          "goal": "hold",
-          "time": 150,
-          "amount": 45,
-          "waves": [
-            {
-              "delay": 5,
-              "enemies": [
-                {
-                  "enemy": "junk_snatcher",
-                  "count": 2
-                }
-              ]
-            },
-            {
-              "delay": 30,
-              "enemies": [
-                {
-                  "enemy": "junk_snatcher",
-                  "count": 3
-                }
-              ]
-            }
-          ]
-        }
+        {"id": "ruehren", "text": "Halte die Pluenderer von der Suppe fern", "goal": "hold", "time": 150, "amount": 45, "waves": [{"delay": 5, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}, {"delay": 30, "enemies": [{"enemy": "junk_snatcher", "count": 3}]}]}
+      ]
+    },
+    {
+      "id": "maskenball",
+      "name": "Masken im Senat",
+      "map": "innenstadt",
+      "announce": "Unter den Gaesten tragen einige ihre Masken zu lange!",
+      "patience": 240,
+      "xp": 400,
+      "coins": 70,
+      "sites": [
+        {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]]},
+        {"at": [-40, 98], "entries": [[22, 13], [-22, -13], [13, -22]]},
+        {"at": [-150, 235], "entries": [[22, 13], [-6, 24]]}
+      ],
+      "stages": [
+        {"id": "gaeste", "text": "Entlarve die Akolythen", "goal": "hunt", "time": 240, "alias": "Maskierter Gast", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "shadow_knight", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "staatskutsche",
+      "name": "Die Staatskutsche",
+      "map": "innenstadt",
+      "announce": "Ein Anschlag auf die Staatskutsche! Bringt sie in Sicherheit!",
+      "prop": "prop_royal_carriage",
+      "patience": 240,
+      "integrity": 160,
+      "xp": 450,
+      "coins": 80,
+      "sites": [
+        {"at": [-20, 400], "entries": [[25, 0], [6, 24], [-12, -22]], "path": [[0, 0], [48, 6], [82, 2]]},
+        {"at": [150, 400], "entries": [[-6, 24], [-25, 0]], "path": [[0, 0], [-12, 46], [-6, 93]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Begleite die Staatskutsche", "goal": "escort", "time": 330, "marker": "STAATSKUTSCHE", "waves": [{"progress": 0.15, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.6, "enemies": [{"enemy": "shadow_knight", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "schwarze_kerzen",
+      "name": "Schwarze Kerzen",
+      "map": "innenstadt",
+      "announce": "Der Schwarzdampf-Bund hat Seelenlaternen in den Strassen aufgestellt!",
+      "prop": "enemies/blacksteam/soul_lantern",
+      "patience": 240,
+      "xp": 350,
+      "coins": 45,
+      "sites": [
+        {"at": [-60, 80], "entries": [[25, 0], [-6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [326, -187], "entries": [[-22, 12], [11, 19]], "objectives": [[-3, 13], [-11, -7], [6, 11]]},
+        {"at": [60, 500], "entries": [[25, 0], [-25, 0], [5, 17]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "kerzen", "text": "Loesche die Seelenlaternen", "goal": "valves", "time": 190, "marker": "SEELENLATERNE", "action": "Seelenlaterne loeschen", "counter": "Geloescht", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}, {"enemy": "shadow_knight", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "schwarze_messe_platz",
+      "name": "Schwarze Messe",
+      "map": "innenstadt",
+      "announce": "Die Glocken laeuten, doch niemand hat sie gelaeutet. Der Erzbischof ruft!",
+      "prop": "enemies/blacksteam/soul_shrine",
+      "patience": 300,
+      "weight": 0.45,
+      "xp": 1400,
+      "coins": 180,
+      "sites": [
+        {"at": [178, -149], "entries": [[24, 6], [0, -20]], "objectives": [[13, 0], [6, -6], [3, 5]]},
+        {"at": [-360, -200], "entries": [[-13, 22], [13, -22], [-18, -18]], "objectives": [[13, 0], [-3, 13], [4, -4]]}
+      ],
+      "stages": [
+        {"id": "schreine", "text": "Zerstoere die Seelenschreine", "goal": "valves", "time": 190, "marker": "SEELENSCHREIN", "action": "Seelenschrein zerstoeren", "counter": "Zerstoert", "next": "erzbischof", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "shadow_knight", "count": 2}]}]},
+        {"id": "erzbischof", "text": "Bezwinge den Erzbischof des Bundes", "goal": "hunt", "time": 420, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_archon", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
       ]
     }
   ]

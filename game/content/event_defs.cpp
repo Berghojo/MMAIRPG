@@ -66,6 +66,9 @@ void readStages(const JsonReader& r, const EnemyCatalog& enemies, EventDef& even
         s.number("flee", stage.flee, 0.0f, 5.0f);
         s.flag("gentle", stage.gentle);
         stage.alias = s.text("alias");
+        stage.marker = s.text("marker");
+        stage.action = s.text("action");
+        stage.counter = s.text("counter");
         for (const JsonReader& w : s.list("waves")) stage.waves.push_back(readWave(w, enemies));
         event.stages.push_back(stage);
     }
@@ -104,6 +107,7 @@ EventDef readEvent(const JsonReader& r, const EnemyCatalog& enemies) {
     e.prop = r.text("prop");
     r.number("patience", e.patience, 30.0f, 3600.0f);
     r.number("integrity", e.integrity, 1.0f, 10000.0f);
+    r.number("weight", e.weight, 0.05f, 10.0f);
     r.whole("xp", e.xp, 0, 1000000);
     r.whole("coins", e.coins, 0, 1000000);
     for (const JsonReader& s : r.list("sites")) e.sites.push_back(readSite(s));

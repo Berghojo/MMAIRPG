@@ -52,6 +52,22 @@ struct SiteChoice {
     int def, site;
     float distance;
 };
+
+int drawEventKind(const std::vector<SiteChoice>& open, const EventCatalog& catalog, Rng& rng) {
+    std::vector<int> kinds;
+    float total = 0;
+    for (const SiteChoice& c : open) {
+        if (std::find(kinds.begin(), kinds.end(), c.def) != kinds.end()) continue;
+        kinds.push_back(c.def);
+        total += catalog.events[size_t(c.def)].weight;
+    }
+    float ticket = float(rng.range(0.0, double(total)));
+    for (const int kind : kinds) {
+        ticket -= catalog.events[size_t(kind)].weight;
+        if (ticket < 0) return kind;
+    }
+    return kinds.back();
+}
 }
 
 void WorldSim::setEvents(const EventCatalog* catalog, uint32_t directorSeed) {
@@ -139,10 +155,7 @@ void WorldSim::updateDirector(float dt) {
     narrow([&](const SiteChoice& c) { return c.def != lastEventDef_; });
     narrow([&](const SiteChoice& c) { return c.def != earlierEventDef_; });
     if (open.empty()) return;
-    std::vector<int> kinds;
-    for (const SiteChoice& c : open)
-        if (std::find(kinds.begin(), kinds.end(), c.def) == kinds.end()) kinds.push_back(c.def);
-    const int def = kinds[size_t(eventRng_.intRange(0, int(kinds.size()) - 1))];
+    const int def = drawEventKind(open, *eventDefs_, eventRng_);
     std::erase_if(open, [&](const SiteChoice& c) { return c.def != def; });
     startEvent(def, open[size_t(eventRng_.intRange(0, int(open.size()) - 1))].site);
 }

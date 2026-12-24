@@ -1,0 +1,130 @@
+{
+  "events": [
+    {
+      "id": "zeitriss",
+      "name": "Ein Riss in der Zeit",
+      "map": "wissenschaftsbezirk",
+      "announce": "Die Uhren laufen rueckwaerts! Verschliesst die Zeitrisse!",
+      "prop": "enemies/chronophage/time_rift",
+      "patience": 240,
+      "xp": 350,
+      "coins": 45,
+      "sites": [
+        {"at": [155, 130], "entries": [[22, -12], [12, 22]], "objectives": [[13, 0], [-2, 6], [9, -9]]},
+        {"at": [-110, -230], "entries": [[22, 13], [-6, -24], [-19, 5]], "objectives": [[13, 0], [9, -9], [-13, 3]]},
+        {"at": [-284, -237], "entries": [[-13, 22], [20, 0]], "objectives": [[13, 0], [-3, 13], [2, 6]]}
+      ],
+      "stages": [
+        {"id": "risse", "text": "Verschliesse die Zeitrisse", "goal": "valves", "time": 190, "marker": "ZEITRISS", "action": "Zeitriss verschliessen", "counter": "Verschlossen", "waves": [{"delay": 0, "enemies": [{"enemy": "time_wisp", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "time_wisp", "count": 2}, {"enemy": "void_sentinel", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "versuch_entlaufen",
+      "name": "Versuch Nr. 7 ist entlaufen",
+      "map": "wissenschaftsbezirk",
+      "announce": "Die Versuchspflanzen haben die Tuer gefunden!",
+      "prop": "prop_planter_botanical",
+      "patience": 240,
+      "xp": 250,
+      "coins": 45,
+      "sites": [
+        {"at": [-100, 220], "entries": [[22, 13], [-22, -13]], "objectives": [[9, 0], [-11, -7], [4, 8], [-6, 0], [7, -11]]},
+        {"at": [335, 110], "entries": [[25, 0], [6, 24], [0, -25]], "objectives": [[13, 0], [-3, 13], [-8, -5], [9, -9], [6, 11]]},
+        {"at": [-560, 55], "entries": [[25, 0], [-13, 22], [-24, -6]], "objectives": [[13, 0], [-11, -7], [9, -9], [6, 11], [-13, 3]]}
+      ],
+      "stages": [
+        {"id": "fangen", "text": "Fang die Versuchspflanzen ein", "goal": "collect", "time": 150, "flee": 3.6, "marker": "VERSUCH NR. 7", "counter": "Im Topf"}
+      ]
+    },
+    {
+      "id": "gestohlene_minute",
+      "name": "Die gestohlene Minute",
+      "map": "wissenschaftsbezirk",
+      "announce": "Ein Irrlicht hat dem Professor eine Minute gestohlen!",
+      "patience": 240,
+      "xp": 250,
+      "coins": 60,
+      "sites": [
+        {"at": [-80, -54], "entries": [[-18, -18], [22, -12]], "objectives": [[-11, -7], [9, -9], [-13, 3]]},
+        {"at": [430, 55], "entries": [[12, 22], [-18, 18], [-22, -13]], "objectives": [[6, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "jagd", "text": "Hol die Minute zurueck", "goal": "chase", "time": 75, "alias": "Minutendieb", "marker": "MINUTENDIEB", "waves": [{"delay": 0, "enemies": [{"enemy": "time_wisp", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "messreihe",
+      "name": "Nicht wackeln!",
+      "map": "wissenschaftsbezirk",
+      "announce": "Die Messung laeuft. Niemand darf den Apparat stoeren!",
+      "prop": "prop_alchemical_alembic",
+      "patience": 240,
+      "xp": 350,
+      "coins": 45,
+      "sites": [
+        {"at": [286, 263], "entries": [[-6, -21], [4, 16]]},
+        {"at": [-310, 225], "entries": [[-20, -12], [-14, 14]]},
+        {"at": [310, -240], "entries": [[18, 18], [-12, -22]]}
+      ],
+      "stages": [
+        {"id": "messen", "text": "Bewache den Messapparat", "goal": "hold", "time": 210, "amount": 60, "marker": "MESSAPPARAT", "waves": [{"delay": 8, "enemies": [{"enemy": "time_wisp", "count": 2}]}, {"delay": 42, "enemies": [{"enemy": "time_wisp", "count": 2, "perExtraMember": 0.5}, {"enemy": "void_sentinel", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "kristallfuhre",
+      "name": "Zerbrechliche Fracht",
+      "map": "wissenschaftsbezirk",
+      "announce": "Ein Wagen voll Zeitkristalle. Bitte nicht rennen!",
+      "prop": "prop_cargo_handcart",
+      "patience": 240,
+      "integrity": 120,
+      "xp": 320,
+      "coins": 45,
+      "sites": [
+        {"at": [42, -15], "entries": [[-18, 18], [24, -6]], "path": [[0, 0], [-38, 29], [-80, 53]]},
+        {"at": [-160, 70], "entries": [[25, 0], [-25, 0]], "path": [[0, 0], [-48, 6], [-93, 6]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Geh ruhig neben dem Wagen her", "goal": "escort", "time": 360, "gentle": true, "marker": "ZEITKRISTALLE", "waves": [{"progress": 0.35, "enemies": [{"enemy": "time_wisp", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "sternwarte",
+      "name": "Sturm auf die Sternwarte",
+      "map": "wissenschaftsbezirk",
+      "announce": "Das Dominium greift nach den Instrumenten!",
+      "prop": "prop_alchemical_alembic",
+      "patience": 240,
+      "integrity": 180,
+      "xp": 450,
+      "coins": 60,
+      "sites": [
+        {"at": [-20, 35], "entries": [[-24, 6], [18, -18]], "objectives": [[-5, -3], [9, -9], [-13, 3]]},
+        {"at": [-624, 483], "entries": [[18, 18], [-24, -6]], "objectives": [[-2, 6], [-8, -5], [6, 11]]},
+        {"at": [320, 120], "entries": [[25, 0], [0, 25], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "halten", "text": "Schuetze die Instrumente", "goal": "defend", "time": 240, "marker": "INSTRUMENT", "waves": [{"delay": 0, "enemies": [{"enemy": "time_wisp", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "void_sentinel", "count": 1}, {"enemy": "time_wisp", "count": 2, "perExtraMember": 0.5}]}, {"delay": 80, "enemies": [{"enemy": "time_golem", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "stunde_null",
+      "name": "Stunde Null",
+      "map": "wissenschaftsbezirk",
+      "announce": "Alle Glocken schlagen zugleich. Der Monarch der Chronophagen ist da!",
+      "prop": "enemies/chronophage/time_rift",
+      "patience": 300,
+      "weight": 0.45,
+      "xp": 1400,
+      "coins": 180,
+      "sites": [
+        {"at": [-284, -237], "entries": [[-13, 22], [20, 0]], "objectives": [[13, 0], [-3, 13], [2, 6]]},
+        {"at": [310, -240], "entries": [[18, 18], [-12, -22]], "objectives": [[6, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "uhren", "text": "Halte die Uhren an", "goal": "valves", "time": 190, "marker": "UHRWERK", "action": "Uhrwerk anhalten", "counter": "Angehalten", "next": "monarch", "waves": [{"delay": 0, "enemies": [{"enemy": "time_wisp", "count": 3, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "void_sentinel", "count": 2}]}]},
+        {"id": "monarch", "text": "Bezwinge den Monarchen der Chronophagen", "goal": "hunt", "time": 420, "waves": [{"delay": 0, "enemies": [{"enemy": "chronophage_monarch", "count": 1}, {"enemy": "time_wisp", "count": 2}]}]}
+      ]
+    }
+  ]
+}

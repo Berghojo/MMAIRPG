@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <memory>
 #include <set>
+#include <string>
+#include <utility>
 
 #include "game/content/asset_paths.hpp"
 #include "game/content/authored_map.hpp"
@@ -112,46 +114,83 @@ TEST("Ereignisse: der Direktor startet Ereignisse auch mitten in der Stadt") {
     CHECK(town.noticed(game::RewardNotice::EventStarted));
 }
 
-TEST("Ereignisse: Angreifer erreichen an jedem Ort der Karte ihre Ziele") {
-    for (const game::MapId id : {game::MapId::Innenstadt, game::MapId::Aussenbezirk}) {
-        Town town(id);
-        for (size_t d = 0; d < shippedEvents().events.size(); ++d) {
-            const game::EventDef& def = shippedEvents().events[d];
-            if (def.map != town.plan.info().key) continue;
-            for (size_t s = 0; s < def.sites.size(); ++s) {
-                const game::EventSite& site = def.sites[s];
-                town.sim->setEvents(&shippedEvents());
-                town.stand(site.at + site.entries[0] * -3.0f);
-                const int event = town.sim->startEvent(int(d), int(s));
-                town.run(1.0f);
-                if (def.stages[0].goal == game::EventGoal::Escort) {
-                    for (size_t p = 0; p < site.path.size(); ++p) {
-                        const Vec2 at = site.at + site.path[p];
-                        const Vec2 spot = town.sim->findSpawn(at.x, at.y);
-                        CHECK(length(spot - at) < 4.0f);
-                    }
-                    continue;
-                }
-                for (const Vec2& o : site.objectives) {
-                    const Vec2 at = site.at + o;
+namespace {
+
+void checkSites(game::MapId id) {
+    Town town(id);
+    for (size_t d = 0; d < shippedEvents().events.size(); ++d) {
+        const game::EventDef& def = shippedEvents().events[d];
+        if (def.map != town.plan.info().key) continue;
+        for (size_t s = 0; s < def.sites.size(); ++s) {
+            const game::EventSite& site = def.sites[s];
+            town.sim->setEvents(&shippedEvents());
+            town.stand(site.at + site.entries[0] * -3.0f);
+            const int event = town.sim->startEvent(int(d), int(s));
+            town.run(1.0f);
+            if (def.stages[0].goal == game::EventGoal::Escort) {
+                for (size_t p = 0; p < site.path.size(); ++p) {
+                    const Vec2 at = site.at + site.path[p];
                     const Vec2 spot = town.sim->findSpawn(at.x, at.y);
-                    CHECK(length(spot - at) < 3.0f);
+                    CHECK(length(spot - at) < 4.0f);
                 }
-                if (def.stages[0].waves.empty()) continue;
-                town.run(22.0f);
-                const std::vector<int> ids = town.raiders(event);
-                CHECK(!ids.empty());
-                int arrived = 0;
-                for (const int actor : ids) {
-                    const game::Actor* a = town.sim->find(actor);
-                    const bool there = length(Vec2{a->anim.pos.x, a->anim.pos.z} - a->enemy.objective) < 6.0f;
-                    arrived += there || a->enemy.mode == game::EnemyMode::Fight || a->enemy.waypoint > 0 ? 1 : 0;
-                }
-                if (arrived == 0) std::cout << "        " << def.id << " Ort " << s << "\n";
-                CHECK(arrived > 0);
-                for (const int actor : ids) town.sim->removeActor(actor);
+                continue;
             }
+            for (const Vec2& o : site.objectives) {
+                const Vec2 at = site.at + o;
+                const Vec2 spot = town.sim->findSpawn(at.x, at.y);
+                CHECK(length(spot - at) < 3.0f);
+            }
+            if (def.stages[0].waves.empty()) continue;
+            town.run(22.0f);
+            const std::vector<int> ids = town.raiders(event);
+            CHECK(!ids.empty());
+            int arrived = 0;
+            for (const int actor : ids) {
+                const game::Actor* a = town.sim->find(actor);
+                const bool there = length(Vec2{a->anim.pos.x, a->anim.pos.z} - a->enemy.objective) < 6.0f;
+                arrived += there || a->enemy.mode == game::EnemyMode::Fight || a->enemy.waypoint > 0 ? 1 : 0;
+            }
+            if (arrived == 0) std::cout << "        " << def.id << " Ort " << s << "\n";
+            CHECK(arrived > 0);
+            for (const int actor : ids) town.sim->removeActor(actor);
         }
+    }
+}
+
+}  // namespace
+
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Innenstadt") { checkSites(game::MapId::Innenstadt); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Industriebezirk") { checkSites(game::MapId::Industriebezirk); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Hafenviertel") { checkSites(game::MapId::Hafenviertel); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Die Tiefe") { checkSites(game::MapId::DieTiefe); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Wissenschaftsbezirk") { checkSites(game::MapId::Wissenschaftsbezirk); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Aussenbezirk") { checkSites(game::MapId::Aussenbezirk); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Atoxic") { checkSites(game::MapId::Atoxic); }
+
+TEST("Ereignisse: jede Karte hat eigene Ereignisse, ein seltenes Finale und ihre Heimatfraktion") {
+    const std::pair<const char*, const char*> homes[] = {{"innenstadt", "blacksteam"},   {"industriebezirk", "ashcoil"}, {"hafenviertel", "skybrass"},
+                                                         {"dietiefe", "rustjack"},       {"wissenschaftsbezirk", "chronophage"},
+                                                         {"aussenbezirk", "mirebound"}, {"atoxic", "mirebound"}};
+    for (const auto& [map, home] : homes) {
+        int events = 0, finales = 0, native = 0;
+        for (const game::EventDef& def : shippedEvents().events) {
+            if (def.map != map) continue;
+            ++events;
+            bool boss = false, local = false;
+            for (const game::EventStage& stage : def.stages)
+                for (const game::EventWave& wave : stage.waves)
+                    for (const game::WaveMember& member : wave.members) {
+                        const game::EnemyDef& foe = foes().enemies[size_t(member.enemy)];
+                        boss |= foe.rank == game::EnemyRank::Boss;
+                        local |= foes().factions[size_t(foe.faction)].id == home;
+                    }
+            finales += boss ? 1 : 0;
+            native += local ? 1 : 0;
+            CHECK(!boss || def.weight < 1.0f);
+        }
+        CHECK(events >= 6);
+        CHECK(finales == 1);
+        CHECK(native >= 2);
     }
 }
 
@@ -331,3 +370,50 @@ TEST("Ereignisse: verschiedene Sitzungen bringen verschiedene Reihenfolgen") {
     }
     CHECK(firsts.size() >= 4);
 }
+
+namespace {
+
+void playStage(Town& town, int event) {
+    const game::WorldEvent& e = *town.find(event);
+    const game::EventDef& def = shippedEvents().events[size_t(e.def)];
+    const game::EventSite& site = def.sites[size_t(e.site)];
+    const game::EventGoal goal = def.stages[size_t(e.stage)].goal;
+    const size_t open = size_t(std::find(e.turned.begin(), e.turned.end(), 0) - e.turned.begin());
+    Vec2 post = town.sim->eventFocus(e);
+    if (goal == game::EventGoal::Valves && open < e.turned.size()) post = site.at + site.objectives[open];
+    if (goal == game::EventGoal::Collect && open < e.items.size()) post = e.items[open];
+    teleport(town, post);
+    town.sim->player().anim.velocity = {0, 0};
+    town.sim->player().hp = town.sim->player().maxHp;
+    game::PlayerInput input;
+    input.interact = goal == game::EventGoal::Valves;
+    input.jump = goal == game::EventGoal::Jump;
+    town.sim->update(TICK, input);
+    for (const auto& n : town.sim->notices()) town.notices.push_back(n);
+    town.slayRaiders(event);
+}
+
+void checkWinnable(game::MapId id) {
+    Town town(id);
+    for (size_t d = 0; d < shippedEvents().events.size(); ++d) {
+        const game::EventDef& def = shippedEvents().events[d];
+        if (def.map != town.plan.info().key) continue;
+        town.sim->setEvents(&shippedEvents());
+        town.notices.clear();
+        const int event = town.sim->startEvent(int(d), 0);
+        for (int i = 0; i < 260 * 60 && town.find(event); ++i) playStage(town, event);
+        const bool won = town.noticed(game::RewardNotice::EventDone);
+        if (!won) std::cout << "        " << def.id << "\n";
+        CHECK(won);
+    }
+}
+
+}  // namespace
+
+TEST("Ereignisse: jedes laesst sich gewinnen, Innenstadt") { checkWinnable(game::MapId::Innenstadt); }
+TEST("Ereignisse: jedes laesst sich gewinnen, Industriebezirk") { checkWinnable(game::MapId::Industriebezirk); }
+TEST("Ereignisse: jedes laesst sich gewinnen, Hafenviertel") { checkWinnable(game::MapId::Hafenviertel); }
+TEST("Ereignisse: jedes laesst sich gewinnen, Die Tiefe") { checkWinnable(game::MapId::DieTiefe); }
+TEST("Ereignisse: jedes laesst sich gewinnen, Wissenschaftsbezirk") { checkWinnable(game::MapId::Wissenschaftsbezirk); }
+TEST("Ereignisse: jedes laesst sich gewinnen, Aussenbezirk") { checkWinnable(game::MapId::Aussenbezirk); }
+TEST("Ereignisse: jedes laesst sich gewinnen, Atoxic") { checkWinnable(game::MapId::Atoxic); }

@@ -273,7 +273,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
   After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung` (all 1280 builds).
 - Enemy factions (docs/GEGNER.md): `assets/enemies/<faction>.json` -> `game/content/enemy_defs.*` (`EnemyCatalog`, strict loader: a
-  file with any problem is rejected with its path). `WorldSim::setEnemies` switches the roaming enemies on (tests without it
+  file with any problem is rejected with its path). Enemies have **no level**: factions are equally strong per rank (test), and health follows the
+  square root of the hero's power (`HERO_MIGHT_SHARE`). `WorldSim::setEnemies` switches the roaming enemies on (tests without it
   are unaffected); `Actor::enemy.def >= 0` marks them. Sim: `enemy_groups.cpp` (roaming groups: scouts
   probe clear corridors out from the hero, groups settle out of sight, march in file, dissolve when far; no fixed camps), `enemy_sim.cpp` (AI modes, phases, heat and frontal armour), `enemy_abilities.cpp`
   (kinds, telegraphs, traps, lingering pools, mending, `afflict` for slows and knockback on players), `enemy_wards.cpp` (curse marks on players in `fx.curse`, barriers that
@@ -288,7 +289,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Open world events: `assets/events/<map>.json` -> `game/content/event_defs.*` (strict loader, shares `json_reader.hpp` with the
   enemy files) -> `game/sim/event_sim.cpp` (director, stages, waves; raiders walk to their objective via `raidObjective`,
   enemy_sim.cpp). Cities have no calm zones and events have no cap. Sites must be free ground at or below the map's spawn
-  height (`findSpawn` / `floorAt` measure from it); test 'Angreifer erreichen an jedem Ort der Karte ihre Ziele' checks every site.
+  height (`findSpawn` / `floorAt` measure from it); tests 'Angreifer erreichen ihre Ziele an jedem Ort' and 'jedes laesst sich gewinnen' check
+  every site and play every event. Each map has its own themed set around its home faction plus one rare boss finale (`weight` < 1). `prop` is a kit prop or, with a
+  slash, a path under `assets/models/`; `marker`, `action`, `counter` are the on-screen words of a stage.
 - Saved progress: `game/sim/save_game.*` (JSON, ids not indices; ids the game no longer knows are kept). Anything a hero earns
   goes into `SaveGame`, `writeSave`, `readSave` and `WorldSim::saveProgress` / `restoreProgress`. A file that cannot be read is
   never overwritten. Headless, studio and simulation runs do not save unless `--spielstand` is given.

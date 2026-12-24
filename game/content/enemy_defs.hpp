@@ -153,7 +153,6 @@ constexpr int MAX_ENEMY_ABILITIES = 8;
 struct EnemyDef {
     std::string id, name, model;
     int faction = 0;
-    int level = 1;
     EnemyRank rank = EnemyRank::Common;
     EnemyArchetype archetype = EnemyArchetype::Melee;
     Species species = Species::Human;
@@ -189,7 +188,6 @@ struct FactionPresence {
 
 struct EnemyFaction {
     std::string id, name, motto;
-    int minLevel = 1, maxLevel = 10;
     mm::Vec3 colour{1, 1, 1};
     mm::Vec3 fumes{0.82f, 0.84f, 0.86f};
     mm::Vec3 sparks{1.0f, 0.5f, 0.16f};

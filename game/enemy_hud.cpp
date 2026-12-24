@@ -13,7 +13,6 @@ namespace {
 constexpr float PLATE_METRES = 34.0f, PLATE_ABOVE_HEAD = 2.05f;
 constexpr float TOAST_SECONDS = 4.0f, TOAST_FADE = 0.7f;
 constexpr size_t MAX_TOASTS = 7;
-constexpr int HARD_LEVEL_GAP = 3;
 
 std::string fmt(const char* f, auto... args) {
     char buf[256];
@@ -28,11 +27,6 @@ uint32_t rankColour(EnemyRank rank) {
         case EnemyRank::Boss: return packColor(244, 92, 70);
         default: return packColor(200, 196, 186);
     }
-}
-
-uint32_t levelColour(int enemy, int hero) {
-    if (enemy > hero + HARD_LEVEL_GAP) return hud::HOSTILE;
-    return enemy < hero - HARD_LEVEL_GAP ? hud::FAINT : hud::TEXT;
 }
 
 void drawHeat(const hud::Kit& K, const Actor& a, float x, float y, float width) {
@@ -104,9 +98,6 @@ void Game::drawEnemyPlates(const hud::Kit& K, const Actor* focus) {
         hud::BarStyle bar{hud::HP};
         bar.radius = 2;
         K.bar(sx - width / 2, sy, width, height, k, bar, hpTrail(a.id, k), a.fx.shield / a.maxHp);
-        const std::string level = std::to_string(def->level);
-        const TextStyle levelStyle = K.number(12, levelColour(def->level, sim_->progress().level));
-        K.text(level, sx - width / 2 - 6 * u, sy + height / 2, TextStyle(levelStyle).at(Align::Right, VAlign::Middle));
         if (def->rank == EnemyRank::Boss) K.icon(HudIcon::Skull, sx + width / 2 + 12 * u, sy + height / 2, 16 * u, rank);
         else if (def->rank != EnemyRank::Common) K.diamond(sx + width / 2 + 9 * u, sy + height / 2, (def->rank == EnemyRank::Elite ? 10 : 7) * u, rank, packColor(0, 0, 0, 200));
         const bool warded = def->barrier.active() || a.enemy.barrier > 0;

@@ -1,0 +1,130 @@
+{
+  "events": [
+    {
+      "id": "schutzgeld",
+      "name": "Schutzgeld",
+      "map": "dietiefe",
+      "announce": "Die Rostbuben kassieren ab. Nicht heute!",
+      "prop": "prop_stall",
+      "patience": 240,
+      "integrity": 170,
+      "xp": 450,
+      "coins": 60,
+      "sites": [
+        {"at": [-8, 0], "entries": [[0, -25], [22, 13], [-5, 18]], "objectives": [[13, 0], [-3, 13], [9, -9]]},
+        {"at": [-34, -72], "entries": [[-18, -18], [12, 12]], "objectives": [[-2, 9], [-8, -5], [6, 11]]},
+        {"at": [82, 191], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [3, 5], [0, -13]]}
+      ],
+      "stages": [
+        {"id": "halten", "text": "Schuetze die Haendler", "goal": "defend", "time": 240, "marker": "HAENDLER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}, {"delay": 80, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "lichter_der_tiefe",
+      "name": "Die Lichter gehen aus",
+      "map": "dietiefe",
+      "announce": "Vermummte loeschen die Laternen. Es wird dunkel in der Tiefe!",
+      "prop": "enemies/blacksteam/soul_lantern",
+      "patience": 240,
+      "xp": 350,
+      "coins": 45,
+      "sites": [
+        {"at": [32, 77], "entries": [[6, 24], [-6, -24]], "objectives": [[-2, 6], [6, 11], [0, -13]]},
+        {"at": [-103, -397], "entries": [[-6, 24], [6, -24]], "objectives": [[-3, 13], [-9, 2], [0, -13]]},
+        {"at": [78, 231], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [3, 5], [0, -13]]}
+      ],
+      "stages": [
+        {"id": "laternen", "text": "Entzuende die Laternen wieder", "goal": "valves", "time": 180, "marker": "LATERNE", "action": "Laterne entzuenden", "counter": "Laternen", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}, {"enemy": "shadow_knight", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "letzte_nudelsuppe",
+      "name": "Die letzte Nudelsuppe",
+      "map": "dietiefe",
+      "announce": "Die Koechin muss kurz weg. Jemand muss ruehren!",
+      "prop": "prop_noodle_stall",
+      "patience": 240,
+      "xp": 300,
+      "coins": 45,
+      "sites": [
+        {"at": [65, 65], "entries": [[6, 24], [0, -24]]},
+        {"at": [-110, -243], "entries": [[6, 24], [-6, -24]]},
+        {"at": [28, 403], "entries": [[0, 25], [0, -25]]}
+      ],
+      "stages": [
+        {"id": "ruehren", "text": "Bleib am Kessel und ruehre", "goal": "hold", "time": 200, "amount": 60, "marker": "RUEHREN", "waves": [{"delay": 10, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}, {"delay": 42, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "pilze_laufen",
+      "name": "Das Abendessen laeuft weg",
+      "map": "dietiefe",
+      "announce": "Die Pilzernte hat Beine bekommen!",
+      "prop": "prop_fungus_cluster",
+      "patience": 240,
+      "xp": 250,
+      "coins": 45,
+      "sites": [
+        {"at": [36, 557], "entries": [[0, 25], [0, -25], [16, 4]], "objectives": [[-2, 9], [0, -13], [13, 3], [-3, -5]]},
+        {"at": [-19, -723], "entries": [[0, 25], [0, -25], [16, 4]], "objectives": [[-3, 13], [-11, -7], [3, 5], [0, -13]]},
+        {"at": [-48, -563], "entries": [[-6, 24], [6, -24], [16, 4]], "objectives": [[-3, 13], [4, -4], [13, 3], [2, 6]]}
+      ],
+      "stages": [
+        {"id": "fangen", "text": "Fang die Pilze ein", "goal": "collect", "time": 150, "flee": 3.6, "marker": "PILZ", "counter": "Im Korb"}
+      ]
+    },
+    {
+      "id": "schrottfuhre",
+      "name": "Schwarzmarktfuhre",
+      "map": "dietiefe",
+      "announce": "Medizin fuer die Tiefe, verfolgt von den Rostbuben!",
+      "prop": "prop_cargo_handcart",
+      "patience": 240,
+      "integrity": 140,
+      "xp": 350,
+      "coins": 45,
+      "sites": [
+        {"at": [40, 115], "entries": [[0, 25], [-6, -24]], "path": [[0, 0], [-12, -46], [-24, -92]]},
+        {"at": [-104, -395], "entries": [[-6, 24], [6, -24]], "path": [[0, 0], [12, -46], [30, -90]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Bring die Medizin durch", "goal": "escort", "time": 330, "marker": "MEDIZIN", "fallback": "zurueck", "waves": [{"progress": 0.15, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"progress": 0.6, "enemies": [{"enemy": "lookout", "count": 1}, {"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}]},
+        {"id": "zurueck", "text": "Hol die Medizin zurueck", "goal": "hunt", "time": 150, "waves": [{"delay": 0, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "glueckskater",
+      "name": "Der Zahnraddieb",
+      "map": "dietiefe",
+      "announce": "Jemand hat der Aufzugswaerterin das Zahnrad geklaut!",
+      "patience": 240,
+      "xp": 250,
+      "coins": 60,
+      "sites": [
+        {"at": [-48, -169], "entries": [[-6, -24], [14, 14]], "objectives": [[13, 0], [4, 8], [0, -13]]},
+        {"at": [82, 191], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [3, 5], [0, -13]]}
+      ],
+      "stages": [
+        {"id": "jagd", "text": "Stelle den Zahnraddieb", "goal": "chase", "time": 75, "alias": "Zahnraddieb", "marker": "ZAHNRADDIEB", "waves": [{"delay": 0, "enemies": [{"enemy": "lookout", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "barons_audienz",
+      "name": "Audienz beim Schrottbaron",
+      "map": "dietiefe",
+      "announce": "Trommeln auf Blech. Der Schrottbaron haelt Hof!",
+      "patience": 300,
+      "weight": 0.45,
+      "xp": 1400,
+      "coins": 180,
+      "sites": [
+        {"at": [-48, -563], "entries": [[-6, 24], [6, -24], [16, 4]]},
+        {"at": [19, 717], "entries": [[-6, 24], [6, -24], [16, 4]]}
+      ],
+      "stages": [
+        {"id": "hofstaat", "text": "Zerschlage seinen Hofstaat", "goal": "hunt", "time": 240, "next": "baron", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}, {"delay": 40, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]},
+        {"id": "baron", "text": "Stuerze den Schrottbaron", "goal": "hunt", "time": 420, "waves": [{"delay": 0, "enemies": [{"enemy": "scrap_baron", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
+      ]
+    }
+  ]
+}

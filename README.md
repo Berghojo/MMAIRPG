@@ -431,13 +431,14 @@ und kämpfen über die Kampfsimulation mit. Spieler werden angesehen, gegrüßt 
 
 Datengetriebene Gegner aus `assets/enemies/*.json` (Werte, Faehigkeiten, Bossphasen, Streifen, Beute, Auftraege; aenderbar ohne
 Neuuebersetzen), handmodelliert mit drei LOD-Stufen und einem gemeinsamen Atlas je Fraktion. Fertig sind die
-**Rostbuben** (Stufe 2 bis 10: Schrottdieb, Spaeher, Kesselbrecher, Schrottbaron) mit Hinterhalten, Fallen,
-Bodenwarnungen, Erfahrung, Beute und vier Auftraegen, und der **Moorzirkel** (Stufe 12 bis 20: Mooskappling,
+**Rostbuben** (Schrottdieb, Spaeher, Kesselbrecher, Schrottbaron) mit Hinterhalten, Fallen,
+Bodenwarnungen, Erfahrung, Beute und vier Auftraegen, und der **Moorzirkel** (Mooskappling,
 Schilfgaenger, Moorwaechter, Moorhueter) mit verlangsamenden Pfuehlen und nachwachsendem Leben, die **Aschenspul-Giesserei**
-(Stufe 22 bis 30: Aschenkriecher, Patrouillenautomat, Hochofenkoloss, Schmiedeherr) mit Frontpanzerung und Ueberhitzen, der
-**Schwarzdampf-Bund** (Stufe 32 bis 40: Akolyth, Schattenritter, Bundwaechter, Erzbischof des Bundes) mit Fluchmalen und magischen Barrieren, die
-**Himmelsmessing-Korsaren** (Stufe 42 bis 50: Deckmatrose, Gleiterspaeher, Entergardist, Korsarenadmiral) mit Gleitern, Spruengen und Verstaerkung aus der Luft und das
-**Chronophagen-Dominium** (Stufe 52 bis 60: Zeitirrlicht, Leerenwaechter, Zeitgolem, Monarch der Chronophagen) mit Teleporten, Echos, Zeitfeldern und Zurueckspulen. Statt fester Lager
+(Aschenkriecher, Patrouillenautomat, Hochofenkoloss, Schmiedeherr) mit Frontpanzerung und Ueberhitzen, der
+**Schwarzdampf-Bund** (Akolyth, Schattenritter, Bundwaechter, Erzbischof des Bundes) mit Fluchmalen und magischen Barrieren, die
+**Himmelsmessing-Korsaren** (Deckmatrose, Gleiterspaeher, Entergardist, Korsarenadmiral) mit Gleitern, Spruengen und Verstaerkung aus der Luft und das
+**Chronophagen-Dominium** (Zeitirrlicht, Leerenwaechter, Zeitgolem, Monarch der Chronophagen) mit Teleporten, Echos, Zeitfeldern und Zurueckspulen. Gegner haben keine Stufe: jede Fraktion ist gleich
+stark und gehoert zu einer Karte. Statt fester Lager
 ziehen zufaellige Gruppen durch die Gebiete, auch durch die Stadtbezirke. Felder, Werkzeuge und Vorschaubefehle: [docs/GEGNER.md](docs/GEGNER.md).
 `--gegner <id|fraktion|all>` zeigt die Modelle, `--gegner-animation <name|alle>` ihre Bewegungen, `--simulate gegner` einen Kampf.
 
@@ -447,16 +448,20 @@ In den Bezirken passiert etwas, auch mitten in der Stadt: ein Direktor startet l
 handgesetzten Orten, ohne Obergrenze und ohne Schutzzonen. Welches Ereignis wann und wo beginnt, wuerfelt jede
 Sitzung neu. Wer mitmacht, bekommt Erfahrung und Kronen; unbeachtete Ereignisse scheitern.
 
-| Ereignis | Ziel |
-| --- | --- |
-| Ueberfall auf den Markt | Marktstaende verteidigen |
-| Geborstene Dampfleitung | drei Ventile mit **E** schliessen |
-| Der Suppendieb / Der Gurkendieb | den Dieb einholen, er laeuft im Kreis davon |
-| Die Karren sind los | Handkarren einfangen, die vor einem davonrollen |
-| Der Automat ist abgelaufen | ihn durch Huepfen wieder aufziehen |
-| Die Suppe darf nicht anbrennen / Mittagsschlaf | Posten bewachen |
-| Versorgungswagen | Wagen begleiten, sonst die Ladung zurueckholen |
-| Die Hochzeitstorte | Wagen begleiten, ohne neben ihm zu rennen |
+Jede Karte hat eigene Ereignisse mit der Fraktion, die zu ihr passt, und ein seltenes Finale mit deren Boss:
+
+| Karte | Ereignisse | Finale |
+| --- | --- | --- |
+| Innenstadt | Ueberfall auf den Markt, Geborstene Dampfleitung, Der Suppendieb, Die Karren sind los, Der Automat ist abgelaufen, Die Suppe darf nicht anbrennen, Masken im Senat, Die Staatskutsche, Schwarze Kerzen | Schwarze Messe |
+| Industriebezirk | Kessel unter Druck, Fluessige Fracht, Der Kohlendieb, Funkenflug, Streik der Automaten, Die Nachtschicht schlaeft | Die Schmiede erwacht |
+| Hafenviertel | Entern am Kai, Das Leuchtfeuer, Heringe auf der Flucht, Schmuggelgut, Der Seekartendieb, Unter fremder Flagge | Landgang des Admirals |
+| Die Tiefe | Schutzgeld, Die Lichter gehen aus, Die letzte Nudelsuppe, Das Abendessen laeuft weg, Schwarzmarktfuhre, Der Zahnraddieb | Audienz beim Schrottbaron |
+| Wissenschaftsbezirk | Ein Riss in der Zeit, Versuch Nr. 7 ist entlaufen, Die gestohlene Minute, Nicht wackeln!, Zerbrechliche Fracht, Sturm auf die Sternwarte | Stunde Null |
+| Aussenbezirk | Versorgungswagen, Die Hochzeitstorte, Mittagsschlaf, Karren auf Abwegen, Der Gurkendieb, Das Moor kommt naeher, Irrlichter am Weg, Wurzeln im Brunnen | Der Hueter erhebt sich |
+| Atoxic | Der Reaktor kocht, Sporenbruch, Leuchtpilze im Galopp, Der Bohrkern, Gegengift | Kernschmelze |
+
+Mal wird verteidigt oder bewacht, mal mit **E** etwas geoeffnet, geloescht oder verschlossen, ein Wagen begleitet, ein Dieb verfolgt oder
+etwas Entlaufenes eingefangen.
 
 Definitionen: `assets/events/*.json`; Ausprobieren: `--map innenstadt --ereignis marktueberfall`. Entwurf und Stand:
 [docs/OPEN_WORLD.md](docs/OPEN_WORLD.md).

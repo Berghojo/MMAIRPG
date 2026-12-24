@@ -5,7 +5,6 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
-#include <tuple>
 #include <utility>
 
 #include "engine/core/json.hpp"
@@ -168,7 +167,6 @@ EnemyDef readEnemy(const Reader& r, int faction, const EnemyCatalog& catalog) {
     e.id = r.text("id", true);
     e.name = r.text("name", true);
     e.model = r.text("model", true);
-    r.whole("level", e.level, 1, 60, true);
     r.choice("rank", e.rank, RANKS, true);
     r.choice("archetype", e.archetype, ARCHETYPES, true);
     r.choice("species", e.species, SPECIES);
@@ -346,7 +344,6 @@ void resolveSummons(const Reader& root, EnemyCatalog& catalog) {
 
 struct DefinitionFile {
     std::string name, text;
-    double level = 0;
 };
 
 DefinitionFile readDefinitionFile(const std::filesystem::path& path) {
@@ -354,11 +351,6 @@ DefinitionFile readDefinitionFile(const std::filesystem::path& path) {
     DefinitionFile file;
     file.name = path.filename().string();
     file.text = {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-    JsonVal document;
-    if (!parseJson(file.text, document)) return file;
-    const JsonVal* faction = document.get("faction");
-    const JsonVal* levels = faction ? faction->get("levels") : nullptr;
-    if (const JsonVal* first = levels ? levels->at(0) : nullptr) file.level = first->num;
     return file;
 }
 
@@ -405,9 +397,6 @@ bool addEnemyDefinitions(const std::string& json, EnemyCatalog& catalog, std::ve
     faction.id = f.text("id", true);
     faction.name = f.text("name", true);
     faction.motto = f.text("motto");
-    ValueRange levels{1, 60};
-    f.range("levels", levels, 60.0f);
-    faction.minLevel = int(levels.min), faction.maxLevel = int(levels.max);
     f.colour("colour", faction.colour);
     f.colour("fumes", faction.fumes);
     f.colour("sparks", faction.sparks);
@@ -458,7 +447,7 @@ EnemyCatalog loadEnemyCatalog(const std::string& directory, std::vector<std::str
     std::error_code ec;
     for (const auto& entry : fs::directory_iterator(directory, ec))
         if (entry.path().extension() == ".json") files.push_back(readDefinitionFile(entry.path()));
-    std::sort(files.begin(), files.end(), [](const DefinitionFile& a, const DefinitionFile& b) { return std::tie(a.level, a.name) < std::tie(b.level, b.name); });
+    std::sort(files.begin(), files.end(), [](const DefinitionFile& a, const DefinitionFile& b) { return a.name < b.name; });
     for (const DefinitionFile& file : files) {
         const size_t first = problems.size();
         addEnemyDefinitions(file.text, catalog, problems);

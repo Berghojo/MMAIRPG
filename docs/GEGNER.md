@@ -6,88 +6,101 @@ sich allein durch die JSON-Datei; nach einem Neustart des Spiels gelten sie, ohn
 Datei meldet das Spiel beim Start mit Fundstelle (`[Gegner] rustjack.json/enemies/lookout/...`), die betroffene Datei
 wird nicht geladen.
 
-Alle sechs Fraktionen (24 Gegner, Stufe 2 bis 60) sind fertig. **Rostbuben (Rustjack Scavengers)**, Hinterhalte, Fallen und Dampf:
+**Gegner haben keine Stufe.** Jede Fraktion ist je Rang gleich stark (Leben, Schaden, Erfahrung, Beute), jede Karte ist von
+Anfang an spielbar und hat ihre eigene Bedrohung:
 
-| Gegner | id | Stufe | Rang | Rolle |
-|---|---|---|---|---|
-| Schrottdieb | `junk_snatcher` | 2 | Gewoehnlich | lauert im Schrotthaufen, springt, wirft Schrott |
-| Spaeher | `lookout` | 5 | Spezialist | haelt Abstand, wirft Signalkristalle, legt Fallen, alarmiert |
-| Kesselbrecher | `boiler_bruiser` | 8 | Elite | Kesselschlag, Dampframme, Abdampf; Signatur Ueberdruckgebruell |
-| Schrottbaron | `scrap_baron` | 10 | Boss | Kanone, Schrottmagnet in Kesselbruch; Signatur Ueberdruck; Phasen bei 66 % und 33 % |
+| Karte | Heimatfraktion | dazu |
+|---|---|---|
+| Innenstadt | Schwarzdampf-Bund | Rostbuben |
+| Aussenbezirk | Moorzirkel | Rostbuben, Korsaren |
+| Industriebezirk | Aschenspul-Giesserei | Rostbuben |
+| Hafenviertel | Himmelsmessing-Korsaren | Rostbuben, Schwarzdampf-Bund |
+| Die Tiefe | Rostbuben | Schwarzdampf-Bund |
+| Wissenschaftsbezirk | Chronophagen-Dominium | |
+| Atoxic | Moorzirkel | Giesserei, Dominium |
 
-Sie streifen durch Hafenviertel, Aussenbezirk, Innenstadt, die Tiefe und (selten) den Industriebezirk.
+Gegner halten mit der Kraft des Helden (Heldenstufe und Ausruestung) nur zur Haelfte Schritt: beim Bemerken waechst ihr Leben mit
+der Wurzel daraus (`HERO_MIGHT_SHARE`, enemy_sim.cpp). Man wird also spuerbar staerker, ohne dass Kaempfe bedeutungslos werden.
+Jede Fraktion hat eine eigene Auftragskette auf ihrer Heimatkarte, die beim ersten Besuch beginnt. Was auf den Karten passiert,
+bestimmen vor allem die [Ereignisse](OPEN_WORLD.md).
+
+Alle sechs Fraktionen (24 Gegner) sind fertig. **Rostbuben (Rustjack Scavengers)**, Hinterhalte, Fallen und Dampf:
+
+| Gegner | id | Rang | Rolle |
+|---|---|---|---|
+| Schrottdieb | `junk_snatcher` | Gewoehnlich | lauert im Schrotthaufen, springt, wirft Schrott |
+| Spaeher | `lookout` | Spezialist | haelt Abstand, wirft Signalkristalle, legt Fallen, alarmiert |
+| Kesselbrecher | `boiler_bruiser` | Elite | Kesselschlag, Dampframme, Abdampf; Signatur Ueberdruckgebruell |
+| Schrottbaron | `scrap_baron` | Boss | Kanone, Schrottmagnet in Kesselbruch; Signatur Ueberdruck; Phasen bei 66 % und 33 % |
 
 **Moorzirkel (Mirebound Circle)**, Verlangsamung und Nachwachsen:
 
-| Gegner | id | Stufe | Rang | Rolle |
-|---|---|---|---|---|
-| Mooskappling | `mossling` | 12 | Gewoehnlich | lauert als Moospolster, springt, Sporenstoss hinterlaesst einen Pfuhl |
-| Schilfgaenger | `reedwalker` | 15 | Spezialist | haelt Abstand, Irrlichter und Schlickwuerfe, Wurzelschlingen, segnet verletzte Verbuendete |
-| Moorwaechter | `bog_guardian` | 18 | Elite | Moorstampfer, Sumpfatem, Schlammwalze; Signatur Wurzelschlaf (heilt sich gepanzert) |
-| Moorhueter | `mire_warden` | 20 | Boss | Laternenregen, Wurzelgriff in Moorfaust, ruft Kapplinge; Signaturen Wurzelflut und Herz des Moores; Phasen bei 70 % und 35 % |
+| Gegner | id | Rang | Rolle |
+|---|---|---|---|
+| Mooskappling | `mossling` | Gewoehnlich | lauert als Moospolster, springt, Sporenstoss hinterlaesst einen Pfuhl |
+| Schilfgaenger | `reedwalker` | Spezialist | haelt Abstand, Irrlichter und Schlickwuerfe, Wurzelschlingen, segnet verletzte Verbuendete |
+| Moorwaechter | `bog_guardian` | Elite | Moorstampfer, Sumpfatem, Schlammwalze; Signatur Wurzelschlaf (heilt sich gepanzert) |
+| Moorhueter | `mire_warden` | Boss | Laternenregen, Wurzelgriff in Moorfaust, ruft Kapplinge; Signaturen Wurzelflut und Herz des Moores; Phasen bei 70 % und 35 % |
 
 Alle vier wachsen nach, wenn sie einige Sekunden nicht getroffen werden, und heilen in ihren eigenen Pfuehlen: Gegner
-herauslocken und dranbleiben. Sie ziehen durch Atoxic, Aussenbezirk und die Tiefe. Die Auftraege folgen auf den Schrottbaron.
+herauslocken und dranbleiben.
 
 **Aschenspul-Giesserei (Ashcoil Foundry)**, Panzerung und Ueberhitzen:
 
-| Gegner | id | Stufe | Rang | Rolle |
-|---|---|---|---|---|
-| Aschenkriecher | `ash_crawler` | 22 | Gewoehnlich | vierbeiniger Kessel: Rammstoss, Glutstoss mit Glutlache, Kesselsprung |
-| Patrouillenautomat | `patrol_automaton` | 25 | Spezialist | haelt Abstand, Glutbolzen und Salven, Kohleminen, Werksalarm |
-| Hochofenkoloss | `furnace_colossus` | 28 | Elite | Schlackenstampfer, Dampframme; Signatur Hochofenatem |
-| Schmiedeherr | `forge_overlord` | 30 | Boss | Ambosshieb, Glutregen, Herzfeuer, Ring des Schmiedefeuers, ruft Kriecher; Signatur Kernentladung; Phasen bei 66 % und 33 % |
+| Gegner | id | Rang | Rolle |
+|---|---|---|---|
+| Aschenkriecher | `ash_crawler` | Gewoehnlich | vierbeiniger Kessel: Rammstoss, Glutstoss mit Glutlache, Kesselsprung |
+| Patrouillenautomat | `patrol_automaton` | Spezialist | haelt Abstand, Glutbolzen und Salven, Kohleminen, Werksalarm |
+| Hochofenkoloss | `furnace_colossus` | Elite | Schlackenstampfer, Dampframme; Signatur Hochofenatem |
+| Schmiedeherr | `forge_overlord` | Boss | Ambosshieb, Glutregen, Herzfeuer, Ring des Schmiedefeuers, ruft Kriecher; Signatur Kernentladung; Phasen bei 66 % und 33 % |
 
 Ihre Panzerung schluckt Schaden von vorn: in den Ruecken gehen oder warten. Jeder Angriff heizt den Kessel auf (oranger
 Balken). Ist er voll, steht der Gegner einige Sekunden still, die Panzerung offen, und nimmt deutlich mehr Schaden. Der
-Schmiedeherr entlaedt danach seinen Kern: rechtzeitig weglaufen. Sie patrouillieren im Industriebezirk, im
-Wissenschaftsbezirk und in der Tiefe. Die Auftraege folgen auf den Moorhueter.
+Schmiedeherr entlaedt danach seinen Kern: rechtzeitig weglaufen.
 
 **Schwarzdampf-Bund (Blacksteam Covenant)**, Flueche und magische Barrieren:
 
-| Gegner | id | Stufe | Rang | Rolle |
-|---|---|---|---|---|
-| Akolyth | `covenant_acolyte` | 32 | Gewoehnlich | haelt Abstand, Seelenpfeile, Trauerlaterne mit Fluchlache, Schutzgebet |
-| Schattenritter | `shadow_knight` | 35 | Spezialist | Schattenklinge, Schattensprung, Fluchsiegel (Fallen), Seelenernte |
-| Bundwaechter | `covenant_sentinel` | 38 | Elite | Kolben, Schildstoss, Schutzwall, Sternsturm; Signatur Bannkreis |
-| Erzbischof des Bundes | `covenant_archon` | 40 | Boss | Laternenstrahl und -regen, Fluchwelle, Bundessegen, ruft Akolythen; Signatur Letztes Urteil; Phasen bei 68 % und 35 % |
+| Gegner | id | Rang | Rolle |
+|---|---|---|---|
+| Akolyth | `covenant_acolyte` | Gewoehnlich | haelt Abstand, Seelenpfeile, Trauerlaterne mit Fluchlache, Schutzgebet |
+| Schattenritter | `shadow_knight` | Spezialist | Schattenklinge, Schattensprung, Fluchsiegel (Fallen), Seelenernte |
+| Bundwaechter | `covenant_sentinel` | Elite | Kolben, Schildstoss, Schutzwall, Sternsturm; Signatur Bannkreis |
+| Erzbischof des Bundes | `covenant_archon` | Boss | Laternenstrahl und -regen, Fluchwelle, Bundessegen, ruft Akolythen; Signatur Letztes Urteil; Phasen bei 68 % und 35 % |
 
 Ihre Angriffe legen **Fluchmale** auf (violette Rauten ueber dem Lebensbalken): jedes Mal zehrt am Leben und laesst mehr
 Schaden durch, das fuenfte entlaedt sich mit einem Schlag. Male vergehen, wenn eine Weile keines dazukommt, wenn ihr
 Urheber faellt oder wenn man eine Barriere bricht. Jeder Gegner traegt eine **Barriere** (tuerkiser Balken, kreisende
 Splitter), die allen Schaden schluckt. Bricht sie, wird sein Angriff unterbrochen, er taumelt einige Sekunden und nimmt
 mehr Schaden; bleibt er danach ungetroffen, laedt sie sich wieder auf. Das Letzte Urteil des Erzbischofs holt vier Sekunden
-aus: Barriere brechen oder weglaufen. Sie ziehen durch Wissenschaftsbezirk, Innenstadt, Hafenviertel und Atoxic. Die
-Auftraege folgen auf den Schmiedeherrn.
+aus: Barriere brechen oder weglaufen.
 
 **Himmelsmessing-Korsaren (Skybrass Corsairs)**, Beweglichkeit und Verstaerkung aus der Luft:
 
-| Gegner | id | Stufe | Rang | Rolle |
-|---|---|---|---|---|
-| Deckmatrose | `sky_deckhand` | 42 | Gewoehnlich | Tauhieb, Enterhaken zieht heran, setzt mit einem Sprung ueber den Helden in seinen Ruecken |
-| Gleiterspaeher | `glider_scout` | 45 | Spezialist | hebt ab, Blendkugeln, Bombenteppich und Sturzflug aus der Luft, springt am Boden zurueck |
-| Entergardist | `boarding_guard` | 48 | Elite | Kolbenfaust, Dampframme, ruft Matrosen in Frachtkapseln; Signatur Deckbrecher |
-| Korsarenadmiral | `corsair_admiral` | 50 | Boss | Sphaerenhieb, Windschritt, Luftlandung, Fliegerstaffel; Signaturen Breitseite und Sturmanker; Phasen bei 66 % und 33 % |
+| Gegner | id | Rang | Rolle |
+|---|---|---|---|
+| Deckmatrose | `sky_deckhand` | Gewoehnlich | Tauhieb, Enterhaken zieht heran, setzt mit einem Sprung ueber den Helden in seinen Ruecken |
+| Gleiterspaeher | `glider_scout` | Spezialist | hebt ab, Blendkugeln, Bombenteppich und Sturzflug aus der Luft, springt am Boden zurueck |
+| Entergardist | `boarding_guard` | Elite | Kolbenfaust, Dampframme, ruft Matrosen in Frachtkapseln; Signatur Deckbrecher |
+| Korsarenadmiral | `corsair_admiral` | Boss | Sphaerenhieb, Windschritt, Luftlandung, Fliegerstaffel; Signaturen Breitseite und Sturmanker; Phasen bei 66 % und 33 % |
 
 Der **Gleiter** schwebt gut zwei Meter hoch: Geschosse und Flaechen treffen ihn, Nahkampf nur im Sprung. Genug Schaden im
 Flug oder eine Betaeubung laesst ihn abstuerzen, dann liegt er einige Sekunden offen und nimmt mehr Schaden. **Kapseln** und
 Breitseiten kuendigen sich als Kreise am Boden an; wo eine Kapsel aufschlaegt, steigt ein Korsar aus (hoechstens vier Helfer
-je Rufer). Sie ziehen durch Hafenviertel, Aussenbezirk, Innenstadt und Wissenschaftsbezirk. Die Auftraege folgen auf den Erzbischof.
+je Rufer).
 
 **Chronophagen-Dominium (Chronophage Dominion)**, Zeit, Teleport und Energieschilde:
 
-| Gegner | id | Stufe | Rang | Rolle |
-|---|---|---|---|---|
-| Zeitirrlicht | `time_wisp` | 52 | Gewoehnlich | schwebender Ringkoerper: Zeitsplitter, Nachhall (schlaegt zweimal ein), flackert auf Abstand |
-| Leerenwaechter | `void_sentinel` | 55 | Spezialist | Barriere, Phasenschritt hinter den Helden mit Leerenstoss, Sekundenfaecher, Zeitblase |
-| Zeitgolem | `time_golem` | 58 | Elite | Barriere, Stundenfaust, Zeitstrom, Rueckspulung; Signatur Echoschlag (dreimal dieselbe Stelle) |
-| Monarch der Chronophagen | `chronophage_monarch` | 60 | Boss | Zeigerhieb, Teleport, Glockenschlag, Stillstand, ruft Irrlichter; Signaturen Zeigersturz und Ungeschehen; Phasen bei 66 % und 33 % |
+| Gegner | id | Rang | Rolle |
+|---|---|---|---|
+| Zeitirrlicht | `time_wisp` | Gewoehnlich | schwebender Ringkoerper: Zeitsplitter, Nachhall (schlaegt zweimal ein), flackert auf Abstand |
+| Leerenwaechter | `void_sentinel` | Spezialist | Barriere, Phasenschritt hinter den Helden mit Leerenstoss, Sekundenfaecher, Zeitblase |
+| Zeitgolem | `time_golem` | Elite | Barriere, Stundenfaust, Zeitstrom, Rueckspulung; Signatur Echoschlag (dreimal dieselbe Stelle) |
+| Monarch der Chronophagen | `chronophage_monarch` | Boss | Zeigerhieb, Teleport, Glockenschlag, Stillstand, ruft Irrlichter; Signaturen Zeigersturz und Ungeschehen; Phasen bei 66 % und 33 % |
 
 **Teleporte** zeigen ihren Ankunftsort als violetten Kreis. **Echos** schlagen an derselben Stelle noch einmal ein, der
 dunklere Kreis bleibt so lange stehen. In einem **Zeitfeld** laufen eigene Abklingzeiten langsamer (Anzeige ZEIT STOCKT) und
 die des Dominiums schneller. Beim **Zurueckspulen** kehrt der Gegner an den Ort und zu dem Leben von vor vier Sekunden zurueck:
-seinen Schild rechtzeitig brechen verhindert es. Sie ziehen durch Wissenschaftsbezirk, Innenstadt, Atoxic und die Tiefe.
-Die Auftraege folgen auf den Korsarenadmiral.
+seinen Schild rechtzeitig brechen verhindert es.
 
 ## Streifen statt Lager
 
@@ -101,8 +114,7 @@ Aenderungen an einer Karte neu ausfuehren).
 
 ## Definitionsdatei
 
-- `faction`: `id`, `name`, `motto`, `levels` (bestimmt auch die Ladereihenfolge, `after` darf auf niedrigere Fraktionen
-  zeigen), `colour`, `fumes`, `sparks`, `pools` (Farben von Dunst, Funken und Pfuehlen), `hideout` (Requisit, aus dem Verborgene springen),
+- `faction`: `id`, `name`, `motto`, `colour`, `fumes`, `sparks`, `pools` (Farben von Dunst, Funken und Pfuehlen), `hideout` (Requisit, aus dem Verborgene springen),
   `wardShard` (Requisit, das eine Barriere umkreist).
 - `props`: `id`, `model`, dazu `spin` (Drehung im Flug), `light`, `colour`. Verstecke, Fallen und Geschosse nennen Requisiten nach `id`.
 - `items`: `id`, `name`, `kind` (`material`, `quest`, `gear`), bei `gear` `power` (Zuwachs der Ausruestungsstaerke).
@@ -111,7 +123,7 @@ Aenderungen an einer Karte neu ausfuehren).
 
 | Feld | Bedeutung |
 |---|---|
-| `id`, `name`, `level`, `rank` | `rank`: `common`, `specialist`, `elite`, `boss` |
+| `id`, `name`, `rank` | `rank`: `common`, `specialist`, `elite`, `boss` |
 | `archetype` | `melee`, `ranged`, `magic` |
 | `model`, `scale`, `species` | GLB unter `assets/`, Groesse, Bewegungsstil (`human`, `ratfolk`, `automaton`) |
 | `health`, `partyHealth` | Leben; Zuschlag je weiterem Gruppenmitglied in 60 m (0.6 = +60 %) |

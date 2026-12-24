@@ -94,12 +94,10 @@ TEST("Gegner: Definitionen aller Fraktionen laden fehlerfrei und vollstaendig") 
                          "covenant_acolyte", "shadow_knight", "covenant_sentinel", "covenant_archon",
                          "sky_deckhand", "glider_scout", "boarding_guard", "corsair_admiral",
                          "time_wisp", "void_sentinel", "time_golem", "chronophage_monarch"};
-    const int levels[] = {2, 5, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30, 32, 35, 38, 40, 42, 45, 48, 50, 52, 55, 58, 60};
     const game::EnemyRank ranks[] = {game::EnemyRank::Common, game::EnemyRank::Specialist, game::EnemyRank::Elite, game::EnemyRank::Boss};
     for (int i = 0; i < int(std::size(ids)); ++i) {
         const game::EnemyDef* e = c.enemy(c.enemyIndex(ids[i]));
         CHECK(e != nullptr);
-        CHECK_EQ(e->level, levels[i]);
         CHECK(e->rank == ranks[i % 4]);
         CHECK(e->loot >= 0);
         CHECK(e->abilities.size() >= 3);
@@ -123,8 +121,7 @@ TEST("Gegner: fehlerhafte Definitionen werden mit Fundstelle abgelehnt") {
     CHECK(!game::addEnemyDefinitions("{ kaputt", c, problems));
     CHECK_EQ(int(problems.size()), 1);
     problems.clear();
-    const std::string bad = R"({"faction": {"id": "x", "name": "X"}, "enemies": [{"id": "a", "name": "A", "model": "m", "level": 99,
-        "rank": "riese", "archetype": "melee", "health": 10, "damage": 1, "loot": "fehlt",
+    const std::string bad = R"({"faction": {"id": "x", "name": "X"}, "enemies": [{"id": "a", "name": "A", "model": "m", "rank": "riese", "archetype": "melee", "health": 10, "damage": 1, "loot": "fehlt",
         "attack": {"id": "h", "name": "H", "kind": "strike", "anim": "claw_swipe", "windup": 0.4, "cooldown": 1}}]})";
     CHECK(!game::addEnemyDefinitions(bad, c, problems));
     CHECK(problems.size() >= 3);
@@ -133,8 +130,7 @@ TEST("Gegner: fehlerhafte Definitionen werden mit Fundstelle abgelehnt") {
 }
 
 TEST("Gegner: Werte aendern sich allein durch die Definitionsdatei") {
-    const std::string text = R"({"faction": {"id": "x", "name": "X"}, "props": [{"id": "crystal", "model": "k"}], "enemies": [{"id": "a", "name": "A", "model": "m", "level": 3,
-        "rank": "elite", "archetype": "magic", "health": 321, "damage": 7, "run": 6.5,
+    const std::string text = R"({"faction": {"id": "x", "name": "X"}, "props": [{"id": "crystal", "model": "k"}], "enemies": [{"id": "a", "name": "A", "model": "m", "rank": "elite", "archetype": "magic", "health": 321, "damage": 7, "run": 6.5,
         "attack": {"id": "h", "name": "H", "kind": "throw", "missile": "crystal", "anim": "scrap_toss", "windup": 0.4, "cooldown": 1, "range": [0, 12]}}]})";
     game::EnemyCatalog c;
     std::vector<std::string> problems;
@@ -608,11 +604,8 @@ TEST("Gegner: Aschenkriecher setzt vier Beine, ohne sie zu dehnen oder zu rutsch
     CHECK(place(pose(fallen)[size_t(rig.find("pelvis"))]).y < standing.y - 0.2f);
 }
 
-TEST("Gegner: Fraktionen laden nach Stufe und unbekannte Requisiten werden abgelehnt") {
-    const game::EnemyCatalog& c = definitions();
-    for (size_t f = 1; f < c.factions.size(); ++f) CHECK(c.factions[f - 1].maxLevel <= c.factions[f].minLevel);
-    const std::string bad = R"({"faction": {"id": "x", "name": "X"}, "enemies": [{"id": "a", "name": "A", "model": "m", "level": 3,
-        "rank": "elite", "archetype": "magic", "health": 321, "damage": 7,
+TEST("Gegner: unbekannte Requisiten werden abgelehnt") {
+    const std::string bad = R"({"faction": {"id": "x", "name": "X"}, "enemies": [{"id": "a", "name": "A", "model": "m", "rank": "elite", "archetype": "magic", "health": 321, "damage": 7,
         "attack": {"id": "h", "name": "H", "kind": "throw", "missile": "fehlt", "anim": "scrap_toss", "windup": 0.4, "cooldown": 1, "range": [0, 12]}}]})";
     game::EnemyCatalog fresh;
     std::vector<std::string> problems;
@@ -1107,4 +1100,21 @@ TEST("Gegner: Ringe kreisen, das Irrlicht schwebt und sinkt gefallen zu Boden") 
         CHECK(posed(5.0f, true)[body].m[13] < 10.0f + 0.6f * e.scale);
         if (e.posture.hover > 0) CHECK(std::min(early[size_t(rig.foot[0])].m[13], early[size_t(rig.foot[1])].m[13]) > 10.0f + 0.1f * e.scale);
     }
+}
+
+TEST("Gegner: Fraktionen sind je Rang gleich stark, damit jede Karte offen steht") {
+    const game::EnemyCatalog& c = definitions();
+    const game::EnemyRank ranks[] = {game::EnemyRank::Common, game::EnemyRank::Specialist, game::EnemyRank::Elite, game::EnemyRank::Boss};
+    for (const game::EnemyRank rank : ranks) {
+        float weakest = 1e9f, toughest = 0, softest = 1e9f, hardest = 0;
+        for (const game::EnemyDef& e : c.enemies) {
+            if (e.rank != rank) continue;
+            weakest = std::min(weakest, e.health), toughest = std::max(toughest, e.health);
+            softest = std::min(softest, e.damage), hardest = std::max(hardest, e.damage);
+        }
+        CHECK(toughest < weakest * 1.3f);
+        CHECK(hardest < softest * 1.3f);
+    }
+    for (const game::QuestDef& q : c.quests)
+        if (q.after >= 0) CHECK(c.quests[size_t(q.after)].map.empty() || q.map == c.quests[size_t(q.after)].map);
 }

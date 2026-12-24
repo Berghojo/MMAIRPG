@@ -22,7 +22,7 @@ struct EventWave {
 };
 
 struct EventStage {
-    std::string id, text, alias;
+    std::string id, text, alias, marker, action, counter;
     EventGoal goal = EventGoal::Defend;
     float time = 240;
     float amount = 0;
@@ -41,6 +41,7 @@ struct EventDef {
     std::string id, name, map, announce, prop;
     float patience = 240;
     float integrity = 100;
+    float weight = 1;
     int xp = 0, coins = 0;
     std::vector<EventSite> sites;
     std::vector<EventStage> stages;

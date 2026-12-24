@@ -1,10 +1,9 @@
 {
   "faction": {
-    "presence": [{"map": "aussenbezirk", "groups": 2}, {"map": "dietiefe", "groups": 1}, {"map": "atoxic", "groups": 3}],
+    "presence": [{"map": "aussenbezirk", "groups": 4}, {"map": "atoxic", "groups": 3}],
     "id": "mirebound",
     "name": "Moorzirkel",
     "motto": "Was der Sumpf nimmt, waechst wieder.",
-    "levels": [12, 20],
     "colour": [0.30, 0.62, 0.42],
     "fumes": [0.44, 0.60, 0.40],
     "sparks": [0.25, 1.0, 0.75],
@@ -30,21 +29,21 @@
   ],
 
   "loot": [
-    {"id": "mooskappling", "coins": [10, 18], "drops": [
+    {"id": "mooskappling", "coins": [2, 6], "drops": [
       {"item": "sporenkappe", "chance": 0.6, "count": [1, 2]},
       {"item": "schilfgurt", "chance": 0.04}
     ]},
-    {"id": "schilfgaenger", "coins": [16, 28], "drops": [
+    {"id": "schilfgaenger", "coins": [5, 11], "drops": [
       {"item": "irrlichtauge", "chance": 0.75},
       {"item": "gruenspan", "chance": 0.5, "count": [1, 2]},
       {"item": "schilfgurt", "chance": 0.08}
     ]},
-    {"id": "moorwaechter", "coins": [45, 75], "drops": [
+    {"id": "moorwaechter", "coins": [18, 32], "drops": [
       {"item": "moorherz_splitter", "chance": 1.0},
       {"item": "gruenspan", "chance": 0.9, "count": [2, 4]},
       {"item": "wurzelpanzer", "chance": 0.3}
     ]},
-    {"id": "moorhueter", "coins": [220, 320], "drops": [
+    {"id": "moorhueter", "coins": [90, 140], "drops": [
       {"item": "hueterlaterne", "chance": 1.0},
       {"item": "moorherz_splitter", "chance": 1.0, "count": [2, 3]},
       {"item": "irrlichtauge", "chance": 1.0, "count": [2, 4]},
@@ -56,21 +55,20 @@
     {
       "id": "mossling",
       "name": "Mooskappling",
-      "level": 12,
       "rank": "common",
       "archetype": "melee",
       "model": "models/enemies/mirebound/mossling.glb",
       "scale": 0.78,
       "stride": 0.62,
       "species": "human",
-      "health": 170, "damage": 15, "defense": 8, "poise": 0.05,
+      "health": 90, "damage": 9, "defense": 4, "poise": 0.05,
       "walk": 1.0, "run": 3.9,
       "aggro": 15, "leash": 45, "ambush": 6.0, "assist": 16,
       "regeneration": {"rate": 0.05, "delay": 3.5},
       "patrol": {"kind": "wander", "radius": 6, "pause": [2.0, 5.0]},
       "preferred": [1.0, 1.7],
       "partyHealth": 0.15,
-      "xp": 70,
+      "xp": 30,
       "loot": "mooskappling",
       "light": {"colour": [0.15, 1.0, 0.8], "strength": 0.5, "bone": "head"},
       "posture": {"spine": -0.06, "neck": -0.50, "arms": 0.15, "spread": 0.20, "elbows": 0.35},
@@ -87,20 +85,19 @@
     {
       "id": "reedwalker",
       "name": "Schilfgaenger",
-      "level": 15,
       "rank": "specialist",
       "archetype": "magic",
       "model": "models/enemies/mirebound/reedwalker.glb",
       "scale": 1.08,
       "species": "automaton",
-      "health": 270, "damage": 19, "defense": 12, "poise": 0.08,
+      "health": 135, "damage": 11, "defense": 6, "poise": 0.08,
       "walk": 1.4, "run": 4.2,
       "aggro": 22, "leash": 52, "assist": 22,
       "regeneration": {"rate": 0.03, "delay": 4.0},
       "patrol": {"kind": "route", "pause": [2.0, 4.5], "route": [[-8, 3], [2, 9], [9, -2], [-1, -8]]},
       "preferred": [8.0, 13.0],
       "partyHealth": 0.2,
-      "xp": 130,
+      "xp": 65,
       "loot": "schilfgaenger",
       "light": {"colour": [0.12, 1.0, 0.85], "strength": 1.6, "bone": "head"},
       "posture": {"spine": 0.14, "neck": -0.10, "arms": 0.10, "spread": 0.06, "elbows": 0.30},
@@ -121,21 +118,20 @@
     {
       "id": "bog_guardian",
       "name": "Moorwaechter",
-      "level": 18,
       "rank": "elite",
       "archetype": "melee",
       "model": "models/enemies/mirebound/bog_guardian.glb",
       "scale": 1.52,
       "stride": 0.80,
       "species": "automaton",
-      "health": 1500, "damage": 31, "defense": 30, "poise": 0.25,
+      "health": 700, "damage": 20, "defense": 18, "poise": 0.25,
       "walk": 1.1, "run": 3.6,
       "aggro": 19, "leash": 48, "assist": 18,
       "regeneration": {"rate": 0.025, "delay": 5.0},
       "patrol": {"kind": "wander", "radius": 5, "pause": [3.0, 7.0]},
       "preferred": [1.6, 2.8],
       "partyHealth": 0.45,
-      "xp": 480,
+      "xp": 260,
       "loot": "moorwaechter",
       "light": {"colour": [0.15, 1.0, 0.75], "strength": 1.4, "bone": "chest"},
       "posture": {"spine": 0.05, "arms": 0.10, "spread": 0.16, "elbows": 0.35},
@@ -156,21 +152,20 @@
     {
       "id": "mire_warden",
       "name": "Moorhueter",
-      "level": 20,
       "rank": "boss",
       "archetype": "magic",
       "model": "models/enemies/mirebound/mire_warden.glb",
       "scale": 1.72,
       "stride": 0.9,
       "species": "human",
-      "health": 5600, "damage": 38, "defense": 36, "poise": 1.0,
+      "health": 2800, "damage": 25, "defense": 24, "poise": 1.0,
       "walk": 1.1, "run": 3.8,
       "aggro": 22, "leash": 45, "assist": 30,
       "regeneration": {"rate": 0.02, "delay": 6.0},
       "patrol": {"kind": "guard"},
       "preferred": [2.0, 3.6],
       "partyHealth": 0.6,
-      "xp": 2200,
+      "xp": 1200,
       "loot": "moorhueter",
       "light": {"colour": [0.12, 1.0, 0.70], "strength": 3.0, "bone": "chest"},
       "posture": {"spine": 0.04, "spread": 0.22, "arms": 0.12, "elbows": 0.30},
@@ -202,26 +197,26 @@
 
   "groups": [
     {"id": "sporenkreis", "name": "Sporenkreis", "distance": [140, 5000], "ambush": 0.6, "limit": 2, "respawn": 25,
-     "maps": [{"map": "aussenbezirk", "weight": 3}, {"map": "dietiefe", "weight": 2}, {"map": "atoxic", "weight": 3}],
+     "maps": [{"map": "aussenbezirk", "weight": 3}, {"map": "atoxic", "weight": 3}],
      "members": [{"enemy": "mossling", "count": [3, 5]}]},
     {"id": "schilfwanderer", "name": "Schilfwanderer", "distance": [200, 5000], "ambush": 0.2, "limit": 2, "respawn": 45,
-     "maps": [{"map": "aussenbezirk", "weight": 3}, {"map": "dietiefe", "weight": 1}, {"map": "atoxic", "weight": 3}],
+     "maps": [{"map": "aussenbezirk", "weight": 3}, {"map": "atoxic", "weight": 3}],
      "members": [{"enemy": "reedwalker", "count": [1, 2]}, {"enemy": "mossling", "count": [1, 3]}]},
     {"id": "wurzelzug", "name": "Wurzelzug", "distance": [280, 5000], "limit": 1, "respawn": 160,
-     "maps": [{"map": "aussenbezirk", "weight": 1.2}, {"map": "atoxic", "weight": 1.5}],
+     "maps": [{"map": "aussenbezirk", "weight": 1.2}, {"map": "atoxic", "weight": 1.2}],
      "members": [{"enemy": "bog_guardian", "count": [1, 1]}, {"enemy": "reedwalker", "count": [0, 1]}, {"enemy": "mossling", "count": [1, 3]}]},
     {"id": "hueterprozession", "name": "Prozession des Moorhueters", "distance": [360, 5000], "limit": 1, "respawn": 420,
-     "maps": [{"map": "aussenbezirk", "weight": 0.5}, {"map": "atoxic", "weight": 0.6}],
+     "maps": [{"map": "aussenbezirk", "weight": 0.5}, {"map": "atoxic", "weight": 0.5}],
      "members": [{"enemy": "mire_warden", "count": [1, 1]}, {"enemy": "reedwalker", "count": [1, 2]}, {"enemy": "mossling", "count": [1, 2]}]}
   ],
   "quests": [
     {"id": "etwas_im_moos", "name": "Etwas im Moos", "text": "Auf den Westfeldern bewegen sich die Moospolster. Schlage die Mooskapplinge zurueck.",
-     "map": "aussenbezirk", "kill": "mossling", "count": 8, "after": "schrottbaron", "xp": 700, "coins": 90},
+     "map": "aussenbezirk", "kill": "mossling", "count": 8, "xp": 300, "coins": 30},
     {"id": "augen_im_schilf", "name": "Augen im Schilf", "text": "Nimm den Schilfgaengern ihre Irrlichtaugen ab.",
-     "map": "aussenbezirk", "collect": "irrlichtauge", "count": 3, "after": "etwas_im_moos", "xp": 950, "coins": 130},
+     "map": "aussenbezirk", "collect": "irrlichtauge", "count": 3, "after": "etwas_im_moos", "xp": 450, "coins": 50},
     {"id": "herz_aus_kupfer", "name": "Herz aus Kupfer", "text": "Faelle den Moorwaechter, bevor er auf seinem Zug noch mehr Land ueberwuchert.",
-     "map": "aussenbezirk", "kill": "bog_guardian", "count": 1, "after": "augen_im_schilf", "xp": 1300, "coins": 180},
+     "map": "aussenbezirk", "kill": "bog_guardian", "count": 1, "after": "augen_im_schilf", "xp": 700, "coins": 80},
     {"id": "moorhueter", "name": "Der Moorhueter", "text": "Loesche die Laternen des Moorhueters und brich den Moorzirkel.",
-     "map": "aussenbezirk", "kill": "mire_warden", "count": 1, "after": "herz_aus_kupfer", "xp": 2600, "coins": 500, "power": 0.06}
+     "map": "aussenbezirk", "kill": "mire_warden", "count": 1, "after": "herz_aus_kupfer", "xp": 1500, "coins": 250, "power": 0.06}
   ]
 }

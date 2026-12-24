@@ -1,0 +1,130 @@
+{
+  "events": [
+    {
+      "id": "kesselueberdruck",
+      "name": "Kessel unter Druck",
+      "map": "industriebezirk",
+      "announce": "Ein Kessel droht zu platzen! Oeffnet die Ventile!",
+      "prop": "prop_steam_boiler_unit",
+      "patience": 240,
+      "xp": 350,
+      "coins": 45,
+      "sites": [
+        {"at": [282, -90], "entries": [[6, 24], [-12, -22]], "objectives": [[-2, 6], [6, 11], [-6, -6]]},
+        {"at": [-408, -335], "entries": [[25, 0], [-18, 18]], "objectives": [[13, 0], [-2, 6], [-5, -3]]},
+        {"at": [-190, 20], "entries": [[25, 0], [0, 25], [-24, 6]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "ventile", "text": "Oeffne die drei Notventile", "goal": "valves", "time": 180, "marker": "NOTVENTIL", "action": "Notventil oeffnen", "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 2}, {"enemy": "patrol_automaton", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "schlackenwagen",
+      "name": "Fluessige Fracht",
+      "map": "industriebezirk",
+      "announce": "Ein Pfannenwagen voll Schmelze muss zum Hochofen!",
+      "prop": "prop_ladle_wagon",
+      "patience": 240,
+      "integrity": 140,
+      "xp": 350,
+      "coins": 45,
+      "sites": [
+        {"at": [-250, 225], "entries": [[-18, -18], [-16, 9]], "path": [[0, 0], [-20, -26], [-25, -64], [-37, -110]]},
+        {"at": [326, -32], "entries": [[6, 24], [22, -12], [-23, -6]], "path": [[0, 0], [0, 16], [23, 55], [13, 68]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Begleite den Pfannenwagen", "goal": "escort", "time": 330, "marker": "PFANNENWAGEN", "waves": [{"progress": 0.15, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.6, "enemies": [{"enemy": "patrol_automaton", "count": 1}, {"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "kohlendieb",
+      "name": "Der Kohlendieb",
+      "map": "industriebezirk",
+      "announce": "Jemand stiehlt den Heizern die letzte Kohle!",
+      "patience": 240,
+      "xp": 250,
+      "coins": 60,
+      "sites": [
+        {"at": [305, 190], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [4, -4], [-13, 0]]},
+        {"at": [220, 330], "entries": [[25, 0], [6, 24], [-24, -6]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "jagd", "text": "Stelle den Kohlendieb", "goal": "chase", "time": 75, "alias": "Kohlendieb", "marker": "KOHLENDIEB", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "funkenflug",
+      "name": "Funkenflug",
+      "map": "industriebezirk",
+      "announce": "Gluehende Schlacke rollt durch die Gassen!",
+      "prop": "enemies/ashcoil/slag_bomb",
+      "patience": 240,
+      "xp": 280,
+      "coins": 45,
+      "sites": [
+        {"at": [-33, -62], "entries": [[6, 24], [-6, -24], [22, -12]], "objectives": [[9, 0], [-3, 13], [9, -9], [6, 11], [-6, 2]]},
+        {"at": [-540, 540], "entries": [[12, 22], [-22, 12], [0, -25]], "objectives": [[13, 0], [-2, 6], [9, -9], [6, 11], [0, -13]]},
+        {"at": [288, 51], "entries": [[13, 13], [-12, 12]], "objectives": [[-2, 9], [6, 11], [8, -4], [3, -13], [-11, 6]]}
+      ],
+      "stages": [
+        {"id": "loeschen", "text": "Tritt die Schlackebrocken aus", "goal": "collect", "time": 150, "flee": 1.6, "marker": "AUSTRETEN", "counter": "Geloescht", "waves": [{"delay": 12, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "automatenstreik",
+      "name": "Streik der Automaten",
+      "map": "industriebezirk",
+      "announce": "Die Werksautomaten haben die Arbeit niedergelegt - und die Faeuste erhoben!",
+      "prop": "prop_steam_boiler_unit",
+      "patience": 240,
+      "integrity": 180,
+      "xp": 450,
+      "coins": 60,
+      "sites": [
+        {"at": [-245, 76], "entries": [[-6, -24], [-9, 16]], "objectives": [[-5, -3], [0, -13], [-7, 11]]},
+        {"at": [361, -219], "entries": [[-25, 0], [10, 18]], "objectives": [[-8, -5], [3, 13], [8, 5]]},
+        {"at": [-680, 360], "entries": [[-24, -6], [22, -12]], "objectives": [[9, 0], [-11, -7], [9, -9]]}
+      ],
+      "stages": [
+        {"id": "streik", "text": "Schuetze die Maschinen", "goal": "defend", "time": 240, "marker": "MASCHINE", "waves": [{"delay": 0, "enemies": [{"enemy": "patrol_automaton", "count": 1}, {"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 3, "perExtraMember": 0.5}]}, {"delay": 85, "enemies": [{"enemy": "furnace_colossus", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "schichtwache",
+      "name": "Die Nachtschicht schlaeft",
+      "map": "industriebezirk",
+      "announce": "Der Heizer ist eingenickt. Haltet das Feuer in Gang!",
+      "prop": "prop_steam_boiler_unit",
+      "patience": 240,
+      "xp": 350,
+      "coins": 45,
+      "sites": [
+        {"at": [-330, 700], "entries": [[24, 6], [-13, 22]]},
+        {"at": [246, 383], "entries": [[24, 6], [-18, 18], [-5, -20]]},
+        {"at": [441, 207], "entries": [[12, 22], [-25, 0]]}
+      ],
+      "stages": [
+        {"id": "wache", "text": "Bleib am Kessel und halte ihn warm", "goal": "hold", "time": 200, "amount": 60, "marker": "KESSEL", "waves": [{"delay": 8, "enemies": [{"enemy": "ash_crawler", "count": 2}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}, {"enemy": "patrol_automaton", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "schmiede_erwacht",
+      "name": "Die Schmiede erwacht",
+      "map": "industriebezirk",
+      "announce": "Der Boden glueht. Etwas Grosses steigt aus der Giesserei!",
+      "prop": "enemies/ashcoil/slag_heap",
+      "patience": 300,
+      "weight": 0.45,
+      "xp": 1400,
+      "coins": 180,
+      "sites": [
+        {"at": [-560, -480], "entries": [[25, 0], [0, 25], [-22, -13]], "objectives": [[13, 0], [-2, 9], [-11, -7]]},
+        {"at": [-15, -221], "entries": [[25, 0], [-12, -22], [-12, 20]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "kuehlen", "text": "Kuehle die Schmelzrinnen", "goal": "valves", "time": 180, "marker": "KUEHLHAHN", "action": "Kuehlhahn aufdrehen", "next": "schmiedeherr", "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 3, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "patrol_automaton", "count": 2}]}]},
+        {"id": "schmiedeherr", "text": "Bezwinge den Schmiedeherrn", "goal": "hunt", "time": 420, "waves": [{"delay": 0, "enemies": [{"enemy": "forge_overlord", "count": 1}, {"enemy": "ash_crawler", "count": 2}]}]}
+      ]
+    }
+  ]
+}

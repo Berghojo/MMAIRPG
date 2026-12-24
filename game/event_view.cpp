@@ -17,6 +17,7 @@ constexpr float MARKER_METRES = 60.0f;
 constexpr float MARKER_HEIGHT = 2.6f;
 constexpr float PROP_DRAW_METRES = 260.0f;
 constexpr const char* PROP_DIRECTORY = "models/env/kit/any/";
+constexpr const char* MODEL_DIRECTORY = "models/";
 
 struct Nearby {
     const WorldEvent* event;
@@ -30,13 +31,20 @@ std::vector<Nearby> nearestFirst(const WorldSim& sim, Vec2 hero) {
     return out;
 }
 
+const char* labelOr(const std::string& label, const char* usual) { return label.empty() ? usual : label.c_str(); }
+
+std::string propPath(const std::string& prop) {
+    const bool elsewhere = prop.find('/') != std::string::npos;
+    return (elsewhere ? MODEL_DIRECTORY : PROP_DIRECTORY) + prop + ".glb";
+}
+
 std::string progressText(const WorldEvent& e, const EventStage& stage) {
     char text[96];
     const double left = double(stage.time - e.stageTime);
     const int done = int(std::count(e.turned.begin(), e.turned.end(), 1));
     if (!e.engaged) std::snprintf(text, sizeof(text), "noch %.0f s", double(e.patienceLeft));
-    else if (stage.goal == EventGoal::Valves) std::snprintf(text, sizeof(text), "Ventile %d / %zu   %.0f s", done, e.turned.size(), left);
-    else if (stage.goal == EventGoal::Collect) std::snprintf(text, sizeof(text), "Eingefangen %d / %zu   %.0f s", done, e.turned.size(), left);
+    else if (stage.goal == EventGoal::Valves) std::snprintf(text, sizeof(text), "%s %d / %zu   %.0f s", labelOr(stage.counter, "Ventile"), done, e.turned.size(), left);
+    else if (stage.goal == EventGoal::Collect) std::snprintf(text, sizeof(text), "%s %d / %zu   %.0f s", labelOr(stage.counter, "Eingefangen"), done, e.turned.size(), left);
     else if (stage.goal == EventGoal::Jump) std::snprintf(text, sizeof(text), "Huepfer %.0f / %.0f   %.0f s", double(e.count), double(stage.amount), left);
     else if (stage.goal == EventGoal::Hold) std::snprintf(text, sizeof(text), "Bewacht %.0f / %.0f s   %.0f s", double(e.count), double(stage.amount), left);
     else if (stage.goal == EventGoal::Chase) std::snprintf(text, sizeof(text), "Er entwischt in %.0f s", left);
@@ -70,7 +78,7 @@ void Game::submitEventProps() {
         const EventDef& def = catalog->events[size_t(e.def)];
         if (def.prop.empty()) continue;
         const EventSite& site = def.sites[size_t(e.site)];
-        const std::string path = PROP_DIRECTORY + def.prop + ".glb";
+        const std::string path = propPath(def.prop);
         const uint32_t generation = meshes_->generation();
         const UploadedGlb* model = pbrBank_.findOrLoad(path, *meshes_, renderer_->pbrMaterials());
         if (meshes_->generation() != generation) renderer_->rebindMeshPool();
@@ -90,7 +98,7 @@ void Game::submitEventProps() {
             }
         };
         const EventGoal goal = def.stages[size_t(e.stage)].goal;
-        if (goal == EventGoal::Chase) continue;
+        if (goal == EventGoal::Chase || goal == EventGoal::Hunt) continue;
         if (goal == EventGoal::Collect) {
             for (size_t i = 0; i < e.items.size(); ++i)
                 if (!e.turned[i]) place(e.items[i], float(i));
@@ -121,29 +129,32 @@ void Game::drawEventMarkers(const hud::Kit& K) {
     for (const WorldEvent& e : sim_->worldEvents()) {
         const EventDef& def = catalog->events[size_t(e.def)];
         const EventSite& site = def.sites[size_t(e.site)];
-        const EventGoal goal = def.stages[size_t(e.stage)].goal;
+        const EventStage& stage = def.stages[size_t(e.stage)];
+        const EventGoal goal = stage.goal;
         if (goal == EventGoal::Valves) {
-            for (size_t i = 0; i < e.turned.size(); ++i) mark(site.at + site.objectives[i], e.turned[i] ? "ZU" : "VENTIL", e.turned[i] ? hud::GOOD : hud::GOLD);
+            for (size_t i = 0; i < e.turned.size(); ++i) mark(site.at + site.objectives[i], e.turned[i] ? "ERLEDIGT" : labelOr(stage.marker, "VENTIL"), e.turned[i] ? hud::GOOD : hud::GOLD);
         } else if (goal == EventGoal::Defend) {
-            for (const Vec2& o : site.objectives) mark(site.at + o, "SCHUETZEN", hud::GOLD);
+            for (const Vec2& o : site.objectives) mark(site.at + o, labelOr(stage.marker, "SCHUETZEN"), hud::GOLD);
         } else if (goal == EventGoal::Escort) {
-            mark(sim_->eventFocus(e), "WAGEN", hud::GOLD);
+            mark(sim_->eventFocus(e), labelOr(stage.marker, "WAGEN"), hud::GOLD);
         } else if (goal == EventGoal::Collect) {
             for (size_t i = 0; i < e.items.size(); ++i)
-                if (!e.turned[i]) mark(e.items[i], "FANG MICH", hud::GOLD);
+                if (!e.turned[i]) mark(e.items[i], labelOr(stage.marker, "FANG MICH"), hud::GOLD);
         } else if (goal == EventGoal::Hold) {
-            mark(sim_->eventFocus(e), "BEWACHEN", hud::GOLD);
+            mark(sim_->eventFocus(e), labelOr(stage.marker, "BEWACHEN"), hud::GOLD);
         } else if (goal == EventGoal::Jump) {
             mark(sim_->eventFocus(e), "HUEPF!", hud::GOLD);
         } else if (goal == EventGoal::Chase) {
             for (const int id : e.actors)
-                if (const Actor* thief = sim_->find(id); thief && thief->alive()) mark({thief->anim.pos.x, thief->anim.pos.z}, "DIEB", hud::HOSTILE);
+                if (const Actor* thief = sim_->find(id); thief && thief->alive()) mark({thief->anim.pos.x, thief->anim.pos.z}, labelOr(stage.marker, "DIEB"), hud::HOSTILE);
         }
     }
-    if (sim_->nearbyValve(hero) != 0) {
+    if (const int valve = sim_->nearbyValve(hero)) {
+        const auto event = std::find_if(sim_->worldEvents().begin(), sim_->worldEvents().end(), [&](const WorldEvent& e) { return e.id == valve; });
+        const EventStage& stage = catalog->events[size_t(event->def)].stages[size_t(event->stage)];
         float sx, sy;
         if (camera_.worldToScreen(hero + Vec3{0, 1.2f, 0}, sx, sy))
-            K.text("E  Ventil schliessen", sx + 60 * u, sy, K.label(14, hud::STEAM).at(Align::Left, VAlign::Middle));
+            K.text(std::string("E  ") + labelOr(stage.action, "Ventil schliessen"), sx + 60 * u, sy, K.label(14, hud::STEAM).at(Align::Left, VAlign::Middle));
     }
 }
 

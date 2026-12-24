@@ -12,14 +12,7 @@ namespace {
 constexpr int FIRST_LEVEL_XP = 100;
 constexpr int XP_GROWTH = 70;
 constexpr float POWER_PER_LEVEL = 0.04f;
-constexpr int TRIVIAL_LEVEL_GAP = 4;
-constexpr float TRIVIAL_XP_LOSS = 0.15f;
 constexpr float DUPLICATE_GEAR_COINS = 400.0f;
-
-float experienceShare(int heroLevel, int enemyLevel) {
-    const int gap = heroLevel - enemyLevel - TRIVIAL_LEVEL_GAP;
-    return gap <= 0 ? 1.0f : std::max(0.1f, 1.0f - TRIVIAL_XP_LOSS * float(gap));
-}
 }  // namespace
 
 int xpToNextLevel(int level) { return FIRST_LEVEL_XP + XP_GROWTH * (level - 1); }
@@ -75,7 +68,7 @@ void WorldSim::enemyDefeated(Actor& target) {
         if (const Actor* foe = id ? find(id) : nullptr; foe && foe->slot >= 0 && target.threat.of(id) > 1.0f) byParty = true;
     if (!byParty) return;
     creditRaider(target);
-    grantExperience(int(std::lround(float(def.xp) * experienceShare(progress_.level, def.level))));
+    grantExperience(def.xp);
     if (def.loot >= 0) rollLoot(enemies_->loot[size_t(def.loot)]);
     for (size_t q = 0; q < enemies_->quests.size(); ++q)
         if (enemies_->quests[q].killEnemy == target.enemy.def) advanceQuest(int(q), 1);

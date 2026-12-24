@@ -11,130 +11,12 @@
       "xp": 300,
       "coins": 55,
       "sites": [
-        {
-          "at": [
-            -24,
-            24
-          ],
-          "entries": [
-            [
-              -14,
-              16
-            ],
-            [
-              -16,
-              -16
-            ],
-            [
-              6,
-              22
-            ]
-          ],
-          "path": [
-            [
-              0,
-              0
-            ],
-            [
-              -40,
-              -14
-            ],
-            [
-              -90,
-              -22
-            ]
-          ]
-        },
-        {
-          "at": [
-            24,
-            24
-          ],
-          "entries": [
-            [
-              14,
-              16
-            ],
-            [
-              16,
-              -16
-            ],
-            [
-              -6,
-              22
-            ]
-          ],
-          "path": [
-            [
-              0,
-              0
-            ],
-            [
-              40,
-              -2
-            ],
-            [
-              90,
-              6
-            ]
-          ]
-        }
+        {"at": [-24, 24], "entries": [[-14, 16], [-16, -16], [6, 22]], "path": [[0, 0], [-40, -14], [-90, -22]]},
+        {"at": [24, 24], "entries": [[14, 16], [16, -16], [-6, 22]], "path": [[0, 0], [40, -2], [90, 6]]}
       ],
       "stages": [
-        {
-          "id": "geleit",
-          "text": "Begleite den Wagen",
-          "goal": "escort",
-          "time": 300,
-          "fallback": "zurueck",
-          "waves": [
-            {
-              "progress": 0.25,
-              "enemies": [
-                {
-                  "enemy": "junk_snatcher",
-                  "count": 3,
-                  "perExtraMember": 0.5
-                }
-              ]
-            },
-            {
-              "progress": 0.65,
-              "enemies": [
-                {
-                  "enemy": "junk_snatcher",
-                  "count": 2,
-                  "perExtraMember": 0.5
-                },
-                {
-                  "enemy": "lookout",
-                  "count": 1
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "zurueck",
-          "text": "Hol die Ladung zurueck",
-          "goal": "hunt",
-          "time": 120,
-          "waves": [
-            {
-              "delay": 0,
-              "enemies": [
-                {
-                  "enemy": "boiler_bruiser",
-                  "count": 1
-                },
-                {
-                  "enemy": "junk_snatcher",
-                  "count": 2
-                }
-              ]
-            }
-          ]
-        }
+        {"id": "geleit", "text": "Begleite den Wagen", "goal": "escort", "time": 300, "fallback": "zurueck", "waves": [{"progress": 0.25, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"progress": 0.65, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}]},
+        {"id": "zurueck", "text": "Hol die Ladung zurueck", "goal": "hunt", "time": 120, "waves": [{"delay": 0, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -148,83 +30,11 @@
       "prop": "prop_flower_cart",
       "integrity": 100,
       "sites": [
-        {
-          "at": [
-            24,
-            24
-          ],
-          "entries": [
-            [
-              14,
-              16
-            ],
-            [
-              16,
-              -16
-            ],
-            [
-              -6,
-              22
-            ]
-          ],
-          "path": [
-            [
-              0,
-              0
-            ],
-            [
-              40,
-              -2
-            ],
-            [
-              90,
-              6
-            ]
-          ]
-        },
-        {
-          "at": [
-            -24,
-            24
-          ],
-          "entries": [
-            [
-              -14,
-              16
-            ],
-            [
-              -16,
-              -16
-            ],
-            [
-              6,
-              22
-            ]
-          ],
-          "path": [
-            [
-              0,
-              0
-            ],
-            [
-              -40,
-              -14
-            ],
-            [
-              -90,
-              -22
-            ]
-          ]
-        }
+        {"at": [24, 24], "entries": [[14, 16], [16, -16], [-6, 22]], "path": [[0, 0], [40, -2], [90, 6]]},
+        {"at": [-24, 24], "entries": [[-14, 16], [-16, -16], [6, 22]], "path": [[0, 0], [-40, -14], [-90, -22]]}
       ],
       "stages": [
-        {
-          "id": "torte",
-          "text": "Begleite die Torte - nicht rennen",
-          "goal": "escort",
-          "time": 240,
-          "gentle": true
-        }
+        {"id": "torte", "text": "Begleite die Torte - nicht rennen", "goal": "escort", "time": 240, "gentle": true}
       ]
     },
     {
@@ -237,79 +47,11 @@
       "coins": 40,
       "prop": "prop_hay_wagon",
       "sites": [
-        {
-          "at": [
-            -24,
-            24
-          ],
-          "entries": [
-            [
-              -14,
-              16
-            ],
-            [
-              -16,
-              -16
-            ],
-            [
-              6,
-              22
-            ]
-          ]
-        },
-        {
-          "at": [
-            24,
-            24
-          ],
-          "entries": [
-            [
-              12,
-              10
-            ],
-            [
-              12,
-              -12
-            ],
-            [
-              -10,
-              12
-            ]
-          ]
-        }
+        {"at": [-24, 24], "entries": [[-14, 16], [-16, -16], [6, 22]]},
+        {"at": [24, 24], "entries": [[12, 10], [12, -12], [-10, 12]]}
       ],
       "stages": [
-        {
-          "id": "wache",
-          "text": "Lass niemanden den Kutscher wecken",
-          "goal": "hold",
-          "time": 150,
-          "amount": 45,
-          "waves": [
-            {
-              "delay": 8,
-              "enemies": [
-                {
-                  "enemy": "junk_snatcher",
-                  "count": 2
-                }
-              ]
-            },
-            {
-              "delay": 30,
-              "enemies": [
-                {
-                  "enemy": "junk_snatcher",
-                  "count": 2
-                },
-                {
-                  "enemy": "lookout",
-                  "count": 1
-                }
-              ]
-            }
-          ]
-        }
+        {"id": "wache", "text": "Lass niemanden den Kutscher wecken", "goal": "hold", "time": 150, "amount": 45, "waves": [{"delay": 8, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}, {"delay": 30, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
@@ -322,91 +64,11 @@
       "coins": 35,
       "prop": "prop_cargo_handcart",
       "sites": [
-        {
-          "at": [
-            -24,
-            24
-          ],
-          "entries": [
-            [
-              -14,
-              16
-            ],
-            [
-              -16,
-              -16
-            ],
-            [
-              6,
-              22
-            ]
-          ],
-          "objectives": [
-            [
-              -10,
-              0
-            ],
-            [
-              0,
-              12
-            ],
-            [
-              10,
-              -6
-            ],
-            [
-              -4,
-              -10
-            ]
-          ]
-        },
-        {
-          "at": [
-            24,
-            24
-          ],
-          "entries": [
-            [
-              12,
-              10
-            ],
-            [
-              12,
-              -12
-            ],
-            [
-              -10,
-              12
-            ]
-          ],
-          "objectives": [
-            [
-              10,
-              0
-            ],
-            [
-              0,
-              12
-            ],
-            [
-              -6,
-              -14
-            ],
-            [
-              8,
-              -8
-            ]
-          ]
-        }
+        {"at": [-24, 24], "entries": [[-14, 16], [-16, -16], [6, 22]], "objectives": [[-10, 0], [0, 12], [10, -6], [-4, -10]]},
+        {"at": [24, 24], "entries": [[12, 10], [12, -12], [-10, 12]], "objectives": [[10, 0], [0, 12], [-6, -14], [8, -8]]}
       ],
       "stages": [
-        {
-          "id": "fangen",
-          "text": "Fang die ausgebuexten Karren",
-          "goal": "collect",
-          "time": 100,
-          "flee": 3.5
-        }
+        {"id": "fangen", "text": "Fang die ausgebuexten Karren", "goal": "collect", "time": 100, "flee": 3.5}
       ]
     },
     {
@@ -418,56 +80,85 @@
       "xp": 180,
       "coins": 35,
       "sites": [
-        {
-          "at": [
-            -24,
-            24
-          ],
-          "entries": [
-            [
-              0,
-              0
-            ]
-          ],
-          "objectives": [
-            [
-              -30,
-              -12
-            ],
-            [
-              -6,
-              18
-            ],
-            [
-              14,
-              -8
-            ],
-            [
-              0,
-              0
-            ]
-          ]
-        }
+        {"at": [-24, 24], "entries": [[0, 0]], "objectives": [[-30, -12], [-6, 18], [14, -8], [0, 0]]}
       ],
       "stages": [
-        {
-          "id": "jagd",
-          "text": "Fang den Gurkendieb",
-          "goal": "chase",
-          "time": 75,
-          "alias": "Gurkendieb",
-          "waves": [
-            {
-              "delay": 0,
-              "enemies": [
-                {
-                  "enemy": "lookout",
-                  "count": 1
-                }
-              ]
-            }
-          ]
-        }
+        {"id": "jagd", "text": "Fang den Gurkendieb", "goal": "chase", "time": 75, "alias": "Gurkendieb", "waves": [{"delay": 0, "enemies": [{"enemy": "lookout", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "moor_kommt",
+      "name": "Das Moor kommt naeher",
+      "map": "aussenbezirk",
+      "announce": "Ueber Nacht ist das Moor bis an die Felder gekrochen!",
+      "prop": "prop_hay_wagon",
+      "patience": 240,
+      "integrity": 180,
+      "xp": 450,
+      "coins": 60,
+      "sites": [
+        {"at": [-486, 491], "entries": [[-6, 24], [-25, 0]], "objectives": [[-3, 13], [-11, -7], [-13, 3]]},
+        {"at": [110, 220], "entries": [[-18, 18], [15, 9], [-15, -9]], "objectives": [[6, 0], [-2, 6], [-11, -7]]},
+        {"at": [435, -14], "entries": [[-24, 6], [0, -25], [24, -6]], "objectives": [[13, 0], [-5, -3], [9, -9]]}
+      ],
+      "stages": [
+        {"id": "ernte", "text": "Schuetze die Ernte", "goal": "defend", "time": 240, "marker": "ERNTE", "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "reedwalker", "count": 1}, {"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}, {"delay": 80, "enemies": [{"enemy": "bog_guardian", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "irrlichter",
+      "name": "Irrlichter am Weg",
+      "map": "aussenbezirk",
+      "announce": "Irrlichter locken die Kinder ins Moor!",
+      "prop": "enemies/mirebound/bog_light",
+      "patience": 240,
+      "xp": 280,
+      "coins": 45,
+      "sites": [
+        {"at": [220, 220], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [-11, -7], [9, -9], [6, 11]]},
+        {"at": [-495, 540], "entries": [[-24, 6], [-12, -22]], "objectives": [[13, 0], [-2, 9], [-11, -7], [6, -6], [-13, 3]]},
+        {"at": [45, 157], "entries": [[22, 13], [-22, 12]], "objectives": [[6, 0], [-3, 13], [6, 11], [-13, 3], [-4, 4]]}
+      ],
+      "stages": [
+        {"id": "lichter", "text": "Fang die Irrlichter ein", "goal": "collect", "time": 160, "flee": 3.2, "marker": "IRRLICHT", "counter": "Gefangen", "waves": [{"delay": 12, "enemies": [{"enemy": "mossling", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "wurzelbrunnen",
+      "name": "Wurzeln im Brunnen",
+      "map": "aussenbezirk",
+      "announce": "Das Brunnenwasser schmeckt nach Moor. Reisst die Wurzeln heraus!",
+      "prop": "enemies/mirebound/root_snare",
+      "patience": 240,
+      "xp": 350,
+      "coins": 45,
+      "sites": [
+        {"at": [0, 6], "entries": [[24, 6], [-24, 6], [-12, -22]], "objectives": [[9, 0], [-8, -5], [-13, 3]]},
+        {"at": [-549, 320], "entries": [[25, 0], [-25, 0], [0, -23]], "objectives": [[13, 0], [-11, -7], [6, -6]]},
+        {"at": [205, 529], "entries": [[6, 24], [-22, 12], [13, -22]], "objectives": [[9, 0], [-3, 13], [9, -9]]}
+      ],
+      "stages": [
+        {"id": "wurzeln", "text": "Reiss die drei Wurzeln heraus", "goal": "valves", "time": 180, "marker": "WURZEL", "action": "Wurzel herausreissen", "counter": "Ausgerissen", "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "mossling", "count": 2}, {"enemy": "reedwalker", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "hueter_erhebt_sich",
+      "name": "Der Hueter erhebt sich",
+      "map": "aussenbezirk",
+      "announce": "Der Nebel hat Schultern. Der Moorhueter geht um!",
+      "prop": "prop_hay_wagon",
+      "patience": 300,
+      "integrity": 190,
+      "weight": 0.45,
+      "xp": 1400,
+      "coins": 180,
+      "sites": [
+        {"at": [419, -70], "entries": [[-17, 10], [-13, -13]], "objectives": [[-2, 6], [-11, -7], [-13, 3]]},
+        {"at": [19, 523], "entries": [[24, 6], [0, 25], [-24, 6]], "objectives": [[6, 0], [-3, 13], [6, 11]]}
+      ],
+      "stages": [
+        {"id": "hof", "text": "Rettet den Hof", "goal": "defend", "time": 240, "marker": "HOF", "next": "hueter", "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "reedwalker", "count": 2}, {"enemy": "mossling", "count": 2}]}]},
+        {"id": "hueter", "text": "Bezwinge den Moorhueter", "goal": "hunt", "time": 420, "waves": [{"delay": 0, "enemies": [{"enemy": "mire_warden", "count": 1}, {"enemy": "mossling", "count": 2}]}]}
       ]
     }
   ]

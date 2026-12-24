@@ -22,6 +22,7 @@ constexpr float CIRCLE_PACE = 0.55f;
 constexpr float EVADE_PACE = 1.3f;
 constexpr float ANNOUNCEMENT_SECONDS = 4.5f;
 constexpr float SPAWN_STEP_UP = 1.35f;
+constexpr float HERO_MIGHT_SHARE = 0.5f;
 constexpr float PARTY_RADIUS = 60.0f;
 constexpr float FLINCH_PAUSE = 1.6f;
 constexpr float MEND_INTERVAL = 1.0f;
@@ -179,9 +180,13 @@ void WorldSim::callAllies(const Actor& a, float radius, const Actor& target) {
 
 void WorldSim::braceForParty(Actor& a, const EnemyDef& def) {
     int nearby = 0;
-    for (const Actor& o : actors_)
-        if (o.faction == Faction::Player && o.slot >= 0 && o.alive() && length(flat(o.anim.pos) - flat(a.anim.pos)) < PARTY_RADIUS) ++nearby;
-    const float full = def.health * (1.0f + def.partyHealth * float(std::max(0, nearby - 1)));
+    float might = 1.0f;
+    for (const Actor& o : actors_) {
+        if (o.faction != Faction::Player || o.slot < 0 || !o.alive() || length(flat(o.anim.pos) - flat(a.anim.pos)) >= PARTY_RADIUS) continue;
+        ++nearby;
+        might = std::max(might, o.damageMul);
+    }
+    const float full = def.health * std::pow(might, HERO_MIGHT_SHARE) * (1.0f + def.partyHealth * float(std::max(0, nearby - 1)));
     a.hp *= full / a.maxHp;
     a.enemy.barrier *= full / a.maxHp;
     a.enemy.barrierFull *= full / a.maxHp;

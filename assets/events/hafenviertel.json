@@ -1,0 +1,132 @@
+{
+  "events": [
+    {
+      "id": "enterkommando_kai",
+      "name": "Entern am Kai",
+      "map": "hafenviertel",
+      "announce": "Korsaren entern die Kaimauer! Rettet die Fracht!",
+      "prop": "prop_crates",
+      "patience": 240,
+      "integrity": 170,
+      "xp": 450,
+      "coins": 60,
+      "sites": [
+        {"at": [5, 196], "entries": [[22, 13], [-18, 18], [-20, -12]], "objectives": [[13, 0], [-2, 9], [-11, -7]]},
+        {"at": [-452, 176], "entries": [[25, 0], [-22, -13], [5, -18]], "objectives": [[13, 0], [-11, -7], [9, -9]]},
+        {"at": [524, 209], "entries": [[25, 0], [-13, 22]], "objectives": [[13, 0], [-3, 13], [6, 11]]}
+      ],
+      "stages": [
+        {"id": "halten", "text": "Schuetze die Fracht", "goal": "defend", "time": 240, "marker": "FRACHT", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}, {"enemy": "glider_scout", "count": 1}]}, {"delay": 80, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "leuchtfeuer",
+      "name": "Das Leuchtfeuer",
+      "map": "hafenviertel",
+      "announce": "Das Leuchtfeuer darf nicht erloeschen, ein Schiff laeuft ein!",
+      "prop": "prop_aether_brazier",
+      "patience": 240,
+      "xp": 350,
+      "coins": 45,
+      "sites": [
+        {"at": [-16, 240], "entries": [[-12, -22], [22, -12]]},
+        {"at": [-298, 205], "entries": [[-18, -18], [13, -22]]},
+        {"at": [300, 240], "entries": [[25, 0], [-22, 12]]}
+      ],
+      "stages": [
+        {"id": "licht", "text": "Halte das Leuchtfeuer am Brennen", "goal": "hold", "time": 210, "amount": 60, "marker": "LEUCHTFEUER", "waves": [{"delay": 8, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}, {"delay": 42, "enemies": [{"enemy": "glider_scout", "count": 1}, {"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "fischfaesser",
+      "name": "Heringe auf der Flucht",
+      "map": "hafenviertel",
+      "announce": "Die Heringsfaesser rollen davon!",
+      "prop": "prop_barrels",
+      "patience": 240,
+      "xp": 250,
+      "coins": 45,
+      "sites": [
+        {"at": [-167, 134], "entries": [[0, 25], [-6, -24], [21, 0]], "objectives": [[13, 0], [-3, 13], [-5, -3], [4, -4], [-6, -11]]},
+        {"at": [229, 112], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [6, 11], [-9, 2], [-7, 11], [5, -3]]},
+        {"at": [427, 153], "entries": [[25, 0], [0, 25], [-24, 6]], "objectives": [[13, 0], [-3, 13], [-13, 3], [0, -9], [5, 3]]}
+      ],
+      "stages": [
+        {"id": "fangen", "text": "Halte die Faesser auf", "goal": "collect", "time": 150, "flee": 3.4, "marker": "FASS", "counter": "Gestoppt"}
+      ]
+    },
+    {
+      "id": "schmuggelfahrt",
+      "name": "Schmuggelgut",
+      "map": "hafenviertel",
+      "announce": "Ein Karren ohne Papiere, ein Fuhrmann mit Angst. Bringt ihn durch!",
+      "prop": "prop_cargo_handcart",
+      "patience": 240,
+      "integrity": 130,
+      "xp": 350,
+      "coins": 45,
+      "sites": [
+        {"at": [197, 129], "entries": [[0, 25], [24, -6]], "path": [[0, 0], [0, 48], [-6, 96]]},
+        {"at": [-420, 120], "entries": [[24, 6], [-24, -6]], "path": [[0, 0], [-40, -5], [-74, -19]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Begleite den Schmuggelkarren", "goal": "escort", "time": 330, "marker": "SCHMUGGELKARREN", "fallback": "zurueck", "waves": [{"progress": 0.15, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.6, "enemies": [{"enemy": "glider_scout", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]},
+        {"id": "zurueck", "text": "Hol das Schmuggelgut zurueck", "goal": "hunt", "time": 150, "waves": [{"delay": 0, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "seekartendieb",
+      "name": "Der Seekartendieb",
+      "map": "hafenviertel",
+      "announce": "Ein Gleiterspaeher flieht mit den Seekarten des Hafenmeisters!",
+      "patience": 240,
+      "xp": 250,
+      "coins": 60,
+      "sites": [
+        {"at": [-152, 226], "entries": [[24, -6], [-5, -20]], "objectives": [[6, -6], [0, -13], [13, 3]]},
+        {"at": [262, 165], "entries": [[25, 0], [6, 24], [-24, 6]], "objectives": [[13, 0], [-2, 9], [6, -6]]}
+      ],
+      "stages": [
+        {"id": "jagd", "text": "Hol den Seekartendieb ein", "goal": "chase", "time": 75, "alias": "Seekartendieb", "marker": "KARTENDIEB", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "ankerketten",
+      "name": "Unter fremder Flagge",
+      "map": "hafenviertel",
+      "announce": "Ein Korsarenschiff hat den Hafen am Haken! Loest die Ankerketten!",
+      "prop": "enemies/skybrass/sky_anchor",
+      "patience": 240,
+      "xp": 350,
+      "coins": 45,
+      "sites": [
+        {"at": [-621, 142], "entries": [[25, 0], [-18, -18]], "objectives": [[13, 0], [-8, -5], [9, -9]]},
+        {"at": [701, 185], "entries": [[-12, -22], [18, -18], [-16, 9]], "objectives": [[-11, -7], [9, -9], [0, -13]]},
+        {"at": [101, 250], "entries": [[25, 0], [-25, 0], [0, -25]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
+      ],
+      "stages": [
+        {"id": "ketten", "text": "Loese die drei Ankerketten", "goal": "valves", "time": 180, "marker": "ANKERKETTE", "action": "Ankerkette loesen", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}, {"enemy": "glider_scout", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "admirals_landgang",
+      "name": "Landgang des Admirals",
+      "map": "hafenviertel",
+      "announce": "Kanonendonner! Der Korsarenadmiral geht an Land!",
+      "prop": "prop_crates",
+      "patience": 300,
+      "integrity": 190,
+      "weight": 0.45,
+      "xp": 1400,
+      "coins": 180,
+      "sites": [
+        {"at": [182, 235], "entries": [[25, 0], [-22, 12]], "objectives": [[13, 0], [-3, 13], [6, 11]]},
+        {"at": [-267, 209], "entries": [[25, 0], [-6, -24]], "objectives": [[13, 0], [9, -9], [0, -13]]}
+      ],
+      "stages": [
+        {"id": "kai", "text": "Haltet den Kai", "goal": "defend", "time": 240, "marker": "FRACHT", "next": "admiral", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "glider_scout", "count": 2}, {"enemy": "sky_deckhand", "count": 2}]}]},
+        {"id": "admiral", "text": "Wirf den Korsarenadmiral ins Wasser", "goal": "hunt", "time": 420, "waves": [{"delay": 0, "enemies": [{"enemy": "corsair_admiral", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
+      ]
+    }
+  ]
+}
