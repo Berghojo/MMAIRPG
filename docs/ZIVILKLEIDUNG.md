@@ -67,8 +67,10 @@ frei (Ratte: Ohren, Schnauze, Schnurrhaare).
 Je Rasse (human, elf, dwarf, ratfolk) und Geschlecht drei eigene Kopfformen nach den Blaettern, fuer NPCs und Spieler waehlbar:
 `assets/models/heads/{human,elf,dwarf,rat}_{m,f}_{a,b,c}.mmh` (Knochenbau, Nase, Kiefer, Brauen, Lippen; bei Ratten Schnauze,
 Wangenfell, Ohren und Fellzeichnung). Die bisherigen `<basis>_{m,f}.mmh` bleiben als Gesicht 0 und Rueckfall unveraendert.
-Automaten waehlen ihr Gesicht ueber den Kopf: zu den sechs Koepfen kommt `auto_lens` (zwei uebereinander liegende Linsen im
-Kastengehaeuse, sechstes Feld im Blatt); die uebrigen folgen den Feldern des Blatts.
+Frisuren und Maehnen: `concept/frisuren_mensch_elf_zwerg.png`, `concept/frisuren_ratte_automat.png` (Reihenfolge wie in der
+Tabelle oben; diese Blaetter sind massgeblich). Automaten haben neun Koepfe: die sechs der Tabelle nach dem Frisurenblatt
+(Schaedelplatte, Porzellan, schweres Visier, Messingmaske, Zahnradkrone, Gravurmaske) und drei aus dem Gesichterblatt:
+`auto_goggle` (runde Nietenbrille mit Gitter), `auto_gauge` (Kastenkopf mit zwei Anzeigen), `auto_lens` (zwei Linsen uebereinander).
 `faces.json`: id, Name, Asset, Rasse, Geschlecht. Das Gesicht gehoert zur Identitaet (haengt nur am Seed).
 
 ## Daten (`assets/appearance/`)
