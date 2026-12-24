@@ -451,6 +451,14 @@ Sitzung neu. Wer mitmacht, bekommt Erfahrung und Kronen; unbeachtete Ereignisse 
 Definitionen: `assets/events/*.json`; Ausprobieren: `--map innenstadt --ereignis marktueberfall`. Entwurf und Stand:
 [docs/OPEN_WORLD.md](docs/OPEN_WORLD.md).
 
+## Spielstand
+
+Fortschritt wird automatisch gespeichert: Stufe, Erfahrung, Kronen, Gegenstaende, Auftraege, Beutebonus,
+Schluesselsteinstufe, Klasse und geaenderte Ausruestung. Die Datei liegt unter
+`~/.local/share/mmairpg/spielstand.json` (Windows: `%APPDATA%\mmairpg\`). `--spielstand <datei>` waehlt eine andere,
+`--ohne-speichern` laedt und schreibt nichts. Screenshot-, Studio- und Simulationslaeufe speichern nicht. Eine
+unlesbare Datei bleibt unangetastet, die Sitzung wird dann nicht gespeichert.
+
 ## Ton
 
 Die Klaenge sind CC0-Aufnahmen mit prozeduraler Synthese als Rueckfall: liegt `assets/audio/<name>_<n>.wav` vor, nimmt die

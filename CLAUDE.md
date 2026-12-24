@@ -277,6 +277,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   enemy files) -> `game/sim/event_sim.cpp` (director, stages, waves; raiders walk to their objective via `raidObjective`,
   enemy_sim.cpp). Cities have no calm zones and events have no cap. Sites must be free ground at or below the map's spawn
   height (`findSpawn` / `floorAt` measure from it); test 'Angreifer erreichen an jedem Ort der Karte ihre Ziele' checks every site.
+- Saved progress: `game/sim/save_game.*` (JSON, ids not indices; ids the game no longer knows are kept). Anything a hero earns
+  goes into `SaveGame`, `writeSave`, `readSave` and `WorldSim::saveProgress` / `restoreProgress`. A file that cannot be read is
+  never overwritten. Headless, studio and simulation runs do not save unless `--spielstand` is given.
 - `mm_tests [filter] --shard i/n` runs every n-th test; run the shards in parallel for a quick full suite.
 - `--simulate dungeon|boss` starts a run headless; `tools/screenshots.sh` has `dungeon` and `boss` scenes.
 - Characters: `game/content/appearance.*` is the compact look record (sliders 0..255, 128 = average;

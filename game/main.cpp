@@ -44,6 +44,8 @@ struct Args {
     int travelLift = -1;
     int insideBuilding = -1;
     int upstairsBuilding = -1;
+    std::string savePath;
+    bool noSave = false;
 };
 
 /** Baked textures: --assets, else next to the executable, else the build tree that produced it. */
@@ -64,6 +66,8 @@ void usage() {
         "mmairpg [optionen]\n"
         "  --seed <zahl|text>        Weltseed\n"
         "  --name <name>             Spielername\n"
+        "  --spielstand <datei>      Fortschritt dort laden und speichern (Standard: Benutzerdatenordner)\n"
+        "  --ohne-speichern          Fortschritt weder laden noch speichern\n"
         "  --class <klasse>          bollwerk|feldscher|klinge|schuetze (Standard klinge)\n"
         "  --geschlecht <m|w>        Geschlecht der Klassenfigur (Standard: Schuetze, Bollwerk m; Feldscher, Klinge w)\n"
         "  --figuren-lod <a,b>       Figuren-LOD nach Bildhoehe: LOD0 ab a px, LOD1 ab b px, darunter Proxy (Standard 180,55)\n"
@@ -139,6 +143,13 @@ void usage() {
         "  --no-hud");
 }
 
+std::filesystem::path savePathFor(const Args& args, bool headless) {
+    if (args.noSave || args.game.studio) return {};
+    if (!args.savePath.empty()) return args.savePath;
+    const bool trial = headless || args.showcase >= 0 || !args.simulate.empty() || !args.enemy.empty() || !args.armour.empty();
+    return trial ? std::filesystem::path() : game::defaultSavePath();
+}
+
 game::FacePose heldFace(const std::string& name) {
     if (name == "blinzeln") return {.blink = 1};
     if (name == "laecheln") return {.squint = 0.2f, .smile = 1, .browRaise = 0.3f};
@@ -169,12 +180,15 @@ Args parse(int argc, char** argv) {
             const unsigned long n = std::strtoul(v.c_str(), &end, 10);
             a.game.seed = (end && *end == 0) ? uint32_t(n) : mm::hashString(v);
         } else if (k == "--name") a.game.name = val();
+        else if (k == "--spielstand") a.savePath = val();
+        else if (k == "--ohne-speichern") a.noSave = true;
         else if (k == "--class") {
             const std::string v = val();
             if (!game::parseClass(v, a.game.playerClass)) {
                 std::fprintf(stderr, "Unbekannte Klasse '%s' (bollwerk|feldscher|klinge|schuetze)\n", v.c_str());
                 std::exit(2);
             }
+            a.game.playerChosen = true;
         } else if (k == "--figuren-lod") {
             const std::string v = val();
             if (!game::parseLodPixels(v, a.game.characterLod)) {
@@ -194,6 +208,7 @@ Args parse(int argc, char** argv) {
                 std::exit(2);
             }
             sexGiven = true;
+            a.game.playerChosen = true;
         } else if (k == "--bots") a.game.partySize = 1 + std::clamp(std::atoi(val().c_str()), 0, game::PARTY_SIZE - 1);
         else if (k == "--party-size") a.game.partySize = std::clamp(std::atoi(val().c_str()), 1, game::PARTY_SIZE);
         else if (k == "--size") std::sscanf(val().c_str(), "%dx%d", &a.width, &a.height);
@@ -336,6 +351,7 @@ int main(int argc, char** argv) {
     Args args = parse(argc, argv);
     args.game.assetDir = findAssets(args.assets, argv[0]);
     const bool headless = !args.screenshot.empty() || !args.dumpShaders.empty();
+    args.game.savePath = savePathFor(args, headless);
     if (!args.dumpShaders.empty()) {  // read by every Shader constructor (engine/gfx/shader.cpp)
         std::filesystem::create_directories(args.dumpShaders);
 #ifdef _WIN32

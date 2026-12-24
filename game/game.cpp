@@ -116,6 +116,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     city_ = map_.city;
     hf_ = map_.hf;
     hasDungeon_ = map_.undercityLift() >= 0;
+    openSave();
 
     if (opts_.npcs > 0 && !opts_.studio) {
         crowd_ = std::make_unique<Crowd>(jobs_, opts_.characterLod);
@@ -187,6 +188,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     sim_->setMap(&map_);
     if (!opts_.studio) sim_->setEnemies(&enemyCatalog());
     if (!opts_.studio) sim_->setEvents(&eventCatalog(), std::random_device{}());
+    if (save_.active()) sim_->restoreProgress(save_.data());
     sim_->setAuthoredCollision(&authoredMap_.collision);
     sim_->setDungeon(hasDungeon_ ? &dungeon_ : nullptr);
     applyAuthoredMap();
@@ -228,6 +230,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         offhands_[size_t(i)] = uint8_t(look.offhand());
     }
     for (int i = 0; i < CLASS_LOOKS; ++i) heroLoadouts_.setBase(i, appearanceOf(Archetype(i)));
+    applySavedOutfit();
     // ---- AUDIO: CC0 recordings where assets/audio has them, procedural for the rest; then the output device
     //      (none or --no-audio: silent, one line)
     volume_ = std::clamp(opts_.volume, 0.0f, 1.0f);
@@ -917,7 +920,46 @@ bool Game::teleportUpstairs(int index) {
     return true;
 }
 
-Game::~Game() = default;
+Game::~Game() { storeSave(); }
+
+namespace {
+constexpr float SAVE_INTERVAL = 2.0f;
+}
+
+void Game::openSave() {
+    if (opts_.savePath.empty()) return;
+    std::vector<std::string> problems;
+    const SaveFile::Opened opened = save_.open(opts_.savePath, problems);
+    const std::string path = opts_.savePath.string();
+    if (opened == SaveFile::Opened::Refused) {
+        std::fprintf(stderr, "Spielstand %s ist nicht lesbar und bleibt unveraendert; diese Sitzung wird nicht gespeichert.\n", path.c_str());
+        for (const std::string& problem : problems) std::fprintf(stderr, "  %s\n", problem.c_str());
+        return;
+    }
+    const SaveGame& saved = save_.data();
+    if (opened == SaveFile::Opened::Loaded) std::printf("Spielstand geladen: Stufe %d, %d Kronen (%s)\n", saved.level, saved.coins, path.c_str());
+    else std::printf("Neuer Spielstand: %s\n", path.c_str());
+    if (opened == SaveFile::Opened::Loaded && saved.cls && !opts_.playerChosen) {
+        opts_.playerClass = *saved.cls;
+        opts_.playerSex = saved.sex;
+    }
+}
+
+void Game::applySavedOutfit() {
+    if (!save_.active()) return;
+    restoreOutfit(save_.data(), heroLoadouts_);
+    refreshHeroModel(playerLook());
+}
+
+void Game::storeSave() {
+    if (!save_.active() || !sim_) return;
+    SaveGame& save = save_.data();
+    sim_->saveProgress(save);
+    save.cls = opts_.playerClass;
+    save.sex = opts_.playerSex;
+    storeOutfit(heroLoadouts_, save);
+    if (!save_.store()) std::fprintf(stderr, "Spielstand konnte nicht geschrieben werden: %s\n", save_.path().string().c_str());
+}
 
 // ---- AUDIO: everything here only queues mixer commands (no-ops without a device)
 void Game::updateAudio(float dt) {
@@ -1483,6 +1525,11 @@ void Game::update(float dt) {
     doors_.update(dt);
     sim_->update(dt, pin);
     collectRewards(dt);
+    saveTimer_ += dt;
+    if (saveTimer_ >= SAVE_INTERVAL) {
+        saveTimer_ = 0;
+        storeSave();
+    }
     // ---- undercity: the lift jumps between the surface and the buried works: cut, don't swoop through the earth
     if (sim_->run().active != wasInside_) {
         wasInside_ = sim_->run().active;

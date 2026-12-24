@@ -37,6 +37,7 @@
 #include "game/content/ability_effects.hpp"
 #include "game/projectile_models.hpp"
 #include "game/sim/npc.hpp"      // NPC
+#include "game/sim/save_game.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
@@ -65,6 +66,8 @@ struct GameOptions {
     ClassId playerClass = ClassId::Klinge;
     /** Sex of the local player's class look. */
     Sex playerSex = Sex::Female;
+    bool playerChosen = false;
+    std::filesystem::path savePath;
     /** Character detail: triangle budgets per LOD and the screen heights (px) at which the LODs switch. */
     CharacterLodPolicy characterLod;
     /** Group members including the player (1..5); empty seats are filled with bots. */
@@ -241,6 +244,11 @@ private:
     const Model& modelOf(const Actor& a) const { return wearsHeroModel(a) ? heroModel_ : models_[size_t(archetypeOf(a))]; }
     HeroMenu heroMenu_;
     HeroLoadouts heroLoadouts_;
+    SaveFile save_;
+    float saveTimer_ = 0;
+    void openSave();
+    void applySavedOutfit();
+    void storeSave();
     std::unique_ptr<HeroModelBuilder> heroBuilder_;
     std::array<mm::MeshRegion, 2> heroBanks_{};
     size_t heroBank_ = 0;

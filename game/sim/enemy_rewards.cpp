@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "game/content/maps.hpp"
+#include "game/sim/save_game.hpp"
 #include "game/sim/world_sim.hpp"
 
 namespace game {
@@ -110,6 +111,40 @@ void WorldSim::advanceQuest(int index, int amount) {
     gear_ += def.power;
     notices_.push_back({RewardNotice::QuestDone, def.name, def.coins});
     grantExperience(def.xp);
+}
+
+void WorldSim::saveProgress(SaveGame& save) const {
+    save.level = progress_.level;
+    save.xp = progress_.xp;
+    save.coins = progress_.coins;
+    save.gear = gear_;
+    save.keyLevel = run_.keyLevel;
+    if (!enemies_) return;
+    for (size_t i = 0; i < progress_.items.size(); ++i) {
+        const std::string& id = enemies_->items[i].id;
+        if (progress_.items[i] > 0) save.items[id] = progress_.items[i];
+        else save.items.erase(id);
+    }
+    for (size_t q = 0; q < progress_.quests.size(); ++q)
+        save.quests[enemies_->quests[q].id] = {progress_.quests[q].state, progress_.quests[q].count};
+}
+
+void WorldSim::restoreProgress(const SaveGame& save) {
+    progress_.level = std::clamp(save.level, 1, MAX_HERO_LEVEL);
+    progress_.xp = std::clamp(save.xp, 0, xpToNextLevel(progress_.level) - 1);
+    progress_.coins = save.coins;
+    gear_ = save.gear;
+    run_.keyLevel = save.keyLevel;
+    if (!enemies_) return;
+    for (size_t i = 0; i < progress_.items.size(); ++i) {
+        const auto saved = save.items.find(enemies_->items[i].id);
+        progress_.items[i] = saved == save.items.end() ? 0 : saved->second;
+    }
+    for (size_t q = 0; q < progress_.quests.size(); ++q) {
+        const auto saved = save.quests.find(enemies_->quests[q].id);
+        if (saved == save.quests.end()) continue;
+        progress_.quests[q] = {saved->second.state, std::min(saved->second.count, enemies_->quests[q].count)};
+    }
 }
 
 }  // namespace game

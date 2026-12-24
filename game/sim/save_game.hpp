@@ -1,0 +1,58 @@
+#pragma once
+#include <array>
+#include <filesystem>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "game/sim/world_sim.hpp"
+#include "game/ui/hero_menu.hpp"
+
+namespace game {
+
+struct SavedQuest {
+    QuestProgress::State state = QuestProgress::Locked;
+    int count = 0;
+};
+
+struct SavedPiece {
+    int look = 0, slot = 0, item = 0;
+    std::array<int, PIECE_COLOURS> colours{};
+};
+
+struct SaveGame {
+    int level = 1, xp = 0, coins = 0, keyLevel = 1;
+    float gear = 1;
+    std::map<std::string, int> items;
+    std::map<std::string, SavedQuest> quests;
+    std::optional<ClassId> cls;
+    Sex sex = Sex::Female;
+    std::vector<SavedPiece> outfit;
+};
+
+std::string writeSave(const SaveGame& save);
+bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& problems);
+
+void storeOutfit(const HeroLoadouts& loadouts, SaveGame& save);
+void restoreOutfit(const SaveGame& save, HeroLoadouts& loadouts);
+
+std::filesystem::path defaultSavePath();
+
+class SaveFile {
+public:
+    enum class Opened { Created, Loaded, Refused };
+
+    Opened open(const std::filesystem::path& path, std::vector<std::string>& problems);
+    bool store();
+    bool active() const { return !path_.empty(); }
+    const std::filesystem::path& path() const { return path_; }
+    SaveGame& data() { return data_; }
+
+private:
+    std::filesystem::path path_;
+    std::string written_;
+    SaveGame data_;
+};
+
+}

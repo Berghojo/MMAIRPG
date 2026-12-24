@@ -109,7 +109,7 @@ The existing Rostbuben chain stays as the introduction.
 - Client: tracker, minimap and world markers, E on valves, `--ereignis <id>` to try one.
 
 Not yet: traces of failed events, weighting by time of day, spawning from manholes and trains (enemies emerge
-at fixed entry points), steam in the streets, per-player progress.
+at fixed entry points), steam in the streets, per-player progress (one local save file per machine for now).
 
 ## Build order
 

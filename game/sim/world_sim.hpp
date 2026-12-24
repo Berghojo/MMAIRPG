@@ -186,6 +186,8 @@ constexpr int MAX_HERO_LEVEL = 60;
 int xpToNextLevel(int level);
 float heroLevelPower(int level);
 
+struct SaveGame;
+
 struct Actor {
     int id = 0;
     Faction faction = Faction::Player;
@@ -525,6 +527,8 @@ public:
     bool commandEnemy(int actorId, int ability);
     const std::vector<EnemyTrap>& traps() const { return traps_; }
     const HeroProgress& progress() const { return progress_; }
+    void saveProgress(SaveGame& save) const;
+    void restoreProgress(const SaveGame& save);
     const std::vector<RewardNotice>& notices() const { return notices_; }
     const std::string& announcement() const { return announcement_; }
     float announcementTime() const { return announcementTime_; }
