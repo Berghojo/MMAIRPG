@@ -184,16 +184,16 @@
   ],
 
   "groups": [
-    {"id": "gebetskreis", "name": "Gebetskreis", "distance": [140, 5000], "ambush": 0.35, "limit": 2, "respawn": 35,
+    {"id": "gebetskreis", "name": "Gebetskreis", "distance": [45, 5000], "ambush": 0.35, "limit": 2, "respawn": 35,
      "maps": [{"map": "innenstadt", "weight": 3}, {"map": "dietiefe", "weight": 3}, {"map": "hafenviertel", "weight": 3}],
      "members": [{"enemy": "covenant_acolyte", "count": [2, 4]}]},
-    {"id": "nachtwache", "name": "Nachtwache des Bundes", "distance": [180, 5000], "limit": 2, "respawn": 55,
+    {"id": "nachtwache", "name": "Nachtwache des Bundes", "distance": [65, 5000], "limit": 2, "respawn": 55,
      "maps": [{"map": "innenstadt", "weight": 3}, {"map": "dietiefe", "weight": 2}, {"map": "hafenviertel", "weight": 2}],
      "members": [{"enemy": "shadow_knight", "count": [1, 2]}, {"enemy": "covenant_acolyte", "count": [1, 2]}]},
-    {"id": "bannerwacht", "name": "Bannerwacht", "distance": [260, 5000], "limit": 1, "respawn": 190,
+    {"id": "bannerwacht", "name": "Bannerwacht", "distance": [120, 5000], "limit": 1, "respawn": 190,
      "maps": [{"map": "innenstadt", "weight": 1.2}, {"map": "dietiefe", "weight": 0.6}, {"map": "hafenviertel", "weight": 0.6}],
      "members": [{"enemy": "covenant_sentinel", "count": [1, 1]}, {"enemy": "shadow_knight", "count": [0, 1]}, {"enemy": "covenant_acolyte", "count": [1, 2]}]},
-    {"id": "schwarze_prozession", "name": "Schwarze Prozession", "distance": [340, 5000], "limit": 1, "respawn": 540,
+    {"id": "schwarze_prozession", "name": "Schwarze Prozession", "distance": [200, 5000], "limit": 1, "respawn": 540,
      "maps": [{"map": "innenstadt", "weight": 0.5}],
      "members": [{"enemy": "covenant_archon", "count": [1, 1]}, {"enemy": "shadow_knight", "count": [1, 2]}, {"enemy": "covenant_acolyte", "count": [1, 2]}]}
   ],

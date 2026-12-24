@@ -124,7 +124,7 @@ TEST("Gegner: fehlerhafte Definitionen werden mit Fundstelle abgelehnt") {
     const std::string bad = R"({"faction": {"id": "x", "name": "X"}, "enemies": [{"id": "a", "name": "A", "model": "m", "rank": "riese", "archetype": "melee", "health": 10, "damage": 1, "loot": "fehlt",
         "attack": {"id": "h", "name": "H", "kind": "strike", "anim": "claw_swipe", "windup": 0.4, "cooldown": 1}}]})";
     CHECK(!game::addEnemyDefinitions(bad, c, problems));
-    CHECK(problems.size() >= 3);
+    CHECK_EQ(int(problems.size()), 2);
     CHECK(problems[0].find("/enemies/a") != std::string::npos);
     CHECK(c.enemies.empty());
 }

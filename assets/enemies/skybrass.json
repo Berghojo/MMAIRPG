@@ -158,16 +158,16 @@
   ],
 
   "groups": [
-    {"id": "enterkommando", "name": "Enterkommando", "distance": [130, 5000], "limit": 2, "respawn": 35, "ambush": 0.35,
+    {"id": "enterkommando", "name": "Enterkommando", "distance": [45, 5000], "limit": 2, "respawn": 35, "ambush": 0.35,
      "maps": [{"map": "hafenviertel", "weight": 3}, {"map": "aussenbezirk", "weight": 3}],
      "members": [{"enemy": "sky_deckhand", "count": [2, 4]}]},
-    {"id": "aufklaerer", "name": "Luftaufklaerer", "distance": [150, 5000], "limit": 2, "respawn": 55,
+    {"id": "aufklaerer", "name": "Luftaufklaerer", "distance": [65, 5000], "limit": 2, "respawn": 55,
      "maps": [{"map": "hafenviertel", "weight": 3}, {"map": "aussenbezirk", "weight": 2}],
      "members": [{"enemy": "glider_scout", "count": [1, 2]}, {"enemy": "sky_deckhand", "count": [0, 2]}]},
-    {"id": "landungstrupp", "name": "Landungstrupp", "distance": [220, 5000], "limit": 1, "respawn": 190,
+    {"id": "landungstrupp", "name": "Landungstrupp", "distance": [120, 5000], "limit": 1, "respawn": 190,
      "maps": [{"map": "hafenviertel", "weight": 1.2}, {"map": "aussenbezirk", "weight": 0.6}],
      "members": [{"enemy": "boarding_guard", "count": [1, 1]}, {"enemy": "glider_scout", "count": [0, 1]}, {"enemy": "sky_deckhand", "count": [1, 2]}]},
-    {"id": "admiralsgarde", "name": "Admiralsgarde", "distance": [320, 5000], "limit": 1, "respawn": 540,
+    {"id": "admiralsgarde", "name": "Admiralsgarde", "distance": [200, 5000], "limit": 1, "respawn": 540,
      "maps": [{"map": "hafenviertel", "weight": 0.5}],
      "members": [{"enemy": "corsair_admiral", "count": [1, 1]}, {"enemy": "boarding_guard", "count": [0, 1]}, {"enemy": "sky_deckhand", "count": [1, 2]}]}
   ],

@@ -165,16 +165,16 @@
   ],
 
   "groups": [
-    {"id": "irrlichtschwarm", "name": "Irrlichtschwarm", "distance": [150, 5000], "limit": 2, "respawn": 40, "ambush": 0.35,
+    {"id": "irrlichtschwarm", "name": "Irrlichtschwarm", "distance": [45, 5000], "limit": 2, "respawn": 40, "ambush": 0.35,
      "maps": [{"map": "wissenschaftsbezirk", "weight": 3}, {"map": "atoxic", "weight": 3}],
      "members": [{"enemy": "time_wisp", "count": [2, 4]}]},
-    {"id": "leerenwache", "name": "Leerenwache", "distance": [180, 5000], "limit": 2, "respawn": 65,
+    {"id": "leerenwache", "name": "Leerenwache", "distance": [55, 5000], "limit": 2, "respawn": 65,
      "maps": [{"map": "wissenschaftsbezirk", "weight": 3}, {"map": "atoxic", "weight": 2}],
      "members": [{"enemy": "void_sentinel", "count": [1, 2]}, {"enemy": "time_wisp", "count": [0, 2]}]},
-    {"id": "stundenwall", "name": "Stundenwall", "distance": [240, 5000], "limit": 1, "respawn": 210,
+    {"id": "stundenwall", "name": "Stundenwall", "distance": [110, 5000], "limit": 1, "respawn": 210,
      "maps": [{"map": "wissenschaftsbezirk", "weight": 1.2}, {"map": "atoxic", "weight": 0.6}],
      "members": [{"enemy": "time_golem", "count": [1, 1]}, {"enemy": "void_sentinel", "count": [0, 1]}, {"enemy": "time_wisp", "count": [1, 2]}]},
-    {"id": "hofstaat", "name": "Hofstaat des Monarchen", "distance": [340, 5000], "limit": 1, "respawn": 600,
+    {"id": "hofstaat", "name": "Hofstaat des Monarchen", "distance": [190, 5000], "limit": 1, "respawn": 600,
      "maps": [{"map": "wissenschaftsbezirk", "weight": 0.5}],
      "members": [{"enemy": "chronophage_monarch", "count": [1, 1]}, {"enemy": "void_sentinel", "count": [1, 2]}]}
   ],

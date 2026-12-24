@@ -178,16 +178,16 @@
   ],
 
   "groups": [
-    {"id": "kriechertrupp", "name": "Kriechertrupp", "distance": [60, 5000], "ambush": 0.35, "limit": 2, "respawn": 25,
+    {"id": "kriechertrupp", "name": "Kriechertrupp", "distance": [45, 5000], "ambush": 0.35, "limit": 2, "respawn": 25,
      "maps": [{"map": "industriebezirk", "weight": 3}, {"map": "atoxic", "weight": 3}],
      "members": [{"enemy": "ash_crawler", "count": [2, 4]}]},
-    {"id": "werksstreife", "name": "Werksstreife", "distance": [90, 5000], "limit": 3, "respawn": 45,
+    {"id": "werksstreife", "name": "Werksstreife", "distance": [65, 5000], "limit": 3, "respawn": 45,
      "maps": [{"map": "industriebezirk", "weight": 3}, {"map": "atoxic", "weight": 2}],
      "members": [{"enemy": "patrol_automaton", "count": [1, 2]}, {"enemy": "ash_crawler", "count": [1, 2]}]},
-    {"id": "hochofenzug", "name": "Hochofenzug", "distance": [200, 5000], "limit": 1, "respawn": 170,
+    {"id": "hochofenzug", "name": "Hochofenzug", "distance": [120, 5000], "limit": 1, "respawn": 170,
      "maps": [{"map": "industriebezirk", "weight": 1.2}, {"map": "atoxic", "weight": 0.6}],
      "members": [{"enemy": "furnace_colossus", "count": [1, 1]}, {"enemy": "patrol_automaton", "count": [0, 1]}, {"enemy": "ash_crawler", "count": [1, 2]}]},
-    {"id": "schmiedeprozession", "name": "Prozession des Schmiedeherrn", "distance": [300, 5000], "limit": 1, "respawn": 480,
+    {"id": "schmiedeprozession", "name": "Prozession des Schmiedeherrn", "distance": [200, 5000], "limit": 1, "respawn": 480,
      "maps": [{"map": "industriebezirk", "weight": 0.5}],
      "members": [{"enemy": "forge_overlord", "count": [1, 1]}, {"enemy": "patrol_automaton", "count": [2, 2]}]}
   ],

@@ -196,16 +196,16 @@
   ],
 
   "groups": [
-    {"id": "sporenkreis", "name": "Sporenkreis", "distance": [140, 5000], "ambush": 0.6, "limit": 2, "respawn": 25,
+    {"id": "sporenkreis", "name": "Sporenkreis", "distance": [45, 5000], "ambush": 0.6, "limit": 2, "respawn": 25,
      "maps": [{"map": "aussenbezirk", "weight": 3}, {"map": "atoxic", "weight": 3}],
      "members": [{"enemy": "mossling", "count": [3, 5]}]},
-    {"id": "schilfwanderer", "name": "Schilfwanderer", "distance": [200, 5000], "ambush": 0.2, "limit": 2, "respawn": 45,
+    {"id": "schilfwanderer", "name": "Schilfwanderer", "distance": [65, 5000], "ambush": 0.2, "limit": 2, "respawn": 45,
      "maps": [{"map": "aussenbezirk", "weight": 3}, {"map": "atoxic", "weight": 3}],
      "members": [{"enemy": "reedwalker", "count": [1, 2]}, {"enemy": "mossling", "count": [1, 3]}]},
-    {"id": "wurzelzug", "name": "Wurzelzug", "distance": [280, 5000], "limit": 1, "respawn": 160,
+    {"id": "wurzelzug", "name": "Wurzelzug", "distance": [120, 5000], "limit": 1, "respawn": 160,
      "maps": [{"map": "aussenbezirk", "weight": 1.2}, {"map": "atoxic", "weight": 1.2}],
      "members": [{"enemy": "bog_guardian", "count": [1, 1]}, {"enemy": "reedwalker", "count": [0, 1]}, {"enemy": "mossling", "count": [1, 3]}]},
-    {"id": "hueterprozession", "name": "Prozession des Moorhueters", "distance": [360, 5000], "limit": 1, "respawn": 420,
+    {"id": "hueterprozession", "name": "Prozession des Moorhueters", "distance": [200, 5000], "limit": 1, "respawn": 420,
      "maps": [{"map": "aussenbezirk", "weight": 0.5}, {"map": "atoxic", "weight": 0.5}],
      "members": [{"enemy": "mire_warden", "count": [1, 1]}, {"enemy": "reedwalker", "count": [1, 2]}, {"enemy": "mossling", "count": [1, 2]}]}
   ],
