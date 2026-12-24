@@ -473,6 +473,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     }
     if (target.kind == EnemyKind::Boss) amount *= raidDamageTaken(target);
     if (target.enemy.active()) amount *= enemyDamageTaken(target, {from.x, from.z});
+    amount *= target.fx.curse.vulnerability();
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     target.lastAttacker = attackerId;
     if (target.instance && target.faction == Faction::Hostile && !target.engaged) engagePack(target);
@@ -481,6 +482,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         if (const Actor* by = find(attackerId); by && by->faction == Faction::Player)
             target.threat.add(attackerId, amount * classDef(by->cls).threat * threatMul);
     if (target.fx.guardTime > 0) amount *= 1.0f - target.fx.guard;
+    if (target.enemy.barrier > 0 && (amount = barrierAbsorbs(target, amount, attackerId, mid)) <= 0) return;
     if (target.fx.shield > 0) {
         const float absorbed = std::min(target.fx.shield, amount);
         target.fx.shield -= absorbed;
@@ -494,6 +496,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     target.enemy.unharmed = 0;
     if (target.hp <= 0) {
         target.hp = 0;
+        target.fx.curse = {};
         startAction(target, Action::Death);
         target.deadTime = 0;
         abandonSkill(target);

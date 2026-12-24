@@ -273,8 +273,10 @@ private:
     void addEnemies();
     void addEnemyPreview();
     void updateEnemyEffects();
+    void curseEffects();
     void collectRewards(float dt);
     void drawEnemyPlates(const hud::Kit& K, const Actor* focus);
+    void drawCurse(const hud::Kit& K, const Actor& cursed, float x, float y);
     void drawProgressHud(const hud::Kit& K, int w, int h);
     void drawRewardToasts(const hud::Kit& K, int h);
     void drawQuestTracker(const hud::Kit& K, int w);

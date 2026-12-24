@@ -351,6 +351,12 @@ void addEnemyTimings(std::array<SkillAnimTiming, size_t(SkillAnim::Total)>& timi
     set(SkillAnim::FurnaceBreath, 1.0f, 0, 2.3f);
     set(SkillAnim::ForgeRain, 1.2f, 0, 2.5f);
     set(SkillAnim::Overheat, 0.5f, 0, 3.0f);
+    set(SkillAnim::SwordCleave, 0.42f, 0, 0.95f);
+    set(SkillAnim::HexCast, 0.60f, 0, 1.15f);
+    set(SkillAnim::ShieldBash, 0.50f, 0, 1.05f);
+    set(SkillAnim::WardRaise, 0.75f, 0, 1.55f);
+    set(SkillAnim::StaffVerdict, 1.5f, 0, 2.6f);
+    set(SkillAnim::BarrierBreak, 0.35f, 0, 2.4f);
 }
 }  // namespace
 

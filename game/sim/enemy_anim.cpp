@@ -404,6 +404,95 @@ void overheat(SkillPose& p, float t, const SkillAnimTiming& tm) {
     stance(p, bump(0.05f, r, rise, end, t), 0.16f, -0.12f, 0.10f);
 }
 
+void swordCleave(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length;
+    p.rightWeight = envelope(t, end, 0.06f, 0.22f);
+    p.leftWeight = 0.7f * p.rightWeight;
+    armR(p, track(t, {{0, 0.4f}, {r - 0.12f, 1.35f}, {r, 1.55f, E::In}, {r + 0.12f, 1.25f, E::Out}, {end, 0.3f}}),
+         track(t, {{0, -0.3f}, {r - 0.12f, -1.45f}, {r, -0.1f, E::In}, {r + 0.12f, 0.80f, E::Out}, {end, -0.1f}}), track(t, {{0, 0.7f}, {r - 0.12f, 1.1f}, {r, 0.12f, E::In}, {end, 0.6f}}));
+    armL(p, track(t, {{0, 0.2f}, {r - 0.12f, 0.7f}, {r + 0.12f, -0.45f}, {end, 0.1f}}), 0.62f, 0.55f);
+    p.chestYaw = track(t, {{0, 0}, {r - 0.12f, -0.70f}, {r + 0.10f, 0.66f, E::Out}, {end, 0}});
+    p.spinePitch = track(t, {{0, 0}, {r - 0.12f, -0.06f}, {r + 0.05f, 0.24f, E::In}, {end, 0}});
+    p.headPitch = -0.4f * p.spinePitch;
+    p.lunge = track(t, {{0, 0}, {r - 0.12f, -0.10f}, {r, 0.32f, E::In}, {end - 0.2f, 0.22f}, {end, 0}});
+    p.drop = 0.14f * bump(r - 0.1f, r, r + 0.15f, end, t);
+    stance(p, bump(r - 0.15f, r, end - 0.25f, end, t), -0.24f, 0.36f, 0.06f);
+}
+
+void hexCast(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.10f, 0.28f);
+    const float murmur = 0.03f * tremble(t, r * 0.3f, r, 34.0f);
+    armL(p, track(t, {{0, 0.4f}, {r * 0.6f, 0.95f}, {r + 0.06f, 1.55f, E::Out}, {end - 0.25f, 1.40f}, {end, 0.4f}}), track(t, {{0, 0.1f}, {r * 0.6f, 0.45f}, {r + 0.06f, 0.0f, E::Out}, {end, 0.1f}}),
+         track(t, {{0, 1.1f}, {r * 0.6f, 0.75f}, {r + 0.06f, 0.05f, E::Out}, {end, 1.0f}}));
+    armR(p, track(t, {{0, 0.3f}, {r * 0.6f, 1.75f}, {r + 0.06f, 1.05f, E::Out}, {end, 0.3f}}) + murmur, track(t, {{0, -0.2f}, {r * 0.6f, 0.55f}, {r + 0.06f, -0.45f, E::Out}, {end, -0.2f}}),
+         track(t, {{0, 0.6f}, {r * 0.6f, 1.55f}, {r + 0.06f, 0.55f, E::Out}, {end, 0.6f}}));
+    p.spinePitch = track(t, {{0, 0}, {r * 0.6f, -0.16f}, {r + 0.06f, 0.24f, E::Out}, {end, 0}});
+    p.headPitch = track(t, {{0, 0}, {r * 0.6f, 0.22f}, {r + 0.06f, -0.12f, E::Out}, {end, 0}});
+    p.chestYaw = track(t, {{0, 0}, {r * 0.6f, 0.24f}, {r + 0.06f, -0.22f, E::Out}, {end, 0}});
+    p.lunge = track(t, {{0, 0}, {r * 0.6f, -0.05f}, {r + 0.06f, 0.10f, E::Out}, {end, 0}});
+    stance(p, bump(0.1f, r * 0.7f, end - 0.25f, end, t), 0.18f, -0.18f, 0.04f);
+}
+
+void shieldBash(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length;
+    p.leftWeight = envelope(t, end, 0.08f, 0.25f);
+    p.rightWeight = 0.8f * p.leftWeight;
+    armL(p, track(t, {{0, 0.2f}, {r - 0.12f, -0.35f}, {r + 0.04f, 0.75f, E::Out}, {end - 0.25f, 0.55f}, {end, 0.2f}}), track(t, {{0, 0.1f}, {r - 0.12f, 0.35f}, {r + 0.04f, -0.10f, E::Out}, {end, 0.1f}}), 0.25f);
+    armR(p, track(t, {{0, 0.2f}, {r - 0.12f, 0.6f}, {r + 0.04f, -0.6f, E::Out}, {end, 0.2f}}), -0.5f, 0.9f);
+    p.chestYaw = track(t, {{0, 0}, {r - 0.12f, 0.55f}, {r + 0.04f, -0.70f, E::Out}, {end - 0.25f, -0.5f}, {end, 0}});
+    p.spinePitch = track(t, {{0, 0}, {r - 0.12f, 0.10f}, {r + 0.04f, 0.26f, E::Out}, {end, 0}});
+    p.headPitch = -0.6f * p.spinePitch;
+    p.drop = track(t, {{0, 0}, {r - 0.12f, 0.16f}, {r + 0.04f, 0.10f}, {end, 0}});
+    p.lunge = track(t, {{0, 0}, {r - 0.12f, -0.16f}, {r + 0.04f, 0.42f, E::Out}, {end - 0.25f, 0.30f}, {end, 0}});
+    stance(p, bump(r - 0.2f, r, end - 0.3f, end, t), 0.40f, -0.26f, 0.08f);
+}
+
+void wardRaise(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length, hold = end - 0.45f;
+    p.rightWeight = envelope(t, end, 0.10f, 0.30f);
+    p.leftWeight = 0.9f * p.rightWeight;
+    armR(p, track(t, {{0, 0.3f}, {r * 0.5f, 0.7f}, {r, 2.75f, E::Out}, {hold, 2.65f}, {end, 0.3f}}), track(t, {{0, -0.2f}, {r * 0.5f, -0.5f}, {r, 0.20f, E::Out}, {hold, 0.18f}, {end, -0.2f}}),
+         track(t, {{0, 0.6f}, {r * 0.5f, 1.4f}, {r, 0.15f, E::Out}, {end, 0.6f}}));
+    armL(p, track(t, {{0, 0.4f}, {r, 0.75f}, {hold, 0.75f}, {end, 0.4f}}), track(t, {{0, 0.1f}, {r, 0.40f, E::Out}, {hold, 0.40f}, {end, 0.1f}}), 0.80f);
+    p.spinePitch = track(t, {{0, 0}, {r * 0.5f, 0.20f}, {r, -0.20f, E::Out}, {hold, -0.16f}, {end, 0}});
+    p.headPitch = track(t, {{0, 0}, {r * 0.5f, 0.26f}, {r, -0.32f, E::Out}, {hold, -0.28f}, {end, 0}});
+    p.drop = track(t, {{0, 0}, {r * 0.5f, 0.14f}, {r, 0, E::Out}, {end, 0}});
+    p.hop = 0.03f * bump(r - 0.05f, r, r, r + 0.12f, t);
+    stance(p, bump(0.1f, r, hold, end, t), 0.08f, -0.10f, 0.10f);
+}
+
+void staffVerdict(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length, lifted = r - 0.16f, stay = end - 0.45f;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.12f, 0.35f);
+    const float strain = 0.035f * tremble(t, r * 0.3f, lifted, 40.0f);
+    armL(p, track(t, {{0, 0.5f}, {r * 0.35f, 1.55f, E::Out}, {lifted, 1.95f}, {r, 0.55f, E::In}, {stay, 0.55f}, {end, 0.5f}}) + strain, track(t, {{0, 0.1f}, {lifted, 0.30f}, {r, 0.05f, E::In}, {end, 0.1f}}),
+         track(t, {{0, 1.0f}, {r * 0.35f, 0.15f, E::Out}, {lifted, 0.05f}, {r, 1.0f, E::In}, {end, 1.0f}}));
+    armR(p, track(t, {{0, 0.3f}, {r * 0.35f, 1.3f, E::Out}, {lifted, 2.35f}, {r, 0.55f, E::In}, {stay, 0.4f}, {end, 0.3f}}) - strain, track(t, {{0, -0.2f}, {r * 0.35f, -0.9f}, {lifted, 0.55f}, {r, -0.8f, E::In}, {end, -0.2f}}), 0.45f);
+    p.spinePitch = track(t, {{0, 0}, {lifted, -0.30f}, {r, 0.42f, E::In}, {stay, 0.32f}, {end, 0}});
+    p.headPitch = track(t, {{0, 0}, {lifted, -0.40f}, {r, 0.05f, E::In}, {end, 0}});
+    p.drop = track(t, {{0, 0}, {lifted, 0}, {r, 0.24f, E::In}, {stay, 0.20f}, {end, 0}});
+    p.hop = 0.14f * bump(r * 0.35f, lifted, lifted, r, t);
+    p.lunge = track(t, {{lifted, 0}, {r, 0.12f, E::In}, {stay, 0.10f}, {end, 0}});
+    stance(p, bump(lifted, r, stay, end, t), 0.26f, -0.24f, 0.08f);
+}
+
+void barrierBreak(SkillPose& p, float t, const SkillAnimTiming& tm) {
+    const float r = tm.release, end = tm.length, rise = end - 0.55f;
+    p.rightWeight = p.leftWeight = envelope(t, end, 0.05f, 0.35f);
+    const float recoil = bump(0.0f, 0.10f, 0.18f, r + 0.1f, t);
+    const float slump = track(t, {{0, 0}, {r * 0.6f, 0}, {r + 0.25f, 1, E::In}, {rise, 1}, {end, 0}});
+    const float breath = 0.04f * std::sin(t * 6.0f) * slump;
+    armR(p, 0.25f + 0.55f * recoil + 0.20f * slump, -0.25f - 0.85f * recoil - 0.10f * slump, 0.5f + 0.2f * recoil);
+    armL(p, 0.25f + 0.55f * recoil + 0.15f * slump, 0.25f + 0.85f * recoil + 0.10f * slump, 0.5f + 0.2f * recoil);
+    p.spinePitch = -0.42f * recoil + 0.52f * slump + breath;
+    p.headPitch = -0.35f * recoil + 0.42f * slump;
+    p.spineRoll = 0.12f * slump + 0.08f * shake(t, 0.0f, 6.0f, 30.0f);
+    p.lunge = -0.16f * recoil + 0.05f * slump;
+    p.drop = 0.30f * slump - 0.3f * breath;
+    stance(p, bump(0.02f, 0.15f, rise, end, t), 0.24f, -0.26f, 0.08f);
+}
+
 using PoseFn = void (*)(SkillPose&, float, const SkillAnimTiming&);
 
 PoseFn poseFunction(SkillAnim anim) {
@@ -433,6 +522,12 @@ PoseFn poseFunction(SkillAnim anim) {
         case SkillAnim::FurnaceBreath: return furnaceBreath;
         case SkillAnim::ForgeRain: return forgeRain;
         case SkillAnim::Overheat: return overheat;
+        case SkillAnim::SwordCleave: return swordCleave;
+        case SkillAnim::HexCast: return hexCast;
+        case SkillAnim::ShieldBash: return shieldBash;
+        case SkillAnim::WardRaise: return wardRaise;
+        case SkillAnim::StaffVerdict: return staffVerdict;
+        case SkillAnim::BarrierBreak: return barrierBreak;
         default: return nullptr;
     }
 }

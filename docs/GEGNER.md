@@ -6,7 +6,7 @@ sich allein durch die JSON-Datei; nach einem Neustart des Spiels gelten sie, ohn
 Datei meldet das Spiel beim Start mit Fundstelle (`[Gegner] rustjack.json/enemies/lookout/...`), die betroffene Datei
 wird nicht geladen.
 
-Fertig sind drei Fraktionen. **Rostbuben (Rustjack Scavengers)**, Hinterhalte, Fallen und Dampf:
+Fertig sind vier Fraktionen. **Rostbuben (Rustjack Scavengers)**, Hinterhalte, Fallen und Dampf:
 
 | Gegner | id | Stufe | Rang | Rolle |
 |---|---|---|---|---|
@@ -43,6 +43,23 @@ Balken). Ist er voll, steht der Gegner einige Sekunden still, die Panzerung offe
 Schmiedeherr entlaedt danach seinen Kern: rechtzeitig weglaufen. Sie patrouillieren im Industriebezirk, im
 Wissenschaftsbezirk und in der Tiefe. Die Auftraege folgen auf den Moorhueter.
 
+**Schwarzdampf-Bund (Blacksteam Covenant)**, Flueche und magische Barrieren:
+
+| Gegner | id | Stufe | Rang | Rolle |
+|---|---|---|---|---|
+| Akolyth | `covenant_acolyte` | 32 | Gewoehnlich | haelt Abstand, Seelenpfeile, Trauerlaterne mit Fluchlache, Schutzgebet |
+| Schattenritter | `shadow_knight` | 35 | Spezialist | Schattenklinge, Schattensprung, Fluchsiegel (Fallen), Seelenernte |
+| Bundwaechter | `covenant_sentinel` | 38 | Elite | Kolben, Schildstoss, Schutzwall, Sternsturm; Signatur Bannkreis |
+| Erzbischof des Bundes | `covenant_archon` | 40 | Boss | Laternenstrahl und -regen, Fluchwelle, Bundessegen, ruft Akolythen; Signatur Letztes Urteil; Phasen bei 68 % und 35 % |
+
+Ihre Angriffe legen **Fluchmale** auf (violette Rauten ueber dem Lebensbalken): jedes Mal zehrt am Leben und laesst mehr
+Schaden durch, das fuenfte entlaedt sich mit einem Schlag. Male vergehen, wenn eine Weile keines dazukommt, wenn ihr
+Urheber faellt oder wenn man eine Barriere bricht. Jeder Gegner traegt eine **Barriere** (tuerkiser Balken, kreisende
+Splitter), die allen Schaden schluckt. Bricht sie, wird sein Angriff unterbrochen, er taumelt einige Sekunden und nimmt
+mehr Schaden; bleibt er danach ungetroffen, laedt sie sich wieder auf. Das Letzte Urteil des Erzbischofs holt vier Sekunden
+aus: Barriere brechen oder weglaufen. Sie ziehen durch Wissenschaftsbezirk, Innenstadt, Hafenviertel und Atoxic. Die
+Auftraege folgen auf den Schmiedeherrn.
+
 ## Streifen statt Lager
 
 Gegner stehen an keinem festen Ort. In jedem Gebiet, das eine Fraktion mit `presence` beansprucht, ziehen zufaellig
@@ -56,7 +73,8 @@ Aenderungen an einer Karte neu ausfuehren).
 ## Definitionsdatei
 
 - `faction`: `id`, `name`, `motto`, `levels` (bestimmt auch die Ladereihenfolge, `after` darf auf niedrigere Fraktionen
-  zeigen), `colour`, `fumes`, `sparks`, `pools` (Farben von Dunst, Funken und Pfuehlen), `hideout` (Requisit, aus dem Verborgene springen).
+  zeigen), `colour`, `fumes`, `sparks`, `pools` (Farben von Dunst, Funken und Pfuehlen), `hideout` (Requisit, aus dem Verborgene springen),
+  `wardShard` (Requisit, das eine Barriere umkreist).
 - `props`: `id`, `model`, dazu `spin` (Drehung im Flug), `light`, `colour`. Verstecke, Fallen und Geschosse nennen Requisiten nach `id`.
 - `items`: `id`, `name`, `kind` (`material`, `quest`, `gear`), bei `gear` `power` (Zuwachs der Ausruestungsstaerke).
 - `loot`: `id`, `coins` [von, bis], `drops` mit `item`, `chance` (0..1), `count` [von, bis].
@@ -78,6 +96,7 @@ Aenderungen an einer Karte neu ausfuehren).
 | `regeneration` | `rate` (Anteil des Lebens je Sekunde) nach `delay` Sekunden ohne Treffer |
 | `armour` | `front`, `back` (Anteil des Schadens, den die Panzerung schluckt), `angle` (halber Winkel der Vorderseite) |
 | `heat` | `gain` je Kampfsekunde, `cool` je ruhiger Sekunde, `seconds` und `exposed` (Dauer und Schadensfaktor ueberhitzt), `pool`, `cast` (Faehigkeit danach) |
+| `barrier` | `strength` (Anteil des Lebens), `delay` und `recharge` (Sekunden ohne Treffer bis zum Aufladen, Dauer des Aufladens), `stagger` und `exposed` (Taumeln und Schadensfaktor nach dem Bruch) |
 | `stride` | Beinlaenge im Verhaeltnis zur Grundfigur, damit die Fuesse nicht rutschen |
 | `posture`, `light` | Koerperhaltung ueber der Grundanimation; Licht an einem Knochen |
 | `attack` | Grundangriff, Felder wie eine Faehigkeit |
@@ -97,12 +116,15 @@ Aenderungen an einer Karte neu ausfuehren).
 | `trap` | Fallen zwischen Gegner und Ziel | `missile`, `count`, `radius`, `duration` |
 | `summon` | ruft Gegner | `summon`, `count`, `distance` |
 | `mend` | heilt verletzte Verbuendete der Fraktion und sich selbst ueber `duration` | `mend` (Anteil des Lebens), `radius`, `guard` |
-| `rally` | staerkt Verbuendete | `radius`, `duration`, `guard`, `shield` |
+| `rally` | staerkt Verbuendete | `radius`, `duration`, `guard`, `shield`, `ward` |
 
   Angekuendigte Faehigkeiten koennen mit `pool` einen Pfuhl hinterlassen: `seconds`, `radius`, `damage` (Faktor je Sekunde),
   `slow`, `mend` (Heilung der eigenen Fraktion, Anteil je Sekunde).
 
-  Ueberall moeglich: `slow` + `slowTime`, `knockback` (negativ zieht heran), `opener`, `minPhase`, `then` (Folgefaehigkeit), `signature`, `heat` (Aufheizen je Einsatz).
+  Ueberall moeglich: `slow` + `slowTime`, `knockback` (negativ zieht heran), `opener`, `minPhase`, `then` (Folgefaehigkeit), `signature`, `heat` (Aufheizen je Einsatz),
+  `curse` (Fluchmale: `marks` je Treffer, `seconds`, `drain` = Schadensfaktor je Mal und Sekunde, `weaken` = Mehrschaden je Mal,
+  `burst` = Schadensfaktor der Entladung beim fuenften Mal), `ward` (Barriere als Anteil des Lebens; bei `rally` fuer alle
+  Verbuendeten im Umkreis, sonst fuer den Gegner selbst waehrend des Ausholens).
 - `faction.presence`: je `map` (Kartenschluessel) die Zahl der Gruppen (`groups`), die dort gleichzeitig unterwegs sind.
 - `groups`: `id`, `name`, `members` (`enemy`, `count` [von, bis]), `maps` (`map`, `weight` = Haeufigkeit), `distance` [von, bis]
   (Abstand zum naechsten Aufzug), `limit` (gleichzeitig), `respawn` (Sekunden), `ambush` (Anteil, der im `hideout` lauert statt zu ziehen).
@@ -114,7 +136,7 @@ Das Ausholen wird auf `windup` gestreckt, der Treffer liegt also immer auf dem A
 ## Modelle
 
 Ein Blender-Skript je Gegner unter `tools/blender/enemies/<fraktion>/` (`enemy_kit.py`, `enemy_materials.py`), Vertrag wie in
-`docs/ASSET_PIPELINE.md`: 19 Grundknochen (Laeufer mit `leg_{f,b}{l,r}_{1,2,3}` bekommen ihren eigenen Gang, `poseWalker`), dazu Mantel-, Schweif-, Sack- und Haengeknochen (`dangle_*`), Netze `LOD0..LOD2`. Alle Gegner einer
+`docs/ASSET_PIPELINE.md`: 19 Grundknochen (Laeufer mit `leg_{f,b}{l,r}_{1,2,3}` bekommen ihren eigenen Gang, `poseWalker`), dazu Mantel-, Schweif-, Sack- und Haengeknochen (`dangle_*`; `dangle_hand_l` haengt senkrecht aus der linken Hand, `hold_hand_l` haelt Stab oder Schild aufrecht, gleich wie der Arm steht), Netze `LOD0..LOD2`. Alle Gegner einer
 Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und wenige Zeichenaufrufe.
 
 | | LOD0 | LOD1 | LOD2 |
@@ -131,6 +153,10 @@ Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und 
 | Patrouillenautomat | 18 000 | 6 500 | 2 000 |
 | Hochofenkoloss | 24 000 | 8 600 | 2 500 |
 | Schmiedeherr | 30 000 | 10 500 | 3 000 |
+| Akolyth | 18 000 | 6 500 | 1 800 |
+| Schattenritter | 22 000 | 8 000 | 2 200 |
+| Bundwaechter | 25 000 | 8 800 | 2 500 |
+| Erzbischof des Bundes | 30 000 | 10 500 | 3 000 |
 
     mm_charview --archetype 0 --naked --body-obj <verz>/b0.obj
     MM_REFERENCE_BODY=<verz>/b0.obj python tools/blender/enemies/rustjack/scrap_baron.py

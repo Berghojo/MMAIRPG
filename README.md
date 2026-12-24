@@ -415,8 +415,9 @@ Datengetriebene Gegner aus `assets/enemies/*.json` (Werte, Faehigkeiten, Bosspha
 Neuuebersetzen), handmodelliert mit drei LOD-Stufen und einem gemeinsamen Atlas je Fraktion. Fertig sind die
 **Rostbuben** (Stufe 2 bis 10: Schrottdieb, Spaeher, Kesselbrecher, Schrottbaron) mit Hinterhalten, Fallen,
 Bodenwarnungen, Erfahrung, Beute und vier Auftraegen, und der **Moorzirkel** (Stufe 12 bis 20: Mooskappling,
-Schilfgaenger, Moorwaechter, Moorhueter) mit verlangsamenden Pfuehlen und nachwachsendem Leben, und die **Aschenspul-Giesserei**
-(Stufe 22 bis 30: Aschenkriecher, Patrouillenautomat, Hochofenkoloss, Schmiedeherr) mit Frontpanzerung und Ueberhitzen. Statt fester Lager
+Schilfgaenger, Moorwaechter, Moorhueter) mit verlangsamenden Pfuehlen und nachwachsendem Leben, die **Aschenspul-Giesserei**
+(Stufe 22 bis 30: Aschenkriecher, Patrouillenautomat, Hochofenkoloss, Schmiedeherr) mit Frontpanzerung und Ueberhitzen und der
+**Schwarzdampf-Bund** (Stufe 32 bis 40: Akolyth, Schattenritter, Bundwaechter, Erzbischof des Bundes) mit Fluchmalen und magischen Barrieren. Statt fester Lager
 ziehen zufaellige Gruppen durch die Gebiete, auch durch die Stadtbezirke. Felder, Werkzeuge und Vorschaubefehle: [docs/GEGNER.md](docs/GEGNER.md).
 `--gegner <id|fraktion|all>` zeigt die Modelle, `--gegner-animation <name|alle>` ihre Bewegungen, `--simulate gegner` einen Kampf.
 

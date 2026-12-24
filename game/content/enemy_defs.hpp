@@ -29,6 +29,16 @@ struct EnemyPoolSpec {
     float mend = 0;
 };
 
+constexpr int MAX_CURSE_MARKS = 5;
+
+struct EnemyCurse {
+    int marks = 0;
+    float seconds = 9;
+    float drain = 0;
+    float weaken = 0;
+    float burst = 0;
+};
+
 struct EnemyAbility {
     std::string id, name;
     EnemyAbilityKind kind = EnemyAbilityKind::Strike;
@@ -50,7 +60,9 @@ struct EnemyAbility {
     float spread = 0;
     float mend = 0;
     float heat = 0;
+    float ward = 0;
     EnemyPoolSpec pool;
+    EnemyCurse curse;
     int count = 1;
     int minPhase = 0;
     int summon = -1;
@@ -106,6 +118,16 @@ struct EnemyArmour {
     float halfAngle = 1.2f;
 };
 
+struct EnemyBarrier {
+    float strength = 0;
+    float delay = 6;
+    float recharge = 2;
+    float stagger = 2.5f;
+    float exposed = 1.4f;
+
+    bool active() const { return strength > 0; }
+};
+
 constexpr int MAX_ENEMY_ABILITIES = 8;
 
 struct EnemyDef {
@@ -125,6 +147,7 @@ struct EnemyDef {
     EnemyRegeneration regeneration;
     EnemyHeat heat;
     EnemyArmour armour;
+    EnemyBarrier barrier;
     int xp = 10;
     int loot = -1;
     EnemyPatrol patrol;
@@ -150,6 +173,7 @@ struct EnemyFaction {
     mm::Vec3 sparks{1.0f, 0.5f, 0.16f};
     mm::Vec3 pools{0.2f, 1.1f, 0.7f};
     int hideout = -1;
+    int wardShard = -1;
     std::vector<FactionPresence> presence;
 
     int groupsOn(const std::string& map) const;

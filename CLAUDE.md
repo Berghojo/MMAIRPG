@@ -179,7 +179,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   file with any problem is rejected with its path). `WorldSim::setEnemies` switches the roaming enemies on (tests without it
   are unaffected); `Actor::enemy.def >= 0` marks them. Sim: `enemy_groups.cpp` (roaming groups: scouts
   probe clear corridors out from the hero, groups settle out of sight, march in file, dissolve when far; no fixed camps), `enemy_sim.cpp` (AI modes, phases, heat and frontal armour), `enemy_abilities.cpp`
-  (kinds, telegraphs, traps, lingering pools, mending, `afflict` for slows and knockback on players), `enemy_rewards.cpp` (XP, loot, quests). Abilities run as
+  (kinds, telegraphs, traps, lingering pools, mending, `afflict` for slows and knockback on players), `enemy_wards.cpp` (curse marks on players in `fx.curse`, barriers that
+  absorb before health, break into a stagger and recharge), `enemy_rewards.cpp` (XP, loot, quests). Abilities run as
   `Action::Skill` with `SkillAnim` values after `SkillAnim::Count` (`enemy_anim.cpp`); `EnemyState::rate` stretches the wind-up so the
   pose's release falls on the end of `windup`. Client: `enemy_view.*` (GLB models with their own joints, `enemy_rig.*` retargets the
   humanoid pose and grounds the feet; `leg_*` joints switch to `poseWalker`, four legs with IK), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in

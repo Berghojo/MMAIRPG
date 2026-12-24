@@ -23,8 +23,13 @@ Mat4 placed(Vec3 at, float yaw, float scale) { return Mat4::translate(at) * Mat4
 
 constexpr float HEAT_GLOW = 1.2f, OVERHEAT_GLOW = 3.0f;
 
+constexpr float BROKEN_GLOW = 0.15f;
+constexpr int BARRIER_SHARDS = 6;
+constexpr float BARRIER_REACH = 0.95f, BARRIER_TURN = 0.9f, BARRIER_METRES = 45.0f;
+
 float chargeGlow(const Actor& a, const EnemyDef& def) {
     if (a.enemy.overheated > 0) return OVERHEAT_GLOW;
+    if (a.enemy.staggered > 0) return BROKEN_GLOW;
     if (def.heat.active() && a.enemy.ability < 0) return 1.0f + HEAT_GLOW * a.enemy.heat;
     if (a.enemy.ability < 0) return 1.0f;
     const EnemyAbility& ability = def.abilities[size_t(a.enemy.ability)];
@@ -110,6 +115,21 @@ void EnemyView::drawHideouts(const WorldSim& sim, const Camera& camera, Renderer
         const float burst = emerging ? std::clamp(1.0f - a.anim.actionTime / skillAnimTiming(SkillAnim::EnemySpawn).release, 0.0f, 1.0f) : 1.0f;
         const int hideout = sim.enemies()->factions[size_t(sim.enemyDef(a)->faction)].hideout;
         if (burst > 0) drawProp(hideout, placed(a.anim.pos, a.enemy.homeYaw, HIDEOUT_SCALE * burst), a.anim.pos, camera, renderer);
+    }
+}
+
+void EnemyView::drawBarriers(const WorldSim& sim, const Camera& camera, float seconds, Renderer& renderer) const {
+    if (!sim.enemies()) return;
+    for (const Actor& a : sim.actors()) {
+        if (a.enemy.barrier <= 0 || !a.alive() || a.enemy.hidden() || length(a.anim.pos - camera.eye) > BARRIER_METRES || !visible(a, camera)) continue;
+        const int shard = sim.enemies()->factions[size_t(sim.enemyDef(a)->faction)].wardShard;
+        const int shards = int(std::ceil(float(BARRIER_SHARDS) * std::min(1.0f, a.enemy.barrier / std::max(a.enemy.barrierFull, 1.0f))));
+        const float scale = a.anim.scale, reach = BARRIER_REACH * scale;
+        for (int k = 0; k < shards; ++k) {
+            const float angle = 2 * PI * float(k) / float(BARRIER_SHARDS) + seconds * BARRIER_TURN;
+            const Vec3 at = a.anim.pos + Vec3{std::sin(angle) * reach, scale * (1.05f + 0.16f * std::sin(seconds * 1.7f + float(k) * 2.1f)), std::cos(angle) * reach};
+            drawProp(shard, placed(at, angle, 0.95f * std::sqrt(scale)) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, -PI / 2)), at, camera, renderer);
+        }
     }
 }
 

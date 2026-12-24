@@ -74,6 +74,16 @@ MATERIALS = {
     "banner_red": Paint(srgb(112, 32, 30), srgb(158, 62, 50), srgb(40, 9, 10), 0.86, weave=0.8, size=60, blotch=0.45),
     "slag": Paint(srgb(56, 50, 48), srgb(112, 100, 92), srgb(16, 12, 11), 0.88, 0.15, size=30, bump=0.006, blotch=0.6, stain=srgb(96, 48, 30), stain_amount=0.4),
     "furnace": Paint(srgb(255, 150, 44), srgb(255, 226, 140), srgb(196, 62, 10), 0.5, bump=0.0, blotch=0.75, glow=(1.0, 0.31, 0.03)),
+    "black_plate": Paint(srgb(98, 96, 111), srgb(206, 201, 214), srgb(26, 24, 33), 0.44, 1.0, wear=0.6, stain=srgb(70, 60, 74), stain_amount=0.35, blotch=0.5, bump=0.0007),
+    "steel_trim": Paint(srgb(145, 127, 112), srgb(244, 222, 197), srgb(41, 32, 30), 0.36, 1.0, wear=0.9, stain=srgb(86, 68, 58), stain_amount=0.45, bump=0.0007),
+    "gilt": Paint(srgb(176, 124, 66), srgb(248, 204, 132), srgb(56, 34, 20), 0.34, 1.0, wear=0.9, stain=srgb(98, 62, 36), stain_amount=0.4, bump=0.0006),
+    "robe_black": Paint(srgb(81, 74, 90), srgb(152, 140, 158), srgb(25, 22, 29), 0.88, weave=0.7, size=55, blotch=0.4),
+    "robe_dark": Paint(srgb(56, 51, 64), srgb(116, 104, 125), srgb(16, 15, 21), 0.90, weave=0.7, size=55),
+    "violet": Paint(srgb(111, 64, 144), srgb(177, 123, 208), srgb(38, 17, 54), 0.84, weave=0.7, size=60, blotch=0.45),
+    "bone_mask": Paint(srgb(206, 192, 172), srgb(240, 232, 216), srgb(92, 74, 64), 0.48, wear=0.3, blotch=0.3, stain=srgb(150, 126, 104), stain_amount=0.35, bump=0.0006),
+    "void": Paint(srgb(10, 9, 13), srgb(16, 14, 20), srgb(4, 4, 6), 0.7, bump=0.0),
+    "arcane": Paint(srgb(70, 208, 206), srgb(214, 255, 250), srgb(18, 96, 110), 0.16, bump=0.0, blotch=0.6, glow=(0.08, 0.80, 0.86)),
+    "arcane_pane": Paint(srgb(46, 116, 132), srgb(150, 214, 220), srgb(12, 40, 54), 0.14, bump=0.0, blotch=0.6, glow=(0.004, 0.045, 0.060)),
     "skin": Paint(srgb(170, 122, 96), srgb(196, 146, 118), srgb(96, 56, 42), 0.55, size=160, bump=0.0006, wear=0.12, texture=True),
 }
 

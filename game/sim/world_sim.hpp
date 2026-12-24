@@ -39,6 +39,14 @@ struct ThreatTable {
 };
 
 /** Timed buffs and debuffs from class skills (fixed fields: an actor carries at most one of each). */
+struct CurseState {
+    int marks = 0, by = 0;
+    float left = 0, tick = 0;
+    float drain = 0, weaken = 0, burst = 0;
+
+    float vulnerability() const { return 1.0f + weaken * float(marks); }
+};
+
 struct SkillEffects {
     float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
     float shield = 0, shieldTime = 0;   // absorbs damage before health
@@ -51,6 +59,7 @@ struct SkillEffects {
     float slowTime = 0, slow = 0;       // movement x(1 - slow)
     float regen = 0, regenTick = 0;     // heal per tick, seconds to the next tick (Wundsalbe: one tick a second)
     int regenTicks = 0, regenBy = 0;    // ticks left: a whole number, so the total never depends on frame timing
+    CurseState curse;
 };
 
 /** Energie: the only resource outside skills, and only a dodge spends it. Attacks, combos, jumps and
@@ -115,6 +124,7 @@ struct EnemyState {
     float mend = 0, mendTime = 0;
     float poolMend = 0;
     float heat = 0, overheated = 0;
+    float barrier = 0, barrierFull = 0, wardTime = 0, staggered = 0;
     float mendTick = 0;
 
     bool active() const { return def >= 0; }
@@ -140,6 +150,7 @@ struct EnemyTrap {
     float yaw = 0;
     float radius = 1, arming = 0.6f, left = 20;
     float damage = 5, slow = 0, slowTime = 0;
+    EnemyCurse curse;
     int look = -1;
 };
 
@@ -313,6 +324,7 @@ struct Projectile {
     float stun = 0, slow = 0, slowTime = 0, knockback = 0;  // control on the enemy it hits (SkillDef fields)
     int skill = -1;           // class skill slot of the owner that threw it (-1: a basic-attack shot)
     int missile = -1;
+    EnemyCurse curse;
     bool hitsAllies = false;  // healing throws burst on party members too
     std::vector<int> hits;    // piercing shots: bodies already passed
 };
@@ -344,6 +356,7 @@ struct Telegraph {
     float slow = 0, slowTime = 0, knockback = 0;
     int missile = -1;
     EnemyPoolSpec pool;
+    EnemyCurse curse;
     float flight = 0;
     mm::Vec3 launch;
 
@@ -682,6 +695,15 @@ private:
     void regenerateEnemy(Actor& a, const EnemyDef& def, float dt);
     void afflict(Actor& target, float slow, float slowTime, float knockback, mm::Vec2 from);
     bool enemyFlinches(Actor& target, float amount);
+    EnemyCurse curseOf(const Actor& caster, const EnemyCurse& spec) const;
+    void layCurse(Actor& target, const EnemyCurse& curse, int by);
+    void tendCurse(Actor& a, float dt);
+    void liftCursesBy(int caster);
+    void raiseBarrier(Actor& a, float amount, float seconds);
+    void wardCaster(Actor& a, const EnemyAbility& ability, float windup);
+    float barrierAbsorbs(Actor& target, float amount, int attackerId, mm::Vec3 at);
+    void breakBarrier(Actor& target, int attackerId);
+    void tendBarrier(Actor& a, const EnemyDef& def, float dt);
     float enemyDamageTaken(Actor& target, mm::Vec2 from);
     bool armourTurns(const Actor& target, mm::Vec2 from) const;
     void tendHeat(Actor& a, const EnemyDef& def, float dt);

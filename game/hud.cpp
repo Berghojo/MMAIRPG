@@ -252,6 +252,7 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     K.text(fmt("%s \xC2\xB7 %s", pc.name, pc.roleName), x0 + total, hpY - 10 * u,
            K.label(12, hud::roleColor(int(pc.role))).at(Align::Right, VAlign::Baseline));
     if (raidRunning(*sim_)) drawRadiationMeter(K, p, x0, hpY - 48 * u, total * 0.4f);
+    drawCurse(K, p, x0, hpY - 40 * u);
     // health with damage trail, shield and numbers
     const float k = p.hp / p.maxHp;
     K.bar(x0, hpY, total, 18 * u, k, hud::BarStyle{hud::HP}, hpTrail(p.id, k), p.fx.shield / p.maxHp);

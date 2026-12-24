@@ -22,6 +22,7 @@ public:
     int64_t draw(const Actor& a, const EnemyDef& def, const CharacterState& anim, const mm::Pose& pose, const mm::Mat4& root, int lod, mm::Renderer& renderer);
     void drawHideouts(const WorldSim& sim, const mm::Camera& camera, mm::Renderer& renderer) const;
     void drawHazards(const WorldSim& sim, const mm::Camera& camera, mm::Renderer& renderer) const;
+    void drawBarriers(const WorldSim& sim, const mm::Camera& camera, float seconds, mm::Renderer& renderer) const;
     static bool visible(const Actor& a, const mm::Camera& camera);
 
 private:

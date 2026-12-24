@@ -76,6 +76,12 @@ enum class SkillAnim : uint8_t {
     FurnaceBreath,
     ForgeRain,
     Overheat,
+    SwordCleave,
+    HexCast,
+    ShieldBash,
+    WardRaise,
+    StaffVerdict,
+    BarrierBreak,
     Total
 };
 

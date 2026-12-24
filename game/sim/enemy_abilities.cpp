@@ -74,6 +74,7 @@ Telegraph WorldSim::enemyTelegraph(const Actor& a, const EnemyDef& def, const En
     t.slowTime = ability.slowTime;
     t.knockback = ability.knockback;
     t.pool = ability.pool;
+    t.curse = curseOf(a, ability.curse);
     t.animStarted = true;
     return t;
 }
@@ -142,6 +143,7 @@ void WorldSim::beginEnemyAbility(Actor& a, const EnemyDef& def, int index, Vec2 
     a.anim.actionTime = 0;
     a.anim.skillAnim = ability.anim;
     e.rate = skillAnimTiming(ability.anim).release / windup;
+    wardCaster(a, ability, windup);
     telegraphAbility(a, def, ability, windup);
 }
 
@@ -220,7 +222,9 @@ void WorldSim::enemyStrike(Actor& a, const EnemyDef& def, const EnemyAbility& ab
         if (distance > 0.4f && std::abs(angleDiff(a.anim.yaw, std::atan2(d.x, d.y))) > ability.halfAngle) continue;
         const bool dodged = o.anim.action == Action::Dodge && o.anim.actionTime < DODGE_BURST;
         damageFrom(a.id, a.anim.pos, o, amount);
-        if (!dodged) afflict(o, ability.slow, ability.slowTime, ability.knockback, flat(a.anim.pos));
+        if (dodged) continue;
+        afflict(o, ability.slow, ability.slowTime, ability.knockback, flat(a.anim.pos));
+        layCurse(o, curseOf(a, ability.curse), a.id);
     }
 }
 
@@ -239,6 +243,7 @@ void WorldSim::enemyThrow(Actor& a, const EnemyDef& def, const EnemyAbility& abi
         p.damage = def.damage * ability.damage * outgoing(a);
         p.slow = ability.slow, p.slowTime = ability.slowTime, p.knockback = ability.knockback;
         p.missile = ability.missile;
+        p.curse = curseOf(a, ability.curse);
         projectiles_.push_back(p);
     }
 }
@@ -263,6 +268,7 @@ void WorldSim::plantTraps(Actor& a, const EnemyDef& def, const EnemyAbility& abi
         trap.damage = def.damage * ability.damage * outgoing(a);
         trap.slow = ability.slow, trap.slowTime = ability.slowTime;
         trap.look = ability.missile;
+        trap.curse = curseOf(a, ability.curse);
         traps_.push_back(trap);
     }
 }
@@ -273,6 +279,7 @@ void WorldSim::rallyAllies(Actor& a, const EnemyAbility& ability) {
         if (!o.enemy.active() || !o.alive() || o.enemy.hidden() || length(flat(o.anim.pos) - flat(a.anim.pos)) > ability.radius) continue;
         o.fx.guard = ability.guard;
         o.fx.guardTime = ability.duration;
+        if (ability.ward > 0) raiseBarrier(o, ability.ward * o.maxHp, ability.duration);
         if (ability.shield > 0) o.fx.shield = std::max(o.fx.shield, ability.shield), o.fx.shieldTime = ability.duration;
         if (target && o.threat.empty()) o.threat.add(target->id, RALLY_AMOUNT_OF_THREAT);
     }
@@ -353,6 +360,7 @@ void WorldSim::updateTraps(float dt) {
             if (o.anim.action == Action::Dodge && o.anim.actionTime < DODGE_BURST) continue;
             damageFrom(trap.owner, trap.pos, o, trap.damage);
             afflict(o, trap.slow, trap.slowTime, 0, flat(trap.pos));
+            layCurse(o, trap.curse, trap.owner);
             events_.push_back({CombatEvent::Impact, trap.owner, o.id, trap.damage, trap.pos});
             trap.left = 0;
         }

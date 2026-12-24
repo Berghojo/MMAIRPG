@@ -621,6 +621,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
             skillImpact(a, s, a.dashTarget);
         }
     }
+    tendCurse(a, dt);
     if (f.bleedTime > 0) {
         f.bleedTime -= dt;
         if ((f.bleedTick -= dt) <= 0) {
@@ -635,7 +636,10 @@ void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
     Actor* owner = pr.skill >= 0 ? find(pr.owner) : nullptr;
     if (!owner) {
         damageFrom(pr.owner, pr.pos, hit, pr.damage, pr.threat);
-        if (hit.faction == Faction::Player) afflict(hit, pr.slow, pr.slowTime, pr.knockback, flat(pr.pos) - pr.dir);
+        if (hit.faction == Faction::Player) {
+            afflict(hit, pr.slow, pr.slowTime, pr.knockback, flat(pr.pos) - pr.dir);
+            layCurse(hit, pr.curse, pr.owner);
+        }
         else if (hit.alive() && (pr.stun > 0 || pr.slow > 0 || pr.knockback > 0)) applyControl(pr.owner, hit, pr.stun, pr.slow, pr.slowTime, pr.knockback, pr.dir);
         pr.left = -1;
         return;

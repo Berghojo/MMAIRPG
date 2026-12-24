@@ -138,10 +138,10 @@ class Figure:
         self.n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
 
     def joint(self, name, parent, position):
-        """An extra bone (tail, sack, coat tails): bind orientation of its parent."""
+        """An extra bone (tail, sack, coat tails): bind orientation of its parent; what a hand lets hang or holds upright binds upright."""
         self.parents[name] = parent
         self.joints[name] = Vector(position)
-        self.rot[name] = self.rot[parent].copy()
+        self.rot[name] = Matrix.Identity(3) if name.startswith(("dangle_hand", "hold_hand")) else self.rot[parent].copy()
 
     # ---- surface queries -------------------------------------------------------------------------------------------
 

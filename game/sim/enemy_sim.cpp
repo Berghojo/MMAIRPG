@@ -96,6 +96,8 @@ void WorldSim::restoreEnemy(Actor& a) {
     e.poiseDamage = 0;
     e.mend = e.mendTime = 0;
     e.heat = e.overheated = 0;
+    e.barrier = e.barrierFull = def.barrier.strength * a.maxHp;
+    e.wardTime = e.staggered = 0;
     a.damageMul = 1;
     for (size_t i = 0; i < def.abilities.size(); ++i) e.cooldown[i] = i == 0 || def.abilities[i].opener ? 0.0f : def.abilities[i].cooldown * FIRST_COOLDOWN_SHARE;
 }
@@ -168,6 +170,8 @@ void WorldSim::braceForParty(Actor& a, const EnemyDef& def) {
         if (o.faction == Faction::Player && o.slot >= 0 && o.alive() && length(flat(o.anim.pos) - flat(a.anim.pos)) < PARTY_RADIUS) ++nearby;
     const float full = def.health * (1.0f + def.partyHealth * float(std::max(0, nearby - 1)));
     a.hp *= full / a.maxHp;
+    a.enemy.barrier *= full / a.maxHp;
+    a.enemy.barrierFull *= full / a.maxHp;
     a.maxHp = full;
 }
 
@@ -325,6 +329,7 @@ void WorldSim::thinkRoamingEnemy(Actor& a, float dt) {
     if (a.calm > 0) a.calm -= dt;
     regenerateEnemy(a, def, dt);
     tendHeat(a, def, dt);
+    tendBarrier(a, def, dt);
     if (a.fx.stunTime > 0) {
         cancelEnemyAbility(a);
         holdStill(a, dt);
@@ -377,7 +382,7 @@ void WorldSim::thinkRoamingEnemy(Actor& a, float dt) {
 bool WorldSim::enemyFlinches(Actor& target, float amount) {
     const EnemyDef& def = *enemyDef(target);
     EnemyState& e = target.enemy;
-    if (e.mode == EnemyMode::Emerging || e.flinchPause > 0 || e.overheated > 0) return false;
+    if (e.mode == EnemyMode::Emerging || e.flinchPause > 0 || e.overheated > 0 || e.staggered > 0) return false;
     if (def.towering() && e.ability >= 0) return false;
     e.poiseDamage += amount;
     if (e.poiseDamage < def.poise * target.maxHp) return false;
@@ -401,6 +406,7 @@ float WorldSim::enemyDamageShare(const Actor& target, Vec2 from) const {
     const EnemyDef& def = *enemyDef(target);
     const float taken = 1.0f - defenseReduction(def.defense);
     if (target.enemy.overheated > 0) return taken * def.heat.exposed;
+    if (target.enemy.staggered > 0) return taken * def.barrier.exposed;
     return taken * (1.0f - (armourTurns(target, from) ? def.armour.front : def.armour.back));
 }
 

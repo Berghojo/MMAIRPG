@@ -13,6 +13,9 @@ namespace {
 constexpr float CARRY_FORWARD = 0.42f, CARRY_OUT = 0.40f, CARRY_ELBOW = 1.62f;
 constexpr float FALLEN_BODY_DEPTH = 0.10f;
 constexpr float TAIL_RADIUS = 0.05f;
+constexpr const char* HAND_LAMP = "dangle_hand_l";
+constexpr const char* HAND_HELD = "hold_hand_l";
+constexpr float LAMP_RADIUS = 0.09f, LAMP_TIPPED = 1.45f;
 constexpr float COAT_CLEARANCE = 0.10f;
 constexpr float FULL_RUN = 5.0f;
 constexpr std::pair<const char*, float> WALKING_LEGS[] = {{"leg_fl_", 0.0f}, {"leg_br_", 0.0f}, {"leg_fr_", 0.5f}, {"leg_bl_", 0.5f}};
@@ -30,6 +33,7 @@ int parentIndex(const EnemyRig& rig, const std::string& name) {
         const int parent = human.skel.bones()[size_t(h)].parent;
         return parent < 0 ? -1 : rig.find(human.skel.bones()[size_t(parent)].name);
     }
+    if (name == HAND_LAMP || name == HAND_HELD) return rig.find("hand_l");
     if (name == "sack" || name.rfind("dangle_", 0) == 0) return rig.find("chest");
     if (name.rfind("leg_", 0) == 0 && name.back() != '1') return rig.find(name.substr(0, name.size() - 1) + char(name.back() - 1));
     if (name.rfind("tail_", 0) == 0 && name != "tail_1") return rig.find("tail_" + std::to_string(std::stoi(name.substr(5)) - 1));
@@ -42,6 +46,8 @@ EnemyRig::Cloth clothOf(const std::string& name) {
     if (name == "coat_l") return EnemyRig::Cloth::CoatLeft;
     if (name == "coat_r") return EnemyRig::Cloth::CoatRight;
     if (name == "sack") return EnemyRig::Cloth::Sack;
+    if (name == HAND_LAMP) return EnemyRig::Cloth::HandLamp;
+    if (name == HAND_HELD) return EnemyRig::Cloth::HandHeld;
     if (name.rfind("dangle_", 0) == 0) return EnemyRig::Cloth::Dangle;
     if (name.rfind("leg_", 0) == 0) return EnemyRig::Cloth::Leg;
     return name.rfind("tail_", 0) == 0 ? EnemyRig::Cloth::Tail : EnemyRig::Cloth::None;
@@ -83,6 +89,7 @@ Quat clothRotation(const EnemyRig::Joint& joint, const Stride& s) {
             return ry((0.10f + 0.10f * s.speed) * std::sin(s.time * 2.1f - lag) + 0.12f * s.speed * std::sin(s.gait - lag)) *
                    rx((joint.link == 1 ? 0.30f * s.speed : -0.08f * s.speed) + 0.05f * std::sin(s.time * 1.4f - lag));
         }
+        case EnemyRig::Cloth::HandLamp:
         case EnemyRig::Cloth::Dangle:
             return rz((0.05f + 0.12f * s.speed) * std::sin(s.time * 2.3f + joint.offset.x * 3.0f)) * rx((0.04f + 0.14f * s.speed) * std::sin(s.time * 1.9f + joint.offset.x));
         case EnemyRig::Cloth::Sack: return rz(0.05f * s.speed * std::sin(s.gait + 0.8f)) * rx(0.06f * s.speed * std::cos(s.gait * 2.0f));
@@ -97,6 +104,14 @@ float postureWeight(const CharacterState& state) {
     if (state.action != Action::Skill) return 1.0f;
     const SkillPose p = skillPose(state.skillAnim, state.actionTime);
     return 1.0f - 0.75f * p.weight * std::max(p.rightWeight, p.leftWeight);
+}
+
+bool staysUpright(EnemyRig::Cloth cloth) { return cloth == EnemyRig::Cloth::HandLamp || cloth == EnemyRig::Cloth::HandHeld; }
+
+Mat4 hangUpright(const Mat4& root, const Mat4& held, const Quat& sway) {
+    Mat4 upright = root;
+    for (int k = 12; k < 15; ++k) upright.m[k] = held.m[k];
+    return upright * Mat4::rotate(sway);
 }
 
 float leftArmFree(const CharacterState& state) {
@@ -327,6 +342,7 @@ void poseEnemy(const EnemyRig& rig, const EnemyDef& def, const CharacterState& s
         const Vec3 at = joint.parent < 0 ? joint.offset + pose.rootOffset : joint.offset;
         const Mat4 local = Mat4::translate(at) * Mat4::rotate(turn);
         world[i] = joint.parent < 0 ? root * local : world[size_t(joint.parent)] * local;
+        if (staysUpright(joint.cloth)) world[i] = hangUpright(root, world[i], turn * rx(state.action == Action::Death ? LAMP_TIPPED * fallProgress(state) : 0.0f));
     }
     float lift = lowestFoot(reference, human.foot[0], human.foot[1]) - lowestFoot(world, rig.foot[0], rig.foot[1]);
     if (state.action == Action::Death) {
@@ -336,9 +352,11 @@ void poseEnemy(const EnemyRig& rig, const EnemyDef& def, const CharacterState& s
     }
     for (Mat4& m : world) m.m[13] += lift;
     if (state.action != Action::Death) return;
-    const float floor = state.pos.y + TAIL_RADIUS * state.scale;
-    for (size_t i = 0; i < world.size(); ++i)
-        if (rig.joints[i].cloth == EnemyRig::Cloth::Tail) world[i].m[13] = std::max(world[i].m[13], floor);
+    for (size_t i = 0; i < world.size(); ++i) {
+        const EnemyRig::Cloth cloth = rig.joints[i].cloth;
+        const float radius = cloth == EnemyRig::Cloth::Tail ? TAIL_RADIUS : staysUpright(cloth) ? LAMP_RADIUS : 0.0f;
+        if (radius > 0) world[i].m[13] = std::max(world[i].m[13], state.pos.y + radius * state.scale);
+    }
 }
 
 }  // namespace game

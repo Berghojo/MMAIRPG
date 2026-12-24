@@ -86,11 +86,12 @@ void slay(Arena& arena, int id) {
 
 TEST("Gegner: Definitionen aller Fraktionen laden fehlerfrei und vollstaendig") {
     const game::EnemyCatalog& c = definitions();
-    CHECK_EQ(int(c.factions.size()), 3);
+    CHECK_EQ(int(c.factions.size()), 4);
     CHECK_EQ(int(c.enemies.size()), 4 * int(c.factions.size()));
     const char* ids[] = {"junk_snatcher", "lookout", "boiler_bruiser", "scrap_baron", "mossling", "reedwalker", "bog_guardian", "mire_warden",
-                         "ash_crawler", "patrol_automaton", "furnace_colossus", "forge_overlord"};
-    const int levels[] = {2, 5, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30};
+                         "ash_crawler", "patrol_automaton", "furnace_colossus", "forge_overlord",
+                         "covenant_acolyte", "shadow_knight", "covenant_sentinel", "covenant_archon"};
+    const int levels[] = {2, 5, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30, 32, 35, 38, 40};
     const game::EnemyRank ranks[] = {game::EnemyRank::Common, game::EnemyRank::Specialist, game::EnemyRank::Elite, game::EnemyRank::Boss};
     for (int i = 0; i < int(std::size(ids)); ++i) {
         const game::EnemyDef* e = c.enemy(c.enemyIndex(ids[i]));
@@ -106,6 +107,7 @@ TEST("Gegner: Definitionen aller Fraktionen laden fehlerfrei und vollstaendig") 
     CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("scrap_baron"))].phases.size()), 2);
     CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("mire_warden"))].phases.size()), 2);
     CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("forge_overlord"))].phases.size()), 2);
+    CHECK_EQ(int(c.enemies[size_t(c.enemyIndex("covenant_archon"))].phases.size()), 2);
     CHECK_EQ(int(c.quests.size()), 4 * int(c.factions.size()));
     for (const game::EnemyFaction& f : c.factions) CHECK(f.hideout >= 0);
 }
@@ -681,4 +683,151 @@ TEST("Gegner: kurze Beine machen kuerzere Schritte") {
     }
     CHECK(cycles > 0.5f);
     CHECK(travelled / cycles < 2.4f);
+}
+
+namespace {
+const game::EnemyDef& enemyNamed(const char* id) { return *definitions().enemy(definitions().enemyIndex(id)); }
+
+void strike(Arena& arena, int target, float amount) {
+    game::Actor& a = *arena.sim.find(target);
+    a.fx.bleed = amount / arena.sim.enemyDamageShare(a, Vec2{a.anim.pos.x, a.anim.pos.z});
+    a.fx.bleedTime = 1.0f, a.fx.bleedTick = 0.0f, a.fx.bleedBy = arena.sim.player().id;
+    arena.sim.update(TICK, {});
+    a.fx.bleedTime = 0;
+}
+
+void provoke(Arena& arena, int target) {
+    game::Actor& a = *arena.sim.find(target);
+    a.threat.add(arena.sim.player().id, 5.0f);
+    a.enemy.mode = game::EnemyMode::Fight;
+}
+}  // namespace
+
+TEST("Gegner: Barriere schuetzt das Leben, bricht mit Taumeln und laedt sich nach einer Pause auf") {
+    for (const char* id : {"covenant_acolyte", "shadow_knight", "covenant_sentinel", "covenant_archon"}) {
+        Arena arena(11, game::ClassId::Bollwerk);
+        const game::EnemyDef& def = enemyNamed(id);
+        const int enemy = arena.spawn(id, {26, 0});
+        arena.run(0.1f);
+        const float full = def.barrier.strength * def.health;
+        CHECK(def.barrier.active());
+        CHECK_NEAR(arena.sim.find(enemy)->enemy.barrier, full, 0.5f);
+        provoke(arena, enemy);
+        strike(arena, enemy, full * 0.4f);
+        CHECK_NEAR(arena.sim.find(enemy)->hp, def.health, 0.5f);
+        CHECK(arena.sim.find(enemy)->enemy.barrier < full * 0.7f);
+        strike(arena, enemy, full * 1.2f);
+        const game::Actor& broken = *arena.sim.find(enemy);
+        CHECK(broken.hp < def.health);
+        CHECK(broken.enemy.barrier <= 0);
+        CHECK(broken.enemy.staggered > 0);
+        CHECK(broken.anim.skillAnim == game::SkillAnim::BarrierBreak);
+        const Vec2 side{broken.anim.pos.x + std::sin(broken.anim.yaw), broken.anim.pos.z + std::cos(broken.anim.yaw)};
+        CHECK_NEAR(arena.sim.enemyDamageShare(broken, side), (1.0f - game::defenseReduction(def.defense)) * def.barrier.exposed, 0.001f);
+        float reeled = 0;
+        for (; arena.sim.find(enemy)->enemy.staggered > 0 && reeled < 10.0f; reeled += TICK) {
+            CHECK(arena.sim.find(enemy)->enemy.ability < 0);
+            arena.sim.player().hp = arena.sim.player().maxHp;
+            arena.sim.update(TICK, {});
+        }
+        CHECK_NEAR(reeled, def.barrier.stagger, 0.2f);
+        for (float t = 0; t < def.barrier.delay + def.barrier.recharge + 1.0f; t += TICK) {
+            arena.sim.player().hp = arena.sim.player().maxHp;
+            arena.sim.update(TICK, {});
+        }
+        CHECK(arena.sim.find(enemy)->enemy.barrier > 0.9f * full);
+    }
+}
+
+TEST("Gegner: gebrochene Barriere unterbricht das letzte Urteil und loescht seine Ankuendigung") {
+    Arena arena(12, game::ClassId::Bollwerk);
+    const game::EnemyDef& def = enemyNamed("covenant_archon");
+    const int enemy = arena.spawn("covenant_archon", {7, 0});
+    provoke(arena, enemy);
+    arena.sim.commandEnemy(enemy, abilityIndex(def, "letztes_urteil"));
+    arena.run(1.0f);
+    CHECK_EQ(arena.sim.find(enemy)->enemy.ability, abilityIndex(def, "letztes_urteil"));
+    CHECK_EQ(int(arena.sim.telegraphs().size()), 1);
+    strike(arena, enemy, def.health);
+    arena.run(0.1f);
+    CHECK(arena.sim.find(enemy)->enemy.ability < 0);
+    CHECK(arena.sim.find(enemy)->enemy.staggered > 0);
+    CHECK(arena.sim.telegraphs().empty());
+}
+
+TEST("Gegner: Fluchmale zehren, machen verwundbar und entladen sich beim fuenften Mal") {
+    Arena arena(13, game::ClassId::Bollwerk);
+    const game::EnemyDef& def = enemyNamed("covenant_acolyte");
+    const int enemy = arena.spawn("covenant_acolyte", {8, 0});
+    provoke(arena, enemy);
+    int most = 0;
+    bool drained = false, burst = false;
+    for (float t = 0; t < 60.0f && !burst; t += TICK) {
+        game::Actor& hero = arena.sim.player();
+        const int before = hero.fx.curse.marks;
+        const float healthBefore = hero.hp = hero.maxHp;
+        if (arena.sim.find(enemy)->enemy.ability < 0) arena.sim.commandEnemy(enemy, 0);
+        arena.sim.update(TICK, {});
+        const game::CurseState& curse = arena.sim.player().fx.curse;
+        most = std::max(most, curse.marks);
+        if (curse.marks > 0) CHECK_NEAR(curse.vulnerability(), 1.0f + def.attack().curse.weaken * float(curse.marks), 0.001f);
+        drained |= curse.marks == before && before > 0 && arena.sim.player().hp < healthBefore;
+        burst = before == game::MAX_CURSE_MARKS - 1 && curse.marks == 0 && arena.sim.player().hp < healthBefore - def.damage;
+    }
+    CHECK_EQ(most, game::MAX_CURSE_MARKS - 1);
+    CHECK(drained);
+    CHECK(burst);
+}
+
+TEST("Gegner: Fluch weicht mit der Zeit, mit dem Tod des Urhebers oder Helden und beim Bruch einer Barriere") {
+    const auto cursedArena = [](Arena& arena) {
+        const int enemy = arena.spawn("covenant_acolyte", {30, 0});
+        game::CurseState& curse = arena.sim.player().fx.curse;
+        curse.marks = 3, curse.left = 4.0f, curse.tick = 1.0f, curse.by = enemy;
+        return enemy;
+    };
+    Arena waiting(14);
+    cursedArena(waiting);
+    waiting.run(3.5f);
+    CHECK_EQ(waiting.sim.player().fx.curse.marks, 3);
+    waiting.run(0.8f);
+    CHECK_EQ(waiting.sim.player().fx.curse.marks, 0);
+
+    Arena killing(14);
+    slay(killing, cursedArena(killing));
+    Arena breaking(14);
+    const int warded = cursedArena(breaking);
+    strike(breaking, warded, enemyNamed("covenant_acolyte").health * 0.5f);
+    CHECK(breaking.sim.find(warded)->alive());
+    CHECK_EQ(breaking.sim.player().fx.curse.marks, 0);
+    Arena finishing(14);
+    const int last = cursedArena(finishing);
+    finishing.sim.find(last)->enemy.barrier = 0;
+    slay(finishing, last);
+    CHECK_EQ(finishing.sim.player().fx.curse.marks, 0);
+    Arena falling(14);
+    falling.sim.find(cursedArena(falling))->hp = 1e6f;
+    game::Actor& hero = falling.sim.player();
+    hero.hp = 0.01f, hero.fx.curse.drain = 5.0f, hero.fx.curse.tick = 0.0f;
+    falling.run(0.1f);
+    CHECK(!falling.sim.player().alive());
+    CHECK_EQ(falling.sim.player().fx.curse.marks, 0);
+}
+
+TEST("Gegner: Schutzwall legt Verbuendeten eine Barriere um, die nach ihrer Zeit vergeht") {
+    Arena arena(15, game::ClassId::Bollwerk);
+    const game::EnemyDef& sentinel = enemyNamed("covenant_sentinel");
+    const int wall = abilityIndex(sentinel, "schutzwall");
+    const int caster = arena.spawn("covenant_sentinel", {10, 0}), ally = arena.spawn("covenant_acolyte", {12, 3});
+    provoke(arena, caster);
+    arena.sim.find(ally)->enemy.barrier = 0;
+    arena.sim.commandEnemy(caster, wall);
+    const float granted = sentinel.abilities[size_t(wall)].ward * enemyNamed("covenant_acolyte").health;
+    float peak = 0;
+    for (float t = 0; t < 3.0f; t += TICK) {
+        arena.sim.player().hp = arena.sim.player().maxHp;
+        arena.sim.update(TICK, {});
+        peak = std::max(peak, arena.sim.find(ally)->enemy.barrier);
+    }
+    CHECK_NEAR(peak, granted, 1.0f);
 }

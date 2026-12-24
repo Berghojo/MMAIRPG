@@ -17,10 +17,13 @@ constexpr int PREVIEW_ID = -500;
 constexpr float POOL_FADE_SECONDS = 1.2f;
 constexpr float POOL_BUBBLES = 0.12f;
 
+constexpr double CURSE_WISPS = 0.08;
+const Vec3 CURSE_COLOUR{0.62f, 0.16f, 1.1f};
+
 bool venting(SkillAnim anim) {
     return anim == SkillAnim::SteamVent || anim == SkillAnim::SteamCharge || anim == SkillAnim::PistonRoar || anim == SkillAnim::Overpressure ||
            anim == SkillAnim::BoilerSlam || anim == SkillAnim::SporePuff || anim == SkillAnim::LanternRain || anim == SkillAnim::RootGrasp || anim == SkillAnim::FurnaceBreath ||
-           anim == SkillAnim::ForgeRain;
+           anim == SkillAnim::ForgeRain || anim == SkillAnim::StaffVerdict || anim == SkillAnim::WardRaise;
 }
 
 struct PreviewMotion {
@@ -71,6 +74,7 @@ void Game::addEnemies() {
     if (opts_.studio || sim_->run().active) return;
     enemyView_.drawHideouts(*sim_, camera_, *renderer_);
     enemyView_.drawHazards(*sim_, camera_, *renderer_);
+    enemyView_.drawBarriers(*sim_, camera_, sim_->player().anim.time, *renderer_);
     for (const EnemyTrap& trap : sim_->traps()) {
         GroundMarker m;
         m.center = trap.pos;
@@ -90,7 +94,18 @@ void Game::addEnemies() {
     }
 }
 
+void Game::curseEffects() {
+    for (const Actor& a : sim_->actors()) {
+        const int marks = a.fx.curse.marks;
+        if (marks == 0 || length(a.anim.pos - camera_.eye) > EFFECT_METRES || fx_.range(0, 1) > CURSE_WISPS * double(marks)) continue;
+        const float angle = float(fx_.range(0, 2 * PI));
+        const Vec3 at = a.anim.pos + Vec3{std::sin(angle) * 0.42f, float(fx_.range(0.2, 1.5)), std::cos(angle) * 0.42f};
+        sparks_.push_back({at, {std::cos(angle) * 0.5f, 0.7f, -std::sin(angle) * 0.5f}, 0.8f, 0, 0.055f, CURSE_COLOUR, true, -0.4f});
+    }
+}
+
 void Game::updateEnemyEffects() {
+    curseEffects();
     for (const Projectile& p : sim_->projectiles()) {
         if (p.missile < 0) continue;
         const EnemyPropDef& look = enemyCatalog().props[size_t(p.missile)];

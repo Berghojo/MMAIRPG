@@ -38,7 +38,9 @@ const NameTable<SkillAnim> ANIMS{{"enemy_alert", SkillAnim::EnemyAlert},     {"e
                                  {"spore_puff", SkillAnim::SporePuff},       {"reed_lash", SkillAnim::ReedLash},       {"eye_bolt", SkillAnim::EyeBolt},
                                  {"root_drink", SkillAnim::RootDrink},       {"gauntlet_sweep", SkillAnim::GauntletSweep}, {"lantern_rain", SkillAnim::LanternRain},
                                  {"root_grasp", SkillAnim::RootGrasp},
-                                 {"furnace_breath", SkillAnim::FurnaceBreath}, {"forge_rain", SkillAnim::ForgeRain},     {"overheat", SkillAnim::Overheat}};
+                                 {"furnace_breath", SkillAnim::FurnaceBreath}, {"forge_rain", SkillAnim::ForgeRain},     {"overheat", SkillAnim::Overheat},
+                                 {"sword_cleave", SkillAnim::SwordCleave},   {"hex_cast", SkillAnim::HexCast},         {"shield_bash", SkillAnim::ShieldBash},
+                                 {"ward_raise", SkillAnim::WardRaise},       {"staff_verdict", SkillAnim::StaffVerdict}, {"barrier_break", SkillAnim::BarrierBreak}};
 
 template <typename Container>
 int indexOfId(const Container& all, const std::string& id) {
@@ -166,6 +168,16 @@ EnemyPoolSpec readPool(const Reader& r) {
     return pool;
 }
 
+EnemyCurse readCurse(const Reader& r) {
+    EnemyCurse curse;
+    r.whole("marks", curse.marks, 1, MAX_CURSE_MARKS, true);
+    r.number("seconds", curse.seconds, 1.0f, 60.0f);
+    r.number("drain", curse.drain, 0.0f, 2.0f);
+    r.number("weaken", curse.weaken, 0.0f, 0.5f);
+    r.number("burst", curse.burst, 0.0f, 20.0f);
+    return curse;
+}
+
 EnemyAbility readAbility(const Reader& r, const EnemyCatalog& catalog) {
     EnemyAbility a;
     a.id = r.text("id", true);
@@ -193,7 +205,9 @@ EnemyAbility readAbility(const Reader& r, const EnemyCatalog& catalog) {
     r.number("spread", a.spread, 0.0f, 30.0f);
     r.number("heat", a.heat, 0.0f, 1.0f);
     r.number("mend", a.mend, 0.0f, 1.0f, a.kind == EnemyAbilityKind::Mend);
+    r.number("ward", a.ward, 0.0f, 2.0f);
     if (r.has("pool")) a.pool = readPool(r.child("pool"));
+    if (r.has("curse")) a.curse = readCurse(r.child("curse"));
     r.whole("count", a.count, 1, 12);
     r.whole("minPhase", a.minPhase, 0, 9);
     r.flag("signature", a.signature);
@@ -275,6 +289,14 @@ EnemyDef readEnemy(const Reader& r, int faction, const EnemyCatalog& catalog) {
         g.number("front", e.armour.front, 0.0f, 0.9f, true);
         g.number("back", e.armour.back, 0.0f, 0.9f);
         g.number("angle", e.armour.halfAngle, 0.1f, PI);
+    }
+    if (r.has("barrier")) {
+        const Reader g = r.child("barrier");
+        g.number("strength", e.barrier.strength, 0.01f, 2.0f, true);
+        g.number("delay", e.barrier.delay, 0.5f, 60.0f);
+        g.number("recharge", e.barrier.recharge, 0.1f, 30.0f);
+        g.number("stagger", e.barrier.stagger, 0.3f, 20.0f);
+        g.number("exposed", e.barrier.exposed, 1.0f, 5.0f);
     }
     r.whole("xp", e.xp, 0, 10000000);
     e.loot = r.reference("loot", catalog.loot);
@@ -487,6 +509,7 @@ bool addEnemyDefinitions(const std::string& json, EnemyCatalog& catalog, std::ve
         return prop;
     });
     faction.hideout = f.reference("hideout", merged.props);
+    faction.wardShard = f.reference("wardShard", merged.props);
     merged.factions.push_back(faction);
 
     collect(root, "items", merged.items, [](const Reader& r) {

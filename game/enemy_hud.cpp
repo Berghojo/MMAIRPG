@@ -42,7 +42,24 @@ void drawHeat(const hud::Kit& K, const Actor& a, float x, float y, float width) 
     K.bar(x, y, width, 3 * K.u, std::clamp(a.enemy.heat, 0.0f, 1.0f), bar);
     if (open) K.text("UEBERHITZT", x + width / 2, y - 16 * K.u, K.label(12, packColor(255, 190, 90)).at(Align::Center, VAlign::Baseline));
 }
+
+void drawBarrier(const hud::Kit& K, const Actor& a, float x, float y, float width) {
+    hud::BarStyle bar{packColor(96, 222, 224)};
+    bar.radius = 1;
+    K.bar(x, y, width, 3 * K.u, a.enemy.barrierFull > 0 ? std::clamp(a.enemy.barrier / a.enemy.barrierFull, 0.0f, 1.0f) : 0.0f, bar);
+    if (a.enemy.staggered > 0) K.text("BARRIERE GEBROCHEN", x + width / 2, y - 16 * K.u, K.label(12, packColor(150, 236, 236)).at(Align::Center, VAlign::Baseline));
+}
 }  // namespace
+
+void Game::drawCurse(const hud::Kit& K, const Actor& cursed, float x, float y) {
+    const CurseState& curse = cursed.fx.curse;
+    if (curse.marks == 0) return;
+    const float u = K.u, step = 19 * u;
+    const bool ripe = curse.marks + 1 >= MAX_CURSE_MARKS;
+    const uint32_t violet = ripe ? packColor(236, 96, 214) : packColor(178, 104, 240);
+    for (int k = 0; k < MAX_CURSE_MARKS; ++k) K.diamond(x + 7 * u + float(k) * step, y, (ripe ? 15 : 13) * u, k < curse.marks ? violet : packColor(40, 30, 52, 200), packColor(0, 0, 0, 220));
+    K.text(fmt("Fluch  %.0f s", double(std::ceil(curse.left))), x + float(MAX_CURSE_MARKS) * step + 6 * u, y, K.label(12, violet).at(Align::Left, VAlign::Middle));
+}
 
 void Game::collectRewards(float dt) {
     for (RewardToast& t : rewardToasts_) t.age += dt;
@@ -82,8 +99,10 @@ void Game::drawEnemyPlates(const hud::Kit& K, const Actor* focus) {
         K.text(level, sx - width / 2 - 6 * u, sy + height / 2, TextStyle(levelStyle).at(Align::Right, VAlign::Middle));
         if (def->rank == EnemyRank::Boss) K.icon(HudIcon::Skull, sx + width / 2 + 12 * u, sy + height / 2, 16 * u, rank);
         else if (def->rank != EnemyRank::Common) K.diamond(sx + width / 2 + 9 * u, sy + height / 2, (def->rank == EnemyRank::Elite ? 10 : 7) * u, rank, packColor(0, 0, 0, 200));
-        if (isFocus || def->towering()) K.text(a.name, sx, sy - (def->heat.active() ? 9 : 6) * u, K.label(12, rank).at(Align::Center, VAlign::Baseline));
+        const bool warded = def->barrier.active() || a.enemy.barrier > 0;
+        if (isFocus || def->towering()) K.text(a.name, sx, sy - (def->heat.active() || warded ? 9 : 6) * u, K.label(12, rank).at(Align::Center, VAlign::Baseline));
         if (def->heat.active()) drawHeat(K, a, sx - width / 2, sy - 4 * u, width);
+        if (warded) drawBarrier(K, a, sx - width / 2, sy - 4 * u, width);
         const EnemyAbility* cast = sim_->enemyAbility(a);
         if (!cast || a.casting <= 0 || a.enemy.ability == 0) continue;
         const float castK = std::clamp(1.0f - a.casting * a.enemy.haste / std::max(cast->windup, 0.05f), 0.0f, 1.0f), castY = sy + height + 4 * u;
