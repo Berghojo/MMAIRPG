@@ -80,8 +80,6 @@ constexpr float MAX_ENERGY = 100;
 constexpr float DODGE_ENERGY = 30;
 constexpr float ENERGY_REGEN = 20;
 constexpr float ENERGY_REGEN_DELAY = 1.0f;
-constexpr float MAX_AETHER = 100;
-constexpr float AETHER_REGEN = 6;
 constexpr float STEAM_MAX = 320.0f;
 constexpr float STEAM_DRAIN = 32.0f;
 constexpr float STEAM_REGEN = 75.0f;
@@ -132,7 +130,6 @@ struct AbilityRun {
     mm::Vec2 pending;          // displacement not yet carried out (steps too small to resolve)
     float pendingSeconds = 0;
     bool obstructed = false;
-    bool rewarded = false;
     bool evaded = false;
     std::vector<int> brushed;
     bool active() const { return slot >= 0; }
@@ -342,7 +339,6 @@ struct Actor {
     float hp = 100, maxHp = 100;
     float energy = MAX_ENERGY, maxEnergy = MAX_ENERGY;
     float energyDelay = 0;
-    float aether = MAX_AETHER, maxAether = MAX_AETHER;  // spent by abilities, regrows and is earned by fillers
     float steam = STEAM_MAX, maxSteam = STEAM_MAX;
     float steamDelay = 0;
     bool steamBoosting = false;
@@ -416,9 +412,9 @@ const SkillDef* runningAbility(const Actor& a);
 bool evading(const Actor& a);
 /** Travelling with an ability that slips through bodies instead of being pushed aside by them. */
 bool passingThrough(const Actor& a);
-/** True when skill `slot` can be used now: off cooldown and enough Aether. */
+
 bool skillReady(const Actor& a, int slot);
-/** Clears every skill timer and refills the Aether (instance start, class swap). */
+
 void resetSkills(Actor& a);
 void refundSkill(Actor& a, int slot);
 void abandonSkill(Actor& a);
@@ -653,7 +649,7 @@ public:
     /** What a bot in that seat wants to do this frame. */
     Intent botIntent(Actor& a, float dt);
     Intent decide(Actor& a, float dt);
-    /** Starts class skill `slot` (cooldown, Aether, smart target). The only way any skill is used. */
+    /** Starts class skill `slot` (cooldown, smart target). The only way any skill is used. */
     bool useSkill(Actor& a, int slot, int targetId);
     const std::vector<AbilityZone>& zones() const { return zones_; }
     /** Where the ability would end if it started now: the full path, shortened at walls, closed doors, steps and bodies. */
@@ -803,7 +799,6 @@ private:
     void breakAbility(Actor& a, int by);
     void strike(Actor& a, const SkillDef& sk, float reach, float halfAngle, float scale);
     void supportAllies(Actor& a, const SkillDef& sk, float scale);
-    void reward(Actor& a, const SkillDef& sk);
     void deployZone(Actor& a, const SkillDef& sk);
     void placeZone(const Actor& owner, const SkillDef& sk, int slot, int part, mm::Vec3 pos, float yaw, std::vector<AbilityZone>& into);
     // ability_triggers.cpp

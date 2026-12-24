@@ -10,7 +10,7 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr float BESIDE_PARTY_FRAMES = 268.0f, ANNOUNCEMENT_SIZE = 28.0f, ANNOUNCEMENT_MARGIN = 16.0f;
+constexpr float ANNOUNCEMENT_SIZE = 28.0f, ANNOUNCEMENT_MARGIN = 16.0f;
 constexpr float PLATE_METRES = 34.0f, PLATE_ABOVE_HEAD = 2.05f;
 constexpr float TOAST_SECONDS = 4.0f, TOAST_FADE = 0.7f;
 constexpr size_t MAX_TOASTS = 7;
@@ -111,7 +111,7 @@ void Game::drawEnemyPlates(const hud::Kit& K, const Actor* focus) {
         const EnemyAbility* cast = sim_->enemyAbility(a);
         if (!cast || a.casting <= 0 || a.enemy.ability == 0) continue;
         const float castK = std::clamp(1.0f - a.casting * a.enemy.haste / std::max(cast->windup, 0.05f), 0.0f, 1.0f), castY = sy + height + 4 * u;
-        hud::BarStyle castBar{cast->signature ? hud::HOSTILE : hud::ENERGY};
+        hud::BarStyle castBar{cast->signature ? hud::HOSTILE : hud::GOLD};
         castBar.radius = 2;
         K.bar(sx - width / 2, castY, width, 4 * u, castK, castBar);
         K.text(cast->name, sx, castY + 14 * u, K.label(11, cast->signature ? hud::HOSTILE : hud::GOLD).at(Align::Center, VAlign::Middle));
@@ -120,18 +120,18 @@ void Game::drawEnemyPlates(const hud::Kit& K, const Actor* focus) {
 
 void Game::drawProgressHud(const hud::Kit& K, int w, int h) {
     if (!sim_->enemies()) return;
-    const float u = K.u, width = 420 * u, x = (float(w) - width) / 2, y = float(h) - 33 * u;
+    const float u = K.u, width = hud::ACTION_ROW_WIDTH * u, x = (float(w) - width) / 2, y = float(h) - 11 * u;
     const HeroProgress& hero = sim_->progress();
     hud::BarStyle bar{packColor(150, 118, 224)};
     bar.radius = 1.5f;
-    K.bar(x, y, width, 5 * u, float(hero.xp) / float(xpToNextLevel(hero.level)), bar);
-    K.text(fmt("Stufe %d", hero.level), x - 8 * u, y + 2.5f * u, K.label(11, hud::TEXT).at(Align::Right, VAlign::Middle));
-    K.text(fmt("%d Kronen", hero.coins), x + width + 8 * u, y + 2.5f * u, K.label(11, hud::GOLD).at(Align::Left, VAlign::Middle));
+    K.bar(x, y, width, 3 * u, float(hero.xp) / float(xpToNextLevel(hero.level)), bar);
+    K.text(fmt("Stufe %d", hero.level), x - 8 * u, y - 2 * u, K.label(11, hud::TEXT).at(Align::Right, VAlign::Middle));
+    K.text(fmt("%d Kronen", hero.coins), x + width + 8 * u, y - 2 * u, K.label(11, hud::GOLD).at(Align::Left, VAlign::Middle));
     const int points = skillPoints().available(hero.evolution, sim_->player().cls, hero.level);
     if (points <= 0) return;
     const std::string free = fmt("%d %s frei", points, points == 1 ? "Punkt" : "Punkte");
     const TextStyle style = K.label(11, hud::GOLD);
-    const float cap = 15 * u, right = x - 8 * u, textY = y - 16 * u;
+    const float cap = 15 * u, right = x - 8 * u, textY = y - 22 * u;
     K.text(free, right, textY, TextStyle(style).at(Align::Right, VAlign::Middle));
     K.keycap("K", right - K.measure(free, style) - 6 * u - K.keycapWidth("K", cap), textY - cap / 2, cap, hud::GOLD);
 }
@@ -142,7 +142,7 @@ void Game::drawRewardToasts(const hud::Kit& K, int h) {
     for (size_t i = rewardToasts_.size(); i-- > 0;) {
         const RewardToast& t = rewardToasts_[i];
         const float alpha = std::clamp((TOAST_SECONDS - t.age) / TOAST_FADE, 0.0f, 1.0f);
-        K.text(t.text, BESIDE_PARTY_FRAMES * u, y, K.label(14, hud::withAlpha(t.colour, alpha)).outlined(hud::withAlpha(hud::INK, alpha), std::max(1.0f, 1.2f * u)).at(Align::Left, VAlign::Middle));
+        K.text(t.text, 28 * u, y, K.label(14, hud::withAlpha(t.colour, alpha)).outlined(hud::withAlpha(hud::INK, alpha), std::max(1.0f, 1.2f * u)).at(Align::Left, VAlign::Middle));
         y -= 22 * u;
     }
 }

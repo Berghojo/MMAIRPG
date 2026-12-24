@@ -144,7 +144,6 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     a.anim.yaw = yawOf(a.ability.aim);
     a.cooldown[size_t(slot)] = sk.cooldown;
     a.triggered[size_t(slot)] = {};
-    a.aether -= sk.cost;
     a.momentumHold = std::max(a.momentumHold, sk.length + 0.9f);
     a.holstered = false;
     a.queuedAttack = false;
@@ -221,7 +220,6 @@ void WorldSim::brushPast(Actor& a, const SkillDef& sk, Vec2 from) {
         if (distanceToSegment(flat(o.anim.pos), from, flat(a.anim.pos)) > sk.pathWidth + reachOfBody(o)) continue;
         a.ability.brushed.push_back(o.id);
         skillHit(a, o, sk, amount, a.ability.direction, {sk, a.ability.slot, o.anim.pos, a.ability.direction, o.id, 0, share});
-        reward(a, sk);
     }
 }
 
@@ -258,26 +256,16 @@ void WorldSim::strike(Actor& a, const SkillDef& sk, float reach, float halfAngle
     raise(a, TriggerEvent::Strike, {sk, a.ability.slot, a.anim.pos + Vec3{heading.x * ahead, 0, heading.y * ahead}, heading, 0, 0, share});
     if (!landed) return;
     a.hitStop = std::max(a.hitStop, STRIKE_HOLD);
-    reward(a, sk);
 }
 
 void WorldSim::supportAllies(Actor& a, const SkillDef& sk, float scale) {
     if (predicting_) return;
     const float strength = scale * (1.0f + MOMENTUM_POWER * a.ability.momentum);
-    bool healed = false;
     for (Actor& o : actors_) {
         if (!partyAlly(a, o) || length(flat(o.anim.pos) - flat(a.anim.pos)) > sk.allyRadius) continue;
-        healed |= o.hp < o.maxHp;
         skillReachAlly(a, o, sk, strength);
         raise(a, TriggerEvent::Heal, {sk, a.ability.slot, o.anim.pos, headingOf(a.anim.yaw), o.id, 0, std::min(scale, 1.0f)});
     }
-    if (healed) reward(a, sk);
-}
-
-void WorldSim::reward(Actor& a, const SkillDef& sk) {
-    if (a.ability.rewarded || sk.gain <= 0) return;
-    a.ability.rewarded = true;
-    a.aether = std::min(a.maxAether, a.aether + sk.gain);
 }
 
 void WorldSim::fireMarker(Actor& a, const SkillDef& sk, int index) {

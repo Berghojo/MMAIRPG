@@ -182,7 +182,7 @@ struct AbilityTrigger {
     int count = 1;       // projectiles, jumps, healed bodies, nodes
     float every = 1;     // Travel: metres
     float delay = 0;     // Start, Effect, StageEnd, Finale: seconds later
-    float damage = 0, heal = 0, amount = 0;  // amount: shield points, guard share, metres pulled, Aether, speed or power share
+    float damage = 0, heal = 0, amount = 0;  // amount: shield points, guard share, metres pulled, speed or power share
     float radius = 0, angle = 0, seconds = 0;
     float stun = 0, slow = 0, slowTime = 0, knockback = 0;
     int zone = -1;       // index into SkillDef::zones
@@ -223,8 +223,6 @@ struct SkillDef {
     CancelRules cancel;
     Targeting targeting = Targeting::SoftEnemy;
     float cooldown = 1;
-    float cost = 0;  // Aether
-    float gain = 0;  // Aether returned by the first enemy or ally each use reaches
     std::array<AbilityMarker, MAX_ABILITY_MARKERS> markers{};
     int markerCount = 0;
 

@@ -143,7 +143,7 @@ TEST("Kampfsystem: zwanzig Faehigkeiten mit geplantem Weg, Abklingzeit und Zeitp
         CHECK(sk.motion.start > 0 && sk.motion.start < sk.motion.end && sk.motion.end < sk.length);
         CHECK(sk.impact > 0 && sk.impact < sk.recovery && sk.recovery < sk.length && sk.length <= 1.5f);
         CHECK(sk.cancel.moveFrom < sk.length && sk.cancel.chainFrom < sk.length);
-        CHECK(sk.cost >= 0 && sk.cost < game::MAX_AETHER && (sk.cost > 0 || sk.gain > 0));
+        CHECK(sk.cooldown > 0);
         CHECK(sk.markerCount > 0 && sk.markerCount <= int(game::MAX_ABILITY_MARKERS));
         for (int m = 0; m < sk.markerCount; ++m) {
             CHECK(sk.markers[size_t(m)].time > 0 && sk.markers[size_t(m)].time < std::min(sk.cancel.moveFrom, sk.cancel.chainFrom) + 1e-4f);
@@ -383,29 +383,23 @@ TEST("Kampfsystem: Verketten erst ab dem Kettenzeitpunkt, die Eingabe wird gepuf
     CHECK(!w.sim->useSkill(w.player(), 2, 0));
 }
 
-TEST("Kampfsystem: Aether bezahlt grosse Faehigkeiten, Treffer der kleinen bringen ihn zurueck") {
+TEST("Kampfsystem: Faehigkeiten sind nur durch ihre Abklingzeit begrenzt") {
     AbilityWorld w(ClassId::Klinge);
     w.bringFoe(1.6f);
     game::Actor& p = w.player();
-    const SkillDef &twin = game::classDef(p.cls).skills[0], &whirl = game::classDef(p.cls).skills[2];
-    p.aether = whirl.cost - 1;
-    CHECK(!w.sim->useSkill(p, 2, 0));
-    CHECK(w.sim->useSkill(p, 0, w.enemy));
-    w.run(0.4f, {}, TICK, [&] { w.holdFoe(); });
-    CHECK(p.aether > whirl.cost - 1 + twin.gain);
-    CHECK(p.aether < whirl.cost - 1 + twin.gain + 0.45f * game::AETHER_REGEN);
-    w.run(0.3f);
-    const float before = p.aether;
+    const SkillDef& whirl = game::classDef(p.cls).skills[2];
     CHECK(w.sim->useSkill(p, 2, 0));
-    CHECK_NEAR(p.aether, before - whirl.cost, 1e-4);
     CHECK_NEAR(p.cooldown[2], whirl.cooldown, 1e-4);
+    w.run(whirl.length + 0.1f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(!w.sim->useSkill(p, 2, 0));
+    w.run(whirl.cooldown, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(w.sim->useSkill(p, 2, 0));
 }
 
 TEST("Kampfsystem: Ausweichen vor der Wirkung bricht ab und erstattet, danach nicht mehr") {
     for (const bool early : {true, false}) {
         AbilityWorld w(ClassId::Bollwerk);
         const SkillDef& hammer = game::classDef(ClassId::Bollwerk).skills[3];
-        const float full = w.player().aether;
         CHECK(w.sim->useSkill(w.player(), 3, 0));
         w.run(early ? 0.1f : hammer.impact + 0.05f);
         game::PlayerInput dodge = moving(RIGHT);
@@ -413,8 +407,8 @@ TEST("Kampfsystem: Ausweichen vor der Wirkung bricht ab und erstattet, danach ni
         w.sim->update(TICK, dodge);
         CHECK(w.player().anim.action == game::Action::Dodge);
         CHECK(!w.player().ability.active());
-        if (early) CHECK(w.player().aether >= full - 1e-3f && w.player().cooldown[3] <= 0);
-        else CHECK(w.player().aether < full - 10 && w.player().cooldown[3] > 10);
+        if (early) CHECK(w.player().cooldown[3] <= 0);
+        else CHECK(w.player().cooldown[3] > 10);
         int marks = 0;
         w.run(1.2f, {}, TICK, [&] { marks += w.count(game::CombatEvent::AbilityMark); });
         CHECK_EQ(marks, 0);
@@ -433,7 +427,7 @@ TEST("Kampfsystem: nur schwere Treffer beim Ausholen brechen unterbrechbare Faeh
         w.run(20.0f, {}, TICK, [&] {
             broken += w.count(game::CombatEvent::AbilityBroken);
             blows += p.hp < p.maxHp ? 1 : 0;
-            p.hp = p.maxHp, p.aether = p.maxAether, p.cooldown = {};
+            p.hp = p.maxHp, p.cooldown = {};
             if (!p.ability.active()) w.sim->useSkill(p, 1, 0);
         });
         CHECK(blows > 0);
@@ -582,7 +576,7 @@ TEST("Kampfsystem: Drohne schiesst, Druckfeld bremst, Bake heilt, Barriere folgt
         const float planted = p.hp;
         w.run(3.0f);
         CHECK(p.hp >= planted + 2 * game::abilityDef(AbilityId::RestorationBeacon).zone.heal);
-        p.cooldown = {}, p.aether = p.maxAether;
+        p.cooldown = {};
         CHECK(w.sim->useSkill(p, 3, 0));
         w.run(1.0f);
         w.run(1.0f, moving(RIGHT));
@@ -603,7 +597,7 @@ TEST("Kampfsystem: gleiche Eingaben ergeben Bit fuer Bit denselben Kampf") {
             in.dodge = i % 170 == 169;
             w.sim->update(TICK, in);
             const game::Actor& p = w.player();
-            trace.insert(trace.end(), {p.anim.pos.x, p.anim.pos.y, p.anim.pos.z, p.anim.yaw, p.aether, p.hp, float(w.sim->projectiles().size()), float(w.sim->zones().size())});
+            trace.insert(trace.end(), {p.anim.pos.x, p.anim.pos.y, p.anim.pos.z, p.anim.yaw, p.hp, float(w.sim->projectiles().size()), float(w.sim->zones().size())});
         }
         return trace;
     };
@@ -732,7 +726,6 @@ TEST("Netz: Vorhersage und Server landen bei jeder Faehigkeit am selben Ort, ohn
             CHECK(g.apart() < 0.01f);
             CHECK_NEAR(length(g.server.moved()), chord(sk.motion), 0.06);
             CHECK_EQ(g.client.player().cooldown[size_t(slot)] > 0, g.server.player().cooldown[size_t(slot)] > 0);
-            CHECK_NEAR(g.client.player().aether, g.server.player().aether, 2.0);
             if (sk.motion.mode != MotionMode::Teleport) CHECK(g.largestJump < 0.7f);
         }
     });

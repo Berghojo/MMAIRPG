@@ -239,7 +239,6 @@ void AbilityComposer::settleTimeline(SkillDef& def) const {
         def.evadeTo = std::max(def.evadeTo, def.motion.end);
     }
     def.cooldown = std::max(def.cooldown, SHORTEST_COOLDOWN);
-    def.cost = std::max(def.cost, 0.0f);
     for (float* share : {&def.slow, &def.guard, &def.allyGuard, &def.zone.slow, &def.zone.guard}) *share = std::clamp(*share, 0.0f, STRONGEST_SHARE);
 }
 
@@ -501,8 +500,7 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
         case TriggerEffect::Zone: words += zoneWords(def.zones[size_t(t.zone)]); break;
         case TriggerEffect::Echo: words += "Drohnen wiederholen das Geschoss mit " + percent(def.echoShare) + " %"; break;
         case TriggerEffect::Refund:
-            words += t.amount > 0 ? "+" + number(t.amount) + " Aether" : "";
-            words += t.seconds > 0 ? std::string(t.amount > 0 ? ", " : "") + number(t.seconds) + " s kuerzere Abklingzeit" : "";
+            words += number(t.seconds) + " s kuerzere Abklingzeit";
             break;
         case TriggerEffect::Haste: words += percent(t.amount) + " % schneller fuer " + number(t.seconds) + " s"; break;
         case TriggerEffect::Empower: words += percent(t.amount) + " % mehr Schaden fuer " + number(t.seconds) + " s"; break;

@@ -9,7 +9,7 @@
       "cancel": {"chainFrom": 0.36, "moveFrom": 0.32},
       "targeting": "soft_enemy",
       "markers": [{"time": 0.26, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.2}, {"time": 0.28, "cue": "step", "vfx": "dust"}],
-      "values": {"cooldown": 1, "gain": 8, "range": 30.0, "projectileSpeed": 46, "damage": 24},
+      "values": {"cooldown": 1, "range": 30.0, "projectileSpeed": 46, "damage": 24},
       "sounds": {"cast": "skill_shot", "impact": "hit_metal"},
       "directions": [
         {
@@ -179,7 +179,7 @@
         {"time": 0.48, "cue": "step", "vfx": "dust"},
         {"time": 0.55, "cue": "deploy", "vfx": "ground_rune"}
       ],
-      "values": {"cooldown": 18, "cost": 25, "range": 18, "projectileSpeed": 40.0},
+      "values": {"cooldown": 18, "range": 18, "projectileSpeed": 40.0},
       "zone": {"kind": "drone", "life": 12, "radius": 18, "tick": 0.8, "damage": 9, "ahead": 0.7},
       "sounds": {"cast": "rifle_vent", "impact": "skill_empower"},
       "directions": [
@@ -315,12 +315,12 @@
               "id": "clockwork_drone.workshop.3",
               "requires": "clockwork_drone.workshop.2",
               "name": "Rueckspeisung",
-              "text": "Jeder Treffer der Drohne gibt {trigger.amount} Aether und {trigger.seconds} s Abklingzeit zurueck.",
+              "text": "Jeder Treffer der Drohne gibt {trigger.seconds} s Abklingzeit zurueck.",
               "category": "resource",
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
-              "operations": [{"op": "trigger", "on": "impact", "effect": "refund", "amount": 2, "seconds": 0.3}],
+              "operations": [{"op": "trigger", "on": "impact", "effect": "refund", "seconds": 0.3}],
               "visual": {"gears": 1, "embers": 1}
             }
           ]
@@ -340,7 +340,7 @@
         {"time": 0.18, "cue": "step", "vfx": "dust"},
         {"time": 0.3, "cue": "step", "vfx": "sparks"}
       ],
-      "values": {"cooldown": 7, "cost": 15, "evadeFrom": 0.02, "evadeTo": 0.32},
+      "values": {"cooldown": 7, "evadeFrom": 0.02, "evadeTo": 0.32},
       "sounds": {"cast": "skill_backjump", "impact": "land"},
       "directions": [
         {
@@ -498,7 +498,7 @@
         {"time": 0.14, "cue": "burst", "vfx": "shockwave", "shake": 0.45},
         {"time": 0.42, "cue": "step", "vfx": "dust"}
       ],
-      "values": {"cooldown": 12, "cost": 20.0, "range": 10.0, "radius": 3.5, "damage": 18, "stun": 1, "slow": 0.5, "slowTime": 1, "knockback": 1.5},
+      "values": {"cooldown": 12, "range": 10.0, "radius": 3.5, "damage": 18, "stun": 1, "slow": 0.5, "slowTime": 1, "knockback": 1.5},
       "zone": {"kind": "field", "life": 5, "radius": 3.5, "tick": 0.5, "damage": 4, "slow": 0.5, "atStart": true},
       "sounds": {"cast": "skill_vent", "impact": "grenade_blast"},
       "directions": [
@@ -660,7 +660,7 @@
         {"time": 0.96, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
         {"time": 1.0799999, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22}
       ],
-      "values": {"cooldown": 60.0, "cost": 40.0, "range": 32, "projectileSpeed": 58, "damage": 20.0},
+      "values": {"cooldown": 60.0, "range": 32, "projectileSpeed": 58, "damage": 20.0},
       "pierce": true,
       "sounds": {"cast": "skill_shot", "impact": "rifle_vent"},
       "directions": [

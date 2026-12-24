@@ -212,7 +212,7 @@ AbilityTrigger readTrigger(const JsonReader& in) {
     if ((t.effect == TriggerEffect::Shield || t.effect == TriggerEffect::Guard || t.effect == TriggerEffect::Pull || t.effect == TriggerEffect::Haste ||
          t.effect == TriggerEffect::Empower) && t.amount <= 0)
         in.complain("braucht 'amount'");
-    if (t.effect == TriggerEffect::Refund && t.amount <= 0 && t.seconds <= 0) in.complain("braucht 'amount' (Aether) oder 'seconds' (Abklingzeit)");
+    if (t.effect == TriggerEffect::Refund && t.seconds <= 0) in.complain("braucht 'seconds' (Abklingzeit)");
     if ((t.effect == TriggerEffect::Zone) != in.has("zone")) in.complain("'zone' gehoert genau zur Wirkung 'zone'");
     return t;
 }
@@ -423,7 +423,7 @@ const std::vector<AbilityStat>& abilityStats() {
 #define MOTION_STAT(name) {#name, [](SkillDef& s) -> float& { return s.motion.name; }}
 #define ZONE_STAT(name) {"zone." #name, [](SkillDef& s) -> float& { return s.zone.name; }}
     static const std::vector<AbilityStat> stats{
-        STAT(cooldown), STAT(cost), STAT(gain), STAT(range), STAT(radius), STAT(halfAngle), STAT(pathWidth), STAT(allyRadius), STAT(projectileSpeed),
+        STAT(cooldown), STAT(range), STAT(radius), STAT(halfAngle), STAT(pathWidth), STAT(allyRadius), STAT(projectileSpeed),
         STAT(evadeFrom), STAT(evadeTo), STAT(damage), STAT(heal), STAT(shield), STAT(dot), STAT(dotTime), STAT(regen), STAT(regenTime), STAT(guard), STAT(guardTime),
         STAT(allyGuard), STAT(threat), STAT(stun), STAT(slow), STAT(slowTime), STAT(knockback), STAT(taunt), STAT(leech), STAT(execute), STAT(threshold), STAT(revive),
         STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(ricochet), STAT(echoShare),
