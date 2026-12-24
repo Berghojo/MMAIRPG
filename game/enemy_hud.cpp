@@ -10,6 +10,7 @@ namespace game {
 using namespace mm;
 
 namespace {
+constexpr float BESIDE_PARTY_FRAMES = 268.0f, ANNOUNCEMENT_SIZE = 28.0f, ANNOUNCEMENT_MARGIN = 16.0f;
 constexpr float PLATE_METRES = 34.0f, PLATE_ABOVE_HEAD = 2.05f;
 constexpr float TOAST_SECONDS = 4.0f, TOAST_FADE = 0.7f;
 constexpr size_t MAX_TOASTS = 7;
@@ -141,7 +142,7 @@ void Game::drawRewardToasts(const hud::Kit& K, int h) {
     for (size_t i = rewardToasts_.size(); i-- > 0;) {
         const RewardToast& t = rewardToasts_[i];
         const float alpha = std::clamp((TOAST_SECONDS - t.age) / TOAST_FADE, 0.0f, 1.0f);
-        K.text(t.text, 28 * u, y, K.label(14, hud::withAlpha(t.colour, alpha)).outlined(hud::withAlpha(hud::INK, alpha), std::max(1.0f, 1.2f * u)).at(Align::Left, VAlign::Middle));
+        K.text(t.text, BESIDE_PARTY_FRAMES * u, y, K.label(14, hud::withAlpha(t.colour, alpha)).outlined(hud::withAlpha(hud::INK, alpha), std::max(1.0f, 1.2f * u)).at(Align::Left, VAlign::Middle));
         y -= 22 * u;
     }
 }
@@ -173,8 +174,11 @@ void Game::drawQuestTracker(const hud::Kit& K, int w) {
 void Game::drawAnnouncement(const hud::Kit& K, int w, int h) {
     if (sim_->announcementTime() <= 0) return;
     const float u = K.u, alpha = std::min(1.0f, sim_->announcementTime()), y = float(h) * 0.24f;
+    const MinimapLayout map = minimapLayout(hudScale(), w);
+    const float room = 2 * (map.cx - map.radius - map.bezel - ANNOUNCEMENT_MARGIN * u) - float(w);
+    const float size = ANNOUNCEMENT_SIZE * std::min(1.0f, room / std::max(1.0f, K.measure(sim_->announcement(), K.title(ANNOUNCEMENT_SIZE))));
     K.band(y - 34 * u, 68 * u, float(w), alpha * 0.8f);
-    K.text(sim_->announcement(), float(w) / 2, y, K.title(28, hud::withAlpha(hud::HOSTILE, alpha)).at(Align::Center, VAlign::Middle));
+    K.text(sim_->announcement(), float(w) / 2, y, K.title(size, hud::withAlpha(hud::HOSTILE, alpha)).at(Align::Center, VAlign::Middle));
 }
 
 }  // namespace game
