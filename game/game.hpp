@@ -37,6 +37,7 @@
 #include "game/content/ability_effects.hpp"
 #include "game/projectile_models.hpp"
 #include "game/sim/npc.hpp"      // NPC
+#include "game/civilian_view.hpp"
 #include "game/sim/save_game.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
@@ -106,6 +107,11 @@ struct GameOptions {
     bool audio = true;    // false: --no-audio (and headless screenshots)
     float volume = 0.8f;  // master volume 0..1 (--volume)
     // ---- /AUDIO
+    std::optional<WorldPhase> forcedPhase;
+    bool civilianShowcase = false;
+    int civilianFirst = 1;
+    int civilianCount = 8;
+    bool civilianNamed = false;
 };
 
 class Crowd;  // NPC
@@ -136,6 +142,7 @@ public:
     static constexpr int SHOWCASE_ALL = int(Archetype::Count);
     static constexpr int SHOWCASE_CLASSES = int(Archetype::Count) + 1;
     static constexpr int SHOWCASE_ENEMIES = int(Archetype::Count) + 2;
+    static constexpr int SHOWCASE_CIVILIANS = int(Archetype::Count) + 3;
     bool previewEnemies(const std::string& which, const std::string& motion, float seconds);
     bool startEnemyFight(const std::string& id);
     void simulateAhead(float seconds, float step);
@@ -528,7 +535,10 @@ private:
     // ---- NPC
     void updateNpcs(float dt);
     std::unique_ptr<NpcSim> npcs_;
+    std::unique_ptr<CivilianKit> civilians_;
     std::unique_ptr<Crowd> crowd_;
+    CivilEnvironment civilEnvironment() const;
+    void addCivilianShowcase();
     bool npcsPopulated_ = false;
     // the static light list; city gas lamps map to the LampPost POI the lamplighters tend (-1: always lit)
     std::vector<mm::PointLight> gasLights_;

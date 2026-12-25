@@ -171,7 +171,13 @@ Abendlicht, violette Schatten, leichter Malfilter und Konturen wie in den Konzep
   Signalhorn, Schulterplatten, Turmschild mit Sehschlitz und Zahnrad, Saebel), *Feldscherin* (heller Feldmantel,
   Rotkreuz-Armbinde, rote Schaerpe, Messing-Sanitaetskasten, Brille im Haar, Laternenstab), *Klinge*
   (Lederharnisch, genietete Schulter- und Armplatten, rotes Halstuch und Schaerpe, zwei Hackmesser mit
-  Loechern). Stadtvolk und Gegner behalten ihr Aussehen.
+  Loechern). Gegner behalten ihr Aussehen.
+- **Zivilisten** (docs/ZIVILKLEIDUNG.md): das Stadtvolk wird aus geteilten Koerpern, Koepfen, Frisuren, Baerten und
+  Kleidungsteilen zusammengesetzt und kleidet sich je nach Bezirk, Beruf, Nacht und Weltlage; Wachen bleiben
+  gepanzert. Zum Ansehen: `--lage <normal|awakening|encounter|aftermath|reconstruction|restored>`,
+  `--studio --showcase zivil --bezirk <karte> [--zivil <ab>,<zahl>|benannt]` und
+  `--showcase 13 --look elf-m/face_elf_m_b/hair_e_half_up/beard_c_braided` (auch `auto_*`, `haarfarbe=N`,
+  `bartfarbe=N`, `haut=N`).
 - **Prothesen** (Arme: Uhrwerk/Kolben/Dampfhammer, Beine: Federbein/Hydraulik, Augen: Monokel/Okulare,
   Kiefer: Atemmaske/Eisenkiefer, Druckwirbelsäule, Kesselherz) verändern Aussehen *und* Werte
   (`augmentStats`: Schaden, Tempo, Rüstung, Sicht …) und belasten die Dampfdruck-Kapazität.
