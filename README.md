@@ -77,7 +77,7 @@ Fadenkreuz in der Bildmitte · WASD laufen · Shift sprinten · **rechte Maustas
 am nächsten zum Fadenkreuz; loslassen = freie Kamera) · Pfeiltasten links/rechts drehen · Mausrad Zoom ·
 **LMB (oder J) Grundangriff** · **1–5 Klassenfähigkeiten** (gehen immer dorthin, wohin du zielst) · Leertaste springen ·
 V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken · kein Blocken (Verteidigung: Ausweichsprint, Sprung, Bewegung) ·
-P Gruppenfenster (F Bots auffüllen, X Bot entfernen) · E Lift/Lohnkiste · N Karte nordwaerts/mitdrehend · M Ton an/aus ·
+P Gruppenfenster (F Bots auffüllen, X Bot entfernen) · E Lift/Lohnkiste · **M Bezirkskarte mit Ereignissen** (Linksklick Markierung setzen / Farbe wechseln, Rechtsklick entfernen) · N kleine Karte nordwaerts/mitdrehend · L Ton an/aus ·
 +/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F4 Bildstil (A-F) ·
 F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü**
 
@@ -345,7 +345,7 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 | Schuetze | 5 Ueberdrucksalve | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s |
 
 **Entwicklung:** Jede Faehigkeit hat drei Richtungen mit je drei Raengen, frei kombinierbar (64 Varianten je Faehigkeit).
-Punkte gibt es je Stufe. **K** oeffnet die Werkstatt mit Vorschau auf dem Uebungsplatz. Die Werte stehen in
+Punkte gibt es je Stufe. **K** oeffnet die Werkstatt mit Vorschau an einer Uebungspuppe im leeren Vorfuehrraum. Die Werte stehen in
 `assets/abilities/*.json`, Aufbau und Werkzeuge in `docs/FAEHIGKEITEN.md`.
 
 Alle fünf Fähigkeiten einer Figur in vier Phasen: `--studio --bildfolge --showcase 0..7 --camera 0,10,20`. Wege, Trefferflächen,
@@ -361,8 +361,8 @@ Client und eine simulierte Leitung (Latenz, Schwankung, Verlust); eine echte Net
   Gilt in der offenen Welt, für Meuten und die Druckmeisterin.
 - **Gruppe:** fünf Plätze (`game/sim/party.*`), jeder {Spieler | Bot, Klasse, Figur}. Freie Plätze füllt
   `fillWithBots` nach Bedarf: erst Verteidiger, dann Heiler, dann Schaden (deterministisch aus dem Seed).
-  Allein startet man mit vier Bots (Konstanze, Salbei, Ventil, Kimme); `--bots 0..4`, `--party-size 1..5`,
-  im Spiel **P**. Kleinere Gruppen machen die Unterstadt leichter (Gegner ×0,5 allein bis ×1,0 zu fünft).
+  Man startet allein auf Stufe 60 mit freien Entwicklungspunkten; Bots mit `--bots 0..9`, `--party-size 1..10`
+  oder im Spiel **P**, eine niedrigere Mindeststufe mit `--stufe 1`. Kleinere Gruppen machen die Unterstadt leichter (Gegner ×0,5 allein bis ×1,0 zu fünft).
 - **Bots** erzeugen dieselbe Absicht (`Intent`: Laufen, Angriff, Fähigkeit, Ausweichen) wie die Tastatur und
   laufen durch denselben Code; ein späterer Netzwerkspieler übernimmt einfach einen Bot-Platz.
   Verteidiger halten Bedrohung und drehen Gegner von der Gruppe weg, Heiler halten Abstand und heilen nach

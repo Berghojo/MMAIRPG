@@ -88,10 +88,10 @@ README.md (German) describes features and architecture; this file covers how to 
   `assets/models/bodies/{ratfolk,automaton}_{m,f}.mmh` from `tools/blender/bodies/races.py` (panels in `plates.py`), placed by `game/content/carved_body.*`, which
   moves every vertex with the nearest skin of its bone. Rebuild them after reshaping the body (steps in races.py). Any race in any class outfit:
   `--volk ratte|automat-w|zwerg-m|... --showcase <0..7> [--set ...]`. The women's base underwear is a sports top and shorts (`tools/bake_underwear.py`).
-- Default look is art style H "Handgemalt" (`handPaintedStyle`, art_style.cpp): bodies, armour, clothes, weapons and world are painted alike: smooth
+- Default look is art style H "Handgemalt" (`handPaintedStyle`, art_style.cpp): bodies, armour, clothes, weapons and plants are painted alike: smooth
   rounded forms, soft light steps, painted metal, light edges and dark creases instead of photo detail. `handPainted()`, `shadePainted`, `brushTone`
-  and `paintedSky` live in glsl.hpp, `paintMaterial` (materials 0 to 3) in shaders_mesh.hpp; `shade()` switches on its own, so vegetation, city and PBR
-  props follow. Do not lower the triangle budgets of the outfits, automatic reduction tears them. Class hair is `hair_lowpoly.py`
+  and `paintedSky` live in glsl.hpp, `paintMaterial` (materials 0 to 3) in shaders_mesh.hpp; `shade()` switches on its own, so vegetation
+  follows. Buildings and PBR props are the exception: they keep full textures, normal maps and PBR light (`shadeDetailed`) in every style. Do not lower the triangle budgets of the outfits, automatic reduction tears them. Class hair is `hair_lowpoly.py`
   (`hair_choppy`, `hair_bob`, `hair_tied`: solid faceted locks without strips; `hair_bob` is the layered cut of the body reference
   `docs/concept/koerper_gesicht_referenz.png`, which is the target for the female base body, face and hair; brows are solid shapes, `paintedBrow`); under hats the strip hair stays, drawn as solid locks (`chunkyLock`).
 - Class sets: the target for races and classes is `docs/concept/rassen_klassen_uebersicht.png`. The eight class figures wear the hand-modelled sets

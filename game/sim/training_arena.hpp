@@ -1,8 +1,6 @@
 #pragma once
 #include <array>
-#include <functional>
 #include <memory>
-#include <optional>
 #include <vector>
 
 #include "game/sim/world_sim.hpp"
@@ -19,19 +17,19 @@ struct ArenaReport {
     std::vector<mm::Vec3> path;
 };
 
-/** Where the arena stands: `floor` picks the storey, `prepare` gives its world a map and walls. */
+/** Where the performer stands, and whether nine targets measure the ability or a single dummy shows it. */
 struct TrainingPlace {
     mm::Vec2 at;
     float yaw = 0;
-    std::optional<float> floor;
-    std::function<void(WorldSim&)> prepare;
+    bool lone = false;
 };
 
 /** Level ground for measurements: no slope lifts a shot or shortens a leap. */
 mm::Heightfield levelTrainingGround();
 
 /** A private little world in which a test character performs one evolved ability over and over against training targets,
- *  beside a wounded ally and an attacker. The evolution window shows it, the inspector and the tests measure it. */
+ *  beside a wounded ally and an attacker. The inspector and the tests measure it there. The evolution window shows it to
+ *  a lone dummy: a foe, a wounded friend for what is cast on allies; it strikes only when the ability answers attacks. */
 class TrainingArena {
 public:
     TrainingArena(const mm::Heightfield& ground, WorldSim::ColliderQuery colliders, ClassId cls, Sex sex, const TrainingPlace& place);
@@ -47,6 +45,7 @@ public:
     const SkillDef& ability() const { return skillOf(sim_->actors()[0], slot_); }
     const ArenaReport& report() const { return report_; }
     bool resting() const { return rest_ > 0; }
+    float floor() const { return height_; }
 
 private:
     struct Mark {
@@ -59,6 +58,8 @@ private:
     mm::Vec2 onGround(float ahead, float aside) const;
     void placeBody(int id, mm::Vec2 at, float hp, float maxHp);
     void resetBodies();
+    void resetDummy();
+    bool answers(TriggerEvent event) const;
     void beginRound();
     void cast();
     void watch();
@@ -69,6 +70,8 @@ private:
     int slot_ = 0;
     std::array<int, TARGETS> targets_{};
     int ally_ = 0;
+    size_t targetCount_ = TARGETS;
+    bool lone_ = false;
     float rest_ = 0, roundTime_ = 0, untilCast_ = 0;
     bool waitForZones_ = false;
     ArenaReport report_;

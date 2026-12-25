@@ -57,6 +57,14 @@ void Game::showUi(const std::string& which) {
         partyPanel_ = true;
         return;
     }
+    if (which.rfind("karte", 0) == 0) {
+        districtMap_ = true;
+        const Vec3 hero = sim_->player().anim.pos;
+        const size_t comma = which.find(',');
+        for (int k = comma == std::string::npos ? 0 : std::atoi(which.c_str() + comma + 1); k > 0; --k)
+            pins().click(Vec2{hero.x, hero.z} + Vec2{std::sin(float(k) * 1.3f), std::cos(float(k) * 1.3f)} * 550.0f, 1.0f);
+        return;
+    }
     if (which.rfind("entwicklung", 0) == 0) {
         openEvolution();
         if (const size_t comma = which.find(','); comma != std::string::npos) evolutionMenu_.selectSlot(std::atoi(which.c_str() + comma + 1) - 1);
@@ -119,7 +127,7 @@ void Game::drawHud(int w, int h) {
         drawAnnouncement(K, w, h);
         if (!heroMenu_.isOpen()) drawQuestTracker(K, w);
         if (!heroMenu_.isOpen()) {
-            minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get());
+            minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get(), pins());
             const MinimapLayout L = minimapLayout(hudScale(), w);
             const std::string zone = sim_->run().active ? dungeon_.name : std::string(map_.info().name);
             K.text(zone, L.cx, L.bottom + 9 * u, K.title(15, hud::TEXT).at(Align::Center));
@@ -152,6 +160,7 @@ void Game::drawHud(int w, int h) {
             K.keycap("ESC", textLeft - 6 * u - K.keycapWidth("ESC", kh), y, kh);
         }
     }
+    if (districtMap_) minimap_->drawDistrict(K, w, h, map_, *sim_, pins());
     if (profiler_) drawProfiler(K);
     if (heroMenu_.isOpen()) drawHeroMenu(w, h);
     if (menu_.open()) drawPauseMenu(w, h);

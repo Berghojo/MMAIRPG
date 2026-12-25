@@ -6,6 +6,7 @@
 
 #include "game/content/enemy_defs.hpp"
 #include "game/sim/save_game.hpp"
+#include "game/sim/skill_points.hpp"
 #include "tests/test.hpp"
 
 using game::SaveFile;
@@ -130,4 +131,14 @@ TEST("Spielstand: die geaenderte Ausruestung wird wieder angelegt") {
     game::restoreOutfit(save, fresh);
     CHECK_EQ(int(fresh.armour(2)[game::EQ_HEAD]), int(game::ITEM_NONE));
     CHECK_EQ(int(fresh.armour(3)[game::EQ_HEAD]), 1);
+}
+
+TEST("Spielstand: die Startstufe hebt an, senkt nie und gibt Punkte frei") {
+    const game::EnemyCatalog enemies;
+    const auto sim = heroSim(enemies);
+    sim->raiseLevel(game::MAX_HERO_LEVEL + 5);
+    CHECK_EQ(sim->progress().level, game::MAX_HERO_LEVEL);
+    CHECK_EQ(game::skillPoints().available(sim->progress().evolution, game::ClassId::Klinge, sim->progress().level), game::skillPoints().budget(game::MAX_HERO_LEVEL));
+    sim->raiseLevel(1);
+    CHECK_EQ(sim->progress().level, game::MAX_HERO_LEVEL);
 }

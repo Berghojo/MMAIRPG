@@ -172,6 +172,15 @@ TEST("Ereignisse: ein abgewehrter Ueberfall gibt Erfahrung und Kronen") {
     CHECK(town.sim->progress().coins > coins);
 }
 
+TEST("Ereignisse: nur nahe werden verfolgt, laufende bis man sie verlaesst") {
+    game::WorldEvent e;
+    CHECK(game::eventTracked(e, game::EVENT_ENGAGE_RANGE - 1));
+    CHECK(!game::eventTracked(e, game::EVENT_ENGAGE_RANGE + 1));
+    e.engaged = true;
+    CHECK(game::eventTracked(e, game::EVENT_ENGAGE_RANGE + 1));
+    CHECK(!game::eventTracked(e, game::EVENT_LEAVE_RANGE + 1));
+}
+
 TEST("Ereignisse: unbeachtet scheitern sie") {
     Town town(game::MapId::Innenstadt);
     const int def = shippedEvents().index("marktueberfall");

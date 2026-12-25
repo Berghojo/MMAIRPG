@@ -831,6 +831,7 @@ vec3 paintedNormal(int type) {
   float share = type == 10 ? 0.0 : type == 4 ? SKIN_FACET_SHARE : type == 9 ? HAIR_FACET_SHARE : 1.0;
   return facetNormal(smoothNormal, v_world, style.facet * share);
 }
+)" + R"(
 
 const vec3 BARE_PAW = vec3(0.50, 0.235, 0.205);
 const vec3 FUR_TINT = vec3(0.72, 0.74, 0.80);

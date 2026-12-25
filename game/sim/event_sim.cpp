@@ -11,7 +11,6 @@ namespace {
 constexpr float FIRST_EVENT_DELAY = 6.0f;
 constexpr float EVENT_GAP_MIN = 35.0f, EVENT_GAP_MAX = 70.0f;
 constexpr float NEARBY_EVENT_RANGE = 300.0f, NEARBY_EVENT_DELAY = 8.0f;
-constexpr float ENGAGE_RANGE = 110.0f, LEAVE_RANGE = 150.0f;
 constexpr float ANNOUNCE_RANGE = 400.0f;
 constexpr float SITE_CLEARANCE = 60.0f, SITE_NOT_ON_TOP = 25.0f, SITE_REST = 240.0f;
 constexpr float PRESENCE_RANGE = 35.0f, PRESENCE_FOR_REWARD = 8.0f;
@@ -361,8 +360,8 @@ void WorldSim::disengage(WorldEvent& e) {
 
 void WorldSim::updateEvent(WorldEvent& e, float dt) {
     const float distance = nearestPlayerDistance(eventFocus(e));
-    if (!e.engaged && distance < ENGAGE_RANGE) e.engaged = true;
-    else if (e.engaged && distance > LEAVE_RANGE) disengage(e);
+    if (!e.engaged && distance < EVENT_ENGAGE_RANGE) e.engaged = true;
+    else if (e.engaged && distance > EVENT_LEAVE_RANGE) disengage(e);
     if (!e.engaged) {
         e.patienceLeft -= dt;
         if (e.patienceLeft > 0) return;

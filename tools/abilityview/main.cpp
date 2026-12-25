@@ -36,7 +36,7 @@ bool parseBuild(const std::string& text, AbilityBuild& out) {
 ArenaReport rehearsed(const AbilityDefinition& ability, AbilityBuild build) {
     constexpr float LONGEST_SECONDS = 20;
     const mm::Heightfield ground = levelTrainingGround();
-    TrainingArena arena(ground, [](float, float, float, std::vector<mm::Collider>&) {}, ClassId(ability.classIndex), Sex::Female, {{0, 0}, 0, {}, {}});
+    TrainingArena arena(ground, [](float, float, float, std::vector<mm::Collider>&) {}, ClassId(ability.classIndex), Sex::Female, {{0, 0}, 0});
     arena.start(ability.slot, build);
     arena.rehearse(1, LONGEST_SECONDS);
     return arena.report();

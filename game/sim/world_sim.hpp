@@ -163,6 +163,9 @@ struct RewardNotice {
     int amount = 0;
 };
 
+/** An event comes alive when a player gets this close (its zone on the district map) and sleeps again beyond the second range. */
+inline constexpr float EVENT_ENGAGE_RANGE = 110.0f, EVENT_LEAVE_RANGE = 150.0f;
+
 struct WorldEvent {
     int id = 0;
     int def = -1, site = 0, stage = 0;
@@ -176,6 +179,8 @@ struct WorldEvent {
     std::vector<uint8_t> turned;
     std::vector<int> actors;
 };
+/** Only events the hero stands in are tracked on the HUD; the district map shows the others. */
+inline bool eventTracked(const WorldEvent& e, float distance) { return distance <= (e.engaged ? EVENT_LEAVE_RANGE : EVENT_ENGAGE_RANGE); }
 
 struct QuestProgress {
     enum State : uint8_t { Locked, Active, Done } state = Locked;
@@ -556,6 +561,8 @@ public:
     void adoptEvolution(const EvolutionProgress& evolution);
     void saveProgress(SaveGame& save) const;
     void restoreProgress(const SaveGame& save);
+    /** Lifts the hero to `level`; never lowers a higher one. */
+    void raiseLevel(int level);
     const std::vector<RewardNotice>& notices() const { return notices_; }
     const std::string& announcement() const { return announcement_; }
     float announcementTime() const { return announcementTime_; }
