@@ -127,12 +127,11 @@ README.md (German) describes features and architecture; this file covers how to 
 - The Klinge's scarf (`outfits/scarf.py`, used by `klinge_leathers.py` and `klinge_bustier.py`) is a cowl that falls down the body from the
   neck plus two rolled turns; its start line climbs over the shoulder muscle. Neck skin under a garment is only culled when it is also hidden
   from above (`OPEN_COLLAR_VIEW_SLOPE`, characters.cpp).
-- Townsfolk wear their district: `npc_wardrobe.*` holds a `DistrictWardrobe` per map (at least 2 tops and 2 trousers)
-  and `districtLooks(map)` composes 4 looks (Worker and Loiterer, both builds) from it. The sculpted crowd prebuilds the
-  34 role variants plus `allDistrictLooks()` (22 unique meshes) in the model cache before `Crowd::upload` (static mesh
-  pool), and `districtCrowdLook` gives half of the dressing roles one of those prebuilt looks; anything else must
-  stay a prebuilt mesh (a cache miss is not drawn). The cache stamp is the executable, so every rebuild pays the cold
-  build (about 46 s of waiting with 56 models).
+- Townsfolk are modular (docs/ZIVILKLEIDUNG.md): data in `assets/appearance/*.json` (`civil_defs`, `npc_appearance.*`:
+  district, role, night and world phase pick preset, colours, hair and head; identity depends only on seed, home district
+  and named override). `game/content/civil_model.*` builds body, head, hair, beard and one mesh per garment per species x sex;
+  `game/civilian_view.*` uploads them before `MeshPool::upload()` and draws each NPC as separate instances (guards keep
+  sculpted armour). There is no disk cache: the kit is rebuilt at every start. `--showcase zivil`, `--zivil`, `--lage` show them.
 - Human bodies are sculpted by hand on the MakeHuman mesh (same topology, so UVs, weights, sliders and face stay valid):
   `tools/blender/bodies/human.py` applies brush strokes from `tools/blender/mm_sculpt.py` (inflate, grab, limb/torso
   cross-section scaling, relax; authored for the left side, mirrored) to reference bodies exported with only the
