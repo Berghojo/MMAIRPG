@@ -204,7 +204,7 @@ def feet(g, lod, slot="PRIMARY", sole="STRAP", sole_grow=1.0, cap=True):
 def shaft(g, lod, stations, slot="PRIMARY"):
     shin = g.shin(pick(lod, 16, 9, 6))
     if lod == 2:
-        stations = [stations[0], stations[-1]]
+        stations = [(t, ease + 0.012) for t, ease in (stations[0], stations[len(stations) // 2], stations[-1])]
     g.soft(lod, slot, both(shin.tube(stations)), ("shin", "foot"))
 
 

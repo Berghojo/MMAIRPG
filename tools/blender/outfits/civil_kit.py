@@ -32,6 +32,9 @@ LONG_BUDGET = 5000
 LONG_PIECES = ("coat_long", "coat_frock", "coat_patched", "coat_uniform", "coat_lab", "robe_cleric", "cloak_travel", "skirt_long",
                "skirt_layered")
 LOD_INFLATE = (0.0, 0.0022, 0.006)
+INNER_INFLATE = (0.0, 0.0015, 0.0055)
+OUTER_INFLATE = (0.0, 0.0050, 0.018)
+OUTER_PIECES = ("jacket", "coat", "robe")
 TORSO = ("pelvis", "spine", "chest", "neck", "shoulder")
 ARMS = ("upperarm", "forearm", "hand")
 BONE_PAIRS = ("shoulder", "upperarm", "forearm", "hand", "thigh", "shin", "foot")
@@ -297,8 +300,9 @@ class Civil(Garment):
         target = targets[lod]
         if shell.triangles() > target:
             shell = reduced(shell, target, False) if lod == 2 else decimated(shell, target / shell.triangles())
-        if LOD_INFLATE[lod]:
-            shell = Mesh(shell.v + shell.normals() * LOD_INFLATE[lod], shell.f)
+        push = (OUTER_INFLATE if self.name.split("_")[1] in OUTER_PIECES else INNER_INFLATE)[lod]
+        if push:
+            shell = Mesh(shell.v + shell.normals() * push, shell.f)
         return hemmed(shell, thickness) if lod < 2 else shell
 
     def drape(self, rows, nx, ny, slit=None, pleats=0.0, pleat_count=12, centre_y=1.0, hull_bones=("pelvis", "spine", "thigh", "shin"),
