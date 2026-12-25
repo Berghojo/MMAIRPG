@@ -459,6 +459,19 @@ BLENDER_HERO_PROTECTED = {
     "models/env/kit/any/prop_statue_colossus.glb",
 }
 BLENDER_HERO_PROTECTED |= {f"models/env/kit/any/prop_{name}.glb" for name in HAND_MODELLED_ARCHITECTURE + HAND_MODELLED_DECORATION}
+BLENDER_HERO_PROTECTED |= {
+    f"models/env/kit/any/roofprop_{name}.glb"
+    for name in ("shed", "pigeons", "skylight", "laundry", "vents", "garden", "tank")
+}
+BLENDER_HERO_PROTECTED |= {
+    f"models/env/kit/any/{kind}_fabric_{color}.glb"
+    for kind in ("sign", "awning")
+    for color in ("red", "green", "blue")
+}
+BLENDER_HERO_PROTECTED |= {
+    f"models/env/kit/furniture/{name}.glb"
+    for name in ("piano", "anvil", "machine", "hearth", "vat", "pew", "altar", "loom", "rug")
+}
 
 
 class District:

@@ -31,15 +31,31 @@ def _glow(color, light, strength):
 
 hero.MAT_SPECS.update({
     "brick": _matte((0.50, 0.26, 0.19), "brick"),
+    "brick_red": _matte((0.54, 0.27, 0.20), "brick_red"),
     "plaster_ochre": _matte((0.74, 0.55, 0.32), "plaster_ochre"),
     "plaster_grey": _matte((0.52, 0.52, 0.50), "plaster_grey"),
     "planks": _matte((0.50, 0.36, 0.22), "planks"),
     "roof_tile": _matte((0.50, 0.22, 0.15), "roof_tile"),
     "rock": _matte((0.46, 0.44, 0.40), "rock"),
+    "dirt": _matte((0.30, 0.24, 0.18), "dirt", 0.95),
+    "bark": _matte((0.32, 0.24, 0.18), "bark", 0.92),
+    "bark_birch": _matte((0.76, 0.72, 0.66), "bark_birch", 0.85),
+    "bark_soot": _matte((0.22, 0.20, 0.20), "bark_soot", 0.92),
     "straw": _matte((0.80, 0.63, 0.30), "field", 0.95),
+    "field": _matte((0.66, 0.54, 0.30), "field", 0.92),
+    "water": _matte((0.18, 0.44, 0.56), "water", 0.14),
     "fabric_blue": _matte((0.16, 0.24, 0.43), "fabric_blue", 0.85, 0.0, True),
     "fabric_green": _matte((0.16, 0.34, 0.22), "fabric_green", 0.85, 0.0, True),
     "foliage": _matte((0.24, 0.36, 0.16), "foliage_lush", 0.9),
+    "foliage_autumn": _matte((0.72, 0.36, 0.14), "foliage_autumn", 0.88),
+    "foliage_blossom": _matte((0.68, 0.36, 0.44), "foliage_blossom", 0.88),
+    "foliage_soot": _matte((0.24, 0.28, 0.22), "foliage_soot", 0.92),
+    "foliage_pine": _matte((0.16, 0.30, 0.18), "foliage_pine", 0.90),
+    "fungus_cap": _matte((0.16, 0.48, 0.50), "fungus_cap", 0.72),
+    "fungus_glow": _glow((0.28, 0.92, 0.84), (0.24, 0.90, 0.82), 1.6),
+    "glass_teal": _matte((0.24, 0.54, 0.54), "glass_teal", 0.18, 0.15, True),
+    "glass_dark": _matte((0.12, 0.16, 0.20), "glass_dark", 0.15, 0.20),
+    "glass_lit": _glow((0.96, 0.84, 0.58), (0.98, 0.80, 0.45), 1.5),
     "neon_red": _glow((1.0, 0.16, 0.22), (1.0, 0.12, 0.2), 2.6),
     "neon_teal": _glow((0.2, 0.9, 0.85), (0.2, 0.9, 0.85), 1.8),
     "molten": _glow((1.0, 0.45, 0.1), (1.0, 0.42, 0.08), 2.0),
@@ -193,9 +209,88 @@ class Piece(hero.Builder):
             self.dome("brass", (p[0], p[1], p[2] - radius * 0.2), radius * 1.3, radius * 1.3, segs=10, rings=3)
             self.dome("brass", (p[0], p[1], p[2] + radius * 0.2), radius * 1.3, -radius * 1.3, segs=10, rings=3)
 
-    def finish(self, max_triangles):
+    def hanging_lantern(self, center, scale=1.0, glow="lamp_glow", cage="brass", cap="copper"):
+        x, y, z = center
+        s = scale
+        self.cyl(glow, (x, y, z - 0.18 * s), 0.13 * s, 0.18 * s, 0.36 * s, segs=6, smooth=False)
+        self.cyl(cage, (x, y, z - 0.22 * s), 0.10 * s, 0.16 * s, 0.06 * s, segs=6, smooth=False)
+        self.cone(cage, (x, y, z - 0.22 * s), 0.08 * s, -0.10 * s, segs=6, smooth=False)
+        self.cyl(cage, (x, y, z + 0.17 * s), 0.21 * s, 0.23 * s, 0.05 * s, segs=6, smooth=False)
+        self.cone(cap, (x, y, z + 0.22 * s), 0.26 * s, 0.20 * s, segs=6, smooth=False)
+        self.cyl(cage, (x, y, z + 0.40 * s), 0.04 * s, 0.02 * s, 0.09 * s, segs=6)
+        for k in range(6):
+            a = k * math.pi / 3.0
+            ca, sa = math.cos(a), math.sin(a)
+            self.beam(cage, (x + ca * 0.145 * s, y + sa * 0.145 * s, z - 0.19 * s),
+                      (x + ca * 0.195 * s, y + sa * 0.195 * s, z + 0.19 * s), 0.024 * s, 0.024 * s)
+
+    def valve_wheel(self, center, radius, axis="Y", rim="brass", spokes=6):
+        rot = (math.pi / 2, 0.0, 0.0) if axis == "Y" else (0.0, math.pi / 2, 0.0) if axis == "X" else (0.0, 0.0, 0.0)
+        x, y, z = center
+        tube = max(0.018, radius * 0.11)
+        self.torus_ring(rim, center, radius, tube, segs=18, tube_segs=6, rot=rot)
+        for k in range(spokes // 2):
+            a = math.pi * k / (spokes // 2)
+            u, v = math.cos(a) * radius, math.sin(a) * radius
+            if axis == "Y":
+                p0, p1 = (x - u, y, z - v), (x + u, y, z + v)
+            elif axis == "X":
+                p0, p1 = (x, y - u, z - v), (x, y + u, z + v)
+            else:
+                p0, p1 = (x - u, y - v, z), (x + u, y + v, z)
+            self.beam(rim, p0, p1, tube * 1.1, tube * 1.1)
+        hub_r = radius * 0.24
+        hub_h = tube * 3.0
+        off = (0, -hub_h / 2, 0) if axis == "Y" else (-hub_h / 2, 0, 0) if axis == "X" else (0, 0, -hub_h / 2)
+        self.cyl("iron", (x + off[0], y + off[1], z + off[2]), hub_r, hub_r, hub_h, segs=8, rot=rot)
+
+    def barrel(self, base, radius=0.34, height=0.86, staves="planks_dark", hoops="iron"):
+        x, y, z = base
+        prof = [(0.0, 0.0), (radius * 0.86, 0.0), (radius * 0.96, height * 0.22), (radius, height * 0.5),
+                (radius * 0.96, height * 0.78), (radius * 0.86, height), (0.0, height)]
+        self.lathe(staves, base, prof, segs=12, smooth=False)
+        for frac, rf in ((0.14, 0.93), (0.50, 1.02), (0.86, 0.93)):
+            self.cyl(hoops, (x, y, z + height * frac - 0.025), radius * rf, radius * rf, 0.05, segs=12)
+
+    def crate(self, center, size, rot=(0.0, 0.0, 0.0), planks="planks", frame="timber"):
+        w, d, h = size
+        self.box(planks, center, (w * 0.94, d * 0.94, h * 0.94), rot=rot)
+        cx, cy, cz = center
+        yaw = rot[2]
+        ca, sa = math.cos(yaw), math.sin(yaw)
+
+        def to_world(lx, ly, lz):
+            return (cx + lx * ca - ly * sa, cy + lx * sa + ly * ca, cz + lz)
+
+        b = min(w, d, h) * 0.11
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                self.box(frame, to_world(sx * (w / 2 - b / 2), sy * (d / 2 - b / 2), 0.0), (b, b, h), rot=rot)
+        for sz in (-1, 1):
+            for sy in (-1, 1):
+                self.box(frame, to_world(0.0, sy * (d / 2 - b / 2), sz * (h / 2 - b / 2)), (w, b, b), rot=rot)
+            for sx in (-1, 1):
+                self.box(frame, to_world(sx * (w / 2 - b / 2), 0.0, sz * (h / 2 - b / 2)), (b, d, b), rot=rot)
+
+    def foliage_tuft(self, center, radius, height, mat="foliage", segs=6):
+        x, y, z = center
+        self.dome(mat, (x, y, z), radius, height, segs=segs, rings=2)
+        for k in range(3):
+            a = k * 2.0 * math.pi / 3.0 + 0.4
+            self.dome(mat, (x + math.cos(a) * radius * 0.42, y + math.sin(a) * radius * 0.42, z + height * 0.08),
+                      radius * 0.56, height * 0.62, segs=5, rings=2)
+
+    def finish(self, max_triangles, glb_rel=None):
         name = self.name
-        self.export(f"prop_{name}.glb")
+        if glb_rel is None:
+            self.export(f"prop_{name}.glb")
+        else:
+            prev_out = hero.OUT_DIR
+            hero.OUT_DIR = os.path.join(ROOT, "assets", "models", "env", "kit", os.path.dirname(glb_rel))
+            try:
+                self.export(os.path.basename(glb_rel))
+            finally:
+                hero.OUT_DIR = prev_out
         count = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == "MESH")
         print(f"{name}: {count} Dreiecke")
         assert count <= max_triangles, f"{name}: {count} > {max_triangles} Dreiecke"

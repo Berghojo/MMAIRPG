@@ -1206,10 +1206,23 @@ AMBIENT_PROPS = {
 HAND_MODELLED_ARCHITECTURE = (
     "senate_palace", "river_gate", "rolling_mill", "coal_tipple", "trade_exchange", "tide_clock", "lantern_tenement", "scrap_temple",
     "aether_wheel_hall", "grand_library", "great_barn", "field_shrine", "smelter_cascade", "colossus_archive",
+    "city_wall_tower", "city_wall_gatehouse", "bell_campanile", "triumphal_arch", "rotunda_pavilion", "obelisk_monument",
+    "airship_mooring_mast", "tesla_spire", "glass_conservatory", "alchemical_alembic", "orrery", "celestial_armillary",
+    "cooling_tower_hyper", "gasholder_frame", "cogwheel_monument", "steam_hammer_gantry", "water_tank",
+    "drydock_arch", "tunnel", "maritime_signal_mast", "breakwater_bastion",
+    "granary_silo_pair", "wooden_wind_pump", "chapel_bell_gable", "stone_watch_keep",
+    "hanging_lantern_pylon", "canyon_lift_tower", "sewer_siphon_dome", "aether_condenser_tower",
+    "cavern_drill_rig", "spore_cultivation_vat", "subterranean_relay_arch",
 )
 HAND_MODELLED_DECORATION = (
     "imperial_colonnade", "royal_carriage", "ladle_wagon", "pipe_bridge", "net_drying_rack", "whale_skeleton", "noodle_stall",
     "neon_gateway", "aether_orrery", "specimen_dome", "steam_harvester", "hay_wagon", "containment_coil", "crystal_lantern",
+    "lantern_arch", "banner", "notice_board", "overhead_garland", "water_pump_fountain", "cargo_handcart", "street_shrine",
+    "steam_grate_vent", "steam_boiler_unit", "flower_cart", "cafe_table_set", "aether_brazier", "dock_bollard_cluster",
+    "park_pergola", "rural_cart_well", "street_clock_kiosk", "market_stall_cluster", "stall", "market_gazebo",
+    "fountain", "hedge_trimmed", "planter_botanical", "planter_atoxic", "crane", "harbor_gantry_crane",
+    "fungus_cluster", "mushroom_giant", "bush_coastal", "tree_a", "tree_b", "tree_c", "tree_autumn", "tree_soot",
+    "tree_botanical", "tree_coastal", "cypress", "conifer",
 )
 
 LANDMARK_RADIUS = {

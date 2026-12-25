@@ -470,10 +470,11 @@ def roof_prop(kind):
             m.segment_box("iron", (cx - 1.25, 2.0, cz + dz), (cx + 1.25, 1.92, cz + dz), 0.02, 0.02)
             for k, (x0, x1) in enumerate(((-1.05, -0.45), (-0.3, 0.25), (0.4, 1.0))):
                 mat = ("fabric_red", "plaster_cream", "fabric_blue", "fabric_green")[(k + (dz > 0)) % 4]
-                m.quad(mat, (cx + x0, 1.95, cz + dz), (cx + x1, 1.95, cz + dz), (cx + x1, 1.2 + 0.1 * k, cz + dz), (cx + x0, 1.2 + 0.1 * k, cz + dz),
-                       facing=(0, 0, 1))
-                m.quad(mat, (cx + x1, 1.95, cz + dz), (cx + x0, 1.95, cz + dz), (cx + x0, 1.2 + 0.1 * k, cz + dz), (cx + x1, 1.2 + 0.1 * k, cz + dz),
-                       facing=(0, 0, -1))
+                y_bot = 1.2 + 0.1 * k
+                m.quad(mat, (cx + x0, 1.95, cz + dz + 0.01), (cx + x1, 1.95, cz + dz + 0.01),
+                       (cx + x1, y_bot, cz + dz + 0.01), (cx + x0, y_bot, cz + dz + 0.01), facing=(0, 0, 1))
+                m.quad(mat, (cx + x1, 1.95, cz + dz - 0.01), (cx + x0, 1.95, cz + dz - 0.01),
+                       (cx + x0, y_bot, cz + dz - 0.01), (cx + x1, y_bot, cz + dz - 0.01), facing=(0, 0, -1))
     elif kind == "skylight":
         m.box("ashlar_dark", (cx - 1.1, 0.0, cz - 0.9), (cx + 1.1, 0.35, cz + 0.9), faces="xXzZ")
         m.box("brass", (cx - 1.15, 0.35, cz - 0.95), (cx + 1.15, 0.42, cz + 0.95))
