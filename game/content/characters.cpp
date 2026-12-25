@@ -1266,9 +1266,9 @@ namespace {
 constexpr int GLOW_AMBER = 0;
 constexpr int GLOW_AETHER = 3;
 constexpr int WORN_STEEL = 6;
-constexpr int BURGUNDY_CLOTH = 17, STRAP_BROWN = 18, CREAM_CLOTH = 19, CHARCOAL_CLOTH = 20, RAGGED_GREY_CLOTH = 26, INDIGO_CLOTH = 24;
+constexpr int BURGUNDY_CLOTH = 17, STRAP_BROWN = 18, CREAM_CLOTH = 19, CHARCOAL_CLOTH = 20, RAGGED_GREY_CLOTH = 26, ROBE_CLOTH = 14;
 constexpr int FURNACE_RED_EYES = 9;
-constexpr int DARK_STEEL = 11, BRIGHT_STEEL = 2;
+constexpr int DARK_STEEL = 11, BRIGHT_STEEL = 2, INDIGO_LACQUER = 12, PLUM_LEATHER = 10;
 constexpr int DARK_LEATHER = 8;
 constexpr int NATURAL_ROSE_LIPS = 1;
 constexpr int UMBER_HAIR = 21;
@@ -1470,8 +1470,8 @@ Appearance archetypeAppearance(Archetype a) {
             applyFace(p, RONIN_MAN_TRAITS);
             st(SC::Hair, int(Hair::Tied));
             st(SC::FacialHair, int(FacialHair::Stubble));
-            wear({IT_MARKSMAN_COAT, IT_MARKSMAN_TROUSERS, IT_MARKSMAN_BOOTS, IT_MARKSMAN_PAULDRONS, IT_GREAT_KATANA});
-            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, INDIGO_CLOTH), col(C_CLOTH2, CREAM_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 4),
+            wear({IT_SICKLE_HELM, IT_SICKLE_COAT, IT_SICKLE_TROUSERS, IT_SICKLE_BOOTS, IT_SICKLE_PAULDRONS, IT_GREAT_KATANA});
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, ROBE_CLOTH), col(C_LEATHER, PLUM_LEATHER), col(C_METAL, INDIGO_LACQUER), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Duellist:
@@ -1482,8 +1482,8 @@ Appearance archetypeAppearance(Archetype a) {
             sl(SL_NECK, 0.34f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.66f), sl(SL_CHEST, 0.50f), sl(SL_SHOULDERS, 0.42f), sl(SL_ARMS, 0.44f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.55f);
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Tied));
-            wear({IT_MARKSMAN_COAT, IT_MARKSMAN_TROUSERS, IT_MARKSMAN_BOOTS, IT_MARKSMAN_PAULDRONS, IT_GREAT_KATANA});
-            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, INDIGO_CLOTH), col(C_CLOTH2, CREAM_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 4),
+            wear({IT_SICKLE_HELM, IT_SICKLE_COAT, IT_SICKLE_TROUSERS, IT_SICKLE_BOOTS, IT_SICKLE_PAULDRONS, IT_GREAT_KATANA});
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, ROBE_CLOTH), col(C_LEATHER, PLUM_LEATHER), col(C_METAL, INDIGO_LACQUER), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Scrapper:  // starved scavenger: rags, a crude piston arm, gas mask, glowing oculars

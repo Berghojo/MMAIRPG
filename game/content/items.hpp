@@ -68,6 +68,7 @@ enum ItemId : uint8_t {
     IT_NIGHT_MEDIC_COAT, IT_NIGHT_MEDIC_TROUSERS, IT_NIGHT_MEDIC_BOOTS, IT_NIGHT_MEDIC_PAULDRONS,
     IT_NIGHT_SHADE_COAT, IT_NIGHT_SHADE_TROUSERS, IT_NIGHT_SHADE_BOOTS, IT_NIGHT_SHADE_PAULDRONS,
     IT_GREAT_KATANA,
+    IT_SICKLE_COAT, IT_SICKLE_TROUSERS, IT_SICKLE_BOOTS, IT_SICKLE_PAULDRONS, IT_SICKLE_HELM,
     ITEM_COUNT
 };
 
@@ -93,7 +94,7 @@ enum TopVariant : uint32_t {
 constexpr uint32_t TV_REVEALING = TV_BARE_MIDRIFF | TV_SLEEVELESS;
 /** Schultern variant: one big plate on the left (shield / off-hand side), a small one on the right. */
 enum ShoulderVariant : uint32_t { SV_ASYMMETRIC = 1, SV_ROUNDED = 2, SV_CRESTED = 4, SV_WINGED = 8 };
-enum HeadVariant : uint32_t { HV_FACE_MASK = 1, HV_CRESTED = 2 };
+enum HeadVariant : uint32_t { HV_FACE_MASK = 1, HV_CRESTED = 2, HV_CRESCENT = 4 };
 /** Hose variant: the same cut in leather (the LEATHER colour slot instead of CLOTH2), so a cloth accent stays free;
  * modelled knee cops with a brass gear boss, and segmented shin lames (armour_light.cpp); buckled thigh straps with
  * pouches (armour_hips.cpp). */

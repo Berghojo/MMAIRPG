@@ -154,6 +154,7 @@ void usage() {
         "  --neigung <grad>          Turnaround-Pose: ganze Figur um die Huefte nach vorn geneigt (Standard 0)\n"
         "  --schulter <grad>         Turnaround-Pose: Schultern so weit hochgezogen, Armwinkel bleibt (Standard 0)\n"
         "  --set <name>              Klassenruestung: messing|kupfer|koenigsgold|nachtstahl\n"
+        "  --atem <0-3>              Der Ronin beginnt mit so viel Atem\n"
         "  --buffs <liste>           Werte neben der Leiste mit Buffs ansehen: kraft,dampf,tempo,heilung,schild,fluch oder alle\n"
         "  --beute <name>            Zum Ausprobieren: Start mit dem ganzen legendaeren Aussehen einer Boss-Sammlung\n"
         "  --legendaer <name>[,0..2] Boss-Sammlung: erzbischof|schmiedefuerst|admiral|schrottbaron|uhrwerkmonarch|hueter|reaktorkoloss, mit Zier\n"
@@ -329,6 +330,7 @@ Args parse(int argc, char** argv) {
             const std::string name = val();
             if (!game::parseRelicSet(name, a.game.relicCollection, a.game.relicOrnaments)) std::fprintf(stderr, "Unbekannte Sammlung: %s\n", name.c_str());
         }
+        else if (k == "--atem") a.game.startBreath = std::clamp(std::atoi(val().c_str()), 0, game::MAX_BREATH);
         else if (k == "--buffs") {
             game::SkillEffects unused;
             a.game.previewEffects = val();

@@ -7,6 +7,7 @@
 
 #include "engine/core/bytes.hpp"
 #include "game/content/civil_defs.hpp"
+#include "game/content/items.hpp"
 #include "game/content/model_asset.hpp"
 #include "game/content/sculpt.hpp"
 
@@ -442,6 +443,7 @@ std::string hairUnderHeadwear(const Sculptor& S) {
     if (const HairstyleDefinition* hair = chosenHair(S.look))
         return S.openHood || S.headwearRim < sculpt::NO_HEADWEAR_RIM ? hairUnderHatAsset(*hair) : own;
     if (S.openHood) return hasHumanBody(S.look.species) ? "hair_combed_back" : "";
+    if (S.look.item(EQ_HEAD) == IT_SICKLE_HELM) return {};
     const bool underBrim = S.headwearRim < sculpt::NO_HEADWEAR_RIM;
     return underBrim && own == "hair_combed_back" ? "hair_cropped" : own;
 }

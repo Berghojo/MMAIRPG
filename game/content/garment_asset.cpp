@@ -187,6 +187,14 @@ constexpr GarmentEntry GARMENTS[] = {
     {IT_NIGHT_SHADE_BOOTS, Fit::Feminine, "outfits/nacht_klinge_boots_f"},
     {IT_NIGHT_SHADE_PAULDRONS, Fit::Masculine, "outfits/nacht_klinge_pauldrons_m"},
     {IT_NIGHT_SHADE_PAULDRONS, Fit::Feminine, "outfits/nacht_klinge_pauldrons_f"},
+    {IT_SICKLE_COAT, Fit::Masculine, "outfits/set_ronin_coat_m"},
+    {IT_SICKLE_COAT, Fit::Feminine, "outfits/set_ronin_coat_f"},
+    {IT_SICKLE_TROUSERS, Fit::Masculine, "outfits/set_ronin_trousers_m"},
+    {IT_SICKLE_TROUSERS, Fit::Feminine, "outfits/set_ronin_trousers_f"},
+    {IT_SICKLE_BOOTS, Fit::Masculine, "outfits/set_ronin_boots_m"},
+    {IT_SICKLE_BOOTS, Fit::Feminine, "outfits/set_ronin_boots_f"},
+    {IT_SICKLE_PAULDRONS, Fit::Masculine, "outfits/set_ronin_pauldrons_m"},
+    {IT_SICKLE_PAULDRONS, Fit::Feminine, "outfits/set_ronin_pauldrons_f"},
 };
 
 bool fits(Fit fit, bool feminine) { return fit == Fit::Any || (fit == Fit::Feminine) == feminine; }
@@ -405,7 +413,9 @@ const GarmentAsset* cachedGarment(int item, bool feminine) {
     return name ? cachedNamedGarment(name) : nullptr;
 }
 
-bool isModelledSetItem(int item) { return item >= IT_MARKSMAN_COAT && item <= IT_NIGHT_SHADE_PAULDRONS; }
+bool isModelledSetItem(int item) {
+    return (item >= IT_MARKSMAN_COAT && item <= IT_NIGHT_SHADE_PAULDRONS) || (item >= IT_SICKLE_COAT && item <= IT_SICKLE_PAULDRONS);
+}
 
 const GarmentAsset* garmentFor(int item, bool feminine, const HumanBody& body) { return ifMadeFor(body, cachedGarment(item, feminine)); }
 

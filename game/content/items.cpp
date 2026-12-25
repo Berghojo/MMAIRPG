@@ -190,6 +190,11 @@ constexpr ItemInfo ITEMS[ITEM_COUNT] = {
     {IT_NIGHT_SHADE_BOOTS, EQ_SHOES, "NACHTSCHATTENSTIEFEL", P(Footwear::Boots), modelledSet(16), LEATHER, -1, {.armor = 5}, ALL, LIGHT},
     {IT_NIGHT_SHADE_PAULDRONS, EQ_SHOULDERS, "NACHTSCHATTENSCHULTERN", P(Shoulders::Pauldrons), modelledSet(16), METAL, -1, {.armor = 6, .crit = 0.02f}, ALL, LIGHT},
     {IT_GREAT_KATANA, EQ_WEAPON, "GROSSKATANA", P(Weapon::GreatKatana), 0, METAL, -1, {.damage = 1.1f, .attackSpeed = 0.95f}, ALL, ANY_CLASS},
+    {IT_SICKLE_COAT, EQ_TOP, "SICHELKESSELPANZER", P(Torso::Jacket), modelledSet(17), METAL, -1, {.armor = 9, .crit = 0.03f}, ALL, MEDIUM},
+    {IT_SICKLE_TROUSERS, EQ_TROUSERS, "SICHELKESSELHOSE", P(Legwear::Trousers), modelledSet(17), LEATHER, -1, {.armor = 4, .moveSpeed = 1.01f}, ALL, MEDIUM},
+    {IT_SICKLE_BOOTS, EQ_SHOES, "SICHELKESSELSTIEFEL", P(Footwear::Boots), modelledSet(17), METAL, -1, {.armor = 5}, ALL, MEDIUM},
+    {IT_SICKLE_PAULDRONS, EQ_SHOULDERS, "SICHELKESSELSCHULTERN", P(Shoulders::Pauldrons), modelledSet(17), METAL, -1, {.armor = 7}, ALL, MEDIUM},
+    {IT_SICKLE_HELM, EQ_HEAD, "SICHELKESSELHELM", P(Headwear::IronHelm), HV_CRESCENT, METAL, -1, {.armor = 6}, ALL, MEDIUM},
 };
 // clang-format on
 

@@ -98,6 +98,9 @@ answer.
 
 **Fantasy.** A precise duellist with one great katana: slow wind-ups, sweeping aether arcs, a stance that answers the blow.
 
+**Look.** The Sichelkessel set: indigo lacquered lamellae with brass edges over a cream robe, a rust-red sash, tied shin guards, an open helm
+with a brass half moon, an aether tank and the scabbard on the back. It is medium armour, so the Schuetze can wear it too.
+
 **Breath** (0 to 3): abilities 1 to 4 give one point when they are completed, a parry in the Eisenruhe one more. The Himmelsiegel spends all of it, 12 % more
 damage on its own pulses per point.
 

@@ -267,6 +267,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - The Ronin (fifth class, `assets/abilities/ronin.json`) collects breath (`Actor::breath`, 0 to `MAX_BREATH`; `BreathRule`: gain on completion, gain on the first parry,
   power per point for the pulses) and answers parries through a base trigger (`warded` -> `strike`). He wears the Schuetze's legendary armour (`wardrobeOf`, `ownsLooksFor`) with his
   own great katana. Armour is shared by weight: light = Klinge and Feldscher, medium = Schuetze and Ronin, heavy = Bollwerk (masks in `items.cpp`).
+  Their own look is the Sichelkessel set (`IT_SICKLE_*`, `outfits/set_ronin.py`, `armour/helm_crescent.py`), which brings its colours along like the themed sets and stands in
+  the Schuetze's row there (`classPieceOf`). `weapons/great_katana_scabbard.py` is modelled in the sword's frame; `attachScabbard` keeps it on the back. `--atem 0..3` shows breath.
 - Ability evolution (docs/FAEHIGKEITEN.md): a 109-node web per ability (12 spokes x 9 rings + crown; 3 rank majors per direction,
   3 bridges, small `facets` elsewhere, laid out in `web`) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
   neighbour (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.

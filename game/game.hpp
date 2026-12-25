@@ -105,6 +105,7 @@ struct GameOptions {
     bool showcaseNaked = false;
     ClassSet classSet = ClassSet::Messing;
     std::string previewEffects;  // --buffs: shown beside the skill bar without earning them
+    int startBreath = 0;
     int lootCollection = -1;  // start with a whole legendary set (for trying it out)
     int relicCollection = -1, relicOrnaments = 0;  // showcase in a world boss collection
     int armorTier = 0;

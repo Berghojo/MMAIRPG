@@ -1544,7 +1544,8 @@ TEST("Klassen: jedes modellierte Set sitzt an Mann und Frau, voll ausgearbeitet 
     constexpr size_t FEWEST_NEAR_TRIANGLES = 1000;
     for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
         const game::HumanBody body = game::buildHumanBody(game::archetypeAppearance(archetype));
-        for (int item = game::IT_MARKSMAN_COAT; item <= game::IT_NIGHT_SHADE_PAULDRONS; ++item) {
+        for (int item = game::IT_MARKSMAN_COAT; item <= game::IT_SICKLE_PAULDRONS; ++item) {
+            if (!game::isModelledSetItem(item)) continue;
             const game::GarmentAsset* garment = game::garmentFor(item, archetype == game::Archetype::Gunslinger, body);
             CHECK(garment != nullptr);
             if (!garment) continue;
@@ -1584,6 +1585,27 @@ TEST("Klassen: ein Ruestungsset tauscht jedes Stueck und bringt eigene Farben un
             ClassSet parsed{};
             CHECK(game::parseClassSet(game::classSetName(set), parsed) && parsed == set);
         }
+    }
+}
+
+TEST("Klassen: der Ronin traegt das Sichelkessel-Set, das auch dem Schuetzen passt, und behaelt die Scheide auf dem Ruecken") {
+    using game::Archetype;
+    const auto& rig = game::humanoidRig();
+    for (Archetype archetype : {Archetype::Wanderer, Archetype::Duellist}) {
+        const game::Appearance look = game::archetypeAppearance(archetype);
+        for (int item = game::IT_SICKLE_COAT; item <= game::IT_SICKLE_HELM; ++item) {
+            const game::ItemInfo& info = game::itemInfo(item);
+            CHECK_EQ(look.item(info.slot), item);
+            CHECK_EQ(int(info.classes), int(game::itemInfo(game::IT_MARKSMAN_COAT).classes));
+            mm::Vec3 colour{};
+            CHECK(game::pieceAlbedo(look, info.slot, game::METAL, colour));
+        }
+        game::Appearance night = look;
+        game::wearClassSet(night, game::ClassSet::Nachtstahl);
+        CHECK_EQ(night.item(game::EQ_TOP), int(game::IT_NIGHT_MARKSMAN_COAT));
+        int scabbard = 0;
+        for (const game::RigidPart& part : allCharacters()[size_t(archetype)].rigid) scabbard += part.bone == rig.chest && part.hand == 0 && part.stowBone < 0;
+        CHECK(scabbard >= 3);
     }
 }
 
