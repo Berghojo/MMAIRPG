@@ -311,6 +311,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   height (`findSpawn` / `floorAt` measure from it); tests 'Angreifer erreichen ihre Ziele an jedem Ort' and 'jedes laesst sich gewinnen' check
   every site and play every event. Each map has its own themed set around its home faction, tied to district phases (`phases`, `needs`, `success`/`failure`); the finale is the titan of `assets/districts/<map>.json`. `prop` is a kit prop or, with a
   slash, a path under `assets/models/`; `marker`, `action`, `counter` are the on-screen words of a stage.
+- Hordes (`game/sim/horde_march.*`: `HordeScout` floods the ground around a goal over many ticks and picks a way; `horde_sim.cpp`: columns): the raiders of a wave gather 60 to 100 m
+  out, march in `HORDE_FILES` files along that way and charge near the goal or when they meet a hero. A wave waits until its ground is scouted; without a way it emerges at the
+  site's `entries` as before, a walled goal is scouted from its entries. Raiders of an event are never removed by distance.
 - Districts and titans (docs/WELTEREIGNISSE.md): `assets/districts/<map>.json` -> `game/content/district_defs.*` (strict loader) -> `game/sim/district_world.*`
   (`DistrictWorld`: phases, structures, flags, contributions, runs for all maps, saved) and `game/sim/colossal_sim.cpp` (the boss: parts, telegraphs, stages, `raze`). A `structures` entry has either `model` (placed set piece with one model per state, `tools/blender/structures/<map>.py`) or
   `building` (a real house by its `scene.json` name, or a landmark prop `prop_<name>`; `buildingIndex`). `SectorCollision` swaps set pieces and razes houses in

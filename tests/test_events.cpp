@@ -162,7 +162,7 @@ TEST("Ereignisse: der Direktor startet Ereignisse auch mitten in der Stadt") {
 
 namespace {
 
-constexpr float SECONDS_TO_ARRIVE = 30.0f;
+constexpr float SECONDS_TO_ARRIVE = 60.0f;
 
 void checkSites(game::MapId id, bool moving) {
     Town town(id);
@@ -361,7 +361,7 @@ TEST("Ereignisse: gekaempft wird gegen eine Horde, die so viel wiegt wie die Wel
     town.stand(shippedEvents().events[size_t(def)].sites[0].at);
     size_t most = 0;
     double slowest = 0, total = 0;
-    constexpr int STEPS = 480;
+    constexpr int STEPS = 1800;
     for (int i = 0; i < STEPS; ++i) {
         const auto from = std::chrono::steady_clock::now();
         town.step();
@@ -370,7 +370,7 @@ TEST("Ereignisse: gekaempft wird gegen eine Horde, die so viel wiegt wie die Wel
         most = std::max(most, town.raiders(event).size());
     }
     std::cout << "        " << most << " Gegner zugleich, " << total / STEPS << " ms je Schritt, laengster " << slowest << " ms\n";
-    CHECK(most >= 20);
+    CHECK(most >= 40);
     CHECK(most <= size_t(game::MOST_RAIDERS_AT_ONCE));
     float mass = 0;
     int horde = 0;
@@ -379,13 +379,55 @@ TEST("Ereignisse: gekaempft wird gegen eine Horde, die so viel wiegt wie die Wel
         horde += a->enemy.horde() ? 1 : 0;
         mass += a->enemy.mass;
     }
-    CHECK(horde >= 20);
+    CHECK(horde >= 40);
     CHECK(mass < 10.0f);
     for (auto& e : const_cast<std::vector<game::WorldEvent>&>(town.sim->worldEvents()))
         if (e.id == event) e.reserves.clear(), e.wavesSpawned = int(shippedEvents().events[size_t(def)].stages[0].waves.size());
     town.slayRaiders(event);
     town.run(0.5f);
     CHECK(town.noticed(game::RewardNotice::EventDone));
+}
+
+TEST("Ereignisse: eine Horde sammelt sich weit draussen, zieht geschlossen heran und stuermt das Ziel") {
+    Town town(game::MapId::Innenstadt);
+    const int def = shippedEvents().index("marktueberfall");
+    const int event = town.sim->startEvent(def, 0);
+    const Vec2 post = shippedEvents().events[size_t(def)].sites[0].at;
+    town.stand(post);
+    for (int i = 0; i < 1200 && (!town.find(event) || town.find(event)->columns.empty()); ++i) town.step();
+    CHECK(!town.find(event)->columns.empty());
+    if (town.find(event)->columns.empty()) return;
+    town.run(3.0f);
+    const int column = town.find(event)->columns[0].id;
+    const auto members = [&] {
+        std::vector<Vec2> spots;
+        for (const game::Actor& a : town.sim->actors())
+            if (a.enemy.event == event && a.enemy.column == column && a.alive()) spots.push_back({a.anim.pos.x, a.anim.pos.z});
+        return spots;
+    };
+    const auto middle = [](const std::vector<Vec2>& spots) {
+        Vec2 sum;
+        for (const Vec2 p : spots) sum = sum + p;
+        return sum * (1.0f / float(std::max<size_t>(1, spots.size())));
+    };
+    const std::vector<Vec2> gathered = members();
+    CHECK(gathered.size() >= 40);
+    const float far = length(middle(gathered) - post);
+    CHECK(far > 30.0f);
+    town.run(6.0f);
+    CHECK(!town.find(event)->columns.empty());
+    if (town.find(event)->columns.empty()) return;
+    const std::vector<Vec2> marching = members();
+    const Vec2 centre = middle(marching);
+    const auto close = std::count_if(marching.begin(), marching.end(), [&](Vec2 p) { return length(p - centre) < 16.0f; });
+    std::cout << "        " << marching.size() << " ziehen, " << close << " davon dicht beisammen, aus " << far << " m\n";
+    CHECK(marching.size() >= 40);
+    CHECK(close * 10 >= int(marching.size()) * 9);
+    town.run(35.0f);
+    int arrived = 0;
+    for (const game::Actor& a : town.sim->actors())
+        if (a.enemy.event == event && a.alive() && length(Vec2{a.anim.pos.x, a.anim.pos.z} - post) < 25.0f) ++arrived;
+    CHECK(arrived >= 40);
 }
 
 TEST("Ereignisse: ist die Aufgabe geschafft, bricht der Rest der Horde zusammen") {

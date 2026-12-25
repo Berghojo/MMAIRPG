@@ -282,6 +282,8 @@ void Minimap::draw(const hud::Kit& K, int w, int h, float cameraYaw, const World
     }
     if (!inside)
         for (const WorldEvent& e : sim.worldEvents()) addPoiMarker(v, sim.eventFocus(e), MapMarkerKind::Event, true, markers_);
+    if (!inside)
+        for (const HordeSighting& horde : sim.approachingHordes()) addPoiMarker(v, {horde.head.x, horde.head.z}, MapMarkerKind::Horde, true, markers_);
     if (!inside) addDistrictMarkers(v, sim, markers_);
     if (!inside)
         for (const MapPin& pin : pins.all()) addPoiMarker(v, pin.at, MapMarkerKind::Pin, true, markers_, pin.colour);
@@ -296,6 +298,7 @@ void Minimap::draw(const hud::Kit& K, int w, int h, float cameraYaw, const World
             case MapMarkerKind::Lift: icon(SQUARE, m.px, 8 * s, packColor(240, 175, 80)); break;
             case MapMarkerKind::BossRoom: icon(DIAMOND, m.px, 10 * s, packColor(236, 130, 50)); break;
             case MapMarkerKind::Event: icon(DIAMOND, m.px, 11 * s, packColor(255, 205, 70)); break;
+            case MapMarkerKind::Horde: icon(m.onRim ? ARROW : DIAMOND, m.px, 15 * s, packColor(255, 60, 40), m.onRim ? mapSpriteRotation(m.px) : 0.0f); break;
             case MapMarkerKind::Goal: icon(RING, m.px, 13 * s, packColor(245, 80, 55)); break;
             case MapMarkerKind::Next: icon(RING, m.px, 8 * s, packColor(240, 150, 60)); break;
             case MapMarkerKind::Shrine: icon(DIAMOND, m.px, 9 * s, packColor(200, 90, 240)); break;

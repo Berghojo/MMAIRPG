@@ -1282,6 +1282,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     actors_.erase(std::remove_if(actors_.begin() + 1, actors_.end(),
                                  [&](const Actor& a) {
                                      if (a.external) return false;  // NPC: NpcSim removes it
+                                     if (a.enemy.event != 0 && a.alive()) return false;
                                      if (a.slot >= 0 && a.faction == Faction::Player) return false;  // party members stay
                                      if (a.instance) return a.faction == Faction::Hostile && !a.alive() && a.deadTime > CORPSE_TIME && a.kind != EnemyKind::Boss;
                                      const float d = length(Vec2{a.anim.pos.x - pp.x, a.anim.pos.z - pp.z});

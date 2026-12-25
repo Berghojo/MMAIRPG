@@ -77,8 +77,10 @@ hinter ihm (`rear`: retten, loeschen, bergen). Alle 45 bis 90 Sekunden kommt ein
 und Zeit an die Zahl der Helden an, `followUps` ruft je nach Ausgang das naechste, und was gerade lief, kommt seltener. Jedes Ereignis kennt Erfolg, Teilerfolg, Fehlschlag und Zeitablauf (`success`, `partial`, `failure`,
 `timeout`). Der Lohn richtet sich nach dem eigenen Anteil; wer nur dabeisteht, geht leer aus.
 
-Gefochten wird gegen Massen: Aus den gewoehnlichen Gegnern einer Welle (`waves`) wird eine Horde von 24 bis 48 schwachen Koerpern, die nach und nach
-einstroemen (hoechstens 45 je Ereignis, 80 je Karte zugleich). Elite bleibt einzeln. Zusammen bedroht die Horde das Ziel und zahlt so viel wie die wenigen, fuer
+Gefochten wird gegen Massen: Aus den gewoehnlichen Gegnern einer Welle (`waves`) wird eine Horde von 42 bis 84 schwachen Koerpern (hoechstens 84 je Ereignis,
+120 je Karte zugleich). Sie sammelt sich 60 bis 100 m entfernt, zieht als geschlossener Zug auf einem wirklichen Weg heran und stuermt los, sobald sie nahe am Ziel
+ist oder auf Helden trifft; Elite geht vorneweg. Ein Horn und die Himmelsrichtung kuendigen sie an, ein roter Marker zeigt Kopfzahl und Entfernung. Jede Welle kommt
+moeglichst aus einer neuen Richtung (`horde_march.*`, `horde_sim.cpp`). Zusammen bedroht die Horde das Ziel und zahlt so viel wie die wenigen, fuer
 die sie steht (`EnemyState::mass`); nach dem Sieg bricht ihr Rest zusammen. Diebe (`chase`) und empfindliche Ladung (`gentle`) kommen ohne Horde.
 
 Jedes ungeloeste Ereignis hat einen Preis. Nennt die Datei keinen (`failure`, `timeout`), gilt der uebliche (`usualPrice`, `event_defs.cpp`): im Kampf

@@ -1142,6 +1142,12 @@ void Game::updateAudio(float dt) {
                 mixer_.play(int(boss ? Sfx::TelegraphBoss : Sfx::TelegraphWarn), e.where + Vec3{0, 1.5f, 0}, p);
                 break;
             }
+            case CombatEvent::HordeHorn: {
+                PlayParams p;
+                p.gain = 1.2f, p.minDist = 30.0f, p.maxDist = 170.0f, p.priority = 8;
+                mixer_.play(int(Sfx::TelegraphBoss), e.where + Vec3{0, 2.0f, 0}, p);
+                break;
+            }
             case CombatEvent::Impact: play(Sfx::Ricochet, e.where, 0.7f, 1.0f, 30); break;
             case CombatEvent::Shot:  // basic rifle shot (every 0.42 s): its own light report, kept below the skill shot
                 play(Sfx::RifleShot, e.where, e.attacker == playerId ? 0.6f : 0.4f, 1.0f, 45, 1);

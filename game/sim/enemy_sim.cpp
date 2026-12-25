@@ -342,7 +342,7 @@ void WorldSim::thinkRoamingEnemy(Actor& a, float dt) {
         if (ambushSprung(a, def)) emerge(a);
         return;
     }
-    if (e.mode == EnemyMode::Calm && a.threat.empty() && length(flat(s.pos) - flat(actors_[0].anim.pos)) > DISTANT_CALM) {
+    if (e.mode == EnemyMode::Calm && a.threat.empty() && !marching(a) && length(flat(s.pos) - flat(actors_[0].anim.pos)) > DISTANT_CALM) {
         e.sleep += dt;
         if (e.sleep < DISTANT_TICK) return;
         dt = e.sleep;
@@ -439,6 +439,7 @@ void WorldSim::raidObjective(Actor& a, const EnemyDef& def, float dt) {
         return;
     }
     a.enemy.objective = raidGoal(*event, a.id);
+    if (marchInColumn(a, def, *event, dt)) return;
     a.home = a.enemy.objective;
     const Vec2 toGoal = a.enemy.objective - flat(a.anim.pos);
     if (length(toGoal) > OBJECTIVE_REACH) {

@@ -14,6 +14,7 @@
 #include "game/sim/outfit_phase.hpp"
 #include "game/sim/district_world.hpp"
 #include "game/sim/event_orchestration.hpp"
+#include "game/sim/horde_march.hpp"
 #include "game/sim/equipment.hpp"
 #include "game/sim/legendary_rewards.hpp"
 #include "game/sim/skill_points.hpp"
@@ -171,9 +172,9 @@ struct EnemyPast {
 };
 
 /** Many weak bodies stand in for a few raiders: together they threaten the place and pay as much as those few. */
-constexpr float HORDE_HEALTH = 0.2f, HORDE_DAMAGE = 0.15f;
-constexpr int SMALLEST_HORDE = 24, LARGEST_HORDE = 48, HORDE_PER_RAIDER = 10;
-constexpr int MOST_RAIDERS_AT_ONCE = 45, MOST_RAIDERS_ON_MAP = 80;
+constexpr float HORDE_HEALTH = 0.14f, HORDE_DAMAGE = 0.1f;
+constexpr int SMALLEST_HORDE = 42, LARGEST_HORDE = 84, HORDE_PER_RAIDER = 14;
+constexpr int MOST_RAIDERS_AT_ONCE = 84, MOST_RAIDERS_ON_MAP = 120;
 
 struct EnemyState {
     int def = -1;
@@ -206,6 +207,9 @@ struct EnemyState {
     int event = 0;
     mm::Vec2 objective;
     bool fleeing = false;
+    int column = 0;
+    float marched = 0;
+    bool singleFile = false;
     int waypoint = 0;
     int detours = 0;
     float detour = 0;
@@ -273,6 +277,8 @@ inline constexpr float EVENT_ENGAGE_RANGE = 110.0f, EVENT_LEAVE_RANGE = 150.0f;
 struct RaidReserve {
     int enemy = 0;
     float mass = 1;
+    int column = 0;
+    int rank = 0;
 };
 
 struct WorldEvent {
@@ -295,6 +301,8 @@ struct WorldEvent {
     bool begun() const { return presence > 0; }
     std::vector<int> actors;
     std::vector<RaidReserve> reserves;  // still pouring in
+    std::vector<HordeColumn> columns;
+    std::vector<mm::Vec2> usedSides;
     int players = 1;
     SharedObjectiveTracker efforts;
 };
@@ -503,7 +511,7 @@ enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival };
 struct CombatEvent {
     // Impact: a projectile hit a wall; Shot: a basic-attack rifle shot left the muzzle; Interrupt: a skill broke an
     // enemy's wind-up (target); Blast: a tick of a party damage zone (Sperrfeuer) went off at `where`
-    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast, SkillRelease, SkillImpact, PerfectDodge, AbilityMark, AbilityBroken, ZoneTick, Evolved, EchoBlast, Flourish } type;
+    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast, SkillRelease, SkillImpact, PerfectDodge, AbilityMark, AbilityBroken, ZoneTick, Evolved, EchoBlast, Flourish, HordeHorn } type;
     int attacker, target;
     float damage;
     mm::Vec3 where;
@@ -786,6 +794,8 @@ public:
     const EnemyAbility* enemyAbility(const Actor& a) const;
     int spawnEnemy(int def, mm::Vec2 at, bool hidden = false, float floor = NO_HEIGHT);
     const std::vector<EnemyGroup>& enemyGroups() const { return enemyGroups_; }
+    /** Hordes on the march that have not begun their charge. */
+    std::vector<HordeSighting> approachingHordes() const;
     const Actor* questQuarry(int quest) const;
     float enemyDamageShare(const Actor& target, mm::Vec2 from) const;
     bool commandEnemy(int actorId, int ability);
@@ -1152,6 +1162,18 @@ private:
     mm::Vec2 raidGoal(const WorldEvent& e, int member) const;
     mm::Vec2 raidCourse(Actor& a, float dt);
     void raidObjective(Actor& a, const EnemyDef& def, float dt);
+    GroundProbe hordeProbe() const;
+    mm::Vec2 hordeGoal(const WorldEvent& e) const;
+    bool scoutForHorde(const WorldEvent& e);
+    int openColumn(WorldEvent& e, const EventWave& wave);
+    void updateScouts();
+    void updateColumns(WorldEvent& e, float dt);
+    void placeInColumn(Actor& a, const HordeColumn& column);
+    bool columnMet(const WorldEvent& e, const HordeColumn& column) const;
+    bool marchInColumn(Actor& a, const EnemyDef& def, const WorldEvent& e, float dt);
+    bool marching(const Actor& a) const;
+    mm::Vec2 stepPastFeet(const Actor& a, const HordeWay& way, mm::Vec2 next) const;
+    void freeStraggler(Actor& a, const HordeWay& way);
     void updateEnemyWorld(float dt);
     bool underWater(const Actor& a) const;
     bool onDryLand(const Actor& a) const;
@@ -1247,6 +1269,8 @@ private:
     };
     const EnemyCatalog* enemies_ = nullptr;
     std::vector<EnemyGroup> enemyGroups_;
+    std::map<int, HordeScout> hordeScouts_;
+    int nextColumn_ = 1;
     std::vector<float> groupReadyAt_, factionReadyAt_;
     std::vector<double> groupWeights_;
     GroupScout scout_;

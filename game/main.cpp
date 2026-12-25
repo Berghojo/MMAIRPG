@@ -485,6 +485,7 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "Unbekanntes Ereignis '%s' auf dieser Karte\n", args.event.c_str());
             return 2;
         }
+        if (!args.event.empty() && args.hasCamera) game.setCamera(args.yaw, args.pitch, args.dist);
         if (args.simulate == "dungeon" || args.simulate == "boss") {
             game.startDungeon(args.simulate == "boss", args.raidBoss);
             game.autoplay(true);

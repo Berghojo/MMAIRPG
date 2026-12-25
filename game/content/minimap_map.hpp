@@ -129,7 +129,7 @@ private:
 
 // ------------------------------------------------------------------ markers
 
-enum class MapMarkerKind : uint8_t { Party, Hostile, Engaged, Boss, Vendor, Lift, BossRoom, Event, Shrine, Device, Ruin, Site, Goal, Next, Pin };
+enum class MapMarkerKind : uint8_t { Party, Hostile, Engaged, Boss, Vendor, Lift, BossRoom, Event, Shrine, Device, Ruin, Site, Goal, Next, Pin, Horde };
 struct MapMarker {
     mm::Vec2 px;  // from the map centre
     MapMarkerKind kind = MapMarkerKind::Party;
@@ -140,7 +140,7 @@ struct MapMarker {
 
 /** Fixed-capacity marker list: filled every frame without touching the heap. */
 struct MapMarkers {
-    static constexpr int CAPACITY = 96;
+    static constexpr int CAPACITY = 192;
     std::array<MapMarker, CAPACITY> items{};
     int count = 0;
     void clear() { count = 0; }

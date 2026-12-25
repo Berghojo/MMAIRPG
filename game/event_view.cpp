@@ -13,7 +13,7 @@ namespace {
 constexpr int TRACKER_MAX = 3;
 constexpr float VIEWING_DISTANCE = 16.0f;
 constexpr float MARKER_METRES = 60.0f;
-constexpr float MARKER_HEIGHT = 2.6f;
+constexpr float MARKER_HEIGHT = 2.6f, HORDE_MARKER_HEIGHT = 4.5f, HORDE_MARKER_MARGIN = 95.0f, PANEL_COLUMN = 340.0f, HORDE_MARKER_EDGE_HEIGHT = 0.42f;
 constexpr float STACKED_REACH = 1.7f;
 constexpr const char* PROP_DIRECTORY = "models/env/kit/any/";
 constexpr const char* MODEL_DIRECTORY = "models/";
@@ -52,6 +52,17 @@ std::string progressText(const WorldEvent& e, const EventStage& stage) {
     else if (stage.goal == EventGoal::Escort && stage.gentle) std::snprintf(text, sizeof(text), "Nicht rennen!   %.0f s", left);
     else std::snprintf(text, sizeof(text), "Welle %d / %zu   %.0f s", e.wavesSpawned, stage.waves.size(), left);
     return text;
+}
+
+/** Where to show a warning: above the spot, or at the screen edge on its side when it is out of view. */
+Vec2 warningSpot(const Camera& camera, Vec3 at, float margin, float panels) {
+    float x = 0, y = 0;
+    const float wide = float(camera.width), high = float(camera.height);
+    const bool ahead = camera.worldToScreen(at, x, y);
+    if (ahead && x > margin && x < wide - panels && y > margin) return {x, std::min(y, high * 0.6f)};
+    const Vec4 clip = camera.viewProj * Vec4{at.x, at.y, at.z, 1};
+    if (ahead && x > margin && x < wide - panels) return {x, margin};
+    return {clip.x < 0 ? margin : wide - panels, high * HORDE_MARKER_EDGE_HEIGHT};
 }
 
 bool losable(EventGoal goal) { return goal == EventGoal::Defend || goal == EventGoal::Escort; }
@@ -146,6 +157,13 @@ void Game::drawEventMarkers(const hud::Kit& K) {
             for (const int id : e.actors)
                 if (const Actor* thief = sim_->find(id); thief && thief->alive()) mark({thief->anim.pos.x, thief->anim.pos.z}, labelOr(stage.marker, "DIEB"), hud::HOSTILE);
         }
+    }
+    for (const HordeSighting& horde : sim_->approachingHordes()) {
+        const Vec2 spot = warningSpot(camera_, horde.head + Vec3{0, HORDE_MARKER_HEIGHT, 0}, HORDE_MARKER_MARGIN * u, PANEL_COLUMN * u);
+        const float sx = spot.x, sy = spot.y;
+        K.diamond(sx, sy, 18 * u, hud::HOSTILE, packColor(0, 0, 0, 210));
+        const int metres = int(std::lround(length(horde.head - hero)));
+        K.text("HORDE  " + std::to_string(horde.strength) + "   " + std::to_string(metres) + " m", sx, sy - 17 * u, K.label(14, hud::HOSTILE).at(Align::Center, VAlign::Baseline));
     }
     if (const int valve = sim_->nearbyValve(hero)) {
         const auto event = std::find_if(sim_->worldEvents().begin(), sim_->worldEvents().end(), [&](const WorldEvent& e) { return e.id == valve; });
