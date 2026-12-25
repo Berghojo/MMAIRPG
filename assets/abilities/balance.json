@@ -1,1 +1,1 @@
-{"startPoints": 3, "pointsPerLevel": 1, "rankCost": [1, 2, 3], "resetCost": 0, "evolvedDamage": 1.0, "evolvedHealing": 1.0}
+{"startPoints": 8, "pointsPerLevel": 4, "rankCost": [2, 3, 4], "bridgeCost": 3, "crownCost": 5, "minorCost": 1, "notableCost": 2, "resetCost": 0, "evolvedDamage": 1.0, "evolvedHealing": 1.0}

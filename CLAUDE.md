@@ -265,13 +265,17 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   age, drawn as instanced shapes by `EFFECT_VS/FS` (`engine/render/shaders_effects.hpp`; kinds shared with `EffectKind`, effect_shape.hpp). Targets:
   `docs/concept/faehigkeiten_*.png`; compare with `--studio --bildfolge --showcase <n> --camera 0,10,20`, live with `--faehigkeiten-debug`.
   `combat_net.*` = authoritative server, predicting client, simulated link (no sockets). `predictPlayer` must not deal damage or spawn anything.
-- Ability evolution (docs/FAEHIGKEITEN.md): 3 directions x 3 ranks per ability in `assets/abilities/<class>.json`, budget in `balance.json`.
+- Ability evolution (docs/FAEHIGKEITEN.md): a 109-node web per ability (12 spokes x 9 rings + crown; 3 rank majors per direction,
+  3 bridges, small `facets` elsewhere) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
+  neighbour (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.
+  Every node must still change something in the full web. `masteryTier` (node count) scales the show: standing layers and bursts in
+  `ability_effects.cpp`, accent and shake in the composer.
   `ability_library` (strict loader) -> `ability_composer` (pure: base + `AbilityBuild` -> `SkillDef`, every rank must leave a trace) -> `ability_run` /
   `ability_triggers`. Always go through `skillOf(actor, slot)` or `abilityDef(id, build)`, never the base definition, wherever a build is known.
   Never branch on a rank or ability in the executor: add an operation, trigger event or effect. `skill_points` is the only judge of requests
   (`WorldSim::requestEvolution`, `CombatClient::request`). `TrainingArena` runs an ability on its own `WorldSim` for tests, `mm_abilities` and the
   evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
-  After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung` (all 1280 builds).
+  After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung`.
 - Enemy factions (docs/GEGNER.md): `assets/enemies/<faction>.json` -> `game/content/enemy_defs.*` (`EnemyCatalog`, strict loader: a
   file with any problem is rejected with its path). `WorldSim::setEnemies` switches the camp enemies on (tests without it
   are unaffected); `Actor::enemy.def >= 0` marks them. Sim: `enemy_sim.cpp` (camps, AI modes, phases), `enemy_abilities.cpp`

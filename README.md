@@ -344,7 +344,8 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 | Schuetze | 4 Druckfeld | 2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s | 12 s |
 | Schuetze | 5 Ueberdrucksalve | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s |
 
-**Entwicklung:** Jede Faehigkeit hat drei Richtungen mit je drei Raengen, frei kombinierbar (64 Varianten je Faehigkeit).
+**Entwicklung:** Jede Faehigkeit hat ein Netz aus 109 Knoten (drei Richtungen, Bruecken, Krone) mit vielen Wegen zu jedem Knoten; je weiter
+ausgebaut, desto praechtiger ihre Animationen.
 Punkte gibt es je Stufe. **K** oeffnet die Werkstatt mit Vorschau auf dem Uebungsplatz. Die Werte stehen in
 `assets/abilities/*.json`, Aufbau und Werkzeuge in `docs/FAEHIGKEITEN.md`.
 

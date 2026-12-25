@@ -42,6 +42,7 @@ private:
     void placeTriggers(SkillDef& def, float baseEffect) const;
     void settleTimeline(SkillDef& def) const;
     void present(ComposedAbility& out) const;
+    void crownWithMastery(SkillDef& def) const;
 
     const AbilityDefinition& definition_;
     const EvolutionBalance& balance_;

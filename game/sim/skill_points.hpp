@@ -24,7 +24,7 @@ struct EvolutionProgress {
 struct EvolutionRequest {
     enum class Kind : uint8_t { Invest, Reset, ResetClass } kind = Kind::Invest;
     ClassId cls = ClassId::Schuetze;
-    uint8_t slot = 0, direction = 0, rank = 1;
+    uint8_t slot = 0, node = 0;
 };
 
 enum class EvolutionAnswer : uint8_t { Granted, UnknownNode, AlreadyOwned, MissingRank, NoPoints, NoMoney, NothingToReset, WrongClass, InCombat };
@@ -37,8 +37,9 @@ public:
     int budget(int level) const;
     int spent(const EvolutionProgress& progress, ClassId cls) const;
     int available(const EvolutionProgress& progress, ClassId cls, int level) const { return budget(level) - spent(progress, cls); }
-    int rankCost(int rank) const;
+    int nodeCost(int node) const;
     int cost(AbilityBuild build) const;
+    AbilityBuild route(const AbilityDefinition& ability, AbilityBuild owned, int node) const;
     int resetCost() const { return library_.balance.resetCost; }
 
     EvolutionAnswer check(const EvolutionProgress& progress, const EvolutionRequest& request, int level, int coins) const;
@@ -48,6 +49,7 @@ public:
     int repair(EvolutionProgress& progress, int level) const;
 
 private:
+    AbilityBuild routeToCrown(const AbilityDefinition& ability, AbilityBuild owned) const;
     const AbilityDefinition* ability(ClassId cls, int slot) const;
     const AbilityLibrary& library_;
 };

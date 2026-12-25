@@ -59,6 +59,7 @@ struct EvolutionRank {
     std::string text;      // tooltip with {placeholders} filled from the composed ability
     std::string previous; // id of the rank before it, empty for the first
     AbilityModifier modifier;
+    bool bound = false;
 };
 
 struct EvolutionDefinition {
@@ -74,6 +75,17 @@ struct AbilityDefinition {
     int classIndex = 0, slot = 0;
     SkillDef base;
     std::array<EvolutionDefinition, EVOLUTION_DIRECTIONS> directions;
+    std::array<EvolutionRank, EVOLUTION_BRIDGES> bridges;
+    EvolutionRank crown;
+    std::vector<EvolutionRank> web;
+
+    const EvolutionRank& node(int index) const;
+    mm::Vec3 nodeColour(int index) const;
+    bool opens(AbilityBuild owned, int index) const;
+    bool reachable(AbilityBuild build) const;
+    int requiredRank(int index) const;
+    static bool adjacent(int node, int other);
+    static bool isEntry(int node);
 };
 
 struct EvolutionBalance {
@@ -81,6 +93,7 @@ struct EvolutionBalance {
     float pointsPerLevel = 1;
     std::array<int, EVOLUTION_RANKS> rankCost{1, 2, 3};
     int resetCost = 0;       // Kronen per ability
+    int bridgeCost = 3, crownCost = 5, minorCost = 1, notableCost = 2;
     float evolvedDamage = 1; // applied to everything triggers deal and heal
     float evolvedHealing = 1;
 };
@@ -98,6 +111,10 @@ struct AbilityLibrary {
 AbilityLibrary loadAbilityLibrary(const std::string& directory, std::vector<std::string>& problems);
 /** The library of the game (assets/abilities); throws when it is missing or broken. */
 const AbilityLibrary& abilityLibrary();
+
+bool parseBuild(const std::string& text, AbilityBuild& out);
+std::string buildName(AbilityBuild build);
+AbilityBuild withBridge(AbilityBuild build, int bridge);
 
 const char* categoryName(ModifierCategory category);
 const char* phaseName(ExecutionPhase phase);

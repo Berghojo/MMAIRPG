@@ -13,7 +13,7 @@ namespace game {
 enum class EvolutionKey : uint8_t { Up, Down, Left, Right, Next, Previous, Confirm, Apply, Undo, Reset };
 
 struct EvolutionNode {
-    int direction = 0, rank = 1;
+    int index = 0;
     bool operator==(const EvolutionNode&) const = default;
 };
 
@@ -44,8 +44,11 @@ public:
 
     void selectSlot(int slot);
     void focusOn(EvolutionNode node) { focus_ = node; }
+    AbilityBuild routeTo(EvolutionNode node, const EvolutionProgress& progress) const { return skillPoints().route(ability(), planned(progress), node.index); }
+    int routeCost(EvolutionNode node, const EvolutionProgress& progress) const { return skillPoints().cost(routeTo(node, progress)) - skillPoints().cost(planned(progress)); }
     /** Plans the node when it is the next rank, takes it back when it is planned, else says why not. */
     void toggle(EvolutionNode node, const EvolutionProgress& progress, int level);
+    bool affords(int index, const EvolutionProgress& progress, int level) const { return pointsLeft(progress, level) >= skillPoints().nodeCost(index); }
     /** Plans as much of `wanted` as the points allow. */
     void plan(AbilityBuild wanted, const EvolutionProgress& progress, int level);
     std::vector<EvolutionRequest> press(EvolutionKey key, const EvolutionProgress& progress, int level);
@@ -54,6 +57,8 @@ public:
     void undo() { plan_.reset(); }
 
 private:
+    void step(EvolutionKey key);
+    void planRoute(EvolutionNode node, const EvolutionProgress& progress, int level);
     bool open_ = false;
     ClassId cls_ = ClassId::Schuetze;
     int slot_ = 0;
@@ -74,7 +79,7 @@ struct EvolutionLayout {
     std::array<HeroBox, SKILL_SLOTS> tabs{};
     std::array<EvolutionButton, 3> buttons{};
     float centreX = 0, centreY = 0, coreSize = 0, nodeSize = 0;
-    std::array<std::array<HeroBox, EVOLUTION_RANKS>, EVOLUTION_DIRECTIONS> nodes{};
+    std::array<HeroBox, EVOLUTION_NODES> nodes{};
 
     std::optional<EvolutionNode> nodeAt(float x, float y) const;
     int tabAt(float x, float y) const;
@@ -83,6 +88,7 @@ struct EvolutionLayout {
 
 /** Angle in which a direction leaves the core, clockwise from straight up. */
 float evolutionBranchAngle(int direction);
+float evolutionSpokeAngle(int spoke);
 EvolutionLayout evolutionLayout(int width, int height, float unit);
 
 }  // namespace game

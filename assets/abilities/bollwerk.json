@@ -155,6 +155,90 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "piston_strike.bridge.1",
+          "name": "Dampframme",
+          "text": "Am Ende des Ansturms schiesst Dampf hervor: {trigger.damage} Schaden.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 10, "radius": 2.8, "knockback": 1}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "piston_strike.bridge.2",
+          "name": "Heisses Eisen",
+          "text": "Jeder Schlagtreffer haertet die Platte: {trigger.amount} Schild.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "hit", "effect": "shield", "amount": 5, "limit": 5}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "piston_strike.bridge.3",
+          "name": "Schulterwurf",
+          "text": "Der Ansturm traegt weiter und wirft Gegner zurueck.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "add", "stat": "knockback", "value": 0.8}, {"op": "multiply", "stat": "distance", "value": 1.15}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "piston_strike.crown",
+        "name": "Weltenkolben",
+        "text": "Ein Nachbeben folgt jedem Schlag: {trigger.damage} Schaden und Betaeubung.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "damage": 26, "radius": 4, "stun": 0.8}, {"op": "add", "stat": "damage", "value": 6}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Kolben-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
+        {"id": "pathWidth", "name": "Kolben-Schneise", "text": "+0,08 m Breite im Weg.", "add": {"pathWidth": 0.083}},
+        {"id": "knockback", "name": "Kolben-Prellkraft", "text": "+0,12 m Rueckstoss.", "add": {"knockback": 0.12}},
+        {"id": "meister0", "name": "Meisterschaft: Ansturm", "text": "+0,04 m Weg, +0,17 m Breite im Weg.", "add": {"distance": 0.036, "pathWidth": 0.17}},
+        {"id": "wagnis0", "name": "Vollhub", "text": "+0,07 m Weg, -1,68 Schaden.", "add": {"distance": 0.071, "damage": -1.68}},
+        {"id": "damage", "name": "Kolben-Wucht", "text": "+0,7 Schaden.", "add": {"damage": 0.7}},
+        {"id": "radius", "name": "Kolben-Umkreis", "text": "+0,08 m Wirkungsradius.", "add": {"radius": 0.082}},
+        {"id": "stun", "name": "Kolben-Taumel", "text": "+0,05 s Betaeubung.", "add": {"stun": 0.05}},
+        {"id": "grenze0", "name": "Grenzgang: Ansturm und Dampf", "text": "+0,04 m Weg, +1,4 Schaden.", "add": {"distance": 0.036, "damage": 1.4}},
+        {"id": "kniff1", "name": "Kolbenkniff: Dampf", "text": "+0,1 s Betaeubung, +0,7 Schaden.", "add": {"stun": 0.1, "damage": 0.7}},
+        {"id": "meister1", "name": "Meisterschaft: Dampf", "text": "+1,4 Schaden, +0,16 m Wirkungsradius.", "add": {"damage": 1.4, "radius": 0.16}},
+        {"id": "wagnis1", "name": "Lockere Manschette", "text": "+2,8 Schaden, -0,4 m Reichweite.", "add": {"damage": 2.8, "range": -0.4}},
+        {"id": "threat", "name": "Kolben-Herausforderung", "text": "+0,07 Bedrohung.", "add": {"threat": 0.071}},
+        {"id": "cooldown", "name": "Kolben-Taktfeder", "text": "-0,04 s Abklingzeit.", "add": {"cooldown": -0.037}},
+        {"id": "halfAngle", "name": "Kolben-Armschwung", "text": "+0,04 breiterer Bogen.", "add": {"halfAngle": 0.045}},
+        {"id": "grenze1", "name": "Grenzgang: Dampf und Panzerung", "text": "+1,4 Schaden, +0,14 Bedrohung.", "add": {"damage": 1.4, "threat": 0.14}},
+        {"id": "kniff2", "name": "Kolbenkniff: Panzerung", "text": "+0,09 breiterer Bogen, +0,07 Bedrohung.", "add": {"halfAngle": 0.09, "threat": 0.071}},
+        {"id": "meister2", "name": "Meisterschaft: Panzerung", "text": "+0,14 Bedrohung, -0,07 s Abklingzeit.", "add": {"threat": 0.14, "cooldown": -0.075}},
+        {"id": "wagnis2", "name": "Gusseiserne Faust", "text": "+0,29 Bedrohung, -1,68 Schaden.", "add": {"threat": 0.29, "damage": -1.68}},
+        {"id": "grenze2", "name": "Grenzgang: Panzerung und Ansturm", "text": "+0,14 Bedrohung, +0,04 m Weg.", "add": {"threat": 0.14, "distance": 0.036}},
+        {"id": "kniff0", "name": "Kolbenkniff: Ansturm", "text": "+0,24 m Rueckstoss, +0,02 m Weg.", "add": {"knockback": 0.24, "distance": 0.018}}
+      ],
+      "web": [
+        "distance * distance pathWidth * pathWidth knockback * meister0",
+        "pathWidth distance knockback pathWidth distance knockback pathWidth distance wagnis0",
+        "distance damage pathWidth radius * knockback stun distance grenze0",
+        "stun radius damage stun radius damage stun radius kniff1",
+        "damage * damage radius * radius stun * meister1",
+        "radius damage stun radius damage stun radius damage wagnis1",
+        "damage threat radius cooldown * stun halfAngle damage grenze1",
+        "halfAngle cooldown threat halfAngle cooldown threat halfAngle cooldown kniff2",
+        "threat * threat cooldown * cooldown halfAngle * meister2",
+        "cooldown threat halfAngle cooldown threat halfAngle cooldown threat wagnis2",
+        "threat distance cooldown pathWidth * halfAngle knockback threat grenze2",
+        "knockback pathWidth distance knockback pathWidth distance knockback pathWidth kniff0"
       ]
     },
     {
@@ -319,6 +403,90 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "iron_bastion.bridge.1",
+          "name": "Vorwaertsverteidigung",
+          "text": "Jede Ankunft stoesst zurueck: {trigger.damage} Schaden.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 8, "radius": 3, "knockback": 2}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "iron_bastion.bridge.2",
+          "name": "Eisenmauer",
+          "text": "Vergeltung und Wall verschmelzen: mehr Schild fuer alle.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "add", "stat": "shield", "value": 15}, {"op": "add", "stat": "allyGuard", "value": 0.05}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "iron_bastion.bridge.3",
+          "name": "Marschtritt",
+          "text": "Die Gruppe folgt: {trigger.amount%} % schneller fuer {trigger.seconds} s.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 3, "radius": 8}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "iron_bastion.crown",
+        "name": "Lebende Festung",
+        "text": "Ein Wachfeld bleibt {ground.life} s um dich und zieht Gegner an.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "vortex", "life": 4, "radius": 5, "tick": 0.5, "damage": 3, "pull": 0.8}}, {"op": "add", "stat": "guard", "value": 0.1}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Eisen-Sprungfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
+        {"id": "cooldown", "name": "Eisen-Schmierung", "text": "-0,3 s Abklingzeit.", "add": {"cooldown": -0.3}},
+        {"id": "allyRadius", "name": "Eisen-Rufweite", "text": "+0,14 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.14}},
+        {"id": "meister0", "name": "Meisterschaft: Vormarsch", "text": "+0,05 m Weg, -0,6 s Abklingzeit.", "add": {"distance": 0.048, "cooldown": -0.6}},
+        {"id": "wagnis0", "name": "Eingegrabener Schild", "text": "+0,1 m Weg, -0,48 Schaden.", "add": {"distance": 0.095, "damage": -0.48}},
+        {"id": "damage", "name": "Eisen-Schliff", "text": "+0,2 Schaden.", "add": {"damage": 0.2}},
+        {"id": "radius", "name": "Eisen-Weitung", "text": "+0,15 m Wirkungsradius.", "add": {"radius": 0.15}},
+        {"id": "knockback", "name": "Eisen-Rammstoss", "text": "+0,12 m Rueckstoss.", "add": {"knockback": 0.12}},
+        {"id": "grenze0", "name": "Grenzgang: Vormarsch und Vergeltung", "text": "+0,05 m Weg, +0,4 Schaden.", "add": {"distance": 0.048, "damage": 0.4}},
+        {"id": "kniff1", "name": "Eisenkniff: Vergeltung", "text": "+0,24 m Rueckstoss, +0,2 Schaden.", "add": {"knockback": 0.24, "damage": 0.2}},
+        {"id": "meister1", "name": "Meisterschaft: Vergeltung", "text": "+0,4 Schaden, +0,29 m Wirkungsradius.", "add": {"damage": 0.4, "radius": 0.29}},
+        {"id": "wagnis1", "name": "Nietenfresser", "text": "+0,8 Schaden, -0,48 m Reichweite.", "add": {"damage": 0.8, "range": -0.48}},
+        {"id": "shield", "name": "Eisen-Nietenblech", "text": "+1 Schild.", "add": {"shield": 1.0}},
+        {"id": "guard", "name": "Eisen-Standfestigkeit", "text": "+0,7 % Schutz.", "add": {"guard": 0.007}},
+        {"id": "guardTime", "name": "Eisen-Ausdauer", "text": "+0,3 s laengerer Schutz.", "add": {"guardTime": 0.3}},
+        {"id": "grenze1", "name": "Grenzgang: Vergeltung und Schildwall", "text": "+0,4 Schaden, +2 Schild.", "add": {"damage": 0.4, "shield": 2.0}},
+        {"id": "kniff2", "name": "Eisenkniff: Schildwall", "text": "+0,6 s laengerer Schutz, +1 Schild.", "add": {"guardTime": 0.6, "shield": 1.0}},
+        {"id": "meister2", "name": "Meisterschaft: Schildwall", "text": "+2 Schild, +1,3 % Schutz.", "add": {"shield": 2.0, "guard": 0.013}},
+        {"id": "wagnis2", "name": "Schweres Tor", "text": "+4 Schild, -0,48 Schaden.", "add": {"shield": 4.0, "damage": -0.48}},
+        {"id": "grenze2", "name": "Grenzgang: Schildwall und Vormarsch", "text": "+2 Schild, +0,05 m Weg.", "add": {"shield": 2.0, "distance": 0.048}},
+        {"id": "kniff0", "name": "Eisenkniff: Vormarsch", "text": "+0,28 m Radius fuer Verbuendete, +0,02 m Weg.", "add": {"allyRadius": 0.28, "distance": 0.024}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown allyRadius * meister0",
+        "cooldown distance allyRadius cooldown distance allyRadius cooldown distance wagnis0",
+        "distance damage cooldown radius * allyRadius knockback distance grenze0",
+        "knockback radius damage knockback radius damage knockback radius kniff1",
+        "damage * damage radius * radius knockback * meister1",
+        "radius damage knockback radius damage knockback radius damage wagnis1",
+        "damage shield radius guard * knockback guardTime damage grenze1",
+        "guardTime guard shield guardTime guard shield guardTime guard kniff2",
+        "shield * shield guard * guard guardTime * meister2",
+        "guard shield guardTime guard shield guardTime guard shield wagnis2",
+        "shield distance guard cooldown * guardTime allyRadius shield grenze2",
+        "allyRadius cooldown distance allyRadius cooldown distance allyRadius cooldown kniff0"
       ]
     },
     {
@@ -497,6 +665,90 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "steam_charge.bridge.1",
+          "name": "Feuerbremse",
+          "text": "Jede Ankunft setzt den Boden in Brand fuer {ground.life} s.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "zone", "zone": {"kind": "trail", "life": 3, "radius": 2.4, "tick": 0.5, "damage": 4}}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "steam_charge.bridge.2",
+          "name": "Kesselpanzer",
+          "text": "Der Kessel heizt den Rammbock: {trigger.amount} Schild beim Start.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 25, "seconds": 4}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "steam_charge.bridge.3",
+          "name": "Bulldozer",
+          "text": "Der Ansturm reicht weiter und wirft haerter.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "multiply", "stat": "distance", "value": 1.15}, {"op": "add", "stat": "knockback", "value": 1}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "steam_charge.crown",
+        "name": "Lokomotive",
+        "text": "Die volle Kraft des Dampfes: Eingangsschlag {trigger.damage} Schaden, Stun.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "damage": 22, "radius": 4, "stun": 1}, {"op": "add", "stat": "pathWidth", "value": 0.6}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Dampf-Sprungfeder", "text": "+0,07 m Weg.", "add": {"distance": 0.071}},
+        {"id": "cooldown", "name": "Dampf-Schmierung", "text": "-0,22 s Abklingzeit.", "add": {"cooldown": -0.22}},
+        {"id": "guardTime", "name": "Dampf-Ausdauer", "text": "+0,06 s laengerer Schutz.", "add": {"guardTime": 0.06}},
+        {"id": "meister0", "name": "Meisterschaft: Lenkung", "text": "+0,14 m Weg, -0,45 s Abklingzeit.", "add": {"distance": 0.14, "cooldown": -0.45}},
+        {"id": "wagnis0", "name": "Kesseldruck Rot", "text": "+0,29 m Weg, -1,36 Schaden.", "add": {"distance": 0.29, "damage": -1.36}},
+        {"id": "damage", "name": "Dampf-Schliff", "text": "+0,57 Schaden.", "add": {"damage": 0.57}},
+        {"id": "radius", "name": "Dampf-Weitung", "text": "+0,06 m Wirkungsradius.", "add": {"radius": 0.064}},
+        {"id": "dot_dotTime", "name": "Dampf-Wundbrand", "text": "+0,4 Blutung je s, +0,3 s laengere Blutung.", "add": {"dot": 0.4, "dotTime": 0.3}},
+        {"id": "grenze0", "name": "Grenzgang: Lenkung und Kessel", "text": "+0,14 m Weg, +1,13 Schaden.", "add": {"distance": 0.14, "damage": 1.13}},
+        {"id": "kniff1", "name": "Dampfkniff: Kessel", "text": "+0,8 Blutung je s, +0,6 s laengere Blutung, +0,57 Schaden.", "add": {"dot": 0.8, "dotTime": 0.6, "damage": 0.57}},
+        {"id": "meister1", "name": "Meisterschaft: Kessel", "text": "+1,13 Schaden, +0,13 m Wirkungsradius.", "add": {"damage": 1.13, "radius": 0.13}},
+        {"id": "wagnis1", "name": "Ohne Bremsen", "text": "+2,27 Schaden, -0,72 m Reichweite.", "add": {"damage": 2.27, "range": -0.72}},
+        {"id": "pathWidth", "name": "Dampf-Breitseite", "text": "+0,03 m Breite im Weg.", "add": {"pathWidth": 0.031}},
+        {"id": "knockback", "name": "Dampf-Rammstoss", "text": "+0,1 m Rueckstoss.", "add": {"knockback": 0.1}},
+        {"id": "stun", "name": "Dampf-Schaedelklang", "text": "+0,05 s Betaeubung.", "add": {"stun": 0.05}},
+        {"id": "grenze1", "name": "Grenzgang: Kessel und Rammbock", "text": "+1,13 Schaden, +0,06 m Breite im Weg.", "add": {"damage": 1.13, "pathWidth": 0.062}},
+        {"id": "kniff2", "name": "Dampfkniff: Rammbock", "text": "+0,1 s Betaeubung, +0,03 m Breite im Weg.", "add": {"stun": 0.1, "pathWidth": 0.031}},
+        {"id": "meister2", "name": "Meisterschaft: Rammbock", "text": "+0,06 m Breite im Weg, +0,2 m Rueckstoss.", "add": {"pathWidth": 0.062, "knockback": 0.2}},
+        {"id": "wagnis2", "name": "Eisenschaedel", "text": "+0,12 m Breite im Weg, -1,36 Schaden.", "add": {"pathWidth": 0.12, "damage": -1.36}},
+        {"id": "grenze2", "name": "Grenzgang: Rammbock und Lenkung", "text": "+0,06 m Breite im Weg, +0,14 m Weg.", "add": {"pathWidth": 0.062, "distance": 0.14}},
+        {"id": "kniff0", "name": "Dampfkniff: Lenkung", "text": "+0,12 s laengerer Schutz, +0,07 m Weg.", "add": {"guardTime": 0.12, "distance": 0.071}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown guardTime * meister0",
+        "cooldown distance guardTime cooldown distance guardTime cooldown distance wagnis0",
+        "distance damage cooldown radius * guardTime dot_dotTime distance grenze0",
+        "dot_dotTime radius damage dot_dotTime radius damage dot_dotTime radius kniff1",
+        "damage * damage radius * radius dot_dotTime * meister1",
+        "radius damage dot_dotTime radius damage dot_dotTime radius damage wagnis1",
+        "damage pathWidth radius knockback * dot_dotTime stun damage grenze1",
+        "stun knockback pathWidth stun knockback pathWidth stun knockback kniff2",
+        "pathWidth * pathWidth knockback * knockback stun * meister2",
+        "knockback pathWidth stun knockback pathWidth stun knockback pathWidth wagnis2",
+        "pathWidth distance knockback cooldown * stun guardTime pathWidth grenze2",
+        "guardTime cooldown distance guardTime cooldown distance guardTime cooldown kniff0"
       ]
     },
     {
@@ -648,6 +900,90 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "seismic_hammer.bridge.1",
+          "name": "Aufschlagkrater",
+          "text": "Jede Landung laesst {ground.life} s einen Krater zurueck.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "zone", "zone": {"kind": "trail", "life": 4, "radius": 3, "tick": 0.6, "damage": 4, "slow": 0.3}}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "seismic_hammer.bridge.2",
+          "name": "Grundbeben",
+          "text": "Das Fundament traegt die Welle: laengere Betaeubung.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "add", "stat": "stun", "value": 0.5}, {"op": "add", "stat": "radius", "value": 0.6}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "seismic_hammer.bridge.3",
+          "name": "Schwerer Fall",
+          "text": "Vor dem Sprung zieht Schwerkraft die Gegner heran.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 6, "amount": 2}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "seismic_hammer.crown",
+        "name": "Weltenende",
+        "text": "Der Hammer reisst die Erde auf: {trigger.count} Spalten zu {trigger.damage} Schaden.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 10, "damage": 9, "radius": 9}, {"op": "add", "stat": "damage", "value": 10}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Beben-Sprungfeder", "text": "+0,03 m Weg.", "add": {"distance": 0.03}},
+        {"id": "cooldown", "name": "Beben-Schwungrad", "text": "-0,38 s Abklingzeit.", "add": {"cooldown": -0.38}},
+        {"id": "threat", "name": "Beben-Herausforderung", "text": "+0,12 Bedrohung.", "add": {"threat": 0.12}},
+        {"id": "meister0", "name": "Meisterschaft: Sprung", "text": "+0,06 m Weg, -0,75 s Abklingzeit.", "add": {"distance": 0.06, "cooldown": -0.75}},
+        {"id": "wagnis0", "name": "Ein Schlag", "text": "+0,12 m Weg, -2,4 Schaden.", "add": {"distance": 0.12, "damage": -2.4}},
+        {"id": "damage", "name": "Beben-Biss", "text": "+1 Schaden.", "add": {"damage": 1.0}},
+        {"id": "radius", "name": "Beben-Ausladung", "text": "+0,12 m Wirkungsradius.", "add": {"radius": 0.12}},
+        {"id": "knockback", "name": "Beben-Rammstoss", "text": "+0,12 m Rueckstoss.", "add": {"knockback": 0.12}},
+        {"id": "grenze0", "name": "Grenzgang: Sprung und Beben", "text": "+0,06 m Weg, +2 Schaden.", "add": {"distance": 0.06, "damage": 2.0}},
+        {"id": "kniff1", "name": "Bebenkniff: Beben", "text": "+0,24 m Rueckstoss, +1 Schaden.", "add": {"knockback": 0.24, "damage": 1.0}},
+        {"id": "meister1", "name": "Meisterschaft: Beben", "text": "+2 Schaden, +0,23 m Wirkungsradius.", "add": {"damage": 2.0, "radius": 0.23}},
+        {"id": "wagnis1", "name": "Lange Ausholung", "text": "+4 Schaden, -0,56 m Reichweite.", "add": {"damage": 4.0, "range": -0.56}},
+        {"id": "stun", "name": "Beben-Schaedelklang", "text": "+0,02 s Betaeubung.", "add": {"stun": 0.024}},
+        {"id": "slow", "name": "Beben-Bleigewicht", "text": "+1,7 % Verlangsamung.", "add": {"slow": 0.017}},
+        {"id": "slowTime", "name": "Beben-Zaehfluss", "text": "+0,36 s laenger verlangsamt.", "add": {"slowTime": 0.36}},
+        {"id": "grenze1", "name": "Grenzgang: Beben und Fundament", "text": "+2 Schaden, +0,05 s Betaeubung.", "add": {"damage": 2.0, "stun": 0.048}},
+        {"id": "kniff2", "name": "Bebenkniff: Fundament", "text": "+0,72 s laenger verlangsamt, +0,02 s Betaeubung.", "add": {"slowTime": 0.72, "stun": 0.024}},
+        {"id": "meister2", "name": "Meisterschaft: Fundament", "text": "+0,05 s Betaeubung, +3,3 % Verlangsamung.", "add": {"stun": 0.048, "slow": 0.033}},
+        {"id": "wagnis2", "name": "Tiefer Stein", "text": "+0,1 s Betaeubung, -2,4 Schaden.", "add": {"stun": 0.095, "damage": -2.4}},
+        {"id": "grenze2", "name": "Grenzgang: Fundament und Sprung", "text": "+0,05 s Betaeubung, +0,06 m Weg.", "add": {"stun": 0.048, "distance": 0.06}},
+        {"id": "kniff0", "name": "Bebenkniff: Sprung", "text": "+0,24 Bedrohung, +0,03 m Weg.", "add": {"threat": 0.24, "distance": 0.03}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown threat * meister0",
+        "cooldown distance threat cooldown distance threat cooldown distance wagnis0",
+        "distance damage cooldown radius * threat knockback distance grenze0",
+        "knockback radius damage knockback radius damage knockback radius kniff1",
+        "damage * damage radius * radius knockback * meister1",
+        "radius damage knockback radius damage knockback radius damage wagnis1",
+        "damage stun radius slow * knockback slowTime damage grenze1",
+        "slowTime slow stun slowTime slow stun slowTime slow kniff2",
+        "stun * stun slow * slow slowTime * meister2",
+        "slow stun slowTime slow stun slowTime slow stun wagnis2",
+        "stun distance slow cooldown * slowTime threat stun grenze2",
+        "threat cooldown distance threat cooldown distance threat cooldown kniff0"
       ]
     },
     {
@@ -818,6 +1154,90 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "fortress_protocol.bridge.1",
+          "name": "Waffenmarsch",
+          "text": "Jede Ankunft feuert {trigger.count} Nieten zu {trigger.damage} Schaden.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "volley", "count": 6, "damage": 6, "radius": 9}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "fortress_protocol.bridge.2",
+          "name": "Bunker",
+          "text": "Geschuetze und Mauern verschmelzen: mehr Schild.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "add", "stat": "shield", "value": 20}, {"op": "add", "stat": "zone.life", "value": 2}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "fortress_protocol.bridge.3",
+          "name": "Vorruecken",
+          "text": "Die ganze Gruppe marschiert: {trigger.amount%} % mehr Schaden.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "effect", "effect": "empower", "amount": 0.15, "seconds": 8, "radius": 10}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "fortress_protocol.crown",
+        "name": "Unbezwingbar",
+        "text": "Die Festung heilt, schuetzt und bleibt laenger.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "heal": 30, "radius": 8}, {"op": "add", "stat": "guardTime", "value": 4}, {"op": "add", "stat": "zone.life", "value": 3}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Bollwerk-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
+        {"id": "allyRadius", "name": "Bollwerk-Rufweite", "text": "+0,2 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.2}},
+        {"id": "cooldown", "name": "Bollwerk-Schwungrad", "text": "-2,25 s Abklingzeit.", "add": {"cooldown": -2.25}},
+        {"id": "meister0", "name": "Meisterschaft: Marsch", "text": "+0,05 m Weg, +0,41 m Radius fuer Verbuendete.", "add": {"distance": 0.048, "allyRadius": 0.41}},
+        {"id": "wagnis0", "name": "Alles auf die Mauer", "text": "+0,1 m Weg, -0,96 Schaden.", "add": {"distance": 0.095, "damage": -0.96}},
+        {"id": "damage", "name": "Bollwerk-Biss", "text": "+0,4 Schaden.", "add": {"damage": 0.4}},
+        {"id": "radius", "name": "Bollwerk-Ausladung", "text": "+0,2 m Wirkungsradius.", "add": {"radius": 0.2}},
+        {"id": "zone_radius", "name": "Bollwerk-Bannweite", "text": "+0,24 m groessere Zone.", "add": {"zone.radius": 0.24}},
+        {"id": "grenze0", "name": "Grenzgang: Marsch und Geschuetze", "text": "+0,05 m Weg, +0,8 Schaden.", "add": {"distance": 0.048, "damage": 0.8}},
+        {"id": "kniff1", "name": "Bollwerkkniff: Geschuetze", "text": "+0,49 m groessere Zone, +0,4 Schaden.", "add": {"zone.radius": 0.49, "damage": 0.4}},
+        {"id": "meister1", "name": "Meisterschaft: Geschuetze", "text": "+0,8 Schaden, +0,41 m Wirkungsradius.", "add": {"damage": 0.8, "radius": 0.41}},
+        {"id": "wagnis1", "name": "Kanonenfutter", "text": "+1,6 Schaden, -0,64 m Reichweite.", "add": {"damage": 1.6, "range": -0.64}},
+        {"id": "shield", "name": "Bollwerk-Panzerhaut", "text": "+1,5 Schild.", "add": {"shield": 1.5}},
+        {"id": "guardTime", "name": "Bollwerk-Ausdauer", "text": "+0,5 s laengerer Schutz.", "add": {"guardTime": 0.5}},
+        {"id": "zone_life", "name": "Bollwerk-Bestand", "text": "+0,5 s laengere Dauer.", "add": {"zone.life": 0.5}},
+        {"id": "grenze1", "name": "Grenzgang: Geschuetze und Zitadelle", "text": "+0,8 Schaden, +3 Schild.", "add": {"damage": 0.8, "shield": 3.0}},
+        {"id": "kniff2", "name": "Bollwerkkniff: Zitadelle", "text": "+1 s laengere Dauer, +1,5 Schild.", "add": {"zone.life": 1.0, "shield": 1.5}},
+        {"id": "meister2", "name": "Meisterschaft: Zitadelle", "text": "+3 Schild, +1 s laengerer Schutz.", "add": {"shield": 3.0, "guardTime": 1.0}},
+        {"id": "wagnis2", "name": "Versiegelte Tore", "text": "+6 Schild, -0,96 Schaden.", "add": {"shield": 6.0, "damage": -0.96}},
+        {"id": "grenze2", "name": "Grenzgang: Zitadelle und Marsch", "text": "+3 Schild, +0,05 m Weg.", "add": {"shield": 3.0, "distance": 0.048}},
+        {"id": "kniff0", "name": "Bollwerkkniff: Marsch", "text": "-4,5 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -4.5, "distance": 0.024}}
+      ],
+      "web": [
+        "distance * distance allyRadius * allyRadius cooldown * meister0",
+        "allyRadius distance cooldown allyRadius distance cooldown allyRadius distance wagnis0",
+        "distance damage allyRadius radius * cooldown zone_radius distance grenze0",
+        "zone_radius radius damage zone_radius radius damage zone_radius radius kniff1",
+        "damage * damage radius * radius zone_radius * meister1",
+        "radius damage zone_radius radius damage zone_radius radius damage wagnis1",
+        "damage shield radius guardTime * zone_radius zone_life damage grenze1",
+        "zone_life guardTime shield zone_life guardTime shield zone_life guardTime kniff2",
+        "shield * shield guardTime * guardTime zone_life * meister2",
+        "guardTime shield zone_life guardTime shield zone_life guardTime shield wagnis2",
+        "shield distance guardTime allyRadius * zone_life cooldown shield grenze2",
+        "cooldown allyRadius distance cooldown allyRadius distance cooldown allyRadius kniff0"
       ]
     }
   ]

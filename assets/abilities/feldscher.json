@@ -149,6 +149,89 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "lantern_pulse.bridge.1",
+          "name": "Wanderfunken",
+          "text": "Jede Ankunft entzuendet Funken: {trigger.damage} Schaden.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 8, "radius": 3}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "lantern_pulse.bridge.2",
+          "name": "Trostfeuer",
+          "text": "Glut heilt: Verbuendete im Umkreis erhalten {trigger.heal} Heilung.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "heal": 10, "radius": 7}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "lantern_pulse.bridge.3",
+          "name": "Lichtfaehrte",
+          "text": "Der Puls zieht eine heilende Spur fuer {ground.life} s.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "travel", "effect": "zone", "every": 2, "zone": {"kind": "trail", "life": 3, "radius": 2.4, "tick": 0.6, "heal": 4}}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "lantern_pulse.crown",
+        "name": "Sonnenlaterne",
+        "text": "Die Laterne flammt: {trigger.heal} Heilung und {trigger.amount} Schild fuer alle.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "heal": 25, "radius": 10}, {"op": "trigger", "on": "finale", "effect": "shield", "amount": 15, "seconds": 4, "radius": 10}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Laternen-Siebenmeile", "text": "+0,01 m Weg.", "add": {"distance": 0.012}},
+        {"id": "cooldown", "name": "Laternen-Taktfeder", "text": "-0,05 s Abklingzeit.", "add": {"cooldown": -0.05}},
+        {"id": "allyRadius", "name": "Laternen-Rufweite", "text": "+0,16 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.16}},
+        {"id": "meister0", "name": "Meisterschaft: Wanderlicht", "text": "+0,02 m Weg, -0,1 s Abklingzeit.", "add": {"distance": 0.024, "cooldown": -0.1}},
+        {"id": "wagnis0", "name": "Lodernder Docht", "text": "+0,05 m Weg, -0,96 Schaden.", "add": {"distance": 0.048, "damage": -0.96}},
+        {"id": "damage", "name": "Laternen-Wucht", "text": "+0,4 Schaden.", "add": {"damage": 0.4}},
+        {"id": "radius", "name": "Laternen-Umkreis", "text": "+0,1 m Wirkungsradius.", "add": {"radius": 0.1}},
+        {"id": "slow", "name": "Laternen-Frostoel", "text": "+2 % Verlangsamung.", "add": {"slow": 0.02}},
+        {"id": "grenze0", "name": "Grenzgang: Wanderlicht und Glut", "text": "+0,02 m Weg, +0,8 Schaden.", "add": {"distance": 0.024, "damage": 0.8}},
+        {"id": "kniff1", "name": "Laternenkniff: Glut", "text": "+4 % Verlangsamung, +0,4 Schaden.", "add": {"slow": 0.04, "damage": 0.4}},
+        {"id": "meister1", "name": "Meisterschaft: Glut", "text": "+0,8 Schaden, +0,2 m Wirkungsradius.", "add": {"damage": 0.8, "radius": 0.2}},
+        {"id": "wagnis1", "name": "Dunkle Scheibe", "text": "+1,6 Schaden, -0,72 m Reichweite.", "add": {"damage": 1.6, "range": -0.72}},
+        {"id": "heal", "name": "Laternen-Lebenssaft", "text": "+0,73 Heilung.", "add": {"heal": 0.73}},
+        {"id": "slowTime", "name": "Laternen-Zaehfluss", "text": "+0,2 s laenger verlangsamt.", "add": {"slowTime": 0.2}},
+        {"id": "grenze1", "name": "Grenzgang: Glut und Fuersorge", "text": "+0,8 Schaden, +1,47 Heilung.", "add": {"damage": 0.8, "heal": 1.47}},
+        {"id": "kniff2", "name": "Laternenkniff: Fuersorge", "text": "+0,32 m Radius fuer Verbuendete, +0,73 Heilung.", "add": {"allyRadius": 0.32, "heal": 0.73}},
+        {"id": "meister2", "name": "Meisterschaft: Fuersorge", "text": "+1,47 Heilung, +0,4 s laenger verlangsamt.", "add": {"heal": 1.47, "slowTime": 0.4}},
+        {"id": "wagnis2", "name": "Sparflamme", "text": "+2,93 Heilung, -0,96 Schaden.", "add": {"heal": 2.93, "damage": -0.96}},
+        {"id": "grenze2", "name": "Grenzgang: Fuersorge und Wanderlicht", "text": "+1,47 Heilung, +0,02 m Weg.", "add": {"heal": 1.47, "distance": 0.024}},
+        {"id": "kniff0", "name": "Laternenkniff: Wanderlicht", "text": "+0,32 m Radius fuer Verbuendete, +0,01 m Weg.", "add": {"allyRadius": 0.32, "distance": 0.012}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown allyRadius * meister0",
+        "cooldown distance allyRadius cooldown distance allyRadius cooldown distance wagnis0",
+        "distance damage cooldown radius * allyRadius slow distance grenze0",
+        "slow radius damage slow radius damage slow radius kniff1",
+        "damage * damage radius * radius slow * meister1",
+        "radius damage slow radius damage slow radius damage wagnis1",
+        "damage heal radius slowTime * slow allyRadius damage grenze1",
+        "allyRadius slowTime heal allyRadius slowTime heal allyRadius slowTime kniff2",
+        "heal * heal slowTime * slowTime allyRadius * meister2",
+        "slowTime heal allyRadius slowTime heal allyRadius slowTime heal wagnis2",
+        "heal distance slowTime cooldown * allyRadius allyRadius heal grenze2",
+        "allyRadius cooldown distance allyRadius cooldown distance allyRadius cooldown kniff0"
       ]
     },
     {
@@ -298,6 +381,87 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "aether_infusion.bridge.1",
+          "name": "Staerkende Ankunft",
+          "text": "Jede Ankunft heilt {trigger.heal} im Umkreis.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "mend", "heal": 10, "radius": 6}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "aether_infusion.bridge.2",
+          "name": "Ueberlauf",
+          "text": "Ueberschuss staut sich: mehr Heilung und laengere Erholung.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "add", "stat": "heal", "value": 12}, {"op": "add", "stat": "regenTime", "value": 2}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "aether_infusion.bridge.3",
+          "name": "Rascher Kreis",
+          "text": "Die Abklingzeit sinkt und du wirst schneller.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "add", "stat": "cooldown", "value": -1.5}, {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.2, "seconds": 3}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "aether_infusion.crown",
+        "name": "Lebensquell",
+        "text": "Aus dem Aether steigt {ground.life} s eine Quelle.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "field", "life": 5, "radius": 5, "tick": 0.6, "heal": 8}}, {"op": "add", "stat": "heal", "value": 10}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Infusions-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
+        {"id": "cooldown", "name": "Infusions-Schmierung", "text": "-0,11 s Abklingzeit.", "add": {"cooldown": -0.11}},
+        {"id": "range", "name": "Infusions-Langlauf", "text": "+0,38 m Reichweite.", "add": {"range": 0.38}},
+        {"id": "meister0", "name": "Meisterschaft: Schrittfolge", "text": "+0,04 m Weg, -0,22 s Abklingzeit.", "add": {"distance": 0.036, "cooldown": -0.22}},
+        {"id": "wagnis0", "name": "Ueberdosis", "text": "+0,07 m Weg, -4 Heilung.", "add": {"distance": 0.071, "heal": -4.0}},
+        {"id": "heal", "name": "Infusions-Lebenssaft", "text": "+0,88 Heilung.", "add": {"heal": 0.88}},
+        {"id": "regen", "name": "Infusions-Nachquellen", "text": "+0,35 Erholung je s.", "add": {"regen": 0.35}},
+        {"id": "grenze0", "name": "Grenzgang: Schrittfolge und Ueberladung", "text": "+0,04 m Weg, +1,75 Heilung.", "add": {"distance": 0.036, "heal": 1.75}},
+        {"id": "kniff1", "name": "Infusionskniff: Ueberladung", "text": "+0,77 m Reichweite, +0,88 Heilung.", "add": {"range": 0.77, "heal": 0.88}},
+        {"id": "meister1", "name": "Meisterschaft: Ueberladung", "text": "+1,75 Heilung, +0,7 Erholung je s.", "add": {"heal": 1.75, "regen": 0.7}},
+        {"id": "wagnis1", "name": "Kurze Kanuele", "text": "+3,5 Heilung, -0,12 m Weg.", "add": {"heal": 3.5, "distance": -0.12}},
+        {"id": "regenTime", "name": "Infusions-Langmut", "text": "+0,21 s laengere Erholung.", "add": {"regenTime": 0.21}},
+        {"id": "grenze1", "name": "Grenzgang: Ueberladung und Kreislauf", "text": "+1,75 Heilung, +0,43 s laengere Erholung.", "add": {"heal": 1.75, "regenTime": 0.43}},
+        {"id": "kniff2", "name": "Infusionskniff: Kreislauf", "text": "-0,22 s Abklingzeit, +0,88 Heilung.", "add": {"cooldown": -0.22, "heal": 0.88}},
+        {"id": "meister2", "name": "Meisterschaft: Kreislauf", "text": "+1,75 Heilung, +0,43 s laengere Erholung.", "add": {"heal": 1.75, "regenTime": 0.43}},
+        {"id": "wagnis2", "name": "Langsamer Tropf", "text": "+3,5 Heilung, -1,76 m Reichweite.", "add": {"heal": 3.5, "range": -1.76}},
+        {"id": "grenze2", "name": "Grenzgang: Kreislauf und Schrittfolge", "text": "+1,75 Heilung, +0,04 m Weg.", "add": {"heal": 1.75, "distance": 0.036}},
+        {"id": "kniff0", "name": "Infusionskniff: Schrittfolge", "text": "+0,77 m Reichweite, +0,02 m Weg.", "add": {"range": 0.77, "distance": 0.018}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown range * meister0",
+        "cooldown distance range cooldown distance range cooldown distance wagnis0",
+        "distance heal cooldown regen * range range distance grenze0",
+        "range regen heal range regen heal range regen kniff1",
+        "heal * heal regen * regen range * meister1",
+        "regen heal range regen heal range regen heal wagnis1",
+        "heal heal regen regenTime * range cooldown heal grenze1",
+        "cooldown regenTime heal cooldown regenTime heal cooldown regenTime kniff2",
+        "heal * heal regenTime * regenTime cooldown * meister2",
+        "regenTime heal cooldown regenTime heal cooldown regenTime heal wagnis2",
+        "heal distance regenTime cooldown * cooldown range heal grenze2",
+        "range cooldown distance range cooldown distance range cooldown kniff0"
       ]
     },
     {
@@ -448,6 +612,89 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "restoration_beacon.bridge.1",
+          "name": "Feldposten",
+          "text": "Beim Aufstellen {trigger.amount%} % Schutz fuer die Gruppe.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "effect", "effect": "guard", "amount": 0.2, "seconds": 4, "radius": 8}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "restoration_beacon.bridge.2",
+          "name": "Heiliges Leuchten",
+          "text": "Segen und Bann: staerkere Heilung der Bake.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "add", "stat": "zone.heal", "value": 4}, {"op": "add", "stat": "zone.radius", "value": 1}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "restoration_beacon.bridge.3",
+          "name": "Zuflucht",
+          "text": "Am Aufstellort gibt die Bake {trigger.amount} Schild.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "effect", "effect": "shield", "amount": 18, "seconds": 5, "radius": 8}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "restoration_beacon.crown",
+        "name": "Leuchtturm",
+        "text": "Die Bake strahlt laenger und lockt ein Relais an.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "add", "stat": "zone.life", "value": 5}, {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "relay", "life": 10, "radius": 9, "tick": 0.8, "damage": 6, "ahead": 3}}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Baken-Sprungfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
+        {"id": "cooldown", "name": "Baken-Schmierung", "text": "-0,5 s Abklingzeit.", "add": {"cooldown": -0.5}},
+        {"id": "range", "name": "Baken-Fernsicht", "text": "+0,49 m Reichweite.", "add": {"range": 0.49}},
+        {"id": "meister0", "name": "Meisterschaft: Weg", "text": "+0,05 m Weg, -1 s Abklingzeit.", "add": {"distance": 0.048, "cooldown": -1.0}},
+        {"id": "wagnis0", "name": "Grelles Feuer", "text": "+0,1 m Weg, -0,96 Heilung.", "add": {"distance": 0.095, "heal": -0.96}},
+        {"id": "zone_radius", "name": "Baken-Bannweite", "text": "+0,12 m groessere Zone.", "add": {"zone.radius": 0.12}},
+        {"id": "zone_life", "name": "Baken-Uhrwerkherz", "text": "+0,42 s laengere Dauer.", "add": {"zone.life": 0.42}},
+        {"id": "allyRadius", "name": "Baken-Rufweite", "text": "+0,12 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.12}},
+        {"id": "grenze0", "name": "Grenzgang: Weg und Bannlicht", "text": "+0,05 m Weg, +0,23 m groessere Zone.", "add": {"distance": 0.048, "zone.radius": 0.23}},
+        {"id": "kniff1", "name": "Bakenkniff: Bannlicht", "text": "+0,24 m Radius fuer Verbuendete, +0,12 m groessere Zone.", "add": {"allyRadius": 0.24, "zone.radius": 0.12}},
+        {"id": "meister1", "name": "Meisterschaft: Bannlicht", "text": "+0,23 m groessere Zone, +0,83 s laengere Dauer.", "add": {"zone.radius": 0.23, "zone.life": 0.83}},
+        {"id": "wagnis1", "name": "Kleine Flamme", "text": "+0,47 m groessere Zone, -1,12 m Reichweite.", "add": {"zone.radius": 0.47, "range": -1.12}},
+        {"id": "zone_heal", "name": "Baken-Tauregen", "text": "+0,26 Heilung der Zone.", "add": {"zone.heal": 0.26}},
+        {"id": "heal", "name": "Baken-Balsam", "text": "+0,7 Heilung.", "add": {"heal": 0.7}},
+        {"id": "grenze1", "name": "Grenzgang: Bannlicht und Segen", "text": "+0,23 m groessere Zone, +0,51 Heilung der Zone.", "add": {"zone.radius": 0.23, "zone.heal": 0.51}},
+        {"id": "kniff2", "name": "Bakenkniff: Segen", "text": "+0,24 m Radius fuer Verbuendete, +0,26 Heilung der Zone.", "add": {"allyRadius": 0.24, "zone.heal": 0.26}},
+        {"id": "meister2", "name": "Meisterschaft: Segen", "text": "+0,51 Heilung der Zone, +1,4 Heilung.", "add": {"zone.heal": 0.51, "heal": 1.4}},
+        {"id": "wagnis2", "name": "Schwerer Sockel", "text": "+1,03 Heilung der Zone, -1,12 m Reichweite.", "add": {"zone.heal": 1.03, "range": -1.12}},
+        {"id": "grenze2", "name": "Grenzgang: Segen und Weg", "text": "+0,51 Heilung der Zone, +0,05 m Weg.", "add": {"zone.heal": 0.51, "distance": 0.048}},
+        {"id": "kniff0", "name": "Bakenkniff: Weg", "text": "+0,98 m Reichweite, +0,02 m Weg.", "add": {"range": 0.98, "distance": 0.024}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown range * meister0",
+        "cooldown distance range cooldown distance range cooldown distance wagnis0",
+        "distance zone_radius cooldown zone_life * range allyRadius distance grenze0",
+        "allyRadius zone_life zone_radius allyRadius zone_life zone_radius allyRadius zone_life kniff1",
+        "zone_radius * zone_radius zone_life * zone_life allyRadius * meister1",
+        "zone_life zone_radius allyRadius zone_life zone_radius allyRadius zone_life zone_radius wagnis1",
+        "zone_radius zone_heal zone_life heal * allyRadius allyRadius zone_radius grenze1",
+        "allyRadius heal zone_heal allyRadius heal zone_heal allyRadius heal kniff2",
+        "zone_heal * zone_heal heal * heal allyRadius * meister2",
+        "heal zone_heal allyRadius heal zone_heal allyRadius heal zone_heal wagnis2",
+        "zone_heal distance heal cooldown * allyRadius range zone_heal grenze2",
+        "range cooldown distance range cooldown distance range cooldown kniff0"
       ]
     },
     {
@@ -619,6 +866,90 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "emergency_ward.bridge.1",
+          "name": "Gegenstoss",
+          "text": "Jede Ankunft schleudert zurueck: {trigger.damage} Schaden.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 8, "radius": 3, "knockback": 3}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "emergency_ward.bridge.2",
+          "name": "Dornenschild",
+          "text": "Rueckschlag und Obhut: mehr Schild.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "add", "stat": "shield", "value": 15}, {"op": "add", "stat": "damage", "value": 4}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "emergency_ward.bridge.3",
+          "name": "Lichtfluegel",
+          "text": "Retten macht leicht: {trigger.amount%} % schneller fuer {trigger.seconds} s.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.3, "seconds": 3, "radius": 8}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "emergency_ward.crown",
+        "name": "Unantastbar",
+        "text": "Die Barriere heilt und haelt laenger.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "heal": 30, "radius": 7}, {"op": "add", "stat": "zone.life", "value": 3}, {"op": "add", "stat": "guardTime", "value": 2}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Barrieren-Sprungfeder", "text": "+0,03 m Weg.", "add": {"distance": 0.03}},
+        {"id": "cooldown", "name": "Barrieren-Schwungrad", "text": "-0,38 s Abklingzeit.", "add": {"cooldown": -0.38}},
+        {"id": "evadeTo", "name": "Barrieren-Nebelhaut", "text": "+0,01 s laenger unberuehrbar.", "add": {"evadeTo": 0.012}},
+        {"id": "meister0", "name": "Meisterschaft: Ausweichen", "text": "+0,06 m Weg, -0,75 s Abklingzeit.", "add": {"distance": 0.06, "cooldown": -0.75}},
+        {"id": "wagnis0", "name": "Splitterkuppel", "text": "+0,12 m Weg, -0,32 Schaden.", "add": {"distance": 0.12, "damage": -0.32}},
+        {"id": "damage", "name": "Barrieren-Biss", "text": "+0,13 Schaden.", "add": {"damage": 0.13}},
+        {"id": "knockback", "name": "Barrieren-Rammstoss", "text": "+0,1 m Rueckstoss.", "add": {"knockback": 0.1}},
+        {"id": "radius", "name": "Barrieren-Ausladung", "text": "+0,17 m Wirkungsradius.", "add": {"radius": 0.17}},
+        {"id": "grenze0", "name": "Grenzgang: Ausweichen und Rueckschlag", "text": "+0,06 m Weg, +0,27 Schaden.", "add": {"distance": 0.06, "damage": 0.27}},
+        {"id": "kniff1", "name": "Barrierenkniff: Rueckschlag", "text": "+0,35 m Wirkungsradius, +0,13 Schaden.", "add": {"radius": 0.35, "damage": 0.13}},
+        {"id": "meister1", "name": "Meisterschaft: Rueckschlag", "text": "+0,27 Schaden, +0,2 m Rueckstoss.", "add": {"damage": 0.27, "knockback": 0.2}},
+        {"id": "wagnis1", "name": "Duenne Wand", "text": "+0,53 Schaden, -0,8 m Reichweite.", "add": {"damage": 0.53, "range": -0.8}},
+        {"id": "shield", "name": "Barrieren-Nietenblech", "text": "+1,5 Schild.", "add": {"shield": 1.5}},
+        {"id": "zone_life", "name": "Barrieren-Uhrwerkherz", "text": "+0,21 s laengere Dauer.", "add": {"zone.life": 0.21}},
+        {"id": "allyRadius", "name": "Barrieren-Rufweite", "text": "+0,17 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.17}},
+        {"id": "grenze1", "name": "Grenzgang: Rueckschlag und Obhut", "text": "+0,27 Schaden, +3 Schild.", "add": {"damage": 0.27, "shield": 3.0}},
+        {"id": "kniff2", "name": "Barrierenkniff: Obhut", "text": "+0,35 m Radius fuer Verbuendete, +1,5 Schild.", "add": {"allyRadius": 0.35, "shield": 1.5}},
+        {"id": "meister2", "name": "Meisterschaft: Obhut", "text": "+3 Schild, +0,42 s laengere Dauer.", "add": {"shield": 3.0, "zone.life": 0.42}},
+        {"id": "wagnis2", "name": "Letzte Reserve", "text": "+6 Schild, -0,32 Schaden.", "add": {"shield": 6.0, "damage": -0.32}},
+        {"id": "grenze2", "name": "Grenzgang: Obhut und Ausweichen", "text": "+3 Schild, +0,06 m Weg.", "add": {"shield": 3.0, "distance": 0.06}},
+        {"id": "kniff0", "name": "Barrierenkniff: Ausweichen", "text": "+0,02 s laenger unberuehrbar, +0,03 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.03}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown evadeTo * meister0",
+        "cooldown distance evadeTo cooldown distance evadeTo cooldown distance wagnis0",
+        "distance damage cooldown knockback * evadeTo radius distance grenze0",
+        "radius knockback damage radius knockback damage radius knockback kniff1",
+        "damage * damage knockback * knockback radius * meister1",
+        "knockback damage radius knockback damage radius knockback damage wagnis1",
+        "damage shield knockback zone_life * radius allyRadius damage grenze1",
+        "allyRadius zone_life shield allyRadius zone_life shield allyRadius zone_life kniff2",
+        "shield * shield zone_life * zone_life allyRadius * meister2",
+        "zone_life shield allyRadius zone_life shield allyRadius zone_life shield wagnis2",
+        "shield distance zone_life cooldown * allyRadius evadeTo shield grenze2",
+        "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0"
       ]
     },
     {
@@ -771,6 +1102,89 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "lifeline_protocol.bridge.1",
+          "name": "Richtender Gang",
+          "text": "Jede Ankunft bricht das Urteil: {trigger.damage} Schaden.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 14, "radius": 4}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "lifeline_protocol.bridge.2",
+          "name": "Gnade und Gericht",
+          "text": "Die Linie heilt staerker und schuetzt laenger.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "add", "stat": "heal", "value": 6}, {"op": "add", "stat": "guardTime", "value": 1.5}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "lifeline_protocol.bridge.3",
+          "name": "Geleitschutz",
+          "text": "Die Gruppe geht geschuetzt mit: {trigger.amount} Schild.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 25, "seconds": 5, "radius": 12}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "lifeline_protocol.crown",
+        "name": "Ewige Wache",
+        "text": "Der Kreis bleibt laenger und holt Gefallene staerker zurueck.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "add", "stat": "revive", "value": 0.2}, {"op": "add", "stat": "zone.life", "value": 4}, {"op": "trigger", "on": "finale", "effect": "mend", "heal": 40, "radius": 12}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Lebens-Siebenmeile", "text": "+0,05 m Weg.", "add": {"distance": 0.048}},
+        {"id": "cooldown", "name": "Lebens-Schwungrad", "text": "-2,25 s Abklingzeit.", "add": {"cooldown": -2.25}},
+        {"id": "allyRadius", "name": "Lebens-Rufweite", "text": "+0,21 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.21}},
+        {"id": "meister0", "name": "Meisterschaft: Gang", "text": "+0,1 m Weg, -4,5 s Abklingzeit.", "add": {"distance": 0.095, "cooldown": -4.5}},
+        {"id": "wagnis0", "name": "Alles fuer die Gruppe", "text": "+0,19 m Weg, -0,96 m Reichweite.", "add": {"distance": 0.19, "range": -0.96}},
+        {"id": "guardTime", "name": "Lebens-Ausdauer", "text": "+0,06 s laengerer Schutz.", "add": {"guardTime": 0.057}},
+        {"id": "zone_radius", "name": "Lebens-Bannweite", "text": "+0,23 m groessere Zone.", "add": {"zone.radius": 0.23}},
+        {"id": "grenze0", "name": "Grenzgang: Gang und Urteil", "text": "+0,1 m Weg, +0,11 s laengerer Schutz.", "add": {"distance": 0.095, "guardTime": 0.11}},
+        {"id": "kniff1", "name": "Lebenskniff: Urteil", "text": "+0,42 m Radius fuer Verbuendete, +0,06 s laengerer Schutz.", "add": {"allyRadius": 0.42, "guardTime": 0.057}},
+        {"id": "meister1", "name": "Meisterschaft: Urteil", "text": "+0,11 s laengerer Schutz, +0,47 m groessere Zone.", "add": {"guardTime": 0.11, "zone.radius": 0.47}},
+        {"id": "wagnis1", "name": "Strenger Spruch", "text": "+0,23 s laengerer Schutz, -0,96 m Reichweite.", "add": {"guardTime": 0.23, "range": -0.96}},
+        {"id": "heal", "name": "Lebens-Lebenssaft", "text": "+0,67 Heilung.", "add": {"heal": 0.67}},
+        {"id": "zone_heal", "name": "Lebens-Tauregen", "text": "+0,4 Heilung der Zone.", "add": {"zone.heal": 0.4}},
+        {"id": "zone_life", "name": "Lebens-Bestand", "text": "+0,25 s laengere Dauer.", "add": {"zone.life": 0.25}},
+        {"id": "grenze1", "name": "Grenzgang: Urteil und Bund", "text": "+0,11 s laengerer Schutz, +1,33 Heilung.", "add": {"guardTime": 0.11, "heal": 1.33}},
+        {"id": "kniff2", "name": "Lebenskniff: Bund", "text": "+0,5 s laengere Dauer, +0,67 Heilung.", "add": {"zone.life": 0.5, "heal": 0.67}},
+        {"id": "meister2", "name": "Meisterschaft: Bund", "text": "+1,33 Heilung, +0,8 Heilung der Zone.", "add": {"heal": 1.33, "zone.heal": 0.8}},
+        {"id": "wagnis2", "name": "Schmaler Pfad", "text": "+2,67 Heilung, -0,96 m Reichweite.", "add": {"heal": 2.67, "range": -0.96}},
+        {"id": "grenze2", "name": "Grenzgang: Bund und Gang", "text": "+1,33 Heilung, +0,1 m Weg.", "add": {"heal": 1.33, "distance": 0.095}},
+        {"id": "kniff0", "name": "Lebenskniff: Gang", "text": "+0,42 m Radius fuer Verbuendete, +0,05 m Weg.", "add": {"allyRadius": 0.42, "distance": 0.048}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown allyRadius * meister0",
+        "cooldown distance allyRadius cooldown distance allyRadius cooldown distance wagnis0",
+        "distance guardTime cooldown zone_radius * allyRadius allyRadius distance grenze0",
+        "allyRadius zone_radius guardTime allyRadius zone_radius guardTime allyRadius zone_radius kniff1",
+        "guardTime * guardTime zone_radius * zone_radius allyRadius * meister1",
+        "zone_radius guardTime allyRadius zone_radius guardTime allyRadius zone_radius guardTime wagnis1",
+        "guardTime heal zone_radius zone_heal * allyRadius zone_life guardTime grenze1",
+        "zone_life zone_heal heal zone_life zone_heal heal zone_life zone_heal kniff2",
+        "heal * heal zone_heal * zone_heal zone_life * meister2",
+        "zone_heal heal zone_life zone_heal heal zone_life zone_heal heal wagnis2",
+        "heal distance zone_heal cooldown * zone_life allyRadius heal grenze2",
+        "allyRadius cooldown distance allyRadius cooldown distance allyRadius cooldown kniff0"
       ]
     }
   ]

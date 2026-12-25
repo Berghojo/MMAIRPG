@@ -108,7 +108,7 @@ void usage() {
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
         "  --ui <menu|steuerung|klassen|gruppe|held|farben|entwicklung[,<1-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
-        "  --entwicklung <a>/<b>/<c>  Raenge je Richtung (0-3) fuer --faehigkeit, --bildfolge und --ui entwicklung\n"
+        "  --entwicklung <a>/<b>/<c>[+123K]  Raenge je Richtung (0-3), Bruecken 1-3, K = Krone; fuer --faehigkeit, --bildfolge, --ui entwicklung\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 400, 0 = keine)\n"
         "  --showcase <all|klassen|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
@@ -286,10 +286,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--bildfolge") a.game.abilityStoryboard = true;
         else if (k == "--faehigkeiten-debug") a.game.abilityDebug = true;
         else if (k == "--entwicklung") {
-            int ranks[game::EVOLUTION_DIRECTIONS] = {0, 0, 0};
-            std::sscanf(val().c_str(), "%d/%d/%d", &ranks[0], &ranks[1], &ranks[2]);
-            for (int& rank : ranks) rank = std::clamp(rank, 0, game::EVOLUTION_RANKS);
-            a.game.evolution = game::buildOf(ranks[0], ranks[1], ranks[2]);
+            if (!game::parseBuild(val(), a.game.evolution)) std::fprintf(stderr, "--entwicklung erwartet a/b/c[+123K]\n");
         }
         else if (k == "--faehigkeit") {
             int key = 0;

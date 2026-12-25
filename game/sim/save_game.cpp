@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iterator>
 #include <sstream>
+#include <utility>
 #include <system_error>
 
 #include "game/content/json_reader.hpp"
@@ -83,8 +84,10 @@ std::string writeSave(const SaveGame& save) {
             << ", \"count\": " << quest.second.count << "}";
     });
     writeList(out, "abilities", save.abilities, [&](const auto& ability) {
-        out << "{\"id\": " << quoted(ability.first) << ", \"ranks\": [";
-        for (size_t d = 0; d < ability.second.size(); ++d) out << (d ? ", " : "") << ability.second[d];
+        out << "{\"id\": " << quoted(ability.first) << ", \"nodes\": [";
+        const char* separator = "";
+        for (int n = 0; n < EVOLUTION_NODES; ++n)
+            if (ability.second.has(n)) out << std::exchange(separator, ", ") << n;
         out << "]}";
     });
     writeList(out, "outfit", save.outfit, [&](const SavedPiece& piece) {
@@ -95,6 +98,31 @@ std::string writeSave(const SaveGame& save) {
     out << "\n}\n";
     return out.str();
 }
+
+namespace {
+AbilityBuild readNodes(const JsonReader& entry) {
+    AbilityBuild build;
+    if (const mm::JsonVal* nodes = entry.json().get("nodes")) {
+        for (const mm::JsonVal& value : nodes->arr) {
+            const int node = value.asInt(-1);
+            if (node < 0 || node >= EVOLUTION_NODES) entry.complain("'nodes' nennt einen Knoten, den es nicht gibt");
+            else build = build.withNode(node);
+        }
+        return build;
+    }
+    const mm::JsonVal* stored = entry.json().get("ranks");
+    if (!stored || stored->arr.size() != size_t(EVOLUTION_DIRECTIONS)) {
+        entry.complain("'nodes' oder 'ranks' fehlt");
+        return build;
+    }
+    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) {
+        const int rank = stored->arr[size_t(d)].asInt(-1);
+        if (rank < 0 || rank > EVOLUTION_RANKS) entry.complain("'ranks' muss zwischen 0 und 3 liegen");
+        else build = build.with(d, rank);
+    }
+    return build;
+}
+}  // namespace
 
 bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& problems) {
     mm::JsonVal root;
@@ -129,15 +157,7 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
         entry.whole("count", quest.count, 0, MAX_COUNT);
         save.quests[entry.text("id", true)] = quest;
     }
-    for (const JsonReader& entry : r.list("abilities")) {
-        std::array<int, EVOLUTION_DIRECTIONS> ranks{};
-        const mm::JsonVal* stored = entry.json().get("ranks");
-        if (!stored || stored->arr.size() != ranks.size()) entry.complain("'ranks' braucht drei Zahlen");
-        else
-            for (size_t d = 0; d < ranks.size(); ++d) ranks[d] = stored->arr[d].asInt(-1);
-        if (std::any_of(ranks.begin(), ranks.end(), [](int rank) { return rank < 0 || rank > EVOLUTION_RANKS; })) entry.complain("'ranks' muss zwischen 0 und 3 liegen");
-        save.abilities[entry.text("id", true)] = ranks;
-    }
+    for (const JsonReader& entry : r.list("abilities")) save.abilities[entry.text("id", true)] = readNodes(entry);
     for (const JsonReader& piece : r.list("outfit")) save.outfit.push_back(readPiece(piece));
     if (problems.size() != before) return false;
     out = std::move(save);

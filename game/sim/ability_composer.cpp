@@ -4,6 +4,9 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <mutex>
+#include <shared_mutex>
+#include <unordered_map>
 #include <stdexcept>
 #include <tuple>
 
@@ -81,12 +84,12 @@ float lastMoment(const SkillDef& def) {
 }
 
 std::string statName(int stat) { return abilityStats()[size_t(stat)].name; }
-}  // namespace
+}
 
 std::vector<const EvolutionRank*> AbilityComposer::activeRanks(const AbilityDefinition& definition, AbilityBuild build) {
     std::vector<const EvolutionRank*> active;
-    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d)
-        for (int r = 0; r < build.rank(d); ++r) active.push_back(&definition.directions[size_t(d)].ranks[size_t(r)]);
+    for (int n = 0; n < EVOLUTION_NODES; ++n)
+        if (build.has(n)) active.push_back(&definition.node(n));
     return active;
 }
 
@@ -242,46 +245,73 @@ void AbilityComposer::settleTimeline(SkillDef& def) const {
     for (float* share : {&def.slow, &def.guard, &def.allyGuard, &def.zone.slow, &def.zone.guard}) *share = std::clamp(*share, 0.0f, STRONGEST_SHARE);
 }
 
+void AbilityComposer::crownWithMastery(SkillDef& def) const {
+    constexpr float REACH_PER_TIER = 0.15f, SHAKE_PER_TIER = 0.06f, CROUCH_AT_TOP = 0.08f;
+    const int tier = masteryTier(def.build);
+    if (tier == 0) return;
+    def.accent.reach = std::min(1.0f, def.accent.reach + REACH_PER_TIER * float(tier));
+    if (tier == MASTERY_TIERS) def.accent.spins += 1, def.accent.crouch += CROUCH_AT_TOP;
+    for (int i = 0; i < def.markerCount; ++i)
+        if (repeatable(def.markers[size_t(i)].cue)) def.markers[size_t(i)].shake += SHAKE_PER_TIER * float(tier);
+}
+
 void AbilityComposer::present(ComposedAbility& out) const {
     EvolutionLook& look = out.def.evolution;
     Vec3 sum{};
     float weight = 0;
     for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) look.colour[size_t(d)] = definition_.directions[size_t(d)].colour;
+    for (int node = 0; node < EVOLUTION_NODES; ++node) {
+        if (!out.def.build.has(node) || !isMajorNode(node)) continue;
+        if (isRankNode(node)) look.rank[size_t(directionOfNode(node))]++;
+        sum = sum + definition_.nodeColour(node);
+        weight += 1;
+    }
     for (const ModifierTrace& t : out.trace) {
         const AbilityModifier& m = *t.modifier;
-        look.rank[size_t(m.direction)]++;
         look.gears += m.gears, look.arcs += m.arcs, look.embers += m.embers, look.ghosts += m.ghosts;
         look.size += m.size;
-        sum = sum + look.colour[size_t(m.direction)];
-        weight += 1;
         AnimationAccent& a = out.def.accent;
         a.spins += m.accent.spins, a.lean += m.accent.lean, a.crouch += m.accent.crouch, a.twist += m.accent.twist, a.reach += m.accent.reach;
     }
-    look.blend = sum * (1.0f / weight);
-    look.strength = weight / float(EVOLUTION_DIRECTIONS * EVOLUTION_RANKS);
+    crownWithMastery(out.def);
+    look.blend = sum * (1.0f / std::max(weight, 1.0f));
+    constexpr float NODES_FOR_FULL_TINT = 30;
+    look.strength = std::min(1.0f, float(out.def.build.invested()) / NODES_FOR_FULL_TINT);
 }
 
 namespace {
-using BuildTable = std::array<ComposedAbility, EVOLUTION_BUILDS>;
-
-std::vector<std::unique_ptr<BuildTable>> composeLibrary(const AbilityLibrary& library) {
-    if (const std::vector<std::string> problems = compositionProblems(library); !problems.empty()) throw std::runtime_error("Die Faehigkeiten passen nicht zusammen: " + problems.front());
-    std::vector<std::unique_ptr<BuildTable>> table(256);
-    for (const auto& a : library.abilities) {
-        auto builds = std::make_unique<BuildTable>();
-        const AbilityComposer composer(*a, library.balance);
-        for (int code = 0; code < EVOLUTION_BUILDS; ++code) (*builds)[size_t(code)] = composer.compose({uint8_t(code)});
-        table[size_t(a->base.id)] = std::move(builds);
+class ComposedCache {
+public:
+    explicit ComposedCache(const AbilityLibrary& library) : library_(library) {
+        if (const std::vector<std::string> problems = compositionProblems(library); !problems.empty()) throw std::runtime_error("Die Faehigkeiten passen nicht zusammen: " + problems.front());
     }
-    return table;
+
+    const ComposedAbility* find(AbilityId id, const AbilityBuild& build) {
+        const AbilityDefinition* definition = library_.find(id);
+        if (!definition) return nullptr;
+        Table& table = tables_[size_t(id)];
+        {
+            const std::shared_lock reading(mutex_);
+            if (const auto known = table.find(build.nodes); known != table.end()) return known->second.get();
+        }
+        auto made = std::make_unique<const ComposedAbility>(AbilityComposer(*definition, library_.balance).compose(build));
+        const std::unique_lock writing(mutex_);
+        return table.try_emplace(build.nodes, std::move(made)).first->second.get();
+    }
+
+private:
+    using Table = std::unordered_map<std::bitset<EVOLUTION_NODES>, std::unique_ptr<const ComposedAbility>>;
+    const AbilityLibrary& library_;
+    std::shared_mutex mutex_;
+    std::array<Table, 256> tables_;
+};
 }
-}  // namespace
 
 const ComposedAbility& composedAbility(AbilityId id, AbilityBuild build) {
-    static const std::vector<std::unique_ptr<BuildTable>> table = composeLibrary(abilityLibrary());
+    static ComposedCache cache(abilityLibrary());
     static const ComposedAbility neutral;
-    const auto& builds = table[size_t(id)];
-    return builds ? (*builds)[build.valid() ? build.code : 0] : neutral;
+    const ComposedAbility* found = cache.find(id, build);
+    return found ? *found : neutral;
 }
 
 bool offersFeature(const SkillDef& def, AbilityFeature feature) {
@@ -302,23 +332,36 @@ bool offersFeature(const SkillDef& def, AbilityFeature feature) {
     return false;
 }
 
+namespace {
+AbilityBuild bareBuild(const AbilityDefinition& a, int node) {
+    AbilityBuild build = AbilityBuild{}.withNode(node);
+    for (int needed = a.requiredRank(node); needed >= 0; needed = a.requiredRank(needed)) build = build.withNode(needed);
+    return build;
+}
+
+AbilityBuild everyNode() {
+    AbilityBuild all;
+    all.nodes.set();
+    return all;
+}
+}
+
 std::vector<std::string> compositionProblems(const AbilityLibrary& library) {
     std::vector<std::string> problems;
     for (const auto& a : library.abilities) {
         const AbilityComposer composer(*a, library.balance);
-        for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d)
-            for (int r = 1; r <= EVOLUTION_RANKS; ++r) {
-                const AbilityModifier& m = a->directions[size_t(d)].ranks[size_t(r - 1)].modifier;
-                try {
-                    const SkillDef def = composer.compose(AbilityBuild{}.with(d, r)).def;
-                    for (const AbilityFeature f : m.needs)
-                        if (!offersFeature(def, f)) problems.push_back(m.id + ": die Faehigkeit bietet nicht, was der Rang braucht");
-                } catch (const std::length_error& e) {
-                    problems.push_back(m.id + ": " + e.what());
-                }
+        for (int node = 0; node < EVOLUTION_NODES; ++node) {
+            const AbilityModifier& m = a->node(node).modifier;
+            try {
+                const SkillDef def = composer.compose(bareBuild(*a, node)).def;
+                for (const AbilityFeature f : m.needs)
+                    if (!offersFeature(def, f)) problems.push_back(m.id + ": die Faehigkeit bietet nicht, was der Rang braucht");
+            } catch (const std::length_error& e) {
+                problems.push_back(m.id + ": " + e.what());
             }
+        }
         try {
-            composer.compose(buildOf(EVOLUTION_RANKS, EVOLUTION_RANKS, EVOLUTION_RANKS));
+            composer.compose(everyNode());
         } catch (const std::length_error& e) {
             problems.push_back(a->id + ": " + e.what());
         }
@@ -350,7 +393,7 @@ void describeTrigger(const std::string& name, const AbilityTrigger& t, std::vect
                                      {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"zone", float(t.zone)}, {"source", float(t.source)}})
         out.push_back(name + "." + key + "=" + exact(value));
 }
-}  // namespace
+}
 
 std::vector<std::string> describeAbility(const SkillDef& def) {
     std::vector<std::string> out{std::string("id=") + def.key};
@@ -509,7 +552,7 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
     if (t.slow > 0) words += ", bremst " + percent(t.slow) + " %";
     return words;
 }
-}  // namespace
+}
 
 std::string rankTooltip(const ComposedAbility& ability, const EvolutionRank& rank) {
     const auto trace = std::find_if(ability.trace.begin(), ability.trace.end(), [&](const ModifierTrace& t) { return t.rank == &rank; });
