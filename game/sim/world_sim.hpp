@@ -823,6 +823,8 @@ public:
     void restoreProgress(const SaveGame& save);
     /** Lifts the hero to `level`; never lowers a higher one. */
     void raiseLevel(int level);
+    void keepHeroUnharmed(bool unharmed) { heroUnharmed_ = unharmed; }
+    bool heroUnharmed() const { return heroUnharmed_; }
     const std::vector<RewardNotice>& notices() const { return notices_; }
     const std::string& announcement() const { return announcement_; }
     float announcementTime() const { return announcementTime_; }
@@ -1302,6 +1304,7 @@ private:
     std::vector<int> enemyIds_;
     std::unique_ptr<SpatialHash> enemyHash_;
     HeroProgress progress_;
+    bool heroUnharmed_ = false;
     EquipmentManager equipment_;
     LegendaryLoot districtLoot_;
     std::vector<Projectile> bornProjectiles_;  // released by evolved effects while the projectiles are being moved

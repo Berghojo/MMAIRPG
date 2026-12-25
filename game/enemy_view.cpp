@@ -82,7 +82,11 @@ bool EnemyView::visible(const Actor& a, const Camera& camera) {
     return camera.frustum.sphereVisible(a.anim.pos + Vec3{0, 1.0f * a.anim.scale, 0}, 1.9f * a.anim.scale + 1.0f);
 }
 
-int64_t EnemyView::draw(const Actor& a, const EnemyDef& def, const CharacterState& anim, const Pose& pose, const Mat4& root, int lod, Renderer& renderer) {
+namespace {
+constexpr float STRUCK_FLASH_SECONDS = 0.11f;
+}
+
+int64_t EnemyView::draw(const Actor& a, const EnemyDef& def, const CharacterState& anim, const Pose& pose, const Mat4& root, int lod, float struckSeconds, Renderer& renderer) {
     const Model& model = models_[size_t(a.enemy.def)];
     const float presence = bodyPresence(anim);
     const float width = std::max(presence, THINNEST_BODY);
@@ -95,6 +99,8 @@ int64_t EnemyView::draw(const Actor& a, const EnemyDef& def, const CharacterStat
     item.materialId = model.source->parts.front().materialId;
     item.isCharacter = true;
     if (anim.scale > LOOMING_SCALE) item.flags |= PBR_LOOMING;
+    if (a.alive()) item.flags |= PBR_FOE;
+    item.flags |= uint32_t(255.0f * std::clamp(struckSeconds / STRUCK_FLASH_SECONDS, 0.0f, 1.0f)) << PBR_FLASH_SHIFT;
     renderer.pbrItems.push_back(item);
     const int bone = model.rig.find(def.light.bone);
     if (def.light.strength > 0 && bone >= 0 && a.alive()) {

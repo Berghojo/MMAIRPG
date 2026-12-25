@@ -1,4 +1,5 @@
 #include "game/game.hpp"
+#include "game/ui/loading_screen.hpp"
 #include "game/ui/control_input.hpp"
 
 #include <algorithm>
@@ -108,10 +109,21 @@ std::string fmt(const char* f, auto... args) {
 }
 }  // namespace
 
+namespace {
+std::string fontDirectory() {
+    std::error_code ec;
+    if (const char* env = std::getenv("MM_ASSETS"); env && *env && std::filesystem::is_directory(std::string(env) + "/fonts", ec)) return std::string(env) + "/fonts";
+    return std::filesystem::is_directory(MM_FONT_DIR, ec) ? MM_FONT_DIR : "assets/fonts";
+}
+}  // namespace
+
 Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(opts)) {
     using clock = std::chrono::steady_clock;
     const auto t0 = clock::now();
     startTime_ = t0;
+    font_ = std::make_unique<Font>(fontDirectory(), &jobs_);
+    LoadingScreen loading(window_, *font_, opts_.startMap, opts_.loadingPicture);
+    loading.step("Stadtplan", 0.03f);
     if (!loadAuthoredMap(opts_.startMap, opts_.seed, map_, authoredMap_))
         throw std::runtime_error(fmt("Bearbeitete Bezirkskarte fehlt fuer %s", mapInfo(opts_.startMap).name));
     city_ = map_.city;
@@ -123,6 +135,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     if (civilians_) civilians_->startBuild();
     if (opts_.npcs > 0 && !opts_.studio) crowd_ = std::make_unique<Crowd>(jobs_, *civilians_, opts_.characterLod);
     const RenderSettings preset = RenderSettings::preset(opts_.quality);
+    loading.step("Texturen", 0.07f);
     LoadedTextures tex = loadTextures(preset);
     meshes_ = std::make_unique<MeshPool>();
     boxMesh_ = meshes_->add(makeBox());
@@ -133,12 +146,15 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     types[0].lod1 = boxMesh_;
     types[0].lodDistance = 1.0f;
     types[0].maxDistance = 1.0f;
+    loading.step("Gebaeude", 0.40f);
     pbrBank_.preloadAllCharacterAssets(*meshes_, opts_.glbCharacters);
-    if (!opts_.studio) pbrBank_.preloadAllEnvAssets(*meshes_);
+    if (!opts_.studio) pbrBank_.preloadAllEnvAssets(*meshes_, loading.listener());
+    loading.step("Gegner", 0.42f);
     loadEnemies();
     useCustomPbrCharacters_ = opts_.glbCharacters && pbrBank_.find("models/bodies/human_m.glb") != nullptr;
     if (!useCustomPbrCharacters_) {
         if (crowd_) crowd_->startBuild();
+        loading.step("Helden", 0.61f);
         buildCharacterModels();
     }
     std::vector<StaticPropType> cityTypes(1);
@@ -148,6 +164,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     cityTypes[0].maxDistance = 1.0f;
     std::vector<StaticInstance> cityInst;
     MaterialArrays cityTex = std::move(tex.city);
+    loading.step("Stadtbewohner", 0.65f);
     projectileModels_.load(*meshes_);
     if (civilians_ && !useCustomPbrCharacters_) civilians_->upload(*meshes_);
     if (crowd_ && !useCustomPbrCharacters_) crowd_->upload(*meshes_);
@@ -163,6 +180,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         anchorDungeon();
     }
     vegTypes_ = types;
+    loading.step("Licht und Farben", 0.82f);
     meshes_->upload();
     renderer_ = std::make_unique<Renderer>(jobs_, hf_, *meshes_, std::move(tex.terrain), std::move(tex.vegetation), types,
                                            std::vector<PlacementRule>{});
@@ -186,6 +204,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     std::printf("Assets geladen in %.0f ms (%u Worker-Threads)\n",
                 std::chrono::duration<double, std::milli>(clock::now() - t0).count(), jobs_.workerCount());
 
+    loading.step("Bezirk", 0.96f);
     sim_ = std::make_unique<WorldSim>(hf_, opts_.seed, [](float, float, float, std::vector<Collider>&) {});
     sim_->setMap(&map_);
     sim_->forceWorldPhase(opts_.forcedPhase);
@@ -215,11 +234,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     batch_ = std::make_unique<SpriteBatch>(renderer_->uiQuad());
     {  // HUD: fonts (distance-field atlas) and icons
         const auto hudStart = std::chrono::steady_clock::now();
-        std::error_code ec;
-        const char* env = std::getenv("MM_ASSETS");
-        std::string fonts = env && *env ? std::string(env) + "/fonts" : std::string();
-        if (fonts.empty() || !std::filesystem::is_directory(fonts, ec)) fonts = std::filesystem::is_directory(MM_FONT_DIR, ec) ? MM_FONT_DIR : "assets/fonts";
-        font_ = std::make_unique<Font>(fonts, &jobs_);
+        loading.step("Karte und Ton", 1.0f);
         hudIconAtlas_ = bakeHudIcons(96);
         hudIcons_ = std::make_unique<Texture>(hudIconAtlas_.width, hudIconAtlas_.height, TexFormat::RGBA8, TexFilter::Linear, hudIconAtlas_.rgba.data());
         std::printf("HUD: Schriftatlas %dx%d, %d Symbole, %.0f ms\n", font_->atlas().width(), font_->atlas().height(), HUD_ICONS,
@@ -258,6 +273,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     } else {
         std::printf("Ton: aus (--no-audio)\n");
     }
+    std::printf("%s\n", loading.report().c_str());
     // ---- /AUDIO
 }
 
@@ -484,7 +500,9 @@ void Game::applyStudioEnvironment() {
     const Vec3 cameraLeft{-towardsCamera.z, 0, towardsCamera.x};
     env_.sunDir = normalize(towardsCamera * STUDIO_KEY_FRONT + cameraLeft * STUDIO_KEY_SIDE + Vec3{0, STUDIO_KEY_HEIGHT, 0});
     env_.cloudCoverage = 0;
-    env_.wetness = env_.haze = env_.fogDensity = env_.lampLevel = 0;
+    env_.wetness = env_.haze = env_.fogDensity = env_.lampLevel = env_.rain = env_.overcast = 0;
+    env_.sunlight = 1;
+    env_.lightTint = env_.wallTint = {1, 1, 1};
     env_.fogTint = {1, 1, 1};
 }
 
@@ -841,6 +859,8 @@ void Game::anchorDungeon() {
 
 void Game::switchMap(MapId target, int arrivalElevator) {
     if (evolutionMenu_.isOpen()) closeEvolution();
+    LoadingScreen loading(window_, *font_, target, opts_.loadingPicture);
+    loading.step("Stadtplan", 0.25f);
     if (!loadAuthoredMap(target, opts_.seed, map_, authoredMap_))
         throw std::runtime_error(fmt("Bearbeitete Bezirkskarte fehlt fuer %s", mapInfo(target).name));
     city_ = map_.city;
@@ -850,7 +870,9 @@ void Game::switchMap(MapId target, int arrivalElevator) {
     renderer_->setDistrictTheme(int(map_.id));
     applyLightingMode(renderer_->settings);
     sim_->setAuthoredCollision(&authoredMap_.collision);
+    loading.step("Bezirk", 0.85f);
     applyAuthoredMap();
+    loading.step("Stadtbewohner", 1.0f);
     Vec2 arrival = map_.spawn;
     float yaw = map_.spawnYaw;
     float arrivalY = map_.spawnY;
@@ -871,6 +893,7 @@ void Game::switchMap(MapId target, int arrivalElevator) {
     texts_.clear();
     renderer_->invalidateShadows();
     std::printf("Bezirk gewechselt: %s (%zu Objekte)\n", map_.info().name, authoredMap_.scene.props.size());
+    std::printf("%s\n", loading.report().c_str());
 }
 
 bool Game::triggerElevator(int index) {
@@ -1814,12 +1837,17 @@ void Game::spawnEffects() {
                         }
                     }
                 }
-                if (isKill) {
-                    for (int i = 0; i < 28; ++i) {
+                const HitMatter matter = t ? matterOf(*t) : HitMatter::Flesh;
+                if (e.damage > 0) splashOf(matter, e.where, blowDir, isKill);
+                if (isKill && t) throwBody(*t, blowDir, e.damage);
+                if (isKill && matter == HitMatter::Flesh) {
+                    for (int i = 0; i < 14; ++i) {
                         const Vec3 dir = normalize(blowDir * 0.7f + Vec3{float(fx_.range(-1, 1)), float(fx_.range(0.15, 1.25)), float(fx_.range(-1, 1))});
                         sparks_.push_back({e.where, dir * float(fx_.range(2.4, 5.8)), float(fx_.range(0.45, 0.95)), 0, float(fx_.range(0.03, 0.06)),
                                            {0.34f, 0.03f, 0.02f}, false, 9.8f});
                     }
+                }
+                if (isKill) {
                     ring(e.where, 14, {1.0f, 0.55f, 0.18f}, true, 4.2f, 0.055f, 5.0f, 0.35f);
                     burst(e.where, 12, {0.82f, 0.82f, 0.8f}, false, 2.5f, 0.34f, -0.5f, 1.5f);
                     flash(e.where, 7.5f, {5.5f, 2.4f, 0.8f}, 0.18f);
@@ -2137,6 +2165,7 @@ constexpr float ECHO_MARKER_SHARE = 0.45f;
 
 void Game::addTelegraphMarkers() {
     renderer_->markers.clear();
+    addScorches(frameDt_);
     const float playerY = sim_->player().anim.pos.y;
     for (const Telegraph& t : sim_->telegraphs()) {
         const Actor* owner = sim_->find(t.owner);
@@ -2224,6 +2253,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         anim.pos.z += (board.y - anim.pos.z) * blend;
         ride = transitRideOffset(e);
     }
+    anim.pos = anim.pos + thrownOffset(a, fx);
     animator.evaluate(anim, shownSim().ground(), pose, root);
     if (fx.hitFlash > 0.0f && a.alive()) {
         const float amp = 0.055f * std::min(1.0f, fx.hitFlash / 0.11f);
@@ -2242,7 +2272,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         fx.lod = characterLod(pixels, fx.lod, opts_.characterLod);
         ++charStats_.perLod[size_t(fx.lod)];
         charStats_.nearestPixels = std::max(charStats_.nearestPixels, pixels);
-        charStats_.triangles += enemyView_.draw(a, enemyCatalog().enemies[size_t(a.enemy.def)], anim, pose, root, fx.lod, *renderer_);
+        charStats_.triangles += enemyView_.draw(a, enemyCatalog().enemies[size_t(a.enemy.def)], anim, pose, root, fx.lod, fx.hitFlash, *renderer_);
         return;
     }
     if (useCustomPbrCharacters_) {
@@ -2290,6 +2320,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.metallic = s.metal;
         d.emissive = s.emissive + flash;
         d.material = s.type;
+        d.standing = a.faction == Faction::Hostile ? Standing::Foe : a.faction == Faction::Player ? Standing::Hero : Standing::Neutral;
         d.seed = float(std::abs(a.id) % 17);
         d.detailLayer = s.detailLayer;
         d.hideUnderwear = s.hideUnderwear;
@@ -2756,7 +2787,6 @@ void Game::render(float dt) {
         env_.haze = 0.008f + 0.036f * dusk;
         env_.fogDensity = 1.0f + 2.5f * dusk;
         env_.fogTint = Vec3{1, 1, 1} + (Vec3{0.76f, 0.74f, 0.68f} - Vec3{1, 1, 1}) * dusk;
-        env_.wetness = opts_.lightsDemo > 0 ? 0.85f : 0.28f + 0.52f * dusk;
     }
     {
         const MapMood& mood = map_.info().mood;
@@ -2777,10 +2807,14 @@ void Game::render(float dt) {
             if (!mm::artStyle(opts_.artStyle).paintedSky || map_.id == MapId::Atoxic) env_.fogDensity = authoredMap_.scene.fogDensity * 220.0f;
         }
     }
+    env_.lightTint = {1, 1, 1};
     applyDistrictMood(dt);
+    advanceWeather(dt);
+    applyWeather();
     if (arena_) {  // the showcase room has its own steady daylight
         env_.sunDir = normalize(Vec3{-0.75f, 0.75f, -0.1f});
-        env_.wetness = env_.haze = 0;
+        env_.wetness = env_.haze = env_.rain = env_.overcast = 0;
+        env_.sunlight = 1;
     }
     renderer_->dynamicLights.clear();
 
@@ -2839,6 +2873,7 @@ void Game::render(float dt) {
         addEnemies();
         submitEventProps();
         submitDistrict(dt);
+        addTownLife(dt);
     }
     if (!opts_.studio) {
         for (FlashLight& fl : flashLights_) {
@@ -2857,7 +2892,6 @@ void Game::render(float dt) {
             renderer_->dynamicLights.push_back({pr.pos, rad, col, 0.0f});
         }
     }
-    // particles
     for (Spark& s : sparks_) {
         s.age += dt;
         s.vel.y -= s.gravity * dt;
@@ -2866,7 +2900,9 @@ void Game::render(float dt) {
     }
     std::erase_if(sparks_, [](const Spark& s) { return s.age >= s.life; });
     particles_.clear();
-    particles_.reserve(sparks_.size());
+    particles_.reserve(sparks_.size() + ambientParticles_.size());
+    particles_.insert(particles_.end(), ambientParticles_.begin(), ambientParticles_.end());
+    ambientParticles_.clear();
     for (const Spark& s : sparks_) {
         const float t = s.age / s.life;
         particles_.push_back({s.pos, s.size * (s.additive ? 1.3f - 0.6f * t : 1.0f + t * 2.0f), s.additive ? s.color * (9.5f * (1.0f - t)) : s.color,
@@ -2925,8 +2961,7 @@ bool Game::updateMenu(Input& in) {
         }
     }
     menuMouseX_ = mx, menuMouseY_ = my;
-    if (cmd.kind == MenuCommand::Kind::Quit) window_.close();
-    if (cmd.kind == MenuCommand::Kind::SwapClass) swapPlayerClass(cmd.cls, cmd.sex);
+    obeyMenu(cmd);
     return wasOpen || menu_.open();
 }
 

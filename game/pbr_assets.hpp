@@ -42,7 +42,7 @@ public:
     const UploadedGlb* preloadGlb(const std::string& relPath, mm::MeshPool& pool, GlbJoints joints = GlbJoints::Humanoid);
     /** heroes = false: only the walker and raid boss glbs; bodies, hair, armour and weapons stay on the sculpt path. */
     void preloadAllCharacterAssets(mm::MeshPool& pool, bool heroes);
-    void preloadAllEnvAssets(mm::MeshPool& pool);
+    void preloadAllEnvAssets(mm::MeshPool& pool, const std::function<void(float)>& progress);
     /** Registers the materials of every glb loaded since the last call. */
     void registerMaterials(mm::PbrMaterialLibrary& lib);
     /** Number of glbs loaded so far; forgetSince(n) drops every glb loaded after the first n (their pool data goes with MeshPool::truncate). */

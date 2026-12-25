@@ -45,6 +45,7 @@ struct Args {
     std::string assets;
     std::string dumpShaders;
     int travelLift = -1;
+    std::optional<game::MapId> journey;
     int insideBuilding = -1;
     int upstairsBuilding = -1;
     std::string savePath;
@@ -114,6 +115,9 @@ void usage() {
         "                            alle = jede Bewegung nebeneinander, ohne Sekunde laeuft sie ab\n"
         "  --ereignis <id>           Ereignis (assets/events/*.json) am naechsten Ort starten und dorthin gehen\n"
         "  --bezirksphase <phase>    Bezirk in diese Phase setzen: normal|escalation|encounter|aftermath|reconstruction|restored\n"
+        "  --wetter <art>            Wetter festhalten: klar|regen|nebel\n"
+        "  --ladebild <png>          Ladebildschirm bei halbem Balken speichern\n"
+        "  --reise <bezirk>          Gleich nach dem Start in einen anderen Bezirk reisen\n"
         "  --weltzeit <x>            Zeitraffer fuer den Lauf der Bezirke (1 = Echtzeit)\n"
         "  --zerstoerung <0..1>      Bauwerke des Bezirks so weit beschaedigen (Vorschau)\n"
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
@@ -279,6 +283,14 @@ Args parse(int argc, char** argv) {
         else if (k == "--streife") a.visitPatrol = true;
         else if (k == "--ereignis") a.event = val();
         else if (k == "--bezirksphase") a.districtPhase = val();
+        else if (k == "--ladebild") a.game.loadingPicture = val();
+        else if (k == "--wetter") {
+            a.game.weather = game::weatherByName(val());
+            if (!a.game.weather) {
+                std::fprintf(stderr, "Unbekanntes Wetter (klar|regen|nebel)\n");
+                std::exit(2);
+            }
+        }
         else if (k == "--weltzeit") a.worldTempo = float(std::atof(val().c_str()));
         else if (k == "--zerstoerung") a.ruin = float(std::atof(val().c_str()));
         else if (k == "--vorlauf") a.warmUpSeconds = float(std::atof(val().c_str()));
@@ -395,6 +407,14 @@ Args parse(int argc, char** argv) {
         else if (k == "--tex-budget") a.game.textureBudgetMB = std::atoi(val().c_str());
         else if (k == "--no-audio") a.game.audio = false;
         else if (k == "--volume") a.game.volume = std::clamp(float(std::atof(val().c_str())), 0.0f, 1.0f);
+        else if (k == "--reise") {
+            game::MapId target;
+            if (!game::parseMapId(val(), target)) {
+                std::fprintf(stderr, "Unbekanntes Reiseziel\n");
+                std::exit(2);
+            }
+            a.journey = target;
+        }
         else if (k == "--map" || k == "--bezirk") {
             const std::string v = val();
             if (!game::parseMapId(v, a.game.startMap)) {
@@ -456,6 +476,7 @@ int main(int argc, char** argv) {
         if (args.hasTeleport) game.teleport(args.tx, args.tz);
         if (args.insideBuilding >= 0) game.teleportInsideBuilding(args.insideBuilding);
         if (args.upstairsBuilding >= 0) game.teleportUpstairs(args.upstairsBuilding);
+        if (args.journey && !game.travelTo(*args.journey)) std::fprintf(stderr, "Reise nicht moeglich: Ziel ist der Startbezirk\n");
         if (args.travelLift >= 0) game.triggerElevator(args.travelLift);
         if (args.hours >= 0) game.setTimeOfDay(args.hours);
         if (args.hasCamera) game.setCamera(args.yaw, args.pitch, args.dist);

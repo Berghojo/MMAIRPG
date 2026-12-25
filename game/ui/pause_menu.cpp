@@ -7,6 +7,9 @@ int PauseMenu::entries() const {
         case MenuPage::Main: return int(MenuEntry::Count);
         case MenuPage::Controls: return 1;                         // Back
         case MenuPage::SwapClass: return SEX_ENTRY + 2;
+        case MenuPage::Developer: return int(DeveloperEntry::Count) + 1;
+        case MenuPage::Travel: return MAP_COUNT + 1;
+        case MenuPage::Titan: return int(DistrictPhase::Count) + 1;
         case MenuPage::Closed: break;
     }
     return 0;
@@ -16,8 +19,7 @@ MenuCommand PauseMenu::press(MenuKey k, ClassId current, Sex currentSex) {
     switch (k) {
         case MenuKey::Escape:
             if (page_ == MenuPage::Closed) openPage(MenuPage::Main, 0);
-            else if (page_ == MenuPage::Main) close();
-            else openPage(MenuPage::Main, int(page_ == MenuPage::Controls ? MenuEntry::Controls : MenuEntry::SwapClass));
+            else leavePage();
             return {};
         case MenuKey::Up:
         case MenuKey::Down: {
@@ -26,6 +28,32 @@ MenuCommand PauseMenu::press(MenuKey k, ClassId current, Sex currentSex) {
             return {};
         }
         case MenuKey::Confirm: return open() ? activate(cursor_, current, currentSex) : MenuCommand{};
+    }
+    return {};
+}
+
+void PauseMenu::leavePage() {
+    switch (page_) {
+        case MenuPage::Controls: return openPage(MenuPage::Main, int(MenuEntry::Controls));
+        case MenuPage::SwapClass: return openPage(MenuPage::Main, int(MenuEntry::SwapClass));
+        case MenuPage::Developer: return openPage(MenuPage::Main, int(MenuEntry::Developer));
+        case MenuPage::Travel: return openPage(MenuPage::Developer, int(DeveloperEntry::Travel));
+        case MenuPage::Titan: return openPage(MenuPage::Developer, int(DeveloperEntry::Titan));
+        case MenuPage::Main:
+        case MenuPage::Closed: return close();
+    }
+}
+
+MenuCommand PauseMenu::activateDeveloper(DeveloperEntry entry) {
+    switch (entry) {
+        case DeveloperEntry::Look: close(); return {MenuCommand::Kind::Look};
+        case DeveloperEntry::Level: return {MenuCommand::Kind::NextLevel};
+        case DeveloperEntry::Skins: return {MenuCommand::Kind::AllSkins};
+        case DeveloperEntry::Unharmed: return {MenuCommand::Kind::ToggleUnharmed};
+        case DeveloperEntry::Weather: return {MenuCommand::Kind::NextWeather};
+        case DeveloperEntry::Travel: openPage(MenuPage::Travel, 0); break;
+        case DeveloperEntry::Titan: openPage(MenuPage::Titan, int(DistrictPhase::Encounter)); break;
+        case DeveloperEntry::Count: break;
     }
     return {};
 }
@@ -45,6 +73,7 @@ MenuCommand PauseMenu::activate(int i, ClassId current, Sex currentSex) {
                     openPage(MenuPage::SwapClass, int(current));
                     sex_ = currentSex;
                     break;
+                case MenuEntry::Developer: openPage(MenuPage::Developer, 0); break;
                 case MenuEntry::Quit: close(); return {MenuCommand::Kind::Quit};
                 case MenuEntry::Count: break;
             }
@@ -58,6 +87,19 @@ MenuCommand PauseMenu::activate(int i, ClassId current, Sex currentSex) {
             const ClassId c = ClassId(i);
             if (c == current && sex_ == currentSex) return {};
             return {MenuCommand::Kind::SwapClass, c, sex_};
+        }
+        case MenuPage::Developer: return activateDeveloper(DeveloperEntry(i));
+        case MenuPage::Travel: {
+            close();
+            MenuCommand travel{MenuCommand::Kind::Travel};
+            travel.map = MapId(i);
+            return travel;
+        }
+        case MenuPage::Titan: {
+            close();
+            MenuCommand titan{MenuCommand::Kind::TitanPhase};
+            titan.phase = DistrictPhase(i);
+            return titan;
         }
         case MenuPage::Controls:
         case MenuPage::Closed: break;
@@ -74,8 +116,22 @@ const char* PauseMenu::entryLabel(MenuEntry e) {
         case MenuEntry::Resume: return "WEITERSPIELEN";
         case MenuEntry::Controls: return "STEUERUNG";
         case MenuEntry::SwapClass: return "KLASSE WECHSELN";
+        case MenuEntry::Developer: return "ENTWICKLER";
         case MenuEntry::Quit: return "SPIEL BEENDEN";
         case MenuEntry::Count: break;
+    }
+    return "";
+}
+
+const char* PauseMenu::phaseLabel(DistrictPhase phase) {
+    switch (phase) {
+        case DistrictPhase::Normal: return "ALLTAG";
+        case DistrictPhase::Escalation: return "UNRUHEN VOR DEM TITANEN";
+        case DistrictPhase::Encounter: return "TITAN WECKEN";
+        case DistrictPhase::Aftermath: return "NACH DEM KAMPF";
+        case DistrictPhase::Reconstruction: return "WIEDERAUFBAU";
+        case DistrictPhase::Restored: return "WIEDERHERGESTELLT";
+        case DistrictPhase::Count: break;
     }
     return "";
 }

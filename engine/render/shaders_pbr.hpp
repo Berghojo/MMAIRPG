@@ -79,6 +79,21 @@ uniform int u_instanceIndex;
 uniform mat4 u_currUnjitVP;
 uniform mat4 u_prevUnjitVP;
 uniform int u_hasPrevBones;
+struct PbrMaterial {
+  vec4 baseColor;
+  vec4 params;
+  vec4 emissiveCutoff;
+  uint alphaMode;
+  uint doubleSided;
+  uint shadingModel;
+  uint flags;
+};
+layout(std430, binding = 13) readonly buffer PbrMaterials { PbrMaterial u_pbrMat[]; };
+const uint CLOTH = 4u;
+vec3 flutter(vec3 at, vec3 normal) {
+  float along = dot(at, vec3(1.9, 0.7, 1.6));
+  return normal * ((sin(along - u_time * 3.4) * 0.6 + sin(along * 1.7 - u_time * 5.1) * 0.4) * 0.05 * u_wind.z);
+}
 
 out vec3 v_world;
 out vec3 v_normal;
@@ -115,6 +130,7 @@ void main() {
     }
   }
   vec4 wp = m * vec4(a_pos, 1.0);
+  if ((u_pbrMat[inst.meta.y].flags & CLOTH) != 0u) wp.xyz += flutter(wp.xyz, normalize(nm * a_normal.xyz));
   v_world = wp.xyz;
   v_normal = normalize(nm * a_normal.xyz);
   vec3 tanDir = a_tangent.xyz;
@@ -305,7 +321,28 @@ vec3 probeEnvironmentTint(vec3 wp, vec3 R, out float localBoost) {
 }
 
 const float PAINT_MIP_BIAS = 4.0;
-const int LOOMING = 2;
+const int LOOMING = 2, FOE = 4;
+const uint CLOTH = 4u;
+const float TOWN_NORMAL_SHARE = 0.75;
+const float TOWN_ROUGHNESS_FLOOR = 0.62;
+
+vec3 clothRipple(vec3 N, vec3 T) {
+  float along = dot(v_world, vec3(1.9, 0.7, 1.6)) * 1.8;
+  float slope = cos(along - u_time * 3.4) * 0.6 + cos(along * 1.7 - u_time * 5.1) * 0.4;
+  return normalize(N + T * (slope * 0.30 * u_wind.z));
+}
+vec3 paintedWall(vec3 albedo, vec3 N, float metal) {
+  float wall = (1.0 - smoothstep(0.55, 0.85, abs(N.y))) * (1.0 - 0.7 * metal);
+  float height = v_world.y - u_focus.y;
+  float wash = gasNoise(vec2(v_world.x + v_world.z, v_world.y * 0.6) * 0.16);
+  vec3 graded = mix(vec3(0.86, 0.90, 1.02), vec3(1.05, 1.02, 0.97), smoothstep(-1.0, 14.0, height));
+  return albedo * mix(vec3(1.0), u_wallTint.rgb * graded * (0.90 + 0.20 * wash), wall);
+}
+vec3 paintedStreet(vec3 albedo, vec3 N) {
+  float street = smoothstep(0.80, 0.95, N.y);
+  float worn = gasNoise(v_world.xz * 0.09) * 0.6 + gasNoise(v_world.xz * 0.31 + 7.7) * 0.4;
+  return albedo * mix(vec3(1.0), mix(vec3(0.78, 0.80, 0.88), vec3(1.10, 1.05, 0.96), smoothstep(0.25, 0.75, worn)), street);
+}
 
 float loomingCover() {
   vec3 toFocus = u_focus.xyz + vec3(0.0, 1.0, 0.0) - u_camPos.xyz;
@@ -341,7 +378,8 @@ void main() {
   if (brokenEdge < 0.0) discard;
 
   vec4 bc = texture(u_pbrBaseColor, v_uv);
-  bool painted = handPainted() && u_isCharacterPass != 0;  // buildings and props keep their full material detail
+  bool painted = handPainted() && u_isCharacterPass != 0;
+  bool paintedTown = handPainted() && u_isCharacterPass == 0 && mat.shadingModel < 3u;
   if (painted && mat.alphaMode != 1u) bc.rgb = mix(bc.rgb, texture(u_pbrBaseColor, v_uv, PAINT_MIP_BIAS).rgb, style.flatPaint);
   float alpha = bc.a * mat.baseColor.a * v_color.a;
   if (mat.alphaMode == 1u) {
@@ -354,7 +392,7 @@ void main() {
   vec3 T = normalize(v_tangent - N * dot(N, v_tangent));
   vec3 B = cross(N, T) * v_bitangentSign;
   vec3 nmSample = texture(u_pbrNormal, v_uv).xyz * 2.0 - 1.0;
-  nmSample.xy *= mat.params.z;
+  nmSample.xy *= mat.params.z * (paintedTown ? TOWN_NORMAL_SHARE : 1.0);
   nmSample.z = sqrt(max(1.0 - dot(nmSample.xy, nmSample.xy), 0.0));
   vec3 Nw = normalize(T * nmSample.x + B * nmSample.y + N * nmSample.z);
 
@@ -370,10 +408,16 @@ void main() {
     albedo = dyed;
   }
 
+  if (paintedTown) {
+    albedo = paintedStreet(paintedWall(albedo, N, mat.params.x), N);
+    if ((mat.flags & CLOTH) != 0u) Nw = clothRipple(Nw, T);
+  }
+
   vec3 orm = texture(u_pbrOrm, v_uv).rgb;
   float ao = mix(1.0, orm.r, mat.params.w) * v_color.y;
   float rough = clamp(orm.g * mat.params.y, 0.04, 1.0);
   float metal = clamp(orm.b * mat.params.x, 0.0, 1.0);
+  if (paintedTown && mat.alphaMode != 2u) rough = max(rough, mix(TOWN_ROUGHNESS_FLOOR, 0.34, metal));
 
   vec3 emissive = mat.emissiveCutoff.rgb;
   if ((mat.flags & 2u) != 0u) emissive *= texture(u_pbrEmissive, v_uv).rgb;
@@ -448,6 +492,9 @@ void main() {
     s.N = facetNormal(N, v_world, style.facet);
     vec3 paintedLight, paintedFill;
     shadePainted(s, v_world, 0.0, paintedLight, paintedFill);
+    float struck = float((inst.meta.z >> 16) & 255) / 255.0;
+    paintedLight += vec3(1.0, 0.86, 0.66) * (struck * (0.35 + dot(paintedFill, LUMINANCE) * 2.0));
+    paintedLight += figureRim((inst.meta.z & FOE) != 0 ? STANDING_FOE : 0, s.N, v_world);
     paintedLight += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, max(s.rough, 0.6), 0.0);
     o_direct = vec4(paintedLight, 1.0);
     o_ambient = vec4(paintedFill, 1.0);
@@ -490,7 +537,7 @@ void main() {
       }
       s.emissive *= winTint * (winGain * vGrad * band * curtain);
     }
-    if (u_sunColor.w >= 6.0) {
+    if (u_sunColor.w >= 6.0 && !paintedTown) {
       float camD = length(u_camPos.xyz - v_world);
       float microFade = 1.0 - smoothstep(14.0, 42.0, camD);
       if (microFade > 0.005) {
@@ -524,7 +571,7 @@ void main() {
         float grain = gasNoise(v_world.xz * 7.5) * 0.6 + gasNoise(v_world.xz * 19.3 + vec2(4.7, 9.1)) * 0.4;
         float rimCurv = clamp(length(fwidth(N)) / max(length(fwidth(v_world)), 1e-4), 0.0, 20.0);
         float rimWear = smoothstep(0.5, 6.0, rimCurv) * smoothstep(2.4, 0.2, abs(v_world.y - 0.8));
-        float splash = smoothstep(0.32, 0.85, grain) * smoothstep(2.2, 0.15, abs(v_world.y - 0.65)) * (0.28 + 0.52 * u_weather.x);
+        float splash = smoothstep(0.32, 0.85, grain) * smoothstep(2.2, 0.15, abs(v_world.y - 0.65)) * u_weather.x * 0.8;
         s.albedo *= (0.94 + 0.12 * grain) * (1.0 - 0.22 * splash) * (1.0 + 0.08 * rimWear);
         s.rough = clamp(mix(s.rough, 0.14, splash * 0.72) - 0.06 * rimWear, 0.04, 1.0);
       }
@@ -546,7 +593,7 @@ void main() {
   vec2 brdf = texture(u_brdfLut, vec2(NoV, s.rough)).rg;
   vec3 multiScatter = 1.0 + f0 * (1.0 / max(brdf.x + brdf.y, 0.05) - 1.0);
   float clothMask = (mat.shadingModel == 0u) ? (1.0 - smoothstep(0.05, 0.25, s.metal)) * smoothstep(0.50, 0.78, s.rough) : 0.0;
-  float rainCoat = ((inst.meta.z & 1) == 0 && mat.shadingModel < 3u) ? u_weather.x * smoothstep(0.10, 0.85, s.N.y) * (1.0 - 0.5 * s.metal) : 0.0;
+  float rainCoat = ((inst.meta.z & 1) == 0 && mat.shadingModel < 3u && !paintedTown) ? u_weather.x * smoothstep(0.10, 0.85, s.N.y) * (1.0 - 0.5 * s.metal) : 0.0;
 
   float viewDepth = dot(v_world - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2]));
   float sh = (NoL > 0.0 || mat.shadingModel == 1u || mat.shadingModel == 2u) ? shadowFactor(v_world, s.N, viewDepth) : 0.0;

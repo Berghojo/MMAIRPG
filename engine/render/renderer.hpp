@@ -36,8 +36,14 @@ struct Environment {
     float fogDensity = 1;         // multiplier of the height fog
     Vec3 fogTint{1, 1, 1};        // multiplier of the fog inscatter colour (soot: brownish grey)
     Vec3 lightTint{1, 1, 1};
+    Vec3 wallTint{1, 1, 1};
+    float rain = 0;
+    float overcast = 0;
+    float sunlight = 1;
     float lampLevel = 1;          // 0..1 brightness of the static point-light set (gas lamps lit at dusk)
 };
+
+enum class Standing : uint8_t { Neutral, Calm, Hero, Foe };
 
 /** A dynamic mesh instance (characters, weapons, props) with a simple PBR material. */
 struct DynamicInstance {
@@ -51,6 +57,7 @@ struct DynamicInstance {
     float metallic = 0;
     float emissive = 0;
     int material = 0;
+    Standing standing = Standing::Neutral;
     float seed = 0;
     /** >= 0: skinned mesh, its bone indices start here in Renderer::bones (`model` is ignored). */
     int boneBase = -1;
@@ -97,6 +104,8 @@ struct PbrDrawItem {
 };
 
 constexpr uint32_t PBR_LOOMING = 2;
+constexpr uint32_t PBR_FOE = 4;
+constexpr int PBR_FLASH_SHIFT = 16;
 constexpr uint8_t RUIN_ANY = 255;
 constexpr int MAX_RUINS = 160;
 
@@ -118,7 +127,7 @@ struct ReflectionProbe {
 
 struct GroundMarker {
     enum Shape { Circle = 0, Ring = 1, Cone = 2 };
-    enum Pattern { Plain = 0, Spokes = 1, Stripes = 2, Arcs = 3 };
+    enum Pattern { Plain = 0, Spokes = 1, Stripes = 2, Arcs = 3, Scorch = 4 };
     Vec3 center;
     float radius = 3, inner = 0, halfAngle = 0.5f, yaw = 0;
     int shape = Circle;
@@ -289,7 +298,7 @@ private:
         Vec4 camPos, sunDir, sunColor, fog, viewport, wind, seed;
         Mat4 shadowMat[4];
         Vec4 cascadeSplits, cascadeTexel, misc, focus;
-        Vec4 lightGrid, lightDepth, weather, fogTint;  // see glsl::HEADER; weather.w = studio
+        Vec4 lightGrid, lightDepth, weather, fogTint, wallTint;
     };
     struct DynGpu {  // per-instance attributes 5-11, 14, 15 of the dynamic meshes
         Mat4 m;

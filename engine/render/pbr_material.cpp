@@ -96,7 +96,7 @@ uint32_t PbrMaterialLibrary::registerMaterial(const GlbMaterial& mat, const std:
     b.gpu.alphaMode = uint32_t(mat.alphaMode);
     b.gpu.doubleSided = mat.doubleSided ? 1u : 0u;
     b.gpu.shadingModel = uint32_t(mat.shadingModel);
-    b.gpu.flags = (mat.dyeMaskTex >= 0 ? 1u : 0u) | (mat.emissiveTex >= 0 ? 2u : 0u);
+    b.gpu.flags = (mat.dyeMaskTex >= 0 ? 1u : 0u) | (mat.emissiveTex >= 0 ? 2u : 0u) | (mat.name.starts_with("fabric") ? PBR_CLOTH : 0u);
 
     static_assert(sizeof(PbrMaterialBinding) == 84);
     std::string key(reinterpret_cast<const char*>(&b), sizeof(b));

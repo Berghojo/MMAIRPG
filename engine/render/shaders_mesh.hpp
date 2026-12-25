@@ -229,7 +229,7 @@ void main() {
   v_local = a_pos;
 )" + (shadow ? R"(
   const float HAIR_STRIP_SHADOW_INSET = 0.007;
-  if (int(i_material.z + 0.5) == 9 && a_color.z > 0.5) p.xyz -= v_normal * HAIR_STRIP_SHADOW_INSET;
+  if ((int(i_material.z + 0.5) & 63) == 9 && a_color.z > 0.5) p.xyz -= v_normal * HAIR_STRIP_SHADOW_INSET;
 )" : "") + R"(
   vec3 axisLen = max(vec3(length(m[0].xyz), length(m[1].xyz), length(m[2].xyz)), vec3(1e-6));
   bool rigid = i_skin.x < 0.0;
@@ -916,7 +916,8 @@ void main() {
   vec3 N = normalize(v_normal);
   vec3 paintedForm = vec3(0.0);
   bool painted = handPainted();
-  bool stripHair = int(v_material.z + 0.5) == 9 && v_detail.x < 0.0 && v_beard > 0.5;
+  int standing = int(v_material.z + 0.5) >> 6;
+  bool stripHair = (int(v_material.z + 0.5) & 63) == 9 && v_detail.x < 0.0 && v_beard > 0.5;
   float stripPixel = length(vec2(dFdx(v_uv.x), dFdy(v_uv.x)));
   if (!gl_FrontFacing && !stripHair) N = -N;
   styleBegin(N, v_world);
@@ -927,7 +928,7 @@ void main() {
   s.ao = v_ao;
   s.N = N;
   s.translucency = 0.0;
-  int type = int(v_material.z + 0.5);
+  int type = int(v_material.z + 0.5) & 63;
   s.emissive = v_albedoRough.rgb * v_material.y;
   if (type == 0 && v_material.y > 0.5) {
     float core = pow(clamp(dot(N, normalize(u_camPos.xyz - v_world)), 0.0, 1.0), 1.6);
@@ -1253,6 +1254,7 @@ void main() {
   s.N = !painted ? styleNormal(N) : (type == 4 || type == 11) && dot(paintedForm, paintedForm) > 0.0 ? normalize(paintedForm) : paintedNormal(type);
   if (painted && type == 9) g_styleRimMask = PAINTED_HAIR_RIM;
   if (painted && (type == 4 || type == 10 || type == 11)) g_styleRimMask = 0.0;
+  s.albedo = calmed(standing, s.albedo);
   vec3 direct, ambient;
   // GASLIGHT: weather wetness; the buried works (negative seed) stay dry of rain, they have their own seepage
   if (painted && (type == 4 || type == 9)) s.albedo *= PAINTED_FIGURE_DEPTH;
@@ -1273,6 +1275,7 @@ void main() {
   }
   // ---- end undercity
   direct += styleRim(s.N, v_world) * s.ao;
+  direct += figureRim(standing, s.N, v_world);
   // GASLIGHT: lamps after the interior treatment, so gas and furnace lights reach characters underground
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
   if (type != 4 && type != 7 && type != 9 && type != 10 && !painted) direct += conceptLight(s, v_world);

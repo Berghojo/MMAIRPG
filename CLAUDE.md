@@ -91,7 +91,8 @@ README.md (German) describes features and architecture; this file covers how to 
 - Default look is art style H "Handgemalt" (`handPaintedStyle`, art_style.cpp): bodies, armour, clothes, weapons and plants are painted alike: smooth
   rounded forms, soft light steps, painted metal, light edges and dark creases instead of photo detail. `handPainted()`, `shadePainted`, `brushTone`
   and `paintedSky` live in glsl.hpp, `paintMaterial` (materials 0 to 3) in shaders_mesh.hpp; `shade()` switches on its own, so vegetation
-  follows. Buildings and PBR props are the exception: they keep full textures, normal maps and PBR light (`shadeDetailed`) in every style. Do not lower the triangle budgets of the outfits, automatic reduction tears them. Class hair is `hair_lowpoly.py`
+  follows. Buildings and PBR props keep PBR light but wear painted textures (`tools/mmworld/brushwork.py`, recipes in `textures.py`), softened relief, a district wall colour
+  (`wallTintOf`, weather.cpp) and light edges (`paintedEdge`, shaders_post.hpp). Heroes and enemies carry `Standing` / `PBR_FOE` for their rim (`figureRim`), townsfolk are `Calm`. Do not lower the triangle budgets of the outfits, automatic reduction tears them. Class hair is `hair_lowpoly.py`
   (`hair_choppy`, `hair_bob`, `hair_tied`: solid faceted locks without strips; `hair_bob` is the layered cut of the body reference
   `docs/concept/koerper_gesicht_referenz.png`, which is the target for the female base body, face and hair; brows are solid shapes, `paintedBrow`); under hats the strip hair stays, drawn as solid locks (`chunkyLock`).
 - Class sets: the target for races and classes is `docs/concept/rassen_klassen_uebersicht.png`. The eight class figures wear the hand-modelled sets
@@ -250,6 +251,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `DungeonLayout::lights` / `vents` list the light-emitting props and steam vents for lights/particles.
   Optional photo scans (`scan_undercity_*`, `game::UndercityLayer`) bind to texture units **21-23** and replace
   the procedural masonry/metal of types 5/6 (`u_uLayers` = 0 without them).
+- Weather is a pure function of map and session time (`game/content/weather.*`, `--wetter klar|regen|nebel`): `u_weather.x` = wet ground, `u_wallTint.w` = falling rain. Horde torches and
+  banners, dust, scorch marks, birds, chimney smoke, spores and thrown bodies are client pictures only (`game/atmosphere.cpp`); the sim never reads them.
 - Townsfolk: `game/sim/nav.*` (NavGraph over `CityNav`, A*, funnel, ORCA, SpatialHash; `makeTestTown`
   for tests only), `game/sim/npc.*` (NpcSim: roles, schedule utility AI, perception, barks, `NpcMind`
   hook), `game/sim/npc_anim.*` (pose; `npcStepLength` is shared by sim and animator so feet do not
@@ -407,6 +410,10 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Armour, crit chance, crit damage and healing power are class values (`setCombatStats`, classes.cpp); equipment adds nothing. Scripted damage ignores armour and
   `TrainingArena` switches crits off (`setCriticalHits`) so ability measurements stay exact. A shield is drawn as the blue end of the health bar (`Kit::bar`).
   Look at it with `--buffs kraft,dampf,tempo,heilung,schild,fluch` or `--buffs alle`.
+- Loading picture (`game/ui/loading_screen.*`, art in `assets/ui/`): shown at start and by `Game::switchMap`; every long step of the constructor calls `loading.step(<text>, <bar>)`.
+  The log line `Ladezeiten:` gives the real times for the bar positions. Look at it with `--ladebild <png>`, on a journey with `--reise <bezirk>`.
+- Developer page of the Escape menu (`game/developer_view.cpp`, `DeveloperEntry` in pause_menu.hpp): look and race, level, all skins, unharmed hero, weather, district, titan phases.
+  Open it headless with `--ui entwickler|bezirke|titan`.
 - User-facing HUD strings stay German with ASCII transliteration; `--ui menu|steuerung|klassen|gruppe` opens a
   menu/panel for headless screenshots.
 

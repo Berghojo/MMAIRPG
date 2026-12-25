@@ -49,11 +49,14 @@ Mat4 normalMatrixFromAffine(const Mat4& m) {
                 0.0f,          0.0f,          0.0f,          1.0f};
 }
 
+constexpr float OVERCAST_CLOUDS = 0.55f;
+
 Environment styledEnvironment(Environment env, const ArtStyle& style) {
     env.fogDensity *= styledFogDensity(style, env.sunDir.y);
     env.fogTint = env.fogTint * style.fogTint;
     env.haze = env.haze * style.haze + style.hazeAdd;
     if (style.cloudCoverage >= 0) env.cloudCoverage = style.cloudCoverage;
+    env.cloudCoverage += (OVERCAST_CLOUDS - env.cloudCoverage) * env.overcast;
     return env;
 }
 
@@ -100,6 +103,19 @@ float patternLine(vec2 at, float r, float R) {
   if (u_pattern < 2.5) return smoothstep(0.55, 0.85, sin((at.x + at.y) * 4.2));
   return smoothstep(0.70, 0.92, sin(r * 5.2));
 }
+float scorchNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + vec2(1, 1), vec2(127.1, 311.7)))) * 43758.5453);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+vec4 scorched(vec2 at, float height) {
+  float ragged = scorchNoise(at * 1.7 + u_m0.xz) * 0.6 + scorchNoise(at * 4.3 + u_m0.zx) * 0.4;
+  float share = length(at) / u_m0.w + (ragged - 0.5) * 0.55;
+  float soot = smoothstep(1.0, 0.25, share) * u_m2.w * smoothstep(0.30, 0.12, abs(height));
+  float embers = smoothstep(0.62, 0.80, ragged) * smoothstep(0.95, 0.4, share);
+  return vec4(u_m2.rgb * embers, soot * 0.72);
+}
 void main() {
   vec3 ground = groundUnderPixel();
   vec3 facing = cross(dFdx(ground), dFdy(ground));
@@ -109,7 +125,10 @@ void main() {
   float ang = abs(mod(atan(v_local.x, v_local.y) - u_m1.w + 3.14159265, 6.2831853) - 3.14159265);
   float px = min(fwidth(r) * 1.5, 0.3);
   if (ground.y < u_m0.y - markerHalfHeight(R) || ground.y > u_m0.y + 0.5 * markerHalfHeight(R) || abs(facing.y) < LOWEST_FACING_UP * length(facing)) discard;
-  // signed distance to the shape boundary in metres (negative inside)
+  if (u_pattern > 3.5) {
+    o_color = scorched(v_local, ground.y - u_m0.y);
+    return;
+  }
   float d = r - R;
   if (shape == 1) d = max(d, u_m1.y - r);
   if (shape == 2) d = max(d, (ang - u_m1.z) * max(r, 0.5));
@@ -556,6 +575,7 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
         f.night = std::clamp(-env.sunDir.y * 6.0f, 0.0f, 1.0f);
         lightColor = Vec3{0.085f, 0.135f, 0.255f} * f.night;
     }
+    lightColor = lightColor * env.sunlight;
     computeCascades(cam, lightDir);
     // double: a float accumulator loses the frame step after hours (ULP 8 ms at 18 h) and the wind stutters
     time_ += double(f.dt);
@@ -595,6 +615,7 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
     ubo.lightDepth = {cg.near, cg.far, float(cg.nz) / std::log2(cg.far / cg.near), f.gasHaze ? float(gaslight_->hazeSub()) : 0.0f};
     ubo.weather = {std::clamp(env.wetness, 0.0f, 1.0f), env.haze, float(gaslight_->hazeTile()), settings.studio ? 1.0f : 0.0f};
     ubo.fogTint = v4(env.fogTint, settings.playtestAmbient);
+    ubo.wallTint = v4(env.wallTint, settings.studio ? 0.0f : std::clamp(env.rain, 0.0f, 1.0f));
     gl::BindBufferRange(gl::UNIFORM_BUFFER, 0, ring_->id(), gl::GLintptr(ring_->push(&ubo, sizeof(ubo))), sizeof(FrameUbo));
 
     const Heightfield::Plateau& pl = hf_.plateau;
@@ -644,6 +665,7 @@ void Renderer::prepareDynamic(const std::vector<DynamicInstance>& dynamic) {
 
 namespace {
 constexpr int HAIR_MATERIAL = 9;
+constexpr int STANDING_STRIDE = 64;
 }
 
 void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
@@ -670,7 +692,7 @@ void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
         const bool muscle = detail && d->detailLayer < skinMuscleLayers_;
         const float bodyFlags = (bodyRelief ? 1.0f : 0.0f) + (muscle ? 2.0f * std::round(std::clamp(d->muscleRelief, 0.0f, 1.0f) * 255.0f) : 0.0f) +
                                 (d->hideUnderwear ? 512.0f : 0.0f);
-        list.data.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material), d->seed},
+        list.data.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material + STANDING_STRIDE * int(d->standing)), d->seed},
                              {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
                              v4(d->lipColour, d->lips),
                              {relief ? float(d->surfaceLayer) : -1.0f, d->surfaceScale, d->surfaceDepth, bodyFlags}});
@@ -1206,6 +1228,7 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
         (settings.skinScatterOn() ? sceneCopy_ : direct_).bind(0);
         ambient_.bind(1);
         aoBlur_.bind(2);
+        gbuf_.bind(4);
         const Vec3 background = settings.studioBackground * (1.0f / std::max(settings.fixedExposure, 1e-3f));
         resolve_->use()
             .setVec4("u_studio", background.x, background.y, background.z, settings.studio ? 1.0f : 0.0f)

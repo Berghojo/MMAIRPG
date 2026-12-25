@@ -39,6 +39,9 @@ const char* menuTitle(MenuPage p) {
         case MenuPage::Main: return "Pause";
         case MenuPage::Controls: return "Steuerung";
         case MenuPage::SwapClass: return "Klasse wechseln";
+        case MenuPage::Developer: return "Entwickler";
+        case MenuPage::Travel: return "Bezirk wechseln";
+        case MenuPage::Titan: return "Titan";
         case MenuPage::Closed: break;
     }
     return "";
@@ -97,6 +100,10 @@ void Game::showUi(const std::string& which) {
     menu_.press(MenuKey::Escape, c, sex);
     if (which == "steuerung") menu_.activate(int(MenuEntry::Controls), c, sex);
     if (which == "klassen") menu_.activate(int(MenuEntry::SwapClass), c, sex);
+    if (which != "entwickler" && which != "bezirke" && which != "titan") return;
+    menu_.activate(int(MenuEntry::Developer), c, sex);
+    if (which == "bezirke") menu_.activate(int(DeveloperEntry::Travel), c, sex);
+    if (which == "titan") menu_.activate(int(DeveloperEntry::Titan), c, sex);
 }
 
 hud::Kit Game::hudKit() const { return hud::Kit{*batch_, *font_, *hudIcons_, hudIconAtlas_, hudScale() / 2}; }
@@ -606,6 +613,9 @@ Game::MenuLayout Game::menuLayout(int w, int h) const {
     const int n = menu_.entries();
     switch (menu_.page()) {
         case MenuPage::Main: ph = pad + title + float(n) * (entryH + gap) - gap + pad; break;
+        case MenuPage::Developer:
+        case MenuPage::Travel:
+        case MenuPage::Titan: pw = 460 * u, ph = pad + title + float(n - 1) * (entryH + gap) + 8 * u + backH + pad; break;
         case MenuPage::SwapClass: pw = 500 * u, ph = pad + title + float(int(ClassId::Count)) * (60 * u + gap) + entryH + gap + 8 * u + backH + pad; break;
         case MenuPage::Controls:
             for (const float f : {1.0f, 0.85f, 0.72f, 0.6f}) {  // smaller text when the window is too small
@@ -668,12 +678,16 @@ void Game::drawPauseMenu(int w, int h) {
     const int cursor = menu_.cursor();
     switch (menu_.page()) {
         case MenuPage::Main:
-            for (int i = 0; i < int(MenuEntry::Count); ++i) {
+        case MenuPage::Developer:
+        case MenuPage::Travel:
+        case MenuPage::Titan:
+            for (int i = 0; i < menu_.entries(); ++i) {
+                if (i == menu_.backEntry()) continue;
                 const MenuBox& b = L.entry[size_t(i)];
                 button(b, i == cursor);
                 TextStyle st = K.label(16, i == cursor ? hud::GOLD : hud::TEXT);
                 st.tracking = 0.12f;
-                K.text(PauseMenu::entryLabel(MenuEntry(i)), b.x + b.w / 2, b.y + b.h / 2, st.at(Align::Center, VAlign::Middle));
+                K.text(menuEntryText(i), b.x + b.w / 2, b.y + b.h / 2, st.at(Align::Center, VAlign::Middle));
             }
             break;
         case MenuPage::SwapClass: {

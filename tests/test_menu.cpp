@@ -97,6 +97,52 @@ TEST("Menue: Klassenwahl startet bei der aktiven Klasse, Maus und Tastatur") {
     for (int i = 0; i < int(ClassId::Count); ++i) CHECK(std::string(game::PauseMenu::classWeapon(ClassId(i))).size() > 0);
 }
 
+TEST("Menue: Entwicklerseite fuehrt zu Bezirken und Titan und wieder zurueck") {
+    const ClassId cls = ClassId::Klinge;
+    const game::Sex sex = game::Sex::Female;
+    game::PauseMenu m;
+    m.press(MenuKey::Escape, cls, sex);
+    m.activate(int(game::MenuEntry::Developer), cls, sex);
+    CHECK(m.page() == MenuPage::Developer);
+    CHECK(m.activate(int(game::DeveloperEntry::Unharmed), cls, sex).kind == MenuCommand::Kind::ToggleUnharmed);
+    CHECK(m.page() == MenuPage::Developer);
+    m.activate(int(game::DeveloperEntry::Travel), cls, sex);
+    CHECK_EQ(m.entries(), game::MAP_COUNT + 1);
+    m.press(MenuKey::Escape, cls, sex);
+    CHECK(m.page() == MenuPage::Developer);
+    CHECK_EQ(m.cursor(), int(game::DeveloperEntry::Travel));
+    m.activate(int(game::DeveloperEntry::Travel), cls, sex);
+    const MenuCommand travel = m.activate(int(game::MapId::Hafenviertel), cls, sex);
+    CHECK(travel.kind == MenuCommand::Kind::Travel);
+    CHECK(travel.map == game::MapId::Hafenviertel);
+    CHECK(!m.open());
+    m.press(MenuKey::Escape, cls, sex);
+    m.activate(int(game::MenuEntry::Developer), cls, sex);
+    m.activate(int(game::DeveloperEntry::Titan), cls, sex);
+    const MenuCommand titan = m.press(MenuKey::Confirm, cls, sex);
+    CHECK(titan.kind == MenuCommand::Kind::TitanPhase);
+    CHECK(titan.phase == game::DistrictPhase::Encounter);
+}
+
+TEST("Entwickler: ein unverwundbarer Held verliert kein Leben") {
+    Heightfield hf;
+    const auto leftAfterBlow = [&hf](bool unharmed) {
+        const auto owned = std::make_unique<game::WorldSim>(hf, 1, [](float, float, float, std::vector<Collider>&) {});
+        game::WorldSim& sim = *owned;
+        sim.spawnPlayer("P", sim.findSpawn(0, 0), ClassId::Klinge);
+        sim.keepHeroUnharmed(unharmed);
+        game::Telegraph blow;
+        blow.center = {sim.player().anim.pos.x, sim.player().anim.pos.z};
+        blow.windup = 0.05f;
+        blow.amount = 50;
+        sim.followWorld({}, {blow});
+        for (int i = 0; i < 12; ++i) sim.update(1.0f / 60.0f, {});
+        return sim.player().hp / sim.player().maxHp;
+    };
+    CHECK(leftAfterBlow(false) < 1.0f);
+    CHECK_EQ(leftAfterBlow(true), 1.0f);
+}
+
 TEST("Menue: Geschlecht umschalten, gleiche Klasse wechselt nur das Aussehen") {
     game::PauseMenu m;
     m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);

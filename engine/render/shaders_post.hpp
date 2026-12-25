@@ -125,6 +125,7 @@ layout(binding = 0) uniform sampler2D u_direct;
 layout(binding = 1) uniform sampler2D u_ambient;
 layout(binding = 2) uniform sampler2D u_ao;
 layout(binding = 3) uniform sampler2D u_depth;
+layout(binding = 4) uniform sampler2D u_gbuf;
 uniform vec4 u_studio;
 in vec2 v_uv;
 out vec4 o_color;
@@ -233,6 +234,24 @@ float contactShadow(vec3 world, float viewZ) {
   return 1.0 - occ * 0.76 * fade;
 }
 
+const float EDGE_LIGHT = 0.42;
+float paintedEdge(ivec2 px, float viewZ) {
+  if (!handPainted() || viewZ > 70.0) return 0.0;
+  ivec2 last = textureSize(u_depth, 0) - 1;
+  const ivec2 SIDES[4] = ivec2[4](ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1));
+  vec3 n[4];
+  for (int i = 0; i < 4; i++) {
+    ivec2 at = clamp(px + SIDES[i], ivec2(0), last);
+    float z = u_misc.w / max(texelFetch(u_depth, at, 0).r, 1e-6);
+    if (abs(z - viewZ) > 0.03 * viewZ + 0.02) return 0.0;
+    n[i] = texelFetch(u_gbuf, at, 0).xyz;
+  }
+  vec3 camRight = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
+  vec3 camUp = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
+  float convex = dot(n[1] - n[0], camRight) + dot(n[3] - n[2], camUp);
+  return smoothstep(0.45, 1.1, convex) * (1.0 - smoothstep(35.0, 70.0, viewZ));
+}
+
 const float QUAD_DEPTH_TOLERANCE = 0.02;
 float quadAverage(float value, bvec2 sameSurface) {
   vec2 side = vec2(ivec2(gl_FragCoord.xy) & 1) * 2.0 - 1.0;
@@ -328,7 +347,7 @@ vec4 sampleAoBilateral(vec2 uv, float viewZ) {
 }
 
 vec3 rainStreaks(vec3 cam, vec3 dir, float viewZ) {
-  float rain = smoothstep(0.28, 0.85, u_weather.x);
+  float rain = u_wallTint.w;
   if (rain <= 0.005 || u_weather.w > 0.5 || playtestLighting()) return vec3(0.0);
   float horiz = max(length(dir.xz), 0.12);
   float yaw = atan(dir.x, dir.z);
@@ -471,6 +490,7 @@ void main() {
   float gcs = hasDirect > 1e-4 ? gaslightContactShadow(world, viewZ) : 1.0;
   cs = quadAverage(cs, sameSurface);
   vec3 color = direct * (cs * gcs) + ambient * aoRgb;
+  color *= 1.0 + EDGE_LIGHT * paintedEdge(px, viewZ);
   o_color = vec4(applyFog(color, world) + gaslightHaze(v_uv, viewZ) + rainStreaks(u_camPos.xyz, dir, viewZ), 1.0);  // GASLIGHT
 }
 )";

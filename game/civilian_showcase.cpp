@@ -20,7 +20,7 @@ constexpr NpcRole CIVIL_ROLE_CYCLE[] = {NpcRole::Worker, NpcRole::Vendor, NpcRol
 
 CivilEnvironment Game::civilEnvironment() const {
     constexpr float DAWN = 6.0f, DUSK = 20.0f;
-    return {false, hours_ < DAWN || hours_ > DUSK};
+    return {weather_.rain > 0.5f, hours_ < DAWN || hours_ > DUSK};
 }
 
 void Game::addCivilianShowcase() {

@@ -167,6 +167,7 @@ int64_t CivilianKit::append(const CivilianOutfit& outfit, const CivilianDraw& dr
             DynamicInstance d;
             d.boneBase = draw.boneBase;
             d.seed = draw.seed;
+            d.standing = Standing::Calm;
             if (part.surface == CivilSurface::Character) {
                 const SlotMaterial& s = outfit.slots[size_t(part.slot)];
                 d.albedo = s.albedo, d.roughness = s.rough, d.metallic = s.metal, d.emissive = s.emissive, d.material = s.type;

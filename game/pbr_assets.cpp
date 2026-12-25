@@ -177,7 +177,7 @@ void PbrAssetBank::preloadAllCharacterAssets(MeshPool& pool, bool heroes) {
     for (const std::string& p : customGarmentGlbPaths()) preloadGlb(p, pool);
 }
 
-void PbrAssetBank::preloadAllEnvAssets(MeshPool& pool) {
+void PbrAssetBank::preloadAllEnvAssets(MeshPool& pool, const std::function<void(float)>& progress) {
     const std::string dir = resolveAssetDir("models/env");
     if (dir.empty()) return;
     std::error_code ec;
@@ -192,7 +192,10 @@ void PbrAssetBank::preloadAllEnvAssets(MeshPool& pool) {
         rels.push_back(std::move(r));
     }
     std::sort(rels.begin(), rels.end());
-    for (const std::string& r : rels) preloadGlb(r, pool);
+    for (size_t i = 0; i < rels.size(); ++i) {
+        progress(float(i) / float(rels.size()));
+        preloadGlb(rels[i], pool);
+    }
 }
 
 void PbrAssetBank::forgetSince(size_t count) {

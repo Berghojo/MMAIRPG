@@ -5,11 +5,12 @@ meshes through external glTF image URIs, so the engine uploads each texture once
 UVs are metres / MATERIALS[name].tile, see mesh.py.
 """
 
-import math
 import os
 
 import numpy as np
 from PIL import Image
+
+from . import brushwork
 
 SIZE = 512
 
@@ -94,67 +95,6 @@ def _rgb(c):
     return np.array(c, np.float32)[None, None, :] / 255.0
 
 
-def paint_masonry(name, stone, mortar_rgb, cols, rows, joint=0.006, variation=0.16, rough=0.82, stagger=0.5, wet=0.0):
-    rng = _rng(name)
-    t = TexSet()
-    u, v = _grid_uv(t.size)
-    mortar, body, tone = _block_pattern(u, v, cols, rows, joint, stagger)
-    grain = fbm(rng, t.size, 8, 5)
-    blotch = fbm(rng, t.size, 3, 3)
-    streak = fbm(rng, t.size, 12, 3)
-    weather = 1.0 - 0.14 * np.clip(streak * 1.4 - 0.3, 0.0, 1.0)
-    shade = (1 - variation + 2 * variation * tone) * weather
-    col = _rgb(stone) * (shade * (0.84 + 0.28 * grain) * (0.88 + 0.24 * blotch))[..., None]
-    t.albedo = np.where(mortar[..., None], _rgb(mortar_rgb) * (0.72 + 0.3 * grain)[..., None], col)
-    t.height = np.where(mortar, -0.72, 0.30 * body + 0.20 * grain)
-    t.ao = np.where(mortar, 0.42, 0.80 + 0.20 * body)
-    base_rough = np.where(mortar, 0.94, rough - 0.10 * grain)
-    if wet > 0.0:
-        puddle = np.clip((blotch - 0.48) * 3.6, 0.0, 1.0) * wet
-        t.albedo *= (1.0 - 0.22 * puddle)[..., None]
-        base_rough = base_rough * (1.0 - 0.65 * puddle) + 0.14 * puddle
-    t.rough = base_rough
-    t.normal_strength = 5.4
-    return t
-
-
-def paint_cobble(name, stone, joint_rgb, size_cells=14):
-    rng = _rng(name)
-    t = TexSet()
-    u, v = _grid_uv(t.size)
-    fx, fy, col, row = _cells(u, v, size_cells, size_cells, 0.5)
-    cx, cy = fx - 0.5, fy - 0.5
-    r = np.sqrt((cx * 1.05) ** 2 + (cy * 1.2) ** 2)
-    dome = np.clip(1 - r / 0.5, 0, 1)
-    tone = _hash2(col, row)
-    grain = fbm(rng, t.size, 16, 4)
-    puddle = np.clip((fbm(rng, t.size, 3, 3) - 0.50) * 3.8, 0.0, 1.0)
-    joint = dome < 0.12
-    base = np.where(joint[..., None], _rgb(joint_rgb) * (0.75 + 0.3 * grain)[..., None],
-                    _rgb(stone) * ((0.74 + 0.38 * tone) * (0.84 + 0.26 * grain))[..., None])
-    t.albedo = base * (1.0 - 0.24 * puddle)[..., None]
-    t.height = np.sqrt(dome) * 0.92 + grain * 0.1
-    t.ao = 0.48 + 0.52 * np.sqrt(dome)
-    t.rough = np.where(joint, 0.92, (0.54 + 0.22 * grain) * (1.0 - 0.68 * puddle) + 0.12 * puddle)
-    t.normal_strength = 6.2
-    return t
-
-
-def paint_planks(name, wood, cols=6, rows=1.5, gap_rgb=(30, 20, 14)):
-    rng = _rng(name)
-    t = TexSet()
-    u, v = _grid_uv(t.size)
-    fx, fy, col, row = _cells(v, u, cols, rows, 0.37)
-    gap = (np.minimum(fx, 1 - fx) < 0.03) | (np.minimum(fy, 1 - fy) < 0.006)
-    tone = _hash2(col, row)
-    rings = np.sin((u * 3 + fbm(rng, t.size, 4, 3) * 2.2) * 40.0 + tone * 30) * 0.5 + 0.5
-    t.albedo = np.where(gap[..., None], _rgb(gap_rgb), _rgb(wood) * ((0.8 + 0.3 * tone) * (0.86 + 0.18 * rings))[..., None])
-    t.height = np.where(gap, -0.5, rings * 0.1)
-    t.ao = np.where(gap, 0.5, 0.95)
-    t.rough = np.where(gap, 0.95, 0.7 + 0.1 * rings)
-    return t
-
-
 def paint_plaster(name, colour, stain=0.18):
     rng = _rng(name)
     t = TexSet()
@@ -165,24 +105,6 @@ def paint_plaster(name, colour, stain=0.18):
     t.ao = 0.9 + 0.1 * blotch
     t.rough = 0.88 + 0.08 * grain
     t.normal_strength = 2.0
-    return t
-
-
-def paint_roof_tiles(name, colour, cols=10, rows=14, slate=False):
-    rng = _rng(name)
-    t = TexSet()
-    u, v = _grid_uv(t.size)
-    fx, fy, col, row = _cells(u, v, cols, rows, 0.5)
-    tone = _hash2(col, row)
-    overlap = fy
-    edge = np.minimum(fx, 1 - fx) < 0.04
-    grain = fbm(rng, t.size, 12, 4)
-    shade = (0.75 + 0.3 * tone) * (0.55 + 0.45 * overlap) * (0.9 + 0.15 * grain)
-    t.albedo = _rgb(colour) * shade[..., None]
-    t.albedo = np.where(edge[..., None], t.albedo * 0.55, t.albedo)
-    t.height = overlap * 0.8 - edge * 0.4
-    t.ao = 0.55 + 0.45 * overlap
-    t.rough = (0.55 if slate else 0.75) + 0.2 * grain
     return t
 
 
@@ -231,31 +153,6 @@ def paint_ground(name, colour_a, colour_b, pebbles=0.0, rough=0.95):
     t.ao = 0.75 + 0.25 * fine
     t.rough = np.full((t.size, t.size), rough, np.float32)
     t.normal_strength = 3.0
-    return t
-
-
-def paint_grass(name):
-    rng = _rng(name)
-    t = paint_ground(name, (88, 112, 50), (124, 128, 62))
-    blades = fbm(rng, t.size, 64, 2)
-    t.albedo *= (0.8 + 0.4 * blades)[..., None]
-    return t
-
-
-def paint_rock(name, colour, strata=True):
-    rng = _rng(name)
-    t = TexSet()
-    u, v = _grid_uv(t.size)
-    big = fbm(rng, t.size, 3, 6)
-    fine = fbm(rng, t.size, 24, 3)
-    bands = np.sin((v + big * 0.35) * math.pi * 9) * 0.5 + 0.5 if strata else big
-    crack = np.abs(fbm(rng, t.size, 6, 3) - 0.5) < 0.006
-    t.albedo = _rgb(colour) * ((0.72 + 0.32 * bands) * (0.85 + 0.25 * fine))[..., None]
-    t.albedo = np.where(crack[..., None], t.albedo * 0.7, t.albedo)
-    t.height = big * 1.2 + bands * 0.3 - crack * 0.8
-    t.ao = 0.7 + 0.3 * big
-    t.rough = 0.88 + 0.08 * fine
-    t.normal_strength = 5.0
     return t
 
 
@@ -327,12 +224,6 @@ def paint_wallpaper(name, base, figure):
     return t
 
 
-def paint_ballast(name):
-    t = paint_ground(name, (92, 84, 74), (70, 66, 62), pebbles=0.85, rough=0.95)
-    t.normal_strength = 6.0
-    return t
-
-
 def paint_bark(name, base, crevice, horizontal=False):
     rng = _rng(name)
     t = TexSet()
@@ -392,6 +283,10 @@ def paint_fungus(name, cap_rgb, deep_rgb, glow_rgb, glow_strength=0.6):
     return t
 
 
+def _painted(name, technique, *args, size=SIZE, **details):
+    return technique(TexSet(size), _rng(name + "/painted"), *args, **details)
+
+
 MATERIALS = {}
 
 
@@ -400,21 +295,21 @@ def _register(name, painter, tile, metallic=0.0, emissive=0.0, double_sided=Fals
                        "alpha_mode": alpha_mode}
 
 
-_register("cobble", lambda: paint_cobble("cobble", (128, 120, 108), (58, 54, 50)), 2.0)
-_register("cobble_dark", lambda: paint_cobble("cobble_dark", (68, 66, 66), (26, 24, 24)), 2.0)
-_register("flagstone", lambda: paint_masonry("flagstone", (162, 150, 132), (76, 70, 62), 3, 3, 0.008, 0.12, 0.62, 0.5, 0.75), 3.0)
-_register("ashlar", lambda: paint_masonry("ashlar", (188, 173, 148), (112, 102, 88), 2, 5, 0.006, 0.11, 0.78), 3.0)
-_register("ashlar_dark", lambda: paint_masonry("ashlar_dark", (96, 90, 84), (48, 44, 40), 2, 5, 0.006, 0.12, 0.82), 3.0)
-_register("brick_red", lambda: paint_masonry("brick_red", (124, 52, 36), (126, 116, 102), 4, 12, 0.006, 0.24, 0.84), 1.6)
-_register("brick_soot", lambda: paint_masonry("brick_soot", (64, 44, 36), (38, 34, 32), 4, 12, 0.006, 0.26, 0.88), 1.6)
-_register("plaster_cream", lambda: paint_plaster("plaster_cream", (204, 188, 158), 0.22), 3.0)
-_register("plaster_ochre", lambda: paint_plaster("plaster_ochre", (182, 136, 82), 0.24), 3.0)
-_register("plaster_grey", lambda: paint_plaster("plaster_grey", (134, 130, 124), 0.32), 3.0)
-_register("timber", lambda: paint_planks("timber", (72, 46, 30), 3, 1.0), 2.0)
-_register("planks", lambda: paint_planks("planks", (116, 80, 50)), 2.0)
-_register("planks_dark", lambda: paint_planks("planks_dark", (60, 42, 30)), 2.0)
-_register("slate", lambda: paint_roof_tiles("slate", (52, 58, 68), 9, 16, True), 2.0)
-_register("roof_tile", lambda: paint_roof_tiles("roof_tile", (138, 62, 42)), 2.0)
+_register("cobble", lambda: _painted("cobble", brushwork.paint_stones, [(150, 138, 120), (134, 126, 116), (162, 146, 122), (124, 120, 116)], (70, 62, 54), 14, 13, 0.0035, 0.020, size=1024, bevel=0.012), 2.0)
+_register("cobble_dark", lambda: _painted("cobble_dark", brushwork.paint_stones, [(88, 88, 94), (76, 78, 86), (98, 94, 92), (82, 86, 92)], (40, 38, 40), 13, 12, 0.0035, 0.018, size=1024, bevel=0.012), 2.0)
+_register("flagstone", lambda: _painted("flagstone", brushwork.paint_stones, [(170, 156, 132), (156, 146, 128), (180, 162, 134), (148, 140, 128), (164, 148, 122)], (92, 80, 66), 13, 9, 0.0024, 0.010, size=1024, bevel=0.008, tone=0.10), 3.0)
+_register("ashlar", lambda: _painted("ashlar", brushwork.paint_stones, [(202, 184, 154), (194, 178, 150), (208, 188, 152)], (138, 122, 100), 6, 3, 0.0022, 0.004, bevel=0.010, uneven=0.10, waver=0.002, tone=0.05, brush=0.06), 3.0)
+_register("ashlar_dark", lambda: _painted("ashlar_dark", brushwork.paint_stones, [(112, 106, 102), (104, 100, 100), (118, 110, 102)], (62, 58, 56), 6, 3, 0.0022, 0.004, bevel=0.010, uneven=0.10, waver=0.002, tone=0.06, brush=0.07), 3.0)
+_register("brick_red", lambda: _painted("brick_red", brushwork.paint_stones, [(150, 72, 50), (138, 62, 46), (162, 84, 56), (126, 58, 46)], (150, 128, 106), 14, 6, 0.0045, 0.006, bevel=0.010, uneven=0.10, waver=0.0025, tone=0.09, brush=0.07), 1.6)
+_register("brick_soot", lambda: _painted("brick_soot", brushwork.paint_stones, [(88, 64, 54), (78, 58, 52), (98, 70, 56), (74, 60, 58)], (54, 48, 46), 14, 6, 0.0045, 0.006, bevel=0.010, uneven=0.10, waver=0.0025, tone=0.09, brush=0.07), 1.6)
+_register("plaster_cream", lambda: _painted("plaster_cream", brushwork.paint_wash, (216, 200, 168), (200, 180, 146), 0.045), 3.0)
+_register("plaster_ochre", lambda: _painted("plaster_ochre", brushwork.paint_wash, (198, 150, 92), (176, 128, 78), 0.05), 3.0)
+_register("plaster_grey", lambda: _painted("plaster_grey", brushwork.paint_wash, (150, 146, 140), (130, 128, 128), 0.05), 3.0)
+_register("timber", lambda: _painted("timber", brushwork.paint_boards, [(96, 64, 42), (86, 56, 38)], (38, 25, 18), 3), 2.0)
+_register("planks", lambda: _painted("planks", brushwork.paint_boards, [(140, 100, 64), (128, 90, 58), (150, 108, 70)], (56, 38, 26), 6), 2.0)
+_register("planks_dark", lambda: _painted("planks_dark", brushwork.paint_boards, [(80, 58, 42), (72, 52, 40), (88, 62, 44)], (32, 23, 18), 6), 2.0)
+_register("slate", lambda: _painted("slate", brushwork.paint_shingles, [(74, 84, 100), (66, 76, 94), (82, 90, 104), (70, 86, 98)], 9, 10, 0.35), 2.0)
+_register("roof_tile", lambda: _painted("roof_tile", brushwork.paint_shingles, [(166, 82, 56), (152, 72, 50), (178, 94, 62), (158, 88, 66)], 8, 10, 1.0), 2.0)
 _register("copper", lambda: paint_metal("copper", (94, 150, 132), 0.42, 0.48, rivets=2, patina=(68, 118, 102)), 2.0, 0.48)
 _register("brass", lambda: paint_metal("brass", (214, 168, 86), 0.26, 0.86, rivets=2, patina=(122, 88, 42), scratch=0.12), 1.2, 0.86)
 _register("iron", lambda: paint_metal("iron", (56, 54, 58), 0.42, 0.88, rivets=4, patina=(76, 62, 48), scratch=0.18), 1.5, 0.88)
@@ -423,12 +318,12 @@ _register("rail", lambda: paint_metal("rail", (86, 82, 78), 0.36, 1.0), 1.0, 1.0
 _register("glass_lit", lambda: paint_window("glass_lit", (52, 40, 30), (232, 224, 206), (0, 0, 0), (2, 3), 0.0, 0.14), 1.0, 0.0, 0.0, True, "BLEND")
 _register("glass_dark", lambda: paint_window("glass_dark", (40, 34, 30), (185, 200, 212), (0, 0, 0), (2, 3), 0.0, 0.22), 1.0, 0.0, 0.0, True, "BLEND")
 _register("glass_teal", lambda: paint_window("glass_teal", (30, 40, 40), (190, 232, 224), (0, 0, 0), (3, 4), 0.0, 0.16), 1.0, 0.0, 0.0, True, "BLEND")
-_register("rock", lambda: paint_rock("rock", (118, 110, 98)), 6.0)
-_register("rock_dark", lambda: paint_rock("rock_dark", (60, 62, 64)), 6.0)
-_register("grass", lambda: paint_grass("grass"), 4.0)
-_register("dirt", lambda: paint_ground("dirt", (96, 76, 54), (120, 98, 70), 0.3), 4.0)
+_register("rock", lambda: _painted("rock", brushwork.paint_strata, [(136, 126, 112), (124, 116, 106), (146, 134, 114)]), 6.0)
+_register("rock_dark", lambda: _painted("rock_dark", brushwork.paint_strata, [(78, 80, 84), (68, 72, 78), (86, 84, 84)]), 6.0)
+_register("grass", lambda: _painted("grass", brushwork.paint_tufts, [(66, 92, 46), (82, 110, 52), (98, 126, 58), (118, 142, 66)]), 4.0)
+_register("dirt", lambda: _painted("dirt", brushwork.paint_wash, (126, 100, 72), (106, 82, 58), 0.09, 0.93), 4.0)
 _register("field", lambda: paint_ground("field", (120, 104, 54), (150, 132, 66)), 5.0)
-_register("ballast", lambda: paint_ballast("ballast"), 2.0)
+_register("ballast", lambda: _painted("ballast", brushwork.paint_stones, [(106, 98, 92), (94, 90, 90), (118, 106, 94), (86, 84, 88)], (56, 50, 48), 15, 13, 0.004, 0.022, size=1024, bevel=0.013, uneven=0.34), 2.0)
 _register("water", lambda: paint_water("water"), 6.0)
 _register("waterfall", lambda: paint_water("waterfall"), 4.0, 0.0, 1.35, True)
 _register("lava", lambda: paint_window("lava", (56, 16, 6), (255, 116, 24), (255, 108, 18), (1, 1), 1.8), 3.0, 0.0, 2.2, True)

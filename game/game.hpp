@@ -21,6 +21,7 @@
 #include "engine/render/texture_stream.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "engine/world/camera_collision.hpp"
+#include "game/content/weather.hpp"
 #include "game/content/titan_figure.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
@@ -57,7 +58,11 @@
 
 namespace game {
 
+enum class HitMatter : uint8_t { Flesh, Metal, Shield };
+
 struct GameOptions {
+    std::optional<WeatherKind> weather;
+    std::string loadingPicture;
     uint32_t seed = 1337;
     std::string name = "Held";
     bool profile = false;
@@ -148,6 +153,7 @@ public:
     bool showDistrictPhase(const std::string& phase);
     void setWorldTempo(float tempo) { if (districts_) districts_->tempo = tempo; }
     void setStructureDamage(float share);
+    bool travelTo(MapId map);
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
     void debugCombat(bool on) { debugCombat_ = on; }
     void debugFlight(bool on) { debugFlight_ = on; }
@@ -245,7 +251,7 @@ private:
     struct MenuLayout {
         float s = 2, ts = 1;  // HUD scale, text scale factor of the controls page (shrinks in small windows)
         MenuBox panel;
-        std::array<MenuBox, 8> entry{};  // selectable entries of the page (PauseMenu::entries())
+        std::array<MenuBox, 12> entry{};  // selectable entries of the page (PauseMenu::entries())
         float keyW = 0, colW = 0;        // controls page: key column and column widths
     };
     /** Handles Escape / navigation / clicks; true if the menu was open at the start of the frame or is now. */
@@ -253,6 +259,13 @@ private:
     MenuLayout menuLayout(int w, int h) const;  // framebuffer pixels; shared by drawing and mouse hit tests (game/hud.cpp)
     void drawPauseMenu(int w, int h);
     void swapPlayerClass(ClassId c, Sex sex);
+    void obeyMenu(const MenuCommand& cmd);
+    std::string menuEntryText(int entry) const;
+    void chooseNextLevel();
+    void chooseNextWeather();
+    void grantAllSkins();
+    void steerTitan(DistrictPhase phase);
+    void sayDeveloper(const std::string& text);
     PauseMenu menu_;
     void updateMouseLook(mm::Input& in, double mouseDx, double mouseDy);
     /** Holding RMB locks onto the enemy nearest the crosshair and the camera keeps it in view; releasing frees it. */
@@ -440,6 +453,26 @@ private:
     void updateDistricts(float dt);
     void tendTownMood();
     void applyDistrictMood(float dt);
+    void advanceWeather(float dt);
+    void applyWeather();
+    void noteScorch(mm::Vec3 at, float radius);
+    void addScorches(float dt);
+    void kickUpDust(const Actor& a, float dt);
+    void carryHordeSign(const Actor& a, int& torchLights);
+    void addHordeSigns(float dt);
+    void collectChimneys();
+    bool houseLost(mm::Vec3 at) const;
+    void addChimneySmoke();
+    void addSpores();
+    bool birdsWouldLandAt(mm::Vec2 at, float level) const;
+    void settleFlock(float dt);
+    void addBird(mm::Vec3 at, float yaw, float pitch, float wing, float size);
+    void addCirclingBirds();
+    void addBirds(float dt);
+    void addTownLife(float dt);
+    void throwBody(const Actor& a, mm::Vec3 blow, float damage);
+    void splashOf(HitMatter matter, mm::Vec3 at, mm::Vec3 blow, bool kill);
+    HitMatter matterOf(const Actor& a) const;
     void submitModel(const std::string& path, mm::Vec3 at, float yaw, float scale, uint32_t flags = 0);
     void submitModel(const std::string& path, const mm::Mat4& place, float scale, uint32_t flags = 0);
     struct ShownHouse {
@@ -599,6 +632,29 @@ private:
         float gravity;
     };
     std::vector<Spark> sparks_;
+    std::vector<mm::Particle> ambientParticles_;
+    double weatherSeconds_ = 0;
+    Weather weather_;
+    std::optional<MapId> chimneysKnown_;
+    std::vector<mm::Vec3> chimneys_;
+    struct Scorch {
+        mm::Vec3 at;
+        float radius, age;
+    };
+    std::vector<Scorch> scorches_;
+    struct BirdFlock {
+        mm::Vec2 at;
+        float ground;
+        mm::Vec2 away;
+        float flight;
+        uint32_t seed;
+        int birds;
+    };
+    std::vector<BirdFlock> flocks_;
+    float flockSearch_ = 0;
+    bool flocksSettled_ = false;
+    void scareFlock(BirdFlock& flock) const;
+    void addFlock(const BirdFlock& flock);
     struct LiveEffect {
         AbilityId ability;
         AbilityBuild build;
@@ -657,7 +713,10 @@ private:
         float lastTime = 0;
         float lastHit[2] = {-1, -1};
         int lod = -1;
+        mm::Vec2 throwWay;
+        float throwMetres = 0;
     };
+    mm::Vec3 thrownOffset(const Actor& a, const ActorFx& fx) const;
     /** Characters drawn this frame (party, enemies, showcase; the crowd counts its own): per LOD and triangles. */
     struct CharacterStats {
         std::array<int, CharacterModel::LODS> perLod{};

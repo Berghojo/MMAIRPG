@@ -464,6 +464,7 @@ void WorldSim::damage(Actor& attacker, Actor& target, float amount, float threat
 
 void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount, float threatMul, bool stagger) {
     if (!target.alive() || predicting_) return;
+    if (heroUnharmed_ && &target == &actors_.front()) return;
     if (target.ability.active() && evading(target)) {
         if (!target.ability.evaded) events_.push_back({CombatEvent::PerfectDodge, attackerId, target.id, amount, target.anim.pos + Vec3{0, 1.1f, 0}});
         target.ability.evaded = true;

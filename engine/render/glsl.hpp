@@ -28,6 +28,7 @@ layout(std140, binding = 0) uniform Frame {
   vec4 u_lightDepth;    // cluster near, far, slices / log2(far / near), haze sub-slices per cluster (0 = no haze)
   vec4 u_weather;       // wetness 0..1, haze scattering per metre, haze froxels per cluster tile edge, studio (1: grey sky light)
   vec4 u_fogTint;       // rgb fog inscatter tint, w = playtest ambient level
+  vec4 u_wallTint;      // rgb palette of the district's walls, w = falling rain 0..1
 };
 layout(std140, binding = 4) uniform Style {
   vec3 rimColour; float rimPower;
@@ -306,6 +307,23 @@ vec3 styleRim(vec3 N, vec3 wp) {
   return style.rimColour * (style.rim * fresnel * g_styleRimMask * light);
 }
 
+const int STANDING_CALM = 1, STANDING_HERO = 2, STANDING_FOE = 3;
+const vec3 HERO_RIM = vec3(1.0, 0.84, 0.58), FOE_RIM = vec3(1.0, 0.36, 0.20);
+const float CALM_GREY_SHARE = 0.30, CALM_LEVEL = 0.86;
+vec3 figureRim(int standing, vec3 N, vec3 wp) {
+  if (standing < STANDING_HERO || playtestLighting() || u_weather.w > 0.5) return vec3(0.0);
+  vec3 toCamera = u_camPos.xyz - wp;
+  float distance = length(toCamera);
+  float grazing = 1.0 - clamp(dot(N, toCamera / distance), 0.0, 1.0);
+  float band = smoothstep(0.52, 0.90, grazing) * (0.45 + 0.55 * smoothstep(-0.4, 0.6, N.y));
+  float level = 0.10 + dot(skyRadiance(vec3(0.0, 1.0, 0.0), 5.0), vec3(0.2126, 0.7152, 0.0722)) * u_fog.w * 0.55 + dot(u_sunColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.05;
+  return (standing == STANDING_HERO ? HERO_RIM : FOE_RIM) * (band * level * mix(0.55, 1.0, smoothstep(5.0, 22.0, distance)));
+}
+vec3 calmed(int standing, vec3 albedo) {
+  if (standing != STANDING_CALM) return albedo;
+  return mix(albedo, vec3(dot(albedo, vec3(0.2126, 0.7152, 0.0722))), CALM_GREY_SHARE) * CALM_LEVEL;
+}
+
 // Writes direct (sun) and ambient (sky IBL) light separately: screen-space AO is applied to
 // the ambient part later in the resolve pass.
 const float PAINT_STEPS = 3.0;
@@ -470,8 +488,9 @@ void applyWetness(inout Surface s, vec3 wp, float porosity, bool puddles) {
   if (w <= 0.0) return;
   float up = clamp(s.N.y, 0.0, 1.0);
   float wet = w * mix(0.55, 1.0, up);
-  s.albedo *= mix(1.0, 0.44, wet * porosity);
-  s.rough = mix(s.rough, min(s.rough, 0.16), wet * 0.90);
+  bool softSheen = handPainted();
+  s.albedo *= mix(1.0, softSheen ? 0.62 : 0.44, wet * porosity);
+  s.rough = mix(s.rough, min(s.rough, softSheen ? 0.42 : 0.16), wet * 0.90);
   if (puddles) {
     float p = gasNoise(wp.xz * 0.21) * 0.62 + gasNoise(wp.xz * 0.85 + 3.7) * 0.38;
     float edgeLo = 0.64 - 0.26 * w;
@@ -481,12 +500,12 @@ void applyWetness(inout Surface s, vec3 wp, float porosity, bool puddles) {
     float puddle = smoothstep(edgeLo, edgeHi, p) * flatMask;
     s.albedo *= 1.0 - 0.18 * dampRim * (1.0 - puddle);
     s.albedo *= 1.0 - 0.36 * puddle;
-    s.rough = mix(s.rough, min(s.rough, 0.09), dampRim * 0.65);
+    s.rough = mix(s.rough, min(s.rough, softSheen ? 0.26 : 0.09), dampRim * 0.65);
     s.rough = mix(s.rough, 0.022, puddle);
     vec3 flatN = vec3(0.0, 1.0, 0.0);
     if (puddle > 0.05) {
       float camDist = length(u_camPos.xyz - wp);
-      float rippleFade = (1.0 - smoothstep(14.0, 46.0, camDist)) * smoothstep(0.18, 0.55, w);
+      float rippleFade = (1.0 - smoothstep(14.0, 46.0, camDist)) * smoothstep(0.05, 0.45, u_wallTint.w);
       if (rippleFade > 0.01) {
         vec2 rGrad = vec2(0.0);
         for (int rl = 0; rl < 2; rl++) {

@@ -1,0 +1,356 @@
+#include <algorithm>
+#include <cmath>
+
+#include "game/game.hpp"
+
+namespace game {
+using namespace mm;
+
+namespace {
+
+constexpr float DAMP_NIGHT = 0.07f;
+constexpr float RAIN_SUN_LOSS = 0.72f, FOG_SUN_LOSS = 0.45f;
+constexpr Vec3 RAIN_LIGHT{0.86f, 0.93f, 1.03f}, FOG_LIGHT{0.95f, 0.98f, 1.02f};
+
+constexpr float DUST_METRES = 42.0f, DUST_SPEED = 1.6f, DUST_PER_SECOND = 2.6f;
+constexpr size_t MOST_SPARKS = 900;
+constexpr float RUMBLE_METRES = 48.0f, RUMBLE_FULL_HORDE = 18.0f, RUMBLE_SHAKE = 0.30f;
+constexpr int FEWEST_RUMBLING = 8;
+constexpr int TORCH_EVERY = 5, BANNER_EVERY = 13;
+constexpr int MOST_TORCH_LIGHTS = 8;
+constexpr float SIGN_METRES = 130.0f;
+constexpr float SMALLEST_BEARER = 0.75f, LARGEST_BEARER = 1.6f;
+constexpr const char* TORCH_MODEL = "models/env/kit/any/prop_horde_torch.glb";
+constexpr const char* BANNER_MODEL = "models/env/kit/any/prop_horde_standard.glb";
+
+constexpr size_t MOST_SCORCHES = 20;
+constexpr float SAME_BLOW_SECONDS = 3.0f;
+constexpr float SCORCH_SECONDS = 28.0f, SCORCH_FADE = 6.0f, SCORCH_LARGEST = 5.0f;
+
+constexpr float CHIMNEY_METRES = 170.0f;
+constexpr int PUFFS = 7, MOST_CHIMNEYS = 26;
+constexpr float PUFF_SECONDS = 7.5f;
+constexpr float CHIMNEY_TOP_SHARE = 0.85f;
+
+constexpr int SPORES = 110;
+constexpr float SPORE_BOX = 22.0f;
+
+constexpr const char* BIRD_MODEL = "models/env/kit/any/prop_pigeon.glb";
+constexpr const char* WING_MODEL = "models/env/kit/any/prop_pigeon_wing.glb";
+constexpr size_t MOST_FLOCKS = 3;
+constexpr float FLOCK_NEAREST = 15.0f, FLOCK_FARTHEST = 34.0f, FLOCK_FORGOTTEN = 70.0f;
+constexpr float SCARED_BY_HERO = 6.5f, SCARED_BY_ENEMY = 10.0f;
+constexpr float FLIGHT_SECONDS = 7.0f, FLOCK_SEARCH_SECONDS = 1.5f;
+constexpr int CIRCLING_BIRDS = 7;
+
+float unitHash(uint32_t seed, int a, int b) { return float(hashToFloat(hash2(seed, a, b))); }
+
+Vec3 towards(const Vec3& from, const Vec3& to, float share) { return from + (to - from) * share; }
+
+Mat4 turned(Vec3 axis, float angle) { return Mat4::rotate(Quat::axisAngle(axis, angle)); }
+
+}  // namespace
+
+void Game::advanceWeather(float dt) {
+    weatherSeconds_ += double(dt);
+    if (sim_->run().active) {
+        weather_ = {};
+        return;
+    }
+    weather_ = opts_.weather ? steadyWeather(map_.id, *opts_.weather) : weatherAt(map_.id, weatherSeconds_);
+}
+
+void Game::applyWeather() {
+    const float night = smoothstep(0.22f, -0.1f, env_.sunDir.y);
+    const bool sheltered = activeIndoorBuilding_ >= 0;
+    env_.wetness = opts_.lightsDemo > 0 ? 0.85f : std::max(weather_.wet, DAMP_NIGHT * night);
+    env_.rain = sheltered ? 0.0f : weather_.rain;
+    env_.fogDensity *= 1.0f + 1.2f * weather_.rain + 5.0f * weather_.fog;
+    env_.haze += 0.010f * weather_.rain + 0.022f * weather_.fog;
+    env_.overcast = std::max(weather_.rain, 0.6f * weather_.fog);
+    env_.sunlight = 1.0f - RAIN_SUN_LOSS * weather_.rain - FOG_SUN_LOSS * weather_.fog;
+    env_.wallTint = wallTintOf(map_.id);
+    env_.lightTint = env_.lightTint * districtLight(map_.id, env_.sunDir.y) * towards({1, 1, 1}, RAIN_LIGHT, weather_.rain) * towards({1, 1, 1}, FOG_LIGHT, weather_.fog);
+}
+
+void Game::noteScorch(Vec3 at, float radius) {
+    const bool fresh = std::none_of(scorches_.begin(), scorches_.end(), [&](const Scorch& s) { return s.age < SAME_BLOW_SECONDS && length(s.at - at) < 0.6f; });
+    if (!fresh) return;
+    if (scorches_.size() >= MOST_SCORCHES) scorches_.erase(scorches_.begin());
+    scorches_.push_back({at, std::min(radius, SCORCH_LARGEST), 0});
+}
+
+void Game::addScorches(float dt) {
+    for (const Telegraph& t : sim_->telegraphs()) {
+        if (t.heal || t.arrival || t.arming > 0 || t.from == Faction::Player || t.progress() < 0.93f) continue;
+        const bool cone = t.shape == Telegraph::Cone;
+        const Vec2 centre = cone ? t.center + Vec2{std::sin(t.yaw), std::cos(t.yaw)} * (t.radius * 0.55f) : t.center;
+        const Actor* owner = sim_->find(t.owner);
+        const float level = owner && owner->colossal == NOT_COLOSSAL ? owner->anim.pos.y : sim_->player().anim.pos.y;
+        noteScorch({centre.x, sim_->ground().height(centre.x, centre.y, level), centre.y}, t.radius * (cone ? 0.5f : 0.9f));
+    }
+    for (Scorch& s : scorches_) {
+        s.age += dt;
+        GroundMarker m;
+        m.center = s.at;
+        m.radius = s.radius;
+        m.pattern = GroundMarker::Scorch;
+        m.color = Vec3{2.6f, 0.62f, 0.10f} * std::exp(-s.age * 0.9f);
+        m.progress = std::min(1.0f, s.age * 12.0f) * std::clamp((SCORCH_SECONDS - s.age) / SCORCH_FADE, 0.0f, 1.0f);
+        renderer_->markers.push_back(m);
+    }
+    std::erase_if(scorches_, [](const Scorch& s) { return s.age >= SCORCH_SECONDS; });
+}
+
+void Game::kickUpDust(const Actor& a, float dt) {
+    if (a.anim.airborne || length(a.anim.velocity) < DUST_SPEED || sparks_.size() > MOST_SPARKS || fx_.range(0, 1) > DUST_PER_SECOND * dt) return;
+    const bool splash = weather_.wet > 0.4f;
+    const Vec3 at = a.anim.pos + Vec3{float(fx_.range(-0.3, 0.3)), 0.12f, float(fx_.range(-0.3, 0.3))};
+    const Vec3 drift{-a.anim.velocity.x * 0.12f, float(fx_.range(0.3, 0.8)), -a.anim.velocity.y * 0.12f};
+    if (splash) sparks_.push_back({at, drift * 2.2f, 0.35f, 0, 0.06f, {0.40f, 0.44f, 0.50f}, false, 7.0f});
+    else sparks_.push_back({at, drift, float(fx_.range(0.9, 1.7)), 0, float(fx_.range(0.22, 0.42)), {0.36f, 0.31f, 0.25f}, false, 0.1f});
+}
+
+void Game::carryHordeSign(const Actor& a, int& torchLights) {
+    if (!a.enemy.column || a.anim.scale < SMALLEST_BEARER || a.anim.scale > LARGEST_BEARER || a.enemy.lift > 0) return;
+    const bool banner = a.id % BANNER_EVERY == 0, torch = !banner && a.id % TORCH_EVERY == 0;
+    if (!banner && !torch) return;
+    const float sway = std::sin(a.anim.walkPhase * 2.0f * PI);
+    const Vec3 forward{std::sin(a.anim.yaw), 0, std::cos(a.anim.yaw)}, side{forward.z, 0, -forward.x};
+    const Vec3 grip = a.anim.pos + (side * 0.40f + forward * 0.22f) * a.anim.scale + Vec3{0, (1.28f + 0.04f * std::abs(sway)) * a.anim.scale, 0};
+    const Mat4 placed = Mat4::translate(grip) * turned({0, 1, 0}, a.anim.yaw) * turned({0, 0, 1}, 0.06f * sway) * Mat4::scale({a.anim.scale, a.anim.scale, a.anim.scale});
+    submitModel(banner ? BANNER_MODEL : TORCH_MODEL, placed, a.anim.scale);
+    if (!torch) return;
+    const Vec3 flame = placed.transformPoint({0, 0.70f, 0});
+    for (int i = 0; i < 4; ++i) {
+        const float t = std::fmod(a.anim.time * 1.9f + float(i) * 0.25f + unitHash(uint32_t(a.id), i, 5), 1.0f);
+        const float lick = std::sin(a.anim.time * 9.0f + float(i) * 2.1f) * 0.05f * t;
+        ambientParticles_.push_back({flame + Vec3{lick, t * 0.42f, lick * 0.6f}, 0.15f * (1.0f - 0.7f * t), Vec3{4.6f, 1.75f, 0.34f} * (1.0f - t), 1.0f, true});
+    }
+    if (torchLights++ < MOST_TORCH_LIGHTS) {
+        const float flicker = 0.85f + 0.15f * std::sin(a.anim.time * 13.0f + float(a.id));
+        renderer_->dynamicLights.push_back({flame, 7.5f, Vec3{3.0f, 1.35f, 0.42f} * flicker, 0.0f});
+    }
+}
+
+void Game::addHordeSigns(float dt) {
+    float tread = 0;
+    int running = 0, torchLights = 0;
+    for (const Actor& a : sim_->actors()) {
+        if (a.faction != Faction::Hostile || !a.alive() || a.colossal != NOT_COLOSSAL) continue;
+        const float distance = length(a.anim.pos - camera_.eye);
+        if (distance > SIGN_METRES) continue;
+        if (distance < DUST_METRES) kickUpDust(a, dt);
+        carryHordeSign(a, torchLights);
+        if (distance < RUMBLE_METRES && length(a.anim.velocity) > DUST_SPEED && !a.anim.airborne) ++running, tread += 1.0f - distance / RUMBLE_METRES;
+    }
+    if (running >= FEWEST_RUMBLING) shake_ = std::max(shake_, RUMBLE_SHAKE * std::min(1.0f, tread / RUMBLE_FULL_HORDE));
+}
+
+void Game::collectChimneys() {
+    if (chimneysKnown_ == map_.id) return;
+    chimneysKnown_ = map_.id;
+    chimneys_.clear();
+    if (!authoredMap_.loaded) return;
+    for (const AuthoredProp& p : authoredMap_.scene.props) {
+        if (!p.visible || p.lod == LOD_SHELL || p.lod == LOD_INTERIOR || p.glb.find("/chimney.glb") == std::string::npos) continue;
+        const UploadedGlb* model = pbrBank_.find(p.glb);
+        if (!model || model->parts.empty()) continue;
+        float top = 0;
+        for (const UploadedSubmesh& part : model->parts) top = std::max(top, part.mesh.center.y + part.mesh.radius * CHIMNEY_TOP_SHARE);
+        chimneys_.push_back(p.pos + Vec3{0, top * p.scale.y, 0});
+    }
+}
+
+bool Game::houseLost(Vec3 at) const {
+    return std::any_of(renderer_->ruins.begin(), renderer_->ruins.end(), [&](const RuinCut& r) {
+        const Vec2 off = Vec2{at.x, at.z} - r.at;
+        const float s = std::sin(r.yaw), c = std::cos(r.yaw);
+        return std::abs(off.x * c - off.y * s) < r.half.x + 0.5f && std::abs(off.x * s + off.y * c) < r.half.y + 0.5f && r.level < at.y;
+    });
+}
+
+void Game::addChimneySmoke() {
+    collectChimneys();
+    const float time = float(window_.time());
+    const float day = std::clamp(env_.sunDir.y * 3.0f + 0.25f, 0.10f, 1.0f) * env_.sunlight;
+    int smoking = 0;
+    for (size_t c = 0; c < chimneys_.size() && smoking < MOST_CHIMNEYS; ++c) {
+        const Vec3 mouth = chimneys_[c];
+        const float distance = length(mouth - camera_.eye);
+        if (unitHash(91, int(c), 1) > 0.55f || distance > CHIMNEY_METRES || !camera_.frustum.sphereVisible(mouth + Vec3{0, 4, 0}, 8.0f) || houseLost(mouth)) continue;
+        ++smoking;
+        const float fade = 1.0f - smoothstep(CHIMNEY_METRES * 0.7f, CHIMNEY_METRES, distance);
+        for (int i = 0; i < PUFFS; ++i) {
+            const float t = std::fmod(time / PUFF_SECONDS + float(i) / float(PUFFS) + unitHash(92, int(c), 2), 1.0f);
+            const float curl = std::sin(time * 0.7f + float(i) * 1.9f + float(c)) * 0.35f * t;
+            const Vec3 at = mouth + Vec3{env_.windDir.x * t * t * 5.5f + curl, 0.3f + t * 6.5f, env_.windDir.y * t * t * 5.5f - curl};
+            const float grey = 0.30f + 0.30f * t;
+            ambientParticles_.push_back({at, 0.35f + 1.5f * t, Vec3{1.0f, 0.97f, 0.94f} * (grey * day), 0.42f * fade * std::min(1.0f, t * 8.0f) * (1.0f - t), false});
+        }
+    }
+}
+
+void Game::addSpores() {
+    if (weather_.spores <= 0 || activeIndoorBuilding_ >= 0) return;
+    const float time = float(window_.time());
+    const auto wrapped = [](float value, float centre) { return centre + (value - centre) - SPORE_BOX * std::floor((value - centre) / SPORE_BOX + 0.5f); };
+    for (int i = 0; i < SPORES; ++i) {
+        const float a = unitHash(71, i, 0), b = unitHash(71, i, 1), c = unitHash(71, i, 2);
+        const Vec3 raw{a * SPORE_BOX + time * 0.22f + std::sin(time * 0.5f + c * 9.0f) * 0.6f, b * SPORE_BOX + time * (0.05f + 0.14f * c), c * SPORE_BOX + std::cos(time * 0.4f + a * 9.0f) * 0.7f};
+        const Vec3 at{wrapped(raw.x, camera_.eye.x), wrapped(raw.y, camera_.eye.y), wrapped(raw.z, camera_.eye.z)};
+        const float away = length(at - camera_.eye);
+        const float shown = smoothstep(0.8f, 2.0f, away) * (1.0f - smoothstep(SPORE_BOX * 0.36f, SPORE_BOX * 0.5f, away));
+        const float pulse = 0.55f + 0.45f * std::sin(time * 1.3f + a * 20.0f);
+        ambientParticles_.push_back({at, 0.022f + 0.030f * b, Vec3{0.25f + 0.5f * c, 1.5f, 1.05f - 0.5f * c} * (pulse * shown * weather_.spores), 1.0f, true});
+    }
+}
+
+bool Game::birdsWouldLandAt(Vec2 at, float level) const {
+    constexpr float STEP = 2.4f, EVEN = 0.12f;
+    const float ground = sim_->floorAt(at);
+    if (std::abs(ground - level) > 1.2f) return false;
+    for (const Vec2 off : {Vec2{STEP, 0}, Vec2{-STEP, 0}, Vec2{0, STEP}, Vec2{0, -STEP}})
+        if (std::abs(sim_->floorAt(at + off) - ground) > EVEN) return false;
+    return !map_.water.covers(at, ground);
+}
+
+void Game::settleFlock(float dt) {
+    flockSearch_ -= dt;
+    if (flockSearch_ > 0 || flocks_.size() >= MOST_FLOCKS || weather_.rain > 0.2f || env_.sunDir.y < -0.02f) return;
+    flockSearch_ = FLOCK_SEARCH_SECONDS;
+    const Vec3 hero = sim_->player().anim.pos;
+    const float angle = float(fx_.range(0, 2 * PI)), away = float(fx_.range(FLOCK_NEAREST, FLOCK_FARTHEST));
+    const Vec2 at{hero.x + std::sin(angle) * away, hero.z + std::cos(angle) * away};
+    const bool seen = flocksSettled_ && camera_.frustum.sphereVisible({at.x, hero.y, at.y}, 3.0f);
+    if (seen || !birdsWouldLandAt(at, hero.y)) return;
+    flocks_.push_back({at, sim_->floorAt(at), {}, -1.0f, uint32_t(fx_.range(1, 1e6)), 6 + int(fx_.range(0, 6))});
+}
+
+void Game::scareFlock(BirdFlock& flock) const {
+    const Vec3 centre{flock.at.x, flock.ground, flock.at.y};
+    auto flee = [&](Vec3 from) {
+        const Vec2 off{centre.x - from.x, centre.z - from.z};
+        flock.away = length(off) > 0.1f ? off * (1.0f / length(off)) : Vec2{0, 1};
+        flock.flight = 0;
+    };
+    const Vec3 hero = sim_->player().anim.pos;
+    if (length(hero - centre) < SCARED_BY_HERO) return flee(hero);
+    for (const Actor& a : sim_->actors())
+        if (a.alive() && a.faction == Faction::Hostile && length(a.anim.pos - centre) < SCARED_BY_ENEMY) return flee(a.anim.pos);
+}
+
+void Game::addBird(Vec3 at, float yaw, float pitch, float wing, float size) {
+    const Mat4 body = Mat4::translate(at) * turned({0, 1, 0}, yaw) * turned({1, 0, 0}, pitch) * Mat4::scale({size, size, size});
+    submitModel(BIRD_MODEL, body, size);
+    const bool folded = wing < -2.0f;
+    for (const float side : {0.0f, PI}) {
+        const float mirror = side > 0 ? -1.0f : 1.0f;
+        const Mat4 hinge = Mat4::translate({mirror * 0.05f, 0.155f, 0.0f});
+        const Mat4 swing = folded ? turned({0, 1, 0}, mirror * 1.35f) * turned({1, 0, 0}, 0.1f) : turned({0, 0, 1}, mirror * wing);
+        submitModel(WING_MODEL, body * hinge * swing * turned({0, 0, 1}, side), size);
+    }
+}
+
+void Game::addFlock(const BirdFlock& flock) {
+    const float time = float(window_.time());
+    for (int i = 0; i < flock.birds; ++i) {
+        const float a = unitHash(flock.seed, i, 0), b = unitHash(flock.seed, i, 1), c = unitHash(flock.seed, i, 2);
+        const float turn = a * 2 * PI, reach = 0.5f + 1.9f * std::sqrt(b);
+        const Vec3 rest{flock.at.x + std::sin(turn) * reach, flock.ground, flock.at.y + std::cos(turn) * reach};
+        const float t = flock.flight - 0.25f * c;
+        if (t < 0) {
+            const float peck = std::max(0.0f, std::sin(time * (3.0f + 2.0f * c) + a * 30.0f)) * (std::sin(time * 0.6f + b * 20.0f) > 0 ? 0.75f : 0.0f);
+            addBird(rest, c * 2 * PI + std::sin(time * 0.3f + a * 9.0f), peck, -9.0f, 1.0f);
+            continue;
+        }
+        const float heading = std::atan2(flock.away.x, flock.away.y) + (a - 0.5f) * 1.3f;
+        const float gone = t * (3.0f + 2.2f * c) + t * t * 0.35f;
+        const Vec3 at = rest + Vec3{std::sin(heading) * gone, t * (2.4f + 1.6f * b), std::cos(heading) * gone};
+        addBird(at, heading, -0.35f, 0.15f + 0.85f * std::sin(time * 27.0f + a * 12.0f), 1.0f);
+    }
+}
+
+void Game::addCirclingBirds() {
+    if (map_.id == MapId::Atoxic || map_.id == MapId::DieTiefe || env_.sunDir.y < 0 || weather_.rain > 0.5f) return;
+    const float time = float(window_.time());
+    const Vec3 hero = sim_->player().anim.pos;
+    for (int i = 0; i < CIRCLING_BIRDS; ++i) {
+        const float a = unitHash(83, i, 0), b = unitHash(83, i, 1);
+        const float round = time * (0.13f + 0.06f * b) + a * 2 * PI, radius = 26.0f + 34.0f * b;
+        const Vec3 at{hero.x + std::sin(round) * radius, hero.y + 34.0f + 13.0f * a + std::sin(time * 0.4f + a * 7.0f) * 1.5f, hero.z + std::cos(round) * radius};
+        const float gliding = std::sin(time * 0.5f + b * 20.0f) > 0.1f ? 0.1f : 0.8f;
+        addBird(at, round + PI / 2, 0.0f, 0.12f + gliding * 0.6f * std::sin(time * 8.0f + a * 9.0f), 2.3f);
+    }
+}
+
+void Game::addBirds(float dt) {
+    if (sim_->run().active || activeIndoorBuilding_ >= 0) return;
+    settleFlock(dt);
+    flocksSettled_ = true;
+    const Vec3 hero = sim_->player().anim.pos;
+    for (BirdFlock& flock : flocks_) {
+        if (flock.flight < 0) scareFlock(flock);
+        else flock.flight += dt;
+        addFlock(flock);
+    }
+    std::erase_if(flocks_, [&](const BirdFlock& f) { return f.flight > FLIGHT_SECONDS || length(Vec2{f.at.x - hero.x, f.at.y - hero.z}) > FLOCK_FORGOTTEN; });
+    addCirclingBirds();
+}
+
+void Game::addTownLife(float dt) {
+    if (arena_ || opts_.studio) return;
+    addHordeSigns(dt);
+    addBirds(dt);
+    if (sim_->run().active) return;
+    addChimneySmoke();
+    addSpores();
+}
+
+void Game::throwBody(const Actor& a, Vec3 blow, float damage) {
+    constexpr float LARGEST_THROWN = 1.5f, STEP = 0.35f, STEP_HEIGHT = 0.45f;
+    if (a.faction != Faction::Hostile || a.colossal != NOT_COLOSSAL || a.anim.scale > LARGEST_THROWN || a.enemy.lift > 0) return;
+    const Vec2 way{blow.x, blow.z};
+    if (length(way) < 1e-3f) return;
+    const Vec2 direction = way * (1.0f / length(way));
+    const float wanted = std::clamp(0.9f + damage / 38.0f, 0.9f, 2.6f) / std::max(a.anim.scale, 0.6f);
+    float level = a.anim.pos.y, free = 0;
+    while (free < wanted) {
+        const Vec2 next = Vec2{a.anim.pos.x, a.anim.pos.z} + direction * (free + STEP);
+        const float floor = sim_->ground().height(next.x, next.y, level + 0.5f);
+        if (std::abs(floor - level) > STEP_HEIGHT) break;
+        level = floor, free += STEP;
+    }
+    ActorFx& fx = actorFx_[a.id];
+    fx.throwWay = direction, fx.throwMetres = std::min(free, wanted);
+}
+
+Vec3 Game::thrownOffset(const Actor& a, const ActorFx& fx) const {
+    constexpr float THROW_SECONDS = 0.55f, HOP_SHARE = 0.22f;
+    if (a.alive() || fx.throwMetres <= 0) return {};
+    const float t = std::clamp(a.deadTime / THROW_SECONDS, 0.0f, 1.0f);
+    const float gone = fx.throwMetres * (1.0f - (1.0f - t) * (1.0f - t));
+    return {fx.throwWay.x * gone, std::sin(PI * t) * HOP_SHARE * fx.throwMetres, fx.throwWay.y * gone};
+}
+
+HitMatter Game::matterOf(const Actor& a) const {
+    if (a.fx.shieldTime > 0) return HitMatter::Shield;
+    if (a.anim.species == Species::Automaton) return HitMatter::Metal;
+    if (!a.enemy.active()) return HitMatter::Flesh;
+    const EnemyDef& def = enemyCatalog().enemies[size_t(a.enemy.def)];
+    if (def.barrier.active() && a.enemy.barrier > 0) return HitMatter::Shield;
+    return def.species == Species::Automaton || def.armour.front > 0 || def.defense >= 20 ? HitMatter::Metal : HitMatter::Flesh;
+}
+
+void Game::splashOf(HitMatter matter, Vec3 at, Vec3 blow, bool kill) {
+    const int pieces = kill ? 16 : 7;
+    for (int i = 0; i < pieces; ++i) {
+        const Vec3 dir = normalize(blow * 1.1f + Vec3{float(fx_.range(-0.7, 0.7)), float(fx_.range(-0.1, 0.9)), float(fx_.range(-0.7, 0.7))});
+        const float speed = float(fx_.range(2.5, 7.5)), life = float(fx_.range(0.25, 0.6));
+        if (matter == HitMatter::Metal) sparks_.push_back({at, dir * speed, life, 0, float(fx_.range(0.022, 0.045)), {1.0f, 0.80f, 0.42f}, true, 11.0f});
+        else if (matter == HitMatter::Shield) sparks_.push_back({at, dir * (speed * 0.7f), life, 0, float(fx_.range(0.04, 0.08)), {0.32f, 0.72f, 1.0f}, true, 2.0f});
+        else sparks_.push_back({at, dir * (speed * 0.7f), life, 0, float(fx_.range(0.03, 0.065)), {0.30f, 0.035f, 0.025f}, false, 9.8f});
+    }
+}
+
+}  // namespace game

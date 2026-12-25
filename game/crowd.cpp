@@ -177,6 +177,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
             d.metallic = s.metal;
             d.emissive = s.emissive;
             d.material = s.type;
+            d.standing = Standing::Calm;
             d.seed = float(npcs[i].seed % 17);
             d.detailLayer = s.detailLayer;
             d.hideUnderwear = s.hideUnderwear;
