@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "game/content/civil_clothing.hpp"
@@ -43,6 +44,7 @@ struct NpcAppearanceRequest {
     std::string named;
     CivilEnvironment environment;
     WorldPhase phase = WorldPhase::Normal;
+    std::optional<Species> species;
 };
 
 class NPCAppearanceGenerator {
@@ -50,7 +52,7 @@ public:
     explicit NPCAppearanceGenerator(const CivilCatalog& catalog) : catalog_(catalog), clothing_(catalog) {}
 
     int professionFor(uint32_t seed, MapId district, NpcRole role) const;
-    CivilianIdentity identityFor(uint32_t seed, MapId district) const;
+    CivilianIdentity identityFor(uint32_t seed, MapId district, std::optional<Species> species = std::nullopt) const;
     CivilianLook generate(const NpcAppearanceRequest& request) const;
 
 private:

@@ -104,6 +104,7 @@ add_library(mm_game_logic STATIC
   game/content/sculpt_outfit.cpp
   game/content/model_asset.cpp
   game/content/carved_head.cpp
+  game/content/civil_model.cpp
   game/content/carved_body.cpp
   game/content/garment_asset.cpp
   game/content/weapons.cpp
@@ -279,7 +280,7 @@ endif()
 
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_evolution.cpp tests/test_enemies.cpp tests/test_events.cpp tests/test_save.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp tests/test_appearance.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_evolution.cpp tests/test_enemies.cpp tests/test_events.cpp tests/test_save.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp tests/test_appearance.cpp tests/test_civil.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_definitions(mm_tests PRIVATE MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts"
                                               MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"
