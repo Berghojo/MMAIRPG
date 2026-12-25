@@ -26,7 +26,8 @@ class WorldStream {
 public:
     void load(const mm::AuthoredScene& scene, const mm::TerrainGrid* terrain, mm::MeshPool& pool, PbrAssetBank& bank, mm::Renderer& renderer);
     void clear();
-    void update(const mm::Camera& cam, std::vector<mm::PbrDrawItem>& out, int focusBuilding = -1, int focusStorey = -1) const;
+    void update(const mm::Camera& cam, std::vector<mm::PbrDrawItem>& out, int focusBuilding = -1, int focusStorey = -1,
+                float maxShadowDist = 1e9f) const;
 
     void setRuins(std::vector<int> buildings) { ruins_ = std::move(buildings); }
 

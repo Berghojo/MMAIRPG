@@ -52,8 +52,7 @@ void Game::buildDungeonView() {
     const float fy = dungeon_.floorY;
     dungeonStatic_.clear();
     dungeonLive_.clear();
-    // pieces with their own instance: glow / fx materials need local coordinates
-    auto fx = [&](std::vector<DynamicInstance>& out, MeshHandle mesh, const Mat4& m, Vec3 albedo, int sub, float emissive) {
+    auto fx = [&](std::vector<DynamicInstance>& out, const MeshHandle& mesh, const Mat4& m, Vec3 albedo, int sub, float emissive) {
         DynamicInstance d;
         d.mesh = mesh;
         d.model = m;

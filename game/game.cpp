@@ -353,10 +353,11 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     if (!openSet(UNDERCITY, out.undercity))
         throw std::runtime_error(fmt("CC0-Fotoscans fuer Unterstadt fehlen (%s)", errors[UNDERCITY].c_str()));
 
-    const char* names[SETS] = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Muskelrelief", "Waesche", "Waescherelief", "Gesicht", "Gesichtsrelief", "Stadt", "Unterstadt"};
+    constexpr std::array<const char*, SETS> names = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Muskelrelief", "Waesche", "Waescherelief",
+                                                     "Gesicht",  "Gesichtsrelief", "Kopf",    "Stadt", "Unterstadt"};
     for (int i = 0; i < SETS; ++i)
         if (found[size_t(i)])
-            std::printf("  Texturen %-10s %-22s %4d px (Datei %d px), %6.1f MB\n", names[i], sets[size_t(i)].name.c_str(),
+            std::printf("  Texturen %-10s %-22s %4d px (Datei %d px), %6.1f MB\n", names[size_t(i)], sets[size_t(i)].name.c_str(),
                         int(sets[size_t(i)].size() >> skip[size_t(i)]), int(sets[size_t(i)].size()),
                         double(texbudget::setBytes(sets[size_t(i)].budgetInfo(0), skip[size_t(i)])) / 1048576.0);
     std::printf("Texturen: %.0f MB VRAM (Budget %.0f MB, %s), davon %.1f MB sofort, %.0f MB werden gestreamt; Anisotropie %.0fx\n",
@@ -1043,8 +1044,8 @@ void Game::updateAudio(float dt) {
     bool skillUsed = false;
     for (auto& g : healGate_) g.second -= dt;
     std::erase_if(healGate_, [](const auto& g) { return g.second <= 0; });
-    // combat events
-    std::vector<int> staffHitBy;  // lantern-staff attackers that hit this frame (their Heal is the Funkenglut spark)
+    staffHitByScratch_.clear();
+    auto& staffHitBy = staffHitByScratch_;
     for (const CombatEvent& e : shown.events()) {
         const Actor* att = shown.find(e.attacker);
         const Actor* tgt = shown.find(e.target);
@@ -1166,9 +1167,8 @@ void Game::updateAudio(float dt) {
     if (partyPanel_ != audioPanel_) ui(partyPanel_ ? Sfx::UiPanelOpen : Sfx::UiPanelClose, 0.6f);
     audioPanel_ = partyPanel_;
     updateAmbience(dt);
-    // movement: footfalls, jump landings, dodge rolls (actors near the camera only)
-    std::vector<AudioTrack> next;
-    next.reserve(sim_->actors().size());
+    audioTrackScratch_.clear();
+    audioTrackScratch_.reserve(sim_->actors().size());
     for (const Actor& a : sim_->actors()) {
         const CharacterState& s = a.anim;
         AudioTrack t{a.id, s.walkPhase, 0, s.airborne, s.action};
@@ -1186,12 +1186,12 @@ void Game::updateAudio(float dt) {
                 play(step, s.pos, gain, sp == Species::Ratfolk ? 1.25f : 1.0f, 25);
             }
             t.fall = s.airborne ? std::min(it->fall, s.vertVel) : 0;
-            if (it->airborne && !s.airborne) play(Sfx::Land, s.pos, std::clamp(-it->fall / 8, 0.25f, 1.2f) * lightK);  // scaled by fall speed
+            if (it->airborne && !s.airborne) play(Sfx::Land, s.pos, std::clamp(-it->fall / 8, 0.25f, 1.2f) * lightK);
             if (s.action == Action::Dodge && it->action != Action::Dodge) play(sp == Species::Automaton ? Sfx::DodgeAutomaton : Sfx::Dodge, s.pos + Vec3{0, 0.8f, 0}, 0.9f);
         }
-        next.push_back(t);
+        audioTrackScratch_.push_back(t);
     }
-    audioTrack_.swap(next);
+    audioTrack_.swap(audioTrackScratch_);
 }
 
 void Game::updateAmbience(float dt) {
@@ -2012,9 +2012,9 @@ void Game::addWorldDoors(const Vec3& cam) {
     constexpr const char* LEAF_L = "models/env/kit/any/door_leaf_l.glb";
     constexpr const char* LEAF_R = "models/env/kit/any/door_leaf_r.glb";
     if (sim_->run().active || doors_.count() == 0 || !pbrBank_.find(LEAF_L) || !pbrBank_.find(LEAF_R)) return;
-    std::vector<int> near;
-    doors_.doorsNear(cam.x, cam.z, DOOR_DRAW_DISTANCE, near);
-    for (const int idx : near) {
+    doorScratch_.clear();
+    doors_.doorsNear(cam.x, cam.z, DOOR_DRAW_DISTANCE, doorScratch_);
+    for (const int idx : doorScratch_) {
         const WorldDoor& d = doors_.doors()[size_t(idx)];
         const float swing = d.openFrac * DoorSystem::MAX_SWING_RAD;
         const Vec3 right{d.right.x, 0.0f, d.right.y};
@@ -2228,7 +2228,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     charStats_.nearestPixels = std::max(charStats_.nearestPixels, pixels);
     const float flash = std::max(fx.hitFlash > 0 ? 0.72f * std::min(1.0f, fx.hitFlash / 0.11f) : 0.0f,
                                  a.anim.action == Action::Hit && a.anim.actionTime < 0.12f ? 0.45f : 0.0f);
-    auto instance = [&](MeshHandle mesh, int slot) {
+    auto instance = [&](const MeshHandle& mesh, int slot) {
         const SlotMaterial& s = look[size_t(slot)];
         DynamicInstance d;
         d.mesh = mesh;
@@ -2450,7 +2450,7 @@ void Game::hitStop(int actorId, float seconds) {
     fx.freeze = std::max(fx.freeze, seconds);
 }
 
-void Game::addProp(MeshHandle mesh, Vec3 pos, Vec3 size, float yaw, Vec3 albedo, int type, float emissive, float seed, float rough,
+void Game::addProp(const MeshHandle& mesh, Vec3 pos, Vec3 size, float yaw, Vec3 albedo, int type, float emissive, float seed, float rough,
                    float metal, int relief, float reliefTile) {
     DynamicInstance d;
     d.mesh = mesh;
@@ -2743,7 +2743,9 @@ void Game::render(float dt) {
     renderer_->pbrItems.clear();
     updateRuins(dt);
     if (sim_->run().active || arena_) renderer_->staticPbrScene.clear();
-    else if (authoredMap_.loaded && !opts_.studio) worldStream_.update(camera_, renderer_->staticPbrScene, activeIndoorBuilding_, activeIndoorStorey_);
+    else if (authoredMap_.loaded && !opts_.studio)
+        worldStream_.update(camera_, renderer_->staticPbrScene, activeIndoorBuilding_, activeIndoorStorey_,
+                            renderer_->settings.shadowsOn() ? renderer_->settings.shadowDistance : 0.0f);
     renderer_->bones.clear();
     charStats_ = {};
     const Vec3 cam = camera_.eye;
@@ -2811,6 +2813,7 @@ void Game::render(float dt) {
     }
     std::erase_if(sparks_, [](const Spark& s) { return s.age >= s.life; });
     particles_.clear();
+    particles_.reserve(sparks_.size());
     for (const Spark& s : sparks_) {
         const float t = s.age / s.life;
         particles_.push_back({s.pos, s.size * (s.additive ? 1.3f - 0.6f * t : 1.0f + t * 2.0f), s.additive ? s.color * (9.5f * (1.0f - t)) : s.color,

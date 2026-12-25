@@ -37,11 +37,10 @@ void main() {
   if (dist - r > ti.w * u_distScale) return;
   uint camLod = dist < ti.z * u_lodScale ? 0u : 1u;
   for (int v = 0; v < u_viewCount; v++) {
-    if (dist - r > u_viewMax[v] || !cullSphere(v, c, r)) continue;
+    if (!viewActive(v) || dist - r > u_viewMax[v] || !cullSphere(v, c, r)) continue;
     uint lod = (v > 0 && u_shadowLod1 != 0) ? 1u : camLod;
     uint cmd = uint(v * u_typeCount * 2 + type * 2) + lod;
     uint slot = atomicAdd(cmds[cmd].instanceCount, 1u);
-    // full: undo, so the final count never exceeds the capacity (no clamp pass needed)
     if (slot < uint(u_cap)) outInst[cmds[cmd].baseInstance + slot] = it;
     else atomicAdd(cmds[cmd].instanceCount, 0xFFFFFFFFu);
   }
@@ -54,7 +53,9 @@ int64_t cellKey(int cx, int cz) { return (int64_t(cx) << 32) | int64_t(uint32_t(
 
 VegetationSystem::VegetationSystem(JobSystem& jobs, const Heightfield& hf, const MeshPool& pool, std::vector<VegetationType> types,
                                    std::vector<PlacementRule> rules)
-    : jobs_(jobs), hf_(hf), pool_(pool), types_(std::move(types)), rules_(std::move(rules)) {
+    : jobs_(jobs), hf_(hf), pool_(pool), types_(std::move(types)), rules_(std::move(rules)),
+      emptySlot_(SLOTS_PER_CELL, VegInstance{0, 0, 0, 0, 0, -1, 0, 0}),
+      slotScratch_(SLOTS_PER_CELL, VegInstance{0, 0, 0, 0, 0, -1, 0, 0}) {
     const int side = CELL_RADIUS * 2 + 2;
     const int maxCells = side * side;
     totalSlots_ = maxCells * SLOTS_PER_CELL;
@@ -124,12 +125,10 @@ void VegetationSystem::generate(Cell& c) const {
 
 void VegetationSystem::update(Vec3 cam, int budget) {
     const int ccx = int(std::floor(cam.x / CELL)), ccz = int(std::floor(cam.z / CELL));
-    // drop cells that left the radius
     for (auto it = cells_.begin(); it != cells_.end();) {
         Cell& c = *it->second;
         if (std::abs(c.cx - ccx) > CELL_RADIUS || std::abs(c.cz - ccz) > CELL_RADIUS) {
-            std::vector<VegInstance> empty(SLOTS_PER_CELL, VegInstance{0, 0, 0, 0, 0, -1, 0, 0});
-            instances_.update(size_t(c.slot) * SLOTS_PER_CELL * sizeof(VegInstance), empty.size() * sizeof(VegInstance), empty.data());
+            instances_.update(size_t(c.slot) * SLOTS_PER_CELL * sizeof(VegInstance), emptySlot_.size() * sizeof(VegInstance), emptySlot_.data());
             freeSlots_.push_back(c.slot);
             liveInstances_ -= c.instances.size();
             it = cells_.erase(it);
@@ -137,7 +136,6 @@ void VegetationSystem::update(Vec3 cam, int budget) {
             ++it;
         }
     }
-    // missing cells, nearest first
     std::vector<std::pair<int, std::pair<int, int>>> missing;
     for (int dz = -CELL_RADIUS; dz <= CELL_RADIUS; ++dz)
         for (int dx = -CELL_RADIUS; dx <= CELL_RADIUS; ++dx)
@@ -160,16 +158,22 @@ void VegetationSystem::update(Vec3 cam, int budget) {
         for (int i = b; i < e; ++i) generate(*fresh[size_t(i)]);
     });
     for (auto& c : fresh) {
-        std::vector<VegInstance> slotData(SLOTS_PER_CELL, VegInstance{0, 0, 0, 0, 0, -1, 0, 0});
-        std::copy(c->instances.begin(), c->instances.end(), slotData.begin());
-        instances_.update(size_t(c->slot) * SLOTS_PER_CELL * sizeof(VegInstance), slotData.size() * sizeof(VegInstance), slotData.data());
+        std::copy(emptySlot_.begin(), emptySlot_.end(), slotScratch_.begin());
+        std::copy(c->instances.begin(), c->instances.end(), slotScratch_.begin());
+        instances_.update(size_t(c->slot) * SLOTS_PER_CELL * sizeof(VegInstance), slotScratch_.size() * sizeof(VegInstance), slotScratch_.data());
         liveInstances_ += c->instances.size();
         cells_[cellKey(c->cx, c->cz)] = std::move(c);
     }
 }
 
 void VegetationSystem::cull(const CullViews& views, Vec3 cam) {
-    commands_.copyFrom(commandTemplate_, 0, 0, commands_.size());
+    if (views.activeMask == 0) return;
+    const size_t viewBytes = types_.size() * 2u * sizeof(DrawElementsCmd);
+    for (int v = 0; v < views.count && v < MAX_VIEWS; ++v) {
+        if (((views.activeMask >> v) & 1u) == 0u) continue;
+        const size_t off = size_t(v) * viewBytes;
+        commands_.copyFrom(commandTemplate_, off, off, viewBytes);
+    }
     instances_.bindBase(gl::SHADER_STORAGE_BUFFER, 0);
     visible_.bindBase(gl::SHADER_STORAGE_BUFFER, 1);
     commands_.bindBase(gl::SHADER_STORAGE_BUFFER, 2);

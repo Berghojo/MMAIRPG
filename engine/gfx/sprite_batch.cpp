@@ -110,7 +110,7 @@ SpriteBatch::SpriteBatch(gl::GLuint quad, int capacity)
     bindUnitQuad(quad);
     gl::GenBuffers(1, &buffer_);
     gl::BindBuffer(gl::ARRAY_BUFFER, buffer_);
-    gl::BufferData(gl::ARRAY_BUFFER, gl::GLsizeiptr(data_.size() * sizeof(float)), nullptr, gl::DYNAMIC_DRAW);
+    gl::BufferData(gl::ARRAY_BUFFER, gl::GLsizeiptr(data_.size() * sizeof(float)), nullptr, gl::STREAM_DRAW);
     const gl::GLsizei stride = FLOATS * 4;
     auto attr = [&](gl::GLuint loc, int size, gl::GLenum type, bool norm, size_t off) {
         gl::EnableVertexAttribArray(loc);
@@ -202,6 +202,7 @@ void SpriteBatch::flush() {
         return;
     }
     gl::BindBuffer(gl::ARRAY_BUFFER, buffer_);
+    gl::BufferData(gl::ARRAY_BUFFER, gl::GLsizeiptr(data_.size() * sizeof(float)), nullptr, gl::STREAM_DRAW);
     gl::BufferSubData(gl::ARRAY_BUFFER, 0, gl::GLsizeiptr(size_t(count_) * FLOATS * sizeof(float)), data_.data());
     shader_.use()
         .setVec2("u_cam", camera_->relX(), camera_->relY())

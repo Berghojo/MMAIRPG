@@ -36,7 +36,7 @@ void main() {
   uint lod = d < ti.x * u_lodScale ? 0u : (d < ti.y * u_lodScale ? 1u : 2u);
   for (int v = 0; v < u_viewCount; v++) {
     if (v > 0 && ti.w == 0.0) break;
-    if (d > u_viewMax[v] || !cullSphere(v, c, r)) continue;
+    if (!viewActive(v) || d > u_viewMax[v] || !cullSphere(v, c, r)) continue;
     uint cmd = (uint(v) * 3u + lod) * uint(u_typeCount) + uint(type);
     if (cmds[cmd].count == 0u) continue;
     uint slot = atomicAdd(cmds[cmd].instanceCount, 1u);
@@ -50,13 +50,12 @@ void main() {
 StaticProps::StaticProps(const MeshPool& pool, std::vector<StaticPropType> types, const std::vector<StaticInstance>& instances)
     : types_(std::move(types)), count_(instances.size()) {
     gl::GLint units = 0;
-    constexpr gl::GLenum MAX_TEXTURE_IMAGE_UNITS = 0x8872;  // fragment shader units (not in gl.hpp)
+    constexpr gl::GLenum MAX_TEXTURE_IMAGE_UNITS = 0x8872;
     gl::GetIntegerv(MAX_TEXTURE_IMAGE_UNITS, &units);
     std::printf("Stadt: %zu Instanzen, %zu Typen (GL_MAX_TEXTURE_IMAGE_UNITS = %d, benoetigt 19)\n", count_, types_.size(), units);
     if (units < 19) std::fprintf(stderr, "Warnung: zu wenige Textureinheiten fuer die Stadtmaterialien (16-18)\n");
 
     const size_t T = types_.size(), N = std::max<size_t>(count_, 1);
-    // first instance of every type (instances are sorted by type)
     std::vector<uint32_t> offset(T + 1, 0);
     for (const StaticInstance& s : instances) offset[size_t(s.params[0]) + 1]++;
     for (size_t t = 0; t < T; ++t) offset[t + 1] += offset[t];
@@ -98,8 +97,13 @@ StaticProps::~StaticProps() {
 }
 
 void StaticProps::cull(const CullViews& views, Vec3 cam) {
-    if (count_ == 0) return;
-    commands_.copyFrom(commandTemplate_, 0, 0, commands_.size());
+    if (count_ == 0 || views.activeMask == 0) return;
+    const size_t viewBytes = types_.size() * size_t(LODS) * sizeof(DrawElementsCmd);
+    for (int v = 0; v < views.count && v < MAX_VIEWS; ++v) {
+        if (((views.activeMask >> v) & 1u) == 0u) continue;
+        const size_t off = size_t(v) * viewBytes;
+        commands_.copyFrom(commandTemplate_, off, off, viewBytes);
+    }
     instances_.bindBase(gl::SHADER_STORAGE_BUFFER, 0);
     visible_.bindBase(gl::SHADER_STORAGE_BUFFER, 1);
     commands_.bindBase(gl::SHADER_STORAGE_BUFFER, 2);

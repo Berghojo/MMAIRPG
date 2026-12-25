@@ -171,6 +171,24 @@ void PbrMaterialLibrary::bindMaterialTextures(uint32_t materialId) const {
     textures_[b.dyeMaskTex].bind(4);
 }
 
+void PbrMaterialLibrary::bindMaterialTexturesCached(uint32_t materialId, std::array<uint32_t, 5>& bound, bool glassOnly) const {
+    const PbrMaterialBinding& b = material(materialId);
+    const std::array<uint32_t, 5> want = {b.baseColorTex, b.normalTex, b.ormTex, b.emissiveTex, b.dyeMaskTex};
+    for (unsigned unit = 0; unit < 5; ++unit) {
+        if (glassOnly && unit != 0 && unit != 2) continue;
+        if (bound[unit] == want[unit]) continue;
+        textures_[want[unit]].bind(unit);
+        bound[unit] = want[unit];
+    }
+}
+
+void PbrMaterialLibrary::bindBaseColorCached(uint32_t materialId, uint32_t& boundBase) const {
+    const PbrMaterialBinding& b = material(materialId);
+    if (b.gpu.alphaMode != 1u || boundBase == b.baseColorTex) return;
+    textures_[b.baseColorTex].bind(0);
+    boundBase = b.baseColorTex;
+}
+
 const PbrMaterialBinding& PbrMaterialLibrary::material(uint32_t materialId) const {
     return materials_[materialId < materials_.size() ? size_t(materialId) : 0u];
 }

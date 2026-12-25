@@ -38,19 +38,22 @@ vec3 styleSky(vec3 radiance, vec3 dir) {
   }
   return graded;
 }
+float dualMie(float mu) {
+  float g1 = 0.50, g2 = 0.86;
+  float hg1 = (1.0 - g1 * g1) / (4.0 * PI * pow(max(1.0 + g1 * g1 - 2.0 * g1 * mu, 1e-4), 1.5));
+  float hg2 = (1.0 - g2 * g2) / (4.0 * PI * pow(max(1.0 + g2 * g2 - 2.0 * g2 * mu, 1e-4), 1.5));
+  return hg1 * 0.65 + hg2 * 0.35;
+}
 vec3 fogInscatter(vec3 dir) {
+  float mu = dot(dir, u_sunDir.xyz);
+  float mie = dualMie(mu);
+  vec3 sunScatter = u_sunColor.rgb * (mie * u_fog.z);
   if (u_authoredSky > 0.0) {
     vec3 horizon = skyRadiance(normalize(vec3(dir.x, 0.04, dir.z)), 3.5) * u_authoredSky;
-    float mu = dot(dir, u_sunDir.xyz);
-    float g = 0.7;
-    float hg = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
-    return (horizon + u_sunColor.rgb * hg * u_fog.z) * u_fogTint.rgb;
+    return (horizon + sunScatter) * u_fogTint.rgb;
   }
   vec3 sky = skyRadiance(normalize(vec3(dir.x, max(dir.y, 0.03), dir.z)), 2.5) * u_misc.x;
-  float mu = dot(dir, u_sunDir.xyz);
-  float g = 0.7;
-  float hg = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
-  return styleSky((sky + u_sunColor.rgb * hg * u_fog.z) * u_fogTint.rgb, dir);  // GASLIGHT: soot tint
+  return styleSky((sky + sunScatter) * u_fogTint.rgb, dir);  // GASLIGHT: soot tint
 }
 float fogAmount(vec3 cam, vec3 dir, float dist) {
   float d0 = u_fog.x, k = u_fog.y;
@@ -124,46 +127,89 @@ out vec4 o_color;
 
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 
+float cloudFbm(vec2 p) {
+  float n = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    n += a * th_noised(p).x;
+    p = p * 2.03 + vec2(7.1, 4.3);
+    a *= 0.5;
+  }
+  return n * 0.5 + 0.5;
+}
+
 vec4 clouds(vec3 dir) {
   if (dir.y < 0.01) return vec4(0.0);
-  float t = (2600.0 - u_camPos.y) / dir.y;
-  vec2 p = (u_camPos.xz + dir.xz * t) * 0.00022 + u_wind.xy * u_time * 0.004;
-  float n = 0.0, a = 0.5;
-  vec2 q = p;
-  for (int i = 0; i < 5; i++) { n += a * th_noised(q).x; q = q * 2.03 + 7.1; a *= 0.5; }
   float cov = u_seed.w;
-  float dens = smoothstep(0.35 - cov, 0.85 - cov, n * 0.5 + 0.5);
   if (style.paintedSky > 0.5) {
-    float cover = smoothstep(0.62 - cov, 0.70 - cov, n * 0.5 + 0.5);
-    float crown = smoothstep(0.74 - cov, 0.80 - cov, n * 0.5 + 0.5);
+    float tp = (2600.0 - u_camPos.y) / dir.y;
+    vec2 pp = (u_camPos.xz + dir.xz * tp) * 0.00022 + u_wind.xy * u_time * 0.004;
+    float np = cloudFbm(pp);
+    float cover = smoothstep(0.62 - cov, 0.70 - cov, np);
+    float crown = smoothstep(0.74 - cov, 0.80 - cov, np);
     vec3 lit = skyRadiance(vec3(1.0, 0.0, 0.0), 0.0) * 0.5 + u_sunColor.rgb * 0.11;
     return vec4(mix(lit * 0.80, lit * 1.20, crown), cover * 0.85 * smoothstep(0.04, 0.2, dir.y));
   }
-  // light: density sampled a bit towards the sun
-  vec2 ps = p + u_sunDir.xz * 0.06;
-  float n2 = 0.0; a = 0.5; q = ps;
-  for (int i = 0; i < 3; i++) { n2 += a * th_noised(q).x; q = q * 2.03 + 7.1; a *= 0.5; }
-  float shade = exp(-max(n2 * 0.5 + 0.5 - (0.35 - cov), 0.0) * 3.0);
-  vec3 sky = skyRadiance(vec3(0.0, 1.0, 0.0), 3.0) * u_misc.x;
-  float sunForward = pow(max(dot(dir, u_sunDir.xyz), 0.0), 4.0);
-  vec3 cloudShadow = sky * mix(vec3(0.9), vec3(0.66, 0.72, 0.94), step(0.5, float(style.tonemapper)));
-  vec3 cloudSun = u_sunColor.rgb * (0.08 + 0.30 * shade + sunForward * (0.45 + 1.15 * shade)) * max(u_sunDir.y + 0.20, 0.0);
-  vec3 col = cloudShadow + cloudSun;
-  float horizon = smoothstep(0.01, 0.15, dir.y);
-  return vec4(col, dens * horizon);
+  const float R_EARTH = 6360000.0;
+  const float H_BOT = 2100.0;
+  const float H_TOP = 3200.0;
+  float r0 = R_EARTH + max(u_camPos.y, 0.0);
+  float b = r0 * dir.y;
+  float tBot = -b + sqrt(max(b * b + (R_EARTH + H_BOT) * (R_EARTH + H_BOT) - r0 * r0, 0.0));
+  float tTop = -b + sqrt(max(b * b + (R_EARTH + H_TOP) * (R_EARTH + H_TOP) - r0 * r0, 0.0));
+  const int STEPS = 6;
+  float dt = (tTop - tBot) / float(STEPS);
+  float j = ign(gl_FragCoord.xy);
+  vec2 drift = u_wind.xy * u_time * 0.0045;
+  vec3 skyTop = skyRadiance(vec3(0.0, 1.0, 0.0), 3.0) * u_misc.x;
+  vec3 skyHor = skyRadiance(normalize(vec3(dir.x, 0.06, dir.z)), 3.0) * u_misc.x;
+  float mu = max(dot(dir, u_sunDir.xyz), 0.0);
+  float sunForward = pow(mu, 4.0) * 0.55 + pow(mu, 18.0) * 1.40;
+  float lowSun = smoothstep(0.36, -0.05, u_sunDir.y) * u_sunDir.w;
+  vec3 shadowBase = mix(skyHor * 0.75, skyTop * 0.92, 0.5) * mix(vec3(0.90), vec3(0.64, 0.68, 0.94), step(0.5, float(style.tonemapper)));
+  vec3 warmBellyCol = style.skyHorizon * (lowSun * 0.26) * dot(u_sunColor.rgb, LUMINANCE);
+  vec3 sunLit = u_sunColor.rgb * max(u_sunDir.y + 0.18, 0.0);
+  vec3 accum = vec3(0.0);
+  float trans = 1.0;
+  for (int i = 0; i < STEPS; i++) {
+    float frac = (float(i) + 0.2 + 0.6 * j) / float(STEPS);
+    float t = mix(tBot, tTop, frac);
+    vec2 p = (u_camPos.xz + dir.xz * t) * 0.00021 + drift;
+    float baseN = cloudFbm(p);
+    float profile = smoothstep(0.0, 0.22, frac) * smoothstep(1.0, 0.32, frac);
+    float d = smoothstep(0.37 - cov, 0.86 - cov, baseN) * profile;
+    if (d > 0.002) {
+      float detail = th_noised(p * 4.2 + vec2(frac * 2.1, -frac * 1.7)).x * 0.5 + 0.5;
+      d = max(d - detail * 0.18 * (1.0 - profile), 0.0);
+      float nSun = cloudFbm(p + u_sunDir.xz * (0.045 + 0.03 * (1.0 - frac)));
+      float opt = max(nSun - (0.36 - cov), 0.0) * 3.4 * (1.15 - 0.5 * frac);
+      float beer = exp(-opt);
+      float powder = 1.0 - exp(-d * 3.2);
+      float shade = mix(beer, beer * (0.45 + 1.25 * powder), 0.65);
+      vec3 amb = mix(shadowBase * 0.75 + warmBellyCol, shadowBase * 1.15, frac);
+      vec3 directCol = sunLit * (0.07 + 0.38 * shade + sunForward * (0.35 + 1.15 * shade));
+      float stepAlpha = 1.0 - exp(-d * dt * 0.0024);
+      accum += trans * stepAlpha * (amb + directCol);
+      trans *= 1.0 - stepAlpha;
+      if (trans < 0.02) break;
+    }
+  }
+  float horizon = smoothstep(0.01, 0.16, dir.y);
+  float alpha = (1.0 - trans) * horizon;
+  vec3 col = alpha > 1e-4 ? accum / max(1.0 - trans, 1e-4) : vec3(0.0);
+  return vec4(col, alpha);
 }
 
-float contactShadow(vec3 world, float depth) {
-  if (u_sunDir.w < 0.5) return 1.0;
-  float viewZ = u_misc.w / depth;
-  if (viewZ > 85.0) return 1.0;
-  float jitter = hash3(vec3(gl_FragCoord.xy, u_misc.z));
-  float stepLen = 0.032 + viewZ * 0.0014;
-  vec3 p = world + u_sunDir.xyz * stepLen * jitter;
+float contactShadow(vec3 world, float viewZ) {
+  if (u_sunDir.w < 0.5 || u_cascadeSplits.w < 0.0 || u_sunColor.w < 9.0 || viewZ > 85.0) return 1.0;
+  float jitter = ign(gl_FragCoord.xy);
+  float stepLen = 0.030 + viewZ * 0.0013;
+  vec4 c0 = u_viewProj * vec4(world, 1.0);
+  vec4 cDir = u_viewProj * vec4(u_sunDir.xyz, 0.0);
+  float t = stepLen * jitter;
   float occ = 0.0;
   for (int i = 0; i < 16; i++) {
-    p += u_sunDir.xyz * stepLen;
-    vec4 clip = u_viewProj * vec4(p, 1.0);
+    t += stepLen;
+    vec4 clip = c0 + cDir * t;
     if (clip.w <= 0.0) break;
     vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) break;
@@ -171,13 +217,101 @@ float contactShadow(vec3 world, float depth) {
     if (d <= 0.0) continue;
     float sceneZ = u_misc.w / d;
     float diff = clip.w - sceneZ;
-    if (diff > 0.018 && diff < 0.32 + stepLen * 2.4) {
-      occ = 1.0 - float(i) / 16.0;
-      break;
+    float maxThick = 0.30 + stepLen * 2.4;
+    if (diff > 0.016 && diff < maxThick) {
+      float thickFade = smoothstep(0.016, 0.05, diff) * (1.0 - smoothstep(maxThick * 0.55, maxThick, diff));
+      float stepFade = 1.0 - float(i) / 16.0;
+      occ = max(occ, thickFade * stepFade);
+      if (occ > 0.85) break;
     }
   }
   float fade = 1.0 - smoothstep(50.0, 85.0, viewZ);
-  return 1.0 - occ * 0.72 * fade;
+  return 1.0 - occ * 0.76 * fade;
+}
+
+float gaslightContactShadow(vec3 world, float viewZ) {
+  if (u_lightGrid.w < 0.5 || u_sunColor.w < 9.0 || viewZ > 55.0) return 1.0;
+  float fade;
+  int base = gasClusterBase(world, fade);
+  if (base < 0) return 1.0;
+  uint n = min(g_clusters[base], 12u);
+  if (n == 0u) return 1.0;
+  vec3 bestDir = vec3(0.0);
+  float bestScore = 0.0;
+  float bestDist = 0.0;
+  for (uint i = 0u; i < n; i++) {
+    uint li = gasLightIndex(base, i);
+    vec4 pr = g_lights[li * 2u];
+    vec3 L = pr.xyz - world;
+    float d2 = dot(L, L), r2 = pr.w * pr.w;
+    if (d2 >= r2 || d2 < 0.04) continue;
+    float score = dot(g_lights[li * 2u + 1u].rgb, LUMINANCE) * gasAtten(d2, r2);
+    if (score > bestScore) {
+      bestScore = score;
+      bestDist = sqrt(d2);
+      bestDir = L / bestDist;
+    }
+  }
+  if (bestScore < 0.06) return 1.0;
+  float jitter = ign(gl_FragCoord.xy + vec2(11.0, 23.0));
+  float maxRay = min(0.55 + viewZ * 0.012, bestDist - 0.15);
+  if (maxRay <= 0.05) return 1.0;
+  float stepLen = maxRay / 8.0;
+  vec4 c0 = u_viewProj * vec4(world, 1.0);
+  vec4 cDir = u_viewProj * vec4(bestDir, 0.0);
+  float t = stepLen * jitter;
+  float occ = 0.0;
+  for (int i = 0; i < 8; i++) {
+    t += stepLen;
+    vec4 clip = c0 + cDir * t;
+    if (clip.w <= 0.0) break;
+    vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) break;
+    float d = textureLod(u_depth, uv, 0.0).r;
+    if (d <= 0.0) continue;
+    float sceneZ = u_misc.w / d;
+    float diff = clip.w - sceneZ;
+    float maxThick = 0.26 + stepLen * 2.0;
+    if (diff > 0.02 && diff < maxThick) {
+      float thickFade = smoothstep(0.02, 0.06, diff) * (1.0 - smoothstep(maxThick * 0.5, maxThick, diff));
+      occ = max(occ, thickFade * (1.0 - float(i) / 8.0));
+      if (occ > 0.8) break;
+    }
+  }
+  float distFade = (1.0 - smoothstep(32.0, 55.0, viewZ)) * fade;
+  float strength = mix(0.28, 0.52, u_misc.y);
+  return 1.0 - occ * strength * distFade;
+}
+
+vec4 sampleAoBilateral(vec2 uv, float viewZ) {
+  vec2 aoSize = vec2(textureSize(u_ao, 0));
+  vec2 invAo = 1.0 / aoSize;
+  vec2 f = uv * aoSize - 0.5;
+  vec2 base = floor(f);
+  vec2 frac = f - base;
+  vec4 sum = vec4(0.0);
+  float wsum = 0.0;
+  for (int dy = 0; dy <= 1; dy++) {
+    for (int dx = 0; dx <= 1; dx++) {
+      vec2 suv = clamp((base + vec2(float(dx), float(dy)) + 0.5) * invAo, invAo * 0.5, 1.0 - invAo * 0.5);
+      float sd = textureLod(u_depth, suv, 0.0).r;
+      float sz = sd > 0.0 ? u_misc.w / sd : 1e5;
+      float bil = (dx == 0 ? 1.0 - frac.x : frac.x) * (dy == 0 ? 1.0 - frac.y : frac.y);
+      float dz = abs(sz - viewZ) / max(viewZ, 0.1);
+      float w = bil / (1e-3 + dz * 25.0);
+      vec4 tap = textureLod(u_ao, suv, 0.0);
+      sum += vec4(tap.rgb * 2.0 - 1.0, tap.a) * w;
+      wsum += w;
+    }
+  }
+  if (wsum > 1e-5) {
+    vec4 res = sum / wsum;
+    float bnLen = length(res.xyz);
+    return vec4(bnLen > 0.01 ? res.xyz / bnLen : vec3(0.0, 1.0, 0.0), res.a);
+  }
+  vec4 fallback = textureLod(u_ao, uv, 0.0);
+  vec3 bn = fallback.rgb * 2.0 - 1.0;
+  return vec4(dot(bn, bn) > 0.01 ? normalize(bn) : vec3(0.0, 1.0, 0.0), fallback.a);
 }
 
 void main() {
@@ -194,25 +328,33 @@ void main() {
   if (depth <= 0.0 && u_authoredSky > 0.0) {
     vec3 col = skyRadiance(dir, 0.0) * u_authoredSky;
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    if (lum > 0.12 && dir.y > -0.02) {
+    if (lum > 0.06 && dir.y > -0.02) {
       float mu = dot(dir, u_sunDir.xyz);
       if (u_sunDir.w > 0.5) col += u_sunColor.rgb * (smoothstep(0.9997, 0.99998, mu) * 14.0 + pow(max(mu, 0.0), 14.0) * 0.35);
       vec4 c = clouds(dir);
       col = styleSky(mix(col, c.rgb, c.a * 0.85), dir);
     }
+    if (u_misc.y > 0.1 && dir.y > 0.0) {
+      vec3 g = floor(dir * 300.0);
+      float s0 = hash3(g);
+      float star = step(0.9986, s0) * (0.35 + 0.65 * hash3(g + 3.1));
+      vec3 starTint = mix(vec3(0.76, 0.86, 1.0), vec3(1.0, 0.88, 0.72), hash3(g + 9.7));
+      col += starTint * (star * u_misc.y * smoothstep(0.0, 0.25, dir.y) * 0.26);
+    }
     o_color = vec4(col + gaslightHaze(v_uv, 1e30), 1.0);  // GASLIGHT
     return;
   }
   if (depth <= 0.0) {
-    // sky
     vec3 col = skyRadiance(dir, 0.0) * u_misc.x;
     float mu = dot(dir, u_sunDir.xyz);
     if (u_sunDir.w > 0.5) col += u_sunColor.rgb * smoothstep(0.99992, 0.99999, mu) * 18.0;
-    else col += vec3(0.9, 0.95, 1.0) * smoothstep(0.99985, 0.99992, mu) * 0.6;
+    else col += vec3(0.85, 0.92, 1.0) * (smoothstep(0.99985, 0.99992, mu) * 0.65 + pow(max(mu, 0.0), 28.0) * 0.045);
     if (dir.y > 0.0) {
       vec3 g = floor(dir * 300.0);
-      float star = step(0.9985, hash3(g)) * (0.4 + 0.6 * hash3(g + 3.1));
-      col += vec3(star) * u_misc.y * smoothstep(0.0, 0.25, dir.y) * 0.25;
+      float s0 = hash3(g);
+      float star = step(0.9984, s0) * (0.35 + 0.65 * hash3(g + 3.1));
+      vec3 starTint = mix(vec3(0.76, 0.86, 1.0), vec3(1.0, 0.88, 0.72), hash3(g + 9.7));
+      col += starTint * (star * u_misc.y * smoothstep(0.0, 0.25, dir.y) * 0.30);
     }
     vec4 c = clouds(dir);
     col = styleSky(mix(col, c.rgb, c.a), dir);
@@ -221,14 +363,33 @@ void main() {
   }
   vec4 wp = u_invViewProj * vec4(ndc, depth, 1.0);
   vec3 world = wp.xyz / wp.w;
-  float ao = texture(u_ao, v_uv).r;
+  float viewZ = u_misc.w / depth;
+  vec4 aoBn = sampleAoBilateral(v_uv, viewZ);
+  float ao = aoBn.a;
+  vec3 bentN = aoBn.xyz;
   vec3 direct = texelFetch(u_direct, px, 0).rgb;
+  vec3 ambient = texelFetch(u_ambient, px, 0).rgb;
+  vec3 ambTint = ambient / max(max(ambient.r, max(ambient.g, ambient.b)), 1e-4);
+  vec3 aoRgb = mix(vec3(ao), ao / max(1.0 - (1.0 - ao) * ambTint * 0.45, vec3(0.25)), 0.65);
+  if (!studio && ao < 0.98) {
+    vec3 skyBent = skyRadiance(bentN, 5.0);
+    float bentLum = max(dot(skyBent, LUMINANCE), 1e-4);
+    vec3 bentTint = clamp(skyBent / bentLum, vec3(0.65), vec3(1.35));
+    ambient *= mix(vec3(1.0), bentTint, (1.0 - ao) * 0.28);
+  }
   if (studio) {
-    o_color = vec4(direct + texelFetch(u_ambient, px, 0).rgb * ao, 1.0);
+    o_color = vec4(direct + ambient * aoRgb, 1.0);
     return;
   }
-  vec3 color = playtestLighting() ? direct + texelFetch(u_ambient, px, 0).rgb : direct * contactShadow(world, depth) + texelFetch(u_ambient, px, 0).rgb * ao;
-  o_color = vec4(applyFog(color, world) + gaslightHaze(v_uv, u_misc.w / depth), 1.0);  // GASLIGHT
+  if (playtestLighting()) {
+    o_color = vec4(applyFog(direct + ambient, world) + gaslightHaze(v_uv, viewZ), 1.0);  // GASLIGHT
+    return;
+  }
+  float hasDirect = max(direct.r, max(direct.g, direct.b));
+  float cs = hasDirect > 1e-4 ? contactShadow(world, viewZ) : 1.0;
+  float gcs = hasDirect > 1e-4 ? gaslightContactShadow(world, viewZ) : 1.0;
+  vec3 color = direct * (cs * gcs) + ambient * aoRgb;
+  o_color = vec4(applyFog(color, world) + gaslightHaze(v_uv, viewZ), 1.0);  // GASLIGHT
 }
 )";
 
@@ -236,18 +397,24 @@ inline const std::string SSAO_FS = glsl::HEADER + R"(
 layout(binding = 1) uniform sampler2D u_gbuf;
 layout(binding = 3) uniform sampler2D u_depth;
 in vec2 v_uv;
-out float o_ao;
+out vec4 o_ao;
 vec3 worldAt(vec2 uv) {
   float d = textureLod(u_depth, uv, 0.0).r;
   vec4 p = u_invViewProj * vec4(uv * 2.0 - 1.0, d, 1.0);
   return p.xyz / p.w;
 }
 float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+float integrateArc(float h1, float h2, float n) {
+  float sinN = sin(n);
+  float cosN = cos(n);
+  return 0.25 * (-cos(2.0 * h1 - n) + cosN + 2.0 * h1 * sinN) + 0.25 * (-cos(2.0 * h2 - n) + cosN + 2.0 * h2 * sinN);
+}
 void main() {
   float d = textureLod(u_depth, v_uv, 0.0).r;
-  if (d <= 0.0) { o_ao = 1.0; return; }
-  vec3 p = worldAt(v_uv);
+  if (d <= 0.0) { o_ao = vec4(0.5, 1.0, 0.5, 1.0); return; }
+  float viewZ = u_misc.w / d;
   vec3 gn = textureLod(u_gbuf, v_uv, 0.0).xyz;
+  vec3 p = worldAt(v_uv);
   vec3 n;
   if (dot(gn, gn) > 0.01) {
     n = normalize(gn);
@@ -256,49 +423,123 @@ void main() {
     vec3 px = worldAt(v_uv + vec2(texel.x, 0.0)) - p, py = worldAt(v_uv + vec2(0.0, texel.y)) - p;
     n = normalize(cross(py, px));
   }
-  if (dot(n, u_camPos.xyz - p) < 0.0) n = -n;
-  float viewZ = u_misc.w / d;
-  float rnd = hash(gl_FragCoord.xy) * 6.2831853;
-  vec3 t = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0)));
-  vec3 b = cross(n, t);
-  const int N = 20;
-  float occNear = 0.0;
-  float occFar = 0.0;
-  for (int i = 0; i < N; i++) {
-    bool wide = i >= 10;
-    float fi = float(wide ? i - 10 : i) + 0.5;
-    float a = float(i) * 2.39996323 + rnd;
-    float r = sqrt(fi / 10.0);
-    float h = 1.0 - r * r;
-    vec3 dir = t * cos(a) * r + b * sin(a) * r + n * sqrt(max(h, 0.0));
-    float radius = wide ? 2.6 : 0.72;
-    float scale = mix(0.18, 1.0, fi / 10.0);
-    vec3 s = p + dir * (radius * scale);
-    vec4 c = u_viewProj * vec4(s, 1.0);
-    if (c.w <= 0.0) continue;
-    vec2 suv = c.xy / c.w * 0.5 + 0.5;
-    if (any(lessThan(suv, vec2(0.0))) || any(greaterThan(suv, vec2(1.0)))) continue;
-    float sd = textureLod(u_depth, suv, 0.0).r;
-    if (sd <= 0.0) continue;
-    float sceneZ = u_misc.w / sd;
-    float diff = c.w - sceneZ;
-    float bias = 0.025 + viewZ * 0.0005;
-    if (diff > bias) {
-      float fall = smoothstep(radius * 2.8, 0.0, diff - bias);
-      if (wide) occFar += fall;
-      else occNear += fall;
+  vec3 V = normalize(u_camPos.xyz - p);
+  if (dot(n, V) < 0.0) n = -n;
+  if (viewZ > 150.0) { o_ao = vec4(n * 0.5 + 0.5, 1.0); return; }
+
+  float rot = hash(gl_FragCoord.xy) * 3.14159265;
+  float jitter = hash(gl_FragCoord.xy + vec2(17.0, 31.0));
+  vec3 camRight = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
+  vec3 camUp = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
+  float worldRadius = mix(0.65, 2.2, smoothstep(4.0, 45.0, viewZ));
+  float projScale = u_proj[1][1] * 0.5;
+  float screenRad = clamp(worldRadius * projScale / max(viewZ, 0.25), 0.008, 0.11);
+  float aspect = u_viewport.y * u_viewport.z;
+
+  const int SLICES = 3;
+  const int STEPS = 4;
+  float visSum = 0.0;
+  vec3 bentSum = vec3(0.0);
+  for (int s = 0; s < SLICES; s++) {
+    float phi = rot + float(s) * (3.14159265 / float(SLICES));
+    vec2 dir2 = vec2(cos(phi) * aspect, sin(phi));
+    vec3 sliceDir = normalize(camRight * cos(phi) + camUp * sin(phi));
+    vec3 orthoDir = sliceDir - V * dot(sliceDir, V);
+    vec3 axis = normalize(cross(orthoDir, V));
+    vec3 projN = n - axis * dot(n, axis);
+    float projLen = max(length(projN), 1e-4);
+    float cosGamma = clamp(dot(projN, V) / projLen, -1.0, 1.0);
+    float signN = dot(projN, orthoDir) < 0.0 ? -1.0 : 1.0;
+    float gamma = signN * acos(cosGamma);
+    float c1 = -1.0, c2 = -1.0;
+
+    for (int side = 0; side < 2; side++) {
+      float sgn = side == 0 ? 1.0 : -1.0;
+      float maxCos = -1.0;
+      for (int st = 0; st < STEPS; st++) {
+        float frac = (float(st) + 0.25 + 0.7 * jitter) / float(STEPS);
+        float t = frac * frac;
+        vec2 suv = v_uv + dir2 * (sgn * screenRad * t);
+        if (any(lessThan(suv, vec2(0.001))) || any(greaterThan(suv, vec2(0.999)))) break;
+        float sd = textureLod(u_depth, suv, 0.0).r;
+        if (sd <= 0.0) continue;
+        vec3 sp = worldAt(suv);
+        vec3 delta = sp - p;
+        float dist2 = dot(delta, delta);
+        if (dist2 < 1e-5) continue;
+        float invDist = inversesqrt(dist2);
+        float hCos = dot(delta * invDist, V);
+        float fall = clamp((worldRadius * 2.2 - sqrt(dist2)) / (worldRadius * 1.4), 0.0, 1.0);
+        maxCos = max(maxCos, mix(-1.0, hCos, fall));
+      }
+      if (side == 0) c1 = maxCos;
+      else c2 = maxCos;
     }
+
+    float h1 = gamma + max(-acos(clamp(c2, -1.0, 1.0)) - gamma, -1.5707963);
+    float h2 = gamma + min(acos(clamp(c1, -1.0, 1.0)) - gamma, 1.5707963);
+    visSum += projLen * integrateArc(h1, h2, gamma);
+    float bentAng = 0.5 * (h1 + h2);
+    vec3 bentSlice = normalize(V * cos(bentAng) + normalize(orthoDir) * sin(bentAng));
+    bentSum += bentSlice * projLen;
   }
-  float aoNear = 1.0 - occNear * (1.45 / 10.0);
-  float aoFar = 1.0 - occFar * (0.95 / 10.0);
-  o_ao = clamp(aoNear * mix(1.0, aoFar, 0.65), 0.12, 1.0);
+
+  float rawAo = clamp(pow(visSum / float(SLICES), 1.25), 0.10, 1.0);
+  float distFade = 1.0 - smoothstep(100.0, 150.0, viewZ);
+  float ao = mix(1.0, rawAo, distFade);
+  vec3 bn = dot(bentSum, bentSum) > 1e-4 ? normalize(mix(n, normalize(bentSum), 0.65 * distFade)) : n;
+  o_ao = vec4(bn * 0.5 + 0.5, ao);
+}
+)";
+
+inline const std::string HIZ_COPY_CS = R"(#version 450 core
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform sampler2D u_depth;
+layout(r32f, binding = 0) writeonly uniform image2D u_out;
+void main() {
+  ivec2 sz = imageSize(u_out);
+  ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+  if (any(greaterThanEqual(p, sz))) return;
+  float d = texelFetch(u_depth, p, 0).r;
+  imageStore(u_out, p, vec4(d, 0.0, 0.0, 0.0));
+}
+)";
+
+inline const std::string HIZ_DOWN_CS = R"(#version 450 core
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform sampler2D u_src;
+layout(r32f, binding = 0) writeonly uniform image2D u_out;
+uniform int u_srcMip;
+void main() {
+  ivec2 dstSz = imageSize(u_out);
+  ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+  if (any(greaterThanEqual(p, dstSz))) return;
+  ivec2 srcSz = textureSize(u_src, u_srcMip);
+  ivec2 base = p * 2;
+  ivec2 hi = srcSz - 1;
+  float d0 = texelFetch(u_src, min(base, hi), u_srcMip).r;
+  float d1 = texelFetch(u_src, min(base + ivec2(1, 0), hi), u_srcMip).r;
+  float d2 = texelFetch(u_src, min(base + ivec2(0, 1), hi), u_srcMip).r;
+  float d3 = texelFetch(u_src, min(base + ivec2(1, 1), hi), u_srcMip).r;
+  float m = max(max(d0, d1), max(d2, d3));
+  if ((srcSz.x & 1) != 0 && p.x == dstSz.x - 1) {
+    m = max(m, texelFetch(u_src, min(base + ivec2(2, 0), hi), u_srcMip).r);
+    m = max(m, texelFetch(u_src, min(base + ivec2(2, 1), hi), u_srcMip).r);
+  }
+  if ((srcSz.y & 1) != 0 && p.y == dstSz.y - 1) {
+    m = max(m, texelFetch(u_src, min(base + ivec2(0, 2), hi), u_srcMip).r);
+    m = max(m, texelFetch(u_src, min(base + ivec2(1, 2), hi), u_srcMip).r);
+  }
+  imageStore(u_out, p, vec4(m, 0.0, 0.0, 0.0));
 }
 )";
 
 inline const std::string SSR_FS = glsl::HEADER + R"(
 layout(binding = 0) uniform sampler2D u_scene;
 layout(binding = 1) uniform sampler2D u_gbuf;
+layout(binding = 2) uniform sampler2D u_hiz;
 layout(binding = 3) uniform sampler2D u_depth;
+uniform int u_hizMaxMip;
 in vec2 v_uv;
 out vec4 o_color;
 
@@ -313,7 +554,11 @@ void main() {
   if (dot(gb.xyz, gb.xyz) < 0.01) { o_color = vec4(base, 1.0); return; }
   float rough = abs(gb.w);
   bool metallic = gb.w < 0.0;
-  if (rough > 0.52) { o_color = vec4(base, 1.0); return; }
+  if (rough > 0.54) { o_color = vec4(base, 1.0); return; }
+
+  float viewZ = u_misc.w / depth;
+  float distFade = 1.0 - smoothstep(105.0, 185.0, viewZ);
+  if (distFade <= 0.001) { o_color = vec4(base, 1.0); return; }
 
   vec3 N = normalize(gb.xyz);
   vec2 ndc = v_uv * 2.0 - 1.0;
@@ -322,90 +567,131 @@ void main() {
   vec3 V = normalize(u_camPos.xyz - world);
   vec3 R = reflect(-V, N);
   if (dot(R, N) <= 0.0) { o_color = vec4(base, 1.0); return; }
+  float facingFade = smoothstep(-0.25, 0.25, -dot(R, V));
+  if (facingFade <= 0.001) { o_color = vec4(base, 1.0); return; }
 
-  float viewZ = u_misc.w / depth;
-  float distFade = 1.0 - smoothstep(85.0, 150.0, viewZ);
-  if (distFade <= 0.001) { o_color = vec4(base, 1.0); return; }
-
+  vec4 c0 = u_viewProj * vec4(world, 1.0);
+  vec4 cDir = u_viewProj * vec4(R, 0.0);
   float jitter = ssrHash(gl_FragCoord.xy);
-  float t = 0.25 + jitter * 0.25;
-  float stepSz = 0.35 + viewZ * 0.012;
-  vec2 hitUv = vec2(-1.0);
+  float baseStep = 0.22 + viewZ * 0.008;
+  float t = baseStep * (0.6 + 0.8 * jitter);
   float prevT = 0.0;
+  int mip = 0;
+  int stayMip = 0;
+  vec2 hitUv = vec2(-1.0);
+  float hitT = 0.0;
   bool hit = false;
 
-  for (int i = 0; i < 28; i++) {
-    vec3 p = world + R * t;
-    vec4 c = u_viewProj * vec4(p, 1.0);
+  for (int i = 0; i < 44; i++) {
+    vec4 c = c0 + cDir * t;
     if (c.w <= 0.0) break;
     vec2 uv = c.xy / c.w * 0.5 + 0.5;
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) break;
-    float sd = textureLod(u_depth, uv, 0.0).r;
-    if (sd > 0.0) {
-      float sceneZ = u_misc.w / sd;
+    float rayDepth = u_misc.w / c.w;
+    float hizDepth = textureLod(u_hiz, uv, float(mip)).r;
+    if (hizDepth > 0.0 && rayDepth <= hizDepth) {
+      if (mip > 0) {
+        mip--;
+        stayMip = 3;
+        t = prevT + baseStep * exp2(float(mip) * 0.75);
+        continue;
+      }
+      float sceneZ = u_misc.w / hizDepth;
       float diff = c.w - sceneZ;
-      float thick = 0.45 + stepSz * 1.6;
+      float stepNow = max(t - prevT, baseStep);
+      float thick = 0.65 + stepNow * 2.2;
       if (diff > 0.02 && diff < thick) {
         float lo = prevT, hi = t;
         for (int b = 0; b < 5; b++) {
           float mid = 0.5 * (lo + hi);
-          vec4 mc = u_viewProj * vec4(world + R * mid, 1.0);
+          vec4 mc = c0 + cDir * mid;
           vec2 muv = mc.xy / mc.w * 0.5 + 0.5;
           float md = textureLod(u_depth, muv, 0.0).r;
           float mdiff = mc.w - (md > 0.0 ? u_misc.w / md : 1e5);
           if (mdiff > 0.02) { hi = mid; uv = muv; } else { lo = mid; }
         }
         hitUv = uv;
+        hitT = 0.5 * (lo + hi);
         hit = true;
         break;
       }
+    } else if (stayMip > 0) {
+      stayMip--;
+    } else if (mip < u_hizMaxMip && i > 2) {
+      mip++;
     }
     prevT = t;
-    t += stepSz;
-    stepSz *= 1.13;
+    t += baseStep * exp2(float(mip) * 0.75);
+    baseStep *= 1.045;
   }
 
   if (!hit) { o_color = vec4(base, 1.0); return; }
 
   vec2 edge = smoothstep(vec2(0.0), vec2(0.10), hitUv) * smoothstep(vec2(1.0), vec2(0.90), hitUv);
   float edgeFade = edge.x * edge.y;
-  float roughFade = 1.0 - smoothstep(0.08, 0.52, rough);
+  float roughFade = 1.0 - smoothstep(0.08, 0.54, rough);
   float NoV = clamp(dot(N, V), 0.0, 1.0);
   float f0 = metallic ? 0.52 : 0.04;
   float fres = f0 + (1.0 - f0) * pow(1.0 - NoV, 4.2);
-  float weight = clamp(fres * roughFade * edgeFade * distFade * (metallic ? 0.85 : 0.95), 0.0, 0.88);
+  float weight = clamp(fres * roughFade * edgeFade * distFade * facingFade * (metallic ? 0.88 : 0.96), 0.0, 0.90);
 
-  vec2 ts = u_viewport.zw * (1.0 + rough * 12.0);
-  vec3 refl = textureLod(u_scene, hitUv, 0.0).rgb * 0.44;
-  refl += (textureLod(u_scene, hitUv + vec2(ts.x, 0.0), 0.0).rgb +
-           textureLod(u_scene, hitUv - vec2(ts.x, 0.0), 0.0).rgb +
-           textureLod(u_scene, hitUv + vec2(0.0, ts.y), 0.0).rgb +
-           textureLod(u_scene, hitUv - vec2(0.0, ts.y), 0.0).rgb) * 0.14;
-  refl = min(refl, vec3(18.0));
+  float cone = clamp((rough * 1.15 + 0.015) * (0.45 + hitT * 0.24), 0.0, 0.42);
+  vec2 blurRad = u_viewport.zw * (1.0 + cone * 28.0);
+  float ang0 = jitter * 6.2831853;
+  vec3 reflSum = vec3(0.0);
+  float wSum = 0.0;
+  for (int k = 0; k < 9; k++) {
+    float r = k == 0 ? 0.0 : sqrt(float(k) / 8.0);
+    float ang = float(k) * 2.39996323 + ang0;
+    vec2 suv = clamp(hitUv + vec2(cos(ang), sin(ang)) * (r * blurRad), vec2(0.001), vec2(0.999));
+    vec3 tap = min(textureLod(u_scene, suv, 0.0).rgb, vec3(18.0));
+    float kw = 1.0 / (1.0 + 0.12 * dot(tap, vec3(0.2126, 0.7152, 0.0722)));
+    float rw = (k == 0 ? 1.4 : 1.0) * kw;
+    reflSum += tap * rw;
+    wSum += rw;
+  }
+  vec3 refl = reflSum / max(wSum, 1e-4);
 
-  o_color = vec4(mix(base, base * (1.0 - weight * 0.55) + refl * weight, 1.0), 1.0);
+  o_color = vec4(base * (1.0 - weight * 0.68) + refl * weight, 1.0);
 }
 )";
 
 inline const std::string AO_BLUR_FS = R"(#version 450 core
 layout(binding = 0) uniform sampler2D u_ao;
+layout(binding = 1) uniform sampler2D u_gbuf;
 layout(binding = 3) uniform sampler2D u_depth;
 uniform float u_near;
 in vec2 v_uv;
-out float o_ao;
+out vec4 o_ao;
 void main() {
   vec2 ts = 1.0 / vec2(textureSize(u_ao, 0));
   float zc = u_near / max(textureLod(u_depth, v_uv, 0.0).r, 1e-7);
-  float sum = 0.0, wsum = 0.0;
+  vec3 nc = textureLod(u_gbuf, v_uv, 0.0).xyz;
+  bool hasNc = dot(nc, nc) > 0.01;
+  if (hasNc) nc = normalize(nc);
+  vec4 sum = vec4(0.0);
+  float wsum = 0.0;
   for (int y = -2; y <= 1; y++)
     for (int x = -2; x <= 1; x++) {
-      vec2 uv = v_uv + (vec2(x, y) + 0.5) * ts;
+      vec2 off = vec2(x, y) + 0.5;
+      vec2 uv = v_uv + off * ts;
       float z = u_near / max(textureLod(u_depth, uv, 0.0).r, 1e-7);
-      float w = 1.0 / (1e-3 + abs(z - zc) / zc * 40.0);
-      sum += textureLod(u_ao, uv, 0.0).r * w;
+      float spatial = exp(-dot(off, off) * 0.32);
+      float depthW = 1.0 / (1e-3 + abs(z - zc) / zc * 40.0);
+      float normW = 1.0;
+      if (hasNc) {
+        vec3 ns = textureLod(u_gbuf, uv, 0.0).xyz;
+        if (dot(ns, ns) > 0.01) normW = max(pow(max(dot(nc, normalize(ns)), 0.0), 6.0), 0.02);
+      }
+      float w = spatial * depthW * normW;
+      vec4 tap = textureLod(u_ao, uv, 0.0);
+      sum += vec4(tap.rgb * 2.0 - 1.0, tap.a) * w;
       wsum += w;
     }
-  o_ao = sum / wsum;
+  vec4 avg = sum / max(wsum, 1e-5);
+  float bnLen = length(avg.xyz);
+  vec3 bn = bnLen > 0.01 ? avg.xyz / bnLen : (hasNc ? nc : vec3(0.0, 1.0, 0.0));
+  o_ao = vec4(bn * 0.5 + 0.5, clamp(avg.a, 0.0, 1.0));
 }
 )";
 
@@ -419,7 +705,6 @@ void main() {
 }
 )";
 
-/** One thread: adapts the exposure towards the scene average (no CPU read-back). */
 inline const std::string EXPOSURE_CS = R"(#version 450 core
 layout(local_size_x = 1) in;
 layout(binding = 0) uniform sampler2D u_logLum;
@@ -427,7 +712,7 @@ layout(r32f, binding = 0) uniform image2D u_exposure;
 uniform float u_dt;
 uniform float u_lod;
 uniform float u_bias;
-uniform float u_key;  // middle grey (lower at night)
+uniform float u_key;
 uniform float u_fixed;
 void main() {
   if (u_fixed > 0.0) {
@@ -436,10 +721,10 @@ void main() {
   }
   float avgLog = textureLod(u_logLum, vec2(0.5), u_lod).r;
   float target = u_key / exp2(avgLog) * u_bias;
-  target = clamp(target, 0.03, 80.0);
+  target = clamp(target, 0.05, 16.0);
   float cur = imageLoad(u_exposure, ivec2(0)).r;
   if (!(cur > 0.0) || cur > 1e6) cur = target;
-  float rate = target > cur ? 3.0 : 1.2;   // eyes adapt faster to brightness
+  float rate = target > cur ? 3.0 : 1.2;
   float e = cur + (target - cur) * (1.0 - exp(-u_dt * rate));
   imageStore(u_exposure, ivec2(0), vec4(e));
 }
@@ -479,10 +764,24 @@ in vec2 v_uv;
 out vec4 o_color;
 void main() {
   vec2 ts = 1.0 / vec2(textureSize(u_src, 0));
-  vec3 c = texture(u_src, v_uv).rgb * 0.5;
-  c += (texture(u_src, v_uv + ts * vec2(-1, -1)).rgb + texture(u_src, v_uv + ts * vec2(1, -1)).rgb +
-        texture(u_src, v_uv + ts * vec2(-1, 1)).rgb + texture(u_src, v_uv + ts * vec2(1, 1)).rgb) * 0.125;
-  o_color = vec4(c, 1.0);
+  vec3 a = texture(u_src, v_uv + ts * vec2(-2.0,  2.0)).rgb;
+  vec3 b = texture(u_src, v_uv + ts * vec2( 0.0,  2.0)).rgb;
+  vec3 c = texture(u_src, v_uv + ts * vec2( 2.0,  2.0)).rgb;
+  vec3 d = texture(u_src, v_uv + ts * vec2(-2.0,  0.0)).rgb;
+  vec3 e = texture(u_src, v_uv).rgb;
+  vec3 f = texture(u_src, v_uv + ts * vec2( 2.0,  0.0)).rgb;
+  vec3 g = texture(u_src, v_uv + ts * vec2(-2.0, -2.0)).rgb;
+  vec3 h = texture(u_src, v_uv + ts * vec2( 0.0, -2.0)).rgb;
+  vec3 i = texture(u_src, v_uv + ts * vec2( 2.0, -2.0)).rgb;
+  vec3 j = texture(u_src, v_uv + ts * vec2(-1.0,  1.0)).rgb;
+  vec3 k = texture(u_src, v_uv + ts * vec2( 1.0,  1.0)).rgb;
+  vec3 l = texture(u_src, v_uv + ts * vec2(-1.0, -1.0)).rgb;
+  vec3 m = texture(u_src, v_uv + ts * vec2( 1.0, -1.0)).rgb;
+  vec3 outCol = e * 0.125;
+  outCol += (a + c + g + i) * 0.03125;
+  outCol += (b + d + f + h) * 0.0625;
+  outCol += (j + k + l + m) * 0.125;
+  o_color = vec4(outCol, 1.0);
 }
 )";
 
@@ -491,13 +790,139 @@ layout(binding = 0) uniform sampler2D u_src;
 in vec2 v_uv;
 out vec4 o_color;
 void main() {
-  vec2 ts = 1.0 / vec2(textureSize(u_src, 0));
+  vec2 ts = 1.35 / vec2(textureSize(u_src, 0));
   vec3 c = texture(u_src, v_uv).rgb * 4.0;
   c += (texture(u_src, v_uv + ts * vec2(-1, 0)).rgb + texture(u_src, v_uv + ts * vec2(1, 0)).rgb +
         texture(u_src, v_uv + ts * vec2(0, -1)).rgb + texture(u_src, v_uv + ts * vec2(0, 1)).rgb) * 2.0;
   c += texture(u_src, v_uv + ts * vec2(-1, -1)).rgb + texture(u_src, v_uv + ts * vec2(1, -1)).rgb +
        texture(u_src, v_uv + ts * vec2(-1, 1)).rgb + texture(u_src, v_uv + ts * vec2(1, 1)).rgb;
   o_color = vec4(c / 16.0, 1.0);
+}
+)";
+
+inline const std::string TAA_FS = R"(#version 450 core
+layout(binding = 0) uniform sampler2D u_curr;
+layout(binding = 1) uniform sampler2D u_hist;
+layout(binding = 3) uniform sampler2D u_depth;
+uniform mat4 u_currInvViewProj;
+uniform mat4 u_currUnjitVP;
+uniform mat4 u_prevUnjitVP;
+uniform int u_valid;
+in vec2 v_uv;
+out vec4 o_color;
+
+vec3 rgbToYCoCg(vec3 c) {
+  return vec3(0.25 * c.r + 0.5 * c.g + 0.25 * c.b, 0.5 * c.r - 0.5 * c.b, -0.25 * c.r + 0.5 * c.g - 0.25 * c.b);
+}
+vec3 yCoCgToRgb(vec3 c) {
+  float t = c.x - c.z;
+  return max(vec3(t + c.y, c.x + c.z, t - c.y), vec3(0.0));
+}
+vec3 toneWeight(vec3 c) {
+  float l = dot(max(c, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722));
+  return max(c, vec3(0.0)) / (1.0 + l);
+}
+vec3 toneUnweight(vec3 c) {
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  return c / max(1.0 - l, 1e-4);
+}
+vec3 sampleCatmullRom(sampler2D tex, vec2 uv, vec2 texSize) {
+  vec2 pos = uv * texSize;
+  vec2 center = floor(pos - 0.5) + 0.5;
+  vec2 f = pos - center;
+  vec2 f2 = f * f;
+  vec2 f3 = f2 * f;
+  vec2 w0 = f2 - 0.5 * (f3 + f);
+  vec2 w1 = 1.5 * f3 - 2.5 * f2 + 1.0;
+  vec2 w3 = 0.5 * (f3 - f2);
+  vec2 w2 = 1.0 - w0 - w1 - w3;
+  vec2 w12 = w1 + w2;
+  vec2 tc0 = (center - 1.0) / texSize;
+  vec2 tc12 = (center + w2 / max(w12, vec2(1e-5))) / texSize;
+  vec2 tc3 = (center + 2.0) / texSize;
+  vec2 invMax = 1.0 - 0.5 / texSize;
+  vec2 invMin = 0.5 / texSize;
+  tc0 = clamp(tc0, invMin, invMax);
+  tc12 = clamp(tc12, invMin, invMax);
+  tc3 = clamp(tc3, invMin, invMax);
+  vec3 res = textureLod(tex, vec2(tc12.x, tc0.y), 0.0).rgb * (w12.x * w0.y)
+           + textureLod(tex, vec2(tc0.x, tc12.y), 0.0).rgb * (w0.x * w12.y)
+           + textureLod(tex, vec2(tc12.x, tc12.y), 0.0).rgb * (w12.x * w12.y)
+           + textureLod(tex, vec2(tc3.x, tc12.y), 0.0).rgb * (w3.x * w12.y)
+           + textureLod(tex, vec2(tc12.x, tc3.y), 0.0).rgb * (w12.x * w3.y);
+  float wSum = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+  return max(res / max(wSum, 1e-4), vec3(0.0));
+}
+vec3 clipAabb(vec3 aabbMin, vec3 aabbMax, vec3 p) {
+  vec3 center = 0.5 * (aabbMax + aabbMin);
+  vec3 ext = max(0.5 * (aabbMax - aabbMin), vec3(1e-5));
+  vec3 v = p - center;
+  vec3 units = abs(v / ext);
+  float maxU = max(units.x, max(units.y, units.z));
+  return maxU > 1.0 ? center + v / maxU : p;
+}
+
+void main() {
+  ivec2 sz = textureSize(u_curr, 0);
+  ivec2 hi = sz - 1;
+  ivec2 px = clamp(ivec2(gl_FragCoord.xy), ivec2(0), hi);
+  vec3 curr = max(texelFetch(u_curr, px, 0).rgb, vec3(0.0));
+  if (u_valid == 0) {
+    o_color = vec4(curr, 1.0);
+    return;
+  }
+
+  float bestD = 0.0;
+  ivec2 bestPx = px;
+  vec3 m1 = vec3(0.0);
+  vec3 m2 = vec3(0.0);
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      ivec2 sp = clamp(px + ivec2(x, y), ivec2(0), hi);
+      float d = texelFetch(u_depth, sp, 0).r;
+      if (d > bestD) { bestD = d; bestPx = sp; }
+      vec3 sc = rgbToYCoCg(toneWeight(texelFetch(u_curr, sp, 0).rgb));
+      m1 += sc;
+      m2 += sc * sc;
+    }
+  }
+  m1 /= 9.0;
+  vec3 sigma = sqrt(max(m2 / 9.0 - m1 * m1, vec3(0.0)));
+
+  vec2 dUv = (vec2(bestPx) + 0.5) / vec2(sz);
+  float reprojD = bestD > 0.0 ? bestD : 1e-4;
+  vec4 wp = u_currInvViewProj * vec4(dUv * 2.0 - 1.0, reprojD, 1.0);
+  wp.xyz /= max(abs(wp.w), 1e-6) * sign(wp.w >= 0.0 ? 1.0 : -1.0);
+  vec4 cCurr = u_currUnjitVP * vec4(wp.xyz, 1.0);
+  vec4 cPrev = u_prevUnjitVP * vec4(wp.xyz, 1.0);
+  if (cPrev.w <= 1e-4 || cCurr.w <= 1e-4) {
+    o_color = vec4(curr, 1.0);
+    return;
+  }
+  vec2 vel = (cCurr.xy / cCurr.w - cPrev.xy / cPrev.w) * 0.5;
+  vec2 prevUv = v_uv - vel;
+  if (any(lessThan(prevUv, vec2(0.0))) || any(greaterThan(prevUv, vec2(1.0)))) {
+    o_color = vec4(curr, 1.0);
+    return;
+  }
+
+  float speed = length(vel * vec2(sz));
+  float gamma = mix(1.18, 0.90, clamp(speed * 0.25, 0.0, 1.0));
+  vec3 aabbMin = m1 - gamma * sigma;
+  vec3 aabbMax = m1 + gamma * sigma;
+
+  vec3 histRgb = sampleCatmullRom(u_hist, prevUv, vec2(sz));
+  vec3 histY = rgbToYCoCg(toneWeight(histRgb));
+  vec3 clippedY = clipAabb(aabbMin, aabbMax, histY);
+  float clipDist = length(histY - clippedY);
+  vec3 currY = rgbToYCoCg(toneWeight(curr));
+
+  float alpha = mix(0.11, 0.24, clamp(speed * 0.15, 0.0, 1.0));
+  alpha = clamp(alpha + clamp(clipDist * 1.4, 0.0, 0.22), 0.08, 0.45);
+  vec3 blended = toneUnweight(yCoCgToRgb(mix(clippedY, currY, alpha)));
+  bvec3 bad = bvec3(isnan(blended.r) || isinf(blended.r), isnan(blended.g) || isinf(blended.g), isnan(blended.b) || isinf(blended.b));
+  blended = mix(max(blended, vec3(0.0)), curr, bad);
+  o_color = vec4(blended, 1.0);
 }
 )";
 
@@ -521,6 +946,29 @@ vec3 acesFitted(vec3 c) {
   vec3 b = c * (0.983729 * c + 0.4329510) + 0.238081;
   return clamp(outM * (a / b), 0.0, 1.0);
 }
+vec3 agxTonemap(vec3 c) {
+  const mat3 agxIn = mat3(
+    0.84247906, 0.04232824, 0.04237565,
+    0.07843360, 0.87846864, 0.07843360,
+    0.07922375, 0.07916613, 0.87914297);
+  const mat3 agxOut = mat3(
+    1.19687901, -0.05289685, -0.05297164,
+    -0.09802088, 1.15190313, -0.09804345,
+    -0.09902974, -0.09896118, 1.15107367);
+  const float minEv = -12.47393;
+  const float maxEv = 4.026069;
+  c = agxIn * max(c, vec3(0.0));
+  c = clamp(log2(max(c, vec3(1e-10))), minEv, maxEv);
+  c = (c - minEv) / (maxEv - minEv);
+  vec3 x2 = c * c;
+  vec3 x4 = x2 * x2;
+  c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
+  c = clamp(agxOut * c, 0.0, 1.0);
+  float l = dot(c, LUMA);
+  c = pow(max(c, vec3(0.0)), vec3(1.14));
+  c = max(mix(vec3(l), c, 1.12), vec3(0.0));
+  return pow(clamp(c, 0.0, 1.0), vec3(2.2));
+}
 vec3 hableCurve(vec3 x) {
   const float A = 0.15, B = 0.50, C = 0.10, D = 0.20, E = 0.02, F = 0.30;
   return (x * (A * x + C * B) + D * E) / (x * (A * x + B) + D * F) - E / F;
@@ -532,15 +980,20 @@ vec3 hableFilmic(vec3 c) {
 vec3 acesOnLuminance(vec3 c) {
   float luminance = dot(c, LUMA);
   if (luminance <= 1e-6) return vec3(0.0);
-  vec3 mapped = c * (dot(acesFitted(vec3(luminance)), LUMA) / luminance);
+  float mappedLum = dot(acesFitted(vec3(luminance)), LUMA);
+  vec3 mapped = c * (mappedLum / luminance);
   float peak = max(mapped.r, max(mapped.g, mapped.b));
+  float softDesat = smoothstep(0.72, 1.45, peak) * 0.55;
+  vec3 warmWhite = vec3(1.0, 0.97, 0.92);
+  mapped = mix(mapped, warmWhite * mappedLum, softDesat);
+  peak = max(mapped.r, max(mapped.g, mapped.b));
   if (peak <= 1.0) return mapped;
-  return mix(mapped / peak, vec3(1.0), 1.0 - 1.0 / peak);
+  return mix(mapped / peak, warmWhite, 1.0 - 1.0 / peak);
 }
 vec3 tonemap(vec3 c) {
   if (style.tonemapper == TONEMAP_FILMIC) return hableFilmic(c);
   if (style.tonemapper == TONEMAP_PAINTED) return acesOnLuminance(c);
-  return acesFitted(c);
+  return agxTonemap(c);
 }
 vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -610,9 +1063,11 @@ vec3 stylise(vec3 hdr, ivec2 px, ivec2 hi, float exposure, out float ink) {
   return hdr;
 }
 
+float ignTone(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+
 vec3 sunShafts(ivec2 hi) {
-  const int STEPS = 40;
-  const float DECAY = 0.955, STRENGTH = 0.065;
+  const int STEPS = 24;
+  const float DECAY = 0.93, STRENGTH = 0.065;
   if (u_sunDir.w < 0.5) return vec3(0.0);
   vec4 sunClip = u_viewProj * vec4(u_sunDir.xyz, 0.0);
   if (sunClip.w <= 0.0) return vec3(0.0);
@@ -621,7 +1076,7 @@ vec3 sunShafts(ivec2 hi) {
   float reach = 1.0 - smoothstep(0.12, 0.95, length(towardsSun * vec2(aspect, 1.0)));
   if (reach <= 0.0) return vec3(0.0);
   vec2 stepUv = towardsSun / float(STEPS);
-  vec2 uv = v_uv + stepUv * hash(gl_FragCoord.xy);
+  vec2 uv = v_uv + stepUv * ignTone(gl_FragCoord.xy);
   float open = 0.0, weight = 1.0, total = 0.0;
   for (int i = 0; i < STEPS; i++) {
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) break;
@@ -655,20 +1110,23 @@ vec3 grade(vec3 c, ivec2 px) {
   float d = dot(q, q);
   float edge = style.vignetteInner > 0.0 ? smoothstep(style.vignetteInner, 0.5, d) : d;
   c *= mix(vec3(1.0), style.vignetteColour, style.vignette * edge);
-  if (style.grain > 0.0) c *= 1.0 + (hash(vec2(px)) - 0.5) * style.grain;
+  if (style.grain > 0.0) c *= 1.0 + (hash(vec2(px) + fract(u_misc.z * 0.6180339) * 137.0) - 0.5) * style.grain;
   return c;
 }
 
 void main() {
   float exposure = texelFetch(u_exposure, ivec2(0), 0).r;
-  vec3 bloom = texture(u_bloom, v_uv).rgb;
-  vec3 anamorphic = (texture(u_bloom, v_uv + vec2(0.014, 0.0)).rgb + texture(u_bloom, v_uv - vec2(0.014, 0.0)).rgb +
-                     texture(u_bloom, v_uv + vec2(0.032, 0.0)).rgb * 0.5 + texture(u_bloom, v_uv - vec2(0.032, 0.0)).rgb * 0.5) * 0.14;
-  bloom = (bloom + anamorphic * vec3(0.85, 0.94, 1.15)) * style.bloomStrength;
+  vec3 bloom = vec3(0.0);
+  if (style.bloomStrength > 0.0) {
+    vec3 b0 = texture(u_bloom, v_uv).rgb;
+    vec3 anamorphic = (texture(u_bloom, v_uv + vec2(0.014, 0.0)).rgb + texture(u_bloom, v_uv - vec2(0.014, 0.0)).rgb +
+                       texture(u_bloom, v_uv + vec2(0.032, 0.0)).rgb * 0.5 + texture(u_bloom, v_uv - vec2(0.032, 0.0)).rgb * 0.5) * 0.14;
+    bloom = (b0 + anamorphic * vec3(0.85, 0.94, 1.15)) * style.bloomStrength;
+  }
   ivec2 px = ivec2(gl_FragCoord.xy);
   ivec2 hi = textureSize(u_hdr, 0) - 1;
   vec2 rad = v_uv - 0.5;
-  float ca = dot(rad, rad) * 0.0022;
+  float ca = u_weather.w > 0.5 ? 0.0 : dot(rad, rad) * 0.0022;
   vec3 hdr;
   if (ca > 0.00015) {
     hdr.r = texture(u_hdr, v_uv + rad * ca).r * exposure;
@@ -687,14 +1145,13 @@ void main() {
 }
 )";
 
-/** FXAA (after Lottes 3.11, quality preset ~12) + Contrast Adaptive Sharpening (CAS). */
 inline const std::string FXAA_FS = R"(#version 450 core
 layout(binding = 0) uniform sampler2D u_ldr;
 uniform int u_enabled;
 uniform int u_sharpen;
 in vec2 v_uv;
 out vec4 o_color;
-vec4 fxaa();
+vec4 fxaa(vec2 rcp);
 vec3 cas(vec3 center, vec2 rcp) {
   vec3 n = textureLod(u_ldr, v_uv + vec2(0.0, rcp.y), 0.0).rgb;
   vec3 s = textureLod(u_ldr, v_uv - vec2(0.0, rcp.y), 0.0).rgb;
@@ -707,15 +1164,16 @@ vec3 cas(vec3 center, vec2 rcp) {
   vec3 wt = amp * (-0.14);
   return clamp((center + (n + s + e + w) * wt) / (1.0 + 4.0 * wt), 0.0, 1.0);
 }
+float ignFxaa(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 // GASLIGHT: dither at output resolution (an upscaled internal-resolution dither blurs away -> banding in haze)
 void main() {
-  o_color = fxaa();
-  if (u_sharpen != 0) o_color.rgb = cas(o_color.rgb, 1.0 / vec2(textureSize(u_ldr, 0)));
-  o_color.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
-}
-vec4 fxaa() {
-  vec4 o_color;
   vec2 rcp = 1.0 / vec2(textureSize(u_ldr, 0));
+  o_color = fxaa(rcp);
+  if (u_sharpen != 0) o_color.rgb = cas(o_color.rgb, rcp);
+  float t = ignFxaa(gl_FragCoord.xy) + ignFxaa(gl_FragCoord.xy + vec2(37.0, 17.0)) - 1.0;
+  o_color.rgb += t / 255.0;
+}
+vec4 fxaa(vec2 rcp) {
   vec4 rgbM = textureLod(u_ldr, v_uv, 0.0);
   if (u_enabled == 0) return vec4(rgbM.rgb, 1.0);
   float lM = rgbM.a;
@@ -838,22 +1296,55 @@ vec3 interiorRoom(vec3 wp, vec3 N, vec3 dir, vec3 irradiance) {
                 d.y > 0.0 ? (CELL.y - f.y) / max(d.y, 1e-4) : f.y / max(-d.y, 1e-4), CELL.z / d.z);
   float th = min(t.x, min(t.y, t.z));
   vec3 hit = f + d * th;
-  vec3 albedo = vec3(0.34, 0.28, 0.22);
-  if (th == t.z) albedo = vec3(0.42, 0.34, 0.26);
-  else if (th == t.y) albedo = d.y < 0.0 ? vec3(0.20, 0.13, 0.08) : vec3(0.52, 0.46, 0.38);
   float seed = glassHash(cellId + vec3(floor(dot(wp, N) * 0.5), 0.0, N.x * 7.0 + N.z * 13.0));
-  float depthShade = 1.0 - 0.62 * clamp(hit.z / CELL.z, 0.0, 1.0);
-  vec3 ambient = playtestLighting() ? vec3(0.36, 0.40, 0.46) : irradiance * 0.22;
-  vec3 light = ambient * depthShade;
-  if (seed < 0.62) {
-    vec3 lamp = vec3(CELL.x * 0.5, CELL.y - 0.55, CELL.z * 0.52);
-    float fall = 1.0 / (1.0 + 0.16 * dot(hit - lamp, hit - lamp));
-    float lampGain = playtestLighting() ? 1.55 : mix(0.45, 1.35, u_misc.y) * 2.8;
-    float mood = fract(seed * 31.7);
-    vec3 lampCol = mood < 0.58 ? vec3(1.0, 0.64, 0.30) : mood < 0.80 ? vec3(0.32, 0.88, 1.0) : vec3(1.0, 0.42, 0.62);
-    light += lampCol * (lampGain * (0.75 + 0.65 * fract(seed * 17.0))) * fall;
+  float s2 = fract(seed * 31.73);
+  float s3 = fract(seed * 73.19);
+  vec3 wallCol = mix(vec3(0.32, 0.27, 0.21), vec3(0.24, 0.25, 0.22), s3);
+  vec3 wainscot = vec3(0.16, 0.11, 0.07);
+  vec3 albedo = hit.y < 1.05 ? wainscot : wallCol;
+  if (th == t.z) {
+    albedo = hit.y < 1.05 ? wainscot * 1.15 : wallCol * 1.12;
+    float shelf = smoothstep(0.03, 0.0, abs(fract(hit.y * 2.2) - 0.5) - 0.04) * step(1.1, hit.y) * step(hit.y, 2.5);
+    albedo *= 1.0 - 0.35 * shelf * step(0.45, s2);
+  } else if (th == t.y) {
+    albedo = d.y < 0.0 ? vec3(0.18, 0.12, 0.07) : vec3(0.48, 0.44, 0.38);
   }
-  return albedo * light;
+  float depthShade = 1.0 - 0.64 * clamp(hit.z / CELL.z, 0.0, 1.0);
+  vec3 ambient = playtestLighting() ? vec3(0.36, 0.40, 0.46) : irradiance * 0.16;
+  vec3 light = ambient * depthShade;
+  if (seed >= 0.32) {
+    float lampGain = playtestLighting() ? 1.55 : mix(0.35, 1.45, u_misc.y) * 2.6;
+    float bright = 0.65 + 0.70 * fract(seed * 17.3);
+    vec3 lampPos = vec3(CELL.x * (0.35 + 0.30 * s2), CELL.y - 0.55, CELL.z * (0.38 + 0.28 * s3));
+    vec3 lampCol = vec3(1.0, 0.62, 0.26);
+    if (seed > 0.90) {
+      lampCol = vec3(0.42, 0.80, 0.78);
+      bright *= 0.85;
+    } else if (seed > 0.74) {
+      lampPos = vec3(CELL.x * (0.28 + 0.44 * s3), 0.55, CELL.z * 0.78);
+      float flicker = 0.88 + 0.12 * sin(u_time * (5.5 + 3.0 * s2) + seed * 40.0);
+      lampCol = vec3(1.0, 0.36, 0.10) * flicker;
+      bright *= 1.25;
+    }
+    float fall = 1.0 / (0.65 + 0.20 * dot(hit - lampPos, hit - lampPos));
+    light += lampCol * (lampGain * bright * fall);
+  }
+  vec3 room = albedo * light;
+  vec2 wUv = f.xy / CELL.xy;
+  if (s2 > 0.35) {
+    float side = min(wUv.x, 1.0 - wUv.x);
+    float drapeEdge = 0.12 + 0.18 * smoothstep(0.15, 0.95, wUv.y) + 0.025 * sin(wUv.y * 18.0 + seed * 10.0);
+    float curtain = 1.0 - smoothstep(drapeEdge - 0.03, drapeEdge + 0.02, side);
+    float fold = 0.78 + 0.22 * sin(wUv.x * 55.0 + seed * 12.0);
+    vec3 clothCol = mix(vec3(0.28, 0.14, 0.10), vec3(0.38, 0.34, 0.26), s3) * fold;
+    vec3 clothLit = clothCol * (ambient + light * 0.35);
+    room = mix(room, clothLit, curtain * 0.88);
+  }
+  float mullionX = 1.0 - smoothstep(0.015, 0.03, abs(fract(wUv.x * 2.0 + 0.5) - 0.5));
+  float mullionY = 1.0 - smoothstep(0.015, 0.03, abs(fract(wUv.y * 2.0 + 0.5) - 0.5));
+  float mullion = max(mullionX, mullionY);
+  room = mix(room, vec3(0.04, 0.035, 0.03) + ambient * 0.18, mullion * 0.85);
+  return room;
 }
 
 void main() {
@@ -868,6 +1359,11 @@ void main() {
   vec3 N = normalize(v_normal);
   if (dot(N, V) < 0.0) N = -N;
   float rough = clamp(texture(u_pbrOrm, v_uv).g * mat.params.y, 0.04, 1.0);
+  if (u_weather.x > 0.02 && abs(N.y) < 0.85) {
+    vec2 ruv = vec2(dot(v_world, normalize(cross(vec3(0.0, 1.0, 0.0), N))) * 3.5, v_world.y * 0.85 + u_time * 0.35);
+    float streak = smoothstep(0.62, 0.92, sin(ruv.x * 9.0 + sin(ruv.y * 2.3)) * 0.5 + 0.5) * u_weather.x;
+    rough = mix(rough, 0.035, streak * 0.7);
+  }
   float NoV = max(dot(N, V), 1e-4);
   float F = (0.04 + 0.96 * pow(1.0 - NoV, 5.0)) * (1.0 - a);
   vec3 irradiance = texture(u_iblIrradiance, N).rgb * u_fog.w;
@@ -911,7 +1407,7 @@ layout(binding = 3) uniform sampler2D u_depth;
 layout(binding = 4) uniform sampler2D u_scene;
 in vec3 v_world;
 out vec4 o_color;
-vec2 waveGrad(vec2 p, float t) {
+vec2 waveGrad(vec2 p, float t, float detailFade) {
   vec2 g = vec2(0.0);
   const vec3 W[4] = vec3[](vec3(0.8, 0.6, 0.35), vec3(-0.5, 0.86, 0.6), vec3(0.2, -0.98, 1.1), vec3(-0.9, -0.3, 1.9));
   for (int i = 0; i < 4; i++) {
@@ -920,49 +1416,74 @@ vec2 waveGrad(vec2 p, float t) {
     float amp = 0.06 / k;
     g += d * k * amp * cos(dot(d, p) * k + t * sqrt(9.81 * k));
   }
-  vec3 n1 = th_noised(p * 1.7 + vec2(t * 0.35, t * 0.2));
-  vec3 n2 = th_noised(p * 3.9 - vec2(t * 0.25, -t * 0.4));
-  return g + n1.yz * 0.035 + n2.yz * 0.02;
+  if (detailFade > 0.01) {
+    vec3 n1 = th_noised(p * 1.7 + vec2(t * 0.35, t * 0.2));
+    vec3 n2 = th_noised(p * 3.9 - vec2(t * 0.25, -t * 0.4));
+    g += (n1.yz * 0.035 + n2.yz * 0.02) * detailFade;
+  }
+  return g;
 }
 void main() {
   vec3 wp = v_world;
-  vec2 g = waveGrad(wp.xz, u_time);
+  vec2 suv = gl_FragCoord.xy * u_viewport.zw;
+  float waterZ = u_misc.w / gl_FragCoord.z;
+  float detailFade = 1.0 - smoothstep(35.0, 160.0, waterZ);
+  vec2 g = waveGrad(wp.xz, u_time, detailFade);
   vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
   vec3 V = normalize(u_camPos.xyz - wp);
   float NoV = max(dot(N, V), 1e-3);
-  vec2 suv = gl_FragCoord.xy * u_viewport.zw;
-  float waterZ = u_misc.w / gl_FragCoord.z;
   float sceneZ = u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7);
   float thick = max(sceneZ - waterZ, 0.0);
-  vec2 refrUv = suv + N.xz * 0.03 * clamp(thick, 0.0, 1.0);
+  vec2 refrUv = clamp(suv + N.xz * 0.03 * clamp(thick, 0.0, 1.0), vec2(0.001), vec2(0.999));
+  float refrDepth = textureLod(u_depth, refrUv, 0.0).r;
+  float refrZ = refrDepth > 0.0 ? u_misc.w / refrDepth : 1e5;
+  if (refrZ < waterZ) {
+    refrUv = suv;
+  } else {
+    thick = max(refrZ - waterZ, 0.0);
+  }
   vec3 refr = texture(u_scene, refrUv).rgb;
+  float sh = shadowFactor(wp, vec3(0.0, 1.0, 0.0), dot(wp - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2])));
+  if (detailFade > 0.02 && thick > 0.04 && thick < 8.0 && u_sunDir.w > 0.5) {
+    vec2 cp = wp.xz * 1.15 - u_sunDir.xz * (thick * 0.45);
+    float c1 = th_noised(cp + vec2(u_time * 0.42, -u_time * 0.31)).x;
+    float c2 = th_noised(cp * 1.65 - vec2(u_time * 0.36, u_time * 0.48)).x;
+    float caust = pow(clamp(1.0 - abs(c1 + c2), 0.0, 1.0), 5.0);
+    float caustFade = smoothstep(0.04, 0.35, thick) * exp(-thick * 0.38) * detailFade * sh * max(u_sunDir.y, 0.0);
+    refr += u_sunColor.rgb * (caust * caustFade * 0.22);
+  }
   vec3 absorb = exp(-thick * vec3(0.42, 0.11, 0.07));
   vec3 deep = vec3(0.004, 0.02, 0.025) * (skyRadiance(vec3(0.0, 1.0, 0.0), 4.0).rgb * u_misc.x + u_sunColor.rgb * 0.02);
   vec3 under = refr * absorb + deep * (1.0 - absorb);
-  float sh = shadowFactor(wp, vec3(0.0, 1.0, 0.0), dot(wp - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2])));
+  float sss = pow(clamp(dot(V, -u_sunDir.xyz), 0.0, 1.0), 3.0) * (1.0 - NoV) * clamp(length(g) * 6.0, 0.15, 1.0);
+  under += vec3(0.03, 0.24, 0.22) * u_sunColor.rgb * (sss * sh * max(u_sunDir.y + 0.1, 0.0) * 0.45);
   vec3 R = reflect(-V, N);
   R.y = abs(R.y);
   vec3 refl = skyRadiance(R, 0.5) * u_misc.x;
-  float ssrT = 0.6;
-  float ssrStep = 0.7;
-  for (int i = 0; i < 20; i++) {
-    vec3 rp = wp + R * ssrT;
-    vec4 rc = u_viewProj * vec4(rp, 1.0);
-    if (rc.w <= 0.0) break;
-    vec2 ruv = rc.xy / rc.w * 0.5 + 0.5;
-    if (any(lessThan(ruv, vec2(0.0))) || any(greaterThan(ruv, vec2(1.0)))) break;
-    float rd = textureLod(u_depth, ruv, 0.0).r;
-    if (rd > 0.0) {
-      float rz = u_misc.w / rd;
-      float diff = rc.w - rz;
-      if (diff > 0.05 && diff < 1.2 + ssrStep * 1.8) {
-        vec2 ef = smoothstep(vec2(0.0), vec2(0.08), ruv) * smoothstep(vec2(1.0), vec2(0.92), ruv);
-        refl = mix(refl, min(textureLod(u_scene, ruv, 0.0).rgb, vec3(16.0)), ef.x * ef.y * 0.92);
-        break;
+  if (u_sunColor.w >= 6.0 && waterZ < 220.0) {
+    vec4 rc0 = u_viewProj * vec4(wp, 1.0);
+    vec4 rcDir = u_viewProj * vec4(R, 0.0);
+    float ssrStep = 0.7;
+    float ssrT = 0.4 + ign(gl_FragCoord.xy) * ssrStep;
+    for (int i = 0; i < 20; i++) {
+      vec4 rc = rc0 + rcDir * ssrT;
+      if (rc.w <= 0.0) break;
+      vec2 ruv = rc.xy / rc.w * 0.5 + 0.5;
+      if (any(lessThan(ruv, vec2(0.0))) || any(greaterThan(ruv, vec2(1.0)))) break;
+      float rd = textureLod(u_depth, ruv, 0.0).r;
+      if (rd > 0.0) {
+        float rz = u_misc.w / rd;
+        float diff = rc.w - rz;
+        if (diff > 0.05 && diff < 1.2 + ssrStep * 1.8) {
+          vec2 ef = smoothstep(vec2(0.0), vec2(0.08), ruv) * smoothstep(vec2(1.0), vec2(0.92), ruv);
+          float distW = 1.0 - smoothstep(140.0, 220.0, waterZ);
+          refl = mix(refl, min(textureLod(u_scene, ruv, 0.0).rgb, vec3(16.0)), ef.x * ef.y * 0.92 * distW);
+          break;
+        }
       }
+      ssrT += ssrStep;
+      ssrStep *= 1.18;
     }
-    ssrT += ssrStep;
-    ssrStep *= 1.18;
   }
   vec3 H = normalize(V + u_sunDir.xyz);
   float spec = D_GGX(max(dot(N, H), 0.0), 0.07) * 0.25;
@@ -971,7 +1492,7 @@ void main() {
   col += pointLights(wp, N, V, vec3(0.0), 0.08, 0.0);  // GASLIGHT
   float foam = smoothstep(0.6, 0.0, thick) * smoothstep(0.2, 0.7, th_noised(wp.xz * 2.2 + u_time * 0.3).x * 0.5 + 0.5);
   col = mix(col, (skyRadiance(vec3(0.0, 1.0, 0.0), 4.0) * u_misc.x + u_sunColor.rgb * 0.25) * 0.8, foam * 0.7);
-  float edge = smoothstep(0.0, 0.15, thick);   // soft shoreline
+  float edge = smoothstep(0.0, 0.15, thick);
   // GASLIGHT: the refraction (u_scene) already holds the resolve-pass haze; only the reflected share lacks it
   col = applyFog(col, wp) + gaslightHaze(suv, waterZ) * fres;
   o_color = vec4(col, edge);

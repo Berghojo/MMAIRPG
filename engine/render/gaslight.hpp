@@ -43,7 +43,7 @@ public:
     void setEmitters(const std::vector<SteamEmitter>& emitters);
 
     /** Grid of this frame (from the settings); call before filling the frame UBO. */
-    void configure(const GaslightSettings& s, float haze);
+    void configure(const GaslightSettings& s, float haze, bool volumetricSun = false);
     const ClusterGrid& grid() const { return grid_; }
     int stride() const { return stride_; }
     /** Any point light this frame (static set lit or dynamic lights)? */

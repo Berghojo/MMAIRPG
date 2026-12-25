@@ -40,10 +40,10 @@ gl::GLuint compile(gl::GLenum type, const std::string& src, const std::string& n
     if (!ok) {
         gl::GLint len = 0;
         gl::GetShaderiv(sh, gl::INFO_LOG_LENGTH, &len);
-        std::vector<char> log(size_t(len) + 1);
-        gl::GetShaderInfoLog(sh, len, nullptr, log.data());
+        std::vector<char> infoLog(size_t(len) + 1, '\0');
+        gl::GetShaderInfoLog(sh, len, nullptr, infoLog.data());
         std::ostringstream os;
-        os << "Shader \"" << name << "\" (" << stageName(type) << ") kompiliert nicht:\n" << log.data() << "\n";
+        os << "Shader \"" << name << "\" (" << stageName(type) << ") kompiliert nicht:\n" << infoLog.data() << "\n";
         std::istringstream lines(src);
         std::string line;
         for (int n = 1; std::getline(lines, line); ++n) os << n << ": " << line << "\n";

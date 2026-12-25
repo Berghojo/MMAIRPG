@@ -43,7 +43,7 @@ std::vector<PlacementRule> placementRules(const Heightfield& hf) {
     return r;
 }
 
-std::vector<PlacementRule> placementRules(const Heightfield& hf, std::vector<Rect> keepClear) {
+std::vector<PlacementRule> placementRules(const Heightfield& hf, const std::vector<Rect>& keepClear) {
     std::vector<PlacementRule> rules = placementRules(hf);
     for (PlacementRule& rule : rules) {
         auto base = std::move(rule.density);

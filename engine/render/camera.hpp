@@ -11,7 +11,9 @@ struct Camera {
     float zNear = 0.1f;
     int width = 1, height = 1;
 
+    Vec2 jitter{0, 0};
     Mat4 view, proj, viewProj, invViewProj;
+    Mat4 unjitteredProj, unjitteredViewProj, unjitteredInvViewProj;
     Frustum frustum;
     Vec3 forward, right, up;
 
@@ -19,10 +21,15 @@ struct Camera {
         width = w;
         height = h;
         view = Mat4::lookAt(eye, target, {0, 1, 0});
-        proj = Mat4::perspectiveReverseZ(fovY, float(w) / float(h > 0 ? h : 1), zNear);
+        unjitteredProj = Mat4::perspectiveReverseZ(fovY, float(w) / float(h > 0 ? h : 1), zNear);
+        unjitteredViewProj = unjitteredProj * view;
+        unjitteredInvViewProj = unjitteredViewProj.inverse();
+        proj = unjitteredProj;
+        proj(0, 2) = -jitter.x;
+        proj(1, 2) = -jitter.y;
         viewProj = proj * view;
         invViewProj = viewProj.inverse();
-        frustum = Frustum::fromMatrix(viewProj);
+        frustum = Frustum::fromMatrix(unjitteredViewProj);
         forward = normalize(target - eye);
         right = normalize(cross(forward, {0, 1, 0}));
         up = cross(right, forward);

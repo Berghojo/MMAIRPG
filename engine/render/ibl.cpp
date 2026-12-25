@@ -130,6 +130,12 @@ uniform vec3 u_groundBounce;
 uniform float u_intensity;
 in vec2 v_uv;
 out vec4 o_color;
+float distributionGGX(float NoH, float roughness) {
+  float a = roughness * roughness;
+  float a2 = a * a;
+  float denom = NoH * NoH * (a2 - 1.0) + 1.0;
+  return a2 / max(PI * denom * denom, 1e-5);
+}
 vec3 sampleEnv(vec3 d, float lod) {
   vec3 c = textureLod(u_envEquirect, dirToEquirect(d), lod).rgb * u_intensity;
   float g = smoothstep(0.04, -0.30, d.y);
@@ -141,23 +147,28 @@ void main() {
   vec3 sum = vec3(0.0);
   float totalWeight = 0.0;
   const uint SAMPLES = 64u;
-  float baseLod = u_roughness * 4.0;
+  float rough = max(u_roughness, 0.02);
+  ivec2 envSize = textureSize(u_envEquirect, 0);
+  float saTexel = 4.0 * PI / max(float(envSize.x) * float(envSize.y), 1.0);
   for (uint i = 0u; i < SAMPLES; ++i) {
     vec2 Xi = hammersley(i, SAMPLES);
-    vec3 H = importanceSampleGGX(Xi, N, max(u_roughness, 0.02));
+    vec3 H = importanceSampleGGX(Xi, N, rough);
     vec3 L = normalize(2.0 * dot(V, H) * H - V);
     float NoL = max(dot(N, L), 0.0);
     if (NoL > 0.0) {
-      sum += min(sampleEnv(L, baseLod), vec3(16.0)) * NoL;
+      float NoH = max(dot(N, H), 0.0);
+      float HoV = max(dot(H, V), 0.0);
+      float pdf = distributionGGX(NoH, rough) * NoH / max(4.0 * HoV, 1e-4) + 1e-4;
+      float saSample = 1.0 / (float(SAMPLES) * pdf + 1e-4);
+      float mipLevel = u_roughness <= 0.0 ? 0.0 : clamp(0.5 * log2(saSample / saTexel), 0.0, 6.0);
+      sum += min(sampleEnv(L, mipLevel), vec3(16.0)) * NoL;
       totalWeight += NoL;
     }
   }
   o_color = vec4(sum / max(totalWeight, 1e-4), 1.0);
 })";
 
-}  // namespace
-
-IblEnvironment::IblEnvironment() {
+TextureDesc iblBrdfDesc() {
     TextureDesc bd;
     bd.width = BRDF_SIZE;
     bd.height = BRDF_SIZE;
@@ -166,8 +177,10 @@ IblEnvironment::IblEnvironment() {
     bd.minFilter = gl::LINEAR;
     bd.magFilter = gl::LINEAR;
     bd.wrap = gl::CLAMP_TO_EDGE;
-    brdfLut_ = GpuTexture(bd);
+    return bd;
+}
 
+TextureDesc iblIrradianceDesc() {
     TextureDesc id;
     id.width = IRRADIANCE_SIZE;
     id.height = IRRADIANCE_SIZE;
@@ -177,8 +190,10 @@ IblEnvironment::IblEnvironment() {
     id.magFilter = gl::LINEAR;
     id.wrap = gl::CLAMP_TO_EDGE;
     id.cubemap = true;
-    irradiance_ = GpuTexture(id);
+    return id;
+}
 
+TextureDesc iblPrefilterDesc() {
     TextureDesc pd;
     pd.width = PREFILTER_SIZE;
     pd.height = PREFILTER_SIZE;
@@ -188,11 +203,18 @@ IblEnvironment::IblEnvironment() {
     pd.magFilter = gl::LINEAR;
     pd.wrap = gl::CLAMP_TO_EDGE;
     pd.cubemap = true;
-    prefilter_ = GpuTexture(pd);
+    return pd;
+}
 
-    brdfShader_ = std::make_unique<Shader>(FULLSCREEN_VS, BRDF_LUT_FS, "ibl-brdf");
-    irradianceShader_ = std::make_unique<Shader>(FULLSCREEN_VS, IRRADIANCE_FS, "ibl-irradiance");
-    prefilterShader_ = std::make_unique<Shader>(FULLSCREEN_VS, PREFILTER_FS, "ibl-prefilter");
+}  // namespace
+
+IblEnvironment::IblEnvironment()
+    : irradiance_(iblIrradianceDesc()),
+      prefilter_(iblPrefilterDesc()),
+      brdfLut_(iblBrdfDesc()),
+      irradianceShader_(std::make_unique<Shader>(FULLSCREEN_VS, IRRADIANCE_FS, "ibl-irradiance")),
+      prefilterShader_(std::make_unique<Shader>(FULLSCREEN_VS, PREFILTER_FS, "ibl-prefilter")),
+      brdfShader_(std::make_unique<Shader>(FULLSCREEN_VS, BRDF_LUT_FS, "ibl-brdf")) {
     gl::CreateVertexArrays(1, &vao_);
     bakeBrdfLut();
 }

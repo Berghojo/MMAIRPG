@@ -169,6 +169,10 @@ GrassSystem::GrassSystem() {
     gl::CreateVertexArrays(1, &vao_);
 }
 
+GrassSystem::~GrassSystem() {
+    if (vao_) gl::DeleteVertexArrays(1, &vao_);
+}
+
 void GrassSystem::generate(const Camera& cam) {
     command_.copyFrom(commandTemplate_, 0, 0, 32);
     // The capacities must hold every clump that can qualify: past them the survivors would depend on the GPU's

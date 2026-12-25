@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
@@ -40,6 +41,8 @@ public:
     void uploadMaterialBuffer();
 
     void bindMaterialTextures(uint32_t materialId) const;
+    void bindMaterialTexturesCached(uint32_t materialId, std::array<uint32_t, 5>& bound, bool glassOnly = false) const;
+    void bindBaseColorCached(uint32_t materialId, uint32_t& boundBase) const;
     const PbrMaterialBinding& material(uint32_t materialId) const;
     const Buffer& gpuBuffer() const { return materialSsbo_; }
     size_t materialCount() const { return materials_.size(); }

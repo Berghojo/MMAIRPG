@@ -328,15 +328,23 @@ TEST("Idle-Ebene: stetig in der Zeit, Spezies verschieden, Menge nicht im Gleich
             const float dt = 1.0f / 240;
             game::IdlePose prev = game::idleLayer(in);
             float worst = 0;
+            static_assert(sizeof(game::IdlePose) == 22 * sizeof(float));
+            auto maxDiff = [](const game::IdlePose& a, const game::IdlePose& b) {
+                return std::max({std::abs(a.spinePitch - b.spinePitch), std::abs(a.spineRoll - b.spineRoll), std::abs(a.chestYaw - b.chestYaw),
+                                 std::abs(a.headYaw - b.headYaw), std::abs(a.headPitch - b.headPitch), std::abs(a.headRoll - b.headRoll),
+                                 std::abs(a.lFwd - b.lFwd), std::abs(a.lOut - b.lOut), std::abs(a.lElbow - b.lElbow), std::abs(a.rFwd - b.rFwd),
+                                 std::abs(a.rOut - b.rOut), std::abs(a.rElbow - b.rElbow), std::abs(a.shoulderDrop - b.shoulderDrop),
+                                 std::abs(a.crouch - b.crouch), std::abs(a.hipShift - b.hipShift), std::abs(a.hipRoll - b.hipRoll),
+                                 std::abs(a.footFwd[0] - b.footFwd[0]), std::abs(a.footFwd[1] - b.footFwd[1]), std::abs(a.footSide[0] - b.footSide[0]),
+                                 std::abs(a.footSide[1] - b.footSide[1]), std::abs(a.footLift[0] - b.footLift[0]), std::abs(a.footLift[1] - b.footLift[1])});
+            };
             for (int i = 1; i < 240 * 90; ++i) {
                 in.time = in.stillClock = float(i) * dt;
                 const game::IdlePose p = game::idleLayer(in);
-                const float* a = &prev.spinePitch;
-                const float* b = &p.spinePitch;
-                for (size_t k = 0; k < sizeof(game::IdlePose) / sizeof(float); ++k) worst = std::max(worst, std::abs(a[k] - b[k]));
+                worst = std::max(worst, maxDiff(prev, p));
                 prev = p;
             }
-            CHECK(worst < 0.05f);  // no jumps (variants ease in and out): < 12 rad/s, quick glances and gestures pass
+            CHECK(worst < 0.05f);
         }
     game::IdleInput h, a, r;
     h.time = a.time = r.time = 10.3f;

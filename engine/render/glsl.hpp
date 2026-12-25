@@ -163,19 +163,25 @@ float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00
 
 float shadowSampleCascade(vec3 wp, vec3 n, int c, float ang, vec2 invSize) {
   float texel = u_cascadeTexel[c];
-  vec3 p = wp + n * texel * 1.5;
+  float NoL = clamp(dot(n, u_sunDir.xyz), 0.0, 1.0);
+  float slope = sqrt(max(1.0 - NoL * NoL, 0.0));
+  vec3 p = wp + n * (texel * (0.9 + 1.6 * slope));
   vec4 sp = u_shadowMat[c] * vec4(p, 1.0);
   vec2 uv = sp.xy * 0.5 + 0.5;
-  float ref = sp.z - 0.00035;
-  vec2 radius = vec2(1.75 + 0.25 * float(c)) * invSize;
+  if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 1.0;
+  float ref = sp.z - (0.0002 + 0.0006 * slope);
+  vec2 radius = vec2(1.65 + 0.22 * float(c)) * invSize;
+  int baseTaps = clamp(int(u_sunColor.w + 0.5), 4, 16);
+  int taps = c >= 2 ? max(baseTaps >> 1, 4) : baseTaps;
+  float invTaps = 1.0 / float(taps);
   float s = 0.0;
-  for (int i = 0; i < 16; i++) {
-    float r = sqrt((float(i) + 0.5) / 16.0);
+  for (int i = 0; i < taps; i++) {
+    float r = sqrt((float(i) + 0.5) * invTaps);
     float theta = float(i) * 2.39996323 + ang;
     vec2 off = vec2(cos(theta), sin(theta)) * (r * radius);
     s += texture(u_shadowMap, vec4(uv + off, float(c), ref));
   }
-  return s * (1.0 / 16.0);
+  return s * invTaps;
 }
 
 float shadowFactor(vec3 wp, vec3 n, float viewDepth) {
@@ -358,7 +364,8 @@ void shadeDetailed(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
   if (handPainted()) prefiltered = mix(vec3(dot(prefiltered, LUMINANCE)), prefiltered, PAINT_SKY_TINT);
   prefiltered *= clamp(1.0 + dot(R, vec3(0.0, 1.0, 0.0)), 0.0, 1.0);  // ground occludes low reflections
   vec2 brdf = envBRDF(NoV, s.rough);
-  ambient = (diffColor * irradiance + prefiltered * (f0 * brdf.x + brdf.y)) * s.ao;
+  float sAO = clamp(pow(NoV + s.ao, exp2(-16.0 * s.rough - 1.0)) - 1.0 + s.ao, 0.0, 1.0);
+  ambient = diffColor * irradiance * s.ao + prefiltered * (f0 * brdf.x + brdf.y) * sAO;
   if (handPainted()) ambient *= DETAILED_FILL_SHARE;
 }
 void shade(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
@@ -399,7 +406,10 @@ vec3 pointLights(vec3 wp, vec3 N, vec3 V, vec3 albedo, float rough, float metall
   return sum * fade;
 }
 
-// ---- GASLIGHT: damp streets. Darkens porous albedo, smooths the surface, puddles on flat ground.
+float specOcclusion(float NoV, float ao, float rough) {
+  return clamp(pow(NoV + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
+}
+
 float gasNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
@@ -411,24 +421,34 @@ void applyWetness(inout Surface s, vec3 wp, float porosity, bool puddles) {
   float w = u_weather.x;
   if (w <= 0.0) return;
   float up = clamp(s.N.y, 0.0, 1.0);
-  float wet = w * mix(0.60, 1.0, up);
-  s.albedo *= mix(1.0, 0.42, wet * porosity);
-  s.rough = mix(s.rough, min(s.rough, 0.14), wet * 0.92);
+  float wet = w * mix(0.55, 1.0, up);
+  s.albedo *= mix(1.0, 0.44, wet * porosity);
+  s.rough = mix(s.rough, min(s.rough, 0.16), wet * 0.90);
   if (puddles) {
     float p = gasNoise(wp.xz * 0.21) * 0.62 + gasNoise(wp.xz * 0.85 + 3.7) * 0.38;
-    float puddle = smoothstep(0.66 - 0.26 * w, 0.72 - 0.26 * w, p) * smoothstep(0.88, 0.97, up) * w;
-    s.albedo *= 1.0 - 0.38 * puddle;
-    s.rough = mix(s.rough, 0.025, puddle);
+    float edgeLo = 0.64 - 0.26 * w;
+    float edgeHi = 0.71 - 0.26 * w;
+    float flatMask = smoothstep(0.86, 0.97, up) * w;
+    float dampRim = smoothstep(edgeLo - 0.09, edgeLo + 0.02, p) * flatMask;
+    float puddle = smoothstep(edgeLo, edgeHi, p) * flatMask;
+    s.albedo *= 1.0 - 0.18 * dampRim * (1.0 - puddle);
+    s.albedo *= 1.0 - 0.36 * puddle;
+    s.rough = mix(s.rough, min(s.rough, 0.09), dampRim * 0.65);
+    s.rough = mix(s.rough, 0.022, puddle);
     vec3 flatN = vec3(0.0, 1.0, 0.0);
     if (puddle > 0.05) {
-      vec2 cell = floor(wp.xz * 1.45);
-      vec2 frac = fract(wp.xz * 1.45) - 0.5;
-      float seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
-      float t = fract(u_time * 0.65 + seed);
-      float dist = length(frac);
-      float ring = sin((dist - t * 0.48) * 34.0) * exp(-dist * 7.0) * (1.0 - t) * smoothstep(0.0, 0.12, t);
-      vec2 dir = dist > 1e-4 ? frac / dist : vec2(0.0);
-      flatN = normalize(vec3(dir.x * ring * 0.10, 1.0, dir.y * ring * 0.10));
+      float camDist = length(u_camPos.xyz - wp);
+      float rippleFade = 1.0 - smoothstep(14.0, 42.0, camDist);
+      if (rippleFade > 0.01) {
+        vec2 cell = floor(wp.xz * 1.45);
+        vec2 frac = fract(wp.xz * 1.45) - 0.5;
+        float seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+        float t = fract(u_time * 0.65 + seed);
+        float dist = length(frac);
+        float ring = sin((dist - t * 0.48) * 34.0) * exp(-dist * 7.0) * (1.0 - t) * smoothstep(0.0, 0.12, t) * rippleFade;
+        vec2 dir = dist > 1e-4 ? frac / dist : vec2(0.0);
+        flatN = normalize(vec3(dir.x * ring * 0.085, 1.0, dir.y * ring * 0.085));
+      }
     }
     s.N = normalize(mix(s.N, flatN, puddle));
   }

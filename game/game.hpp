@@ -498,7 +498,7 @@ private:
     void anchorDungeon();
     void buildLightsDemo(mm::Vec2 spawn, std::vector<mm::PointLight>& lamps, std::vector<mm::SteamEmitter>& vents);
     void addLightsDemo(const mm::Vec3& cam);
-    void addProp(mm::MeshHandle mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
+    void addProp(const mm::MeshHandle& mesh, mm::Vec3 pos, mm::Vec3 size, float yaw, mm::Vec3 albedo, int type, float emissive = 0,
                  float seed = 0, float rough = 0.85f, float metal = 0, int relief = -1, float reliefTile = 0.1f);
     bool wearsHeroColours(const Actor& a) const { return a.id == shownSim().player().id && int(archetypeOf(a)) == heroRecolourLook_; }
     const Look& lookOf(const Actor& a) const {
@@ -698,6 +698,9 @@ private:
         Action action = Action::None;
     };
     std::vector<AudioTrack> audioTrack_;
+    std::vector<AudioTrack> audioTrackScratch_;
+    std::vector<int> staffHitByScratch_;
+    std::vector<int> doorScratch_;
     bool muted_ = false;
     float volume_ = 0.8f, volumeShown_ = 0;  // volumeShown_: seconds left of the volume HUD hint
     float artStyleShown_ = 0;

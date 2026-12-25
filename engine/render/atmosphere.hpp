@@ -15,6 +15,7 @@ namespace mm {
 class Atmosphere {
 public:
     Atmosphere();
+    ~Atmosphere();
     /** Returns true if the LUT was re-rendered this frame. */
     bool update(Vec3 sunDir, bool force = false);
     const GpuTexture& lut() const { return lut_; }

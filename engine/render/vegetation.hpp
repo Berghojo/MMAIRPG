@@ -85,6 +85,8 @@ private:
     std::vector<PlacementRule> rules_;
     std::unordered_map<int64_t, std::unique_ptr<Cell>> cells_;
     std::vector<int> freeSlots_;
+    std::vector<VegInstance> emptySlot_;
+    std::vector<VegInstance> slotScratch_;
     Buffer instances_, visible_, commands_, commandTemplate_, typeInfo_;
     std::unique_ptr<Shader> cull_;
     gl::GLuint vao_ = 0;

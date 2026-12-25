@@ -124,6 +124,7 @@ private:
     std::vector<Model> models_;
     std::vector<View> views_;
     std::vector<Draw> draws_;
+    std::vector<mm::Mat4> guardBoneScratch_;
     std::vector<Shown> shown_;
     Stats stats_;
     MapId district_ = MapId::Innenstadt;

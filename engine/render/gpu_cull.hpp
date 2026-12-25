@@ -7,21 +7,23 @@
 namespace mm {
 
 struct CullViews {
-    static constexpr int MAX = 5;  // camera + 4 shadow cascades
+    static constexpr int MAX = 5;
     Frustum frustum[MAX];
     float maxDist[MAX] = {};
     int count = 0;
+    uint32_t activeMask = (1u << MAX) - 1u;
 };
 
 namespace glsl {
-/** Uniforms + `cullSphere(view, centre, radius)` for a culling compute shader (after #version). */
 inline constexpr const char* CULL_VIEWS = R"(
 uniform vec4 u_planes[30];
 uniform int u_planeCount[5];
 uniform float u_viewMax[5];
 uniform int u_viewCount;
+uniform int u_viewMask;
 uniform vec3 u_cam;
-bool cullSphere(int v, vec3 c, float r) {  // true = visible in view v (ignores the distance cap)
+bool viewActive(int v) { return ((u_viewMask >> v) & 1) != 0; }
+bool cullSphere(int v, vec3 c, float r) {
   for (int p = 0; p < u_planeCount[v]; p++) {
     vec4 pl = u_planes[v * 6 + p];
     if (dot(pl.xyz, c) + pl.w < -r) return false;
@@ -31,7 +33,6 @@ bool cullSphere(int v, vec3 c, float r) {  // true = visible in view v (ignores 
 )";
 }  // namespace glsl
 
-/** Binds `s` and sets the CULL_VIEWS uniforms. */
 inline void setCullViews(Shader& s, const CullViews& v, Vec3 cam) {
     float planes[CullViews::MAX * 6 * 4] = {};
     int counts[CullViews::MAX] = {};
@@ -48,6 +49,7 @@ inline void setCullViews(Shader& s, const CullViews& v, Vec3 cam) {
         .setIntArray("u_planeCount", counts, CullViews::MAX)
         .setFloatArray("u_viewMax", v.maxDist, CullViews::MAX)
         .setInt("u_viewCount", v.count)
+        .setInt("u_viewMask", int(v.activeMask))
         .setVec3("u_cam", cam.x, cam.y, cam.z);
 }
 

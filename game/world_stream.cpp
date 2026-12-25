@@ -189,6 +189,8 @@ void WorldStream::load(const AuthoredScene& scene, const TerrainGrid* terrain, M
         it.draw.castsShadow = true;
         it.center = pt.mesh.center;
         it.radius = pt.mesh.radius;
+        it.draw.boundsCenter = it.center;
+        it.draw.boundsRadius = it.radius;
         it.anchor = it.center;
         tiles_[pt.tile].lod[size_t(pt.lod)].push_back(it);
         ++terrainItems_;
@@ -221,6 +223,8 @@ void WorldStream::load(const AuthoredScene& scene, const TerrainGrid* terrain, M
             it.draw.castsShadow = prop.castsShadow;
             it.center = xf.transformPoint(sub.mesh.center);
             it.radius = sub.mesh.radius * maxScale(prop.scale);
+            it.draw.boundsCenter = it.center;
+            it.draw.boundsRadius = it.radius;
             it.anchor = prop.anchor;
             it.building = prop.building;
             it.storey = prop.storey;
@@ -244,26 +248,29 @@ uint8_t WorldStream::ruinOf(int building, size_t tier) const {
     return found == ruins_.end() ? 0 : uint8_t(found - ruins_.begin() + 1);
 }
 
-void WorldStream::update(const Camera& cam, std::vector<PbrDrawItem>& out, int focusBuilding, int focusStorey) const {
+void WorldStream::update(const Camera& cam, std::vector<PbrDrawItem>& out, int focusBuilding, int focusStorey, float maxShadowDist) const {
     out.clear();
     const Vec3 eye = cam.eye;
     const Frustum& fr = cam.frustum;
+    const float shadowRange = std::min(ranges.shadow, std::max(maxShadowDist, 0.0f));
+    const float offscreenRange = std::min(ranges.offscreenShadow, shadowRange);
     auto emit = [&](const Item& it, float dist, uint8_t ruin) {
         const bool inView = fr.sphereVisible(it.center, it.radius);
-        if (!inView && !(it.draw.castsShadow && dist < ranges.offscreenShadow)) return;
+        if (!inView && !(it.draw.castsShadow && dist < offscreenRange)) return;
         out.push_back(it.draw);
         out.back().ruin = ruin;
-        if (dist > ranges.shadow) out.back().castsShadow = false;
+        out.back().shadowOnly = !inView;
+        if (dist > shadowRange) out.back().castsShadow = false;
     };
     for (const Tile& t : tiles_) {
         const float d = distanceToBox(eye, t.bmin, t.bmax);
-        if (!fr.aabbVisible(t.bmin, t.bmax) && d > ranges.offscreenShadow) continue;
+        if (!fr.aabbVisible(t.bmin, t.bmax) && d > offscreenRange) continue;
         for (const Item& it : t.lod[d < ranges.terrainDetail ? 0 : 1]) emit(it, d, 0);
     }
     const float reach[5] = {std::numeric_limits<float>::max(), ranges.exterior, ranges.deco, ranges.interior, std::numeric_limits<float>::max()};
     for (const Bucket& b : buckets_) {
         const float d = distanceToBox(eye, b.bmin, b.bmax);
-        if (!fr.aabbVisible(b.bmin, b.bmax) && d > ranges.offscreenShadow) continue;
+        if (!fr.aabbVisible(b.bmin, b.bmax) && d > offscreenRange) continue;
         for (size_t tier = 0; tier < 5; ++tier) {
             if (b.tiers[tier].empty() || d > reach[tier] + BUCKET * 2.0f) continue;
             for (const Item& it : b.tiers[tier]) {

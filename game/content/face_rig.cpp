@@ -136,8 +136,7 @@ float headShare(const SkinInfluence& s, int headBone) {
     return share;
 }
 
-/** Replaces the head's part of the weights by `shares` (the rest of it stays with the head), keeping the four strongest. */
-SkinInfluence handedOver(const SkinInfluence& old, int headBone, int firstFaceBone, float head, std::vector<FaceShare> shares) {
+SkinInfluence handedOver(const SkinInfluence& old, int headBone, int firstFaceBone, float head, const std::vector<FaceShare>& shares) {
     float sum = 0;
     for (const FaceShare& s : shares) sum += s.share;
     const float scale = sum > 1.0f ? 1.0f / sum : 1.0f;

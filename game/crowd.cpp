@@ -216,7 +216,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
         ++stats_.perLod[size_t(lod)];
     };
 
-    std::vector<Mat4> scratch;
+    std::vector<Mat4>& scratch = guardBoneScratch_;
     for (size_t i = 0; i < npcs.size(); ++i) {
         const Npc& n = npcs[i];
         View& v = views_[i];
@@ -231,7 +231,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
                 ++stats_.culled;
                 continue;
             }
-            thread_local Pose pose;  // reused: no per-guard allocation
+            thread_local Pose pose;
             Mat4 root;
             CharacterState anim = a->anim;
             anim.scale *= v.scale;
@@ -242,7 +242,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
             if (m.face.active())
                 appendFaceBones(m.face, livingFace(time_, n.seed, a->alive() ? FaceMood::Fighting : FaceMood::Dead, false), bones[size_t(base + m.face.headBone)], bones);
             pushInstances(i, m, base, lodOf(v, dist), root, scratch.data(), false);
-            v.evaluatedFrame = -1000;  // re-evaluate the townsfolk pose when the fight ends
+            v.evaluatedFrame = -1000;
             ++stats_.drawn, ++stats_.evaluated;
             continue;
         }
@@ -369,7 +369,7 @@ void Crowd::drawPbr(const NpcSim& sim, WorldSim& world, const Camera& cam, float
         return v.lod;
     };
 
-    std::vector<Mat4> scratch;
+    std::vector<Mat4>& scratch = guardBoneScratch_;
     for (size_t i = 0; i < npcs.size(); ++i) {
         const Npc& n = npcs[i];
         View& v = views_[i];
@@ -467,12 +467,12 @@ void Crowd::drawPbr(const NpcSim& sim, WorldSim& world, const Camera& cam, float
     if (draws_.size() > 48) jobs_.parallelFor(int(draws_.size()), 16, work);
     else work(0, int(draws_.size()));
 
-    std::vector<Mat4> worldScratch(skel.size());
+    scratch.resize(skel.size());
     for (const Draw& d : draws_) {
         const View& v = views_[size_t(d.npc)];
-        for (size_t j = 0; j < skel.size() && j < v.bonesLocal.size(); ++j) worldScratch[j] = d.root * v.bonesLocal[j];
+        for (size_t j = 0; j < skel.size() && j < v.bonesLocal.size(); ++j) scratch[j] = d.root * v.bonesLocal[j];
         const int64_t before = stats_.triangles;
-        bank.appendCharacterPbr(v.appearance, v.cls, v.sex, d.boneBase, worldScratch, 0.0f, true, out, &stats_.triangles);
+        bank.appendCharacterPbr(v.appearance, v.cls, v.sex, d.boneBase, scratch, 0.0f, true, out, &stats_.triangles);
         if (stats_.triangles > before) ++stats_.instances;
         ++stats_.perLod[size_t(d.lod)];
     }

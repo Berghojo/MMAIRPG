@@ -83,7 +83,7 @@ void Gaslight::rebuildSteam() {
     steam_buf_ = Buffer(p.size() * sizeof(GpuSteam), p.data());
 }
 
-void Gaslight::configure(const GaslightSettings& s, float haze) {
+void Gaslight::configure(const GaslightSettings& s, float haze, bool volumetricSun) {
     const bool steamChanged = s.steamParticles != settings_.steamParticles;
     settings_ = s;
     if (steamChanged && !emitters_.empty()) rebuildSteam();
@@ -95,7 +95,7 @@ void Gaslight::configure(const GaslightSettings& s, float haze) {
     stride_ = clusterStride(s.lightsPerCluster);
     const size_t bytes = size_t(grid_.count()) * size_t(stride_) * 4;
     if (clusters_.size() != bytes) clusters_ = Buffer(bytes);
-    hazeOn_ = haze > 0 && s.hazeTile > 0 && s.hazeSlices > 0;
+    hazeOn_ = (haze > 0 || volumetricSun) && s.hazeTile > 0 && s.hazeSlices > 0;
     if (hazeOn_) {
         const int w = grid_.nx * s.hazeTile, h = grid_.ny * s.hazeTile, d = grid_.nz * s.hazeSlices;
         if (w != hazeW_ || h != hazeH_ || d != hazeD_) {

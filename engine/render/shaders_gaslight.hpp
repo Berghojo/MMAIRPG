@@ -180,10 +180,20 @@ void main() {
 inline const std::string GAS_HAZE_CS = glsl::HEADER + glsl::CLUSTERS + R"(
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(r11f_g11f_b10f, binding = 0) writeonly uniform image3D u_out;
-float boundary(float u) {   // view depth of volume slice coordinate u (inverse of gasSliceCoord * sub)
+layout(binding = 6) uniform sampler2DArrayShadow u_shadowMap;
+float boundary(float u) {
   float sub = u_lightDepth.w;
   float first = u_lightDepth.x * exp2(1.0 / u_lightDepth.z);
   return u <= sub ? u / sub * first : u_lightDepth.x * exp2(u / sub / u_lightDepth.z);
+}
+float froxelIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+float sampleVolShadow(vec3 wp, float viewZ) {
+  if (viewZ > u_cascadeSplits.w || u_cascadeSplits.w < 0.0) return 1.0;
+  int c = viewZ < u_cascadeSplits.x ? 0 : viewZ < u_cascadeSplits.y ? 1 : viewZ < u_cascadeSplits.z ? 2 : 3;
+  vec4 sp = u_shadowMat[c] * vec4(wp, 1.0);
+  vec2 suv = sp.xy * 0.5 + 0.5;
+  if (any(lessThan(suv, vec2(0.0))) || any(greaterThan(suv, vec2(1.0)))) return 1.0;
+  return texture(u_shadowMap, vec4(suv, float(c), sp.z - 0.0005));
 }
 void main() {
   ivec3 u_size = imageSize(u_out);
@@ -194,35 +204,57 @@ void main() {
   vec3 cam = u_camPos.xyz;
   vec3 dir = normalize(f.xyz / f.w - cam);
   vec3 fwd = -vec3(u_view[0][2], u_view[1][2], u_view[2][2]);
-  float invCos = 1.0 / max(dot(dir, fwd), 0.05);
-  float sigma = u_weather.y;
+  float cosView = max(dot(dir, fwd), 0.05);
+  float invCos = 1.0 / cosView;
+  float sigma = max(u_weather.y, 0.0018);
   int sub = int(u_lightDepth.w);
   ivec3 n = ivec3(u_lightGrid.xyz);
   ivec2 tile = min(id / int(u_weather.z), n.xy - 1);
   uint stride = uint(u_lightGrid.w);
-  const float g = 0.35;
+  bool hasPointLights = u_lightGrid.w > 0.5;
+  const float gLamp = 0.28;
+  float muSun = dot(dir, u_sunDir.xyz);
+  float g1 = 0.55, g2 = 0.86;
+  float hg1 = (1.0 - g1 * g1) / (4.0 * PI * pow(max(1.0 + g1 * g1 - 2.0 * g1 * muSun, 1e-4), 1.5));
+  float hg2 = (1.0 - g2 * g2) / (4.0 * PI * pow(max(1.0 + g2 * g2 - 2.0 * g2 * muSun, 1e-4), 1.5));
+  float sunPhase = hg1 * 0.55 + hg2 * 0.45;
+  float sunShaftGain = (u_sunDir.w > 0.5 ? (0.28 + 0.55 * smoothstep(0.45, 0.02, u_sunDir.y)) : 0.09) * max(style.shafts, 0.22);
+  bool doSunVol = u_cascadeSplits.w > 0.0 && u_sunColor.w >= 7.0;
+  float jitter = froxelIgn(vec2(id) + fract(u_misc.z * 0.6180339) * 31.0);
   vec3 acc = vec3(0.0);
   float ta = 0.0;
   for (int j = 0; j < u_size.z; j++) {
     float tb = boundary(float(j + 1)) * invCos;
-    uint base = uint(((j / sub) * n.y + tile.y) * n.x + tile.x) * stride;
-    uint cnt = g_clusters[base];
+    float dt = max(tb - ta, 0.0);
     vec3 seg = vec3(0.0);
-    for (uint i = 0u; i < cnt; i++) {
-      uint li = gasLightIndex(int(base), i);
-      vec4 pr = g_lights[li * 2u];
-      vec3 pc = pr.xyz - cam;
-      float t0 = dot(pc, dir);
-      vec3 q = pc - dir * clamp(t0, ta, tb);   // closest point of the segment -> light
-      float dq = dot(q, q), r2 = pr.w * pr.w;
-      if (dq >= r2) continue;
-      float x = dq / r2;
-      float win = (1.0 - x * x) * (1.0 - x * x);
-      float s = sqrt(max(dot(pc, pc) - t0 * t0, 0.0) + 0.6);
-      float integral = (atan((tb - t0) / s) - atan((ta - t0) / s)) / s;
-      float mu = dot(dir, normalize(pc - dir * (0.5 * (ta + tb))));
-      float phase = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
-      seg += g_lights[li * 2u + 1u].rgb * (win * integral * phase);
+    if (hasPointLights) {
+      uint base = uint(((j / sub) * n.y + tile.y) * n.x + tile.x) * stride;
+      uint cnt = g_clusters[base];
+      for (uint i = 0u; i < cnt; i++) {
+        uint li = gasLightIndex(int(base), i);
+        vec4 pr = g_lights[li * 2u];
+        vec3 pc = pr.xyz - cam;
+        float t0 = dot(pc, dir);
+        vec3 q = pc - dir * clamp(t0, ta, tb);
+        float dq = dot(q, q), r2 = pr.w * pr.w;
+        if (dq >= r2) continue;
+        float x = dq / r2;
+        float win = (1.0 - x * x) * (1.0 - x * x);
+        float s = sqrt(max(dot(pc, pc) - t0 * t0, 0.0) + 0.45);
+        float integral = (atan((tb - t0) / s) - atan((ta - t0) / s)) / s;
+        float mu = dot(dir, normalize(pc - dir * (0.5 * (ta + tb))));
+        float phase = (1.0 - gLamp * gLamp) / (4.0 * PI * pow(max(1.0 + gLamp * gLamp - 2.0 * gLamp * mu, 1e-4), 1.5));
+        seg += g_lights[li * 2u + 1u].rgb * (win * integral * (phase * 0.52 + 0.042));
+      }
+    }
+    float tMid = mix(ta, tb, 0.25 + 0.5 * fract(jitter + float(j) * 0.381966));
+    if (doSunVol && tMid < 135.0) {
+      vec3 wp = cam + dir * tMid;
+      float viewZ = tMid * cosView;
+      float sh = sampleVolShadow(wp, viewZ);
+      float heightDens = exp(-max(wp.y - 2.0, 0.0) * 0.022);
+      float distFade = 1.0 - smoothstep(85.0, 135.0, tMid);
+      seg += u_sunColor.rgb * (sh * sunPhase * sunShaftGain * heightDens * distFade * dt * 0.14);
     }
     acc += seg * sigma * exp(-sigma * 0.5 * (ta + tb));
     imageStore(u_out, ivec3(id, j), vec4(acc, 1.0));

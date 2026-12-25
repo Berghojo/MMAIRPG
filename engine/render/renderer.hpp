@@ -87,6 +87,9 @@ struct PbrDrawItem {
     int boneBase = -1;
     bool castsShadow = true;
     bool isCharacter = false;
+    bool shadowOnly = false;
+    Vec3 boundsCenter{0, 0, 0};
+    float boundsRadius = -1.0f;
     std::array<Vec3, 4> dyeColors{};
     uint8_t dyeMask = 0;
     uint32_t flags = 0;
@@ -117,9 +120,9 @@ struct GroundMarker {
     enum Shape { Circle = 0, Ring = 1, Cone = 2 };
     enum Pattern { Plain = 0, Spokes = 1, Stripes = 2, Arcs = 3 };
     Vec3 center;
-    float radius = 3, inner = 0, halfAngle = 0.5f, yaw = 0;  // yaw 0 = +Z
+    float radius = 3, inner = 0, halfAngle = 0.5f, yaw = 0;
     int shape = Circle;
-    Vec3 color{1.0f, 0.35f, 0.08f};  // linear HDR
+    Vec3 color{1.0f, 0.35f, 0.08f};
     float progress = 0;
     int pattern = Plain;
 };
@@ -127,7 +130,7 @@ struct GroundMarker {
 struct Particle {
     Vec3 pos;
     float size = 0.1f;
-    Vec3 color{1, 1, 1};  // linear
+    Vec3 color{1, 1, 1};
     float alpha = 1;
     bool additive = false;
 };
@@ -137,7 +140,7 @@ const char* qualityName(Quality q);
 bool parseQuality(const std::string& s, Quality& q);
 
 struct RenderSettings {
-    bool shadows = true, ssao = true, ssr = true, bloom = true, fxaa = true, sharpen = true, grass = true, vegetation = true;
+    bool shadows = true, ssao = true, ssr = true, bloom = true, fxaa = true, taa = true, sharpen = true, grass = true, vegetation = true;
     bool city = true;
     bool authoredScene = false;
     bool skinScatter = true;
@@ -147,15 +150,15 @@ struct RenderSettings {
     bool studio = false;
     Vec3 studioBackground{0.074f, 0.077f, 0.082f};
     ArtStyle style;
-    /** Internal resolution relative to the window; the final FXAA pass upscales bilinearly. */
     float renderScale = 1.0f;
-    int shadowCascades = 4;            // 1..4, spread over shadowDistance
-    int shadowSize = 2048;             // texels per cascade
-    int vegetationShadowCascades = 4;  // trees and bushes cast shadows into the nearest N cascades only
-    bool terrainDetail = true;         // second, rotated texture scale on the terrain against tiling
-    float vegetationLod = 1.0f;        // multiplies the LOD0 -> LOD1 switch distance
-    float vegetationDistance = 1.0f;   // multiplies the view distance of trees and bushes
-    bool vegetationShadowLod1 = false; // shadow casters always use the cheap LOD
+    int shadowCascades = 4;
+    int shadowSize = 2048;
+    int shadowPcfTaps = 16;
+    int vegetationShadowCascades = 4;
+    bool terrainDetail = true;
+    float vegetationLod = 1.0f;
+    float vegetationDistance = 1.0f;
+    bool vegetationShadowLod1 = false;
     float grassRadius = 38.0f, grassNearRadius = 12.0f, grassCell = 0.15f;
     /** VRAM for material textures in MiB (applied by the game at load time: largest mips are dropped until
      *  every set fits, see texbudget::chooseSkips) and streaming upload bytes per frame in MiB. */
@@ -176,6 +179,7 @@ struct RenderSettings {
     bool ssaoOn() const { return ssao && !playtestLighting; }
     bool ssrOn() const { return ssr && !playtestLighting && !studio; }
     bool bloomOn() const { return bloom && !playtestLighting; }
+    bool taaOn() const { return taa && fxaa && !studio && !playtestLighting; }
 
     /** Potato/Low target ~60 fps at 720p on 2015-era iGPUs (Intel HD 520 class). */
     static RenderSettings preset(Quality q);
@@ -318,8 +322,9 @@ private:
     void renderShadows(const FrameState& f);
     void renderScene(const FrameState& f);
     void renderLighting(const Camera& cam, const FrameState& f);
+    void buildHiZ(int w, int h);
     void renderForward(const std::vector<Particle>& particles, const FrameState& f);
-    void renderPost(const FrameState& f);
+    void renderPost(const Camera& cam, const FrameState& f);
     void createTargets(int w, int h);
     void createShadowMap(int size);
     void computeCascades(const Camera& cam, Vec3 sunDir);
@@ -346,10 +351,14 @@ private:
     enum class PbrPass { Main, Shadow, Glass };
     void applyRuins(Shader& shader) const;
     void drawPbrBatches(const std::vector<PbrBatch>& batches, const std::vector<PbrInstanceGpu>& instances, size_t instanceBufferOffset, PbrPass pass);
-    void drawGlass();
-    std::vector<PbrInstanceGpu> pbrMainInst_, pbrShadowInst_, pbrGlassInst_;
-    std::vector<PbrBatch> pbrMainBatches_, pbrShadowBatches_, pbrGlassBatches_;
-    size_t pbrMainOffset_ = 0, pbrShadowOffset_ = 0, pbrGlassOffset_ = 0;
+    void drawGlass(const FrameState& f);
+    std::vector<const PbrDrawItem*> pbrSortedScratch_;
+    std::vector<PbrInstanceGpu> pbrMainInst_, pbrGlassInst_;
+    std::vector<PbrBatch> pbrMainBatches_, pbrGlassBatches_;
+    size_t pbrMainOffset_ = 0, pbrGlassOffset_ = 0;
+    std::array<std::vector<PbrInstanceGpu>, CASCADES> pbrShadowInst_;
+    std::array<std::vector<PbrBatch>, CASCADES> pbrShadowBatches_;
+    std::array<size_t, CASCADES> pbrShadowOffset_{};
 
     std::unique_ptr<IblEnvironment> ibl_;
     std::unique_ptr<PbrMaterialLibrary> pbrMaterials_;
@@ -392,21 +401,29 @@ private:
     bool forceCascades_ = true;
     Vec3 lastLightDir_{0, 1, 0};
     uint64_t frame_ = 0;
-    double time_ = 0;  // double: see uploadFrameUniforms
+    double time_ = 0;
 
+    static constexpr int HIZ_LEVELS = 6;
     int width_ = 0, height_ = 0;
-    int shadowSize_ = 0, activeCascades_ = 0;
-    GpuTexture direct_, ambient_, gbuf_, depth_, depthCopy_, ao_, aoBlur_, resolved_, sceneCopy_, lum_, exposure_, ldr_;
+    int shadowSize_ = 0, activeCascades_ = 0, hizLevels_ = 1;
+    bool aoCleared_ = false;
+    GpuTexture direct_, ambient_, gbuf_, depth_, depthCopy_, hiz_, ao_, aoBlur_, resolved_, sceneCopy_, lum_, exposure_, ldr_;
+    std::array<GpuTexture, 2> taaHistory_;
     std::vector<GpuTexture> bloom_;
     std::unique_ptr<FrameTarget> mainFbo_, depthCopyFbo_, aoFbo_, aoBlurFbo_, resolveFbo_, sceneCopyFbo_, lumFbo_, ldrFbo_;
+    std::array<std::unique_ptr<FrameTarget>, 2> taaFbo_;
     std::vector<std::unique_ptr<FrameTarget>> bloomFbo_;
+    Mat4 prevViewProj_;
+    Vec3 prevCamEye_{0, 0, 0};
+    int taaIndex_ = 0;
+    bool taaValid_ = false;
 
     std::unique_ptr<Shader> marker_;
     std::unique_ptr<Shader> effect_;
     gl::GLuint effectVao_ = 0;
     std::vector<float> effectData_;
     void drawEffects();
-    std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, ssr_, skinScatter_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
+    std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, hizCopy_, hizDown_, ssr_, taa_, skinScatter_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
         particle_, vegMain_, vegShadow_, dynMain_, dynShadow_;
     // per-frame scratch, kept to avoid reallocating every frame
     const std::vector<DynamicInstance>* dynamic_ = nullptr;

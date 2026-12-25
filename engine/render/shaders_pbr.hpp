@@ -6,6 +6,51 @@
 namespace mm::shaders {
 
 inline std::string pbrVS(bool shadow) {
+    if (shadow) {
+        return glsl::HEADER + R"(
+layout(location = 0) in vec3 a_pos;
+layout(location = 3) in vec2 a_uv;
+layout(location = 4) in vec4 a_color;
+layout(location = 6) in uvec4 a_bones;
+layout(location = 7) in vec4 a_weights;
+
+struct PbrInstance {
+  mat4 model;
+  mat4 normalMat;
+  vec4 dye0;
+  vec4 dye1;
+  vec4 dye2;
+  vec4 dye3;
+  ivec4 meta;
+};
+layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
+layout(std430, binding = 12) readonly buffer PbrInstances { PbrInstance u_pbrInst[]; };
+uniform int u_instanceIndex;
+uniform mat4 u_lightViewProj;
+
+out vec2 v_uv;
+out vec4 v_color;
+flat out int v_inst;
+
+void main() {
+  int idx = u_instanceIndex + gl_InstanceID;
+  PbrInstance inst = u_pbrInst[idx];
+  mat4 m = inst.model;
+  if (inst.meta.x >= 0) {
+    int b = inst.meta.x;
+    m = u_bones[b + int(a_bones.x)] * a_weights.x +
+        u_bones[b + int(a_bones.y)] * a_weights.y +
+        u_bones[b + int(a_bones.z)] * a_weights.z +
+        u_bones[b + int(a_bones.w)] * a_weights.w;
+  }
+  vec4 wp = m * vec4(a_pos, 1.0);
+  v_uv = a_uv;
+  v_color = a_color;
+  v_inst = idx;
+  gl_Position = u_lightViewProj * wp;
+}
+)";
+    }
     return glsl::HEADER + R"(
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec4 a_normal;
@@ -28,7 +73,6 @@ struct PbrInstance {
 layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
 layout(std430, binding = 12) readonly buffer PbrInstances { PbrInstance u_pbrInst[]; };
 uniform int u_instanceIndex;
-uniform mat4 u_lightViewProj;
 
 out vec3 v_world;
 out vec3 v_normal;
@@ -64,7 +108,9 @@ void main() {
   v_uv = a_uv;
   v_color = a_color;
   v_inst = idx;
-)" + (shadow ? "  gl_Position = u_lightViewProj * wp;\n}\n" : "  gl_Position = u_viewProj * wp;\n}\n");
+  gl_Position = u_viewProj * wp;
+}
+)";
 }
 
 inline const std::string RUINS = R"(
@@ -208,8 +254,9 @@ float bayer4x4(ivec2 p) {
 
 vec3 probeEnvironmentTint(vec3 wp, vec3 R, out float localBoost) {
   localBoost = 1.0;
-  vec3 tint = vec3(1.0);
   uint n = min(u_probeCount.x, 16u);
+  if (n == 0u) return vec3(1.0);
+  vec3 tint = vec3(1.0);
   float totalW = 0.0;
   vec3 accum = vec3(0.0);
   float boostAccum = 0.0;
@@ -375,17 +422,36 @@ void main() {
   }
 
   if (u_isCharacterPass == 0 && mat.shadingModel < 3u) {
-    float camD = length(u_camPos.xyz - v_world);
-    float microFade = 1.0 - smoothstep(14.0, 42.0, camD);
-    if (microFade > 0.005) {
-      vec3 mp = v_world * 3.7;
-      float m1 = gasNoise(mp.xz + mp.y * 0.71);
-      float m2 = gasNoise(mp.xy * 2.1 + mp.z * 1.37 + 5.3);
-      float m3 = gasNoise(mp.yz * 2.1 + mp.x * 1.13 + 11.7);
-      vec3 microN = vec3(m2 - 0.5, (m1 - 0.5) * 0.45, m3 - 0.5) * (0.14 * microFade * (1.0 - 0.5 * s.metal));
-      s.N = normalize(s.N + microN);
-      s.rough = clamp(s.rough + (m1 - 0.5) * 0.09 * microFade, 0.04, 1.0);
-      s.albedo *= 1.0 + (m1 - 0.5) * 0.07 * microFade;
+    float cavity = clamp(dot(s.N, N), 0.0, 1.0);
+    s.ao *= mix(0.76, 1.0, cavity * cavity);
+    if (u_sunColor.w >= 6.0) {
+      float camD = length(u_camPos.xyz - v_world);
+      float microFade = 1.0 - smoothstep(14.0, 42.0, camD);
+      if (microFade > 0.005) {
+        vec3 mp = v_world * 3.7;
+        float m1 = gasNoise(mp.xz + mp.y * 0.71);
+        float m2 = gasNoise(mp.xy * 2.1 + mp.z * 1.37 + 5.3);
+        float m3 = gasNoise(mp.yz * 2.1 + mp.x * 1.13 + 11.7);
+        vec3 microN = vec3(m2 - 0.5, (m1 - 0.5) * 0.45, m3 - 0.5) * (0.14 * microFade * (1.0 - 0.5 * s.metal));
+        s.N = normalize(s.N + microN);
+        s.rough = clamp(s.rough + (m1 - 0.5) * 0.09 * microFade, 0.04, 1.0);
+        s.albedo *= 1.0 + (m1 - 0.5) * 0.07 * microFade;
+      }
+      float edgeFade = 1.0 - smoothstep(22.0, 70.0, camD);
+      if (edgeFade > 0.005) {
+        float curv = length(fwidth(N)) / max(length(fwidth(v_world)), 1e-4);
+        float edgeBevel = smoothstep(2.4, 12.0, curv) * edgeFade;
+        s.albedo = mix(s.albedo, min(s.albedo * 1.24 + vec3(0.015), vec3(0.96)), edgeBevel * 0.35);
+        s.rough = clamp(s.rough - edgeBevel * 0.08, 0.04, 1.0);
+      }
+      if (abs(N.y) < 0.52) {
+        float streak = gasNoise(vec2(v_world.x * 0.55 + v_world.z * 0.55, v_world.y * 0.14));
+        float grime = smoothstep(0.35, 0.85, streak) * (1.0 - smoothstep(0.0, 6.5, max(v_world.y, 0.0)));
+        float soot = smoothstep(0.52, 0.92, gasNoise(v_world.xz * 0.18 + vec2(v_world.y * 0.09, 3.1)));
+        float weatherAmt = clamp(grime * 0.24 + soot * 0.10, 0.0, 0.30);
+        s.albedo *= 1.0 - weatherAmt * (1.0 - 0.5 * s.metal);
+        s.rough = clamp(s.rough + weatherAmt * 0.14, 0.04, 1.0);
+      }
     }
     if ((inst.meta.z & 1) == 0) {
       applyWetness(s, v_world, 0.85 * (1.0 - s.metal), s.N.y > 0.88);  // GASLIGHT
@@ -405,6 +471,8 @@ void main() {
   vec3 diffColor = s.albedo * (1.0 - s.metal);
   vec2 brdf = texture(u_brdfLut, vec2(NoV, s.rough)).rg;
   vec3 multiScatter = 1.0 + f0 * (1.0 / max(brdf.x + brdf.y, 0.05) - 1.0);
+  float clothMask = (mat.shadingModel == 0u) ? (1.0 - smoothstep(0.05, 0.25, s.metal)) * smoothstep(0.50, 0.78, s.rough) : 0.0;
+  float rainCoat = ((inst.meta.z & 1) == 0 && mat.shadingModel < 3u) ? u_weather.x * smoothstep(0.10, 0.85, s.N.y) * (1.0 - 0.5 * s.metal) : 0.0;
 
   float viewDepth = dot(v_world - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2]));
   float sh = (NoL > 0.0 || mat.shadingModel == 1u || mat.shadingModel == 2u) ? shadowFactor(v_world, s.N, viewDepth) : 0.0;
@@ -416,13 +484,32 @@ void main() {
     float VoH = max(dot(V, H), 0.0);
     vec3 F = F_Schlick(f0, VoH);
     vec3 spec = D_GGX(NoH, a) * V_SmithGGX(NoV, NoL, a) * F * multiScatter;
+    if (mat.shadingModel == 1u) {
+      float aOil = max(a * 0.22, 0.015);
+      spec += D_GGX(NoH, aOil) * V_SmithGGX(NoV, NoL, aOil) * F_Schlick(vec3(0.028), VoH) * 0.26;
+    } else if (s.metal > 0.55) {
+      float ToH = dot(T, H);
+      float brushed = pow(max(sqrt(max(1.0 - ToH * ToH, 0.0)), 0.0), mix(18.0, 64.0, 1.0 - s.rough));
+      spec += f0 * (brushed * 0.22 * s.metal);
+    }
+    if (clothMask > 0.01) {
+      float sin2H = max(1.0 - NoH * NoH, 1e-4);
+      float sheenD = (2.0 + 1.0 / max(s.rough, 0.25)) * pow(sin2H, 0.5 / max(s.rough, 0.25)) / (2.0 * PI);
+      vec3 sheenCol = mix(s.albedo, vec3(0.95, 0.90, 0.84), 0.45);
+      spec += sheenCol * (sheenD * 0.09 * clothMask);
+    }
+    if (rainCoat > 0.01) {
+      float aCoat = 0.004;
+      float Fc = 0.04 + 0.96 * pow(1.0 - VoH, 5.0);
+      spec += vec3(D_GGX(NoH, aCoat) * V_SmithGGX(NoV, NoL, aCoat) * Fc * rainCoat * 0.65);
+    }
     direct = (diffColor * (1.0 - F) / PI + spec) * u_sunColor.rgb * NoL * sh;
   }
 
   if (mat.shadingModel == 1u) {
-    float wrap = clamp((NoL + 0.45) / 1.45, 0.0, 1.0);
-    float scatter = pow(1.0 - clamp(abs(NoL), 0.0, 1.0), 2.0) * wrap;
-    direct += diffColor * vec3(0.85, 0.28, 0.16) * (scatter * 0.28) * u_sunColor.rgb * mix(0.35, 1.0, sh);
+    float wrap = clamp((NoL + 0.48) / 1.48, 0.0, 1.0);
+    float scatter = pow(1.0 - clamp(abs(NoL), 0.0, 1.0), 1.85) * wrap;
+    direct += diffColor * vec3(0.95, 0.26, 0.13) * (scatter * 0.34) * u_sunColor.rgb * mix(0.32, 1.0, sh);
   } else if (mat.shadingModel == 2u) {
     vec3 H = normalize(V + L);
     vec3 Bshift = normalize(B + s.N * 0.15);
@@ -448,15 +535,25 @@ void main() {
   if (u_weather.w > 0.5) prefiltered = vec3(dot(prefiltered, vec3(0.2126, 0.7152, 0.0722)));
   vec3 F_env = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * pow(1.0 - NoV, 5.0);
   vec3 kD_env = (1.0 - F_env) * (1.0 - s.metal);
-  vec3 specEnv = prefiltered * (F_env * brdf.x + brdf.y) * multiScatter;
+  float horizOcc = clamp(1.0 + dot(R, N), 0.0, 1.0);
+  horizOcc *= horizOcc;
+  float sAO = specOcclusion(NoV, s.ao, s.rough);
+  vec3 specEnv = prefiltered * (F_env * brdf.x + brdf.y) * multiScatter * horizOcc;
+  if (rainCoat > 0.01) {
+    vec3 coatEnv = textureLod(u_iblPrefilter, R, 0.35).rgb * u_fog.w * probeTint * localBoost;
+    if (u_weather.w > 0.5) coatEnv = vec3(dot(coatEnv, vec3(0.2126, 0.7152, 0.0722)));
+    float coatF = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
+    specEnv += coatEnv * (coatF * rainCoat * 0.55 * horizOcc);
+  }
   if (mat.shadingModel == 3u) {
     float fresW = mix(0.08, 0.96, pow(1.0 - NoV, 4.0));
     specEnv = prefiltered * (fresW * 1.45);
   }
-  vec3 ambient = (kD_env * s.albedo * irradiance + specEnv) * s.ao;
+  vec3 clothAmbient = clothMask > 0.01 ? mix(s.albedo, vec3(0.95, 0.90, 0.84), 0.45) * irradiance * (pow(1.0 - NoV, 3.6) * 0.28 * clothMask * s.ao) : vec3(0.0);
+  vec3 ambient = kD_env * s.albedo * irradiance * s.ao + specEnv * sAO + clothAmbient;
   if (handPainted() && mat.shadingModel != 3u) ambient *= DETAILED_FILL_SHARE;
   if (u_isCharacterPass == 0 && s.metal > 0.55) {
-    ambient += s.albedo * max(irradiance, vec3(0.08, 0.06, 0.04)) * (0.22 * s.metal * s.ao);
+    ambient += s.albedo * max(irradiance, vec3(0.06, 0.045, 0.032)) * (0.20 * s.metal * sAO);
   }
 
   if (u_isCharacterPass != 0) {

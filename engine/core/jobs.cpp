@@ -71,12 +71,23 @@ void JobSystem::workerLoop() {
 }
 
 void JobSystem::parallelFor(int count, int grain, const std::function<void(int, int)>& fn) {
-    Counter c;
+    if (count <= 0) return;
     grain = std::max(1, grain);
-    for (int b = 0; b < count; b += grain) {
-        const int e = std::min(count, b + grain);
-        run(c, [&fn, b, e] { fn(b, e); });
+    if (count <= grain) {
+        fn(0, count);
+        return;
     }
+    Counter c;
+    const int chunks = (count + grain - 1) / grain;
+    c.pending.fetch_add(chunks, std::memory_order_relaxed);
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (int b = 0; b < count; b += grain) {
+            const int e = std::min(count, b + grain);
+            queue_.push_back({[&fn, b, e] { fn(b, e); }, &c});
+        }
+    }
+    cv_.notify_all();
     wait(c);
 }
 

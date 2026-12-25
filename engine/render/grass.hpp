@@ -17,6 +17,7 @@ namespace mm {
 class GrassSystem {
 public:
     GrassSystem();
+    ~GrassSystem();
     void generate(const Camera& cam);
     void draw();
     void drawShadowless() { draw(); }

@@ -13,20 +13,21 @@ Vec3 vMin(Vec3 a, Vec3 b) { return {std::min(a.x, b.x), std::min(a.y, b.y), std:
 Vec3 vMax(Vec3 a, Vec3 b) { return {std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)}; }
 
 bool rayBox(Vec3 o, Vec3 invDir, Vec3 bmin, Vec3 bmax, float maxT) {
-    float tmin = 0.0f, tmax = maxT;
-    const float* od = &o.x;
-    const float* id = &invDir.x;
-    const float* mn = &bmin.x;
-    const float* mx = &bmax.x;
-    for (int i = 0; i < 3; ++i) {
-        float t1 = (mn[i] - od[i]) * id[i];
-        float t2 = (mx[i] - od[i]) * id[i];
-        if (t1 > t2) std::swap(t1, t2);
-        tmin = std::max(tmin, t1);
-        tmax = std::min(tmax, t2);
-        if (tmin > tmax) return false;
-    }
-    return true;
+    float t1 = (bmin.x - o.x) * invDir.x;
+    float t2 = (bmax.x - o.x) * invDir.x;
+    float tmin = std::max(0.0f, std::min(t1, t2));
+    float tmax = std::min(maxT, std::max(t1, t2));
+    if (tmin > tmax) return false;
+    t1 = (bmin.y - o.y) * invDir.y;
+    t2 = (bmax.y - o.y) * invDir.y;
+    tmin = std::max(tmin, std::min(t1, t2));
+    tmax = std::min(tmax, std::max(t1, t2));
+    if (tmin > tmax) return false;
+    t1 = (bmin.z - o.z) * invDir.z;
+    t2 = (bmax.z - o.z) * invDir.z;
+    tmin = std::max(tmin, std::min(t1, t2));
+    tmax = std::min(tmax, std::max(t1, t2));
+    return tmin <= tmax;
 }
 
 bool rayTriangle(Vec3 o, Vec3 d, Vec3 a, Vec3 b, Vec3 c, float& t) {
@@ -343,9 +344,9 @@ int MeshCollisionBvh::buildRange(int begin, int end) {
     const int mid = begin + n / 2;
     auto axisCenter = [&](int idx) {
         const CollisionTri& t = tris_[size_t(idx)];
-        const float* pmin = &t.bmin.x;
-        const float* pmax = &t.bmax.x;
-        return (pmin[axis] + pmax[axis]) * 0.5f;
+        const float mnAxis = axis == 0 ? t.bmin.x : axis == 1 ? t.bmin.y : t.bmin.z;
+        const float mxAxis = axis == 0 ? t.bmax.x : axis == 1 ? t.bmax.y : t.bmax.z;
+        return (mnAxis + mxAxis) * 0.5f;
     };
     std::nth_element(indices_.begin() + begin, indices_.begin() + mid, indices_.begin() + end,
                      [&](int a, int b) { return axisCenter(a) < axisCenter(b); });
