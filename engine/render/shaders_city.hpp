@@ -62,6 +62,7 @@ flat in vec4 v_params;
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
 layout(location = 2) out vec4 o_gbuf;
+layout(location = 3) out vec2 o_vel;
 
 // world metres per texture tile: brick, cobble, iron, brass, slate, glass, planks, stone
 const float CITY_TILE_METRES[8] = float[](2.0, 1.5, 2.0, 1.0, 2.0, 1.0, 2.0, 2.0);
@@ -242,7 +243,27 @@ void main() {
     s.albedo = mix(s.albedo, vec3(dot(s.albedo, vec3(0.333)) * 0.7), pud * 0.8);
     s.ao = mix(s.ao, 1.0, pud);
     s.rough = mix(s.rough, 0.03, pud);
-    Np = normalize(mix(Np, N, pud));
+    vec3 pudN = N;
+    if (pud > 0.05 && u_weather.x > 0.15) {
+      float rFade = (1.0 - smoothstep(14.0, 44.0, length(u_camPos.xyz - v_world))) * smoothstep(0.15, 0.55, u_weather.x);
+      if (rFade > 0.01) {
+        vec2 rg = vec2(0.0);
+        for (int rl = 0; rl < 2; rl++) {
+          float sc = rl == 0 ? 1.45 : 2.35;
+          vec2 pg = v_world.xz * sc + (rl == 0 ? vec2(0.0) : vec2(13.7, 29.1));
+          vec2 cell = floor(pg), fr = fract(pg) - 0.5;
+          float sd = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+          float tt = fract(u_time * (rl == 0 ? 0.72 : 0.96) + sd);
+          vec2 dv = fr - vec2(fract(sd * 19.3) - 0.5, fract(sd * 47.7) - 0.5) * 0.42;
+          float rd = length(dv);
+          float ring = sin((rd - tt * 0.48) * 38.0) * exp(-rd * 7.5) * (1.0 - tt) * smoothstep(0.0, 0.10, tt);
+          vec2 rdir = rd > 1e-4 ? dv / rd : vec2(0.0);
+          rg += rdir * (ring * (rl == 0 ? 0.105 : 0.075));
+        }
+        pudN = normalize(vec3(rg.x * rFade, 1.0, rg.y * rFade));
+      }
+    }
+    Np = normalize(mix(Np, pudN, pud));
   }
   float wall = 1.0 - max(Np.y, 0.0);
   if (!playtestLighting()) s.emissive += s.albedo * u_sunColor.rgb * max(u_sunDir.y, 0.0) * u_sunDir.w * 0.055 * wall * s.ao;
@@ -257,6 +278,7 @@ void main() {
   o_direct = vec4(clamp(direct, vec3(0.0), vec3(64.0)), 1.0);
   o_ambient = vec4(clamp(ambient, vec3(0.0), vec3(16.0)), 1.0);
   o_gbuf = vec4(s.N, s.metal > 0.45 ? -max(s.rough, 0.02) : max(s.rough, 0.02));
+  o_vel = vec2(0.0);
 }
 )";
 

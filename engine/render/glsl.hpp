@@ -161,6 +161,25 @@ vec2 envBRDF(float NoV, float rough) {
 
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
+float cloudShadowNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453);
+  float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+  float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+  float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float cloudShadowFactor(vec3 wp) {
+  if (u_sunDir.w < 0.5 || u_weather.w > 0.5 || u_seed.w < 0.06 || u_sunDir.y < 0.02) return 1.0;
+  float t = (2600.0 - wp.y) / max(u_sunDir.y, 0.16);
+  vec2 cp = (wp.xz + u_sunDir.xz * t) * 0.00022 + u_wind.xy * (u_time * 0.004);
+  float n = cloudShadowNoise(cp) * 0.65 + cloudShadowNoise(cp * 2.07 + vec2(7.1, 4.3)) * 0.35;
+  float cov = smoothstep(0.66 - u_seed.w * 0.85, 0.82 - u_seed.w * 0.55, n);
+  return mix(1.0, 0.56, cov * smoothstep(0.02, 0.24, u_sunDir.y));
+}
+
 float shadowSampleCascade(vec3 wp, vec3 n, int c, float ang, vec2 invSize) {
   float texel = u_cascadeTexel[c];
   float NoL = clamp(dot(n, u_sunDir.xyz), 0.0, 1.0);
@@ -170,22 +189,45 @@ float shadowSampleCascade(vec3 wp, vec3 n, int c, float ang, vec2 invSize) {
   vec2 uv = sp.xy * 0.5 + 0.5;
   if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 1.0;
   float ref = sp.z - (0.0002 + 0.0006 * slope);
-  vec2 radius = vec2(1.65 + 0.22 * float(c)) * invSize;
   int baseTaps = clamp(int(u_sunColor.w + 0.5), 4, 16);
   int taps = c >= 2 ? max(baseTaps >> 1, 4) : baseTaps;
-  float invTaps = 1.0 / float(taps);
+  float radTexels = 1.65 + 0.22 * float(c);
   float s = 0.0;
-  for (int i = 0; i < taps; i++) {
-    float r = sqrt((float(i) + 0.5) * invTaps);
-    float theta = float(i) * 2.39996323 + ang;
+  int startTap = 0;
+  if (c <= 1 && baseTaps >= 12) {
+    float innerSum = 0.0, outerSum = 0.0;
+    for (int k = 0; k < 4; k++) {
+      float th = float(k) * 1.5707963 + ang;
+      vec2 dir = vec2(cos(th), sin(th));
+      innerSum += texture(u_shadowMap, vec4(uv + dir * (0.82 * invSize), float(c), ref));
+      outerSum += texture(u_shadowMap, vec4(uv + dir * (2.95 * invSize), float(c), ref));
+    }
+    float innerAvg = innerSum * 0.25;
+    float outerAvg = outerSum * 0.25;
+    if (innerAvg <= 0.001 && outerAvg <= 0.001) return 0.0;
+    if (innerAvg >= 0.999 && outerAvg >= 0.999) return 1.0;
+    float coreEdge = 4.0 * innerAvg * (1.0 - innerAvg);
+    float outerEdge = 4.0 * outerAvg * (1.0 - outerAvg);
+    float softness = clamp(outerEdge * (1.0 - 0.65 * coreEdge) + (abs(outerAvg - innerAvg) > 0.15 ? 0.55 : 0.0), 0.0, 1.0);
+    radTexels = mix(1.22, 3.05, softness);
+    s = innerSum + outerSum * softness;
+    startTap = int(4.0 + 4.0 * softness);
+  }
+  vec2 radius = vec2(radTexels) * invSize;
+  int rem = max(taps - startTap, 4);
+  float invRem = 1.0 / float(rem);
+  for (int i = 0; i < rem; i++) {
+    float r = sqrt((float(i) + 0.5) * invRem);
+    float theta = float(i) * 2.39996323 + ang + 0.41;
     vec2 off = vec2(cos(theta), sin(theta)) * (r * radius);
     s += texture(u_shadowMap, vec4(uv + off, float(c), ref));
   }
-  return s * invTaps;
+  return s / float(rem + startTap);
 }
 
 float shadowFactor(vec3 wp, vec3 n, float viewDepth) {
-  if (viewDepth > u_cascadeSplits.w) return 1.0;
+  float cloud = cloudShadowFactor(wp);
+  if (viewDepth > u_cascadeSplits.w) return cloud;
   int c = viewDepth < u_cascadeSplits.x ? 0 : viewDepth < u_cascadeSplits.y ? 1 : viewDepth < u_cascadeSplits.z ? 2 : 3;
   float ang = ign(gl_FragCoord.xy) * 6.2831853;
   vec2 invSize = 1.0 / vec2(textureSize(u_shadowMap, 0).xy);
@@ -200,9 +242,9 @@ float shadowFactor(vec3 wp, vec3 n, float viewDepth) {
       s = mix(s, sNext, t);
     }
   }
-  return mix(s, 1.0, smoothstep(u_cascadeSplits.w * 0.86, u_cascadeSplits.w, viewDepth));
+  return mix(s, 1.0, smoothstep(u_cascadeSplits.w * 0.86, u_cascadeSplits.w, viewDepth)) * cloud;
 }
-
+)" + R"(
 struct Surface {
   vec3 albedo;   // linear
   float rough;
@@ -401,7 +443,14 @@ vec3 pointLights(vec3 wp, vec3 N, vec3 V, vec3 albedo, float rough, float metall
     vec3 H = normalize(V + L);
     vec3 F = F_Schlick(f0, max(dot(V, H), 0.0));
     vec3 spec = D_GGX(max(dot(N, H), 0.0), a) * V_SmithGGX(NoV, NoL, a) * F;
-    sum += (diff * (1.0 - F) + spec) * g_lights[li * 2u + 1u].rgb * (gasAtten(d2, r2) * NoL);
+    vec3 fromL = -L;
+    float azim = atan(fromL.z, fromL.x);
+    float rib = abs(sin(azim * 2.0));
+    float cage = mix(0.78, 1.0, smoothstep(0.06, 0.24, rib));
+    float hood = smoothstep(0.72, 0.26, fromL.y);
+    float post = smoothstep(-0.996, -0.88, fromL.y);
+    float cookie = mix(1.0, cage * hood * post, smoothstep(0.2, 1.6, sqrt(d2)) * 0.75);
+    sum += (diff * (1.0 - F) + spec) * g_lights[li * 2u + 1u].rgb * (gasAtten(d2, r2) * NoL * cookie);
   }
   return sum * fade;
 }
@@ -438,16 +487,24 @@ void applyWetness(inout Surface s, vec3 wp, float porosity, bool puddles) {
     vec3 flatN = vec3(0.0, 1.0, 0.0);
     if (puddle > 0.05) {
       float camDist = length(u_camPos.xyz - wp);
-      float rippleFade = 1.0 - smoothstep(14.0, 42.0, camDist);
+      float rippleFade = (1.0 - smoothstep(14.0, 46.0, camDist)) * smoothstep(0.18, 0.55, w);
       if (rippleFade > 0.01) {
-        vec2 cell = floor(wp.xz * 1.45);
-        vec2 frac = fract(wp.xz * 1.45) - 0.5;
-        float seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
-        float t = fract(u_time * 0.65 + seed);
-        float dist = length(frac);
-        float ring = sin((dist - t * 0.48) * 34.0) * exp(-dist * 7.0) * (1.0 - t) * smoothstep(0.0, 0.12, t) * rippleFade;
-        vec2 dir = dist > 1e-4 ? frac / dist : vec2(0.0);
-        flatN = normalize(vec3(dir.x * ring * 0.085, 1.0, dir.y * ring * 0.085));
+        vec2 rGrad = vec2(0.0);
+        for (int rl = 0; rl < 2; rl++) {
+          float sc = rl == 0 ? 1.45 : 2.35;
+          vec2 pGrid = wp.xz * sc + (rl == 0 ? vec2(0.0) : vec2(13.7, 29.1));
+          vec2 cell = floor(pGrid);
+          vec2 frac = fract(pGrid) - 0.5;
+          float seed = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+          float t = fract(u_time * (rl == 0 ? 0.72 : 0.96) + seed);
+          vec2 dropOff = vec2(fract(seed * 19.3) - 0.5, fract(seed * 47.7) - 0.5) * 0.42;
+          vec2 dVec = frac - dropOff;
+          float dist = length(dVec);
+          float ring = sin((dist - t * 0.48) * 38.0) * exp(-dist * 7.5) * (1.0 - t) * smoothstep(0.0, 0.10, t);
+          vec2 dir = dist > 1e-4 ? dVec / dist : vec2(0.0);
+          rGrad += dir * (ring * (rl == 0 ? 0.105 : 0.075));
+        }
+        flatN = normalize(vec3(rGrad.x * rippleFade, 1.0, rGrad.y * rippleFade));
       }
     }
     s.N = normalize(mix(s.N, flatN, puddle));

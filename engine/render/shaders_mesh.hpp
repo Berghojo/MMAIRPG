@@ -91,6 +91,7 @@ flat in float v_seed;
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
 layout(location = 2) out vec4 o_gbuf;
+layout(location = 3) out vec2 o_vel;
 float bayer4(vec2 p) {
   ivec2 q = ivec2(p) & 3;
   const float m[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -141,17 +142,23 @@ void main() {
     s.albedo = a.rgb * (0.8 + 0.4 * v_seed);
     s.rough = (v_flags & 2) != 0 ? 0.78 : 0.85;  // foliage is matte; a glossy card reflects blue sky
     s.ao = texture(u_vAux, vec3(v_uv, v_layer)).x * v_ao;
-    s.translucency = (v_flags & 2) != 0 ? 0.75 : 0.0;
+    s.translucency = (v_flags & 2) != 0 ? 0.82 : 0.0;
   }
   // canopy occlusion (same term as the forest floor): crowns inside a forest see little open sky
   s.ao *= mix(1.0, 0.55, forestDensity(v_world.xz));
   s.N = N;
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);
-  direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
+  vec3 V = normalize(u_camPos.xyz - v_world);
+  if ((v_flags & 2) != 0 && !playtestLighting() && u_sunDir.w > 0.5) {
+    float backL = pow(clamp(dot(V, -u_sunDir.xyz), 0.0, 1.0), 3.0) * (0.35 + 0.65 * s.ao);
+    direct += s.albedo * vec3(1.18, 1.38, 0.42) * u_sunColor.rgb * (backL * 0.24);
+  }
+  direct += pointLights(v_world, s.N, V, s.albedo, s.rough, s.metal);  // GASLIGHT
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
   o_gbuf = vec4(s.N, max(s.rough, 0.02));
+  o_vel = vec2(0.0);
 }
 )";
 
@@ -170,7 +177,11 @@ layout(location = 13) in vec4 a_weights;
 layout(location = 14) in vec4 i_lips;       // lipstick rgb (linear), opacity | without a detail layer: piece colours 1-4
 layout(location = 15) in vec4 i_surface;
 layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
+layout(std430, binding = 5) readonly buffer PrevBones { mat4 u_prevBones[]; };
 uniform mat4 u_lightViewProj;
+uniform mat4 u_currUnjitVP;
+uniform mat4 u_prevUnjitVP;
+uniform int u_hasPrevBones;
 out vec3 v_world;
 out vec3 v_normal;
 out vec3 v_local;
@@ -189,6 +200,9 @@ out vec3 v_triN;
 out vec3 v_axisX;
 out vec3 v_axisY;
 flat out vec4 v_surface;
+out vec4 v_currClip;
+out vec4 v_prevClip;
+flat out float v_hasVel;
 void main() {
   uint brow = uint(i_skin.w);
   vec3 browCol = vec3(brow & 255u, (brow >> 8) & 255u, (brow >> 16) & 255u) / 255.0;
@@ -196,10 +210,18 @@ void main() {
   v_browCol = browCol * browCol;
   v_lips = i_lips;
   mat4 m = mat4(i_m0, i_m1, i_m2, i_m3);
+  vec4 prevP = m * vec4(a_pos, 1.0);
+  v_hasVel = 0.0;
   if (i_skin.x >= 0.0) {
     int b = int(i_skin.x + 0.5);
     m = u_bones[b + int(a_bones.x)] * a_weights.x + u_bones[b + int(a_bones.y)] * a_weights.y +
         u_bones[b + int(a_bones.z)] * a_weights.z + u_bones[b + int(a_bones.w)] * a_weights.w;
+    if (u_hasPrevBones != 0) {
+      mat4 pm = u_prevBones[b + int(a_bones.x)] * a_weights.x + u_prevBones[b + int(a_bones.y)] * a_weights.y +
+                u_prevBones[b + int(a_bones.z)] * a_weights.z + u_prevBones[b + int(a_bones.w)] * a_weights.w;
+      prevP = pm * vec4(a_pos, 1.0);
+      v_hasVel = 1.0;
+    }
   }
   vec4 p = m * vec4(a_pos, 1.0);
   v_world = p.xyz;
@@ -232,6 +254,8 @@ void main() {
   v_curv = a_color.x;
   v_beard = a_color.z;
   v_faceBlend = a_misc.zw / 255.0;
+  v_currClip = u_currUnjitVP * p;
+  v_prevClip = u_prevUnjitVP * prevP;
 )" + (shadow ? "  gl_Position = u_lightViewProj * p;\n}\n" : "  gl_Position = u_viewProj * p;\n}\n");
 }
 
@@ -280,6 +304,10 @@ flat in vec4 v_surface;
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
 layout(location = 2) out vec4 o_gbuf;
+layout(location = 3) out vec2 o_vel;
+in vec4 v_currClip;
+in vec4 v_prevClip;
+flat in float v_hasVel;
 
 vec3 unpackTangent(vec2 t, float strength) {
   t = (t * 2.0 - 1.0) * strength;
@@ -484,24 +512,35 @@ vec3 studioFillLight(Surface s, vec3 wp, int type) {
   vec3 V = normalize(u_camPos.xyz - wp);
   vec3 camRight = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
   vec3 camUp = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
-  vec3 keyDir = normalize(V * 0.66 + camUp * 0.56 + camRight * 0.50);
+  vec3 keyDir = normalize(V * 0.48 + camUp * 0.58 + camRight * 0.66);
   vec3 fillDir = normalize(V * 0.60 + camUp * 0.24 - camRight * 0.76);
   vec3 rimDir = normalize(-V * 0.38 + camUp * 0.60 - camRight * 0.70);
   float NoV = max(dot(s.N, V), 1e-4);
   vec3 f0 = mix(vec3(0.04), s.albedo, s.metal);
   vec3 diffColor = s.albedo * (1.0 - s.metal);
   float a = max(s.rough * s.rough, isHair ? 0.22 : 0.04);
-  float wrapK = clamp((dot(s.N, keyDir) + (isSkin ? 0.44 : 0.38)) / (isSkin ? 1.44 : 1.38), 0.0, 1.0);
-  vec3 keyTint = isSkin ? vec3(1.24, 1.13, 1.04) : isHair ? vec3(1.12, 1.04, 0.96) : vec3(1.46, 1.26, 1.00);
-  vec3 keyDiff = diffColor * keyTint * (wrapK * (isSkin ? 0.56 : isHair ? 0.52 : 0.50));
+  float wrapK = clamp((dot(s.N, keyDir) + (isSkin ? 0.36 : 0.34)) / (isSkin ? 1.36 : 1.34), 0.0, 1.0);
+  vec3 keyTint = isSkin ? vec3(1.26, 1.12, 1.01) : isHair ? vec3(1.14, 1.04, 0.94) : vec3(1.48, 1.26, 0.98);
+  vec3 keyDiff = diffColor * keyTint * (wrapK * (isSkin ? 0.58 : isHair ? 0.52 : 0.50));
   vec3 Hk = normalize(V + keyDir);
   float NoLk = max(dot(s.N, keyDir), 0.0);
   float keySpecScale = isSkin ? 0.14 : isHair ? 0.05 : mix(0.32, 1.35, s.metal);
   vec3 keySpecCol = isHair ? (s.albedo * 2.4 + vec3(0.06, 0.045, 0.035)) : keyTint;
   vec3 keySpec = min(D_GGX(max(dot(s.N, Hk), 0.0), a) * V_SmithGGX(NoV, NoLk, a) * F_Schlick(f0, max(dot(V, Hk), 0.0)) * NoLk * keySpecCol * keySpecScale, vec3(1.35));
+  if (isHair) {
+    vec3 hairT = normalize(cross(s.N, abs(s.N.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    hairT = normalize(cross(hairT, s.N));
+    vec3 t1 = normalize(hairT + s.N * 0.08);
+    vec3 t2 = normalize(hairT - s.N * 0.14);
+    float sin1 = sqrt(max(1.0 - dot(t1, Hk) * dot(t1, Hk), 0.0));
+    float sin2 = sqrt(max(1.0 - dot(t2, Hk) * dot(t2, Hk), 0.0));
+    float k1 = pow(sin1, 96.0);
+    float k2 = pow(sin2, 28.0);
+    keySpec += (vec3(0.95, 0.90, 0.84) * (k1 * 0.22) + (s.albedo * 1.9 + vec3(0.06, 0.04, 0.03)) * (k2 * 0.28)) * wrapK;
+  }
   float wrapF = clamp((dot(s.N, fillDir) + 0.54) / 1.54, 0.0, 1.0);
-  vec3 fillTint = isSkin ? vec3(0.84, 0.78, 0.78) : isHair ? vec3(0.72, 0.70, 0.74) : vec3(0.60, 0.70, 0.86);
-  vec3 fillDiff = diffColor * fillTint * (wrapF * (isSkin ? 0.38 : 0.32));
+  vec3 fillTint = isSkin ? vec3(0.74, 0.76, 0.84) : isHair ? vec3(0.68, 0.70, 0.78) : vec3(0.56, 0.68, 0.86);
+  vec3 fillDiff = diffColor * fillTint * (wrapF * (isSkin ? 0.21 : 0.24));
   vec3 Hf = normalize(V + fillDir);
   float NoLf = max(dot(s.N, fillDir), 0.0);
   float af = max(a, isHair ? 0.28 : 0.08);
@@ -544,9 +583,11 @@ vec3 characterFillLight(Surface s, vec3 wp, int type) {
   float strength = v_material.w < 0.0 ? 0.42 : clamp(skyLum * 0.48 + sunLum * 0.65, 0.38, 0.96);
   float wrapNdl = clamp((dot(s.N, fillDir) + 0.44) / 1.44, 0.0, 1.0);
   float wrapCool = clamp((dot(s.N, coolDir) + 0.48) / 1.48, 0.0, 1.0);
+  float sunHit = u_sunDir.w > 0.5 ? max(dot(s.N, u_sunDir.xyz), 0.0) : 0.0;
+  float sunAtten = mix(1.0, 0.42, smoothstep(0.05, 0.65, sunHit));
   vec3 diffColor = s.albedo * (1.0 - s.metal);
   vec3 warmFill = isSkin ? vec3(1.10, 1.00, 0.94) : isHair ? vec3(1.06, 0.98, 0.90) : vec3(1.22, 1.02, 0.82);
-  vec3 fillDiff = diffColor * (warmFill * (wrapNdl * (isSkin ? 0.42 : 0.42)) + vec3(0.64, 0.74, 0.88) * (wrapCool * 0.20));
+  vec3 fillDiff = diffColor * (warmFill * (wrapNdl * (isSkin ? 0.36 : 0.40)) + vec3(0.58, 0.70, 0.88) * (wrapCool * 0.18)) * sunAtten;
   vec3 H = normalize(V + fillDir);
   float NoV = max(dot(s.N, V), 1e-4);
   float NoL = max(dot(s.N, fillDir), 0.0);
@@ -558,6 +599,15 @@ vec3 characterFillLight(Surface s, vec3 wp, int type) {
   float metalBoost = isSkin ? 0.10 : isHair ? 0.04 : mix(0.28, 0.96, s.metal);
   vec3 specTint = isSkin ? vec3(1.0, 0.97, 0.94) : isHair ? (s.albedo * 2.2 + vec3(0.05, 0.04, 0.03)) : vec3(1.28, 1.02, 0.70);
   vec3 fillSpec = min(D_GGX(NoH, a) * V_SmithGGX(NoV, NoL, a) * F * NoL * specTint * metalBoost, vec3(1.05));
+  if (isHair) {
+    vec3 hairT = normalize(cross(s.N, abs(s.N.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    hairT = normalize(cross(hairT, s.N));
+    vec3 t1 = normalize(hairT + s.N * 0.08);
+    vec3 t2 = normalize(hairT - s.N * 0.14);
+    float sin1 = sqrt(max(1.0 - dot(t1, H) * dot(t1, H), 0.0));
+    float sin2 = sqrt(max(1.0 - dot(t2, H) * dot(t2, H), 0.0));
+    fillSpec += (vec3(0.95, 0.90, 0.84) * (pow(sin1, 84.0) * 0.18) + (s.albedo * 1.8 + vec3(0.05, 0.035, 0.025)) * (pow(sin2, 26.0) * 0.24)) * wrapNdl;
+  }
   vec3 R = reflect(-V, s.N);
   float envBand = clamp(R.y * 0.5 + 0.5, 0.0, 1.0);
   vec3 warmEnv = mix(vec3(0.14, 0.12, 0.10), vec3(0.86, 0.68, 0.46), envBand * envBand * 0.6 + envBand * 0.4);
@@ -1046,8 +1096,15 @@ void main() {
     s.albedo = mix(sclera, irisCol, iris) * (1.0 - 0.96 * pupil) * lidShadow;
     float glint1 = smoothstep(0.085, 0.024, length(v_uv - vec2(-0.15, 0.16)));
     float glint2 = smoothstep(0.044, 0.012, length(v_uv - vec2(0.17, -0.14)));
-    s.emissive += vec3(0.72, 0.70, 0.66) * glint1 + vec3(0.28, 0.30, 0.32) * glint2;
-    s.rough = 0.04;
+    vec3 eyeV = normalize(u_camPos.xyz - v_world);
+    vec3 eyeR = reflect(-eyeV, N);
+    float corneaFres = pow(1.0 - clamp(dot(N, eyeV), 0.0, 1.0), 4.0);
+    vec3 corneaEnv = u_weather.w > 0.5 ? mix(vec3(0.22, 0.25, 0.30), vec3(0.92, 0.88, 0.80), smoothstep(0.0, 0.7, eyeR.y))
+                                       : skyRadiance(eyeR, 0.5) * u_fog.w;
+    float sunCatch = u_sunDir.w > 0.5 ? pow(max(dot(eyeR, u_sunDir.xyz), 0.0), 180.0) : 0.0;
+    s.emissive += vec3(0.72, 0.70, 0.66) * glint1 + vec3(0.28, 0.30, 0.32) * glint2
+                + corneaEnv * (corneaFres * 0.42 * lidShadow) + u_sunColor.rgb * (sunCatch * 0.45 * lidShadow);
+    s.rough = 0.025;
 )" + R"(
   } else if (type >= 5 && type <= 8) {
     // seed: |w| = variant / sub-mode, w < 0 = buried interior. Merged static meshes carry the height
@@ -1239,6 +1296,7 @@ void main() {
   o_direct = vec4(clamp(direct, vec3(0.0), vec3(64.0)), type == 4 && underwear < 0.5 ? skinMark(s.albedo) : 1.0);
   o_ambient = vec4(clamp(ambient, vec3(0.0), vec3(16.0)), 1.0);
   o_gbuf = vec4(s.N, s.metal > 0.45 ? -max(s.rough, 0.02) : max(s.rough, 0.02));
+  o_vel = (v_hasVel > 0.5 && v_currClip.w > 1e-4 && v_prevClip.w > 1e-4) ? (v_currClip.xy / v_currClip.w - v_prevClip.xy / v_prevClip.w) * 0.5 : vec2(0.0);
 }
 )";
 

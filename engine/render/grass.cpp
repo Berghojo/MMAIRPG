@@ -109,16 +109,25 @@ void main() {
   vec2 offs = vec2(h1(seed + 1.0) - 0.5, h1(seed + 2.0) - 0.5) * 0.22;
   float height = c.params.x * (0.55 + 0.7 * h1(seed + 3.0));
   float width = 0.011 * c.params.y * (1.0 - t * 0.9);
-  // bend: static lean + wind, quadratic along the blade
-  float gust = sin(u_time * 1.7 + c.posRot.x * 0.21 + c.posRot.z * 0.17) * 0.5 + 0.5;
-  float flutter = sin(u_time * 4.3 + seed) * 0.15;
-  vec2 lean = dir * (0.05 + 0.1 * h1(seed + 4.0)) * height * 2.0 + u_wind.xy * u_wind.z * height * (0.4 * gust + flutter * 0.2);
+  float wPhase = dot(c.posRot.xz, u_wind.xy) * 0.19 - u_time * (1.85 + 0.65 * u_wind.z);
+  float gustWave = pow(sin(wPhase) * 0.5 + 0.5, 2.2) * 0.85 + (sin(wPhase * 2.3 + c.posRot.x * 0.13 - c.posRot.z * 0.11) * 0.5 + 0.5) * 0.35;
+  float flutter = sin(u_time * 4.8 + seed) * 0.16;
+  vec2 lean = dir * (0.05 + 0.1 * h1(seed + 4.0)) * height * 2.0 + u_wind.xy * u_wind.z * height * (0.55 * gustWave + flutter * 0.22);
   vec3 base = vec3(c.posRot.x + offs.x, c.posRot.y, c.posRot.z + offs.y);
+  vec2 fromFocus = base.xz - u_focus.xz;
+  float focusDist = length(fromFocus);
+  float focusDy = abs(base.y - u_focus.y);
+  float trample = (1.0 - smoothstep(0.18, 1.25, focusDist)) * (1.0 - smoothstep(1.2, 2.6, focusDy));
+  if (trample > 0.001) {
+    vec2 pushDir = focusDist > 1e-4 ? fromFocus / focusDist : dir;
+    lean += pushDir * (height * 1.45 * trample);
+    height *= 1.0 - 0.38 * trample;
+  }
   vec3 across = vec3(-dir.y, 0.0, dir.x);
   vec3 p = base + vec3(lean.x * t * t, height * t * (1.0 - 0.25 * t * t * length(lean)), lean.y * t * t) + across * width * float(side);
   vec3 tangent = normalize(vec3(lean.x * 2.0 * t, height, lean.y * 2.0 * t));
   vec3 n = normalize(cross(across, tangent));
-  n = normalize(n + across * float(side) * 0.45);   // rounded blade shading
+  n = normalize(n + across * float(side) * 0.45);
   v_world = p;
   v_normal = n;
   v_t = t;
@@ -135,6 +144,7 @@ in float v_seed;
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
 layout(location = 2) out vec4 o_gbuf;
+layout(location = 3) out vec2 o_vel;
 void main() {
   vec3 N = normalize(gl_FrontFacing ? v_normal : -v_normal);
   float dry = smoothstep(0.75, 1.0, v_seed);
@@ -147,13 +157,19 @@ void main() {
   s.ao = mix(0.35, 1.0, v_t);
   s.N = N;
   s.emissive = vec3(0.0);
-  s.translucency = 0.8;
+  s.translucency = 0.85 * v_t;
   vec3 direct, ambient;
   shade(s, v_world, direct, ambient);
-  direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal);  // GASLIGHT
+  vec3 V = normalize(u_camPos.xyz - v_world);
+  if (!playtestLighting() && u_sunDir.w > 0.5) {
+    float backSun = pow(clamp(dot(V, -u_sunDir.xyz), 0.0, 1.0), 3.2) * v_t;
+    direct += s.albedo * vec3(1.15, 1.32, 0.45) * u_sunColor.rgb * (backSun * 0.28);
+  }
+  direct += pointLights(v_world, s.N, V, s.albedo, s.rough, s.metal);  // GASLIGHT
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
   o_gbuf = vec4(s.N, 0.85);
+  o_vel = vec2(0.0);
 }
 )";
 

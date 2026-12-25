@@ -320,7 +320,7 @@ private:
     void drawDynamic(const DynamicList& list, size_t first, size_t last, int64_t tris);
     void runCompute(const Camera& cam, const Environment& env, const FrameState& f);
     void renderShadows(const FrameState& f);
-    void renderScene(const FrameState& f);
+    void renderScene(const Camera& cam, const FrameState& f);
     void renderLighting(const Camera& cam, const FrameState& f);
     void buildHiZ(int w, int h);
     void renderForward(const std::vector<Particle>& particles, const FrameState& f);
@@ -407,14 +407,15 @@ private:
     int width_ = 0, height_ = 0;
     int shadowSize_ = 0, activeCascades_ = 0, hizLevels_ = 1;
     bool aoCleared_ = false;
-    GpuTexture direct_, ambient_, gbuf_, depth_, depthCopy_, hiz_, ao_, aoBlur_, resolved_, sceneCopy_, lum_, exposure_, ldr_;
+    GpuTexture direct_, ambient_, gbuf_, velocity_, depth_, depthCopy_, hiz_, ao_, aoBlur_, ssgi_, ssgiBlur_, resolved_, sceneCopy_, lum_, exposure_, ldr_;
     std::array<GpuTexture, 2> taaHistory_;
     std::vector<GpuTexture> bloom_;
-    std::unique_ptr<FrameTarget> mainFbo_, depthCopyFbo_, aoFbo_, aoBlurFbo_, resolveFbo_, sceneCopyFbo_, lumFbo_, ldrFbo_;
+    std::unique_ptr<FrameTarget> mainFbo_, depthCopyFbo_, aoFbo_, aoBlurFbo_, ssgiFbo_, ssgiBlurFbo_, resolveFbo_, sceneCopyFbo_, lumFbo_, ldrFbo_;
     std::array<std::unique_ptr<FrameTarget>, 2> taaFbo_;
     std::vector<std::unique_ptr<FrameTarget>> bloomFbo_;
     Mat4 prevViewProj_;
     Vec3 prevCamEye_{0, 0, 0};
+    std::vector<Mat4> prevBones_;
     int taaIndex_ = 0;
     bool taaValid_ = false;
 
@@ -423,7 +424,7 @@ private:
     gl::GLuint effectVao_ = 0;
     std::vector<float> effectData_;
     void drawEffects();
-    std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, hizCopy_, hizDown_, ssr_, taa_, skinScatter_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
+    std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, hizCopy_, hizDown_, ssgi_s_, ssgiBlur_s_, ssr_, taa_, dof_, skinScatter_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
         particle_, vegMain_, vegShadow_, dynMain_, dynShadow_;
     // per-frame scratch, kept to avoid reallocating every frame
     const std::vector<DynamicInstance>* dynamic_ = nullptr;

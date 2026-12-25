@@ -187,6 +187,18 @@ float boundary(float u) {
   return u <= sub ? u / sub * first : u_lightDepth.x * exp2(u / sub / u_lightDepth.z);
 }
 float froxelIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+float mistHash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float mistNoise3(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float n000 = mistHash3(i), n100 = mistHash3(i + vec3(1.0, 0.0, 0.0));
+  float n010 = mistHash3(i + vec3(0.0, 1.0, 0.0)), n110 = mistHash3(i + vec3(1.0, 1.0, 0.0));
+  float n001 = mistHash3(i + vec3(0.0, 0.0, 1.0)), n101 = mistHash3(i + vec3(1.0, 0.0, 1.0));
+  float n011 = mistHash3(i + vec3(0.0, 1.0, 1.0)), n111 = mistHash3(i + vec3(1.0, 1.0, 1.0));
+  float nx00 = mix(n000, n100, f.x), nx10 = mix(n010, n110, f.x);
+  float nx01 = mix(n001, n101, f.x), nx11 = mix(n011, n111, f.x);
+  return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
+}
 float sampleVolShadow(vec3 wp, float viewZ) {
   if (viewZ > u_cascadeSplits.w || u_cascadeSplits.w < 0.0) return 1.0;
   int c = viewZ < u_cascadeSplits.x ? 0 : viewZ < u_cascadeSplits.y ? 1 : viewZ < u_cascadeSplits.z ? 2 : 3;
@@ -221,6 +233,7 @@ void main() {
   float sunShaftGain = (u_sunDir.w > 0.5 ? (0.28 + 0.55 * smoothstep(0.45, 0.02, u_sunDir.y)) : 0.09) * max(style.shafts, 0.22);
   bool doSunVol = u_cascadeSplits.w > 0.0 && u_sunColor.w >= 7.0;
   float jitter = froxelIgn(vec2(id) + fract(u_misc.z * 0.6180339) * 31.0);
+  vec3 windOff = vec3(u_wind.x * u_time * 0.32, -u_time * 0.06, u_wind.y * u_time * 0.32);
   vec3 acc = vec3(0.0);
   float ta = 0.0;
   for (int j = 0; j < u_size.z; j++) {
@@ -248,15 +261,19 @@ void main() {
       }
     }
     float tMid = mix(ta, tb, 0.25 + 0.5 * fract(jitter + float(j) * 0.381966));
+    vec3 wp = cam + dir * tMid;
+    float mist = mistNoise3(wp * 0.075 + windOff) * 0.65 + mistNoise3(wp * 0.19 - windOff * 1.4) * 0.35;
+    float lowBelt = exp(-max(wp.y - 1.2, 0.0) * 0.085);
+    float mistMod = mix(0.72, 1.38, mist) * (1.0 + 0.42 * lowBelt * smoothstep(0.35, 0.85, mist));
     if (doSunVol && tMid < 135.0) {
-      vec3 wp = cam + dir * tMid;
       float viewZ = tMid * cosView;
       float sh = sampleVolShadow(wp, viewZ);
       float heightDens = exp(-max(wp.y - 2.0, 0.0) * 0.022);
       float distFade = 1.0 - smoothstep(85.0, 135.0, tMid);
       seg += u_sunColor.rgb * (sh * sunPhase * sunShaftGain * heightDens * distFade * dt * 0.14);
     }
-    acc += seg * sigma * exp(-sigma * 0.5 * (ta + tb));
+    float localSigma = sigma * mistMod;
+    acc += seg * localSigma * exp(-sigma * 0.5 * (ta + tb));
     imageStore(u_out, ivec3(id, j), vec4(acc, 1.0));
     ta = tb;
   }
