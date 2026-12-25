@@ -64,6 +64,10 @@ void Game::showUi(const std::string& which) {
         showPlannedAbility();
         return;
     }
+    if (which.rfind("aussehen", 0) == 0) {
+        showAppearanceUi(which);
+        return;
+    }
     if (which == "held" || which == "farben") {
         openHeroMenu();
         if (which == "farben") openHeroColours();
@@ -107,7 +111,7 @@ void Game::drawHud(int w, int h) {
         ensureSkillIcons(hudScale());
         drawFloatingTexts(K);
         drawEvolution(w, h);
-    } else if (hudVisible_) {
+    } else if (hudVisible_ && !lookMenu_.isOpen()) {
         ensureSkillIcons(hudScale());  // skill bar and group panel
         drawTargetHud(K, w, h);
         drawCrosshair(K, w, h);

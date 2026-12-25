@@ -26,7 +26,7 @@ enum class Control : uint8_t {
     LockOn, TurnLeft, TurnRight, Zoom,
     PartyPanel, PartyFill, PartyRemove, MinimapNorth,
     Mute, VolumeUp, VolumeDown,
-    Menu, HeroMenu, HeroClear, Evolution, EvolutionApply, EvolutionUndo, EvolutionReset, EvolutionNext, MenuUp, MenuDown, MenuLeft, MenuRight, MenuConfirm,
+    Menu, HeroMenu, HeroClear, HeroPage, HeroTurn, HeroZoom, Evolution, EvolutionApply, EvolutionUndo, EvolutionReset, EvolutionNext, MenuUp, MenuDown, MenuLeft, MenuRight, MenuConfirm,
     Hud, Quality, Profiler, Shadows, Ssao, Bloom, Fxaa, Grass, Vegetation, Style, Fullscreen, TimeLapse,
     Count
 };

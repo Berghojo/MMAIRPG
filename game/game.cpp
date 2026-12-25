@@ -231,7 +231,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         species_[size_t(i)] = look.species;
         offhands_[size_t(i)] = uint8_t(look.offhand());
     }
-    for (int i = 0; i < CLASS_LOOKS; ++i) heroLoadouts_.setBase(i, appearanceOf(Archetype(i)));
+    for (int i = 0; i < CLASS_LOOKS; ++i) heroLoadouts_.setBase(i, styledBase(i));
     applySavedOutfit();
     // ---- AUDIO: CC0 recordings where assets/audio has them, procedural for the rest; then the output device
     //      (none or --no-audio: silent, one line)
@@ -488,7 +488,7 @@ Appearance Game::actorAppearance(const Actor& a, ClassId& outCls, Sex& outSex) c
     if (a.id == shownSim().player().id) {
         outCls = opts_.playerClass;
         outSex = opts_.playerSex;
-        return heroLoadouts_.appearance(playerLook());
+        return shownHero(playerLook());
     }
     return appearanceOf(arch);
 }
@@ -954,6 +954,7 @@ void Game::openSave() {
     const SaveGame& saved = save_.data();
     if (opened == SaveFile::Opened::Loaded) std::printf("Spielstand geladen: Stufe %d, %d Kronen (%s)\n", saved.level, saved.coins, path.c_str());
     else std::printf("Neuer Spielstand: %s\n", path.c_str());
+    heroStyle_ = saved.appearance;
     if (opened == SaveFile::Opened::Loaded && saved.cls && !opts_.playerChosen) {
         opts_.playerClass = *saved.cls;
         opts_.playerSex = saved.sex;
@@ -964,6 +965,7 @@ void Game::applySavedOutfit() {
     if (!save_.active()) return;
     restoreOutfit(save_.data(), heroLoadouts_);
     refreshHeroModel(playerLook());
+    settleHeroModel();
 }
 
 void Game::storeSave() {
@@ -972,6 +974,7 @@ void Game::storeSave() {
     sim_->saveProgress(save);
     save.cls = opts_.playerClass;
     save.sex = opts_.playerSex;
+    save.appearance = heroStyle_;
     storeOutfit(heroLoadouts_, save);
     if (!save_.store()) std::fprintf(stderr, "Spielstand konnte nicht geschrieben werden: %s\n", save_.path().string().c_str());
 }
@@ -1386,7 +1389,7 @@ void Game::update(float dt) {
     double mdx = 0, mdy = 0;
     in.consumeMouseDelta(mdx, mdy);
     if (heroMenu_.isOpen()) {
-        updateHeroCamera(in, mdx, mdy);
+        updateHeroCamera(in, mdx, mdy, dt);
     } else if (menuOpen) {
         in.consumeWheel();
         if (window_.mouseCaptured()) window_.captureMouse(false);  // free cursor for the menu
@@ -1508,7 +1511,7 @@ void Game::update(float dt) {
         if (a.external) continue;
         const size_t arch = size_t(archetypeOf(a));
         a.anim.weapon = weapons_[arch];
-        a.anim.species = species_[arch];
+        a.anim.species = speciesOf(a);
         a.anim.offhand = offhands_[arch];
         a.anim.stunned = a.fx.stunTime > 0;
         a.anim.stowReach = useCustomPbrCharacters_ ? int(pbrBank_.characterStowReach(appearanceOf(Archetype(arch)))) : int(modelOf(a).reach);
@@ -2031,7 +2034,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     Mat4 root;
     CharacterState anim = a.anim;
     const bool modelledEnemy = enemyView_.hasModel(a);
-    if (!modelledEnemy) anim.scale *= heights_[size_t(archetypeOf(a))];
+    if (!modelledEnemy) anim.scale *= heightOf(a);
     ActorFx& fx = actorFx_[a.id];
     if (fx.action != a.anim.action || a.anim.actionTime + 1e-4f < fx.lastTime) fx.lag = 0, fx.lastHit[0] = fx.lastHit[1] = -1;
     if (fx.freeze > 0) {
@@ -2124,6 +2127,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     std::vector<Mat4>& world = boneScratch_;
     const Model& model = modelOf(a);
     computeWorld(model.skel, pose, root, world);
+    if (lookMenu_.isOpen() && a.id == shownSim().player().id) heroHead_ = world[size_t(humanoidRig().head)].transformPoint({0, 0, 0});
     const auto& inv = model.inverseBind;
     const int boneBase = int(renderer_->bones.size());
     for (size_t i = 0; i < world.size(); ++i) renderer_->bones.push_back(world[i] * inv[i]);
@@ -2464,6 +2468,7 @@ void Game::updateCamera(float dt) {
     activeIndoorStorey_ = -1;
     if (renderer_) renderer_->cameraCutaway = {0.0f, 0.0f, 0.0f, 0.0f};
     if (arena_) return aimPreviewCamera(dt);
+    if (lookMenu_.isOpen()) return aimHeroPreview();
     if (flyCam_) {
         const Vec2 c = authoredMap_.loaded ? Vec2{authoredMap_.scene.playerSpawn.x, authoredMap_.scene.playerSpawn.z}
                                            : (city_.buildings.empty() ? map_.bounds.center() : city_.bounds.center());
@@ -2643,6 +2648,7 @@ void Game::render(float dt) {
         for (const Actor& a : shown.actors()) {
             if (a.external && !arena_) continue;
             if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.id == shown.player().id)) continue;
+            if (lookMenu_.isOpen() && a.faction == Faction::Player && a.id != shown.player().id) continue;
             if (a.enemy.active() && (a.enemy.hidden() || !EnemyView::visible(a, camera_))) continue;
             if (isRaidBossActor(a)) addRaidBoss(a);
             else addCharacter(a, lookOf(a));
@@ -2651,7 +2657,7 @@ void Game::render(float dt) {
     renderer_->effects.clear();
     addShowcase();
     if (!opts_.studio) addAbilityEffects(dt);
-    if (crowd_ && npcsPopulated_ && showcase_ < 0 && !sim_->run().active &&
+    if (crowd_ && npcsPopulated_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active &&
         (renderer_->settings.city || renderer_->settings.authoredScene)) {
         if (useCustomPbrCharacters_)
             crowd_->drawPbr(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones,

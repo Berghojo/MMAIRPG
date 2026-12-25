@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "game/content/civil_defs.hpp"
 #include "game/game.hpp"
 #include "game/ui/control_input.hpp"
 
@@ -174,13 +175,26 @@ void drawColours(const hud::Kit& K, const HeroLayout& L, const HeroMenu& menu, c
     }
 }
 
-void drawFooter(const hud::Kit& K, const HeroBox& box, bool building, bool failed, HeroColumn column) {
+using FooterHints = std::array<std::pair<const char*, const char*>, 3>;
+constexpr FooterHints EQUIPMENT_HINTS{{{"RMB", "DREHEN"}, {"X", "LEEREN"}, {"C", "ZU"}}};
+constexpr FooterHints APPEARANCE_HINTS{{{"Q/E", "DREHEN"}, {"R/F", "ZOOM"}, {"C", "ZU"}}};
+
+void drawTabs(const hud::Kit& K, const HeroLayout& L, bool appearance) {
+    constexpr std::array<const char*, 2> NAMES{"AUSRUESTUNG", "AUSSEHEN"};
+    for (size_t tab = 0; tab < NAMES.size(); ++tab) {
+        const HeroBox& box = L.tabs[tab];
+        const bool active = (tab == 1) == appearance;
+        drawRowBackground(K, box, active, false);
+        K.text(NAMES[tab], box.x + box.w / 2, box.y + box.h / 2, K.label(12, active ? hud::GOLD : hud::DIM).at(Align::Center, VAlign::Middle));
+    }
+}
+
+void drawFooter(const hud::Kit& K, const HeroBox& box, bool building, bool failed, const char* note, const FooterHints& hints) {
     const float u = K.u, keyH = 18 * u, centerY = box.y + box.h / 2 + 4 * u;
     if (building) K.text("wird angelegt...", box.x, centerY, K.body(14, hud::GOLD).at(Align::Left, VAlign::Middle));
     else if (failed) K.text("Anlegen fehlgeschlagen", box.x, centerY, K.body(14, hud::HOSTILE).at(Align::Left, VAlign::Middle));
-    else K.text(footerHint(column), box.x, centerY, K.body(12, hud::DIM).at(Align::Left, VAlign::Middle));
+    else K.text(note, box.x, centerY, K.body(12, hud::DIM).at(Align::Left, VAlign::Middle));
     const TextStyle action = K.label(10, hud::DIM);
-    const std::array<std::pair<const char*, const char*>, 3> hints{{{"RMB", "DREHEN"}, {"X", "LEEREN"}, {"C", "ZU"}}};
     float right = box.x + box.w;
     for (auto it = hints.rbegin(); it != hints.rend(); ++it) {
         const float actionW = K.measure(it->second, action), capW = K.keycapWidth(it->first, keyH);
@@ -217,19 +231,25 @@ bool Game::updateHeroMenu(Input& in) {
         return toggled;
     }
     if (toggled || pressed(in, Control::Menu)) {
-        heroMenu_.close();
+        closeHeroMenu();
         return true;
     }
+    if (pressed(in, Control::HeroPage)) setHeroPage(!lookMenu_.isOpen());
+    if (clickHeroTab(in)) return true;
     heroMenu_.setVisibleRows(heroMenuLayout(window_.framebufferWidth(), window_.framebufferHeight(), hudScale() / 2).visibleRows);
     readHeroKeys(in);
-    readHeroMouse(in);
+    if (lookMenu_.isOpen()) readLookMouse(in);
+    else readHeroMouse(in);
     return true;
 }
 
 void Game::readHeroKeys(Input& in) {
-    const int look = playerLook();
-    for (const auto& [control, heroKey] : HERO_KEYS)
-        if (pressed(in, control)) applyHeroEquip(heroMenu_.press(heroKey, heroLoadouts_.armour(look), heroLoadouts_.pieceColours(look)));
+    for (const auto& [control, heroKey] : HERO_KEYS) {
+        if (!pressed(in, control)) continue;
+        const int look = playerLook();
+        if (lookMenu_.isOpen()) pressLookKey(heroKey);
+        else applyHeroEquip(heroMenu_.press(heroKey, heroLoadouts_.armour(look), heroLoadouts_.pieceColours(look)));
+    }
 }
 
 void Game::readHeroMouse(Input& in) {
@@ -261,7 +281,8 @@ void Game::readHeroMouse(Input& in) {
     if (overSwatch >= 0) applyHeroEquip(heroMenu_.clickSwatch(overChannel, overSwatch, worn));
 }
 
-void Game::updateHeroCamera(Input& in, double mouseDx, double mouseDy) {
+void Game::updateHeroCamera(Input& in, double mouseDx, double mouseDy, float dt) {
+    if (lookMenu_.isOpen()) return updatePreviewView(in, mouseDx, mouseDy, dt);
     updateMouseLook(in, mouseDx, mouseDy);
     const double wheel = in.consumeWheel();
     if (wheel == 0) return;
@@ -281,31 +302,44 @@ void Game::applyHeroEquip(const HeroEquip& change) {
 }
 
 void Game::refreshHeroColours(int look) {
-    if (heroLoadouts_.wearsBaseArmour(look)) {
-        heroRecolourLook_ = heroLoadouts_.recoloured(look) ? look : -1;
-        heroRecoloured_ = slotMaterials(heroLoadouts_.appearance(look));
+    const Appearance shown = shownHero(look);
+    if (!needsOwnModel(look)) {
+        heroRecolourLook_ = shown == classDefault(look) ? -1 : look;
+        heroRecoloured_ = slotMaterials(shown);
         return;
     }
     if (!heroModelLive_) return;
-    heroMaterials_ = slotMaterials(heroLoadouts_.appearance(look));
+    heroMaterials_ = slotMaterials(shown);
 }
 
 void Game::refreshHeroModel(int look) {
     heroModelFailed_ = false;
     if (useCustomPbrCharacters_) {
-        heroModelLive_ = !heroLoadouts_.wearsBaseArmour(look);
+        heroModelLive_ = needsOwnModel(look);
         refreshHeroColours(look);
         renderer_->invalidateShadows();
         return;
     }
-    if (heroLoadouts_.wearsBaseArmour(look)) {
+    if (!needsOwnModel(look)) {
         if (heroBuilder_) heroBuilder_->cancel();
+        heroRequested_.reset();
         heroModelLive_ = false;
         refreshHeroColours(look);
         return;
     }
     heroRecolourLook_ = -1;
-    if (heroBuilder_) heroBuilder_->request(look, heroLoadouts_.appearance(look));
+    if (!heroBuilder_) return;
+    const Appearance shown = shownHero(look);
+    const Appearance shape = meshShape(shown);
+    const bool alreadyAsked = heroRequested_ && *heroRequested_ == shape && heroRequestedLook_ == look &&
+                              (heroBuilder_->buildsLatest() || (heroModelLive_ && heroModelLook_ == look));
+    if (alreadyAsked) {
+        refreshHeroColours(look);
+        return;
+    }
+    heroRequested_ = shape;
+    heroRequestedLook_ = look;
+    heroBuilder_->request(look, shown);
 }
 
 void Game::installFinishedHeroModel() {
@@ -340,9 +374,9 @@ void Game::installHeroBuild(const HeroBuild& build) {
     model.inverseBind = source.inverseBind;
     model.face = source.face;
     heroModel_ = std::move(model);
-    Appearance built = build.appearance;
-    built.pieceColours = heroLoadouts_.pieceColours(build.look);
-    heroMaterials_ = slotMaterials(built);
+    heroMaterials_ = slotMaterials(shownHero(build.look));
+    heroHeight_ = build.appearance.heightScale();
+    heroSpecies_ = build.appearance.species;
     heroBank_ = target;
     heroModelLook_ = build.look;
     heroModelLive_ = true;
@@ -376,11 +410,65 @@ void Game::drawHeroMenu(int w, int h) {
     K.panel(L.panel.x, L.panel.y, L.panel.w, L.panel.h, hud::GOLD);
     K.text("HELD", centerX, L.titleY, K.title(30, hud::GOLD).at(Align::Center, VAlign::Middle));
     K.ornament(centerX, L.ornamentY, L.panel.w - 44 * K.u, hud::withAlpha(hud::GOLD_DEEP, 0.9f));
+    drawTabs(K, L, lookMenu_.isOpen());
+    const bool building = heroBuilder_ && heroBuilder_->buildsLatest();
+    if (lookMenu_.isOpen()) {
+        drawLookPage(K, L);
+        drawFooter(K, L.footer, building, heroModelFailed_, "Ziehen: drehen - Rad: Zoom", APPEARANCE_HINTS);
+        return;
+    }
     drawSlots(K, L, heroMenu_, worn);
     drawStats(K, L.stats, equipmentStats(heroLoadouts_.appearance(look)));
     if (heroMenu_.column() == HeroColumn::Colours) drawColours(K, L, heroMenu_, heroLoadouts_.appearance(look));
     else drawItems(K, L, heroMenu_, worn);
-    drawFooter(K, L.footer, heroBuilder_ && heroBuilder_->buildsLatest(), heroModelFailed_, heroMenu_.column());
+    drawFooter(K, L.footer, building, heroModelFailed_, footerHint(heroMenu_.column()), EQUIPMENT_HINTS);
+}
+
+void Game::drawLookPage(const hud::Kit& K, const HeroLayout& L) {
+    const float u = K.u;
+    const CivilCatalog& catalog = civilCatalog();
+    const LookSubject subject = lookSubject();
+    const Species species = subject.look.species;
+    const std::vector<LookField> fields = lookFields(species, subject.sex);
+    lookMenu_.keepFieldInRange(fields);
+    const LookLayout page = lookLayout(L, u, int(fields.size()));
+    for (size_t i = 0; i < fields.size(); ++i) {
+        const LookField field = fields[i];
+        const HeroBox& box = page.fields[i];
+        const bool selected = int(i) == lookMenu_.field();
+        drawRowBackground(K, box, selected, false);
+        const float textX = box.x + 14 * u, textW = box.w - 24 * u;
+        K.text(lookFieldName(field, species), textX, box.y + box.h * 0.3f, K.label(10, selected ? hud::GOLD : hud::DIM).at(Align::Left, VAlign::Middle));
+        const std::string value = lookOptionName(field, lookSelection(field, subject, catalog), subject, catalog);
+        K.text(value, textX, box.y + box.h * 0.7f, K.font.fit(value, K.body(14, hud::TEXT), textW, 9 * u).at(Align::Left, VAlign::Middle));
+        const auto slot = lookColourSlot(field);
+        if (!slot) continue;
+        const float chip = box.h * 0.5f;
+        const uint32_t colour = paletteColour32(*slot, species, lookSwatchColour(field, lookSelection(field, subject, catalog), subject.look));
+        drawSwatch(K, {box.x + box.w - chip - 10 * u, box.y + (box.h - chip) / 2, chip, chip}, colour, false, false, false, false);
+    }
+    const LookField field = lookMenu_.current(fields);
+    const int selected = lookSelection(field, subject, catalog);
+    const int options = lookOptionCount(field, subject, catalog);
+    const bool active = lookMenu_.inOptions();
+    if (const auto slot = lookColourSlot(field)) {
+        for (int option = 0; option < options; ++option) {
+            const uint32_t colour = paletteColour32(*slot, species, lookSwatchColour(field, option, subject.look));
+            const bool standard = field == LookField::BeardColour && option == 0;
+            drawSwatch(K, page.swatch(option), colour, standard, option == selected, active && option == selected, false);
+        }
+        return;
+    }
+    for (int option = 0; option < options; ++option) {
+        HeroBox box = page.optionRow(option);
+        box.h -= 3 * u;
+        const bool worn = option == selected;
+        drawRowBackground(K, box, active && worn, false);
+        const std::string name = lookOptionName(field, option, subject, catalog);
+        K.text(name, box.x + 12 * u, box.y + box.h / 2,
+               K.font.fit(name, K.label(13, worn ? hud::GOLD : hud::TEXT), box.w - 60 * u, 8 * u).at(Align::Left, VAlign::Middle));
+        if (worn) K.text("AN", box.x + box.w - 10 * u, box.y + box.h / 2, K.label(11, hud::GOOD).at(Align::Right, VAlign::Middle));
+    }
 }
 
 }  // namespace game

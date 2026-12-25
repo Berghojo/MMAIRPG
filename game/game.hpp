@@ -45,6 +45,7 @@
 #include "game/ui/hud_kit.hpp"     // HUD look
 #include "game/sim/training_arena.hpp"
 #include "game/ui/evolution_menu.hpp"
+#include "game/ui/appearance_menu.hpp"
 #include "game/ui/hero_menu.hpp"
 #include "game/ui/pause_menu.hpp"  // MENU
 #include "game/ui/hud_icons.hpp"
@@ -238,7 +239,7 @@ private:
     void drawCrosshair(const hud::Kit& K, int w, int h);
     void reserveHeroBanks();
     bool updateHeroMenu(mm::Input& in);
-    void updateHeroCamera(mm::Input& in, double mouseDx, double mouseDy);
+    void updateHeroCamera(mm::Input& in, double mouseDx, double mouseDy, float dt);
     void readHeroKeys(mm::Input& in);
     void readHeroMouse(mm::Input& in);
     void openHeroMenu();
@@ -249,6 +250,37 @@ private:
     void installFinishedHeroModel();
     void installHeroBuild(const HeroBuild& build);
     void drawHeroMenu(int w, int h);
+    void drawLookPage(const hud::Kit& K, const HeroLayout& L);
+    Appearance classDefault(int look) const;
+    Appearance styledBase(int look) const;
+    Appearance shownHero(int look) const;
+    bool needsOwnModel(int look) const;
+    float heightOf(const Actor& a) const;
+    Species speciesOf(const Actor& a) const;
+    void restyleHeroes();
+    void settleHeroModel();
+    LookSubject lookSubject() const;
+    void chooseHeroLook(const LookChoice& choice);
+    bool chooseCatalogEntry(const std::string& id);
+    void setHeroPage(bool appearance);
+    void closeHeroMenu();
+    bool clickHeroTab(mm::Input& in);
+    void pressLookKey(HeroKey heroKey);
+    void readLookMouse(mm::Input& in);
+    void updatePreviewView(mm::Input& in, double mouseDx, double mouseDy, float dt);
+    void aimHeroPreview();
+    void showAppearanceUi(const std::string& tokens);
+    AppearanceMenu lookMenu_;
+    PreviewView preview_;
+    std::optional<SavedAppearance> heroStyle_;
+    std::array<std::optional<SavedAppearance>, size_t(Species::Count)> styleMemory_{};
+    bool headwearShown_ = false;
+    bool previewDrag_ = false;
+    std::optional<Appearance> heroRequested_;
+    int heroRequestedLook_ = -1;
+    float heroHeight_ = 1;
+    mm::Vec3 heroHead_;
+    Species heroSpecies_ = Species::Human;
     int playerLook() const { return std::clamp(sim_->player().look, 0, CLASS_LOOKS - 1); }
     bool wearsHeroModel(const Actor& a) const { return heroModelLive_ && a.id == shownSim().player().id && int(archetypeOf(a)) == heroModelLook_; }
     const Model& modelOf(const Actor& a) const { return wearsHeroModel(a) ? heroModel_ : models_[size_t(archetypeOf(a))]; }

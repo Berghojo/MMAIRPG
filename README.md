@@ -118,7 +118,7 @@ In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnte
 
 **Headless/Benchmark:** `--screenshot out.png --frames N --size 1600x900 --teleport x,z --time 17.5
 --camera yaw,pitch,abstand --profile --simulate combat|dungeon|boss --no-hud --gl-debug`
-`--ui menu|steuerung|klassen|gruppe|held|farben|entwicklung` zeigt Pausenmenue, Steuerung, Klassenwechsel oder Gruppenfenster (Screenshots der Oberflaeche).
+`--ui menu|steuerung|klassen|gruppe|held|farben|aussehen[,rasse,kopf]|entwicklung` zeigt Pausenmenue, Steuerung, Klassenwechsel oder Gruppenfenster (Screenshots der Oberflaeche).
 `--showcase all|klassen|0..13` stellt alle Figurentypen (oder einen, als Portrait; mit `--camera 15,-2,0.5` das Gesicht) nebeneinander;
 `klassen` zeigt die acht Klassenfiguren mit gezogener Waffe (z. B. `--showcase klassen --bots 0 --teleport 282,200 --time 15 --camera 0,2,6.2`).
 `--kunststil A|B|C|D|E|F` waehlt den Bildstil (`engine/render/art_style.*`, ein Datensatz fuer Tonemapping, Grading, Bloom,
@@ -461,10 +461,19 @@ Sitzung neu. Wer mitmacht, bekommt Erfahrung und Kronen; unbeachtete Ereignisse 
 Definitionen: `assets/events/*.json`; Ausprobieren: `--map innenstadt --ereignis marktueberfall`. Entwurf und Stand:
 [docs/OPEN_WORLD.md](docs/OPEN_WORLD.md).
 
+## Held und Aussehen
+
+`C` oeffnet das Heldenfenster mit den Seiten Ausruestung und Aussehen (`TAB` oder Klick auf den Reiter). Die Aussehen-Seite
+waehlt Rasse, Geschlecht, Gesicht, Frisur bzw. Maehne, Bart, Haar-, Bart-, Haut-, Fell- und Augenfarbe sowie bei Automaten
+Kopf, Metall-Finish und Leuchtfarbe; angeboten wird nur, was zu Rasse und Geschlecht passt. Die eigene Figur ist die
+Vorschau: drehen mit `Q`/`E` oder Ziehen mit der Maus, zoomen mit `R`/`F` oder Mausrad bis zum Kopf, die Kopfbedeckung
+ist dabei ausblendbar. Die Wahl gilt fuer alle Klassen und steht im Spielstand. Headless:
+`--ui aussehen,ratfolk,mane_r_crest,kopf`.
+
 ## Spielstand
 
 Fortschritt wird automatisch gespeichert: Stufe, Erfahrung, Kronen, Gegenstaende, Auftraege, Beutebonus,
-Schluesselsteinstufe, Raenge der Faehigkeiten, Klasse und geaenderte Ausruestung. Die Datei liegt unter
+Schluesselsteinstufe, Raenge der Faehigkeiten, Klasse, geaenderte Ausruestung und Aussehen. Die Datei liegt unter
 `~/.local/share/mmairpg/spielstand.json` (Windows: `%APPDATA%\mmairpg\`). `--spielstand <datei>` waehlt eine andere,
 `--ohne-speichern` laedt und schreibt nichts. Screenshot-, Studio- und Simulationslaeufe speichern nicht. Eine
 unlesbare Datei bleibt unangetastet, die Sitzung wird dann nicht gespeichert.
