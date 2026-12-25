@@ -71,7 +71,11 @@ void Game::showUi(const std::string& which) {
     }
     if (which.rfind("entwicklung", 0) == 0) {
         openEvolution();
-        if (const size_t comma = which.find(','); comma != std::string::npos) evolutionMenu_.selectSlot(std::atoi(which.c_str() + comma + 1) - 1);
+        int slot = 1;
+        WebView view;
+        std::sscanf(which.c_str(), "entwicklung,%d,%f,%f,%f", &slot, &view.x, &view.y, &view.zoom);
+        evolutionMenu_.selectSlot(slot - 1);
+        evolutionMenu_.moveWeb(view);
         evolutionMenu_.plan(opts_.evolution, sim_->progress().evolution, sim_->progress().level);
         showPlannedAbility();
         return;

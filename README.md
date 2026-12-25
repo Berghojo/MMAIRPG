@@ -337,7 +337,8 @@ Schritt 1 = Ablassen in Attack2), Dauer `attackStepDuration(style, step)`.
 | Klinge | 15 | 20 % | 175 % | 100 % |
 | Schuetze | 10 | 15 % | 200 % | 100 % |
 
-Ruestung mindert Treffer auf 100 / (100 + Ruestung). Heilkraft staerkt gewirkte Heilung und Schilde. Ausruestung bleibt reines Aussehen.
+Ruestung mindert Treffer auf 100 / (100 + Ruestung). Heilkraft staerkt gewirkte Heilung und Schilde. Ausruestung bleibt reines Aussehen;
+die Knoten der Faehigkeitennetze heben diese Werte, Angriff, Tempo, Abklingen und Heilung/s dauerhaft ([docs/FAEHIGKEITEN.md](docs/FAEHIGKEITEN.md)).
 
 Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, Regeln: [docs/class_concepts.md](docs/class_concepts.md)):
 

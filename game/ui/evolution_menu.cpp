@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace game {
 
@@ -11,9 +12,12 @@ constexpr float TREE_SHARE = 0.47f, PREVIEW_SHARE = 0.46f;
 constexpr float HEADER_HEIGHT = 66, TAB_SIZE = 62, TAB_GAP = 14, FOOTER_HEIGHT = 56;
 constexpr float CORE_SIZE = 68, MINOR_SIZE = 23, NOTABLE_SIZE = 25, MAJOR_SIZE = 35, CROWN_SIZE = 56;
 constexpr float FIRST_RING = 82, RING_STEP = 35.0f;
-constexpr float NEEDED_ABOVE = 394, NEEDED_BELOW = 376, NEEDED_BESIDE = 378;
+constexpr float NEEDED_ABOVE = 402, NEEDED_BELOW = 376, NEEDED_BESIDE = 378;
 constexpr float BUTTON_HEIGHT = 34, BUTTON_GAP = 10;
 constexpr float CROWN_OFFSET = 326;
+constexpr float FARTHEST_SHIFT = 300, LARGEST_ZOOM = 2.5f, ZOOM_PER_NOTCH = 1.15f, DRAG_THRESHOLD = 5, FOCUS_MARGIN = 6, WEB_INSET = 8, TAB_COUNT_HEIGHT = 21;
+
+float pushInside(float low, float high, float from, float to) { return low < from ? from - low : high > to ? to - high : 0; }
 
 AbilityBuild pruned(const AbilityDefinition& ability, AbilityBuild owned, AbilityBuild wanted) {
     AbilityBuild kept = owned;
@@ -31,6 +35,8 @@ void EvolutionMenu::open(ClassId cls) {
     open_ = true;
     cls_ = cls;
     focus_ = {};
+    view_ = {};
+    grip_.reset();
     plan_.reset();
     notice_.clear();
 }
@@ -65,8 +71,44 @@ void EvolutionMenu::selectSlot(int slot) {
     if (slot < 0 || slot >= SKILL_SLOTS || slot == slot_) return;
     slot_ = slot;
     focus_ = {};
+    grip_.reset();
     plan_.reset();
     notice_.clear();
+}
+
+void EvolutionMenu::moveWeb(WebView view) {
+    const float zoom = std::clamp(view.zoom, 1.0f, LARGEST_ZOOM), farthest = FARTHEST_SHIFT * zoom;
+    view_ = {std::clamp(view.x, -farthest, farthest), std::clamp(view.y, -farthest, farthest), zoom};
+}
+
+void EvolutionMenu::zoomWeb(float notches, float x, float y, const EvolutionLayout& layout) {
+    const float zoom = std::clamp(view_.zoom * std::pow(ZOOM_PER_NOTCH, notches), 1.0f, LARGEST_ZOOM);
+    const float growth = zoom / view_.zoom;
+    moveWeb({view_.x + (x - layout.centreX) * (1 - growth) / layout.scale, view_.y + (y - layout.centreY) * (1 - growth) / layout.scale, zoom});
+    if (dragsWeb()) grip_ = Grip{x, y, view_, true};
+}
+
+void EvolutionMenu::grabWeb(float x, float y) { grip_ = Grip{x, y, view_, false}; }
+
+void EvolutionMenu::dragWeb(float x, float y, const EvolutionLayout& layout) {
+    if (!grip_) return;
+    const float dx = (x - grip_->x) / layout.scale, dy = (y - grip_->y) / layout.scale;
+    if (std::hypot(dx, dy) > DRAG_THRESHOLD) grip_->dragged = true;
+    if (grip_->dragged) moveWeb({grip_->from.x + dx, grip_->from.y + dy, view_.zoom});
+}
+
+std::optional<ScreenPoint> EvolutionMenu::releaseWeb() {
+    const std::optional<Grip> grip = std::exchange(grip_, std::nullopt);
+    if (!grip || grip->dragged) return std::nullopt;
+    return ScreenPoint{grip->x, grip->y};
+}
+
+void EvolutionMenu::showFocus(const EvolutionLayout& layout) {
+    const HeroBox &node = layout.nodes[size_t(focus_.index)], &web = layout.web;
+    const float margin = FOCUS_MARGIN * layout.scale;
+    const float dx = pushInside(node.x, node.x + node.w, web.x + margin, web.x + web.w - margin);
+    const float dy = pushInside(node.y, node.y + node.h, web.y + margin, web.y + web.h - margin);
+    moveWeb({view_.x + dx / layout.scale, view_.y + dy / layout.scale, view_.zoom});
 }
 
 void EvolutionMenu::toggle(EvolutionNode node, const EvolutionProgress& progress, int level) {
@@ -146,6 +188,7 @@ std::vector<EvolutionRequest> EvolutionMenu::press(EvolutionKey key, const Evolu
 }
 
 std::optional<EvolutionNode> EvolutionLayout::nodeAt(float x, float y) const {
+    if (!web.contains(x, y)) return std::nullopt;
     for (int n = 0; n < EVOLUTION_NODES; ++n)
         if (nodes[size_t(n)].contains(x, y)) return EvolutionNode{n};
     return std::nullopt;
@@ -178,7 +221,7 @@ void EvolutionMenu::plan(AbilityBuild wanted, const EvolutionProgress& progress,
     }
 }
 
-EvolutionLayout evolutionLayout(int width, int height, float unit) {
+EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view) {
     const float w = float(width), h = float(height), margin = MARGIN * unit, gap = COLUMN_GAP * unit, pad = PADDING * unit;
     const float innerW = w - 2 * margin, innerH = h - 2 * margin;
     EvolutionLayout L;
@@ -194,17 +237,21 @@ EvolutionLayout evolutionLayout(int width, int height, float unit) {
 
     const float top = tabY + tab + pad, bottom = L.tree.y + L.tree.h - FOOTER_HEIGHT * unit - pad;
     const float fit = std::min({unit, (bottom - top) / (NEEDED_ABOVE + NEEDED_BELOW), L.tree.w / (2 * NEEDED_BESIDE)});
-    L.centreX = L.tree.x + L.tree.w / 2;
-    L.centreY = top + (bottom - top) * NEEDED_ABOVE / (NEEDED_ABOVE + NEEDED_BELOW);
-    L.coreSize = CORE_SIZE * fit;
-    L.nodeSize = MINOR_SIZE * fit;
-    const auto place = [&](int node, float dx, float dy, float size) { L.nodes[size_t(node)] = {L.centreX + dx - size * fit / 2, L.centreY + dy - size * fit / 2, size * fit, size * fit}; };
+    const float inset = WEB_INSET * unit, webTop = tabY + tab + TAB_COUNT_HEIGHT * unit;
+    L.web = {L.tree.x + inset, webTop, L.tree.w - 2 * inset, bottom - webTop};
+    L.scale = fit;
+    L.centreX = L.tree.x + L.tree.w / 2 + view.x * fit;
+    L.centreY = top + (bottom - top) * NEEDED_ABOVE / (NEEDED_ABOVE + NEEDED_BELOW) + view.y * fit;
+    const float drawn = fit * view.zoom;
+    L.coreSize = CORE_SIZE * drawn;
+    L.nodeSize = MINOR_SIZE * drawn;
+    const auto place = [&](int node, float dx, float dy, float size) { L.nodes[size_t(node)] = {L.centreX + dx - size * drawn / 2, L.centreY + dy - size * drawn / 2, size * drawn, size * drawn}; };
     for (int node = 0; node < CROWN_NODE; ++node) {
-        const float angle = evolutionSpokeAngle(spokeOfNode(node)), reach = (FIRST_RING + RING_STEP * float(ringOfNode(node))) * fit;
+        const float angle = evolutionSpokeAngle(spokeOfNode(node)), reach = (FIRST_RING + RING_STEP * float(ringOfNode(node))) * drawn;
         const float size = isMajorNode(node) ? MAJOR_SIZE : ringOfNode(node) == EVOLUTION_RINGS - 1 ? NOTABLE_SIZE : MINOR_SIZE;
         place(node, std::sin(angle) * reach, -std::cos(angle) * reach, size);
     }
-    place(CROWN_NODE, CROWN_OFFSET * fit, -CROWN_OFFSET * fit, CROWN_SIZE);
+    place(CROWN_NODE, CROWN_OFFSET * drawn, -CROWN_OFFSET * drawn, CROWN_SIZE);
 
     constexpr std::array<EvolutionButton, 3> BUTTONS{{{{}, EvolutionKey::Apply, "R", "Einbauen"}, {{}, EvolutionKey::Undo, "Q", "Plan verwerfen"}, {{}, EvolutionKey::Reset, "X", "Zuruecksetzen"}}};
     const float buttonGap = BUTTON_GAP * unit, buttonW = (L.tree.w - 2 * pad - 2 * buttonGap) / 3;

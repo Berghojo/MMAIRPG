@@ -23,32 +23,18 @@ float effectiveArmor(float worn, const SkillEffects& fx) {
 std::array<StatValue, HERO_STATS> heroStats(const Actor& hero) {
     const SkillEffects& fx = hero.fx;
     const ClassDef& cls = classDef(hero.cls);
-    const float attack = basicAttack(cls.attackStyle).step[0].damage * cls.damage * hero.damageMul;
+    const float attack = basicAttack(cls.attackStyle).step[0].damage * cls.damage * hero.damageMul * hero.boosts.factor(HeroStat::Attack);
+    const float run = PLAYER_RUN * hero.boosts.factor(HeroStat::Speed), healing = hero.boosts.at(HeroStat::Healing), recovery = percent(hero.boosts.factor(HeroStat::Recovery));
     std::array<StatValue, HERO_STATS> stats;
     stats[size_t(HeroStat::Attack)] = {attack, attack * fx.damageFactor()};
-    stats[size_t(HeroStat::Armor)] = {cls.armor, effectiveArmor(cls.armor, fx)};
-    stats[size_t(HeroStat::CritChance)] = {percent(cls.critChance), percent(cls.critChance)};
-    stats[size_t(HeroStat::CritDamage)] = {percent(cls.critDamage), percent(cls.critDamage)};
-    stats[size_t(HeroStat::HealingPower)] = {percent(cls.healingPower), percent(cls.healingPower)};
-    stats[size_t(HeroStat::Speed)] = {PLAYER_RUN, PLAYER_RUN * fx.hasteFactor() * fx.slowFactor()};
-    stats[size_t(HeroStat::Healing)] = {0, fx.regenTicks > 0 ? fx.regen : 0.0f};
-    stats[size_t(HeroStat::Recovery)] = {percent(1), percent(fx.recoveryFactor())};
+    stats[size_t(HeroStat::Armor)] = {armorOf(hero), effectiveArmor(armorOf(hero), fx)};
+    stats[size_t(HeroStat::CritChance)] = {percent(critChanceOf(hero)), percent(critChanceOf(hero))};
+    stats[size_t(HeroStat::CritDamage)] = {percent(critDamageOf(hero)), percent(critDamageOf(hero))};
+    stats[size_t(HeroStat::HealingPower)] = {percent(healingPowerOf(hero)), percent(healingPowerOf(hero))};
+    stats[size_t(HeroStat::Speed)] = {run, run * fx.hasteFactor() * fx.slowFactor()};
+    stats[size_t(HeroStat::Healing)] = {healing, healing + (fx.regenTicks > 0 ? fx.regen : 0.0f)};
+    stats[size_t(HeroStat::Recovery)] = {recovery, recovery * fx.recoveryFactor()};
     return stats;
-}
-
-const char* heroStatName(HeroStat stat) {
-    switch (stat) {
-        case HeroStat::Attack: return "Angriff";
-        case HeroStat::Armor: return "Ruestung";
-        case HeroStat::CritChance: return "Krit-Chance";
-        case HeroStat::CritDamage: return "Krit-Schaden";
-        case HeroStat::HealingPower: return "Heilkraft";
-        case HeroStat::Speed: return "Tempo";
-        case HeroStat::Healing: return "Heilung/s";
-        case HeroStat::Recovery: return "Abklingen";
-        case HeroStat::Count: break;
-    }
-    return "";
 }
 
 std::string heroStatText(HeroStat stat, float value) {

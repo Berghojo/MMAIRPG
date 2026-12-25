@@ -55,6 +55,9 @@ public:
     void shape(float x, float y, float w, float h, const ShapeStyle& style, float rotation = 0);
     /** Plain filled rectangle (top-left corner). */
     void rect(float x, float y, float w, float h, uint32_t color) { shape(x, y, w, h, ShapeStyle{color, 0, 0, 0, 0}); }
+    /** Draws only inside this box (top-left corner, unzoomed screen pixels) until unclip(). */
+    void clip(float x, float y, float w, float h);
+    void unclip();
     void flush();
     void end() { flush(); }
 

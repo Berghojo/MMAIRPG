@@ -48,19 +48,6 @@ void barPanel(const hud::Kit& K, float x, float y, float w, float h) {
     K.b.shape(x, y, w, h + below, ShapeStyle{BAR_FILL, BAR_EDGE, 6 * u, std::max(1.0f, 1.5f * u), 1, 0.72f});
 }
 
-HudIcon statIcon(HeroStat stat) {
-    switch (stat) {
-        case HeroStat::Armor: return HudIcon::Guard;
-        case HeroStat::CritChance: return HudIcon::Crosshair;
-        case HeroStat::CritDamage: return HudIcon::Burst;
-        case HeroStat::HealingPower: return HudIcon::Heal;
-        case HeroStat::Speed: return HudIcon::Dodge;
-        case HeroStat::Healing: return HudIcon::Heart;
-        case HeroStat::Recovery: return HudIcon::Clock;
-        default: return HudIcon::Attack;
-    }
-}
-
 uint32_t statColour(const StatValue& value) { return value.raised() ? hud::GOOD : value.lowered() ? hud::HOSTILE : hud::TEXT; }
 
 struct ActionSlot {

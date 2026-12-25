@@ -16,6 +16,8 @@ struct EvolutionProgress {
 
     AbilityBuild of(const AbilityDefinition& ability) const;
     AbilityBuild of(ClassId cls, int slot) const;
+    /** What the small nodes of all five webs give the hero together. */
+    StatBoosts boosts(ClassId cls) const;
     bool operator==(const EvolutionProgress&) const = default;
 };
 

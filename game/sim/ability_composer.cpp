@@ -109,7 +109,10 @@ ComposedAbility AbilityComposer::compose(AbilityBuild build, std::vector<const E
     out.def.build = build;
     if (ranks.empty()) return out;
     sortByPriority(ranks);
-    for (const EvolutionRank* r : ranks) out.trace.push_back({&r->modifier, r, -1, -1, {}});
+    for (const EvolutionRank* r : ranks) {
+        out.trace.push_back({&r->modifier, r, -1, -1, {}});
+        for (const StatBoost& boost : r->boosts) out.trace.back().steps.push_back(boostText(boost));
+    }
     const float baseEffect = out.def.firstEffect();
     std::vector<ModifierOperation> stages;
     for (ModifierTrace& t : out.trace)

@@ -455,7 +455,7 @@ void WorldSim::startAction(Actor& a, Action act) {
 
 bool WorldSim::rollsCritical(const Actor* attacker, const Actor& target) {
     if (!criticalHits_ || !attacker || !partyMember(*attacker) || target.faction != Faction::Hostile) return false;
-    return critRng_.chance(classDef(attacker->cls).critChance);
+    return critRng_.chance(critChanceOf(*attacker));
 }
 
 void WorldSim::damage(Actor& attacker, Actor& target, float amount, float threatMul) {
@@ -483,8 +483,8 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     const bool scripted = threatMul <= 0;
     const Actor* attacker = find(attackerId);
     const bool critical = !scripted && rollsCritical(attacker, target);
-    if (critical) amount *= classDef(attacker->cls).critDamage;
-    if (!scripted && partyMember(target)) amount *= armorFactor(classDef(target.cls).armor);
+    if (critical) amount *= critDamageOf(*attacker);
+    if (!scripted && partyMember(target)) amount *= armorFactor(armorOf(target));
     if (target.kind == EnemyKind::Boss) amount *= raidDamageTaken(target);
     if (target.enemy.active()) amount *= enemyDamageTaken(target, {from.x, from.z});
     if (target.colossal != NOT_COLOSSAL) {
@@ -986,7 +986,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         return;
     }
     Vec2 desired = in.move;
-    float maxSpeed = (in.sprint ? PLAYER_SPRINT : PLAYER_RUN) * p.fx.hasteFactor();
+    float maxSpeed = (in.sprint ? PLAYER_SPRINT : PLAYER_RUN) * p.boosts.factor(HeroStat::Speed) * p.fx.hasteFactor();
     bool turn = true;
     if (isAttack(s.action) && p.dashTime <= 0) {
         const float t = s.actionTime / actionLength(p);
@@ -1209,6 +1209,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             continue;
         }
         recoverPools(a, dt);
+        a.hp = std::min(a.maxHp, a.hp + a.boosts.at(HeroStat::Healing) * dt);
         a.regenDelay -= dt;
         if (a.regenDelay <= 0 && !(a.instance && a.faction == Faction::Hostile && a.engaged)) a.hp = std::min(a.maxHp, a.hp + 2.0f * dt);
     }

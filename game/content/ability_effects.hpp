@@ -39,6 +39,20 @@ float markerEffectLife(AbilityVfx vfx);
 void appendMarkerEffect(const SkillDef& def, int marker, const EffectAnchor& anchor, float age, std::vector<mm::EffectShape>& out);
 /** What clings to the body while the ability runs: shield in the making, slipstream ghosts, spinning rings. */
 void appendBodyEffect(const SkillDef& def, float time, const EffectAnchor& anchor, mm::Vec2 direction, std::vector<mm::EffectShape>& out);
+/** What lies on a body as long as it lasts: burning or bleeding, chilled, dazed, shielded, untouchable. */
+struct BodyCondition {
+    AbilityId wound = AbilityId::None;
+    bool chilled = false, dazed = false, shielded = false, untouchable = false;
+    EffectPalette shell;
+    bool any() const { return wound != AbilityId::None || chilled || dazed || shielded || untouchable; }
+};
+BodyCondition bodyCondition(const Actor& a);
+void appendCondition(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
+
+/** Life drawn from a victim, dust under a thrown body, a finishing blow, a fallen ally rising. `by` is who caused it. */
+float flourishLife(BodyFlourish kind);
+void appendFlourish(BodyFlourish kind, const EffectAnchor& anchor, mm::Vec3 by, float age, std::vector<mm::EffectShape>& out);
+
 void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
 /** Whoever shows a whole legendary set breathes in the colours of its boss. */
 void appendFullLook(int collection, float time, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);

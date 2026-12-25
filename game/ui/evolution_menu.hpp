@@ -17,6 +17,18 @@ struct EvolutionNode {
     bool operator==(const EvolutionNode&) const = default;
 };
 
+/** How far the web is dragged from its resting place, in 1080p pixels at full size, and how much it is enlarged. */
+struct WebView {
+    float x = 0, y = 0, zoom = 1;
+    bool operator==(const WebView&) const = default;
+};
+
+struct ScreenPoint {
+    float x = 0, y = 0;
+};
+
+struct EvolutionLayout;
+
 enum class NodeState : uint8_t { Owned, Planned, Open, Unaffordable, Locked };
 
 /** State of the evolution window: which ability and node are looked at and which ranks are planned but not yet asked for.
@@ -56,15 +68,36 @@ public:
     std::vector<EvolutionRequest> reset(const EvolutionProgress& progress);
     void undo() { plan_.reset(); }
 
+    WebView view() const { return view_; }
+    void moveWeb(WebView view);
+    /** Turns of the wheel over the web; the point under the pointer stays where it is. */
+    void zoomWeb(float notches, float x, float y, const EvolutionLayout& layout);
+    /** A press on the web either becomes a drag or, when let go in place, a click. */
+    void grabWeb(float x, float y);
+    void dragWeb(float x, float y, const EvolutionLayout& layout);
+    bool holdsWeb() const { return grip_.has_value(); }
+    bool dragsWeb() const { return grip_ && grip_->dragged; }
+    /** Lets go; the point to click on when the web was not dragged. */
+    std::optional<ScreenPoint> releaseWeb();
+    /** Moves the web just far enough that the focused node is in view. */
+    void showFocus(const EvolutionLayout& layout);
+
 private:
     void step(EvolutionKey key);
     void planRoute(EvolutionNode node, const EvolutionProgress& progress, int level);
+    struct Grip {
+        float x = 0, y = 0;
+        WebView from;
+        bool dragged = false;
+    };
     bool open_ = false;
     ClassId cls_ = ClassId::Schuetze;
     int slot_ = 0;
     EvolutionNode focus_;
     std::optional<AbilityBuild> plan_;
     std::string notice_;
+    WebView view_;
+    std::optional<Grip> grip_;
 };
 
 struct EvolutionButton {
@@ -75,10 +108,10 @@ struct EvolutionButton {
 };
 
 struct EvolutionLayout {
-    HeroBox tree, preview, details;
+    HeroBox tree, web, preview, details;
     std::array<HeroBox, SKILL_SLOTS> tabs{};
     std::array<EvolutionButton, 3> buttons{};
-    float centreX = 0, centreY = 0, coreSize = 0, nodeSize = 0;
+    float centreX = 0, centreY = 0, scale = 1, coreSize = 0, nodeSize = 0;
     std::array<HeroBox, EVOLUTION_NODES> nodes{};
 
     std::optional<EvolutionNode> nodeAt(float x, float y) const;
@@ -89,6 +122,6 @@ struct EvolutionLayout {
 /** Angle in which a direction leaves the core, clockwise from straight up. */
 float evolutionBranchAngle(int direction);
 float evolutionSpokeAngle(int spoke);
-EvolutionLayout evolutionLayout(int width, int height, float unit);
+EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view = {});
 
 }  // namespace game

@@ -1,1 +1,10 @@
-{"startPoints": 8, "pointsPerLevel": 4, "rankCost": [2, 3, 4], "bridgeCost": 3, "crownCost": 5, "minorCost": 1, "notableCost": 2, "resetCost": 0, "evolvedDamage": 1.0, "evolvedHealing": 1.0}
+{"startPoints": 8, "pointsPerLevel": 4, "rankCost": [2, 3, 4], "bridgeCost": 3, "crownCost": 5, "minorCost": 1, "notableCost": 2, "resetCost": 0, "evolvedDamage": 1.0, "evolvedHealing": 1.0, "rankBoost": [3, 5, 8], "bridgeBoost": 5, "crownBoost": 6, "boosts": [
+  {"id": "attack", "small": 0.5, "large": 1.5},
+  {"id": "armor", "small": 1, "large": 3},
+  {"id": "critChance", "small": 0.3, "large": 0.9},
+  {"id": "critDamage", "small": 1, "large": 3},
+  {"id": "healingPower", "small": 0.5, "large": 1.5},
+  {"id": "healing", "small": 0.05, "large": 0.15},
+  {"id": "speed", "small": 0.2, "large": 0.6},
+  {"id": "recovery", "small": 0.3, "large": 0.9}
+]}

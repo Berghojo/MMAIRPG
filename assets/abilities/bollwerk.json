@@ -239,7 +239,22 @@
         "cooldown threat halfAngle cooldown threat halfAngle cooldown threat wagnis2",
         "threat distance cooldown pathWidth * halfAngle knockback threat grenze2",
         "knockback pathWidth distance knockback pathWidth distance knockback pathWidth kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack armor critChance healing critDamage armor attack healingPower critChance",
+        "healingPower armor healing armor healingPower armor healing armor healingPower",
+        "armor healing armor healingPower healingPower healing armor armor armor",
+        "healing armor healingPower armor healing armor healingPower armor healing",
+        "armor speed healing recovery armor speed healingPower recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery armor"
     },
     {
       "id": "iron_bastion",
@@ -487,7 +502,22 @@
         "guard shield guardTime guard shield guardTime guard shield wagnis2",
         "shield distance guard cooldown * guardTime allyRadius shield grenze2",
         "allyRadius cooldown distance allyRadius cooldown distance allyRadius cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack armor critChance healing critDamage armor attack healingPower critChance",
+        "healingPower armor healing armor healingPower armor healing armor healingPower",
+        "armor healing armor healingPower healingPower healing armor armor armor",
+        "healing armor healingPower armor healing armor healingPower armor healing",
+        "armor speed healing recovery armor speed healingPower recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery armor"
     },
     {
       "id": "steam_charge",
@@ -749,7 +779,22 @@
         "knockback pathWidth stun knockback pathWidth stun knockback pathWidth wagnis2",
         "pathWidth distance knockback cooldown * stun guardTime pathWidth grenze2",
         "guardTime cooldown distance guardTime cooldown distance guardTime cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack armor critChance healing critDamage armor attack healingPower critChance",
+        "healingPower armor healing armor healingPower armor healing armor healingPower",
+        "armor healing armor healingPower healingPower healing armor armor armor",
+        "healing armor healingPower armor healing armor healingPower armor healing",
+        "armor speed healing recovery armor speed healingPower recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery armor"
     },
     {
       "id": "seismic_hammer",
@@ -984,7 +1029,22 @@
         "slow stun slowTime slow stun slowTime slow stun wagnis2",
         "stun distance slow cooldown * slowTime threat stun grenze2",
         "threat cooldown distance threat cooldown distance threat cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack armor critChance healing critDamage armor attack healingPower critChance",
+        "healingPower armor healing armor healingPower armor healing armor healingPower",
+        "armor healing armor healingPower healingPower healing armor armor armor",
+        "healing armor healingPower armor healing armor healingPower armor healing",
+        "armor speed healing recovery armor speed healingPower recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery armor"
     },
     {
       "id": "fortress_protocol",
@@ -1238,7 +1298,22 @@
         "guardTime shield zone_life guardTime shield zone_life guardTime shield wagnis2",
         "shield distance guardTime allyRadius * zone_life cooldown shield grenze2",
         "cooldown allyRadius distance cooldown allyRadius distance cooldown allyRadius kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack armor critChance healing critDamage armor attack healingPower critChance",
+        "healingPower armor healing armor healingPower armor healing armor healingPower",
+        "armor healing armor healingPower healingPower healing armor armor armor",
+        "healing armor healingPower armor healing armor healingPower armor healing",
+        "armor speed healing recovery armor speed healingPower recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery armor"
     }
   ]
 }

@@ -39,11 +39,11 @@ struct Brush {
         s.span = sweep;
         s.height = tilt;
     }
-    void crosses(float radius, float height, float age, int count) {
+    void crosses(float radius, float height, float age, int count, float size = 1) {
         for (int k = 0; k < count; ++k) {
             const float around = float(k) * 2.4f + at.yaw, out_ = radius * (0.55f + 0.45f * float((k * 3) % 5) / 4);
             const float own = std::fmod(age + float(k) * 0.23f, 1.0f);
-            add(EffectKind::Cross, {std::sin(around) * out_, 0.35f + (0.3f * float(k % 3) + 0.7f * own) * height, std::cos(around) * out_}, 0.15f, own);
+            add(EffectKind::Cross, {std::sin(around) * out_, 0.35f + (0.3f * float(k % 3) + 0.7f * own) * height, std::cos(around) * out_}, 0.15f * size, own);
         }
     }
     void rays(float radius, float height, float age) { add(EffectKind::Rays, {}, radius, age).height = height; }
@@ -129,6 +129,12 @@ void appendMasteryBurst(const SkillDef& def, const EffectAnchor& anchor, float p
         spark.add(EffectKind::Star, around(angle, reach * progress * 1.3f, 0.4f + 2.2f * progress * (1.0f - progress)), 0.45f, progress);
     }
 }
+float healingSize(const SkillDef& def) {
+    constexpr float LARGEST = 1.8f;
+    const float plain = abilityDef(def.id).heal;
+    return plain > 0 ? std::clamp(def.heal / plain, 1.0f, LARGEST) * def.evolution.size : def.evolution.size;
+}
+
 bool delivers(AbilityCue cue) {
     return cue == AbilityCue::Shot || cue == AbilityCue::Strike || cue == AbilityCue::Burst || cue == AbilityCue::Support || cue == AbilityCue::Infuse;
 }
@@ -221,7 +227,7 @@ void appendMarkerEffect(const SkillDef& def, int marker, const EffectAnchor& anc
             EffectShape& s = b.add(EffectKind::Spiral, {0, 0.1f, 0}, 0.75f, t);
             s.height = 2.1f, s.span = 1.4f;
             b.add(EffectKind::Star, front * 0.35f + Vec3{0, 2.05f * anchor.scale, 0}, 1.0f, t);
-            b.crosses(2.0f, 1.2f, t, 6);
+            b.crosses(2.0f, 1.2f, t, 6, healingSize(def));
             break;
         }
         case AbilityVfx::InfuseSpiral: {
@@ -229,7 +235,7 @@ void appendMarkerEffect(const SkillDef& def, int marker, const EffectAnchor& anc
             s.height = 2.2f, s.span = 2.2f;
             b.add(EffectKind::GroundRune, {}, 1.2f, t);
             b.add(EffectKind::Star, {0, CHEST * anchor.scale, 0}, 0.9f, t);
-            b.crosses(0.9f, 1.4f, t, 4);
+            b.crosses(0.9f, 1.4f, t, 4, healingSize(def));
             break;
         }
         case AbilityVfx::Smoke: b.smoke(0.85f, t, {0.26f, 0.12f, 0.5f}, 7); break;
@@ -273,6 +279,12 @@ void appendBodyEffect(const SkillDef& def, float time, const EffectAnchor& ancho
         }
     }
     if (def.build.invested()) AbilityVisualController::appendLayers(def, time, anchor, direction, out);
+    constexpr float CLOCK_SPARK = 0.35f, MUCH_SOONER = 0.85f;
+    if (time < CLOCK_SPARK && def.cooldown < MUCH_SOONER * abilityDef(def.id).cooldown) {
+        const Vec3 chest = front * 0.35f + Vec3{0, CHEST * anchor.scale, 0};
+        b.add(EffectKind::GearRing, chest, 0.3f, time / CLOCK_SPARK);
+        b.add(EffectKind::Star, chest, 0.45f, time / CLOCK_SPARK);
+    }
     if (stage && stage != &def.motion) return;
     switch (def.look) {
         case AbilityId::IronBastion:
@@ -596,6 +608,9 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
             b.add(EffectKind::Shockwave, {}, def.radius, beat).alpha = 0.7f * shown;
             steady(EffectKind::Rays, 0.55f).height = 2.0f;
             b.crosses(1.6f, 1.2f, beat, 5);
+            if (def.slow > 0) steady(EffectKind::GroundCrack, def.radius * 0.6f).alpha = 0.3f * shown;
+            if (def.damage > 0)
+                for (int k = 0; k < 3; ++k) b.add(EffectKind::Star, around(float(k) * 2.1f + float(zone.serial) + std::floor(zone.time * 3.0f), def.radius * 0.6f, 0.3f), 0.45f, beat).alpha = shown;
             break;
         case ZoneKind::Ward: {
             EffectShape& s = steady(EffectKind::Dome, 1.7f);
@@ -638,6 +653,125 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
             EffectShape& funnel = steady(EffectKind::Spiral, 0.9f);
             funnel.height = 1.6f, funnel.span = 2.4f;
             break;
+        }
+    }
+}
+
+namespace {
+constexpr EffectPalette BLOOD{{0.9f, 0.08f, 0.05f}, {1.0f, 0.32f, 0.22f}, {1.0f, 0.2f, 0.12f}};
+constexpr EffectPalette VENOM{{0.16f, 0.8f, 0.12f}, {0.55f, 1.0f, 0.4f}, {0.35f, 1.0f, 0.3f}};
+constexpr EffectPalette FLAME{{1.0f, 0.3f, 0.04f}, {1.0f, 0.6f, 0.2f}, {1.0f, 0.45f, 0.1f}};
+constexpr EffectPalette FROST{{0.35f, 0.7f, 1.0f}, {0.75f, 0.93f, 1.0f}, {0.6f, 0.85f, 1.0f}};
+constexpr EffectPalette DAZE{{1.0f, 0.75f, 0.2f}, {1.0f, 0.9f, 0.55f}, {1.0f, 0.85f, 0.4f}};
+constexpr EffectPalette SLIP{{0.12f, 0.76f, 0.64f}, {0.45f, 1.0f, 0.9f}, {0.3f, 1.0f, 0.85f}};
+constexpr EffectPalette DUST{{0.5f, 0.45f, 0.4f}, {0.7f, 0.64f, 0.56f}, {0.6f, 0.55f, 0.48f}};
+constexpr EffectPalette SUNRISE{{0.35f, 1.0f, 0.5f}, {1.0f, 0.95f, 0.65f}, {0.6f, 1.0f, 0.6f}};
+
+const EffectPalette& woundPalette(AbilityId wound) {
+    if (wound == AbilityId::Shadowstep) return VENOM;
+    return wound == AbilityId::LanternPulse || wound == AbilityId::SteamCharge ? FLAME : BLOOD;
+}
+}  // namespace
+
+BodyCondition bodyCondition(const Actor& a) {
+    BodyCondition c;
+    if (!a.alive()) return c;
+    if (a.fx.bleedTime > 0) c.wound = a.fx.bleedFrom;
+    c.chilled = a.fx.slowTime > 0 && a.faction == Faction::Hostile;
+    c.dazed = a.fx.stunTime > 0;
+    c.shielded = a.slot >= 0 && (a.fx.shield > 0 || a.fx.guardTime > 0);
+    c.untouchable = a.ability.active() && evading(a);
+    if (c.shielded) c.shell = effectPalette(classDef(a.cls).skills[0].id);
+    return c;
+}
+
+void appendCondition(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
+    constexpr float TURN = 2 * PI, SHELL_AGE = 0.6f;
+    const float tall = anchor.scale;
+    if (condition.wound != AbilityId::None) {
+        Brush b{woundPalette(condition.wound), anchor, out};
+        for (int k = 0; k < 6; ++k) {
+            const float own = std::fmod(time * 0.8f + float(k) / 6, 1.0f);
+            b.add(EffectKind::Star, around(float(k) * 2.4f + time * 0.6f, 0.42f * tall, (0.35f + 1.5f * own) * tall), 0.32f, own);
+        }
+    }
+    if (condition.chilled) {
+        Brush b{FROST, anchor, out};
+        for (int k = 0; k < 3; ++k) {
+            const float own = std::fmod(time * 0.7f + float(k) / 3, 1.0f);
+            EffectShape& wisp = b.add(EffectKind::Smoke, around(TURN * float(k) / 3 + time * 0.5f, 0.45f * tall, 0.2f + 0.5f * own), 0.3f + 0.2f * own, own);
+            wisp.alpha = 0.45f, wisp.seed = float(k) * 0.4f;
+        }
+        EffectShape& ring = b.add(EffectKind::Spiral, {0, 0.08f, 0}, 0.6f * tall, std::fmod(time * 0.6f, 1.0f));
+        ring.height = 0.6f, ring.span = 1.2f, ring.alpha = 0.7f;
+    }
+    if (condition.dazed) {
+        Brush b{DAZE, anchor, out};
+        for (int k = 0; k < 4; ++k) b.add(EffectKind::Star, around(time * 4.0f + TURN * float(k) / 4, 0.38f * tall, 2.1f * tall), 0.26f, 0.15f);
+    }
+    if (condition.shielded) {
+        Brush b{condition.shell, anchor, out};
+        EffectShape& shell = b.add(EffectKind::Dome, {}, 0.85f * tall, SHELL_AGE);
+        shell.height = 2.15f * tall, shell.alpha = 0.32f + 0.08f * std::sin(time * 3.0f);
+    }
+    if (condition.untouchable) {
+        Brush b{SLIP, anchor, out};
+        EffectShape& veil = b.add(EffectKind::Ghost, ahead(anchor.yaw) * 0.35f, 1.0f * tall, 0.12f);
+        veil.height = 1.95f * tall, veil.span = 1.0f, veil.alpha = 0.75f;
+    }
+}
+
+float flourishLife(BodyFlourish kind) {
+    switch (kind) {
+        case BodyFlourish::LifeSteal: return 0.6f;
+        case BodyFlourish::Knocked: return 0.5f;
+        case BodyFlourish::Finisher: return 0.45f;
+        case BodyFlourish::Revival: return 1.6f;
+    }
+    return 0;
+}
+
+void appendFlourish(BodyFlourish kind, const EffectAnchor& anchor, Vec3 by, float age, std::vector<EffectShape>& out) {
+    const float life = flourishLife(kind);
+    if (age < 0 || age >= life) return;
+    const float t = age / life;
+    switch (kind) {
+        case BodyFlourish::LifeSteal: {
+            constexpr int WISPS = 5;
+            Brush b{BLOOD, anchor, out};
+            const Vec3 way = by - anchor.pos;
+            const Vec3 side = rightSide(std::atan2(way.x, way.z));
+            for (int k = 0; k < WISPS; ++k) {
+                const float own = std::clamp(t * 1.5f - float(k) * 0.12f, 0.0f, 1.0f);
+                if (own <= 0 || own >= 1) continue;
+                const float bow = std::sin(own * PI) * (0.5f * float(k - WISPS / 2) / float(WISPS / 2));
+                const Vec3 at = way * own + side * bow + Vec3{0, (CHEST + 0.5f * std::sin(own * PI)) * anchor.scale, 0};
+                b.add(EffectKind::Orb, at, 0.11f, 0.2f);
+                EffectShape& tail = b.add(EffectKind::Streak, at, 0.06f, 0.2f);
+                tail.yaw = std::atan2(way.x, way.z), tail.height = 0.9f;
+            }
+            return;
+        }
+        case BodyFlourish::Knocked: {
+            Brush b{DUST, anchor, out};
+            b.add(EffectKind::Shockwave, {}, 1.0f, t).alpha = 0.6f;
+            b.smoke(0.45f, t, DUST.tone, 4);
+            return;
+        }
+        case BodyFlourish::Finisher: {
+            Brush b{BLOOD, anchor, out};
+            b.slash(1.6f, 3.0f, 0.8f, CHEST, t);
+            b.slash(1.6f, -3.0f, -0.8f, CHEST, t);
+            b.add(EffectKind::Star, {0, CHEST * anchor.scale, 0}, 1.9f, t);
+            return;
+        }
+        case BodyFlourish::Revival: {
+            Brush b{SUNRISE, anchor, out};
+            b.add(EffectKind::Pillar, {}, 0.8f, t).height = 7.0f;
+            b.rays(0.95f, 4.5f, t);
+            b.add(EffectKind::GroundRune, {}, 1.5f, t);
+            b.crosses(1.0f, 1.8f, t, 6, 1.3f);
+            return;
         }
     }
 }

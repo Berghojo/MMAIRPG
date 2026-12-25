@@ -16,6 +16,16 @@ AbilityBuild EvolutionProgress::of(ClassId cls, int slot) const {
     return a ? of(*a) : AbilityBuild{};
 }
 
+StatBoosts EvolutionProgress::boosts(ClassId cls) const {
+    StatBoosts sum;
+    for (const auto& a : abilityLibrary().abilities) {
+        if (a->classIndex != int(cls)) continue;
+        const StatBoosts own = a->boosts(of(*a));
+        for (size_t i = 0; i < HERO_STATS; ++i) sum.amount[i] += own.amount[i];
+    }
+    return sum;
+}
+
 const char* evolutionAnswerText(EvolutionAnswer answer) {
     switch (answer) {
         case EvolutionAnswer::Granted: return "Eingebaut";

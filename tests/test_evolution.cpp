@@ -115,7 +115,9 @@ TEST("Entwicklung: jede Faehigkeit hat ueber hundert Knoten, alles eindeutig und
             const EvolutionRank& rank = a.node(n);
             CHECK(ids.insert(rank.modifier.id).second);
             report(names.insert(rank.name).second, a.id + ": Name doppelt " + rank.name);
-            CHECK(!rank.modifier.operations.empty() && !rank.text.empty());
+            CHECK(!rank.text.empty());
+            report(!rank.modifier.operations.empty(), rank.modifier.id + ": aendert die Faehigkeit nicht");
+            report(rank.boosts.size() == (n == CROWN_NODE ? 3u : 1u) && std::all_of(rank.boosts.begin(), rank.boosts.end(), [](const StatBoost& b) { return b.active() && b.amount > 0; }), rank.modifier.id + ": gibt keinen Heldenwert");
             if (isRankNode(n)) CHECK_EQ(rank.previous, rankOfNode(n) == 1 ? std::string() : a.node(rankNode(directionOfNode(n), rankOfNode(n) - 1)).modifier.id);
         }
         CHECK(a.reachable(everyNode()));
@@ -642,6 +644,86 @@ TEST("Entwicklung: Werkstatt passt auf jeden Schirm und jeder Knoten ist einzeln
     }
 }
 
+TEST("Entwicklung: das Netz laesst sich ziehen, ein Klick ohne Ziehen trifft weiter den Knoten") {
+    constexpr int WIDTH = 1280, HEIGHT = 720;
+    EvolutionMenu menu;
+    const EvolutionProgress progress;
+    menu.open(ClassId::Klinge);
+    const auto layout = [&] { return evolutionLayout(WIDTH, HEIGHT, float(HEIGHT) / 1080, menu.view()); };
+    const EvolutionLayout rest = layout();
+    const HeroBox start = rest.nodes[size_t(webNode(3, 4))];
+    const float x = start.x + start.w / 2, y = start.y + start.h / 2;
+
+    menu.grabWeb(x, y);
+    menu.dragWeb(x + 1, y + 1, layout());
+    CHECK(!menu.dragsWeb());
+    const std::optional<ScreenPoint> click = menu.releaseWeb();
+    CHECK(click && rest.nodeAt(click->x, click->y) == (EvolutionNode{webNode(3, 4)}));
+    CHECK(menu.view() == WebView{});
+
+    menu.grabWeb(x, y);
+    menu.dragWeb(x + 60, y - 40, layout());
+    CHECK(menu.dragsWeb());
+    CHECK_NEAR(layout().nodes[size_t(webNode(3, 4))].x, start.x + 60, 0.1f);
+    CHECK_NEAR(layout().nodes[size_t(webNode(3, 4))].y, start.y - 40, 0.1f);
+    CHECK(!menu.releaseWeb());
+    CHECK(!menu.holdsWeb());
+    menu.dragWeb(x + 200, y, layout());
+    CHECK_NEAR(layout().nodes[size_t(webNode(3, 4))].x, start.x + 60, 0.1f);
+
+    menu.grabWeb(x, y);
+    menu.dragWeb(x + 10000, y + 10000, layout());
+    menu.releaseWeb();
+    const EvolutionLayout farthest = layout();
+    CHECK(farthest.web.contains(farthest.centreX, farthest.centreY));
+    for (int n = 0; n < EVOLUTION_NODES; ++n) {
+        const HeroBox& node = farthest.nodes[size_t(n)];
+        if (!farthest.web.contains(node.x + node.w / 2, node.y + node.h / 2)) CHECK(!farthest.nodeAt(node.x + node.w / 2, node.y + node.h / 2));
+    }
+    for (int n = 0; n < EVOLUTION_NODES; ++n) {
+        menu.moveWeb({300, 300});
+        menu.focusOn({n});
+        menu.showFocus(layout());
+        const HeroBox node = layout().nodes[size_t(n)];
+        CHECK(layout().nodeAt(node.x + node.w / 2, node.y + node.h / 2) == (EvolutionNode{n}));
+    }
+    menu.open(ClassId::Klinge);
+    CHECK(menu.view() == WebView{});
+}
+
+TEST("Entwicklung: das Mausrad vergroessert das Netz um den Mauszeiger") {
+    EvolutionMenu menu;
+    menu.open(ClassId::Klinge);
+    const auto layout = [&] { return evolutionLayout(1280, 720, 720.0f / 1080, menu.view()); };
+    const auto middle = [&](int n) { const HeroBox node = layout().nodes[size_t(n)]; return ScreenPoint{node.x + node.w / 2, node.y + node.h / 2}; };
+    const int node = webNode(4, 5);
+    const ScreenPoint pointer = middle(node);
+    const float size = layout().nodes[size_t(node)].w;
+    menu.zoomWeb(3, pointer.x, pointer.y, layout());
+    CHECK(layout().nodes[size_t(node)].w > size * 1.3f);
+    CHECK_NEAR(middle(node).x, pointer.x, 0.1f);
+    CHECK_NEAR(middle(node).y, pointer.y, 0.1f);
+
+    menu.grabWeb(pointer.x, pointer.y);
+    menu.dragWeb(pointer.x - 30, pointer.y + 20, layout());
+    CHECK_NEAR(middle(node).x, pointer.x - 30, 0.1f);
+    menu.zoomWeb(1, pointer.x - 30, pointer.y + 20, layout());
+    menu.dragWeb(pointer.x - 30, pointer.y + 20, layout());
+    CHECK_NEAR(middle(node).x, pointer.x - 30, 0.1f);
+    CHECK_NEAR(middle(node).y, pointer.y + 20, 0.1f);
+    menu.releaseWeb();
+
+    menu.zoomWeb(100, pointer.x, pointer.y, layout());
+    CHECK_NEAR(menu.view().zoom, 2.5f, 1e-4f);
+    for (int n = 0; n < EVOLUTION_NODES; ++n) {
+        menu.focusOn({n});
+        menu.showFocus(layout());
+        CHECK(layout().nodeAt(middle(n).x, middle(n).y) == (EvolutionNode{n}));
+    }
+    menu.zoomWeb(-100, pointer.x, pointer.y, layout());
+    CHECK_NEAR(menu.view().zoom, 1.0f, 1e-4f);
+}
+
 TEST("Entwicklung: Meisterschaft laesst jede Faehigkeit sichtbar wachsen und am Ende glaenzen") {
     for (const auto& entry : abilityLibrary().abilities) {
         const AbilityDefinition& a = *entry;
@@ -666,4 +748,84 @@ TEST("Entwicklung: Meisterschaft laesst jede Faehigkeit sichtbar wachsen und am 
         }
         report(shapes < 200, a.base.key + std::string(": zu viele Formen"));
     }
+}
+
+TEST("Entwicklung: jeder Knoten staerkt den Helden, Raenge, Bruecken und Krone am meisten") {
+    for (int c = 0; c < int(ClassId::Count); ++c) {
+        EvolutionProgress progress;
+        StatBoosts byHand;
+        for (const auto& a : abilityLibrary().abilities) {
+            if (a->classIndex != c) continue;
+            progress.builds[a->id] = everyNode();
+            for (int n = 0; n < EVOLUTION_NODES; ++n)
+                for (const StatBoost& boost : a->node(n).boosts) byHand.add(boost);
+            const StatBoosts own = a->boosts(everyNode());
+            for (const HeroStat stat : {HeroStat::Attack, HeroStat::Armor, HeroStat::CritChance, HeroStat::CritDamage, HeroStat::Healing, HeroStat::Speed, HeroStat::Recovery})
+                report(own.at(stat) > 0, a->id + " staerkt nicht: " + heroStatName(stat));
+        }
+        const StatBoosts summed = progress.boosts(ClassId(c));
+        for (size_t i = 0; i < HERO_STATS; ++i) CHECK_NEAR(summed.amount[i], byHand.amount[i], 1e-3f);
+        std::printf("    (%s voll: %s)\n", classDef(ClassId(c)).name, boostSummary(summed).c_str());
+        CHECK(progress.boosts(ClassId((c + 1) % int(ClassId::Count))) == StatBoosts{});
+    }
+    std::array<float, HERO_STATS> largestSmall{}, smallestMajor{};
+    smallestMajor.fill(1000);
+    forEachDefinition([&](const AbilityDefinition& a) {
+        for (int n = 0; n < EVOLUTION_NODES; ++n)
+            for (const StatBoost& b : a.node(n).boosts) {
+                float& bound = isMajorNode(n) ? smallestMajor[size_t(b.stat)] : largestSmall[size_t(b.stat)];
+                bound = isMajorNode(n) ? std::min(bound, b.amount) : std::max(bound, b.amount);
+            }
+    });
+    for (size_t i = 0; i < HERO_STATS; ++i) CHECK(smallestMajor[i] >= largestSmall[i] * 0.999f);
+    CHECK_EQ(boostText({HeroStat::Attack, 0.5f}), std::string("+0,5 % Angriff"));
+    CHECK_EQ(boostText({HeroStat::Armor, 3}), std::string("+3 Ruestung"));
+    CHECK_EQ(boostText({HeroStat::Healing, 0.05f}), std::string("+0,05 Heilung/s"));
+}
+
+TEST("Entwicklung: Zustaende und Treffer am Koerper zeichnen gueltige Bilder") {
+    std::vector<EffectShape> shapes;
+    const auto sound = [&](const char* what) {
+        report(!shapes.empty(), std::string(what) + ": kein Bild");
+        for (const EffectShape& s : shapes) report(std::isfinite(s.pos.x + s.pos.y + s.pos.z + s.yaw + s.height) && s.size > 0 && s.age >= 0 && s.age <= 1 && s.alpha >= 0 && s.alpha <= 1, what);
+        shapes.clear();
+    };
+    for (const float time : {0.0f, 0.37f, 12.6f}) {
+        for (int k = 0; k < 5; ++k) {
+            BodyCondition c;
+            CHECK(!c.any());
+            if (k == 0) c.wound = AbilityId::Shadowstep;
+            c.chilled = k == 1, c.dazed = k == 2, c.shielded = k == 3, c.untouchable = k == 4;
+            appendCondition(c, time, {}, shapes);
+            sound("Zustand");
+        }
+    }
+    for (const BodyFlourish kind : {BodyFlourish::LifeSteal, BodyFlourish::Knocked, BodyFlourish::Finisher, BodyFlourish::Revival}) {
+        for (const float t : {0.2f, 0.5f, 0.8f}) {
+            appendFlourish(kind, {}, {2, 0, 1}, t * flourishLife(kind), shapes);
+            sound("Treffer");
+        }
+        appendFlourish(kind, {}, {2, 0, 1}, flourishLife(kind), shapes);
+        CHECK(shapes.empty());
+    }
+}
+
+TEST("Entwicklung: Lebensraub, Rueckstoss, Gnadenstoss und Wiederbelebung melden ihr Bild") {
+    const auto seen = [](const char* ability, BodyFlourish kind, bool wounded) {
+        const AbilityDefinition& a = *abilityLibrary().find(ability);
+        TrainingArena arena = arenaFor(a);
+        arena.start(a.slot, everyNode());
+        for (int i = 0; i < 60 * 8; ++i) {
+            if (wounded)
+                for (const Actor& other : arena.sim().actors())
+                    if (other.faction == Faction::Hostile) arena.sim().find(other.id)->hp = other.maxHp * 0.1f;
+            arena.update(FRAME);
+            for (const CombatEvent& e : arena.sim().events())
+                if (e.type == CombatEvent::Flourish && e.step == uint8_t(kind)) return true;
+        }
+        return false;
+    };
+    CHECK(seen("twin_arc", BodyFlourish::LifeSteal, false));
+    CHECK(seen("piston_strike", BodyFlourish::Knocked, false));
+    CHECK(seen("phantom_guard", BodyFlourish::Finisher, true));
 }

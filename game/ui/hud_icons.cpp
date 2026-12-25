@@ -124,4 +124,17 @@ HudIconAtlas bakeHudIcons(int cell) {
     return a;
 }
 
+HudIcon statIcon(HeroStat stat) {
+    switch (stat) {
+        case HeroStat::Armor: return HudIcon::Guard;
+        case HeroStat::CritChance: return HudIcon::Crosshair;
+        case HeroStat::CritDamage: return HudIcon::Burst;
+        case HeroStat::HealingPower: return HudIcon::Heal;
+        case HeroStat::Speed: return HudIcon::Dodge;
+        case HeroStat::Healing: return HudIcon::Heart;
+        case HeroStat::Recovery: return HudIcon::Clock;
+        default: return HudIcon::Attack;
+    }
+}
+
 }  // namespace game

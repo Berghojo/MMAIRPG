@@ -62,6 +62,7 @@ struct SkillEffects {
     float bleedTime = 0, bleed = 0;     // damage per second, dealt once a second
     float bleedTick = 0;
     int bleedBy = 0;
+    AbilityId bleedFrom = AbilityId::None;
     float tauntTime = 0;                // forced onto tauntBy
     int tauntBy = 0;
     float stunTime = 0;                 // stands still and does nothing (never on bosses)
@@ -366,6 +367,7 @@ struct Actor {
     bool bot = false;             // the slot is driven by a bot brain (same intent path as a player)
     std::array<float, SKILL_SLOTS> cooldown{};
     std::array<AbilityBuild, SKILL_SLOTS> evolution{};
+    StatBoosts boosts;
     std::array<std::array<uint8_t, MAX_TRIGGERS>, SKILL_SLOTS> triggered{};  // evolved effects fired since each ability was last used
     AbilityRun ability;
     mm::Vec2 wish;                // movement input of this tick (abilities take their direction from it)
@@ -447,6 +449,12 @@ struct Actor {
     bool alive() const { return hp > 0; }
     bool reachable() const { return alive() && !anim.diving && !enemy.hidden() && colossal != COLOSSAL_BODY; }
 };
+/** Class value plus what the ability webs add for good. */
+float armorOf(const Actor& a);
+float critChanceOf(const Actor& a);
+float critDamageOf(const Actor& a);
+float healingPowerOf(const Actor& a);
+
 inline float colossalGirth(const Actor& a) { return a.colossal == COLOSSAL_FOOT ? a.girth : 0.0f; }
 
 /** The ability in `slot` with the ranks this actor has invested. */
@@ -483,16 +491,19 @@ struct PlayerInput {
 /** The intent of a party member: produced by a player's input or by a bot brain, executed identically. */
 using Intent = PlayerInput;
 
+/** Small pictures on a body that belong to a hit, not to a marker of the ability. */
+enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival };
+
 struct CombatEvent {
     // Impact: a projectile hit a wall; Shot: a basic-attack rifle shot left the muzzle; Interrupt: a skill broke an
     // enemy's wind-up (target); Blast: a tick of a party damage zone (Sperrfeuer) went off at `where`
-    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast, SkillRelease, SkillImpact, PerfectDodge, AbilityMark, AbilityBroken, ZoneTick, Evolved, EchoBlast } type;
+    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast, SkillRelease, SkillImpact, PerfectDodge, AbilityMark, AbilityBroken, ZoneTick, Evolved, EchoBlast, Flourish } type;
     int attacker, target;
     float damage;
     mm::Vec3 where;
     int skill = -1;  // Skill: the slot used (with the attacker's class)
     AttackStyle style = AttackStyle::Sword;  // Swing / Shot: the basic attack (weapon sound); Rifle step 1 = vent
-    uint8_t step = 0;  // AbilityMark: index of the marker; Evolved: index of the trigger
+    uint8_t step = 0;
     AbilityBuild build;  // AbilityMark, Evolved: the ranks behind it
     mm::Vec3 from{};     // Evolved: where a leaping effect comes from
     bool critical = false;  // Hit, Kill
@@ -902,7 +913,7 @@ private:
     void updateProjectiles(float dt);
     float outgoing(const Actor& a) const;
     bool rollsCritical(const Actor* attacker, const Actor& target);
-    float healingOf(const Actor& a) const { return partyMember(a) ? classDef(a.cls).healingPower : 1.0f; }
+    float healingOf(const Actor& a) const { return partyMember(a) ? healingPowerOf(a) : 1.0f; }
     void launchProjectile(Actor& a, const SkillDef& sk, float scale);
     Projectile abilityShot(const Actor& owner, const SkillDef& sk, int slot, mm::Vec2 direction, float amount) const;
     /** Releases a shot with the further projectiles the ability fans out beside it. */
@@ -916,6 +927,7 @@ private:
     void shove(Actor& a, mm::Vec2 dir, float dist, float time);
     /** Skill control on an enemy: interrupt + stun, slow, knock-back along `push` (unit). Bosses are immune;
      *  brutes are not moved. Returns true if a wind-up was broken. */
+    void flourish(BodyFlourish kind, const Actor& by, const Actor& at);
     bool applyControl(int byId, Actor& o, float stun, float slow, float slowTime, float knockback, mm::Vec2 push);
     void spawnBot(int slot);
     bool partyMember(const Actor& a) const { return a.faction == Faction::Player && a.slot >= 0; }

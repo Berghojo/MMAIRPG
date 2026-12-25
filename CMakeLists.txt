@@ -131,7 +131,7 @@ add_library(mm_game_logic STATIC
   game/sim/character.cpp
   game/sim/travel.cpp
   game/sim/doors.cpp
-  game/sim/world_sim.cpp game/sim/hero_stats.cpp
+  game/sim/world_sim.cpp game/sim/hero_stats.cpp game/sim/stat_boost.cpp
   game/sim/dungeon.cpp
   game/sim/instance.cpp
   game/sim/raid.cpp

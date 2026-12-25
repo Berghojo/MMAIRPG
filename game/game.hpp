@@ -323,6 +323,7 @@ private:
     void showPlannedAbility();
     void updateArena(float dt);
     void aimPreviewCamera(float dt);
+    EvolutionLayout shownEvolutionLayout() const;
     void drawEvolution(int w, int h);
     void drawEvolutionPaths(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionNodes(const hud::Kit& K, const EvolutionLayout& L);
@@ -606,6 +607,16 @@ private:
         mm::Vec3 from;
     };
     std::vector<LiveEffect> liveEffects_;
+    struct LiveFlourish {
+        BodyFlourish kind;
+        int target, by;
+        float age;
+        EffectAnchor anchor;
+        mm::Vec3 from;
+    };
+    std::vector<LiveFlourish> flourishes_;
+    void addBodyConditions(const Actor& a);
+    void addFlourishes(float dt);
     struct FlashLight {
         mm::Vec3 pos;
         float radius;

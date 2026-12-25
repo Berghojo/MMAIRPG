@@ -235,7 +235,22 @@
         "radius damage slow_slowTime radius damage slow_slowTime radius damage wagnis2",
         "damage distance radius halfAngle * slow_slowTime cooldown damage grenze2",
         "cooldown halfAngle distance cooldown halfAngle distance cooldown halfAngle kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
     },
     {
       "id": "shadowstep",
@@ -481,7 +496,22 @@
         "radius slowTime pathWidth radius slowTime pathWidth radius slowTime wagnis2",
         "slowTime distance radius cooldown * pathWidth evadeTo slowTime grenze2",
         "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
     },
     {
       "id": "whirlwind",
@@ -722,7 +752,22 @@
         "dotTime leech slow_slowTime dotTime leech slow_slowTime dotTime leech wagnis2",
         "leech distance dotTime cooldown * slow_slowTime radius leech grenze2",
         "radius cooldown distance radius cooldown distance radius cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
     },
     {
       "id": "phantom_guard",
@@ -976,7 +1021,22 @@
         "guardTime guard halfAngle guardTime guard halfAngle guardTime guard wagnis2",
         "guard distance guardTime cooldown * halfAngle evadeTo guard grenze2",
         "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
     },
     {
       "id": "eclipse_dance",
@@ -1169,7 +1229,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "leech", "value": 0.1}, {"op": "add", "stat": "damage", "value": 2}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1, "arcs": 1, "size": 0.15}
         },
         {
           "id": "eclipse_dance.bridge.3",
@@ -1231,7 +1291,22 @@
         "knockback leech slow_slowTime knockback leech slow_slowTime knockback leech wagnis2",
         "leech distance knockback cooldown * slow_slowTime evadeTo leech grenze2",
         "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
     }
   ]
 }

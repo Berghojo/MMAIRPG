@@ -247,7 +247,22 @@
         "slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime wagnis2",
         "slow_slowTime distance slow_slowTime cooldown * cooldown projectileSpeed slow_slowTime grenze2",
         "projectileSpeed cooldown distance projectileSpeed cooldown distance projectileSpeed cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
     },
     {
       "id": "clockwork_drone",
@@ -489,7 +504,22 @@
         "cooldown zone_life zone_radius cooldown zone_life zone_radius cooldown zone_life wagnis2",
         "zone_life distance cooldown zone_life * zone_radius cooldown zone_life grenze2",
         "cooldown zone_life distance cooldown zone_life distance cooldown zone_life kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
     },
     {
       "id": "slipstream_step",
@@ -726,7 +756,22 @@
         "damage_pathWidth cooldown distance damage_pathWidth cooldown distance damage_pathWidth cooldown wagnis2",
         "cooldown distance damage_pathWidth cooldown * distance evadeTo cooldown grenze2",
         "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
     },
     {
       "id": "concussive_field",
@@ -905,7 +950,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "damage", "value": 8}, {"op": "add", "stat": "slowTime", "value": 1.5}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1, "arcs": 1, "size": 0.15}
         },
         {
           "id": "concussive_field.bridge.3",
@@ -967,7 +1012,22 @@
         "zone_radius zone_life zone_damage zone_radius zone_life zone_damage zone_radius zone_life wagnis2",
         "zone_life distance zone_radius cooldown * zone_damage knockback zone_life grenze2",
         "knockback cooldown distance knockback cooldown distance knockback cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
     },
     {
       "id": "overclock_barrage",
@@ -1148,7 +1208,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "damage", "value": 5}, {"op": "add", "stat": "cooldown", "value": -6}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1, "arcs": 1, "size": 0.15}
         },
         {
           "id": "overclock_barrage.bridge.3",
@@ -1208,7 +1268,22 @@
         "damage cooldown knockback damage cooldown knockback damage cooldown wagnis2",
         "cooldown distance damage cooldown * knockback range cooldown grenze2",
         "range cooldown distance range cooldown distance range cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
     }
   ]
 }

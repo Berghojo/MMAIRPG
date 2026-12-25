@@ -286,6 +286,7 @@ void WorldSim::adoptEvolution(const EvolutionProgress& evolution) {
     if (actors_.empty()) return;
     Actor& p = actors_[0];
     for (int slot = 0; slot < SKILL_SLOTS; ++slot) p.evolution[size_t(slot)] = progress_.evolution.of(p.cls, slot);
+    p.boosts = progress_.evolution.boosts(p.cls);
 }
 
 }  // namespace game

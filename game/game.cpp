@@ -640,6 +640,20 @@ Vec3 Game::groundUp(const Vec3& pos) const {
     return normalize(Vec3{-dx, 2 * REACH, -dz});
 }
 
+void Game::addBodyConditions(const Actor& a) {
+    if (const BodyCondition condition = bodyCondition(a); condition.any()) appendCondition(condition, float(window_.time()) + float(a.id % 7) * 0.31f, effectAnchor(a), renderer_->effects);
+}
+
+void Game::addFlourishes(float dt) {
+    for (LiveFlourish& f : flourishes_) f.age += dt;
+    std::erase_if(flourishes_, [](const LiveFlourish& f) { return f.age >= flourishLife(f.kind); });
+    for (LiveFlourish& f : flourishes_) {
+        if (const Actor* by = shownSim().find(f.by)) f.from = by->anim.pos;
+        if (const Actor* target = shownSim().find(f.target); target && f.kind != BodyFlourish::Finisher) f.anchor.pos = target->anim.pos;
+        appendFlourish(f.kind, f.anchor, f.from, f.age, renderer_->effects);
+    }
+}
+
 void Game::addAbilityEffects(float dt) {
     const WorldSim& shown = shownSim();
     constexpr float EFFECT_DISTANCE = 90.0f;
@@ -654,7 +668,9 @@ void Game::addAbilityEffects(float dt) {
         if (e.trigger >= 0) AbilityVisualController::appendTrigger(sk, e.trigger, sk.triggers[size_t(e.trigger)].vfx, e.anchor, e.from, e.age, out);
         else appendMarkerEffect(sk, e.marker, e.anchor, e.age, out);
     }
+    addFlourishes(dt);
     for (const Actor& a : shown.actors()) {
+        if (length(a.anim.pos - camera_.eye) < EFFECT_DISTANCE) addBodyConditions(a);
         if (a.alive() && a.fullLook >= 0 && length(a.anim.pos - camera_.eye) < EFFECT_DISTANCE) appendFullLook(a.fullLook, float(window_.time()), effectAnchor(a), out);
         const SkillDef* sk = runningAbility(a);
         if (!sk || length(a.anim.pos - camera_.eye) > EFFECT_DISTANCE) continue;
@@ -1912,6 +1928,14 @@ void Game::spawnEffects() {
                 if (blast) ring(e.where + Vec3{0, 0.4f, 0}, 12, ember, true, 4.6f, 0.05f, 2.0f, 0.32f);
                 else burst(e.where + Vec3{0, 0.4f, 0}, 4, ember, true, 1.8f, 0.04f, -0.5f, 1.2f, 0.2f, 0.4f);
                 if (blast) flash(e.where + Vec3{0, 0.6f, 0}, 5.0f, ember * 4.0f, 0.12f);
+                break;
+            }
+            case CombatEvent::Flourish: {
+                constexpr size_t MOST_FLOURISHES = 48;
+                const Actor* t = shown.find(e.target);
+                const BodyFlourish kind = BodyFlourish(e.step);
+                const bool shownAlready = std::any_of(flourishes_.begin(), flourishes_.end(), [&](const LiveFlourish& f) { return f.kind == kind && f.target == e.target && f.age < 0.15f; });
+                if (t && !shownAlready && flourishes_.size() < MOST_FLOURISHES) flourishes_.push_back({kind, e.target, e.attacker, 0, effectAnchor(*t), e.from});
                 break;
             }
             case CombatEvent::AbilityBroken:

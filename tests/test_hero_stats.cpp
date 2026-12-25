@@ -118,3 +118,26 @@ TEST("Heldenwerte: Ruestung mindert Treffer im Verhaeltnis ihrer Werte") {
     CHECK(tank > 0 && rifle > 0);
     CHECK_NEAR(tank / rifle, game::armorFactor(game::classDef(game::ClassId::Bollwerk).armor) / game::armorFactor(game::classDef(game::ClassId::Schuetze).armor), 1e-3f);
 }
+
+TEST("Heldenwerte: Knoten der Netze heben die Grundlage, im Kampf wie in der Anzeige") {
+    const Heightfield ground = game::levelTrainingGround();
+    game::WorldSim sim(ground, 3, [](float, float, float, std::vector<Collider>&) {});
+    sim.enemyGroupsTarget = 0;
+    sim.spawnPlayer("P", {0, 0}, game::ClassId::Klinge);
+    const auto before = game::heroStats(sim.player());
+    game::EvolutionProgress progress;
+    for (const auto& a : game::abilityLibrary().abilities) progress.builds[a->id].nodes.set();
+    sim.adoptEvolution(progress);
+    const auto after = game::heroStats(sim.player());
+    for (const game::HeroStat stat : {game::HeroStat::Attack, game::HeroStat::Armor, game::HeroStat::CritChance, game::HeroStat::CritDamage, game::HeroStat::Healing, game::HeroStat::Speed, game::HeroStat::Recovery}) {
+        CHECK(after[size_t(stat)].base > before[size_t(stat)].base);
+        CHECK(!after[size_t(stat)].raised() && !after[size_t(stat)].lowered());
+    }
+    CHECK_NEAR(game::critChanceOf(sim.player()) * 100, after[size_t(game::HeroStat::CritChance)].base, 1e-3f);
+    sim.player().hp = 50;
+    sim.player().regenDelay = 1000;
+    for (int i = 0; i < 60; ++i) sim.update(1.0f / 60, {});
+    CHECK_NEAR(sim.player().hp, 50 + after[size_t(game::HeroStat::Healing)].base, 0.05f);
+    sim.swapPlayerClass(game::ClassId::Schuetze);
+    CHECK(sim.player().boosts == progress.boosts(game::ClassId::Schuetze));
+}

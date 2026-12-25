@@ -343,6 +343,54 @@ EvolutionDefinition readDirection(const JsonReader& in, const std::string& abili
     return d;
 }
 
+struct BoostKind {
+    StatBoost small, large;
+};
+using BoostKinds = std::map<std::string, BoostKind>;
+
+constexpr std::array<std::pair<const char*, HeroStat>, HERO_STATS> BOOSTED_STATS{{{"attack", HeroStat::Attack},
+                                                                                  {"armor", HeroStat::Armor},
+                                                                                  {"critChance", HeroStat::CritChance},
+                                                                                  {"critDamage", HeroStat::CritDamage},
+                                                                                  {"healingPower", HeroStat::HealingPower},
+                                                                                  {"healing", HeroStat::Healing},
+                                                                                  {"speed", HeroStat::Speed},
+                                                                                  {"recovery", HeroStat::Recovery}}};
+
+BoostKinds readBoosts(const JsonReader& in) {
+    constexpr float SMALLEST = 0.01f, LARGEST = 20;
+    BoostKinds kinds;
+    for (const JsonReader& b : in.list("boosts")) {
+        refuseUnknownKeys(b, {"id", "small", "large"});
+        const std::string id = b.text("id", true);
+        const auto known = std::find_if(BOOSTED_STATS.begin(), BOOSTED_STATS.end(), [&](const auto& s) { return id == s.first; });
+        if (known == BOOSTED_STATS.end()) {
+            b.complain("unbekannter Wert '" + id + "'");
+            continue;
+        }
+        BoostKind kind;
+        kind.small.stat = kind.large.stat = known->second;
+        b.number("small", kind.small.amount, SMALLEST, LARGEST, true);
+        b.number("large", kind.large.amount, SMALLEST, LARGEST, true);
+        if (!kinds.emplace(id, kind).second) b.complain("'" + id + "' doppelt");
+    }
+    if (kinds.size() != HERO_STATS) in.complain("'boosts' muss jeden Heldenwert genau einmal nennen");
+    return kinds;
+}
+
+std::vector<std::string> wordsOf(const std::string& line) {
+    std::istringstream in(line);
+    return {std::istream_iterator<std::string>(in), std::istream_iterator<std::string>()};
+}
+
+std::string roman(int number) {
+    constexpr std::pair<int, const char*> DIGITS[] = {{10, "X"}, {9, "IX"}, {5, "V"}, {4, "IV"}, {1, "I"}};
+    std::string out;
+    for (const auto& [value, digit] : DIGITS)
+        for (; number >= value; number -= value) out += digit;
+    return out;
+}
+
 EvolutionRank facetRank(const JsonReader& in) {
     refuseUnknownKeys(in, {"id", "name", "text", "add"});
     EvolutionRank r;
@@ -362,44 +410,61 @@ EvolutionRank facetRank(const JsonReader& in) {
     return r;
 }
 
-std::vector<std::string> wordsOf(const std::string& line) {
-    std::istringstream in(line);
-    return {std::istream_iterator<std::string>(in), std::istream_iterator<std::string>()};
+std::vector<std::string> spokesOf(const JsonReader& in, const char* key) {
+    std::vector<std::string> spokes;
+    if (const JsonVal* rows = in.json().get(key))
+        for (const JsonVal& row : rows->arr) spokes.push_back(row.asStr());
+    if (spokes.size() != size_t(EVOLUTION_SPOKES)) in.complain(std::string("'") + key + "' braucht zwoelf Speichen");
+    spokes.resize(size_t(EVOLUTION_SPOKES));
+    return spokes;
 }
 
-std::string roman(int number) {
-    constexpr std::pair<int, const char*> DIGITS[] = {{10, "X"}, {9, "IX"}, {5, "V"}, {4, "IV"}, {1, "I"}};
-    std::string out;
-    for (const auto& [value, digit] : DIGITS)
-        for (; number >= value; number -= value) out += digit;
-    return out;
+float boostWeight(const EvolutionBalance& balance, int node) {
+    if (isRankNode(node)) return balance.rankBoost[size_t(rankOfNode(node) - 1)];
+    return isBridgeNode(node) ? balance.bridgeBoost : 1.0f;
 }
 
-void readWeb(const JsonReader& in, AbilityDefinition& a) {
+void giveBoost(const JsonReader& in, const BoostKinds& kinds, const std::string& value, float weight, bool large, EvolutionRank& r) {
+    const auto kind = kinds.find(value);
+    if (kind == kinds.end()) return in.complain("unbekannter Heldenwert '" + value + "'");
+    StatBoost boost = large ? kind->second.large : kind->second.small;
+    boost.amount *= weight;
+    r.boosts.push_back(boost);
+}
+
+EvolutionRank& majorNode(AbilityDefinition& a, int node) {
+    return isBridgeNode(node) ? a.bridges[size_t(bridgeOfNode(node))] : a.directions[size_t(directionOfNode(node))].ranks[size_t(rankOfNode(node) - 1)];
+}
+
+void readWeb(const JsonReader& in, const BoostKinds& boosts, const EvolutionBalance& balance, AbilityDefinition& a) {
     std::map<std::string, EvolutionRank> facets;
     for (const JsonReader& f : in.list("facets")) facets[f.text("id", true)] = facetRank(f);
     a.web.assign(size_t(EVOLUTION_NODES), {});
-    const JsonVal* spokes = in.json().get("web");
-    if (!spokes || spokes->arr.size() != size_t(EVOLUTION_SPOKES)) return in.complain("'web' braucht zwoelf Speichen");
+    const std::vector<std::string> improvements = spokesOf(in, "web"), stats = spokesOf(in, "stats");
     std::map<std::string, int> used;
     for (int spoke = 0; spoke < EVOLUTION_SPOKES; ++spoke) {
-        const std::vector<std::string> words = wordsOf(spokes->arr[size_t(spoke)].asStr());
-        if (words.size() != size_t(EVOLUTION_RINGS)) return in.complain("jede Speiche braucht neun Eintraege");
+        const std::vector<std::string> words = wordsOf(improvements[size_t(spoke)]), values = wordsOf(stats[size_t(spoke)]);
+        if (words.size() != size_t(EVOLUTION_RINGS) || values.size() != size_t(EVOLUTION_RINGS)) return in.complain("jede Speiche braucht neun Eintraege");
         for (int ring = 0; ring < EVOLUTION_RINGS; ++ring) {
             const int node = webNode(spoke, ring);
-            const std::string& word = words[size_t(ring)];
+            const std::string &word = words[size_t(ring)], &value = values[size_t(ring)];
             if (isMajorNode(node) != (word == "*")) return in.complain("'*' gehoert genau an die Raenge und Bruecken");
-            if (word == "*") continue;
+            if (word == "*") {
+                giveBoost(in, boosts, value, boostWeight(balance, node), false, majorNode(a, node));
+                continue;
+            }
             const auto facet = facets.find(word);
             if (facet == facets.end()) return in.complain("unbekannte Facette '" + word + "'");
             EvolutionRank& r = a.web[size_t(node)];
             r = facet->second;
             r.name += " " + roman(++used[word]);
+            giveBoost(in, boosts, value, 1, ring == EVOLUTION_RINGS - 1, r);
             r.modifier.id = a.id + ".web." + std::to_string(spoke) + "." + std::to_string(ring);
             r.modifier.priority = 600 + node;
             r.modifier.direction = spoke % SPOKES_PER_DIRECTION == BRIDGE_SPOKE ? -1 : ((spoke + 1) / SPOKES_PER_DIRECTION) % EVOLUTION_DIRECTIONS;
         }
     }
+    for (const std::string& value : wordsOf(in.text("crownStats", true))) giveBoost(in, boosts, value, balance.crownBoost, false, a.crown);
 }
 
 void refuseClashingReplacements(const JsonReader& in, const AbilityDefinition& a) {
@@ -426,8 +491,8 @@ AbilityId abilityIdOf(const std::string& name, int& newcomers) {
     return AbilityId(int(AbilityId::Count) + newcomers++);
 }
 
-std::unique_ptr<AbilityDefinition> readAbility(const JsonReader& in, int classIndex, int slot, int& newcomers) {
-    refuseUnknownKeys(in, {"id", "name", "hint", "look", "motion", "phases", "cancel", "targeting", "markers", "values", "pierce", "zone", "sounds", "directions", "bridges", "crown", "facets", "web"});
+std::unique_ptr<AbilityDefinition> readAbility(const JsonReader& in, int classIndex, int slot, const BoostKinds& boosts, const EvolutionBalance& balance, int& newcomers) {
+    refuseUnknownKeys(in, {"id", "name", "hint", "look", "motion", "phases", "cancel", "targeting", "markers", "values", "pierce", "zone", "sounds", "directions", "bridges", "crown", "facets", "web", "stats", "crownStats"});
     auto a = std::make_unique<AbilityDefinition>();
     a->id = in.text("id", true);
     a->name = in.text("name", true);
@@ -445,7 +510,7 @@ std::unique_ptr<AbilityDefinition> readAbility(const JsonReader& in, int classIn
     if (directions.size() != size_t(EVOLUTION_DIRECTIONS)) in.complain(std::string("braucht genau ") + DIRECTION_WORDS + " Entwicklungsrichtungen");
     for (size_t d = 0; d < std::min(directions.size(), size_t(EVOLUTION_DIRECTIONS)); ++d) a->directions[d] = readDirection(directions[d], a->id, int(d));
     readLinks(in, *a);
-    readWeb(in, *a);
+    readWeb(in, boosts, balance, *a);
     refuseClashingReplacements(in, *a);
     return a;
 }
@@ -472,7 +537,12 @@ bool parseFile(const std::string& path, AbilityLibrary& library, JsonVal& out, s
 }
 
 void readBalance(const JsonReader& in, EvolutionBalance& b) {
-    refuseUnknownKeys(in, {"startPoints", "pointsPerLevel", "rankCost", "bridgeCost", "crownCost", "minorCost", "notableCost", "resetCost", "evolvedDamage", "evolvedHealing"});
+    refuseUnknownKeys(in, {"startPoints", "pointsPerLevel", "rankCost", "bridgeCost", "crownCost", "minorCost", "notableCost", "resetCost", "evolvedDamage", "evolvedHealing", "boosts", "rankBoost", "bridgeBoost", "crownBoost"});
+    in.number("bridgeBoost", b.bridgeBoost, 1, 50, true);
+    in.number("crownBoost", b.crownBoost, 1, 50, true);
+    if (const JsonVal* weights = in.json().get("rankBoost"); weights && weights->arr.size() == size_t(EVOLUTION_RANKS))
+        for (size_t r = 0; r < weights->arr.size(); ++r) b.rankBoost[r] = std::clamp(weights->arr[r].asFloat(), 1.0f, 50.0f);
+    else in.complain("'rankBoost' braucht drei Zahlen");
     in.whole("startPoints", b.startPoints, 0, 200, true);
     in.number("pointsPerLevel", b.pointsPerLevel, 0, 10, true);
     in.whole("resetCost", b.resetCost, 0, 1000000);
@@ -540,6 +610,14 @@ AbilityLibrary loadAbilityLibrary(const std::string& directory, std::vector<std:
     AbilityLibrary library;
     library.fingerprint = FNV_OFFSET;
     int newcomers = 0;
+    const std::string balancePath = directory + "/balance.json";
+    JsonVal balance;
+    BoostKinds boosts;
+    if (parseFile(balancePath, library, balance, problems)) {
+        const JsonReader root(balance, balancePath, problems);
+        readBalance(root, library.balance);
+        boosts = readBoosts(root);
+    }
     for (int c = 0; c < int(ClassId::Count); ++c) {
         const std::string path = directory + "/" + CLASS_FILES[c] + ".json";
         JsonVal json;
@@ -547,11 +625,8 @@ AbilityLibrary loadAbilityLibrary(const std::string& directory, std::vector<std:
         const JsonReader root(json, path, problems);
         const std::vector<JsonReader> abilities = root.list("abilities");
         if (abilities.size() != size_t(SKILL_SLOTS)) root.complain("eine Klasse braucht genau fuenf Faehigkeiten");
-        for (size_t k = 0; k < std::min(abilities.size(), size_t(SKILL_SLOTS)); ++k) library.abilities.push_back(readAbility(abilities[k], c, int(k), newcomers));
+        for (size_t k = 0; k < std::min(abilities.size(), size_t(SKILL_SLOTS)); ++k) library.abilities.push_back(readAbility(abilities[k], c, int(k), boosts, library.balance, newcomers));
     }
-    const std::string balancePath = directory + "/balance.json";
-    JsonVal balance;
-    if (parseFile(balancePath, library, balance, problems)) readBalance(JsonReader(balance, balancePath, problems), library.balance);
     refuseDuplicates(library, problems);
     return library;
 }
@@ -572,6 +647,15 @@ const EvolutionRank& AbilityDefinition::node(int index) const {
     if (index == CROWN_NODE) return crown;
     if (isRankNode(index)) return directions[size_t(directionOfNode(index))].ranks[size_t(rankOfNode(index) - 1)];
     return isBridgeNode(index) ? bridges[size_t(bridgeOfNode(index))] : web[size_t(index)];
+}
+
+StatBoosts AbilityDefinition::boosts(AbilityBuild build) const {
+    StatBoosts sum;
+    for (int n = 0; n < EVOLUTION_NODES; ++n) {
+        if (!build.has(n)) continue;
+        for (const StatBoost& boost : node(n).boosts) sum.add(boost);
+    }
+    return sum;
 }
 
 mm::Vec3 AbilityDefinition::nodeColour(int index) const {

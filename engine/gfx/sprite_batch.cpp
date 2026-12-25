@@ -196,6 +196,18 @@ void SpriteBatch::shape(float x, float y, float w, float h, const ShapeStyle& s,
     pixelSnap = snap;
 }
 
+void SpriteBatch::clip(float x, float y, float w, float h) {
+    flush();
+    const float left = std::floor(x), top = std::floor(y), right = std::ceil(x + w), bottom = std::ceil(y + h);
+    gl::Enable(gl::SCISSOR_TEST);
+    gl::Scissor(gl::GLint(left), gl::GLint(float(camera_->viewportHeight()) - bottom), gl::GLsizei(right - left), gl::GLsizei(bottom - top));
+}
+
+void SpriteBatch::unclip() {
+    flush();
+    gl::Disable(gl::SCISSOR_TEST);
+}
+
 void SpriteBatch::flush() {
     if (count_ == 0 || !texture_ || !camera_) {
         count_ = 0;

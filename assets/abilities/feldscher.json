@@ -232,7 +232,22 @@
         "slowTime heal allyRadius slowTime heal allyRadius slowTime heal wagnis2",
         "heal distance slowTime cooldown * allyRadius allyRadius heal grenze2",
         "allyRadius cooldown distance allyRadius cooldown distance allyRadius cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healingPower critChance healing critDamage armor attack healingPower critChance",
+        "healing armor healingPower healing armor healingPower healing armor healingPower",
+        "armor armor healing armor healing healing armor healingPower healing",
+        "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "healingPower speed healing recovery healingPower speed healingPower recovery healing",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery healingPower"
     },
     {
       "id": "aether_infusion",
@@ -403,7 +418,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "heal", "value": 12}, {"op": "add", "stat": "regenTime", "value": 2}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1, "arcs": 1, "embers": 1, "size": 0.25}
         },
         {
           "id": "aether_infusion.bridge.3",
@@ -462,7 +477,22 @@
         "regenTime heal cooldown regenTime heal cooldown regenTime heal wagnis2",
         "heal distance regenTime cooldown * cooldown range heal grenze2",
         "range cooldown distance range cooldown distance range cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healingPower critChance healing critDamage armor attack healingPower critChance",
+        "healing armor healingPower healing armor healingPower healing armor healingPower",
+        "armor armor healing armor healing healing armor healingPower healing",
+        "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "healingPower speed healing recovery healingPower speed healingPower recovery healing",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery healingPower"
     },
     {
       "id": "restoration_beacon",
@@ -695,7 +725,22 @@
         "heal zone_heal allyRadius heal zone_heal allyRadius heal zone_heal wagnis2",
         "zone_heal distance heal cooldown * allyRadius range zone_heal grenze2",
         "range cooldown distance range cooldown distance range cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healingPower critChance healing critDamage armor attack healingPower critChance",
+        "healing armor healingPower healing armor healingPower healing armor healingPower",
+        "armor armor healing armor healing healing armor healingPower healing",
+        "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "healingPower speed healing recovery healingPower speed healingPower recovery healing",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery healingPower"
     },
     {
       "id": "emergency_ward",
@@ -888,7 +933,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "shield", "value": 15}, {"op": "add", "stat": "damage", "value": 4}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1, "arcs": 1, "size": 0.15}
         },
         {
           "id": "emergency_ward.bridge.3",
@@ -950,7 +995,22 @@
         "zone_life shield allyRadius zone_life shield allyRadius zone_life shield wagnis2",
         "shield distance zone_life cooldown * allyRadius evadeTo shield grenze2",
         "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healingPower critChance healing critDamage armor attack healingPower critChance",
+        "healing armor healingPower healing armor healingPower healing armor healingPower",
+        "armor armor healing armor healing healing armor healingPower healing",
+        "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "healingPower speed healing recovery healingPower speed healingPower recovery healing",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery healingPower"
     },
     {
       "id": "lifeline_protocol",
@@ -1124,7 +1184,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "heal", "value": 6}, {"op": "add", "stat": "guardTime", "value": 1.5}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1, "arcs": 1, "size": 0.25}
         },
         {
           "id": "lifeline_protocol.bridge.3",
@@ -1185,7 +1245,22 @@
         "zone_heal heal zone_life zone_heal heal zone_life zone_heal heal wagnis2",
         "heal distance zone_heal cooldown * zone_life allyRadius heal grenze2",
         "allyRadius cooldown distance allyRadius cooldown distance allyRadius cooldown kniff0"
-      ]
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healingPower critChance healing critDamage armor attack healingPower critChance",
+        "healing armor healingPower healing armor healingPower healing armor healingPower",
+        "armor armor healing armor healing healing armor healingPower healing",
+        "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "healingPower speed healing recovery healingPower speed healingPower recovery healing",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery healingPower"
     }
   ]
 }

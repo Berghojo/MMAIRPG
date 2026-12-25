@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "game/sim/ability.hpp"
+#include "game/sim/stat_boost.hpp"
 
 namespace game {
 
@@ -59,6 +60,7 @@ struct EvolutionRank {
     std::string text;      // tooltip with {placeholders} filled from the composed ability
     std::string previous; // id of the rank before it, empty for the first
     AbilityModifier modifier;
+    std::vector<StatBoost> boosts;
     bool bound = false;
 };
 
@@ -84,6 +86,7 @@ struct AbilityDefinition {
     bool opens(AbilityBuild owned, int index) const;
     bool reachable(AbilityBuild build) const;
     int requiredRank(int index) const;
+    StatBoosts boosts(AbilityBuild build) const;
     static bool adjacent(int node, int other);
     static bool isEntry(int node);
 };
@@ -94,6 +97,8 @@ struct EvolutionBalance {
     std::array<int, EVOLUTION_RANKS> rankCost{1, 2, 3};
     int resetCost = 0;       // Kronen per ability
     int bridgeCost = 3, crownCost = 5, minorCost = 1, notableCost = 2;
+    std::array<float, EVOLUTION_RANKS> rankBoost{1, 1, 1};
+    float bridgeBoost = 1, crownBoost = 1;
     float evolvedDamage = 1; // applied to everything triggers deal and heal
     float evolvedHealing = 1;
 };

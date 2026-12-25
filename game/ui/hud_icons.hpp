@@ -1,4 +1,5 @@
 #pragma once
+#include "game/sim/stat_boost.hpp"
 // HUD glyphs (role emblems, basic attack, dodge, death) built from 2D signed distance primitives into a one-row
 // RGBA atlas: white with a top-lit gradient, alpha = coverage, tinted per use. The skills themselves have bespoke
 // painted icons (game/content/skill_icons.*). GPU-free and deterministic so it can be tested.
@@ -22,5 +23,6 @@ struct HudIconAtlas {
 };
 
 HudIconAtlas bakeHudIcons(int cell = 96);
+HudIcon statIcon(HeroStat stat);
 
 }  // namespace game

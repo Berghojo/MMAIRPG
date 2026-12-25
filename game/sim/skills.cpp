@@ -150,6 +150,7 @@ void retrain(Actor& a, ClassId cls, int look) {
     a.hitThisSwing.clear();
     a.heat = 0, a.shotFired = false, a.aimTarget = 0;
     a.evolution = {};
+    a.boosts = {};
     a.triggered = {};
     a.fx = {};
     a.energy = a.maxEnergy, a.energyDelay = 0;
@@ -190,8 +191,13 @@ bool WorldSim::swapPlayerClass(ClassId cls, Sex sex) {
 
 float WorldSim::outgoing(const Actor& a) const {
     if (a.faction != Faction::Player) return a.damageMul;
-    return classDef(a.cls).damage * a.damageMul * a.fx.damageFactor();
+    return classDef(a.cls).damage * a.damageMul * a.boosts.factor(HeroStat::Attack) * a.fx.damageFactor();
 }
+
+float armorOf(const Actor& a) { return classDef(a.cls).armor + a.boosts.at(HeroStat::Armor); }
+float critChanceOf(const Actor& a) { return classDef(a.cls).critChance + a.boosts.share(HeroStat::CritChance); }
+float critDamageOf(const Actor& a) { return classDef(a.cls).critDamage + a.boosts.share(HeroStat::CritDamage); }
+float healingPowerOf(const Actor& a) { return classDef(a.cls).healingPower + a.boosts.share(HeroStat::HealingPower); }
 
 const SkillDef& skillOf(const Actor& a, int slot) { return abilityDef(classDef(a.cls).skills[size_t(slot)].id, a.evolution[size_t(slot)]); }
 
@@ -237,6 +243,7 @@ void abandonSkill(Actor& a) {
 }
 
 namespace {
+constexpr float DUSTY_KNOCKBACK = 0.5f;
 constexpr float AIM_ASSIST_BASE = 1.0f;          // metres of miss forgiven right in front of the caster
 constexpr float AIM_ASSIST_PER_METRE = 0.10f;    // and per metre of distance (a cone that widens with range)
 constexpr float AIM_ASSIST_MAX_ANGLE = 0.45f;    // radians: nothing further off the crosshair is ever picked
@@ -346,17 +353,22 @@ void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Ve
     float dmg = amount;
     const bool executed = sk.execute > 0 && o.maxHp > 0 && o.hp / o.maxHp < sk.threshold;
     if (executed) dmg *= 1.0f + sk.execute;
+    if (executed) flourish(BodyFlourish::Finisher, a, o);
     const float hp0 = o.hp;
     damage(a, o, dmg, sk.threat);
     const float hitHold = std::clamp(0.035f + dmg * 0.0007f + (sk.stun > 0 ? 0.025f : 0.0f) + (executed ? 0.03f : 0.0f), 0.035f, 0.09f);
     o.hitStop = std::max(o.hitStop, hitHold);
-    if (const float dealt = hp0 - o.hp; dealt > 0 && sk.leech > 0) heal(a, a, dealt * sk.leech);
+    if (const float dealt = hp0 - o.hp; dealt > 0 && sk.leech > 0) {
+        heal(a, a, dealt * sk.leech);
+        flourish(BodyFlourish::LifeSteal, a, o);
+    }
     raise(a, TriggerEvent::Hit, moment);
     if (!o.alive()) return raise(a, TriggerEvent::Kill, moment);
     if (sk.dot > 0 && sk.dotTime > 0) {
         o.fx.bleedTime = sk.dotTime;
         o.fx.bleed = sk.dot * outgoing(a);
         o.fx.bleedBy = a.id;
+        o.fx.bleedFrom = sk.look;
         o.fx.bleedTick = 1.0f;
     }
     tauntOnto(a, o, sk.taunt);
@@ -374,6 +386,7 @@ void WorldSim::skillReachAlly(Actor& a, Actor& o, const SkillDef& sk, float scal
         o.anim.actionTime = 0;
         abandonSkill(o);
         events_.push_back({CombatEvent::Heal, a.id, o.id, o.hp, o.anim.pos + Vec3{0, 1.8f, 0}});
+        flourish(BodyFlourish::Revival, a, o);
         const float th = o.hp * 0.5f * classDef(a.cls).threat;
         for (Actor& e : actors_)
             if (e.faction == Faction::Hostile && e.alive() && !e.threat.empty() && e.instance == a.instance) e.threat.add(a.id, th);
@@ -388,6 +401,12 @@ void WorldSim::skillReachAlly(Actor& a, Actor& o, const SkillDef& sk, float scal
         o.fx.regenTick = 1.0f;
         o.fx.regenBy = a.id;
     }
+}
+
+void WorldSim::flourish(BodyFlourish kind, const Actor& by, const Actor& at) {
+    CombatEvent e{CombatEvent::Flourish, by.id, at.id, 0, at.anim.pos, -1, AttackStyle::Sword, uint8_t(kind)};
+    e.from = by.anim.pos;
+    events_.push_back(e);
 }
 
 bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float slowTime, float knockback, Vec2 push) {
@@ -412,12 +431,15 @@ bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float sl
         o.fx.slow = std::max(o.fx.slowTime > 0 ? o.fx.slow : 0.0f, std::clamp(slow, 0.0f, 0.9f));
         o.fx.slowTime = std::max(o.fx.slowTime, slowTime);
     }
-    if (knockback > 0 && o.kind != EnemyKind::Brute && o.casting <= 0) shove(o, push, knockback, 0.2f);
+    if (knockback > 0 && o.kind != EnemyKind::Brute && o.casting <= 0) {
+        shove(o, push, knockback, 0.2f);
+        if (const Actor* by = find(byId); by && knockback >= DUSTY_KNOCKBACK) flourish(BodyFlourish::Knocked, *by, o);
+    }
     return interrupted;
 }
 
 void WorldSim::tickSkills(Actor& a, float dt) {
-    const float recovery = dt * a.fx.recoveryFactor();
+    const float recovery = dt * a.boosts.factor(HeroStat::Recovery) * a.fx.recoveryFactor();
     a.fx.stallTime = std::max(0.0f, a.fx.stallTime - dt);
     for (float& c : a.cooldown) c = std::max(0.0f, c - recovery);
     SkillEffects& f = a.fx;

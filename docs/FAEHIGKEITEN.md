@@ -7,6 +7,22 @@ und den gewaehlten Knoten zusammengesetzt.
 - Je Richtung vier Speichen. Auf der ersten liegen Rang I, II und III (Ring 1, 4, 7).
 - Auf der dritten Speiche jeder Richtung liegt auf Ring 4 eine **Bruecke** zur naechsten Richtung.
 - Alle uebrigen Knoten sind kleine Verbesserungen (`facets`); die aeussersten sind staerker.
+- Jeder Knoten, ob klein oder gross, gibt dem ganzen Helden ausserdem dauerhaft einen **Heldenwert** (`stats`).
+
+## Heldenwerte
+
+Alle Netze teilen sich dieselben acht Werte, dieselben, die links in der Leiste stehen (`boosts` in `balance.json`):
+
+| Richtung | Werte je Knoten (aussen) |
+|---|---|
+| erste (Bewegung) | Tempo 0,2 % (0,6), Abklingen 0,3 % (0,9) |
+| zweite (Angriff) | Angriff 0,5 % (1,5), Krit-Chance 0,3 % (0,9), Krit-Schaden 1 % (3) |
+| dritte (Halt) | Ruestung 1 (3), Heilung/s 0,05 (0,15), Heilkraft 0,5 % (1,5; nur Bollwerk und Feldscher) |
+
+Raenge, Bruecken und Krone geben ein Vielfaches davon (`rankBoost`, `bridgeBoost`, `crownBoost`): Rang I dreifach, II fuenffach,
+III achtfach, eine Bruecke fuenffach, die Krone sechsfach und gleich drei Werte (`crownStats`). Die Speichen der Bruecken mischen
+beide Nachbarn. Raenge, Bruecken und Krone aendern weiter die Faehigkeit selbst; ihre Zahlen und Bilder folgen den vier
+Animationskatalogen.
 
 ## Wege
 
@@ -51,16 +67,17 @@ Farbige Punkte am Symbol zeigen eingebaute Raenge. Jede Klasse hat ihr eigenes P
 
 | Datei | Inhalt |
 |---|---|
-| `assets/abilities/<klasse>.json` | Grundfaehigkeit (Bewegung, Zeiten, Marken, Werte), ihre Richtungen, `bridges` (Richtung 1-2, 2-3, 3-1), `crown`, `facets` und `web` |
+| `assets/abilities/<klasse>.json` | Grundfaehigkeit (Bewegung, Zeiten, Marken, Werte), ihre Richtungen, `bridges` (Richtung 1-2, 2-3, 3-1), `crown`, `facets`, `web` und `stats` |
 | `assets/abilities/balance.json` | Startpunkte, Punkte je Stufe, Kosten je Rang, je Bruecke, je Verbesserung und fuer die Krone, Preis des Zuruecksetzens, Faktoren fuer Schaden und Heilung |
 
 Ein Rang nennt `id`, `requires` (Rang davor), `name`, `text` mit Platzhaltern (`{stage.distance}`), `category`, `phase`
 (`cast`, `travel`, `effect`, `aftermath`), `priority`, `compatibility` (`overlap`: `stack`, `sequence`, `replace`;
 `needs`: was die Faehigkeit haben muss), `operations`, dazu `animation` und `visual`.
 
-`facets` sind kleine benannte Verbesserungen (`id`, `name`, `text`, `add`: Werte je `stat`). `web` hat zwoelf Zeilen
-(Speichen) zu je neun Eintraegen von innen nach aussen: die id einer Verbesserung oder `*` fuer Rang und Bruecke. Jeder
-Knoten muss auch im vollen Netz noch etwas aendern (Test).
+`facets` sind kleine benannte Verbesserungen (`id`, `name`, `text`, `add`: Werte je `stat`), `boosts` in `balance.json` nennt je
+Heldenwert `id`, `small` und `large`. `web` (Verbesserung) und `stats` (Heldenwert) haben je zwoelf Zeilen
+(Speichen) zu je neun Eintraegen von innen nach aussen: die id, in `web` steht `*` fuer Rang und Bruecke. Jeder
+Knoten muss die Faehigkeit auch im vollen Netz noch aendern (Test).
 
 | Operation | Wirkung |
 |---|---|
@@ -95,7 +112,7 @@ Aeltere Spielstaende mit `ranks` je Richtung werden weiter gelesen.
 - `mm_abilities` (Ziel im Build): `mm_abilities aether_pulse 2/1/3+12K --probe` (oder `voll`) zeigt Reihenfolge, Zeitplan, Weg und Ausloeser
   (`+12K` = Bruecken 1 und 2 und die Krone), `--alle` eine Tabelle der Rangkombinationen ohne und mit allen Bruecken, `--pruefen` prueft die Dateien.
 - `mmairpg --faehigkeiten-debug`: Wege, Trefferflaechen, Zonen und Geschosse im Spiel.
-- `mmairpg --ui entwicklung,1 --entwicklung 2/1/3+1`: Werkstatt mit geplanter Kombination;
+- `mmairpg --ui entwicklung,1[,<x>,<y>[,<zoom>]] --entwicklung 2/1/3+1`: Werkstatt mit geplanter Kombination, das Netz um x und y verschoben und vergroessert (1 bis 2,5);
   `--studio --bildfolge --entwicklung 2/1/3` zeigt die Phasen.
 - `mm_tests Entwicklung`: jede erreichbare Kombination setzt sich gueltig zusammen; eine Auswahl wird gespielt (Wirkung
   jedes Knotens, Zeitplan, Kollision, Grenzen, Bilder). Dazu Wege, Punkte,
