@@ -249,6 +249,15 @@ constexpr float FLIGHT_SECOND_LEG_LAG = 0.35f;
 bool flightPose(const CharacterState& s) {
     return s.boosting && s.airborne && s.action != Action::Dodge && s.action != Action::Death;
 }
+bool divePose(const CharacterState& s) { return s.diving && s.airborne && s.action != Action::Death; }
+constexpr float DIVE_BLEND_OMEGA = 7.0f;
+constexpr float DIVE_PITCH = 1.3f, DIVE_TRACK_PITCH = 0.3f;  // belly to the ground; steering forward tips the head down
+constexpr float DIVE_BANK_GAIN = 0.05f, DIVE_BANK_MAX = 0.6f;
+constexpr float DIVE_HEAD_UP = 0.8f;
+constexpr float DIVE_HIP = -0.3f, DIVE_KNEE = 0.85f, DIVE_FLUTTER = 0.07f, DIVE_FLUTTER_RATE = 3.0f;  // whole number: flightClock wraps at a full turn
+constexpr float BRAKE_PITCH = -0.42f, BRAKE_HIP = 0.6f, BRAKE_KNEE = 0.35f;
+/** How hard the jet works against the fall: legs swing forward, the chest leans back. */
+float brakeK(const CharacterState& s) { return smooth(3.0f, 18.0f, -s.vertVel); }
 float flightSpeedK(const CharacterState& s) { return smooth(FLIGHT_PITCH_SPEED_FROM, FLIGHT_PITCH_SPEED_TO, length(s.velocity)); }
 /** Directional dash: weights of the four dash animations (diagonals blend two; rig space, +X = left). */
 struct Dash {
@@ -737,7 +746,7 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     if (flightW > 0.001f) {
         const float speedK = flightSpeedK(s);
         const float bank = s.dyn.init ? s.dyn.lean.x * FLIGHT_ARM_BANK : 0.0f;
-        const float armFwd = lerpf(0.35f, -0.25f, speedK);
+        const float armFwd = lerpf(lerpf(0.35f, -0.25f, speedK), 0.55f, brakeK(s));
         if (!gripsWithBothHands(wp, s.offhand) || drawn < 0.5f) {
             u[L_FWD] = lerpf(u[L_FWD], armFwd, flightW);
             u[L_OUT] = lerpf(u[L_OUT], 1.05f + bank, flightW);
@@ -750,6 +759,19 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
             u[R_ELBOW] = lerpf(u[R_ELBOW], 0.25f, free);
         }
         u[SPINE_PITCH] -= 0.12f * flightW;
+    }
+    const float diveW = s.dyn.init ? s.dyn.diveW : 0.0f;
+    if (diveW > 0.001f) {  // arms spread against the wind, swept back when tracking forward
+        const float track = flightSpeedK(s), flutter = DIVE_FLUTTER * std::sin(s.dyn.flightClock * DIVE_FLUTTER_RATE);
+        const float out = lerpf(1.45f, 0.75f, track), back = lerpf(0.1f, -0.45f, track), elbow = lerpf(0.75f, 0.2f, track);
+        u[L_FWD] = lerpf(u[L_FWD], back + flutter, diveW);
+        u[L_OUT] = lerpf(u[L_OUT], out - flutter, diveW);
+        u[L_ELBOW] = lerpf(u[L_ELBOW], elbow, diveW);
+        const float free = diveW * (1 - drawn);
+        u[R_FWD] = lerpf(u[R_FWD], back - flutter, free);
+        u[R_OUT] = lerpf(u[R_OUT], -out - flutter, free);
+        u[R_ELBOW] = lerpf(u[R_ELBOW], elbow, free);
+        u[SPINE_PITCH] = lerpf(u[SPINE_PITCH], -0.25f, diveW);
     }
     return u;
 }
@@ -1131,7 +1153,7 @@ float holsterReach(float weaponDrawn) { return smooth(0.0f, DRAW_REACH_RISE, wea
 ClipRegions clipRegionTargets(const CharacterState& s) {
     ClipRegions r;
     if (!clipsActive()) return r;
-    if (s.action == Action::Dodge || s.action == Action::Death || s.action == Action::Skill || s.stunned || flightPose(s) || dualCleaverSwing(s)) return r;
+    if (s.action == Action::Dodge || s.action == Action::Death || s.action == Action::Skill || s.stunned || flightPose(s) || divePose(s) || dualCleaverSwing(s)) return r;
     r.torso = 1.0f - holsterReach(s.weaponDrawn);
     const ActionClip a = actionClipOf(humanoidClips(), s);
     const bool posed = a.valid() && !a.additive;
@@ -1345,7 +1367,7 @@ void layerAir(const HumanoidClips& c, const CharacterState& s, float airW, ClipS
     if (!c.jumpAir || airW <= 0) return;
     sampleClip(*c.jumpAir, s.dyn.init ? s.dyn.airClock : 0.0f, sc.air);
     const float flightW = s.dyn.init ? s.dyn.flightW : 0.0f;
-    layer.airLegW = 1.0f - flightW;
+    layer.airLegW = (1.0f - flightW) * (1.0f - (s.dyn.init ? s.dyn.diveW : 0.0f));
     layer.air = &sc.air;
     blendInto(sc.body, sc.air, airW);
 }
@@ -1385,7 +1407,7 @@ void applyHitClip(const CharacterState& s, Pose& p) {
     }
 }
 
-float regionOmega(const CharacterState& s, float armOmega) { return (s.action == Action::Dodge || flightPose(s)) ? CLIP_DODGE_OMEGA : armOmega; }
+float regionOmega(const CharacterState& s, float armOmega) { return (s.action == Action::Dodge || flightPose(s) || divePose(s)) ? CLIP_DODGE_OMEGA : armOmega; }
 
 void beginTransition(AnimDynamics& d, const HumanoidClips& c, const AnimClip* clip) {
     if (!clip) return;
@@ -1594,8 +1616,12 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
     const bool flying = flightPose(s);
     if (flying) {
         lean.x = std::clamp(yawRate * speedNow * FLIGHT_BANK_GAIN, -FLIGHT_BANK_MAX, FLIGHT_BANK_MAX);
-        lean.y = FLIGHT_PITCH_MAX * flightSpeedK(s);
+        lean.y = lerpf(FLIGHT_PITCH_MAX * flightSpeedK(s), BRAKE_PITCH, brakeK(s));
     }
+    const bool diving = divePose(s);
+    if (diving) lean.x = std::clamp(yawRate * speedNow * DIVE_BANK_GAIN, -DIVE_BANK_MAX, DIVE_BANK_MAX);
+    spring(d.diveW, d.diveWVel, diving ? 1.0f : 0.0f, DIVE_BLEND_OMEGA, 1.0f, dt);
+    d.diveW = std::clamp(d.diveW, 0.0f, 1.0f);
     spring(d.lean.x, d.leanVel.x, lean.x, flying ? FLIGHT_LEAN_OMEGA : LEAN_OMEGA, flying ? FLIGHT_LEAN_ZETA : 0.8f, dt);
     spring(d.lean.y, d.leanVel.y, lean.y, flying ? FLIGHT_LEAN_OMEGA : LEAN_OMEGA, flying ? FLIGHT_LEAN_ZETA : 0.5f, dt);
     spring(d.flightW, d.flightWVel, flying ? 1.0f : 0.0f, FLIGHT_BLEND_OMEGA, 1.0f, dt);
@@ -1999,6 +2025,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         rootRoll = -side * 0.3f * f;
         pelvisYaw -= side * 0.5f * f;
     }
+    const float diveW = d.init && s.action != Action::Death ? d.diveW : 0.0f;
+    rootPitch += diveW * (DIVE_PITCH + DIVE_TRACK_PITCH * flightSpeedK(s));
     const Quat leanQ = ry(pelvisTwist) * rx(leanY * 0.25f) * rz(-leanX * 0.5f);
     const Quat pelvisQ = withClip(ry(pelvisYaw) * rx(rootPitch) * rz(rootRoll), clip.active ? leanQ * clip.body->rotation[size_t(r.pelvis)] : Quat{}, clip.torsoW);
     const Quat standQ = s.action == Action::Death ? ry(pelvisYaw) : pelvisQ;  // reach test without the fall
@@ -2041,7 +2069,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     }
     const float scopeW = rifleScope(s, rifleAim(s)) * (1.0f - deathW) * (1.0f - dashLegW);
     const float idleHead = (1.0f - 0.8f * lookW) * (1.0f - scopeW);
-    const float skillHead = skill.weight * skill.headPitch;
+    const float skillHead = skill.weight * skill.headPitch - DIVE_HEAD_UP * diveW;
     const float scopePitch = 0.15f * scopeW;
     const float scopeRoll = 0.25f * scopeW;
     const float headLookYaw = lookYaw * (1.0f - 0.85f * scopeW);
@@ -2158,9 +2186,11 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         const float lag = side == 0 ? 0.0f : FLIGHT_SECOND_LEG_LAG * (1.0f - hoverK);
         const float hipFlight = lerpf(FLIGHT_TRAIL_HIP, FLIGHT_HOVER_HIP, hoverK) + FLIGHT_PADDLE_HIP * paddle;
         const float kneeFlight = lerpf(FLIGHT_TRAIL_KNEE, FLIGHT_HOVER_KNEE, hoverK) + FLIGHT_PADDLE_KNEE * (1.0f + paddle) + lag;
-        const float hipAir = lerpf(hipJump, hipFlight, flightW);
-        const float kneeAir = lerpf(kneeJump, kneeFlight, flightW);
-        const float footAir = lerpf(hipJump - kneeJump, lerpf(0.35f, 0.12f, hoverK), flightW);
+        const float braking = brakeK(s);
+        const float flutter = DIVE_FLUTTER * std::sin(d.flightClock * DIVE_FLUTTER_RATE + float(side) * 2.0f);
+        const float hipAir = lerpf(lerpf(hipJump, hipFlight + BRAKE_HIP * braking, flightW), DIVE_HIP + flutter, diveW);
+        const float kneeAir = lerpf(lerpf(kneeJump, kneeFlight + BRAKE_KNEE * braking, flightW), DIVE_KNEE - (side == 0 ? 0.0f : 0.15f) + flutter, diveW);
+        const float footAir = lerpf(lerpf(hipJump - kneeJump, lerpf(0.35f, 0.12f, hoverK), flightW), 0.5f, diveW);
         Quat airThigh = fwd(hipAir);
         Quat airShin = rx(kneeAir);
         Quat airFoot = rx(footAir);

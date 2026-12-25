@@ -107,6 +107,7 @@ uint32_t rankColour(ContributionRank rank) {
 bool Game::colossusHudShown() const {
     const DistrictDef* def = sim_->district();
     if (!def || !sim_->colossusFights()) return false;
+    if (districts_->status(map_.id).encounter.forsaken()) return true;
     const Vec3 hero = sim_->player().anim.pos;
     return length(Vec2{hero.x, hero.z} - sim_->colossus().at) < def->colossus.arena + COLOSSUS_HUD_METRES;
 }
@@ -192,10 +193,12 @@ void Game::drawColossusHud(const hud::Kit& K, int w, int h) {
     K.text(fmt("%s %.0f %%", c.meter.c_str(), double(100 * e.pressure)), cx - meterWidth / 2 - 8 * u, meterY + 3.5f * u, K.label(12, hud::TEXT).at(Align::Right, VAlign::Middle));
     K.text(clockText(s.remaining()), cx + meterWidth / 2 + 8 * u, meterY + 3.5f * u, K.label(12, hud::DIM).at(Align::Left, VAlign::Middle));
     drawRoute(K, *def, cx, 100 * u);
-    if (fight.channel > 0) {
+    if (fight.channel > 0 && !e.forsaken()) {
         const float castY = meterY + 74 * u;
         K.bar(cx - meterWidth / 2, castY, meterWidth, 11 * u, 1.0f - fight.channel / std::max(0.1f, c.ritual.seconds), hud::BarStyle{hud::HOSTILE});
         K.text(c.ritual.name + ": UNTERBRECHEN!", cx, castY + 22 * u, K.label(14, hud::HOSTILE).at(Align::Center, VAlign::Middle));
+    } else if (e.forsaken()) {
+        K.text(fmt("ZURUECK IN DEN KAMPF!  %.0f s", double(std::ceil(std::max(0.0f, DESERTION_SECONDS - e.deserted)))), cx, meterY + 80 * u, K.label(14, hud::HOSTILE).at(Align::Center, VAlign::Middle));
     } else if (fight.moveTime > 0) {
         K.text(fight.moveName, cx, meterY + 80 * u, K.label(14, hud::withAlpha(hud::GOLD, std::min(1.0f, fight.moveTime))).at(Align::Center, VAlign::Middle));
     }

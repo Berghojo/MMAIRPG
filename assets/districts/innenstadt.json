@@ -1,6 +1,14 @@
 {
   "map": "innenstadt",
   "heart": [-42, 80],
+  "airDrops": [
+    {"id": "dom", "name": "Domhoehe", "at": [-60.0, -56.0]},
+    {"id": "markt", "name": "Marktplatz", "at": [-22.0, 92.0]},
+    {"id": "ostring", "name": "Ostring", "at": [104.0, 102.0]},
+    {"id": "triumph", "name": "Triumphstrasse", "at": [-2.0, 260.0]},
+    {"id": "kolonnaden", "name": "Kolonnadenviertel", "at": [-132.0, 260.0]},
+    {"id": "senat", "name": "Senatsplatz", "at": [46.0, 474.0]}
+  ],
   "phases": {
     "normal": {
       "title": "Marktbetrieb",

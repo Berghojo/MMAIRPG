@@ -31,7 +31,9 @@ constexpr float ANNOUNCE_RANGE = 400.0f;
 constexpr float SITE_CLEARANCE = 60.0f, SITE_NOT_ON_TOP = 25.0f, SITE_REST = 240.0f;
 constexpr float PRESENCE_RANGE = 35.0f, PRESENCE_FOR_REWARD = 8.0f;
 constexpr float SCALING_RANGE = 60.0f;
-constexpr float SPAWN_JITTER = 2.0f;
+constexpr float SPAWN_JITTER = 2.0f, HORDE_SPREAD = 6.0f;
+constexpr float BATTLE_TIME = 1.35f;
+constexpr int ARRIVALS_PER_STEP = 1;
 constexpr float ESCORT_SPEED = 1.6f, ESCORT_REACH = 9.0f, ESCORT_BLOCK_RANGE = 10.0f;
 constexpr float VALVE_REACH = 3.0f;
 constexpr float PICK_UP_REACH = 1.6f, FLEE_RANGE = 6.0f, FLEE_LEASH = 18.0f;
@@ -52,6 +54,9 @@ constexpr float OVERRUN_RANGE = 45.0f;
 constexpr float SHAKING_SPEED = 6.5f, SHAKE_DAMAGE = 25.0f;
 
 Vec2 flatOf(Vec3 p) { return {p.x, p.z}; }
+
+/** A chased thief stays alone and a load that must not be shaken is no battlefield. */
+bool fieldsHorde(const EventStage& stage) { return stage.goal != EventGoal::Chase && !stage.gentle; }
 
 float pathLength(const std::vector<Vec2>& path) {
     float total = 0;
@@ -319,34 +324,69 @@ void WorldSim::enterStage(WorldEvent& e, int stage) {
     e.items.clear();
     for (size_t i = 0; i < site.objectives.size(); ++i) e.items.push_back(eventObjective(e, i));
     e.actors.clear();
+    e.reserves.clear();
+}
+
+void WorldSim::sendRaider(WorldEvent& e, const RaidReserve& raider) {
+    const EventStage& stage = eventDefs_->events[size_t(e.def)].stages[size_t(e.stage)];
+    const EventSite& site = eventSite(e);
+    const Vec2 focus = eventFocus(e), entry = site.entries[size_t(nextId_) % site.entries.size()];
+    const double spread = double(raider.mass < 1 ? HORDE_SPREAD : SPAWN_JITTER);
+    const Vec2 jitter{float(rng_.range(-spread, spread)), float(rng_.range(-spread, spread))};
+    const int id = spawnEnemy(raider.enemy, findSpawn(focus.x + entry.x + jitter.x, focus.y + entry.y + jitter.y));
+    Actor* fresh = find(id);
+    if (!fresh) return;
+    fresh->enemy.mass = raider.mass;
+    fresh->hp = fresh->maxHp *= fresh->enemy.health();
+    restoreEnemy(*fresh);
+    fresh->enemy.event = e.id;
+    fresh->enemy.objective = raidGoal(e, id);
+    fresh->enemy.fleeing = stage.goal == EventGoal::Chase;
+    if (!stage.alias.empty()) fresh->name = stage.alias;
+    emerge(*fresh);
+    e.actors.push_back(id);
 }
 
 void WorldSim::spawnWave(WorldEvent& e, const EventWave& wave) {
-    const EventSite& site = eventSite(e);
-    const Vec2 focus = eventFocus(e);
-    const int extraMembers = std::max(0, partyMembersNear(focus, SCALING_RANGE) - 1);
-    int spawned = 0;
+    const EventStage& stage = eventDefs_->events[size_t(e.def)].stages[size_t(e.stage)];
+    const int extraMembers = std::max(0, partyMembersNear(eventFocus(e), SCALING_RANGE) - 1);
+    std::vector<int> common;
     for (const WaveMember& member : wave.members) {
-        const int count = member.count + int(member.perExtraMember * float(extraMembers));
-        for (int i = 0; i < count; ++i, ++spawned) {
-            const Vec2 entry = site.entries[size_t(e.wavesSpawned + spawned) % site.entries.size()];
-            const Vec2 jitter{float(rng_.range(double(-SPAWN_JITTER), double(SPAWN_JITTER))),
-                              float(rng_.range(double(-SPAWN_JITTER), double(SPAWN_JITTER)))};
-            const int id = spawnEnemy(member.enemy, findSpawn(focus.x + entry.x + jitter.x, focus.y + entry.y + jitter.y));
-            Actor* fresh = find(id);
-            if (!fresh) continue;
-            fresh->enemy.event = e.id;
-            fresh->enemy.objective = raidGoal(e, id);
-            const EventStage& stage = eventDefs_->events[size_t(e.def)].stages[size_t(e.stage)];
-            fresh->enemy.fleeing = stage.goal == EventGoal::Chase;
-            if (!stage.alias.empty()) fresh->name = stage.alias;
-            emerge(*fresh);
-            e.actors.push_back(id);
+        const EnemyDef* def = enemies_ ? enemies_->enemy(member.enemy) : nullptr;
+        const bool joinsHorde = def && !def->towering() && fieldsHorde(stage);
+        for (int i = member.count + int(member.perExtraMember * float(extraMembers)); i > 0; --i) {
+            if (joinsHorde) common.push_back(member.enemy);
+            else sendRaider(e, {member.enemy, 1.0f});
         }
     }
+    if (common.empty()) return;
+    const int bodies = std::clamp(int(common.size()) * HORDE_PER_RAIDER, SMALLEST_HORDE, LARGEST_HORDE);
+    for (int i = 0; i < bodies; ++i) e.reserves.push_back({common[size_t(i) % common.size()], float(common.size()) / float(bodies)});
+}
+
+void WorldSim::pourIn(WorldEvent& e) {
+    if (e.reserves.empty()) return;
+    int here = 0, everywhere = 0;
+    for (const Actor& a : actors_) {
+        if (!a.enemy.event || !a.alive()) continue;
+        ++everywhere;
+        here += a.enemy.event == e.id ? 1 : 0;
+    }
+    const int room = std::min({MOST_RAIDERS_AT_ONCE - here, MOST_RAIDERS_ON_MAP - everywhere, ARRIVALS_PER_STEP, int(e.reserves.size())});
+    for (int i = 0; i < room; ++i) sendRaider(e, e.reserves[size_t(i)]);
+    if (room > 0) e.reserves.erase(e.reserves.begin(), e.reserves.begin() + room);
+}
+
+void WorldSim::collapse(Actor& a) {
+    cancelEnemyAbility(a);
+    a.hp = 0;
+    a.deadTime = 0;
+    a.fx = {};
+    startAction(a, Action::Death);
 }
 
 void WorldSim::trackWaves(WorldEvent& e) {
+    if (!e.reserves.empty()) return;
     const bool anyAlive = std::any_of(e.actors.begin(), e.actors.end(), [&](int id) {
         const Actor* a = find(id);
         return a && a->alive();
@@ -541,7 +581,8 @@ float WorldSim::stageAmount(const WorldEvent& e) const {
 
 float WorldSim::stageTimeLimit(const WorldEvent& e) const {
     const EventDef& def = eventDefs_->events[size_t(e.def)];
-    return EventScale{e.players}.time(def, def.stages[size_t(e.stage)].time);
+    const EventStage& stage = def.stages[size_t(e.stage)];
+    return EventScale{e.players}.time(def, stage.time) * (!stage.waves.empty() && fieldsHorde(stage) ? BATTLE_TIME : 1.0f);
 }
 
 float WorldSim::stageShare(const WorldEvent& e) const {
@@ -608,8 +649,12 @@ void WorldSim::advanceEvent(WorldEvent& e, EventOutcome outcome) {
     for (const int id : e.actors) {
         Actor* a = find(id);
         if (!a || !a->alive()) continue;
-        if (success) a->enemy.event = 0;
-        else removeActor(id);
+        if (!success) {
+            removeActor(id);
+            continue;
+        }
+        a->enemy.event = 0;
+        if (a->enemy.horde()) collapse(*a);
     }
     if (next >= 0) {
         enterStage(e, next);
@@ -685,10 +730,29 @@ void WorldSim::overrun(WorldEvent& e) {
     advanceEvent(e, stageShare(e) >= eventDefs_->events[size_t(e.def)].partialFrom ? EventOutcome::Timeout : EventOutcome::Failure);
 }
 
+/** Gives an unsolved event up. One from a past phase is only remembered as lost, its price belonged to that phase. */
+void WorldSim::forfeit(WorldEvent& e, bool pays) {
+    const EventDef& def = eventDefs_->events[size_t(e.def)];
+    restSite(e);
+    if (pays) settleEvent(e, EventOutcome::Timeout);
+    else if (district()) districts_->remember(map_->id, def.id, EventOutcome::Timeout);
+    notices_.push_back({RewardNotice::EventFailed, def.name, 0});
+    e.def = -1;
+}
+
+void WorldSim::forfeitBegunEvents() {
+    for (WorldEvent& e : worldEvents_)
+        if (e.def >= 0 && e.begun()) forfeit(e, true);
+}
+
 void WorldSim::leavePastPhase() {
     for (WorldEvent& e : worldEvents_) {
-        const bool fits = eventFits(eventDefs_->events[size_t(e.def)], eventPlace(e)) && !outOfZone(e);
-        if (!e.engaged && !fits) e.def = -1;
+        const EventDef& def = eventDefs_->events[size_t(e.def)];
+        if (e.engaged || (eventFits(def, eventPlace(e)) && !outOfZone(e))) continue;
+        const bool samePhase = !district() || (def.phases & phaseBit(districts_->status(map_->id).phase)) != 0;
+        const bool titanBeaten = district() && !samePhase && titanFell(districts_->status(map_->id).outcome);
+        if (e.begun() && !titanBeaten) forfeit(e, samePhase);
+        e.def = -1;
     }
     std::erase_if(worldEvents_, [](const WorldEvent& e) { return e.def < 0; });
 }
@@ -697,6 +761,7 @@ void WorldSim::disengage(WorldEvent& e) {
     e.engaged = false;
     for (const int id : e.actors) removeActor(id);
     e.actors.clear();
+    e.reserves.clear();
     e.wavesSpawned = e.wavesCleared;
 }
 
@@ -706,17 +771,15 @@ void WorldSim::updateEvent(WorldEvent& e, float dt) {
     else if (e.engaged && distance > EVENT_LEAVE_RANGE) disengage(e);
     if (!e.engaged) {
         e.patienceLeft -= dt;
-        if (e.patienceLeft > 0) return;
-        restSite(e);
-        settleEvent(e, EventOutcome::Timeout);
-        notices_.push_back({RewardNotice::EventFailed, eventDefs_->events[size_t(e.def)].name, 0});
-        e.def = -1;
+        if (e.begun()) e.stageTime += dt;
+        if (e.patienceLeft <= 0 || e.stageTime >= stageTimeLimit(e)) forfeit(e, true);
         return;
     }
     e.stageTime += dt;
     if (distance < PRESENCE_RANGE) e.presence += dt;
     trackWaves(e);
     spawnWaves(e);
+    pourIn(e);
     const EventGoal goal = eventDefs_->events[size_t(e.def)].stages[size_t(e.stage)].goal;
     if (goal == EventGoal::Escort) updateEscort(e, dt);
     else if (goal == EventGoal::Collect) updateCollect(e, dt);
@@ -744,9 +807,11 @@ void WorldSim::updateEvents(float dt) {
 void WorldSim::creditRaider(const Actor& raider) {
     if (!raider.enemy.event) return;
     for (WorldEvent& e : worldEvents_)
-        if (e.id == raider.enemy.event)
+        if (e.id == raider.enemy.event) {
+            e.presence = std::max(e.presence, PRESENCE_FOR_REWARD);
             for (const Actor& a : actors_)
-                if (partyMember(a) && raider.threat.of(a.id) > 1.0f) contribute(e, a.id, ContributionKind::Damage, KILL);
+                if (partyMember(a) && raider.threat.of(a.id) > 1.0f) contribute(e, a.id, ContributionKind::Damage, KILL * raider.enemy.mass);
+        }
 }
 
 int WorldSim::nearbyValve(Vec3 at) const {

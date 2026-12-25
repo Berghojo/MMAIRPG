@@ -89,7 +89,7 @@ Vec2 WorldSim::botCourse(Actor& a, Vec2 goal) {
 
 bool WorldSim::catchUp(Actor& a) {
     const Actor& leader = actors_[0];
-    if (a.id == leader.id || !leader.alive() || a.instance != leader.instance || dist2d(a, leader) < LOST_DISTANCE) return false;
+    if (a.id == leader.id || !leader.alive() || leader.anim.diving || a.instance != leader.instance || dist2d(a, leader) < LOST_DISTANCE) return false;
     const Vec2 behind = flat(leader.anim.pos) - Vec2{std::sin(leader.anim.yaw), std::cos(leader.anim.yaw)} * CATCH_UP_BEHIND;
     const Vec2 spot = walkable(leader, behind.x, behind.y) ? behind : flat(leader.anim.pos);
     a.anim.pos = {spot.x, leader.anim.pos.y, spot.y};
@@ -140,6 +140,7 @@ void WorldSim::leapLedge(Actor& a, Intent& in) const {
     if (c.ledge <= NO_LEDGE && !stuck) return;
     in.move = c.leap;
     in.jumpHeld = a.anim.pos.y < c.ledge + LEAP_CLEARANCE;
+    in.gentleThrust = true;
     in.attack = false;
     in.skill = -1;
     c.way.clear();

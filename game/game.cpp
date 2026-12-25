@@ -1708,6 +1708,10 @@ void Game::syncLampLights() {
 }
 
 void Game::townFight() { townFight_ = 1; }
+void Game::dropFromSky() {
+    Actor& p = sim_->player();
+    if (const AirDrop* drop = sim_->airDropFor({p.anim.pos.x, p.anim.pos.z})) sim_->airDrop(p, *drop);
+}
 // ---- /NPC
 
 void Game::spawnEffects() {
@@ -1970,6 +1974,10 @@ void Game::spawnEffects() {
                     sparks_.push_back({a.anim.pos + radial * 0.82f + Vec3{0, 1.12f * a.anim.scale, 0}, tangent * 1.5f, 0.10f, 0, 0.048f, col * 0.85f, true, 0.4f});
                 }
             }
+        }
+        if (a.anim.diving) {
+            const Vec3 past{float(fx_.range(-1.4, 1.4)), float(fx_.range(-2.5, -0.5)), float(fx_.range(-1.4, 1.4))};
+            sparks_.push_back({a.anim.pos + past, Vec3{0, 6.0f, 0}, 0.22f, 0, 0.035f, {0.86f, 0.90f, 0.95f}, false, 0.0f});
         }
         if (!a.steamBoosting) continue;
         const Vec3 back{-std::sin(a.anim.yaw), 0.0f, -std::cos(a.anim.yaw)};
@@ -2567,7 +2575,7 @@ void Game::updateCamera(float dt) {
     }
     const Actor& p = sim_->player();
     const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);
-    const bool flying = !portrait && p.steamBoosting;
+    const bool flying = !portrait && (p.steamBoosting || p.anim.diving);
     const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;
     const float civilFocus = camDist_ < 2.1f ? 1.45f : 0.95f;
     const float focusH = portrait ? (camDist_ < 1.2f ? 1.61f : (camDist_ < 2.1f ? 1.38f : 0.96f))
@@ -2575,6 +2583,8 @@ void Game::updateCamera(float dt) {
                          : (flying ? 1.72f : 1.55f);
     const Vec3 target = p.anim.pos + Vec3{0, focusH * tall, 0};
     const float k = portrait || showcase_ == SHOWCASE_CIVILIANS ? 1.0f : (1.0f - std::exp(-dt * (flying ? 22.0f : 12.0f)));
+    constexpr float CUT_BEYOND = 25.0f;
+    if (p.anim.diving && length(target - camFocus_) > CUT_BEYOND) camFocus_ = target, camColState_ = {};
     camFocus_ = camFocus_ + (target - camFocus_) * k;
     const float fightDist = colossusHudShown() ? std::max(camDist_, COLOSSUS_CAMERA_DISTANCE) : camDist_;
     const float targetDist = flying ? std::min(fightDist + 1.4f, camDistMax_) : fightDist;

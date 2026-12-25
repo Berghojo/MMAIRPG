@@ -521,6 +521,93 @@ TEST("Koloss: laeuft die Zeit ab, zieht er ab und der Bezirk bleibt beschaedigt"
     CHECK(!arena.sim->colossusFights());
 }
 
+namespace {
+
+void joinFight(Arena& arena) {
+    arena.startEncounter();
+    arena.fell(arena.sim->colossus().parts.front());
+    arena.holdGround(1.5f);
+    CHECK(arena.status().encounter.joined);
+}
+
+}  // namespace
+
+TEST("Koloss: laufen alle Helden davon, ist der Kampf nach kurzer Frist verloren") {
+    Arena arena;
+    joinFight(arena);
+    const Vec2 away = arena.node(arena.def().colossus.route.goal).field;
+    arena.stand(away);
+    arena.holdGround(game::DESERTION_SECONDS - 5.0f);
+    CHECK(arena.sim->colossusFights());
+    CHECK(arena.status().encounter.forsaken());
+    arena.stand(arena.sim->colossalField());
+    arena.holdGround(1.0f);
+    CHECK(!arena.status().encounter.forsaken());
+    arena.stand(away);
+    arena.holdGround(game::DESERTION_SECONDS - 5.0f);
+    CHECK(arena.sim->colossusFights());
+    arena.holdGround(7.0f);
+    CHECK(arena.status().outcome == EncounterOutcome::Lost);
+    CHECK(arena.status().phase == DistrictPhase::Aftermath);
+    CHECK(arena.noticed(game::RewardNotice::DistrictLost));
+}
+
+TEST("Koloss: wer sich zu ihm zurueckkaempft, verliert den Kampf nicht, blosses Umherstreifen rettet ihn nicht") {
+    Arena arena;
+    joinFight(arena);
+    const auto ring = [&](float distance) {
+        game::CharacterState& hero = arena.sim->player().anim;
+        const Vec2 at = arena.sim->colossus().at + Vec2{distance, 0};
+        hero.pos = {at.x, arena.sim->floorAt(at), at.y};
+        hero.velocity = {0, 0};
+    };
+    for (float distance = 260; distance > 90; distance -= 15) {
+        ring(distance);
+        arena.run(game::DESERTION_SECONDS * 0.4f);
+        CHECK(arena.sim->colossusFights());
+    }
+    for (int s = 0; s < int(game::DESERTION_SECONDS) + 12 && arena.sim->colossusFights(); ++s) {
+        ring(s % 2 ? 240.0f : 200.0f);
+        arena.run(1.0f);
+    }
+    CHECK(arena.status().outcome == EncounterOutcome::Lost);
+}
+
+TEST("Koloss: gefallene Helden halten den Kampf nicht auf") {
+    Arena arena;
+    joinFight(arena);
+    arena.sturdy = false;
+    for (int s = 0; s < int(game::DESERTION_SECONDS) + 3 && arena.sim->colossusFights(); ++s) {
+        arena.sim->player().hp = 0, arena.sim->player().deadTime = 0;
+        arena.run(1.0f);
+    }
+    CHECK(arena.status().outcome == EncounterOutcome::Lost);
+}
+
+TEST("Koloss: wer den Bezirk mitten im Kampf verlaesst, verliert ihn, auch ueber Speichern und Laden") {
+    Arena arena;
+    joinFight(arena);
+    arena.world.advance(game::DESERTION_SECONDS * 0.5f);
+    JsonVal stored;
+    CHECK(parseJson(arena.world.write(), stored));
+    game::DistrictWorld later(shippedDistricts(), 5);
+    std::vector<std::string> problems;
+    CHECK(later.read(stored, problems));
+    CHECK(later.status(HERE).phase == DistrictPhase::Encounter);
+    later.advance(game::DESERTION_SECONDS * 0.6f);
+    CHECK(later.status(HERE).outcome == EncounterOutcome::Lost);
+}
+
+TEST("Koloss: hat ihn noch niemand getroffen, zieht er ohne Helden weiter") {
+    Arena arena;
+    arena.startEncounter();
+    CHECK(!arena.status().encounter.joined);
+    arena.stand(arena.node(arena.def().colossus.route.goal).field);
+    arena.holdGround(game::DESERTION_SECONDS * 2.6f);
+    CHECK(arena.sim->colossusFights());
+    CHECK(arena.sim->colossusMarches());
+}
+
 TEST("Koloss: Vorarbeit in der Eskalation schwaecht ihn") {
     Arena plain, prepared;
     game::Consequence c;
@@ -995,7 +1082,8 @@ struct LostLeader {
         const float distance = length(field - Vec2{at.x, at.z});
         if (distance < closest - GAINED || distance < NEAR) closest = distance, since = now;
         else if (distance > closest + SWEPT_AWAY) closest = distance;
-        if (now - since < PATIENCE) return;
+        const bool warned = arena.status().encounter.deserted > PATIENCE;  // a player sees the countdown and turns back
+        if (now - since < PATIENCE && !warned) return;
         arena.stand(field);
         *this = {1e9f, now, rescued + 1};
     }
@@ -1086,6 +1174,143 @@ TEST("Koloss: eine volle Gruppe besiegt ihn in der Tiefe") { partyFellsColossus(
 TEST("Koloss: eine volle Gruppe besiegt ihn im Wissenschaftsbezirk") { partyFellsColossus(MapId::Wissenschaftsbezirk); }
 TEST("Koloss: eine volle Gruppe besiegt ihn im Aussenbezirk") { partyFellsColossus(MapId::Aussenbezirk); }
 TEST("Koloss: eine volle Gruppe besiegt ihn in Atoxic") { partyFellsColossus(MapId::Atoxic); }
+
+namespace {
+
+struct Descent {
+    float height = 0, seconds = 0, fastest = 0, touchdown = 0;
+};
+
+Descent fallToGround(Arena& arena, const game::PlayerInput& input = {}) {
+    Descent d;
+    const auto hero = [&]() -> const game::CharacterState& { return arena.sim->player().anim; };
+    d.height = hero().pos.y - arena.sim->floorAt({hero().pos.x, hero().pos.z});
+    while (hero().airborne && d.seconds < 40.0f) {
+        d.touchdown = -hero().vertVel;
+        d.fastest = std::max(d.fastest, d.touchdown);
+        arena.step(input);
+        d.seconds += TICK;
+    }
+    return d;
+}
+
+void everyDropLandsSoftly(MapId map) {
+    Arena arena(map);
+    CHECK(arena.def().airDrops.size() >= 5);
+    for (const game::AirDrop& drop : arena.def().airDrops) {
+        arena.sim->airDrop(arena.sim->player(), drop);
+        const Descent d = fallToGround(arena);
+        const Vec3 at = arena.sim->player().anim.pos;
+        const float off = length(Vec2{at.x, at.z} - drop.at), step = std::abs(at.y - arena.sim->floorAt(drop.at));
+        std::cout << "        " << game::mapInfo(map).key << "/" << drop.id << ": aus " << d.height << " m in " << d.seconds << " s, Aufsetzen mit " << d.touchdown << " m/s, " << off << " m daneben\n";
+        CHECK(!arena.sim->player().anim.airborne);
+        CHECK(!arena.sim->player().anim.diving);
+        CHECK(off < 6.0f);
+        CHECK(step < 1.5f);
+        CHECK(d.touchdown < 8.0f);
+        CHECK(d.seconds < 14.0f);
+    }
+}
+
+}  // namespace
+
+TEST("Luftabwurf: jeder Punkt fuehrt sanft auf festen Boden, Innenstadt") { everyDropLandsSoftly(MapId::Innenstadt); }
+TEST("Luftabwurf: jeder Punkt fuehrt sanft auf festen Boden, Industriebezirk") { everyDropLandsSoftly(MapId::Industriebezirk); }
+TEST("Luftabwurf: jeder Punkt fuehrt sanft auf festen Boden, Hafenviertel") { everyDropLandsSoftly(MapId::Hafenviertel); }
+TEST("Luftabwurf: jeder Punkt fuehrt sanft auf festen Boden, Die Tiefe") { everyDropLandsSoftly(MapId::DieTiefe); }
+TEST("Luftabwurf: jeder Punkt fuehrt sanft auf festen Boden, Wissenschaftsbezirk") { everyDropLandsSoftly(MapId::Wissenschaftsbezirk); }
+TEST("Luftabwurf: jeder Punkt fuehrt sanft auf festen Boden, Aussenbezirk") { everyDropLandsSoftly(MapId::Aussenbezirk); }
+TEST("Luftabwurf: jeder Punkt fuehrt sanft auf festen Boden, Atoxic") { everyDropLandsSoftly(MapId::Atoxic); }
+
+TEST("Luftabwurf: ein gefallener Held kommt mit vollem Leben an einem festen Punkt vom Himmel") {
+    Arena arena;
+    arena.sturdy = false;
+    const auto hero = [&]() -> game::Actor& { return arena.sim->player(); };  // spawning enemies moves the actors
+    const game::AirDrop* drop = arena.sim->airDropFor({hero().anim.pos.x, hero().anim.pos.z});
+    CHECK(drop != nullptr);
+    hero().hp = 0, hero().deadTime = 0;
+    arena.run(game::RESPAWN_SECONDS - 0.5f);
+    CHECK(!hero().alive());
+    arena.run(1.0f);
+    CHECK(hero().alive());
+    CHECK(hero().anim.diving);
+    CHECK_NEAR(hero().hp, hero().maxHp, 0.5f);
+    CHECK(length(Vec2{hero().anim.pos.x, hero().anim.pos.z} - drop->at) < 6.0f);
+    CHECK(hero().anim.pos.y > arena.sim->floorAt(drop->at) + 100.0f);
+}
+
+TEST("Luftabwurf: im Titanenkampf liegt der Punkt ausserhalb seiner Reichweite") {
+    Arena arena;
+    arena.startEncounter();
+    for (const game::BossRouteNode& node : arena.def().colossus.route.nodes) {
+        const game::AirDrop* drop = arena.sim->airDropFor(node.field);
+        CHECK(drop != nullptr);
+        CHECK(length(drop->at - arena.sim->colossus().at) >= game::AIR_DROP_CLEARANCE);
+    }
+}
+
+TEST("Luftabwurf: der Schub faengt den Sturz in unter einer Sekunde ab und traegt wieder nach oben") {
+    Arena arena;
+    const auto hero = [&]() -> game::Actor& { return arena.sim->player(); };  // spawning enemies moves the actors
+    arena.sim->airDrop(hero(), arena.def().airDrops.front());
+    arena.run(2.5f);
+    CHECK(hero().anim.diving);
+    CHECK(hero().anim.vertVel < -25.0f);
+    game::PlayerInput thrust;
+    thrust.jumpHeld = true;
+    float seconds = 0;
+    for (; seconds < 3.0f && hero().anim.vertVel < 0; seconds += TICK) arena.step(thrust);
+    CHECK(seconds < 1.0f);
+    CHECK(!hero().anim.diving);
+    CHECK(hero().steamBoosting);
+    for (int i = 0; i < 30; ++i) arena.step(thrust);
+    CHECK(hero().anim.vertVel > 8.0f);
+}
+
+TEST("Luftabwurf: im freien Fall laesst sich der Landeplatz steuern") {
+    Arena arena;
+    const auto hero = [&]() -> game::Actor& { return arena.sim->player(); };  // spawning enemies moves the actors
+    arena.sim->airDrop(hero(), arena.def().airDrops.front());
+    const Vec3 from = hero().anim.pos;
+    game::PlayerInput steer;
+    steer.move = {1, 0};
+    for (int i = 0; i < int(2.5f / TICK); ++i) arena.step(steer);
+    CHECK(hero().anim.diving);
+    CHECK(hero().anim.pos.x - from.x > 20.0f);
+}
+
+TEST("Luftabwurf: Sturzflug liegt baeuchlings und richtet sich beim Zuenden ohne Sprung auf") {
+    mm::Heightfield hf;
+    game::Ground ground{&hf};
+    const game::HumanoidRig& rig = game::humanoidRig();
+    game::CharacterState s;
+    s.pos = {0, 200, 0};
+    s.airborne = s.diving = true;
+    s.vertVel = -30.0f;
+    auto upright = [&] {
+        mm::Pose pose;
+        Mat4 root;
+        game::HumanoidAnimator().evaluate(s, ground, pose, root);
+        std::vector<Mat4> world;
+        computeWorld(rig.skel, pose, root, world);
+        const auto at = [&](int bone) { return Vec3{world[size_t(bone)].m[12], world[size_t(bone)].m[13], world[size_t(bone)].m[14]}; };
+        return normalize(at(rig.head) - at(rig.pelvis)).y;
+    };
+    for (int i = 0; i < 90; ++i) game::stepAnimation(s, 1.0f / 60.0f, &ground);
+    CHECK(upright() < 0.6f);
+    s.diving = false;
+    s.boosting = true;
+    float before = upright(), jolt = 0;
+    for (int i = 0; i < 90; ++i) {
+        s.vertVel = std::min(-2.0f, s.vertVel + 1.05f);
+        game::stepAnimation(s, 1.0f / 60.0f, &ground);
+        const float now = upright();
+        jolt = std::max(jolt, std::abs(now - before));
+        before = now;
+    }
+    CHECK(before > 0.85f);
+    CHECK(jolt < 0.12f);
+}
 
 TEST("Titanenfigur: Teile haengen aneinander, der Hieb holt aus und schlaegt durch") {
     std::vector<game::FigurePiece> figure(2);

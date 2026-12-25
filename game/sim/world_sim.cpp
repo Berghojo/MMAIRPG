@@ -26,6 +26,10 @@ constexpr float AIR_BOOST_CONTROL = 0.6f;
 constexpr float AIR_TURN_RATE = 5.0f;
 constexpr float BOOST_TURN_RATE = 8.0f;
 constexpr float BOOST_FLIGHT_SPEED = 11.5f;
+constexpr float DIVE_ENTRY_SPEED = 12.0f, DIVE_TERMINAL_SPEED = 34.0f, DIVE_STEER_SPEED = 17.0f, DIVE_TURN_RATE = 4.0f, DIVE_CONTROL = 3.0f;
+constexpr float DIVE_IGNITION_DELAY = 0.8f;
+constexpr float FLARE_MARGIN = 8.0f, FLARE_SPEED = 5.0f;
+constexpr float LOWEST_AIR_DROP = 25.0f, AIR_DROP_CEILING_GAP = 4.0f;
 constexpr float WEAPON_STOW_AFTER = 6.0f;
 constexpr float HEAVY_BLOW_SHARE = 0.18f;
 constexpr float AGGRO_RANGE = 15.0f;
@@ -167,6 +171,7 @@ void WorldSim::setMap(const MapPlan* m) {
 }
 
 void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival, float yaw, float arrivalY) {
+    if (m != map_) forfeitBegunEvents();
     if (run_.active) {
         const int key = run_.keyLevel;
         run_ = InstanceRun{};
@@ -816,9 +821,84 @@ void WorldSim::think(Actor& a, float dt) {
     moveActor(a, desired, maxSpeed, dt, turn);
 }
 
+const AirDrop* WorldSim::airDropFor(Vec2 fallen) const {
+    const DistrictDef* def = district();
+    if (!def || def->airDrops.empty()) return nullptr;
+    const bool titan = colossusFights();
+    const RouteProgress* route = titan ? &colossalRoute() : nullptr;
+    const std::string next = route && route->travelling() ? def->colossus.route.nodes[size_t(def->colossus.route.edges[size_t(route->edge)].to)].id : "";
+    const AirDrop *best = nullptr, *farthest = nullptr;
+    float bestDistance = 1e9f, farthestDistance = -1;
+    for (const AirDrop& drop : def->airDrops) {
+        const float fromTitan = titan ? length(drop.at - colossus_.at) : 1e9f, distance = length(drop.at - fallen);
+        if (fromTitan > farthestDistance) farthest = &drop, farthestDistance = fromTitan;
+        if (fromTitan < AIR_DROP_CLEARANCE || drop.id == next || distance >= bestDistance) continue;
+        best = &drop, bestDistance = distance;
+    }
+    return best ? best : farthest;
+}
+
+void WorldSim::airDrop(Actor& hero, const AirDrop& drop) {
+    CharacterState& s = hero.anim;
+    const Vec2 at = findSpawn(drop.at.x, drop.at.y);
+    const float floor = floorAt(at);
+    float height = AIR_DROP_HEIGHT, roof = 0;
+    if (authoredCol_ && !authoredCol_->empty() && authoredCol_->raycast({at.x, floor + HEAD_HEIGHT, at.y}, {0, 1, 0}, height, roof)) height = roof - AIR_DROP_CEILING_GAP;
+    const Vec2 ahead = (colossusFights() ? colossus_.at : district()->heart) - at;
+    s.yaw = std::atan2(ahead.x, ahead.y);
+    s.velocity = {0, 0};
+    s.diving = s.airborne = height > LOWEST_AIR_DROP;
+    s.vertVel = s.diving ? -DIVE_ENTRY_SPEED : 0.0f;
+    s.pos = {at.x, s.diving ? floor + height : floor, at.y};
+    hero.diveTime = 0;
+    hero.flare = false;
+}
+
+void WorldSim::rise(Actor& p) {
+    p.hp = p.maxHp;
+    p.energy = p.maxEnergy;
+    p.steam = p.maxSteam;
+    p.steamDelay = 0;
+    p.deadTime = 0;
+    p.steamBoosting = p.anim.boosting = false;
+    p.anim.action = Action::None;
+    p.anim.airborne = false;
+    if (const AirDrop* drop = airDropFor(flatPos(p.anim.pos))) {
+        airDrop(p, *drop);
+        return;
+    }
+    const Vec2 at = findSpawn(p.anim.pos.x + 30, p.anim.pos.z + 30);
+    p.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};
+}
+
+/** Free fall after an air drop: steered by the movement keys until the jet ignites, by hand or just in time. */
+void WorldSim::skydive(Actor& p, const PlayerInput& in, float dt) {
+    CharacterState& s = p.anim;
+    const float y0 = s.pos.y;
+    p.diveTime += dt;
+    const float wanted = std::min(1.0f, length(in.move));
+    if (wanted > 0.1f) s.yaw += angleDiff(s.yaw, std::atan2(in.move.x, in.move.y)) * (1.0f - std::exp(-dt * DIVE_TURN_RATE));
+    const Vec2 target = s.velocity + (in.move * DIVE_STEER_SPEED - s.velocity) * (1.0f - std::exp(-dt * DIVE_CONTROL));
+    const float speed = length(target);
+    const Vec2 course = speed > 1e-4f ? target * (1.0f / speed) : Vec2{0, 0};
+    const int sub = std::clamp(int(std::ceil(speed * dt / MAX_MOVE_STEP)), 1, 8);
+    for (int k = 0; k < sub; ++k) moveActor(p, course, speed, dt / float(sub), false, 1e3f, 1e3f);
+    const float drag = s.vertVel * s.vertVel / (DIVE_TERMINAL_SPEED * DIVE_TERMINAL_SPEED);
+    const float floor = ground_.height(s.pos.x, s.pos.z, y0);
+    s.airborne = true;
+    fall(s, y0, floor, dt, GRAVITY * drag);
+    const float stopping = s.vertVel * s.vertVel / (2.0f * (STEAM_BRAKE_ACCEL - GRAVITY)) + FLARE_MARGIN;
+    const bool byHand = in.jumpHeld && p.diveTime > DIVE_IGNITION_DELAY;
+    if (!s.airborne) s.diving = false;
+    if (!byHand && s.pos.y - floor > stopping) return;
+    s.diving = false;
+    p.flare = !byHand;
+}
+
 void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     if (!p.alive()) return;
     CharacterState& s = p.anim;
+    if (s.diving) return skydive(p, in, dt);
     const bool moving = length(in.move) > 0.1f;
     const float speedGoal = std::clamp(p.speed / PLAYER_SPRINT, 0.0f, 1.0f);
     p.wish = in.move;
@@ -936,12 +1016,14 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     }
     const bool canBoost = s.airborne && in.jumpHeld && p.dashTime <= 0 &&
                           (p.steamBoosting ? p.steam > 0.0f : (p.steam >= STEAM_BOOST_MIN && (!in.jump || s.vertVel < JUMP_SPEED * 0.65f)));
-    p.steamBoosting = canBoost;
+    p.flare = p.flare && s.airborne && !in.jumpHeld;
+    p.steamBoosting = canBoost || p.flare;
     float boostAccel = 0.0f;
     if (p.steamBoosting) {
         p.steam = std::max(0.0f, p.steam - STEAM_DRAIN * dt);
         p.steamDelay = STEAM_REGEN_DELAY;
-        boostAccel = STEAM_BOOST_ACCEL;
+        boostAccel = in.gentleThrust ? STEAM_GENTLE_ACCEL : s.vertVel < 0 ? STEAM_BRAKE_ACCEL : STEAM_BOOST_ACCEL;
+        if (p.flare && s.vertVel >= -FLARE_SPEED) boostAccel = GRAVITY;  // sinks gently to the ground
         if (p.steam <= 0.0f) p.steamBoosting = false;
     }
     if (s.airborne) {
@@ -1153,16 +1235,8 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     } else {
         if (p.alive()) {
             updatePlayer(p, in, dt);
-        } else if (p.deadTime > 4.0f) {
-            const Vec2 at = findSpawn(p.anim.pos.x + 30, p.anim.pos.z + 30);
-            p.hp = p.maxHp;
-            p.energy = p.maxEnergy;
-            p.steam = p.maxSteam;
-            p.steamDelay = 0;
-            p.steamBoosting = false;
-            p.anim.action = Action::None;
-            p.anim.airborne = false;
-            p.anim.pos = {at.x, ground_.height(at.x, at.y), at.y};
+        } else if (p.deadTime > RESPAWN_SECONDS) {
+            rise(p);
         }
         // ---- bots follow the player and fight with the same intents a player would send; enemies
         for (size_t i = 1; i < actors_.size(); ++i) {
@@ -1172,7 +1246,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
                     const Intent bi = botIntent(e, dt);
                     applyIntent(e, bi, dt);
                     if (bi.interact) useDevice(e);
-                } else if (e.deadTime > 8.0f && p.alive()) {
+                } else if (e.deadTime > 8.0f && p.alive() && !p.anim.diving) {
                     e.hp = e.maxHp * 0.5f;
                     e.anim.action = Action::None;
                     e.anim.pos = p.anim.pos + Vec3{0.8f, 0, -0.8f};

@@ -42,6 +42,7 @@ struct AnimDynamics {
     float airW = 0, airWVel = 0;      // 0 feet on the ground (IK) .. 1 airborne leg pose: no pop at take-off / landing
     float flightW = 0, flightWVel = 0;  // 0 jump / fall pose .. 1 steam boost flight pose (springs: no pop at ignition / cut-out)
     float flightClock = 0;            // leg paddling phase of the hover
+    float diveW = 0, diveWVel = 0;    // 0 .. 1 skydive pose; fades slower than flightW rises: the body swings upright under the jet
     float idleW = 0;                 // 0 moving / acting .. 1 standing still (fades the idle layer in and out)
     float stillClock = 0;             // seconds standing still: idle variant schedule (keeps running while fading out)
     mm::Vec2 gaitDir{0, 1};          // local movement direction of the stride (+Y forward), eased the same way
@@ -111,6 +112,7 @@ struct CharacterState {
     bool airborne = false;  // jumping or falling (feet off the ground, no foot IK)
     float vertVel = 0;      // vertical m/s while airborne (+ = up)
     bool boosting = false;  // SIM -> ANIM: steam boost flight (airborne with the jet burning)
+    bool diving = false;    // SIM -> ANIM: skydive after an air drop, belly to the ground until the jet ignites
     float wings = 0;
     float weaponDrawn = 0;  // 0 stowed .. 1 in hand; the weapon switches socket at 0.5 (hand at the holster)
     int stowReach = 0;      // holster of the weapon (StowReach: 0 none, 1 hip, 2 back, 3 lower back), set by the renderer

@@ -1,6 +1,14 @@
 {
   "map": "atoxic",
   "heart": [0, 42],
+  "airDrops": [
+    {"id": "reaktor", "name": "Reaktorkathedrale", "at": [0.0, 44.0]},
+    {"id": "kuehlwerk", "name": "Kuehlwerk Sued", "at": [22.0, 196.0]},
+    {"id": "westschacht", "name": "Westlicher Wartungsschacht", "at": [-166.0, 68.0]},
+    {"id": "ostschacht", "name": "Oestlicher Wartungsschacht", "at": [158.0, 30.0]},
+    {"id": "knoten", "name": "Schienenknoten Nord", "at": [-72.0, -250.0]},
+    {"id": "verteiler", "name": "Hauptverteilerkammer", "at": [88.0, -326.0]}
+  ],
   "phases": {
     "normal": {
       "title": "Regelbetrieb",

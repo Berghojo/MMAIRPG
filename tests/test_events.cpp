@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <chrono>
 #include <memory>
 #include <set>
 #include <string>
@@ -289,6 +290,119 @@ TEST("Ereignisse: unbeachtet scheitern sie") {
     town.run(shippedEvents().events[size_t(def)].patience + 1.0f);
     CHECK(town.find(event) == nullptr);
     CHECK(town.noticed(game::RewardNotice::EventFailed));
+}
+
+TEST("Ereignisse: ungeloest kostet jedes den Bezirk etwas") {
+    for (const game::EventDef& def : shippedEvents().events)
+        for (const game::Consequence* price : {&def.failure, &def.timeout}) {
+            if (price->empty()) std::cout << "        " << def.id << " scheitert folgenlos\n";
+            CHECK(!price->empty());
+        }
+}
+
+TEST("Ereignisse: weggehen haelt die Uhr eines begonnenen Ereignisses nicht an") {
+    Town town(game::MapId::Innenstadt);
+    const int def = shippedEvents().index("marktueberfall");
+    const int event = town.sim->startEvent(def, 0);
+    const Vec2 at = shippedEvents().events[size_t(def)].sites[0].at;
+    town.stand(at);
+    town.run(3.0f);
+    town.stand(at + Vec2{0, 260.0f});
+    town.run(0.1f);
+    CHECK(town.find(event) != nullptr);
+    for (auto& e : const_cast<std::vector<game::WorldEvent>&>(town.sim->worldEvents()))
+        if (e.id == event) e.stageTime = town.sim->eventTimeLimit(e) - 1.0f;
+    town.run(0.5f);
+    CHECK(town.find(event) != nullptr);
+    town.run(1.0f);
+    CHECK(town.find(event) == nullptr);
+    CHECK(town.noticed(game::RewardNotice::EventFailed));
+}
+
+TEST("Ereignisse: wer die Karte wechselt, gibt ein begonnenes Ereignis verloren") {
+    Town town(game::MapId::Innenstadt);
+    const int index = shippedEvents().index("rettung_innenstadt");
+    const game::EventDef& def = shippedEvents().events[size_t(index)];
+    town.prepareFor(def);
+    town.holdColossus(def, def.sites[0].node);
+    town.sim->startEvent(index, 0);
+    town.stand(def.sites[0].at);
+    town.run(1.0f);
+    game::MapPlan elsewhere = town.plan;
+    town.sim->changeMap(&elsewhere, nullptr, town.plan.spawn, 0, town.plan.spawnY);
+    const auto& tally = town.world->status(town.plan.id).tally;
+    CHECK(tally.count(def.id) == 1 && tally.at(def.id).times[size_t(game::EventOutcome::Timeout)] == 1);
+}
+
+TEST("Ereignisse: im Wiederaufbau wirft ein ungeloestes die Baustellen zurueck, aber nicht endlos") {
+    game::DistrictWorld world(game::districtCatalog(), 3);
+    const game::MapId map = game::MapId::Innenstadt;
+    const auto& structures = world.def(map)->structures;
+    for (size_t i = 0; i < structures.size(); ++i) world.strike(map, int(i), structures[i].integrity);
+    world.enterPhase(map, game::DistrictPhase::Reconstruction);
+    world.advance(600.0f);
+    const float before = world.status(map).structures[0].repair;
+    game::Consequence price;
+    price.progress = -0.05f;
+    world.apply(map, price);
+    CHECK_NEAR(world.status(map).structures[0].repair, before - 0.05f, 1e-4);
+    const float longest = world.def(map)->phase(game::DistrictPhase::Reconstruction).minutes.max * 60.0f;
+    for (float t = 0; t < longest; t += 10.0f) {
+        world.advance(10.0f);
+        if (world.status(map).phase == game::DistrictPhase::Reconstruction) world.apply(map, price);
+    }
+    CHECK(world.status(map).phase != game::DistrictPhase::Reconstruction);
+}
+
+TEST("Ereignisse: gekaempft wird gegen eine Horde, die so viel wiegt wie die Welle, fuer die sie steht") {
+    Town town(game::MapId::Innenstadt);
+    const int def = shippedEvents().index("marktueberfall");
+    const int event = town.sim->startEvent(def, 0);
+    town.stand(shippedEvents().events[size_t(def)].sites[0].at);
+    size_t most = 0;
+    double slowest = 0, total = 0;
+    constexpr int STEPS = 480;
+    for (int i = 0; i < STEPS; ++i) {
+        const auto from = std::chrono::steady_clock::now();
+        town.step();
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
+        slowest = std::max(slowest, ms), total += ms;
+        most = std::max(most, town.raiders(event).size());
+    }
+    std::cout << "        " << most << " Gegner zugleich, " << total / STEPS << " ms je Schritt, laengster " << slowest << " ms\n";
+    CHECK(most >= 20);
+    CHECK(most <= size_t(game::MOST_RAIDERS_AT_ONCE));
+    float mass = 0;
+    int horde = 0;
+    for (const int id : town.raiders(event)) {
+        const game::Actor* a = town.sim->find(id);
+        horde += a->enemy.horde() ? 1 : 0;
+        mass += a->enemy.mass;
+    }
+    CHECK(horde >= 20);
+    CHECK(mass < 10.0f);
+    for (auto& e : const_cast<std::vector<game::WorldEvent>&>(town.sim->worldEvents()))
+        if (e.id == event) e.reserves.clear(), e.wavesSpawned = int(shippedEvents().events[size_t(def)].stages[0].waves.size());
+    town.slayRaiders(event);
+    town.run(0.5f);
+    CHECK(town.noticed(game::RewardNotice::EventDone));
+}
+
+TEST("Ereignisse: ist die Aufgabe geschafft, bricht der Rest der Horde zusammen") {
+    Town town(game::MapId::Innenstadt);
+    const int def = shippedEvents().index("rohrbruch");
+    const int event = town.sim->startEvent(def, 0);
+    town.stand(shippedEvents().events[size_t(def)].sites[0].at);
+    town.run(4.0f);
+    const std::vector<int> horde = town.raiders(event);
+    for (auto& e : const_cast<std::vector<game::WorldEvent>&>(town.sim->worldEvents()))
+        if (e.id == event) std::fill(e.turned.begin(), e.turned.end(), uint8_t(1));
+    town.step();
+    CHECK(town.find(event) == nullptr);
+    for (const int id : horde) {
+        const game::Actor* a = town.sim->find(id);
+        CHECK(!a || !a->enemy.horde() || !a->alive());
+    }
 }
 
 TEST("Ereignisse: drei Ventile schliessen den Rohrbruch") {

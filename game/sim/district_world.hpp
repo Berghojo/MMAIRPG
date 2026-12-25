@@ -33,12 +33,19 @@ struct PartStatus {
     float reform = 0;
 };
 
+/** A fight that heroes have joined is lost once none of them has been near the titan for this long. */
+constexpr float DESERTION_SECONDS = 30.0f;
+
 struct EncounterStatus {
     bool active = false;
+    bool joined = false;  // a hero has struck the titan
+    float deserted = 0;   // seconds since a living hero was last near
     float health = 1, pressure = 0;
     int stage = 0;
     std::vector<PartStatus> parts;
     RouteProgress route;
+
+    bool forsaken() const { return active && joined && deserted > 1.0f; }
 };
 
 enum class ContributionKind : uint8_t { Damage, Objective, Repair, Presence, Support, Escort, Interaction, Count };
@@ -134,6 +141,7 @@ private:
     void startEncounter(const DistrictDef& def, DistrictStatus& s) const;
     static void startRebuilding(DistrictStatus& s);
     static void finishRebuilding(DistrictStatus& s);
+    static void setBack(DistrictStatus& s, float share);
     static void startNextCycle(DistrictStatus& s);
     bool readStatus(const mm::JsonVal& v, const DistrictDef& def, DistrictStatus& out) const;
 

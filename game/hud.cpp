@@ -166,6 +166,12 @@ void Game::drawHud(int w, int h) {
             K.band(float(h) * 0.42f - 50 * u, 100 * u, float(w), 1);
             K.text("Ihr seid gefallen", float(w) / 2, float(h) * 0.42f, K.title(58, hud::HOSTILE).at(Align::Center, VAlign::Middle));
             K.ornament(float(w) / 2, float(h) * 0.42f + 44 * u, 420 * u, hud::withAlpha(hud::HOSTILE, 0.8f));
+            const Actor& p = sim_->player();
+            if (const AirDrop* drop = sim_->run().active ? nullptr : sim_->airDropFor({p.anim.pos.x, p.anim.pos.z}))
+                K.text(fmt("Luftabwurf ueber %s in %.0f s", drop->name.c_str(), double(std::ceil(std::max(0.0f, RESPAWN_SECONDS - p.deadTime)))), float(w) / 2, float(h) * 0.42f + 72 * u,
+                       K.label(17, hud::TEXT).at(Align::Center, VAlign::Middle));
+        } else if (sim_->player().anim.diving) {
+            K.text("LEERTASTE HALTEN: SCHUB ZUENDEN", float(w) / 2, float(h) * 0.3f, K.label(17, hud::GOLD).at(Align::Center, VAlign::Middle));
         }
         if (!window_.mouseCaptured() && !menu_.open() && !windowOpen) {
             const float kh = 18 * u;

@@ -49,7 +49,7 @@ int WorldSim::chooseEnemyAbility(const Actor& a, const EnemyDef& def, float dist
     int best = -1;
     for (int i = int(def.abilities.size()) - 1; i >= 0; --i) {
         const EnemyAbility& ability = def.abilities[size_t(i)];
-        if (e.cooldown[size_t(i)] > 0 || e.phase < ability.minPhase) continue;
+        if (e.cooldown[size_t(i)] > 0 || e.phase < ability.minPhase || (e.horde() && i > 0)) continue;
         if (distance < ability.range.min || distance > ability.range.max) continue;
         if (!stanceAllows(a, def, ability)) continue;
         if (ability.kind == EnemyAbilityKind::Airdrop && helpersNear(a, ability.summon, HELPER_REACH) >= MOST_HELPERS) continue;

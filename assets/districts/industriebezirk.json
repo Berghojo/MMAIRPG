@@ -1,6 +1,14 @@
 {
   "map": "industriebezirk",
   "heart": [-168, 2],
+  "airDrops": [
+    {"id": "giesserei", "name": "Grosse Giesserei", "at": [-168.0, 12.0]},
+    {"id": "gleisfeld", "name": "Gleisfeld", "at": [-258.0, -110.0]},
+    {"id": "fabrikstrasse", "name": "Fabrikstrasse", "at": [-254.0, 6.0]},
+    {"id": "lager", "name": "Lagerkomplex", "at": [-310.0, 194.0]},
+    {"id": "kohlenhof", "name": "Kohlenhof", "at": [-100.0, 132.0]},
+    {"id": "dampfzentrale", "name": "Dampfzentrale", "at": [-416.0, 118.0]}
+  ],
   "phases": {
     "normal": {
       "title": "Schichtbetrieb",

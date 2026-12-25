@@ -78,14 +78,14 @@ void WorldSim::enemyDefeated(Actor& target) {
         if (const Actor* foe = id ? find(id) : nullptr; foe && foe->slot >= 0 && target.threat.of(id) > 1.0f) byParty = true;
     if (!byParty) return;
     creditRaider(target);
-    creditDefeat(target.enemy.def);
+    creditDefeat(target.enemy.def, !target.enemy.horde() || rng_.chance(double(target.enemy.mass)));
 }
 
-void WorldSim::creditDefeat(int enemy) {
+void WorldSim::creditDefeat(int enemy, bool pays) {
     const EnemyDef* def = enemies_ ? enemies_->enemy(enemy) : nullptr;
     if (!def) return;
-    grantExperience(def->xp);
-    if (def->loot >= 0) rollLoot(enemies_->loot[size_t(def->loot)]);
+    if (pays) grantExperience(def->xp);
+    if (pays && def->loot >= 0) rollLoot(enemies_->loot[size_t(def->loot)]);
     for (size_t q = 0; q < enemies_->quests.size(); ++q)
         if (enemies_->quests[q].killEnemy == enemy) advanceQuest(int(q), 1);
 }

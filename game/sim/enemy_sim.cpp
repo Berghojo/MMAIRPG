@@ -112,12 +112,12 @@ void WorldSim::restoreEnemy(Actor& a) {
     e.poiseDamage = 0;
     e.mend = e.mendTime = 0;
     e.heat = e.overheated = 0;
-    e.barrier = e.barrierFull = def.barrier.strength * a.maxHp;
+    e.barrier = e.barrierFull = e.horde() ? 0.0f : def.barrier.strength * a.maxHp;
     e.wardTime = e.staggered = 0;
     e.aloft = e.jarred = e.crashed = 0;
     e.rest = 0;
     e.past = {};
-    a.damageMul = 1;
+    a.damageMul = e.damage();
     for (size_t i = 0; i < def.abilities.size(); ++i) e.cooldown[i] = i == 0 || def.abilities[i].opener ? 0.0f : def.abilities[i].cooldown * FIRST_COOLDOWN_SHARE;
 }
 
@@ -193,7 +193,7 @@ void WorldSim::braceForParty(Actor& a, const EnemyDef& def) {
         ++nearby;
         might = std::max(might, mightOf(o));
     }
-    const float full = def.health * std::pow(might, HERO_MIGHT_SHARE) * (1.0f + def.partyHealth * float(std::max(0, nearby - 1)));
+    const float full = def.health * a.enemy.health() * std::pow(might, HERO_MIGHT_SHARE) * (1.0f + def.partyHealth * float(std::max(0, nearby - 1)));
     a.hp *= full / a.maxHp;
     a.enemy.barrier *= full / a.maxHp;
     a.enemy.barrierFull *= full / a.maxHp;
@@ -288,7 +288,7 @@ void WorldSim::advancePhase(Actor& a, const EnemyDef& def) {
     const EnemyPhase& phase = def.phases[size_t(e.phase++)];
     e.speed = phase.speed;
     e.haste = phase.haste;
-    a.damageMul = phase.damage;
+    a.damageMul = phase.damage * e.damage();
     if (phase.cast >= 0) e.forced = phase.cast;
     if (!phase.banner.empty()) announce(phase.banner);
 }
@@ -451,7 +451,7 @@ void WorldSim::raidObjective(Actor& a, const EnemyDef& def, float dt) {
     if (a.attackCooldown > 0 || (goal != EventGoal::Defend && goal != EventGoal::Escort)) return;
     a.attackCooldown = OBJECTIVE_SWING_SECONDS;
     play(a, SkillAnim::ClawSwipe);
-    event->integrity -= def.damage * OBJECTIVE_DAMAGE_SHARE;
+    event->integrity -= def.damage * OBJECTIVE_DAMAGE_SHARE * a.enemy.mass;
 }
 
 void WorldSim::runAway(Actor& a, const EnemyDef& def, float dt) {

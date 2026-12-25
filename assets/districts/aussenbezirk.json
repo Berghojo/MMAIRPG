@@ -1,6 +1,14 @@
 {
   "map": "aussenbezirk",
   "heart": [202, 264],
+  "airDrops": [
+    {"id": "moor", "name": "Altes Moor", "at": [120.0, 440.0]},
+    {"id": "hoefe", "name": "Feldhoefe", "at": [202.0, 264.0]},
+    {"id": "waldweg", "name": "Waldweg", "at": [330.0, 250.0]},
+    {"id": "graben", "name": "Bewaesserungsgraben", "at": [72.0, 240.0]},
+    {"id": "uferweg", "name": "Uferweg", "at": [-130.0, 268.0]},
+    {"id": "anger", "name": "Dorfanger", "at": [0.0, -20.0]}
+  ],
   "phases": {
     "normal": {
       "title": "Landleben",

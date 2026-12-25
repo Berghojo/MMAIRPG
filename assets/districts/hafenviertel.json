@@ -1,6 +1,14 @@
 {
   "map": "hafenviertel",
   "heart": [-2, 186],
+  "airDrops": [
+    {"id": "mole", "name": "Luftschiffmole", "at": [426.0, 232.0]},
+    {"id": "frachtkai", "name": "Frachtkai", "at": [190.0, 236.0]},
+    {"id": "werft", "name": "Werftviertel", "at": [310.0, 22.0]},
+    {"id": "speicher", "name": "Speicherstadt", "at": [128.0, 68.0]},
+    {"id": "fischmarkt", "name": "Fischmarkt", "at": [30.0, 172.0]},
+    {"id": "zollturm", "name": "Zollturm", "at": [-20.0, 186.0]}
+  ],
   "phases": {
     "normal": {
       "title": "Hafenbetrieb",

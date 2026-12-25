@@ -124,6 +124,7 @@ void writeStatus(std::ostream& out, const DistrictDef& def, const DistrictStatus
             << ", \"ruined\": " << (b.ruined ? "true" : "false") << ", \"warded\": " << (b.warded ? "true" : "false") << "}";
     }
     out << "], \"encounter\": {\"active\": " << (s.encounter.active ? "true" : "false") << ", \"health\": " << s.encounter.health
+        << ", \"joined\": " << (s.encounter.joined ? "true" : "false") << ", \"deserted\": " << s.encounter.deserted
         << ", \"pressure\": " << s.encounter.pressure << ", \"stage\": " << s.encounter.stage << ", \"parts\": [";
     for (size_t i = 0; i < s.encounter.parts.size(); ++i)
         out << (i ? ", " : "") << "[" << s.encounter.parts[i].health << ", " << s.encounter.parts[i].reform << "]";
@@ -219,6 +220,15 @@ void DistrictWorld::startRebuilding(DistrictStatus& s) {
         b.ruined = b.integrity <= 0;
         b.rebuilding = true;
         b.repair = std::max(b.repair, b.integrity);
+    }
+}
+
+void DistrictWorld::setBack(DistrictStatus& s, float share) {
+    for (StructureStatus& b : s.structures) {
+        if (!b.rebuilding) continue;
+        const int stage = b.buildStage();
+        b.repair = std::max(0.0f, b.repair - share);
+        if (b.buildStage() != stage) ++s.structureRevision;
     }
 }
 
@@ -337,7 +347,7 @@ void DistrictWorld::roam(const DistrictDef& def, DistrictStatus& s, float second
 void DistrictWorld::step(const DistrictDef& def, DistrictStatus& s, float seconds) {
     s.elapsed += seconds;
     s.progress = clamped(s.progress + seconds / s.duration);
-    if (s.phase == DistrictPhase::Normal && s.elapsed >= def.phase(s.phase).minutes.max * 60.0f) s.progress = 1;
+    if (s.phase != DistrictPhase::Encounter && s.elapsed >= def.phase(s.phase).minutes.max * 60.0f) s.progress = 1;
     if (s.phase == DistrictPhase::Reconstruction) {
         bool open = false;
         for (size_t i = 0; i < s.structures.size(); ++i) {
@@ -372,6 +382,7 @@ void DistrictWorld::advance(float seconds) {
             left -= slice;
         }
         attended_[size_t(def.map)] = std::max(0.0f, attended_[size_t(def.map)] - seconds);
+        if (s.encounter.active && s.encounter.joined && (s.encounter.deserted += seconds) >= DESERTION_SECONDS) concludeEncounter(def.map, EncounterOutcome::Lost);
     }
 }
 
@@ -403,6 +414,7 @@ void DistrictWorld::apply(MapId map, const Consequence& c) {
     for (const auto& [id, share] : c.repair) eachStructure(*d, id, [&](int i) { repair(map, i, share); });
     for (const auto& [id, amount] : c.damage) eachStructure(*d, id, [&](int i) { strike(map, i, amount); });
     if (s.phase != DistrictPhase::Encounter) s.progress = clamped(s.progress + c.progress);
+    if (s.phase == DistrictPhase::Reconstruction && c.progress < 0) setBack(s, -c.progress);
     if (s.encounter.active) s.encounter.pressure = clamped(s.encounter.pressure + c.pressure);
 }
 
@@ -522,6 +534,8 @@ bool DistrictWorld::readStatus(const JsonVal& v, const DistrictDef& def, Distric
     BossNavigationController(def.colossus.route, s.encounter.route).begin();
     if (const JsonVal* e = v.get("encounter")) {
         s.encounter.active = flagOf(*e, "active") && s.phase == DistrictPhase::Encounter;
+        s.encounter.joined = flagOf(*e, "joined");
+        s.encounter.deserted = std::clamp(numberOf(*e, "deserted", 0), 0.0f, DESERTION_SECONDS);
         s.encounter.health = clamped(numberOf(*e, "health", 1));
         s.encounter.pressure = clamped(numberOf(*e, "pressure", 0));
         s.encounter.stage = std::clamp(int(numberOf(*e, "stage", 0)), 0, int(def.colossus.stages.size()) - 1);

@@ -176,6 +176,7 @@ public:
     NpcSim* npcs() { return npcs_.get(); }
     /** Headless demo: a hostile appears on the plaza; guards engage, civilians flee. */
     void townFight();
+    void dropFromSky();
     // ---- /NPC
     /** Uploads every streamed texture level now (headless screenshots want final resolution). */
     void finishTextureStreaming();

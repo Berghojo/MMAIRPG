@@ -117,6 +117,18 @@ EventFollowUp readFollowUp(const JsonReader& r) {
     return f;
 }
 
+/** What an unsolved event costs its district when its file names no price: ground lost to the titan, a slower rebuilding, a shorter feast. */
+Consequence usualPrice(const EventDef& e) {
+    constexpr float PRESSURE = 0.02f, PRESSURE_AT_TITAN = 0.03f, DANGER = 0.05f, SETBACK = 0.05f, FEAST_CUT = 0.1f;
+    const auto during = [&](DistrictPhase p) { return (e.phases & phaseBit(p)) != 0; };
+    Consequence c;
+    if (during(DistrictPhase::Encounter)) c.pressure = e.zone == EncounterZone::Active ? PRESSURE_AT_TITAN : PRESSURE;
+    else if (during(DistrictPhase::Normal) || during(DistrictPhase::Escalation)) c.progress = DANGER;
+    else if (during(DistrictPhase::Aftermath) || during(DistrictPhase::Reconstruction)) c.progress = -SETBACK;
+    else c.progress = FEAST_CUT;
+    return c;
+}
+
 EventDef readEvent(const JsonReader& r, const EnemyCatalog& enemies) {
     EventDef e;
     e.id = r.text("id", true);
@@ -137,7 +149,10 @@ EventDef readEvent(const JsonReader& r, const EnemyCatalog& enemies) {
     e.success = readConsequence(r.child("success"));
     e.failure = readConsequence(r.child("failure"));
     e.partial = readConsequence(r.child("partial"));
-    e.timeout = r.has("timeout") ? readConsequence(r.child("timeout")) : e.failure;
+    e.timeout = readConsequence(r.child("timeout"));
+    r.choice("zone", e.zone, ZONES);
+    if (e.failure.empty()) e.failure = usualPrice(e);
+    if (e.timeout.empty()) e.timeout = e.failure;
     r.number("partialFrom", e.partialFrom, 0.1f, 1.0f);
     if (r.has("when")) e.when = readTrigger(r.child("when"));
     if (r.has("scaling")) {
@@ -146,7 +161,6 @@ EventDef readEvent(const JsonReader& r, const EnemyCatalog& enemies) {
     }
     for (const JsonReader& f : r.list("followUps")) e.followUps.push_back(readFollowUp(f));
     for (const JsonReader& s : r.list("sites")) e.sites.push_back(readSite(s));
-    r.choice("zone", e.zone, ZONES);
     if (const JsonVal* kinds = r.json().get("ruins"))
         for (const JsonVal& kind : kinds->arr) e.ruins.push_back(kind.str);
     if (e.sites.empty() == e.ruins.empty()) r.complain("genau eines von 'sites' und 'ruins' gehoert hierher");

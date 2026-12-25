@@ -36,6 +36,28 @@ Alle Werte stehen in `assets/districts/<karte>.json` (`phases`), ein Fehler in d
   Kampf verlieren.
 - Ausgaenge: unterwegs besiegt (`Repelled`), am Ziel besiegt (`Won`), Ziel verloren (`Lost`), Zeit abgelaufen (`Expired`). Jeder richtet anders
   viel Schaden an und fuehrt zu anderem Lohn und Wiederaufbau.
+- Ein begonnener Kampf ruht nie: Hat ein Held den Titanen getroffen und ist 30 Sekunden lang kein lebender Held mehr in seiner Naehe
+  (`DESERTION_SECONDS`), ist der Kampf verloren (`Lost`), auch nach einem Kartenwechsel. Hat ihn noch niemand getroffen, zieht er weiter.
+
+- Wer sich dem Titanen wieder naehert, haelt die Frist an: Sie beginnt neu, sobald ein Held ihm mindestens 5 m naeher
+  kommt als zuvor. Was der Titan selbst laeuft, wird angerechnet; blosses Umherstreifen zaehlt nicht. Auch ein Held im
+  Luftabwurf haelt sie an.
+
+## Rueckkehr nach dem Tod: der Luftabwurf
+
+Ein gefallener Held kommt nach 4 Sekunden an einem festen Punkt des Bezirks vom Himmel (`airDrops` in
+`assets/districts/<karte>.json`: `id`, `name`, `at`). Es ist der naechste Punkt zum Ort des Todes; waehrend ein Titan
+kaempft, nur einer, der mindestens 110 m von ihm entfernt und nicht sein naechster Halt ist.
+
+- Er faellt aus 150 m baeuchlings im Sturzflug (hoechstens 34 m/s), die Bewegungstasten steuern den Landeplatz. Unter
+  einer Decke beginnt der Fall dicht darunter; ist zu wenig Platz, steht der Held gleich am Boden.
+- **Leertaste halten** zuendet den Schub, der Koerper schwingt aus dem Sturzflug in die Fluglage. Wer nichts tut, wird
+  kurz vor dem Boden von selbst abgefangen und sinkt sanft.
+- Der Schub bremst einen Fall mit 85 m/s2 und traegt mit 46 m/s2 nach oben (Schwerkraft 22): Aus vollem Sturz faengt er
+  in gut einer halben Sekunde ab.
+- Im Sturzflug ist der Held kein Ziel. Gefallene Gefaehrten stehen wie bisher nach 8 Sekunden beim Anfuehrer wieder
+  auf, aber erst, wenn er gelandet ist oder fliegt.
+- Ansehen: `--simulate abwurf`, mit `--vorlauf <sekunden>` fuer einen spaeteren Augenblick.
 
 ## Der Weg durch die Stadt
 
@@ -54,6 +76,14 @@ Rund um den Titanen laufen vier bis acht Ereignisse zugleich: vor ihm (`front`: 
 hinter ihm (`rear`: retten, loeschen, bergen). Alle 45 bis 90 Sekunden kommt eine neue Gelegenheit. `when` prueft Leben, ob er schon am Ziel ist, und die Zahl der Ruinen, `scaling` passt Menge
 und Zeit an die Zahl der Helden an, `followUps` ruft je nach Ausgang das naechste, und was gerade lief, kommt seltener. Jedes Ereignis kennt Erfolg, Teilerfolg, Fehlschlag und Zeitablauf (`success`, `partial`, `failure`,
 `timeout`). Der Lohn richtet sich nach dem eigenen Anteil; wer nur dabeisteht, geht leer aus.
+
+Gefochten wird gegen Massen: Aus den gewoehnlichen Gegnern einer Welle (`waves`) wird eine Horde von 24 bis 48 schwachen Koerpern, die nach und nach
+einstroemen (hoechstens 45 je Ereignis, 80 je Karte zugleich). Elite bleibt einzeln. Zusammen bedroht die Horde das Ziel und zahlt so viel wie die wenigen, fuer
+die sie steht (`EnemyState::mass`); nach dem Sieg bricht ihr Rest zusammen. Diebe (`chase`) und empfindliche Ladung (`gentle`) kommen ohne Horde.
+
+Jedes ungeloeste Ereignis hat einen Preis. Nennt die Datei keinen (`failure`, `timeout`), gilt der uebliche (`usualPrice`, `event_defs.cpp`): im Kampf
+waechst der Druck, im Alltag und in der Eskalation die Gefahr, Nachwehen und Wiederaufbau dauern laenger (hoechstens die laengste Dauer der Phase), das Fest endet
+frueher. Weggehen haelt die Uhr eines begonnenen Ereignisses nicht an, und wer die Karte wechselt, gibt es verloren.
 
 Bewohner fliehen vor dem Titanen und koennen sterben, Stadtwachen ruecken in Trupps an und fallen (`npc_battle.cpp`). Im Wiederaufbau entstehen Baustellen nur dort, wo wirklich
 etwas zerstoert wurde (`reconstruction.cpp`).

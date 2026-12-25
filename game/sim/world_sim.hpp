@@ -87,7 +87,12 @@ constexpr float STEAM_MAX = 320.0f;
 constexpr float STEAM_DRAIN = 32.0f;
 constexpr float STEAM_REGEN = 75.0f;
 constexpr float STEAM_REGEN_DELAY = 0.30f;
-constexpr float STEAM_BOOST_ACCEL = 38.0f;
+constexpr float STEAM_BOOST_ACCEL = 46.0f;
+constexpr float STEAM_GENTLE_ACCEL = 38.0f;
+constexpr float STEAM_BRAKE_ACCEL = 85.0f;  // against a fall the jet burns harder: a dive is caught within a second
+constexpr float RESPAWN_SECONDS = 4.0f;
+constexpr float AIR_DROP_HEIGHT = 150.0f;
+constexpr float AIR_DROP_CLEARANCE = 110.0f;  // from the titan
 constexpr float STEAM_BOOST_MAX_VEL = 13.5f;
 constexpr float STEAM_BOOST_MIN = 12.0f;
 
@@ -153,8 +158,14 @@ struct EnemyPast {
     float tick = 0;
 };
 
+/** Many weak bodies stand in for a few raiders: together they threaten the place and pay as much as those few. */
+constexpr float HORDE_HEALTH = 0.2f, HORDE_DAMAGE = 0.15f;
+constexpr int SMALLEST_HORDE = 24, LARGEST_HORDE = 48, HORDE_PER_RAIDER = 10;
+constexpr int MOST_RAIDERS_AT_ONCE = 45, MOST_RAIDERS_ON_MAP = 80;
+
 struct EnemyState {
     int def = -1;
+    float mass = 1;  // how much of a full raider this body counts for
     int group = 0;
     int rank = 0;
     bool ambusher = false;
@@ -187,6 +198,9 @@ struct EnemyState {
     int detours = 0;
     float detour = 0;
 
+    bool horde() const { return mass < 1; }
+    float health() const { return horde() ? HORDE_HEALTH : 1.0f; }
+    float damage() const { return horde() ? HORDE_DAMAGE : 1.0f; }
     bool active() const { return def >= 0; }
     bool hidden() const { return mode == EnemyMode::Hidden; }
 };
@@ -244,6 +258,11 @@ struct RewardNotice {
 /** An event comes alive when a player gets this close (its zone on the district map) and sleeps again beyond the second range. */
 inline constexpr float EVENT_ENGAGE_RANGE = 110.0f, EVENT_LEAVE_RANGE = 150.0f;
 
+struct RaidReserve {
+    int enemy = 0;
+    float mass = 1;
+};
+
 struct WorldEvent {
     int id = 0;
     int def = -1, site = 0, stage = 0, structure = -1;
@@ -259,7 +278,11 @@ struct WorldEvent {
     std::vector<float> work;
     std::vector<int> carriers;
     float hazardTimer = 0;
+
+    /** Heroes have been at it: leaving no longer stops its clock. */
+    bool begun() const { return presence > 0; }
     std::vector<int> actors;
+    std::vector<RaidReserve> reserves;  // still pouring in
     int players = 1;
     SharedObjectiveTracker efforts;
 };
@@ -294,7 +317,9 @@ struct ColossalFight {
     int lastAttack = -1, heroes = 0;
     float wakeIn = 0, faded = 0;
     float strikeIn = 0, strikeOf = 1;
-    bool finale = false;
+    bool finale = false, forsaken = false;
+    float nearest = 1e9f;   // how close a hero has come since the last one left, the titan's own steps allowed for
+    mm::Vec2 watchedAt;
     mm::Vec2 at, pace;
     float yaw = 0;
     float footing = 0, wadeIn = 0, sunk = 0;
@@ -375,6 +400,8 @@ struct Actor {
     float steam = STEAM_MAX, maxSteam = STEAM_MAX;
     float steamDelay = 0;
     bool steamBoosting = false;
+    float diveTime = 0;
+    bool flare = false;           // the jet ignites by itself in time before the ground
     float speed = 0;
     float momentum = 0;
     float momentumHold = 0;
@@ -434,7 +461,7 @@ struct Actor {
     EnemyState enemy;
 
     bool alive() const { return hp > 0; }
-    bool reachable() const { return alive() && !enemy.hidden() && colossal != COLOSSAL_BODY; }
+    bool reachable() const { return alive() && !anim.diving && !enemy.hidden() && colossal != COLOSSAL_BODY; }
 };
 inline float colossalGirth(const Actor& a) { return a.colossal == COLOSSAL_FOOT ? a.girth : 0.0f; }
 
@@ -469,6 +496,7 @@ struct PlayerInput {
     bool dodge = false;   // pressed this frame
     bool jump = false;
     bool jumpHeld = false;
+    bool gentleThrust = false;    // bots: a measured burst that sets them down on a ledge instead of the roof behind it
     bool toggleWeapon = false;
     bool interact = false;  // pressed this frame (portal, loot chest)
     int skill = -1;       // class skill slot 0..SKILL_SLOTS-1 pressed this frame
@@ -700,6 +728,9 @@ public:
     bool tryPurge(Actor& a);
     bool segmentRemovable(int segment, uint64_t down);
     mm::Vec2 respawnPoint() const;
+    /** The fixed place where a hero fallen here comes back: the nearest one clear of the titan. */
+    const AirDrop* airDropFor(mm::Vec2 fallen) const;
+    void airDrop(Actor& hero, const AirDrop& drop);
     /** Hero damage multiplier from loot (persists across runs). */
     float gearScore() const { return gear_; }
 
@@ -748,6 +779,7 @@ public:
     int startEvent(int def, int site);
     float eventProgress(const WorldEvent& e) const { return stageShare(e); }
     float eventAmount(const WorldEvent& e) const { return stageAmount(e); }
+    float eventTimeLimit(const WorldEvent& e) const { return stageTimeLimit(e); }
     float eventSecondsLeft(const WorldEvent& e) const { return e.engaged ? stageTimeLimit(e) - e.stageTime : e.patienceLeft; }
     std::string writeEvents() const;
     bool readEvents(const mm::JsonVal& stored);
@@ -959,6 +991,8 @@ private:
     void engagePack(Actor& a);
     bool busyMove(Actor& a, mm::Vec2& desired, float& maxSpeed, bool& turn) const;
     static void recoverPools(Actor& a, float dt);
+    void rise(Actor& p);
+    void skydive(Actor& p, const PlayerInput& in, float dt);
     void updatePlayer(Actor& p, const PlayerInput& in, float dt);
     /** Combat state, weapon draw/stow, head look-at and animation springs of every actor. */
     void updateStances(float dt);
@@ -1130,6 +1164,7 @@ private:
     Actor* colossalPrey(const Actor& a);
     bool colossalErrand(Actor& a, Intent& in);
     int errandRunner(mm::Vec2 at) const;
+    void watchForDesertion(const DistrictDef& def, bool heroesHere);
     void creditColossalDamage(int attacker, const Actor& target, float amount);
     void playColossal(SkillAnim anim, float windup);
     void nameMove(const std::string& name);
@@ -1140,9 +1175,14 @@ private:
     void runAway(Actor& a, const EnemyDef& def, float dt);
     const Actor* nearestPartyMember(mm::Vec2 at) const;
     void spawnWaves(WorldEvent& e);
+    void sendRaider(WorldEvent& e, const RaidReserve& raider);
+    void pourIn(WorldEvent& e);
+    void collapse(Actor& a);
     void spawnWave(WorldEvent& e, const EventWave& wave);
     void trackWaves(WorldEvent& e);
     void disengage(WorldEvent& e);
+    void forfeit(WorldEvent& e, bool pays);
+    void forfeitBegunEvents();
     void enterStage(WorldEvent& e, int stage);
     void advanceEvent(WorldEvent& e, EventOutcome outcome);
     bool stageWon(const WorldEvent& e) const;
@@ -1231,7 +1271,7 @@ private:
     void overheat(Actor& a, const EnemyDef& def);
     void coolDown(Actor& a, const EnemyDef& def);
     void enemyDefeated(Actor& target);
-    void creditDefeat(int enemy);
+    void creditDefeat(int enemy, bool pays = true);
     void rollLoot(const LootTable& table);
     void gainItem(int item, int count);
     void updateQuests();

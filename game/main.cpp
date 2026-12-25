@@ -105,7 +105,8 @@ void usage() {
         "  --flycam <dx>,<h>,<dz>,<yaw>,<pitch>[,<fov>]  Freie Flugkamera relativ zur Bezirksmitte\n"
         "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
-        "  --simulate <combat|dungeon|boss|town|gegner>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
+        "  --simulate <combat|dungeon|boss|town|gegner|abwurf>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
+        "                            abwurf = der Held faellt ueber dem naechsten Abwurfpunkt vom Himmel\n"
         "                            gegner = Kampf gegen den mit --gegner genannten Gegner\n"
         "  --gegner <id|fraktion|all>  Gegner ansehen (assets/enemies/*.json, mit --camera), z. B. scrap_baron\n"
         "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, alert, spawn oder eine Faehigkeit des Gegners;\n"
@@ -459,6 +460,7 @@ int main(int argc, char** argv) {
         if (args.simulate == "combat") game.debugCombat(true);
         if (args.simulate == "flight") game.debugFlight(true);
         if (args.simulate == "town") game.townFight();
+        if (args.simulate == "abwurf") game.dropFromSky();
         game.showcase(args.showcase);
         const bool enemyFight = args.simulate == "gegner";
         if (!args.enemy.empty() && !(enemyFight ? game.startEnemyFight(args.enemy) : game.previewEnemies(args.enemy, args.enemyMotion, args.enemySeconds))) {

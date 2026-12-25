@@ -8,7 +8,7 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr float WATCH_RANGE = 26.0f, SCALING_MARGIN = 20.0f;
+constexpr float WATCH_RANGE = 26.0f, SCALING_MARGIN = 20.0f, CLOSER_BY = 5.0f;
 constexpr float RISE_SECONDS = 3.0f, FAREWELL_SECONDS = 7.0f;
 constexpr float FIRST_PAUSE = 5.0f, PAUSE_AFTER_MOVE = 1.6f, HINDERED_PACE = 0.45f, HINDERED_SECONDS = 9.0f;
 constexpr float DEVICE_REACH = 3.2f, SHARD_REACH = 1.9f, SHARD_SCATTER = 3.2f;
@@ -189,7 +189,9 @@ void WorldSim::creditColossalDamage(int attacker, const Actor& target, float amo
     const float share = std::min(amount, target.hp) / std::max(1.0f, target.maxHp);
     const bool body = target.colossal < 0;
     if (body && colossus_.channel > 0) colossus_.channelDamage += share;
-    if (!by || !partyMember(*by) || by->bot) return;
+    if (!by || !partyMember(*by)) return;
+    districts_->encounter(map_->id).joined = true;
+    if (by->bot) return;
     districts_->credit(map_->id, by->name, ContributionKind::Damage, share * (body ? BODY_POINTS : PART_POINTS));
 }
 
@@ -565,6 +567,22 @@ void WorldSim::chooseColossalAttack(const DistrictDef& def, float dt) {
     colossus_.pause = c.attacks[size_t(attack)].windup + PAUSE_AFTER_MOVE;
 }
 
+void WorldSim::watchForDesertion(const DistrictDef& def, bool heroesHere) {
+    EncounterStatus& e = districts_->encounter(def.map);
+    const bool returning = std::any_of(actors_.begin(), actors_.end(), [&](const Actor& a) { return partyMember(a) && a.alive() && a.anim.diving; });
+    float distance = 1e9f;
+    for (const Actor& a : actors_)
+        if (partyMember(a) && a.alive()) distance = std::min(distance, length(flat(a.anim.pos) - colossus_.at));
+    colossus_.nearest += length(colossus_.at - colossus_.watchedAt);
+    colossus_.watchedAt = colossus_.at;
+    const bool closingIn = distance < colossus_.nearest - CLOSER_BY;
+    if (heroesHere || returning) colossus_.nearest = 1e9f;
+    else if (closingIn) colossus_.nearest = distance;
+    if (heroesHere || returning || closingIn) e.deserted = 0;
+    if (e.forsaken() && !colossus_.forsaken) announce("Kehrt zu " + def.colossus.name + " zurueck, sonst ist der Kampf verloren!");
+    colossus_.forsaken = e.forsaken();
+}
+
 void WorldSim::updateColossus(const DistrictDef& def, float dt) {
     const MapId map = def.map;
     districts_->attend(map);
@@ -593,7 +611,9 @@ void WorldSim::updateColossus(const DistrictDef& def, float dt) {
         return;
     }
     bombard(def, dt);
-    if (heroesNear(home, def.colossus.arena + WATCH_RANGE).empty()) {
+    const bool heroesHere = !heroesNear(home, def.colossus.arena + WATCH_RANGE).empty();
+    watchForDesertion(def, heroesHere);
+    if (!heroesHere && !e.joined) {
         for (size_t i = 0; i < colossus_.partSpots.size(); ++i) movePart(def, i, dt);
         return;
     }

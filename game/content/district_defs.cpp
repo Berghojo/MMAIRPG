@@ -451,6 +451,13 @@ DistrictDef readDistrict(const JsonReader& r, const EnemyCatalog& enemies) {
     DistrictDef d;
     if (!parseMapId(r.text("map", true), d.map)) r.complain("'map' ist keine Karte");
     r.point("heart", d.heart, true);
+    for (const JsonReader& a : r.list("airDrops")) {
+        AirDrop drop;
+        drop.id = a.text("id", true);
+        drop.name = a.text("name", true);
+        a.point("at", drop.at, true);
+        d.airDrops.push_back(drop);
+    }
     const JsonReader phases = r.child("phases");
     for (int p = 0; p < DISTRICT_PHASES; ++p) d.phases[size_t(p)] = readPhase(phases.child(phaseKey(DistrictPhase(p))));
     for (const JsonReader& s : r.list("structures")) {

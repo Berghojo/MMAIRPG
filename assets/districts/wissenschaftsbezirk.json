@@ -1,6 +1,14 @@
 {
   "map": "wissenschaftsbezirk",
   "heart": [-76, -66],
+  "airDrops": [
+    {"id": "sternwarte", "name": "Sternwarte", "at": [-78.0, -38.0]},
+    {"id": "campus", "name": "Forschungscampus", "at": [68.0, 72.0]},
+    {"id": "labore", "name": "Versuchslabore", "at": [-68.0, 104.0]},
+    {"id": "uhrengarten", "name": "Uhrengarten", "at": [64.0, -266.0]},
+    {"id": "kristallallee", "name": "Kristallallee", "at": [166.0, 4.0]},
+    {"id": "uhrturm", "name": "Grosse Weltuhr", "at": [332.0, -118.0]}
+  ],
   "phases": {
     "normal": {
       "title": "Forschungsbetrieb",

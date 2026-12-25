@@ -1,6 +1,13 @@
 {
   "map": "dietiefe",
   "heart": [0, 2],
+  "airDrops": [
+    {"id": "thronhalle", "name": "Schrottthronhalle", "at": [-132.0, 170.0]},
+    {"id": "laternenstollen", "name": "Laternenstollen", "at": [-172.0, 22.0]},
+    {"id": "bergemarkt", "name": "Bergemarkt", "at": [-120.0, -138.0]},
+    {"id": "haengebruecken", "name": "Haengebruecken", "at": [70.0, -14.0]},
+    {"id": "siedlung", "name": "Zentrale Siedlung", "at": [-42.0, -66.0]}
+  ],
   "phases": {
     "normal": {
       "title": "Alltag im Schacht",

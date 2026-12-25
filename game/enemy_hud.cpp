@@ -98,6 +98,7 @@ void Game::drawEnemyPlates(const hud::Kit& K, const Actor* focus) {
         float sx, sy;
         if (distance > PLATE_METRES || !camera_.worldToScreen(a.anim.pos + Vec3{0, PLATE_ABOVE_HEAD * a.anim.scale, 0}, sx, sy)) continue;
         const bool isFocus = &a == focus;
+        if (a.enemy.horde() && !isFocus && a.hp >= a.maxHp) continue;
         const float width = (def->towering() ? 104 : 72) * u, height = (isFocus ? 7 : 5) * u, k = a.hp / a.maxHp;
         const uint32_t rank = rankColour(def->rank);
         hud::BarStyle bar{hud::HP};

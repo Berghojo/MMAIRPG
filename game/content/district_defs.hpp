@@ -203,9 +203,16 @@ struct DistrictReward {
     int xp = 0, coins = 0;
 };
 
+/** Fixed place where fallen heroes come back, falling from the sky. */
+struct AirDrop {
+    std::string id, name;
+    mm::Vec2 at;
+};
+
 struct DistrictDef {
     MapId map = MapId::Innenstadt;
     mm::Vec2 heart;
+    std::vector<AirDrop> airDrops;
     std::array<DistrictPhaseDef, DISTRICT_PHASES> phases;
     std::vector<StructureDef> structures;
     ColossalDef colossus;
