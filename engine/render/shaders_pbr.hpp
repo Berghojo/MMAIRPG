@@ -28,6 +28,7 @@ layout(std430, binding = 12) readonly buffer PbrInstances { PbrInstance u_pbrIns
 uniform int u_instanceIndex;
 uniform mat4 u_lightViewProj;
 
+out vec3 v_world;
 out vec2 v_uv;
 out vec4 v_color;
 flat out int v_inst;
@@ -44,6 +45,7 @@ void main() {
         u_bones[b + int(a_bones.w)] * a_weights.w;
   }
   vec4 wp = m * vec4(a_pos, 1.0);
+  v_world = wp.xyz;
   v_uv = a_uv;
   v_color = a_color;
   v_inst = idx;
@@ -292,7 +294,8 @@ float loomingCover() {
   if (along > 0.0 && along < far) cover = min(cover, smoothstep(1.6, 4.0, length(off - dir * along)));
   return cover;
 }
-
+)"
+R"(
 void main() {
   if (u_isCharacterPass == 0 && u_cameraCutaway.w > 0.0 && v_world.y > u_cameraCutaway.y - 0.95) {
     vec3 seg = u_cameraCutaway.xyz - u_camPos.xyz;
