@@ -458,7 +458,7 @@ void WorldSim::tickZone(const AbilityZone& z, Actor& owner, const SkillDef& sk) 
         const Vec2 inward = flat(z.pos) - flat(o.anim.pos);
         if (length(inward) > def.radius + reachOfBody(o)) continue;
         if (partyAlly(owner, o) && o.alive()) {
-            if (def.heal > 0 && o.hp < o.maxHp) heal(owner, o, def.heal);
+            if (def.heal > 0 && o.hp < o.maxHp) heal(owner, o, def.heal * healingOf(owner));
             if (def.guard > 0) guardActor(o, def.guard, def.tick + ZONE_GUARD_OVERLAP);
         } else if (hostileTo(owner, o)) {
             if (def.damage > 0) damageFrom(owner.id, z.pos, o, def.damage * outgoing(owner), 1.0f, false);

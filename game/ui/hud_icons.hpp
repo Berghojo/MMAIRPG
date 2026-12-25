@@ -7,7 +7,7 @@
 
 namespace game {
 
-enum class HudIcon : uint8_t { Guard, Heal, Attack, Dodge, Skull, Radiation, Count };
+enum class HudIcon : uint8_t { Guard, Heal, Attack, Dodge, Skull, Radiation, Clock, Crosshair, Burst, Heart, Count };
 inline constexpr int HUD_ICONS = int(HudIcon::Count);
 
 struct HudIconAtlas {

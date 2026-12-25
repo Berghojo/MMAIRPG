@@ -194,7 +194,7 @@ void WorldSim::evolvedSupport(Actor& owner, const EvolvedMoment& m, const Abilit
     for (Actor* o : reached) {
         SkillEffects& fx = o->fx;
         switch (t.effect) {
-            case TriggerEffect::Mend: heal(owner, *o, t.heal * m.share); break;
+            case TriggerEffect::Mend: heal(owner, *o, t.heal * m.share * healingOf(owner)); break;
             case TriggerEffect::Shield:
                 fx.shield = std::max(fx.shield, std::min(fx.shield + t.amount, o->maxHp * LARGEST_SHIELD_SHARE));
                 fx.shieldTime = std::max(fx.shieldTime, t.seconds > 0 ? t.seconds : SHIELD_SECONDS);

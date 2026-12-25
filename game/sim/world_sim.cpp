@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "game/content/city.hpp"
+#include "game/content/items.hpp"
 #include "game/content/maps.hpp"
 #include "game/sim/nav.hpp"
 #include "game/sim/walker.hpp"
@@ -93,7 +94,7 @@ constexpr float STEER_LOOK = 0.9f;  // m checked ahead per candidate direction
 }  // namespace
 
 WorldSim::WorldSim(const Heightfield& hf, uint32_t seed, ColliderQuery colliders)
-    : hf_(hf), colliders_(std::move(colliders)), rng_(seed ^ 0xa11ceu), seed_(seed) {
+    : hf_(hf), colliders_(std::move(colliders)), rng_(seed ^ 0xa11ceu), critRng_(seed ^ 0xc417u), seed_(seed) {
     ground_.hf = &hf_;
 }
 
@@ -283,7 +284,7 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     constexpr float FREE_CLIMB = 0.28f;
     constexpr float MIN_SLOPE_RUN = 0.45f;
     CharacterState& s = a.anim;
-    if (a.fx.slowTime > 0 && a.dashTime <= 0 && !a.ability.active()) maxSpeed *= 1.0f - a.fx.slow;
+    if (a.dashTime <= 0 && !a.ability.active()) maxSpeed *= a.fx.slowFactor();
     const Vec2 target = desired * maxSpeed;
     const bool slowing = length(target) < length(s.velocity) || dot(target, s.velocity) < 0;
     const float accel = 1.0f - std::exp(-dt * (slowing ? decelRate : accelRate));
@@ -452,6 +453,11 @@ void WorldSim::startAction(Actor& a, Action act) {
     }
 }
 
+bool WorldSim::rollsCritical(const Actor* attacker, const Actor& target) {
+    if (!criticalHits_ || !attacker || !partyMember(*attacker) || target.faction != Faction::Hostile) return false;
+    return critRng_.chance(classDef(attacker->cls).critChance);
+}
+
 void WorldSim::damage(Actor& attacker, Actor& target, float amount, float threatMul) {
     damageFrom(attacker.id, attacker.anim.pos, target, amount, threatMul);
 }
@@ -474,6 +480,11 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         }
         return;
     }
+    const bool scripted = threatMul <= 0;
+    const Actor* attacker = find(attackerId);
+    const bool critical = !scripted && rollsCritical(attacker, target);
+    if (critical) amount *= classDef(attacker->cls).critDamage;
+    if (!scripted && partyMember(target)) amount *= armorFactor(classDef(target.cls).armor);
     if (target.kind == EnemyKind::Boss) amount *= raidDamageTaken(target);
     if (target.enemy.active()) amount *= enemyDamageTaken(target, {from.x, from.z});
     if (target.colossal != NOT_COLOSSAL) {
@@ -490,7 +501,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         if (const Actor* by = find(attackerId); by && by->faction == Faction::Player)
             target.threat.add(attackerId, amount * classDef(by->cls).threat * threatMul);
     if (target.fx.guardTime > 0) {
-        amount *= 1.0f - target.fx.guard;
+        amount *= target.fx.guardFactor();
         raiseWarded(target, attackerId);
     }
     if (target.enemy.barrier > 0 && (amount = barrierAbsorbs(target, amount, attackerId, mid)) <= 0) return;
@@ -517,6 +528,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
             applyHitImpulse(target.anim, target.anim.hitDir, 1.1f);
         }
         events_.push_back({CombatEvent::Kill, attackerId, target.id, amount, mid});
+        events_.back().critical = critical;
         if (target.enemy.active()) enemyDefeated(target);
         if (run_.active && target.instance) {
             if (target.faction == Faction::Hostile) {
@@ -543,6 +555,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         if (running && running->cancel.interruptible && target.ability.time < running->firstEffect() && amount >= HEAVY_BLOW_SHARE * target.maxHp)
             breakAbility(target, attackerId);
         events_.push_back({CombatEvent::Hit, attackerId, target.id, amount, mid});
+        events_.back().critical = critical;
         if (!target.enemy.active() || flinch) target.attackCooldown = std::max(target.attackCooldown, 0.6f);
     }
 }
@@ -654,7 +667,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
                 if (m.faction == a.faction && m.slot >= 0 && m.alive() && m.instance == a.instance && m.hp < m.maxHp &&
                     length(flatPos(m.anim.pos) - flatPos(s.pos)) <= ba.sparkRange && m.hp / m.maxHp < k)
                     k = m.hp / m.maxHp, low = &m;
-            if (low) heal(a, *low, st.heal, 0, 0);
+            if (low) heal(a, *low, st.heal * healingOf(a), 0, 0);
         }
     }
 }
@@ -973,7 +986,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         return;
     }
     Vec2 desired = in.move;
-    float maxSpeed = (in.sprint ? PLAYER_SPRINT : PLAYER_RUN) * (p.fx.hasteTime > 0 ? 1.0f + p.fx.haste : 1.0f);
+    float maxSpeed = (in.sprint ? PLAYER_SPRINT : PLAYER_RUN) * p.fx.hasteFactor();
     bool turn = true;
     if (isAttack(s.action) && p.dashTime <= 0) {
         const float t = s.actionTime / actionLength(p);

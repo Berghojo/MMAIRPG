@@ -328,6 +328,17 @@ Wachen und Figuren ohne Klasse behalten das Schwert (`AttackStyle::Sword`).
 Kein Halten-Schild beim Bollwerk. Fuer die Animation: `CharacterState::attackStyle`/`attackStep` (Klinge Schritt 3 = Attack3, Schuetze
 Schritt 1 = Ablassen in Attack2), Dauer `attackStepDuration(style, step)`.
 
+**Klassenwerte** (`makeClasses`, links in der Leiste am unteren Rand; gruen = durch einen Buff erhoeht, rot = gesenkt):
+
+| Klasse | Ruestung | Krit-Chance | Krit-Schaden | Heilkraft |
+|---|---|---|---|---|
+| Bollwerk | 30 | 5 % | 150 % | 100 % |
+| Feldscher | 12 | 5 % | 150 % | 115 % |
+| Klinge | 15 | 20 % | 175 % | 100 % |
+| Schuetze | 10 | 15 % | 200 % | 100 % |
+
+Ruestung mindert Treffer auf 100 / (100 + Ruestung). Heilkraft staerkt gewirkte Heilung und Schilde. Ausruestung bleibt reines Aussehen.
+
 Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, Regeln: [docs/class_concepts.md](docs/class_concepts.md)):
 
 | Klasse | Fähigkeit | Wirkung | Abklingzeit |

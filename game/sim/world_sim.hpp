@@ -75,6 +75,12 @@ struct SkillEffects {
     int wardSlot = -1;                  // the own ability whose guard is up: it answers to blocked attacks
     AbilityBuild wardBuild;
     float wardPause = 0;
+
+    float damageFactor() const { return powerTime > 0 ? 1.0f + power : 1.0f; }
+    float hasteFactor() const { return hasteTime > 0 ? 1.0f + haste : 1.0f; }
+    float slowFactor() const { return slowTime > 0 ? 1.0f - slow : 1.0f; }
+    float guardFactor() const { return guardTime > 0 ? 1.0f - guard : 1.0f; }
+    float recoveryFactor() const { return stallTime > 0 ? 1.0f - stall : 1.0f; }
 };
 
 /** Energie: the only resource outside skills, and only a dodge spends it. Attacks, combos, jumps and
@@ -489,6 +495,7 @@ struct CombatEvent {
     uint8_t step = 0;  // AbilityMark: index of the marker; Evolved: index of the trigger
     AbilityBuild build;  // AbilityMark, Evolved: the ranks behind it
     mm::Vec3 from{};     // Evolved: where a leaping effect comes from
+    bool critical = false;  // Hit, Kill
 };
 
 /** A steam-rifle bullet or thrown vial (class skills). */
@@ -629,6 +636,9 @@ public:
 
     WorldSim(const mm::Heightfield& hf, uint32_t seed, ColliderQuery colliders);
     ~WorldSim();
+
+    /** Measurements switch the luck off: every hit then deals its plain damage. */
+    void setCriticalHits(bool on) { criticalHits_ = on; }
 
     void spawnPlayer(const std::string& name, mm::Vec2 at, ClassId cls = ClassId::Klinge);
     void spawnPlayer(const std::string& name, mm::Vec2 at, ClassId cls, Sex sex);
@@ -891,6 +901,8 @@ private:
     void tickSkills(Actor& a, float dt);
     void updateProjectiles(float dt);
     float outgoing(const Actor& a) const;
+    bool rollsCritical(const Actor* attacker, const Actor& target);
+    float healingOf(const Actor& a) const { return partyMember(a) ? classDef(a.cls).healingPower : 1.0f; }
     void launchProjectile(Actor& a, const SkillDef& sk, float scale);
     Projectile abilityShot(const Actor& owner, const SkillDef& sk, int slot, mm::Vec2 direction, float amount) const;
     /** Releases a shot with the further projectiles the ability fans out beside it. */
@@ -1263,6 +1275,8 @@ private:
     void pushActorsOutOfWalker();
     ColliderQuery colliders_;
     mm::Rng rng_;
+    mm::Rng critRng_;
+    bool criticalHits_ = true;
     std::vector<Actor> actors_;
     std::vector<CombatEvent> events_;
     std::vector<mm::Collider> scratch_;

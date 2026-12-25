@@ -76,15 +76,15 @@ void Kit::panel(float x, float y, float w, float h, uint32_t accent, float alpha
 
 void Kit::bar(float x, float y, float w, float h, float k, const BarStyle& st, float chip, float shield) const {
     k = std::clamp(k, 0.0f, 1.0f);
+    shield = std::max(shield, 0.0f);
+    const float fit = 1.0f / std::max(1.0f, k + shield);
+    k *= fit, chip *= fit, shield *= fit;
     const float r = std::min(st.radius * u, h / 2);
     if (st.frame) b.shape(x - u, y - u, w + 2 * u, h + 2 * u, ShapeStyle{mm::packColor(0, 0, 0, 120), 0, r + u});
     b.shape(x, y, w, h, ShapeStyle{st.back, 0, r});
     if (chip > k) b.shape(x, y, w * std::min(chip, 1.0f), h, ShapeStyle{CHIP, 0, r});
+    if (shield > 0) b.shape(x, y, std::max(w * (k + shield), 2 * r), h, ShapeStyle{SHIELD, 0, r});
     if (k > 0) b.shape(x, y, std::max(w * k, 2 * r), h, ShapeStyle{st.fill, 0, r});
-    if (shield > 0) {
-        const float sw = w * std::min(shield, 1.0f);
-        b.shape(x, y + h * 0.55f, sw, h * 0.45f, ShapeStyle{SHIELD, 0, r * 0.6f});
-    }
     for (int i = 1; i < st.segments; ++i) {
         const float sx = x + w * float(i) / float(st.segments);
         b.shape(sx - 0.75f * u, y, 1.5f * u, h, ShapeStyle{mm::packColor(4, 4, 6, 220)});

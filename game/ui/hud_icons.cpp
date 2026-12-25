@@ -80,6 +80,22 @@ float iconSdf(HudIcon icon, P p) {
             const float blades = std::max(std::max(radius - 0.9f, 0.3f - radius), (fold - mm::PI / 6) * radius);
             return U(blades, circle(p, {0, 0}, 0.17f));
         }
+        case HudIcon::Clock: {
+            const float ring = S(circle(p, {0, 0}, 0.86f), circle(p, {0, 0}, 0.64f));
+            return U(ring, U(segment(p, {0, 0}, {0, -0.42f}, 0.085f), segment(p, {0, 0}, {0.3f, 0.18f}, 0.085f)));
+        }
+        case HudIcon::Crosshair: {
+            float d = U(S(circle(p, {0, 0}, 0.66f), circle(p, {0, 0}, 0.5f)), circle(p, {0, 0}, 0.14f));
+            for (int k = 0; k < 4; ++k) d = U(d, segment(rot(p, float(k) * mm::PI / 2), {0, -0.92f}, {0, -0.44f}, 0.075f));
+            return d;
+        }
+        case HudIcon::Burst: {
+            float d = circle(p, {0, 0}, 0.3f);
+            for (int k = 0; k < 8; ++k) d = U(d, triangle(rot(p, float(k) * mm::PI / 4), {-0.17f, -0.2f}, {0.17f, -0.2f}, {0, k % 2 ? -0.62f : -0.98f}));
+            return d;
+        }
+        case HudIcon::Heart:
+            return U(U(circle(p, {-0.37f, -0.26f}, 0.42f), circle(p, {0.37f, -0.26f}, 0.42f)), triangle(p, {-0.74f, -0.06f}, {0.74f, -0.06f}, {0, 0.82f}));
         case HudIcon::Count: break;
     }
     return 1;

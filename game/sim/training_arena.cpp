@@ -37,6 +37,7 @@ Heightfield levelTrainingGround() {
 
 TrainingArena::TrainingArena(const Heightfield& ground, WorldSim::ColliderQuery colliders, ClassId cls, Sex sex, const TrainingPlace& place)
     : sim_(std::make_unique<WorldSim>(ground, 1, std::move(colliders))), at_(place.at), yaw_(place.yaw), targetCount_(place.lone ? 1 : TARGETS), lone_(place.lone) {
+    sim_->setCriticalHits(false);
     sim_->enemyGroupsTarget = 0;
     sim_->spawnPlayer("Pruefling", at_, cls, sex);
     height_ = performer().anim.pos.y;

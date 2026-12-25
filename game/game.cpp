@@ -1796,9 +1796,10 @@ void Game::spawnEffects() {
                 const bool friendHurt = t && t->faction == Faction::Player;
                 const uint32_t col = isKill ? packColor(255, 120, 80) : friendHurt ? packColor(255, 110, 100) : packColor(255, 230, 160);
                 constexpr float SMALLEST_SHOWN_DAMAGE = 0.5f;
+                constexpr uint32_t CRITICAL_COLOUR = packColor(255, 150, 40);
                 if (e.damage < SMALLEST_SHOWN_DAMAGE) break;
-                const bool big = isKill || e.damage >= 20;
-                texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), col, 0, big ? FloatText::Big : FloatText::Damage,
+                const bool big = isKill || e.critical || e.damage >= 20;
+                texts_.push_back({e.where + Vec3{0, e.critical ? 0.75f : 0.5f, 0}, fmt(e.critical ? "%.0f!" : "%.0f", e.damage), e.critical ? CRITICAL_COLOUR : col, 0, big ? FloatText::Big : FloatText::Damage,
                                   float(fx_.range(-1, 1))});
                 break;
             }

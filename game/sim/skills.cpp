@@ -190,8 +190,7 @@ bool WorldSim::swapPlayerClass(ClassId cls, Sex sex) {
 
 float WorldSim::outgoing(const Actor& a) const {
     if (a.faction != Faction::Player) return a.damageMul;
-    const float power = a.fx.powerTime > 0 ? 1.0f + a.fx.power : 1.0f;
-    return classDef(a.cls).damage * a.damageMul * power;
+    return classDef(a.cls).damage * a.damageMul * a.fx.damageFactor();
 }
 
 const SkillDef& skillOf(const Actor& a, int slot) { return abilityDef(classDef(a.cls).skills[size_t(slot)].id, a.evolution[size_t(slot)]); }
@@ -380,11 +379,11 @@ void WorldSim::skillReachAlly(Actor& a, Actor& o, const SkillDef& sk, float scal
             if (e.faction == Faction::Hostile && e.alive() && !e.threat.empty() && e.instance == a.instance) e.threat.add(a.id, th);
         return;
     }
-    if (sk.heal > 0 || sk.shield > 0) heal(a, o, sk.heal * scale, sk.shield * scale, sk.guardTime > 0 ? sk.guardTime : ALLY_SHIELD_SECONDS);
+    if (sk.heal > 0 || sk.shield > 0) heal(a, o, sk.heal * scale * healingOf(a), sk.shield * scale * healingOf(a), sk.guardTime > 0 ? sk.guardTime : ALLY_SHIELD_SECONDS);
     if (sk.shield > 0) events_.push_back({CombatEvent::Absorb, a.id, o.id, 0, o.anim.pos + Vec3{0, 1.6f, 0}});
     if (sk.allyGuard > 0 && o.id != a.id) guardActor(o, sk.allyGuard, sk.guardTime);
     if (sk.regen > 0 && sk.regenTime > 0) {
-        o.fx.regen = sk.regen * scale;
+        o.fx.regen = sk.regen * scale * healingOf(a);
         o.fx.regenTicks = std::max(1, int(std::lround(sk.regenTime)));
         o.fx.regenTick = 1.0f;
         o.fx.regenBy = a.id;
@@ -418,7 +417,7 @@ bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float sl
 }
 
 void WorldSim::tickSkills(Actor& a, float dt) {
-    const float recovery = a.fx.stallTime > 0 ? dt * (1.0f - a.fx.stall) : dt;
+    const float recovery = dt * a.fx.recoveryFactor();
     a.fx.stallTime = std::max(0.0f, a.fx.stallTime - dt);
     for (float& c : a.cooldown) c = std::max(0.0f, c - recovery);
     SkillEffects& f = a.fx;

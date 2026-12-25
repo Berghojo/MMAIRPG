@@ -21,12 +21,23 @@ ClassDef describe(const char* name, const char* role, PartyRole partyRole, Attac
     return d;
 }
 
+void setCombatStats(ClassDef& d, float armor, float critChance, float critDamage, float healingPower) {
+    d.armor = armor;
+    d.critChance = critChance;
+    d.critDamage = critDamage;
+    d.healingPower = healingPower;
+}
+
 std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
     std::array<ClassDef, size_t(ClassId::Count)> c{};
     c[size_t(ClassId::Bollwerk)] = describe("Bollwerk", "Verteidiger", PartyRole::Tank, AttackStyle::SabreShield, 230, 0.8f, 3.0f, 1.8f);
     c[size_t(ClassId::Feldscher)] = describe("Feldscher", "Heiler", PartyRole::Healer, AttackStyle::LanternStaff, 150, 0.6f, 1.0f, 7.0f);
     c[size_t(ClassId::Klinge)] = describe("Klinge", "Nahkampf", PartyRole::Damage, AttackStyle::DualCleaver, 160, 1.15f, 1.0f, 1.6f);
     c[size_t(ClassId::Schuetze)] = describe("Schuetze", "Fernkampf", PartyRole::Damage, AttackStyle::Rifle, 135, 1.1f, 1.0f, 11.0f);
+    setCombatStats(c[size_t(ClassId::Bollwerk)], 30, 0.05f, 1.5f, 1.0f);
+    setCombatStats(c[size_t(ClassId::Feldscher)], 12, 0.05f, 1.5f, 1.15f);
+    setCombatStats(c[size_t(ClassId::Klinge)], 15, 0.20f, 1.75f, 1.0f);
+    setCombatStats(c[size_t(ClassId::Schuetze)], 10, 0.15f, 2.0f, 1.0f);
     for (const auto& ability : abilityLibrary().abilities) c[size_t(ability->classIndex)].skills.set(size_t(ability->slot), abilityDef(ability->base.id));
     return c;
 }

@@ -23,7 +23,7 @@ constexpr uint32_t HP = mm::packColor(224, 82, 77);
 constexpr uint32_t HP_FRIEND = mm::packColor(112, 200, 128);
 constexpr uint32_t BOSS = mm::packColor(196, 46, 56);
 constexpr uint32_t CHIP = mm::packColor(255, 226, 168, 230);
-constexpr uint32_t SHIELD = mm::packColor(214, 232, 255, 235);
+constexpr uint32_t SHIELD = mm::packColor(92, 176, 255);
 constexpr uint32_t ENERGY = mm::packColor(232, 232, 236);
 constexpr uint32_t STEAM = mm::packColor(148, 214, 232);
 constexpr uint32_t PANEL = mm::packColor(11, 13, 18, 172);
@@ -74,7 +74,8 @@ struct Kit {
 
     // ---- primitives (x, y, w, h in device px)
     void panel(float x, float y, float w, float h, uint32_t accent = 0, float alpha = 1) const;
-    /** Health-style bar; `chip` >= 0 draws the lagging damage trail, `shield` an absorb overlay on top. */
+    /** Health-style bar; `chip` >= 0 draws the lagging damage trail, `shield` continues the fill in its own colour; health and
+     *  shield beyond a full bar shrink together so both stay visible. */
     void bar(float x, float y, float w, float h, float k, const BarStyle& st, float chip = -1, float shield = 0) const;
     /** A key cap ("E", "LMB"), top-left at (x, y), `h` tall; returns its width. */
     float keycap(std::string_view key, float x, float y, float h, uint32_t textColor = TEXT) const;

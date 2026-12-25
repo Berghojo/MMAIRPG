@@ -104,6 +104,7 @@ struct GameOptions {
     float turnaroundShrugDegrees = 0.0f;
     bool showcaseNaked = false;
     ClassSet classSet = ClassSet::Messing;
+    std::string previewEffects;  // --buffs: shown beside the skill bar without earning them
     int lootCollection = -1;  // start with a whole legendary set (for trying it out)
     int relicCollection = -1, relicOrnaments = 0;  // showcase in a world boss collection
     int armorTier = 0;
@@ -216,7 +217,13 @@ private:
     void updateAudio(float dt);  // AUDIO: sim events, footsteps, listener -> mixer commands
     // ---- HUD (game/hud.cpp; look and primitives in game/ui/hud_kit.*)
     void drawHud(int w, int h);
-    void drawPlayerHud(const hud::Kit& K, int w, int h);    // health, energy, skill bar (bottom centre)
+    void drawPlayerHud(const hud::Kit& K, int w, int h);
+    void drawHeroStats(const hud::Kit& K, const Actor& hero, float x, float y) const;
+    void drawHeroEmblem(const hud::Kit& K, const Actor& hero, float centreX, float centreY) const;
+    void drawSkillRow(const hud::Kit& K, const Actor& hero, float x, float y) const;
+    void drawVitals(const hud::Kit& K, const Actor& hero, float x, float top, float width);
+    void drawPurse(const hud::Kit& K, float x, float y) const;
+    void drawSteamGauge(const hud::Kit& K, const Actor& hero, int w, int h) const;
     void drawTargetHud(const hud::Kit& K, int w, int h);    // nameplates, focus target frame, combat text
     void drawArtStyleLabel(const hud::Kit& K, int w);
     void drawInstanceHud(const hud::Kit& K, int w, int h);  // waypoint, prompts, dungeon tracker, boss bar, banners
@@ -406,7 +413,6 @@ private:
     void collectRewards(float dt);
     void drawEnemyPlates(const hud::Kit& K, const Actor* focus);
     void drawCurse(const hud::Kit& K, const Actor& cursed, float x, float y);
-    void drawProgressHud(const hud::Kit& K, int w, int h);
     void drawRewardToasts(const hud::Kit& K, int h);
     void drawQuestTracker(const hud::Kit& K, int w);
     float drawEventTracker(const hud::Kit& K, int w, float y);

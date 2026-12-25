@@ -391,6 +391,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   sizes are 1080p px times `Kit::u` (`hudScale()/2`, follows the framebuffer height). Screens: `game/hud.cpp`.
   Glyphs (role emblems, attack, dodge, skull): `game/ui/hud_icons.*`; the skills' painted icons are
   `game/content/skill_icons.*` (baked at the HUD scale by `Game::ensureSkillIcons`).
+- The bar at the bottom (`game/action_bar.cpp`: stats, class emblem with level and XP ring, skills, health and energy below them, purse) reads its stats from
+  `game/sim/hero_stats.*`: green = raised by a buff, red = lowered. Buff maths live only in the `SkillEffects::*Factor()` functions, shared by combat and display.
+  Armour, crit chance, crit damage and healing power are class values (`setCombatStats`, classes.cpp); equipment adds nothing. Scripted damage ignores armour and
+  `TrainingArena` switches crits off (`setCriticalHits`) so ability measurements stay exact. A shield is drawn as the blue end of the health bar (`Kit::bar`).
+  Look at it with `--buffs kraft,dampf,tempo,heilung,schild,fluch` or `--buffs alle`.
 - User-facing HUD strings stay German with ASCII transliteration; `--ui menu|steuerung|klassen|gruppe` opens a
   menu/panel for headless screenshots.
 

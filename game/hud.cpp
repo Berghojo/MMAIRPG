@@ -135,7 +135,6 @@ void Game::drawHud(int w, int h) {
         drawInstanceHud(K, w, h);
         drawPartyHud(K, w, h);
         drawPlayerHud(K, w, h);
-        drawProgressHud(K, w, h);
         drawRewardToasts(K, h);
         drawAnnouncement(K, w, h);
         drawColossusHud(K, w, h);
@@ -233,7 +232,6 @@ void Game::drawElevatorScreen(const hud::Kit& K, int w, int h) {
     K.bar(px + 64 * u, py + ph - 34 * u, pw - 128 * u, 9 * u, progress, bs);
 }
 
-// ---- bottom centre: name, health, Energie pips, skill bar (basic attack, keys 1-5, dodge)
 void Game::drawArtStyleLabel(const hud::Kit& K, int w) {
     const float u = K.u;
     const mm::ArtStyle& style = renderer_->settings.style;
@@ -245,109 +243,6 @@ void Game::drawArtStyleLabel(const hud::Kit& K, int w) {
     K.pill(centre - width / 2, top, width, height, std::min(1.0f, artStyleShown_ * 3));
     K.text(title, centre, top + 17 * u, TextStyle(titleStyle).at(Align::Center, VAlign::Middle));
     K.text(style.summary, centre, top + 36 * u, TextStyle(summaryStyle).at(Align::Center, VAlign::Middle));
-}
-
-void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
-    const float u = K.u;
-    const Actor& p = sim_->player();
-    const float slot = 52 * u, small = 42 * u, gap = 6 * u, side = 18 * u;
-    const float total = hud::ACTION_ROW_WIDTH * u;
-    const float cx = float(w) / 2, x0 = cx - total / 2;
-    const float slotY = float(h) - slot - 28 * u;
-    const float staminaY = slotY + slot + 8 * u, hpY = slotY - 30 * u;
-
-    if (raidRunning(*sim_)) drawRadiationMeter(K, p, x0, hpY - 30 * u, total * 0.4f);
-    drawCurse(K, p, x0, hpY - 16 * u);
-    const float k = p.hp / p.maxHp;
-    K.bar(x0, hpY, total, 16 * u, k, hud::BarStyle{hud::HP}, hpTrail(p.id, k), p.fx.shield / p.maxHp);
-    K.text(fmt("%.0f / %.0f", double(std::max(0.0f, p.hp)), double(p.maxHp)), cx, hpY + 8 * u, K.number(13).at(Align::Center, VAlign::Middle));
-    const bool canDodge = p.energy >= DODGE_ENERGY;
-    hud::BarStyle eb;
-    eb.fill = dodgeDenied_ > 0 ? hud::HOSTILE : canDodge ? hud::ENERGY : hud::mix(hud::ENERGY, hud::FAINT, 0.6f);
-    eb.back = dodgeDenied_ > 0 ? packColor(70, 14, 10, 220) : packColor(26, 20, 10, 210);
-    eb.radius = 1, eb.segments = int(std::lround(p.maxEnergy / DODGE_ENERGY));
-    K.bar(x0, staminaY, total, 3 * u, p.energy / p.maxEnergy, eb);
-    const bool steamMissing = p.steam < p.maxSteam - 0.5f;
-    if (p.alive() && (p.anim.airborne || p.steamBoosting || steamMissing)) {
-        float charX = float(w) * 0.5f, charY = float(h) * 0.5f;
-        if (!camera_.worldToScreen(p.anim.pos + Vec3{0, 1.25f, 0}, charX, charY)) {
-            charX = float(w) * 0.5f;
-            charY = float(h) * 0.5f;
-        }
-        const float arcRadius = 74 * u;
-        const float arcCx = std::clamp(charX + 18 * u, 90 * u, float(w) - arcRadius - 32 * u);
-        const float arcCy = std::clamp(charY, arcRadius + 30 * u, float(h) - arcRadius - 56 * u);
-        const float steamFrac = std::clamp(p.steam / std::max(1.0f, p.maxSteam), 0.0f, 1.0f);
-        const float minFrac = STEAM_BOOST_MIN / std::max(1.0f, p.maxSteam);
-        const bool replenishing = !p.steamBoosting && !p.anim.airborne && steamMissing;
-        K.steamTachometer(arcCx, arcCy, arcRadius, steamFrac, minFrac, p.steamBoosting, replenishing);
-    }
-
-    // one action slot: icon, key cap, wait sweep + seconds, stored charges + recharge line, ready / refused glows
-    struct Slot {
-        HudIcon glyph = HudIcon::Attack;  // used when `painted` is false
-        uint32_t tint = hud::TEXT;
-        bool painted = false;  // a class skill: its painted icon (game/content/skill_icons.*)
-        std::array<float, 4> uv{};
-        bool ready = true;
-        float wait = 0, span = 0;  // seconds left of what the slot waits for, and its full length
-        int count = -1;            // stored charges / dodges (-1 = none shown)
-        float refill = -1;         // 0..1 progress of the next charge (-1 = none)
-        float denied = 0, flash = 0;
-    };
-    auto drawSlot = [&](float x, float sz, const char* key, const Slot& sl) {
-        const float y = slotY + (slot - sz);
-        const float r = 4 * u;
-        if (sl.flash > 0) K.glow(x, y, sz, sz, hud::withAlpha(hud::GOLD, std::min(1.0f, sl.flash * 4)), 18 * u, 9);
-        if (sl.denied > 0) K.glow(x, y, sz, sz, hud::withAlpha(hud::HOSTILE, std::min(1.0f, sl.denied * 3)), 16 * u, 9);
-        const uint32_t edge = sl.denied > 0 ? hud::HOSTILE : sl.flash > 0 ? hud::GOLD : sl.ready ? packColor(255, 255, 255, 90) : packColor(255, 255, 255, 35);
-        K.b.shape(x, y, sz, sz, ShapeStyle{packColor(11, 13, 18, 200), edge, r, std::max(1.0f, u)});
-        if (sl.painted) {
-            const float in = 3 * u;
-            K.b.draw(*icons_, double(x + sz / 2), double(y + sz / 2), sz - 2 * in, sz - 2 * in, UvRect{sl.uv[0], sl.uv[1], sl.uv[2], sl.uv[3]},
-                     sl.ready ? 0xffffffffu : packColor(118, 118, 132));
-        } else {
-            K.b.shape(x + 3 * u, y + 3 * u, sz - 6 * u, sz - 6 * u, ShapeStyle{hud::withAlpha(sl.tint, sl.ready ? 0.22f : 0.08f), 0, r - 3 * u, 0, 1, 0.25f});
-            K.icon(sl.glyph, x + sz / 2, y + sz / 2, sz * 0.64f, sl.ready ? hud::mix(sl.tint, hud::TEXT, 0.5f) : packColor(118, 116, 120));
-        }
-        if (sl.wait > 0 && sl.span > 0) {  // the sweep: a dark wedge that turns away as the wait runs out
-            const float frac = std::clamp(sl.wait / sl.span, 0.0f, 1.0f);
-            K.b.shape(x + 2 * u, y + 2 * u, sz - 4 * u, sz - 4 * u, ShapeStyle{packColor(0, 0, 0, 165), 0, r - 2 * u, 0, 1, 1, frac});
-            if (sl.count <= 0 || sl.wait >= 0.3f)  // a charge skill's brief lockout between uses stays quiet
-                K.text(fmt(sl.wait >= 1 ? "%.0f" : "%.1f", double(sl.wait)), x + sz / 2, y + sz / 2, K.number(sz / u * 0.36f).at(Align::Center, VAlign::Middle));
-        }
-        if (sl.refill >= 0) {  // regrowth of the next charge along the bottom edge
-            K.b.shape(x + 6 * u, y + sz - 6 * u, sz - 12 * u, 3 * u, ShapeStyle{packColor(0, 0, 0, 200), 0, 1.5f * u});
-            K.b.shape(x + 6 * u, y + sz - 6 * u, (sz - 12 * u) * sl.refill, 3 * u, ShapeStyle{packColor(120, 200, 255), 0, 1.5f * u});
-        }
-        if (sl.count >= 0)
-            K.text(fmt("%d", sl.count), x + sz - 5 * u, y + sz - (sl.refill >= 0 ? 9 : 5) * u,
-                   K.number(14, sl.count > 0 ? hud::GOLD : hud::HOSTILE).at(Align::Right, VAlign::Baseline));
-        K.keycap(key, x - 5 * u, y - 7 * u, 18 * u);
-    };
-    float x = x0;
-    Slot attack;
-    attack.glyph = HudIcon::Attack, attack.tint = packColor(220, 214, 200);
-    drawSlot(x, small, "LMB", attack);
-    x += small + side;
-    for (int s = 0; s < SKILL_SLOTS; ++s) {
-        const size_t i = size_t(s);
-        const SkillDef& sk = skillOf(p, s);
-        Slot sl;
-        sl.painted = true, sl.uv = iconAtlas_.uv(skillIconIndex(p.cls, s));
-        sl.ready = skillReady(p, s);
-        sl.wait = p.cooldown[i], sl.span = sk.cooldown;
-        sl.denied = skillDenied_[i], sl.flash = skillReadyFlash_[i];
-        char key[2] = {char('1' + s), 0};
-        drawSlot(x, slot, key, sl);
-        evolutionPips(K, sk, x + slot / 2, slotY + slot);
-        x += slot + gap;
-    }
-    x += side - gap;
-    Slot dodge;
-    dodge.glyph = HudIcon::Dodge, dodge.tint = hud::ENERGY, dodge.ready = canDodge;
-    dodge.count = int(p.energy / DODGE_ENERGY), dodge.denied = dodgeDenied_;
-    drawSlot(x, small, "V", dodge);
 }
 
 void Game::ensureSkillIcons(float s) {

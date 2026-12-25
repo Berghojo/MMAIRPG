@@ -76,6 +76,10 @@ struct ClassDef {
     float damage;         // basic-attack and skill damage multiplier
     float threat;         // threat multiplier of everything the class does (the tank's passive)
     float preferredRange; // where bots of this class like to stand from their target
+    float armor;          // hits are multiplied by armorFactor(armor)
+    float critChance;     // 0..1 per hit
+    float critDamage;     // multiplier of a critical hit
+    float healingPower;   // multiplier of healing and shields given
     SkillSet skills;
     AttackStyle attackStyle = AttackStyle::Sword;  // the basic attack (basicAttack(attackStyle))
 };
