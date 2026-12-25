@@ -11,9 +11,12 @@ Target: `docs/concept/koepfe_frauen.png` and `koepfe_maenner.png`. Every head, h
   table of measurements (jaw, chin, cheekbones, nose, eyes, lips, ears, rat muzzle and ruff) that moves the finished points, and extra strokes on the
   base painting. Hats, hair and beards are shared: keep the skull above the brows as it is and male jaws within a few millimetres of the base,
   or `beard_trimmed` no longer covers them.
+- `civil.py` (registry), `civil_kit.py` (waves, curls, braids, brass cuffs, the hat envelope), `civil_hair_{h,e,d}.py`, `civil_manes.py`,
+  `civil_beards.py`, `civil_automatons.py`: the civilians of docs/ZIVILKLEIDUNG.md after `docs/concept/frisuren_*.png`. Every hairstyle
+  also builds `<name>_hat`: above the line y = 68 + 0.22 (z + 100) it lies within 4.5 mm of the skull, the lengths stay.
 
 ```
-python -I tools/blender/heads/heads.py                 # everything, about a minute; or single names, `paint` for the faces
+python -I tools/blender/heads/heads.py                 # everything, about ten minutes; or single names, `paint` for the faces
 mm_texbake --rgba assets/models/heads/head_paint.rgba --dds assets/models/heads/head_paint.dds && rm assets/models/heads/head_paint.rgba
 ```
 
