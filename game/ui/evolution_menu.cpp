@@ -9,9 +9,21 @@ namespace {
 constexpr float MARGIN = 28, COLUMN_GAP = 18, PADDING = 22;
 constexpr float TREE_SHARE = 0.47f, PREVIEW_SHARE = 0.46f;
 constexpr float HEADER_HEIGHT = 66, TAB_SIZE = 62, TAB_GAP = 14, FOOTER_HEIGHT = 56;
-constexpr float CORE_SIZE = 104, NODE_SIZE = 62, FIRST_NODE = 124, NODE_STEP = 88;
-constexpr float NEEDED_ABOVE = 366, NEEDED_BELOW = 246, NEEDED_BESIDE = 330;
+constexpr float CORE_SIZE = 68, MINOR_SIZE = 23, NOTABLE_SIZE = 25, MAJOR_SIZE = 35, CROWN_SIZE = 56;
+constexpr float FIRST_RING = 82, RING_STEP = 35.0f;
+constexpr float NEEDED_ABOVE = 394, NEEDED_BELOW = 376, NEEDED_BESIDE = 378;
 constexpr float BUTTON_HEIGHT = 34, BUTTON_GAP = 10;
+constexpr float CROWN_OFFSET = 326;
+
+AbilityBuild pruned(const AbilityDefinition& ability, AbilityBuild owned, AbilityBuild wanted) {
+    AbilityBuild kept = owned;
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (int n = 0; n < EVOLUTION_NODES; ++n)
+            if (wanted.has(n) && !kept.has(n) && ability.opens(kept, n)) kept = kept.withNode(n), grew = true;
+    }
+    return kept;
+}
 }  // namespace
 
 void EvolutionMenu::open(ClassId cls) {
@@ -28,14 +40,12 @@ const AbilityDefinition& EvolutionMenu::ability() const { return *abilityLibrary
 AbilityBuild EvolutionMenu::planned(const EvolutionProgress& progress) const {
     const AbilityBuild base = owned(progress);
     if (!plan_) return base;
-    AbilityBuild out = base;
-    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) out = out.with(d, std::max(base.rank(d), plan_->rank(d)));
-    return out;
+    return pruned(ability(), base, {base.nodes | plan_->nodes});
 }
 
 AbilityBuild EvolutionMenu::previewed(const EvolutionProgress& progress) const {
     const AbilityBuild build = planned(progress);
-    return focus_.rank == build.rank(focus_.direction) + 1 ? build.with(focus_.direction, focus_.rank) : build;
+    return !build.has(focus_.index) && ability().opens(build, focus_.index) ? build.withNode(focus_.index) : build;
 }
 
 int EvolutionMenu::pointsLeft(const EvolutionProgress& progress, int level) const {
@@ -44,11 +54,11 @@ int EvolutionMenu::pointsLeft(const EvolutionProgress& progress, int level) cons
 }
 
 NodeState EvolutionMenu::state(EvolutionNode node, const EvolutionProgress& progress, int level) const {
-    if (node.rank <= owned(progress).rank(node.direction)) return NodeState::Owned;
-    const int reached = planned(progress).rank(node.direction);
-    if (node.rank <= reached) return NodeState::Planned;
-    if (node.rank > reached + 1) return NodeState::Locked;
-    return pointsLeft(progress, level) >= skillPoints().rankCost(node.rank) ? NodeState::Open : NodeState::Unaffordable;
+    if (owned(progress).has(node.index)) return NodeState::Owned;
+    const AbilityBuild build = planned(progress);
+    if (build.has(node.index)) return NodeState::Planned;
+    if (!ability().opens(build, node.index)) return NodeState::Locked;
+    return affords(node.index, progress, level) ? NodeState::Open : NodeState::Unaffordable;
 }
 
 void EvolutionMenu::selectSlot(int slot) {
@@ -65,18 +75,33 @@ void EvolutionMenu::toggle(EvolutionNode node, const EvolutionProgress& progress
     const AbilityBuild build = planned(progress);
     switch (state(node, progress, level)) {
         case NodeState::Owned: notice_ = evolutionAnswerText(EvolutionAnswer::AlreadyOwned); break;
-        case NodeState::Planned: plan_ = build.with(node.direction, node.rank - 1); break;
-        case NodeState::Open: plan_ = build.with(node.direction, node.rank); break;
+        case NodeState::Planned: plan_ = pruned(ability(), owned(progress), build.withoutNode(node.index)); break;
+        case NodeState::Open: plan_ = build.withNode(node.index); break;
         case NodeState::Unaffordable: notice_ = evolutionAnswerText(EvolutionAnswer::NoPoints); break;
-        case NodeState::Locked: notice_ = evolutionAnswerText(EvolutionAnswer::MissingRank); break;
+        case NodeState::Locked: planRoute(node, progress, level); break;
     }
+}
+
+void EvolutionMenu::planRoute(EvolutionNode node, const EvolutionProgress& progress, int level) {
+    if (routeCost(node, progress) > pointsLeft(progress, level)) {
+        notice_ = evolutionAnswerText(EvolutionAnswer::NoPoints);
+        return;
+    }
+    plan_ = routeTo(node, progress);
 }
 
 std::vector<EvolutionRequest> EvolutionMenu::apply(const EvolutionProgress& progress) {
     std::vector<EvolutionRequest> requests;
-    const AbilityBuild from = owned(progress), to = planned(progress);
-    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d)
-        for (int r = from.rank(d) + 1; r <= to.rank(d); ++r) requests.push_back({EvolutionRequest::Kind::Invest, cls_, uint8_t(slot_), uint8_t(d), uint8_t(r)});
+    const AbilityBuild to = planned(progress);
+    AbilityBuild reached = owned(progress);
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (int n = 0; n < EVOLUTION_NODES; ++n)
+            if (to.has(n) && !reached.has(n) && ability().opens(reached, n)) {
+                reached = reached.withNode(n), grew = true;
+                requests.push_back({EvolutionRequest::Kind::Invest, cls_, uint8_t(slot_), uint8_t(n)});
+            }
+    }
     plan_.reset();
     return requests;
 }
@@ -86,16 +111,30 @@ std::vector<EvolutionRequest> EvolutionMenu::reset(const EvolutionProgress& prog
         undo();
         return {};
     }
-    return {{EvolutionRequest::Kind::Reset, cls_, uint8_t(slot_), 0, 1}};
+    return {{EvolutionRequest::Kind::Reset, cls_, uint8_t(slot_), 0}};
+}
+
+void EvolutionMenu::step(EvolutionKey key) {
+    const int node = focus_.index;
+    if (node == CROWN_NODE) {
+        if (key == EvolutionKey::Down || key == EvolutionKey::Left) focus_.index = webNode(BRIDGE_SPOKE, EVOLUTION_RINGS - 1);
+        return;
+    }
+    const int spoke = spokeOfNode(node), ring = ringOfNode(node);
+    if (key == EvolutionKey::Left) focus_.index = webNode((spoke + EVOLUTION_SPOKES - 1) % EVOLUTION_SPOKES, ring);
+    if (key == EvolutionKey::Right) focus_.index = webNode((spoke + 1) % EVOLUTION_SPOKES, ring);
+    if (key == EvolutionKey::Down && ring > 0) focus_.index = webNode(spoke, ring - 1);
+    if (key != EvolutionKey::Up) return;
+    if (ring + 1 < EVOLUTION_RINGS) focus_.index = webNode(spoke, ring + 1);
+    else if (spoke % SPOKES_PER_DIRECTION == BRIDGE_SPOKE) focus_.index = CROWN_NODE;
 }
 
 std::vector<EvolutionRequest> EvolutionMenu::press(EvolutionKey key, const EvolutionProgress& progress, int level) {
-    const auto turn = [&](int by) { focus_.direction = (focus_.direction + by + EVOLUTION_DIRECTIONS) % EVOLUTION_DIRECTIONS; };
     switch (key) {
-        case EvolutionKey::Up: focus_.rank = std::min(focus_.rank + 1, EVOLUTION_RANKS); break;
-        case EvolutionKey::Down: focus_.rank = std::max(focus_.rank - 1, 1); break;
-        case EvolutionKey::Left: turn(-1); break;
-        case EvolutionKey::Right: turn(1); break;
+        case EvolutionKey::Up:
+        case EvolutionKey::Down:
+        case EvolutionKey::Left:
+        case EvolutionKey::Right: step(key); break;
         case EvolutionKey::Next: selectSlot((slot_ + 1) % SKILL_SLOTS); break;
         case EvolutionKey::Previous: selectSlot((slot_ + SKILL_SLOTS - 1) % SKILL_SLOTS); break;
         case EvolutionKey::Confirm: toggle(focus_, progress, level); break;
@@ -107,9 +146,8 @@ std::vector<EvolutionRequest> EvolutionMenu::press(EvolutionKey key, const Evolu
 }
 
 std::optional<EvolutionNode> EvolutionLayout::nodeAt(float x, float y) const {
-    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d)
-        for (int r = 0; r < EVOLUTION_RANKS; ++r)
-            if (nodes[size_t(d)][size_t(r)].contains(x, y)) return EvolutionNode{d, r + 1};
+    for (int n = 0; n < EVOLUTION_NODES; ++n)
+        if (nodes[size_t(n)].contains(x, y)) return EvolutionNode{n};
     return std::nullopt;
 }
 
@@ -130,10 +168,14 @@ float evolutionBranchAngle(int direction) {
     return float(direction) * THIRD_OF_A_TURN;
 }
 
+float evolutionSpokeAngle(int spoke) { return 2 * mm::PI * float(spoke) / float(EVOLUTION_SPOKES); }
+
 void EvolutionMenu::plan(AbilityBuild wanted, const EvolutionProgress& progress, int level) {
-    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d)
-        for (int r = 1; r <= wanted.rank(d); ++r)
-            if (state({d, r}, progress, level) == NodeState::Open) toggle({d, r}, progress, level);
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (int n = 0; n < EVOLUTION_NODES; ++n)
+            if (wanted.has(n) && state({n}, progress, level) == NodeState::Open) toggle({n}, progress, level), grew = true;
+    }
 }
 
 EvolutionLayout evolutionLayout(int width, int height, float unit) {
@@ -155,12 +197,14 @@ EvolutionLayout evolutionLayout(int width, int height, float unit) {
     L.centreX = L.tree.x + L.tree.w / 2;
     L.centreY = top + (bottom - top) * NEEDED_ABOVE / (NEEDED_ABOVE + NEEDED_BELOW);
     L.coreSize = CORE_SIZE * fit;
-    L.nodeSize = NODE_SIZE * fit;
-    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d)
-        for (int r = 0; r < EVOLUTION_RANKS; ++r) {
-            const float angle = evolutionBranchAngle(d), reach = (FIRST_NODE + NODE_STEP * float(r)) * fit;
-            L.nodes[size_t(d)][size_t(r)] = {L.centreX + std::sin(angle) * reach - L.nodeSize / 2, L.centreY - std::cos(angle) * reach - L.nodeSize / 2, L.nodeSize, L.nodeSize};
-        }
+    L.nodeSize = MINOR_SIZE * fit;
+    const auto place = [&](int node, float dx, float dy, float size) { L.nodes[size_t(node)] = {L.centreX + dx - size * fit / 2, L.centreY + dy - size * fit / 2, size * fit, size * fit}; };
+    for (int node = 0; node < CROWN_NODE; ++node) {
+        const float angle = evolutionSpokeAngle(spokeOfNode(node)), reach = (FIRST_RING + RING_STEP * float(ringOfNode(node))) * fit;
+        const float size = isMajorNode(node) ? MAJOR_SIZE : ringOfNode(node) == EVOLUTION_RINGS - 1 ? NOTABLE_SIZE : MINOR_SIZE;
+        place(node, std::sin(angle) * reach, -std::cos(angle) * reach, size);
+    }
+    place(CROWN_NODE, CROWN_OFFSET * fit, -CROWN_OFFSET * fit, CROWN_SIZE);
 
     constexpr std::array<EvolutionButton, 3> BUTTONS{{{{}, EvolutionKey::Apply, "R", "Einbauen"}, {{}, EvolutionKey::Undo, "Q", "Plan verwerfen"}, {{}, EvolutionKey::Reset, "X", "Zuruecksetzen"}}};
     const float buttonGap = BUTTON_GAP * unit, buttonW = (L.tree.w - 2 * pad - 2 * buttonGap) / 3;

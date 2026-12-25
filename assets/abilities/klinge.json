@@ -151,6 +151,90 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "twin_arc.bridge.1",
+          "name": "Blutsprung",
+          "text": "Jede Ankunft laesst eine Klingenwelle von {trigger.damage} Schaden aufspringen.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 8, "radius": 2.6}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "twin_arc.bridge.2",
+          "name": "Rote Nacht",
+          "text": "Schatten und Blut: die Wunden bluten laenger.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "add", "stat": "dotTime", "value": 2}, {"op": "add", "stat": "dot", "value": 2}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "twin_arc.bridge.3",
+          "name": "Tanz im Dunkeln",
+          "text": "Nach den Hieben {trigger.amount%} % schneller.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.3, "seconds": 2.5}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "twin_arc.crown",
+        "name": "Tausend Schnitte",
+        "text": "Der Bogen endet im Klingensturm: {trigger.count} Klingen zu {trigger.damage}.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 10, "damage": 6, "radius": 6}, {"op": "add", "stat": "damage", "value": 3}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Klingen-Sprungfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
+        {"id": "halfAngle", "name": "Klingen-Armschwung", "text": "+0,04 breiterer Bogen.", "add": {"halfAngle": 0.037}},
+        {"id": "cooldown", "name": "Klingen-Schwungrad", "text": "-0,03 s Abklingzeit.", "add": {"cooldown": -0.03}},
+        {"id": "meister0", "name": "Meisterschaft: Tanz", "text": "+0,05 m Weg, +0,07 breiterer Bogen.", "add": {"distance": 0.048, "halfAngle": 0.075}},
+        {"id": "wagnis0", "name": "Rasiermesser", "text": "+0,1 m Weg, -0,96 Schaden.", "add": {"distance": 0.095, "damage": -0.96}},
+        {"id": "dot", "name": "Klingen-Wundbrand", "text": "+0,13 Blutung je s.", "add": {"dot": 0.13}},
+        {"id": "dotTime", "name": "Klingen-Narbengift", "text": "+0,15 s laengere Blutung.", "add": {"dotTime": 0.15}},
+        {"id": "leech", "name": "Klingen-Durstzahn", "text": "+1,2 % Lebensraub.", "add": {"leech": 0.012}},
+        {"id": "grenze0", "name": "Grenzgang: Tanz und Blut", "text": "+0,05 m Weg, +0,27 Blutung je s.", "add": {"distance": 0.048, "dot": 0.27}},
+        {"id": "kniff1", "name": "Klingenkniff: Blut", "text": "+2,4 % Lebensraub, +0,13 Blutung je s.", "add": {"leech": 0.024, "dot": 0.13}},
+        {"id": "meister1", "name": "Meisterschaft: Blut", "text": "+0,27 Blutung je s, +0,3 s laengere Blutung.", "add": {"dot": 0.27, "dotTime": 0.3}},
+        {"id": "wagnis1", "name": "Offene Deckung", "text": "+0,53 Blutung je s, -0,96 Schaden.", "add": {"dot": 0.53, "damage": -0.96}},
+        {"id": "damage", "name": "Klingen-Biss", "text": "+0,4 Schaden.", "add": {"damage": 0.4}},
+        {"id": "radius", "name": "Klingen-Ausladung", "text": "+0,08 m Wirkungsradius.", "add": {"radius": 0.079}},
+        {"id": "slow_slowTime", "name": "Klingen-Bleigewicht", "text": "+2 % Verlangsamung, +0,15 s laenger verlangsamt.", "add": {"slow": 0.02, "slowTime": 0.15}},
+        {"id": "grenze1", "name": "Grenzgang: Blut und Schatten", "text": "+0,27 Blutung je s, +0,8 Schaden.", "add": {"dot": 0.27, "damage": 0.8}},
+        {"id": "kniff2", "name": "Klingenkniff: Schatten", "text": "+4 % Verlangsamung, +0,3 s laenger verlangsamt, +0,4 Schaden.", "add": {"slow": 0.04, "slowTime": 0.3, "damage": 0.4}},
+        {"id": "meister2", "name": "Meisterschaft: Schatten", "text": "+0,8 Schaden, +0,16 m Wirkungsradius.", "add": {"damage": 0.8, "radius": 0.16}},
+        {"id": "wagnis2", "name": "Doppelte Schneide", "text": "+1,6 Schaden, -0,48 m Reichweite.", "add": {"damage": 1.6, "range": -0.48}},
+        {"id": "grenze2", "name": "Grenzgang: Schatten und Tanz", "text": "+0,8 Schaden, +0,05 m Weg.", "add": {"damage": 0.8, "distance": 0.048}},
+        {"id": "kniff0", "name": "Klingenkniff: Tanz", "text": "-0,06 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -0.06, "distance": 0.024}}
+      ],
+      "web": [
+        "distance * distance halfAngle * halfAngle cooldown * meister0",
+        "halfAngle distance cooldown halfAngle distance cooldown halfAngle distance wagnis0",
+        "distance dot halfAngle dotTime * cooldown leech distance grenze0",
+        "leech dotTime dot leech dotTime dot leech dotTime kniff1",
+        "dot * dot dotTime * dotTime leech * meister1",
+        "dotTime dot leech dotTime dot leech dotTime dot wagnis1",
+        "dot damage dotTime radius * leech slow_slowTime dot grenze1",
+        "slow_slowTime radius damage slow_slowTime radius damage slow_slowTime radius kniff2",
+        "damage * damage radius * radius slow_slowTime * meister2",
+        "radius damage slow_slowTime radius damage slow_slowTime radius damage wagnis2",
+        "damage distance radius halfAngle * slow_slowTime cooldown damage grenze2",
+        "cooldown halfAngle distance cooldown halfAngle distance cooldown halfAngle kniff0"
       ]
     },
     {
@@ -313,6 +397,90 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "shadowstep.bridge.1",
+          "name": "Rissgift",
+          "text": "Am Ankunftsort brodelt {ground.life} s ein Giftfeld.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "zone", "zone": {"kind": "trail", "life": 4, "radius": 2.5, "tick": 0.5, "damage": 4, "slow": 0.3}}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "shadowstep.bridge.2",
+          "name": "Vergiftetes Trugbild",
+          "text": "Das Trugbild traegt Gift: beim Start zieht es Gegner an.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 6, "amount": 2}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "shadowstep.bridge.3",
+          "name": "Spurlos",
+          "text": "Nach dem Sprung {trigger.amount%} % Schutz fuer {trigger.seconds} s.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "finale", "effect": "guard", "amount": 0.3, "seconds": 2}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "shadowstep.crown",
+        "name": "Meuchelmeister",
+        "text": "Jeder Treffer im Riss laedt die Klinge: {trigger.amount%} % mehr Schaden.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "empower", "amount": 0.25, "seconds": 4}, {"op": "add", "stat": "damage", "value": 8}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Schatten-Sprungfeder", "text": "+0,06 m Weg.", "add": {"distance": 0.06}},
+        {"id": "cooldown", "name": "Schatten-Taktfeder", "text": "-0,18 s Abklingzeit.", "add": {"cooldown": -0.18}},
+        {"id": "evadeTo", "name": "Schatten-Nebelhaut", "text": "+0,01 s laenger unberuehrbar.", "add": {"evadeTo": 0.012}},
+        {"id": "meister0", "name": "Meisterschaft: Riss", "text": "+0,12 m Weg, -0,35 s Abklingzeit.", "add": {"distance": 0.12, "cooldown": -0.35}},
+        {"id": "wagnis0", "name": "Halber Schritt", "text": "+0,24 m Weg, -1,28 Schaden.", "add": {"distance": 0.24, "damage": -1.28}},
+        {"id": "damage", "name": "Schatten-Wucht", "text": "+0,53 Schaden.", "add": {"damage": 0.53}},
+        {"id": "dot_dotTime", "name": "Schatten-Wundbrand", "text": "+0,33 Blutung je s, +0,25 s laengere Blutung.", "add": {"dot": 0.33, "dotTime": 0.25}},
+        {"id": "slow", "name": "Schatten-Bleigewicht", "text": "+2 % Verlangsamung.", "add": {"slow": 0.02}},
+        {"id": "grenze0", "name": "Grenzgang: Riss und Gift", "text": "+0,12 m Weg, +1,07 Schaden.", "add": {"distance": 0.12, "damage": 1.07}},
+        {"id": "kniff1", "name": "Schattenkniff: Gift", "text": "+4 % Verlangsamung, +0,53 Schaden.", "add": {"slow": 0.04, "damage": 0.53}},
+        {"id": "meister1", "name": "Meisterschaft: Gift", "text": "+1,07 Schaden, +0,67 Blutung je s, +0,5 s laengere Blutung.", "add": {"damage": 1.07, "dot": 0.67, "dotTime": 0.5}},
+        {"id": "wagnis1", "name": "Schwarze Phiole", "text": "+2,13 Schaden, -0,18 m Wirkungsradius.", "add": {"damage": 2.13, "radius": -0.18}},
+        {"id": "slowTime", "name": "Schatten-Zaehfluss", "text": "+0,11 s laenger verlangsamt.", "add": {"slowTime": 0.11}},
+        {"id": "radius", "name": "Schatten-Umkreis", "text": "+0,06 m Wirkungsradius.", "add": {"radius": 0.064}},
+        {"id": "pathWidth", "name": "Schatten-Breitseite", "text": "+0,06 m Breite im Weg.", "add": {"pathWidth": 0.06}},
+        {"id": "grenze1", "name": "Grenzgang: Gift und Trugbild", "text": "+1,07 Schaden, +0,23 s laenger verlangsamt.", "add": {"damage": 1.07, "slowTime": 0.23}},
+        {"id": "kniff2", "name": "Schattenkniff: Trugbild", "text": "+0,12 m Breite im Weg, +0,11 s laenger verlangsamt.", "add": {"pathWidth": 0.12, "slowTime": 0.11}},
+        {"id": "meister2", "name": "Meisterschaft: Trugbild", "text": "+0,23 s laenger verlangsamt, +0,13 m Wirkungsradius.", "add": {"slowTime": 0.23, "radius": 0.13}},
+        {"id": "wagnis2", "name": "Lautloser Geist", "text": "+0,46 s laenger verlangsamt, -1,28 Schaden.", "add": {"slowTime": 0.46, "damage": -1.28}},
+        {"id": "grenze2", "name": "Grenzgang: Trugbild und Riss", "text": "+0,23 s laenger verlangsamt, +0,12 m Weg.", "add": {"slowTime": 0.23, "distance": 0.12}},
+        {"id": "kniff0", "name": "Schattenkniff: Riss", "text": "+0,02 s laenger unberuehrbar, +0,06 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.06}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown evadeTo * meister0",
+        "cooldown distance evadeTo cooldown distance evadeTo cooldown distance wagnis0",
+        "distance damage cooldown dot_dotTime * evadeTo slow distance grenze0",
+        "slow dot_dotTime damage slow dot_dotTime damage slow dot_dotTime kniff1",
+        "damage * damage dot_dotTime * dot_dotTime slow * meister1",
+        "dot_dotTime damage slow dot_dotTime damage slow dot_dotTime damage wagnis1",
+        "damage slowTime dot_dotTime radius * slow pathWidth damage grenze1",
+        "pathWidth radius slowTime pathWidth radius slowTime pathWidth radius kniff2",
+        "slowTime * slowTime radius * radius pathWidth * meister2",
+        "radius slowTime pathWidth radius slowTime pathWidth radius slowTime wagnis2",
+        "slowTime distance radius cooldown * pathWidth evadeTo slowTime grenze2",
+        "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0"
       ]
     },
     {
@@ -470,6 +638,90 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "whirlwind.bridge.1",
+          "name": "Klingensturm",
+          "text": "Jede Boe wirft {trigger.count} Klingen zu {trigger.damage} Schaden.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "volley", "count": 5, "damage": 5, "radius": 7}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "whirlwind.bridge.2",
+          "name": "Blutrad",
+          "text": "Die Klingen trinken: mehr Leben je Treffer.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "add", "stat": "leech", "value": 0.1}, {"op": "add", "stat": "dot", "value": 2}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "whirlwind.bridge.3",
+          "name": "Atemzug im Auge",
+          "text": "Am Ende {trigger.amount} Schild fuer dich.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "finale", "effect": "shield", "amount": 20, "seconds": 4}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "whirlwind.crown",
+        "name": "Zyklon",
+        "text": "Der Sturm reisst alles in seine Mitte: {ground.life} s Wirbel.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "vortex", "life": 3, "radius": 4.5, "tick": 0.4, "damage": 6, "pull": 1.1}}, {"op": "add", "stat": "radius", "value": 0.5}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Sturm-Siebenmeile", "text": "+0,04 m Weg.", "add": {"distance": 0.036}},
+        {"id": "cooldown", "name": "Sturm-Schmierung", "text": "-0,25 s Abklingzeit.", "add": {"cooldown": -0.25}},
+        {"id": "radius", "name": "Sturm-Weitung", "text": "+0,1 m Wirkungsradius.", "add": {"radius": 0.1}},
+        {"id": "meister0", "name": "Meisterschaft: Sturm", "text": "+0,07 m Weg, -0,5 s Abklingzeit.", "add": {"distance": 0.071, "cooldown": -0.5}},
+        {"id": "wagnis0", "name": "Taumelnder Kreisel", "text": "+0,14 m Weg, -0,72 Schaden.", "add": {"distance": 0.14, "damage": -0.72}},
+        {"id": "damage", "name": "Sturm-Schliff", "text": "+0,3 Schaden.", "add": {"damage": 0.3}},
+        {"id": "knockback", "name": "Sturm-Prellkraft", "text": "+0,1 m Rueckstoss.", "add": {"knockback": 0.1}},
+        {"id": "dot", "name": "Sturm-Aderriss", "text": "+0,35 Blutung je s.", "add": {"dot": 0.35}},
+        {"id": "grenze0", "name": "Grenzgang: Sturm und Klingenkranz", "text": "+0,07 m Weg, +0,6 Schaden.", "add": {"distance": 0.071, "damage": 0.6}},
+        {"id": "kniff1", "name": "Sturmkniff: Klingenkranz", "text": "+0,7 Blutung je s, +0,3 Schaden.", "add": {"dot": 0.7, "damage": 0.3}},
+        {"id": "meister1", "name": "Meisterschaft: Klingenkranz", "text": "+0,6 Schaden, +0,2 m Rueckstoss.", "add": {"damage": 0.6, "knockback": 0.2}},
+        {"id": "wagnis1", "name": "Blutzoll", "text": "+1,2 Schaden, -0,23 m Wirkungsradius.", "add": {"damage": 1.2, "radius": -0.23}},
+        {"id": "leech", "name": "Sturm-Zehrung", "text": "+0,6 % Lebensraub.", "add": {"leech": 0.006}},
+        {"id": "dotTime", "name": "Sturm-Narbengift", "text": "+0,2 s laengere Blutung.", "add": {"dotTime": 0.2}},
+        {"id": "slow_slowTime", "name": "Sturm-Frostoel", "text": "+2 % Verlangsamung, +0,15 s laenger verlangsamt.", "add": {"slow": 0.02, "slowTime": 0.15}},
+        {"id": "grenze1", "name": "Grenzgang: Klingenkranz und Durst", "text": "+0,6 Schaden, +1,1 % Lebensraub.", "add": {"damage": 0.6, "leech": 0.011}},
+        {"id": "kniff2", "name": "Sturmkniff: Durst", "text": "+4 % Verlangsamung, +0,3 s laenger verlangsamt, +0,6 % Lebensraub.", "add": {"slow": 0.04, "slowTime": 0.3, "leech": 0.006}},
+        {"id": "meister2", "name": "Meisterschaft: Durst", "text": "+1,1 % Lebensraub, +0,4 s laengere Blutung.", "add": {"leech": 0.011, "dotTime": 0.4}},
+        {"id": "wagnis2", "name": "Enges Auge", "text": "+2,3 % Lebensraub, -0,72 Schaden.", "add": {"leech": 0.023, "damage": -0.72}},
+        {"id": "grenze2", "name": "Grenzgang: Durst und Sturm", "text": "+1,1 % Lebensraub, +0,07 m Weg.", "add": {"leech": 0.011, "distance": 0.071}},
+        {"id": "kniff0", "name": "Sturmkniff: Sturm", "text": "+0,2 m Wirkungsradius, +0,04 m Weg.", "add": {"radius": 0.2, "distance": 0.036}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown radius * meister0",
+        "cooldown distance radius cooldown distance radius cooldown distance wagnis0",
+        "distance damage cooldown knockback * radius dot distance grenze0",
+        "dot knockback damage dot knockback damage dot knockback kniff1",
+        "damage * damage knockback * knockback dot * meister1",
+        "knockback damage dot knockback damage dot knockback damage wagnis1",
+        "damage leech knockback dotTime * dot slow_slowTime damage grenze1",
+        "slow_slowTime dotTime leech slow_slowTime dotTime leech slow_slowTime dotTime kniff2",
+        "leech * leech dotTime * dotTime slow_slowTime * meister2",
+        "dotTime leech slow_slowTime dotTime leech slow_slowTime dotTime leech wagnis2",
+        "leech distance dotTime cooldown * slow_slowTime radius leech grenze2",
+        "radius cooldown distance radius cooldown distance radius cooldown kniff0"
       ]
     },
     {
@@ -640,6 +892,90 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "phantom_guard.bridge.1",
+          "name": "Konterschritt",
+          "text": "Jede Ankunft sticht nach: {trigger.damage} Schaden.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 10, "radius": 2.4}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "phantom_guard.bridge.2",
+          "name": "Spiegelschleier",
+          "text": "Riposte und Schleier: beim Start ein Schild von {trigger.amount}.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 18, "seconds": 3}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "phantom_guard.bridge.3",
+          "name": "Nebellaeufer",
+          "text": "Die Wache dauert laenger und du wirst schneller.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "add", "stat": "guardTime", "value": 0.6}, {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.3, "seconds": 2.5}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "phantom_guard.crown",
+        "name": "Geisterklinge",
+        "text": "Eine zweite Phantomklinge faechert: {trigger.count} Hiebe zu {trigger.damage}.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 7, "damage": 8, "radius": 6}, {"op": "add", "stat": "damage", "value": 5}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Phantom-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
+        {"id": "cooldown", "name": "Phantom-Taktfeder", "text": "-0,2 s Abklingzeit.", "add": {"cooldown": -0.2}},
+        {"id": "evadeTo", "name": "Phantom-Nebelhaut", "text": "+0,01 s laenger unberuehrbar.", "add": {"evadeTo": 0.012}},
+        {"id": "meister0", "name": "Meisterschaft: Phantom", "text": "+0,04 m Weg, -0,4 s Abklingzeit.", "add": {"distance": 0.036, "cooldown": -0.4}},
+        {"id": "wagnis0", "name": "Alles Riskieren", "text": "+0,07 m Weg, -1,44 Schaden.", "add": {"distance": 0.071, "damage": -1.44}},
+        {"id": "damage", "name": "Phantom-Wucht", "text": "+0,6 Schaden.", "add": {"damage": 0.6}},
+        {"id": "execute", "name": "Phantom-Henkersmass", "text": "+2,1 % Gnadenschaden.", "add": {"execute": 0.021}},
+        {"id": "stun", "name": "Phantom-Taumel", "text": "+0,05 s Betaeubung.", "add": {"stun": 0.05}},
+        {"id": "grenze0", "name": "Grenzgang: Phantom und Riposte", "text": "+0,04 m Weg, +1,2 Schaden.", "add": {"distance": 0.036, "damage": 1.2}},
+        {"id": "kniff1", "name": "Phantomkniff: Riposte", "text": "+0,1 s Betaeubung, +0,6 Schaden.", "add": {"stun": 0.1, "damage": 0.6}},
+        {"id": "meister1", "name": "Meisterschaft: Riposte", "text": "+1,2 Schaden, +4,2 % Gnadenschaden.", "add": {"damage": 1.2, "execute": 0.042}},
+        {"id": "wagnis1", "name": "Glasklinge", "text": "+2,4 Schaden, -0,22 m Wirkungsradius.", "add": {"damage": 2.4, "radius": -0.22}},
+        {"id": "guard", "name": "Phantom-Deckung", "text": "+0,4 % Schutz.", "add": {"guard": 0.004}},
+        {"id": "guardTime", "name": "Phantom-Ausdauer", "text": "+0,05 s laengerer Schutz.", "add": {"guardTime": 0.05}},
+        {"id": "halfAngle", "name": "Phantom-Armschwung", "text": "+0,04 breiterer Bogen.", "add": {"halfAngle": 0.045}},
+        {"id": "grenze1", "name": "Grenzgang: Riposte und Schleier", "text": "+1,2 Schaden, +0,8 % Schutz.", "add": {"damage": 1.2, "guard": 0.008}},
+        {"id": "kniff2", "name": "Phantomkniff: Schleier", "text": "+0,09 breiterer Bogen, +0,4 % Schutz.", "add": {"halfAngle": 0.09, "guard": 0.004}},
+        {"id": "meister2", "name": "Meisterschaft: Schleier", "text": "+0,8 % Schutz, +0,1 s laengerer Schutz.", "add": {"guard": 0.008, "guardTime": 0.1}},
+        {"id": "wagnis2", "name": "Zaudernde Wacht", "text": "+1,5 % Schutz, -1,44 Schaden.", "add": {"guard": 0.015, "damage": -1.44}},
+        {"id": "grenze2", "name": "Grenzgang: Schleier und Phantom", "text": "+0,8 % Schutz, +0,04 m Weg.", "add": {"guard": 0.008, "distance": 0.036}},
+        {"id": "kniff0", "name": "Phantomkniff: Phantom", "text": "+0,02 s laenger unberuehrbar, +0,02 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.018}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown evadeTo * meister0",
+        "cooldown distance evadeTo cooldown distance evadeTo cooldown distance wagnis0",
+        "distance damage cooldown execute * evadeTo stun distance grenze0",
+        "stun execute damage stun execute damage stun execute kniff1",
+        "damage * damage execute * execute stun * meister1",
+        "execute damage stun execute damage stun execute damage wagnis1",
+        "damage guard execute guardTime * stun halfAngle damage grenze1",
+        "halfAngle guardTime guard halfAngle guardTime guard halfAngle guardTime kniff2",
+        "guard * guard guardTime * guardTime halfAngle * meister2",
+        "guardTime guard halfAngle guardTime guard halfAngle guardTime guard wagnis2",
+        "guard distance guardTime cooldown * halfAngle evadeTo guard grenze2",
+        "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0"
       ]
     },
     {
@@ -811,6 +1147,90 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "eclipse_dance.bridge.1",
+          "name": "Umlaufblitze",
+          "text": "Jede Ankunft springt als Blitz auf {trigger.count} Gegner.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "chain", "count": 3, "damage": 9, "radius": 6}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "eclipse_dance.bridge.2",
+          "name": "Blutfinsternis",
+          "text": "Verfinsterung und Blutmond: mehr Leben je Treffer.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "add", "stat": "leech", "value": 0.1}, {"op": "add", "stat": "damage", "value": 2}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "eclipse_dance.bridge.3",
+          "name": "Mondschleier",
+          "text": "Beim Start {trigger.amount} Schild.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 25, "seconds": 4}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "eclipse_dance.crown",
+        "name": "Ewige Nacht",
+        "text": "Eine Scheibe aus Schatten bleibt {ground.life} s und frisst die Schwachen.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "vortex", "life": 4, "radius": 5, "tick": 0.4, "damage": 7, "pull": 1}}, {"op": "add", "stat": "threshold", "value": 0.05}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Mond-Siebenmeile", "text": "+0,05 m Weg.", "add": {"distance": 0.048}},
+        {"id": "cooldown", "name": "Mond-Taktfeder", "text": "-1,5 s Abklingzeit.", "add": {"cooldown": -1.5}},
+        {"id": "evadeTo", "name": "Mond-Nebelhaut", "text": "+0,01 s laenger unberuehrbar.", "add": {"evadeTo": 0.012}},
+        {"id": "meister0", "name": "Meisterschaft: Umlauf", "text": "+0,1 m Weg, -3 s Abklingzeit.", "add": {"distance": 0.095, "cooldown": -3.0}},
+        {"id": "wagnis0", "name": "Neumond", "text": "+0,19 m Weg, -1,28 Schaden.", "add": {"distance": 0.19, "damage": -1.28}},
+        {"id": "damage", "name": "Mond-Wucht", "text": "+0,53 Schaden.", "add": {"damage": 0.53}},
+        {"id": "execute", "name": "Mond-Henkersmass", "text": "+2,1 % Gnadenschaden.", "add": {"execute": 0.021}},
+        {"id": "radius", "name": "Mond-Umkreis", "text": "+0,12 m Wirkungsradius.", "add": {"radius": 0.12}},
+        {"id": "grenze0", "name": "Grenzgang: Umlauf und Verfinsterung", "text": "+0,1 m Weg, +1,07 Schaden.", "add": {"distance": 0.095, "damage": 1.07}},
+        {"id": "kniff1", "name": "Mondkniff: Verfinsterung", "text": "+0,24 m Wirkungsradius, +0,53 Schaden.", "add": {"radius": 0.24, "damage": 0.53}},
+        {"id": "meister1", "name": "Meisterschaft: Verfinsterung", "text": "+1,07 Schaden, +4,2 % Gnadenschaden.", "add": {"damage": 1.07, "execute": 0.042}},
+        {"id": "wagnis1", "name": "Blutiger Zehnt", "text": "+2,13 Schaden, -0,64 m Reichweite.", "add": {"damage": 2.13, "range": -0.64}},
+        {"id": "leech", "name": "Mond-Zehrung", "text": "+0,6 % Lebensraub.", "add": {"leech": 0.006}},
+        {"id": "knockback", "name": "Mond-Prellkraft", "text": "+0,1 m Rueckstoss.", "add": {"knockback": 0.1}},
+        {"id": "slow_slowTime", "name": "Mond-Frostoel", "text": "+2 % Verlangsamung, +0,15 s laenger verlangsamt.", "add": {"slow": 0.02, "slowTime": 0.15}},
+        {"id": "grenze1", "name": "Grenzgang: Verfinsterung und Blutmond", "text": "+1,07 Schaden, +1,1 % Lebensraub.", "add": {"damage": 1.07, "leech": 0.011}},
+        {"id": "kniff2", "name": "Mondkniff: Blutmond", "text": "+4 % Verlangsamung, +0,3 s laenger verlangsamt, +0,6 % Lebensraub.", "add": {"slow": 0.04, "slowTime": 0.3, "leech": 0.006}},
+        {"id": "meister2", "name": "Meisterschaft: Blutmond", "text": "+1,1 % Lebensraub, +0,2 m Rueckstoss.", "add": {"leech": 0.011, "knockback": 0.2}},
+        {"id": "wagnis2", "name": "Kurze Nacht", "text": "+2,3 % Lebensraub, -1,28 Schaden.", "add": {"leech": 0.023, "damage": -1.28}},
+        {"id": "grenze2", "name": "Grenzgang: Blutmond und Umlauf", "text": "+1,1 % Lebensraub, +0,1 m Weg.", "add": {"leech": 0.011, "distance": 0.095}},
+        {"id": "kniff0", "name": "Mondkniff: Umlauf", "text": "+0,02 s laenger unberuehrbar, +0,05 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.048}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown evadeTo * meister0",
+        "cooldown distance evadeTo cooldown distance evadeTo cooldown distance wagnis0",
+        "distance damage cooldown execute * evadeTo radius distance grenze0",
+        "radius execute damage radius execute damage radius execute kniff1",
+        "damage * damage execute * execute radius * meister1",
+        "execute damage radius execute damage radius execute damage wagnis1",
+        "damage leech execute knockback * radius slow_slowTime damage grenze1",
+        "slow_slowTime knockback leech slow_slowTime knockback leech slow_slowTime knockback kniff2",
+        "leech * leech knockback * knockback slow_slowTime * meister2",
+        "knockback leech slow_slowTime knockback leech slow_slowTime knockback leech wagnis2",
+        "leech distance knockback cooldown * slow_slowTime evadeTo leech grenze2",
+        "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0"
       ]
     }
   ]

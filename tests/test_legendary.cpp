@@ -374,8 +374,10 @@ TEST("Legendaer: jede Verbindung aus Raengen, Waffe und Satz bleibt lauffaehig, 
     for (const game::EquipmentSetDefinition& set : catalog().sets) {
         const auto& definition = *game::abilityLibrary().find(set.bonus.ability);
         const game::AbilityComposer composer(definition, game::abilityLibrary().balance);
-        for (int code = 0; code < game::EVOLUTION_BUILDS; ++code) {
-            const AbilityBuild ranks{uint8_t(code)};
+        constexpr int RANK_BUILDS = 64;
+        for (int code = 0; code <= RANK_BUILDS; ++code) {
+            AbilityBuild ranks = game::buildOf(code & 3, (code >> 2) & 3, (code >> 4) & 3);
+            if (code == RANK_BUILDS) ranks.nodes.set();
             const game::SkillDef plain = composer.compose(ranks).def;
             AbilityBuild geared = setBuild(set, ranks, code % game::LEGENDARY_LEVELS);
             geared.weapon = GearMark::of(code % game::BOSS_COLLECTIONS, code % game::LEGENDARY_LEVELS);

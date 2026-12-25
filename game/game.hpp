@@ -317,6 +317,9 @@ private:
     void updateArena(float dt);
     void aimPreviewCamera(float dt);
     void drawEvolution(int w, int h);
+    void drawEvolutionPaths(const hud::Kit& K, const EvolutionLayout& L);
+    void drawEvolutionNodes(const hud::Kit& K, const EvolutionLayout& L);
+    void drawCrownSockets(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionTree(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionPreview(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionDetails(const hud::Kit& K, const EvolutionLayout& L);

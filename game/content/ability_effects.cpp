@@ -105,6 +105,35 @@ float markerEffectLife(AbilityVfx vfx) {
     return 0;
 }
 
+namespace {
+Vec3 around(float angle, float radius, float height) { return {std::sin(angle) * radius, height, std::cos(angle) * radius}; }
+
+void appendMasteryBurst(const SkillDef& def, const EffectAnchor& anchor, float progress, std::vector<EffectShape>& out) {
+    constexpr float TURN = 2 * mm::PI;
+    const int tier = masteryTier(def.build);
+    if (tier < 3) return;
+    const float reach = std::max(def.radius, 2.0f);
+    for (int k = 0; k < (tier == MASTERY_TIERS ? 3 : 1); ++k) {
+        Brush b{AbilityVisualController::palette(def, k), anchor, out};
+        b.add(EffectKind::Shockwave, {0, 0.05f + 0.12f * float(k), 0}, reach * (1.0f + 0.3f * float(k)), progress);
+    }
+    Brush b{AbilityVisualController::palette(def), anchor, out};
+    b.add(EffectKind::Star, {0, 1.1f * anchor.scale, 0}, 1.0f + 0.4f * float(tier), progress);
+    if (tier < MASTERY_TIERS) return;
+    b.add(EffectKind::GroundCrack, {}, reach * 1.1f, progress);
+    b.add(EffectKind::Pillar, {}, 0.55f, progress).height = 6.0f;
+    for (int k = 0; k < 10; ++k) {
+        Brush spark{AbilityVisualController::palette(def, k % EVOLUTION_DIRECTIONS), anchor, out};
+        const float angle = TURN * float(k) / 10;
+        spark.add(EffectKind::Star, around(angle, reach * progress * 1.3f, 0.4f + 2.2f * progress * (1.0f - progress)), 0.45f, progress);
+    }
+}
+bool delivers(AbilityCue cue) {
+    return cue == AbilityCue::Shot || cue == AbilityCue::Strike || cue == AbilityCue::Burst || cue == AbilityCue::Support || cue == AbilityCue::Infuse;
+}
+
+}  // namespace
+
 void appendMarkerEffect(const SkillDef& def, int marker, const EffectAnchor& anchor, float age, std::vector<EffectShape>& out) {
     const AbilityMarker& m = def.markers[size_t(marker)];
     const float life = markerEffectLife(m.vfx);
@@ -113,6 +142,7 @@ void appendMarkerEffect(const SkillDef& def, int marker, const EffectAnchor& anc
     const Vec3 front = ahead(anchor.yaw), right = rightSide(anchor.yaw);
     if (m.cue == AbilityCue::Evolve) return AbilityVisualController::appendTrigger(def, m.trigger, m.vfx, anchor, anchor.pos, age, out);
     const float reach = std::max(def.radius, 1.0f) * def.evolution.size;
+    if (delivers(m.cue)) appendMasteryBurst(def, anchor, t, out);
     Brush b{AbilityVisualController::palette(def), anchor, out};
     switch (m.vfx) {
         case AbilityVfx::None: break;
@@ -400,12 +430,64 @@ EffectPalette AbilityVisualController::palette(const SkillDef& def, int directio
     return paletteOf(def.evolution.colour[size_t(direction)]);
 }
 
+namespace {
+
+void appendMastery(const SkillDef& def, float time, float shown, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
+    constexpr float TURN = 2 * mm::PI;
+    const int tier = masteryTier(def.build);
+    const auto brush = [&](int colour) { return Brush{AbilityVisualController::palette(def, colour % EVOLUTION_DIRECTIONS), anchor, out}; };
+    const float tall = anchor.scale;
+    if (tier >= 1) {
+        Brush b = brush(0);
+        EffectShape& rune = b.add(EffectKind::GroundRune, {}, 1.1f + 0.25f * float(tier), STEADY_RUNE_AGE);
+        rune.alpha = 0.8f * shown, rune.yaw = time * 1.5f;
+    }
+    if (tier >= 2) {
+        for (int k = 0; k < 3; ++k) {
+            Brush b = brush(k);
+            const float angle = time * 4.0f + TURN * float(k) / 3;
+            b.add(EffectKind::Orb, around(angle, 0.9f, (1.0f + 0.35f * std::sin(time * 5 + float(k) * 2)) * tall), 0.13f, 0.2f).alpha = shown;
+        }
+        Brush b = brush(1);
+        b.add(EffectKind::GearRing, {0, 2.25f * tall, 0}, 0.55f, STEADY_RUNE_AGE).alpha = shown;
+    }
+    if (tier >= 3) {
+        for (int k = 0; k < 4; ++k) {
+            Brush b = brush(k);
+            EffectShape& column = b.add(EffectKind::Pillar, around(-time * 2.0f + TURN * float(k) / 4, 1.8f, 0), 0.11f, STEADY_RUNE_AGE);
+            column.height = 2.2f + 0.6f * std::sin(time * 6 + float(k)), column.alpha = 0.75f * shown;
+        }
+        Brush b = brush(2);
+        EffectShape& funnel = b.add(EffectKind::Spiral, {0, 0.05f, 0}, 0.85f, std::fmod(time * 1.3f, 1.0f));
+        funnel.height = 2.4f, funnel.span = 2.4f, funnel.alpha = 0.8f * shown;
+    }
+    if (tier < MASTERY_TIERS) return;
+    for (int k = 0; k < 8; ++k) {
+        Brush b = brush(k);
+        EffectShape& blade = b.add(EffectKind::Slash, {0, 1.15f * tall, 0}, 1.55f, 0.3f);
+        blade.yaw = time * 7.0f + TURN * float(k) / 8, blade.span = 0.45f, blade.height = 0.45f * std::sin(TURN * float(k) / 8), blade.alpha = shown;
+        const float rise = std::fmod(time * 1.4f + float(k) * 0.125f, 1.0f);
+        b.add(EffectKind::Star, around(TURN * float(k) / 8 + time, 1.2f + rise, 3.2f * rise), 0.34f, rise).alpha = shown;
+    }
+    for (int k = 0; k < 2; ++k) {
+        Brush b = brush(k + 1);
+        EffectShape& rune = b.add(EffectKind::GroundRune, {}, 3.4f - 1.2f * float(k), STEADY_RUNE_AGE);
+        rune.alpha = 0.65f * shown, rune.yaw = time * (k == 0 ? -0.8f : 2.2f);
+    }
+    Brush b = brush(0);
+    EffectShape& crown = b.add(EffectKind::Rays, {0, 2.3f * tall, 0}, 0.9f, STEADY_RUNE_AGE);
+    crown.height = 1.4f, crown.alpha = shown;
+}
+
+}  // namespace
+
 void AbilityVisualController::appendLayers(const SkillDef& def, float time, const EffectAnchor& anchor, Vec2 direction, std::vector<EffectShape>& out) {
     constexpr int MOST_OF_A_KIND = 4;
     constexpr float FADE_IN = 0.1f, GEAR_SPEED = 5.0f, ARC_SPEED = 9.0f;
     const EvolutionLook& look = def.evolution;
     const float shown = std::clamp(std::min(time / FADE_IN, (def.length - time) / (2 * FADE_IN)), 0.0f, 1.0f);
     if (shown <= 0) return;
+    appendMastery(def, time, shown, anchor, out);
     const auto directionOf = [&](int wanted) {
         for (int step = 0; step < EVOLUTION_DIRECTIONS; ++step)
             if (look.rank[size_t((wanted + step) % EVOLUTION_DIRECTIONS)] > 0) return (wanted + step) % EVOLUTION_DIRECTIONS;

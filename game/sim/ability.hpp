@@ -1,4 +1,5 @@
 #pragma once
+#include <bitset>
 #include <array>
 #include <cstdint>
 
@@ -38,7 +39,34 @@ enum class MotionMode : uint8_t { Lunge, Strafe, Backstep, Dash, Leap, Teleport,
 
 constexpr int EVOLUTION_DIRECTIONS = 3;
 constexpr int EVOLUTION_RANKS = 3;
-constexpr int EVOLUTION_BUILDS = 64;
+constexpr int EVOLUTION_BRIDGES = EVOLUTION_DIRECTIONS;
+constexpr int BRIDGES_FOR_CROWN = 2;
+
+constexpr int SPOKES_PER_DIRECTION = 4;
+constexpr int EVOLUTION_SPOKES = EVOLUTION_DIRECTIONS * SPOKES_PER_DIRECTION;
+constexpr int EVOLUTION_RINGS = 9;
+constexpr int CROWN_NODE = EVOLUTION_SPOKES * EVOLUTION_RINGS;
+constexpr int EVOLUTION_NODES = CROWN_NODE + 1;
+constexpr int BRIDGE_SPOKE = 2;
+constexpr int BRIDGE_RING = 4;
+
+constexpr int webNode(int spoke, int ring) { return spoke * EVOLUTION_RINGS + ring; }
+constexpr int spokeOfNode(int node) { return node / EVOLUTION_RINGS; }
+constexpr int ringOfNode(int node) { return node % EVOLUTION_RINGS; }
+constexpr int ringOfRank(int rank) { return rank * EVOLUTION_RANKS - 2; }
+constexpr int rankNode(int direction, int rank) { return webNode(direction * SPOKES_PER_DIRECTION, ringOfRank(rank)); }
+constexpr int bridgeNode(int bridge) { return webNode(bridge * SPOKES_PER_DIRECTION + BRIDGE_SPOKE, BRIDGE_RING); }
+constexpr bool isRankNode(int node) {
+    return node >= 0 && node < CROWN_NODE && spokeOfNode(node) % SPOKES_PER_DIRECTION == 0 && ringOfNode(node) % EVOLUTION_RANKS == 1;
+}
+constexpr bool isBridgeNode(int node) {
+    return node >= 0 && node < CROWN_NODE && spokeOfNode(node) % SPOKES_PER_DIRECTION == BRIDGE_SPOKE && ringOfNode(node) == BRIDGE_RING;
+}
+constexpr bool isMajorNode(int node) { return node == CROWN_NODE || isRankNode(node) || isBridgeNode(node); }
+constexpr int directionOfNode(int node) { return spokeOfNode(node) / SPOKES_PER_DIRECTION; }
+constexpr int rankOfNode(int node) { return ringOfNode(node) / EVOLUTION_RANKS + 1; }
+constexpr int bridgeOfNode(int node) { return spokeOfNode(node) / SPOKES_PER_DIRECTION; }
+constexpr int secondDirectionOfBridge(int bridge) { return (bridge + 1) % EVOLUTION_DIRECTIONS; }
 
 constexpr int BOSS_COLLECTIONS = 7;
 constexpr int LEGENDARY_LEVELS = 6;
@@ -55,24 +83,55 @@ struct GearMark {
     bool operator==(const GearMark&) const = default;
 };
 
-/** Invested ranks of one ability, two bits per direction, and the legendary gear that changes it. The only thing that is stored
- *  and sent: what the ranks and the gear do is looked up in the libraries on each side. */
+/** The nodes a hero owns of one ability, and the legendary gear that changes it. The only thing that is stored
+ *  and sent: what the nodes and the gear do is looked up in the libraries on each side. */
 struct AbilityBuild {
-    uint8_t code = 0;
+    std::bitset<EVOLUTION_NODES> nodes{};
     GearMark weapon{}, set{};
 
-    int rank(int direction) const { return (code >> (2 * direction)) & 3; }
-    AbilityBuild with(int direction, int rank) const {
-        const int shift = 2 * direction;
-        return {uint8_t((code & ~(3 << shift)) | ((rank & 3) << shift)), weapon, set};
+    bool has(int node) const { return nodes.test(size_t(node)); }
+    AbilityBuild withNode(int node) const {
+        AbilityBuild out = *this;
+        out.nodes.set(size_t(node));
+        return out;
     }
-    AbilityBuild ranksOnly() const { return {code}; }
+    AbilityBuild withoutNode(int node) const {
+        AbilityBuild out = *this;
+        out.nodes.reset(size_t(node));
+        return out;
+    }
+    int rank(int direction) const {
+        int owned = 0;
+        for (int r = 1; r <= EVOLUTION_RANKS; ++r) owned += has(rankNode(direction, r));
+        return owned;
+    }
+    AbilityBuild with(int direction, int rank) const {
+        AbilityBuild out = *this;
+        for (int ring = 0; rank > 0 && ring <= ringOfRank(rank); ++ring) out.nodes.set(size_t(webNode(direction * SPOKES_PER_DIRECTION, ring)));
+        return out;
+    }
+    int bridges() const {
+        int owned = 0;
+        for (int k = 0; k < EVOLUTION_BRIDGES; ++k) owned += has(bridgeNode(k));
+        return owned;
+    }
+    bool crowned() const { return has(CROWN_NODE); }
+    int invested() const { return int(nodes.count()); }
+    AbilityBuild ranksOnly() const { return {nodes}; }
     bool geared() const { return weapon || set; }
-    int invested() const { return rank(0) + rank(1) + rank(2); }
-    bool valid() const { return code < EVOLUTION_BUILDS && weapon.valid() && set.valid(); }
+    bool valid() const { return weapon.valid() && set.valid(); }
     bool operator==(const AbilityBuild&) const = default;
 };
-constexpr AbilityBuild buildOf(int first, int second, int third) { return {uint8_t(first | (second << 2) | (third << 4))}; }
+constexpr int MASTERY_TIERS = 4;
+constexpr std::array<int, MASTERY_TIERS> NODES_FOR_TIER{6, 18, 35, 60};
+
+inline int masteryTier(AbilityBuild build) {
+    int tier = 0;
+    while (tier < MASTERY_TIERS && build.invested() >= NODES_FOR_TIER[size_t(tier)]) ++tier;
+    return tier;
+}
+
+inline AbilityBuild buildOf(int first, int second, int third) { return AbilityBuild{}.with(0, first).with(1, second).with(2, third); }
 
 enum class StageAim : uint8_t { Natural, Forward, Back, Side, OtherSide, Wish, Target, Origin };
 

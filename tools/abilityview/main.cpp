@@ -13,9 +13,10 @@ using namespace game;
 constexpr const char* HELP =
     "mm_abilities - zeigt zusammengesetzte Faehigkeiten\n"
     "  mm_abilities                         alle Faehigkeiten und ihre Richtungen\n"
-    "  mm_abilities <id> [a/b/c]            Definition, Reihenfolge der Modifikatoren, Zeitplan (Raenge je Richtung)\n"
+    "  mm_abilities <id> [a/b/c[+123K]]     Definition, Reihenfolge der Modifikatoren, Zeitplan (Raenge je Richtung,\n"
+    "                                       dahinter Bruecken 1-3 und K fuer die Krone)\n"
     "  --probe                              dazu einen Durchlauf auf dem Uebungsplatz: Weg, Ausloeser, Treffer\n"
-    "  --alle                               alle 64 Raenge-Kombinationen der Faehigkeit als Tabelle\n"
+    "  --alle                               alle 64 Raenge-Kombinationen, ohne und mit Bruecken und Krone\n"
     "  --pruefen                            prueft die Dateien in assets/abilities\n";
 
 struct Options {
@@ -23,15 +24,6 @@ struct Options {
     AbilityBuild build;
     bool probe = false, all = false, check = false;
 };
-
-bool parseBuild(const std::string& text, AbilityBuild& out) {
-    int a = 0, b = 0, c = 0;
-    if (std::sscanf(text.c_str(), "%d/%d/%d", &a, &b, &c) != 3) return false;
-    for (const int rank : {a, b, c})
-        if (rank < 0 || rank > EVOLUTION_RANKS) return false;
-    out = buildOf(a, b, c);
-    return true;
-}
 
 ArenaReport rehearsed(const AbilityDefinition& ability, AbilityBuild build) {
     constexpr float LONGEST_SECONDS = 20;
@@ -66,7 +58,7 @@ void printProbe(const AbilityDefinition& ability, AbilityBuild build) {
 
 void printAbility(const AbilityDefinition& ability, AbilityBuild build, bool probe) {
     const ComposedAbility& composed = composedAbility(ability.base.id, build);
-    std::printf("%s %d/%d/%d  Pruefsumme %016llx\n%s\n", ability.name.c_str(), build.rank(0), build.rank(1), build.rank(2), static_cast<unsigned long long>(abilityDigest(composed.def)),
+    std::printf("%s %s  Pruefsumme %016llx\n%s\n", ability.name.c_str(), buildName(build).c_str(), static_cast<unsigned long long>(abilityDigest(composed.def)),
                 movementSummary(composed.def).c_str());
     for (const std::string& line : effectSummary(composed.def)) std::printf("  - %s\n", line.c_str());
     std::printf("\nModifikatoren in Reihenfolge\n");
@@ -81,14 +73,18 @@ void printAbility(const AbilityDefinition& ability, AbilityBuild build, bool pro
 }
 
 void printAll(const AbilityDefinition& ability) {
-    std::printf("Raenge  Abkl.  Weg    Dauer  Etappen  Ausloeser  Schaden  Heilung  Geschosse  Zonen\n");
-    for (int code = 0; code < EVOLUTION_BUILDS; ++code) {
-        const AbilityBuild build{uint8_t(code)};
-        const SkillDef& def = abilityDef(ability.base.id, build);
-        const ArenaReport r = rehearsed(ability, build);
-        std::printf("%d/%d/%d   %5.1f  %5.1f  %5.2f  %7d  %9d  %7.0f  %7.0f  %9zu  %5zu\n", build.rank(0), build.rank(1), build.rank(2), double(def.cooldown),
-                    double(totalDistance(def)), double(def.length), def.stageCount, def.triggerCount, double(r.damage), double(r.healing), r.mostProjectiles, r.mostZones);
-    }
+    std::printf("Raenge       Abkl.  Weg    Dauer  Etappen  Ausloeser  Schaden  Heilung  Geschosse  Zonen\n");
+    for (const bool linked : {false, true})
+        for (int code = 0; code < 64; ++code) {
+            AbilityBuild build = buildOf(code & 3, (code >> 2) & 3, code >> 4);
+            for (int k = 0; linked && k < EVOLUTION_BRIDGES; ++k) build = withBridge(build, k);
+            if (linked) build = build.withNode(CROWN_NODE);
+            if (!ability.reachable(build)) continue;
+            const SkillDef& def = abilityDef(ability.base.id, build);
+            const ArenaReport r = rehearsed(ability, build);
+            std::printf("%-11s %5.1f  %5.1f  %5.2f  %7d  %9d  %7.0f  %7.0f  %9zu  %5zu\n", buildName(build).c_str(), double(def.cooldown), double(totalDistance(def)), double(def.length),
+                        def.stageCount, def.triggerCount, double(r.damage), double(r.healing), r.mostProjectiles, r.mostZones);
+        }
 }
 
 int checkFiles() {

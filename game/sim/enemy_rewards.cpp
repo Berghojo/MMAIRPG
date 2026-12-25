@@ -135,7 +135,7 @@ void WorldSim::saveProgress(SaveGame& save) const {
     save.gear = gear_;
     save.keyLevel = run_.keyLevel;
     save.abilities.clear();
-    for (const auto& [id, build] : progress_.evolution.builds) save.abilities[id] = {build.rank(0), build.rank(1), build.rank(2)};
+    for (const auto& [id, build] : progress_.evolution.builds) save.abilities[id] = build;
     CharacterEquipmentPersistence::store(equipment_.state(), save);
     if (!enemies_) return;
     for (size_t i = 0; i < progress_.items.size(); ++i) {
@@ -154,7 +154,7 @@ void WorldSim::restoreProgress(const SaveGame& save) {
     gear_ = save.gear;
     run_.keyLevel = save.keyLevel;
     EvolutionProgress evolution;
-    for (const auto& [id, ranks] : save.abilities) evolution.builds[id] = buildOf(ranks[0], ranks[1], ranks[2]);
+    for (const auto& [id, build] : save.abilities) evolution.builds[id] = build;
     skillPoints().repair(evolution, progress_.level);
     adoptEvolution(evolution);
     restoreEquipment(CharacterEquipmentPersistence::restore(save));

@@ -132,6 +132,7 @@
             },
             {
               "id": "aether_pulse.technology.2",
+              "bound": true,
               "requires": "aether_pulse.technology.1",
               "name": "Echolauf",
               "text": "Bis zu {trigger.count} Drohnen wiederholen jedes Geschoss mit {echoShare%} % Kraft.",
@@ -164,6 +165,88 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "aether_pulse.bridge.1",
+          "name": "Zuendschritt",
+          "text": "Jeder ankommende Schritt stoesst eine Aetherwelle von {trigger.damage} Schaden aus.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 6, "radius": 2.6}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "aether_pulse.bridge.2",
+          "name": "Drohnenfeuer",
+          "text": "Beim Start steigt fuer {ground.life} s eine Waechterdrohne auf, die selbst schiesst.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "drone", "life": 6, "radius": 12, "tick": 0.9, "damage": 5, "ahead": 0}}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "aether_pulse.bridge.3",
+          "name": "Rueckenwind aus Messing",
+          "text": "Nach dem Schuss {trigger.amount%} % schneller fuer {trigger.seconds} s.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 2.5}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "aether_pulse.crown",
+        "name": "Perpetuum Mobile",
+        "text": "Der Puls laedt sich selbst: {trigger.count} Splitter im Ring, {trigger.damage} Schaden, und der Lauf bleibt heiss.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 8, "damage": 6, "radius": 9}, {"op": "add", "stat": "damage", "value": 6}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Aether-Sprungfeder", "text": "+0,01 m Weg.", "add": {"distance": 0.014}},
+        {"id": "cooldown", "name": "Aether-Schmierung", "text": "-0,01 s Abklingzeit.", "add": {"cooldown": -0.014}},
+        {"id": "projectileSpeed", "name": "Aether-Treibladung", "text": "+1,84 m/s Geschosstempo.", "add": {"projectileSpeed": 1.84}},
+        {"id": "meister0", "name": "Meisterschaft: Beweglichkeit", "text": "+0,03 m Weg, -0,03 s Abklingzeit.", "add": {"distance": 0.029, "cooldown": -0.027}},
+        {"id": "wagnis0", "name": "Ueberladene Spule", "text": "+0,06 m Weg, -1,92 Schaden.", "add": {"distance": 0.057, "damage": -1.92}},
+        {"id": "damage", "name": "Aether-Schliff", "text": "+0,8 Schaden.", "add": {"damage": 0.8}},
+        {"id": "knockback", "name": "Aether-Rammstoss", "text": "+0,09 m Rueckstoss.", "add": {"knockback": 0.086}},
+        {"id": "range", "name": "Aether-Fernsicht", "text": "+1,05 m Reichweite.", "add": {"range": 1.05}},
+        {"id": "grenze0", "name": "Grenzgang: Beweglichkeit und Energie", "text": "+0,03 m Weg, +1,6 Schaden.", "add": {"distance": 0.029, "damage": 1.6}},
+        {"id": "kniff1", "name": "Aetherkniff: Energie", "text": "+2,1 m Reichweite, +0,8 Schaden.", "add": {"range": 2.1, "damage": 0.8}},
+        {"id": "meister1", "name": "Meisterschaft: Energie", "text": "+1,6 Schaden, +0,17 m Rueckstoss.", "add": {"damage": 1.6, "knockback": 0.17}},
+        {"id": "wagnis1", "name": "Kurzer Lauf", "text": "+3,2 Schaden, +0,17 m Rueckstoss.", "add": {"damage": 3.2, "knockback": 0.17}},
+        {"id": "slow_slowTime", "name": "Aether-Bleigewicht", "text": "+0,6 % Verlangsamung, +0,04 s laenger verlangsamt.", "add": {"slow": 0.006, "slowTime": 0.045}},
+        {"id": "grenze1", "name": "Grenzgang: Energie und Technik", "text": "+1,6 Schaden, +1,2 % Verlangsamung, +0,09 s laenger verlangsamt.", "add": {"damage": 1.6, "slow": 0.012, "slowTime": 0.091}},
+        {"id": "kniff2", "name": "Aetherkniff: Technik", "text": "-0,03 s Abklingzeit, +0,6 % Verlangsamung, +0,04 s laenger verlangsamt.", "add": {"cooldown": -0.027, "slow": 0.006, "slowTime": 0.045}},
+        {"id": "meister2", "name": "Meisterschaft: Technik", "text": "+2,4 % Verlangsamung, +0,18 s laenger verlangsamt.", "add": {"slow": 0.024, "slowTime": 0.182}},
+        {"id": "wagnis2", "name": "Bleierner Kolben", "text": "+2,4 % Verlangsamung, +0,18 s laenger verlangsamt, -1,92 Schaden.", "add": {"slow": 0.024, "slowTime": 0.18, "damage": -1.92}},
+        {"id": "grenze2", "name": "Grenzgang: Technik und Beweglichkeit", "text": "+1,2 % Verlangsamung, +0,09 s laenger verlangsamt, +0,03 m Weg.", "add": {"slow": 0.012, "slowTime": 0.091, "distance": 0.029}},
+        {"id": "kniff0", "name": "Aetherkniff: Beweglichkeit", "text": "+3,68 m/s Geschosstempo, +0,01 m Weg.", "add": {"projectileSpeed": 3.68, "distance": 0.014}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown projectileSpeed * meister0",
+        "cooldown distance projectileSpeed cooldown distance projectileSpeed cooldown distance wagnis0",
+        "distance damage cooldown knockback * projectileSpeed range distance grenze0",
+        "range knockback damage range knockback damage range knockback kniff1",
+        "damage * damage knockback * knockback range * meister1",
+        "knockback damage range knockback damage range knockback damage wagnis1",
+        "damage slow_slowTime knockback slow_slowTime * range cooldown damage grenze1",
+        "cooldown slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime cooldown slow_slowTime kniff2",
+        "slow_slowTime * slow_slowTime slow_slowTime * slow_slowTime cooldown * meister2",
+        "slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime wagnis2",
+        "slow_slowTime distance slow_slowTime cooldown * cooldown projectileSpeed slow_slowTime grenze2",
+        "projectileSpeed cooldown distance projectileSpeed cooldown distance projectileSpeed cooldown kniff0"
       ]
     },
     {
@@ -325,6 +408,87 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "clockwork_drone.bridge.1",
+          "name": "Sturzbomber",
+          "text": "Bei der Landung des Absetzers platzt die Luft: {trigger.damage} Schaden.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 12, "radius": 3}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "clockwork_drone.bridge.2",
+          "name": "Zahnradhagel",
+          "text": "Die Werkstatt fuettert die Waffen: beim Absetzen {trigger.count} Zahnraeder zu {trigger.damage} Schaden.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "effect", "effect": "volley", "count": 6, "damage": 7, "radius": 11}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "clockwork_drone.bridge.3",
+          "name": "Oelpfuetze",
+          "text": "Am Startpunkt bleibt {ground.life} s ein bremsendes Oelfeld.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "trail", "life": 5, "radius": 3, "tick": 0.5, "slow": 0.45, "atStart": true}}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "clockwork_drone.crown",
+        "name": "Schwarmgeist",
+        "text": "Die Drohne bleibt 4 s laenger und ruft beim Absetzen einen zweiten Stoerer.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "add", "stat": "zone.life", "value": 4}, {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "relay", "life": 8, "radius": 8, "tick": 0.7, "damage": 7, "ahead": 3}}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Uhrwerk-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
+        {"id": "zone_life", "name": "Uhrwerk-Bestand", "text": "+0,18 s laengere Dauer.", "add": {"zone.life": 0.18}},
+        {"id": "cooldown", "name": "Uhrwerk-Schmierung", "text": "-0,25 s Abklingzeit.", "add": {"cooldown": -0.25}},
+        {"id": "meister0", "name": "Meisterschaft: Absetzer", "text": "+0,04 m Weg, +0,36 s laengere Dauer.", "add": {"distance": 0.036, "zone.life": 0.36}},
+        {"id": "wagnis0", "name": "Ueberdrehte Feder", "text": "+0,07 m Weg, -1,44 m Reichweite.", "add": {"distance": 0.071, "range": -1.44}},
+        {"id": "zone_damage", "name": "Uhrwerk-Funkensaat", "text": "+0,3 Schaden der Zone.", "add": {"zone.damage": 0.3}},
+        {"id": "zone_radius", "name": "Uhrwerk-Bannweite", "text": "+0,29 m groessere Zone.", "add": {"zone.radius": 0.29}},
+        {"id": "projectileSpeed", "name": "Uhrwerk-Treibladung", "text": "+1,6 m/s Geschosstempo.", "add": {"projectileSpeed": 1.6}},
+        {"id": "grenze0", "name": "Grenzgang: Absetzer und Bewaffnung", "text": "+0,04 m Weg, +0,6 Schaden der Zone.", "add": {"distance": 0.036, "zone.damage": 0.6}},
+        {"id": "kniff1", "name": "Uhrwerkkniff: Bewaffnung", "text": "+3,2 m/s Geschosstempo, +0,3 Schaden der Zone.", "add": {"projectileSpeed": 3.2, "zone.damage": 0.3}},
+        {"id": "meister1", "name": "Meisterschaft: Bewaffnung", "text": "+0,6 Schaden der Zone, +0,57 m groessere Zone.", "add": {"zone.damage": 0.6, "zone.radius": 0.57}},
+        {"id": "wagnis1", "name": "Schwarzpulverkern", "text": "+1,2 Schaden der Zone, -1,44 m Reichweite.", "add": {"zone.damage": 1.2, "range": -1.44}},
+        {"id": "grenze1", "name": "Grenzgang: Bewaffnung und Werkstatt", "text": "+0,6 Schaden der Zone, +0,36 s laengere Dauer.", "add": {"zone.damage": 0.6, "zone.life": 0.36}},
+        {"id": "kniff2", "name": "Uhrwerkkniff: Werkstatt", "text": "+0,57 m groessere Zone, +0,18 s laengere Dauer.", "add": {"zone.radius": 0.57, "zone.life": 0.18}},
+        {"id": "meister2", "name": "Meisterschaft: Werkstatt", "text": "+0,36 s laengere Dauer, -0,49 s Abklingzeit.", "add": {"zone.life": 0.36, "cooldown": -0.49}},
+        {"id": "wagnis2", "name": "Winzige Zahnraeder", "text": "+0,73 s laengere Dauer, -1,44 m Reichweite.", "add": {"zone.life": 0.73, "range": -1.44}},
+        {"id": "grenze2", "name": "Grenzgang: Werkstatt und Absetzer", "text": "+0,36 s laengere Dauer, +0,04 m Weg.", "add": {"zone.life": 0.36, "distance": 0.036}},
+        {"id": "kniff0", "name": "Uhrwerkkniff: Absetzer", "text": "-0,49 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -0.49, "distance": 0.018}}
+      ],
+      "web": [
+        "distance * distance zone_life * zone_life cooldown * meister0",
+        "zone_life distance cooldown zone_life distance cooldown zone_life distance wagnis0",
+        "distance zone_damage zone_life zone_radius * cooldown projectileSpeed distance grenze0",
+        "projectileSpeed zone_radius zone_damage projectileSpeed zone_radius zone_damage projectileSpeed zone_radius kniff1",
+        "zone_damage * zone_damage zone_radius * zone_radius projectileSpeed * meister1",
+        "zone_radius zone_damage projectileSpeed zone_radius zone_damage projectileSpeed zone_radius zone_damage wagnis1",
+        "zone_damage zone_life zone_radius cooldown * projectileSpeed zone_radius zone_damage grenze1",
+        "zone_radius cooldown zone_life zone_radius cooldown zone_life zone_radius cooldown kniff2",
+        "zone_life * zone_life cooldown * cooldown zone_radius * meister2",
+        "cooldown zone_life zone_radius cooldown zone_life zone_radius cooldown zone_life wagnis2",
+        "zone_life distance cooldown zone_life * zone_radius cooldown zone_life grenze2",
+        "cooldown zone_life distance cooldown zone_life distance cooldown zone_life kniff0"
       ]
     },
     {
@@ -483,6 +647,85 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "slipstream_step.bridge.1",
+          "name": "Funkenschweif",
+          "text": "Der Sog entzuendet sich: bei jeder Ankunft {trigger.damage} Schaden an {trigger.count} Gegnern.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "chain", "count": 3, "damage": 9, "radius": 6}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "slipstream_step.bridge.2",
+          "name": "Heisse Spur",
+          "text": "Waehrend des Laufs fallen {ground.life} s lang glimmende Fallen.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "travel", "effect": "zone", "every": 2.5, "zone": {"kind": "trail", "life": 3, "radius": 1.8, "tick": 0.5, "damage": 4}}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "slipstream_step.bridge.3",
+          "name": "Aufziehfeder",
+          "text": "Der Sog spannt die Feder neu: {trigger.seconds} s kuerzere Abklingzeit.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "finale", "effect": "refund", "seconds": 1.2}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "slipstream_step.crown",
+        "name": "Kometenlauf",
+        "text": "Weiter, haerter, heller: am Ende ein Einschlag von {trigger.damage} Schaden.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "multiply", "stat": "distance", "value": 1.15}, {"op": "trigger", "on": "finale", "effect": "burst", "damage": 24, "radius": 4, "knockback": 2}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Sog-Siebenmeile", "text": "+0,03 m Weg.", "add": {"distance": 0.029}},
+        {"id": "cooldown", "name": "Sog-Schmierung", "text": "-0,07 s Abklingzeit.", "add": {"cooldown": -0.072}},
+        {"id": "evadeTo", "name": "Sog-Nebelhaut", "text": "+0,01 s laenger unberuehrbar.", "add": {"evadeTo": 0.01}},
+        {"id": "meister0", "name": "Meisterschaft: Sog", "text": "+0,06 m Weg, -0,14 s Abklingzeit.", "add": {"distance": 0.058, "cooldown": -0.14}},
+        {"id": "wagnis0", "name": "Blinder Sturz", "text": "+0,12 m Weg, +0,02 s laenger unberuehrbar.", "add": {"distance": 0.12, "evadeTo": 0.02}},
+        {"id": "damage_pathWidth", "name": "Sog-Schliff", "text": "+0,27 Schaden, +0,02 m Breite im Weg.", "add": {"damage": 0.27, "pathWidth": 0.02}},
+        {"id": "grenze0", "name": "Grenzgang: Sog und Funken", "text": "+0,06 m Weg, +0,55 Schaden, +0,04 m Breite im Weg.", "add": {"distance": 0.058, "damage": 0.55, "pathWidth": 0.039}},
+        {"id": "kniff1", "name": "Sogkniff: Funken", "text": "+0,06 m Weg, +0,27 Schaden, +0,02 m Breite im Weg.", "add": {"distance": 0.058, "damage": 0.27, "pathWidth": 0.02}},
+        {"id": "meister1", "name": "Meisterschaft: Funken", "text": "+1,1 Schaden, +0,08 m Breite im Weg.", "add": {"damage": 1.1, "pathWidth": 0.078}},
+        {"id": "wagnis1", "name": "Zunderpfad", "text": "+1,65 Schaden, +0,12 m Breite im Weg.", "add": {"damage": 1.65, "pathWidth": 0.117}},
+        {"id": "grenze1", "name": "Grenzgang: Funken und Nachlader", "text": "+0,55 Schaden, +0,04 m Breite im Weg, -0,14 s Abklingzeit.", "add": {"damage": 0.55, "pathWidth": 0.039, "cooldown": -0.14}},
+        {"id": "kniff2", "name": "Sogkniff: Nachlader", "text": "+0,06 m Weg, -0,07 s Abklingzeit.", "add": {"distance": 0.058, "cooldown": -0.072}},
+        {"id": "meister2", "name": "Meisterschaft: Nachlader", "text": "-0,14 s Abklingzeit, +0,55 Schaden, +0,04 m Breite im Weg.", "add": {"cooldown": -0.14, "damage": 0.55, "pathWidth": 0.039}},
+        {"id": "wagnis2", "name": "Leeres Magazin", "text": "+1,1 Schaden, +0,08 m Breite im Weg, +0,06 m Weg.", "add": {"damage": 1.1, "pathWidth": 0.078, "distance": 0.058}},
+        {"id": "grenze2", "name": "Grenzgang: Nachlader und Sog", "text": "-0,14 s Abklingzeit, +0,06 m Weg.", "add": {"cooldown": -0.14, "distance": 0.058}},
+        {"id": "kniff0", "name": "Sogkniff: Sog", "text": "+0,02 s laenger unberuehrbar, +0,03 m Weg.", "add": {"evadeTo": 0.02, "distance": 0.029}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown evadeTo * meister0",
+        "cooldown distance evadeTo cooldown distance evadeTo cooldown distance wagnis0",
+        "distance damage_pathWidth cooldown damage_pathWidth * evadeTo distance distance grenze0",
+        "distance damage_pathWidth damage_pathWidth distance damage_pathWidth damage_pathWidth distance damage_pathWidth kniff1",
+        "damage_pathWidth * damage_pathWidth damage_pathWidth * damage_pathWidth distance * meister1",
+        "damage_pathWidth damage_pathWidth distance damage_pathWidth damage_pathWidth distance damage_pathWidth damage_pathWidth wagnis1",
+        "damage_pathWidth cooldown damage_pathWidth damage_pathWidth * distance distance damage_pathWidth grenze1",
+        "distance damage_pathWidth cooldown distance damage_pathWidth cooldown distance damage_pathWidth kniff2",
+        "cooldown * cooldown damage_pathWidth * damage_pathWidth distance * meister2",
+        "damage_pathWidth cooldown distance damage_pathWidth cooldown distance damage_pathWidth cooldown wagnis2",
+        "cooldown distance damage_pathWidth cooldown * distance evadeTo cooldown grenze2",
+        "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0"
       ]
     },
     {
@@ -640,6 +883,90 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "concussive_field.bridge.1",
+          "name": "Nachdruck",
+          "text": "Ankommen laesst den Boden kippen: Gegner werden {trigger.amount} m herangezogen.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "pull", "radius": 5, "amount": 1.5}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "concussive_field.bridge.2",
+          "name": "Ueberdruckkammer",
+          "text": "Das Feld schlaegt haerter und bremst laenger.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "add", "stat": "damage", "value": 8}, {"op": "add", "stat": "slowTime", "value": 1.5}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "concussive_field.bridge.3",
+          "name": "Verankerung",
+          "text": "Beim Start gibt die Anlage {trigger.amount} Schild.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 20, "seconds": 4}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "concussive_field.crown",
+        "name": "Schwarzes Loch",
+        "text": "Am Ende saugt ein Wirbel alles {ground.life} s lang zusammen.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "vortex", "life": 3, "radius": 5, "tick": 0.4, "damage": 5, "pull": 1.2}}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Druck-Sprungfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
+        {"id": "cooldown", "name": "Druck-Taktfeder", "text": "-0,3 s Abklingzeit.", "add": {"cooldown": -0.3}},
+        {"id": "knockback", "name": "Druck-Rammstoss", "text": "+0,12 m Rueckstoss.", "add": {"knockback": 0.12}},
+        {"id": "meister0", "name": "Meisterschaft: Rueckstoss", "text": "+0,05 m Weg, -0,6 s Abklingzeit.", "add": {"distance": 0.048, "cooldown": -0.6}},
+        {"id": "wagnis0", "name": "Berstventil", "text": "+0,1 m Weg, -1,44 Schaden.", "add": {"distance": 0.095, "damage": -1.44}},
+        {"id": "damage", "name": "Druck-Wucht", "text": "+0,6 Schaden.", "add": {"damage": 0.6}},
+        {"id": "radius", "name": "Druck-Umkreis", "text": "+0,1 m Wirkungsradius.", "add": {"radius": 0.1}},
+        {"id": "stun", "name": "Druck-Schaedelklang", "text": "+0,05 s Betaeubung.", "add": {"stun": 0.05}},
+        {"id": "grenze0", "name": "Grenzgang: Rueckstoss und Druck", "text": "+0,05 m Weg, +1,2 Schaden.", "add": {"distance": 0.048, "damage": 1.2}},
+        {"id": "kniff1", "name": "Druckkniff: Druck", "text": "+0,1 s Betaeubung, +0,6 Schaden.", "add": {"stun": 0.1, "damage": 0.6}},
+        {"id": "meister1", "name": "Meisterschaft: Druck", "text": "+1,2 Schaden, +0,2 m Wirkungsradius.", "add": {"damage": 1.2, "radius": 0.2}},
+        {"id": "wagnis1", "name": "Schmaler Trichter", "text": "+2,4 Schaden, -0,8 m Reichweite.", "add": {"damage": 2.4, "range": -0.8}},
+        {"id": "zone_life", "name": "Druck-Uhrwerkherz", "text": "+0,12 s laengere Dauer.", "add": {"zone.life": 0.12}},
+        {"id": "zone_radius", "name": "Druck-Bannweite", "text": "+0,1 m groessere Zone.", "add": {"zone.radius": 0.1}},
+        {"id": "zone_damage", "name": "Druck-Funkensaat", "text": "+0,28 Schaden der Zone.", "add": {"zone.damage": 0.28}},
+        {"id": "grenze1", "name": "Grenzgang: Druck und Anlage", "text": "+1,2 Schaden, +0,24 s laengere Dauer.", "add": {"damage": 1.2, "zone.life": 0.24}},
+        {"id": "kniff2", "name": "Druckkniff: Anlage", "text": "+0,56 Schaden der Zone, +0,12 s laengere Dauer.", "add": {"zone.damage": 0.56, "zone.life": 0.12}},
+        {"id": "meister2", "name": "Meisterschaft: Anlage", "text": "+0,24 s laengere Dauer, +0,2 m groessere Zone.", "add": {"zone.life": 0.24, "zone.radius": 0.2}},
+        {"id": "wagnis2", "name": "Traege Pumpe", "text": "+0,48 s laengere Dauer, -1,44 Schaden.", "add": {"zone.life": 0.48, "damage": -1.44}},
+        {"id": "grenze2", "name": "Grenzgang: Anlage und Rueckstoss", "text": "+0,24 s laengere Dauer, +0,05 m Weg.", "add": {"zone.life": 0.24, "distance": 0.048}},
+        {"id": "kniff0", "name": "Druckkniff: Rueckstoss", "text": "+0,24 m Rueckstoss, +0,02 m Weg.", "add": {"knockback": 0.24, "distance": 0.024}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown knockback * meister0",
+        "cooldown distance knockback cooldown distance knockback cooldown distance wagnis0",
+        "distance damage cooldown radius * knockback stun distance grenze0",
+        "stun radius damage stun radius damage stun radius kniff1",
+        "damage * damage radius * radius stun * meister1",
+        "radius damage stun radius damage stun radius damage wagnis1",
+        "damage zone_life radius zone_radius * stun zone_damage damage grenze1",
+        "zone_damage zone_radius zone_life zone_damage zone_radius zone_life zone_damage zone_radius kniff2",
+        "zone_life * zone_life zone_radius * zone_radius zone_damage * meister2",
+        "zone_radius zone_life zone_damage zone_radius zone_life zone_damage zone_radius zone_life wagnis2",
+        "zone_life distance zone_radius cooldown * zone_damage knockback zone_life grenze2",
+        "knockback cooldown distance knockback cooldown distance knockback cooldown kniff0"
       ]
     },
     {
@@ -799,6 +1126,88 @@
             }
           ]
         }
+      ],
+      "bridges": [
+        {
+          "id": "overclock_barrage.bridge.1",
+          "name": "Feuerwalze",
+          "text": "Der Lauf legt eine {ground.life} s brennende Bahn.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "travel", "effect": "zone", "every": 2, "zone": {"kind": "trail", "life": 3, "radius": 2, "tick": 0.5, "damage": 6}}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "overclock_barrage.bridge.2",
+          "name": "Rotierender Kessel",
+          "text": "Jeder Schuss sitzt tiefer und kuehlt sich selbst.",
+          "category": "damage",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "stack"},
+          "operations": [{"op": "add", "stat": "damage", "value": 5}, {"op": "add", "stat": "cooldown", "value": -6}],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "overclock_barrage.bridge.3",
+          "name": "Deckungsfeuer",
+          "text": "Beim Start {trigger.amount%} % Schutz fuer {trigger.seconds} s.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [{"op": "trigger", "on": "start", "effect": "guard", "amount": 0.25, "seconds": 3}],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "overclock_barrage.crown",
+        "name": "Kesselexplosion",
+        "text": "Die letzte Salve sprengt den Kessel: {trigger.damage} Schaden rundum.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "damage": 40, "radius": 6, "stun": 0.8}, {"op": "add", "stat": "damage", "value": 4}],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Kessel-Siebenmeile", "text": "+0,04 m Weg.", "add": {"distance": 0.036}},
+        {"id": "cooldown", "name": "Kessel-Schwungrad", "text": "-0,62 s Abklingzeit.", "add": {"cooldown": -0.62}},
+        {"id": "range", "name": "Kessel-Langlauf", "text": "+1,12 m Reichweite.", "add": {"range": 1.12}},
+        {"id": "meister0", "name": "Meisterschaft: Fahrwerk", "text": "+0,07 m Weg, -1,24 s Abklingzeit.", "add": {"distance": 0.071, "cooldown": -1.24}},
+        {"id": "wagnis0", "name": "Rote Nadel", "text": "+0,14 m Weg, -1,6 Schaden.", "add": {"distance": 0.14, "damage": -1.6}},
+        {"id": "damage", "name": "Kessel-Biss", "text": "+0,38 Schaden.", "add": {"damage": 0.38}},
+        {"id": "homing", "name": "Kessel-Spuerkompass", "text": "+0,13 Zielsuche.", "add": {"homing": 0.13}},
+        {"id": "projectileSpeed", "name": "Kessel-Treibladung", "text": "+2,32 m/s Geschosstempo.", "add": {"projectileSpeed": 2.32}},
+        {"id": "grenze0", "name": "Grenzgang: Fahrwerk und Ueberdruck", "text": "+0,07 m Weg, +0,76 Schaden.", "add": {"distance": 0.071, "damage": 0.76}},
+        {"id": "kniff1", "name": "Kesselkniff: Ueberdruck", "text": "+4,64 m/s Geschosstempo, +0,38 Schaden.", "add": {"projectileSpeed": 4.64, "damage": 0.38}},
+        {"id": "meister1", "name": "Meisterschaft: Ueberdruck", "text": "+0,76 Schaden, +0,27 Zielsuche.", "add": {"damage": 0.76, "homing": 0.27}},
+        {"id": "wagnis1", "name": "Offene Klappe", "text": "+1,51 Schaden, -2,56 m Reichweite.", "add": {"damage": 1.51, "range": -2.56}},
+        {"id": "knockback", "name": "Kessel-Prellkraft", "text": "+0,12 m Rueckstoss.", "add": {"knockback": 0.12}},
+        {"id": "grenze1", "name": "Grenzgang: Ueberdruck und Kuehlung", "text": "+0,76 Schaden, -1,24 s Abklingzeit.", "add": {"damage": 0.76, "cooldown": -1.24}},
+        {"id": "kniff2", "name": "Kesselkniff: Kuehlung", "text": "+0,24 m Rueckstoss, -0,62 s Abklingzeit.", "add": {"knockback": 0.24, "cooldown": -0.62}},
+        {"id": "meister2", "name": "Meisterschaft: Kuehlung", "text": "-1,24 s Abklingzeit, +0,76 Schaden.", "add": {"cooldown": -1.24, "damage": 0.76}},
+        {"id": "wagnis2", "name": "Verzogener Lauf", "text": "+1,51 Schaden, -2,56 m Reichweite.", "add": {"damage": 1.51, "range": -2.56}},
+        {"id": "grenze2", "name": "Grenzgang: Kuehlung und Fahrwerk", "text": "-1,24 s Abklingzeit, +0,07 m Weg.", "add": {"cooldown": -1.24, "distance": 0.071}},
+        {"id": "kniff0", "name": "Kesselkniff: Fahrwerk", "text": "+2,24 m Reichweite, +0,04 m Weg.", "add": {"range": 2.24, "distance": 0.036}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown range * meister0",
+        "cooldown distance range cooldown distance range cooldown distance wagnis0",
+        "distance damage cooldown homing * range projectileSpeed distance grenze0",
+        "projectileSpeed homing damage projectileSpeed homing damage projectileSpeed homing kniff1",
+        "damage * damage homing * homing projectileSpeed * meister1",
+        "homing damage projectileSpeed homing damage projectileSpeed homing damage wagnis1",
+        "damage cooldown homing damage * projectileSpeed knockback damage grenze1",
+        "knockback damage cooldown knockback damage cooldown knockback damage kniff2",
+        "cooldown * cooldown damage * damage knockback * meister2",
+        "damage cooldown knockback damage cooldown knockback damage cooldown wagnis2",
+        "cooldown distance damage cooldown * knockback range cooldown grenze2",
+        "range cooldown distance range cooldown distance range cooldown kniff0"
       ]
     }
   ]
