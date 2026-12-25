@@ -1064,6 +1064,7 @@ private:
     bool onDryLand(const Actor& a) const;
     void washAshore(float dt);
     bool wallBetween(mm::Vec3 from, mm::Vec3 to) const;
+    void separateActors();
     void keepOutOfWalls();
     void spawnPending();
     void thinkRoamingEnemy(Actor& a, float dt);
@@ -1221,6 +1222,12 @@ private:
     Party party_;
     InstanceRun run_;
     float gear_ = 1.0f;
+    struct CrowdedBody {
+        mm::Vec2 at;
+        float scale = 1;
+        bool solid = false;
+    };
+    std::vector<CrowdedBody> crowding_;
     int nextId_ = 1;
     uint32_t seed_ = 0;
     float time_ = 0, spawnTimer_ = 0;

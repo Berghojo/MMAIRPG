@@ -310,7 +310,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Saved progress: `game/sim/save_game.*` (JSON, ids not indices; ids the game no longer knows are kept). Anything a hero earns
   goes into `SaveGame`, `writeSave`, `readSave` and `WorldSim::saveProgress` / `restoreProgress`. A file that cannot be read is
   never overwritten. Headless, studio and simulation runs do not save unless `--spielstand` is given.
-- `mm_tests [filter] --shard i/n` runs every n-th test; run the shards in parallel for a quick full suite.
+- `mm_tests [filter] --jobs 0` runs the suite on all cores (one queue, slowest tests first, times kept in `mm_tests.zeiten` next to the binary, a crash
+  names its test); this is what `tools/check.sh` uses. `--shard i/n` still runs every n-th test. Tests that need a real map take it from
+  `tests/shared_map.hpp` (`copyMap`, `loadedMap`: each worker keeps the last map), never from `loadAuthoredMap` directly.
 - `--simulate dungeon|boss` starts a run headless; `tools/screenshots.sh` has `dungeon` and `boss` scenes.
 - Characters: `game/content/appearance.*` is the compact look record (sliders 0..255, 128 = average;
   style slots; palettes; prosthetics + `augmentStats`). `sculpt_body.cpp` (anatomy per species, heads,

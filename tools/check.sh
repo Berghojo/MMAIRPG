@@ -63,20 +63,11 @@ fi
 echo "ok: build (client=$build_client, -Werror)"
 
 # --- 2. unit tests --------------------------------------------------------------------------------
-test_parts=$(( $(nproc 2>/dev/null || echo 1) > 3 ? 3 : 1 ))
-test_jobs=()
-for ((part = 0; part < test_parts; ++part)); do
-  MM_TEST_PART=$part/$test_parts "$DIR/mm_tests" >"$LOG.$part" 2>&1 &
-  test_jobs+=($!)
-done
-tests_ok=1
-for job in "${test_jobs[@]}"; do wait "$job" || tests_ok=0; done
-cat "$LOG".[0-9] >"$LOG"; rm -f "$LOG".[0-9]
-if [ $tests_ok = 0 ]; then
+if ! "$DIR/mm_tests" --jobs 0 >"$LOG" 2>&1; then
   grep -A2 -E "^\s*FAIL" "$LOG" | head -60; tail -1 "$LOG"
   echo "FAIL: unit tests (full log: $LOG)"; exit 1
 fi
-echo "ok: tests ($(cat tests/*.cpp | grep -cE '^\s*TEST\(') registered)"
+echo "ok: tests ($(tail -1 "$LOG"))"
 
 # --- 3. render smoke test: a few headless frames on the GPU (shaders compile + link, no GL errors) -----
 if [ "$build_client" = ON ] && [ $RENDER = 1 ]; then

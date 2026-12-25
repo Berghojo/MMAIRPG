@@ -85,10 +85,10 @@ float Heightfield::basinMask(float x, float z) const {
 }
 
 float Heightfield::height(float x, float z, int octaves) const {
-    float h = naturalHeight(x, z, octaves);
-    const float m = plateauMask(x, z);
-    h = h * (1.0f - m) + plateauElevation(x, z) * m;
     const float b = basinMask(x, z);
+    if (b >= 1.0f) return basin.depth;
+    const float m = plateauMask(x, z);
+    const float h = m >= 1.0f ? plateauElevation(x, z) : naturalHeight(x, z, octaves) * (1.0f - m) + plateauElevation(x, z) * m;
     return h * (1.0f - b) + basin.depth * b;
 }
 

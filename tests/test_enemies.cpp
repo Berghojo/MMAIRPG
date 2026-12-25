@@ -16,6 +16,7 @@
 #include "game/sim/anim_layers.hpp"
 #include "game/sim/skill_anim.hpp"
 #include "game/sim/world_sim.hpp"
+#include "tests/shared_map.hpp"
 #include "tests/test.hpp"
 
 using namespace mm;
@@ -407,7 +408,7 @@ struct Streets {
     std::unique_ptr<game::AuthoredMapData> data = std::make_unique<game::AuthoredMapData>();
     std::unique_ptr<game::WorldSim> sim;
     explicit Streets(game::MapId id, uint32_t seed = 9) {
-        CHECK(game::loadAuthoredMap(id, 1337, *map, *data));
+        CHECK(mmtest::copyMap(id, *map, *data));
         sim = std::make_unique<game::WorldSim>(map->hf, seed, [](float, float, float, std::vector<Collider>&) {});
         sim->setAuthoredCollision(&data->collision);
         sim->setMap(map.get());
@@ -634,11 +635,11 @@ TEST("Gegner: Sporenstoss hinterlaesst einen Pfuhl, der Helden bremst und verlet
     CHECK_EQ(int(arena.sim.pools().size()), 1);
     if (arena.sim.pools().empty()) return;
     const Vec3 pool = arena.sim.pools()[0].pos;
-    game::Actor& moss = *arena.sim.find(id);
-    moss.fx.stunTime = 20.0f;
-    moss.anim.pos = pool;
-    moss.hp = 0.4f * moss.maxHp;
-    const float wounded = moss.hp;
+    const auto moss = [&]() -> game::Actor& { return *arena.sim.find(id); };
+    moss().fx.stunTime = 20.0f;
+    moss().anim.pos = pool;
+    moss().hp = 0.4f * moss().maxHp;
+    const float wounded = moss().hp;
     arena.sim.player().fx = {};
     arena.sim.player().anim.pos = pool + Vec3{1.6f, 0, 0};
     const float before = arena.sim.player().hp;
@@ -688,11 +689,11 @@ namespace {
 const game::EnemyDef& enemyNamed(const char* id) { return *definitions().enemy(definitions().enemyIndex(id)); }
 
 void strike(Arena& arena, int target, float amount) {
-    game::Actor& a = *arena.sim.find(target);
-    a.fx.bleed = amount / arena.sim.enemyDamageShare(a, Vec2{a.anim.pos.x, a.anim.pos.z});
-    a.fx.bleedTime = 1.0f, a.fx.bleedTick = 0.0f, a.fx.bleedBy = arena.sim.player().id;
+    const auto a = [&]() -> game::Actor& { return *arena.sim.find(target); };
+    a().fx.bleed = amount / arena.sim.enemyDamageShare(a(), Vec2{a().anim.pos.x, a().anim.pos.z});
+    a().fx.bleedTime = 1.0f, a().fx.bleedTick = 0.0f, a().fx.bleedBy = arena.sim.player().id;
     arena.sim.update(TICK, {});
-    a.fx.bleedTime = 0;
+    a().fx.bleedTime = 0;
 }
 
 void provoke(Arena& arena, int target) {
@@ -716,13 +717,13 @@ TEST("Gegner: Barriere schuetzt das Leben, bricht mit Taumeln und laedt sich nac
         CHECK_NEAR(arena.sim.find(enemy)->hp, def.health, 0.5f);
         CHECK(arena.sim.find(enemy)->enemy.barrier < full * 0.7f);
         strike(arena, enemy, full * 1.2f);
-        const game::Actor& broken = *arena.sim.find(enemy);
-        CHECK(broken.hp < def.health);
-        CHECK(broken.enemy.barrier <= 0);
-        CHECK(broken.enemy.staggered > 0);
-        CHECK(broken.anim.skillAnim == game::SkillAnim::BarrierBreak);
-        const Vec2 side{broken.anim.pos.x + std::sin(broken.anim.yaw), broken.anim.pos.z + std::cos(broken.anim.yaw)};
-        CHECK_NEAR(arena.sim.enemyDamageShare(broken, side), (1.0f - game::defenseReduction(def.defense)) * def.barrier.exposed, 0.001f);
+        const auto broken = [&]() -> const game::Actor& { return *arena.sim.find(enemy); };
+        CHECK(broken().hp < def.health);
+        CHECK(broken().enemy.barrier <= 0);
+        CHECK(broken().enemy.staggered > 0);
+        CHECK(broken().anim.skillAnim == game::SkillAnim::BarrierBreak);
+        const Vec2 side{broken().anim.pos.x + std::sin(broken().anim.yaw), broken().anim.pos.z + std::cos(broken().anim.yaw)};
+        CHECK_NEAR(arena.sim.enemyDamageShare(broken(), side), (1.0f - game::defenseReduction(def.defense)) * def.barrier.exposed, 0.001f);
         float reeled = 0;
         for (; arena.sim.find(enemy)->enemy.staggered > 0 && reeled < 10.0f; reeled += TICK) {
             CHECK(arena.sim.find(enemy)->enemy.ability < 0);
@@ -762,9 +763,9 @@ TEST("Gegner: Fluchmale zehren, machen verwundbar und entladen sich beim fuenfte
     int most = 0;
     bool drained = false, burst = false;
     for (float t = 0; t < 60.0f && !burst; t += TICK) {
-        game::Actor& hero = arena.sim.player();
-        const int before = hero.fx.curse.marks;
-        const float healthBefore = hero.hp = hero.maxHp;
+        const auto hero = [&]() -> game::Actor& { return arena.sim.player(); };
+        const int before = hero().fx.curse.marks;
+        const float healthBefore = hero().hp = hero().maxHp;
         if (arena.sim.find(enemy)->enemy.ability < 0) arena.sim.commandEnemy(enemy, 0);
         arena.sim.update(TICK, {});
         const game::CurseState& curse = arena.sim.player().fx.curse;
@@ -806,8 +807,8 @@ TEST("Gegner: Fluch weicht mit der Zeit, mit dem Tod des Urhebers oder Helden un
     CHECK_EQ(finishing.sim.player().fx.curse.marks, 0);
     Arena falling(14);
     falling.sim.find(cursedArena(falling))->hp = 1e6f;
-    game::Actor& hero = falling.sim.player();
-    hero.hp = 0.01f, hero.fx.curse.drain = 5.0f, hero.fx.curse.tick = 0.0f;
+    const auto hero = [&]() -> game::Actor& { return falling.sim.player(); };
+    hero().hp = 0.01f, hero().fx.curse.drain = 5.0f, hero().fx.curse.tick = 0.0f;
     falling.run(0.1f);
     CHECK(!falling.sim.player().alive());
     CHECK_EQ(falling.sim.player().fx.curse.marks, 0);

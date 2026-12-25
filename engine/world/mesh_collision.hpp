@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "engine/core/vecmath.hpp"
@@ -71,6 +72,24 @@ public:
     void setRazed(std::vector<RazedBuilding> razed) { razed_ = std::move(razed); }
 
 private:
+    struct ColumnEntry {
+        float bottom = 0, top = 0;
+        int instance = 0;
+    };
+    /** The instances above every square of the map, in the order the tree would visit them. */
+    struct ColumnIndex {
+        float x0 = 0, z0 = 0;
+        int cols = 0, rows = 0;
+        std::vector<uint32_t> first;
+        std::vector<ColumnEntry> entries;
+        std::pair<const ColumnEntry*, const ColumnEntry*> around(float x, float z) const;
+        bool covers(Vec2 start, Vec2 now, float radius) const;
+    };
+    static std::shared_ptr<const ColumnIndex> indexColumns(const std::vector<CollisionInstance>& instances, const std::vector<int>& order);
+    std::vector<int> instanceVisitOrder() const;
+    bool pushOutOfInstance(const CollisionInstance& in, Vec3& p, float radius, float yMin, float yMax) const;
+    bool pushOutOfColumn(Vec3& p, float radius, float yMin, float yMax, bool& moved) const;
+    bool pushOutOfInstances(Vec3& p, float radius, float yMin, float yMax) const;
     int buildRange(int begin, int end);
     int buildInstanceRange(int begin, int end);
     bool fallen(const CollisionInstance& in) const;
@@ -86,6 +105,7 @@ private:
     std::vector<CollisionNode> nodes_;
     std::vector<CollisionInstance> instances_;
     std::vector<int> instanceIndices_;
+    std::shared_ptr<const ColumnIndex> columns_;
     std::vector<CollisionNode> instanceNodes_;
     std::shared_ptr<const TerrainGrid> terrain_;
     Vec3 bmin_{}, bmax_{};
