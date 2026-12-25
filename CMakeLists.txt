@@ -160,7 +160,7 @@ add_library(mm_game_logic STATIC
   game/sim/sector_collision.cpp
   game/content/enemy_rig.cpp
   game/content/titan_legs.cpp game/content/titan_figure.cpp
-  game/sim/bots.cpp
+  game/sim/bots.cpp game/sim/footing.cpp
   game/ui/controls.cpp
   game/ui/pause_menu.cpp
   game/ui/hero_menu.cpp

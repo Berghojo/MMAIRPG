@@ -12,7 +12,7 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr float SQUEEZE = 0.12f;
+constexpr float SQUEEZE = 0.12f, SQUEEZE_AT_START = 0.45f;
 constexpr int STRIDES = 2;
 constexpr int CELL_OFFSET = 1 << 15;
 constexpr std::array<std::array<int, 2>, 8> NEIGHBOURS{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}};
@@ -38,13 +38,13 @@ bool footing(const MeshCollisionBvh& world, Vec2 at, float from, const OpenWayLi
     return true;
 }
 
-bool passable(const MeshCollisionBvh& world, Vec2 a, Vec2 b, float height, const OpenWayLimits& limits, float& arrived) {
+bool passable(const MeshCollisionBvh& world, Vec2 a, Vec2 b, float height, float squeeze, const OpenWayLimits& limits, float& arrived) {
     arrived = height;
     for (int k = 1; k <= STRIDES; ++k) {
         const Vec2 at = a + (b - a) * (float(k) / float(STRIDES));
         if (!footing(world, at, arrived, limits, arrived)) return false;
         const Vec3 pushed = world.resolveCapsule({at.x, arrived, at.y}, limits.bodyRadius, limits.bodyHeight);
-        if (length(Vec2{pushed.x - at.x, pushed.z - at.y}) > SQUEEZE) return false;
+        if (length(Vec2{pushed.x - at.x, pushed.z - at.y}) > squeeze) return false;
     }
     return true;
 }
@@ -68,6 +68,7 @@ std::vector<Vec2> findOpenWay(const MeshCollisionBvh& world, Vec3 from, Vec2 to,
         ++expanded;
         const Visited here = visited[size_t(current)];
         const Vec2 at = place(here);
+        const float squeeze = here.parent < 0 ? SQUEEZE_AT_START : SQUEEZE;
         if (const float left = length(to - at); left < shortfall) shortfall = left, nearest = current;
         if (shortfall < limits.reached) break;
         for (const auto& step : NEIGHBOURS) {
@@ -77,7 +78,7 @@ std::vector<Vec2> findOpenWay(const MeshCollisionBvh& world, Vec3 from, Vec2 to,
             const float cost = here.cost + length(spot - at);
             const auto found = known.find(cellKey(next.x, next.z));
             if (found != known.end() && (visited[size_t(found->second)].closed || visited[size_t(found->second)].cost <= cost)) continue;
-            if (!passable(world, at, spot, here.height, limits, next.height)) continue;
+            if (!passable(world, at, spot, here.height, squeeze, limits, next.height)) continue;
             next.cost = cost;
             const int index = found != known.end() ? found->second : int(visited.size());
             if (found != known.end()) visited[size_t(index)] = next;

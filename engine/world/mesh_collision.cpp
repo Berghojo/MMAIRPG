@@ -626,7 +626,10 @@ bool MeshCollisionBvh::raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT
             const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(k)])];
             if ((in.flags & COL_SOLID) == 0 || fallen(in) || !rayBox(origin, invDir, in.bmin, in.bmax, bestT)) return;
             Vec3 ln{0, 1, 0};
-            if (!in.shape->rayLocal(in.inverse.transformPoint(origin), in.inverse.transformDir(dir), COL_SOLID, bestT, ln)) return;
+            float reached = bestT;
+            if (!in.shape->rayLocal(in.inverse.transformPoint(origin), in.inverse.transformDir(dir), COL_SOLID, reached, ln)) return;
+            if (brokenOffBelow(in, origin.y + dir.y * reached)) return;
+            bestT = reached;
             bestN = instanceNormal(in, ln);
             hit = true;
         });

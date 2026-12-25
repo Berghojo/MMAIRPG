@@ -1008,6 +1008,65 @@ void partyFellsColossus(MapId map) {
 
 }  // namespace
 
+TEST("Bezirke: kein Held gelangt durch die Mauern des Senats") {
+    Arena arena(MapId::Innenstadt);
+    game::Actor& hero = arena.sim->player();
+    float deepest = 0;
+    for (int i = 0; i < int(20 / TICK); ++i) {
+        game::PlayerInput in;
+        in.move = {1, i % 240 < 120 ? 0.3f : -0.3f};
+        in.dodge = i % 45 == 0;
+        in.jump = i % 100 == 20;
+        in.jumpHeld = i % 100 < 60;
+        in.skill = i % 30 == 0 ? (i / 30) % game::SKILL_SLOTS : -1;
+        hero.energy = hero.maxEnergy;
+        hero.steam = hero.maxSteam;
+        if (i % 120 == 0) hero.anim.pos = {53.6f, 5.48f, 478};
+        arena.step(in);
+        const Vec3 at = hero.anim.pos;
+        const bool besideTheHall = at.z > 471.5f && at.z < 486.5f && at.y < 12.0f;
+        if (besideTheHall) deepest = std::max(deepest, at.x);
+    }
+    CHECK(deepest > 53.5f);
+    CHECK(deepest < 54.6f);
+}
+
+TEST("Bezirke: wer unter das Wasser des Kanals geraet, wird ans Ufer gespuelt") {
+    Arena arena(MapId::DieTiefe);
+    arena.stand({-38, -78});
+    arena.run(0.5f);
+    const float quay = arena.sim->player().anim.pos.y;
+    game::Actor& hero = arena.sim->player();
+    hero.anim.pos = {-25, -2.6f, -84};
+    arena.run(0.5f);
+    CHECK(hero.anim.pos.y < -2.0f);
+    arena.run(2.0f);
+    CHECK_NEAR(hero.anim.pos.y, quay, 1.0f);
+}
+
+TEST("Bezirke: ein Weg findet sich auch, wenn der Held an einer Wand klebt") {
+    Arena arena(MapId::Innenstadt);
+    arena.step();
+    const std::vector<Vec2> way = game::findOpenWay(arena.data.collision, {54.93f, 6.38f, 486.155f}, {59.4f, 472.0f});
+    CHECK(way.size() > 8);
+    CHECK(!way.empty() && length(way.back() - Vec2{59.4f, 472.0f}) < 3.0f);
+}
+
+TEST("Bezirke: Risse und Pfade weisen den Verfolgern den Weg") {
+    Arena arena(MapId::Wissenschaftsbezirk, 5);
+    arena.startEncounter();
+    const float FAR = 150.0f, IN_SIGHT = 90.0f;
+    bool throughRift = false;
+    for (float t = 0; arena.sim->colossusFights() && !throughRift && t < 400; t += TICK) {
+        const Vec3 before = arena.sim->player().anim.pos;
+        arena.step(arena.sim->botIntent(arena.sim->player(), TICK));
+        const Vec3 after = arena.sim->player().anim.pos;
+        for (const auto& [here, there] : arena.sim->colossalRifts())
+            throughRift |= length(here - there) > FAR && length(Vec2{before.x, before.z} - here) < IN_SIGHT && length(Vec2{after.x, after.z} - there) < IN_SIGHT && length(after - before) > FAR;
+    }
+    CHECK(throughRift);
+}
+
 TEST("Koloss: eine volle Gruppe besiegt ihn in der Innenstadt") { partyFellsColossus(MapId::Innenstadt); }
 TEST("Koloss: eine volle Gruppe besiegt ihn im Industriebezirk") { partyFellsColossus(MapId::Industriebezirk); }
 TEST("Koloss: eine volle Gruppe besiegt ihn im Hafenviertel") { partyFellsColossus(MapId::Hafenviertel); }

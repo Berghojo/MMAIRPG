@@ -85,15 +85,18 @@ int WaterMap::cellOf(Vec2 at) const {
     return row * columns_ + column;
 }
 
-bool WaterMap::covers(Vec2 at, float floor) const {
+bool WaterMap::covers(Vec2 at, float floor) const { return surfaceAbove(at, floor) < NO_WATER; }
+
+float WaterMap::surfaceAbove(Vec2 at, float floor) const {
     const int cell = triangles_.empty() ? -1 : cellOf(at);
-    if (cell < 0) return false;
+    if (cell < 0) return NO_WATER;
+    float lowest = NO_WATER;
     for (int k = cellStart_[size_t(cell)]; k < cellStart_[size_t(cell) + 1]; ++k) {
         const WaterTriangle& t = triangles_[size_t(cellItems_[size_t(k)])];
         const float surface = std::max({t.a.y, t.b.y, t.c.y});
-        if (floor <= surface + SURFACE_MARGIN && contains(t, at)) return true;
+        if (floor <= surface + SURFACE_MARGIN && contains(t, at)) lowest = std::min(lowest, surface);
     }
-    return false;
+    return lowest;
 }
 
 }  // namespace game

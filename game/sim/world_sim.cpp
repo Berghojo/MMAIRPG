@@ -1179,6 +1179,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             }
             updateCombat(e, dt);
         }
+        washAshore(dt);
         updateEnemyWorld(dt);
         updateDistrict(dt);
         updateTelegraphs(dt);
@@ -1200,6 +1201,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
                 if (walkable(b, b.anim.pos.x + push.x, b.anim.pos.z + push.y)) b.anim.pos.x += push.x, b.anim.pos.z += push.y;
             }
         }
+    keepOutOfWalls();
     // remove long-dead or far-away enemies, keep the open-world population up
     const Vec3 pp = actors_[0].anim.pos;
     actors_.erase(std::remove_if(actors_.begin() + 1, actors_.end(),

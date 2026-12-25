@@ -3,6 +3,7 @@
 // direct act is the catch-up teleport when a bot is hopelessly stuck far behind the leader.
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "game/sim/formation.hpp"
 #include "game/sim/open_way.hpp"
@@ -17,8 +18,10 @@ Vec2 flat(Vec3 p) { return {p.x, p.z}; }
 constexpr float LOST_DISTANCE = 45.0f, CATCH_UP_BEHIND = 2.0f;
 constexpr float COURSE_PROGRESS = 1.0f, COURSE_CLOSE = 4.0f, COURSE_STALL = 2.5f, COURSE_REPLAN = 6.0f, WAY_POINT_REACH = 0.7f;
 constexpr float LEVEL_LOOK = 26.0f, LEVEL_STEP = 1.4f;
-constexpr float LEDGE_NEAR = 0.9f, LEDGE_FAR = 1.7f, LEDGE_LOWEST = 0.9f, LEDGE_HIGHEST = 4.6f;
+constexpr float LEDGE_NEAR = 0.9f, LEDGE_FAR = 1.7f, LEDGE_LOWEST = 0.6f, LEDGE_HIGHEST = 4.6f;
 constexpr float LEAP_PATIENCE = 1.2f, LEAP_STEAM = 30.0f, LEAP_CLEARANCE = 0.6f;
+constexpr float TRAPPED_AFTER = 5.0f, TRAPPED_WITHIN = 2.5f, ESCAPE_ATTEMPT = 1.2f;
+constexpr float ESCAPE_TURNS[] = {0.0f, 0.785f, -0.785f, 1.571f, -1.571f, 2.356f, -2.356f, 3.142f};
 constexpr float EDGE_LOOK = 1.6f, EDGE_DROP = 4.0f;
 constexpr int COMPANION_WAY_CELLS = 9000;
 constexpr float COLOSSAL_FIGHT_RANGE = 60.0f, COLOSSAL_SELF_DEFENCE = 5.0f;
@@ -26,6 +29,11 @@ float dist2d(const Actor& a, const Actor& b) { return length(flat(a.anim.pos) - 
 Vec2 norm(Vec2 v) {
     const float l = length(v);
     return l > 1e-4f ? v * (1.0f / l) : Vec2{0, 0};
+}
+
+Vec2 turned(Vec2 v, float angle) {
+    const float c = std::cos(angle), s = std::sin(angle);
+    return {v.x * c - v.y * s, v.x * s + v.y * c};
 }
 }  // namespace
 
@@ -99,20 +107,38 @@ bool WorldSim::ledgeTowards(const Actor& a, Vec2 course, float& top) const {
     return false;
 }
 
+bool WorldSim::trapped(Actor& a, const Intent& in) const {
+    BotCourse& c = a.course;
+    const bool resting = length(in.move) < 0.1f || in.attack || a.anim.time < c.anchored;
+    if (resting || length(flat(a.anim.pos) - c.anchor) > TRAPPED_WITHIN) {
+        c.anchor = flat(a.anim.pos);
+        c.anchored = a.anim.time;
+    }
+    return a.anim.time - c.anchored > TRAPPED_AFTER;
+}
+
+Vec2 WorldSim::escapeCourse(const Actor& a, Vec2 course) const {
+    const float trying = a.anim.time - a.course.anchored - TRAPPED_AFTER;
+    const size_t attempt = size_t(std::max(0.0f, trying) / ESCAPE_ATTEMPT);
+    return turned(course, ESCAPE_TURNS[attempt % std::size(ESCAPE_TURNS)]);
+}
+
 void WorldSim::leapLedge(Actor& a, Intent& in) const {
     BotCourse& c = a.course;
     if (!authoredCol_ || authoredCol_->empty() || a.instance) return;
     const auto target = std::find_if(actors_.begin(), actors_.end(), [&](const Actor& o) { return o.id == a.target; });
     const bool targetAbove = target != actors_.end() && target->anim.pos.y > a.anim.pos.y + LEVEL_STEP && dist2d(a, *target) < LEVEL_LOOK;
     const Vec2 course = norm((targetAbove ? flat(target->anim.pos) : c.goal) - flat(a.anim.pos));
+    const bool stuck = trapped(a, in);
     if (!a.anim.airborne) {
         float top = 0;
         const bool waiting = a.anim.time - c.since > LEAP_PATIENCE && length(in.move) > 0;
-        c.ledge = (targetAbove || waiting) && a.steam > LEAP_STEAM && ledgeTowards(a, course, top) ? top : NO_LEDGE;
+        c.leap = stuck ? escapeCourse(a, course) : course;
+        c.ledge = (targetAbove || waiting || stuck) && a.steam > LEAP_STEAM && ledgeTowards(a, c.leap, top) ? top : NO_LEDGE;
         in.jump = c.ledge > NO_LEDGE;
     }
-    if (c.ledge <= NO_LEDGE) return;
-    in.move = course;
+    if (c.ledge <= NO_LEDGE && !stuck) return;
+    in.move = c.leap;
     in.jumpHeld = a.anim.pos.y < c.ledge + LEAP_CLEARANCE;
     in.attack = false;
     in.skill = -1;

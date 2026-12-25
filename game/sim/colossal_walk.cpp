@@ -12,7 +12,8 @@ constexpr float RISE_SECONDS = 3.0f, FAREWELL_SECONDS = 7.0f;
 constexpr float MARCH_WARNING = 2.4f, MARCH_ACCELERATION = 2.6f, CREEP = 1.4f, SLOWING_DISTANCE = 12.0f;
 constexpr float ESCORT_SPACING = 6.0f, ESCORT_LEAP = 80.0f, ESCORT_SPEED = 13.0f;
 constexpr float FORCED_PACE = 0.75f;
-constexpr float RIFT_REACH = 2.6f, RIFT_STEP_OUT = 6.0f;
+constexpr float RIFT_REACH = 2.6f, RIFT_STEP_OUT = 6.0f, RIFT_IN_SIGHT = 90.0f;
+constexpr float TRAIL_NEAR = 30.0f, TRAIL_AHEAD = 8.0f;
 constexpr float THRUST_RATE = 2.2f;
 constexpr float WAKE_SPREAD = 9.0f, WAKE_TICK = 0.5f;
 constexpr float MARCH_TURN_RATE = 0.45f, STANDING_TURN_RATE = 0.22f, TURN_DEADBAND = 0.4f;
@@ -48,20 +49,42 @@ Vec2 WorldSim::colossalField() const {
     return alongPolyline(walk, std::max(0.0f, nearestAlong(walk, colossus_.at) - KEEP_BEHIND));
 }
 
-std::vector<std::pair<Vec2, Vec2>> WorldSim::colossalRifts() const {
-    std::vector<std::pair<Vec2, Vec2>> out;
-    if (!district() || !colossusFights()) return out;
+std::vector<int> WorldSim::colossalLegsTaken() const {
+    std::vector<int> taken;
+    if (!district() || !colossusFights()) return taken;
     const BossRouteGraph& graph = district()->colossus.route;
     const RouteProgress& route = colossalRoute();
-    auto open = [&](int k) {
-        const BossRouteEdge& edge = graph.edges[size_t(k)];
-        if (edge.via == Locomotion::Portal) out.push_back({edge.way.front(), edge.way.back()});
-    };
     for (size_t i = 1; i < route.visited.size(); ++i)
         for (const int k : graph.leaving(route.visited[i - 1]))
-            if (graph.edges[size_t(k)].to == route.visited[i]) open(k);
-    if (route.travelling()) open(route.edge);
+            if (graph.edges[size_t(k)].to == route.visited[i]) taken.push_back(k);
+    if (route.travelling()) taken.push_back(route.edge);
+    return taken;
+}
+
+std::vector<std::pair<Vec2, Vec2>> WorldSim::colossalRifts() const {
+    std::vector<std::pair<Vec2, Vec2>> out;
+    for (const int k : colossalLegsTaken())
+        if (const BossRouteEdge& edge = district()->colossus.route.edges[size_t(k)]; edge.via == Locomotion::Portal) out.push_back({edge.way.front(), edge.way.back()});
     return out;
+}
+
+Vec2 WorldSim::pursuitGoal(Vec2 from, Vec2 field) const {
+    const BossRouteGraph& graph = district()->colossus.route;
+    const std::vector<int> taken = colossalLegsTaken();
+    for (auto leg = taken.rbegin(); leg != taken.rend(); ++leg) {
+        const BossRouteEdge& edge = graph.edges[size_t(*leg)];
+        if (edge.via == Locomotion::Portal) {
+            const float toRift = length(edge.way.front() - from);
+            if (toRift < RIFT_IN_SIGHT && toRift + length(field - edge.way.back()) < length(field - from)) return edge.way.front();
+            continue;
+        }
+        const std::vector<Vec2> walk = graph.walk(*leg);
+        const float reached = nearestAlong(walk, from);
+        if (length(alongPolyline(walk, reached) - from) > TRAIL_NEAR) continue;
+        const float end = leg == taken.rbegin() ? nearestAlong(walk, field) : polylineLength(walk);
+        if (reached + TRAIL_AHEAD < end) return alongPolyline(walk, reached + TRAIL_AHEAD);
+    }
+    return field;
 }
 
 Vec2 WorldSim::escortSpot(const DistrictDef& def, size_t part) const {
@@ -478,7 +501,7 @@ bool WorldSim::followColossus(Actor& a, Intent& in) {
         return false;
     }
     if (length(flat(a.anim.pos) - field) < close) return false;
-    in.move = botMove(a, field, 1.5f);
+    in.move = botMove(a, pursuitGoal(flat(a.anim.pos), field), 1.5f);
     in.sprint = true;
     return true;
 }

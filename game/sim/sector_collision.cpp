@@ -13,7 +13,8 @@ namespace {
 constexpr float FLOOR_SEARCH = 1.35f;
 constexpr float SUNK_INTO_GROUND = 0.6f;
 constexpr float PATCH_LENGTH = 1.6f;
-constexpr float STUMP_HEIGHT = 0.6f;
+constexpr float STUMP_HEIGHT = 0.5f;
+static_assert(STUMP_HEIGHT < Ground::STEP_UP);
 constexpr float HEAP_HEIGHT = 1.0f, HEAP_FOOT = 1.4f, HEAP_RUN = 1.35f;
 
 MeshData unitBox() {

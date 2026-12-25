@@ -4686,7 +4686,7 @@
         "height": 2.6,
         "reform": 55,
         "shards": 3,
-        "mend": 0.0010
+        "mend": 0.0007
       },
       {
         "id": "generator_sued",
@@ -4697,7 +4697,7 @@
         "height": 2.6,
         "reform": 55,
         "shards": 3,
-        "mend": 0.0010
+        "mend": 0.0007
       },
       {"id": "thronanker", "name": "Thronkette", "model": "structures/throne_chain", "role": "shield", "health": 520, "height": 2.6, "reform": 70, "shards": 4},
       {"id": "notaus_nord", "name": "Notausschalter", "model": "structures/kill_switch", "role": "device", "action": "Notaus druecken", "reform": 40},
@@ -4860,7 +4860,7 @@
         "attacks": ["greifarme", "kreisende_arme", "druckstoss", "rollender_schrott", "schrottbrut", "schrottregen", "haeuserbrecher", "stampfer"]
       }
     ],
-    "ritual": {"name": "Einsammeln!", "gap": 42, "seconds": 11, "pressure": 0.14, "mend": 0.04, "stagger": 9, "breakShare": 0.02, "destruction": 7},
+    "ritual": {"name": "Einsammeln!", "gap": 42, "seconds": 11, "pressure": 0.14, "mend": 0.03, "stagger": 9, "breakShare": 0.02, "destruction": 7},
     "influences": [
       {"flag": "generator_aus", "on": "parts", "per": -0.12, "text": "Abgeschaltete Generatoren laufen schlecht an"},
       {"flag": "bande_zerschlagen", "on": "summons", "per": -0.2, "text": "Dem Baron fehlen Laufburschen"},

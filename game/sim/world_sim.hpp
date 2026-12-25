@@ -195,6 +195,8 @@ struct BotCourse {
     size_t next = 0;
     mm::Vec2 goal;
     float nearest = 1e9f, since = 0, replan = 0, ledge = NO_LEDGE;
+    mm::Vec2 leap, anchor;
+    float anchored = 0;
 };
 
 struct EnemyGroup {
@@ -363,6 +365,8 @@ struct Actor {
     mm::Vec2 home, wanderTarget;
     float strafeDir = 1;
     BotCourse course;
+    mm::Vec3 shore, stood;
+    float submerged = 0;
     // instance AI
     bool instance = false;        // belongs to the current dungeon run
     int pack = -1;                // enemies of a pack are pulled together
@@ -691,6 +695,7 @@ public:
     bool colossusAtGoal() const { return district() && districts_->atDestination(map_->id); }
     mm::Vec2 colossalField() const;
     std::vector<std::pair<mm::Vec2, mm::Vec2>> colossalRifts() const;
+    std::vector<int> colossalLegsTaken() const;
     const EventSite& eventSite(const WorldEvent& e) const;
     struct Impact {
         mm::Vec2 at;
@@ -905,6 +910,8 @@ private:
     mm::Vec2 botCourse(Actor& a, mm::Vec2 goal);
     bool stalled(Actor& a, mm::Vec2 goal) const;
     bool ledgeTowards(const Actor& a, mm::Vec2 course, float& top) const;
+    bool trapped(Actor& a, const Intent& in) const;
+    mm::Vec2 escapeCourse(const Actor& a, mm::Vec2 course) const;
     void leapLedge(Actor& a, Intent& in) const;
     bool targetOnOtherLevel(const Actor& a) const;
     bool edgeAhead(const Actor& a, mm::Vec2 course) const;
@@ -993,6 +1000,7 @@ private:
     void stomp(const DistrictDef& def, const ColossalAttackDef& attack);
     void bombard(const DistrictDef& def, float dt);
     bool followColossus(Actor& a, Intent& in);
+    mm::Vec2 pursuitGoal(mm::Vec2 from, mm::Vec2 field) const;
     mm::Vec2 footRest(const ColossalLegsDef& legs, size_t foot) const;
     void removeColossus();
     void removeParts();
@@ -1045,6 +1053,11 @@ private:
     mm::Vec2 raidCourse(Actor& a, float dt);
     void raidObjective(Actor& a, const EnemyDef& def, float dt);
     void updateEnemyWorld(float dt);
+    bool underWater(const Actor& a) const;
+    bool onDryLand(const Actor& a) const;
+    void washAshore(float dt);
+    bool wallBetween(mm::Vec3 from, mm::Vec3 to) const;
+    void keepOutOfWalls();
     void spawnPending();
     void thinkRoamingEnemy(Actor& a, float dt);
     void holdStill(Actor& a, float dt);
