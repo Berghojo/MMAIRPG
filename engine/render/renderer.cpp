@@ -19,6 +19,8 @@ namespace {
 constexpr int BLOOM_LEVELS = 7;
 constexpr int LUM_SIZE = 256;
 constexpr gl::GLuint STYLE_UBO = 4;
+constexpr float NOISE_SHIFT_PER_FRAME = 5.588238f;
+constexpr uint64_t NOISE_CYCLE_FRAMES = 64;
 
 Vec4 v4(Vec3 v, float w) { return {v.x, v.y, v.z, w}; }
 
@@ -562,7 +564,7 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
     const float skyScale = 1.0f;
     ubo.fog = {0.0011f * env.fogDensity, 0.0095f, 0.35f, skyScale * activeStyle().ambient};
     ubo.viewport = {float(f.w), float(f.h), 1.0f / float(f.w), 1.0f / float(f.h)};
-    ubo.wind = {env.windDir.x, env.windDir.y, env.windStrength, 0};
+    ubo.wind = {env.windDir.x, env.windDir.y, env.windStrength, settings.taaOn() ? NOISE_SHIFT_PER_FRAME * float(frame_ % NOISE_CYCLE_FRAMES) : 0.0f};
     const Vec2 so = hf_.seedOffset();
     ubo.seed = {so.x, so.y, Heightfield::SEA_LEVEL, env.cloudCoverage};
     for (int i = 0; i < CASCADES; ++i) ubo.shadowMat[i] = cascadeMat_[size_t(i)];

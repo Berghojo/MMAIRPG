@@ -16,7 +16,7 @@ layout(std140, binding = 0) uniform Frame {
   vec4 u_sunColor;      // rgb radiance at the ground
   vec4 u_fog;           // density, height falloff, mie strength, ambient intensity
   vec4 u_viewport;      // w, h, 1/w, 1/h
-  vec4 u_wind;          // dir.xy, strength, gust phase
+  vec4 u_wind;          // dir.xy, strength, screen noise shift (0 without TAA)
   vec4 u_seed;          // terrain seed offset xy, sea level, cloud coverage
   mat4 u_shadowMat[4];
   vec4 u_cascadeSplits; // view-depth end of each cascade
@@ -50,6 +50,7 @@ layout(std140, binding = 4) uniform Style {
 #define u_seedOffset (u_seed.xy)
 #define u_time (u_camPos.w)
 const float PI = 3.14159265359;
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p + u_wind.w, vec2(0.06711056, 0.00583715)))); }
 )";
 
 /**
@@ -158,8 +159,6 @@ vec2 envBRDF(float NoV, float rough) {
   float a004 = min(r.x * r.x, exp2(-9.28 * NoV)) * r.x + r.y;
   return vec2(-1.04, 1.04) * a004 + r.zw;
 }
-
-float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
 float shadowSampleCascade(vec3 wp, vec3 n, int c, float ang, vec2 invSize) {
   float texel = u_cascadeTexel[c];

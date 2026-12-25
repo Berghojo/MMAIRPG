@@ -229,6 +229,15 @@ float contactShadow(vec3 world, float viewZ) {
   return 1.0 - occ * 0.76 * fade;
 }
 
+const float QUAD_DEPTH_TOLERANCE = 0.02;
+float quadAverage(float value, bvec2 sameSurface) {
+  vec2 side = vec2(ivec2(gl_FragCoord.xy) & 1) * 2.0 - 1.0;
+  float acrossX = 0.5 * side.x * dFdxFine(value);
+  float rowAverage = sameSurface.x ? value - acrossX : value;
+  float acrossY = 0.5 * side.y * dFdyFine(rowAverage);
+  return sameSurface.y ? rowAverage - acrossY : rowAverage;
+}
+
 float gaslightContactShadow(vec3 world, float viewZ) {
   if (u_lightGrid.w < 0.5 || u_sunColor.w < 9.0 || viewZ > 55.0) return 1.0;
   float fade;
@@ -317,6 +326,7 @@ vec4 sampleAoBilateral(vec2 uv, float viewZ) {
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   float depth = texelFetch(u_depth, px, 0).r;
+  vec2 depthStep = vec2(abs(dFdxFine(depth)), abs(dFdyFine(depth)));
   vec2 ndc = v_uv * 2.0 - 1.0;
   vec4 nearP = u_invViewProj * vec4(ndc, 1.0, 1.0);
   vec3 dir = normalize(nearP.xyz / nearP.w - u_camPos.xyz);
@@ -364,6 +374,7 @@ void main() {
   vec4 wp = u_invViewProj * vec4(ndc, depth, 1.0);
   vec3 world = wp.xyz / wp.w;
   float viewZ = u_misc.w / depth;
+  bvec2 sameSurface = lessThan(depthStep, vec2(QUAD_DEPTH_TOLERANCE * depth));
   vec4 aoBn = sampleAoBilateral(v_uv, viewZ);
   float ao = aoBn.a;
   vec3 bentN = aoBn.xyz;
@@ -388,6 +399,7 @@ void main() {
   float hasDirect = max(direct.r, max(direct.g, direct.b));
   float cs = hasDirect > 1e-4 ? contactShadow(world, viewZ) : 1.0;
   float gcs = hasDirect > 1e-4 ? gaslightContactShadow(world, viewZ) : 1.0;
+  cs = quadAverage(cs, sameSurface);
   vec3 color = direct * (cs * gcs) + ambient * aoRgb;
   o_color = vec4(applyFog(color, world) + gaslightHaze(v_uv, viewZ), 1.0);  // GASLIGHT
 }
@@ -403,7 +415,6 @@ vec3 worldAt(vec2 uv) {
   vec4 p = u_invViewProj * vec4(uv * 2.0 - 1.0, d, 1.0);
   return p.xyz / p.w;
 }
-float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 float integrateArc(float h1, float h2, float n) {
   float sinN = sin(n);
   float cosN = cos(n);
@@ -427,8 +438,8 @@ void main() {
   if (dot(n, V) < 0.0) n = -n;
   if (viewZ > 150.0) { o_ao = vec4(n * 0.5 + 0.5, 1.0); return; }
 
-  float rot = hash(gl_FragCoord.xy) * 3.14159265;
-  float jitter = hash(gl_FragCoord.xy + vec2(17.0, 31.0));
+  float rot = ign(gl_FragCoord.xy) * 3.14159265;
+  float jitter = ign(gl_FragCoord.xy + vec2(17.0, 31.0));
   vec3 camRight = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
   vec3 camUp = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
   float worldRadius = mix(0.65, 2.2, smoothstep(4.0, 45.0, viewZ));
@@ -543,8 +554,6 @@ uniform int u_hizMaxMip;
 in vec2 v_uv;
 out vec4 o_color;
 
-float ssrHash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   vec3 base = texelFetch(u_scene, px, 0).rgb;
@@ -572,7 +581,7 @@ void main() {
 
   vec4 c0 = u_viewProj * vec4(world, 1.0);
   vec4 cDir = u_viewProj * vec4(R, 0.0);
-  float jitter = ssrHash(gl_FragCoord.xy);
+  float jitter = ign(gl_FragCoord.xy);
   float baseStep = 0.22 + viewZ * 0.008;
   float t = baseStep * (0.6 + 0.8 * jitter);
   float prevT = 0.0;
@@ -917,8 +926,8 @@ void main() {
   float clipDist = length(histY - clippedY);
   vec3 currY = rgbToYCoCg(toneWeight(curr));
 
-  float alpha = mix(0.11, 0.24, clamp(speed * 0.15, 0.0, 1.0));
-  alpha = clamp(alpha + clamp(clipDist * 1.4, 0.0, 0.22), 0.08, 0.45);
+  float alpha = mix(0.07, 0.24, clamp(speed * 0.15, 0.0, 1.0));
+  alpha = clamp(alpha + clamp(clipDist * 1.4, 0.0, 0.22), 0.07, 0.45);
   vec3 blended = toneUnweight(yCoCgToRgb(mix(clippedY, currY, alpha)));
   bvec3 bad = bvec3(isnan(blended.r) || isinf(blended.r), isnan(blended.g) || isinf(blended.g), isnan(blended.b) || isinf(blended.b));
   blended = mix(max(blended, vec3(0.0)), curr, bad);
