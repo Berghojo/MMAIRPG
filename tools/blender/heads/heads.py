@@ -19,6 +19,7 @@ import carved_automatons as a  # noqa: E402
 import carved_dwarves as d  # noqa: E402
 import carved_ratfolk as r  # noqa: E402
 import carved_styles as s  # noqa: E402
+import civil  # noqa: E402
 
 OUTPUT = os.path.join(HERE, "..", "..", "..", "assets", "models", "heads")
 SKIN, TRIM, METAL, EYES, HAIR, FLESH, LIPS = 0, 5, 4, 6, 8, 9, 10
@@ -64,6 +65,7 @@ HAIRSTYLES = {
     "beard_trimmed": [(HAIR, BEARD, c.beard_trimmed)],
     "beard_braided": [(HAIR, BEARD, d.beard_braided), (TRIM, BEARD, d.rings_man)],
 }
+civil.register(HEADS, HAIRSTYLES)
 PAINT_LAYERS = [name for name, head in HEADS.items() if "paint" in head]
 
 
@@ -154,9 +156,9 @@ class Proportion:
         self.skull = None
         self.head = HEADS.get(name)
         if name.startswith("hair"):
-            self.skull = d.SKULL if name in ("hair_parted_braids", "hair_slicked_mane") else c.ELF_SKULL if name in ("hair_half_up", "hair_long_swept") else c.HUMAN_SKULL
+            self.skull = civil.skull_of(name) or (d.SKULL if name in ("hair_parted_braids", "hair_slicked_mane") else c.ELF_SKULL if name in ("hair_half_up", "hair_long_swept") else c.HUMAN_SKULL)
             self.rows = ((0, 0), (1, 0))
-            self.volume = SMOOTH_VOLUME if name in ("hair_combed_back", "hair_long_swept", "hair_slicked_mane") else VOLUME
+            self.volume = SMOOTH_VOLUME if name in ("hair_combed_back", "hair_long_swept", "hair_slicked_mane") or name.removesuffix("_hat") in civil.SMOOTH else VOLUME
             return
         name = {"beard_braided": "dwarf_m"}.get(name, name)
         name = "human_m" if name.startswith("beard") else name
@@ -322,12 +324,23 @@ def mouth_part(head):
     return part
 
 
-def modelled_part(slot, purpose, clay, budgets, uv_of=None, head=None):
+def cast_within(clay, lod, budget, blurs):
+    """The cast thinned to the budget; where its holes stop the thinning, a softer clay closes them."""
+    for blur in blurs:
+        source = clay.copy() if blur else clay
+        if blur:
+            source.soften(blur)
+        points, faces = thinned(*whole(source if lod == 0 else source.coarse(CAST_STEPS[lod])), budget)
+        if len(faces) <= budget * 1.1:
+            break
+    return points, faces
+
+
+def modelled_part(slot, purpose, clay, budgets, uv_of=None, head=None, blurs=(0,)):
     out = struct.pack("<II", slot, purpose)
     report = []
     for lod, budget in enumerate(budgets):
-        points, faces = whole(clay if lod == 0 else clay.coarse(CAST_STEPS[lod]))
-        p, f = thinned(points, faces, budget)
+        p, f = cast_within(clay, lod, budget, blurs)
         p, f = without_crumbs(p, f) if slot == HAIR else (p, f)
         for_jaw = p
         if slot == SKIN and purpose == FACE and "mouth" in head:
@@ -387,7 +400,7 @@ def write(name, measures, parts):
 
 def use_proportions(name):
     global SHEET_PROPORTIONS
-    SHEET_PROPORTIONS = None if name.startswith(("rat", "automaton", "hair_tuft", "paint")) else Proportion(name)
+    SHEET_PROPORTIONS = None if name.startswith(("rat", "automaton", "auto_", "mane_r_", "hair_tuft", "paint")) else Proportion(name)
 
 
 def export_head(name):
@@ -401,22 +414,22 @@ def export_head(name):
         uv = canvas.uv(points)
         return np.stack([2 + 2 * layer + uv[:, 0], 1 - uv[:, 1]], axis=1)
 
-    skin, report = modelled_part(SKIN, FACE, head["skin"](), SKIN_TRIANGLES, on_canvas if painted else None, head)
+    skin, report = modelled_part(SKIN, FACE, head["skin"](), head.get("budgets", SKIN_TRIANGLES), on_canvas if painted else None, head, civil.blurs(name))
     parts = [skin]
     if "lids" in head:
         parts.append(eye_part(head["eye"], head.get("iris", HUMAN_IRIS)))
         parts += lid_parts(head, *on_canvas(np.array([(0.0, 0.0, -150.0), (*head["lids"][0][2], 0.0), (*LID_SHADE, 0.0)])))
         if head.get("on_body", True):
             parts.append(mouth_part(head))
-    for slot, purpose, clay in head.get("parts", []):
-        parts.append(modelled_part(slot, purpose, clay(), PART_TRIANGLES, None, head)[0])
+    for slot, purpose, clay, *budgets in head.get("parts", []):
+        parts.append(modelled_part(slot, purpose, clay(), *(budgets or [PART_TRIANGLES]), None, head, civil.blurs(name))[0])
     write(name, face_measures(head), parts)
     print(name, report)
 
 
 def export_hair(name):
     built = [modelled_part(slot, purpose, clay(), HAIR_TRIANGLES if slot == HAIR else PART_TRIANGLES,
-                           None, HEADS["dwarf_m" if "braided" in name else "human_m"] if purpose == BEARD else None) for slot, purpose, clay in HAIRSTYLES[name]]
+                           None, HEADS["dwarf_m" if name == "beard_braided" else "human_m"] if purpose == BEARD else None, civil.blurs(name)) for slot, purpose, clay in HAIRSTYLES[name]]
     measures = [0.0] * 18
     if name.startswith("beard"):
         measures = [0.0] + face_measures(SHEET_PROPORTIONS.head)[1:]
