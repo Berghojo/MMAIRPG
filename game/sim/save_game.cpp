@@ -93,8 +93,12 @@ SavedAppearance readAppearance(const JsonReader& r) {
     return a;
 }
 
+/** Saves from when legendary gear had values: owned items stand in their own list, worn ones beside their look. */
+constexpr const char* LOOK_SUFFIX = ".look";
+constexpr const char* OWN_CLOTHES = "garderobe";
+
 void readLegendary(const JsonReader& r, SaveGame& save) {
-    for (const JsonReader& entry : r.list("legendary")) entry.whole("level", save.legendary[entry.text("id", true)], 0, MAX_COUNT, true);
+    for (const JsonReader& entry : r.list("legendary")) save.looks.insert(entry.text("id", true) + LOOK_SUFFIX);
     for (const JsonReader& entry : r.list("materials")) entry.whole("count", save.materials[entry.text("id", true)], 0, MAX_COUNT, true);
     for (const JsonReader& entry : r.list("looks")) save.looks.insert(entry.text("id", true));
     for (const JsonReader& entry : r.list("worn")) {
@@ -102,7 +106,9 @@ void readLegendary(const JsonReader& r, SaveGame& save) {
         GearSlot slot = GearSlot::Head;
         entry.choice("class", cls, CLASS_NAMES, true);
         entry.choice("slot", slot, SLOT_NAMES, true);
-        save.worn.push_back({int(cls), int(slot), entry.text("item"), entry.text("look")});
+        std::string look = entry.text("look");
+        if (const std::string item = entry.text("item"); look.empty() && !item.empty()) look = item + LOOK_SUFFIX;
+        if (look != OWN_CLOTHES) save.worn.push_back({int(cls), int(slot), look});
     }
 }
 
@@ -137,12 +143,10 @@ std::string writeSave(const SaveGame& save) {
     const auto counted = [&](const char* count) {
         return [&out, count](const auto& entry) { out << "{\"id\": " << quoted(entry.first) << ", " << quoted(count) << ": " << entry.second << "}"; };
     };
-    writeList(out, "legendary", save.legendary, counted("level"));
     writeList(out, "materials", save.materials, counted("count"));
     writeList(out, "looks", save.looks, [&](const std::string& id) { out << "{\"id\": " << quoted(id) << "}"; });
     writeList(out, "worn", save.worn, [&](const SavedGear& gear) {
-        out << "{\"class\": " << quoted(nameOf(ClassId(gear.cls), CLASS_NAMES)) << ", \"slot\": " << quoted(nameOf(GearSlot(gear.slot), SLOT_NAMES)) << ", \"item\": " << quoted(gear.item)
-            << ", \"look\": " << quoted(gear.look) << "}";
+        out << "{\"class\": " << quoted(nameOf(ClassId(gear.cls), CLASS_NAMES)) << ", \"slot\": " << quoted(nameOf(GearSlot(gear.slot), SLOT_NAMES)) << ", \"look\": " << quoted(gear.look) << "}";
     });
     writeList(out, "outfit", save.outfit, [&](const SavedPiece& piece) {
         out << "{\"look\": " << piece.look << ", \"slot\": " << piece.slot << ", \"item\": " << piece.item << ", \"colours\": [";

@@ -153,7 +153,7 @@ void usage() {
         "  --neigung <grad>          Turnaround-Pose: ganze Figur um die Huefte nach vorn geneigt (Standard 0)\n"
         "  --schulter <grad>         Turnaround-Pose: Schultern so weit hochgezogen, Armwinkel bleibt (Standard 0)\n"
         "  --set <name>              Klassenruestung: messing|kupfer|koenigsgold|nachtstahl\n"
-        "  --beute <name>[,0..5]     Zum Ausprobieren: Start mit dem ganzen legendaeren Set einer Boss-Sammlung auf dieser Stufe\n"
+        "  --beute <name>            Zum Ausprobieren: Start mit dem ganzen legendaeren Aussehen einer Boss-Sammlung\n"
         "  --legendaer <name>[,0..2] Boss-Sammlung: erzbischof|schmiedefuerst|admiral|schrottbaron|uhrwerkmonarch|hueter|reaktorkoloss, mit Zier\n"
         "  --nackt                   Showcase-Figuren ohne Ausruestung (Koerpervergleich mit den Konzeptblaettern)\n"
         "  --faehigkeit <1..5>[,<s>] Showcase-Klassenfiguren mitten in ihrer Faehigkeit (Taste 1..5), <s> Sekunden nach dem\n"
@@ -328,11 +328,9 @@ Args parse(int argc, char** argv) {
             if (!game::parseRelicSet(name, a.game.relicCollection, a.game.relicOrnaments)) std::fprintf(stderr, "Unbekannte Sammlung: %s\n", name.c_str());
         }
         else if (k == "--beute") {
-            const std::string text = val();
-            const size_t comma = text.find(',');
+            const std::string name = val();
             int unused = 0;
-            if (!game::parseRelicSet(text.substr(0, comma), a.game.lootCollection, unused)) std::fprintf(stderr, "Unbekannte Sammlung: %s\n", text.c_str());
-            if (comma != std::string::npos) a.game.lootLevel = std::clamp(std::atoi(text.c_str() + comma + 1), 0, game::LEGENDARY_LEVELS - 1);
+            if (!game::parseRelicSet(name, a.game.lootCollection, unused)) std::fprintf(stderr, "Unbekannte Sammlung: %s\n", name.c_str());
         }
         else if (k == "--ruestung") {
             const std::string v = val();

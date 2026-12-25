@@ -146,7 +146,7 @@ add_library(mm_game_logic STATIC
   game/sim/npc_anim.cpp
   game/sim/clip_anim.cpp
   game/sim/ability.cpp game/sim/classes.cpp
-  game/sim/ability_run.cpp game/sim/ability_movement.cpp game/sim/ability_triggers.cpp game/sim/legendary_defs.cpp game/sim/equipment.cpp game/sim/legendary_effects.cpp game/sim/legendary_rewards.cpp game/sim/ability_library.cpp game/sim/ability_composer.cpp game/sim/skill_points.cpp game/sim/training_arena.cpp game/sim/combat_net.cpp game/sim/skill_anim.cpp
+  game/sim/ability_run.cpp game/sim/ability_movement.cpp game/sim/ability_triggers.cpp game/sim/legendary_defs.cpp game/sim/equipment.cpp game/sim/legendary_rewards.cpp game/sim/ability_library.cpp game/sim/ability_composer.cpp game/sim/skill_points.cpp game/sim/training_arena.cpp game/sim/combat_net.cpp game/sim/skill_anim.cpp
   game/sim/party.cpp
   game/sim/skills.cpp
   game/sim/enemy_anim.cpp

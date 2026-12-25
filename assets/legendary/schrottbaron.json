@@ -6,16 +6,8 @@
   "colour": [1.0, 0.72, 0.16],
   "metal": [0.55, 0.38, 0.22],
   "cloth": [0.26, 0.2, 0.14],
-  "focus": ["armour", "health"],
   "lore": "Der Baron besass alles, was andere weggeworfen hatten. Nun besitzt es dich, ein wenig.",
   "material": {"id": "zahnkernschrott", "name": "Zahnkernschrott", "lore": "Ein Klumpen, der noch versucht, eine Maschine zu sein."},
-  "passive": {
-    "name": "Altmetall",
-    "text": "Nach fuenf erlittenen Treffern klappt Schrott vor dir auf: {trigger.amount} Schild fuer {trigger.seconds} s.",
-    "gain": [{"on": "hurt", "amount": 20}],
-    "release": "pulse",
-    "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 25, "seconds": 6}]
-  },
   "sets": [
     {
       "class": "schuetze",
@@ -30,28 +22,10 @@
         "legs": {"name": "Flickenhosen"},
         "feet": {"name": "Haldenstiefel"}
       },
-      "bonus": {
-        "ability": "clockwork_drone",
-        "name": "Gehilfe aus Schrott",
-        "text": "Neben der Drohne entsteht {ground.life} s ein Gehilfe: {ground.damage} Schaden je Takt auf Gegner in {ground.radius} m. Er wirft dir 15 Schild zu.",
-        "operations": [
-          {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "relay", "life": 8, "radius": 9, "tick": 0.9, "damage": 6}},
-          {"op": "trigger", "on": "effect", "effect": "shield", "amount": 15, "seconds": 6}
-        ],
-        "visual": {"gears": 2}
-      },
       "weapon": {
         "id": "junkstorm_rifle",
         "name": "Schrottsturm",
-        "lore": "Verschiesst alles. Schrauben sind nur Hoeflichkeit.",
-        "trait": {
-          "name": "Selbstbau",
-          "text": "Jede vierte Faehigkeit baut {ground.life} s ein Geschuetz: {ground.damage} Schaden je Takt auf Gegner in {ground.radius} m.",
-          "gain": [{"on": "cast", "amount": 25}],
-          "release": "cast",
-          "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "relay", "life": 6, "radius": 9, "tick": 0.9, "damage": 6}}],
-          "visual": {"gears": 2}
-        }
+        "lore": "Verschiesst alles. Schrauben sind nur Hoeflichkeit."
       }
     },
     {
@@ -67,29 +41,11 @@
         "legs": {"name": "Baggerschienen"},
         "feet": {"name": "Walzentreter"}
       },
-      "bonus": {
-        "ability": "piston_strike",
-        "name": "Rueckstau",
-        "text": "Jeder vierte getroffene Gegner staut Druck: Du erhaeltst {trigger.amount} Schild fuer {trigger.seconds} s.",
-        "operations": [{"op": "trigger", "on": "hit", "effect": "shield", "amount": 22, "seconds": 5, "gather": 4}],
-        "visual": {"gears": 2}
-      },
       "weapon": {
         "id": "gearcrusher",
         "name": "Zahnradbrecher",
         "offhand": "Geborgene Festung",
-        "lore": "Das groesste Rad des Barons, einmal zu oft gedreht.",
-        "trait": {
-          "name": "Notverschanzung",
-          "text": "Jede vierte Faehigkeit klappt eine Schrottwand auf: {ground.life} s lang {ground.guard%} % Schutz in {ground.radius} m, dazu 14 Schild.",
-          "gain": [{"on": "cast", "amount": 25}],
-          "release": "cast",
-          "operations": [
-            {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "ward", "life": 5, "radius": 3.5, "tick": 0.5, "guard": 0.2}},
-            {"op": "trigger", "on": "effect", "effect": "shield", "amount": 14, "seconds": 5}
-          ],
-          "visual": {"gears": 2}
-        }
+        "lore": "Das groesste Rad des Barons, einmal zu oft gedreht."
       }
     },
     {
@@ -105,25 +61,10 @@
         "legs": {"name": "Werkstatthosen"},
         "feet": {"name": "Grubenstiefel"}
       },
-      "bonus": {
-        "ability": "restoration_beacon",
-        "name": "Letzter Funke",
-        "text": "Erlischt die Bake, entlaedt sie ihren Rest: Verbuendete in {trigger.radius} m erhalten {trigger.amount} Schild fuer {trigger.seconds} s.",
-        "operations": [{"op": "trigger", "on": "zone_end", "effect": "shield", "amount": 28, "radius": 8, "seconds": 8}],
-        "visual": {"gears": 2}
-      },
       "weapon": {
         "id": "reclaimed_life_engine",
         "name": "Geborgener Lebensmotor",
-        "lore": "Er lief schon, als man ihn fand. Niemand weiss, fuer wen.",
-        "trait": {
-          "name": "Hilfsaggregat",
-          "text": "Jede vierte Faehigkeit stellt {ground.life} s ein Hilfsaggregat auf: {ground.heal} Heilung je Takt in {ground.radius} m.",
-          "gain": [{"on": "cast", "amount": 25}],
-          "release": "cast",
-          "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "beacon", "life": 5, "radius": 6, "tick": 1.0, "heal": 6}}],
-          "visual": {"gears": 2}
-        }
+        "lore": "Er lief schon, als man ihn fand. Niemand weiss, fuer wen."
       }
     },
     {
@@ -139,25 +80,10 @@
         "legs": {"name": "Riemenhosen"},
         "feet": {"name": "Federtreter"}
       },
-      "bonus": {
-        "ability": "phantom_guard",
-        "name": "Blechdoppel",
-        "text": "Die Wacht laesst {ground.life} s ein klapperndes Doppel zurueck. Gegner in {ground.radius} m stuerzen sich darauf, bis es {ground.health} Schaden genommen hat.",
-        "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "decoy", "life": 5, "radius": 9, "tick": 0.5, "health": 120}}],
-        "visual": {"gears": 2}
-      },
       "weapon": {
         "id": "twin_cogfang_cleavers",
         "name": "Zwillings-Zahnhauer",
-        "lore": "Zwei halbe Zahnraeder, die sich nie wieder drehen wollten. Bis jetzt.",
-        "trait": {
-          "name": "Laeufer",
-          "text": "Jede vierte Faehigkeit ruft {ground.life} s einen Schrottlaeufer, der dich begleitet: {ground.damage} Schaden je Takt auf Gegner in {ground.radius} m.",
-          "gain": [{"on": "cast", "amount": 25}],
-          "release": "cast",
-          "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "relay", "life": 5, "radius": 7, "tick": 0.8, "damage": 6, "follows": true}}],
-          "visual": {"gears": 2}
-        }
+        "lore": "Zwei halbe Zahnraeder, die sich nie wieder drehen wollten. Bis jetzt."
       }
     }
   ]

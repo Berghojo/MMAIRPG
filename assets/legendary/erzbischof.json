@@ -6,16 +6,8 @@
   "colour": [0.62, 0.42, 1.0],
   "metal": [0.78, 0.62, 0.3],
   "cloth": [0.16, 0.12, 0.24],
-  "focus": ["crit", "energy"],
   "lore": "Als die Schwarze Messe verstummte, blieben Glas, Weihrauch und Stahl zurueck. Wer sie traegt, hoert die Orgel noch.",
   "material": {"id": "vesperglas", "name": "Vesperglas", "lore": "Splitter der Messfenster, in denen noch Seelenlicht haengt."},
-  "passive": {
-    "name": "Seelenernte",
-    "text": "Treffer und besiegte Gegner sammeln Seelen. Zwoelf davon werden zu einem Seelenpfeil: {trigger.damage} Schaden, und du heilst 8.",
-    "gain": [{"on": "hit", "amount": 8.4}, {"on": "kill", "amount": 40}],
-    "release": "pulse",
-    "operations": [{"op": "trigger", "on": "start", "effect": "chain", "count": 1, "radius": 14, "damage": 14}, {"op": "trigger", "on": "start", "effect": "mend", "heal": 8}]
-  },
   "sets": [
     {
       "class": "schuetze",
@@ -30,25 +22,10 @@
         "legs": {"name": "Kreuzgangbeinlinge"},
         "feet": {"name": "Kryptenstiefel"}
       },
-      "bonus": {
-        "ability": "aether_pulse",
-        "name": "Seelenecho",
-        "text": "Einschlaege des Aetherpulses hinterlassen ein Seelenecho, das nach {ground.life} s mit {ground.damage} Schaden im Umkreis von {ground.radius} m nachklingt.",
-        "operations": [{"op": "trigger", "on": "impact", "effect": "zone", "limit": 3, "zone": {"kind": "echo", "life": 0.5, "radius": 2.6, "damage": 9, "maxAlive": 4}}],
-        "visual": {"ghosts": 1}
-      },
       "weapon": {
         "id": "soulpiercer_rifle",
         "name": "Seelenbohrer",
-        "lore": "Ein Lauf aus Orgelpfeifen. Jeder Schuss trifft einen Ton, den nur Tote hoeren.",
-        "trait": {
-          "name": "Totenvesper",
-          "text": "Treffer und besiegte Gegner sammeln Seelenkraft. Ist sie voll, springt aus der naechsten Faehigkeit ein Seelenecho auf bis zu {trigger.count} Gegner: {trigger.damage} Schaden.",
-          "gain": [{"on": "hit", "amount": 7}, {"on": "kill", "amount": 30}],
-          "release": "cast",
-          "operations": [{"op": "trigger", "on": "effect", "effect": "chain", "delay": 0.3, "count": 3, "radius": 12, "damage": 14}],
-          "visual": {"ghosts": 1, "arcs": 1}
-        }
+        "lore": "Ein Lauf aus Orgelpfeifen. Jeder Schuss trifft einen Ton, den nur Tote hoeren."
       }
     },
     {
@@ -64,29 +41,11 @@
         "legs": {"name": "Saeulenschienen"},
         "feet": {"name": "Schwellentreter"}
       },
-      "bonus": {
-        "ability": "iron_bastion",
-        "name": "Wanderndes Heiligtum",
-        "text": "Die Bastion weiht den Boden um dich: Ein Heiligtum von {ground.radius} m begleitet dich {ground.life} s und heilt Verbuendete um {ground.heal} je Takt.",
-        "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "aura", "life": 5, "radius": 4.5, "tick": 1.0, "guard": 0.2, "heal": 4, "follows": true}}],
-        "visual": {"ghosts": 1, "size": 0.1}
-      },
       "weapon": {
         "id": "hammer_of_absolution",
         "name": "Hammer der Absolution",
         "offhand": "Sanktumsschild",
-        "lore": "Der Kloeppel der grossen Glocke, an einen Stiel gebunden. Wer getroffen wird, ist freigesprochen.",
-        "trait": {
-          "name": "Glockenschlag",
-          "text": "Erlittene und eigene Treffer sammeln Seelenkraft. Ist sie voll, laesst die naechste Faehigkeit nach {ground.life} s eine Glocke schlagen: {ground.damage} Schaden in {ground.radius} m, dazu 18 Schild.",
-          "gain": [{"on": "hurt", "amount": 8}, {"on": "hit", "amount": 5}],
-          "release": "cast",
-          "operations": [
-            {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "echo", "life": 0.8, "radius": 4.5, "damage": 14}},
-            {"op": "trigger", "on": "effect", "effect": "shield", "amount": 18, "seconds": 6}
-          ],
-          "visual": {"ghosts": 1, "size": 0.1}
-        }
+        "lore": "Der Kloeppel der grossen Glocke, an einen Stiel gebunden. Wer getroffen wird, ist freigesprochen."
       }
     },
     {
@@ -102,31 +61,10 @@
         "legs": {"name": "Prozessionsrock"},
         "feet": {"name": "Kniefallstiefel"}
       },
-      "bonus": {
-        "ability": "restoration_beacon",
-        "name": "Reinigender Puls",
-        "text": "Jeder zweite Takt der Bake reinigt Verbuendete in {trigger.radius} m von Fluechen, Blutungen und Bremsen und heilt sie um 4.",
-        "operations": [
-          {"op": "trigger", "on": "zone_tick", "effect": "cleanse", "radius": 7, "gather": 2},
-          {"op": "trigger", "on": "zone_tick", "effect": "mend", "heal": 4, "radius": 7, "gather": 2}
-        ],
-        "visual": {"ghosts": 1}
-      },
       "weapon": {
         "id": "lantern_of_the_redeemer",
         "name": "Laterne des Erloesers",
-        "lore": "In ihr brennt keine Flamme, sondern ein Versprechen.",
-        "trait": {
-          "name": "Erloesung",
-          "text": "Heilung sammelt Seelenkraft. Ist sie voll, heilt die naechste Faehigkeit die {trigger.count} am staerksten Verletzten um {trigger.heal} und sendet einen Seelenpfeil aus.",
-          "gain": [{"on": "heal", "amount": 6}, {"on": "hit", "amount": 4}],
-          "release": "cast",
-          "operations": [
-            {"op": "trigger", "on": "effect", "effect": "mend", "delay": 0.3, "heal": 14, "radius": 10, "count": 2},
-            {"op": "trigger", "on": "effect", "effect": "chain", "delay": 0.35, "count": 1, "radius": 12, "damage": 14}
-          ],
-          "visual": {"ghosts": 1}
-        }
+        "lore": "In ihr brennt keine Flamme, sondern ein Versprechen."
       }
     },
     {
@@ -142,25 +80,10 @@
         "legs": {"name": "Buesserhosen"},
         "feet": {"name": "Stille Sohlen"}
       },
-      "bonus": {
-        "ability": "shadowstep",
-        "name": "Trugbild der Litanei",
-        "text": "Am Ziel des Schattenschritts bleibt {ground.life} s ein Trugbild bei dir: Es wiederholt deinen naechsten Grundangriff einmal mit {ground.damage%} % Kraft.",
-        "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "illusion", "life": 5, "radius": 3, "damage": 0.6, "follows": true}}],
-        "visual": {"ghosts": 2}
-      },
       "weapon": {
         "id": "twin_blades_of_penance",
         "name": "Zwillingsklingen der Busse",
-        "lore": "Eine Klinge fuer die Tat, eine fuer das Schweigen danach.",
-        "trait": {
-          "name": "Letzter Vers",
-          "text": "Treffer und besiegte Gegner sammeln Seelenkraft. Ist sie voll, endet die naechste Faehigkeit in einem Echo: {ground.damage} Schaden in {ground.radius} m.",
-          "gain": [{"on": "hit", "amount": 5}, {"on": "kill", "amount": 30}],
-          "release": "cast",
-          "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "echo", "life": 0.5, "radius": 3.2, "damage": 16}}],
-          "visual": {"ghosts": 2}
-        }
+        "lore": "Eine Klinge fuer die Tat, eine fuer das Schweigen danach."
       }
     }
   ]

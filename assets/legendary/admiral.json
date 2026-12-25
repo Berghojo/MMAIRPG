@@ -6,16 +6,8 @@
   "colour": [0.2, 0.72, 1.0],
   "metal": [0.8, 0.66, 0.34],
   "cloth": [0.1, 0.18, 0.34],
-  "focus": ["speed", "recovery"],
   "lore": "Der Admiral hisste die Segel ueber den Wolken und kam nie an. Seine Flotte hat mehr Wind als Wasser gesehen.",
   "material": {"id": "sturmmessing", "name": "Sturmmessing", "lore": "Beschlaege der Himmelsflotte. Sie summen, wenn Wind aufkommt."},
-  "passive": {
-    "name": "Rueckenwind",
-    "text": "Nach 25 m Weg faellt der Wind in deinen Ruecken: {trigger.seconds} s lang {trigger.amount%} % schneller, dazu 12 Schild.",
-    "gain": [{"on": "travel", "amount": 4}],
-    "release": "pulse",
-    "operations": [{"op": "trigger", "on": "start", "effect": "haste", "amount": 0.15, "seconds": 3}, {"op": "trigger", "on": "start", "effect": "shield", "amount": 12, "seconds": 5}]
-  },
   "sets": [
     {
       "class": "schuetze",
@@ -30,36 +22,10 @@
         "legs": {"name": "Deckshosen"},
         "feet": {"name": "Enterstiefel"}
       },
-      "bonus": {
-        "ability": "slipstream_step",
-        "name": "Fahrwasser",
-        "text": "Der Sprint hinterlaesst {ground.life} s eine Stroemung: Verbuendete darin laufen {ground.haste%} % schneller.",
-        "operations": [
-          {
-            "op": "trigger",
-            "on": "travel",
-            "effect": "zone",
-            "every": 1.6,
-            "zone": {"kind": "lane", "life": 5, "radius": 1.8, "tick": 0.25, "haste": 0.25, "maxAlive": 4}
-          }
-        ],
-        "visual": {"ghosts": 1}
-      },
       "weapon": {
         "id": "horizon_rifle",
         "name": "Horizontbuechse",
-        "lore": "Ihr Fernrohr zeigt Schiffe, die erst morgen einlaufen.",
-        "trait": {
-          "name": "Breitseite in Fahrt",
-          "text": "Jeder Meter Weg fuellt das Segel. Ist es voll, gibt die naechste Faehigkeit {trigger.seconds} s Rueckenwind und zwei weitere Geschosse zu 10 Schaden.",
-          "gain": [{"on": "travel", "amount": 4}],
-          "release": "cast",
-          "operations": [
-            {"op": "trigger", "on": "effect", "effect": "haste", "amount": 0.2, "seconds": 3},
-            {"op": "trigger", "on": "effect", "effect": "volley", "count": 2, "angle": 0.3, "damage": 10, "radius": 18}
-          ],
-          "visual": {"ghosts": 1}
-        }
+        "lore": "Ihr Fernrohr zeigt Schiffe, die erst morgen einlaufen."
       }
     },
     {
@@ -75,26 +41,11 @@
         "legs": {"name": "Kielschienen"},
         "feet": {"name": "Ankertreter"}
       },
-      "bonus": {
-        "ability": "seismic_hammer",
-        "name": "Zweite Woge",
-        "text": "Dem Beben folgt nach {trigger.delay} s eine zweite Druckwelle: {trigger.damage} Schaden in {trigger.radius} m, Gegner werden zurueckgeworfen.",
-        "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "delay": 0.35, "damage": 14, "radius": 6.5, "knockback": 2}],
-        "visual": {"size": 0.15}
-      },
       "weapon": {
         "id": "anchorfall_hammer",
         "name": "Ankerfall",
         "offhand": "Flutwall",
-        "lore": "Wo er faellt, bleibt das Schiff.",
-        "trait": {
-          "name": "Kielwasser",
-          "text": "Jeder Meter Weg gibt dem Anker Schwung. Ist er voll, reisst die naechste Faehigkeit alles mit: {trigger.damage} Schaden in {trigger.radius} m und starker Rueckstoss.",
-          "gain": [{"on": "travel", "amount": 4}],
-          "release": "cast",
-          "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "damage": 14, "radius": 4, "knockback": 3}],
-          "visual": {"size": 0.15}
-        }
+        "lore": "Wo er faellt, bleibt das Schiff."
       }
     },
     {
@@ -110,28 +61,10 @@
         "legs": {"name": "Kajuetenhosen"},
         "feet": {"name": "Planksteher"}
       },
-      "bonus": {
-        "ability": "aether_infusion",
-        "name": "Frische Brise",
-        "text": "Die Infusion beschleunigt alle Verbuendeten in {trigger.radius} m um den Geheilten {trigger.seconds} s lang um {trigger.amount%} %.",
-        "operations": [{"op": "trigger", "on": "heal", "effect": "haste", "amount": 0.2, "seconds": 5, "radius": 6, "limit": 1}],
-        "visual": {"ghosts": 1}
-      },
       "weapon": {
         "id": "compass_of_restoration",
         "name": "Kompass der Genesung",
-        "lore": "Die Nadel zeigt nicht nach Norden, sondern zu dem, der Hilfe braucht.",
-        "trait": {
-          "name": "Kurs der Hoffnung",
-          "text": "Jeder Meter Weg richtet die Nadel. Ist sie voll, beschleunigt die naechste Faehigkeit Verbuendete in {trigger.radius} m um {trigger.amount%} % und heilt sie um 10.",
-          "gain": [{"on": "travel", "amount": 3.5}, {"on": "heal", "amount": 2}],
-          "release": "cast",
-          "operations": [
-            {"op": "trigger", "on": "effect", "effect": "haste", "amount": 0.2, "seconds": 4, "radius": 8},
-            {"op": "trigger", "on": "effect", "effect": "mend", "heal": 10, "radius": 8}
-          ],
-          "visual": {"ghosts": 1}
-        }
+        "lore": "Die Nadel zeigt nicht nach Norden, sondern zu dem, der Hilfe braucht."
       }
     },
     {
@@ -147,28 +80,10 @@
         "legs": {"name": "Takelhosen"},
         "feet": {"name": "Wantenlaeufer"}
       },
-      "bonus": {
-        "ability": "twin_arc",
-        "name": "Dritte Klinge",
-        "text": "Nach dem zweiten Schnitt loest sich ein Sichelbogen aus {trigger.count} Schneiden zu {trigger.damage} Schaden und fliegt 8 m weit.",
-        "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 3, "angle": 0.2, "damage": 5, "radius": 8}],
-        "visual": {"arcs": 1}
-      },
       "weapon": {
         "id": "twin_tempest_cutlasses",
         "name": "Zwillings-Sturmsaebel",
-        "lore": "Zwei Saebel, ein Wetter.",
-        "trait": {
-          "name": "Boe",
-          "text": "Jeder Meter Weg laedt die Saebel. Sind sie voll, wirft die naechste Faehigkeit {trigger.count} Windschneiden zu {trigger.damage} Schaden und macht dich kurz schneller.",
-          "gain": [{"on": "travel", "amount": 4}],
-          "release": "cast",
-          "operations": [
-            {"op": "trigger", "on": "effect", "effect": "volley", "count": 3, "angle": 0.35, "damage": 7, "radius": 8},
-            {"op": "trigger", "on": "effect", "effect": "haste", "amount": 0.2, "seconds": 2.5}
-          ],
-          "visual": {"arcs": 1}
-        }
+        "lore": "Zwei Saebel, ein Wetter."
       }
     }
   ]

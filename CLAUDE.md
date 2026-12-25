@@ -275,11 +275,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   (`WorldSim::requestEvolution`, `CombatClient::request`). `TrainingArena` runs an ability on its own `WorldSim` for tests, `mm_abilities` and the
   evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
   After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung`.
-- Legendary equipment (docs/LEGENDAERE_AUSRUESTUNG.md): `assets/legendary/<boss>.json` + `balance.json` -> `game/sim/legendary_defs.*` (strict loader) ->
-  `equipment.*` (`EquipmentManager` answers every `EquipmentRequest`, stats, set bonuses, upgrades, looks), `legendary_effects.cpp` (meters and releases in
-  combat), `legendary_rewards.*` (loot). Weapon and set modifiers ride on `AbilityBuild` as `GearMark`s and are composed after the ranks: add operations
-  in JSON, never branch on a set in code. What gear deals itself must not charge gear. Set = 5 of the 6 armour slots (head, shoulders, top with gloves, legs, boots);
-  item index = (collection * 4 + class) * 6 + slot, so only append collections. Window: `ui/legendary_menu.*` (state), `legendary_view.cpp`; `--beute <boss>[,0..5]`.
+- Legendary looks (docs/LEGENDAERE_AUSRUESTUNG.md): `assets/legendary/<boss>.json` + `balance.json` -> `game/sim/legendary_defs.*` (strict loader) ->
+  `equipment.*` (`EquipmentManager` answers every `EquipmentRequest`: show, take off, exchange), `legendary_rewards.*` (loot). They are **skins only**: no stats, bonuses
+  or effects on abilities, a test fights with and without every set. Skills belong to the ability web. Set = 5 of the 6 armour slots (head, shoulders, top with gloves, legs, boots),
+  all five shown light up `Actor::fullLook`; item index = (collection * 4 + class) * 6 + slot, so only append collections. Window: `ui/legendary_menu.*` (state),
+  `legendary_view.cpp`; `--beute <boss>`.
 - Relic looks (`game/content/relic_looks.*`) are one byte per slot on top of an ordinary class piece (`Appearance::relics`) and never touch stats. Models come from
   `outfits/relic_sets.py`, `armour/relic_heads.py`, `weapons/relic_weapons.py`, `relics/ornaments.py` (no `.blend` committed, the scripts are the source); parts of hand 3 and 4
   are the moving ornaments. After changing models or `COLOURS` rerun `tools/bake_legendary_icons.py`. Look at them with `--showcase klassen --legendaer <boss>[,0..2]`.

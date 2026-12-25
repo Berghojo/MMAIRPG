@@ -1,5 +1,4 @@
 #include "game/sim/world_sim.hpp"
-#include "game/content/items.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -482,8 +481,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         if (amount <= 0) return;
         creditColossalDamage(attackerId, target, amount);
     }
-    amount *= target.fx.curse.vulnerability() * armorFactor(gearStat(target, GearStat::Armour));
-    if (const Actor* by = find(attackerId); by && target.faction == Faction::Hostile && secondary_ == 0) amount *= criticalBlow(*by);
+    amount *= target.fx.curse.vulnerability();
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     target.lastAttacker = attackerId;
     if (target.instance && target.faction == Faction::Hostile && !target.engaged) engagePack(target);
@@ -547,28 +545,19 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         events_.push_back({CombatEvent::Hit, attackerId, target.id, amount, mid});
         if (!target.enemy.active() || flinch) target.attackCooldown = std::max(target.attackCooldown, 0.6f);
     }
-    if (secondary_ > 0) return;
-    chargeGear(target, ChargeSource::Hurt, 1, target.anim.pos, attackerId);
-    Actor* by = target.faction == Faction::Hostile ? find(attackerId) : nullptr;
-    if (!by || !by->gear.any()) return;
-    chargeGear(*by, target.alive() ? ChargeSource::Hit : ChargeSource::Kill, 1, target.anim.pos, target.id);
 }
 
 void WorldSim::heal(Actor& healer, Actor& target, float amount, float shield, float shieldTime) {
     if (!target.alive() || predicting_) return;
-    const float before = target.hp, skilled = 1.0f + gearStat(healer, GearStat::Healing);
-    target.hp = std::min(target.maxHp, target.hp + amount * skilled);
-    shield *= skilled;
+    const float before = target.hp;
+    target.hp = std::min(target.maxHp, target.hp + amount);
     if (shield > 0) {
         target.fx.shield = std::max(target.fx.shield, shield);
         target.fx.shieldTime = std::max(target.fx.shieldTime, shieldTime);
     }
     const float done = target.hp - before;
     if (partyMember(healer) && !healer.bot && district() && done > 0) districts_->credit(map_->id, healer.name, ContributionKind::Support, done * SUPPORT_POINTS);
-    if (done > 0) {
-        events_.push_back({CombatEvent::Heal, healer.id, target.id, done, target.anim.pos + Vec3{0, 1.8f, 0}});
-        chargeGear(healer, ChargeSource::Heal, 1, target.anim.pos, target.id);
-    }
+    if (done > 0) events_.push_back({CombatEvent::Heal, healer.id, target.id, done, target.anim.pos + Vec3{0, 1.8f, 0}});
     // healing draws the attention of every enemy already fighting the party (half the healed amount, spread)
     const float t = done * 0.5f * classDef(healer.cls).threat;
     if (t <= 0) return;
@@ -656,7 +645,6 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         a.momentum = std::min(1.0f, a.momentum + 0.25f);
         a.momentumHold = std::max(a.momentumHold, 1.35f);
         damageFrom(a.id, s.pos, o, dmg, st.threat, st.stagger);
-        repeatBasicAttack(a, o, dmg);
         if (st.knockback > 0 && o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0)
             shove(o, d, st.knockback, 0.2f);  // shield bash: shoved back
         if (st.heal > 0 && a.hitThisSwing.size() == 1) {  // Funkenglut: the first hit of the step heals the lowest ally
@@ -985,7 +973,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         return;
     }
     Vec2 desired = in.move;
-    float maxSpeed = (in.sprint ? PLAYER_SPRINT : PLAYER_RUN) * (p.fx.hasteTime > 0 ? 1.0f + p.fx.haste : 1.0f) * (1.0f + gearStat(p, GearStat::Speed));
+    float maxSpeed = (in.sprint ? PLAYER_SPRINT : PLAYER_RUN) * (p.fx.hasteTime > 0 ? 1.0f + p.fx.haste : 1.0f);
     bool turn = true;
     if (isAttack(s.action) && p.dashTime <= 0) {
         const float t = s.actionTime / actionLength(p);
@@ -1193,7 +1181,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     heroIdle_ = acts ? 0.0f : heroIdle_ + dt;
     updateWalker(dt);
     Actor& p = actors_[0];
-    p.damageMul = heroMight() * (1.0f + gearStat(p, GearStat::Damage));
+    p.damageMul = gear_ * heroLevelPower(progress_.level);
     for (Actor& a : actors_) {
         a.anim.time = time_;
         if (!a.alive()) {
@@ -1212,11 +1200,9 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         if (a.regenDelay <= 0 && !(a.instance && a.faction == Faction::Hostile && a.engaged)) a.hp = std::min(a.maxHp, a.hp + 2.0f * dt);
     }
     for (size_t i = 0; i < actors_.size(); ++i) {
-        if (actors_[i].alive()) tickSkills(actors_[i], dt), tickGear(actors_[i], dt);
+        if (actors_[i].alive()) tickSkills(actors_[i], dt);
         else abandonSkill(actors_[i]);
     }
-    updatePostponed();
-    updateMirrored();
 
     if (in.interact) {
         if (!run_.active && nearPortal()) enterInstance();
@@ -1274,7 +1260,6 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     }
     updateZones(dt);
     updateProjectiles(dt);
-    updateDecoys();
     updateStances(dt);
     separateActors();
     keepOutOfWalls();
@@ -1349,8 +1334,6 @@ void WorldSim::clearField() {
     zones_.clear();
     bornProjectiles_.clear();
     bornZones_.clear();
-    postponed_.clear();
-    mirrored_.clear();
 }
 
 void WorldSim::removeActor(int id) {

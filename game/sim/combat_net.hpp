@@ -19,7 +19,7 @@ struct CommandPacket {
     uint32_t seq = 0;
     PlayerInput input;
     std::vector<EvolutionRequest> evolution;  // wishes to invest or reset; the server checks points, order and price
-    std::vector<EquipmentRequest> equipment;  // wishes about legendary gear; the server checks owner, class, level and price
+    std::vector<EquipmentRequest> equipment;  // wishes about legendary looks; the server checks owner, class and price
 };
 
 /** What a client learns about another body. */

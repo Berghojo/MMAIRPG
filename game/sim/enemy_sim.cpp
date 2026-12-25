@@ -191,7 +191,7 @@ void WorldSim::braceForParty(Actor& a, const EnemyDef& def) {
     for (const Actor& o : actors_) {
         if (o.faction != Faction::Player || o.slot < 0 || !o.alive() || length(flat(o.anim.pos) - flat(a.anim.pos)) >= PARTY_RADIUS) continue;
         ++nearby;
-        might = std::max(might, mightOf(o));
+        might = std::max(might, o.damageMul);
     }
     const float full = def.health * a.enemy.health() * std::pow(might, HERO_MIGHT_SHARE) * (1.0f + def.partyHealth * float(std::max(0, nearby - 1)));
     a.hp *= full / a.maxHp;

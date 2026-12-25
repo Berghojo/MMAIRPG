@@ -27,7 +27,7 @@ struct SavedPiece {
 
 struct SavedGear {
     int cls = 0, slot = 0;
-    std::string item, look;
+    std::string look;
 };
 
 struct SaveGame {
@@ -41,8 +41,8 @@ struct SaveGame {
     std::optional<SavedAppearance> appearance;
     std::map<std::string, AbilityBuild> abilities;
     std::map<std::string, std::vector<MapPin>> pins;  // the player's map markers by map key
-    std::map<std::string, int> legendary, materials;  // upgrade levels of owned items, boss materials
-    std::set<std::string> looks;
+    std::map<std::string, int> materials;  // what world bosses leave behind
+    std::set<std::string> looks;           // unlocked legendary looks
     std::vector<SavedGear> worn;
     std::string world, events;
     double worldTime = 0;

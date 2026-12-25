@@ -4,7 +4,6 @@
 #include <string>
 #include <vector>
 
-#include "game/content/json_reader.hpp"
 #include "game/sim/ability.hpp"
 
 namespace game {
@@ -112,11 +111,6 @@ struct AbilityLibrary {
 AbilityLibrary loadAbilityLibrary(const std::string& directory, std::vector<std::string>& problems);
 /** The library of the game (assets/abilities); throws when it is missing or broken. */
 const AbilityLibrary& abilityLibrary();
-
-/** Reads one operation the way the ability files write it. */
-ModifierOperation readAbilityOperation(const JsonReader& in);
-/** "gears", "arcs", "embers", "ghosts", "size". */
-void readAbilityLook(const JsonReader& in, AbilityModifier& m);
 
 bool parseBuild(const std::string& text, AbilityBuild& out);
 std::string buildName(AbilityBuild build);

@@ -6,16 +6,8 @@
   "colour": [1.0, 0.42, 0.1],
   "metal": [0.42, 0.36, 0.34],
   "cloth": [0.2, 0.13, 0.1],
-  "focus": ["health", "crit"],
   "lore": "Der Schmiedeherr goss sich selbst neu, bis nichts Weiches uebrig war. Aus seinem Kern laesst sich noch schmieden.",
   "material": {"id": "ofenherzglut", "name": "Ofenherzglut", "lore": "Glut aus dem Kern des Schmiedeherrn. Sie erlischt nicht, sie wartet."},
-  "passive": {
-    "name": "Glutader",
-    "text": "Zehn Treffer heizen die Ruestung auf, dann bricht Glut am Ziel hervor: {trigger.damage} Schaden in {trigger.radius} m und kurze Bremse.",
-    "gain": [{"on": "hit", "amount": 10}],
-    "release": "pulse",
-    "operations": [{"op": "trigger", "on": "start", "effect": "burst", "damage": 12, "radius": 3.5, "slow": 0.25, "slowTime": 2}]
-  },
   "sets": [
     {
       "class": "schuetze",
@@ -30,25 +22,10 @@
         "legs": {"name": "Glutlederhosen"},
         "feet": {"name": "Schlackentreter"}
       },
-      "bonus": {
-        "ability": "overclock_barrage",
-        "name": "Abstichwelle",
-        "text": "Die Salve endet in einer Glutwelle: {trigger.count} Geschosse zu {trigger.damage} Schaden faechern sich vor dir auf.",
-        "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 7, "angle": 0.16, "damage": 14, "radius": 16}],
-        "visual": {"embers": 2}
-      },
       "weapon": {
         "id": "embercoil_rifle",
         "name": "Glutspulenbuechse",
-        "lore": "Die Spule um den Lauf stammt aus dem Kern des Schmiedeherrn. Sie kuehlt nie ganz ab.",
-        "trait": {
-          "name": "Ueberhitzung",
-          "text": "Treffer heizen den Lauf. Ist er weissgluehend, entlaedt er sich ringsum in {trigger.count} Glutgeschosse zu {trigger.damage} Schaden.",
-          "gain": [{"on": "hit", "amount": 9}],
-          "release": "pulse",
-          "operations": [{"op": "trigger", "on": "start", "effect": "volley", "count": 8, "angle": 0, "damage": 9, "radius": 10}],
-          "visual": {"embers": 2}
-        }
+        "lore": "Die Spule um den Lauf stammt aus dem Kern des Schmiedeherrn. Sie kuehlt nie ganz ab."
       }
     },
     {
@@ -64,34 +41,11 @@
         "legs": {"name": "Kolbenschienen"},
         "feet": {"name": "Ambosstreter"}
       },
-      "bonus": {
-        "ability": "steam_charge",
-        "name": "Druckwellenspur",
-        "text": "Der Ansturm laesst alle 1,5 m kochenden Dampf zurueck: {ground.damage} Schaden je Takt, {ground.life} s lang.",
-        "operations": [
-          {
-            "op": "trigger",
-            "on": "travel",
-            "effect": "zone",
-            "every": 1.5,
-            "zone": {"kind": "trail", "life": 3, "radius": 1.7, "tick": 0.6, "damage": 6, "slow": 0.25, "maxAlive": 5}
-          }
-        ],
-        "visual": {"embers": 2, "size": 0.1}
-      },
       "weapon": {
         "id": "pistonbreaker",
         "name": "Kolbenbrecher",
         "offhand": "Hochofenwall",
-        "lore": "Ein Kolben, der sein Gehaeuse satt hatte.",
-        "trait": {
-          "name": "Kesseldruck",
-          "text": "Erlittene und eigene Treffer erhitzen den Kolben. Ist er voll, platzt der Druck heraus: {trigger.damage} Schaden in {trigger.radius} m, Gegner werden weggeschleudert.",
-          "gain": [{"on": "hurt", "amount": 8}, {"on": "hit", "amount": 6}],
-          "release": "pulse",
-          "operations": [{"op": "trigger", "on": "start", "effect": "burst", "damage": 17, "radius": 4.5, "knockback": 1.2}],
-          "visual": {"embers": 2, "size": 0.1}
-        }
+        "lore": "Ein Kolben, der sein Gehaeuse satt hatte."
       }
     },
     {
@@ -107,25 +61,10 @@
         "legs": {"name": "Schlauchhosen"},
         "feet": {"name": "Kesselstiefel"}
       },
-      "bonus": {
-        "ability": "emergency_ward",
-        "name": "Kuehlzone",
-        "text": "Die Barriere oeffnet an ihrem Ursprung eine Kuehlzone von {ground.radius} m: {ground.life} s lang bremst sie Gegner und heilt Verbuendete um {ground.heal} je Takt.",
-        "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "field", "life": 6, "radius": 5, "tick": 1.0, "slow": 0.35, "heal": 5, "atStart": true}}],
-        "visual": {"gears": 1}
-      },
       "weapon": {
         "id": "cooling_rod_of_renewal",
         "name": "Kuehlstab der Erneuerung",
-        "lore": "Er wurde aus dem Kern gezogen, damit der Schmiedeherr faellt. Seither lindert er.",
-        "trait": {
-          "name": "Abschrecken",
-          "text": "Heilung staut Kaelte im Stab. Ist er voll, legt er {ground.life} s Kuehldampf ueber {ground.radius} m: {ground.heal} Heilung je Takt, Gegner werden gebremst.",
-          "gain": [{"on": "heal", "amount": 8}, {"on": "hit", "amount": 4}],
-          "release": "pulse",
-          "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "field", "life": 5, "radius": 5, "tick": 1.0, "heal": 6, "slow": 0.3}}],
-          "visual": {"gears": 1}
-        }
+        "lore": "Er wurde aus dem Kern gezogen, damit der Schmiedeherr faellt. Seither lindert er."
       }
     },
     {
@@ -141,25 +80,10 @@
         "legs": {"name": "Haldenhosen"},
         "feet": {"name": "Funkenlaeufer"}
       },
-      "bonus": {
-        "ability": "whirlwind",
-        "name": "Nachgluehen",
-        "text": "Wo der Wirbel endet, gluehen Funken {ground.life} s weiter: {ground.damage} Schaden je Takt in {ground.radius} m.",
-        "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "trail", "life": 5, "radius": 3, "tick": 0.8, "damage": 6}}],
-        "visual": {"embers": 3}
-      },
       "weapon": {
         "id": "twin_crucible_blades",
         "name": "Zwillings-Tiegelklingen",
-        "lore": "Die Schneiden bleiben fluessig. Schleifen eruebrigt sich.",
-        "trait": {
-          "name": "Schmelzfluss",
-          "text": "Treffer erhitzen die Klingen. Sind sie voll, tropft Schmelze zu Boden: {ground.damage} Schaden je Takt, {ground.life} s lang.",
-          "gain": [{"on": "hit", "amount": 6}, {"on": "travel", "amount": 1}],
-          "release": "pulse",
-          "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "trail", "life": 4, "radius": 2.6, "tick": 0.6, "damage": 6}}],
-          "visual": {"embers": 3}
-        }
+        "lore": "Die Schneiden bleiben fluessig. Schleifen eruebrigt sich."
       }
     }
   ]

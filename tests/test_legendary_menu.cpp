@@ -17,11 +17,9 @@ using game::EquipmentRequest;
 using game::GearSlot;
 using game::LegendaryKey;
 using game::LegendaryMenu;
-using game::LegendaryWallet;
 using Kind = game::EquipmentRequest::Kind;
 
 namespace {
-constexpr LegendaryWallet RICH{60, 100000}, BEGINNER{1, 0};
 constexpr int ADMIRAL = 2, CLOCK = 4;
 
 const game::EquipmentSetDefinition& admiralSet() { return game::legendaryCatalog().set(ADMIRAL, ClassId::Klinge); }
@@ -58,82 +56,70 @@ TEST("Legendenfenster: oeffnet bei der Sammlung, die der Held traegt oder besitz
     CHECK_EQ(menu.collection(), 0);
 }
 
-TEST("Legendenfenster: Besessenes laesst sich anlegen und ablegen, Fehlendes nur eintauschen") {
+TEST("Legendenfenster: Besessenes laesst sich zeigen und ablegen, Fehlendes nur eintauschen") {
     EquipmentManager gear = collector();
     LegendaryMenu menu = lookingAt(gear, ADMIRAL, GearSlot::Top);
     const int coat = menu.item().index;
-    CHECK(find(menu.actions(gear, RICH), Kind::Equip, coat) && !find(menu.actions(gear, RICH), Kind::Exchange, coat));
-    const auto wish = menu.choose(0, gear, RICH);
-    int coins = RICH.coins;
-    CHECK(wish && gear.apply(*wish, RICH.level, coins) == EquipmentAnswer::Granted);
-    CHECK(find(menu.actions(gear, RICH), Kind::Unequip, coat) && !find(menu.actions(gear, RICH), Kind::Equip, coat));
+    CHECK(find(menu.actions(gear), Kind::Show, coat) && !find(menu.actions(gear), Kind::Exchange, coat));
+    const auto wish = menu.choose(0, gear);
+    CHECK(wish && gear.apply(*wish) == EquipmentAnswer::Granted);
+    CHECK(find(menu.actions(gear), Kind::TakeOff, coat) && !find(menu.actions(gear), Kind::Show, coat));
     menu.selectCollection(CLOCK);
-    const auto missing = menu.actions(gear, RICH);
-    CHECK(find(missing, Kind::Exchange, menu.item().index) && !find(missing, Kind::Equip, menu.item().index));
+    const auto missing = menu.actions(gear);
+    CHECK(find(missing, Kind::Exchange, menu.item().index) && !find(missing, Kind::Show, menu.item().index));
 }
 
 TEST("Legendenfenster: was Material kostet, nennt den Preis und will zweimal bestaetigt werden") {
     const EquipmentManager gear = collector();
-    LegendaryMenu menu = lookingAt(gear, ADMIRAL, GearSlot::Weapon);
-    const auto actions = menu.actions(gear, RICH);
-    const auto* upgrade = find(actions, Kind::Upgrade, menu.item().index);
-    CHECK(upgrade && upgrade->costs && upgrade->usable());
-    if (!upgrade) return;
-    const auto price = game::EquipmentUpgradeSystem::preview(gear.state(), menu.item().index).cost;
-    CHECK(upgrade->detail.find(std::to_string(price.materials)) != std::string::npos && upgrade->detail.find(std::to_string(price.coins)) != std::string::npos);
-    const int index = int(upgrade - actions.data());
-    CHECK(!menu.choose(index, gear, RICH) && menu.confirming());
-    const auto wish = menu.choose(index, gear, RICH);
-    CHECK(wish && wish->kind == Kind::Upgrade && !menu.confirming());
-    CHECK(!menu.choose(index, gear, RICH));
-    menu.press(LegendaryKey::Up, gear, RICH);
+    LegendaryMenu menu = lookingAt(gear, CLOCK, GearSlot::Weapon);
+    const auto actions = menu.actions(gear);
+    const auto* exchange = find(actions, Kind::Exchange, menu.item().index);
+    CHECK(exchange && exchange->costs && exchange->usable());
+    if (!exchange) return;
+    CHECK(exchange->detail.find(std::to_string(game::legendaryCatalog().exchangePrice(menu.item()))) != std::string::npos);
+    const int index = int(exchange - actions.data());
+    CHECK(!menu.choose(index, gear) && menu.confirming());
+    const auto wish = menu.choose(index, gear);
+    CHECK(wish && wish->kind == Kind::Exchange && !menu.confirming());
+    CHECK(!menu.choose(index, gear));
+    menu.press(LegendaryKey::Up, gear);
     CHECK(!menu.confirming());
 }
 
 TEST("Legendenfenster: was nicht geht, sagt warum und stellt keine Anfrage") {
-    const EquipmentManager gear = collector();
-    LegendaryMenu menu = lookingAt(gear, ADMIRAL, GearSlot::Head);
-    const auto actions = menu.actions(gear, BEGINNER);
-    const auto* equip = find(actions, Kind::Equip, menu.item().index);
-    CHECK(equip && !equip->usable() && !equip->detail.empty());
-    CHECK(!menu.choose(0, gear, BEGINNER) && !menu.notice().empty());
+    const EquipmentManager empty;
+    LegendaryMenu menu = lookingAt(empty, ADMIRAL, GearSlot::Head);
+    const auto actions = menu.actions(empty);
+    const auto* exchange = find(actions, Kind::Exchange, menu.item().index);
+    CHECK(exchange && !exchange->usable() && !exchange->detail.empty());
+    CHECK(!menu.choose(0, empty) && !menu.notice().empty());
+}
+
+TEST("Legendenfenster: jede Lage hat hoechstens so viele Knoepfe wie Plaetze") {
+    const game::LegendaryLayout L = game::legendaryLayout(1920, 1080, 1.0f);
+    EquipmentManager gear = collector();
+    for (const int item : admiralSet().items) gear.apply({Kind::Show, ClassId::Klinge, game::legendaryCatalog().items[size_t(item)].slot, item});
+    for (int c = 0; c < game::BOSS_COLLECTIONS; ++c)
+        for (int s = 0; s < game::GEAR_SLOTS; ++s) {
+            LegendaryMenu menu = lookingAt(gear, c, GearSlot(s));
+            const size_t count = menu.actions(gear).size();
+            CHECK(count >= 1 && count <= L.actions.size());
+        }
 }
 
 TEST("Legendenfenster: Tasten laufen durch Sammlungen, Teile und Knoepfe, die Klasse wechselt") {
     const EquipmentManager gear = collector();
     LegendaryMenu menu = lookingAt(gear, 0, GearSlot::Weapon);
-    menu.press(LegendaryKey::Down, gear, RICH);
+    menu.press(LegendaryKey::Down, gear);
     CHECK(menu.slot() == GearSlot::Head);
-    menu.press(LegendaryKey::Left, gear, RICH);
-    menu.press(LegendaryKey::Up, gear, RICH);
+    menu.press(LegendaryKey::Left, gear);
+    menu.press(LegendaryKey::Up, gear);
     CHECK_EQ(menu.collection(), game::BOSS_COLLECTIONS - 1);
-    menu.press(LegendaryKey::NextClass, gear, RICH);
+    menu.press(LegendaryKey::NextClass, gear);
     CHECK(menu.cls() == ClassId::Schuetze);
-    menu.press(LegendaryKey::Confirm, gear, RICH);
-    menu.press(LegendaryKey::Confirm, gear, RICH);
+    menu.press(LegendaryKey::Confirm, gear);
+    menu.press(LegendaryKey::Confirm, gear);
     CHECK(menu.column() == game::LegendaryColumn::Actions);
-}
-
-TEST("Legendenfenster: Setzeilen leuchten genau dann, wenn die Teile angelegt sind, der Vergleich stimmt") {
-    EquipmentManager gear = collector();
-    int coins = RICH.coins, worn = 0;
-    const int thresholds[] = {2, 4, 5};
-    for (const int item : admiralSet().items) {
-        const game::ItemDefinition& def = game::legendaryCatalog().items[size_t(item)];
-        const game::GearStats before = game::EquipmentStatAggregator::of(gear.worn(def.cls)), gain = game::gainOfWearing(gear, def);
-        CHECK(gear.apply({Kind::Equip, def.cls, def.slot, item}, RICH.level, coins) == EquipmentAnswer::Granted);
-        const game::GearStats after = game::EquipmentStatAggregator::of(gear.worn(def.cls));
-        for (size_t s = 0; s < after.size(); ++s) CHECK_NEAR(before[s] + gain[s], after[s], 1e-4f);
-        if (def.slot != GearSlot::Weapon) ++worn;
-        const auto lines = game::setBonusLines(gear, ADMIRAL, ClassId::Klinge);
-        CHECK_EQ(int(lines.size()), 3);
-        for (size_t k = 0; k < lines.size(); ++k) {
-            CHECK_EQ(lines[k].pieces, thresholds[k]);
-            CHECK_EQ(lines[k].active, worn >= thresholds[k]);
-            CHECK(!lines[k].name.empty() && !lines[k].text.empty());
-        }
-    }
-    CHECK_EQ(game::wornOf(gear, ADMIRAL, ClassId::Klinge), 5);
 }
 
 TEST("Legendenfenster: Felder liegen im Fenster und ueberschneiden sich nicht, auch klein") {

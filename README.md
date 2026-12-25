@@ -358,10 +358,10 @@ ausgebaut, desto praechtiger ihre Animationen.
 Punkte gibt es je Stufe. **K** oeffnet die Werkstatt mit Vorschau an einer Uebungspuppe im leeren Vorfuehrraum. Die Werte stehen in
 `assets/abilities/*.json`, Aufbau und Werkzeuge in `docs/FAEHIGKEITEN.md`.
 
-**Legendäre Ausrüstung:** Jeder der sieben Weltbosse lässt eine eigene Sammlung fallen: je Klasse ein Set aus fünf Teilen und einen
-Waffensatz (28 Sets, 140 Rüstungsteile, 28 Waffen). Zwei Teile schalten die Passive der Sammlung, vier bauen eine Klassenfähigkeit um,
-fünf bringen das Lichterspiel; jede Waffe hat ihr eigenes Merkmal. **I** öffnet das Fenster mit Werten, Vergleich, Setwirkung, Eintausch,
-Aufwertung und Aussehen. Zum Ausprobieren: `--beute admiral,5`. Regeln, Namen und Aufbau in
+**Legendäres Aussehen:** Jeder der sieben Weltbosse lässt eine eigene Sammlung fallen: je Klasse ein Set aus fünf Teilen und einen
+Waffensatz (28 Sets, 140 Rüstungsteile, 28 Waffen). Die Stücke ändern nur das Aussehen, nie Werte oder Fähigkeiten; wer alle fünf Teile
+eines Sets zeigt, bekommt dessen Lichterspiel. **I** öffnet das Fenster zum Anziehen und Eintauschen. Zum Ausprobieren:
+`--beute admiral`. Regeln, Namen und Aufbau in
 [docs/LEGENDAERE_AUSRUESTUNG.md](docs/LEGENDAERE_AUSRUESTUNG.md).
 
 Alle fünf Fähigkeiten einer Figur in vier Phasen: `--studio --bildfolge --showcase 0..7 --camera 0,10,20`. Wege, Trefferflächen,

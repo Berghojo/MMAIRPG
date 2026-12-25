@@ -14,13 +14,13 @@
 #include "game/sim/outfit_phase.hpp"
 #include "game/sim/district_world.hpp"
 #include "game/sim/event_orchestration.hpp"
+#include "game/sim/equipment.hpp"
+#include "game/sim/legendary_rewards.hpp"
 #include "game/sim/skill_points.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/classes.hpp"
 #include "game/sim/doors.hpp"
 #include "game/sim/dungeon.hpp"
-#include "game/sim/equipment.hpp"
-#include "game/sim/legendary_rewards.hpp"
 #include "game/sim/party.hpp"
 
 namespace game {
@@ -345,27 +345,6 @@ float heroLevelPower(int level);
 struct SaveGame;
 struct SiteChoice;
 
-/** Effects of legendary gear that no ability carries report under the slot behind the last ability. */
-constexpr int GEAR_SLOT = SKILL_SLOTS;
-constexpr int GEAR_METERS = 3, WEAPON_METER = 0;
-
-struct GearMeter {
-    GearMark mark;
-    float charge = 0;
-    std::array<float, size_t(ChargeSource::Count)> pause{};
-};
-
-/** What worn legendary gear does to a figure: the weapon's meter first, then those of the two-piece passives. */
-struct GearState {
-    GearStats stats{};
-    std::array<GearMeter, size_t(GEAR_METERS)> meters{};
-    GearMark spectacle;
-    mm::Vec2 stood;
-    bool walked = false;
-
-    bool any() const { return meters[0].mark || meters[1].mark; }
-};
-
 constexpr float COLOSSAL_SHELL_SECONDS = 3.6f;
 constexpr int COLOSSAL_FOOT = -3, NOT_COLOSSAL = -2, COLOSSAL_BODY = -1;
 
@@ -381,9 +360,7 @@ struct Actor {
     bool bot = false;             // the slot is driven by a bot brain (same intent path as a player)
     std::array<float, SKILL_SLOTS> cooldown{};
     std::array<AbilityBuild, SKILL_SLOTS> evolution{};
-    std::array<std::array<uint8_t, MAX_TRIGGERS>, SKILL_SLOTS + 1> triggered{};  // evolved effects fired since each ability was last used
-    std::array<std::array<uint8_t, MAX_TRIGGERS>, SKILL_SLOTS + 1> gathered{};   // moments saved up for effects that need several
-    GearState gear;
+    std::array<std::array<uint8_t, MAX_TRIGGERS>, SKILL_SLOTS> triggered{};  // evolved effects fired since each ability was last used
     AbilityRun ability;
     mm::Vec2 wish;                // movement input of this tick (abilities take their direction from it)
     bool lastSideRight = false;   // side of the last sidestep: without input the next one goes the other way
@@ -391,6 +368,7 @@ struct Actor {
     mm::Vec2 dashDir;
     mm::Vec2 dodgeWorld;          // dodge dash direction (world, unit); anim.dodgeDir is the same in the local frame
     SkillEffects fx;
+    int fullLook = -1;            // legendary collection whose whole set this figure shows
     ThreatTable threat;           // hostiles: who they want to hit
     std::string name;
     CharacterState anim;
@@ -467,12 +445,6 @@ inline float colossalGirth(const Actor& a) { return a.colossal == COLOSSAL_FOOT 
 
 /** The ability in `slot` with the ranks this actor has invested. */
 const SkillDef& skillOf(const Actor& a, int slot);
-float gearStat(const Actor& a, GearStat stat);
-struct CombatEvent;
-/** The ability an event of `by` tells of: one of the figure's five or an effect of its gear; nullptr when there is none. */
-const SkillDef* abilityBehind(const CombatEvent& event, const Actor& by);
-/** The effect behind one of the figure's gear meters, nullptr when it is empty. */
-const ChargedEffect* chargedEffect(const Actor& a, int meter);
 /** The ability this actor is performing, nullptr when none. */
 const SkillDef* runningAbility(const Actor& a);
 /** The body is untouchable: the burst of a dodge or the evasive window of an ability. */
@@ -517,39 +489,6 @@ struct CombatEvent {
     uint8_t step = 0;  // AbilityMark: index of the marker; Evolved: index of the trigger
     AbilityBuild build;  // AbilityMark, Evolved: the ranks behind it
     mm::Vec3 from{};     // Evolved: where a leaping effect comes from
-    AbilityId ability = AbilityId::None;  // Evolved, EchoBlast: whose trigger it is
-};
-
-/** An effect of legendary gear that is still to come. */
-struct PostponedEffect {
-    int owner = 0;
-    AbilityId ability = AbilityId::None;
-    AbilityBuild build;
-    int slot = 0, trigger = 0;
-    mm::Vec3 where;
-    mm::Vec2 direction;
-    int subject = 0, generation = 0;
-    float share = 1;
-    float due = 0;
-};
-/** The blow an illusion strikes after its owner. */
-struct MirroredBlow {
-    int owner = 0, victim = 0;
-    float damage = 0;
-    mm::Vec3 from;
-    float due = 0;
-    int slot = 0;
-};
-/** While one is alive, damage and healing come from an effect and not from the hero's own hand: they charge no gear. */
-class SecondaryScope {
-public:
-    explicit SecondaryScope(int& depth) : depth_(depth) { ++depth_; }
-    ~SecondaryScope() { --depth_; }
-    SecondaryScope(const SecondaryScope&) = delete;
-    SecondaryScope& operator=(const SecondaryScope&) = delete;
-
-private:
-    int& depth_;
 };
 
 /** A steam-rifle bullet or thrown vial (class skills). */
@@ -587,8 +526,7 @@ struct AbilityZone {
     float yaw = 0;
     float time = 0;
     float sinceTick = 0;
-    int mark = 0;  // drone: the enemy it fires at; illusion: the swing it repeats
-    int body = 0;  // decoy: the actor that enemies strike
+    int mark = 0;  // drone: the enemy it fires at
 };
 /** Metres added to a body's radius when a party member's projectile tests for a hit (generous aim). */
 constexpr float PROJECTILE_HIT_MARGIN = 0.3f;
@@ -834,11 +772,11 @@ public:
     void replicateColossus(const ColossalFight& fight) { colossus_ = fight; }
     void adoptEvolution(const EvolutionProgress& evolution);
     const EquipmentManager& equipment() const { return equipment_; }
-    /** Asks to wear, take off, upgrade, exchange or dress up legendary gear. Everything is checked here, never by the caller. */
+    /** Asks to show, take off or exchange a legendary look. Everything is checked here, never by the caller. */
     EquipmentAnswer requestEquipment(const EquipmentRequest& request);
-    /** Takes over owned and worn gear as it is: from a save, tools and tests. */
+    /** Takes over owned and shown looks as they are: from a save, tools and tests. */
     void restoreEquipment(const EquipmentState& state);
-    /** The client's copy of what the server says it owns; what the figure wears arrives with the figure. */
+    /** The client's copy of what the server says it owns. */
     void followEquipment(const EquipmentState& state) { equipment_.adopt(state); }
     /** Personal loot of a world boss or of one of its events. */
     void gainLegendary(const LegendaryLoot& loot);
@@ -937,25 +875,6 @@ private:
     void raiseTravel(Actor& owner, const SkillDef& sk, mm::Vec3 from, float before, float after);
     void raiseWarded(Actor& target, int attacker);
     void runTrigger(Actor& owner, const EvolvedMoment& moment, int trigger, bool announce);
-    void performTrigger(Actor& owner, const EvolvedMoment& moment, int trigger, bool announce);
-    void postpone(const Actor& owner, const EvolvedMoment& moment, int trigger, float delay);
-    void updatePostponed();
-    void adoptEquipment();
-    static void showCharge(Actor& a);
-    static void spendCharge(Actor& a);
-    void chargeGear(Actor& a, ChargeSource source, float amount, mm::Vec3 where, int subject);
-    void discharge(Actor& a, const ChargedEffect& effect, GearMark mark, mm::Vec3 where, int subject);
-    void tickGear(Actor& a, float dt);
-    float criticalBlow(const Actor& attacker);
-    static void cleanse(Actor& o);
-    static void hasten(Actor& o, float haste, float seconds);
-    void updateDecoys();
-    void lureOnto(const AbilityZone& decoy, float radius, float seconds);
-    void repeatBasicAttack(Actor& a, Actor& victim, float amount);
-    void updateMirrored();
-    float heroMight() const { return gear_ * heroLevelPower(progress_.level); }
-    /** What enemies measure themselves against: legendary gear makes the hero stronger, not them. */
-    static float mightOf(const Actor& a) { return a.damageMul / (1.0f + gearStat(a, GearStat::Damage)); }
     void evolvedVolley(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t);
     void evolvedChain(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t, int trigger);
     void evolvedSupport(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t);
@@ -993,6 +912,7 @@ private:
     static void recoverPools(Actor& a, float dt);
     void rise(Actor& p);
     void skydive(Actor& p, const PlayerInput& in, float dt);
+    void adoptEquipment();
     void updatePlayer(Actor& p, const PlayerInput& in, float dt);
     /** Combat state, weapon draw/stow, head look-at and animation springs of every actor. */
     void updateStances(float dt);
@@ -1324,10 +1244,6 @@ private:
     HeroProgress progress_;
     EquipmentManager equipment_;
     LegendaryLoot districtLoot_;
-    std::vector<PostponedEffect> postponed_;
-    std::vector<MirroredBlow> mirrored_;
-    std::vector<int> decoys_;
-    int secondary_ = 0;
     std::vector<Projectile> bornProjectiles_;  // released by evolved effects while the projectiles are being moved
     std::vector<AbilityZone> bornZones_;
     std::string announcement_;

@@ -48,6 +48,21 @@ void WorldSim::gainItem(int item, int count) {
         if (enemies_->quests[q].collectItem == item) advanceQuest(int(q), count);
 }
 
+void WorldSim::adoptEquipment() {
+    if (!actors_.empty()) actors_[0].fullLook = equipment_.fullLook(actors_[0].cls);
+}
+
+EquipmentAnswer WorldSim::requestEquipment(const EquipmentRequest& request) {
+    const EquipmentAnswer answer = equipment_.apply(request);
+    if (answer == EquipmentAnswer::Granted) adoptEquipment();
+    return answer;
+}
+
+void WorldSim::restoreEquipment(const EquipmentState& state) {
+    equipment_.adopt(state);
+    adoptEquipment();
+}
+
 void WorldSim::gainLegendary(const LegendaryLoot& loot) {
     if (loot.collection < 0) return;
     const LegendaryCatalog& catalog = legendaryCatalog();

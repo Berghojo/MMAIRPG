@@ -2,119 +2,62 @@
 #include <array>
 #include <bitset>
 #include <cstdint>
-#include <string>
-#include <vector>
 
 #include "game/sim/legendary_defs.hpp"
 
 namespace game {
 
+/** In a slot: the hero's own clothes or weapon show. */
 constexpr int NO_ITEM = -1;
-/** A slot shows what is worn in it, or, when nothing legendary is worn, the wardrobe. */
-constexpr int OWN_LOOK = -1;
-/** A slot shows the wardrobe although something legendary is worn in it. */
-constexpr int WARDROBE_LOOK = -2;
-
-/** One owned item. There is never a second one: a duplicate becomes material. */
-struct EquipmentInstance {
-    int item = NO_ITEM;
-    int level = 0;
-    explicit operator bool() const { return item != NO_ITEM; }
-};
 
 using GearSlots = std::array<int, size_t(GEAR_SLOTS)>;
 
-/** Everything of the legendary system a hero owns and wears, for all four classes. */
+/** The legendary looks a hero owns and shows, for all four classes. There is never a second one: a duplicate becomes material. */
 struct EquipmentState {
-    std::array<int8_t, LEGENDARY_ITEMS> levels{};  // -1: not owned
-    std::bitset<LEGENDARY_ITEMS> looks;            // unlocked appearances
+    std::bitset<LEGENDARY_ITEMS> looks;
     std::array<int, BOSS_COLLECTIONS> materials{};
-    std::array<GearSlots, size_t(CLASS_COUNT)> worn{}, shown{};
+    std::array<GearSlots, size_t(CLASS_COUNT)> shown{};
 
     EquipmentState();
     bool operator==(const EquipmentState&) const = default;
 };
 
-/** The marks that travel with a figure: enough for every client to know which effects it has. */
-struct ActiveSets {
-    std::array<int, BOSS_COLLECTIONS> pieces{};
-    std::array<GearMark, 2> passives{};  // two pieces each
-    GearMark bonus;                      // four pieces
-    GearMark spectacle;                  // five pieces
-};
-
-/** Two, four or five worn pieces of one collection switch its set effects on. Looks never count. */
-class SetBonusController {
-public:
-    static ActiveSets of(const std::array<EquipmentInstance, size_t(GEAR_SLOTS)>& worn);
-};
-
-/** Sums the stats of what is worn. */
-class EquipmentStatAggregator {
-public:
-    static GearStats of(const std::array<EquipmentInstance, size_t(GEAR_SLOTS)>& worn);
-    static GearStats difference(const GearStats& a, const GearStats& b);
-};
-
-struct UpgradePreview {
-    bool possible = false;
-    int level = 0, nextLevel = 0;
-    int itemLevel = 0, nextItemLevel = 0;
-    UpgradeCost cost;
-    GearStats stats{}, nextStats{};
-    float strength = 1, nextStrength = 1;
-    bool embellishes = false;
-};
-
-class EquipmentUpgradeSystem {
-public:
-    /** What the next level costs and brings: exactly what confirming it will do. */
-    static UpgradePreview preview(const EquipmentState& state, int item);
-};
-
 struct EquipmentRequest {
-    enum class Kind : uint8_t { Equip, Unequip, Upgrade, Exchange, Appearance } kind = Kind::Equip;
+    enum class Kind : uint8_t { Show, TakeOff, Exchange } kind = Kind::Show;
     ClassId cls = ClassId::Klinge;
     GearSlot slot = GearSlot::Head;
-    int item = NO_ITEM;  // Appearance: the look, OWN_LOOK or WARDROBE_LOOK
+    int item = NO_ITEM;
 };
-enum class EquipmentAnswer : uint8_t { Granted, UnknownItem, NotOwned, WrongClass, WrongSlot, LevelTooLow, Busy, AlreadyDone, HighestLevel, NoMaterials, NoCoins };
+enum class EquipmentAnswer : uint8_t { Granted, UnknownItem, NotOwned, WrongClass, WrongSlot, AlreadyDone, NoMaterials };
 const char* equipmentAnswerText(EquipmentAnswer answer);
 
-/** Which look every slot has. It reads and writes looks only and never touches what is worn. */
-class CosmeticAppearanceManager {
-public:
-    static EquipmentAnswer choose(EquipmentState& state, ClassId cls, GearSlot slot, int look);
-    /** Index of the AppearanceDefinition shown in a slot, or WARDROBE_LOOK. */
-    static int shown(const EquipmentState& state, ClassId cls, GearSlot slot);
-    /** Upgrade level that decides the extra ornaments of a slot. */
-    static int embellishment(const EquipmentState& state, ClassId cls, GearSlot slot);
-};
-
-/** The one place where a hero's legendary equipment changes. The server owns it; clients only send requests. */
+/** The one place where a hero's legendary looks change. The server owns it; clients only send requests. */
 class EquipmentManager {
 public:
     const EquipmentState& state() const { return state_; }
     void adopt(const EquipmentState& state) { state_ = state; }
 
     bool owns(int item) const;
-    int level(int item) const { return owns(item) ? state_.levels[size_t(item)] : 0; }
     int materials(int collection) const { return state_.materials[size_t(collection)]; }
     int ownedOf(int set) const;
-    std::array<EquipmentInstance, size_t(GEAR_SLOTS)> worn(ClassId cls) const;
+    int shown(ClassId cls, GearSlot slot) const { return state_.shown[size_t(cls)][size_t(slot)]; }
+    /** Armour pieces of a collection the class shows; weapons do not count. */
+    int shownOf(int collection, ClassId cls) const;
+    /** The collection whose five pieces the class shows, or -1. */
+    int fullLook(ClassId cls) const;
 
     void addMaterials(int collection, int amount);
-    /** True if the item is new; a duplicate turns into materials. */
+    /** True if the look is new; a duplicate turns into materials. */
     bool acquire(int item);
-    EquipmentAnswer check(const EquipmentRequest& request, int heroLevel, int coins) const;
-    EquipmentAnswer apply(const EquipmentRequest& request, int heroLevel, int& coins);
+    EquipmentAnswer check(const EquipmentRequest& request) const;
+    EquipmentAnswer apply(const EquipmentRequest& request);
 
 private:
     EquipmentState state_;
 };
 
 struct SaveGame;
-/** Items, materials and choices by id, so that a save outlives changes to the tables. */
+/** Looks, materials and choices by id, so that a save outlives changes to the tables. */
 class CharacterEquipmentPersistence {
 public:
     static void store(const EquipmentState& state, SaveGame& save);

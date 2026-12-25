@@ -6,16 +6,8 @@
   "colour": [0.55, 1.0, 0.22],
   "metal": [0.48, 0.5, 0.46],
   "cloth": [0.18, 0.2, 0.16],
-  "focus": ["crit", "recovery"],
   "lore": "In Atoxic zaehlt man nicht die Toten, sondern die Halbwertszeit. Die Kathedrale war beides.",
   "material": {"id": "spaltkern", "name": "Gedaempfter Spaltkern", "lore": "Er ist abgeschaltet. Meistens."},
-  "passive": {
-    "name": "Kettenreaktion",
-    "text": "Acht Treffer machen kritisch: Ein Blitz springt auf bis zu {trigger.count} Gegner, {trigger.damage} Schaden.",
-    "gain": [{"on": "hit", "amount": 12.5}],
-    "release": "pulse",
-    "operations": [{"op": "trigger", "on": "start", "effect": "chain", "count": 3, "radius": 8, "damage": 11}]
-  },
   "sets": [
     {
       "class": "schuetze",
@@ -30,25 +22,10 @@
         "legs": {"name": "Bleifaserhosen"},
         "feet": {"name": "Abschirmstiefel"}
       },
-      "bonus": {
-        "ability": "overclock_barrage",
-        "name": "Energierelais",
-        "text": "Die Salve laesst {ground.life} s ein Relais zurueck, das Gegner in {ground.radius} m mit {ground.damage} Schaden je Takt trifft.",
-        "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "relay", "life": 8, "radius": 12, "tick": 0.7, "damage": 8}}],
-        "visual": {"arcs": 2}
-      },
       "weapon": {
         "id": "critical_coil_rifle",
         "name": "Kritische Spule",
-        "lore": "Drei Sicherungen. Zwei davon sind ueberbrueckt.",
-        "trait": {
-          "name": "Kontrollierte Entladung",
-          "text": "Treffer und Faehigkeiten laden die Spule. Ist sie kritisch, entlaedt die naechste Faehigkeit einen Blitz ueber {trigger.count} Gegner: {trigger.damage} Schaden.",
-          "gain": [{"on": "hit", "amount": 5}, {"on": "cast", "amount": 15}],
-          "release": "cast",
-          "operations": [{"op": "trigger", "on": "effect", "effect": "chain", "count": 4, "radius": 10, "damage": 11}],
-          "visual": {"arcs": 2}
-        }
+        "lore": "Drei Sicherungen. Zwei davon sind ueberbrueckt."
       }
     },
     {
@@ -64,32 +41,11 @@
         "legs": {"name": "Stahlbetonschienen"},
         "feet": {"name": "Fundamenttreter"}
       },
-      "bonus": {
-        "ability": "fortress_protocol",
-        "name": "Eindaemmungswellen",
-        "text": "Jeder vierte Takt der Festung sendet eine Schutzwelle: {trigger.damage} Schaden und Rueckstoss in {trigger.radius} m, Verbuendete erhalten 8 Schild.",
-        "operations": [
-          {"op": "trigger", "on": "zone_tick", "effect": "burst", "damage": 8, "radius": 7, "knockback": 1.5, "gather": 4},
-          {"op": "trigger", "on": "zone_tick", "effect": "shield", "amount": 8, "radius": 7, "seconds": 5, "gather": 4}
-        ],
-        "visual": {"arcs": 1, "size": 0.1}
-      },
       "weapon": {
         "id": "corebreaker",
         "name": "Kernbrecher",
         "offhand": "Reaktorschild",
-        "lore": "Zum Oeffnen von Kernen. Zum Schliessen gibt es kein Werkzeug.",
-        "trait": {
-          "name": "Notabschaltung",
-          "text": "Treffer, erlittene Treffer und Faehigkeiten laden den Kern. Ist er kritisch, gibt die naechste Faehigkeit {trigger.amount} Schild und entlaedt 12 Schaden ringsum.",
-          "gain": [{"on": "hit", "amount": 4}, {"on": "hurt", "amount": 6}, {"on": "cast", "amount": 15}],
-          "release": "cast",
-          "operations": [
-            {"op": "trigger", "on": "effect", "effect": "shield", "amount": 22, "seconds": 6},
-            {"op": "trigger", "on": "effect", "effect": "burst", "damage": 12, "radius": 4.5}
-          ],
-          "visual": {"arcs": 2}
-        }
+        "lore": "Zum Oeffnen von Kernen. Zum Schliessen gibt es kein Werkzeug."
       }
     },
     {
@@ -105,28 +61,10 @@
         "legs": {"name": "Leitungshosen"},
         "feet": {"name": "Beckenstiefel"}
       },
-      "bonus": {
-        "ability": "emergency_ward",
-        "name": "Restwaerme",
-        "text": "Erlischt die Barriere, gibt sie ihre Restwaerme ab: {trigger.heal} Heilung fuer Verbuendete in {trigger.radius} m.",
-        "operations": [{"op": "trigger", "on": "zone_end", "effect": "mend", "heal": 24, "radius": 6}],
-        "visual": {"arcs": 1}
-      },
       "weapon": {
         "id": "aether_condenser_staff",
         "name": "Aetherkondensator",
-        "lore": "Er saugt Dampf ein und gibt Ruhe ab.",
-        "trait": {
-          "name": "Kondensat",
-          "text": "Heilung und Faehigkeiten laden den Kondensator. Ist er voll, heilt die naechste Faehigkeit Verbuendete in {trigger.radius} m um {trigger.heal} und staerkt sie kurz.",
-          "gain": [{"on": "heal", "amount": 6}, {"on": "cast", "amount": 15}],
-          "release": "cast",
-          "operations": [
-            {"op": "trigger", "on": "effect", "effect": "mend", "heal": 12, "radius": 8},
-            {"op": "trigger", "on": "effect", "effect": "empower", "amount": 0.1, "seconds": 4, "radius": 8}
-          ],
-          "visual": {"arcs": 1}
-        }
+        "lore": "Er saugt Dampf ein und gibt Ruhe ab."
       }
     },
     {
@@ -142,31 +80,10 @@
         "legs": {"name": "Isolierhosen"},
         "feet": {"name": "Kaltgaenger"}
       },
-      "bonus": {
-        "ability": "eclipse_dance",
-        "name": "Wechselstrom",
-        "text": "Die Hiebe des Tanzes wechseln: Mal fliegen {trigger.count} Reaktorfunken zu {trigger.damage} Schaden, mal entlaedt sich 7 Schaden im Umkreis von 4 m.",
-        "operations": [
-          {"op": "trigger", "on": "strike", "effect": "volley", "count": 4, "angle": 0, "damage": 5, "radius": 7, "gather": 2},
-          {"op": "trigger", "on": "strike", "effect": "burst", "damage": 7, "radius": 4.2, "gather": 2, "offset": 1}
-        ],
-        "visual": {"arcs": 2}
-      },
       "weapon": {
         "id": "twin_fusion_blades",
         "name": "Zwillings-Fusionsklingen",
-        "lore": "Einzeln sind sie sicher.",
-        "trait": {
-          "name": "Kritische Masse",
-          "text": "Treffer und Faehigkeiten laden die Klingen. Sind sie kritisch, springt aus der naechsten Faehigkeit ein Blitz auf {trigger.count} Gegner: {trigger.damage} Schaden. Du wirst kurz schneller.",
-          "gain": [{"on": "hit", "amount": 4}, {"on": "cast", "amount": 15}],
-          "release": "cast",
-          "operations": [
-            {"op": "trigger", "on": "effect", "effect": "chain", "count": 3, "radius": 8, "damage": 10},
-            {"op": "trigger", "on": "effect", "effect": "haste", "amount": 0.15, "seconds": 3}
-          ],
-          "visual": {"arcs": 2}
-        }
+        "lore": "Einzeln sind sie sicher."
       }
     }
   ]

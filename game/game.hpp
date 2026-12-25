@@ -104,7 +104,7 @@ struct GameOptions {
     float turnaroundShrugDegrees = 0.0f;
     bool showcaseNaked = false;
     ClassSet classSet = ClassSet::Messing;
-    int lootCollection = -1, lootLevel = 0;  // start with a whole legendary set (for trying it out)
+    int lootCollection = -1;  // start with a whole legendary set (for trying it out)
     int relicCollection = -1, relicOrnaments = 0;  // showcase in a world boss collection
     int armorTier = 0;
     bool showcaseLegendaryWeapons = false;
@@ -336,7 +336,7 @@ private:
     float evolutionMouseX_ = 0, evolutionMouseY_ = 0;
     void openLegendary();
     bool updateLegendary(mm::Input& in);
-    void readLegendaryMouse(mm::Input& in, LegendaryWallet wallet);
+    void readLegendaryMouse(mm::Input& in);
     void askForEquipment(const std::optional<EquipmentRequest>& request);
     void lookAroundHero(const mm::Input& in, float mouseDx, float wheel);
     void makeRoomForLegendary();

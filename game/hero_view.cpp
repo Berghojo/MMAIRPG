@@ -311,12 +311,11 @@ void Game::applyHeroEquip(const HeroEquip& change) {
 Appearance Game::heroLook(int look) const {
     Appearance shown = heroLoadouts_.appearance(look);
     const ClassId cls = sim_->player().cls;
-    const EquipmentState& state = sim_->equipment().state();
     for (int s = 0; s < GEAR_SLOTS; ++s) {
-        const int appearance = CosmeticAppearanceManager::shown(state, cls, GearSlot(s));
-        if (appearance == WARDROBE_LOOK) continue;
-        const int relic = legendaryCatalog().appearances[size_t(appearance)].collection * RELIC_CLASSES + int(cls);
-        wearRelic(shown, equipSlotOf(GearSlot(s)), relic, CosmeticAppearanceManager::embellishment(state, cls, GearSlot(s)));
+        const int item = sim_->equipment().shown(cls, GearSlot(s));
+        if (item == NO_ITEM) continue;
+        const int relic = legendaryCatalog().appearances[size_t(item)].collection * RELIC_CLASSES + int(cls);
+        wearRelic(shown, equipSlotOf(GearSlot(s)), relic, RELIC_EMBELLISHMENTS);
     }
     if (lookMenu_.isOpen() && !headwearShown_) takeOffHeadwear(shown);
     return shown;

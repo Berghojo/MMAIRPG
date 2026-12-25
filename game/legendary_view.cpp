@@ -45,23 +45,6 @@ void drawMeter(const hud::Kit& K, float x, float y, int filled, int count, uint3
     for (int k = 0; k < count; ++k) K.b.shape(x + float(k) * 10 * u, y - pip / 2, pip, pip, ShapeStyle{k < filled ? colour : packColor(52, 48, 46), hud::INK, 2 * u, std::max(1.0f, 0.8f * u)});
 }
 
-std::string levelText(int level) { return "STUFE " + std::to_string(level) + " VON " + std::to_string(LEGENDARY_LEVELS - 1); }
-
-bool noticeable(float value) { return std::abs(value) > 0.0005f; }
-
-/** What a piece brings, and beside it what putting it on would change. */
-void drawStatRows(const hud::Kit& K, TextColumn& at, const GearStats& stats, const GearStats& gain, bool compares) {
-    const float u = K.u;
-    for (int s = 0; s < GEAR_STATS; ++s) {
-        const GearStat stat = GearStat(s);
-        const float value = stats[size_t(s)], change = gain[size_t(s)];
-        if (!noticeable(value) && !(compares && noticeable(change))) continue;
-        if (at.y + 18 * u > at.bottom) return;
-        K.text(noticeable(value) ? gearStatText(stat, value) : std::string(gearStatName(stat)), at.x, at.y, K.body(15, noticeable(value) ? hud::TEXT : hud::DIM));
-        if (compares && noticeable(change)) K.text(gearStatText(stat, change), at.x + at.w, at.y, K.body(14, change > 0 ? hud::GOOD : hud::HOSTILE).at(Align::Right));
-        at.gap(20);
-    }
-}
 }  // namespace
 
 void Game::ensureLegendaryIcons() {
@@ -75,24 +58,19 @@ void Game::ensureLegendaryIcons() {
     legendaryIcons_ = std::make_unique<Texture>(image.width, image.height, TexFormat::RGBA8, TexFilter::Linear, image.rgba.data());
 }
 
-/** `--beute`: the hero starts with every class's set of a collection and materials to try the workshop out. */
+/** `--beute`: the hero starts dressed in a collection, every class's set of it, and with materials to try the exchange out. */
 void Game::grantLoot() {
-    constexpr int TRIAL_MATERIALS = 200, TRIAL_COINS = 5000;
+    constexpr int TRIAL_MATERIALS = 200;
     if (opts_.lootCollection < 0) return;
     EquipmentManager gear;
     gear.adopt(sim_->equipment().state());
-    for (int c = 0; c < CLASS_COUNT; ++c)
-        for (const int item : legendaryCatalog().set(opts_.lootCollection, ClassId(c)).items)
-            if (!gear.owns(item)) gear.acquire(item);
     for (int c = 0; c < BOSS_COLLECTIONS; ++c) gear.addMaterials(c, TRIAL_MATERIALS);
-    EquipmentState state = gear.state();
     for (int c = 0; c < CLASS_COUNT; ++c)
         for (const int item : legendaryCatalog().set(opts_.lootCollection, ClassId(c)).items) {
-            state.levels[size_t(item)] = int8_t(opts_.lootLevel);
-            state.worn[size_t(c)][size_t(legendaryCatalog().items[size_t(item)].slot)] = item;
+            if (!gear.owns(item)) gear.acquire(item);
+            gear.apply({EquipmentRequest::Kind::Show, ClassId(c), legendaryCatalog().items[size_t(item)].slot, item});
         }
-    sim_->followServer(sim_->progress().evolution, std::max(sim_->progress().level, legendaryCatalog().balance.requiredLevel), TRIAL_COINS);
-    sim_->restoreEquipment(state);
+    sim_->restoreEquipment(gear.state());
 }
 
 void Game::openLegendary() {
@@ -118,14 +96,13 @@ bool Game::updateLegendary(Input& in) {
         legendaryMenu_.close();
         return true;
     }
-    const LegendaryWallet wallet{sim_->progress().level, sim_->progress().coins};
     for (const auto& [control, key] : LEGENDARY_KEYS)
-        if (pressed(in, control)) askForEquipment(legendaryMenu_.press(key, sim_->equipment(), wallet));
-    readLegendaryMouse(in, wallet);
+        if (pressed(in, control)) askForEquipment(legendaryMenu_.press(key, sim_->equipment()));
+    readLegendaryMouse(in);
     return true;
 }
 
-void Game::readLegendaryMouse(Input& in, LegendaryWallet wallet) {
+void Game::readLegendaryMouse(Input& in) {
     if (window_.mouseCaptured()) return;
     const float ratio = float(window_.pixelRatio());
     evolutionMouseX_ = float(in.mouseX) * ratio, evolutionMouseY_ = float(in.mouseY) * ratio;
@@ -139,7 +116,7 @@ void Game::readLegendaryMouse(Input& in, LegendaryWallet wallet) {
     for (int c = 0; c < CLASS_COUNT; ++c)
         if (hit(L.classes[size_t(c)])) legendaryMenu_.selectClass(ClassId(c));
     for (int a = 0; a < int(L.actions.size()); ++a)
-        if (hit(L.actions[size_t(a)])) askForEquipment(legendaryMenu_.choose(a, sim_->equipment(), wallet));
+        if (hit(L.actions[size_t(a)])) askForEquipment(legendaryMenu_.choose(a, sim_->equipment()));
 }
 
 /** With the window open the right button turns the view around the hero, the wheel brings it closer. */
@@ -197,7 +174,7 @@ void Game::drawLegendaryPieces(const hud::Kit& K, const LegendaryLayout& L) {
     for (int s = 0; s < GEAR_SLOTS; ++s) {
         const HeroBox& box = L.pieces[size_t(s)];
         const ItemDefinition& item = catalog.items[size_t(set.items[size_t(s)])];
-        const bool owned = gear.owns(item.index), worn = gear.state().worn[size_t(cls)][size_t(s)] == item.index, chosen = GearSlot(s) == legendaryMenu_.slot();
+        const bool owned = gear.owns(item.index), worn = gear.shown(cls, GearSlot(s)) == item.index, chosen = GearSlot(s) == legendaryMenu_.slot();
         drawCell(K, box, owned ? LEGENDARY : hud::FAINT, chosen, chosen && legendaryMenu_.column() == LegendaryColumn::Pieces, box.contains(evolutionMouseX_, evolutionMouseY_));
         const float icon = box.h - 12 * u;
         drawLegendaryIcon(K, {box.x + 13 * u, box.y + 6 * u, icon, icon}, item.index, owned);
@@ -205,38 +182,29 @@ void Game::drawLegendaryPieces(const hud::Kit& K, const LegendaryLayout& L) {
         const std::string state = worn ? "ANGELEGT" : owned ? "IM BESITZ" : "FEHLT";
         const TextStyle small = K.label(10, worn ? hud::GOOD : owned ? hud::GOLD : hud::FAINT);
         K.text(gearSlotName(GearSlot(s)), x, box.y + box.h * 0.29f, K.label(10, hud::DIM).at(Align::Left, VAlign::Middle));
-        K.text(owned ? state + "  +" + std::to_string(gear.level(item.index)) : state, x + w, box.y + box.h * 0.29f, TextStyle(small).at(Align::Right, VAlign::Middle));
+        K.text(state, x + w, box.y + box.h * 0.29f, TextStyle(small).at(Align::Right, VAlign::Middle));
         K.text(item.name, x, box.y + box.h * 0.67f, K.font.fit(item.name, K.body(15, owned ? LEGENDARY : hud::DIM), w, 9 * u).at(Align::Left, VAlign::Middle));
     }
 
     const HeroBox& box = L.sets;
     K.b.shape(box.x, box.y, box.w, box.h, ShapeStyle{CELL, hud::withAlpha(BRASS, 0.55f), 6 * u, std::max(1.0f, u), 1, 0.8f});
     TextColumn text{K, box.x + 14 * u, box.y + 13 * u, box.w - 28 * u, box.y + box.h - 8 * u};
-    const int worn = wornOf(gear, legendaryMenu_.collection(), cls);
+    const int worn = gear.shownOf(legendaryMenu_.collection(), cls);
     K.text(set.name, text.x, text.y, K.font.fit(set.name, K.title(18, hud::GOLD), text.w, 11 * u));
     text.gap(25);
-    text.heading(std::to_string(worn) + " VON " + std::to_string(SET_PIECES) + " TEILEN ANGELEGT", worn > 0 ? hud::GOOD : hud::DIM);
-    for (const SetBonusLine& line : setBonusLines(gear, legendaryMenu_.collection(), cls)) {
-        const uint32_t title = line.active ? hud::GOOD : hud::DIM;
-        K.diamond(text.x + 5 * u, text.y + 8 * u, 9 * u, line.active ? hud::GOOD : packColor(70, 66, 62));
-        const std::string name = "(" + std::to_string(line.pieces) + ") " + line.name + (line.active ? "  AKTIV" : "");
-        K.text(name, text.x + 17 * u, text.y, K.font.fit(name, K.label(12, title), text.w - 17 * u, 9 * u));
-        text.gap(18);
-        text.line(line.text, line.active ? hud::TEXT : hud::FAINT, 13);
-    }
+    text.line(set.lore, hud::DIM, 13);
     text.gap(6);
-    text.heading("ALLES ANGELEGTE ZUSAMMEN");
-    drawStatRows(K, text, EquipmentStatAggregator::of(gear.worn(cls)), {}, false);
+    text.heading(std::to_string(worn) + " VON " + std::to_string(SET_PIECES) + " TEILEN ANGELEGT", worn > 0 ? hud::GOOD : hud::DIM);
+    drawMeter(K, text.x, text.y + 4 * u, worn, SET_PIECES, hud::GOOD);
+    text.gap(24);
+    text.heading(worn == SET_PIECES ? "VOLLE MONTUR  AKTIV" : "VOLLE MONTUR", worn == SET_PIECES ? hud::GOOD : hud::DIM);
+    text.line(set.visual, worn == SET_PIECES ? hud::TEXT : hud::FAINT, 14);
 }
 
 void Game::drawLegendaryDetails(const hud::Kit& K, const LegendaryLayout& L) {
     const float u = K.u;
-    const LegendaryCatalog& catalog = legendaryCatalog();
     const EquipmentManager& gear = sim_->equipment();
     const ItemDefinition& item = legendaryMenu_.item();
-    const EquipmentSetDefinition& set = legendaryMenu_.set();
-    const bool owned = gear.owns(item.index), worn = gear.state().worn[size_t(item.cls)][size_t(item.slot)] == item.index;
-    const int level = gear.level(item.index);
     const HeroBox& box = L.details;
     K.b.shape(box.x, box.y, box.w, box.h, ShapeStyle{CELL, hud::withAlpha(BRASS, 0.7f), 6 * u, std::max(1.0f, u), 1, 0.8f});
     drawLegendaryIcon(K, L.icon, item.index, true);
@@ -244,44 +212,19 @@ void Game::drawLegendaryDetails(const hud::Kit& K, const LegendaryLayout& L) {
     TextColumn head{K, L.icon.x + L.icon.w + 14 * u, L.icon.y, box.x + box.w - 14 * u - L.icon.x - L.icon.w - 14 * u, L.icon.y + L.icon.h};
     const std::string name = item.offhand.empty() ? item.name : item.name + " und " + item.offhand;
     head.y += K.font.drawWrapped(K.b, name, head.x, head.y, head.w, K.title(name.size() > 24 ? 18 : 22, LEGENDARY)) + 7 * u;
-    head.line("Legendaer, Gegenstandsstufe " + std::to_string(catalog.itemLevel(item, level)), hud::TEXT, 13);
+    head.line("Legendaeres Aussehen", hud::TEXT, 13);
     head.y -= 5 * u;
-    head.line(std::string(gearSlotName(item.slot)) + ", " + classDef(item.cls).name + ", ab Stufe " + std::to_string(item.requiredLevel), sim_->progress().level >= item.requiredLevel ? hud::DIM : hud::HOSTILE, 13);
-    if (owned) drawMeter(K, head.x, L.icon.y + L.icon.h - 5 * u, level, LEGENDARY_LEVELS - 1, LEGENDARY);
+    head.line(std::string(gearSlotName(item.slot)) + ", " + classDef(item.cls).name, hud::DIM, 13);
 
-    const LegendaryWallet wallet{sim_->progress().level, sim_->progress().coins};
-    const std::vector<LegendaryAction> actions = legendaryMenu_.actions(gear, wallet);
-    const size_t firstAction = 0;
-    TextColumn text{K, box.x + 16 * u, L.icon.y + L.icon.h + 14 * u, box.w - 32 * u, L.actions[firstAction].y - 30 * u};
-    const float headingY = text.y;
-    text.heading(owned ? levelText(level) : "WERTE");
-    if (!worn) K.text("BEIM ANLEGEN", text.x + text.w, headingY, K.label(11, hud::DIM).at(Align::Right));
-    drawStatRows(K, text, catalog.stats(item, level), gainOfWearing(gear, item), !worn);
-    text.gap(9);
-    if (item.slot == GearSlot::Weapon) {
-        text.heading("WAFFENMERKMAL: " + set.trait.name, hud::GOLD);
-        text.line(traitText(set, level), hud::TEXT, 14);
-    }
-    const UpgradePreview next = EquipmentUpgradeSystem::preview(gear.state(), item.index);
-    if (owned && next.possible) {
-        text.gap(2);
-        text.heading("AUFWERTUNG AUF STUFE " + std::to_string(next.nextLevel));
-        std::string gain = "Gegenstandsstufe " + std::to_string(next.itemLevel) + " auf " + std::to_string(next.nextItemLevel);
-        const GearStats more = EquipmentStatAggregator::difference(next.nextStats, next.stats);
-        for (int s = 0; s < GEAR_STATS; ++s)
-            if (noticeable(more[size_t(s)])) gain += ", " + gearStatText(GearStat(s), more[size_t(s)]);
-        gain += ", Merkmal und Setwirkung " + std::to_string(int(std::lround((next.nextStrength / next.strength - 1) * 100))) + " % staerker";
-        text.line(gain, hud::GOOD, 14);
-        if (next.embellishes) text.line("Neue Zierde am Aussehen", hud::GOLD, 14);
-    }
-    text.gap(2);
+    const std::vector<LegendaryAction> actions = legendaryMenu_.actions(gear);
+    TextColumn text{K, box.x + 16 * u, L.icon.y + L.icon.h + 14 * u, box.w - 32 * u, L.actions.front().y - 30 * u};
     text.heading("HERKUNFT");
     text.line(item.source, hud::DIM, 14);
     text.line(item.description, hud::DIM, 14);
     text.line(item.lore, hud::FAINT, 14);
 
     const std::string& notice = legendaryMenu_.notice();
-    if (!notice.empty()) K.text(notice, text.x, L.actions[firstAction].y - 16 * u, K.font.fit(notice, K.body(14, legendaryMenu_.confirming() ? hud::GOLD : hud::TEXT), text.w, 9 * u).at(Align::Left, VAlign::Middle));
+    if (!notice.empty()) K.text(notice, text.x, L.actions.front().y - 16 * u, K.font.fit(notice, K.body(14, legendaryMenu_.confirming() ? hud::GOLD : hud::TEXT), text.w, 9 * u).at(Align::Left, VAlign::Middle));
     for (size_t a = 0; a < std::min(actions.size(), L.actions.size()); ++a) {
         const HeroBox& b = L.actions[a];
         const LegendaryAction& action = actions[a];
@@ -305,7 +248,7 @@ void Game::drawLegendary(int w, int h) {
     const LegendaryLayout L = legendaryLayout(w, h, u);
     drawWindow(K, L.panel);
     const float left = L.collections[0].x;
-    K.text("LEGENDAERE AUSRUESTUNG", left, L.panel.y + 24 * u, K.label(12, hud::GOLD_DEEP));
+    K.text("LEGENDAERES AUSSEHEN", left, L.panel.y + 24 * u, K.label(12, hud::GOLD_DEEP));
     K.text("Beute der Weltbosse", left, L.panel.y + 41 * u, K.title(26));
     for (int c = 0; c < CLASS_COUNT; ++c) {
         const HeroBox& b = L.classes[size_t(c)];
@@ -313,8 +256,6 @@ void Game::drawLegendary(int w, int h) {
         K.b.shape(b.x, b.y, b.w, b.h, ShapeStyle{chosen ? CELL_CHOSEN : b.contains(evolutionMouseX_, evolutionMouseY_) ? CELL_HOVER : CELL, chosen ? hud::GOLD : hud::withAlpha(BRASS, 0.6f), 5 * u, 1.3f * u, 1, 0.75f});
         K.text(classDef(ClassId(c)).name, b.x + b.w / 2, b.y + b.h / 2, K.label(12, chosen ? hud::GOLD : own ? hud::TEXT : hud::DIM).at(Align::Center, VAlign::Middle));
     }
-    const std::string purse = std::to_string(sim_->progress().coins) + " Kronen";
-    K.text(purse, L.details.x + L.details.w, L.classes[0].y + L.classes[0].h + 8 * u, K.body(13, hud::DIM).at(Align::Right));
     drawLegendaryCollections(K, L);
     drawLegendaryPieces(K, L);
     drawLegendaryDetails(K, L);

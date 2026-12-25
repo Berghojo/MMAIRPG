@@ -12,35 +12,7 @@ constexpr float PIECE_HEIGHT = 62, PIECE_GAP = 6, COLLECTION_GAP = 8, ACTION_HEI
 
 int cycled(int value, int step, int count) { return (value + step + count) % count; }
 
-std::string priceText(int materials, int coins, int collection) {
-    std::string text = std::to_string(materials) + " " + legendaryCatalog().collections[size_t(collection)].materialName;
-    if (coins > 0) text += ", " + std::to_string(coins) + " Kronen";
-    return text;
-}
 }  // namespace
-
-int wornOf(const EquipmentManager& gear, int collection, ClassId cls) { return SetBonusController::of(gear.worn(cls)).pieces[size_t(collection)]; }
-
-std::vector<SetBonusLine> setBonusLines(const EquipmentManager& gear, int collection, ClassId cls) {
-    const LegendaryCatalog& catalog = legendaryCatalog();
-    const EquipmentSetDefinition& set = catalog.set(collection, cls);
-    const ActiveSets active = SetBonusController::of(gear.worn(cls));
-    const auto strengthOf = [&](GearMark mark) { return mark && mark.collection() == collection ? mark.level() : 0; };
-    int passive = 0;
-    for (const GearMark mark : active.passives) passive = std::max(passive, strengthOf(mark));
-    const auto& [forPassive, forBonus, forSpectacle] = catalog.balance.setPieces;
-    const int worn = active.pieces[size_t(collection)];
-    return {{forPassive, worn >= forPassive, catalog.collections[size_t(collection)].passive.name, passiveText(collection, passive)},
-            {forBonus, worn >= forBonus, set.bonus.name, bonusText(set, strengthOf(active.bonus))},
-            {forSpectacle, worn >= forSpectacle, "Volle Montur", set.visual}};
-}
-
-GearStats gainOfWearing(const EquipmentManager& gear, const ItemDefinition& item) {
-    auto worn = gear.worn(item.cls);
-    const GearStats before = EquipmentStatAggregator::of(worn);
-    worn[size_t(item.slot)] = {item.index, gear.level(item.index)};
-    return EquipmentStatAggregator::difference(EquipmentStatAggregator::of(worn), before);
-}
 
 void LegendaryMenu::open(ClassId hero, const EquipmentManager& gear) {
     open_ = true;
@@ -48,7 +20,7 @@ void LegendaryMenu::open(ClassId hero, const EquipmentManager& gear) {
     notice_.clear();
     int most = -1;
     for (int c = 0; c < BOSS_COLLECTIONS; ++c) {
-        const int interest = wornOf(gear, c, hero) * GEAR_SLOTS + gear.ownedOf(legendaryCatalog().set(c, hero).index);
+        const int interest = gear.shownOf(c, hero) * GEAR_SLOTS + gear.ownedOf(legendaryCatalog().set(c, hero).index);
         if (interest > most) most = interest, collection_ = c;
     }
     column_ = LegendaryColumn::Pieces;
@@ -78,33 +50,25 @@ void LegendaryMenu::selectClass(ClassId cls) {
     lookElsewhere();
 }
 
-std::vector<LegendaryAction> LegendaryMenu::actions(const EquipmentManager& gear, LegendaryWallet wallet) const {
+std::vector<LegendaryAction> LegendaryMenu::actions(const EquipmentManager& gear) const {
     using Kind = EquipmentRequest::Kind;
     const ItemDefinition& piece = item();
     std::vector<LegendaryAction> out;
-    const auto offer = [&](Kind kind, int target, std::string label, std::string detail, bool costs = false) {
-        LegendaryAction action{std::move(label), std::move(detail), {kind, cls_, slot_, target}, EquipmentAnswer::Granted, costs};
-        action.answer = gear.check(action.request, wallet.level, wallet.coins);
-        if (!action.usable()) action.detail = action.detail.empty() ? equipmentAnswerText(action.answer) : action.detail + " - " + equipmentAnswerText(action.answer);
+    const auto offer = [&](Kind kind, std::string label, std::string detail, bool costs = false) {
+        LegendaryAction action{std::move(label), std::move(detail), {kind, cls_, slot_, piece.index}, EquipmentAnswer::Granted, costs};
+        action.answer = gear.check(action.request);
+        if (!action.usable()) action.detail += std::string(" - ") + equipmentAnswerText(action.answer);
         out.push_back(std::move(action));
     };
-    if (!gear.owns(piece.index)) {
-        offer(Kind::Exchange, piece.index, "Eintauschen", priceText(legendaryCatalog().exchangePrice(piece), 0, collection_), true);
-    } else {
-        const UpgradePreview next = EquipmentUpgradeSystem::preview(gear.state(), piece.index);
-        if (gear.state().worn[size_t(cls_)][size_t(slot_)] == piece.index) offer(Kind::Unequip, piece.index, "Ablegen", "");
-        else offer(Kind::Equip, piece.index, "Anlegen", "");
-        if (next.possible) offer(Kind::Upgrade, piece.index, "Aufwerten auf Stufe " + std::to_string(next.nextLevel), priceText(next.cost.materials, next.cost.coins, collection_), true);
-    }
-    const int chosen = gear.state().shown[size_t(cls_)][size_t(slot_)], visible = CosmeticAppearanceManager::shown(gear.state(), cls_, slot_);
-    if (gear.state().looks.test(size_t(piece.appearance)) && visible != piece.appearance) offer(Kind::Appearance, piece.appearance, "Nur das Aussehen zeigen", "Werte und Set bleiben");
-    if (chosen != OWN_LOOK) offer(Kind::Appearance, OWN_LOOK, "Getragenes zeigen", "Aussehen wie angelegt");
-    else if (visible != WARDROBE_LOOK) offer(Kind::Appearance, WARDROBE_LOOK, "Garderobe zeigen", "Werte und Set bleiben");
+    const int shown = gear.shown(cls_, slot_);
+    if (!gear.owns(piece.index)) offer(Kind::Exchange, "Eintauschen", std::to_string(legendaryCatalog().exchangePrice(piece)) + " " + legendaryCatalog().collections[size_t(collection_)].materialName, true);
+    else if (shown != piece.index) offer(Kind::Show, "Anziehen", "Nur das Aussehen aendert sich");
+    if (shown != NO_ITEM) offer(Kind::TakeOff, "Eigene Kleidung zeigen", "");
     return out;
 }
 
-std::optional<EquipmentRequest> LegendaryMenu::choose(int index, const EquipmentManager& gear, LegendaryWallet wallet) {
-    const std::vector<LegendaryAction> offered = actions(gear, wallet);
+std::optional<EquipmentRequest> LegendaryMenu::choose(int index, const EquipmentManager& gear) {
+    const std::vector<LegendaryAction> offered = actions(gear);
     if (index < 0 || index >= int(offered.size())) return std::nullopt;
     const LegendaryAction& action = offered[size_t(index)];
     const bool confirmed = confirming_ && action_ == index;
@@ -123,9 +87,9 @@ std::optional<EquipmentRequest> LegendaryMenu::choose(int index, const Equipment
     return action.request;
 }
 
-std::optional<EquipmentRequest> LegendaryMenu::press(LegendaryKey key, const EquipmentManager& gear, LegendaryWallet wallet) {
+std::optional<EquipmentRequest> LegendaryMenu::press(LegendaryKey key, const EquipmentManager& gear) {
     if (key == LegendaryKey::Confirm) {
-        if (column_ == LegendaryColumn::Actions) return choose(action_, gear, wallet);
+        if (column_ == LegendaryColumn::Actions) return choose(action_, gear);
         column_ = LegendaryColumn(int(column_) + 1);
         return std::nullopt;
     }
@@ -144,7 +108,7 @@ std::optional<EquipmentRequest> LegendaryMenu::press(LegendaryKey key, const Equ
         case LegendaryColumn::Collections: selectCollection(cycled(collection_, step, BOSS_COLLECTIONS)); break;
         case LegendaryColumn::Pieces: selectSlot(GearSlot(cycled(int(slot_), step, GEAR_SLOTS))); break;
         case LegendaryColumn::Actions:
-            if (const int count = int(actions(gear, wallet).size()); count > 0) action_ = cycled(std::min(action_, count - 1), step, count);
+            if (const int count = int(actions(gear).size()); count > 0) action_ = cycled(std::min(action_, count - 1), step, count);
             confirming_ = false;
             break;
     }

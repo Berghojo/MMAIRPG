@@ -654,7 +654,7 @@ void Game::addAbilityEffects(float dt) {
         else appendMarkerEffect(sk, e.marker, e.anchor, e.age, out);
     }
     for (const Actor& a : shown.actors()) {
-        if (a.alive() && a.gear.any() && length(a.anim.pos - camera_.eye) < EFFECT_DISTANCE) appendGearGlow(a, float(window_.time()), effectAnchor(a), out);
+        if (a.alive() && a.fullLook >= 0 && length(a.anim.pos - camera_.eye) < EFFECT_DISTANCE) appendFullLook(a.fullLook, float(window_.time()), effectAnchor(a), out);
         const SkillDef* sk = runningAbility(a);
         if (!sk || length(a.anim.pos - camera_.eye) > EFFECT_DISTANCE) continue;
         appendBodyEffect(*sk, a.ability.time, effectAnchor(a), a.ability.direction, out);
@@ -672,7 +672,7 @@ void Game::addAbilityEffects(float dt) {
     }
     for (const Projectile& pr : shown.projectiles()) {
         const Actor* owner = shown.find(pr.owner);
-        if (!owner || owner->slot < 0 || pr.skill < 0 || pr.skill > GEAR_SLOT || length(pr.pos - camera_.eye) > EFFECT_DISTANCE) continue;
+        if (!owner || owner->slot < 0 || pr.skill < 0 || pr.skill >= SKILL_SLOTS || length(pr.pos - camera_.eye) > EFFECT_DISTANCE) continue;
         appendProjectileEffect(abilityDef(pr.ability, pr.build), pr.generation, pr.pos, std::atan2(pr.dir.x, pr.dir.y), out);
         if (opts_.abilityDebug) appendProjectileDebug(pr, out);
     }
@@ -1092,7 +1092,7 @@ void Game::updateAudio(float dt) {
             case CombatEvent::EchoBlast: {
                 Sfx sfx;
                 float gain = 0;
-                if (const SkillDef* sk = att ? abilityBehind(e, *att) : nullptr; sk && evolvedSound(*sk, e.step, sfx, gain)) play(sfx, e.where, gain, 1.2f, 40, 1);
+                if (att && e.skill >= 0 && e.skill < SKILL_SLOTS && evolvedSound(abilityDef(classDef(att->cls).skills[size_t(e.skill)].id, e.build), e.step, sfx, gain)) play(sfx, e.where, gain, 1.2f, 40, 1);
                 break;
             }
             case CombatEvent::AbilityBroken: play(Sfx::ShieldBash, e.where, 0.8f, 0.8f, 45, 4); break;
@@ -1899,9 +1899,9 @@ void Game::spawnEffects() {
             case CombatEvent::Evolved:
             case CombatEvent::EchoBlast: {
                 const Actor* a = shown.find(e.attacker);
-                const SkillDef* behind = a ? abilityBehind(e, *a) : nullptr;
-                if (!behind || e.step >= behind->triggerCount) break;
-                const SkillDef& sk = *behind;
+                if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
+                const SkillDef& sk = abilityDef(classDef(a->cls).skills[size_t(e.skill)].id, e.build);
+                if (e.step >= sk.triggerCount) break;
                 EffectAnchor anchor;
                 anchor.pos = e.where, anchor.yaw = a->anim.yaw;
                 liveEffects_.push_back({sk.id, sk.build, 0, e.step, 0, anchor, e.from});
