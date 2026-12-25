@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "game/content/maps.hpp"
+#include "game/content/minimap_map.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/ui/hero_menu.hpp"
 
@@ -30,6 +32,7 @@ struct SaveGame {
     Sex sex = Sex::Female;
     std::vector<SavedPiece> outfit;
     std::map<std::string, std::array<int, EVOLUTION_DIRECTIONS>> abilities;  // invested ranks per direction
+    std::map<std::string, std::vector<MapPin>> pins;  // the player's map markers by map key
 };
 
 std::string writeSave(const SaveGame& save);
@@ -37,6 +40,10 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
 
 void storeOutfit(const HeroLoadouts& loadouts, SaveGame& save);
 void restoreOutfit(const SaveGame& save, HeroLoadouts& loadouts);
+
+using DistrictPins = std::array<MapPins, size_t(MapId::Count)>;
+void storePins(const DistrictPins& pins, SaveGame& save);
+void restorePins(const SaveGame& save, DistrictPins& pins);
 
 std::filesystem::path defaultSavePath();
 

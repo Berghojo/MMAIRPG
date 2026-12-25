@@ -16,6 +16,7 @@ constexpr int SAVE_VERSION = 1;
 constexpr int MAX_COUNT = 1000000000;
 constexpr int MAX_KEY_LEVEL = 1000;
 constexpr float MAX_GEAR = 1000.0f;
+constexpr float FARTHEST_PIN = 100000.0f;
 
 const NameTable<ClassId> CLASS_NAMES = {{"bollwerk", ClassId::Bollwerk}, {"feldscher", ClassId::Feldscher},
                                         {"klinge", ClassId::Klinge},     {"schuetze", ClassId::Schuetze}};
@@ -92,6 +93,13 @@ std::string writeSave(const SaveGame& save) {
         for (size_t i = 0; i < piece.colours.size(); ++i) out << (i ? ", " : "") << piece.colours[i];
         out << "]}";
     });
+    std::vector<std::pair<std::string, MapPin>> pins;
+    for (const auto& [map, set] : save.pins)
+        for (const MapPin& pin : set) pins.push_back({map, pin});
+    writeList(out, "pins", pins, [&](const auto& pin) {
+        out << "{\"map\": " << quoted(pin.first) << ", \"x\": " << pin.second.at.x << ", \"z\": " << pin.second.at.y
+            << ", \"colour\": " << int(pin.second.colour) << "}";
+    });
     out << "\n}\n";
     return out.str();
 }
@@ -139,6 +147,15 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
         save.abilities[entry.text("id", true)] = ranks;
     }
     for (const JsonReader& piece : r.list("outfit")) save.outfit.push_back(readPiece(piece));
+    for (const JsonReader& entry : r.list("pins")) {
+        MapPin pin;
+        int colour = 0;
+        entry.number("x", pin.at.x, -FARTHEST_PIN, FARTHEST_PIN, true);
+        entry.number("z", pin.at.y, -FARTHEST_PIN, FARTHEST_PIN, true);
+        entry.whole("colour", colour, 0, 255);
+        pin.colour = uint8_t(colour);
+        save.pins[entry.text("map", true)].push_back(pin);
+    }
     if (problems.size() != before) return false;
     out = std::move(save);
     return true;
@@ -160,6 +177,19 @@ void restoreOutfit(const SaveGame& save, HeroLoadouts& loadouts) {
         if (!loadouts.put(piece.look, piece.slot, piece.item)) continue;
         for (size_t c = 0; c < piece.colours.size(); ++c) loadouts.putColour(piece.look, piece.slot, int(c), piece.colours[c]);
     }
+}
+
+void storePins(const DistrictPins& pins, SaveGame& save) {
+    for (size_t m = 0; m < pins.size(); ++m) {
+        const std::string key = mapInfo(MapId(m)).key;
+        if (pins[m].all().empty()) save.pins.erase(key);
+        else save.pins[key] = pins[m].all();
+    }
+}
+
+void restorePins(const SaveGame& save, DistrictPins& pins) {
+    for (size_t m = 0; m < pins.size(); ++m)
+        if (const auto saved = save.pins.find(mapInfo(MapId(m)).key); saved != save.pins.end()) pins[m].restore(saved->second);
 }
 
 std::filesystem::path defaultSavePath() {

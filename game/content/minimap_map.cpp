@@ -376,6 +376,12 @@ void MapPins::click(Vec2 at, float reach) {
     next_ = uint8_t((next_ + 1) % COLOURS);
 }
 
+void MapPins::restore(const std::vector<MapPin>& saved) {
+    pins_.assign(saved.begin(), saved.begin() + std::ptrdiff_t(std::min(saved.size(), MOST)));
+    for (MapPin& pin : pins_) pin.colour = uint8_t(pin.colour % COLOURS);
+    next_ = pins_.empty() ? uint8_t(0) : uint8_t((pins_.back().colour + 1) % COLOURS);
+}
+
 bool MapPins::remove(Vec2 at, float reach) {
     const int i = nearest(at, reach);
     if (i < 0) return false;

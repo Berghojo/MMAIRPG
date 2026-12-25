@@ -133,6 +133,31 @@ TEST("Spielstand: die geaenderte Ausruestung wird wieder angelegt") {
     CHECK_EQ(int(fresh.armour(3)[game::EQ_HEAD]), 1);
 }
 
+TEST("Spielstand: Kartenmarkierungen bleiben je Bezirk erhalten") {
+    game::DistrictPins set, loaded;
+    game::MapPins& city = set[size_t(game::MapId::Innenstadt)];
+    city.click({-512.25f, 80.5f}, 5);
+    city.click({40, 7}, 5);
+    set[size_t(game::MapId::Aussenbezirk)].click({3, 4}, 5);
+    SaveGame save, read;
+    save.pins["gibt_es_nicht_mehr"] = {{{1, 2}, 3}};
+    game::storePins(set, save);
+    std::vector<std::string> problems;
+    CHECK(game::readSave(game::writeSave(save), read, problems));
+    game::restorePins(read, loaded);
+    const auto& pins = loaded[size_t(game::MapId::Innenstadt)].all();
+    CHECK_EQ(pins.size(), size_t(2));
+    CHECK_NEAR(pins[0].at.x, -512.25, 1e-2);
+    CHECK_NEAR(pins[0].at.y, 80.5, 1e-2);
+    CHECK_EQ(int(pins[1].colour), int(city.all()[1].colour));
+    CHECK_EQ(loaded[size_t(game::MapId::Aussenbezirk)].all().size(), size_t(1));
+    CHECK_EQ(read.pins["gibt_es_nicht_mehr"].size(), size_t(1));
+
+    CHECK(city.remove({40, 7}, 5) && city.remove({-512, 80}, 5));
+    game::storePins(set, read);
+    CHECK(!read.pins.contains("innenstadt"));
+}
+
 TEST("Spielstand: die Startstufe hebt an, senkt nie und gibt Punkte frei") {
     const game::EnemyCatalog enemies;
     const auto sim = heroSim(enemies);

@@ -532,7 +532,7 @@ private:
     bool partyPanel_ = false;  // P: group panel
     bool districtMap_ = false;  // M: the whole district with its event zones
     bool mapTookMouse_ = false;  // the look-around mouse was free'd for the map and goes back afterwards
-    std::array<MapPins, size_t(MapId::Count)> mapPins_;
+    DistrictPins mapPins_;
     int showcase_ = -1;
     int frame_ = 0;
     // ---- NPC

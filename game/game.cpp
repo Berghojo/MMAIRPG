@@ -947,6 +947,7 @@ void Game::openSave() {
         return;
     }
     const SaveGame& saved = save_.data();
+    restorePins(saved, mapPins_);
     if (opened == SaveFile::Opened::Loaded) std::printf("Spielstand geladen: Stufe %d, %d Kronen (%s)\n", saved.level, saved.coins, path.c_str());
     else std::printf("Neuer Spielstand: %s\n", path.c_str());
     if (opened == SaveFile::Opened::Loaded && saved.cls && !opts_.playerChosen) {
@@ -968,6 +969,7 @@ void Game::storeSave() {
     save.cls = opts_.playerClass;
     save.sex = opts_.playerSex;
     storeOutfit(heroLoadouts_, save);
+    storePins(mapPins_, save);
     if (!save_.store()) std::fprintf(stderr, "Spielstand konnte nicht geschrieben werden: %s\n", save_.path().string().c_str());
 }
 

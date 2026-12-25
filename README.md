@@ -458,7 +458,7 @@ Definitionen: `assets/events/*.json`; Ausprobieren: `--map innenstadt --ereignis
 ## Spielstand
 
 Fortschritt wird automatisch gespeichert: Stufe, Erfahrung, Kronen, Gegenstaende, Auftraege, Beutebonus,
-Schluesselsteinstufe, Raenge der Faehigkeiten, Klasse und geaenderte Ausruestung. Die Datei liegt unter
+Schluesselsteinstufe, Raenge der Faehigkeiten, Klasse, geaenderte Ausruestung und Kartenmarkierungen. Die Datei liegt unter
 `~/.local/share/mmairpg/spielstand.json` (Windows: `%APPDATA%\mmairpg\`). `--spielstand <datei>` waehlt eine andere,
 `--ohne-speichern` laedt und schreibt nichts. Screenshot-, Studio- und Simulationslaeufe speichern nicht. Eine
 unlesbare Datei bleibt unangetastet, die Sitzung wird dann nicht gespeichert.

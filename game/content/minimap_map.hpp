@@ -117,6 +117,8 @@ public:
     void click(mm::Vec2 at, float reach);
     /** Takes the pin there away; false when there is none. */
     bool remove(mm::Vec2 at, float reach);
+    /** Takes over saved pins; the colours go on after the last one. */
+    void restore(const std::vector<MapPin>& saved);
     const std::vector<MapPin>& all() const { return pins_; }
 
 private:
