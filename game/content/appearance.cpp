@@ -1,8 +1,10 @@
 #include "game/content/appearance.hpp"
 #include "game/content/carved_head.hpp"
+#include "game/content/civil_defs.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <iterator>
 
 #include "engine/core/math.hpp"
@@ -629,6 +631,33 @@ bool wearStyle(Appearance& a, StyleCategory category, const char* const* names, 
     return false;
 }
 
+bool wearCatalogPart(Appearance& a, const std::string& id) {
+    const CivilCatalog& catalog = civilCatalog();
+    const auto wear = [](uint8_t& field, int index) {
+        if (index < 0) return false;
+        field = uint8_t(index + 1);
+        return true;
+    };
+    return wear(a.face, catalog.faceIndex(id)) || wear(a.hairStyle, catalog.hairIndex(id)) || wear(a.beardStyle, catalog.beardIndex(id)) ||
+           wear(a.mechanicalHead, catalog.headIndex(id));
+}
+
+bool wearColour(Appearance& a, const std::string& setting) {
+    const size_t equals = setting.find('=');
+    if (equals == std::string::npos) return false;
+    const std::string key = setting.substr(0, equals);
+    const int value = std::atoi(setting.c_str() + equals + 1);
+    if (key == "bartfarbe") return a.beardColour = uint8_t(value + 1), true;
+    if (key == "haarfarbe") return a.colours[C_HAIR] = uint8_t(value), true;
+    if (key == "haut") return a.colours[C_SKIN] = uint8_t(value), true;
+    return false;
+}
+
+bool wearPart(Appearance& a, const std::string& part) {
+    return wearStyle(a, StyleCategory::Hair, HAIR_N, int(Hair::Count), part) ||
+           wearStyle(a, StyleCategory::FacialHair, BEARD_N, int(FacialHair::Count), part) || wearCatalogPart(a, part) || wearColour(a, part);
+}
+
 }  // namespace
 
 Appearance dressedAs(const Appearance& wearer, const Appearance& outfit) {
@@ -646,10 +675,13 @@ bool parseLook(const std::string& text, Appearance& out) {
     for (const NamedLook& look : NAMED_LOOKS) {
         if (name != look.name) continue;
         out = nakedAppearance(look.species, look.feminine);
-        if (slash == std::string::npos) return true;
-        const std::string style = text.substr(slash + 1);
-        return wearStyle(out, StyleCategory::Hair, HAIR_N, int(Hair::Count), style) ||
-               wearStyle(out, StyleCategory::FacialHair, BEARD_N, int(FacialHair::Count), style);
+        for (size_t at = slash; at != std::string::npos;) {
+            const size_t next = text.find('/', at + 1);
+            if (!wearPart(out, text.substr(at + 1, next == std::string::npos ? next : next - at - 1))) return false;
+            at = next;
+        }
+        out.sanitize();
+        return true;
     }
     return Appearance::fromHex(text, out);
 }
@@ -723,6 +755,10 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     for (CharSlot slot : {CLOTH, CLOTH2, LEATHER, METAL, TRIM, GLOW})
         for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)
             if (pieceAlbedo(a, EquipSlot(e), slot, m[slot].piece[size_t(e)])) m[slot].pieceMask = uint8_t(m[slot].pieceMask | 1 << e);
+    if (a.beardColour) {
+        m[HAIR].piece[BEARD_PIECE_TAG - 1] = srgb(paletteColour(C_HAIR, sp, a.beardColourIndex()));
+        m[HAIR].pieceMask = uint8_t(m[HAIR].pieceMask | 1 << (BEARD_PIECE_TAG - 1));
+    }
     return m;
 }
 
