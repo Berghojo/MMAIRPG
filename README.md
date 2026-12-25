@@ -75,7 +75,7 @@ Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC u
 **Steuerung (Action-Kamera):** Klick ins Spiel fängt die Maus, die Maus dreht die Kamera (Esc gibt sie frei) ·
 Fadenkreuz in der Bildmitte · WASD laufen · Shift sprinten · **rechte Maustaste halten: Ziel aufschalten** (der Gegner
 am nächsten zum Fadenkreuz; loslassen = freie Kamera) · Pfeiltasten links/rechts drehen · Mausrad Zoom ·
-**LMB (oder J) Grundangriff** · **1–5 Klassenfähigkeiten** (gehen immer dorthin, wohin du zielst) · Leertaste springen ·
+**LMB (oder J) halten: Grundangriff** · **1–5 Klassenfähigkeiten** (gehen immer dorthin, wohin du zielst) · Leertaste springen ·
 V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken · kein Blocken (Verteidigung: Ausweichsprint, Sprung, Bewegung) ·
 P Gruppenfenster (F Bots auffüllen, X Bot entfernen) · E Lift/Lohnkiste · **M Bezirkskarte mit Ereignissen** (Linksklick Markierung setzen / Farbe wechseln, Rechtsklick entfernen) · N kleine Karte nordwaerts/mitdrehend · L Ton an/aus ·
 +/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F4 Bildstil (A-F) ·
@@ -293,27 +293,29 @@ Tanken und Heilen kommen aus **Klassenfähigkeiten** (kein Blocken: Verteidigung
 Jede Klasse hat **fünf Fähigkeiten** auf **1–5**, und jede bewegt die Figur wirklich: Position und Kollisionskörper
 legen den Weg zurück, nicht nur das Modell. Fähigkeiten kosten
 nichts und sind allein durch ihre **Abklingzeit** begrenzt: kurz bei den kleinen, lang bei den großen.
-Jede Fähigkeit läuft durch vier Phasen (Ausholen, Bewegung, Wirkung, Erholung); Ausweichen vor der Wirkung bricht ab und
-erstattet, nach dem Freigabezeitpunkt läuft die Figur sofort weiter oder kettet die nächste an. Die Leiste zeigt
+Jede Fähigkeit läuft durch vier Phasen (Ausholen, Bewegung, Wirkung, Erholung); Ausweichen bricht sie jederzeit ab
+(vor der Wirkung wird sie erstattet), nach dem Freigabezeitpunkt läuft die Figur sofort weiter oder kettet die nächste an. Die Leiste zeigt
 Symbol, Taste und die Restzeit als Blende; eine zu frühe Taste blinkt rot, eine bereite Fähigkeit blinkt
 hell. Symbole: `game/content/skill_icons.*` (Ansicht: `build-check/mm_icons --flat --out symbole.png`).
 
 **Ausweichen (V)** ist ein kurzer Sprint von ~4 m in 0,28 s in Laufrichtung, ohne Eingabe nach hinten. Die Figur
 dreht sich dabei nicht (seitlich und rueckwaerts ausweichen, nur im Sprint ohne Ziel nach vorn); der Stoss (0,2 s)
-ist unverwundbar, in der kurzen Erholung greift die Laufeingabe schon wieder und ein Angriff kann starten (ein
-waehrend des Stosses gedrueckter Angriff kommt am Ende). `CharacterState::dodgeDir` gibt der Animation die Richtung
+ist unverwundbar, in der kurzen Erholung greift die Laufeingabe schon wieder, ein gehaltener Angriff startet und der
+naechste Sprint ist moeglich. Ausweichen bricht Schlaege, Faehigkeiten (auch im Sprung), Trefferreaktionen und
+Rueckstoss ab; Tasten werden nicht vorgemerkt. `CharacterState::dodgeDir` gibt der Animation die Richtung
 im lokalen Rahmen.
 
 **Energie** (Leiste unter dem Leben, "ENERGIE n" = Ausweichsprints verfuegbar) braucht nur das Ausweichen: 30 je
 Sprint von 100, also drei am Stueck; 1 s nach dem letzten laedt sie mit 20/s nach (leer bis voll in 6 s). Angriffe,
 Combos, Sprung und Sprint kosten nichts und werden bei leerer Energie nie blockiert. Die Gruppe laeuft 5,3 m/s und
-sprintet 8,2 m/s, beschleunigt in ~0,2 s und bremst in ~0,17 s; Angriffe und Faehigkeiten ohne eigenen Sprung behalten
-im Laufen das volle Tempo (nur Ansturm/Hakensprung/Rueckstoss, Ausweichen, Treffer, Tod und Sprungbogen uebernehmen die
-Bewegung).
+sprintet 8,2 m/s, beschleunigt in ~0,2 s und bremst in ~0,17 s; Faehigkeiten ohne eigenen Sprung behalten im Laufen das
+volle Tempo (nur Ansturm/Hakensprung/Rueckstoss, Ausweichen, Treffer, Tod und Sprungbogen uebernehmen die Bewegung),
+Nahkampfschlaege bremsen beim Ausholen und Treffen.
 
 **Grundangriffe** (LMB, `classes.cpp` `makeAttacks`): jede Klasse hat ihre eigene Waffe statt der gemeinsamen
-3er-Schwertcombo. Ein Druck im Combo-Fenster (letzte 0,3–0,35 s eines Schritts) kettet den naechsten Schritt; alle
-Angriffe behalten im Laufen das volle Tempo. Gegner, Wachen und Figuren ohne Klasse behalten das Schwert (`AttackStyle::Sword`).
+3er-Schwertcombo. Gehaltener (oder in der zweiten Haelfte der Erholung gedrueckter) Angriff kettet den naechsten
+Schritt, ohne die Erholung abzuwarten; im Nahkampf bremst Ausholen und Treffen die Laufgeschwindigkeit auf 60 %. Gegner,
+Wachen und Figuren ohne Klasse behalten das Schwert (`AttackStyle::Sword`).
 
 | Klasse | Waffe | Schritte (Ausholen/Treffer/Erholung in s) | Schaden | Besonderes | Zyklus-DPS* |
 |---|---|---|---|---|---|
@@ -322,8 +324,8 @@ Angriffe behalten im Laufen das volle Tempo. Gegner, Wachen und Figuren ohne Kla
 | Klinge | zwei Hackmesser | links/rechts/links je 0,10/0,08/0,14 · Kreuzhieb 0,16/0,12/0,28 | 8 · 8 · 8 · 20 | schnellste Kette, Finale breiter (2,2 m) | ~33 |
 | Schuetze | Dampfbuechse | Schuss 0,08/0,04/0,30 (alle 0,42 s) | 11 | Kugel 24 m zum Fadenkreuz (Zielhilfe), auch im Laufen; nach 6 Schuessen 0,9 s Dampf ablassen | ~21 |
 
-\* mit Klassenfaktoren, Treffer jedes Schritts angenommen. Kein Halten-Schild beim Bollwerk (die Eingabe kennt nur
-"gedrueckt"). Fuer die Animation: `CharacterState::attackStyle`/`attackStep` (Klinge Schritt 3 = Attack3, Schuetze
+\* mit Klassenfaktoren, Treffer jedes Schritts angenommen, ohne das fruehe Ketten (das bringt im Nahkampf rund 30 % mehr).
+Kein Halten-Schild beim Bollwerk. Fuer die Animation: `CharacterState::attackStyle`/`attackStep` (Klinge Schritt 3 = Attack3, Schuetze
 Schritt 1 = Ablassen in Attack2), Dauer `attackStepDuration(style, step)`.
 
 Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, Regeln: [docs/class_concepts.md](docs/class_concepts.md)):

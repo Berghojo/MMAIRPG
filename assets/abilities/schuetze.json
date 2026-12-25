@@ -333,7 +333,7 @@
       "hint": "Sprint 5 m in Laufrichtung, unberuehrbar",
       "motion": {"mode": "dash", "distance": 5, "start": 0.05, "end": 0.3, "accelerate": 0.1, "decelerate": 0.3, "throughBodies": true},
       "phases": {"impact": 0.3, "recovery": 0.38, "length": 0.5},
-      "cancel": {"dodge": false, "chainFrom": 0.3, "moveFrom": 0.3},
+      "cancel": {"chainFrom": 0.3, "moveFrom": 0.3},
       "targeting": "free_aim",
       "markers": [
         {"time": 0.05, "cue": "step", "vfx": "steam_blast", "shake": 0.15},

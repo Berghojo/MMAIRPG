@@ -17,7 +17,6 @@ using mm::JsonVal;
 namespace {
 constexpr const char* CLASS_FILES[] = {"bollwerk", "feldscher", "klinge", "schuetze"};
 constexpr const char* DIRECTION_WORDS = "drei";
-constexpr float NEVER = 1e9f;
 constexpr float LARGEST = 1000;
 
 const NameTable<AbilityId> KNOWN_ABILITIES{
@@ -165,9 +164,6 @@ void readBase(const JsonReader& in, SkillDef& s) {
     phases.number("impact", s.impact, 0.01f, 3, true);
     phases.number("recovery", s.recovery, 0.01f, 3, true);
     phases.number("length", s.length, 0.05f, 3, true);
-    bool dodge = true;
-    cancel.flag("dodge", dodge);
-    s.cancel.dodgeFrom = dodge ? 0 : NEVER;
     cancel.number("chainFrom", s.cancel.chainFrom, 0.01f, 3, true);
     cancel.number("moveFrom", s.cancel.moveFrom, 0.01f, 3, true);
     cancel.flag("interruptible", s.cancel.interruptible);

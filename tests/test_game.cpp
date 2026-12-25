@@ -3011,7 +3011,7 @@ size_t combatFixture(SimFixture& f) {
 }
 }  // namespace
 
-TEST("Kampf: Angriff im Laufen, volles Tempo ueber den ganzen Schlag") {
+TEST("Kampf: Angriff im Laufen bremst beim Schlag, ohne stehenzubleiben") {
     for (int sprint = 0; sprint < 2; ++sprint) {
         SimFixture f;
         f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
@@ -3032,8 +3032,11 @@ TEST("Kampf: Angriff im Laufen, volles Tempo ueber den ganzen Schlag") {
         }
         const float covered = length(Vec2{p().anim.pos.x - start.x, p().anim.pos.z - start.z});
         const float swing = game::attackStepDuration(game::AttackStyle::DualCleaver, 0);  // the default class: Klinge
-        CHECK(covered > (sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN) * swing * 0.9f);
-        CHECK(minSpeed > (sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN) * 0.9f);  // no stop when the swing starts
+        const float topSpeed = sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN;
+        CHECK(covered > topSpeed * swing * 0.55f);
+        CHECK(covered < topSpeed * swing * 0.95f);
+        CHECK(minSpeed > topSpeed * 0.5f);
+        CHECK(minSpeed < topSpeed * 0.85f);
     }
 }
 
@@ -3056,30 +3059,54 @@ TEST("Kampf: Combo laeuft in der Bewegung weiter") {
     CHECK(third);
 }
 
-TEST("Kampf: Ausweichrolle und Sprung brechen die Erholung ab, Angriff aus der Rolle") {
-    for (int jump = 0; jump < 2; ++jump) {
+TEST("Kampf: Ausweichsprint bricht jede Phase eines Schlags ab, Sprung erst die Erholung") {
+    for (int windupFrames : {1, 10, 20}) {
+        for (int jump = 0; jump < 2; ++jump) {
+            SimFixture f;
+            f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);
+            const auto p = [&]() -> game::Actor& { return f.sim->player(); };
+            game::PlayerInput in;
+            in.attack = true;
+            f.sim->update(1.0f / 60, in);
+            in = {};
+            for (int i = 0; i < windupFrames; ++i) f.sim->update(1.0f / 60, in);
+            (jump ? in.jump : in.dodge) = true;
+            f.sim->update(1.0f / 60, in);
+            if (!jump) CHECK(p().anim.action == game::Action::Dodge);
+            else if (windupFrames < 20) CHECK(p().anim.action == game::Action::Attack1 && !p().anim.airborne);
+            else CHECK(p().anim.airborne && p().anim.action == game::Action::None);
+        }
+    }
+}
+
+TEST("Kampf: gehaltener Angriff kettet die Combo schon in der Erholung, ein Klick wird nicht gemerkt") {
+    for (int hold = 0; hold < 2; ++hold) {
         SimFixture f;
-        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);  // the slowest steps
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);
         const auto p = [&]() -> game::Actor& { return f.sim->player(); };
+        const game::AttackStep& first = game::basicAttack(game::AttackStyle::SabreShield).step[0];
         game::PlayerInput in;
         in.attack = true;
         f.sim->update(1.0f / 60, in);
-        in = {};
-        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // 0.18 s: still winding up (sabre cut: 0.22 s wind-up, 0.12 s strike)
-        (jump ? in.jump : in.dodge) = true;
-        f.sim->update(1.0f / 60, in);
-        CHECK(p().anim.action == game::Action::Attack1);
-        CHECK(!p().anim.airborne);
-        in = {};
-        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // 0.35 s: recovery
-        (jump ? in.jump : in.dodge) = true;
-        f.sim->update(1.0f / 60, in);
-        if (jump) CHECK(p().anim.airborne && p().anim.action == game::Action::None);
-        else CHECK(p().anim.action == game::Action::Dodge);
+        in.attack = hold == 1;
+        for (int i = 0; i < 6; ++i) f.sim->update(1.0f / 60, in);
+        float firstLength = 0;
+        for (int i = 0; i < 60 && p().anim.action == game::Action::Attack1; ++i) {
+            firstLength = p().anim.actionTime;
+            f.sim->update(1.0f / 60, in);
+        }
+        if (hold) {
+            CHECK(p().anim.action == game::Action::Attack2);
+            CHECK(firstLength < first.duration() - 0.05f);
+        } else {
+            CHECK(p().anim.action == game::Action::None);
+        }
     }
-    // an attack pressed during the dash burst swings as the dash ends
+}
+
+TEST("Kampf: Ausweichsprint vergisst die Taste nicht und merkt sich keinen Angriff") {
     SimFixture f;
-    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);  // the slowest steps
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);
     const auto p = [&]() -> game::Actor& { return f.sim->player(); };
     game::PlayerInput in;
     in.dodge = true;
@@ -3089,8 +3116,8 @@ TEST("Kampf: Ausweichrolle und Sprung brechen die Erholung ab, Angriff aus der R
     f.sim->update(1.0f / 60, in);
     CHECK(p().anim.action == game::Action::Dodge);
     in = {};
-    for (int i = 0; i < 16; ++i) f.sim->update(1.0f / 60, in);  // past the 0.28 s dash
-    CHECK(p().anim.action == game::Action::Attack1);
+    for (int i = 0; i < 30; ++i) f.sim->update(1.0f / 60, in);
+    CHECK(p().anim.action == game::Action::None);
 }
 
 TEST("Kampf: Zielhilfe dreht den Schlag zum Gegner nahe am Fadenkreuz, ignoriert Gegner daneben") {
@@ -3700,8 +3727,8 @@ TEST("Energie: Angriff, Combo, Sprung und Sprint gehen auch bei 0 Energie") {
     CHECK(p().anim.action == game::Action::Attack1);
     in.attack = false;
     for (int i = 0; i < 8; ++i) f.sim->update(1.0f / 60, in);
-    in.attack = true;  // combo window: the next swing chains
-    for (int i = 0; i < 60 && p().anim.action != game::Action::Attack2; ++i) f.sim->update(1.0f / 60, in), in.attack = false;
+    in.attack = true;
+    for (int i = 0; i < 60 && p().anim.action != game::Action::Attack2; ++i) f.sim->update(1.0f / 60, in);
     CHECK(p().anim.action == game::Action::Attack2);
     CHECK_NEAR(p().energy, 0, 1e-6);
     for (int i = 0; i < 90; ++i) f.sim->update(1.0f / 60, {});
@@ -3764,28 +3791,27 @@ TEST("Energie: Regeneration erst nach der Pause, dann ENERGY_REGEN je Sekunde") 
     CHECK(game::ENERGY_REGEN_DELAY + game::MAX_ENERGY / game::ENERGY_REGEN <= 7.0f);  // a meaningful, not glacial, refill
 }
 
-TEST("Bewegung: Angreifen im Lauf kostet keinen Schwung") {
-    // the same run twice, once swinging: identical speed every frame of the combo
-    auto run = [](bool swing, bool sprint) {
+TEST("Bewegung: Schlagen im Lauf bremst, danach ist das Tempo sofort wieder da") {
+    for (bool sprint : {false, true}) {
         SimFixture f;
         f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
         const auto p = [&]() -> game::Actor& { return f.sim->player(); };
+        const float topSpeed = sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN;
         game::PlayerInput in;
         in.move = {1, 0};
         in.sprint = sprint;
-        std::vector<float> speed;
-        for (int i = 0; i < 120; ++i) {
-            in.attack = swing && i >= 30 && i % 15 == 0;  // a chained combo
+        for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, in);
+        in.attack = true;
+        float slowest = topSpeed;
+        for (int i = 0; i < 45; ++i) {
             f.sim->update(1.0f / 60, in);
-            if (i >= 30) speed.push_back(p().speed);
+            slowest = std::min(slowest, p().speed);
         }
-        return speed;
-    };
-    for (bool sprint : {false, true}) {
-        const auto plain = run(false, sprint), swinging = run(true, sprint);
-        CHECK_EQ(plain.size(), swinging.size());
-        for (size_t i = 0; i < plain.size() && i < swinging.size(); ++i) CHECK_NEAR(plain[i], swinging[i], 1e-4);
-        CHECK(plain.back() > (sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN) * 0.9f);
+        CHECK(slowest < topSpeed * 0.85f);
+        CHECK(slowest > topSpeed * 0.45f);
+        in.attack = false;
+        for (int i = 0; i < 45; ++i) f.sim->update(1.0f / 60, in);
+        CHECK(p().speed > topSpeed * 0.9f);
     }
 }
 
@@ -4130,12 +4156,10 @@ TEST("Ausweichsprint: Unverwundbar waehrend des Stosses, Kosten unveraendert, An
     CHECK_EQ(game::DODGE_ENERGY, 30.0f);
     const float hp0 = p().hp;
     in = {};
-    in.attack = true;  // pressed during the burst: queued
-    swing(in);         // and the blow lands inside the burst: nothing
+    in.attack = true;
+    swing(in);
     CHECK_NEAR(p().hp, hp0, 1e-6);
     CHECK(p().anim.action == game::Action::Dodge);
-    for (int i = 0; i < 20 && p().anim.action != game::Action::Attack1; ++i) f.sim->update(1.0f / 60, {});
-    CHECK(p().anim.action == game::Action::Attack1);  // the queued attack swings out of the dash
     for (int i = 0; i < 90; ++i) f.sim->update(1.0f / 60, {});
     in = {};
     in.dodge = true;
@@ -4311,24 +4335,22 @@ TEST("Grundangriff: Funkenglut des Feldschers heilt den schwaechsten Verbuendete
     CHECK_EQ(heals, 0);
 }
 
-TEST("Grundangriff: keine Klasse verliert beim Angreifen im Lauf an Tempo") {
+TEST("Grundangriff: Nahkaempfer werden beim Schlagen im Lauf langsamer, der Schuetze nicht") {
     for (int c = 0; c < int(game::ClassId::Count); ++c) {
-        auto run = [c](bool swing) {
-            SimFixture f;
-            f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId(c));
-            const auto p = [&]() -> game::Actor& { return f.sim->player(); };
-            game::PlayerInput in;
-            in.move = {1, 0};
-            std::vector<float> speed;
-            for (int i = 0; i < 100; ++i) {
-                in.attack = swing && i >= 20 && i % 5 == 0;
-                f.sim->update(1.0f / 60, in);
-                if (i >= 20) speed.push_back(p().speed);
-            }
-            return speed;
-        };
-        const auto plain = run(false), swinging = run(true);
-        for (size_t i = 0; i < plain.size() && i < swinging.size(); ++i) CHECK_NEAR(plain[i], swinging[i], 1e-4);
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId(c));
+        const auto p = [&]() -> game::Actor& { return f.sim->player(); };
+        game::PlayerInput in;
+        in.move = {1, 0};
+        for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, in);
+        in.attack = true;
+        float slowest = game::PLAYER_RUN;
+        for (int i = 0; i < 40; ++i) {
+            f.sim->update(1.0f / 60, in);
+            slowest = std::min(slowest, p().speed);
+        }
+        if (game::ClassId(c) == game::ClassId::Schuetze) CHECK(slowest > game::PLAYER_RUN * 0.9f);
+        else CHECK(slowest < game::PLAYER_RUN * 0.85f);
     }
 }
 
@@ -6738,4 +6760,34 @@ TEST("Zivilkleidung: lange Maentel und Roecke lassen hinten den Schlitz fuer den
             const std::optional<game::GarmentAsset> garment = civilGarment(std::string(id) + gender);
             if (garment) CHECK_EQ(slitViolations(*garment), 0u);
         }
+}
+
+TEST("Kampf: Ausweichsprint bricht jede Faehigkeit ab, auch mitten im Sprung") {
+    int leaps = 0;
+    for (int c = 0; c < int(game::ClassId::Count); ++c) {
+        for (int slot = 0; slot < game::SKILL_SLOTS; ++slot) {
+            for (int wait : {2, 12, 20, 30, 40}) {
+                SimFixture f;
+                f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId(c));
+                const auto p = [&]() -> game::Actor& { return f.sim->player(); };
+                game::PlayerInput in;
+                in.aim = {0, 1};
+                in.skill = slot;
+                f.sim->update(1.0f / 60, in);
+                in.skill = -1;
+                for (int i = 0; i < wait; ++i) f.sim->update(1.0f / 60, in);
+                if (p().anim.action != game::Action::Skill) continue;
+                leaps += p().anim.airborne ? 1 : 0;
+                in.dodge = true;
+                f.sim->update(1.0f / 60, in);
+                CHECK(p().anim.action == game::Action::Dodge);
+                CHECK(!p().ability.active());
+                in.dodge = false;
+                for (int i = 0; i < 120; ++i) f.sim->update(1.0f / 60, in);
+                CHECK(!p().anim.airborne);
+                CHECK(p().anim.action == game::Action::None);
+            }
+        }
+    }
+    CHECK(leaps > 0);
 }

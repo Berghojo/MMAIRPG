@@ -19,7 +19,7 @@ Vec2 finiteDirection(Vec2 v) {
 }
 
 PlayerInput withoutPresses(PlayerInput in) {
-    in.attack = in.dodge = in.jump = in.toggleWeapon = in.interact = false;
+    in.dodge = in.jump = in.toggleWeapon = in.interact = false;
     in.skill = -1;
     return in;
 }

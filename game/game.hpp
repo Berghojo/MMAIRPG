@@ -616,7 +616,7 @@ private:
     std::vector<FloatText> texts_;
     mm::Rng fx_{4242};
     float camYaw_ = 0, camPitch_ = 0.25f, camDist_ = 4.6f, camDistSmooth_ = 4.6f;
-    bool captureClick_ = false;
+    bool attackSwallowed_ = false;
     int lockTarget_ = 0;
     mm::Vec3 camFocus_;
     mm::CameraCollisionState camColState_;

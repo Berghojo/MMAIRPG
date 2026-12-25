@@ -15,7 +15,7 @@ constexpr std::array<ControlBinding, CONTROL_COUNT> TABLE{{
     {C::Sprint,       G::Movement, {key::LEFT_SHIFT, key::RIGHT_SHIFT},        NO_MOUSE,        "SHIFT",            "Sprinten",                  "SHIFT SPRINT"},
     {C::Jump,         G::Movement, {key::SPACE},                               NO_MOUSE,        "LEERTASTE",        "Springen / Dampfschub (halten)", "LEERTASTE SPRINGEN / SCHUB"},
     {C::Dodge,        G::Movement, {key::V},                                   NO_MOUSE,        "V",                "Ausweichsprint (Energie)",  "V AUSWEICHEN"},
-    {C::Attack,       G::Combat,   {key::J},                                   key::MOUSE_LEFT, "LMB / J",          "Grundangriff (Combo)",      "LMB ANGRIFF"},
+    {C::Attack,       G::Combat,   {key::J},                                   key::MOUSE_LEFT, "LMB / J",          "Grundangriff (halten: Combo)", "LMB ANGRIFF"},
     {C::Skills,       G::Combat,   {key::NUM_1, key::NUM_2, key::NUM_3, key::NUM_4, key::NUM_5}, NO_MOUSE, "1 - 5", "Klassenfaehigkeiten (wohin du zielst)", "1-5 FAEHIGKEITEN"},
     {C::ToggleWeapon, G::Combat,   {key::Z, key::Y},                           NO_MOUSE,        "Z / Y",            "Waffe ziehen / wegstecken", "Z WAFFE"},
     {C::Interact,     G::Combat,   {key::E},                                   NO_MOUSE,        "E",                "Tuer / Lift / Lohnkiste",   nullptr},
