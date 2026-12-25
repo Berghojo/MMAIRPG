@@ -33,7 +33,8 @@ int BossLootTable::pick(const EquipmentState& owned, ClassId cls, mm::Rng& rng) 
     const bool forOwnClass = rng.chance(double(catalog.balance.ownClassShare));
     std::vector<int> own, missingOwn, missing;
     for (const int item : items()) {
-        const bool fits = catalog.items[size_t(item)].cls == cls, isMissing = !owned.looks.test(size_t(item));
+        const ItemDefinition& piece = catalog.items[size_t(item)];
+        const bool fits = piece.cls == wardrobeOf(cls) && ownsLooksFor(cls, piece.slot), isMissing = !owned.looks.test(size_t(item));
         if (fits) own.push_back(item);
         if (fits && isMissing) missingOwn.push_back(item);
         if (isMissing) missing.push_back(item);

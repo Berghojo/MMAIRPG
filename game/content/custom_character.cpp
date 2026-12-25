@@ -105,7 +105,7 @@ StowReach weaponStowOf(int itemId, Mat4& outHand, Mat4& outStow, int& outStowBon
                   Mat4::rotate(Quat::axisAngle({0, 1, 0}, 3.14159f));
         return StowReach::Back;
     }
-    if (itemId == IT_HAMMER || itemId == IT_LANTERN_STAFF) {
+    if (itemId == IT_HAMMER || itemId == IT_LANTERN_STAFF || itemId == IT_GREAT_KATANA) {
         outStowBone = r.chest;
         outStow = Mat4::translate({-0.12f, 0.06f, -0.18f}) * Mat4::rotate(Quat::axisAngle({0, 0, 1}, 0.55f));
         return StowReach::Back;
@@ -434,6 +434,8 @@ CustomCharacterModel buildCustomCharacter(Archetype arch) {
         case Archetype::Surgeon: cls = ClassId::Feldscher; sex = Sex::Male; break;
         case Archetype::Striker: cls = ClassId::Klinge; sex = Sex::Female; break;
         case Archetype::Reaver: cls = ClassId::Klinge; sex = Sex::Male; break;
+        case Archetype::Wanderer: cls = ClassId::Ronin; sex = Sex::Male; break;
+        case Archetype::Duellist: cls = ClassId::Ronin; sex = Sex::Female; break;
         case Archetype::Boss: cls = ClassId::Klinge; sex = Sex::Female; break;
         default: cls = ClassId::Klinge; sex = Sex::Male; break;
     }

@@ -1036,7 +1036,7 @@ TEST("Raid-Flucht: bei allen Stuecken unsicher liegt ein Ziel nie darauf, unguel
 }
 
 TEST("Formation: zehn Plaetze in zwei Reihen ohne Ueberlappung, zweite Gruppe hinter der ersten") {
-    const game::ClassId classes[] = {game::ClassId::Bollwerk, game::ClassId::Klinge, game::ClassId::Schuetze, game::ClassId::Feldscher};
+    const game::ClassId classes[] = {game::ClassId::Bollwerk, game::ClassId::Klinge, game::ClassId::Schuetze, game::ClassId::Feldscher, game::ClassId::Ronin};
     for (const game::ClassId a : classes)
         for (const game::ClassId b : classes)
             for (int i = 0; i < game::RAID_SIZE; ++i)
@@ -1223,7 +1223,7 @@ TEST("Loft: umschliesst die Quelle, Ringe konvex, Fall begrenzt") {
     for (float t = lf.t0 + dt; t < yc; t += dt) CHECK(lf.radius(t - dt, 0) >= lf.radius(t, 0) - st.drop * dt - 0.004f);
 }
 
-TEST("GLB-Helden (optional): acht Klassen-GLBs geladen, sauber geskinnt und im neuen LOD-Budget") {
+TEST("GLB-Helden (optional): zehn Klassen-GLBs geladen, sauber geskinnt und im neuen LOD-Budget") {
     const game::CharacterLodPolicy policy;
     CHECK_EQ(policy.triangles[0], uint32_t(56000));
     CHECK_EQ(policy.triangles[1], uint32_t(24000));
@@ -2568,12 +2568,13 @@ game::Actor* botOf(game::WorldSim& sim, game::ClassId c) {
 }
 }  // namespace
 
-TEST("Klassen: vier Klassen mit je fuenf Faehigkeiten, Rollen und gueltigen Werten") {
+TEST("Klassen: fuenf Klassen mit je fuenf Faehigkeiten, Rollen und gueltigen Werten") {
     using game::ClassId;
     CHECK(game::classDef(ClassId::Bollwerk).role == game::PartyRole::Tank);
     CHECK(game::classDef(ClassId::Feldscher).role == game::PartyRole::Healer);
     CHECK(game::classDef(ClassId::Klinge).role == game::PartyRole::Damage);
     CHECK(game::classDef(ClassId::Schuetze).role == game::PartyRole::Damage);
+    CHECK(game::classDef(ClassId::Ronin).role == game::PartyRole::Damage);
     for (int c = 0; c < int(ClassId::Count); ++c) {
         const game::ClassDef& d = game::classDef(ClassId(c));
         CHECK(d.maxHp > 0 && d.damage > 0 && d.threat >= 1);
@@ -4495,8 +4496,9 @@ TEST("Symbole: Atlas fuer alle Klassenfaehigkeiten, deterministisch, Rahmen deck
         seen.insert(h);
     }
     CHECK_EQ(int(seen.size()), game::SKILL_ICON_COUNT);  // no two skills share an icon
-    const std::array<float, 4> uv = a.uv(game::skillIconIndex(game::ClassId::Schuetze, game::SKILL_SLOTS - 1));
-    CHECK(uv[0] > float(game::SKILL_SLOTS - 1) / float(game::SKILL_SLOTS) && uv[2] < 1 && uv[1] > 0.75f && uv[3] < 1);
+    const float lastRow = float(int(game::ClassId::Count) - 1) / float(int(game::ClassId::Count));
+    const std::array<float, 4> uv = a.uv(game::skillIconIndex(game::ClassId::Ronin, game::SKILL_SLOTS - 1));
+    CHECK(uv[0] > float(game::SKILL_SLOTS - 1) / float(game::SKILL_SLOTS) && uv[2] < 1 && uv[1] > lastRow && uv[3] < 1);
 }
 
 namespace {

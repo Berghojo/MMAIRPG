@@ -74,7 +74,7 @@ void usage() {
         "  --name <name>             Spielername\n"
         "  --spielstand <datei>      Fortschritt dort laden und speichern (Standard: Benutzerdatenordner)\n"
         "  --ohne-speichern          Fortschritt weder laden noch speichern\n"
-        "  --class <klasse>          bollwerk|feldscher|klinge|schuetze (Standard klinge)\n"
+        "  --class <klasse>          bollwerk|feldscher|klinge|schuetze|ronin (Standard klinge)\n"
         "  --geschlecht <m|w>        Geschlecht der Klassenfigur (Standard: Schuetze, Bollwerk m; Feldscher, Klinge w)\n"
         "  --figuren-lod <a,b>       Figuren-LOD nach Bildhoehe: LOD0 ab a px, LOD1 ab b px, darunter Proxy (Standard 180,55)\n"
         "  --figuren-budget <a,b,c>  Dreiecke je Figur in LOD0, LOD1, Proxy inkl. Waffen (Standard 56000,24000,2700)\n"
@@ -125,13 +125,13 @@ void usage() {
         "  --entwicklung <a>/<b>/<c>[+123K]  Raenge je Richtung (0-3), Bruecken 1-3, K = Krone; fuer --faehigkeit, --bildfolge, --ui entwicklung\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 400, 0 = keine)\n"
-        "  --showcase <all|klassen|zivil|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
-        "                           10 Boss, 11/12 Unterstadt-Gegner, 13 Grundfigur; klassen = alle acht mit gezogener Waffe)\n"
+        "  --showcase <all|klassen|zivil|0..15>  Figurentypen ansehen (mit --camera; 0-9 die zehn Klassenfiguren, 10 Schrotthund,\n"
+        "                           12 Boss, 13/14 Unterstadt-Gegner, 15 Grundfigur; klassen = alle zehn mit gezogener Waffe)\n"
         "  --kunststil <A..F>        Bildstil (im Spiel F4 schaltet weiter): A Grounded, B Stylized PBR,\n"
         "                            C Konzept (Malfilter, Konturen, Messing-Grading), D Stylized Atmospheric,\n"
         "                            E Cyberpunk Overdrive, F Aetherhaven (Standard: goldenes Licht, violette Schatten)\n"
         "  --style <standard|konzept> wie --kunststil A bzw. C\n"
-        "  --look <hex|name>         Aussehen der Grundfigur (13): Hex-Code oder {mensch,elf,zwerg}-{w,m}, ratte, ratte-w, automat, automat-w\n"
+        "  --look <hex|name>         Aussehen der Grundfigur (15): Hex-Code oder {mensch,elf,zwerg}-{w,m}, ratte, ratte-w, automat, automat-w\n"
         "                            (nackt); dahinter beliebig /FRISUR, /BART, /<Gesicht|Frisur|Bart|Kopf aus assets/appearance>,\n"
         "                            /bartfarbe=<n>, /haarfarbe=<n>, /haut=<n>\n"
         "  --zivil <ab>[,<zahl>]     Zivilisten des Startbezirks bei --showcase zivil ab dieser Saat (oder 'benannt')\n"
@@ -208,7 +208,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--class") {
             const std::string v = val();
             if (!game::parseClass(v, a.game.playerClass)) {
-                std::fprintf(stderr, "Unbekannte Klasse '%s' (bollwerk|feldscher|klinge|schuetze)\n", v.c_str());
+                std::fprintf(stderr, "Unbekannte Klasse '%s' (bollwerk|feldscher|klinge|schuetze|ronin)\n", v.c_str());
                 std::exit(2);
             }
             a.game.playerChosen = true;

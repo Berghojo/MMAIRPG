@@ -358,7 +358,7 @@ int main(int argc, char** argv) {
     JobSystem jobs;
     const auto t0 = std::chrono::steady_clock::now();
     if (facial >= 0) look.styles[size_t(game::StyleCategory::FacialHair)] = uint8_t(facial);
-    std::printf("Look: %s\n", look.toHex().c_str());  // for mmairpg --showcase 9 --look <hex>
+    std::printf("Look: %s\n", look.toHex().c_str());
     game::BuildOptions options{game::CharacterModel::LODS, &jobs};
     options.authoredOutfits = authored;
     const game::CharacterModel m = game::buildCharacter(look, options);

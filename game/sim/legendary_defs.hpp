@@ -12,11 +12,15 @@
 namespace game {
 
 constexpr int BOSS_COLLECTIONS = 7;
-constexpr int CLASS_COUNT = int(ClassId::Count);
+/** Classes with legendary sets of their own, in the order of ClassId. The Ronin shares the Schuetze's wardrobe. */
+constexpr int CLASS_COUNT = 4;
+constexpr ClassId wardrobeOf(ClassId cls) { return cls == ClassId::Ronin ? ClassId::Schuetze : cls; }
 constexpr int LEGENDARY_SETS = BOSS_COLLECTIONS * CLASS_COUNT;
 
 /** Where a legendary piece is worn. The backpack slot stays free; gloves belong to the top. */
 enum class GearSlot : uint8_t { Head, Shoulders, Top, Legs, Feet, Weapon, Count };
+/** A shared wardrobe holds armour only: every class keeps its own weapon. */
+constexpr bool ownsLooksFor(ClassId cls, GearSlot slot) { return wardrobeOf(cls) == cls || slot != GearSlot::Weapon; }
 constexpr int GEAR_SLOTS = int(GearSlot::Count);
 constexpr int SET_PIECES = GEAR_SLOTS - 1;
 constexpr int LEGENDARY_ITEMS = LEGENDARY_SETS * GEAR_SLOTS;
@@ -77,7 +81,7 @@ struct LegendaryCatalog {
 
     const ItemDefinition* item(int index) const { return index >= 0 && index < int(items.size()) ? &items[size_t(index)] : nullptr; }
     const ItemDefinition* item(const std::string& id) const;
-    const EquipmentSetDefinition& set(int collection, ClassId cls) const { return sets[size_t(collection * CLASS_COUNT + int(cls))]; }
+    const EquipmentSetDefinition& set(int collection, ClassId cls) const { return sets[size_t(collection * CLASS_COUNT + int(wardrobeOf(cls)))]; }
     const BossCollection* collectionOf(MapId map) const;
     int collectionIndex(const std::string& material) const;
     int exchangePrice(const ItemDefinition& item) const { return item.slot == GearSlot::Weapon ? balance.exchangeWeapon : balance.exchangeArmour; }

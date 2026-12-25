@@ -38,8 +38,8 @@ struct Party {
 enum class Sex : uint8_t { Male, Female };
 
 /** Party looks: 0..3 the classes' first variants (Schuetze, Bollwerk, Feldscherin, Klinge), 4..7 the other sex
- * (Schuetzin, Bollwerk-Kriegerin, Feldscher, Klinge-Kaempfer). Game::archetypeOf maps them to character models. */
-constexpr int CLASS_LOOKS = 8;
+ * (Schuetzin, Bollwerk-Kriegerin, Feldscher, Klinge-Kaempfer), 8 and 9 the Ronin, man and woman. Game::archetypeOf maps them to character models. */
+constexpr int CLASS_LOOKS = 10;
 
 /** A named companion that can fill a slot. `look` picks the character model (client side). */
 struct BotProfile {

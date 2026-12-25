@@ -399,7 +399,8 @@ constexpr float CAMERA_FOV = 1.0f, SHOULDER_OFFSET = 0.55f;
 constexpr float LOCK_RANGE = 40.0f, LOCK_RELEASE_MARGIN = 8.0f, LOCK_MAX_ANGLE = 0.6f, LOCK_TURN_RATE = 10.0f;
 constexpr float CROSSHAIR_REACH = 90.0f, CROSSHAIR_STEP = 0.4f, CROSSHAIR_FAR_AIM = 40.0f, CROSSHAIR_MIN_AIM = 1.5f;
 constexpr Archetype CLASS_LINEUP[] = {Archetype::Hero,    Archetype::Gunslinger, Archetype::Vanguard, Archetype::Shieldmaiden,
-                                      Archetype::Surgeon, Archetype::Mender,     Archetype::Reaver,   Archetype::Striker};
+                                      Archetype::Surgeon, Archetype::Mender,     Archetype::Reaver,   Archetype::Striker,
+                                      Archetype::Wanderer, Archetype::Duellist};
 constexpr float LINEUP_SPACING = 0.85f;
 constexpr float CLASS_LINEUP_SPACING = 1.3f;
 constexpr float FAST_TRAVEL_METRES = 3.0f;
@@ -499,6 +500,8 @@ Appearance Game::actorAppearance(const Actor& a, ClassId& outCls, Sex& outSex) c
         case Archetype::Mender: outCls = ClassId::Feldscher; outSex = Sex::Female; break;
         case Archetype::Reaver: outCls = ClassId::Klinge; outSex = Sex::Male; break;
         case Archetype::Striker: outCls = ClassId::Klinge; outSex = Sex::Female; break;
+        case Archetype::Wanderer: outCls = ClassId::Ronin; outSex = Sex::Male; break;
+        case Archetype::Duellist: outCls = ClassId::Ronin; outSex = Sex::Female; break;
         case Archetype::Boss: outCls = ClassId::Klinge; outSex = Sex::Female; break;
         default: outSex = lookSex(a.look); break;
     }
@@ -1290,6 +1293,23 @@ void Game::updateAmbience(float dt) {
 }
 // ---- /AUDIO
 
+namespace {
+constexpr float SMALLEST_SHOWN_HEAL = 0.5f;
+}
+
+void Game::glowBreathLamps(const Model& model, int breath) {
+    constexpr float FIRST_LAMP = 0.166f, LAMP_STEP = 0.0624f, LAMP_HEIGHT = -0.07f, LAMP_SIZE = 0.05f, SHOWN_SECONDS = 0.04f;
+    const Vec3 teal{0.16f, 0.95f, 0.88f};
+    for (size_t k = 0; k < std::min(partScratch_.size(), model.rigid.size()); ++k) {
+        const Part& part = model.rigid[k];
+        if (part.hand != 1 || part.motion != 0) continue;
+        for (int lamp = 0; lamp < breath; ++lamp)
+            for (const float side : {-0.012f, 0.012f})
+                sparks_.push_back({partScratch_[k].transformPoint({side, LAMP_HEIGHT, FIRST_LAMP + LAMP_STEP * float(lamp)}), {}, SHOWN_SECONDS, 0.01f, LAMP_SIZE, teal, true, 0});
+        return;
+    }
+}
+
 void Game::addRigidPart(Model& model, const Appearance& look, const RigidPart& p, const std::array<MeshHandle, CharacterModel::LODS>& lods) {
     model.rigid.push_back({p.bone, lods, p.local, p.slot, p.stowBone, p.stowLocal, p.motion, p.hand, p.pivot, p.axis, p.amount});
     if (Vec3 own; partAlbedo(look, p.hand, CharSlot(p.slot), own)) model.rigid.back().ownColour = own;
@@ -1852,7 +1872,7 @@ void Game::spawnEffects() {
             case CombatEvent::Heal:
                 burst(e.where - Vec3{0, 0.6f, 0}, 12, {0.28f, 1.0f, 0.45f}, true, 1.5f, 0.048f, -1.8f, 2.0f, 0.35f, 0.75f);
                 flash(e.where - Vec3{0, 0.4f, 0}, 4.0f, {0.8f, 3.2f, 1.2f}, 0.12f);
-                texts_.push_back({e.where + Vec3{0, 0.3f, 0}, fmt("+%.0f", e.damage), packColor(120, 240, 130), 0, FloatText::Heal, float(fx_.range(-1, 1))});
+                if (e.damage >= SMALLEST_SHOWN_HEAL) texts_.push_back({e.where + Vec3{0, 0.3f, 0}, fmt("+%.0f", e.damage), packColor(120, 240, 130), 0, FloatText::Heal, float(fx_.range(-1, 1))});
                 break;
             case CombatEvent::Absorb:
                 ring(e.where, 10, {0.65f, 0.82f, 1.0f}, true, 2.4f, 0.045f, -0.5f, 0.28f);
@@ -1994,6 +2014,7 @@ void Game::spawnEffects() {
                     const Vec3 tangent{std::cos(arcYaw) * dirSign, 0.2f, -std::sin(arcYaw) * dirSign};
                     const Vec3 col = a.cls == ClassId::Klinge ? Vec3{1.0f, 0.38f, 0.18f}
                                      : a.cls == ClassId::Feldscher ? Vec3{1.0f, 0.9f, 0.45f}
+                                     : a.cls == ClassId::Ronin     ? Vec3{0.45f, 0.72f, 1.0f}
                                                                    : Vec3{1.0f, 0.8f, 0.42f};
                     sparks_.push_back({a.anim.pos + radial * 1.22f + Vec3{0, 1.15f * a.anim.scale, 0}, tangent * 2.4f, 0.12f, 0, 0.065f, col, true, 0.4f});
                     sparks_.push_back({a.anim.pos + radial * 0.82f + Vec3{0, 1.12f * a.anim.scale, 0}, tangent * 1.5f, 0.10f, 0, 0.048f, col * 0.85f, true, 0.4f});
@@ -2436,7 +2457,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         charStats_.triangles += d.mesh.indexCount / 3;
         dynamic_.push_back(d);
     }
-    // vents: wisps while the pressure builds, a gout of steam (and a hiss) when the blow lands
+    if (a.breath > 0 && a.alive() && a.anim.weapon == uint8_t(Weapon::GreatKatana)) glowBreathLamps(model, a.breath);
     if (!model.vents.empty() && camDist0 < 45 && a.alive()) {
         bool burst[3] = {false, false, false};
         for (int h = 0; h < 2; ++h) {

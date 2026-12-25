@@ -120,8 +120,8 @@ In der Instanz (potato): Eingangshalle 14,0 ms, Bosskampf 14,5 ms (mit geskinnte
 **Headless/Benchmark:** `--screenshot out.png --frames N --size 1600x900 --teleport x,z --time 17.5
 --camera yaw,pitch,abstand --profile --simulate combat|dungeon|boss --no-hud --gl-debug`
 `--ui menu|steuerung|klassen|gruppe|held|farben|aussehen[,rasse,kopf]|entwicklung` zeigt Pausenmenue, Steuerung, Klassenwechsel oder Gruppenfenster (Screenshots der Oberflaeche).
-`--showcase all|klassen|0..13` stellt alle Figurentypen (oder einen, als Portrait; mit `--camera 15,-2,0.5` das Gesicht) nebeneinander;
-`klassen` zeigt die acht Klassenfiguren mit gezogener Waffe (z. B. `--showcase klassen --bots 0 --teleport 282,200 --time 15 --camera 0,2,6.2`).
+`--showcase all|klassen|0..15` stellt alle Figurentypen (oder einen, als Portrait; mit `--camera 15,-2,0.5` das Gesicht) nebeneinander;
+`klassen` zeigt die zehn Klassenfiguren mit gezogener Waffe (z. B. `--showcase klassen --bots 0 --teleport 282,200 --time 15 --camera 0,2,6.2`).
 `--kunststil A|B|C|D|E|F` waehlt den Bildstil (`engine/render/art_style.*`, ein Datensatz fuer Tonemapping, Grading, Bloom,
 Nebel, Himmel, Oberflaechen und Filter; im Spiel schaltet F4 weiter): A Grounded, B Stylized PBR (Filmic,
 vereinfachte Materialien, Randlicht, Kantenabrieb), C Konzept (der Concept-Art-Look: Malfilter, Konturen, Messing-Grading,
@@ -177,7 +177,7 @@ Abendlicht, violette Schatten, leichter Malfilter und Konturen wie in den Konzep
   Kleidungsteilen zusammengesetzt und kleidet sich je nach Bezirk, Beruf, Nacht und Weltlage; Wachen bleiben
   gepanzert. Zum Ansehen: `--lage <normal|awakening|encounter|aftermath|reconstruction|restored>`,
   `--studio --showcase zivil --bezirk <karte> [--zivil <ab>,<zahl>|benannt]` und
-  `--showcase 13 --look elf-m/face_elf_m_b/hair_e_half_up/beard_c_braided` (auch `auto_*`, `haarfarbe=N`,
+  `--showcase 15 --look elf-m/face_elf_m_b/hair_e_half_up/beard_c_braided` (auch `auto_*`, `haarfarbe=N`,
   `bartfarbe=N`, `haut=N`).
 - **Prothesen** (Arme: Uhrwerk/Kolben/Dampfhammer, Beine: Federbein/Hydraulik, Augen: Monokel/Okulare,
   Kiefer: Atemmaske/Eisenkiefer, Druckwirbelsäule, Kesselherz) verändern Aussehen *und* Werte
@@ -277,7 +277,7 @@ Schattenpass -33 %. Vergleich LOD0 / LOD1 / Proxy aus der Naehe: `docs/screensho
 
 ![Acht Klassenfiguren](docs/screenshots/classes.jpg)
 
-**Acht Klassenfiguren** (Konzept: `docs/concept/classes_lineup_ingame.png`): jede Klasse gibt es als Mann und als Frau,
+**Zehn Klassenfiguren** (Konzept: `docs/concept/classes_lineup_ingame.png`): jede Klasse gibt es als Mann und als Frau,
 mit derselben Waffe und Klassenidentitaet, aber eigener Silhouette. Die Maenner sind breit und schwer gepanzert
 (langer Staubmantel, Vollplatte mit Kesselhelm, langer Feldschermantel mit Messing-Schulterplatten, Lederkuerass mit
 Schulterplatten), die Frauen tragen enger geschnittene, offenere Ruestung: kurzer offener Mantel bzw. Panzer- oder
@@ -286,7 +286,7 @@ Schulterplatte (`SV_ASYMMETRIC`). Bollwerk: Dampfhammer und Turmschild (der Schi
 wird einhaendig gefuehrt). Alle Dampfwaffen tragen blau leuchtende Energiekammern (Gewehr ueber dem Lauf, Hammer im
 Stiel, Stab unter der Laterne, Zellen in den Hackmessern, Kern im Zahnrad des Schildes) und bewegliche Teile:
 Rueckstossdaempfer am Gewehr, Druckzylinder am Hammer, kreisende Messingringe um die Laterne, das Schildzahnrad.
-Das Geschlecht waehlt `--geschlecht m|w` (Standard: Schuetze und Bollwerk m, Feldscher und Klinge w) oder im Spiel
+Das Geschlecht waehlt `--geschlecht m|w` (Standard: Schuetze, Bollwerk und Ronin m, Feldscher und Klinge w) oder im Spiel
 Esc > Klasse wechseln > "FIGUR: MAENNLICH/WEIBLICH"; die Bots der Gruppe sind gemischt.
 
 Tanken und Heilen kommen aus **Klassenfähigkeiten** (kein Blocken: Verteidigung ist Ausweichen, Sprung und Bewegung).
@@ -322,6 +322,7 @@ Wachen und Figuren ohne Klasse behalten das Schwert (`AttackStyle::Sword`).
 | Bollwerk | Saebel + Turmschild | Hieb 0,22/0,12/0,30 · Hieb 0,20/0,12/0,32 · Schildstoss 0,26/0,10/0,42 | 13 · 13 · 10 | Stoss: 1,6 m Rueckstoss, Taumeln, 2,5× Bedrohung (Hiebe 1,5×) | ~14 |
 | Feldscher | Laternenstab | Fegen 0,22/0,14/0,30 · Stoss 0,20/0,10/0,36 | 12 · 14 | Reichweite 2,9/3,2 m; **Funkenglut**: jeder Treffer heilt den schwaechsten Verbuendeten (14 m) um 4/6 | ~12 + ~7,6 Heilung/s |
 | Klinge | zwei Hackmesser | links/rechts/links je 0,10/0,08/0,14 · Kreuzhieb 0,16/0,12/0,28 | 8 · 8 · 8 · 20 | schnellste Kette, Finale breiter (2,2 m) | ~33 |
+| Ronin | Grosskatana | Bogen 0,22/0,12/0,24 · Bogen 0,22/0,12/0,26 · weiter Bogen 0,34/0,13/0,36 | 17 · 17 · 30 | beidhaendig, langsam, weit (3,0 bis 3,2 m) | ~35 |
 | Schuetze | Dampfbuechse | Schuss 0,08/0,04/0,30 (alle 0,42 s) | 11 | Kugel 24 m zum Fadenkreuz (Zielhilfe), auch im Laufen; nach 6 Schuessen 0,9 s Dampf ablassen | ~21 |
 
 \* mit Klassenfaktoren, Treffer jedes Schritts angenommen, ohne das fruehe Ketten (das bringt im Nahkampf rund 30 % mehr).
@@ -336,6 +337,7 @@ Schritt 1 = Ablassen in Attack2), Dauer `attackStepDuration(style, step)`.
 | Feldscher | 12 | 5 % | 150 % | 115 % |
 | Klinge | 15 | 20 % | 175 % | 100 % |
 | Schuetze | 10 | 15 % | 200 % | 100 % |
+| Ronin | 20 | 12 % | 185 % | 100 % |
 
 Ruestung mindert Treffer auf 100 / (100 + Ruestung). Heilkraft staerkt gewirkte Heilung und Schilde. Ausruestung bleibt reines Aussehen;
 die Knoten der Faehigkeitennetze heben diese Werte, Angriff, Tempo, Abklingen und Heilung/s dauerhaft ([docs/FAEHIGKEITEN.md](docs/FAEHIGKEITEN.md)).
@@ -364,6 +366,17 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 | Schuetze | 3 Sogschritt | Sprint 5 m in Laufrichtung, unberuehrbar | 7 s |
 | Schuetze | 4 Druckfeld | 2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s | 12 s |
 | Schuetze | 5 Ueberdrucksalve | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s |
+| Ronin | 1 Sichelschlag | 3 m Vorstoss: wuchtiger Bogen zu 26, +1 Atem | 8 s |
+| Ronin | 2 Dampfmond | 2 m Schritt: Halbmond zu 22 in 4 m, +1 Atem | 10 s |
+| Ronin | 3 Eisenruhe | 2 s Haltung, 20 Schild: Abwehr kontert mit 18, +1 Atem (+2 mit Abwehr) | 12 s |
+| Ronin | 4 Wolkenpfad | 5 m Schritt: 12 Schaden im Weg, +1 Atem | 8 s |
+| Ronin | 5 Himmelsiegel | 4 s: vier Impulse zu 12 in 5 m, verbraucht Atem | 24 s |
+
+**Atem des Ronin:** Jede vollendete Faehigkeit 1 bis 4 gibt einen Punkt, eine Abwehr in der Eisenruhe einen weiteren (hoechstens drei). Das Himmelsiegel
+verbraucht alle Punkte, jeder staerkt seine Impulse um 12 %. Drei Lampen an der Klinge und drei Felder in der Leiste zeigen den Vorrat.
+
+**Ruestung nach Gewicht:** leicht = Klinge und Feldscher, mittel = Schuetze und Ronin, schwer = Bollwerk. Klassen eines Gewichts koennen dieselben
+Teile tragen; Waffen bleiben bei ihrer Klasse.
 
 **Entwicklung:** Jede Faehigkeit hat ein Netz aus 109 Knoten (drei Richtungen, Bruecken, Krone) mit vielen Wegen zu jedem Knoten; je weiter
 ausgebaut, desto praechtiger ihre Animationen.
@@ -376,7 +389,7 @@ eines Sets zeigt, bekommt dessen Lichterspiel. **I** öffnet das Fenster zum Anz
 `--beute admiral`. Regeln, Namen und Aufbau in
 [docs/LEGENDAERE_AUSRUESTUNG.md](docs/LEGENDAERE_AUSRUESTUNG.md).
 
-Alle fünf Fähigkeiten einer Figur in vier Phasen: `--studio --bildfolge --showcase 0..7 --camera 0,10,20`. Wege, Trefferflächen,
+Alle fünf Fähigkeiten einer Figur in vier Phasen: `--studio --bildfolge --showcase 0..9 --camera 0,10,20`. Wege, Trefferflächen,
 Radien und Zeitmarken im laufenden Spiel: `--faehigkeiten-debug`. `game/sim/combat_net.*` enthält Server, vorhersagenden
 Client und eine simulierte Leitung (Latenz, Schwankung, Verlust); eine echte Netzwerkverbindung gibt es noch nicht.
 

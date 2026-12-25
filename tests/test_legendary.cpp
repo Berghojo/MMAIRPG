@@ -322,3 +322,12 @@ TEST("Legendaer: der Server entscheidet ueber das Aussehen, der Client folgt ihm
     CHECK(player.equipmentAnswers()[0] == EquipmentAnswer::Granted && player.equipmentAnswers()[1] == EquipmentAnswer::NotOwned);
     CHECK_EQ(client.sim->equipment().shown(ClassId::Klinge, GearSlot::Head), set.items[0]);
 }
+
+TEST("Legendaer: der Ronin zeigt die Ruestung des Schuetzen und behaelt seine Grosskatana") {
+    Proving p(ClassId::Ronin, false);
+    const game::EquipmentSetDefinition& set = catalog().set(0, ClassId::Schuetze);
+    p.showSet(set);
+    CHECK_EQ(p.hero().fullLook, set.collection);
+    const int rifle = set.items[size_t(GearSlot::Weapon)];
+    CHECK(p.sim->requestEquipment({EquipmentRequest::Kind::Show, ClassId::Ronin, GearSlot::Weapon, rifle}) != EquipmentAnswer::Granted);
+}

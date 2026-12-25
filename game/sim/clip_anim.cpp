@@ -151,6 +151,7 @@ SwingClip swingClipOf(const CharacterState& s) {
     switch (s.attackStyle) {
         case AttackStyle::Sword: return swordSwing(s);
         case AttackStyle::SabreShield: return {step == 0 ? "attack_a" : step == 1 ? "attack_b" : "shield_bash", false};
+        case AttackStyle::GreatKatana: return {step == 1 ? "attack_b" : "attack_a", false};
         case AttackStyle::DualCleaver: return {step >= 3 ? "attack_heavy" : "attack_a", step == 0 || step == 2};
         case AttackStyle::LanternStaff:
         case AttackStyle::Rifle: return {};

@@ -680,6 +680,7 @@ const char* weaponAssetName(Weapon w) {
         case Weapon::Hammer: return "steam_hammer";
         case Weapon::LanternStaff: return "lantern_staff";
         case Weapon::Rifle: return "rifle";
+        case Weapon::GreatKatana: return "great_katana";
         default: return nullptr;
     }
 }

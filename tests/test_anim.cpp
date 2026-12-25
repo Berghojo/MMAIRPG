@@ -84,7 +84,7 @@ TEST("Werkzeug: Griffposen an die Holster anpassen (nur mit MM_TUNE_GRAB)") {
             game::overrideGrabPose(uint8_t(w), {x[0], x[1], x[2], x[3], x[4]});
             return gripGap(m, game::Weapon(w)).pos + 0.02f * (std::abs(x[3]) + std::abs(x[4]));
         };
-        const float lo[5] = {-1.6f, -1.2f, 0.0f, -1.5f, -0.2f}, hi[5] = {3.2f, 2.4f, 2.6f, 1.7f, 0.7f};  // torso: at most ~70 deg twist, ~40 deg bend
+        const float lo[5] = {-1.6f, -1.2f, 0.0f, -1.5f, -0.2f}, hi[5] = {2.7f, 2.4f, 2.6f, 1.7f, 0.7f};  // torso: at most ~70 deg twist, ~40 deg bend
         float best[5] = {0, 0, 0, 0, 0}, bc = 1e9f;
         float x[5];
         for (x[0] = lo[0]; x[0] <= hi[0]; x[0] += 0.2f)
@@ -898,6 +898,7 @@ TEST("Klassen-Angriffe: ganze Combos stetig im Stand und im Lauf, Treffer im akt
                           {game::AttackStyle::LanternStaff, game::Weapon::LanternStaff, game::Offhand::None, "Feldscher"},
                           {game::AttackStyle::DualCleaver, game::Weapon::Cleaver, game::Offhand::Cleaver, "Klinge"},
                           {game::AttackStyle::Rifle, game::Weapon::Rifle, game::Offhand::None, "Schuetze"},
+                          {game::AttackStyle::GreatKatana, game::Weapon::GreatKatana, game::Offhand::None, "Ronin"},
                           {game::AttackStyle::Sword, game::Weapon::Cleaver, game::Offhand::Cleaver, "Schwert (Doppelklinge)"}};
     const game::Species species[] = {game::Species::Human, game::Species::Automaton, game::Species::Ratfolk};
     for (const Case& c : cases) {

@@ -68,7 +68,11 @@ const MotionDef* movingStage(const SkillDef& def, float time) {
     return nullptr;
 }
 
-float lastMovement(const SkillDef& def) { return motionStage(def, def.stageCount - 1).end; }
+float lastMovement(const SkillDef& def) {
+    float last = 0;
+    for (int k = -1; k < def.stageCount; ++k) last = std::max(last, motionStage(def, k).end);
+    return last;
+}
 
 float brushShare(const SkillDef& def) {
     constexpr float BESIDE_A_STRIKE = 0.5f;

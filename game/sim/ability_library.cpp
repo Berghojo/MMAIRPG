@@ -18,9 +18,10 @@ namespace game {
 using mm::JsonVal;
 
 namespace {
-constexpr const char* CLASS_FILES[] = {"bollwerk", "feldscher", "klinge", "schuetze"};
+constexpr const char* CLASS_FILES[] = {"bollwerk", "feldscher", "klinge", "schuetze", "ronin"};
 constexpr const char* DIRECTION_WORDS = "drei";
 constexpr float LARGEST = 1000;
+constexpr float LONGEST_ABILITY = 6;
 
 const NameTable<AbilityId> KNOWN_ABILITIES{
     {"piston_strike", AbilityId::PistonStrike},
@@ -43,6 +44,11 @@ const NameTable<AbilityId> KNOWN_ABILITIES{
     {"slipstream_step", AbilityId::SlipstreamStep},
     {"concussive_field", AbilityId::ConcussiveField},
     {"overclock_barrage", AbilityId::OverclockBarrage},
+    {"ronin_great_arc", AbilityId::GreatArc},
+    {"ronin_steam_moon", AbilityId::SteamMoon},
+    {"ronin_iron_stance", AbilityId::IronStance},
+    {"ronin_cloud_path", AbilityId::CloudPath},
+    {"ronin_sky_seal", AbilityId::SkySeal},
 };
 const NameTable<MotionMode> MOTION_MODES{{"lunge", MotionMode::Lunge}, {"strafe", MotionMode::Strafe}, {"backstep", MotionMode::Backstep}, {"dash", MotionMode::Dash},
                                          {"leap", MotionMode::Leap}, {"teleport", MotionMode::Teleport}, {"channel", MotionMode::Channel}, {"curve", MotionMode::Curve},
@@ -65,11 +71,11 @@ const NameTable<ZoneKind> ZONE_KINDS{{"none", ZoneKind::None}, {"drone", ZoneKin
 const NameTable<TriggerEvent> TRIGGER_EVENTS{
     {"start", TriggerEvent::Start}, {"effect", TriggerEvent::Effect}, {"stage_end", TriggerEvent::StageEnd}, {"finale", TriggerEvent::Finale}, {"travel", TriggerEvent::Travel},
     {"release", TriggerEvent::Release}, {"impact", TriggerEvent::Impact}, {"strike", TriggerEvent::Strike}, {"hit", TriggerEvent::Hit}, {"kill", TriggerEvent::Kill},
-    {"heal", TriggerEvent::Heal}, {"zone_tick", TriggerEvent::ZoneTick}, {"zone_end", TriggerEvent::ZoneEnd}, {"warded", TriggerEvent::Warded}};
+    {"heal", TriggerEvent::Heal}, {"zone_tick", TriggerEvent::ZoneTick}, {"zone_end", TriggerEvent::ZoneEnd}, {"warded", TriggerEvent::Warded}, {"pulse", TriggerEvent::Pulse}};
 const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"burst", TriggerEffect::Burst}, {"volley", TriggerEffect::Volley}, {"chain", TriggerEffect::Chain}, {"mend", TriggerEffect::Mend}, {"shield", TriggerEffect::Shield},
     {"guard", TriggerEffect::Guard}, {"pull", TriggerEffect::Pull}, {"zone", TriggerEffect::Zone}, {"echo", TriggerEffect::Echo}, {"refund", TriggerEffect::Refund},
-    {"haste", TriggerEffect::Haste}, {"empower", TriggerEffect::Empower}};
+    {"haste", TriggerEffect::Haste}, {"empower", TriggerEffect::Empower}, {"strike", TriggerEffect::Strike}, {"advance", TriggerEffect::Advance}, {"quicken", TriggerEffect::Quicken}};
 const NameTable<ModifierCategory> CATEGORIES{
     {"movement", ModifierCategory::Movement}, {"targeting", ModifierCategory::Targeting}, {"projectile", ModifierCategory::Projectile}, {"geometry", ModifierCategory::Geometry},
     {"damage", ModifierCategory::Damage}, {"status", ModifierCategory::Status}, {"deployable", ModifierCategory::Deployable}, {"secondary", ModifierCategory::Secondary},
@@ -81,7 +87,7 @@ const NameTable<AbilityFeature> FEATURES{{"projectile", AbilityFeature::Projecti
 const NameTable<ModifierOp> OPERATIONS{{"set", ModifierOp::Set}, {"add", ModifierOp::Add}, {"multiply", ModifierOp::Multiply}, {"enable", ModifierOp::Enable},
                                        {"stage", ModifierOp::Stage}, {"reshape", ModifierOp::Reshape}, {"trigger", ModifierOp::Trigger}};
 const NameTable<AbilityFlag> FLAGS{{"any_direction", AbilityFlag::AnyDirection}, {"through_bodies", AbilityFlag::ThroughBodies}, {"evasive", AbilityFlag::Evasive},
-                                   {"pierce", AbilityFlag::Pierce}, {"zone_follows", AbilityFlag::ZoneFollows}};
+                                   {"pierce", AbilityFlag::Pierce}, {"zone_follows", AbilityFlag::ZoneFollows}, {"mobile", AbilityFlag::Mobile}};
 
 template <typename Enum>
 const char* nameIn(const NameTable<Enum>& table, Enum value) {
@@ -108,9 +114,9 @@ MotionDef readMotion(const JsonReader& in) {
     refuseUnknownKeys(in, {"mode", "distance", "start", "end", "accelerate", "decelerate", "skew", "bend", "height", "throughBodies"});
     MotionDef m;
     in.choice("mode", m.mode, MOTION_MODES, true);
-    in.number("distance", m.distance, 0.5f, 12, true);
+    in.number("distance", m.distance, 0, 12, true);
     in.number("start", m.start, 0.01f, 2, true);
-    in.number("end", m.end, 0.02f, 3, true);
+    in.number("end", m.end, 0.02f, LONGEST_ABILITY, true);
     in.number("accelerate", m.accelerate, 0, 1);
     in.number("decelerate", m.decelerate, 0, 1);
     in.number("skew", m.skew, -3.2f, 3.2f);
@@ -122,7 +128,7 @@ MotionDef readMotion(const JsonReader& in) {
 }
 
 ZoneDef readZone(const JsonReader& in) {
-    refuseUnknownKeys(in, {"kind", "life", "radius", "tick", "heal", "damage", "slow", "guard", "ahead", "follows", "atStart", "pull", "stun", "knockback", "maxAlive"});
+    refuseUnknownKeys(in, {"kind", "life", "radius", "tick", "heal", "damage", "slow", "guard", "ahead", "follows", "atStart", "pull", "stun", "knockback", "shield", "maxAlive"});
     ZoneDef z;
     in.choice("kind", z.kind, ZONE_KINDS, true);
     in.number("life", z.life, 0.1f, 60, true);
@@ -136,6 +142,7 @@ ZoneDef readZone(const JsonReader& in) {
     in.number("pull", z.pull, 0, 6);
     in.number("stun", z.stun, 0, 5);
     in.number("knockback", z.knockback, 0, 8);
+    in.number("shield", z.shield, 0, LARGEST);
     in.whole("maxAlive", z.maxAlive, 1, 12);
     in.flag("follows", z.follows);
     in.flag("atStart", z.atStart);
@@ -148,7 +155,7 @@ void readMarkers(const JsonReader& in, SkillDef& s) {
         refuseUnknownKeys(m, {"time", "cue", "vfx", "scale", "shake"});
         if (s.markerCount >= int(MAX_ABILITY_MARKERS)) return m.complain("zu viele Marker");
         AbilityMarker marker;
-        m.number("time", marker.time, 0.001f, 3, true);
+        m.number("time", marker.time, 0.001f, LONGEST_ABILITY, true);
         m.choice("cue", marker.cue, CUES, true);
         m.choice("vfx", marker.vfx, EFFECTS);
         m.number("scale", marker.scale, 0, 10);
@@ -162,11 +169,11 @@ void readMarkers(const JsonReader& in, SkillDef& s) {
 void readBase(const JsonReader& in, SkillDef& s) {
     s.motion = readMotion(in.child("motion"));
     const JsonReader phases = in.child("phases"), cancel = in.child("cancel"), values = in.child("values"), sounds = in.child("sounds");
-    phases.number("impact", s.impact, 0.01f, 3, true);
-    phases.number("recovery", s.recovery, 0.01f, 3, true);
-    phases.number("length", s.length, 0.05f, 3, true);
-    cancel.number("chainFrom", s.cancel.chainFrom, 0.01f, 3, true);
-    cancel.number("moveFrom", s.cancel.moveFrom, 0.01f, 3, true);
+    phases.number("impact", s.impact, 0.01f, LONGEST_ABILITY, true);
+    phases.number("recovery", s.recovery, 0.01f, LONGEST_ABILITY, true);
+    phases.number("length", s.length, 0.05f, LONGEST_ABILITY, true);
+    cancel.number("chainFrom", s.cancel.chainFrom, 0.01f, LONGEST_ABILITY, true);
+    cancel.number("moveFrom", s.cancel.moveFrom, 0.01f, LONGEST_ABILITY, true);
     cancel.flag("interruptible", s.cancel.interruptible);
     in.choice("targeting", s.targeting, TARGETINGS);
     readMarkers(in, s);
@@ -180,6 +187,13 @@ void readBase(const JsonReader& in, SkillDef& s) {
     sounds.choice("cast", s.castSound, soundNames());
     sounds.choice("impact", s.impactSound, soundNames());
     if (!(s.impact < s.recovery && s.recovery < s.length && s.motion.end < s.length)) phases.complain("die Phasen liegen nicht in der Reihenfolge impact < recovery < length");
+}
+
+void readBreath(const JsonReader& in, BreathRule& b) {
+    refuseUnknownKeys(in, {"gain", "parry", "power"});
+    in.whole("gain", b.gain, 0, MAX_BREATH);
+    in.whole("parry", b.parry, 0, MAX_BREATH);
+    in.number("power", b.power, 0, 1);
 }
 
 AbilityTrigger readTrigger(const JsonReader& in) {
@@ -209,11 +223,21 @@ AbilityTrigger readTrigger(const JsonReader& in) {
     if ((t.effect == TriggerEffect::Burst || t.effect == TriggerEffect::Chain || t.effect == TriggerEffect::Pull) && t.radius <= 0) in.complain("braucht 'radius'");
     if (t.effect == TriggerEffect::Mend && t.heal <= 0) in.complain("braucht 'heal'");
     if ((t.effect == TriggerEffect::Shield || t.effect == TriggerEffect::Guard || t.effect == TriggerEffect::Pull || t.effect == TriggerEffect::Haste ||
-         t.effect == TriggerEffect::Empower) && t.amount <= 0)
+         t.effect == TriggerEffect::Empower || t.effect == TriggerEffect::Advance) && t.amount <= 0)
         in.complain("braucht 'amount'");
-    if (t.effect == TriggerEffect::Refund && t.seconds <= 0) in.complain("braucht 'seconds' (Abklingzeit)");
+    if ((t.effect == TriggerEffect::Refund || t.effect == TriggerEffect::Quicken) && t.seconds <= 0) in.complain("braucht 'seconds' (Abklingzeit)");
     if ((t.effect == TriggerEffect::Zone) != in.has("zone")) in.complain("'zone' gehoert genau zur Wirkung 'zone'");
     return t;
+}
+
+void readOwnTriggers(const JsonReader& in, SkillDef& s) {
+    for (const JsonReader& t : in.list("triggers")) {
+        if (s.triggerCount >= MAX_TRIGGERS) return t.complain("zu viele Ausloeser");
+        const AbilityTrigger own = readTrigger(t);
+        const bool fixedMoment = own.on == TriggerEvent::Start || own.on == TriggerEvent::Effect || own.on == TriggerEvent::StageEnd || own.on == TriggerEvent::Finale;
+        if (fixedMoment || own.effect == TriggerEffect::Zone) t.complain("die Grundform kennt nur Antworten auf Ereignisse, ohne Zone");
+        s.triggers[size_t(s.triggerCount++)] = own;
+    }
 }
 
 ModifierOperation readOperation(const JsonReader& in) {
@@ -241,7 +265,7 @@ ModifierOperation readOperation(const JsonReader& in) {
             in.number("bend", o.stage.bend, -6.3f, 6.3f, o.stage.mode == MotionMode::Curve);
             break;
         case ModifierOp::Stage:
-            refuseUnknownKeys(in, {"op", "mode", "aim", "distance", "seconds", "pause", "height", "bend", "through", "evasive", "recast", "recasts"});
+            refuseUnknownKeys(in, {"op", "mode", "aim", "distance", "seconds", "pause", "height", "bend", "through", "evasive", "recast", "recasts", "brush"});
             in.choice("mode", o.stage.mode, MOTION_MODES, true);
             in.choice("aim", o.stage.aim, STAGE_AIMS, true);
             in.number("distance", o.stage.distance, 0.5f, 12, true);
@@ -253,6 +277,7 @@ ModifierOperation readOperation(const JsonReader& in) {
             in.flag("through", o.stage.throughBodies);
             in.flag("evasive", o.stage.evasive);
             in.number("recast", o.recast, 0, 3);
+            in.number("brush", o.stage.brush, 0, 1);
             in.whole("recasts", o.recasts, 1, 6);
             break;
         case ModifierOp::Trigger:
@@ -469,7 +494,7 @@ void readWeb(const JsonReader& in, const BoostKinds& boosts, const EvolutionBala
 
 void refuseClashingReplacements(const JsonReader& in, const AbilityDefinition& a) {
     std::set<std::string> replaced;
-    size_t triggers = 0, stages = 0, zones = 0;
+    size_t triggers = size_t(a.base.triggerCount), stages = 0, zones = 0;
     for (int node = 0; node < EVOLUTION_NODES; ++node)
         for (const ModifierOperation& o : a.node(node).modifier.operations) {
             std::string property;
@@ -492,7 +517,7 @@ AbilityId abilityIdOf(const std::string& name, int& newcomers) {
 }
 
 std::unique_ptr<AbilityDefinition> readAbility(const JsonReader& in, int classIndex, int slot, const BoostKinds& boosts, const EvolutionBalance& balance, int& newcomers) {
-    refuseUnknownKeys(in, {"id", "name", "hint", "look", "motion", "phases", "cancel", "targeting", "markers", "values", "pierce", "zone", "sounds", "directions", "bridges", "crown", "facets", "web", "stats", "crownStats"});
+    refuseUnknownKeys(in, {"id", "name", "hint", "look", "motion", "phases", "cancel", "targeting", "markers", "values", "pierce", "zone", "triggers", "breath", "sounds", "directions", "bridges", "crown", "facets", "web", "stats", "crownStats"});
     auto a = std::make_unique<AbilityDefinition>();
     a->id = in.text("id", true);
     a->name = in.text("name", true);
@@ -500,6 +525,8 @@ std::unique_ptr<AbilityDefinition> readAbility(const JsonReader& in, int classIn
     a->classIndex = classIndex;
     a->slot = slot;
     readBase(in, a->base);
+    readOwnTriggers(in, a->base);
+    if (in.has("breath")) readBreath(in.child("breath"), a->base.breath);
     a->base.id = abilityIdOf(a->id, newcomers);
     a->base.look = a->base.id;
     in.choice("look", a->base.look, KNOWN_ABILITIES, a->base.id >= AbilityId::Count);
@@ -580,7 +607,7 @@ const std::vector<AbilityStat>& abilityStats() {
         STAT(cooldown), STAT(range), STAT(radius), STAT(halfAngle), STAT(pathWidth), STAT(allyRadius), STAT(projectileSpeed),
         STAT(evadeFrom), STAT(evadeTo), STAT(damage), STAT(heal), STAT(shield), STAT(dot), STAT(dotTime), STAT(regen), STAT(regenTime), STAT(guard), STAT(guardTime),
         STAT(allyGuard), STAT(threat), STAT(stun), STAT(slow), STAT(slowTime), STAT(knockback), STAT(taunt), STAT(leech), STAT(execute), STAT(threshold), STAT(revive),
-        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(ricochet), STAT(echoShare),
+        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(ricochet), STAT(echoShare), STAT(echoRadius),
         MOTION_STAT(distance), MOTION_STAT(turnRate), MOTION_STAT(skew), MOTION_STAT(bend), MOTION_STAT(height),
         ZONE_STAT(life), ZONE_STAT(radius), ZONE_STAT(tick), ZONE_STAT(heal), ZONE_STAT(damage), ZONE_STAT(slow), ZONE_STAT(guard)};
 #undef STAT

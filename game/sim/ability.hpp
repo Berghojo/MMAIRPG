@@ -32,6 +32,11 @@ enum class AbilityId : uint8_t {
     SlipstreamStep,
     ConcussiveField,
     OverclockBarrage,
+    GreatArc,
+    SteamMoon,
+    IronStance,
+    CloudPath,
+    SkySeal,
     Count
 };
 
@@ -130,6 +135,7 @@ struct MotionDef {
     bool anyDirection = false;                   // follows the movement input in every direction
     bool evasive = false;                        // untouchable while it lasts
     float turnRate = 0;                          // the player steers it: how fast the path follows the input
+    float brush = 1;
 };
 constexpr int MAX_EXTRA_STAGES = 3;
 
@@ -177,6 +183,7 @@ struct AbilityMarker {
     float shake = 0;  // camera trauma for the caster's own player
     int8_t stage = -1;    // Blink: the evolved stage it carries out, -1 = the base motion
     int8_t trigger = -1;  // Evolve: index into SkillDef::triggers
+    bool recast = false;
 };
 constexpr size_t MAX_ABILITY_MARKERS = 40;
 
@@ -204,6 +211,7 @@ struct ZoneDef {
     bool atStart = false;        // left behind where the ability began
     float ahead = 0;             // metres in front of the caster
     float pull = 0, stun = 0, knockback = 0;
+    float shield = 0;
     int maxAlive = 1;            // of one owner; the oldest gives way
 };
 constexpr int MAX_EXTRA_ZONES = 9;
@@ -224,9 +232,10 @@ enum class TriggerEvent : uint8_t {
     ZoneTick,
     ZoneEnd,
     Warded,    // an attack is evaded or met by the ability's guard
+    Pulse,
 };
 
-enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower };
+enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower, Strike, Advance, Quicken };
 
 /** One evolved behaviour: what happens (`effect`) when (`on`). `depth` is how many generations of evolved effects it still
  *  answers to: 0 = only the ability itself, so nothing can feed itself for ever. */
@@ -266,6 +275,13 @@ struct EvolutionLook {
     int gears = 0, arcs = 0, embers = 0, ghosts = 0;
 };
 
+/** Atem: what a completed use and a parry give, and how much stronger each spent point makes the ability's own blows. */
+struct BreathRule {
+    int gain = 0, parry = 0;
+    float power = 0;
+};
+constexpr int MAX_BREATH = 3;
+
 struct SkillDef {
     AbilityId id = AbilityId::None;
     AbilityId look = AbilityId::None;  // whose poses, palette and icon it wears
@@ -302,6 +318,8 @@ struct SkillDef {
     float leech = 0, execute = 0, threshold = 0;
     float revive = 0;
     ZoneDef zone;
+    BreathRule breath;
+    bool mobile = false;
 
     std::array<MotionDef, MAX_EXTRA_STAGES> stages{};
     int stageCount = 0;
@@ -315,6 +333,7 @@ struct SkillDef {
     float homing = 0;                    // radians per second towards the nearest enemy ahead
     float ricochet = 0;                  // rebounds through the owner's drones and relays
     float echoShare = 0.5f;              // strength of a projectile repeated or rebounded by a node
+    float echoRadius = 0;
     AnimationAccent accent;
     EvolutionLook evolution;
 

@@ -34,10 +34,12 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
     c[size_t(ClassId::Feldscher)] = describe("Feldscher", "Heiler", PartyRole::Healer, AttackStyle::LanternStaff, 150, 0.6f, 1.0f, 7.0f);
     c[size_t(ClassId::Klinge)] = describe("Klinge", "Nahkampf", PartyRole::Damage, AttackStyle::DualCleaver, 160, 1.15f, 1.0f, 1.6f);
     c[size_t(ClassId::Schuetze)] = describe("Schuetze", "Fernkampf", PartyRole::Damage, AttackStyle::Rifle, 135, 1.1f, 1.0f, 11.0f);
+    c[size_t(ClassId::Ronin)] = describe("Ronin", "Nahkampf", PartyRole::Damage, AttackStyle::GreatKatana, 175, 1.1f, 1.1f, 2.0f);
     setCombatStats(c[size_t(ClassId::Bollwerk)], 30, 0.05f, 1.5f, 1.0f);
     setCombatStats(c[size_t(ClassId::Feldscher)], 12, 0.05f, 1.5f, 1.15f);
     setCombatStats(c[size_t(ClassId::Klinge)], 15, 0.20f, 1.75f, 1.0f);
     setCombatStats(c[size_t(ClassId::Schuetze)], 10, 0.15f, 2.0f, 1.0f);
+    setCombatStats(c[size_t(ClassId::Ronin)], 20, 0.12f, 1.85f, 1.0f);
     for (const auto& ability : abilityLibrary().abilities) c[size_t(ability->classIndex)].skills.set(size_t(ability->slot), abilityDef(ability->base.id));
     return c;
 }
@@ -55,8 +57,8 @@ AttackStep step(float windup, float active, float recovery, float damage, float 
 
 // Basic attacks (left mouse). Damage is before the class multiplier (Bollwerk 0.8, Feldscher 0.6, Klinge 1.15,
 // Schuetze 1.1); see README "Grundangriffe" for the resulting cycle damage per second.
-std::array<BasicAttack, 5> makeAttacks() {
-    std::array<BasicAttack, 5> b{};
+std::array<BasicAttack, 6> makeAttacks() {
+    std::array<BasicAttack, 6> b{};
     {
         BasicAttack& a = b[size_t(AttackStyle::SabreShield)];
         a.style = AttackStyle::SabreShield;
@@ -93,6 +95,14 @@ std::array<BasicAttack, 5> makeAttacks() {
         a.step[0] = step(0.06f, 0.04f, 0.24f, 11, 24.0f, 0.0f);
         a.step[0].stagger = false;
         a.step[1] = step(0.0f, 0.0f, 0.68f, 0, 0, 0);
+    }
+    {
+        BasicAttack& a = b[size_t(AttackStyle::GreatKatana)];
+        a.style = AttackStyle::GreatKatana;
+        a.steps = 3;
+        a.step[0] = step(0.22f, 0.12f, 0.24f, 17, 3.0f, 1.2f);
+        a.step[1] = step(0.22f, 0.12f, 0.26f, 17, 3.0f, 1.2f);
+        a.step[2] = step(0.34f, 0.13f, 0.36f, 30, 3.2f, 0.8f);
     }
     {  // Sword: the classic combo (enemies, guards); mirrors actionDuration / inHitWindow in character.cpp
         BasicAttack& a = b[size_t(AttackStyle::Sword)];
@@ -135,6 +145,7 @@ bool parseClass(const std::string& s, ClassId& out) {
     else if (k == "feldscher" || k == "heiler") out = ClassId::Feldscher;
     else if (k == "klinge") out = ClassId::Klinge;
     else if (k == "schuetze" || k == "schutze" || k == "schuetzin") out = ClassId::Schuetze;
+    else if (k == "ronin" || k == "samurai") out = ClassId::Ronin;
     else return false;
     return true;
 }

@@ -1,0 +1,1383 @@
+{
+  "abilities": [
+    {
+      "id": "ronin_great_arc",
+      "name": "Sichelschlag",
+      "hint": "3 m Vorstoss: wuchtiger Bogen zu 26, +1 Atem",
+      "motion": {"mode": "lunge", "distance": 3, "start": 0.4, "end": 0.62, "accelerate": 0.1, "decelerate": 0.35},
+      "phases": {"impact": 0.62, "recovery": 0.78, "length": 1.12},
+      "cancel": {"chainFrom": 0.82, "moveFrom": 0.8},
+      "targeting": "soft_enemy",
+      "markers": [
+        {"time": 0.4, "cue": "step", "vfx": "dust"},
+        {"time": 0.62, "cue": "strike", "vfx": "slash_left", "shake": 0.4}
+      ],
+      "values": {"cooldown": 8, "range": 7, "radius": 3, "halfAngle": 1.2, "pathWidth": 1.2, "damage": 26},
+      "breath": {"gain": 1},
+      "sounds": {"cast": "skill_charge", "impact": "cleaver_finisher"},
+      "directions": [
+        {
+          "id": "flow",
+          "name": "Fluss",
+          "text": "Der Vorstoss findet seinen Weg.",
+          "colour": [0.149, 0.949, 0.8],
+          "ranks": [
+            {
+              "id": "ronin_great_arc.flow.1",
+              "name": "Freie Sichel",
+              "text": "Der Vorstoss folgt deiner Eingabe in jede Richtung.",
+              "category": "movement",
+              "phase": "cast",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "enable", "flag": "any_direction"}
+              ],
+              "animation": {"lean": 0.15},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_great_arc.flow.2",
+              "requires": "ronin_great_arc.flow.1",
+              "name": "Zweiter Takt",
+              "text": "Danach setzt du {stage.distance} m nach: ein kleinerer Bogen zu 12 Schaden.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "stage", "mode": "lunge", "aim": "forward", "distance": 2, "seconds": 0.24, "pause": 0.12, "recast": 0.46, "brush": 0.46}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_great_arc.flow.3",
+              "requires": "ronin_great_arc.flow.2",
+              "name": "Wolkenzug",
+              "text": "Der erste Vorstoss reicht 1,5 m weiter und gleitet durch Gegner hindurch.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "enable", "flag": "through_bodies"},
+                {"op": "add", "stat": "distance", "value": 1.5}
+              ],
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "ember",
+          "name": "Glut",
+          "text": "Die Klinge glueht nach.",
+          "colour": [1.0, 0.247, 0.176],
+          "ranks": [
+            {
+              "id": "ronin_great_arc.ember.1",
+              "name": "Nachglut",
+              "text": "Der erste Treffer glueht nach: {ground.life} s spaeter {ground.damage} Schaden.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "zone", "limit": 1, "zone": {"kind": "echo", "life": 0.45, "radius": 1, "damage": 9}}
+              ],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "ronin_great_arc.ember.2",
+              "requires": "ronin_great_arc.ember.1",
+              "name": "Sichelwellen",
+              "text": "Der Haupttreffer schickt {trigger.count} Aetherwellen zu {trigger.damage} voraus.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "strike", "effect": "volley", "limit": 1, "count": 3, "angle": 0.35, "damage": 5}
+              ],
+              "visual": {"arcs": 1},
+              "bound": true
+            },
+            {
+              "id": "ronin_great_arc.ember.3",
+              "requires": "ronin_great_arc.ember.2",
+              "name": "Riss im Dampf",
+              "text": "Das Echo der Nachglut reisst auf: 1,5 m weiter im Umkreis.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "add", "stat": "echoRadius", "value": 1.5}
+              ],
+              "visual": {"arcs": 1, "embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "oath",
+          "name": "Eid",
+          "text": "Ruhe vor und nach dem Hieb.",
+          "colour": [1.0, 0.678, 0.176],
+          "ranks": [
+            {
+              "id": "ronin_great_arc.oath.1",
+              "name": "Ruhiger Griff",
+              "text": "Der Hieb beginnt mit {trigger.amount} Schild.",
+              "category": "status",
+              "phase": "cast",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "start", "effect": "shield", "amount": 12, "seconds": 3}
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "ronin_great_arc.oath.2",
+              "requires": "ronin_great_arc.oath.1",
+              "name": "Praezisionsuhr",
+              "text": "Der erste Treffer gibt {trigger.seconds} s Abklingzeit zurueck.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "refund", "seconds": 1.2, "limit": 1}
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "ronin_great_arc.oath.3",
+              "requires": "ronin_great_arc.oath.2",
+              "name": "Fester Stand",
+              "text": "Am Ziel {trigger.seconds} s lang {trigger.amount%} % Schadensreduktion.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "guard", "amount": 0.2, "seconds": 2}
+              ],
+              "animation": {"crouch": 0.05},
+              "visual": {"gears": 1, "embers": 1}
+            }
+          ]
+        }
+      ],
+      "bridges": [
+        {
+          "id": "ronin_great_arc.bridge.1",
+          "name": "Gluehender Takt",
+          "text": "Jede Ankunft schlaegt mit {trigger.damage} Schaden in {trigger.radius} m aus.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [
+            {"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 6, "radius": 2.4}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "ronin_great_arc.bridge.2",
+          "name": "Siegelbruch",
+          "text": "Der erste Treffer legt {trigger.amount} Schild um dich.",
+          "category": "status",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+          "operations": [
+            {"op": "trigger", "on": "hit", "effect": "shield", "amount": 8, "limit": 1, "seconds": 5}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "ronin_great_arc.bridge.3",
+          "name": "Windschutz",
+          "text": "Nach der Ankunft {trigger.seconds} s lang {trigger.amount%} % schneller.",
+          "category": "secondary",
+          "phase": "aftermath",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [
+            {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.2, "seconds": 2}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "ronin_great_arc.crown",
+        "name": "Meistersichel",
+        "text": "Nach dem Bogen faechern {trigger.count} Aetherwellen zu {trigger.damage} auf.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [
+          {"op": "trigger", "on": "finale", "effect": "volley", "count": 6, "angle": 0.3, "damage": 5}
+        ],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Sichel-Schrittfeder", "text": "+0,04 m Weg.", "add": {"distance": 0.036}},
+        {"id": "cooldown", "name": "Sichel-Schwungrad", "text": "-0,08 s Abklingzeit.", "add": {"cooldown": -0.08}},
+        {"id": "pathWidth", "name": "Sichel-Breitseite", "text": "+0,02 m Breite im Weg.", "add": {"pathWidth": 0.02}},
+        {"id": "kniff0", "name": "Sichelkniff: Fluss", "text": "+0,04 m Breite im Weg, +0,04 m Weg.", "add": {"pathWidth": 0.04, "distance": 0.036}},
+        {"id": "meister0", "name": "Meisterschaft: Fluss", "text": "+0,07 m Weg, -0,16 s Abklingzeit.", "add": {"distance": 0.072, "cooldown": -0.16}},
+        {"id": "wagnis0", "name": "Blinder Vorstoss", "text": "+0,14 m Weg, -1 Schaden.", "add": {"distance": 0.144, "damage": -1}},
+        {"id": "grenze0", "name": "Grenzgang: Fluss und Glut", "text": "+0,07 m Weg, +0,8 Schaden.", "add": {"distance": 0.072, "damage": 0.8}},
+        {"id": "damage", "name": "Sichel-Schliff", "text": "+0,4 Schaden.", "add": {"damage": 0.4}},
+        {"id": "radius", "name": "Sichel-Ausladung", "text": "+0,04 m Wirkungsradius.", "add": {"radius": 0.04}},
+        {"id": "halfAngle", "name": "Sichel-Armschwung", "text": "+0,02 breiterer Bogen.", "add": {"halfAngle": 0.02}},
+        {"id": "kniff1", "name": "Sichelkniff: Glut", "text": "+0,04 breiterer Bogen, +0,4 Schaden.", "add": {"halfAngle": 0.04, "damage": 0.4}},
+        {"id": "meister1", "name": "Meisterschaft: Glut", "text": "+0,8 Schaden, +0,08 m Wirkungsradius.", "add": {"damage": 0.8, "radius": 0.08}},
+        {"id": "wagnis1", "name": "Rohe Glut", "text": "+1,6 Schaden, +0,16 s Abklingzeit.", "add": {"damage": 1.6, "cooldown": 0.16}},
+        {"id": "grenze1", "name": "Grenzgang: Glut und Eid", "text": "+0,8 Schaden, +1,6 % Lebensraub.", "add": {"damage": 0.8, "leech": 0.016}},
+        {"id": "leech", "name": "Sichel-Durstzahn", "text": "+0,8 % Lebensraub.", "add": {"leech": 0.008}},
+        {"id": "slow_slowTime", "name": "Sichel-Bleigewicht", "text": "+1,5 % Verlangsamung, +0,1 s laenger verlangsamt.", "add": {"slow": 0.015, "slowTime": 0.1}},
+        {"id": "knockback", "name": "Sichel-Prellkraft", "text": "+0,06 m Rueckstoss.", "add": {"knockback": 0.06}},
+        {"id": "kniff2", "name": "Sichelkniff: Eid", "text": "+0,12 m Rueckstoss, +0,8 % Lebensraub.", "add": {"knockback": 0.12, "leech": 0.008}},
+        {"id": "meister2", "name": "Meisterschaft: Eid", "text": "+1,6 % Lebensraub, +3 % Verlangsamung, +0,2 s laenger verlangsamt.", "add": {"leech": 0.016, "slow": 0.03, "slowTime": 0.2}},
+        {"id": "wagnis2", "name": "Schweres Geluebde", "text": "+3,2 % Lebensraub, -1 Schaden.", "add": {"leech": 0.032, "damage": -1}},
+        {"id": "grenze2", "name": "Grenzgang: Eid und Fluss", "text": "+1,6 % Lebensraub, +0,07 m Weg.", "add": {"leech": 0.016, "distance": 0.072}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown pathWidth * meister0",
+        "cooldown distance pathWidth cooldown distance pathWidth cooldown distance wagnis0",
+        "distance damage cooldown radius * pathWidth halfAngle distance grenze0",
+        "halfAngle radius damage halfAngle radius damage halfAngle radius kniff1",
+        "damage * damage radius * radius halfAngle * meister1",
+        "radius damage halfAngle radius damage halfAngle radius damage wagnis1",
+        "damage leech radius slow_slowTime * halfAngle knockback damage grenze1",
+        "knockback slow_slowTime leech knockback slow_slowTime leech knockback slow_slowTime kniff2",
+        "leech * leech slow_slowTime * slow_slowTime knockback * meister2",
+        "slow_slowTime leech knockback slow_slowTime leech knockback slow_slowTime leech wagnis2",
+        "leech distance slow_slowTime cooldown * knockback pathWidth leech grenze2",
+        "pathWidth cooldown distance pathWidth cooldown distance pathWidth cooldown kniff0"
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
+    },
+    {
+      "id": "ronin_steam_moon",
+      "name": "Dampfmond",
+      "hint": "2 m Schritt: Halbmond zu 22 in 4 m, +1 Atem",
+      "motion": {"mode": "lunge", "distance": 2, "start": 0.26, "end": 0.5, "accelerate": 0.15, "decelerate": 0.4},
+      "phases": {"impact": 0.56, "recovery": 0.74, "length": 1.08},
+      "cancel": {"chainFrom": 0.78, "moveFrom": 0.76},
+      "targeting": "soft_enemy",
+      "markers": [
+        {"time": 0.5, "cue": "step", "vfx": "dust"},
+        {"time": 0.56, "cue": "strike", "vfx": "slash_right", "shake": 0.35}
+      ],
+      "values": {"cooldown": 10, "range": 7, "radius": 4, "halfAngle": 1.571, "damage": 22},
+      "breath": {"gain": 1},
+      "sounds": {"cast": "skill_vent", "impact": "cleaver_finisher"},
+      "directions": [
+        {
+          "id": "flow",
+          "name": "Fluss",
+          "text": "Der Mond wandert.",
+          "colour": [0.149, 0.949, 0.8],
+          "ranks": [
+            {
+              "id": "ronin_steam_moon.flow.1",
+              "name": "Wandelnder Mond",
+              "text": "Der Schritt laesst sich lenken, waehrend er laeuft.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "add", "stat": "turnRate", "value": 7}
+              ],
+              "animation": {"lean": 0.12},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_steam_moon.flow.2",
+              "requires": "ronin_steam_moon.flow.1",
+              "name": "Gegenmond",
+              "text": "{trigger.delay} s spaeter folgt ein kleinerer Gegenbogen zu {trigger.damage} Schaden.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "effect", "effect": "burst", "delay": 0.45, "damage": 10, "radius": 3.2, "angle": 1.571, "vfx": "slash_left"}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_steam_moon.flow.3",
+              "requires": "ronin_steam_moon.flow.2",
+              "name": "Weites Firmament",
+              "text": "Der Schritt reicht 1 m weiter und der Bogen wird 1 m groesser.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "add", "stat": "distance", "value": 1},
+                {"op": "add", "stat": "radius", "value": 1}
+              ],
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "ember",
+          "name": "Glut",
+          "text": "Der Mond brennt.",
+          "colour": [1.0, 0.247, 0.176],
+          "ranks": [
+            {
+              "id": "ronin_steam_moon.ember.1",
+              "name": "Funkenkranz",
+              "text": "Der Bogen wirft {trigger.count} Wellen zu {trigger.damage} in alle Richtungen.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "pulse", "effect": "volley", "limit": 1, "count": 4, "damage": 4}
+              ],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "ronin_steam_moon.ember.2",
+              "requires": "ronin_steam_moon.ember.1",
+              "name": "Mondriss",
+              "text": "Der erste Treffer reisst einen Ring auf: {trigger.damage} Schaden, {trigger.radius} m.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "burst", "limit": 1, "damage": 7, "radius": 2}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_steam_moon.ember.3",
+              "requires": "ronin_steam_moon.ember.2",
+              "name": "Nachmond",
+              "text": "{trigger.delay} s spaeter rollt eine Welle zu {trigger.damage} Schaden durch den Bogen.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "effect", "effect": "burst", "delay": 0.6, "damage": 12, "radius": 4, "angle": 1.571, "vfx": "slash_right"}
+              ],
+              "visual": {"arcs": 1, "embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "oath",
+          "name": "Eid",
+          "text": "Der Mond wacht.",
+          "colour": [1.0, 0.678, 0.176],
+          "ranks": [
+            {
+              "id": "ronin_steam_moon.oath.1",
+              "name": "Messingkreis",
+              "text": "Jeder Getroffene gibt {trigger.amount} Schild, bis zu {trigger.limit} mal.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "shield", "amount": 4, "limit": 4, "seconds": 5}
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "ronin_steam_moon.oath.2",
+              "requires": "ronin_steam_moon.oath.1",
+              "name": "Fesselkreis",
+              "text": "Getroffene sind 2 s um 30 % verlangsamt.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 320,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "add", "stat": "slow", "value": 0.3},
+                {"op": "add", "stat": "slowTime", "value": 2}
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "ronin_steam_moon.oath.3",
+              "requires": "ronin_steam_moon.oath.2",
+              "name": "Wachmond",
+              "text": "Ein Feld von {ground.radius} m schuetzt Verbuendete {ground.life} s um {ground.guard%} %.",
+              "category": "deployable",
+              "phase": "aftermath",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "field", "life": 3, "radius": 3.5, "tick": 0.4, "guard": 0.15}}
+              ],
+              "visual": {"gears": 1, "embers": 1}
+            }
+          ]
+        }
+      ],
+      "bridges": [
+        {
+          "id": "ronin_steam_moon.bridge.1",
+          "name": "Flammenschweif",
+          "text": "Der Weg glueht {ground.life} s nach: {ground.damage} Schaden je Takt.",
+          "category": "geometry",
+          "phase": "travel",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [
+            {"op": "trigger", "on": "travel", "effect": "zone", "every": 1, "zone": {"kind": "trail", "life": 3, "radius": 1, "tick": 0.6, "damage": 4, "maxAlive": 4}}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "ronin_steam_moon.bridge.2",
+          "name": "Glutpanzer",
+          "text": "Der erste Treffer legt {trigger.amount} Schild um dich.",
+          "category": "status",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+          "operations": [
+            {"op": "trigger", "on": "hit", "effect": "shield", "amount": 10, "limit": 1, "seconds": 5}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "ronin_steam_moon.bridge.3",
+          "name": "Mondschirm",
+          "text": "Nach dem Bogen {trigger.seconds} s lang {trigger.amount%} % schneller.",
+          "category": "secondary",
+          "phase": "aftermath",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [
+            {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.2, "seconds": 2}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "ronin_steam_moon.crown",
+        "name": "Vollmond",
+        "text": "Der Mond schliesst sich: {trigger.damage} Schaden in {trigger.radius} m.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [
+          {"op": "trigger", "on": "finale", "effect": "burst", "damage": 18, "radius": 4.5, "vfx": "spin_ring"}
+        ],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Mond-Schrittfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
+        {"id": "cooldown", "name": "Mond-Schwungrad", "text": "-0,1 s Abklingzeit.", "add": {"cooldown": -0.1}},
+        {"id": "radius", "name": "Mond-Ausladung", "text": "+0,03 m Wirkungsradius.", "add": {"radius": 0.03}},
+        {"id": "kniff0", "name": "Mondkniff: Fluss", "text": "+0,06 m Wirkungsradius, +0,02 m Weg.", "add": {"radius": 0.06, "distance": 0.024}},
+        {"id": "meister0", "name": "Meisterschaft: Fluss", "text": "+0,05 m Weg, -0,2 s Abklingzeit.", "add": {"distance": 0.048, "cooldown": -0.2}},
+        {"id": "wagnis0", "name": "Neumond", "text": "+0,1 m Weg, -0,9 Schaden.", "add": {"distance": 0.096, "damage": -0.9}},
+        {"id": "grenze0", "name": "Grenzgang: Fluss und Glut", "text": "+0,05 m Weg, +0,68 Schaden.", "add": {"distance": 0.048, "damage": 0.68}},
+        {"id": "damage", "name": "Mond-Schliff", "text": "+0,34 Schaden.", "add": {"damage": 0.34}},
+        {"id": "halfAngle", "name": "Mond-Armschwung", "text": "+0,02 breiterer Bogen.", "add": {"halfAngle": 0.02}},
+        {"id": "dot_dotTime", "name": "Mond-Wundbrand", "text": "+0,12 Blutung je s, +0,12 s laengere Blutung.", "add": {"dot": 0.12, "dotTime": 0.12}},
+        {"id": "kniff1", "name": "Mondkniff: Glut", "text": "+0,24 Blutung je s, +0,24 s laengere Blutung, +0,34 Schaden.", "add": {"dot": 0.24, "dotTime": 0.24, "damage": 0.34}},
+        {"id": "meister1", "name": "Meisterschaft: Glut", "text": "+0,68 Schaden, +0,04 breiterer Bogen.", "add": {"damage": 0.68, "halfAngle": 0.04}},
+        {"id": "wagnis1", "name": "Blutmond", "text": "+1,36 Schaden, +0,2 s Abklingzeit.", "add": {"damage": 1.36, "cooldown": 0.2}},
+        {"id": "grenze1", "name": "Grenzgang: Glut und Eid", "text": "+0,68 Schaden, +0,12 s laenger verlangsamt, +2,4 % Verlangsamung.", "add": {"damage": 0.68, "slowTime": 0.12, "slow": 0.024}},
+        {"id": "slowTime_slow", "name": "Mond-Bleigewicht", "text": "+0,06 s laenger verlangsamt, +1,2 % Verlangsamung.", "add": {"slowTime": 0.06, "slow": 0.012}},
+        {"id": "leech", "name": "Mond-Durstzahn", "text": "+0,8 % Lebensraub.", "add": {"leech": 0.008}},
+        {"id": "knockback", "name": "Mond-Prellkraft", "text": "+0,06 m Rueckstoss.", "add": {"knockback": 0.06}},
+        {"id": "kniff2", "name": "Mondkniff: Eid", "text": "+0,12 m Rueckstoss, +0,06 s laenger verlangsamt, +1,2 % Verlangsamung.", "add": {"knockback": 0.12, "slowTime": 0.06, "slow": 0.012}},
+        {"id": "meister2", "name": "Meisterschaft: Eid", "text": "+0,12 s laenger verlangsamt, +2,4 % Verlangsamung, +1,6 % Lebensraub.", "add": {"slowTime": 0.12, "slow": 0.024, "leech": 0.016}},
+        {"id": "wagnis2", "name": "Finsternis", "text": "+0,24 s laenger verlangsamt, +4,8 % Verlangsamung, -0,9 Schaden.", "add": {"slowTime": 0.24, "slow": 0.048, "damage": -0.9}},
+        {"id": "grenze2", "name": "Grenzgang: Eid und Fluss", "text": "+0,12 s laenger verlangsamt, +2,4 % Verlangsamung, +0,05 m Weg.", "add": {"slowTime": 0.12, "slow": 0.024, "distance": 0.048}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown radius * meister0",
+        "cooldown distance radius cooldown distance radius cooldown distance wagnis0",
+        "distance damage cooldown halfAngle * radius dot_dotTime distance grenze0",
+        "dot_dotTime halfAngle damage dot_dotTime halfAngle damage dot_dotTime halfAngle kniff1",
+        "damage * damage halfAngle * halfAngle dot_dotTime * meister1",
+        "halfAngle damage dot_dotTime halfAngle damage dot_dotTime halfAngle damage wagnis1",
+        "damage slowTime_slow halfAngle leech * dot_dotTime knockback damage grenze1",
+        "knockback leech slowTime_slow knockback leech slowTime_slow knockback leech kniff2",
+        "slowTime_slow * slowTime_slow leech * leech knockback * meister2",
+        "leech slowTime_slow knockback leech slowTime_slow knockback leech slowTime_slow wagnis2",
+        "slowTime_slow distance leech cooldown * knockback radius slowTime_slow grenze2",
+        "radius cooldown distance radius cooldown distance radius cooldown kniff0"
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
+    },
+    {
+      "id": "ronin_iron_stance",
+      "name": "Eisenruhe",
+      "hint": "2 s Haltung, 20 Schild: Abwehr kontert mit 18",
+      "motion": {"mode": "lunge", "distance": 0, "start": 0.04, "end": 0.34, "accelerate": 0.2, "decelerate": 0.4},
+      "phases": {"impact": 0.1, "recovery": 2, "length": 2.3},
+      "cancel": {"chainFrom": 2.02, "moveFrom": 2.01},
+      "targeting": "soft_enemy",
+      "markers": [
+        {"time": 0.02, "cue": "guard", "vfx": "dome_burst"},
+        {"time": 0.06, "cue": "infuse", "vfx": "none"},
+        {"time": 1.95, "cue": "step", "vfx": "dust"}
+      ],
+      "values": {"cooldown": 12, "range": 7, "radius": 3, "halfAngle": 1.2, "damage": 18, "shield": 20, "guard": 0.1, "guardTime": 2},
+      "triggers": [{"on": "warded", "effect": "strike", "limit": 1, "vfx": "counter_arc"}],
+      "breath": {"gain": 1, "parry": 1},
+      "sounds": {"cast": "skill_guard", "impact": "cleaver_finisher"},
+      "directions": [
+        {
+          "id": "flow",
+          "name": "Fluss",
+          "text": "Stille ist kein Stillstand.",
+          "colour": [0.149, 0.949, 0.8],
+          "ranks": [
+            {
+              "id": "ronin_iron_stance.flow.1",
+              "name": "Schritt in Stille",
+              "text": "Zu Beginn ein Schritt von 2 m in jede Richtung.",
+              "category": "movement",
+              "phase": "cast",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "enable", "flag": "any_direction"},
+                {"op": "add", "stat": "distance", "value": 2}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_iron_stance.flow.2",
+              "requires": "ronin_iron_stance.flow.1",
+              "name": "Antwortschritt",
+              "text": "Nach der ersten Abwehr trittst du {trigger.amount} m auf den Angreifer zu.",
+              "category": "movement",
+              "phase": "effect",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [
+                {"op": "trigger", "on": "warded", "effect": "advance", "amount": 2, "limit": 1}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_iron_stance.flow.3",
+              "requires": "ronin_iron_stance.flow.2",
+              "name": "Unerschuetterlich",
+              "text": "Du kannst dich in der Haltung bewegen, ohne sie zu verlieren.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "enable", "flag": "mobile"}
+              ],
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "ember",
+          "name": "Glut",
+          "text": "Jede Abwehr traegt eine Antwort.",
+          "colour": [1.0, 0.247, 0.176],
+          "ranks": [
+            {
+              "id": "ronin_iron_stance.ember.1",
+              "name": "Gegenfunke",
+              "text": "Die erste Abwehr schlaegt zusaetzlich rundum aus: {trigger.damage} Schaden, {trigger.radius} m.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [
+                {"op": "trigger", "on": "warded", "effect": "burst", "limit": 1, "damage": 8, "radius": 2}
+              ],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "ronin_iron_stance.ember.2",
+              "requires": "ronin_iron_stance.ember.1",
+              "name": "Kesselfaecher",
+              "text": "Die erste Abwehr setzt {trigger.count} Wellen zu {trigger.damage} frei.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [
+                {"op": "trigger", "on": "warded", "effect": "volley", "limit": 1, "count": 3, "angle": 0.35, "damage": 7}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_iron_stance.ember.3",
+              "requires": "ronin_iron_stance.ember.2",
+              "name": "Spaete Antwort",
+              "text": "{ground.life} s nach der ersten Abwehr folgt eine zweite Welle: {ground.damage} Schaden.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [
+                {"op": "trigger", "on": "warded", "effect": "zone", "limit": 1, "zone": {"kind": "echo", "life": 0.5, "radius": 3, "damage": 12, "follows": true}}
+              ],
+              "visual": {"arcs": 1, "embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "oath",
+          "name": "Eid",
+          "text": "Der Eid haelt.",
+          "colour": [1.0, 0.678, 0.176],
+          "ranks": [
+            {
+              "id": "ronin_iron_stance.oath.1",
+              "name": "Fester Eid",
+              "text": "10 Schild mehr zu Beginn der Haltung.",
+              "category": "status",
+              "phase": "cast",
+              "priority": 310,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "add", "stat": "shield", "value": 10}
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "ronin_iron_stance.oath.2",
+              "requires": "ronin_iron_stance.oath.1",
+              "name": "Ruecken an Ruecken",
+              "text": "Verbuendete in {trigger.radius} m erhalten zu Beginn {trigger.amount} Schild.",
+              "category": "status",
+              "phase": "cast",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "start", "effect": "shield", "amount": 8, "radius": 4, "seconds": 5}
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "ronin_iron_stance.oath.3",
+              "requires": "ronin_iron_stance.oath.2",
+              "name": "Klarer Takt",
+              "text": "Die erste Abwehr gibt {trigger.seconds} s Abklingzeit zurueck.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [
+                {"op": "trigger", "on": "warded", "effect": "refund", "seconds": 2, "limit": 1}
+              ],
+              "visual": {"gears": 1, "embers": 1}
+            }
+          ]
+        }
+      ],
+      "bridges": [
+        {
+          "id": "ronin_iron_stance.bridge.1",
+          "name": "Kontertritt",
+          "text": "Nach der ersten Abwehr ein Ring zu {ground.damage} Schaden, dort wo du dann stehst.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+          "operations": [
+            {"op": "trigger", "on": "warded", "effect": "zone", "limit": 1, "zone": {"kind": "echo", "life": 0.3, "radius": 2, "damage": 8, "follows": true}}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "ronin_iron_stance.bridge.2",
+          "name": "Reaktiver Eid",
+          "text": "Die erste Abwehr legt einen zweiten Schild von {trigger.amount} um dich.",
+          "category": "status",
+          "phase": "effect",
+          "priority": 410,
+          "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+          "operations": [
+            {"op": "trigger", "on": "warded", "effect": "shield", "amount": 12, "limit": 1, "seconds": 5}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "ronin_iron_stance.bridge.3",
+          "name": "Fliessende Wacht",
+          "text": "Die Haltung endet mit {trigger.amount%} % mehr Tempo fuer {trigger.seconds} s.",
+          "category": "secondary",
+          "phase": "aftermath",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [
+            {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 2}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "ronin_iron_stance.crown",
+        "name": "Eid des Kessels",
+        "text": "Die erste Abwehr oeffnet {ground.life} s ein Wachfeld: {ground.guard%} % Schutz in {ground.radius} m.",
+        "category": "secondary",
+        "phase": "effect",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+        "operations": [
+          {"op": "trigger", "on": "warded", "effect": "zone", "limit": 1, "zone": {"kind": "field", "life": 4, "radius": 4, "tick": 0.4, "guard": 0.15}}
+        ],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "cooldown", "name": "Wacht-Schwungrad", "text": "-0,12 s Abklingzeit.", "add": {"cooldown": -0.12}},
+        {"id": "radius", "name": "Wacht-Ausladung", "text": "+0,03 m Wirkungsradius.", "add": {"radius": 0.03}},
+        {"id": "halfAngle", "name": "Wacht-Armschwung", "text": "+0,02 breiterer Bogen.", "add": {"halfAngle": 0.02}},
+        {"id": "kniff0", "name": "Wachtkniff: Fluss", "text": "+0,04 breiterer Bogen, -0,12 s Abklingzeit.", "add": {"halfAngle": 0.04, "cooldown": -0.12}},
+        {"id": "meister0", "name": "Meisterschaft: Fluss", "text": "-0,24 s Abklingzeit, +0,06 m Wirkungsradius.", "add": {"cooldown": -0.24, "radius": 0.06}},
+        {"id": "wagnis0", "name": "Loser Griff", "text": "-0,48 s Abklingzeit, -1 Schild.", "add": {"cooldown": -0.48, "shield": -1}},
+        {"id": "grenze0", "name": "Grenzgang: Fluss und Glut", "text": "-0,24 s Abklingzeit, +0,6 Schaden.", "add": {"cooldown": -0.24, "damage": 0.6}},
+        {"id": "damage", "name": "Wacht-Schliff", "text": "+0,3 Schaden.", "add": {"damage": 0.3}},
+        {"id": "knockback", "name": "Wacht-Prellkraft", "text": "+0,08 m Rueckstoss.", "add": {"knockback": 0.08}},
+        {"id": "dot_dotTime", "name": "Wacht-Wundbrand", "text": "+0,12 Blutung je s, +0,12 s laengere Blutung.", "add": {"dot": 0.12, "dotTime": 0.12}},
+        {"id": "kniff1", "name": "Wachtkniff: Glut", "text": "+0,24 Blutung je s, +0,24 s laengere Blutung, +0,3 Schaden.", "add": {"dot": 0.24, "dotTime": 0.24, "damage": 0.3}},
+        {"id": "meister1", "name": "Meisterschaft: Glut", "text": "+0,6 Schaden, +0,16 m Rueckstoss.", "add": {"damage": 0.6, "knockback": 0.16}},
+        {"id": "wagnis1", "name": "Offene Flanke", "text": "+1,2 Schaden, -1 Schild.", "add": {"damage": 1.2, "shield": -1}},
+        {"id": "grenze1", "name": "Grenzgang: Glut und Eid", "text": "+0,6 Schaden, +1 Schild.", "add": {"damage": 0.6, "shield": 1.0}},
+        {"id": "shield", "name": "Wacht-Nietenblech", "text": "+0,5 Schild.", "add": {"shield": 0.5}},
+        {"id": "guard", "name": "Wacht-Deckung", "text": "+0,4 % Schutz.", "add": {"guard": 0.004}},
+        {"id": "guardTime", "name": "Wacht-Ausdauer", "text": "+0,02 s laengerer Schutz.", "add": {"guardTime": 0.02}},
+        {"id": "kniff2", "name": "Wachtkniff: Eid", "text": "+0,04 s laengerer Schutz, +0,5 Schild.", "add": {"guardTime": 0.04, "shield": 0.5}},
+        {"id": "meister2", "name": "Meisterschaft: Eid", "text": "+1 Schild, +0,8 % Schutz.", "add": {"shield": 1.0, "guard": 0.008}},
+        {"id": "wagnis2", "name": "Steinerne Ruhe", "text": "+2 Schild, -0,8 Schaden.", "add": {"shield": 2.0, "damage": -0.8}},
+        {"id": "grenze2", "name": "Grenzgang: Eid und Fluss", "text": "+1 Schild, -0,24 s Abklingzeit.", "add": {"shield": 1.0, "cooldown": -0.24}}
+      ],
+      "web": [
+        "cooldown * cooldown radius * radius halfAngle * meister0",
+        "radius cooldown halfAngle radius cooldown halfAngle radius cooldown wagnis0",
+        "cooldown damage radius knockback * halfAngle dot_dotTime cooldown grenze0",
+        "dot_dotTime knockback damage dot_dotTime knockback damage dot_dotTime knockback kniff1",
+        "damage * damage knockback * knockback dot_dotTime * meister1",
+        "knockback damage dot_dotTime knockback damage dot_dotTime knockback damage wagnis1",
+        "damage shield knockback guard * dot_dotTime guardTime damage grenze1",
+        "guardTime guard shield guardTime guard shield guardTime guard kniff2",
+        "shield * shield guard * guard guardTime * meister2",
+        "guard shield guardTime guard shield guardTime guard shield wagnis2",
+        "shield cooldown guard radius * guardTime halfAngle shield grenze2",
+        "halfAngle radius cooldown halfAngle radius cooldown halfAngle radius kniff0"
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
+    },
+    {
+      "id": "ronin_cloud_path",
+      "name": "Wolkenpfad",
+      "hint": "5 m Schritt: 12 Schaden im Weg, +1 Atem",
+      "motion": {"mode": "dash", "distance": 5, "start": 0.12, "end": 0.48, "accelerate": 0.15, "decelerate": 0.35},
+      "phases": {"impact": 0.48, "recovery": 0.58, "length": 0.84},
+      "cancel": {"chainFrom": 0.6, "moveFrom": 0.56},
+      "targeting": "free_aim",
+      "markers": [
+        {"time": 0.12, "cue": "step", "vfx": "steam_blast", "shake": 0.1},
+        {"time": 0.48, "cue": "step", "vfx": "dust"}
+      ],
+      "values": {"cooldown": 8, "range": 7, "pathWidth": 1.2, "damage": 12},
+      "breath": {"gain": 1},
+      "sounds": {"cast": "skill_leap", "impact": "swing_sabre"},
+      "directions": [
+        {
+          "id": "flow",
+          "name": "Fluss",
+          "text": "Leicht wie Dampf.",
+          "colour": [0.149, 0.949, 0.8],
+          "ranks": [
+            {
+              "id": "ronin_cloud_path.flow.1",
+              "name": "Lenkbarer Pfad",
+              "text": "Der Schritt laesst sich lenken, waehrend er laeuft.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "add", "stat": "turnRate", "value": 7}
+              ],
+              "animation": {"lean": 0.15},
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_cloud_path.flow.2",
+              "requires": "ronin_cloud_path.flow.1",
+              "name": "Weiterer Horizont",
+              "text": "Ein zweiter Schritt von {stage.distance} m trifft im Weg mit 6 Schaden.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "stage", "mode": "dash", "aim": "wish", "distance": 3, "seconds": 0.26, "pause": 0.08, "brush": 0.5}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_cloud_path.flow.3",
+              "requires": "ronin_cloud_path.flow.2",
+              "name": "Leichter als Dampf",
+              "text": "Der erste Schritt reicht 2,5 m weiter und gleitet unberuehrbar durch Gegner.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "enable", "flag": "through_bodies"},
+                {"op": "enable", "flag": "evasive"},
+                {"op": "add", "stat": "distance", "value": 2.5}
+              ],
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "ember",
+          "name": "Glut",
+          "text": "Der Weg brennt nach.",
+          "colour": [1.0, 0.247, 0.176],
+          "ranks": [
+            {
+              "id": "ronin_cloud_path.ember.1",
+              "name": "Glutpfad",
+              "text": "Der Pfad glueht {ground.life} s nach: {ground.damage} Schaden je Takt.",
+              "category": "geometry",
+              "phase": "travel",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "travel", "effect": "zone", "every": 1.2, "zone": {"kind": "trail", "life": 3, "radius": 1, "tick": 0.6, "damage": 4, "maxAlive": 8}}
+              ],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "ronin_cloud_path.ember.2",
+              "requires": "ronin_cloud_path.ember.1",
+              "name": "Wolkenstoss",
+              "text": "Am Ende ein Stoss zu {trigger.damage} Schaden in {trigger.radius} m.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "burst", "damage": 10, "radius": 2.5}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_cloud_path.ember.3",
+              "requires": "ronin_cloud_path.ember.2",
+              "name": "Flammenbotschaft",
+              "text": "Am Ende {trigger.count} Aetherwellen zu {trigger.damage} nach aussen.",
+              "category": "projectile",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "volley", "count": 4, "damage": 6}
+              ],
+              "visual": {"arcs": 1, "embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "oath",
+          "name": "Eid",
+          "text": "Wer geht, laesst Schutz zurueck.",
+          "colour": [1.0, 0.678, 0.176],
+          "ranks": [
+            {
+              "id": "ronin_cloud_path.oath.1",
+              "name": "Ruhesiegel",
+              "text": "Am Start bleibt {ground.life} s ein Siegel: einmal {ground.shield} Schild fuer jeden, der es betritt.",
+              "category": "deployable",
+              "phase": "cast",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "field", "life": 3, "radius": 1.6, "tick": 0.2, "shield": 6, "atStart": true}}
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "ronin_cloud_path.oath.2",
+              "requires": "ronin_cloud_path.oath.1",
+              "name": "Begleitwind",
+              "text": "Am Ziel sind Verbuendete in {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schneller.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.15, "seconds": 3, "radius": 5}
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "ronin_cloud_path.oath.3",
+              "requires": "ronin_cloud_path.oath.2",
+              "name": "Ruecklauf",
+              "text": "Der Antritt weicht 0,2 s lang aus. Ein ausgewichener Angriff gibt {trigger.seconds} s Abklingzeit zurueck.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "add", "stat": "evadeTo", "value": 0.2},
+                {"op": "trigger", "on": "warded", "effect": "refund", "seconds": 1.5, "limit": 1}
+              ],
+              "visual": {"gears": 1, "embers": 1}
+            }
+          ]
+        }
+      ],
+      "bridges": [
+        {
+          "id": "ronin_cloud_path.bridge.1",
+          "name": "Funkenschritt",
+          "text": "Jede Ankunft trifft rundum mit {trigger.damage} Schaden.",
+          "category": "secondary",
+          "phase": "effect",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [
+            {"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 6, "radius": 2.2}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "ronin_cloud_path.bridge.2",
+          "name": "Schuetzende Spur",
+          "text": "Die Spur schuetzt {ground.life} s: einmal {ground.shield} Schild fuer jeden Verbuendeten.",
+          "category": "deployable",
+          "phase": "travel",
+          "priority": 410,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [
+            {"op": "trigger", "on": "travel", "effect": "zone", "every": 1.6, "zone": {"kind": "trail", "life": 3, "radius": 1.2, "tick": 0.2, "shield": 6, "maxAlive": 6}}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "ronin_cloud_path.bridge.3",
+          "name": "Wind des Eids",
+          "text": "Am Ziel {trigger.amount} Schild und 2 s lang 15 % schneller.",
+          "category": "secondary",
+          "phase": "aftermath",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [
+            {"op": "trigger", "on": "finale", "effect": "shield", "amount": 12, "seconds": 5},
+            {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.15, "seconds": 2}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "ronin_cloud_path.crown",
+        "name": "Himmelsweg",
+        "text": "Der Pfad endet in einer Wolke: 8 Schaden, danach {ground.life} s ein Feld, das Gegner bremst.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [
+          {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "field", "life": 3, "radius": 3, "tick": 0.4, "slow": 0.3}},
+          {"op": "trigger", "on": "finale", "effect": "burst", "damage": 8, "radius": 3}
+        ],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "distance", "name": "Wolken-Schrittfeder", "text": "+0,06 m Weg.", "add": {"distance": 0.06}},
+        {"id": "cooldown", "name": "Wolken-Schwungrad", "text": "-0,08 s Abklingzeit.", "add": {"cooldown": -0.08}},
+        {"id": "pathWidth", "name": "Wolken-Breitseite", "text": "+0,02 m Breite im Weg.", "add": {"pathWidth": 0.02}},
+        {"id": "kniff0", "name": "Wolkenkniff: Fluss", "text": "+0,04 m Breite im Weg, +0,06 m Weg.", "add": {"pathWidth": 0.04, "distance": 0.06}},
+        {"id": "meister0", "name": "Meisterschaft: Fluss", "text": "+0,12 m Weg, -0,16 s Abklingzeit.", "add": {"distance": 0.12, "cooldown": -0.16}},
+        {"id": "wagnis0", "name": "Freier Fall", "text": "+0,24 m Weg, -0,5 Schaden.", "add": {"distance": 0.24, "damage": -0.5}},
+        {"id": "grenze0", "name": "Grenzgang: Fluss und Glut", "text": "+0,12 m Weg, +0,4 Schaden.", "add": {"distance": 0.12, "damage": 0.4}},
+        {"id": "damage", "name": "Wolken-Schliff", "text": "+0,2 Schaden.", "add": {"damage": 0.2}},
+        {"id": "dot_dotTime", "name": "Wolken-Wundbrand", "text": "+0,12 Blutung je s, +0,12 s laengere Blutung.", "add": {"dot": 0.12, "dotTime": 0.12}},
+        {"id": "knockback", "name": "Wolken-Prellkraft", "text": "+0,06 m Rueckstoss.", "add": {"knockback": 0.06}},
+        {"id": "kniff1", "name": "Wolkenkniff: Glut", "text": "+0,12 m Rueckstoss, +0,2 Schaden.", "add": {"knockback": 0.12, "damage": 0.2}},
+        {"id": "meister1", "name": "Meisterschaft: Glut", "text": "+0,4 Schaden, +0,24 Blutung je s, +0,24 s laengere Blutung.", "add": {"damage": 0.4, "dot": 0.24, "dotTime": 0.24}},
+        {"id": "wagnis1", "name": "Heisser Dampf", "text": "+0,8 Schaden, +0,16 s Abklingzeit.", "add": {"damage": 0.8, "cooldown": 0.16}},
+        {"id": "grenze1", "name": "Grenzgang: Glut und Eid", "text": "+0,4 Schaden, +2 % Lebensraub.", "add": {"damage": 0.4, "leech": 0.02}},
+        {"id": "leech", "name": "Wolken-Durstzahn", "text": "+1 % Lebensraub.", "add": {"leech": 0.01}},
+        {"id": "slow_slowTime", "name": "Wolken-Bleigewicht", "text": "+1,5 % Verlangsamung, +0,1 s laenger verlangsamt.", "add": {"slow": 0.015, "slowTime": 0.1}},
+        {"id": "threat", "name": "Wolken-Herausforderung", "text": "+0,05 Bedrohung.", "add": {"threat": 0.05}},
+        {"id": "kniff2", "name": "Wolkenkniff: Eid", "text": "+0,1 Bedrohung, +1 % Lebensraub.", "add": {"threat": 0.1, "leech": 0.01}},
+        {"id": "meister2", "name": "Meisterschaft: Eid", "text": "+2 % Lebensraub, +3 % Verlangsamung, +0,2 s laenger verlangsamt.", "add": {"leech": 0.02, "slow": 0.03, "slowTime": 0.2}},
+        {"id": "wagnis2", "name": "Schweres Tuch", "text": "+4 % Lebensraub, -0,12 m Weg.", "add": {"leech": 0.04, "distance": -0.12}},
+        {"id": "grenze2", "name": "Grenzgang: Eid und Fluss", "text": "+2 % Lebensraub, +0,12 m Weg.", "add": {"leech": 0.02, "distance": 0.12}}
+      ],
+      "web": [
+        "distance * distance cooldown * cooldown pathWidth * meister0",
+        "cooldown distance pathWidth cooldown distance pathWidth cooldown distance wagnis0",
+        "distance damage cooldown dot_dotTime * pathWidth knockback distance grenze0",
+        "knockback dot_dotTime damage knockback dot_dotTime damage knockback dot_dotTime kniff1",
+        "damage * damage dot_dotTime * dot_dotTime knockback * meister1",
+        "dot_dotTime damage knockback dot_dotTime damage knockback dot_dotTime damage wagnis1",
+        "damage leech dot_dotTime slow_slowTime * knockback threat damage grenze1",
+        "threat slow_slowTime leech threat slow_slowTime leech threat slow_slowTime kniff2",
+        "leech * leech slow_slowTime * slow_slowTime threat * meister2",
+        "slow_slowTime leech threat slow_slowTime leech threat slow_slowTime leech wagnis2",
+        "leech distance slow_slowTime cooldown * threat pathWidth leech grenze2",
+        "pathWidth cooldown distance pathWidth cooldown distance pathWidth cooldown kniff0"
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
+    },
+    {
+      "id": "ronin_sky_seal",
+      "name": "Himmelsiegel",
+      "hint": "4 s: vier Impulse zu 12 in 5 m, verbraucht Atem",
+      "motion": {"mode": "channel", "distance": 0, "start": 0.3, "end": 4.1, "accelerate": 0.05, "decelerate": 0.05},
+      "phases": {"impact": 1, "recovery": 4.2, "length": 4.6},
+      "cancel": {"chainFrom": 4.24, "moveFrom": 4.22},
+      "targeting": "self",
+      "markers": [
+        {"time": 1, "cue": "burst", "vfx": "ground_rune", "shake": 0.25},
+        {"time": 2, "cue": "burst", "vfx": "shockwave", "shake": 0.25},
+        {"time": 3, "cue": "burst", "vfx": "ground_rune", "shake": 0.25},
+        {"time": 4, "cue": "burst", "vfx": "ground_crack", "shake": 0.5}
+      ],
+      "values": {"cooldown": 24, "range": 8, "radius": 5, "damage": 12},
+      "breath": {"power": 0.12},
+      "sounds": {"cast": "skill_empower", "impact": "grenade_blast"},
+      "directions": [
+        {
+          "id": "flow",
+          "name": "Fluss",
+          "text": "Das Siegel wandert mit.",
+          "colour": [0.149, 0.949, 0.8],
+          "ranks": [
+            {
+              "id": "ronin_sky_seal.flow.1",
+              "name": "Wanderndes Siegel",
+              "text": "Waehrend der Kanalisierung gehst du 3 m, frei lenkbar.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 110,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "add", "stat": "distance", "value": 3}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_sky_seal.flow.2",
+              "requires": "ronin_sky_seal.flow.1",
+              "name": "Letzte Stufe",
+              "text": "Zum Schluss ein Schritt von {stage.distance} m mit einem Impuls zu 8 Schaden.",
+              "category": "movement",
+              "phase": "aftermath",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "stage", "mode": "dash", "aim": "wish", "distance": 2, "seconds": 0.3, "pause": 0.14, "recast": 0.667}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_sky_seal.flow.3",
+              "requires": "ronin_sky_seal.flow.2",
+              "name": "Schwebendes Siegel",
+              "text": "Der Gang reicht 1,5 m weiter und fuehrt durch Gegner hindurch.",
+              "category": "movement",
+              "phase": "travel",
+              "priority": 130,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "enable", "flag": "through_bodies"},
+                {"op": "add", "stat": "distance", "value": 1.5}
+              ],
+              "visual": {"ghosts": 2}
+            }
+          ]
+        },
+        {
+          "id": "ember",
+          "name": "Glut",
+          "text": "Das Siegel verbrennt.",
+          "colour": [1.0, 0.247, 0.176],
+          "ranks": [
+            {
+              "id": "ronin_sky_seal.ember.1",
+              "name": "Himmelsfunke",
+              "text": "Jeder Impuls schlaegt noch einmal nach: {trigger.damage} Schaden.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 210,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "pulse", "effect": "burst", "damage": 6, "radius": 5}
+              ],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "ronin_sky_seal.ember.2",
+              "requires": "ronin_sky_seal.ember.1",
+              "name": "Zorn des Siegels",
+              "text": "Der erste Impuls zieht Gegner aus {ground.radius} m heran.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 220,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "vortex", "life": 2.6, "radius": 6, "tick": 0.4, "pull": 0.8}}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_sky_seal.ember.3",
+              "requires": "ronin_sky_seal.ember.2",
+              "name": "Letztes Urteil",
+              "text": "Das Ende entlaedt sich mit {trigger.damage} Schaden in {trigger.radius} m.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 230,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "burst", "damage": 24, "radius": 5, "vfx": "ground_crack"}
+              ],
+              "visual": {"arcs": 1, "embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "oath",
+          "name": "Eid",
+          "text": "Das Siegel behuetet.",
+          "colour": [1.0, 0.678, 0.176],
+          "ranks": [
+            {
+              "id": "ronin_sky_seal.oath.1",
+              "name": "Wache des Eids",
+              "text": "Jeder Impuls gibt Verbuendeten in {trigger.radius} m {trigger.amount} Schild.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 310,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "pulse", "effect": "shield", "amount": 4, "radius": 5, "seconds": 5}
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "ronin_sky_seal.oath.2",
+              "requires": "ronin_sky_seal.oath.1",
+              "name": "Lichtzeichen",
+              "text": "Zu Beginn {trigger.seconds} s lang {trigger.amount%} % Schutz fuer Verbuendete in {trigger.radius} m.",
+              "category": "status",
+              "phase": "cast",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "start", "effect": "guard", "amount": 0.15, "seconds": 4, "radius": 5}
+              ],
+              "visual": {"gears": 1}
+            },
+            {
+              "id": "ronin_sky_seal.oath.3",
+              "requires": "ronin_sky_seal.oath.2",
+              "name": "Stille Uhr",
+              "text": "Jeder Impuls verkuerzt die Abklingzeit deiner anderen Faehigkeiten um {trigger.seconds} s.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "pulse", "effect": "quicken", "seconds": 0.3}
+              ],
+              "visual": {"gears": 1, "embers": 1}
+            }
+          ]
+        }
+      ],
+      "bridges": [
+        {
+          "id": "ronin_sky_seal.bridge.1",
+          "name": "Brennender Kreis",
+          "text": "Der Boden brennt {ground.life} s nach: {ground.damage} Schaden je Takt.",
+          "category": "deployable",
+          "phase": "aftermath",
+          "priority": 400,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [
+            {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "trail", "life": 3, "radius": 3, "tick": 0.6, "damage": 4}}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "ronin_sky_seal.bridge.2",
+          "name": "Waechterfeuer",
+          "text": "Zum Schluss {trigger.amount} Schild fuer Verbuendete in {trigger.radius} m.",
+          "category": "status",
+          "phase": "aftermath",
+          "priority": 410,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [
+            {"op": "trigger", "on": "finale", "effect": "shield", "amount": 12, "radius": 5, "seconds": 6}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        },
+        {
+          "id": "ronin_sky_seal.bridge.3",
+          "name": "Aufbruch des Eids",
+          "text": "Zum Schluss sind Verbuendete in {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schneller.",
+          "category": "secondary",
+          "phase": "aftermath",
+          "priority": 420,
+          "compatibility": {"overlap": "sequence"},
+          "operations": [
+            {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 3, "radius": 5}
+          ],
+          "visual": {"gears": 1, "arcs": 1}
+        }
+      ],
+      "crown": {
+        "id": "ronin_sky_seal.crown",
+        "name": "Himmelstor",
+        "text": "Das Tor bleibt {ground.life} s offen: {ground.damage} Schaden je Takt in {ground.radius} m.",
+        "category": "secondary",
+        "phase": "aftermath",
+        "priority": 500,
+        "compatibility": {"overlap": "sequence"},
+        "operations": [
+          {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "field", "life": 3, "radius": 5, "tick": 0.5, "damage": 5}}
+        ],
+        "animation": {"reach": 0.3},
+        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+      },
+      "facets": [
+        {"id": "cooldown", "name": "Siegel-Schwungrad", "text": "-0,25 s Abklingzeit.", "add": {"cooldown": -0.25}},
+        {"id": "radius", "name": "Siegel-Ausladung", "text": "+0,04 m Wirkungsradius.", "add": {"radius": 0.04}},
+        {"id": "slow_slowTime", "name": "Siegel-Bleigewicht", "text": "+1,5 % Verlangsamung, +0,1 s laenger verlangsamt.", "add": {"slow": 0.015, "slowTime": 0.1}},
+        {"id": "kniff0", "name": "Siegelkniff: Fluss", "text": "+3 % Verlangsamung, +0,2 s laenger verlangsamt, -0,25 s Abklingzeit.", "add": {"slow": 0.03, "slowTime": 0.2, "cooldown": -0.25}},
+        {"id": "meister0", "name": "Meisterschaft: Fluss", "text": "-0,5 s Abklingzeit, +0,08 m Wirkungsradius.", "add": {"cooldown": -0.5, "radius": 0.08}},
+        {"id": "wagnis0", "name": "Leeres Blatt", "text": "-1 s Abklingzeit, -0,4 Schaden.", "add": {"cooldown": -1.0, "damage": -0.4}},
+        {"id": "grenze0", "name": "Grenzgang: Fluss und Glut", "text": "-0,5 s Abklingzeit, +0,32 Schaden.", "add": {"cooldown": -0.5, "damage": 0.32}},
+        {"id": "damage", "name": "Siegel-Schliff", "text": "+0,16 Schaden.", "add": {"damage": 0.16}},
+        {"id": "dot_dotTime", "name": "Siegel-Wundbrand", "text": "+0,12 Blutung je s, +0,12 s laengere Blutung.", "add": {"dot": 0.12, "dotTime": 0.12}},
+        {"id": "execute_threshold", "name": "Siegel-Henkersmass", "text": "+2 % Gnadenschaden, +1,5 % hoehere Schwelle.", "add": {"execute": 0.02, "threshold": 0.015}},
+        {"id": "kniff1", "name": "Siegelkniff: Glut", "text": "+4 % Gnadenschaden, +3 % hoehere Schwelle, +0,16 Schaden.", "add": {"execute": 0.04, "threshold": 0.03, "damage": 0.16}},
+        {"id": "meister1", "name": "Meisterschaft: Glut", "text": "+0,32 Schaden, +0,24 Blutung je s, +0,24 s laengere Blutung.", "add": {"damage": 0.32, "dot": 0.24, "dotTime": 0.24}},
+        {"id": "wagnis1", "name": "Offenes Feuer", "text": "+0,64 Schaden, +0,5 s Abklingzeit.", "add": {"damage": 0.64, "cooldown": 0.5}},
+        {"id": "grenze1", "name": "Grenzgang: Glut und Eid", "text": "+0,32 Schaden, +0,1 Bedrohung.", "add": {"damage": 0.32, "threat": 0.1}},
+        {"id": "threat", "name": "Siegel-Herausforderung", "text": "+0,05 Bedrohung.", "add": {"threat": 0.05}},
+        {"id": "leech", "name": "Siegel-Durstzahn", "text": "+0,6 % Lebensraub.", "add": {"leech": 0.006}},
+        {"id": "knockback", "name": "Siegel-Prellkraft", "text": "+0,03 m Rueckstoss.", "add": {"knockback": 0.03}},
+        {"id": "kniff2", "name": "Siegelkniff: Eid", "text": "+0,06 m Rueckstoss, +0,05 Bedrohung.", "add": {"knockback": 0.06, "threat": 0.05}},
+        {"id": "meister2", "name": "Meisterschaft: Eid", "text": "+0,1 Bedrohung, +1,2 % Lebensraub.", "add": {"threat": 0.1, "leech": 0.012}},
+        {"id": "wagnis2", "name": "Letzter Wille", "text": "+0,2 Bedrohung, -0,4 Schaden.", "add": {"threat": 0.2, "damage": -0.4}},
+        {"id": "grenze2", "name": "Grenzgang: Eid und Fluss", "text": "+0,1 Bedrohung, -0,5 s Abklingzeit.", "add": {"threat": 0.1, "cooldown": -0.5}}
+      ],
+      "web": [
+        "cooldown * cooldown radius * radius slow_slowTime * meister0",
+        "radius cooldown slow_slowTime radius cooldown slow_slowTime radius cooldown wagnis0",
+        "cooldown damage radius dot_dotTime * slow_slowTime execute_threshold cooldown grenze0",
+        "execute_threshold dot_dotTime damage execute_threshold dot_dotTime damage execute_threshold dot_dotTime kniff1",
+        "damage * damage dot_dotTime * dot_dotTime execute_threshold * meister1",
+        "dot_dotTime damage execute_threshold dot_dotTime damage execute_threshold dot_dotTime damage wagnis1",
+        "damage threat dot_dotTime leech * execute_threshold knockback damage grenze1",
+        "knockback leech threat knockback leech threat knockback leech kniff2",
+        "threat * threat leech * leech knockback * meister2",
+        "leech threat knockback leech threat knockback leech threat wagnis2",
+        "threat cooldown leech radius * knockback slow_slowTime threat grenze2",
+        "slow_slowTime radius cooldown slow_slowTime radius cooldown slow_slowTime radius kniff0"
+      ],
+      "stats": [
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed attack recovery critChance attack critDamage recovery attack speed",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "attack healing critChance armor critDamage healing attack healing critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
+        "healing speed armor recovery speed speed healing recovery armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ],
+      "crownStats": "attack recovery critDamage"
+    }
+  ]
+}

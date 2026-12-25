@@ -84,7 +84,7 @@ enum class Footwear : uint8_t { None, Boots, WorkBoots, HighBoots, Count };
 enum class Handwear : uint8_t { None, Gloves, Gauntlets, Count };
 enum class Shoulders : uint8_t { None, Pauldron, Pauldrons, Mantle, Coils, Count };
 enum class Back : uint8_t { None, Boiler, Satchel, Quiver, AetherPack, Thruster, Count };
-enum class Weapon : uint8_t { None, Sabre, Cleaver, Hammer, LanternStaff, Rifle, Count };
+enum class Weapon : uint8_t { None, Sabre, Cleaver, Hammer, LanternStaff, Rifle, GreatKatana, Count };
 enum class Offhand : uint8_t { None, RiotShield, Cleaver, TowerShield, Count };
 
 /**

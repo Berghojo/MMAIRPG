@@ -299,6 +299,16 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
                 else if (inReach(0) && ready(0)) cast(0, focus);
                 break;
             }
+            case ClassId::Ronin: {
+                const bool strong = focus->kind == EnemyKind::Boss || focus->kind == EnemyKind::Brute || near >= 3;
+                const bool pressed = focus->target == a.id && fd < 3.2f;
+                if (pressed && ready(2)) cast(2, focus);
+                else if (fd > 4.5f && fd < cd.skills[3].motion.distance + 2.5f && ready(3)) cast(3, focus);
+                else if (strong && fd < cd.skills[4].radius * 0.8f && ready(4)) cast(4, focus);
+                else if ((near >= 2 || strong) && inReach(1) && ready(1)) cast(1, focus);
+                else if (inReach(0) && ready(0)) cast(0, focus);
+                break;
+            }
             case ClassId::Schuetze: {
                 const bool burst = focus->kind == EnemyKind::Boss || focus->kind == EnemyKind::Brute || enemies >= 4;
                 if (dn < 3.2f && ready(3)) cast(3, nearest);
@@ -349,7 +359,8 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         in.move = botMove(a, goal, 0.5f);
         if (length(in.move) < 0.05f && cd.role != PartyRole::Healer && a.cls != ClassId::Schuetze && fd > 0.5f)
             in.move = norm(fp - me) * 0.05f;
-        in.sprint = (cd.role == PartyRole::Tank || a.cls == ClassId::Klinge) ? fd > 3.2f : fd > 12.0f;
+        const bool closeFighter = a.cls == ClassId::Klinge || a.cls == ClassId::Ronin;
+        in.sprint = (cd.role == PartyRole::Tank || closeFighter) ? fd > 3.2f : fd > 12.0f;
         // class basic attack: keep pressing while a step runs so the combo chains (the sim queues it in the window);
         // the Schuetze shoots from range (the rifle aims at the focus itself), everyone else fights back up close
         const Action act = a.anim.action;
@@ -358,7 +369,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         if (a.cls == ClassId::Schuetze) {
             if (fd < basicAttack(cd.attackStyle).step[0].range - 1.0f && in.skill < 0 && free) in.attack = true;
         } else {
-            const bool melee = cd.role == PartyRole::Tank || a.cls == ClassId::Klinge || staffTime || fd < 2.4f;
+            const bool melee = cd.role == PartyRole::Tank || closeFighter || staffTime || fd < 2.4f;
             const float extra = cd.attackStyle == AttackStyle::LanternStaff ? 1.6f : 0.9f;  // the staff reaches further
             if (melee && fd < reach - girth + extra && (facingErr < 0.9f || fd < 2.0f) && in.skill < 0 && free) in.attack = true;
         }

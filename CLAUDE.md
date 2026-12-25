@@ -81,13 +81,13 @@ README.md (German) describes features and architecture; this file covers how to 
   `head_paint.dds` (texture unit **26**; `v_uv.x >= 2` marks a carved head and names its layer). `game/content/carved_head.*` puts them on the body
   (`hasCarvedHead`), welds the neck to the skin, cuts hair under hats and binds the living face: eyelids are own shells, the lips are cut open, each vertex
   carries its share of the jaw. The older MakeHuman/sculpted heads, face sliders, `face_paint.dds` and strip hair below are only the fallback when an `.mmh` is missing.
-  Judge faces next to the sheet in frontal view: `--studio --nackt --turnaround --showcase 13 --look elf-w --camera 0,4,0.8` (names `{mensch,elf,zwerg}-{w,m}`,
+  Judge faces next to the sheet in frontal view: `--studio --nackt --turnaround --showcase 15 --look elf-w --camera 0,4,0.8` (names `{mensch,elf,zwerg}-{w,m}`,
   `ratte[-w]`, `automat[-w]`, plus `/BOB` for a hairstyle or beard). Elves and dwarves share the human body (`hasHumanBody`, `speciesFigure`).
 - All five races stand on the same MakeHuman body (`speciesFigure`: stature, girth, head), so clothes and class sets fit everyone. Ratfolk are drawn as fur
   (`paintFur`, shaders_mesh.hpp; bare hands and feet in vertex byte r) and get tail and claws, automatons get rigid brass plates over the drawn-in rubber body:
   `assets/models/bodies/{ratfolk,automaton}_{m,f}.mmh` from `tools/blender/bodies/races.py` (panels in `plates.py`), placed by `game/content/carved_body.*`, which
   moves every vertex with the nearest skin of its bone. Rebuild them after reshaping the body (steps in races.py). Any race in any class outfit:
-  `--volk ratte|automat-w|zwerg-m|... --showcase <0..7> [--set ...]`. The women's base underwear is a sports top and shorts (`tools/bake_underwear.py`).
+  `--volk ratte|automat-w|zwerg-m|... --showcase <0..9> [--set ...]`. The women's base underwear is a sports top and shorts (`tools/bake_underwear.py`).
 - Default look is art style H "Handgemalt" (`handPaintedStyle`, art_style.cpp): bodies, armour, clothes, weapons and plants are painted alike: smooth
   rounded forms, soft light steps, painted metal, light edges and dark creases instead of photo detail. `handPainted()`, `shadePainted`, `brushTone`
   and `paintedSky` live in glsl.hpp, `paintMaterial` (materials 0 to 3) in shaders_mesh.hpp; `shade()` switches on its own, so vegetation
@@ -264,6 +264,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   age, drawn as instanced shapes by `EFFECT_VS/FS` (`engine/render/shaders_effects.hpp`; kinds shared with `EffectKind`, effect_shape.hpp). Targets:
   `docs/concept/faehigkeiten_*.png`; compare with `--studio --bildfolge --showcase <n> --camera 0,10,20`, live with `--faehigkeiten-debug`.
   `combat_net.*` = authoritative server, predicting client, simulated link (no sockets). `predictPlayer` must not deal damage or spawn anything.
+- The Ronin (fifth class, `assets/abilities/ronin.json`) collects breath (`Actor::breath`, 0 to `MAX_BREATH`; `BreathRule`: gain on completion, gain on the first parry,
+  power per point for the pulses) and answers parries through a base trigger (`warded` -> `strike`). He wears the Schuetze's legendary armour (`wardrobeOf`, `ownsLooksFor`) with his
+  own great katana. Armour is shared by weight: light = Klinge and Feldscher, medium = Schuetze and Ronin, heavy = Bollwerk (masks in `items.cpp`).
 - Ability evolution (docs/FAEHIGKEITEN.md): a 109-node web per ability (12 spokes x 9 rings + crown; 3 rank majors per direction,
   3 bridges, small `facets` elsewhere, laid out in `web`) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
   neighbour (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.

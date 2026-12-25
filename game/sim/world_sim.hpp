@@ -75,6 +75,7 @@ struct SkillEffects {
     float powerTime = 0, power = 0;     // and deal x(1 + power)
     int wardSlot = -1;                  // the own ability whose guard is up: it answers to blocked attacks
     AbilityBuild wardBuild;
+    int wardBreath = 0;
     float wardPause = 0;
 
     float damageFactor() const { return powerTime > 0 ? 1.0f + power : 1.0f; }
@@ -147,6 +148,10 @@ struct AbilityRun {
     bool obstructed = false;
     bool evaded = false;
     std::vector<int> brushed;
+    int breath = 0;
+    bool breathed = false;
+    mm::Vec2 answer{0, 1};
+    float answerLeft = 0;
     bool active() const { return slot >= 0; }
 };
 
@@ -391,6 +396,7 @@ struct Actor {
     float speed = 0;
     float momentum = 0;
     float momentumHold = 0;
+    int breath = 0;
     int combo = 0;
     int swingId = 0;              // increases with every swing (one hit per target per swing)
     std::vector<int> hitThisSwing;
@@ -545,6 +551,7 @@ struct AbilityZone {
     float time = 0;
     float sinceTick = 0;
     int mark = 0;  // drone: the enemy it fires at
+    std::vector<int> shielded;
 };
 /** Metres added to a body's radius when a party member's projectile tests for a hit (generous aim). */
 constexpr float PROJECTILE_HIT_MARGIN = 0.3f;
@@ -878,7 +885,7 @@ private:
     void turnToTarget(Actor& a, const SkillDef& sk, float dt);
     void finishAbility(Actor& a);
     void breakAbility(Actor& a, int by);
-    void strike(Actor& a, const SkillDef& sk, float reach, float halfAngle, float scale);
+    void strike(Actor& a, const SkillDef& sk, int slot, float reach, float halfAngle, float scale);
     void supportAllies(Actor& a, const SkillDef& sk, float scale);
     void deployZone(Actor& a, const SkillDef& sk);
     void placeZone(const Actor& owner, const SkillDef& sk, int slot, int part, mm::Vec3 pos, float yaw, std::vector<AbilityZone>& into);
@@ -907,7 +914,12 @@ private:
     void steerHoming(Projectile& shot, float dt);
     void updateZones(float dt);
     void announceEcho(const AbilityZone& zone, const Actor& owner, const SkillDef& sk);
-    void tickZone(const AbilityZone& zone, Actor& owner, const SkillDef& sk);
+    void tickZone(AbilityZone& zone, Actor& owner, const SkillDef& sk);
+    void shieldOnce(AbilityZone& zone, Actor& ally, float amount);
+    static void drawBreath(Actor& a, const SkillDef& sk);
+    void answerStep(Actor& a, float seconds);
+    void grantShield(Actor& o, float amount, float seconds);
+    void answeringStrike(Actor& owner, const EvolvedMoment& moment);
     float roomToSide(Actor& a, const SkillDef& sk, AbilityRun run, float side);
     void tickSkills(Actor& a, float dt);
     void updateProjectiles(float dt);

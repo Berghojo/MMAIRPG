@@ -12,7 +12,7 @@ constexpr int NO_ITEM = -1;
 
 using GearSlots = std::array<int, size_t(GEAR_SLOTS)>;
 
-/** The legendary looks a hero owns and shows, for all four classes. There is never a second one: a duplicate becomes material. */
+/** The legendary looks a hero owns and shows, for all four wardrobes. There is never a second one: a duplicate becomes material. */
 struct EquipmentState {
     std::bitset<LEGENDARY_ITEMS> looks;
     std::array<int, BOSS_COLLECTIONS> materials{};
@@ -40,7 +40,7 @@ public:
     bool owns(int item) const;
     int materials(int collection) const { return state_.materials[size_t(collection)]; }
     int ownedOf(int set) const;
-    int shown(ClassId cls, GearSlot slot) const { return state_.shown[size_t(cls)][size_t(slot)]; }
+    int shown(ClassId cls, GearSlot slot) const { return ownsLooksFor(cls, slot) ? state_.shown[size_t(wardrobeOf(cls))][size_t(slot)] : NO_ITEM; }
     /** Armour pieces of a collection the class shows; weapons do not count. */
     int shownOf(int collection, ClassId cls) const;
     /** The collection whose five pieces the class shows, or -1. */

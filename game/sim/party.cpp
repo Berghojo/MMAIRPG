@@ -8,6 +8,7 @@ namespace game {
 namespace {
 constexpr int LOOK_SCHUETZE_M = 0, LOOK_BOLLWERK_M = 1, LOOK_FELDSCHER_F = 2, LOOK_KLINGE_F = 3;
 constexpr int LOOK_SCHUETZE_F = 4, LOOK_BOLLWERK_F = 5, LOOK_FELDSCHER_M = 6, LOOK_KLINGE_M = 7;
+constexpr int LOOK_RONIN_M = 8, LOOK_RONIN_F = 9;
 constexpr int OTHER_SEX_OFFSET = 4;
 
 const BotProfile ROSTER[] = {
@@ -25,6 +26,9 @@ const BotProfile ROSTER[] = {
     {"Zunder", ClassId::Schuetze, LOOK_SCHUETZE_M},
     {"Kolben", ClassId::Klinge, LOOK_KLINGE_F},
     {"Hahn", ClassId::Schuetze, LOOK_SCHUETZE_F},
+    {"Akio", ClassId::Ronin, LOOK_RONIN_M},
+    {"Hisame", ClassId::Ronin, LOOK_RONIN_F},
+    {"Tetsuo", ClassId::Ronin, LOOK_RONIN_M},
 };
 uint32_t mix(uint32_t x) {
     x ^= x >> 16;
@@ -33,6 +37,7 @@ uint32_t mix(uint32_t x) {
     x *= 0x846ca68bu;
     return x ^ (x >> 16);
 }
+bool isMeleeDamage(ClassId cls) { return cls == ClassId::Klinge || cls == ClassId::Ronin; }
 int groupRoleCount(const Party& party, int group, PartyRole role) {
     int count = 0;
     for (int k = group * GROUP_SIZE; k < (group + 1) * GROUP_SIZE; ++k) {
@@ -76,12 +81,14 @@ int classLook(ClassId cls) {
         case ClassId::Bollwerk: return LOOK_BOLLWERK_M;
         case ClassId::Feldscher: return LOOK_FELDSCHER_F;
         case ClassId::Klinge: return LOOK_KLINGE_F;
+        case ClassId::Ronin: return LOOK_RONIN_M;
         case ClassId::Count: break;
     }
     return LOOK_SCHUETZE_M;
 }
 
 Sex lookSex(int look) {
+    if (look >= LOOK_RONIN_M) return look == LOOK_RONIN_F ? Sex::Female : Sex::Male;
     const int first = look % OTHER_SEX_OFFSET;
     const bool firstIsFemale = first == LOOK_FELDSCHER_F || first == LOOK_KLINGE_F;
     const bool other = look >= OTHER_SEX_OFFSET;
@@ -89,6 +96,7 @@ Sex lookSex(int look) {
 }
 
 int classLook(ClassId cls, Sex sex) {
+    if (cls == ClassId::Ronin) return sex == Sex::Female ? LOOK_RONIN_F : LOOK_RONIN_M;
     const int first = classLook(cls);
     return lookSex(first) == sex ? first : first + OTHER_SEX_OFFSET;
 }
@@ -153,9 +161,11 @@ int fillWithBots(Party& party, uint32_t seed, int targetSize) {
         else {
             int melee = 0, ranged = 0;
             for (const PartySlot& s : party.slots)
-                if (s.kind != PartySlot::Kind::Empty) melee += s.cls == ClassId::Klinge, ranged += s.cls == ClassId::Schuetze;
-            if (melee != ranged) cls = melee < ranged ? ClassId::Klinge : ClassId::Schuetze;
-            else cls = (mix(seed + uint32_t(i) * 0x9e3779b9u) & 1u) ? ClassId::Schuetze : ClassId::Klinge;
+                if (s.kind != PartySlot::Kind::Empty) melee += isMeleeDamage(s.cls), ranged += s.cls == ClassId::Schuetze;
+            const uint32_t draw = mix(seed + uint32_t(i) * 0x9e3779b9u);
+            const ClassId fighter = draw & 2u ? ClassId::Ronin : ClassId::Klinge;
+            if (melee != ranged) cls = melee < ranged ? fighter : ClassId::Schuetze;
+            else cls = draw & 1u ? ClassId::Schuetze : fighter;
         }
         int roster = -1;
         for (int r = 0; r < botRosterSize() && roster < 0; ++r) {

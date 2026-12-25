@@ -9,6 +9,7 @@ Sieben Weltbosse, je eine Sammlung: vier Klassensets aus fünf Rüstungsteilen u
   Netz der Entwicklung ([FAEHIGKEITEN.md](FAEHIGKEITEN.md)). Ein Test kämpft mit und ohne jeden Satz und verlangt denselben Ausgang.
 - **Plätze:** Kopf, Schultern, Oberteil (mit Handschuhen), Beinkleid, Stiefel und Waffe. Der Rückenplatz gehört zu keinem Set, ein
   getragener Rucksack verdeckt die Zierde am Rücken. Sammlungen lassen sich frei mischen, die eigene Kleidung bleibt darunter unberührt.
+- **Ronin:** Er trägt wie der Schütze mittlere Rüstung und zeigt deshalb dessen Sets. Seine Großkatana behält er, die Büchsen gehören dem Schützen.
 - **Lichterspiel:** Wer alle fünf Rüstungsteile einer Sammlung zeigt, bekommt die Lichterscheinung ihres Bosses. Die Waffe zählt nicht mit.
 - **Beute:** Wer am Kampf gegen einen Titanen beteiligt ist, bekommt eigene Beute nach Einsatzstufe (Bronze, Silber, Gold) und
   dazu Material des Bosses. Doppelte Stücke werden zu Material, fehlende lassen sich für Material eintauschen.

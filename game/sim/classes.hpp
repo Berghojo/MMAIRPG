@@ -11,12 +11,12 @@ namespace game {
 constexpr int SKILL_SLOTS = 5;
 
 /** Playable classes. Each one fills a party role through its five class skills (docs/class_concepts.md). */
-enum class ClassId : uint8_t { Bollwerk, Feldscher, Klinge, Schuetze, Count };
+enum class ClassId : uint8_t { Bollwerk, Feldscher, Klinge, Schuetze, Ronin, Count };
 enum class PartyRole : uint8_t { Tank, Healer, Damage };
 
 /** How a class's basic attack (left mouse) looks and works. Sword = the classic 3-hit combo of enemies, guards and
  *  anyone without a party class (those keep their old timings in character.cpp / world_sim.cpp). */
-enum class AttackStyle : uint8_t { SabreShield, LanternStaff, DualCleaver, Rifle, Sword };
+enum class AttackStyle : uint8_t { SabreShield, LanternStaff, DualCleaver, Rifle, GreatKatana, Sword };
 
 /** One step of a basic attack. The step's melee hit (or the rifle's shot) happens in [windup, windup + active). */
 struct AttackStep {

@@ -314,7 +314,7 @@ Appearance Game::heroLook(int look) const {
     for (int s = 0; s < GEAR_SLOTS; ++s) {
         const int item = sim_->equipment().shown(cls, GearSlot(s));
         if (item == NO_ITEM) continue;
-        const int relic = legendaryCatalog().appearances[size_t(item)].collection * RELIC_CLASSES + int(cls);
+        const int relic = legendaryCatalog().appearances[size_t(item)].collection * RELIC_CLASSES + int(wardrobeOf(cls));
         wearRelic(shown, equipSlotOf(GearSlot(s)), relic, RELIC_EMBELLISHMENTS);
     }
     if (lookMenu_.isOpen() && !headwearShown_) takeOffHeadwear(shown);

@@ -20,7 +20,7 @@ namespace game {
  * Default is the naked default figure (showcase only; `--look` replaces it with another appearance). */
 /** Party archetypes come first, in party-look order (game/sim/party.hpp classLook): Hero..Striker are the classes'
  * first looks, Gunslinger..Reaver the other sex of each class. */
-enum class Archetype { Hero, Vanguard, Mender, Striker, Gunslinger, Shieldmaiden, Surgeon, Reaver, Scrapper, Brute, Boss, Rustbot, Ganger, Default, Count };
+enum class Archetype { Hero, Vanguard, Mender, Striker, Gunslinger, Shieldmaiden, Surgeon, Reaver, Wanderer, Duellist, Scrapper, Brute, Boss, Rustbot, Ganger, Default, Count };
 const char* archetypeName(Archetype a);
 /** The look of an archetype (Hero: the default player character). */
 Appearance archetypeAppearance(Archetype a);

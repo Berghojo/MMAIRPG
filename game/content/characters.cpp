@@ -1250,6 +1250,8 @@ const char* archetypeName(Archetype a) {
         case Archetype::Shieldmaiden: return "Bollwerk-Kriegerin";
         case Archetype::Surgeon: return "Feldscher";
         case Archetype::Reaver: return "Klinge-Kaempfer";
+        case Archetype::Wanderer: return "Ronin";
+        case Archetype::Duellist: return "Ronin-Schwertmeisterin";
         case Archetype::Scrapper: return "Schrotthund";
         case Archetype::Brute: return "Kesselkoloss";
         case Archetype::Boss: return "Die Druckmeisterin";
@@ -1264,7 +1266,7 @@ namespace {
 constexpr int GLOW_AMBER = 0;
 constexpr int GLOW_AETHER = 3;
 constexpr int WORN_STEEL = 6;
-constexpr int BURGUNDY_CLOTH = 17, STRAP_BROWN = 18, CREAM_CLOTH = 19, CHARCOAL_CLOTH = 20, RAGGED_GREY_CLOTH = 26;
+constexpr int BURGUNDY_CLOTH = 17, STRAP_BROWN = 18, CREAM_CLOTH = 19, CHARCOAL_CLOTH = 20, RAGGED_GREY_CLOTH = 26, INDIGO_CLOTH = 24;
 constexpr int FURNACE_RED_EYES = 9;
 constexpr int DARK_STEEL = 11, BRIGHT_STEEL = 2;
 constexpr int DARK_LEATHER = 8;
@@ -1337,6 +1339,20 @@ constexpr FaceSliderValue KLINGE_WOMAN_TRAITS[] = {
     {SL_CHEEKBONES, 0.82f}, {SL_CHEEKS, 0.36f}, {SL_BROW_LEVEL, 0.30f}, {SL_BROW_HEIGHT, 0.44f},
     {SL_EYE_OPEN, 0.26f}, {SL_EYE_TILT, 0.92f}, {SL_NOSE_WIDTH, 0.16f}, {SL_NOSE_LENGTH, 0.44f},
     {SL_LIP_UPPER, 0.56f}, {SL_LIP_LOWER, 0.66f},
+};
+
+constexpr FaceSliderValue RONIN_MAN_TRAITS[] = {
+    {SL_FACE_WIDTH, 0.42f}, {SL_JAW, 0.52f}, {SL_JAW_TAPER, 0.76f}, {SL_CHIN_LENGTH, 0.54f},
+    {SL_CHEEKBONES, 0.74f}, {SL_CHEEKS, 0.34f}, {SL_BROW_LEVEL, 0.42f}, {SL_BROW_HEIGHT, 0.40f},
+    {SL_EYE_OPEN, 0.34f}, {SL_EYE_TILT, 0.80f}, {SL_NOSE_WIDTH, 0.24f}, {SL_NOSE_LENGTH, 0.42f},
+    {SL_MOUTH_WIDTH, 0.42f},
+};
+
+constexpr FaceSliderValue RONIN_WOMAN_TRAITS[] = {
+    {SL_FACE_WIDTH, 0.44f}, {SL_JAW, 0.28f}, {SL_JAW_TAPER, 0.80f}, {SL_CHIN_LENGTH, 0.50f},
+    {SL_CHEEKBONES, 0.76f}, {SL_CHEEKS, 0.42f}, {SL_BROW_LEVEL, 0.44f}, {SL_BROW_HEIGHT, 0.46f},
+    {SL_EYE_OPEN, 0.36f}, {SL_EYE_TILT, 0.84f}, {SL_NOSE_WIDTH, 0.22f}, {SL_NOSE_LENGTH, 0.38f},
+    {SL_LIP_UPPER, 0.44f}, {SL_LIP_LOWER, 0.52f},
 };
 
 template <size_t N>
@@ -1446,6 +1462,29 @@ Appearance archetypeAppearance(Archetype a) {
             wear({IT_ASSASSIN_HOOD, IT_SHADE_COAT, IT_SHADE_TROUSERS, IT_SHADE_BOOTS, IT_SHADE_PAULDRONS, IT_CLEAVER, IT_OFF_CLEAVER});
             col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, BRIGHT_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AMBER);
+            break;
+        case Archetype::Wanderer:
+            p.species = Species::Human;
+            sl(SL_BUILD, 0.08f), sl(SL_MUSCLE, 0.62f), sl(SL_WEIGHT, 0.26f), sl(SL_HEIGHT, 0.82f), sl(SL_SHOULDERS, 0.88f), sl(SL_CHEST, 0.50f), sl(SL_WAIST, 0.28f), sl(SL_ARMS, 0.84f), sl(SL_LEGS, 0.60f), sl(SL_HEAD, 0.55f), sl(SL_AGE, 0.24f);
+            applyFace(p, SCHUETZE_FACE);
+            applyFace(p, RONIN_MAN_TRAITS);
+            st(SC::Hair, int(Hair::Tied));
+            st(SC::FacialHair, int(FacialHair::Stubble));
+            wear({IT_MARKSMAN_COAT, IT_MARKSMAN_TROUSERS, IT_MARKSMAN_BOOTS, IT_MARKSMAN_PAULDRONS, IT_GREAT_KATANA});
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, INDIGO_CLOTH), col(C_CLOTH2, CREAM_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 4),
+                col(C_GLOW, GLOW_AETHER);
+            break;
+        case Archetype::Duellist:
+            p.species = Species::Human;
+            sl(SL_BUILD, 0.90f), sl(SL_MUSCLE, 0.62f), sl(SL_WEIGHT, 0.08f), sl(SL_HEIGHT, 0.68f);
+            applyFace(p, SCHUETZIN_FACE);
+            applyFace(p, RONIN_WOMAN_TRAITS);
+            sl(SL_NECK, 0.34f), sl(SL_WAIST, 0.22f), sl(SL_HIPS, 0.66f), sl(SL_CHEST, 0.50f), sl(SL_SHOULDERS, 0.42f), sl(SL_ARMS, 0.44f), sl(SL_LEGS, 0.90f), sl(SL_HEAD, 0.55f);
+            col(C_LIPS, NATURAL_ROSE_LIPS);
+            st(SC::Hair, int(Hair::Tied));
+            wear({IT_MARKSMAN_COAT, IT_MARKSMAN_TROUSERS, IT_MARKSMAN_BOOTS, IT_MARKSMAN_PAULDRONS, IT_GREAT_KATANA});
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, INDIGO_CLOTH), col(C_CLOTH2, CREAM_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 4),
+                col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Scrapper:  // starved scavenger: rags, a crude piston arm, gas mask, glowing oculars
             p.species = Species::Human;

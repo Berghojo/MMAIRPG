@@ -27,7 +27,7 @@ struct AbilityStat {
 const std::vector<AbilityStat>& abilityStats();
 int abilityStatIndex(const std::string& name);
 
-enum class AbilityFlag : uint8_t { AnyDirection, ThroughBodies, Evasive, Pierce, ZoneFollows };
+enum class AbilityFlag : uint8_t { AnyDirection, ThroughBodies, Evasive, Pierce, ZoneFollows, Mobile };
 
 struct ModifierOperation {
     ModifierOp op = ModifierOp::Add;

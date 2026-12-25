@@ -67,7 +67,7 @@ bool EquipmentManager::acquire(int item) {
 }
 
 EquipmentAnswer EquipmentManager::check(const EquipmentRequest& q) const {
-    if (size_t(q.cls) >= size_t(CLASS_COUNT) || size_t(q.slot) >= size_t(GEAR_SLOTS)) return EquipmentAnswer::WrongSlot;
+    if (q.cls >= ClassId::Count || size_t(q.slot) >= size_t(GEAR_SLOTS)) return EquipmentAnswer::WrongSlot;
     const int now = shown(q.cls, q.slot);
     if (q.kind == EquipmentRequest::Kind::TakeOff) return now == NO_ITEM ? EquipmentAnswer::AlreadyDone : EquipmentAnswer::Granted;
     if (!knownItem(q.item)) return EquipmentAnswer::UnknownItem;
@@ -76,7 +76,7 @@ EquipmentAnswer EquipmentManager::check(const EquipmentRequest& q) const {
         if (owns(q.item)) return EquipmentAnswer::AlreadyDone;
         return materials(item.collection) >= legendaryCatalog().exchangePrice(item) ? EquipmentAnswer::Granted : EquipmentAnswer::NoMaterials;
     }
-    if (item.cls != q.cls) return EquipmentAnswer::WrongClass;
+    if (item.cls != wardrobeOf(q.cls) || !ownsLooksFor(q.cls, item.slot)) return EquipmentAnswer::WrongClass;
     if (item.slot != q.slot) return EquipmentAnswer::WrongSlot;
     if (!owns(q.item)) return EquipmentAnswer::NotOwned;
     return now == q.item ? EquipmentAnswer::AlreadyDone : EquipmentAnswer::Granted;
@@ -86,8 +86,8 @@ EquipmentAnswer EquipmentManager::apply(const EquipmentRequest& q) {
     const EquipmentAnswer answer = check(q);
     if (answer != EquipmentAnswer::Granted) return answer;
     switch (q.kind) {
-        case EquipmentRequest::Kind::Show: state_.shown[size_t(q.cls)][size_t(q.slot)] = q.item; break;
-        case EquipmentRequest::Kind::TakeOff: state_.shown[size_t(q.cls)][size_t(q.slot)] = NO_ITEM; break;
+        case EquipmentRequest::Kind::Show: state_.shown[size_t(wardrobeOf(q.cls))][size_t(q.slot)] = q.item; break;
+        case EquipmentRequest::Kind::TakeOff: state_.shown[size_t(wardrobeOf(q.cls))][size_t(q.slot)] = NO_ITEM; break;
         case EquipmentRequest::Kind::Exchange:
             addMaterials(definition(q.item).collection, -legendaryCatalog().exchangePrice(definition(q.item)));
             acquire(q.item);

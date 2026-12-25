@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "game/sim/ability_movement.hpp"
 #include "game/sim/world_sim.hpp"
@@ -9,6 +10,7 @@ using namespace mm;
 
 namespace {
 constexpr float WARD_PAUSE = 0.5f;
+constexpr float POINT_BLANK = 0.5f;
 constexpr float SHIELD_SECONDS = 6.0f;
 constexpr float VOLLEY_RANGE = 12.0f;
 constexpr float SHOT_HEIGHT = 1.2f;
@@ -73,6 +75,7 @@ void WorldSim::raiseWarded(Actor& target, int attacker) {
     const Actor* from = find(attacker);
     const Vec2 facing{std::sin(target.anim.yaw), std::cos(target.anim.yaw)};
     target.fx.wardPause = WARD_PAUSE;
+    if (!evaded) target.breath = std::min(MAX_BREATH, target.breath + std::exchange(target.fx.wardBreath, 0));
     raise(target, TriggerEvent::Warded, {sk, slot, target.anim.pos, from ? unitOr(flat(from->anim.pos) - flat(target.anim.pos), facing) : facing, attacker, 0, 1});
 }
 
@@ -90,8 +93,12 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
     }
     switch (t.effect) {
         case TriggerEffect::Burst:
-            for (Actor& o : actors_)
-                if (hostileTo(owner, o) && length(flat(o.anim.pos) - flat(m.where)) <= t.radius + std::max(ACTOR_RADIUS * o.anim.scale, colossalGirth(o))) evolvedHit(owner, o, m, t);
+            for (Actor& o : actors_) {
+                const Vec2 way = flat(o.anim.pos) - flat(m.where);
+                if (!hostileTo(owner, o) || length(way) > t.radius + std::max(ACTOR_RADIUS * o.anim.scale, colossalGirth(o))) continue;
+                if (t.angle > 0 && length(way) > POINT_BLANK && std::acos(std::clamp(dot(way, m.direction) / length(way), -1.0f, 1.0f)) > t.angle) continue;
+                evolvedHit(owner, o, m, t);
+            }
             break;
         case TriggerEffect::Volley: evolvedVolley(owner, m, t); break;
         case TriggerEffect::Chain: evolvedChain(owner, m, t, index); break;
@@ -118,7 +125,25 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
         case TriggerEffect::Refund:
             owner.cooldown[size_t(m.slot)] = std::max(0.0f, owner.cooldown[size_t(m.slot)] - t.seconds);
             break;
+        case TriggerEffect::Quicken:
+            for (int slot = 0; slot < SKILL_SLOTS; ++slot)
+                if (slot != m.slot) owner.cooldown[size_t(slot)] = std::max(0.0f, owner.cooldown[size_t(slot)] - t.seconds);
+            break;
+        case TriggerEffect::Strike: answeringStrike(owner, m); break;
+        case TriggerEffect::Advance:
+            if (owner.ability.slot == m.slot) owner.ability.answer = m.direction, owner.ability.answerLeft = t.amount;
+            break;
     }
+}
+
+void WorldSim::answeringStrike(Actor& owner, const EvolvedMoment& m) {
+    owner.anim.yaw = std::atan2(m.direction.x, m.direction.y);
+    strike(owner, m.def, m.slot, m.def.radius, m.def.halfAngle, m.share);
+}
+
+void WorldSim::grantShield(Actor& o, float amount, float seconds) {
+    o.fx.shield = std::max(o.fx.shield, std::min(o.fx.shield + amount, o.maxHp * LARGEST_SHIELD_SHARE));
+    o.fx.shieldTime = std::max(o.fx.shieldTime, seconds);
 }
 
 void WorldSim::evolvedHit(Actor& owner, Actor& victim, const EvolvedMoment& m, const AbilityTrigger& t) {
@@ -195,10 +220,7 @@ void WorldSim::evolvedSupport(Actor& owner, const EvolvedMoment& m, const Abilit
         SkillEffects& fx = o->fx;
         switch (t.effect) {
             case TriggerEffect::Mend: heal(owner, *o, t.heal * m.share * healingOf(owner)); break;
-            case TriggerEffect::Shield:
-                fx.shield = std::max(fx.shield, std::min(fx.shield + t.amount, o->maxHp * LARGEST_SHIELD_SHARE));
-                fx.shieldTime = std::max(fx.shieldTime, t.seconds > 0 ? t.seconds : SHIELD_SECONDS);
-                break;
+            case TriggerEffect::Shield: grantShield(*o, t.amount, t.seconds > 0 ? t.seconds : SHIELD_SECONDS); break;
             case TriggerEffect::Guard: guardActor(*o, t.amount, t.seconds); break;
             case TriggerEffect::Haste: fx.haste = fx.hasteTime > 0 ? std::max(fx.haste, t.amount) : t.amount, fx.hasteTime = std::max(fx.hasteTime, t.seconds); break;
             case TriggerEffect::Empower: fx.power = fx.powerTime > 0 ? std::max(fx.power, t.amount) : t.amount, fx.powerTime = std::max(fx.powerTime, t.seconds); break;

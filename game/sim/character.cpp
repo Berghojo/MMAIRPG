@@ -348,6 +348,7 @@ StrikeSel strikeOf(const CharacterState& s) {
         case AttackStyle::SabreShield: return {step == 0 ? Strike::Forehand : step == 1 ? Strike::Backhand : Strike::ShieldBash, false};
         case AttackStyle::LanternStaff: return {step == 0 ? Strike::StaffSweep : Strike::LanternThrust, false};
         case AttackStyle::DualCleaver: return {step >= 3 ? Strike::CrossSlash : Strike::Forehand, step == 0 || step == 2};  // L, R, L, cross
+        case AttackStyle::GreatKatana: return {step == 1 ? Strike::Backhand : Strike::Forehand, false};
         case AttackStyle::Rifle: return {step == 0 ? Strike::RifleShot : Strike::RifleVent, false};
         case AttackStyle::Sword: break;
     }
@@ -2131,7 +2132,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float readyRifleGrip = wp.rest == WeaponRest::Shouldered ? smooth(0.55f, 0.98f, drawn) * (1.0f - vent) * skillGrip * (1.0f - dashLegW) : 0.0f;
     const float rifleGrip = (d.init ? d.grip : std::max(readyRifleGrip, smooth(0.85f, 1.0f, aim) * (1.0f - vent) * skillGrip)) * castFree * (1.0f - deathW);
     const bool twoGrip = gripsWithBothHands(wp, s.offhand) && wp.rest != WeaponRest::Shouldered;
-    const float gripW = std::max(twoGrip ? smooth(0.6f, 0.9f, drawn) * castFree * (1.0f - deathW) : 0.0f, rifleGrip);
+    const float gripW = std::max(twoGrip ? smooth(0.72f, 0.98f, drawn) * castFree * (1.0f - deathW) : 0.0f, rifleGrip);
     if (gripW > 0.001f) {
         Vec3 hand;
         Quat handRot;

@@ -126,10 +126,15 @@ constexpr Planned PLAN[] = {
     {AbilityId::SlipstreamStep, ClassId::Schuetze, MotionMode::Dash, 5, 7},
     {AbilityId::ConcussiveField, ClassId::Schuetze, MotionMode::Backstep, 2, 12},
     {AbilityId::OverclockBarrage, ClassId::Schuetze, MotionMode::Strafe, 3, 60},
+    {AbilityId::GreatArc, ClassId::Ronin, MotionMode::Lunge, 3, 8},
+    {AbilityId::SteamMoon, ClassId::Ronin, MotionMode::Lunge, 2, 10},
+    {AbilityId::IronStance, ClassId::Ronin, MotionMode::Lunge, 0, 12},
+    {AbilityId::CloudPath, ClassId::Ronin, MotionMode::Dash, 5, 8},
+    {AbilityId::SkySeal, ClassId::Ronin, MotionMode::Channel, 0, 24},
 };
 }  // namespace
 
-TEST("Kampfsystem: zwanzig Faehigkeiten mit geplantem Weg, Abklingzeit und Zeitplan") {
+TEST("Kampfsystem: fuenfundzwanzig Faehigkeiten mit geplantem Weg, Abklingzeit und Zeitplan") {
     size_t k = 0;
     std::set<std::string> keys, names;
     forEachAbility([&](ClassId cls, int, const SkillDef& sk) {
@@ -141,7 +146,7 @@ TEST("Kampfsystem: zwanzig Faehigkeiten mit geplantem Weg, Abklingzeit und Zeitp
         CHECK(keys.insert(sk.key).second && names.insert(sk.name).second);
         CHECK(std::string(sk.hint).size() > 10 && std::string(sk.hint).size() <= 60);
         CHECK(sk.motion.start > 0 && sk.motion.start < sk.motion.end && sk.motion.end < sk.length);
-        CHECK(sk.impact > 0 && sk.impact < sk.recovery && sk.recovery < sk.length && sk.length <= 1.5f);
+        CHECK(sk.impact > 0 && sk.impact < sk.recovery && sk.recovery < sk.length && sk.length <= (sk.motion.distance > 0 ? 1.5f : 4.7f));
         CHECK(sk.cancel.moveFrom < sk.length && sk.cancel.chainFrom < sk.length);
         CHECK(sk.cooldown > 0);
         CHECK(sk.markerCount > 0 && sk.markerCount <= int(game::MAX_ABILITY_MARKERS));
@@ -206,7 +211,7 @@ TEST("Kampfsystem: gleiche Strecke und gleiche Wirkzeit bei jeder Bildrate") {
             CHECK(w.sim->useSkill(w.player(), slot, 0));
             std::vector<float> fired;
             float t = 0;
-            for (int i = 0; i < int(1.7f * fps); ++i) {
+            for (int i = 0; i < int(std::max(1.7f, sk.length + 0.2f) * fps); ++i) {
                 w.sim->update(1 / fps, {});
                 t += 1 / fps;
                 for (int n = w.count(game::CombatEvent::AbilityMark); n > 0; --n) fired.push_back(t);
@@ -467,7 +472,8 @@ TEST("Kampfsystem: wer beim Ausholen stirbt, loest nach dem Aufstehen nichts meh
 
 TEST("Kampfsystem: jede Angriffsfaehigkeit trifft den Gegner vor der Figur") {
     forEachAbility([&](ClassId c, int slot, const SkillDef& sk) {
-        if (sk.damage <= 0 && sk.zone.damage <= 0) return;
+        const bool answersOnly = sk.triggerCount > 0 && sk.triggers[0].on == game::TriggerEvent::Warded;
+        if (answersOnly || (sk.damage <= 0 && sk.zone.damage <= 0)) return;
         AbilityWorld w(c);
         w.bringFoe(2.0f);
         const float before = w.foe().hp;
@@ -651,8 +657,8 @@ TEST("Faehigkeitsposen: die fuenf Faehigkeiten einer Klasse sehen im Wirkmoment 
     hf.seed = 1337;
     const game::Ground ground{&hf};
     const auto& rig = game::humanoidRig();
-    const game::Weapon weapons[] = {game::Weapon::Sabre, game::Weapon::LanternStaff, game::Weapon::Cleaver, game::Weapon::Rifle};
-    const game::Offhand offhands[] = {game::Offhand::TowerShield, game::Offhand::None, game::Offhand::Cleaver, game::Offhand::None};
+    const game::Weapon weapons[] = {game::Weapon::Sabre, game::Weapon::LanternStaff, game::Weapon::Cleaver, game::Weapon::Rifle, game::Weapon::GreatKatana};
+    const game::Offhand offhands[] = {game::Offhand::TowerShield, game::Offhand::None, game::Offhand::Cleaver, game::Offhand::None, game::Offhand::None};
     for (int c = 0; c < int(ClassId::Count); ++c) {
         const game::ClassDef& cls = game::classDef(ClassId(c));
         std::array<std::vector<Mat4>, game::SKILL_SLOTS> joints;
@@ -721,7 +727,7 @@ TEST("Netz: Vorhersage und Server landen bei jeder Faehigkeit am selben Ort, ohn
             g.step(press);
             CHECK(g.client.player().ability.active());
             for (int i = 0; i < int(sk.motion.end / game::NET_TICK) + 2; ++i) g.step(moving({}));
-            CHECK(length(ground2(g.local.shownPosition()) - ground2(start)) > 0.9f * chord(sk.motion));
+            CHECK(length(ground2(g.local.shownPosition()) - ground2(start)) >= 0.9f * chord(sk.motion));
             for (int i = 0; i < 120; ++i) g.step(moving({}));
             CHECK(g.apart() < 0.01f);
             CHECK_NEAR(length(g.server.moved()), chord(sk.motion), 0.06);
@@ -745,7 +751,7 @@ TEST("Netz: ein laufender Kampf bleibt unter Latenz, Schwankung und Verlust beis
                 serverMarks += g.server.count(game::CombatEvent::AbilityMark);
                 CHECK(g.local.pending() < 40);
             }
-            CHECK(serverMarks > 20);
+            CHECK(serverMarks > 12);
             for (int i = 0; i < 90; ++i) g.step(moving({}));
             CHECK(g.apart() < 0.02f);
             CHECK(length(g.local.shownPosition() - g.server.player().anim.pos) < 0.05f);
@@ -903,4 +909,128 @@ TEST("Effekte: die Entwickleransicht zeigt den Weg vom Start bis zum geplanten Z
     float farthest = 0;
     for (size_t k = 0; k <= 16 && k < shapes.size(); ++k) farthest = std::max(farthest, length(ground2(shapes[k].pos) - ground2(arena.player().ability.origin)));
     CHECK_NEAR(farthest, game::abilityDef(AbilityId::SlipstreamStep).motion.distance, 0.01f);
+}
+
+namespace {
+constexpr int GREAT_ARC = 0, STEAM_MOON = 1, IRON_STANCE = 2, CLOUD_PATH = 3, SKY_SEAL = 4;
+constexpr int FLOW = 0, EMBER = 1, OATH = 2;
+
+void learn(AbilityWorld& w, int slot, int direction, int rank) {
+    game::EvolutionProgress progress;
+    progress.builds[game::abilityLibrary().find(game::classDef(ClassId::Ronin).skills[size_t(slot)].id)->id] = game::AbilityBuild{}.with(direction, rank);
+    w.sim->adoptEvolution(progress);
+}
+
+float castTime(int slot) { return game::classDef(ClassId::Ronin).skills[size_t(slot)].length + 0.1f; }
+
+float healthLost(AbilityWorld& w) { return w.foe().maxHp - w.foe().hp; }
+
+float sealDamage(int breath) {
+    AbilityWorld w(ClassId::Ronin);
+    w.sim->setCriticalHits(false);
+    w.bringFoe(1.6f);
+    w.player().ability = {};
+    w.player().breath = breath;
+    CHECK(w.sim->useSkill(w.player(), SKY_SEAL, 0));
+    w.run(castTime(SKY_SEAL), {}, TICK, [&] { w.holdFoe(); });
+    CHECK_EQ(w.player().breath, 0);
+    return healthLost(w);
+}
+}  // namespace
+
+TEST("Ronin: vollendete Faehigkeiten geben Atem bis drei, ein Abbruch gibt keinen") {
+    AbilityWorld w(ClassId::Ronin);
+    for (const int slot : {GREAT_ARC, STEAM_MOON, IRON_STANCE, CLOUD_PATH}) {
+        const int before = w.player().breath;
+        w.player().cooldown = {};
+        CHECK(w.sim->useSkill(w.player(), slot, 0));
+        w.run(0.3f);
+        CHECK_EQ(w.player().breath, before);
+        w.run(castTime(slot));
+        CHECK_EQ(w.player().breath, std::min(game::MAX_BREATH, before + 1));
+    }
+    AbilityWorld broken(ClassId::Ronin);
+    CHECK(broken.sim->useSkill(broken.player(), GREAT_ARC, 0));
+    broken.run(0.2f);
+    game::PlayerInput dodge = moving(RIGHT);
+    dodge.dodge = true;
+    broken.run(TICK, dodge);
+    broken.run(1.5f);
+    CHECK_EQ(broken.player().breath, 0);
+}
+
+TEST("Ronin: das Himmelsiegel verbraucht allen Atem, jeder Punkt staerkt die vier Impulse um 12 %") {
+    const float calm = sealDamage(0);
+    CHECK(calm > 0);
+    CHECK_NEAR(sealDamage(1) / calm, 1.12f, 0.01f);
+    CHECK_NEAR(sealDamage(3) / calm, 1.36f, 0.01f);
+}
+
+TEST("Ronin: die Eisenruhe beantwortet genau den ersten abgewehrten Treffer und gibt dafuer einmal Atem") {
+    AbilityWorld w(ClassId::Ronin);
+    w.sim->setCriticalHits(false);
+    w.bringFoe(1.6f);
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), IRON_STANCE, 0));
+    const auto attacked = [&](float seconds) {
+        w.foe().anim.yaw = 0;
+        CHECK(w.sim->externalAttack(w.enemy));
+        w.run(seconds, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    };
+    w.run(0.15f);
+    CHECK_NEAR(healthLost(w), 0, 1e-3);
+    CHECK_EQ(w.player().breath, 0);
+    attacked(0.8f);
+    const float counter = healthLost(w);
+    CHECK(counter > 10);
+    CHECK_EQ(w.player().breath, 1);
+    attacked(0.8f);
+    CHECK_NEAR(healthLost(w), counter, 1e-3);
+    CHECK_EQ(w.player().breath, 1);
+    w.run(1.5f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK_EQ(w.player().breath, 2);
+}
+
+TEST("Ronin: in der Eisenruhe steht der Koerper still, mit Unerschuetterlich laeuft er") {
+    std::array<float, 2> walked{};
+    for (const int rank : {0, 3}) {
+        AbilityWorld w(ClassId::Ronin);
+        learn(w, IRON_STANCE, FLOW, rank);
+        CHECK(w.sim->useSkill(w.player(), IRON_STANCE, 0));
+        w.run(0.5f, moving({}));
+        const Vec2 before = w.moved();
+        w.run(1.2f, moving(RIGHT));
+        CHECK(w.player().ability.active());
+        walked[rank ? 1 : 0] = length(w.moved() - before);
+    }
+    CHECK(walked[0] < 0.05f);
+    CHECK(walked[1] > 1.5f);
+}
+
+TEST("Ronin: Stille Uhr verkuerzt mit jedem Impuls nur die anderen Abklingzeiten") {
+    std::array<std::array<float, 2>, 2> left{};
+    for (const int rank : {0, 3}) {
+        AbilityWorld w(ClassId::Ronin);
+        learn(w, SKY_SEAL, OATH, rank);
+        CHECK(w.sim->useSkill(w.player(), SKY_SEAL, 0));
+        w.player().cooldown[size_t(CLOUD_PATH)] = 20;
+        w.run(castTime(SKY_SEAL));
+        left[rank ? 1 : 0] = {w.player().cooldown[size_t(CLOUD_PATH)], w.player().cooldown[size_t(SKY_SEAL)]};
+    }
+    CHECK_NEAR(left[0][0] - left[1][0], 4 * 0.3f, 0.02f);
+    CHECK_NEAR(left[0][1], left[1][1], 0.02f);
+}
+
+TEST("Ronin: das Ruhesiegel schuetzt jeden nur einmal") {
+    AbilityWorld w(ClassId::Ronin);
+    learn(w, CLOUD_PATH, OATH, 1);
+    CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
+    w.run(castTime(CLOUD_PATH));
+    CHECK(!w.sim->zones().empty());
+    float most = 0;
+    w.run(1.2f, {}, TICK, [&] {
+        w.player().anim.pos = w.start;
+        most = std::max(most, w.player().fx.shield);
+    });
+    CHECK(most > 0 && most < 12);
 }

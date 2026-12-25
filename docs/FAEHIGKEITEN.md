@@ -1,6 +1,6 @@
 # Entwicklung der Faehigkeiten
 
-Jede der 20 Klassenfaehigkeiten hat ein Netz aus **109 Knoten**: zwoelf Speichen zu je neun Ringen und eine **Krone**.
+Jede der 25 Klassenfaehigkeiten hat ein Netz aus **109 Knoten**: zwoelf Speichen zu je neun Ringen und eine **Krone**.
 Punkte lassen sich frei verteilen; keine Kombination steht als eigene Faehigkeit im Code, jede wird aus der Grundfaehigkeit
 und den gewaehlten Knoten zusammengesetzt.
 

@@ -153,6 +153,7 @@ void retrain(Actor& a, ClassId cls, int look) {
     a.boosts = {};
     a.triggered = {};
     a.fx = {};
+    a.breath = 0;
     a.energy = a.maxEnergy, a.energyDelay = 0;
     const Action act = a.anim.action;
     if (a.alive() && (act == Action::Attack1 || act == Action::Attack2 || act == Action::Attack3 || act == Action::Cast || act == Action::Skill))
@@ -443,7 +444,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
     a.fx.stallTime = std::max(0.0f, a.fx.stallTime - dt);
     for (float& c : a.cooldown) c = std::max(0.0f, c - recovery);
     SkillEffects& f = a.fx;
-    f.guardTime = std::max(0.0f, f.guardTime - dt);
+    if (f.guardTime > 0 && (f.guardTime -= dt) <= 0) f.guardTime = 0, f.wardSlot = -1, f.wardBreath = 0;
     f.tauntTime = std::max(0.0f, f.tauntTime - dt);
     f.stunTime = std::max(0.0f, f.stunTime - dt);
     f.hasteTime = std::max(0.0f, f.hasteTime - dt);

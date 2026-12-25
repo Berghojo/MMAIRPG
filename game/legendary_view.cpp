@@ -252,7 +252,7 @@ void Game::drawLegendary(int w, int h) {
     K.text("Beute der Weltbosse", left, L.panel.y + 41 * u, K.title(26));
     for (int c = 0; c < CLASS_COUNT; ++c) {
         const HeroBox& b = L.classes[size_t(c)];
-        const bool chosen = ClassId(c) == legendaryMenu_.cls(), own = ClassId(c) == sim_->player().cls;
+        const bool chosen = ClassId(c) == legendaryMenu_.cls(), own = ClassId(c) == wardrobeOf(sim_->player().cls);
         K.b.shape(b.x, b.y, b.w, b.h, ShapeStyle{chosen ? CELL_CHOSEN : b.contains(evolutionMouseX_, evolutionMouseY_) ? CELL_HOVER : CELL, chosen ? hud::GOLD : hud::withAlpha(BRASS, 0.6f), 5 * u, 1.3f * u, 1, 0.75f});
         K.text(classDef(ClassId(c)).name, b.x + b.w / 2, b.y + b.h / 2, K.label(12, chosen ? hud::GOLD : own ? hud::TEXT : hud::DIM).at(Align::Center, VAlign::Middle));
     }

@@ -73,6 +73,11 @@ EffectPalette effectPalette(AbilityId id) {
         case AbilityId::RestorationBeacon:
         case AbilityId::EmergencyWard:
         case AbilityId::LifelineProtocol: return {{0.02f, 0.8f, 0.36f}, {0.3f, 1.0f, 0.56f}, {0.15f, 1.0f, 0.5f}};
+        case AbilityId::GreatArc:
+        case AbilityId::SteamMoon:
+        case AbilityId::IronStance:
+        case AbilityId::CloudPath:
+        case AbilityId::SkySeal: return {{0.12f, 0.36f, 0.86f}, {0.5f, 0.72f, 1.0f}, {0.4f, 0.64f, 1.0f}};
         case AbilityId::TwinArc:
         case AbilityId::Shadowstep:
         case AbilityId::Whirlwind:
@@ -322,6 +327,30 @@ void appendBodyEffect(const SkillDef& def, float time, const EffectAnchor& ancho
             }
             break;
         }
+        case AbilityId::GreatArc:
+            if (time < motion.start) {
+                const float charged = time / motion.start;
+                b.add(EffectKind::Orb, front * -0.5f + rightSide(anchor.yaw) * 0.5f + Vec3{0, 1.35f * anchor.scale, 0}, 0.08f + 0.16f * charged, 0.2f);
+                EffectShape& gather = b.add(EffectKind::Spiral, {0, 0.05f, 0}, 0.9f - 0.3f * charged, std::fmod(time * 2.5f, 1.0f));
+                gather.height = 1.6f, gather.span = 1.4f, gather.alpha = 0.5f * charged;
+            }
+            break;
+        case AbilityId::IronStance: {
+            const float shown = std::clamp(std::min(time / 0.15f, (def.recovery - time) / 0.2f), 0.0f, 1.0f);
+            if (shown <= 0) break;
+            EffectShape& wall = b.add(EffectKind::Dome, front * 0.35f, 1.15f, STEADY_RUNE_AGE);
+            wall.height = 2.0f, wall.alpha = 0.55f * shown;
+            b.add(EffectKind::GroundRune, {}, 1.3f, STEADY_RUNE_AGE).alpha = 0.6f * shown;
+            break;
+        }
+        case AbilityId::SkySeal: {
+            const float shown = std::clamp(std::min(time / 0.4f, (motion.end - time) / 0.3f), 0.0f, 1.0f);
+            if (shown <= 0) break;
+            EffectShape& seal = b.add(EffectKind::GroundRune, {}, def.radius, STEADY_RUNE_AGE);
+            seal.alpha = 0.7f * shown, seal.yaw = time * 0.4f;
+            b.add(EffectKind::Rays, {}, def.radius * 0.95f, STEADY_RUNE_AGE).height = 0.6f + 0.8f * shown;
+            break;
+        }
         case AbilityId::PhantomGuard:
             if (time < def.impact) {
                 EffectShape& s = b.add(EffectKind::Dome, {}, 1.15f, 0.12f + 0.5f * time / def.impact);
@@ -564,6 +593,20 @@ void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, Ab
             s.height = 2.0f, s.span = t.effect == TriggerEffect::Haste ? 1.2f : 2.4f;
             return;
         }
+        case TriggerEffect::Strike:
+            b.slash(std::max(def.radius, 1.4f), 2.4f, 0.25f, CHEST, progress);
+            b.add(EffectKind::Star, ahead(anchor.yaw) * 0.8f + Vec3{0, CHEST * anchor.scale, 0}, 0.9f, progress);
+            return;
+        case TriggerEffect::Advance:
+            for (int k = 0; k < 3; ++k) {
+                EffectShape& s = b.add(EffectKind::Streak, {0, (0.35f + 0.4f * float(k)) * anchor.scale, 0}, 0.07f, 0.1f + 0.8f * progress);
+                s.height = t.amount;
+            }
+            return;
+        case TriggerEffect::Quicken:
+            b.add(EffectKind::GearRing, {0, CHEST * anchor.scale, 0}, 0.45f, progress);
+            b.add(EffectKind::Star, {0, CHEST * anchor.scale, 0}, 0.5f, progress);
+            return;
         case TriggerEffect::Refund:
         case TriggerEffect::Echo: b.add(EffectKind::Star, {0, CHEST * anchor.scale, 0}, 0.7f, progress); return;
         case TriggerEffect::Volley:
@@ -602,6 +645,10 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
             steady(EffectKind::GroundRune, def.radius);
             steady(EffectKind::Rays, def.radius * 0.95f).height = 1.7f;
             b.add(EffectKind::Shockwave, {}, def.radius, beat).alpha = 0.6f * shown;
+            if (def.shield > 0) {
+                EffectShape& shelter = steady(EffectKind::Dome, def.radius);
+                shelter.height = 1.5f, shelter.alpha = 0.5f * shown;
+            }
             break;
         case ZoneKind::Beacon:
             steady(EffectKind::GroundRune, 1.5f);
@@ -637,6 +684,12 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
             break;
         }
         case ZoneKind::Trail:
+            if (def.shield > 0) {
+                steady(EffectKind::GroundRune, def.radius).alpha = 0.7f * shown;
+                EffectShape& shelter = steady(EffectKind::Dome, def.radius * 0.8f);
+                shelter.height = 0.7f, shelter.alpha = 0.4f * shown;
+                break;
+            }
             steady(EffectKind::GroundCrack, def.radius).alpha = 0.8f * shown;
             b.add(EffectKind::Star, {0, 0.25f + 0.5f * beat, 0}, 0.35f, beat).alpha = shown;
             break;

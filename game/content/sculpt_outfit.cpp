@@ -2556,6 +2556,7 @@ const StowSocket WEAPON_STOW[size_t(Weapon::Count)] = {
     {StowReach::Back, true, -0.14f, -0.22f, 0.14f, 0, {-PI / 2, PI / 2, -0.6f}},                      // hammer: across the back, head up left, flat
     {StowReach::Back, true, -0.12f, -0.4f, 0.05f, 0, {-PI / 2, PI, -0.45f}},                          // lantern staff: diagonal, lantern over the left shoulder
     {StowReach::Back, true, 0.1f, -0.3f, 0.08f, 0, {-PI / 2, PI, 0.5f}},                             // rifle: slung diagonally, muzzle over the right shoulder, scope clear of the back
+    {StowReach::Back, true, -0.2f, 0.3f, 0.03f, 0, {PI / 2, PI / 2, 0.5f}},
 };
 const StowSocket OFFHAND_STOW[size_t(Offhand::Count)] = {
     {},

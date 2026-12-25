@@ -41,6 +41,23 @@ constexpr uint32_t BAR_FILL = packColor(12, 14, 20, 226);
 constexpr uint32_t BAR_EDGE = packColor(150, 118, 66, 235);
 constexpr uint32_t WELL = packColor(5, 6, 10, 235);
 constexpr uint32_t EXPERIENCE = packColor(150, 118, 224);
+constexpr uint32_t BREATH = packColor(72, 236, 224);
+constexpr float BREATH_WIDTH = 7.0f;
+constexpr float BREATH_HEIGHT = 12.0f;
+
+bool usesBreath(const Actor& hero) {
+    return std::any_of(classDef(hero.cls).skills.begin(), classDef(hero.cls).skills.end(), [](const SkillDef& skill) { return skill.breath.gain > 0; });
+}
+
+void drawBreath(const hud::Kit& K, int breath, float x, float y, float height) {
+    const float u = K.u, step = height / float(MAX_BREATH);
+    for (int k = 0; k < MAX_BREATH; ++k) {
+        const float top = y + height - step * float(k + 1) + (step - BREATH_HEIGHT * u) / 2;
+        const bool held = k < breath;
+        if (held) K.glow(x, top, BREATH_WIDTH * u, BREATH_HEIGHT * u, hud::withAlpha(BREATH, 0.7f), 7 * u, 3);
+        K.b.shape(x, top, BREATH_WIDTH * u, BREATH_HEIGHT * u, ShapeStyle{held ? BREATH : WELL, held ? BREATH : hud::withAlpha(BAR_EDGE, 0.6f), 2 * u, std::max(1.0f, u)});
+    }
+}
 
 void barPanel(const hud::Kit& K, float x, float y, float w, float h) {
     const float u = K.u, below = 8 * u;
@@ -147,6 +164,7 @@ void Game::drawSkillRow(const hud::Kit& K, const Actor& hero, float x, float y) 
     ActionSlot attack;
     attack.tint = packColor(220, 214, 200);
     drawSlot(K, x, smallY, smallSize, "LMB", attack);
+    if (usesBreath(hero)) drawBreath(K, hero.breath, x + smallSize + (SIDE_GAP - BREATH_WIDTH) * u / 2, smallY, smallSize);
     x += smallSize + SIDE_GAP * u;
     for (int s = 0; s < SKILL_SLOTS; ++s) {
         const size_t i = size_t(s);

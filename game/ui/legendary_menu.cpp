@@ -16,7 +16,7 @@ int cycled(int value, int step, int count) { return (value + step + count) % cou
 
 void LegendaryMenu::open(ClassId hero, const EquipmentManager& gear) {
     open_ = true;
-    cls_ = hero;
+    cls_ = wardrobeOf(hero);
     notice_.clear();
     int most = -1;
     for (int c = 0; c < BOSS_COLLECTIONS; ++c) {

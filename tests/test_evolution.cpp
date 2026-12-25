@@ -122,9 +122,9 @@ TEST("Entwicklung: jede Faehigkeit hat ueber hundert Knoten, alles eindeutig und
         }
         CHECK(a.reachable(everyNode()));
     });
-    CHECK_EQ(abilities, 20);
+    CHECK_EQ(abilities, 25);
     CHECK(EVOLUTION_NODES >= 100);
-    CHECK_EQ(int(ids.size()), 20 * EVOLUTION_NODES);
+    CHECK_EQ(int(ids.size()), 25 * EVOLUTION_NODES);
     for (const std::string& problem : compositionProblems(abilityLibrary())) report(false, problem);
 }
 
@@ -132,7 +132,7 @@ TEST("Entwicklung: ohne Raenge bleibt jede Faehigkeit genau ihre Grundform") {
     forEachDefinition([](const AbilityDefinition& a) {
         CHECK_EQ(behaviourDigest(abilityDef(a.base.id)), behaviourDigest(abilityDef(a.base.id, {})));
         const SkillDef& def = abilityDef(a.base.id, {});
-        CHECK(def.stageCount == 0 && def.triggerCount == 0 && def.zoneCount == 0);
+        CHECK(def.stageCount == 0 && def.triggerCount == a.base.triggerCount && def.zoneCount == 0);
         CHECK_NEAR(def.length, a.base.length, 1e-6);
         CHECK_EQ(def.markerCount, a.base.markerCount);
     });
@@ -166,7 +166,7 @@ TEST("Entwicklung: Zeitplan, Weg, Kosten und Abklingzeit sind in jeder Kombinati
     forEachBuild([](const AbilityDefinition& a, AbilityBuild build) {
         const SkillDef& def = abilityDef(a.base.id, build);
         const std::string name = named(a, build);
-        report(totalDistance(def) >= 1.0f && totalDistance(def) < 25.0f, name + ": Weg");
+        report(totalDistance(def) >= std::min(1.0f, a.base.motion.distance) && totalDistance(def) < 25.0f, name + ": Weg");
         report(def.cooldown >= 0.5f && def.cooldown <= a.base.cooldown, name + ": Abklingzeit");
         report(def.length < a.base.length + 2.0f && def.recovery <= def.length && def.cancel.chainFrom <= def.length && def.cancel.moveFrom <= def.length, name + ": Dauer");
         float from = def.motion.end;
@@ -291,7 +291,7 @@ TEST("Entwicklung: Posen bleiben in jeder Kombination endlich und beginnen und e
             CHECK(std::isfinite(pose.spin + pose.drop + pose.hop + pose.spinePitch + pose.rFwd + pose.lFwd));
             const float now = AnimationEventController::clipTime(def, clip, t);
             CHECK(now >= 0 && now <= clip.length + 1e-4f);
-            report(std::abs(now - before) < 0.45f, named(a, build) + ": Pose springt");
+            report(std::abs(now - before) < 0.45f, named(a, build) + ": Pose springt bei " + std::to_string(t) + " s von " + std::to_string(before) + " nach " + std::to_string(now));
             before = now;
         }
         if (build.invested() > 0) CHECK_NEAR(AnimationEventController::clipTime(def, clip, clip.impact), clip.impact, 1e-5);

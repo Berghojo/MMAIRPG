@@ -383,6 +383,88 @@ void overclockBarrage(SkillPose& p, float t, const Def& d, float side) {
     strideLegs(p, t, d, {.forward = 0, .side = -side, .reach = 0.3f, .lift = 0.1f, .steps = 5, .first = side > 0 ? 0 : 1, .width = 0.1f});
 }
 
+void greatArc(SkillPose& p, float t, const Def& d, float) {
+    const Beats b(d);
+    bothArms(p, t, b);
+    const float charge = bump(0.05f, b.wind * 0.75f, b.wind, b.hit, t), after = b.hit + 0.12f;
+    const float tremble = charge * 0.02f * std::sin(t * 58.0f);
+    armR(p, track(t, {{0, 0.5f}, {b.wind * 0.75f, 1.25f}, {b.wind, 1.35f}, {b.hit, 1.45f, E::In}, {after, 0.95f, E::Out}, {b.recover, 0.7f}, {b.end, 0.5f}}) + tremble,
+         track(t, {{0, -0.2f}, {b.wind * 0.75f, -1.25f}, {b.wind, -1.4f}, {b.hit, 0.35f, E::In}, {after, 0.75f, E::Out}, {b.recover, 0.45f}, {b.end, -0.2f}}),
+         track(t, {{0, 0.85f}, {b.wind, 1.35f}, {b.hit, 0.12f, E::In}, {b.recover, 0.5f}, {b.end, 0.85f}}));
+    armL(p, track(t, {{0, 0.65f}, {b.wind, 1.3f}, {b.hit, 1.3f, E::In}, {after, 0.8f}, {b.end, 0.65f}}), track(t, {{0, -0.2f}, {b.wind, -0.75f}, {b.hit, 0.1f, E::In}, {after, 0.5f}, {b.end, -0.2f}}), 0.95f);
+    p.chestYaw = track(t, {{0, 0}, {b.wind * 0.75f, -0.95f}, {b.wind, -1.1f}, {b.hit, 0.65f, E::In}, {after, 1.05f, E::Out}, {b.recover, 0.7f}, {b.end, 0}});
+    p.spinePitch = 0.24f * charge + track(t, {{0, 0}, {b.wind, 0}, {b.hit, 0.3f, E::In}, {b.recover, 0.22f}, {b.end, 0}});
+    p.drop = 0.2f * charge + 0.18f * bump(b.wind, b.hit, b.recover, b.end, t);
+    p.lunge = track(t, {{0, 0}, {b.wind, -0.12f}, {b.hit, 0.18f, E::In}, {b.recover, 0.12f}, {b.end, 0}});
+    strideLegs(p, t, d, {.reach = 0.5f, .lift = 0.1f, .steps = 2, .first = 1, .width = 0.08f});
+}
+
+void steamMoon(SkillPose& p, float t, const Def& d, float) {
+    const Beats b(d);
+    bothArms(p, t, b);
+    const float after = b.hit + 0.16f;
+    armR(p, track(t, {{0, 0.5f}, {b.wind, 1.0f}, {b.arrive, 1.15f}, {b.hit, 1.45f, E::In}, {after, 1.3f, E::Out}, {b.recover, 0.9f}, {b.end, 0.5f}}),
+         track(t, {{0, -0.2f}, {b.wind, 0.6f}, {b.arrive, 0.9f}, {b.hit, -0.6f, E::In}, {after, -1.4f, E::Out}, {b.recover, -0.95f}, {b.end, -0.2f}}),
+         track(t, {{0, 0.85f}, {b.arrive, 1.45f}, {b.hit, 0.1f, E::In}, {b.recover, 0.45f}, {b.end, 0.85f}}), track(t, {{0, 0}, {b.wind, 1.0f}, {after, 1.0f}, {b.end, 0}}));
+    armL(p, track(t, {{0, 0.65f}, {b.arrive, 1.2f}, {b.hit, 1.3f, E::In}, {b.recover, 0.9f}, {b.end, 0.65f}}), track(t, {{0, -0.2f}, {b.arrive, 0.45f}, {b.hit, -0.55f, E::In}, {after, -0.8f}, {b.end, -0.2f}}), 0.9f);
+    p.chestYaw = track(t, {{0, 0}, {b.wind, 0.8f}, {b.arrive, 1.1f}, {b.hit, -0.6f, E::In}, {after, -1.15f, E::Out}, {b.recover, -0.75f}, {b.end, 0}});
+    p.spineRoll = 0.14f * bump(b.arrive, b.hit, after, b.end, t);
+    p.spinePitch = track(t, {{0, 0}, {b.arrive, 0.12f}, {b.hit, 0.3f, E::In}, {b.recover, 0.2f}, {b.end, 0}});
+    p.drop = 0.22f * bump(0.05f, b.arrive, b.recover, b.end, t);
+    strideLegs(p, t, d, {.reach = 0.36f, .lift = 0.1f, .steps = 2, .first = 0, .width = 0.12f});
+}
+
+void ironStance(SkillPose& p, float t, const Def& d, float) {
+    const Beats b(d);
+    p.rightWeight = p.leftWeight = envelope(t, b.end, 0.1f, 0.24f);
+    const float held = bump(0.0f, 0.18f, b.recover, b.end, t), breathing = 0.02f * std::sin(t * 3.4f) * held;
+    armR(p, lerpf(0.5f, 1.28f, held) + breathing, lerpf(-0.2f, 0.1f, held), lerpf(0.85f, 1.35f, held), 0.9f * held);
+    armL(p, lerpf(0.65f, 1.35f, held) + breathing, lerpf(-0.2f, -0.28f, held), lerpf(0.95f, 1.3f, held));
+    p.chestYaw = -0.28f * held;
+    p.spinePitch = 0.1f * held - breathing;
+    p.headPitch = -0.05f * held;
+    p.drop = 0.17f * held - 0.5f * breathing;
+    strideLegs(p, t, d, {.reach = 0.24f, .lift = 0.06f, .steps = 2, .first = 1, .width = 0.12f});
+}
+
+void cloudPath(SkillPose& p, float t, const Def& d, float) {
+    const Beats b(d);
+    bothArms(p, t, b);
+    const float run = bump(b.wind - 0.05f, b.wind + 0.05f, b.arrive - 0.06f, b.arrive + 0.04f, t), stop = bump(b.arrive - 0.05f, b.arrive + 0.05f, b.recover, b.end, t);
+    armR(p, track(t, {{0, 0.5f}, {b.wind, -0.35f}, {b.arrive - 0.08f, -0.55f}, {b.arrive + 0.06f, 1.2f, E::Out}, {b.end, 0.5f}}),
+         track(t, {{0, -0.2f}, {b.wind, -0.55f}, {b.arrive - 0.08f, -0.7f}, {b.arrive + 0.06f, -1.1f, E::Out}, {b.end, -0.2f}}),
+         track(t, {{0, 0.85f}, {b.wind, 0.4f}, {b.arrive, 0.25f}, {b.end, 0.85f}}));
+    armL(p, track(t, {{0, 0.65f}, {b.wind, 0.35f}, {b.arrive, 0.2f}, {b.end, 0.65f}}), track(t, {{0, -0.2f}, {b.wind, -0.45f}, {b.arrive, -0.5f}, {b.end, -0.2f}}), 0.7f);
+    p.spinePitch = 0.62f * run - 0.08f * stop;
+    p.pelvisPitch = 0.16f * run;
+    p.headPitch = -0.34f * run;
+    p.chestYaw = -0.5f * run - 0.25f * stop;
+    p.drop = 0.18f * run + 0.2f * stop;
+    strideLegs(p, t, d, {.reach = 0.52f, .lift = 0.18f, .steps = 3, .first = 1, .width = 0.03f});
+}
+
+void skySeal(SkillPose& p, float t, const Def& d, float) {
+    const Beats b(d);
+    bothArms(p, t, b);
+    constexpr float RAISE = 0.42f, SLAM = 0.08f;
+    float pulse = 0, jolt = 0;
+    for (int i = 0; i < d.markerCount; ++i) {
+        const AbilityMarker& m = d.markers[size_t(i)];
+        if (m.cue != AbilityCue::Burst || m.recast) continue;
+        pulse = std::max(pulse, bump(m.time - RAISE, m.time - SLAM, m.time - SLAM, m.time, t));
+        jolt += decayingShake(t, m.time, 14.0f, 58.0f);
+    }
+    const float planted = bump(0.0f, b.wind, b.arrive, b.end, t);
+    armR(p, lerpf(0.5f, 0.95f, planted) + 0.75f * pulse + 0.05f * jolt, lerpf(-0.2f, -0.05f, planted), lerpf(0.85f, 0.75f, planted) + 0.35f * pulse);
+    armL(p, lerpf(0.65f, 1.0f, planted) + 0.75f * pulse + 0.05f * jolt, lerpf(-0.2f, -0.12f, planted), lerpf(0.95f, 0.8f, planted) + 0.35f * pulse);
+    p.spinePitch = 0.2f * planted - 0.26f * pulse + 0.04f * jolt;
+    p.headPitch = 0.12f * planted - 0.2f * pulse;
+    p.drop = 0.2f * planted - 0.12f * pulse;
+    if (d.motion.distance >= 1) return strideLegs(p, t, d, {.reach = 0.2f, .lift = 0.07f, .steps = 8, .first = 1, .width = 0.12f});
+    p.legOverride = planted;
+    feet(p, 0.1f, -0.12f, 0.15f, -0.15f);
+}
+
 using PoseFn = void (*)(SkillPose&, float, const Def&, float side);
 
 PoseFn poseFunction(AbilityId id) {
@@ -407,6 +489,11 @@ PoseFn poseFunction(AbilityId id) {
         case AbilityId::SlipstreamStep: return slipstreamStep;
         case AbilityId::ConcussiveField: return concussiveField;
         case AbilityId::OverclockBarrage: return overclockBarrage;
+        case AbilityId::GreatArc: return greatArc;
+        case AbilityId::SteamMoon: return steamMoon;
+        case AbilityId::IronStance: return ironStance;
+        case AbilityId::CloudPath: return cloudPath;
+        case AbilityId::SkySeal: return skySeal;
         case AbilityId::None:
         case AbilityId::Count: break;
     }
@@ -425,13 +512,14 @@ float along(float t, float t0, float t1, float v0, float v1) { return t1 > t0 ? 
 }  // namespace
 
 float AnimationEventController::clipTime(const SkillDef& evolved, const SkillDef& clip, float sec) {
-    const float effectEnd = clipEffectEnd(clip);
+    constexpr float LONGEST_REPLAY = 1.2f;
+    const float effectEnd = clipEffectEnd(clip), replayFrom = std::max(clip.motion.start, effectEnd - LONGEST_REPLAY);
     if (sec <= effectEnd) return sec;
     float from = effectEnd;
     for (int k = 0; k < evolved.stageCount; ++k) {
         const MotionDef& stage = evolved.stages[size_t(k)];
-        if (sec < stage.start) return along(sec, from, stage.start, effectEnd, clip.motion.start);
-        if (sec < stage.end) return along(sec, stage.start, stage.end, clip.motion.start, effectEnd);
+        if (sec < stage.start) return along(sec, from, stage.start, effectEnd, replayFrom);
+        if (sec < stage.end) return along(sec, stage.start, stage.end, replayFrom, effectEnd);
         from = stage.end;
     }
     return along(sec, from, evolved.length, effectEnd, clip.length);

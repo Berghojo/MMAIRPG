@@ -115,7 +115,7 @@ TEST("Menue: Geschlecht umschalten, gleiche Klasse wechselt nur das Aussehen") {
     CHECK(m.sex() == game::Sex::Male);
 }
 
-TEST("Klassenfiguren: acht Aussehen, je Klasse eins pro Geschlecht") {
+TEST("Klassenfiguren: zehn Aussehen, je Klasse eins pro Geschlecht") {
     std::set<int> looks;
     for (int c = 0; c < int(ClassId::Count); ++c)
         for (game::Sex sex : {game::Sex::Male, game::Sex::Female}) {
@@ -125,9 +125,9 @@ TEST("Klassenfiguren: acht Aussehen, je Klasse eins pro Geschlecht") {
             looks.insert(look);
         }
     CHECK_EQ(int(looks.size()), game::CLASS_LOOKS);
-    std::set<int> first;  // the classes' first looks keep the ids 0..3
+    std::set<int> first;
     for (int c = 0; c < int(ClassId::Count); ++c) first.insert(game::classLook(ClassId(c)));
-    CHECK(first == std::set<int>({0, 1, 2, 3}));
+    CHECK(first == std::set<int>({0, 1, 2, 3, 8}));
     game::Sex sex{};
     CHECK(game::parseSex("w", sex) && sex == game::Sex::Female);
     CHECK(game::parseSex("Maennlich", sex) && sex == game::Sex::Male);

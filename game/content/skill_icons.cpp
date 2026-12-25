@@ -148,13 +148,14 @@ Vec3 groundTint(ClassId c) {
         case ClassId::Bollwerk: return rgb(74, 48, 20);
         case ClassId::Feldscher: return rgb(16, 66, 48);
         case ClassId::Klinge: return rgb(52, 22, 84);
+        case ClassId::Ronin: return rgb(34, 42, 62);
         default: return rgb(18, 48, 86);
     }
 }
 
 const Vec3 GROUND_EDGE = rgb(10, 11, 16), BRASS = rgb(214, 162, 72);
 const Vec3 GOLD = rgb(255, 208, 104), GOLD_LIGHT = rgb(255, 240, 186), TEAL = rgb(96, 240, 170), TEAL_LIGHT = rgb(218, 255, 226), VIOLET = rgb(176, 92, 255),
-           VIOLET_LIGHT = rgb(238, 212, 255), CRIMSON = rgb(255, 56, 84), AZURE = rgb(74, 176, 255), AZURE_LIGHT = rgb(214, 242, 255);
+           VIOLET_LIGHT = rgb(238, 212, 255), CRIMSON = rgb(255, 56, 84), AZURE = rgb(74, 176, 255), AZURE_LIGHT = rgb(214, 242, 255), STEEL_BLUE = rgb(112, 160, 214), MOON = rgb(226, 236, 250), INK_BLUE = rgb(30, 44, 74), RUST = rgb(224, 110, 62);
 
 /** A luminous emblem: dark outline, solid colour, halo in the class light. */
 template <class F>
@@ -338,6 +339,50 @@ void paintSchuetze(Painter& P, int slot) {
     }
 }
 
+/** A long, slightly curved blade from its guard at `hilt`, seen flat. */
+float katana(Vec2 p, Vec2 hilt, float angle, float length) {
+    const Vec2 q = rot(p - hilt, -angle);
+    const float along = std::clamp(q.x / length, 0.0f, 1.0f), bow = 0.16f * length * along * along;
+    const float blade = std::max({std::abs(q.y - bow) - 0.055f * (1.0f - 0.85f * std::max(0.0f, along - 0.8f) * 5.0f), -q.x, q.x - length});
+    return std::min({blade, box(q, {0, 0}, 0.03f, 0.13f), seg(q, {-0.34f, 0}, {0, 0}, 0.045f)});
+}
+
+float crescent(Vec2 p, Vec2 c, float r, float bite, float angle) { return std::max(circle(p, c, r), -circle(p, c + dir(angle) * bite, r * 0.92f)); }
+
+void paintRonin(Painter& P, int slot) {
+    switch (slot) {
+        case 0:
+            emblem(P, [](Vec2 p) { return crescent(p, {-0.02f, 0.02f}, 0.78f, 0.26f, -2.4f); }, STEEL_BLUE, AZURE);
+            emblem(P, [](Vec2 p) { return katana(p, {-0.42f, -0.42f}, 0.62f, 1.2f); }, MOON, STEEL_BLUE);
+            break;
+        case 1:
+            emblem(P, [](Vec2 p) { return circle(p, {0, 0.08f}, 0.6f); }, MOON, STEEL_BLUE);
+            P.fill([](Vec2 p) { return std::min(circle(p, {-0.2f, 0.26f}, 0.1f), circle(p, {0.22f, 0.02f}, 0.14f)); }, STEEL_BLUE, 0.0f);
+            for (int k = 0; k < 3; ++k)
+                emblem(P, [k](Vec2 p) { return seg(p, {-0.74f + 0.2f * float(k), -0.3f - 0.18f * float(k)}, {0.42f + 0.16f * float(k), -0.3f - 0.18f * float(k)}, 0.055f); }, AZURE_LIGHT * 0.85f, INK_BLUE);
+            break;
+        case 2:
+            emblem(P, [](Vec2 p) { return gearRing(p, {0, 0}, 0.66f, 0.055f, 12); }, BRASS, RUST * 0.6f);
+            emblem(P, [](Vec2 p) { return katana(p, {0, -0.42f}, PI / 2 - 0.08f, 1.12f); }, MOON, AZURE);
+            emblem(P, [](Vec2 p) { return seg(p, {-0.34f, 0.02f}, {0.34f, 0.02f}, 0.05f); }, RUST, RUST);
+            break;
+        case 3:
+            for (int k = 0; k < 3; ++k)
+                emblem(P, [k](Vec2 p) {
+                    const Vec2 c{-0.46f + 0.4f * float(k), -0.42f + 0.34f * float(k)};
+                    const float s = 0.72f + 0.14f * float(k);
+                    return std::min({circle(p, c, 0.17f * s), circle(p, c + Vec2{0.2f, 0.05f} * s, 0.2f * s), circle(p, c + Vec2{0.42f, -0.01f} * s, 0.15f * s), box(p, c + Vec2{0.21f, -0.1f} * s, 0.3f * s, 0.07f * s)});
+                }, k == 2 ? MOON : STEEL_BLUE, AZURE * 0.7f);
+            emblem(P, [](Vec2 p) { return shard(p, {0.1f, 0.0f}, 0.72f, 0.9f, 0.05f); }, AZURE_LIGHT, AZURE);
+            break;
+        default:
+            emblem(P, [](Vec2 p) { return ring(p, {0, 0}, 0.72f, 0.045f); }, AZURE, AZURE);
+            for (int k = 0; k < 4; ++k) emblem(P, [k](Vec2 p) { return shard(p, dir(float(k) * PI / 2 + PI / 4) * 0.5f, float(k) * PI / 2 + PI / 4, 0.36f, 0.07f); }, STEEL_BLUE, AZURE);
+            emblem(P, [](Vec2 p) { return std::min({seg(p, {-0.42f, 0.32f}, {0.42f, 0.32f}, 0.06f), seg(p, {-0.34f, 0.1f}, {0.34f, 0.1f}, 0.045f), seg(p, {-0.24f, 0.32f}, {-0.28f, -0.42f}, 0.055f), seg(p, {0.24f, 0.32f}, {0.28f, -0.42f}, 0.055f)}); }, MOON, RUST);
+            break;
+    }
+}
+
 }  // namespace
 
 std::array<float, 4> IconAtlas::uv(int index) const {
@@ -360,6 +405,7 @@ IconAtlas buildSkillIcons(int cell) {
                 case ClassId::Bollwerk: paintBollwerk(P, slot); break;
                 case ClassId::Feldscher: paintFeldscher(P, slot); break;
                 case ClassId::Klinge: paintKlinge(P, slot); break;
+                case ClassId::Ronin: paintRonin(P, slot); break;
                 default: paintSchuetze(P, slot); break;
             }
             P.frame(BRASS);

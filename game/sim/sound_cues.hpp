@@ -71,6 +71,7 @@ inline SwingCue swingCue(AttackStyle style, int step) {
             if (step >= 3) c.sfx = mm::Sfx::CleaverFinisher, c.gain = 0.85f;
             else c.sfx = mm::Sfx::SwingCleaver, c.side = step == 1 ? 1.0f : -1.0f;  // alternating hands
             break;
+        case AttackStyle::GreatKatana: c.sfx = step == 2 ? mm::Sfx::CleaverFinisher : mm::Sfx::SwingSabre, c.pitch = 0.82f, c.gain = 0.85f; break;
         case AttackStyle::Rifle:  // step 1 = the vent pause (the shot itself is CombatEvent::Shot)
             c.sfx = mm::Sfx::RifleVent, c.gain = 0.55f, c.silent = step != 1;
             break;

@@ -86,6 +86,7 @@ const char* PauseMenu::classWeapon(ClassId c) {
         case ClassId::Feldscher: return "LATERNENSTAB";
         case ClassId::Klinge: return "ZWEI HACKMESSER";
         case ClassId::Schuetze: return "DAMPFGEWEHR";
+        case ClassId::Ronin: return "GROSSKATANA";
         case ClassId::Count: break;
     }
     return "";

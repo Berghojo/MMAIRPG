@@ -20,7 +20,8 @@ constexpr float MAX_GEAR = 1000.0f;
 constexpr float FARTHEST_PIN = 100000.0f;
 
 const NameTable<ClassId> CLASS_NAMES = {{"bollwerk", ClassId::Bollwerk}, {"feldscher", ClassId::Feldscher},
-                                        {"klinge", ClassId::Klinge},     {"schuetze", ClassId::Schuetze}};
+                                        {"klinge", ClassId::Klinge},     {"schuetze", ClassId::Schuetze},
+                                        {"ronin", ClassId::Ronin}};
 const NameTable<Sex> SEX_NAMES = {{"m", Sex::Male}, {"w", Sex::Female}};
 const NameTable<QuestProgress::State> QUEST_STATES = {
     {"gesperrt", QuestProgress::Locked}, {"offen", QuestProgress::Active}, {"erledigt", QuestProgress::Done}};

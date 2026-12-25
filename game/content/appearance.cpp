@@ -773,8 +773,19 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     return m;
 }
 
+namespace {
+std::optional<Vec3> greatKatanaColour(const Appearance& a, uint8_t hand, CharSlot slot) {
+    constexpr uint8_t MAIN_HAND = 1;
+    if (a.weapon() != Weapon::GreatKatana || hand != MAIN_HAND) return {};
+    if (slot == METAL) return Vec3{0.80f, 0.83f, 0.88f};
+    if (slot == LEATHER) return Vec3{0.46f, 0.13f, 0.12f};
+    return {};
+}
+}  // namespace
+
 bool partAlbedo(const Appearance& a, uint8_t hand, CharSlot slot, Vec3& out) {
-    const std::optional<Vec3> colour = relicPartColour(a, hand, slot);
+    std::optional<Vec3> colour = relicPartColour(a, hand, slot);
+    if (!colour) colour = greatKatanaColour(a, hand, slot);
     if (colour) out = srgb(*colour);
     return colour.has_value();
 }

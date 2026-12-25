@@ -74,6 +74,9 @@ AbilityVfx pictureOf(const AbilityTrigger& t) {
         case TriggerEffect::Refund: return AbilityVfx::Sparks;
         case TriggerEffect::Haste: return AbilityVfx::SteamBlast;
         case TriggerEffect::Empower: return AbilityVfx::InfuseSpiral;
+        case TriggerEffect::Strike: return AbilityVfx::CounterArc;
+        case TriggerEffect::Advance: return AbilityVfx::SteamBlast;
+        case TriggerEffect::Quicken: return AbilityVfx::Sparks;
     }
     return AbilityVfx::None;
 }
@@ -150,6 +153,7 @@ void AbilityComposer::applyStructure(ComposedAbility& out, ModifierTrace& trace,
             if (o.flag == AbilityFlag::Evasive) def.motion.evasive = true, trace.steps.push_back("unberuehrbar im Lauf");
             if (o.flag == AbilityFlag::Pierce) def.pierce = true, trace.steps.push_back("durchschlagend");
             if (o.flag == AbilityFlag::ZoneFollows) def.zone.follows = true, trace.steps.push_back("Zone folgt");
+            if (o.flag == AbilityFlag::Mobile) def.mobile = true, trace.steps.push_back("beweglich");
             return;
         case ModifierOp::Stage:
             if (def.stageCount >= MAX_EXTRA_STAGES) throw std::length_error(trace.modifier->id + ": zu viele Bewegungsstufen");
@@ -212,6 +216,7 @@ void AbilityComposer::layOutStages(SkillDef& def, const std::vector<ModifierOper
                 const float share = m.cue == AbilityCue::Shot ? (float(n) + SHOT_SHARE_OF_STAGE) / float(stages[k].recasts) : float(n + 1) / float(stages[k].recasts);
                 m.time = stage.start + seconds * share;
                 m.scale *= stages[k].recast;
+                m.recast = true;
                 addMarker(def, m);
             }
         cursor = stage.end;
@@ -245,6 +250,8 @@ void AbilityComposer::settleTimeline(SkillDef& def) const {
         def.evadeFrom = def.evadeTo > 0 ? std::min(def.evadeFrom, def.motion.start) : def.motion.start;
         def.evadeTo = std::max(def.evadeTo, def.motion.end);
     }
+    for (int k = 0; k < def.zoneCount; ++k)
+        if (def.zones[size_t(k)].kind == ZoneKind::Echo) def.zones[size_t(k)].radius += def.echoRadius;
     def.cooldown = std::max(def.cooldown, SHORTEST_COOLDOWN);
     for (float* share : {&def.slow, &def.guard, &def.allyGuard, &def.zone.slow, &def.zone.guard}) *share = std::clamp(*share, 0.0f, STRONGEST_SHARE);
 }
@@ -327,7 +334,7 @@ bool offersFeature(const SkillDef& def, AbilityFeature feature) {
         case AbilityFeature::Projectile: return cue({AbilityCue::Shot}) || def.zone.kind == ZoneKind::Drone || trigger([](const AbilityTrigger& t) { return t.effect == TriggerEffect::Volley; });
         case AbilityFeature::Zone: return def.zone.kind != ZoneKind::None;
         case AbilityFeature::Ally: return cue({AbilityCue::Support, AbilityCue::Infuse});
-        case AbilityFeature::Strike: return cue({AbilityCue::Strike, AbilityCue::Burst}) || def.pathWidth > 0;
+        case AbilityFeature::Strike: return cue({AbilityCue::Strike, AbilityCue::Burst}) || def.pathWidth > 0 || trigger([](const AbilityTrigger& t) { return t.effect == TriggerEffect::Strike; });
         case AbilityFeature::Guard: return cue({AbilityCue::Guard}) || def.evadeTo > 0;
         case AbilityFeature::Node:
             return def.zone.kind == ZoneKind::Drone ||
@@ -377,7 +384,7 @@ namespace {
 void describeMotion(const std::string& name, const MotionDef& m, std::vector<std::string>& out) {
     out.push_back(name + ".mode=" + motionModeName(m.mode) + "/" + std::to_string(int(m.aim)));
     for (const auto& [key, value] : {std::pair{"distance", m.distance}, {"start", m.start}, {"end", m.end}, {"accelerate", m.accelerate}, {"decelerate", m.decelerate}, {"skew", m.skew},
-                                     {"bend", m.bend}, {"height", m.height}, {"turnRate", m.turnRate}})
+                                     {"bend", m.bend}, {"height", m.height}, {"turnRate", m.turnRate}, {"brush", m.brush}})
         out.push_back(name + "." + key + "=" + exact(value));
     out.push_back(name + ".flags=" + std::to_string(int(m.throughBodies) + 2 * int(m.anyDirection) + 4 * int(m.evasive)));
 }
@@ -385,7 +392,7 @@ void describeMotion(const std::string& name, const MotionDef& m, std::vector<std
 void describeZone(const std::string& name, const ZoneDef& z, std::vector<std::string>& out) {
     out.push_back(name + ".kind=" + zoneKindName(z.kind));
     for (const auto& [key, value] : {std::pair{"life", z.life}, {"radius", z.radius}, {"tick", z.tick}, {"heal", z.heal}, {"damage", z.damage}, {"slow", z.slow}, {"guard", z.guard},
-                                     {"ahead", z.ahead}, {"pull", z.pull}, {"stun", z.stun}, {"knockback", z.knockback}, {"maxAlive", float(z.maxAlive)}})
+                                     {"ahead", z.ahead}, {"pull", z.pull}, {"stun", z.stun}, {"knockback", z.knockback}, {"shield", z.shield}, {"maxAlive", float(z.maxAlive)}})
         out.push_back(name + "." + key + "=" + exact(value));
     out.push_back(name + ".flags=" + std::to_string(int(z.follows) + 2 * int(z.atStart)));
 }
@@ -406,9 +413,10 @@ std::vector<std::string> describeAbility(const SkillDef& def) {
     for (const auto& [key, value] : {std::pair{"impact", def.impact}, {"recovery", def.recovery}, {"length", def.length},
                                      {"chainFrom", def.cancel.chainFrom}, {"moveFrom", def.cancel.moveFrom}, {"spins", def.accent.spins}, {"lean", def.accent.lean},
                                      {"crouch", def.accent.crouch}, {"twist", def.accent.twist}, {"reach", def.accent.reach}, {"size", def.evolution.size},
-                                     {"gears", float(def.evolution.gears)}, {"arcs", float(def.evolution.arcs)}, {"embers", float(def.evolution.embers)}, {"ghosts", float(def.evolution.ghosts)}})
+                                     {"gears", float(def.evolution.gears)}, {"arcs", float(def.evolution.arcs)}, {"embers", float(def.evolution.embers)}, {"ghosts", float(def.evolution.ghosts)},
+                                     {"breathGain", float(def.breath.gain)}, {"breathParry", float(def.breath.parry)}, {"breathPower", def.breath.power}})
         out.push_back(std::string(key) + "=" + exact(value));
-    out.push_back("flags=" + std::to_string(int(def.pierce) + 2 * int(def.cancel.interruptible)));
+    out.push_back("flags=" + std::to_string(int(def.pierce) + 2 * int(def.cancel.interruptible) + 4 * int(def.mobile)));
     describeMotion("motion", def.motion, out);
     for (int k = 0; k < def.stageCount; ++k) describeMotion("stage" + std::to_string(k), def.stages[size_t(k)], out);
     for (int k = 0; k < def.markerCount; ++k) {
@@ -432,10 +440,10 @@ uint64_t abilityDigest(const SkillDef& def) {
 namespace {
 std::map<std::string, float> triggerValues(const AbilityTrigger& t) {
     return {{"damage", t.damage}, {"heal", t.heal}, {"amount", t.amount}, {"radius", t.radius}, {"count", float(t.count)}, {"seconds", t.seconds}, {"stun", t.stun},
-            {"slow", t.slow}, {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"every", t.every}, {"limit", float(t.limit)}};
+            {"slow", t.slow}, {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"every", t.every}, {"delay", t.delay}, {"limit", float(t.limit)}};
 }
 std::map<std::string, float> zoneValues(const ZoneDef& z) {
-    return {{"life", z.life}, {"radius", z.radius}, {"damage", z.damage}, {"heal", z.heal}, {"slow", z.slow}, {"guard", z.guard}, {"tick", z.tick}, {"pull", z.pull}, {"stun", z.stun}, {"maxAlive", float(z.maxAlive)}};
+    return {{"life", z.life}, {"radius", z.radius}, {"damage", z.damage}, {"heal", z.heal}, {"slow", z.slow}, {"guard", z.guard}, {"tick", z.tick}, {"pull", z.pull}, {"stun", z.stun}, {"shield", z.shield}, {"maxAlive", float(z.maxAlive)}};
 }
 
 /** "trigger.damage", "zone.life" and "stage.distance" belong to the rank itself, everything else to the whole ability. */
@@ -504,6 +512,7 @@ const char* eventWords(TriggerEvent on) {
         case TriggerEvent::ZoneTick: return "Bei jedem Takt der Zone";
         case TriggerEvent::ZoneEnd: return "Wenn die Zone vergeht";
         case TriggerEvent::Warded: return "Bei abgewehrtem Angriff";
+        case TriggerEvent::Pulse: return "Bei jedem Puls";
     }
     return "";
 }
@@ -526,6 +535,7 @@ std::string zoneWords(const ZoneDef& z) {
     std::string words = std::string(name) + " " + number(z.radius) + " m, " + number(z.life) + " s";
     if (z.damage > 0) words += ", " + number(z.damage) + " Schaden";
     if (z.heal > 0) words += ", " + number(z.heal) + " Heilung";
+    if (z.shield > 0) words += ", einmal " + number(z.shield) + " Schild";
     if (z.guard > 0) words += ", " + percent(z.guard) + " % Schutz";
     if (z.slow > 0) words += ", bremst " + percent(z.slow) + " %";
     if (z.pull > 0) words += ", zieht heran";
@@ -551,6 +561,9 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
             break;
         case TriggerEffect::Haste: words += percent(t.amount) + " % schneller fuer " + number(t.seconds) + " s"; break;
         case TriggerEffect::Empower: words += percent(t.amount) + " % mehr Schaden fuer " + number(t.seconds) + " s"; break;
+        case TriggerEffect::Strike: words += "Gegenbogen " + number(def.damage) + " im Umkreis " + number(def.radius) + " m"; break;
+        case TriggerEffect::Advance: words += number(t.amount) + " m zum Ziel"; break;
+        case TriggerEffect::Quicken: words += number(t.seconds) + " s kuerzere Abklingzeit der uebrigen Faehigkeiten"; break;
     }
     if (t.stun > 0) words += ", betaeubt " + number(t.stun) + " s";
     if (t.slow > 0) words += ", bremst " + percent(t.slow) + " %";
@@ -579,7 +592,7 @@ std::string rankTooltip(const ComposedAbility& ability, const EvolutionRank& ran
 }
 
 std::string movementSummary(const SkillDef& def) {
-    std::string words = stageWords(def.motion);
+    std::string words = def.motion.distance > 0 ? stageWords(def.motion) : def.mobile ? "Bewegliche Haltung" : "Fester Stand";
     for (int k = 0; k < def.stageCount; ++k) words += ", dann " + stageWords(def.stages[size_t(k)]);
     return words;
 }
@@ -611,6 +624,9 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
     if (def.revive > 0) lines.push_back("Holt Gefallene mit " + percent(def.revive) + " % zurueck");
     if (def.zone.kind != ZoneKind::None) lines.push_back(zoneWords(def.zone) + (def.zone.follows ? ", begleitet" : ""));
     if (def.evadeTo > def.evadeFrom) lines.push_back("Unberuehrbar fuer " + number(def.evadeTo - def.evadeFrom) + " s");
+    if (def.breath.gain > 0) lines.push_back("+" + number(float(def.breath.gain)) + " Atem nach vollendeter Ausfuehrung");
+    if (def.breath.parry > 0) lines.push_back("+" + number(float(def.breath.parry)) + " Atem bei erster Abwehr");
+    if (def.breath.power > 0) lines.push_back("Verbraucht Atem: +" + percent(def.breath.power) + " % Pulsschaden je Punkt");
     for (int k = 0; k < def.triggerCount; ++k) lines.push_back(triggerWords(def, def.triggers[size_t(k)]));
     return lines;
 }
