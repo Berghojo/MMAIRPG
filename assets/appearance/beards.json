@@ -1,0 +1,13 @@
+{
+  "chance": {
+    "human": 0.45,
+    "elf": 0.1,
+    "dwarf": 0.92
+  },
+  "beards": [
+    {"id": "beard_c_short", "name": "Kurzbart", "asset": "beard_c_short", "species": ["human", "elf", "dwarf"], "fallback": "short", "long": false},
+    {"id": "beard_c_long", "name": "Langer Vollbart", "asset": "beard_c_long", "species": ["human", "elf", "dwarf"], "fallback": "full", "long": true},
+    {"id": "beard_c_braided", "name": "Geflochtener Bart", "asset": "beard_c_braided", "species": ["human", "elf", "dwarf"], "fallback": "braided", "long": true},
+    {"id": "beard_c_moustache", "name": "Schnurrbart", "asset": "beard_c_moustache", "species": ["human", "elf", "dwarf"], "fallback": "moustache", "long": false}
+  ]
+}

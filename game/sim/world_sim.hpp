@@ -9,6 +9,7 @@
 #include "engine/render/vegetation.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/event_defs.hpp"
+#include "game/sim/outfit_phase.hpp"
 #include "game/sim/skill_points.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/classes.hpp"
@@ -540,6 +541,8 @@ public:
     int nearestEventSite(int def, mm::Vec2 from) const;
     mm::Vec2 eventFocus(const WorldEvent& e) const;
     int nearbyValve(mm::Vec3 at) const;
+    WorldPhase worldPhase() const { return outfitState_.phase(); }
+    void forceWorldPhase(std::optional<WorldPhase> phase) { outfitState_.force(phase); }
 
     void setEnemies(const EnemyCatalog* catalog);
     const EnemyCatalog* enemies() const { return enemies_; }
@@ -812,6 +815,7 @@ private:
     std::vector<CampSlot> campSlots_;
     const EventCatalog* eventDefs_ = nullptr;
     std::vector<WorldEvent> worldEvents_;
+    WorldStateOutfitController outfitState_;
     std::vector<float> siteRestUntil_;
     int lastEventDef_ = -1, earlierEventDef_ = -1;
     mm::Rng eventRng_{0};

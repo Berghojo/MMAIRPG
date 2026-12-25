@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "game/content/civil_defs.hpp"
 #include "game/content/maps.hpp"
 #include "game/sim/world_sim.hpp"
 
@@ -62,6 +63,7 @@ void WorldSim::setEvents(const EventCatalog* catalog, uint32_t directorSeed) {
 
 void WorldSim::clearEvents() {
     worldEvents_.clear();
+    outfitState_.reset();
     siteRestUntil_.clear();
     lastEventDef_ = earlierEventDef_ = -1;
     directorTimer_ = FIRST_EVENT_DELAY;
@@ -390,6 +392,8 @@ void WorldSim::updateEvents(float dt) {
     updateDirector(dt);
     for (WorldEvent& e : worldEvents_) updateEvent(e, dt);
     std::erase_if(worldEvents_, [](const WorldEvent& e) { return e.def < 0; });
+    const bool fighting = std::any_of(worldEvents_.begin(), worldEvents_.end(), [](const WorldEvent& e) { return e.engaged; });
+    outfitState_.update(dt, fighting, phaseTimings(civilCatalog()));
 }
 
 void WorldSim::creditRaider(const Actor& raider) {

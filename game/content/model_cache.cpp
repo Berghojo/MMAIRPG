@@ -28,6 +28,7 @@ namespace game {
 
 uint64_t meshKey(Appearance a) {
     a.colours.fill(0);
+    a.beardColour = 0;
     return a.hash();
 }
 

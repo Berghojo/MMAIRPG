@@ -1,0 +1,13 @@
+{
+  "heads": [
+    {"id": "auto_riveted", "name": "Genieteter Schaedel", "asset": "auto_riveted", "species": ["automaton"]},
+    {"id": "auto_porcelain", "name": "Porzellangesicht", "asset": "auto_porcelain", "species": ["automaton"]},
+    {"id": "auto_visor", "name": "Schweres Visier", "asset": "auto_visor", "species": ["automaton"]},
+    {"id": "auto_brass", "name": "Messingmaske", "asset": "auto_brass", "species": ["automaton"]},
+    {"id": "auto_gearcrown", "name": "Zahnradkrone", "asset": "auto_gearcrown", "species": ["automaton"]},
+    {"id": "auto_engraved", "name": "Gravurmaske", "asset": "auto_engraved", "species": ["automaton"]},
+    {"id": "auto_goggle", "name": "Nietenbrille", "asset": "auto_goggle", "species": ["automaton"]},
+    {"id": "auto_gauge", "name": "Anzeigenkopf", "asset": "auto_gauge", "species": ["automaton"]},
+    {"id": "auto_lens", "name": "Doppellinse", "asset": "auto_lens", "species": ["automaton"]}
+  ]
+}

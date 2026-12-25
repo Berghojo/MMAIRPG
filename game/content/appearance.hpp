@@ -125,9 +125,15 @@ struct Appearance {
      * k = entry k - 1 of the material's palette. Recolours only that piece; the meshes are shared. */
     std::array<std::array<uint8_t, PIECE_COLOURS>, EQ_ARMOUR_SLOTS> pieceColours{};
 
-    /** Encoding version: 1 = style slots per outfit category and 8 prosthetic slots (migrated on decode),
-     * 2 = item ids per equipment slot and 6 prosthetic slots, 3 = plus the piece colours. */
-    static constexpr uint8_t VERSION = 3;
+    uint8_t face = 0;
+    uint8_t hairStyle = 0;
+    uint8_t beardStyle = 0;
+    uint8_t mechanicalHead = 0;
+    uint8_t beardColour = 0;
+
+    static constexpr uint8_t VERSION = 4;
+    static constexpr size_t EXTRA_BYTES = 5;
+    std::array<uint8_t, EXTRA_BYTES> extras() const { return {face, hairStyle, beardStyle, mechanicalHead, beardColour}; }
 
     Appearance() { sliders.fill(128); }
 
@@ -137,6 +143,7 @@ struct Appearance {
     int style(StyleCategory k) const { return styles[size_t(k)]; }
     Hair hair() const { return Hair(styles[0]); }
     FacialHair facialHair() const { return FacialHair(styles[1]); }
+    int beardColourIndex() const { return beardColour ? beardColour - 1 : colours[C_HAIR]; }
     int item(EquipSlot s) const { return equipment[s]; }
     /** Sculpt pieces of the equipped weapons (Weapon::None / Offhand::None when the slot is empty). */
     Weapon weapon() const;
@@ -150,7 +157,6 @@ struct Appearance {
     /** Clamps every field into its valid range (after decoding or editing). */
     void sanitize();
 
-    /** Version 3 encoding; decode() also reads versions 1 (migrated to items, see items.hpp) and 2 (no piece colours). */
     std::vector<uint8_t> encode() const;
     static bool decode(const std::vector<uint8_t>& bytes, Appearance& out);
     std::string toHex() const;

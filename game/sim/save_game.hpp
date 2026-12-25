@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "game/sim/appearance_persistence.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/ui/hero_menu.hpp"
 
@@ -29,6 +30,7 @@ struct SaveGame {
     std::optional<ClassId> cls;
     Sex sex = Sex::Female;
     std::vector<SavedPiece> outfit;
+    std::optional<SavedAppearance> appearance;
     std::map<std::string, std::array<int, EVOLUTION_DIRECTIONS>> abilities;  // invested ranks per direction
 };
 
