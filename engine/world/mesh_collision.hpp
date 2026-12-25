@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "engine/core/vecmath.hpp"
@@ -38,6 +39,12 @@ struct CollisionInstance {
     Vec3 bmin, bmax;
     float scaleXZ = 1.0f, scaleY = 1.0f;
     uint8_t flags = COL_WALKABLE | COL_SOLID;
+    int building = -1;
+};
+
+struct RazedBuilding {
+    int building = -1;
+    float height = 0;
 };
 
 class MeshCollisionBvh {
@@ -45,7 +52,7 @@ public:
     void clear();
     void addMesh(const MeshData& mesh, const Mat4& xform, uint8_t flags = COL_WALKABLE | COL_SOLID);
     /** Adds `shape` (built, kept alive by the caller) without copying its triangles; false if the transform is not supported. */
-    bool addInstance(const MeshCollisionBvh* shape, const Mat4& xform, uint8_t flags = COL_WALKABLE | COL_SOLID);
+    bool addInstance(const MeshCollisionBvh* shape, const Mat4& xform, uint8_t flags = COL_WALKABLE | COL_SOLID, int building = -1);
     void setTerrain(std::shared_ptr<const TerrainGrid> terrain) { terrain_ = std::move(terrain); }
     const TerrainGrid* terrain() const { return terrain_.get(); }
     void build();
@@ -56,14 +63,39 @@ public:
     const std::vector<CollisionTri>& triangles() const { return tris_; }
     size_t instanceCount() const { return instances_.size(); }
 
+    float terrainHeight(float x, float z, float fallback) const;
     bool groundHeight(float x, float z, float refY, float maxStepUp, float& outY, Vec3* outNormal = nullptr) const;
     bool supportHeight(float x, float z, float refY, float maxStepUp, float footRadius, float& outY, Vec3* outNormal = nullptr) const;
     Vec3 resolveCapsule(Vec3 feetPos, float radius, float height) const;
     bool raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT, Vec3* outNormal = nullptr) const;
+    void setOverlay(std::shared_ptr<const MeshCollisionBvh> overlay) { overlay_ = std::move(overlay); }
+    void setRazed(std::vector<RazedBuilding> razed) { razed_ = std::move(razed); }
 
 private:
+    struct ColumnEntry {
+        float bottom = 0, top = 0;
+        int instance = 0;
+    };
+    /** The instances above every square of the map, in the order the tree would visit them. */
+    struct ColumnIndex {
+        float x0 = 0, z0 = 0;
+        int cols = 0, rows = 0;
+        std::vector<uint32_t> first;
+        std::vector<ColumnEntry> entries;
+        std::pair<const ColumnEntry*, const ColumnEntry*> around(float x, float z) const;
+        bool covers(Vec2 start, Vec2 now, float radius) const;
+    };
+    static std::shared_ptr<const ColumnIndex> indexColumns(const std::vector<CollisionInstance>& instances, const std::vector<int>& order);
+    std::vector<int> instanceVisitOrder() const;
+    bool pushOutOfInstance(const CollisionInstance& in, Vec3& p, float radius, float yMin, float yMax) const;
+    bool pushOutOfColumn(Vec3& p, float radius, float yMin, float yMax, bool& moved) const;
+    bool pushOutOfInstances(Vec3& p, float radius, float yMin, float yMax) const;
     int buildRange(int begin, int end);
     int buildInstanceRange(int begin, int end);
+    bool fallen(const CollisionInstance& in) const;
+    const RazedBuilding* ruinOf(const CollisionInstance& in) const;
+    float floorLimit(const CollisionInstance& in, float ceilY) const;
+    bool brokenOffBelow(const CollisionInstance& in, float y) const;
     bool groundLocal(float x, float z, float ceilY, uint8_t mask, float& bestY, Vec3& bestN) const;
     bool pushLocal(Vec3& p, float radius, float yMin, float yMax, uint8_t mask) const;
     bool rayLocal(Vec3 origin, Vec3 dir, uint8_t mask, float& bestT, Vec3& bestN) const;
@@ -73,9 +105,12 @@ private:
     std::vector<CollisionNode> nodes_;
     std::vector<CollisionInstance> instances_;
     std::vector<int> instanceIndices_;
+    std::shared_ptr<const ColumnIndex> columns_;
     std::vector<CollisionNode> instanceNodes_;
     std::shared_ptr<const TerrainGrid> terrain_;
     Vec3 bmin_{}, bmax_{};
+    std::shared_ptr<const MeshCollisionBvh> overlay_;
+    std::vector<RazedBuilding> razed_;
 };
 
 }

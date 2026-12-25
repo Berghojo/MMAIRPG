@@ -1,0 +1,117 @@
+# Weltereignisse: Bezirke, Titanen, Zerstoerung und Wiederaufbau
+
+Zielbild: `docs/concept/weltereignisse.png`. Jede Karte ist ein Bezirk mit eigenem Takt. Er laeuft immer weiter, auch wenn niemand
+dort ist und auch zwischen zwei Sitzungen (Spielstand).
+
+## Die sechs Phasen
+
+| Phase | Dauer (Minuten) | Was passiert |
+| --- | --- | --- |
+| `normal` | 180 bis 360 | Alltag, kleine Ereignisse, deren Ausgang Folgen hinterlaesst |
+| `escalation` | 5 bis 10 | Vorzeichen, mehr Gegner, Bewohner bleiben weg, die Folgen verkuerzen oder verlaengern die Phase |
+| `encounter` | 24 bis 26 | Der Titan zieht durch die Stadt zu seinem Ziel |
+| `aftermath` | 15 bis 30 | Truemmer, Verletzte, je nach Sieg oder Niederlage andere Ereignisse |
+| `reconstruction` | 45 bis 90 | Bauwerke wachsen sichtbar zurueck, Spieler helfen und beschleunigen |
+| `restored` | 15 bis 30 | Fest, Haendler, danach wieder Alltag |
+
+Alle Werte stehen in `assets/districts/<karte>.json` (`phases`), ein Fehler in der Datei wird beim Laden mit Pfad gemeldet.
+
+## Die Titanen
+
+| Bezirk | Titan | Hoehe | Fortbewegung | Start | Ziel |
+| --- | --- | --- | --- | --- | --- |
+| Innenstadt | Erzbischof der Schwarzen Messe | 112 m | schwebender Prunkaltar | Domhoehe | Senatsplatz |
+| Industriebezirk | Der Schmiedeherr | 104 m | zwei Kolbenbeine | Grosse Giesserei | Dampfzentrale |
+| Hafenviertel | Der Himmelsadmiral | 108 m | schwebende Kommandobarke | Luftschiffmole | Zollturm |
+| Die Tiefe | Der Schrottbaron | 87 m | sechsbeiniger Laufthron | Schrottthronhalle | Zentrale Siedlung |
+| Wissenschaftsbezirk | Der Chronophagen-Monarch | 111 m | schwebt im Ringwerk und springt durch Portale | Sternwarte | Grosse Weltuhr |
+| Aussenbezirk | Der Hueter des Moores | 95 m | zwei Wurzelbeine | Altes Moor | Dorfanger |
+| Atoxic | Die Reaktorkathedrale | 114 m | Kriecher auf vier Beinen | Reaktorkathedrale | Hauptverteilerkammer |
+
+- Zielbilder: `docs/concept/titan_*.png` (fuer die Reaktorkathedrale gibt es keins). Modelle: `tools/blender/titans/<name>.py`, gebaut wird mit
+  `python -I tools/blender/titans/<name>.py` nach `assets/models/titans/`. Jede Figur besteht aus starren Teilen; `figure` in der Bezirksdatei
+  haengt sie aneinander (Gelenk = Ursprung), `titan_figure.*` bewegt sie, `titan_legs.*` beugt Ober- und Unterschenkel zum aufgesetzten Fuss.
+- Solange Schilde (`shield`) stehen, nimmt er kaum Schaden (`guarded`), Heiler (`mender`) heilen ihn an den Haltepunkten, Waffen (`weapon`)
+  schalten Angriffe frei. Zerstoerte Teile kommen nach `reform` Sekunden wieder. Geraete senken den Druck. Nur am Ziel kann die Druckanzeige den
+  Kampf verlieren.
+- Ausgaenge: unterwegs besiegt (`Repelled`), am Ziel besiegt (`Won`), Ziel verloren (`Lost`), Zeit abgelaufen (`Expired`). Jeder richtet anders
+  viel Schaden an und fuehrt zu anderem Lohn und Wiederaufbau.
+
+## Der Weg durch die Stadt
+
+`colossus.route` ist ein Netz aus fuenf oder sechs Knoten mit 9 bis 16 Strecken. An jeder Kreuzung waehlt der Titan gewichtet und mit dem Seed
+der Welt: `needs` sperren eine Strecke (`sperre_<knoten>`), `influences` machen sie unbeliebter (`barrikade_<knoten>`) oder beliebter
+(`lockung_<knoten>`), beides setzen Ereignisse der Spieler. Er besucht keinen Knoten zweimal, nimmt nur Strecken, von denen das Ziel noch in `longest` Metern
+erreichbar ist, und bricht auf einem Notweg durch, wenn alles gesperrt ist. Ein Knoten hat seinen Kampfplatz (`field`), Orte fuer die Bauteile
+(`parts`), Breite und Hoehe und Haltezeit. `way` ist die Linie des Titanen, `trail` der Fussweg der Helden daneben.
+
+Unterwegs kaempft er weiter: jeder Tritt trifft (`stomp`), die Spur (`wake`) bleibt als Gefahr liegen, im Takt von `bombardGap` faellt ein Haus, und alles,
+was in `girth` Metern an der Linie steht, stuerzt ein, wenn er vorbeikommt.
+
+## Die drei Kampfzonen
+
+Rund um den Titanen laufen vier bis acht Ereignisse zugleich: vor ihm (`front`: sperren, raeumen, locken), bei ihm (`active`: Teile, Geraete, Druck) und
+hinter ihm (`rear`: retten, loeschen, bergen). Alle 45 bis 90 Sekunden kommt eine neue Gelegenheit. `when` prueft Leben, ob er schon am Ziel ist, und die Zahl der Ruinen, `scaling` passt Menge
+und Zeit an die Zahl der Helden an, `followUps` ruft je nach Ausgang das naechste, und was gerade lief, kommt seltener. Jedes Ereignis kennt Erfolg, Teilerfolg, Fehlschlag und Zeitablauf (`success`, `partial`, `failure`,
+`timeout`). Der Lohn richtet sich nach dem eigenen Anteil; wer nur dabeisteht, geht leer aus.
+
+Bewohner fliehen vor dem Titanen und koennen sterben, Stadtwachen ruecken in Trupps an und fallen (`npc_battle.cpp`). Im Wiederaufbau entstehen Baustellen nur dort, wo wirklich
+etwas zerstoert wurde (`reconstruction.cpp`).
+
+| Begriff aus dem Auftrag | im Code |
+| --- | --- |
+| BossRouteGraph | `game/content/boss_route.*` |
+| DynamicRouteEvaluator, BossNavigationController | `game/sim/boss_navigation.*` |
+| BossLocomotionController | `game/sim/colossal_walk.cpp`, `game/content/titan_legs.*`, `titan_figure.*` |
+| MovingEncounterZoneManager, EventZoneController | `MovingEncounterZoneManager` in `boss_navigation.*` |
+| DistrictEventDirector, MovingEventDirector | `game/sim/event_sim.cpp` |
+| EventTriggerEvaluator, EventChainManager, DynamicEventScaling (`EventScale`), SharedObjectiveTracker | `game/sim/event_orchestration.*` |
+| BossRouteInfluenceSystem | Flaggen der Ereignisfolgen, gelesen von `DynamicRouteEvaluator` |
+| EnvironmentalDestructionSystem | `game/sim/district_world.*`, `sector_collision.*`, `game/district_view.cpp` |
+| DynamicReconstructionGenerator | `game/sim/reconstruction.*` |
+| ContributionTracker, ContributionRewardManager | `Contribution` in `district_world.*`, `EffortShare` in `event_orchestration.*` |
+| WorldStatePersistence | `DistrictWorld::write` / `read`, `event_store.cpp`, `save_game.*` |
+
+## Zahlen zum Kampf
+
+Eine Botgruppe aus fuenf unverwundbaren Helden braucht fuer einen ganzen Zug je nach Bezirk etwa 10 bis 20 Minuten. Das misst nur Weg und Dauer, nicht die Schwierigkeit fuer Menschen.
+
+## Bauwerke und Haeuser
+
+`structures` kennt zwei Arten, beide mit den Zustaenden heil, beschaedigt, schwer beschaedigt, zerstoert, im Bau, wiederhergestellt:
+
+1. `model`: gesetzte Bauwerke mit eigenen Modellen je Zustand (`tools/blender/structures/<bezirk>.py`, Endungen `_intact` ...).
+2. `building`: ein **echtes Haus der Karte** (Name aus `scene.json`) oder ein Wahrzeichen (`prop_<name>`). Der Renderer schneidet es an einer
+   gezackten Bruchkante ab (`RuinCut`, `RUINS` in `shaders_pbr.hpp`), die Kollision oberhalb der Ruine verschwindet, Bewohner fliehen, Tueren sind zu.
+   `rubble` sind die Schutthaufen, `scaffold` die Gerueste, `ruin` die Kollision der Ruine.
+
+Die Truemmermodelle baut `tools/blender/structures/titan_parts.py`. Hoechstens 160 Haeuser sind gleichzeitig angeschnitten (`MAX_RUINS`).
+
+## Folgen
+
+Ereignisse in `assets/events/<karte>.json` koennen `phases`, `needs`, `success` und `failure` haben. `flags` merken sich den Ausgang, `influences` des
+Titans lesen sie (weniger Druck, weniger Beschwoerungen, mehr Schaden), `repair` und `damage` treffen Bauwerke. Wer mithilft, sammelt Beitrag
+(Kampf, Reparatur, Rettung, Lieferung); der Lohn wird je Zyklus genau einmal ausgezahlt.
+
+## Netz
+
+Der Server rechnet, `CombatClient::followDistricts` uebernimmt. Wer spaeter dazukommt, bekommt den ganzen Weltzustand (`DistrictBrief`). Es gibt
+weiterhin nur die simulierte Verbindung aus `combat_net.*`, keine Sockets.
+
+## Ausprobieren
+
+```
+mmairpg --map innenstadt --bezirksphase encounter
+mmairpg --map hafenviertel --bezirksphase aftermath --zerstoerung 1
+mmairpg --map innenstadt --bezirksphase reconstruction --zerstoerung 1 --weltzeit 60
+mmairpg --ui welt
+```
+
+Im laufenden Spiel (nur fuer Entwickler, kein Eintrag in der Steuerung):
+
+- **Strg+B** weckt den Titanen des Bezirks und stellt dich vor ihn. Laeuft der Kampf schon, bringt es dich zu ihm zurueck.
+- **Strg+Umschalt+B** springt in die naechste Phase: Alltag, Vorboten, Kampf, Truemmer, Aufbau, Wiederhergestellt.
+
+Beides wird gespeichert wie jeder andere Fortschritt; mit `--spielstand test.json` bleibt der eigene Spielstand unberuehrt.
+
+`--weltzeit <x>` laesst die Bezirke schneller laufen. Im Spiel oeffnet **O** die Weltlage. Tests: `mm_tests "Bezirke: "`, `"Koloss: "`, `"Wegenetz: "`, `"Kampfzonen: "`, `"Ereignisse: "`.

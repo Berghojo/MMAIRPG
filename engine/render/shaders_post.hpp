@@ -3,6 +3,7 @@
 #include <string>
 
 #include "engine/render/glsl.hpp"
+#include "engine/render/shaders_pbr.hpp"
 #include "engine/terrain/heightfield.hpp"
 
 namespace mm::shaders {
@@ -505,6 +506,7 @@ layout(binding = 0) uniform sampler2D u_hdr;
 layout(binding = 1) uniform sampler2D u_bloom;
 layout(binding = 2) uniform sampler2D u_exposure;
 layout(binding = 3) uniform sampler2D u_depth;
+uniform vec3 u_mood;
 in vec2 v_uv;
 out vec4 o_color;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -678,7 +680,7 @@ void main() {
   float ink = 0.0;
   if (style.painterly > 0.0 || style.outline > 0.0 || style.silhouetteGlow > 0.0) hdr = stylise(hdr, px, hi, exposure, ink);
   if (style.shafts > 0.0) hdr += sunShafts(hi) * exposure;
-  hdr += bloom;
+  hdr = (hdr + bloom) * u_mood;
   if (ink > 0.0) hdr *= 1.0 - ink;
   vec3 c = toSrgb(clamp(grade(tonemap(hdr), px), 0.0, 1.0));
   o_color = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
@@ -782,7 +784,7 @@ void main() {
 }
 )";
 
-inline const std::string PBR_GLASS_FS = glsl::HEADER + glsl::LIGHTING + ATMOS + R"(
+inline const std::string PBR_GLASS_FS = glsl::HEADER + glsl::LIGHTING + ATMOS + RUINS + R"(
 layout(binding = 0) uniform sampler2D u_pbrBaseColor;
 layout(binding = 2) uniform sampler2D u_pbrOrm;
 layout(binding = 5) uniform samplerCube u_iblIrradiance;
@@ -856,6 +858,7 @@ vec3 interiorRoom(vec3 wp, vec3 N, vec3 dir, vec3 irradiance) {
 
 void main() {
   PbrInstance inst = u_pbrInst[v_inst];
+  if (ruinEdge((inst.meta.z >> 8) & 255, v_world) < 0.0) discard;
   PbrMaterial mat = u_pbrMat[inst.meta.y];
   vec4 bc = texture(u_pbrBaseColor, v_uv) * mat.baseColor;
   float a = clamp(bc.a * v_color.a, 0.0, 1.0);

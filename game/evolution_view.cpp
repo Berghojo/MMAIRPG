@@ -8,21 +8,21 @@
 #include "game/content/skill_icons.hpp"
 #include "game/game.hpp"
 #include "game/sim/ability_composer.hpp"
+#include "game/ui/brass_kit.hpp"
 #include "game/ui/control_input.hpp"
 
 namespace game {
 using namespace mm;
+using namespace hud::brass;
 
 namespace {
 constexpr std::array<const char*, EVOLUTION_RANKS> NUMERALS{"I", "II", "III"};
-constexpr uint32_t BRASS = packColor(150, 112, 58), BRASS_LIGHT = packColor(222, 184, 112), BRASS_DARK = packColor(62, 44, 24);
-constexpr uint32_t WINDOW = packColor(17, 15, 15, 244), WELL = packColor(8, 8, 10, 235);
 constexpr float GEAR_SPEED = 0.18f, PULSE_SPEED = 0.55f, BREATH_SPEED = 3.0f;
 constexpr int PULSES = 3;
 
-constexpr float PREVIEW_CLEARANCE = 13.0f, EYE_HEIGHT = 1.0f;
+constexpr float ROOM_HALF = 22.0f, ROOM_HEIGHT = 9.0f, ROOM_GRID = 2.0f;  // holds the farthest preview camera
 constexpr float PREVIEW_AHEAD = 3.0f, PREVIEW_FOCUS_HEIGHT = 0.9f, PREVIEW_PITCH = 0.42f, PREVIEW_FOV = 0.8f;
-constexpr float PREVIEW_NEAREST = 7.0f, PREVIEW_FARTHEST = 18.0f, PREVIEW_ZOOM_STEP = 0.7f, PREVIEW_WALL_GAP = 0.4f;
+constexpr float PREVIEW_NEAREST = 7.0f, PREVIEW_FARTHEST = 18.0f, PREVIEW_ZOOM_STEP = 0.7f, PREVIEW_ASIDE = -1.8f;
 constexpr float PREVIEW_FOLLOW = 4.0f;
 constexpr float LONGEST_ARENA_STEP = 1.0f / 30;
 
@@ -35,11 +35,6 @@ constexpr std::array<std::pair<Control, EvolutionKey>, 9> EVOLUTION_KEYS{{{Contr
                                                                           {Control::EvolutionUndo, EvolutionKey::Undo},
                                                                           {Control::EvolutionReset, EvolutionKey::Reset},
                                                                           {Control::EvolutionNext, EvolutionKey::Next}}};
-
-uint32_t packed(const Vec3& colour, float level = 1) {
-    const auto channel = [&](float c) { return uint8_t(std::clamp(c * level, 0.0f, 1.0f) * 255); };
-    return packColor(channel(colour.x), channel(colour.y), channel(colour.z));
-}
 
 std::string buildText(AbilityBuild build) { return std::to_string(build.rank(0)) + " / " + std::to_string(build.rank(1)) + " / " + std::to_string(build.rank(2)); }
 
@@ -71,47 +66,6 @@ uint32_t stateColour(NodeState state) {
         case NodeState::Locked: return hud::FAINT;
     }
     return hud::TEXT;
-}
-
-void drawDisc(const hud::Kit& K, float x, float y, float size, uint32_t fill, uint32_t border = 0, float width = 0, float gradient = 1) {
-    K.b.shape(x - size / 2, y - size / 2, size, size, ShapeStyle{fill, border, size / 2, width, 1, gradient});
-}
-
-void drawGlow(const hud::Kit& K, float x, float y, float size, uint32_t colour, float softness) {
-    K.b.shape(x - size / 2, y - size / 2, size, size, ShapeStyle{colour, 0, size / 2, 0, softness});
-}
-
-void drawGear(const hud::Kit& K, float x, float y, float size, int teeth, float turn, uint32_t colour) {
-    const float tooth = size * PI / float(teeth) * 0.5f, height = size * 0.09f;
-    for (int k = 0; k < teeth; ++k) {
-        const float angle = turn + float(k) * 2 * PI / float(teeth), reach = size / 2 + height * 0.3f;
-        const float cx = x + std::sin(angle) * reach, cy = y - std::cos(angle) * reach;
-        K.b.shape(cx - tooth / 2, cy - height / 2, tooth, height, ShapeStyle{colour, BRASS_DARK, height * 0.2f, std::max(1.0f, K.u * 0.7f), 1, 0.75f}, angle);
-    }
-    drawDisc(K, x, y, size, colour, BRASS_DARK, std::max(1.0f, K.u), 0.6f);
-}
-
-void drawRivet(const hud::Kit& K, float x, float y) {
-    drawDisc(K, x, y + K.u, 9 * K.u, packColor(0, 0, 0, 140));
-    drawDisc(K, x, y, 8 * K.u, BRASS_LIGHT, BRASS_DARK, std::max(1.0f, K.u), 0.5f);
-}
-
-void drawEngravedFrame(const hud::Kit& K, const HeroBox& box) {
-    const float u = K.u, line = std::max(1.0f, u);
-    K.b.shape(box.x, box.y, box.w, box.h, ShapeStyle{0, BRASS, 8 * u, 4 * u, 1, 0.7f});
-    K.b.shape(box.x + 1.2f * u, box.y + 1.2f * u, box.w - 2.4f * u, box.h - 2.4f * u, ShapeStyle{0, hud::withAlpha(BRASS_LIGHT, 0.75f), 7 * u, line});
-    K.b.shape(box.x + 8 * u, box.y + 8 * u, box.w - 16 * u, box.h - 16 * u, ShapeStyle{0, hud::withAlpha(BRASS, 0.45f), 5 * u, line});
-    constexpr float NOTCH_STEP = 14, NOTCH = 4;
-    const int notches = int((box.w - 80 * u) / (NOTCH_STEP * u));
-    const float start = box.x + (box.w - float(notches - 1) * NOTCH_STEP * u) / 2;
-    for (int k = 0; k < notches; ++k)
-        for (const float y : {box.y + 5 * u, box.y + box.h - 5 * u})
-            K.b.shape(start + float(k) * NOTCH_STEP * u - NOTCH * u / 2, y - line / 2, NOTCH * u, line, ShapeStyle{hud::withAlpha(BRASS_LIGHT, 0.5f)});
-    for (const float x : {box.x + 9 * u, box.x + box.w - 9 * u})
-        for (const float y : {box.y + 9 * u, box.y + box.h - 9 * u}) {
-            K.diamond(x, y, 17 * u, BRASS_DARK, BRASS_LIGHT);
-            drawRivet(K, x, y);
-        }
 }
 
 struct PipeEnd {
@@ -163,27 +117,6 @@ void drawNode(const hud::Kit& K, const HeroBox& box, int rank, uint32_t energy, 
     K.text(std::to_string(skillPoints().rankCost(rank)), bx, by, K.number(badge / u * 0.62f, stateColour(state)).at(Align::Center, VAlign::Middle));
 }
 
-struct TextColumn {
-    const hud::Kit& K;
-    float x, y, w, bottom;
-
-    void heading(const std::string& text, uint32_t colour = hud::GOLD_DEEP) {
-        if (y > bottom) return;
-        K.text(text, x, y, K.label(12, colour));
-        y += 21 * K.u;
-    }
-    void line(const std::string& text, uint32_t colour, float size = 15) {
-        if (y + size * K.u > bottom) return;
-        y += K.font.drawWrapped(K.b, text, x, y, w, K.body(size, colour)) + 10 * K.u;
-    }
-    void bullet(const std::string& text, uint32_t colour, uint32_t mark) {
-        if (y + 15 * K.u > bottom) return;
-        K.diamond(x + 5 * K.u, y + 7 * K.u, 8 * K.u, mark);
-        y += K.font.drawWrapped(K.b, text, x + 17 * K.u, y, w - 17 * K.u, K.body(14, colour)) + 10 * K.u;
-    }
-    void gap(float px) { y += px * K.u; }
-};
-
 std::string requirementText(const AbilityDefinition& ability, EvolutionNode node, NodeState state, int missingPoints) {
     if (state == NodeState::Locked) return "Braucht zuerst " + ability.directions[size_t(node.direction)].ranks[size_t(node.rank - 2)].name + ".";
     if (state == NodeState::Unaffordable) return missingPoints == 1 ? "Es fehlt 1 Punkt. Stufenaufstiege bringen neue." : "Es fehlen " + std::to_string(missingPoints) + " Punkte. Stufenaufstiege bringen neue.";
@@ -205,6 +138,7 @@ const WorldSim& Game::shownSim() const { return arena_ ? arena_->sim() : *sim_; 
 
 void Game::changeStage(std::unique_ptr<TrainingArena> arena) {
     arena_ = std::move(arena);
+    renderer_->invalidateShadows();
     actorFx_.clear();
     liveEffects_.clear();
     sparks_.clear();
@@ -212,23 +146,25 @@ void Game::changeStage(std::unique_ptr<TrainingArena> arena) {
     trails_.clear();
 }
 
-float Game::freeWay(const Vec3& from, const Vec3& direction, float distance) const {
-    float reached = distance;
-    if (authoredMap_.loaded && !authoredMap_.collision.empty()) authoredMap_.collision.raycast(from, direction, distance, reached);
-    return std::min(reached, distance);
-}
-
-float Game::roomiestYaw(const Vec3& at) const {
-    constexpr int CHOICES = 16;
-    const float facing = sim_->player().anim.yaw;
-    float best = facing, widest = -1;
-    for (int k = 0; k < CHOICES; ++k) {
-        const float yaw = facing + float(k) * 2 * PI / CHOICES;
-        float way = PREVIEW_CLEARANCE;
-        for (const float aside : {-0.25f, 0.0f, 0.25f}) way = std::min(way, freeWay(at + Vec3{0, EYE_HEIGHT, 0}, {std::sin(yaw + aside), 0, std::cos(yaw + aside)}, PREVIEW_CLEARANCE));
-        if (way > widest + 0.5f) best = yaw, widest = way;
+/** The showcase room: an empty hall without a roof on level ground, its floor ruled every two metres. */
+void Game::addShowcaseRoom() {
+    renderer_->markers.clear();
+    const Vec3 middle{arenaPlace_.at.x, arena_->floor(), arenaPlace_.at.y};
+    const Vec3 stone = srgb(0.36f, 0.35f, 0.34f), wall = srgb(0.29f, 0.30f, 0.33f), line = srgb(0.24f, 0.23f, 0.22f), brass = srgb(0.62f, 0.46f, 0.24f);
+    constexpr float SLAB = 0.5f, LINE = 0.05f, LINE_HEIGHT = 0.008f, STRIP = 0.35f;
+    constexpr int PLAIN = 12;  // no material of its own in DYNAMIC_FS: even colour, no cloth or wear pattern
+    const float side = 2 * ROOM_HALF;
+    addProp(boxMesh_, middle - Vec3{0, SLAB, 0}, {side, SLAB, side}, 0, stone, PLAIN, 0, 1, 0.85f, 0);
+    for (float at = -ROOM_HALF + ROOM_GRID; at < ROOM_HALF; at += ROOM_GRID) {
+        addProp(boxMesh_, middle + Vec3{at, 0, 0}, {LINE, LINE_HEIGHT, side}, 0, line, PLAIN, 0, 1, 0.9f, 0);
+        addProp(boxMesh_, middle + Vec3{0, 0, at}, {side, LINE_HEIGHT, LINE}, 0, line, PLAIN, 0, 1, 0.9f, 0);
     }
-    return best;
+    for (int k = 0; k < 4; ++k) {
+        const float yaw = float(k) * PI / 2;
+        const Vec3 out{std::sin(yaw), 0, std::cos(yaw)};
+        addProp(boxMesh_, middle + out * (ROOM_HALF + SLAB / 2), {side, ROOM_HEIGHT, SLAB}, yaw, wall, PLAIN, 0, 2, 0.9f, 0);
+        addProp(boxMesh_, middle + out * (ROOM_HALF - 0.04f), {side, STRIP, 0.08f}, yaw, brass, PLAIN, 0, 3, 0.6f, 0);
+    }
 }
 
 void Game::openEvolution() {
@@ -238,16 +174,10 @@ void Game::openEvolution() {
     evolutionHp_ = p.hp;
     if (sim_->run().active) return;
     TrainingPlace place;
-    place.at = {p.anim.pos.x, p.anim.pos.z};
-    place.yaw = roomiestYaw(p.anim.pos);
-    place.floor = p.anim.pos.y;
-    place.prepare = [this](WorldSim& sim) {
-        sim.setMap(&map_);
-        sim.setAuthoredCollision(&authoredMap_.collision);
-    };
-    changeStage(std::make_unique<TrainingArena>(hf_, [](float, float, float, std::vector<Collider>&) {}, p.cls, lookSex(p.look), place));
-    arenaPlace_ = std::move(place);
-    previewFocus_ = p.anim.pos;
+    place.lone = true;
+    changeStage(std::make_unique<TrainingArena>(showcaseGround_, [](float, float, float, std::vector<Collider>&) {}, p.cls, lookSex(p.look), place));
+    arenaPlace_ = place;
+    previewFocus_ = arena_->performer().anim.pos;
     rehearsed_ = {-1, {}};
     showPlannedAbility();
 }
@@ -276,7 +206,7 @@ void Game::askForEvolution(const std::vector<EvolutionRequest>& requests) {
 }
 
 bool Game::updateEvolution(Input& in) {
-    if (menu_.open() || heroMenu_.isOpen()) return false;
+    if (menu_.open() || heroMenu_.isOpen() || legendaryMenu_.isOpen()) return false;
     const bool toggled = pressed(in, Control::Evolution);
     if (!evolutionMenu_.isOpen()) {
         if (toggled && sim_->player().alive()) openEvolution();
@@ -323,18 +253,12 @@ void Game::updateArena(float dt) {
 
 void Game::aimPreviewCamera(float dt) {
     const Vec2 facing{std::sin(arenaPlace_.yaw), std::cos(arenaPlace_.yaw)};
-    const Vec3 middle = Vec3{arenaPlace_.at.x + facing.x * PREVIEW_AHEAD, arenaPlace_.floor.value_or(0), arenaPlace_.at.y + facing.y * PREVIEW_AHEAD};
+    const Vec3 middle = Vec3{arenaPlace_.at.x + facing.x * PREVIEW_AHEAD, arena_->floor(), arenaPlace_.at.y + facing.y * PREVIEW_AHEAD};
     const Vec3 wanted = (middle + arena_->performer().anim.pos) * 0.5f + Vec3{0, PREVIEW_FOCUS_HEIGHT, 0};
     previewFocus_ = previewFocus_ + (wanted - previewFocus_) * (1.0f - std::exp(-dt * PREVIEW_FOLLOW));
 
-    Vec3 back{0, 1, 0};
-    float distance = -1;
-    for (const float aside : {-1.8f, 1.8f, -1.4f, 1.4f, -2.3f, 2.3f, -1.0f, 1.0f}) {
-        const float yaw = arenaPlace_.yaw + aside;
-        const Vec3 direction{std::sin(yaw) * std::cos(PREVIEW_PITCH), std::sin(PREVIEW_PITCH), std::cos(yaw) * std::cos(PREVIEW_PITCH)};
-        const float free = freeWay(previewFocus_, direction, previewDistance_ + PREVIEW_WALL_GAP) - PREVIEW_WALL_GAP;
-        if (free > distance + 0.5f) back = direction, distance = free;
-    }
+    const float yaw = arenaPlace_.yaw + PREVIEW_ASIDE, distance = previewDistance_;
+    const Vec3 back{std::sin(yaw) * std::cos(PREVIEW_PITCH), std::sin(PREVIEW_PITCH), std::cos(yaw) * std::cos(PREVIEW_PITCH)};
     const int w = window_.framebufferWidth(), h = window_.framebufferHeight();
     const HeroBox view = evolutionLayout(w, h, hudScale() / 2).preview;
     const float halfHeight = distance * std::tan(PREVIEW_FOV / 2), metresPerPixel = 2 * halfHeight / float(h);
@@ -419,13 +343,13 @@ void Game::drawEvolutionPreview(const hud::Kit& K, const EvolutionLayout& L) {
     const HeroBox& box = L.preview;
     if (!arena_) {
         K.b.shape(box.x, box.y, box.w, box.h, ShapeStyle{WINDOW, 0, 8 * u, 0, 1, 0.7f});
-        K.text("Der Uebungsplatz ist im Einsatz nicht erreichbar.", box.x + box.w / 2, box.y + box.h / 2, K.body(16, hud::DIM).at(Align::Center, VAlign::Middle));
+        K.text("Der Vorfuehrraum ist im Einsatz nicht erreichbar.", box.x + box.w / 2, box.y + box.h / 2, K.body(16, hud::DIM).at(Align::Center, VAlign::Middle));
         return drawEngravedFrame(K, box);
     }
     const float strip = 30 * u;
     K.b.shape(box.x, box.y, box.w, strip, ShapeStyle{packColor(10, 9, 9, 190), 0, 8 * u});
     K.b.shape(box.x, box.y + box.h - strip, box.w, strip, ShapeStyle{packColor(10, 9, 9, 190), 0, 8 * u});
-    K.text("UEBUNGSPLATZ", box.x + 24 * u, box.y + strip / 2 + 2 * u, K.label(12, hud::GOLD).at(Align::Left, VAlign::Middle));
+    K.text("VORFUEHRRAUM", box.x + 24 * u, box.y + strip / 2 + 2 * u, K.label(12, hud::GOLD).at(Align::Left, VAlign::Middle));
     K.text("Vorschau  " + buildText(rehearsed_.second), box.x + box.w - 24 * u, box.y + strip / 2 + 2 * u, K.label(12, hud::TEXT).at(Align::Right, VAlign::Middle));
     const ArenaReport& report = arena_->report();
     const float uses = float(std::max(report.casts, 1));
@@ -434,7 +358,7 @@ void Game::drawEvolutionPreview(const hud::Kit& K, const EvolutionLayout& L) {
         if (value > 0) measured += "    " + std::string(name) + " " + decimal(std::round(value / uses));
     if (report.shield > 0) measured += "    Schild " + decimal(std::round(report.shield));
     K.text(measured, box.x + 24 * u, box.y + box.h - strip / 2 - 2 * u, K.body(14, hud::TEXT).at(Align::Left, VAlign::Middle));
-    K.text("je Einsatz, 9 Ziele", box.x + box.w - 24 * u, box.y + box.h - strip / 2 - 2 * u, K.body(13, hud::DIM).at(Align::Right, VAlign::Middle));
+    K.text("je Einsatz, eine Uebungspuppe", box.x + box.w - 24 * u, box.y + box.h - strip / 2 - 2 * u, K.body(13, hud::DIM).at(Align::Right, VAlign::Middle));
     drawEngravedFrame(K, box);
 }
 

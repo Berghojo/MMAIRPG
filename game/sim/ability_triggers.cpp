@@ -23,7 +23,7 @@ constexpr float HOMING_CONE = 1.1f;
 constexpr size_t MOST_PROJECTILES_PER_OWNER = 96;
 
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
-bool hostileTo(const Actor& a, const Actor& o) { return o.faction != a.faction && o.alive() && o.instance == a.instance && !o.enemy.hidden(); }
+bool hostileTo(const Actor& a, const Actor& o) { return o.faction != a.faction && o.reachable() && o.instance == a.instance; }
 bool partyAlly(const Actor& a, const Actor& o) { return o.faction == a.faction && (o.slot >= 0 || o.id == a.id) && o.instance == a.instance; }
 bool isNode(ZoneKind kind) { return kind == ZoneKind::Drone || kind == ZoneKind::Scout || kind == ZoneKind::Relay; }
 }  // namespace
@@ -80,18 +80,31 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
     if (predicting_ || index < 0) return;
     const AbilityTrigger& t = m.def.triggers[size_t(index)];
     if (m.generation > t.depth) return;
+    if (t.gather > 1) {
+        uint8_t& saved = owner.gathered[size_t(m.slot)][size_t(index)];
+        saved = uint8_t((saved + 1) % t.gather);
+        if ((saved + t.offset) % t.gather != 0) return;
+    }
     uint8_t& fired = owner.triggered[size_t(m.slot)][size_t(index)];
     if (t.limit > 0 && fired >= t.limit) return;
     if (fired < UINT8_MAX) ++fired;
+    if (bornOfGear(t) && t.delay > 0) return postpone(owner, m, index, t.delay);
+    const SecondaryScope scope(secondary_);
+    performTrigger(owner, m, index, announce);
+}
+
+void WorldSim::performTrigger(Actor& owner, const EvolvedMoment& m, int index, bool announce) {
+    const AbilityTrigger& t = m.def.triggers[size_t(index)];
     if (announce) {
         CombatEvent e{CombatEvent::Evolved, owner.id, m.subject, t.damage, m.where, m.slot, AttackStyle::Sword, uint8_t(index), m.def.build};
         e.from = owner.anim.pos;
+        e.ability = m.def.id;
         events_.push_back(e);
     }
     switch (t.effect) {
         case TriggerEffect::Burst:
             for (Actor& o : actors_)
-                if (hostileTo(owner, o) && length(flat(o.anim.pos) - flat(m.where)) <= t.radius + ACTOR_RADIUS * o.anim.scale) evolvedHit(owner, o, m, t);
+                if (hostileTo(owner, o) && length(flat(o.anim.pos) - flat(m.where)) <= t.radius + std::max(ACTOR_RADIUS * o.anim.scale, colossalGirth(o))) evolvedHit(owner, o, m, t);
             break;
         case TriggerEffect::Volley: evolvedVolley(owner, m, t); break;
         case TriggerEffect::Chain: evolvedChain(owner, m, t, index); break;
@@ -99,24 +112,28 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
         case TriggerEffect::Shield:
         case TriggerEffect::Guard:
         case TriggerEffect::Haste:
-        case TriggerEffect::Empower: evolvedSupport(owner, m, t); break;
+        case TriggerEffect::Empower:
+        case TriggerEffect::Cleanse: evolvedSupport(owner, m, t); break;
         case TriggerEffect::Pull:
             for (Actor& o : actors_) {
                 const Vec2 inward = flat(m.where) - flat(o.anim.pos);
                 const float distance = length(inward);
-                if (!hostileTo(owner, o) || distance > t.radius + ACTOR_RADIUS * o.anim.scale) continue;
+                if (!hostileTo(owner, o) || distance > t.radius + std::max(ACTOR_RADIUS * o.anim.scale, colossalGirth(o))) continue;
                 applyControl(owner.id, o, t.stun, t.slow, t.slowTime, std::min(t.amount, std::max(0.0f, distance - PULL_STOPS_AT)), inward);
             }
             break;
         case TriggerEffect::Zone: {
             const ZoneDef& zone = m.def.zones[size_t(t.zone)];
-            const Vec3 at = zone.atStart && owner.ability.active() ? owner.ability.origin : m.where;
+            Vec3 at = zone.atStart && owner.ability.active() ? owner.ability.origin : m.where;
+            const Vec2 ahead = flat(at) + m.direction * zone.ahead;
+            if (zone.ahead > 0 && walkable(owner, ahead.x, ahead.y)) at = {ahead.x, at.y, ahead.y};
             placeZone(owner, m.def, m.slot, t.zone + 1, {at.x, ground_.height(at.x, at.z, at.y), at.z}, std::atan2(m.direction.x, m.direction.y), bornZones_);
             break;
         }
         case TriggerEffect::Echo: repeatThroughNodes(owner, m, t); break;
         case TriggerEffect::Refund:
-            owner.cooldown[size_t(m.slot)] = std::max(0.0f, owner.cooldown[size_t(m.slot)] - t.seconds);
+            for (int slot = 0; slot < SKILL_SLOTS; ++slot)
+                if (slot == m.slot || m.slot == GEAR_SLOT) owner.cooldown[size_t(slot)] = std::max(0.0f, owner.cooldown[size_t(slot)] - t.seconds);
             break;
     }
 }
@@ -169,6 +186,7 @@ void WorldSim::evolvedChain(Actor& owner, const EvolvedMoment& m, const AbilityT
         const Vec3 at = next->anim.pos + Vec3{0, SHOT_HEIGHT * next->anim.scale, 0};
         CombatEvent e{CombatEvent::Evolved, owner.id, next->id, t.damage, at, m.slot, AttackStyle::Sword, uint8_t(trigger), m.def.build};
         e.from = {from.x, std::max(from.y, at.y), from.z};
+        e.ability = m.def.id;
         events_.push_back(e);
         struck.push_back(next->id);
         from = next->anim.pos;
@@ -200,7 +218,8 @@ void WorldSim::evolvedSupport(Actor& owner, const EvolvedMoment& m, const Abilit
                 fx.shieldTime = std::max(fx.shieldTime, t.seconds > 0 ? t.seconds : SHIELD_SECONDS);
                 break;
             case TriggerEffect::Guard: guardActor(*o, t.amount, t.seconds); break;
-            case TriggerEffect::Haste: fx.haste = fx.hasteTime > 0 ? std::max(fx.haste, t.amount) : t.amount, fx.hasteTime = std::max(fx.hasteTime, t.seconds); break;
+            case TriggerEffect::Haste: hasten(*o, t.amount, t.seconds); break;
+            case TriggerEffect::Cleanse: cleanse(*o); break;
             case TriggerEffect::Empower: fx.power = fx.powerTime > 0 ? std::max(fx.power, t.amount) : t.amount, fx.powerTime = std::max(fx.powerTime, t.seconds); break;
             default: break;
         }
@@ -285,7 +304,7 @@ void WorldSim::adoptEvolution(const EvolutionProgress& evolution) {
     progress_.evolution = evolution;
     if (actors_.empty()) return;
     Actor& p = actors_[0];
-    for (int slot = 0; slot < SKILL_SLOTS; ++slot) p.evolution[size_t(slot)] = progress_.evolution.of(p.cls, slot);
+    for (int slot = 0; slot < SKILL_SLOTS; ++slot) p.evolution[size_t(slot)].code = progress_.evolution.of(p.cls, slot).code;
 }
 
 }  // namespace game

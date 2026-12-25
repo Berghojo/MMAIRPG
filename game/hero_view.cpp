@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "game/content/civil_defs.hpp"
+#include "game/content/relic_looks.hpp"
 #include "game/game.hpp"
 #include "game/ui/control_input.hpp"
 
@@ -16,6 +17,12 @@ namespace {
 constexpr const char* EMPTY_ITEM_LABEL = "Leer";
 constexpr float FULL_SLOT_HEIGHT = 62, STAT_NOTE_HEIGHT = 20;
 constexpr int STAT_ROWS = 5;
+
+void takeOffHeadwear(Appearance& look) {
+    look.equipment[EQ_HEAD] = ITEM_NONE;
+    look.pieceColours[EQ_HEAD].fill(0);
+    look.relics[EQ_HEAD] = 0;
+}
 
 constexpr std::array<std::pair<Control, HeroKey>, 6> HERO_KEYS{{{Control::MenuUp, HeroKey::Up},
                                                                 {Control::MenuDown, HeroKey::Down},
@@ -81,7 +88,7 @@ void drawStats(const hud::Kit& K, const HeroBox& box, const ItemStats& stats) {
         K.text(rows[i].first, x, y, K.label(10, hud::DIM).at(Align::Left, VAlign::Middle));
         K.text(rows[i].second, x + columnW, y, K.body(13, hud::TEXT).at(Align::Right, VAlign::Middle));
     }
-    K.text("Werte wirken noch nicht im Kampf", box.x, box.y + box.h - noteH / 2, K.body(11, hud::FAINT).at(Align::Left, VAlign::Middle));
+    K.text("Kleidung: Werte bringt legendaere Ausruestung (I)", box.x, box.y + box.h - noteH / 2, K.body(11, hud::FAINT).at(Align::Left, VAlign::Middle));
 }
 
 void drawScrollbar(const hud::Kit& K, const HeroLayout& L, int itemCount, int scroll) {
@@ -224,7 +231,7 @@ void Game::openHeroColours() {
 }
 
 bool Game::updateHeroMenu(Input& in) {
-    if (menu_.open() || evolutionMenu_.isOpen()) return false;
+    if (menu_.open() || evolutionMenu_.isOpen() || legendaryMenu_.isOpen()) return false;
     const bool toggled = pressed(in, Control::HeroMenu);
     if (!heroMenu_.isOpen()) {
         if (toggled) openHeroMenu();
@@ -301,8 +308,29 @@ void Game::applyHeroEquip(const HeroEquip& change) {
     if (change.apply && heroLoadouts_.put(look, change.slot, change.item)) refreshHeroModel(look);
 }
 
+Appearance Game::heroLook(int look) const {
+    Appearance shown = heroLoadouts_.appearance(look);
+    const ClassId cls = sim_->player().cls;
+    const EquipmentState& state = sim_->equipment().state();
+    for (int s = 0; s < GEAR_SLOTS; ++s) {
+        const int appearance = CosmeticAppearanceManager::shown(state, cls, GearSlot(s));
+        if (appearance == WARDROBE_LOOK) continue;
+        const int relic = legendaryCatalog().appearances[size_t(appearance)].collection * RELIC_CLASSES + int(cls);
+        wearRelic(shown, equipSlotOf(GearSlot(s)), relic, CosmeticAppearanceManager::embellishment(state, cls, GearSlot(s)));
+    }
+    if (lookMenu_.isOpen() && !headwearShown_) takeOffHeadwear(shown);
+    return shown;
+}
+
+void Game::followRelics() {
+    const std::array<uint8_t, EQ_COUNT> relics = heroLook(playerLook()).relics;
+    if (relics == heroRelics_) return;
+    heroRelics_ = relics;
+    refreshHeroModel(playerLook());
+}
+
 void Game::refreshHeroColours(int look) {
-    const Appearance shown = shownHero(look);
+    const Appearance shown = heroLook(look);
     if (!needsOwnModel(look)) {
         heroRecolourLook_ = shown == classDefault(look) ? -1 : look;
         heroRecoloured_ = slotMaterials(shown);
@@ -329,7 +357,7 @@ void Game::refreshHeroModel(int look) {
     }
     heroRecolourLook_ = -1;
     if (!heroBuilder_) return;
-    const Appearance shown = shownHero(look);
+    const Appearance shown = heroLook(look);
     const Appearance shape = meshShape(shown);
     const bool alreadyAsked = heroRequested_ && *heroRequested_ == shape && heroRequestedLook_ == look &&
                               (heroBuilder_->buildsLatest() || (heroModelLive_ && heroModelLook_ == look));
@@ -367,14 +395,14 @@ void Game::installHeroBuild(const HeroBuild& build) {
     for (size_t part = 0; part < source.rigid.size(); ++part) {
         std::array<MeshHandle, CharacterModel::LODS> lods{};
         for (size_t lod = 0; lod < lods.size(); ++lod) lods[lod] = placedInRegion(packed.parts[part][lod], region);
-        addRigidPart(model, source.rigid[part], lods);
+        addRigidPart(model, build.appearance, source.rigid[part], lods);
     }
     model.vents = source.vents;
     model.skel = source.skel;
     model.inverseBind = source.inverseBind;
     model.face = source.face;
     heroModel_ = std::move(model);
-    heroMaterials_ = slotMaterials(shownHero(build.look));
+    heroMaterials_ = slotMaterials(heroLook(build.look));
     heroHeight_ = build.appearance.heightScale();
     heroSpecies_ = build.appearance.species;
     heroBank_ = target;

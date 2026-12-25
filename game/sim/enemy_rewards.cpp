@@ -12,14 +12,7 @@ namespace {
 constexpr int FIRST_LEVEL_XP = 100;
 constexpr int XP_GROWTH = 70;
 constexpr float POWER_PER_LEVEL = 0.04f;
-constexpr int TRIVIAL_LEVEL_GAP = 4;
-constexpr float TRIVIAL_XP_LOSS = 0.15f;
 constexpr float DUPLICATE_GEAR_COINS = 400.0f;
-
-float experienceShare(int heroLevel, int enemyLevel) {
-    const int gap = heroLevel - enemyLevel - TRIVIAL_LEVEL_GAP;
-    return gap <= 0 ? 1.0f : std::max(0.1f, 1.0f - TRIVIAL_XP_LOSS * float(gap));
-}
 }  // namespace
 
 int xpToNextLevel(int level) { return FIRST_LEVEL_XP + XP_GROWTH * (level - 1); }
@@ -55,6 +48,17 @@ void WorldSim::gainItem(int item, int count) {
         if (enemies_->quests[q].collectItem == item) advanceQuest(int(q), count);
 }
 
+void WorldSim::gainLegendary(const LegendaryLoot& loot) {
+    if (loot.collection < 0) return;
+    const LegendaryCatalog& catalog = legendaryCatalog();
+    const int before = equipment_.materials(loot.collection);
+    equipment_.addMaterials(loot.collection, loot.materials);
+    if (loot.item != NO_ITEM && equipment_.acquire(loot.item)) notices_.push_back({RewardNotice::Legendary, catalog.items[size_t(loot.item)].name, 1});
+    const int gained = equipment_.materials(loot.collection) - before;
+    if (gained > 0) notices_.push_back({RewardNotice::Material, catalog.collections[size_t(loot.collection)].materialName, gained});
+    districtLoot_ = loot;
+}
+
 void WorldSim::rollLoot(const LootTable& table) {
     if (const int coins = rng_.intRange(table.coinsMin, table.coinsMax); coins > 0) {
         progress_.coins += coins;
@@ -68,18 +72,22 @@ void WorldSim::rollLoot(const LootTable& table) {
 }
 
 void WorldSim::enemyDefeated(Actor& target) {
-    const EnemyDef& def = *enemyDef(target);
-    for (CampSlot& slot : campSlots_)
-        if (slot.actor == target.id) slot.defeated = true, slot.respawnAt = time_ + def.respawn;
+    liftCursesBy(target.id);
     bool byParty = false;
     for (int id : target.threat.id)
         if (const Actor* foe = id ? find(id) : nullptr; foe && foe->slot >= 0 && target.threat.of(id) > 1.0f) byParty = true;
     if (!byParty) return;
     creditRaider(target);
-    grantExperience(int(std::lround(float(def.xp) * experienceShare(progress_.level, def.level))));
-    if (def.loot >= 0) rollLoot(enemies_->loot[size_t(def.loot)]);
+    creditDefeat(target.enemy.def);
+}
+
+void WorldSim::creditDefeat(int enemy) {
+    const EnemyDef* def = enemies_ ? enemies_->enemy(enemy) : nullptr;
+    if (!def) return;
+    grantExperience(def->xp);
+    if (def->loot >= 0) rollLoot(enemies_->loot[size_t(def->loot)]);
     for (size_t q = 0; q < enemies_->quests.size(); ++q)
-        if (enemies_->quests[q].killEnemy == target.enemy.def) advanceQuest(int(q), 1);
+        if (enemies_->quests[q].killEnemy == enemy) advanceQuest(int(q), 1);
 }
 
 void WorldSim::updateQuests() {
@@ -113,6 +121,13 @@ void WorldSim::advanceQuest(int index, int amount) {
     grantExperience(def.xp);
 }
 
+void WorldSim::raiseLevel(int level) {
+    level = std::min(level, MAX_HERO_LEVEL);
+    if (level <= progress_.level) return;
+    progress_.level = level;
+    progress_.xp = 0;
+}
+
 void WorldSim::saveProgress(SaveGame& save) const {
     save.level = progress_.level;
     save.xp = progress_.xp;
@@ -121,6 +136,7 @@ void WorldSim::saveProgress(SaveGame& save) const {
     save.keyLevel = run_.keyLevel;
     save.abilities.clear();
     for (const auto& [id, build] : progress_.evolution.builds) save.abilities[id] = {build.rank(0), build.rank(1), build.rank(2)};
+    CharacterEquipmentPersistence::store(equipment_.state(), save);
     if (!enemies_) return;
     for (size_t i = 0; i < progress_.items.size(); ++i) {
         const std::string& id = enemies_->items[i].id;
@@ -141,6 +157,7 @@ void WorldSim::restoreProgress(const SaveGame& save) {
     for (const auto& [id, ranks] : save.abilities) evolution.builds[id] = buildOf(ranks[0], ranks[1], ranks[2]);
     skillPoints().repair(evolution, progress_.level);
     adoptEvolution(evolution);
+    restoreEquipment(CharacterEquipmentPersistence::restore(save));
     if (!enemies_) return;
     for (size_t i = 0; i < progress_.items.size(); ++i) {
         const auto saved = save.items.find(enemies_->items[i].id);

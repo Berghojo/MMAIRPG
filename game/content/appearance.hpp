@@ -124,6 +124,8 @@ struct Appearance {
     /** Per armour piece (EQ_HEAD..EQ_BACKPACK) and channel: 0 = the wearer's colour of that material (`colours`),
      * k = entry k - 1 of the material's palette. Recolours only that piece; the meshes are shared. */
     std::array<std::array<uint8_t, PIECE_COLOURS>, EQ_ARMOUR_SLOTS> pieceColours{};
+    /** Look of a world boss relic shown on top of the item in each slot (relic_looks.hpp RelicLook), 0 = none. */
+    std::array<uint8_t, EQ_COUNT> relics{};
 
     uint8_t face = 0;
     uint8_t hairStyle = 0;
@@ -131,7 +133,7 @@ struct Appearance {
     uint8_t mechanicalHead = 0;
     uint8_t beardColour = 0;
 
-    static constexpr uint8_t VERSION = 4;
+    static constexpr uint8_t VERSION = 5, VERSION_WITH_RELICS = 4, VERSION_WITHOUT_RELICS = 3;
     static constexpr size_t EXTRA_BYTES = 5;
     std::array<uint8_t, EXTRA_BYTES> extras() const { return {face, hairStyle, beardStyle, mechanicalHead, beardColour}; }
 
@@ -211,6 +213,8 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a);
 bool feminineSkin(const Appearance& a);
 /** Linear albedo the piece in armour slot `e` gives material slot `slot` (its own colour channel), or false when the
  * piece keeps the wearer's colour there (`out` untouched). */
+/** Linear colour of a weapon or ornament part if a relic brings its own. */
+bool partAlbedo(const Appearance& a, uint8_t hand, CharSlot slot, mm::Vec3& out);
 bool pieceAlbedo(const Appearance& a, EquipSlot e, CharSlot slot, mm::Vec3& out);
 
 // ---- prosthetics as gameplay: stats limited by the steam pressure the body can carry

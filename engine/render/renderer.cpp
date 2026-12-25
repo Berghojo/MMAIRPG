@@ -41,27 +41,47 @@ GpuTexture makeTarget(int w, int h, gl::GLenum fmt, gl::GLenum filter = gl::LINE
     return GpuTexture(d);
 }
 
-// Ground telegraphs: one quad per marker, shape and fill evaluated per pixel, drawn additively.
-const std::string MARKER_VS = glsl::HEADER + R"(
-uniform vec4 u_m0;  // centre xyz, extent
-out vec2 v_local;
+constexpr int MARKER_BOX_VERTICES = 14;
+const std::string MARKER_REACH = R"(
+float markerHalfHeight(float radius) { return 1.2 + 0.12 * radius; }
+)";
+const std::string MARKER_VS = glsl::HEADER + MARKER_REACH + R"(
+uniform vec4 u_m0;
 void main() {
-  vec2 c = vec2[](vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0), vec2(1.0, 1.0))[gl_VertexID];
-  v_local = c * u_m0.w;
-  gl_Position = u_viewProj * vec4(u_m0.xyz + vec3(v_local.x, 0.06, v_local.y), 1.0);
+  int bit = 1 << gl_VertexID;
+  vec3 corner = vec3((0x287a & bit) != 0, (0x02af & bit) != 0, (0x31e3 & bit) != 0) * 2.0 - 1.0;
+  gl_Position = u_viewProj * vec4(u_m0.xyz + corner * vec3(u_m0.w, markerHalfHeight(u_m0.w), u_m0.w), 1.0);
 }
 )";
-const std::string MARKER_FS = glsl::HEADER + R"(
+const std::string MARKER_FS = glsl::HEADER + MARKER_REACH + R"(
+layout(binding = 3) uniform sampler2D u_depth;
 uniform vec4 u_m0;  // centre xyz, outer radius
 uniform vec4 u_m1;  // shape, inner radius, half angle, yaw
 uniform vec4 u_m2;  // colour rgb, progress
-in vec2 v_local;
+uniform float u_pattern;
 layout(location = 0) out vec4 o_color;
+const float LOWEST_FACING_UP = 0.45;
+vec3 groundUnderPixel() {
+  vec2 uv = gl_FragCoord.xy / vec2(textureSize(u_depth, 0));
+  vec4 p = u_invViewProj * vec4(uv * 2.0 - 1.0, max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7), 1.0);
+  return p.xyz / p.w;
+}
+float patternLine(vec2 at, float r, float R) {
+  float angle = atan(at.x, at.y);
+  if (u_pattern < 0.5) return 0.0;
+  if (u_pattern < 1.5) return smoothstep(0.80, 0.95, abs(sin(angle * 8.0))) * smoothstep(0.25, 0.45, r / R);
+  if (u_pattern < 2.5) return smoothstep(0.55, 0.85, sin((at.x + at.y) * 4.2));
+  return smoothstep(0.70, 0.92, sin(r * 5.2));
+}
 void main() {
+  vec3 ground = groundUnderPixel();
+  vec3 facing = cross(dFdx(ground), dFdy(ground));
+  vec2 v_local = ground.xz - u_m0.xz;
   float R = u_m0.w, r = length(v_local);
   int shape = int(u_m1.x + 0.5);
   float ang = abs(mod(atan(v_local.x, v_local.y) - u_m1.w + 3.14159265, 6.2831853) - 3.14159265);
-  float px = fwidth(r) * 1.5;
+  float px = min(fwidth(r) * 1.5, 0.3);
+  if (ground.y < u_m0.y - markerHalfHeight(R) || ground.y > u_m0.y + 0.5 * markerHalfHeight(R) || abs(facing.y) < LOWEST_FACING_UP * length(facing)) discard;
   // signed distance to the shape boundary in metres (negative inside)
   float d = r - R;
   if (shape == 1) d = max(d, u_m1.y - r);
@@ -73,7 +93,7 @@ void main() {
   float k = shape == 1 ? (R - r) / max(R - u_m1.y, 0.01) : r / R;
   float fill = step(k, u_m2.w) * inside;
   float front = smoothstep(0.06, 0.0, abs(k - u_m2.w)) * inside;
-  float a = 0.07 * inside + 0.16 * fill + 0.9 * edge + 0.8 * front;
+  float a = 0.07 * inside + 0.16 * fill + 0.9 * edge + 0.8 * front + 0.22 * inside * patternLine(v_local, r, R);
   o_color = vec4(u_m2.rgb * a, 0.0);  // additive with the particle blend (ONE, ONE_MINUS_SRC_ALPHA)
 }
 )";
@@ -456,6 +476,7 @@ void Renderer::applySettings() {
 }
 
 void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, FrameState& f) {
+    f.lightTint = env.lightTint;
     const bool day = env.sunDir.y > -0.02f;
     Vec3 lightDir = env.sunDir;
     Vec3 lightColor = Atmosphere::sunRadiance(env.sunDir);
@@ -717,7 +738,7 @@ void Renderer::preparePbr() {
                 gpu.dye3 = v4(cur->dyeColors[3], 1.0f);
                 gpu.boneBase = int32_t(cur->boneBase);
                 gpu.materialIdx = int32_t(cur->materialId < pbrMaterials_->materialCount() ? cur->materialId : 0u);
-                gpu.flags = int32_t(cur->flags);
+                gpu.flags = int32_t(cur->flags | (uint32_t(cur->ruin) << 8));
                 gpu.dyeMaskBits = int32_t(cur->dyeMask);
                 instOut.push_back(gpu);
                 ++j;
@@ -739,6 +760,22 @@ void Renderer::preparePbr() {
     }
 }
 
+void Renderer::applyRuins(Shader& shader) const {
+    const int count = std::min(int(ruins.size()), MAX_RUINS);
+    shader.setInt("u_ruinCount", count);
+    if (count == 0) return;
+    std::array<Vec4, MAX_RUINS> area, cut, turn;
+    for (int i = 0; i < count; ++i) {
+        const RuinCut& r = ruins[size_t(i)];
+        area[size_t(i)] = {r.at.x, r.at.y, r.half.x, r.half.y};
+        cut[size_t(i)] = {r.level, r.roughness, r.corners, r.base};
+        turn[size_t(i)] = {std::sin(r.yaw), std::cos(r.yaw), r.lean.x, r.lean.y};
+    }
+    shader.setVec4Array("u_ruinArea", &area[0].x, count);
+    shader.setVec4Array("u_ruinCut", &cut[0].x, count);
+    shader.setVec4Array("u_ruinTurn", &turn[0].x, count);
+}
+
 void Renderer::drawPbrBatches(const std::vector<PbrBatch>& batches, const std::vector<PbrInstanceGpu>& instVec, size_t instanceBufferOffset,
                               PbrPass pass) {
     if (batches.empty() || instVec.empty()) return;
@@ -750,6 +787,7 @@ void Renderer::drawPbrBatches(const std::vector<PbrBatch>& batches, const std::v
     gl::BindVertexArray(pbrVao_);
 
     Shader& sh = shadow ? *pbrShadow_ : pass == PbrPass::Glass ? *pbrGlass_ : *pbrMain_;
+    applyRuins(sh);
     uint32_t boundMat = UINT32_MAX;
     bool curDouble = false;
     int curChar = -1;
@@ -1032,15 +1070,23 @@ void Renderer::renderForward(const std::vector<Particle>& particles, const Frame
         gl::BlendFunc(gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
         if (!markers.empty()) {
             gl::DepthMask(gl::FALSE_);
+            gl::Disable(gl::DEPTH_TEST);
+            gl::Enable(gl::CULL_FACE);
+            gl::CullFace(gl::FRONT);
+            depthCopy_.bind(3);
             marker_->use();
             gl::BindVertexArray(emptyVao_);
             for (const GroundMarker& m : markers) {
                 marker_->setVec4("u_m0", m.center.x, m.center.y, m.center.z, m.radius)
                     .setVec4("u_m1", float(m.shape), m.inner, m.halfAngle, m.yaw)
-                    .setVec4("u_m2", m.color.x, m.color.y, m.color.z, std::clamp(m.progress, 0.0f, 1.0f));
-                gl::DrawArrays(gl::TRIANGLE_STRIP, 0, 4);
+                    .setVec4("u_m2", m.color.x, m.color.y, m.color.z, std::clamp(m.progress, 0.0f, 1.0f))
+                    .setFloat("u_pattern", float(m.pattern));
+                gl::DrawArrays(gl::TRIANGLE_STRIP, 0, MARKER_BOX_VERTICES);
                 gpuStats.drawCalls++;
             }
+            gl::CullFace(gl::BACK);
+            gl::Disable(gl::CULL_FACE);
+            gl::Enable(gl::DEPTH_TEST);
         }
         drawEffects();
         if (!particles.empty()) {
@@ -1110,7 +1156,7 @@ void Renderer::renderPost(const FrameState& f) {
     bloom_[0].bind(1);
     exposure_.bind(2);
     depthCopy_.bind(3);
-    tonemap_->use();
+    tonemap_->use().setVec3("u_mood", f.lightTint.x, f.lightTint.y, f.lightTint.z);
     drawFullscreen();
 
     gl::BindFramebuffer(gl::FRAMEBUFFER, 0);

@@ -23,6 +23,9 @@ const NameTable<Sex> SEX_NAMES = {{"m", Sex::Male}, {"w", Sex::Female}};
 const NameTable<QuestProgress::State> QUEST_STATES = {
     {"gesperrt", QuestProgress::Locked}, {"offen", QuestProgress::Active}, {"erledigt", QuestProgress::Done}};
 
+const NameTable<GearSlot> SLOT_NAMES = {{"kopf", GearSlot::Head},     {"schultern", GearSlot::Shoulders}, {"oberteil", GearSlot::Top},
+                                        {"beinkleid", GearSlot::Legs}, {"stiefel", GearSlot::Feet},        {"waffe", GearSlot::Weapon}};
+
 template <typename Enum>
 const char* nameOf(Enum value, const NameTable<Enum>& table) {
     for (const auto& [name, known] : table)
@@ -88,6 +91,19 @@ SavedAppearance readAppearance(const JsonReader& r) {
     return a;
 }
 
+void readLegendary(const JsonReader& r, SaveGame& save) {
+    for (const JsonReader& entry : r.list("legendary")) entry.whole("level", save.legendary[entry.text("id", true)], 0, MAX_COUNT, true);
+    for (const JsonReader& entry : r.list("materials")) entry.whole("count", save.materials[entry.text("id", true)], 0, MAX_COUNT, true);
+    for (const JsonReader& entry : r.list("looks")) save.looks.insert(entry.text("id", true));
+    for (const JsonReader& entry : r.list("worn")) {
+        ClassId cls = ClassId::Klinge;
+        GearSlot slot = GearSlot::Head;
+        entry.choice("class", cls, CLASS_NAMES, true);
+        entry.choice("slot", slot, SLOT_NAMES, true);
+        save.worn.push_back({int(cls), int(slot), entry.text("item"), entry.text("look")});
+    }
+}
+
 std::filesystem::path fromEnvironment(const char* name) {
     const char* value = std::getenv(name);
     return value && *value ? std::filesystem::path(value) : std::filesystem::path();
@@ -114,13 +130,29 @@ std::string writeSave(const SaveGame& save) {
         for (size_t d = 0; d < ability.second.size(); ++d) out << (d ? ", " : "") << ability.second[d];
         out << "]}";
     });
+    const auto counted = [&](const char* count) {
+        return [&out, count](const auto& entry) { out << "{\"id\": " << quoted(entry.first) << ", " << quoted(count) << ": " << entry.second << "}"; };
+    };
+    writeList(out, "legendary", save.legendary, counted("level"));
+    writeList(out, "materials", save.materials, counted("count"));
+    writeList(out, "looks", save.looks, [&](const std::string& id) { out << "{\"id\": " << quoted(id) << "}"; });
+    writeList(out, "worn", save.worn, [&](const SavedGear& gear) {
+        out << "{\"class\": " << quoted(nameOf(ClassId(gear.cls), CLASS_NAMES)) << ", \"slot\": " << quoted(nameOf(GearSlot(gear.slot), SLOT_NAMES)) << ", \"item\": " << quoted(gear.item)
+            << ", \"look\": " << quoted(gear.look) << "}";
+    });
     writeList(out, "outfit", save.outfit, [&](const SavedPiece& piece) {
         out << "{\"look\": " << piece.look << ", \"slot\": " << piece.slot << ", \"item\": " << piece.item << ", \"colours\": [";
         for (size_t i = 0; i < piece.colours.size(); ++i) out << (i ? ", " : "") << piece.colours[i];
         out << "]}";
     });
+    if (!save.world.empty()) out << ",\n  \"worldTime\": " << int64_t(save.worldTime) << ",\n  \"world\": " << save.world;
+    if (!save.events.empty()) out << ",\n  \"worldEvents\": " << save.events;
     out << "\n}\n";
     return out.str();
+}
+
+double absence(const SaveGame& save, double now) {
+    return save.worldTime > 0 ? std::clamp(now - save.worldTime, 0.0, LONGEST_ABSENCE) : 0.0;
 }
 
 bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& problems) {
@@ -166,6 +198,13 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
         if (std::any_of(ranks.begin(), ranks.end(), [](int rank) { return rank < 0 || rank > EVOLUTION_RANKS; })) entry.complain("'ranks' muss zwischen 0 und 3 liegen");
         save.abilities[entry.text("id", true)] = ranks;
     }
+    readLegendary(r, save);
+    if (r.has("world")) {
+        const mm::JsonVal* written = root.get("worldTime");
+        save.worldTime = written && written->kind == mm::JsonVal::Num ? written->num : 0.0;
+        save.world = mm::writeJson(*root.get("world"));
+    }
+    if (r.has("worldEvents")) save.events = mm::writeJson(*root.get("worldEvents"));
     for (const JsonReader& piece : r.list("outfit")) save.outfit.push_back(readPiece(piece));
     if (problems.size() != before) return false;
     out = std::move(save);

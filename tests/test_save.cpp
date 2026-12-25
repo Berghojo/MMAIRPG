@@ -6,7 +6,9 @@
 
 #include "game/content/civil_defs.hpp"
 #include "game/content/enemy_defs.hpp"
+#include "game/sim/district_world.hpp"
 #include "game/sim/save_game.hpp"
+#include "game/sim/skill_points.hpp"
 #include "tests/test.hpp"
 
 using game::SaveFile;
@@ -37,6 +39,8 @@ SaveGame sample() {
     save.items["gibt_es_nicht_mehr"] = 3;
     save.quests["alte_aufgabe"] = {game::QuestProgress::Done, 2};
     save.outfit.push_back({1, 0, 0, {}});
+    save.world = game::DistrictWorld(game::districtCatalog(), 11).write();
+    save.worldTime = 1700000000.0;
     return save;
 }
 
@@ -56,7 +60,18 @@ TEST("Spielstand: Schreiben und Lesen ergibt dasselbe") {
     std::vector<std::string> problems;
     CHECK(game::readSave(game::writeSave(save), read, problems));
     CHECK(problems.empty());
-    CHECK(game::writeSave(read) == game::writeSave(save));
+    SaveGame same = read;
+    same.world = save.world;
+    CHECK(game::writeSave(same) == game::writeSave(save));
+    mm::JsonVal world;
+    CHECK(mm::parseJson(read.world, world));
+    game::DistrictWorld restored(game::districtCatalog(), 99);
+    CHECK(restored.read(world, problems));
+    CHECK(problems.empty());
+    CHECK_EQ(restored.write(), save.world);
+    CHECK_NEAR(game::absence(read, 1700003600.0), 3600.0, 1.0);
+    CHECK_NEAR(game::absence(read, 1900000000.0), game::LONGEST_ABSENCE, 1.0);
+    CHECK_NEAR(game::absence(read, 1600000000.0), 0.0, 1e-6);
     CHECK_EQ(read.level, 7);
     CHECK(read.cls == game::ClassId::Schuetze);
     CHECK_EQ(int(read.outfit.size()), 1);
@@ -162,4 +177,14 @@ TEST("Spielstand: das gewaehlte Aussehen kommt nach Schreiben und Lesen wieder a
     const game::SavedAppearance again = game::CharacterAppearancePersistence::capture(edited, catalog, *read.appearance);
     CHECK_EQ(again.hair, std::string("frisur_von_morgen"));
     CHECK_EQ(again.hairColour, 1);
+}
+
+TEST("Spielstand: die Startstufe hebt an, senkt nie und gibt Punkte frei") {
+    const game::EnemyCatalog enemies;
+    const auto sim = heroSim(enemies);
+    sim->raiseLevel(game::MAX_HERO_LEVEL + 5);
+    CHECK_EQ(sim->progress().level, game::MAX_HERO_LEVEL);
+    CHECK_EQ(game::skillPoints().available(sim->progress().evolution, game::ClassId::Klinge, sim->progress().level), game::skillPoints().budget(game::MAX_HERO_LEVEL));
+    sim->raiseLevel(1);
+    CHECK_EQ(sim->progress().level, game::MAX_HERO_LEVEL);
 }

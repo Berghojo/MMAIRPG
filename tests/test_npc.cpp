@@ -216,6 +216,69 @@ TEST("NPC-Reaktion: Buerger fliehen vor Kampf, Wachen greifen an") {
     CHECK_EQ(t.npcs->find(guard)->actorId, 0);
 }
 
+TEST("Schlacht: Einschlaege toeten Passanten, andere fliehen, spaeter kommen neue") {
+    Town town(3);
+    const int near = town.npcs->spawn(NpcRole::Worker, town.spawn + Vec2{2, 2}, 12), far = town.npcs->spawn(NpcRole::Worker, town.spawn + Vec2{16, 0}, 12);
+    game::NpcSim::TownMood mood;
+    mood.centre = town.spawn, mood.alarm = 60.0f;
+    town.npcs->setMood(mood);
+    town.world->strikeGround(town.spawn + Vec2{2, 2}, 4.0f);
+    town.npcs->update(1.0f / 60, 12, town.world.get());
+    CHECK(town.npcs->find(near)->fallen);
+    CHECK(town.npcs->find(near)->posture == game::NpcPosture::Down);
+    CHECK_EQ(town.npcs->casualties(), 1);
+    town.step(12, 240);
+    CHECK(town.npcs->find(far)->activity == NpcActivity::Flee);
+    CHECK(town.npcs->find(near)->activity == NpcActivity::Down);
+    for (int i = 0; i < 170 * 10; ++i) town.npcs->update(0.1f, 12, nullptr);
+    CHECK(!town.npcs->find(near)->fallen);
+}
+
+TEST("Schlacht: Soldaten ruecken an, kaempfen, fallen und werden ersetzt") {
+    Town town(6);
+    for (int i = 0; i < 14; ++i) town.npcs->spawn(NpcRole::Guard, town.spawn + Vec2{-60.0f - float(i % 4) * 3, float(i) * 5 - 30}, 12);
+    game::NpcSim::TownMood mood;
+    mood.centre = mood.front = town.spawn + Vec2{20, 0}, mood.alarm = 40, mood.soldiers = 6;
+    town.npcs->setMood(mood);
+    const int foe = town.addDraugr(mood.front);
+    int fought = 0;
+    for (int second = 0; second < 40; ++second) {
+        for (game::Actor& a : town.world->actors())
+            if (a.id == foe) a.hp = a.maxHp;
+        town.step(12, 60);
+        fought = std::max(fought, int(std::count_if(town.npcs->npcs().begin(), town.npcs->npcs().end(), [](const game::Npc& n) { return n.activity == NpcActivity::Engage; })));
+    }
+    CHECK(town.npcs->soldiersFighting() >= 5);
+    CHECK(fought >= 3);
+    const int before = town.npcs->casualties();
+    town.world->strikeGround(mood.front, 25.0f);
+    town.npcs->update(1.0f / 60, 12, town.world.get());
+    CHECK(town.npcs->casualties() > before);
+    town.step(12, 60 * 20);
+    CHECK(town.npcs->soldiersFighting() >= 5);
+    mood.soldiers = 0;
+    town.npcs->setMood(mood);
+    town.step(12, 2);
+    CHECK_EQ(town.npcs->soldiersFighting(), 0);
+}
+
+TEST("Schlacht: derselbe Verlauf ergibt denselben Zustand") {
+    auto battle = [] {
+        Town town(5, 11);
+        town.npcs->populate(120, 12);
+        game::NpcSim::TownMood mood;
+        mood.centre = mood.front = town.spawn, mood.alarm = 50, mood.soldiers = 8;
+        town.npcs->setMood(mood);
+        for (int second = 0; second < 12; ++second) {
+            town.step(12, 59);
+            town.world->strikeGround(town.spawn + Vec2{float(second) * 3 - 18, 5}, 7);
+            town.npcs->update(1.0f / 60, 12, town.world.get());
+        }
+        return std::pair{town.npcs->stateHash(), town.npcs->casualties()};
+    };
+    CHECK(battle() == battle());
+}
+
 TEST("NPC-Dialog: Gruss, Gespraech und Absicht ueber NpcMind") {
     Town t;
     const int v = t.npcs->spawn(NpcRole::Vendor, t.spawn + Vec2{2.5f, 0}, 10);

@@ -57,6 +57,18 @@ void Game::showUi(const std::string& which) {
         partyPanel_ = true;
         return;
     }
+    if (which == "welt") {
+        worldPanel_ = true;
+        return;
+    }
+    if (which.rfind("karte", 0) == 0) {
+        districtMap_ = true;
+        const Vec3 hero = sim_->player().anim.pos;
+        const size_t comma = which.find(',');
+        for (int k = comma == std::string::npos ? 0 : std::atoi(which.c_str() + comma + 1); k > 0; --k)
+            pins().click(Vec2{hero.x, hero.z} + Vec2{std::sin(float(k) * 1.3f), std::cos(float(k) * 1.3f)} * 550.0f, 1.0f);
+        return;
+    }
     if (which.rfind("entwicklung", 0) == 0) {
         openEvolution();
         if (const size_t comma = which.find(','); comma != std::string::npos) evolutionMenu_.selectSlot(std::atoi(which.c_str() + comma + 1) - 1);
@@ -66,6 +78,11 @@ void Game::showUi(const std::string& which) {
     }
     if (which.rfind("aussehen", 0) == 0) {
         showAppearanceUi(which);
+        return;
+    }
+    if (which.rfind("legenden", 0) == 0) {
+        openLegendary();
+        if (const size_t comma = which.find(','); comma != std::string::npos) legendaryMenu_.selectSlot(GearSlot(std::clamp(std::atoi(which.c_str() + comma + 1), 0, GEAR_SLOTS - 1)));
         return;
     }
     if (which == "held" || which == "farben") {
@@ -121,9 +138,12 @@ void Game::drawHud(int w, int h) {
         drawProgressHud(K, w, h);
         drawRewardToasts(K, h);
         drawAnnouncement(K, w, h);
-        if (!heroMenu_.isOpen()) drawQuestTracker(K, w);
-        if (!heroMenu_.isOpen()) {
-            minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get());
+        drawColossusHud(K, w, h);
+        drawWorldPanel(K, w, h);
+        const bool windowOpen = heroMenu_.isOpen() || legendaryMenu_.isOpen();
+        if (!windowOpen) drawQuestTracker(K, w);
+        if (!windowOpen) {
+            minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get(), pins());
             const MinimapLayout L = minimapLayout(hudScale(), w);
             const std::string zone = sim_->run().active ? dungeon_.name : std::string(map_.info().name);
             K.text(zone, L.cx, L.bottom + 9 * u, K.title(15, hud::TEXT).at(Align::Center));
@@ -147,7 +167,7 @@ void Game::drawHud(int w, int h) {
             K.text("Ihr seid gefallen", float(w) / 2, float(h) * 0.42f, K.title(58, hud::HOSTILE).at(Align::Center, VAlign::Middle));
             K.ornament(float(w) / 2, float(h) * 0.42f + 44 * u, 420 * u, hud::withAlpha(hud::HOSTILE, 0.8f));
         }
-        if (!window_.mouseCaptured() && !menu_.open() && !heroMenu_.isOpen()) {
+        if (!window_.mouseCaptured() && !menu_.open() && !windowOpen) {
             const float kh = 18 * u;
             const TextStyle st = K.body(14, hud::DIM);
             const float right = float(w) - 24 * u, y = float(h) - kh - 16 * u;
@@ -156,8 +176,10 @@ void Game::drawHud(int w, int h) {
             K.keycap("ESC", textLeft - 6 * u - K.keycapWidth("ESC", kh), y, kh);
         }
     }
+    if (districtMap_) minimap_->drawDistrict(K, w, h, map_, *sim_, pins());
     if (profiler_) drawProfiler(K);
     if (heroMenu_.isOpen()) drawHeroMenu(w, h);
+    if (legendaryMenu_.isOpen()) drawLegendary(w, h);
     if (menu_.open()) drawPauseMenu(w, h);
     if (travel_.fade() > 0.01f) drawElevatorScreen(K, w, h);
     batch_->end();
@@ -229,6 +251,7 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     const float staminaY = slotY + slot + 8 * u, hpY = slotY - 30 * u;
 
     if (raidRunning(*sim_)) drawRadiationMeter(K, p, x0, hpY - 30 * u, total * 0.4f);
+    drawCurse(K, p, x0, hpY - 16 * u);
     const float k = p.hp / p.maxHp;
     K.bar(x0, hpY, total, 16 * u, k, hud::BarStyle{hud::HP}, hpTrail(p.id, k), p.fx.shield / p.maxHp);
     K.text(fmt("%.0f / %.0f", double(std::max(0.0f, p.hp)), double(p.maxHp)), cx, hpY + 8 * u, K.number(13).at(Align::Center, VAlign::Middle));
@@ -335,7 +358,7 @@ constexpr float FOCUS_ASSIST_RANGE = 24.0f;  // the target frame shows what the 
 }  // namespace
 
 void Game::drawCrosshair(const hud::Kit& K, int w, int h) {
-    if (showcase_ >= 0 || heroMenu_.isOpen() || !sim_->player().alive()) return;
+    if (showcase_ >= 0 || heroMenu_.isOpen() || legendaryMenu_.isOpen() || !sim_->player().alive()) return;
     const float u = K.u, cx = float(w) / 2, cy = float(h) / 2;
     const Actor& p = sim_->player();
     const Vec2 aim{-std::sin(camYaw_), -std::cos(camYaw_)};
@@ -365,7 +388,7 @@ void Game::drawTargetHud(const hud::Kit& K, int w, int /*h*/) {
     if (!focus) focus = sim_->aimAssist(p, {-std::sin(camYaw_), -std::cos(camYaw_)}, FOCUS_ASSIST_RANGE, false);
     const InstanceRun& run = sim_->run();
     for (const Actor& a : sim_->actors()) {
-        if (a.faction == Faction::Player || !a.alive() || a.enemy.active()) continue;
+        if (a.faction == Faction::Player || !a.alive() || a.enemy.active() || a.colossal != NOT_COLOSSAL) continue;
         const float dist = length(a.anim.pos - p.anim.pos);
         float sx, sy;
         if (dist >= 22 || !camera_.worldToScreen(a.anim.pos + Vec3{0, 2.1f, 0}, sx, sy)) continue;
@@ -384,7 +407,7 @@ void Game::drawTargetHud(const hud::Kit& K, int w, int /*h*/) {
     }
     drawEventMarkers(K);
     drawEnemyPlates(K, focus);
-    if (focus && !(run.active && run.bossEngaged && !run.bossDead)) {  // target frame
+    if (focus && !(run.active && run.bossEngaged && !run.bossDead) && !colossusHudShown()) {
         const float bw = 380 * u, cx = float(w) / 2, y = 54 * u;
         K.text(focus->name, cx, y - 12 * u, K.title(21, hud::TEXT).at(Align::Center, VAlign::Baseline));
         const float k = focus->hp / focus->maxHp;

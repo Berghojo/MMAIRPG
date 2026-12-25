@@ -8,6 +8,7 @@
 #include "engine/render/vegetation.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "game/content/city.hpp"
+#include "game/content/water_map.hpp"
 #include "game/sim/dungeon.hpp"
 
 namespace game {
@@ -82,6 +83,7 @@ struct MapPlan {
     uint32_t seed = 0;
     mm::Heightfield hf;
     CityPlan city;
+    WaterMap water;
     Rect bounds;
     std::vector<ElevatorSite> elevators;
     mm::Vec2 spawn;

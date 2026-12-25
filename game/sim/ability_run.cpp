@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 #include "game/sim/ability_movement.hpp"
 #include "game/sim/world_sim.hpp"
@@ -20,6 +21,7 @@ constexpr float TURN_RATE = 16.0f;
 constexpr float SIDE_INPUT = 0.3f;
 constexpr float REACH_OF_BODY = 0.3f;
 constexpr float REACH_HEIGHT = 2.0f;
+float reachOfBody(const Actor& a) { return std::max(REACH_OF_BODY * a.anim.scale, colossalGirth(a)); }
 constexpr float STRIKE_POINT_BLANK = 0.5f;
 constexpr float STRIKE_CENTRE = 0.5f;
 constexpr float MOMENTUM_POWER = 0.25f;
@@ -34,7 +36,7 @@ float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
 Vec2 headingOf(float yaw) { return {std::sin(yaw), std::cos(yaw)}; }
 float yawOf(Vec2 direction) { return std::atan2(direction.x, direction.y); }
-bool hostileTo(const Actor& a, const Actor& o) { return o.faction != a.faction && o.alive() && o.instance == a.instance; }
+bool hostileTo(const Actor& a, const Actor& o) { return o.faction != a.faction && o.reachable() && o.instance == a.instance; }
 bool partyAlly(const Actor& a, const Actor& o) { return o.faction == a.faction && (o.slot >= 0 || o.id == a.id) && o.instance == a.instance; }
 float distanceToSegment(Vec2 p, Vec2 a, Vec2 b) {
     const Vec2 ab = b - a;
@@ -155,6 +157,8 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     a.anim.ability = sk.id;
     a.anim.build = sk.build;
     a.anim.abilitySide = a.ability.side;
+    spendCharge(a);
+    chargeGear(a, ChargeSource::Cast, 1, a.anim.pos, a.ability.target);
     events_.push_back({CombatEvent::Skill, a.id, a.ability.target, 0, a.anim.pos + Vec3{0, 1.3f, 0}, slot});
     return true;
 }
@@ -216,7 +220,7 @@ void WorldSim::brushPast(Actor& a, const SkillDef& sk, Vec2 from) {
     const float amount = sk.damage * share * outgoing(a) * (1.0f + MOMENTUM_POWER * a.ability.momentum);
     for (Actor& o : actors_) {
         if (!hostileTo(a, o) || std::find(a.ability.brushed.begin(), a.ability.brushed.end(), o.id) != a.ability.brushed.end()) continue;
-        if (distanceToSegment(flat(o.anim.pos), from, flat(a.anim.pos)) > sk.pathWidth + REACH_OF_BODY * o.anim.scale) continue;
+        if (distanceToSegment(flat(o.anim.pos), from, flat(a.anim.pos)) > sk.pathWidth + reachOfBody(o)) continue;
         a.ability.brushed.push_back(o.id);
         skillHit(a, o, sk, amount, a.ability.direction, {sk, a.ability.slot, o.anim.pos, a.ability.direction, o.id, 0, share});
     }
@@ -242,7 +246,7 @@ void WorldSim::strike(Actor& a, const SkillDef& sk, float reach, float halfAngle
         if (!hostileTo(a, o)) continue;
         const Vec2 d = flat(o.anim.pos) - flat(a.anim.pos);
         const float distance = length(d);
-        if (distance > reach + REACH_OF_BODY * o.anim.scale || std::abs(o.anim.pos.y - a.anim.pos.y) > REACH_HEIGHT * o.anim.scale) continue;
+        if (distance > reach + reachOfBody(o) || std::abs(o.anim.pos.y - a.anim.pos.y) > REACH_HEIGHT * o.anim.scale) continue;
         if (halfAngle < FULL_CIRCLE_CONE && distance > STRIKE_POINT_BLANK && std::abs(angleDiff(a.anim.yaw, yawOf(d))) > halfAngle) continue;
         inReach = true;
         if (brushIsItsBlow(sk) && std::find(a.ability.brushed.begin(), a.ability.brushed.end(), o.id) != a.ability.brushed.end()) continue;
@@ -406,7 +410,7 @@ void WorldSim::updateZones(float dt) {
             z.sinceTick -= def.tick;
             const bool shoots = z.kind == ZoneKind::Drone || z.kind == ZoneKind::Relay;
             const Actor* mark = shoots ? nearestEnemy(*owner, z.pos, def.radius, 0) : nullptr;
-            z.mark = mark ? mark->id : 0;
+            if (shoots) z.mark = mark ? mark->id : 0;
             tickZone(z, *owner, sk);
             if (z.part == 0) raise(*owner, TriggerEvent::ZoneTick, {sk, z.slot, z.pos, headingOf(z.yaw), z.mark, 0, 1});
         }
@@ -427,12 +431,16 @@ void WorldSim::announceEcho(const AbilityZone& z, const Actor& owner, const Skil
         if (sk.triggers[size_t(k)].zone != z.part - 1) continue;
         CombatEvent e{CombatEvent::EchoBlast, owner.id, 0, zoneDef(sk, z.part).damage, z.pos, z.slot, AttackStyle::Sword, uint8_t(k), z.build};
         e.from = z.pos;
+        e.ability = z.ability;
         events_.push_back(e);
     }
 }
 
 void WorldSim::tickZone(const AbilityZone& z, Actor& owner, const SkillDef& sk) {
     const ZoneDef& def = zoneDef(sk, z.part);
+    const std::optional<SecondaryScope> scope = z.part > 0 ? std::optional<SecondaryScope>(std::in_place, secondary_) : std::nullopt;
+    if (z.kind == ZoneKind::Illusion) return;
+    if (z.kind == ZoneKind::Decoy) return lureOnto(z, def.radius, def.tick + ZONE_GUARD_OVERLAP);
     if (z.kind == ZoneKind::Drone) {
         const Actor* target = z.mark ? find(z.mark) : nullptr;
         if (!target) return;
@@ -455,10 +463,11 @@ void WorldSim::tickZone(const AbilityZone& z, Actor& owner, const SkillDef& sk) 
     if (z.kind == ZoneKind::Echo) announceEcho(z, owner, sk);
     for (Actor& o : actors_) {
         const Vec2 inward = flat(z.pos) - flat(o.anim.pos);
-        if (length(inward) > def.radius + REACH_OF_BODY * o.anim.scale) continue;
+        if (length(inward) > def.radius + reachOfBody(o)) continue;
         if (partyAlly(owner, o) && o.alive()) {
             if (def.heal > 0 && o.hp < o.maxHp) heal(owner, o, def.heal);
             if (def.guard > 0) guardActor(o, def.guard, def.tick + ZONE_GUARD_OVERLAP);
+            if (def.haste > 0) hasten(o, def.haste, def.tick + ZONE_GUARD_OVERLAP);
         } else if (hostileTo(owner, o)) {
             if (def.damage > 0) damageFrom(owner.id, z.pos, o, def.damage * outgoing(owner), 1.0f, false);
             const float dragged = def.pull > 0 ? std::min(def.pull, std::max(0.0f, length(inward) - PULL_STOPS_AT)) : 0;

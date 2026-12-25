@@ -1,0 +1,432 @@
+"""Shared shapes for the seven titans in this folder (one script per titan, fixed models, no seeds).
+
+A titan is a handful of rigid pieces that the engine moves (titan_figure.cpp, "figure" in assets/districts/<map>.json).
+Run one with Blender's Python module: python -I tools/blender/titans/<titan>.py [piece ...]
+Metres at full size, Z up, the front looks towards -Y (the engine's +Z); the origin of a piece is its joint.
+Writes assets/models/titans/<piece>.glb. Look at a whole titan next to its concept with tools/blender/titans/preview.py.
+"""
+
+import contextlib
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "structures"))
+
+import bpy  # noqa: E402
+import sector_kit  # noqa: E402
+from mathutils import Euler, Matrix, Vector  # noqa: E402
+from sector_kit import city_kit  # noqa: E402
+
+OUT_DIR = os.path.join(city_kit.ROOT, "assets", "models", "titans")
+MAX_TRIANGLES = 32000
+TAU = 2 * math.pi
+matte, glow = city_kit._matte, city_kit._glow
+
+city_kit.hero.MAT_SPECS.update({
+    "gold": matte((0.80, 0.56, 0.24), "brass", 0.32, 0.8),
+    "bronze": matte((0.50, 0.34, 0.17), "brass", 0.45, 0.7),
+    "black_iron": matte((0.19, 0.155, 0.145), "iron_scorched", 0.46, 0.75),
+    "steel": matte((0.62, 0.62, 0.64), None, 0.25, 0.9),
+    "rust": matte((0.36, 0.23, 0.17), "iron_worn", 0.6, 0.55),
+    "red_plate": matte((0.42, 0.13, 0.10), "iron_crimson", 0.5, 0.5),
+    "verdigris": matte((0.36, 0.42, 0.36), "patina", 0.5, 0.5),
+    "copper_red": matte((0.62, 0.32, 0.18), None, 0.36, 0.8),
+    "leather_black": matte((0.032, 0.029, 0.034), None, 0.55),
+    "leather_brown": matte((0.11, 0.052, 0.03), None, 0.6),
+    "glove_plum": matte((0.05, 0.032, 0.062), None, 0.5),
+    "cloth_cream": matte((0.62, 0.54, 0.45), None, 0.88, 0.0, True),
+    "cloth_white": matte((0.82, 0.77, 0.69), None, 0.85, 0.0, True),
+    "cloth_violet": matte((0.115, 0.045, 0.21), None, 0.86, 0.0, True),
+    "cloth_dusk": matte((0.045, 0.032, 0.062), None, 0.9, 0.0, True),
+    "cloth_navy": matte((0.030, 0.042, 0.088), None, 0.86, 0.0, True),
+    "cloth_plum": matte((0.085, 0.028, 0.05), None, 0.88, 0.0, True),
+    "cloth_crimson": matte((0.22, 0.025, 0.045), None, 0.9, 0.0, True),
+    "cloth_black": matte((0.028, 0.025, 0.032), None, 0.92, 0.0, True),
+    "skin_old": matte((0.72, 0.47, 0.36), None, 0.6),
+    "hair_white": matte((0.80, 0.80, 0.80), None, 0.7),
+    "porcelain": matte((0.78, 0.74, 0.70), None, 0.3, 0.25),
+    "eye_dark": matte((0.05, 0.05, 0.06), None, 0.3),
+    "bark": matte((0.24, 0.165, 0.12), "planks_dark", 0.9),
+    "moss": matte((0.29, 0.40, 0.10), "foliage_lush", 0.95),
+    "moss_dark": matte((0.18, 0.28, 0.08), "foliage_lush", 0.95),
+    "ember": glow((1.0, 0.42, 0.06), (1.0, 0.36, 0.04), 2.2),
+    "amber": glow((1.0, 0.68, 0.24), (1.0, 0.60, 0.18), 2.0),
+    "halo": glow((1.0, 0.80, 0.38), (1.0, 0.72, 0.28), 2.0),
+    "violet": glow((0.62, 0.26, 1.0), (0.56, 0.18, 1.0), 2.4),
+    "soul": glow((0.16, 0.86, 0.80), (0.14, 0.88, 0.80), 2.2),
+})
+
+
+class Titan(sector_kit.Sector):
+    """Everything added inside `with p.at(...)` or `with p.mirrored()` is moved as one."""
+
+    def __init__(self, name):
+        super().__init__(name, "intact")
+        self.name = name
+
+    @contextlib.contextmanager
+    def moved(self, matrix):
+        around, self.parts = self.parts, {}
+        yield
+        inside, self.parts = self.parts, around
+        for mat, bm in inside.items():
+            bm.transform(matrix)
+            mesh = bpy.data.meshes.new("part")
+            bm.to_mesh(mesh)
+            bm.free()
+            self._bm(mat).from_mesh(mesh)
+            bpy.data.meshes.remove(mesh)
+
+    def at(self, place, rot=(0.0, 0.0, 0.0), scale=1.0):
+        size = (scale, scale, scale) if isinstance(scale, (int, float)) else scale
+        return self.moved(Matrix.Translation(place) @ Euler(rot, "XYZ").to_matrix().to_4x4() @ Matrix.Diagonal((*size, 1.0)))
+
+    def side(self, sign):
+        return self.moved(Matrix.Diagonal((sign, 1.0, 1.0, 1.0)))
+
+    def along(self, a, b):
+        """Local +Z runs from a to b, local -Y stays as far in front as it can."""
+        d = (Vector(b) - Vector(a)).normalized()
+        front = Vector((0, -1, 0)) if abs(d.y) < 0.96 else Vector((0, 0, 1))
+        x = (-front).cross(d).normalized()
+        y = d.cross(x)
+        m = Matrix((x, y, d)).transposed().to_4x4()
+        return self.moved(Matrix.Translation(a) @ m)
+
+    def sheet(self, mat, shape, cols, rows, thick=0.4, lining=None, trim=None, rim=0.5, closed=False, smooth=True, edges="tblr"):
+        """A curved plate or cloth: shape(u, v) -> point, u and v in 0..1, the outside is where du x dv points away from the viewer."""
+        pts = [[Vector(shape(i / cols, j / rows)) for i in range(cols + (0 if closed else 1))] for j in range(rows + 1)]
+        n = len(pts[0])
+
+        def normal(i, j):
+            left, right = (pts[j][(i - 1) % n], pts[j][(i + 1) % n]) if closed else (pts[j][max(i - 1, 0)], pts[j][min(i + 1, n - 1)])
+            up, down = pts[max(j - 1, 0)][i], pts[min(j + 1, rows)][i]
+            d = (right - left).cross(down - up)
+            return d.normalized() if d.length > 1e-6 else Vector((0, 0, 1))
+
+        outer, inner = self._bm(mat), self._bm(lining or mat)
+        a = [[outer.verts.new(pts[j][i]) for i in range(n)] for j in range(rows + 1)]
+        b = [[inner.verts.new(pts[j][i] + normal(i, j) * thick) for i in range(n)] for j in range(rows + 1)]
+        for j in range(rows):
+            for i in range(cols):
+                k = (i + 1) % n
+                f = outer.faces.new((a[j][i], a[j + 1][i], a[j + 1][k], a[j][k]))
+                g = inner.faces.new((b[j][i], b[j][k], b[j + 1][k], b[j + 1][i]))
+                f.smooth = g.smooth = smooth
+        rim_lines = {"t": [(i, 0) for i in range(n)], "b": [(i, rows) for i in range(n)], "l": [(0, j) for j in range(rows + 1)], "r": [(n - 1, j) for j in range(rows + 1)]}
+        for key, line in rim_lines.items():
+            if closed and key in "lr":
+                continue
+            line = line + line[:1] if closed else line
+            welt = [(pts[j][i], normal(i, j), thick) for i, j in line]
+            self.strip(outer, welt, 0.0)
+            if trim and key in edges:
+                self.strip(self._bm(trim), welt, rim)
+
+    @staticmethod
+    def strip(bm, line, wide):
+        """Closes the rim of a sheet, as a rounded welt when it is wide."""
+        rings = []
+        for k, (p, n, thick) in enumerate(line):
+            ahead = (line[min(k + 1, len(line) - 1)][0] - line[max(k - 1, 0)][0])
+            across = ahead.cross(n).normalized() if ahead.length > 1e-6 else Vector((1, 0, 0))
+            if wide <= 0:
+                rings.append([bm.verts.new(p), bm.verts.new(p + n * thick)])
+                continue
+            middle = p + n * thick * 0.5
+            depth = thick * 0.5 + wide * 0.28
+            rings.append([bm.verts.new(middle + across * wide * x * 0.5 + n * depth * y) for x, y in ((-1, 0.55), (0, 1), (1, 0.55), (1, -0.55), (0, -1), (-1, -0.55))])
+        size = len(rings[0])
+        for r0, r1 in zip(rings[:-1], rings[1:]):
+            for k in range(size if size > 2 else 1):
+                f = bm.faces.new((r0[k], r0[(k + 1) % size], r1[(k + 1) % size], r1[k]))
+                f.smooth = size > 2
+        if size > 2:
+            bm.faces.new(rings[0])
+            bm.faces.new(rings[-1])
+
+    def tube(self, mat, points, radii, segs=9, smooth=True):
+        """A bent root, hose, limb or finger with its own radius at every point."""
+        bm = self._bm(mat)
+        pts = [Vector(q) for q in points]
+        radii = [radii] * len(pts) if isinstance(radii, (int, float)) else radii
+        rings = []
+        side = Vector((1, 0, 0)) if abs((pts[-1] - pts[0]).normalized().x) < 0.9 else Vector((0, 1, 0))
+        for i, q in enumerate(pts):
+            along = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            side = (side - along * side.dot(along)).normalized()
+            up = along.cross(side)
+            rings.append([bm.verts.new(q + (side * math.cos(TAU * k / segs) + up * math.sin(TAU * k / segs)) * radii[i]) for k in range(segs)])
+        for r0, r1 in zip(rings[:-1], rings[1:]):
+            for k in range(segs):
+                f = bm.faces.new((r0[k], r0[(k + 1) % segs], r1[(k + 1) % segs], r1[k]))
+                f.smooth = smooth
+        bm.faces.new(rings[0])
+        bm.faces.new(rings[-1])
+
+    def curve(self, mat, points, radii, segs=9, steps=5):
+        """A tube through a smooth line over the points."""
+        pts = [Vector(q) for q in points]
+        radii = [radii] * len(pts) if isinstance(radii, (int, float)) else list(radii)
+        line, sizes = [], []
+        for i in range(len(pts) - 1):
+            p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+            for k in range(steps + (1 if i == len(pts) - 2 else 0)):
+                t = k / steps
+                line.append(0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+                sizes.append(radii[i] + (radii[i + 1] - radii[i]) * t)
+        self.tube(mat, line, sizes, segs)
+
+    def loft(self, mat, rings, smooth=True, caps=True):
+        """Skins closed rings of points."""
+        bm = self._bm(mat)
+        made = [[bm.verts.new(q) for q in ring] for ring in rings]
+        n = len(made[0])
+        for r0, r1 in zip(made[:-1], made[1:]):
+            for k in range(n):
+                f = bm.faces.new((r0[k], r0[(k + 1) % n], r1[(k + 1) % n], r1[k]))
+                f.smooth = smooth
+        if caps:
+            bm.faces.new(made[0])
+            bm.faces.new(made[-1])
+
+    def slab(self, mat, sections, power=0.45, segs=16, smooth=True):
+        """A limb-like body along Z: sections of (z, half width, half depth[, y shift]) with rounded rectangular cuts."""
+        rings = []
+        for z, half, deep, *shift in sections:
+            ring = []
+            for k in range(segs):
+                a = TAU * (k + 0.5) / segs
+                c, s = math.cos(a), math.sin(a)
+                ring.append((math.copysign(abs(c) ** power, c) * half, math.copysign(abs(s) ** power, s) * deep + (shift[0] if shift else 0.0), z))
+            rings.append(ring)
+        self.loft(mat, rings, smooth)
+
+    def plate(self, mat, trim, top, bottom, r_top, r_bottom, half, turn=0.0, bulge=0.5, point=0.0, cols=8, rows=5, rim=0.6, thick=0.7, squash=1.0):
+        """A curved armour plate around the Z axis: half its opening angle, turn 0 = front, point lets the lower middle hang down."""
+
+        def shape(u, v):
+            u = u * 2 - 1
+            a = turn + u * half
+            r = r_top + (r_bottom - r_top) * v + bulge * math.sin(math.pi * v)
+            return (math.sin(a) * r, -math.cos(a) * r * squash, top + (bottom - top) * v - point * (1 - abs(u)) * v)
+
+        self.sheet(mat, shape, cols, rows, -thick, None, trim, rim)
+
+    def band(self, mat, z, radius, thick=0.5, height=1.0, segs=24):
+        self.lathe(mat, (0, 0, z), [(radius - 0.3, height / 2), (radius + thick, height / 2 - height * 0.12), (radius + thick, -height / 2 + height * 0.12), (radius - 0.3, -height / 2)], segs=segs, smooth=False)
+
+    def rivets(self, mat, z, radius, count, size=0.45, start=0.0, sweep=TAU):
+        for k in range(count):
+            a = start + sweep * k / count
+            self.box(mat, (math.sin(a) * radius, -math.cos(a) * radius, z), (size, size, size), rot=(0, 0, a), bevel=size * 0.3)
+
+    def rivet_line(self, mat, a, b, count, size=0.45):
+        for k in range(count):
+            t = (k + 0.5) / count
+            self.box(mat, tuple(x + (y - x) * t for x, y in zip(a, b)), (size, size, size), bevel=size * 0.3)
+
+    def piston(self, a, b, radius, rod="steel", sleeve="gold", share=0.55):
+        a, b = Vector(a), Vector(b)
+        mid = a + (b - a) * share
+        self.tube(rod, [mid, b], radius * 0.55, 10)
+        self.tube(sleeve, [a, mid], radius, 12)
+        d = (b - a).normalized()
+        for q in (a, mid):
+            self.tube("bronze", [q - d * radius * 0.35, q + d * radius * 0.35], radius * 1.25, 12)
+
+    def axle(self, mat, centre, radius, width, axis="X", cap="gold"):
+        rot = (0, math.pi / 2, 0) if axis == "X" else (math.pi / 2, 0, 0)
+        step = Vector((1, 0, 0)) if axis == "X" else Vector((0, -1, 0))
+        c = Vector(centre)
+        self.cyl(mat, tuple(c - step * width / 2), radius, radius, width, segs=20, rot=rot)
+        for sign in (-1, 1):
+            foot = c + step * (sign * width / 2)
+            self.torus_ring(cap, tuple(foot), radius * 0.86, radius * 0.16, segs=22, tube_segs=6, rot=rot)
+            self.cyl(cap, tuple(foot - step * radius * 0.12), radius * 0.45, radius * 0.45, radius * 0.24 + 0.2, segs=12, rot=rot)
+
+    def gear(self, mat, centre, radius, teeth=10, thick=0.8, turn=(0, 0, 0), spokes=6, hub=None):
+        """A flat gear that faces -Y before it is turned."""
+        with self.at(centre, turn):
+            bm = self._bm(mat)
+            inner, outer = radius * 0.62, radius
+            for side in (0, 1):
+                y = -thick / 2 if side == 0 else thick / 2
+                ring = []
+                for k in range(teeth * 4):
+                    a = TAU * k / (teeth * 4)
+                    r = outer if k % 4 in (0, 1) else outer * 0.82
+                    ring.append((bm.verts.new((math.cos(a) * r, y, math.sin(a) * r)), bm.verts.new((math.cos(a) * inner, y, math.sin(a) * inner))))
+                if side == 0:
+                    front = ring
+                n = len(ring)
+                for k in range(n):
+                    m = (k + 1) % n
+                    bm.faces.new((ring[k][0], ring[m][0], ring[m][1], ring[k][1]))
+            n = len(front)
+            for k in range(n):
+                m = (k + 1) % n
+                bm.faces.new((front[k][0], front[m][0], ring[m][0], ring[k][0]))
+                bm.faces.new((front[k][1], front[m][1], ring[m][1], ring[k][1]))
+            for k in range(spokes):
+                a = TAU * k / spokes
+                self.beam(mat, (math.cos(a) * radius * 0.2, 0, math.sin(a) * radius * 0.2), (math.cos(a) * inner * 1.05, 0, math.sin(a) * inner * 1.05), radius * 0.12, thick * 0.7)
+            self.cyl(hub or mat, (0, thick * 0.6, 0), radius * 0.27, radius * 0.27, thick * 1.2, segs=14, rot=(math.pi / 2, 0, 0))
+
+    def chain(self, mat, points, link=1.2, thick=0.22):
+        """Links along a polyline."""
+        line = [Vector(q) for q in points]
+        lengths = [(b - a).length for a, b in zip(line[:-1], line[1:])]
+        count = max(1, int(sum(lengths) / (link * 0.78)))
+        for k in range(count):
+            s = (k + 0.5) / count * sum(lengths)
+            i = 0
+            while i < len(lengths) - 1 and s > lengths[i]:
+                s -= lengths[i]
+                i += 1
+            d = (line[i + 1] - line[i]).normalized()
+            with self.moved(Matrix.Translation(line[i] + d * s) @ d.to_track_quat("X", "Z").to_matrix().to_4x4() @ Matrix.Rotation(k * math.pi / 2, 4, "X") @ Matrix.Diagonal((1.0, 0.62, 1.0, 1.0))):
+                self.torus_ring(mat, (0, 0, 0), link * 0.5, thick, segs=10, tube_segs=5)
+
+    def lantern(self, light, height, frame="gold", segs=6):
+        """Hangs from the origin."""
+        r = height * 0.24
+        self.torus_ring(frame, (0, 0, -height * 0.05), height * 0.06, height * 0.016, segs=12, tube_segs=5, rot=(math.pi / 2, 0, 0))
+        self.lathe(frame, (0, 0, 0), [(0, -height * 0.08), (r * 0.3, -height * 0.12), (r * 0.42, -height * 0.18), (r * 1.25, -height * 0.3), (r * 1.25, -height * 0.34), (r * 0.9, -height * 0.36), (0, -height * 0.36)], segs=segs * 2, smooth=False)
+        self.lathe(light, (0, 0, 0), [(0, -height * 0.355), (r * 0.8, -height * 0.36), (r * 0.72, -height * 0.74), (0, -height * 0.745)], segs=segs, smooth=False)
+        for k in range(segs):
+            a = TAU * k / segs
+            self.beam(frame, (math.cos(a) * r * 0.86, math.sin(a) * r * 0.86, -height * 0.35), (math.cos(a) * r * 0.78, math.sin(a) * r * 0.78, -height * 0.75), height * 0.03, height * 0.03)
+        self.torus_ring(frame, (0, 0, -height * 0.55), r * 0.84, height * 0.014, segs=segs * 2, tube_segs=4)
+        self.lathe(frame, (0, 0, 0), [(0, -height * 0.735), (r * 1.05, -height * 0.74), (r * 1.05, -height * 0.78), (r * 0.5, -height * 0.85), (r * 0.18, -height * 0.9), (r * 0.24, -height * 0.94), (0, -height)], segs=segs * 2, smooth=False)
+
+    def cross(self, mat, centre, height, thick=0.5, turn=(0, 0, 0)):
+        """A flared cross that faces -Y before it is turned."""
+        with self.at(centre, turn):
+            h = height / 2
+            bar, wide = h * 0.13, h * 0.24
+            arms = [((0, -h), (0, h * 0.35)), ((0, h), (0, h * 0.35)), ((-h * 0.62, h * 0.35), (0, h * 0.35)), ((h * 0.62, h * 0.35), (0, h * 0.35))]
+            for (x0, z0), (x1, z1) in arms:
+                d = Vector((x1 - x0, 0, z1 - z0)).normalized()
+                s = Vector((d.z, 0, -d.x))
+                a, b, c = Vector((x0, 0, z0)), Vector((x0, 0, z0)) + d * h * 0.22, Vector((x1, 0, z1)) + d * bar
+                ring = [a - d * wide * 0.5, a + s * wide, b + s * bar, c + s * bar, c - s * bar, b - s * bar, a - s * wide]
+                self.loft(mat, [[tuple(q + Vector((0, y, 0))) for q in ring] for y in (-thick / 2, thick / 2)], smooth=False)
+
+    def anchor(self, mat, centre, height, thick=0.5, turn=(0, 0, 0)):
+        """An anchor that faces -Y before it is turned."""
+        with self.at(centre, turn):
+            h = height / 2
+            self.torus_ring(mat, (0, 0, h * 0.86), h * 0.15, thick * 0.4, segs=14, tube_segs=5, rot=(math.pi / 2, 0, 0))
+            self.beam(mat, (0, 0, h * 0.72), (0, 0, -h * 0.86), h * 0.15, thick)
+            self.beam(mat, (-h * 0.42, 0, h * 0.5), (h * 0.42, 0, h * 0.5), h * 0.13, thick)
+            line = [(math.sin(a) * h * 0.66, 0, -h * 0.28 - math.cos(a) * h * 0.6) for a in [-1.45 + 2.9 * k / 10 for k in range(11)]]
+            for a, b in zip(line[:-1], line[1:]):
+                self.beam(mat, a, b, thick, h * 0.14)
+            for s in (-1, 1):
+                self.loft(mat, [[(s * h * 0.92, y, -h * 0.3), (s * h * 0.42, y, -h * 0.26), (s * h * 0.68, y, h * 0.06)] for y in (-thick / 2, thick / 2)], smooth=False)
+
+    def hand(self, mat, size, curl, spread=0.12, thumb=0.5, cuff=None, joints=None, fingers=4):
+        """A right hand: wrist at the origin, fingers along -Z, palm towards +X, thumb towards -Y. curl per joint in radians."""
+        s = size
+        self.slab(mat, [(0, s * 0.16, s * 0.2), (-s * 0.14, s * 0.17, s * 0.26), (-s * 0.34, s * 0.16, s * 0.33), (-s * 0.5, s * 0.13, s * 0.33), (-s * 0.54, s * 0.08, s * 0.29)], 0.6, 14)
+        for k in range(fingers):
+            u = k / (fingers - 1) * 2 - 1
+            bend = curl[k] if isinstance(curl, (list, tuple)) else curl
+            length = s * (0.5 - 0.09 * u * u - (0.05 if u > 0.9 else 0))
+            at = Vector((0, u * s * 0.25, -s * 0.48))
+            angle = bend * 0.7
+            pts, r = [at], s * 0.092 * (4 / fingers) ** 0.5
+            for share in (0.46, 0.32, 0.24):
+                d = Vector((math.sin(angle), u * spread, -math.cos(angle)))
+                at = at + d * length * share
+                pts.append(at)
+                angle += bend
+            self.finger(mat, pts, r, joints)
+        base = Vector((s * 0.06, -s * 0.22, -s * 0.16))
+        d0, d1 = Vector((0.25 + thumb * 0.5, -0.75 + thumb * 0.5, -0.65)).normalized(), Vector((0.35 + thumb * 0.7, -0.35 + thumb * 0.7, -0.85)).normalized()
+        self.finger(mat, [base, base + d0 * s * 0.26, base + d0 * s * 0.26 + d1 * s * 0.2, base + d0 * s * 0.26 + d1 * s * 0.36], s * 0.1, joints)
+        if cuff:
+            self.lathe(cuff, (0, 0, 0), [(s * 0.2, s * 0.1), (s * 0.32, s * 0.08), (s * 0.3, -s * 0.05), (s * 0.18, -s * 0.06)], segs=16)
+
+    def finger(self, mat, pts, r, joints):
+        if joints:
+            for k, (a, b) in enumerate(zip(pts[:-1], pts[1:])):
+                w = r * (2.3 - 0.25 * k)
+                d = (b - a) * 0.08
+                self.beam(mat, a + d, b - d, w, w)
+                self.cyl(joints, tuple(a - Vector((0, r * 0.8, 0))), r * 0.8, r * 0.8, r * 1.6, segs=10, rot=(-math.pi / 2, 0, 0))
+            return
+        line, radii = [], []
+        for k, (a, b) in enumerate(zip(pts[:-1], pts[1:])):
+            for t in (0.0, 0.5):
+                line.append(a + (b - a) * t)
+                radii.append(r * (1.0 - 0.1 * k) * (1.08 if t == 0 else 0.94))
+        line += [pts[-1], pts[-1] + (pts[-1] - pts[-2]) * 0.18]
+        radii += [r * 0.66, r * 0.3]
+        self.tube(mat, line, radii, 8)
+
+    def head_form(self, mat, size, strokes, cols=44, rows=34, front_only=False):
+        """A face pressed out of an egg: strokes of (x, z, reach x, reach z, push), all in head units (1 = head height), front = -Y."""
+        bm = self._bm(mat)
+        grid = []
+        for j in range(rows + 1):
+            b = math.pi * j / rows
+            ring = []
+            for i in range(cols):
+                a = TAU * i / cols
+                z = math.cos(b) * 0.5
+                w = math.sin(b) ** 0.86
+                jaw = 1.0 - 0.26 * max(0.0, -z - 0.08) / 0.42
+                x, y = math.sin(a) * w * 0.36 * jaw, -math.cos(a) * w * (0.42 if math.cos(a) > 0 else 0.46)
+                if math.cos(a) > 0:
+                    push = sum(p * math.exp(-((x - sx) / rx) ** 2 - ((z - sz) / rz) ** 2) for sx, sz, rx, rz, p in strokes)
+                    y -= push * min(1.0, math.cos(a) * 1.6)
+                ring.append(bm.verts.new((x * size, y * size, z * size)))
+            grid.append(ring)
+        for r0, r1 in zip(grid[:-1], grid[1:]):
+            for i in range(cols):
+                f = bm.faces.new((r0[i], r1[i], r1[(i + 1) % cols], r0[(i + 1) % cols]))
+                f.smooth = True
+
+    def save(self):
+        import bmesh
+
+        for bm in self.parts.values():
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.004)
+            bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.001)
+        city_kit.hero.OUT_DIR = OUT_DIR
+        self.export(f"{self.name}.glb")
+        count = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == "MESH")
+        print(f"{self.name}: {count} Dreiecke")
+        assert count <= MAX_TRIANGLES, f"{self.name}: {count} > {MAX_TRIANGLES} Dreiecke"
+
+
+def arc(centre, radius, a0, a1, steps, plane="XZ"):
+    """Points on an arc, angles in radians."""
+    out = []
+    for k in range(steps + 1):
+        a = a0 + (a1 - a0) * k / steps
+        u, v = math.cos(a) * radius, math.sin(a) * radius
+        out.append((centre[0] + u, centre[1], centre[2] + v) if plane == "XZ" else (centre[0] + u, centre[1] + v, centre[2]))
+    return out
+
+
+def lerp(table, v):
+    """Reads a table of (position, value...) with smooth steps between the rows."""
+    for (a, *x), (b, *y) in zip(table[:-1], table[1:]):
+        if v <= b:
+            t = max(0.0, (v - a) / (b - a))
+            out = [p + (q - p) * t for p, q in zip(x, y)]
+            return out[0] if len(out) == 1 else out
+    return table[-1][1] if len(table[-1]) == 2 else list(table[-1][1:])
+
+
+def build(pieces):
+    wanted = [a for a in sys.argv[1:] if a in pieces] or list(pieces)
+    for name in wanted:
+        piece = Titan(name)
+        pieces[name](piece)
+        piece.save()

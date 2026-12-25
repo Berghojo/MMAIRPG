@@ -21,10 +21,12 @@
 #include "engine/render/texture_stream.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "engine/world/camera_collision.hpp"
+#include "game/content/titan_figure.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
 #include "game/content/class_sets.hpp"
+#include "game/content/relic_looks.hpp"
 #include "game/content/authored_map.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/raid_boss_models.hpp"
@@ -38,7 +40,9 @@
 #include "game/projectile_models.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/civilian_view.hpp"
+#include "game/content/minimap_map.hpp"
 #include "game/sim/save_game.hpp"
+#include "game/sim/sector_collision.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
@@ -46,6 +50,7 @@
 #include "game/sim/training_arena.hpp"
 #include "game/ui/evolution_menu.hpp"
 #include "game/ui/appearance_menu.hpp"
+#include "game/ui/legendary_menu.hpp"
 #include "game/ui/hero_menu.hpp"
 #include "game/ui/pause_menu.hpp"  // MENU
 #include "game/ui/hud_icons.hpp"
@@ -74,8 +79,10 @@ struct GameOptions {
     std::filesystem::path savePath;
     /** Character detail: triangle budgets per LOD and the screen heights (px) at which the LODs switch. */
     CharacterLodPolicy characterLod;
-    /** Group members including the player (1..5); empty seats are filled with bots. */
-    int partySize = PARTY_SIZE;
+    /** Group members including the player; the seats up to here are filled with bots. */
+    int partySize = 1;
+    /** The hero starts at least at this level (a saved lower one is raised), so all evolution points are free to spend. */
+    int startLevel = MAX_HERO_LEVEL;
     /** Showcase: appearance of the Default figure (parseLook: hex record or "mensch-w" etc.); empty = naked default. */
     std::string showcaseLook;
     bool showcaseDrawn = false;  // --gezogen: the showcase figures hold their weapons
@@ -97,6 +104,8 @@ struct GameOptions {
     float turnaroundShrugDegrees = 0.0f;
     bool showcaseNaked = false;
     ClassSet classSet = ClassSet::Messing;
+    int lootCollection = -1, lootLevel = 0;  // start with a whole legendary set (for trying it out)
+    int relicCollection = -1, relicOrnaments = 0;  // showcase in a world boss collection
     int armorTier = 0;
     bool showcaseLegendaryWeapons = false;
     int showcaseSkill = -1;
@@ -134,6 +143,9 @@ public:
     void setHud(bool visible) { hudVisible_ = visible; }
     void showProfiler(bool on) { profiler_ = on; }
     bool startEventNearby(const std::string& id);
+    bool showDistrictPhase(const std::string& phase);
+    void setWorldTempo(float tempo) { if (districts_) districts_->tempo = tempo; }
+    void setStructureDamage(float share);
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
     void debugCombat(bool on) { debugCombat_ = on; }
     void debugFlight(bool on) { debugFlight_ = on; }
@@ -146,6 +158,7 @@ public:
     static constexpr int SHOWCASE_CIVILIANS = int(Archetype::Count) + 3;
     bool previewEnemies(const std::string& which, const std::string& motion, float seconds);
     bool startEnemyFight(const std::string& id);
+    bool visitPatrol();
     void simulateAhead(float seconds, float step);
     void startDungeon(bool atBoss, int raidBoss = -1);
     bool triggerElevator(int index = 0);
@@ -179,6 +192,7 @@ private:
         uint8_t motion = 0, hand = 0;
         mm::Vec3 pivot, axis;
         float amount = 0;
+        std::optional<mm::Vec3> ownColour{};  // of a relic weapon or ornament
     };
     /** GPU handles of one archetype: skinned slot meshes per LOD + rigidly attached parts. */
     struct Model {
@@ -193,7 +207,7 @@ private:
     /** Materials of an archetype's slots (see CharSlot). */
     using Look = std::array<SlotMaterial, SLOT_COUNT>;
     void buildCharacterModels();
-    static void addRigidPart(Model& model, const RigidPart& part, const std::array<mm::MeshHandle, CharacterModel::LODS>& lods);
+    static void addRigidPart(Model& model, const Appearance& look, const RigidPart& part, const std::array<mm::MeshHandle, CharacterModel::LODS>& lods);
     void addCharacter(const Actor& a, const Look& look);
     FacePose faceOf(const Actor& a) const;
     void updateCamera(float dt);
@@ -253,7 +267,6 @@ private:
     void drawLookPage(const hud::Kit& K, const HeroLayout& L);
     Appearance classDefault(int look) const;
     Appearance styledBase(int look) const;
-    Appearance shownHero(int look) const;
     bool needsOwnModel(int look) const;
     float heightOf(const Actor& a) const;
     Species speciesOf(const Actor& a) const;
@@ -281,17 +294,22 @@ private:
     float heroHeight_ = 1;
     mm::Vec3 heroHead_;
     Species heroSpecies_ = Species::Human;
+    Appearance heroLook(int look) const;
+    void followRelics();
     int playerLook() const { return std::clamp(sim_->player().look, 0, CLASS_LOOKS - 1); }
     bool wearsHeroModel(const Actor& a) const { return heroModelLive_ && a.id == shownSim().player().id && int(archetypeOf(a)) == heroModelLook_; }
     const Model& modelOf(const Actor& a) const { return wearsHeroModel(a) ? heroModel_ : models_[size_t(archetypeOf(a))]; }
     WorldSim& shownSim();
     const WorldSim& shownSim() const;
     void changeStage(std::unique_ptr<TrainingArena> arena);
-    float freeWay(const mm::Vec3& from, const mm::Vec3& direction, float distance) const;
-    float roomiestYaw(const mm::Vec3& at) const;
+    void addShowcaseRoom();
     void openEvolution();
     void closeEvolution();
     bool updateEvolution(mm::Input& in);
+    bool updateDistrictMap(mm::Input& in);
+    void readMapMouse(mm::Input& in);
+    MapPins& pins() { return mapPins_[size_t(map_.id)]; }
+    Rect districtExtent() const;
     void readEvolutionMouse(mm::Input& in);
     void askForEvolution(const std::vector<EvolutionRequest>& requests);
     void showPlannedAbility();
@@ -304,6 +322,7 @@ private:
     void evolutionPips(const hud::Kit& K, const SkillDef& ability, float centreX, float y) const;
     void drawFloatingTexts(const hud::Kit& K);
     EvolutionMenu evolutionMenu_;
+    const mm::Heightfield showcaseGround_ = levelTrainingGround();
     std::unique_ptr<TrainingArena> arena_;
     TrainingPlace arenaPlace_;
     std::pair<int, AbilityBuild> rehearsed_{-1, {}};
@@ -311,8 +330,24 @@ private:
     float previewDistance_ = 12.5f;
     float evolutionTime_ = 0, evolutionHp_ = 0;
     float evolutionMouseX_ = 0, evolutionMouseY_ = 0;
+    void openLegendary();
+    bool updateLegendary(mm::Input& in);
+    void readLegendaryMouse(mm::Input& in, LegendaryWallet wallet);
+    void askForEquipment(const std::optional<EquipmentRequest>& request);
+    void lookAroundHero(const mm::Input& in, float mouseDx, float wheel);
+    void makeRoomForLegendary();
+    void ensureLegendaryIcons();
+    void grantLoot();
+    void drawLegendary(int w, int h);
+    void drawLegendaryIcon(const hud::Kit& K, const HeroBox& box, int item, bool owned) const;
+    void drawLegendaryCollections(const hud::Kit& K, const LegendaryLayout& L);
+    void drawLegendaryPieces(const hud::Kit& K, const LegendaryLayout& L);
+    void drawLegendaryDetails(const hud::Kit& K, const LegendaryLayout& L);
+    LegendaryMenu legendaryMenu_;
+    std::unique_ptr<mm::Texture> legendaryIcons_;
     HeroMenu heroMenu_;
     HeroLoadouts heroLoadouts_;
+    std::array<uint8_t, EQ_COUNT> heroRelics_{};
     SaveFile save_;
     float saveTimer_ = 0;
     void openSave();
@@ -343,6 +378,8 @@ private:
     void buildRaidBossMeshes();
     bool isRaidBossActor(const Actor& a) const;
     void addRaidBoss(const Actor& a);
+    void viewFrom(mm::Vec2 place, mm::Vec2 subject);
+    void steerDistrictByHand(bool nextPhase);
     struct RewardToast {
         std::string text;
         uint32_t colour = 0;
@@ -361,14 +398,78 @@ private:
     void addEnemies();
     void addEnemyPreview();
     void updateEnemyEffects();
+    void curseEffects();
     void collectRewards(float dt);
     void drawEnemyPlates(const hud::Kit& K, const Actor* focus);
+    void drawCurse(const hud::Kit& K, const Actor& cursed, float x, float y);
     void drawProgressHud(const hud::Kit& K, int w, int h);
     void drawRewardToasts(const hud::Kit& K, int h);
     void drawQuestTracker(const hud::Kit& K, int w);
     float drawEventTracker(const hud::Kit& K, int w, float y);
     void drawEventMarkers(const hud::Kit& K);
     void submitEventProps();
+    std::unique_ptr<DistrictWorld> districts_;
+    SectorCollision sectors_;
+    MapId dressedMap_ = MapId::Count;
+    std::vector<StructureState> shownStructures_;
+    DistrictMood mood_;
+    bool moodKnown_ = false;
+    bool worldPanel_ = false;
+    std::vector<mm::Collider> townObstacles_;
+    std::optional<RewardSummary> rewardShown_;
+    float rewardAge_ = 0;
+    float dressingClock_ = 0;
+    float titanView_ = 0;
+    void openDistricts();
+    void restoreWorld();
+    void restoreEvents();
+    void storeWorld(SaveGame& save) const;
+    void updateDistricts(float dt);
+    void tendTownMood();
+    void applyDistrictMood(float dt);
+    void submitModel(const std::string& path, mm::Vec3 at, float yaw, float scale, uint32_t flags = 0);
+    void submitModel(const std::string& path, const mm::Mat4& place, float scale, uint32_t flags = 0);
+    struct ShownHouse {
+        float level = 0, speed = 0;
+        bool known = false;
+    };
+    struct FallingPiece {
+        const char* model = "";
+        mm::Vec3 pos, vel, axis;
+        float turn = 0, spin = 0, floor = 0, age = 0, scale = 1;
+        bool rests = false;
+    };
+    std::vector<ShownHouse> shownHouses_;
+    std::vector<FallingPiece> fallingPieces_;
+    struct Breach {
+        mm::Vec2 at;
+        float size = 1;
+    };
+    std::vector<Breach> breaches_;
+    std::vector<uint8_t> feetPlanted_;
+    int breachedBody_ = 0;
+    void updateRuins(float dt);
+    void collapse(const StructureDef& house, ShownHouse& shown, float target, float dt);
+    void throwPieces(const StructureDef& house, float level);
+    void updateFallingPieces(float dt);
+    void submitHouse(const StructureDef& house, const StructureStatus& status, float level);
+    void prepareDistrictModels(const DistrictDef& def);
+    void submitDistrict(float dt);
+    void submitColossus(const DistrictDef& def, float dt);
+    void submitTitanBody(const ColossalDef& c, const ColossalFight& fight, const Actor& boss);
+    FigurePose titanPose(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) const;
+    void submitRifts(const ColossalDef& c);
+    void drawRoute(const hud::Kit& K, const DistrictDef& def, float cx, float y);
+    void submitTitanLegs(const ColossalDef& c, const ColossalFight& fight, const Actor& boss, const std::vector<mm::Vec3>& hips);
+    void tendFootfalls(const ColossalDef& c, const ColossalFight& fight);
+    void submitShell(const DistrictDef& def, const ColossalFight& fight, mm::Vec3 from);
+    void crumble(const StructureDef& def, float floor, StructureState now);
+    bool colossusHudShown() const;
+    float drawDistrictStatus(const hud::Kit& K, int w, float y);
+    void drawColossusHud(const hud::Kit& K, int w, int h);
+    void drawColossusParts(const hud::Kit& K, const DistrictDef& def, float x, float y, float width);
+    void drawRewardSummary(const hud::Kit& K, int w, int h);
+    void drawWorldPanel(const hud::Kit& K, int w, int h);
     void drawAnnouncement(const hud::Kit& K, int w, int h);
     void addTelegraphMarkers();
     void addAbilityEffects(float dt);
@@ -562,6 +663,9 @@ private:
     bool debugFlight_ = false;
     bool autoplay_ = false;
     bool partyPanel_ = false;  // P: group panel
+    bool districtMap_ = false;  // M: the whole district with its event zones
+    bool mapTookMouse_ = false;  // the look-around mouse was free'd for the map and goes back afterwards
+    std::array<MapPins, size_t(MapId::Count)> mapPins_;
     int showcase_ = -1;
     int frame_ = 0;
     // ---- NPC

@@ -40,6 +40,8 @@ void appendMarkerEffect(const SkillDef& def, int marker, const EffectAnchor& anc
 /** What clings to the body while the ability runs: shield in the making, slipstream ghosts, spinning rings. */
 void appendBodyEffect(const SkillDef& def, float time, const EffectAnchor& anchor, mm::Vec2 direction, std::vector<mm::EffectShape>& out);
 void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
+/** What legendary gear shows by itself: the full set breathes in the colours of its boss, a charged weapon glows. */
+void appendGearGlow(const Actor& a, float time, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
 void appendProjectileEffect(AbilityId id, mm::Vec3 pos, float yaw, std::vector<mm::EffectShape>& out);
 void appendProjectileEffect(const SkillDef& def, int generation, mm::Vec3 pos, float yaw, std::vector<mm::EffectShape>& out);
 

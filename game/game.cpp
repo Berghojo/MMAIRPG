@@ -41,6 +41,7 @@ constexpr float PAINTED_SKY_CLOUD_COVERAGE = 0.0f;
 constexpr float PAINTED_SUN_SIDE = 0.75f;
 constexpr float STUDIO_EXPOSURE = 0.25f;
 constexpr int LIGHTING_MODE_KEY = GLFW_KEY_F12;
+constexpr int DISTRICT_KEY = GLFW_KEY_B;
 constexpr float TRANSIT_DRAW_DISTANCE = 260.0f;
 constexpr float TRAIN_PLATFORM_HEIGHT = 0.95f;
 constexpr float TRAIN_DOOR_TRAVEL = 1.1f;
@@ -59,7 +60,7 @@ static_assert(key::SPACE == GLFW_KEY_SPACE && key::MINUS == GLFW_KEY_MINUS && ke
 static_assert(key::NUM_1 == GLFW_KEY_1 && key::NUM_2 == GLFW_KEY_2 && key::NUM_3 == GLFW_KEY_3 && key::NUM_4 == GLFW_KEY_4);
 static_assert(key::NUM_5 == GLFW_KEY_5 && key::NUM_6 == GLFW_KEY_6 && key::NUM_7 == GLFW_KEY_7 && key::NUM_8 == GLFW_KEY_8);
 static_assert(key::A == GLFW_KEY_A && key::C == GLFW_KEY_C && key::D == GLFW_KEY_D && key::E == GLFW_KEY_E && key::F == GLFW_KEY_F && key::J == GLFW_KEY_J);
-static_assert(key::M == GLFW_KEY_M && key::N == GLFW_KEY_N && key::P == GLFW_KEY_P && key::S == GLFW_KEY_S && key::T == GLFW_KEY_T);
+static_assert(key::L == GLFW_KEY_L && key::M == GLFW_KEY_M && key::N == GLFW_KEY_N && key::P == GLFW_KEY_P && key::S == GLFW_KEY_S && key::T == GLFW_KEY_T);
 static_assert(key::V == GLFW_KEY_V && key::W == GLFW_KEY_W && key::X == GLFW_KEY_X && key::Y == GLFW_KEY_Y && key::Z == GLFW_KEY_Z);
 static_assert(key::RIGHT_BRACKET == GLFW_KEY_RIGHT_BRACKET && key::ESCAPE == GLFW_KEY_ESCAPE && key::ENTER == GLFW_KEY_ENTER);
 static_assert(key::DELETE_KEY == GLFW_KEY_DELETE && key::RIGHT == GLFW_KEY_RIGHT && key::LEFT == GLFW_KEY_LEFT && key::DOWN == GLFW_KEY_DOWN && key::UP == GLFW_KEY_UP);
@@ -190,7 +191,9 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     sim_->forceWorldPhase(opts_.forcedPhase);
     if (!opts_.studio) sim_->setEnemies(&enemyCatalog());
     if (!opts_.studio) sim_->setEvents(&eventCatalog(), std::random_device{}());
+    if (!opts_.studio) openDistricts();
     if (save_.active()) sim_->restoreProgress(save_.data());
+    sim_->raiseLevel(opts_.startLevel);
     sim_->setAuthoredCollision(&authoredMap_.collision);
     sim_->setDungeon(hasDungeon_ ? &dungeon_ : nullptr);
     applyAuthoredMap();
@@ -199,7 +202,9 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         std::printf("Laeufer: Runde %.0f m, bei %.1f, %.1f, Blick %.2f\n", double(w->routeLength()), double(w->pose().body.x), double(w->pose().body.z), double(w->pose().yaw));
     const Vec2 spawn = sim_->findSpawn(map_.spawn.x, map_.spawn.y);
     sim_->spawnPlayer(opts_.name, spawn, opts_.playerClass, opts_.playerSex);
+    restoreEvents();
     sim_->fillParty(opts_.partySize);
+    grantLoot();
     camFocus_ = sim_->player().anim.pos;
     rebuildNpcsForMap();
     installMapLighting();
@@ -220,7 +225,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - hudStart).count());
     }
     minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad(),
-                                         authoredMap_.loaded ? &authoredMap_.collision : nullptr, map_.spawn);
+                                         authoredMap_.loaded ? &authoredMap_.collision : nullptr, districtExtent());
 
     // looks: slot materials (linear albedo) and body height from each archetype's appearance
     for (int i = 0; i < int(Archetype::Count); ++i) {
@@ -371,6 +376,7 @@ Appearance Game::appearanceOf(Archetype a) const {
     look = archetypeAppearance(a);
     if (Appearance people; int(a) < CLASS_LOOKS && parseLook(opts_.showcasePeople, people)) look = dressedAs(people, look);
     wearClassSet(look, opts_.classSet);
+    if (opts_.relicCollection >= 0) wearRelicSet(look, opts_.relicCollection, opts_.relicOrnaments);
     if (opts_.showcaseNaked) look.equipment = {};
     return look;
 }
@@ -396,6 +402,16 @@ constexpr Archetype CLASS_LINEUP[] = {Archetype::Hero,    Archetype::Gunslinger,
 constexpr float LINEUP_SPACING = 0.85f;
 constexpr float CLASS_LINEUP_SPACING = 1.3f;
 constexpr float FAST_TRAVEL_METRES = 3.0f;
+
+/** Ornaments of the relics never stop: gears turn, needles swing, pistons pump, valves breathe steam. */
+SteamDrive idlingOrnament(float time) {
+    constexpr float SWING_RATE = 1.6f, PUMP_RATE = 4.5f;
+    SteamDrive drive;
+    drive.spin = time;
+    drive.piston = 0.5f + 0.5f * std::sin(time * PUMP_RATE);
+    drive.pressure = std::sin(time * SWING_RATE);
+    return drive;
+}
 
 ClassId classOfLook(int look) {
     for (int c = 0; c < int(ClassId::Count); ++c)
@@ -488,7 +504,7 @@ Appearance Game::actorAppearance(const Actor& a, ClassId& outCls, Sex& outSex) c
     if (a.id == shownSim().player().id) {
         outCls = opts_.playerClass;
         outSex = opts_.playerSex;
-        return shownHero(playerLook());
+        return heroLook(playerLook());
     }
     return appearanceOf(arch);
 }
@@ -615,7 +631,7 @@ EffectAnchor Game::effectAnchor(const Actor& a) const {
 
 Vec3 Game::groundUp(const Vec3& pos) const {
     constexpr float REACH = 0.6f;
-    const Ground& ground = sim_->ground();
+    const Ground& ground = shownSim().ground();
     const float dx = ground.height(pos.x + REACH, pos.z, pos.y) - ground.height(pos.x - REACH, pos.z, pos.y);
     const float dz = ground.height(pos.x, pos.z + REACH, pos.y) - ground.height(pos.x, pos.z - REACH, pos.y);
     constexpr float STEEPEST = 1.0f;
@@ -638,6 +654,7 @@ void Game::addAbilityEffects(float dt) {
         else appendMarkerEffect(sk, e.marker, e.anchor, e.age, out);
     }
     for (const Actor& a : shown.actors()) {
+        if (a.alive() && a.gear.any() && length(a.anim.pos - camera_.eye) < EFFECT_DISTANCE) appendGearGlow(a, float(window_.time()), effectAnchor(a), out);
         const SkillDef* sk = runningAbility(a);
         if (!sk || length(a.anim.pos - camera_.eye) > EFFECT_DISTANCE) continue;
         appendBodyEffect(*sk, a.ability.time, effectAnchor(a), a.ability.direction, out);
@@ -655,7 +672,7 @@ void Game::addAbilityEffects(float dt) {
     }
     for (const Projectile& pr : shown.projectiles()) {
         const Actor* owner = shown.find(pr.owner);
-        if (!owner || owner->slot < 0 || pr.skill < 0 || pr.skill >= SKILL_SLOTS || length(pr.pos - camera_.eye) > EFFECT_DISTANCE) continue;
+        if (!owner || owner->slot < 0 || pr.skill < 0 || pr.skill > GEAR_SLOT || length(pr.pos - camera_.eye) > EFFECT_DISTANCE) continue;
         appendProjectileEffect(abilityDef(pr.ability, pr.build), pr.generation, pr.pos, std::atan2(pr.dir.x, pr.dir.y), out);
         if (opts_.abilityDebug) appendProjectileDebug(pr, out);
     }
@@ -821,10 +838,11 @@ void Game::switchMap(MapId target, int arrivalElevator) {
         yaw = map_.elevators[size_t(arrivalElevator)].yaw;
         arrivalY = map_.elevators[size_t(arrivalElevator)].floorY;
     }
+    sectors_ = {};
     sim_->changeMap(&map_, hasDungeon_ ? &dungeon_ : nullptr, arrival, yaw, arrivalY);
     rebuildNpcsForMap();
     installMapLighting();
-    minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad(), &authoredMap_.collision, arrival);
+    minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad(), &authoredMap_.collision, districtExtent());
     camFocus_ = sim_->player().anim.pos + Vec3{0, 1.55f, 0};
     camYaw_ = yaw + PI;
     sparks_.clear();
@@ -972,6 +990,7 @@ void Game::storeSave() {
     if (!save_.active() || !sim_) return;
     SaveGame& save = save_.data();
     sim_->saveProgress(save);
+    storeWorld(save);
     save.cls = opts_.playerClass;
     save.sex = opts_.playerSex;
     save.appearance = heroStyle_;
@@ -982,7 +1001,7 @@ void Game::storeSave() {
 // ---- AUDIO: everything here only queues mixer commands (no-ops without a device)
 void Game::updateAudio(float dt) {
     Input& in = window_.input();
-    const bool keys = !menu_.open() && !heroMenu_.isOpen() && !evolutionMenu_.isOpen();
+    const bool keys = !menu_.open() && !heroMenu_.isOpen() && !evolutionMenu_.isOpen() && !legendaryMenu_.isOpen();
     if (keys && pressed(in, Control::Mute)) muted_ = !muted_;
     const bool up = keys && pressed(in, Control::VolumeUp);      // "+" on US and QWERTZ
     const bool down = keys && pressed(in, Control::VolumeDown);  // "-" on US and QWERTZ
@@ -1071,7 +1090,7 @@ void Game::updateAudio(float dt) {
             case CombatEvent::EchoBlast: {
                 Sfx sfx;
                 float gain = 0;
-                if (att && e.skill >= 0 && e.skill < SKILL_SLOTS && evolvedSound(abilityDef(classDef(att->cls).skills[size_t(e.skill)].id, e.build), e.step, sfx, gain)) play(sfx, e.where, gain, 1.2f, 40, 1);
+                if (const SkillDef* sk = att ? abilityBehind(e, *att) : nullptr; sk && evolvedSound(*sk, e.step, sfx, gain)) play(sfx, e.where, gain, 1.2f, 40, 1);
                 break;
             }
             case CombatEvent::AbilityBroken: play(Sfx::ShieldBash, e.where, 0.8f, 0.8f, 45, 4); break;
@@ -1253,8 +1272,9 @@ void Game::updateAmbience(float dt) {
 }
 // ---- /AUDIO
 
-void Game::addRigidPart(Model& model, const RigidPart& p, const std::array<MeshHandle, CharacterModel::LODS>& lods) {
+void Game::addRigidPart(Model& model, const Appearance& look, const RigidPart& p, const std::array<MeshHandle, CharacterModel::LODS>& lods) {
     model.rigid.push_back({p.bone, lods, p.local, p.slot, p.stowBone, p.stowLocal, p.motion, p.hand, p.pivot, p.axis, p.amount});
+    if (Vec3 own; partAlbedo(look, p.hand, CharSlot(p.slot), own)) model.rigid.back().ownColour = own;
     if (model.reach == StowReach::None && p.bone == humanoidRig().hand[1]) model.reach = p.reach;
 }
 
@@ -1276,7 +1296,7 @@ void Game::buildCharacterModels() {
             std::array<MeshHandle, CharacterModel::LODS> lods{};
             for (int lod = 0; lod < CharacterModel::LODS; ++lod)
                 if (!p.lods[size_t(lod)].indices.empty()) lods[size_t(lod)] = meshes_->add(p.lods[size_t(lod)]);
-            addRigidPart(models_[i], p, lods);
+            addRigidPart(models_[i], appearanceOf(Archetype(i)), p, lods);
         }
         models_[i].vents = std::move(built[i].vents);
         models_[i].skel = std::move(built[i].skel);
@@ -1311,6 +1331,40 @@ void Game::setFlyCamera(float dx, float altitude, float dz, float yawDeg, float 
     flyYaw_ = yawDeg * PI / 180.0f;
     flyPitch_ = std::clamp(pitchDeg, -85.0f, 85.0f) * PI / 180.0f;
     flyFov_ = std::clamp(fovDeg, 25.0f, 110.0f) * PI / 180.0f;
+}
+
+bool Game::updateDistrictMap(Input& in) {
+    if (menu_.open()) return false;
+    const bool elsewhere = sim_->run().active || travel_.active();
+    const bool toggled = pressed(in, Control::DistrictMap);
+    if (!districtMap_) return districtMap_ = toggled && !elsewhere;
+    if (toggled || elsewhere || pressed(in, Control::Menu)) districtMap_ = false;
+    else readMapMouse(in);
+    return true;
+}
+
+void Game::readMapMouse(Input& in) {
+    constexpr float PIN_REACH = 14.0f;  // 1080p px
+    const bool left = in.mousePressed(key::MOUSE_LEFT), right = in.mousePressed(key::MOUSE_RIGHT);
+    if (window_.mouseCaptured() || (!left && !right)) return;
+    const float ratio = float(window_.pixelRatio()), u = hudScale() / 2;
+    Vec2 at;
+    float metresPerPx = 1;
+    if (!minimap_->districtPoint(window_.framebufferWidth(), window_.framebufferHeight(), u, {float(in.mouseX) * ratio, float(in.mouseY) * ratio}, at, metresPerPx)) return;
+    if (left) pins().click(at, PIN_REACH * u * metresPerPx);
+    else pins().remove(at, PIN_REACH * u * metresPerPx);
+}
+
+/** The built-up part of the map: streets, stations and lifts with some land around them. */
+Rect Game::districtExtent() const {
+    constexpr float SURROUNDINGS = 140.0f;
+    if (!authoredMap_.loaded || authoredMap_.cityNav.nodes.empty()) return city_.bounds;
+    const Vec2 first = authoredMap_.cityNav.nodes.front().pos;
+    Rect r{first.x, first.y, first.x, first.y};
+    auto include = [&](Vec2 p) { r = {std::min(r.x0, p.x), std::min(r.z0, p.y), std::max(r.x1, p.x), std::max(r.z1, p.y)}; };
+    for (const CityNav::Node& n : authoredMap_.cityNav.nodes) include(n.pos);
+    for (const ElevatorSite& e : map_.elevators) include(e.pos);
+    return {r.x0 - SURROUNDINGS, r.z0 - SURROUNDINGS, r.x1 + SURROUNDINGS, r.z1 + SURROUNDINGS};
 }
 
 void Game::updateMouseLook(Input& in, double mouseDx, double mouseDy) {
@@ -1385,14 +1439,23 @@ void Game::update(float dt) {
     // key that closed it does not act too) the player's character, the camera and the game hotkeys ignore input.
     // The world keeps running.
     const bool heroMenuActive = updateHeroMenu(in);
-    const bool menuOpen = heroMenuActive || updateEvolution(in) || updateMenu(in);
+    const bool menuOpen = heroMenuActive || updateEvolution(in) || updateLegendary(in) || updateDistrictMap(in) || updateMenu(in);
+    if (heroMenu_.isOpen() || evolutionMenu_.isOpen() || legendaryMenu_.isOpen() || menu_.open()) districtMap_ = mapTookMouse_ = false;
     double mdx = 0, mdy = 0;
     in.consumeMouseDelta(mdx, mdy);
     if (heroMenu_.isOpen()) {
         updateHeroCamera(in, mdx, mdy, dt);
     } else if (menuOpen) {
-        in.consumeWheel();
-        if (window_.mouseCaptured()) window_.captureMouse(false);  // free cursor for the menu
+        const float wheel = float(in.consumeWheel());
+        if (legendaryMenu_.isOpen()) lookAroundHero(in, float(mdx), wheel);
+        if (window_.mouseCaptured()) {  // free cursor for the menu
+            mapTookMouse_ = districtMap_;
+            window_.captureMouse(false);
+        }
+        if (mapTookMouse_ && !districtMap_) {
+            window_.captureMouse(true);
+            mapTookMouse_ = false;
+        }
     } else {
         if (pressed(in, Control::Hud)) hudVisible_ = !hudVisible_;
         if (pressed(in, Control::Profiler)) profiler_ = !profiler_;
@@ -1405,6 +1468,8 @@ void Game::update(float dt) {
         RenderSettings& rs = renderer_->settings;
         if (pressed(in, Control::Style)) cycleArtStyle();
         if (in.wasPressed(LIGHTING_MODE_KEY)) toggleLightingMode();
+        const bool control = in.isDown(GLFW_KEY_LEFT_CONTROL) || in.isDown(GLFW_KEY_RIGHT_CONTROL);
+        if (control && in.wasPressed(DISTRICT_KEY)) steerDistrictByHand(in.isDown(GLFW_KEY_LEFT_SHIFT) || in.isDown(GLFW_KEY_RIGHT_SHIFT));
         if (in.wasPressed(GLFW_KEY_F7)) {
             opts_.armorTier = (opts_.armorTier + 1) % 3;
             opts_.showcaseLegendaryWeapons = opts_.armorTier == 2;
@@ -1427,6 +1492,7 @@ void Game::update(float dt) {
         if (pressed(in, Control::Vegetation)) rs.vegetation = !rs.vegetation;
         // group panel: fill the empty seats with bots / send the last bot away
         if (pressed(in, Control::PartyPanel)) partyPanel_ = !partyPanel_;
+        if (pressed(in, Control::WorldPanel)) worldPanel_ = !worldPanel_;
         if (partyPanel_ && pressed(in, Control::PartyFill)) sim_->fillParty(PARTY_SIZE);
         if (partyPanel_ && pressed(in, Control::PartyRemove)) sim_->removeBot();
         if (pressed(in, Control::MinimapNorth)) minimap_->toggleNorthUp();  // MINIMAP: north-up / turn with the camera
@@ -1549,6 +1615,7 @@ void Game::update(float dt) {
         }
     }
     doors_.update(dt);
+    updateDistricts(dt);
     sim_->update(dt, pin);
     updateArena(dt);
     collectRewards(dt);
@@ -1574,6 +1641,7 @@ void Game::update(float dt) {
 // ---- NPC: townsfolk
 namespace {
 constexpr int NPC_DEFAULT_COUNT = 1000;
+constexpr float COLOSSUS_CAMERA_DISTANCE = 16.0f, COLOSSUS_LOOK_UP = 0.34f, COLOSSUS_WIDER = 11.0f, COLOSSUS_VIEW_RATE = 1.6f;
 }
 
 void Game::updateNpcs(float dt) {
@@ -1611,7 +1679,7 @@ void Game::updateNpcs(float dt) {
     const auto t0 = std::chrono::steady_clock::now();
     walkerFeet_.clear();
     if (const StreetWalker* walker = sim_->walker()) walker->footColliders(walkerFeet_);
-    npcs_->setMovingObstacles(walkerFeet_);
+    tendTownMood();
     npcs_->update(dt, hours_, sim_.get(), &jobs_);
     crowd_->setConditions(sim_->worldPhase(), civilEnvironment());
     crowd_->noteSimMs(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
@@ -1824,9 +1892,9 @@ void Game::spawnEffects() {
             case CombatEvent::Evolved:
             case CombatEvent::EchoBlast: {
                 const Actor* a = shown.find(e.attacker);
-                if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
-                const SkillDef& sk = abilityDef(classDef(a->cls).skills[size_t(e.skill)].id, e.build);
-                if (e.step >= sk.triggerCount) break;
+                const SkillDef* behind = a ? abilityBehind(e, *a) : nullptr;
+                if (!behind || e.step >= behind->triggerCount) break;
+                const SkillDef& sk = *behind;
                 EffectAnchor anchor;
                 anchor.pos = e.where, anchor.yaw = a->anim.yaw;
                 liveEffects_.push_back({sk.id, sk.build, 0, e.step, 0, anchor, e.from});
@@ -1999,12 +2067,16 @@ Vec3 Game::transitRideOffset(const ElevatorSite& e) const {
     return {0.0f, travel_.cageOffset(), 0.0f};
 }
 
+namespace {
+constexpr float ECHO_MARKER_SHARE = 0.45f;
+}
+
 void Game::addTelegraphMarkers() {
     renderer_->markers.clear();
     const float playerY = sim_->player().anim.pos.y;
     for (const Telegraph& t : sim_->telegraphs()) {
         const Actor* owner = sim_->find(t.owner);
-        const float refY = owner ? owner->anim.pos.y : playerY;
+        const float refY = owner && owner->colossal == NOT_COLOSSAL ? owner->anim.pos.y : playerY;
         GroundMarker m;
         m.center = {t.center.x, sim_->ground().height(t.center.x, t.center.y, refY), t.center.y};
         m.radius = t.radius;
@@ -2012,8 +2084,13 @@ void Game::addTelegraphMarkers() {
         m.halfAngle = t.halfAngle;
         m.yaw = t.yaw;
         m.shape = t.shape == Telegraph::Ring ? GroundMarker::Ring : t.shape == Telegraph::Cone ? GroundMarker::Cone : GroundMarker::Circle;
-        m.color = t.heal ? Vec3{0.25f, 1.6f, 0.5f} : t.from == Faction::Player ? Vec3{0.35f, 0.9f, 2.2f} : Vec3{2.2f, 0.55f, 0.12f};
+        m.color = t.heal ? Vec3{0.25f, 1.6f, 0.5f} : t.from == Faction::Player ? Vec3{0.35f, 0.9f, 2.2f} : t.arrival ? Vec3{0.9f, 0.45f, 2.4f} : Vec3{2.2f, 0.55f, 0.12f};
+        if (t.echo > 0) m.color = m.color * ECHO_MARKER_SHARE;
         m.progress = t.progress();
+        const bool lasting = t.arming > 0;
+        if (lasting && t.time < t.arming) m.progress = t.time / t.arming;
+        else if (lasting) m.progress = 1.0f;
+        if (owner && owner->colossal != NOT_COLOSSAL) m.pattern = lasting ? GroundMarker::Stripes : t.shape == Telegraph::Ring ? GroundMarker::Arcs : GroundMarker::Spokes;
         renderer_->markers.push_back(m);
     }
 }
@@ -2083,7 +2160,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         anim.pos.z += (board.y - anim.pos.z) * blend;
         ride = transitRideOffset(e);
     }
-    animator.evaluate(anim, sim_->ground(), pose, root);
+    animator.evaluate(anim, shownSim().ground(), pose, root);
     if (fx.hitFlash > 0.0f && a.alive()) {
         const float amp = 0.055f * std::min(1.0f, fx.hitFlash / 0.11f);
         const float phase = a.anim.time * 135.0f + float(a.id) * 1.7f;
@@ -2292,17 +2369,19 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     // the hand reaches the holster grip at weaponDrawn 0.5 (HumanoidAnimator); around that frame the weapon
     // glides from socket to hand so a leftover gap or twist never teleports
     const float grip = smoothRange(0.42f, 0.58f, a.anim.weaponDrawn);
-    const SteamDrive drive[2] = {weaponSteam(anim, false), weaponSteam(anim, true)};
+    const SteamDrive drive[3] = {weaponSteam(anim, false), weaponSteam(anim, true), idlingOrnament(float(window_.time()))};
+    const auto driverOf = [](const Part& p) { return p.hand == 2 ? 1 : p.hand > 2 ? 2 : 0; };
     partScratch_.clear();
     for (const Part& p : model.rigid) {
         DynamicInstance d = instance(p.mesh[size_t(lod)], p.slot);
+        if (p.ownColour) d.albedo = *p.ownColour;
         const Mat4 hand = world[size_t(p.bone)] * p.local;
         if (p.stowBone < 0 || grip >= 1.0f) d.model = hand;
         else if (grip <= 0.0f) d.model = world[size_t(p.stowBone)] * p.stowLocal;
         else d.model = blendRigid(world[size_t(p.stowBone)] * p.stowLocal, hand, grip);
         partScratch_.push_back(d.model);
         if (p.motion != 0) {  // steam machinery: pistons ram, gears turn, needles climb with the pressure
-            const SteamDrive& dr = drive[p.hand == 2 ? 1 : 0];
+            const SteamDrive& dr = drive[driverOf(p)];
             const auto about = [&](float angle) {
                 return Mat4::translate(p.pivot) * Mat4::rotate(Quat::axisAngle(p.axis, angle)) * Mat4::translate(p.pivot * -1.0f);
             };
@@ -2314,7 +2393,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
             }
         }
         d.detailLayer = -1;  // no body UVs
-        const bool weapon = p.stowBone >= 0 || p.hand != 0;
+        const bool weapon = p.stowBone >= 0 || heldInHand(p.hand);
         if (d.mesh.indexCount == 0 || (weapon && (inTurnaroundPose(a) || usingLegWeapons))) continue;
         d.shadowMesh = p.mesh[size_t(shadowLod)];
         d.castsShadow = d.shadowMesh.indexCount > 0 && (p.motion == 0 || lod == 0);
@@ -2323,7 +2402,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     }
     // vents: wisps while the pressure builds, a gout of steam (and a hiss) when the blow lands
     if (!model.vents.empty() && camDist0 < 45 && a.alive()) {
-        bool burst[2] = {false, false};
+        bool burst[3] = {false, false, false};
         for (int h = 0; h < 2; ++h) {
             burst[h] = drive[h].sinceHit >= 0 && (fx.lastHit[h] < 0 || drive[h].sinceHit < fx.lastHit[h]);
             fx.lastHit[h] = drive[h].sinceHit;
@@ -2331,7 +2410,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         bool hissed = false;
         for (const WeaponVent& v : model.vents) {
             if (v.part < 0 || size_t(v.part) >= partScratch_.size()) continue;
-            const int h = model.rigid[size_t(v.part)].hand == 2 ? 1 : 0;
+            const int h = driverOf(model.rigid[size_t(v.part)]);
             const Mat4& m = partScratch_[size_t(v.part)];
             const Vec3 at = m.transformPoint(v.pos), dir = normalize(m.transformDir(v.dir));
             const float wisp = (drive[h].pressure - 0.3f) * 30.0f * frameDt_;
@@ -2494,9 +2573,12 @@ void Game::updateCamera(float dt) {
     const Vec3 target = p.anim.pos + Vec3{0, focusH * tall, 0};
     const float k = portrait || showcase_ == SHOWCASE_CIVILIANS ? 1.0f : (1.0f - std::exp(-dt * (flying ? 22.0f : 12.0f)));
     camFocus_ = camFocus_ + (target - camFocus_) * k;
-    const float targetDist = flying ? std::min(camDist_ + 1.4f, camDistMax_) : camDist_;
+    const float fightDist = colossusHudShown() ? std::max(camDist_, COLOSSUS_CAMERA_DISTANCE) : camDist_;
+    const float targetDist = flying ? std::min(fightDist + 1.4f, camDistMax_) : fightDist;
     camDistSmooth_ += (targetDist - camDistSmooth_) * (1.0f - std::exp(-dt * (flying ? 6.0f : 8.0f)));
-    const Vec3 back{std::sin(camYaw_) * std::cos(camPitch_), std::sin(camPitch_), std::cos(camYaw_) * std::cos(camPitch_)};
+    titanView_ += ((colossusHudShown() ? 1.0f : 0.0f) - titanView_) * (1.0f - std::exp(-dt * COLOSSUS_VIEW_RATE));
+    const float pitch = camPitch_ - titanView_ * COLOSSUS_LOOK_UP;
+    const Vec3 back{std::sin(camYaw_) * std::cos(pitch), std::sin(pitch), std::cos(camYaw_) * std::cos(pitch)};
     const Vec3 right = normalize(cross(back * -1.0f, {0, 1, 0}));
     const float wantedShoulder = portrait || showcase_ == SHOWCASE_CIVILIANS ? 0.0f : SHOULDER_OFFSET;
     const bool inside = sim_->run().active;
@@ -2563,13 +2645,16 @@ void Game::updateCamera(float dt) {
     const Vec3 jolt = Vec3{std::sin(tt * 83.0f), std::sin(tt * 61.0f + 1.3f), std::cos(tt * 47.0f + 0.7f)} * amp;
     camera_.eye = eye + jolt + camKick_;
     camera_.target = pivot + Vec3{0, -0.1f, 0} + jolt * 0.55f + camKick_ * 0.35f;
-    camera_.fovY = std::clamp(CAMERA_FOV + fovKick_ * DEG_TO_RAD, CAMERA_FOV - 7.0f * DEG_TO_RAD, CAMERA_FOV + 10.0f * DEG_TO_RAD);
+    const float wide = CAMERA_FOV + titanView_ * COLOSSUS_WIDER * DEG_TO_RAD;
+    camera_.fovY = std::clamp(wide + fovKick_ * DEG_TO_RAD, wide - 7.0f * DEG_TO_RAD, wide + 10.0f * DEG_TO_RAD);
     camera_.zNear = 0.08f;
+    makeRoomForLegendary();
 }
 
 void Game::render(float dt) {
     const int w = window_.framebufferWidth(), h = window_.framebufferHeight();
     if (w <= 0 || h <= 0) return;
+    followRelics();
     installFinishedHeroModel();
     {  // stream texture levels (per-frame upload budget), log time to first frame / full residency
         streamer_->update(size_t(std::max(1, renderer_->settings.textureUploadMB)) << 20);
@@ -2626,6 +2711,11 @@ void Game::render(float dt) {
             if (!mm::artStyle(opts_.artStyle).paintedSky || map_.id == MapId::Atoxic) env_.fogDensity = authoredMap_.scene.fogDensity * 220.0f;
         }
     }
+    applyDistrictMood(dt);
+    if (arena_) {  // the showcase room has its own steady daylight
+        env_.sunDir = normalize(Vec3{-0.75f, 0.75f, -0.1f});
+        env_.wetness = env_.haze = 0;
+    }
     renderer_->dynamicLights.clear();
 
     updateCamera(dt);
@@ -2638,7 +2728,8 @@ void Game::render(float dt) {
         std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !shownSim().find(kv.first); });
     dynamic_.clear();
     renderer_->pbrItems.clear();
-    if (sim_->run().active) renderer_->staticPbrScene.clear();
+    updateRuins(dt);
+    if (sim_->run().active || arena_) renderer_->staticPbrScene.clear();
     else if (authoredMap_.loaded && !opts_.studio) worldStream_.update(camera_, renderer_->staticPbrScene, activeIndoorBuilding_, activeIndoorStorey_);
     renderer_->bones.clear();
     charStats_ = {};
@@ -2657,7 +2748,7 @@ void Game::render(float dt) {
     renderer_->effects.clear();
     addShowcase();
     if (!opts_.studio) addAbilityEffects(dt);
-    if (crowd_ && npcsPopulated_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active &&
+    if (crowd_ && npcsPopulated_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active && !arena_ &&
         (renderer_->settings.city || renderer_->settings.authoredScene)) {
         if (useCustomPbrCharacters_)
             crowd_->drawPbr(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones,
@@ -2666,7 +2757,10 @@ void Game::render(float dt) {
             crowd_->draw(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_,
                          boxMesh_);
     }
-    if (!opts_.studio) {
+    if (arena_) {
+        addShowcaseRoom();
+        projectileModels_.append(shown, cam, dynamic_);
+    } else if (!opts_.studio) {
         addDungeon(cam);
         addMapElevators(cam);
         addWorldDoors(cam);
@@ -2676,6 +2770,9 @@ void Game::render(float dt) {
         if (!sim_->run().active) addTelegraphMarkers();
         addEnemies();
         submitEventProps();
+        submitDistrict(dt);
+    }
+    if (!opts_.studio) {
         for (FlashLight& fl : flashLights_) {
             fl.age += dt;
             if (fl.age >= fl.life) continue;
@@ -2683,9 +2780,9 @@ void Game::render(float dt) {
             renderer_->dynamicLights.push_back({fl.pos, fl.radius * (0.65f + 0.35f * k), fl.color * (k * k), 0.0f});
         }
         std::erase_if(flashLights_, [](const FlashLight& fl) { return fl.age >= fl.life; });
-        for (const Projectile& pr : sim_->projectiles()) {
+        for (const Projectile& pr : shown.projectiles()) {
             if (length(pr.pos - cam) > 65.0f) continue;
-            const Actor* owner = sim_->find(pr.owner);
+            const Actor* owner = shown.find(pr.owner);
             const bool fromAbility = owner && owner->slot >= 0 && pr.skill >= 0 && pr.skill < SKILL_SLOTS;
             const Vec3 col = fromAbility ? AbilityVisualController::palette(abilityDef(pr.ability, pr.build)).ember * 5.0f : Vec3{4.2f, 2.8f, 1.0f};
             const float rad = fromAbility ? 6.0f : 4.2f;
@@ -2712,11 +2809,12 @@ void Game::render(float dt) {
         const float fx = camera_.eye.x + fwd.x * 75.0f, fz = camera_.eye.z + fwd.z * 75.0f;
         renderer_->focus = {fx, sim_->ground().height(fx, fz), fz};
     } else {
-        renderer_->focus = sim_->player().anim.pos;
+        renderer_->focus = shown.player().anim.pos;
     }
     // ---- undercity: below ground nothing of the open-world grass and foliage can be seen, and every
     // instance (characters, chest, fx) is lit like the works: a negative seed tells DYNAMIC_FS "buried"
     const RenderSettings outside = renderer_->settings;
+    if (arena_) renderer_->settings.grass = renderer_->settings.vegetation = renderer_->settings.city = false;
     if (sim_->run().active) {
         renderer_->settings.grass = renderer_->settings.vegetation = renderer_->settings.city = false;  // nothing above shows
         for (DynamicInstance& d : dynamic_) d.seed = d.seed > 0 ? -d.seed : d.seed < 0 ? d.seed : -1e-3f;

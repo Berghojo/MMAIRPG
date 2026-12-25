@@ -21,16 +21,7 @@ Appearance Game::styledBase(int look) const {
     return beardlessWomen(heroBase(classDefault(look), heroStyle_ ? &*heroStyle_ : nullptr, civilCatalog()));
 }
 
-Appearance Game::shownHero(int look) const {
-    Appearance shown = heroLoadouts_.appearance(look);
-    if (lookMenu_.isOpen() && !headwearShown_) {
-        shown.equipment[EQ_HEAD] = ITEM_NONE;
-        shown.pieceColours[EQ_HEAD].fill(0);
-    }
-    return shown;
-}
-
-bool Game::needsOwnModel(int look) const { return !(meshShape(shownHero(look)) == meshShape(classDefault(look))); }
+bool Game::needsOwnModel(int look) const { return !(meshShape(heroLook(look)) == meshShape(classDefault(look))); }
 
 float Game::heightOf(const Actor& a) const { return wearsHeroModel(a) ? heroHeight_ : heights_[size_t(archetypeOf(a))]; }
 

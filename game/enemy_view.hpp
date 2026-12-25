@@ -16,13 +16,13 @@ namespace game {
 class EnemyView {
 public:
     static constexpr int LODS = 3;
-    enum class Prop : uint8_t { JunkPile, SnapTrap, ScrapLump, SignalCrystal, Count };
 
     void load(const EnemyCatalog& catalog, PbrAssetBank& bank, mm::MeshPool& pool);
     bool hasModel(const Actor& a) const;
     int64_t draw(const Actor& a, const EnemyDef& def, const CharacterState& anim, const mm::Pose& pose, const mm::Mat4& root, int lod, mm::Renderer& renderer);
-    void drawCamps(const WorldSim& sim, const std::string& map, const mm::Camera& camera, mm::Renderer& renderer);
+    void drawHideouts(const WorldSim& sim, const mm::Camera& camera, mm::Renderer& renderer) const;
     void drawHazards(const WorldSim& sim, const mm::Camera& camera, mm::Renderer& renderer) const;
+    void drawBarriers(const WorldSim& sim, const mm::Camera& camera, float seconds, mm::Renderer& renderer) const;
     static bool visible(const Actor& a, const mm::Camera& camera);
 
 private:
@@ -32,18 +32,10 @@ private:
         std::array<uint32_t, LODS> material{};
         const UploadedGlb* source = nullptr;
     };
-    struct CampProp {
-        Prop prop = Prop::JunkPile;
-        mm::Mat4 model;
-        mm::Vec3 centre;
-    };
-    void drawProp(Prop prop, const mm::Mat4& model, mm::Vec3 centre, const mm::Camera& camera, mm::Renderer& renderer) const;
-    void placeCampProps(const WorldSim& sim, const std::string& map);
+    void drawProp(int prop, const mm::Mat4& model, mm::Vec3 centre, const mm::Camera& camera, mm::Renderer& renderer) const;
     static Model collect(const UploadedGlb* glb);
     std::vector<Model> models_;
-    std::array<Model, size_t(Prop::Count)> props_{};
-    std::vector<CampProp> campProps_;
-    std::string placedFor_;
+    std::vector<Model> props_;
     std::vector<mm::Mat4> world_;
 };
 

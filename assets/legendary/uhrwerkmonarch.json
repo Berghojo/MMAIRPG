@@ -1,0 +1,161 @@
+{
+  "id": "uhrwerkmonarch",
+  "name": "Chronometer-Kollektion",
+  "boss": "Der Chronophagen-Monarch",
+  "map": "wissenschaftsbezirk",
+  "colour": [0.36, 0.92, 0.95],
+  "metal": [0.86, 0.74, 0.42],
+  "cloth": [0.12, 0.22, 0.3],
+  "focus": ["recovery", "energy"],
+  "lore": "Der Monarch frass Stunden, bis keine mehr uebrig war. Was er nicht verdaute, tickt weiter.",
+  "material": {"id": "stundensplitter", "name": "Stundensplitter", "lore": "Ein Stueck Zeit, das niemand vermisst hat."},
+  "passive": {
+    "name": "Geborgte Sekunde",
+    "text": "Jede vierte Faehigkeit dreht die Uhr zurueck: Alle Abklingzeiten sinken um {trigger.seconds} s.",
+    "gain": [{"on": "cast", "amount": 25}],
+    "release": "pulse",
+    "operations": [{"op": "trigger", "on": "start", "effect": "refund", "seconds": 1.5}]
+  },
+  "sets": [
+    {
+      "class": "schuetze",
+      "id": "chronometric_hunter",
+      "name": "Chronometerjaeger",
+      "lore": "Er schiesst, bevor er zielt. Das Zielen holt er spaeter nach.",
+      "visual": "Ein Zifferblatt aus Licht steht hinter dir, die Zeiger folgen dem Lauf.",
+      "pieces": {
+        "head": {"name": "Zeigerhut"},
+        "shoulders": {"name": "Unruhschultern"},
+        "top": {"name": "Sekundenmantel mit Handschuhen"},
+        "legs": {"name": "Taktbeinlinge"},
+        "feet": {"name": "Vorlaufstiefel"}
+      },
+      "bonus": {
+        "ability": "aether_pulse",
+        "name": "Verspaeteter Schuss",
+        "text": "{trigger.delay} s nach dem Aetherpuls faellt derselbe Schuss noch einmal: {trigger.damage} Schaden.",
+        "operations": [{"op": "trigger", "on": "effect", "effect": "volley", "delay": 0.35, "count": 1, "damage": 11, "radius": 26}],
+        "visual": {"ghosts": 2}
+      },
+      "weapon": {
+        "id": "secondhand_rifle",
+        "name": "Sekundenzeiger",
+        "lore": "Ihr Lauf war der laengste Zeiger im Turm.",
+        "trait": {
+          "name": "Dritter Schlag",
+          "text": "Jede dritte Faehigkeit loest {trigger.delay} s spaeter ein zweites Geschoss aus: {trigger.damage} Schaden.",
+          "gain": [{"on": "cast", "amount": 34}],
+          "release": "cast",
+          "operations": [{"op": "trigger", "on": "effect", "effect": "volley", "delay": 0.45, "count": 1, "damage": 18, "radius": 26}],
+          "visual": {"ghosts": 2}
+        }
+      }
+    },
+    {
+      "class": "bollwerk",
+      "id": "eternal_sentinel",
+      "name": "Ewiger Waechter",
+      "lore": "Er steht am selben Fleck, in jeder Stunde, die es je gab.",
+      "visual": "Ein Pendel aus Licht schwingt vor dem Schild.",
+      "pieces": {
+        "head": {"name": "Zifferblatthelm"},
+        "shoulders": {"name": "Hemmungsschultern"},
+        "top": {"name": "Epochenpanzer mit Handschuhen"},
+        "legs": {"name": "Pendelschienen"},
+        "feet": {"name": "Stundentreter"}
+      },
+      "bonus": {
+        "ability": "seismic_hammer",
+        "name": "Nachbeben",
+        "text": "{ground.life} s nach dem Aufschlag bebt dieselbe Stelle erneut: {ground.damage} Schaden in {ground.radius} m und {ground.stun} s Betaeubung.",
+        "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "echo", "life": 0.9, "radius": 5.5, "damage": 14, "stun": 0.4}}],
+        "visual": {"ghosts": 1, "size": 0.1}
+      },
+      "weapon": {
+        "id": "pendulum_hammer",
+        "name": "Pendelhammer",
+        "offhand": "Epochenschild",
+        "lore": "Er schlaegt nicht zu. Er kommt nur zurueck.",
+        "trait": {
+          "name": "Rueckschwung",
+          "text": "Jede dritte Faehigkeit schwingt nach {trigger.delay} s zurueck: {trigger.damage} Schaden in {trigger.radius} m und {trigger.stun} s Betaeubung.",
+          "gain": [{"on": "cast", "amount": 34}],
+          "release": "cast",
+          "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "delay": 0.5, "damage": 13, "radius": 4.5, "stun": 0.4}],
+          "visual": {"ghosts": 1}
+        }
+      }
+    },
+    {
+      "class": "feldscher",
+      "id": "keeper_of_moments",
+      "name": "Hueter der Augenblicke",
+      "lore": "Er bewahrt die guten auf und gibt sie zurueck, wenn sie fehlen.",
+      "visual": "Sand rinnt aufwaerts um den Stab.",
+      "pieces": {
+        "head": {"name": "Stundenhaube"},
+        "shoulders": {"name": "Sanduhrschultern"},
+        "top": {"name": "Archivargewand mit Handschuhen"},
+        "legs": {"name": "Faltenhosen"},
+        "feet": {"name": "Leisetreter"}
+      },
+      "bonus": {
+        "ability": "lantern_pulse",
+        "name": "Widerhall des Lichts",
+        "text": "{trigger.delay} s nach dem Laternenpuls heilt ein kleinerer Puls Verbuendete in {trigger.radius} m um {trigger.heal}.",
+        "operations": [{"op": "trigger", "on": "effect", "effect": "mend", "delay": 0.6, "heal": 9, "radius": 9}],
+        "visual": {"ghosts": 1}
+      },
+      "weapon": {
+        "id": "staff_of_the_returning_hour",
+        "name": "Stab der wiederkehrenden Stunde",
+        "lore": "Was er heilt, war nie verletzt.",
+        "trait": {
+          "name": "Wiederkehr",
+          "text": "Jede dritte Faehigkeit kehrt nach {trigger.delay} s als Heilung zurueck: {trigger.heal} fuer Verbuendete in {trigger.radius} m.",
+          "gain": [{"on": "cast", "amount": 34}],
+          "release": "cast",
+          "operations": [{"op": "trigger", "on": "effect", "effect": "mend", "delay": 0.5, "heal": 12, "radius": 9}],
+          "visual": {"ghosts": 1}
+        }
+      }
+    },
+    {
+      "class": "klinge",
+      "id": "temporal_phantom",
+      "name": "Zeitphantom",
+      "lore": "Man sieht nur, wo es war.",
+      "visual": "Nachbilder deiner letzten Schritte bleiben kurz stehen.",
+      "pieces": {
+        "head": {"name": "Nullstundenmaske"},
+        "shoulders": {"name": "Zeigerklingenschultern"},
+        "top": {"name": "Phantomwams mit Handschuhen"},
+        "legs": {"name": "Schleierhosen"},
+        "feet": {"name": "Zwischenschritte"}
+      },
+      "bonus": {
+        "ability": "eclipse_dance",
+        "name": "Tanz der Nachbilder",
+        "text": "Jeder Hieb des Tanzes wird nach {ground.life} s von einem Nachbild wiederholt: {ground.damage} Schaden in {ground.radius} m.",
+        "operations": [{"op": "trigger", "on": "strike", "effect": "zone", "limit": 6, "zone": {"kind": "echo", "life": 0.45, "radius": 3.4, "damage": 6, "maxAlive": 6}}],
+        "visual": {"ghosts": 3}
+      },
+      "weapon": {
+        "id": "twin_meridian_blades",
+        "name": "Zwillings-Meridianklingen",
+        "lore": "Zwischen ihren Schneiden liegt genau ein Mittag.",
+        "trait": {
+          "name": "Mittagslinie",
+          "text": "Jede dritte Faehigkeit schneidet {trigger.delay} s spaeter noch einmal: {trigger.damage} Schaden in {trigger.radius} m. Ihre Abklingzeit sinkt um 1 s.",
+          "gain": [{"on": "cast", "amount": 34}],
+          "release": "cast",
+          "operations": [
+            {"op": "trigger", "on": "effect", "effect": "burst", "delay": 0.4, "damage": 14, "radius": 3.4},
+            {"op": "trigger", "on": "effect", "effect": "refund", "seconds": 1}
+          ],
+          "visual": {"ghosts": 2}
+        }
+      }
+    }
+  ]
+}

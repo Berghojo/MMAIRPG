@@ -88,10 +88,10 @@ README.md (German) describes features and architecture; this file covers how to 
   `assets/models/bodies/{ratfolk,automaton}_{m,f}.mmh` from `tools/blender/bodies/races.py` (panels in `plates.py`), placed by `game/content/carved_body.*`, which
   moves every vertex with the nearest skin of its bone. Rebuild them after reshaping the body (steps in races.py). Any race in any class outfit:
   `--volk ratte|automat-w|zwerg-m|... --showcase <0..7> [--set ...]`. The women's base underwear is a sports top and shorts (`tools/bake_underwear.py`).
-- Default look is art style H "Handgemalt" (`handPaintedStyle`, art_style.cpp): bodies, armour, clothes, weapons and world are painted alike: smooth
+- Default look is art style H "Handgemalt" (`handPaintedStyle`, art_style.cpp): bodies, armour, clothes, weapons and plants are painted alike: smooth
   rounded forms, soft light steps, painted metal, light edges and dark creases instead of photo detail. `handPainted()`, `shadePainted`, `brushTone`
-  and `paintedSky` live in glsl.hpp, `paintMaterial` (materials 0 to 3) in shaders_mesh.hpp; `shade()` switches on its own, so vegetation, city and PBR
-  props follow. Do not lower the triangle budgets of the outfits, automatic reduction tears them. Class hair is `hair_lowpoly.py`
+  and `paintedSky` live in glsl.hpp, `paintMaterial` (materials 0 to 3) in shaders_mesh.hpp; `shade()` switches on its own, so vegetation
+  follows. Buildings and PBR props are the exception: they keep full textures, normal maps and PBR light (`shadeDetailed`) in every style. Do not lower the triangle budgets of the outfits, automatic reduction tears them. Class hair is `hair_lowpoly.py`
   (`hair_choppy`, `hair_bob`, `hair_tied`: solid faceted locks without strips; `hair_bob` is the layered cut of the body reference
   `docs/concept/koerper_gesicht_referenz.png`, which is the target for the female base body, face and hair; brows are solid shapes, `paintedBrow`); under hats the strip hair stays, drawn as solid locks (`chunkyLock`).
 - Class sets: the target for races and classes is `docs/concept/rassen_klassen_uebersicht.png`. The eight class figures wear the hand-modelled sets
@@ -271,22 +271,55 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   (`WorldSim::requestEvolution`, `CombatClient::request`). `TrainingArena` runs an ability on its own `WorldSim` for tests, `mm_abilities` and the
   evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
   After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung` (all 1280 builds).
+- Legendary equipment (docs/LEGENDAERE_AUSRUESTUNG.md): `assets/legendary/<boss>.json` + `balance.json` -> `game/sim/legendary_defs.*` (strict loader) ->
+  `equipment.*` (`EquipmentManager` answers every `EquipmentRequest`, stats, set bonuses, upgrades, looks), `legendary_effects.cpp` (meters and releases in
+  combat), `legendary_rewards.*` (loot). Weapon and set modifiers ride on `AbilityBuild` as `GearMark`s and are composed after the ranks: add operations
+  in JSON, never branch on a set in code. What gear deals itself must not charge gear. Set = 5 of the 6 armour slots (head, shoulders, top with gloves, legs, boots);
+  item index = (collection * 4 + class) * 6 + slot, so only append collections. Window: `ui/legendary_menu.*` (state), `legendary_view.cpp`; `--beute <boss>[,0..5]`.
+- Relic looks (`game/content/relic_looks.*`) are one byte per slot on top of an ordinary class piece (`Appearance::relics`) and never touch stats. Models come from
+  `outfits/relic_sets.py`, `armour/relic_heads.py`, `weapons/relic_weapons.py`, `relics/ornaments.py` (no `.blend` committed, the scripts are the source); parts of hand 3 and 4
+  are the moving ornaments. After changing models or `COLOURS` rerun `tools/bake_legendary_icons.py`. Look at them with `--showcase klassen --legendaer <boss>[,0..2]`.
 - Enemy factions (docs/GEGNER.md): `assets/enemies/<faction>.json` -> `game/content/enemy_defs.*` (`EnemyCatalog`, strict loader: a
-  file with any problem is rejected with its path). `WorldSim::setEnemies` switches the camp enemies on (tests without it
-  are unaffected); `Actor::enemy.def >= 0` marks them. Sim: `enemy_sim.cpp` (camps, AI modes, phases), `enemy_abilities.cpp`
-  (kinds, telegraphs, traps, `afflict` for slows and knockback on players), `enemy_rewards.cpp` (XP, loot, quests). Abilities run as
+  file with any problem is rejected with its path). Enemies have **no level**: factions are equally strong per rank (test), and health follows the
+  square root of the hero's power (`HERO_MIGHT_SHARE`). `WorldSim::setEnemies` switches the roaming enemies on (tests without it
+  are unaffected); `Actor::enemy.def >= 0` marks them. Sim: `enemy_groups.cpp` (roaming groups: scouts
+  probe clear corridors out from the hero, groups settle out of sight, march in file, dissolve when far; no fixed camps), `enemy_sim.cpp` (AI modes, phases, heat and frontal armour), `enemy_abilities.cpp`
+  (kinds, telegraphs, traps, lingering pools, mending, `afflict` for slows and knockback on players), `enemy_wards.cpp` (curse marks on players in `fx.curse`, barriers that
+  absorb before health, break into a stagger and recharge), `enemy_flight.cpp` (hover, crash landings, vaults; `EnemyState::lift` is the height above
+  `footing`), `enemy_time.cpp` (blink, echoes, rewind through
+  `EnemyState::past`, stalled hero cooldowns in `fx.stall`), `enemy_rewards.cpp` (XP, loot, quests). Abilities run as
   `Action::Skill` with a `SkillAnim` (`enemy_anim.*`; class abilities use `AbilityId` instead); `EnemyState::rate` stretches the wind-up so the
   pose's release falls on the end of `windup`. Client: `enemy_view.*` (GLB models with their own joints, `enemy_rig.*` retargets the
-  humanoid pose and grounds the feet), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in
+  humanoid pose and grounds the feet; `leg_*` joints switch to `poseWalker`, four legs with IK, a `core` joint to `poseFloater`; `orbit_*` joints spin, `float_*` bob), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in
   `tools/blender/enemies/<faction>/`; one shared atlas per faction, its tiles are baked in place, so bake sequentially.
+  Water that groups must avoid is `assets/maps/<map>/water.json` (`tools/extract_map_water.py`; rerun after map changes).
 - Open world events: `assets/events/<map>.json` -> `game/content/event_defs.*` (strict loader, shares `json_reader.hpp` with the
   enemy files) -> `game/sim/event_sim.cpp` (director, stages, waves; raiders walk to their objective via `raidObjective`,
   enemy_sim.cpp). Cities have no calm zones and events have no cap. Sites must be free ground at or below the map's spawn
-  height (`findSpawn` / `floorAt` measure from it); test 'Angreifer erreichen an jedem Ort der Karte ihre Ziele' checks every site.
+  height (`findSpawn` / `floorAt` measure from it); tests 'Angreifer erreichen ihre Ziele an jedem Ort' and 'jedes laesst sich gewinnen' check
+  every site and play every event. Each map has its own themed set around its home faction, tied to district phases (`phases`, `needs`, `success`/`failure`); the finale is the titan of `assets/districts/<map>.json`. `prop` is a kit prop or, with a
+  slash, a path under `assets/models/`; `marker`, `action`, `counter` are the on-screen words of a stage.
+- Districts and titans (docs/WELTEREIGNISSE.md): `assets/districts/<map>.json` -> `game/content/district_defs.*` (strict loader) -> `game/sim/district_world.*`
+  (`DistrictWorld`: phases, structures, flags, contributions, runs for all maps, saved) and `game/sim/colossal_sim.cpp` (the boss: parts, telegraphs, stages, `raze`). A `structures` entry has either `model` (placed set piece with one model per state, `tools/blender/structures/<map>.py`) or
+  `building` (a real house by its `scene.json` name, or a landmark prop `prop_<name>`; `buildingIndex`). `SectorCollision` swaps set pieces and razes houses in
+  `MeshCollision::setRazed`; `game/district_view.cpp` draws them: houses are cut by `RuinCut` (`RUINS`, shaders_pbr.hpp, at most `MAX_RUINS` at once, instance meta.z
+  bits 8 to 15), rubble and scaffolds are pieces from `titan_parts.py`. After a map rebuild check that the building names still exist (test 'Stadthaeuser
+  stuerzen wirklich ein'). Look at it with `--bezirksphase <phase> --zerstoerung <0..1> --vorlauf <s> --weltzeit <x> --ui welt`; in the running game Ctrl+B
+  wakes the titan, Ctrl+Shift+B skips to the next phase (`steerDistrictByHand`, district_view.cpp).
+- A titan travels: `colossus.route` (`game/content/boss_route.*`) is a graph of nodes and one-way edges, `game/sim/boss_navigation.*` weighs and chooses edges from the
+  district's flags, `game/sim/colossal_walk.cpp` moves it, sets feet and crushes houses within `girth` of its line. `way` is the titan's line, `trail` the heroes'
+  path beside it; both are needed. Test 'jedes Bauteil ist vom Kampfplatz aus zu Fuss erreichbar' guards the arenas (`field`, `parts`), rerun it after map rebuilds.
+  Event selection in three zones (`zone`: front, active, rear), chains, scaling and shares live in `event_orchestration.*`, running events are saved by `event_store.cpp`.
+- Titan figures: one script per boss in `tools/blender/titans/` (`titan_kit.py`; Z up, front -Y, each rigid piece modelled around its joint) written to `assets/models/titans/`,
+  assembled by `figure` and `legs` in the district JSON, posed by `titan_figure.*` / `titan_legs.*`. Targets: `docs/concept/titan_*.png`.
+- Bots find their way with `open_way.*` (A* on the collision mesh, only when a hero stalls or its target is on another level) and leap ledges with the steam jump (`leapLedge`, bots.cpp).
+  Floors of razed houses stay walkable (`MeshCollisionBvh::floorLimit`).
 - Saved progress: `game/sim/save_game.*` (JSON, ids not indices; ids the game no longer knows are kept). Anything a hero earns
   goes into `SaveGame`, `writeSave`, `readSave` and `WorldSim::saveProgress` / `restoreProgress`. A file that cannot be read is
   never overwritten. Headless, studio and simulation runs do not save unless `--spielstand` is given.
-- `mm_tests [filter] --shard i/n` runs every n-th test; run the shards in parallel for a quick full suite.
+- `mm_tests [filter] --jobs 0` runs the suite on all cores (one queue, slowest tests first, times kept in `mm_tests.zeiten` next to the binary, a crash
+  names its test); this is what `tools/check.sh` uses. `--shard i/n` still runs every n-th test. Tests that need a real map take it from
+  `tests/shared_map.hpp` (`copyMap`, `loadedMap`: each worker keeps the last map), never from `loadAuthoredMap` directly.
 - `--simulate dungeon|boss` starts a run headless; `tools/screenshots.sh` has `dungeon` and `boss` scenes.
 - Characters: `game/content/appearance.*` is the compact look record (sliders 0..255, 128 = average;
   style slots; palettes; prosthetics + `augmentStats`). `sculpt_body.cpp` (anatomy per species, heads,

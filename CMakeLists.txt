@@ -86,6 +86,7 @@ add_library(mm_game_logic STATIC
   game/content/appearance.cpp
   game/content/items.cpp
   game/content/class_sets.cpp
+  game/content/relic_looks.cpp
   game/content/custom_character.cpp
   game/content/npc_wardrobe.cpp
   game/content/civil_defs.cpp
@@ -118,6 +119,7 @@ add_library(mm_game_logic STATIC
   game/content/city.cpp
   game/content/city_layouts.cpp
   game/content/maps.cpp
+  game/content/water_map.cpp
   game/content/authored_map.cpp
   game/content/buildings.cpp
   game/content/buildings_modelled.cpp
@@ -139,29 +141,39 @@ add_library(mm_game_logic STATIC
   game/sim/walker.cpp
   game/content/walker_model.cpp
   game/content/raid_boss_models.cpp
-  game/sim/npc.cpp
+  game/sim/npc.cpp game/sim/npc_battle.cpp
   game/sim/stuck_probe.cpp
   game/sim/npc_anim.cpp
   game/sim/clip_anim.cpp
   game/sim/ability.cpp game/sim/classes.cpp
-  game/sim/ability_run.cpp game/sim/ability_movement.cpp game/sim/ability_triggers.cpp game/sim/ability_library.cpp game/sim/ability_composer.cpp game/sim/skill_points.cpp game/sim/training_arena.cpp game/sim/combat_net.cpp game/sim/skill_anim.cpp
+  game/sim/ability_run.cpp game/sim/ability_movement.cpp game/sim/ability_triggers.cpp game/sim/legendary_defs.cpp game/sim/equipment.cpp game/sim/legendary_effects.cpp game/sim/legendary_rewards.cpp game/sim/ability_library.cpp game/sim/ability_composer.cpp game/sim/skill_points.cpp game/sim/training_arena.cpp game/sim/combat_net.cpp game/sim/skill_anim.cpp
   game/sim/party.cpp
   game/sim/skills.cpp
   game/sim/enemy_anim.cpp
   game/sim/enemy_sim.cpp
+  game/sim/enemy_groups.cpp
   game/sim/enemy_abilities.cpp
   game/sim/enemy_rewards.cpp
+  game/sim/enemy_wards.cpp
+  game/sim/enemy_flight.cpp
+  game/sim/enemy_time.cpp
   game/sim/event_sim.cpp
   game/sim/save_game.cpp
   game/content/enemy_defs.cpp
   game/content/event_defs.cpp
+  game/content/district_defs.cpp
+  game/sim/district_world.cpp
+  game/sim/colossal_sim.cpp game/sim/colossal_walk.cpp game/sim/boss_navigation.cpp game/sim/open_way.cpp game/sim/reconstruction.cpp game/sim/event_store.cpp game/sim/event_orchestration.cpp game/content/boss_route.cpp
+  game/sim/sector_collision.cpp
   game/content/enemy_rig.cpp
-  game/sim/bots.cpp
+  game/content/titan_legs.cpp game/content/titan_figure.cpp
+  game/sim/bots.cpp game/sim/footing.cpp
   game/ui/controls.cpp
   game/ui/pause_menu.cpp
   game/ui/hero_menu.cpp
   game/ui/appearance_menu.cpp
   game/ui/evolution_menu.cpp
+  game/ui/legendary_menu.cpp
   game/ui/hud_icons.cpp
 )
 set(MM_CHARACTER_STAMP_HEADER "${CMAKE_BINARY_DIR}/generated/character_code_stamp.hpp")
@@ -247,7 +259,7 @@ if(MM_BUILD_CLIENT)
     target_link_libraries(mm_miniaudio PUBLIC Threads::Threads)
   endif()
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/walker_view.cpp game/enemy_view.cpp game/enemy_hud.cpp game/enemy_scene.cpp game/event_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/appearance_view.cpp game/evolution_view.cpp game/crowd.cpp game/civilian_view.cpp game/civilian_showcase.cpp game/minimap.cpp
+  add_executable(mmairpg game/main.cpp game/game.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/dungeon_view.cpp game/walker_view.cpp game/enemy_view.cpp game/enemy_hud.cpp game/enemy_scene.cpp game/event_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/appearance_view.cpp game/evolution_view.cpp game/crowd.cpp game/civilian_view.cpp game/civilian_showcase.cpp game/minimap.cpp game/ui/brass_kit.cpp game/district_view.cpp game/district_hud.cpp game/legendary_view.cpp
                engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
   target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"
@@ -281,7 +293,7 @@ endif()
 
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_evolution.cpp tests/test_enemies.cpp tests/test_events.cpp tests/test_save.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp tests/test_appearance.cpp tests/test_civil.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_evolution.cpp tests/test_enemies.cpp tests/test_events.cpp tests/test_save.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp tests/test_appearance.cpp tests/test_civil.cpp tests/test_districts.cpp tests/test_legendary.cpp tests/test_relics.cpp tests/test_legendary_menu.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_definitions(mm_tests PRIVATE MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts"
                                               MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"

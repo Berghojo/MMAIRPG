@@ -10,6 +10,7 @@
 #include "engine/render/art_style.hpp"
 #include "engine/gfx/image.hpp"
 #include "engine/platform/window.hpp"
+#include "game/content/relic_looks.hpp"
 #include "game/game.hpp"
 
 namespace {
@@ -35,6 +36,7 @@ struct Args {
     std::string event;
     float enemySeconds = -1;
     float warmUpSeconds = 0;
+    bool visitPatrol = false;
     int raidBoss = -1;
     std::string ui;
     std::vector<game::ArmourChoice> armour;
@@ -45,6 +47,9 @@ struct Args {
     int insideBuilding = -1;
     int upstairsBuilding = -1;
     std::string savePath;
+    std::string districtPhase;
+    float worldTempo = 1;
+    float ruin = -1;
     bool noSave = false;
 };
 
@@ -72,8 +77,9 @@ void usage() {
         "  --geschlecht <m|w>        Geschlecht der Klassenfigur (Standard: Schuetze, Bollwerk m; Feldscher, Klinge w)\n"
         "  --figuren-lod <a,b>       Figuren-LOD nach Bildhoehe: LOD0 ab a px, LOD1 ab b px, darunter Proxy (Standard 180,55)\n"
         "  --figuren-budget <a,b,c>  Dreiecke je Figur in LOD0, LOD1, Proxy inkl. Waffen (Standard 56000,24000,2700)\n"
-        "  --bots <0..4>             Bots in der Gruppe (Standard: auf 5 auffuellen)\n"
-        "  --party-size <1..5>       Gruppengroesse inklusive Spieler, Rest Bots (Standard 5)\n"
+        "  --bots <0..9>             Bots in der Gruppe (Standard 0; --simulate: volle Gruppe)\n"
+        "  --party-size <1..10>      Gruppengroesse inklusive Spieler, Rest Bots (Standard 1)\n"
+        "  --stufe <1..60>           Mindeststufe beim Start (Standard 60, --simulate: 1); hebt auch den Spielstand an\n"
         "  --size <B>x<H>            Fenstergroesse (Standard 1600x900)\n"
         "  --fullscreen              Vollbild auf dem Hauptmonitor (im Spiel: F11)\n"
         "  --no-vsync                VSync aus (Benchmark)\n"
@@ -83,7 +89,7 @@ void usage() {
         "  --tex-budget <MB>         VRAM fuer Materialtexturen (Standard je Stufe; zu wenig -> kleinere Mips)\n"
         "  --lights-demo [anzahl]    Gaslaternen (Standard 48) und Dampfschlote um den Startpunkt (Test)\n"
         "  --no-audio                ohne Ton starten\n"
-        "  --volume <0..1>           Lautstaerke (Standard 0.8; M stumm, +/- im Spiel)\n"
+        "  --volume <0..1>           Lautstaerke (Standard 0.8; L stumm, +/- im Spiel)\n"
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
         "  --frames <n>              Frames vor dem Screenshot\n"
@@ -105,9 +111,13 @@ void usage() {
         "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, alert, spawn oder eine Faehigkeit des Gegners;\n"
         "                            alle = jede Bewegung nebeneinander, ohne Sekunde laeuft sie ab\n"
         "  --ereignis <id>           Ereignis (assets/events/*.json) am naechsten Ort starten und dorthin gehen\n"
+        "  --bezirksphase <phase>    Bezirk in diese Phase setzen: normal|escalation|encounter|aftermath|reconstruction|restored\n"
+        "  --weltzeit <x>            Zeitraffer fuer den Lauf der Bezirke (1 = Echtzeit)\n"
+        "  --zerstoerung <0..1>      Bauwerke des Bezirks so weit beschaedigen (Vorschau)\n"
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
+        "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
-        "  --ui <menu|steuerung|klassen|gruppe|held|farben|aussehen[,...]|entwicklung[,<1-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|aussehen[,...]|entwicklung[,<1-5>]|legenden[,<0-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "                            aussehen: dahinter Rasse (human|elf|dwarf|ratfolk|automaton), Ids aus assets/appearance,\n"
         "                            kopf (Nahansicht), hut (Kopfbedeckung zeigen), feld<n> (Zeile n oeffnen), wahl<n> (Wert n waehlen), z. B. aussehen,ratfolk,kopf\n"
         "  --entwicklung <a>/<b>/<c>  Raenge je Richtung (0-3) fuer --faehigkeit, --bildfolge und --ui entwicklung\n"
@@ -142,6 +152,8 @@ void usage() {
         "  --neigung <grad>          Turnaround-Pose: ganze Figur um die Huefte nach vorn geneigt (Standard 0)\n"
         "  --schulter <grad>         Turnaround-Pose: Schultern so weit hochgezogen, Armwinkel bleibt (Standard 0)\n"
         "  --set <name>              Klassenruestung: messing|kupfer|koenigsgold|nachtstahl\n"
+        "  --beute <name>[,0..5]     Zum Ausprobieren: Start mit dem ganzen legendaeren Set einer Boss-Sammlung auf dieser Stufe\n"
+        "  --legendaer <name>[,0..2] Boss-Sammlung: erzbischof|schmiedefuerst|admiral|schrottbaron|uhrwerkmonarch|hueter|reaktorkoloss, mit Zier\n"
         "  --nackt                   Showcase-Figuren ohne Ausruestung (Koerpervergleich mit den Konzeptblaettern)\n"
         "  --faehigkeit <1..5>[,<s>] Showcase-Klassenfiguren mitten in ihrer Faehigkeit (Taste 1..5), <s> Sekunden nach dem\n"
         "                            Tastendruck (Standard: der Ausloesemoment)\n"
@@ -172,6 +184,7 @@ Args parse(int argc, char** argv) {
     Args a;
     bool sexGiven = false;
     bool mapGiven = false;
+    bool partyGiven = false, levelGiven = false;
     for (int i = 1; i < argc; ++i) {
         const std::string k = argv[i];
         auto val = [&]() -> std::string {
@@ -216,8 +229,16 @@ Args parse(int argc, char** argv) {
             }
             sexGiven = true;
             a.game.playerChosen = true;
-        } else if (k == "--bots") a.game.partySize = 1 + std::clamp(std::atoi(val().c_str()), 0, game::PARTY_SIZE - 1);
-        else if (k == "--party-size") a.game.partySize = std::clamp(std::atoi(val().c_str()), 1, game::PARTY_SIZE);
+        } else if (k == "--bots") {
+            a.game.partySize = 1 + std::clamp(std::atoi(val().c_str()), 0, game::PARTY_SIZE - 1);
+            partyGiven = true;
+        } else if (k == "--party-size") {
+            a.game.partySize = std::clamp(std::atoi(val().c_str()), 1, game::PARTY_SIZE);
+            partyGiven = true;
+        } else if (k == "--stufe") {
+            a.game.startLevel = std::clamp(std::atoi(val().c_str()), 1, game::MAX_HERO_LEVEL);
+            levelGiven = true;
+        }
         else if (k == "--size") std::sscanf(val().c_str(), "%dx%d", &a.width, &a.height);
         else if (k == "--screenshot") a.screenshot = val();
         else if (k == "--frames") a.frames = std::atoi(val().c_str());
@@ -251,7 +272,11 @@ Args parse(int argc, char** argv) {
         }
         else if (k == "--npcs") a.game.npcs = std::max(0, std::atoi(val().c_str()));
         else if (k == "--gegner") a.enemy = val();
+        else if (k == "--streife") a.visitPatrol = true;
         else if (k == "--ereignis") a.event = val();
+        else if (k == "--bezirksphase") a.districtPhase = val();
+        else if (k == "--weltzeit") a.worldTempo = float(std::atof(val().c_str()));
+        else if (k == "--zerstoerung") a.ruin = float(std::atof(val().c_str()));
         else if (k == "--vorlauf") a.warmUpSeconds = float(std::atof(val().c_str()));
         else if (k == "--gegner-animation") {
             const std::string v = val();
@@ -296,6 +321,17 @@ Args parse(int argc, char** argv) {
         else if (k == "--set") {
             const std::string name = val();
             if (!game::parseClassSet(name, a.game.classSet)) std::fprintf(stderr, "Unbekanntes Set: %s\n", name.c_str());
+        }
+        else if (k == "--legendaer") {
+            const std::string name = val();
+            if (!game::parseRelicSet(name, a.game.relicCollection, a.game.relicOrnaments)) std::fprintf(stderr, "Unbekannte Sammlung: %s\n", name.c_str());
+        }
+        else if (k == "--beute") {
+            const std::string text = val();
+            const size_t comma = text.find(',');
+            int unused = 0;
+            if (!game::parseRelicSet(text.substr(0, comma), a.game.lootCollection, unused)) std::fprintf(stderr, "Unbekannte Sammlung: %s\n", text.c_str());
+            if (comma != std::string::npos) a.game.lootLevel = std::clamp(std::atoi(text.c_str() + comma + 1), 0, game::LEGENDARY_LEVELS - 1);
         }
         else if (k == "--ruestung") {
             const std::string v = val();
@@ -373,6 +409,10 @@ Args parse(int argc, char** argv) {
         }
     }
     if ((a.simulate == "dungeon" || a.simulate == "boss") && !mapGiven) a.game.startMap = game::MapId::Industriebezirk;
+    if (!a.simulate.empty()) {  // demo fights stay what they were: a full group of beginners
+        if (!partyGiven) a.game.partySize = game::PARTY_SIZE;
+        if (!levelGiven) a.game.startLevel = 1;
+    }
     if (!sexGiven) a.game.playerSex = game::lookSex(game::classLook(a.game.playerClass));
     return a;
 }
@@ -383,7 +423,7 @@ int main(int argc, char** argv) {
     Args args = parse(argc, argv);
     args.game.assetDir = findAssets(args.assets, argv[0]);
     const bool headless = !args.screenshot.empty() || !args.dumpShaders.empty();
-    args.game.savePath = savePathFor(args, headless);
+    if (args.game.lootCollection < 0) args.game.savePath = savePathFor(args, headless);
     if (!args.dumpShaders.empty()) {  // read by every Shader constructor (engine/gfx/shader.cpp)
         std::filesystem::create_directories(args.dumpShaders);
 #ifdef _WIN32
@@ -426,6 +466,12 @@ int main(int argc, char** argv) {
             return 2;
         }
         if (enemyFight) game.autoplay(true);
+        game.setWorldTempo(args.worldTempo);
+        if (args.ruin >= 0) game.setStructureDamage(args.ruin);
+        if (!args.districtPhase.empty() && !game.showDistrictPhase(args.districtPhase)) {
+            std::fprintf(stderr, "Unbekannte Bezirksphase '%s' (normal|escalation|encounter|aftermath|reconstruction|restored)\n", args.districtPhase.c_str());
+            return 2;
+        }
         if (!args.event.empty() && !game.startEventNearby(args.event)) {
             std::fprintf(stderr, "Unbekanntes Ereignis '%s' auf dieser Karte\n", args.event.c_str());
             return 2;
@@ -441,6 +487,7 @@ int main(int argc, char** argv) {
 
         constexpr float STEP = 1.0f / 60.0f;
         game.simulateAhead(args.warmUpSeconds, STEP);
+        if (args.visitPatrol && !game.visitPatrol()) std::fprintf(stderr, "Keine ziehende Streife in der Naehe; laengeren --vorlauf versuchen\n");
         if (headless) {
             double cpuMs = 0;
             const std::string stem = args.screenshot.size() > 4 ? args.screenshot.substr(0, args.screenshot.size() - 4) : args.screenshot;

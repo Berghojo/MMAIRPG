@@ -27,8 +27,7 @@ const GlbAsset* cachedEnvGlb(const std::string& relPath) {
     const std::string full = resolveAssetPath(relPath);
     if (full.empty()) return nullptr;
     GlbAsset asset;
-    if (!loadGlbAsset(full, asset)) return nullptr;
-    asset.images.clear();
+    if (!loadGlbAsset(full, asset, nullptr, GlbContent::ShapeOnly)) return nullptr;
     auto [ins, ok] = cache.emplace(relPath, std::move(asset));
     return &ins->second;
 }
@@ -40,7 +39,7 @@ std::shared_ptr<const MeshCollisionBvh> collisionShape(const std::string& relPat
     const std::string full = resolveAssetPath(relPath);
     if (full.empty()) return nullptr;
     GlbAsset asset;
-    if (!loadGlbAsset(full, asset)) return nullptr;
+    if (!loadGlbAsset(full, asset, nullptr, GlbContent::ShapeOnly)) return nullptr;
     auto shape = std::make_shared<MeshCollisionBvh>();
     for (const GlbPrimitive& gp : asset.primitives) shape->addMesh(gp.mesh, Mat4{}, COL_WALKABLE | COL_SOLID);
     shape->build();
@@ -51,19 +50,69 @@ std::shared_ptr<const MeshCollisionBvh> collisionShape(const std::string& relPat
 
 CityNav::PoiKind parsePoiKind(const std::string& k);
 
+constexpr const char* WATER_FILE = "water.json";
+constexpr const char* LANDMARK_PREFIX = "/kit/any/prop_";
 constexpr float NAV_LEVEL_WEIGHT = 4.0f;
 constexpr float INTERIOR_SHELL = 0.4f;
 
-int nearestNavNode(const AuthoredScene& sc, Vec3 p) {
-    int best = -1;
-    float bestCost = 1e30f;
-    for (size_t i = 0; i < sc.navNodes.size(); ++i) {
-        const Vec3 d = sc.navNodes[i].pos - p;
-        const float cost = d.x * d.x + d.z * d.z + d.y * d.y * NAV_LEVEL_WEIGHT;
-        if (cost < bestCost) bestCost = cost, best = int(i);
+class NavNodeGrid {
+public:
+    explicit NavNodeGrid(const std::vector<AuthoredNavNode>& nodes) : nodes_(nodes) {
+        if (nodes.empty()) return;
+        Vec2 low{nodes[0].pos.x, nodes[0].pos.z}, high = low;
+        for (const AuthoredNavNode& n : nodes) {
+            low = {std::min(low.x, n.pos.x), std::min(low.y, n.pos.z)};
+            high = {std::max(high.x, n.pos.x), std::max(high.y, n.pos.z)};
+        }
+        origin_ = low;
+        columns_ = cellOf(high.x - low.x) + 1;
+        rows_ = cellOf(high.y - low.y) + 1;
+        cells_.resize(size_t(columns_) * size_t(rows_));
+        for (size_t i = 0; i < nodes.size(); ++i)
+            cells_[index(cellOf(nodes[i].pos.x - low.x), cellOf(nodes[i].pos.z - low.y))].push_back(int(i));
     }
-    return best;
-}
+
+    int nearest(Vec3 p) const {
+        Best best;
+        const int column = cellOf(p.x - origin_.x), row = cellOf(p.z - origin_.y);
+        const int farthest = std::max({column, row, columns_ - 1 - column, rows_ - 1 - row});
+        for (int ring = 0; ring <= farthest; ++ring) {
+            const float reached = float(ring - 1) * CELL;
+            if (best.node >= 0 && ring > 0 && best.cost < reached * reached) break;
+            searchRing(p, column, row, ring, best);
+        }
+        return best.node;
+    }
+
+private:
+    struct Best {
+        int node = -1;
+        float cost = 1e30f;
+    };
+    static constexpr float CELL = 6.0f;
+    static int cellOf(float offset) { return int(std::floor(offset / CELL)); }
+    size_t index(int column, int row) const { return size_t(row) * size_t(columns_) + size_t(column); }
+
+    void searchRing(Vec3 p, int column, int row, int ring, Best& best) const {
+        for (int r = std::max(row - ring, 0); r <= std::min(row + ring, rows_ - 1); ++r) {
+            const bool wholeRow = std::abs(r - row) == ring;
+            for (int c = column - ring; c <= column + ring; c += wholeRow || ring == 0 ? 1 : 2 * ring)
+                if (c >= 0 && c < columns_) searchCell(p, cells_[index(c, r)], best);
+        }
+    }
+    void searchCell(Vec3 p, const std::vector<int>& cell, Best& best) const {
+        for (const int i : cell) {
+            const Vec3 d = nodes_[size_t(i)].pos - p;
+            const float cost = d.x * d.x + d.z * d.z + d.y * d.y * NAV_LEVEL_WEIGHT;
+            if (cost < best.cost || (cost == best.cost && i < best.node)) best = {i, cost};
+        }
+    }
+
+    const std::vector<AuthoredNavNode>& nodes_;
+    Vec2 origin_{};
+    int columns_ = 0, rows_ = 0;
+    std::vector<std::vector<int>> cells_;
+};
 
 SpotKind parseSpotKind(const std::string& k) {
     if (k == "Seat") return SpotKind::Seat;
@@ -119,8 +168,9 @@ CityNav authoredCityNav(const AuthoredScene& sc) {
         cn.nodes.push_back({{n.pos.x, n.pos.z}, CityNav::NodeKind(std::clamp(n.kind, 0, int(CityNav::NodeKind::Indoor)))});
     for (const AuthoredNavEdge& e : sc.navEdges)
         cn.edges.push_back({e.a, e.b, std::max(1.2f, e.width), CityNav::EdgeKind(std::clamp(e.kind, 0, int(CityNav::EdgeKind::Stairs)))});
+    const NavNodeGrid grid(sc.navNodes);
     for (const AuthoredPoi& ap : sc.pois) {
-        const int node = nearestNavNode(sc, ap.pos);
+        const int node = grid.nearest(ap.pos);
         if (node < 0) continue;
         cn.pois.push_back({{ap.pos.x, ap.pos.z}, ap.yaw, parsePoiKind(ap.kind), ap.building, node});
     }
@@ -178,6 +228,20 @@ CityNav navMeshToCityNav(const NavMesh& nav, const AuthoredScene& scene) {
     return cn;
 }
 
+void numberLandmarks(AuthoredScene& scene) {
+    int next = int(scene.buildings.size());
+    for (AuthoredProp& prop : scene.props)
+        if (prop.building < 0 && prop.lod == LOD_ALWAYS && prop.glb.find(LANDMARK_PREFIX) != std::string::npos) prop.building = next++;
+}
+
+int buildingIndex(const AuthoredScene& scene, const std::string& name) {
+    for (size_t i = 0; i < scene.buildings.size(); ++i)
+        if (scene.buildings[i].name == name) return int(i);
+    for (const AuthoredProp& prop : scene.props)
+        if (prop.building >= int(scene.buildings.size()) && prop.glb.ends_with("/" + name + ".glb")) return prop.building;
+    return -1;
+}
+
 bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMapData& outData) {
     outData = AuthoredMapData{};
     const std::string key = authoredMapKey(id);
@@ -186,6 +250,7 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
     if (sceneFull.empty()) return false;
     if (!loadAuthoredScene(sceneFull, outData.scene)) return false;
 
+    numberLandmarks(outData.scene);
     const AuthoredScene& sc = outData.scene;
     if (!sc.terrain.layers.empty()) {
         auto grid = std::make_shared<TerrainGrid>();
@@ -208,7 +273,7 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
         auto it = used.find(prop.glb);
         if (it == used.end()) it = used.emplace(prop.glb, collisionShape(prop.glb)).first;
         if (!it->second) continue;
-        if (!outData.collision.addInstance(it->second.get(), xf, flags)) {
+        if (!outData.collision.addInstance(it->second.get(), xf, flags, prop.building)) {
             const GlbAsset* asset = cachedEnvGlb(prop.glb);
             if (!asset) continue;
             for (const GlbPrimitive& gp : asset->primitives) outData.collision.addMesh(gp.mesh, xf, flags);
@@ -234,6 +299,7 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
 
     outPlan = MapPlan{};
     outPlan.id = id;
+    outPlan.water.load((std::filesystem::path(sceneFull).parent_path() / WATER_FILE).string());
     outPlan.seed = worldSeed;
     outPlan.bounds = {sc.bounds[0], sc.bounds[1], sc.bounds[2], sc.bounds[3]};
     outPlan.spawn = {sc.playerSpawn.x, sc.playerSpawn.z};

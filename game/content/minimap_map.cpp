@@ -299,6 +299,14 @@ MapView makeMapView(Vec2 centre, float cameraYaw, bool northUp, float radiusMetr
     return v;
 }
 
+MapView fitMapView(const Rect& bounds, float w, float h) {
+    MapView v;
+    v.centre = bounds.center();
+    v.pxPerMetre = std::min(w / std::max(bounds.width(), 1.0f), h / std::max(bounds.depth(), 1.0f));
+    v.radiusPx = length(Vec2{bounds.width(), bounds.depth()}) * 0.5f * v.pxPerMetre;
+    return v;
+}
+
 Vec2 worldToMap(const MapView& v, Vec2 world) {
     const Vec2 d = world - v.centre;
     return {dot(d, v.right) * v.pxPerMetre, -dot(d, v.fwd) * v.pxPerMetre};
@@ -348,6 +356,33 @@ bool arenaPanelRect(const ArenaView& v, const Rect& clip, const Rect& r, float& 
     return true;
 }
 
+// ------------------------------------------------------------------ the player's own pins
+
+int MapPins::nearest(Vec2 at, float reach) const {
+    int best = -1;
+    for (size_t i = 0; i < pins_.size(); ++i)
+        if (const float d = length(pins_[i].at - at); d <= reach) best = int(i), reach = d;
+    return best;
+}
+
+void MapPins::click(Vec2 at, float reach) {
+    if (const int i = nearest(at, reach); i >= 0) {
+        uint8_t& colour = pins_[size_t(i)].colour;
+        colour = uint8_t((colour + 1) % COLOURS);
+        return;
+    }
+    if (pins_.size() >= MOST) return;
+    pins_.push_back({at, next_});
+    next_ = uint8_t((next_ + 1) % COLOURS);
+}
+
+bool MapPins::remove(Vec2 at, float reach) {
+    const int i = nearest(at, reach);
+    if (i < 0) return false;
+    pins_.erase(pins_.begin() + i);
+    return true;
+}
+
 // ------------------------------------------------------------------ markers
 
 void selectActorMarkers(const MapView& v, const std::vector<Actor>& actors, int playerId, bool inInstance, MapMarkers& out) {
@@ -380,11 +415,11 @@ void selectVendorMarkers(const MapView& v, const std::vector<Npc>& npcs, MapMark
     }
 }
 
-void addPoiMarker(const MapView& v, Vec2 world, MapMarkerKind kind, bool rim, MapMarkers& out) {
+void addPoiMarker(const MapView& v, Vec2 world, MapMarkerKind kind, bool rim, MapMarkers& out, uint8_t role) {
     bool clamped = false;
     const Vec2 px = clampToRim(worldToMap(v, world), v.radiusPx * 0.93f, clamped);
     if (clamped && !rim) return;
-    out.push({px, kind, 0, clamped, false});
+    out.push({px, kind, role, clamped, false});
 }
 
 }  // namespace game

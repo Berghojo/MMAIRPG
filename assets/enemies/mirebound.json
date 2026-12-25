@@ -1,0 +1,222 @@
+{
+  "faction": {
+    "presence": [{"map": "aussenbezirk", "groups": 4}, {"map": "atoxic", "groups": 3}],
+    "id": "mirebound",
+    "name": "Moorzirkel",
+    "motto": "Was der Sumpf nimmt, waechst wieder.",
+    "colour": [0.30, 0.62, 0.42],
+    "fumes": [0.44, 0.60, 0.40],
+    "sparks": [0.25, 1.0, 0.75],
+    "pools": [0.16, 0.95, 0.52],
+    "hideout": "moss_mound"
+  },
+
+  "props": [
+    {"id": "moss_mound", "model": "models/enemies/mirebound/moss_mound.glb"},
+    {"id": "root_snare", "model": "models/enemies/mirebound/root_snare.glb"},
+    {"id": "spore_pod", "model": "models/enemies/mirebound/spore_pod.glb", "spin": 6, "light": 2.5, "colour": [0.15, 1.0, 0.75]},
+    {"id": "bog_light", "model": "models/enemies/mirebound/bog_light.glb", "spin": 0, "light": 4.0, "colour": [0.15, 1.0, 0.75]}
+  ],
+
+  "items": [
+    {"id": "sporenkappe", "name": "Getrocknete Sporenkappe", "kind": "material"},
+    {"id": "gruenspan", "name": "Gruenspanblech", "kind": "material"},
+    {"id": "irrlichtauge", "name": "Irrlichtauge", "kind": "quest"},
+    {"id": "moorherz_splitter", "name": "Splitter eines Moorherzens", "kind": "material"},
+    {"id": "schilfgurt", "name": "Geflochtener Schilfgurt", "kind": "gear", "power": 0.04},
+    {"id": "wurzelpanzer", "name": "Lebender Wurzelpanzer", "kind": "gear", "power": 0.06},
+    {"id": "hueterlaterne", "name": "Laterne des Moorhueters", "kind": "gear", "power": 0.12}
+  ],
+
+  "loot": [
+    {"id": "mooskappling", "coins": [2, 6], "drops": [
+      {"item": "sporenkappe", "chance": 0.6, "count": [1, 2]},
+      {"item": "schilfgurt", "chance": 0.04}
+    ]},
+    {"id": "schilfgaenger", "coins": [5, 11], "drops": [
+      {"item": "irrlichtauge", "chance": 0.75},
+      {"item": "gruenspan", "chance": 0.5, "count": [1, 2]},
+      {"item": "schilfgurt", "chance": 0.08}
+    ]},
+    {"id": "moorwaechter", "coins": [18, 32], "drops": [
+      {"item": "moorherz_splitter", "chance": 1.0},
+      {"item": "gruenspan", "chance": 0.9, "count": [2, 4]},
+      {"item": "wurzelpanzer", "chance": 0.3}
+    ]},
+    {"id": "moorhueter", "coins": [90, 140], "drops": [
+      {"item": "hueterlaterne", "chance": 1.0},
+      {"item": "moorherz_splitter", "chance": 1.0, "count": [2, 3]},
+      {"item": "irrlichtauge", "chance": 1.0, "count": [2, 4]},
+      {"item": "wurzelpanzer", "chance": 0.7}
+    ]}
+  ],
+
+  "enemies": [
+    {
+      "id": "mossling",
+      "name": "Mooskappling",
+      "rank": "common",
+      "archetype": "melee",
+      "model": "models/enemies/mirebound/mossling.glb",
+      "scale": 0.78,
+      "stride": 0.62,
+      "species": "human",
+      "health": 90, "damage": 9, "defense": 4, "poise": 0.05,
+      "walk": 1.0, "run": 3.9,
+      "aggro": 15, "leash": 45, "ambush": 6.0, "assist": 16,
+      "regeneration": {"rate": 0.05, "delay": 3.5},
+      "patrol": {"kind": "wander", "radius": 6, "pause": [2.0, 5.0]},
+      "preferred": [1.0, 1.7],
+      "partyHealth": 0.15,
+      "xp": 30,
+      "loot": "mooskappling",
+      "light": {"colour": [0.15, 1.0, 0.8], "strength": 0.5, "bone": "head"},
+      "posture": {"spine": -0.06, "neck": -0.50, "arms": 0.15, "spread": 0.20, "elbows": 0.35},
+      "attack": {"id": "wurzelfaust", "name": "Wurzelfaust", "kind": "strike", "anim": "claw_swipe",
+                 "windup": 0.45, "cooldown": 1.5, "range": [0, 1.9], "radius": 2.0, "angle": 1.0, "damage": 1.0, "slow": 0.2, "slowTime": 1.0},
+      "abilities": [
+        {"id": "sporenstoss", "name": "Sporenstoss", "kind": "area", "shape": "circle", "anim": "spore_puff",
+         "windup": 0.95, "cooldown": 9, "range": [0, 3.0], "radius": 3.2, "damage": 1.2, "slow": 0.45, "slowTime": 2.5,
+         "pool": {"seconds": 5, "radius": 2.4, "damage": 0.25, "slow": 0.35, "mend": 0.02}},
+        {"id": "hutsprung", "name": "Hutsprung", "kind": "leap", "anim": "pounce", "opener": true,
+         "windup": 0.65, "travel": 0.40, "cooldown": 11, "range": [3.0, 7.0], "radius": 1.9, "damage": 1.5, "knockback": 0.8}
+      ]
+    },
+    {
+      "id": "reedwalker",
+      "name": "Schilfgaenger",
+      "rank": "specialist",
+      "archetype": "magic",
+      "model": "models/enemies/mirebound/reedwalker.glb",
+      "scale": 1.08,
+      "species": "automaton",
+      "health": 135, "damage": 11, "defense": 6, "poise": 0.08,
+      "walk": 1.4, "run": 4.2,
+      "aggro": 22, "leash": 52, "assist": 22,
+      "regeneration": {"rate": 0.03, "delay": 4.0},
+      "patrol": {"kind": "route", "pause": [2.0, 4.5], "route": [[-8, 3], [2, 9], [9, -2], [-1, -8]]},
+      "preferred": [8.0, 13.0],
+      "partyHealth": 0.2,
+      "xp": 65,
+      "loot": "schilfgaenger",
+      "light": {"colour": [0.12, 1.0, 0.85], "strength": 1.6, "bone": "head"},
+      "posture": {"spine": 0.14, "neck": -0.10, "arms": 0.10, "spread": 0.06, "elbows": 0.30},
+      "attack": {"id": "irrlicht", "name": "Irrlicht", "kind": "throw", "anim": "eye_bolt", "missile": "bog_light",
+                 "windup": 0.60, "cooldown": 2.2, "range": [2.5, 17.0], "damage": 1.0, "speed": 19, "slow": 0.25, "slowTime": 1.5},
+      "abilities": [
+        {"id": "schilfpeitsche", "name": "Schilfpeitsche", "kind": "strike", "anim": "reed_lash",
+         "windup": 0.50, "cooldown": 4.5, "range": [0, 3.2], "radius": 3.6, "angle": 1.2, "damage": 1.3, "knockback": 2.5},
+        {"id": "schlickwurf", "name": "Schlickwurf", "kind": "lob", "anim": "signal_lob", "missile": "spore_pod",
+         "windup": 0.75, "travel": 0.90, "cooldown": 9, "range": [4.0, 18.0], "radius": 2.8, "damage": 1.5, "slow": 0.4, "slowTime": 1.5,
+         "pool": {"seconds": 7, "radius": 3.0, "damage": 0.3, "slow": 0.45, "mend": 0.025}},
+        {"id": "wurzelschlinge", "name": "Wurzelschlinge", "kind": "trap", "anim": "trap_plant", "missile": "root_snare", "opener": true,
+         "windup": 0.80, "cooldown": 15, "range": [0, 16.0], "radius": 0.9, "damage": 1.0, "slow": 0.85, "slowTime": 2.5, "duration": 26, "count": 2},
+        {"id": "moossegen", "name": "Moossegen", "kind": "mend", "anim": "enemy_alert",
+         "windup": 1.40, "cooldown": 16, "range": [0, 24.0], "radius": 16, "duration": 5, "mend": 0.25}
+      ]
+    },
+    {
+      "id": "bog_guardian",
+      "name": "Moorwaechter",
+      "rank": "elite",
+      "archetype": "melee",
+      "model": "models/enemies/mirebound/bog_guardian.glb",
+      "scale": 1.52,
+      "stride": 0.80,
+      "species": "automaton",
+      "health": 700, "damage": 20, "defense": 18, "poise": 0.25,
+      "walk": 1.1, "run": 3.6,
+      "aggro": 19, "leash": 48, "assist": 18,
+      "regeneration": {"rate": 0.025, "delay": 5.0},
+      "patrol": {"kind": "wander", "radius": 5, "pause": [3.0, 7.0]},
+      "preferred": [1.6, 2.8],
+      "partyHealth": 0.45,
+      "xp": 260,
+      "loot": "moorwaechter",
+      "light": {"colour": [0.15, 1.0, 0.75], "strength": 1.4, "bone": "chest"},
+      "posture": {"spine": 0.05, "arms": 0.10, "spread": 0.16, "elbows": 0.35},
+      "attack": {"id": "fasshieb", "name": "Fasshieb", "kind": "strike", "anim": "heavy_swing",
+                 "windup": 0.70, "cooldown": 2.1, "range": [0, 3.0], "radius": 3.4, "angle": 1.05, "damage": 1.0, "knockback": 1.0},
+      "abilities": [
+        {"id": "moorstampfer", "name": "Moorstampfer", "kind": "area", "shape": "circle", "anim": "boiler_slam",
+         "windup": 1.30, "cooldown": 10, "range": [0, 4.8], "radius": 5.0, "damage": 1.9, "slow": 0.5, "slowTime": 2.0, "knockback": 1.5,
+         "pool": {"seconds": 8, "radius": 4.2, "damage": 0.25, "slow": 0.4, "mend": 0.015}},
+        {"id": "sumpfatem", "name": "Sumpfatem", "kind": "area", "shape": "cone", "anim": "steam_vent",
+         "windup": 1.10, "cooldown": 13, "range": [0, 7.0], "radius": 8.0, "angle": 0.60, "damage": 1.5, "slow": 0.6, "slowTime": 3.0},
+        {"id": "schlammwalze", "name": "Schlammwalze", "kind": "charge", "anim": "steam_charge",
+         "windup": 1.15, "travel": 0.60, "cooldown": 15, "range": [6.0, 14.0], "distance": 11, "radius": 2.1, "damage": 1.8, "knockback": 3.0},
+        {"id": "wurzelschlaf", "name": "Wurzelschlaf", "kind": "mend", "anim": "root_drink", "signature": true,
+         "windup": 2.20, "cooldown": 30, "range": [0, 30.0], "radius": 1.0, "duration": 6, "mend": 0.22, "guard": 0.3}
+      ]
+    },
+    {
+      "id": "mire_warden",
+      "name": "Moorhueter",
+      "rank": "boss",
+      "archetype": "magic",
+      "model": "models/enemies/mirebound/mire_warden.glb",
+      "scale": 1.72,
+      "stride": 0.9,
+      "species": "human",
+      "health": 2800, "damage": 25, "defense": 24, "poise": 1.0,
+      "walk": 1.1, "run": 3.8,
+      "aggro": 22, "leash": 45, "assist": 30,
+      "regeneration": {"rate": 0.02, "delay": 6.0},
+      "patrol": {"kind": "guard"},
+      "preferred": [2.0, 3.6],
+      "partyHealth": 0.6,
+      "xp": 1200,
+      "loot": "moorhueter",
+      "light": {"colour": [0.12, 1.0, 0.70], "strength": 3.0, "bone": "chest"},
+      "posture": {"spine": 0.04, "spread": 0.22, "arms": 0.12, "elbows": 0.30},
+      "attack": {"id": "huetergriff", "name": "Huetergriff", "kind": "strike", "anim": "gauntlet_sweep",
+                 "windup": 0.70, "cooldown": 2.0, "range": [0, 3.8], "radius": 4.3, "angle": 1.2, "damage": 1.0, "slow": 0.25, "slowTime": 1.5, "knockback": 1.0},
+      "abilities": [
+        {"id": "laternenregen", "name": "Laternenregen", "kind": "barrage", "anim": "lantern_rain", "missile": "bog_light",
+         "windup": 1.25, "travel": 0.9, "cooldown": 13, "range": [4.0, 26.0], "radius": 2.6, "count": 5, "spread": 6.0, "damage": 1.4,
+         "pool": {"seconds": 7, "radius": 2.4, "damage": 0.25, "slow": 0.35, "mend": 0.006}},
+        {"id": "wurzelgriff", "name": "Wurzelgriff", "kind": "area", "shape": "circle", "anim": "root_grasp",
+         "windup": 1.50, "cooldown": 18, "range": [4.0, 14.0], "radius": 14, "damage": 0.4, "knockback": -7.0, "slow": 0.6, "slowTime": 1.8,
+         "then": "moorfaust"},
+        {"id": "moorfaust", "name": "Moorfaust", "kind": "area", "shape": "circle", "anim": "boiler_slam",
+         "windup": 1.40, "cooldown": 10, "range": [0, 5.5], "radius": 6.0, "damage": 2.2, "knockback": 2.4,
+         "pool": {"seconds": 9, "radius": 4.5, "damage": 0.25, "slow": 0.45, "mend": 0.006}},
+        {"id": "ruf_des_moores", "name": "Ruf des Moores", "kind": "summon", "anim": "enemy_alert", "minPhase": 1, "summon": "mossling",
+         "windup": 0.90, "cooldown": 32, "range": [0, 30.0], "count": 3, "distance": 6},
+        {"id": "wurzelflut", "name": "Wurzelflut", "kind": "area", "shape": "ring", "anim": "root_grasp", "signature": true, "minPhase": 1,
+         "windup": 2.00, "cooldown": 24, "range": [0, 20.0], "radius": 16, "inner": 5.0, "damage": 2.6, "slow": 0.7, "slowTime": 2.5},
+        {"id": "herz_des_moores", "name": "Herz des Moores", "kind": "mend", "anim": "root_drink", "signature": true, "minPhase": 2,
+         "windup": 2.40, "cooldown": 40, "range": [0, 30.0], "radius": 18, "duration": 8, "mend": 0.10, "guard": 0.25}
+      ],
+      "phases": [
+        {"below": 0.70, "banner": "Der Moorhueter ruft die Wurzeln!", "speed": 1.08, "damage": 1.10, "haste": 1.12, "cast": "wurzelflut"},
+        {"below": 0.35, "banner": "Das Herz des Moores schlaegt schneller!", "speed": 1.18, "damage": 1.25, "haste": 1.30, "cast": "herz_des_moores"}
+      ]
+    }
+  ],
+
+  "groups": [
+    {"id": "sporenkreis", "name": "Sporenkreis", "distance": [45, 5000], "ambush": 0.6, "limit": 2, "respawn": 25,
+     "maps": [{"map": "aussenbezirk", "weight": 3}, {"map": "atoxic", "weight": 3}],
+     "members": [{"enemy": "mossling", "count": [3, 5]}]},
+    {"id": "schilfwanderer", "name": "Schilfwanderer", "distance": [65, 5000], "ambush": 0.2, "limit": 2, "respawn": 45,
+     "maps": [{"map": "aussenbezirk", "weight": 3}, {"map": "atoxic", "weight": 3}],
+     "members": [{"enemy": "reedwalker", "count": [1, 2]}, {"enemy": "mossling", "count": [1, 3]}]},
+    {"id": "wurzelzug", "name": "Wurzelzug", "distance": [120, 5000], "limit": 1, "respawn": 160,
+     "maps": [{"map": "aussenbezirk", "weight": 1.2}, {"map": "atoxic", "weight": 1.2}],
+     "members": [{"enemy": "bog_guardian", "count": [1, 1]}, {"enemy": "reedwalker", "count": [0, 1]}, {"enemy": "mossling", "count": [1, 3]}]},
+    {"id": "hueterprozession", "name": "Prozession des Moorhueters", "distance": [200, 5000], "limit": 1, "respawn": 420,
+     "maps": [{"map": "aussenbezirk", "weight": 0.5}, {"map": "atoxic", "weight": 0.5}],
+     "members": [{"enemy": "mire_warden", "count": [1, 1]}, {"enemy": "reedwalker", "count": [1, 2]}, {"enemy": "mossling", "count": [1, 2]}]}
+  ],
+  "quests": [
+    {"id": "etwas_im_moos", "name": "Etwas im Moos", "text": "Auf den Westfeldern bewegen sich die Moospolster. Schlage die Mooskapplinge zurueck.",
+     "map": "aussenbezirk", "kill": "mossling", "count": 8, "xp": 300, "coins": 30},
+    {"id": "augen_im_schilf", "name": "Augen im Schilf", "text": "Nimm den Schilfgaengern ihre Irrlichtaugen ab.",
+     "map": "aussenbezirk", "collect": "irrlichtauge", "count": 3, "after": "etwas_im_moos", "xp": 450, "coins": 50},
+    {"id": "herz_aus_kupfer", "name": "Herz aus Kupfer", "text": "Faelle den Moorwaechter, bevor er auf seinem Zug noch mehr Land ueberwuchert.",
+     "map": "aussenbezirk", "kill": "bog_guardian", "count": 1, "after": "augen_im_schilf", "xp": 700, "coins": 80},
+    {"id": "moorhueter", "name": "Der Moorhueter", "text": "Loesche die Laternen des Moorhueters und brich den Moorzirkel.",
+     "map": "aussenbezirk", "kill": "mire_warden", "count": 1, "after": "herz_aus_kupfer", "xp": 1500, "coins": 250, "power": 0.06}
+  ]
+}

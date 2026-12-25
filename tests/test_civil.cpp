@@ -7,6 +7,7 @@
 #include "game/content/asset_paths.hpp"
 #include "game/content/carved_head.hpp"
 #include "game/content/civil_model.hpp"
+#include "game/content/relic_looks.hpp"
 #include "game/sim/npc.hpp"
 #include "tests/test.hpp"
 
@@ -111,4 +112,17 @@ TEST("Zivil: der Kopf folgt Gesicht, Frisur und Bart aus dem Aussehen") {
     CHECK(game::carvedHeadName(plain) != game::carvedHeadName(elf));
     Appearance unknown;
     CHECK(!game::parseLook("elf-m/kein_bart_dieser_art", unknown));
+}
+
+TEST("Aussehen: Reliktlook und Zivilfelder bleiben gemeinsam in der Kodierung erhalten") {
+    game::Appearance worn = game::archetypeAppearance(game::Archetype::Hero);
+    game::wearRelic(worn, game::EQ_HEAD, 0, 0);
+    game::Appearance back;
+    CHECK_EQ(int(worn.encode()[0]), int(game::Appearance::VERSION_WITH_RELICS));
+    CHECK(game::Appearance::decode(worn.encode(), back));
+    CHECK(back == worn);
+    worn.hairStyle = 2, worn.face = 1;
+    CHECK_EQ(int(worn.encode()[0]), int(game::Appearance::VERSION));
+    CHECK(game::Appearance::decode(worn.encode(), back));
+    CHECK(back == worn);
 }

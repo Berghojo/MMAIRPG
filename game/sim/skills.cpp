@@ -2,6 +2,7 @@
 // What abilities do to bodies; how they move and when they act is ability_run.cpp.
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 #include "game/content/city.hpp"
 #include "game/sim/world_sim.hpp"
@@ -151,6 +152,8 @@ void retrain(Actor& a, ClassId cls, int look) {
     a.heat = 0, a.shotFired = false, a.aimTarget = 0;
     a.evolution = {};
     a.triggered = {};
+    a.gathered = {};
+    a.gear = {};
     a.fx = {};
     a.energy = a.maxEnergy, a.energyDelay = 0;
     const Action act = a.anim.action;
@@ -175,6 +178,7 @@ bool WorldSim::swapPlayerClass(ClassId cls, Sex sex) {
     const int botSlot = p.slot >= 0 ? swapClass(party_, p.slot, cls) : -1;
     retrain(p, cls, classLook(cls, sex));
     adoptEvolution(EvolutionProgress(progress_.evolution));
+    adoptEquipment();
     if (botSlot >= 0) {
         const PartySlot& ps = party_.slots[size_t(botSlot)];
         if (Actor* b = find(ps.actorId)) {
@@ -194,6 +198,11 @@ float WorldSim::outgoing(const Actor& a) const {
 }
 
 const SkillDef& skillOf(const Actor& a, int slot) { return abilityDef(classDef(a.cls).skills[size_t(slot)].id, a.evolution[size_t(slot)]); }
+
+const SkillDef* abilityBehind(const CombatEvent& event, const Actor& by) {
+    if (event.ability != AbilityId::None) return &abilityDef(event.ability, event.build);
+    return event.skill >= 0 && event.skill < SKILL_SLOTS ? &abilityDef(classDef(by.cls).skills[size_t(event.skill)].id, event.build) : nullptr;
+}
 
 const SkillDef* runningAbility(const Actor& a) {
     return a.ability.active() ? &abilityDef(classDef(a.cls).skills[size_t(a.ability.slot)].id, a.ability.build) : nullptr;
@@ -253,12 +262,12 @@ const Actor* WorldSim::aimAssist(const Actor& p, Vec2 aim, float range, bool all
     const Actor* best = nullptr;
     float bestScore = 1e9f;
     for (const Actor& o : actors_) {
-        if (o.id == p.id || o.instance != p.instance || !o.alive() || o.enemy.hidden()) continue;
+        if (o.id == p.id || o.instance != p.instance || !o.reachable()) continue;
         if (allies ? !partyAlly(p, o) : o.faction == p.faction) continue;
         const Vec2 d = flat(o.anim.pos) - flat(p.anim.pos);
         const float along = dot(d, dir);
         const float dist = length(d);
-        if (along <= 0.0f || dist > range + 0.5f * o.anim.scale) continue;
+        if (along <= 0.0f || dist > range + std::max(0.5f * o.anim.scale, colossalGirth(o))) continue;
         const float lateral = std::abs(d.x * dir.y - d.y * dir.x);
         const float allowed = AIM_ASSIST_BASE * o.anim.scale + AIM_ASSIST_PER_METRE * dist;
         if (lateral > allowed || std::atan2(lateral, along) > AIM_ASSIST_MAX_ANGLE) continue;
@@ -286,6 +295,7 @@ void WorldSim::launchProjectile(Actor& a, const SkillDef& sk, float scale) {
     }
     Projectile pr = abilityShot(a, sk, run.slot, dir, sk.damage * scale * outgoing(a) * (1.0f + 0.25f * run.momentum));
     pr.share = std::min(scale, 1.0f);
+    pr.climb = climbTowards(find(run.target), pr.pos);
     releaseFan(pr, sk);
     raise(a, TriggerEvent::Release, {sk, run.slot, pr.pos, dir, run.target, 0, pr.share});
 }
@@ -331,6 +341,11 @@ void WorldSim::releaseFan(const Projectile& shot, const SkillDef& sk) {
 void WorldSim::guardActor(Actor& o, float guard, float seconds) {
     if (o.fx.guardTime <= 0 || guard >= o.fx.guard) o.fx.guard = guard;
     o.fx.guardTime = std::max(o.fx.guardTime, seconds);
+}
+
+void WorldSim::hasten(Actor& o, float haste, float seconds) {
+    o.fx.haste = o.fx.hasteTime > 0 ? std::max(o.fx.haste, haste) : haste;
+    o.fx.hasteTime = std::max(o.fx.hasteTime, seconds);
 }
 
 void WorldSim::tauntOnto(Actor& a, Actor& o, float seconds) {
@@ -417,7 +432,9 @@ bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float sl
 }
 
 void WorldSim::tickSkills(Actor& a, float dt) {
-    for (float& c : a.cooldown) c = std::max(0.0f, c - dt);
+    const float recovery = (a.fx.stallTime > 0 ? dt * (1.0f - a.fx.stall) : dt) * (1.0f + gearStat(a, GearStat::Recovery));
+    a.fx.stallTime = std::max(0.0f, a.fx.stallTime - dt);
+    for (float& c : a.cooldown) c = std::max(0.0f, c - recovery);
     SkillEffects& f = a.fx;
     f.guardTime = std::max(0.0f, f.guardTime - dt);
     f.tauntTime = std::max(0.0f, f.tauntTime - dt);
@@ -434,11 +451,13 @@ void WorldSim::tickSkills(Actor& a, float dt) {
     }
     if (f.shieldTime > 0 && (f.shieldTime -= dt) <= 0) f.shield = 0;
     a.dashTime = std::max(0.0f, a.dashTime - dt);
+    tendCurse(a, dt);
     if (f.bleedTime > 0) {
         f.bleedTime -= dt;
         if ((f.bleedTick -= dt) <= 0) {
             f.bleedTick += 1.0f;
             const Vec3 from = a.anim.pos;
+            const SecondaryScope scope(secondary_);
             damageFrom(f.bleedBy, from, a, f.bleed, 1.0f, false);
         }
     }
@@ -448,13 +467,17 @@ void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
     Actor* owner = pr.skill >= 0 ? find(pr.owner) : nullptr;
     if (!owner) {
         damageFrom(pr.owner, pr.pos, hit, pr.damage, pr.threat);
-        if (hit.faction == Faction::Player) afflict(hit, pr.slow, pr.slowTime, pr.knockback, flat(pr.pos) - pr.dir);
+        if (hit.faction == Faction::Player) {
+            afflict(hit, pr.slow, pr.slowTime, pr.knockback, flat(pr.pos) - pr.dir);
+            layCurse(hit, pr.curse, pr.owner);
+        }
         else if (hit.alive() && (pr.stun > 0 || pr.slow > 0 || pr.knockback > 0)) applyControl(pr.owner, hit, pr.stun, pr.slow, pr.slowTime, pr.knockback, pr.dir);
         pr.left = -1;
         return;
     }
     const SkillDef& sk = abilityDef(pr.ability, pr.build);
     const EvolvedMoment moment{sk, pr.skill, pr.pos, pr.dir, hit.id, pr.generation, pr.share};
+    const std::optional<SecondaryScope> scope = pr.generation > 0 ? std::optional<SecondaryScope>(std::in_place, secondary_) : std::nullopt;
     events_.push_back({CombatEvent::SkillImpact, owner->id, hit.id, pr.damage, pr.pos, pr.skill});
     skillHit(*owner, hit, sk, pr.damage, pr.dir, moment);
     raise(*owner, TriggerEvent::Impact, moment);
@@ -473,19 +496,20 @@ void WorldSim::updateProjectiles(float dt) {
         const Vec2 p0{pr.pos.x, pr.pos.z};
         pr.pos.x += pr.dir.x * step;
         pr.pos.z += pr.dir.y * step;
+        const float fromY = pr.pos.y;
         pr.pos.y += pr.climb * step;
         pr.left -= step;
         Actor* hit = nullptr;
         float hitT = 2;
         for (Actor& o : actors_) {
-            if (!o.alive() || o.instance != run_.active || o.id == pr.owner) continue;
+            if (!o.reachable() || o.instance != run_.active || o.id == pr.owner) continue;
             const bool enemy = o.faction != pr.from;
             if (!enemy && !(pr.hitsAllies && o.slot >= 0)) continue;
             if (std::find(pr.hits.begin(), pr.hits.end(), o.id) != pr.hits.end()) continue;
             if (std::abs(o.anim.pos.y + 1.0f * o.anim.scale - pr.pos.y) > 1.4f * o.anim.scale) continue;
             const Vec2 c = flat(o.anim.pos) - p0;
             const float along = std::clamp(dot(c, pr.dir), 0.0f, step);
-            if (length(c - pr.dir * along) > 0.45f * o.anim.scale + PROJECTILE_HIT_MARGIN) continue;
+            if (length(c - pr.dir * along) > std::max(0.45f * o.anim.scale, colossalGirth(o)) + PROJECTILE_HIT_MARGIN) continue;
             if (along / std::max(step, 1e-4f) < hitT) hitT = along / std::max(step, 1e-4f), hit = &o;
         }
         if (hit) {
@@ -499,9 +523,10 @@ void WorldSim::updateProjectiles(float dt) {
             wall = (city_ && city_->blocked(pr.pos.x, pr.pos.z, 0.0f)) || pr.pos.y < ground_.height(pr.pos.x, pr.pos.z, pr.pos.y);
             if (!wall && authoredCol_ && !authoredCol_->empty() && step > 1e-4f) {
                 float hitDist = 0.0f;
-                const Vec3 start{p0.x, pr.pos.y, p0.y};
-                const Vec3 rayDir{pr.dir.x, 0.0f, pr.dir.y};
-                if (authoredCol_->raycast(start, rayDir, step, hitDist)) {
+                const Vec3 start{p0.x, fromY, p0.y};
+                const float steepness = std::sqrt(1.0f + pr.climb * pr.climb);
+                const Vec3 rayDir = Vec3{pr.dir.x, pr.climb, pr.dir.y} * (1.0f / steepness);
+                if (authoredCol_->raycast(start, rayDir, step * steepness, hitDist)) {
                     pr.pos = start + rayDir * hitDist;
                     wall = true;
                 }

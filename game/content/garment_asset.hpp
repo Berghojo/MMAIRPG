@@ -37,6 +37,8 @@ const GarmentAsset* cachedNamedGarment(const std::string& name);
 /** Items of the hand-modelled class sets: their garment replaces every sculpted part of the slot. */
 bool isModelledSetItem(int item);
 const GarmentAsset* garmentFor(int item, bool feminine, const HumanBody& body);
+/** The garment worn in a slot of a look: the relic's own if one is shown there, else the item's. */
+const GarmentAsset* garmentFor(const Appearance& look, EquipSlot slot, bool feminine, const HumanBody& body);
 
 std::vector<std::pair<int, mm::MeshData>> fitGarment(const GarmentAsset& garment, int lod, const HumanBody& body, const MaterialRoles& roles,
                                                      uint8_t pieceTag);

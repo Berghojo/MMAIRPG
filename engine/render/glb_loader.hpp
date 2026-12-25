@@ -59,8 +59,11 @@ struct GlbAsset {
     std::vector<GlbSkin> skins;
 };
 
-bool parseGlbAsset(const uint8_t* data, size_t size, GlbAsset& out, const std::string& baseDir = {}, std::string* err = nullptr);
-bool loadGlbAsset(const std::string& path, GlbAsset& out, std::string* err = nullptr);
+enum class GlbContent { Everything, ShapeOnly };
+
+bool parseGlbAsset(const uint8_t* data, size_t size, GlbAsset& out, const std::string& baseDir = {}, std::string* err = nullptr,
+                   GlbContent content = GlbContent::Everything);
+bool loadGlbAsset(const std::string& path, GlbAsset& out, std::string* err = nullptr, GlbContent content = GlbContent::Everything);
 
 bool parseGlbPrimitives(const uint8_t* data, size_t size, std::vector<GlbPrimitive>& out, std::string* err = nullptr);
 bool loadGlbPrimitives(const std::string& path, std::vector<GlbPrimitive>& out, std::string* err = nullptr);

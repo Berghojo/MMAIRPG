@@ -17,6 +17,7 @@ public:
     void update(float dt, bool eventsRunning, const PhaseTimings& timings);
     WorldPhase phase() const { return forced_.value_or(phase_); }
     void force(std::optional<WorldPhase> phase) { forced_ = phase; }
+    bool forced() const { return forced_.has_value(); }
     void reset();
 
 private:
