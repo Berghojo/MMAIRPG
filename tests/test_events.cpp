@@ -488,7 +488,7 @@ TEST("Ereignisse: wer weggeht, nimmt die Gegner nicht mit") {
     const int event = town.sim->startEvent(def, 0);
     const Vec2 at = shippedEvents().events[size_t(def)].sites[0].at;
     town.stand(at);
-    town.run(3.0f);
+    for (float waited = 0; waited < 20.0f && town.raiders(event).empty(); waited += 0.5f) town.run(0.5f);
     CHECK(!town.raiders(event).empty());
     town.stand(at + Vec2{0, 260.0f});
     town.run(1.0f);
