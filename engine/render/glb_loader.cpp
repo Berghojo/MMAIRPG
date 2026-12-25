@@ -320,7 +320,7 @@ uint8_t floatToByte(float v) { return uint8_t(std::lround(std::clamp(v, 0.0f, 1.
 
 bool parsePrimitive(const JsonVal& root, const JsonVal& prim, const uint8_t* binPtr, size_t binLen, const Mat4& worldXf,
                     const std::vector<GlbMaterial>& materials, const std::string& nodeName, int skinIndex, uint32_t nodeBodyRegion,
-                    GlbPrimitive& dst, std::string* err) {
+                    GlbPrimitive& dst, std::string* err, GlbContent content) {
     const JsonVal* attrs = prim.get("attributes");
     const JsonVal* posId = attrs ? attrs->get("POSITION") : nullptr;
     if (!posId) return fail(err, "POSITION-Attribut fehlt");
@@ -443,7 +443,7 @@ bool parsePrimitive(const JsonVal& root, const JsonVal& prim, const uint8_t* bin
         for (uint32_t i = 0; i < uint32_t(dst.mesh.vertices.size()); ++i) dst.mesh.indices.push_back(i);
     }
     if (!hasNorm && !dst.mesh.indices.empty()) dst.mesh.computeNormals();
-    if (!hasTan && !dst.mesh.indices.empty()) dst.mesh.computeTangents();
+    if (content == GlbContent::Everything && !hasTan && !dst.mesh.indices.empty()) dst.mesh.computeTangents();
     return !dst.mesh.indices.empty();
 }
 
@@ -476,7 +476,7 @@ void collectNodeMeshes(const JsonVal& root, int nodeIdx, const Mat4& parentXf, s
 
 }  // namespace
 
-bool parseGlbAsset(const uint8_t* data, size_t size, GlbAsset& out, const std::string& baseDir, std::string* err) {
+bool parseGlbAsset(const uint8_t* data, size_t size, GlbAsset& out, const std::string& baseDir, std::string* err, GlbContent content) {
     out = {};
     if (!data || size < 12) return fail(err, "GLB zu kurz");
     if (readU32(data) != 0x46546C67u) return fail(err, "Ungueltige GLB-Signatur");
@@ -512,7 +512,7 @@ bool parseGlbAsset(const uint8_t* data, size_t size, GlbAsset& out, const std::s
     const JsonVal* meshes = root.get("meshes");
     if (!meshes || meshes->kind != JsonVal::Arr || meshes->arr.empty()) return fail(err, "Keine Meshes im GLB");
 
-    parseImages(root, binPtr, binLen, baseDir, out.images);
+    if (content == GlbContent::Everything) parseImages(root, binPtr, binLen, baseDir, out.images);
     parseMaterials(root, out.materials);
     parseSkins(root, binPtr, binLen, out.skins);
 
@@ -546,7 +546,7 @@ bool parseGlbAsset(const uint8_t* data, size_t size, GlbAsset& out, const std::s
         if (!prims || prims->kind != JsonVal::Arr) continue;
         for (const JsonVal& prim : prims->arr) {
             GlbPrimitive gp;
-            if (!parsePrimitive(root, prim, binPtr, binLen, inst.worldXf, out.materials, inst.nodeName, inst.skinIdx, inst.bodyRegion, gp, err))
+            if (!parsePrimitive(root, prim, binPtr, binLen, inst.worldXf, out.materials, inst.nodeName, inst.skinIdx, inst.bodyRegion, gp, err, content))
                 return false;
             out.primitives.push_back(std::move(gp));
         }
@@ -554,7 +554,7 @@ bool parseGlbAsset(const uint8_t* data, size_t size, GlbAsset& out, const std::s
     return !out.primitives.empty() || fail(err, "Keine gueltigen Primitives im GLB");
 }
 
-bool loadGlbAsset(const std::string& path, GlbAsset& out, std::string* err) {
+bool loadGlbAsset(const std::string& path, GlbAsset& out, std::string* err, GlbContent content) {
     std::ifstream in(path, std::ios::binary | std::ios::ate);
     if (!in) return fail(err, "Datei nicht lesbar");
     const std::streamsize sz = in.tellg();
@@ -563,7 +563,7 @@ bool loadGlbAsset(const std::string& path, GlbAsset& out, std::string* err) {
     std::vector<uint8_t> buf(static_cast<size_t>(sz));
     if (!in.read(reinterpret_cast<char*>(buf.data()), sz)) return fail(err, "Lesefehler");
     const std::string baseDir = std::filesystem::path(path).parent_path().string();
-    return parseGlbAsset(buf.data(), buf.size(), out, baseDir, err);
+    return parseGlbAsset(buf.data(), buf.size(), out, baseDir, err, content);
 }
 
 bool parseGlbPrimitives(const uint8_t* data, size_t size, std::vector<GlbPrimitive>& out, std::string* err) {

@@ -1187,20 +1187,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     updateZones(dt);
     updateProjectiles(dt);
     updateStances(dt);
-    // separation between actors
-    for (size_t i = 0; i < actors_.size(); ++i)
-        for (size_t j = i + 1; j < actors_.size(); ++j) {
-            Actor &a = actors_[i], &b = actors_[j];
-            if (!a.alive() || !b.alive() || passingThrough(a) || passingThrough(b)) continue;
-            if (a.colossal == COLOSSAL_BODY || b.colossal == COLOSSAL_BODY) continue;
-            const Vec2 d{b.anim.pos.x - a.anim.pos.x, b.anim.pos.z - a.anim.pos.z};
-            const float dist = length(d), minD = ACTOR_RADIUS * (a.anim.scale + b.anim.scale);
-            if (dist < minD && dist > 1e-4f) {
-                const Vec2 push = d * ((minD - dist) * 0.5f / dist);
-                if (walkable(a, a.anim.pos.x - push.x, a.anim.pos.z - push.y)) a.anim.pos.x -= push.x, a.anim.pos.z -= push.y;
-                if (walkable(b, b.anim.pos.x + push.x, b.anim.pos.z + push.y)) b.anim.pos.x += push.x, b.anim.pos.z += push.y;
-            }
-        }
+    separateActors();
     keepOutOfWalls();
     // remove long-dead or far-away enemies, keep the open-world population up
     const Vec3 pp = actors_[0].anim.pos;
@@ -1220,6 +1207,31 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     if (groups < enemyGroupsTarget * 2 && spawnTimer_ <= 0) {
         spawnGroup();
         spawnTimer_ = 20.0f;
+    }
+}
+
+void WorldSim::separateActors() {
+    crowding_.clear();
+    for (const Actor& a : actors_)
+        crowding_.push_back({flatPos(a.anim.pos), a.anim.scale, a.alive() && !passingThrough(a) && a.colossal != COLOSSAL_BODY});
+    const auto shift = [this](size_t index, Vec2 by) {
+        Actor& a = actors_[index];
+        if (!walkable(a, a.anim.pos.x + by.x, a.anim.pos.z + by.y)) return;
+        a.anim.pos.x += by.x, a.anim.pos.z += by.y;
+        crowding_[index].at = flatPos(a.anim.pos);
+    };
+    for (size_t i = 0; i < crowding_.size(); ++i) {
+        if (!crowding_[i].solid) continue;
+        for (size_t j = i + 1; j < crowding_.size(); ++j) {
+            const Vec2 d = crowding_[j].at - crowding_[i].at;
+            const float apart = ACTOR_RADIUS * (crowding_[i].scale + crowding_[j].scale);
+            if (std::abs(d.x) >= apart || std::abs(d.y) >= apart || !crowding_[j].solid) continue;
+            const float distance = length(d);
+            if (distance >= apart || distance <= 1e-4f) continue;
+            const Vec2 push = d * ((apart - distance) * 0.5f / distance);
+            shift(i, push * -1.0f);
+            shift(j, push);
+        }
     }
 }
 

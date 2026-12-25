@@ -9,6 +9,7 @@
 #include "game/content/district_defs.hpp"
 #include "game/content/event_defs.hpp"
 #include "game/sim/world_sim.hpp"
+#include "tests/shared_map.hpp"
 #include "tests/test.hpp"
 
 using namespace mm;
@@ -44,7 +45,7 @@ struct Town {
     std::unique_ptr<game::DistrictWorld> world;
 
     explicit Town(game::MapId id, const game::EventCatalog& events = shippedEvents()) {
-        CHECK(game::loadAuthoredMap(id, 1337, plan, data));
+        CHECK(mmtest::copyMap(id, plan, data));
         sim = std::make_unique<game::WorldSim>(plan.hf, 7, [](float, float, float, std::vector<Collider>&) {});
         sim->setMap(&plan);
         sim->setAuthoredCollision(&data.collision);
@@ -111,6 +112,15 @@ struct Town {
         for (const game::Actor& a : sim->actors())
             if (a.enemy.event == event && a.alive()) ids.push_back(a.id);
         return ids;
+    }
+    int arrivedRaiders(int event) const {
+        int arrived = 0;
+        for (const int id : raiders(event)) {
+            const game::Actor* a = sim->find(id);
+            const bool there = length(Vec2{a->anim.pos.x, a->anim.pos.z} - a->enemy.objective) < 6.0f;
+            arrived += there || a->enemy.mode == game::EnemyMode::Fight || a->enemy.waypoint > 0 ? 1 : 0;
+        }
+        return arrived;
     }
     void slayRaiders(int event) {
         for (const int id : raiders(event)) {
@@ -180,15 +190,11 @@ void checkSites(game::MapId id, bool moving) {
                 CHECK(length(spot - at) < 3.0f);
             }
             if (def.stages[0].waves.empty()) continue;
-            town.run(def.stages[0].waves.front().delay + SECONDS_TO_ARRIVE);
+            town.run(def.stages[0].waves.front().delay);
+            for (float waited = 0; waited < SECONDS_TO_ARRIVE && town.arrivedRaiders(event) == 0; waited += 1.0f) town.run(1.0f);
             const std::vector<int> ids = town.raiders(event);
             CHECK(!ids.empty());
-            int arrived = 0;
-            for (const int actor : ids) {
-                const game::Actor* a = town.sim->find(actor);
-                const bool there = length(Vec2{a->anim.pos.x, a->anim.pos.z} - a->enemy.objective) < 6.0f;
-                arrived += there || a->enemy.mode == game::EnemyMode::Fight || a->enemy.waypoint > 0 ? 1 : 0;
-            }
+            const int arrived = town.arrivedRaiders(event);
             if (arrived == 0) {
                 std::cout << "        " << def.id << " Ort " << s;
                 for (const int actor : ids) {
@@ -292,13 +298,13 @@ TEST("Ereignisse: drei Ventile schliessen den Rohrbruch") {
     const game::EventSite& site = shippedEvents().events[size_t(def)].sites[0];
     for (const Vec2& o : site.objectives) {
         const Vec2 at = site.at + o;
-        game::Actor& p = town.sim->player();
-        p.anim.pos = {at.x, town.sim->floorAt(at), at.y};
-        p.anim.action = game::Action::None;
+        const auto p = [&]() -> game::Actor& { return town.sim->player(); };
+        p().anim.pos = {at.x, town.sim->floorAt(at), at.y};
+        p().anim.action = game::Action::None;
         town.step();
         game::PlayerInput press;
         press.interact = true;
-        p.anim.pos = {at.x, town.sim->floorAt(at), at.y};
+        p().anim.pos = {at.x, town.sim->floorAt(at), at.y};
         town.sim->update(TICK, press);
         for (const auto& n : town.sim->notices()) town.notices.push_back(n);
     }

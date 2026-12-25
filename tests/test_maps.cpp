@@ -1,3 +1,4 @@
+#include "tests/shared_map.hpp"
 #include "tests/test.hpp"
 
 #include <algorithm>
@@ -132,7 +133,7 @@ TEST("Karten: jede Haustuer offen, stufenlos begehbar und ans Strassennetz angeb
     for (int i = 0; i < game::MAP_COUNT; ++i) {
         game::MapPlan plan;
         game::AuthoredMapData data;
-        CHECK(game::loadAuthoredMap(game::MapId(i), 1337, plan, data));
+        CHECK(mmtest::copyMap(game::MapId(i), plan, data));
         if (!data.loaded) continue;
         const mm::AuthoredScene& sc = data.scene;
         const std::vector<bool> reach = streetReachable(sc);
@@ -825,7 +826,7 @@ TEST("Karten: kein Gelaende-Clipping durch Strassen oder Gebaeudefussboeden") {
     for (int i = 0; i < game::MAP_COUNT; ++i) {
         game::MapPlan plan;
         game::AuthoredMapData data;
-        CHECK(game::loadAuthoredMap(game::MapId(i), 1337, plan, data));
+        CHECK(mmtest::copyMap(game::MapId(i), plan, data));
         CHECK(data.loaded && data.terrain != nullptr);
         if (!data.loaded || !data.terrain) continue;
         int floorClips = 0;
@@ -855,7 +856,7 @@ TEST("Karten: kein Gelaende-Clipping durch Strassen oder Gebaeudefussboeden") {
 TEST("Karten: Gebaeude durch Haustueren begehbar ohne Feststecken und ohne unsichtbare Waende") {
     game::MapPlan plan;
     game::AuthoredMapData data;
-    CHECK(game::loadAuthoredMap(game::MapId::Innenstadt, 1337, plan, data));
+    CHECK(mmtest::copyMap(game::MapId::Innenstadt, plan, data));
     CHECK(data.loaded);
     game::WorldSim sim(plan.hf, 1337, [](float, float, float, std::vector<Collider>&) {});
     sim.setMap(&plan);
@@ -885,7 +886,7 @@ TEST("Karten: Gebaeude durch Haustueren begehbar ohne Feststecken und ohne unsic
 
     game::MapPlan atPlan;
     game::AuthoredMapData atData;
-    CHECK(game::loadAuthoredMap(game::MapId::Atoxic, 1337, atPlan, atData));
+    CHECK(mmtest::copyMap(game::MapId::Atoxic, atPlan, atData));
     CHECK(atData.loaded);
     game::WorldSim atSim(atPlan.hf, 1337, [](float, float, float, std::vector<Collider>&) {});
     atSim.setMap(&atPlan);
@@ -906,7 +907,7 @@ TEST("Karten: Dampfflug im Erdgeschoss stoesst am naechsten Stockwerk an") {
     constexpr int BUILDINGS_TO_PROBE = 4;
     game::MapPlan plan;
     game::AuthoredMapData data;
-    CHECK(game::loadAuthoredMap(game::MapId::Innenstadt, 1337, plan, data));
+    CHECK(mmtest::copyMap(game::MapId::Innenstadt, plan, data));
     CHECK(data.loaded);
     if (!data.loaded) return;
     game::WorldSim sim(plan.hf, 1337, [](float, float, float, std::vector<Collider>&) {});
@@ -919,12 +920,12 @@ TEST("Karten: Dampfflug im Erdgeschoss stoesst am naechsten Stockwerk an") {
         for (const mm::AuthoredDoor& dr : b.doors) {
             if (dr.floor != 0) continue;
             sim.spawnPlayer("P", {dr.inside.x, dr.inside.z}, game::ClassId::Klinge, game::Sex::Female);
-            game::Actor& p = sim.player();
-            p.anim.pos = {dr.inside.x, dr.inside.y, dr.inside.z};
-            p.anim.airborne = false;
+            const auto p = [&]() -> game::Actor& { return sim.player(); };
+            p().anim.pos = {dr.inside.x, dr.inside.y, dr.inside.z};
+            p().anim.airborne = false;
             game::PlayerInput idle;
             for (int f = 0; f < 10; ++f) sim.update(1.0f / 60.0f, idle);
-            const Vec3 feet = p.anim.pos;
+            const Vec3 feet = p().anim.pos;
             float hitT = 0.0f;
             if (!data.collision.raycast({feet.x, feet.y + HEAD_HEIGHT, feet.z}, {0, 1, 0}, MAX_STOREY_RISE, hitT)) continue;
             game::PlayerInput in;
@@ -935,7 +936,7 @@ TEST("Karten: Dampfflug im Erdgeschoss stoesst am naechsten Stockwerk an") {
             in.jump = false;
             for (int f = 0; f < 240; ++f) {
                 sim.update(1.0f / 60.0f, in);
-                highest = std::max(highest, p.anim.pos.y);
+                highest = std::max(highest, p().anim.pos.y);
             }
             CHECK(highest + HEAD_HEIGHT <= feet.y + HEAD_HEIGHT + hitT + 0.02f);
             ++probed;
@@ -1022,7 +1023,7 @@ TEST("Assets: CC0-Fotoscans und echte 3D-Kit-Modelle vollstaendig ladbar") {
 TEST("Karten: im Industriebezirk fuehrt ein begehbarer Lift in die Unterstadt und wieder zurueck") {
     game::MapPlan plan;
     game::AuthoredMapData data;
-    CHECK(game::loadAuthoredMap(game::MapId::Industriebezirk, 1337, plan, data));
+    CHECK(mmtest::copyMap(game::MapId::Industriebezirk, plan, data));
     const int index = plan.undercityLift();
     CHECK(index >= 0);
     if (index < 0) return;

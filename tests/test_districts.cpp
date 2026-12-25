@@ -14,6 +14,7 @@
 #include "game/sim/open_way.hpp"
 #include "game/sim/sector_collision.hpp"
 #include "game/sim/world_sim.hpp"
+#include "tests/shared_map.hpp"
 #include "tests/test.hpp"
 
 using namespace mm;
@@ -57,7 +58,7 @@ struct Arena {
     bool sturdy = true;
 
     explicit Arena(MapId id = HERE, int party = 1) : world(shippedDistricts(), 5) {
-        CHECK(game::loadAuthoredMap(id, 1337, plan, data));
+        CHECK(mmtest::copyMap(id, plan, data));
         sim = std::make_unique<game::WorldSim>(plan.hf, 7, [](float, float, float, std::vector<Collider>&) {});
         sim->setMap(&plan);
         sim->setAuthoredCollision(&data.collision);
@@ -887,9 +888,9 @@ TEST("Gefaehrten: sie springen aus einem Kanal heraus, dessen Wand sie nicht hin
     Arena arena(MapId::DieTiefe);
     arena.startEncounter();
     arena.placeColossus(arena.def().colossus.route.goal, 1000.0f);
-    game::Actor& hero = arena.sim->player();
-    hero.anim.pos = {-27.0f, -2.6f, -75.0f};
-    float highest = hero.anim.pos.y;
+    const auto hero = [&]() -> game::Actor& { return arena.sim->player(); };
+    hero().anim.pos = {-27.0f, -2.6f, -75.0f};
+    float highest = hero().anim.pos.y;
     for (int i = 0; i < int(25 / TICK); ++i) {
         arena.step(arena.sim->botIntent(arena.sim->player(), TICK));
         if (!arena.sim->player().anim.airborne) highest = std::max(highest, arena.sim->player().anim.pos.y);
@@ -1010,7 +1011,7 @@ void partyFellsColossus(MapId map) {
 
 TEST("Bezirke: kein Held gelangt durch die Mauern des Senats") {
     Arena arena(MapId::Innenstadt);
-    game::Actor& hero = arena.sim->player();
+    const auto hero = [&]() -> game::Actor& { return arena.sim->player(); };
     float deepest = 0;
     for (int i = 0; i < int(20 / TICK); ++i) {
         game::PlayerInput in;
@@ -1019,11 +1020,11 @@ TEST("Bezirke: kein Held gelangt durch die Mauern des Senats") {
         in.jump = i % 100 == 20;
         in.jumpHeld = i % 100 < 60;
         in.skill = i % 30 == 0 ? (i / 30) % game::SKILL_SLOTS : -1;
-        hero.energy = hero.maxEnergy;
-        hero.steam = hero.maxSteam;
-        if (i % 120 == 0) hero.anim.pos = {53.6f, 5.48f, 478};
+        hero().energy = hero().maxEnergy;
+        hero().steam = hero().maxSteam;
+        if (i % 120 == 0) hero().anim.pos = {53.6f, 5.48f, 478};
         arena.step(in);
-        const Vec3 at = hero.anim.pos;
+        const Vec3 at = hero().anim.pos;
         const bool besideTheHall = at.z > 471.5f && at.z < 486.5f && at.y < 12.0f;
         if (besideTheHall) deepest = std::max(deepest, at.x);
     }
@@ -1036,12 +1037,12 @@ TEST("Bezirke: wer unter das Wasser des Kanals geraet, wird ans Ufer gespuelt") 
     arena.stand({-38, -78});
     arena.run(0.5f);
     const float quay = arena.sim->player().anim.pos.y;
-    game::Actor& hero = arena.sim->player();
-    hero.anim.pos = {-25, -2.6f, -84};
+    const auto hero = [&]() -> game::Actor& { return arena.sim->player(); };
+    hero().anim.pos = {-25, -2.6f, -84};
     arena.run(0.5f);
-    CHECK(hero.anim.pos.y < -2.0f);
+    CHECK(hero().anim.pos.y < -2.0f);
     arena.run(2.0f);
-    CHECK_NEAR(hero.anim.pos.y, quay, 1.0f);
+    CHECK_NEAR(hero().anim.pos.y, quay, 1.0f);
 }
 
 TEST("Bezirke: ein Weg findet sich auch, wenn der Held an einer Wand klebt") {

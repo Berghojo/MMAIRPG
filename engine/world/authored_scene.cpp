@@ -1,140 +1,22 @@
 #include "engine/world/authored_scene.hpp"
 
-#include <cctype>
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
-#include <iterator>
 #include <fstream>
-#include <sstream>
-#include <unordered_map>
+#include <vector>
 
+#include "engine/core/json_document.hpp"
 #include "engine/gfx/image.hpp"
 
 namespace mm {
 
 namespace {
 
-struct JsonValue {
-    enum Type { Null, Bool, Number, String, Array, Object };
-    Type type = Null;
-    bool b = false;
-    double n = 0.0;
-    std::string s;
-    std::vector<JsonValue> arr;
-    std::unordered_map<std::string, JsonValue> obj;
-
-    const JsonValue* get(const char* key) const {
-        if (type != Object) return nullptr;
-        auto it = obj.find(key);
-        return it == obj.end() ? nullptr : &it->second;
-    }
-};
-
-struct Parser {
-    const std::string& src;
-    size_t pos = 0;
-
-    void skipWs() {
-        while (pos < src.size() && std::isspace(static_cast<unsigned char>(src[pos]))) ++pos;
-    }
-
-    bool consume(char c) {
-        skipWs();
-        if (pos < src.size() && src[pos] == c) {
-            ++pos;
-            return true;
-        }
-        return false;
-    }
-
-    bool parseString(std::string& out) {
-        if (!consume('"')) return false;
-        out.clear();
-        while (pos < src.size()) {
-            const char c = src[pos++];
-            if (c == '"') return true;
-            if (c == '\\' && pos < src.size()) {
-                const char e = src[pos++];
-                if (e == 'n') out.push_back('\n');
-                else if (e == 't') out.push_back('\t');
-                else if (e == 'r') out.push_back('\r');
-                else out.push_back(e);
-            } else {
-                out.push_back(c);
-            }
-        }
-        return false;
-    }
-
-    bool parseValue(JsonValue& out) {
-        skipWs();
-        if (pos >= src.size()) return false;
-        const char c = src[pos];
-        if (c == '"') {
-            out.type = JsonValue::String;
-            return parseString(out.s);
-        }
-        if (c == '{') {
-            ++pos;
-            out.type = JsonValue::Object;
-            if (consume('}')) return true;
-            while (pos < src.size()) {
-                std::string k;
-                if (!parseString(k)) return false;
-                if (!consume(':')) return false;
-                JsonValue v;
-                if (!parseValue(v)) return false;
-                out.obj.emplace(std::move(k), std::move(v));
-                if (consume('}')) return true;
-                if (!consume(',')) return false;
-            }
-            return false;
-        }
-        if (c == '[') {
-            ++pos;
-            out.type = JsonValue::Array;
-            if (consume(']')) return true;
-            while (pos < src.size()) {
-                JsonValue v;
-                if (!parseValue(v)) return false;
-                out.arr.push_back(std::move(v));
-                if (consume(']')) return true;
-                if (!consume(',')) return false;
-            }
-            return false;
-        }
-        if (src.compare(pos, 4, "true") == 0) {
-            pos += 4;
-            out.type = JsonValue::Bool;
-            out.b = true;
-            return true;
-        }
-        if (src.compare(pos, 5, "false") == 0) {
-            pos += 5;
-            out.type = JsonValue::Bool;
-            out.b = false;
-            return true;
-        }
-        if (src.compare(pos, 4, "null") == 0) {
-            pos += 4;
-            out.type = JsonValue::Null;
-            return true;
-        }
-        const char* start = src.c_str() + pos;
-        char* endPtr = nullptr;
-        const double v = std::strtod(start, &endPtr);
-        if (endPtr == start) return false;
-        pos = size_t(endPtr - src.c_str());
-        out.type = JsonValue::Number;
-        out.n = v;
-        return true;
-    }
-};
-
 std::string strOr(const JsonValue& o, const char* k, const std::string& def = {}) {
     const JsonValue* v = o.get(k);
-    return (v && v->type == JsonValue::String) ? v->s : def;
+    return (v && v->type == JsonValue::String) ? std::string(v->s) : def;
 }
 
 float floatOr(const JsonValue& o, const char* k, float def = 0.0f) {
@@ -220,10 +102,18 @@ uint8_t lodFromName(const std::string& s) {
     return LOD_ALWAYS;
 }
 
+bool readFile(const std::string& path, std::string& out) {
+    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    if (!f) return false;
+    out.resize(size_t(std::max<std::streamoff>(0, f.tellg())));
+    f.seekg(0);
+    f.read(out.data(), std::streamsize(out.size()));
+    return bool(f);
+}
+
 void loadPropsBin(const std::string& path, const JsonValue& table, std::vector<AuthoredProp>& out) {
-    std::ifstream f(path, std::ios::binary);
-    if (!f) return;
-    std::vector<char> data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::string data;
+    if (!readFile(path, data)) return;
     int ver = 1;
     if (data.size() >= 8 && (std::memcmp(data.data(), "MMPZ", 4) == 0 || std::memcmp(data.data(), "MMP2", 4) == 0 || std::memcmp(data.data(), "MMP3", 4) == 0)) {
         if (std::memcmp(data.data(), "MMP3", 4) == 0) ver = 3;
@@ -309,17 +199,14 @@ int AuthoredScene::buildingContaining(Vec3 pos, int& outStorey, float& outFloorY
 }
 
 bool loadAuthoredScene(const std::string& jsonPath, AuthoredScene& out, std::string* err) {
-    std::ifstream f(jsonPath, std::ios::binary);
-    if (!f) {
+    std::string text;
+    if (!readFile(jsonPath, text)) {
         if (err) *err = "Szene konnte nicht geoeffnet werden: " + jsonPath;
         return false;
     }
-    std::ostringstream ss;
-    ss << f.rdbuf();
-    const std::string text = ss.str();
-    Parser p{text};
-    JsonValue root;
-    if (!p.parseValue(root) || root.type != JsonValue::Object) {
+    JsonDocument document(std::move(text));
+    const JsonValue& root = document.root();
+    if (!document.parse() || root.type != JsonValue::Object) {
         if (err) *err = "Ungueltiges JSON in Szene: " + jsonPath;
         return false;
     }
@@ -371,7 +258,7 @@ bool loadAuthoredScene(const std::string& jsonPath, AuthoredScene& out, std::str
     if (const JsonValue* t = root.get("terrain"); t && t->type == JsonValue::Object) {
         out.terrain.palette = strOr(*t, "palette");
         if (const JsonValue* m = t->get("materials"); m && m->type == JsonValue::Array)
-            for (const JsonValue& v : m->arr) out.terrain.materials.push_back(v.s);
+            for (const JsonValue& v : m->arr) out.terrain.materials.emplace_back(v.s);
         if (const JsonValue* m = t->get("tiles"); m && m->type == JsonValue::Array)
             for (const JsonValue& v : m->arr) out.terrain.tiles.push_back(float(v.n));
         if (const JsonValue* ls = t->get("layers"); ls && ls->type == JsonValue::Array)

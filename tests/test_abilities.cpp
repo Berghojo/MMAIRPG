@@ -178,23 +178,23 @@ TEST("Kampfsystem: jede Faehigkeit bewegt den Koerper jeder Rasse um ihre Streck
     forEachAbility([&](ClassId c, int slot, const SkillDef& sk) {
         for (const game::Species race : RACES) {
             AbilityWorld w(c);
-            game::Actor& p = w.player();
-            p.anim.species = race;
-            p.anim.scale = game::speciesFigure(race).stature;
-            CHECK(w.sim->useSkill(p, slot, 0));
+            const auto p = [&]() -> game::Actor& { return w.player(); };
+            p().anim.species = race;
+            p().anim.scale = game::speciesFigure(race).stature;
+            CHECK(w.sim->useSkill(p(), slot, 0));
             float strayed = 0;
             w.run(sk.length + 0.1f, {}, TICK, [&] {
                 Pose pose;
                 Mat4 root;
-                animator.evaluate(p.anim, w.sim->ground(), pose, root);
+                animator.evaluate(p().anim, w.sim->ground(), pose, root);
                 for (const Quat& q : pose.rotation) CHECK(std::isfinite(q.x) && std::isfinite(q.y) && std::isfinite(q.z) && std::isfinite(q.w));
-                strayed = std::max(strayed, length(Vec2{root.m[12], root.m[14]} - ground2(p.anim.pos)));
+                strayed = std::max(strayed, length(Vec2{root.m[12], root.m[14]} - ground2(p().anim.pos)));
             });
             CHECK_NEAR(length(w.moved()), chord(sk.motion), 0.06);
             CHECK(strayed < 1e-3f);
-            CHECK(p.anim.action == game::Action::None);
-            CHECK(!p.ability.active());
-            CHECK_NEAR(p.anim.pos.y, w.hf.height(p.anim.pos.x, p.anim.pos.z), 1e-2);
+            CHECK(p().anim.action == game::Action::None);
+            CHECK(!p().ability.active());
+            CHECK_NEAR(p().anim.pos.y, w.hf.height(p().anim.pos.x, p().anim.pos.z), 1e-2);
         }
     });
 }
@@ -298,15 +298,15 @@ TEST("Kampfsystem: Wasser und Steilhang begrenzen den Weg wie das Laufen") {
         const float y = probe.height(at.x, at.y);
         if (y < 0.3f || y > 1.5f || probe.height(at.x, at.y - 5) > -1.5f) continue;
         AbilityWorld w(ClassId::Schuetze);
-        game::Actor& p = w.player();
-        p.anim.pos = {at.x, y, at.y};
+        const auto p = [&]() -> game::Actor& { return w.player(); };
+        p().anim.pos = {at.x, y, at.y};
         game::PlayerInput in = moving(AHEAD);
         in.skill = 2;
         w.sim->update(TICK, in);
         w.run(0.5f, moving({}));
         ++shores;
-        CHECK_NEAR(p.anim.pos.y, probe.height(p.anim.pos.x, p.anim.pos.z), 0.05);
-        CHECK(p.anim.pos.y > -1.4f);
+        CHECK_NEAR(p().anim.pos.y, probe.height(p().anim.pos.x, p().anim.pos.z), 0.05);
+        CHECK(p().anim.pos.y > -1.4f);
     }
     CHECK(shores > 0);
 }
@@ -386,14 +386,14 @@ TEST("Kampfsystem: Verketten erst ab dem Kettenzeitpunkt, die Eingabe wird gepuf
 TEST("Kampfsystem: Faehigkeiten sind nur durch ihre Abklingzeit begrenzt") {
     AbilityWorld w(ClassId::Klinge);
     w.bringFoe(1.6f);
-    game::Actor& p = w.player();
-    const SkillDef& whirl = game::classDef(p.cls).skills[2];
-    CHECK(w.sim->useSkill(p, 2, 0));
-    CHECK_NEAR(p.cooldown[2], whirl.cooldown, 1e-4);
+    const auto p = [&]() -> game::Actor& { return w.player(); };
+    const SkillDef& whirl = game::classDef(p().cls).skills[2];
+    CHECK(w.sim->useSkill(p(), 2, 0));
+    CHECK_NEAR(p().cooldown[2], whirl.cooldown, 1e-4);
     w.run(whirl.length + 0.1f, {}, TICK, [&] { w.holdFoe(); });
-    CHECK(!w.sim->useSkill(p, 2, 0));
+    CHECK(!w.sim->useSkill(p(), 2, 0));
     w.run(whirl.cooldown, {}, TICK, [&] { w.holdFoe(); });
-    CHECK(w.sim->useSkill(p, 2, 0));
+    CHECK(w.sim->useSkill(p(), 2, 0));
 }
 
 TEST("Kampfsystem: Ausweichen vor der Wirkung bricht ab und erstattet, danach nicht mehr") {
@@ -422,13 +422,13 @@ TEST("Kampfsystem: nur schwere Treffer beim Ausholen brechen unterbrechbare Faeh
         w.bringFoe(1.4f);
         w.foe().attackCooldown = 0;
         w.foe().damageMul = strength;
-        game::Actor& p = w.player();
+        const auto p = [&]() -> game::Actor& { return w.player(); };
         int broken = 0, blows = 0;
         w.run(20.0f, {}, TICK, [&] {
             broken += w.count(game::CombatEvent::AbilityBroken);
-            blows += p.hp < p.maxHp ? 1 : 0;
-            p.hp = p.maxHp, p.cooldown = {};
-            if (!p.ability.active()) w.sim->useSkill(p, 1, 0);
+            blows += p().hp < p().maxHp ? 1 : 0;
+            p().hp = p().maxHp, p().cooldown = {};
+            if (!p().ability.active()) w.sim->useSkill(p(), 1, 0);
         });
         CHECK(blows > 0);
         CHECK_EQ(broken > 0, strength > 1.0f);
@@ -438,28 +438,28 @@ TEST("Kampfsystem: nur schwere Treffer beim Ausholen brechen unterbrechbare Faeh
 TEST("Kampfsystem: Betaeubung bricht die eigene Faehigkeit ab") {
     AbilityWorld w(ClassId::Feldscher);
     w.bringFoe(2.0f);
-    game::Actor& p = w.player();
-    p.hp = p.maxHp * 0.5f;
-    const float hurt = p.hp;
-    CHECK(w.sim->useSkill(p, 1, 0));
+    const auto p = [&]() -> game::Actor& { return w.player(); };
+    p().hp = p().maxHp * 0.5f;
+    const float hurt = p().hp;
+    CHECK(w.sim->useSkill(p(), 1, 0));
     w.run(0.1f, {}, TICK, [&] { w.holdFoe(); });
-    p.fx.stunTime = 0.4f;
+    p().fx.stunTime = 0.4f;
     w.sim->update(TICK, {});
-    CHECK(!p.ability.active());
+    CHECK(!p().ability.active());
     w.run(1.2f, {}, TICK, [&] { w.holdFoe(); });
-    CHECK_NEAR(p.hp, hurt, 1e-3);
-    CHECK(p.cooldown[1] < game::classDef(p.cls).skills[1].cooldown * 0.5f);
+    CHECK_NEAR(p().hp, hurt, 1e-3);
+    CHECK(p().cooldown[1] < game::classDef(p().cls).skills[1].cooldown * 0.5f);
 }
 
 TEST("Kampfsystem: wer beim Ausholen stirbt, loest nach dem Aufstehen nichts mehr aus") {
     AbilityWorld w(ClassId::Bollwerk);
-    game::Actor& p = w.player();
-    CHECK(w.sim->useSkill(p, 3, 0));
+    const auto p = [&]() -> game::Actor& { return w.player(); };
+    CHECK(w.sim->useSkill(p(), 3, 0));
     w.run(0.1f);
-    p.hp = 0, p.anim.action = game::Action::Death, p.anim.actionTime = 0;
+    p().hp = 0, p().anim.action = game::Action::Death, p().anim.actionTime = 0;
     w.sim->update(TICK, {});
-    CHECK(!p.ability.active());
-    p.hp = p.maxHp, p.anim.action = game::Action::None;
+    CHECK(!p().ability.active());
+    p().hp = p().maxHp, p().anim.action = game::Action::None;
     int marks = 0;
     w.run(1.5f, {}, TICK, [&] { marks += w.count(game::CombatEvent::AbilityMark); });
     CHECK_EQ(marks, 0);
@@ -569,19 +569,19 @@ TEST("Kampfsystem: Drohne schiesst, Druckfeld bremst, Bake heilt, Barriere folgt
     }
     {
         AbilityWorld w(ClassId::Feldscher);
-        game::Actor& p = w.player();
-        p.hp = p.maxHp * 0.3f;
-        CHECK(w.sim->useSkill(p, 2, 0));
+        const auto p = [&]() -> game::Actor& { return w.player(); };
+        p().hp = p().maxHp * 0.3f;
+        CHECK(w.sim->useSkill(p(), 2, 0));
         w.run(0.9f);
-        const float planted = p.hp;
+        const float planted = p().hp;
         w.run(3.0f);
-        CHECK(p.hp >= planted + 2 * game::abilityDef(AbilityId::RestorationBeacon).zone.heal);
-        p.cooldown = {};
-        CHECK(w.sim->useSkill(p, 3, 0));
+        CHECK(p().hp >= planted + 2 * game::abilityDef(AbilityId::RestorationBeacon).zone.heal);
+        p().cooldown = {};
+        CHECK(w.sim->useSkill(p(), 3, 0));
         w.run(1.0f);
         w.run(1.0f, moving(RIGHT));
-        CHECK(length(ground2(w.sim->zones().back().pos) - ground2(p.anim.pos)) < 0.2f);
-        CHECK(p.fx.guard > 0.3f && p.fx.guardTime > 0);
+        CHECK(length(ground2(w.sim->zones().back().pos) - ground2(p().anim.pos)) < 0.2f);
+        CHECK(p().fx.guard > 0.3f && p().fx.guardTime > 0);
     }
 }
 
