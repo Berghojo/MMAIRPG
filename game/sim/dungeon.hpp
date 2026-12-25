@@ -198,6 +198,7 @@ DungeonLayout generateDungeon(const mm::Heightfield& hf, mm::Vec2 near, uint32_t
 
 
 struct Ground {
+    static constexpr float RESCUE_STRIDE = 1.5f, RESCUE_REACH = 18.0f;
     static constexpr float STEP_UP = 0.55f;
     static constexpr float FOOT_RADIUS = 0.18f;
 
@@ -215,11 +216,19 @@ struct Ground {
                 float ty = 0.0f;
                 if (tg->height(x, z, ty) && (refY <= NO_HEIGHT || ty <= refY + STEP_UP)) return ty;
             }
-            if (refY > NO_HEIGHT) return collision->boundsMin().y - 10.0f;
+            if (refY > NO_HEIGHT) return nextFloorAbove(x, z, refY, collision->boundsMin().y - 10.0f);
             return 0.0f;
         }
         if (cityFloor && cityCtx && cityFloor(cityCtx, x, z, refY, fh)) return fh;
         return hf ? hf->height(x, z) : 0.0f;
+    }
+
+private:
+    float nextFloorAbove(float x, float z, float refY, float abyss) const {
+        float found = 0.0f;
+        for (float lift = RESCUE_STRIDE; lift <= RESCUE_REACH; lift += RESCUE_STRIDE)
+            if (collision->supportHeight(x, z, refY + lift, STEP_UP, FOOT_RADIUS, found)) return found;
+        return abyss;
     }
 };
 

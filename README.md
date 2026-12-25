@@ -79,7 +79,8 @@ am nächsten zum Fadenkreuz; loslassen = freie Kamera) · Pfeiltasten links/rech
 V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken · kein Blocken (Verteidigung: Ausweichsprint, Sprung, Bewegung) ·
 P Gruppenfenster (F Bots auffüllen, X Bot entfernen) · E Lift/Lohnkiste · **M Bezirkskarte mit Ereignissen** (Linksklick Markierung setzen / Farbe wechseln, Rechtsklick entfernen) · N kleine Karte nordwaerts/mitdrehend · L Ton an/aus ·
 +/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F4 Bildstil (A-F) ·
-F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü**
+F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü** ·
+für Entwickler: Strg+B weckt den Titanen des Bezirks, Strg+Umschalt+B springt in die nächste Phase
 
 **Zielhilfe:** großzügig, aber nur am Fadenkreuz: ein Gegner zählt als anvisiert, wenn er höchstens 1 m + 10 % der
 Entfernung neben der Ziellinie steht (nie mehr als 26° daneben, nie hinter dir). Dann biegen Schüsse, Würfe und Sprünge
@@ -429,30 +430,41 @@ und kämpfen über die Kampfsimulation mit. Spieler werden angesehen, gegrüßt 
 
 ## Gegnerfraktionen
 
-Datengetriebene Gegner aus `assets/enemies/*.json` (Werte, Faehigkeiten, Bossphasen, Lager, Beute, Auftraege; aenderbar ohne
-Neuuebersetzen), handmodelliert mit drei LOD-Stufen und einem gemeinsamen Atlas je Fraktion. Fertig ist die Fraktion der
-**Rostbuben** im Aussenbezirk (Stufe 2 bis 10: Schrottdieb, Spaeher, Kesselbrecher, Schrottbaron) mit Hinterhalten, Fallen,
-Bodenwarnungen, Erfahrung, Beute und vier Auftraegen. Felder, Werkzeuge und Vorschaubefehle: [docs/GEGNER.md](docs/GEGNER.md).
+Datengetriebene Gegner aus `assets/enemies/*.json` (Werte, Faehigkeiten, Bossphasen, Streifen, Beute, Auftraege; aenderbar ohne
+Neuuebersetzen), handmodelliert mit drei LOD-Stufen und einem gemeinsamen Atlas je Fraktion. Fertig sind die
+**Rostbuben** (Schrottdieb, Spaeher, Kesselbrecher, Schrottbaron) mit Hinterhalten, Fallen,
+Bodenwarnungen, Erfahrung, Beute und vier Auftraegen, und der **Moorzirkel** (Mooskappling,
+Schilfgaenger, Moorwaechter, Moorhueter) mit verlangsamenden Pfuehlen und nachwachsendem Leben, die **Aschenspul-Giesserei**
+(Aschenkriecher, Patrouillenautomat, Hochofenkoloss, Schmiedeherr) mit Frontpanzerung und Ueberhitzen, der
+**Schwarzdampf-Bund** (Akolyth, Schattenritter, Bundwaechter, Erzbischof des Bundes) mit Fluchmalen und magischen Barrieren, die
+**Himmelsmessing-Korsaren** (Deckmatrose, Gleiterspaeher, Entergardist, Korsarenadmiral) mit Gleitern, Spruengen und Verstaerkung aus der Luft und das
+**Chronophagen-Dominium** (Zeitirrlicht, Leerenwaechter, Zeitgolem, Monarch der Chronophagen) mit Teleporten, Echos, Zeitfeldern und Zurueckspulen. Gegner haben keine Stufe: jede Fraktion ist gleich
+stark und gehoert zu einer Karte. Statt fester Lager
+ziehen zufaellige Gruppen durch die Gebiete, auch durch die Stadtbezirke. Felder, Werkzeuge und Vorschaubefehle: [docs/GEGNER.md](docs/GEGNER.md).
 `--gegner <id|fraktion|all>` zeigt die Modelle, `--gegner-animation <name|alle>` ihre Bewegungen, `--simulate gegner` einen Kampf.
 
-## Ereignisse
+## Weltereignisse
 
-In den Bezirken passiert etwas, auch mitten in der Stadt: ein Direktor startet laufend wiederholbare Ereignisse an
-handgesetzten Orten, ohne Obergrenze und ohne Schutzzonen. Welches Ereignis wann und wo beginnt, wuerfelt jede
-Sitzung neu. Wer mitmacht, bekommt Erfahrung und Kronen; unbeachtete Ereignisse scheitern.
+Jede Karte ist ein Bezirk mit eigenem Lauf: Alltag, Vorzeichen, Angriff eines Titanen, Nachspiel, Wiederaufbau, Fest. Die Titanen sind 87 bis 114 m
+hoch, ziehen auf wechselnden Wegen durch die ganze Stadt zu ihrem Ziel und reissen dabei echte Haeuser ein; die Ruinen bleiben, bis sie hinter Geruesten wieder
+wachsen. Vor, bei und hinter ihnen laufen mehrere Ereignisse zugleich: Barrikaden und Koeder lenken den Titanen um, Bewohner fliehen, Stadtwachen kaempfen und fallen.
+Der Zustand der Welt wird gespeichert. **O** oeffnet die Weltlage.
 
-| Ereignis | Ziel |
+| Karte | Titan |
 | --- | --- |
-| Ueberfall auf den Markt | Marktstaende verteidigen |
-| Geborstene Dampfleitung | drei Ventile mit **E** schliessen |
-| Der Suppendieb / Der Gurkendieb | den Dieb einholen, er laeuft im Kreis davon |
-| Die Karren sind los | Handkarren einfangen, die vor einem davonrollen |
-| Der Automat ist abgelaufen | ihn durch Huepfen wieder aufziehen |
-| Die Suppe darf nicht anbrennen / Mittagsschlaf | Posten bewachen |
-| Versorgungswagen | Wagen begleiten, sonst die Ladung zurueckholen |
-| Die Hochzeitstorte | Wagen begleiten, ohne neben ihm zu rennen |
+| Innenstadt | Erzbischof der Schwarzen Messe |
+| Industriebezirk | Der Schmiedeherr |
+| Hafenviertel | Der Himmelsadmiral |
+| Die Tiefe | Der Schrottbaron |
+| Wissenschaftsbezirk | Der Chronophagen-Monarch |
+| Aussenbezirk | Der Hueter des Moores |
+| Atoxic | Die Reaktorkathedrale |
 
-Definitionen: `assets/events/*.json`; Ausprobieren: `--map innenstadt --ereignis marktueberfall`. Entwurf und Stand:
+Dazwischen startet ein Direktor laufend kleinere Ereignisse an handgesetzten Orten, passend zur Phase und zur Fraktion der Karte.
+Mal wird verteidigt oder bewacht, mal mit **E** etwas geoeffnet, geloescht oder verschlossen, ein Wagen begleitet, ein Dieb verfolgt oder
+etwas Entlaufenes eingefangen.
+
+Definitionen: `assets/districts/*.json` und `assets/events/*.json`, Aufbau und Vorschaubefehle in [docs/WELTEREIGNISSE.md](docs/WELTEREIGNISSE.md); Ausprobieren: `--map innenstadt --ereignis marktueberfall`. Entwurf und Stand:
 [docs/OPEN_WORLD.md](docs/OPEN_WORLD.md).
 
 ## Spielstand

@@ -1,11 +1,19 @@
 {
   "faction": {
+    "presence": [{"map": "dietiefe", "groups": 4}, {"map": "aussenbezirk", "groups": 2}, {"map": "innenstadt", "groups": 2}, {"map": "hafenviertel", "groups": 1}, {"map": "industriebezirk", "groups": 1}],
     "id": "rustjack",
     "name": "Rostbuben-Pluenderer",
     "motto": "Was nicht festgeschraubt ist, gehoert uns.",
-    "levels": [1, 10],
-    "colour": [0.80, 0.44, 0.20]
+    "colour": [0.80, 0.44, 0.20],
+    "hideout": "junk_pile"
   },
+
+  "props": [
+    {"id": "junk_pile", "model": "models/enemies/rustjack/junk_pile.glb"},
+    {"id": "snap_trap", "model": "models/enemies/rustjack/snap_trap.glb"},
+    {"id": "scrap", "model": "models/enemies/rustjack/scrap_lump.glb", "spin": 9},
+    {"id": "crystal", "model": "models/enemies/rustjack/signal_crystal.glb", "spin": 9, "light": 5.0, "colour": [0.18, 0.52, 1.0]}
+  ],
 
   "items": [
     {"id": "schrott", "name": "Brauchbarer Schrott", "kind": "material"},
@@ -44,7 +52,6 @@
     {
       "id": "junk_snatcher",
       "name": "Schrottdieb",
-      "level": 2,
       "rank": "common",
       "archetype": "melee",
       "model": "models/enemies/rustjack/junk_snatcher.glb",
@@ -55,8 +62,8 @@
       "aggro": 17, "leash": 48, "ambush": 6.5, "assist": 14,
       "patrol": {"kind": "wander", "radius": 7, "pause": [1.5, 4.0]},
       "preferred": [1.0, 1.7],
-      "respawn": 45, "partyHealth": 0.15,
-      "xp": 22,
+      "partyHealth": 0.15,
+      "xp": 30,
       "loot": "schrottdieb",
       "posture": {"spine": 0.34, "neck": -0.30, "crouch": 0.10, "arms": 0.35, "elbows": 0.55},
       "attack": {"id": "krallenhieb", "name": "Krallenhieb", "kind": "strike", "anim": "claw_swipe",
@@ -71,7 +78,6 @@
     {
       "id": "lookout",
       "name": "Spaeher",
-      "level": 5,
       "rank": "specialist",
       "archetype": "ranged",
       "model": "models/enemies/rustjack/lookout.glb",
@@ -82,8 +88,8 @@
       "aggro": 24, "leash": 55, "assist": 24,
       "patrol": {"kind": "route", "pause": [2.0, 4.0], "route": [[-9, -4], [6, -9], [10, 5], [-5, 9]]},
       "preferred": [9.0, 14.0],
-      "respawn": 60, "partyHealth": 0.2,
-      "xp": 48,
+      "partyHealth": 0.2,
+      "xp": 65,
       "loot": "spaeher",
       "light": {"colour": [0.25, 0.62, 1.0], "strength": 2.2, "bone": "hand_l"},
       "posture": {"spine": 0.05, "carryLeft": 1.0},
@@ -92,7 +98,7 @@
       "abilities": [
         {"id": "signalladung", "name": "Signalladung", "kind": "lob", "anim": "signal_lob", "missile": "crystal",
          "windup": 0.65, "travel": 0.85, "cooldown": 7.5, "range": [5.0, 18.0], "radius": 2.9, "damage": 2.2, "knockback": 1.6},
-        {"id": "schnappfalle", "name": "Schnappfalle", "kind": "trap", "anim": "trap_plant", "missile": "trap", "opener": true,
+        {"id": "schnappfalle", "name": "Schnappfalle", "kind": "trap", "anim": "trap_plant", "missile": "snap_trap", "opener": true,
          "windup": 0.80, "cooldown": 13, "range": [0, 16.0], "radius": 0.9, "damage": 1.4, "slow": 0.85, "slowTime": 2.2, "duration": 24, "count": 2},
         {"id": "alarmsignal", "name": "Alarmsignal", "kind": "rally", "anim": "enemy_alert",
          "windup": 0.45, "cooldown": 22, "range": [0, 24.0], "radius": 26, "duration": 5, "guard": 0.15}
@@ -101,7 +107,6 @@
     {
       "id": "boiler_bruiser",
       "name": "Kesselbrecher",
-      "level": 8,
       "rank": "elite",
       "archetype": "melee",
       "model": "models/enemies/rustjack/boiler_bruiser.glb",
@@ -112,8 +117,8 @@
       "aggro": 20, "leash": 50, "assist": 18,
       "patrol": {"kind": "wander", "radius": 5, "pause": [3.0, 6.0]},
       "preferred": [1.4, 2.4],
-      "respawn": 150, "partyHealth": 0.45,
-      "xp": 190,
+      "partyHealth": 0.45,
+      "xp": 260,
       "loot": "kesselbrecher",
       "light": {"colour": [1.0, 0.45, 0.12], "strength": 1.6, "bone": "shoulder_r"},
       "posture": {"spine": 0.12, "neck": -0.08, "arms": 0.12, "spread": 0.22, "elbows": 0.35},
@@ -133,7 +138,6 @@
     {
       "id": "scrap_baron",
       "name": "Schrottbaron",
-      "level": 10,
       "rank": "boss",
       "archetype": "melee",
       "model": "models/enemies/rustjack/scrap_baron.glb",
@@ -144,8 +148,8 @@
       "aggro": 22, "leash": 45, "assist": 30,
       "patrol": {"kind": "guard"},
       "preferred": [1.8, 3.0],
-      "respawn": 420, "partyHealth": 0.6,
-      "xp": 900,
+      "partyHealth": 0.6,
+      "xp": 1200,
       "loot": "schrottbaron",
       "light": {"colour": [1.0, 0.50, 0.15], "strength": 3.0, "bone": "chest"},
       "posture": {"spine": 0.06, "spread": 0.16, "elbows": 0.25},
@@ -171,56 +175,28 @@
     }
   ],
 
-  "camps": [
-    {
-      "id": "feldrand", "name": "Schrotthaufen am Feldrand", "map": "aussenbezirk", "at": [28, 192], "radius": 16,
-      "props": [{"prop": "junk_pile", "at": [0, -5], "yaw": 0.4}],
-      "spawns": [
-        {"enemy": "junk_snatcher", "at": [-6, 0], "hidden": true},
-        {"enemy": "junk_snatcher", "at": [6, 2], "hidden": true},
-        {"enemy": "junk_snatcher", "at": [0, 5]}
-      ]
-    },
-    {
-      "id": "signalposten", "name": "Signalposten", "map": "aussenbezirk", "at": [112, 194], "radius": 20,
-      "props": [{"prop": "junk_pile", "at": [-7, 3], "yaw": 2.1}, {"prop": "junk_pile", "at": [9, -6], "yaw": 4.0}],
-      "spawns": [
-        {"enemy": "lookout", "at": [0, 0]},
-        {"enemy": "junk_snatcher", "at": [-9, -4], "hidden": true},
-        {"enemy": "junk_snatcher", "at": [5, 6]},
-        {"enemy": "junk_snatcher", "at": [9, 1]}
-      ]
-    },
-    {
-      "id": "kesselhof", "name": "Kesselhof", "map": "aussenbezirk", "at": [196, 226], "radius": 22,
-      "props": [{"prop": "junk_pile", "at": [-8, 8], "yaw": 1.0}, {"prop": "junk_pile", "at": [10, 8], "yaw": 5.2}],
-      "spawns": [
-        {"enemy": "boiler_bruiser", "at": [0, 0]},
-        {"enemy": "lookout", "at": [-8, 5]},
-        {"enemy": "junk_snatcher", "at": [6, -6]},
-        {"enemy": "junk_snatcher", "at": [11, 3], "hidden": true}
-      ]
-    },
-    {
-      "id": "baronsthron", "name": "Thron des Schrottbarons", "map": "aussenbezirk", "at": [264, 220], "radius": 26,
-      "props": [{"prop": "junk_pile", "at": [-6, 13], "yaw": 0.0}, {"prop": "junk_pile", "at": [6, 14], "yaw": 3.0},
-                {"prop": "junk_pile", "at": [-15, 2], "yaw": 1.6}, {"prop": "junk_pile", "at": [15, 2], "yaw": 4.6}],
-      "spawns": [
-        {"enemy": "scrap_baron", "at": [0, 6]},
-        {"enemy": "lookout", "at": [-13, -6]},
-        {"enemy": "lookout", "at": [13, -6]}
-      ]
-    }
+  "groups": [
+    {"id": "schrottsammler", "name": "Schrottsammler", "distance": [45, 5000], "ambush": 0.35, "limit": 3, "respawn": 20,
+     "maps": [{"map": "dietiefe", "weight": 3}, {"map": "aussenbezirk", "weight": 3}, {"map": "innenstadt", "weight": 3}, {"map": "hafenviertel", "weight": 3}, {"map": "industriebezirk", "weight": 3}],
+     "members": [{"enemy": "junk_snatcher", "count": [2, 4]}]},
+    {"id": "signaltrupp", "name": "Signaltrupp", "distance": [65, 5000], "ambush": 0.15, "limit": 2, "respawn": 45,
+     "maps": [{"map": "dietiefe", "weight": 3}, {"map": "aussenbezirk", "weight": 2}, {"map": "innenstadt", "weight": 2}, {"map": "hafenviertel", "weight": 2}, {"map": "industriebezirk", "weight": 2}],
+     "members": [{"enemy": "lookout", "count": [1, 2]}, {"enemy": "junk_snatcher", "count": [1, 3]}]},
+    {"id": "kesseltrupp", "name": "Kesseltrupp", "distance": [120, 5000], "limit": 1, "respawn": 150,
+     "maps": [{"map": "dietiefe", "weight": 1.2}, {"map": "aussenbezirk", "weight": 0.6}, {"map": "innenstadt", "weight": 0.6}, {"map": "hafenviertel", "weight": 0.6}, {"map": "industriebezirk", "weight": 0.6}],
+     "members": [{"enemy": "boiler_bruiser", "count": [1, 1]}, {"enemy": "lookout", "count": [0, 1]}, {"enemy": "junk_snatcher", "count": [1, 3]}]},
+    {"id": "gefolge_des_barons", "name": "Gefolge des Schrottbarons", "distance": [200, 5000], "limit": 1, "respawn": 420,
+     "maps": [{"map": "dietiefe", "weight": 0.5}],
+     "members": [{"enemy": "scrap_baron", "count": [1, 1]}, {"enemy": "lookout", "count": [1, 2]}, {"enemy": "junk_snatcher", "count": [1, 2]}]}
   ],
-
   "quests": [
-    {"id": "langfinger", "name": "Langfinger im Feld", "text": "Die Rostbuben pluendern die Hoefe. Vertreibe die Schrottdiebe.",
-     "map": "aussenbezirk", "kill": "junk_snatcher", "count": 6, "camp": "feldrand", "xp": 120, "coins": 25},
+    {"id": "langfinger", "name": "Langfinger unterwegs", "text": "Rostbuben ziehen pluendernd durch die Strassen. Vertreibe die Schrottdiebe.",
+     "kill": "junk_snatcher", "count": 6, "xp": 300, "coins": 30},
     {"id": "blinde_signale", "name": "Blinde Signale", "text": "Nimm den Spaehern ihre Signalkristalle ab.",
-     "map": "aussenbezirk", "collect": "signalkristall", "count": 2, "camp": "signalposten", "after": "langfinger", "xp": 180, "coins": 40},
-    {"id": "druck_ablassen", "name": "Druck ablassen", "text": "Bringe den Kesselbrecher im Kesselhof zu Fall.",
-     "map": "aussenbezirk", "kill": "boiler_bruiser", "count": 1, "camp": "kesselhof", "after": "blinde_signale", "xp": 260, "coins": 60},
-    {"id": "schrottbaron", "name": "Der Schrottbaron", "text": "Stuerze den Anfuehrer der Rostbuben von seinem Thron.",
-     "map": "aussenbezirk", "kill": "scrap_baron", "count": 1, "camp": "baronsthron", "after": "druck_ablassen", "xp": 600, "coins": 200, "power": 0.05}
+     "collect": "signalkristall", "count": 2, "after": "langfinger", "xp": 450, "coins": 50},
+    {"id": "druck_ablassen", "name": "Druck ablassen", "text": "Ein Kesselbrecher stampft mit seinem Trupp durch den Aussenbezirk. Bringe ihn zu Fall.",
+     "map": "dietiefe", "kill": "boiler_bruiser", "count": 1, "after": "blinde_signale", "xp": 700, "coins": 80},
+    {"id": "schrottbaron", "name": "Der Schrottbaron", "text": "Stuerze den Anfuehrer der Rostbuben. Er zieht mit seinem Gefolge weit draussen umher.",
+     "map": "dietiefe", "kill": "scrap_baron", "count": 1, "after": "druck_ablassen", "xp": 1500, "coins": 250, "power": 0.05}
   ]
 }

@@ -100,8 +100,14 @@ std::string writeSave(const SaveGame& save) {
         out << "{\"map\": " << quoted(pin.first) << ", \"x\": " << pin.second.at.x << ", \"z\": " << pin.second.at.y
             << ", \"colour\": " << int(pin.second.colour) << "}";
     });
+    if (!save.world.empty()) out << ",\n  \"worldTime\": " << int64_t(save.worldTime) << ",\n  \"world\": " << save.world;
+    if (!save.events.empty()) out << ",\n  \"worldEvents\": " << save.events;
     out << "\n}\n";
     return out.str();
+}
+
+double absence(const SaveGame& save, double now) {
+    return save.worldTime > 0 ? std::clamp(now - save.worldTime, 0.0, LONGEST_ABSENCE) : 0.0;
 }
 
 bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& problems) {
@@ -146,6 +152,12 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
         if (std::any_of(ranks.begin(), ranks.end(), [](int rank) { return rank < 0 || rank > EVOLUTION_RANKS; })) entry.complain("'ranks' muss zwischen 0 und 3 liegen");
         save.abilities[entry.text("id", true)] = ranks;
     }
+    if (r.has("world")) {
+        const mm::JsonVal* written = root.get("worldTime");
+        save.worldTime = written && written->kind == mm::JsonVal::Num ? written->num : 0.0;
+        save.world = mm::writeJson(*root.get("world"));
+    }
+    if (r.has("worldEvents")) save.events = mm::writeJson(*root.get("worldEvents"));
     for (const JsonReader& piece : r.list("outfit")) save.outfit.push_back(readPiece(piece));
     for (const JsonReader& entry : r.list("pins")) {
         MapPin pin;

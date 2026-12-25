@@ -11,6 +11,10 @@ namespace {
 constexpr float RECOVERY_AFTER_ABILITY = 0.45f;
 constexpr float AIM_LOCK_SHARE = 0.7f;
 constexpr float BARRAGE_GAP = 0.22f;
+constexpr float SKY_DRIFT = 3.5f;
+constexpr float LANDING_BELOW_HAND = 1.2f;
+constexpr float HELPER_REACH = 40.0f;
+constexpr int MOST_HELPERS = 4;
 constexpr float THROW_HEIGHT = 1.35f;
 constexpr float MUZZLE_AHEAD = 0.6f;
 constexpr float HIT_BODY_RADIUS = 0.3f;
@@ -18,6 +22,11 @@ constexpr float PULL_STOP = 1.8f;
 constexpr float KNOCK_SECONDS = 0.24f;
 constexpr float TRAP_REACH = 0.35f;
 constexpr float RALLY_AMOUNT_OF_THREAT = 1.0f;
+constexpr float WORTH_MENDING = 0.8f;
+constexpr float POOL_TICK = 0.5f;
+constexpr float POOL_SLOW_SECONDS = 0.9f;
+constexpr float POOL_REACH_UP = 1.8f;
+constexpr size_t MAX_POOLS = 24;
 
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
@@ -35,13 +44,17 @@ const EnemyAbility* WorldSim::enemyAbility(const Actor& a) const {
 
 int WorldSim::chooseEnemyAbility(const Actor& a, const EnemyDef& def, float distance) const {
     const EnemyState& e = a.enemy;
-    if (e.forced >= 0) return e.forced;
+    if (e.forced >= 0) return stanceAllows(a, def, def.abilities[size_t(e.forced)]) ? e.forced : -1;
     if (a.attackCooldown > 0) return -1;
     int best = -1;
     for (int i = int(def.abilities.size()) - 1; i >= 0; --i) {
         const EnemyAbility& ability = def.abilities[size_t(i)];
         if (e.cooldown[size_t(i)] > 0 || e.phase < ability.minPhase) continue;
         if (distance < ability.range.min || distance > ability.range.max) continue;
+        if (!stanceAllows(a, def, ability)) continue;
+        if (ability.kind == EnemyAbilityKind::Airdrop && helpersNear(a, ability.summon, HELPER_REACH) >= MOST_HELPERS) continue;
+        if (ability.kind == EnemyAbilityKind::Mend && !allyNeedsMending(a, ability)) continue;
+        if (ability.kind == EnemyAbilityKind::Rewind && !worthRewinding(a)) continue;
         const bool preferred = best < 0 || best == 0 || (i > 0 && ability.cooldown > def.abilities[size_t(best)].cooldown);
         if (i == 0 ? best < 0 : preferred) best = i;
     }
@@ -67,6 +80,8 @@ Telegraph WorldSim::enemyTelegraph(const Actor& a, const EnemyDef& def, const En
     t.slow = ability.slow;
     t.slowTime = ability.slowTime;
     t.knockback = ability.knockback;
+    t.pool = ability.pool;
+    t.curse = curseOf(a, ability.curse);
     t.animStarted = true;
     return t;
 }
@@ -75,6 +90,7 @@ void WorldSim::telegraphAbility(Actor& a, const EnemyDef& def, const EnemyAbilit
     const Vec2 here = flat(a.anim.pos), ahead = heading(a.anim.yaw);
     const float height = THROW_HEIGHT * a.anim.scale;
     const Vec3 muzzle = a.anim.pos + Vec3{ahead.x * MUZZLE_AHEAD, height, ahead.y * MUZZLE_AHEAD};
+    const size_t first = telegraphs_.size();
     switch (ability.kind) {
         case EnemyAbilityKind::Area: {
             Telegraph t = enemyTelegraph(a, def, ability, here, windup);
@@ -93,27 +109,47 @@ void WorldSim::telegraphAbility(Actor& a, const EnemyDef& def, const EnemyAbilit
             break;
         }
         case EnemyAbilityKind::Leap: telegraphs_.push_back(enemyTelegraph(a, def, ability, a.enemy.aim, windup + ability.travel)); break;
+        case EnemyAbilityKind::Blink:
+        case EnemyAbilityKind::Rewind:
+            telegraphs_.push_back(enemyTelegraph(a, def, ability, a.enemy.aim, windup));
+            telegraphs_.back().arrival = true;
+            break;
         case EnemyAbilityKind::Lob: {
             Telegraph t = enemyTelegraph(a, def, ability, a.enemy.aim, windup + ability.travel);
-            t.missile = ability.missile;
-            t.flight = ability.travel;
-            t.launch = muzzle;
+            throwDown(a, ability, muzzle, t);
             telegraphs_.push_back(t);
             break;
         }
+        case EnemyAbilityKind::Airdrop:
         case EnemyAbilityKind::Barrage:
             for (int k = 0; k < ability.count; ++k) {
                 const float angle = float(rng_.range(0, 2 * PI)), reach = k == 0 ? 0.0f : ability.spread * std::sqrt(float(rng_.range(0.2, 1.0)));
                 Telegraph t = enemyTelegraph(a, def, ability, a.enemy.aim + heading(angle) * reach, windup + ability.travel + BARRAGE_GAP * float(k));
-                t.missile = ability.missile;
-                t.flight = ability.travel;
-                t.launch = muzzle;
+                throwDown(a, ability, muzzle, t);
+                t.summon = ability.kind == EnemyAbilityKind::Airdrop ? ability.summon : -1;
                 telegraphs_.push_back(t);
             }
             break;
         default: return;
     }
+    echoTelegraphs(ability, first);
     events_.push_back({CombatEvent::Telegraph, a.id, a.target, 0, a.anim.pos});
+}
+
+void WorldSim::throwDown(const Actor& a, const EnemyAbility& ability, Vec3 muzzle, Telegraph& t) const {
+    t.missile = ability.missile;
+    t.flight = ability.travel;
+    t.launch = muzzle;
+    t.drop = LANDING_BELOW_HAND + a.enemy.lift;
+    if (ability.sky <= 0) return;
+    const float floor = ground_.height(t.center.x, t.center.y, a.anim.pos.y);
+    t.launch = {t.center.x + SKY_DRIFT, floor + ability.sky, t.center.y + SKY_DRIFT};
+    t.drop = ability.sky;
+}
+
+int WorldSim::summonTarget(const Telegraph& t) const {
+    const auto owner = std::find_if(actors_.begin(), actors_.end(), [&](const Actor& o) { return o.id == t.owner; });
+    return owner != actors_.end() ? owner->target : 0;
 }
 
 void WorldSim::beginEnemyAbility(Actor& a, const EnemyDef& def, int index, Vec2 at) {
@@ -126,6 +162,7 @@ void WorldSim::beginEnemyAbility(Actor& a, const EnemyDef& def, int index, Vec2 
     e.released = false;
     e.cooldown[size_t(index)] = ability.cooldown;
     e.aim = length(toward) > ability.range.max ? here + toward * (ability.range.max / length(toward)) : at;
+    if (ability.kind == EnemyAbilityKind::Blink || ability.kind == EnemyAbilityKind::Rewind) e.aim = arrivalOf(a, ability, at);
     if (length(toward) > 1e-3f) a.anim.yaw = std::atan2(toward.x, toward.y);
     a.casting = windup;
     a.combo = 0;
@@ -135,6 +172,7 @@ void WorldSim::beginEnemyAbility(Actor& a, const EnemyDef& def, int index, Vec2 
     a.anim.actionTime = 0;
     a.anim.skillAnim = ability.anim;
     e.rate = skillAnimTiming(ability.anim).release / windup;
+    wardCaster(a, ability, windup);
     telegraphAbility(a, def, ability, windup);
 }
 
@@ -163,6 +201,7 @@ void WorldSim::driveEnemyAbility(Actor& a, const EnemyDef& def, float dt) {
     if (!e.released && s.actionTime >= timing.release) {
         e.released = true;
         a.casting = 0;
+        if (def.heat.active()) e.heat += ability.heat;
         e.rate = timing.dash > 0 && ability.travel > 0 ? timing.dash / ability.travel : 1.0f;
         releaseEnemyAbility(a, def, ability);
     }
@@ -186,6 +225,10 @@ void WorldSim::releaseEnemyAbility(Actor& a, const EnemyDef& def, const EnemyAbi
         case EnemyAbilityKind::Throw: enemyThrow(a, def, ability); break;
         case EnemyAbilityKind::Trap: plantTraps(a, def, ability); break;
         case EnemyAbilityKind::Rally: rallyAllies(a, ability); break;
+        case EnemyAbilityKind::Mend: mendAllies(a, ability); break;
+        case EnemyAbilityKind::Vault: vault(a, ability); break;
+        case EnemyAbilityKind::Blink: blink(a); break;
+        case EnemyAbilityKind::Rewind: rewind(a, ability); break;
         case EnemyAbilityKind::Leap: shove(a, a.enemy.aim - here, length(a.enemy.aim - here), std::max(ability.travel, 0.05f)); break;
         case EnemyAbilityKind::Charge: shove(a, heading(a.anim.yaw), ability.distance, std::max(ability.travel, 0.05f)); break;
         case EnemyAbilityKind::Summon:
@@ -211,7 +254,9 @@ void WorldSim::enemyStrike(Actor& a, const EnemyDef& def, const EnemyAbility& ab
         if (distance > 0.4f && std::abs(angleDiff(a.anim.yaw, std::atan2(d.x, d.y))) > ability.halfAngle) continue;
         const bool dodged = o.anim.action == Action::Dodge && o.anim.actionTime < DODGE_BURST;
         damageFrom(a.id, a.anim.pos, o, amount);
-        if (!dodged) afflict(o, ability.slow, ability.slowTime, ability.knockback, flat(a.anim.pos));
+        if (dodged) continue;
+        afflict(o, ability.slow, ability.slowTime, ability.knockback, flat(a.anim.pos));
+        layCurse(o, curseOf(a, ability.curse), a.id);
     }
 }
 
@@ -225,11 +270,13 @@ void WorldSim::enemyThrow(Actor& a, const EnemyDef& def, const EnemyAbility& abi
         p.from = a.faction;
         p.dir = direction;
         p.pos = a.anim.pos + Vec3{direction.x * MUZZLE_AHEAD, std::min(THROW_HEIGHT * a.anim.scale, THROW_HEIGHT), direction.y * MUZZLE_AHEAD};
+        if (a.enemy.lift > 0 && length(toward) > 1e-3f) p.climb = -a.enemy.lift / length(toward);
         p.speed = ability.speed;
         p.left = ability.range.max * 1.3f;
         p.damage = def.damage * ability.damage * outgoing(a);
         p.slow = ability.slow, p.slowTime = ability.slowTime, p.knockback = ability.knockback;
         p.missile = ability.missile;
+        p.curse = curseOf(a, ability.curse);
         projectiles_.push_back(p);
     }
 }
@@ -254,6 +301,7 @@ void WorldSim::plantTraps(Actor& a, const EnemyDef& def, const EnemyAbility& abi
         trap.damage = def.damage * ability.damage * outgoing(a);
         trap.slow = ability.slow, trap.slowTime = ability.slowTime;
         trap.look = ability.missile;
+        trap.curse = curseOf(a, ability.curse);
         traps_.push_back(trap);
     }
 }
@@ -264,9 +312,78 @@ void WorldSim::rallyAllies(Actor& a, const EnemyAbility& ability) {
         if (!o.enemy.active() || !o.alive() || o.enemy.hidden() || length(flat(o.anim.pos) - flat(a.anim.pos)) > ability.radius) continue;
         o.fx.guard = ability.guard;
         o.fx.guardTime = ability.duration;
+        if (ability.ward > 0) raiseBarrier(o, ability.ward * o.maxHp, ability.duration);
         if (ability.shield > 0) o.fx.shield = std::max(o.fx.shield, ability.shield), o.fx.shieldTime = ability.duration;
         if (target && o.threat.empty()) o.threat.add(target->id, RALLY_AMOUNT_OF_THREAT);
     }
+}
+
+bool WorldSim::allyNeedsMending(const Actor& a, const EnemyAbility& ability) const {
+    const int faction = enemyDef(a)->faction;
+    return std::any_of(actors_.begin(), actors_.end(), [&](const Actor& o) {
+        return o.enemy.active() && o.alive() && !o.enemy.hidden() && enemyDef(o)->faction == faction && o.hp < WORTH_MENDING * o.maxHp &&
+               length(flat(o.anim.pos) - flat(a.anim.pos)) <= ability.radius;
+    });
+}
+
+void WorldSim::mendAllies(Actor& a, const EnemyAbility& ability) {
+    const int faction = enemyDef(a)->faction;
+    const float seconds = std::max(ability.duration, 1.0f);
+    for (Actor& o : actors_) {
+        if (!o.enemy.active() || !o.alive() || o.enemy.hidden() || enemyDef(o)->faction != faction) continue;
+        if (length(flat(o.anim.pos) - flat(a.anim.pos)) > ability.radius) continue;
+        o.enemy.mend = ability.mend / seconds;
+        o.enemy.mendTime = seconds;
+        if (ability.guard > 0) o.fx.guard = ability.guard, o.fx.guardTime = seconds;
+    }
+}
+
+void WorldSim::spillPool(const Telegraph& t) {
+    const Actor* owner = find(t.owner);
+    if (!owner || !enemyDef(*owner)) return;
+    const Vec2 at = t.shape == Telegraph::Cone ? t.center + heading(t.yaw) * (t.radius * 0.5f) : t.center;
+    addPool(*owner, t.pool, at);
+}
+
+void WorldSim::addPool(const Actor& owner, const EnemyPoolSpec& spec, Vec2 at) {
+    const EnemyDef& def = *enemyDef(owner);
+    EnemyPool pool;
+    pool.owner = owner.id;
+    pool.faction = def.faction;
+    pool.pos = {at.x, ground_.height(at.x, at.y, owner.anim.pos.y), at.y};
+    pool.radius = spec.radius;
+    pool.left = pool.total = spec.seconds;
+    pool.damage = def.damage * spec.damage;
+    pool.slow = spec.slow;
+    pool.mend = spec.mend;
+    pool.stall = spec.stall;
+    pool.haste = spec.haste;
+    if (pools_.size() >= MAX_POOLS) pools_.erase(pools_.begin());
+    pools_.push_back(pool);
+}
+
+void WorldSim::updatePools(float dt) {
+    for (Actor& a : actors_) a.enemy.poolMend = a.enemy.poolHaste = 0;
+    for (EnemyPool& pool : pools_) {
+        pool.left -= dt;
+        pool.tick += dt;
+        const bool bites = pool.tick >= POOL_TICK;
+        if (bites) pool.tick -= POOL_TICK;
+        for (size_t i = 0; i < actors_.size(); ++i) {
+            Actor& o = actors_[i];
+            if (!o.alive() || o.instance || length(flat(o.anim.pos) - flat(pool.pos)) > pool.radius || std::abs(o.anim.pos.y - pool.pos.y) > POOL_REACH_UP) continue;
+            if (const EnemyDef* def = enemyDef(o); def && def->faction == pool.faction) {
+                o.enemy.poolMend = std::max(o.enemy.poolMend, pool.mend);
+                o.enemy.poolHaste = std::max(o.enemy.poolHaste, pool.haste);
+            }
+            if (o.faction != Faction::Player || o.anim.airborne) continue;
+            stallHero(o, pool.stall);
+            if (!bites) continue;
+            if (pool.damage > 0) damageFrom(pool.owner, pool.pos, o, pool.damage * POOL_TICK, 1.0f, false);
+            afflict(o, pool.slow, POOL_SLOW_SECONDS, 0, flat(pool.pos));
+        }
+    }
+    std::erase_if(pools_, [](const EnemyPool& p) { return p.left <= 0; });
 }
 
 void WorldSim::updateTraps(float dt) {
@@ -283,6 +400,7 @@ void WorldSim::updateTraps(float dt) {
             if (o.anim.action == Action::Dodge && o.anim.actionTime < DODGE_BURST) continue;
             damageFrom(trap.owner, trap.pos, o, trap.damage);
             afflict(o, trap.slow, trap.slowTime, 0, flat(trap.pos));
+            layCurse(o, trap.curse, trap.owner);
             events_.push_back({CombatEvent::Impact, trap.owner, o.id, trap.damage, trap.pos});
             trap.left = 0;
         }

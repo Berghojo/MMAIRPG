@@ -794,16 +794,16 @@ void WorldSim::assignRaidJobs() {
                 for (int& job : run_.ringJob) assignCrew(s.pos, job);
 }
 
-Vec2 WorldSim::botMove(const Actor& a, Vec2 goal, float slack) {
+Vec2 WorldSim::botMove(Actor& a, Vec2 goal, float slack) {
     const Vec2 d = goal - flat(a.anim.pos);
     const float l = length(d);
     if (l < slack) return {0, 0};
     const float speed = std::min(1.0f, 0.35f + (l - slack) * 0.5f);
-    if (!(dungeon_ && run_.active && a.instance)) return d * (speed / l);
+    if (!(dungeon_ && run_.active && a.instance)) return botCourse(a, goal) * speed;
     return steer(a, goal) * speed;
 }
 
-bool WorldSim::escapeSegment(const Actor& a, Vec2& move) {
+bool WorldSim::escapeSegment(Actor& a, Vec2& move) {
     if (!dungeon_ || !run_.active || !a.instance) return false;
     const Vec2 me = flat(a.anim.pos);
     const uint64_t pending = pendingSegments(telegraphs_);

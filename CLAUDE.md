@@ -273,17 +273,40 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
   After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung` (all 1280 builds).
 - Enemy factions (docs/GEGNER.md): `assets/enemies/<faction>.json` -> `game/content/enemy_defs.*` (`EnemyCatalog`, strict loader: a
-  file with any problem is rejected with its path). `WorldSim::setEnemies` switches the camp enemies on (tests without it
-  are unaffected); `Actor::enemy.def >= 0` marks them. Sim: `enemy_sim.cpp` (camps, AI modes, phases), `enemy_abilities.cpp`
-  (kinds, telegraphs, traps, `afflict` for slows and knockback on players), `enemy_rewards.cpp` (XP, loot, quests). Abilities run as
+  file with any problem is rejected with its path). Enemies have **no level**: factions are equally strong per rank (test), and health follows the
+  square root of the hero's power (`HERO_MIGHT_SHARE`). `WorldSim::setEnemies` switches the roaming enemies on (tests without it
+  are unaffected); `Actor::enemy.def >= 0` marks them. Sim: `enemy_groups.cpp` (roaming groups: scouts
+  probe clear corridors out from the hero, groups settle out of sight, march in file, dissolve when far; no fixed camps), `enemy_sim.cpp` (AI modes, phases, heat and frontal armour), `enemy_abilities.cpp`
+  (kinds, telegraphs, traps, lingering pools, mending, `afflict` for slows and knockback on players), `enemy_wards.cpp` (curse marks on players in `fx.curse`, barriers that
+  absorb before health, break into a stagger and recharge), `enemy_flight.cpp` (hover, crash landings, vaults; `EnemyState::lift` is the height above
+  `footing`), `enemy_time.cpp` (blink, echoes, rewind through
+  `EnemyState::past`, stalled hero cooldowns in `fx.stall`), `enemy_rewards.cpp` (XP, loot, quests). Abilities run as
   `Action::Skill` with a `SkillAnim` (`enemy_anim.*`; class abilities use `AbilityId` instead); `EnemyState::rate` stretches the wind-up so the
   pose's release falls on the end of `windup`. Client: `enemy_view.*` (GLB models with their own joints, `enemy_rig.*` retargets the
-  humanoid pose and grounds the feet), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in
+  humanoid pose and grounds the feet; `leg_*` joints switch to `poseWalker`, four legs with IK, a `core` joint to `poseFloater`; `orbit_*` joints spin, `float_*` bob), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in
   `tools/blender/enemies/<faction>/`; one shared atlas per faction, its tiles are baked in place, so bake sequentially.
+  Water that groups must avoid is `assets/maps/<map>/water.json` (`tools/extract_map_water.py`; rerun after map changes).
 - Open world events: `assets/events/<map>.json` -> `game/content/event_defs.*` (strict loader, shares `json_reader.hpp` with the
   enemy files) -> `game/sim/event_sim.cpp` (director, stages, waves; raiders walk to their objective via `raidObjective`,
   enemy_sim.cpp). Cities have no calm zones and events have no cap. Sites must be free ground at or below the map's spawn
-  height (`findSpawn` / `floorAt` measure from it); test 'Angreifer erreichen an jedem Ort der Karte ihre Ziele' checks every site.
+  height (`findSpawn` / `floorAt` measure from it); tests 'Angreifer erreichen ihre Ziele an jedem Ort' and 'jedes laesst sich gewinnen' check
+  every site and play every event. Each map has its own themed set around its home faction, tied to district phases (`phases`, `needs`, `success`/`failure`); the finale is the titan of `assets/districts/<map>.json`. `prop` is a kit prop or, with a
+  slash, a path under `assets/models/`; `marker`, `action`, `counter` are the on-screen words of a stage.
+- Districts and titans (docs/WELTEREIGNISSE.md): `assets/districts/<map>.json` -> `game/content/district_defs.*` (strict loader) -> `game/sim/district_world.*`
+  (`DistrictWorld`: phases, structures, flags, contributions, runs for all maps, saved) and `game/sim/colossal_sim.cpp` (the boss: parts, telegraphs, stages, `raze`). A `structures` entry has either `model` (placed set piece with one model per state, `tools/blender/structures/<map>.py`) or
+  `building` (a real house by its `scene.json` name, or a landmark prop `prop_<name>`; `buildingIndex`). `SectorCollision` swaps set pieces and razes houses in
+  `MeshCollision::setRazed`; `game/district_view.cpp` draws them: houses are cut by `RuinCut` (`RUINS`, shaders_pbr.hpp, at most `MAX_RUINS` at once, instance meta.z
+  bits 8 to 15), rubble and scaffolds are pieces from `titan_parts.py`. After a map rebuild check that the building names still exist (test 'Stadthaeuser
+  stuerzen wirklich ein'). Look at it with `--bezirksphase <phase> --zerstoerung <0..1> --vorlauf <s> --weltzeit <x> --ui welt`; in the running game Ctrl+B
+  wakes the titan, Ctrl+Shift+B skips to the next phase (`steerDistrictByHand`, district_view.cpp).
+- A titan travels: `colossus.route` (`game/content/boss_route.*`) is a graph of nodes and one-way edges, `game/sim/boss_navigation.*` weighs and chooses edges from the
+  district's flags, `game/sim/colossal_walk.cpp` moves it, sets feet and crushes houses within `girth` of its line. `way` is the titan's line, `trail` the heroes'
+  path beside it; both are needed. Test 'jedes Bauteil ist vom Kampfplatz aus zu Fuss erreichbar' guards the arenas (`field`, `parts`), rerun it after map rebuilds.
+  Event selection in three zones (`zone`: front, active, rear), chains, scaling and shares live in `event_orchestration.*`, running events are saved by `event_store.cpp`.
+- Titan figures: one script per boss in `tools/blender/titans/` (`titan_kit.py`; Z up, front -Y, each rigid piece modelled around its joint) written to `assets/models/titans/`,
+  assembled by `figure` and `legs` in the district JSON, posed by `titan_figure.*` / `titan_legs.*`. Targets: `docs/concept/titan_*.png`.
+- Bots find their way with `open_way.*` (A* on the collision mesh, only when a hero stalls or its target is on another level) and leap ledges with the steam jump (`leapLedge`, bots.cpp).
+  Floors of razed houses stay walkable (`MeshCollisionBvh::floorLimit`).
 - Saved progress: `game/sim/save_game.*` (JSON, ids not indices; ids the game no longer knows are kept). Anything a hero earns
   goes into `SaveGame`, `writeSave`, `readSave` and `WorldSim::saveProgress` / `restoreProgress`. A file that cannot be read is
   never overwritten. Headless, studio and simulation runs do not save unless `--spielstand` is given.

@@ -1,0 +1,924 @@
+{
+  "events": [
+    {
+      "id": "enterkommando_kai",
+      "name": "Entern am Kai",
+      "map": "hafenviertel",
+      "announce": "Korsaren entern die Kaimauer! Rettet die Fracht!",
+      "prop": "prop_crates",
+      "patience": 240,
+      "integrity": 170,
+      "xp": 450,
+      "coins": 60,
+      "success": {"flags": {"korsaren_geschlagen": 1}, "progress": -0.05},
+      "failure": {"progress": 0.07},
+      "sites": [
+        {"at": [5, 196], "entries": [[22, 13], [-18, 18], [-20, -12]], "objectives": [[13, 0], [-2, 9], [-11, -7]]},
+        {"at": [-452, 176], "entries": [[25, 0], [-22, -13], [5, -18]], "objectives": [[13, 0], [-11, -7], [9, -9]]},
+        {"at": [524, 209], "entries": [[25, 0], [-13, 22]], "objectives": [[13, 0], [-3, 13], [6, 11]]}
+      ],
+      "stages": [
+        {"id": "halten", "text": "Schuetze die Fracht", "goal": "defend", "time": 240, "marker": "FRACHT", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}, {"enemy": "glider_scout", "count": 1}]}, {"delay": 80, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "leuchtfeuer",
+      "name": "Das Leuchtfeuer",
+      "map": "hafenviertel",
+      "announce": "Das Leuchtfeuer darf nicht erloeschen, ein Schiff laeuft ein!",
+      "prop": "prop_aether_brazier",
+      "patience": 240,
+      "xp": 350,
+      "coins": 45,
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
+      "sites": [
+        {"at": [-16, 240], "entries": [[-12, -22], [22, -12]]},
+        {"at": [-298, 205], "entries": [[-18, -18], [13, -22]]},
+        {"at": [300, 240], "entries": [[25, 0], [-22, 12]]}
+      ],
+      "stages": [
+        {"id": "licht", "text": "Halte das Leuchtfeuer am Brennen", "goal": "hold", "time": 210, "amount": 60, "marker": "LEUCHTFEUER", "waves": [{"delay": 8, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}, {"delay": 42, "enemies": [{"enemy": "glider_scout", "count": 1}, {"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "fischfaesser",
+      "name": "Heringe auf der Flucht",
+      "map": "hafenviertel",
+      "announce": "Die Heringsfaesser rollen davon!",
+      "prop": "prop_barrels",
+      "patience": 240,
+      "xp": 250,
+      "coins": 45,
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
+      "sites": [
+        {"at": [-167, 134], "entries": [[0, 25], [-6, -24], [21, 0]], "objectives": [[13, 0], [-3, 13], [-5, -3], [4, -4], [-6, -11]]},
+        {"at": [229, 112], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [6, 11], [-9, 2], [-7, 11], [5, -3]]},
+        {"at": [427, 153], "entries": [[25, 0], [0, 25], [-24, 6]], "objectives": [[13, 0], [-3, 13], [-13, 3], [0, -9], [5, 3]]}
+      ],
+      "stages": [
+        {"id": "fangen", "text": "Halte die Faesser auf", "goal": "collect", "time": 150, "flee": 3.4, "marker": "FASS", "counter": "Gestoppt"}
+      ]
+    },
+    {
+      "id": "schmuggelfahrt",
+      "name": "Schmuggelgut",
+      "map": "hafenviertel",
+      "announce": "Ein Karren ohne Papiere, ein Fuhrmann mit Angst. Bringt ihn durch!",
+      "prop": "prop_cargo_handcart",
+      "patience": 240,
+      "integrity": 130,
+      "xp": 350,
+      "coins": 45,
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
+      "sites": [
+        {"at": [197, 129], "entries": [[0, 25], [24, -6]], "path": [[0, 0], [0, 48], [-6, 96]]},
+        {"at": [-420, 120], "entries": [[24, 6], [-24, -6]], "path": [[0, 0], [-40, -5], [-74, -19]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Begleite den Schmuggelkarren", "goal": "escort", "time": 330, "marker": "SCHMUGGELKARREN", "fallback": "zurueck", "waves": [{"progress": 0.15, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.6, "enemies": [{"enemy": "glider_scout", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]},
+        {"id": "zurueck", "text": "Hol das Schmuggelgut zurueck", "goal": "hunt", "time": 150, "waves": [{"delay": 0, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "seekartendieb",
+      "name": "Der Seekartendieb",
+      "map": "hafenviertel",
+      "announce": "Ein Gleiterspaeher flieht mit den Seekarten des Hafenmeisters!",
+      "patience": 240,
+      "xp": 250,
+      "coins": 60,
+      "success": {"progress": -0.04},
+      "failure": {"progress": 0.06},
+      "sites": [
+        {"at": [-152, 226], "entries": [[24, -6], [-5, -20]], "objectives": [[6, -6], [0, -13], [13, 3]]},
+        {"at": [262, 165], "entries": [[25, 0], [6, 24], [-24, 6]], "objectives": [[13, 0], [-2, 9], [6, -6]]}
+      ],
+      "stages": [
+        {"id": "jagd", "text": "Hol den Seekartendieb ein", "goal": "chase", "time": 75, "alias": "Seekartendieb", "marker": "KARTENDIEB", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "ankerketten",
+      "name": "Unter fremder Flagge",
+      "map": "hafenviertel",
+      "announce": "Ein Korsarenschiff hat den Hafen am Haken! Loest die Ankerketten!",
+      "prop": "enemies/skybrass/sky_anchor",
+      "patience": 240,
+      "xp": 350,
+      "coins": 45,
+      "success": {"flags": {"luftschiff_erkannt": 1}, "progress": -0.05},
+      "failure": {"progress": 0.07},
+      "sites": [
+        {"at": [-621, 142], "entries": [[25, 0], [-18, -18]], "objectives": [[13, 0], [-8, -5], [9, -9]]},
+        {"at": [701, 185], "entries": [[-12, -22], [18, -18], [-16, 9]], "objectives": [[-11, -7], [9, -9], [0, -13]]},
+        {"at": [101, 250], "entries": [[25, 0], [-25, 0], [0, -25]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
+      ],
+      "stages": [
+        {"id": "ketten", "text": "Loese die drei Ankerketten", "goal": "valves", "time": 180, "marker": "ANKERKETTE", "action": "Ankerkette loesen", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}, {"enemy": "glider_scout", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "frachtliste",
+      "name": "Die Frachtliste",
+      "map": "hafenviertel",
+      "announce": "Sieben Kisten, sechs auf der Liste. Wo ist der Rest?",
+      "prop": "prop_crates",
+      "phases": ["normal"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "success": {"progress": -0.05},
+      "failure": {"progress": 0.05},
+      "sites": [
+        {"at": [5, 196], "entries": [[22, 13], [-18, 18], [-20, -12]], "objectives": [[13, 0], [-2, 9], [-11, -7]]},
+        {"at": [229, 112], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -3], [6, 11]]}
+      ],
+      "stages": [
+        {"id": "bringen", "text": "Bring die Fracht zum Lager", "goal": "deliver", "time": 210, "marker": "FRACHT", "counter": "Gebracht", "waves": [{"delay": 10, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "kapitaensgeleit",
+      "name": "Geleit fuer den Kapitaen",
+      "map": "hafenviertel",
+      "announce": "Ein Kapitaen will heil zu seinem Schiff!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["normal"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "success": {"progress": -0.05},
+      "failure": {"progress": 0.06},
+      "sites": [
+        {"at": [-171, 132], "entries": [[0, 25], [25, 0], [-5, -20]], "path": [[0, 0], [-6, -48], [-6, -87]]},
+        {"at": [197, 129], "entries": [[0, 25], [0, -25], [24, -6]], "path": [[0, 0], [0, 48], [-6, 96]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Begleite den Seesack", "goal": "escort", "time": 300, "marker": "KAPITAEN", "waves": [{"progress": 0.25, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.65, "enemies": [{"enemy": "glider_scout", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "luftschiff_spaehen",
+      "name": "Segel am Himmel",
+      "map": "hafenviertel",
+      "announce": "Vom Leuchtturm aus sieht man fremde Schiffe!",
+      "phases": ["escalation"],
+      "patience": 120,
+      "xp": 300,
+      "coins": 40,
+      "radius": 9,
+      "success": {"flags": {"luftschiff_erkannt": 1}, "text": "Ihr wisst, wo er ankern will."},
+      "failure": {"progress": 0.08},
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]]},
+        {"at": [300, 240], "entries": [[25, 0], [-22, 12]]}
+      ],
+      "stages": [
+        {"id": "spaehen", "text": "Halte den Ausguck", "goal": "hold", "time": 130, "amount": 30, "waves": [{"delay": 5, "enemies": [{"enemy": "glider_scout", "count": 2}]}, {"delay": 35, "enemies": [{"enemy": "glider_scout", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "krane_sichern",
+      "name": "Krane festzurren",
+      "map": "hafenviertel",
+      "announce": "Die Krane muessen fest, bevor es kracht!",
+      "prop": "prop_barrels",
+      "phases": ["escalation"],
+      "patience": 120,
+      "xp": 300,
+      "coins": 40,
+      "success": {"flags": {"krane_gesichert": 1}, "text": "Die Krane halten stand."},
+      "failure": {"damage": {"kaikran_ost": 40, "kaikran_west": 40}, "progress": 0.06},
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [229, 112], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -3], [6, 11]]}
+      ],
+      "stages": [
+        {"id": "zurren", "text": "Zurre die Krane fest", "goal": "valves", "time": 150, "marker": "KRANSEIL", "action": "Seil festzurren", "counter": "Gezurrt", "waves": [{"delay": 5, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "ladung_retten",
+      "name": "Ladung in Sicherheit",
+      "map": "hafenviertel",
+      "announce": "Die Korsaren haben es auf das Pulver abgesehen!",
+      "prop": "prop_barrels",
+      "phases": ["escalation"],
+      "patience": 120,
+      "xp": 300,
+      "coins": 40,
+      "success": {"flags": {"evakuiert": 1}},
+      "failure": {"flags": {"ladung_verloren": 1}},
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [262, 165], "entries": [[25, 0], [6, 24], [-24, 6]], "objectives": [[13, 0], [-2, 9], [6, -6]]}
+      ],
+      "stages": [
+        {"id": "retten", "text": "Bring das Pulver ins Lager", "goal": "deliver", "time": 160, "marker": "PULVERFASS", "counter": "Gerettet", "waves": [{"delay": 5, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "dockarbeiter",
+      "name": "Alle Mann vom Kai",
+      "map": "hafenviertel",
+      "announce": "Ein Enterkommando treibt die Dockarbeiter zusammen!",
+      "prop": "prop_crates",
+      "phases": ["escalation"],
+      "patience": 120,
+      "xp": 300,
+      "coins": 40,
+      "integrity": 170,
+      "success": {"flags": {"korsaren_geschlagen": 1}},
+      "failure": {"flags": {"kai_besetzt": 1}, "progress": 0.06},
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "halten", "text": "Schuetze die Dockarbeiter", "goal": "defend", "time": 160, "marker": "DOCKARBEITER", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "ladung_bergen",
+      "name": "Treibgut",
+      "map": "hafenviertel",
+      "announce": "Im Hafen liegt mehr Fracht als im Lager!",
+      "prop": "prop_crates",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 300,
+      "coins": 40,
+      "success": {"progress": 0.12},
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [229, 112], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -3], [6, 11]]}
+      ],
+      "stages": [
+        {"id": "bergen", "text": "Berge die Ladung", "goal": "deliver", "time": 220, "marker": "TREIBGUT", "counter": "Geborgen", "waves": [{"delay": 15, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "vermisste_matrosen",
+      "name": "Vermisste Matrosen",
+      "map": "hafenviertel",
+      "announce": "Jemand pfeift unter dem Schuppendach!",
+      "prop": "prop_crates",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 300,
+      "coins": 40,
+      "easedBy": "evakuiert",
+      "success": {"flags": {"helfer": 1}, "progress": 0.12, "text": "Die Geretteten packen mit an."},
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "graben", "text": "Grabe die Matrosen aus", "goal": "work", "time": 220, "amount": 10, "marker": "MATROSE", "counter": "Gerettet"}
+      ]
+    },
+    {
+      "id": "enterhaken_loesen",
+      "name": "Haken in jeder Mauer",
+      "map": "hafenviertel",
+      "announce": "Ueberall stecken noch Enterhaken!",
+      "prop": "enemies/skybrass/boarding_hook",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 300,
+      "coins": 40,
+      "success": {"progress": 0.12},
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [-167, 134], "entries": [[0, 25], [-6, -24], [21, 0]], "objectives": [[13, 0], [-3, 13], [-5, -3]]}
+      ],
+      "stages": [
+        {"id": "loesen", "text": "Loese die Enterhaken", "goal": "work", "time": 220, "amount": 12, "marker": "ENTERHAKEN", "counter": "Geloest", "waves": [{"delay": 10, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "gestrandete_garde",
+      "name": "Gestrandete Garde",
+      "map": "hafenviertel",
+      "announce": "Eine Enterwache hat den Rueckzug verpasst!",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 420,
+      "coins": 60,
+      "success": {"progress": 0.12},
+      "sites": [
+        {"at": [-167, 134], "entries": [[0, 25], [-6, -24], [21, 0]]},
+        {"at": [262, 165], "entries": [[25, 0], [6, 24], [-24, 6]]}
+      ],
+      "stages": [
+        {"id": "jagd", "text": "Entwaffne die Enterwache", "goal": "hunt", "time": 220, "waves": [{"delay": 0, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "stege_oeffnen",
+      "name": "Freie Durchfahrt",
+      "map": "hafenviertel",
+      "announce": "Die Hafeneinfahrt ist versperrt!",
+      "prop": "prop_net_drying_rack",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 300,
+      "coins": 40,
+      "success": {"progress": 0.12},
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [-152, 226], "entries": [[24, -6], [-5, -20]], "objectives": [[6, -6], [0, -13], [13, 3]]}
+      ],
+      "stages": [
+        {"id": "raeumen", "text": "Raeum die Sperren weg", "goal": "valves", "time": 180, "marker": "SPERRE", "action": "Sperre raeumen", "counter": "Geraeumt", "waves": [{"delay": 20, "enemies": [{"enemy": "glider_scout", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "krane_richten",
+      "name": "Die Krane richten",
+      "map": "hafenviertel",
+      "announce": "Ohne Kran keine Ladung!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "needs": [{"structure": "kaikran_ost", "states": ["rebuilding"]}],
+      "success": {"repair": {"kaikran_ost": 0.5, "kaikran_west": 0.5}},
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "bauen", "text": "Hilf den Zimmerleuten", "goal": "work", "time": 240, "amount": 16, "marker": "BAUSTELLE", "counter": "Gesetzt"}
+      ]
+    },
+    {
+      "id": "kutter_flicken",
+      "name": "Flickt die Moewe",
+      "map": "hafenviertel",
+      "announce": "Der Luftkutter hat mehr Loch als Rumpf!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "needs": [{"structure": "beiboot", "states": ["rebuilding"]}],
+      "success": {"repair": {"beiboot": 0.6, "signalmast": 0.4}, "text": "Die Moewe fliegt bald wieder."},
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "flicken", "text": "Flick den Rumpf", "goal": "work", "time": 240, "amount": 14, "marker": "LECK", "counter": "Geflickt", "waves": [{"delay": 20, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "holzlieferung",
+      "name": "Holz fuer die Stege",
+      "map": "hafenviertel",
+      "announce": "Ein Holzwagen kommt den Kai entlang!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "integrity": 140,
+      "success": {"repair": {"*": 0.3}, "text": "Das Holz ist da. Es geht schneller voran!"},
+      "sites": [
+        {"at": [-171, 132], "entries": [[0, 25], [25, 0], [-5, -20]], "path": [[0, 0], [-6, -48], [-6, -87]]},
+        {"at": [197, 129], "entries": [[0, 25], [0, -25], [24, -6]], "path": [[0, 0], [0, 48], [-6, 96]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Begleite den Holzwagen", "goal": "escort", "time": 300, "marker": "HOLZWAGEN", "waves": [{"progress": 0.3, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
+      ]
+    },
+    {
+      "id": "hafenwache",
+      "name": "Wache am Kai",
+      "map": "hafenviertel",
+      "announce": "Strandraeuber wollen die Baustelle pluendern!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "integrity": 170,
+      "success": {"repair": {"*": 0.25}},
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      ],
+      "stages": [
+        {"id": "halten", "text": "Schuetze die Zimmerleute", "goal": "defend", "time": 220, "marker": "ZIMMERLEUTE", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}, {"enemy": "glider_scout", "count": 1}]}]}
+      ]
+    },
+    {
+      "id": "segeltuch",
+      "name": "Segeltuch gesucht",
+      "map": "hafenviertel",
+      "announce": "Fuer die Daecher fehlt Segeltuch!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "success": {"repair": {"*": 0.2}},
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [229, 112], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -3], [6, 11]]}
+      ],
+      "stages": [
+        {"id": "bringen", "text": "Bring das Segeltuch zur Baustelle", "goal": "deliver", "time": 220, "marker": "SEGELTUCH", "counter": "Gebracht"}
+      ]
+    },
+    {
+      "id": "handelsfregatte",
+      "name": "Handelsfregatte",
+      "map": "hafenviertel",
+      "announce": "Eine Fregatte voller Gewuerze will geloescht werden!",
+      "prop": "prop_barrels",
+      "phases": ["restored"],
+      "patience": 280,
+      "xp": 330,
+      "coins": 95,
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
+        {"at": [262, 165], "entries": [[25, 0], [6, 24], [-24, 6]], "objectives": [[13, 0], [-2, 9], [6, -6]]}
+      ],
+      "stages": [
+        {"id": "loeschen", "text": "Loesche die Ladung", "goal": "deliver", "time": 170, "marker": "GEWUERZE", "counter": "Geloescht"}
+      ]
+    },
+    {
+      "id": "matrosentanz",
+      "name": "Matrosentanz",
+      "map": "hafenviertel",
+      "announce": "Der Hafen tanzt. Wer springt am hoechsten?",
+      "prop": "prop_market_gazebo",
+      "phases": ["restored"],
+      "patience": 280,
+      "xp": 350,
+      "coins": 90,
+      "sites": [
+        {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]]}
+      ],
+      "stages": [
+        {"id": "tanz", "text": "Tanze auf dem Kai", "goal": "jump", "time": 150, "amount": 14}
+      ]
+    },
+    {
+      "id": "fliegende_haendler",
+      "name": "Fliegende Haendler",
+      "map": "hafenviertel",
+      "announce": "Ein Haendlerkarren sucht den Weg zum Markt!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["restored"],
+      "patience": 280,
+      "xp": 320,
+      "coins": 80,
+      "sites": [
+        {"at": [-171, 132], "entries": [[0, 25], [25, 0], [-5, -20]], "path": [[0, 0], [-6, -48], [-6, -87]]},
+        {"at": [197, 129], "entries": [[0, 25], [0, -25], [24, -6]], "path": [[0, 0], [0, 48], [-6, 96]]}
+      ],
+      "stages": [
+        {"id": "geleit", "text": "Fuehre die Haendler zum Markt", "goal": "escort", "time": 300, "marker": "HAENDLER"}
+      ]
+    },
+    {
+      "id": "barrikade_hafenviertel",
+      "name": "Barrikaden auf der Strasse",
+      "map": "hafenviertel",
+      "announce": "Der Admiral kommt! Errichtet Barrikaden!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 340,
+      "coins": 60,
+      "weight": 1.3,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "needs": [{"flag": "barrikade_@", "max": 0}],
+      "success": {"text": "Die Barrikade steht. Hier laeuft der Admiral in eine Falle!", "flags": {"barrikade_@": 1}},
+      "followUps": [{"event": "schutz_hafenviertel", "after": ["success"], "weight": 4}],
+      "sites": [
+        {"at": [213, 255], "entries": [[25, 0], [-25, 0], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "frachtkai"},
+        {"at": [315, 52], "entries": [[6, 24], [5, -19]], "objectives": [[-2, 6], [4, -4], [6, 11]], "node": "werft"},
+        {"at": [121, 100], "entries": [[6, 24], [0, -25]], "objectives": [[-3, 13], [6, 11], [0, -13]], "node": "speicher"},
+        {"at": [2, 182], "entries": [[25, 0], [-6, 24], [-24, -6]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "fischmarkt"},
+        {"at": [-48, 175], "entries": [[18, 18], [-6, -24]], "objectives": [[6, 0], [-3, 13], [6, 11]], "node": "zollturm"}
+      ],
+      "stages": [
+        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 210, "waves": [{"delay": 25, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
+      ]
+    },
+    {
+      "id": "evakuierung_hafenviertel",
+      "name": "Raus aus den Haeusern",
+      "map": "hafenviertel",
+      "announce": "Der Admiral haelt auf dieses Viertel zu! Bringt die Leute weg!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "success": {"flags": {"evakuiert": 1}, "text": "Die Haeuser sind leer."},
+      "partial": {"flags": {"evakuiert": 1}, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"flags": {"verletzte": 1}, "text": "Einige haben es nicht mehr geschafft."},
+      "followUps": [{"event": "versorgung_hafenviertel", "after": ["success"], "weight": 4}, {"event": "rettung_hafenviertel", "after": ["failure", "timeout", "partial"], "weight": 8}],
+      "sites": [
+        {"at": [160, 237], "entries": [[25, 0], [-22, 12]], "objectives": [[13, 0], [-2, 9], [6, 11]], "node": "frachtkai"},
+        {"at": [287, -6], "entries": [[0, -25], [24, -6]], "objectives": [[9, 0], [-8, -5], [0, -13]], "node": "werft"},
+        {"at": [126, 48], "entries": [[6, 24], [0, -25]], "objectives": [[-3, 13], [6, 11], [0, -13]], "node": "speicher"},
+        {"at": [35, 141], "entries": [[-6, 24], [-6, -24]], "objectives": [[-3, 13], [-8, -5], [0, -13]], "node": "fischmarkt"},
+        {"at": [8, 175], "entries": [[24, 6], [-13, 22], [-24, -6]], "objectives": [[6, 0], [-2, 6], [-11, -7]], "node": "zollturm"}
+      ],
+      "stages": [
+        {"id": "s_collect", "text": "Fuehre die Bewohner hinaus", "goal": "collect", "time": 170, "waves": [{"delay": 30, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "BEWOHNER", "counter": "Erledigt"}
+      ]
+    },
+    {
+      "id": "versorgung_hafenviertel",
+      "name": "Versorgung an die Front",
+      "map": "hafenviertel",
+      "announce": "Die Verteidiger brauchen Verbandszeug und Pulver!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "integrity": 150,
+      "success": {"flags": {"helfer": 1}, "pressure": -0.03, "text": "Die Verteidiger sind versorgt."},
+      "partial": {"pressure": -0.015, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "barrikade_hafenviertel", "after": ["success"], "weight": 4}],
+      "sites": [
+        {"at": [191, 212], "entries": [[0, 25], [6, -24]], "path": [[0, 0], [6, -48], [6, -89]], "node": "frachtkai"},
+        {"at": [331, 16], "entries": [[25, 0], [-24, 6]], "path": [[0, 0], [48, 0], [95, -6]], "node": "werft"},
+        {"at": [160, 66], "entries": [[-24, -6], [24, -6]], "path": [[0, 0], [-46, -12], [-84, -7]], "node": "speicher"},
+        {"at": [40, 206], "entries": [[-22, 12], [-18, -18], [10, -16]], "path": [[0, 0], [-36, 27], [-79, 16]], "node": "fischmarkt"},
+        {"at": [-28, 213], "entries": [[25, 0], [6, 22]], "path": [[0, 0], [48, 0], [62, 34]], "node": "zollturm"}
+      ],
+      "stages": [
+        {"id": "s_escort", "text": "Begleite den Versorgungswagen", "goal": "escort", "time": 240, "waves": [{"progress": 0.4, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}], "marker": "WAGEN"}
+      ]
+    },
+    {
+      "id": "schutz_hafenviertel",
+      "name": "Haltet die Haeuser",
+      "map": "hafenviertel",
+      "announce": "Pluenderer und Vorhut nehmen sich die Haeuser vor!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "integrity": 170,
+      "success": {"guard": ["@"], "text": "Die Haeuser hier sind abgesichert."},
+      "followUps": [{"event": "ruine_stuetzen_hafenviertel", "after": ["failure", "timeout"], "weight": 8}],
+      "sites": [
+        {"at": [190, 256], "entries": [[25, 0], [-18, -18]], "objectives": [[13, 0], [9, -9], [0, -13]], "node": "frachtkai"},
+        {"at": [270, 41], "entries": [[0, 25], [-22, -13]], "objectives": [[-3, 13], [-11, -7], [-13, 3]], "node": "werft"},
+        {"at": [99, 57], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-11, -7], [4, -4]], "node": "speicher"},
+        {"at": [5, 156], "entries": [[6, 24], [-22, 12]], "objectives": [[-3, 13], [-8, -5], [6, -6]], "node": "fischmarkt"},
+        {"at": [-21, 163], "entries": [[12, 22], [24, -6]], "objectives": [[-3, 13], [4, -4], [6, 11]], "node": "zollturm"}
+      ],
+      "stages": [
+        {"id": "s_defend", "text": "Verteidige die Stuetzen", "goal": "defend", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 1}, {"enemy": "glider_scout", "count": 1}]}], "marker": "STUETZE"}
+      ]
+    },
+    {
+      "id": "geschuetz_hafenviertel",
+      "name": "Ladet das Geschuetz",
+      "map": "hafenviertel",
+      "announce": "Das Geschuetz braucht Munition!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "active",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"health": [0, 0.8]},
+      "success": {"text": "Volltreffer!", "stagger": 6, "pressure": -0.04},
+      "partial": {"stagger": 3.0, "pressure": -0.02, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "rettung_hafenviertel", "after": ["failure", "timeout"], "weight": 6}],
+      "sites": [
+        {"at": [396, 227], "entries": [[25, 0], [-18, 18]], "objectives": [[13, 0], [-3, 13], [3, 5]], "node": "mole"},
+        {"at": [188, 224], "entries": [[12, 22], [0, -25]], "objectives": [[-3, 13], [6, -6], [6, 11]], "node": "frachtkai"},
+        {"at": [310, -8], "entries": [[-25, 0], [-6, -24]], "objectives": [[-5, -3], [4, -4], [0, -13]], "node": "werft"},
+        {"at": [145, 55], "entries": [[25, 0], [-22, 12]], "objectives": [[13, 0], [-2, 6], [6, 11]], "node": "speicher"},
+        {"at": [79, 173], "entries": [[25, 0], [-25, 0], [0, -25]], "objectives": [[13, 0], [-5, -3], [4, -4]], "node": "fischmarkt"},
+        {"at": [6, 201], "entries": [[24, 6], [-22, 12], [13, -22]], "objectives": [[9, 0], [-11, -7], [9, -9]], "node": "zollturm"}
+      ],
+      "stages": [
+        {"id": "s_deliver", "text": "Bring die Munition zum Geschuetz", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "MUNITION", "counter": "Erledigt"}
+      ]
+    },
+    {
+      "id": "rettung_hafenviertel",
+      "name": "Stimmen im Schutt",
+      "map": "hafenviertel",
+      "announce": "Unter den Truemmern ruft jemand um Hilfe!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "rear",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"destroyed": 1},
+      "success": {"flags": {"helfer": 1, "evakuiert": 1}, "text": "Die Geretteten packen mit an."},
+      "partial": {"flags": {"helfer": 1, "evakuiert": 1}, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"flags": {"verletzte": 1}},
+      "followUps": [{"event": "strasse_hafenviertel", "after": ["success", "partial"], "weight": 5}],
+      "sites": [
+        {"at": [453, 221], "entries": [[25, 0], [-18, 18]], "objectives": [[13, 0], [-3, 13], [6, 11]], "node": "mole"},
+        {"at": [220, 240], "entries": [[25, 0], [-22, 12]], "objectives": [[13, 0], [-2, 9], [-8, -5]], "node": "frachtkai"},
+        {"at": [319, 54], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [4, 8], [0, -13]], "node": "werft"},
+        {"at": [122, 105], "entries": [[24, 6], [0, 25], [0, -25]], "objectives": [[-3, 13], [4, 8], [-13, 3]], "node": "speicher"},
+        {"at": [12, 196], "entries": [[24, 6], [0, 25], [-25, 0]], "objectives": [[9, 0], [-3, 13], [9, -9]], "node": "fischmarkt"}
+      ],
+      "stages": [
+        {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
+      ]
+    },
+    {
+      "id": "strasse_hafenviertel",
+      "name": "Freie Strassen",
+      "map": "hafenviertel",
+      "announce": "Schutt versperrt den Rettern den Weg!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "rear",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"destroyed": 2},
+      "success": {"flags": {"strassen_frei": 1}, "repair": {"@": 0.1}, "text": "Die Strasse ist frei."},
+      "partial": {"repair": {"@": 0.05}, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "ruine_stuetzen_hafenviertel", "after": ["success", "partial"], "weight": 6}],
+      "sites": [
+        {"at": [419, 246], "entries": [[-25, 0], [18, -18]], "objectives": [[-11, -7], [9, -9], [0, -13]], "node": "mole"},
+        {"at": [165, 248], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [9, -9], [3, 5]], "node": "frachtkai"},
+        {"at": [273, 26], "entries": [[-6, 24], [-25, 0], [-6, -24]], "objectives": [[-3, 13], [-11, -7], [-13, 3]], "node": "werft"},
+        {"at": [109, 52], "entries": [[24, 6], [-24, 6]], "objectives": [[13, 0], [-2, 6], [-13, 3]], "node": "speicher"},
+        {"at": [28, 142], "entries": [[6, -24], [5, 20]], "objectives": [[9, -9], [6, 11], [-3, 5]], "node": "fischmarkt"}
+      ],
+      "stages": [
+        {"id": "s_work", "text": "Raeume die Strasse frei", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "SCHUTT", "counter": "Erledigt", "amount": 9}
+      ]
+    },
+    {
+      "id": "fallende_fracht",
+      "name": "Fallende Fracht",
+      "map": "hafenviertel",
+      "announce": "Die Barge verliert Frachtkapseln!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "active",
+      "patience": 150,
+      "xp": 280,
+      "coins": 90,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "success": {"text": "Sein Nachschub gehoert jetzt uns.", "pressure": -0.05, "stagger": 4},
+      "partial": {"stagger": 2.0, "pressure": -0.025, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "rettung_hafenviertel", "after": ["failure", "timeout"], "weight": 6}],
+      "sites": [
+        {"at": [417, 205], "entries": [[-24, 6], [6, -24], [13, 13]], "objectives": [[9, 0], [9, -9], [-13, 3]], "node": "mole"},
+        {"at": [193, 210], "entries": [[0, 25], [0, -25]], "objectives": [[9, 0], [-3, 13], [-5, -3]], "node": "frachtkai"},
+        {"at": [339, 18], "entries": [[25, 0], [-25, 0], [0, 17]], "objectives": [[13, 0], [-2, 6], [-5, -3]], "node": "werft"},
+        {"at": [170, 61], "entries": [[25, 0], [-24, -6]], "objectives": [[13, 0], [-11, -7], [4, -4]], "node": "speicher"},
+        {"at": [45, 199], "entries": [[-18, 18], [8, 15]], "objectives": [[6, 0], [-3, 13], [6, 11]], "node": "fischmarkt"},
+        {"at": [-16, 216], "entries": [[0, 25], [6, -24]], "objectives": [[-3, 13], [-8, -5], [9, -9]], "node": "zollturm"}
+      ],
+      "stages": [
+        {"id": "s_deliver", "text": "Bring die Fracht in Sicherheit", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "FRACHT", "counter": "Geborgen"}
+      ]
+    },
+    {
+      "id": "gleiterangriff",
+      "name": "Angriff der Gleiter",
+      "map": "hafenviertel",
+      "announce": "Gleiterspaeher stossen auf die Hafenarbeiter herab!",
+      "prop": "prop_cargo_handcart",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "integrity": 170,
+      "success": {"flags": {"korsaren_geschlagen": 1}, "text": "Die Gleiter drehen ab."},
+      "partial": {"flags": {"korsaren_geschlagen": 1}, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"flags": {"verletzte": 1}},
+      "followUps": [{"event": "rettung_hafenviertel", "after": ["failure", "timeout"], "weight": 6}],
+      "sites": [
+        {"at": [205, 257], "entries": [[25, 0], [-25, 0], [-6, -21]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "frachtkai"},
+        {"at": [315, 52], "entries": [[6, 24], [5, -19]], "objectives": [[-2, 6], [4, -4], [6, 11]], "node": "werft"},
+        {"at": [120, 87], "entries": [[6, 24], [6, -24]], "objectives": [[9, 0], [9, -9], [4, 8]], "node": "speicher"},
+        {"at": [0, 172], "entries": [[24, 6], [0, 25], [-24, -6]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "fischmarkt"},
+        {"at": [-43, 166], "entries": [[6, 24], [-25, 0]], "objectives": [[-3, 13], [-11, -7], [-13, 3]], "node": "zollturm"}
+      ],
+      "stages": [
+        {"id": "s_defend", "text": "Schuetze die Hafenarbeiter", "goal": "defend", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 1}, {"enemy": "glider_scout", "count": 1}]}], "marker": "HAFENARBEITER"}
+      ]
+    },
+    {
+      "id": "vertaeuung",
+      "name": "Sichert die Vertaeuung",
+      "map": "hafenviertel",
+      "announce": "Mit den Ankern laesst sich die Barge festhalten!",
+      "prop": "enemies/skybrass/sky_anchor",
+      "phases": ["encounter"],
+      "zone": "front",
+      "patience": 150,
+      "xp": 340,
+      "coins": 60,
+      "weight": 1.3,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "needs": [{"flag": "barrikade_@", "max": 0}],
+      "success": {"text": "Die Anker greifen. Hier bleibt die Barge haengen!", "flags": {"barrikade_@": 1}},
+      "followUps": [{"event": "rettung_hafenviertel", "after": ["failure", "timeout"], "weight": 6}],
+      "sites": [
+        {"at": [159, 237], "entries": [[25, 0], [-22, 12]], "objectives": [[13, 0], [-3, 13], [6, 11]], "node": "frachtkai"},
+        {"at": [306, -12], "entries": [[6, -24], [-16, 9], [12, 12]], "objectives": [[6, 0], [0, -13], [-4, 4]], "node": "werft"},
+        {"at": [127, 29], "entries": [[0, 25], [-12, -22]], "objectives": [[-3, 13], [0, -13], [2, 6]], "node": "speicher"},
+        {"at": [32, 149], "entries": [[-6, 24], [0, -25]], "objectives": [[-3, 13], [4, 8], [0, -13]], "node": "fischmarkt"},
+        {"at": [10, 185], "entries": [[18, 18], [-24, -6], [18, -18]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "zollturm"}
+      ],
+      "stages": [
+        {"id": "s_valves", "text": "Aktiviere die Anker", "goal": "valves", "time": 210, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "ANKER", "action": "Anker ausloesen", "counter": "Ausgeloest"}
+      ]
+    },
+    {
+      "id": "hafen_belagert",
+      "name": "Hafen unter Beschuss",
+      "map": "hafenviertel",
+      "announce": "Die Barge feuert auf Lager und Krane!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "zone": "active",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "integrity": 170,
+      "success": {"guard": ["@"], "flags": {"krane_gesichert": 1}, "text": "Die Lagerhaeuser stehen noch."},
+      "partial": {"flags": {"krane_gesichert": 1}, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"raze": 16},
+      "timeout": {},
+      "followUps": [{"event": "rettung_hafenviertel", "after": ["failure", "timeout"], "weight": 6}],
+      "sites": [
+        {"at": [439, 200], "entries": [[22, 0], [-22, 0]], "objectives": [[13, 0], [-8, -5], [3, 5]], "node": "mole"},
+        {"at": [217, 238], "entries": [[25, 0], [-22, 12]], "objectives": [[13, 0], [-2, 9], [6, 11]], "node": "frachtkai"},
+        {"at": [340, 20], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-2, 9], [-8, -5]], "node": "werft"},
+        {"at": [150, 107], "entries": [[24, 6], [-24, 6]], "objectives": [[6, 0], [-3, 13], [-13, 3]], "node": "speicher"},
+        {"at": [27, 202], "entries": [[0, 25], [-18, -18], [24, -6]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "fischmarkt"},
+        {"at": [-41, 202], "entries": [[-6, -24], [22, -12]], "objectives": [[6, 0], [9, -9], [-9, 2]], "node": "zollturm"}
+      ],
+      "stages": [
+        {"id": "s_defend", "text": "Halte Lager und Krane", "goal": "defend", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 1}, {"enemy": "glider_scout", "count": 1}]}], "marker": "LAGER"}
+      ]
+    },
+    {
+      "id": "hafenbergung",
+      "name": "Bergungsarbeiten",
+      "map": "hafenviertel",
+      "announce": "Zwischen den Truemmern liegt noch Ladung!",
+      "prop": "prop_barrels",
+      "phases": ["encounter"],
+      "zone": "rear",
+      "patience": 150,
+      "xp": 280,
+      "coins": 45,
+      "weight": 1,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"destroyed": 1},
+      "success": {"repair": {"@": 0.3}},
+      "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
+      "followUps": [{"event": "ruine_stuetzen_hafenviertel", "after": ["success", "partial"], "weight": 4}],
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "stages": [
+        {"id": "s_deliver", "text": "Birg die Ladung", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "LADUNG", "counter": "Geborgen"}
+      ]
+    },
+    {
+      "id": "armillare_brechen",
+      "name": "Brecht die Armillarsphaere",
+      "map": "hafenviertel",
+      "announce": "Relais speisen seine Schutzsphaere!",
+      "prop": "structures/signal_flare",
+      "phases": ["encounter"],
+      "zone": "active",
+      "patience": 150,
+      "xp": 340,
+      "coins": 45,
+      "weight": 1.6,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "when": {"destination": true},
+      "success": {"text": "Die Sphaere erlischt!", "stagger": 12, "pressure": -0.18},
+      "partial": {"stagger": 6.0, "pressure": -0.09, "text": "Immerhin ein Teil ist geschafft."},
+      "failure": {"pressure": 0.08, "reform": true},
+      "timeout": {"pressure": 0.08},
+      "followUps": [],
+      "sites": [
+        {"at": [-15, 192], "entries": [[24, 6], [-6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [4, 8]], "node": "zollturm"}
+      ],
+      "stages": [
+        {"id": "s_valves", "text": "Schalte die Relais ab", "goal": "valves", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "RELAIS", "action": "Relais abschalten", "counter": "Abgeschaltet"}
+      ]
+    },
+    {
+      "id": "ruine_stuetzen_hafenviertel",
+      "name": "Bevor es ganz einstuerzt",
+      "map": "hafenviertel",
+      "announce": "Eine Ruine droht auf die Strasse zu kippen!",
+      "prop": "prop_crates",
+      "phases": ["encounter"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "success": {"repair": {"@": 0.3}, "text": "Die Ruine haelt. Der Aufbau geht spaeter schneller."},
+      "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
+      "zone": "rear",
+      "when": {"destroyed": 1},
+      "stages": [
+        {"id": "stuetzen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 180, "amount": 9, "marker": "STUETZBALKEN", "counter": "Gestuetzt", "waves": [{"delay": 30, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "ruine_freilegen_hafenviertel",
+      "name": "Bevor es ganz einstuerzt",
+      "map": "hafenviertel",
+      "announce": "Eine Ruine droht auf die Strasse zu kippen!",
+      "prop": "prop_crates",
+      "phases": ["aftermath"],
+      "patience": 240,
+      "xp": 300,
+      "coins": 40,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "weight": 2,
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "success": {"progress": 0.05, "repair": {"@": 0.3}},
+      "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
+      "stages": [
+        {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 200, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}]}
+      ]
+    },
+    {
+      "id": "ruine_aufbauen_hafenviertel",
+      "name": "Stein auf Stein",
+      "map": "hafenviertel",
+      "announce": "Hier fehlt ein Haus. Packt mit an!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "weight": 3,
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "success": {"repair": {"@": 0.6}, "text": "Dieses Haus steht bald wieder."},
+      "partial": {"repair": {"@": 0.3}, "text": "Immerhin ein Teil ist geschafft."},
+      "stages": [
+        {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 220, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
+      ]
+    },
+    {
+      "id": "ruine_bewachen_hafenviertel",
+      "name": "Nachts auf der Baustelle",
+      "map": "hafenviertel",
+      "announce": "Diebe raeumen die Baustelle leer!",
+      "prop": "prop_crates",
+      "phases": ["reconstruction"],
+      "patience": 280,
+      "xp": 300,
+      "coins": 40,
+      "scaling": {"amount": 0.15, "time": -0.03},
+      "integrity": 170,
+      "weight": 2,
+      "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
+      "success": {"repair": {"@": 0.5}, "text": "Die Diebe sind weg. Hier geht es voran."},
+      "partial": {"repair": {"@": 0.25}, "text": "Immerhin ein Teil ist geschafft."},
+      "stages": [
+        {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 200, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+      ]
+    }
+  ]
+}

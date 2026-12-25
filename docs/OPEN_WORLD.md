@@ -15,10 +15,10 @@ Status: the first slice of the event system is built (see "Built so far"), the r
 | Exists | Missing |
 | --- | --- |
 | Seven large hand-built districts, linked by trains and lifts | A reason to go to most of them |
-| Data-driven enemies (camps, abilities, phases, loot) | One faction, 4 camps, all in the Aussenbezirk |
-| Townsfolk with schedules who flee and call for help, guards who fight | Enemies are kept out of the city, so none of that is seen |
-| 4 quests in a fixed chain, "kill" or "collect" | Events, choices, anything repeatable |
-| XP up to level 60, Kronen, materials, gear | Nothing to spend them on, no saving |
+| Data-driven enemies (roaming groups, abilities, phases, loot), one home faction per district | |
+| Townsfolk with schedules who flee and call for help, guards who fight | |
+| One quest chain per faction ("kill" or "collect"), repeatable events in every district | Choices |
+| XP up to level 60, Kronen, materials, gear, saved | Vendor, workshop |
 | Walking machine, steam boost | Neither matters for play |
 
 ## Loop
@@ -101,11 +101,12 @@ The existing Rostbuben chain stays as the introduction.
 
 - `assets/events/<district>.json`, loaded strictly by `game/content/event_defs.*`. An event has sites (position,
   enemy entries, objectives or a wagon path) and stages with a goal (`defend`, `valves`, `escort`, `hunt`, `collect`, `hold`, `chase`, `jump`), a
-  time limit, enemy waves and the stage that follows on success (`next`) or failure (`fallback`).
+  time limit, texts (`marker`, `action`, `counter`), enemy waves and the stage that follows on success (`next`) or failure (`fallback`).
 - Director and rules in `game/sim/event_sim.cpp`: one new event every 35 to 70 s, sooner if none is near; a
   site rests for 4 minutes; enemies exist only while a player is within about 110 m; unattended events expire.
-- Six events in the Innenstadt and five in the Aussenbezirk, several of them comic (soup thief, runaway handcarts,
-  run-down automaton, wedding cake). Kind, site and timing are drawn anew each session.
+- Every district has its own set of 6 to 10 events themed on it and its home faction (53 in total), several of them comic (soup thief,
+  runaway handcarts, escaped test plants, wedding cake), and one rare boss finale (`weight` below 1) with a stage before the boss.
+  Enemies have no level, so every district is open from the start. Kind, site and timing are drawn anew each session.
 - Client: tracker, minimap and world markers, E on valves, `--ereignis <id>` to try one.
 
 Not yet: traces of failed events, weighting by time of day, spawning from manholes and trains (enemies emerge

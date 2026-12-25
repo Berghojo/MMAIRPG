@@ -28,6 +28,7 @@ constexpr std::array<ControlBinding, CONTROL_COUNT> TABLE{{
     {C::PartyRemove,  G::Party,    {key::X},                                   NO_MOUSE,        "X (FENSTER OFFEN)", "Bot entfernen",            nullptr},
     {C::MinimapNorth, G::Party,    {key::N},                                   NO_MOUSE,        "N",                "Kleine Karte nordwaerts/mitdrehen", nullptr},
     {C::DistrictMap,  G::Party,    {key::M},                                   NO_MOUSE,        "M",                "Bezirkskarte mit Ereignissen", "M KARTE"},
+    {C::WorldPanel,   G::Party,    {key::O},                                   NO_MOUSE,        "O",                "Lage in allen Bezirken",    "O WELTLAGE"},
     {C::Mute,         G::Sound,    {key::L},                                   NO_MOUSE,        "L",                "Ton an / aus",              "L TON"},
     {C::VolumeUp,     G::Sound,    {key::EQUAL, key::RIGHT_BRACKET, key::KP_ADD}, NO_MOUSE,     "+ / -",            "Lauter / leiser",           "+/- LAUTSTAERKE"},
     {C::VolumeDown,   G::Sound,    {key::MINUS, key::SLASH, key::KP_SUBTRACT}, NO_MOUSE,        nullptr,            "",                          nullptr},

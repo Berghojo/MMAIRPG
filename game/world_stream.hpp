@@ -28,6 +28,8 @@ public:
     void clear();
     void update(const mm::Camera& cam, std::vector<mm::PbrDrawItem>& out, int focusBuilding = -1, int focusStorey = -1) const;
 
+    void setRuins(std::vector<int> buildings) { ruins_ = std::move(buildings); }
+
     WorldStreamRanges ranges;
     size_t propItems() const { return propItems_; }
     size_t terrainItems() const { return terrainItems_; }
@@ -60,6 +62,9 @@ private:
     void buildTerrain(const mm::TerrainGrid& grid, const mm::AuthoredTerrain& desc, const UploadedGlb* palette, mm::MeshPool& pool,
                       std::vector<PendingTerrain>& pending);
 
+    uint8_t ruinOf(int building, size_t tier) const;
+
+    std::vector<int> ruins_;
     bool marked_ = false;
     mm::MeshPool::Mark poolMark_;
     size_t bankMark_ = 0;

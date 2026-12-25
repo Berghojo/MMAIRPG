@@ -10,6 +10,8 @@ namespace {
 constexpr float CORRECTION_FADE = 12.0f;
 constexpr size_t MOST_REQUESTS_PER_COMMAND = 16;
 
+Vec2 flat(Vec3 v) { return {v.x, v.z}; }
+
 Vec2 finiteDirection(Vec2 v) {
     if (!std::isfinite(v.x) || !std::isfinite(v.y)) return {};
     const float l = length(v);
@@ -81,13 +83,32 @@ void CombatServer::tick() {
     events_.insert(events_.end(), sim_.events().begin(), sim_.events().end());
 }
 
+std::optional<DistrictNews> CombatServer::districtNews() {
+    const DistrictWorld* world = sim_.districts();
+    if (!world || !sim_.map() || (newsAt_ && tick_ - *newsAt_ < DISTRICT_TICKS)) return std::nullopt;
+    newsAt_ = tick_;
+    DistrictNews news;
+    news.map = sim_.map()->id;
+    news.here = world->status(news.map);
+    news.fight = sim_.colossus();
+    const std::string receiver = sim_.player().name;
+    std::erase_if(news.here.contributions, [&](const auto& entry) { return entry.first != receiver; });
+    if (briefAt_ && tick_ - *briefAt_ < BRIEF_TICKS) return news;
+    briefAt_ = tick_;
+    for (const DistrictDef& def : world->catalog().districts) {
+        const DistrictStatus& s = world->status(def.map);
+        if (def.map != news.map) news.others.push_back({def.map, s.phase, s.progress, s.duration, s.cycle, s.outcome});
+    }
+    return news;
+}
+
 CombatSnapshot CombatServer::snapshot() {
     CombatSnapshot s;
     s.tick = tick_;
     s.ack = ack_;
     s.self = sim_.player();
     for (const Actor& a : sim_.actors())
-        if (a.id != s.self.id) s.others.push_back({a.id, a.anim, a.hp, a.maxHp});
+        if (a.id != s.self.id && length(flat(a.anim.pos - s.self.anim.pos)) < RELEVANT_METRES) s.others.push_back({a.id, a.anim, a.hp, a.maxHp});
     s.zones = sim_.zones();
     s.events.swap(events_);
     s.answers.swap(answers_);
@@ -95,6 +116,11 @@ CombatSnapshot CombatServer::snapshot() {
     s.level = sim_.progress().level;
     s.coins = sim_.progress().coins;
     s.abilityFingerprint = abilityLibrary().fingerprint;
+    const Vec2 here = flat(s.self.anim.pos);
+    for (const Telegraph& t : sim_.telegraphs())
+        if (length(t.center - here) < RELEVANT_METRES) s.telegraphs.push_back(t);
+    s.worldEvents = sim_.worldEvents();
+    s.district = districtNews();
     return s;
 }
 
@@ -109,6 +135,18 @@ std::vector<CommandPacket> CombatClient::step(const PlayerInput& input) {
     return {pending_.begin() + std::ptrdiff_t(first), pending_.end()};
 }
 
+void CombatClient::followDistricts(const DistrictNews& news) {
+    if (!world_) return;
+    world_->follow(news.map, news.here);
+    for (const DistrictBrief& b : news.others) {
+        DistrictStatus s = world_->status(b.map);
+        s.phase = b.phase, s.progress = b.progress, s.duration = b.duration, s.elapsed = b.progress * b.duration;
+        s.cycle = b.cycle, s.outcome = b.outcome;
+        world_->follow(b.map, s);
+    }
+    sim_.replicateColossus(news.fight);
+}
+
 void CombatClient::receive(const CombatSnapshot& snapshot) {
     if (snapshot.tick <= newest_) return;
     newest_ = snapshot.tick;
@@ -121,6 +159,8 @@ void CombatClient::receive(const CombatSnapshot& snapshot) {
     answers_ = snapshot.answers;
     sim_.player() = snapshot.self;
     sim_.followServer(snapshot.evolution, snapshot.level, snapshot.coins);
+    sim_.followWorld(snapshot.worldEvents, snapshot.telegraphs);
+    if (snapshot.district) followDistricts(*snapshot.district);
     for (const CommandPacket& c : pending_) sim_.predictPlayer(NET_TICK, c.input);
     offset_ = shown - sim_.player().anim.pos;
     lastCorrection_ = length(offset_);

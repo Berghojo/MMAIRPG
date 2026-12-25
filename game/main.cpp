@@ -35,6 +35,7 @@ struct Args {
     std::string event;
     float enemySeconds = -1;
     float warmUpSeconds = 0;
+    bool visitPatrol = false;
     int raidBoss = -1;
     std::string ui;
     std::vector<game::ArmourChoice> armour;
@@ -45,6 +46,9 @@ struct Args {
     int insideBuilding = -1;
     int upstairsBuilding = -1;
     std::string savePath;
+    std::string districtPhase;
+    float worldTempo = 1;
+    float ruin = -1;
     bool noSave = false;
 };
 
@@ -106,9 +110,13 @@ void usage() {
         "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, alert, spawn oder eine Faehigkeit des Gegners;\n"
         "                            alle = jede Bewegung nebeneinander, ohne Sekunde laeuft sie ab\n"
         "  --ereignis <id>           Ereignis (assets/events/*.json) am naechsten Ort starten und dorthin gehen\n"
+        "  --bezirksphase <phase>    Bezirk in diese Phase setzen: normal|escalation|encounter|aftermath|reconstruction|restored\n"
+        "  --weltzeit <x>            Zeitraffer fuer den Lauf der Bezirke (1 = Echtzeit)\n"
+        "  --zerstoerung <0..1>      Bauwerke des Bezirks so weit beschaedigen (Vorschau)\n"
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
+        "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
-        "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|held|farben|entwicklung[,<1-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|entwicklung[,<1-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "  --entwicklung <a>/<b>/<c>  Raenge je Richtung (0-3) fuer --faehigkeit, --bildfolge und --ui entwicklung\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 400, 0 = keine)\n"
@@ -255,7 +263,11 @@ Args parse(int argc, char** argv) {
         }
         else if (k == "--npcs") a.game.npcs = std::max(0, std::atoi(val().c_str()));
         else if (k == "--gegner") a.enemy = val();
+        else if (k == "--streife") a.visitPatrol = true;
         else if (k == "--ereignis") a.event = val();
+        else if (k == "--bezirksphase") a.districtPhase = val();
+        else if (k == "--weltzeit") a.worldTempo = float(std::atof(val().c_str()));
+        else if (k == "--zerstoerung") a.ruin = float(std::atof(val().c_str()));
         else if (k == "--vorlauf") a.warmUpSeconds = float(std::atof(val().c_str()));
         else if (k == "--gegner-animation") {
             const std::string v = val();
@@ -415,6 +427,12 @@ int main(int argc, char** argv) {
             return 2;
         }
         if (enemyFight) game.autoplay(true);
+        game.setWorldTempo(args.worldTempo);
+        if (args.ruin >= 0) game.setStructureDamage(args.ruin);
+        if (!args.districtPhase.empty() && !game.showDistrictPhase(args.districtPhase)) {
+            std::fprintf(stderr, "Unbekannte Bezirksphase '%s' (normal|escalation|encounter|aftermath|reconstruction|restored)\n", args.districtPhase.c_str());
+            return 2;
+        }
         if (!args.event.empty() && !game.startEventNearby(args.event)) {
             std::fprintf(stderr, "Unbekanntes Ereignis '%s' auf dieser Karte\n", args.event.c_str());
             return 2;
@@ -430,6 +448,7 @@ int main(int argc, char** argv) {
 
         constexpr float STEP = 1.0f / 60.0f;
         game.simulateAhead(args.warmUpSeconds, STEP);
+        if (args.visitPatrol && !game.visitPatrol()) std::fprintf(stderr, "Keine ziehende Streife in der Naehe; laengeren --vorlauf versuchen\n");
         if (headless) {
             double cpuMs = 0;
             const std::string stem = args.screenshot.size() > 4 ? args.screenshot.substr(0, args.screenshot.size() - 4) : args.screenshot;

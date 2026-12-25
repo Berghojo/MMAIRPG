@@ -23,26 +23,70 @@ const NameTable<PatrolKind> PATROLS{{"guard", PatrolKind::Guard}, {"wander", Pat
 const NameTable<EnemyAbilityKind> ABILITY_KINDS{
     {"strike", EnemyAbilityKind::Strike}, {"area", EnemyAbilityKind::Area},     {"barrage", EnemyAbilityKind::Barrage}, {"throw", EnemyAbilityKind::Throw},
     {"lob", EnemyAbilityKind::Lob},       {"trap", EnemyAbilityKind::Trap},     {"leap", EnemyAbilityKind::Leap},       {"charge", EnemyAbilityKind::Charge},
-    {"summon", EnemyAbilityKind::Summon}, {"rally", EnemyAbilityKind::Rally}};
+    {"summon", EnemyAbilityKind::Summon}, {"rally", EnemyAbilityKind::Rally}, {"mend", EnemyAbilityKind::Mend},
+    {"vault", EnemyAbilityKind::Vault},   {"airdrop", EnemyAbilityKind::Airdrop},
+    {"blink", EnemyAbilityKind::Blink},   {"rewind", EnemyAbilityKind::Rewind}};
+const NameTable<EnemyStance> STANCES{{"any", EnemyStance::Any}, {"ground", EnemyStance::Ground}, {"air", EnemyStance::Air}};
 const NameTable<EnemyAreaShape> SHAPES{{"circle", EnemyAreaShape::Circle}, {"ring", EnemyAreaShape::Ring}, {"cone", EnemyAreaShape::Cone}};
-const NameTable<EnemyMissile> MISSILES{
-    {"none", EnemyMissile::None}, {"scrap", EnemyMissile::Scrap}, {"crystal", EnemyMissile::Crystal}, {"trap", EnemyMissile::Trap}};
 const NameTable<ItemKind> ITEM_KINDS{{"material", ItemKind::Material}, {"quest", ItemKind::Quest}, {"gear", ItemKind::Gear}};
 const NameTable<SkillAnim> ANIMS{{"enemy_alert", SkillAnim::EnemyAlert},     {"enemy_spawn", SkillAnim::EnemySpawn},   {"claw_swipe", SkillAnim::ClawSwipe},
                                  {"pounce", SkillAnim::Pounce},              {"scrap_toss", SkillAnim::ScrapToss},     {"signal_lob", SkillAnim::SignalLob},
                                  {"trap_plant", SkillAnim::TrapPlant},       {"heavy_swing", SkillAnim::HeavySwing},   {"boiler_slam", SkillAnim::BoilerSlam},
                                  {"steam_charge", SkillAnim::SteamCharge},   {"steam_vent", SkillAnim::SteamVent},     {"piston_roar", SkillAnim::PistonRoar},
-                                 {"cannon_volley", SkillAnim::CannonVolley}, {"scrap_magnet", SkillAnim::ScrapMagnet}, {"overpressure", SkillAnim::Overpressure}};
+                                 {"cannon_volley", SkillAnim::CannonVolley}, {"scrap_magnet", SkillAnim::ScrapMagnet}, {"overpressure", SkillAnim::Overpressure},
+                                 {"spore_puff", SkillAnim::SporePuff},       {"reed_lash", SkillAnim::ReedLash},       {"eye_bolt", SkillAnim::EyeBolt},
+                                 {"root_drink", SkillAnim::RootDrink},       {"gauntlet_sweep", SkillAnim::GauntletSweep}, {"lantern_rain", SkillAnim::LanternRain},
+                                 {"root_grasp", SkillAnim::RootGrasp},
+                                 {"furnace_breath", SkillAnim::FurnaceBreath}, {"forge_rain", SkillAnim::ForgeRain},     {"overheat", SkillAnim::Overheat},
+                                 {"sword_cleave", SkillAnim::SwordCleave},   {"hex_cast", SkillAnim::HexCast},         {"shield_bash", SkillAnim::ShieldBash},
+                                 {"ward_raise", SkillAnim::WardRaise},       {"staff_verdict", SkillAnim::StaffVerdict}, {"barrier_break", SkillAnim::BarrierBreak},
+                                 {"rope_lash", SkillAnim::RopeLash},         {"hook_throw", SkillAnim::HookThrow},     {"vault", SkillAnim::Vault},
+                                 {"wing_dive", SkillAnim::WingDive},         {"glider_crash", SkillAnim::GliderCrash}, {"piston_punch", SkillAnim::PistonPunch},
+                                 {"signal_call", SkillAnim::SignalCall},     {"staff_sweep", SkillAnim::StaffSweep},   {"broadside", SkillAnim::Broadside},
+                                 {"blink", SkillAnim::Blink},                {"rewind", SkillAnim::Rewind},            {"hour_strike", SkillAnim::HourStrike},
+                                 {"void_lance", SkillAnim::VoidLance}};
 
 using Reader = JsonReader;
 
-EnemyAbility readAbility(const Reader& r) {
+bool needsMissile(EnemyAbilityKind kind) {
+    return kind == EnemyAbilityKind::Throw || kind == EnemyAbilityKind::Lob || kind == EnemyAbilityKind::Barrage || kind == EnemyAbilityKind::Trap ||
+           kind == EnemyAbilityKind::Airdrop;
+}
+
+bool needsSummon(EnemyAbilityKind kind) { return kind == EnemyAbilityKind::Summon || kind == EnemyAbilityKind::Airdrop; }
+
+EnemyPoolSpec readPool(const Reader& r) {
+    EnemyPoolSpec pool;
+    r.number("seconds", pool.seconds, 0.5f, 60.0f, true);
+    r.number("radius", pool.radius, 0.3f, 20.0f, true);
+    r.number("damage", pool.damage, 0.0f, 10.0f);
+    r.number("slow", pool.slow, 0.0f, 0.9f);
+    r.number("mend", pool.mend, 0.0f, 0.5f);
+    r.number("stall", pool.stall, 0.0f, 0.95f);
+    r.number("haste", pool.haste, 0.0f, 2.0f);
+    return pool;
+}
+
+EnemyCurse readCurse(const Reader& r) {
+    EnemyCurse curse;
+    r.whole("marks", curse.marks, 1, MAX_CURSE_MARKS, true);
+    r.number("seconds", curse.seconds, 1.0f, 60.0f);
+    r.number("drain", curse.drain, 0.0f, 2.0f);
+    r.number("weaken", curse.weaken, 0.0f, 0.5f);
+    r.number("burst", curse.burst, 0.0f, 20.0f);
+    return curse;
+}
+
+bool placesItself(EnemyAbilityKind kind) { return kind == EnemyAbilityKind::Vault || kind == EnemyAbilityKind::Blink; }
+bool heals(EnemyAbilityKind kind) { return kind == EnemyAbilityKind::Mend || kind == EnemyAbilityKind::Rewind; }
+
+EnemyAbility readAbility(const Reader& r, const EnemyCatalog& catalog) {
     EnemyAbility a;
     a.id = r.text("id", true);
     a.name = r.text("name", true);
     r.choice("kind", a.kind, ABILITY_KINDS, true);
     r.choice("shape", a.shape, SHAPES);
-    r.choice("missile", a.missile, MISSILES);
+    a.missile = r.reference("missile", catalog.props, needsMissile(a.kind));
     r.choice("anim", a.anim, ANIMS, true);
     r.number("windup", a.windup, 0.1f, 8.0f, true);
     r.number("travel", a.travel, 0.0f, 5.0f);
@@ -53,7 +97,9 @@ EnemyAbility readAbility(const Reader& r) {
     r.number("angle", a.halfAngle, 0.05f, PI);
     r.number("damage", a.damage, 0.0f, 50.0f);
     r.number("speed", a.speed, 1.0f, 120.0f);
-    r.number("distance", a.distance, 0.0f, 60.0f);
+    r.number("distance", a.distance, placesItself(a.kind) ? -60.0f : 0.0f, 60.0f, placesItself(a.kind));
+    r.number("sky", a.sky, 0.0f, 80.0f);
+    r.choice("stance", a.stance, STANCES);
     r.number("duration", a.duration, 0.0f, 120.0f);
     r.number("slow", a.slow, 0.0f, 0.9f);
     r.number("slowTime", a.slowTime, 0.0f, 20.0f);
@@ -61,17 +107,24 @@ EnemyAbility readAbility(const Reader& r) {
     r.number("guard", a.guard, 0.0f, 0.9f);
     r.number("shield", a.shield, 0.0f, 100000.0f);
     r.number("spread", a.spread, 0.0f, 30.0f);
+    r.number("heat", a.heat, 0.0f, 1.0f);
+    r.number("mend", a.mend, 0.0f, 1.0f, heals(a.kind));
+    r.number("ward", a.ward, 0.0f, 2.0f);
+    if (r.has("pool")) a.pool = readPool(r.child("pool"));
+    if (r.has("curse")) a.curse = readCurse(r.child("curse"));
     r.whole("count", a.count, 1, 12);
+    r.whole("echoes", a.echoes, 0, 4);
+    r.number("echoGap", a.echoGap, 0.2f, 5.0f);
     r.whole("minPhase", a.minPhase, 0, 9);
     r.flag("signature", a.signature);
     r.flag("opener", a.opener);
     return a;
 }
 
-void readAbilities(const Reader& r, EnemyDef& e) {
+void readAbilities(const Reader& r, EnemyDef& e, const EnemyCatalog& catalog) {
     if (!r.has("attack")) r.complain("'attack' fehlt");
-    e.abilities.push_back(readAbility(r.child("attack")));
-    for (const Reader& a : r.list("abilities")) e.abilities.push_back(readAbility(a));
+    e.abilities.push_back(readAbility(r.child("attack"), catalog));
+    for (const Reader& a : r.list("abilities")) e.abilities.push_back(readAbility(a, catalog));
     if (e.abilities.size() > size_t(MAX_ENEMY_ABILITIES)) {
         r.complain("zu viele Faehigkeiten (hoechstens " + std::to_string(MAX_ENEMY_ABILITIES) + " mit dem Grundangriff)");
         e.abilities.resize(size_t(MAX_ENEMY_ABILITIES));
@@ -99,13 +152,21 @@ void readPhases(const Reader& r, EnemyDef& e) {
     }
 }
 
+void readHeat(const Reader& r, EnemyDef& e) {
+    r.number("gain", e.heat.gain, 0.001f, 1.0f, true);
+    r.number("cool", e.heat.cool, 0.0f, 1.0f);
+    r.number("seconds", e.heat.seconds, 0.5f, 20.0f);
+    r.number("exposed", e.heat.exposed, 1.0f, 5.0f);
+    if (r.has("pool")) e.heat.pool = readPool(r.child("pool"));
+    e.heat.cast = r.reference("cast", e.abilities);
+}
+
 EnemyDef readEnemy(const Reader& r, int faction, const EnemyCatalog& catalog) {
     EnemyDef e;
     e.faction = faction;
     e.id = r.text("id", true);
     e.name = r.text("name", true);
     e.model = r.text("model", true);
-    r.whole("level", e.level, 1, 60, true);
     r.choice("rank", e.rank, RANKS, true);
     r.choice("archetype", e.archetype, ARCHETYPES, true);
     r.choice("species", e.species, SPECIES);
@@ -121,8 +182,36 @@ EnemyDef readEnemy(const Reader& r, int faction, const EnemyCatalog& catalog) {
     r.number("ambush", e.ambush, 1.0f, 50.0f);
     r.number("assist", e.assist, 0.0f, 80.0f);
     r.range("preferred", e.preferred, 60.0f);
-    r.number("respawn", e.respawn, 1.0f, 86400.0f);
     r.number("partyHealth", e.partyHealth, 0.0f, 5.0f);
+    r.number("stride", e.stride, 0.2f, 2.0f);
+    if (r.has("regeneration")) {
+        const Reader g = r.child("regeneration");
+        g.number("rate", e.regeneration.rate, 0.0f, 0.5f, true);
+        g.number("delay", e.regeneration.delay, 0.0f, 60.0f);
+    }
+    if (r.has("armour")) {
+        const Reader g = r.child("armour");
+        g.number("front", e.armour.front, 0.0f, 0.9f, true);
+        g.number("back", e.armour.back, 0.0f, 0.9f);
+        g.number("angle", e.armour.halfAngle, 0.1f, PI);
+    }
+    if (r.has("barrier")) {
+        const Reader g = r.child("barrier");
+        g.number("strength", e.barrier.strength, 0.01f, 2.0f, true);
+        g.number("delay", e.barrier.delay, 0.5f, 60.0f);
+        g.number("recharge", e.barrier.recharge, 0.1f, 30.0f);
+        g.number("stagger", e.barrier.stagger, 0.3f, 20.0f);
+        g.number("exposed", e.barrier.exposed, 1.0f, 5.0f);
+    }
+    if (r.has("flight")) {
+        const Reader g = r.child("flight");
+        g.number("seconds", e.flight.seconds, 1.0f, 60.0f, true);
+        g.number("rest", e.flight.rest, 0.5f, 120.0f);
+        g.number("height", e.flight.height, 0.5f, 6.0f);
+        g.number("breakAt", e.flight.breakAt, 0.01f, 1.0f);
+        g.number("stagger", e.flight.stagger, 0.3f, 20.0f);
+        g.number("exposed", e.flight.exposed, 1.0f, 5.0f);
+    }
     r.whole("xp", e.xp, 0, 10000000);
     e.loot = r.reference("loot", catalog.loot);
     if (r.has("patrol")) {
@@ -147,6 +236,7 @@ EnemyDef readEnemy(const Reader& r, int faction, const EnemyCatalog& catalog) {
         p.number("spread", e.posture.spread, -0.5f, 1.0f);
         p.number("elbows", e.posture.elbows, 0.0f, 2.0f);
         p.number("carryLeft", e.posture.carryLeft, 0.0f, 1.0f);
+        p.number("hover", e.posture.hover, 0.0f, 2.0f);
     }
     if (r.has("light")) {
         const Reader l = r.child("light");
@@ -154,8 +244,9 @@ EnemyDef readEnemy(const Reader& r, int faction, const EnemyCatalog& catalog) {
         l.number("strength", e.light.strength, 0.0f, 50.0f);
         if (l.has("bone")) e.light.bone = l.text("bone", true);
     }
-    readAbilities(r, e);
+    readAbilities(r, e, catalog);
     readPhases(r, e);
+    if (r.has("heat")) readHeat(r.child("heat"), e);
     return e;
 }
 
@@ -177,28 +268,35 @@ LootTable readLoot(const Reader& r, const EnemyCatalog& catalog) {
     return t;
 }
 
-EnemyCamp readCamp(const Reader& r, const EnemyCatalog& catalog) {
-    EnemyCamp c;
-    c.id = r.text("id", true);
-    c.name = r.text("name", true);
-    c.map = r.text("map", true);
-    r.point("at", c.at, true);
-    r.number("radius", c.radius, 1.0f, 100.0f);
-    for (const Reader& s : r.list("spawns")) {
-        CampSpawn spawn;
-        spawn.enemy = s.reference("enemy", catalog.enemies, true);
-        s.point("at", spawn.at);
-        s.flag("hidden", spawn.hidden);
-        if (spawn.enemy >= 0) c.spawns.push_back(spawn);
+RoamingGroup readGroup(const Reader& r, int faction, const EnemyCatalog& catalog) {
+    RoamingGroup g;
+    g.id = r.text("id", true);
+    g.name = r.text("name", true);
+    g.faction = faction;
+    for (const Reader& m : r.list("maps")) {
+        GroupPresence presence;
+        presence.map = m.text("map", true);
+        m.number("weight", presence.weight, 0.0f, 100.0f);
+        g.presence.push_back(presence);
     }
-    for (const Reader& p : r.list("props")) {
-        CampProp prop;
-        prop.prop = p.text("prop", true);
-        p.point("at", prop.at);
-        p.number("yaw", prop.yaw, -7.0f, 7.0f);
-        c.props.push_back(prop);
+    for (const Reader& m : r.list("members")) {
+        GroupMember member;
+        member.enemy = m.reference("enemy", catalog.enemies, true);
+        ValueRange count{1, 1};
+        m.range("count", count, float(MAX_GROUP_MEMBERS));
+        member.min = int(count.min), member.max = int(count.max);
+        if (member.enemy >= 0) g.members.push_back(member);
     }
-    return c;
+    r.range("distance", g.distance, 5000.0f);
+    r.number("ambush", g.ambush, 0.0f, 1.0f);
+    r.whole("limit", g.limit, 1, 20);
+    r.number("respawn", g.respawn, 0.0f, 86400.0f);
+    if (g.presence.empty()) r.complain("'maps' fehlt");
+    if (g.members.empty()) r.complain("'members' fehlt");
+    int least = 0, most = 0;
+    for (const GroupMember& m : g.members) least += m.min, most += m.max;
+    if (least < 1 || most > MAX_GROUP_MEMBERS) r.complain("eine Gruppe braucht 1 bis " + std::to_string(MAX_GROUP_MEMBERS) + " Mitglieder");
+    return g;
 }
 
 QuestDef readQuest(const Reader& r, const EnemyCatalog& catalog) {
@@ -211,7 +309,6 @@ QuestDef readQuest(const Reader& r, const EnemyCatalog& catalog) {
     q.collectItem = r.reference("collect", catalog.items);
     if ((q.killEnemy >= 0) == (q.collectItem >= 0)) r.complain("genau eines von 'kill' und 'collect' angeben");
     r.whole("count", q.count, 1, 10000);
-    q.camp = r.reference("camp", catalog.camps);
     q.after = r.reference("after", catalog.quests);
     r.whole("xp", q.xp, 0, 10000000);
     r.whole("coins", q.coins, 0, 10000000);
@@ -240,17 +337,50 @@ void resolveSummons(const Reader& root, EnemyCatalog& catalog) {
         for (const Reader& a : r.list("abilities")) {
             if (k >= e.abilities.size()) break;
             EnemyAbility& ability = e.abilities[k++];
-            ability.summon = a.reference("summon", catalog.enemies, ability.kind == EnemyAbilityKind::Summon);
+            ability.summon = a.reference("summon", catalog.enemies, needsSummon(ability.kind));
         }
     }
 }
 
+struct DefinitionFile {
+    std::string name, text;
+};
+
+DefinitionFile readDefinitionFile(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    DefinitionFile file;
+    file.name = path.filename().string();
+    file.text = {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    return file;
+}
+
 }  // namespace
 
+float RoamingGroup::weightOn(const std::string& map) const {
+    for (const GroupPresence& p : presence)
+        if (p.map == map) return p.weight;
+    return 0;
+}
+
+bool RoamingGroup::has(int enemy) const {
+    return std::any_of(members.begin(), members.end(), [enemy](const GroupMember& m) { return m.enemy == enemy; });
+}
+
+bool EnemyDef::rewinds() const {
+    return std::any_of(abilities.begin(), abilities.end(), [](const EnemyAbility& a) { return a.kind == EnemyAbilityKind::Rewind; });
+}
+
+int EnemyFaction::groupsOn(const std::string& map) const {
+    for (const FactionPresence& p : presence)
+        if (p.map == map) return p.groups;
+    return 0;
+}
+
 int EnemyCatalog::enemyIndex(const std::string& id) const { return indexOfId(enemies, id); }
+int EnemyCatalog::propIndex(const std::string& id) const { return indexOfId(props, id); }
 int EnemyCatalog::itemIndex(const std::string& id) const { return indexOfId(items, id); }
 int EnemyCatalog::lootIndex(const std::string& id) const { return indexOfId(loot, id); }
-int EnemyCatalog::campIndex(const std::string& id) const { return indexOfId(camps, id); }
+int EnemyCatalog::groupIndex(const std::string& id) const { return indexOfId(groups, id); }
 int EnemyCatalog::questIndex(const std::string& id) const { return indexOfId(quests, id); }
 
 bool addEnemyDefinitions(const std::string& json, EnemyCatalog& catalog, std::vector<std::string>& problems) {
@@ -267,12 +397,29 @@ bool addEnemyDefinitions(const std::string& json, EnemyCatalog& catalog, std::ve
     faction.id = f.text("id", true);
     faction.name = f.text("name", true);
     faction.motto = f.text("motto");
-    ValueRange levels{1, 60};
-    f.range("levels", levels, 60.0f);
-    faction.minLevel = int(levels.min), faction.maxLevel = int(levels.max);
     f.colour("colour", faction.colour);
+    f.colour("fumes", faction.fumes);
+    f.colour("sparks", faction.sparks);
+    f.colour("pools", faction.pools);
+    for (const Reader& p : f.list("presence")) {
+        FactionPresence presence;
+        presence.map = p.text("map", true);
+        p.whole("groups", presence.groups, 0, 12, true);
+        faction.presence.push_back(presence);
+    }
     if (indexOfId(merged.factions, faction.id) >= 0) f.complain("Fraktion '" + faction.id + "' ist doppelt");
     const int factionIndex = int(merged.factions.size());
+    collect(root, "props", merged.props, [](const Reader& r) {
+        EnemyPropDef prop;
+        prop.id = r.text("id", true);
+        prop.model = r.text("model", true);
+        r.number("spin", prop.spin, 0.0f, 60.0f);
+        r.number("light", prop.light, 0.0f, 50.0f);
+        r.colour("colour", prop.colour);
+        return prop;
+    });
+    faction.hideout = f.reference("hideout", merged.props);
+    faction.wardShard = f.reference("wardShard", merged.props);
     merged.factions.push_back(faction);
 
     collect(root, "items", merged.items, [](const Reader& r) {
@@ -286,7 +433,7 @@ bool addEnemyDefinitions(const std::string& json, EnemyCatalog& catalog, std::ve
     collect(root, "loot", merged.loot, [&](const Reader& r) { return readLoot(r, merged); });
     collect(root, "enemies", merged.enemies, [&](const Reader& r) { return readEnemy(r, factionIndex, merged); });
     resolveSummons(root, merged);
-    collect(root, "camps", merged.camps, [&](const Reader& r) { return readCamp(r, merged); });
+    collect(root, "groups", merged.groups, [&](const Reader& r) { return readGroup(r, factionIndex, merged); });
     collect(root, "quests", merged.quests, [&](const Reader& r) { return readQuest(r, merged); });
     if (problems.size() != before) return false;
     catalog = std::move(merged);
@@ -296,17 +443,15 @@ bool addEnemyDefinitions(const std::string& json, EnemyCatalog& catalog, std::ve
 EnemyCatalog loadEnemyCatalog(const std::string& directory, std::vector<std::string>& problems) {
     namespace fs = std::filesystem;
     EnemyCatalog catalog;
-    std::vector<fs::path> files;
+    std::vector<DefinitionFile> files;
     std::error_code ec;
     for (const auto& entry : fs::directory_iterator(directory, ec))
-        if (entry.path().extension() == ".json") files.push_back(entry.path());
-    std::sort(files.begin(), files.end());
-    for (const fs::path& file : files) {
-        std::ifstream in(file, std::ios::binary);
-        const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        if (entry.path().extension() == ".json") files.push_back(readDefinitionFile(entry.path()));
+    std::sort(files.begin(), files.end(), [](const DefinitionFile& a, const DefinitionFile& b) { return a.name < b.name; });
+    for (const DefinitionFile& file : files) {
         const size_t first = problems.size();
-        addEnemyDefinitions(text, catalog, problems);
-        for (size_t i = first; i < problems.size(); ++i) problems[i] = file.filename().string() + problems[i];
+        addEnemyDefinitions(file.text, catalog, problems);
+        for (size_t i = first; i < problems.size(); ++i) problems[i] = file.name + problems[i];
     }
     return catalog;
 }

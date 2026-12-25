@@ -1,9 +1,12 @@
 #include <algorithm>
 #include <memory>
 #include <set>
+#include <string>
+#include <utility>
 
 #include "game/content/asset_paths.hpp"
 #include "game/content/authored_map.hpp"
+#include "game/content/district_defs.hpp"
 #include "game/content/event_defs.hpp"
 #include "game/sim/world_sim.hpp"
 #include "tests/test.hpp"
@@ -38,6 +41,7 @@ struct Town {
     game::AuthoredMapData data;
     std::unique_ptr<game::WorldSim> sim;
     std::vector<game::RewardNotice> notices;
+    std::unique_ptr<game::DistrictWorld> world;
 
     explicit Town(game::MapId id, const game::EventCatalog& events = shippedEvents()) {
         CHECK(game::loadAuthoredMap(id, 1337, plan, data));
@@ -47,6 +51,39 @@ struct Town {
         sim->setEnemies(&foes());
         sim->setEvents(&events);
         sim->spawnPlayer("Held", sim->findSpawn(plan.spawn.x, plan.spawn.y), game::ClassId::Klinge);
+    }
+    void holdColossus(const game::EventDef& def, const std::string& place) {
+        if (def.zone == game::EncounterZone::Count) return;
+        const game::BossRouteGraph& graph = world->def(plan.id)->colossus.route;
+        const int node = graph.node(place);
+        game::RouteProgress& route = world->encounter(plan.id).route;
+        route = {};
+        route.visited = {graph.start};
+        route.halt = 1e5f;
+        if (def.zone == game::EncounterZone::Active && node >= 0) route.visited = {node};
+        if (def.zone != game::EncounterZone::Front) return;
+        for (const game::BossRouteEdge& e : graph.edges)
+            if (e.to == node && length(graph.nodes[size_t(e.from)].at - graph.nodes[size_t(node)].at) > game::FRONT_ZONE_CLEARANCE) route.visited = {e.from};
+    }
+    void prepareFor(const game::EventDef& def) {
+        for (const float ruined : {0.0f, 1.0f, 0.75f, 0.4f}) {
+            if (!def.ruins.empty() && ruined <= 0) continue;
+            enterPhaseOf(def, ruined);
+            if (world->allows(plan.id, def.needs)) break;
+        }
+        CHECK(world->allows(plan.id, def.needs));
+        sim->setDistricts(world.get());
+    }
+    void enterPhaseOf(const game::EventDef& def, float ruined) {
+        world = std::make_unique<game::DistrictWorld>(game::districtCatalog(), 3);
+        const auto& structures = world->def(plan.id)->structures;
+        for (size_t i = 0; i < structures.size(); ++i) world->strike(plan.id, int(i), ruined * structures[i].integrity);
+        for (int p = int(game::DistrictPhase::Count) - 1; p >= 0; --p)
+            if (def.phases & game::phaseBit(game::DistrictPhase(p)) && (p != int(game::DistrictPhase::Encounter) || world->status(plan.id).phase == game::DistrictPhase::Normal)) world->enterPhase(plan.id, game::DistrictPhase(p));
+        game::Consequence required;
+        for (const game::DistrictNeed& need : def.needs)
+            if (!need.flag.empty()) required.flags.push_back({need.flag, std::max(need.min, 0)});
+        world->apply(plan.id, required);
     }
     void step() {
         sim->player().hp = sim->player().maxHp;
@@ -112,46 +149,104 @@ TEST("Ereignisse: der Direktor startet Ereignisse auch mitten in der Stadt") {
     CHECK(town.noticed(game::RewardNotice::EventStarted));
 }
 
-TEST("Ereignisse: Angreifer erreichen an jedem Ort der Karte ihre Ziele") {
-    for (const game::MapId id : {game::MapId::Innenstadt, game::MapId::Aussenbezirk}) {
-        Town town(id);
-        for (size_t d = 0; d < shippedEvents().events.size(); ++d) {
-            const game::EventDef& def = shippedEvents().events[d];
-            if (def.map != town.plan.info().key) continue;
-            for (size_t s = 0; s < def.sites.size(); ++s) {
-                const game::EventSite& site = def.sites[s];
-                town.sim->setEvents(&shippedEvents());
-                town.stand(site.at + site.entries[0] * -3.0f);
-                const int event = town.sim->startEvent(int(d), int(s));
-                town.run(1.0f);
-                if (def.stages[0].goal == game::EventGoal::Escort) {
-                    for (size_t p = 0; p < site.path.size(); ++p) {
-                        const Vec2 at = site.at + site.path[p];
-                        const Vec2 spot = town.sim->findSpawn(at.x, at.y);
-                        CHECK(length(spot - at) < 4.0f);
-                    }
-                    continue;
-                }
-                for (const Vec2& o : site.objectives) {
-                    const Vec2 at = site.at + o;
+namespace {
+
+constexpr float SECONDS_TO_ARRIVE = 30.0f;
+
+void checkSites(game::MapId id, bool moving) {
+    Town town(id);
+    for (size_t d = 0; d < shippedEvents().events.size(); ++d) {
+        const game::EventDef& def = shippedEvents().events[d];
+        if (def.map != town.plan.info().key || (def.zone != game::EncounterZone::Count) != moving) continue;
+        for (size_t s = 0; s < def.sites.size(); ++s) {
+            const game::EventSite& site = def.sites[s];
+            town.sim->setEvents(&shippedEvents());
+            town.prepareFor(def);
+            town.holdColossus(def, site.node);
+            town.stand(site.at + site.entries[0] * -3.0f);
+            const int event = town.sim->startEvent(int(d), int(s));
+            town.run(1.0f);
+            if (def.stages[0].goal == game::EventGoal::Escort) {
+                for (size_t p = 0; p < site.path.size(); ++p) {
+                    const Vec2 at = site.at + site.path[p];
                     const Vec2 spot = town.sim->findSpawn(at.x, at.y);
-                    CHECK(length(spot - at) < 3.0f);
+                    CHECK(length(spot - at) < 4.0f);
                 }
-                if (def.stages[0].waves.empty()) continue;
-                town.run(22.0f);
-                const std::vector<int> ids = town.raiders(event);
-                CHECK(!ids.empty());
-                int arrived = 0;
+                continue;
+            }
+            for (const Vec2& o : site.objectives) {
+                const Vec2 at = site.at + o;
+                const Vec2 spot = town.sim->findSpawn(at.x, at.y);
+                CHECK(length(spot - at) < 3.0f);
+            }
+            if (def.stages[0].waves.empty()) continue;
+            town.run(def.stages[0].waves.front().delay + SECONDS_TO_ARRIVE);
+            const std::vector<int> ids = town.raiders(event);
+            CHECK(!ids.empty());
+            int arrived = 0;
+            for (const int actor : ids) {
+                const game::Actor* a = town.sim->find(actor);
+                const bool there = length(Vec2{a->anim.pos.x, a->anim.pos.z} - a->enemy.objective) < 6.0f;
+                arrived += there || a->enemy.mode == game::EnemyMode::Fight || a->enemy.waypoint > 0 ? 1 : 0;
+            }
+            if (arrived == 0) {
+                std::cout << "        " << def.id << " Ort " << s;
                 for (const int actor : ids) {
                     const game::Actor* a = town.sim->find(actor);
-                    const bool there = length(Vec2{a->anim.pos.x, a->anim.pos.z} - a->enemy.objective) < 6.0f;
-                    arrived += there || a->enemy.mode == game::EnemyMode::Fight || a->enemy.waypoint > 0 ? 1 : 0;
+                    std::cout << " | " << a->name << " bei " << a->anim.pos.x << "," << a->anim.pos.z << " will nach " << a->enemy.objective.x << "," << a->enemy.objective.y;
                 }
-                if (arrived == 0) std::cout << "        " << def.id << " Ort " << s << "\n";
-                CHECK(arrived > 0);
-                for (const int actor : ids) town.sim->removeActor(actor);
+                std::cout << "\n";
             }
+            CHECK(arrived > 0);
+            for (const int actor : ids) town.sim->removeActor(actor);
         }
+    }
+}
+
+}  // namespace
+
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Innenstadt") { checkSites(game::MapId::Innenstadt, false); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Industriebezirk") { checkSites(game::MapId::Industriebezirk, false); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Hafenviertel") { checkSites(game::MapId::Hafenviertel, false); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Die Tiefe") { checkSites(game::MapId::DieTiefe, false); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Wissenschaftsbezirk") { checkSites(game::MapId::Wissenschaftsbezirk, false); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Aussenbezirk") { checkSites(game::MapId::Aussenbezirk, false); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele an jedem Ort, Atoxic") { checkSites(game::MapId::Atoxic, false); }
+
+TEST("Ereignisse: Angreifer erreichen ihre Ziele in jeder Kampfzone, Innenstadt") { checkSites(game::MapId::Innenstadt, true); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele in jeder Kampfzone, Industriebezirk") { checkSites(game::MapId::Industriebezirk, true); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele in jeder Kampfzone, Hafenviertel") { checkSites(game::MapId::Hafenviertel, true); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele in jeder Kampfzone, Die Tiefe") { checkSites(game::MapId::DieTiefe, true); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele in jeder Kampfzone, Wissenschaftsbezirk") { checkSites(game::MapId::Wissenschaftsbezirk, true); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele in jeder Kampfzone, Aussenbezirk") { checkSites(game::MapId::Aussenbezirk, true); }
+TEST("Ereignisse: Angreifer erreichen ihre Ziele in jeder Kampfzone, Atoxic") { checkSites(game::MapId::Atoxic, true); }
+
+TEST("Ereignisse: jede Karte hat eigene Ereignisse, einen Koloss als Finale und ihre Heimatfraktion") {
+    const std::pair<const char*, const char*> homes[] = {{"innenstadt", "blacksteam"},   {"industriebezirk", "ashcoil"}, {"hafenviertel", "skybrass"},
+                                                         {"dietiefe", "rustjack"},       {"wissenschaftsbezirk", "chronophage"},
+                                                         {"aussenbezirk", "mirebound"}, {"atoxic", "ashcoil"}};
+    for (const auto& [map, home] : homes) {
+        int events = 0, native = 0;
+        for (const game::EventDef& def : shippedEvents().events) {
+            if (def.map != map) continue;
+            ++events;
+            bool boss = false, local = false;
+            for (const game::EventStage& stage : def.stages)
+                for (const game::EventWave& wave : stage.waves)
+                    for (const game::WaveMember& member : wave.members) {
+                        const game::EnemyDef& foe = foes().enemies[size_t(member.enemy)];
+                        boss |= foe.rank == game::EnemyRank::Boss;
+                        local |= foes().factions[size_t(foe.faction)].id == home;
+                    }
+            native += local ? 1 : 0;
+            CHECK(!boss);
+        }
+        CHECK(events >= 20);
+        CHECK(native >= 6);
+        const auto district = std::find_if(game::districtCatalog().districts.begin(), game::districtCatalog().districts.end(), [&, key = map](const game::DistrictDef& d) { return game::mapInfo(d.map).key == std::string(key); });
+        CHECK(district != game::districtCatalog().districts.end());
+        const int boss = district->colossus.enemy;
+        CHECK(boss >= 0 ? foes().enemies[size_t(boss)].rank == game::EnemyRank::Boss : district->colossus.enemy < 0);
     }
 }
 
@@ -339,4 +434,220 @@ TEST("Ereignisse: verschiedene Sitzungen bringen verschiedene Reihenfolgen") {
         firsts.insert(shippedEvents().events[size_t(town.sim->worldEvents().front().def)].id);
     }
     CHECK(firsts.size() >= 4);
+}
+
+namespace {
+
+void playStage(Town& town, int event) {
+    const game::WorldEvent& e = *town.find(event);
+    const game::EventDef& def = shippedEvents().events[size_t(e.def)];
+    const game::EventSite& site = town.sim->eventSite(e);
+    const game::EventGoal goal = def.stages[size_t(e.stage)].goal;
+    const size_t open = size_t(std::find(e.turned.begin(), e.turned.end(), 0) - e.turned.begin());
+    Vec2 post = town.sim->eventFocus(e);
+    if (goal == game::EventGoal::Valves && open < e.turned.size()) post = site.at + site.objectives[open];
+    if (goal == game::EventGoal::Work && open < e.items.size()) post = e.items[open];
+    if (goal == game::EventGoal::Deliver && std::find(e.carriers.begin(), e.carriers.end(), town.sim->player().id) == e.carriers.end() && open < e.items.size()) post = e.items[open];
+    if (goal == game::EventGoal::Collect && open < e.items.size()) post = e.items[open];
+    teleport(town, post);
+    town.sim->player().anim.velocity = {0, 0};
+    town.sim->player().hp = town.sim->player().maxHp;
+    game::PlayerInput input;
+    input.interact = goal == game::EventGoal::Valves;
+    input.jump = goal == game::EventGoal::Jump;
+    town.sim->update(TICK, input);
+    for (const auto& n : town.sim->notices()) town.notices.push_back(n);
+    town.slayRaiders(event);
+}
+
+int ruinedPlace(const Town& town, const game::EventDef& def) {
+    const std::vector<game::StructureDef>& all = town.world->def(town.plan.id)->structures;
+    for (size_t i = 0; i < all.size(); ++i)
+        if (std::find(def.ruins.begin(), def.ruins.end(), all[i].kind) != def.ruins.end() && town.world->status(town.plan.id).structures[i].integrity <= 0) return int(i);
+    return 0;
+}
+
+void checkWinnable(game::MapId id) {
+    Town town(id);
+    for (size_t d = 0; d < shippedEvents().events.size(); ++d) {
+        const game::EventDef& def = shippedEvents().events[d];
+        if (def.map != town.plan.info().key) continue;
+        town.sim->setEvents(&shippedEvents());
+        town.prepareFor(def);
+        town.notices.clear();
+        const bool ruin = def.sites.empty();
+        if (!ruin) town.holdColossus(def, def.sites[0].node);
+        const int event = town.sim->startEvent(int(d), ruin ? ruinedPlace(town, def) : 0);
+        std::string last;
+        for (int i = 0; i < 260 * 60 && town.find(event); ++i) {
+            playStage(town, event);
+            if (const game::WorldEvent* e = town.find(event)) last = " Stufe " + std::to_string(e->stage) + ", " + std::to_string(int(e->stageTime)) + " s, Stand " + std::to_string(int(e->count)) + ", Anwesenheit " + std::to_string(e->presence);
+        }
+        const bool won = town.noticed(game::RewardNotice::EventDone);
+        if (!won) std::cout << "        " << def.id << last << "\n";
+        CHECK(won);
+    }
+}
+
+}  // namespace
+
+TEST("Ereignisse: jedes laesst sich gewinnen, Innenstadt") { checkWinnable(game::MapId::Innenstadt); }
+TEST("Ereignisse: jedes laesst sich gewinnen, Industriebezirk") { checkWinnable(game::MapId::Industriebezirk); }
+TEST("Ereignisse: jedes laesst sich gewinnen, Hafenviertel") { checkWinnable(game::MapId::Hafenviertel); }
+TEST("Ereignisse: jedes laesst sich gewinnen, Die Tiefe") { checkWinnable(game::MapId::DieTiefe); }
+TEST("Ereignisse: jedes laesst sich gewinnen, Wissenschaftsbezirk") { checkWinnable(game::MapId::Wissenschaftsbezirk); }
+TEST("Ereignisse: jedes laesst sich gewinnen, Aussenbezirk") { checkWinnable(game::MapId::Aussenbezirk); }
+TEST("Ereignisse: jedes laesst sich gewinnen, Atoxic") { checkWinnable(game::MapId::Atoxic); }
+
+TEST("Ereignisse: jede Klasse kann jede Art von Aufgabe erfuellen") {
+    std::set<game::EventGoal> goals;
+    for (int c = 0; c < int(game::ClassId::Count); ++c) {
+        Town town(game::MapId::Innenstadt);
+        town.sim->player().cls = game::ClassId(c);
+        std::set<game::EventGoal> done;
+        for (size_t d = 0; d < shippedEvents().events.size(); ++d) {
+            const game::EventDef& def = shippedEvents().events[d];
+            if (def.map != "innenstadt" || def.zone == game::EncounterZone::Count || def.sites.empty() || !done.insert(def.stages[0].goal).second) continue;
+            town.sim->setEvents(&shippedEvents());
+            town.prepareFor(def);
+            town.holdColossus(def, def.sites[0].node);
+            town.notices.clear();
+            const int event = town.sim->startEvent(int(d), 0);
+            for (int i = 0; i < 260 * 60 && town.find(event); ++i) playStage(town, event);
+            if (!town.noticed(game::RewardNotice::EventDone)) std::cout << "        Klasse " << c << ": " << def.id << "\n";
+            CHECK(town.noticed(game::RewardNotice::EventDone));
+        }
+        goals.insert(done.begin(), done.end());
+    }
+    CHECK(goals.size() >= 6);
+}
+
+TEST("Ereignisse: jede Karte bietet vor, bei und hinter dem Koloss eigene Aufgaben und einen Endkampf") {
+    for (int m = 0; m < game::MAP_COUNT; ++m) {
+        const std::string key = game::mapInfo(game::MapId(m)).key;
+        int zones[int(game::EncounterZone::Count)] = {}, finals = 0, steering = 0;
+        for (const game::EventDef& def : shippedEvents().events) {
+            if (def.map != key || def.zone == game::EncounterZone::Count) continue;
+            ++zones[int(def.zone)];
+            finals += def.when.destination == game::Tristate::Yes ? 1 : 0;
+            for (const auto& flag : def.success.flags) steering += flag.first.find(game::THIS_PLACE) != std::string::npos ? 1 : 0;
+            CHECK(!def.success.empty());
+            CHECK(def.scaling.amount > 0);
+            CHECK(!def.followUps.empty() || finals > 0 || def.zone == game::EncounterZone::Active || !def.ruins.empty());
+            for (const game::EventStage& stage : def.stages) CHECK(stage.time >= 110 && stage.time <= 300);
+        }
+        CHECK(zones[int(game::EncounterZone::Front)] >= 4);
+        CHECK(zones[int(game::EncounterZone::Active)] >= 3);
+        CHECK(zones[int(game::EncounterZone::Rear)] >= 3);
+        CHECK(finals >= 1);
+        CHECK(steering >= 2);
+    }
+}
+
+TEST("Ereignisleitung: mehr Mitspieler heisst mehr Aufgaben in kuerzeren Abstaenden") {
+    const game::ValueRange gap{45, 90};
+    const game::EventScale alone{1}, group{5};
+    CHECK(alone.gap(gap, 0.5f) > group.gap(gap, 0.5f));
+    CHECK(group.gap(gap, 0.0f) >= 30.0f);
+    CHECK(alone.gap(gap, 1.0f) <= 110.0f);
+    CHECK(alone.most(6) < group.most(6));
+    CHECK(game::EventScale{40}.most(6) == game::MOST_DISTRICT_EVENTS);
+    game::EventDef event;
+    event.scaling.amount = 0.2f;
+    CHECK_NEAR(group.amount(event, 10), 18.0f, 1e-3f);
+    CHECK_NEAR(alone.amount(event, 10), 10.0f, 1e-3f);
+}
+
+TEST("Ereignisleitung: Folgen haengen am Ausgang und am Ort") {
+    game::EventCatalog catalog;
+    catalog.events.resize(2);
+    catalog.events[0].id = "evakuierung", catalog.events[1].id = "rettung";
+    catalog.events[0].followUps.push_back({"rettung", game::outcomeBit(game::EventOutcome::Failure), 6});
+    game::EventChainManager chain;
+    chain.conclude(catalog, catalog.events[0], game::EventOutcome::Success, "markt", 10);
+    CHECK_NEAR(chain.urge(1, "markt", 11), 1.0f, 1e-6f);
+    chain.conclude(catalog, catalog.events[0], game::EventOutcome::Failure, "markt", 10);
+    CHECK_NEAR(chain.urge(1, "markt", 11), 6.0f, 1e-6f);
+    CHECK(chain.urge(1, "dom", 11) > 1.0f && chain.urge(1, "dom", 11) < 6.0f);
+    CHECK_NEAR(chain.urge(1, "markt", 1000), 1.0f, 1e-6f);
+}
+
+TEST("Ereignisleitung: Bedingungen lesen den wirklichen Weltzustand") {
+    game::EventDef event;
+    event.when.health = {0.0f, 0.5f};
+    event.when.destroyed = 2;
+    game::EventScene scene;
+    scene.encounter = true, scene.health = 0.9f, scene.destroyed = 3;
+    CHECK(!game::EventTriggerEvaluator::ready(event, scene));
+    scene.health = 0.4f;
+    CHECK(game::EventTriggerEvaluator::ready(event, scene));
+    scene.destroyed = 1;
+    CHECK(!game::EventTriggerEvaluator::ready(event, scene));
+    scene.destroyed = 5, event.when.destination = game::Tristate::Yes;
+    CHECK(!game::EventTriggerEvaluator::ready(event, scene));
+    scene.destination = true;
+    CHECK(game::EventTriggerEvaluator::ready(event, scene));
+}
+
+TEST("Ereignisleitung: wer nur zusieht, bekommt nichts, wer mithilft, seinen Anteil") {
+    game::SharedObjectiveTracker efforts;
+    efforts.add(1, 30);
+    efforts.add(2, 5);
+    CHECK_NEAR(efforts.judge(1, true).share(), 1.0f, 1e-6f);
+    CHECK(efforts.judge(2, false).share() > 0.4f && efforts.judge(2, false).share() < 1.0f);
+    CHECK(!efforts.judge(3, false).rewarded());
+    CHECK(efforts.judge(3, true).rewarded());
+}
+
+TEST("Ereignisse: kein Ziel liegt unter dem Fuss eines Titanen") {
+    Town town(game::MapId::Industriebezirk);
+    const int index = shippedEvents().index("notkuehlung");
+    const game::EventDef& def = shippedEvents().events[size_t(index)];
+    town.prepareFor(def);
+    int beside = 0;
+    for (size_t s = 0; s < def.sites.size(); ++s) {
+        town.sim->setEvents(&shippedEvents());
+        town.sim->setDistricts(town.world.get());
+        town.holdColossus(def, def.sites[s].node);
+        town.stand(def.sites[s].at);
+        const int event = town.sim->startEvent(index, int(s));
+        town.run(1.0f);
+        for (const game::WorldEvent& e : town.sim->worldEvents()) {
+            if (e.id != event) continue;
+            for (size_t i = 0; i < def.sites[s].objectives.size(); ++i)
+                for (const game::ColossalFoot& foot : town.sim->colossus().feet) {
+                    const float gap = length(town.sim->eventObjective(e, i) - foot.at) - town.sim->find(foot.actor)->girth;
+                    beside += gap < 5.0f ? 1 : 0;
+                    CHECK(gap > 2.0f);
+                }
+        }
+    }
+    CHECK(beside > 0);
+}
+
+TEST("Ereignisse: vertan, halb geschafft und verstrichen haben eigene Folgen") {
+    for (const float done : {0.0f, 0.7f, 1.0f}) {
+        Town town(game::MapId::Innenstadt);
+        const int index = shippedEvents().index("rettung_innenstadt");
+        const game::EventDef& def = shippedEvents().events[size_t(index)];
+        town.prepareFor(def);
+        town.holdColossus(def, def.sites[0].node);
+        const int event = town.sim->startEvent(index, 0);
+        town.stand(def.sites[0].at);
+        town.run(0.3f);
+        for (auto& e : const_cast<std::vector<game::WorldEvent>&>(town.sim->worldEvents())) {
+            if (e.id != event) continue;
+            for (size_t i = 0; i < e.work.size(); ++i) e.work[i] = done * town.sim->eventAmount(e);
+            e.stageTime = done < 1.0f ? 1e4f : 0.0f;
+        }
+        for (const Vec2& spot : def.sites[0].objectives) {
+            town.stand(def.sites[0].at + spot);
+            town.run(0.3f);
+        }
+        const auto told = town.world->status(town.plan.id).tally.find(def.id);
+        CHECK(told != town.world->status(town.plan.id).tally.end());
+        if (told == town.world->status(town.plan.id).tally.end()) continue;
+        const game::EventOutcome expected = done < 0.5f ? game::EventOutcome::Timeout : done < 1.0f ? game::EventOutcome::Partial : game::EventOutcome::Success;
+        CHECK_EQ(told->second.times[size_t(expected)], 1);
+    }
 }

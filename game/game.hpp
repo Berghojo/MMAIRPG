@@ -21,6 +21,7 @@
 #include "engine/render/texture_stream.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "engine/world/camera_collision.hpp"
+#include "game/content/titan_figure.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
@@ -39,6 +40,7 @@
 #include "game/sim/npc.hpp"      // NPC
 #include "game/content/minimap_map.hpp"
 #include "game/sim/save_game.hpp"
+#include "game/sim/sector_collision.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
@@ -130,6 +132,9 @@ public:
     void setHud(bool visible) { hudVisible_ = visible; }
     void showProfiler(bool on) { profiler_ = on; }
     bool startEventNearby(const std::string& id);
+    bool showDistrictPhase(const std::string& phase);
+    void setWorldTempo(float tempo) { if (districts_) districts_->tempo = tempo; }
+    void setStructureDamage(float share);
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
     void debugCombat(bool on) { debugCombat_ = on; }
     void debugFlight(bool on) { debugFlight_ = on; }
@@ -141,6 +146,7 @@ public:
     static constexpr int SHOWCASE_ENEMIES = int(Archetype::Count) + 2;
     bool previewEnemies(const std::string& which, const std::string& motion, float seconds);
     bool startEnemyFight(const std::string& id);
+    bool visitPatrol();
     void simulateAhead(float seconds, float step);
     void startDungeon(bool atBoss, int raidBoss = -1);
     bool triggerElevator(int index = 0);
@@ -311,6 +317,8 @@ private:
     void buildRaidBossMeshes();
     bool isRaidBossActor(const Actor& a) const;
     void addRaidBoss(const Actor& a);
+    void viewFrom(mm::Vec2 place, mm::Vec2 subject);
+    void steerDistrictByHand(bool nextPhase);
     struct RewardToast {
         std::string text;
         uint32_t colour = 0;
@@ -329,14 +337,78 @@ private:
     void addEnemies();
     void addEnemyPreview();
     void updateEnemyEffects();
+    void curseEffects();
     void collectRewards(float dt);
     void drawEnemyPlates(const hud::Kit& K, const Actor* focus);
+    void drawCurse(const hud::Kit& K, const Actor& cursed, float x, float y);
     void drawProgressHud(const hud::Kit& K, int w, int h);
     void drawRewardToasts(const hud::Kit& K, int h);
     void drawQuestTracker(const hud::Kit& K, int w);
     float drawEventTracker(const hud::Kit& K, int w, float y);
     void drawEventMarkers(const hud::Kit& K);
     void submitEventProps();
+    std::unique_ptr<DistrictWorld> districts_;
+    SectorCollision sectors_;
+    MapId dressedMap_ = MapId::Count;
+    std::vector<StructureState> shownStructures_;
+    DistrictMood mood_;
+    bool moodKnown_ = false;
+    bool worldPanel_ = false;
+    std::vector<mm::Collider> townObstacles_;
+    std::optional<RewardSummary> rewardShown_;
+    float rewardAge_ = 0;
+    float dressingClock_ = 0;
+    float titanView_ = 0;
+    void openDistricts();
+    void restoreWorld();
+    void restoreEvents();
+    void storeWorld(SaveGame& save) const;
+    void updateDistricts(float dt);
+    void tendTownMood();
+    void applyDistrictMood(float dt);
+    void submitModel(const std::string& path, mm::Vec3 at, float yaw, float scale, uint32_t flags = 0);
+    void submitModel(const std::string& path, const mm::Mat4& place, float scale, uint32_t flags = 0);
+    struct ShownHouse {
+        float level = 0, speed = 0;
+        bool known = false;
+    };
+    struct FallingPiece {
+        const char* model = "";
+        mm::Vec3 pos, vel, axis;
+        float turn = 0, spin = 0, floor = 0, age = 0, scale = 1;
+        bool rests = false;
+    };
+    std::vector<ShownHouse> shownHouses_;
+    std::vector<FallingPiece> fallingPieces_;
+    struct Breach {
+        mm::Vec2 at;
+        float size = 1;
+    };
+    std::vector<Breach> breaches_;
+    std::vector<uint8_t> feetPlanted_;
+    int breachedBody_ = 0;
+    void updateRuins(float dt);
+    void collapse(const StructureDef& house, ShownHouse& shown, float target, float dt);
+    void throwPieces(const StructureDef& house, float level);
+    void updateFallingPieces(float dt);
+    void submitHouse(const StructureDef& house, const StructureStatus& status, float level);
+    void prepareDistrictModels(const DistrictDef& def);
+    void submitDistrict(float dt);
+    void submitColossus(const DistrictDef& def, float dt);
+    void submitTitanBody(const ColossalDef& c, const ColossalFight& fight, const Actor& boss);
+    FigurePose titanPose(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) const;
+    void submitRifts(const ColossalDef& c);
+    void drawRoute(const hud::Kit& K, const DistrictDef& def, float cx, float y);
+    void submitTitanLegs(const ColossalDef& c, const ColossalFight& fight, const Actor& boss, const std::vector<mm::Vec3>& hips);
+    void tendFootfalls(const ColossalDef& c, const ColossalFight& fight);
+    void submitShell(const DistrictDef& def, const ColossalFight& fight, mm::Vec3 from);
+    void crumble(const StructureDef& def, float floor, StructureState now);
+    bool colossusHudShown() const;
+    float drawDistrictStatus(const hud::Kit& K, int w, float y);
+    void drawColossusHud(const hud::Kit& K, int w, int h);
+    void drawColossusParts(const hud::Kit& K, const DistrictDef& def, float x, float y, float width);
+    void drawRewardSummary(const hud::Kit& K, int w, int h);
+    void drawWorldPanel(const hud::Kit& K, int w, int h);
     void drawAnnouncement(const hud::Kit& K, int w, int h);
     void addTelegraphMarkers();
     void addAbilityEffects(float dt);

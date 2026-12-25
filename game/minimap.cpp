@@ -205,6 +205,28 @@ Minimap::~Minimap() {
     if (vao_) gl::DeleteVertexArrays(1, &vao_);
 }
 
+namespace {
+void addDistrictMarkers(const MapView& v, const WorldSim& sim, MapMarkers& out) {
+    const DistrictDef* def = sim.district();
+    if (!def) return;
+    const DistrictStatus& s = sim.districts()->status(def->map);
+    for (size_t i = 0; i < def->structures.size(); ++i) {
+        const StructureState state = s.structures[i].state();
+        if (state == StructureState::Rebuilding) addPoiMarker(v, def->structures[i].at, MapMarkerKind::Site, false, out);
+        else if (state == StructureState::Heavy || state == StructureState::Destroyed) addPoiMarker(v, def->structures[i].at, MapMarkerKind::Ruin, false, out);
+    }
+    if (!sim.colossusFights()) return;
+    const ColossalDef& c = def->colossus;
+    addPoiMarker(v, sim.colossus().at, MapMarkerKind::Boss, true, out);
+    RouteProgress route = sim.colossalRoute();
+    if (!sim.colossusAtGoal()) addPoiMarker(v, c.route.nodes[size_t(c.route.goal)].at, MapMarkerKind::Goal, true, out);
+    for (const int next : BossNavigationController(c.route, route).ahead())
+        if (next != c.route.goal) addPoiMarker(v, c.route.nodes[size_t(next)].at, MapMarkerKind::Next, true, out);
+    for (size_t i = 0; i < c.parts.size(); ++i)
+        if (s.encounter.parts[i].health > 0) addPoiMarker(v, sim.colossalPartAt(i), c.parts[i].role == PartRole::Device ? MapMarkerKind::Device : MapMarkerKind::Shrine, true, out);
+}
+}  // namespace
+
 void Minimap::drawSheet(int w, int h, Vec2 screenCentre, Vec2 half, const MapView& v, const Layer& layer, float bezel, int mode) {
     shader_.use()
         .setVec4("u_rect", screenCentre.x, screenCentre.y, half.x, half.y)
@@ -260,6 +282,7 @@ void Minimap::draw(const hud::Kit& K, int w, int h, float cameraYaw, const World
     }
     if (!inside)
         for (const WorldEvent& e : sim.worldEvents()) addPoiMarker(v, sim.eventFocus(e), MapMarkerKind::Event, true, markers_);
+    if (!inside) addDistrictMarkers(v, sim, markers_);
     if (!inside)
         for (const MapPin& pin : pins.all()) addPoiMarker(v, pin.at, MapMarkerKind::Pin, true, markers_, pin.colour);
     selectActorMarkers(v, sim.actors(), p.id, inside, markers_);
@@ -273,6 +296,12 @@ void Minimap::draw(const hud::Kit& K, int w, int h, float cameraYaw, const World
             case MapMarkerKind::Lift: icon(SQUARE, m.px, 8 * s, packColor(240, 175, 80)); break;
             case MapMarkerKind::BossRoom: icon(DIAMOND, m.px, 10 * s, packColor(236, 130, 50)); break;
             case MapMarkerKind::Event: icon(DIAMOND, m.px, 11 * s, packColor(255, 205, 70)); break;
+            case MapMarkerKind::Goal: icon(RING, m.px, 13 * s, packColor(245, 80, 55)); break;
+            case MapMarkerKind::Next: icon(RING, m.px, 8 * s, packColor(240, 150, 60)); break;
+            case MapMarkerKind::Shrine: icon(DIAMOND, m.px, 9 * s, packColor(200, 90, 240)); break;
+            case MapMarkerKind::Device: icon(RING, m.px, 9 * s, packColor(90, 220, 230)); break;
+            case MapMarkerKind::Ruin: icon(SQUARE, m.px, 6 * s, packColor(150, 84, 60)); break;
+            case MapMarkerKind::Site: icon(SQUARE, m.px, 7 * s, packColor(236, 190, 90)); break;
             case MapMarkerKind::Pin: icon(m.onRim ? ARROW : DOT, m.px, 9 * s, PIN_COLOURS[m.role], m.onRim ? mapSpriteRotation(m.px) : 0.0f); break;
             case MapMarkerKind::Vendor: icon(RING, m.px, 6 * s, packColor(240, 205, 115)); break;
             case MapMarkerKind::Hostile: icon(DOT, m.px, 4 * s, packColor(190, 60, 48)); break;
@@ -364,7 +393,7 @@ void Minimap::drawDistrict(const hud::Kit& K, int w, int h, const MapPlan& map, 
         for (const EventDef& def : catalog->events) {
             if (def.map != map.info().key) continue;
             for (const EventSite& site : def.sites)
-                if (std::none_of(sites.begin(), sites.end(), [&](Vec2 s) { return length(s - site.at) < 1.0f; })) sites.push_back(site.at);
+                if (std::none_of(sites.begin(), sites.end(), [&](Vec2 s) { return length(s - site.at) < EVENT_ENGAGE_RANGE; })) sites.push_back(site.at);  // one ring per area
         }
     for (const Vec2& s : sites) ring(onScreen(s), hud::withAlpha(RESTING_SITE, 0.22f), hud::withAlpha(RESTING_SITE, 0.9f), 1.5f * u);
     if (catalog)

@@ -23,7 +23,7 @@ constexpr float HOMING_CONE = 1.1f;
 constexpr size_t MOST_PROJECTILES_PER_OWNER = 96;
 
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
-bool hostileTo(const Actor& a, const Actor& o) { return o.faction != a.faction && o.alive() && o.instance == a.instance && !o.enemy.hidden(); }
+bool hostileTo(const Actor& a, const Actor& o) { return o.faction != a.faction && o.reachable() && o.instance == a.instance; }
 bool partyAlly(const Actor& a, const Actor& o) { return o.faction == a.faction && (o.slot >= 0 || o.id == a.id) && o.instance == a.instance; }
 bool isNode(ZoneKind kind) { return kind == ZoneKind::Drone || kind == ZoneKind::Scout || kind == ZoneKind::Relay; }
 }  // namespace
@@ -91,7 +91,7 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
     switch (t.effect) {
         case TriggerEffect::Burst:
             for (Actor& o : actors_)
-                if (hostileTo(owner, o) && length(flat(o.anim.pos) - flat(m.where)) <= t.radius + ACTOR_RADIUS * o.anim.scale) evolvedHit(owner, o, m, t);
+                if (hostileTo(owner, o) && length(flat(o.anim.pos) - flat(m.where)) <= t.radius + std::max(ACTOR_RADIUS * o.anim.scale, colossalGirth(o))) evolvedHit(owner, o, m, t);
             break;
         case TriggerEffect::Volley: evolvedVolley(owner, m, t); break;
         case TriggerEffect::Chain: evolvedChain(owner, m, t, index); break;
@@ -104,7 +104,7 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
             for (Actor& o : actors_) {
                 const Vec2 inward = flat(m.where) - flat(o.anim.pos);
                 const float distance = length(inward);
-                if (!hostileTo(owner, o) || distance > t.radius + ACTOR_RADIUS * o.anim.scale) continue;
+                if (!hostileTo(owner, o) || distance > t.radius + std::max(ACTOR_RADIUS * o.anim.scale, colossalGirth(o))) continue;
                 applyControl(owner.id, o, t.stun, t.slow, t.slowTime, std::min(t.amount, std::max(0.0f, distance - PULL_STOPS_AT)), inward);
             }
             break;

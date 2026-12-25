@@ -337,7 +337,17 @@ void NpcSim::releaseIndoorSpot(Npc& n) {
     n.indoorSpot = -1;
 }
 
+bool NpcSim::closed(int building) const { return std::find(closed_.begin(), closed_.end(), building) != closed_.end(); }
+
+void NpcSim::closeBuildings(std::vector<int> buildings) {
+    if (buildings == closed_) return;
+    closed_ = std::move(buildings);
+    for (Npc& n : npcs_)
+        if (n.indoors && closed(n.building)) setActivity(n, NpcActivity::Flee, hour_);
+}
+
 int NpcSim::claimIndoorSpot(int building, int npcId, uint32_t h, int preferFloor) {
+    if (closed(building)) return -1;
     if (!world_.city || building < 0 || size_t(building) >= world_.city->interiors.size()) return -1;
     const auto& spots = world_.city->interiors[size_t(building)].spots;
     if (size_t(building) >= indoorOccupants_.size() || spots.empty()) return -1;
@@ -724,6 +734,14 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
             [[fallthrough]];
         case A::Stroll: {
             const uint32_t r = roll(n, 43) % 100;
+            if (hash01(roll(n, 49)) < mood_.gathering) {
+                const float angle = 2 * PI * hash01(roll(n, 50)), reach = mood_.gatherRadius * (0.35f + 0.65f * hash01(roll(n, 51)));
+                const Vec2 want = mood_.centre + Vec2{std::sin(angle), std::cos(angle)} * reach;
+                n.goal = clearGoal(want, nav_.nodePos(nav_.nearestNode(want)));
+                n.goalYaw = std::atan2(mood_.centre.x - n.goal.x, mood_.centre.y - n.goal.y);
+                n.idle = 12.0f + float(roll(n, 48) % 30);
+                break;
+            }
             if (r < 45 && !plazaNodes_.empty()) {  // somewhere on the open square, not just at its nodes
                 n.goal = plazaPoint(roll(n, 44));
                 n.poi = -1;
@@ -940,14 +958,19 @@ void NpcSim::perceive(Npc& n) {
     for (const Observer& h : hostiles_) {
         if (!h.alive) continue;
         const Vec2 d = h.pos - n.pos;
-        const float dist = length(d);
+        const float dist = std::max(0.0f, length(d) - h.girth);
         if (dist > sight) continue;
-        if (dist > 4.0f && dot(d, fwd) < dist * std::cos(1.15f)) continue;  // outside the sight cone
+        if (dist > 4.0f && !n.drafted && dot(d, fwd) < dist * std::cos(1.15f)) continue;
         if (n.threatAge > 0.0f || dist < length(n.threat - n.pos)) {
             n.threat = h.pos;
             n.threatActor = h.id;
         }
         n.threatAge = 0;
+    }
+    if (!guard && mood_.alarm > 0 && n.threatAge > 0.5f && length(n.pos - mood_.centre) < mood_.alarm) {
+        n.threat = mood_.centre;
+        n.threatActor = 0;
+        n.threatAge = 0.55f;
     }
     // hearing: combat noise carries further than sight, in every direction
     const float hear = guard ? 42.0f : 22.0f;
@@ -973,6 +996,7 @@ void NpcSim::think(Npc& n, float hour) {
     // ---- reactions
     if (n.activity == A::Down) return;
     if (guard) {
+        if (n.drafted && marchToFront(n, hour)) return;
         if (n.threatAge < 0.1f && n.threatActor != 0 && n.activity != A::Engage) {
             setActivity(n, A::Engage, hour);
             n.pending = NpcTrigger::Engage;
@@ -1135,7 +1159,7 @@ void NpcSim::move(size_t i, float dt) {
     switch (n.activity) {
         case A::Flee: maxSpeed = 3.6f + 0.6f * hash01(n.seed >> 5); break;
         case A::Engage: maxSpeed = 3.8f; break;
-        case A::Investigate: maxSpeed = 2.6f; break;
+        case A::Investigate: maxSpeed = n.drafted ? 4.4f : 2.6f; break;
         case A::Play: maxSpeed = 3.0f + 0.8f * hash01(n.seed >> 7); break;
         case A::Carry: maxSpeed = 1.05f; break;
         case A::Patrol: maxSpeed = 1.25f; break;
@@ -1151,10 +1175,11 @@ void NpcSim::move(size_t i, float dt) {
         maxSpeed = 0;
     } else if (n.activity == A::Engage) {
         Vec2 tgt = n.threat;
+        float girth = 0;
         for (const Observer& h : hostiles_)
-            if (h.id == n.threatActor) tgt = h.pos;
+            if (h.id == n.threatActor) tgt = h.pos, girth = h.girth;
         const Vec2 d = tgt - n.pos;
-        const float dist = length(d);
+        const float dist = std::max(0.0f, length(d) - girth);
         if (dist > 1.6f) pref = d * (maxSpeed / dist);
         else if (dist < 1.0f) pref = d * (-0.8f / std::max(dist, 1e-3f));
         faceYaw = std::atan2(d.x, d.y), face = true;
@@ -1340,6 +1365,7 @@ void NpcSim::syncGuard(Npc& n, WorldSim& world, float dt) {
         n.actorId = 0;
         return;
     }
+    if (!a->alive() && mood_.soldiers > 0) return fall(n, world);
     if (!a->alive()) {
         setActivity(n, A::Down, hour_);
         n.downTime = 0;
@@ -1354,7 +1380,7 @@ void NpcSim::syncGuard(Npc& n, WorldSim& world, float dt) {
     n.attackCooldown -= dt;
     if (target && target->alive()) {
         const Vec2 d = Vec2{target->anim.pos.x, target->anim.pos.z} - n.pos;
-        if (length(d) < 2.1f && std::abs(angleDiff(n.yaw, std::atan2(d.x, d.y))) < 0.6f && n.attackCooldown <= 0 && world.externalAttack(n.actorId))
+        if (length(d) < 2.1f + colossalGirth(*target) && std::abs(angleDiff(n.yaw, std::atan2(d.x, d.y))) < 0.6f && n.attackCooldown <= 0 && world.externalAttack(n.actorId))
             n.attackCooldown = 0.9f + 0.7f * hash01(roll(n, 140 + uint32_t(a->swingId)));
     }
 }
@@ -1460,9 +1486,10 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
     std::erase_if(noise_, [](const Noise& z) { return z.age > 3.0f; });
     if (world) {
         for (const Actor& a : world->actors()) {
-            const Observer o{a.id, {a.anim.pos.x, a.anim.pos.z}, a.anim.velocity, a.anim.yaw, a.alive()};
+            if (a.colossal == COLOSSAL_BODY) continue;
+            const Observer o{a.id, {a.anim.pos.x, a.anim.pos.z}, a.anim.velocity, a.anim.yaw, a.alive(), colossalGirth(a)};
             if (a.slot >= 0 && !a.bot && !a.external) players_.push_back(o);  // INTEGRATION: classes replaced Role::Hero
-            else if (a.faction == Faction::Draugr && !a.instance && a.alive()) hostiles_.push_back(o);
+            else if (a.faction == Faction::Draugr && !a.instance && a.alive() && !a.enemy.hidden()) hostiles_.push_back(o);
         }
         for (const CombatEvent& e : world->events())
             if (e.type == CombatEvent::Hit || e.type == CombatEvent::Kill || e.type == CombatEvent::Absorb) noise_.push_back({{e.where.x, e.where.z}, 0, {e.where.x, e.where.z}});
@@ -1593,9 +1620,11 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
         emitBark(n, t, n.pendingOther, hour);
         n.pendingOther = 0;
     }
-    if (world)
-        for (Npc& n : npcs_)
-            if (n.role == NpcRole::Guard) syncGuard(n, *world, dt);
+    if (world) strikeDown(*world);
+    muster(dt);
+    for (Npc& n : npcs_)
+        if (n.fallen) tendFallen(n, dt);
+        else if (world && n.role == NpcRole::Guard) syncGuard(n, *world, dt);
     profile_.syncMs = msSince(t4);
     profile_.totalMs = msSince(t0);
 }
@@ -1619,6 +1648,8 @@ uint64_t NpcSim::stateHash() const {
         mix(&n.indoorSpot, sizeof n.indoorSpot);
         mix(&n.y, sizeof n.y);
         mix(&n.poi, sizeof n.poi);
+        mix(&n.fallen, sizeof n.fallen);
+        mix(&n.drafted, sizeof n.drafted);
         const size_t ps = n.path.size();
         mix(&ps, sizeof ps);
     }

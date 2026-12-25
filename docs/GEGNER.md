@@ -1,44 +1,146 @@
 # Gegnerfraktionen
 
 Gegner bestehen aus drei Teilen: einer Definitionsdatei `assets/enemies/<fraktion>.json`, Modellen unter
-`assets/models/enemies/<fraktion>/` und benannten Animationen. Werte, Faehigkeiten, Lager, Beute und Auftraege aendern
+`assets/models/enemies/<fraktion>/` und benannten Animationen. Werte, Faehigkeiten, Streifen, Beute und Auftraege aendern
 sich allein durch die JSON-Datei; nach einem Neustart des Spiels gelten sie, ohne neu zu uebersetzen. Fehler in einer
 Datei meldet das Spiel beim Start mit Fundstelle (`[Gegner] rustjack.json/enemies/lookout/...`), die betroffene Datei
 wird nicht geladen.
 
-Fertig ist die Fraktion **Rostbuben (Rustjack Scavengers)**, der vertikale Durchstich:
+**Gegner haben keine Stufe.** Jede Fraktion ist je Rang gleich stark (Leben, Schaden, Erfahrung, Beute), jede Karte ist von
+Anfang an spielbar und hat ihre eigene Bedrohung:
 
-| Gegner | id | Stufe | Rang | Rolle |
-|---|---|---|---|---|
-| Schrottdieb | `junk_snatcher` | 2 | Gewoehnlich | lauert im Schrotthaufen, springt, wirft Schrott |
-| Spaeher | `lookout` | 5 | Spezialist | haelt Abstand, wirft Signalkristalle, legt Fallen, alarmiert |
-| Kesselbrecher | `boiler_bruiser` | 8 | Elite | Kesselschlag, Dampframme, Abdampf; Signatur Ueberdruckgebruell |
-| Schrottbaron | `scrap_baron` | 10 | Boss | Kanone, Schrottmagnet in Kesselbruch; Signatur Ueberdruck; Phasen bei 66 % und 33 % |
+| Karte | Heimatfraktion | dazu |
+|---|---|---|
+| Innenstadt | Schwarzdampf-Bund | Rostbuben |
+| Aussenbezirk | Moorzirkel | Rostbuben, Korsaren |
+| Industriebezirk | Aschenspul-Giesserei | Rostbuben |
+| Hafenviertel | Himmelsmessing-Korsaren | Rostbuben, Schwarzdampf-Bund |
+| Die Tiefe | Rostbuben | Schwarzdampf-Bund |
+| Wissenschaftsbezirk | Chronophagen-Dominium | |
+| Atoxic | Moorzirkel | Giesserei, Dominium |
 
-Ihre vier Lager stehen im Aussenbezirk: Schrotthaufen am Feldrand (28, 192), Signalposten (112, 194), Kesselhof
-(196, 226) und der Thron des Schrottbarons (264, 220).
+Gegner halten mit der Kraft des Helden (Heldenstufe und Ausruestung) nur zur Haelfte Schritt: beim Bemerken waechst ihr Leben mit
+der Wurzel daraus (`HERO_MIGHT_SHARE`, enemy_sim.cpp). Man wird also spuerbar staerker, ohne dass Kaempfe bedeutungslos werden.
+Jede Fraktion hat eine eigene Auftragskette auf ihrer Heimatkarte, die beim ersten Besuch beginnt. Was auf den Karten passiert,
+bestimmen vor allem die [Weltereignisse](WELTEREIGNISSE.md).
+
+Alle sechs Fraktionen (24 Gegner) sind fertig. **Rostbuben (Rustjack Scavengers)**, Hinterhalte, Fallen und Dampf:
+
+| Gegner | id | Rang | Rolle |
+|---|---|---|---|
+| Schrottdieb | `junk_snatcher` | Gewoehnlich | lauert im Schrotthaufen, springt, wirft Schrott |
+| Spaeher | `lookout` | Spezialist | haelt Abstand, wirft Signalkristalle, legt Fallen, alarmiert |
+| Kesselbrecher | `boiler_bruiser` | Elite | Kesselschlag, Dampframme, Abdampf; Signatur Ueberdruckgebruell |
+| Schrottbaron | `scrap_baron` | Boss | Kanone, Schrottmagnet in Kesselbruch; Signatur Ueberdruck; Phasen bei 66 % und 33 % |
+
+**Moorzirkel (Mirebound Circle)**, Verlangsamung und Nachwachsen:
+
+| Gegner | id | Rang | Rolle |
+|---|---|---|---|
+| Mooskappling | `mossling` | Gewoehnlich | lauert als Moospolster, springt, Sporenstoss hinterlaesst einen Pfuhl |
+| Schilfgaenger | `reedwalker` | Spezialist | haelt Abstand, Irrlichter und Schlickwuerfe, Wurzelschlingen, segnet verletzte Verbuendete |
+| Moorwaechter | `bog_guardian` | Elite | Moorstampfer, Sumpfatem, Schlammwalze; Signatur Wurzelschlaf (heilt sich gepanzert) |
+| Moorhueter | `mire_warden` | Boss | Laternenregen, Wurzelgriff in Moorfaust, ruft Kapplinge; Signaturen Wurzelflut und Herz des Moores; Phasen bei 70 % und 35 % |
+
+Alle vier wachsen nach, wenn sie einige Sekunden nicht getroffen werden, und heilen in ihren eigenen Pfuehlen: Gegner
+herauslocken und dranbleiben.
+
+**Aschenspul-Giesserei (Ashcoil Foundry)**, Panzerung und Ueberhitzen:
+
+| Gegner | id | Rang | Rolle |
+|---|---|---|---|
+| Aschenkriecher | `ash_crawler` | Gewoehnlich | vierbeiniger Kessel: Rammstoss, Glutstoss mit Glutlache, Kesselsprung |
+| Patrouillenautomat | `patrol_automaton` | Spezialist | haelt Abstand, Glutbolzen und Salven, Kohleminen, Werksalarm |
+| Hochofenkoloss | `furnace_colossus` | Elite | Schlackenstampfer, Dampframme; Signatur Hochofenatem |
+| Schmiedeherr | `forge_overlord` | Boss | Ambosshieb, Glutregen, Herzfeuer, Ring des Schmiedefeuers, ruft Kriecher; Signatur Kernentladung; Phasen bei 66 % und 33 % |
+
+Ihre Panzerung schluckt Schaden von vorn: in den Ruecken gehen oder warten. Jeder Angriff heizt den Kessel auf (oranger
+Balken). Ist er voll, steht der Gegner einige Sekunden still, die Panzerung offen, und nimmt deutlich mehr Schaden. Der
+Schmiedeherr entlaedt danach seinen Kern: rechtzeitig weglaufen.
+
+**Schwarzdampf-Bund (Blacksteam Covenant)**, Flueche und magische Barrieren:
+
+| Gegner | id | Rang | Rolle |
+|---|---|---|---|
+| Akolyth | `covenant_acolyte` | Gewoehnlich | haelt Abstand, Seelenpfeile, Trauerlaterne mit Fluchlache, Schutzgebet |
+| Schattenritter | `shadow_knight` | Spezialist | Schattenklinge, Schattensprung, Fluchsiegel (Fallen), Seelenernte |
+| Bundwaechter | `covenant_sentinel` | Elite | Kolben, Schildstoss, Schutzwall, Sternsturm; Signatur Bannkreis |
+| Erzbischof des Bundes | `covenant_archon` | Boss | Laternenstrahl und -regen, Fluchwelle, Bundessegen, ruft Akolythen; Signatur Letztes Urteil; Phasen bei 68 % und 35 % |
+
+Ihre Angriffe legen **Fluchmale** auf (violette Rauten ueber dem Lebensbalken): jedes Mal zehrt am Leben und laesst mehr
+Schaden durch, das fuenfte entlaedt sich mit einem Schlag. Male vergehen, wenn eine Weile keines dazukommt, wenn ihr
+Urheber faellt oder wenn man eine Barriere bricht. Jeder Gegner traegt eine **Barriere** (tuerkiser Balken, kreisende
+Splitter), die allen Schaden schluckt. Bricht sie, wird sein Angriff unterbrochen, er taumelt einige Sekunden und nimmt
+mehr Schaden; bleibt er danach ungetroffen, laedt sie sich wieder auf. Das Letzte Urteil des Erzbischofs holt vier Sekunden
+aus: Barriere brechen oder weglaufen.
+
+**Himmelsmessing-Korsaren (Skybrass Corsairs)**, Beweglichkeit und Verstaerkung aus der Luft:
+
+| Gegner | id | Rang | Rolle |
+|---|---|---|---|
+| Deckmatrose | `sky_deckhand` | Gewoehnlich | Tauhieb, Enterhaken zieht heran, setzt mit einem Sprung ueber den Helden in seinen Ruecken |
+| Gleiterspaeher | `glider_scout` | Spezialist | hebt ab, Blendkugeln, Bombenteppich und Sturzflug aus der Luft, springt am Boden zurueck |
+| Entergardist | `boarding_guard` | Elite | Kolbenfaust, Dampframme, ruft Matrosen in Frachtkapseln; Signatur Deckbrecher |
+| Korsarenadmiral | `corsair_admiral` | Boss | Sphaerenhieb, Windschritt, Luftlandung, Fliegerstaffel; Signaturen Breitseite und Sturmanker; Phasen bei 66 % und 33 % |
+
+Der **Gleiter** schwebt gut zwei Meter hoch: Geschosse und Flaechen treffen ihn, Nahkampf nur im Sprung. Genug Schaden im
+Flug oder eine Betaeubung laesst ihn abstuerzen, dann liegt er einige Sekunden offen und nimmt mehr Schaden. **Kapseln** und
+Breitseiten kuendigen sich als Kreise am Boden an; wo eine Kapsel aufschlaegt, steigt ein Korsar aus (hoechstens vier Helfer
+je Rufer).
+
+**Chronophagen-Dominium (Chronophage Dominion)**, Zeit, Teleport und Energieschilde:
+
+| Gegner | id | Rang | Rolle |
+|---|---|---|---|
+| Zeitirrlicht | `time_wisp` | Gewoehnlich | schwebender Ringkoerper: Zeitsplitter, Nachhall (schlaegt zweimal ein), flackert auf Abstand |
+| Leerenwaechter | `void_sentinel` | Spezialist | Barriere, Phasenschritt hinter den Helden mit Leerenstoss, Sekundenfaecher, Zeitblase |
+| Zeitgolem | `time_golem` | Elite | Barriere, Stundenfaust, Zeitstrom, Rueckspulung; Signatur Echoschlag (dreimal dieselbe Stelle) |
+| Monarch der Chronophagen | `chronophage_monarch` | Boss | Zeigerhieb, Teleport, Glockenschlag, Stillstand, ruft Irrlichter; Signaturen Zeigersturz und Ungeschehen; Phasen bei 66 % und 33 % |
+
+**Teleporte** zeigen ihren Ankunftsort als violetten Kreis. **Echos** schlagen an derselben Stelle noch einmal ein, der
+dunklere Kreis bleibt so lange stehen. In einem **Zeitfeld** laufen eigene Abklingzeiten langsamer (Anzeige ZEIT STOCKT) und
+die des Dominiums schneller. Beim **Zurueckspulen** kehrt der Gegner an den Ort und zu dem Leben von vor vier Sekunden zurueck:
+seinen Schild rechtzeitig brechen verhindert es.
+
+## Streifen statt Lager
+
+Gegner stehen an keinem festen Ort. In jedem Gebiet, das eine Fraktion mit `presence` beansprucht, ziehen zufaellig
+zusammengestellte Gruppen umher, auch durch die Strassen der Stadtbezirke. Der Zufall haengt nur am Startwert der
+Simulation. Eine neue Gruppe entsteht ausser Sicht, abseits von Aufzuegen, anderen Gruppen, Wasser und Gebaeuden; sie
+laeuft in Kolonne von Ziel zu Ziel, rastet kurz und loest sich auf, wenn alle Helden weit weg sind. Nach einer Niederlage
+kommt nach `respawn` Sekunden eine andere. Gesuchte Auftragsgegner erscheinen haeufiger, die Auftragsanzeige nennt die
+Entfernung zum naechsten. Wasserflaechen stehen in `assets/maps/<karte>/water.json` (`tools/extract_map_water.py`, nach
+Aenderungen an einer Karte neu ausfuehren).
 
 ## Definitionsdatei
 
-- `faction`: `id`, `name`, `motto`, `levels`, `colour`.
+- `faction`: `id`, `name`, `motto`, `colour`, `fumes`, `sparks`, `pools` (Farben von Dunst, Funken und Pfuehlen), `hideout` (Requisit, aus dem Verborgene springen),
+  `wardShard` (Requisit, das eine Barriere umkreist).
+- `props`: `id`, `model`, dazu `spin` (Drehung im Flug), `light`, `colour`. Verstecke, Fallen und Geschosse nennen Requisiten nach `id`.
 - `items`: `id`, `name`, `kind` (`material`, `quest`, `gear`), bei `gear` `power` (Zuwachs der Ausruestungsstaerke).
 - `loot`: `id`, `coins` [von, bis], `drops` mit `item`, `chance` (0..1), `count` [von, bis].
 - `enemies`:
 
 | Feld | Bedeutung |
 |---|---|
-| `id`, `name`, `level`, `rank` | `rank`: `common`, `specialist`, `elite`, `boss` |
+| `id`, `name`, `rank` | `rank`: `common`, `specialist`, `elite`, `boss` |
 | `archetype` | `melee`, `ranged`, `magic` |
 | `model`, `scale`, `species` | GLB unter `assets/`, Groesse, Bewegungsstil (`human`, `ratfolk`, `automaton`) |
 | `health`, `partyHealth` | Leben; Zuschlag je weiterem Gruppenmitglied in 60 m (0.6 = +60 %) |
 | `damage`, `defense` | Grundschaden; Verteidigung senkt Schaden um `defense / (defense + 60)` |
 | `poise` | Anteil des Lebens, der am Stueck verloren gehen muss, bis der Gegner zusammenzuckt |
 | `walk`, `run` | m/s |
-| `aggro`, `ambush`, `assist`, `leash` | Radien in m: bemerken, aus dem Versteck springen, Verbuendete rufen, Verfolgung ab Lagerplatz |
-| `patrol` | `kind` `wander` (`radius`), `route` (`route`: Punkte relativ zum Lagerplatz) oder `guard`; `pause` [von, bis] |
+| `aggro`, `ambush`, `assist`, `leash` | Radien in m: bemerken, aus dem Versteck springen, Verbuendete rufen, Verfolgung ab der Stelle, an der der Kampf begann |
+| `patrol` | `kind` `wander` (`radius`), `route` (`route`: Punkte relativ zum Standort) oder `guard`; `pause` [von, bis]; gilt nur fuer einzeln gesetzte Gegner, Streifen folgen ihrer Gruppe |
 | `preferred` | bevorzugter Kampfabstand [von, bis] |
-| `respawn`, `xp`, `loot` | Sekunden, Erfahrung, Beutetabelle |
-| `posture`, `light` | Koerperhaltung ueber der Grundanimation; Licht an einem Knochen |
+| `xp`, `loot` | Erfahrung, Beutetabelle |
+| `regeneration` | `rate` (Anteil des Lebens je Sekunde) nach `delay` Sekunden ohne Treffer |
+| `armour` | `front`, `back` (Anteil des Schadens, den die Panzerung schluckt), `angle` (halber Winkel der Vorderseite) |
+| `heat` | `gain` je Kampfsekunde, `cool` je ruhiger Sekunde, `seconds` und `exposed` (Dauer und Schadensfaktor ueberhitzt), `pool`, `cast` (Faehigkeit danach) |
+| `barrier` | `strength` (Anteil des Lebens), `delay` und `recharge` (Sekunden ohne Treffer bis zum Aufladen, Dauer des Aufladens), `stagger` und `exposed` (Taumeln und Schadensfaktor nach dem Bruch) |
+| `flight` | `seconds` (Dauer in der Luft), `rest` (Pause am Boden), `height`, `breakAt` (Lebensanteil, der im Flug zum Absturz fuehrt), `stagger` und `exposed` (Dauer und Schadensfaktor nach dem Absturz) |
+| `stride` | Beinlaenge im Verhaeltnis zur Grundfigur, damit die Fuesse nicht rutschen |
+| `posture`, `light` | Koerperhaltung ueber der Grundanimation, `hover` = Schwebehoehe in m; Licht an einem Knochen |
 | `attack` | Grundangriff, Felder wie eine Faehigkeit |
 | `abilities` | bis zu 7 weitere Faehigkeiten |
 | `phases` | Bossphasen: `below` (Lebensanteil), `banner`, `speed`, `damage`, `haste`, `cast` |
@@ -51,15 +153,31 @@ Ihre vier Lager stehen im Aussenbezirk: Schrotthaufen am Feldrand (28, 192), Sig
 | `strike` | Schlag vor dem Gegner | `radius`, `angle` |
 | `area` | Flaeche um den Gegner | `shape` (`circle`, `cone`, `ring`), `radius`, `inner`, `angle` |
 | `leap`, `charge` | Sprung auf das Ziel / Sturm geradeaus | `travel`, `radius`, `distance` |
-| `throw` | Geschosse | `missile` (`scrap`, `crystal`), `count`, `spread`, `speed` |
+| `throw` | Geschosse | `missile` (Requisit), `count`, `spread`, `speed` |
 | `lob`, `barrage` | Bogenwurf / mehrere Einschlaege | `missile`, `travel`, `radius`, `count`, `spread` |
-| `trap` | Schnappfallen zwischen Gegner und Ziel | `count`, `radius`, `duration` |
+| `vault` | Sprung ohne Bodenwarnung ueber das Ziel hinweg oder weg von ihm | `distance` (Meter hinter das Ziel, negativ: zurueck), `travel` |
+| `airdrop` | Kapseln vom Himmel, aus denen Gegner steigen | wie `barrage`, dazu `summon`, `sky` |
+| `blink` | Teleport, der Ankunftsort ist angekuendigt und trifft dort | `distance` (Meter hinter das Ziel, negativ: weg), `radius` |
+| `rewind` | zurueck an Ort und Leben von vor vier Sekunden | `mend` (hoechstens so viel Leben), `radius`, `ward` |
+| `trap` | Fallen zwischen Gegner und Ziel | `missile`, `count`, `radius`, `duration` |
 | `summon` | ruft Gegner | `summon`, `count`, `distance` |
-| `rally` | staerkt Verbuendete | `radius`, `duration`, `guard`, `shield` |
+| `mend` | heilt verletzte Verbuendete der Fraktion und sich selbst ueber `duration` | `mend` (Anteil des Lebens), `radius`, `guard` |
+| `rally` | staerkt Verbuendete | `radius`, `duration`, `guard`, `shield`, `ward` |
 
-  Ueberall moeglich: `slow` + `slowTime`, `knockback` (negativ zieht heran), `opener`, `minPhase`, `then` (Folgefaehigkeit), `signature`.
-- `camps`: `id`, `name`, `map` (Kartenschluessel), `at`, `radius`, `props`, `spawns` (`enemy`, `at` relativ, `hidden` = lauert im Schrotthaufen).
-- `quests`: `id`, `name`, `text`, `map`, `kill` oder `collect`, `count`, `camp` (Wegweiser), `after` (Vorgaenger), `xp`, `coins`, `power`.
+  Angekuendigte Faehigkeiten koennen mit `pool` einen Pfuhl hinterlassen: `seconds`, `radius`, `damage` (Faktor je Sekunde),
+  `slow`, `mend` (Heilung der eigenen Fraktion, Anteil je Sekunde), `stall` (Anteil, um den Abklingzeiten der Helden stocken),
+  `haste` (Beschleunigung der eigenen Fraktion). `echoes` und `echoGap` wiederholen angekuendigte Flaechen an derselben Stelle.
+
+  Bei `lob`, `barrage` und `airdrop` laesst `sky` die Geschosse aus dieser Hoehe fallen statt aus der Hand des Gegners.
+
+  Ueberall moeglich: `slow` + `slowTime`, `knockback` (negativ zieht heran), `opener`, `minPhase`, `then` (Folgefaehigkeit), `stance` (`air` nur im Flug, `ground` nur am Boden), `signature`, `heat` (Aufheizen je Einsatz),
+  `curse` (Fluchmale: `marks` je Treffer, `seconds`, `drain` = Schadensfaktor je Mal und Sekunde, `weaken` = Mehrschaden je Mal,
+  `burst` = Schadensfaktor der Entladung beim fuenften Mal), `ward` (Barriere als Anteil des Lebens; bei `rally` fuer alle
+  Verbuendeten im Umkreis, sonst fuer den Gegner selbst waehrend des Ausholens).
+- `faction.presence`: je `map` (Kartenschluessel) die Zahl der Gruppen (`groups`), die dort gleichzeitig unterwegs sind.
+- `groups`: `id`, `name`, `members` (`enemy`, `count` [von, bis]), `maps` (`map`, `weight` = Haeufigkeit), `distance` [von, bis]
+  (Abstand zum naechsten Aufzug), `limit` (gleichzeitig), `respawn` (Sekunden), `ambush` (Anteil, der im `hideout` lauert statt zu ziehen).
+- `quests`: `id`, `name`, `text`, `map`, `kill` oder `collect`, `count`, `after` (Vorgaenger), `xp`, `coins`, `power`.
 
 Animationsnamen fuer `anim`: siehe `ANIMS` in `game/content/enemy_defs.cpp`; die Posen stehen in `game/sim/enemy_anim.cpp`.
 Das Ausholen wird auf `windup` gestreckt, der Treffer liegt also immer auf dem Animationsschlag.
@@ -67,7 +185,7 @@ Das Ausholen wird auf `windup` gestreckt, der Treffer liegt also immer auf dem A
 ## Modelle
 
 Ein Blender-Skript je Gegner unter `tools/blender/enemies/<fraktion>/` (`enemy_kit.py`, `enemy_materials.py`), Vertrag wie in
-`docs/ASSET_PIPELINE.md`: 19 Grundknochen, dazu Mantel-, Schweif- und Sackknochen, Netze `LOD0..LOD2`. Alle Gegner einer
+`docs/ASSET_PIPELINE.md`: 19 Grundknochen (Laeufer mit `leg_{f,b}{l,r}_{1,2,3}` bekommen ihren eigenen Gang, `poseWalker`), dazu Mantel-, Schweif-, Sack- und Haengeknochen (`dangle_*`; `dangle_hand_l` haengt senkrecht aus der linken Hand, `hold_hand_l` haelt Stab oder Schild aufrecht, gleich wie der Arm steht, `dangle_hand_r` das Tau der rechten, `wing_l`/`wing_r` falten sich am Boden und spreizen sich im Flug, `orbit_<achse>_<knochen>_<n>` kreist, `float_<knochen>_<n>` wippt, `core` ersetzt den Koerper eines schwebenden Gegners), Netze `LOD0..LOD2`. Alle Gegner einer
 Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und wenige Zeichenaufrufe.
 
 | | LOD0 | LOD1 | LOD2 |
@@ -76,18 +194,41 @@ Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und 
 | Spaeher | 22 000 | 8 000 | 2 200 |
 | Kesselbrecher | 24 000 | 8 500 | 2 400 |
 | Schrottbaron | 28 000 | 9 500 | 2 800 |
+| Mooskappling | 18 000 | 6 500 | 1 800 |
+| Schilfgaenger | 22 000 | 8 000 | 2 200 |
+| Moorwaechter | 25 000 | 8 800 | 2 500 |
+| Moorhueter | 30 000 | 10 000 | 3 000 |
+| Aschenkriecher | 13 000 | 4 800 | 1 500 |
+| Patrouillenautomat | 18 000 | 6 500 | 2 000 |
+| Hochofenkoloss | 24 000 | 8 600 | 2 500 |
+| Schmiedeherr | 30 000 | 10 500 | 3 000 |
+| Akolyth | 18 000 | 6 500 | 1 800 |
+| Schattenritter | 22 000 | 8 000 | 2 200 |
+| Bundwaechter | 25 000 | 8 800 | 2 500 |
+| Erzbischof des Bundes | 30 000 | 10 500 | 3 000 |
+| Deckmatrose | 18 000 | 6 500 | 1 800 |
+| Gleiterspaeher | 22 000 | 8 000 | 2 200 |
+| Entergardist | 25 000 | 8 800 | 2 500 |
+| Korsarenadmiral | 30 000 | 10 500 | 3 000 |
+| Zeitirrlicht | 7 900 | 3 600 | 1 200 |
+| Leerenwaechter | 22 000 | 8 000 | 2 200 |
+| Zeitgolem | 25 000 | 8 800 | 2 500 |
+| Monarch der Chronophagen | 30 000 | 10 500 | 3 000 |
 
     mm_charview --archetype 0 --naked --body-obj <verz>/b0.obj
     MM_REFERENCE_BODY=<verz>/b0.obj python tools/blender/enemies/rustjack/scrap_baron.py
     MM_PREVIEW=<verz> ...   # nur Vorschau rendern, vor dem Backen ansehen
+    python tools/blender/enemies/rebake.py <fraktion> [--maps albedo,orm] [modell ...]   # Atlas aus den .blend auffrischen
 
 ## Ansehen und testen
 
     mmairpg --studio --gegner all --camera 0,-4,6.5
     mmairpg --studio --gegner scrap_baron --gegner-animation alle --camera 25,-1,9.6
     mmairpg --gegner lookout --gegner-animation schnappfalle
-    mmairpg --map aussenbezirk --teleport 257,226 --party-size 1
+    mmairpg --studio --gegner glider_scout --gegner-animation fly
+    mmairpg --map industriebezirk --party-size 1 --vorlauf 45 --streife   # hinter die naechste Streife stellen
     mmairpg --map aussenbezirk --simulate gegner --gegner boiler_bruiser --vorlauf 4
+    mmairpg --map innenstadt --party-size 1 --vorlauf 40 --streife
     mm_tests Gegner:
 
 ## Eine weitere Fraktion

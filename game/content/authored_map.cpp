@@ -51,6 +51,8 @@ std::shared_ptr<const MeshCollisionBvh> collisionShape(const std::string& relPat
 
 CityNav::PoiKind parsePoiKind(const std::string& k);
 
+constexpr const char* WATER_FILE = "water.json";
+constexpr const char* LANDMARK_PREFIX = "/kit/any/prop_";
 constexpr float NAV_LEVEL_WEIGHT = 4.0f;
 constexpr float INTERIOR_SHELL = 0.4f;
 
@@ -178,6 +180,20 @@ CityNav navMeshToCityNav(const NavMesh& nav, const AuthoredScene& scene) {
     return cn;
 }
 
+void numberLandmarks(AuthoredScene& scene) {
+    int next = int(scene.buildings.size());
+    for (AuthoredProp& prop : scene.props)
+        if (prop.building < 0 && prop.lod == LOD_ALWAYS && prop.glb.find(LANDMARK_PREFIX) != std::string::npos) prop.building = next++;
+}
+
+int buildingIndex(const AuthoredScene& scene, const std::string& name) {
+    for (size_t i = 0; i < scene.buildings.size(); ++i)
+        if (scene.buildings[i].name == name) return int(i);
+    for (const AuthoredProp& prop : scene.props)
+        if (prop.building >= int(scene.buildings.size()) && prop.glb.ends_with("/" + name + ".glb")) return prop.building;
+    return -1;
+}
+
 bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMapData& outData) {
     outData = AuthoredMapData{};
     const std::string key = authoredMapKey(id);
@@ -186,6 +202,7 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
     if (sceneFull.empty()) return false;
     if (!loadAuthoredScene(sceneFull, outData.scene)) return false;
 
+    numberLandmarks(outData.scene);
     const AuthoredScene& sc = outData.scene;
     if (!sc.terrain.layers.empty()) {
         auto grid = std::make_shared<TerrainGrid>();
@@ -208,7 +225,7 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
         auto it = used.find(prop.glb);
         if (it == used.end()) it = used.emplace(prop.glb, collisionShape(prop.glb)).first;
         if (!it->second) continue;
-        if (!outData.collision.addInstance(it->second.get(), xf, flags)) {
+        if (!outData.collision.addInstance(it->second.get(), xf, flags, prop.building)) {
             const GlbAsset* asset = cachedEnvGlb(prop.glb);
             if (!asset) continue;
             for (const GlbPrimitive& gp : asset->primitives) outData.collision.addMesh(gp.mesh, xf, flags);
@@ -234,6 +251,7 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
 
     outPlan = MapPlan{};
     outPlan.id = id;
+    outPlan.water.load((std::filesystem::path(sceneFull).parent_path() / WATER_FILE).string());
     outPlan.seed = worldSeed;
     outPlan.bounds = {sc.bounds[0], sc.bounds[1], sc.bounds[2], sc.bounds[3]};
     outPlan.spawn = {sc.playerSpawn.x, sc.playerSpawn.z};

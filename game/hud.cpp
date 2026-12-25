@@ -57,6 +57,10 @@ void Game::showUi(const std::string& which) {
         partyPanel_ = true;
         return;
     }
+    if (which == "welt") {
+        worldPanel_ = true;
+        return;
+    }
     if (which.rfind("karte", 0) == 0) {
         districtMap_ = true;
         const Vec3 hero = sim_->player().anim.pos;
@@ -125,6 +129,8 @@ void Game::drawHud(int w, int h) {
         drawProgressHud(K, w, h);
         drawRewardToasts(K, h);
         drawAnnouncement(K, w, h);
+        drawColossusHud(K, w, h);
+        drawWorldPanel(K, w, h);
         if (!heroMenu_.isOpen()) drawQuestTracker(K, w);
         if (!heroMenu_.isOpen()) {
             minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get(), pins());
@@ -234,6 +240,7 @@ void Game::drawPlayerHud(const hud::Kit& K, int w, int h) {
     const float staminaY = slotY + slot + 8 * u, hpY = slotY - 30 * u;
 
     if (raidRunning(*sim_)) drawRadiationMeter(K, p, x0, hpY - 30 * u, total * 0.4f);
+    drawCurse(K, p, x0, hpY - 16 * u);
     const float k = p.hp / p.maxHp;
     K.bar(x0, hpY, total, 16 * u, k, hud::BarStyle{hud::HP}, hpTrail(p.id, k), p.fx.shield / p.maxHp);
     K.text(fmt("%.0f / %.0f", double(std::max(0.0f, p.hp)), double(p.maxHp)), cx, hpY + 8 * u, K.number(13).at(Align::Center, VAlign::Middle));
@@ -370,7 +377,7 @@ void Game::drawTargetHud(const hud::Kit& K, int w, int /*h*/) {
     if (!focus) focus = sim_->aimAssist(p, {-std::sin(camYaw_), -std::cos(camYaw_)}, FOCUS_ASSIST_RANGE, false);
     const InstanceRun& run = sim_->run();
     for (const Actor& a : sim_->actors()) {
-        if (a.faction == Faction::Player || !a.alive() || a.enemy.active()) continue;
+        if (a.faction == Faction::Player || !a.alive() || a.enemy.active() || a.colossal != NOT_COLOSSAL) continue;
         const float dist = length(a.anim.pos - p.anim.pos);
         float sx, sy;
         if (dist >= 22 || !camera_.worldToScreen(a.anim.pos + Vec3{0, 2.1f, 0}, sx, sy)) continue;
@@ -389,7 +396,7 @@ void Game::drawTargetHud(const hud::Kit& K, int w, int /*h*/) {
     }
     drawEventMarkers(K);
     drawEnemyPlates(K, focus);
-    if (focus && !(run.active && run.bossEngaged && !run.bossDead)) {  // target frame
+    if (focus && !(run.active && run.bossEngaged && !run.bossDead) && !colossusHudShown()) {
         const float bw = 380 * u, cx = float(w) / 2, y = 54 * u;
         K.text(focus->name, cx, y - 12 * u, K.title(21, hud::TEXT).at(Align::Center, VAlign::Baseline));
         const float k = focus->hp / focus->maxHp;

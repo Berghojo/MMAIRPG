@@ -35,6 +35,7 @@ struct Environment {
     float haze = 0;               // lamp-haze scattering per metre (halos around point lights), e.g. 0.02
     float fogDensity = 1;         // multiplier of the height fog
     Vec3 fogTint{1, 1, 1};        // multiplier of the fog inscatter colour (soot: brownish grey)
+    Vec3 lightTint{1, 1, 1};
     float lampLevel = 1;          // 0..1 brightness of the static point-light set (gas lamps lit at dusk)
 };
 
@@ -89,6 +90,18 @@ struct PbrDrawItem {
     std::array<Vec3, 4> dyeColors{};
     uint8_t dyeMask = 0;
     uint32_t flags = 0;
+    uint8_t ruin = 0;
+};
+
+constexpr uint32_t PBR_LOOMING = 2;
+constexpr uint8_t RUIN_ANY = 255;
+constexpr int MAX_RUINS = 160;
+
+struct RuinCut {
+    Vec2 at, half;
+    float yaw = 0, level = 0, roughness = 1, corners = 1;
+    Vec2 lean;
+    float base = 0;
 };
 
 struct ReflectionProbe {
@@ -102,11 +115,13 @@ struct ReflectionProbe {
 
 struct GroundMarker {
     enum Shape { Circle = 0, Ring = 1, Cone = 2 };
+    enum Pattern { Plain = 0, Spokes = 1, Stripes = 2, Arcs = 3 };
     Vec3 center;
     float radius = 3, inner = 0, halfAngle = 0.5f, yaw = 0;  // yaw 0 = +Z
     int shape = Circle;
     Vec3 color{1.0f, 0.35f, 0.08f};  // linear HDR
     float progress = 0;
+    int pattern = Plain;
 };
 
 struct Particle {
@@ -255,6 +270,7 @@ public:
     IblEnvironment& ibl() { return *ibl_; }
     std::vector<PbrDrawItem> pbrItems;
     std::vector<PbrDrawItem> staticPbrScene;
+    std::vector<RuinCut> ruins;
     Vec4 cameraCutaway{0.0f, 0.0f, 0.0f, 0.0f};
     std::function<float(float, float, float)> groundHeightFn;
     void setReflectionProbes(const std::vector<ReflectionProbe>& probes);
@@ -280,6 +296,7 @@ private:
         int w = 0, h = 0, outW = 0, outH = 0;  // internal and window resolution
         float dt = 0, time = 0, night = 0, camAlt = 0;
         bool city = false, gasLights = false, gasHaze = false;
+        Vec3 lightTint{1, 1, 1};
     };
     void applySettings();
     void uploadFrameUniforms(const Camera& cam, const Environment& env, FrameState& f);
@@ -327,6 +344,7 @@ private:
     };
     void preparePbr();
     enum class PbrPass { Main, Shadow, Glass };
+    void applyRuins(Shader& shader) const;
     void drawPbrBatches(const std::vector<PbrBatch>& batches, const std::vector<PbrInstanceGpu>& instances, size_t instanceBufferOffset, PbrPass pass);
     void drawGlass();
     std::vector<PbrInstanceGpu> pbrMainInst_, pbrShadowInst_, pbrGlassInst_;

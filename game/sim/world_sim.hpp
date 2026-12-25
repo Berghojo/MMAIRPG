@@ -1,7 +1,9 @@
 #pragma once
 #include <array>
 #include <functional>
+#include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -9,6 +11,8 @@
 #include "engine/render/vegetation.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/event_defs.hpp"
+#include "game/sim/district_world.hpp"
+#include "game/sim/event_orchestration.hpp"
 #include "game/sim/skill_points.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/classes.hpp"
@@ -41,6 +45,14 @@ struct ThreatTable {
 };
 
 /** Timed buffs and debuffs from class skills (fixed fields: an actor carries at most one of each). */
+struct CurseState {
+    int marks = 0, by = 0;
+    float left = 0, tick = 0;
+    float drain = 0, weaken = 0, burst = 0;
+
+    float vulnerability() const { return 1.0f + weaken * float(marks); }
+};
+
 struct SkillEffects {
     float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
     float shield = 0, shieldTime = 0;   // absorbs damage before health
@@ -51,8 +63,10 @@ struct SkillEffects {
     int tauntBy = 0;
     float stunTime = 0;                 // stands still and does nothing (never on bosses)
     float slowTime = 0, slow = 0;       // movement x(1 - slow)
+    float stallTime = 0, stall = 0;
     float regen = 0, regenTick = 0;     // heal per tick, seconds to the next tick (Wundsalbe: one tick a second)
     int regenTicks = 0, regenBy = 0;    // ticks left: a whole number, so the total never depends on frame timing
+    CurseState curse;
     float hasteTime = 0, haste = 0;     // party members move x(1 + haste)
     float powerTime = 0, power = 0;     // and deal x(1 + power)
     int wardSlot = -1;                  // the own ability whose guard is up: it answers to blocked attacks
@@ -123,9 +137,24 @@ struct AbilityRun {
 
 enum class EnemyMode : uint8_t { Hidden, Emerging, Calm, Alert, Fight };
 
+constexpr int REMEMBERED_MOMENTS = 8;
+
+struct EnemyMoment {
+    mm::Vec3 pos;
+    float hp = 0;
+};
+
+struct EnemyPast {
+    std::array<EnemyMoment, REMEMBERED_MOMENTS> moments{};
+    int count = 0;
+    float tick = 0;
+};
+
 struct EnemyState {
     int def = -1;
-    int camp = -1, spawn = -1;
+    int group = 0;
+    int rank = 0;
+    bool ambusher = false;
     EnemyMode mode = EnemyMode::Calm;
     std::array<float, MAX_ENEMY_ABILITIES> cooldown{};
     int ability = -1;
@@ -138,14 +167,49 @@ struct EnemyState {
     float poiseDamage = 0, flinchPause = 0;
     int routeStop = 0;
     float sleep = 0;
-    float homeYaw = 0;
+    float homeYaw = 0, homeFloor = 0;
+    float unharmed = 0;
+    float mend = 0, mendTime = 0;
+    float poolMend = 0, poolHaste = 0;
+    float heat = 0, overheated = 0;
+    float barrier = 0, barrierFull = 0, wardTime = 0, staggered = 0;
+    float aloft = 0, rest = 0, lift = 0, jarred = 0, crashed = 0;
+    mm::Vec3 footing;
+    EnemyPast past;
+    float mendTick = 0;
     int event = 0;
     mm::Vec2 objective;
     bool fleeing = false;
     int waypoint = 0;
+    int detours = 0;
+    float detour = 0;
 
     bool active() const { return def >= 0; }
     bool hidden() const { return mode == EnemyMode::Hidden; }
+};
+
+constexpr float NO_LEDGE = -1e8f;
+
+struct BotCourse {
+    std::vector<mm::Vec2> way;
+    size_t next = 0;
+    mm::Vec2 goal;
+    float nearest = 1e9f, since = 0, replan = 0, ledge = NO_LEDGE;
+    mm::Vec2 leap, anchor;
+    float anchored = 0;
+};
+
+struct EnemyGroup {
+    int id = 0, def = 0;
+    mm::Vec2 at, heading, goal;
+    float floor = 0;
+    float speed = 1.4f, width = 0.5f;
+    float pause = 0, held = 0;
+    float bestScore = 0;
+    int probes = 0;
+    bool ambush = false, marching = false;
+    std::vector<int> members;
+    std::vector<mm::Vec3> trail;
 };
 
 struct EnemyTrap {
@@ -154,11 +218,22 @@ struct EnemyTrap {
     float yaw = 0;
     float radius = 1, arming = 0.6f, left = 20;
     float damage = 5, slow = 0, slowTime = 0;
-    EnemyMissile look = EnemyMissile::Trap;
+    EnemyCurse curse;
+    int look = -1;
+};
+
+struct EnemyPool {
+    int owner = 0;
+    int faction = 0;
+    mm::Vec3 pos;
+    float radius = 3, left = 6, total = 6;
+    float damage = 0, slow = 0, mend = 0;
+    float stall = 0, haste = 0;
+    float tick = 0;
 };
 
 struct RewardNotice {
-    enum Kind { Experience, Coins, Item, LevelUp, QuestStarted, QuestProgress, QuestDone, EventStarted, EventDone, EventFailed } kind = Experience;
+    enum Kind { Experience, Coins, Item, LevelUp, QuestStarted, QuestProgress, QuestDone, EventStarted, EventDone, EventFailed, DistrictWon, DistrictLost } kind = Experience;
     std::string text;
     int amount = 0;
 };
@@ -168,7 +243,8 @@ inline constexpr float EVENT_ENGAGE_RANGE = 110.0f, EVENT_LEAVE_RANGE = 150.0f;
 
 struct WorldEvent {
     int id = 0;
-    int def = -1, site = 0, stage = 0;
+    int def = -1, site = 0, stage = 0, structure = -1;
+    EncounterZone zone = EncounterZone::Count;
     bool engaged = false;
     float patienceLeft = 0, stageTime = 0, presence = 0;
     float integrity = 0, maxIntegrity = 1;
@@ -177,7 +253,12 @@ struct WorldEvent {
     std::vector<mm::Vec2> items;
     int wavesSpawned = 0, wavesCleared = 0;
     std::vector<uint8_t> turned;
+    std::vector<float> work;
+    std::vector<int> carriers;
+    float hazardTimer = 0;
     std::vector<int> actors;
+    int players = 1;
+    SharedObjectiveTracker efforts;
 };
 /** Only events the hero stands in are tracked on the HUD; the district map shows the others. */
 inline bool eventTracked(const WorldEvent& e, float distance) { return distance <= (e.engaged ? EVENT_LEAVE_RANGE : EVENT_ENGAGE_RANGE); }
@@ -185,6 +266,40 @@ inline bool eventTracked(const WorldEvent& e, float distance) { return distance 
 struct QuestProgress {
     enum State : uint8_t { Locked, Active, Done } state = Locked;
     int count = 0;
+};
+
+struct ColossalFoot {
+    int actor = 0;
+    mm::Vec2 at, from, to;
+    float progress = 1, seconds = 1;
+    float floor = 0, floorFrom = 0, floorTo = 0, lift = 0;
+    float health = 0;
+
+    bool planted() const { return progress >= 1; }
+};
+
+struct ColossalFight {
+    int body = 0;
+    std::vector<ColossalFoot> feet;
+    std::vector<int> parts;
+    std::vector<mm::Vec2> partSpots;
+    std::vector<float> cooldown;
+    std::vector<mm::Vec2> shards;
+    std::vector<int> summons;
+    float pause = 0, ritualIn = 0, channel = 0, channelDamage = 0;
+    float stagger = 0, rising = 0, hindered = 0, farewell = 0;
+    int lastAttack = -1, heroes = 0;
+    float wakeIn = 0, faded = 0;
+    float strikeIn = 0, strikeOf = 1;
+    bool finale = false;
+    mm::Vec2 at, pace;
+    float yaw = 0;
+    float footing = 0, wadeIn = 0, sunk = 0;
+    float bombardIn = 0;
+    int bombarded = -1;
+    float might = 1, presence = 0;
+    std::string moveName;
+    float moveTime = 0;
 };
 
 struct HeroProgress {
@@ -200,6 +315,10 @@ int xpToNextLevel(int level);
 float heroLevelPower(int level);
 
 struct SaveGame;
+struct SiteChoice;
+
+constexpr float COLOSSAL_SHELL_SECONDS = 3.6f;
+constexpr int COLOSSAL_FOOT = -3, NOT_COLOSSAL = -2, COLOSSAL_BODY = -1;
 
 struct Actor {
     int id = 0;
@@ -250,6 +369,9 @@ struct Actor {
     float aiTimer = 0, attackCooldown = 1.0f;
     mm::Vec2 home, wanderTarget;
     float strafeDir = 1;
+    BotCourse course;
+    mm::Vec3 shore, stood;
+    float submerged = 0;
     // instance AI
     bool instance = false;        // belongs to the current dungeon run
     int pack = -1;                // enemies of a pack are pulled together
@@ -280,12 +402,16 @@ struct Actor {
     int aimTarget = 0;            // Rifle: who the current shot aims at (0 = straight ahead)
     float rad = 0;
     int encounter = -1;
+    int colossal = NOT_COLOSSAL;
+    float girth = 0;
     float stunned = 0;
     bool cleansing = false;
     EnemyState enemy;
 
     bool alive() const { return hp > 0; }
+    bool reachable() const { return alive() && !enemy.hidden() && colossal != COLOSSAL_BODY; }
 };
+inline float colossalGirth(const Actor& a) { return a.colossal == COLOSSAL_FOOT ? a.girth : 0.0f; }
 
 /** The ability in `slot` with the ranks this actor has invested. */
 const SkillDef& skillOf(const Actor& a, int slot);
@@ -343,7 +469,9 @@ struct Projectile {
     float speed = 34, left = 20, damage = 10, threat = 1;
     float stun = 0, slow = 0, slowTime = 0, knockback = 0;  // control on the enemy it hits (SkillDef fields)
     int skill = -1;           // class skill slot of the owner that threw it (-1: a basic-attack shot)
-    EnemyMissile missile = EnemyMissile::None;
+    int missile = -1;
+    float climb = 0;
+    EnemyCurse curse;
     bool hitsAllies = false;  // healing throws burst on party members too
     std::vector<int> hits;    // piercing shots: bodies already passed
     AbilityId ability = AbilityId::None;
@@ -352,7 +480,6 @@ struct Projectile {
     float share = 1;          // of the ability's strength: evolved effects of a weaker shot are weaker too
     int pierces = 0, rebounds = 0;
     float homing = 0;
-    float climb = 0;  // metres up per metre of flight
 };
 /** Something an ability left in the world: drone, pressure field, healing beacon, barrier or aura. */
 struct AbilityZone {
@@ -395,9 +522,19 @@ struct Telegraph {
     float radiation = 0;
     bool soak = false;
     float slow = 0, slowTime = 0, knockback = 0;
-    EnemyMissile missile = EnemyMissile::None;
+    int missile = -1;
+    EnemyPoolSpec pool;
+    EnemyCurse curse;
     float flight = 0;
     mm::Vec3 launch;
+    float drop = 0;
+    int summon = -1;
+    bool arrival = false;
+    int echo = 0;
+    float arming = 0;
+    mm::Vec2 drift;
+    float spin = 0;
+    float destruction = 0;
 
     bool contains(mm::Vec2 p) const;
     float progress() const { return time / windup; }
@@ -520,6 +657,7 @@ public:
     void applyIntent(Actor& a, const Intent& in, float dt) { updatePlayer(a, in, dt); }
     /** What a bot in that seat wants to do this frame. */
     Intent botIntent(Actor& a, float dt);
+    Intent decide(Actor& a, float dt);
     /** Starts class skill `slot` (cooldown, smart target). The only way any skill is used. */
     bool useSkill(Actor& a, int slot, int targetId);
     const std::vector<AbilityZone>& zones() const { return zones_; }
@@ -542,22 +680,58 @@ public:
     const EventCatalog* eventDefs() const { return eventDefs_; }
     const std::vector<WorldEvent>& worldEvents() const { return worldEvents_; }
     int startEvent(int def, int site);
+    float eventProgress(const WorldEvent& e) const { return stageShare(e); }
+    float eventAmount(const WorldEvent& e) const { return stageAmount(e); }
+    float eventSecondsLeft(const WorldEvent& e) const { return e.engaged ? stageTimeLimit(e) - e.stageTime : e.patienceLeft; }
+    std::string writeEvents() const;
+    bool readEvents(const mm::JsonVal& stored);
     int nearestEventSite(int def, mm::Vec2 from) const;
     mm::Vec2 eventFocus(const WorldEvent& e) const;
+    mm::Vec2 eventObjective(const WorldEvent& e, size_t index) const;
+    mm::Vec2 clearOfFeet(mm::Vec2 at) const;
     int nearbyValve(mm::Vec3 at) const;
+
+    void setDistricts(DistrictWorld* world);
+    const DistrictWorld* districts() const { return districts_; }
+    const DistrictDef* district() const { return districts_ && map_ ? districts_->def(map_->id) : nullptr; }
+    const ColossalFight& colossus() const { return colossus_; }
+    const RouteProgress& colossalRoute() const { return districts_->status(map_->id).encounter.route; }
+    bool colossusMarches() const { return district() && colossalRoute().travelling(); }
+    bool colossusAtGoal() const { return district() && districts_->atDestination(map_->id); }
+    mm::Vec2 colossalField() const;
+    std::vector<std::pair<mm::Vec2, mm::Vec2>> colossalRifts() const;
+    std::vector<int> colossalLegsTaken() const;
+    const EventSite& eventSite(const WorldEvent& e) const;
+    struct Impact {
+        mm::Vec2 at;
+        float radius = 0;
+    };
+    const std::vector<Impact>& impacts() const { return impacts_; }
+    void strikeGround(mm::Vec2 at, float radius) { impacts_.push_back({at, radius}); }
+    mm::Vec2 colossalPartAt(size_t part) const;
+    bool colossusGuarded() const;
+    int nearbyDevice(mm::Vec3 at) const;
+    bool colossusFights() const { return colossus_.body != 0 && colossus_.farewell <= 0; }
+    const std::optional<RewardSummary>& districtReward() const { return districtReward_; }
 
     void setEnemies(const EnemyCatalog* catalog);
     const EnemyCatalog* enemies() const { return enemies_; }
     const EnemyDef* enemyDef(const Actor& a) const { return enemies_ ? enemies_->enemy(a.enemy.def) : nullptr; }
     const EnemyAbility* enemyAbility(const Actor& a) const;
-    int spawnEnemy(int def, mm::Vec2 at, bool hidden = false, int camp = -1, int spawn = -1);
+    int spawnEnemy(int def, mm::Vec2 at, bool hidden = false, float floor = NO_HEIGHT);
+    const std::vector<EnemyGroup>& enemyGroups() const { return enemyGroups_; }
+    const Actor* questQuarry(int quest) const;
+    float enemyDamageShare(const Actor& target, mm::Vec2 from) const;
     bool commandEnemy(int actorId, int ability);
     const std::vector<EnemyTrap>& traps() const { return traps_; }
+    const std::vector<EnemyPool>& pools() const { return pools_; }
     const HeroProgress& progress() const { return progress_; }
     /** Asks for a rank or a reset for the local player. Points, prerequisites and class are checked here, never by the caller. */
     EvolutionAnswer requestEvolution(const EvolutionRequest& request);
     /** Takes over invested ranks as they are: the client from the server's snapshot, tools and tests. */
     void followServer(const EvolutionProgress& evolution, int level, int coins);
+    void followWorld(std::vector<WorldEvent> events, std::vector<Telegraph> telegraphs) { worldEvents_ = std::move(events), telegraphs_ = std::move(telegraphs); }
+    void replicateColossus(const ColossalFight& fight) { colossus_ = fight; }
     void adoptEvolution(const EvolutionProgress& evolution);
     void saveProgress(SaveGame& save) const;
     void restoreProgress(const SaveGame& save);
@@ -568,6 +742,7 @@ public:
     float announcementTime() const { return announcementTime_; }
     void grantExperience(int amount);
     float floorAt(mm::Vec2 at) const;
+    float streetLevel(mm::Vec2 at) const;
 
     Actor& player() { return actors_[0]; }
     const Actor& player() const { return actors_[0]; }
@@ -734,14 +909,42 @@ private:
     bool assignedToJob(int id) const;
     bool raidPositioning(Actor& a, Intent& in);
     bool cleanseGoal(Actor& a, mm::Vec2& goal, float& slack);
-    bool escapeSegment(const Actor& a, mm::Vec2& move);
+    bool escapeSegment(Actor& a, mm::Vec2& move);
     bool leaderWaits() const;
     bool nextObjectiveIsBoss() const;
     mm::Vec2 leaderObjectiveMove(Actor& a);
-    mm::Vec2 botMove(const Actor& a, mm::Vec2 goal, float slack);
+    mm::Vec2 botMove(Actor& a, mm::Vec2 goal, float slack);
+    mm::Vec2 botCourse(Actor& a, mm::Vec2 goal);
+    bool stalled(Actor& a, mm::Vec2 goal) const;
+    bool ledgeTowards(const Actor& a, mm::Vec2 course, float& top) const;
+    bool trapped(Actor& a, const Intent& in) const;
+    mm::Vec2 escapeCourse(const Actor& a, mm::Vec2 course) const;
+    void leapLedge(Actor& a, Intent& in) const;
+    bool targetOnOtherLevel(const Actor& a) const;
+    bool edgeAhead(const Actor& a, mm::Vec2 course) const;
+    void planWay(Actor& a, mm::Vec2 goal) const;
+    bool catchUp(Actor& a);
     int siteRoom(mm::Vec2 p) const;
 
-    void rebuildCamps();
+    void clearEnemyGroups();
+    void updateEnemyGroups(float dt);
+    bool enemiesRoamHere() const;
+    bool groundStep(mm::Vec2 to, float& floor, float radius) const;
+    bool jumpOffLedge(mm::Vec2& at, float& floor, mm::Vec2 direction) const;
+    float clearStretch(mm::Vec2 from, float& floor, mm::Vec2 direction, float reach, bool avoidLifts) const;
+    float liftDistance(mm::Vec2 at) const;
+    void gatherGroupStrength(EnemyGroup& g);
+    void marchGroup(EnemyGroup& g, float dt);
+    void planLeg(EnemyGroup& g);
+    void placeMembers(EnemyGroup& g);
+    void retireGroups();
+    void scoutForGroup();
+    bool settleGroup(mm::Vec2 at, float floor);
+    int chooseGroup(mm::Vec2 at);
+    void spawnRoamingGroup(int def, mm::Vec2 at, float floor);
+    bool wantedByQuest(int enemy) const;
+    void enemyFollowGroup(Actor& a, const EnemyDef& def, const EnemyGroup& g, float dt);
+    const EnemyGroup* groupOf(const Actor& a) const;
     void clearEvents();
     void updateEvents(float dt);
     void updateDirector(float dt);
@@ -749,6 +952,93 @@ private:
     void updateEscort(WorldEvent& e, float dt);
     void updateCollect(WorldEvent& e, float dt);
     void updateHold(WorldEvent& e, float dt);
+    void updateWork(WorldEvent& e, float dt);
+    void updateDeliver(WorldEvent& e);
+    void updateHazard(WorldEvent& e, float dt);
+    int easedObjectives(const EventDef& def) const;
+    bool eventFits(const EventDef& def, const std::string& place) const;
+    std::vector<SiteChoice> openSites(mm::Vec2 hero) const;
+    void restSite(const WorldEvent& e);
+    void restoreParts();
+    bool outOfZone(const WorldEvent& e) const;
+    void overrun(WorldEvent& e);
+    int beginEvent(int def, int site, int structure, EncounterZone zone);
+    std::optional<MovingEncounterZoneManager> encounterZones() const;
+    const DistrictPhaseDef* districtPhase() const;
+    void settleEvent(const WorldEvent& e, EventOutcome outcome);
+    void contribute(WorldEvent& e, int actor, ContributionKind kind, float points);
+    void creditHelpers(const WorldEvent& e, float quality);
+    bool helpsAt(const WorldEvent& e, const Actor& a) const;
+    void rewardEvent(const WorldEvent& e, EventOutcome outcome);
+    void openZone(EncounterZone zone, const DistrictPhaseDef& phase);
+    bool startOne(std::vector<SiteChoice> open, bool quiet);
+    float secondsUntilBoss(int node) const;
+    int activeHeroes() const;
+    float stageShare(const WorldEvent& e) const;
+    float stageAmount(const WorldEvent& e) const;
+    float stageTimeLimit(const WorldEvent& e) const;
+    std::string eventPlace(const WorldEvent& e) const;
+    void leavePastPhase();
+    void updateDistrict(float dt);
+    void noticePhase();
+    void claimDistrictRewards();
+    void updateColossus(const DistrictDef& def, float dt);
+    void summonColossus(const DistrictDef& def);
+    void dismissColossus(bool defeated);
+    void standColossus(const DistrictDef& def, float dt);
+    void setOut(const DistrictDef& def);
+    void arrive(const DistrictDef& def);
+    void march(const DistrictDef& def, float dt);
+    void rest(const DistrictDef& def, float dt);
+    void leaveWake(const DistrictDef& def, float dt);
+    void hoverFeet(const DistrictDef& def, float dt);
+    void useRifts();
+    mm::Vec2 escortSpot(const DistrictDef& def, size_t part) const;
+    void movePart(const DistrictDef& def, size_t part, float dt);
+    mm::Vec2 steady(mm::Vec2 at) const;
+    void faceHeroes(const DistrictDef& def, float dt);
+    void trample(const DistrictDef& def);
+    void plantFeet(const DistrictDef& def);
+    void tendFeet(const DistrictDef& def, float dt);
+    void swingFoot(const DistrictDef& def, ColossalFoot& foot, float dt);
+    void stepWith(const DistrictDef& def, ColossalFoot& foot, mm::Vec2 to, float seconds);
+    void stepAsNeeded(const DistrictDef& def);
+    void woundThroughFeet();
+    void stomp(const DistrictDef& def, const ColossalAttackDef& attack);
+    void bombard(const DistrictDef& def, float dt);
+    bool followColossus(Actor& a, Intent& in);
+    mm::Vec2 pursuitGoal(mm::Vec2 from, mm::Vec2 field) const;
+    mm::Vec2 footRest(const ColossalLegsDef& legs, size_t foot) const;
+    void removeColossus();
+    void removeParts();
+    int houseToRaze(const DistrictDef& def, float reach);
+    void raze(const DistrictDef& def, const ColossalAttackDef& attack);
+    int spawnPart(const DistrictDef& def, int part);
+    void tendParts(const DistrictDef& def, float dt);
+    void partFell(const DistrictDef& def, int part);
+    void tendStage(const DistrictDef& def);
+    void tendRitual(const DistrictDef& def, float dt);
+    void breakRitual(const DistrictDef& def);
+    void tendShards(const DistrictDef& def);
+    void scaleColossus(const DistrictDef& def);
+    void chooseColossalAttack(const DistrictDef& def, float dt);
+    void beginColossalAttack(const DistrictDef& def, int attack);
+    void colossalSummons(const DistrictDef& def, const ColossalAttackDef& attack);
+    Telegraph colossalTelegraph(const DistrictDef& def, const ColossalAttackDef& attack) const;
+    mm::Vec2 colossalAim(const DistrictDef& def, const ColossalAttackDef& attack, int index);
+    std::vector<mm::Vec2> heroesNear(mm::Vec2 at, float range) const;
+    float colossalDamageTaken(const Actor& target) const;
+    bool fromSoldier(int attacker) const;
+    void keepOutsideColossus();
+    Actor* colossalPrey(const Actor& a);
+    bool colossalErrand(Actor& a, Intent& in);
+    int errandRunner(mm::Vec2 at) const;
+    void creditColossalDamage(int attacker, const Actor& target, float amount);
+    void playColossal(SkillAnim anim, float windup);
+    void nameMove(const std::string& name);
+    void strikeStructures(const Telegraph& t);
+    bool useDevice(const Actor& a);
+    void creditHeroes(ContributionKind kind, float points, float range);
     void cheerJump(const Actor& a);
     void runAway(Actor& a, const EnemyDef& def, float dt);
     const Actor* nearestPartyMember(mm::Vec2 at) const;
@@ -757,20 +1047,26 @@ private:
     void trackWaves(WorldEvent& e);
     void disengage(WorldEvent& e);
     void enterStage(WorldEvent& e, int stage);
-    void advanceEvent(WorldEvent& e, bool success);
+    void advanceEvent(WorldEvent& e, EventOutcome outcome);
     bool stageWon(const WorldEvent& e) const;
     bool stageLost(const WorldEvent& e) const;
     bool turnValve(const Actor& a);
+    void razeAround(mm::Vec2 at, float radius);
     void creditRaider(const Actor& raider);
-    bool siteBusy(int def, int site) const;
+    bool siteBusy(mm::Vec2 at) const;
     float nearestPlayerDistance(mm::Vec2 at) const;
     int partyMembersNear(mm::Vec2 at, float radius) const;
     mm::Vec2 raidGoal(const WorldEvent& e, int member) const;
+    mm::Vec2 raidCourse(Actor& a, float dt);
     void raidObjective(Actor& a, const EnemyDef& def, float dt);
-    void updateCamps(float dt);
     void updateEnemyWorld(float dt);
+    bool underWater(const Actor& a) const;
+    bool onDryLand(const Actor& a) const;
+    void washAshore(float dt);
+    bool wallBetween(mm::Vec3 from, mm::Vec3 to) const;
+    void keepOutOfWalls();
     void spawnPending();
-    void thinkCampEnemy(Actor& a, float dt);
+    void thinkRoamingEnemy(Actor& a, float dt);
     void holdStill(Actor& a, float dt);
     void enemyGoHome(Actor& a, const EnemyDef& def, float dt);
     void enemyPatrol(Actor& a, const EnemyDef& def, float dt);
@@ -780,7 +1076,7 @@ private:
     bool ambushSprung(const Actor& a, const EnemyDef& def);
     void emerge(Actor& a);
     void braceForParty(Actor& a, const EnemyDef& def);
-    void resetCampEnemy(Actor& a);
+    void restoreEnemy(Actor& a);
     void advancePhase(Actor& a, const EnemyDef& def);
     int chooseEnemyAbility(const Actor& a, const EnemyDef& def, float distance) const;
     void beginEnemyAbility(Actor& a, const EnemyDef& def, int index, mm::Vec2 at);
@@ -789,43 +1085,99 @@ private:
     void cancelEnemyAbility(Actor& a);
     void telegraphAbility(Actor& a, const EnemyDef& def, const EnemyAbility& ability, float windup);
     Telegraph enemyTelegraph(const Actor& a, const EnemyDef& def, const EnemyAbility& ability, mm::Vec2 centre, float windup) const;
+    void throwDown(const Actor& a, const EnemyAbility& ability, mm::Vec3 muzzle, Telegraph& t) const;
+    int summonTarget(const Telegraph& t) const;
     void enemyStrike(Actor& a, const EnemyDef& def, const EnemyAbility& ability);
     void enemyThrow(Actor& a, const EnemyDef& def, const EnemyAbility& ability);
     void plantTraps(Actor& a, const EnemyDef& def, const EnemyAbility& ability);
     void rallyAllies(Actor& a, const EnemyAbility& ability);
     void updateTraps(float dt);
+    void spillPool(const Telegraph& t);
+    void addPool(const Actor& owner, const EnemyPoolSpec& spec, mm::Vec2 at);
+    void updatePools(float dt);
+    void mendAllies(Actor& a, const EnemyAbility& ability);
+    bool allyNeedsMending(const Actor& a, const EnemyAbility& ability) const;
+    void regenerateEnemy(Actor& a, const EnemyDef& def, float dt);
     void afflict(Actor& target, float slow, float slowTime, float knockback, mm::Vec2 from);
     bool enemyFlinches(Actor& target, float amount);
-    float enemyDamageTaken(Actor& target);
+    EnemyCurse curseOf(const Actor& caster, const EnemyCurse& spec) const;
+    void layCurse(Actor& target, const EnemyCurse& curse, int by);
+    void tendCurse(Actor& a, float dt);
+    void liftCursesBy(int caster);
+    void raiseBarrier(Actor& a, float amount, float seconds);
+    void wardCaster(Actor& a, const EnemyAbility& ability, float windup);
+    float barrierAbsorbs(Actor& target, float amount, int attackerId, mm::Vec3 at);
+    void breakBarrier(Actor& target, int attackerId);
+    bool stanceAllows(const Actor& a, const EnemyDef& def, const EnemyAbility& ability) const;
+    void tendFlight(Actor& a, float dt);
+    void planFlight(Actor& a, const EnemyDef& def, float dt);
+    void moveFlight(Actor& a, const EnemyDef& def, float dt);
+    void jarFlight(Actor& target, float amount, int attackerId);
+    void crash(Actor& a, const EnemyDef& def, int attackerId);
+    void vault(Actor& a, const EnemyAbility& ability);
+    void rememberMoment(Actor& a, const EnemyDef& def, float dt);
+    bool worthRewinding(const Actor& a) const;
+    mm::Vec2 blinkGoal(const Actor& a, const EnemyAbility& ability, mm::Vec2 aim) const;
+    mm::Vec2 arrivalOf(const Actor& a, const EnemyAbility& ability, mm::Vec2 aim) const;
+    void appearAt(Actor& a, mm::Vec3 at);
+    void blink(Actor& a);
+    void rewind(Actor& a, const EnemyAbility& ability);
+    void echoTelegraphs(const EnemyAbility& ability, size_t first);
+    void stallHero(Actor& hero, float share);
+    float climbTowards(const Actor* target, mm::Vec3 from) const;
+    int helpersNear(const Actor& a, int def, float radius) const;
+    void tendBarrier(Actor& a, const EnemyDef& def, float dt);
+    float enemyDamageTaken(Actor& target, mm::Vec2 from);
+    bool armourTurns(const Actor& target, mm::Vec2 from) const;
+    void tendHeat(Actor& a, const EnemyDef& def, float dt);
+    void overheat(Actor& a, const EnemyDef& def);
+    void coolDown(Actor& a, const EnemyDef& def);
     void enemyDefeated(Actor& target);
+    void creditDefeat(int enemy);
     void rollLoot(const LootTable& table);
     void gainItem(int item, int count);
     void updateQuests();
     void advanceQuest(int quest, int amount);
     void announce(const std::string& text);
-    struct CampSlot {
-        int camp = 0, spawn = 0;
-        int actor = 0;
-        float respawnAt = 0;
-        mm::Vec2 at;
-        bool placed = false, defeated = false;
+    struct GroupScout {
+        mm::Vec2 at, heading;
+        float floor = 0;
+        int legs = 0;
+        bool walking = false;
     };
     struct PendingSpawn {
         int def = 0;
         mm::Vec2 at;
         int target = 0;
+        bool fromPod = false;
     };
     const EnemyCatalog* enemies_ = nullptr;
-    std::vector<CampSlot> campSlots_;
+    std::vector<EnemyGroup> enemyGroups_;
+    std::vector<float> groupReadyAt_, factionReadyAt_;
+    std::vector<double> groupWeights_;
+    GroupScout scout_;
+    int nextGroup_ = 1;
     const EventCatalog* eventDefs_ = nullptr;
     std::vector<WorldEvent> worldEvents_;
-    std::vector<float> siteRestUntil_;
+    std::map<std::pair<int, int>, float> siteRestUntil_;
+    std::vector<float> eventRestUntil_;
+    std::vector<Impact> impacts_;
+    DistrictWorld* districts_ = nullptr;
+    ColossalFight colossus_;
+    DistrictPhase seenPhase_ = DistrictPhase::Count;
+    std::optional<RewardSummary> districtReward_;
+    std::string aftermathText_;
+    float aftermathDelay_ = 0;
     int lastEventDef_ = -1, earlierEventDef_ = -1;
     mm::Rng eventRng_{0};
     int nextEvent_ = 1;
     float directorTimer_ = 0;
+    std::array<float, size_t(EncounterZone::Count)> zoneTimer_{};
+    EventChainManager eventChain_;
+    float heroIdle_ = 0;
     std::vector<PendingSpawn> pendingSpawns_;
     std::vector<EnemyTrap> traps_;
+    std::vector<EnemyPool> pools_;
     std::vector<RewardNotice> notices_;
     std::vector<mm::Vec2> enemyPoints_;
     std::vector<int> enemyIds_;
@@ -835,7 +1187,7 @@ private:
     std::vector<AbilityZone> bornZones_;
     std::string announcement_;
     float announcementTime_ = 0;
-    float campTimer_ = 0;
+    float scoutTimer_ = 0;
     int nextTrap_ = 1;
 
     const mm::Heightfield& hf_;

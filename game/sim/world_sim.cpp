@@ -12,6 +12,10 @@ namespace game {
 using namespace mm;
 
 namespace {
+constexpr float SOLDIER_SHARE = 0.2f;
+constexpr float SUPPORT_POINTS = 0.05f;
+constexpr float COLOSSAL_REACH_UP = 7.0f;
+constexpr float SHORTEST_LEGS = 0.35f, LONGEST_LEGS = 2.0f;
 constexpr float WALK = 1.9f, RUN = 4.2f;  // enemies (the party: PLAYER_RUN / PLAYER_SPRINT)
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
 const char* STREET_NAMES[] = {"Strassenraeuber", "Rohrbandit", "Schrotthund", "Bandenhauptmann"};
@@ -88,7 +92,7 @@ WorldSim::WorldSim(const Heightfield& hf, uint32_t seed, ColliderQuery colliders
 Vec2 WorldSim::findSpawn(float x, float z) const {
     if (authoredCol_ && !authoredCol_->empty()) {
         const bool levelKnown = map_ && map_->spawnY > NO_HEIGHT;
-        const float refY = levelKnown ? map_->spawnY : 25.0f, stepUp = levelKnown ? 1.35f : 30.0f;
+        const float stepUp = levelKnown ? 1.35f : 30.0f;
         for (int r = 0; r < 160; r += 3)
             for (int k = 0; k < 16; ++k) {
                 const float a = float(k) / 16.0f * 2 * PI;
@@ -96,7 +100,7 @@ Vec2 WorldSim::findSpawn(float x, float z) const {
                 if (map_ && !map_->inBounds(px, pz, 2.0f)) continue;
                 float hy = 0.0f;
                 Vec3 n{0, 1, 0};
-                if (!authoredCol_->groundHeight(px, pz, refY, stepUp, hy, &n) || n.y < 0.72f) continue;
+                if (!authoredCol_->groundHeight(px, pz, levelKnown ? streetLevel({px, pz}) : 25.0f, stepUp, hy, &n) || n.y < 0.72f) continue;
                 const Vec3 resolved = authoredCol_->resolveCapsule({px, hy, pz}, ACTOR_RADIUS + 0.25f, 1.8f);
                 if (length(Vec2{resolved.x - px, resolved.z - pz}) > 0.1f) continue;
                 return {px, pz};
@@ -151,8 +155,10 @@ void WorldSim::setMap(const MapPlan* m) {
     map_ = m;
     setCity(m ? &m->city : nullptr);
     if (m) enemyGroupsTarget = m->info().hostileGroups;
-    rebuildCamps();
+    clearEnemyGroups();
     clearEvents();
+    colossus_ = {};
+    seenPhase_ = DistrictPhase::Count;
 }
 
 void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival, float yaw, float arrivalY) {
@@ -168,6 +174,7 @@ void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival,
     projectiles_.clear();
     zones_.clear();
     traps_.clear();
+    pools_.clear();
     setMap(m);
     setDungeon(d);
     ground_.dungeon = nullptr;
@@ -223,6 +230,7 @@ void WorldSim::spawnPlayer(const std::string& name, Vec2 at, ClassId cls, Sex se
 }
 
 void WorldSim::spawnGroup() {
+    if (enemiesRoamHere()) return;
     const Actor& p = actors_[0];
     for (int tries = 0; tries < 20; ++tries) {
         const float a = float(rng_.range(0, 2 * PI)), d = float(rng_.range(28, 70));
@@ -357,7 +365,9 @@ void WorldSim::moveActor(Actor& a, Vec2 desired, float maxSpeed, float dt, bool 
     }
     if (!s.airborne) s.pos.y = ground_.height(s.pos.x, s.pos.z, s.pos.y);
     a.speed = length(s.velocity);
-    if (s.action != Action::Dodge) s.walkPhase = std::fmod(s.walkPhase + a.speed * dt / (actorStepLength(a.speed, heavyInHand(s)) * 2.0f), 1.0f);
+    const EnemyDef* creature = enemyDef(a);
+    const float legs = creature ? std::clamp(creature->scale * creature->stride, SHORTEST_LEGS, LONGEST_LEGS) : 1.0f;
+    if (s.action != Action::Dodge) s.walkPhase = std::fmod(s.walkPhase + a.speed * dt / (actorStepLength(a.speed, heavyInHand(s)) * 2.0f * legs), 1.0f);
     if (turnToMove && length(desired) > 0.1f) {
         const float want = std::atan2(desired.x, desired.y);
         s.yaw += angleDiff(s.yaw, want) * (1.0f - std::exp(-dt * 12.0f));
@@ -455,7 +465,13 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         return;
     }
     if (target.kind == EnemyKind::Boss) amount *= raidDamageTaken(target);
-    if (target.enemy.active()) amount *= enemyDamageTaken(target);
+    if (target.enemy.active()) amount *= enemyDamageTaken(target, {from.x, from.z});
+    if (target.colossal != NOT_COLOSSAL) {
+        amount *= colossalDamageTaken(target) * (fromSoldier(attackerId) ? SOLDIER_SHARE : 1.0f);
+        if (amount <= 0) return;
+        creditColossalDamage(attackerId, target, amount);
+    }
+    amount *= target.fx.curse.vulnerability();
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     target.lastAttacker = attackerId;
     if (target.instance && target.faction == Faction::Hostile && !target.engaged) engagePack(target);
@@ -467,6 +483,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         amount *= 1.0f - target.fx.guard;
         raiseWarded(target, attackerId);
     }
+    if (target.enemy.barrier > 0 && (amount = barrierAbsorbs(target, amount, attackerId, mid)) <= 0) return;
     if (target.fx.shield > 0) {
         const float absorbed = std::min(target.fx.shield, amount);
         target.fx.shield -= absorbed;
@@ -477,8 +494,10 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     // ---- /classes
     target.hp -= amount;
     target.regenDelay = 6.0f;
+    target.enemy.unharmed = 0;
     if (target.hp <= 0) {
         target.hp = 0;
+        target.fx.curse = {};
         startAction(target, Action::Death);
         target.deadTime = 0;
         abandonSkill(target);
@@ -501,6 +520,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         const Vec2 toA{from.x - target.anim.pos.x, from.z - target.anim.pos.z};
         const float hitDir = dot(toA, toA) > 1e-6f ? angleDiff(target.anim.yaw, std::atan2(toA.x, toA.y)) : 0.0f;
         const float bossScale = target.kind == EnemyKind::Boss ? 0.35f : 1.0f;
+        jarFlight(target, amount, attackerId);
         const float force = std::clamp(amount / std::max(target.maxHp, 1.0f) * 3.5f + (stagger ? 0.35f : 0.15f), 0.2f, 1.4f) * bossScale;
         applyHitImpulse(target.anim, hitDir, force);
         const bool flinch = stagger && (!target.enemy.active() || enemyFlinches(target, amount)) && target.kind != EnemyKind::Boss && !target.ability.active() &&
@@ -526,6 +546,7 @@ void WorldSim::heal(Actor& healer, Actor& target, float amount, float shield, fl
         target.fx.shieldTime = std::max(target.fx.shieldTime, shieldTime);
     }
     const float done = target.hp - before;
+    if (partyMember(healer) && !healer.bot && district() && done > 0) districts_->credit(map_->id, healer.name, ContributionKind::Support, done * SUPPORT_POINTS);
     if (done > 0) events_.push_back({CombatEvent::Heal, healer.id, target.id, done, target.anim.pos + Vec3{0, 1.8f, 0}});
     // healing draws the attention of every enemy already fighting the party (half the healed amount, spread)
     const float t = done * 0.5f * classDef(healer.cls).threat;
@@ -586,6 +607,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         pr.from = a.faction;
         pr.dir = dir;
         pr.pos = s.pos + Vec3{dir.x * 0.5f, 1.35f * s.scale, dir.y * 0.5f};
+        pr.climb = climbTowards(find(a.aimTarget), pr.pos);
         pr.speed = ba.projectileSpeed;
         pr.left = st.range;
         pr.damage = st.damage * outgoing(a);
@@ -601,11 +623,12 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
     const float reach = st.range * s.scale, dmg = st.damage * outgoing(a) * kineticMul;
     for (size_t i = 0; i < actors_.size(); ++i) {
         Actor& o = actors_[i];
-        if (o.id == a.id || o.faction == a.faction || !o.alive()) continue;
+        if (o.id == a.id || o.faction == a.faction || !o.reachable()) continue;
         if (std::find(a.hitThisSwing.begin(), a.hitThisSwing.end(), o.id) != a.hitThisSwing.end()) continue;
         const Vec2 d{o.anim.pos.x - s.pos.x, o.anim.pos.z - s.pos.z};
         const float dist = length(d);
-        if (dist > reach || std::abs(o.anim.pos.y - s.pos.y) > 1.5f * s.scale) continue;
+        const bool level = std::abs(o.anim.pos.y - s.pos.y) <= (o.colossal != NOT_COLOSSAL ? COLOSSAL_REACH_UP : 1.5f * s.scale);
+        if (dist > reach + colossalGirth(o) || !level) continue;
         if (std::abs(angleDiff(s.yaw, std::atan2(d.x, d.y))) > st.arc) continue;
         a.hitThisSwing.push_back(o.id);
         a.hitStop = o.hitStop = 0.045f + 0.02f * a.momentum;
@@ -643,7 +666,7 @@ void WorldSim::updateCombat(Actor& a, float dt) {
         const float reach = 2.3f * s.scale;
         for (Actor& o : actors_) {
             if (a.heavySwing) break;
-            if (o.id == a.id || o.faction == a.faction || !o.alive()) continue;
+            if (o.id == a.id || o.faction == a.faction || !o.reachable()) continue;
             if (std::find(a.hitThisSwing.begin(), a.hitThisSwing.end(), o.id) != a.hitThisSwing.end()) continue;
             const Vec2 d{o.anim.pos.x - s.pos.x, o.anim.pos.z - s.pos.z};
             const float dist = length(d);
@@ -830,7 +853,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         const Vec2 ref = length(in.aim) > 0.1f ? in.aim : facing;
         const float range = ba->step[0].range;
         const Actor* f = in.target ? find(in.target) : nullptr;
-        if (!(f && f->alive() && f->faction != p.faction && length(flatPos(f->anim.pos) - flatPos(s.pos)) <= range)) f = aimAssist(p, ref, range, false);
+        if (!(f && f->reachable() && f->faction != p.faction && length(flatPos(f->anim.pos) - flatPos(s.pos)) <= range)) f = aimAssist(p, ref, range, false);
         p.aimTarget = f ? f->id : 0;
         if (!f) s.yaw = std::atan2(ref.x, ref.y);
     }
@@ -900,7 +923,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         float want = std::atan2(ref.x, ref.y);
         if (const Actor* r = rifle && p.aimTarget ? find(p.aimTarget) : nullptr; r && r->alive())
             want = std::atan2(r->anim.pos.x - s.pos.x, r->anim.pos.z - s.pos.z);  // the rifle turns to its mark
-        else if (const Actor* f = in.target ? find(in.target) : nullptr; f && f->alive() && f->faction != p.faction &&
+        else if (const Actor* f = in.target ? find(in.target) : nullptr; f && f->reachable() && f->faction != p.faction &&
                                                                          length(Vec2{f->anim.pos.x - s.pos.x, f->anim.pos.z - s.pos.z}) < 3.5f)
             want = std::atan2(f->anim.pos.x - s.pos.x, f->anim.pos.z - s.pos.z);  // the bot's / focus target
         else if (const Actor* soft = aimAssist(p, ref, MELEE_ASSIST_RANGE, false))
@@ -1071,6 +1094,9 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     time_ += dt;
     events_.clear();
     notices_.clear();
+    impacts_.clear();
+    const bool acts = length(in.move) > 0.1f || in.attack || in.interact || in.skill >= 0;
+    heroIdle_ = acts ? 0.0f : heroIdle_ + dt;
     updateWalker(dt);
     Actor& p = actors_[0];
     p.damageMul = gear_ * heroLevelPower(progress_.level);
@@ -1104,7 +1130,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         } else if (run_.active) {
             tryPurge(p);
         } else {
-            turnValve(p);
+            if (!turnValve(p)) useDevice(p);
         }
     }
     if (in.jump && !run_.active && p.alive() && !p.anim.airborne) cheerJump(p);
@@ -1131,6 +1157,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
                 if (e.alive()) {
                     const Intent bi = botIntent(e, dt);
                     applyIntent(e, bi, dt);
+                    if (bi.interact) useDevice(e);
                 } else if (e.deadTime > 8.0f && p.alive()) {
                     e.hp = e.maxHp * 0.5f;
                     e.anim.action = Action::None;
@@ -1144,11 +1171,17 @@ void WorldSim::update(float dt, const PlayerInput& in) {
                 updateCombat(e, dt);
                 continue;
             }
-            if (e.enemy.active()) thinkCampEnemy(e, dt);
-            else think(e, dt);
+            if (e.enemy.active()) {
+                thinkRoamingEnemy(e, dt);
+                tendFlight(e, dt);
+            } else {
+                think(e, dt);
+            }
             updateCombat(e, dt);
         }
+        washAshore(dt);
         updateEnemyWorld(dt);
+        updateDistrict(dt);
         updateTelegraphs(dt);
     }
     updateZones(dt);
@@ -1159,6 +1192,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         for (size_t j = i + 1; j < actors_.size(); ++j) {
             Actor &a = actors_[i], &b = actors_[j];
             if (!a.alive() || !b.alive() || passingThrough(a) || passingThrough(b)) continue;
+            if (a.colossal == COLOSSAL_BODY || b.colossal == COLOSSAL_BODY) continue;
             const Vec2 d{b.anim.pos.x - a.anim.pos.x, b.anim.pos.z - a.anim.pos.z};
             const float dist = length(d), minD = ACTOR_RADIUS * (a.anim.scale + b.anim.scale);
             if (dist < minD && dist > 1e-4f) {
@@ -1167,6 +1201,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
                 if (walkable(b, b.anim.pos.x + push.x, b.anim.pos.z + push.y)) b.anim.pos.x += push.x, b.anim.pos.z += push.y;
             }
         }
+    keepOutOfWalls();
     // remove long-dead or far-away enemies, keep the open-world population up
     const Vec3 pp = actors_[0].anim.pos;
     actors_.erase(std::remove_if(actors_.begin() + 1, actors_.end(),
@@ -1189,6 +1224,11 @@ void WorldSim::update(float dt, const PlayerInput& in) {
 }
 
 // ---- NPC hook (npc stream)
+bool WorldSim::fromSoldier(int attacker) const {
+    const Actor* a = find(attacker);
+    return a && a->external && a->faction == Faction::Player;
+}
+
 int WorldSim::addExternal(const std::string& name, Vec2 at, float hp, float damageMul) {
     Actor a;
     a.id = nextId_++;
