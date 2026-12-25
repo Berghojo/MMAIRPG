@@ -18,11 +18,11 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-from mm_garment import (FINE, Garment, Hole, Mesh, across, body_radius, decimated, fitted, hemmed, keep_above, keep_below,
+from mm_garment import (FINE, Cut, Garment, Hole, Mesh, across, body_radius, decimated, fitted, hemmed, keep_above, keep_below,
                         merge, panel, smooth_open)
 from set_kit import Limb, Trunk, box, buckle, fan, loft, reduced, refined, unit
 
-__all__ = ["Civil", "Surface", "FITS", "Limb", "Trunk", "Hole", "across", "fitted", "keep_above", "keep_below", "merge",
+__all__ = ["Civil", "Cut", "Surface", "FITS", "Limb", "Trunk", "Hole", "across", "fitted", "keep_above", "keep_below", "merge",
            "panel", "box", "buckle", "loft", "fan", "refined", "unit", "Mesh", "np", "math", "run", "pick", "both",
            "body_radius", "UP", "OUT", "FRONT", "tube", "ribbon", "grid_mesh", "cylinder", "disc_studs", "revolve", "TORSO", "ARMS"]
 
