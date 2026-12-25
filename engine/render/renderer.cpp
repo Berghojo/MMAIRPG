@@ -149,8 +149,11 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     aoBlur_s_ = std::make_unique<Shader>(FULLSCREEN_VS, AO_BLUR_FS, "ao-blur");
     hizCopy_ = std::make_unique<Shader>(ComputeSource{HIZ_COPY_CS}, "hiz-copy");
     hizDown_ = std::make_unique<Shader>(ComputeSource{HIZ_DOWN_CS}, "hiz-down");
+    ssgi_s_ = std::make_unique<Shader>(FULLSCREEN_VS, SSGI_FS, "ssgi");
+    ssgiBlur_s_ = std::make_unique<Shader>(FULLSCREEN_VS, SSGI_BLUR_FS, "ssgi-blur");
     ssr_ = std::make_unique<Shader>(FULLSCREEN_VS, SSR_FS, "ssr");
     taa_ = std::make_unique<Shader>(FULLSCREEN_VS, TAA_FS, "taa");
+    dof_ = std::make_unique<Shader>(FULLSCREEN_VS, DOF_FS, "dof");
     skinScatter_ = std::make_unique<Shader>(FULLSCREEN_VS, SKIN_SCATTER_FS, "skinscatter");
     luminance_ = std::make_unique<Shader>(FULLSCREEN_VS, LUMINANCE_FS, "luminance");
     exposureCs_ = std::make_unique<Shader>(ComputeSource{EXPOSURE_CS}, "exposure");
@@ -318,6 +321,7 @@ void Renderer::createTargets(int w, int h) {
     direct_ = makeTarget(w, h, gl::RGBA16F);
     ambient_ = makeTarget(w, h, gl::R11F_G11F_B10F);
     gbuf_ = makeTarget(w, h, gl::RGBA16F, gl::NEAREST);
+    velocity_ = makeTarget(w, h, gl::RG16F, gl::NEAREST);
     depth_ = makeTarget(w, h, gl::DEPTH_COMPONENT32F, gl::NEAREST);
     depthCopy_ = makeTarget(w, h, gl::DEPTH_COMPONENT32F, gl::NEAREST);
     hizLevels_ = std::clamp(1 + int(std::floor(std::log2(float(std::max(w, h))))), 1, HIZ_LEVELS);
@@ -333,6 +337,8 @@ void Renderer::createTargets(int w, int h) {
     }
     ao_ = makeTarget(w / 2, h / 2, gl::RGBA8);
     aoBlur_ = makeTarget(w / 2, h / 2, gl::RGBA8);
+    ssgi_ = makeTarget(w / 2, h / 2, gl::R11F_G11F_B10F);
+    ssgiBlur_ = makeTarget(w / 2, h / 2, gl::R11F_G11F_B10F);
     resolved_ = makeTarget(w, h, gl::RGBA16F);
     sceneCopy_ = makeTarget(w, h, gl::RGBA16F);
     for (int i = 0; i < 2; ++i) {
@@ -357,8 +363,9 @@ void Renderer::createTargets(int w, int h) {
     mainFbo_->attachColor(0, direct_);
     mainFbo_->attachColor(1, ambient_);
     mainFbo_->attachColor(2, gbuf_);
+    mainFbo_->attachColor(3, velocity_);
     mainFbo_->attachDepth(depth_);
-    mainFbo_->setDrawBuffers(3);
+    mainFbo_->setDrawBuffers(4);
     depthCopyFbo_ = std::make_unique<FrameTarget>();
     depthCopyFbo_->attachDepth(depthCopy_);
     depthCopyFbo_->setDrawBuffer(false);
@@ -368,6 +375,12 @@ void Renderer::createTargets(int w, int h) {
     aoBlurFbo_ = std::make_unique<FrameTarget>();
     aoBlurFbo_->attachColor(0, aoBlur_);
     aoBlurFbo_->setDrawBuffer(true);
+    ssgiFbo_ = std::make_unique<FrameTarget>();
+    ssgiFbo_->attachColor(0, ssgi_);
+    ssgiFbo_->setDrawBuffer(true);
+    ssgiBlurFbo_ = std::make_unique<FrameTarget>();
+    ssgiBlurFbo_->attachColor(0, ssgiBlur_);
+    ssgiBlurFbo_->setDrawBuffer(true);
     resolveFbo_ = std::make_unique<FrameTarget>();
     resolveFbo_->attachColor(0, resolved_);
     resolveFbo_->attachDepth(depth_);
@@ -504,12 +517,13 @@ void Renderer::render(Camera& cam, const Environment& unstyledEnv, float dt, con
         GpuScope g(timers_, "Dampf (Compute)");
         gaslight_->simulateSteam(dt);
     }
-    renderScene(f);
+    renderScene(cam, f);
     renderLighting(cam, f);
     renderForward(particles, f);
     renderPost(cam, f);
     prevViewProj_ = cam.unjitteredViewProj;
     prevCamEye_ = cam.eye;
+    prevBones_ = bones;
     gl::BindVertexArray(0);
     gl::DepthMask(gl::TRUE_);
     ring_->endFrame();
@@ -562,7 +576,11 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
     ubo.sunDir = v4(lightDir, day ? 1.f : 0.f);
     ubo.sunColor = v4(lightColor, float(std::clamp(settings.shadowPcfTaps, 4, 16)));
     const float skyScale = 1.0f;
-    ubo.fog = {0.0011f * env.fogDensity, 0.0095f, 0.35f, skyScale * activeStyle().ambient};
+    const float goldenHour = (day && !settings.studio && !settings.playtestLighting)
+                                 ? std::clamp(1.0f - std::abs(env.sunDir.y - 0.14f) / 0.16f, 0.0f, 1.0f)
+                                 : 0.0f;
+    const float ambientScale = skyScale * activeStyle().ambient * (1.0f - 0.14f * goldenHour);
+    ubo.fog = {0.0011f * env.fogDensity, 0.0095f, 0.35f, ambientScale};
     ubo.viewport = {float(f.w), float(f.h), 1.0f / float(f.w), 1.0f / float(f.h)};
     ubo.wind = {env.windDir.x, env.windDir.y, env.windStrength, settings.taaOn() ? NOISE_SHIFT_PER_FRAME * float(frame_ % NOISE_CYCLE_FRAMES) : 0.0f};
     const Vec2 so = hf_.seedOffset();
@@ -620,6 +638,8 @@ void Renderer::prepareDynamic(const std::vector<DynamicInstance>& dynamic) {
     if (bones.empty()) bones.push_back(Mat4{});
     const size_t bonesBytes = bones.size() * sizeof(Mat4);
     gl::BindBufferRange(gl::SHADER_STORAGE_BUFFER, 4, ring_->id(), gl::GLintptr(ring_->push(bones.data(), bonesBytes)), gl::GLsizeiptr(bonesBytes));
+    const std::vector<Mat4>& prevB = (taaValid_ && prevBones_.size() == bones.size()) ? prevBones_ : bones;
+    gl::BindBufferRange(gl::SHADER_STORAGE_BUFFER, 5, ring_->id(), gl::GLintptr(ring_->push(prevB.data(), bonesBytes)), gl::GLsizeiptr(bonesBytes));
 }
 
 namespace {
@@ -1042,13 +1062,14 @@ void Renderer::renderShadows(const FrameState& f) {
 }
 
 // MRT: direct light, ambient light
-void Renderer::renderScene(const FrameState& f) {
+void Renderer::renderScene(const Camera& cam, const FrameState& f) {
     {
         GpuScope g(timers_, "Szene");
         mainFbo_->bind(f.w, f.h);
         mainFbo_->clearColor(0, 0, 0, 0, 0);
         mainFbo_->clearColor(1, 0, 0, 0, 0);
         mainFbo_->clearColor(2, 0, 0, 0, 1);
+        mainFbo_->clearColor(3, 0, 0, 0, 0);
         mainFbo_->clearDepth(0.0f);
         gl::DepthFunc(gl::GREATER);
         gl::Enable(gl::CULL_FACE);
@@ -1080,12 +1101,14 @@ void Renderer::renderScene(const FrameState& f) {
             underMaterials_.normal.bind(22);
             underMaterials_.aux.bind(23);
         }
-        // opaque characters, ruins and buildings first: early depth rejection then skips the expensively
-        // shaded terrain, grass and foliage they cover
+        const int hasPrevBones = (taaValid_ && prevBones_.size() == bones.size() && !bones.empty()) ? 1 : 0;
         dynMain_->use().setInt("u_underwearLayers", skinUnderwearLayers_);
         dynMain_->setInt("u_facePaintLayers", facePaintLayers_);
         dynMain_->setInt("u_faceReliefLayers", faceReliefLayers_);
         dynMain_->setInt("u_headPaintLayers", headPaintLayers_);
+        dynMain_->setMat4("u_currUnjitVP", cam.unjitteredViewProj.data());
+        dynMain_->setMat4("u_prevUnjitVP", prevViewProj_.data());
+        dynMain_->setInt("u_hasPrevBones", hasPrevBones);
         drawDynamic(dynMainList_, 0, dynMainList_.firstTwoSided, dynMainList_.tris);
         gl::Disable(gl::CULL_FACE);
         drawDynamic(dynMainList_, dynMainList_.firstTwoSided, dynMainList_.cmds.size(), 0);
@@ -1094,7 +1117,11 @@ void Renderer::renderScene(const FrameState& f) {
             ibl_->irradiance().bind(5);
             ibl_->prefilter().bind(8);
             ibl_->brdfLut().bind(9);
-            pbrMain_->use().setVec4("u_cameraCutaway", cameraCutaway.x, cameraCutaway.y, cameraCutaway.z, cameraCutaway.w);
+            pbrMain_->use()
+                .setVec4("u_cameraCutaway", cameraCutaway.x, cameraCutaway.y, cameraCutaway.z, cameraCutaway.w)
+                .setMat4("u_currUnjitVP", cam.unjitteredViewProj.data())
+                .setMat4("u_prevUnjitVP", prevViewProj_.data())
+                .setInt("u_hasPrevBones", hasPrevBones);
             drawPbrBatches(pbrMainBatches_, pbrMainInst_, pbrMainOffset_, PbrPass::Main);
             if (skinLayers_ > 0) skinDetail_.bind(5);
             terrain_->materials().aux.bind(8);
@@ -1143,9 +1170,9 @@ void Renderer::buildHiZ(int w, int h) {
 }
 
 void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
+    const int hw = std::max(1, f.w / 2), hh = std::max(1, f.h / 2);
     {
         GpuScope g(timers_, "SSAO");
-        const int hw = std::max(1, f.w / 2), hh = std::max(1, f.h / 2);
         if (settings.ssaoOn()) {
             aoCleared_ = false;
             aoFbo_->bind(hw, hh);
@@ -1189,11 +1216,22 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
         GpuScope g(timers_, "SSR");
         buildHiZ(f.w, f.h);
         gl::BlitNamedFramebuffer(resolveFbo_->id(), sceneCopyFbo_->id(), 0, 0, f.w, f.h, 0, 0, f.w, f.h, gl::COLOR_BUFFER_BIT, gl::NEAREST);
+        ssgiFbo_->bind(hw, hh);
+        sceneCopy_.bind(0);
+        gbuf_.bind(1);
+        hiz_.bind(2);
+        ssgi_s_->use().setInt("u_hizMaxMip", hizLevels_ - 1);
+        drawFullscreen();
+        ssgiBlurFbo_->bind(hw, hh);
+        ssgi_.bind(0);
+        ssgiBlur_s_->use().setFloat("u_near", cam.zNear);
+        drawFullscreen();
         resolveFbo_->bind(f.w, f.h);
         sceneCopy_.bind(0);
         gbuf_.bind(1);
         hiz_.bind(2);
-        ssr_->use().setInt("u_hizMaxMip", hizLevels_ - 1);
+        ssgiBlur_.bind(4);
+        ssr_->use().setInt("u_hizMaxMip", hizLevels_ - 1).setFloat("u_ssgiGain", 0.42f);
         drawFullscreen();
     }
 }
@@ -1284,6 +1322,7 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
         taaFbo_[size_t(dst)]->bind(f.w, f.h);
         resolved_.bind(0);
         taaHistory_[size_t(src)].bind(1);
+        velocity_.bind(2);
         depthCopy_.bind(3);
         taa_->use()
             .setMat4("u_currInvViewProj", cam.invViewProj.data())
@@ -1296,6 +1335,23 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
         hdrSrc = &taaHistory_[size_t(dst)];
     } else {
         taaValid_ = false;
+    }
+
+    if ((settings.ssrOn() || settings.studio) && !settings.playtestLighting) {
+        const float focusDist = std::max(dot(focus + Vec3{0.0f, 1.1f, 0.0f} - cam.eye, cam.forward), 0.5f);
+        const float farStart = focusDist + (settings.studio ? 3.5f : 72.0f);
+        const float farSpan = settings.studio ? 16.0f : 180.0f;
+        const float dofStrength = settings.studio ? 2.6f : 1.45f;
+        const float motionBlur = settings.taaOn() ? 0.50f : 0.0f;
+        sceneCopyFbo_->bind(f.w, f.h);
+        hdrSrc->bind(0);
+        velocity_.bind(2);
+        depthCopy_.bind(3);
+        dof_->use()
+            .setFloat("u_near", cam.zNear)
+            .setVec4("u_dofParams", farStart, farSpan, dofStrength, motionBlur);
+        drawFullscreen();
+        hdrSrc = &sceneCopy_;
     }
 
     lumFbo_->bind(LUM_SIZE, LUM_SIZE);

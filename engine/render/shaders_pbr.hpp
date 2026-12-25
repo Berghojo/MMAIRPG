@@ -73,8 +73,12 @@ struct PbrInstance {
   ivec4 meta;
 };
 layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
+layout(std430, binding = 5) readonly buffer PrevBones { mat4 u_prevBones[]; };
 layout(std430, binding = 12) readonly buffer PbrInstances { PbrInstance u_pbrInst[]; };
 uniform int u_instanceIndex;
+uniform mat4 u_currUnjitVP;
+uniform mat4 u_prevUnjitVP;
+uniform int u_hasPrevBones;
 
 out vec3 v_world;
 out vec3 v_normal;
@@ -83,12 +87,17 @@ out float v_bitangentSign;
 out vec2 v_uv;
 out vec4 v_color;
 flat out int v_inst;
+out vec4 v_currClip;
+out vec4 v_prevClip;
+flat out float v_hasVel;
 
 void main() {
   int idx = u_instanceIndex + gl_InstanceID;
   PbrInstance inst = u_pbrInst[idx];
   mat4 m = inst.model;
   mat3 nm = mat3(inst.normalMat);
+  vec4 prevWp = m * vec4(a_pos, 1.0);
+  v_hasVel = 0.0;
   if (inst.meta.x >= 0) {
     int b = inst.meta.x;
     m = u_bones[b + int(a_bones.x)] * a_weights.x +
@@ -96,6 +105,14 @@ void main() {
         u_bones[b + int(a_bones.z)] * a_weights.z +
         u_bones[b + int(a_bones.w)] * a_weights.w;
     nm = mat3(m);
+    if (u_hasPrevBones != 0) {
+      mat4 pm = u_prevBones[b + int(a_bones.x)] * a_weights.x +
+                u_prevBones[b + int(a_bones.y)] * a_weights.y +
+                u_prevBones[b + int(a_bones.z)] * a_weights.z +
+                u_prevBones[b + int(a_bones.w)] * a_weights.w;
+      prevWp = pm * vec4(a_pos, 1.0);
+      v_hasVel = 1.0;
+    }
   }
   vec4 wp = m * vec4(a_pos, 1.0);
   v_world = wp.xyz;
@@ -110,6 +127,8 @@ void main() {
   v_uv = a_uv;
   v_color = a_color;
   v_inst = idx;
+  v_currClip = u_currUnjitVP * wp;
+  v_prevClip = u_prevUnjitVP * prevWp;
   gl_Position = u_viewProj * wp;
 }
 )";
@@ -239,10 +258,14 @@ in float v_bitangentSign;
 in vec2 v_uv;
 in vec4 v_color;
 flat in int v_inst;
+in vec4 v_currClip;
+in vec4 v_prevClip;
+flat in float v_hasVel;
 
 layout(location = 0) out vec4 o_direct;
 layout(location = 1) out vec4 o_ambient;
 layout(location = 2) out vec4 o_gbuf;
+layout(location = 3) out vec2 o_vel;
 
 float bayer4x4(ivec2 p) {
   const float m[16] = float[16](
@@ -294,8 +317,7 @@ float loomingCover() {
   if (along > 0.0 && along < far) cover = min(cover, smoothstep(1.6, 4.0, length(off - dir * along)));
   return cover;
 }
-)"
-R"(
+)" + R"(
 void main() {
   if (u_isCharacterPass == 0 && u_cameraCutaway.w > 0.0 && v_world.y > u_cameraCutaway.y - 0.95) {
     vec3 seg = u_cameraCutaway.xyz - u_camPos.xyz;
@@ -366,10 +388,19 @@ void main() {
               + vec2(-0.29, 0.44) * cos(p2) * 0.038
               + vec2(0.81, -0.53) * cos(p3) * 0.020
               + vec2(-1.35, -0.97) * cos(p4) * 0.011;
+    vec2 fOff = v_uv - vec2(0.5);
+    float fR = length(fOff);
+    vec2 fDir = fR > 1e-4 ? fOff / fR : vec2(0.0);
+    float ring1 = cos(fR * 34.0 - u_time * 5.2) * exp(-fR * 2.4);
+    float ring2 = cos(fR * 62.0 - u_time * 7.8) * exp(-fR * 3.8) * 0.5;
+    grad += fDir * ((ring1 + ring2) * 0.055);
+    vec2 micro = vec2(sin(wp.x * 9.3 + u_time * 2.7) * cos(wp.y * 8.7 - u_time * 2.1),
+                      cos(wp.x * 8.1 - u_time * 2.4) * sin(wp.y * 9.7 + u_time * 2.9));
+    grad += micro * 0.016;
     vec3 wN = normalize(vec3(-grad.x, 1.0, -grad.y));
-    Nw = normalize(mix(Nw, wN, 0.88));
-    albedo = mix(albedo * 0.55, vec3(0.03, 0.11, 0.16), 0.65);
-    rough = 0.055;
+    Nw = normalize(mix(Nw, wN, 0.90));
+    albedo = mix(albedo * 0.52, vec3(0.025, 0.10, 0.15), 0.68);
+    rough = 0.042;
     metal = 0.02;
     ao = 1.0;
   } else if (mat.shadingModel == 4u) {
@@ -421,12 +452,44 @@ void main() {
     o_direct = vec4(paintedLight, 1.0);
     o_ambient = vec4(paintedFill, 1.0);
     o_gbuf = vec4(s.N, max(s.rough, 0.6));
+    o_vel = (v_hasVel > 0.5 && v_currClip.w > 1e-4 && v_prevClip.w > 1e-4) ? (v_currClip.xy / v_currClip.w - v_prevClip.xy / v_prevClip.w) * 0.5 : vec2(0.0);
     return;
   }
 
   if (u_isCharacterPass == 0 && mat.shadingModel < 3u) {
     float cavity = clamp(dot(s.N, N), 0.0, 1.0);
     s.ao *= mix(0.76, 1.0, cavity * cavity);
+    if (dot(s.emissive, s.emissive) > 0.04 && abs(N.y) < 0.65) {
+      vec3 wT = normalize(cross(vec3(0.0, 1.0, 0.0), N));
+      float wx = dot(v_world, wT);
+      float wy = v_world.y;
+      vec2 cell = floor(vec2(wx / 2.6, wy / 3.2));
+      vec2 fCell = fract(vec2(wx / 2.6, wy / 3.2));
+      float wallPlane = floor(dot(v_world, N) * 0.35);
+      float h1 = fract(sin(dot(vec3(cell, wallPlane), vec3(127.1, 311.7, 74.7))) * 43758.5453);
+      float h2 = fract(h1 * 37.31);
+      float h3 = fract(h1 * 91.17);
+      float vGrad = mix(0.62, 1.18, smoothstep(0.05, 0.85, fCell.y));
+      float band = mix(0.84, 1.0, smoothstep(0.12, 0.28, fCell.y));
+      float side = min(fCell.x, 1.0 - fCell.x);
+      float drape = 1.0 - smoothstep(0.06, 0.17 + 0.08 * fCell.y, side);
+      float curtain = 1.0 - drape * 0.46 * step(0.50, h3);
+      vec3 winTint = vec3(1.06, 0.94, 0.74);
+      float winGain = 0.42 + 0.76 * h2;
+      if (wy > 4.2 && h1 < 0.28) {
+        winTint = vec3(0.32, 0.44, 0.68);
+        winGain = 0.07 + 0.06 * h2;
+        s.rough = min(s.rough, 0.14);
+      } else if (h1 > 0.90) {
+        winTint = vec3(0.76, 0.96, 1.04);
+        winGain *= 0.86;
+      } else if (h1 > 0.72) {
+        float flk = 0.94 + 0.06 * sin(u_time * (4.0 + 3.0 * h2) + h1 * 30.0);
+        winTint = vec3(1.24, 0.72, 0.42) * flk;
+        winGain *= 1.08;
+      }
+      s.emissive *= winTint * (winGain * vGrad * band * curtain);
+    }
     if (u_sunColor.w >= 6.0) {
       float camD = length(u_camPos.xyz - v_world);
       float microFade = 1.0 - smoothstep(14.0, 42.0, camD);
@@ -457,6 +520,14 @@ void main() {
       }
     }
     if ((inst.meta.z & 1) == 0) {
+      if (mat.shadingModel == 0u && s.metal < 0.25 && N.y > 0.65 && dot(s.emissive, s.emissive) < 0.01 && v_world.y > -0.3 && v_world.y < 2.6) {
+        float grain = gasNoise(v_world.xz * 7.5) * 0.6 + gasNoise(v_world.xz * 19.3 + vec2(4.7, 9.1)) * 0.4;
+        float rimCurv = clamp(length(fwidth(N)) / max(length(fwidth(v_world)), 1e-4), 0.0, 20.0);
+        float rimWear = smoothstep(0.5, 6.0, rimCurv) * smoothstep(2.4, 0.2, abs(v_world.y - 0.8));
+        float splash = smoothstep(0.32, 0.85, grain) * smoothstep(2.2, 0.15, abs(v_world.y - 0.65)) * (0.28 + 0.52 * u_weather.x);
+        s.albedo *= (0.94 + 0.12 * grain) * (1.0 - 0.22 * splash) * (1.0 + 0.08 * rimWear);
+        s.rough = clamp(mix(s.rough, 0.14, splash * 0.72) - 0.06 * rimWear, 0.04, 1.0);
+      }
       applyWetness(s, v_world, 0.85 * (1.0 - s.metal), s.N.y > 0.88);  // GASLIGHT
     }
     vec3 dNdx = dFdx(s.N);
@@ -464,7 +535,7 @@ void main() {
     float variance = clamp(max(dot(dNdx, dNdx), dot(dNdy, dNdy)), 0.0, 0.18);
     s.rough = clamp(sqrt(s.rough * s.rough + variance * 0.35), 0.03, 1.0);
   }
-
+)" + R"(
   vec3 V = normalize(u_camPos.xyz - v_world);
   vec3 L = u_sunDir.xyz;
   float NoV = max(dot(s.N, V), 1e-4);
@@ -562,17 +633,19 @@ void main() {
   if (u_isCharacterPass != 0) {
     vec3 camRight = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
     vec3 camUp = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
-    vec3 keyDir = normalize(V * 0.66 + camUp * 0.56 + camRight * 0.50);
+    vec3 keyDir = normalize(V * 0.48 + camUp * 0.58 + camRight * 0.66);
     vec3 fillDir = normalize(V * 0.60 + camUp * 0.24 - camRight * 0.76);
     vec3 rimDir = normalize(-V * 0.38 + camUp * 0.60 - camRight * 0.70);
-    float wrapK = clamp((dot(s.N, keyDir) + (mat.shadingModel == 1u ? 0.52 : 0.36)) / (mat.shadingModel == 1u ? 1.52 : 1.36), 0.0, 1.0);
+    float wrapK = clamp((dot(s.N, keyDir) + (mat.shadingModel == 1u ? 0.42 : 0.34)) / (mat.shadingModel == 1u ? 1.42 : 1.34), 0.0, 1.0);
     float wrapF = clamp((dot(s.N, fillDir) + 0.56) / 1.56, 0.0, 1.0);
-    vec3 keyCol = u_weather.w > 0.5 ? vec3(1.56, 1.34, 1.06) : vec3(1.28, 1.06, 0.82);
-    vec3 fillCol = u_weather.w > 0.5 ? vec3(0.68, 0.76, 0.90) : vec3(0.60, 0.72, 0.86);
+    vec3 keyCol = u_weather.w > 0.5 ? vec3(1.56, 1.34, 1.04) : vec3(1.28, 1.06, 0.82);
+    vec3 fillCol = u_weather.w > 0.5 ? vec3(0.64, 0.74, 0.90) : vec3(0.56, 0.70, 0.88);
     float charGain = u_weather.w > 0.5 ? 1.0 : clamp(dot(irradiance, vec3(0.2126, 0.7152, 0.0722)) * 0.72 + 0.36, 0.40, 1.05);
     float sunLum = dot(u_sunColor.rgb, vec3(0.2126, 0.7152, 0.0722));
     if (u_weather.w < 0.5) charGain += clamp(sunLum * 0.16, 0.0, 1.6);
-    vec3 cDiff = diffColor * (keyCol * (wrapK * 0.56) + fillCol * (wrapF * 0.34));
+    float sunHit = (u_weather.w < 0.5 && u_sunDir.w > 0.5) ? max(dot(s.N, u_sunDir.xyz), 0.0) : 0.0;
+    float sunAtten = mix(1.0, 0.45, smoothstep(0.05, 0.65, sunHit));
+    vec3 cDiff = diffColor * (keyCol * (wrapK * 0.56) + fillCol * (wrapF * 0.22)) * sunAtten;
     if (mat.shadingModel == 1u) {
       float term = pow(1.0 - clamp(abs(dot(s.N, keyDir)), 0.0, 1.0), 1.8) * wrapK;
       cDiff += diffColor * vec3(0.96, 0.40, 0.24) * (term * 0.34);
@@ -615,6 +688,7 @@ void main() {
   o_direct = vec4(direct, 1.0);
   o_ambient = vec4(ambient, 1.0);
   o_gbuf = vec4(s.N, s.metal > 0.45 ? -max(s.rough, 0.02) : max(s.rough, 0.02));
+  o_vel = (v_hasVel > 0.5 && v_currClip.w > 1e-4 && v_prevClip.w > 1e-4) ? (v_currClip.xy / v_currClip.w - v_prevClip.xy / v_prevClip.w) * 0.5 : vec2(0.0);
 }
 )";
 
