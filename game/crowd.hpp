@@ -1,7 +1,4 @@
 #pragma once
-// Client view of the townsfolk (NpcSim): shared cached models (~32 variants, recoloured per NPC),
-// skinning with animation LOD (full rate near, every 2nd/4th frame further away, frozen or culled
-// off-screen), porters' crates, and the speech lines above heads.
 #include <array>
 #include <thread>
 #include <string>
@@ -13,6 +10,7 @@
 #include "engine/gfx/sprite_batch.hpp"
 #include "engine/render/camera.hpp"
 #include "engine/render/renderer.hpp"
+#include "game/civilian_view.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/model_cache.hpp"
 #include "game/pbr_assets.hpp"
@@ -24,7 +22,7 @@ namespace game {
 
 class Crowd {
 public:
-    explicit Crowd(mm::JobSystem& jobs, const CharacterLodPolicy& policy = {});
+    Crowd(mm::JobSystem& jobs, CivilianKit& civilians, const CharacterLodPolicy& policy = {});
     ~Crowd();
 
     /** Starts building every role's model variants on a background thread (once); call early. */
@@ -34,9 +32,8 @@ public:
     bool ready() const { return !models_.empty(); }
     /** Looks of NPCs spawned since the last call (no-op until ready()). */
     void prepare(const NpcSim& sim);
-    /** Forgets the looks of the last population and dresses the next one from `district`'s wardrobe (call before
-     * preparing a fresh NpcSim). */
     void restart(MapId district);
+    void setConditions(WorldPhase phase, CivilEnvironment environment);
     /** Collects the barks of the last sim update and ages the shown ones. */
     void update(const NpcSim& sim, float dt);
 
@@ -81,6 +78,8 @@ private:
     };
     CharacterLodPolicy policy_;
     struct View {
+        bool civilian = false;
+        CivilianOutfit outfit{};
         int model = -1;
         Look look{};
         Appearance appearance{};
@@ -111,6 +110,13 @@ private:
         float age, duration;
     };
 
+    CivilianLook civilianLook(const Npc& n) const;
+    const mm::Skeleton& skeletonOf(const View& v) const;
+    const std::vector<mm::Mat4>& inverseBindOf(const View& v) const;
+    const FaceRig& faceOf(const View& v) const;
+    void dressCivilian(View& v, const Npc& n) const;
+
+    CivilianKit& civilians_;
     mm::JobSystem& jobs_;
     ModelCache cache_;  // written by builder_ until built_
     std::thread builder_;
@@ -121,6 +127,9 @@ private:
     std::vector<Shown> shown_;
     Stats stats_;
     MapId district_ = MapId::Innenstadt;
+    WorldPhase phase_ = WorldPhase::Normal;
+    CivilEnvironment environment_;
+    bool redress_ = false;
     int frame_ = 0;
     float time_ = 0;
     double simMs_ = 0, drawMs_ = 0;

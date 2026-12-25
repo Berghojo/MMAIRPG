@@ -111,13 +111,17 @@ void usage() {
         "  --entwicklung <a>/<b>/<c>  Raenge je Richtung (0-3) fuer --faehigkeit, --bildfolge und --ui entwicklung\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 400, 0 = keine)\n"
-        "  --showcase <all|klassen|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
+        "  --showcase <all|klassen|zivil|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
         "                           10 Boss, 11/12 Unterstadt-Gegner, 13 Grundfigur; klassen = alle acht mit gezogener Waffe)\n"
         "  --kunststil <A..F>        Bildstil (im Spiel F4 schaltet weiter): A Grounded, B Stylized PBR,\n"
         "                            C Konzept (Malfilter, Konturen, Messing-Grading), D Stylized Atmospheric,\n"
         "                            E Cyberpunk Overdrive, F Aetherhaven (Standard: goldenes Licht, violette Schatten)\n"
         "  --style <standard|konzept> wie --kunststil A bzw. C\n"
-        "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder {mensch,elf,zwerg}-{w,m}, ratte, ratte-w, automat, automat-w (nackt), /FRISUR oder /BART dahinter\n"
+        "  --look <hex|name>         Aussehen der Grundfigur (13): Hex-Code oder {mensch,elf,zwerg}-{w,m}, ratte, ratte-w, automat, automat-w\n"
+        "                            (nackt); dahinter beliebig /FRISUR, /BART, /<Gesicht|Frisur|Bart|Kopf aus assets/appearance>,\n"
+        "                            /bartfarbe=<n>, /haarfarbe=<n>, /haut=<n>\n"
+        "  --zivil <ab>[,<zahl>]     Zivilisten des Startbezirks bei --showcase zivil ab dieser Saat (oder 'benannt')\n"
+        "  --lage <lage>             Weltlage festhalten: normal|awakening|encounter|aftermath|reconstruction|restored\n"
         "  --gezogen                 Figuren der Schau halten ihre Waffen in der Hand\n"
         "  --volk <name>             Klassenfiguren als dieses Volk (Namen wie bei --look), in ihrer Ausruestung\n"
         "  --ohne-figur              Showcase-Kamera ohne Figur (Hintergrund fuer tools/concept_compare.sh)\n"
@@ -255,7 +259,26 @@ Args parse(int argc, char** argv) {
         }
         else if (k == "--showcase") {
             const std::string v = val();
-            a.showcase = v == "all" ? game::Game::SHOWCASE_ALL : v == "klassen" ? game::Game::SHOWCASE_CLASSES : std::atoi(v.c_str());
+            a.game.civilianShowcase = v == "zivil";
+            a.showcase = v == "all"     ? game::Game::SHOWCASE_ALL
+                         : v == "klassen" ? game::Game::SHOWCASE_CLASSES
+                         : v == "zivil" ? game::Game::SHOWCASE_CIVILIANS
+                                        : std::atoi(v.c_str());
+        }
+        else if (k == "--lage") {
+            const std::string v = val();
+            game::WorldPhase phase;
+            if (!game::parseWorldPhase(v, phase)) {
+                std::fprintf(stderr, "Unbekannte Weltlage '%s' (normal|awakening|encounter|aftermath|reconstruction|restored)\n", v.c_str());
+                std::exit(2);
+            }
+            a.game.forcedPhase = phase;
+        }
+        else if (k == "--zivil") {
+            const std::string v = val();
+            a.game.civilianNamed = v == "benannt";
+            if (!a.game.civilianNamed) std::sscanf(v.c_str(), "%d,%d", &a.game.civilianFirst, &a.game.civilianCount);
+            a.game.civilianCount = std::clamp(a.game.civilianCount, 1, 24);
         }
         else if (k == "--look") a.game.showcaseLook = val();
         else if (k == "--gezogen") a.game.showcaseDrawn = true;
@@ -326,7 +349,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--tex-budget") a.game.textureBudgetMB = std::atoi(val().c_str());
         else if (k == "--no-audio") a.game.audio = false;
         else if (k == "--volume") a.game.volume = std::clamp(float(std::atof(val().c_str())), 0.0f, 1.0f);
-        else if (k == "--map") {
+        else if (k == "--map" || k == "--bezirk") {
             const std::string v = val();
             if (!game::parseMapId(v, a.game.startMap)) {
                 std::fprintf(stderr, "Unbekannter Bezirk '%s'\n", v.c_str());

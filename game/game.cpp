@@ -118,9 +118,9 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     hasDungeon_ = map_.undercityLift() >= 0;
     openSave();
 
-    if (opts_.npcs > 0 && !opts_.studio) {
-        crowd_ = std::make_unique<Crowd>(jobs_, opts_.characterLod);
-    }
+    if ((opts_.npcs > 0 && !opts_.studio) || opts_.civilianShowcase) civilians_ = std::make_unique<CivilianKit>();
+    if (civilians_) civilians_->startBuild();
+    if (opts_.npcs > 0 && !opts_.studio) crowd_ = std::make_unique<Crowd>(jobs_, *civilians_, opts_.characterLod);
     const RenderSettings preset = RenderSettings::preset(opts_.quality);
     LoadedTextures tex = loadTextures(preset);
     meshes_ = std::make_unique<MeshPool>();
@@ -148,6 +148,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     std::vector<StaticInstance> cityInst;
     MaterialArrays cityTex = std::move(tex.city);
     projectileModels_.load(*meshes_);
+    if (civilians_ && !useCustomPbrCharacters_) civilians_->upload(*meshes_);
     if (crowd_ && !useCustomPbrCharacters_) crowd_->upload(*meshes_);
     buildWalkerMeshes();
     buildRaidBossMeshes();
@@ -186,6 +187,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
 
     sim_ = std::make_unique<WorldSim>(hf_, opts_.seed, [](float, float, float, std::vector<Collider>&) {});
     sim_->setMap(&map_);
+    sim_->forceWorldPhase(opts_.forcedPhase);
     if (!opts_.studio) sim_->setEnemies(&enemyCatalog());
     if (!opts_.studio) sim_->setEvents(&eventCatalog(), std::random_device{}());
     if (save_.active()) sim_->restoreProgress(save_.data());
@@ -495,6 +497,10 @@ void Game::addShowcase() {
     if (showcase_ < 0 || opts_.showcaseHidden) return;
     if (showcase_ == SHOWCASE_ENEMIES) {
         addEnemyPreview();
+        return;
+    }
+    if (showcase_ == SHOWCASE_CIVILIANS) {
+        addCivilianShowcase();
         return;
     }
     const bool classes = showcase_ == SHOWCASE_CLASSES;
@@ -1571,7 +1577,7 @@ void Game::updateNpcs(float dt) {
     if (!npcs_ || !crowd_) return;
     if (!npcsPopulated_) {
         const int count = std::max(1, int(std::lround(float(opts_.npcs) * map_.info().townsfolk)));
-        npcs_->populate(count, hours_, districtWardrobe(map_.id).roles);
+        npcs_->populate(count, hours_, districtRoleMix(map_.id));
         npcs_->bubbleTarget = std::max(1, int(std::lround(float(NPC_BUBBLE_TARGET) * map_.info().townsfolk * float(opts_.npcs) / float(NPC_DEFAULT_COUNT))));
         npcs_->bubbleNearTarget = std::max(1, int(std::lround(float(NPC_BUBBLE_NEAR_TARGET) * map_.info().townsfolk * float(opts_.npcs) / float(NPC_DEFAULT_COUNT))));
         crowd_->restart(map_.id);
@@ -1604,6 +1610,7 @@ void Game::updateNpcs(float dt) {
     if (const StreetWalker* walker = sim_->walker()) walker->footColliders(walkerFeet_);
     npcs_->setMovingObstacles(walkerFeet_);
     npcs_->update(dt, hours_, sim_.get(), &jobs_);
+    crowd_->setConditions(sim_->worldPhase(), civilEnvironment());
     crowd_->noteSimMs(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
     crowd_->update(*npcs_, dt);
     syncLampLights();
@@ -2475,15 +2482,18 @@ void Game::updateCamera(float dt) {
     const bool portrait = showcase_ >= 0 && showcase_ < int(Archetype::Count);
     const bool flying = !portrait && p.steamBoosting;
     const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;
-    const float focusH = portrait ? (camDist_ < 1.2f ? 1.61f : (camDist_ < 2.1f ? 1.38f : 0.96f)) : (flying ? 1.72f : 1.55f);
+    const float civilFocus = camDist_ < 2.1f ? 1.45f : 0.95f;
+    const float focusH = portrait ? (camDist_ < 1.2f ? 1.61f : (camDist_ < 2.1f ? 1.38f : 0.96f))
+                         : showcase_ == SHOWCASE_CIVILIANS ? civilFocus
+                         : (flying ? 1.72f : 1.55f);
     const Vec3 target = p.anim.pos + Vec3{0, focusH * tall, 0};
-    const float k = portrait ? 1.0f : (1.0f - std::exp(-dt * (flying ? 22.0f : 12.0f)));
+    const float k = portrait || showcase_ == SHOWCASE_CIVILIANS ? 1.0f : (1.0f - std::exp(-dt * (flying ? 22.0f : 12.0f)));
     camFocus_ = camFocus_ + (target - camFocus_) * k;
     const float targetDist = flying ? std::min(camDist_ + 1.4f, camDistMax_) : camDist_;
     camDistSmooth_ += (targetDist - camDistSmooth_) * (1.0f - std::exp(-dt * (flying ? 6.0f : 8.0f)));
     const Vec3 back{std::sin(camYaw_) * std::cos(camPitch_), std::sin(camPitch_), std::cos(camYaw_) * std::cos(camPitch_)};
     const Vec3 right = normalize(cross(back * -1.0f, {0, 1, 0}));
-    const float wantedShoulder = portrait ? 0.0f : SHOULDER_OFFSET;
+    const float wantedShoulder = portrait || showcase_ == SHOWCASE_CIVILIANS ? 0.0f : SHOULDER_OFFSET;
     const bool inside = sim_->run().active;
     Vec3 pivot = camFocus_ + right * wantedShoulder;
     Vec3 eye = pivot + back * camDistSmooth_;

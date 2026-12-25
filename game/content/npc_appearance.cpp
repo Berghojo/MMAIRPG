@@ -57,6 +57,13 @@ uint8_t slider(uint32_t h, float low = SLIDER_LOW, float high = SLIDER_HIGH) {
 
 float within(FloatRange range, uint32_t h) { return range.min + (range.max - range.min) * unit(h); }
 
+constexpr uint8_t HEAD_FINISHES[] = {3, 5, 4, 3, 6};
+constexpr uint8_t IVORY_FINISH = 8;
+
+uint8_t headFinish(const MechanicalHeadDefinition& head, uint8_t plating) {
+    return head.id == "auto_porcelain" ? IVORY_FINISH : HEAD_FINISHES[plating % std::size(HEAD_FINISHES)];
+}
+
 ClothingWearer wearerOf(const CivilianIdentity& identity, const CivilCatalog& catalog) {
     const FacialHairDefinition* beard = catalog.facialHair(identity.beard);
     return {identity.species, identity.sex, beard && beard->longBeard};
@@ -82,10 +89,10 @@ void NPCAppearanceGenerator::rollStyles(CivilianIdentity& id, uint32_t seed) con
     id.head = pickFitting(catalog_.heads, ofSpecies, roll(seed, Salt::Head));
 }
 
-CivilianIdentity NPCAppearanceGenerator::identityFor(uint32_t seed, MapId district) const {
+CivilianIdentity NPCAppearanceGenerator::identityFor(uint32_t seed, MapId district, std::optional<Species> species) const {
     CivilianIdentity id;
     const auto& mix = catalog_.districts[size_t(district)].species;
-    id.species = Species(std::max(weighted(mix, [](float w) { return w; }, roll(seed, Salt::Species)), 0));
+    id.species = species.value_or(Species(std::max(weighted(mix, [](float w) { return w; }, roll(seed, Salt::Species)), 0)));
     id.sex = roll(seed, Salt::Sex) % 2 ? Sex::Male : Sex::Female;
     id.height = slider(roll(seed, Salt::Height));
     id.weight = slider(roll(seed, Salt::Weight));
@@ -154,7 +161,7 @@ CivilianLook NPCAppearanceGenerator::generate(const NpcAppearanceRequest& reques
     const int namedIndex = request.named.empty() ? -1 : catalog_.namedIndex(request.named);
     const CharacterAppearanceDefinition* named = namedIndex < 0 ? nullptr : &catalog_.named[size_t(namedIndex)];
     const uint32_t seed = named ? mm::hashString(named->id) : request.seed;
-    look.identity = named ? authored(*named) : identityFor(seed, request.district);
+    look.identity = named ? authored(*named) : identityFor(seed, request.district, request.species);
     look.preset = named ? named->preset : request.preset >= 0 ? request.preset : professionFor(seed, request.district, request.role);
     const OutfitPreset* preset = catalog_.preset(look.preset);
     if (!preset) return look;
@@ -198,7 +205,9 @@ Appearance civilianAppearance(const CivilianLook& look, const CivilCatalog& cata
     a.face = uint8_t(catalog.face(id.face) ? id.face + 1 : 0);
     a.hairStyle = uint8_t(hair ? id.hair + 1 : 0);
     a.beardStyle = uint8_t(beard ? id.beard + 1 : 0);
-    a.mechanicalHead = uint8_t(catalog.mechanicalHead(id.head) ? id.head + 1 : 0);
+    const MechanicalHeadDefinition* head = catalog.mechanicalHead(id.head);
+    a.mechanicalHead = uint8_t(head ? id.head + 1 : 0);
+    if (head) a.colours[C_METAL] = headFinish(*head, id.skinColour);
     a.beardColour = id.beardColour;
     a.sanitize();
     return a;

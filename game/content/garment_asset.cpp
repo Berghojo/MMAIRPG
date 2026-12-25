@@ -385,7 +385,10 @@ const char* garmentAssetName(int item, bool feminine) {
 
 const GarmentAsset* cachedGarment(int item, bool feminine) {
     const char* name = garmentAssetName(item, feminine);
-    if (!name) return nullptr;
+    return name ? cachedNamedGarment(name) : nullptr;
+}
+
+const GarmentAsset* cachedNamedGarment(const std::string& name) {
     static std::mutex lock;
     static std::map<std::string, std::optional<GarmentAsset>> cache;
     const std::lock_guard<std::mutex> guard(lock);
