@@ -42,8 +42,7 @@ struct Proving {
     std::unique_ptr<game::WorldSim> sim;
     int foeId = 0, friendId = 0;
 
-    explicit Proving(ClassId cls, bool company = true) {
-        sim = std::make_unique<game::WorldSim>(ground(), 1, openField());
+    explicit Proving(ClassId cls, bool company = true) : sim(std::make_unique<game::WorldSim>(ground(), 1, openField())) {
         sim->enemyGroupsTarget = 0;
         sim->spawnPlayer("Held", {0, 0}, cls);
         sim->raiseLevel(GROWN_UP);
