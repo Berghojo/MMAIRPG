@@ -7,7 +7,7 @@ wird aus der Grundfaehigkeit und den gewaehlten Raengen zusammengesetzt.
 ## Im Spiel
 
 **K** oeffnet die Werkstatt: links der Baum (Klick plant einen Rang oder nimmt ihn zurueck, **R** baut ein, **Q** verwirft,
-**X** setzt zurueck, **1** bis **5** oder Tab waehlt die Faehigkeit), rechts oben der Uebungsplatz mit der echten
+**X** setzt zurueck, **1** bis **5** oder Tab waehlt die Faehigkeit), rechts oben ein leerer Vorfuehrraum mit einer Uebungspuppe und der echten
 Faehigkeit, darunter Erklaerung, Bewegung und Wirkung (gruen = kaeme dazu). Ein Treffer schliesst das Fenster.
 Farbige Punkte am Symbol zeigen eingebaute Raenge. Jede Klasse hat ihr eigenes Punktebudget.
 

@@ -60,7 +60,7 @@ static_assert(key::SPACE == GLFW_KEY_SPACE && key::MINUS == GLFW_KEY_MINUS && ke
 static_assert(key::NUM_1 == GLFW_KEY_1 && key::NUM_2 == GLFW_KEY_2 && key::NUM_3 == GLFW_KEY_3 && key::NUM_4 == GLFW_KEY_4);
 static_assert(key::NUM_5 == GLFW_KEY_5 && key::NUM_6 == GLFW_KEY_6 && key::NUM_7 == GLFW_KEY_7 && key::NUM_8 == GLFW_KEY_8);
 static_assert(key::A == GLFW_KEY_A && key::C == GLFW_KEY_C && key::D == GLFW_KEY_D && key::E == GLFW_KEY_E && key::F == GLFW_KEY_F && key::J == GLFW_KEY_J);
-static_assert(key::M == GLFW_KEY_M && key::N == GLFW_KEY_N && key::P == GLFW_KEY_P && key::S == GLFW_KEY_S && key::T == GLFW_KEY_T);
+static_assert(key::L == GLFW_KEY_L && key::M == GLFW_KEY_M && key::N == GLFW_KEY_N && key::P == GLFW_KEY_P && key::S == GLFW_KEY_S && key::T == GLFW_KEY_T);
 static_assert(key::V == GLFW_KEY_V && key::W == GLFW_KEY_W && key::X == GLFW_KEY_X && key::Y == GLFW_KEY_Y && key::Z == GLFW_KEY_Z);
 static_assert(key::RIGHT_BRACKET == GLFW_KEY_RIGHT_BRACKET && key::ESCAPE == GLFW_KEY_ESCAPE && key::ENTER == GLFW_KEY_ENTER);
 static_assert(key::DELETE_KEY == GLFW_KEY_DELETE && key::RIGHT == GLFW_KEY_RIGHT && key::LEFT == GLFW_KEY_LEFT && key::DOWN == GLFW_KEY_DOWN && key::UP == GLFW_KEY_UP);
@@ -191,6 +191,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     if (!opts_.studio) sim_->setEvents(&eventCatalog(), std::random_device{}());
     if (!opts_.studio) openDistricts();
     if (save_.active()) sim_->restoreProgress(save_.data());
+    sim_->raiseLevel(opts_.startLevel);
     sim_->setAuthoredCollision(&authoredMap_.collision);
     sim_->setDungeon(hasDungeon_ ? &dungeon_ : nullptr);
     applyAuthoredMap();
@@ -221,7 +222,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - hudStart).count());
     }
     minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad(),
-                                         authoredMap_.loaded ? &authoredMap_.collision : nullptr, map_.spawn);
+                                         authoredMap_.loaded ? &authoredMap_.collision : nullptr, districtExtent());
 
     // looks: slot materials (linear albedo) and body height from each archetype's appearance
     for (int i = 0; i < int(Archetype::Count); ++i) {
@@ -612,7 +613,7 @@ EffectAnchor Game::effectAnchor(const Actor& a) const {
 
 Vec3 Game::groundUp(const Vec3& pos) const {
     constexpr float REACH = 0.6f;
-    const Ground& ground = sim_->ground();
+    const Ground& ground = shownSim().ground();
     const float dx = ground.height(pos.x + REACH, pos.z, pos.y) - ground.height(pos.x - REACH, pos.z, pos.y);
     const float dz = ground.height(pos.x, pos.z + REACH, pos.y) - ground.height(pos.x, pos.z - REACH, pos.y);
     constexpr float STEEPEST = 1.0f;
@@ -822,7 +823,7 @@ void Game::switchMap(MapId target, int arrivalElevator) {
     sim_->changeMap(&map_, hasDungeon_ ? &dungeon_ : nullptr, arrival, yaw, arrivalY);
     rebuildNpcsForMap();
     installMapLighting();
-    minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad(), &authoredMap_.collision, arrival);
+    minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad(), &authoredMap_.collision, districtExtent());
     camFocus_ = sim_->player().anim.pos + Vec3{0, 1.55f, 0};
     camYaw_ = yaw + PI;
     sparks_.clear();
@@ -1309,6 +1310,40 @@ void Game::setFlyCamera(float dx, float altitude, float dz, float yawDeg, float 
     flyFov_ = std::clamp(fovDeg, 25.0f, 110.0f) * PI / 180.0f;
 }
 
+bool Game::updateDistrictMap(Input& in) {
+    if (menu_.open()) return false;
+    const bool elsewhere = sim_->run().active || travel_.active();
+    const bool toggled = pressed(in, Control::DistrictMap);
+    if (!districtMap_) return districtMap_ = toggled && !elsewhere;
+    if (toggled || elsewhere || pressed(in, Control::Menu)) districtMap_ = false;
+    else readMapMouse(in);
+    return true;
+}
+
+void Game::readMapMouse(Input& in) {
+    constexpr float PIN_REACH = 14.0f;  // 1080p px
+    const bool left = in.mousePressed(key::MOUSE_LEFT), right = in.mousePressed(key::MOUSE_RIGHT);
+    if (window_.mouseCaptured() || (!left && !right)) return;
+    const float ratio = float(window_.pixelRatio()), u = hudScale() / 2;
+    Vec2 at;
+    float metresPerPx = 1;
+    if (!minimap_->districtPoint(window_.framebufferWidth(), window_.framebufferHeight(), u, {float(in.mouseX) * ratio, float(in.mouseY) * ratio}, at, metresPerPx)) return;
+    if (left) pins().click(at, PIN_REACH * u * metresPerPx);
+    else pins().remove(at, PIN_REACH * u * metresPerPx);
+}
+
+/** The built-up part of the map: streets, stations and lifts with some land around them. */
+Rect Game::districtExtent() const {
+    constexpr float SURROUNDINGS = 140.0f;
+    if (!authoredMap_.loaded || authoredMap_.cityNav.nodes.empty()) return city_.bounds;
+    const Vec2 first = authoredMap_.cityNav.nodes.front().pos;
+    Rect r{first.x, first.y, first.x, first.y};
+    auto include = [&](Vec2 p) { r = {std::min(r.x0, p.x), std::min(r.z0, p.y), std::max(r.x1, p.x), std::max(r.z1, p.y)}; };
+    for (const CityNav::Node& n : authoredMap_.cityNav.nodes) include(n.pos);
+    for (const ElevatorSite& e : map_.elevators) include(e.pos);
+    return {r.x0 - SURROUNDINGS, r.z0 - SURROUNDINGS, r.x1 + SURROUNDINGS, r.z1 + SURROUNDINGS};
+}
+
 void Game::updateMouseLook(Input& in, double mouseDx, double mouseDy) {
     captureClick_ = false;
     if (!window_.mouseCaptured()) {  // action camera: a click into the game catches the mouse (Esc frees it)
@@ -1381,14 +1416,22 @@ void Game::update(float dt) {
     // key that closed it does not act too) the player's character, the camera and the game hotkeys ignore input.
     // The world keeps running.
     const bool heroMenuActive = updateHeroMenu(in);
-    const bool menuOpen = heroMenuActive || updateEvolution(in) || updateMenu(in);
+    const bool menuOpen = heroMenuActive || updateEvolution(in) || updateDistrictMap(in) || updateMenu(in);
+    if (heroMenu_.isOpen() || evolutionMenu_.isOpen() || menu_.open()) districtMap_ = mapTookMouse_ = false;
     double mdx = 0, mdy = 0;
     in.consumeMouseDelta(mdx, mdy);
     if (heroMenu_.isOpen()) {
         updateHeroCamera(in, mdx, mdy);
     } else if (menuOpen) {
         in.consumeWheel();
-        if (window_.mouseCaptured()) window_.captureMouse(false);  // free cursor for the menu
+        if (window_.mouseCaptured()) {  // free cursor for the menu
+            mapTookMouse_ = districtMap_;
+            window_.captureMouse(false);
+        }
+        if (mapTookMouse_ && !districtMap_) {
+            window_.captureMouse(true);
+            mapTookMouse_ = false;
+        }
     } else {
         if (pressed(in, Control::Hud)) hudVisible_ = !hudVisible_;
         if (pressed(in, Control::Profiler)) profiler_ = !profiler_;
@@ -2092,7 +2135,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         anim.pos.z += (board.y - anim.pos.z) * blend;
         ride = transitRideOffset(e);
     }
-    animator.evaluate(anim, sim_->ground(), pose, root);
+    animator.evaluate(anim, shownSim().ground(), pose, root);
     if (fx.hitFlash > 0.0f && a.alive()) {
         const float amp = 0.055f * std::min(1.0f, fx.hitFlash / 0.11f);
         const float phase = a.anim.time * 135.0f + float(a.id) * 1.7f;
@@ -2635,6 +2678,10 @@ void Game::render(float dt) {
         }
     }
     applyDistrictMood(dt);
+    if (arena_) {  // the showcase room has its own steady daylight
+        env_.sunDir = normalize(Vec3{-0.75f, 0.75f, -0.1f});
+        env_.wetness = env_.haze = 0;
+    }
     renderer_->dynamicLights.clear();
 
     updateCamera(dt);
@@ -2648,7 +2695,7 @@ void Game::render(float dt) {
     dynamic_.clear();
     renderer_->pbrItems.clear();
     updateRuins(dt);
-    if (sim_->run().active) renderer_->staticPbrScene.clear();
+    if (sim_->run().active || arena_) renderer_->staticPbrScene.clear();
     else if (authoredMap_.loaded && !opts_.studio) worldStream_.update(camera_, renderer_->staticPbrScene, activeIndoorBuilding_, activeIndoorStorey_);
     renderer_->bones.clear();
     charStats_ = {};
@@ -2666,7 +2713,7 @@ void Game::render(float dt) {
     renderer_->effects.clear();
     addShowcase();
     if (!opts_.studio) addAbilityEffects(dt);
-    if (crowd_ && npcsPopulated_ && showcase_ < 0 && !sim_->run().active &&
+    if (crowd_ && npcsPopulated_ && showcase_ < 0 && !sim_->run().active && !arena_ &&
         (renderer_->settings.city || renderer_->settings.authoredScene)) {
         if (useCustomPbrCharacters_)
             crowd_->drawPbr(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones,
@@ -2675,7 +2722,10 @@ void Game::render(float dt) {
             crowd_->draw(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_,
                          boxMesh_);
     }
-    if (!opts_.studio) {
+    if (arena_) {
+        addShowcaseRoom();
+        projectileModels_.append(shown, cam, dynamic_);
+    } else if (!opts_.studio) {
         addDungeon(cam);
         addMapElevators(cam);
         addWorldDoors(cam);
@@ -2686,6 +2736,8 @@ void Game::render(float dt) {
         addEnemies();
         submitEventProps();
         submitDistrict(dt);
+    }
+    if (!opts_.studio) {
         for (FlashLight& fl : flashLights_) {
             fl.age += dt;
             if (fl.age >= fl.life) continue;
@@ -2693,9 +2745,9 @@ void Game::render(float dt) {
             renderer_->dynamicLights.push_back({fl.pos, fl.radius * (0.65f + 0.35f * k), fl.color * (k * k), 0.0f});
         }
         std::erase_if(flashLights_, [](const FlashLight& fl) { return fl.age >= fl.life; });
-        for (const Projectile& pr : sim_->projectiles()) {
+        for (const Projectile& pr : shown.projectiles()) {
             if (length(pr.pos - cam) > 65.0f) continue;
-            const Actor* owner = sim_->find(pr.owner);
+            const Actor* owner = shown.find(pr.owner);
             const bool fromAbility = owner && owner->slot >= 0 && pr.skill >= 0 && pr.skill < SKILL_SLOTS;
             const Vec3 col = fromAbility ? AbilityVisualController::palette(abilityDef(pr.ability, pr.build)).ember * 5.0f : Vec3{4.2f, 2.8f, 1.0f};
             const float rad = fromAbility ? 6.0f : 4.2f;
@@ -2722,11 +2774,12 @@ void Game::render(float dt) {
         const float fx = camera_.eye.x + fwd.x * 75.0f, fz = camera_.eye.z + fwd.z * 75.0f;
         renderer_->focus = {fx, sim_->ground().height(fx, fz), fz};
     } else {
-        renderer_->focus = sim_->player().anim.pos;
+        renderer_->focus = shown.player().anim.pos;
     }
     // ---- undercity: below ground nothing of the open-world grass and foliage can be seen, and every
     // instance (characters, chest, fx) is lit like the works: a negative seed tells DYNAMIC_FS "buried"
     const RenderSettings outside = renderer_->settings;
+    if (arena_) renderer_->settings.grass = renderer_->settings.vegetation = renderer_->settings.city = false;
     if (sim_->run().active) {
         renderer_->settings.grass = renderer_->settings.vegetation = renderer_->settings.city = false;  // nothing above shows
         for (DynamicInstance& d : dynamic_) d.seed = d.seed > 0 ? -d.seed : d.seed < 0 ? d.seed : -1e-3f;

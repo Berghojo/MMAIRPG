@@ -58,7 +58,7 @@ Oder von Hand:
 **Steuerung:** WASD laufen · Shift sprinten · rechte Maustaste halten Kamera drehen (Pfeiltasten links/rechts
 auch) · Mausrad Zoom · LMB (oder J) Grundangriff der Klasse · **1–8 Klassenfähigkeiten** · Leertaste springen · V Ausweichsprint ·
 Z (oder Y) Waffe ziehen/wegstecken · kein Blocken · **P Gruppenfenster** (darin **F** mit Bots auffüllen, **X** Bot entfernen) ·
-E Lift/Lohnkiste · N Karte nordwaerts/mitdrehend · M Ton an/aus · +/- Lautstärke · F1 HUD · F2 Qualitätsstufe ·
+E Lift/Lohnkiste · **M Bezirkskarte mit Ereignissen** · N kleine Karte nordwaerts/mitdrehend · L Ton an/aus · +/- Lautstärke · F1 HUD · F2 Qualitätsstufe ·
 F3 Profiler (GPU-Zeit pro Pass) · F11 Vollbild · F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation · T Zeitraffer ·
 **Esc Menü** (Weiterspielen · Steuerung · Klasse wechseln · Spiel beenden; Maus oder Pfeile/W S + Enter, Esc zurück)
 
@@ -78,7 +78,7 @@ F3 Profiler (GPU-Zeit pro Pass) · F11 Vollbild · F5–F10 Schatten/SSAO/Bloom/
 | Ladungen | z. B. `--class feldscher`, **1** dreimal schnell: Zahl unten rechts 3 → 2 → 1 → 0, zwischen zwei Einsaetzen kurze Sperre (Blende < 1 s); blauer Balken fuellt sich, alle 3 s kommt eine Phiole einzeln zurueck (Slot blinkt hell); bei 0 zeigt die Blende die Zeit bis zur naechsten Ladung; Klinge **1** zweimal = Doppelsprung; Klassenwechsel/Dungeon fuellt alle Ladungen |
 | Fähigkeiten 5–8 | `--simulate dungeon` je Klasse: Bollwerk 5 zieht einen Gegner heran (Dampf), 6 auf den ausholenden Kesselkoloss: Kegel verschwindet, „UNTERBROCHEN“, 7 Gruppe nah bekommt den Schutz, 8 springt zum Heiler mit wenig Leben; Feldscher 5 Heilung im Sekundentakt, 6 grüner Ring, 7 Lichtblitz, nahe Gegner taumeln und stehen 2 s still, 8 an einem gefallenen Bot: kniet 0,5 s, Bot steht mit 40 % auf; Klinge 5 Wurf bremst einen Läufer, 7 nach Sägezahn großer Treffer + Heilung, 8 unter einem Drittel Leben deutlich stärker; Schütze 5 steht 0,5 s still, dann harter Treffer, 6 Gegner fliegt zurück, 7 Mörsereinschläge im Kreis (Feuer, Erde, leichtes Wackeln, je Einschlag ein Knall), 8 graue Wolke, Gegner wendet sich zum Tank; Boss (`--simulate boss`) bleibt von 6/7 unbeeindruckt; Gruppenrahmen (**P**) zeigt 8 Fähigkeiten pro Bot |
 | Pausemenü | **Esc**: Zeiger frei, Figur steht, Welt läuft weiter; Steuerung zeigt alle Tasten; **Klasse wechseln** tauscht sofort Aussehen, Waffe, Angriff, Fähigkeitenleiste und Leben (Anteil bleibt, Abklingzeiten frei, Energie voll), Position bleibt; ein Bot der gewählten Klasse übernimmt deine alte (Gruppenrahmen links); Spiel beenden schließt |
-| Gruppe mit Bots | Standard: 4 Bots (Verteidiger, Heiler, 2× Schaden) folgen dir; **P** zeigt die 5 Plätze; `--bots 0..4` |
+| Gruppe mit Bots | Standard: allein; **P** zeigt die 10 Plätze, **F** füllt mit Bots auf; `--bots 0..9` |
 | Festsitzende NPCs/Gegner | `--npcs 260` an Ecken, Marktstaenden und Hauseingaengen zusehen (niemand laeuft minutenlang gegen eine Wand); Gegner hinter die Stadtmauer locken: nach ein paar Sekunden geben sie auf und laufen heim; in der Unterstadt eine Meute ziehen und zum Eingang rennen: sie laufen durch die Durchgaenge zurueck |
 | Bedrohung / Spott | als Klinge viel Schaden machen: Gegner wechseln auf dich, Konstanze (Bollwerk) holt sie per Kesselpfeife zurück |
 | Instanz (Dungeon) | Wegmarke im HUD folgen, am Portal **E**; oder direkt `--simulate dungeon` |

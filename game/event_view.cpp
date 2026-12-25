@@ -10,7 +10,6 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr float TRACKER_RANGE = 450.0f;
 constexpr int TRACKER_MAX = 3;
 constexpr float VIEWING_DISTANCE = 16.0f;
 constexpr float MARKER_METRES = 60.0f;
@@ -164,7 +163,8 @@ float Game::drawEventTracker(const hud::Kit& K, int w, float y) {
     const Vec3 hero = sim_->player().anim.pos;
     int shown = 0;
     for (const Nearby& n : nearestFirst(*sim_, {hero.x, hero.z})) {
-        if (shown >= TRACKER_MAX || n.distance > TRACKER_RANGE) break;
+        if (shown >= TRACKER_MAX) break;
+        if (!eventTracked(*n.event, n.distance)) continue;
         const WorldEvent& e = *n.event;
         const EventDef& def = catalog->events[size_t(e.def)];
         const EventStage& stage = def.stages[size_t(e.stage)];

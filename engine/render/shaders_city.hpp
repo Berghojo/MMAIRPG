@@ -104,7 +104,8 @@ void main() {
   else uv = vec2(-v_world.x * sign(N.z), v_world.y) / tile;
   uv += vec2(h11(v_params.y) * 0.37, 0.0) * float(layer == 0);  // buildings do not share brick seams
 
-  vec4 a = styleTex(u_cAlbedo, vec3(uv, layer));
+  // buildings keep their full material detail in the hand-painted style
+  vec4 a = handPainted() ? texture(u_cAlbedo, vec3(uv, layer)) : styleTex(u_cAlbedo, vec3(uv, layer));
   g_styleEdgeMask = layer == 3 ? 1.0 : layer == 2 ? 0.8 : 0.25;
   g_styleRimMask = (layer == 2 || layer == 3 || layer == 7) ? 0.85 : 0.35;
   vec4 nm = texture(u_cNormal, vec3(uv, layer));
@@ -245,9 +246,9 @@ void main() {
   }
   float wall = 1.0 - max(Np.y, 0.0);
   if (!playtestLighting()) s.emissive += s.albedo * u_sunColor.rgb * max(u_sunDir.y, 0.0) * u_sunDir.w * 0.055 * wall * s.ao;
-  s.N = styleNormal(Np);
+  s.N = handPainted() ? Np : styleNormal(Np);
   vec3 direct, ambient;
-  shade(s, v_world, direct, ambient);
+  shadeDetailed(s, v_world, direct, ambient);
   direct += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, s.rough, s.metal) * 1.45;
   direct += styleRim(s.N, v_world) * s.ao * 0.45;
   if (style.tonemapper > 0) ambient *= vec3(0.84, 0.90, 1.08);

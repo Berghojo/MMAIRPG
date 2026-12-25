@@ -70,6 +70,8 @@ struct MapView {
 
 /** Player-up: the camera's ground forward (-sin yaw, -cos yaw) points up; northUp: -z points up. */
 MapView makeMapView(mm::Vec2 centre, float cameraYaw, bool northUp, float radiusMetres, float radiusPx);
+/** North-up view of the whole of `bounds`, centred and as large as fits into w x h pixels. */
+MapView fitMapView(const Rect& bounds, float w, float h);
 /** Pixels from the map centre: +x right, +y down (screen convention). */
 mm::Vec2 worldToMap(const MapView& v, mm::Vec2 world);
 mm::Vec2 mapToWorld(const MapView& v, mm::Vec2 px);
@@ -99,13 +101,37 @@ ArenaView makeArenaView(const Rect& arena, float x, float y, float w, float h, f
 /** Panel rectangle of a world rectangle clipped to `clip` (x, y = top left); false when nothing is left. */
 bool arenaPanelRect(const ArenaView& v, const Rect& clip, const Rect& r, float& x, float& y, float& w, float& h);
 
+// ------------------------------------------------------------------ the player's own pins
+
+struct MapPin {
+    mm::Vec2 at;
+    uint8_t colour = 0;
+};
+
+/** Pins the player sets on the district map. `reach` = how close (metres) a click must be to mean an existing pin. */
+class MapPins {
+public:
+    static constexpr int COLOURS = 5;
+    static constexpr size_t MOST = 32;
+    /** Swaps the colour of the pin there, or sets a new one in the next colour. */
+    void click(mm::Vec2 at, float reach);
+    /** Takes the pin there away; false when there is none. */
+    bool remove(mm::Vec2 at, float reach);
+    const std::vector<MapPin>& all() const { return pins_; }
+
+private:
+    int nearest(mm::Vec2 at, float reach) const;
+    std::vector<MapPin> pins_;
+    uint8_t next_ = 0;
+};
+
 // ------------------------------------------------------------------ markers
 
-enum class MapMarkerKind : uint8_t { Party, Hostile, Engaged, Boss, Vendor, Lift, BossRoom, Event, Shrine, Device, Ruin, Site, Goal, Next };
+enum class MapMarkerKind : uint8_t { Party, Hostile, Engaged, Boss, Vendor, Lift, BossRoom, Event, Shrine, Device, Ruin, Site, Goal, Next, Pin };
 struct MapMarker {
     mm::Vec2 px;  // from the map centre
     MapMarkerKind kind = MapMarkerKind::Party;
-    uint8_t role = 0;  // party: PartyRole
+    uint8_t role = 0;  // party: PartyRole, pin: its colour
     bool onRim = false;
     bool dim = false;  // party member down
 };
@@ -135,6 +161,6 @@ void selectActorMarkers(const MapView& v, const std::vector<Actor>& actors, int 
 /** Vendors (NpcRole::Vendor) in the street and inside the map. */
 void selectVendorMarkers(const MapView& v, const std::vector<Npc>& npcs, MapMarkers& out);
 /** A fixed point of interest; `rim`: clamp onto the rim instead of dropping it when outside. */
-void addPoiMarker(const MapView& v, mm::Vec2 world, MapMarkerKind kind, bool rim, MapMarkers& out);
+void addPoiMarker(const MapView& v, mm::Vec2 world, MapMarkerKind kind, bool rim, MapMarkers& out, uint8_t role = 0);
 
 }  // namespace game

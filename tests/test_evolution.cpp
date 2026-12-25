@@ -53,7 +53,7 @@ uint64_t behaviourDigest(SkillDef def) {
     return abilityDigest(def);
 }
 
-TrainingArena arenaFor(const AbilityDefinition& ability) { return {levelGround(), openField(), ClassId(ability.classIndex), Sex::Female, {{0, 0}, 0, {}, {}}}; }
+TrainingArena arenaFor(const AbilityDefinition& ability) { return {levelGround(), openField(), ClassId(ability.classIndex), Sex::Female, {{0, 0}, 0}}; }
 
 std::string buildName(const AbilityDefinition& ability, AbilityBuild build) {
     return ability.id + " " + std::to_string(build.rank(0)) + "/" + std::to_string(build.rank(1)) + "/" + std::to_string(build.rank(2));
@@ -173,6 +173,17 @@ TEST("Entwicklung: keine Kombination loest endlos Folgen aus") {
     std::printf("    (hoechstens %zu Geschosse, %zu Zonen, %zu Ereignisse je Bild)\n", projectiles, zones, events);
 }
 
+TEST("Entwicklung: der Vorfuehrraum zeigt jede Faehigkeit an genau einer Puppe") {
+    for (const auto& a : abilityLibrary().abilities) {
+        TrainingArena arena(levelGround(), openField(), ClassId(a->classIndex), Sex::Female, {{0, 0}, 0, true});
+        arena.start(a->slot, {});
+        const auto& actors = arena.sim().actors();
+        CHECK_EQ(std::count_if(actors.begin(), actors.end(), [](const Actor& b) { return std::hypot(b.anim.pos.x, b.anim.pos.z) < 40; }), 2);
+        arena.rehearse(2, 30);
+        CHECK(arena.report().casts >= 2);
+    }
+}
+
 TEST("Entwicklung: keine Kombination verlaesst einen eingezaeunten Platz") {
     constexpr float FENCE = 3.0f, POST = 0.35f;
     constexpr int POSTS = 60;
@@ -183,7 +194,7 @@ TEST("Entwicklung: keine Kombination verlaesst einen eingezaeunten Platz") {
         }
     };
     forEachBuild([&](const AbilityDefinition& a, AbilityBuild build) {
-        TrainingArena arena(levelGround(), fence, ClassId(a.classIndex), Sex::Male, {{0, 0}, 0.7f, {}, {}});
+        TrainingArena arena(levelGround(), fence, ClassId(a.classIndex), Sex::Male, {{0, 0}, 0.7f});
         arena.start(a.slot, build);
         const float length = abilityDef(a.base.id, build).length;
         float farthest = 0;

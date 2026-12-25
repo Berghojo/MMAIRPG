@@ -110,6 +110,13 @@ void WorldSim::advanceQuest(int index, int amount) {
     grantExperience(def.xp);
 }
 
+void WorldSim::raiseLevel(int level) {
+    level = std::min(level, MAX_HERO_LEVEL);
+    if (level <= progress_.level) return;
+    progress_.level = level;
+    progress_.xp = 0;
+}
+
 void WorldSim::saveProgress(SaveGame& save) const {
     save.level = progress_.level;
     save.xp = progress_.xp;

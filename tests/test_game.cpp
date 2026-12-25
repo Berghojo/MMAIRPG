@@ -3849,6 +3849,33 @@ TEST("Minimap: Kamerablick zeigt nach oben, Norden-oben-Modus ignoriert die Kame
     CHECK_NEAR(game::mapSpriteRotation(game::worldDirToMap(v, fwd)), 0.0, 1e-4);
 }
 
+TEST("Minimap: Bezirkskarte zeigt den ganzen Bezirk, Norden oben") {
+    const game::Rect bounds{-300, -100, 500, 300};
+    const game::MapView v = game::fitMapView(bounds, 1600, 700);
+    CHECK_NEAR(v.pxPerMetre, 1.75, 1e-4);  // the height decides
+    const Vec2 northWest = game::worldToMap(v, {bounds.x0, bounds.z0}), southEast = game::worldToMap(v, {bounds.x1, bounds.z1});
+    CHECK_NEAR(northWest.x, -700.0, 1e-2);
+    CHECK_NEAR(northWest.y, -350.0, 1e-2);
+    CHECK_NEAR(southEast.x, 700.0, 1e-2);
+    CHECK_NEAR(southEast.y, 350.0, 1e-2);
+}
+
+TEST("Minimap: eigene Markierungen wechseln die Farbe und lassen sich entfernen") {
+    game::MapPins pins;
+    pins.click({0, 0}, 10);
+    pins.click({100, 0}, 10);
+    CHECK_EQ(pins.all().size(), size_t(2));
+    CHECK(pins.all()[0].colour != pins.all()[1].colour);
+    const int before = pins.all()[0].colour;
+    pins.click({3, 0}, 10);
+    CHECK_EQ(pins.all().size(), size_t(2));
+    CHECK_EQ(int(pins.all()[0].colour), (before + 1) % game::MapPins::COLOURS);
+    CHECK(!pins.remove({50, 0}, 10));
+    CHECK(pins.remove({98, 0}, 10));
+    CHECK_EQ(pins.all().size(), size_t(1));
+    CHECK_NEAR(pins.all()[0].at.x, 0.0, 1e-6);
+}
+
 TEST("Minimap: Punkte ausserhalb werden auf den Rand gezogen") {
     bool c = true;
     Vec2 p = game::clampToRim({30, 40}, 100, c);

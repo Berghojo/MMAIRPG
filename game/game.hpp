@@ -38,6 +38,7 @@
 #include "game/content/ability_effects.hpp"
 #include "game/projectile_models.hpp"
 #include "game/sim/npc.hpp"      // NPC
+#include "game/content/minimap_map.hpp"
 #include "game/sim/save_game.hpp"
 #include "game/sim/sector_collision.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
@@ -74,8 +75,10 @@ struct GameOptions {
     std::filesystem::path savePath;
     /** Character detail: triangle budgets per LOD and the screen heights (px) at which the LODs switch. */
     CharacterLodPolicy characterLod;
-    /** Group members including the player (1..5); empty seats are filled with bots. */
-    int partySize = PARTY_SIZE;
+    /** Group members including the player; the seats up to here are filled with bots. */
+    int partySize = 1;
+    /** The hero starts at least at this level (a saved lower one is raised), so all evolution points are free to spend. */
+    int startLevel = MAX_HERO_LEVEL;
     /** Showcase: appearance of the Default figure (parseLook: hex record or "mensch-w" etc.); empty = naked default. */
     std::string showcaseLook;
     bool showcaseDrawn = false;  // --gezogen: the showcase figures hold their weapons
@@ -254,11 +257,14 @@ private:
     WorldSim& shownSim();
     const WorldSim& shownSim() const;
     void changeStage(std::unique_ptr<TrainingArena> arena);
-    float freeWay(const mm::Vec3& from, const mm::Vec3& direction, float distance) const;
-    float roomiestYaw(const mm::Vec3& at) const;
+    void addShowcaseRoom();
     void openEvolution();
     void closeEvolution();
     bool updateEvolution(mm::Input& in);
+    bool updateDistrictMap(mm::Input& in);
+    void readMapMouse(mm::Input& in);
+    MapPins& pins() { return mapPins_[size_t(map_.id)]; }
+    Rect districtExtent() const;
     void readEvolutionMouse(mm::Input& in);
     void askForEvolution(const std::vector<EvolutionRequest>& requests);
     void showPlannedAbility();
@@ -271,6 +277,7 @@ private:
     void evolutionPips(const hud::Kit& K, const SkillDef& ability, float centreX, float y) const;
     void drawFloatingTexts(const hud::Kit& K);
     EvolutionMenu evolutionMenu_;
+    const mm::Heightfield showcaseGround_ = levelTrainingGround();
     std::unique_ptr<TrainingArena> arena_;
     TrainingPlace arenaPlace_;
     std::pair<int, AbilityBuild> rehearsed_{-1, {}};
@@ -595,6 +602,9 @@ private:
     bool debugFlight_ = false;
     bool autoplay_ = false;
     bool partyPanel_ = false;  // P: group panel
+    bool districtMap_ = false;  // M: the whole district with its event zones
+    bool mapTookMouse_ = false;  // the look-around mouse was free'd for the map and goes back afterwards
+    std::array<MapPins, size_t(MapId::Count)> mapPins_;
     int showcase_ = -1;
     int frame_ = 0;
     // ---- NPC

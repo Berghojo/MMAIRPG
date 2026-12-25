@@ -26,23 +26,30 @@ struct Kit;
 struct CityPlan;
 class WorldSim;
 class NpcSim;
+struct MapPlan;
 
 class Minimap {
 public:
-    /** Bakes both layers and uploads them (`quad` = the renderer's unit quad buffer). */
+    /** Bakes both layers and uploads them (`quad` = the renderer's unit quad buffer). `district` = the part drawDistrict() shows. */
     Minimap(mm::JobSystem& jobs, const mm::Heightfield& hf, const CityPlan& city, const DungeonLayout& dungeon, mm::gl::GLuint quad,
-            const mm::MeshCollisionBvh* authoredCol = nullptr, mm::Vec2 authoredCentre = {});
+            const mm::MeshCollisionBvh* authoredCol, const Rect& district);
     ~Minimap();
     Minimap(const Minimap&) = delete;
     Minimap& operator=(const Minimap&) = delete;
 
-    /** M: north-up instead of turning with the camera. */
+    /** N: north-up instead of turning with the camera. */
     void toggleNorthUp() { northUp_ = !northUp_; }
     bool northUp() const { return northUp_; }
 
     /** Draws inside an open SpriteBatch (begin() called, HUD camera = screen pixels). Flushes the batch once
      *  for its own quad, then queues the markers on it. `npcs` may be null. */
-    void draw(const hud::Kit& K, int w, int h, float cameraYaw, const WorldSim& sim, const NpcSim* npcs);
+    void draw(const hud::Kit& K, int w, int h, float cameraYaw, const WorldSim& sim, const NpcSim* npcs, const MapPins& pins);
+
+    /** The whole district as a sheet over the screen: event zones (running ones bright and named, resting sites faint),
+     *  stations and lifts, party, player and pins. Inside an open SpriteBatch. */
+    void drawDistrict(const hud::Kit& K, int w, int h, const MapPlan& map, const WorldSim& sim, const MapPins& pins);
+    /** World point under a pixel of the district sheet and the metres `px` pixels span there; false beside the sheet. */
+    bool districtPoint(int w, int h, float u, mm::Vec2 px, mm::Vec2& world, float& metresPerPx) const;
 
     /** Boss arena of the current encounter as a panel (x, y, w, h in device px): floor pieces (announced and
      *  fallen ones marked), live sites, boss and party. Inside an open SpriteBatch; no-op outside a raid. */
@@ -55,9 +62,17 @@ private:
     };
     static Layer upload(MapImage& img, mm::TexFilter filter);
 
+    struct Sheet {
+        MapView view;
+        mm::Vec2 centre, half;  // screen px
+    };
+    Sheet districtSheet(int w, int h, float u) const;
+    void drawSheet(int w, int h, mm::Vec2 screenCentre, mm::Vec2 half, const MapView& v, const Layer& layer, float bezel, int mode);
+
     const DungeonLayout& dungeon_;
     mm::Shader shader_;
     Layer world_, works_;
+    Rect district_;
     std::unique_ptr<mm::Texture> icons_;
     mm::gl::GLuint vao_ = 0;
     RoomsSeen seen_{};

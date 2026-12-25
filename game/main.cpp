@@ -76,8 +76,9 @@ void usage() {
         "  --geschlecht <m|w>        Geschlecht der Klassenfigur (Standard: Schuetze, Bollwerk m; Feldscher, Klinge w)\n"
         "  --figuren-lod <a,b>       Figuren-LOD nach Bildhoehe: LOD0 ab a px, LOD1 ab b px, darunter Proxy (Standard 180,55)\n"
         "  --figuren-budget <a,b,c>  Dreiecke je Figur in LOD0, LOD1, Proxy inkl. Waffen (Standard 56000,24000,2700)\n"
-        "  --bots <0..4>             Bots in der Gruppe (Standard: auf 5 auffuellen)\n"
-        "  --party-size <1..5>       Gruppengroesse inklusive Spieler, Rest Bots (Standard 5)\n"
+        "  --bots <0..9>             Bots in der Gruppe (Standard 0; --simulate: volle Gruppe)\n"
+        "  --party-size <1..10>      Gruppengroesse inklusive Spieler, Rest Bots (Standard 1)\n"
+        "  --stufe <1..60>           Mindeststufe beim Start (Standard 60, --simulate: 1); hebt auch den Spielstand an\n"
         "  --size <B>x<H>            Fenstergroesse (Standard 1600x900)\n"
         "  --fullscreen              Vollbild auf dem Hauptmonitor (im Spiel: F11)\n"
         "  --no-vsync                VSync aus (Benchmark)\n"
@@ -87,7 +88,7 @@ void usage() {
         "  --tex-budget <MB>         VRAM fuer Materialtexturen (Standard je Stufe; zu wenig -> kleinere Mips)\n"
         "  --lights-demo [anzahl]    Gaslaternen (Standard 48) und Dampfschlote um den Startpunkt (Test)\n"
         "  --no-audio                ohne Ton starten\n"
-        "  --volume <0..1>           Lautstaerke (Standard 0.8; M stumm, +/- im Spiel)\n"
+        "  --volume <0..1>           Lautstaerke (Standard 0.8; L stumm, +/- im Spiel)\n"
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
         "  --frames <n>              Frames vor dem Screenshot\n"
@@ -115,7 +116,7 @@ void usage() {
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
         "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
-        "  --ui <menu|steuerung|klassen|gruppe|welt|held|farben|entwicklung[,<1-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|entwicklung[,<1-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "  --entwicklung <a>/<b>/<c>  Raenge je Richtung (0-3) fuer --faehigkeit, --bildfolge und --ui entwicklung\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 400, 0 = keine)\n"
@@ -174,6 +175,7 @@ Args parse(int argc, char** argv) {
     Args a;
     bool sexGiven = false;
     bool mapGiven = false;
+    bool partyGiven = false, levelGiven = false;
     for (int i = 1; i < argc; ++i) {
         const std::string k = argv[i];
         auto val = [&]() -> std::string {
@@ -218,8 +220,16 @@ Args parse(int argc, char** argv) {
             }
             sexGiven = true;
             a.game.playerChosen = true;
-        } else if (k == "--bots") a.game.partySize = 1 + std::clamp(std::atoi(val().c_str()), 0, game::PARTY_SIZE - 1);
-        else if (k == "--party-size") a.game.partySize = std::clamp(std::atoi(val().c_str()), 1, game::PARTY_SIZE);
+        } else if (k == "--bots") {
+            a.game.partySize = 1 + std::clamp(std::atoi(val().c_str()), 0, game::PARTY_SIZE - 1);
+            partyGiven = true;
+        } else if (k == "--party-size") {
+            a.game.partySize = std::clamp(std::atoi(val().c_str()), 1, game::PARTY_SIZE);
+            partyGiven = true;
+        } else if (k == "--stufe") {
+            a.game.startLevel = std::clamp(std::atoi(val().c_str()), 1, game::MAX_HERO_LEVEL);
+            levelGiven = true;
+        }
         else if (k == "--size") std::sscanf(val().c_str(), "%dx%d", &a.width, &a.height);
         else if (k == "--screenshot") a.screenshot = val();
         else if (k == "--frames") a.frames = std::atoi(val().c_str());
@@ -360,6 +370,10 @@ Args parse(int argc, char** argv) {
         }
     }
     if ((a.simulate == "dungeon" || a.simulate == "boss") && !mapGiven) a.game.startMap = game::MapId::Industriebezirk;
+    if (!a.simulate.empty()) {  // demo fights stay what they were: a full group of beginners
+        if (!partyGiven) a.game.partySize = game::PARTY_SIZE;
+        if (!levelGiven) a.game.startLevel = 1;
+    }
     if (!sexGiven) a.game.playerSex = game::lookSex(game::classLook(a.game.playerClass));
     return a;
 }

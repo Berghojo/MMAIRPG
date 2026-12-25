@@ -19,6 +19,7 @@ constexpr int ATTACKER = 3;
 constexpr int DIFFERENT_LEADS = 5;
 constexpr float ATTACKER_LEAD = 0.09f;
 constexpr int ALLY_SLOT = 1;
+constexpr float DUMMY_AHEAD = 2.3f, DUMMY_IN_REACH = 1.4f, OUT_OF_SIGHT = 70.0f;
 }  // namespace
 
 const std::array<TrainingArena::Mark, TrainingArena::TARGETS> TrainingArena::MARKS{{{2.3f, 0.0f, STURDY}, {2.6f, 1.3f, FRAIL}, {4.6f, -1.8f, STURDY}, {-1.3f, -0.5f, STURDY}, {6.5f, 0.8f, STURDY}, {7.4f, -1.2f, FRAIL}, {9.3f, 0.3f, STURDY}, {12.0f, -0.6f, STURDY}, {1.0f, -3.0f, STURDY}}};
@@ -35,14 +36,13 @@ Heightfield levelTrainingGround() {
 }
 
 TrainingArena::TrainingArena(const Heightfield& ground, WorldSim::ColliderQuery colliders, ClassId cls, Sex sex, const TrainingPlace& place)
-    : sim_(std::make_unique<WorldSim>(ground, 1, std::move(colliders))), at_(place.at), yaw_(place.yaw) {
-    if (place.prepare) place.prepare(*sim_);
+    : sim_(std::make_unique<WorldSim>(ground, 1, std::move(colliders))), at_(place.at), yaw_(place.yaw), targetCount_(place.lone ? 1 : TARGETS), lone_(place.lone) {
     sim_->enemyGroupsTarget = 0;
     sim_->spawnPlayer("Pruefling", at_, cls, sex);
-    height_ = place.floor ? sim_->ground().height(at_.x, at_.y, *place.floor) : performer().anim.pos.y;
-    for (int& id : targets_) id = sim_->addExternal("Uebungsziel", at_, STURDY, FEEBLE_BLOWS);
+    height_ = performer().anim.pos.y;
+    for (size_t k = 0; k < targetCount_; ++k) targets_[k] = sim_->addExternal("Uebungsziel", at_, STURDY, FEEBLE_BLOWS);
     ally_ = sim_->addExternal("Verbuendeter", at_, ALLY_HEALTH, 1);
-    for (const int id : targets_) sim_->find(id)->faction = Faction::Hostile;
+    for (size_t k = 0; k < targetCount_; ++k) sim_->find(targets_[k])->faction = Faction::Hostile;
     sim_->find(ally_)->slot = ALLY_SLOT;
     resetBodies();
 }
@@ -65,7 +65,7 @@ void TrainingArena::placeBody(int id, Vec2 at, float hp, float maxHp) {
 }
 
 void TrainingArena::resetBodies() {
-    for (size_t k = 0; k < targets_.size(); ++k) {
+    for (size_t k = 0; k < targetCount_; ++k) {
         placeBody(targets_[k], onGround(MARKS[k].ahead, MARKS[k].aside), MARKS[k].hp, STURDY);
         sim_->find(targets_[k])->anim.yaw = yaw_ + (MARKS[k].ahead > 0 ? PI : 0.0f);
     }
@@ -76,6 +76,22 @@ void TrainingArena::resetBodies() {
     p.anim.yaw = yaw_;
     p.anim.airborne = false;
     p.anim.weaponDrawn = 1;
+    if (lone_) resetDummy();
+}
+
+bool TrainingArena::answers(TriggerEvent event) const {
+    const SkillDef& sk = ability();
+    return std::any_of(sk.triggers.begin(), sk.triggers.begin() + sk.triggerCount, [&](const AbilityTrigger& t) { return t.on == event; });
+}
+
+void TrainingArena::resetDummy() {
+    const bool friendly = ability().targeting == Targeting::SoftAlly;
+    const Vec2 stage = onGround(answers(TriggerEvent::Warded) ? DUMMY_IN_REACH : DUMMY_AHEAD, 0), away = onGround(0, OUT_OF_SIGHT);
+    placeBody(targets_[0], friendly ? away : stage, answers(TriggerEvent::Kill) ? FRAIL : STURDY, STURDY);
+    placeBody(ally_, friendly ? stage : away, ALLY_HEALTH * WOUNDED_SHARE, ALLY_HEALTH);
+    for (const int id : {targets_[0], ally_}) sim_->find(id)->anim.yaw = yaw_ + PI;
+    Actor& p = performer();
+    p.hp = p.maxHp * WOUNDED_SHARE;
 }
 
 void TrainingArena::start(int slot, AbilityBuild build) {
@@ -136,7 +152,8 @@ void TrainingArena::update(float dt) {
     in.aim = facing;
     if (p.ability.active()) in.move = rotateOnGround(facing, SWAY * std::cos(SWAY_SPEED * p.ability.time));
     for (Actor& a : sim_->actors()) a.regenDelay = NEVER_REGENERATE;
-    sim_->externalAttack(targets_[ATTACKER]);
+    if (!lone_) sim_->externalAttack(targets_[ATTACKER]);
+    else if (answers(TriggerEvent::Warded)) sim_->externalAttack(targets_[0]);
     sim_->update(dt, in);
     watch();
     roundTime_ += dt;

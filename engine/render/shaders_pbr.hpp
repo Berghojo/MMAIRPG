@@ -269,7 +269,8 @@ void main() {
   if (brokenEdge < 0.0) discard;
 
   vec4 bc = texture(u_pbrBaseColor, v_uv);
-  if (style.flatPaint > 0.0 && mat.alphaMode != 1u) bc.rgb = mix(bc.rgb, texture(u_pbrBaseColor, v_uv, PAINT_MIP_BIAS).rgb, style.flatPaint);
+  bool painted = handPainted() && u_isCharacterPass != 0;  // buildings and props keep their full material detail
+  if (painted && mat.alphaMode != 1u) bc.rgb = mix(bc.rgb, texture(u_pbrBaseColor, v_uv, PAINT_MIP_BIAS).rgb, style.flatPaint);
   float alpha = bc.a * mat.baseColor.a * v_color.a;
   if (mat.alphaMode == 1u) {
     float sharpened = (alpha - mat.emissiveCutoff.w) / max(fwidth(alpha), 1e-4) + mat.emissiveCutoff.w;
@@ -362,12 +363,12 @@ void main() {
   s.emissive = emissive;
   s.translucency = 0.0;
 
-  if (handPainted() && mat.shadingModel != 3u) {
+  if (painted && mat.shadingModel != 3u) {
     s.N = facetNormal(N, v_world, style.facet);
-    vec3 painted, paintedFill;
-    shadePainted(s, v_world, 0.0, painted, paintedFill);
-    painted += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, max(s.rough, 0.6), 0.0);
-    o_direct = vec4(painted, 1.0);
+    vec3 paintedLight, paintedFill;
+    shadePainted(s, v_world, 0.0, paintedLight, paintedFill);
+    paintedLight += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, max(s.rough, 0.6), 0.0);
+    o_direct = vec4(paintedLight, 1.0);
     o_ambient = vec4(paintedFill, 1.0);
     o_gbuf = vec4(s.N, max(s.rough, 0.6));
     return;
@@ -453,6 +454,7 @@ void main() {
     specEnv = prefiltered * (fresW * 1.45);
   }
   vec3 ambient = (kD_env * s.albedo * irradiance + specEnv) * s.ao;
+  if (handPainted() && mat.shadingModel != 3u) ambient *= DETAILED_FILL_SHARE;
   if (u_isCharacterPass == 0 && s.metal > 0.55) {
     ambient += s.albedo * max(irradiance, vec3(0.08, 0.06, 0.04)) * (0.22 * s.metal * s.ao);
   }
