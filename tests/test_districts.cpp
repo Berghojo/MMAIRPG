@@ -27,6 +27,7 @@ namespace {
 
 constexpr float TICK = 1.0f / 60.0f;
 constexpr float HOUR = 3600.0f;
+constexpr float SHOVED_OFF = 4.0f;
 constexpr MapId HERE = MapId::Innenstadt;
 
 const game::DistrictCatalog& shippedDistricts() {
@@ -56,6 +57,7 @@ struct Arena {
     std::unique_ptr<game::WorldSim> sim;
     std::vector<game::RewardNotice> notices;
     bool sturdy = true;
+    Vec2 post;  // where the hero was last put
 
     explicit Arena(MapId id = HERE, int party = 1) : world(shippedDistricts(), 5) {
         CHECK(mmtest::copyMap(id, plan, data));
@@ -82,11 +84,20 @@ struct Arena {
     void run(float seconds) {
         for (int i = 0; i < int(seconds / TICK); ++i) step();
     }
+    /** Runs on while the hero walks back whenever a blow shoves them off: the fight rests once nobody is near. */
+    void holdGround(float seconds) {
+        for (int i = 0; i < int(seconds / TICK); ++i) {
+            const Vec3 at = sim->player().anim.pos;
+            if (length(Vec2{at.x, at.z} - post) > SHOVED_OFF) stand(post);
+            step();
+        }
+    }
     void stand(Vec2 at) {
         game::Actor& p = sim->player();
         const Vec2 spot = sim->findSpawn(at.x, at.y);
         p.anim.pos = {spot.x, sim->floorAt(spot), spot.y};
         p.anim.velocity = {0, 0};
+        post = spot;
     }
     void startEncounter() {
         world.enterPhase(plan.id, DistrictPhase::Encounter);
@@ -423,15 +434,15 @@ TEST("Koloss: gefallene Schilde oeffnen ein Zeitfenster und wachsen wieder nach"
     arena.startEncounter();
     for (const int id : std::vector<int>(arena.sim->colossus().parts))
         if (id) arena.fell(id);
-    arena.run(1.5f);
+    arena.holdGround(1.5f);
     CHECK(!arena.sim->colossusGuarded());
     CHECK(!arena.sim->colossus().shards.empty());
-    arena.run(15.0f);
+    arena.holdGround(15.0f);
     CHECK(!arena.sim->colossusGuarded());
     float reform = 0;
     for (const auto& p : arena.def().colossus.parts)
         if (p.role == game::PartRole::Shield) reform = std::max(reform, p.reform);
-    for (int s = 0; s < int(reform) + 5 && !arena.sim->colossusGuarded(); ++s) arena.run(1.0f);
+    for (int s = 0; s < int(reform) + 5 && !arena.sim->colossusGuarded(); ++s) arena.holdGround(1.0f);
     CHECK(arena.sim->colossusGuarded());
 }
 
@@ -441,7 +452,7 @@ TEST("Koloss: ein Geraet unterbricht das Ritual und macht ihn verwundbar") {
     const auto& parts = arena.def().colossus.parts;
     const auto device = std::find_if(parts.begin(), parts.end(), [](const auto& p) { return p.role == game::PartRole::Device; });
     CHECK(device != parts.end());
-    for (int s = 0; s < 90 && arena.sim->colossus().channel <= 0; ++s) arena.run(1.0f);
+    for (int s = 0; s < 90 && arena.sim->colossus().channel <= 0; ++s) arena.holdGround(1.0f);
     CHECK(arena.sim->colossus().channel > 0);
     arena.stand(arena.sim->colossalPartAt(size_t(device - parts.begin())));
     game::PlayerInput use;
@@ -455,7 +466,7 @@ TEST("Koloss: ein unbehelligtes Ritual treibt die Verderbnis voran") {
     Arena arena;
     arena.startEncounter();
     arena.world.encounter(HERE).route.halt = 200.0f;
-    arena.run(75.0f);
+    arena.holdGround(75.0f);
     CHECK(arena.status().encounter.pressure > arena.def().colossus.ritual.pressure * 0.9f);
 }
 
