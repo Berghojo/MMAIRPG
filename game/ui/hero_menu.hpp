@@ -22,6 +22,7 @@ int pieceSwatchCount(int item, int channel, Species species);
 class HeroLoadouts {
 public:
     void setBase(int look, const Appearance& base);
+    void rebase(int look, const Appearance& base);
     const ArmourSet& armour(int look) const { return armour_[size_t(look)]; }
     Species species(int look) const { return base_[size_t(look)].species; }
     bool wearsBaseArmour(int look) const { return armour_[size_t(look)] == armourOf(base_[size_t(look)]); }
@@ -122,6 +123,7 @@ struct HeroBox {
 struct HeroLayout {
     HeroBox panel, stats, list, footer;
     std::array<HeroBox, EQ_ARMOUR_SLOTS> slots{};
+    std::array<HeroBox, 2> tabs{};
     float titleY = 0, ornamentY = 0, itemRowH = 0, scrollbarW = 0;
     int visibleRows = 1;
     HeroBox itemRow(int visibleRow) const { return {list.x, list.y + float(visibleRow) * itemRowH, list.w - scrollbarW, itemRowH}; }

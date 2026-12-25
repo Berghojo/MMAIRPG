@@ -53,4 +53,32 @@ void CharacterAppearancePersistence::apply(const SavedAppearance& saved, Appeara
     look.sanitize();
 }
 
+Appearance speciesBase(const Appearance& classBase, Species species) {
+    if (species == classBase.species) return classBase;
+    return dressedAs(nakedAppearance(species, feminineSkin(classBase)), classBase);
+}
+
+Appearance heroBase(const Appearance& classBase, const SavedAppearance* style, const CivilCatalog& catalog) {
+    if (!style) return classBase;
+    Species species = classBase.species;
+    parseSpeciesId(style->species, species);
+    Appearance look = speciesBase(classBase, species);
+    CharacterAppearancePersistence::apply(*style, look, catalog);
+    return look;
+}
+
+Appearance beardlessWomen(Appearance look) {
+    if (!feminineSkin(look)) return look;
+    look.beardStyle = 0;
+    look.styles[size_t(StyleCategory::FacialHair)] = uint8_t(FacialHair::None);
+    return look;
+}
+
+Appearance meshShape(Appearance look) {
+    look.colours.fill(0);
+    for (auto& piece : look.pieceColours) piece.fill(0);
+    look.beardColour = 0;
+    return look;
+}
+
 }

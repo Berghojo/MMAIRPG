@@ -14,6 +14,9 @@
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/model_cache.hpp"
+#include "game/content/civil_defs.hpp"
+#include "game/sim/appearance_persistence.hpp"
+#include "game/ui/appearance_menu.hpp"
 #include "game/ui/controls.hpp"
 #include "game/ui/hero_menu.hpp"
 #include "tests/test.hpp"
@@ -540,4 +543,109 @@ TEST("Anlegen: Farbkanal und Farbwert werden aus dem Argument gelesen") {
     CHECK(!parseArmourChoice("0:5:4:1", choice));
     CHECK(!parseArmourChoice("0:5:1:-1", choice));
     CHECK(!parseArmourChoice("0:5:x:1", choice));
+}
+
+namespace {
+
+LookSubject subjectOf(Species species, Sex sex) {
+    LookSubject subject;
+    subject.standard = nakedAppearance(species, sex == Sex::Female);
+    subject.look = subject.standard;
+    subject.sex = sex;
+    return subject;
+}
+
+bool offers(const std::vector<LookField>& fields, LookField field) { return std::find(fields.begin(), fields.end(), field) != fields.end(); }
+
+}
+
+TEST("Aussehen-Editor: je Rasse und Geschlecht nur passende Zeilen") {
+    for (int s = 0; s < int(Species::Count); ++s)
+        for (const Sex sex : {Sex::Female, Sex::Male}) {
+            const Species species = Species(s);
+            const std::vector<LookField> fields = lookFields(species, sex);
+            const bool machine = species == Species::Automaton;
+            CHECK_EQ(offers(fields, LookField::Head), machine);
+            CHECK_EQ(offers(fields, LookField::Glow), machine);
+            CHECK_EQ(offers(fields, LookField::Face), !machine);
+            CHECK_EQ(offers(fields, LookField::Hair), !machine);
+            CHECK_EQ(offers(fields, LookField::Beard), hasHumanBody(species) && sex == Sex::Male);
+            CHECK(fields.size() <= size_t(LOOK_FIELDS));
+        }
+}
+
+TEST("Aussehen-Editor: jede Wahl wird uebernommen und wieder als gewaehlt gemeldet") {
+    const CivilCatalog& catalog = civilCatalog();
+    for (int s = 0; s < int(Species::Count); ++s)
+        for (const Sex sex : {Sex::Female, Sex::Male}) {
+            const LookSubject base = subjectOf(Species(s), sex);
+            for (const LookField field : lookFields(Species(s), sex)) {
+                if (field == LookField::Species || field == LookField::Sex || field == LookField::Headwear || field == LookField::Reset) continue;
+                const int options = lookOptionCount(field, base, catalog);
+                CHECK(options > 1);
+                for (int option = 0; option < options; ++option) {
+                    LookSubject chosen = base;
+                    chooseLook(field, option, chosen, catalog);
+                    CHECK_EQ(lookSelection(field, chosen, catalog), option);
+                    CHECK(!lookOptionName(field, option, chosen, catalog).empty());
+                    Appearance kept = chosen.look;
+                    kept.sanitize();
+                    CHECK(kept == chosen.look);
+                }
+            }
+        }
+}
+
+TEST("Aussehen-Editor: Tasten wechseln zwischen Zeilen und Werten") {
+    AppearanceMenu menu;
+    menu.open();
+    const std::vector<LookField> fields = lookFields(Species::Human, Sex::Female);
+    CHECK(!menu.press(HeroKey::Down, fields, 0, 2, 1));
+    CHECK_EQ(menu.field(), 1);
+    CHECK(!menu.press(HeroKey::Right, fields, 0, 2, 1));
+    CHECK(menu.inOptions());
+    const auto next = menu.press(HeroKey::Down, fields, 0, 2, 1);
+    CHECK(next && next->field == LookField::Sex && next->option == 1);
+    CHECK(!menu.press(HeroKey::Left, fields, 1, 2, 1));
+    CHECK(!menu.inOptions());
+    CHECK(!menu.press(HeroKey::Up, fields, 0, 2, 1));
+    CHECK(!menu.press(HeroKey::Up, fields, 0, 2, 1));
+    CHECK(menu.current(fields) == LookField::Reset);
+    const auto reset = menu.press(HeroKey::Confirm, fields, 0, 0, 1);
+    CHECK(reset && reset->field == LookField::Reset);
+}
+
+TEST("Aussehen-Editor: die Vorschau bleibt in ihren Grenzen und zoomt zum Kopf") {
+    PreviewView view;
+    view.zoomBy(5);
+    CHECK_NEAR(view.zoom, 1.0f, 1e-6f);
+    const mm::Vec3 head{0, 1.5f, 0.2f};
+    CHECK_NEAR(view.focus({0, 0, 0}, head, 1.0f).z, head.z, 1e-6f);
+    const float near = view.distance();
+    view.zoomBy(-5);
+    CHECK(view.distance() > near);
+    view.tilt(10);
+    CHECK(view.pitch < 1.0f);
+}
+
+TEST("Aussehen-Editor: andere Rasse behaelt die Kleidung, Frauen tragen keinen Bart") {
+    const Appearance classBase = armouredLook();
+    const Appearance rat = speciesBase(classBase, Species::Ratfolk);
+    CHECK(rat.species == Species::Ratfolk);
+    CHECK(rat.equipment == classBase.equipment);
+    Appearance woman = nakedAppearance(Species::Dwarf, true);
+    woman.styles[size_t(StyleCategory::FacialHair)] = uint8_t(FacialHair::BraidedBeard);
+    CHECK(beardlessWomen(woman).facialHair() == FacialHair::None);
+    CHECK(heroBase(classBase, nullptr, civilCatalog()) == classBase);
+}
+
+TEST("Ausruestung: ein neues Grundaussehen behaelt getauschte Teile") {
+    const Appearance look = armouredLook();
+    HeroLoadouts loadouts = loadoutsWith(look);
+    const int swapped = otherItem(look, EQ_SHOES);
+    CHECK(loadouts.put(TEST_LOOK, EQ_SHOES, swapped));
+    loadouts.rebase(TEST_LOOK, speciesBase(look, Species::Elf));
+    CHECK(loadouts.species(TEST_LOOK) == Species::Elf);
+    CHECK_EQ(int(loadouts.armour(TEST_LOOK)[EQ_SHOES]), swapped);
+    CHECK_EQ(int(loadouts.armour(TEST_LOOK)[EQ_TOP]), int(look.equipment[EQ_TOP]));
 }

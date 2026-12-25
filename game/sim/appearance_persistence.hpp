@@ -20,4 +20,9 @@ struct CharacterAppearancePersistence {
     static void apply(const SavedAppearance& saved, Appearance& look, const CivilCatalog& catalog);
 };
 
+Appearance speciesBase(const Appearance& classBase, Species species);
+Appearance heroBase(const Appearance& classBase, const SavedAppearance* style, const CivilCatalog& catalog);
+Appearance beardlessWomen(Appearance look);
+Appearance meshShape(Appearance look);
+
 }
