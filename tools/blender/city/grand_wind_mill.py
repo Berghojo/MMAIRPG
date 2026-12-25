@@ -8,10 +8,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from city_kit import Piece  # noqa: E402
 
 p = Piece("grand_wind_mill")
-p.cyl("ashlar_dark", (0, 0, -2.00), 7.80, 7.20, 4.40, segs=12, smooth=False)
-p.cyl("ashlar", (0, 0, 2.40), 7.15, 6.45, 5.20, segs=12, smooth=False)
+p.hollow_rotunda("ashlar", "planks_dark", "timber", (0, 0, 0.35), 7.25, 6.05, 7.20, segs=12,
+                 portal_angles=(-math.pi * 0.5,), portal_half_ang=0.28, portal_h=4.30,
+                 frame_mat="ashlar_dark", ramp_len=2.8, ramp_drop=2.2)
 p.cyl("timber", (0, 0, 7.45), 6.75, 6.75, 0.65, segs=12)
-p.portal(0.0, -7.00, 0.20, 2.40, 3.80, yaw=0.0, leaf="planks_dark", frame="ashlar_dark")
+p.cyl("timber", (0, 0, 0.35), 0.45, 0.42, 7.20, segs=10)
+p.cogwheel("brass", (0, 0, 6.20), 1.65, teeth=12, thick=0.35, axis="Z")
+p.cyl("ashlar", (0, 1.75, 0.35), 1.10, 1.10, 0.85, segs=12, smooth=False)
+p.cone("timber", (0, 1.75, 2.35), 0.78, -1.15, segs=8)
+for bx, by in ((-3.4, 1.8), (-2.5, 2.6), (3.4, 1.6)):
+    p.barrel((bx, by, 0.35), radius=0.36, height=0.92)
+for sx, sy in ((2.6, -1.8), (3.4, -1.2), (-3.2, -1.6)):
+    p.cyl("fabric_cream", (sx, sy, 0.35), 0.34, 0.24, 0.82, segs=8)
+p.hanging_lantern((0.0, -2.2, 5.4), scale=0.95)
+p.hanging_lantern((-2.4, 0.6, 5.4), scale=0.85)
+p.hanging_lantern((2.4, 0.6, 5.4), scale=0.85)
 
 p.cyl("plaster_cream", (0, 0, 8.00), 6.20, 4.15, 20.20, segs=12, smooth=False)
 for k in range(8):
@@ -68,4 +79,4 @@ for k in range(4):
         w = 2.15 + 0.60 * ((j - 3) / 13.0)
         p.beam("timber", (dx * j, HY, HZ + dz * j), (dx * j + sx * w, HY, HZ + dz * j + sz * w), 0.13, 0.13)
 
-p.finish(4400)
+p.finish(6800)

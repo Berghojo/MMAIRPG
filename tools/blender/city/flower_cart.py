@@ -16,7 +16,7 @@ for sy in (-1, 1):
 p.beam("iron", (-0.46, -0.74, 0.46), (-0.46, 0.74, 0.46), 0.065, 0.065)
 p.beam("timber", (0.76, -0.46, 0.30), (0.76, 0.46, 0.30), 0.06, 0.06)
 
-p.box("planks_dark", (0.0, 0.0, 0.62), (2.10, 1.18, 0.10))
+p.box("timber", (0.0, 0.0, 0.62), (2.10, 1.18, 0.10))
 for sy in (-1, 1):
     p.box("timber", (0.0, sy * 0.56, 0.88), (2.06, 0.08, 0.42))
     p.box("brass", (0.0, sy * 0.61, 1.07), (2.04, 0.04, 0.05))
@@ -42,25 +42,24 @@ for sy in (-1, 1):
         p.quad_sheet(mat, (x0, sy * 0.79, 2.28), (x1, sy * 0.79, 2.28),
                      (x1 - 0.03, sy * 0.80, 2.04), (x0 + 0.03, sy * 0.80, 2.04))
 
-p.box("planks", (0.0, 0.0, 1.06), (1.92, 1.02, 0.06))
-p.box("planks", (0.0, 0.16, 1.20), (1.84, 0.44, 0.14))
+p.box("timber", (0.0, 0.0, 1.06), (1.92, 1.02, 0.06))
+p.box("timber", (0.0, 0.16, 1.20), (1.84, 0.44, 0.14))
 
 blooms = (
     (-0.72, -0.22, 1.12, "fabric_red"),
     (-0.24, -0.22, 1.12, "foliage_blossom"),
-    (0.24, -0.22, 1.12, "fabric_blue"),
-    (0.72, -0.22, 1.12, "amber_window"),
+    (0.24, -0.22, 1.12, "fabric_cream"),
+    (0.72, -0.22, 1.12, "lamp_glow"),
     (-0.68, 0.18, 1.28, "foliage_blossom"),
     (-0.20, 0.18, 1.28, "fabric_red"),
-    (0.28, 0.18, 1.28, "amber_window"),
-    (0.72, 0.18, 1.28, "fabric_blue"),
+    (0.28, 0.18, 1.28, "lamp_glow"),
+    (0.72, 0.18, 1.28, "fabric_cream"),
 )
 for bx, by, bz, mat in blooms:
     p.box("timber", (bx, by, bz + 0.05), (0.42, 0.36, 0.12))
-    p.box("dirt", (bx, by, bz + 0.10), (0.36, 0.30, 0.04))
     p.foliage_tuft((bx, by, bz + 0.12), 0.19, 0.18, mat="foliage", segs=6)
     for dx, dy, dz in ((-0.07, -0.04, 0.25), (0.07, 0.05, 0.27)):
         p.dome(mat, (bx + dx, by + dy, bz + dz), 0.095, 0.085, segs=5, rings=2)
 
-p.hanging_lantern((-0.90, -0.62, 2.02), scale=0.45)
+p.hanging_lantern((-0.90, -0.62, 2.02), scale=0.45, cap="brass")
 p.finish(2500)

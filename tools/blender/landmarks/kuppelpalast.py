@@ -40,7 +40,14 @@ def sides_and_rear(m):
 
 def portico(m):
     y, half = PORTICO_FRONT, PORTICO_HALF
-    m.facade((-half, y + 2.6), (half, y + 2.6), 3, FLOOR, NOBILE - 0.8, 4.2, FLOOR, 4.6, wall="ashlar", pointed=False, depth=1.8, lights=2)
+    pw = 3.2
+    ph = 5.0
+    m.facade((-half, y + 2.6), (-pw, y + 2.6), 1, FLOOR, NOBILE - 0.8, 3.6, FLOOR, 4.6, wall="ashlar", pointed=False, depth=1.8, lights=2)
+    m.facade((pw, y + 2.6), (half, y + 2.6), 1, FLOOR, NOBILE - 0.8, 3.6, FLOOR, 4.6, wall="ashlar", pointed=False, depth=1.8, lights=2)
+    m.box("ashlar", (0.0, y + 2.6, FLOOR + ph + (NOBILE - 0.8 - FLOOR - ph) * 0.5), (pw * 2.0 + 0.2, 1.4, max(0.4, NOBILE - 0.8 - FLOOR - ph)))
+    for s in (-1, 1):
+        m.box("brass", (s * (pw + 0.16), y + 2.6, FLOOR + ph * 0.5), (0.34, 1.65, ph))
+    m.box("brass", (0.0, y + 2.6, FLOOR + ph + 0.2), (pw * 2.0 + 0.7, 1.75, 0.4))
     m.facade((-half, y + 2.6), (half, y + 2.6), 3, NOBILE, ATTIC, 3.8, NOBILE + 0.8, NOBILE + 7.4, wall="plaster_cream", pointed=False, lights=3)
     for x in (-half, half):
         inner = (x, y + 2.6)
@@ -114,6 +121,45 @@ def corner_pavilion(m, x):
             m.pinnacle(x + sx * 4.3, y + sy * 4.3, ROOF + 8.4, 0.7, 3.4)
 
 
+def palace_interior(m):
+    z0 = FLOOR
+    h_hall = 17.5
+    iw, id_ = HALF_WIDTH - 1.2, HALF_DEPTH - 1.0
+    m.face("plaster_cream", ((-iw, id_, z0), (iw, id_, z0), (iw, id_, z0 + h_hall), (-iw, id_, z0 + h_hall)), (0, -1, 0))
+    for s in (-1, 1):
+        m.face("plaster_cream", ((s * iw, -id_, z0), (s * iw, id_, z0), (s * iw, id_, z0 + h_hall), (s * iw, -id_, z0 + h_hall)), (-s, 0, 0))
+        m.face("plaster_cream", ((s * 3.2, -id_, z0), (s * iw, -id_, z0), (s * iw, -id_, z0 + h_hall), (s * 3.2, -id_, z0 + h_hall)), (0, 1, 0))
+    m.face("plaster_cream", ((-3.2, -id_, z0 + 5.0), (3.2, -id_, z0 + 5.0), (3.2, -id_, z0 + h_hall), (-3.2, -id_, z0 + h_hall)), (0, 1, 0))
+    m.face("ashlar", ((-iw, -id_, z0 + h_hall), (iw, -id_, z0 + h_hall), (iw, id_, z0 + h_hall), (-iw, id_, z0 + h_hall)), (0, 0, -1))
+    m.box("lamp_glow", (0.0, -1.0, z0 + h_hall - 0.25), (10.5, 10.5, 0.35))
+    m.box("brass", (0.0, -1.0, z0 + h_hall - 0.5), (11.6, 11.6, 0.45))
+
+    m.box("fabric_red", (0.0, -2.5, z0 + 0.03), (5.0, 24.0, 0.06))
+    for sx in (-2.6, 2.6):
+        m.box("brass", (sx, -2.5, z0 + 0.035), (0.16, 24.0, 0.06))
+    for sx in (-12.0, -6.0, 6.0, 12.0):
+        for sy in (-7.5, 0.0, 7.5):
+            m.column(sx, sy, z0, z0 + h_hall, 0.72, sides=12)
+            m.box("brass", (sx, sy, z0 + h_hall - 0.4), (1.7, 1.7, 0.45))
+    for cx in (-16.0, 0.0, 16.0):
+        m.column(cx, -1.0, z0 + 11.2, z0 + h_hall, 0.08, sides=6)
+        for j in range(8):
+            a = 2 * math.pi * j / 8
+            m.box("brass", (cx + math.cos(a) * 2.2, -1.0 + math.sin(a) * 2.2, z0 + 11.1), (0.7, 0.16, 0.22))
+            m.box("lamp_glow", (cx + math.cos(a) * 2.2, -1.0 + math.sin(a) * 2.2, z0 + 11.5), (0.26, 0.26, 0.48))
+
+    for step_i in range(3):
+        m.box("ashlar", (0.0, 9.2 + step_i * 0.45, z0 + 0.16 + step_i * 0.20), (10.0 - step_i * 1.0, 5.4 - step_i * 0.9, 0.32))
+    m.box("brass", (0.0, 10.4, z0 + 1.85), (2.2, 1.5, 2.4))
+    m.box("fabric_red", (0.0, 10.2, z0 + 1.95), (1.6, 1.2, 2.1))
+    for sx in (-3.6, 3.6):
+        m.column(sx, 9.8, z0 + 0.6, z0 + 4.4, 0.22, sides=8)
+        m.box("lamp_glow", (sx, 9.8, z0 + 4.75), (0.50, 0.50, 0.75))
+    for sx in (-20.0, 20.0):
+        m.box("planks_dark", (sx, 0.0, z0 + 0.55), (5.5, 2.2, 1.1))
+        m.box("fabric_red", (sx, 0.0, z0 + 1.12), (4.8, 1.6, 0.08))
+
+
 def build():
     m = Landmark("kuppelpalast")
     m.rect_loft("ashlar_dark", (0, 0), [(HALF_WIDTH + 1.2, HALF_DEPTH + 1.2, -7.0), (HALF_WIDTH + 1.2, HALF_DEPTH + 1.2, FLOOR - 0.3),
@@ -124,6 +170,7 @@ def build():
         wing(m, side)
     sides_and_rear(m)
     portico(m)
+    palace_interior(m)
     m.cornice((0, 0), HALF_WIDTH, HALF_DEPTH, NOBILE - 0.8, 0.5, 0.8)
     m.cornice((0, 0), HALF_WIDTH, HALF_DEPTH, ATTIC, 0.8, 1.0, band="brass")
     m.cornice((0, 0), HALF_WIDTH, HALF_DEPTH, ROOF - 0.9, 0.8, 0.9)

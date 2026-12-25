@@ -84,8 +84,7 @@ def nave(m):
     m.facade((NAVE_HALF, NAVE_BACK), (-NAVE_HALF, NAVE_BACK), 3, AISLE_TOP + 0.4, NAVE_EAVE, 3.6, AISLE_TOP + 4.0, NAVE_EAVE - 6.0, lights=3)
 
 
-def portal(m, x, width, spring):
-    """Recessed portal: five nested pointed orders around a closed bronze door."""
+def portal(m, x, width, spring, open_door=False):
     for k in range(5):
         w = width - k * 0.75
         y = -1.6 + k * 0.55
@@ -97,11 +96,16 @@ def portal(m, x, width, spring):
     inner = m.arch_curve(width - 3.4, FLOOR + spring, True, 10)
     half = width * 0.5 - 1.7
     m.face("amber_window", [(x + px, 0.86, pz) for px, pz in inner], (0, -1, 0))
-    m.box("timber", (x, 0.8, FLOOR + spring * 0.5), (half * 2, 0.3, spring))
-    for s in (-1, 1):
-        for z in (0.2, 0.5, 0.8):
-            m.box("brass", (x + s * half * 0.5, 0.6, FLOOR + spring * z), (half * 0.85, 0.14, 0.22))
-    m.box("brass", (x, 0.58, FLOOR + spring * 0.5), (0.18, 0.18, spring))
+    if not open_door:
+        m.box("timber", (x, 0.8, FLOOR + spring * 0.5), (half * 2, 0.3, spring))
+        for s in (-1, 1):
+            for z in (0.2, 0.5, 0.8):
+                m.box("brass", (x + s * half * 0.5, 0.6, FLOOR + spring * z), (half * 0.85, 0.14, 0.22))
+        m.box("brass", (x, 0.58, FLOOR + spring * 0.5), (0.18, 0.18, spring))
+    else:
+        for s in (-1, 1):
+            m.box("timber", (x + s * (half + 0.2), 1.4, FLOOR + spring * 0.5), (0.28, 1.8, spring))
+            m.box("brass", (x + s * (half + 0.04), 1.4, FLOOR + spring * 0.5), (0.08, 1.5, 0.24))
     apex = FLOOR + spring + width * 0.87
     for s in (-1, 1):
         m.beam("ashlar", (x + s * width * 0.62, -1.7, FLOOR + spring), (x, -1.7, apex + 2.4), 0.8, 0.6)
@@ -112,10 +116,14 @@ def portal(m, x, width, spring):
 def west_front(m):
     y = NAVE_FRONT
     with m.push(0.0, y, 0.0):
-        m.face("ashlar", ((-NAVE_HALF, 1.0, FLOOR), (NAVE_HALF, 1.0, FLOOR), (NAVE_HALF, 1.0, 20.0), (-NAVE_HALF, 1.0, 20.0)), (0, -1, 0))
+        ph = 7.2
+        pw = 2.4
+        m.face("ashlar", ((-NAVE_HALF, 1.0, FLOOR), (-pw, 1.0, FLOOR), (-pw, 1.0, FLOOR + ph), (-NAVE_HALF, 1.0, FLOOR + ph)), (0, -1, 0))
+        m.face("ashlar", ((pw, 1.0, FLOOR), (NAVE_HALF, 1.0, FLOOR), (NAVE_HALF, 1.0, FLOOR + ph), (pw, 1.0, FLOOR + ph)), (0, -1, 0))
+        m.face("ashlar", ((-NAVE_HALF, 1.0, FLOOR + ph), (NAVE_HALF, 1.0, FLOOR + ph), (NAVE_HALF, 1.0, 20.0), (-NAVE_HALF, 1.0, 20.0)), (0, -1, 0))
         m.face("ashlar", ((-NAVE_HALF, 0.0, 20.0), (NAVE_HALF, 0.0, 20.0), (NAVE_HALF, 0.0, NAVE_EAVE), (-NAVE_HALF, 0.0, NAVE_EAVE)), (0, -1, 0))
         m.box("ashlar", (0, 0.2, 19.6), (NAVE_HALF * 2, 1.8, 1.2))
-        portal(m, 0.0, 8.0, 7.2)
+        portal(m, 0.0, 8.0, 7.2, open_door=True)
         m.rose_window(6.2, 30.5)
         for k in range(9):
             x = -8.0 + 2.0 * k
@@ -210,6 +218,52 @@ def crossing_tower(m):
     m.spire(0, y, lantern + 15.0, radius * 0.95, 188.0 - lantern - 15.0 - 7.0, crockets=11)
 
 
+def cathedral_interior(m):
+    z0 = FLOOR
+    h_aisle = AISLE_TOP - 1.0
+    h_nave = NAVE_EAVE - 2.0
+    for s in (-1, 1):
+        ix = s * (AISLE_HALF - 0.6)
+        m.face("ashlar", ((ix, NAVE_FRONT + 2.0, z0), (ix, NAVE_BACK - 0.6, z0), (ix, NAVE_BACK - 0.6, h_aisle), (ix, NAVE_FRONT + 2.0, h_aisle)), (-s, 0, 0))
+        m.face("ashlar_dark", ((ix, NAVE_FRONT + 2.0, h_aisle), (ix, NAVE_BACK - 0.6, h_aisle), (s * NAVE_HALF, NAVE_BACK - 0.6, h_aisle), (s * NAVE_HALF, NAVE_FRONT + 2.0, h_aisle)), (0, 0, -1))
+    m.face("ashlar", ((-AISLE_HALF + 0.6, NAVE_BACK - 0.6, z0), (AISLE_HALF - 0.6, NAVE_BACK - 0.6, z0), (AISLE_HALF - 0.6, NAVE_BACK - 0.6, h_nave), (-AISLE_HALF + 0.6, NAVE_BACK - 0.6, h_nave)), (0, -1, 0))
+    m.face("ashlar_dark", ((-NAVE_HALF, NAVE_FRONT + 1.4, h_nave), (NAVE_HALF, NAVE_FRONT + 1.4, h_nave), (NAVE_HALF, NAVE_BACK - 0.6, h_nave), (-NAVE_HALF, NAVE_BACK - 0.6, h_nave)), (0, 0, -1))
+    for s in (-1, 1):
+        m.face("ashlar", ((s * 2.4, NAVE_FRONT + 1.5, z0), (s * AISLE_HALF, NAVE_FRONT + 1.5, z0), (s * AISLE_HALF, NAVE_FRONT + 1.5, h_aisle), (s * 2.4, NAVE_FRONT + 1.5, h_aisle)), (0, 1, 0))
+    m.face("ashlar", ((-2.4, NAVE_FRONT + 1.5, z0 + 7.2), (2.4, NAVE_FRONT + 1.5, z0 + 7.2), (2.4, NAVE_FRONT + 1.5, h_nave), (-2.4, NAVE_FRONT + 1.5, h_nave)), (0, 1, 0))
+
+    m.box("fabric_red", (0.0, 0.5, z0 + 0.03), (4.2, 34.0, 0.06))
+    for sx in (-2.2, 2.2):
+        m.box("brass", (sx, 0.5, z0 + 0.035), (0.14, 34.0, 0.06))
+    for k in range(6):
+        py = -13.0 + k * 6.0
+        for s in (-1, 1):
+            m.column(s * 9.2, py, z0, h_aisle, 0.85, sides=10)
+            m.box("brass", (s * 9.2, py, h_aisle - 0.3), (2.0, 2.0, 0.45))
+            if k < 5:
+                m.beam("ashlar", (s * 9.2, py, h_aisle), (s * 9.2, py + 6.0, h_aisle), 1.0, 1.2)
+            m.box("planks_dark", (s * 5.2, py, z0 + 0.48), (4.6, 0.65, 0.96))
+            m.box("timber", (s * 5.2, py + 0.28, z0 + 0.92), (4.6, 0.14, 0.65))
+        if k in (1, 3, 5):
+            m.beam("ashlar", (-9.2, py, h_nave - 1.0), (9.2, py, h_nave - 1.0), 1.1, 1.4)
+            m.column(0.0, py, z0 + 13.5, h_nave - 1.0, 0.08, sides=6)
+            for j in range(8):
+                a = 2 * math.pi * j / 8
+                m.box("brass", (math.cos(a) * 2.6, py + math.sin(a) * 2.6, z0 + 13.4), (0.8, 0.18, 0.25))
+                m.box("lamp_glow", (math.cos(a) * 2.6, py + math.sin(a) * 2.6, z0 + 13.85), (0.28, 0.28, 0.55))
+
+    for step_i in range(3):
+        m.box("ashlar", (0.0, 20.5 + step_i * 0.6, z0 + 0.18 + step_i * 0.22), (14.0 - step_i * 0.8, 7.2 - step_i * 1.2, 0.36))
+    m.box("ashlar", (0.0, 21.8, z0 + 1.45), (5.2, 2.0, 1.4))
+    m.box("fabric_red", (0.0, 21.8, z0 + 2.18), (5.3, 2.08, 0.12))
+    m.box("brass", (0.0, 22.4, z0 + 4.4), (3.8, 0.45, 4.4))
+    for sx in (-4.2, 4.2):
+        m.column(sx, 21.8, z0 + 0.8, z0 + 4.6, 0.24, sides=8)
+        m.box("lamp_glow", (sx, 21.8, z0 + 5.0), (0.55, 0.55, 0.85))
+    for lx in (-4.4, 0.0, 4.4):
+        m.face("amber_window", ((lx - 1.3, NAVE_BACK - 0.8, z0 + 4.5), (lx + 1.3, NAVE_BACK - 0.8, z0 + 4.5), (lx + 1.3, NAVE_BACK - 0.8, z0 + 16.5), (lx - 1.3, NAVE_BACK - 0.8, z0 + 16.5)), (0, -1, 0))
+
+
 def build():
     m = Landmark("koenigsdom")
     terrace(m)
@@ -218,6 +272,7 @@ def build():
     wings(m)
     chapels(m)
     crossing_tower(m)
+    cathedral_interior(m)
     m.export()
 
 

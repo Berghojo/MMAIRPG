@@ -291,6 +291,110 @@ class Builder:
         vs = [bm.verts.new(p) for p in (p0, p1, p2, p3)]
         bm.faces.new(vs)
 
+    def entry_ramp(self, mat, pos, yaw, width, length, z_top, drop=1.4, curb_mat="ashlar_dark"):
+        cx, cy = pos
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        fx, fy = math.sin(yaw), -math.cos(yaw)
+        rx, ry = ca, sa
+        steps = max(4, int(math.ceil(drop / 0.20)))
+        step_d = length / steps
+        step_h = drop / steps
+        for k in range(steps):
+            dist = (k + 0.5) * step_d
+            zt = z_top - k * step_h
+            h = (drop - k * step_h) + 0.6
+            self.box(mat, (cx + fx * dist, cy + fy * dist, zt - h * 0.5), (width, step_d + 0.04, h), rot=(0.0, 0.0, yaw))
+        for sgn in (-1.0, 1.0):
+            ox = cx + rx * sgn * (width * 0.5 + 0.16) + fx * (length * 0.5)
+            oy = cy + ry * sgn * (width * 0.5 + 0.16) + fy * (length * 0.5)
+            self.box(curb_mat, (ox, oy, z_top - drop * 0.5 + 0.18), (0.32, length, drop + 0.55), rot=(0.0, 0.0, yaw))
+
+    def chandelier(self, center, radius=1.4, drop=2.2, arms=6, glow="lamp_glow", metal="brass"):
+        cx, cy, cz = center
+        self.cyl(metal, (cx, cy, cz), 0.06, 0.06, drop, segs=6)
+        self.torus_ring(metal, (cx, cy, cz), radius, 0.08, segs=max(12, arms * 2), tube_segs=5)
+        for k in range(arms):
+            a = 2.0 * math.pi * k / arms
+            ca, sa = math.cos(a), math.sin(a)
+            self.beam(metal, (cx, cy, cz + drop * 0.45), (cx + ca * radius, cy + sa * radius, cz), 0.05, 0.05)
+            self.cyl(glow, (cx + ca * radius, cy + sa * radius, cz + 0.06), 0.14, 0.12, 0.32, segs=6)
+
+    def hollow_room(self, wall_mat, floor_mat, ceil_mat, center, size, wall_t=0.65, portals=("S",),
+                    portal_w=3.8, portal_h=4.6, frame_mat="ashlar_dark", ramp_len=2.4, ramp_drop=1.4, floor_depth=1.8):
+        cx, cy, cz = center
+        w, d, h = size
+        hw, hd = w * 0.5, d * 0.5
+        self.box(floor_mat, (cx, cy, cz - floor_depth * 0.5), (w, d, floor_depth))
+        if ceil_mat is not None:
+            self.box(ceil_mat, (cx, cy, cz + h + wall_t * 0.5), (w, d, wall_t))
+        pw = min(portal_w, min(w, d) - wall_t * 2.4)
+        ph = min(portal_h, h - 0.5)
+        for side in ("S", "N", "W", "E"):
+            if side in ("S", "N"):
+                sgn = -1.0 if side == "S" else 1.0
+                wy = cy + sgn * (hd - wall_t * 0.5)
+                span = w - wall_t * 2.0
+                if side not in portals:
+                    self.box(wall_mat, (cx, wy, cz + h * 0.5), (w, wall_t, h))
+                else:
+                    pier_w = max(0.3, (w - pw) * 0.5)
+                    for sx in (-1.0, 1.0):
+                        self.box(wall_mat, (cx + sx * (pw * 0.5 + pier_w * 0.5), wy, cz + h * 0.5), (pier_w, wall_t, h))
+                        self.box(frame_mat, (cx + sx * (pw * 0.5 + 0.16), wy, cz + ph * 0.5), (0.34, wall_t + 0.24, ph))
+                    lintel_h = max(0.3, h - ph)
+                    self.box(wall_mat, (cx, wy, cz + ph + lintel_h * 0.5), (pw + 0.1, wall_t, lintel_h))
+                    self.box(frame_mat, (cx, wy, cz + ph + 0.22), (pw + 0.8, wall_t + 0.30, 0.44))
+                    yaw = 0.0 if side == "S" else math.pi
+                    self.entry_ramp(floor_mat, (cx, cy + sgn * hd), yaw, pw + 0.4, ramp_len, cz, ramp_drop, frame_mat)
+            else:
+                sgn = -1.0 if side == "W" else 1.0
+                wx = cx + sgn * (hw - wall_t * 0.5)
+                span = d - wall_t * 2.0
+                if side not in portals:
+                    self.box(wall_mat, (wx, cy, cz + h * 0.5), (wall_t, span, h))
+                else:
+                    pier_d = max(0.3, (span - pw) * 0.5)
+                    for sy in (-1.0, 1.0):
+                        self.box(wall_mat, (wx, cy + sy * (pw * 0.5 + pier_d * 0.5), cz + h * 0.5), (wall_t, pier_d, h))
+                        self.box(frame_mat, (wx, cy + sy * (pw * 0.5 + 0.16), cz + ph * 0.5), (wall_t + 0.24, 0.34, ph))
+                    lintel_h = max(0.3, h - ph)
+                    self.box(wall_mat, (wx, cy, cz + ph + lintel_h * 0.5), (wall_t, pw + 0.1, lintel_h))
+                    self.box(frame_mat, (wx, cy, cz + ph + 0.22), (wall_t + 0.30, pw + 0.8, 0.44))
+                    yaw = -math.pi * 0.5 if side == "W" else math.pi * 0.5
+                    self.entry_ramp(floor_mat, (cx + sgn * hw, cy), yaw, pw + 0.4, ramp_len, cz, ramp_drop, frame_mat)
+
+    def hollow_rotunda(self, wall_mat, floor_mat, ceil_mat, center, r_out, r_in, height, segs=12,
+                       portal_angles=(-math.pi * 0.5,), portal_half_ang=0.28, portal_h=4.6,
+                       frame_mat="ashlar_dark", ramp_len=2.6, ramp_drop=1.8, floor_depth=2.4):
+        cx, cy, cz = center
+        self.cyl(floor_mat, (cx, cy, cz - floor_depth), r_out, r_out, floor_depth, segs=segs, smooth=False)
+        if ceil_mat is not None:
+            self.cyl(ceil_mat, (cx, cy, cz + height), r_out, r_out, 0.65, segs=segs, smooth=False)
+        r_mid = 0.5 * (r_out + r_in)
+        wall_t = max(0.35, r_out - r_in)
+        chord = 2.0 * r_out * math.sin(math.pi / segs) + 0.18
+        ph = min(portal_h, height - 0.5)
+        for k in range(segs):
+            a = 2.0 * math.pi * (k + 0.5) / segs - math.pi
+            is_open = any(abs(math.atan2(math.sin(a - pa), math.cos(a - pa))) < portal_half_ang for pa in portal_angles)
+            wx, wy = cx + math.cos(a) * r_mid, cy + math.sin(a) * r_mid
+            rot_z = a + math.pi * 0.5
+            if not is_open:
+                self.box(wall_mat, (wx, wy, cz + height * 0.5), (chord, wall_t, height), rot=(0.0, 0.0, rot_z))
+            else:
+                lintel_h = max(0.3, height - ph)
+                self.box(wall_mat, (wx, wy, cz + ph + lintel_h * 0.5), (chord, wall_t, lintel_h), rot=(0.0, 0.0, rot_z))
+                self.box(frame_mat, (wx, wy, cz + ph + 0.22), (chord + 0.35, wall_t + 0.32, 0.44), rot=(0.0, 0.0, rot_z))
+        for pa in portal_angles:
+            ca, sa = math.cos(pa), math.sin(pa)
+            pw = max(3.2, 2.0 * r_in * math.sin(portal_half_ang))
+            yaw = pa + math.pi * 0.5
+            for sgn in (-1.0, 1.0):
+                ja = pa + sgn * portal_half_ang
+                self.box(frame_mat, (cx + math.cos(ja) * r_mid, cy + math.sin(ja) * r_mid, cz + ph * 0.5),
+                         (0.55, wall_t + 0.36, ph), rot=(0.0, 0.0, ja + math.pi * 0.5))
+            self.entry_ramp(floor_mat, (cx + ca * (r_out - 0.1), cy + sa * (r_out - 0.1)), yaw, pw, ramp_len, cz, ramp_drop, frame_mat)
+
     def _assign_cubic_uvs(self, bm, scale=0.25):
         uv_layer = bm.loops.layers.uv.verify()
         for f in bm.faces:
@@ -336,7 +440,7 @@ class Builder:
             export_apply=True,
             export_texcoords=True,
             export_normals=True,
-            export_tangents=True,
+            export_tangents=False,
             export_materials="EXPORT",
             export_image_format="AUTO",
         )
@@ -416,17 +520,29 @@ def _link_external_textures(glb_path):
 # ==============================================================================
 def build_clocktower_imperial():
     b = Builder("clocktower_imperial")
-    # Stepped grand limestone cathedral plinth
-    b.box("ashlar_dark", (0, 0, 1.5), (26.0, 22.0, 5.0), bevel=0.35)
-    b.box("ashlar", (0, 0, 10.0), (22.0, 18.0, 14.0), bevel=0.25)
+    b.hollow_room("ashlar", "ashlar_dark", "ashlar", (0, 0, 0.4), (21.6, 17.6, 16.4), wall_t=1.4,
+                  portals=("S", "N"), portal_w=4.8, portal_h=6.4, frame_mat="brass", ramp_len=3.6, ramp_drop=1.6)
     b.box("brass", (0, 0, 17.2), (22.8, 18.8, 0.8), bevel=0.12)
+    b.box("fabric_red", (0, 0, 0.43), (3.8, 15.6, 0.05))
+    b.torus_ring("brass", (0, 0, 0.46), 3.6, 0.14, segs=24, tube_segs=6)
+    for sx in (-5.6, 5.6):
+        for sy in (-4.4, 4.4):
+            b.cyl("ashlar_dark", (sx, sy, 0.4), 0.72, 0.65, 16.2, segs=10)
+            b.cyl("brass", (sx, sy, 15.8), 0.88, 0.92, 0.55, segs=10)
+    b.cogwheel("brass", (0, 0, 11.8), 3.2, teeth=14, thick=0.45, axis="Y")
+    b.cogwheel("iron", (3.6, 0, 13.4), 2.0, teeth=10, thick=0.40, axis="Y")
+    b.cyl("brass", (0, 0, 4.2), 0.16, 0.16, 7.6, segs=8)
+    b.cyl("brass", (0, 0, 3.6), 0.85, 0.85, 0.35, segs=14, rot=(math.pi * 0.5, 0, 0))
+    b.chandelier((-4.8, 0.0, 9.6), radius=1.35, drop=6.8, arms=6)
+    b.chandelier((4.8, 0.0, 9.6), radius=1.35, drop=6.8, arms=6)
 
-    # Grand Gothic arched facade openings & warm glowing stained glass on all 4 sides
-    for sx in (-6.0, 0.0, 6.0):
-        for sy in (-9.05, 9.05):
+    for sx in (-6.0, 6.0):
+        for sy in (-8.85, 8.85):
             b.box("amber_window", (sx, sy, 9.8), (2.6, 0.3, 9.5))
             b.arch("brass", (sx, sy, 14.4), 3.1, 2.2, 0.55, 0.42, pointed=True)
-    # Crimson imperial banners framing the cathedral front
+    for sy in (-8.85, 8.85):
+        b.arch("brass", (0.0, sy, 6.8), 5.2, 2.4, 0.65, 0.50, pointed=True)
+        b.box("amber_window", (0.0, sy, 12.2), (3.0, 0.3, 4.8))
     for sx in (-8.2, -3.2, 3.2, 8.2):
         b.banner((sx, 9.45, 16.4), 1.9, 8.5, rot_z=0.0)
         b.banner((sx, -9.45, 16.4), 1.9, 8.5, rot_z=math.pi)
@@ -487,16 +603,32 @@ def build_clocktower_imperial():
 # ==============================================================================
 def build_reactor_cathedral():
     b = Builder("reactor_cathedral")
-    # Broad stepped dark iron & stone basilica platform
-    b.cyl("ashlar_dark", (0, 0, -2.0), 16.5, 15.2, 5.5, segs=16)
-    b.cyl("iron", (0, 0, 3.5), 14.0, 12.8, 7.0, segs=16)
+    b.hollow_rotunda("ashlar_dark", "iron", "iron", (0, 0, 0.4), 14.4, 12.2, 10.1, segs=16,
+                     portal_angles=(-math.pi * 0.5, math.pi * 0.5), portal_half_ang=0.22, portal_h=5.8,
+                     frame_mat="brass", ramp_len=3.6, ramp_drop=2.4)
     b.cyl("brass", (0, 0, 10.5), 14.4, 14.4, 0.8, segs=16)
+    b.cyl("reactor", (0, 0, 0.4), 3.1, 3.1, 10.2, segs=18)
+    b.torus_ring("brass", (0, 0, 0.6), 4.0, 0.22, segs=24, tube_segs=6)
+    b.torus_ring("brass", (0, 0, 4.8), 3.6, 0.24, segs=24, tube_segs=6)
+    b.torus_ring("brass", (0, 0, 8.8), 3.6, 0.24, segs=24, tube_segs=6)
+    for k in range(6):
+        a = k * math.pi / 3.0 + math.pi / 6.0
+        ca, sa = math.cos(a), math.sin(a)
+        b.cyl("iron", (ca * 3.7, sa * 3.7, 0.4), 0.30, 0.26, 10.0, segs=8)
+        b.beam("brass", (ca * 4.0, sa * 4.0, 0.46), (ca * 11.4, sa * 11.4, 0.46), 0.34, 0.08)
+    for ang in (0.0, math.pi, math.pi * 0.25, math.pi * 0.75, -math.pi * 0.25, -math.pi * 0.75):
+        ca, sa = math.cos(ang), math.sin(ang)
+        b.box("iron", (ca * 9.6, sa * 9.6, 1.0), (1.8, 0.85, 1.2), rot=(0, 0, ang + math.pi * 0.5))
+        b.box("reactor", (ca * 9.3, sa * 9.3, 1.65), (1.2, 0.35, 0.22), rot=(0, 0, ang + math.pi * 0.5))
+        b.cyl("reactor", (ca * 11.6, sa * 11.6, 5.2), 0.25, 0.25, 2.2, segs=8)
 
-    # Eight towering iron-and-stone gothic buttress piers + crimson banners
     for k in range(8):
         a = k * math.pi * 0.25
         ca, sa = math.cos(a), math.sin(a)
-        b.box("ashlar_dark", (ca * 12.6, sa * 12.6, 20.0), (3.4, 3.4, 34.0), rot=(0, 0, a), bevel=0.22)
+        if abs(math.sin(a)) > 0.95:
+            b.box("ashlar_dark", (ca * 12.6, sa * 12.6, 23.5), (3.4, 3.4, 27.0), rot=(0, 0, a), bevel=0.22)
+        else:
+            b.box("ashlar_dark", (ca * 12.6, sa * 12.6, 20.0), (3.4, 3.4, 34.0), rot=(0, 0, a), bevel=0.22)
         b.cyl("iron", (ca * 11.4, sa * 11.4, 37.0), 1.5, 1.2, 8.0, segs=8)
         b.dome("copper", (ca * 11.4, sa * 11.4, 45.0), 1.65, 3.2, segs=12, rings=5, ribs=6, rib_mat="brass")
         b.beam("iron", (ca * 12.0, sa * 12.0, 34.0), (ca * 6.8, sa * 6.8, 48.0), 1.1, 1.4)
@@ -528,16 +660,33 @@ def build_reactor_cathedral():
 # ==============================================================================
 def build_aether_observatory():
     b = Builder("aether_observatory")
-    # Pale limestone stepped rotunda with fluted colonnade
-    b.cyl("ashlar", (0, 0, -2.0), 15.0, 14.2, 5.0, segs=24)
-    b.cyl("plaster_cream", (0, 0, 3.0), 13.0, 12.6, 14.0, segs=24)
+    b.hollow_rotunda("plaster_cream", "ashlar", "ashlar", (0, 0, 0.4), 13.0, 11.4, 16.6, segs=16,
+                     portal_angles=(-math.pi * 0.5,), portal_half_ang=0.22, portal_h=5.8,
+                     frame_mat="brass", ramp_len=3.6, ramp_drop=2.4)
     b.cyl("brass", (0, 0, 17.0), 13.8, 13.8, 0.9, segs=24)
     for k in range(16):
         a = 2.0 * math.pi * k / 16
         ca, sa = math.cos(a), math.sin(a)
-        b.cyl("ashlar", (ca * 13.4, sa * 13.4, 3.0), 0.65, 0.55, 14.0, segs=10)
+        if abs(math.atan2(math.sin(a + math.pi * 0.5), math.cos(a + math.pi * 0.5))) < 0.24:
+            continue
+        b.cyl("ashlar", (ca * 13.6, sa * 13.6, 0.4), 0.65, 0.55, 16.6, segs=10)
         if k % 2 == 0:
-            b.box("sapphire_glow", (ca * 12.85, sa * 12.85, 10.0), (2.0, 0.35, 7.2), rot=(0, 0, a + math.pi * 0.5))
+            b.box("sapphire_glow", (ca * 13.05, sa * 13.05, 10.0), (2.0, 0.35, 7.2), rot=(0, 0, a + math.pi * 0.5))
+    b.torus_ring("brass", (0, 0, 0.46), 7.8, 0.16, segs=28, tube_segs=6)
+    b.cyl("ashlar_dark", (0, 0, 0.4), 2.6, 2.2, 1.2, segs=14)
+    b.cyl("brass", (0, 0, 1.6), 1.5, 1.2, 0.6, segs=14)
+    b.dome("sapphire_glow", (0, 0, 3.6), 1.35, 1.35, segs=14, rings=5)
+    b.dome("sapphire_glow", (0, 0, 3.6), 1.35, -1.35, segs=14, rings=5)
+    b.torus_ring("brass", (0, 0, 3.6), 2.4, 0.14, segs=24, tube_segs=6, rot=(0.45, 0.25, 0.0))
+    b.torus_ring("brass", (0, 0, 3.6), 2.0, 0.12, segs=24, tube_segs=6, rot=(-0.55, 0.35, 0.6))
+    for k in range(8):
+        a = k * math.pi / 4.0
+        if abs(math.atan2(math.sin(a + math.pi * 0.5), math.cos(a + math.pi * 0.5))) < 0.45:
+            continue
+        ca, sa = math.cos(a), math.sin(a)
+        b.box("planks_dark", (ca * 10.2, sa * 10.2, 2.4), (3.4, 0.75, 4.0), rot=(0, 0, a + math.pi * 0.5))
+        b.box("timber", (ca * 8.4, sa * 8.4, 0.9), (2.2, 0.95, 1.0), rot=(0, 0, a + math.pi * 0.5))
+    b.chandelier((0, 0, 12.2), radius=3.8, drop=4.6, arms=8, glow="sapphire_glow")
 
     # Second colonnaded drum + ribbed copper observatory dome
     b.cyl("plaster_cream", (0, 0, 17.8), 11.4, 10.8, 11.0, segs=24)
@@ -569,21 +718,31 @@ def build_aether_observatory():
 # ==============================================================================
 def build_blast_furnace_titan():
     b = Builder("blast_furnace_titan")
-    # Heavy soot-brick & iron furnace bastion
-    b.box("ashlar_dark", (0, 0, 2.0), (22.0, 20.0, 7.0), bevel=0.3)
-    b.cyl("iron", (0, 0, 5.0), 9.2, 7.6, 26.0, segs=20)
+    b.hollow_room("ashlar_dark", "iron", "iron", (0, 0, 0.4), (21.6, 19.6, 10.8), wall_t=1.6,
+                  portals=("S", "N"), portal_w=5.2, portal_h=6.0, frame_mat="iron", ramp_len=3.4, ramp_drop=1.8)
+    b.cyl("iron", (0, 0, 11.4), 9.0, 7.6, 19.6, segs=20)
     b.cyl("brick_soot", (0, 0, 31.0), 7.6, 5.4, 24.0, segs=20)
     b.cyl("iron", (0, 0, 55.0), 5.8, 6.2, 12.0, segs=20)
+    b.cyl("iron", (0, 0, 0.4), 3.4, 3.2, 1.3, segs=14)
+    b.cyl("lava", (0, 0, 1.5), 2.7, 2.7, 0.35, segs=14)
+    b.torus_ring("brass", (0, 0, 1.8), 3.3, 0.16, segs=20, tube_segs=6)
+    for sx in (-6.8, 6.8):
+        for sy in (-5.2, 5.2):
+            b.box("iron", (sx, sy, 1.05), (2.4, 1.2, 1.3))
+            b.box("brass", (sx, sy, 1.75), (0.8, 0.5, 0.35))
+        b.box("lava", (sx, 0.0, 1.6), (1.6, 5.0, 2.4))
+        b.box("iron", (sx, 0.0, 0.8), (2.2, 5.6, 0.8))
+    b.chandelier((-5.0, 0.0, 7.8), radius=1.2, drop=3.0, arms=4, glow="lava", metal="iron")
+    b.chandelier((5.0, 0.0, 7.8), radius=1.2, drop=3.0, arms=4, glow="lava", metal="iron")
     for z in (12.0, 20.0, 30.0, 40.0, 50.0, 62.0):
         r = 9.5 - (z - 10.0) * 0.072
         b.torus_ring("brass" if z in (30.0, 62.0) else "iron", (0, 0, z), max(r, 5.8), 0.45, segs=24, tube_segs=8)
 
-    # Molten lava crucible & dramatic pouring lava cascades (uses animated Lava shader!)
     b.cyl("lava", (0, 0, 65.5), 5.0, 5.0, 1.8, segs=18)
-    for ang in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
+    for ang in (0.0, math.pi):
         ca, sa = math.cos(ang), math.sin(ang)
-        b.box("lava", (ca * 9.0, sa * 9.0, 13.0), (2.6, 1.4, 15.0), rot=(0, 0, ang + math.pi * 0.5))
-        b.arch("iron", (ca * 9.3, sa * 9.3, 18.5), 4.0, 2.6, 1.4, 0.7, rot_z=ang + math.pi * 0.5)
+        b.box("lava", (ca * 9.0, sa * 9.0, 16.5), (2.6, 1.4, 11.0), rot=(0, 0, ang + math.pi * 0.5))
+        b.arch("iron", (ca * 9.3, sa * 9.3, 20.5), 4.0, 2.6, 1.4, 0.7, rot_z=ang + math.pi * 0.5)
 
     # Giant meshed brass cogwheels & twin angled exhaust stacks
     b.cogwheel("brass", (10.2, 0.0, 24.0), 5.8, teeth=14, thick=0.75, axis="X")
@@ -600,10 +759,19 @@ def build_blast_furnace_titan():
 # ==============================================================================
 def build_lighthouse_harbor():
     b = Builder("lighthouse_harbor")
-    # Octagonal fortified sea-bastion pier
-    b.cyl("ashlar_dark", (0, 0, -4.0), 10.5, 9.2, 11.0, segs=8)
-    b.cyl("ashlar", (0, 0, 7.0), 8.8, 8.4, 4.0, segs=8)
+    b.hollow_rotunda("ashlar_dark", "ashlar", "planks_dark", (0, 0, 0.4), 9.4, 7.6, 10.2, segs=8,
+                     portal_angles=(-math.pi * 0.5,), portal_half_ang=0.32, portal_h=4.8,
+                     frame_mat="ashlar", ramp_len=3.2, ramp_drop=2.8, floor_depth=4.4)
     b.torus_ring("brass", (0, 0, 11.0), 8.6, 0.45, segs=16, tube_segs=8)
+    b.cyl("ashlar", (0, 3.0, 0.4), 1.6, 1.5, 10.2, segs=10)
+    for k in range(10):
+        a = k * 0.55
+        b.box("timber", (math.cos(a) * 2.2, 3.0 + math.sin(a) * 2.2, 0.8 + k * 0.45), (1.3, 0.55, 0.16), rot=(0, 0, a))
+    b.box("planks_dark", (-3.2, -0.4, 0.85), (2.2, 1.3, 0.9))
+    b.cyl("brass", (-3.2, -0.4, 1.35), 0.32, 0.24, 0.55, segs=10)
+    b.box("iron", (3.6, 0.4, 1.3), (1.1, 1.1, 1.8))
+    b.box("lava", (3.0, 0.4, 1.1), (0.16, 0.55, 0.55))
+    b.chandelier((0.0, -1.2, 7.4), radius=1.5, drop=3.0, arms=6)
 
     # Tapered banded masonry & brick lighthouse shaft
     bands = [(11.0, 6.4, 5.8, 7.0, "ashlar"), (18.0, 5.8, 5.2, 7.0, "brick_soot"),
@@ -636,10 +804,16 @@ def build_lighthouse_harbor():
 # ==============================================================================
 def build_viaduct_arch_gate():
     b = Builder("viaduct_arch_gate")
-    # Twin monumental fortified gatehouse towers flanking the Russbach chasm
     for sx in (-1, 1):
         tx = sx * 19.5
-        b.box("ashlar_dark", (tx, 0, 14.0), (9.5, 11.0, 32.0), bevel=0.30)
+        inner_side = "W" if sx > 0 else "E"
+        b.hollow_room("ashlar_dark", "ashlar", "ashlar_dark", (tx, 0, 0.4), (9.5, 11.0, 9.6), wall_t=1.1,
+                      portals=(inner_side, "S"), portal_w=3.4, portal_h=4.6, frame_mat="brass", ramp_len=2.6, ramp_drop=2.2)
+        b.box("ashlar_dark", (tx, 0, 20.0), (9.5, 11.0, 20.0), bevel=0.30)
+        b.box("planks_dark", (tx, 2.2, 0.85), (2.6, 1.1, 0.9))
+        b.cyl("iron", (tx, -0.5, 0.4), 0.65, 0.55, 1.1, segs=8)
+        b.dome("lava", (tx, -0.5, 1.5), 0.50, 0.42, segs=8, rings=3)
+        b.chandelier((tx, 0.0, 7.4), radius=1.1, drop=2.2, arms=4)
         b.box("brick_soot", (tx, 0, 36.0), (8.2, 9.6, 14.0), bevel=0.25)
         b.box("brass", (tx, 0, 43.2), (8.8, 10.2, 0.7))
         b.cone("slate", (tx, 0, 43.6), 5.6, 12.0, segs=8)

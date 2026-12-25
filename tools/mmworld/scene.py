@@ -470,7 +470,11 @@ BLENDER_HERO_PROTECTED |= {
 }
 BLENDER_HERO_PROTECTED |= {
     f"models/env/kit/furniture/{name}.glb"
-    for name in ("piano", "anvil", "machine", "hearth", "vat", "pew", "altar", "loom", "rug")
+    for name in ("piano", "anvil", "machine", "hearth", "vat", "pew", "altar", "loom", "rug", "desk", "sacks", "stove", "barrel")
+}
+BLENDER_HERO_PROTECTED |= {
+    f"models/env/kit/any/{name}.glb"
+    for name in ("door_leaf_l", "door_leaf_r", "stair_34", "stair_40", "stair_80", "stairwell_rail")
 }
 
 
