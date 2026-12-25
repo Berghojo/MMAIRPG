@@ -88,7 +88,7 @@ const char* equipmentAnswerText(EquipmentAnswer answer) {
         case EquipmentAnswer::AlreadyDone: return "Schon geschehen";
         case EquipmentAnswer::HighestLevel: return "Hoechste Stufe erreicht";
         case EquipmentAnswer::NoMaterials: return "Zu wenig Bossmaterial";
-        case EquipmentAnswer::NoCoins: return "Zu wenig Muenzen";
+        case EquipmentAnswer::NoCoins: return "Zu wenig Kronen";
     }
     return "";
 }

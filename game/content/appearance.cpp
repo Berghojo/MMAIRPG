@@ -8,6 +8,7 @@
 #include "engine/core/math.hpp"
 #include "engine/core/rng.hpp"
 #include "game/content/class_sets.hpp"
+#include "game/content/relic_looks.hpp"
 #include "game/content/items.hpp"
 #include "game/content/materials.hpp"
 
@@ -244,6 +245,8 @@ void Appearance::sanitize() {
     for (size_t k = 0; k < styles.size(); ++k) styles[k] = uint8_t(std::min(int(styles[k]), STYLE_COUNT[k] - 1));
     for (int e = 0; e < EQ_COUNT; ++e)  // unknown items, items in the wrong slot or for another species: empty
         if (!canEquip(species, equipment[size_t(e)], EquipSlot(e))) equipment[size_t(e)] = ITEM_NONE;
+    for (int e = 0; e < EQ_COUNT; ++e)
+        if (!relicIn(*this, EquipSlot(e))) relics[size_t(e)] = 0;
     for (int p = 0; p < P_COUNT; ++p) prosthetics[size_t(p)] = uint8_t(std::min(int(prosthetics[size_t(p)]), prostheticModels(ProstheticSlot(p)) - 1));
     for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e) {  // channels of an empty slot are cleared; entries past the palette end clamp
         auto& pc = pieceColours[size_t(e)];
@@ -261,7 +264,8 @@ void Appearance::sanitize() {
 
 std::vector<uint8_t> Appearance::encode() const {
     std::vector<uint8_t> out;
-    out.push_back(VERSION);
+    const bool showsRelics = std::any_of(relics.begin(), relics.end(), [](uint8_t r) { return r != 0; });
+    out.push_back(showsRelics ? VERSION : VERSION_WITHOUT_RELICS);
     out.push_back(uint8_t(species));
     put(out, sliders.data(), sliders.size());
     put(out, colours.data(), colours.size());
@@ -274,6 +278,7 @@ std::vector<uint8_t> Appearance::encode() const {
         for (size_t k = 0; k < size_t(PIECE_COLOURS); ++k)
             if (pieceColours[e][k]) pieces.insert(pieces.end(), {uint8_t(e * PIECE_COLOURS + k), pieceColours[e][k]});
     put(out, pieces.data(), pieces.size());
+    if (showsRelics) put(out, relics.data(), relics.size());
     return out;
 }
 
@@ -341,6 +346,7 @@ bool Appearance::decode(const std::vector<uint8_t>& bytes, Appearance& out) {
             if (pieces[i] >= EQ_ARMOUR_SLOTS * PIECE_COLOURS) return false;
             a.pieceColours[pieces[i] / PIECE_COLOURS][pieces[i] % PIECE_COLOURS] = pieces[i + 1];
         }
+        if (bytes[0] >= 4 && !take(bytes, at, a.relics.data(), a.relics.size())) return false;
     }
     a.sanitize();
     out = a;
@@ -386,10 +392,13 @@ uint64_t Appearance::hash() const {
     // one of the version 2 bytes (sculpt seeds and model cache keys do not move)
     Appearance shape = *this;
     for (auto& pc : shape.pieceColours) pc.fill(0);
+    shape.relics.fill(0);
     std::vector<uint8_t> bytes = shape.encode();
     bytes[0] = 2;
     bytes.pop_back();
     dropAverageFaceCorrectives(shape, bytes);
+    for (size_t e = 0; e < relics.size(); ++e)
+        if (relics[e]) bytes.insert(bytes.end(), {uint8_t(e), relics[e]});
     uint64_t h = 1469598103934665603ull;
     for (uint8_t b : bytes) h = (h ^ b) * 1099511628211ull;
     return h;
@@ -622,6 +631,7 @@ Appearance dressedAs(const Appearance& wearer, const Appearance& outfit) {
     Appearance look = wearer;
     look.equipment = outfit.equipment;
     look.pieceColours = outfit.pieceColours;
+    look.relics = outfit.relics;
     for (ColourSlot dyed : {C_CLOTH, C_CLOTH2, C_LEATHER, C_METAL, C_TRIM, C_GLOW}) look.colours[dyed] = outfit.colours[dyed];
     look.sanitize();
     return look;
@@ -713,6 +723,12 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     return m;
 }
 
+bool partAlbedo(const Appearance& a, uint8_t hand, CharSlot slot, Vec3& out) {
+    const std::optional<Vec3> colour = relicPartColour(a, hand, slot);
+    if (colour) out = srgb(*colour);
+    return colour.has_value();
+}
+
 bool pieceAlbedo(const Appearance& a, EquipSlot e, CharSlot slot, Vec3& out) {
     if (e >= EQ_ARMOUR_SLOTS || !a.equipment[e]) return false;
     const auto ch = pieceChannels(a.equipment[e]);
@@ -721,6 +737,8 @@ bool pieceAlbedo(const Appearance& a, EquipSlot e, CharSlot slot, Vec3& out) {
             out = srgb(paletteColour(colourOf(slot), a.species, a.pieceColours[e][size_t(k)] - 1));
             return true;
         }
+    if (const std::optional<RelicLook> relic = relicIn(a, e))
+        if (const std::optional<Vec3> colour = relicColour(*relic, slot)) return out = srgb(*colour), true;
     const std::optional<int> own = classSetColour(a.equipment[e], slot);
     if (!own) return false;
     out = srgb(paletteColour(slot == GLOW ? C_GLOW : colourOf(slot), a.species, *own));

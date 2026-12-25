@@ -10,6 +10,7 @@
 #include "engine/render/art_style.hpp"
 #include "engine/gfx/image.hpp"
 #include "engine/platform/window.hpp"
+#include "game/content/relic_looks.hpp"
 #include "game/game.hpp"
 
 namespace {
@@ -116,7 +117,7 @@ void usage() {
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
         "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
-        "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|entwicklung[,<1-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|entwicklung[,<1-5>]|legenden[,<0-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "  --entwicklung <a>/<b>/<c>  Raenge je Richtung (0-3) fuer --faehigkeit, --bildfolge und --ui entwicklung\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 400, 0 = keine)\n"
@@ -145,6 +146,8 @@ void usage() {
         "  --neigung <grad>          Turnaround-Pose: ganze Figur um die Huefte nach vorn geneigt (Standard 0)\n"
         "  --schulter <grad>         Turnaround-Pose: Schultern so weit hochgezogen, Armwinkel bleibt (Standard 0)\n"
         "  --set <name>              Klassenruestung: messing|kupfer|koenigsgold|nachtstahl\n"
+        "  --beute <name>[,0..5]     Zum Ausprobieren: Start mit dem ganzen legendaeren Set einer Boss-Sammlung auf dieser Stufe\n"
+        "  --legendaer <name>[,0..2] Boss-Sammlung: erzbischof|schmiedefuerst|admiral|schrottbaron|uhrwerkmonarch|hueter|reaktorkoloss, mit Zier\n"
         "  --nackt                   Showcase-Figuren ohne Ausruestung (Koerpervergleich mit den Konzeptblaettern)\n"
         "  --faehigkeit <1..5>[,<s>] Showcase-Klassenfiguren mitten in ihrer Faehigkeit (Taste 1..5), <s> Sekunden nach dem\n"
         "                            Tastendruck (Standard: der Ausloesemoment)\n"
@@ -294,6 +297,17 @@ Args parse(int argc, char** argv) {
             const std::string name = val();
             if (!game::parseClassSet(name, a.game.classSet)) std::fprintf(stderr, "Unbekanntes Set: %s\n", name.c_str());
         }
+        else if (k == "--legendaer") {
+            const std::string name = val();
+            if (!game::parseRelicSet(name, a.game.relicCollection, a.game.relicOrnaments)) std::fprintf(stderr, "Unbekannte Sammlung: %s\n", name.c_str());
+        }
+        else if (k == "--beute") {
+            const std::string text = val();
+            const size_t comma = text.find(',');
+            int unused = 0;
+            if (!game::parseRelicSet(text.substr(0, comma), a.game.lootCollection, unused)) std::fprintf(stderr, "Unbekannte Sammlung: %s\n", text.c_str());
+            if (comma != std::string::npos) a.game.lootLevel = std::clamp(std::atoi(text.c_str() + comma + 1), 0, game::LEGENDARY_LEVELS - 1);
+        }
         else if (k == "--ruestung") {
             const std::string v = val();
             if (v == "alt" || v == "alternativ") a.game.armorTier = 1;
@@ -384,7 +398,7 @@ int main(int argc, char** argv) {
     Args args = parse(argc, argv);
     args.game.assetDir = findAssets(args.assets, argv[0]);
     const bool headless = !args.screenshot.empty() || !args.dumpShaders.empty();
-    args.game.savePath = savePathFor(args, headless);
+    if (args.game.lootCollection < 0) args.game.savePath = savePathFor(args, headless);
     if (!args.dumpShaders.empty()) {  // read by every Shader constructor (engine/gfx/shader.cpp)
         std::filesystem::create_directories(args.dumpShaders);
 #ifdef _WIN32

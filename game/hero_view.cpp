@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "game/content/relic_looks.hpp"
 #include "game/game.hpp"
 #include "game/ui/control_input.hpp"
 
@@ -80,7 +81,7 @@ void drawStats(const hud::Kit& K, const HeroBox& box, const ItemStats& stats) {
         K.text(rows[i].first, x, y, K.label(10, hud::DIM).at(Align::Left, VAlign::Middle));
         K.text(rows[i].second, x + columnW, y, K.body(13, hud::TEXT).at(Align::Right, VAlign::Middle));
     }
-    K.text("Werte wirken noch nicht im Kampf", box.x, box.y + box.h - noteH / 2, K.body(11, hud::FAINT).at(Align::Left, VAlign::Middle));
+    K.text("Kleidung: Werte bringt legendaere Ausruestung (I)", box.x, box.y + box.h - noteH / 2, K.body(11, hud::FAINT).at(Align::Left, VAlign::Middle));
 }
 
 void drawScrollbar(const hud::Kit& K, const HeroLayout& L, int itemCount, int scroll) {
@@ -210,7 +211,7 @@ void Game::openHeroColours() {
 }
 
 bool Game::updateHeroMenu(Input& in) {
-    if (menu_.open() || evolutionMenu_.isOpen()) return false;
+    if (menu_.open() || evolutionMenu_.isOpen() || legendaryMenu_.isOpen()) return false;
     const bool toggled = pressed(in, Control::HeroMenu);
     if (!heroMenu_.isOpen()) {
         if (toggled) openHeroMenu();
@@ -280,32 +281,52 @@ void Game::applyHeroEquip(const HeroEquip& change) {
     if (change.apply && heroLoadouts_.put(look, change.slot, change.item)) refreshHeroModel(look);
 }
 
+Appearance Game::heroLook(int look) const {
+    Appearance shown = heroLoadouts_.appearance(look);
+    const ClassId cls = sim_->player().cls;
+    const EquipmentState& state = sim_->equipment().state();
+    for (int s = 0; s < GEAR_SLOTS; ++s) {
+        const int appearance = CosmeticAppearanceManager::shown(state, cls, GearSlot(s));
+        if (appearance == WARDROBE_LOOK) continue;
+        const int relic = legendaryCatalog().appearances[size_t(appearance)].collection * RELIC_CLASSES + int(cls);
+        wearRelic(shown, equipSlotOf(GearSlot(s)), relic, CosmeticAppearanceManager::embellishment(state, cls, GearSlot(s)));
+    }
+    return shown;
+}
+
+void Game::followRelics() {
+    const std::array<uint8_t, EQ_COUNT> relics = heroLook(playerLook()).relics;
+    if (relics == heroRelics_) return;
+    heroRelics_ = relics;
+    refreshHeroModel(playerLook());
+}
+
 void Game::refreshHeroColours(int look) {
-    if (heroLoadouts_.wearsBaseArmour(look)) {
+    if (wearsWardrobeModel(look)) {
         heroRecolourLook_ = heroLoadouts_.recoloured(look) ? look : -1;
-        heroRecoloured_ = slotMaterials(heroLoadouts_.appearance(look));
+        heroRecoloured_ = slotMaterials(heroLook(look));
         return;
     }
     if (!heroModelLive_) return;
-    heroMaterials_ = slotMaterials(heroLoadouts_.appearance(look));
+    heroMaterials_ = slotMaterials(heroLook(look));
 }
 
 void Game::refreshHeroModel(int look) {
     heroModelFailed_ = false;
     if (useCustomPbrCharacters_) {
-        heroModelLive_ = !heroLoadouts_.wearsBaseArmour(look);
+        heroModelLive_ = !wearsWardrobeModel(look);
         refreshHeroColours(look);
         renderer_->invalidateShadows();
         return;
     }
-    if (heroLoadouts_.wearsBaseArmour(look)) {
+    if (wearsWardrobeModel(look)) {
         if (heroBuilder_) heroBuilder_->cancel();
         heroModelLive_ = false;
         refreshHeroColours(look);
         return;
     }
     heroRecolourLook_ = -1;
-    if (heroBuilder_) heroBuilder_->request(look, heroLoadouts_.appearance(look));
+    if (heroBuilder_) heroBuilder_->request(look, heroLook(look));
 }
 
 void Game::installFinishedHeroModel() {
@@ -333,7 +354,7 @@ void Game::installHeroBuild(const HeroBuild& build) {
     for (size_t part = 0; part < source.rigid.size(); ++part) {
         std::array<MeshHandle, CharacterModel::LODS> lods{};
         for (size_t lod = 0; lod < lods.size(); ++lod) lods[lod] = placedInRegion(packed.parts[part][lod], region);
-        addRigidPart(model, source.rigid[part], lods);
+        addRigidPart(model, build.appearance, source.rigid[part], lods);
     }
     model.vents = source.vents;
     model.skel = source.skel;
@@ -341,7 +362,7 @@ void Game::installHeroBuild(const HeroBuild& build) {
     model.face = source.face;
     heroModel_ = std::move(model);
     Appearance built = build.appearance;
-    built.pieceColours = heroLoadouts_.pieceColours(build.look);
+    built.pieceColours = heroLook(build.look).pieceColours;
     heroMaterials_ = slotMaterials(built);
     heroBank_ = target;
     heroModelLook_ = build.look;

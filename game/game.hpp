@@ -26,6 +26,7 @@
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
 #include "game/content/class_sets.hpp"
+#include "game/content/relic_looks.hpp"
 #include "game/content/authored_map.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/raid_boss_models.hpp"
@@ -47,6 +48,7 @@
 #include "game/ui/hud_kit.hpp"     // HUD look
 #include "game/sim/training_arena.hpp"
 #include "game/ui/evolution_menu.hpp"
+#include "game/ui/legendary_menu.hpp"
 #include "game/ui/hero_menu.hpp"
 #include "game/ui/pause_menu.hpp"  // MENU
 #include "game/ui/hud_icons.hpp"
@@ -100,6 +102,8 @@ struct GameOptions {
     float turnaroundShrugDegrees = 0.0f;
     bool showcaseNaked = false;
     ClassSet classSet = ClassSet::Messing;
+    int lootCollection = -1, lootLevel = 0;  // start with a whole legendary set (for trying it out)
+    int relicCollection = -1, relicOrnaments = 0;  // showcase in a world boss collection
     int armorTier = 0;
     bool showcaseLegendaryWeapons = false;
     int showcaseSkill = -1;
@@ -180,6 +184,7 @@ private:
         uint8_t motion = 0, hand = 0;
         mm::Vec3 pivot, axis;
         float amount = 0;
+        std::optional<mm::Vec3> ownColour{};  // of a relic weapon or ornament
     };
     /** GPU handles of one archetype: skinned slot meshes per LOD + rigidly attached parts. */
     struct Model {
@@ -194,7 +199,7 @@ private:
     /** Materials of an archetype's slots (see CharSlot). */
     using Look = std::array<SlotMaterial, SLOT_COUNT>;
     void buildCharacterModels();
-    static void addRigidPart(Model& model, const RigidPart& part, const std::array<mm::MeshHandle, CharacterModel::LODS>& lods);
+    static void addRigidPart(Model& model, const Appearance& look, const RigidPart& part, const std::array<mm::MeshHandle, CharacterModel::LODS>& lods);
     void addCharacter(const Actor& a, const Look& look);
     FacePose faceOf(const Actor& a) const;
     void updateCamera(float dt);
@@ -251,6 +256,11 @@ private:
     void installFinishedHeroModel();
     void installHeroBuild(const HeroBuild& build);
     void drawHeroMenu(int w, int h);
+    /** The wardrobe look of the player with the legendary looks shown on top of it. */
+    Appearance heroLook(int look) const;
+    void followRelics();
+    /** True while the model built for the class look fits, so no own one is needed. */
+    bool wearsWardrobeModel(int look) const { return heroLoadouts_.wearsBaseArmour(look) && heroRelics_ == std::array<uint8_t, EQ_COUNT>{}; }
     int playerLook() const { return std::clamp(sim_->player().look, 0, CLASS_LOOKS - 1); }
     bool wearsHeroModel(const Actor& a) const { return heroModelLive_ && a.id == shownSim().player().id && int(archetypeOf(a)) == heroModelLook_; }
     const Model& modelOf(const Actor& a) const { return wearsHeroModel(a) ? heroModel_ : models_[size_t(archetypeOf(a))]; }
@@ -285,8 +295,24 @@ private:
     float previewDistance_ = 12.5f;
     float evolutionTime_ = 0, evolutionHp_ = 0;
     float evolutionMouseX_ = 0, evolutionMouseY_ = 0;
+    void openLegendary();
+    bool updateLegendary(mm::Input& in);
+    void readLegendaryMouse(mm::Input& in, LegendaryWallet wallet);
+    void askForEquipment(const std::optional<EquipmentRequest>& request);
+    void lookAroundHero(const mm::Input& in, float mouseDx, float wheel);
+    void makeRoomForLegendary();
+    void ensureLegendaryIcons();
+    void grantLoot();
+    void drawLegendary(int w, int h);
+    void drawLegendaryIcon(const hud::Kit& K, const HeroBox& box, int item, bool owned) const;
+    void drawLegendaryCollections(const hud::Kit& K, const LegendaryLayout& L);
+    void drawLegendaryPieces(const hud::Kit& K, const LegendaryLayout& L);
+    void drawLegendaryDetails(const hud::Kit& K, const LegendaryLayout& L);
+    LegendaryMenu legendaryMenu_;
+    std::unique_ptr<mm::Texture> legendaryIcons_;
     HeroMenu heroMenu_;
     HeroLoadouts heroLoadouts_;
+    std::array<uint8_t, EQ_COUNT> heroRelics_{};
     SaveFile save_;
     float saveTimer_ = 0;
     void openSave();

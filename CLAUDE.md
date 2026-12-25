@@ -272,6 +272,14 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   (`WorldSim::requestEvolution`, `CombatClient::request`). `TrainingArena` runs an ability on its own `WorldSim` for tests, `mm_abilities` and the
   evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
   After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung` (all 1280 builds).
+- Legendary equipment (docs/LEGENDAERE_AUSRUESTUNG.md): `assets/legendary/<boss>.json` + `balance.json` -> `game/sim/legendary_defs.*` (strict loader) ->
+  `equipment.*` (`EquipmentManager` answers every `EquipmentRequest`, stats, set bonuses, upgrades, looks), `legendary_effects.cpp` (meters and releases in
+  combat), `legendary_rewards.*` (loot). Weapon and set modifiers ride on `AbilityBuild` as `GearMark`s and are composed after the ranks: add operations
+  in JSON, never branch on a set in code. What gear deals itself must not charge gear. Set = 5 of the 6 armour slots (head, shoulders, top with gloves, legs, boots);
+  item index = (collection * 4 + class) * 6 + slot, so only append collections. Window: `ui/legendary_menu.*` (state), `legendary_view.cpp`; `--beute <boss>[,0..5]`.
+- Relic looks (`game/content/relic_looks.*`) are one byte per slot on top of an ordinary class piece (`Appearance::relics`) and never touch stats. Models come from
+  `outfits/relic_sets.py`, `armour/relic_heads.py`, `weapons/relic_weapons.py`, `relics/ornaments.py` (no `.blend` committed, the scripts are the source); parts of hand 3 and 4
+  are the moving ornaments. After changing models or `COLOURS` rerun `tools/bake_legendary_icons.py`. Look at them with `--showcase klassen --legendaer <boss>[,0..2]`.
 - Enemy factions (docs/GEGNER.md): `assets/enemies/<faction>.json` -> `game/content/enemy_defs.*` (`EnemyCatalog`, strict loader: a
   file with any problem is rejected with its path). Enemies have **no level**: factions are equally strong per rank (test), and health follows the
   square root of the hero's power (`HERO_MIGHT_SHARE`). `WorldSim::setEnemies` switches the roaming enemies on (tests without it

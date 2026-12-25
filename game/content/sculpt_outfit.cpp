@@ -14,6 +14,7 @@
 #include "game/content/class_sets.hpp"
 #include "game/content/items.hpp"
 #include "game/content/meshes.hpp"
+#include "game/content/relic_looks.hpp"
 #include "game/content/sculpt.hpp"
 #include "game/content/weapons.hpp"
 
@@ -1973,7 +1974,7 @@ StandIns garmentsReplacingCloth(Sculptor& S, const ItemInfo& top, const ItemInfo
     if (S.mh) {
         const bool feminine = S.ph.fem > 0.5f;
         for (const ItemInfo* item : {&top, &hose, &shoes, &shoulders})
-            if (item->id) S.garments[size_t(item->slot)] = garmentFor(item->id, feminine, *S.mh);
+            if (item->id) S.garments[size_t(item->slot)] = garmentFor(S.look, item->slot, feminine, *S.mh);
     }
     return {};
 }
@@ -2505,8 +2506,10 @@ void dressOutfit(Sculptor& S) {
 
     const int km = head.material;
     const SetHeadgear own = classSetHeadgear(a);
-    const bool headModelled = head.id && (own.asset ? emitHeadArmourAsset(S, own.asset, {own.material, TRIM, LEATHER}) : emitHeadwearAsset(S, Headwear(head.piece), km, TRIM, LEATHER));
-    if (own.ornament) emitHeadArmourAsset(S, own.ornament, {CLOTH, TRIM, TRIM});
+    const std::optional<RelicLook> relicHead = relicIn(a, EQ_HEAD);
+    const bool relicModelled = relicHead && emitHeadArmourAsset(S, relicAssetName(*relicHead, "head"), {METAL, TRIM, LEATHER});
+    const bool headModelled = relicModelled || (head.id && (own.asset ? emitHeadArmourAsset(S, own.asset, {own.material, TRIM, LEATHER}) : emitHeadwearAsset(S, Headwear(head.piece), km, TRIM, LEATHER)));
+    if (own.ornament && !relicModelled) emitHeadArmourAsset(S, own.ornament, {CLOTH, TRIM, TRIM});
     const bool hatStandIn = headModelled && clipsHairUnderHat(head);
     const size_t hatFrom = S.layers.size();
     switch (head.id && (!headModelled || hatStandIn) ? Headwear(head.piece) : Headwear::None) {
@@ -2668,7 +2671,8 @@ void attachWeapons(Sculptor& S) {
     const HumanoidRig& r = S.r;
     const int rh = r.hand[1], lh = r.hand[0];
     const std::optional<ClassSet> worn = classSetOf(S.look.item(EQ_TOP));
-    const char* set = worn ? classSetAssetPrefix(*worn) : nullptr;
+    const char* relic = relicWeaponPrefix(S.look);
+    const char* set = relic ? relic : worn ? classSetAssetPrefix(*worn) : nullptr;
     const ModelParts mainHand = modelWeapon(S.look.weapon(), set);
     const Offhand off = S.look.offhand();
     const ModelParts offHand = modelOffhand(off, set);
@@ -2698,6 +2702,15 @@ void attachWeapons(Sculptor& S) {
     first = S.rigid.size();
     attachModel(off == Offhand::Cleaver ? lh : r.foreArm[0], offHand, weldedOff, 2);
     if (size_t(off) < std::size(OFFHAND_STOW)) stow(S, first, OFFHAND_STOW[size_t(off)]);
+    const auto attachOrnament = [&](EquipSlot slot, uint8_t hand, const char* piece, int embellishment) {
+        const std::optional<RelicLook> shown = relicIn(S.look, slot);
+        if (!shown || shown->embellishment < embellishment) return;
+        const ModelParts ornament = modelRelicOrnament(std::string(relicCollectionName(shown->collection)) + "_" + piece);
+        attachModel(r.chest, ornament, weld(ornament), hand);
+    };
+    if (S.look.item(EQ_BACKPACK) == ITEM_NONE) attachOrnament(EQ_SHOULDERS, RELIC_ORNAMENT_HAND, "ornament", 0);
+    attachOrnament(EQ_SHOULDERS, RELIC_ORNAMENT_HAND, "finials", 1);
+    attachOrnament(EQ_TOP, RELIC_MEDAL_HAND, "medal", 2);
 }
 
 }  // namespace game::sculpt

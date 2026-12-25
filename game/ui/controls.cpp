@@ -40,6 +40,7 @@ constexpr std::array<ControlBinding, CONTROL_COUNT> TABLE{{
     {C::EvolutionUndo, G::Menu,    {key::Q},                                   NO_MOUSE,        nullptr,            "",                          nullptr},
     {C::EvolutionReset, G::Menu,   {key::X},                                   NO_MOUSE,        nullptr,            "",                          nullptr},
     {C::EvolutionNext, G::Menu,    {key::TAB},                                 NO_MOUSE,        "TAB / 1 - 5",      "Werkstatt: Faehigkeit waehlen", nullptr},
+    {C::Legendary,    G::Menu,     {key::I},                                   NO_MOUSE,        "I",                "Legendaere Ausruestung der Weltbosse", "I LEGENDEN"},
     {C::MenuUp,       G::Menu,     {key::UP, key::W},                          NO_MOUSE,        "PFEILE / WASD",    "Im Menue waehlen",          nullptr},
     {C::MenuDown,     G::Menu,     {key::DOWN, key::S},                        NO_MOUSE,        nullptr,            "",                          nullptr},
     {C::MenuLeft,     G::Menu,     {key::LEFT, key::A},                        NO_MOUSE,        nullptr,            "",                          nullptr},

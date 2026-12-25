@@ -349,6 +349,12 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 Punkte gibt es je Stufe. **K** oeffnet die Werkstatt mit Vorschau an einer Uebungspuppe im leeren Vorfuehrraum. Die Werte stehen in
 `assets/abilities/*.json`, Aufbau und Werkzeuge in `docs/FAEHIGKEITEN.md`.
 
+**Legendäre Ausrüstung:** Jeder der sieben Weltbosse lässt eine eigene Sammlung fallen: je Klasse ein Set aus fünf Teilen und einen
+Waffensatz (28 Sets, 140 Rüstungsteile, 28 Waffen). Zwei Teile schalten die Passive der Sammlung, vier bauen eine Klassenfähigkeit um,
+fünf bringen das Lichterspiel; jede Waffe hat ihr eigenes Merkmal. **I** öffnet das Fenster mit Werten, Vergleich, Setwirkung, Eintausch,
+Aufwertung und Aussehen. Zum Ausprobieren: `--beute admiral,5`. Regeln, Namen und Aufbau in
+[docs/LEGENDAERE_AUSRUESTUNG.md](docs/LEGENDAERE_AUSRUESTUNG.md).
+
 Alle fünf Fähigkeiten einer Figur in vier Phasen: `--studio --bildfolge --showcase 0..7 --camera 0,10,20`. Wege, Trefferflächen,
 Radien und Zeitmarken im laufenden Spiel: `--faehigkeiten-debug`. `game/sim/combat_net.*` enthält Server, vorhersagenden
 Client und eine simulierte Leitung (Latenz, Schwankung, Verlust); eine echte Netzwerkverbindung gibt es noch nicht.

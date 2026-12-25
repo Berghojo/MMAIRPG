@@ -697,6 +697,12 @@ bool weaponFromAsset(Weapon w) { return assetNamed(weaponAssetName(w)) != nullpt
 
 bool offhandFromAsset(Offhand o) { return assetNamed(offhandAssetName(o)) != nullptr; }
 
+ModelParts modelRelicOrnament(const std::string& name) {
+    const std::string path = "relics/" + name + ".mmm";
+    const std::optional<ModelAsset>& asset = cachedModelAsset(path);
+    return asset ? partsFromAsset(*asset) : ModelParts{};
+}
+
 ModelParts modelWeapon(Weapon w, const char* set) {
     const auto* asset = setAssetNamed(set, weaponAssetName(w));
     return asset ? partsFromAsset(**asset) : modelWeapon(w);

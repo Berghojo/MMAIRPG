@@ -44,6 +44,8 @@ struct ModelParts {
     size_t triangles() const;
 };
 
+/** Ornament of a relic in the frame of the chest (`relics/<name>.mmm`); empty if there is none. */
+ModelParts modelRelicOrnament(const std::string& name);
 /** The hand-modelled asset (assets/models/weapons/<name>.mmm) when it exists, else the code-built placeholder. */
 ModelParts modelWeapon(Weapon w);
 ModelParts modelOffhand(Offhand o, float sx = 1.0f);
