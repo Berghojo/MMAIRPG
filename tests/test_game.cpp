@@ -8,6 +8,7 @@
 #include "engine/core/jobs.hpp"
 #include "engine/core/rng.hpp"
 #include "engine/anim/skeleton.hpp"
+#include "engine/core/bytes.hpp"
 #include "engine/net/interpolation.hpp"
 #include "engine/render/surface_frame.hpp"
 #include "engine/render/texcodec.hpp"
@@ -6647,4 +6648,67 @@ TEST("Koepfe: ein beschaedigter Kopf wird abgelehnt") {
     CHECK(!game::parseCarvedAsset({}).has_value());
     CHECK(!game::parseCarvedAsset({'M', 'M', 'H', 'D', 9, 0, 0, 0}).has_value());
     CHECK(!game::parseCarvedAsset({'M', 'M', 'H', 'D', 2, 0, 0, 0, 1, 0, 0, 0}).has_value());
+}
+
+namespace {
+
+constexpr const char* CIVIL_GARMENTS[] = {
+    "shirt_plain", "shirt_rolled", "shirt_striped", "blouse", "trousers_straight", "trousers_cargo", "breeches_puffed", "skirt_long",
+    "skirt_layered", "overalls", "boots_tall", "boots_work", "shoes", "wraps", "waistcoat", "waistcoat_high", "vest_work", "jacket_short",
+    "jacket_work", "coat_long", "coat_frock", "coat_patched", "coat_uniform", "coat_lab", "robe_cleric", "cloak_travel", "apron_leather",
+    "apron_cloth", "belt_plain", "belt_pouches", "belt_tools", "gloves_leather", "gloves_long", "cravat", "scarf_wrap", "neckerchief",
+    "respirator", "satchel", "shoulder_bag", "basket", "rope_coil", "lantern", "evac_pack", "rescue_kit", "top_hat", "bowler", "flat_cap",
+    "peaked_cap", "brim_hat", "feather_hat", "headscarf", "headband", "hood", "goggles", "hardhat", "helmet_rescue"};
+constexpr const char* LONG_CIVIL_GARMENTS[] = {"coat_long", "coat_frock", "coat_patched", "coat_uniform", "coat_lab", "robe_cleric",
+                                               "cloak_travel", "skirt_long", "skirt_layered"};
+constexpr uint32_t REFERENCE_BODY_VERTICES = 14517;
+
+std::optional<game::GarmentAsset> civilGarment(const std::string& name) {
+    const std::string stem = game::modelAssetDir() + "/outfits/civil_" + name;
+    std::optional<game::ModelAsset> model = game::loadModelAsset(stem + ".mmm");
+    if (!model) return std::nullopt;
+    return game::parseGarmentAsset(std::move(*model), mm::readFileBytes(stem + ".mmb"));
+}
+
+bool isLongCivilGarment(const std::string& id) {
+    for (const char* name : LONG_CIVIL_GARMENTS)
+        if (id == name) return true;
+    return false;
+}
+
+size_t slitViolations(const game::GarmentAsset& garment) {
+    size_t blocked = 0;
+    for (const auto& part : garment.model.parts)
+        for (const mm::Vec3& p : part.lods.front().p) blocked += std::fabs(p.x) < 0.03f && p.z < 0.0f && p.y > 0.3f && p.y < 0.85f;
+    return blocked;
+}
+
+}  // namespace
+
+TEST("Zivilkleidung: jedes Teil laedt fuer beide Koerper und haelt sein Dreiecksbudget") {
+    for (const char* id : CIVIL_GARMENTS)
+        for (const char* gender : {"_m", "_f"}) {
+            const std::optional<game::GarmentAsset> garment = civilGarment(std::string(id) + gender);
+            CHECK(garment.has_value());
+            if (!garment) continue;
+            CHECK_EQ(garment->bodyVertices, REFERENCE_BODY_VERTICES);
+            CHECK_EQ(garment->model.lodCount, 3);
+            std::array<size_t, 3> triangles{};
+            for (const auto& part : garment->model.parts)
+                for (size_t lod = 0; lod < triangles.size() && lod < part.lods.size(); ++lod) triangles[lod] += part.lods[lod].idx.size() / 3;
+            CHECK(triangles[0] <= (isLongCivilGarment(id) ? 5000u : 3500u));
+            CHECK(triangles[1] <= 1200u);
+            CHECK(triangles[2] <= 250u);
+            CHECK(triangles[2] > 0u);
+            CHECK(triangles[1] < triangles[0]);
+            CHECK(triangles[2] < triangles[1]);
+        }
+}
+
+TEST("Zivilkleidung: lange Maentel und Roecke lassen hinten den Schlitz fuer den Rattenschwanz") {
+    for (const char* id : LONG_CIVIL_GARMENTS)
+        for (const char* gender : {"_m", "_f"}) {
+            const std::optional<game::GarmentAsset> garment = civilGarment(std::string(id) + gender);
+            if (garment) CHECK_EQ(slitViolations(*garment), 0u);
+        }
 }
