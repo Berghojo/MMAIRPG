@@ -59,7 +59,7 @@ const NameTable<AbilityVfx> EFFECTS{{"none", AbilityVfx::None}, {"dust", Ability
                                     {"steam_blast", AbilityVfx::SteamBlast}, {"counter_arc", AbilityVfx::CounterArc}};
 const NameTable<ZoneKind> ZONE_KINDS{{"none", ZoneKind::None}, {"drone", ZoneKind::Drone}, {"field", ZoneKind::Field}, {"beacon", ZoneKind::Beacon}, {"ward", ZoneKind::Ward},
                                      {"aura", ZoneKind::Aura}, {"scout", ZoneKind::Scout}, {"relay", ZoneKind::Relay}, {"trail", ZoneKind::Trail},
-                                     {"echo", ZoneKind::Echo}, {"vortex", ZoneKind::Vortex}};
+                                     {"echo", ZoneKind::Echo}, {"vortex", ZoneKind::Vortex}, {"lane", ZoneKind::Lane}, {"decoy", ZoneKind::Decoy}, {"illusion", ZoneKind::Illusion}};
 const NameTable<TriggerEvent> TRIGGER_EVENTS{
     {"start", TriggerEvent::Start}, {"effect", TriggerEvent::Effect}, {"stage_end", TriggerEvent::StageEnd}, {"finale", TriggerEvent::Finale}, {"travel", TriggerEvent::Travel},
     {"release", TriggerEvent::Release}, {"impact", TriggerEvent::Impact}, {"strike", TriggerEvent::Strike}, {"hit", TriggerEvent::Hit}, {"kill", TriggerEvent::Kill},
@@ -67,7 +67,7 @@ const NameTable<TriggerEvent> TRIGGER_EVENTS{
 const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"burst", TriggerEffect::Burst}, {"volley", TriggerEffect::Volley}, {"chain", TriggerEffect::Chain}, {"mend", TriggerEffect::Mend}, {"shield", TriggerEffect::Shield},
     {"guard", TriggerEffect::Guard}, {"pull", TriggerEffect::Pull}, {"zone", TriggerEffect::Zone}, {"echo", TriggerEffect::Echo}, {"refund", TriggerEffect::Refund},
-    {"haste", TriggerEffect::Haste}, {"empower", TriggerEffect::Empower}};
+    {"haste", TriggerEffect::Haste}, {"empower", TriggerEffect::Empower}, {"cleanse", TriggerEffect::Cleanse}};
 const NameTable<ModifierCategory> CATEGORIES{
     {"movement", ModifierCategory::Movement}, {"targeting", ModifierCategory::Targeting}, {"projectile", ModifierCategory::Projectile}, {"geometry", ModifierCategory::Geometry},
     {"damage", ModifierCategory::Damage}, {"status", ModifierCategory::Status}, {"deployable", ModifierCategory::Deployable}, {"secondary", ModifierCategory::Secondary},
@@ -120,7 +120,7 @@ MotionDef readMotion(const JsonReader& in) {
 }
 
 ZoneDef readZone(const JsonReader& in) {
-    refuseUnknownKeys(in, {"kind", "life", "radius", "tick", "heal", "damage", "slow", "guard", "ahead", "follows", "atStart", "pull", "stun", "knockback", "maxAlive"});
+    refuseUnknownKeys(in, {"kind", "life", "radius", "tick", "heal", "damage", "slow", "guard", "ahead", "follows", "atStart", "pull", "stun", "knockback", "maxAlive", "haste", "health"});
     ZoneDef z;
     in.choice("kind", z.kind, ZONE_KINDS, true);
     in.number("life", z.life, 0.1f, 60, true);
@@ -135,6 +135,8 @@ ZoneDef readZone(const JsonReader& in) {
     in.number("stun", z.stun, 0, 5);
     in.number("knockback", z.knockback, 0, 8);
     in.whole("maxAlive", z.maxAlive, 1, 12);
+    in.number("haste", z.haste, 0, 0.6f, z.kind == ZoneKind::Lane);
+    in.number("health", z.health, 1, 5000, z.kind == ZoneKind::Decoy);
     in.flag("follows", z.follows);
     in.flag("atStart", z.atStart);
     if (z.kind == ZoneKind::Echo) z.tick = z.life;
@@ -185,13 +187,16 @@ void readBase(const JsonReader& in, SkillDef& s) {
 
 AbilityTrigger readTrigger(const JsonReader& in) {
     refuseUnknownKeys(in, {"op", "on", "effect", "vfx", "depth", "limit", "count", "every", "delay", "damage", "heal", "amount", "radius", "angle", "seconds", "stun",
-                           "slow", "slowTime", "knockback", "zone"});
+                           "slow", "slowTime", "knockback", "zone", "gather", "offset"});
     AbilityTrigger t;
     in.choice("on", t.on, TRIGGER_EVENTS, true);
     in.choice("effect", t.effect, TRIGGER_EFFECTS, true);
     in.choice("vfx", t.vfx, EFFECTS);
     in.whole("depth", t.depth, 0, DEEPEST_GENERATION - 1);
     in.whole("limit", t.limit, 0, 20);
+    in.whole("gather", t.gather, 1, 50);
+    in.whole("offset", t.offset, 0, t.gather - 1);
+    if (t.gather > 1 && t.limit > 0) in.complain("'gather' und 'limit' schliessen sich aus");
     in.whole("count", t.count, 1, 12);
     in.number("every", t.every, 0.4f, 10);
     in.number("delay", t.delay, 0, 1);
@@ -301,13 +306,7 @@ EvolutionRank readRank(const JsonReader& in, const std::string& ability, const s
     if (m.operations.empty()) in.complain("braucht mindestens eine Operation");
     for (ModifierOperation& o : m.operations) o.trigger.source = directionIndex;
     if (in.has("animation")) readAccent(in.child("animation"), m.accent);
-    const JsonReader visual = in.child("visual");
-    refuseUnknownKeys(visual, {"gears", "arcs", "embers", "ghosts", "size"});
-    visual.whole("gears", m.gears, 0, 4);
-    visual.whole("arcs", m.arcs, 0, 4);
-    visual.whole("embers", m.embers, 0, 6);
-    visual.whole("ghosts", m.ghosts, 0, 4);
-    visual.number("size", m.size, 0, 1);
+    readAbilityLook(in.child("visual"), m);
     return r;
 }
 
@@ -417,6 +416,17 @@ void refuseDuplicates(const AbilityLibrary& library, std::vector<std::string>& p
     }
 }
 }  // namespace
+
+ModifierOperation readAbilityOperation(const JsonReader& in) { return readOperation(in); }
+
+void readAbilityLook(const JsonReader& in, AbilityModifier& m) {
+    refuseUnknownKeys(in, {"gears", "arcs", "embers", "ghosts", "size"});
+    in.whole("gears", m.gears, 0, 4);
+    in.whole("arcs", m.arcs, 0, 4);
+    in.whole("embers", m.embers, 0, 6);
+    in.whole("ghosts", m.ghosts, 0, 4);
+    in.number("size", m.size, 0, 1);
+}
 
 const std::vector<AbilityStat>& abilityStats() {
 #define STAT(name) {#name, [](SkillDef& s) -> float& { return s.name; }}

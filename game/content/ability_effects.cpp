@@ -308,10 +308,84 @@ int zoneDirection(const SkillDef& def, int part) {
 }
 
 Vec3 mixed(Vec3 a, Vec3 b, float t) { return a + (b - a) * t; }
+
+EffectPalette paletteOf(Vec3 colour) { return {colour * 0.8f, mixed(colour, {1, 1, 1}, 0.35f), colour}; }
+
+GearMark gearBehind(const SkillDef& def, int source) { return source == WEAPON_SOURCE ? def.build.weapon : source == SET_SOURCE ? def.build.set : GearMark{}; }
+
+/** Every boss collection signs its effects: souls, embers, crescent waves, gears, a clock face, thorns, lightning. */
+void sign(Brush& b, int collection, float reach, float progress) {
+    const float size = std::clamp(reach, 0.8f, 3.0f), rise = 0.3f + 1.4f * progress;
+    const auto around = [&](int count, float radius, float turn, auto&& draw) {
+        for (int k = 0; k < count; ++k) {
+            const float angle = turn + float(k) * 2 * PI / float(count);
+            draw(Vec3{std::sin(angle) * radius, 0, std::cos(angle) * radius}, angle);
+        }
+    };
+    switch (collection) {
+        case 0:
+            around(3, size * 0.6f, progress, [&](Vec3 at, float) {
+                EffectShape& soul = b.add(EffectKind::Ghost, at + Vec3{0, rise * 0.5f, 0}, 0.45f, progress);
+                soul.height = 1.0f, soul.span = 1.0f;
+            });
+            break;
+        case 1:
+            around(5, size * (0.3f + 0.6f * progress), 0.4f, [&](Vec3 at, float) { b.add(EffectKind::Star, at + Vec3{0, rise, 0}, 0.35f, progress); });
+            break;
+        case 2:
+            around(2, 0, 4 * progress, [&](Vec3, float angle) {
+                EffectShape& wave = b.add(EffectKind::Slash, {0, 0.5f, 0}, size * 0.8f, progress);
+                wave.yaw += angle, wave.span = 1.3f, wave.height = 0.4f;
+            });
+            break;
+        case 3:
+            around(3, size * 0.5f, 3 * progress, [&](Vec3 at, float) { b.add(EffectKind::GearRing, at + Vec3{0, 0.3f + 0.4f * rise, 0}, 0.35f, progress); });
+            break;
+        case 4: {
+            b.add(EffectKind::GroundRune, {}, size, progress);
+            EffectShape& hand = b.add(EffectKind::Streak, {0, 0.1f, 0}, 0.08f, 0.1f + 0.7f * progress);
+            hand.yaw += 2 * PI * progress, hand.height = size * 0.9f;
+            break;
+        }
+        case 5:
+            b.add(EffectKind::GroundCrack, {}, size * 0.9f, progress);
+            around(3, size * 0.6f, 0.9f, [&](Vec3 at, float) {
+                EffectShape& vine = b.add(EffectKind::Spiral, at, 0.22f, progress);
+                vine.height = 1.1f, vine.span = 1.6f;
+            });
+            break;
+        case 6:
+            around(3, 0, 2.0f + 5 * progress, [&](Vec3, float angle) {
+                EffectShape& arc = b.add(EffectKind::Streak, {0, 0.9f, 0}, 0.07f, 0.1f + 0.8f * progress);
+                arc.yaw += angle, arc.height = size;
+            });
+            break;
+        default: break;
+    }
+}
 }  // namespace
+
+void appendGearGlow(const Actor& a, float time, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
+    constexpr float BREATH = 2.6f, FULL_SET_REACH = 1.0f, CHARGED_HEIGHT = 1.15f, CHARGED_SIDE = 0.45f;
+    const auto& collections = legendaryCatalog().collections;
+    const float beat = std::fmod(time / BREATH, 1.0f);
+    if (const GearMark set = a.gear.spectacle) {
+        Brush b{paletteOf(collections[size_t(set.collection())].colour), anchor, out};
+        const size_t first = out.size();
+        sign(b, set.collection(), FULL_SET_REACH, beat);
+        for (size_t k = first; k < out.size(); ++k) out[k].alpha *= 0.55f * std::sin(PI * beat);
+    }
+    const GearMeter& weapon = a.gear.meters[WEAPON_METER];
+    if (!weapon.mark || weapon.charge < FULL_CHARGE) return;
+    Brush b{paletteOf(collections[size_t(weapon.mark.collection())].colour), anchor, out};
+    const Vec3 hand{-std::cos(anchor.yaw) * CHARGED_SIDE, CHARGED_HEIGHT * anchor.scale, std::sin(anchor.yaw) * CHARGED_SIDE};
+    b.add(EffectKind::Orb, hand, 0.16f + 0.05f * std::sin(time * 9.0f), 0.2f);
+    b.add(EffectKind::Star, hand, 0.45f, std::fmod(time * 1.5f, 1.0f));
+}
 
 EffectPalette AbilityVisualController::palette(const SkillDef& def) {
     constexpr float STRONGEST_TINT = 0.85f;
+    if (isGearAbility(def.id)) return paletteOf(def.evolution.colour[size_t(WEAPON_SOURCE)]);
     EffectPalette p = effectPalette(def.look);
     if (def.build.invested() == 0) return p;
     const float tint = STRONGEST_TINT * std::sqrt(def.evolution.strength);
@@ -322,9 +396,8 @@ EffectPalette AbilityVisualController::palette(const SkillDef& def) {
 }
 
 EffectPalette AbilityVisualController::palette(const SkillDef& def, int direction) {
-    if (direction < 0 || def.build.invested() == 0) return palette(def);
-    const Vec3 colour = def.evolution.colour[size_t(direction)];
-    return {colour * 0.8f, mixed(colour, {1, 1, 1}, 0.35f), colour};
+    if (direction < 0 || (direction < EVOLUTION_DIRECTIONS && def.build.invested() == 0)) return palette(def);
+    return paletteOf(def.evolution.colour[size_t(direction)]);
 }
 
 void AbilityVisualController::appendLayers(const SkillDef& def, float time, const EffectAnchor& anchor, Vec2 direction, std::vector<EffectShape>& out) {
@@ -375,6 +448,7 @@ void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, Ab
     const float progress = age / life;
     const float reach = t.zone >= 0 ? def.zones[size_t(t.zone)].radius : t.radius > 0 ? t.radius : 1.4f;
     Brush b{palette(def, t.source), anchor, out};
+    if (const GearMark gear = gearBehind(def, t.source)) sign(b, gear.collection(), reach, progress);
     switch (t.effect) {
         case TriggerEffect::Chain: {
             const Vec3 way = anchor.pos - from;
@@ -397,6 +471,7 @@ void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, Ab
             dome.height = 1.9f;
             return;
         }
+        case TriggerEffect::Cleanse:
         case TriggerEffect::Mend:
             b.add(EffectKind::Shockwave, {}, reach, progress);
             b.crosses(std::min(reach, 2.0f), 1.2f, progress, 4);
@@ -494,6 +569,27 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
             funnel.height = 1.6f, funnel.span = 2.4f;
             break;
         }
+        case ZoneKind::Lane:
+            b.add(EffectKind::Shockwave, {}, def.radius, beat).alpha = 0.45f * shown;
+            for (const float side : {-0.5f, 0.0f, 0.5f}) {
+                const Vec3 across{std::cos(zone.yaw) * side * def.radius, 0.12f, -std::sin(zone.yaw) * side * def.radius};
+                EffectShape& stream = b.add(EffectKind::Streak, across, 0.08f, 0.1f + 0.7f * beat);
+                stream.yaw = zone.yaw, stream.height = def.radius, stream.alpha = shown;
+            }
+            break;
+        case ZoneKind::Decoy: {
+            EffectShape& body = steady(EffectKind::Ghost, 0.95f);
+            body.height = 1.9f, body.span = 1.0f;
+            for (const float height : {0.55f, 1.05f, 1.55f}) b.add(EffectKind::GearRing, {0, height, 0}, 0.34f, STEADY_RUNE_AGE).alpha = shown;
+            b.add(EffectKind::Shockwave, {}, def.radius, 1.0f - beat).alpha = 0.3f * shown;
+            break;
+        }
+        case ZoneKind::Illusion: {
+            const Vec3 beside{std::cos(anchor.yaw) * 0.9f, 0, -std::sin(anchor.yaw) * 0.9f};
+            EffectShape& body = b.add(EffectKind::Ghost, beside, 0.95f, STEADY_RUNE_AGE);
+            body.height = 1.9f, body.span = 1.0f, body.alpha = shown;
+            break;
+        }
     }
 }
 
@@ -507,7 +603,7 @@ void appendProjectileEffect(AbilityId id, Vec3 pos, float yaw, std::vector<Effec
 }
 
 void appendProjectileEffect(const SkillDef& def, int generation, Vec3 pos, float yaw, std::vector<EffectShape>& out) {
-    if (def.build.invested() == 0) return appendProjectileEffect(def.look, pos, yaw, out);
+    if (def.build.invested() == 0 && !isGearAbility(def.id)) return appendProjectileEffect(def.look, pos, yaw, out);
     EffectAnchor anchor;
     anchor.pos = pos, anchor.yaw = yaw;
     Brush b{AbilityVisualController::palette(def), anchor, out};

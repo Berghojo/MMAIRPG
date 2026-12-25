@@ -72,6 +72,8 @@ void Game::collectRewards(float dt) {
             case RewardNotice::Experience: toast(fmt("+%d Erfahrung", n.amount), packColor(178, 150, 236)); break;
             case RewardNotice::Coins: toast(fmt("+%d Kronen", n.amount) + (n.text == "Muenzen" ? "" : " (" + n.text + ")"), hud::GOLD); break;
             case RewardNotice::Item: toast(n.amount > 1 ? fmt("%d x ", n.amount) + n.text : n.text, hud::TEXT); break;
+            case RewardNotice::Legendary: toast("Legendaer: " + n.text, packColor(255, 150, 50)); break;
+            case RewardNotice::Material: toast(fmt("+%d ", n.amount) + n.text, packColor(255, 190, 110)); break;
             case RewardNotice::LevelUp: toast(fmt("Stufe %d erreicht", n.amount), hud::STEAM); break;
             case RewardNotice::QuestStarted: toast("Neuer Auftrag: " + n.text, hud::GOLD); break;
             case RewardNotice::QuestDone: toast("Auftrag erfuellt: " + n.text, hud::GOOD); break;

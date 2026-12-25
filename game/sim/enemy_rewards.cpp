@@ -48,6 +48,17 @@ void WorldSim::gainItem(int item, int count) {
         if (enemies_->quests[q].collectItem == item) advanceQuest(int(q), count);
 }
 
+void WorldSim::gainLegendary(const LegendaryLoot& loot) {
+    if (loot.collection < 0) return;
+    const LegendaryCatalog& catalog = legendaryCatalog();
+    const int before = equipment_.materials(loot.collection);
+    equipment_.addMaterials(loot.collection, loot.materials);
+    if (loot.item != NO_ITEM && equipment_.acquire(loot.item)) notices_.push_back({RewardNotice::Legendary, catalog.items[size_t(loot.item)].name, 1});
+    const int gained = equipment_.materials(loot.collection) - before;
+    if (gained > 0) notices_.push_back({RewardNotice::Material, catalog.collections[size_t(loot.collection)].materialName, gained});
+    districtLoot_ = loot;
+}
+
 void WorldSim::rollLoot(const LootTable& table) {
     if (const int coins = rng_.intRange(table.coinsMin, table.coinsMax); coins > 0) {
         progress_.coins += coins;
@@ -125,6 +136,7 @@ void WorldSim::saveProgress(SaveGame& save) const {
     save.keyLevel = run_.keyLevel;
     save.abilities.clear();
     for (const auto& [id, build] : progress_.evolution.builds) save.abilities[id] = {build.rank(0), build.rank(1), build.rank(2)};
+    CharacterEquipmentPersistence::store(equipment_.state(), save);
     if (!enemies_) return;
     for (size_t i = 0; i < progress_.items.size(); ++i) {
         const std::string& id = enemies_->items[i].id;
@@ -145,6 +157,7 @@ void WorldSim::restoreProgress(const SaveGame& save) {
     for (const auto& [id, ranks] : save.abilities) evolution.builds[id] = buildOf(ranks[0], ranks[1], ranks[2]);
     skillPoints().repair(evolution, progress_.level);
     adoptEvolution(evolution);
+    restoreEquipment(CharacterEquipmentPersistence::restore(save));
     if (!enemies_) return;
     for (size_t i = 0; i < progress_.items.size(); ++i) {
         const auto saved = save.items.find(enemies_->items[i].id);

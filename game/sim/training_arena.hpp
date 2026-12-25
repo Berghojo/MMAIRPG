@@ -42,7 +42,7 @@ public:
     WorldSim& sim() { return *sim_; }
     const WorldSim& sim() const { return *sim_; }
     Actor& performer() { return sim_->player(); }
-    const SkillDef& ability() const { return skillOf(sim_->actors()[0], slot_); }
+    const SkillDef& ability() const { return abilityDef(classDef(sim_->actors()[0].cls).skills[size_t(slot_)].id, build_); }
     const ArenaReport& report() const { return report_; }
     bool resting() const { return rest_ > 0; }
     float floor() const { return height_; }
@@ -68,6 +68,7 @@ private:
     mm::Vec2 at_;
     float height_ = 0, yaw_ = 0;
     int slot_ = 0;
+    AbilityBuild build_;
     std::array<int, TARGETS> targets_{};
     int ally_ = 0;
     size_t targetCount_ = TARGETS;

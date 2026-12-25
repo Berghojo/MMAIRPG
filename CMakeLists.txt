@@ -139,7 +139,7 @@ add_library(mm_game_logic STATIC
   game/sim/npc_anim.cpp
   game/sim/clip_anim.cpp
   game/sim/ability.cpp game/sim/classes.cpp
-  game/sim/ability_run.cpp game/sim/ability_movement.cpp game/sim/ability_triggers.cpp game/sim/ability_library.cpp game/sim/ability_composer.cpp game/sim/skill_points.cpp game/sim/training_arena.cpp game/sim/combat_net.cpp game/sim/skill_anim.cpp
+  game/sim/ability_run.cpp game/sim/ability_movement.cpp game/sim/ability_triggers.cpp game/sim/legendary_defs.cpp game/sim/equipment.cpp game/sim/legendary_effects.cpp game/sim/legendary_rewards.cpp game/sim/ability_library.cpp game/sim/ability_composer.cpp game/sim/skill_points.cpp game/sim/training_arena.cpp game/sim/combat_net.cpp game/sim/skill_anim.cpp
   game/sim/party.cpp
   game/sim/skills.cpp
   game/sim/enemy_anim.cpp
@@ -284,7 +284,7 @@ endif()
 
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_evolution.cpp tests/test_enemies.cpp tests/test_events.cpp tests/test_districts.cpp tests/test_save.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_evolution.cpp tests/test_enemies.cpp tests/test_events.cpp tests/test_districts.cpp tests/test_save.cpp tests/test_legendary.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_definitions(mm_tests PRIVATE MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts"
                                               MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"

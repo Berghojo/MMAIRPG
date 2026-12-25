@@ -19,6 +19,7 @@ struct CommandPacket {
     uint32_t seq = 0;
     PlayerInput input;
     std::vector<EvolutionRequest> evolution;  // wishes to invest or reset; the server checks points, order and price
+    std::vector<EquipmentRequest> equipment;  // wishes about legendary gear; the server checks owner, class, level and price
 };
 
 /** What a client learns about another body. */
@@ -54,6 +55,9 @@ struct CombatSnapshot {
     int level = 1, coins = 0;
     std::vector<EvolutionAnswer> answers;  // to the evolution requests since the previous snapshot
     uint64_t abilityFingerprint = 0;       // the server's ability library
+    EquipmentState equipment;
+    std::vector<EquipmentAnswer> equipmentAnswers;
+    uint64_t legendaryFingerprint = 0;
     std::vector<Telegraph> telegraphs;
     std::vector<WorldEvent> worldEvents;
     std::optional<DistrictNews> district;
@@ -80,6 +84,7 @@ private:
     std::deque<CommandPacket> queue_;
     std::vector<CombatEvent> events_;
     std::vector<EvolutionAnswer> answers_;
+    std::vector<EquipmentAnswer> equipmentAnswers_;
     PlayerInput held_;
     uint32_t ack_ = 0, tick_ = 0;
     std::optional<uint32_t> newsAt_, briefAt_;
@@ -94,9 +99,11 @@ public:
     std::vector<CommandPacket> step(const PlayerInput& input);
     /** Goes out with the next command. Nothing changes here until the server's snapshot says so. */
     void request(const EvolutionRequest& wish) { wishes_.push_back(wish); }
+    void request(const EquipmentRequest& wish) { gearWishes_.push_back(wish); }
     /** False once a server with other ability files answered: its composed abilities would differ from ours. */
     bool sameAbilities() const { return sameAbilities_; }
     const std::vector<EvolutionAnswer>& answers() const { return answers_; }
+    const std::vector<EquipmentAnswer>& equipmentAnswers() const { return equipmentAnswers_; }
     void receive(const CombatSnapshot& snapshot);
     /** Where the own figure is drawn: the prediction plus a correction that fades out. */
     mm::Vec3 shownPosition();
@@ -121,6 +128,8 @@ private:
     std::vector<CombatEvent> predicted_;
     std::vector<EvolutionRequest> wishes_;
     std::vector<EvolutionAnswer> answers_;
+    std::vector<EquipmentRequest> gearWishes_;
+    std::vector<EquipmentAnswer> equipmentAnswers_;
     bool sameAbilities_ = true;
     mm::Vec3 offset_;
     float clock_ = 0;

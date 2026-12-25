@@ -575,6 +575,7 @@ void WorldSim::rewardEvent(const WorldEvent& e, EventOutcome outcome) {
         notices_.push_back({RewardNotice::Coins, def.name, coins});
     }
     grantExperience(int(std::lround(float(def.xp) * share)));
+    if (map_) gainLegendary(ContributionRewardManager::forEvent(map_->id, def.phases, share));
 }
 
 void WorldSim::advanceEvent(WorldEvent& e, EventOutcome outcome) {
