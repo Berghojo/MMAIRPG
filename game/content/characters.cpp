@@ -1,6 +1,7 @@
 #include "game/content/characters.hpp"
 #include "game/content/carved_body.hpp"
 #include "game/content/carved_head.hpp"
+#include "game/content/character_parts.hpp"
 #include "game/content/humanbeard.hpp"
 #include "game/content/humanface.hpp"
 
@@ -29,6 +30,46 @@ using namespace mm;
 using sculpt::Layer;
 using sculpt::Sculptor;
 using sculpt::Shape;
+
+MeshData simplifyMakeHuman(const MeshData& md, float maxError, size_t targetTriangles) {
+    std::vector<Vec3> pos;
+    pos.reserve(md.vertices.size());
+    for (const MeshVertex& v : md.vertices) pos.push_back({v.px, v.py, v.pz});
+    std::vector<uint32_t> idx = md.indices, origin;
+    simplifyMesh(pos, idx, maxError, targetTriangles, &origin);
+    MeshData out;
+    out.indices = std::move(idx);
+    for (size_t i = 0; i < pos.size(); ++i) {
+        MeshVertex v = md.vertices[origin[i]];
+        v.px = pos[i].x, v.py = pos[i].y, v.pz = pos[i].z;
+        out.vertices.push_back(v);
+        out.skin.push_back(md.skin[origin[i]]);
+    }
+    return out;
+}
+
+void leaveFeetBare(const Sculptor& S, MeshData& boot) {
+    constexpr float SHAFT_ENDS_ABOVE_ANKLE = 0.045f;
+    const float hem = S.P(S.r.foot[0], {0, 0, 0}).y + SHAFT_ENDS_ABOVE_ANKLE;
+    std::vector<uint32_t> kept;
+    for (size_t t = 0; t + 2 < boot.indices.size(); t += 3) {
+        const uint32_t corners[3] = {boot.indices[t], boot.indices[t + 1], boot.indices[t + 2]};
+        const bool reachesShaft = std::any_of(corners, corners + 3, [&](uint32_t i) { return boot.vertices[i].py > hem; });
+        if (reachesShaft) kept.insert(kept.end(), corners, corners + 3);
+    }
+    boot.indices = std::move(kept);
+    for (MeshVertex& v : boot.vertices) v.py = std::max(v.py, hem);
+}
+
+void bareHandsAndFeet(const Sculptor& S, MeshData& skin) {
+    for (size_t i = 0; i < skin.vertices.size(); ++i) {
+        int bare = 0;
+        for (int k = 0; k < 4; ++k)
+            for (int bone : {S.r.hand[0], S.r.hand[1], S.r.foot[0], S.r.foot[1]})
+                if (skin.skin[i].bone[k] == bone) bare += skin.skin[i].weight[k];
+        skin.vertices[i].r = uint8_t(std::min(bare, 255));
+    }
+}
 
 namespace {
 
@@ -350,26 +391,6 @@ MeshData fitMakeHumanMesh(const Sculptor& S, const MeshData& src) {
         md.indices.insert(md.indices.end(), {a, b, c});
     }
     return md;
-}
-
-/** A level of detail of a MakeHuman mesh: unused vertices dropped, edges collapsed within `maxError` metres (and
- * down to `targetTriangles` if given). UV seams are open boundaries in the split render mesh and stay put; vertices
- * keep their attributes. */
-MeshData simplifyMakeHuman(const MeshData& md, float maxError, size_t targetTriangles = 0) {
-    std::vector<Vec3> pos;
-    pos.reserve(md.vertices.size());
-    for (const MeshVertex& v : md.vertices) pos.push_back({v.px, v.py, v.pz});
-    std::vector<uint32_t> idx = md.indices, origin;
-    simplifyMesh(pos, idx, maxError, targetTriangles, &origin);
-    MeshData out;
-    out.indices = std::move(idx);
-    for (size_t i = 0; i < pos.size(); ++i) {
-        MeshVertex v = md.vertices[origin[i]];
-        v.px = pos[i].x, v.py = pos[i].y, v.pz = pos[i].z;
-        out.vertices.push_back(v);
-        out.skin.push_back(md.skin[origin[i]]);
-    }
-    return out;
 }
 
 /** Bones whose skin is the face and scalp: the head and every bone below it in the hierarchy (jaw, eyes). */
@@ -1618,20 +1639,6 @@ namespace {
 
 using GarmentLods = std::array<std::vector<std::pair<int, MeshData>>, CHARACTER_LODS>;
 
-/** Ratfolk walk on their paws and automatons on their metal feet: of a boot they wear the shaft, cut straight over the ankle. */
-void leaveFeetBare(const Sculptor& S, MeshData& boot) {
-    constexpr float SHAFT_ENDS_ABOVE_ANKLE = 0.045f;
-    const float hem = S.P(S.r.foot[0], {0, 0, 0}).y + SHAFT_ENDS_ABOVE_ANKLE;
-    std::vector<uint32_t> kept;
-    for (size_t t = 0; t + 2 < boot.indices.size(); t += 3) {
-        const uint32_t corners[3] = {boot.indices[t], boot.indices[t + 1], boot.indices[t + 2]};
-        const bool reachesShaft = std::any_of(corners, corners + 3, [&](uint32_t i) { return boot.vertices[i].py > hem; });
-        if (reachesShaft) kept.insert(kept.end(), corners, corners + 3);
-    }
-    boot.indices = std::move(kept);
-    for (MeshVertex& v : boot.vertices) v.py = std::max(v.py, hem);
-}
-
 GarmentLods fitGarments(const Sculptor& S, int lodCount) {
     GarmentLods out;
     if (!S.mh) return out;
@@ -1678,17 +1685,6 @@ void dropInsideClothes(const Sculptor& S, MeshData& mesh) {
     for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3)
         if (!inside[mesh.indices[t]] || !inside[mesh.indices[t + 1]] || !inside[mesh.indices[t + 2]]) kept.insert(kept.end(), {mesh.indices[t], mesh.indices[t + 1], mesh.indices[t + 2]});
     mesh.indices = std::move(kept);
-}
-
-/** Hands and feet of ratfolk are bare; the share goes where humans carry their beard shadow. */
-void bareHandsAndFeet(const Sculptor& S, MeshData& skin) {
-    for (size_t i = 0; i < skin.vertices.size(); ++i) {
-        int bare = 0;
-        for (int k = 0; k < 4; ++k)
-            for (int bone : {S.r.hand[0], S.r.hand[1], S.r.foot[0], S.r.foot[1]})
-                if (skin.skin[i].bone[k] == bone) bare += skin.skin[i].weight[k];
-        skin.vertices[i].r = uint8_t(std::min(bare, 255));
-    }
 }
 
 void appendCarvedBody(const Sculptor& S, const GarmentLods& garments, CharacterModel& m) {

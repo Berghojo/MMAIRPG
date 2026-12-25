@@ -3,11 +3,13 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "game/content/maps.hpp"
 #include "game/content/minimap_map.hpp"
+#include "game/sim/appearance_persistence.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/ui/hero_menu.hpp"
 
@@ -23,6 +25,11 @@ struct SavedPiece {
     std::array<int, PIECE_COLOURS> colours{};
 };
 
+struct SavedGear {
+    int cls = 0, slot = 0;
+    std::string item, look;
+};
+
 struct SaveGame {
     int level = 1, xp = 0, coins = 0, keyLevel = 1;
     float gear = 1;
@@ -31,8 +38,12 @@ struct SaveGame {
     std::optional<ClassId> cls;
     Sex sex = Sex::Female;
     std::vector<SavedPiece> outfit;
+    std::optional<SavedAppearance> appearance;
     std::map<std::string, std::array<int, EVOLUTION_DIRECTIONS>> abilities;  // invested ranks per direction
     std::map<std::string, std::vector<MapPin>> pins;  // the player's map markers by map key
+    std::map<std::string, int> legendary, materials;  // upgrade levels of owned items, boss materials
+    std::set<std::string> looks;
+    std::vector<SavedGear> worn;
     std::string world, events;
     double worldTime = 0;
 };

@@ -16,6 +16,8 @@ class Sculptor;
 
 enum class CarvedPurpose : uint32_t { Fixed, Face, Beard, Eye, Tail, UpperLid, LowerLid, Mouth, Count };
 
+constexpr uint8_t BEARD_PIECE_TAG = 1;
+
 struct CarvedVertex {
     mm::Vec3 pos;
     mm::Vec3 normal;
@@ -70,5 +72,8 @@ bool hasCarvedHead(const Appearance& look);
 void cutOwnHead(const sculpt::Sculptor& S, mm::MeshData& skin);
 void appendCarvedHead(const sculpt::Sculptor& S, CharacterModel& model, int firstLod, int lastLod);
 FaceRig carvedFaceRig(const sculpt::Sculptor& S);
+
+enum class CarvedRole { Head, Hair, Beard };
+void appendCarvedAsset(const sculpt::Sculptor& S, const std::string& name, CarvedRole role, CharacterModel& model, int lod);
 
 }  // namespace game

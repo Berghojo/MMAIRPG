@@ -96,6 +96,7 @@ void TrainingArena::resetDummy() {
 
 void TrainingArena::start(int slot, AbilityBuild build) {
     slot_ = slot;
+    build_ = build;
     EvolutionProgress evolution;
     evolution.builds[abilityLibrary().find(classDef(performer().cls).skills[size_t(slot)].id)->id] = build;
     sim_->adoptEvolution(evolution);
@@ -107,6 +108,7 @@ void TrainingArena::start(int slot, AbilityBuild build) {
 void TrainingArena::beginRound() {
     Actor& p = performer();
     p.ability = {};
+    p.evolution[size_t(slot_)] = build_;
     resetBodies();
     resetSkills(p);
     rest_ = roundTime_ = 0;

@@ -12,6 +12,7 @@ constexpr float PANEL_MARGIN = 20, PANEL_PADDING = 22, PANEL_WIDTH = 760, PANEL_
 constexpr float TITLE_HEIGHT = 66, FOOTER_HEIGHT = 46, COLUMN_GAP = 16, SLOT_COLUMN_SHARE = 0.44f;
 constexpr float SLOT_GAP = 6, SLOT_MIN_HEIGHT = 36, SLOT_MAX_HEIGHT = 62, STATS_HEIGHT = 124;
 constexpr float ITEM_ROW_HEIGHT = 32, SCROLLBAR_WIDTH = 8;
+constexpr float TAB_WIDTH = 170, TAB_HEIGHT = 30;
 constexpr float COLOUR_HEADER_HEIGHT = 24, COLOUR_SWATCH_SIZE = 28, COLOUR_SWATCH_GAP = 6, COLOUR_BLOCK_GAP = 10;
 
 bool isArmourSlot(int slot) { return slot >= 0 && slot < EQ_ARMOUR_SLOTS; }
@@ -71,6 +72,20 @@ void HeroLoadouts::setBase(int look, const Appearance& base) {
     base_[size_t(look)] = base;
     armour_[size_t(look)] = armourOf(base);
     colours_[size_t(look)] = base.pieceColours;
+}
+
+void HeroLoadouts::rebase(int look, const Appearance& base) {
+    const Appearance previous = base_[size_t(look)];
+    const ArmourSet worn = armour_[size_t(look)];
+    const PieceColourSet colours = colours_[size_t(look)];
+    setBase(look, base);
+    for (int slot = 0; slot < EQ_ARMOUR_SLOTS; ++slot) {
+        const size_t s = size_t(slot);
+        const bool altered = worn[s] != previous.equipment[s] || colours[s] != previous.pieceColours[s];
+        if (!altered || !canEquip(base.species, worn[s], EquipSlot(slot))) continue;
+        armour_[size_t(look)][s] = worn[s];
+        colours_[size_t(look)][s] = colours[s];
+    }
 }
 
 bool HeroLoadouts::put(int look, int slot, int item) {
@@ -256,6 +271,8 @@ HeroLayout heroMenuLayout(int width, int height, float unit) {
     const HeroBox& panel = layout.panel;
     layout.titleY = panel.y + padding + 20 * unit;
     layout.ornamentY = panel.y + padding + 48 * unit;
+    const float tabW = TAB_WIDTH * unit, tabH = TAB_HEIGHT * unit, tabY = layout.titleY - tabH / 2;
+    layout.tabs = {HeroBox{panel.x + padding, tabY, tabW, tabH}, HeroBox{panel.x + panelW - padding - tabW, tabY, tabW, tabH}};
 
     const float bodyY = panel.y + padding + TITLE_HEIGHT * unit;
     const float bodyH = panelH - 2 * padding - (TITLE_HEIGHT + FOOTER_HEIGHT) * unit;

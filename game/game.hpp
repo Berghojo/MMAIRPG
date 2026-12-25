@@ -26,6 +26,7 @@
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
 #include "game/content/class_sets.hpp"
+#include "game/content/relic_looks.hpp"
 #include "game/content/authored_map.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/raid_boss_models.hpp"
@@ -38,6 +39,7 @@
 #include "game/content/ability_effects.hpp"
 #include "game/projectile_models.hpp"
 #include "game/sim/npc.hpp"      // NPC
+#include "game/civilian_view.hpp"
 #include "game/content/minimap_map.hpp"
 #include "game/sim/save_game.hpp"
 #include "game/sim/sector_collision.hpp"
@@ -47,6 +49,8 @@
 #include "game/ui/hud_kit.hpp"     // HUD look
 #include "game/sim/training_arena.hpp"
 #include "game/ui/evolution_menu.hpp"
+#include "game/ui/appearance_menu.hpp"
+#include "game/ui/legendary_menu.hpp"
 #include "game/ui/hero_menu.hpp"
 #include "game/ui/pause_menu.hpp"  // MENU
 #include "game/ui/hud_icons.hpp"
@@ -100,6 +104,8 @@ struct GameOptions {
     float turnaroundShrugDegrees = 0.0f;
     bool showcaseNaked = false;
     ClassSet classSet = ClassSet::Messing;
+    int lootCollection = -1, lootLevel = 0;  // start with a whole legendary set (for trying it out)
+    int relicCollection = -1, relicOrnaments = 0;  // showcase in a world boss collection
     int armorTier = 0;
     bool showcaseLegendaryWeapons = false;
     int showcaseSkill = -1;
@@ -111,6 +117,11 @@ struct GameOptions {
     bool audio = true;    // false: --no-audio (and headless screenshots)
     float volume = 0.8f;  // master volume 0..1 (--volume)
     // ---- /AUDIO
+    std::optional<WorldPhase> forcedPhase;
+    bool civilianShowcase = false;
+    int civilianFirst = 1;
+    int civilianCount = 8;
+    bool civilianNamed = false;
 };
 
 class Crowd;  // NPC
@@ -144,6 +155,7 @@ public:
     static constexpr int SHOWCASE_ALL = int(Archetype::Count);
     static constexpr int SHOWCASE_CLASSES = int(Archetype::Count) + 1;
     static constexpr int SHOWCASE_ENEMIES = int(Archetype::Count) + 2;
+    static constexpr int SHOWCASE_CIVILIANS = int(Archetype::Count) + 3;
     bool previewEnemies(const std::string& which, const std::string& motion, float seconds);
     bool startEnemyFight(const std::string& id);
     bool visitPatrol();
@@ -180,6 +192,7 @@ private:
         uint8_t motion = 0, hand = 0;
         mm::Vec3 pivot, axis;
         float amount = 0;
+        std::optional<mm::Vec3> ownColour{};  // of a relic weapon or ornament
     };
     /** GPU handles of one archetype: skinned slot meshes per LOD + rigidly attached parts. */
     struct Model {
@@ -194,7 +207,7 @@ private:
     /** Materials of an archetype's slots (see CharSlot). */
     using Look = std::array<SlotMaterial, SLOT_COUNT>;
     void buildCharacterModels();
-    static void addRigidPart(Model& model, const RigidPart& part, const std::array<mm::MeshHandle, CharacterModel::LODS>& lods);
+    static void addRigidPart(Model& model, const Appearance& look, const RigidPart& part, const std::array<mm::MeshHandle, CharacterModel::LODS>& lods);
     void addCharacter(const Actor& a, const Look& look);
     FacePose faceOf(const Actor& a) const;
     void updateCamera(float dt);
@@ -240,7 +253,7 @@ private:
     void drawCrosshair(const hud::Kit& K, int w, int h);
     void reserveHeroBanks();
     bool updateHeroMenu(mm::Input& in);
-    void updateHeroCamera(mm::Input& in, double mouseDx, double mouseDy);
+    void updateHeroCamera(mm::Input& in, double mouseDx, double mouseDy, float dt);
     void readHeroKeys(mm::Input& in);
     void readHeroMouse(mm::Input& in);
     void openHeroMenu();
@@ -251,6 +264,38 @@ private:
     void installFinishedHeroModel();
     void installHeroBuild(const HeroBuild& build);
     void drawHeroMenu(int w, int h);
+    void drawLookPage(const hud::Kit& K, const HeroLayout& L);
+    Appearance classDefault(int look) const;
+    Appearance styledBase(int look) const;
+    bool needsOwnModel(int look) const;
+    float heightOf(const Actor& a) const;
+    Species speciesOf(const Actor& a) const;
+    void restyleHeroes();
+    void settleHeroModel();
+    LookSubject lookSubject() const;
+    void chooseHeroLook(const LookChoice& choice);
+    bool chooseCatalogEntry(const std::string& id);
+    void setHeroPage(bool appearance);
+    void closeHeroMenu();
+    bool clickHeroTab(mm::Input& in);
+    void pressLookKey(HeroKey heroKey);
+    void readLookMouse(mm::Input& in);
+    void updatePreviewView(mm::Input& in, double mouseDx, double mouseDy, float dt);
+    void aimHeroPreview();
+    void showAppearanceUi(const std::string& tokens);
+    AppearanceMenu lookMenu_;
+    PreviewView preview_;
+    std::optional<SavedAppearance> heroStyle_;
+    std::array<std::optional<SavedAppearance>, size_t(Species::Count)> styleMemory_{};
+    bool headwearShown_ = false;
+    bool previewDrag_ = false;
+    std::optional<Appearance> heroRequested_;
+    int heroRequestedLook_ = -1;
+    float heroHeight_ = 1;
+    mm::Vec3 heroHead_;
+    Species heroSpecies_ = Species::Human;
+    Appearance heroLook(int look) const;
+    void followRelics();
     int playerLook() const { return std::clamp(sim_->player().look, 0, CLASS_LOOKS - 1); }
     bool wearsHeroModel(const Actor& a) const { return heroModelLive_ && a.id == shownSim().player().id && int(archetypeOf(a)) == heroModelLook_; }
     const Model& modelOf(const Actor& a) const { return wearsHeroModel(a) ? heroModel_ : models_[size_t(archetypeOf(a))]; }
@@ -285,8 +330,24 @@ private:
     float previewDistance_ = 12.5f;
     float evolutionTime_ = 0, evolutionHp_ = 0;
     float evolutionMouseX_ = 0, evolutionMouseY_ = 0;
+    void openLegendary();
+    bool updateLegendary(mm::Input& in);
+    void readLegendaryMouse(mm::Input& in, LegendaryWallet wallet);
+    void askForEquipment(const std::optional<EquipmentRequest>& request);
+    void lookAroundHero(const mm::Input& in, float mouseDx, float wheel);
+    void makeRoomForLegendary();
+    void ensureLegendaryIcons();
+    void grantLoot();
+    void drawLegendary(int w, int h);
+    void drawLegendaryIcon(const hud::Kit& K, const HeroBox& box, int item, bool owned) const;
+    void drawLegendaryCollections(const hud::Kit& K, const LegendaryLayout& L);
+    void drawLegendaryPieces(const hud::Kit& K, const LegendaryLayout& L);
+    void drawLegendaryDetails(const hud::Kit& K, const LegendaryLayout& L);
+    LegendaryMenu legendaryMenu_;
+    std::unique_ptr<mm::Texture> legendaryIcons_;
     HeroMenu heroMenu_;
     HeroLoadouts heroLoadouts_;
+    std::array<uint8_t, EQ_COUNT> heroRelics_{};
     SaveFile save_;
     float saveTimer_ = 0;
     void openSave();
@@ -555,7 +616,7 @@ private:
     std::vector<FloatText> texts_;
     mm::Rng fx_{4242};
     float camYaw_ = 0, camPitch_ = 0.25f, camDist_ = 4.6f, camDistSmooth_ = 4.6f;
-    bool captureClick_ = false;
+    bool attackSwallowed_ = false;
     int lockTarget_ = 0;
     mm::Vec3 camFocus_;
     mm::CameraCollisionState camColState_;
@@ -610,7 +671,10 @@ private:
     // ---- NPC
     void updateNpcs(float dt);
     std::unique_ptr<NpcSim> npcs_;
+    std::unique_ptr<CivilianKit> civilians_;
     std::unique_ptr<Crowd> crowd_;
+    CivilEnvironment civilEnvironment() const;
+    void addCivilianShowcase();
     bool npcsPopulated_ = false;
     // the static light list; city gas lamps map to the LampPost POI the lamplighters tend (-1: always lit)
     std::vector<mm::PointLight> gasLights_;

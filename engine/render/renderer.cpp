@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <tuple>
 
 #include "engine/render/shaders_mesh.hpp"
 #include "engine/render/shaders_city.hpp"
@@ -568,7 +569,8 @@ void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
     list.sorted.clear();
     for (const DynamicInstance& d : *dynamic_)
         if (!shadow || d.castsShadow) list.sorted.push_back(&d);
-    std::sort(list.sorted.begin(), list.sorted.end(), [&](auto a, auto b) { return std::pair(twoSided(a), meshOf(a).firstIndex) < std::pair(twoSided(b), meshOf(b).firstIndex); });
+    auto batchKey = [&](const DynamicInstance* d) { return std::tuple(twoSided(d), meshOf(d).firstIndex, meshOf(d).indexCount); };
+    std::sort(list.sorted.begin(), list.sorted.end(), [&](auto a, auto b) { return batchKey(a) < batchKey(b); });
     auto sqrt8 = [](float c) { return uint32_t(std::lround(std::sqrt(std::clamp(c, 0.0f, 1.0f)) * 255.0f)); };
     list.data.clear();
     for (const DynamicInstance* d : list.sorted) {
@@ -596,14 +598,14 @@ void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
             g.surface.w = -1;  // flag: the attributes hold piece colours (body relief, the other use of w, needs a detail layer)
         }
     }
-    // one indirect command per distinct mesh: every pass draws all dynamic meshes with one call
+    // one indirect command per distinct index range: every pass draws all dynamic meshes with one call
     list.cmds.clear();
     list.firstTwoSided = 0;
     list.tris = 0;
     for (size_t i = 0; i < list.sorted.size();) {
         const MeshHandle& m = meshOf(list.sorted[i]);
         size_t j = i;
-        while (j < list.sorted.size() && meshOf(list.sorted[j]).firstIndex == m.firstIndex) ++j;
+        while (j < list.sorted.size() && batchKey(list.sorted[j]) == batchKey(list.sorted[i])) ++j;
         if (!twoSided(list.sorted[i])) ++list.firstTwoSided;
         list.cmds.push_back({m.indexCount, uint32_t(j - i), m.firstIndex, m.baseVertex, uint32_t(i)});
         list.tris += int64_t(m.indexCount / 3) * int64_t(j - i);

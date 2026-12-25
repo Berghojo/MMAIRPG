@@ -6,6 +6,7 @@
 #include <mutex>
 
 #include "engine/core/bytes.hpp"
+#include "game/content/civil_defs.hpp"
 #include "game/content/model_asset.hpp"
 #include "game/content/sculpt.hpp"
 
@@ -336,14 +337,34 @@ CarvedMesh movedToChin(CarvedMesh mesh, const CarvedFace& carvedOn, const HeadPl
     return mesh;
 }
 
-void appendAsset(const Sculptor& S, const HeadPlacement& place, const CarvedAsset& asset, const FaceRig& rig, bool hair, CharacterModel& model, int lod) {
+enum class CarvedKind { Head, Hair, ShapedHair, Beard };
+
+void appendAsset(const Sculptor& S, const HeadPlacement& place, const CarvedAsset& asset, const FaceRig& rig, CarvedKind kind, CharacterModel& model, int lod) {
     for (const CarvedPart& part : asset.parts) {
         const bool foreignChin = part.purpose == CarvedPurpose::Beard && asset.face.chin != place.chin;
         const CarvedMesh mesh = foreignChin ? movedToChin(part.lods[size_t(lod)], asset.face, place) : part.lods[size_t(lod)];
         const bool skin = part.purpose == CarvedPurpose::Face && part.slot == SKIN;
-        const bool underHeadwear = hair && part.purpose != CarvedPurpose::Beard;
-        appendMesh(model.lods[size_t(lod)].slots[size_t(part.slot)], skin ? faceMesh(S, place, part, mesh, rig) : attachedMesh(S, place, part, mesh, rig, underHeadwear));
+        const bool underHeadwear = kind == CarvedKind::Hair && part.purpose != CarvedPurpose::Beard;
+        MeshData built = skin ? faceMesh(S, place, part, mesh, rig) : attachedMesh(S, place, part, mesh, rig, underHeadwear);
+        if (kind == CarvedKind::Beard && part.slot == HAIR)
+            for (MeshVertex& v : built.vertices) v.g = BEARD_PIECE_TAG;
+        appendMesh(model.lods[size_t(lod)].slots[size_t(part.slot)], built);
     }
+}
+
+const FaceDefinition* chosenFace(const Appearance& look, bool feminine) {
+    const FaceDefinition* face = look.face ? civilCatalog().face(look.face - 1) : nullptr;
+    const bool fitting = face && face->species == look.species && (face->sex == Sex::Female) == feminine;
+    return fitting ? face : nullptr;
+}
+
+template <typename Definition>
+const Definition* ofSpecies(const Definition* d, const Appearance& look) {
+    return d && d->species & 1 << int(look.species) ? d : nullptr;
+}
+
+const HairstyleDefinition* chosenHair(const Appearance& look) {
+    return look.hairStyle ? ofSpecies(civilCatalog().hairstyle(look.hairStyle - 1), look) : nullptr;
 }
 
 }  // namespace
@@ -377,7 +398,11 @@ const CarvedAsset* cachedCarvedAsset(const std::string& name, const std::string&
 }
 
 std::string carvedHeadName(const Appearance& look) {
-    const std::string sex = Physique::of(look).fem > 0.5f ? "_f" : "_m";
+    const bool feminine = Physique::of(look).fem > 0.5f;
+    if (const FaceDefinition* face = chosenFace(look, feminine)) return face->asset;
+    if (look.species == Species::Automaton && look.mechanicalHead)
+        if (const MechanicalHeadDefinition* head = ofSpecies(civilCatalog().mechanicalHead(look.mechanicalHead - 1), look)) return head->asset;
+    const std::string sex = feminine ? "_f" : "_m";
     switch (look.species) {
         case Species::Automaton: return "automaton" + sex;
         case Species::Ratfolk: return "rat" + sex;
@@ -389,6 +414,7 @@ std::string carvedHeadName(const Appearance& look) {
 
 std::string carvedHairName(const Appearance& look) {
     if (look.species == Species::Automaton) return {};
+    if (const HairstyleDefinition* hair = chosenHair(look)) return hair->asset;
     const bool feminine = Physique::of(look).fem > 0.5f;
     if (look.species == Species::Ratfolk) return feminine ? "hair_tuft_tail" : "";
     switch (look.hair()) {
@@ -410,10 +436,11 @@ std::string carvedHairName(const Appearance& look) {
     }
 }
 
-/** A hood lies close to the head, so flat hair shows in its opening; short hair under a hat has no forelock to poke out below the brim. */
 std::string hairUnderHeadwear(const Sculptor& S) {
     const std::string own = carvedHairName(S.look);
     if (own.empty() || S.headwearRim < 0) return {};
+    if (const HairstyleDefinition* hair = chosenHair(S.look))
+        return S.openHood || S.headwearRim < sculpt::NO_HEADWEAR_RIM ? hairUnderHatAsset(*hair) : own;
     if (S.openHood) return hasHumanBody(S.look.species) ? "hair_combed_back" : "";
     const bool underBrim = S.headwearRim < sculpt::NO_HEADWEAR_RIM;
     return underBrim && own == "hair_combed_back" ? "hair_cropped" : own;
@@ -421,6 +448,8 @@ std::string hairUnderHeadwear(const Sculptor& S) {
 
 std::string carvedBeardName(const Appearance& look) {
     if (!hasHumanBody(look.species)) return {};
+    if (look.beardStyle)
+        if (const FacialHairDefinition* beard = ofSpecies(civilCatalog().facialHair(look.beardStyle - 1), look)) return beard->asset;
     switch (look.facialHair()) {
         case FacialHair::None:
         case FacialHair::Stubble: return {};
@@ -459,12 +488,21 @@ void appendCarvedHead(const Sculptor& S, CharacterModel& model, int firstLod, in
     const HeadPlacement place = placementOf(S);
     for (int lod = firstLod; lod <= std::min(lastLod, model.lodCount - 1); ++lod) {
         const FaceRig rig = lod < PROXY_LOD ? carvedFaceRig(S) : FaceRig{};
-        appendAsset(S, place, *head, rig, false, model, lod);
+        appendAsset(S, place, *head, rig, CarvedKind::Head, model, lod);
         const std::string hair = hairUnderHeadwear(S);
+        const CarvedKind hairKind = chosenHair(S.look) ? CarvedKind::ShapedHair : CarvedKind::Hair;
+        if (const CarvedAsset* asset = hair.empty() ? nullptr : cachedCarvedAsset(hair)) appendAsset(S, place, *asset, rig, hairKind, model, lod);
         const std::string beard = S.faceMasked ? std::string() : carvedBeardName(S.look);
-        for (const std::string& name : {hair, beard})
-            if (!name.empty() && cachedCarvedAsset(name)) appendAsset(S, place, *cachedCarvedAsset(name), rig, true, model, lod);
+        if (const CarvedAsset* asset = beard.empty() ? nullptr : cachedCarvedAsset(beard)) appendAsset(S, place, *asset, rig, CarvedKind::Beard, model, lod);
     }
+}
+
+void appendCarvedAsset(const Sculptor& S, const std::string& name, CarvedRole role, CharacterModel& model, int lod) {
+    const CarvedAsset* asset = cachedCarvedAsset(name);
+    if (!asset) return;
+    const FaceRig rig = lod < PROXY_LOD ? carvedFaceRig(S) : FaceRig{};
+    const CarvedKind kind = role == CarvedRole::Head ? CarvedKind::Head : role == CarvedRole::Hair ? CarvedKind::ShapedHair : CarvedKind::Beard;
+    appendAsset(S, placementOf(S), *asset, rig, kind, model, lod);
 }
 
 FaceRig carvedFaceRig(const Sculptor& S) {

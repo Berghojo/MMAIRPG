@@ -19,7 +19,7 @@ Vec2 finiteDirection(Vec2 v) {
 }
 
 PlayerInput withoutPresses(PlayerInput in) {
-    in.attack = in.dodge = in.jump = in.toggleWeapon = in.interact = false;
+    in.dodge = in.jump = in.toggleWeapon = in.interact = false;
     in.skill = -1;
     return in;
 }
@@ -32,6 +32,11 @@ PlayerInput merged(const PlayerInput& skipped, PlayerInput next) {
     next.interact |= skipped.interact;
     if (next.skill < 0) next.skill = skipped.skill;
     return next;
+}
+
+template <class Request>
+std::vector<Request> firstOf(const std::vector<Request>& all) {
+    return {all.begin(), all.begin() + std::ptrdiff_t(std::min(all.size(), MOST_REQUESTS_PER_COMMAND))};
 }
 
 RemoteBody between(const RemoteBody& a, const RemoteBody& b, float t) {
@@ -57,7 +62,7 @@ void CombatServer::receive(const std::vector<CommandPacket>& commands) {
     for (const CommandPacket& c : commands) {
         const uint32_t newest = queue_.empty() ? ack_ : queue_.back().seq;
         if (c.seq <= newest) continue;
-        queue_.push_back({c.seq, sanitizedInput(c.input), {c.evolution.begin(), c.evolution.begin() + std::ptrdiff_t(std::min(c.evolution.size(), MOST_REQUESTS_PER_COMMAND))}});
+        queue_.push_back({c.seq, sanitizedInput(c.input), firstOf(c.evolution), firstOf(c.equipment)});
     }
     while (queue_.size() > LONGEST_QUEUE) {
         const CommandPacket skipped = std::move(queue_.front());
@@ -65,6 +70,7 @@ void CombatServer::receive(const std::vector<CommandPacket>& commands) {
         CommandPacket& next = queue_.front();
         next.input = merged(skipped.input, next.input);
         next.evolution.insert(next.evolution.begin(), skipped.evolution.begin(), skipped.evolution.end());
+        next.equipment.insert(next.equipment.begin(), skipped.equipment.begin(), skipped.equipment.end());
         ++refused_;
     }
 }
@@ -75,6 +81,7 @@ void CombatServer::tick() {
         input = queue_.front().input;
         ack_ = queue_.front().seq;
         for (const EvolutionRequest& wish : queue_.front().evolution) answers_.push_back(sim_.requestEvolution(wish));
+        for (const EquipmentRequest& wish : queue_.front().equipment) equipmentAnswers_.push_back(sim_.requestEquipment(wish));
         queue_.pop_front();
         held_ = input;
     }
@@ -116,6 +123,9 @@ CombatSnapshot CombatServer::snapshot() {
     s.level = sim_.progress().level;
     s.coins = sim_.progress().coins;
     s.abilityFingerprint = abilityLibrary().fingerprint;
+    s.equipment = sim_.equipment().state();
+    s.equipmentAnswers.swap(equipmentAnswers_);
+    s.legendaryFingerprint = legendaryCatalog().fingerprint;
     const Vec2 here = flat(s.self.anim.pos);
     for (const Telegraph& t : sim_.telegraphs())
         if (length(t.center - here) < RELEVANT_METRES) s.telegraphs.push_back(t);
@@ -125,8 +135,9 @@ CombatSnapshot CombatServer::snapshot() {
 }
 
 std::vector<CommandPacket> CombatClient::step(const PlayerInput& input) {
-    pending_.push_back({++seq_, sanitizedInput(input), std::move(wishes_)});
+    pending_.push_back({++seq_, sanitizedInput(input), std::move(wishes_), std::move(gearWishes_)});
     wishes_.clear();
+    gearWishes_.clear();
     sim_.predictPlayer(NET_TICK, pending_.back().input);
     predicted_ = sim_.events();
     clock_ += 1;
@@ -155,10 +166,12 @@ void CombatClient::receive(const CombatSnapshot& snapshot) {
     if (history_.size() > KEPT_SNAPSHOTS) history_.pop_front();
     const Vec3 shown = shownPosition();
     while (!pending_.empty() && pending_.front().seq <= snapshot.ack) pending_.pop_front();
-    sameAbilities_ = snapshot.abilityFingerprint == abilityLibrary().fingerprint;
+    sameAbilities_ = snapshot.abilityFingerprint == abilityLibrary().fingerprint && snapshot.legendaryFingerprint == legendaryCatalog().fingerprint;
     answers_ = snapshot.answers;
+    equipmentAnswers_ = snapshot.equipmentAnswers;
     sim_.player() = snapshot.self;
     sim_.followServer(snapshot.evolution, snapshot.level, snapshot.coins);
+    sim_.followEquipment(snapshot.equipment);
     sim_.followWorld(snapshot.worldEvents, snapshot.telegraphs);
     if (snapshot.district) followDistricts(*snapshot.district);
     for (const CommandPacket& c : pending_) sim_.predictPlayer(NET_TICK, c.input);

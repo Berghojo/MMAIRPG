@@ -127,12 +127,11 @@ README.md (German) describes features and architecture; this file covers how to 
 - The Klinge's scarf (`outfits/scarf.py`, used by `klinge_leathers.py` and `klinge_bustier.py`) is a cowl that falls down the body from the
   neck plus two rolled turns; its start line climbs over the shoulder muscle. Neck skin under a garment is only culled when it is also hidden
   from above (`OPEN_COLLAR_VIEW_SLOPE`, characters.cpp).
-- Townsfolk wear their district: `npc_wardrobe.*` holds a `DistrictWardrobe` per map (at least 2 tops and 2 trousers)
-  and `districtLooks(map)` composes 4 looks (Worker and Loiterer, both builds) from it. The sculpted crowd prebuilds the
-  34 role variants plus `allDistrictLooks()` (22 unique meshes) in the model cache before `Crowd::upload` (static mesh
-  pool), and `districtCrowdLook` gives half of the dressing roles one of those prebuilt looks; anything else must
-  stay a prebuilt mesh (a cache miss is not drawn). The cache stamp is the executable, so every rebuild pays the cold
-  build (about 46 s of waiting with 56 models).
+- Townsfolk are modular (docs/ZIVILKLEIDUNG.md): data in `assets/appearance/*.json` (`civil_defs`, `npc_appearance.*`:
+  district, role, night and world phase pick preset, colours, hair and head; identity depends only on seed, home district
+  and named override). `game/content/civil_model.*` builds body, head, hair, beard and one mesh per garment per species x sex;
+  `game/civilian_view.*` uploads them before `MeshPool::upload()` and draws each NPC as separate instances (guards keep
+  sculpted armour). There is no disk cache: the kit is rebuilt at every start. `--showcase zivil`, `--zivil`, `--lage` show them.
 - Human bodies are sculpted by hand on the MakeHuman mesh (same topology, so UVs, weights, sliders and face stay valid):
   `tools/blender/bodies/human.py` applies brush strokes from `tools/blender/mm_sculpt.py` (inflate, grab, limb/torso
   cross-section scaling, relax; authored for the left side, mirrored) to reference bodies exported with only the
@@ -272,6 +271,14 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   (`WorldSim::requestEvolution`, `CombatClient::request`). `TrainingArena` runs an ability on its own `WorldSim` for tests, `mm_abilities` and the
   evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
   After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung` (all 1280 builds).
+- Legendary equipment (docs/LEGENDAERE_AUSRUESTUNG.md): `assets/legendary/<boss>.json` + `balance.json` -> `game/sim/legendary_defs.*` (strict loader) ->
+  `equipment.*` (`EquipmentManager` answers every `EquipmentRequest`, stats, set bonuses, upgrades, looks), `legendary_effects.cpp` (meters and releases in
+  combat), `legendary_rewards.*` (loot). Weapon and set modifiers ride on `AbilityBuild` as `GearMark`s and are composed after the ranks: add operations
+  in JSON, never branch on a set in code. What gear deals itself must not charge gear. Set = 5 of the 6 armour slots (head, shoulders, top with gloves, legs, boots);
+  item index = (collection * 4 + class) * 6 + slot, so only append collections. Window: `ui/legendary_menu.*` (state), `legendary_view.cpp`; `--beute <boss>[,0..5]`.
+- Relic looks (`game/content/relic_looks.*`) are one byte per slot on top of an ordinary class piece (`Appearance::relics`) and never touch stats. Models come from
+  `outfits/relic_sets.py`, `armour/relic_heads.py`, `weapons/relic_weapons.py`, `relics/ornaments.py` (no `.blend` committed, the scripts are the source); parts of hand 3 and 4
+  are the moving ornaments. After changing models or `COLOURS` rerun `tools/bake_legendary_icons.py`. Look at them with `--showcase klassen --legendaer <boss>[,0..2]`.
 - Enemy factions (docs/GEGNER.md): `assets/enemies/<faction>.json` -> `game/content/enemy_defs.*` (`EnemyCatalog`, strict loader: a
   file with any problem is rejected with its path). Enemies have **no level**: factions are equally strong per rank (test), and health follows the
   square root of the hero's power (`HERO_MIGHT_SHARE`). `WorldSim::setEnemies` switches the roaming enemies on (tests without it

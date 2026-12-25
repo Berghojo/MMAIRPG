@@ -1,4 +1,5 @@
 #include "game/content/model_cache.hpp"
+#include "game/content/relic_looks.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -28,6 +29,7 @@ namespace game {
 
 uint64_t meshKey(Appearance a) {
     a.colours.fill(0);
+    a.beardColour = 0;
     return a.hash();
 }
 
@@ -134,7 +136,7 @@ bool loadModel(const std::string& path, uint64_t key, uint64_t stamp, CharacterM
         p.reach = StowReach(reach);
         p.motion = r.get<uint8_t>(), p.hand = r.get<uint8_t>();
         p.pivot = r.get<mm::Vec3>(), p.axis = r.get<mm::Vec3>(), p.amount = r.get<float>();
-        if (!r.good() || p.slot < 0 || p.slot >= SLOT_COUNT || !finite(p.local) || p.motion > 3 || p.hand > 2 || !std::isfinite(p.amount) ||
+        if (!r.good() || p.slot < 0 || p.slot >= SLOT_COUNT || !finite(p.local) || p.motion > 3 || p.hand > RELIC_MEDAL_HAND || !std::isfinite(p.amount) ||
             !std::isfinite(p.pivot.x + p.pivot.y + p.pivot.z + p.axis.x + p.axis.y + p.axis.z))
             return false;
         for (mm::MeshData& l : p.lods)

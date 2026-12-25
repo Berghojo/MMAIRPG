@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "game/content/civil_defs.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/sim/district_world.hpp"
 #include "game/sim/save_game.hpp"
@@ -170,6 +171,37 @@ TEST("Spielstand: Kartenmarkierungen bleiben je Bezirk erhalten") {
     CHECK(city.remove({40, 7}, 5) && city.remove({-512, 80}, 5));
     game::storePins(set, read);
     CHECK(!read.pins.contains("innenstadt"));
+}
+
+TEST("Spielstand: das gewaehlte Aussehen kommt nach Schreiben und Lesen wieder an, unbekannte Ids bleiben") {
+    const game::CivilCatalog& catalog = game::civilCatalog();
+    game::Appearance chosen = game::nakedAppearance(game::Species::Dwarf, false);
+    chosen.hairStyle = uint8_t(catalog.hairIndex("hair_d_crown") + 1);
+    chosen.beardStyle = uint8_t(catalog.beardIndex("beard_c_braided") + 1);
+    chosen.face = uint8_t(catalog.faceIndex("face_dwarf_m_b") + 1);
+    chosen.beardColour = 4;
+    chosen.colours[game::C_SKIN] = 2;
+    chosen.colours[game::C_HAIR] = 5;
+    game::SaveGame save;
+    save.appearance = game::CharacterAppearancePersistence::capture(chosen, catalog);
+    game::SaveGame read;
+    std::vector<std::string> problems;
+    CHECK(game::readSave(game::writeSave(save), read, problems));
+    CHECK(read.appearance.has_value());
+    const game::Appearance restored = game::heroBase(game::nakedAppearance(game::Species::Human, false), &*read.appearance, catalog);
+    CHECK(restored.species == game::Species::Dwarf);
+    CHECK_EQ(int(restored.hairStyle), int(chosen.hairStyle));
+    CHECK_EQ(int(restored.beardStyle), int(chosen.beardStyle));
+    CHECK_EQ(int(restored.face), int(chosen.face));
+    CHECK_EQ(int(restored.beardColour), 4);
+    CHECK_EQ(int(restored.colours[game::C_SKIN]), 2);
+    CHECK_EQ(int(restored.colours[game::C_HAIR]), 5);
+    read.appearance->hair = "frisur_von_morgen";
+    game::Appearance edited = game::heroBase(restored, &*read.appearance, catalog);
+    edited.colours[game::C_HAIR] = 1;
+    const game::SavedAppearance again = game::CharacterAppearancePersistence::capture(edited, catalog, *read.appearance);
+    CHECK_EQ(again.hair, std::string("frisur_von_morgen"));
+    CHECK_EQ(again.hairColour, 1);
 }
 
 TEST("Spielstand: die Startstufe hebt an, senkt nie und gibt Punkte frei") {

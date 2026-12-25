@@ -1,13 +1,16 @@
 #include "game/content/appearance.hpp"
 #include "game/content/carved_head.hpp"
+#include "game/content/civil_defs.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <iterator>
 
 #include "engine/core/math.hpp"
 #include "engine/core/rng.hpp"
 #include "game/content/class_sets.hpp"
+#include "game/content/relic_looks.hpp"
 #include "game/content/items.hpp"
 #include "game/content/materials.hpp"
 
@@ -244,6 +247,8 @@ void Appearance::sanitize() {
     for (size_t k = 0; k < styles.size(); ++k) styles[k] = uint8_t(std::min(int(styles[k]), STYLE_COUNT[k] - 1));
     for (int e = 0; e < EQ_COUNT; ++e)  // unknown items, items in the wrong slot or for another species: empty
         if (!canEquip(species, equipment[size_t(e)], EquipSlot(e))) equipment[size_t(e)] = ITEM_NONE;
+    for (int e = 0; e < EQ_COUNT; ++e)
+        if (!relicIn(*this, EquipSlot(e))) relics[size_t(e)] = 0;
     for (int p = 0; p < P_COUNT; ++p) prosthetics[size_t(p)] = uint8_t(std::min(int(prosthetics[size_t(p)]), prostheticModels(ProstheticSlot(p)) - 1));
     for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e) {  // channels of an empty slot are cleared; entries past the palette end clamp
         auto& pc = pieceColours[size_t(e)];
@@ -252,16 +257,23 @@ void Appearance::sanitize() {
         for (int k = 0; k < PIECE_COLOURS; ++k)
             if (pc[size_t(k)]) pc[size_t(k)] = uint8_t(std::min(int(pc[size_t(k)]), paletteSize(colourOf(ch[size_t(k)]), species)));
     }
-    if (species == Species::Automaton) {  // no hair on a boiler
+    beardColour = uint8_t(std::min(int(beardColour), paletteSize(C_HAIR, species)));
+    if (species == Species::Automaton) {
         styles[size_t(StyleCategory::Hair)] = 0;
         styles[size_t(StyleCategory::FacialHair)] = 0;
+        face = hairStyle = beardStyle = 0;
+    } else {
+        mechanicalHead = 0;
     }
-    if (species == Species::Ratfolk) styles[size_t(StyleCategory::FacialHair)] = 0;
+    if (species == Species::Ratfolk) styles[size_t(StyleCategory::FacialHair)] = beardStyle = 0;
 }
 
 std::vector<uint8_t> Appearance::encode() const {
     std::vector<uint8_t> out;
-    out.push_back(VERSION);
+    const bool showsRelics = std::any_of(relics.begin(), relics.end(), [](uint8_t r) { return r != 0; });
+    const auto appended = extras();
+    const bool showsExtras = appended != decltype(appended){};
+    out.push_back(showsExtras ? VERSION : showsRelics ? VERSION_WITH_RELICS : VERSION_WITHOUT_RELICS);
     out.push_back(uint8_t(species));
     put(out, sliders.data(), sliders.size());
     put(out, colours.data(), colours.size());
@@ -274,6 +286,8 @@ std::vector<uint8_t> Appearance::encode() const {
         for (size_t k = 0; k < size_t(PIECE_COLOURS); ++k)
             if (pieceColours[e][k]) pieces.insert(pieces.end(), {uint8_t(e * PIECE_COLOURS + k), pieceColours[e][k]});
     put(out, pieces.data(), pieces.size());
+    if (showsRelics || showsExtras) put(out, relics.data(), relics.size());
+    if (showsExtras) put(out, appended.data(), appended.size());
     return out;
 }
 
@@ -341,6 +355,13 @@ bool Appearance::decode(const std::vector<uint8_t>& bytes, Appearance& out) {
             if (pieces[i] >= EQ_ARMOUR_SLOTS * PIECE_COLOURS) return false;
             a.pieceColours[pieces[i] / PIECE_COLOURS][pieces[i] % PIECE_COLOURS] = pieces[i + 1];
         }
+        if (bytes[0] >= VERSION_WITH_RELICS && !take(bytes, at, a.relics.data(), a.relics.size())) return false;
+        if (bytes[0] >= VERSION) {
+            std::array<uint8_t, EXTRA_BYTES> appended{};
+            if (!take(bytes, at, appended.data(), appended.size())) return false;
+            a.face = appended[0], a.hairStyle = appended[1], a.beardStyle = appended[2];
+            a.mechanicalHead = appended[3], a.beardColour = appended[4];
+        }
     }
     a.sanitize();
     out = a;
@@ -382,14 +403,18 @@ void dropAverageFaceCorrectives(const Appearance& shape, std::vector<uint8_t>& b
 }  // namespace
 
 uint64_t Appearance::hash() const {
-    // the shape only: piece colours are per instance (the mesh is shared), so they are left out and the hash stays the
-    // one of the version 2 bytes (sculpt seeds and model cache keys do not move)
     Appearance shape = *this;
     for (auto& pc : shape.pieceColours) pc.fill(0);
+    shape.face = shape.hairStyle = shape.beardStyle = shape.mechanicalHead = shape.beardColour = 0;
+    shape.relics.fill(0);
     std::vector<uint8_t> bytes = shape.encode();
     bytes[0] = 2;
     bytes.pop_back();
     dropAverageFaceCorrectives(shape, bytes);
+    for (size_t e = 0; e < relics.size(); ++e)
+        if (relics[e]) bytes.insert(bytes.end(), {uint8_t(e), relics[e]});
+    const auto appended = extras();
+    if (appended != decltype(appended){}) bytes.insert(bytes.end(), appended.begin(), appended.end());
     uint64_t h = 1469598103934665603ull;
     for (uint8_t b : bytes) h = (h ^ b) * 1099511628211ull;
     return h;
@@ -616,12 +641,40 @@ bool wearStyle(Appearance& a, StyleCategory category, const char* const* names, 
     return false;
 }
 
+bool wearCatalogPart(Appearance& a, const std::string& id) {
+    const CivilCatalog& catalog = civilCatalog();
+    const auto wear = [](uint8_t& field, int index) {
+        if (index < 0) return false;
+        field = uint8_t(index + 1);
+        return true;
+    };
+    return wear(a.face, catalog.faceIndex(id)) || wear(a.hairStyle, catalog.hairIndex(id)) || wear(a.beardStyle, catalog.beardIndex(id)) ||
+           wear(a.mechanicalHead, catalog.headIndex(id));
+}
+
+bool wearColour(Appearance& a, const std::string& setting) {
+    const size_t equals = setting.find('=');
+    if (equals == std::string::npos) return false;
+    const std::string key = setting.substr(0, equals);
+    const int value = std::atoi(setting.c_str() + equals + 1);
+    if (key == "bartfarbe") return a.beardColour = uint8_t(value + 1), true;
+    if (key == "haarfarbe") return a.colours[C_HAIR] = uint8_t(value), true;
+    if (key == "haut") return a.colours[C_SKIN] = uint8_t(value), true;
+    return false;
+}
+
+bool wearPart(Appearance& a, const std::string& part) {
+    return wearStyle(a, StyleCategory::Hair, HAIR_N, int(Hair::Count), part) ||
+           wearStyle(a, StyleCategory::FacialHair, BEARD_N, int(FacialHair::Count), part) || wearCatalogPart(a, part) || wearColour(a, part);
+}
+
 }  // namespace
 
 Appearance dressedAs(const Appearance& wearer, const Appearance& outfit) {
     Appearance look = wearer;
     look.equipment = outfit.equipment;
     look.pieceColours = outfit.pieceColours;
+    look.relics = outfit.relics;
     for (ColourSlot dyed : {C_CLOTH, C_CLOTH2, C_LEATHER, C_METAL, C_TRIM, C_GLOW}) look.colours[dyed] = outfit.colours[dyed];
     look.sanitize();
     return look;
@@ -633,10 +686,13 @@ bool parseLook(const std::string& text, Appearance& out) {
     for (const NamedLook& look : NAMED_LOOKS) {
         if (name != look.name) continue;
         out = nakedAppearance(look.species, look.feminine);
-        if (slash == std::string::npos) return true;
-        const std::string style = text.substr(slash + 1);
-        return wearStyle(out, StyleCategory::Hair, HAIR_N, int(Hair::Count), style) ||
-               wearStyle(out, StyleCategory::FacialHair, BEARD_N, int(FacialHair::Count), style);
+        for (size_t at = slash; at != std::string::npos;) {
+            const size_t next = text.find('/', at + 1);
+            if (!wearPart(out, text.substr(at + 1, next == std::string::npos ? next : next - at - 1))) return false;
+            at = next;
+        }
+        out.sanitize();
+        return true;
     }
     return Appearance::fromHex(text, out);
 }
@@ -710,7 +766,17 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     for (CharSlot slot : {CLOTH, CLOTH2, LEATHER, METAL, TRIM, GLOW})
         for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)
             if (pieceAlbedo(a, EquipSlot(e), slot, m[slot].piece[size_t(e)])) m[slot].pieceMask = uint8_t(m[slot].pieceMask | 1 << e);
+    if (a.beardColour) {
+        m[HAIR].piece[BEARD_PIECE_TAG - 1] = srgb(paletteColour(C_HAIR, sp, a.beardColourIndex()));
+        m[HAIR].pieceMask = uint8_t(m[HAIR].pieceMask | 1 << (BEARD_PIECE_TAG - 1));
+    }
     return m;
+}
+
+bool partAlbedo(const Appearance& a, uint8_t hand, CharSlot slot, Vec3& out) {
+    const std::optional<Vec3> colour = relicPartColour(a, hand, slot);
+    if (colour) out = srgb(*colour);
+    return colour.has_value();
 }
 
 bool pieceAlbedo(const Appearance& a, EquipSlot e, CharSlot slot, Vec3& out) {
@@ -721,6 +787,8 @@ bool pieceAlbedo(const Appearance& a, EquipSlot e, CharSlot slot, Vec3& out) {
             out = srgb(paletteColour(colourOf(slot), a.species, a.pieceColours[e][size_t(k)] - 1));
             return true;
         }
+    if (const std::optional<RelicLook> relic = relicIn(a, e))
+        if (const std::optional<Vec3> colour = relicColour(*relic, slot)) return out = srgb(*colour), true;
     const std::optional<int> own = classSetColour(a.equipment[e], slot);
     if (!own) return false;
     out = srgb(paletteColour(slot == GLOW ? C_GLOW : colourOf(slot), a.species, *own));

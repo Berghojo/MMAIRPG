@@ -5,9 +5,9 @@
 // Used to judge silhouettes, armour stand-off and anatomy without a GPU (agents share one GPU; this runs
 // anywhere, also in CI).
 //
-//   mm_charview [--archetype <0..9> | --look <hex|{mensch,elf,zwerg}-{w,m}|ratte[-w]|automat[-w]> | --npc <role>,<variant> | --district <map>,<look>]
+//   mm_charview [--legendaer <collection>[,<0..2>]] [--archetype <0..9> | --look <hex|{mensch,elf,zwerg}-{w,m}|ratte[-w]|automat[-w]> | --npc <role>,<variant>]
 //               [--facial 0..4] [--naked] [--slider <k>,<0..255>] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>]
-//               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--motion <m/s>,<drawn 0|1>,<yaw deg>,<from s>,<step s>[,<speed before>]] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space, .frames: bone bind matrices as 3x4 rows)] --out <file.png>
+//               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--symbol <slot> (one piece alone, transparent)] [--motion <m/s>,<drawn 0|1>,<yaw deg>,<from s>,<step s>[,<speed before>]] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space, .frames: bone bind matrices as 3x4 rows)] --out <file.png>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -22,9 +22,11 @@
 #include "engine/gfx/image.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/face_rig.hpp"
 #include "game/content/humanbody.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/npc_wardrobe.hpp"
+#include "game/content/relic_looks.hpp"
 #include "game/sim/anim_layers.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/npc.hpp"
@@ -190,6 +192,42 @@ bool writeBodyObj(const game::Appearance& look, const std::string& path, const P
            writeBodyRig(hb, path + ".bones") && writeBodyFrames(hb, path + ".frames") && writeHeadLayout(hb, path + ".head");
 }
 
+/** Lays a weapon out for its icon: the grip runs up to the right, a shield stands upright behind it. */
+Mat4 iconPlace(int hand, bool shield) {
+    const float s = std::sqrt(0.5f), side = hand == 2 ? -1.0f : 1.0f;
+    Mat4 m;
+    const Vec3 x{0, 0, side}, z = shield ? Vec3{-1, 0, 0} : Vec3{s * side, s, 0}, y = shield ? Vec3{0, 1, 0} : cross(z, x);
+    const Vec3 at = shield ? Vec3{-0.15f, 0.40f, -0.6f} : hand == 2 ? Vec3{0.38f, 0, -0.1f} : Vec3{};
+    const Vec3 columns[4] = {shield ? Vec3{0, 0, 1} : x, y, z, at};
+    for (int c = 0; c < 4; ++c) m(0, c) = columns[c].x, m(1, c) = columns[c].y, m(2, c) = columns[c].z;
+    return m;
+}
+
+/** One piece alone on a transparent square, filling it. */
+bool writeIcon(const std::string& path, const std::vector<Tri>& tris, int size, float yaw) {
+    const float cs = std::cos(yaw), sn = std::sin(yaw);
+    float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+    for (const Tri& t : tris)
+        for (const Vec3& p : t.p) {
+            const float x = p.x * cs + p.z * sn;
+            x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, p.y), y1 = std::max(y1, p.y);
+        }
+    if (tris.empty()) return false;
+    std::vector<Tri> centred = tris;
+    const Vec3 shift{(x0 + x1) * 0.5f * cs, 0, (x0 + x1) * 0.5f * sn};
+    for (Tri& t : centred)
+        for (Vec3& p : t.p) p = p - shift;
+    Canvas cv(size, size);
+    raster(cv, 0, size, centred, yaw, float(size) * 0.92f / std::max({x1 - x0, y1 - y0, 0.01f}), (y0 + y1) * 0.5f, false);
+    std::vector<uint8_t> px(size_t(size) * size_t(size) * 4);
+    for (size_t i = 0; i < cv.c.size(); ++i) {
+        const Vec3 c = cv.c[i] * 1.25f;
+        px[i * 4 + 0] = uint8_t(std::clamp(c.x, 0.0f, 1.0f) * 255), px[i * 4 + 1] = uint8_t(std::clamp(c.y, 0.0f, 1.0f) * 255), px[i * 4 + 2] = uint8_t(std::clamp(c.z, 0.0f, 1.0f) * 255);
+        px[i * 4 + 3] = cv.z[i] > -1e9f ? 255 : 0;
+    }
+    return writePng(path, size, size, px);
+}
+
 int roleOf(const std::string& s) {
     static const char* names[] = {"worker", "vendor", "lamplighter", "guard", "beggar", "loiterer", "urchin", "porter"};
     for (int i = 0; i < 8; ++i)
@@ -257,6 +295,7 @@ int main(int argc, char** argv) {
     float armDegrees = 0, legDegrees = 0, armForwardDegrees = 0, elbowDegrees = 0, leanDegrees = 0, shrugDegrees = 0;
     MotionView motion;
     bool moving = false;
+    int iconSlot = -1;
     float yaws[4] = {0, 0.7f, 1.5708f, 3.14159f};
     for (int i = 1; i < argc; ++i) {
         const std::string k = argv[i];
@@ -265,17 +304,16 @@ int main(int argc, char** argv) {
             return argv[++i];
         };
         if (k == "--archetype") look = game::archetypeAppearance(game::Archetype(std::clamp(std::atoi(val().c_str()), 0, int(game::Archetype::Count) - 1)));
-        else if (k == "--look") {
+        else if (k == "--legendaer") {
+            int collection = 0, ornaments = 0;
+            if (!game::parseRelicSet(val(), collection, ornaments)) return std::fprintf(stderr, "Unbekannte Sammlung\n"), 2;
+            game::wearRelicSet(look, collection, ornaments);
+        } else if (k == "--look") {
             if (!game::parseLook(val(), look)) return std::fprintf(stderr, "unbekanntes Aussehen\n"), 2;
         } else if (k == "--npc") {
             const std::string v = val();
             const size_t c = v.find(',');
             look = game::npcVariantLook(game::NpcRole(roleOf(v.substr(0, c))), c == std::string::npos ? 0 : std::atoi(v.c_str() + c + 1));
-        } else if (k == "--district") {
-            unsigned map = 0, index = 0;
-            std::sscanf(val().c_str(), "%u,%u", &map, &index);
-            const auto& looks = game::districtLooks(game::MapId(std::min(map, unsigned(game::MAP_COUNT - 1))));
-            look = looks[index % looks.size()].look;
         } else if (k == "--facial") {  // override the facial hair (0 none, 1 mutton chops, 2 full beard, 3 goatee, 4 moustache)
             facial = std::atoi(val().c_str());
         } else if (k == "--piece") {  // piece colour: armour slot, channel, value (0 the wearer's, k palette entry k - 1)
@@ -304,6 +342,7 @@ int main(int argc, char** argv) {
         else if (k == "--wire") wire = true;
         else if (k == "--glb") authored = true;
         else if (k == "--slots") slots = true;
+        else if (k == "--symbol") iconSlot = std::clamp(std::atoi(val().c_str()), 0, int(game::EQ_WEAPON));
         else if (k == "--obj") obj = val();
         else if (k == "--body-obj") bodyObj = val();
         else if (k == "--out") out = val();
@@ -344,17 +383,23 @@ int main(int argc, char** argv) {
     auto gamma = [](Vec3 a) { return Vec3{std::pow(a.x, 1 / 2.2f), std::pow(a.y, 1 / 2.2f), std::pow(a.z, 1 / 2.2f)}; };
     std::vector<Mat4> skinning(m.inverseBind.size());
     std::vector<Mat4> world;
+    auto restFace = [&] {
+        skinning.resize(m.inverseBind.size());
+        game::appendFaceBones(m.face, game::FacePose{}, skinning[size_t(game::humanoidRig().head)], skinning);
+    };
     if (posed) {
         const game::TurnaroundDetail detail{armForwardDegrees * PI / 180.0f, elbowDegrees * PI / 180.0f, leanDegrees * PI / 180.0f,
                                                 shrugDegrees * PI / 180.0f};
         computeWorld(m.skel, game::characterTurnaroundPose(armDegrees * PI / 180.0f, legDegrees * PI / 180.0f, detail), Mat4{}, world);
         for (size_t b = 0; b < skinning.size(); ++b) skinning[b] = world[b] * m.inverseBind[b];
+        restFace();
     }
     std::vector<std::vector<Mat4>> frames;
     if (moving) frames = motionFrames(look, m.skel, motion);
     auto setPose = [&](const std::vector<Mat4>& bones) {
         world = bones;
         for (size_t b = 0; b < skinning.size(); ++b) skinning[b] = world[b] * m.inverseBind[b];
+        restFace();
         posed = true;
         tris.clear();
     };
@@ -369,6 +414,7 @@ int main(int argc, char** argv) {
         }
         p = sp, n = normalize(sn);
     };
+    const Vec3* tint = nullptr;
     auto addMesh = [&](const MeshData& md, const Mat4* xf, int slotOverride) {
         for (size_t t = 0; t + 2 < md.indices.size(); t += 3) {
             Tri tr;
@@ -386,7 +432,9 @@ int main(int argc, char** argv) {
             }
             const game::SlotMaterial& sm = mats[size_t(std::clamp(slot, 0, game::SLOT_COUNT - 1))];
             const int piece = md.vertices[md.indices[t]].g;  // piece colour as in the dynamic vertex shader
+            if (iconSlot >= 0 && iconSlot < game::EQ_ARMOUR_SLOTS && piece != iconSlot + 1) continue;
             Vec3 a = piece >= 1 && piece <= game::EQ_ARMOUR_SLOTS && (sm.pieceMask >> (piece - 1) & 1) ? sm.piece[size_t(piece - 1)] : sm.albedo;
+            if (tint) a = *tint;
             a = gamma(a);
             if (slot == game::GLOW) a = {1.0f, 0.7f, 0.3f};
             tr.col = a;
@@ -398,14 +446,20 @@ int main(int argc, char** argv) {
     };
     const game::CharacterLod& L = m.lods[size_t(std::min(lod, m.lodCount - 1))];
     auto addCharacter = [&] {
-        for (int s = 0; s < game::SLOT_COUNT; ++s) addMesh(L.slots[size_t(s)], nullptr, s);
+        if (iconSlot != game::EQ_WEAPON)
+            for (int s = 0; s < game::SLOT_COUNT; ++s) addMesh(L.slots[size_t(s)], nullptr, s);
         for (const game::RigidPart& p : m.rigid) {
-            const bool weapon = p.stowBone >= 0 || p.hand != 0;
+            if (iconSlot >= 0 && (iconSlot != game::EQ_WEAPON || !game::heldInHand(p.hand))) continue;
+            const bool weapon = p.stowBone >= 0 || game::heldInHand(p.hand);
+            Vec3 own;
+            tint = game::partAlbedo(look, p.hand, game::CharSlot(p.slot), own) ? &own : nullptr;
             if (weapon && posed && !moving) continue;
             const bool stowed = moving && p.stowBone >= 0 && motion.drawn < 0.5f;
             const int bone = stowed ? p.stowBone : p.bone;
-            const Mat4 xf = (posed ? world[size_t(bone)] : m.inverseBind[size_t(bone)].inverse()) * (stowed ? p.stowLocal : p.local);
+            Mat4 xf = (posed ? world[size_t(bone)] : m.inverseBind[size_t(bone)].inverse()) * (stowed ? p.stowLocal : p.local);
+            if (iconSlot == game::EQ_WEAPON) xf = iconPlace(p.hand, p.hand == 2 && look.offhand() == game::Offhand::TowerShield);
             addMesh(p.lods[0], &xf, p.slot);
+            tint = nullptr;
         }
     };
     if (moving) setPose(frames[0]);
@@ -421,6 +475,7 @@ int main(int argc, char** argv) {
         }
     }
     if (out.empty()) return 0;
+    if (iconSlot >= 0) return writeIcon(out, tris, size, iconSlot == game::EQ_WEAPON ? 0.0f : iconSlot == game::EQ_HEAD ? 0.6f : 0.35f) ? 0 : 1;
 
     float ylo = 1e9f, yhi = -1e9f;
     for (const Tri& t : tris)

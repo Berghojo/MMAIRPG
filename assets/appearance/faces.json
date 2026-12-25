@@ -1,0 +1,28 @@
+{
+  "faces": [
+    {"id": "face_human_m_a", "name": "Markant", "asset": "human_m_a", "species": "human", "sex": "m"},
+    {"id": "face_human_m_b", "name": "Kraeftig", "asset": "human_m_b", "species": "human", "sex": "m"},
+    {"id": "face_human_m_c", "name": "Gereift", "asset": "human_m_c", "species": "human", "sex": "m"},
+    {"id": "face_human_f_a", "name": "Sommersprossig", "asset": "human_f_a", "species": "human", "sex": "w"},
+    {"id": "face_human_f_b", "name": "Herb", "asset": "human_f_b", "species": "human", "sex": "w"},
+    {"id": "face_human_f_c", "name": "Hell", "asset": "human_f_c", "species": "human", "sex": "w"},
+    {"id": "face_elf_m_a", "name": "Edel", "asset": "elf_m_a", "species": "elf", "sex": "m"},
+    {"id": "face_elf_m_b", "name": "Scharf", "asset": "elf_m_b", "species": "elf", "sex": "m"},
+    {"id": "face_elf_m_c", "name": "Sommersprossig", "asset": "elf_m_c", "species": "elf", "sex": "m"},
+    {"id": "face_elf_f_a", "name": "Fein", "asset": "elf_f_a", "species": "elf", "sex": "w"},
+    {"id": "face_elf_f_b", "name": "Streng", "asset": "elf_f_b", "species": "elf", "sex": "w"},
+    {"id": "face_elf_f_c", "name": "Weich", "asset": "elf_f_c", "species": "elf", "sex": "w"},
+    {"id": "face_dwarf_m_a", "name": "Wettergegerbt", "asset": "dwarf_m_a", "species": "dwarf", "sex": "m"},
+    {"id": "face_dwarf_m_b", "name": "Breit", "asset": "dwarf_m_b", "species": "dwarf", "sex": "m"},
+    {"id": "face_dwarf_m_c", "name": "Alt", "asset": "dwarf_m_c", "species": "dwarf", "sex": "m"},
+    {"id": "face_dwarf_f_a", "name": "Rundlich", "asset": "dwarf_f_a", "species": "dwarf", "sex": "w"},
+    {"id": "face_dwarf_f_b", "name": "Kantig", "asset": "dwarf_f_b", "species": "dwarf", "sex": "w"},
+    {"id": "face_dwarf_f_c", "name": "Mild", "asset": "dwarf_f_c", "species": "dwarf", "sex": "w"},
+    {"id": "face_rat_m_a", "name": "Spitz", "asset": "rat_m_a", "species": "ratfolk", "sex": "m"},
+    {"id": "face_rat_m_b", "name": "Zottig", "asset": "rat_m_b", "species": "ratfolk", "sex": "m"},
+    {"id": "face_rat_m_c", "name": "Gestreift", "asset": "rat_m_c", "species": "ratfolk", "sex": "m"},
+    {"id": "face_rat_f_a", "name": "Flauschig", "asset": "rat_f_a", "species": "ratfolk", "sex": "w"},
+    {"id": "face_rat_f_b", "name": "Dunkel", "asset": "rat_f_b", "species": "ratfolk", "sex": "w"},
+    {"id": "face_rat_f_c", "name": "Gescheckt", "asset": "rat_f_c", "species": "ratfolk", "sex": "w"}
+  ]
+}

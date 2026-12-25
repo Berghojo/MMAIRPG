@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "game/content/civil_defs.hpp"
 #include "game/content/maps.hpp"
 #include "game/sim/reconstruction.hpp"
 #include "game/sim/world_sim.hpp"
@@ -9,6 +10,20 @@ namespace game {
 using namespace mm;
 
 namespace {
+
+WorldPhase worldPhaseOf(DistrictPhase phase) {
+    switch (phase) {
+        case DistrictPhase::Escalation: return WorldPhase::Awakening;
+        case DistrictPhase::Encounter: return WorldPhase::Encounter;
+        case DistrictPhase::Aftermath: return WorldPhase::Aftermath;
+        case DistrictPhase::Reconstruction: return WorldPhase::Reconstruction;
+        case DistrictPhase::Restored: return WorldPhase::Restored;
+        case DistrictPhase::Normal:
+        case DistrictPhase::Count: break;
+    }
+    return WorldPhase::Normal;
+}
+
 constexpr float FIRST_EVENT_DELAY = 6.0f;
 constexpr float EVENT_GAP_MIN = 35.0f, EVENT_GAP_MAX = 70.0f;
 constexpr float NEARBY_EVENT_RANGE = 300.0f, NEARBY_EVENT_DELAY = 8.0f;
@@ -84,8 +99,14 @@ void WorldSim::setEvents(const EventCatalog* catalog, uint32_t directorSeed) {
     clearEvents();
 }
 
+WorldPhase WorldSim::worldPhase() const {
+    if (outfitState_.forced() || !district()) return outfitState_.phase();
+    return worldPhaseOf(districts_->status(map_->id).phase);
+}
+
 void WorldSim::clearEvents() {
     worldEvents_.clear();
+    outfitState_.reset();
     siteRestUntil_.clear();
     eventRestUntil_.clear();
     lastEventDef_ = earlierEventDef_ = -1;
@@ -575,6 +596,7 @@ void WorldSim::rewardEvent(const WorldEvent& e, EventOutcome outcome) {
         notices_.push_back({RewardNotice::Coins, def.name, coins});
     }
     grantExperience(int(std::lround(float(def.xp) * share)));
+    if (map_) gainLegendary(ContributionRewardManager::forEvent(map_->id, def.phases, share));
 }
 
 void WorldSim::advanceEvent(WorldEvent& e, EventOutcome outcome) {
@@ -715,6 +737,8 @@ void WorldSim::updateEvents(float dt) {
         if (e.def >= 0) overrun(e);
     }
     std::erase_if(worldEvents_, [](const WorldEvent& e) { return e.def < 0; });
+    const bool fighting = std::any_of(worldEvents_.begin(), worldEvents_.end(), [](const WorldEvent& e) { return e.engaged; });
+    outfitState_.update(dt, fighting, phaseTimings(civilCatalog()));
 }
 
 void WorldSim::creditRaider(const Actor& raider) {

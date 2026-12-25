@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 #include "game/sim/ability_movement.hpp"
 #include "game/sim/world_sim.hpp"
@@ -156,6 +157,8 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     a.anim.ability = sk.id;
     a.anim.build = sk.build;
     a.anim.abilitySide = a.ability.side;
+    spendCharge(a);
+    chargeGear(a, ChargeSource::Cast, 1, a.anim.pos, a.ability.target);
     events_.push_back({CombatEvent::Skill, a.id, a.ability.target, 0, a.anim.pos + Vec3{0, 1.3f, 0}, slot});
     return true;
 }
@@ -407,7 +410,7 @@ void WorldSim::updateZones(float dt) {
             z.sinceTick -= def.tick;
             const bool shoots = z.kind == ZoneKind::Drone || z.kind == ZoneKind::Relay;
             const Actor* mark = shoots ? nearestEnemy(*owner, z.pos, def.radius, 0) : nullptr;
-            z.mark = mark ? mark->id : 0;
+            if (shoots) z.mark = mark ? mark->id : 0;
             tickZone(z, *owner, sk);
             if (z.part == 0) raise(*owner, TriggerEvent::ZoneTick, {sk, z.slot, z.pos, headingOf(z.yaw), z.mark, 0, 1});
         }
@@ -428,12 +431,17 @@ void WorldSim::announceEcho(const AbilityZone& z, const Actor& owner, const Skil
         if (sk.triggers[size_t(k)].zone != z.part - 1) continue;
         CombatEvent e{CombatEvent::EchoBlast, owner.id, 0, zoneDef(sk, z.part).damage, z.pos, z.slot, AttackStyle::Sword, uint8_t(k), z.build};
         e.from = z.pos;
+        e.ability = z.ability;
         events_.push_back(e);
     }
 }
 
 void WorldSim::tickZone(const AbilityZone& z, Actor& owner, const SkillDef& sk) {
     const ZoneDef& def = zoneDef(sk, z.part);
+    std::optional<SecondaryScope> scope;
+    if (z.part > 0) scope.emplace(secondary_);
+    if (z.kind == ZoneKind::Illusion) return;
+    if (z.kind == ZoneKind::Decoy) return lureOnto(z, def.radius, def.tick + ZONE_GUARD_OVERLAP);
     if (z.kind == ZoneKind::Drone) {
         const Actor* target = z.mark ? find(z.mark) : nullptr;
         if (!target) return;
@@ -460,6 +468,7 @@ void WorldSim::tickZone(const AbilityZone& z, Actor& owner, const SkillDef& sk) 
         if (partyAlly(owner, o) && o.alive()) {
             if (def.heal > 0 && o.hp < o.maxHp) heal(owner, o, def.heal);
             if (def.guard > 0) guardActor(o, def.guard, def.tick + ZONE_GUARD_OVERLAP);
+            if (def.haste > 0) hasten(o, def.haste, def.tick + ZONE_GUARD_OVERLAP);
         } else if (hostileTo(owner, o)) {
             if (def.damage > 0) damageFrom(owner.id, z.pos, o, def.damage * outgoing(owner), 1.0f, false);
             const float dragged = def.pull > 0 ? std::min(def.pull, std::max(0.0f, length(inward) - PULL_STOPS_AT)) : 0;

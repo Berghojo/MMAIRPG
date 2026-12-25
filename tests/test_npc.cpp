@@ -688,136 +688,6 @@ TEST("Garderobe: Netzbudget der Stadtbewohner eingehalten, Looks pro Seed stabil
         }
 }
 
-namespace {
-constexpr NpcRole DRESSED_ROLES[] = {NpcRole::Worker, NpcRole::Loiterer, NpcRole::Urchin};
-
-bool changedOnlyClothes(const game::Appearance& a, const game::Appearance& b) {
-    for (int e = 0; e < game::EQ_COUNT; ++e)
-        if (e != game::EQ_TOP && e != game::EQ_TROUSERS && e != game::EQ_HEAD && a.equipment[size_t(e)] != b.equipment[size_t(e)]) return false;
-    return a.colours == b.colours && a.species == b.species && a.styles == b.styles && a.sliders == b.sliders;
-}
-
-double garmentShare(game::MapId map, int item, game::EquipSlot slot, bool sculpted) {
-    int hits = 0, total = 0;
-    for (uint32_t seed = 1; seed <= 600; ++seed)
-        for (NpcRole role : {NpcRole::Worker, NpcRole::Loiterer}) {
-            const uint32_t s = seed * 7919u;
-            const game::Appearance a = sculpted ? game::districtCrowdLook(map, role, s)
-                                                : game::dressForDistrict(game::npcLook(role, s), map, role, s);
-            hits += a.item(slot) == item;
-            ++total;
-        }
-    return double(hits) / total;
-}
-}  // namespace
-
-TEST("Bezirksgarderobe: jeder Bezirk hat mindestens zwei Oberteile und Beinkleider mit Kleidungsmodell") {
-    for (int m = 0; m < game::MAP_COUNT; ++m) {
-        const game::DistrictWardrobe& d = game::districtWardrobe(game::MapId(m));
-        CHECK(d.tops.size() >= 2);
-        CHECK(d.trousers.size() >= 2);
-        CHECK(!d.heads.empty());
-        const game::NpcRoleMix& r = d.roles;
-        CHECK(r.vendor + r.guard + r.porter + r.urchin + r.beggar + r.loiterer <= 90);
-        for (const auto* list : {&d.tops, &d.trousers})
-            for (const game::WardrobeChoice& c : *list) {
-                std::string path;
-                bool under = true;
-                CHECK(game::resolveGarmentGlb(game::ItemId(c.id), game::ClassId::Schuetze, game::Sex::Male, path, under));
-                CHECK(!under);
-            }
-    }
-}
-
-TEST("Bezirksgarderobe: Einkleiden deterministisch, nur Zivilisten, nur Kopf, Oberteil und Beine") {
-    int changed = 0;
-    for (int m = 0; m < game::MAP_COUNT; ++m)
-        for (uint32_t seed = 1; seed <= 120; ++seed)
-            for (int r = 0; r < ROLE_COUNT; ++r) {
-                const NpcRole role = NpcRole(r);
-                const game::Appearance base = game::npcLook(role, seed * 131u);
-                const game::Appearance a = game::dressForDistrict(base, game::MapId(m), role, seed * 131u);
-                CHECK(a == game::dressForDistrict(base, game::MapId(m), role, seed * 131u));
-                if (!game::dressesForDistrict(role)) {
-                    CHECK(a == base);
-                    continue;
-                }
-                CHECK(changedOnlyClothes(a, base));
-                for (game::EquipSlot slot : {game::EQ_TOP, game::EQ_TROUSERS, game::EQ_HEAD})
-                    CHECK(a.item(slot) == game::ITEM_NONE || game::canEquip(a.species, a.item(slot), slot));
-                changed += !(a == base);
-            }
-    CHECK(changed > 200);
-}
-
-TEST("Bezirksgarderobe: Bezirke kleiden ihre Leute sichtbar verschieden") {
-    using game::MapId;
-    for (bool sculpted : {false, true}) {
-        CHECK(garmentShare(MapId::Industriebezirk, game::IT_WORK_APRON, game::EQ_TOP, sculpted) >
-              garmentShare(MapId::Innenstadt, game::IT_WORK_APRON, game::EQ_TOP, sculpted) + 0.1);
-        CHECK(garmentShare(MapId::DieTiefe, game::IT_RAGS, game::EQ_TOP, sculpted) >
-              garmentShare(MapId::Wissenschaftsbezirk, game::IT_RAGS, game::EQ_TOP, sculpted) + 0.1);
-        CHECK(garmentShare(MapId::DieTiefe, game::IT_GAS_MASK, game::EQ_HEAD, sculpted) >
-              garmentShare(MapId::Innenstadt, game::IT_GAS_MASK, game::EQ_HEAD, sculpted) + 0.1);
-    }
-}
-
-TEST("Bezirksgarderobe: Skulptur-Menge traegt nur vorgebaute Netze, Bezirkslooks echt umgezogen") {
-    std::vector<uint64_t> built;
-    for (int r = 0; r < ROLE_COUNT; ++r)
-        for (int v = 0; v < game::npcLookVariants(NpcRole(r)); ++v) built.push_back(game::meshKey(game::composeNpcLook(NpcRole(r), v)));
-    const std::vector<game::Appearance> extra = game::allDistrictLooks();
-    CHECK(int(extra.size()) <= game::DISTRICT_LOOKS * (game::MAP_COUNT - 1));
-    CHECK(int(extra.size()) >= 3 * game::DISTRICT_LOOKS);
-    for (const game::Appearance& a : extra) {
-        CHECK(std::find(built.begin(), built.end(), game::meshKey(a)) == built.end());
-        built.push_back(game::meshKey(a));
-    }
-    for (int m = 0; m < game::MAP_COUNT; ++m) {
-        const auto& looks = game::districtLooks(game::MapId(m));
-        CHECK_EQ(int(looks.size()), game::DISTRICT_LOOKS);
-        for (const game::DistrictLook& d : looks) {
-            const game::Appearance base = game::composeNpcLook(d.role, d.variant);
-            CHECK(changedOnlyClothes(d.look, base));
-            CHECK(game::meshKey(d.look) != game::meshKey(base));
-        }
-    }
-    CHECK(game::meshKey(game::districtLooks(game::MapId::Atoxic)[0].look) == game::meshKey(game::districtLooks(game::MapId::DieTiefe)[0].look));
-    int dressed = 0, civilians = 0;
-    for (int m = 0; m < game::MAP_COUNT; ++m)
-        for (uint32_t seed = 1; seed <= 300; ++seed)
-            for (int r = 0; r < ROLE_COUNT; ++r) {
-                const NpcRole role = NpcRole(r);
-                const uint32_t s = seed * 2654435761u;
-                const game::Appearance a = game::districtCrowdLook(game::MapId(m), role, s);
-                CHECK(a == game::districtCrowdLook(game::MapId(m), role, s));
-                CHECK(std::find(built.begin(), built.end(), game::meshKey(a)) != built.end());
-                if (!game::dressesForDistrict(role)) {
-                    CHECK(a == game::npcLook(role, s));
-                    continue;
-                }
-                const uint64_t key = game::meshKey(a);
-                const auto& looks = game::districtLooks(game::MapId(m));
-                dressed += std::any_of(looks.begin(), looks.end(), [&](const game::DistrictLook& d) { return game::meshKey(d.look) == key; });
-                civilians += role != NpcRole::Urchin;
-            }
-    CHECK(dressed > civilians * 0.4);
-    CHECK(dressed < civilians * 0.6);
-}
-
-TEST("Bezirksgarderobe: Bezirkssaat zielt auf eine Variante und behaelt das untere Byte") {
-    for (int m = 0; m < game::MAP_COUNT; ++m)
-        for (uint32_t seed = 1; seed <= 400; ++seed)
-            for (NpcRole role : DRESSED_ROLES) {
-                const uint32_t s = seed * 40503u + 0xffffff00u * (seed & 1u);
-                const uint32_t aimed = game::districtSeed(game::MapId(m), role, s);
-                CHECK_EQ(aimed & 0xffu, s & 0xffu);
-                CHECK_EQ(aimed, game::districtSeed(game::MapId(m), role, s));
-                const int v = game::npcVariantOf(role, aimed);
-                CHECK(game::meshKey(game::npcLook(role, aimed)) == game::meshKey(game::composeNpcLook(role, v)));
-            }
-}
-
 TEST("Kleidungsmodelle: Klassenkleidung ersetzt die Ruestung, Untergewand liegt darunter, sonst Ruestung") {
     using game::ClassId;
     using game::Sex;
@@ -901,9 +771,9 @@ TEST("Bezirke: NpcSim::populate richtet Rollenanteile nach dem NpcRoleMix des Be
         for (const game::Npc& npc : sim.npcs()) n += npc.role == role;
         return n;
     };
-    const game::NpcRoleMix& innen = game::districtWardrobe(game::MapId::Innenstadt).roles;
-    const game::NpcRoleMix& industrie = game::districtWardrobe(game::MapId::Industriebezirk).roles;
-    const game::NpcRoleMix& tiefe = game::districtWardrobe(game::MapId::DieTiefe).roles;
+    const game::NpcRoleMix& innen = game::districtRoleMix(game::MapId::Innenstadt);
+    const game::NpcRoleMix& industrie = game::districtRoleMix(game::MapId::Industriebezirk);
+    const game::NpcRoleMix& tiefe = game::districtRoleMix(game::MapId::DieTiefe);
     CHECK(countRole(innen, game::NpcRole::Loiterer) > countRole(industrie, game::NpcRole::Loiterer));
     CHECK(countRole(industrie, game::NpcRole::Worker) > countRole(innen, game::NpcRole::Worker));
     CHECK(countRole(tiefe, game::NpcRole::Beggar) > countRole(innen, game::NpcRole::Beggar));

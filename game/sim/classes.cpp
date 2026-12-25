@@ -50,7 +50,6 @@ std::array<BasicAttack, 5> makeAttacks() {
         BasicAttack& a = b[size_t(AttackStyle::SabreShield)];
         a.style = AttackStyle::SabreShield;
         a.steps = 3;
-        a.comboWindow = 0.28f;
         a.step[0] = step(0.19f, 0.11f, 0.24f, 13, 2.4f, 1.1f);
         a.step[1] = step(0.17f, 0.11f, 0.24f, 13, 2.4f, 1.1f);
         a.step[2] = step(0.22f, 0.10f, 0.30f, 10, 1.9f, 0.8f);
@@ -62,7 +61,6 @@ std::array<BasicAttack, 5> makeAttacks() {
         BasicAttack& a = b[size_t(AttackStyle::LanternStaff)];
         a.style = AttackStyle::LanternStaff;
         a.steps = 2;
-        a.comboWindow = 0.28f;
         a.step[0] = step(0.18f, 0.12f, 0.22f, 12, 2.9f, 1.3f);
         a.step[1] = step(0.17f, 0.10f, 0.26f, 14, 3.2f, 0.5f);
         a.step[0].heal = 4;
@@ -72,7 +70,6 @@ std::array<BasicAttack, 5> makeAttacks() {
         BasicAttack& a = b[size_t(AttackStyle::DualCleaver)];
         a.style = AttackStyle::DualCleaver;
         a.steps = 4;
-        a.comboWindow = 0.25f;
         for (int k = 0; k < 3; ++k) a.step[size_t(k)] = step(0.09f, 0.08f, 0.14f, 8, 2.0f, 1.0f);
         a.step[3] = step(0.14f, 0.11f, 0.21f, 20, 2.2f, 1.2f);
     }
@@ -81,7 +78,6 @@ std::array<BasicAttack, 5> makeAttacks() {
         a.style = AttackStyle::Rifle;
         a.steps = 1;
         a.projectile = true;
-        a.comboWindow = 0.25f;
         a.projectileSpeed = 52;
         a.step[0] = step(0.06f, 0.04f, 0.24f, 11, 24.0f, 0.0f);
         a.step[0].stagger = false;

@@ -10,6 +10,7 @@
 #include "engine/render/art_style.hpp"
 #include "engine/gfx/image.hpp"
 #include "engine/platform/window.hpp"
+#include "game/content/relic_looks.hpp"
 #include "game/game.hpp"
 
 namespace {
@@ -116,17 +117,23 @@ void usage() {
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
         "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
-        "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|entwicklung[,<1-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|aussehen[,...]|entwicklung[,<1-5>]|legenden[,<0-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "                            aussehen: dahinter Rasse (human|elf|dwarf|ratfolk|automaton), Ids aus assets/appearance,\n"
+        "                            kopf (Nahansicht), hut (Kopfbedeckung zeigen), feld<n> (Zeile n oeffnen), wahl<n> (Wert n waehlen), z. B. aussehen,ratfolk,kopf\n"
         "  --entwicklung <a>/<b>/<c>  Raenge je Richtung (0-3) fuer --faehigkeit, --bildfolge und --ui entwicklung\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 400, 0 = keine)\n"
-        "  --showcase <all|klassen|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
+        "  --showcase <all|klassen|zivil|0..13>  Figurentypen ansehen (mit --camera; 0-7 die acht Klassenfiguren, 8 Schrotthund,\n"
         "                           10 Boss, 11/12 Unterstadt-Gegner, 13 Grundfigur; klassen = alle acht mit gezogener Waffe)\n"
         "  --kunststil <A..F>        Bildstil (im Spiel F4 schaltet weiter): A Grounded, B Stylized PBR,\n"
         "                            C Konzept (Malfilter, Konturen, Messing-Grading), D Stylized Atmospheric,\n"
         "                            E Cyberpunk Overdrive, F Aetherhaven (Standard: goldenes Licht, violette Schatten)\n"
         "  --style <standard|konzept> wie --kunststil A bzw. C\n"
-        "  --look <hex|name>         Aussehen der Grundfigur (9): Hex-Code oder {mensch,elf,zwerg}-{w,m}, ratte, ratte-w, automat, automat-w (nackt), /FRISUR oder /BART dahinter\n"
+        "  --look <hex|name>         Aussehen der Grundfigur (13): Hex-Code oder {mensch,elf,zwerg}-{w,m}, ratte, ratte-w, automat, automat-w\n"
+        "                            (nackt); dahinter beliebig /FRISUR, /BART, /<Gesicht|Frisur|Bart|Kopf aus assets/appearance>,\n"
+        "                            /bartfarbe=<n>, /haarfarbe=<n>, /haut=<n>\n"
+        "  --zivil <ab>[,<zahl>]     Zivilisten des Startbezirks bei --showcase zivil ab dieser Saat (oder 'benannt')\n"
+        "  --lage <lage>             Weltlage festhalten: normal|awakening|encounter|aftermath|reconstruction|restored\n"
         "  --gezogen                 Figuren der Schau halten ihre Waffen in der Hand\n"
         "  --volk <name>             Klassenfiguren als dieses Volk (Namen wie bei --look), in ihrer Ausruestung\n"
         "  --ohne-figur              Showcase-Kamera ohne Figur (Hintergrund fuer tools/concept_compare.sh)\n"
@@ -145,6 +152,8 @@ void usage() {
         "  --neigung <grad>          Turnaround-Pose: ganze Figur um die Huefte nach vorn geneigt (Standard 0)\n"
         "  --schulter <grad>         Turnaround-Pose: Schultern so weit hochgezogen, Armwinkel bleibt (Standard 0)\n"
         "  --set <name>              Klassenruestung: messing|kupfer|koenigsgold|nachtstahl\n"
+        "  --beute <name>[,0..5]     Zum Ausprobieren: Start mit dem ganzen legendaeren Set einer Boss-Sammlung auf dieser Stufe\n"
+        "  --legendaer <name>[,0..2] Boss-Sammlung: erzbischof|schmiedefuerst|admiral|schrottbaron|uhrwerkmonarch|hueter|reaktorkoloss, mit Zier\n"
         "  --nackt                   Showcase-Figuren ohne Ausruestung (Koerpervergleich mit den Konzeptblaettern)\n"
         "  --faehigkeit <1..5>[,<s>] Showcase-Klassenfiguren mitten in ihrer Faehigkeit (Taste 1..5), <s> Sekunden nach dem\n"
         "                            Tastendruck (Standard: der Ausloesemoment)\n"
@@ -277,7 +286,26 @@ Args parse(int argc, char** argv) {
         }
         else if (k == "--showcase") {
             const std::string v = val();
-            a.showcase = v == "all" ? game::Game::SHOWCASE_ALL : v == "klassen" ? game::Game::SHOWCASE_CLASSES : std::atoi(v.c_str());
+            a.game.civilianShowcase = v == "zivil";
+            a.showcase = v == "all"     ? game::Game::SHOWCASE_ALL
+                         : v == "klassen" ? game::Game::SHOWCASE_CLASSES
+                         : v == "zivil" ? game::Game::SHOWCASE_CIVILIANS
+                                        : std::atoi(v.c_str());
+        }
+        else if (k == "--lage") {
+            const std::string v = val();
+            game::WorldPhase phase;
+            if (!game::parseWorldPhase(v, phase)) {
+                std::fprintf(stderr, "Unbekannte Weltlage '%s' (normal|awakening|encounter|aftermath|reconstruction|restored)\n", v.c_str());
+                std::exit(2);
+            }
+            a.game.forcedPhase = phase;
+        }
+        else if (k == "--zivil") {
+            const std::string v = val();
+            a.game.civilianNamed = v == "benannt";
+            if (!a.game.civilianNamed) std::sscanf(v.c_str(), "%d,%d", &a.game.civilianFirst, &a.game.civilianCount);
+            a.game.civilianCount = std::clamp(a.game.civilianCount, 1, 24);
         }
         else if (k == "--look") a.game.showcaseLook = val();
         else if (k == "--gezogen") a.game.showcaseDrawn = true;
@@ -293,6 +321,17 @@ Args parse(int argc, char** argv) {
         else if (k == "--set") {
             const std::string name = val();
             if (!game::parseClassSet(name, a.game.classSet)) std::fprintf(stderr, "Unbekanntes Set: %s\n", name.c_str());
+        }
+        else if (k == "--legendaer") {
+            const std::string name = val();
+            if (!game::parseRelicSet(name, a.game.relicCollection, a.game.relicOrnaments)) std::fprintf(stderr, "Unbekannte Sammlung: %s\n", name.c_str());
+        }
+        else if (k == "--beute") {
+            const std::string text = val();
+            const size_t comma = text.find(',');
+            int unused = 0;
+            if (!game::parseRelicSet(text.substr(0, comma), a.game.lootCollection, unused)) std::fprintf(stderr, "Unbekannte Sammlung: %s\n", text.c_str());
+            if (comma != std::string::npos) a.game.lootLevel = std::clamp(std::atoi(text.c_str() + comma + 1), 0, game::LEGENDARY_LEVELS - 1);
         }
         else if (k == "--ruestung") {
             const std::string v = val();
@@ -348,7 +387,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--tex-budget") a.game.textureBudgetMB = std::atoi(val().c_str());
         else if (k == "--no-audio") a.game.audio = false;
         else if (k == "--volume") a.game.volume = std::clamp(float(std::atof(val().c_str())), 0.0f, 1.0f);
-        else if (k == "--map") {
+        else if (k == "--map" || k == "--bezirk") {
             const std::string v = val();
             if (!game::parseMapId(v, a.game.startMap)) {
                 std::fprintf(stderr, "Unbekannter Bezirk '%s'\n", v.c_str());
@@ -384,7 +423,7 @@ int main(int argc, char** argv) {
     Args args = parse(argc, argv);
     args.game.assetDir = findAssets(args.assets, argv[0]);
     const bool headless = !args.screenshot.empty() || !args.dumpShaders.empty();
-    args.game.savePath = savePathFor(args, headless);
+    if (args.game.lootCollection < 0) args.game.savePath = savePathFor(args, headless);
     if (!args.dumpShaders.empty()) {  // read by every Shader constructor (engine/gfx/shader.cpp)
         std::filesystem::create_directories(args.dumpShaders);
 #ifdef _WIN32

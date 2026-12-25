@@ -1,4 +1,5 @@
 #include "game/sim/world_sim.hpp"
+#include "game/content/items.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -40,9 +41,13 @@ bool skillRecovery(const Actor& a) {
     const SkillDef* sk = runningAbility(a);
     return sk && a.anim.action == Action::Skill && a.ability.time >= sk->cancel.chainFrom;
 }
-bool skillDodgeable(const Actor& a) {
-    const SkillDef* sk = runningAbility(a);
-    return sk && a.anim.action == Action::Skill && (a.ability.time >= sk->cancel.dodgeFrom || skillRecovery(a));
+bool dodgeBursting(const CharacterState& s) { return s.action == Action::Dodge && s.actionTime < DODGE_BURST; }
+constexpr float COMBO_CHAIN_RECOVERY_SHARE = 0.5f;
+constexpr float SWING_MOVE_SPEED_SHARE = 0.6f;
+bool comboChainable(const CharacterState& s, const BasicAttack& ba) {
+    if (!isAttack(s.action) || ba.projectile) return false;
+    const AttackStep& st = ba.step[std::min<size_t>(s.attackStep, 3)];
+    return s.actionTime >= st.windup + st.active + COMBO_CHAIN_RECOVERY_SHARE * st.recovery;
 }
 void fall(CharacterState& s, float fromY, float groundY, float dt, float boostAccel = 0.0f) {
     const float netAccel = boostAccel - GRAVITY;
@@ -226,6 +231,7 @@ void WorldSim::spawnPlayer(const std::string& name, Vec2 at, ClassId cls, Sex se
     party_.slots[size_t(a.slot)].actorId = a.id;
     actors_.insert(actors_.begin(), a);
     adoptEvolution(EvolutionProgress(progress_.evolution));
+    adoptEquipment();
     for (int i = 0; i < enemyGroupsTarget; ++i) spawnGroup();
 }
 
@@ -471,7 +477,8 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         if (amount <= 0) return;
         creditColossalDamage(attackerId, target, amount);
     }
-    amount *= target.fx.curse.vulnerability();
+    amount *= target.fx.curse.vulnerability() * armorFactor(gearStat(target, GearStat::Armour));
+    if (const Actor* by = find(attackerId); by && target.faction == Faction::Hostile && secondary_ == 0) amount *= criticalBlow(*by);
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     target.lastAttacker = attackerId;
     if (target.instance && target.faction == Faction::Hostile && !target.engaged) engagePack(target);
@@ -535,19 +542,28 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         events_.push_back({CombatEvent::Hit, attackerId, target.id, amount, mid});
         if (!target.enemy.active() || flinch) target.attackCooldown = std::max(target.attackCooldown, 0.6f);
     }
+    if (secondary_ > 0) return;
+    chargeGear(target, ChargeSource::Hurt, 1, target.anim.pos, attackerId);
+    Actor* by = target.faction == Faction::Hostile ? find(attackerId) : nullptr;
+    if (!by || !by->gear.any()) return;
+    chargeGear(*by, target.alive() ? ChargeSource::Hit : ChargeSource::Kill, 1, target.anim.pos, target.id);
 }
 
 void WorldSim::heal(Actor& healer, Actor& target, float amount, float shield, float shieldTime) {
     if (!target.alive() || predicting_) return;
-    const float before = target.hp;
-    target.hp = std::min(target.maxHp, target.hp + amount);
+    const float before = target.hp, skilled = 1.0f + gearStat(healer, GearStat::Healing);
+    target.hp = std::min(target.maxHp, target.hp + amount * skilled);
+    shield *= skilled;
     if (shield > 0) {
         target.fx.shield = std::max(target.fx.shield, shield);
         target.fx.shieldTime = std::max(target.fx.shieldTime, shieldTime);
     }
     const float done = target.hp - before;
     if (partyMember(healer) && !healer.bot && district() && done > 0) districts_->credit(map_->id, healer.name, ContributionKind::Support, done * SUPPORT_POINTS);
-    if (done > 0) events_.push_back({CombatEvent::Heal, healer.id, target.id, done, target.anim.pos + Vec3{0, 1.8f, 0}});
+    if (done > 0) {
+        events_.push_back({CombatEvent::Heal, healer.id, target.id, done, target.anim.pos + Vec3{0, 1.8f, 0}});
+        chargeGear(healer, ChargeSource::Heal, 1, target.anim.pos, target.id);
+    }
     // healing draws the attention of every enemy already fighting the party (half the healed amount, spread)
     const float t = done * 0.5f * classDef(healer.cls).threat;
     if (t <= 0) return;
@@ -635,6 +651,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         a.momentum = std::min(1.0f, a.momentum + 0.25f);
         a.momentumHold = std::max(a.momentumHold, 1.35f);
         damageFrom(a.id, s.pos, o, dmg, st.threat, st.stagger);
+        repeatBasicAttack(a, o, dmg);
         if (st.knockback > 0 && o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0)
             shove(o, d, st.knockback, 0.2f);  // shield bash: shoved back
         if (st.heal > 0 && a.hitThisSwing.size() == 1) {  // Funkenglut: the first hit of the step heals the lowest ally
@@ -681,21 +698,14 @@ void WorldSim::updateCombat(Actor& a, float dt) {
     }
     if (t >= 1.0f && s.action != Action::Death) {
         const bool chain = a.queuedAttack && attacking;
-        const bool fromDash = a.queuedAttack && (s.action == Action::Dodge || s.action == Action::Skill);
         a.queuedAttack = false;
         finishAbility(a);
         if (attacking && ba && ba->projectile && s.attackStep == 0 && a.heat >= ba->heatShots) {
             a.heat = 0;  // the rifle is hot: vent instead of the next shot
             startClassStep(a, 1);
-        } else if (chain && ba) {
-            startClassStep(a, ba->projectile ? 0 : (s.attackStep + 1) % ba->steps);
         } else if (chain) {
             a.combo = a.combo % 3 + 1;
             startAction(a, a.combo == 1 ? Action::Attack1 : a.combo == 2 ? Action::Attack2 : Action::Attack3);
-        } else if (fromDash) {
-            a.holstered = false;
-            if (ba) startClassStep(a, 0);
-            else a.combo = 1, startAction(a, Action::Attack1);
         } else {
             s.action = Action::None;
             a.combo = 0;
@@ -815,7 +825,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     if (s.action == Action::Dodge || p.dashTime > 0 || (p.ability.active() && p.anim.actionTime > 0)) {
         p.momentum = 1.0f;
         p.momentumHold = std::max(p.momentumHold, 1.6f);
-    } else if (moving) {
+    } else if (moving && !isAttack(s.action)) {
         p.momentum = std::min(1.0f, p.momentum + (speedGoal - p.momentum) * (1.0f - std::exp(-dt * 4.5f)));
         p.momentumHold = std::max(0.0f, p.momentumHold - dt);
     } else if (p.momentumHold > 0) {
@@ -824,12 +834,10 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         p.momentum = std::max(0.0f, p.momentum - 1.25f * dt);
     }
     constexpr float SKILL_BUFFER_SECONDS = 0.25f;
-    constexpr float DODGE_BUFFER_SECONDS = 0.12f;
     if (p.queuedSkillTimer > 0) {
         p.queuedSkillTimer = std::max(0.0f, p.queuedSkillTimer - dt);
         if (p.queuedSkillTimer <= 0) p.queuedSkill = -1;
     }
-    if (p.queuedDodgeTimer > 0) p.queuedDodgeTimer = std::max(0.0f, p.queuedDodgeTimer - dt);
     if (in.target) p.target = in.target;
     if (in.skill >= 0 && in.skill < SKILL_SLOTS) {
         p.queuedSkill = in.skill;
@@ -848,40 +856,32 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         }
     }
     const BasicAttack* ba = classAttack(p);
-    if (in.attack && ba && ba->projectile) {
-        const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
-        const Vec2 ref = length(in.aim) > 0.1f ? in.aim : facing;
-        const float range = ba->step[0].range;
-        const Actor* f = in.target ? find(in.target) : nullptr;
-        if (!(f && f->reachable() && f->faction != p.faction && length(flatPos(f->anim.pos) - flatPos(s.pos)) <= range)) f = aimAssist(p, ref, range, false);
-        p.aimTarget = f ? f->id : 0;
-        if (!f) s.yaw = std::atan2(ref.x, ref.y);
-    }
     if (in.attack && !s.airborne && p.dashTime <= 0) {
-        const float t = s.action == Action::None ? 0.0f : s.actionTime / actionLength(p);
-        if (s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && s.actionTime >= DODGE_BURST) || skillRecovery(p)) {
+        const bool chaining = ba && comboChainable(s, *ba);
+        const bool free = s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && !dodgeBursting(s)) || skillRecovery(p);
+        if (chaining) {
+            startClassStep(p, (s.attackStep + 1) % ba->steps);
+        } else if (free) {
             p.holstered = false;
             finishAbility(p);
+            if (ba && ba->projectile) aimShot(p, in, *ba);
             if (ba) startClassStep(p, 0);
             else p.combo = 1, startAction(p, Action::Attack1);
-        } else if (s.action == Action::Dodge || s.action == Action::Skill) {
-            p.queuedAttack = true;
-        } else if (isAttack(s.action) && t > (ba ? ba->comboWindow : 0.35f)) {
-            p.queuedAttack = true;
         }
     }
-    if (in.dodge) p.queuedDodgeTimer = DODGE_BUFFER_SECONDS;
-    if (p.queuedDodgeTimer > 0 && !s.airborne && p.energy >= DODGE_ENERGY && p.dashTime <= 0 &&
-        (s.action == Action::None || s.action == Action::Cast || inRecovery(s, ba) || skillDodgeable(p))) {
+    const bool abilityLeap = s.airborne && p.ability.active();
+    if (in.dodge && (!s.airborne || abilityLeap) && !dodgeBursting(s) && p.energy >= DODGE_ENERGY) {
         Vec2 dir = moving ? in.move * (1.0f / length(in.move)) : Vec2{-std::sin(s.yaw), -std::cos(s.yaw)};
         if (moving && in.sprint && in.target == 0 && !aimAssist(p, dir, 8.0f, false)) s.yaw = std::atan2(dir.x, dir.y);
         const Vec2 fwd{std::sin(s.yaw), std::cos(s.yaw)}, right{-fwd.y, fwd.x};
         p.dodgeWorld = dir;
         s.dodgeDir = {dot(dir, right), dot(dir, fwd)};
-        p.queuedAttack = false;
         p.queuedSkill = -1;
         p.queuedSkillTimer = 0;
-        p.queuedDodgeTimer = 0;
+        p.dashTime = 0;
+        p.dashSpeed = 0;
+        p.combo = 0;
+        if (abilityLeap) s.vertVel = 0;
         if (const SkillDef* running = runningAbility(p); running && p.ability.time < running->firstEffect()) refundSkill(p, p.ability.slot);
         finishAbility(p);
         startAction(p, Action::Dodge);
@@ -890,7 +890,6 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         s.action = Action::None;
         finishAbility(p);
         p.combo = 0;
-        p.queuedAttack = false;
         s.airborne = true;
         s.vertVel = JUMP_SPEED;
     }
@@ -906,7 +905,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         return;
     }
     Vec2 desired = in.move;
-    float maxSpeed = (in.sprint ? PLAYER_SPRINT : PLAYER_RUN) * (p.fx.hasteTime > 0 ? 1.0f + p.fx.haste : 1.0f);
+    float maxSpeed = (in.sprint ? PLAYER_SPRINT : PLAYER_RUN) * (p.fx.hasteTime > 0 ? 1.0f + p.fx.haste : 1.0f) * (1.0f + gearStat(p, GearStat::Speed));
     bool turn = true;
     if (isAttack(s.action) && p.dashTime <= 0) {
         const float t = s.actionTime / actionLength(p);
@@ -917,6 +916,8 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
             const float lunge = finisher ? 0.95f : 0.65f;
             desired = facing * (!rifle && t > 0.15f && t < 0.52f ? lunge : 0.0f);
             maxSpeed = (finisher ? 2.8f : 2.1f) + 1.6f * p.momentum;
+        } else if (!rifle && !inRecovery(s, ba)) {
+            maxSpeed *= SWING_MOVE_SPEED_SHARE;
         }
         // aim: attacks face the crosshair (strafing allowed), turning onto an enemy the aim assist finds within reach
         const Vec2 ref = length(in.aim) > 0.1f ? in.aim : moving ? in.move : facing;
@@ -977,6 +978,17 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     }
     updateCombat(p, dt);
     s.momentum = p.momentum;
+}
+
+void WorldSim::aimShot(Actor& p, const PlayerInput& in, const BasicAttack& ba) {
+    CharacterState& s = p.anim;
+    const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
+    const Vec2 ref = length(in.aim) > 0.1f ? in.aim : facing;
+    const float range = ba.step[0].range;
+    const Actor* f = in.target ? find(in.target) : nullptr;
+    if (!(f && f->reachable() && f->faction != p.faction && length(flatPos(f->anim.pos) - flatPos(s.pos)) <= range)) f = aimAssist(p, ref, range, false);
+    p.aimTarget = f ? f->id : 0;
+    if (!f) s.yaw = std::atan2(ref.x, ref.y);
 }
 
 int WorldSim::skillAimTarget(const Actor& p, const PlayerInput& in, const SkillDef& sk) const {
@@ -1099,7 +1111,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     heroIdle_ = acts ? 0.0f : heroIdle_ + dt;
     updateWalker(dt);
     Actor& p = actors_[0];
-    p.damageMul = gear_ * heroLevelPower(progress_.level);
+    p.damageMul = heroMight() * (1.0f + gearStat(p, GearStat::Damage));
     for (Actor& a : actors_) {
         a.anim.time = time_;
         if (!a.alive()) {
@@ -1118,9 +1130,11 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         if (a.regenDelay <= 0 && !(a.instance && a.faction == Faction::Hostile && a.engaged)) a.hp = std::min(a.maxHp, a.hp + 2.0f * dt);
     }
     for (size_t i = 0; i < actors_.size(); ++i) {
-        if (actors_[i].alive()) tickSkills(actors_[i], dt);
+        if (actors_[i].alive()) tickSkills(actors_[i], dt), tickGear(actors_[i], dt);
         else abandonSkill(actors_[i]);
     }
+    updatePostponed();
+    updateMirrored();
 
     if (in.interact) {
         if (!run_.active && nearPortal()) enterInstance();
@@ -1186,6 +1200,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     }
     updateZones(dt);
     updateProjectiles(dt);
+    updateDecoys();
     updateStances(dt);
     separateActors();
     keepOutOfWalls();
@@ -1260,6 +1275,8 @@ void WorldSim::clearField() {
     zones_.clear();
     bornProjectiles_.clear();
     bornZones_.clear();
+    postponed_.clear();
+    mirrored_.clear();
 }
 
 void WorldSim::removeActor(int id) {

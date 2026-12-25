@@ -129,7 +129,7 @@ def shawl(g, lod, fit, slot, reach, torn=0.0, trim=None):
     outward = lambda p: (p - centre) * np.array([1.0, 0.0, 1.0]) + UP * 0.05
     region = ("neck", "chest", "shoulder", "spine")
     binding = dict(anchor="chest", anchor_curve=[(0.0, 0.80), (2.5, 0.80)])
-    inner = [row - np.array([0.0, 0.008, 0.0]) for row in rows]
+    inner = [centre + (row - centre) * np.array([0.955, 1.0, 0.955]) - np.array([0.0, 0.004, 0.0]) for row in rows]
     g.soft(lod, "shawl", slot, merge(loft(rows, outward), loft(inner, lambda p: -outward(p))), region, **binding)
     if trim and lod < 2:
         closed = [np.concatenate([row, row[:1]]) for row in rows]

@@ -4,8 +4,14 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <memory>
+#include <mutex>
+#include <shared_mutex>
 #include <stdexcept>
 #include <tuple>
+#include <unordered_map>
+
+#include "game/sim/legendary_defs.hpp"
 
 namespace game {
 using mm::Vec3;
@@ -61,7 +67,8 @@ AbilityVfx pictureOf(const AbilityTrigger& t) {
         case TriggerEffect::Burst: return AbilityVfx::Shockwave;
         case TriggerEffect::Volley: return AbilityVfx::SpinRing;
         case TriggerEffect::Chain: return AbilityVfx::Sparks;
-        case TriggerEffect::Mend: return AbilityVfx::HealRing;
+        case TriggerEffect::Mend:
+        case TriggerEffect::Cleanse: return AbilityVfx::HealRing;
         case TriggerEffect::Shield:
         case TriggerEffect::Guard: return AbilityVfx::DomeBurst;
         case TriggerEffect::Pull: return AbilityVfx::Shockwave;
@@ -77,6 +84,16 @@ AbilityVfx pictureOf(const AbilityTrigger& t) {
 float lastMoment(const SkillDef& def) {
     float last = lastMovement(def);
     for (int i = 0; i < def.markerCount; ++i) last = std::max(last, def.markers[size_t(i)].time);
+    return last;
+}
+
+/** Legendary gear never keeps its wearer in place any longer than the ability itself does. */
+float lastOwnMoment(const SkillDef& def) {
+    float last = lastMovement(def);
+    for (int i = 0; i < def.markerCount; ++i) {
+        const AbilityMarker& m = def.markers[size_t(i)];
+        if (m.trigger < 0 || !bornOfGear(def.triggers[size_t(m.trigger)])) last = std::max(last, m.time);
+    }
     return last;
 }
 
@@ -96,16 +113,20 @@ void AbilityComposer::sortByPriority(std::vector<const EvolutionRank*>& ranks) {
     });
 }
 
-ComposedAbility AbilityComposer::compose(AbilityBuild build) const { return compose(build, activeRanks(definition_, build)); }
+ComposedAbility AbilityComposer::compose(AbilityBuild build) const { return compose(build, activeRanks(definition_, build), legendaryModifiers(definition_.base.id, build)); }
 
-ComposedAbility AbilityComposer::compose(AbilityBuild build, std::vector<const EvolutionRank*> ranks) const {
+ComposedAbility AbilityComposer::compose(AbilityBuild build, std::vector<const EvolutionRank*> ranks, const std::vector<GearModifier>& gear) const {
     ComposedAbility out;
     out.source = &definition_;
     out.def = definition_.base;
     out.def.build = build;
-    if (ranks.empty()) return out;
+    if (ranks.empty() && gear.empty()) return out;
     sortByPriority(ranks);
-    for (const EvolutionRank* r : ranks) out.trace.push_back({&r->modifier, r, -1, -1, {}});
+    for (const EvolutionRank* r : ranks) out.trace.push_back({&r->modifier, r, 1, -1, -1, {}});
+    for (const GearModifier& g : gear) {
+        out.trace.push_back({g.modifier, nullptr, g.strength, -1, -1, {}});
+        out.def.evolution.colour[size_t(g.modifier->direction)] = g.colour;
+    }
     const float baseEffect = out.def.firstEffect();
     std::vector<ModifierOperation> stages;
     for (ModifierTrace& t : out.trace)
@@ -119,7 +140,7 @@ ComposedAbility AbilityComposer::compose(AbilityBuild build, std::vector<const E
             for (const ModifierOperation& o : t.modifier->operations)
                 if (o.op == op) applyNumbers(out, t, o);
     placeTriggers(out.def, baseEffect);
-    settleTimeline(out.def);
+    if (!ranks.empty()) settleTimeline(out.def);
     present(out);
     return out;
 }
@@ -153,14 +174,16 @@ void AbilityComposer::applyStructure(ComposedAbility& out, ModifierTrace& trace,
         case ModifierOp::Trigger: {
             if (def.triggerCount >= MAX_TRIGGERS) throw std::length_error(trace.modifier->id + ": zu viele Ausloeser");
             AbilityTrigger t = o.trigger;
-            t.damage *= balance_.evolvedDamage;
-            t.heal *= balance_.evolvedHealing;
+            t.damage *= balance_.evolvedDamage * trace.strength;
+            t.heal *= balance_.evolvedHealing * trace.strength;
+            if (t.effect == TriggerEffect::Shield) t.amount *= trace.strength;
             t.vfx = pictureOf(t);
             if (t.effect == TriggerEffect::Zone) {
                 if (def.zoneCount >= MAX_EXTRA_ZONES) throw std::length_error(trace.modifier->id + ": zu viele Zonen");
                 ZoneDef zone = o.zone;
-                zone.damage *= balance_.evolvedDamage;
-                zone.heal *= balance_.evolvedHealing;
+                zone.damage *= balance_.evolvedDamage * trace.strength;
+                zone.heal *= balance_.evolvedHealing * trace.strength;
+                zone.health *= trace.strength;
                 t.zone = def.zoneCount;
                 def.zones[size_t(def.zoneCount++)] = zone;
             }
@@ -212,14 +235,17 @@ void AbilityComposer::layOutStages(SkillDef& def, const std::vector<ModifierOper
 }
 
 void AbilityComposer::placeTriggers(SkillDef& def, float baseEffect) const {
-    const float finale = lastMoment(def) + FIRST_MOMENT;
+    const float finale = lastMoment(def);
     for (int i = 0; i < def.triggerCount; ++i) {
         const AbilityTrigger& t = def.triggers[size_t(i)];
         if (!hasFixedMoment(t.on)) continue;
-        const auto place = [&](float time) { addMarker(def, {time + t.delay, AbilityCue::Evolve, t.vfx, 1, 0, -1, int8_t(i)}); };
+        const bool waitsInTheWorld = bornOfGear(t) && t.delay > 0;
+        const float delay = waitsInTheWorld ? 0 : t.delay;
+        const AbilityVfx picture = waitsInTheWorld ? AbilityVfx::None : t.vfx;
+        const auto place = [&](float time) { addMarker(def, {time + delay, AbilityCue::Evolve, picture, 1, 0, -1, int8_t(i)}); };
         if (t.on == TriggerEvent::Start) place(FIRST_MOMENT);
         if (t.on == TriggerEvent::Effect) place(baseEffect);
-        if (t.on == TriggerEvent::Finale) place(finale);
+        if (t.on == TriggerEvent::Finale) place(bornOfGear(t) ? finale : finale + FIRST_MOMENT);
         if (t.on == TriggerEvent::StageEnd)
             for (int k = -1; k < def.stageCount; ++k) place(motionStage(def, k).end);
     }
@@ -228,7 +254,7 @@ void AbilityComposer::placeTriggers(SkillDef& def, float baseEffect) const {
 
 void AbilityComposer::settleTimeline(SkillDef& def) const {
     const float free = std::min(def.cancel.moveFrom, def.cancel.chainFrom);
-    if (const float late = lastMoment(def) + CLOSING_GAP - free; late > 0) {
+    if (const float late = lastOwnMoment(def) + CLOSING_GAP - free; late > 0) {
         def.cancel.moveFrom += late;
         def.cancel.chainFrom += late;
         def.recovery += late;
@@ -249,15 +275,16 @@ void AbilityComposer::present(ComposedAbility& out) const {
     for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) look.colour[size_t(d)] = definition_.directions[size_t(d)].colour;
     for (const ModifierTrace& t : out.trace) {
         const AbilityModifier& m = *t.modifier;
-        look.rank[size_t(m.direction)]++;
         look.gears += m.gears, look.arcs += m.arcs, look.embers += m.embers, look.ghosts += m.ghosts;
         look.size += m.size;
+        if (!t.rank) continue;
+        look.rank[size_t(m.direction)]++;
         sum = sum + look.colour[size_t(m.direction)];
         weight += 1;
         AnimationAccent& a = out.def.accent;
         a.spins += m.accent.spins, a.lean += m.accent.lean, a.crouch += m.accent.crouch, a.twist += m.accent.twist, a.reach += m.accent.reach;
     }
-    look.blend = sum * (1.0f / weight);
+    if (weight > 0) look.blend = sum * (1.0f / weight);
     look.strength = weight / float(EVOLUTION_DIRECTIONS * EVOLUTION_RANKS);
 }
 
@@ -275,11 +302,53 @@ std::vector<std::unique_ptr<BuildTable>> composeLibrary(const AbilityLibrary& li
     }
     return table;
 }
+
+/** Abilities changed by legendary gear are composed when somebody first uses them. */
+class GearedLibrary {
+public:
+    template <typename Compose>
+    const ComposedAbility& of(AbilityId id, AbilityBuild build, Compose compose) {
+        const uint32_t key = uint32_t(id) << 24 | uint32_t(build.code) << 16 | uint32_t(build.weapon.code) << 8 | build.set.code;
+        {
+            const std::shared_lock reading(guard_);
+            if (const auto known = composed_.find(key); known != composed_.end()) return *known->second;
+        }
+        auto fresh = std::make_unique<ComposedAbility>(compose());
+        const std::unique_lock writing(guard_);
+        return *composed_.try_emplace(key, std::move(fresh)).first->second;
+    }
+
+private:
+    std::shared_mutex guard_;
+    std::unordered_map<uint32_t, std::unique_ptr<ComposedAbility>> composed_;
+};
+
+GearedLibrary& gearedLibrary() {
+    static GearedLibrary library;
+    return library;
+}
+
+const ComposedAbility& gearedAbility(AbilityId id, AbilityBuild build) {
+    return gearedLibrary().of(id, build, [&] { return AbilityComposer(*abilityLibrary().find(id), abilityLibrary().balance).compose(build); });
+}
+
+const ComposedAbility& composedGearAbility(AbilityId id, AbilityBuild build) {
+    return gearedLibrary().of(id, build, [&] {
+        AbilityDefinition bare;
+        bare.base.id = bare.base.look = id;
+        ComposedAbility composed = AbilityComposer(bare, abilityLibrary().balance).compose(build.ranksOnly(), {}, gearAbilityModifiers(id, build));
+        composed.source = nullptr;
+        composed.def.build = build;
+        return composed;
+    });
+}
 }  // namespace
 
 const ComposedAbility& composedAbility(AbilityId id, AbilityBuild build) {
     static const std::vector<std::unique_ptr<BuildTable>> table = composeLibrary(abilityLibrary());
     static const ComposedAbility neutral;
+    if (isGearAbility(id)) return composedGearAbility(id, build);
+    if (build.geared() && build.valid() && table[size_t(id)]) return gearedAbility(id, build);
     const auto& builds = table[size_t(id)];
     return builds ? (*builds)[build.valid() ? build.code : 0] : neutral;
 }
@@ -338,7 +407,7 @@ void describeMotion(const std::string& name, const MotionDef& m, std::vector<std
 void describeZone(const std::string& name, const ZoneDef& z, std::vector<std::string>& out) {
     out.push_back(name + ".kind=" + zoneKindName(z.kind));
     for (const auto& [key, value] : {std::pair{"life", z.life}, {"radius", z.radius}, {"tick", z.tick}, {"heal", z.heal}, {"damage", z.damage}, {"slow", z.slow}, {"guard", z.guard},
-                                     {"ahead", z.ahead}, {"pull", z.pull}, {"stun", z.stun}, {"knockback", z.knockback}, {"maxAlive", float(z.maxAlive)}})
+                                     {"ahead", z.ahead}, {"pull", z.pull}, {"stun", z.stun}, {"knockback", z.knockback}, {"maxAlive", float(z.maxAlive)}, {"haste", z.haste}, {"health", z.health}})
         out.push_back(name + "." + key + "=" + exact(value));
     out.push_back(name + ".flags=" + std::to_string(int(z.follows) + 2 * int(z.atStart)));
 }
@@ -347,7 +416,7 @@ void describeTrigger(const std::string& name, const AbilityTrigger& t, std::vect
     out.push_back(name + "=" + triggerEventName(t.on) + ">" + triggerEffectName(t.effect));
     for (const auto& [key, value] : {std::pair{"depth", float(t.depth)}, {"limit", float(t.limit)}, {"count", float(t.count)}, {"every", t.every}, {"delay", t.delay}, {"damage", t.damage},
                                      {"heal", t.heal}, {"amount", t.amount}, {"radius", t.radius}, {"angle", t.angle}, {"seconds", t.seconds}, {"stun", t.stun}, {"slow", t.slow},
-                                     {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"zone", float(t.zone)}, {"source", float(t.source)}})
+                                     {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"zone", float(t.zone)}, {"source", float(t.source)}, {"gather", float(t.gather)}, {"offset", float(t.offset)}})
         out.push_back(name + "." + key + "=" + exact(value));
 }
 }  // namespace
@@ -356,7 +425,7 @@ std::vector<std::string> describeAbility(const SkillDef& def) {
     std::vector<std::string> out{std::string("id=") + def.key};
     SkillDef copy = def;
     for (const AbilityStat& s : abilityStats()) out.push_back(std::string(s.name) + "=" + exact(s.of(copy)));
-    for (const auto& [key, value] : {std::pair{"impact", def.impact}, {"recovery", def.recovery}, {"length", def.length}, {"dodgeFrom", def.cancel.dodgeFrom},
+    for (const auto& [key, value] : {std::pair{"impact", def.impact}, {"recovery", def.recovery}, {"length", def.length},
                                      {"chainFrom", def.cancel.chainFrom}, {"moveFrom", def.cancel.moveFrom}, {"spins", def.accent.spins}, {"lean", def.accent.lean},
                                      {"crouch", def.accent.crouch}, {"twist", def.accent.twist}, {"reach", def.accent.reach}, {"size", def.evolution.size},
                                      {"gears", float(def.evolution.gears)}, {"arcs", float(def.evolution.arcs)}, {"embers", float(def.evolution.embers)}, {"ghosts", float(def.evolution.ghosts)}})
@@ -385,10 +454,10 @@ uint64_t abilityDigest(const SkillDef& def) {
 namespace {
 std::map<std::string, float> triggerValues(const AbilityTrigger& t) {
     return {{"damage", t.damage}, {"heal", t.heal}, {"amount", t.amount}, {"radius", t.radius}, {"count", float(t.count)}, {"seconds", t.seconds}, {"stun", t.stun},
-            {"slow", t.slow}, {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"every", t.every}, {"limit", float(t.limit)}};
+            {"slow", t.slow}, {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"every", t.every}, {"limit", float(t.limit)}, {"gather", float(t.gather)}, {"delay", t.delay}};
 }
 std::map<std::string, float> zoneValues(const ZoneDef& z) {
-    return {{"life", z.life}, {"radius", z.radius}, {"damage", z.damage}, {"heal", z.heal}, {"slow", z.slow}, {"guard", z.guard}, {"tick", z.tick}, {"pull", z.pull}, {"stun", z.stun}, {"maxAlive", float(z.maxAlive)}};
+    return {{"life", z.life}, {"radius", z.radius}, {"damage", z.damage}, {"heal", z.heal}, {"slow", z.slow}, {"guard", z.guard}, {"tick", z.tick}, {"pull", z.pull}, {"stun", z.stun}, {"maxAlive", float(z.maxAlive)}, {"haste", z.haste}, {"health", z.health}};
 }
 
 /** "trigger.damage", "zone.life" and "stage.distance" belong to the rank itself, everything else to the whole ability. */
@@ -474,6 +543,9 @@ std::string zoneWords(const ZoneDef& z) {
         case ZoneKind::Trail: name = "Spur"; break;
         case ZoneKind::Echo: name = "Nachhall"; break;
         case ZoneKind::Vortex: name = "Sog"; break;
+        case ZoneKind::Lane: name = "Schnellbahn"; break;
+        case ZoneKind::Decoy: name = "Koeder"; break;
+        case ZoneKind::Illusion: name = "Trugbild"; break;
         case ZoneKind::None: break;
     }
     std::string words = std::string(name) + " " + number(z.radius) + " m, " + number(z.life) + " s";
@@ -481,6 +553,9 @@ std::string zoneWords(const ZoneDef& z) {
     if (z.heal > 0) words += ", " + number(z.heal) + " Heilung";
     if (z.guard > 0) words += ", " + percent(z.guard) + " % Schutz";
     if (z.slow > 0) words += ", bremst " + percent(z.slow) + " %";
+    if (z.haste > 0) words += ", " + percent(z.haste) + " % schneller";
+    if (z.health > 0) words += ", haelt " + number(z.health) + " aus";
+    if (z.kind == ZoneKind::Illusion) words += ", wiederholt den naechsten Grundangriff";
     if (z.pull > 0) words += ", zieht heran";
     if (z.stun > 0) words += ", betaeubt";
     return words;
@@ -504,6 +579,7 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
             break;
         case TriggerEffect::Haste: words += percent(t.amount) + " % schneller fuer " + number(t.seconds) + " s"; break;
         case TriggerEffect::Empower: words += percent(t.amount) + " % mehr Schaden fuer " + number(t.seconds) + " s"; break;
+        case TriggerEffect::Cleanse: words += "nimmt Flueche, Blutungen und Bremsen" + within(); break;
     }
     if (t.stun > 0) words += ", betaeubt " + number(t.stun) + " s";
     if (t.slow > 0) words += ", bremst " + percent(t.slow) + " %";
@@ -511,16 +587,18 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
 }
 }  // namespace
 
-std::string rankTooltip(const ComposedAbility& ability, const EvolutionRank& rank) {
-    const auto trace = std::find_if(ability.trace.begin(), ability.trace.end(), [&](const ModifierTrace& t) { return t.rank == &rank; });
+std::string rankTooltip(const ComposedAbility& ability, const EvolutionRank& rank) { return modifierTooltip(ability, rank.modifier, rank.text); }
+
+std::string modifierTooltip(const ComposedAbility& ability, const AbilityModifier& modifier, const std::string& text) {
+    const auto trace = std::find_if(ability.trace.begin(), ability.trace.end(), [&](const ModifierTrace& t) { return t.modifier == &modifier; });
     std::string out;
-    for (size_t i = 0; i < rank.text.size(); ++i) {
-        const size_t close = rank.text[i] == '{' ? rank.text.find('}', i) : std::string::npos;
+    for (size_t i = 0; i < text.size(); ++i) {
+        const size_t close = text[i] == '{' ? text.find('}', i) : std::string::npos;
         if (close == std::string::npos) {
-            out += rank.text[i];
+            out += text[i];
             continue;
         }
-        std::string name = rank.text.substr(i + 1, close - i - 1);
+        std::string name = text.substr(i + 1, close - i - 1);
         const bool share = !name.empty() && name.back() == '%';
         if (share) name.pop_back();
         float value = 0;

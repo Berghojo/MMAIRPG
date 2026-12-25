@@ -8,6 +8,7 @@
 #include "engine/core/jobs.hpp"
 #include "engine/core/rng.hpp"
 #include "engine/anim/skeleton.hpp"
+#include "engine/core/bytes.hpp"
 #include "engine/net/interpolation.hpp"
 #include "engine/render/surface_frame.hpp"
 #include "engine/render/texcodec.hpp"
@@ -3010,7 +3011,7 @@ size_t combatFixture(SimFixture& f) {
 }
 }  // namespace
 
-TEST("Kampf: Angriff im Laufen, volles Tempo ueber den ganzen Schlag") {
+TEST("Kampf: Angriff im Laufen bremst beim Schlag, ohne stehenzubleiben") {
     for (int sprint = 0; sprint < 2; ++sprint) {
         SimFixture f;
         f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
@@ -3031,8 +3032,11 @@ TEST("Kampf: Angriff im Laufen, volles Tempo ueber den ganzen Schlag") {
         }
         const float covered = length(Vec2{p().anim.pos.x - start.x, p().anim.pos.z - start.z});
         const float swing = game::attackStepDuration(game::AttackStyle::DualCleaver, 0);  // the default class: Klinge
-        CHECK(covered > (sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN) * swing * 0.9f);
-        CHECK(minSpeed > (sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN) * 0.9f);  // no stop when the swing starts
+        const float topSpeed = sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN;
+        CHECK(covered > topSpeed * swing * 0.55f);
+        CHECK(covered < topSpeed * swing * 0.95f);
+        CHECK(minSpeed > topSpeed * 0.5f);
+        CHECK(minSpeed < topSpeed * 0.85f);
     }
 }
 
@@ -3055,30 +3059,54 @@ TEST("Kampf: Combo laeuft in der Bewegung weiter") {
     CHECK(third);
 }
 
-TEST("Kampf: Ausweichrolle und Sprung brechen die Erholung ab, Angriff aus der Rolle") {
-    for (int jump = 0; jump < 2; ++jump) {
+TEST("Kampf: Ausweichsprint bricht jede Phase eines Schlags ab, Sprung erst die Erholung") {
+    for (int windupFrames : {1, 10, 20}) {
+        for (int jump = 0; jump < 2; ++jump) {
+            SimFixture f;
+            f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);
+            const auto p = [&]() -> game::Actor& { return f.sim->player(); };
+            game::PlayerInput in;
+            in.attack = true;
+            f.sim->update(1.0f / 60, in);
+            in = {};
+            for (int i = 0; i < windupFrames; ++i) f.sim->update(1.0f / 60, in);
+            (jump ? in.jump : in.dodge) = true;
+            f.sim->update(1.0f / 60, in);
+            if (!jump) CHECK(p().anim.action == game::Action::Dodge);
+            else if (windupFrames < 20) CHECK(p().anim.action == game::Action::Attack1 && !p().anim.airborne);
+            else CHECK(p().anim.airborne && p().anim.action == game::Action::None);
+        }
+    }
+}
+
+TEST("Kampf: gehaltener Angriff kettet die Combo schon in der Erholung, ein Klick wird nicht gemerkt") {
+    for (int hold = 0; hold < 2; ++hold) {
         SimFixture f;
-        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);  // the slowest steps
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);
         const auto p = [&]() -> game::Actor& { return f.sim->player(); };
+        const game::AttackStep& first = game::basicAttack(game::AttackStyle::SabreShield).step[0];
         game::PlayerInput in;
         in.attack = true;
         f.sim->update(1.0f / 60, in);
-        in = {};
-        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // 0.18 s: still winding up (sabre cut: 0.22 s wind-up, 0.12 s strike)
-        (jump ? in.jump : in.dodge) = true;
-        f.sim->update(1.0f / 60, in);
-        CHECK(p().anim.action == game::Action::Attack1);
-        CHECK(!p().anim.airborne);
-        in = {};
-        for (int i = 0; i < 10; ++i) f.sim->update(1.0f / 60, in);  // 0.35 s: recovery
-        (jump ? in.jump : in.dodge) = true;
-        f.sim->update(1.0f / 60, in);
-        if (jump) CHECK(p().anim.airborne && p().anim.action == game::Action::None);
-        else CHECK(p().anim.action == game::Action::Dodge);
+        in.attack = hold == 1;
+        for (int i = 0; i < 6; ++i) f.sim->update(1.0f / 60, in);
+        float firstLength = 0;
+        for (int i = 0; i < 60 && p().anim.action == game::Action::Attack1; ++i) {
+            firstLength = p().anim.actionTime;
+            f.sim->update(1.0f / 60, in);
+        }
+        if (hold) {
+            CHECK(p().anim.action == game::Action::Attack2);
+            CHECK(firstLength < first.duration() - 0.05f);
+        } else {
+            CHECK(p().anim.action == game::Action::None);
+        }
     }
-    // an attack pressed during the dash burst swings as the dash ends
+}
+
+TEST("Kampf: Ausweichsprint vergisst die Taste nicht und merkt sich keinen Angriff") {
     SimFixture f;
-    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);  // the slowest steps
+    f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId::Bollwerk);
     const auto p = [&]() -> game::Actor& { return f.sim->player(); };
     game::PlayerInput in;
     in.dodge = true;
@@ -3088,8 +3116,8 @@ TEST("Kampf: Ausweichrolle und Sprung brechen die Erholung ab, Angriff aus der R
     f.sim->update(1.0f / 60, in);
     CHECK(p().anim.action == game::Action::Dodge);
     in = {};
-    for (int i = 0; i < 16; ++i) f.sim->update(1.0f / 60, in);  // past the 0.28 s dash
-    CHECK(p().anim.action == game::Action::Attack1);
+    for (int i = 0; i < 30; ++i) f.sim->update(1.0f / 60, in);
+    CHECK(p().anim.action == game::Action::None);
 }
 
 TEST("Kampf: Zielhilfe dreht den Schlag zum Gegner nahe am Fadenkreuz, ignoriert Gegner daneben") {
@@ -3369,10 +3397,11 @@ TEST("Ausruestung: Gegenstandstabelle - Ids stabil, Platz und Aussehen gueltig, 
     for (int s = 0; s < game::EQ_COUNT; ++s) CHECK_EQ(bot.item(game::EquipSlot(s)), 0);
 }
 
-TEST("Ausruestung: Kodierung v3, v1- und v2-Datensaetze werden gelesen, andere Versionen abgelehnt") {
+TEST("Ausruestung: Kodierung bis v5, v1- bis v3-Datensaetze werden gelesen, andere Versionen abgelehnt") {
     const game::Appearance hero = game::archetypeAppearance(game::Archetype::Hero);
-    const std::vector<uint8_t> v3 = hero.encode();
-    CHECK_EQ(int(v3[0]), 3);
+    std::vector<uint8_t> v3 = hero.encode();
+    CHECK_EQ(int(v3[0]), int(game::Appearance::VERSION_WITHOUT_RELICS));
+    v3[0] = 3;
     // 6 length-prefixed sections, the piece colours empty
     CHECK_EQ(v3.size(), size_t(2 + 6 + game::SL_COUNT + game::C_COUNT + 2 + game::EQ_COUNT + game::P_COUNT));
     game::Appearance back;
@@ -3417,7 +3446,7 @@ TEST("Ausruestung: Kodierung v3, v1- und v2-Datensaetze werden gelesen, andere V
     CHECK_EQ(m.prosthetic(game::P_LEG_R), 1);
     CHECK_EQ(m.prosthetic(game::P_FACE), int(game::FACE_IRON_JAW));
     CHECK_EQ(m.prosthetic(game::P_EXTRA), int(game::EXTRA_TAIL));
-    CHECK_EQ(int(m.encode()[0]), 3);  // re-encodes as v3
+    CHECK_EQ(int(m.encode()[0]), int(game::Appearance::VERSION_WITHOUT_RELICS));
     // the old boiler heart (core) becomes the boiler pack, eyes win over the jaw, a waistcoat with scarf maps exactly
     v1[v1.size() - 1] = 1;
     v1[v1.size() - 4] = 1;
@@ -3429,7 +3458,7 @@ TEST("Ausruestung: Kodierung v3, v1- und v2-Datensaetze werden gelesen, andere V
     CHECK_EQ(m.item(game::EQ_TOP), int(game::IT_WAISTCOAT_SCARF));
     // rejected: unknown versions, truncated records, bad species
     std::vector<uint8_t> bad = v3;
-    bad[0] = 4;
+    bad[0] = game::Appearance::VERSION + 1;
     CHECK(!game::Appearance::decode(bad, m));
     bad[0] = 0;
     CHECK(!game::Appearance::decode(bad, m));
@@ -3698,8 +3727,8 @@ TEST("Energie: Angriff, Combo, Sprung und Sprint gehen auch bei 0 Energie") {
     CHECK(p().anim.action == game::Action::Attack1);
     in.attack = false;
     for (int i = 0; i < 8; ++i) f.sim->update(1.0f / 60, in);
-    in.attack = true;  // combo window: the next swing chains
-    for (int i = 0; i < 60 && p().anim.action != game::Action::Attack2; ++i) f.sim->update(1.0f / 60, in), in.attack = false;
+    in.attack = true;
+    for (int i = 0; i < 60 && p().anim.action != game::Action::Attack2; ++i) f.sim->update(1.0f / 60, in);
     CHECK(p().anim.action == game::Action::Attack2);
     CHECK_NEAR(p().energy, 0, 1e-6);
     for (int i = 0; i < 90; ++i) f.sim->update(1.0f / 60, {});
@@ -3762,28 +3791,27 @@ TEST("Energie: Regeneration erst nach der Pause, dann ENERGY_REGEN je Sekunde") 
     CHECK(game::ENERGY_REGEN_DELAY + game::MAX_ENERGY / game::ENERGY_REGEN <= 7.0f);  // a meaningful, not glacial, refill
 }
 
-TEST("Bewegung: Angreifen im Lauf kostet keinen Schwung") {
-    // the same run twice, once swinging: identical speed every frame of the combo
-    auto run = [](bool swing, bool sprint) {
+TEST("Bewegung: Schlagen im Lauf bremst, danach ist das Tempo sofort wieder da") {
+    for (bool sprint : {false, true}) {
         SimFixture f;
         f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
         const auto p = [&]() -> game::Actor& { return f.sim->player(); };
+        const float topSpeed = sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN;
         game::PlayerInput in;
         in.move = {1, 0};
         in.sprint = sprint;
-        std::vector<float> speed;
-        for (int i = 0; i < 120; ++i) {
-            in.attack = swing && i >= 30 && i % 15 == 0;  // a chained combo
+        for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, in);
+        in.attack = true;
+        float slowest = topSpeed;
+        for (int i = 0; i < 45; ++i) {
             f.sim->update(1.0f / 60, in);
-            if (i >= 30) speed.push_back(p().speed);
+            slowest = std::min(slowest, p().speed);
         }
-        return speed;
-    };
-    for (bool sprint : {false, true}) {
-        const auto plain = run(false, sprint), swinging = run(true, sprint);
-        CHECK_EQ(plain.size(), swinging.size());
-        for (size_t i = 0; i < plain.size() && i < swinging.size(); ++i) CHECK_NEAR(plain[i], swinging[i], 1e-4);
-        CHECK(plain.back() > (sprint ? game::PLAYER_SPRINT : game::PLAYER_RUN) * 0.9f);
+        CHECK(slowest < topSpeed * 0.85f);
+        CHECK(slowest > topSpeed * 0.45f);
+        in.attack = false;
+        for (int i = 0; i < 45; ++i) f.sim->update(1.0f / 60, in);
+        CHECK(p().speed > topSpeed * 0.9f);
     }
 }
 
@@ -4128,12 +4156,10 @@ TEST("Ausweichsprint: Unverwundbar waehrend des Stosses, Kosten unveraendert, An
     CHECK_EQ(game::DODGE_ENERGY, 30.0f);
     const float hp0 = p().hp;
     in = {};
-    in.attack = true;  // pressed during the burst: queued
-    swing(in);         // and the blow lands inside the burst: nothing
+    in.attack = true;
+    swing(in);
     CHECK_NEAR(p().hp, hp0, 1e-6);
     CHECK(p().anim.action == game::Action::Dodge);
-    for (int i = 0; i < 20 && p().anim.action != game::Action::Attack1; ++i) f.sim->update(1.0f / 60, {});
-    CHECK(p().anim.action == game::Action::Attack1);  // the queued attack swings out of the dash
     for (int i = 0; i < 90; ++i) f.sim->update(1.0f / 60, {});
     in = {};
     in.dodge = true;
@@ -4309,24 +4335,22 @@ TEST("Grundangriff: Funkenglut des Feldschers heilt den schwaechsten Verbuendete
     CHECK_EQ(heals, 0);
 }
 
-TEST("Grundangriff: keine Klasse verliert beim Angreifen im Lauf an Tempo") {
+TEST("Grundangriff: Nahkaempfer werden beim Schlagen im Lauf langsamer, der Schuetze nicht") {
     for (int c = 0; c < int(game::ClassId::Count); ++c) {
-        auto run = [c](bool swing) {
-            SimFixture f;
-            f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId(c));
-            const auto p = [&]() -> game::Actor& { return f.sim->player(); };
-            game::PlayerInput in;
-            in.move = {1, 0};
-            std::vector<float> speed;
-            for (int i = 0; i < 100; ++i) {
-                in.attack = swing && i >= 20 && i % 5 == 0;
-                f.sim->update(1.0f / 60, in);
-                if (i >= 20) speed.push_back(p().speed);
-            }
-            return speed;
-        };
-        const auto plain = run(false), swinging = run(true);
-        for (size_t i = 0; i < plain.size() && i < swinging.size(); ++i) CHECK_NEAR(plain[i], swinging[i], 1e-4);
+        SimFixture f;
+        f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId(c));
+        const auto p = [&]() -> game::Actor& { return f.sim->player(); };
+        game::PlayerInput in;
+        in.move = {1, 0};
+        for (int i = 0; i < 40; ++i) f.sim->update(1.0f / 60, in);
+        in.attack = true;
+        float slowest = game::PLAYER_RUN;
+        for (int i = 0; i < 40; ++i) {
+            f.sim->update(1.0f / 60, in);
+            slowest = std::min(slowest, p().speed);
+        }
+        if (game::ClassId(c) == game::ClassId::Schuetze) CHECK(slowest > game::PLAYER_RUN * 0.9f);
+        else CHECK(slowest < game::PLAYER_RUN * 0.85f);
     }
 }
 
@@ -6561,6 +6585,7 @@ TEST("Projektile: Faehigkeitsprojektile erzeugen SkillImpact und Trefferstopp") 
     CHECK(sawHitStop);
 }
 
+#include "engine/core/bytes.hpp"
 #include "game/content/carved_head.hpp"
 
 TEST("Koepfe: jedes Volk hat beide geschnitzten Koepfe mit Farbe, Gesichtsmassen und schlanken LODs") {
@@ -6611,8 +6636,158 @@ TEST("Koepfe: Zwerge sind klein und breit, Elfen gross und schmal, und ihr Koerp
     CHECK(shoulderWidth(game::Species::Elf) < shoulderWidth(game::Species::Human));
 }
 
+namespace {
+
+uint32_t headPaintLayerCount() {
+    constexpr size_t ARRAY_SIZE_OFFSET = 140;
+    const std::vector<uint8_t> file = mm::readFileBytes(game::modelAssetDir() + "/heads/head_paint.dds");
+    uint32_t layers = 0;
+    if (file.size() > ARRAY_SIZE_OFFSET + sizeof(layers)) std::memcpy(&layers, file.data() + ARRAY_SIZE_OFFSET, sizeof(layers));
+    return layers;
+}
+
+mm::Vec3 boxMiddleOnLeft(const std::vector<game::CarvedVertex>& vertices) {
+    mm::Vec3 low{1e9f, 1e9f, 1e9f}, high{-1e9f, -1e9f, -1e9f};
+    for (const game::CarvedVertex& v : vertices) {
+        if (v.pos.x <= 0) continue;
+        low = {std::min(low.x, v.pos.x), std::min(low.y, v.pos.y), std::min(low.z, v.pos.z)};
+        high = {std::max(high.x, v.pos.x), std::max(high.y, v.pos.y), std::max(high.z, v.pos.z)};
+    }
+    return (low + high) * 0.5f;
+}
+
+}  // namespace
+
+TEST("Koepfe: die 24 Gesichter haben Farbe, Gesichtsmasse am Auge und am Mund und schlanke LODs") {
+    constexpr size_t MAX_SKIN_TRIANGLES[] = {9000, 2700, 800};
+    constexpr float EYE_PIVOT_TOLERANCE = 2.0f;
+    const uint32_t layers = headPaintLayerCount();
+    CHECK(layers > 0u);
+    for (const char* race : {"human", "elf", "dwarf", "rat"})
+        for (const char* sex : {"_m", "_f"})
+            for (const char* face : {"_a", "_b", "_c"}) {
+                const game::CarvedAsset* head = game::cachedCarvedAsset(std::string(race) + sex + face);
+                CHECK(head != nullptr);
+                if (!head) continue;
+                CHECK(head->face.present);
+                CHECK(head->face.mouthHalfWidth > 15.0f);
+                CHECK(head->face.chin > -head->face.mouth.y);
+                const game::CarvedPart& skin = head->parts.front();
+                CHECK_EQ(skin.slot, int(game::SKIN));
+                for (size_t lod = 0; lod < std::size(MAX_SKIN_TRIANGLES); ++lod) {
+                    CHECK(skin.lods[lod].indices.size() / 3 <= MAX_SKIN_TRIANGLES[lod]);
+                    const auto& vertices = skin.lods[lod].vertices;
+                    CHECK(std::all_of(vertices.begin(), vertices.end(), [&](const game::CarvedVertex& v) {
+                        return v.uv.x >= 2.0f && v.uv.x < 2.0f * float(layers + 1);
+                    }));
+                }
+                int eyes = 0;
+                for (const game::CarvedPart& part : head->parts) {
+                    if (part.purpose != game::CarvedPurpose::Eye) continue;
+                    ++eyes;
+                    const mm::Vec3 middle = boxMiddleOnLeft(part.lods[0].vertices);
+                    CHECK_NEAR(middle.x, head->face.eye.x, EYE_PIVOT_TOLERANCE);
+                    CHECK_NEAR(middle.y, head->face.eye.y, EYE_PIVOT_TOLERANCE);
+                }
+                CHECK_EQ(eyes, 1);
+            }
+}
+
 TEST("Koepfe: ein beschaedigter Kopf wird abgelehnt") {
     CHECK(!game::parseCarvedAsset({}).has_value());
     CHECK(!game::parseCarvedAsset({'M', 'M', 'H', 'D', 9, 0, 0, 0}).has_value());
     CHECK(!game::parseCarvedAsset({'M', 'M', 'H', 'D', 2, 0, 0, 0, 1, 0, 0, 0}).has_value());
+}
+
+namespace {
+
+constexpr const char* CIVIL_GARMENTS[] = {
+    "shirt_plain", "shirt_rolled", "shirt_striped", "blouse", "trousers_straight", "trousers_cargo", "breeches_puffed", "skirt_long",
+    "skirt_layered", "overalls", "boots_tall", "boots_work", "shoes", "wraps", "waistcoat", "waistcoat_high", "vest_work", "jacket_short",
+    "jacket_work", "coat_long", "coat_frock", "coat_patched", "coat_uniform", "coat_lab", "robe_cleric", "cloak_travel", "apron_leather",
+    "apron_cloth", "belt_plain", "belt_pouches", "belt_tools", "gloves_leather", "gloves_long", "cravat", "scarf_wrap", "neckerchief",
+    "respirator", "satchel", "shoulder_bag", "basket", "rope_coil", "lantern", "evac_pack", "rescue_kit", "top_hat", "bowler", "flat_cap",
+    "peaked_cap", "brim_hat", "feather_hat", "headscarf", "headband", "hood", "goggles", "hardhat", "helmet_rescue"};
+constexpr const char* LONG_CIVIL_GARMENTS[] = {"coat_long", "coat_frock", "coat_patched", "coat_uniform", "coat_lab", "robe_cleric",
+                                               "cloak_travel", "skirt_long", "skirt_layered"};
+constexpr uint32_t REFERENCE_BODY_VERTICES = 14517;
+
+std::optional<game::GarmentAsset> civilGarment(const std::string& name) {
+    const std::string stem = game::modelAssetDir() + "/outfits/civil_" + name;
+    std::optional<game::ModelAsset> model = game::loadModelAsset(stem + ".mmm");
+    if (!model) return std::nullopt;
+    return game::parseGarmentAsset(std::move(*model), mm::readFileBytes(stem + ".mmb"));
+}
+
+bool isLongCivilGarment(const std::string& id) {
+    for (const char* name : LONG_CIVIL_GARMENTS)
+        if (id == name) return true;
+    return false;
+}
+
+size_t slitViolations(const game::GarmentAsset& garment) {
+    size_t blocked = 0;
+    for (const auto& part : garment.model.parts)
+        for (const mm::Vec3& p : part.lods.front().p) blocked += std::fabs(p.x) < 0.03f && p.z < 0.0f && p.y > 0.3f && p.y < 0.85f;
+    return blocked;
+}
+
+}  // namespace
+
+TEST("Zivilkleidung: jedes Teil laedt fuer beide Koerper und haelt sein Dreiecksbudget") {
+    for (const char* id : CIVIL_GARMENTS)
+        for (const char* gender : {"_m", "_f"}) {
+            const std::optional<game::GarmentAsset> garment = civilGarment(std::string(id) + gender);
+            CHECK(garment.has_value());
+            if (!garment) continue;
+            CHECK_EQ(garment->bodyVertices, REFERENCE_BODY_VERTICES);
+            CHECK_EQ(garment->model.lodCount, 3);
+            std::array<size_t, 3> triangles{};
+            for (const auto& part : garment->model.parts)
+                for (size_t lod = 0; lod < triangles.size() && lod < part.lods.size(); ++lod) triangles[lod] += part.lods[lod].idx.size() / 3;
+            CHECK(triangles[0] <= (isLongCivilGarment(id) ? 5000u : 3500u));
+            CHECK(triangles[1] <= 1200u);
+            CHECK(triangles[2] <= 250u);
+            CHECK(triangles[2] > 0u);
+            CHECK(triangles[1] < triangles[0]);
+            CHECK(triangles[2] < triangles[1]);
+        }
+}
+
+TEST("Zivilkleidung: lange Maentel und Roecke lassen hinten den Schlitz fuer den Rattenschwanz") {
+    for (const char* id : LONG_CIVIL_GARMENTS)
+        for (const char* gender : {"_m", "_f"}) {
+            const std::optional<game::GarmentAsset> garment = civilGarment(std::string(id) + gender);
+            if (garment) CHECK_EQ(slitViolations(*garment), 0u);
+        }
+}
+
+TEST("Kampf: Ausweichsprint bricht jede Faehigkeit ab, auch mitten im Sprung") {
+    int leaps = 0;
+    for (int c = 0; c < int(game::ClassId::Count); ++c) {
+        for (int slot = 0; slot < game::SKILL_SLOTS; ++slot) {
+            for (int wait : {2, 12, 20, 30, 40}) {
+                SimFixture f;
+                f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0), game::ClassId(c));
+                const auto p = [&]() -> game::Actor& { return f.sim->player(); };
+                game::PlayerInput in;
+                in.aim = {0, 1};
+                in.skill = slot;
+                f.sim->update(1.0f / 60, in);
+                in.skill = -1;
+                for (int i = 0; i < wait; ++i) f.sim->update(1.0f / 60, in);
+                if (p().anim.action != game::Action::Skill) continue;
+                leaps += p().anim.airborne ? 1 : 0;
+                in.dodge = true;
+                f.sim->update(1.0f / 60, in);
+                CHECK(p().anim.action == game::Action::Dodge);
+                CHECK(!p().ability.active());
+                in.dodge = false;
+                for (int i = 0; i < 120; ++i) f.sim->update(1.0f / 60, in);
+                CHECK(!p().anim.airborne);
+                CHECK(p().anim.action == game::Action::None);
+            }
+        }
+    }
+    CHECK(leaps > 0);
 }

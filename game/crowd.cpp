@@ -8,14 +8,15 @@
 #include <thread>
 
 #include "engine/core/math.hpp"
-#include "game/content/npc_wardrobe.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/npc_anim.hpp"
 
 namespace game {
 using namespace mm;
 
-Crowd::Crowd(JobSystem& jobs, const CharacterLodPolicy& policy) : policy_(policy), jobs_(jobs) { cache_.setPolicy(policy); }
+Crowd::Crowd(JobSystem& jobs, CivilianKit& civilians, const CharacterLodPolicy& policy) : policy_(policy), civilians_(civilians), jobs_(jobs) {
+    cache_.setPolicy(policy);
+}
 
 Crowd::~Crowd() {
     if (builder_.joinable()) builder_.join();
@@ -24,9 +25,7 @@ Crowd::~Crowd() {
 void Crowd::startBuild() {
     if (started_) return;
     started_ = true;
-    for (int r = 0; r < int(NpcRole::Count); ++r)
-        for (int v = 0; v < npcLookVariants(NpcRole(r)); ++v) cache_.add(npcVariantLook(NpcRole(r), v));
-    for (const Appearance& look : allDistrictLooks()) cache_.add(look);
+    for (int v = 0; v < npcLookVariants(NpcRole::Guard); ++v) cache_.add(npcVariantLook(NpcRole::Guard, v));
     // sculpting costs ~1.5 s of CPU per model: build on a separate pool while the rest of the content generates
     builder_ = std::thread([this] {
         // built models persist in ~/.cache/mmairpg, keyed by mesh + format + executable + body asset:
@@ -42,7 +41,7 @@ void Crowd::upload(MeshPool& meshes) {
     startBuild();
     const auto t0 = std::chrono::steady_clock::now();
     if (builder_.joinable()) builder_.join();
-    std::printf("Stadtbewohner: %zu Modellvarianten (%d aus dem Cache, %d neu modelliert) in %.0f ms (parallel, %.0f ms gewartet)\n",
+    std::printf("Wachen: %zu Modellvarianten (%d aus dem Cache, %d neu modelliert) in %.0f ms (parallel, %.0f ms gewartet)\n",
                 cache_.size(), cache_.loaded(), cache_.sculpted(), cache_.buildMs(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
     for (size_t i = models_.size(); i < cache_.size(); ++i) {
         const CharacterModel& cm = cache_.model(int(i));
@@ -70,25 +69,59 @@ bool Crowd::isSpeaking(int npc) const {
     return std::any_of(shown_.begin(), shown_.end(), [&](const Shown& s) { return s.npc == npc && s.age < s.duration * SPEAKING_SHARE; });
 }
 
+CivilianLook Crowd::civilianLook(const Npc& n) const {
+    static const NPCAppearanceGenerator generator(civilCatalog());
+    NpcAppearanceRequest request;
+    request.seed = n.seed;
+    request.district = district_;
+    request.role = n.role;
+    request.phase = phase_;
+    request.environment = environment_;
+    if (n.role == NpcRole::Porter) request.species = Species::Automaton;
+    return generator.generate(request);
+}
+
+void Crowd::dressCivilian(View& v, const Npc& n) const {
+    v.outfit = civilians_.dress(civilianLook(n));
+    v.species = v.outfit.look.identity.species;
+    v.sex = v.outfit.look.identity.sex;
+    v.scale = v.outfit.height * npcBodyScale(n.role);
+}
+
 void Crowd::prepare(const NpcSim& sim) {
+    if (!ready() || !civilians_.ready()) return;
     const auto& npcs = sim.npcs();
+    if (redress_) {
+        for (size_t i = 0; i < std::min(views_.size(), npcs.size()); ++i)
+            if (views_[i].civilian) dressCivilian(views_[i], npcs[i]);
+        redress_ = false;
+    }
     for (size_t i = views_.size(); i < npcs.size(); ++i) {
         const Npc& n = npcs[i];
-        const bool sculpted = !models_.empty();
-        const Appearance look = sculpted ? districtCrowdLook(district_, n.role, n.seed)
-                                         : dressForDistrict(npcLook(n.role, districtSeed(district_, n.role, n.seed)), district_, n.role, n.seed);
         View v;
-        v.model = sculpted ? cache_.find(look) : -1;
-        v.look = slotMaterials(look);
-        v.appearance = look;
-        v.cls = n.role == NpcRole::Guard ? ClassId::Bollwerk : n.role == NpcRole::Lamplighter ? ClassId::Feldscher : ClassId::Schuetze;
-        v.sex = look.s(SL_BUILD) >= 0.5f ? Sex::Female : Sex::Male;
-        v.scale = look.heightScale() * npcBodyScale(n.role);
-        v.weapon = uint8_t(look.weapon());
-        v.species = look.species;
-        v.offhand = uint8_t(look.offhand());
+        v.civilian = n.role != NpcRole::Guard;
+        v.appearance = npcLook(n.role, n.seed);
+        v.cls = v.civilian ? ClassId::Schuetze : ClassId::Bollwerk;
+        if (v.civilian) {
+            dressCivilian(v, n);
+        } else {
+            v.model = cache_.find(v.appearance);
+            v.look = slotMaterials(v.appearance);
+            v.sex = v.appearance.s(SL_BUILD) >= 0.5f ? Sex::Female : Sex::Male;
+            v.scale = v.appearance.heightScale() * npcBodyScale(n.role);
+            v.weapon = uint8_t(v.appearance.weapon());
+            v.species = v.appearance.species;
+            v.offhand = uint8_t(v.appearance.offhand());
+        }
         views_.push_back(std::move(v));
     }
+}
+
+void Crowd::setConditions(WorldPhase phase, CivilEnvironment environment) {
+    if (phase == phase_ && environment.rain == environment_.rain && environment.night == environment_.night) return;
+    phase_ = phase;
+    environment_ = environment;
+    redress_ = true;
 }
 
 void Crowd::restart(MapId district) {
@@ -107,13 +140,21 @@ void Crowd::update(const NpcSim& sim, float dt) {
     }
 }
 
+const Skeleton& Crowd::skeletonOf(const View& v) const { return v.civilian ? civilians_.skeleton(v.outfit.look) : models_[size_t(v.model)].skel; }
+
+const std::vector<Mat4>& Crowd::inverseBindOf(const View& v) const {
+    return v.civilian ? civilians_.inverseBind(v.outfit.look) : models_[size_t(v.model)].inverseBind;
+}
+
+const FaceRig& Crowd::faceOf(const View& v) const { return v.civilian ? civilians_.faceRig(v.outfit.look) : models_[size_t(v.model)].face; }
+
 void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pixelScale, std::vector<Mat4>& bones,
                  std::vector<DynamicInstance>& out, MeshHandle crate) {
     const auto t0 = std::chrono::steady_clock::now();
     ++frame_;
     stats_ = {};
-    if (views_.size() < sim.npcs().size()) prepare(sim);
-    if (views_.size() < sim.npcs().size()) return;  // models still building
+    if (redress_ || views_.size() < sim.npcs().size()) prepare(sim);
+    if (views_.size() < sim.npcs().size()) return;
     const auto& npcs = sim.npcs();
     const Ground& ground = world.ground();
     static const HumanoidAnimator animator;
@@ -179,10 +220,9 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
     for (size_t i = 0; i < npcs.size(); ++i) {
         const Npc& n = npcs[i];
         View& v = views_[i];
-        if (n.hidden || v.model < 0) continue;
-        const Model& m = models_[size_t(v.model)];
-        // guards in a fight: the combat sim's actor drives the full combat animation set
-        if (Actor* a = n.actorId ? world.find(n.actorId) : nullptr) {
+        if (n.hidden || (!v.civilian && v.model < 0)) continue;
+        if (Actor* a = n.actorId && !v.civilian ? world.find(n.actorId) : nullptr) {
+            const Model& m = models_[size_t(v.model)];
             a->anim.weapon = v.weapon;  // visual only: the guard's weapon profile and species style in the springs
             a->anim.species = v.species;
             a->anim.offhand = v.offhand;
@@ -226,11 +266,12 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
         Draw d;
         d.npc = int(i);
         d.pos = pos;
-        d.root = Mat4::translate(pos) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, n.yaw)) * Mat4::scale({v.scale, v.scale, v.scale});
+        const float girth = v.civilian ? v.outfit.girth : 1.0f;
+        d.root = Mat4::translate(pos) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, n.yaw)) * Mat4::scale({v.scale * girth, v.scale, v.scale * girth});
         d.boneBase = int(bones.size());
         d.evaluate = evaluate;
         d.lod = lodOf(v, dist);
-        bones.resize(bones.size() + m.skel.size() + m.face.bones());
+        bones.resize(bones.size() + skeletonOf(v).size() + faceOf(v).bones());
         draws_.push_back(d);
         ++stats_.drawn;
         if (evaluate) ++stats_.evaluated;
@@ -245,7 +286,9 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
             const Draw& d = draws_[size_t(k)];
             const Npc& n = npcs[size_t(d.npc)];
             View& v = views_[size_t(d.npc)];
-            const Model& m = models_[size_t(v.model)];
+            const Skeleton& skel = skeletonOf(v);
+            const std::vector<Mat4>& inverse = inverseBindOf(v);
+            const FaceRig& rig = faceOf(v);
             if (d.evaluate) {
                 NpcPoseInput in;
                 const float since = std::min(n.sinceMove, 0.12f);
@@ -263,14 +306,14 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
                 in.ground = d.lod == 0 ? &ground : nullptr;
                 Mat4 root;
                 evaluateNpcPose(in, pose, root);
-                computeWorld(m.skel, pose, Mat4{}, mats);
+                computeWorld(skel, pose, Mat4{}, mats);
                 v.bonesLocal = mats;
                 v.local.resize(mats.size());
-                for (size_t j = 0; j < mats.size(); ++j) v.local[j] = mats[j] * m.inverseBind[j];
-                if (m.face.active()) {
+                for (size_t j = 0; j < mats.size(); ++j) v.local[j] = mats[j] * inverse[j];
+                if (rig.active()) {
                     const bool speaking = isSpeaking(d.npc);
                     const FacePose face = livingFace(time_, n.seed, speaking ? FaceMood::Friendly : FaceMood::Calm, speaking);
-                    appendFaceBones(m.face, face, Mat4(v.local[size_t(m.face.headBone)]), v.local);
+                    appendFaceBones(rig, face, Mat4(v.local[size_t(rig.headBone)]), v.local);
                 }
                 v.evaluatedFrame = frame_;
             }
@@ -282,9 +325,15 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
 
     for (const Draw& d : draws_) {
         const View& v = views_[size_t(d.npc)];
-        const Model& m = models_[size_t(v.model)];
-        pushInstances(size_t(d.npc), m, d.boneBase, d.lod, d.root, v.bonesLocal.data(), true);
         const Npc& n = npcs[size_t(d.npc)];
+        if (v.civilian) {
+            const size_t first = out.size();
+            stats_.triangles += civilians_.append(v.outfit, {d.boneBase, d.lod, float(n.seed % 17)}, out);
+            stats_.instances += int(out.size() - first);
+            ++stats_.perLod[size_t(d.lod)];
+        } else {
+            pushInstances(size_t(d.npc), models_[size_t(v.model)], d.boneBase, d.lod, d.root, v.bonesLocal.data(), true);
+        }
         if (n.loaded && n.posture == NpcPosture::Carry && crate.indexCount) {  // the porter's crate between the hands
             DynamicInstance c;
             c.mesh = crate;

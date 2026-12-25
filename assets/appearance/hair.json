@@ -1,0 +1,28 @@
+{
+  "hair": [
+    {"id": "hair_h_swept_short", "name": "Kurz zurueckgestrichen", "asset": "hair_h_swept_short", "species": ["human"], "fallback": "swept_back"},
+    {"id": "hair_h_side_crop", "name": "Seitenschnitt", "asset": "hair_h_side_crop", "species": ["human"], "fallback": "side_part"},
+    {"id": "hair_h_bun", "name": "Hochgesteckter Knoten", "asset": "hair_h_bun", "species": ["human"], "fallback": "bun"},
+    {"id": "hair_h_waves", "name": "Weiche Wellen", "asset": "hair_h_waves", "species": ["human"], "fallback": "long"},
+    {"id": "hair_h_high_pony", "name": "Hoher Pferdeschwanz", "asset": "hair_h_high_pony", "species": ["human"], "fallback": "ponytail"},
+    {"id": "hair_h_curls", "name": "Locken", "asset": "hair_h_curls", "species": ["human"], "fallback": "curls"},
+    {"id": "hair_e_long_straight", "name": "Lang und glatt", "asset": "hair_e_long_straight", "species": ["elf"], "fallback": "long"},
+    {"id": "hair_e_half_up", "name": "Halb hochgesteckt", "asset": "hair_e_half_up", "species": ["elf"], "fallback": "tied"},
+    {"id": "hair_e_angular", "name": "Kantiger Schnitt", "asset": "hair_e_angular", "species": ["elf"], "fallback": "choppy"},
+    {"id": "hair_e_swept_braids", "name": "Zurueckgelegte Zoepfe", "asset": "hair_e_swept_braids", "species": ["elf"], "fallback": "braid"},
+    {"id": "hair_e_crown_bun", "name": "Kronenknoten", "asset": "hair_e_crown_bun", "species": ["elf"], "fallback": "bun"},
+    {"id": "hair_e_side_braid", "name": "Seitenzopf", "asset": "hair_e_side_braid", "species": ["elf"], "fallback": "braid"},
+    {"id": "hair_d_textured", "name": "Struppig kurz", "asset": "hair_d_textured", "species": ["dwarf"], "fallback": "cropped"},
+    {"id": "hair_d_crest_braid", "name": "Kammzopf", "asset": "hair_d_crest_braid", "species": ["dwarf"], "fallback": "mohawk"},
+    {"id": "hair_d_swept_thick", "name": "Dicke Maehne", "asset": "hair_d_swept_thick", "species": ["dwarf"], "fallback": "swept_back"},
+    {"id": "hair_d_twin_braids", "name": "Doppelzoepfe", "asset": "hair_d_twin_braids", "species": ["dwarf"], "fallback": "braid"},
+    {"id": "hair_d_crown", "name": "Zopfkrone", "asset": "hair_d_crown", "species": ["dwarf"], "fallback": "topknot"},
+    {"id": "hair_d_tied_curls", "name": "Gebundene Locken", "asset": "hair_d_tied_curls", "species": ["dwarf"], "fallback": "curls"},
+    {"id": "mane_r_tuft", "name": "Schopf", "asset": "mane_r_tuft", "species": ["ratfolk"], "fallback": "topknot"},
+    {"id": "mane_r_crest", "name": "Kamm", "asset": "mane_r_crest", "species": ["ratfolk"], "fallback": "mohawk"},
+    {"id": "mane_r_braided", "name": "Geflochtene Maehne", "asset": "mane_r_braided", "species": ["ratfolk"], "fallback": "braid"},
+    {"id": "mane_r_shaggy", "name": "Zotteln", "asset": "mane_r_shaggy", "species": ["ratfolk"], "fallback": "choppy"},
+    {"id": "mane_r_side", "name": "Seitenmaehne", "asset": "mane_r_side", "species": ["ratfolk"], "fallback": "side_part"},
+    {"id": "mane_r_tied", "name": "Gebundene Maehne", "asset": "mane_r_tied", "species": ["ratfolk"], "fallback": "tied"}
+  ]
+}
