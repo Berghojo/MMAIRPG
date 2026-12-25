@@ -252,7 +252,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Optional photo scans (`scan_undercity_*`, `game::UndercityLayer`) bind to texture units **21-23** and replace
   the procedural masonry/metal of types 5/6 (`u_uLayers` = 0 without them).
 - Weather is a pure function of map and session time (`game/content/weather.*`, `--wetter klar|regen|nebel`): `u_weather.x` = wet ground, `u_wallTint.w` = falling rain. Horde torches and
-  banners, dust, scorch marks, birds, chimney smoke, spores and thrown bodies are client pictures only (`game/atmosphere.cpp`); the sim never reads them.
+  banners, dust, scorch marks, birds, chimney smoke, window light on the street, spores and thrown bodies are client pictures only (`game/atmosphere.cpp`); the sim never reads them.
 - Townsfolk: `game/sim/nav.*` (NavGraph over `CityNav`, A*, funnel, ORCA, SpatialHash; `makeTestTown`
   for tests only), `game/sim/npc.*` (NpcSim: roles, schedule utility AI, perception, barks, `NpcMind`
   hook), `game/sim/npc_anim.*` (pose; `npcStepLength` is shared by sim and animator so feet do not

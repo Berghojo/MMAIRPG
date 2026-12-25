@@ -32,6 +32,12 @@ constexpr int PUFFS = 7, MOST_CHIMNEYS = 26;
 constexpr float PUFF_SECONDS = 7.5f;
 constexpr float CHIMNEY_TOP_SHARE = 0.85f;
 
+constexpr float WINDOW_METRES = 85.0f, WINDOW_REFRESH_METRES = 6.0f;
+constexpr float WINDOW_WALL_LEAST = 5.0f, WINDOW_WALL_EACH = 9.0f;
+constexpr float WINDOW_OUT = 2.6f, WINDOW_HEIGHT = 3.0f, WINDOW_REACH = 13.0f, WINDOW_LIT_SHARE = 0.72f;
+constexpr size_t MOST_WINDOW_LIGHTS = 64;
+constexpr Vec3 WINDOW_COLOUR{17.0f, 9.6f, 3.9f};
+
 constexpr int SPORES = 110;
 constexpr float SPORE_BOX = 22.0f;
 
@@ -191,6 +197,49 @@ void Game::addChimneySmoke() {
     }
 }
 
+void Game::collectWindowGlows() {
+    const Vec2 here{sim_->player().anim.pos.x, sim_->player().anim.pos.z};
+    if (windowGlowsMap_ == map_.id && length(here - windowGlowsAround_) < WINDOW_REFRESH_METRES) return;
+    windowGlowsMap_ = map_.id;
+    windowGlowsAround_ = here;
+    windowGlows_.clear();
+    const float reach = WINDOW_METRES + WINDOW_REFRESH_METRES;
+    std::vector<const AuthoredBuilding*> nearby;
+    for (const AuthoredBuilding& b : authoredMap_.scene.buildings)
+        if (b.outline.size() > 2 && std::any_of(b.outline.begin(), b.outline.end(), [&](Vec2 corner) { return length(corner - here) < reach + 40.0f; })) nearby.push_back(&b);
+    for (const AuthoredBuilding* b : nearby) {
+        for (size_t i = 0; i < b->outline.size(); ++i) {
+            const Vec2 from = b->outline[i], to = b->outline[(i + 1) % b->outline.size()];
+            const float wall = length(to - from);
+            if (wall < WINDOW_WALL_LEAST) continue;
+            const Vec2 along = (to - from) * (1.0f / wall);
+            Vec2 out{along.y, -along.x};
+            const Vec2 middle = (from + to) * 0.5f;
+            if (b->containsXZ(middle.x + out.x * 0.3f, middle.y + out.y * 0.3f)) out = out * -1.0f;
+            const int lights = std::max(1, int(wall / WINDOW_WALL_EACH));
+            for (int k = 0; k < lights; ++k) {
+                const Vec2 at = from + along * (wall * (float(k) + 0.5f) / float(lights)) + out * WINDOW_OUT;
+                if (length(at - here) > reach || unitHash(57, int(at.x * 4.0f), int(at.y * 4.0f)) > WINDOW_LIT_SHARE) continue;
+                if (std::any_of(nearby.begin(), nearby.end(), [&](const AuthoredBuilding* other) { return other->containsXZ(at.x, at.y); })) continue;
+                windowGlows_.push_back({at.x, b->baseY + WINDOW_HEIGHT, at.y});
+            }
+        }
+    }
+    std::sort(windowGlows_.begin(), windowGlows_.end(), [&](const Vec3& a, const Vec3& b) { return length(Vec2{a.x, a.z} - here) < length(Vec2{b.x, b.z} - here); });
+    if (windowGlows_.size() > MOST_WINDOW_LIGHTS) windowGlows_.resize(MOST_WINDOW_LIGHTS);
+}
+
+void Game::addWindowLight() {
+    const float night = smoothstep(0.16f, -0.06f, env_.sunDir.y);
+    if (night <= 0 || !authoredMap_.loaded || opts_.studio || map_.id == MapId::Atoxic) return;
+    collectWindowGlows();
+    const Vec2 here{sim_->player().anim.pos.x, sim_->player().anim.pos.z};
+    for (const Vec3& at : windowGlows_) {
+        const float near = 1.0f - smoothstep(WINDOW_METRES * 0.7f, WINDOW_METRES, length(Vec2{at.x, at.z} - here));
+        if (near > 0 && !houseLost(at)) renderer_->dynamicLights.push_back({at, WINDOW_REACH, WINDOW_COLOUR * (night * near), 0.0f});
+    }
+}
+
 void Game::addSpores() {
     if (weather_.spores <= 0 || activeIndoorBuilding_ >= 0) return;
     const float time = float(window_.time());
@@ -304,6 +353,7 @@ void Game::addTownLife(float dt) {
     addBirds(dt);
     if (sim_->run().active) return;
     addChimneySmoke();
+    addWindowLight();
     addSpores();
 }
 

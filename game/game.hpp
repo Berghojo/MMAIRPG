@@ -463,6 +463,8 @@ private:
     void collectChimneys();
     bool houseLost(mm::Vec3 at) const;
     void addChimneySmoke();
+    void collectWindowGlows();
+    void addWindowLight();
     void addSpores();
     bool birdsWouldLandAt(mm::Vec2 at, float level) const;
     void settleFlock(float dt);
@@ -637,6 +639,9 @@ private:
     Weather weather_;
     std::optional<MapId> chimneysKnown_;
     std::vector<mm::Vec3> chimneys_;
+    std::vector<mm::Vec3> windowGlows_;
+    MapId windowGlowsMap_ = MapId::Count;
+    mm::Vec2 windowGlowsAround_;
     struct Scorch {
         mm::Vec3 at;
         float radius, age;

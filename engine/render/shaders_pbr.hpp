@@ -672,7 +672,7 @@ void main() {
   }
   vec3 clothAmbient = clothMask > 0.01 ? mix(s.albedo, vec3(0.95, 0.90, 0.84), 0.45) * irradiance * (pow(1.0 - NoV, 3.6) * 0.28 * clothMask * s.ao) : vec3(0.0);
   vec3 ambient = kD_env * s.albedo * irradiance * s.ao + specEnv * sAO + clothAmbient;
-  if (handPainted() && mat.shadingModel != 3u) ambient *= DETAILED_FILL_SHARE;
+  if (handPainted() && mat.shadingModel != 3u) ambient = ambient * DETAILED_FILL_SHARE + s.albedo * PAINT_MOONLIGHT * (u_misc.y * s.ao * (1.0 - s.metal));
   if (u_isCharacterPass == 0 && s.metal > 0.55) {
     ambient += s.albedo * max(irradiance, vec3(0.06, 0.045, 0.032)) * (0.20 * s.metal * sAO);
   }

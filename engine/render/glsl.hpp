@@ -332,6 +332,7 @@ const float PAINT_SKY_TINT = 0.40;
 const float DETAILED_FILL_SHARE = 0.80;
 const float FACET_TONE = 0.07;
 const vec3 PAINT_BOUNCE = vec3(0.62, 0.50, 0.42);
+const vec3 PAINT_MOONLIGHT = vec3(0.22, 0.28, 0.43);
 const vec3 PAINT_TERMINATOR = vec3(0.30, 0.07, 0.03);
 float paintedStep(float light) {
   float scaled = light * PAINT_STEPS;
@@ -377,6 +378,7 @@ void shadePainted(Surface s, vec3 wp, float softness, out vec3 direct, out vec3 
   float glint = smoothstep(0.93, 0.95, dot(s.N, normalize(V + u_sunDir.xyz))) * (1.0 - smoothstep(0.35, 0.60, s.rough));
   direct += sun * glint * s.albedo * s.metal * shadow * step(0.0, NoL);
   vec3 sky = mix(skyRadiance(vec3(0.0, 1.0, 0.0), 5.0), skyRadiance(vec3(1.0, 0.1, 0.0), 5.0), 0.55) * u_fog.w;
+  sky += PAINT_MOONLIGHT * u_misc.y;
   float skyLevel = dot(sky, LUMINANCE);
   vec3 bounce = PAINT_BOUNCE * skyLevel;
   vec3 fill = mix(bounce, mix(vec3(skyLevel), sky, PAINT_SKY_TINT), s.N.y * 0.5 + 0.5);

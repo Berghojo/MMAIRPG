@@ -38,6 +38,9 @@ vec3 styleSky(vec3 radiance, vec3 dir) {
   }
   return graded;
 }
+const float PAINTED_SUN_GLOW = 0.55;
+const float PAINTED_DUSK_FOG = 0.68;
+const float CLEAR_SKY_FOG = 0.0046;
 float dualMie(float mu) {
   float g1 = 0.50, g2 = 0.86;
   float hg1 = (1.0 - g1 * g1) / (4.0 * PI * pow(max(1.0 + g1 * g1 - 2.0 * g1 * mu, 1e-4), 1.5));
@@ -47,12 +50,15 @@ float dualMie(float mu) {
 vec3 fogInscatter(vec3 dir) {
   float mu = dot(dir, u_sunDir.xyz);
   float mie = dualMie(mu);
+  if (style.paintedSky > 0.5) mie = min(mie, PAINTED_SUN_GLOW);
   vec3 sunScatter = u_sunColor.rgb * (mie * u_fog.z);
   if (u_authoredSky > 0.0) {
     vec3 horizon = skyRadiance(normalize(vec3(dir.x, 0.04, dir.z)), 3.5) * u_authoredSky;
+    if (style.paintedSky > 0.5) horizon *= mix(PAINTED_DUSK_FOG, 1.0, smoothstep(0.05, 0.42, u_sunDir.y));
     return (horizon + sunScatter) * u_fogTint.rgb;
   }
   vec3 sky = skyRadiance(normalize(vec3(dir.x, max(dir.y, 0.03), dir.z)), 2.5) * u_misc.x;
+  if (style.paintedSky > 0.5) sky *= mix(PAINTED_DUSK_FOG, 1.0, smoothstep(0.05, 0.42, u_sunDir.y));
   return styleSky((sky + sunScatter) * u_fogTint.rgb, dir);  // GASLIGHT: soot tint
 }
 float fogAmount(vec3 cam, vec3 dir, float dist) {
@@ -61,6 +67,11 @@ float fogAmount(vec3 cam, vec3 dir, float dist) {
   float base = d0 * exp(-k * max(cam.y, 0.0));
   float integral = abs(dy) > 1e-4 ? base * (1.0 - exp(-dy * dist)) / dy : base * dist;
   return 1.0 - exp(-max(integral, 0.0));
+}
+vec3 veilSky(vec3 color, vec3 dir) {
+  if (style.paintedSky < 0.5) return color;
+  float veil = 1.0 - exp(-max(u_fog.x - CLEAR_SKY_FOG, 0.0) / (u_fog.y * max(dir.y, 0.04)) * 2.2);
+  return mix(color, fogInscatter(normalize(vec3(dir.x, 0.12, dir.z))), veil);
 }
 vec3 applyFog(vec3 color, vec3 wp) {
   vec3 d = wp - u_camPos.xyz;
@@ -363,7 +374,7 @@ vec3 rainStreaks(vec3 cam, vec3 dir, float viewZ) {
     vec2 cell = floor(p);
     vec2 f = fract(p);
     float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
-    if (h > (layer == 0 ? 0.14 : 0.20) * rain) continue;
+    if (h > (layer == 0 ? 0.26 : 0.34) * rain) continue;
     float xOff = 0.2 + 0.6 * fract(h * 19.7);
     float dx = abs(f.x - xOff);
     float streak = smoothstep(0.055, 0.0, dx) * smoothstep(0.0, 0.28, f.y) * smoothstep(1.0, 0.52, f.y);
@@ -385,7 +396,7 @@ vec3 rainStreaks(vec3 cam, vec3 dir, float viewZ) {
     }
     vec3 skyTint = mix(vec3(0.18, 0.24, 0.34), vec3(0.45, 0.50, 0.58), 1.0 - u_misc.y) * u_fog.w;
     vec3 dropCol = skyTint * 0.30 + u_sunColor.rgb * (0.04 * u_sunDir.w) + lampLight * 0.48;
-    acc += dropCol * (streak * (layer == 0 ? 0.14 : 0.09) * rain);
+    acc += dropCol * (streak * (layer == 0 ? 1.5 : 1.0) * rain);
   }
   return acc;
 }
@@ -433,6 +444,7 @@ void main() {
       vec4 c = clouds(dir);
       col = styleSky(mix(col, c.rgb, c.a * 0.85), dir);
     }
+    col = veilSky(col, dir);
     if (u_misc.y > 0.1 && dir.y > 0.0) {
       vec3 g = floor(dir * 300.0);
       float s0 = hash3(g);
@@ -456,7 +468,7 @@ void main() {
       col += starTint * (star * u_misc.y * smoothstep(0.0, 0.25, dir.y) * 0.30);
     }
     vec4 c = clouds(dir);
-    col = styleSky(mix(col, c.rgb, c.a), dir);
+    col = veilSky(styleSky(mix(col, c.rgb, c.a), dir), dir);
     o_color = vec4(col + gaslightHaze(v_uv, 1e30) + rainStreaks(u_camPos.xyz, dir, 1e5), 1.0);  // GASLIGHT
     return;
   }
