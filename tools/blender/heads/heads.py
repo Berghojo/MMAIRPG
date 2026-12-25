@@ -17,6 +17,7 @@ import numpy as np  # noqa: E402
 import carved as c  # noqa: E402
 import carved_automatons as a  # noqa: E402
 import carved_dwarves as d  # noqa: E402
+import carved_faces as f  # noqa: E402
 import carved_ratfolk as r  # noqa: E402
 import carved_styles as s  # noqa: E402
 
@@ -65,6 +66,11 @@ HAIRSTYLES = {
     "beard_braided": [(HAIR, BEARD, d.beard_braided), (TRIM, BEARD, d.rings_man)],
 }
 PAINT_LAYERS = [name for name, head in HEADS.items() if "paint" in head]
+FACES = f.heads(HEADS)
+HEADS.update(FACES)
+FACE_NAMES = list(FACES)
+PAINT_SIZE, FACES_PER_LAYER, GUTTER = 1024, 4, 8
+FACE_CELL = PAINT_SIZE // FACES_PER_LAYER
 
 
 def whole(clay):
@@ -143,6 +149,7 @@ WIDER = 1.10
 """How far nose base, mouth and chin of the sheets lie below the carved ones (mm), with the nose base's height."""
 LONGER = {"human_f": (-12, -3, 1.5, 0), "human_m": (-14, 0, 3.5, -2), "elf_f": (-12, -2, 3.5, 0), "elf_m": (-13, 0, 4, -6),
           "dwarf_f": (-13, -3, 0, 1), "dwarf_m": (-17, -3, 1, 0)}
+LONGER.update({name: LONGER[head["base"]] for name, head in FACES.items() if head["base"] in LONGER})
 VOLUME, SMOOTH_VOLUME = 0.7, 0.25
 FULLEST = 20.0
 
@@ -152,7 +159,6 @@ class Proportion:
 
     def __init__(self, name):
         self.skull = None
-        self.head = HEADS.get(name)
         if name.startswith("hair"):
             self.skull = d.SKULL if name in ("hair_parted_braids", "hair_slicked_mane") else c.ELF_SKULL if name in ("hair_half_up", "hair_long_swept") else c.HUMAN_SKULL
             self.rows = ((0, 0), (1, 0))
@@ -160,7 +166,7 @@ class Proportion:
             return
         name = {"beard_braided": "dwarf_m"}.get(name, name)
         name = "human_m" if name.startswith("beard") else name
-        self.head = HEADS[name]
+        self.head = f.measured(HEADS[name])
         nose, *drop = LONGER[name]
         self.rows = ((-self.head["chin"], -drop[2]), (self.head["mouth"][0], -drop[1]), (nose, -drop[0]), (14, 0), (15, 0))
 
@@ -184,7 +190,17 @@ class Proportion:
 SHEET_PROPORTIONS = None
 
 
-def packed(points, normals, uv, edge, faces, jaw=0.0):
+def reshaped(warp, points, normals):
+    """The points moved by `warp` and their normals turned with them."""
+    step = 0.25
+    jacobian = np.stack([(warp(points + step * axis) - warp(points - step * axis)) / (2 * step) for axis in np.eye(3)], axis=2)
+    turned = np.linalg.solve(np.transpose(jacobian, (0, 2, 1)), normals[..., None])[..., 0]
+    return warp(points), turned / np.maximum(np.linalg.norm(turned, axis=1), 1e-6)[:, None]
+
+
+def packed(points, normals, uv, edge, faces, jaw=0.0, warp=None):
+    if warp:
+        points, normals = reshaped(warp, points, normals)
     if SHEET_PROPORTIONS:
         points = SHEET_PROPORTIONS(points)
         normals = normals / (WIDER, 1, 1)
@@ -272,6 +288,14 @@ def cut_open(head, points, faces, mouth):
     return p[used], index[f], jaw_points[used]
 
 
+def eye_warp(head):
+    return head["shape"].rigid if "shape" in head else None
+
+
+def skin_warp(head):
+    return head.get("shape") if head else None
+
+
 def lid_parts(head, blank, ink, shade):
     """Eyelids: patches of a sphere just above the eyeball that rest inside the brow and the cheek and turn over the eye."""
     (x, y, z), radius = head["eye"]
@@ -299,7 +323,7 @@ def lid_parts(head, blank, ink, shade):
                 faces = faces[:, ::-1]
             flip = np.array((-1, 1, 1))
             part += packed(np.concatenate([points, points * flip]), np.concatenate([way, way * flip]), np.tile(uv, (2, 1)), np.zeros(2 * len(points)),
-                           np.concatenate([faces, faces[:, ::-1] + len(points)]))
+                           np.concatenate([faces, faces[:, ::-1] + len(points)]), warp=eye_warp(head))
         out.append(part)
     return out
 
@@ -318,7 +342,7 @@ def mouth_part(head):
             for k in range(spokes):
                 faces += [(at(ring, k), at(ring + 1, k), at(ring + 1, k + 1)), (at(ring, k), at(ring + 1, k + 1), at(ring, k + 1))]
         points = way * (half * 0.86, 13, 15) + (0, y - 6, -38)
-        part += packed(points, way, np.full((len(points), 2), (2.995, 0.5)), np.zeros(len(points)), np.array(faces))
+        part += packed(points, way, np.full((len(points), 2), (2.995, 0.5)), np.zeros(len(points)), np.array(faces), warp=skin_warp(head))
     return part
 
 
@@ -334,12 +358,12 @@ def modelled_part(slot, purpose, clay, budgets, uv_of=None, head=None):
             p, f, for_jaw = cut_open(head, p, f, head.get("on_body", True) and lod < 2)
         normals, edge = surface(clay, p)
         uv = uv_of(p) if uv_of else np.zeros((len(p), 2))
-        out += packed(p, normals, uv, edge, f, jaw_share(head, for_jaw) if head else 0.0)
+        out += packed(p, normals, uv, edge, f, jaw_share(head, for_jaw) if head else 0.0, skin_warp(head))
         report.append(len(f))
     return out, report
 
 
-def eye_part(eye, iris):
+def eye_part(eye, iris, warp=None):
     centre, radius = np.array(eye[0], float), eye[1]
     out = struct.pack("<II", EYES, EYE)
     for rings, spokes in ((9, 24), (5, 14), (2, 8)):
@@ -355,7 +379,7 @@ def eye_part(eye, iris):
         faces = np.array(faces)
         points = np.concatenate([way * radius + centre, way * radius + centre * (-1, 1, 1)])
         out += packed(points, np.concatenate([way, way]), np.concatenate([way, way])[:, :2] * iris, np.zeros(len(points)),
-                      np.concatenate([faces, faces + len(way)]))
+                      np.concatenate([faces, faces + len(way)]), warp=warp)
     return out
 
 
@@ -390,27 +414,38 @@ def use_proportions(name):
     SHEET_PROPORTIONS = None if name.startswith(("rat", "automaton", "hair_tuft", "paint")) else Proportion(name)
 
 
+def paint_place(name):
+    """Paint layer of a head and where its canvas starts and ends across that layer."""
+    if name in FACES:
+        layer, column = divmod(FACE_NAMES.index(name), FACES_PER_LAYER)
+        left = (column * FACE_CELL + GUTTER) / PAINT_SIZE
+        return len(PAINT_LAYERS) + layer, left, (FACE_CELL - 2 * GUTTER) / PAINT_SIZE
+    return PAINT_LAYERS.index(name), 0.0, 1.0
+
+
 def export_head(name):
     head = HEADS[name]
     painted = "paint" in head
-    layer = PAINT_LAYERS.index(name) if painted else 0
-    from front_paint import FrontPaint
+    layer, left, width = paint_place(name) if painted else (0, 0.0, 1.0)
+    from front_paint import BACK, HIGH, LOW, FrontPaint
     canvas = FrontPaint() if painted else None
 
     def on_canvas(points):
         uv = canvas.uv(points)
-        return np.stack([2 + 2 * layer + uv[:, 0], 1 - uv[:, 1]], axis=1)
+        if "shape" in head and head["shape"].ratfolk:
+            uv[:, 1] = np.where(points[:, 2] < BACK, np.clip((points[:, 1] - LOW) / (HIGH - LOW), 0, 1), uv[:, 1])
+        return np.stack([2 + 2 * layer + left + width * uv[:, 0], 1 - uv[:, 1]], axis=1)
 
     skin, report = modelled_part(SKIN, FACE, head["skin"](), SKIN_TRIANGLES, on_canvas if painted else None, head)
     parts = [skin]
     if "lids" in head:
-        parts.append(eye_part(head["eye"], head.get("iris", HUMAN_IRIS)))
-        parts += lid_parts(head, *on_canvas(np.array([(0.0, 0.0, -150.0), (*head["lids"][0][2], 0.0), (*LID_SHADE, 0.0)])))
+        parts.append(eye_part(head["eye"], head.get("iris", HUMAN_IRIS), eye_warp(head)))
+        parts += lid_parts(head, *on_canvas(np.array([(0.0, 0.0, -150.0), (*head.get("inked", head["lids"])[0][2], 0.0), (*LID_SHADE, 0.0)])))
         if head.get("on_body", True):
             parts.append(mouth_part(head))
     for slot, purpose, clay in head.get("parts", []):
         parts.append(modelled_part(slot, purpose, clay(), PART_TRIANGLES, None, head)[0])
-    write(name, face_measures(head), parts)
+    write(name, face_measures(f.measured(head)), parts)
     print(name, report)
 
 
@@ -424,17 +459,28 @@ def export_hair(name):
     print(name, [report for _, report in built])
 
 
-def export_paint():
-    """rgb: skin multiplier x 0.5 (sRGB coded), a: brows; one layer per painted head."""
-    layers = []
-    for name in PAINT_LAYERS:
-        canvas = HEADS[name]["paint"]()
-        canvas.tint(canvas.shape([(66, 122), (76, 122), (76, 131), (66, 131)], 0.3), (0.74, 0.60, 0.56))
-        colour = np.clip(canvas.colour * 0.5, 0, 1) ** (1 / 2.2)
-        layers.append(np.dstack([colour, np.clip(canvas.hair, 0, 1)]))
+def painted_canvas(name, size):
+    """rgb: skin multiplier x 0.5 (sRGB coded), a: brows."""
     from PIL import Image
-    size = (1024, 1024)
-    layers = [np.dstack([np.asarray(Image.fromarray(layer[..., k].astype(np.float32)).resize(size, Image.BICUBIC)) for k in range(4)]) for layer in layers]
+    canvas = HEADS[name]["paint"]()
+    canvas.tint(canvas.shape([(66, 122), (76, 122), (76, 131), (66, 131)], 0.3), (0.74, 0.60, 0.56))
+    colour = np.clip(canvas.colour * 0.5, 0, 1) ** (1 / 2.2)
+    layer = np.dstack([colour, np.clip(canvas.hair, 0, 1)])
+    return np.dstack([np.asarray(Image.fromarray(layer[..., k].astype(np.float32)).resize(size, Image.BICUBIC)) for k in range(4)])
+
+
+def face_layer(names):
+    """The faces of one layer side by side, each with its edge repeated into a gutter against bleeding."""
+    cells = [np.pad(painted_canvas(name, (FACE_CELL - 2 * GUTTER, PAINT_SIZE)), ((0, 0), (GUTTER, GUTTER), (0, 0)), mode="edge") for name in names]
+    cells += [np.full((PAINT_SIZE, FACE_CELL, 4), 0.0)] * (FACES_PER_LAYER - len(cells))
+    return np.hstack(cells)
+
+
+def export_paint():
+    """One layer per base head, then the further faces FACES_PER_LAYER to a layer."""
+    size = (PAINT_SIZE, PAINT_SIZE)
+    layers = [painted_canvas(name, size) for name in PAINT_LAYERS]
+    layers += [face_layer(FACE_NAMES[i:i + FACES_PER_LAYER]) for i in range(0, len(FACE_NAMES), FACES_PER_LAYER)]
     data = (np.clip(np.stack(layers), 0, 1) * 255 + 0.5).astype(np.uint8)
     with open(os.path.join(OUTPUT, "head_paint.rgba"), "wb") as file:
         file.write(b"MMRA" + struct.pack("<III", size[0], size[1], len(layers)) + data.tobytes())

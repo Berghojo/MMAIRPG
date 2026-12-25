@@ -7,10 +7,18 @@ Target: `docs/concept/koepfe_frauen.png` and `koepfe_maenner.png`. Every head, h
 - `carve_kit.py`: block, nose, eye, lips, ear; `front_paint.py`: the painted face as seen from the front
 - `carved.py` (human, elf), `carved_dwarves.py`, `carved_ratfolk.py`, `carved_automatons.py`, `carved_styles.py` (more hair and beards)
 - `heads.py`: the list of all heads and hairstyles and the writer of the `.mmh` files
+- `carved_faces.py`: the 24 further faces `{human,elf,dwarf,rat}_{m,f}_{a,b,c}` (targets `docs/concept/gesichter_*.png`). Each is a base head plus a
+  table of measurements (jaw, chin, cheekbones, nose, eyes, lips, ears, rat muzzle and ruff) that moves the finished points, and extra strokes on the
+  base painting. Hats, hair and beards are shared: keep the skull above the brows as it is and male jaws within a few millimetres of the base,
+  or `beard_trimmed` no longer covers them.
 
 ```
 python -I tools/blender/heads/heads.py                 # everything, about a minute; or single names, `paint` for the faces
 mm_texbake --rgba assets/models/heads/head_paint.rgba --dds assets/models/heads/head_paint.dds && rm assets/models/heads/head_paint.rgba
 ```
+
+Paint layers of `head_paint.dds`: 0..7 the base heads (human, elf, dwarf, rat; f before m), one layer each. 8..13 hold the further faces, four side by
+side per layer (256 x 1024 each, 8 px gutter) in the order of `FACES`; the vertex `uv.x` already points into its column. Adding a face at the end keeps
+the earlier ones where they are.
 
 `Proportion` in `heads.py` brings the human, elf and dwarf faces to the measurements of the sheets (`LONGER`: nose base, mouth, chin) and gives the hair its volume.
