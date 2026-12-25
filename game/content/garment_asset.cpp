@@ -11,6 +11,7 @@
 #include "engine/core/bytes.hpp"
 #include "game/content/humanbody.hpp"
 #include "game/content/items.hpp"
+#include "game/content/relic_looks.hpp"
 
 namespace game {
 
@@ -383,9 +384,8 @@ const char* garmentAssetName(int item, bool feminine) {
     return any;
 }
 
-const GarmentAsset* cachedGarment(int item, bool feminine) {
-    const char* name = garmentAssetName(item, feminine);
-    if (!name) return nullptr;
+namespace {
+const GarmentAsset* garmentNamed(const std::string& name) {
     static std::mutex lock;
     static std::map<std::string, std::optional<GarmentAsset>> cache;
     const std::lock_guard<std::mutex> guard(lock);
@@ -394,12 +394,26 @@ const GarmentAsset* cachedGarment(int item, bool feminine) {
     return it->second ? &*it->second : nullptr;
 }
 
-bool isModelledSetItem(int item) { return item >= IT_MARKSMAN_COAT && item <= IT_NIGHT_SHADE_PAULDRONS; }
-
-const GarmentAsset* garmentFor(int item, bool feminine, const HumanBody& body) {
-    const GarmentAsset* g = cachedGarment(item, feminine);
+const GarmentAsset* ifMadeFor(const HumanBody& body, const GarmentAsset* g) {
     if (!g || body.body.vertices.size() != g->bodyVertices || body.body.skin.size() != g->bodyVertices) return nullptr;
     return g;
+}
+}  // namespace
+
+const GarmentAsset* cachedGarment(int item, bool feminine) {
+    const char* name = garmentAssetName(item, feminine);
+    return name ? garmentNamed(name) : nullptr;
+}
+
+bool isModelledSetItem(int item) { return item >= IT_MARKSMAN_COAT && item <= IT_NIGHT_SHADE_PAULDRONS; }
+
+const GarmentAsset* garmentFor(int item, bool feminine, const HumanBody& body) { return ifMadeFor(body, cachedGarment(item, feminine)); }
+
+const GarmentAsset* garmentFor(const Appearance& look, EquipSlot slot, bool feminine, const HumanBody& body) {
+    if (const std::optional<RelicLook> relic = relicIn(look, slot))
+        if (const std::string name = relicGarmentName(*relic, slot, feminine); !name.empty())
+            if (const GarmentAsset* g = ifMadeFor(body, garmentNamed(name))) return g;
+    return garmentFor(look.item(slot), feminine, body);
 }
 
 std::vector<std::pair<int, MeshData>> fitGarment(const GarmentAsset& garment, int lod, const HumanBody& body, const MaterialRoles& roles,

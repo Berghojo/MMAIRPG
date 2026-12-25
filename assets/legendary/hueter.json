@@ -1,0 +1,166 @@
+{
+  "id": "hueter",
+  "name": "Kupferwurzel-Kollektion",
+  "boss": "Der Hueter des Moores",
+  "map": "aussenbezirk",
+  "colour": [0.42, 0.95, 0.36],
+  "metal": [0.62, 0.4, 0.24],
+  "cloth": [0.16, 0.28, 0.16],
+  "focus": ["health", "speed"],
+  "lore": "Das Moor hat dem Hueter Kupfer in die Adern gelegt und Wurzeln in die Maschinen. Beides treibt aus.",
+  "material": {"id": "kupferwurzel", "name": "Kupferwurzel", "lore": "Sie waechst, wenn man sie in Ruhe laesst. Und wenn nicht, auch."},
+  "passive": {
+    "name": "Zaehe Wurzel",
+    "text": "Unter halber Gesundheit treibt alle 12 s ein Wurzelfleck unter dir aus: {ground.heal} Heilung je Takt, {ground.life} s lang.",
+    "gain": [{"on": "time", "amount": 8.4}],
+    "release": "pulse",
+    "below": 0.5,
+    "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "trail", "life": 6, "radius": 3, "tick": 1.0, "heal": 6}}]
+  },
+  "sets": [
+    {
+      "class": "schuetze",
+      "id": "verdant_pathfinder",
+      "name": "Gruenpfadfinder",
+      "lore": "Er kennt den Weg nicht. Der Weg kennt ihn.",
+      "visual": "Kleine Laternen aus Bluetenglas treiben am Mantel.",
+      "pieces": {
+        "head": {"name": "Farnhut"},
+        "shoulders": {"name": "Blattschultern"},
+        "top": {"name": "Moorlaeufermantel mit Handschuhen"},
+        "legs": {"name": "Rankenhosen"},
+        "feet": {"name": "Moostreter"}
+      },
+      "bonus": {
+        "ability": "concussive_field",
+        "name": "Wucherndes Feld",
+        "text": "Im Druckfeld schiessen Ranken auf: {ground.life} s lang {ground.damage} Schaden je Takt in {ground.radius} m, Gegner werden um {ground.slow%} % gebremst.",
+        "operations": [
+          {
+            "op": "trigger",
+            "on": "effect",
+            "effect": "zone",
+            "zone": {"kind": "field", "life": 6, "radius": 4.8, "tick": 0.75, "damage": 3, "slow": 0.55, "atStart": true}
+          }
+        ],
+        "visual": {"embers": 1}
+      },
+      "weapon": {
+        "id": "rootcoil_rifle",
+        "name": "Wurzelspulenbuechse",
+        "lore": "Um den Lauf windet sich eine Wurzel. Sie laedt nach.",
+        "trait": {
+          "name": "Wildwuchs",
+          "text": "Treffer naehren die Wurzel. Ist sie satt, waechst mit der naechsten Faehigkeit vor dir ein Rankenfeld: {ground.damage} Schaden je Takt, {ground.slow%} % Bremse, {ground.life} s.",
+          "gain": [{"on": "hit", "amount": 6}],
+          "release": "cast",
+          "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "field", "life": 5, "radius": 3.5, "tick": 0.75, "damage": 4, "slow": 0.4, "ahead": 4}}],
+          "visual": {"embers": 1}
+        }
+      }
+    },
+    {
+      "class": "bollwerk",
+      "id": "ancient_grovekeeper",
+      "name": "Uralter Hainhueter",
+      "lore": "Wo er sich hinsetzt, waechst ein Hain. Er sitzt selten.",
+      "visual": "Aus dem Rindenpanzer spriessen leuchtende Triebe.",
+      "pieces": {
+        "head": {"name": "Geweihhelm"},
+        "shoulders": {"name": "Rindenschultern"},
+        "top": {"name": "Borkenpanzer mit Handschuhen"},
+        "legs": {"name": "Stammschienen"},
+        "feet": {"name": "Wurzeltreter"}
+      },
+      "bonus": {
+        "ability": "iron_bastion",
+        "name": "Wurzelwall",
+        "text": "Am Ende der Bastion bleibt ein Wurzelwall stehen: {ground.life} s lang {ground.guard%} % Schutz fuer Verbuendete in {ground.radius} m.",
+        "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "ward", "life": 6, "radius": 4, "tick": 0.5, "guard": 0.25}}],
+        "visual": {"size": 0.1}
+      },
+      "weapon": {
+        "id": "wildroot_hammer",
+        "name": "Wildwurzelhammer",
+        "offhand": "Kupferrindenschild",
+        "lore": "Im Fruehjahr schlaegt der Stiel aus.",
+        "trait": {
+          "name": "Bergende Wurzel",
+          "text": "Erlittene und eigene Treffer naehren die Wurzel. Ist sie satt, birgt die naechste Faehigkeit Verbuendete in {ground.radius} m: {ground.guard%} % Schutz und {ground.heal} Heilung je Takt.",
+          "gain": [{"on": "hurt", "amount": 8}, {"on": "hit", "amount": 4}],
+          "release": "cast",
+          "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "ward", "life": 5, "radius": 4, "tick": 1.0, "guard": 0.15, "heal": 5}}],
+          "visual": {"size": 0.1}
+        }
+      }
+    },
+    {
+      "class": "feldscher",
+      "id": "lantern_tender",
+      "name": "Laternenpfleger",
+      "lore": "Im Moor muss jemand die Lichter am Leben halten. Alle Lichter.",
+      "visual": "Gluehkaefer kreisen um die Laterne.",
+      "pieces": {
+        "head": {"name": "Haube des Laternenpflegers"},
+        "shoulders": {"name": "Moosschultern"},
+        "top": {"name": "Pflegergewand mit Handschuhen"},
+        "legs": {"name": "Schilfhosen"},
+        "feet": {"name": "Stegstiefel"}
+      },
+      "bonus": {
+        "ability": "lifeline_protocol",
+        "name": "Lebensspur",
+        "text": "Wo die Lebenslinie beginnt und wo du gehst, bleibt eine Spur: {ground.heal} Heilung je Takt in {ground.radius} m, {ground.life} s lang.",
+        "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "trail", "life": 6, "radius": 2.6, "tick": 1.0, "heal": 5, "maxAlive": 4}}, {"op": "trigger", "on": "travel", "effect": "zone", "every": 1.5, "zone": {"kind": "trail", "life": 6, "radius": 2.6, "tick": 1.0, "heal": 5, "maxAlive": 4}}],
+        "visual": {"embers": 1}
+      },
+      "weapon": {
+        "id": "staff_of_evergrowth",
+        "name": "Stab des Immerwuchses",
+        "lore": "Wer ihn in den Boden steckt, sollte ihn vor dem Abend wieder herausziehen.",
+        "trait": {
+          "name": "Austrieb",
+          "text": "Heilung laesst den Stab treiben. Ist er satt, legt die naechste Faehigkeit einen Wurzelfleck: {ground.heal} Heilung je Takt in {ground.radius} m, {ground.life} s lang.",
+          "gain": [{"on": "heal", "amount": 5}, {"on": "hit", "amount": 4}],
+          "release": "cast",
+          "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "trail", "life": 6, "radius": 4, "tick": 1.0, "heal": 6}}],
+          "visual": {"embers": 1}
+        }
+      }
+    },
+    {
+      "class": "klinge",
+      "id": "thornwalker",
+      "name": "Dornenlaeufer",
+      "lore": "Barfuss waere mutiger. Aber niemand hat je behauptet, sie seien dumm.",
+      "visual": "Dornenranken folgen den Klingen.",
+      "pieces": {
+        "head": {"name": "Dornenkapuze"},
+        "shoulders": {"name": "Stachelschultern"},
+        "top": {"name": "Rankenwams mit Dornhandschuhen"},
+        "legs": {"name": "Bastgeflechthosen"},
+        "feet": {"name": "Dornensohlen"}
+      },
+      "bonus": {
+        "ability": "shadowstep",
+        "name": "Dornensprung",
+        "text": "Wo du verschwindest, schiessen Dornen auf: {ground.life} s lang {ground.slow%} % Bremse und {ground.damage} Schaden je Takt in {ground.radius} m.",
+        "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "field", "life": 4, "radius": 3, "tick": 0.5, "damage": 3, "slow": 0.5, "atStart": true}}],
+        "visual": {"embers": 1}
+      },
+      "weapon": {
+        "id": "twin_briar_blades",
+        "name": "Zwillings-Dornklingen",
+        "lore": "Sie schneiden nicht, sie verhaken sich.",
+        "trait": {
+          "name": "Dornensaat",
+          "text": "Treffer naehren die Dornen. Sind sie satt, saet die naechste Faehigkeit ein Dornenfeld: {ground.damage} Schaden je Takt, {ground.slow%} % Bremse, {ground.life} s.",
+          "gain": [{"on": "hit", "amount": 5}],
+          "release": "cast",
+          "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "trail", "life": 5, "radius": 3, "tick": 0.7, "damage": 5, "slow": 0.3}}],
+          "visual": {"embers": 1}
+        }
+      }
+    }
+  ]
+}

@@ -598,7 +598,7 @@ class Garment:
                             found.setdefault((lod, slot, (round(p.x, 6), round(p.y, 6), round(p.z, 6))), obj)
         return found
 
-    def export(self, out_dir=None):
+    def export(self, out_dir=None, blend=True):
         out_dir = out_dir or (arguments()[0] if arguments() else os.path.join(ROOT, "assets", "models", "outfits"))
         os.makedirs(out_dir, exist_ok=True)
         stem = os.path.join(out_dir, self.name)
@@ -615,8 +615,9 @@ class Garment:
                     out += self.bind(p, owners[(lod, part.slot, p)])
         with open(stem + ".mmb", "wb") as f:
             f.write(out)
-        bpy.context.preferences.filepaths.save_version = 0
-        bpy.ops.wm.save_as_mainfile(filepath=stem + ".blend", compress=True)
+        if blend:
+            bpy.context.preferences.filepaths.save_version = 0
+            bpy.ops.wm.save_as_mainfile(filepath=stem + ".blend", compress=True)
         counts = mm_export.triangle_counts(parts, len(collections))
         print(f"{stem}: {len(parts)} parts, triangles per LOD {counts}")
         return counts

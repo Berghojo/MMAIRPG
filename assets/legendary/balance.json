@@ -1,0 +1,20 @@
+{
+  "requiredLevel": 10,
+  "itemLevel": 60,
+  "itemLevelPerUpgrade": 10,
+  "setPieces": [2, 4, 5],
+  "slotBudget": {"head": 1.0, "shoulders": 0.8, "top": 1.3, "legs": 1.1, "feet": 0.8, "weapon": 2.2},
+  "budgetPerUpgrade": 0.12,
+  "effectPerUpgrade": 0.05,
+  "shares": {"primary": 0.55, "secondary": 0.3, "armour": 0.15},
+  "perPoint": {"damage": 0.022, "healing": 0.028, "health": 9.0, "armour": 10, "crit": 0.012, "recovery": 0.011, "speed": 0.007, "energy": 3.0},
+  "classPrimary": {"schuetze": "damage", "bollwerk": "health", "feldscher": "healing", "klinge": "damage"},
+  "upgrades": [{"materials": 6, "coins": 100}, {"materials": 10, "coins": 180}, {"materials": 16, "coins": 300}, {"materials": 24, "coins": 450}, {"materials": 36, "coins": 700}],
+  "embellishAt": [3, 5],
+  "exchange": {"armour": 40, "weapon": 60},
+  "duplicateMaterials": 15,
+  "loot": {"bronze": {"materials": 8, "chance": 0.0}, "silver": {"materials": 14, "chance": 0.5}, "gold": {"materials": 22, "chance": 1.0}},
+  "variety": {"kinds": 3, "materials": 5},
+  "ownClassShare": 0.75,
+  "event": {"preparation": 1, "route": 2, "aftermath": 2, "reconstruction": 2}
+}

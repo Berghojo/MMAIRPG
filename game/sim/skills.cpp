@@ -2,6 +2,7 @@
 // What abilities do to bodies; how they move and when they act is ability_run.cpp.
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 #include "game/content/city.hpp"
 #include "game/sim/world_sim.hpp"
@@ -151,6 +152,8 @@ void retrain(Actor& a, ClassId cls, int look) {
     a.heat = 0, a.shotFired = false, a.aimTarget = 0;
     a.evolution = {};
     a.triggered = {};
+    a.gathered = {};
+    a.gear = {};
     a.fx = {};
     a.energy = a.maxEnergy, a.energyDelay = 0;
     const Action act = a.anim.action;
@@ -175,6 +178,7 @@ bool WorldSim::swapPlayerClass(ClassId cls, Sex sex) {
     const int botSlot = p.slot >= 0 ? swapClass(party_, p.slot, cls) : -1;
     retrain(p, cls, classLook(cls, sex));
     adoptEvolution(EvolutionProgress(progress_.evolution));
+    adoptEquipment();
     if (botSlot >= 0) {
         const PartySlot& ps = party_.slots[size_t(botSlot)];
         if (Actor* b = find(ps.actorId)) {
@@ -194,6 +198,11 @@ float WorldSim::outgoing(const Actor& a) const {
 }
 
 const SkillDef& skillOf(const Actor& a, int slot) { return abilityDef(classDef(a.cls).skills[size_t(slot)].id, a.evolution[size_t(slot)]); }
+
+const SkillDef* abilityBehind(const CombatEvent& event, const Actor& by) {
+    if (event.ability != AbilityId::None) return &abilityDef(event.ability, event.build);
+    return event.skill >= 0 && event.skill < SKILL_SLOTS ? &abilityDef(classDef(by.cls).skills[size_t(event.skill)].id, event.build) : nullptr;
+}
 
 const SkillDef* runningAbility(const Actor& a) {
     return a.ability.active() ? &abilityDef(classDef(a.cls).skills[size_t(a.ability.slot)].id, a.ability.build) : nullptr;
@@ -333,6 +342,11 @@ void WorldSim::guardActor(Actor& o, float guard, float seconds) {
     o.fx.guardTime = std::max(o.fx.guardTime, seconds);
 }
 
+void WorldSim::hasten(Actor& o, float haste, float seconds) {
+    o.fx.haste = o.fx.hasteTime > 0 ? std::max(o.fx.haste, haste) : haste;
+    o.fx.hasteTime = std::max(o.fx.hasteTime, seconds);
+}
+
 void WorldSim::tauntOnto(Actor& a, Actor& o, float seconds) {
     if (seconds <= 0 || !o.alive()) return;
     o.fx.tauntTime = std::max(o.fx.tauntTime, seconds);
@@ -417,7 +431,7 @@ bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float sl
 }
 
 void WorldSim::tickSkills(Actor& a, float dt) {
-    const float recovery = a.fx.stallTime > 0 ? dt * (1.0f - a.fx.stall) : dt;
+    const float recovery = (a.fx.stallTime > 0 ? dt * (1.0f - a.fx.stall) : dt) * (1.0f + gearStat(a, GearStat::Recovery));
     a.fx.stallTime = std::max(0.0f, a.fx.stallTime - dt);
     for (float& c : a.cooldown) c = std::max(0.0f, c - recovery);
     SkillEffects& f = a.fx;
@@ -442,6 +456,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
         if ((f.bleedTick -= dt) <= 0) {
             f.bleedTick += 1.0f;
             const Vec3 from = a.anim.pos;
+            const SecondaryScope scope(secondary_);
             damageFrom(f.bleedBy, from, a, f.bleed, 1.0f, false);
         }
     }
@@ -461,6 +476,7 @@ void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
     }
     const SkillDef& sk = abilityDef(pr.ability, pr.build);
     const EvolvedMoment moment{sk, pr.skill, pr.pos, pr.dir, hit.id, pr.generation, pr.share};
+    const std::optional<SecondaryScope> scope = pr.generation > 0 ? std::optional<SecondaryScope>(std::in_place, secondary_) : std::nullopt;
     events_.push_back({CombatEvent::SkillImpact, owner->id, hit.id, pr.damage, pr.pos, pr.skill});
     skillHit(*owner, hit, sk, pr.damage, pr.dir, moment);
     raise(*owner, TriggerEvent::Impact, moment);

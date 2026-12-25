@@ -40,18 +40,36 @@ constexpr int EVOLUTION_DIRECTIONS = 3;
 constexpr int EVOLUTION_RANKS = 3;
 constexpr int EVOLUTION_BUILDS = 64;
 
-/** Invested ranks of one ability, two bits per direction. The only thing that is stored and sent: what the ranks do is
- *  looked up in the ability library on each side. */
+constexpr int BOSS_COLLECTIONS = 7;
+constexpr int LEGENDARY_LEVELS = 6;
+
+/** A piece of legendary gear as an ability sees it: which boss collection it belongs to and how far it is upgraded. */
+struct GearMark {
+    uint8_t code = 0;
+
+    static constexpr GearMark of(int collection, int level) { return {uint8_t(1 + collection + BOSS_COLLECTIONS * level)}; }
+    explicit constexpr operator bool() const { return code != 0; }
+    constexpr int collection() const { return (code - 1) % BOSS_COLLECTIONS; }
+    constexpr int level() const { return (code - 1) / BOSS_COLLECTIONS; }
+    constexpr bool valid() const { return code <= BOSS_COLLECTIONS * LEGENDARY_LEVELS; }
+    bool operator==(const GearMark&) const = default;
+};
+
+/** Invested ranks of one ability, two bits per direction, and the legendary gear that changes it. The only thing that is stored
+ *  and sent: what the ranks and the gear do is looked up in the libraries on each side. */
 struct AbilityBuild {
     uint8_t code = 0;
+    GearMark weapon{}, set{};
 
     int rank(int direction) const { return (code >> (2 * direction)) & 3; }
     AbilityBuild with(int direction, int rank) const {
         const int shift = 2 * direction;
-        return {uint8_t((code & ~(3 << shift)) | ((rank & 3) << shift))};
+        return {uint8_t((code & ~(3 << shift)) | ((rank & 3) << shift)), weapon, set};
     }
+    AbilityBuild ranksOnly() const { return {code}; }
+    bool geared() const { return weapon || set; }
     int invested() const { return rank(0) + rank(1) + rank(2); }
-    bool valid() const { return code < EVOLUTION_BUILDS; }
+    bool valid() const { return code < EVOLUTION_BUILDS && weapon.valid() && set.valid(); }
     bool operator==(const AbilityBuild&) const = default;
 };
 constexpr AbilityBuild buildOf(int first, int second, int third) { return {uint8_t(first | (second << 2) | (third << 4))}; }
@@ -120,7 +138,7 @@ struct AbilityMarker {
     int8_t stage = -1;    // Blink: the evolved stage it carries out, -1 = the base motion
     int8_t trigger = -1;  // Evolve: index into SkillDef::triggers
 };
-constexpr size_t MAX_ABILITY_MARKERS = 32;
+constexpr size_t MAX_ABILITY_MARKERS = 40;
 
 struct CancelRules {
     float chainFrom = 0.3f;      // the next ability, attack or jump may start
@@ -135,6 +153,9 @@ enum class ZoneKind : uint8_t {
     Trail,   // burning or charged ground
     Echo,    // one delayed blast or healing wave
     Vortex,  // draws enemies in
+    Lane,      // allies on it run faster
+    Decoy,     // a mechanical double that enemies turn on
+    Illusion,  // repeats the owner's next basic attack once
 };
 
 struct ZoneDef {
@@ -142,13 +163,15 @@ struct ZoneDef {
     float life = 0, radius = 0, tick = 0.5f;
     float heal = 0, damage = 0;  // per tick
     float slow = 0, guard = 0;
+    float haste = 0;             // allies in it run this much faster
+    float health = 0;            // Decoy: what it can take
     bool follows = false;        // stays with its caster
     bool atStart = false;        // left behind where the ability began
     float ahead = 0;             // metres in front of the caster
     float pull = 0, stun = 0, knockback = 0;
     int maxAlive = 1;            // of one owner; the oldest gives way
 };
-constexpr int MAX_EXTRA_ZONES = 6;
+constexpr int MAX_EXTRA_ZONES = 10;
 
 /** Moments of an ability that evolved behaviour listens to. */
 enum class TriggerEvent : uint8_t {
@@ -168,7 +191,7 @@ enum class TriggerEvent : uint8_t {
     Warded,    // an attack is evaded or met by the ability's guard
 };
 
-enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower };
+enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower, Cleanse };
 
 /** One evolved behaviour: what happens (`effect`) when (`on`). `depth` is how many generations of evolved effects it still
  *  answers to: 0 = only the ability itself, so nothing can feed itself for ever. */
@@ -178,6 +201,8 @@ struct AbilityTrigger {
     AbilityVfx vfx = AbilityVfx::None;
     int depth = 0;
     int limit = 0;       // times per use, 0 = no limit
+    int gather = 1;      // moments saved up before it happens; they are kept between two uses of the ability
+    int offset = 0;      // of the first gathering
     int count = 1;       // projectiles, jumps, healed bodies, nodes
     float every = 1;     // Travel: metres
     float delay = 0;     // Start, Effect, StageEnd, Finale: seconds later
@@ -185,9 +210,12 @@ struct AbilityTrigger {
     float radius = 0, angle = 0, seconds = 0;
     float stun = 0, slow = 0, slowTime = 0, knockback = 0;
     int zone = -1;       // index into SkillDef::zones
-    int source = -1;     // evolution direction that brought it
+    int source = -1;     // evolution direction that brought it, WEAPON_SOURCE or SET_SOURCE
 };
-constexpr int MAX_TRIGGERS = 9;
+constexpr int WEAPON_SOURCE = EVOLUTION_DIRECTIONS, SET_SOURCE = EVOLUTION_DIRECTIONS + 1;
+constexpr int EFFECT_SOURCES = EVOLUTION_DIRECTIONS + 2;
+inline bool bornOfGear(const AbilityTrigger& t) { return t.source >= WEAPON_SOURCE; }
+constexpr int MAX_TRIGGERS = 14;
 constexpr int DEEPEST_GENERATION = 2;
 
 /** Body language the evolution adds on top of the ability's own clip. */
@@ -200,7 +228,7 @@ struct AnimationAccent {
 };
 
 struct EvolutionLook {
-    std::array<mm::Vec3, EVOLUTION_DIRECTIONS> colour{};
+    std::array<mm::Vec3, EFFECT_SOURCES> colour{};
     std::array<uint8_t, EVOLUTION_DIRECTIONS> rank{};
     mm::Vec3 blend{1, 1, 1};
     float strength = 0;  // 0 = the plain ability .. 1 = everything invested
@@ -290,6 +318,8 @@ float brushShare(const SkillDef& def);
 const SkillDef& abilityDef(AbilityId id);
 /** The same ability with the ranks of `build` composed into it (one shared, immutable instance per build). */
 const SkillDef& abilityDef(AbilityId id, AbilityBuild build);
+/** What legendary gear does on its own, dressed up as an ability: only its triggers and zones matter. */
+bool isGearAbility(AbilityId id);
 /** Zone `part` of an ability: 0 its own, 1.. the evolved ones. */
 const ZoneDef& zoneDef(const SkillDef& def, int part);
 

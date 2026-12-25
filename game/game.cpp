@@ -202,6 +202,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     sim_->spawnPlayer(opts_.name, spawn, opts_.playerClass, opts_.playerSex);
     restoreEvents();
     sim_->fillParty(opts_.partySize);
+    grantLoot();
     camFocus_ = sim_->player().anim.pos;
     rebuildNpcsForMap();
     installMapLighting();
@@ -373,6 +374,7 @@ Appearance Game::appearanceOf(Archetype a) const {
     look = archetypeAppearance(a);
     if (Appearance people; int(a) < CLASS_LOOKS && parseLook(opts_.showcasePeople, people)) look = dressedAs(people, look);
     wearClassSet(look, opts_.classSet);
+    if (opts_.relicCollection >= 0) wearRelicSet(look, opts_.relicCollection, opts_.relicOrnaments);
     if (opts_.showcaseNaked) look.equipment = {};
     return look;
 }
@@ -398,6 +400,16 @@ constexpr Archetype CLASS_LINEUP[] = {Archetype::Hero,    Archetype::Gunslinger,
 constexpr float LINEUP_SPACING = 0.85f;
 constexpr float CLASS_LINEUP_SPACING = 1.3f;
 constexpr float FAST_TRAVEL_METRES = 3.0f;
+
+/** Ornaments of the relics never stop: gears turn, needles swing, pistons pump, valves breathe steam. */
+SteamDrive idlingOrnament(float time) {
+    constexpr float SWING_RATE = 1.6f, PUMP_RATE = 4.5f;
+    SteamDrive drive;
+    drive.spin = time;
+    drive.piston = 0.5f + 0.5f * std::sin(time * PUMP_RATE);
+    drive.pressure = std::sin(time * SWING_RATE);
+    return drive;
+}
 
 ClassId classOfLook(int look) {
     for (int c = 0; c < int(ClassId::Count); ++c)
@@ -490,7 +502,7 @@ Appearance Game::actorAppearance(const Actor& a, ClassId& outCls, Sex& outSex) c
     if (a.id == shownSim().player().id) {
         outCls = opts_.playerClass;
         outSex = opts_.playerSex;
-        return heroLoadouts_.appearance(playerLook());
+        return heroLook(playerLook());
     }
     return appearanceOf(arch);
 }
@@ -636,6 +648,7 @@ void Game::addAbilityEffects(float dt) {
         else appendMarkerEffect(sk, e.marker, e.anchor, e.age, out);
     }
     for (const Actor& a : shown.actors()) {
+        if (a.alive() && a.gear.any() && length(a.anim.pos - camera_.eye) < EFFECT_DISTANCE) appendGearGlow(a, float(window_.time()), effectAnchor(a), out);
         const SkillDef* sk = runningAbility(a);
         if (!sk || length(a.anim.pos - camera_.eye) > EFFECT_DISTANCE) continue;
         appendBodyEffect(*sk, a.ability.time, effectAnchor(a), a.ability.direction, out);
@@ -653,7 +666,7 @@ void Game::addAbilityEffects(float dt) {
     }
     for (const Projectile& pr : shown.projectiles()) {
         const Actor* owner = shown.find(pr.owner);
-        if (!owner || owner->slot < 0 || pr.skill < 0 || pr.skill >= SKILL_SLOTS || length(pr.pos - camera_.eye) > EFFECT_DISTANCE) continue;
+        if (!owner || owner->slot < 0 || pr.skill < 0 || pr.skill > GEAR_SLOT || length(pr.pos - camera_.eye) > EFFECT_DISTANCE) continue;
         appendProjectileEffect(abilityDef(pr.ability, pr.build), pr.generation, pr.pos, std::atan2(pr.dir.x, pr.dir.y), out);
         if (opts_.abilityDebug) appendProjectileDebug(pr, out);
     }
@@ -979,7 +992,7 @@ void Game::storeSave() {
 // ---- AUDIO: everything here only queues mixer commands (no-ops without a device)
 void Game::updateAudio(float dt) {
     Input& in = window_.input();
-    const bool keys = !menu_.open() && !heroMenu_.isOpen() && !evolutionMenu_.isOpen();
+    const bool keys = !menu_.open() && !heroMenu_.isOpen() && !evolutionMenu_.isOpen() && !legendaryMenu_.isOpen();
     if (keys && pressed(in, Control::Mute)) muted_ = !muted_;
     const bool up = keys && pressed(in, Control::VolumeUp);      // "+" on US and QWERTZ
     const bool down = keys && pressed(in, Control::VolumeDown);  // "-" on US and QWERTZ
@@ -1068,7 +1081,7 @@ void Game::updateAudio(float dt) {
             case CombatEvent::EchoBlast: {
                 Sfx sfx;
                 float gain = 0;
-                if (att && e.skill >= 0 && e.skill < SKILL_SLOTS && evolvedSound(abilityDef(classDef(att->cls).skills[size_t(e.skill)].id, e.build), e.step, sfx, gain)) play(sfx, e.where, gain, 1.2f, 40, 1);
+                if (const SkillDef* sk = att ? abilityBehind(e, *att) : nullptr; sk && evolvedSound(*sk, e.step, sfx, gain)) play(sfx, e.where, gain, 1.2f, 40, 1);
                 break;
             }
             case CombatEvent::AbilityBroken: play(Sfx::ShieldBash, e.where, 0.8f, 0.8f, 45, 4); break;
@@ -1250,8 +1263,9 @@ void Game::updateAmbience(float dt) {
 }
 // ---- /AUDIO
 
-void Game::addRigidPart(Model& model, const RigidPart& p, const std::array<MeshHandle, CharacterModel::LODS>& lods) {
+void Game::addRigidPart(Model& model, const Appearance& look, const RigidPart& p, const std::array<MeshHandle, CharacterModel::LODS>& lods) {
     model.rigid.push_back({p.bone, lods, p.local, p.slot, p.stowBone, p.stowLocal, p.motion, p.hand, p.pivot, p.axis, p.amount});
+    if (Vec3 own; partAlbedo(look, p.hand, CharSlot(p.slot), own)) model.rigid.back().ownColour = own;
     if (model.reach == StowReach::None && p.bone == humanoidRig().hand[1]) model.reach = p.reach;
 }
 
@@ -1273,7 +1287,7 @@ void Game::buildCharacterModels() {
             std::array<MeshHandle, CharacterModel::LODS> lods{};
             for (int lod = 0; lod < CharacterModel::LODS; ++lod)
                 if (!p.lods[size_t(lod)].indices.empty()) lods[size_t(lod)] = meshes_->add(p.lods[size_t(lod)]);
-            addRigidPart(models_[i], p, lods);
+            addRigidPart(models_[i], appearanceOf(Archetype(i)), p, lods);
         }
         models_[i].vents = std::move(built[i].vents);
         models_[i].skel = std::move(built[i].skel);
@@ -1416,14 +1430,15 @@ void Game::update(float dt) {
     // key that closed it does not act too) the player's character, the camera and the game hotkeys ignore input.
     // The world keeps running.
     const bool heroMenuActive = updateHeroMenu(in);
-    const bool menuOpen = heroMenuActive || updateEvolution(in) || updateDistrictMap(in) || updateMenu(in);
-    if (heroMenu_.isOpen() || evolutionMenu_.isOpen() || menu_.open()) districtMap_ = mapTookMouse_ = false;
+    const bool menuOpen = heroMenuActive || updateEvolution(in) || updateLegendary(in) || updateDistrictMap(in) || updateMenu(in);
+    if (heroMenu_.isOpen() || evolutionMenu_.isOpen() || legendaryMenu_.isOpen() || menu_.open()) districtMap_ = mapTookMouse_ = false;
     double mdx = 0, mdy = 0;
     in.consumeMouseDelta(mdx, mdy);
     if (heroMenu_.isOpen()) {
         updateHeroCamera(in, mdx, mdy);
     } else if (menuOpen) {
-        in.consumeWheel();
+        const float wheel = float(in.consumeWheel());
+        if (legendaryMenu_.isOpen()) lookAroundHero(in, float(mdx), wheel);
         if (window_.mouseCaptured()) {  // free cursor for the menu
             mapTookMouse_ = districtMap_;
             window_.captureMouse(false);
@@ -1868,9 +1883,9 @@ void Game::spawnEffects() {
             case CombatEvent::Evolved:
             case CombatEvent::EchoBlast: {
                 const Actor* a = shown.find(e.attacker);
-                if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
-                const SkillDef& sk = abilityDef(classDef(a->cls).skills[size_t(e.skill)].id, e.build);
-                if (e.step >= sk.triggerCount) break;
+                const SkillDef* behind = a ? abilityBehind(e, *a) : nullptr;
+                if (!behind || e.step >= behind->triggerCount) break;
+                const SkillDef& sk = *behind;
                 EffectAnchor anchor;
                 anchor.pos = e.where, anchor.yaw = a->anim.yaw;
                 liveEffects_.push_back({sk.id, sk.build, 0, e.step, 0, anchor, e.from});
@@ -2344,17 +2359,19 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     // the hand reaches the holster grip at weaponDrawn 0.5 (HumanoidAnimator); around that frame the weapon
     // glides from socket to hand so a leftover gap or twist never teleports
     const float grip = smoothRange(0.42f, 0.58f, a.anim.weaponDrawn);
-    const SteamDrive drive[2] = {weaponSteam(anim, false), weaponSteam(anim, true)};
+    const SteamDrive drive[3] = {weaponSteam(anim, false), weaponSteam(anim, true), idlingOrnament(float(window_.time()))};
+    const auto driverOf = [](const Part& p) { return p.hand == 2 ? 1 : p.hand > 2 ? 2 : 0; };
     partScratch_.clear();
     for (const Part& p : model.rigid) {
         DynamicInstance d = instance(p.mesh[size_t(lod)], p.slot);
+        if (p.ownColour) d.albedo = *p.ownColour;
         const Mat4 hand = world[size_t(p.bone)] * p.local;
         if (p.stowBone < 0 || grip >= 1.0f) d.model = hand;
         else if (grip <= 0.0f) d.model = world[size_t(p.stowBone)] * p.stowLocal;
         else d.model = blendRigid(world[size_t(p.stowBone)] * p.stowLocal, hand, grip);
         partScratch_.push_back(d.model);
         if (p.motion != 0) {  // steam machinery: pistons ram, gears turn, needles climb with the pressure
-            const SteamDrive& dr = drive[p.hand == 2 ? 1 : 0];
+            const SteamDrive& dr = drive[driverOf(p)];
             const auto about = [&](float angle) {
                 return Mat4::translate(p.pivot) * Mat4::rotate(Quat::axisAngle(p.axis, angle)) * Mat4::translate(p.pivot * -1.0f);
             };
@@ -2366,7 +2383,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
             }
         }
         d.detailLayer = -1;  // no body UVs
-        const bool weapon = p.stowBone >= 0 || p.hand != 0;
+        const bool weapon = p.stowBone >= 0 || heldInHand(p.hand);
         if (d.mesh.indexCount == 0 || (weapon && (inTurnaroundPose(a) || usingLegWeapons))) continue;
         d.shadowMesh = p.mesh[size_t(shadowLod)];
         d.castsShadow = d.shadowMesh.indexCount > 0 && (p.motion == 0 || lod == 0);
@@ -2375,7 +2392,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     }
     // vents: wisps while the pressure builds, a gout of steam (and a hiss) when the blow lands
     if (!model.vents.empty() && camDist0 < 45 && a.alive()) {
-        bool burst[2] = {false, false};
+        bool burst[3] = {false, false, false};
         for (int h = 0; h < 2; ++h) {
             burst[h] = drive[h].sinceHit >= 0 && (fx.lastHit[h] < 0 || drive[h].sinceHit < fx.lastHit[h]);
             fx.lastHit[h] = drive[h].sinceHit;
@@ -2383,7 +2400,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         bool hissed = false;
         for (const WeaponVent& v : model.vents) {
             if (v.part < 0 || size_t(v.part) >= partScratch_.size()) continue;
-            const int h = model.rigid[size_t(v.part)].hand == 2 ? 1 : 0;
+            const int h = driverOf(model.rigid[size_t(v.part)]);
             const Mat4& m = partScratch_[size_t(v.part)];
             const Vec3 at = m.transformPoint(v.pos), dir = normalize(m.transformDir(v.dir));
             const float wisp = (drive[h].pressure - 0.3f) * 30.0f * frameDt_;
@@ -2617,11 +2634,13 @@ void Game::updateCamera(float dt) {
     const float wide = CAMERA_FOV + titanView_ * COLOSSUS_WIDER * DEG_TO_RAD;
     camera_.fovY = std::clamp(wide + fovKick_ * DEG_TO_RAD, wide - 7.0f * DEG_TO_RAD, wide + 10.0f * DEG_TO_RAD);
     camera_.zNear = 0.08f;
+    makeRoomForLegendary();
 }
 
 void Game::render(float dt) {
     const int w = window_.framebufferWidth(), h = window_.framebufferHeight();
     if (w <= 0 || h <= 0) return;
+    followRelics();
     installFinishedHeroModel();
     {  // stream texture levels (per-frame upload budget), log time to first frame / full residency
         streamer_->update(size_t(std::max(1, renderer_->settings.textureUploadMB)) << 20);
