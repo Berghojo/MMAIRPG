@@ -6534,6 +6534,7 @@ TEST("Projektile: Faehigkeitsprojektile erzeugen SkillImpact und Trefferstopp") 
     CHECK(sawHitStop);
 }
 
+#include "engine/core/bytes.hpp"
 #include "game/content/carved_head.hpp"
 
 TEST("Koepfe: jedes Volk hat beide geschnitzten Koepfe mit Farbe, Gesichtsmassen und schlanken LODs") {
@@ -6582,6 +6583,63 @@ TEST("Koepfe: Zwerge sind klein und breit, Elfen gross und schmal, und ihr Koerp
     CHECK(height(game::Species::Elf) > height(game::Species::Human));
     CHECK(shoulderWidth(game::Species::Dwarf) > 1.1f * shoulderWidth(game::Species::Human));
     CHECK(shoulderWidth(game::Species::Elf) < shoulderWidth(game::Species::Human));
+}
+
+namespace {
+
+uint32_t headPaintLayerCount() {
+    constexpr size_t ARRAY_SIZE_OFFSET = 140;
+    const std::vector<uint8_t> file = mm::readFileBytes(game::modelAssetDir() + "/heads/head_paint.dds");
+    uint32_t layers = 0;
+    if (file.size() > ARRAY_SIZE_OFFSET + sizeof(layers)) std::memcpy(&layers, file.data() + ARRAY_SIZE_OFFSET, sizeof(layers));
+    return layers;
+}
+
+mm::Vec3 boxMiddleOnLeft(const std::vector<game::CarvedVertex>& vertices) {
+    mm::Vec3 low{1e9f, 1e9f, 1e9f}, high{-1e9f, -1e9f, -1e9f};
+    for (const game::CarvedVertex& v : vertices) {
+        if (v.pos.x <= 0) continue;
+        low = {std::min(low.x, v.pos.x), std::min(low.y, v.pos.y), std::min(low.z, v.pos.z)};
+        high = {std::max(high.x, v.pos.x), std::max(high.y, v.pos.y), std::max(high.z, v.pos.z)};
+    }
+    return (low + high) * 0.5f;
+}
+
+}  // namespace
+
+TEST("Koepfe: die 24 Gesichter haben Farbe, Gesichtsmasse am Auge und am Mund und schlanke LODs") {
+    constexpr size_t MAX_SKIN_TRIANGLES[] = {9000, 2700, 800};
+    constexpr float EYE_PIVOT_TOLERANCE = 2.0f;
+    const uint32_t layers = headPaintLayerCount();
+    CHECK(layers > 0u);
+    for (const char* race : {"human", "elf", "dwarf", "rat"})
+        for (const char* sex : {"_m", "_f"})
+            for (const char* face : {"_a", "_b", "_c"}) {
+                const game::CarvedAsset* head = game::cachedCarvedAsset(std::string(race) + sex + face);
+                CHECK(head != nullptr);
+                if (!head) continue;
+                CHECK(head->face.present);
+                CHECK(head->face.mouthHalfWidth > 15.0f);
+                CHECK(head->face.chin > -head->face.mouth.y);
+                const game::CarvedPart& skin = head->parts.front();
+                CHECK_EQ(skin.slot, int(game::SKIN));
+                for (size_t lod = 0; lod < std::size(MAX_SKIN_TRIANGLES); ++lod) {
+                    CHECK(skin.lods[lod].indices.size() / 3 <= MAX_SKIN_TRIANGLES[lod]);
+                    const auto& vertices = skin.lods[lod].vertices;
+                    CHECK(std::all_of(vertices.begin(), vertices.end(), [&](const game::CarvedVertex& v) {
+                        return v.uv.x >= 2.0f && v.uv.x < 2.0f * float(layers + 1);
+                    }));
+                }
+                int eyes = 0;
+                for (const game::CarvedPart& part : head->parts) {
+                    if (part.purpose != game::CarvedPurpose::Eye) continue;
+                    ++eyes;
+                    const mm::Vec3 middle = boxMiddleOnLeft(part.lods[0].vertices);
+                    CHECK_NEAR(middle.x, head->face.eye.x, EYE_PIVOT_TOLERANCE);
+                    CHECK_NEAR(middle.y, head->face.eye.y, EYE_PIVOT_TOLERANCE);
+                }
+                CHECK_EQ(eyes, 1);
+            }
 }
 
 TEST("Koepfe: ein beschaedigter Kopf wird abgelehnt") {
