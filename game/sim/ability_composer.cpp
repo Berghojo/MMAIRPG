@@ -356,7 +356,7 @@ std::vector<std::string> describeAbility(const SkillDef& def) {
     std::vector<std::string> out{std::string("id=") + def.key};
     SkillDef copy = def;
     for (const AbilityStat& s : abilityStats()) out.push_back(std::string(s.name) + "=" + exact(s.of(copy)));
-    for (const auto& [key, value] : {std::pair{"impact", def.impact}, {"recovery", def.recovery}, {"length", def.length}, {"dodgeFrom", def.cancel.dodgeFrom},
+    for (const auto& [key, value] : {std::pair{"impact", def.impact}, {"recovery", def.recovery}, {"length", def.length},
                                      {"chainFrom", def.cancel.chainFrom}, {"moveFrom", def.cancel.moveFrom}, {"spins", def.accent.spins}, {"lean", def.accent.lean},
                                      {"crouch", def.accent.crouch}, {"twist", def.accent.twist}, {"reach", def.accent.reach}, {"size", def.evolution.size},
                                      {"gears", float(def.evolution.gears)}, {"arcs", float(def.evolution.arcs)}, {"embers", float(def.evolution.embers)}, {"ghosts", float(def.evolution.ghosts)}})

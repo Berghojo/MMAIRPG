@@ -358,7 +358,6 @@ struct Actor {
     bool queuedAttack = false;
     int queuedSkill = -1;
     float queuedSkillTimer = 0;
-    float queuedDodgeTimer = 0;
     bool perfectDodge = false;
     float deadTime = 0;
     float regenDelay = 0;
@@ -434,7 +433,7 @@ struct PlayerInput {
     mm::Vec2 aimPoint;    // where the crosshair meets the ground (throws land there), valid when hasAimPoint
     bool hasAimPoint = false;
     bool sprint = false;
-    bool attack = false;  // pressed this frame
+    bool attack = false;
     bool dodge = false;   // pressed this frame
     bool jump = false;
     bool jumpHeld = false;
@@ -673,6 +672,7 @@ public:
     /** The body the aim assist settles on along `aim` within `range`: enemies (or hurt party members) close to the
      * crosshair line, a cone that widens with distance and never exceeds AIM_ASSIST_MAX_ANGLE; nullptr when none. */
     const Actor* aimAssist(const Actor& p, mm::Vec2 aim, float range, bool allies) const;
+    void aimShot(Actor& p, const PlayerInput& in, const BasicAttack& ba);
     /** Who a skill turns to: the intent's target when it fits the skill (lock-on, a bot's pick), else the aim assist. */
     int skillAimTarget(const Actor& p, const PlayerInput& in, const SkillDef& sk) const;
 

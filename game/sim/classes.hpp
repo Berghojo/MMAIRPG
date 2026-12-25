@@ -37,7 +37,6 @@ struct BasicAttack {
     uint8_t steps = 3;
     std::array<AttackStep, 4> step{};
     bool projectile = false;   // Rifle: step 0 fires one Projectile, step[1] is the steam vent (not part of the cycle)
-    float comboWindow = 0.35f; // fraction of a step after which a press queues the next step
     float projectileSpeed = 42;
     int heatShots = 6;         // Rifle: every heatShots-th shot is followed by the vent step
     float sparkRange = 14;     // LanternStaff: metres around the healer in which the spark finds an ally

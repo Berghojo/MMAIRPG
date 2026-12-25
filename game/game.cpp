@@ -1345,11 +1345,10 @@ Rect Game::districtExtent() const {
 }
 
 void Game::updateMouseLook(Input& in, double mouseDx, double mouseDy) {
-    captureClick_ = false;
     if (!window_.mouseCaptured()) {  // action camera: a click into the game catches the mouse (Esc frees it)
         if (pressed(in, Control::Attack) || pressed(in, Control::LockOn)) {
             window_.captureMouse(true);
-            captureClick_ = true;
+            attackSwallowed_ = true;
         }
         return;
     }
@@ -1412,6 +1411,7 @@ bool Game::crosshairPoint(Vec3& out) const {
 void Game::update(float dt) {
     Input& in = window_.input();
     artStyleShown_ = std::max(0.0f, artStyleShown_ - dt);
+    if (!held(in, Control::Attack)) attackSwallowed_ = false;
     // ---- MENU: Escape opens the pause menu; while it is open (or was at the start of this frame, so the click or
     // key that closed it does not act too) the player's character, the camera and the game hotkeys ignore input.
     // The world keeps running.
@@ -1481,6 +1481,7 @@ void Game::update(float dt) {
         camDist_ = std::clamp(camDist_ - float(in.consumeWheel()) * 0.5f, showcase_ >= 0 ? 0.4f : 2.2f, camDistMax_);
     }
     // ---- /MENU
+    if (menuOpen && held(in, Control::Attack)) attackSwallowed_ = true;
     hours_ = std::fmod(hours_ + dt * timeScale_ / 60.0f * (24.0f / 40.0f), 24.0f);  // 40 real minutes per day
 
     // camera-relative movement
@@ -1503,7 +1504,7 @@ void Game::update(float dt) {
     }
     pin.target = lockTarget_;
     pin.sprint = held(in, Control::Sprint);
-    pin.attack = pressed(in, Control::Attack) && !captureClick_;
+    pin.attack = (held(in, Control::Attack) || pressed(in, Control::Attack)) && !attackSwallowed_;
     pin.dodge = pressed(in, Control::Dodge);
     pin.jump = pressed(in, Control::Jump);
     pin.jumpHeld = held(in, Control::Jump);

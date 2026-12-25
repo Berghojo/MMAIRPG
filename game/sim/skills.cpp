@@ -234,7 +234,6 @@ void abandonSkill(Actor& a) {
     a.dashSpeed = 0;
     a.queuedSkill = -1;
     a.queuedSkillTimer = 0;
-    a.queuedDodgeTimer = 0;
 }
 
 namespace {

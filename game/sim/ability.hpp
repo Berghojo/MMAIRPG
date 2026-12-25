@@ -123,7 +123,6 @@ struct AbilityMarker {
 constexpr size_t MAX_ABILITY_MARKERS = 32;
 
 struct CancelRules {
-    float dodgeFrom = 0;         // seconds from which a dodge may break the ability (before the first effect it is refunded)
     float chainFrom = 0.3f;      // the next ability, attack or jump may start
     float moveFrom = 0.3f;       // locomotion takes the legs back
     bool interruptible = false;  // a heavy blow during the anticipation breaks it
