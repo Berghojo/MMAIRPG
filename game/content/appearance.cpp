@@ -252,11 +252,15 @@ void Appearance::sanitize() {
         for (int k = 0; k < PIECE_COLOURS; ++k)
             if (pc[size_t(k)]) pc[size_t(k)] = uint8_t(std::min(int(pc[size_t(k)]), paletteSize(colourOf(ch[size_t(k)]), species)));
     }
-    if (species == Species::Automaton) {  // no hair on a boiler
+    beardColour = uint8_t(std::min(int(beardColour), paletteSize(C_HAIR, species)));
+    if (species == Species::Automaton) {
         styles[size_t(StyleCategory::Hair)] = 0;
         styles[size_t(StyleCategory::FacialHair)] = 0;
+        face = hairStyle = beardStyle = 0;
+    } else {
+        mechanicalHead = 0;
     }
-    if (species == Species::Ratfolk) styles[size_t(StyleCategory::FacialHair)] = 0;
+    if (species == Species::Ratfolk) styles[size_t(StyleCategory::FacialHair)] = beardStyle = 0;
 }
 
 std::vector<uint8_t> Appearance::encode() const {
@@ -274,6 +278,8 @@ std::vector<uint8_t> Appearance::encode() const {
         for (size_t k = 0; k < size_t(PIECE_COLOURS); ++k)
             if (pieceColours[e][k]) pieces.insert(pieces.end(), {uint8_t(e * PIECE_COLOURS + k), pieceColours[e][k]});
     put(out, pieces.data(), pieces.size());
+    const auto appended = extras();
+    if (appended != decltype(appended){}) put(out, appended.data(), appended.size());
     return out;
 }
 
@@ -341,6 +347,12 @@ bool Appearance::decode(const std::vector<uint8_t>& bytes, Appearance& out) {
             if (pieces[i] >= EQ_ARMOUR_SLOTS * PIECE_COLOURS) return false;
             a.pieceColours[pieces[i] / PIECE_COLOURS][pieces[i] % PIECE_COLOURS] = pieces[i + 1];
         }
+        if (bytes[0] >= 4 && at < bytes.size()) {
+            std::array<uint8_t, EXTRA_BYTES> appended{};
+            if (!take(bytes, at, appended.data(), appended.size())) return false;
+            a.face = appended[0], a.hairStyle = appended[1], a.beardStyle = appended[2];
+            a.mechanicalHead = appended[3], a.beardColour = appended[4];
+        }
     }
     a.sanitize();
     out = a;
@@ -382,14 +394,15 @@ void dropAverageFaceCorrectives(const Appearance& shape, std::vector<uint8_t>& b
 }  // namespace
 
 uint64_t Appearance::hash() const {
-    // the shape only: piece colours are per instance (the mesh is shared), so they are left out and the hash stays the
-    // one of the version 2 bytes (sculpt seeds and model cache keys do not move)
     Appearance shape = *this;
     for (auto& pc : shape.pieceColours) pc.fill(0);
+    shape.face = shape.hairStyle = shape.beardStyle = shape.mechanicalHead = shape.beardColour = 0;
     std::vector<uint8_t> bytes = shape.encode();
     bytes[0] = 2;
     bytes.pop_back();
     dropAverageFaceCorrectives(shape, bytes);
+    const auto appended = extras();
+    if (appended != decltype(appended){}) bytes.insert(bytes.end(), appended.begin(), appended.end());
     uint64_t h = 1469598103934665603ull;
     for (uint8_t b : bytes) h = (h ^ b) * 1099511628211ull;
     return h;

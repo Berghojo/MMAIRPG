@@ -62,6 +62,32 @@ SavedPiece readPiece(const JsonReader& r) {
     return piece;
 }
 
+constexpr int MAX_BYTE = 255;
+
+void writeAppearance(std::ostringstream& out, const SavedAppearance& a) {
+    out << ",\n  \"appearance\": {\"species\": " << quoted(a.species) << ", \"face\": " << quoted(a.face) << ", \"hair\": " << quoted(a.hair)
+        << ", \"beard\": " << quoted(a.beard) << ", \"head\": " << quoted(a.head) << ", \"legacyHair\": " << a.legacyHair
+        << ", \"legacyBeard\": " << a.legacyBeard << ", \"skin\": " << a.skinColour << ", \"eyes\": " << a.eyeColour
+        << ", \"hairColour\": " << a.hairColour << ", \"beardColour\": " << a.beardColour << ", \"glow\": " << a.glowColour << "}";
+}
+
+SavedAppearance readAppearance(const JsonReader& r) {
+    SavedAppearance a;
+    a.species = r.text("species", true);
+    a.face = r.text("face");
+    a.hair = r.text("hair");
+    a.beard = r.text("beard");
+    a.head = r.text("head");
+    r.whole("legacyHair", a.legacyHair, 0, MAX_BYTE);
+    r.whole("legacyBeard", a.legacyBeard, 0, MAX_BYTE);
+    r.whole("skin", a.skinColour, 0, MAX_BYTE);
+    r.whole("eyes", a.eyeColour, 0, MAX_BYTE);
+    r.whole("hairColour", a.hairColour, 0, MAX_BYTE);
+    r.whole("beardColour", a.beardColour, 0, MAX_BYTE);
+    r.whole("glow", a.glowColour, 0, MAX_BYTE);
+    return a;
+}
+
 std::filesystem::path fromEnvironment(const char* name) {
     const char* value = std::getenv(name);
     return value && *value ? std::filesystem::path(value) : std::filesystem::path();
@@ -75,6 +101,7 @@ std::string writeSave(const SaveGame& save) {
         << ",\n  \"coins\": " << save.coins << ",\n  \"keyLevel\": " << save.keyLevel << ",\n  \"gear\": " << save.gear;
     if (save.cls)
         out << ",\n  \"class\": " << quoted(nameOf(*save.cls, CLASS_NAMES)) << ",\n  \"sex\": " << quoted(nameOf(save.sex, SEX_NAMES));
+    if (save.appearance) writeAppearance(out, *save.appearance);
     writeList(out, "items", save.items, [&](const auto& item) {
         out << "{\"id\": " << quoted(item.first) << ", \"count\": " << item.second << "}";
     });
@@ -118,6 +145,7 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
         r.choice("sex", save.sex, SEX_NAMES, true);
         save.cls = cls;
     }
+    if (r.has("appearance")) save.appearance = readAppearance(r.child("appearance"));
     for (const JsonReader& item : r.list("items")) {
         int count = 0;
         item.whole("count", count, 0, MAX_COUNT, true);

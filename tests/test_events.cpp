@@ -331,3 +331,20 @@ TEST("Ereignisse: verschiedene Sitzungen bringen verschiedene Reihenfolgen") {
     }
     CHECK(firsts.size() >= 4);
 }
+
+TEST("Ereignisse: die Weltlage der Buerger folgt den Ereignissen") {
+    Town town(game::MapId::Innenstadt);
+    town.step();
+    CHECK(town.sim->worldPhase() == game::WorldPhase::Normal);
+    const int def = shippedEvents().index("marktueberfall");
+    const game::EventSite& site = shippedEvents().events[size_t(def)].sites[0];
+    town.stand(site.at);
+    town.sim->startEvent(def, 0);
+    town.step();
+    CHECK(town.sim->worldPhase() == game::WorldPhase::Awakening);
+    town.sim->forceWorldPhase(game::WorldPhase::Reconstruction);
+    CHECK(town.sim->worldPhase() == game::WorldPhase::Reconstruction);
+    town.sim->forceWorldPhase(std::nullopt);
+    town.sim->setEvents(&shippedEvents());
+    CHECK(town.sim->worldPhase() == game::WorldPhase::Normal);
+}

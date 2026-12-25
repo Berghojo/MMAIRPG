@@ -3369,10 +3369,11 @@ TEST("Ausruestung: Gegenstandstabelle - Ids stabil, Platz und Aussehen gueltig, 
     for (int s = 0; s < game::EQ_COUNT; ++s) CHECK_EQ(bot.item(game::EquipSlot(s)), 0);
 }
 
-TEST("Ausruestung: Kodierung v3, v1- und v2-Datensaetze werden gelesen, andere Versionen abgelehnt") {
+TEST("Ausruestung: Kodierung v4, v1- bis v3-Datensaetze werden gelesen, andere Versionen abgelehnt") {
     const game::Appearance hero = game::archetypeAppearance(game::Archetype::Hero);
-    const std::vector<uint8_t> v3 = hero.encode();
-    CHECK_EQ(int(v3[0]), 3);
+    std::vector<uint8_t> v3 = hero.encode();
+    CHECK_EQ(int(v3[0]), int(game::Appearance::VERSION));
+    v3[0] = 3;
     // 6 length-prefixed sections, the piece colours empty
     CHECK_EQ(v3.size(), size_t(2 + 6 + game::SL_COUNT + game::C_COUNT + 2 + game::EQ_COUNT + game::P_COUNT));
     game::Appearance back;
@@ -3417,7 +3418,7 @@ TEST("Ausruestung: Kodierung v3, v1- und v2-Datensaetze werden gelesen, andere V
     CHECK_EQ(m.prosthetic(game::P_LEG_R), 1);
     CHECK_EQ(m.prosthetic(game::P_FACE), int(game::FACE_IRON_JAW));
     CHECK_EQ(m.prosthetic(game::P_EXTRA), int(game::EXTRA_TAIL));
-    CHECK_EQ(int(m.encode()[0]), 3);  // re-encodes as v3
+    CHECK_EQ(int(m.encode()[0]), int(game::Appearance::VERSION));
     // the old boiler heart (core) becomes the boiler pack, eyes win over the jaw, a waistcoat with scarf maps exactly
     v1[v1.size() - 1] = 1;
     v1[v1.size() - 4] = 1;
@@ -3429,7 +3430,7 @@ TEST("Ausruestung: Kodierung v3, v1- und v2-Datensaetze werden gelesen, andere V
     CHECK_EQ(m.item(game::EQ_TOP), int(game::IT_WAISTCOAT_SCARF));
     // rejected: unknown versions, truncated records, bad species
     std::vector<uint8_t> bad = v3;
-    bad[0] = 4;
+    bad[0] = game::Appearance::VERSION + 1;
     CHECK(!game::Appearance::decode(bad, m));
     bad[0] = 0;
     CHECK(!game::Appearance::decode(bad, m));
