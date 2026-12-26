@@ -17,6 +17,7 @@
           "name": "Wanderlicht",
           "text": "Heilen im Gehen.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "mote", "sound": "dodge", "pitch": 1.7, "gesture": {"twist": 0.24, "roll": 0.14, "bow": 0.04, "sweep": 0.2, "raise": 0.1, "offhand": 0.2, "gaze": -0.05, "sink": 0.05}},
           "ranks": [
             {
               "id": "lantern_pulse.wander.1",
@@ -26,8 +27,7 @@
               "phase": "cast",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "any_direction"}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "enable", "flag": "any_direction"}]
             },
             {
               "id": "lantern_pulse.wander.2",
@@ -39,8 +39,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "lunge", "aim": "wish", "distance": 1.2, "seconds": 0.24, "recast": 0.5}],
-              "animation": {"twist": 0.2},
-              "visual": {"ghosts": 1}
+              "animation": {"twist": 0.2}
             },
             {
               "id": "lantern_pulse.wander.3",
@@ -51,8 +50,7 @@
               "phase": "travel",
               "priority": 130,
               "compatibility": {"overlap": "replace"},
-              "operations": [{"op": "reshape", "mode": "teleport"}, {"op": "multiply", "stat": "distance", "value": 3}],
-              "visual": {"ghosts": 2}
+              "operations": [{"op": "reshape", "mode": "teleport"}, {"op": "multiply", "stat": "distance", "value": 3}]
             }
           ]
         },
@@ -61,6 +59,7 @@
           "name": "Glut",
           "text": "Das Licht brennt.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "ember", "sound": "spark_heal", "pitch": 1.5, "gesture": {"twist": -0.18, "bow": 0.18, "sweep": 0.15, "raise": 0.25, "gaze": 0.06, "sink": 0.07}},
           "ranks": [
             {
               "id": "lantern_pulse.embers.1",
@@ -70,8 +69,7 @@
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "strike", "effect": "chain", "count": 3, "damage": 8, "radius": 8}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "strike", "effect": "chain", "count": 3, "damage": 8, "radius": 8}]
             },
             {
               "id": "lantern_pulse.embers.2",
@@ -82,8 +80,7 @@
               "phase": "effect",
               "priority": 220,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
-              "operations": [{"op": "add", "stat": "dot", "value": 4}, {"op": "add", "stat": "dotTime", "value": 4}],
-              "visual": {"embers": 2}
+              "operations": [{"op": "add", "stat": "dot", "value": 4}, {"op": "add", "stat": "dotTime", "value": 4}]
             },
             {
               "id": "lantern_pulse.embers.3",
@@ -101,8 +98,7 @@
                   "effect": "zone",
                   "zone": {"kind": "field", "life": 3, "radius": 3.5, "tick": 0.5, "damage": 5, "slow": 0.2}
                 }
-              ],
-              "visual": {"arcs": 1, "embers": 1}
+              ]
             }
           ]
         },
@@ -111,6 +107,7 @@
           "name": "Fuersorge",
           "text": "Das Licht bleibt bei der Gruppe.",
           "colour": [0.35, 1.0, 0.42],
+          "signature": {"motif": "halo", "sound": "heal_tick", "pitch": 0.9, "gesture": {"twist": 0.06, "roll": -0.08, "bow": 0.12, "sweep": 0.05, "raise": 0.2, "offhand": 0.15, "gaze": 0.14, "sink": 0.03}},
           "ranks": [
             {
               "id": "lantern_pulse.care.1",
@@ -120,8 +117,7 @@
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "shield", "amount": 6}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "heal", "effect": "shield", "amount": 6}]
             },
             {
               "id": "lantern_pulse.care.2",
@@ -132,8 +128,7 @@
               "phase": "aftermath",
               "priority": 320,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "echo", "life": 1, "radius": 9, "heal": 9}}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "echo", "life": 1, "radius": 9, "heal": 9}}]
             },
             {
               "id": "lantern_pulse.care.3",
@@ -144,8 +139,7 @@
               "phase": "effect",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "refund", "seconds": 0.2, "limit": 4}],
-              "visual": {"gears": 2}
+              "operations": [{"op": "trigger", "on": "heal", "effect": "refund", "seconds": 0.2, "limit": 4}]
             }
           ]
         }
@@ -159,8 +153,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 8, "radius": 3}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 8, "radius": 3}]
         },
         {
           "id": "lantern_pulse.bridge.2",
@@ -170,8 +163,7 @@
           "phase": "effect",
           "priority": 410,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "heal": 10, "radius": 7}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "heal": 10, "radius": 7}]
         },
         {
           "id": "lantern_pulse.bridge.3",
@@ -181,8 +173,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "travel", "effect": "zone", "every": 2, "zone": {"kind": "trail", "life": 3, "radius": 2.4, "tick": 0.6, "heal": 4}}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "travel", "effect": "zone", "every": 2, "zone": {"kind": "trail", "life": 3, "radius": 2.4, "tick": 0.6, "heal": 4}}]
         }
       ],
       "crown": {
@@ -195,7 +186,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "heal": 25, "radius": 10}, {"op": "trigger", "on": "finale", "effect": "shield", "amount": 15, "seconds": 4, "radius": 10}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Laternen-Siebenmeile", "text": "+0,01 m Weg.", "add": {"distance": 0.012}},
@@ -266,6 +257,7 @@
           "name": "Schrittfolge",
           "text": "Immer an der richtigen Stelle.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "thread", "sound": "swing2", "pitch": 1.3, "gesture": {"twist": 0.28, "roll": 0.12, "bow": 0.06, "sweep": 0.15, "raise": 0.1, "offhand": 0.2, "sink": 0.06}},
           "ranks": [
             {
               "id": "aether_infusion.steps.1",
@@ -275,8 +267,7 @@
               "phase": "cast",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "any_direction"}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "enable", "flag": "any_direction"}]
             },
             {
               "id": "aether_infusion.steps.2",
@@ -288,8 +279,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "dash", "aim": "target", "distance": 4.5, "seconds": 0.28, "through": true}],
-              "animation": {"lean": 0.15},
-              "visual": {"ghosts": 1}
+              "animation": {"lean": 0.15}
             },
             {
               "id": "aether_infusion.steps.3",
@@ -305,8 +295,7 @@
                 {"op": "enable", "flag": "evasive"},
                 {"op": "multiply", "stat": "distance", "value": 1.5}
               ],
-              "animation": {"reach": 0.3},
-              "visual": {"ghosts": 2}
+              "animation": {"reach": 0.3}
             }
           ]
         },
@@ -315,6 +304,7 @@
           "name": "Ueberladung",
           "text": "Das Ziel wird zur Waffe.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "glint", "sound": "leg_feldscher_resonance", "pitch": 1.6, "gesture": {"twist": -0.14, "bow": -0.18, "sweep": 0.2, "raise": 0.35, "offhand": 0.2, "gaze": -0.16, "sink": 0.02}},
           "ranks": [
             {
               "id": "aether_infusion.surge.1",
@@ -324,8 +314,7 @@
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "empower", "amount": 0.2, "seconds": 6}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "heal", "effect": "empower", "amount": 0.2, "seconds": 6}]
             },
             {
               "id": "aether_infusion.surge.2",
@@ -336,8 +325,7 @@
               "phase": "effect",
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "burst", "damage": 16, "radius": 4, "knockback": 2}],
-              "visual": {"arcs": 2}
+              "operations": [{"op": "trigger", "on": "heal", "effect": "burst", "damage": 16, "radius": 4, "knockback": 2}]
             },
             {
               "id": "aether_infusion.surge.3",
@@ -348,8 +336,7 @@
               "phase": "effect",
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "haste", "amount": 0.3, "seconds": 6}],
-              "visual": {"arcs": 1, "embers": 1}
+              "operations": [{"op": "trigger", "on": "heal", "effect": "haste", "amount": 0.3, "seconds": 6}]
             }
           ]
         },
@@ -358,6 +345,7 @@
           "name": "Kreislauf",
           "text": "Heilung, die weiterfliesst.",
           "colour": [0.35, 1.0, 0.42],
+          "signature": {"motif": "mote", "sound": "heal_tick", "pitch": 1.2, "gesture": {"twist": 0.08, "bow": 0.14, "raise": 0.1, "offhand": 0.25, "gaze": 0.12, "sink": 0.04}},
           "ranks": [
             {
               "id": "aether_infusion.circuit.1",
@@ -367,8 +355,7 @@
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "mend", "count": 2, "heal": 18, "radius": 10}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "heal", "effect": "mend", "count": 2, "heal": 18, "radius": 10}]
             },
             {
               "id": "aether_infusion.circuit.2",
@@ -379,8 +366,7 @@
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "shield", "amount": 22}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "heal", "effect": "shield", "amount": 22}]
             },
             {
               "id": "aether_infusion.circuit.3",
@@ -391,8 +377,7 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "zone", "zone": {"kind": "beacon", "life": 5, "radius": 3.5, "tick": 1, "heal": 5}}],
-              "visual": {"gears": 2}
+              "operations": [{"op": "trigger", "on": "heal", "effect": "zone", "zone": {"kind": "beacon", "life": 5, "radius": 3.5, "tick": 1, "heal": 5}}]
             }
           ]
         }
@@ -406,8 +391,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "mend", "heal": 10, "radius": 6}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "mend", "heal": 10, "radius": 6}]
         },
         {
           "id": "aether_infusion.bridge.2",
@@ -418,7 +402,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "heal", "value": 12}, {"op": "add", "stat": "regenTime", "value": 2}],
-          "visual": {"gears": 1, "arcs": 1, "embers": 1, "size": 0.25}
+          "visual": {"size": 0.25}
         },
         {
           "id": "aether_infusion.bridge.3",
@@ -428,8 +412,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "add", "stat": "cooldown", "value": -1.5}, {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.2, "seconds": 3}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "add", "stat": "cooldown", "value": -1.5}, {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.2, "seconds": 3}]
         }
       ],
       "crown": {
@@ -442,7 +425,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "field", "life": 5, "radius": 5, "tick": 0.6, "heal": 8}}, {"op": "add", "stat": "heal", "value": 10}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Infusions-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
@@ -517,6 +500,7 @@
           "name": "Weg",
           "text": "Aufbauen und weiter.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "afterimage", "sound": "swing1", "pitch": 0.8, "gesture": {"twist": 0.18, "roll": 0.1, "bow": 0.16, "sweep": 0.15, "raise": -0.1, "offhand": 0.15, "sink": 0.08}},
           "ranks": [
             {
               "id": "restoration_beacon.path.1",
@@ -526,8 +510,7 @@
               "phase": "aftermath",
               "priority": 110,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "backstep", "aim": "back", "distance": 2.5, "seconds": 0.26, "evasive": true}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "stage", "mode": "backstep", "aim": "back", "distance": 2.5, "seconds": 0.26, "evasive": true}]
             },
             {
               "id": "restoration_beacon.path.2",
@@ -538,8 +521,7 @@
               "phase": "effect",
               "priority": 120,
               "compatibility": {"overlap": "stack", "needs": ["zone"]},
-              "operations": [{"op": "enable", "flag": "zone_follows"}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "enable", "flag": "zone_follows"}]
             },
             {
               "id": "restoration_beacon.path.3",
@@ -551,8 +533,7 @@
               "priority": 130,
               "compatibility": {"overlap": "replace"},
               "operations": [{"op": "reshape", "mode": "leap", "height": 1.1}, {"op": "multiply", "stat": "distance", "value": 1.8}],
-              "animation": {"reach": 0.4},
-              "visual": {"ghosts": 2}
+              "animation": {"reach": 0.4}
             }
           ]
         },
@@ -561,6 +542,7 @@
           "name": "Bannlicht",
           "text": "Die Bake wehrt sich.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "glint", "sound": "leg_feldscher_resonance", "pitch": 1.3, "gesture": {"twist": -0.1, "bow": -0.2, "sweep": 0.25, "raise": 0.3, "offhand": 0.25, "gaze": -0.2}},
           "ranks": [
             {
               "id": "restoration_beacon.glow.1",
@@ -570,8 +552,7 @@
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "chain", "count": 2, "damage": 9, "radius": 7}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "chain", "count": 2, "damage": 9, "radius": 7}]
             },
             {
               "id": "restoration_beacon.glow.2",
@@ -582,8 +563,7 @@
               "phase": "effect",
               "priority": 220,
               "compatibility": {"overlap": "stack", "needs": ["zone"]},
-              "operations": [{"op": "add", "stat": "zone.slow", "value": 0.35}, {"op": "add", "stat": "zone.damage", "value": 4}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "add", "stat": "zone.slow", "value": 0.35}, {"op": "add", "stat": "zone.damage", "value": 4}]
             },
             {
               "id": "restoration_beacon.glow.3",
@@ -595,7 +575,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 34, "radius": 7, "knockback": 3}],
-              "visual": {"arcs": 2, "size": 0.15}
+              "visual": {"size": 0.15}
             }
           ]
         },
@@ -604,6 +584,7 @@
           "name": "Segen",
           "text": "Mehr als Heilung.",
           "colour": [0.35, 1.0, 0.42],
+          "signature": {"motif": "halo", "sound": "heal_tick", "pitch": 0.7, "gesture": {"bow": 0.22, "sweep": 0.1, "raise": 0.1, "offhand": 0.1, "gaze": 0.2, "sink": 0.12}},
           "ranks": [
             {
               "id": "restoration_beacon.blessing.1",
@@ -613,8 +594,7 @@
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "shield", "amount": 4, "radius": 7}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "shield", "amount": 4, "radius": 7}]
             },
             {
               "id": "restoration_beacon.blessing.2",
@@ -625,8 +605,7 @@
               "phase": "aftermath",
               "priority": 320,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_end", "effect": "mend", "heal": 40, "radius": 7}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "zone_end", "effect": "mend", "heal": 40, "radius": 7}]
             },
             {
               "id": "restoration_beacon.blessing.3",
@@ -637,8 +616,7 @@
               "phase": "effect",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "ward", "life": 6, "radius": 4, "tick": 0.5, "guard": 0.25}}],
-              "visual": {"gears": 2}
+              "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "ward", "life": 6, "radius": 4, "tick": 0.5, "guard": 0.25}}]
             }
           ]
         }
@@ -652,8 +630,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "effect", "effect": "guard", "amount": 0.2, "seconds": 4, "radius": 8}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "effect", "effect": "guard", "amount": 0.2, "seconds": 4, "radius": 8}]
         },
         {
           "id": "restoration_beacon.bridge.2",
@@ -663,8 +640,7 @@
           "phase": "effect",
           "priority": 410,
           "compatibility": {"overlap": "stack"},
-          "operations": [{"op": "add", "stat": "zone.heal", "value": 4}, {"op": "add", "stat": "zone.radius", "value": 1}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "add", "stat": "zone.heal", "value": 4}, {"op": "add", "stat": "zone.radius", "value": 1}]
         },
         {
           "id": "restoration_beacon.bridge.3",
@@ -674,8 +650,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "effect", "effect": "shield", "amount": 18, "seconds": 5, "radius": 8}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "effect", "effect": "shield", "amount": 18, "seconds": 5, "radius": 8}]
         }
       ],
       "crown": {
@@ -688,7 +663,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "add", "stat": "zone.life", "value": 5}, {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "relay", "life": 10, "radius": 9, "tick": 0.8, "damage": 6, "ahead": 3}}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Baken-Sprungfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
@@ -780,6 +755,7 @@
           "name": "Ausweichen",
           "text": "Weg aus der Gefahr.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "wisp", "sound": "skill_backjump", "pitch": 1, "gesture": {"twist": -0.26, "roll": -0.14, "bow": -0.06, "sweep": 0.2, "raise": 0.1, "offhand": 0.2, "sink": 0.08}},
           "ranks": [
             {
               "id": "emergency_ward.evade.1",
@@ -789,8 +765,7 @@
               "phase": "cast",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "any_direction"}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "enable", "flag": "any_direction"}]
             },
             {
               "id": "emergency_ward.evade.2",
@@ -801,8 +776,7 @@
               "phase": "aftermath",
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "teleport", "aim": "wish", "distance": 3, "seconds": 0.12, "through": true, "recast": 0.5}],
-              "visual": {"ghosts": 2}
+              "operations": [{"op": "stage", "mode": "teleport", "aim": "wish", "distance": 3, "seconds": 0.12, "through": true, "recast": 0.5}]
             },
             {
               "id": "emergency_ward.evade.3",
@@ -813,8 +787,7 @@
               "phase": "aftermath",
               "priority": 130,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "stage_end", "effect": "haste", "amount": 0.4, "seconds": 3}],
-              "visual": {"ghosts": 1, "embers": 1}
+              "operations": [{"op": "trigger", "on": "stage_end", "effect": "haste", "amount": 0.4, "seconds": 3}]
             }
           ]
         },
@@ -823,6 +796,7 @@
           "name": "Rueckschlag",
           "text": "Verfolger zahlen.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "edge", "sound": "ricochet", "pitch": 0.8, "gesture": {"twist": 0.28, "bow": 0.14, "sweep": 0.3, "raise": 0.15, "offhand": 0.3, "sink": 0.06}},
           "ranks": [
             {
               "id": "emergency_ward.backlash.1",
@@ -839,8 +813,7 @@
                   "effect": "zone",
                   "zone": {"kind": "field", "life": 3, "radius": 3, "tick": 0.5, "slow": 0.55, "damage": 4}
                 }
-              ],
-              "visual": {"arcs": 1}
+              ]
             },
             {
               "id": "emergency_ward.backlash.2",
@@ -851,8 +824,7 @@
               "phase": "aftermath",
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 13, "radius": 3.5, "knockback": 2}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 13, "radius": 3.5, "knockback": 2}]
             },
             {
               "id": "emergency_ward.backlash.3",
@@ -864,7 +836,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 30, "radius": 5, "stun": 0.8}],
-              "visual": {"arcs": 2, "size": 0.15}
+              "visual": {"size": 0.15}
             }
           ]
         },
@@ -873,6 +845,7 @@
           "name": "Obhut",
           "text": "Niemand bleibt zurueck.",
           "colour": [0.35, 1.0, 0.42],
+          "signature": {"motif": "mote", "sound": "leg_feldscher_resonance", "pitch": 1, "gesture": {"twist": 0.06, "bow": 0.16, "sweep": -0.1, "raise": 0.1, "offhand": -0.1, "gaze": 0.14, "sink": 0.1}},
           "ranks": [
             {
               "id": "emergency_ward.shelter.1",
@@ -882,8 +855,7 @@
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "mend", "heal": 3, "radius": 5}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "mend", "heal": 3, "radius": 5}]
             },
             {
               "id": "emergency_ward.shelter.2",
@@ -894,8 +866,7 @@
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "stack", "needs": ["ally"]},
-              "operations": [{"op": "add", "stat": "revive", "value": 0.25}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "add", "stat": "revive", "value": 0.25}]
             },
             {
               "id": "emergency_ward.shelter.3",
@@ -906,8 +877,7 @@
               "phase": "effect",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "refund", "seconds": 1.2, "limit": 5}],
-              "visual": {"gears": 2}
+              "operations": [{"op": "trigger", "on": "heal", "effect": "refund", "seconds": 1.2, "limit": 5}]
             }
           ]
         }
@@ -921,8 +891,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 8, "radius": 3, "knockback": 3}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 8, "radius": 3, "knockback": 3}]
         },
         {
           "id": "emergency_ward.bridge.2",
@@ -933,7 +902,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "shield", "value": 15}, {"op": "add", "stat": "damage", "value": 4}],
-          "visual": {"gears": 1, "arcs": 1, "size": 0.15}
+          "visual": {"size": 0.15}
         },
         {
           "id": "emergency_ward.bridge.3",
@@ -943,8 +912,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.3, "seconds": 3, "radius": 8}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.3, "seconds": 3, "radius": 8}]
         }
       ],
       "crown": {
@@ -957,7 +925,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "heal": 30, "radius": 7}, {"op": "add", "stat": "zone.life", "value": 3}, {"op": "add", "stat": "guardTime", "value": 2}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Barrieren-Sprungfeder", "text": "+0,03 m Weg.", "add": {"distance": 0.03}},
@@ -1037,6 +1005,7 @@
           "name": "Gang",
           "text": "Durch das Getuemmel zu den Verletzten.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "thread", "sound": "leg_feldscher_resonance", "pitch": 0.85, "gesture": {"twist": 0.16, "roll": 0.1, "bow": 0.08, "sweep": 0.15, "raise": 0.1, "offhand": 0.15, "sink": 0.05}},
           "ranks": [
             {
               "id": "lifeline_protocol.walk.1",
@@ -1046,8 +1015,7 @@
               "phase": "travel",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "evasive"}, {"op": "multiply", "stat": "distance", "value": 1.5}],
-              "visual": {"ghosts": 2}
+              "operations": [{"op": "enable", "flag": "evasive"}, {"op": "multiply", "stat": "distance", "value": 1.5}]
             },
             {
               "id": "lifeline_protocol.walk.2",
@@ -1059,8 +1027,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "dash", "aim": "wish", "distance": 4, "seconds": 0.32, "through": true, "recast": 1}],
-              "animation": {"lean": 0.12},
-              "visual": {"ghosts": 1}
+              "animation": {"lean": 0.12}
             },
             {
               "id": "lifeline_protocol.walk.3",
@@ -1071,8 +1038,7 @@
               "phase": "effect",
               "priority": 130,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "haste", "amount": 0.3, "seconds": 6, "radius": 12}],
-              "visual": {"ghosts": 1, "embers": 1}
+              "operations": [{"op": "trigger", "on": "effect", "effect": "haste", "amount": 0.3, "seconds": 6, "radius": 12}]
             }
           ]
         },
@@ -1081,6 +1047,7 @@
           "name": "Urteil",
           "text": "Leben hier, Ende dort.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "edge", "sound": "leg_feldscher_resonance", "pitch": 0.7, "gesture": {"twist": -0.12, "bow": -0.16, "sweep": 0.3, "raise": 0.35, "offhand": 0.3, "gaze": -0.18}},
           "ranks": [
             {
               "id": "lifeline_protocol.verdict.1",
@@ -1090,8 +1057,7 @@
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "damage": 26, "radius": 8, "slow": 0.4, "slowTime": 3}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "damage": 26, "radius": 8, "slow": 0.4, "slowTime": 3}]
             },
             {
               "id": "lifeline_protocol.verdict.2",
@@ -1102,8 +1068,7 @@
               "phase": "effect",
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "chain", "count": 1, "damage": 16, "radius": 9, "limit": 6}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "heal", "effect": "chain", "count": 1, "damage": 16, "radius": 9, "limit": 6}]
             },
             {
               "id": "lifeline_protocol.verdict.3",
@@ -1115,7 +1080,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [{"op": "trigger", "on": "zone_tick", "effect": "burst", "damage": 12, "radius": 8}],
-              "visual": {"arcs": 2, "size": 0.15}
+              "visual": {"size": 0.15}
             }
           ]
         },
@@ -1124,6 +1089,7 @@
           "name": "Bund",
           "text": "Was die Laterne verbindet.",
           "colour": [0.35, 1.0, 0.42],
+          "signature": {"motif": "halo", "sound": "heal_tick", "pitch": 0.55, "gesture": {"twist": 0.04, "roll": -0.06, "bow": 0.18, "sweep": 0.2, "raise": 0.15, "offhand": 0.3, "gaze": 0.16, "sink": 0.08}},
           "ranks": [
             {
               "id": "lifeline_protocol.bond.1",
@@ -1133,8 +1099,7 @@
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "shield", "amount": 12, "limit": 8}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "heal", "effect": "shield", "amount": 12, "limit": 8}]
             },
             {
               "id": "lifeline_protocol.bond.2",
@@ -1145,8 +1110,7 @@
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "empower", "amount": 0.2, "seconds": 8}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "heal", "effect": "empower", "amount": 0.2, "seconds": 8}]
             },
             {
               "id": "lifeline_protocol.bond.3",
@@ -1157,8 +1121,7 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_end", "effect": "mend", "heal": 60, "radius": 12}],
-              "visual": {"gears": 2}
+              "operations": [{"op": "trigger", "on": "zone_end", "effect": "mend", "heal": 60, "radius": 12}]
             }
           ]
         }
@@ -1172,8 +1135,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 14, "radius": 4}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 14, "radius": 4}]
         },
         {
           "id": "lifeline_protocol.bridge.2",
@@ -1184,7 +1146,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "heal", "value": 6}, {"op": "add", "stat": "guardTime", "value": 1.5}],
-          "visual": {"gears": 1, "arcs": 1, "size": 0.25}
+          "visual": {"size": 0.25}
         },
         {
           "id": "lifeline_protocol.bridge.3",
@@ -1194,8 +1156,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 25, "seconds": 5, "radius": 12}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 25, "seconds": 5, "radius": 12}]
         }
       ],
       "crown": {
@@ -1208,7 +1169,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "add", "stat": "revive", "value": 0.2}, {"op": "add", "stat": "zone.life", "value": 4}, {"op": "trigger", "on": "finale", "effect": "mend", "heal": 40, "radius": 12}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Lebens-Siebenmeile", "text": "+0,05 m Weg.", "add": {"distance": 0.048}},

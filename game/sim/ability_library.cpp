@@ -84,6 +84,9 @@ const NameTable<ExecutionPhase> PHASES{{"cast", ExecutionPhase::Cast}, {"travel"
 const NameTable<OverlapRule> OVERLAPS{{"stack", OverlapRule::Stack}, {"sequence", OverlapRule::Sequence}, {"replace", OverlapRule::Replace}};
 const NameTable<AbilityFeature> FEATURES{{"projectile", AbilityFeature::Projectile}, {"zone", AbilityFeature::Zone}, {"ally", AbilityFeature::Ally},
                                          {"strike", AbilityFeature::Strike}, {"guard", AbilityFeature::Guard}, {"node", AbilityFeature::Node}};
+const NameTable<SignatureMotif> MOTIFS{{"afterimage", SignatureMotif::Afterimage}, {"edge", SignatureMotif::Edge}, {"gear", SignatureMotif::Gear},
+                                       {"ember", SignatureMotif::Ember}, {"mote", SignatureMotif::Mote}, {"wisp", SignatureMotif::Wisp},
+                                       {"thread", SignatureMotif::Thread}, {"glint", SignatureMotif::Glint}, {"halo", SignatureMotif::Halo}};
 const NameTable<ModifierOp> OPERATIONS{{"set", ModifierOp::Set}, {"add", ModifierOp::Add}, {"multiply", ModifierOp::Multiply}, {"enable", ModifierOp::Enable},
                                        {"stage", ModifierOp::Stage}, {"reshape", ModifierOp::Reshape}, {"trigger", ModifierOp::Trigger}};
 const NameTable<AbilityFlag> FLAGS{{"any_direction", AbilityFlag::AnyDirection}, {"through_bodies", AbilityFlag::ThroughBodies}, {"evasive", AbilityFlag::Evasive},
@@ -323,11 +326,7 @@ EvolutionRank readNode(const JsonReader& in, int directionIndex, int rank) {
     for (ModifierOperation& o : m.operations) o.trigger.source = directionIndex;
     if (in.has("animation")) readAccent(in.child("animation"), m.accent);
     const JsonReader visual = in.child("visual");
-    refuseUnknownKeys(visual, {"gears", "arcs", "embers", "ghosts", "size"});
-    visual.whole("gears", m.gears, 0, 4);
-    visual.whole("arcs", m.arcs, 0, 4);
-    visual.whole("embers", m.embers, 0, 6);
-    visual.whole("ghosts", m.ghosts, 0, 4);
+    refuseUnknownKeys(visual, {"size"});
     visual.number("size", m.size, 0, 1);
     return r;
 }
@@ -355,13 +354,43 @@ void readLinks(const JsonReader& in, AbilityDefinition& a) {
     a.crown = readLink(in.child("crown"), a.id + ".crown", -1);
 }
 
+FlourishGesture readGesture(const JsonReader& in) {
+    refuseUnknownKeys(in, {"twist", "roll", "bow", "sweep", "raise", "offhand", "gaze", "sink", "turn"});
+    constexpr float WIDEST = 0.6f, DEEPEST = 0.2f;
+    FlourishGesture g;
+    in.number("twist", g.twist, -WIDEST, WIDEST);
+    in.number("roll", g.roll, -WIDEST, WIDEST);
+    in.number("bow", g.bow, -WIDEST, WIDEST);
+    in.number("sweep", g.sweep, -WIDEST, WIDEST);
+    in.number("raise", g.raise, -WIDEST, WIDEST);
+    in.number("offhand", g.offhand, -WIDEST, WIDEST);
+    in.number("gaze", g.gaze, -WIDEST, WIDEST);
+    in.number("sink", g.sink, 0, DEEPEST);
+    in.flag("turn", g.turn);
+    return g;
+}
+
+EvolutionSignature readSignature(const JsonReader& in) {
+    refuseUnknownKeys(in, {"motif", "sound", "pitch", "gesture"});
+    EvolutionSignature s;
+    for (const char* needed : {"motif", "sound", "gesture"})
+        if (!in.has(needed)) in.complain(std::string("'") + needed + "' fehlt");
+    in.choice("motif", s.motif, MOTIFS);
+    in.choice("sound", s.sound, soundNames());
+    if (mm::sfxLoops(s.sound)) in.complain("'sound' darf keine Schleife sein");
+    in.number("pitch", s.pitch, 0.5f, 2);
+    s.gesture = readGesture(in.child("gesture"));
+    return s;
+}
+
 EvolutionDefinition readDirection(const JsonReader& in, const std::string& ability, int index) {
-    refuseUnknownKeys(in, {"id", "name", "text", "colour", "ranks"});
+    refuseUnknownKeys(in, {"id", "name", "text", "colour", "signature", "ranks"});
     EvolutionDefinition d;
     d.id = in.text("id", true);
     d.name = in.text("name", true);
     d.text = in.text("text", true);
     in.colour("colour", d.colour);
+    d.signature = readSignature(in.child("signature"));
     const std::vector<JsonReader> ranks = in.list("ranks");
     if (ranks.size() != size_t(EVOLUTION_RANKS)) in.complain("braucht genau drei Raenge");
     for (size_t r = 0; r < std::min(ranks.size(), size_t(EVOLUTION_RANKS)); ++r) d.ranks[r] = readRank(ranks[r], ability, d.id, index, int(r) + 1);
@@ -383,7 +412,7 @@ constexpr std::array<std::pair<const char*, HeroStat>, HERO_STATS> BOOSTED_STATS
                                                                                   {"recovery", HeroStat::Recovery}}};
 
 BoostKinds readBoosts(const JsonReader& in) {
-    constexpr float SMALLEST = 0.01f, LARGEST = 20;
+    constexpr float SMALLEST = 0.01f, STRONGEST = 20;
     BoostKinds kinds;
     for (const JsonReader& b : in.list("boosts")) {
         refuseUnknownKeys(b, {"id", "small", "large"});
@@ -395,8 +424,8 @@ BoostKinds readBoosts(const JsonReader& in) {
         }
         BoostKind kind;
         kind.small.stat = kind.large.stat = known->second;
-        b.number("small", kind.small.amount, SMALLEST, LARGEST, true);
-        b.number("large", kind.large.amount, SMALLEST, LARGEST, true);
+        b.number("small", kind.small.amount, SMALLEST, STRONGEST, true);
+        b.number("large", kind.large.amount, SMALLEST, STRONGEST, true);
         if (!kinds.emplace(id, kind).second) b.complain("'" + id + "' doppelt");
     }
     if (kinds.size() != HERO_STATS) in.complain("'boosts' muss jeden Heldenwert genau einmal nennen");

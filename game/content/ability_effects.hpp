@@ -21,14 +21,13 @@ struct EffectAnchor {
     float scale = 1;
 };
 
-/** How invested ranks change the picture: every point pulls the colours towards its direction and adds gears, arcs, embers
- *  or after-images. It reads the composed definition only, so every client that knows ability and ranks sees the same. */
+constexpr size_t MAX_SIGNATURE_SHAPES = 1;
+
 class AbilityVisualController {
 public:
     static EffectPalette palette(const SkillDef& def);
     static EffectPalette palette(const SkillDef& def, int direction);
-    /** Layers around the body while the evolved ability runs. */
-    static void appendLayers(const SkillDef& def, float time, const EffectAnchor& anchor, mm::Vec2 direction, std::vector<mm::EffectShape>& out);
+    static void appendSignature(const SkillDef& def, float time, const EffectAnchor& anchor, mm::Vec2 direction, std::vector<mm::EffectShape>& out);
     /** One evolved effect: a blast, a leap of lightning, a wave of light. `from` is where it came from. */
     static void appendTrigger(const SkillDef& def, int trigger, AbilityVfx vfx, const EffectAnchor& anchor, mm::Vec3 from, float age, std::vector<mm::EffectShape>& out);
 };

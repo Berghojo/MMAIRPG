@@ -3,6 +3,7 @@
 // of game.cpp so it can be tested without a window or an audio device.
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "engine/audio/sounds.hpp"
@@ -18,38 +19,61 @@ inline bool skillEventSound(ClassId cls, int slot, mm::Sfx& out) {
     return true;
 }
 
-/** Sound of an evolved effect (CombatEvent::Evolved): only those that strike or heal are heard. */
-inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& gain) {
-    if (trigger < 0 || trigger >= def.triggerCount) return false;
+struct AbilitySound {
+    mm::Sfx sfx = mm::Sfx::Land;
+    float gain = 1, pitch = 1;
+};
+
+inline std::optional<AbilitySound> evolvedSound(const SkillDef& def, int trigger) {
+    constexpr float EVOLVED_GAIN = 0.28f;
+    if (trigger < 0 || trigger >= def.triggerCount) return {};
     const AbilityTrigger& t = def.triggers[size_t(trigger)];
-    gain = 0.5f;
     switch (t.effect) {
-        case TriggerEffect::Burst: out = mm::Sfx::GrenadeBlast, gain = 0.3f; return true;
-        case TriggerEffect::Chain: out = mm::Sfx::SparkHeal; return true;
-        case TriggerEffect::Volley: out = mm::Sfx::RifleShot; return true;
-        case TriggerEffect::Zone: out = def.zones[size_t(t.zone)].kind == ZoneKind::Trail ? mm::Sfx::SparkHeal : def.impactSound; gain = 0.35f;
-            return def.zones[size_t(t.zone)].kind != ZoneKind::Trail;
-        default: return false;
+        case TriggerEffect::Burst:
+        case TriggerEffect::Chain:
+        case TriggerEffect::Volley: break;
+        case TriggerEffect::Zone:
+            if (def.zones[size_t(t.zone)].kind == ZoneKind::Trail) return {};
+            break;
+        default: return {};
     }
+    if (def.build.invested() == 0) return AbilitySound{def.impactSound, EVOLVED_GAIN};
+    const EvolutionSignature& voice = t.source >= 0 ? def.evolution.signatures[size_t(t.source)] : def.evolution.signature();
+    return AbilitySound{voice.sound, EVOLVED_GAIN, voice.pitch};
 }
 
 /** Sound of an ability marker (CombatEvent::AbilityMark): footfalls stay quiet, the effect speaks up, and of several
  *  effects in the same moment only the first is heard. */
-inline bool abilityMarkSound(const SkillDef& def, int marker, mm::Sfx& out, float& gain) {
+inline std::optional<AbilitySound> abilityMarkSound(const SkillDef& def, int marker) {
     constexpr float FOOTFALL_GAIN = 0.35f, REPEAT_GAIN = 0.7f;
-    if (marker < 0 || marker >= def.markerCount) return false;
+    if (marker < 0 || marker >= def.markerCount) return {};
     const AbilityMarker& m = def.markers[size_t(marker)];
-    if (m.cue == AbilityCue::Evolve) return evolvedSound(def, m.trigger, out, gain);
-    if (m.cue == AbilityCue::Guard || m.cue == AbilityCue::Blink) return false;
+    if (m.cue == AbilityCue::Evolve) return evolvedSound(def, m.trigger);
+    if (m.cue == AbilityCue::Guard || m.cue == AbilityCue::Blink) return {};
     if (m.cue == AbilityCue::Step) {
-        out = mm::Sfx::Land, gain = FOOTFALL_GAIN;
-        return m.vfx != AbilityVfx::GroundRune;
+        if (m.vfx == AbilityVfx::GroundRune) return {};
+        return AbilitySound{mm::Sfx::Land, FOOTFALL_GAIN};
     }
     for (int k = 0; k < marker; ++k)
-        if (def.markers[size_t(k)].cue != AbilityCue::Step && def.markers[size_t(k)].cue != AbilityCue::Guard && def.markers[size_t(k)].time == m.time) return false;
-    out = def.impactSound;
-    gain = m.time <= def.firstEffect() ? 1.0f : REPEAT_GAIN;
-    return true;
+        if (def.markers[size_t(k)].cue != AbilityCue::Step && def.markers[size_t(k)].cue != AbilityCue::Guard && def.markers[size_t(k)].time == m.time) return {};
+    return AbilitySound{def.impactSound, m.time <= def.firstEffect() ? 1.0f : REPEAT_GAIN};
+}
+
+inline int signatureMarker(const SkillDef& def) {
+    int footfall = -1;
+    for (int k = 0; k < def.markerCount; ++k) {
+        const AbilityCue cue = def.markers[size_t(k)].cue;
+        if (cue == AbilityCue::Step) footfall = k;
+        else if (cue != AbilityCue::Evolve) return k;
+    }
+    return footfall;
+}
+
+inline std::optional<AbilitySound> signatureSound(const SkillDef& def, int marker) {
+    constexpr float QUIETEST = 0.16f, GAIN_PER_TIER = 0.05f;
+    if (def.build.invested() == 0 || marker < 0 || marker != signatureMarker(def)) return {};
+    const EvolutionSignature& voice = def.evolution.signature();
+    return AbilitySound{voice.sound, QUIETEST + GAIN_PER_TIER * float(masteryTier(def.build)), voice.pitch};
 }
 
 /** What a basic-attack swing sounds like (CombatEvent::Swing style + step). */

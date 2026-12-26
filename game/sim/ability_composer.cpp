@@ -257,20 +257,30 @@ void AbilityComposer::settleTimeline(SkillDef& def) const {
 }
 
 void AbilityComposer::crownWithMastery(SkillDef& def) const {
-    constexpr float REACH_PER_TIER = 0.15f, SHAKE_PER_TIER = 0.06f, CROUCH_AT_TOP = 0.08f;
+    constexpr float REACH_PER_TIER = 0.08f;
     const int tier = masteryTier(def.build);
     if (tier == 0) return;
     def.accent.reach = std::min(1.0f, def.accent.reach + REACH_PER_TIER * float(tier));
-    if (tier == MASTERY_TIERS) def.accent.spins += 1, def.accent.crouch += CROUCH_AT_TOP;
-    for (int i = 0; i < def.markerCount; ++i)
-        if (repeatable(def.markers[size_t(i)].cue)) def.markers[size_t(i)].shake += SHAKE_PER_TIER * float(tier);
+    if (tier == MASTERY_TIERS && def.evolution.signature().gesture.turn) def.accent.spins = std::max(def.accent.spins, 1.0f);
+}
+
+namespace {
+int leadingDirection(const AbilityBuild& build) {
+    std::array<int, EVOLUTION_DIRECTIONS> owned{};
+    for (int node = 0; node < CROWN_NODE; ++node) owned[size_t(directionOfNode(node))] += build.has(node);
+    return int(std::max_element(owned.begin(), owned.end()) - owned.begin());
+}
 }
 
 void AbilityComposer::present(ComposedAbility& out) const {
     EvolutionLook& look = out.def.evolution;
     Vec3 sum{};
     float weight = 0;
-    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) look.colour[size_t(d)] = definition_.directions[size_t(d)].colour;
+    for (size_t d = 0; d < size_t(EVOLUTION_DIRECTIONS); ++d) {
+        look.colour[d] = definition_.directions[d].colour;
+        look.signatures[d] = definition_.directions[d].signature;
+    }
+    look.lead = leadingDirection(out.def.build);
     for (int node = 0; node < EVOLUTION_NODES; ++node) {
         if (!out.def.build.has(node) || !isMajorNode(node)) continue;
         if (isRankNode(node)) look.rank[size_t(directionOfNode(node))]++;
@@ -279,7 +289,6 @@ void AbilityComposer::present(ComposedAbility& out) const {
     }
     for (const ModifierTrace& t : out.trace) {
         const AbilityModifier& m = *t.modifier;
-        look.gears += m.gears, look.arcs += m.arcs, look.embers += m.embers, look.ghosts += m.ghosts;
         look.size += m.size;
         AnimationAccent& a = out.def.accent;
         a.spins += m.accent.spins, a.lean += m.accent.lean, a.crouch += m.accent.crouch, a.twist += m.accent.twist, a.reach += m.accent.reach;
@@ -413,7 +422,7 @@ std::vector<std::string> describeAbility(const SkillDef& def) {
     for (const auto& [key, value] : {std::pair{"impact", def.impact}, {"recovery", def.recovery}, {"length", def.length},
                                      {"chainFrom", def.cancel.chainFrom}, {"moveFrom", def.cancel.moveFrom}, {"spins", def.accent.spins}, {"lean", def.accent.lean},
                                      {"crouch", def.accent.crouch}, {"twist", def.accent.twist}, {"reach", def.accent.reach}, {"size", def.evolution.size},
-                                     {"gears", float(def.evolution.gears)}, {"arcs", float(def.evolution.arcs)}, {"embers", float(def.evolution.embers)}, {"ghosts", float(def.evolution.ghosts)},
+                                     {"lead", float(def.evolution.lead)},
                                      {"breathGain", float(def.breath.gain)}, {"breathParry", float(def.breath.parry)}, {"breathPower", def.breath.power}})
         out.push_back(std::string(key) + "=" + exact(value));
     out.push_back("flags=" + std::to_string(int(def.pierce) + 2 * int(def.cancel.interruptible) + 4 * int(def.mobile)));

@@ -21,6 +21,7 @@
           "name": "Tanz",
           "text": "Kein Schnitt steht still.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "afterimage", "sound": "dodge", "pitch": 1.35, "gesture": {"twist": 0.35, "roll": 0.1, "sweep": 0.3, "offhand": 0.25, "sink": 0.04, "turn": true}},
           "ranks": [
             {
               "id": "twin_arc.dance.1",
@@ -30,8 +31,7 @@
               "phase": "cast",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "any_direction"}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "enable", "flag": "any_direction"}]
             },
             {
               "id": "twin_arc.dance.2",
@@ -43,8 +43,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "curve", "aim": "side", "distance": 2.2, "seconds": 0.26, "bend": 1.8, "recast": 0.8}],
-              "animation": {"twist": 0.3},
-              "visual": {"ghosts": 1}
+              "animation": {"twist": 0.3}
             },
             {
               "id": "twin_arc.dance.3",
@@ -60,8 +59,7 @@
                 {"op": "add", "stat": "pathWidth", "value": 0.9},
                 {"op": "multiply", "stat": "distance", "value": 1.3}
               ],
-              "animation": {"spins": 1},
-              "visual": {"ghosts": 2}
+              "animation": {"spins": 1}
             }
           ]
         },
@@ -70,6 +68,7 @@
           "name": "Blut",
           "text": "Jede Wunde naehrt.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "ember", "sound": "skill_bleed", "pitch": 1.2, "gesture": {"twist": -0.2, "bow": 0.22, "sweep": 0.15, "raise": -0.3, "offhand": -0.1, "gaze": 0.1, "sink": 0.08}},
           "ranks": [
             {
               "id": "twin_arc.blood.1",
@@ -79,8 +78,7 @@
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
-              "operations": [{"op": "add", "stat": "leech", "value": 0.15}],
-              "visual": {"embers": 1}
+              "operations": [{"op": "add", "stat": "leech", "value": 0.15}]
             },
             {
               "id": "twin_arc.blood.2",
@@ -91,8 +89,7 @@
               "phase": "effect",
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "strike", "effect": "volley", "count": 2, "angle": 0.3, "damage": 6}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "strike", "effect": "volley", "count": 2, "angle": 0.3, "damage": 6}]
             },
             {
               "id": "twin_arc.blood.3",
@@ -103,8 +100,7 @@
               "phase": "aftermath",
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "kill", "effect": "burst", "damage": 16, "radius": 3, "depth": 1}],
-              "visual": {"arcs": 1, "embers": 1}
+              "operations": [{"op": "trigger", "on": "kill", "effect": "burst", "damage": 16, "radius": 3, "depth": 1}]
             }
           ]
         },
@@ -113,6 +109,7 @@
           "name": "Schatten",
           "text": "Der Schatten schneidet mit.",
           "colour": [0.62, 0.28, 1.0],
+          "signature": {"motif": "wisp", "sound": "leg_klinge_whisper", "pitch": 1.3, "gesture": {"twist": 0.15, "roll": -0.12, "bow": 0.12, "sweep": -0.2, "raise": 0.2, "offhand": 0.3, "gaze": -0.12, "sink": 0.06}},
           "ranks": [
             {
               "id": "twin_arc.shadow.1",
@@ -122,8 +119,7 @@
               "phase": "aftermath",
               "priority": 310,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "strike", "effect": "zone", "zone": {"kind": "echo", "life": 0.35, "radius": 2.7, "damage": 6, "maxAlive": 3}}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "trigger", "on": "strike", "effect": "zone", "zone": {"kind": "echo", "life": 0.35, "radius": 2.7, "damage": 6, "maxAlive": 3}}]
             },
             {
               "id": "twin_arc.shadow.2",
@@ -134,8 +130,7 @@
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "hit", "effect": "refund", "seconds": 0.2, "limit": 4}],
-              "visual": {"embers": 1}
+              "operations": [{"op": "trigger", "on": "hit", "effect": "refund", "seconds": 0.2, "limit": 4}]
             },
             {
               "id": "twin_arc.shadow.3",
@@ -146,8 +141,7 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "vortex", "life": 1, "radius": 4.5, "tick": 0.4, "pull": 1.1}}],
-              "visual": {"ghosts": 1, "arcs": 1}
+              "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "vortex", "life": 1, "radius": 4.5, "tick": 0.4, "pull": 1.1}}]
             }
           ]
         }
@@ -161,8 +155,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 8, "radius": 2.6}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 8, "radius": 2.6}]
         },
         {
           "id": "twin_arc.bridge.2",
@@ -172,8 +165,7 @@
           "phase": "effect",
           "priority": 410,
           "compatibility": {"overlap": "stack"},
-          "operations": [{"op": "add", "stat": "dotTime", "value": 2}, {"op": "add", "stat": "dot", "value": 2}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "add", "stat": "dotTime", "value": 2}, {"op": "add", "stat": "dot", "value": 2}]
         },
         {
           "id": "twin_arc.bridge.3",
@@ -183,8 +175,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.3, "seconds": 2.5}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.3, "seconds": 2.5}]
         }
       ],
       "crown": {
@@ -197,7 +188,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 10, "damage": 6, "radius": 6}, {"op": "add", "stat": "damage", "value": 3}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Klingen-Sprungfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
@@ -280,6 +271,7 @@
           "name": "Riss",
           "text": "Ueberall und nirgends.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "thread", "sound": "skill_backjump", "pitch": 1.4, "gesture": {"twist": -0.3, "roll": 0.08, "bow": 0.18, "sweep": 0.25, "raise": -0.2, "offhand": 0.1, "sink": 0.1}},
           "ranks": [
             {
               "id": "shadowstep.rift.1",
@@ -289,8 +281,7 @@
               "phase": "travel",
               "priority": 110,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "teleport", "aim": "wish", "distance": 3.5, "seconds": 0.12, "through": true, "evasive": true, "recast": 0.6}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "stage", "mode": "teleport", "aim": "wish", "distance": 3.5, "seconds": 0.12, "through": true, "evasive": true, "recast": 0.6}]
             },
             {
               "id": "shadowstep.rift.2",
@@ -301,8 +292,7 @@
               "phase": "aftermath",
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "teleport", "aim": "origin", "distance": 9, "seconds": 0.14, "through": true, "evasive": true, "recast": 0.6}],
-              "visual": {"ghosts": 2}
+              "operations": [{"op": "stage", "mode": "teleport", "aim": "origin", "distance": 9, "seconds": 0.14, "through": true, "evasive": true, "recast": 0.6}]
             },
             {
               "id": "shadowstep.rift.3",
@@ -313,8 +303,7 @@
               "phase": "aftermath",
               "priority": 130,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.4, "seconds": 3}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.4, "seconds": 3}]
             }
           ]
         },
@@ -323,6 +312,7 @@
           "name": "Gift",
           "text": "Der Riss hinterlaesst Spuren.",
           "colour": [0.35, 1.0, 0.42],
+          "signature": {"motif": "ember", "sound": "amb_drip", "pitch": 0.8, "gesture": {"twist": 0.22, "bow": 0.26, "sweep": -0.15, "raise": 0.15, "offhand": -0.1, "gaze": 0.14, "sink": 0.09}},
           "ranks": [
             {
               "id": "shadowstep.venom.1",
@@ -332,8 +322,7 @@
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
-              "operations": [{"op": "add", "stat": "dot", "value": 5}, {"op": "add", "stat": "dotTime", "value": 4}],
-              "visual": {"embers": 1}
+              "operations": [{"op": "add", "stat": "dot", "value": 5}, {"op": "add", "stat": "dotTime", "value": 4}]
             },
             {
               "id": "shadowstep.venom.2",
@@ -344,8 +333,7 @@
               "phase": "aftermath",
               "priority": 220,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 9, "radius": 2.8}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 9, "radius": 2.8}]
             },
             {
               "id": "shadowstep.venom.3",
@@ -364,8 +352,7 @@
                   "every": 1.5,
                   "zone": {"kind": "trail", "life": 3, "radius": 1.2, "tick": 0.5, "damage": 4, "maxAlive": 8}
                 }
-              ],
-              "visual": {"embers": 2}
+              ]
             }
           ]
         },
@@ -374,6 +361,7 @@
           "name": "Trugbild",
           "text": "Was zurueckbleibt, bist nicht du.",
           "colour": [0.62, 0.28, 1.0],
+          "signature": {"motif": "halo", "sound": "leg_klinge_whisper", "pitch": 0.85, "gesture": {"twist": -0.15, "roll": -0.16, "bow": -0.06, "sweep": 0.35, "raise": 0.1, "offhand": 0.3, "gaze": -0.1, "sink": 0.03}},
           "ranks": [
             {
               "id": "shadowstep.deceit.1",
@@ -383,8 +371,7 @@
               "phase": "aftermath",
               "priority": 310,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "echo", "life": 0.8, "radius": 3, "damage": 16, "slow": 0.3}}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "echo", "life": 0.8, "radius": 3, "damage": 16, "slow": 0.3}}]
             },
             {
               "id": "shadowstep.deceit.2",
@@ -395,8 +382,7 @@
               "phase": "travel",
               "priority": 320,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "refund", "seconds": 2.5}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "trigger", "on": "warded", "effect": "refund", "seconds": 2.5}]
             },
             {
               "id": "shadowstep.deceit.3",
@@ -407,8 +393,7 @@
               "phase": "cast",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "vortex", "life": 0.7, "radius": 6, "tick": 0.3, "pull": 1.2}}],
-              "visual": {"ghosts": 1, "arcs": 1}
+              "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "vortex", "life": 0.7, "radius": 6, "tick": 0.3, "pull": 1.2}}]
             }
           ]
         }
@@ -422,8 +407,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "zone", "zone": {"kind": "trail", "life": 4, "radius": 2.5, "tick": 0.5, "damage": 4, "slow": 0.3}}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "zone", "zone": {"kind": "trail", "life": 4, "radius": 2.5, "tick": 0.5, "damage": 4, "slow": 0.3}}]
         },
         {
           "id": "shadowstep.bridge.2",
@@ -433,8 +417,7 @@
           "phase": "effect",
           "priority": 410,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 6, "amount": 2}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 6, "amount": 2}]
         },
         {
           "id": "shadowstep.bridge.3",
@@ -444,8 +427,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "guard", "amount": 0.3, "seconds": 2}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "finale", "effect": "guard", "amount": 0.3, "seconds": 2}]
         }
       ],
       "crown": {
@@ -458,7 +440,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "empower", "amount": 0.25, "seconds": 4}, {"op": "add", "stat": "damage", "value": 8}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Schatten-Sprungfeder", "text": "+0,06 m Weg.", "add": {"distance": 0.06}},
@@ -535,6 +517,7 @@
           "name": "Sturm",
           "text": "Der Wirbel geht, wohin du willst.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "wisp", "sound": "swing_staff", "pitch": 1.4, "gesture": {"twist": 0.4, "roll": 0.12, "bow": 0.05, "sweep": 0.35, "raise": 0.1, "offhand": 0.35, "sink": 0.05, "turn": true}},
           "ranks": [
             {
               "id": "whirlwind.storm.1",
@@ -544,8 +527,7 @@
               "phase": "travel",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "set", "stat": "turnRate", "value": 6}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "set", "stat": "turnRate", "value": 6}]
             },
             {
               "id": "whirlwind.storm.2",
@@ -557,8 +539,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "dash", "aim": "wish", "distance": 2.6, "seconds": 0.36, "through": true, "recast": 0.8, "recasts": 2}],
-              "animation": {"spins": 1},
-              "visual": {"ghosts": 1}
+              "animation": {"spins": 1}
             },
             {
               "id": "whirlwind.storm.3",
@@ -570,8 +551,7 @@
               "priority": 130,
               "compatibility": {"overlap": "stack"},
               "operations": [{"op": "enable", "flag": "evasive"}, {"op": "multiply", "stat": "distance", "value": 1.5}],
-              "animation": {"spins": 1},
-              "visual": {"ghosts": 2}
+              "animation": {"spins": 1}
             }
           ]
         },
@@ -580,6 +560,7 @@
           "name": "Klingenkranz",
           "text": "Der Wirbel wirft Stahl.",
           "colour": [0.62, 0.28, 1.0],
+          "signature": {"motif": "edge", "sound": "swing_sabre", "pitch": 1.2, "gesture": {"twist": 0.28, "roll": -0.08, "sweep": 0.45, "raise": 0.25, "offhand": 0.4, "gaze": -0.08, "sink": 0.02}},
           "ranks": [
             {
               "id": "whirlwind.blades.1",
@@ -589,8 +570,7 @@
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "strike", "effect": "volley", "count": 4, "damage": 3}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "strike", "effect": "volley", "count": 4, "damage": 3}]
             },
             {
               "id": "whirlwind.blades.2",
@@ -601,8 +581,7 @@
               "phase": "effect",
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "hit", "effect": "chain", "count": 1, "damage": 7, "radius": 5, "limit": 4}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "hit", "effect": "chain", "count": 1, "damage": 7, "radius": 5, "limit": 4}]
             },
             {
               "id": "whirlwind.blades.3",
@@ -621,7 +600,7 @@
                   "zone": {"kind": "field", "life": 3, "radius": 3, "tick": 0.4, "damage": 5, "follows": true}
                 }
               ],
-              "visual": {"arcs": 2, "size": 0.15}
+              "visual": {"size": 0.15}
             }
           ]
         },
@@ -630,6 +609,7 @@
           "name": "Durst",
           "text": "Der Sturm saugt aus.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "ember", "sound": "skill_bleed", "pitch": 0.9, "gesture": {"twist": -0.18, "bow": 0.3, "sweep": 0.2, "raise": -0.25, "offhand": 0.2, "gaze": 0.16, "sink": 0.1}},
           "ranks": [
             {
               "id": "whirlwind.thirst.1",
@@ -639,8 +619,7 @@
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
-              "operations": [{"op": "add", "stat": "leech", "value": 0.15}],
-              "visual": {"embers": 1}
+              "operations": [{"op": "add", "stat": "leech", "value": 0.15}]
             },
             {
               "id": "whirlwind.thirst.2",
@@ -651,8 +630,7 @@
               "phase": "travel",
               "priority": 320,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "travel", "effect": "pull", "every": 1, "radius": 4.5, "amount": 1.1}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "trigger", "on": "travel", "effect": "pull", "every": 1, "radius": 4.5, "amount": 1.1}]
             },
             {
               "id": "whirlwind.thirst.3",
@@ -663,8 +641,7 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "kill", "effect": "empower", "amount": 0.25, "seconds": 6, "depth": 1}],
-              "visual": {"embers": 2}
+              "operations": [{"op": "trigger", "on": "kill", "effect": "empower", "amount": 0.25, "seconds": 6, "depth": 1}]
             }
           ]
         }
@@ -678,8 +655,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "volley", "count": 5, "damage": 5, "radius": 7}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "volley", "count": 5, "damage": 5, "radius": 7}]
         },
         {
           "id": "whirlwind.bridge.2",
@@ -689,8 +665,7 @@
           "phase": "effect",
           "priority": 410,
           "compatibility": {"overlap": "stack"},
-          "operations": [{"op": "add", "stat": "leech", "value": 0.1}, {"op": "add", "stat": "dot", "value": 2}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "add", "stat": "leech", "value": 0.1}, {"op": "add", "stat": "dot", "value": 2}]
         },
         {
           "id": "whirlwind.bridge.3",
@@ -700,8 +675,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "shield", "amount": 20, "seconds": 4}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "finale", "effect": "shield", "amount": 20, "seconds": 4}]
         }
       ],
       "crown": {
@@ -714,7 +688,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "vortex", "life": 3, "radius": 4.5, "tick": 0.4, "damage": 6, "pull": 1.1}}, {"op": "add", "stat": "radius", "value": 0.5}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Sturm-Siebenmeile", "text": "+0,04 m Weg.", "add": {"distance": 0.036}},
@@ -802,6 +776,7 @@
           "name": "Phantom",
           "text": "Der Konter kommt von ueberall.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "afterimage", "sound": "dodge", "pitch": 0.8, "gesture": {"twist": -0.25, "roll": 0.14, "bow": -0.05, "sweep": 0.2, "raise": 0.15, "offhand": -0.15, "gaze": -0.05, "sink": 0.04}},
           "ranks": [
             {
               "id": "phantom_guard.phantom.1",
@@ -811,8 +786,7 @@
               "phase": "cast",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "any_direction"}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "enable", "flag": "any_direction"}]
             },
             {
               "id": "phantom_guard.phantom.2",
@@ -823,8 +797,7 @@
               "phase": "aftermath",
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "teleport", "aim": "target", "distance": 4, "seconds": 0.12, "recast": 0.8}],
-              "visual": {"ghosts": 2}
+              "operations": [{"op": "stage", "mode": "teleport", "aim": "target", "distance": 4, "seconds": 0.12, "recast": 0.8}]
             },
             {
               "id": "phantom_guard.phantom.3",
@@ -839,8 +812,7 @@
                 {"op": "set", "stat": "turnRate", "value": 6},
                 {"op": "multiply", "stat": "distance", "value": 1.6},
                 {"op": "trigger", "on": "stage_end", "effect": "haste", "amount": 0.25, "seconds": 2.5}
-              ],
-              "visual": {"ghosts": 1}
+              ]
             }
           ]
         },
@@ -849,6 +821,7 @@
           "name": "Riposte",
           "text": "Jeder Angriff ist eine Einladung.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "glint", "sound": "ricochet", "pitch": 1.5, "gesture": {"twist": 0.38, "bow": 0.16, "sweep": 0.1, "raise": 0.3, "offhand": -0.2, "sink": 0.06}},
           "ranks": [
             {
               "id": "phantom_guard.riposte.1",
@@ -858,8 +831,7 @@
               "phase": "travel",
               "priority": 210,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 16, "radius": 3}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 16, "radius": 3}]
             },
             {
               "id": "phantom_guard.riposte.2",
@@ -870,8 +842,7 @@
               "phase": "effect",
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "strike", "effect": "volley", "count": 3, "angle": 0.35, "damage": 9}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "strike", "effect": "volley", "count": 3, "angle": 0.35, "damage": 9}]
             },
             {
               "id": "phantom_guard.riposte.3",
@@ -882,8 +853,7 @@
               "phase": "effect",
               "priority": 230,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
-              "operations": [{"op": "add", "stat": "execute", "value": 0.6}, {"op": "add", "stat": "threshold", "value": 0.35}],
-              "visual": {"arcs": 1, "embers": 1}
+              "operations": [{"op": "add", "stat": "execute", "value": 0.6}, {"op": "add", "stat": "threshold", "value": 0.35}]
             }
           ]
         },
@@ -892,6 +862,7 @@
           "name": "Schleier",
           "text": "Rauch und Spiegel.",
           "colour": [0.62, 0.28, 1.0],
+          "signature": {"motif": "wisp", "sound": "leg_klinge_whisper", "pitch": 1.1, "gesture": {"twist": 0.1, "roll": -0.14, "bow": -0.1, "sweep": -0.2, "raise": 0.25, "offhand": 0.15, "gaze": 0.15, "sink": 0.05}},
           "ranks": [
             {
               "id": "phantom_guard.veil.1",
@@ -908,8 +879,7 @@
                   "effect": "zone",
                   "zone": {"kind": "field", "life": 3, "radius": 3.2, "tick": 0.5, "slow": 0.55, "guard": 0.2, "damage": 2}
                 }
-              ],
-              "visual": {"ghosts": 1}
+              ]
             },
             {
               "id": "phantom_guard.veil.2",
@@ -920,8 +890,7 @@
               "phase": "travel",
               "priority": 320,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "refund", "seconds": 2}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "trigger", "on": "warded", "effect": "refund", "seconds": 2}]
             },
             {
               "id": "phantom_guard.veil.3",
@@ -932,8 +901,7 @@
               "phase": "cast",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 28, "seconds": 4}],
-              "visual": {"ghosts": 1, "arcs": 1}
+              "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 28, "seconds": 4}]
             }
           ]
         }
@@ -947,8 +915,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 10, "radius": 2.4}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 10, "radius": 2.4}]
         },
         {
           "id": "phantom_guard.bridge.2",
@@ -958,8 +925,7 @@
           "phase": "effect",
           "priority": 410,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 18, "seconds": 3}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 18, "seconds": 3}]
         },
         {
           "id": "phantom_guard.bridge.3",
@@ -969,8 +935,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "add", "stat": "guardTime", "value": 0.6}, {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.3, "seconds": 2.5}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "add", "stat": "guardTime", "value": 0.6}, {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.3, "seconds": 2.5}]
         }
       ],
       "crown": {
@@ -983,7 +948,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 7, "damage": 8, "radius": 6}, {"op": "add", "stat": "damage", "value": 5}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Phantom-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
@@ -1074,6 +1039,7 @@
           "name": "Umlauf",
           "text": "Der Tanz findet kein Ende.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "mote", "sound": "swing3", "pitch": 0.8, "gesture": {"twist": 0.3, "roll": 0.16, "sweep": 0.3, "raise": 0.2, "offhand": 0.3, "gaze": -0.06, "sink": 0.04, "turn": true}},
           "ranks": [
             {
               "id": "eclipse_dance.orbit.1",
@@ -1083,8 +1049,7 @@
               "phase": "travel",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "set", "stat": "turnRate", "value": 2.5}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "set", "stat": "turnRate", "value": 2.5}]
             },
             {
               "id": "eclipse_dance.orbit.2",
@@ -1096,8 +1061,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "dash", "aim": "target", "distance": 4, "seconds": 0.28, "through": true, "evasive": true, "recast": 1.4}],
-              "animation": {"spins": 1},
-              "visual": {"ghosts": 1}
+              "animation": {"spins": 1}
             },
             {
               "id": "eclipse_dance.orbit.3",
@@ -1116,8 +1080,7 @@
                   "every": 1.1,
                   "zone": {"kind": "trail", "life": 4, "radius": 1.4, "tick": 0.5, "damage": 6, "maxAlive": 8}
                 }
-              ],
-              "visual": {"ghosts": 2}
+              ]
             }
           ]
         },
@@ -1126,6 +1089,7 @@
           "name": "Verfinsterung",
           "text": "Das Licht geht aus.",
           "colour": [0.62, 0.28, 1.0],
+          "signature": {"motif": "halo", "sound": "leg_klinge_whisper", "pitch": 0.65, "gesture": {"twist": -0.22, "bow": -0.18, "sweep": 0.25, "raise": 0.4, "offhand": 0.25, "gaze": -0.22}},
           "ranks": [
             {
               "id": "eclipse_dance.eclipse.1",
@@ -1135,8 +1099,7 @@
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "strike", "effect": "chain", "count": 2, "damage": 8, "radius": 6, "limit": 5}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "strike", "effect": "chain", "count": 2, "damage": 8, "radius": 6, "limit": 5}]
             },
             {
               "id": "eclipse_dance.eclipse.2",
@@ -1148,7 +1111,7 @@
               "priority": 220,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "echo", "life": 0.8, "radius": 5, "damage": 34, "stun": 1}}],
-              "visual": {"arcs": 1, "size": 0.15}
+              "visual": {"size": 0.15}
             },
             {
               "id": "eclipse_dance.eclipse.3",
@@ -1159,8 +1122,7 @@
               "phase": "aftermath",
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "kill", "effect": "burst", "damage": 24, "radius": 4, "depth": 1, "limit": 5}],
-              "visual": {"arcs": 2}
+              "operations": [{"op": "trigger", "on": "kill", "effect": "burst", "damage": 24, "radius": 4, "depth": 1, "limit": 5}]
             }
           ]
         },
@@ -1169,6 +1131,7 @@
           "name": "Blutmond",
           "text": "Der Tanz lebt von den Getroffenen.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "ember", "sound": "skill_bleed", "pitch": 0.7, "gesture": {"twist": 0.2, "bow": 0.32, "sweep": 0.3, "raise": -0.3, "offhand": 0.3, "gaze": 0.18, "sink": 0.12}},
           "ranks": [
             {
               "id": "eclipse_dance.bloodmoon.1",
@@ -1178,8 +1141,7 @@
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "hit", "effect": "shield", "amount": 5, "limit": 8}],
-              "visual": {"embers": 1}
+              "operations": [{"op": "trigger", "on": "hit", "effect": "shield", "amount": 5, "limit": 8}]
             },
             {
               "id": "eclipse_dance.bloodmoon.2",
@@ -1190,8 +1152,7 @@
               "phase": "cast",
               "priority": 320,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 7.5, "amount": 3}],
-              "visual": {"embers": 1}
+              "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 7.5, "amount": 3}]
             },
             {
               "id": "eclipse_dance.bloodmoon.3",
@@ -1202,8 +1163,7 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "seconds": 8, "depth": 1}],
-              "visual": {"embers": 2}
+              "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "seconds": 8, "depth": 1}]
             }
           ]
         }
@@ -1217,8 +1177,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "chain", "count": 3, "damage": 9, "radius": 6}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "chain", "count": 3, "damage": 9, "radius": 6}]
         },
         {
           "id": "eclipse_dance.bridge.2",
@@ -1229,7 +1188,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "leech", "value": 0.1}, {"op": "add", "stat": "damage", "value": 2}],
-          "visual": {"gears": 1, "arcs": 1, "size": 0.15}
+          "visual": {"size": 0.15}
         },
         {
           "id": "eclipse_dance.bridge.3",
@@ -1239,8 +1198,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 25, "seconds": 4}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 25, "seconds": 4}]
         }
       ],
       "crown": {
@@ -1253,7 +1211,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "vortex", "life": 4, "radius": 5, "tick": 0.4, "damage": 7, "pull": 1}}, {"op": "add", "stat": "threshold", "value": 0.05}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Mond-Siebenmeile", "text": "+0,05 m Weg.", "add": {"distance": 0.048}},

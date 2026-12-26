@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <string>
@@ -16,6 +17,7 @@
 #include "game/sim/save_game.hpp"
 #include "game/sim/skill_anim.hpp"
 #include "game/sim/skill_points.hpp"
+#include "game/sim/sound_cues.hpp"
 #include "game/sim/training_arena.hpp"
 #include "game/ui/evolution_menu.hpp"
 #include "tests/test.hpp"
@@ -724,30 +726,104 @@ TEST("Entwicklung: das Mausrad vergroessert das Netz um den Mauszeiger") {
     CHECK_NEAR(menu.view().zoom, 1.0f, 1e-4f);
 }
 
-TEST("Entwicklung: Meisterschaft laesst jede Faehigkeit sichtbar wachsen und am Ende glaenzen") {
-    for (const auto& entry : abilityLibrary().abilities) {
-        const AbilityDefinition& a = *entry;
-        const SkillDef full = abilityDef(a.base.id, everyNode());
-        const SkillDef plain = abilityDef(a.base.id, AbilityBuild{});
-        report(masteryTier(full.build) == MASTERY_TIERS && full.accent.spins == std::floor(full.accent.spins), a.base.key);
-        report(full.accent.reach > plain.accent.reach || full.accent.reach >= 1.0f, a.base.key);
-        size_t shapes = 0;
-        AbilityBuild growing;
-        int tier = 0;
-        for (int target : NODES_FOR_TIER) {
-            for (bool grew = true; grew && growing.invested() < target;) {
-                grew = false;
-                for (int n = 0; n < EVOLUTION_NODES && growing.invested() < target; ++n)
-                    if (!growing.has(n) && a.opens(growing, n)) growing = growing.withNode(n), grew = true;
-            }
-            std::vector<EffectShape> out;
-            AbilityVisualController::appendLayers(abilityDef(a.base.id, growing), 0.7f, {}, {0, 1}, out);
-            ++tier;
-            report(masteryTier(growing) == tier && out.size() > shapes, a.base.key + std::string(" Stufe ") + std::to_string(tier));
-            shapes = out.size();
-        }
-        report(shapes < 200, a.base.key + std::string(": zu viele Formen"));
+namespace {
+AbilityBuild grownBuild(const AbilityDefinition& a, int nodes) {
+    AbilityBuild build;
+    for (bool grew = true; grew && build.invested() < nodes;) {
+        grew = false;
+        for (int n = 0; n < EVOLUTION_NODES && build.invested() < nodes; ++n)
+            if (!build.has(n) && a.opens(build, n)) build = build.withNode(n), grew = true;
     }
+    return build;
+}
+
+size_t mostSignatureShapes(const SkillDef& def) {
+    size_t most = 0;
+    std::vector<EffectShape> shapes;
+    for (float t = 0; t < def.length; t += 0.02f) {
+        shapes.clear();
+        AbilityVisualController::appendSignature(def, t, {}, {0, 1}, shapes);
+        most = std::max(most, shapes.size());
+    }
+    return most;
+}
+
+float upperBodyChange(const SkillDef& def, AbilityBuild a, AbilityBuild b) {
+    float change = 0;
+    for (float t = 0; t < def.length; t += 0.02f) {
+        const SkillPose p = skillPose(def.id, t, 1, a), q = skillPose(def.id, t, 1, b);
+        change += p.weight * (std::abs(p.chestYaw - q.chestYaw) + std::abs(p.spineRoll - q.spineRoll) + std::abs(p.spinePitch - q.spinePitch) + std::abs(p.headPitch - q.headPitch) +
+                              std::abs(p.rOut - q.rOut) + std::abs(p.rFwd - q.rFwd) + std::abs(p.lOut - q.lOut) + std::abs(p.drop - q.drop));
+    }
+    return change;
+}
+
+AbilityBuild mastered(const AbilityDefinition& a, int direction) {
+    AbilityBuild build = AbilityBuild{}.with(direction, EVOLUTION_RANKS);
+    for (int n = direction * SPOKES_PER_DIRECTION * EVOLUTION_RINGS; n < (direction + 1) * SPOKES_PER_DIRECTION * EVOLUTION_RINGS; ++n) build = build.withNode(n);
+    for (int n = 0; n < CROWN_NODE && build.invested() < NODES_FOR_TIER.back(); ++n)
+        if (!isMajorNode(n)) build = build.withNode(n);
+    report(composedAbility(a.base.id, build).def.evolution.lead == direction, a.id + ": falsche fuehrende Richtung");
+    return build;
+}
+}
+
+TEST("Entwicklung: Meisterschaft entwickelt die Bewegung, das Bild bleibt ruhig") {
+    constexpr float VISIBLE_CHANGE = 0.05f;
+    forEachDefinition([&](const AbilityDefinition& a) {
+        const size_t plainMarkers = size_t(abilityDef(a.base.id).markerCount);
+        CHECK(plainMarkers > 0);
+        AbilityBuild before;
+        for (int tier = 1; tier <= MASTERY_TIERS; ++tier) {
+            const AbilityBuild build = grownBuild(a, NODES_FOR_TIER[size_t(tier - 1)]);
+            const std::string name = a.id + " Stufe " + std::to_string(tier);
+            report(masteryTier(build) == tier, name);
+            report(mostSignatureShapes(abilityDef(a.base.id, build)) <= MAX_SIGNATURE_SHAPES, name + ": zu viele Formen");
+            report(upperBodyChange(abilityDef(a.base.id), before, build) > VISIBLE_CHANGE, name + ": Bewegung waechst nicht");
+            before = build;
+        }
+        const SkillDef full = abilityDef(a.base.id, everyNode());
+        report(full.accent.spins == std::floor(full.accent.spins), a.id + ": halbe Drehung");
+        report(mostSignatureShapes(full) <= MAX_SIGNATURE_SHAPES, a.id + ": volles Netz zu unruhig");
+    });
+}
+
+TEST("Entwicklung: jede Richtung hat ihre eigene Geste, ihr eigenes Bild und ihren eigenen Klang") {
+    std::set<std::pair<int, float>> voices;
+    forEachDefinition([&](const AbilityDefinition& a) {
+        std::set<SignatureMotif> motifs;
+        for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) {
+            const EvolutionDefinition& direction = a.directions[size_t(d)];
+            const std::string name = a.id + "." + direction.id;
+            report(motifs.insert(direction.signature.motif).second, name + ": Bild doppelt");
+            report(voices.insert({int(direction.signature.sound), direction.signature.pitch}).second, name + ": Klang doppelt");
+            const AbilityBuild build = mastered(a, d);
+            const SkillDef def = abilityDef(a.base.id, build);
+            report(mostSignatureShapes(def) == MAX_SIGNATURE_SHAPES, name + ": Bild nie zu sehen");
+            int heard = 0;
+            for (int m = 0; m < def.markerCount; ++m)
+                if (const std::optional<AbilitySound> sound = signatureSound(def, m)) {
+                    ++heard;
+                    report(sound->sfx == direction.signature.sound && sound->gain < 0.5f, name + ": falscher oder lauter Klang");
+                }
+            report(heard == 1, name + ": Klang nicht genau einmal");
+            for (int other = 0; other < d; ++other) report(upperBodyChange(abilityDef(a.base.id), build, mastered(a, other)) > 0.5f, name + ": Geste gleicht einer anderen");
+        }
+    });
+}
+
+TEST("Entwicklung: der schaerfere Schwung laesst jede Wirkung auf ihrem Moment") {
+    forEachDefinition([&](const AbilityDefinition& a) {
+        const SkillDef& clip = abilityDef(a.base.id);
+        for (int i = 0; i < clip.markerCount; ++i)
+            if (clip.markers[size_t(i)].cue != AbilityCue::Step) CHECK_NEAR(AnimationEventController::snapTime(clip, clip.markers[size_t(i)].time, 1), clip.markers[size_t(i)].time, 1e-5);
+        float before = 0;
+        for (float t = 0; t <= clip.length; t += 0.005f) {
+            const float now = AnimationEventController::snapTime(clip, t, 1);
+            report(now >= before - 1e-5f && now <= t + 1e-5f, a.id + ": Schwung laeuft rueckwaerts oder voraus");
+            before = now;
+        }
+    });
 }
 
 TEST("Entwicklung: jeder Knoten staerkt den Helden, Raenge, Bruecken und Krone am meisten") {

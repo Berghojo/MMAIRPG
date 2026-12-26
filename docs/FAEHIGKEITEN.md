@@ -44,17 +44,27 @@ danach keinen Weg mehr hat. Punkte: 8 zu Beginn und 4 je Stufe; ein volles Netz 
 
 ## Meisterschaft
 
-Je mehr Knoten eine Faehigkeit hat, desto praechtiger wird sie (`masteryTier`, `NODES_FOR_TIER`). Jede Stufe behaelt,
-was die davor hatte:
+Je mehr Knoten eine Faehigkeit hat, desto gekonnter wird sie **ausgefuehrt** (`masteryTier`, `NODES_FOR_TIER`). Es kommen keine
+weiteren Effekte dazu; was waechst, ist die Bewegung. Jede Stufe behaelt, was die davor hatte, und fuehrt es deutlicher aus:
 
 | Stufe | ab Knoten | Dazu kommt |
 |---|---|---|
-| 1 | 6 | drehende Bodenrune |
-| 2 | 18 | kreisende Kugeln, Zahnrad ueber dem Kopf |
-| 3 | 35 | Lichtsaeulen, Spirale; Druckwellen und Stern bei jeder Wirkung |
-| 4 | 60 | Klingenkranz, aufsteigende Sterne, Strahlenkrone, Bodenriss und Funkenkranz; eine zusaetzliche Drehung der Figur |
+| 1 | 6 | Ausholen: der Koerper sammelt sich gegen die Geste |
+| 2 | 18 | Nachschwung: die Geste laeuft nach der letzten Wirkung aus |
+| 3 | 35 | Schaerfe: der Oberkoerper verzoegert und schnellt in jede Wirkung (Wirkung und Fuesse behalten ihren Moment) |
+| 4 | 60 | Gehaltener Abschluss, bei manchen Richtungen eine ganze Drehung (`turn`) |
 
-Mit jeder Stufe holen die Arme weiter aus, und die Treffer erschuettern die Kamera staerker.
+Welche Geste, welches Bild und welcher Klang, sagt die Richtung mit den meisten Knoten (`EvolutionLook::lead`) ueber ihre
+`signature`. Jede der 75 Richtungen hat eine eigene:
+
+| Feld | Inhalt |
+|---|---|
+| `motif` | ein einziges kleines Bild am Koerper: `afterimage`, `edge`, `gear`, `ember`, `mote`, `wisp`, `thread`, `glint`, `halo`; mehr Knoten machen es klarer, nie mehr |
+| `sound`, `pitch` | leise Stimme unter der ersten Wirkung und der Klang der Ausloeser dieser Richtung |
+| `gesture` | `twist`, `roll`, `bow`, `sweep`, `raise`, `offhand`, `gaze` (rad), `sink` (m), `turn` |
+
+Ausloeser und Zonen der Entwicklung zeichnen nur ihre Reichweite, gedaempft (`EVOLVED_ALPHA`). Tests halten das Bild bei hoechstens
+`MAX_SIGNATURE_SHAPES` Formen und pruefen, dass jede Stufe die Bewegung aendert.
 
 ## Im Spiel
 
@@ -72,7 +82,8 @@ Farbige Punkte am Symbol zeigen eingebaute Raenge. Jede Klasse hat ihr eigenes P
 
 Ein Rang nennt `id`, `requires` (Rang davor), `name`, `text` mit Platzhaltern (`{stage.distance}`), `category`, `phase`
 (`cast`, `travel`, `effect`, `aftermath`), `priority`, `compatibility` (`overlap`: `stack`, `sequence`, `replace`;
-`needs`: was die Faehigkeit haben muss), `operations`, dazu `animation` und `visual`.
+`needs`: was die Faehigkeit haben muss), `operations`, dazu `animation` und `visual` (`size`).
+Eine Richtung nennt ausserdem ihre `signature` (siehe Meisterschaft).
 
 `facets` sind kleine benannte Verbesserungen (`id`, `name`, `text`, `add`: Werte je `stat`), `boosts` in `balance.json` nennt je
 Heldenwert `id`, `small` und `large`. `web` (Verbesserung) und `stats` (Heldenwert) haben je zwoelf Zeilen

@@ -36,6 +36,8 @@ public:
     static float clipTime(const SkillDef& evolved, const SkillDef& clip, float sec);
     /** Lean, spin and reach the ranks add, on the movement stage under way. */
     static void addAccent(SkillPose& pose, const SkillDef& evolved, const SkillDef& clip, float sec);
+    static float snapTime(const SkillDef& clip, float clipSec, float snap);
+    static void addFlourish(SkillPose& pose, const SkillDef& evolved, const SkillDef& clip, float sec);
 };
 
 SkillPose enemySkillPose(SkillAnim anim, float sec);

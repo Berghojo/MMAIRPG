@@ -266,13 +266,34 @@ struct AnimationAccent {
     float reach = 0;   // arms thrown out at the effect
 };
 
+enum class SignatureMotif : uint8_t { Afterimage, Edge, Gear, Ember, Mote, Wisp, Thread, Glint, Halo };
+
+struct FlourishGesture {
+    float twist = 0, roll = 0, bow = 0;
+    float sweep = 0, raise = 0;
+    float offhand = 0;
+    float gaze = 0;
+    float sink = 0;
+    bool turn = false;
+};
+
+struct EvolutionSignature {
+    SignatureMotif motif = SignatureMotif::Halo;
+    mm::Sfx sound = mm::Sfx::HealTick;
+    float pitch = 1;
+    FlourishGesture gesture;
+};
+
 struct EvolutionLook {
     std::array<mm::Vec3, EVOLUTION_DIRECTIONS> colour{};
     std::array<uint8_t, EVOLUTION_DIRECTIONS> rank{};
     mm::Vec3 blend{1, 1, 1};
     float strength = 0;  // 0 = the plain ability .. 1 = everything invested
     float size = 1;
-    int gears = 0, arcs = 0, embers = 0, ghosts = 0;
+    std::array<EvolutionSignature, EVOLUTION_DIRECTIONS> signatures{};
+    int lead = 0;
+
+    const EvolutionSignature& signature() const { return signatures[size_t(lead)]; }
 };
 
 /** Atem: what a completed use and a parry give, and how much stronger each spent point makes the ability's own blows. */

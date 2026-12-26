@@ -549,14 +549,77 @@ void AnimationEventController::addAccent(SkillPose& pose, const SkillDef& evolve
     }
 }
 
+namespace {
+struct MasteryMoves {
+    float gather = 0, carry = 0, snap = 0;
+    bool holds = false;
+};
+
+MasteryMoves masteryMoves(int tier) {
+    const float share = float(tier) / MASTERY_TIERS;
+    return {share, tier >= 2 ? share : 0.0f, tier >= 3 ? share : 0.0f, tier == MASTERY_TIERS};
+}
+
+void keepFooting(SkillPose& upper, const SkillPose& grounded) {
+    upper.drop = grounded.drop, upper.lunge = grounded.lunge, upper.side = grounded.side;
+    upper.pelvisPitch = grounded.pelvisPitch, upper.spin = grounded.spin, upper.hop = grounded.hop;
+    upper.legOverride = grounded.legOverride;
+    for (int foot = 0; foot < 2; ++foot) {
+        upper.footFwd[foot] = grounded.footFwd[foot], upper.footSide[foot] = grounded.footSide[foot];
+        upper.footLift[foot] = grounded.footLift[foot], upper.footPitch[foot] = grounded.footPitch[foot];
+    }
+}
+}
+
+float AnimationEventController::snapTime(const SkillDef& clip, float clipSec, float snap) {
+    float from = 0, to = 0;
+    for (int i = 0; i < clip.markerCount && to <= clipSec; ++i) {
+        if (clip.markers[size_t(i)].cue == AbilityCue::Step) continue;
+        from = to;
+        to = clip.markers[size_t(i)].time;
+    }
+    if (to <= clipSec || to <= from) return clipSec;
+    const float share = (clipSec - from) / (to - from);
+    return from + (to - from) * lerpf(share, share * share, snap);
+}
+
+void AnimationEventController::addFlourish(SkillPose& pose, const SkillDef& evolved, const SkillDef& clip, float sec) {
+    constexpr float GATHER_SHARE = 0.6f, RISE = 0.35f, FALL = 0.5f, HELD_FALL = 0.7f;
+    const MasteryMoves moves = masteryMoves(masteryTier(evolved.build));
+    const FlourishGesture& g = evolved.evolution.signature().gesture;
+    const float settled = std::max(evolved.impact, evolved.recovery - (clip.recovery - clip.impact)), rest = evolved.length - settled;
+    const float gathered = GATHER_SHARE * moves.gather * arc(sec, 0, evolved.impact);
+    const float carried = moves.carry * bump(settled, settled + RISE * rest, settled + (moves.holds ? HELD_FALL : FALL) * rest, evolved.length, sec);
+    const float amount = carried - gathered;
+    pose.chestYaw += g.twist * amount;
+    pose.spineRoll += g.roll * amount;
+    pose.spinePitch += g.bow * amount;
+    pose.headPitch += g.gaze * amount;
+    pose.drop += g.sink * (carried + gathered);
+    if (pose.rifleGrip) return;
+    pose.rOut -= g.sweep * amount;
+    pose.rFwd += g.raise * amount;
+    pose.lOut += g.offhand * amount;
+}
+
 SkillPose skillPose(AbilityId id, float sec, float side, AbilityBuild build) {
     SkillPose p;
     const SkillDef& def = abilityDef(id, build);
     const SkillDef& clip = abilityDef(def.look);
     const PoseFn pose = poseFunction(def.look);
     if (!pose || def.length <= 0 || sec < 0 || sec > def.length) return p;
-    pose(p, build.invested() ? AnimationEventController::clipTime(def, clip, sec) : sec, clip, side);
-    if (build.invested()) AnimationEventController::addAccent(p, def, clip, sec);
+    const float clipSec = build.invested() ? AnimationEventController::clipTime(def, clip, sec) : sec;
+    pose(p, clipSec, clip, side);
+    if (const float snap = masteryMoves(masteryTier(build)).snap; snap > 0) {
+        const SkillPose grounded = p;
+        p = {};
+        pose(p, AnimationEventController::snapTime(clip, clipSec, snap), clip, side);
+        keepFooting(p, grounded);
+    }
+    if (build.invested()) {
+        AnimationEventController::addAccent(p, def, clip, sec);
+        AnimationEventController::addFlourish(p, def, clip, sec);
+    }
     p.weight = envelope(sec, def.length, 0.045f, 0.14f);
     return p;
 }

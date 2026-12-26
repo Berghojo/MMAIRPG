@@ -347,11 +347,10 @@ TEST("Audio: jede Klassenfaehigkeit hat ihren Klang, Telegraphen-Start/-Ende") {
             const game::SkillDef& def = game::classDef(game::ClassId(c)).skills[size_t(k)];
             int audible = 0;
             for (int m = 0; m < def.markerCount; ++m) {
-                float gain = 0;
-                if (game::abilityMarkSound(def, m, s, gain)) {
-                    CHECK(gain > 0);
-                    ++audible;
-                }
+                const std::optional<game::AbilitySound> heard = game::abilityMarkSound(def, m);
+                CHECK(!heard || heard->gain > 0);
+                CHECK(!game::signatureSound(def, m));
+                audible += heard.has_value();
             }
             CHECK(audible > 0);
         }

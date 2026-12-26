@@ -1127,21 +1127,23 @@ void Game::updateAudio(float dt) {
                 break;
             }
             case CombatEvent::AbilityMark: {
-                Sfx sfx;
-                float gain = 0;
-                if (att && e.skill >= 0 && e.skill < SKILL_SLOTS && abilityMarkSound(abilityDef(classDef(att->cls).skills[size_t(e.skill)].id, e.build), e.step, sfx, gain)) play(sfx, e.where, gain);
+                if (!att || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
+                const SkillDef& sk = abilityDef(classDef(att->cls).skills[size_t(e.skill)].id, e.build);
+                for (const std::optional<AbilitySound>& heard : {abilityMarkSound(sk, e.step), signatureSound(sk, e.step)})
+                    if (heard) play(heard->sfx, e.where, heard->gain, heard->pitch);
                 break;
             }
             case CombatEvent::Evolved:
             case CombatEvent::EchoBlast: {
-                Sfx sfx;
-                float gain = 0;
-                if (att && e.skill >= 0 && e.skill < SKILL_SLOTS && evolvedSound(abilityDef(classDef(att->cls).skills[size_t(e.skill)].id, e.build), e.step, sfx, gain)) play(sfx, e.where, gain, 1.2f, 40, 1);
+                if (!att || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
+                const std::optional<AbilitySound> heard = evolvedSound(abilityDef(classDef(att->cls).skills[size_t(e.skill)].id, e.build), e.step);
+                if (heard) play(heard->sfx, e.where, heard->gain, heard->pitch);
                 break;
             }
             case CombatEvent::AbilityBroken: play(Sfx::ShieldBash, e.where, 0.8f, 0.8f, 45, 4); break;
             case CombatEvent::ZoneTick: play(Sfx::RifleShot, e.where, 0.35f, 1.5f, 40, 1); break;
             case CombatEvent::SkillRelease:
+            case CombatEvent::Flourish:
             case CombatEvent::SkillImpact: break;
             case CombatEvent::Heal: {  // a soft sigh on the healed, at most every 0.4 s per target (heal mist ticks)
                 // Funkenglut: the staff's hit (emitted just before, same frame, same healer) heals: a soft crackle
@@ -1933,7 +1935,11 @@ void Game::spawnEffects() {
                 if (markerEffectLife(m.vfx) > 0) liveEffects_.push_back({sk.id, sk.build, e.step, -1, 0, anchor, a->anim.pos});
                 const Vec3 f{std::sin(a->anim.yaw), 0, std::cos(a->anim.yaw)};
                 const Vec3 chest = anchor.pos + Vec3{0, 1.2f * a->anim.scale, 0};
-                const Vec3 ember = AbilityVisualController::palette(sk, m.cue == AbilityCue::Evolve ? sk.triggers[size_t(m.trigger)].source : -1).ember;
+                if (m.cue == AbilityCue::Evolve) {
+                    burst(chest, 3, AbilityVisualController::palette(sk, sk.triggers[size_t(m.trigger)].source).ember, true, 1.8f, 0.035f, -0.5f, 1.2f, 0.2f, 0.4f);
+                    break;
+                }
+                const Vec3 ember = AbilityVisualController::palette(sk).ember;
                 switch (m.vfx) {
                     case AbilityVfx::None: break;
                     case AbilityVfx::Dust: ring(anchor.pos + Vec3{0, 0.12f, 0}, 6, {0.5f, 0.45f, 0.38f}, false, 1.3f, 0.16f, -0.2f, 0.4f, 0.3f); break;
@@ -1980,9 +1986,8 @@ void Game::spawnEffects() {
                 const AbilityTrigger& t = sk.triggers[size_t(e.step)];
                 const Vec3 ember = AbilityVisualController::palette(sk, t.source).ember;
                 const bool blast = e.type == CombatEvent::EchoBlast || t.effect == TriggerEffect::Burst;
-                if (blast) ring(e.where + Vec3{0, 0.4f, 0}, 12, ember, true, 4.6f, 0.05f, 2.0f, 0.32f);
-                else burst(e.where + Vec3{0, 0.4f, 0}, 4, ember, true, 1.8f, 0.04f, -0.5f, 1.2f, 0.2f, 0.4f);
-                if (blast) flash(e.where + Vec3{0, 0.6f, 0}, 5.0f, ember * 4.0f, 0.12f);
+                burst(e.where + Vec3{0, 0.4f, 0}, blast ? 5 : 2, ember, true, blast ? 2.6f : 1.8f, 0.035f, -0.5f, 1.2f, 0.2f, 0.4f);
+                if (blast) flash(e.where + Vec3{0, 0.6f, 0}, 3.0f, ember * 1.5f, 0.1f);
                 break;
             }
             case CombatEvent::Flourish: {

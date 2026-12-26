@@ -276,8 +276,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   3 bridges, small `facets` elsewhere, laid out in `web`) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
   neighbour (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.
   Every node also adds to `Actor::boosts` (laid out in `stats`, the crown in `crownStats`; major nodes give a multiple, `rankBoost` and friends; `StatBoost`, stat_boost.hpp; values in `boosts` of `balance.json`, shared by all webs), which counts into
-  the base of `heroStats`. Read stats through `armorOf`, `critChanceOf`, `critDamageOf`, `healingPowerOf`, `outgoing`. Every node must still change the ability in the full web. `masteryTier` (node count) scales the show: standing layers and bursts in
-  `ability_effects.cpp`, accent and shake in the composer.
+  the base of `heroStats`. Read stats through `armorOf`, `critChanceOf`, `critDamageOf`, `healingPowerOf`, `outgoing`. Every node must still change the ability in the full web. `masteryTier` (node count) evolves the **animation**, never the amount of
+  effects: wind-up, follow-through, snap and held finish (`addFlourish`, `snapTime`, skill_anim.cpp). The leading direction's `signature` (JSON: `gesture`, one
+  small `motif`, a quiet `sound` with `pitch`) makes each evolution recognisable; at most `MAX_SIGNATURE_SHAPES` at the body, triggers draw one dimmed shape kind.
   `ability_library` (strict loader) -> `ability_composer` (pure: base + `AbilityBuild` -> `SkillDef`, every rank must leave a trace) -> `ability_run` /
   `ability_triggers`. Always go through `skillOf(actor, slot)` or `abilityDef(id, build)`, never the base definition, wherever a build is known.
   Never branch on a rank or ability in the executor: add an operation, trigger event or effect. `skill_points` is the only judge of requests

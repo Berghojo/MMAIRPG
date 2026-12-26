@@ -51,7 +51,6 @@ struct AbilityModifier {
     int priority = 0;
     std::vector<ModifierOperation> operations;
     AnimationAccent accent;
-    int gears = 0, arcs = 0, embers = 0, ghosts = 0;
     float size = 0;
 };
 
@@ -69,6 +68,7 @@ struct EvolutionDefinition {
     std::string name;
     std::string text;
     mm::Vec3 colour{1, 1, 1};
+    EvolutionSignature signature;
     std::array<EvolutionRank, EVOLUTION_RANKS> ranks;
 };
 

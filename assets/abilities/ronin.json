@@ -21,6 +21,7 @@
           "name": "Fluss",
           "text": "Der Vorstoss findet seinen Weg.",
           "colour": [0.149, 0.949, 0.8],
+          "signature": {"motif": "afterimage", "sound": "swing_sabre", "pitch": 0.8, "gesture": {"twist": 0.32, "roll": 0.08, "bow": 0.06, "sweep": 0.3, "raise": -0.1, "offhand": 0.15, "sink": 0.05}},
           "ranks": [
             {
               "id": "ronin_great_arc.flow.1",
@@ -33,8 +34,7 @@
               "operations": [
                 {"op": "enable", "flag": "any_direction"}
               ],
-              "animation": {"lean": 0.15},
-              "visual": {"ghosts": 1}
+              "animation": {"lean": 0.15}
             },
             {
               "id": "ronin_great_arc.flow.2",
@@ -47,8 +47,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "stage", "mode": "lunge", "aim": "forward", "distance": 2, "seconds": 0.24, "pause": 0.12, "recast": 0.46, "brush": 0.46}
-              ],
-              "visual": {"ghosts": 1}
+              ]
             },
             {
               "id": "ronin_great_arc.flow.3",
@@ -62,8 +61,7 @@
               "operations": [
                 {"op": "enable", "flag": "through_bodies"},
                 {"op": "add", "stat": "distance", "value": 1.5}
-              ],
-              "visual": {"ghosts": 2}
+              ]
             }
           ]
         },
@@ -72,6 +70,7 @@
           "name": "Glut",
           "text": "Die Klinge glueht nach.",
           "colour": [1.0, 0.247, 0.176],
+          "signature": {"motif": "ember", "sound": "spark_heal", "pitch": 0.7, "gesture": {"twist": 0.24, "bow": 0.24, "sweep": 0.2, "raise": -0.25, "offhand": 0.05, "gaze": 0.08, "sink": 0.1}},
           "ranks": [
             {
               "id": "ronin_great_arc.ember.1",
@@ -83,8 +82,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
                 {"op": "trigger", "on": "hit", "effect": "zone", "limit": 1, "zone": {"kind": "echo", "life": 0.45, "radius": 1, "damage": 9}}
-              ],
-              "visual": {"embers": 1}
+              ]
             },
             {
               "id": "ronin_great_arc.ember.2",
@@ -98,7 +96,6 @@
               "operations": [
                 {"op": "trigger", "on": "strike", "effect": "volley", "limit": 1, "count": 3, "angle": 0.35, "damage": 5}
               ],
-              "visual": {"arcs": 1},
               "bound": true
             },
             {
@@ -112,8 +109,7 @@
               "compatibility": {"overlap": "stack"},
               "operations": [
                 {"op": "add", "stat": "echoRadius", "value": 1.5}
-              ],
-              "visual": {"arcs": 1, "embers": 1}
+              ]
             }
           ]
         },
@@ -122,6 +118,7 @@
           "name": "Eid",
           "text": "Ruhe vor und nach dem Hieb.",
           "colour": [1.0, 0.678, 0.176],
+          "signature": {"motif": "halo", "sound": "leg_bollwerk_chime", "pitch": 1.5, "gesture": {"twist": 0.1, "bow": -0.12, "sweep": 0.1, "raise": 0.2, "offhand": 0.05, "gaze": -0.1, "sink": 0.02}},
           "ranks": [
             {
               "id": "ronin_great_arc.oath.1",
@@ -133,8 +130,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "start", "effect": "shield", "amount": 12, "seconds": 3}
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "ronin_great_arc.oath.2",
@@ -147,8 +143,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
                 {"op": "trigger", "on": "hit", "effect": "refund", "seconds": 1.2, "limit": 1}
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "ronin_great_arc.oath.3",
@@ -162,8 +157,7 @@
               "operations": [
                 {"op": "trigger", "on": "finale", "effect": "guard", "amount": 0.2, "seconds": 2}
               ],
-              "animation": {"crouch": 0.05},
-              "visual": {"gears": 1, "embers": 1}
+              "animation": {"crouch": 0.05}
             }
           ]
         }
@@ -179,8 +173,7 @@
           "compatibility": {"overlap": "sequence"},
           "operations": [
             {"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 6, "radius": 2.4}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         },
         {
           "id": "ronin_great_arc.bridge.2",
@@ -192,8 +185,7 @@
           "compatibility": {"overlap": "sequence", "needs": ["strike"]},
           "operations": [
             {"op": "trigger", "on": "hit", "effect": "shield", "amount": 8, "limit": 1, "seconds": 5}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         },
         {
           "id": "ronin_great_arc.bridge.3",
@@ -205,8 +197,7 @@
           "compatibility": {"overlap": "sequence"},
           "operations": [
             {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.2, "seconds": 2}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         }
       ],
       "crown": {
@@ -221,7 +212,7 @@
           {"op": "trigger", "on": "finale", "effect": "volley", "count": 6, "angle": 0.3, "damage": 5}
         ],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Sichel-Schrittfeder", "text": "+0,04 m Weg.", "add": {"distance": 0.036}},
@@ -297,6 +288,7 @@
           "name": "Fluss",
           "text": "Der Mond wandert.",
           "colour": [0.149, 0.949, 0.8],
+          "signature": {"motif": "thread", "sound": "swing_staff", "pitch": 0.75, "gesture": {"twist": -0.34, "roll": 0.12, "bow": 0.04, "sweep": -0.2, "raise": 0.15, "offhand": -0.2, "sink": 0.05, "turn": true}},
           "ranks": [
             {
               "id": "ronin_steam_moon.flow.1",
@@ -309,8 +301,7 @@
               "operations": [
                 {"op": "add", "stat": "turnRate", "value": 7}
               ],
-              "animation": {"lean": 0.12},
-              "visual": {"ghosts": 1}
+              "animation": {"lean": 0.12}
             },
             {
               "id": "ronin_steam_moon.flow.2",
@@ -323,8 +314,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "effect", "effect": "burst", "delay": 0.45, "damage": 10, "radius": 3.2, "angle": 1.571, "vfx": "slash_left"}
-              ],
-              "visual": {"ghosts": 1}
+              ]
             },
             {
               "id": "ronin_steam_moon.flow.3",
@@ -338,8 +328,7 @@
               "operations": [
                 {"op": "add", "stat": "distance", "value": 1},
                 {"op": "add", "stat": "radius", "value": 1}
-              ],
-              "visual": {"ghosts": 2}
+              ]
             }
           ]
         },
@@ -348,6 +337,7 @@
           "name": "Glut",
           "text": "Der Mond brennt.",
           "colour": [1.0, 0.247, 0.176],
+          "signature": {"motif": "glint", "sound": "spark_heal", "pitch": 0.85, "gesture": {"twist": -0.26, "bow": 0.22, "sweep": -0.15, "raise": -0.2, "offhand": -0.1, "gaze": 0.1, "sink": 0.09}},
           "ranks": [
             {
               "id": "ronin_steam_moon.ember.1",
@@ -359,8 +349,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
                 {"op": "trigger", "on": "pulse", "effect": "volley", "limit": 1, "count": 4, "damage": 4}
-              ],
-              "visual": {"embers": 1}
+              ]
             },
             {
               "id": "ronin_steam_moon.ember.2",
@@ -373,8 +362,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
                 {"op": "trigger", "on": "hit", "effect": "burst", "limit": 1, "damage": 7, "radius": 2}
-              ],
-              "visual": {"arcs": 1}
+              ]
             },
             {
               "id": "ronin_steam_moon.ember.3",
@@ -387,8 +375,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "effect", "effect": "burst", "delay": 0.6, "damage": 12, "radius": 4, "angle": 1.571, "vfx": "slash_right"}
-              ],
-              "visual": {"arcs": 1, "embers": 1}
+              ]
             }
           ]
         },
@@ -397,6 +384,7 @@
           "name": "Eid",
           "text": "Der Mond wacht.",
           "colour": [1.0, 0.678, 0.176],
+          "signature": {"motif": "gear", "sound": "leg_bollwerk_chime", "pitch": 1.3, "gesture": {"twist": -0.12, "bow": -0.1, "sweep": -0.1, "raise": 0.25, "gaze": -0.12, "sink": 0.03}},
           "ranks": [
             {
               "id": "ronin_steam_moon.oath.1",
@@ -408,8 +396,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
                 {"op": "trigger", "on": "hit", "effect": "shield", "amount": 4, "limit": 4, "seconds": 5}
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "ronin_steam_moon.oath.2",
@@ -423,8 +410,7 @@
               "operations": [
                 {"op": "add", "stat": "slow", "value": 0.3},
                 {"op": "add", "stat": "slowTime", "value": 2}
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "ronin_steam_moon.oath.3",
@@ -437,8 +423,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "field", "life": 3, "radius": 3.5, "tick": 0.4, "guard": 0.15}}
-              ],
-              "visual": {"gears": 1, "embers": 1}
+              ]
             }
           ]
         }
@@ -454,8 +439,7 @@
           "compatibility": {"overlap": "sequence"},
           "operations": [
             {"op": "trigger", "on": "travel", "effect": "zone", "every": 1, "zone": {"kind": "trail", "life": 3, "radius": 1, "tick": 0.6, "damage": 4, "maxAlive": 4}}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         },
         {
           "id": "ronin_steam_moon.bridge.2",
@@ -467,8 +451,7 @@
           "compatibility": {"overlap": "sequence", "needs": ["strike"]},
           "operations": [
             {"op": "trigger", "on": "hit", "effect": "shield", "amount": 10, "limit": 1, "seconds": 5}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         },
         {
           "id": "ronin_steam_moon.bridge.3",
@@ -480,8 +463,7 @@
           "compatibility": {"overlap": "sequence"},
           "operations": [
             {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.2, "seconds": 2}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         }
       ],
       "crown": {
@@ -496,7 +478,7 @@
           {"op": "trigger", "on": "finale", "effect": "burst", "damage": 18, "radius": 4.5, "vfx": "spin_ring"}
         ],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Mond-Schrittfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
@@ -574,6 +556,7 @@
           "name": "Fluss",
           "text": "Stille ist kein Stillstand.",
           "colour": [0.149, 0.949, 0.8],
+          "signature": {"motif": "wisp", "sound": "dodge", "pitch": 0.7, "gesture": {"twist": 0.18, "roll": 0.12, "bow": 0.08, "sweep": 0.2, "offhand": 0.2, "sink": 0.06}},
           "ranks": [
             {
               "id": "ronin_iron_stance.flow.1",
@@ -586,8 +569,7 @@
               "operations": [
                 {"op": "enable", "flag": "any_direction"},
                 {"op": "add", "stat": "distance", "value": 2}
-              ],
-              "visual": {"ghosts": 1}
+              ]
             },
             {
               "id": "ronin_iron_stance.flow.2",
@@ -600,8 +582,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
                 {"op": "trigger", "on": "warded", "effect": "advance", "amount": 2, "limit": 1}
-              ],
-              "visual": {"ghosts": 1}
+              ]
             },
             {
               "id": "ronin_iron_stance.flow.3",
@@ -614,8 +595,7 @@
               "compatibility": {"overlap": "stack"},
               "operations": [
                 {"op": "enable", "flag": "mobile"}
-              ],
-              "visual": {"ghosts": 2}
+              ]
             }
           ]
         },
@@ -624,6 +604,7 @@
           "name": "Glut",
           "text": "Jede Abwehr traegt eine Antwort.",
           "colour": [1.0, 0.247, 0.176],
+          "signature": {"motif": "edge", "sound": "spark_heal", "pitch": 1, "gesture": {"twist": 0.3, "bow": 0.2, "sweep": 0.15, "raise": 0.15, "gaze": 0.06, "sink": 0.08}},
           "ranks": [
             {
               "id": "ronin_iron_stance.ember.1",
@@ -635,8 +616,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
                 {"op": "trigger", "on": "warded", "effect": "burst", "limit": 1, "damage": 8, "radius": 2}
-              ],
-              "visual": {"embers": 1}
+              ]
             },
             {
               "id": "ronin_iron_stance.ember.2",
@@ -649,8 +629,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
                 {"op": "trigger", "on": "warded", "effect": "volley", "limit": 1, "count": 3, "angle": 0.35, "damage": 7}
-              ],
-              "visual": {"arcs": 1}
+              ]
             },
             {
               "id": "ronin_iron_stance.ember.3",
@@ -663,8 +642,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
                 {"op": "trigger", "on": "warded", "effect": "zone", "limit": 1, "zone": {"kind": "echo", "life": 0.5, "radius": 3, "damage": 12, "follows": true}}
-              ],
-              "visual": {"arcs": 1, "embers": 1}
+              ]
             }
           ]
         },
@@ -673,6 +651,7 @@
           "name": "Eid",
           "text": "Der Eid haelt.",
           "colour": [1.0, 0.678, 0.176],
+          "signature": {"motif": "halo", "sound": "leg_bollwerk_chime", "pitch": 1.1, "gesture": {"bow": -0.14, "sweep": 0.05, "raise": 0.1, "offhand": 0.05, "gaze": 0.14, "sink": 0.05}},
           "ranks": [
             {
               "id": "ronin_iron_stance.oath.1",
@@ -684,8 +663,7 @@
               "compatibility": {"overlap": "stack"},
               "operations": [
                 {"op": "add", "stat": "shield", "value": 10}
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "ronin_iron_stance.oath.2",
@@ -698,8 +676,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "start", "effect": "shield", "amount": 8, "radius": 4, "seconds": 5}
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "ronin_iron_stance.oath.3",
@@ -712,8 +689,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
                 {"op": "trigger", "on": "warded", "effect": "refund", "seconds": 2, "limit": 1}
-              ],
-              "visual": {"gears": 1, "embers": 1}
+              ]
             }
           ]
         }
@@ -729,8 +705,7 @@
           "compatibility": {"overlap": "sequence", "needs": ["guard"]},
           "operations": [
             {"op": "trigger", "on": "warded", "effect": "zone", "limit": 1, "zone": {"kind": "echo", "life": 0.3, "radius": 2, "damage": 8, "follows": true}}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         },
         {
           "id": "ronin_iron_stance.bridge.2",
@@ -742,8 +717,7 @@
           "compatibility": {"overlap": "sequence", "needs": ["guard"]},
           "operations": [
             {"op": "trigger", "on": "warded", "effect": "shield", "amount": 12, "limit": 1, "seconds": 5}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         },
         {
           "id": "ronin_iron_stance.bridge.3",
@@ -755,8 +729,7 @@
           "compatibility": {"overlap": "sequence"},
           "operations": [
             {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 2}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         }
       ],
       "crown": {
@@ -771,7 +744,7 @@
           {"op": "trigger", "on": "warded", "effect": "zone", "limit": 1, "zone": {"kind": "field", "life": 4, "radius": 4, "tick": 0.4, "guard": 0.15}}
         ],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "cooldown", "name": "Wacht-Schwungrad", "text": "-0,12 s Abklingzeit.", "add": {"cooldown": -0.12}},
@@ -847,6 +820,7 @@
           "name": "Fluss",
           "text": "Leicht wie Dampf.",
           "colour": [0.149, 0.949, 0.8],
+          "signature": {"motif": "afterimage", "sound": "swing2", "pitch": 0.75, "gesture": {"twist": 0.28, "roll": 0.1, "bow": 0.14, "sweep": 0.25, "raise": -0.2, "offhand": 0.2, "gaze": -0.08, "sink": 0.08}},
           "ranks": [
             {
               "id": "ronin_cloud_path.flow.1",
@@ -859,8 +833,7 @@
               "operations": [
                 {"op": "add", "stat": "turnRate", "value": 7}
               ],
-              "animation": {"lean": 0.15},
-              "visual": {"ghosts": 1}
+              "animation": {"lean": 0.15}
             },
             {
               "id": "ronin_cloud_path.flow.2",
@@ -873,8 +846,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "stage", "mode": "dash", "aim": "wish", "distance": 3, "seconds": 0.26, "pause": 0.08, "brush": 0.5}
-              ],
-              "visual": {"ghosts": 1}
+              ]
             },
             {
               "id": "ronin_cloud_path.flow.3",
@@ -889,8 +861,7 @@
                 {"op": "enable", "flag": "through_bodies"},
                 {"op": "enable", "flag": "evasive"},
                 {"op": "add", "stat": "distance", "value": 2.5}
-              ],
-              "visual": {"ghosts": 2}
+              ]
             }
           ]
         },
@@ -899,6 +870,7 @@
           "name": "Glut",
           "text": "Der Weg brennt nach.",
           "colour": [1.0, 0.247, 0.176],
+          "signature": {"motif": "ember", "sound": "spark_heal", "pitch": 1.3, "gesture": {"twist": 0.34, "bow": 0.18, "sweep": 0.35, "raise": 0.1, "offhand": 0.1, "sink": 0.07}},
           "ranks": [
             {
               "id": "ronin_cloud_path.ember.1",
@@ -910,8 +882,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "travel", "effect": "zone", "every": 1.2, "zone": {"kind": "trail", "life": 3, "radius": 1, "tick": 0.6, "damage": 4, "maxAlive": 8}}
-              ],
-              "visual": {"embers": 1}
+              ]
             },
             {
               "id": "ronin_cloud_path.ember.2",
@@ -924,8 +895,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "finale", "effect": "burst", "damage": 10, "radius": 2.5}
-              ],
-              "visual": {"arcs": 1}
+              ]
             },
             {
               "id": "ronin_cloud_path.ember.3",
@@ -938,8 +908,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "finale", "effect": "volley", "count": 4, "damage": 6}
-              ],
-              "visual": {"arcs": 1, "embers": 1}
+              ]
             }
           ]
         },
@@ -948,6 +917,7 @@
           "name": "Eid",
           "text": "Wer geht, laesst Schutz zurueck.",
           "colour": [1.0, 0.678, 0.176],
+          "signature": {"motif": "glint", "sound": "leg_bollwerk_chime", "pitch": 1.7, "gesture": {"twist": -0.1, "bow": -0.1, "sweep": -0.1, "raise": 0.15, "offhand": -0.05, "gaze": 0.16, "sink": 0.02}},
           "ranks": [
             {
               "id": "ronin_cloud_path.oath.1",
@@ -959,8 +929,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "field", "life": 3, "radius": 1.6, "tick": 0.2, "shield": 6, "atStart": true}}
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "ronin_cloud_path.oath.2",
@@ -973,8 +942,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.15, "seconds": 3, "radius": 5}
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "ronin_cloud_path.oath.3",
@@ -988,8 +956,7 @@
               "operations": [
                 {"op": "add", "stat": "evadeTo", "value": 0.2},
                 {"op": "trigger", "on": "warded", "effect": "refund", "seconds": 1.5, "limit": 1}
-              ],
-              "visual": {"gears": 1, "embers": 1}
+              ]
             }
           ]
         }
@@ -1005,8 +972,7 @@
           "compatibility": {"overlap": "sequence"},
           "operations": [
             {"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 6, "radius": 2.2}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         },
         {
           "id": "ronin_cloud_path.bridge.2",
@@ -1018,8 +984,7 @@
           "compatibility": {"overlap": "sequence"},
           "operations": [
             {"op": "trigger", "on": "travel", "effect": "zone", "every": 1.6, "zone": {"kind": "trail", "life": 3, "radius": 1.2, "tick": 0.2, "shield": 6, "maxAlive": 6}}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         },
         {
           "id": "ronin_cloud_path.bridge.3",
@@ -1032,8 +997,7 @@
           "operations": [
             {"op": "trigger", "on": "finale", "effect": "shield", "amount": 12, "seconds": 5},
             {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.15, "seconds": 2}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         }
       ],
       "crown": {
@@ -1049,7 +1013,7 @@
           {"op": "trigger", "on": "finale", "effect": "burst", "damage": 8, "radius": 3}
         ],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Wolken-Schrittfeder", "text": "+0,06 m Weg.", "add": {"distance": 0.06}},
@@ -1127,6 +1091,7 @@
           "name": "Fluss",
           "text": "Das Siegel wandert mit.",
           "colour": [0.149, 0.949, 0.8],
+          "signature": {"motif": "mote", "sound": "dodge", "pitch": 0.6, "gesture": {"twist": 0.14, "roll": 0.1, "bow": -0.1, "sweep": 0.2, "raise": 0.25, "offhand": 0.2, "gaze": -0.14, "sink": 0.03}},
           "ranks": [
             {
               "id": "ronin_sky_seal.flow.1",
@@ -1138,8 +1103,7 @@
               "compatibility": {"overlap": "stack"},
               "operations": [
                 {"op": "add", "stat": "distance", "value": 3}
-              ],
-              "visual": {"ghosts": 1}
+              ]
             },
             {
               "id": "ronin_sky_seal.flow.2",
@@ -1152,8 +1116,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "stage", "mode": "dash", "aim": "wish", "distance": 2, "seconds": 0.3, "pause": 0.14, "recast": 0.667}
-              ],
-              "visual": {"ghosts": 1}
+              ]
             },
             {
               "id": "ronin_sky_seal.flow.3",
@@ -1167,8 +1130,7 @@
               "operations": [
                 {"op": "enable", "flag": "through_bodies"},
                 {"op": "add", "stat": "distance", "value": 1.5}
-              ],
-              "visual": {"ghosts": 2}
+              ]
             }
           ]
         },
@@ -1177,6 +1139,7 @@
           "name": "Glut",
           "text": "Das Siegel verbrennt.",
           "colour": [1.0, 0.247, 0.176],
+          "signature": {"motif": "edge", "sound": "grenade_blast", "pitch": 1.9, "gesture": {"twist": 0.12, "bow": 0.28, "sweep": 0.15, "raise": -0.25, "offhand": 0.15, "gaze": 0.1, "sink": 0.1}},
           "ranks": [
             {
               "id": "ronin_sky_seal.ember.1",
@@ -1188,8 +1151,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
                 {"op": "trigger", "on": "pulse", "effect": "burst", "damage": 6, "radius": 5}
-              ],
-              "visual": {"embers": 1}
+              ]
             },
             {
               "id": "ronin_sky_seal.ember.2",
@@ -1202,8 +1164,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "vortex", "life": 2.6, "radius": 6, "tick": 0.4, "pull": 0.8}}
-              ],
-              "visual": {"arcs": 1}
+              ]
             },
             {
               "id": "ronin_sky_seal.ember.3",
@@ -1216,8 +1177,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "finale", "effect": "burst", "damage": 24, "radius": 5, "vfx": "ground_crack"}
-              ],
-              "visual": {"arcs": 1, "embers": 1}
+              ]
             }
           ]
         },
@@ -1226,6 +1186,7 @@
           "name": "Eid",
           "text": "Das Siegel behuetet.",
           "colour": [1.0, 0.678, 0.176],
+          "signature": {"motif": "gear", "sound": "leg_bollwerk_chime", "pitch": 0.85, "gesture": {"bow": 0.16, "raise": -0.1, "gaze": 0.18, "sink": 0.12}},
           "ranks": [
             {
               "id": "ronin_sky_seal.oath.1",
@@ -1237,8 +1198,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
                 {"op": "trigger", "on": "pulse", "effect": "shield", "amount": 4, "radius": 5, "seconds": 5}
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "ronin_sky_seal.oath.2",
@@ -1251,8 +1211,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "start", "effect": "guard", "amount": 0.15, "seconds": 4, "radius": 5}
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "ronin_sky_seal.oath.3",
@@ -1265,8 +1224,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
                 {"op": "trigger", "on": "pulse", "effect": "quicken", "seconds": 0.3}
-              ],
-              "visual": {"gears": 1, "embers": 1}
+              ]
             }
           ]
         }
@@ -1282,8 +1240,7 @@
           "compatibility": {"overlap": "sequence"},
           "operations": [
             {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "trail", "life": 3, "radius": 3, "tick": 0.6, "damage": 4}}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         },
         {
           "id": "ronin_sky_seal.bridge.2",
@@ -1295,8 +1252,7 @@
           "compatibility": {"overlap": "sequence"},
           "operations": [
             {"op": "trigger", "on": "finale", "effect": "shield", "amount": 12, "radius": 5, "seconds": 6}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         },
         {
           "id": "ronin_sky_seal.bridge.3",
@@ -1308,8 +1264,7 @@
           "compatibility": {"overlap": "sequence"},
           "operations": [
             {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 3, "radius": 5}
-          ],
-          "visual": {"gears": 1, "arcs": 1}
+          ]
         }
       ],
       "crown": {
@@ -1324,7 +1279,7 @@
           {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "field", "life": 3, "radius": 5, "tick": 0.5, "damage": 5}}
         ],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "cooldown", "name": "Siegel-Schwungrad", "text": "-0,25 s Abklingzeit.", "add": {"cooldown": -0.25}},

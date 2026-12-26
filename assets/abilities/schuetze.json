@@ -17,6 +17,7 @@
           "name": "Beweglichkeit",
           "text": "Der Schuetze schiesst aus der Bewegung.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "afterimage", "sound": "dodge", "pitch": 1.5, "gesture": {"twist": 0.2, "roll": 0.14, "bow": 0.05, "sink": 0.08}},
           "ranks": [
             {
               "id": "aether_pulse.mobility.1",
@@ -27,8 +28,7 @@
               "priority": 110,
               "compatibility": {"overlap": "stack"},
               "operations": [{"op": "enable", "flag": "any_direction"}],
-              "animation": {"lean": 0.12},
-              "visual": {"ghosts": 1}
+              "animation": {"lean": 0.12}
             },
             {
               "id": "aether_pulse.mobility.2",
@@ -40,8 +40,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "strafe", "aim": "wish", "distance": 1.0, "seconds": 0.2, "recast": 0.6}],
-              "animation": {"twist": 0.2},
-              "visual": {"ghosts": 1}
+              "animation": {"twist": 0.2}
             },
             {
               "id": "aether_pulse.mobility.3",
@@ -57,8 +56,7 @@
                 {"op": "multiply", "stat": "distance", "value": 1.6},
                 {"op": "enable", "flag": "evasive"}
               ],
-              "animation": {"lean": 0.18, "crouch": 0.06},
-              "visual": {"ghosts": 2, "embers": 1}
+              "animation": {"lean": 0.18, "crouch": 0.06}
             }
           ]
         },
@@ -67,6 +65,7 @@
           "name": "Energie",
           "text": "Das Geschoss entlaedt sich ueber viele Gegner.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "glint", "sound": "leg_schuetze_hum", "pitch": 1.6, "gesture": {"twist": -0.12, "bow": -0.16, "gaze": -0.06, "sink": 0.02}},
           "ranks": [
             {
               "id": "aether_pulse.energy.1",
@@ -76,8 +75,7 @@
               "phase": "aftermath",
               "priority": 210,
               "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
-              "operations": [{"op": "trigger", "on": "impact", "effect": "volley", "count": 2, "angle": 0.7, "damage": 6}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "impact", "effect": "volley", "count": 2, "angle": 0.7, "damage": 6}]
             },
             {
               "id": "aether_pulse.energy.2",
@@ -93,8 +91,7 @@
                 {"op": "add", "stat": "volleyAngle", "value": 0.16},
                 {"op": "set", "stat": "volleyShare", "value": 0.35}
               ],
-              "animation": {"reach": 0.2},
-              "visual": {"arcs": 1}
+              "animation": {"reach": 0.2}
             },
             {
               "id": "aether_pulse.energy.3",
@@ -106,7 +103,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
               "operations": [{"op": "trigger", "on": "impact", "effect": "burst", "damage": 5, "radius": 2.4, "depth": 1}],
-              "visual": {"arcs": 2, "size": 0.15}
+              "visual": {"size": 0.15}
             }
           ]
         },
@@ -115,6 +112,7 @@
           "name": "Technik",
           "text": "Drohnen und Relais tragen den Puls weiter.",
           "colour": [1.0, 0.68, 0.18],
+          "signature": {"motif": "gear", "sound": "step_grate", "pitch": 1.2, "gesture": {"twist": 0.08, "roll": -0.06, "bow": 0.08, "gaze": 0.14, "sink": 0.04}},
           "ranks": [
             {
               "id": "aether_pulse.technology.1",
@@ -127,8 +125,7 @@
               "operations": [
                 {"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "scout", "life": 5, "radius": 14, "ahead": 0}},
                 {"op": "add", "stat": "ricochet", "value": 1}
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "aether_pulse.technology.2",
@@ -140,8 +137,7 @@
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "sequence", "needs": ["projectile", "node"]},
-              "operations": [{"op": "trigger", "on": "release", "effect": "echo", "count": 2}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "release", "effect": "echo", "count": 2}]
             },
             {
               "id": "aether_pulse.technology.3",
@@ -160,8 +156,7 @@
                   "depth": 1,
                   "zone": {"kind": "relay", "life": 4, "radius": 6, "tick": 0.8, "damage": 3, "maxAlive": 2}
                 }
-              ],
-              "visual": {"gears": 2}
+              ]
             }
           ]
         }
@@ -175,8 +170,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 6, "radius": 2.6}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 6, "radius": 2.6}]
         },
         {
           "id": "aether_pulse.bridge.2",
@@ -186,8 +180,7 @@
           "phase": "effect",
           "priority": 410,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "drone", "life": 6, "radius": 12, "tick": 0.9, "damage": 5, "ahead": 0}}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "drone", "life": 6, "radius": 12, "tick": 0.9, "damage": 5, "ahead": 0}}]
         },
         {
           "id": "aether_pulse.bridge.3",
@@ -197,8 +190,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 2.5}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 2.5}]
         }
       ],
       "crown": {
@@ -211,7 +203,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 8, "damage": 6, "radius": 9}, {"op": "add", "stat": "damage", "value": 6}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Aether-Sprungfeder", "text": "+0,01 m Weg.", "add": {"distance": 0.014}},
@@ -286,6 +278,7 @@
           "name": "Absetzer",
           "text": "Der Schuetze bleibt nach dem Aufbau nicht stehen.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "wisp", "sound": "skill_backjump", "pitch": 1.2, "gesture": {"twist": -0.24, "roll": 0.1, "bow": -0.08, "offhand": 0.1, "gaze": -0.1, "sink": 0.05}},
           "ranks": [
             {
               "id": "clockwork_drone.flight.1",
@@ -296,8 +289,7 @@
               "priority": 110,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "backstep", "aim": "back", "distance": 2.0, "seconds": 0.24, "evasive": true}],
-              "animation": {"lean": -0.12},
-              "visual": {"ghosts": 1}
+              "animation": {"lean": -0.12}
             },
             {
               "id": "clockwork_drone.flight.2",
@@ -308,8 +300,7 @@
               "phase": "effect",
               "priority": 120,
               "compatibility": {"overlap": "stack", "needs": ["zone"]},
-              "operations": [{"op": "enable", "flag": "zone_follows"}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "enable", "flag": "zone_follows"}]
             },
             {
               "id": "clockwork_drone.flight.3",
@@ -325,8 +316,7 @@
                 {"op": "multiply", "stat": "distance", "value": 2},
                 {"op": "enable", "flag": "through_bodies"}
               ],
-              "animation": {"reach": 0.4},
-              "visual": {"ghosts": 2}
+              "animation": {"reach": 0.4}
             }
           ]
         },
@@ -335,6 +325,7 @@
           "name": "Bewaffnung",
           "text": "Die Drohne wird zum Geschuetz.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "edge", "sound": "rifle_vent", "pitch": 1.4, "gesture": {"twist": 0.2, "bow": 0.14, "offhand": 0.05, "sink": 0.07}},
           "ranks": [
             {
               "id": "clockwork_drone.arms.1",
@@ -344,8 +335,7 @@
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "stack", "needs": ["projectile"]},
-              "operations": [{"op": "add", "stat": "volley", "value": 1}, {"op": "add", "stat": "volleyAngle", "value": 0.12}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "add", "stat": "volley", "value": 1}, {"op": "add", "stat": "volleyAngle", "value": 0.12}]
             },
             {
               "id": "clockwork_drone.arms.2",
@@ -356,8 +346,7 @@
               "phase": "aftermath",
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
-              "operations": [{"op": "trigger", "on": "impact", "effect": "burst", "damage": 5, "radius": 2}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "impact", "effect": "burst", "damage": 5, "radius": 2}]
             },
             {
               "id": "clockwork_drone.arms.3",
@@ -368,8 +357,7 @@
               "phase": "aftermath",
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 45, "radius": 5, "stun": 1, "vfx": "ground_crack"}],
-              "visual": {"arcs": 2}
+              "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 45, "radius": 5, "stun": 1, "vfx": "ground_crack"}]
             }
           ]
         },
@@ -378,6 +366,7 @@
           "name": "Werkstatt",
           "text": "Die Drohne hilft der ganzen Gruppe.",
           "colour": [0.35, 1.0, 0.42],
+          "signature": {"motif": "gear", "sound": "amb_clank", "pitch": 1.6, "gesture": {"twist": 0.06, "roll": -0.1, "bow": 0.18, "offhand": 0.15, "gaze": 0.18, "sink": 0.06}},
           "ranks": [
             {
               "id": "clockwork_drone.workshop.1",
@@ -387,8 +376,7 @@
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "mend", "heal": 2, "radius": 6}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "mend", "heal": 2, "radius": 6}]
             },
             {
               "id": "clockwork_drone.workshop.2",
@@ -406,8 +394,7 @@
                   "effect": "zone",
                   "zone": {"kind": "vortex", "life": 2.5, "radius": 5, "tick": 0.5, "pull": 1.1, "slow": 0.3}
                 }
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "clockwork_drone.workshop.3",
@@ -418,8 +405,7 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
-              "operations": [{"op": "trigger", "on": "impact", "effect": "refund", "seconds": 0.3}],
-              "visual": {"gears": 1, "embers": 1}
+              "operations": [{"op": "trigger", "on": "impact", "effect": "refund", "seconds": 0.3}]
             }
           ]
         }
@@ -433,8 +419,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 12, "radius": 3}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 12, "radius": 3}]
         },
         {
           "id": "clockwork_drone.bridge.2",
@@ -444,8 +429,7 @@
           "phase": "effect",
           "priority": 410,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "effect", "effect": "volley", "count": 6, "damage": 7, "radius": 11}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "effect", "effect": "volley", "count": 6, "damage": 7, "radius": 11}]
         },
         {
           "id": "clockwork_drone.bridge.3",
@@ -455,8 +439,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "trail", "life": 5, "radius": 3, "tick": 0.5, "slow": 0.45, "atStart": true}}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "trail", "life": 5, "radius": 3, "tick": 0.5, "slow": 0.45, "atStart": true}}]
         }
       ],
       "crown": {
@@ -469,7 +452,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "add", "stat": "zone.life", "value": 4}, {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "relay", "life": 8, "radius": 8, "tick": 0.7, "damage": 7, "ahead": 3}}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Uhrwerk-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
@@ -542,6 +525,7 @@
           "name": "Sog",
           "text": "Schneller, weiter, lenkbar.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "thread", "sound": "dodge", "pitch": 1.2, "gesture": {"twist": 0.26, "roll": 0.18, "bow": 0.1, "sink": 0.1}},
           "ranks": [
             {
               "id": "slipstream_step.wake.1",
@@ -552,8 +536,7 @@
               "priority": 110,
               "compatibility": {"overlap": "stack"},
               "operations": [{"op": "set", "stat": "turnRate", "value": 7}],
-              "animation": {"lean": 0.12},
-              "visual": {"ghosts": 1}
+              "animation": {"lean": 0.12}
             },
             {
               "id": "slipstream_step.wake.2",
@@ -564,8 +547,7 @@
               "phase": "travel",
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "dash", "aim": "wish", "distance": 3.5, "seconds": 0.22, "through": true, "evasive": true}],
-              "visual": {"ghosts": 2}
+              "operations": [{"op": "stage", "mode": "dash", "aim": "wish", "distance": 3.5, "seconds": 0.22, "through": true, "evasive": true}]
             },
             {
               "id": "slipstream_step.wake.3",
@@ -576,8 +558,7 @@
               "phase": "aftermath",
               "priority": 130,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.35, "seconds": 3}],
-              "visual": {"ghosts": 1, "embers": 1}
+              "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.35, "seconds": 3}]
             }
           ]
         },
@@ -586,6 +567,7 @@
           "name": "Funken",
           "text": "Der Sog wird zur Waffe.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "ember", "sound": "ricochet", "pitch": 1.7, "gesture": {"twist": -0.22, "roll": -0.1, "bow": 0.06, "gaze": -0.06, "sink": 0.06, "turn": true}},
           "ranks": [
             {
               "id": "slipstream_step.sparks.1",
@@ -603,8 +585,7 @@
                   "every": 1.3,
                   "zone": {"kind": "trail", "life": 3, "radius": 1.2, "tick": 0.5, "damage": 4, "maxAlive": 8}
                 }
-              ],
-              "visual": {"embers": 2}
+              ]
             },
             {
               "id": "slipstream_step.sparks.2",
@@ -616,8 +597,7 @@
               "priority": 220,
               "compatibility": {"overlap": "stack"},
               "operations": [{"op": "add", "stat": "damage", "value": 12}, {"op": "add", "stat": "pathWidth", "value": 1.3}],
-              "animation": {"spins": 1},
-              "visual": {"arcs": 2}
+              "animation": {"spins": 1}
             },
             {
               "id": "slipstream_step.sparks.3",
@@ -629,7 +609,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 14, "radius": 3, "knockback": 2}],
-              "visual": {"arcs": 1, "size": 0.15}
+              "visual": {"size": 0.15}
             }
           ]
         },
@@ -638,6 +618,7 @@
           "name": "Nachlader",
           "text": "Der Sprint laedt das Gewehr.",
           "colour": [1.0, 0.68, 0.18],
+          "signature": {"motif": "gear", "sound": "rifle_vent", "pitch": 1.1, "gesture": {"twist": 0.1, "bow": 0.14, "gaze": 0.2, "sink": 0.05}},
           "ranks": [
             {
               "id": "slipstream_step.reload.1",
@@ -647,8 +628,7 @@
               "phase": "cast",
               "priority": 310,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "relay", "life": 4, "radius": 6, "tick": 0.7, "damage": 6}}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "relay", "life": 4, "radius": 6, "tick": 0.7, "damage": 6}}]
             },
             {
               "id": "slipstream_step.reload.2",
@@ -659,8 +639,7 @@
               "phase": "travel",
               "priority": 320,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "empower", "amount": 0.25, "seconds": 4}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "warded", "effect": "empower", "amount": 0.25, "seconds": 4}]
             },
             {
               "id": "slipstream_step.reload.3",
@@ -672,8 +651,7 @@
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 6, "damage": 9}],
-              "animation": {"reach": 0.5},
-              "visual": {"gears": 2}
+              "animation": {"reach": 0.5}
             }
           ]
         }
@@ -687,8 +665,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "chain", "count": 3, "damage": 9, "radius": 6}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "chain", "count": 3, "damage": 9, "radius": 6}]
         },
         {
           "id": "slipstream_step.bridge.2",
@@ -698,8 +675,7 @@
           "phase": "effect",
           "priority": 410,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "travel", "effect": "zone", "every": 2.5, "zone": {"kind": "trail", "life": 3, "radius": 1.8, "tick": 0.5, "damage": 4}}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "travel", "effect": "zone", "every": 2.5, "zone": {"kind": "trail", "life": 3, "radius": 1.8, "tick": 0.5, "damage": 4}}]
         },
         {
           "id": "slipstream_step.bridge.3",
@@ -709,8 +685,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "refund", "seconds": 1.2}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "finale", "effect": "refund", "seconds": 1.2}]
         }
       ],
       "crown": {
@@ -723,7 +698,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "multiply", "stat": "distance", "value": 1.15}, {"op": "trigger", "on": "finale", "effect": "burst", "damage": 24, "radius": 4, "knockback": 2}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Sog-Siebenmeile", "text": "+0,03 m Weg.", "add": {"distance": 0.029}},
@@ -795,6 +770,7 @@
           "name": "Rueckstoss",
           "text": "Der Druck traegt den Schuetzen.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "wisp", "sound": "skill_vent", "pitch": 1.5, "gesture": {"twist": -0.2, "roll": -0.12, "bow": -0.14, "sink": 0.08}},
           "ranks": [
             {
               "id": "concussive_field.recoil.1",
@@ -804,8 +780,7 @@
               "phase": "cast",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "any_direction"}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "enable", "flag": "any_direction"}]
             },
             {
               "id": "concussive_field.recoil.2",
@@ -817,8 +792,7 @@
               "priority": 120,
               "compatibility": {"overlap": "replace"},
               "operations": [{"op": "reshape", "mode": "leap", "height": 1.2}, {"op": "multiply", "stat": "distance", "value": 1.5}],
-              "animation": {"reach": 0.3},
-              "visual": {"ghosts": 1}
+              "animation": {"reach": 0.3}
             },
             {
               "id": "concussive_field.recoil.3",
@@ -830,8 +804,7 @@
               "priority": 130,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "dash", "aim": "wish", "distance": 2.8, "seconds": 0.22, "evasive": true}],
-              "animation": {"lean": 0.12},
-              "visual": {"ghosts": 2}
+              "animation": {"lean": 0.12}
             }
           ]
         },
@@ -840,6 +813,7 @@
           "name": "Druck",
           "text": "Das Feld schlaegt zurueck.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "halo", "sound": "leg_schuetze_hum", "pitch": 0.7, "gesture": {"twist": 0.14, "bow": 0.2, "gaze": 0.08, "sink": 0.1}},
           "ranks": [
             {
               "id": "concussive_field.pressure.1",
@@ -849,8 +823,7 @@
               "phase": "cast",
               "priority": 210,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 6.5, "amount": 2.5}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 6.5, "amount": 2.5}]
             },
             {
               "id": "concussive_field.pressure.2",
@@ -861,8 +834,7 @@
               "phase": "aftermath",
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 20, "radius": 4, "knockback": 2.5, "vfx": "ground_crack"}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 20, "radius": 4, "knockback": 2.5, "vfx": "ground_crack"}]
             },
             {
               "id": "concussive_field.pressure.3",
@@ -873,8 +845,7 @@
               "phase": "effect",
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "hit", "effect": "chain", "count": 2, "damage": 8, "radius": 6, "limit": 3}],
-              "visual": {"arcs": 2}
+              "operations": [{"op": "trigger", "on": "hit", "effect": "chain", "count": 2, "damage": 8, "radius": 6, "limit": 3}]
             }
           ]
         },
@@ -883,6 +854,7 @@
           "name": "Anlage",
           "text": "Das Feld wird zur Stellung.",
           "colour": [1.0, 0.68, 0.18],
+          "signature": {"motif": "gear", "sound": "hit_metal", "pitch": 0.8, "gesture": {"twist": 0.06, "roll": 0.08, "bow": 0.12, "gaze": 0.16, "sink": 0.06}},
           "ranks": [
             {
               "id": "concussive_field.works.1",
@@ -892,8 +864,7 @@
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "volley", "count": 8, "damage": 7}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "effect", "effect": "volley", "count": 8, "damage": 7}]
             },
             {
               "id": "concussive_field.works.2",
@@ -911,8 +882,7 @@
                   "effect": "zone",
                   "zone": {"kind": "field", "life": 3, "radius": 2.4, "tick": 0.5, "damage": 3, "slow": 0.4, "maxAlive": 2}
                 }
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "concussive_field.works.3",
@@ -923,8 +893,7 @@
               "phase": "effect",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "shield", "amount": 5, "radius": 3.5, "seconds": 4}],
-              "visual": {"gears": 2}
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "shield", "amount": 5, "radius": 3.5, "seconds": 4}]
             }
           ]
         }
@@ -938,8 +907,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "pull", "radius": 5, "amount": 1.5}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "pull", "radius": 5, "amount": 1.5}]
         },
         {
           "id": "concussive_field.bridge.2",
@@ -950,7 +918,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "damage", "value": 8}, {"op": "add", "stat": "slowTime", "value": 1.5}],
-          "visual": {"gears": 1, "arcs": 1, "size": 0.15}
+          "visual": {"size": 0.15}
         },
         {
           "id": "concussive_field.bridge.3",
@@ -960,8 +928,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 20, "seconds": 4}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 20, "seconds": 4}]
         }
       ],
       "crown": {
@@ -974,7 +941,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "vortex", "life": 3, "radius": 5, "tick": 0.4, "damage": 5, "pull": 1.2}}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Druck-Sprungfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
@@ -1056,6 +1023,7 @@
           "name": "Fahrwerk",
           "text": "Feuern im vollen Lauf.",
           "colour": [0.15, 0.95, 0.8],
+          "signature": {"motif": "afterimage", "sound": "swing_staff", "pitch": 1.15, "gesture": {"twist": 0.18, "roll": 0.1, "bow": 0.1, "sink": 0.12}},
           "ranks": [
             {
               "id": "overclock_barrage.chassis.1",
@@ -1065,8 +1033,7 @@
               "phase": "cast",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "any_direction"}],
-              "visual": {"ghosts": 1}
+              "operations": [{"op": "enable", "flag": "any_direction"}]
             },
             {
               "id": "overclock_barrage.chassis.2",
@@ -1078,8 +1045,7 @@
               "priority": 120,
               "compatibility": {"overlap": "stack"},
               "operations": [{"op": "set", "stat": "turnRate", "value": 5}, {"op": "multiply", "stat": "distance", "value": 1.5}],
-              "animation": {"lean": 0.1},
-              "visual": {"ghosts": 1}
+              "animation": {"lean": 0.1}
             },
             {
               "id": "overclock_barrage.chassis.3",
@@ -1090,8 +1056,7 @@
               "phase": "aftermath",
               "priority": 130,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "backstep", "aim": "back", "distance": 2.8, "seconds": 0.34, "evasive": true, "recast": 1, "recasts": 2}],
-              "visual": {"ghosts": 2}
+              "operations": [{"op": "stage", "mode": "backstep", "aim": "back", "distance": 2.8, "seconds": 0.34, "evasive": true, "recast": 1, "recasts": 2}]
             }
           ]
         },
@@ -1100,6 +1065,7 @@
           "name": "Ueberdruck",
           "text": "Mehr Zerstoerung je Bolzen.",
           "colour": [1.0, 0.25, 0.18],
+          "signature": {"motif": "glint", "sound": "leg_schuetze_hum", "pitch": 1.25, "gesture": {"twist": -0.1, "roll": -0.06, "bow": -0.2, "gaze": -0.1, "sink": 0.03}},
           "ranks": [
             {
               "id": "overclock_barrage.overpressure.1",
@@ -1109,8 +1075,7 @@
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "stack", "needs": ["projectile"]},
-              "operations": [{"op": "add", "stat": "homing", "value": 3.2}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "add", "stat": "homing", "value": 3.2}]
             },
             {
               "id": "overclock_barrage.overpressure.2",
@@ -1121,8 +1086,7 @@
               "phase": "aftermath",
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
-              "operations": [{"op": "trigger", "on": "impact", "effect": "burst", "damage": 5, "radius": 1.8}],
-              "visual": {"arcs": 1}
+              "operations": [{"op": "trigger", "on": "impact", "effect": "burst", "damage": 5, "radius": 1.8}]
             },
             {
               "id": "overclock_barrage.overpressure.3",
@@ -1135,7 +1099,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 5, "angle": 0.22, "damage": 20}],
               "animation": {"reach": 0.3},
-              "visual": {"arcs": 2, "size": 0.15}
+              "visual": {"size": 0.15}
             }
           ]
         },
@@ -1144,6 +1108,7 @@
           "name": "Kuehlung",
           "text": "Maschinen schiessen mit.",
           "colour": [1.0, 0.68, 0.18],
+          "signature": {"motif": "wisp", "sound": "rifle_vent", "pitch": 0.8, "gesture": {"twist": 0.08, "bow": 0.12, "gaze": 0.14, "sink": 0.05}},
           "ranks": [
             {
               "id": "overclock_barrage.cooling.1",
@@ -1157,8 +1122,7 @@
                 {"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "scout", "life": 5, "radius": 14}},
                 {"op": "trigger", "on": "release", "effect": "echo", "count": 1},
                 {"op": "set", "stat": "echoShare", "value": 0.35}
-              ],
-              "visual": {"gears": 1}
+              ]
             },
             {
               "id": "overclock_barrage.cooling.2",
@@ -1169,8 +1133,7 @@
               "phase": "aftermath",
               "priority": 320,
               "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
-              "operations": [{"op": "trigger", "on": "impact", "effect": "refund", "seconds": 0.8}],
-              "visual": {"gears": 1, "embers": 1}
+              "operations": [{"op": "trigger", "on": "impact", "effect": "refund", "seconds": 0.8}]
             },
             {
               "id": "overclock_barrage.cooling.3",
@@ -1181,8 +1144,7 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "relay", "life": 7, "radius": 7, "tick": 0.6, "damage": 8}}],
-              "visual": {"gears": 2}
+              "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "relay", "life": 7, "radius": 7, "tick": 0.6, "damage": 8}}]
             }
           ]
         }
@@ -1196,8 +1158,7 @@
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "travel", "effect": "zone", "every": 2, "zone": {"kind": "trail", "life": 3, "radius": 2, "tick": 0.5, "damage": 6}}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "travel", "effect": "zone", "every": 2, "zone": {"kind": "trail", "life": 3, "radius": 2, "tick": 0.5, "damage": 6}}]
         },
         {
           "id": "overclock_barrage.bridge.2",
@@ -1208,7 +1169,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "damage", "value": 5}, {"op": "add", "stat": "cooldown", "value": -6}],
-          "visual": {"gears": 1, "arcs": 1, "size": 0.15}
+          "visual": {"size": 0.15}
         },
         {
           "id": "overclock_barrage.bridge.3",
@@ -1218,8 +1179,7 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "guard", "amount": 0.25, "seconds": 3}],
-          "visual": {"gears": 1, "arcs": 1}
+          "operations": [{"op": "trigger", "on": "start", "effect": "guard", "amount": 0.25, "seconds": 3}]
         }
       ],
       "crown": {
@@ -1232,7 +1192,7 @@
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "damage": 40, "radius": 6, "stun": 0.8}, {"op": "add", "stat": "damage", "value": 4}],
         "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "visual": {"size": 0.15}
       },
       "facets": [
         {"id": "distance", "name": "Kessel-Siebenmeile", "text": "+0,04 m Weg.", "add": {"distance": 0.036}},
