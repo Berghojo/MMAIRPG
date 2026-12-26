@@ -21,17 +21,24 @@ float visualScale(const SkillDef& def) { return std::clamp(def.evolution.size, 0
 bool isEclipse(AbilityId id) { return id == AbilityId::EclipseDance; }
 bool hasBuiltInGhosts(AbilityId id) { return id == AbilityId::SlipstreamStep || id == AbilityId::Shadowstep || id == AbilityId::EclipseDance; }
 
+EffectKind sealOfClass(ClassId cls) { return cls == ClassId::Ronin ? EffectKind::MoonSeal : EffectKind::GroundRune; }
+bool liesOnGround(EffectKind kind) {
+    return kind == EffectKind::GroundRune || kind == EffectKind::MoonSeal || kind == EffectKind::GroundCrack || kind == EffectKind::Shockwave;
+}
+Vec3 vanishingSmoke(ClassId cls) { return cls == ClassId::Feldscher ? Vec3{0.08f, 0.42f, 0.26f} : Vec3{0.26f, 0.1f, 0.48f}; }
+
 struct Brush {
     EffectPalette palette;
     const EffectAnchor& at;
     std::vector<EffectShape>& out;
+    EffectKind seal = EffectKind::GroundRune;
 
     EffectShape& add(EffectKind kind, Vec3 offset, float size, float age) {
         EffectShape s;
         s.kind = kind;
         s.pos = at.pos + offset;
         s.size = size;
-        s.up = kind == EffectKind::GroundRune || kind == EffectKind::GroundCrack || kind == EffectKind::Shockwave ? at.up : Vec3{0, 1, 0};
+        s.up = liesOnGround(kind) ? at.up : Vec3{0, 1, 0};
         s.yaw = at.yaw;
         s.color = palette.tone;
         s.accent = palette.accent;
@@ -122,7 +129,7 @@ void appendSingleThemeExtension(const SkillDef& def, int themeIdx, float weight,
     const float reach = std::clamp(std::max(def.radius, 1.8f) * 0.85f, 1.5f, 3.8f);
     const float strength = 0.42f + 0.35f * weight;
     const Vec3 front = ahead(anchor.yaw);
-    Brush b{AbilityVisualController::palette(def, themeIdx), anchor, out};
+    Brush b{AbilityVisualController::palette(def, themeIdx), anchor, out, sealOfClass(classOfAbility(def.look))};
     switch (cls) {
         case ClassId::Bollwerk:
             if (themeIdx == 0) {
@@ -175,7 +182,7 @@ void appendSingleThemeExtension(const SkillDef& def, int themeIdx, float weight,
             } else if (themeIdx == 1) {
                 b.slash(reach * 0.96f, 2.7f, 0.1f, CHEST, progress).alpha = strength * 0.82f;
             } else {
-                b.add(EffectKind::GroundRune, {}, std::min(reach, 2.6f), progress).alpha = strength * 0.52f;
+                b.add(b.seal, {}, std::min(reach, 2.6f), progress).alpha = strength * 0.52f;
             }
             return;
         case ClassId::Count: return;
@@ -193,7 +200,7 @@ void appendThemeMarkerExtension(const SkillDef& def, const EffectAnchor& anchor,
     const ClassId cls = classOfAbility(def.look);
     const float reach = std::clamp(std::max(def.radius, 1.8f) * 0.9f, 1.6f, 4.0f);
     const int mainDir = dominantTheme(def);
-    Brush b{AbilityVisualController::palette(def, mainDir), anchor, out};
+    Brush b{AbilityVisualController::palette(def, mainDir), anchor, out, sealOfClass(classOfAbility(def.look))};
     if (cls == ClassId::Schuetze) {
         const Vec3 muzzle = ahead(anchor.yaw) * (MUZZLE_AHEAD * anchor.scale) + Vec3{0, MUZZLE_HEIGHT * anchor.scale, 0};
         b.add(EffectKind::Shockwave, {}, 1.6f, progress).alpha = 0.42f;
@@ -217,12 +224,12 @@ void appendClassMastery(const SkillDef& def, float time, float shown, const Effe
     const Vec3 front = ahead(anchor.yaw), right = rightSide(anchor.yaw);
     const int mainDir = dominantTheme(def);
     const int secondDir = secondaryTheme(def, mainDir);
-    Brush primary{AbilityVisualController::palette(def, mainDir), anchor, out};
-    Brush secondary{AbilityVisualController::palette(def, secondDir), anchor, out};
+    Brush primary{AbilityVisualController::palette(def, mainDir), anchor, out, sealOfClass(classOfAbility(def.look))};
+    Brush secondary{AbilityVisualController::palette(def, secondDir), anchor, out, sealOfClass(classOfAbility(def.look))};
     switch (cls) {
         case ClassId::Bollwerk:
             if (tier >= 1) {
-                EffectShape& ring = primary.add(EffectKind::GroundRune, {}, 0.92f, STEADY_RUNE_AGE);
+                EffectShape& ring = primary.add(primary.seal, {}, 0.92f, STEADY_RUNE_AGE);
                 ring.alpha = 0.36f * shown, ring.yaw = time * 0.55f;
             }
             if (tier >= 2) {
@@ -238,7 +245,7 @@ void appendClassMastery(const SkillDef& def, float time, float shown, const Effe
                 }
             }
             if (tier >= MASTERY_TIERS) {
-                EffectShape& rim = secondary.add(EffectKind::GroundRune, {}, 1.42f, STEADY_RUNE_AGE);
+                EffectShape& rim = secondary.add(secondary.seal, {}, 1.42f, STEADY_RUNE_AGE);
                 rim.alpha = 0.28f * shown, rim.yaw = -time * 0.45f;
                 const float own = std::fmod(time * 1.3f, 1.0f);
                 secondary.add(EffectKind::Star, around(-time * 2.2f, 0.8f, (0.4f + 1.2f * own) * tall), 0.21f, own).alpha = 0.48f * shown;
@@ -246,7 +253,7 @@ void appendClassMastery(const SkillDef& def, float time, float shown, const Effe
             return;
         case ClassId::Feldscher:
             if (tier >= 1) {
-                EffectShape& halo = primary.add(EffectKind::GroundRune, {}, 0.96f, STEADY_RUNE_AGE);
+                EffectShape& halo = primary.add(primary.seal, {}, 0.96f, STEADY_RUNE_AGE);
                 halo.alpha = 0.3f * shown, halo.yaw = time * 0.45f;
             }
             if (tier >= 2) {
@@ -292,7 +299,7 @@ void appendClassMastery(const SkillDef& def, float time, float shown, const Effe
             return;
         case ClassId::Schuetze:
             if (tier >= 1) {
-                EffectShape& reticle = primary.add(EffectKind::GroundRune, {}, 0.8f, STEADY_RUNE_AGE);
+                EffectShape& reticle = primary.add(primary.seal, {}, 0.8f, STEADY_RUNE_AGE);
                 reticle.alpha = 0.3f * shown, reticle.yaw = time * 0.65f;
             }
             if (tier >= 2) {
@@ -314,7 +321,7 @@ void appendClassMastery(const SkillDef& def, float time, float shown, const Effe
             return;
         case ClassId::Ronin:
             if (tier >= 1) {
-                EffectShape& seal = primary.add(EffectKind::GroundRune, {}, 0.9f, STEADY_RUNE_AGE);
+                EffectShape& seal = primary.add(primary.seal, {}, 0.9f, STEADY_RUNE_AGE);
                 seal.alpha = 0.28f * shown, seal.yaw = time * 0.35f;
             }
             if (tier >= 2) {
@@ -345,7 +352,7 @@ void appendThemeStanding(const SkillDef& def, int themeIdx, float weight, float 
     const float tall = anchor.scale;
     const float alpha = (0.28f + 0.26f * weight) * shown;
     const Vec3 front = ahead(anchor.yaw), right = rightSide(anchor.yaw);
-    Brush b{AbilityVisualController::palette(def, themeIdx), anchor, out};
+    Brush b{AbilityVisualController::palette(def, themeIdx), anchor, out, sealOfClass(classOfAbility(def.look))};
     const MotionDef* stage = movingStage(def, time);
     const bool trailGhost = stage && stage->mode != MotionMode::Teleport && !hasBuiltInGhosts(def.look) && stage->distance * travelFraction(*stage, time) >= 0.45f;
     switch (cls) {
@@ -424,7 +431,7 @@ void appendThemeStanding(const SkillDef& def, int themeIdx, float weight, float 
                 EffectShape& cut = b.add(EffectKind::Slash, {0, 1.04f * tall, 0}, 1.02f, 0.3f);
                 cut.yaw += -time * 3.4f, cut.span = 1.05f, cut.height = 0.14f, cut.alpha = alpha;
             } else {
-                EffectShape& seal = b.add(EffectKind::GroundRune, {}, 1.02f, STEADY_RUNE_AGE);
+                EffectShape& seal = b.add(b.seal, {}, 1.02f, STEADY_RUNE_AGE);
                 seal.alpha = alpha * 0.65f, seal.yaw = -time * 0.3f;
             }
             return;
@@ -440,7 +447,7 @@ void appendBridgeHarmonic(const SkillDef& def, float time, float shown, const Ef
     for (int k = 0; k < EVOLUTION_BRIDGES && drawn < 2; ++k) {
         if ((def.evolution.bridges & uint8_t(1u << k)) == 0) continue;
         ++drawn;
-        Brush b{bridgePalette(def, k), anchor, out};
+        Brush b{bridgePalette(def, k), anchor, out, sealOfClass(classOfAbility(def.look))};
         const float own = std::fmod(time * 1.15f + 0.37f * float(k), 1.0f);
         const float angle = time * (k % 2 == 0 ? 2.6f : -2.6f) + float(k) * 2.1f;
         switch (cls) {
@@ -506,7 +513,7 @@ void sign(Brush& b, int collection, float reach, float progress) {
             aroundRing(2, size * 0.5f, 3 * progress, [&](Vec3 at, float) { b.add(EffectKind::GearRing, at + Vec3{0, 0.3f + 0.4f * rise, 0}, 0.32f, progress); });
             break;
         case 4: {
-            b.add(EffectKind::GroundRune, {}, size, progress);
+            b.add(b.seal, {}, size, progress);
             EffectShape& hand = b.add(EffectKind::Streak, {0, 0.1f, 0}, 0.08f, 0.1f + 0.7f * progress);
             hand.yaw += TURN * progress, hand.height = size * 0.9f;
             break;
@@ -606,7 +613,7 @@ void appendMarkerEffect(const SkillDef& def, int marker, const EffectAnchor& anc
     const float reach = std::max(def.radius, 1.0f) * visualScale(def);
     const ClassId cls = classOfAbility(def.look);
     if (marker == climaxMarkerIndex(def)) appendThemeMarkerExtension(def, anchor, t, out);
-    Brush b{AbilityVisualController::palette(def), anchor, out};
+    Brush b{AbilityVisualController::palette(def), anchor, out, sealOfClass(classOfAbility(def.look))};
     switch (m.vfx) {
         case AbilityVfx::None: break;
         case AbilityVfx::Dust:
@@ -690,10 +697,10 @@ void appendMarkerEffect(const SkillDef& def, int marker, const EffectAnchor& anc
             }
             if (def.look == AbilityId::SkySeal) {
                 b.add(EffectKind::Shockwave, {}, std::min(reach, 4.5f), t).alpha = 0.55f;
-                b.add(EffectKind::GroundRune, {}, 1.6f, t).alpha = 0.42f;
+                b.add(b.seal, {}, 1.6f, t).alpha = 0.42f;
                 break;
             }
-            b.add(EffectKind::GroundRune, {}, 1.55f, t).alpha = 0.68f;
+            b.add(b.seal, {}, 1.55f, t).alpha = 0.68f;
             if (def.zone.kind == ZoneKind::None || def.zone.kind == ZoneKind::Aura) b.add(EffectKind::Shockwave, {}, 2.2f, std::min(1.0f, age / 0.55f)).alpha = 0.55f;
             break;
         case AbilityVfx::LightPillars:
@@ -716,11 +723,11 @@ void appendMarkerEffect(const SkillDef& def, int marker, const EffectAnchor& anc
         case AbilityVfx::InfuseSpiral: {
             EffectShape& s = b.add(EffectKind::Spiral, {0, 0.05f, 0}, 0.68f, t);
             s.height = 2.0f, s.span = 1.9f, s.alpha = 0.78f;
-            b.add(EffectKind::GroundRune, {}, 1.05f, t).alpha = 0.52f;
+            b.add(b.seal, {}, 1.05f, t).alpha = 0.52f;
             b.crosses(0.85f, 1.3f, t, 3, healingSize(def), 0.8f);
             break;
         }
-        case AbilityVfx::Smoke: b.smoke(0.75f, t, {0.26f, 0.1f, 0.48f}, 4, 0.62f); break;
+        case AbilityVfx::Smoke: b.smoke(0.75f, t, vanishingSmoke(cls), 4, 0.62f); break;
         case AbilityVfx::Sparks:
             b.add(EffectKind::Star, front * 0.65f + Vec3{0, CHEST, 0}, 1.05f, t).alpha = 0.82f;
             b.add(EffectKind::Shockwave, {}, 2.1f, t).alpha = 0.65f;
@@ -758,7 +765,7 @@ void appendMarkerEffect(const SkillDef& def, int marker, const EffectAnchor& anc
 void appendBodyEffect(const SkillDef& def, float time, const EffectAnchor& anchor, Vec2 direction, std::vector<EffectShape>& out) {
     const MotionDef* stage = movingStage(def, time);
     const MotionDef& motion = stage ? *stage : def.motion;
-    Brush b{AbilityVisualController::palette(def), anchor, out};
+    Brush b{AbilityVisualController::palette(def), anchor, out, sealOfClass(classOfAbility(def.look))};
     const Vec3 front = ahead(anchor.yaw);
     const bool moving = time > motion.start && time < motion.end;
     const float travelled = travelFraction(motion, time);
@@ -823,13 +830,13 @@ void appendBodyEffect(const SkillDef& def, float time, const EffectAnchor& ancho
             if (shown <= 0) break;
             EffectShape& guard = b.slash(1.22f, 2.2f, 0.35f, CHEST, 0.35f);
             guard.alpha = 0.46f * shown;
-            b.add(EffectKind::GroundRune, {}, 1.05f, STEADY_RUNE_AGE).alpha = 0.32f * shown;
+            b.add(b.seal, {}, 1.05f, STEADY_RUNE_AGE).alpha = 0.32f * shown;
             break;
         }
         case AbilityId::SkySeal: {
             const float shown = std::clamp(std::min(time / 0.4f, (motion.end - time) / 0.3f), 0.0f, 1.0f);
             if (shown <= 0) break;
-            EffectShape& seal = b.add(EffectKind::GroundRune, {}, std::min(def.radius, 4.6f), STEADY_RUNE_AGE);
+            EffectShape& seal = b.add(b.seal, {}, std::min(def.radius, 4.6f), STEADY_RUNE_AGE);
             seal.alpha = 0.45f * shown, seal.yaw = time * 0.35f;
             EffectShape& rays = b.rays(std::min(def.radius, 4.6f) * 0.9f, 0.45f + 0.55f * shown, STEADY_RUNE_AGE);
             rays.alpha = 0.32f * shown;
@@ -902,7 +909,7 @@ void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, Ab
     const float progress = age / life;
     const float reach = std::min(t.zone >= 0 ? def.zones[size_t(t.zone)].radius : t.radius > 0 ? t.radius : 1.4f, 6.0f);
     const ClassId cls = classOfAbility(def.look);
-    Brush b{palette(def, t.source), anchor, out};
+    Brush b{palette(def, t.source), anchor, out, sealOfClass(classOfAbility(def.look))};
     switch (t.effect) {
         case TriggerEffect::Chain: {
             const Vec3 way = anchor.pos - from;
@@ -989,7 +996,7 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
     const float shown = std::clamp(std::min(zone.time / 0.2f, (def.life - zone.time) / FADE), 0.0f, 1.0f);
     const float beat = std::clamp(zone.sinceTick / std::max(def.tick, 0.1f), 0.0f, 1.0f);
     const ClassId cls = classOfAbility(skill.look);
-    Brush b{zone.part > 0 ? AbilityVisualController::palette(skill, zoneDirection(skill, zone.part)) : AbilityVisualController::palette(skill), anchor, out};
+    Brush b{zone.part > 0 ? AbilityVisualController::palette(skill, zoneDirection(skill, zone.part)) : AbilityVisualController::palette(skill), anchor, out, sealOfClass(classOfAbility(skill.look))};
     const auto steady = [&](EffectKind kind, float size, float alpha = 0.65f) -> EffectShape& {
         EffectShape& s = b.add(kind, {}, size, STEADY_RUNE_AGE);
         s.alpha = alpha * shown;
@@ -999,11 +1006,11 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
     switch (zone.kind) {
         case ZoneKind::None: break;
         case ZoneKind::Drone:
-            steady(EffectKind::GroundRune, 0.75f, 0.58f);
+            steady(b.seal, 0.75f, 0.58f);
             steady(EffectKind::Rays, 0.12f, 0.45f).height = 1.45f;
             break;
         case ZoneKind::Field:
-            steady(EffectKind::GroundRune, def.radius, 0.52f);
+            steady(b.seal, def.radius, 0.52f);
             steady(EffectKind::Rays, def.radius * 0.92f, 0.36f).height = 1.35f;
             b.add(EffectKind::Shockwave, {}, def.radius, beat).alpha = 0.45f * shown;
             if (def.shield > 0) {
@@ -1012,7 +1019,7 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
             }
             break;
         case ZoneKind::Beacon:
-            steady(EffectKind::GroundRune, 1.35f, 0.55f);
+            steady(b.seal, 1.35f, 0.55f);
             b.add(EffectKind::Shockwave, {}, std::min(def.radius, 6.0f), beat).alpha = 0.45f * shown;
             steady(EffectKind::Rays, 0.48f, 0.38f).height = 1.75f;
             b.crosses(1.5f, 1.1f, beat, 3, 0.95f, 0.68f * shown);
@@ -1024,16 +1031,16 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
             break;
         }
         case ZoneKind::Aura:
-            steady(EffectKind::GroundRune, 2.2f, 0.48f);
+            steady(b.seal, 2.2f, 0.48f);
             if (skill.look == AbilityId::LifelineProtocol) b.crosses(2.0f, 1.35f, beat, 4, 0.95f, 0.65f * shown);
             b.add(EffectKind::Shockwave, {}, 3.1f, beat).alpha = 0.28f * shown;
             break;
         case ZoneKind::Scout:
-            steady(EffectKind::GroundRune, 0.48f, 0.5f);
+            steady(b.seal, 0.48f, 0.5f);
             b.add(EffectKind::GearRing, {0, NODE_HEIGHT, 0}, 0.26f, STEADY_RUNE_AGE).alpha = 0.7f * shown;
             break;
         case ZoneKind::Relay: {
-            steady(EffectKind::GroundRune, 0.8f, 0.5f);
+            steady(b.seal, 0.8f, 0.5f);
             steady(EffectKind::Pillar, 0.14f, 0.55f).height = 1.7f;
             b.add(EffectKind::GearRing, {0, NODE_HEIGHT, 0}, 0.36f, STEADY_RUNE_AGE).alpha = 0.68f * shown;
             b.add(EffectKind::Shockwave, {}, def.radius * 0.45f, beat).alpha = 0.32f * shown;
@@ -1041,21 +1048,21 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
         }
         case ZoneKind::Trail:
             if (def.shield > 0) {
-                steady(EffectKind::GroundRune, def.radius, 0.48f);
+                steady(b.seal, def.radius, 0.48f);
                 break;
             }
             if (cls == ClassId::Bollwerk) steady(EffectKind::GroundCrack, def.radius, 0.62f);
-            else steady(EffectKind::GroundRune, def.radius * 0.85f, 0.42f);
+            else steady(b.seal, def.radius * 0.85f, 0.42f);
             b.add(EffectKind::Star, {0, 0.25f + 0.4f * beat, 0}, 0.26f, beat).alpha = 0.58f * shown;
             break;
         case ZoneKind::Echo: {
             const float ripe = std::clamp(zone.time / std::max(def.life, 0.1f), 0.0f, 1.0f);
-            b.add(EffectKind::GroundRune, {}, def.radius, STEADY_RUNE_AGE).alpha = 0.25f + 0.42f * ripe;
+            b.add(b.seal, {}, def.radius, STEADY_RUNE_AGE).alpha = 0.25f + 0.42f * ripe;
             b.add(EffectKind::Shockwave, {}, def.radius, 1.0f - ripe).alpha = 0.48f;
             break;
         }
         case ZoneKind::Vortex: {
-            steady(EffectKind::GroundRune, def.radius * 0.58f, 0.48f);
+            steady(b.seal, def.radius * 0.58f, 0.48f);
             b.add(EffectKind::Shockwave, {}, def.radius, 1.0f - beat).alpha = 0.55f * shown;
             EffectShape& funnel = steady(EffectKind::Spiral, 0.8f, 0.55f);
             funnel.height = 1.45f, funnel.span = 2.0f;
@@ -1065,7 +1072,7 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
     if (zone.part != 0 || skill.build.invested() == 0) return;
     const int mainDir = dominantTheme(skill);
     if (mainDir < 0) return;
-    Brush tb{AbilityVisualController::palette(skill, mainDir), anchor, out};
+    Brush tb{AbilityVisualController::palette(skill, mainDir), anchor, out, sealOfClass(classOfAbility(skill.look))};
     if (cls == ClassId::Schuetze && mainDir == 2) tb.add(EffectKind::GearRing, {0, 0.9f, 0}, 0.34f, STEADY_RUNE_AGE).alpha = 0.52f * shown;
     else if (cls == ClassId::Feldscher && mainDir == 1) tb.rays(std::min(def.radius * 0.45f, 1.2f), 1.6f, STEADY_RUNE_AGE).alpha = 0.32f * shown;
     else if (cls == ClassId::Bollwerk && mainDir == 1) tb.add(EffectKind::Star, around(zone.time * 1.8f, std::min(def.radius * 0.55f, 1.4f), 0.55f + 0.5f * beat), 0.28f, beat).alpha = 0.55f * shown;
@@ -1167,7 +1174,7 @@ void appendFlourish(BodyFlourish kind, const EffectAnchor& anchor, Vec3 by, floa
             Brush b{SUNRISE, anchor, out};
             b.add(EffectKind::Pillar, {}, 0.65f, t).height = 5.5f;
             b.rays(0.85f, 3.8f, t).alpha = 0.68f;
-            b.add(EffectKind::GroundRune, {}, 1.4f, t).alpha = 0.65f;
+            b.add(b.seal, {}, 1.4f, t).alpha = 0.65f;
             b.crosses(1.0f, 1.6f, t, 4, 1.2f, 0.8f);
             return;
         }
@@ -1187,20 +1194,20 @@ void appendProjectileEffect(const SkillDef& def, int generation, Vec3 pos, float
     if (def.build.invested() == 0) return appendProjectileEffect(def.look, pos, yaw, out);
     EffectAnchor anchor;
     anchor.pos = pos, anchor.yaw = yaw;
-    Brush b{AbilityVisualController::palette(def), anchor, out};
+    Brush b{AbilityVisualController::palette(def), anchor, out, sealOfClass(classOfAbility(def.look))};
     const float size = (generation > 0 ? 0.6f : 1.0f) * visualScale(def);
     const ClassId cls = classOfAbility(def.look);
     const auto& theme = def.evolution.theme;
     b.add(EffectKind::Orb, {}, 0.25f * size, 0.2f);
-    Brush wake{theme[0] >= THEME_MARKER_MIN ? AbilityVisualController::palette(def, 0) : b.palette, anchor, out};
+    Brush wake{theme[0] >= THEME_MARKER_MIN ? AbilityVisualController::palette(def, 0) : b.palette, anchor, out, sealOfClass(classOfAbility(def.look))};
     wake.add(EffectKind::Streak, {}, 0.11f * size, 0.1f).height = (1.55f + 0.45f * theme[0]) * size;
     if (generation > 0) return;
     if (theme[1] >= THEME_MARKER_MIN || def.homing > 0) {
-        Brush edge{AbilityVisualController::palette(def, 1), anchor, out};
+        Brush edge{AbilityVisualController::palette(def, 1), anchor, out, sealOfClass(classOfAbility(def.look))};
         edge.add(EffectKind::Star, {}, 0.34f * size, 0.26f).alpha = 0.65f;
     }
     if (theme[2] >= THEME_MARKER_MIN) {
-        Brush frame{AbilityVisualController::palette(def, 2), anchor, out};
+        Brush frame{AbilityVisualController::palette(def, 2), anchor, out, sealOfClass(classOfAbility(def.look))};
         if (cls == ClassId::Schuetze || cls == ClassId::Bollwerk) frame.add(EffectKind::GearRing, {}, 0.26f * size, 0.2f).alpha = 0.65f;
         else if (cls == ClassId::Feldscher) frame.add(EffectKind::Cross, {}, 0.16f * size, 0.25f).alpha = 0.7f;
     }

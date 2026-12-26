@@ -22,6 +22,7 @@ enum class EffectKind : uint8_t {
     Ghost,
     Rays,
     Cross,
+    MoonSeal,
     Count
 };
 

@@ -788,6 +788,41 @@ TEST("Entwicklung: Bilder und Haltungen passen zur Klasse und bleiben aufgeraeum
     CHECK_NEAR(evolvedRonin.rOut, baseRonin.rOut, 1e-4f);
 }
 
+TEST("Entwicklung: der Ronin zeichnet Mondsiegel statt Zahnraeder, und der Rauch der Heiler ist gruen") {
+    const auto shapesOf = [](const SkillDef& def) {
+        std::vector<EffectShape> shapes;
+        for (float time = 0.05f; time < def.length; time += 0.1f) {
+            AbilityVisualController::appendLayers(def, time, {}, {0, 1}, shapes);
+            appendBodyEffect(def, time, {}, {0, 1}, shapes);
+        }
+        for (int m = 0; m < def.markerCount; ++m) appendMarkerEffect(def, m, {}, 0.08f, shapes);
+        for (int k = 0; k < def.triggerCount; ++k) AbilityVisualController::appendTrigger(def, k, def.triggers[size_t(k)].vfx, {}, {2, 1, 0}, 0.1f, shapes);
+        for (int part = 0; part <= int(def.zones.size()); ++part) {
+            AbilityZone zone;
+            zone.ability = def.id, zone.build = def.build, zone.part = part;
+            zone.kind = part == 0 ? def.zone.kind : def.zones[size_t(part - 1)].kind;
+            zone.time = zone.sinceTick = 0.3f;
+            appendZoneEffect(zone, {}, shapes);
+        }
+        return shapes;
+    };
+    const auto count = [](const std::vector<EffectShape>& shapes, EffectKind kind) {
+        return std::count_if(shapes.begin(), shapes.end(), [&](const EffectShape& s) { return s.kind == kind; });
+    };
+    forEachDefinition([&](const AbilityDefinition& a) {
+        const bool ronin = ClassId(a.classIndex) == ClassId::Ronin;
+        for (const AbilityBuild& build : {AbilityBuild{}, buildOf(3, 0, 0), buildOf(0, 3, 0), buildOf(0, 0, 3), everyNode()}) {
+            const std::vector<EffectShape> shapes = shapesOf(abilityDef(a.base.id, build));
+            if (!ronin) report(count(shapes, EffectKind::MoonSeal) == 0, a.id + ": Mondsiegel gehoert dem Ronin");
+            if (ronin) report(count(shapes, EffectKind::GroundRune) == 0 && count(shapes, EffectKind::GearRing) == 0, a.id + ": Zahnrad beim Ronin");
+            if (ronin && build == everyNode()) report(count(shapes, EffectKind::MoonSeal) > 0, a.id + ": kein Mondsiegel");
+            if (ClassId(a.classIndex) != ClassId::Feldscher) continue;
+            for (const EffectShape& s : shapes)
+                if (s.kind == EffectKind::Smoke) report(s.color.y >= s.color.z, a.id + ": violetter Rauch beim Feldscher");
+        }
+    });
+}
+
 TEST("Entwicklung: Themen praegen jede Klasse und mischen sich bei Mehrfachentwicklung") {
     const auto kindsOf = [](const SkillDef& def) {
         std::vector<EffectShape> layers;
