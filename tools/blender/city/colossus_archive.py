@@ -9,8 +9,19 @@ from city_kit import Piece  # noqa: E402
 
 p = Piece("colossus_archive")
 p.box("ashlar_dark", (0, 0, -0.6), (28.0, 22.0, 2.0), bevel=0.2)
-p.hall((0, 1.0, 0.4), (25.0, 17.0), 9.0, wall="ashlar_dark", trim="iron", glass="cavern_sapphire", bays=(7, 5), door=True)
-p.portal(0, -7.6, 0.4, 2.8, 4.6, frame="iron")
+p.hall((0, 1.0, 0.4), (25.0, 17.0), 9.0, wall="ashlar_dark", trim="iron", glass="cavern_sapphire", bays=(7, 5), door=True,
+       open_portals=("S", "N"), portal_w=3.8, portal_h=4.8, floor_mat="ashlar_dark", ramp_len=2.4, ramp_drop=1.4)
+p.portal(0, -7.6, 0.4, 3.8, 4.8, frame="iron", open_door=True)
+p.portal(0, 9.6, 0.4, 3.8, 4.8, yaw=math.pi, frame="iron", open_door=True)
+p.cyl("iron", (0, 1.0, 0.4), 2.4, 2.0, 1.0, segs=12)
+p.cyl("cavern_sapphire", (0, 1.0, 1.4), 1.05, 0.95, 5.2, segs=10)
+for z in (2.2, 4.4, 6.2):
+    p.torus_ring("brass", (0, 1.0, z), 1.65, 0.12, segs=18, tube_segs=5)
+for sx in (-8.5, -5.0, 5.0, 8.5):
+    p.box("planks_dark", (sx, 1.0, 3.4), (0.95, 10.6, 6.0))
+    p.box("brass", (sx, 1.0, 6.45), (1.05, 10.8, 0.16))
+p.chandelier((-6.8, 1.0, 7.2), radius=1.2, drop=2.0, arms=4, glow="cavern_sapphire")
+p.chandelier((6.8, 1.0, 7.2), radius=1.2, drop=2.0, arms=4, glow="cavern_sapphire")
 p.hall((0, 2.0, 9.4), (18.0, 12.0), 7.0, wall="ashlar_dark", trim="iron", bays=(6, 4))
 p.box("ashlar", (-4.6, 2.0, 18.6), (6.0, 6.0, 4.4), bevel=0.15)
 p.box("brass", (-4.6, 2.0, 20.9), (6.6, 6.6, 0.4))
@@ -34,4 +45,4 @@ p.dome("cavern_sapphire", (5.4, 2.0, 27.0), 1.3, -1.3, segs=14, rings=5)
 for sx in (-1, 1):
     p.turret((sx * 12.4, -7.0, 0.0), 1.5, 17.0, 6.0, wall="ashlar_dark", glass="cavern_sapphire")
     p.banner((sx * 5.6, -7.9, 8.8), 1.9, 6.4)
-p.finish(13000)
+p.finish(16000)

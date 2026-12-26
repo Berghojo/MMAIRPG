@@ -750,6 +750,116 @@ TEST("Entwicklung: Meisterschaft laesst jede Faehigkeit sichtbar wachsen und am 
     }
 }
 
+TEST("Entwicklung: Bilder und Haltungen passen zur Klasse und bleiben aufgeraeumt") {
+    constexpr size_t MAX_STANDING_SHAPES = 18;
+    constexpr size_t MAX_MARKER_SHAPES = 12;
+    const auto hasKind = [](const std::vector<EffectShape>& shapes, EffectKind kind) {
+        return std::any_of(shapes.begin(), shapes.end(), [&](const EffectShape& s) { return s.kind == kind; });
+    };
+    forEachDefinition([&](const AbilityDefinition& a) {
+        const ClassId cls = ClassId(a.classIndex);
+        const SkillDef full = abilityDef(a.base.id, everyNode());
+        if (cls != ClassId::Klinge) report(full.accent.spins == 0, a.id + ": unpassende Drehung fuer diese Klasse");
+        std::vector<EffectShape> layers;
+        AbilityVisualController::appendLayers(full, std::min(0.7f, full.length * 0.5f), {}, {0, 1}, layers);
+        report(layers.size() <= MAX_STANDING_SHAPES, a.id + ": zu viele stehende Formen (" + std::to_string(layers.size()) + ")");
+        if (cls == ClassId::Klinge || cls == ClassId::Ronin) report(!hasKind(layers, EffectKind::GearRing), a.id + ": Zahnrad passt nicht zur Klasse");
+        if (cls == ClassId::Schuetze) report(!hasKind(layers, EffectKind::Slash), a.id + ": Klingenbogen passt nicht zum Schuetzen");
+        for (int m = 0; m < full.markerCount; ++m) {
+            std::vector<EffectShape> burst;
+            appendMarkerEffect(full, m, {}, 0.08f, burst);
+            report(burst.size() <= MAX_MARKER_SHAPES, a.id + ": Marker ueberladen (" + std::to_string(burst.size()) + ")");
+            if (cls == ClassId::Schuetze) report(!hasKind(burst, EffectKind::GroundCrack) && !hasKind(burst, EffectKind::Pillar), a.id + ": unpassender Schuetzen-Ausbruch");
+        }
+    });
+    for (const AbilityId id : {AbilityId::PhantomGuard, AbilityId::IronStance}) {
+        std::vector<EffectShape> body;
+        const SkillDef& plain = abilityDef(id);
+        appendBodyEffect(plain, plain.impact * 0.5f, {}, {0, 1}, body);
+        report(!hasKind(body, EffectKind::Dome), std::string(plain.key) + ": Kuppel passt nicht zur Paradehaltung");
+    }
+    const SkillDef& pulse = abilityDef(AbilityId::AetherPulse, everyNode());
+    const SkillPose aimPose = skillPose(pulse.id, pulse.impact, 1, everyNode());
+    CHECK_NEAR(aimPose.lOut, 0.0f, 1e-4f);
+    const SkillDef& plainArc = abilityDef(AbilityId::GreatArc);
+    const SkillPose baseRonin = skillPose(plainArc.id, plainArc.impact, 1);
+    const SkillPose evolvedRonin = skillPose(plainArc.id, plainArc.impact, 1, everyNode());
+    CHECK_NEAR(evolvedRonin.lOut, baseRonin.lOut, 1e-4f);
+    CHECK_NEAR(evolvedRonin.rOut, baseRonin.rOut, 1e-4f);
+}
+
+TEST("Entwicklung: der Ronin zeichnet Mondsiegel statt Zahnraeder, und der Rauch der Heiler ist gruen") {
+    const auto shapesOf = [](const SkillDef& def) {
+        std::vector<EffectShape> shapes;
+        for (float time = 0.05f; time < def.length; time += 0.1f) {
+            AbilityVisualController::appendLayers(def, time, {}, {0, 1}, shapes);
+            appendBodyEffect(def, time, {}, {0, 1}, shapes);
+        }
+        for (int m = 0; m < def.markerCount; ++m) appendMarkerEffect(def, m, {}, 0.08f, shapes);
+        for (int k = 0; k < def.triggerCount; ++k) AbilityVisualController::appendTrigger(def, k, def.triggers[size_t(k)].vfx, {}, {2, 1, 0}, 0.1f, shapes);
+        for (int part = 0; part <= int(def.zones.size()); ++part) {
+            AbilityZone zone;
+            zone.ability = def.id, zone.build = def.build, zone.part = part;
+            zone.kind = part == 0 ? def.zone.kind : def.zones[size_t(part - 1)].kind;
+            zone.time = zone.sinceTick = 0.3f;
+            appendZoneEffect(zone, {}, shapes);
+        }
+        return shapes;
+    };
+    const auto count = [](const std::vector<EffectShape>& shapes, EffectKind kind) {
+        return std::count_if(shapes.begin(), shapes.end(), [&](const EffectShape& s) { return s.kind == kind; });
+    };
+    forEachDefinition([&](const AbilityDefinition& a) {
+        const bool ronin = ClassId(a.classIndex) == ClassId::Ronin;
+        for (const AbilityBuild& build : {AbilityBuild{}, buildOf(3, 0, 0), buildOf(0, 3, 0), buildOf(0, 0, 3), everyNode()}) {
+            const std::vector<EffectShape> shapes = shapesOf(abilityDef(a.base.id, build));
+            if (!ronin) report(count(shapes, EffectKind::MoonSeal) == 0, a.id + ": Mondsiegel gehoert dem Ronin");
+            if (ronin) report(count(shapes, EffectKind::GroundRune) == 0 && count(shapes, EffectKind::GearRing) == 0, a.id + ": Zahnrad beim Ronin");
+            if (ronin && build == everyNode()) report(count(shapes, EffectKind::MoonSeal) > 0, a.id + ": kein Mondsiegel");
+            if (ClassId(a.classIndex) != ClassId::Feldscher) continue;
+            for (const EffectShape& s : shapes)
+                if (s.kind == EffectKind::Smoke) report(s.color.y >= s.color.z, a.id + ": violetter Rauch beim Feldscher");
+        }
+    });
+}
+
+TEST("Entwicklung: Themen praegen jede Klasse und mischen sich bei Mehrfachentwicklung") {
+    const auto kindsOf = [](const SkillDef& def) {
+        std::vector<EffectShape> layers;
+        AbilityVisualController::appendLayers(def, std::min(0.6f, def.length * 0.5f), {}, {0, 1}, layers);
+        std::set<EffectKind> kinds;
+        for (const EffectShape& s : layers) kinds.insert(s.kind);
+        return kinds;
+    };
+    const AbilityId sample[] = {AbilityId::PistonStrike, AbilityId::LanternPulse, AbilityId::TwinArc, AbilityId::AetherPulse, AbilityId::GreatArc};
+    for (int c = 0; c < int(ClassId::Count); ++c) {
+        const AbilityId id = sample[size_t(c)];
+        CHECK_EQ(themeSummary(abilityDef(id)), std::string(classIdentityName(c)));
+        const SkillDef d0 = abilityDef(id, buildOf(2, 0, 0));
+        const SkillDef d1 = abilityDef(id, buildOf(0, 2, 0));
+        const SkillDef d2 = abilityDef(id, buildOf(0, 0, 2));
+        CHECK_EQ(themeSummary(d0), std::string(classThemeName(c, 0)));
+        CHECK_EQ(themeSummary(d1), std::string(classThemeName(c, 1)));
+        CHECK_EQ(themeSummary(d2), std::string(classThemeName(c, 2)));
+        const auto k0 = kindsOf(d0), k1 = kindsOf(d1), k2 = kindsOf(d2);
+        report(k0 != k1 && k1 != k2 && k0 != k2, std::string(d0.key) + ": Richtungen haben keine eigenen Bildthemen");
+
+        const SkillDef mix01 = abilityDef(id, buildOf(2, 2, 0));
+        const auto kmix = kindsOf(mix01);
+        for (const EffectKind k : k0) report(kmix.contains(k), std::string(mix01.key) + ": Mischung verliert Thema 0");
+        for (const EffectKind k : k1) report(kmix.contains(k), std::string(mix01.key) + ": Mischung verliert Thema 1");
+        CHECK(themeSummary(mix01).find(" + ") != std::string::npos);
+
+        const SkillDef bridged = abilityDef(id, withBridge(buildOf(2, 2, 0), 0));
+        CHECK((bridged.evolution.bridges & 1u) != 0);
+        CHECK(themeSummary(bridged).find(" x ") != std::string::npos);
+
+        const SkillDef full = abilityDef(id, everyNode());
+        CHECK(themeSummary(full).find("(Krone)") != std::string::npos);
+        for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) CHECK(full.evolution.theme[size_t(d)] > 0.9f);
+    }
+}
+
 TEST("Entwicklung: jeder Knoten staerkt den Helden, Raenge, Bruecken und Krone am meisten") {
     for (int c = 0; c < int(ClassId::Count); ++c) {
         EvolutionProgress progress;

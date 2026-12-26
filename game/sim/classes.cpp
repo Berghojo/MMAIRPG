@@ -150,4 +150,37 @@ bool parseClass(const std::string& s, ClassId& out) {
     return true;
 }
 
+ClassId classOfAbility(AbilityId id) {
+    switch (id) {
+        case AbilityId::PistonStrike:
+        case AbilityId::IronBastion:
+        case AbilityId::SteamCharge:
+        case AbilityId::SeismicHammer:
+        case AbilityId::FortressProtocol: return ClassId::Bollwerk;
+        case AbilityId::LanternPulse:
+        case AbilityId::AetherInfusion:
+        case AbilityId::RestorationBeacon:
+        case AbilityId::EmergencyWard:
+        case AbilityId::LifelineProtocol: return ClassId::Feldscher;
+        case AbilityId::TwinArc:
+        case AbilityId::Shadowstep:
+        case AbilityId::Whirlwind:
+        case AbilityId::PhantomGuard:
+        case AbilityId::EclipseDance: return ClassId::Klinge;
+        case AbilityId::AetherPulse:
+        case AbilityId::ClockworkDrone:
+        case AbilityId::SlipstreamStep:
+        case AbilityId::ConcussiveField:
+        case AbilityId::OverclockBarrage: return ClassId::Schuetze;
+        case AbilityId::GreatArc:
+        case AbilityId::SteamMoon:
+        case AbilityId::IronStance:
+        case AbilityId::CloudPath:
+        case AbilityId::SkySeal: return ClassId::Ronin;
+        case AbilityId::None:
+        case AbilityId::Count: break;
+    }
+    return ClassId::Schuetze;
+}
+
 }  // namespace game

@@ -5,7 +5,7 @@
       "name": "Ueberfall auf den Markt",
       "map": "innenstadt",
       "announce": "Die Rostbuben pluendern den Markt!",
-      "patience": 240,
+      "patience": 480,
       "integrity": 160,
       "xp": 260,
       "coins": 45,
@@ -17,7 +17,7 @@
         {"at": [420, -84], "entries": [[-26, 14], [24, -20], [0, 28]], "objectives": [[12, 16], [19, 8], [-8, -18]]}
       ],
       "stages": [
-        {"id": "halten", "text": "Schuetze die Marktstaende", "goal": "defend", "time": 240, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}, {"delay": 80, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "halten", "text": "Schuetze die Marktstaende", "goal": "defend", "time": 360, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}, {"delay": 80, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -26,7 +26,7 @@
       "map": "innenstadt",
       "announce": "Eine Dampfleitung ist geborsten!",
       "prop": "prop_water_pump_fountain",
-      "patience": 200,
+      "patience": 400,
       "xp": 220,
       "coins": 40,
       "success": {"progress": -0.04},
@@ -37,7 +37,7 @@
         {"at": [20, -505], "entries": [[26, 6], [-26, 10], [2, 26]], "objectives": [[-12, 0], [12, 0], [0, 14]]}
       ],
       "stages": [
-        {"id": "ventile", "text": "Schliesse die drei Ventile", "goal": "valves", "time": 150, "waves": [{"delay": 8, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}]}
+        {"id": "ventile", "text": "Schliesse die drei Ventile", "goal": "valves", "time": 225, "waves": [{"delay": 8, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
@@ -45,7 +45,7 @@
       "name": "Der Suppendieb",
       "map": "innenstadt",
       "announce": "Haltet den Dieb! Er hat die Suppe!",
-      "patience": 220,
+      "patience": 440,
       "xp": 180,
       "coins": 35,
       "success": {"progress": -0.04},
@@ -55,7 +55,7 @@
         {"at": [-28, 395], "entries": [[-18, -4]], "objectives": [[20, 12], [2, 22], [-16, 4], [-9, -11]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Fang den Suppendieb", "goal": "chase", "time": 75, "alias": "Suppendieb", "waves": [{"delay": 0, "enemies": [{"enemy": "lookout", "count": 1}]}]}
+        {"id": "jagd", "text": "Fang den Suppendieb", "goal": "chase", "time": 112, "alias": "Suppendieb", "waves": [{"delay": 0, "enemies": [{"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
@@ -63,7 +63,7 @@
       "name": "Die Karren sind los",
       "map": "innenstadt",
       "announce": "Die Handkarren machen sich selbststaendig!",
-      "patience": 220,
+      "patience": 440,
       "xp": 160,
       "coins": 35,
       "prop": "prop_cargo_handcart",
@@ -74,7 +74,7 @@
         {"at": [420, -84], "entries": [[24, 14], [-28, 16], [20, -18]], "objectives": [[12, 16], [19, 8], [-8, -18], [0, 4]]}
       ],
       "stages": [
-        {"id": "fangen", "text": "Fang die ausgebuexten Karren", "goal": "collect", "time": 100, "flee": 3.5}
+        {"id": "fangen", "text": "Fang die ausgebuexten Karren", "goal": "collect", "time": 150, "flee": 3.5}
       ]
     },
     {
@@ -82,7 +82,7 @@
       "name": "Der Automat ist abgelaufen",
       "map": "innenstadt",
       "announce": "Der Strassenautomat braucht Schwung!",
-      "patience": 220,
+      "patience": 440,
       "xp": 150,
       "coins": 30,
       "prop": "prop_steam_boiler_unit",
@@ -94,7 +94,7 @@
         {"at": [20, -505], "entries": [[26, 6], [-26, 10], [2, 26]]}
       ],
       "stages": [
-        {"id": "huepfen", "text": "Huepf ihn wieder auf", "goal": "jump", "time": 90, "amount": 15, "waves": [{"delay": 12, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "huepfen", "text": "Huepf ihn wieder auf", "goal": "jump", "time": 135, "amount": 15, "waves": [{"delay": 12, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -102,7 +102,7 @@
       "name": "Die Suppe darf nicht anbrennen",
       "map": "innenstadt",
       "announce": "Die Koechin braucht Ruhe zum Ruehren!",
-      "patience": 220,
+      "patience": 440,
       "xp": 200,
       "coins": 40,
       "prop": "prop_noodle_stall",
@@ -113,7 +113,7 @@
         {"at": [420, -84], "entries": [[24, 14], [-28, 16], [20, -18]]}
       ],
       "stages": [
-        {"id": "ruehren", "text": "Halte die Pluenderer von der Suppe fern", "goal": "hold", "time": 150, "amount": 45, "waves": [{"delay": 5, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}, {"delay": 30, "enemies": [{"enemy": "junk_snatcher", "count": 3}]}]}
+        {"id": "ruehren", "text": "Halte die Pluenderer von der Suppe fern", "goal": "hold", "time": 225, "amount": 45, "waves": [{"delay": 5, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}, {"delay": 30, "enemies": [{"enemy": "junk_snatcher", "count": 3}]}]}
       ]
     },
     {
@@ -121,7 +121,7 @@
       "name": "Masken im Senat",
       "map": "innenstadt",
       "announce": "Unter den Gaesten tragen einige ihre Masken zu lange!",
-      "patience": 240,
+      "patience": 480,
       "xp": 400,
       "coins": 70,
       "success": {"progress": -0.04},
@@ -132,7 +132,7 @@
         {"at": [-150, 235], "entries": [[22, 13], [-6, 24]]}
       ],
       "stages": [
-        {"id": "gaeste", "text": "Entlarve die Akolythen", "goal": "hunt", "time": 240, "alias": "Maskierter Gast", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "shadow_knight", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
+        {"id": "gaeste", "text": "Entlarve die Akolythen", "goal": "hunt", "time": 360, "alias": "Maskierter Gast", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "shadow_knight", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
       ]
     },
     {
@@ -141,7 +141,7 @@
       "map": "innenstadt",
       "announce": "Ein Anschlag auf die Staatskutsche! Bringt sie in Sicherheit!",
       "prop": "prop_royal_carriage",
-      "patience": 240,
+      "patience": 480,
       "integrity": 160,
       "xp": 450,
       "coins": 80,
@@ -152,7 +152,7 @@
         {"at": [150, 400], "entries": [[-6, 24], [-25, 0]], "path": [[0, 0], [-12, 46], [-6, 93]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite die Staatskutsche", "goal": "escort", "time": 330, "marker": "STAATSKUTSCHE", "waves": [{"progress": 0.15, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.6, "enemies": [{"enemy": "shadow_knight", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
+        {"id": "geleit", "text": "Begleite die Staatskutsche", "goal": "escort", "time": 495, "marker": "STAATSKUTSCHE", "waves": [{"progress": 0.15, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.6, "enemies": [{"enemy": "shadow_knight", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
       ]
     },
     {
@@ -161,7 +161,7 @@
       "map": "innenstadt",
       "announce": "Der Schwarzdampf-Bund hat Seelenlaternen in den Strassen aufgestellt!",
       "prop": "enemies/blacksteam/soul_lantern",
-      "patience": 240,
+      "patience": 480,
       "xp": 350,
       "coins": 45,
       "success": {"flags": {"schrein_gestoert": 1}, "progress": -0.06},
@@ -172,7 +172,7 @@
         {"at": [60, 500], "entries": [[25, 0], [-25, 0], [5, 17]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "kerzen", "text": "Loesche die Seelenlaternen", "goal": "valves", "time": 190, "marker": "SEELENLATERNE", "action": "Seelenlaterne loeschen", "counter": "Geloescht", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}, {"enemy": "shadow_knight", "count": 1}]}]}
+        {"id": "kerzen", "text": "Loesche die Seelenlaternen", "goal": "valves", "time": 285, "marker": "SEELENLATERNE", "action": "Seelenlaterne loeschen", "counter": "Geloescht", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}, {"enemy": "shadow_knight", "count": 1}]}]}
       ]
     },
     {
@@ -182,7 +182,7 @@
       "announce": "Pilger bitten um Geleit zum Dom!",
       "prop": "prop_cargo_handcart",
       "phases": ["normal"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"progress": -0.05},
@@ -193,7 +193,7 @@
         {"at": [-150, 235], "entries": [[22, 13], [-6, 24]], "path": [[0, 0], [42, 24], [90, 30]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite die Pilger", "goal": "escort", "time": 300, "marker": "PILGER", "waves": [{"progress": 0.2, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.65, "enemies": [{"enemy": "covenant_acolyte", "count": 2}, {"enemy": "shadow_knight", "count": 1}]}]}
+        {"id": "geleit", "text": "Begleite die Pilger", "goal": "escort", "time": 450, "marker": "PILGER", "waves": [{"progress": 0.2, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.65, "enemies": [{"enemy": "covenant_acolyte", "count": 2}, {"enemy": "shadow_knight", "count": 1}]}]}
       ]
     },
     {
@@ -203,7 +203,7 @@
       "announce": "Der Bund hat Reliquien geraubt und verstreut!",
       "prop": "enemies/blacksteam/soul_lantern",
       "phases": ["normal"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"schrein_gestoert": 1}, "progress": -0.05},
@@ -213,7 +213,7 @@
         {"at": [326, -187], "entries": [[-22, 12], [11, 19]], "objectives": [[-3, 13], [-11, -7], [6, 11]]}
       ],
       "stages": [
-        {"id": "bergen", "text": "Bring die Reliquien zum Schrein", "goal": "deliver", "time": 200, "marker": "RELIQUIE", "counter": "Geborgen", "waves": [{"delay": 6, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "shadow_knight", "count": 1}]}]}
+        {"id": "bergen", "text": "Bring die Reliquien zum Schrein", "goal": "deliver", "time": 300, "marker": "RELIQUIE", "counter": "Geborgen", "waves": [{"delay": 6, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "shadow_knight", "count": 1}]}]}
       ]
     },
     {
@@ -222,7 +222,7 @@
       "map": "innenstadt",
       "announce": "Eine Versammlung des Bundes! Sprengt sie!",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"kult_zerschlagen": 1}, "text": "Dem Erzbischof fehlen Akolythen."},
@@ -233,7 +233,7 @@
         {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]]}
       ],
       "stages": [
-        {"id": "sprengen", "text": "Zerschlage die Versammlung", "goal": "hunt", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}, {"enemy": "shadow_knight", "count": 1}]}]}
+        {"id": "sprengen", "text": "Zerschlage die Versammlung", "goal": "hunt", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}, {"enemy": "shadow_knight", "count": 1}]}]}
       ]
     },
     {
@@ -243,7 +243,7 @@
       "announce": "Seelenschreine wachsen aus dem Pflaster!",
       "prop": "enemies/blacksteam/soul_shrine",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"schrein_gestoert": 1}, "text": "Die Schreine des Erzbischofs werden bruechig sein."},
@@ -254,7 +254,7 @@
         {"at": [-92, 272], "entries": [[-25, 0], [-6, -24], [22, -12]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
       ],
       "stages": [
-        {"id": "loeschen", "text": "Loesche die keimenden Schreine", "goal": "valves", "time": 150, "marker": "SCHREIN", "action": "Schrein loeschen", "counter": "Geloescht", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}]}
+        {"id": "loeschen", "text": "Loesche die keimenden Schreine", "goal": "valves", "time": 225, "marker": "SCHREIN", "action": "Schrein loeschen", "counter": "Geloescht", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}]}
       ]
     },
     {
@@ -264,7 +264,7 @@
       "announce": "Schickt die Leute nach Hause, bevor es losgeht!",
       "prop": "prop_cargo_handcart",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"evakuiert": 1}, "text": "Weniger Menschen werden verschuettet."},
@@ -274,7 +274,7 @@
         {"at": [-28, 395], "entries": [[-18, 18], [-22, -13], [6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9], [-13, 3], [0, -13]]}
       ],
       "stages": [
-        {"id": "raeumen", "text": "Schick die Buerger nach Hause", "goal": "collect", "time": 120, "marker": "BUERGER", "counter": "In Sicherheit"}
+        {"id": "raeumen", "text": "Schick die Buerger nach Hause", "goal": "collect", "time": 180, "marker": "BUERGER", "counter": "In Sicherheit"}
       ]
     },
     {
@@ -284,7 +284,7 @@
       "announce": "Der Bund will die Schutzlaternen loeschen!",
       "prop": "prop_lamp_post",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "integrity": 170,
@@ -295,7 +295,7 @@
         {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]], "objectives": [[-2, 9], [-11, -7], [6, -6]]}
       ],
       "stages": [
-        {"id": "halten", "text": "Schuetze die Laternen", "goal": "defend", "time": 160, "marker": "LATERNE", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "shadow_knight", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
+        {"id": "halten", "text": "Schuetze die Laternen", "goal": "defend", "time": 240, "marker": "LATERNE", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "shadow_knight", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
       ]
     },
     {
@@ -305,7 +305,7 @@
       "announce": "Violette Glut frisst sich ins Pflaster!",
       "prop": "enemies/blacksteam/rune_seal",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"gereinigt": 1}, "progress": 0.12},
@@ -314,7 +314,7 @@
         {"at": [14, 242], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [6, 11]]}
       ],
       "stages": [
-        {"id": "reinigen", "text": "Reinige die verdorbenen Stellen", "goal": "work", "time": 220, "amount": 12, "marker": "VERDERBNIS", "counter": "Gereinigt", "waves": [{"delay": 10, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "reinigen", "text": "Reinige die verdorbenen Stellen", "goal": "work", "time": 330, "amount": 12, "marker": "VERDERBNIS", "counter": "Gereinigt", "waves": [{"delay": 10, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -324,7 +324,7 @@
       "announce": "Unter den Truemmern ruft jemand!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "easedBy": "evakuiert",
@@ -334,7 +334,7 @@
         {"at": [-28, 395], "entries": [[-18, 18], [-22, -13], [6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
       ],
       "stages": [
-        {"id": "graben", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 220, "amount": 10, "marker": "VERSCHUETTET", "counter": "Gerettet"}
+        {"id": "graben", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 330, "amount": 10, "marker": "VERSCHUETTET", "counter": "Gerettet"}
       ]
     },
     {
@@ -344,7 +344,7 @@
       "announce": "Zwischen den Steinen liegen Relikte des Doms!",
       "prop": "enemies/blacksteam/soul_lantern",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"progress": 0.1},
@@ -353,7 +353,7 @@
         {"at": [-92, 272], "entries": [[-25, 0], [-6, -24], [22, -12]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
       ],
       "stages": [
-        {"id": "bergen", "text": "Bring die Relikte in Sicherheit", "goal": "deliver", "time": 220, "marker": "RELIKT", "counter": "Geborgen", "waves": [{"delay": 15, "enemies": [{"enemy": "shadow_knight", "count": 1}]}]}
+        {"id": "bergen", "text": "Bring die Relikte in Sicherheit", "goal": "deliver", "time": 330, "marker": "RELIKT", "counter": "Geborgen", "waves": [{"delay": 15, "enemies": [{"enemy": "shadow_knight", "count": 1}]}]}
       ]
     },
     {
@@ -362,7 +362,7 @@
       "map": "innenstadt",
       "announce": "Waechter des Bundes ziehen herrenlos umher!",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 420,
       "coins": 60,
       "success": {"progress": 0.12},
@@ -371,7 +371,7 @@
         {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Zerstoere den Waechter", "goal": "hunt", "time": 220, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_sentinel", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
+        {"id": "jagd", "text": "Zerstoere den Waechter", "goal": "hunt", "time": 330, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_sentinel", "count": 1}, {"enemy": "covenant_acolyte", "count": 2}]}]}
       ]
     },
     {
@@ -381,7 +381,7 @@
       "announce": "Die Laternen brauchen neue Schutzzeichen!",
       "prop": "prop_street_shrine",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "needs": [{"structure": "schutzlaterne_west", "states": ["rebuilding"]}],
@@ -391,7 +391,7 @@
         {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]], "objectives": [[-2, 9], [-11, -7], [6, -6]]}
       ],
       "stages": [
-        {"id": "zeichnen", "text": "Erneuere die Schutzzeichen", "goal": "work", "time": 240, "amount": 14, "marker": "SCHUTZZEICHEN", "counter": "Erneuert", "waves": [{"delay": 20, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}]}
+        {"id": "zeichnen", "text": "Erneuere die Schutzzeichen", "goal": "work", "time": 360, "amount": 14, "marker": "SCHUTZZEICHEN", "counter": "Erneuert", "waves": [{"delay": 20, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}]}
       ]
     },
     {
@@ -401,7 +401,7 @@
       "announce": "Am Denkmal fehlen Haende!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "needs": [{"structure": "gruenderdenkmal", "states": ["rebuilding"]}],
@@ -410,7 +410,7 @@
         {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
       ],
       "stages": [
-        {"id": "bauen", "text": "Hilf den Steinmetzen", "goal": "work", "time": 240, "amount": 16, "marker": "BAUSTELLE", "counter": "Gesetzt"}
+        {"id": "bauen", "text": "Hilf den Steinmetzen", "goal": "work", "time": 360, "amount": 16, "marker": "BAUSTELLE", "counter": "Gesetzt"}
       ]
     },
     {
@@ -420,7 +420,7 @@
       "announce": "Ein Steinwagen ist unterwegs zum Markt!",
       "prop": "prop_cargo_handcart",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "integrity": 140,
@@ -430,7 +430,7 @@
         {"at": [-28, 395], "entries": [[-18, 18], [-22, -13], [6, -24]], "path": [[0, 0], [18, -44], [54, -44]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite den Steinwagen", "goal": "escort", "time": 300, "marker": "STEINWAGEN", "waves": [{"progress": 0.3, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "geleit", "text": "Begleite den Steinwagen", "goal": "escort", "time": 450, "marker": "STEINWAGEN", "waves": [{"progress": 0.3, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -440,7 +440,7 @@
       "announce": "Pluenderer schleichen um die Baustellen!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "integrity": 170,
@@ -450,7 +450,7 @@
         {"at": [-28, 395], "entries": [[-18, 18], [-22, -13], [6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
       ],
       "stages": [
-        {"id": "halten", "text": "Schuetze die Handwerker", "goal": "defend", "time": 220, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+        {"id": "halten", "text": "Schuetze die Handwerker", "goal": "defend", "time": 330, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
@@ -460,7 +460,7 @@
       "announce": "Die Zimmerleute warten auf ihr Werkzeug!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"repair": {"*": 0.2}},
@@ -469,7 +469,7 @@
         {"at": [115, 116], "entries": [[-22, 12], [-18, -18], [13, -22]], "objectives": [[-2, 9], [-11, -7], [6, -6]]}
       ],
       "stages": [
-        {"id": "bringen", "text": "Bring die Werkzeugkisten zur Baustelle", "goal": "deliver", "time": 220, "marker": "WERKZEUG", "counter": "Gebracht"}
+        {"id": "bringen", "text": "Bring die Werkzeugkisten zur Baustelle", "goal": "deliver", "time": 330, "marker": "WERKZEUG", "counter": "Gebracht"}
       ]
     },
     {
@@ -479,7 +479,7 @@
       "announce": "Kommt und feiert! Der Markt ist wieder offen!",
       "prop": "prop_market_gazebo",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 350,
       "coins": 90,
       "sites": [
@@ -487,7 +487,7 @@
         {"at": [-28, 395], "entries": [[-18, 18], [-22, -13], [6, -24]]}
       ],
       "stages": [
-        {"id": "tanz", "text": "Tanze auf dem Marktplatz", "goal": "jump", "time": 150, "amount": 14}
+        {"id": "tanz", "text": "Tanze auf dem Marktplatz", "goal": "jump", "time": 225, "amount": 14}
       ]
     },
     {
@@ -497,7 +497,7 @@
       "announce": "Die Pilger kehren mit Geschenken zurueck!",
       "prop": "prop_cargo_handcart",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 320,
       "coins": 80,
       "sites": [
@@ -505,7 +505,7 @@
         {"at": [20, 241], "entries": [[25, 0], [6, 24], [-22, 12]], "path": [[0, 0], [-38, 29], [-58, 18]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Fuehre die Pilger zum Dom", "goal": "escort", "time": 300, "marker": "PILGER"}
+        {"id": "geleit", "text": "Fuehre die Pilger zum Dom", "goal": "escort", "time": 450, "marker": "PILGER"}
       ]
     },
     {
@@ -515,7 +515,7 @@
       "announce": "Fangt die freien Seelenlichter und haengt sie auf!",
       "prop": "enemies/blacksteam/soul_lantern",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 320,
       "coins": 80,
       "sites": [
@@ -523,7 +523,7 @@
         {"at": [-92, 272], "entries": [[-25, 0], [-6, -24], [22, -12]], "objectives": [[13, 0], [-11, -7], [9, -9], [-9, 2], [0, -13]]}
       ],
       "stages": [
-        {"id": "lichter", "text": "Fang die Seelenlichter", "goal": "collect", "time": 150, "flee": 2.4, "marker": "SEELENLICHT", "counter": "Gefangen"}
+        {"id": "lichter", "text": "Fang die Seelenlichter", "goal": "collect", "time": 225, "flee": 2.4, "marker": "SEELENLICHT", "counter": "Gefangen"}
       ]
     },
     {
@@ -534,7 +534,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 60,
       "weight": 1.3,
@@ -550,7 +550,7 @@
         {"at": [18, 463], "entries": [[-6, 24], [-24, -6], [0, -25]], "objectives": [[-3, 13], [-8, -5], [9, -9]], "node": "senat"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 210, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 315, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -561,7 +561,7 @@
       "prop": "prop_cargo_handcart",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -578,7 +578,7 @@
         {"at": [84, 463], "entries": [[-25, 0], [24, -6]], "objectives": [[13, 0], [-13, 3], [5, 3]], "node": "senat"}
       ],
       "stages": [
-        {"id": "s_collect", "text": "Fuehre die Bewohner hinaus", "goal": "collect", "time": 170, "waves": [{"delay": 30, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "BEWOHNER", "counter": "Erledigt"}
+        {"id": "s_collect", "text": "Fuehre die Bewohner hinaus", "goal": "collect", "time": 255, "waves": [{"delay": 30, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "BEWOHNER", "counter": "Erledigt"}
       ]
     },
     {
@@ -589,7 +589,7 @@
       "prop": "prop_cargo_handcart",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -606,7 +606,7 @@
         {"at": [43, 501], "entries": [[25, 0], [-24, 6]], "path": [[0, 0], [48, 0], [60, 3]], "node": "senat"}
       ],
       "stages": [
-        {"id": "s_escort", "text": "Begleite den Versorgungswagen", "goal": "escort", "time": 240, "waves": [{"progress": 0.4, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}], "marker": "WAGEN"}
+        {"id": "s_escort", "text": "Begleite den Versorgungswagen", "goal": "escort", "time": 360, "waves": [{"progress": 0.4, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}], "marker": "WAGEN"}
       ]
     },
     {
@@ -617,7 +617,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -633,7 +633,7 @@
         {"at": [27, 434], "entries": [[-12, -22], [-14, 14]], "objectives": [[-8, -5], [4, -4], [0, -13]], "node": "senat"}
       ],
       "stages": [
-        {"id": "s_defend", "text": "Verteidige die Stuetzen", "goal": "defend", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 1}, {"enemy": "shadow_knight", "count": 1}]}], "marker": "STUETZE"}
+        {"id": "s_defend", "text": "Verteidige die Stuetzen", "goal": "defend", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 1}, {"enemy": "shadow_knight", "count": 1}]}], "marker": "STUETZE"}
       ]
     },
     {
@@ -644,7 +644,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -662,7 +662,7 @@
         {"at": [74, 494], "entries": [[24, 6], [-13, 22]], "objectives": [[13, 0], [-3, 13], [6, 11]], "node": "senat"}
       ],
       "stages": [
-        {"id": "s_deliver", "text": "Bring die Munition zum Geschuetz", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "MUNITION", "counter": "Erledigt"}
+        {"id": "s_deliver", "text": "Bring die Munition zum Geschuetz", "goal": "deliver", "time": 255, "waves": [{"delay": 20, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "MUNITION", "counter": "Erledigt"}
       ]
     },
     {
@@ -673,7 +673,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -691,7 +691,7 @@
         {"at": [-143, 271], "entries": [[25, 0], [-22, -13], [6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "kolonnaden"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -702,7 +702,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -719,7 +719,7 @@
         {"at": [-134, 225], "entries": [[-13, 22], [-24, -6], [13, -22]], "objectives": [[-2, 6], [-11, -7], [9, -9]], "node": "kolonnaden"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Raeume die Strasse frei", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "SCHUTT", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Raeume die Strasse frei", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "SCHUTT", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -729,7 +729,7 @@
       "announce": "Akolythen begleiten den Erzbischof!",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -747,7 +747,7 @@
         {"at": [50, 504], "entries": [[25, 0], [0, -25]], "node": "senat"}
       ],
       "stages": [
-        {"id": "s_hunt", "text": "Zerschlage die Prozession", "goal": "hunt", "time": 180, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}, {"enemy": "shadow_knight", "count": 1}]}]}
+        {"id": "s_hunt", "text": "Zerschlage die Prozession", "goal": "hunt", "time": 270, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 3, "perExtraMember": 0.5}, {"enemy": "shadow_knight", "count": 1}]}]}
       ]
     },
     {
@@ -758,7 +758,7 @@
       "prop": "enemies/blacksteam/soul_shrine",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -777,7 +777,7 @@
         {"at": [23, 454], "entries": [[-24, 6], [25, 0]], "objectives": [[13, 0], [-5, -3], [-13, 3]], "node": "senat"}
       ],
       "stages": [
-        {"id": "s_valves", "text": "Loesche die Seelenschreine", "goal": "valves", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "SCHREIN", "action": "Schrein loeschen", "counter": "Geloescht"}
+        {"id": "s_valves", "text": "Loesche die Seelenschreine", "goal": "valves", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "SCHREIN", "action": "Schrein loeschen", "counter": "Geloescht"}
       ]
     },
     {
@@ -788,7 +788,7 @@
       "prop": "prop_lamp_post",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 60,
       "weight": 1.3,
@@ -804,7 +804,7 @@
         {"at": [88, 464], "entries": [[6, 24], [-25, 0], [24, -6]], "objectives": [[6, 0], [-5, -3], [6, 11]], "node": "senat"}
       ],
       "stages": [
-        {"id": "s_valves", "text": "Entzuende die Schutzlaternen", "goal": "valves", "time": 210, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "LATERNE", "action": "Laterne entzuenden", "counter": "Entzuendet"}
+        {"id": "s_valves", "text": "Entzuende die Schutzlaternen", "goal": "valves", "time": 315, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "LATERNE", "action": "Laterne entzuenden", "counter": "Entzuendet"}
       ]
     },
     {
@@ -815,7 +815,7 @@
       "prop": "enemies/blacksteam/rune_seal",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -831,7 +831,7 @@
         {"at": [-134, 275], "entries": [[24, 6], [-22, -13], [13, -22]], "objectives": [[9, 0], [-11, -7], [9, -9]], "node": "kolonnaden"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Reinige das Pflaster", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "VERDERBNIS", "counter": "Gereinigt", "amount": 9}
+        {"id": "s_work", "text": "Reinige das Pflaster", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "VERDERBNIS", "counter": "Gereinigt", "amount": 9}
       ]
     },
     {
@@ -842,7 +842,7 @@
       "prop": "enemies/blacksteam/soul_lantern",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -853,7 +853,7 @@
       "followUps": [{"event": "ruine_stuetzen_innenstadt", "after": ["success", "partial"], "weight": 4}],
       "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
       "stages": [
-        {"id": "s_deliver", "text": "Bring die Relikte ins Freie", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "RELIKT", "counter": "Geborgen"}
+        {"id": "s_deliver", "text": "Bring die Relikte ins Freie", "goal": "deliver", "time": 255, "waves": [{"delay": 20, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "RELIKT", "counter": "Geborgen"}
       ]
     },
     {
@@ -864,7 +864,7 @@
       "prop": "enemies/blacksteam/rune_seal",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 45,
       "weight": 1.6,
@@ -878,7 +878,7 @@
         {"at": [51, 480], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [-11, -7], [-6, 2]], "node": "senat"}
       ],
       "stages": [
-        {"id": "s_valves", "text": "Brich die Siegel", "goal": "valves", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "SIEGEL", "action": "Siegel brechen", "counter": "Gebrochen"}
+        {"id": "s_valves", "text": "Brich die Siegel", "goal": "valves", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "SIEGEL", "action": "Siegel brechen", "counter": "Gebrochen"}
       ]
     },
     {
@@ -888,7 +888,7 @@
       "announce": "Eine Ruine droht auf die Strasse zu kippen!",
       "prop": "prop_crates",
       "phases": ["encounter"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -898,7 +898,7 @@
       "zone": "rear",
       "when": {"destroyed": 1},
       "stages": [
-        {"id": "stuetzen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 180, "amount": 9, "marker": "STUETZBALKEN", "counter": "Gestuetzt", "waves": [{"delay": 30, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}]}
+        {"id": "stuetzen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 270, "amount": 9, "marker": "STUETZBALKEN", "counter": "Gestuetzt", "waves": [{"delay": 30, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}]}
       ]
     },
     {
@@ -908,7 +908,7 @@
       "announce": "Eine Ruine droht auf die Strasse zu kippen!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -917,7 +917,7 @@
       "success": {"progress": 0.05, "repair": {"@": 0.3}},
       "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 200, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}]}
+        {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 300, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}]}
       ]
     },
     {
@@ -927,7 +927,7 @@
       "announce": "Hier fehlt ein Haus. Packt mit an!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -936,7 +936,7 @@
       "success": {"repair": {"@": 0.6}, "text": "Dieses Haus steht bald wieder."},
       "partial": {"repair": {"@": 0.3}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 220, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
+        {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 330, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
       ]
     },
     {
@@ -946,7 +946,7 @@
       "announce": "Diebe raeumen die Baustelle leer!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -956,7 +956,7 @@
       "success": {"repair": {"@": 0.5}, "text": "Die Diebe sind weg. Hier geht es voran."},
       "partial": {"repair": {"@": 0.25}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 200, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+        {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 300, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
       ]
     }
   ]

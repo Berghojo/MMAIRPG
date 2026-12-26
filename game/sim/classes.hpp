@@ -104,5 +104,6 @@ float attackStepDuration(AttackStyle style, int step);
 const char* roleName(PartyRole r);
 /** "bollwerk", "Feldscher", ... (case-insensitive, "schuetze"/"schutze" both accepted); false if unknown. */
 bool parseClass(const std::string& s, ClassId& out);
+ClassId classOfAbility(AbilityId id);
 
 }  // namespace game

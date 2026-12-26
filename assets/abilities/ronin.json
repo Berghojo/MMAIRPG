@@ -20,7 +20,7 @@
           "id": "flow",
           "name": "Fluss",
           "text": "Der Vorstoss findet seinen Weg.",
-          "colour": [0.149, 0.949, 0.8],
+          "colour": [0.44, 0.78, 0.98],
           "ranks": [
             {
               "id": "ronin_great_arc.flow.1",
@@ -63,7 +63,7 @@
                 {"op": "enable", "flag": "through_bodies"},
                 {"op": "add", "stat": "distance", "value": 1.5}
               ],
-              "visual": {"ghosts": 2}
+              "visual": {"ghosts": 1}
             }
           ]
         },
@@ -71,7 +71,7 @@
           "id": "ember",
           "name": "Glut",
           "text": "Die Klinge glueht nach.",
-          "colour": [1.0, 0.247, 0.176],
+          "colour": [0.9, 0.32, 0.26],
           "ranks": [
             {
               "id": "ronin_great_arc.ember.1",
@@ -84,7 +84,7 @@
               "operations": [
                 {"op": "trigger", "on": "hit", "effect": "zone", "limit": 1, "zone": {"kind": "echo", "life": 0.45, "radius": 1, "damage": 9}}
               ],
-              "visual": {"embers": 1}
+              "visual": {"arcs": 1}
             },
             {
               "id": "ronin_great_arc.ember.2",
@@ -113,7 +113,7 @@
               "operations": [
                 {"op": "add", "stat": "echoRadius", "value": 1.5}
               ],
-              "visual": {"arcs": 1, "embers": 1}
+              "visual": {"arcs": 1}
             }
           ]
         },
@@ -121,7 +121,7 @@
           "id": "oath",
           "name": "Eid",
           "text": "Ruhe vor und nach dem Hieb.",
-          "colour": [1.0, 0.678, 0.176],
+          "colour": [0.38, 0.56, 0.96],
           "ranks": [
             {
               "id": "ronin_great_arc.oath.1",
@@ -134,7 +134,7 @@
               "operations": [
                 {"op": "trigger", "on": "start", "effect": "shield", "amount": 12, "seconds": 3}
               ],
-              "visual": {"gears": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "ronin_great_arc.oath.2",
@@ -148,7 +148,7 @@
               "operations": [
                 {"op": "trigger", "on": "hit", "effect": "refund", "seconds": 1.2, "limit": 1}
               ],
-              "visual": {"gears": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "ronin_great_arc.oath.3",
@@ -163,7 +163,7 @@
                 {"op": "trigger", "on": "finale", "effect": "guard", "amount": 0.2, "seconds": 2}
               ],
               "animation": {"crouch": 0.05},
-              "visual": {"gears": 1, "embers": 1}
+              "visual": {"embers": 1}
             }
           ]
         }
@@ -180,7 +180,7 @@
           "operations": [
             {"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 6, "radius": 2.4}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"arcs": 1}
         },
         {
           "id": "ronin_great_arc.bridge.2",
@@ -193,7 +193,7 @@
           "operations": [
             {"op": "trigger", "on": "hit", "effect": "shield", "amount": 8, "limit": 1, "seconds": 5}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"arcs": 1}
         },
         {
           "id": "ronin_great_arc.bridge.3",
@@ -206,7 +206,7 @@
           "operations": [
             {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.2, "seconds": 2}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"embers": 1}
         }
       ],
       "crown": {
@@ -220,8 +220,8 @@
         "operations": [
           {"op": "trigger", "on": "finale", "effect": "volley", "count": 6, "angle": 0.3, "damage": 5}
         ],
-        "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "animation": {"crouch": 0.06, "twist": 0.25, "reach": 0.2},
+        "visual": {"arcs": 1, "embers": 1, "size": 0.12}
       },
       "facets": [
         {"id": "distance", "name": "Sichel-Schrittfeder", "text": "+0,04 m Weg.", "add": {"distance": 0.036}},
@@ -296,7 +296,7 @@
           "id": "flow",
           "name": "Fluss",
           "text": "Der Mond wandert.",
-          "colour": [0.149, 0.949, 0.8],
+          "colour": [0.44, 0.78, 0.98],
           "ranks": [
             {
               "id": "ronin_steam_moon.flow.1",
@@ -339,7 +339,7 @@
                 {"op": "add", "stat": "distance", "value": 1},
                 {"op": "add", "stat": "radius", "value": 1}
               ],
-              "visual": {"ghosts": 2}
+              "visual": {"ghosts": 1}
             }
           ]
         },
@@ -347,7 +347,7 @@
           "id": "ember",
           "name": "Glut",
           "text": "Der Mond brennt.",
-          "colour": [1.0, 0.247, 0.176],
+          "colour": [0.9, 0.32, 0.26],
           "ranks": [
             {
               "id": "ronin_steam_moon.ember.1",
@@ -360,7 +360,7 @@
               "operations": [
                 {"op": "trigger", "on": "pulse", "effect": "volley", "limit": 1, "count": 4, "damage": 4}
               ],
-              "visual": {"embers": 1}
+              "visual": {"arcs": 1}
             },
             {
               "id": "ronin_steam_moon.ember.2",
@@ -388,7 +388,7 @@
               "operations": [
                 {"op": "trigger", "on": "effect", "effect": "burst", "delay": 0.6, "damage": 12, "radius": 4, "angle": 1.571, "vfx": "slash_right"}
               ],
-              "visual": {"arcs": 1, "embers": 1}
+              "visual": {"arcs": 1}
             }
           ]
         },
@@ -396,7 +396,7 @@
           "id": "oath",
           "name": "Eid",
           "text": "Der Mond wacht.",
-          "colour": [1.0, 0.678, 0.176],
+          "colour": [0.38, 0.56, 0.96],
           "ranks": [
             {
               "id": "ronin_steam_moon.oath.1",
@@ -409,7 +409,7 @@
               "operations": [
                 {"op": "trigger", "on": "hit", "effect": "shield", "amount": 4, "limit": 4, "seconds": 5}
               ],
-              "visual": {"gears": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "ronin_steam_moon.oath.2",
@@ -424,7 +424,7 @@
                 {"op": "add", "stat": "slow", "value": 0.3},
                 {"op": "add", "stat": "slowTime", "value": 2}
               ],
-              "visual": {"gears": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "ronin_steam_moon.oath.3",
@@ -438,7 +438,7 @@
               "operations": [
                 {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "field", "life": 3, "radius": 3.5, "tick": 0.4, "guard": 0.15}}
               ],
-              "visual": {"gears": 1, "embers": 1}
+              "visual": {"embers": 1}
             }
           ]
         }
@@ -455,7 +455,7 @@
           "operations": [
             {"op": "trigger", "on": "travel", "effect": "zone", "every": 1, "zone": {"kind": "trail", "life": 3, "radius": 1, "tick": 0.6, "damage": 4, "maxAlive": 4}}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"arcs": 1}
         },
         {
           "id": "ronin_steam_moon.bridge.2",
@@ -468,7 +468,7 @@
           "operations": [
             {"op": "trigger", "on": "hit", "effect": "shield", "amount": 10, "limit": 1, "seconds": 5}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"arcs": 1}
         },
         {
           "id": "ronin_steam_moon.bridge.3",
@@ -481,7 +481,7 @@
           "operations": [
             {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.2, "seconds": 2}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"embers": 1}
         }
       ],
       "crown": {
@@ -495,8 +495,8 @@
         "operations": [
           {"op": "trigger", "on": "finale", "effect": "burst", "damage": 18, "radius": 4.5, "vfx": "spin_ring"}
         ],
-        "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "animation": {"crouch": 0.06, "twist": 0.25, "reach": 0.2},
+        "visual": {"arcs": 1, "embers": 1, "size": 0.12}
       },
       "facets": [
         {"id": "distance", "name": "Mond-Schrittfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
@@ -573,7 +573,7 @@
           "id": "flow",
           "name": "Fluss",
           "text": "Stille ist kein Stillstand.",
-          "colour": [0.149, 0.949, 0.8],
+          "colour": [0.44, 0.78, 0.98],
           "ranks": [
             {
               "id": "ronin_iron_stance.flow.1",
@@ -615,7 +615,7 @@
               "operations": [
                 {"op": "enable", "flag": "mobile"}
               ],
-              "visual": {"ghosts": 2}
+              "visual": {"ghosts": 1}
             }
           ]
         },
@@ -623,7 +623,7 @@
           "id": "ember",
           "name": "Glut",
           "text": "Jede Abwehr traegt eine Antwort.",
-          "colour": [1.0, 0.247, 0.176],
+          "colour": [0.9, 0.32, 0.26],
           "ranks": [
             {
               "id": "ronin_iron_stance.ember.1",
@@ -636,7 +636,7 @@
               "operations": [
                 {"op": "trigger", "on": "warded", "effect": "burst", "limit": 1, "damage": 8, "radius": 2}
               ],
-              "visual": {"embers": 1}
+              "visual": {"arcs": 1}
             },
             {
               "id": "ronin_iron_stance.ember.2",
@@ -664,7 +664,7 @@
               "operations": [
                 {"op": "trigger", "on": "warded", "effect": "zone", "limit": 1, "zone": {"kind": "echo", "life": 0.5, "radius": 3, "damage": 12, "follows": true}}
               ],
-              "visual": {"arcs": 1, "embers": 1}
+              "visual": {"arcs": 1}
             }
           ]
         },
@@ -672,7 +672,7 @@
           "id": "oath",
           "name": "Eid",
           "text": "Der Eid haelt.",
-          "colour": [1.0, 0.678, 0.176],
+          "colour": [0.38, 0.56, 0.96],
           "ranks": [
             {
               "id": "ronin_iron_stance.oath.1",
@@ -685,7 +685,7 @@
               "operations": [
                 {"op": "add", "stat": "shield", "value": 10}
               ],
-              "visual": {"gears": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "ronin_iron_stance.oath.2",
@@ -699,7 +699,7 @@
               "operations": [
                 {"op": "trigger", "on": "start", "effect": "shield", "amount": 8, "radius": 4, "seconds": 5}
               ],
-              "visual": {"gears": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "ronin_iron_stance.oath.3",
@@ -713,7 +713,7 @@
               "operations": [
                 {"op": "trigger", "on": "warded", "effect": "refund", "seconds": 2, "limit": 1}
               ],
-              "visual": {"gears": 1, "embers": 1}
+              "visual": {"embers": 1}
             }
           ]
         }
@@ -730,7 +730,7 @@
           "operations": [
             {"op": "trigger", "on": "warded", "effect": "zone", "limit": 1, "zone": {"kind": "echo", "life": 0.3, "radius": 2, "damage": 8, "follows": true}}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"arcs": 1}
         },
         {
           "id": "ronin_iron_stance.bridge.2",
@@ -743,7 +743,7 @@
           "operations": [
             {"op": "trigger", "on": "warded", "effect": "shield", "amount": 12, "limit": 1, "seconds": 5}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"arcs": 1}
         },
         {
           "id": "ronin_iron_stance.bridge.3",
@@ -756,7 +756,7 @@
           "operations": [
             {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 2}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"embers": 1}
         }
       ],
       "crown": {
@@ -770,8 +770,8 @@
         "operations": [
           {"op": "trigger", "on": "warded", "effect": "zone", "limit": 1, "zone": {"kind": "field", "life": 4, "radius": 4, "tick": 0.4, "guard": 0.15}}
         ],
-        "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "animation": {"crouch": 0.06, "twist": 0.25, "reach": 0.2},
+        "visual": {"arcs": 1, "embers": 1, "size": 0.12}
       },
       "facets": [
         {"id": "cooldown", "name": "Wacht-Schwungrad", "text": "-0,12 s Abklingzeit.", "add": {"cooldown": -0.12}},
@@ -846,7 +846,7 @@
           "id": "flow",
           "name": "Fluss",
           "text": "Leicht wie Dampf.",
-          "colour": [0.149, 0.949, 0.8],
+          "colour": [0.44, 0.78, 0.98],
           "ranks": [
             {
               "id": "ronin_cloud_path.flow.1",
@@ -890,7 +890,7 @@
                 {"op": "enable", "flag": "evasive"},
                 {"op": "add", "stat": "distance", "value": 2.5}
               ],
-              "visual": {"ghosts": 2}
+              "visual": {"ghosts": 1}
             }
           ]
         },
@@ -898,7 +898,7 @@
           "id": "ember",
           "name": "Glut",
           "text": "Der Weg brennt nach.",
-          "colour": [1.0, 0.247, 0.176],
+          "colour": [0.9, 0.32, 0.26],
           "ranks": [
             {
               "id": "ronin_cloud_path.ember.1",
@@ -911,7 +911,7 @@
               "operations": [
                 {"op": "trigger", "on": "travel", "effect": "zone", "every": 1.2, "zone": {"kind": "trail", "life": 3, "radius": 1, "tick": 0.6, "damage": 4, "maxAlive": 8}}
               ],
-              "visual": {"embers": 1}
+              "visual": {"arcs": 1}
             },
             {
               "id": "ronin_cloud_path.ember.2",
@@ -939,7 +939,7 @@
               "operations": [
                 {"op": "trigger", "on": "finale", "effect": "volley", "count": 4, "damage": 6}
               ],
-              "visual": {"arcs": 1, "embers": 1}
+              "visual": {"arcs": 1}
             }
           ]
         },
@@ -947,7 +947,7 @@
           "id": "oath",
           "name": "Eid",
           "text": "Wer geht, laesst Schutz zurueck.",
-          "colour": [1.0, 0.678, 0.176],
+          "colour": [0.38, 0.56, 0.96],
           "ranks": [
             {
               "id": "ronin_cloud_path.oath.1",
@@ -960,7 +960,7 @@
               "operations": [
                 {"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "field", "life": 3, "radius": 1.6, "tick": 0.2, "shield": 6, "atStart": true}}
               ],
-              "visual": {"gears": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "ronin_cloud_path.oath.2",
@@ -974,7 +974,7 @@
               "operations": [
                 {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.15, "seconds": 3, "radius": 5}
               ],
-              "visual": {"gears": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "ronin_cloud_path.oath.3",
@@ -989,7 +989,7 @@
                 {"op": "add", "stat": "evadeTo", "value": 0.2},
                 {"op": "trigger", "on": "warded", "effect": "refund", "seconds": 1.5, "limit": 1}
               ],
-              "visual": {"gears": 1, "embers": 1}
+              "visual": {"embers": 1}
             }
           ]
         }
@@ -1006,7 +1006,7 @@
           "operations": [
             {"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 6, "radius": 2.2}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"arcs": 1}
         },
         {
           "id": "ronin_cloud_path.bridge.2",
@@ -1019,7 +1019,7 @@
           "operations": [
             {"op": "trigger", "on": "travel", "effect": "zone", "every": 1.6, "zone": {"kind": "trail", "life": 3, "radius": 1.2, "tick": 0.2, "shield": 6, "maxAlive": 6}}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"arcs": 1}
         },
         {
           "id": "ronin_cloud_path.bridge.3",
@@ -1033,7 +1033,7 @@
             {"op": "trigger", "on": "finale", "effect": "shield", "amount": 12, "seconds": 5},
             {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.15, "seconds": 2}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"embers": 1}
         }
       ],
       "crown": {
@@ -1048,8 +1048,8 @@
           {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "field", "life": 3, "radius": 3, "tick": 0.4, "slow": 0.3}},
           {"op": "trigger", "on": "finale", "effect": "burst", "damage": 8, "radius": 3}
         ],
-        "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "animation": {"crouch": 0.06, "twist": 0.25, "reach": 0.2},
+        "visual": {"arcs": 1, "embers": 1, "size": 0.12}
       },
       "facets": [
         {"id": "distance", "name": "Wolken-Schrittfeder", "text": "+0,06 m Weg.", "add": {"distance": 0.06}},
@@ -1126,7 +1126,7 @@
           "id": "flow",
           "name": "Fluss",
           "text": "Das Siegel wandert mit.",
-          "colour": [0.149, 0.949, 0.8],
+          "colour": [0.44, 0.78, 0.98],
           "ranks": [
             {
               "id": "ronin_sky_seal.flow.1",
@@ -1168,7 +1168,7 @@
                 {"op": "enable", "flag": "through_bodies"},
                 {"op": "add", "stat": "distance", "value": 1.5}
               ],
-              "visual": {"ghosts": 2}
+              "visual": {"ghosts": 1}
             }
           ]
         },
@@ -1176,7 +1176,7 @@
           "id": "ember",
           "name": "Glut",
           "text": "Das Siegel verbrennt.",
-          "colour": [1.0, 0.247, 0.176],
+          "colour": [0.9, 0.32, 0.26],
           "ranks": [
             {
               "id": "ronin_sky_seal.ember.1",
@@ -1189,7 +1189,7 @@
               "operations": [
                 {"op": "trigger", "on": "pulse", "effect": "burst", "damage": 6, "radius": 5}
               ],
-              "visual": {"embers": 1}
+              "visual": {"arcs": 1}
             },
             {
               "id": "ronin_sky_seal.ember.2",
@@ -1217,7 +1217,7 @@
               "operations": [
                 {"op": "trigger", "on": "finale", "effect": "burst", "damage": 24, "radius": 5, "vfx": "ground_crack"}
               ],
-              "visual": {"arcs": 1, "embers": 1}
+              "visual": {"arcs": 1}
             }
           ]
         },
@@ -1225,7 +1225,7 @@
           "id": "oath",
           "name": "Eid",
           "text": "Das Siegel behuetet.",
-          "colour": [1.0, 0.678, 0.176],
+          "colour": [0.38, 0.56, 0.96],
           "ranks": [
             {
               "id": "ronin_sky_seal.oath.1",
@@ -1238,7 +1238,7 @@
               "operations": [
                 {"op": "trigger", "on": "pulse", "effect": "shield", "amount": 4, "radius": 5, "seconds": 5}
               ],
-              "visual": {"gears": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "ronin_sky_seal.oath.2",
@@ -1252,7 +1252,7 @@
               "operations": [
                 {"op": "trigger", "on": "start", "effect": "guard", "amount": 0.15, "seconds": 4, "radius": 5}
               ],
-              "visual": {"gears": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "ronin_sky_seal.oath.3",
@@ -1266,7 +1266,7 @@
               "operations": [
                 {"op": "trigger", "on": "pulse", "effect": "quicken", "seconds": 0.3}
               ],
-              "visual": {"gears": 1, "embers": 1}
+              "visual": {"embers": 1}
             }
           ]
         }
@@ -1283,7 +1283,7 @@
           "operations": [
             {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "trail", "life": 3, "radius": 3, "tick": 0.6, "damage": 4}}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"arcs": 1}
         },
         {
           "id": "ronin_sky_seal.bridge.2",
@@ -1296,7 +1296,7 @@
           "operations": [
             {"op": "trigger", "on": "finale", "effect": "shield", "amount": 12, "radius": 5, "seconds": 6}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"arcs": 1}
         },
         {
           "id": "ronin_sky_seal.bridge.3",
@@ -1309,7 +1309,7 @@
           "operations": [
             {"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 3, "radius": 5}
           ],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"embers": 1}
         }
       ],
       "crown": {
@@ -1323,8 +1323,8 @@
         "operations": [
           {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "field", "life": 3, "radius": 5, "tick": 0.5, "damage": 5}}
         ],
-        "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "animation": {"crouch": 0.06, "twist": 0.25, "reach": 0.2},
+        "visual": {"arcs": 1, "embers": 1, "size": 0.12}
       },
       "facets": [
         {"id": "cooldown", "name": "Siegel-Schwungrad", "text": "-0,25 s Abklingzeit.", "add": {"cooldown": -0.25}},

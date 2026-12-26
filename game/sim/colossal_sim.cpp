@@ -131,6 +131,7 @@ void WorldSim::noticePhase() {
     if (s.phase == seenPhase_) return;
     const bool firstLook = seenPhase_ == DistrictPhase::Count;
     seenPhase_ = s.phase;
+    if (s.phase == DistrictPhase::Encounter && !firstLook) yieldToColossus();
     const DistrictPhaseDef& phase = district()->phase(s.phase);
     enemyGroupsTarget = int(std::lround(float(map_->info().hostileGroups) * phase.hostility));
     if (firstLook && s.phase == DistrictPhase::Normal) return;
@@ -550,6 +551,8 @@ void WorldSim::chooseColossalAttack(const DistrictDef& def, float dt) {
     for (float& left : colossus_.cooldown) left = std::max(0.0f, left - pace);
     colossus_.pause = std::max(0.0f, colossus_.pause - pace);
     if (colossus_.pause > 0 || colossus_.stagger > 0 || colossus_.channel > 0) return;
+    const bool ritualDue = colossus_.ritualIn <= 0 && !colossusMarches();
+    if (ritualDue) return;
     std::vector<int> ready;
     std::vector<int> known = stage.attacks;
     const bool marches = colossusMarches();
@@ -570,10 +573,15 @@ void WorldSim::chooseColossalAttack(const DistrictDef& def, float dt) {
 void WorldSim::watchForDesertion(const DistrictDef& def, bool heroesHere) {
     EncounterStatus& e = districts_->encounter(def.map);
     const bool returning = std::any_of(actors_.begin(), actors_.end(), [&](const Actor& a) { return partyMember(a) && a.alive() && a.anim.diving; });
-    float distance = 1e9f;
-    for (const Actor& a : actors_)
-        if (partyMember(a) && a.alive()) distance = std::min(distance, length(flat(a.anim.pos) - colossus_.at));
-    colossus_.nearest += length(colossus_.at - colossus_.watchedAt);
+    float distance = 1e9f, carriedByColossus = 0;
+    for (const Actor& a : actors_) {
+        if (!partyMember(a) || !a.alive()) continue;
+        const float away = length(flat(a.anim.pos) - colossus_.at);
+        if (away >= distance) continue;
+        distance = away;
+        carriedByColossus = away - length(flat(a.anim.pos) - colossus_.watchedAt);
+    }
+    colossus_.nearest += carriedByColossus;
     colossus_.watchedAt = colossus_.at;
     const bool closingIn = distance < colossus_.nearest - CLOSER_BY;
     if (heroesHere || returning) colossus_.nearest = 1e9f;

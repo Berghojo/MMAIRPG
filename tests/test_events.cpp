@@ -567,7 +567,7 @@ TEST("Ereignisse: der Dieb rennt weg statt zu kaempfen und entkommt ohne Verfolg
     const Vec3 before = thief->anim.pos;
     town.run(3.0f);
     CHECK(length(town.sim->find(ids[0])->anim.pos - before) > 5.0f);
-    town.run(80.0f);
+    town.run(120.0f);
     CHECK(town.find(event) == nullptr);
     CHECK(town.noticed(game::RewardNotice::EventFailed));
 }
@@ -713,7 +713,7 @@ TEST("Ereignisse: jede Karte bietet vor, bei und hinter dem Koloss eigene Aufgab
             CHECK(!def.success.empty());
             CHECK(def.scaling.amount > 0);
             CHECK(!def.followUps.empty() || finals > 0 || def.zone == game::EncounterZone::Active || !def.ruins.empty());
-            for (const game::EventStage& stage : def.stages) CHECK(stage.time >= 110 && stage.time <= 300);
+            for (const game::EventStage& stage : def.stages) CHECK(stage.time >= 160 && stage.time <= 450);
         }
         CHECK(zones[int(game::EncounterZone::Front)] >= 4);
         CHECK(zones[int(game::EncounterZone::Active)] >= 3);

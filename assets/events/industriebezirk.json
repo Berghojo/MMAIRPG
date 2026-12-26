@@ -6,7 +6,7 @@
       "map": "industriebezirk",
       "announce": "Ein Kessel droht zu platzen! Oeffnet die Ventile!",
       "prop": "prop_steam_boiler_unit",
-      "patience": 240,
+      "patience": 480,
       "xp": 350,
       "coins": 45,
       "success": {"flags": {"ventile_zu": 1}, "progress": -0.06},
@@ -17,7 +17,7 @@
         {"at": [-190, 20], "entries": [[25, 0], [0, 25], [-24, 6]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "ventile", "text": "Oeffne die drei Notventile", "goal": "valves", "time": 180, "marker": "NOTVENTIL", "action": "Notventil oeffnen", "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 2}, {"enemy": "patrol_automaton", "count": 1}]}]}
+        {"id": "ventile", "text": "Oeffne die drei Notventile", "goal": "valves", "time": 270, "marker": "NOTVENTIL", "action": "Notventil oeffnen", "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 2}, {"enemy": "patrol_automaton", "count": 1}]}]}
       ]
     },
     {
@@ -26,7 +26,7 @@
       "map": "industriebezirk",
       "announce": "Ein Pfannenwagen voll Schmelze muss zum Hochofen!",
       "prop": "prop_ladle_wagon",
-      "patience": 240,
+      "patience": 480,
       "integrity": 140,
       "xp": 350,
       "coins": 45,
@@ -37,7 +37,7 @@
         {"at": [326, -32], "entries": [[6, 24], [22, -12], [-23, -6]], "path": [[0, 0], [0, 16], [23, 55], [13, 68]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite den Pfannenwagen", "goal": "escort", "time": 330, "marker": "PFANNENWAGEN", "waves": [{"progress": 0.15, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.6, "enemies": [{"enemy": "patrol_automaton", "count": 1}, {"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "geleit", "text": "Begleite den Pfannenwagen", "goal": "escort", "time": 495, "marker": "PFANNENWAGEN", "waves": [{"progress": 0.15, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.6, "enemies": [{"enemy": "patrol_automaton", "count": 1}, {"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -45,7 +45,7 @@
       "name": "Der Kohlendieb",
       "map": "industriebezirk",
       "announce": "Jemand stiehlt den Heizern die letzte Kohle!",
-      "patience": 240,
+      "patience": 480,
       "xp": 250,
       "coins": 60,
       "success": {"progress": -0.04},
@@ -55,7 +55,7 @@
         {"at": [220, 330], "entries": [[25, 0], [6, 24], [-24, -6]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Stelle den Kohlendieb", "goal": "chase", "time": 75, "alias": "Kohlendieb", "marker": "KOHLENDIEB", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 1}]}]}
+        {"id": "jagd", "text": "Stelle den Kohlendieb", "goal": "chase", "time": 112, "alias": "Kohlendieb", "marker": "KOHLENDIEB", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 1}]}]}
       ]
     },
     {
@@ -64,7 +64,7 @@
       "map": "industriebezirk",
       "announce": "Gluehende Schlacke rollt durch die Gassen!",
       "prop": "enemies/ashcoil/slag_bomb",
-      "patience": 240,
+      "patience": 480,
       "xp": 280,
       "coins": 45,
       "success": {"progress": -0.04},
@@ -75,7 +75,7 @@
         {"at": [288, 51], "entries": [[13, 13], [-12, 12]], "objectives": [[-2, 9], [6, 11], [8, -4], [3, -13], [-11, 6]]}
       ],
       "stages": [
-        {"id": "loeschen", "text": "Tritt die Schlackebrocken aus", "goal": "collect", "time": 150, "flee": 1.6, "marker": "AUSTRETEN", "counter": "Geloescht", "waves": [{"delay": 12, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
+        {"id": "loeschen", "text": "Tritt die Schlackebrocken aus", "goal": "collect", "time": 225, "flee": 1.6, "marker": "AUSTRETEN", "counter": "Geloescht", "waves": [{"delay": 12, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
       ]
     },
     {
@@ -84,7 +84,7 @@
       "map": "industriebezirk",
       "announce": "Die Werksautomaten haben die Arbeit niedergelegt - und die Faeuste erhoben!",
       "prop": "prop_steam_boiler_unit",
-      "patience": 240,
+      "patience": 480,
       "integrity": 180,
       "xp": 450,
       "coins": 60,
@@ -96,7 +96,7 @@
         {"at": [-680, 360], "entries": [[-24, -6], [22, -12]], "objectives": [[9, 0], [-11, -7], [9, -9]]}
       ],
       "stages": [
-        {"id": "streik", "text": "Schuetze die Maschinen", "goal": "defend", "time": 240, "marker": "MASCHINE", "waves": [{"delay": 0, "enemies": [{"enemy": "patrol_automaton", "count": 1}, {"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 3, "perExtraMember": 0.5}]}, {"delay": 85, "enemies": [{"enemy": "furnace_colossus", "count": 1}]}]}
+        {"id": "streik", "text": "Schuetze die Maschinen", "goal": "defend", "time": 360, "marker": "MASCHINE", "waves": [{"delay": 0, "enemies": [{"enemy": "patrol_automaton", "count": 1}, {"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 3, "perExtraMember": 0.5}]}, {"delay": 85, "enemies": [{"enemy": "furnace_colossus", "count": 1}]}]}
       ]
     },
     {
@@ -105,7 +105,7 @@
       "map": "industriebezirk",
       "announce": "Der Heizer ist eingenickt. Haltet das Feuer in Gang!",
       "prop": "prop_steam_boiler_unit",
-      "patience": 240,
+      "patience": 480,
       "xp": 350,
       "coins": 45,
       "success": {"progress": -0.04},
@@ -116,7 +116,7 @@
         {"at": [441, 207], "entries": [[12, 22], [-25, 0]]}
       ],
       "stages": [
-        {"id": "wache", "text": "Bleib am Kessel und halte ihn warm", "goal": "hold", "time": 200, "amount": 60, "marker": "KESSEL", "waves": [{"delay": 8, "enemies": [{"enemy": "ash_crawler", "count": 2}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}, {"enemy": "patrol_automaton", "count": 1}]}]}
+        {"id": "wache", "text": "Bleib am Kessel und halte ihn warm", "goal": "hold", "time": 300, "amount": 60, "marker": "KESSEL", "waves": [{"delay": 8, "enemies": [{"enemy": "ash_crawler", "count": 2}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}, {"enemy": "patrol_automaton", "count": 1}]}]}
       ]
     },
     {
@@ -126,7 +126,7 @@
       "announce": "Die Presse in Halle drei steht still!",
       "prop": "prop_crates",
       "phases": ["normal"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"progress": -0.05},
@@ -136,7 +136,7 @@
         {"at": [282, -90], "entries": [[6, 24], [-12, -22]], "objectives": [[-2, 6], [6, 11], [-6, -6]]}
       ],
       "stages": [
-        {"id": "bringen", "text": "Bring die Ersatzteile zur Presse", "goal": "deliver", "time": 210, "marker": "ERSATZTEIL", "counter": "Gebracht", "waves": [{"delay": 8, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "bringen", "text": "Bring die Ersatzteile zur Presse", "goal": "deliver", "time": 315, "marker": "ERSATZTEIL", "counter": "Gebracht", "waves": [{"delay": 8, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -146,7 +146,7 @@
       "announce": "Die Maschinisten bitten um eine helfende Hand!",
       "prop": "prop_steam_boiler_unit",
       "phases": ["normal"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"progress": -0.05},
@@ -156,7 +156,7 @@
         {"at": [288, 51], "entries": [[8, 10], [-12, 12]], "objectives": [[-2, 9], [6, 11], [8, -4]]}
       ],
       "stages": [
-        {"id": "schmieren", "text": "Oele die Maschinen", "goal": "work", "time": 220, "amount": 12, "marker": "MASCHINE", "counter": "Geoelt", "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "schmieren", "text": "Oele die Maschinen", "goal": "work", "time": 330, "amount": 12, "marker": "MASCHINE", "counter": "Geoelt", "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -166,7 +166,7 @@
       "announce": "Ein Hochofen laeuft aus dem Ruder!",
       "prop": "prop_steam_boiler_unit",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"ofen_stabil": 1}, "text": "Der Ofen haelt. Dem Schmiedeherrn fehlt Hitze."},
@@ -176,7 +176,7 @@
         {"at": [-33, -62], "entries": [[6, 24], [-6, -24], [22, -12]], "objectives": [[9, 0], [-3, 13], [9, -9]]}
       ],
       "stages": [
-        {"id": "druck", "text": "Lass den Druck ab", "goal": "valves", "time": 150, "marker": "DRUCKVENTIL", "action": "Druck ablassen", "counter": "Abgelassen", "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
+        {"id": "druck", "text": "Lass den Druck ab", "goal": "valves", "time": 225, "marker": "DRUCKVENTIL", "action": "Druck ablassen", "counter": "Abgelassen", "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
       ]
     },
     {
@@ -186,7 +186,7 @@
       "announce": "Ueberall zischt es aus den Rohren!",
       "prop": "prop_steam_boiler_unit",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"ventile_zu": 1}},
@@ -196,7 +196,7 @@
         {"at": [282, -90], "entries": [[6, 24], [-12, -22]], "objectives": [[-2, 6], [6, 11], [-6, -6]]}
       ],
       "stages": [
-        {"id": "schliessen", "text": "Schliess die Dampfventile", "goal": "valves", "time": 150, "marker": "VENTIL", "action": "Ventil schliessen", "counter": "Geschlossen", "waves": [{"delay": 10, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "schliessen", "text": "Schliess die Dampfventile", "goal": "valves", "time": 225, "marker": "VENTIL", "action": "Ventil schliessen", "counter": "Geschlossen", "waves": [{"delay": 10, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -205,7 +205,7 @@
       "map": "industriebezirk",
       "announce": "Aschekriecher brechen aus den Schaechten!",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"brut_zerschlagen": 1}, "text": "Dem Schmiedeherrn fehlen Helfer."},
@@ -216,7 +216,7 @@
         {"at": [288, 51], "entries": [[8, 10], [-12, 12]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Zerschlage die Kriecher", "goal": "hunt", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 4, "perExtraMember": 0.5}, {"enemy": "patrol_automaton", "count": 1}]}]}
+        {"id": "jagd", "text": "Zerschlage die Kriecher", "goal": "hunt", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 4, "perExtraMember": 0.5}, {"enemy": "patrol_automaton", "count": 1}]}]}
       ]
     },
     {
@@ -226,7 +226,7 @@
       "announce": "Die Arbeiter muessen aus den Hallen, sofort!",
       "prop": "prop_crates",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"evakuiert": 1}, "text": "Weniger Menschen werden verschuettet."},
@@ -236,7 +236,7 @@
         {"at": [246, 383], "entries": [[24, 6], [-18, 18], [-5, -20]], "objectives": [[9, 0], [-3, 13], [-13, 3], [0, -13], [-4, 4]]}
       ],
       "stages": [
-        {"id": "raeumen", "text": "Schick die Arbeiter hinaus", "goal": "collect", "time": 120, "marker": "ARBEITER", "counter": "In Sicherheit"}
+        {"id": "raeumen", "text": "Schick die Arbeiter hinaus", "goal": "collect", "time": 180, "marker": "ARBEITER", "counter": "In Sicherheit"}
       ]
     },
     {
@@ -246,7 +246,7 @@
       "announce": "Unter dem Schutt glueht es noch!",
       "prop": "enemies/ashcoil/slag_heap",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"geloescht": 1}, "progress": 0.12},
@@ -255,7 +255,7 @@
         {"at": [-245, 76], "entries": [[-6, -24], [-9, 16]], "objectives": [[-5, -3], [0, -13], [-7, 11]]}
       ],
       "stages": [
-        {"id": "kuehlen", "text": "Loesche die Glutnester", "goal": "work", "time": 220, "amount": 12, "marker": "GLUTNEST", "counter": "Geloescht", "waves": [{"delay": 10, "enemies": [{"enemy": "ash_crawler", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "kuehlen", "text": "Loesche die Glutnester", "goal": "work", "time": 330, "amount": 12, "marker": "GLUTNEST", "counter": "Geloescht", "waves": [{"delay": 10, "enemies": [{"enemy": "ash_crawler", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -265,7 +265,7 @@
       "announce": "Klopfzeichen aus den Truemmern!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "easedBy": "evakuiert",
@@ -275,7 +275,7 @@
         {"at": [246, 383], "entries": [[24, 6], [-18, 18], [-5, -20]], "objectives": [[9, 0], [-3, 13], [-13, 3]]}
       ],
       "stages": [
-        {"id": "graben", "text": "Grabe die Arbeiter aus", "goal": "work", "time": 220, "amount": 10, "marker": "KLOPFZEICHEN", "counter": "Gerettet"}
+        {"id": "graben", "text": "Grabe die Arbeiter aus", "goal": "work", "time": 330, "amount": 10, "marker": "KLOPFZEICHEN", "counter": "Gerettet"}
       ]
     },
     {
@@ -285,7 +285,7 @@
       "announce": "Wertvolle Zahnraeder liegen unter der Asche!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"progress": 0.1},
@@ -294,7 +294,7 @@
         {"at": [288, 51], "entries": [[8, 10], [-12, 12]], "objectives": [[-2, 9], [6, 11], [8, -4]]}
       ],
       "stages": [
-        {"id": "bergen", "text": "Bring die Bauteile in Sicherheit", "goal": "deliver", "time": 220, "marker": "BAUTEIL", "counter": "Geborgen", "waves": [{"delay": 15, "enemies": [{"enemy": "patrol_automaton", "count": 1}]}]}
+        {"id": "bergen", "text": "Bring die Bauteile in Sicherheit", "goal": "deliver", "time": 330, "marker": "BAUTEIL", "counter": "Geborgen", "waves": [{"delay": 15, "enemies": [{"enemy": "patrol_automaton", "count": 1}]}]}
       ]
     },
     {
@@ -303,7 +303,7 @@
       "map": "industriebezirk",
       "announce": "Ein Schmelzkoloss stampft allein weiter!",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 420,
       "coins": 60,
       "success": {"progress": 0.12},
@@ -312,7 +312,7 @@
         {"at": [282, -90], "entries": [[6, 24], [-12, -22]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Schalte den Koloss ab", "goal": "hunt", "time": 220, "waves": [{"delay": 0, "enemies": [{"enemy": "furnace_colossus", "count": 1}, {"enemy": "ash_crawler", "count": 2}]}]}
+        {"id": "jagd", "text": "Schalte den Koloss ab", "goal": "hunt", "time": 330, "waves": [{"delay": 0, "enemies": [{"enemy": "furnace_colossus", "count": 1}, {"enemy": "ash_crawler", "count": 2}]}]}
       ]
     },
     {
@@ -322,7 +322,7 @@
       "announce": "Ohne Strom keine Pumpen, ohne Pumpen kein Aufbau!",
       "prop": "prop_steam_boiler_unit",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"progress": 0.12},
@@ -331,7 +331,7 @@
         {"at": [-33, -62], "entries": [[6, 24], [-6, -24], [22, -12]], "objectives": [[9, 0], [-3, 13], [9, -9]]}
       ],
       "stages": [
-        {"id": "strom", "text": "Leg die Notschalter um", "goal": "valves", "time": 180, "marker": "SCHALTER", "action": "Schalter umlegen", "counter": "Umgelegt", "waves": [{"delay": 20, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
+        {"id": "strom", "text": "Leg die Notschalter um", "goal": "valves", "time": 270, "marker": "SCHALTER", "action": "Schalter umlegen", "counter": "Umgelegt", "waves": [{"delay": 20, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
       ]
     },
     {
@@ -341,7 +341,7 @@
       "announce": "Der Kohlensteg muss wieder stehen!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "needs": [{"structure": "laufsteg", "states": ["rebuilding"]}],
@@ -350,7 +350,7 @@
         {"at": [-168, 14], "entries": [[24, 6], [-6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "bauen", "text": "Hilf den Schlossern", "goal": "work", "time": 240, "amount": 16, "marker": "BAUSTELLE", "counter": "Vernietet"}
+        {"id": "bauen", "text": "Hilf den Schlossern", "goal": "work", "time": 360, "amount": 16, "marker": "BAUSTELLE", "counter": "Vernietet"}
       ]
     },
     {
@@ -360,7 +360,7 @@
       "announce": "Die Schmelzoefen brauchen ein neues Futter!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "needs": [{"structure": "schmelzofen_ost", "states": ["rebuilding"]}],
@@ -369,7 +369,7 @@
         {"at": [-168, 14], "entries": [[24, 6], [-6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "mauern", "text": "Mauere die Oefen aus", "goal": "work", "time": 240, "amount": 14, "marker": "OFEN", "counter": "Gemauert", "waves": [{"delay": 20, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
+        {"id": "mauern", "text": "Mauere die Oefen aus", "goal": "work", "time": 360, "amount": 14, "marker": "OFEN", "counter": "Gemauert", "waves": [{"delay": 20, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
       ]
     },
     {
@@ -379,7 +379,7 @@
       "announce": "Ein Wagen mit Ersatzmaschinen ist unterwegs!",
       "prop": "prop_ladle_wagon",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "integrity": 140,
@@ -389,7 +389,7 @@
         {"at": [-28, -62], "entries": [[6, 24], [-12, -22], [18, -18]], "path": [[0, 0], [0, 48], [0, 96]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite die Ersatzmaschinen", "goal": "escort", "time": 300, "marker": "MASCHINENWAGEN", "waves": [{"progress": 0.3, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "geleit", "text": "Begleite die Ersatzmaschinen", "goal": "escort", "time": 450, "marker": "MASCHINENWAGEN", "waves": [{"progress": 0.3, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -399,7 +399,7 @@
       "announce": "Schrottdiebe raeumen die Baustelle leer!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "integrity": 170,
@@ -409,7 +409,7 @@
         {"at": [288, 51], "entries": [[8, 10], [-12, 12]], "objectives": [[-2, 9], [6, 11], [8, -4]]}
       ],
       "stages": [
-        {"id": "halten", "text": "Schuetze die Schlosser", "goal": "defend", "time": 220, "marker": "SCHLOSSER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+        {"id": "halten", "text": "Schuetze die Schlosser", "goal": "defend", "time": 330, "marker": "SCHLOSSER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
@@ -419,7 +419,7 @@
       "announce": "Den Schlossern gehen die Nieten aus!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"repair": {"*": 0.2}},
@@ -428,7 +428,7 @@
         {"at": [-245, 76], "entries": [[-6, -24], [-9, 16]], "objectives": [[-5, -3], [0, -13], [-7, 11]]}
       ],
       "stages": [
-        {"id": "bringen", "text": "Bring die Nieten zur Baustelle", "goal": "deliver", "time": 220, "marker": "NIETEN", "counter": "Gebracht"}
+        {"id": "bringen", "text": "Bring die Nieten zur Baustelle", "goal": "deliver", "time": 330, "marker": "NIETEN", "counter": "Gebracht"}
       ]
     },
     {
@@ -438,7 +438,7 @@
       "announce": "Das Werk verkauft Ueberschuss. Greift zu!",
       "prop": "prop_crates",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 330,
       "coins": 95,
       "sites": [
@@ -446,7 +446,7 @@
         {"at": [288, 51], "entries": [[8, 10], [-12, 12]], "objectives": [[-2, 9], [6, 11], [8, -4]]}
       ],
       "stages": [
-        {"id": "laden", "text": "Lade die Barren auf", "goal": "deliver", "time": 170, "marker": "BARREN", "counter": "Geladen"}
+        {"id": "laden", "text": "Lade die Barren auf", "goal": "deliver", "time": 255, "marker": "BARREN", "counter": "Geladen"}
       ]
     },
     {
@@ -456,7 +456,7 @@
       "announce": "Die Schmiede feiern. Fangt die Glueckfunken!",
       "prop": "enemies/ashcoil/ember_slug",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 320,
       "coins": 80,
       "sites": [
@@ -464,7 +464,7 @@
         {"at": [-249, 74], "entries": [[24, 6], [0, -25], [-5, 17]], "objectives": [[-3, 13], [4, -4], [0, -13], [13, 3], [2, 6]]}
       ],
       "stages": [
-        {"id": "funken", "text": "Fang die Glueckfunken", "goal": "collect", "time": 150, "flee": 2.4, "marker": "FUNKE", "counter": "Gefangen"}
+        {"id": "funken", "text": "Fang die Glueckfunken", "goal": "collect", "time": 225, "flee": 2.4, "marker": "FUNKE", "counter": "Gefangen"}
       ]
     },
     {
@@ -474,7 +474,7 @@
       "announce": "Eine Ladung Kessel fuer die ganze Stadt!",
       "prop": "prop_ladle_wagon",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 320,
       "coins": 90,
       "sites": [
@@ -482,7 +482,7 @@
         {"at": [-28, -62], "entries": [[6, 24], [-12, -22], [18, -18]], "path": [[0, 0], [0, 48], [0, 96]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite die Kesselfuhre", "goal": "escort", "time": 300, "marker": "KESSELFUHRE"}
+        {"id": "geleit", "text": "Begleite die Kesselfuhre", "goal": "escort", "time": 450, "marker": "KESSELFUHRE"}
       ]
     },
     {
@@ -493,7 +493,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 60,
       "weight": 1.3,
@@ -509,7 +509,7 @@
         {"at": [-444, 107], "entries": [[24, 6], [0, -25]], "objectives": [[9, 0], [6, 11], [0, -13]], "node": "dampfzentrale"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 210, "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 315, "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -520,7 +520,7 @@
       "prop": "prop_cargo_handcart",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -537,7 +537,7 @@
         {"at": [-388, 107], "entries": [[-13, 22], [-24, -6], [6, -24]], "objectives": [[-2, 9], [-11, -7], [-13, 3]], "node": "dampfzentrale"}
       ],
       "stages": [
-        {"id": "s_collect", "text": "Fuehre die Bewohner hinaus", "goal": "collect", "time": 170, "waves": [{"delay": 30, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "BEWOHNER", "counter": "Erledigt"}
+        {"id": "s_collect", "text": "Fuehre die Bewohner hinaus", "goal": "collect", "time": 255, "waves": [{"delay": 30, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "BEWOHNER", "counter": "Erledigt"}
       ]
     },
     {
@@ -548,7 +548,7 @@
       "prop": "prop_cargo_handcart",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -565,7 +565,7 @@
         {"at": [-428, 135], "entries": [[25, 0], [-25, 0], [-6, -24]], "path": [[0, 0], [-46, 6], [-88, 6]], "node": "dampfzentrale"}
       ],
       "stages": [
-        {"id": "s_escort", "text": "Begleite den Versorgungswagen", "goal": "escort", "time": 240, "waves": [{"progress": 0.4, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}], "marker": "WAGEN"}
+        {"id": "s_escort", "text": "Begleite den Versorgungswagen", "goal": "escort", "time": 360, "waves": [{"progress": 0.4, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}], "marker": "WAGEN"}
       ]
     },
     {
@@ -576,7 +576,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -592,7 +592,7 @@
         {"at": [-430, 80], "entries": [[22, -12], [-22, 6]], "objectives": [[-11, -7], [6, -6], [-13, 3]], "node": "dampfzentrale"}
       ],
       "stages": [
-        {"id": "s_defend", "text": "Verteidige die Stuetzen", "goal": "defend", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 1}, {"enemy": "patrol_automaton", "count": 1}]}], "marker": "STUETZE"}
+        {"id": "s_defend", "text": "Verteidige die Stuetzen", "goal": "defend", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 1}, {"enemy": "patrol_automaton", "count": 1}]}], "marker": "STUETZE"}
       ]
     },
     {
@@ -603,7 +603,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -621,7 +621,7 @@
         {"at": [-394, 131], "entries": [[25, 0], [-24, 6], [-12, -22]], "objectives": [[13, 0], [-11, -7], [-13, 3]], "node": "dampfzentrale"}
       ],
       "stages": [
-        {"id": "s_deliver", "text": "Bring die Munition zum Geschuetz", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "MUNITION", "counter": "Erledigt"}
+        {"id": "s_deliver", "text": "Bring die Munition zum Geschuetz", "goal": "deliver", "time": 255, "waves": [{"delay": 20, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "MUNITION", "counter": "Erledigt"}
       ]
     },
     {
@@ -632,7 +632,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -650,7 +650,7 @@
         {"at": [-122, 136], "entries": [[25, 0], [-24, -6], [0, -17]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "kohlenhof"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -661,7 +661,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -678,7 +678,7 @@
         {"at": [-102, 97], "entries": [[0, 25], [0, -25], [22, 0]], "objectives": [[13, 0], [-2, 9], [-9, 2]], "node": "kohlenhof"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Raeume die Strasse frei", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "SCHUTT", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Raeume die Strasse frei", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "SCHUTT", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -689,7 +689,7 @@
       "prop": "structures/cooling_valve",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -707,7 +707,7 @@
         {"at": [-408, 157], "entries": [[25, 0], [-9, -16], [0, 17]], "objectives": [[13, 0], [-2, 9], [6, 11]], "node": "dampfzentrale"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Oeffne die Kuehlung", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "KUEHLSTATION", "counter": "Geoeffnet", "amount": 9}
+        {"id": "s_work", "text": "Oeffne die Kuehlung", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "KUEHLSTATION", "counter": "Geoeffnet", "amount": 9}
       ]
     },
     {
@@ -717,7 +717,7 @@
       "announce": "Aus den Fabriken kriechen Kesselbestien!",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -735,7 +735,7 @@
         {"at": [-439, 98], "entries": [[12, 22], [-12, -22]], "node": "dampfzentrale"}
       ],
       "stages": [
-        {"id": "s_hunt", "text": "Zerschlage die Kesselbestien", "goal": "hunt", "time": 180, "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 3, "perExtraMember": 0.5}, {"enemy": "patrol_automaton", "count": 1}]}]}
+        {"id": "s_hunt", "text": "Zerschlage die Kesselbestien", "goal": "hunt", "time": 270, "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 3, "perExtraMember": 0.5}, {"enemy": "patrol_automaton", "count": 1}]}]}
       ]
     },
     {
@@ -746,7 +746,7 @@
       "prop": "structures/heat_conduit",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 60,
       "weight": 1.3,
@@ -763,7 +763,7 @@
         {"at": [-390, 115], "entries": [[-18, 18], [-18, -18]], "objectives": [[-11, -7], [4, -4], [-13, 3]], "node": "dampfzentrale"}
       ],
       "stages": [
-        {"id": "s_defend", "text": "Halte die Werkstore", "goal": "defend", "time": 210, "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 1}, {"enemy": "patrol_automaton", "count": 1}]}], "marker": "WERKSTOR"}
+        {"id": "s_defend", "text": "Halte die Werkstore", "goal": "defend", "time": 315, "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 1}, {"enemy": "patrol_automaton", "count": 1}]}], "marker": "WERKSTOR"}
       ]
     },
     {
@@ -774,7 +774,7 @@
       "prop": "structures/cooling_valve",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -792,7 +792,7 @@
         {"at": [-437, 139], "entries": [[6, 24], [-25, 0], [0, -25]], "objectives": [[6, 0], [-5, -3], [9, -9]], "node": "dampfzentrale"}
       ],
       "stages": [
-        {"id": "s_valves", "text": "Schalte die Maschinen ab", "goal": "valves", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "UEBERDRUCK", "action": "Druck ablassen", "counter": "Abgelassen"}
+        {"id": "s_valves", "text": "Schalte die Maschinen ab", "goal": "valves", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "ash_crawler", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "UEBERDRUCK", "action": "Druck ablassen", "counter": "Abgelassen"}
       ]
     },
     {
@@ -803,7 +803,7 @@
       "prop": "prop_barrels",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -814,7 +814,7 @@
       "followUps": [{"event": "ruine_stuetzen_industriebezirk", "after": ["success", "partial"], "weight": 4}],
       "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
       "stages": [
-        {"id": "s_deliver", "text": "Bring das Werkzeug hinaus", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "WERKZEUG", "counter": "Geborgen"}
+        {"id": "s_deliver", "text": "Bring das Werkzeug hinaus", "goal": "deliver", "time": 255, "waves": [{"delay": 20, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "WERKZEUG", "counter": "Geborgen"}
       ]
     },
     {
@@ -825,7 +825,7 @@
       "prop": "structures/cooling_valve",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 45,
       "weight": 1.6,
@@ -839,7 +839,7 @@
         {"at": [-411, 124], "entries": [[-24, 6], [0, -25], [19, 11]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "dampfzentrale"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Stabilisiere die Kuehlkreise", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "KUEHLKREIS", "counter": "Stabil", "amount": 9}
+        {"id": "s_work", "text": "Stabilisiere die Kuehlkreise", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "KUEHLKREIS", "counter": "Stabil", "amount": 9}
       ]
     },
     {
@@ -849,7 +849,7 @@
       "announce": "Eine Ruine droht auf die Strasse zu kippen!",
       "prop": "prop_crates",
       "phases": ["encounter"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -859,7 +859,7 @@
       "zone": "rear",
       "when": {"destroyed": 1},
       "stages": [
-        {"id": "stuetzen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 180, "amount": 9, "marker": "STUETZBALKEN", "counter": "Gestuetzt", "waves": [{"delay": 30, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
+        {"id": "stuetzen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 270, "amount": 9, "marker": "STUETZBALKEN", "counter": "Gestuetzt", "waves": [{"delay": 30, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
       ]
     },
     {
@@ -869,7 +869,7 @@
       "announce": "Eine Ruine droht auf die Strasse zu kippen!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -878,7 +878,7 @@
       "success": {"progress": 0.05, "repair": {"@": 0.3}},
       "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 200, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
+        {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 300, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "ash_crawler", "count": 2}]}]}
       ]
     },
     {
@@ -888,7 +888,7 @@
       "announce": "Hier fehlt ein Haus. Packt mit an!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -897,7 +897,7 @@
       "success": {"repair": {"@": 0.6}, "text": "Dieses Haus steht bald wieder."},
       "partial": {"repair": {"@": 0.3}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 220, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
+        {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 330, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
       ]
     },
     {
@@ -907,7 +907,7 @@
       "announce": "Diebe raeumen die Baustelle leer!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -917,7 +917,7 @@
       "success": {"repair": {"@": 0.5}, "text": "Die Diebe sind weg. Hier geht es voran."},
       "partial": {"repair": {"@": 0.25}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 200, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+        {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 300, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
       ]
     }
   ]

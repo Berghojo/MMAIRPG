@@ -9,8 +9,16 @@ from city_kit import Piece  # noqa: E402
 
 p = Piece("smelter_cascade")
 p.box("rock_dark", (0, 1.0, -0.6), (30.0, 23.0, 2.0), bevel=0.3)
-p.box("brick_soot", (0, 7.0, 9.0), (24.0, 10.0, 18.0), bevel=0.3)
-for h in (6.0, 12.0, 18.2):
+p.hollow_room("brick_soot", "iron", "iron", (0, 7.0, 0.4), (24.0, 10.0, 6.2), wall_t=1.0,
+              portals=("W", "E", "N"), portal_w=4.0, portal_h=4.6, frame_mat="iron", ramp_len=2.4, ramp_drop=1.4)
+p.box("brick_soot", (0, 7.0, 12.6), (24.0, 10.0, 11.4), bevel=0.3)
+p.box("iron", (0, 4.4, 1.3), (8.0, 2.4, 1.8))
+p.box("cavern_lava", (0, 4.4, 2.3), (6.4, 1.6, 0.25))
+for sx in (-6.8, 6.8):
+    p.box("iron", (sx, 8.6, 1.05), (2.4, 1.2, 1.3))
+    p.chandelier((sx, 7.0, 5.2), radius=1.1, drop=1.4, arms=4, glow="cavern_lava", metal="iron")
+p.chandelier((0.0, 7.0, 5.2), radius=1.3, drop=1.4, arms=4, glow="cavern_lava", metal="iron")
+for h in (6.8, 12.2, 18.2):
     p.box("iron", (0, 7.0, h), (25.2, 11.2, 0.6))
 for k in range(6):
     x = (k - 2.5) * 4.2
@@ -42,4 +50,4 @@ for sx in (-1, 1):
     p.chimney((sx * 9.6, 8.4, 17.0), 1.7, 20.0)
     p.pipe("iron_rust", [(sx * 12.4, 4.0, 1.0), (sx * 12.4, 4.0, 22.0), (sx * 6.0, 4.0, 22.0)], 0.7)
     p.cogwheel("brass", (sx * 9.0, 1.7, 15.0), 1.5, teeth=12, thick=0.45)
-p.finish(7500)
+p.finish(9500)

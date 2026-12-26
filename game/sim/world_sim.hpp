@@ -1077,6 +1077,7 @@ private:
     float stageAmount(const WorldEvent& e) const;
     float stageTimeLimit(const WorldEvent& e) const;
     std::string eventPlace(const WorldEvent& e) const;
+    void yieldToColossus();
     void leavePastPhase();
     void updateDistrict(float dt);
     void noticePhase();

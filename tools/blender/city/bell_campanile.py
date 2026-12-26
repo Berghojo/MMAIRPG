@@ -8,19 +8,25 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from city_kit import Piece  # noqa: E402
 
 p = Piece("bell_campanile")
-p.box("ashlar_dark", (0, 0, 0.75), (7.60, 7.60, 4.50))
-p.box("ashlar", (0, 0, 3.25), (7.10, 7.10, 0.65))
-p.box("brick_red", (0, 0, 13.30), (6.30, 6.30, 19.60))
+p.hollow_room("ashlar_dark", "flagstone", "ashlar", (0, 0, 0.35), (7.50, 7.50, 5.80), wall_t=0.85,
+              portals=("S",), portal_w=3.0, portal_h=4.2, frame_mat="ashlar", ramp_len=2.2, ramp_drop=1.6)
+p.cyl("timber", (0.0, 0.6, 1.2), 0.055, 0.055, 5.0, segs=6)
+p.cyl("brass", (0.0, 0.6, 1.2), 0.16, 0.12, 0.32, segs=8)
+p.box("planks_dark", (-2.1, 1.2, 0.72), (0.85, 2.6, 0.72))
+p.box("planks_dark", (2.1, 1.2, 0.72), (0.85, 2.6, 0.72))
+p.hanging_lantern((0.0, -0.4, 4.6), scale=0.85)
+p.box("ashlar", (0, 0, 6.25), (7.10, 7.10, 0.65))
+p.box("brick_red", (0, 0, 14.80), (6.30, 6.30, 16.60))
 
 for sx in (-1, 1):
     for sy in (-1, 1):
-        p.box("ashlar", (sx * 3.12, sy * 3.12, 13.30), (0.72, 0.72, 19.80))
+        p.box("ashlar", (sx * 3.12, sy * 3.12, 14.80), (0.72, 0.72, 16.80))
 
 for z in (9.2, 16.0, 22.8):
     p.box("ashlar", (0, 0, z), (7.05, 7.05, 0.68))
     p.box("brass", (0, 0, z + 0.36), (7.15, 7.15, 0.14))
 
-for wz in (5.6, 11.8, 18.2):
+for wz in (11.8, 18.2):
     for yaw in (0.0, math.pi / 2, math.pi, -math.pi / 2):
         ca, sa = math.cos(yaw), math.sin(yaw)
         p.window(sa * 3.16, -ca * 3.16, wz, 1.45, 3.05, yaw, glass="amber_window", frame="ashlar", pointed=True)
@@ -50,4 +56,4 @@ for k in range(8):
 p.cyl("brass", (0, 0, 37.60), 0.18, 0.04, 2.40, segs=8)
 p.dome("brass", (0, 0, 38.20), 0.36, 0.36, segs=8, rings=3)
 p.dome("brass", (0, 0, 38.20), 0.36, -0.36, segs=8, rings=3)
-p.finish(2600)
+p.finish(3600)

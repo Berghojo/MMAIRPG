@@ -30,6 +30,11 @@ double msSince(std::chrono::steady_clock::time_point t0) {  // profiling only, n
 }
 
 constexpr float RADIUS = 0.32f;
+constexpr float SHORTEST_WALK = 0.35f;
+constexpr int NODE_TRIES = 12;
+constexpr float LEAVES_UNSEEN = 60.0f;
+constexpr float SHORT_REST = 20.0f;
+constexpr float CLOSE_BY = 12.0f;
 constexpr float MOVING_OBSTACLE_REACH = 3.0f;
 constexpr const char* FIRST[] = {"Ada", "Bertram", "Clara", "Detlef", "Edda", "Friedrich", "Greta", "Hugo", "Ilse", "Jakob", "Klara",
                                  "Ludwig", "Magda", "Nikolaus", "Ottilie", "Paul", "Rosa", "Siegfried", "Theda", "Ulrich", "Vera", "Wilhelm"};
@@ -690,6 +695,22 @@ void NpcSim::setActivity(Npc& n, NpcActivity a, float hour) {
     chooseDestination(n, hour);
 }
 
+int NpcSim::nodeAround(const Npc& n, Vec2 centre, float nearest, float farthest, uint32_t salt) {
+    scratchGoals_.clear();
+    nav_.nodesNear(centre, farthest, scratchGoals_);
+    int best = nav_.nearestNode(n.pos);
+    float longest = 0;
+    for (int t = 0; t < NODE_TRIES && !scratchGoals_.empty(); ++t) {
+        const int node = scratchGoals_[roll(n, salt + uint32_t(t)) % scratchGoals_.size()];
+        const auto kind = nav_.data().nodes[size_t(node)].kind;
+        if (kind == CityNav::NodeKind::Indoor || kind == CityNav::NodeKind::Door) continue;
+        const float walk = length(nav_.nodePos(node) - n.pos);
+        if (walk > longest) longest = walk, best = node;
+        if (walk >= nearest) return node;
+    }
+    return best;
+}
+
 void NpcSim::chooseDestination(Npc& n, float hour) {
     using A = NpcActivity;
     const auto& pois = nav_.data().pois;
@@ -711,17 +732,7 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
         n.goal = nav_.nodePos(node) + Vec2{hash01(roll(n, 31)) - 0.5f, hash01(roll(n, 32)) - 0.5f} * 1.6f;
         n.poi = -1;
     };
-    auto nodeNear = [&](float radius, uint32_t salt) {  // a random node within radius (deterministic, bounded tries)
-        int best = nav_.nearestNode(n.pos);
-        for (int t = 0; t < 12; ++t) {
-            const int c = int(roll(n, salt + uint32_t(t)) % uint32_t(nav_.nodeCount()));
-            if (length(nav_.nodePos(c) - n.pos) < radius) {
-                best = c;
-                break;
-            }
-        }
-        return best;
-    };
+    auto nodeNear = [&](float radius, uint32_t salt) { return nodeAround(n, n.pos, radius * SHORTEST_WALK, radius, salt); };
     switch (n.activity) {
         case A::Home:
             if (!toPoi(n.home)) toNode(nodeNear(60, 40));
@@ -739,7 +750,7 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
                 const Vec2 want = mood_.centre + Vec2{std::sin(angle), std::cos(angle)} * reach;
                 n.goal = clearGoal(want, nav_.nodePos(nav_.nearestNode(want)));
                 n.goalYaw = std::atan2(mood_.centre.x - n.goal.x, mood_.centre.y - n.goal.y);
-                n.idle = 12.0f + float(roll(n, 48) % 30);
+                n.idle = 6.0f + float(roll(n, 48) % 12);
                 break;
             }
             if (r < 45 && !plazaNodes_.empty()) {  // somewhere on the open square, not just at its nodes
@@ -749,7 +760,7 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
             else if (r < 75 && toPoi(randomPoi(n, PK::MarketStall, 45, 150.0f))) {}
             else if (r < 82 && toPoi(randomPoi(n, PK::TramStop, 46, 120.0f))) {}
             else toNode(nodeNear(60, 47));
-            n.idle = 5.0f + float(roll(n, 48) % 16);
+            n.idle = roll(n, 52) % 4 == 0 ? 5.0f + float(roll(n, 48) % 6) : 0.5f + float(roll(n, 48) % 3);
             break;
         }
         case A::Sit:
@@ -807,16 +818,8 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
         }
         case A::Patrol: {
             const Vec2 c = n.work >= 0 ? pois[size_t(n.work)].pos : n.pos;
-            int node = nav_.nearestNode(c);
-            for (int t = 0; t < 12; ++t) {
-                const int k = int(roll(n, 60 + uint32_t(t)) % uint32_t(nav_.nodeCount()));
-                if (length(nav_.nodePos(k) - c) < 70.0f && length(nav_.nodePos(k) - n.pos) > 12.0f) {
-                    node = k;
-                    break;
-                }
-            }
-            toNode(node);
-            n.idle = 3.0f + float(roll(n, 61) % 6);
+            toNode(nodeAround(n, c, 12.0f, 70.0f, 60));
+            n.idle = 2.0f + float(roll(n, 61) % 3);
             break;
         }
         case A::Post:
@@ -836,7 +839,7 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
             } else {
                 toNode(nodeNear(28, 71));
             }
-            n.idle = 1.0f + float(roll(n, 72) % 4);
+            n.idle = 0.3f + 0.5f * float(roll(n, 72) % 4);
             break;
         }
         case A::Carry:
@@ -855,10 +858,11 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
             }
             int best = nav_.nearestNode(n.pos);
             float bs = -1e9f;
-            for (int t = 0; t < 16; ++t) {
-                const int k = int(roll(n, 90 + uint32_t(t)) % uint32_t(nav_.nodeCount()));
+            scratchGoals_.clear();
+            nav_.nodesNear(n.pos, 70.0f, scratchGoals_);
+            for (int t = 0; t < 16 && !scratchGoals_.empty(); ++t) {
+                const int k = scratchGoals_[roll(n, 90 + uint32_t(t)) % scratchGoals_.size()];
                 const float d = length(nav_.nodePos(k) - n.pos);
-                if (d > 70.0f) continue;
                 const float s = length(nav_.nodePos(k) - n.threat) - 0.3f * d + 25.0f * hash01(roll(n, 110 + uint32_t(t)));
                 if (s > bs) bs = s, best = k;
             }
@@ -1022,6 +1026,10 @@ void NpcSim::think(Npc& n, float hour) {
         n.commit = 0;
     }
     if (n.activity == A::Engage) return;  // handled by syncGuard
+    if (movedOut(n)) {
+        if (n.activity != A::Home) setActivity(n, A::Home, hour);
+        return;
+    }
     // ---- schedule
     if (n.activityTime > n.commit) {
         const A next = scheduleActivity(n.role, n.shift, hour, n.needs, n.activity, roll(n, 3));
@@ -1288,6 +1296,7 @@ void NpcSim::move(size_t i, float dt) {
         if (n.pathIndex != n.stuckIndex || dWay < n.stuckDist - 0.75f) {
             n.stuckIndex = n.pathIndex, n.stuckDist = dWay;
             n.stuck = 0, n.unstick = 0;
+            n.trapped = false;
         } else {
             n.stuck += step;
         }
@@ -1304,7 +1313,7 @@ void NpcSim::move(size_t i, float dt) {
     if (stage(3, 4.0f)) n.wantPath = true;
     if (stage(4, 7.0f)) n.giveUp = true;  // serial: chooseDestination claims seats
     if (stage(5, 10.0f)) n.ghost = 4.0f, n.wantPath = true;
-    if (n.stuck > 16.0f) n.stuck = 0, n.unstick = 0;
+    if (n.stuck > 16.0f) n.stuck = 0, n.unstick = 0, n.trapped = true;
     // head: towards the player we look at (near only)
     float head = 0;
     if (n.lod == 0 && n.lookActor != 0)
@@ -1387,8 +1396,52 @@ void NpcSim::syncGuard(Npc& n, WorldSim& world, float dt) {
 
 // ------------------------------------------------------------------ tick
 
+bool NpcSim::movedOut(const Npc& n) const {
+    return mood_.residents < 1 && n.role != NpcRole::Guard && hash01(hashU32(n.seed ^ 5u)) >= mood_.residents;
+}
+
+void NpcSim::emptyStreets() {
+    if (mood_.residents >= 1) return;
+    const bool opening = tick_ <= 1;
+    for (Npc& n : npcs_) {
+        if (n.hidden || n.fallen || n.activity == NpcActivity::Down || !movedOut(n)) continue;
+        if (!opening && nearestPlayer(n.pos) < LEAVES_UNSEEN) continue;
+        goIndoorsUnseen(n);
+    }
+}
+
+void NpcSim::goIndoorsUnseen(Npc& n) {
+    releaseSeat(n);
+    if (n.indoors) leaveBuilding(n);
+    if (n.home >= 0) n.pos = nav_.data().pois[size_t(n.home)].pos;
+    n.activity = NpcActivity::Home;
+    n.activityTime = 0;
+    n.commit = SHORT_REST;
+    n.hidden = true;
+    n.arrived = true;
+    n.wantPath = n.trapped = n.giveUp = false;
+    n.path.clear();
+    n.stuck = 0, n.stuckIndex = -1, n.unstick = 0, n.ghost = 0;
+    n.pending = NpcTrigger::Count;
+    n.vel = {0, 0};
+    n.speed = 0;
+}
+
+bool NpcSim::unseen(Vec2 at) const {
+    return std::none_of(players_.begin(), players_.end(), [&](const Observer& p) {
+        const Vec2 to = at - p.pos;
+        const float d = length(to);
+        return d < CLOSE_BY || (d < NPC_BUBBLE_SPAWN_MIN && dot(to, dirOf(p.yaw)) > NPC_BUBBLE_VIEW_COS * d);
+    });
+}
+
+void NpcSim::freeTrapped() {
+    for (Npc& n : npcs_)
+        if (n.trapped && !n.hidden && !n.indoors && !n.fallen && n.actorId == 0 && n.role != NpcRole::Guard && unseen(n.pos)) goIndoorsUnseen(n);
+}
+
 bool NpcSim::recyclable(const Npc& n) const {
-    if (n.hidden || n.indoors || n.actorId != 0 || n.pending != NpcTrigger::Count) return false;
+    if (movedOut(n) || n.hidden || n.indoors || n.actorId != 0 || n.pending != NpcTrigger::Count) return false;
     switch (n.role) {
         case NpcRole::Guard:
         case NpcRole::Vendor:
@@ -1494,6 +1547,8 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
         for (const CombatEvent& e : world->events())
             if (e.type == CombatEvent::Hit || e.type == CombatEvent::Kill || e.type == CombatEvent::Absorb) noise_.push_back({{e.where.x, e.where.z}, 0, {e.where.x, e.where.z}});
     }
+    emptyStreets();
+    freeTrapped();
     recycleAroundPlayers(dt, hour);
     // ---- AI LOD from the distance to the nearest player (things behind a player count as further away)
     const size_t count = npcs_.size();

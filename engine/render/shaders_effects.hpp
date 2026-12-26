@@ -9,7 +9,7 @@ constexpr int EFFECT_GRID_U = 32, EFFECT_GRID_V = 8;
 constexpr int EFFECT_VERTICES = EFFECT_GRID_U * EFFECT_GRID_V * 6;
 
 inline const std::string EFFECT_KINDS = R"(
-const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14;
+const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14, MOON = 15;
 const float PI2 = 6.2831853;
 )";
 
@@ -46,7 +46,7 @@ void main() {
   vec2 c = uv * 2.0 - 1.0;
   vec3 offset = (cameraRight * c.x + cameraUp * c.y) * size;
   vec3 normal = toCamera;
-  if (kind == RUNE || kind == CRACK || kind == WAVE) {
+  if (kind == RUNE || kind == MOON || kind == CRACK || kind == WAVE) {
     offset = (side * c.x + forward * c.y) * size + up * GROUND_LIFT;
     normal = up;
   } else if (kind == DOME) {
@@ -134,6 +134,9 @@ vec2 hexCell(vec2 p, out vec2 id) {
   id = first ? hc.xy : hc.zw + 0.5;
   return first ? h.xy : h.zw;
 }
+float crescentEdge(vec2 p, float radius, vec2 shade, float shadeRadius) {
+  return max(length(p) - radius, shadeRadius - length(p - shade));
+}
 float hexEdge(vec2 p) {
   p = abs(p);
   return 0.5 - max(dot(p, vec2(0.5, 0.8660254)), p.x);
@@ -156,8 +159,24 @@ void main() {
     float shardPhase = fract((angle / PI2) * 9.0 + seed);
     float shards = inside(abs(shardPhase - 0.5) * 2.2 - (1.0 - r) * 1.4) * step(0.6, r) * step(r, 0.93);
     core = (outer + cog + inner + spokes) * shown;
-    glow = (ticks * 0.8 + shards * 0.22 + 0.10 * (1.0 - r) + 0.16 * smoothstep(0.55, 0.95, r)) * shown * step(r, 0.97);
-    body = 0.22 * shown * step(r, 0.97);
+    glow = (ticks * 0.8 + shards * 0.22 + 0.08 * (1.0 - r) + 0.14 * smoothstep(0.55, 0.95, r)) * shown * step(r, 0.97);
+    body = 0.14 * shown * step(r, 0.97);
+  } else if (kind == MOON) {
+    const float PHASES = 8.0, PHASE_ORBIT = 0.8, PHASE_RADIUS = 0.075;
+    float shown = smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.8, 1.0, age));
+    float turn = u_time * 0.22 + seed;
+    vec2 q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * c;
+    float moon = crescentEdge(q, 0.54, vec2(0.17, 0.1), 0.46);
+    float orbit = (angle - turn * 0.6) / PI2 * PHASES;
+    float phase = mod(floor(orbit), PHASES);
+    vec2 cell = vec2(r - PHASE_ORBIT, (fract(orbit) - 0.5) * PI2 / PHASES * r);
+    float waxing = (phase / PHASES - 0.5) * 4.0 * PHASE_RADIUS;
+    float lit = inside(crescentEdge(cell, PHASE_RADIUS, vec2(0.0, waxing), PHASE_RADIUS));
+    float rings = line(r - 0.95, 0.014) + 0.7 * line(r - 0.65, 0.008) + line(length(cell) - PHASE_RADIUS, 0.007);
+    float crescent = inside(moon);
+    core = (rings + line(moon, 0.012) + 0.55 * lit) * shown;
+    glow = (0.34 * crescent + 0.4 * lit + 0.07 * (1.0 - r) + 0.14 * smoothstep(0.6, 0.95, r)) * shown * step(r, 0.97);
+    body = (0.1 + 0.16 * crescent) * shown * step(r, 0.97);
   } else if (kind == CRACK) {
     float grown = smoothstep(0.0, 0.1, age), fading = 1.0 - smoothstep(0.55, 1.0, age);
     float bent = angle + (fxNoise(vec2(r * 4.5 + seed, floor(angle / PI2 * 11.0))) - 0.5) * 0.38 * r;
@@ -188,8 +207,8 @@ void main() {
     float web = 1.0 - smoothstep(0.03, 0.07, edge);
     float shown = formed * left;
     core = (web * (0.25 + 0.75 * rim * rim) + smoothstep(0.035, 0.0, v_uv.y) * 0.8) * shown;
-    glow = (0.05 + 0.5 * rim * rim * rim + 0.18 * step(0.8, pick) * (1.0 - web)) * shown;
-    body = 0.16 * shown;
+    glow = (0.04 + 0.45 * rim * rim * rim + 0.14 * step(0.8, pick) * (1.0 - web)) * shown;
+    body = 0.11 * shown;
   } else if (kind == SLASH) {
     float along = v_form.z < 0.0 ? 1.0 - v_uv.x : v_uv.x;
     float head = 1.0 - pow(1.0 - clamp(age / 0.45, 0.0, 1.0), 2.0), tail = smoothstep(0.2, 1.0, age);
@@ -290,9 +309,9 @@ void main() {
     float sceneZ = u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7);
     opacity *= clamp((sceneZ - v_z) * 4.0, 0.0, 1.0);
   }
-  const float CORE_LIGHT = 2.2, GLOW_LIGHT = 1.5;
+  const float CORE_LIGHT = 1.75, GLOW_LIGHT = 1.15;
   vec3 light = accent * core * CORE_LIGHT + tone * glow * GLOW_LIGHT;
-  float cover = clamp(max(body * 0.75, core * 0.55), 0.0, 1.0);
+  float cover = clamp(max(body * 0.7, core * 0.52), 0.0, 1.0);
   if (max(cover, glow) * opacity < 0.004) discard;
   o_color = vec4(light * opacity, cover * opacity);
 }

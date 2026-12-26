@@ -383,7 +383,7 @@ void Game::drawEvolutionTree(const hud::Kit& K, const EvolutionLayout& L) {
     K.b.shape(box.x, box.y, box.w, box.h, ShapeStyle{WINDOW, 0, 8 * u, 0, 1, 0.7f});
     drawEngravedFrame(K, box);
     const float left = box.x + 26 * u, rightEdge = box.x + box.w - 26 * u;
-    K.text("WERKSTATT DER FAEHIGKEITEN", left, box.y + 24 * u, K.label(12, hud::GOLD_DEEP));
+    K.text(std::string("WERKSTATT  \xC2\xB7  ") + classIdentityName(ability.classIndex), left, box.y + 24 * u, K.label(12, hud::GOLD_DEEP));
     K.text(ability.name, left, box.y + 41 * u, K.title(28));
     const int freePoints = evolutionMenu_.pointsLeft(progress, level);
     K.text(std::to_string(freePoints), rightEdge, box.y + 20 * u, K.title(34, freePoints > 0 ? hud::GOLD : hud::DIM).at(Align::Right));
@@ -407,8 +407,10 @@ void Game::drawEvolutionTree(const hud::Kit& K, const EvolutionLayout& L) {
     for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) {
         const EvolutionDefinition& direction = ability.directions[size_t(d)];
         const HeroBox& last = L.nodes[size_t(webNode(d * SPOKES_PER_DIRECTION, EVOLUTION_RINGS - 1))];
-        const float labelY = d == 0 ? last.y - 17 * u : last.y + last.h + 17 * u;
-        K.text(direction.name, last.x + last.w / 2, labelY, K.title(19, hud::mix(packed(direction.colour), hud::TEXT, 0.35f)).at(Align::Center, VAlign::Middle));
+        const float labelY = d == 0 ? last.y - 22 * u : last.y + last.h + 15 * u;
+        const uint32_t tint = hud::mix(packed(direction.colour), hud::TEXT, 0.35f);
+        K.text(direction.name, last.x + last.w / 2, labelY, K.title(18, tint).at(Align::Center, VAlign::Middle));
+        K.text(classThemeName(ability.classIndex, d), last.x + last.w / 2, labelY + (d == 0 ? 15 * u : 14 * u), K.label(10, hud::mix(tint, hud::DIM, 0.45f)).at(Align::Center, VAlign::Middle));
     }
     drawCrownSockets(K, L);
     drawGlow(K, L.centreX, L.centreY, L.coreSize * 1.2f, hud::withAlpha(hud::GOLD, 0.25f + 0.1f * std::sin(time * BREATH_SPEED)), 22 * u);
@@ -511,6 +513,10 @@ void Game::drawEvolutionDetails(const hud::Kit& K, const EvolutionLayout& L) {
     K.b.shape(dividerX, top, std::max(1.0f, u), bottom - top, ShapeStyle{hud::withAlpha(BRASS, 0.5f)});
     TextColumn sum{K, dividerX + gap / 2, top, box.x + box.w - pad - dividerX - gap / 2, bottom};
     const bool changes = !(now == then);
+    const std::string themeNow = themeSummary(current.def), themeNext = themeSummary(next.def);
+    sum.heading(changes ? "VORSCHAU: THEMA" : "THEMA");
+    sum.line(themeNext, themeNext == themeNow ? hud::TEXT : hud::GOOD);
+    sum.gap(4);
     sum.heading(changes ? "VORSCHAU: BEWEGUNG" : "BEWEGUNG");
     const std::string way = movementSummary(next.def);
     sum.line(way, way == movementSummary(current.def) ? hud::TEXT : hud::GOOD);
