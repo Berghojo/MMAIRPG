@@ -14,6 +14,7 @@
 #include "game/content/minimap_map.hpp"
 #include "game/content/water_map.hpp"
 #include "game/sim/anim_layers.hpp"
+#include "game/sim/ground_marks.hpp"
 #include "game/sim/skill_anim.hpp"
 #include "game/sim/world_sim.hpp"
 #include "tests/shared_map.hpp"
@@ -861,6 +862,29 @@ TEST("Gegner: Gleiterspaeher hebt im Kampf ab, schwebt und landet wieder") {
     CHECK(until(arena, def.flight.seconds + 6.0f, [&] { return arena.sim.find(id)->enemy.lift <= 0; }));
     CHECK(!arena.sim.find(id)->anim.airborne);
     CHECK_NEAR(arena.sim.find(id)->anim.pos.y, 10.0f, 0.05f);
+}
+
+TEST("Gegner: unter fliegenden Gegnern liegt ein Schatten, und der Zielring bleibt am Boden") {
+    Arena arena;
+    const int id = arena.spawn("glider_scout", {9, 0});
+    std::vector<game::GroundMark> marks;
+    game::appendFlightShades(arena.sim, marks);
+    CHECK(marks.empty());
+    provoke(arena, id);
+    const float height = enemyNamed("glider_scout").flight.height;
+    CHECK(until(arena, 5.0f, [&] { return arena.sim.find(id)->enemy.lift >= height; }));
+    game::appendFlightShades(arena.sim, marks);
+    game::appendTargetRings(arena.sim, arena.sim.find(id), marks);
+    CHECK_EQ(marks.size(), size_t(2));
+    const Vec3 body = arena.sim.find(id)->anim.pos;
+    for (const game::GroundMark& mark : marks) {
+        CHECK_NEAR(mark.at.x, body.x, 0.001f);
+        CHECK_NEAR(mark.at.z, body.z, 0.001f);
+        CHECK_NEAR(mark.at.y, body.y - height, 0.05f);
+        CHECK(mark.radius > 0 && mark.strength > 0);
+    }
+    CHECK(marks[0].kind == game::GroundMark::Shade);
+    CHECK(marks[1].kind == game::GroundMark::Target);
 }
 
 TEST("Gegner: Schaden im Flug holt den Gleiter herunter und macht ihn verwundbar") {

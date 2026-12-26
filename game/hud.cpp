@@ -294,11 +294,15 @@ void Game::drawCrosshair(const hud::Kit& K, int w, int h) {
         K.diamond(sx + dx * r, sy + dy * r, 10 * u, hud::GOLD, shadow);
 }
 
+const Actor* Game::focusedTarget() const {
+    if (const Actor* locked = lockTarget_ ? sim_->find(lockTarget_) : nullptr) return locked;
+    return sim_->aimAssist(sim_->player(), {-std::sin(camYaw_), -std::cos(camYaw_)}, FOCUS_ASSIST_RANGE, false);
+}
+
 void Game::drawTargetHud(const hud::Kit& K, int w, int /*h*/) {
     const float u = K.u;
     const Actor& p = sim_->player();
-    const Actor* focus = lockTarget_ ? sim_->find(lockTarget_) : nullptr;
-    if (!focus) focus = sim_->aimAssist(p, {-std::sin(camYaw_), -std::cos(camYaw_)}, FOCUS_ASSIST_RANGE, false);
+    const Actor* focus = focusedTarget();
     const InstanceRun& run = sim_->run();
     for (const Actor& a : sim_->actors()) {
         if (a.faction == Faction::Player || !a.alive() || a.enemy.active() || a.colossal != NOT_COLOSSAL) continue;

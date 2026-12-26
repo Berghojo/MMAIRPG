@@ -318,6 +318,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Raiders of an event are never removed by distance.
 - What to do on screen comes from `game/sim/objective_guide.*` (GPU-free, tested): one instruction and its target. `event_view.cpp` draws the
   instruction, the waypoint and the ground ring. Keep markers sparse: the red mark (`Kit::attackMark`) means "can be damaged right now" and sits only on titan parts and the nearest open foot, never on ordinary enemies. A new `EventGoal` or titan state needs its sentence there.
+  On the ground (`game/sim/ground_marks.*`, drawn by `Game::addGroundMarks`): the current target, open titan parts and the open foot stand in a thin red ring
+  (`GroundMarker::Outline`, like Guild Wars 2; orange filled shapes stay reserved for attacks), everything airborne casts a soft shade (`GroundMarker::Shade`) on the floor below it.
 - During `encounter` no district events run (`"events": 0` in `assets/districts/*.json`), running ones vanish without a price (`silencedByTitan`). The zone events stay in the files:
   a number above 0 brings them back, `--ereignis` starts one by hand. Parts of a titan (`partRoots`) never travel: they sink when it sets out and rise again at its next stop.
 - Districts and titans (docs/WELTEREIGNISSE.md): `assets/districts/<map>.json` -> `game/content/district_defs.*` (strict loader) -> `game/sim/district_world.*`

@@ -11,6 +11,7 @@
 #include "game/content/titan_legs.hpp"
 #include "game/sim/combat_net.hpp"
 #include "game/sim/district_world.hpp"
+#include "game/sim/ground_marks.hpp"
 #include "game/sim/open_way.hpp"
 #include "game/sim/sector_collision.hpp"
 #include "game/sim/objective_guide.hpp"
@@ -936,13 +937,20 @@ TEST("Koloss: markiert ist nur, was sich gerade angreifen laesst") {
         return count;
     };
     const auto footMarked = [&] { return game::attackableTitanFoot(*arena.sim, arena.post).has_value(); };
+    const auto rings = [&] {
+        std::vector<game::GroundMark> marks;
+        game::appendTargetRings(*arena.sim, nullptr, marks);
+        return marks.size();
+    };
     CHECK_EQ(marked(), size_t(3));
+    CHECK_EQ(rings(), size_t(3));
     CHECK(!footMarked());
     for (const int id : std::vector<int>(arena.sim->colossus().parts))
         if (id) arena.fell(id);
     arena.holdGround(1.0f);
     CHECK_EQ(marked(), size_t(0));
     CHECK(footMarked());
+    CHECK_EQ(rings(), size_t(1));
 }
 
 TEST("Koloss: am Ziel besiegt zaehlt anders als unterwegs, und das Ziel hat seinen eigenen Endkampf") {

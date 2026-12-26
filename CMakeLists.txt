@@ -157,7 +157,7 @@ add_library(mm_game_logic STATIC
   game/sim/enemy_wards.cpp
   game/sim/enemy_flight.cpp
   game/sim/enemy_time.cpp
-  game/sim/event_sim.cpp game/sim/objective_guide.cpp
+  game/sim/event_sim.cpp game/sim/objective_guide.cpp game/sim/ground_marks.cpp
   game/sim/save_game.cpp
   game/content/enemy_defs.cpp
   game/content/event_defs.cpp

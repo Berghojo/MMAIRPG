@@ -78,6 +78,10 @@ bool EnemyView::hasModel(const Actor& a) const {
     return a.enemy.def >= 0 && size_t(a.enemy.def) < models_.size() && models_[size_t(a.enemy.def)].rig.valid();
 }
 
+bool EnemyView::hovers(const Actor& a) const {
+    return hasModel(a) && models_[size_t(a.enemy.def)].rig.core >= 0;
+}
+
 bool EnemyView::visible(const Actor& a, const Camera& camera) {
     return camera.frustum.sphereVisible(a.anim.pos + Vec3{0, 1.0f * a.anim.scale, 0}, 1.9f * a.anim.scale + 1.0f);
 }

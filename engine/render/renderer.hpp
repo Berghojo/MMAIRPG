@@ -127,7 +127,7 @@ struct ReflectionProbe {
 
 struct GroundMarker {
     enum Shape { Circle = 0, Ring = 1, Cone = 2 };
-    enum Pattern { Plain = 0, Spokes = 1, Stripes = 2, Arcs = 3, Scorch = 4 };
+    enum Pattern { Plain = 0, Spokes = 1, Stripes = 2, Arcs = 3, Scorch = 4, Shade = 5, Outline = 6 };
     Vec3 center;
     float radius = 3, inner = 0, halfAngle = 0.5f, yaw = 0;
     int shape = Circle;

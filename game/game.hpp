@@ -39,6 +39,7 @@
 #include "game/world_stream.hpp"
 #include "game/content/ability_effects.hpp"
 #include "game/projectile_models.hpp"
+#include "game/sim/ground_marks.hpp"
 #include "game/sim/npc.hpp"      // NPC
 #include "game/civilian_view.hpp"
 #include "game/content/minimap_map.hpp"
@@ -425,10 +426,12 @@ private:
     float enemyPreviewClock_ = 0;
     void loadEnemies();
     void addEnemies();
+    void addGroundMarks();
     void addEnemyPreview();
     void updateEnemyEffects();
     void curseEffects();
     void collectRewards(float dt);
+    const Actor* focusedTarget() const;
     void drawEnemyPlates(const hud::Kit& K, const Actor* focus);
     void drawCurse(const hud::Kit& K, const Actor& cursed, float x, float y);
     void drawRewardToasts(const hud::Kit& K, int h);
@@ -714,6 +717,7 @@ private:
     float camYaw_ = 0, camPitch_ = 0.25f, camDist_ = 4.6f, camDistSmooth_ = 4.6f;
     bool attackSwallowed_ = false;
     int lockTarget_ = 0;
+    std::vector<GroundMark> groundMarks_;
     mm::Vec3 camFocus_;
     mm::CameraCollisionState camColState_;
     int activeIndoorBuilding_ = -1;

@@ -116,6 +116,14 @@ vec4 scorched(vec2 at, float height) {
   float embers = smoothstep(0.62, 0.80, ragged) * smoothstep(0.95, 0.4, share);
   return vec4(u_m2.rgb * embers, soot * 0.72);
 }
+vec4 outlined(float r, float R) {
+  float halfWidth = 0.03 + 0.012 * R, soft = clamp(fwidth(r), 0.01, 0.3);
+  float inward = R - 2.0 * halfWidth - r;
+  float line = smoothstep(halfWidth + soft, halfWidth, abs(inward));
+  float rim = smoothstep(2.0 * halfWidth + soft, halfWidth, abs(inward));
+  float glow = 0.22 * smoothstep(0.35 * R, 0.0, max(inward, 0.0)) * step(0.0, inward);
+  return vec4(u_m2.rgb * max(line, glow), max(0.55 * rim, 0.9 * line)) * u_m2.w;
+}
 void main() {
   vec3 ground = groundUnderPixel();
   vec3 facing = cross(dFdx(ground), dFdy(ground));
@@ -125,6 +133,14 @@ void main() {
   float ang = abs(mod(atan(v_local.x, v_local.y) - u_m1.w + 3.14159265, 6.2831853) - 3.14159265);
   float px = min(fwidth(r) * 1.5, 0.3);
   if (ground.y < u_m0.y - markerHalfHeight(R) || ground.y > u_m0.y + 0.5 * markerHalfHeight(R) || abs(facing.y) < LOWEST_FACING_UP * length(facing)) discard;
+  if (u_pattern > 5.5) {
+    o_color = outlined(r, R);
+    return;
+  }
+  if (u_pattern > 4.5) {
+    o_color = vec4(0.0, 0.0, 0.0, u_m2.w * smoothstep(1.0, 0.55, r / R));
+    return;
+  }
   if (u_pattern > 3.5) {
     o_color = scorched(v_local, ground.y - u_m0.y);
     return;
