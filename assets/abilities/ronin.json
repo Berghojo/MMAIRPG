@@ -14,7 +14,7 @@
       ],
       "values": {"cooldown": 8, "range": 7, "radius": 3, "halfAngle": 1.2, "pathWidth": 1.2, "damage": 26},
       "breath": {"gain": 1},
-      "sounds": {"cast": "skill_charge", "impact": "cleaver_finisher"},
+      "sounds": {"cast": "cast_great_arc", "impact": "impact_blade"},
       "directions": [
         {
           "id": "flow",
@@ -290,7 +290,7 @@
       ],
       "values": {"cooldown": 10, "range": 7, "radius": 4, "halfAngle": 1.571, "damage": 22},
       "breath": {"gain": 1},
-      "sounds": {"cast": "skill_vent", "impact": "cleaver_finisher"},
+      "sounds": {"cast": "cast_steam_moon", "impact": "cleaver_finisher"},
       "directions": [
         {
           "id": "flow",
@@ -567,7 +567,7 @@
       "values": {"cooldown": 12, "range": 7, "radius": 3, "halfAngle": 1.2, "damage": 18, "shield": 20, "guard": 0.1, "guardTime": 2},
       "triggers": [{"on": "warded", "effect": "strike", "limit": 1, "vfx": "counter_arc"}],
       "breath": {"gain": 1, "parry": 1},
-      "sounds": {"cast": "skill_guard", "impact": "cleaver_finisher"},
+      "sounds": {"cast": "cast_iron_stance", "impact": "impact_blade"},
       "directions": [
         {
           "id": "flow",
@@ -840,7 +840,7 @@
       ],
       "values": {"cooldown": 8, "range": 7, "pathWidth": 1.2, "damage": 12},
       "breath": {"gain": 1},
-      "sounds": {"cast": "skill_leap", "impact": "swing_sabre"},
+      "sounds": {"cast": "cast_cloud_path", "impact": "swing_sabre"},
       "directions": [
         {
           "id": "flow",
@@ -1120,7 +1120,7 @@
       ],
       "values": {"cooldown": 24, "range": 8, "radius": 5, "damage": 12},
       "breath": {"power": 0.12},
-      "sounds": {"cast": "skill_empower", "impact": "grenade_blast"},
+      "sounds": {"cast": "cast_sky_seal", "impact": "impact_quake"},
       "directions": [
         {
           "id": "flow",

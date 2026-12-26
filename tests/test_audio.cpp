@@ -5,13 +5,16 @@
 #include <cstdio>
 #include <filesystem>
 #include <random>
+#include <set>
 #include <string>
 #include <thread>
 
 #include "engine/audio/ambience.hpp"
+#include "engine/audio/music.hpp"
 #include "engine/audio/sounds.hpp"
 #include "engine/audio/wav.hpp"
 #include "game/sim/classes.hpp"
+#include "game/sim/music_director.hpp"
 #include "game/sim/sound_cues.hpp"
 #include "tests/test.hpp"
 
@@ -173,7 +176,7 @@ TEST("Audio: Klangbank parallel gebaut = einzeln synthetisiert, Groesse im Rahme
         for (const SoundBuffer& b : bank.sounds[size_t(s)]) CHECK(b.size() > 1000);
         CHECK(bank.sounds[size_t(s)][0].pcm == synthesize(Sfx(s), 0, 11).pcm);
     }
-    CHECK(bank.bytes() < 12u * 1000 * 1000);  // 16-bit mono: ~9 MB
+    CHECK(bank.bytes() < 16u * 1000 * 1000);
     CHECK(synthesize(Sfx::LoopCity, 0, 11).pcm != synthesize(Sfx::LoopCity, 0, 12).pcm);  // the seed matters
 }
 
@@ -305,11 +308,10 @@ TEST("Audio: Atmo-Ueberblendung ueber 2 s mit konstanter Leistung") {
     }
     CHECK_NEAR(f.weight(Bed::Undercity), 1, 1e-6);  // done after 2 s
     CHECK_NEAR(f.gain(Bed::World), 0, 1e-6);
-    // reverb by place: dry outside, light in the streets, wet below
     const ReverbSetting out = environmentReverb(bedTargets(false, 0)), city = environmentReverb(bedTargets(false, 1)),
                         cave = environmentReverb(bedTargets(true, 0));
-    CHECK(out.wet == 0.0f);
-    CHECK(city.wet > 0 && cave.wet > city.wet * 2 && cave.room > city.room);
+    CHECK(out.wet > 0 && out.wet < city.wet);
+    CHECK( cave.wet > city.wet * 2 && cave.room > city.room);
 }
 
 TEST("Audio: Dampfventil-Pool startet/stoppt nach Abstand, hoechstens 4 Stimmen") {
@@ -468,7 +470,7 @@ TEST("Audio: Aufnahme ersetzt Synthese, fehlende Datei faellt auf Synthese zurue
     CHECK(!readWav((dir / "fehlt.wav").string(), x, e) && !e.empty());
 }
 
-TEST("Audio: alle 54 Spielklaenge liegen als echte CC0-WAV-Aufnahmen vor") {
+TEST("Audio: alle Spielklaenge liegen als echte CC0-WAV-Aufnahmen vor") {
     const SoundBank bank = buildSoundBank(1, MM_AUDIO_DIR);
     CHECK_EQ(bank.recordedCount(), int(Sfx::Count));
     for (int s = 0; s < int(Sfx::Count); ++s) {
@@ -569,4 +571,235 @@ TEST("Audio: Grundschuss leichter als die Dampfbuechse, Dauerfeuer ermuedet nich
     CHECK(peak < 0.5f);
     const size_t first = size_t(0.42f * Mixer::RATE) * 2;
     CHECK(energy(spam, 0, first) < 0.5 * energy(single, 0, first));  // one basic shot vs one skill shot
+}
+
+namespace {
+SoundBank constantTakes(int takes, size_t samples) {
+    SoundBank bank;
+    bank.sounds.emplace_back();
+    for (int k = 0; k < takes; ++k) bank.sounds[0].push_back(SoundBuffer::fromFloat(std::vector<float>(samples, 0.1f * float(k + 1))));
+    return bank;
+}
+
+PlayParams plain() {
+    PlayParams p;
+    p.spatial = false, p.vary = false, p.reverb = 0;
+    return p;
+}
+
+class SteadyMusic : public MusicSource {
+public:
+    void mix(float* stereo, int frames) override { std::fill(stereo, stereo + 2 * frames, 0.5f); }
+};
+
+double loudnessOf(const std::vector<float>& x) { return std::sqrt(energy(x, 0, x.size()) / double(x.size())); }
+}  // namespace
+
+TEST("Audio: nie zweimal dieselbe Aufnahme hintereinander, alle kommen vor") {
+    constexpr int TAKES = 4, PLAYS = 200;
+    const SoundBank bank = constantTakes(TAKES, 64);
+    Mixer m(&bank);
+    m.setEnabled(true);
+    std::vector<float> out(2 * 256);
+    std::set<int> heard;
+    int last = -1;
+    for (int i = 0; i < PLAYS; ++i) {
+        m.play(0, {}, plain());
+        m.render(out.data(), 256);
+        const int take = int(std::lround(out[2 * 32] / 0.7071f * 10));
+        CHECK(take != last);
+        heard.insert(take);
+        last = take;
+    }
+    CHECK_EQ(int(heard.size()), TAKES);
+}
+
+TEST("Audio: Lautstaerke zaehlt ab dem Helden, Richtung ab der Kamera") {
+    const Vec3 eye{0, 0, 0}, right{1, 0, 0}, hero{0, 0, -5};
+    float l, r, fromEyeL, fromEyeR;
+    Mixer::spatialGains(eye, right, hero, hero, 2, 40, l, r);
+    Mixer::spatialGains(eye, right, hero, 2, 40, fromEyeL, fromEyeR);
+    CHECK_NEAR(l * l + r * r, 1.0, 1e-4);
+    CHECK(l > fromEyeL * 2);
+    Mixer::spatialGains(eye, right, hero, {6, 0, -5}, 2, 40, l, r);
+    CHECK(r > l * 1.5f);
+}
+
+TEST("Audio: hoechstens sechs Stimmen je Klang, der aelteste weicht") {
+    const SoundBank bank = constantTakes(2, size_t(Mixer::RATE));
+    Mixer m(&bank);
+    m.setEnabled(true);
+    std::vector<float> out(2 * 2400);
+    for (int i = 0; i < 20; ++i) {
+        m.play(0, {}, plain());
+        m.render(out.data(), 2400);
+        CHECK(m.activeVoices() <= Mixer::VOICES_PER_SOUND + 1);
+    }
+    CHECK(m.activeVoices() >= Mixer::VOICES_PER_SOUND);
+}
+
+TEST("Audio: ein schwerer Treffer drueckt Musik kurz weg, danach kehrt sie zurueck") {
+    const SoundBank bank = constantTakes(1, 256);
+    SteadyMusic music;
+    Mixer m(&bank);
+    m.setMusic(&music);
+    m.setEnabled(true);
+    std::vector<float> out(2 * 2400);
+    auto level = [&] {
+        m.render(out.data(), 2400);
+        return std::abs(out[2 * 2399]);
+    };
+    level();
+    const float before = level();
+    PlayParams blow = plain();
+    blow.duck = 0.5f;
+    m.play(0, {}, blow);
+    CHECK(level() < before * 0.65f);
+    for (int i = 0; i < 60; ++i) level();
+    CHECK_NEAR(level(), before, before * 0.02);
+}
+
+TEST("Audio: fehlende Aufnahmen neuer Klaenge klingen wie ihr Ersatz, der selbst synthetisiert ist") {
+    for (int s = 0; s < int(Sfx::Count); ++s) {
+        const Sfx base = synthesisOf(Sfx(s));
+        CHECK(synthesisOf(base) == base);
+        CHECK(sfxLoops(Sfx(s)) == sfxLoops(base));
+    }
+}
+
+TEST("Audio: jede Faehigkeit hat einen eigenen Klang beim Ausholen") {
+    std::set<Sfx> casts;
+    for (int c = 0; c < int(game::ClassId::Count); ++c)
+        for (int k = 0; k < game::SKILL_SLOTS; ++k) {
+            Sfx s;
+            CHECK(game::skillEventSound(game::ClassId(c), k, s));
+            casts.insert(s);
+        }
+    CHECK_EQ(int(casts.size()), int(game::ClassId::Count) * game::SKILL_SLOTS);
+}
+
+TEST("Audio: Treffer klingen nach Waffe und Ziel") {
+    using game::AttackStyle;
+    CHECK(game::materialHit({true, true}, true) == Sfx::HitAutomaton);
+    CHECK(game::materialHit({false, true}, true) == Sfx::HitMetal);
+    CHECK(game::materialHit({false, false}, true) == Sfx::HitBlade);
+    CHECK(game::materialHit({false, false}, false) == Sfx::HitFlesh);
+    CHECK(game::cutsWithBlade(AttackStyle::SabreShield, 0) && !game::cutsWithBlade(AttackStyle::SabreShield, 2));
+    CHECK(!game::cutsWithBlade(AttackStyle::LanternStaff, 0) && !game::cutsWithBlade(AttackStyle::Rifle, 0));
+    CHECK(game::blowDuck(true, false) > game::blowDuck(false, true));
+    CHECK_EQ(game::blowDuck(false, false), 0.0f);
+}
+
+TEST("Audio: jede Gegnerfraktion hat eigene Stimmen, Helden je Geschlecht") {
+    std::set<Sfx> voices;
+    for (const game::EnemyFaction& faction : game::enemyCatalog().factions)
+        for (game::FoeVoice moment : {game::FoeVoice::Attack, game::FoeVoice::Pain, game::FoeVoice::Death}) {
+            Sfx s;
+            CHECK(game::foeVoice(faction.id, moment, s));
+            CHECK(std::string(sfxName(s)).rfind("foe_", 0) == 0);
+            voices.insert(s);
+        }
+    CHECK_EQ(voices.size(), game::enemyCatalog().factions.size() * 3);
+    Sfx unused;
+    CHECK(!game::foeVoice("unbekannt", game::FoeVoice::Pain, unused));
+    CHECK(game::heroVoice(game::Sex::Male, game::HeroVoice::Death) == Sfx::VoiceMaleDeath);
+    CHECK(game::heroVoice(game::Sex::Female, game::HeroVoice::Pain) == Sfx::VoiceFemalePain);
+    CHECK(game::foeVoicePitch(game::EnemyRank::Boss) < game::foeVoicePitch(game::EnemyRank::Common));
+}
+
+TEST("Audio: eine Kehle spricht nicht zweimal zugleich") {
+    game::VoiceGate gate;
+    CHECK(gate.speak(7, 1.0f));
+    CHECK(!gate.speak(7, 1.0f));
+    CHECK(gate.speak(8, 1.0f));
+    gate.hush(7);
+    CHECK(gate.speak(7, 1.0f));
+    gate.update(1.1f);
+    CHECK(gate.speak(7, 1.0f) && gate.speak(8, 1.0f));
+}
+
+TEST("Musik: Stimmung folgt der Lage, kurze Kaempfe und Pausen wechseln sie nicht") {
+    using game::MusicMood;
+    game::MusicDirector d;
+    game::MusicSituation calm, fight, boss, titan;
+    calm.streets = fight.streets = true;
+    fight.fighting = boss.fighting = boss.boss = titan.titan = true;
+    auto run = [&](const game::MusicSituation& s, float seconds) {
+        for (float t = 0; t < seconds; t += 0.05f) d.update(s, 0.05f);
+        return d.mood();
+    };
+    CHECK(run(calm, 0.1f) == MusicMood::City);
+    CHECK(run(fight, 1.0f) == MusicMood::City);
+    CHECK(run(calm, 0.5f) == MusicMood::City);
+    CHECK(run(fight, 2.0f) == MusicMood::Combat);
+    CHECK(d.fadeSeconds() < 2.0f);
+    CHECK(run(calm, 4.0f) == MusicMood::Combat);
+    CHECK(run(fight, 0.2f) == MusicMood::Combat);
+    CHECK(run(boss, 0.1f) == MusicMood::Boss);
+    CHECK(run(titan, 0.1f) == MusicMood::Titan);
+    CHECK(run(calm, 6.0f) == MusicMood::Titan);
+    CHECK(run(calm, 2.0f) == MusicMood::City);
+}
+
+TEST("Musik: jede Stimmung hat ein Stueck, das sich lueckenlos wiederholt") {
+    for (int mood = 0; mood < int(game::MusicMood::Count); ++mood) {
+        std::string error;
+        const std::unique_ptr<MusicTrack> track = MusicTrack::load(std::string(MM_MUSIC_DIR) + "/" + game::musicFile(game::MusicMood(mood)) + ".ogg", error);
+        CHECK(track != nullptr);
+        if (!track) continue;
+        const size_t frames = size_t(track->lengthInFrames()), around = size_t(Mixer::RATE) / 10;
+        CHECK(frames > size_t(60 * Mixer::RATE));
+        std::vector<float> x(2 * (frames + around));
+        track->read(x.data(), int(frames + around));
+        std::vector<float> again(2 * around);
+        track->rewind();
+        track->read(again.data(), int(around));
+        float peak = 0, steepest = 0, difference = 0;
+        for (float v : x) peak = std::max(peak, std::abs(v));
+        for (size_t i = frames - around; i + 1 < frames + around; ++i)
+            if (i + 1 != frames) steepest = std::max(steepest, std::abs(x[2 * i + 2] - x[2 * i]));
+        for (size_t i = 0; i < 2 * around; ++i) difference = std::max(difference, std::abs(x[2 * frames + i] - again[i]));
+        CHECK(peak > 0.2f && peak <= 1.05f);
+        CHECK(difference < 1e-5f);
+        CHECK(std::abs(x[2 * frames] - x[2 * frames - 2]) <= steepest * 1.5f + 0.01f);
+    }
+}
+
+TEST("Musik: Ueberblendung, Fortsetzung der Erkundung, Neubeginn des Kampfes, Budget im Tonfaden") {
+    auto load = [](const char* name) {
+        std::string error;
+        return MusicTrack::load(std::string(MM_MUSIC_DIR) + "/" + name + ".ogg", error);
+    };
+    MusicPlayer player;
+    player.setTrack(0, load("music_wild"), true);
+    player.setTrack(1, load("music_combat"), false);
+    std::vector<float> second(2 * size_t(Mixer::RATE)), firstFight, secondFight;
+    player.mix(second.data(), Mixer::RATE);
+    CHECK_EQ(loudnessOf(second), 0.0);
+    player.play(0, 0.5f);
+    player.mix(second.data(), Mixer::RATE);
+    CHECK_NEAR(player.level(0), 1.0, 1e-4);
+    const std::vector<float> opening = second;
+    player.play(1, 0.5f);
+    player.mix(second.data(), Mixer::RATE / 4);
+    CHECK_NEAR(player.level(0), 0.5, 0.01);
+    CHECK_NEAR(player.level(1), 0.5, 0.01);
+    player.mix(second.data(), Mixer::RATE);
+    CHECK_EQ(player.level(0), 0.0f);
+    player.play(MusicPlayer::SILENCE, 0.5f);
+    player.mix(second.data(), Mixer::RATE);
+    player.play(1, 0.01f);
+    firstFight.resize(second.size());
+    player.mix(firstFight.data(), Mixer::RATE);
+    player.play(0, 0.01f);
+    player.mix(second.data(), Mixer::RATE);
+    CHECK(second != opening);
+    player.play(1, 0.01f);
+    secondFight.resize(second.size());
+    const auto started = std::chrono::steady_clock::now();
+    player.mix(secondFight.data(), Mixer::RATE);
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    CHECK(energy(secondFight, 9600, 19200) > 0);
+    CHECK_NEAR(energy(secondFight, 9600, 19200), energy(firstFight, 9600, 19200), 1e-3 * energy(firstFight, 9600, 19200));
+    CHECK(seconds < 0.2);
 }

@@ -10,7 +10,7 @@
       "targeting": "soft_enemy",
       "markers": [{"time": 0.3, "cue": "step", "vfx": "dust"}, {"time": 0.32, "cue": "strike", "vfx": "slash_up", "shake": 0.45}],
       "values": {"cooldown": 1.5, "range": 5, "radius": 2.8, "halfAngle": 1, "damage": 21, "threat": 2.5, "knockback": 0.6, "taunt": 1.5},
-      "sounds": {"cast": "skill_charge", "impact": "shield_bash"},
+      "sounds": {"cast": "skill_charge", "impact": "impact_hammer"},
       "directions": [
         {
           "id": "rush",
@@ -285,7 +285,7 @@
         "threat": 4,
         "taunt": 4
       },
-      "sounds": {"cast": "skill_guard", "impact": "shield_bash"},
+      "sounds": {"cast": "skill_guard", "impact": "impact_shield"},
       "directions": [
         {
           "id": "advance",
@@ -806,7 +806,7 @@
       "targeting": "soft_enemy",
       "markers": [{"time": 0.28, "cue": "step", "vfx": "dust"}, {"time": 0.66, "cue": "burst", "vfx": "ground_crack", "shake": 0.9}],
       "values": {"cooldown": 15, "range": 7, "radius": 4, "damage": 30.0, "threat": 2, "stun": 1.5, "slow": 0.3, "slowTime": 3},
-      "sounds": {"cast": "skill_leap", "impact": "grenade_blast"},
+      "sounds": {"cast": "skill_leap", "impact": "impact_quake"},
       "directions": [
         {
           "id": "leap",
@@ -1076,7 +1076,7 @@
         "taunt": 5
       },
       "zone": {"kind": "aura", "life": 10.0, "radius": 7, "tick": 0.5, "guard": 0.35, "follows": true},
-      "sounds": {"cast": "skill_empower", "impact": "skill_guard"},
+      "sounds": {"cast": "skill_empower", "impact": "impact_shield"},
       "directions": [
         {
           "id": "march",

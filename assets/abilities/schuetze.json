@@ -10,7 +10,7 @@
       "targeting": "soft_enemy",
       "markers": [{"time": 0.26, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.2}, {"time": 0.28, "cue": "step", "vfx": "dust"}],
       "values": {"cooldown": 1, "range": 30.0, "projectileSpeed": 46, "damage": 24},
-      "sounds": {"cast": "skill_shot", "impact": "hit_metal"},
+      "sounds": {"cast": "skill_shot", "impact": "impact_aether"},
       "directions": [
         {
           "id": "mobility",
@@ -279,7 +279,7 @@
       ],
       "values": {"cooldown": 18, "range": 18, "projectileSpeed": 40.0},
       "zone": {"kind": "drone", "life": 12, "radius": 18, "tick": 0.8, "damage": 9, "ahead": 0.7},
-      "sounds": {"cast": "rifle_vent", "impact": "skill_empower"},
+      "sounds": {"cast": "cast_drone", "impact": "rifle_shot"},
       "directions": [
         {
           "id": "flight",
@@ -788,7 +788,7 @@
       ],
       "values": {"cooldown": 12, "range": 10.0, "radius": 3.5, "damage": 18, "stun": 1, "slow": 0.5, "slowTime": 1, "knockback": 1.5},
       "zone": {"kind": "field", "life": 5, "radius": 3.5, "tick": 0.5, "damage": 4, "slow": 0.5, "atStart": true},
-      "sounds": {"cast": "skill_vent", "impact": "grenade_blast"},
+      "sounds": {"cast": "cast_concussive", "impact": "impact_aether"},
       "directions": [
         {
           "id": "recoil",
@@ -1049,7 +1049,7 @@
       ],
       "values": {"cooldown": 60.0, "range": 32, "projectileSpeed": 58, "damage": 20.0},
       "pierce": true,
-      "sounds": {"cast": "skill_shot", "impact": "rifle_vent"},
+      "sounds": {"cast": "cast_barrage", "impact": "rifle_vent"},
       "directions": [
         {
           "id": "chassis",

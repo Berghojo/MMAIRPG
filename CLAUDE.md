@@ -1,7 +1,7 @@
 # MMAIRPG – notes for Claude
 
 Third-person action RPG on a custom C++20 / OpenGL 4.5 engine. External dependencies: GLFW, stb_truetype (vendored in
-`third_party/stb/`, reads the OFL UI fonts in `assets/fonts/`), and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are CC0 recordings in `assets/audio/` with procedural synthesis in `engine/audio/` as fallback (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis)).
+`third_party/stb/`, reads the OFL UI fonts in `assets/fonts/`), and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are CC0 recordings in `assets/audio/` with procedural synthesis in `engine/audio/` as fallback (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis); music is CC0 Ogg Vorbis in `assets/music/`, decoded by stb_vorbis in `third_party/stb/`).
 README.md (German) describes features and architecture; this file covers how to work on it.
 
 ## Art direction: hand-modelled, not procedural
@@ -392,6 +392,16 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   shadow only (`humanbeard.*`, vertex byte r); `hairShadow` (characters.cpp) adds a soft hairline on the skin near
   every HAIR layer, and shaved areas (undercut, mohawk) are proxy HAIR layers that only darken the skin.
   Hair and facial hair enums are stored in looks: only append.
+
+## Audio
+
+- `Mixer` (mm_core, no device) measures distance from the hero (`setListener(..., focus)`) and panning from the camera, never repeats a take, keeps at most
+  6 voices per one-shot and lets `PlayParams::duck` push music and ambience back. The audio thread must not lock or allocate.
+- Which sound an event makes is pure and tested in `game/sim/sound_cues.hpp`; voices, titan and music are triggered in `game/audio_view.cpp`, the rest in
+  `Game::updateAudio`. `MusicDirector` (`game/sim/music_director.hpp`) picks the mood, `MusicPlayer` (`engine/audio/music.*`) crossfades.
+- A new sound: append to `Sfx` before the loops, add its name in `sfxName` and a stand-in in `synthesisOf`, a layered recipe in
+  `tools/audio_prep/remaster.py` (at least 3 takes, CC0 only) and the table rows in `assets/audio/LICENSES.md`. Ability sounds are named in `assets/abilities/*.json`
+  (`sounds`: cast and impact; every cast is unique, tested). Listen with `mm_audiorender --out <dir>` (`mix_gefecht.wav` is a whole skirmish with music).
 
 ## HUD and fonts
 

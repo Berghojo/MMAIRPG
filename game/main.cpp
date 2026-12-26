@@ -91,6 +91,7 @@ void usage() {
         "  --tex-budget <MB>         VRAM fuer Materialtexturen (Standard je Stufe; zu wenig -> kleinere Mips)\n"
         "  --lights-demo [anzahl]    Gaslaternen (Standard 48) und Dampfschlote um den Startpunkt (Test)\n"
         "  --no-audio                ohne Ton starten\n"
+        "  --ohne-musik              Klaenge ja, Musik nein\n"
         "  --volume <0..1>           Lautstaerke (Standard 0.8; L stumm, +/- im Spiel)\n"
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
@@ -406,6 +407,7 @@ Args parse(int argc, char** argv) {
         }
         else if (k == "--tex-budget") a.game.textureBudgetMB = std::atoi(val().c_str());
         else if (k == "--no-audio") a.game.audio = false;
+        else if (k == "--ohne-musik") a.game.music = false;
         else if (k == "--volume") a.game.volume = std::clamp(float(std::atof(val().c_str())), 0.0f, 1.0f);
         else if (k == "--reise") {
             game::MapId target;

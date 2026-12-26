@@ -63,6 +63,13 @@ struct SoundBank {
 
 constexpr float NEVER_STEAL = 100;
 
+/** Streamed music, mixed into the Music bus. `mix` runs on the audio thread and overwrites `stereo`. */
+class MusicSource {
+public:
+    virtual ~MusicSource() = default;
+    virtual void mix(float* stereo, int frames) = 0;
+};
+
 struct PlayParams {
     float gain = 1, pitch = 1;
     Bus bus = Bus::Sfx;
@@ -72,6 +79,7 @@ struct PlayParams {
     float priority = 1;   // stealing: lowest priority * audibility goes first; >= NEVER_STEAL: kept (ambience beds)
     float reverb = 1;     // send level into the environment reverb (the Ui and Music buses never send)
     float bright = 1;     // 0..1: scales the voice's low-pass (1 = open)
+    float duck = 0;
     bool vary = true;     // subtle per-play variation: pitch +-3 %, level -1.4..0 dB, brightness 0.8..1
 };
 
@@ -80,6 +88,8 @@ public:
     static constexpr int RATE = 48000;
     static constexpr int VOICES = 48;
     static constexpr int BLOCK = 256;
+    static constexpr int VOICES_PER_SOUND = 6;
+    static constexpr float DUCK_RECOVERY_SECONDS = 0.4f;
     using Handle = uint32_t;
 
     explicit Mixer(const SoundBank* bank = nullptr) : bank_(bank) {}
@@ -89,12 +99,16 @@ public:
     void setEnabled(bool on) { enabled_ = on; }
     bool enabled() const { return enabled_; }
     void setBank(const SoundBank* bank) { bank_ = bank; }
+    /** Only before the output device starts. */
+    void setMusic(MusicSource* music) { music_ = music; }
     Handle play(int sound, Vec3 pos, const PlayParams& p = {});
     void stop(Handle h);
     void setPosition(Handle h, Vec3 pos);
     void setGain(Handle h, float gain);
-    /** Camera: position, forward and up (unit). */
-    void setListener(Vec3 pos, Vec3 fwd, Vec3 up);
+    /** Camera: position, forward and up (unit). Distances are measured from the camera too. */
+    void setListener(Vec3 pos, Vec3 fwd, Vec3 up) { setListener(pos, fwd, up, pos); }
+    /** Directions are heard from the camera, distances from `focus` (the hero in front of it). */
+    void setListener(Vec3 pos, Vec3 fwd, Vec3 up, Vec3 focus);
     void setBusVolume(Bus b, float v);
     void setMasterVolume(float v);
     /** Environment reverb on the send (see Reverb::set); glides, so it can be set every frame. */
@@ -109,7 +123,10 @@ public:
     std::vector<int> playingSounds() const;
 
     /** Distance gain (inverse with min radius, fades to 0 at max) and equal-power pan; pure, for tests. */
-    static void spatialGains(Vec3 listener, Vec3 right, Vec3 src, float minDist, float maxDist, float& l, float& r);
+    static void spatialGains(Vec3 listener, Vec3 right, Vec3 src, float minDist, float maxDist, float& l, float& r) {
+        spatialGains(listener, right, listener, src, minDist, maxDist, l, r);
+    }
+    static void spatialGains(Vec3 listener, Vec3 right, Vec3 focus, Vec3 src, float minDist, float maxDist, float& l, float& r);
 
 private:
     struct Command {
@@ -117,7 +134,7 @@ private:
         Handle handle = 0;
         int sound = 0;
         const SoundBuffer* buf = nullptr;
-        Vec3 a, b, c;
+        Vec3 a, b, c, d;
         float value = 0;
         PlayParams params;
     };
@@ -139,20 +156,28 @@ private:
     void apply(const Command& c);
     float audibility(const Voice& v) const;
     void mixVoice(Voice& v, float* dst, float* send, int frames);
+    void mixMusic(float* dst, int frames);
+    void retireOldestTake(int sound);
+    float busGain(Bus bus) const;
+    float openness(const Voice& v) const;
+    size_t nextTake(int sound, size_t takes);
 
     const SoundBank* bank_;
+    MusicSource* music_ = nullptr;
     bool enabled_ = false;
     Handle next_ = 1;
-    uint32_t variation_ = 0;
+    std::vector<size_t> lastTake_;
     int dropped_ = 0;
     SpscQueue<Command, 1024> queue_;
     // audio thread state
     std::array<Voice, VOICES> voices_{};
-    Vec3 lPos_, lFwd_{0, 0, -1}, lRight_{1, 0, 0};
+    Vec3 lPos_, lFocus_, lFwd_{0, 0, -1}, lRight_{1, 0, 0};
     std::array<float, size_t(Bus::Count)> bus_{1, 1, 1, 1};
     float master_ = 1, masterSmooth_ = 1, limEnv_ = 0;
     Reverb reverb_;
     std::array<float, BLOCK> send_{};
+    std::array<float, 2 * BLOCK> musicBlock_{};
+    float duck_ = 0, musicGain_ = 0;
     std::atomic<int> active_{0};
 };
 

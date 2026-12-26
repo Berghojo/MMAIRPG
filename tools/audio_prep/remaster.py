@@ -1,0 +1,388 @@
+import json
+import os
+import sys
+
+import numpy as np
+import soundfile as sf
+from scipy.signal import butter, resample_poly, sosfilt
+
+SR = 48000
+PEAK_CEILING = 0.89
+LOUDNESS_WINDOW = 0.05
+AUDIBLE_FROM_HZ = 200.0
+DRIVE_LIMIT_DB = 6.0
+ATTACK_SHARE = 0.3
+ATTACK_LEAD_SECONDS = 0.004
+VOICE_SHARE = 0.12
+SUB_BASS_HZ = 50.0
+TITAN_BASS_HZ = 25.0
+STRUCK = ('hits', 'splat', 'bfh', 'mw/metal_hit', 'mw/metal_slam', 'mw/hammer', 'clash', 'tiny/apple', 'tiny/metal-hammer', 'gear/boots', 'gear/sword', 'bang', 'foot', 'plate', 'sfx1/slam', 'metal-impact')
+SPOKEN = ('him', 'her', 'strain', 'cr2/human', 'goblin')
+OPENGAMEART = 'https://opengameart.org/content/'
+
+PACKS = {
+    'hits': ('37-hitspunches', 'hits__hit{}.mp3.flac', '37 hits/punches', 'Independent.nu'),
+    'splat': ('8-wet-squish-slurp-impacts', 'impsplat__impactsplat{}.mp3.flac', '8 wet squish, slurp impacts', 'Independent.nu'),
+    'bfh': ('75-cc0-breaking-falling-hit-sfx', 'bfh1_{}.ogg', '75 CC0 breaking / falling / hit sfx', 'rubberduck'),
+    'mw': ('100-cc0-metal-and-wood-sfx', '{}.ogg', '100 CC0 metal and wood SFX', 'rubberduck'),
+    'rpg80': ('80-cc0-rpg-sfx', '{}.ogg', '80 CC0 RPG SFX', 'rubberduck'),
+    'cr1': ('80-cc0-creature-sfx', '{}.ogg', '80 CC0 creature SFX', 'rubberduck'),
+    'cr2': ('80-cc0-creture-sfx-2', '{}.ogg', '80 CC0 creture SFX #2', 'rubberduck'),
+    'sfx1': ('100-cc0-sfx', '{}.ogg', '100 CC0 SFX', 'rubberduck'),
+    'sfx2': ('100-cc0-sfx-2', 'sfx100v2_{}.ogg', '100 CC0 SFX #2', 'rubberduck'),
+    'scifi': ('60-cc0-sci-fi-sfx', 'sfx_{}.ogg', '60 CC0 Sci-Fi SFX', 'rubberduck'),
+    'bang': ('25-cc0-bang-firework-sfx', '{}.ogg', '25 CC0 bang / firework SFX', 'rubberduck'),
+    'sword': ('20-sword-sound-effects-attacks-and-clashes', 'sword - StarNinjas__sword.{}.ogg', '20 Sword Sound Effects', 'StarNinjas'),
+    'clash': ('20-sword-sound-effects-attacks-and-clashes', 'sword_clash.{}.ogg', '20 Sword Sound Effects', 'StarNinjas'),
+    'growl': ('16-monster-growls', 'monster.{}.ogg', '16 Monster Growls', 'StarNinjas'),
+    'steel': ('medieval-sound-effects-weapon-impacts', '{}.wav', 'Medieval sound effects - Weapon impacts', 'Ben Jaszczak & Brian Nelson'),
+    'arms': ('medieval-sound-effects-weapon-textures', '{}.wav', 'Medieval sound effects - Weapon Textures', 'Ben Jaszczak & Brian Nelson'),
+    'tiny': ('fantasy-sound-effects-tinysized-sfx', 'sfx-cc0__{}.wav', 'Fantasy Sound Effects (Tinysized SFX)', 'Vehicle'),
+    'gear': ('fantasy-weapons-and-apparel-sfx-library', 'sfx__{}.wav', 'Fantasy Weapons and Apparel SFX Library', 'Vehicle'),
+    'swish': ('swishes-sound-pack', 'swishes__swish-{}.wav', 'Swishes Sound Pack', 'artisticdude'),
+    'bamboo': ('swish-bamboo-stick-weapon-swhoshes', 'swosh-{}.flac', 'Swish - bamboo stick weapon swhoshes', 'qubodup'),
+    'rpg': ('rpg-sound-pack', 'RPG Sound Pack__{}.wav', 'RPG Sound Pack', 'artisticdude'),
+    'goblin': ('goblins-sound-pack', 'goblins__goblin-{}.wav', 'Goblins Sound Pack', 'artisticdude'),
+    'monster': ('monster-sound-pack-volume-1', 'Monster-Sounds-Volume-2__{}.wav', 'Monster Sound Pack, Volume 1', 'Ogrebane'),
+    'foot': ('fantozzis-footsteps-grasssand-stone', 'Fantozzi-footsteps__flac__Fantozzi-{}.flac', "Fantozzi's Footsteps", 'Fantozzi'),
+    'plate': ('metal-footsteps-on-concrete', 'metal_steps_{}.wav', 'Metal footsteps on concrete', 'Thimras'),
+    'steam': ('steam-release-sounds', 'steam hisses - Marker #{}.wav', 'Steam release sounds', 'bart'),
+    'whistle': ('steam-whistle', '{}.wav', 'Steam whistle', 'bart'),
+    'winch': ('chain-winch-sounds', 'winch - Marker #{}.wav', 'Chain winch sounds', 'bart'),
+    'boiler': ('steam-boiler-sound-loop', '{}.wav', 'Steam boiler sound loop', 'bart'),
+    'gust': ('air-whoosh', '{}.wav', 'Air whoosh', 'pyranostudios'),
+    'bell': ('bell-dingschimes', 'bell_ding{}.wav', 'Bell dings/chimes', 'PWL'),
+    'magic': ('magic-spell-sfx', '{}.wav', 'Magic Spell SFX', 'JaggedStone'),
+    'ghost': ('ghost-monster-voice-moaning-growling', 'qubodup-GhostMoans__wav__qubodup-GhostMoan{}.wav', 'Ghost Monster Voice Moaning & Growling', 'qubodup'),
+    'troll': ('big-scary-troll-sounds', '{}.ogg', 'Big scary troll sounds', 'Darsycho'),
+    'worm': ('cc0-deep-monster-roar', '{}.wav', 'CC0 Deep Monster Roar', 'trazzz123'),
+    'him': ('voice-clip-pack-male-adventurer-rpg', 'RPG Male Adventurer__{}.wav', 'Voice Clip Pack - Male Adventurer RPG', 'wolfwoot'),
+    'her': ('female-rpg-voice-starter-pack', 'RPG Voice Starter Pack__{}.wav', 'Female RPG Voice Starter Pack', 'cicifyre'),
+    'hergroan': ('female-hurt-grunts-groans', '{}.ogg', 'Female Hurt Grunts & Groans', 'Nocturnal_Vanguard'),
+    'strain': ('15-vocal-male-strainhurtpainjump-sounds', 'slightscream-{}.flac', '15 vocal male strain/hurt/pain/jump sounds', 'qubodup'),
+    'dying': ('grunts-male-death-and-pain', '{}.wav', 'grunts of male death and pain', 'thebardofblasphemy'),
+    'metal-impact': ('metal-impact-sounds', '{}.wav', 'Metal Impact Sounds', 'BMacZero'),
+    'powder': ('gunshots', '{}.wav', 'Gunshots', 'kurt'),
+}
+
+
+def layer(source, gain=0.0, pitch=1.0, delay=0.0, hp=0.0, lp=0.0, start=0.0, length=None, event=None, fade=0.03, swell=None):
+    return dict(source=source, gain=gain, pitch=pitch, delay=delay, hp=hp, lp=lp, start=start, length=length, event=event, fade=fade, swell=swell)
+
+
+def air(centre, length, gain=0.0, delay=0.0, peak_at=0.45, start=0.1):
+    return layer('steam/5', gain=gain, delay=delay, start=start, length=length, hp=centre * 0.45, lp=centre * 1.9, swell=peak_at)
+
+
+RECIPES = {}
+
+
+def sound(name, loudness, takes, longest=2.0, fade=0.06, floor=SUB_BASS_HZ):
+    for index, layers in enumerate(takes):
+        RECIPES[f'{name}_{index}'] = dict(loudness=loudness, layers=layers, longest=longest, fade=fade, floor=floor)
+
+
+def two(number):
+    return f'{number:02d}'
+
+
+def author_swings():
+    sound('swing1', -19, [[air(c, 0.20, -2), layer(f'swish/{s}', -4)] for c, s in [(1900, 10), (2200, 11), (1700, 12), (2050, 13)]])
+    sound('swing2', -18, [[air(c, 0.24, -2), layer(f'swish/{s}', -2)] for c, s in [(1500, 1), (1300, 6), (1650, 9), (1400, 5)]])
+    sound('swing3', -17, [[air(c, 0.32, -2), layer(f'swish/{s}', 0, 0.9), layer(f'bamboo/{b}', -8, 0.8)] for c, s, b in [(1100, 3, 15), (1000, 7, 16), (1200, 8, 17)]])
+    sound('swing_sabre', -19, [[air(c, 0.19, -2, peak_at=0.4), layer(f'swish/{s}', -5), layer(f'sword/{b}', -15, 1.1, length=0.3)]
+                               for c, s, b in [(2700, 13, 3), (3000, 5, 6), (2500, 2, 4), (2850, 4, 7)]], longest=0.35)
+    sound('swing_cleaver', -18, [[air(c, 0.21, -2), layer(f'swish/{s}', -2, 0.95), layer(f'rpg80/blade_0{b}', -14, 0.85)]
+                                 for c, s, b in [(1700, 3, 1), (1500, 7, 2), (1850, 8, 3), (1600, 9, 1)]], longest=0.4)
+    sound('swing_staff', -19, [[air(c, 0.28, -4), layer(f'bamboo/{b}', 0), layer(f'mw/keys_0{k}', -20, 0.8, 0.05)]
+                               for c, b, k in [(1200, 17, 1), (1050, 16, 2), (1350, 15, 3), (1150, 11, 4)]], longest=0.45)
+    sound('cleaver_finisher', -16, [[air(1500, 0.24, -1), air(2100, 0.26, -2, 0.07), layer(f'swish/{s}', 0, 0.85), layer(f'sword/{a}', -9, 0.8), layer(f'gear/sword-knife-clash-{c}', -10, 0.9, 0.08)]
+                                    for s, a, c in [(3, 8, '05'), (7, 5, '12'), (8, 6, '21')]], longest=0.7)
+    sound('dodge', -20, [[air(c, 0.30, -2, peak_at=0.3), layer(f'tiny/cloth-pouch-shake-0{k}', -4), layer(f'gear/boots-leather-step-0{b}', -3)]
+                         for c, k, b in [(900, 1, 1), (1050, 2, 2), (800, 1, 3), (950, 2, 4)]], longest=0.45)
+
+
+def author_hits():
+    sound('hit_flesh', -13, [[layer(f'hits/{two(h)}', 0), layer(f'bfh/hit_{two(c)}', -7, hp=900), layer(f'splat/{two(w)}', -13, hp=300)]
+                             for h, c, w in [(12, 4, 1), (13, 9, 2), (16, 3, 3), (18, 5, 4), (15, 8, 5), (11, 4, 6)]], longest=0.45)
+    sound('hit_blade', -13, [[layer(f'hits/{two(h)}', -2), layer(f'rpg80/blade_0{b}', -5, delay=0.0), layer(f'tiny/apple-cut-0{a}', -2), layer(f'splat/{two(w)}', -9, hp=250)]
+                             for h, b, a, w in [(14, 1, 1, 2), (10, 2, 2, 4), (17, 3, 3, 5), (23, 1, 2, 7), (28, 2, 1, 8), (12, 3, 2, 1)]], longest=0.5)
+    sound('hit_critical', -13, [[layer(f'hits/{two(h)}', 0, 0.8), layer(f'clash/{c}', -6), layer(f'bfh/{m}', -4), layer('sfx1/slam_02', -5, 0.8)]
+                                for h, c, m in [(19, 1, 'metal_hit_02'), (22, 9, 'metal_hit_04'), (24, 10, 'hit_01')]], longest=0.8, fade=0.2)
+    sound('hit_metal', -14, [[layer(f'steel/{s}', 0, event=e, length=0.55), layer(f'metal-impact/{t}', -5), layer(f'hits/{two(h)}', -6)]
+                             for s, e, t, h in [('Sabre Norse Sword Blade on Blade', 0, 'thud3', 22), ('Mace Norse Sword Blade', 1, 'thud2', 27), ('Mace Katana Blade', 2, 'thud3', 28),
+                                                ('Norse Sword Katana Blade on Blade', 1, 'thud2', 29), ('Mace Sabre Blade', 0, 'thud3', 21)]], longest=0.6, fade=0.2)
+    sound('hit_automaton', -14, [[layer(f'tiny/metal-hammer-hit-0{h}', 0, p, length=0.6), layer(f'bfh/metal_hit_0{m}', -3), layer(f'hits/{two(b)}', -5, 0.9), layer('steam/2', -20, delay=0.03, length=0.25)]
+                                 for h, p, m, b in [(1, 0.9, 2, 21), (2, 1.05, 4, 22), (1, 1.05, 5, 27), (2, 0.9, 1, 28), (1, 0.8, 3, 24)]], longest=0.65, fade=0.25)
+    sound('cleaver_second_hit', -14, [[layer(f'hits/{two(h)}', 0, delay=0.07), layer(f'tiny/apple-cut-0{a}', -1, delay=0.07), layer(f'rpg80/blade_0{b}', -7, delay=0.07)]
+                                      for h, a, b in [(14, 2, 2), (16, 3, 1), (10, 1, 3), (13, 2, 1)]], longest=0.55)
+    sound('shield_bash', -13, [[layer(f'tiny/metal-hammer-hit-0{h}', -2, 0.75, length=0.5), layer(f'hits/{two(b)}', 0, 0.85), layer(f'mw/metal_slam_01', -3, p)]
+                               for h, b, p in [(2, 19, 1.0), (1, 22, 0.9), (2, 24, 1.1), (1, 20, 0.95)]], longest=0.6, fade=0.2)
+    sound('kill', -15, [[layer(f'hits/{two(h)}', 0, 0.75), layer(f'gear/boots-leather-jump-0{j}', -4, 0.8, 0.22), layer('rpg/inventory__cloth-heavy', -7, 0.9, 0.18), layer('rpg/inventory__armor-light', -12, 0.85, 0.24)]
+                        for h, j in [(20, 1), (19, 3), (24, 1), (21, 3)]], longest=0.9, fade=0.2)
+    sound('land', -18, [[layer(f'gear/boots-leather-jump-0{j}', 0, 0.9), layer(f'foot/Stone{f}', -4, 0.85), layer(f'hits/{two(h)}', -9, 0.7)]
+                        for j, f, h in [(1, 'L1', 20), (3, 'R1', 21), (1, 'L3', 22)]], longest=0.45)
+    sound('shield_absorb', -19, [[layer(f'bfh/glass_hit_0{g}', -4, 0.7), layer(f'mw/hammer_0{h}', -10, 0.6), layer(f'scifi/{s}', -6, 0.7)]
+                                 for g, h, s in [(1, 2, '10a'), (2, 3, '10b'), (1, 4, '10c')]], longest=0.5)
+    sound('perfect_dodge', -18, [[air(2600, 0.34, -3, peak_at=0.7), layer('rpg/inventory__metal-ringing', -3, p, 0.18), layer(f'bell/{b}', -9, 1.6, 0.18)]
+                                 for p, b in [(1.0, 1), (1.12, 2), (0.9, 1)]], longest=0.9, fade=0.3)
+    sound('interrupt', -14, [[layer('gear/sword-thermos-hit-01', 0, p), layer(f'steam/{s}', -9, 1.2, 0.02, length=0.4), layer(f'hits/{two(h)}', -3)]
+                             for p, s, h in [(0.8, 1, 24), (0.9, 3, 26), (0.72, 4, 19)]], longest=0.7, fade=0.2)
+    sound('zone_tick', -22, [[layer(f'scifi/{s}', 0, 0.8), layer(f'bfh/hit_{two(h)}', -6)] for s, h in [('14a', 5), ('14b', 9), ('14c', 11)]], longest=0.4)
+
+
+def author_steps():
+    sound('step_cobble', -25, [[layer(f'foot/Stone{s}', 0, trim), layer(f'gear/boots-leather-step-0{b}', -3)]
+                               for s, trim, b in [('L1', 1.0, 1), ('R1', 1.0, 2), ('L2', 1.0, 3), ('R2', 1.0, 4), ('L3', 0.96, 1), ('R3', 0.96, 2)]], longest=0.32)
+    sound('step_grass', -26, [[layer(f'foot/Sand{s}', 0, 0.9, lp=6500), layer(f'gear/boots-leather-step-0{b}', -2, 0.9)]
+                              for s, b in [('L1', 3), ('R1', 4), ('L2', 1), ('R2', 2), ('L3', 3), ('R3', 4)]], longest=0.34)
+    sound('step_grate', -25, [[layer(f'plate/{p}', 0), layer(f'gear/boots-leather-step-0{b}', -3), layer(f'mw/{m}', -13, 0.8, 0.01)]
+                              for p, b, m in [('03', 1, 'metal_sheet_01'), ('08', 2, 'metal_sheet_02'), ('17', 3, 'keys_01'), ('21', 4, 'metal_sheet_01'), ('24', 1, 'metal_sheet_02')]], longest=0.35)
+
+
+def author_abilities():
+    sound('cast_twin_arc', -17, [[layer(f'rpg/battle__sword-unsheathe{u}', -4), air(1700, 0.24, -1, 0.05), air(2300, 0.26, -1, 0.22), layer('swish/7', 0, 0.9, 0.05), layer('swish/9', 0, 0.9, 0.22)] for u in (2, 4, 5)], fade=0.15)
+    sound('cast_shadowstep', -17, [[layer(f'rpg/NPC__shade__shade{s}', -5, 0.8), air(700, 0.45, 0, peak_at=0.75), layer(f'scifi/{z}', -10, 0.5)] for s, z in [(1, '08a'), (3, '08b'), (14, '08a')]], longest=0.9, fade=0.2)
+    sound('skill_spin', -17, [[air(1300, 0.26, 0), air(1500, 0.26, 0, 0.17), air(1400, 0.26, 0, 0.34), air(1700, 0.30, 0, 0.51), layer(f'swish/{s}', -2, 0.8), layer('swish/8', -3, 0.8, 0.34), layer(f'sword/{b}', -13, 0.7)]
+                              for s, b in [(3, 8), (7, 5), (9, 10)]], longest=1.0, fade=0.15)
+    sound('cast_phantom_guard', -17, [[layer('arms/Dagger Draw Fast', -2, event=e, length=0.5), layer(f'rpg/NPC__shade__shade{s}', -8, 1.1), air(1500, 0.3, -5)] for e, s in [(0, 2), (1, 4), (2, 5)]], longest=0.9, fade=0.2)
+    sound('cast_eclipse_dance', -16, [[layer(f'rpg/battle__spell', -2, p, length=1.4), layer(f'rpg/battle__sword-unsheathe{u}', -5, 0.8), layer('sfx1/gong_02', -6, 0.7)] for p, u in [(1.0, ''), (0.92, 3), (1.08, 4)]], longest=1.5, fade=0.4)
+    sound('skill_charge', -16, [[layer(f'steam/{s}', -7, 1.1, length=0.35), layer('sfx1/slam_06', -2, 0.8, 0.12), air(900, 0.34, 0, 0.1), layer('winch/7', -10, 1.2, start=0.3, length=0.35)] for s in (1, 3, 4)], longest=0.9, fade=0.2)
+    sound('skill_guard', -16, [[layer(f'mw/metal_close_01', 0, p), layer('tiny/metal-hammer-hit-02', -4, 0.6, 0.05, length=0.9), layer('rpg80/chain_02', -13, 0.8)] for p in (0.8, 0.72, 0.88)], longest=1.1, fade=0.4)
+    sound('skill_vent', -17, [[layer(f'steam/{s}', 0, 0.75, length=0.9), layer('boiler/generator_loop', -4, 1.4, start=st, length=0.8, fade=0.3), layer('sfx1/slam_02', -4, 0.9)] for s, st in [(2, 2.0), (4, 6.0), (5, 11.0)]], longest=1.2, fade=0.4)
+    sound('skill_leap', -17, [[layer(f'steam/{s}', -5, 0.9, length=0.4), air(650, 0.5, 0, 0.04, 0.35), layer('sfx1/slam_03', -4, 0.7), layer('rpg/inventory__chainmail2', -12)] for s in (1, 2, 5)], longest=0.8, fade=0.2)
+    sound('skill_empower', -16, [[layer('winch/8', -3, 1.1, start=st, length=0.9), layer('sfx1/gong_02', -1, p), layer('steam/3', -10, 0.7, 0.35, length=0.8), layer('mw/metal_slam_01', -3, 0.7, 0.4)] for st, p in [(0.2, 0.7), (0.8, 0.62), (1.4, 0.78)]], longest=1.5, fade=0.5)
+    sound('skill_heal', -18, [[layer(f'rpg/battle__magic1', 0, p), layer(f'bell/{b}', -8, 1.5), layer('scifi/22b', -16, 0.8, 0.1)] for p, b in [(1.0, 2), (1.1, 3), (0.92, 4)]], longest=1.2, fade=0.4)
+    sound('cast_aether_infusion', -18, [[layer(f'rpg80/spell_01', -2, p), layer('rpg/battle__magic1', -6, 1.35 * p, 0.08), layer('rpg/inventory__bubble3', -9, 1.2)] for p in (1.0, 1.1, 0.9)], longest=1.0, fade=0.3)
+    sound('cast_beacon', -18, [[layer(f'bell/{b}', 0, p), layer('mw/lock_open_01', -10, 1.0), layer('tiny/match-light-01', -7, 0.9, 0.12, length=0.6), layer('rpg/battle__magic1', -8, 0.75, 0.15)] for b, p in [(4, 1.0), (2, 0.9), (4, 1.12)]], longest=1.5, fade=0.5)
+    sound('cast_ward', -17, [[layer('bfh/glass_hit_02', -9, 0.6), layer(f'rpg80/spell_02', -3, p), layer('sfx1/gong_01', -8, 1.3), air(1000, 0.4, -4)] for p in (0.7, 0.78, 0.62)], longest=1.1, fade=0.4)
+    sound('skill_heal_area', -17, [[layer('rpg/battle__spell', -5, 1.5), layer('rpg/battle__magic1', 0, p), layer('rpg/battle__magic1', -4, p * 1.5, 0.16), layer(f'bell/{b}', -5, 1.2, 0.05)] for p, b in [(0.8, 4), (0.72, 2), (0.86, 3)]], longest=1.7, fade=0.5)
+    sound('skill_shot', -14, [[layer(f'bang/{c}', 0), layer(f'scifi/{z}', -7, 0.8), layer('steam/1', -14, 1.3, 0.04, length=0.45), layer(f'bang/shot_0{k}', -3)] for c, z, k in [('cannon_03', '22a', 1), ('cannon_05', '22b', 2), ('cannon_01', '22a', 3)]], longest=0.95, fade=0.3)
+    sound('cast_drone', -19, [[layer('gear/belt-buckle-01', -8), layer(f'mw/keys_0{k}', -8, 0.9), layer('winch/2', -2, 1.5, 0.1, length=0.6), layer('scifi/16a', -8, 1.2, 0.2, start=0.4, length=0.9)] for k in (2, 3, 6)], longest=1.2, fade=0.35)
+    sound('skill_backjump', -18, [[layer(f'steam/{s}', -4, 1.2, length=0.4), air(1200, 0.42, 0, 0.02, 0.35), layer(f'gear/boots-leather-jump-0{j}', -5)] for s, j in [(1, 1), (4, 3), (3, 1)]], longest=0.65, fade=0.15)
+    sound('cast_concussive', -15, [[layer('sfx1/slam_02', 0, p), layer('scifi/15b', -3, 0.6), layer('steam/2', -10, 0.6, 0.05, length=0.7), layer('sfx2/thunder_01', -5, 1.3, start=0.2, length=1.0)] for p in (0.7, 0.62, 0.78)], longest=1.2, fade=0.4)
+    sound('cast_barrage', -16, [[layer('winch/9', -3, 1.6, start=st, length=0.5), layer('steam/5', -6, 1.4, 0.2, length=0.5), layer(f'bang/shot_0{k}', 0, 0.9, 0.42)] for st, k in [(0.3, 1), (0.9, 3), (1.6, 2)]], longest=0.95, fade=0.2)
+    sound('cast_great_arc', -16, [[layer('arms/Katana Draw Fast', -4, event=e, length=0.7), air(850, 0.42, 0, 0.12), air(1900, 0.30, -5, 0.2), layer('swish/7', 0, 0.65, 0.14)] for e in (0, 1, 2)], longest=0.95, fade=0.2)
+    sound('cast_steam_moon', -16, [[layer(f'steam/{s}', -3, 0.85, length=0.7), air(1300, 0.4, 0, 0.1), layer(f'sword/{b}', -10, 0.7, 0.1)] for s, b in [(2, 8), (3, 10), (4, 5)]], longest=1.0, fade=0.3)
+    sound('cast_iron_stance', -18, [[layer('arms/Katana Sheath Fast', 0, event=e, length=0.6), layer('sfx1/gong_01', -8, 0.55, 0.2)] for e in (0, 1, 2)], longest=1.4, fade=0.6)
+    sound('cast_cloud_path', -18, [[layer('gust/whoosh2_0', 0, p, start=st, length=0.7, swell=0.5), air(2000, 0.35, -5), layer('rpg/inventory__cloth', -7)] for p, st in [(1.2, 0.8), (1.35, 1.6), (1.1, 2.4)]], longest=0.7, fade=0.2)
+    sound('cast_sky_seal', -16, [[layer('sfx1/gong_01', 0, p), layer('rpg/battle__spell', -4, 0.8, length=1.6), layer(f'bell/{b}', -6, 0.8)] for p, b in [(0.7, 3), (0.64, 2), (0.76, 4)]], longest=2.0, fade=0.8)
+    sound('impact_blade', -15, [[air(1900, 0.22, 0), layer(f'swish/{s}', 0, 0.85), layer(f'gear/sword-knife-clash-{c}', -8, 0.8, 0.06), layer(f'hits/{two(h)}', -5, 0.85, 0.06)] for s, c, h in [(3, '08', 14), (7, '16', 16), (8, '27', 23), (9, '33', 28)]], longest=0.6, fade=0.15)
+    sound('impact_hammer', -12, [[layer(f'tiny/metal-hammer-hit-0{h}', 0, 0.55, length=0.9), layer(f'hits/{two(b)}', 0, 0.65), layer(f'steam/{s}', -13, 0.9, 0.04, length=0.5), layer(f'bfh/rock_breaking_0{r}', -8)] for h, b, s, r in [(2, 19, 1, 1), (1, 22, 3, 3), (2, 24, 4, 1)]], longest=1.0, fade=0.35)
+    sound('impact_quake', -12, [[layer(f'bang/{c}', 0, 0.55), layer(f'bfh/rock_breaking_0{r}', -4, 0.8, 0.03), layer(f'bfh/rock_falling_0{f}', -8, 0.9, 0.22), layer('sfx2/thunder_01', -5, 1.0, start=0.2, length=1.5)] for c, r, f in [('cannon_01', 1, 1), ('cannon_04', 2, 3), ('cannon_05', 3, 9)]], longest=1.8, fade=0.7)
+    sound('impact_shield', -16, [[layer('sfx1/gong_02', -1, p), layer('bfh/glass_hit_01', -9, 0.6), layer('tiny/metal-hammer-hit-02', -7, 0.7, length=0.7)] for p in (0.9, 0.82, 1.0)], longest=1.0, fade=0.4)
+    sound('impact_aether', -15, [[layer(f'scifi/{s}', -4, 0.7), layer(f'bang/{b}', 0), layer(f'rpg80/spell_fire_07', -6, 0.9)] for s, b in [('15a', 'bang_05'), ('15c', 'bang_02'), ('08a', 'bang_01')]], longest=0.9, fade=0.35)
+    sound('impact_mending', -19, [[layer('rpg/battle__magic1', 0, p), layer(f'rpg/inventory__coin{c}', -18, 0.7, 0.05)] for p, c in [(1.25, 3), (1.4, ''), (1.12, 3)]], longest=0.9, fade=0.35)
+
+
+def author_voices():
+    voice = dict(hp=90)
+    sound('voice_male_effort', -19, [[layer(f'him/attack{k}', **voice)] for k in (0, 1, 2, 3, 4, 5, 7, 8)], longest=0.6)
+    sound('voice_male_shout', -17, [[layer(f'him/attackbig{k}', **voice)] for k in (2, 3, 4, 5)], longest=0.9, fade=0.12)
+    sound('voice_male_pain', -18, [[layer(f'him/hurt{k}', **voice)] for k in (0, 1, 2, 3, 4, 6, 8, 9)], longest=0.6)
+    sound('voice_male_death', -17, [[layer('him/death1', **voice)], [layer('him/death0', length=1.6, **voice)], [layer('strain/15', 0, 0.95, **voice)]], longest=1.8, fade=0.3)
+    sound('voice_female_effort', -19, [[layer(f'her/Type {t}__{n}', **voice)] for t, n in [(2, 'attack1'), (2, 'attack2'), (2, 'attack3'), (2, 'jump1'), (2, 'jump2'), (2, 'jump3')]], longest=0.6)
+    sound('voice_female_shout', -17, [[layer(f'her/Type 3__attack{k}', **voice)] for k in (1, 2, 3)], longest=1.0, fade=0.12)
+    sound('voice_female_pain', -18, [[layer(f'her/Type {t}__damaged{k}', **voice)] for t in (2, 3) for k in (1, 2, 3)], longest=0.7)
+    sound('voice_female_death', -17, [[layer('her/Type 2__damaged3', 0, 0.86, **voice)], [layer('her/Type 3__damaged2', 0, 0.86, **voice)], [layer('her/Type 3__damaged1', 0, 0.82, **voice)]], longest=1.4, fade=0.3)
+
+
+def foe(name, attack, pain, death, longest=1.0):
+    sound(f'foe_{name}_attack', -18, attack, longest=longest, fade=0.12)
+    sound(f'foe_{name}_pain', -19, pain, longest=0.7, fade=0.1)
+    sound(f'foe_{name}_death', -17, death, longest=1.6, fade=0.3)
+
+
+def author_foes():
+    foe('ash',
+        [[layer(f'growl/{g}', -2, 0.62, lp=3500), layer(f'steam/{s}', -10, 0.9, length=0.5), layer('winch/7', -10, 0.9, start=st, length=0.5)] for g, s, st in [(3, 1, 0.3), (5, 2, 0.7), (8, 4, 1.0)]],
+        [[layer(f'mw/metal_hit_0{m}', -2, 0.7), layer(f'steam/{s}', -5, 1.3, length=0.3), layer(f'growl/{g}', -7, 0.7)] for m, s, g in [(1, 1, 1), (3, 3, 2), (5, 4, 4)]],
+        [[layer(f'bfh/metal_falling_0{m}', 0, 0.75, 0.1), layer(f'steam/{s}', -3, 0.6, length=1.1), layer(f'growl/{g}', -4, 0.55)] for m, s, g in [(1, 2, 8), (2, 4, 7), (1, 5, 6)]])
+    foe('covenant',
+        [[layer(f'strain/{two(k)}', 0, 0.82), layer(f'rpg/NPC__shade__shade{s}', -9, 0.8)] for k, s in [(5, 2), (4, 4), (10, 14)]],
+        [[layer(f'strain/{two(k)}', 0, 0.86)] for k in (1, 6, 8, 12)],
+        [[layer(f'strain/{two(k)}', 0, 0.75), layer(f'rpg/NPC__shade__shade{s}', -5, 0.8, 0.12)] for k, s in [(15, 11), (13, 13), (9, 12)]])
+    foe('chrono',
+        [[layer(f'rpg/NPC__shade__shade{s}', 0, 0.9), layer(f'scifi/{z}', -12, 0.7)] for s, z in [(1, '02a'), (3, '02c'), (5, '02d')]],
+        [[layer(f'rpg/NPC__shade__shade{s}', 0, 1.2), layer(f'bfh/glass_hit_0{g}', -12, 0.8)] for s, g in [(2, 1), (4, 2), (14, 1)]],
+        [[layer(f'rpg/NPC__shade__shade{s}', 0, 0.8), layer(f'bfh/glass_breaking_0{g}', -9, 0.7), layer('ghost/05', -6)] for s, g in [(11, 1), (12, 3), (13, 6)]])
+    foe('mire',
+        [[layer(f'rpg/NPC__gutteral beast__mnstr{m}', 0, 0.85), layer(f'cr2/slime_0{s}', -9, 0.8)] for m, s in [(4, 1), (6, 2), (9, 4), (13, 7)]],
+        [[layer(f'rpg/NPC__gutteral beast__mnstr{m}', 0, 1.0), layer(f'cr2/slime_0{s}', -7)] for m, s in [(1, 3), (3, 1), (15, 4)]],
+        [[layer(f'rpg/NPC__gutteral beast__mnstr{m}', 0, 0.72), layer(f'splat/{two(s)}', -5, 0.7, 0.1), layer('rpg/inventory__bubble3', -8, 0.7, 0.3)] for m, s in [(5, 2), (11, 5), (14, 7)]])
+    foe('rust',
+        [[layer(f'goblin/{g}', 0, 0.85)] for g in (3, 4, 12, 15)],
+        [[layer(f'goblin/{g}', 0, 0.92)] for g in (1, 5, 6, 7, 11)],
+        [[layer(f'goblin/{g}', 0, 0.75), layer('rpg/inventory__armor-light', -9, 0.8, 0.2)] for g in (9, 4, 12)])
+    foe('sky',
+        [[layer(f'cr2/human_0{h}', 0, 0.95)] for h in (1, 3, 4, 7)],
+        [[layer(f'strain/{two(k)}', 0, 1.08)] for k in (2, 7, 11, 3)],
+        [[layer(f'strain/{two(k)}', 0, 0.98), layer('rpg/inventory__cloth-heavy', -6, 0.8, 0.25)] for k in (10, 5, 13)])
+    sound('titan_roar', -12, [[layer('worm/monster_roar', 0, p, length=3.6), layer('troll/troll-roars_0', -4, 0.5 * p, event=e, length=1.7), layer('whistle/steam_whistle', -10, 0.45, length=1.6), layer('boiler/generator_loop', -5, 0.8, start=4, length=3.0, fade=0.8)] for p, e in [(1.0, 0), (0.88, 2), (1.1, 3)]], longest=3.8, fade=1.2, floor=TITAN_BASS_HZ)
+    sound('titan_step', -12, [[layer(f'bang/{c}', 0, 0.42), layer('mw/metal_slam_01', -4, 0.45, 0.02), layer(f'bfh/rock_falling_0{r}', -8, 0.8, 0.15), layer('winch/5', -13, 0.6, 0.25, length=0.9)] for c, r in [('cannon_01', 1), ('cannon_04', 3), ('cannon_02', 9)]], longest=2.0, fade=0.8, floor=TITAN_BASS_HZ)
+    sound('titan_break', -12, [[layer(f'bfh/metal_falling_01', 0, p), layer('mw/metal_falling_01', -5, 0.8, 0.15), layer('bang/cannon_01', 0, 0.6), layer('steam/4', -8, 0.6, 0.1, length=1.4)] for p in (0.6, 0.52, 0.68)], longest=2.4, fade=0.8, floor=TITAN_BASS_HZ)
+    sound('quest_done', -18, [[layer('bell/4', 0, 1.0), layer('bell/2', -3, 1.26, 0.12), layer('bell/3', -3, 1.5, 0.24)], [layer('bell/4', 0, 0.94), layer('bell/2', -3, 1.18, 0.12), layer('bell/3', -3, 1.41, 0.24)], [layer('bell/4', 0, 1.06), layer('bell/2', -3, 1.34, 0.12), layer('bell/3', -3, 1.59, 0.24)]], longest=2.0, fade=0.7)
+    sound('level_up', -16, [[layer('sfx1/gong_01', -3, 0.8), layer('rpg/battle__magic1', -4, p), layer('bell/4', -3, p, 0.1), layer('bell/2', -4, 1.5 * p, 0.25), layer('steam/3', -14, 0.7, 0.1, length=0.9)] for p in (1.0, 0.94, 1.06)], longest=2.2, fade=0.8)
+
+
+_decoded = {}
+
+
+def describe(source):
+    pack, item = source.split('/', 1)
+    folder, pattern, title, author = PACKS[pack]
+    return folder, pattern.format(item), title, author
+
+
+def decode(root, source):
+    if source not in _decoded:
+        folder, name, _, _ = describe(source)
+        samples, rate = sf.read(os.path.join(root, folder, name), always_2d=True)
+        mono = samples.mean(1)
+        _decoded[source] = resample_poly(mono, SR, rate) if rate != SR else mono
+    return _decoded[source]
+
+
+def envelope(x, window):
+    step = max(1, int(SR * window))
+    return np.array([np.abs(x[i:i + step]).max() for i in range(0, len(x), step)]), step
+
+
+def event_start(x, wanted):
+    level, step = envelope(x, 0.01)
+    level = level / level.max()
+    found, armed = -1, True
+    for i, value in enumerate(level):
+        if armed and value > 0.25:
+            found += 1
+            armed = False
+            if found == wanted:
+                return max(0, (i - 1) * step)
+        elif value < 0.05:
+            armed = True
+    raise ValueError(f'Ereignis {wanted} fehlt')
+
+
+def filtered(x, hp, lp):
+    if hp:
+        x = sosfilt(butter(2, hp, 'high', fs=SR, output='sos'), x)
+    if lp:
+        x = sosfilt(butter(2, min(lp, SR * 0.45), 'low', fs=SR, output='sos'), x)
+    return x
+
+
+def without_leading_silence(x, share, lead=0.001):
+    loud = np.flatnonzero(np.abs(x) > share * np.abs(x).max())
+    first = max(0, loud[0] - int(lead * SR))
+    x = x[first:].copy()
+    ramp = min(len(x), int(lead * SR)) if first else 0
+    x[:ramp] *= np.arange(ramp) / max(ramp, 1)
+    return x
+
+
+def immediate(source, x):
+    if source.startswith(STRUCK):
+        return without_leading_silence(x, ATTACK_SHARE, ATTACK_LEAD_SECONDS)
+    return without_leading_silence(x, VOICE_SHARE if source.startswith(SPOKEN) else 0.03)
+
+
+def faded(x, seconds):
+    n = min(int(seconds * SR), len(x) // 2)
+    x = x.copy()
+    x[len(x) - n:] *= 0.5 + 0.5 * np.cos(np.pi * np.arange(1, n + 1) / n)
+    return x
+
+
+def swelled(x, peak_at):
+    t = np.arange(len(x)) / len(x)
+    return x * np.where(t < peak_at, np.sin(0.5 * np.pi * t / peak_at) ** 2, np.cos(0.5 * np.pi * (t - peak_at) / (1 - peak_at)) ** 2)
+
+
+def rendered_layer(root, l):
+    x = decode(root, l['source'])
+    first = int(l['start'] * SR) if l['event'] is None else event_start(x, l['event'])
+    x = x[first:]
+    if l['swell'] is None:
+        x = immediate(l['source'], x)
+    if l['length']:
+        x = x[:int(l['length'] * SR * l['pitch'])]
+    if l['pitch'] != 1.0:
+        x = resample_poly(x, 1000, int(round(1000 * l['pitch'])))
+    x = filtered(x, l['hp'], l['lp'])
+    x = swelled(x, l['swell']) if l['swell'] is not None else faded(x, l['fade'])
+    return x / np.abs(x).max() * 10 ** (l['gain'] / 20)
+
+
+def loudness(x):
+    audible = filtered(x, AUDIBLE_FROM_HZ, 0)
+    window = int(LOUDNESS_WINDOW * SR)
+    power = np.convolve(audible ** 2, np.ones(window) / window)
+    return 10 * np.log10(power.max() + 1e-12)
+
+
+def rendered(root, recipe):
+    parts = [(int(l['delay'] * SR), rendered_layer(root, l)) for l in recipe['layers']]
+    x = np.zeros(max(at + len(p) for at, p in parts))
+    for at, part in parts:
+        x[at:at + len(part)] += part
+    x = filtered(x, recipe['floor'], 0)
+    if all(at > 0 for at, _ in parts):
+        x = x[:int(recipe['longest'] * SR)]
+    else:
+        x = without_leading_silence(x, 0.02)[:int(recipe['longest'] * SR)]
+    x = faded(x, recipe['fade'])
+    x[:24] *= np.arange(24) / 24
+    gain_db = recipe['loudness'] - loudness(x)
+    hottest = 20 * np.log10(PEAK_CEILING / np.abs(x).max()) + DRIVE_LIMIT_DB
+    x = x * 10 ** (min(gain_db, hottest) / 20)
+    if np.abs(x).max() > PEAK_CEILING:
+        knee = PEAK_CEILING * 0.6
+        over = np.abs(x) > knee
+        x[over] = np.sign(x[over]) * (knee + (PEAK_CEILING - knee) * np.tanh((np.abs(x[over]) - knee) / (PEAK_CEILING - knee)))
+    return x
+
+
+def licence_row(name, recipe):
+    parts, urls, authors = [], [], []
+    for l in recipe['layers']:
+        folder, item, title, author = describe(l['source'])
+        pitch = f' x{l["pitch"]:g}' if l['pitch'] != 1.0 else ''
+        parts.append(f'{title}: {item.split("__")[-1]}{pitch}')
+        if OPENGAMEART + folder not in urls:
+            urls.append(OPENGAMEART + folder)
+        if author not in authors:
+            authors.append(author)
+    return f'| {name}.wav | {" + ".join(parts)} ({", ".join(urls)}) | {", ".join(authors)} | CC0 1.0 |'
+
+
+def author_everything():
+    author_swings()
+    author_hits()
+    author_steps()
+    author_abilities()
+    author_voices()
+    author_foes()
+
+
+def main():
+    root, out, rows = sys.argv[1:4]
+    author_everything()
+    names = {name.rsplit('_', 1)[0] for name in RECIPES}
+    for old in os.listdir(out):
+        if old.endswith('.wav') and old[:-4].rsplit('_', 1)[0] in names:
+            os.remove(os.path.join(out, old))
+    written = {}
+    for name, recipe in RECIPES.items():
+        try:
+            x = rendered(root, recipe)
+        except Exception as problem:
+            raise SystemExit(f'{name}: {problem!r}')
+        sf.write(os.path.join(out, name + '.wav'), x, SR, subtype='PCM_16')
+        written[name] = licence_row(name, recipe)
+    with open(rows, 'w') as f:
+        json.dump(written, f, indent=1, ensure_ascii=False)
+    print(len(written), 'Dateien')
+
+
+if __name__ == '__main__':
+    main()

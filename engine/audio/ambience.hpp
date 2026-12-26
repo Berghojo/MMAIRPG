@@ -57,12 +57,12 @@ private:
     BedWeights w_{1, 0, 0};
 };
 
-/** Reverb send settings per environment (dry moor, light street slap, a big wet cistern below). */
+/** Reverb send settings per environment (a breath of space on the moor, light street slap, a big wet cistern below). */
 struct ReverbSetting {
     float wet = 0, room = 0.5f, damp = 0.5f;
 };
 inline ReverbSetting environmentReverb(const BedWeights& w) {
-    constexpr ReverbSetting env[BEDS] = {{0.0f, 0.3f, 0.5f}, {0.10f, 0.55f, 0.45f}, {0.32f, 0.88f, 0.3f}};
+    constexpr ReverbSetting env[BEDS] = {{0.04f, 0.35f, 0.6f}, {0.10f, 0.55f, 0.45f}, {0.32f, 0.88f, 0.3f}};
     ReverbSetting r{0, 0, 0};
     float sum = 0;
     for (size_t i = 0; i < BEDS; ++i) {

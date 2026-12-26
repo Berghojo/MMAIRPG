@@ -3,9 +3,12 @@
 // of game.cpp so it can be tested without a window or an audio device.
 #include <algorithm>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "engine/audio/sounds.hpp"
+#include "game/content/appearance.hpp"
+#include "game/content/enemy_defs.hpp"
 #include "game/sim/classes.hpp"
 #include "game/sim/world_sim.hpp"
 
@@ -25,7 +28,7 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
     gain = 0.5f;
     switch (t.effect) {
         case TriggerEffect::Burst: out = mm::Sfx::GrenadeBlast, gain = 0.3f; return true;
-        case TriggerEffect::Chain: out = mm::Sfx::SparkHeal; return true;
+        case TriggerEffect::Chain: out = mm::Sfx::ZoneTick; return true;
         case TriggerEffect::Volley: out = mm::Sfx::RifleShot; return true;
         case TriggerEffect::Zone: out = def.zones[size_t(t.zone)].kind == ZoneKind::Trail ? mm::Sfx::SparkHeal : def.impactSound; gain = 0.35f;
             return def.zones[size_t(t.zone)].kind != ZoneKind::Trail;
@@ -87,6 +90,90 @@ inline HitCue hitCue(AttackStyle style, int step) {
     if (style == AttackStyle::DualCleaver && step >= 3) return HitCue::MaterialPlusSecondChop;
     return HitCue::Material;
 }
+
+inline bool cutsWithBlade(AttackStyle style, int step) {
+    switch (style) {
+        case AttackStyle::SabreShield: return step != 2;
+        case AttackStyle::DualCleaver:
+        case AttackStyle::GreatKatana:
+        case AttackStyle::Sword: return true;
+        default: return false;
+    }
+}
+
+struct StruckBody {
+    bool machine = false, armoured = false;
+};
+
+inline mm::Sfx materialHit(const StruckBody& body, bool blade) {
+    if (body.machine) return mm::Sfx::HitAutomaton;
+    if (body.armoured) return mm::Sfx::HitMetal;
+    return blade ? mm::Sfx::HitBlade : mm::Sfx::HitFlesh;
+}
+
+/** How far a blow pushes music and ambience back. */
+inline float blowDuck(bool critical, bool kill) { return critical ? 0.55f : kill ? 0.4f : 0.0f; }
+
+enum class HeroVoice : uint8_t { Effort, Shout, Pain, Death };
+inline mm::Sfx heroVoice(Sex sex, HeroVoice moment) {
+    const mm::Sfx first = sex == Sex::Male ? mm::Sfx::VoiceMaleEffort : mm::Sfx::VoiceFemaleEffort;
+    return mm::Sfx(int(first) + int(moment));
+}
+inline float voicePitch(Species species) {
+    switch (species) {
+        case Species::Ratfolk: return 1.18f;
+        case Species::Elf: return 1.05f;
+        case Species::Dwarf: return 0.88f;
+        case Species::Automaton: return 0.8f;
+        default: return 1.0f;
+    }
+}
+
+enum class FoeVoice : uint8_t { Attack, Pain, Death };
+/** False for a faction without a voice of its own. */
+inline bool foeVoice(const std::string& faction, FoeVoice moment, mm::Sfx& out) {
+    static constexpr const char* FACTIONS[] = {"ashcoil", "blacksteam", "chronophage", "mirebound", "rustjack", "skybrass"};
+    constexpr int MOMENTS = 3;
+    for (int k = 0; k < int(std::size(FACTIONS)); ++k)
+        if (faction == FACTIONS[k]) {
+            out = mm::Sfx(int(mm::Sfx::FoeAshAttack) + k * MOMENTS + int(moment));
+            return true;
+        }
+    return false;
+}
+inline float foeVoicePitch(EnemyRank rank) {
+    switch (rank) {
+        case EnemyRank::Common: return 1.06f;
+        case EnemyRank::Specialist: return 1.0f;
+        case EnemyRank::Elite: return 0.88f;
+        case EnemyRank::Boss: return 0.76f;
+    }
+    return 1.0f;
+}
+
+/** Keeps a throat from speaking twice at once: one voice per actor every few moments. */
+class VoiceGate {
+public:
+    void update(float dt) {
+        for (Breath& b : breaths_) b.left -= dt;
+        std::erase_if(breaths_, [](const Breath& b) { return b.left <= 0; });
+    }
+    bool speak(int actor, float seconds) {
+        if (std::any_of(breaths_.begin(), breaths_.end(), [&](const Breath& b) { return b.actor == actor; })) return false;
+        breaths_.push_back({actor, seconds});
+        return true;
+    }
+    void hush(int actor) {
+        std::erase_if(breaths_, [&](const Breath& b) { return b.actor == actor; });
+    }
+
+private:
+    struct Breath {
+        int actor = 0;
+        float left = 0;
+    };
+    std::vector<Breath> breaths_;
+};
 
 /**
  * Follows the sim's telegraph list from frame to frame and reports starts and ends (the sim keeps no ids:
