@@ -49,7 +49,7 @@ Je mehr Knoten eine Faehigkeit hat, desto deutlicher praegt sie das Bild und die
 
 | Stufe | ab Knoten | Klassengerechte Zeichen |
 |---|---|---|
-| 1 | 6 | dezenter Bodenkreis oder Schattenschleier (Klinge) |
+| 1 | 6 | dezenter Bodenkreis, Mondsiegel mit Mondphasen (Ronin) oder Schattenschleier (Klinge) |
 | 2 | 18 | klasseneigener Akzent (Messingring, Heilkreuze, Klingenblitze, Visierring oder Mondbogen) |
 | 3 | 35 | Dampf, Lichtband, Schattenfunken oder Windfaeden; zusaetzlicher Hoehepunkt-Ausbruch am Haupttreffer |
 | 4 | 60 | gekroenter Klassenabschluss (zweiter Rand, Zwillingsklingen, Heilkrone oder Doppelmond); volle Drehung nur fuer Klingen-Wirbel |
