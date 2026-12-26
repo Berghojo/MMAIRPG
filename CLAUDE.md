@@ -251,8 +251,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `DungeonLayout::lights` / `vents` list the light-emitting props and steam vents for lights/particles.
   Optional photo scans (`scan_undercity_*`, `game::UndercityLayer`) bind to texture units **21-23** and replace
   the procedural masonry/metal of types 5/6 (`u_uLayers` = 0 without them).
-- Weather is a pure function of map and session time (`game/content/weather.*`, `--wetter klar|regen|nebel`): `u_weather.x` = wet ground, `u_wallTint.w` = falling rain. Horde torches and
-  banners, dust, scorch marks, birds, chimney smoke, window light on the street, spores and thrown bodies are client pictures only (`game/atmosphere.cpp`); the sim never reads them.
+- Weather is a pure function of map and session time (`game/content/weather.*`, `--wetter klar|regen|nebel`): `u_weather.x` = wet ground, `u_wallTint.w` = falling rain. Dust, scorch marks, birds, chimney smoke, window light on the street, spores and thrown bodies are client pictures only (`game/atmosphere.cpp`); the sim never reads them.
 - Townsfolk: `game/sim/nav.*` (NavGraph over `CityNav`, A*, funnel, ORCA, SpatialHash; `makeTestTown`
   for tests only), `game/sim/npc.*` (NpcSim: roles, schedule utility AI, perception, barks, `NpcMind`
   hook), `game/sim/npc_anim.*` (pose; `npcStepLength` is shared by sim and animator so feet do not
@@ -314,9 +313,13 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   height (`findSpawn` / `floorAt` measure from it); tests 'Angreifer erreichen ihre Ziele an jedem Ort' and 'jedes laesst sich gewinnen' check
   every site and play every event. Each map has its own themed set around its home faction, tied to district phases (`phases`, `needs`, `success`/`failure`); the finale is the titan of `assets/districts/<map>.json`. `prop` is a kit prop or, with a
   slash, a path under `assets/models/`; `marker`, `action`, `counter` are the on-screen words of a stage.
-- Hordes (`game/sim/horde_march.*`: `HordeScout` floods the ground around a goal over many ticks and picks a way; `horde_sim.cpp`: columns): the raiders of a wave gather 60 to 100 m
-  out, march in `HORDE_FILES` files along that way and charge near the goal or when they meet a hero. A wave waits until its ground is scouted; without a way it emerges at the
-  site's `entries` as before, a walled goal is scouted from its entries. Raiders of an event are never removed by distance.
+- Event waves are warbands of different enemies, not hordes (`warbandOf`, event_sim.cpp): 8 to 16 lighter bodies (`EnemyState::mass` < 1, `lesser()`), half of them the kinds of the wave,
+  half other common and specialist enemies of the factions on that map, an elite from the second wave on. They emerge at the site's `entries`. Thieves and gentle loads keep the authored few.
+  Raiders of an event are never removed by distance.
+- What to do on screen comes from `game/sim/objective_guide.*` (GPU-free, tested): one instruction, the target and `strikes`, every point that has to be hit. `event_view.cpp` draws the
+  instruction, the waypoint, the ground ring and the target arrows (red = attack, gold = go there). A new `EventGoal` or titan state needs its sentence there.
+- During `encounter` no district events run (`"events": 0` in `assets/districts/*.json`), running ones vanish without a price (`silencedByTitan`). The zone events stay in the files:
+  a number above 0 brings them back, `--ereignis` starts one by hand. Parts of a titan (`partRoots`) never travel: they sink when it sets out and rise again at its next stop.
 - Districts and titans (docs/WELTEREIGNISSE.md): `assets/districts/<map>.json` -> `game/content/district_defs.*` (strict loader) -> `game/sim/district_world.*`
   (`DistrictWorld`: phases, structures, flags, contributions, runs for all maps, saved) and `game/sim/colossal_sim.cpp` (the boss: parts, telegraphs, stages, `raze`). A `structures` entry has either `model` (placed set piece with one model per state, `tools/blender/structures/<map>.py`) or
   `building` (a real house by its `scene.json` name, or a landmark prop `prop_<name>`; `buildingIndex`). `SectorCollision` swaps set pieces and razes houses in

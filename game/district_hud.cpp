@@ -11,7 +11,7 @@ using namespace mm;
 
 namespace {
 constexpr float REWARD_SECONDS = 14.0f, REWARD_FADE = 1.0f;
-constexpr float PART_LABEL_METRES = 46.0f, SITE_LABEL_METRES = 40.0f;
+constexpr float SITE_LABEL_METRES = 40.0f;
 constexpr float COLOSSUS_HUD_METRES = 90.0f;
 
 std::string fmt(const char* f, auto... args) {
@@ -109,7 +109,8 @@ bool Game::colossusHudShown() const {
     if (!def || !sim_->colossusFights()) return false;
     if (districts_->status(map_.id).encounter.forsaken()) return true;
     const Vec3 hero = sim_->player().anim.pos;
-    return length(Vec2{hero.x, hero.z} - sim_->colossus().at) < def->colossus.arena + COLOSSUS_HUD_METRES;
+    const float range = def->colossus.arena + COLOSSUS_HUD_METRES;
+    return length(Vec2{hero.x, hero.z} - sim_->colossus().at) < range || length(Vec2{hero.x, hero.z} - sim_->colossalStop().field) < range;
 }
 
 float Game::drawDistrictStatus(const hud::Kit& K, int w, float y) {
@@ -204,7 +205,7 @@ void Game::drawColossusHud(const hud::Kit& K, int w, int h) {
     }
     for (size_t i = 0; i < c.parts.size(); ++i) {
         const ColossalPartDef& p = c.parts[i];
-        if (e.parts[i].health <= 0) continue;
+        if (e.parts[i].health <= 0 || (p.role == PartRole::Device && sim_->colossusMarches())) continue;
         const Vec2 spot = sim_->colossalPartAt(i);
         const Vec3 at{spot.x, sim_->floorAt(spot) + p.height + 0.7f, spot.y};
         const bool device = p.role == PartRole::Device;

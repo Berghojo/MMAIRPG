@@ -149,6 +149,7 @@ void Game::drawHud(int w, int h) {
         drawRewardToasts(K, h);
         drawAnnouncement(K, w, h);
         drawColossusHud(K, w, h);
+        drawGuidance(K, w, h);
         drawWorldPanel(K, w, h);
         const bool windowOpen = heroMenu_.isOpen() || legendaryMenu_.isOpen();
         if (!windowOpen) drawQuestTracker(K, w);

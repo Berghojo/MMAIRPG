@@ -2671,7 +2671,8 @@ std::array<mm::MeshData, CHARACTER_LODS> weaponLods(const WeldedChain& part, dou
 namespace {
 /** The scabbard stays on the back where the stowed sword (the parts since `sword`) fills it. */
 void attachScabbard(Sculptor& S, size_t sword) {
-    const std::optional<ModelAsset>& scabbard = cachedModelAsset("weapons/great_katana_scabbard.mmm");
+    const std::string asset = "weapons/great_katana_scabbard.mmm";
+    const std::optional<ModelAsset>& scabbard = cachedModelAsset(asset);
     if (!scabbard || S.rigid.size() == sword) return;
     const int bone = S.rigid[sword].stowBone;
     const Mat4 socket = S.rigid[sword].stowLocal;

@@ -34,6 +34,9 @@ Alle Werte stehen in `assets/districts/<karte>.json` (`phases`), ein Fehler in d
 - Solange Schilde (`shield`) stehen, nimmt er kaum Schaden (`guarded`), Heiler (`mender`) heilen ihn an den Haltepunkten, Waffen (`weapon`)
   schalten Angriffe frei. Zerstoerte Teile kommen nach `reform` Sekunden wieder. Geraete senken den Druck. Nur am Ziel kann die Druckanzeige den
   Kampf verlieren.
+- Schreine und andere Bauteile sind im Boden verwurzelt und wandern **nicht** mit: Bricht der Titan auf, versinken sie und wachsen sofort an seinem
+  naechsten Halt wieder heraus, mit demselben Schaden wie zuvor (`rootPart`, `colossalStop`). Wer vorauslaeuft und sie dort bricht, bevor er ankommt, empfaengt
+  ihn ungeschuetzt; das zaehlt als Teilnahme und loest keine Frist aus (`heroesAtColossus`).
 - Ausgaenge: unterwegs besiegt (`Repelled`), am Ziel besiegt (`Won`), Ziel verloren (`Lost`), Zeit abgelaufen (`Expired`). Jeder richtet anders
   viel Schaden an und fuehrt zu anderem Lohn und Wiederaufbau.
 - Ein begonnener Kampf ruht nie: Hat ein Held den Titanen getroffen und ist 30 Sekunden lang kein lebender Held mehr in seiner Naehe
@@ -72,16 +75,23 @@ was in `girth` Metern an der Linie steht, stuerzt ein, wenn er vorbeikommt.
 
 ## Die drei Kampfzonen
 
-Rund um den Titanen laufen vier bis acht Ereignisse zugleich: vor ihm (`front`: sperren, raeumen, locken), bei ihm (`active`: Teile, Geraete, Druck) und
+Waehrend der Titan kaempft, ruhen alle anderen Ereignisse: `"events": 0` in der Phase `encounter` jeder Bezirksdatei. Was beim Ausbruch noch laeuft, verschwindet
+samt Gegnern, ohne Preis und ohne Fehlschlag (`silencedByTitan`). Damit fallen auch Sperren, Barrikaden und Lockungen weg, der Titan waehlt seinen Weg allein.
+
+Die Ereignisse der Kampfzonen stehen weiter in den Dateien (`--ereignis` startet eines von Hand). Wer `events` ueber 0 setzt, bekommt sie zurueck: vor ihm (`front`: sperren, raeumen, locken), bei ihm (`active`: Teile, Geraete, Druck) und
 hinter ihm (`rear`: retten, loeschen, bergen). Alle 45 bis 90 Sekunden kommt eine neue Gelegenheit. `when` prueft Leben, ob er schon am Ziel ist, und die Zahl der Ruinen, `scaling` passt Menge
 und Zeit an die Zahl der Helden an, `followUps` ruft je nach Ausgang das naechste, und was gerade lief, kommt seltener. Jedes Ereignis kennt Erfolg, Teilerfolg, Fehlschlag und Zeitablauf (`success`, `partial`, `failure`,
 `timeout`). Der Lohn richtet sich nach dem eigenen Anteil; wer nur dabeisteht, geht leer aus.
 
-Gefochten wird gegen Massen: Aus den gewoehnlichen Gegnern einer Welle (`waves`) wird eine Horde von 42 bis 84 schwachen Koerpern (hoechstens 84 je Ereignis,
-120 je Karte zugleich). Sie sammelt sich 60 bis 100 m entfernt, zieht als geschlossener Zug auf einem wirklichen Weg heran und stuermt los, sobald sie nahe am Ziel
-ist oder auf Helden trifft; Elite geht vorneweg. Ein Horn und die Himmelsrichtung kuendigen sie an, ein roter Marker zeigt Kopfzahl und Entfernung. Jede Welle kommt
-moeglichst aus einer neuen Richtung (`horde_march.*`, `horde_sim.cpp`). Zusammen bedroht die Horde das Ziel und zahlt so viel wie die wenigen, fuer
-die sie steht (`EnemyState::mass`); nach dem Sieg bricht ihr Rest zusammen. Diebe (`chase`) und empfindliche Ladung (`gentle`) kommen ohne Horde.
+Was gerade zu tun ist, sagt `game/sim/objective_guide.*`: ein Satz oben in der Mitte (Ereignis, an dem der Held steht, sonst der Titan), eine Wegmarke mit
+Entfernung zum naechsten offenen Ziel, auch am Bildrand, und ein Kreis am Boden, wo man stehen muss. Der Satz folgt dem Augenblick (hingehen, Gegner vertreiben, E druecken).
+Pfeile ueber den Koepfen zeigen das Ziel: rot auf alles, was gerade geschlagen werden muss (`strikes`: Gegner, Schilde, Heiler, die Fuesse des offenen Titanen), gold auf den Ort der naechsten Aufgabe.
+Ist kein Ereignis nah, zeigt eine Wegmarke zum naechsten in `ANNOUNCE_RANGE`. Eine neue Art von Aufgabe (`EventGoal`) braucht dort ihren Satz.
+
+Gefochten wird gegen gemischte Trupps: Aus einer Welle (`waves`) werden 8 bis 16 leichtere Gegner (hoechstens 24 je Ereignis, 48 je Karte zugleich). Die Haelfte sind die
+Gegner der Welle, die andere Haelfte gewoehnliche und besondere Gegner aller Fraktionen, die auf der Karte zu Hause sind; ab der zweiten Welle fuehrt ein Elitegegner mit.
+Sie tauchen an den Zugaengen des Ortes auf (`entries`). Zusammen bedrohen sie das Ziel und zahlen so viel wie die wenigen, fuer die sie stehen (`EnemyState::mass`); nach dem
+Sieg bricht ihr Rest zusammen. Diebe (`chase`) und empfindliche Ladung (`gentle`) kommen allein.
 
 Jedes ungeloeste Ereignis hat einen Preis. Nennt die Datei keinen (`failure`, `timeout`), gilt der uebliche (`usualPrice`, `event_defs.cpp`): im Kampf
 waechst der Druck, im Alltag und in der Eskalation die Gefahr, Nachwehen und Wiederaufbau dauern laenger (hoechstens die laengste Dauer der Phase), das Fest endet

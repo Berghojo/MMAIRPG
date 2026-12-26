@@ -8,6 +8,7 @@ namespace game {
 using namespace mm;
 
 namespace {
+constexpr float MARCHING_FOOT_IN_REACH = 18.0f;
 constexpr float WATCH_RANGE = 26.0f, SCALING_MARGIN = 20.0f, CLOSER_BY = 5.0f;
 constexpr float RISE_SECONDS = 3.0f, FAREWELL_SECONDS = 7.0f;
 constexpr float FIRST_PAUSE = 5.0f, PAUSE_AFTER_MOVE = 1.6f, HINDERED_PACE = 0.45f, HINDERED_SECONDS = 9.0f;
@@ -80,9 +81,9 @@ Actor* WorldSim::colossalPrey(const Actor& a) {
     const DistrictDef* def = district();
     if (!def || !colossusFights() || colossus_.rising > 0) return nullptr;
     if (length(colossus_.at - flat(actors_[0].anim.pos)) > def->colossus.arena + WATCH_RANGE) return nullptr;
-    const bool guarded = colossusGuarded();
+    const bool guarded = colossusGuarded() && !colossusMarches();
     Actor* prey = nullptr;
-    float best = 1e9f;
+    float best = colossusMarches() ? MARCHING_FOOT_IN_REACH : 1e9f;
     for (const ColossalFoot& foot : colossus_.feet) {
         Actor* leg = guarded || !foot.planted() ? nullptr : find(foot.actor);
         const float d = length(foot.at - flat(a.anim.pos));
@@ -225,7 +226,7 @@ void WorldSim::summonColossus(const DistrictDef& def) {
     const bool awakens = route.visited.size() < 2 && !route.travelling();
     colossus_.at = controller.position();
     colossus_.yaw = controller.yaw();
-    for (size_t i = 0; i < c.parts.size(); ++i) colossus_.partSpots.push_back(escortSpot(def, i));
+    for (size_t i = 0; i < c.parts.size(); ++i) colossus_.partRoots.push_back({partGround(i)});
     colossus_.footing = floorAt(colossus_.at);
     colossus_.bombardIn = c.bombardGap;
     colossus_.cooldown.assign(c.attacks.size(), 0.0f);
@@ -297,7 +298,7 @@ void WorldSim::partFell(const DistrictDef& def, int part) {
 void WorldSim::tendParts(const DistrictDef& def, float dt) {
     EncounterStatus& e = districts_->encounter(def.map);
     for (size_t i = 0; i < colossus_.parts.size(); ++i) {
-        movePart(def, i, dt);
+        rootPart(i, dt);
         PartStatus& status = e.parts[i];
         if (Actor* a = colossus_.parts[i] ? find(colossus_.parts[i]) : nullptr) {
             const Vec2 at = colossalPartAt(i);
@@ -552,7 +553,8 @@ void WorldSim::chooseColossalAttack(const DistrictDef& def, float dt) {
     if (colossus_.pause > 0 || colossus_.stagger > 0 || colossus_.channel > 0) return;
     std::vector<int> ready;
     std::vector<int> known = stage.attacks;
-    const bool marches = colossusMarches();
+    const bool marches = colossusMarches(), ritualDue = !marches && colossus_.ritualIn <= 0;
+    if (ritualDue) return;
     if (const BossRouteNode& node = c.route.nodes[size_t(std::max(0, e.route.node()))]; !marches) known.insert(known.end(), node.attacks.begin(), node.attacks.end());
     for (const int k : known) {
         const int part = c.attacks[size_t(k)].part;
@@ -565,6 +567,11 @@ void WorldSim::chooseColossalAttack(const DistrictDef& def, float dt) {
     const int attack = ready[size_t(rng_.intRange(0, int(ready.size()) - 1))];
     beginColossalAttack(def, attack);
     colossus_.pause = c.attacks[size_t(attack)].windup + PAUSE_AFTER_MOVE;
+}
+
+bool WorldSim::heroesAtColossus(const DistrictDef& def) const {
+    const float range = def.colossus.arena + WATCH_RANGE;
+    return !heroesNear(colossus_.at, range).empty() || (colossusMarches() && !heroesNear(colossalStop().field, range).empty());
 }
 
 void WorldSim::watchForDesertion(const DistrictDef& def, bool heroesHere) {
@@ -602,7 +609,6 @@ void WorldSim::updateColossus(const DistrictDef& def, float dt) {
         removeColossus();
         return;
     }
-    const Vec2 home = colossus_.at;
     EncounterStatus& e = districts_->encounter(map);
     const bool goal = districts_->atDestination(map);
     if (goal) e.pressure = std::min(1.0f, e.pressure + def.colossus.pressurePerMinute * districts_->influence(map, InfluenceOn::Pressure) * dt / 60.0f);
@@ -611,10 +617,10 @@ void WorldSim::updateColossus(const DistrictDef& def, float dt) {
         return;
     }
     bombard(def, dt);
-    const bool heroesHere = !heroesNear(home, def.colossus.arena + WATCH_RANGE).empty();
+    const bool heroesHere = heroesAtColossus(def);
     watchForDesertion(def, heroesHere);
     if (!heroesHere && !e.joined) {
-        for (size_t i = 0; i < colossus_.partSpots.size(); ++i) movePart(def, i, dt);
+        for (size_t i = 0; i < colossus_.partRoots.size(); ++i) rootPart(i, dt);
         return;
     }
     scaleColossus(def);

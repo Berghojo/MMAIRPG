@@ -13,6 +13,7 @@
 #include "game/sim/district_world.hpp"
 #include "game/sim/open_way.hpp"
 #include "game/sim/sector_collision.hpp"
+#include "game/sim/objective_guide.hpp"
 #include "game/sim/world_sim.hpp"
 #include "tests/shared_map.hpp"
 #include "tests/test.hpp"
@@ -59,7 +60,7 @@ struct Arena {
     bool sturdy = true;
     Vec2 post;  // where the hero was last put
 
-    explicit Arena(MapId id = HERE, int party = 1) : world(shippedDistricts(), 5) {
+    explicit Arena(MapId id = HERE, int party = 1, const game::DistrictCatalog& catalog = shippedDistricts()) : world(catalog, 5) {
         CHECK(mmtest::copyMap(id, plan, data));
         sim = std::make_unique<game::WorldSim>(plan.hf, 7, [](float, float, float, std::vector<Collider>&) {});
         sim->setMap(&plan);
@@ -860,6 +861,74 @@ TEST("Koloss: Schaden und zerbrochene Bauteile wandern mit ihm in den naechsten 
     CHECK(broken >= 2);
 }
 
+namespace {
+
+void setMarching(Arena& arena) {
+    arena.world.encounter(HERE).route.halt = 0.1f;
+    for (int s = 0; s < 40 && !arena.sim->colossusMarches(); ++s) arena.run(1.0f);
+    CHECK(arena.sim->colossusMarches());
+}
+
+}  // namespace
+
+TEST("Koloss: seine Bauteile wandern nicht mit, sie versinken und wachsen am naechsten Halt neu") {
+    Arena arena;
+    arena.startEncounter();
+    const std::vector<Vec2> old = arena.sim->colossalStop().parts;
+    setMarching(arena);
+    const std::vector<Vec2> next = arena.sim->colossalStop().parts;
+    CHECK(length(old[0] - next[0]) > 20.0f);
+    for (int tick = 0; tick < int(3.0f / TICK); ++tick) {
+        arena.step();
+        for (size_t i = 0; i < next.size(); ++i) {
+            const Vec2 at = arena.sim->colossalPartAt(i);
+            CHECK(length(at - old[i]) < 0.5f || length(at - next[i]) < 0.5f);
+        }
+    }
+    for (size_t i = 0; i < next.size(); ++i) {
+        CHECK(length(arena.sim->colossalPartAt(i) - next[i]) < 0.5f);
+        CHECK_NEAR(arena.sim->colossalPartGrown(i), 1.0f, 1e-3f);
+    }
+}
+
+TEST("Koloss: vorauslaufen und am naechsten Halt die Schilde brechen gilt nicht als Flucht") {
+    Arena arena;
+    arena.startEncounter();
+    arena.world.encounter(HERE).joined = true;
+    setMarching(arena);
+    arena.run(3.0f);
+    arena.stand(arena.sim->colossalStop().field);
+    const game::ObjectiveGuide guide = game::guideThroughTitanFight(*arena.sim, arena.sim->player());
+    CHECK(guide.instruction.find("Lauf voraus") == 0);
+    CHECK(guide.instruction.find(arena.sim->colossalStop().name) != std::string::npos);
+    arena.holdGround(2.0f);
+    CHECK_NEAR(arena.status().encounter.deserted, 0.0f, 1e-3f);
+    for (size_t i = 0; i < arena.def().colossus.parts.size(); ++i)
+        if (arena.def().colossus.parts[i].role == game::PartRole::Shield) arena.fell(arena.sim->colossus().parts[i]);
+    arena.holdGround(1.0f);
+    CHECK(!arena.sim->colossusGuarded());
+}
+
+TEST("Koloss: der Hinweis nennt Schilde, dann den Titanen, beim Ritual das Geraet") {
+    Arena arena;
+    arena.startEncounter();
+    const auto hint = [&] { return game::guideThroughTitanFight(*arena.sim, arena.sim->player()).instruction; };
+    const auto strikes = [&] { return game::guideThroughTitanFight(*arena.sim, arena.sim->player()).strikes.size(); };
+    CHECK(hint().find("Zerstoere zuerst: Seelenschrein (noch 3)") != std::string::npos);
+    CHECK_EQ(strikes(), size_t(3));
+    for (const int id : std::vector<int>(arena.sim->colossus().parts))
+        if (id) arena.fell(id);
+    arena.holdGround(1.0f);
+    CHECK(hint().find("Greif ihn am Marker an") != std::string::npos);
+    CHECK(strikes() >= 1);
+    for (int s = 0; s < 90 && arena.sim->colossus().channel <= 0; ++s) {
+        arena.world.encounter(HERE).route.halt = 60.0f;
+        arena.holdGround(1.0f);
+    }
+    CHECK(arena.sim->colossus().channel > 0);
+    CHECK(hint().find("Unterbrich das Ritual") == 0 || hint().find("Druecke E") == 0);
+}
+
 TEST("Koloss: am Ziel besiegt zaehlt anders als unterwegs, und das Ziel hat seinen eigenen Endkampf") {
     Arena arena;
     arena.startEncounter();
@@ -1009,9 +1078,35 @@ TEST("Gefaehrten: wer abgehaengt wird, schliesst auf der Hoehe des Anfuehrers wi
     }
 }
 
-TEST("Kampfzonen: vor, bei und hinter dem Koloss laufen zugleich Ereignisse, hoechstens acht") {
+TEST("Kampfzonen: waehrend der Koloss kaempft, ruhen alle anderen Ereignisse") {
+    for (const game::DistrictDef& def : shippedDistricts().districts) CHECK_EQ(def.phase(DistrictPhase::Encounter).events, 0);
+    Arena arena;
+    arena.world.enterPhase(HERE, DistrictPhase::Escalation);
+    const game::EventCatalog& events = game::eventCatalog();
+    const auto fits = std::find_if(events.events.begin(), events.events.end(), [&](const game::EventDef& e) {
+        return e.map == game::mapInfo(HERE).key && e.ruins.empty() && e.needs.empty() && (e.phases & game::phaseBit(DistrictPhase::Escalation)) && !e.stages[0].waves.empty();
+    });
+    CHECK(fits != events.events.end());
+    CHECK(arena.sim->startEvent(int(fits - events.events.begin()), 0) != 0);
+    arena.stand(fits->sites[0].at);
+    arena.run(6.0f);
+    CHECK(!arena.sim->worldEvents().empty());
+    CHECK(arena.sim->worldEvents()[0].engaged);
+    arena.startEncounter();
+    CHECK(arena.sim->worldEvents().empty());
+    CHECK(std::none_of(arena.sim->actors().begin(), arena.sim->actors().end(), [](const game::Actor& a) { return a.enemy.event != 0; }));
+    CHECK(std::none_of(arena.notices.begin(), arena.notices.end(), [](const game::RewardNotice& n) { return n.kind == game::RewardNotice::EventFailed; }));
+    for (int second = 0; second < 60; ++second) {
+        arena.run(1.0f);
+        CHECK(arena.sim->worldEvents().empty());
+    }
+}
+
+TEST("Kampfzonen: wer sie im Bezirk zulaesst, bekommt vor, bei und hinter dem Koloss Ereignisse, hoechstens acht") {
+    game::DistrictCatalog lively = shippedDistricts();
+    for (game::DistrictDef& def : lively.districts) def.phases[size_t(DistrictPhase::Encounter)].events = 6;
     for (const MapId map : {MapId::Innenstadt, MapId::Hafenviertel}) {
-        Arena arena(map);
+        Arena arena(map, 1, lively);
         arena.startEncounter();
         std::set<game::EncounterZone> seen;
         size_t most = 0;

@@ -17,6 +17,7 @@ constexpr float VIEWING_PITCH = 0.1f;
 constexpr float DUST_METRES = 90.0f;
 constexpr int DUST_PUFFS = 26, STONE_CHIPS = 18;
 constexpr float SHARD_LIFT = 1.0f, SHARD_SCALE = 1.6f, SHARD_TURN = 1.8f;
+constexpr float BURIED_MARGIN = 0.6f;
 constexpr float TETHER_METRES = 110.0f;
 constexpr double TETHER_WISPS = 0.55;
 constexpr float ALARM_MARGIN = 34.0f;
@@ -545,9 +546,10 @@ void Game::submitColossus(const DistrictDef& def, float dt) {
         const ColossalPartDef& p = c.parts[i];
         if (e.parts[i].health <= 0 && p.role != PartRole::Device) continue;
         const Vec2 spot = sim_->colossalPartAt(i);
-        const Vec3 foot{spot.x, sim_->floorAt(spot), spot.y};
+        const float grown = sim_->colossalPartGrown(i);
+        const Vec3 foot{spot.x, sim_->floorAt(spot) - (1.0f - grown) * (p.height + BURIED_MARGIN), spot.y};
         submitModel(modelPath(p.model), foot, float(i) * 1.7f, p.role == PartRole::Device ? 1.0f : 1.35f, PBR_LOOMING);
-        const bool tethered = (p.role == PartRole::Shield || p.role == PartRole::Mender) && fight.stagger <= 0;
+        const bool tethered = (p.role == PartRole::Shield || p.role == PartRole::Mender) && fight.stagger <= 0 && grown >= 1;
         if (tethered && length(foot - camera_.eye) < TETHER_METRES && fx_.range(0, 1) < TETHER_WISPS * double(std::min(1.0f, dt * 60.0f))) {
             const Vec3 from = foot + Vec3{0, p.height, 0};
             sparks_.push_back({from, (chest - from) * 0.9f, 1.1f, 0, 0.16f, glow, true, 0});

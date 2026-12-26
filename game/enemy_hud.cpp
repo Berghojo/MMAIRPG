@@ -98,7 +98,6 @@ void Game::drawEnemyPlates(const hud::Kit& K, const Actor* focus) {
         float sx, sy;
         if (distance > PLATE_METRES || !camera_.worldToScreen(a.anim.pos + Vec3{0, PLATE_ABOVE_HEAD * a.anim.scale, 0}, sx, sy)) continue;
         const bool isFocus = &a == focus;
-        if (a.enemy.horde() && !isFocus && a.hp >= a.maxHp) continue;
         const float width = (def->towering() ? 104 : 72) * u, height = (isFocus ? 7 : 5) * u, k = a.hp / a.maxHp;
         const uint32_t rank = rankColour(def->rank);
         hud::BarStyle bar{hud::HP};
@@ -158,7 +157,7 @@ void Game::drawQuestTracker(const hud::Kit& K, int w) {
 
 void Game::drawAnnouncement(const hud::Kit& K, int w, int h) {
     if (sim_->announcementTime() <= 0) return;
-    const float u = K.u, alpha = std::min(1.0f, sim_->announcementTime()), y = float(h) * 0.24f;
+    const float u = K.u, alpha = std::min(1.0f, sim_->announcementTime()), y = float(h) * ANNOUNCEMENT_HEIGHT;
     const MinimapLayout map = minimapLayout(hudScale(), w);
     const float room = 2 * (map.cx - map.radius - map.bezel - ANNOUNCEMENT_MARGIN * u) - float(w);
     const float size = ANNOUNCEMENT_SIZE * std::min(1.0f, room / std::max(1.0f, K.measure(sim_->announcement(), K.title(ANNOUNCEMENT_SIZE))));

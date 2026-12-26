@@ -43,7 +43,7 @@
       "hint": "Zerstoert die Seelenschreine, dann ist er verwundbar.",
       "minutes": [24, 26],
       "eventGap": [45, 90],
-      "events": 6,
+      "events": 0,
       "hostility": 0.25,
       "townsfolk": 0.55,
       "gathering": 0,

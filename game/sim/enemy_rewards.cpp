@@ -93,7 +93,7 @@ void WorldSim::enemyDefeated(Actor& target) {
         if (const Actor* foe = id ? find(id) : nullptr; foe && foe->slot >= 0 && target.threat.of(id) > 1.0f) byParty = true;
     if (!byParty) return;
     creditRaider(target);
-    creditDefeat(target.enemy.def, !target.enemy.horde() || rng_.chance(double(target.enemy.mass)));
+    creditDefeat(target.enemy.def, !target.enemy.lesser() || rng_.chance(double(target.enemy.mass)));
 }
 
 void WorldSim::creditDefeat(int enemy, bool pays) {

@@ -46,7 +46,9 @@ constexpr float BREATH_WIDTH = 7.0f;
 constexpr float BREATH_HEIGHT = 12.0f;
 
 bool usesBreath(const Actor& hero) {
-    return std::any_of(classDef(hero.cls).skills.begin(), classDef(hero.cls).skills.end(), [](const SkillDef& skill) { return skill.breath.gain > 0; });
+    for (const SkillDef& skill : classDef(hero.cls).skills)
+        if (skill.breath.gain > 0) return true;
+    return false;
 }
 
 void drawBreath(const hud::Kit& K, int breath, float x, float y, float height) {

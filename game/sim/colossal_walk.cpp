@@ -10,7 +10,7 @@ using namespace mm;
 namespace {
 constexpr float RISE_SECONDS = 3.0f, FAREWELL_SECONDS = 7.0f;
 constexpr float MARCH_WARNING = 2.4f, MARCH_ACCELERATION = 2.6f, CREEP = 1.4f, SLOWING_DISTANCE = 12.0f;
-constexpr float ESCORT_SPACING = 6.0f, ESCORT_LEAP = 80.0f, ESCORT_SPEED = 13.0f;
+constexpr float ROOTING_SECONDS = 1.2f, SAME_GROUND = 0.5f;
 constexpr float FORCED_PACE = 0.75f;
 constexpr float RIFT_REACH = 2.6f, RIFT_STEP_OUT = 6.0f, RIFT_IN_SIGHT = 90.0f;
 constexpr float TRAIL_NEAR = 30.0f, TRAIL_AHEAD = 8.0f;
@@ -87,25 +87,25 @@ Vec2 WorldSim::pursuitGoal(Vec2 from, Vec2 field) const {
     return field;
 }
 
-Vec2 WorldSim::escortSpot(const DistrictDef& def, size_t part) const {
-    const BossRouteGraph& graph = def.colossus.route;
+const BossRouteNode& WorldSim::colossalStop() const {
+    const BossRouteGraph& graph = district()->colossus.route;
     const RouteProgress& route = colossalRoute();
-    if (!route.travelling()) return graph.nodes[size_t(std::max(0, route.node()))].parts[part];
-    const BossRouteEdge& edge = graph.edges[size_t(route.edge)];
-    if (edge.via == Locomotion::Portal) return graph.nodes[size_t(route.along * 2 < edge.length ? edge.from : edge.to)].parts[part];
-    const std::vector<Vec2> walk = graph.walk(route.edge);
-    return alongPolyline(walk, std::max(0.0f, nearestAlong(walk, colossus_.at) - KEEP_BEHIND - ESCORT_SPACING * float(part)));
+    return graph.nodes[size_t(route.travelling() ? graph.edges[size_t(route.edge)].to : std::max(0, route.node()))];
 }
 
-void WorldSim::movePart(const DistrictDef& def, size_t part, float dt) {
-    Vec2& at = colossus_.partSpots[part];
-    const Vec2 left = escortSpot(def, part) - at;
-    const float distance = length(left);
-    if (distance > ESCORT_LEAP) at = at + left;
-    else if (distance > 0) at = at + left * std::min(1.0f, ESCORT_SPEED * dt / distance);
+Vec2 WorldSim::partGround(size_t part) const { return colossalStop().parts[part]; }
+
+void WorldSim::rootPart(size_t part, float dt) {
+    RootedPart& root = colossus_.partRoots[part];
+    const Vec2 ground = partGround(part);
+    const bool stays = length(ground - root.at) < SAME_GROUND;
+    root.grown = std::clamp(root.grown + (stays ? dt : -dt) / ROOTING_SECONDS, 0.0f, 1.0f);
+    if (!stays && root.grown <= 0) root.at = ground;
 }
 
-Vec2 WorldSim::colossalPartAt(size_t part) const { return part < colossus_.partSpots.size() ? colossus_.partSpots[part] : Vec2{}; }
+Vec2 WorldSim::colossalPartAt(size_t part) const { return part < colossus_.partRoots.size() ? colossus_.partRoots[part].at : Vec2{}; }
+
+float WorldSim::colossalPartGrown(size_t part) const { return part < colossus_.partRoots.size() ? colossus_.partRoots[part].grown : 0.0f; }
 
 Vec2 WorldSim::footRest(const ColossalLegsDef& legs, size_t foot) const {
     const Vec2 ahead = heading(colossus_.yaw), aside{ahead.y, -ahead.x};

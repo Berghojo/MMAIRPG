@@ -10,6 +10,7 @@
 #include "game/content/district_defs.hpp"
 #include "game/content/event_defs.hpp"
 #include "game/sim/world_sim.hpp"
+#include "game/sim/objective_guide.hpp"
 #include "tests/shared_map.hpp"
 #include "tests/test.hpp"
 
@@ -126,7 +127,7 @@ struct Town {
     void slayRaiders(int event) {
         for (const int id : raiders(event)) {
             game::Actor* a = sim->find(id);
-            a->hp = 0.01f;
+            a->hp = 0.01f, a->enemy.barrier = 0;
             a->threat.add(sim->player().id, 500.0f);
             a->fx.bleedTime = 1.0f, a->fx.bleed = 5.0f, a->fx.bleedTick = 0.0f, a->fx.bleedBy = sim->player().id;
         }
@@ -354,32 +355,27 @@ TEST("Ereignisse: im Wiederaufbau wirft ein ungeloestes die Baustellen zurueck, 
     CHECK(world.status(map).phase != game::DistrictPhase::Reconstruction);
 }
 
-TEST("Ereignisse: gekaempft wird gegen eine Horde, die so viel wiegt wie die Welle, fuer die sie steht") {
+TEST("Ereignisse: gekaempft wird gegen viele verschiedene Gegner, nicht gegen eine Horde") {
     Town town(game::MapId::Innenstadt);
     const int def = shippedEvents().index("marktueberfall");
     const int event = town.sim->startEvent(def, 0);
     town.stand(shippedEvents().events[size_t(def)].sites[0].at);
     size_t most = 0;
-    double slowest = 0, total = 0;
-    constexpr int STEPS = 1800;
-    for (int i = 0; i < STEPS; ++i) {
-        const auto from = std::chrono::steady_clock::now();
+    for (int i = 0; i < 1800; ++i) {
         town.step();
-        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
-        slowest = std::max(slowest, ms), total += ms;
         most = std::max(most, town.raiders(event).size());
     }
-    std::cout << "        " << most << " Gegner zugleich, " << total / STEPS << " ms je Schritt, laengster " << slowest << " ms\n";
-    CHECK(most >= 40);
+    CHECK(most >= size_t(game::SMALLEST_WARBAND));
     CHECK(most <= size_t(game::MOST_RAIDERS_AT_ONCE));
+    std::set<int> kinds;
     float mass = 0;
-    int horde = 0;
     for (const int id : town.raiders(event)) {
         const game::Actor* a = town.sim->find(id);
-        horde += a->enemy.horde() ? 1 : 0;
+        kinds.insert(a->enemy.def);
         mass += a->enemy.mass;
     }
-    CHECK(horde >= 40);
+    std::cout << "        " << most << " Gegner zugleich, " << kinds.size() << " Arten, Gewicht " << mass << "\n";
+    CHECK(kinds.size() >= 4);
     CHECK(mass < 10.0f);
     for (auto& e : const_cast<std::vector<game::WorldEvent>&>(town.sim->worldEvents()))
         if (e.id == event) e.reserves.clear(), e.wavesSpawned = int(shippedEvents().events[size_t(def)].stages[0].waves.size());
@@ -388,62 +384,34 @@ TEST("Ereignisse: gekaempft wird gegen eine Horde, die so viel wiegt wie die Wel
     CHECK(town.noticed(game::RewardNotice::EventDone));
 }
 
-TEST("Ereignisse: eine Horde sammelt sich weit draussen, zieht geschlossen heran und stuermt das Ziel") {
+TEST("Ereignisse: der Hinweis zeigt auf jeden Gegner, der fallen muss") {
     Town town(game::MapId::Innenstadt);
     const int def = shippedEvents().index("marktueberfall");
     const int event = town.sim->startEvent(def, 0);
-    const Vec2 post = shippedEvents().events[size_t(def)].sites[0].at;
-    town.stand(post);
-    for (int i = 0; i < 1200 && (!town.find(event) || town.find(event)->columns.empty()); ++i) town.step();
-    CHECK(!town.find(event)->columns.empty());
-    if (town.find(event)->columns.empty()) return;
-    town.run(3.0f);
-    const int column = town.find(event)->columns[0].id;
-    const auto members = [&] {
-        std::vector<Vec2> spots;
-        for (const game::Actor& a : town.sim->actors())
-            if (a.enemy.event == event && a.enemy.column == column && a.alive()) spots.push_back({a.anim.pos.x, a.anim.pos.z});
-        return spots;
-    };
-    const auto middle = [](const std::vector<Vec2>& spots) {
-        Vec2 sum;
-        for (const Vec2 p : spots) sum = sum + p;
-        return sum * (1.0f / float(std::max<size_t>(1, spots.size())));
-    };
-    const std::vector<Vec2> gathered = members();
-    CHECK(gathered.size() >= 40);
-    const float far = length(middle(gathered) - post);
-    CHECK(far > 30.0f);
-    town.run(6.0f);
-    CHECK(!town.find(event)->columns.empty());
-    if (town.find(event)->columns.empty()) return;
-    const std::vector<Vec2> marching = members();
-    const Vec2 centre = middle(marching);
-    const auto close = std::count_if(marching.begin(), marching.end(), [&](Vec2 p) { return length(p - centre) < 16.0f; });
-    std::cout << "        " << marching.size() << " ziehen, " << close << " davon dicht beisammen, aus " << far << " m\n";
-    CHECK(marching.size() >= 40);
-    CHECK(close * 10 >= int(marching.size()) * 9);
-    town.run(35.0f);
-    int arrived = 0;
-    for (const game::Actor& a : town.sim->actors())
-        if (a.enemy.event == event && a.alive() && length(Vec2{a.anim.pos.x, a.anim.pos.z} - post) < 25.0f) ++arrived;
-    CHECK(arrived >= 40);
+    town.stand(shippedEvents().events[size_t(def)].sites[0].at);
+    size_t marked = 0;
+    for (int second = 0; second < 25 && marked < 2; ++second) {
+        town.run(1.0f);
+        marked = game::guideThroughEvent(*town.sim, *town.find(event), town.sim->player()).strikes.size();
+        CHECK(marked <= town.raiders(event).size());
+    }
+    CHECK(marked >= 2);
 }
 
-TEST("Ereignisse: ist die Aufgabe geschafft, bricht der Rest der Horde zusammen") {
+TEST("Ereignisse: ist die Aufgabe geschafft, brechen die uebrigen Gegner zusammen") {
     Town town(game::MapId::Innenstadt);
     const int def = shippedEvents().index("rohrbruch");
     const int event = town.sim->startEvent(def, 0);
     town.stand(shippedEvents().events[size_t(def)].sites[0].at);
     town.run(4.0f);
-    const std::vector<int> horde = town.raiders(event);
+    const std::vector<int> band = town.raiders(event);
     for (auto& e : const_cast<std::vector<game::WorldEvent>&>(town.sim->worldEvents()))
         if (e.id == event) std::fill(e.turned.begin(), e.turned.end(), uint8_t(1));
     town.step();
     CHECK(town.find(event) == nullptr);
-    for (const int id : horde) {
+    for (const int id : band) {
         const game::Actor* a = town.sim->find(id);
-        CHECK(!a || !a->enemy.horde() || !a->alive());
+        CHECK(!a || !a->enemy.lesser() || !a->alive());
     }
 }
 
@@ -584,6 +552,38 @@ TEST("Ereignisse: die Torte vertraegt kein Rennen") {
         town.sim->update(TICK, run);
     }
     CHECK(town.find(event)->integrity < whole);
+}
+
+TEST("Ereignisse: jede Aufgabe sagt, was zu tun ist, und zeigt auf ein Ziel") {
+    for (const game::EventDef& def : shippedEvents().events) {
+        if (def.map != "innenstadt" || def.sites.empty()) continue;
+        Town town(game::MapId::Innenstadt);
+        town.prepareFor(def);
+        const int event = town.sim->startEvent(shippedEvents().index(def.id), 0);
+        town.stand(def.sites[0].at);
+        town.step();
+        const game::WorldEvent* e = town.find(event);
+        if (!e) continue;
+        const game::ObjectiveGuide guide = game::guideThroughEvent(*town.sim, *e, town.sim->player());
+        if (guide.instruction.empty() || guide.target.empty()) std::cout << "        " << def.id << ": kein Hinweis\n";
+        CHECK(!guide.instruction.empty());
+        CHECK(!guide.target.empty());
+        CHECK(length(guide.at - def.sites[0].at) < game::EVENT_LEAVE_RANGE);
+    }
+}
+
+TEST("Ereignisse: der Hinweis folgt dem, was der Held gerade tut") {
+    Town town(game::MapId::Innenstadt);
+    const int event = startAndStand(town, "rohrbruch");
+    const auto hint = [&](Vec2 at) {
+        game::Actor hero = town.sim->player();
+        hero.anim.pos = {at.x, town.sim->floorAt(at), at.y};
+        return game::guideThroughEvent(*town.sim, *town.find(event), hero);
+    };
+    const Vec2 valve = town.sim->eventObjective(*town.find(event), 1);
+    CHECK(hint(valve + Vec2{0, 12}).instruction.find("druecke dort E") != std::string::npos);
+    CHECK(hint(valve).instruction.find("Druecke E") == 0);
+    CHECK(length(hint(valve).at - valve) < 0.1f);
 }
 
 TEST("Ereignisse: verschiedene Sitzungen bringen verschiedene Reihenfolgen") {

@@ -42,6 +42,7 @@
 #include "game/sim/npc.hpp"      // NPC
 #include "game/civilian_view.hpp"
 #include "game/content/minimap_map.hpp"
+#include "game/sim/objective_guide.hpp"
 #include "game/sim/save_game.hpp"
 #include "game/sim/sector_collision.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
@@ -160,6 +161,7 @@ public:
     /** Character line-up at the player (camera via setCamera): -1 = off, SHOWCASE_ALL, SHOWCASE_CLASSES (the eight
      * class looks, weapons drawn), else one archetype. */
     void showcase(int which) { showcase_ = which; }
+    static constexpr float PART_LABEL_METRES = 46.0f, ANNOUNCEMENT_HEIGHT = 0.24f;
     static constexpr int SHOWCASE_ALL = int(Archetype::Count);
     static constexpr int SHOWCASE_CLASSES = int(Archetype::Count) + 1;
     static constexpr int SHOWCASE_ENEMIES = int(Archetype::Count) + 2;
@@ -433,6 +435,18 @@ private:
     void drawQuestTracker(const hud::Kit& K, int w);
     float drawEventTracker(const hud::Kit& K, int w, float y);
     void drawEventMarkers(const hud::Kit& K);
+    struct Guidance {
+        std::string title;
+        ObjectiveGuide guide;
+        uint32_t colour = 0;
+        float labelledWithin = 0;
+    };
+    std::optional<Guidance> guidance() const;
+    void drawGuidance(const hud::Kit& K, int w, int h);
+    void drawInstruction(const hud::Kit& K, const Guidance& g, int w, int h);
+    void drawTargetArrows(const hud::Kit& K, const Guidance& g);
+    void drawWaypoint(const hud::Kit& K, const Guidance& g);
+    void drawGroundRing(const hud::Kit& K, mm::Vec2 at, float radius, uint32_t colour);
     void submitEventProps();
     std::unique_ptr<DistrictWorld> districts_;
     SectorCollision sectors_;
@@ -458,8 +472,7 @@ private:
     void noteScorch(mm::Vec3 at, float radius);
     void addScorches(float dt);
     void kickUpDust(const Actor& a, float dt);
-    void carryHordeSign(const Actor& a, int& torchLights);
-    void addHordeSigns(float dt);
+    void stirGround(float dt);
     void collectChimneys();
     bool houseLost(mm::Vec3 at) const;
     void addChimneySmoke();

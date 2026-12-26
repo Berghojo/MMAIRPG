@@ -14,14 +14,8 @@ constexpr Vec3 RAIN_LIGHT{0.86f, 0.93f, 1.03f}, FOG_LIGHT{0.95f, 0.98f, 1.02f};
 
 constexpr float DUST_METRES = 42.0f, DUST_SPEED = 1.6f, DUST_PER_SECOND = 2.6f;
 constexpr size_t MOST_SPARKS = 900;
-constexpr float RUMBLE_METRES = 48.0f, RUMBLE_FULL_HORDE = 18.0f, RUMBLE_SHAKE = 0.30f;
+constexpr float RUMBLE_METRES = 48.0f, RUMBLE_FULL_TREAD = 18.0f, RUMBLE_SHAKE = 0.30f;
 constexpr int FEWEST_RUMBLING = 8;
-constexpr int TORCH_EVERY = 5, BANNER_EVERY = 13;
-constexpr int MOST_TORCH_LIGHTS = 8;
-constexpr float SIGN_METRES = 130.0f;
-constexpr float SMALLEST_BEARER = 0.75f, LARGEST_BEARER = 1.6f;
-constexpr const char* TORCH_MODEL = "models/env/kit/any/prop_horde_torch.glb";
-constexpr const char* BANNER_MODEL = "models/env/kit/any/prop_horde_standard.glb";
 
 constexpr size_t MOST_SCORCHES = 20;
 constexpr float SAME_BLOW_SECONDS = 3.0f;
@@ -117,40 +111,16 @@ void Game::kickUpDust(const Actor& a, float dt) {
     else sparks_.push_back({at, drift, float(fx_.range(0.9, 1.7)), 0, float(fx_.range(0.22, 0.42)), {0.36f, 0.31f, 0.25f}, false, 0.1f});
 }
 
-void Game::carryHordeSign(const Actor& a, int& torchLights) {
-    if (!a.enemy.column || a.anim.scale < SMALLEST_BEARER || a.anim.scale > LARGEST_BEARER || a.enemy.lift > 0) return;
-    const bool banner = a.id % BANNER_EVERY == 0, torch = !banner && a.id % TORCH_EVERY == 0;
-    if (!banner && !torch) return;
-    const float sway = std::sin(a.anim.walkPhase * 2.0f * PI);
-    const Vec3 forward{std::sin(a.anim.yaw), 0, std::cos(a.anim.yaw)}, side{forward.z, 0, -forward.x};
-    const Vec3 grip = a.anim.pos + (side * 0.40f + forward * 0.22f) * a.anim.scale + Vec3{0, (1.28f + 0.04f * std::abs(sway)) * a.anim.scale, 0};
-    const Mat4 placed = Mat4::translate(grip) * turned({0, 1, 0}, a.anim.yaw) * turned({0, 0, 1}, 0.06f * sway) * Mat4::scale({a.anim.scale, a.anim.scale, a.anim.scale});
-    submitModel(banner ? BANNER_MODEL : TORCH_MODEL, placed, a.anim.scale);
-    if (!torch) return;
-    const Vec3 flame = placed.transformPoint({0, 0.70f, 0});
-    for (int i = 0; i < 4; ++i) {
-        const float t = std::fmod(a.anim.time * 1.9f + float(i) * 0.25f + unitHash(uint32_t(a.id), i, 5), 1.0f);
-        const float lick = std::sin(a.anim.time * 9.0f + float(i) * 2.1f) * 0.05f * t;
-        ambientParticles_.push_back({flame + Vec3{lick, t * 0.42f, lick * 0.6f}, 0.15f * (1.0f - 0.7f * t), Vec3{4.6f, 1.75f, 0.34f} * (1.0f - t), 1.0f, true});
-    }
-    if (torchLights++ < MOST_TORCH_LIGHTS) {
-        const float flicker = 0.85f + 0.15f * std::sin(a.anim.time * 13.0f + float(a.id));
-        renderer_->dynamicLights.push_back({flame, 7.5f, Vec3{3.0f, 1.35f, 0.42f} * flicker, 0.0f});
-    }
-}
-
-void Game::addHordeSigns(float dt) {
+void Game::stirGround(float dt) {
     float tread = 0;
-    int running = 0, torchLights = 0;
+    int running = 0;
     for (const Actor& a : sim_->actors()) {
         if (a.faction != Faction::Hostile || !a.alive() || a.colossal != NOT_COLOSSAL) continue;
         const float distance = length(a.anim.pos - camera_.eye);
-        if (distance > SIGN_METRES) continue;
         if (distance < DUST_METRES) kickUpDust(a, dt);
-        carryHordeSign(a, torchLights);
         if (distance < RUMBLE_METRES && length(a.anim.velocity) > DUST_SPEED && !a.anim.airborne) ++running, tread += 1.0f - distance / RUMBLE_METRES;
     }
-    if (running >= FEWEST_RUMBLING) shake_ = std::max(shake_, RUMBLE_SHAKE * std::min(1.0f, tread / RUMBLE_FULL_HORDE));
+    if (running >= FEWEST_RUMBLING) shake_ = std::max(shake_, RUMBLE_SHAKE * std::min(1.0f, tread / RUMBLE_FULL_TREAD));
 }
 
 void Game::collectChimneys() {
@@ -349,7 +319,7 @@ void Game::addBirds(float dt) {
 
 void Game::addTownLife(float dt) {
     if (arena_ || opts_.studio) return;
-    addHordeSigns(dt);
+    stirGround(dt);
     addBirds(dt);
     if (sim_->run().active) return;
     addChimneySmoke();

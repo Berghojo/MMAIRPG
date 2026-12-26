@@ -487,7 +487,7 @@ ziehen zufaellige Gruppen durch die Gebiete, auch durch die Stadtbezirke. Felder
 
 Jede Karte ist ein Bezirk mit eigenem Lauf: Alltag, Vorzeichen, Angriff eines Titanen, Nachspiel, Wiederaufbau, Fest. Die Titanen sind 87 bis 114 m
 hoch, ziehen auf wechselnden Wegen durch die ganze Stadt zu ihrem Ziel und reissen dabei echte Haeuser ein; die Ruinen bleiben, bis sie hinter Geruesten wieder
-wachsen. Vor, bei und hinter ihnen laufen mehrere Ereignisse zugleich: Barrikaden und Koeder lenken den Titanen um, Bewohner fliehen, Stadtwachen kaempfen und fallen.
+wachsen. Waehrend sie kaempfen, ruhen alle anderen Ereignisse; Bewohner fliehen, Stadtwachen kaempfen und fallen.
 Der Zustand der Welt wird gespeichert. **O** oeffnet die Weltlage.
 
 | Karte | Titan |

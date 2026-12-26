@@ -1142,6 +1142,7 @@ void Game::updateAudio(float dt) {
             case CombatEvent::AbilityBroken: play(Sfx::ShieldBash, e.where, 0.8f, 0.8f, 45, 4); break;
             case CombatEvent::ZoneTick: play(Sfx::RifleShot, e.where, 0.35f, 1.5f, 40, 1); break;
             case CombatEvent::SkillRelease:
+            case CombatEvent::Flourish:
             case CombatEvent::SkillImpact: break;
             case CombatEvent::Heal: {  // a soft sigh on the healed, at most every 0.4 s per target (heal mist ticks)
                 // Funkenglut: the staff's hit (emitted just before, same frame, same healer) heals: a soft crackle
@@ -1163,12 +1164,6 @@ void Game::updateAudio(float dt) {
                 p.maxDist = boss ? 80.0f : 45.0f;
                 p.priority = 8;
                 mixer_.play(int(boss ? Sfx::TelegraphBoss : Sfx::TelegraphWarn), e.where + Vec3{0, 1.5f, 0}, p);
-                break;
-            }
-            case CombatEvent::HordeHorn: {
-                PlayParams p;
-                p.gain = 1.2f, p.minDist = 30.0f, p.maxDist = 170.0f, p.priority = 8;
-                mixer_.play(int(Sfx::TelegraphBoss), e.where + Vec3{0, 2.0f, 0}, p);
                 break;
             }
             case CombatEvent::Impact: play(Sfx::Ricochet, e.where, 0.7f, 1.0f, 30); break;
