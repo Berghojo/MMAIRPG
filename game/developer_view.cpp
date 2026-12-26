@@ -23,13 +23,23 @@ const char* weatherLabel(const std::optional<WeatherKind>& weather) {
     return "";
 }
 
+const char* dramaLabel(DramaLevel level) {
+    switch (level) {
+        case DramaLevel::Full: return "VOLL";
+        case DramaLevel::Calm: return "RUHIG";
+        case DramaLevel::Off:
+        case DramaLevel::Count: break;
+    }
+    return "AUS";
+}
+
 }  // namespace
 
 void Game::sayDeveloper(const std::string& text) { rewardToasts_.push_back({"Entwickler: " + text, hud::STEAM, 0}); }
 
 std::string Game::menuEntryText(int entry) const {
     switch (menu_.page()) {
-        case MenuPage::Main: return PauseMenu::entryLabel(MenuEntry(entry)) + std::string(MenuEntry(entry) != MenuEntry::ImpactFrames ? "" : impactFrames_ ? ": AN" : ": AUS");
+        case MenuPage::Main: return PauseMenu::entryLabel(MenuEntry(entry)) + (MenuEntry(entry) == MenuEntry::Drama ? std::string(": ") + dramaLabel(drama_.level()) : std::string());
         case MenuPage::Travel: return mapInfo(MapId(entry)).name + std::string(MapId(entry) == map_.id ? "  (HIER)" : "");
         case MenuPage::Titan: return PauseMenu::phaseLabel(DistrictPhase(entry));
         case MenuPage::Developer: break;
@@ -54,8 +64,8 @@ void Game::obeyMenu(const MenuCommand& cmd) {
     switch (cmd.kind) {
         case Kind::None: return;
         case Kind::Quit: return window_.close();
+        case Kind::NextDrama: return chooseDrama(nextDrama(drama_.level()));
         case Kind::SwapClass: return swapPlayerClass(cmd.cls, cmd.sex);
-        case Kind::ToggleImpactFrames: impactFrames_ = !impactFrames_; return storeSave();
         case Kind::Look: openHeroMenu(); return setHeroPage(true);
         case Kind::NextLevel: return chooseNextLevel();
         case Kind::AllSkins: return grantAllSkins();

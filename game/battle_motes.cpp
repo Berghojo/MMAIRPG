@@ -1,0 +1,153 @@
+#include <algorithm>
+#include <cmath>
+
+#include "game/game.hpp"
+
+namespace game {
+using namespace mm;
+
+namespace {
+
+constexpr size_t MOST_MOTES = 2200;
+constexpr float CALM_SHARE = 0.4f;
+constexpr float CHEST = 1.2f;
+constexpr Vec3 STEAM{0.62f, 0.7f, 0.8f};
+
+Vec3 rightOf(Vec3 forward) { return {forward.z, 0, -forward.x}; }
+Vec3 whitened(Vec3 ink, float white) { return Vec3{ink.x * ink.x, ink.y * ink.y, ink.z * ink.z} * (1.0f - white) + Vec3{1, 1, 1} * white; }
+
+/** How the particles of an element leave its circles. */
+struct MoteWays {
+    float outward, up, gravity, glints;
+};
+MoteWays waysOf(Element element) {
+    switch (element) {
+        case Element::Storm: return {3.2f, 1.6f, 0.0f, 0.04f};
+        case Element::Fire: return {0.5f, 2.8f, -1.6f, 0.05f};
+        case Element::Nature: return {0.8f, 1.1f, 0.5f, 0.08f};
+        case Element::Shadow: return {0.4f, 1.7f, -0.9f, 0.04f};
+        case Element::Frost: break;
+    }
+    return {0.9f, 0.7f, 1.8f, 0.12f};
+}
+
+}  // namespace
+
+int Game::motesDue(float perSecond, float dt) {
+    const float share = drama_.level() == DramaLevel::Full ? 1.0f : drama_.level() == DramaLevel::Calm ? CALM_SHARE : 0.0f;
+    const float due = perSecond * share * dt;
+    return int(due + float(fx_.range(0, 1)));
+}
+
+void Game::addMote(const Spark& mote) {
+    if (sparks_.size() < MOST_MOTES) sparks_.push_back(mote);
+}
+
+void Game::scatterCircleMotes(const EffectShape& circle, float dt) {
+    constexpr float PER_METRE = 24.0f, WIDEST = 5.0f, FADED = 0.85f;
+    if (circle.age > FADED || circle.alpha < 0.2f || circle.size < 0.5f) return;
+    const MoteWays ways = waysOf(Element(int(circle.span + 0.5f)));
+    const Vec3 lean = std::abs(circle.up.x) < 0.9f ? Vec3{1, 0, 0} : Vec3{0, 0, 1}, side = normalize(cross(circle.up, lean)), ahead = cross(side, circle.up);
+    for (int k = motesDue(PER_METRE * std::min(circle.size, WIDEST), dt); k > 0; --k) {
+        const float around = float(fx_.range(0, 2 * PI)), out = circle.size * float(fx_.range(0.92, 1.06));
+        const Vec3 radial = side * std::sin(around) + ahead * std::cos(around);
+        const bool glint = fx_.chance(ways.glints);
+        addMote({circle.pos + radial * out, radial * (ways.outward * float(fx_.range(-0.3, 1.0))) + Vec3{0, ways.up * float(fx_.range(0.4, 1.3)), 0}, float(fx_.range(0.5, 1.2)), 0,
+                 glint ? float(fx_.range(0.08, 0.16)) : float(fx_.range(0.012, 0.032)), whitened(circle.accent, 0.08f) * (glint ? 0.8f : 1.6f), true, ways.gravity, glint ? 0.0f : 0.05f, glint});
+    }
+}
+
+void Game::scatterSlashMotes(const EffectShape& slash, float dt) {
+    constexpr float PER_METRE = 170.0f, DRAWN = 0.5f;
+    if (slash.age > DRAWN || slash.alpha < 0.2f) return;
+    const Vec3 forward{std::sin(slash.yaw), 0, std::cos(slash.yaw)};
+    const Vec3 across = rightOf(forward) * std::cos(slash.height) + Vec3{0, std::sin(slash.height), 0};
+    for (int k = motesDue(PER_METRE * std::min(slash.size, 4.0f), dt); k > 0; --k) {
+        const float angle = float(fx_.range(-0.5, 0.5)) * slash.span;
+        const Vec3 out = forward * std::cos(angle) + across * std::sin(angle), along = across * std::cos(angle) - forward * std::sin(angle);
+        const float turn = slash.span < 0 ? -1.0f : 1.0f;
+        addMote({slash.pos + out * (slash.size * float(fx_.range(0.9, 1.03))), along * (turn * float(fx_.range(2.0, 6.5))) + out * float(fx_.range(0.5, 3.0)) + Vec3{0, float(fx_.range(0, 1.4)), 0},
+                 float(fx_.range(0.22, 0.55)), 0, float(fx_.range(0.01, 0.026)), whitened(slash.accent, 0.1f) * 1.7f, true, 3.0f, 0.05f, false});
+    }
+}
+
+void Game::scatterShapeMotes(float dt) {
+    if (opts_.studio || showcase_ >= 0) return;
+    for (const EffectShape& shape : renderer_->effects) {
+        if (shape.kind == EffectKind::Orbit) scatterCircleMotes(shape, dt);
+        else if (shape.kind == EffectKind::Slash) scatterSlashMotes(shape, dt);
+    }
+}
+
+void Game::scatterWaveMotes(const Projectile& wave, float dt) {
+    constexpr float STREAKS = 300.0f, GLINTS = 24.0f, WISPS = 40.0f, SETTLING = 1.6f;
+    const Vec3 forward{wave.dir.x, 0, wave.dir.y};
+    const Vec3 across = rightOf(forward) * std::cos(wave.tilt) + Vec3{0, std::sin(wave.tilt), 0};
+    const Vec3 ink = heroInk(ClassId::Ronin);
+    const auto onEdge = [&] {
+        const float side = float(fx_.range(-1, 1)), along = wave.speed * dt * float(fx_.next());
+        return wave.pos + across * (side * wave.width * 1.35f) - forward * (0.7f * wave.width * side * side + along);
+    };
+    for (int k = motesDue(STREAKS * wave.width, dt); k > 0; --k) {
+        const Vec3 drift{float(fx_.range(-1, 1)), float(fx_.range(-0.4, 1.3)), float(fx_.range(-1, 1))};
+        addMote({onEdge(), forward * (wave.speed * float(fx_.range(0.1, 0.45))) + drift * SETTLING, float(fx_.range(0.25, 0.6)), 0, float(fx_.range(0.012, 0.028)), whitened(ink, 0.08f) * 1.7f, true, 2.0f, 0.06f, false});
+    }
+    for (int k = motesDue(GLINTS * wave.width, dt); k > 0; --k)
+        addMote({onEdge(), Vec3{float(fx_.range(-0.5, 0.5)), float(fx_.range(0.1, 0.9)), float(fx_.range(-0.5, 0.5))}, float(fx_.range(0.4, 0.95)), 0, float(fx_.range(0.08, 0.17)), whitened(ink, 0.15f) * 0.45f, true, -0.2f, 0.0f, true});
+    for (int k = motesDue(WISPS * wave.width, dt); k > 0; --k)
+        addMote({onEdge(), forward * 1.5f + Vec3{0, float(fx_.range(0.1, 0.7)), 0}, float(fx_.range(0.35, 0.7)), 0, float(fx_.range(0.1, 0.2)), STEAM, false, -0.3f});
+}
+
+void Game::scatterBodyMotes(const Actor& hero, float dt) {
+    constexpr float RUSHING = 260.0f, GATHERING = 190.0f, GATHER_SECONDS = 0.32f;
+    if (!dramatic(hero) || !hero.alive()) return;
+    const Vec3 ink = heroInk(hero.cls), chest = hero.anim.pos + Vec3{0, CHEST * hero.anim.scale, 0};
+    if (heroRush() > 0 && !hero.anim.diving) {
+        const Vec3 way{hero.anim.velocity.x, 0, hero.anim.velocity.y};
+        for (int k = motesDue(RUSHING, dt); k > 0; --k) {
+            const Vec3 at = chest + Vec3{float(fx_.range(-0.4, 0.4)), float(fx_.range(-1.0, 0.7)), float(fx_.range(-0.4, 0.4))};
+            addMote({at, way * float(fx_.range(0.1, 0.4)) + Vec3{0, float(fx_.range(0, 1.0)), 0}, float(fx_.range(0.25, 0.55)), 0, float(fx_.range(0.012, 0.026)), whitened(ink, 0.08f) * 1.7f, true, 0.0f, 0.07f, false});
+        }
+    }
+    const SkillDef* ability = runningAbility(hero);
+    if (!ability || hero.ability.time >= ability->impact) return;
+    for (int k = motesDue(GATHERING, dt); k > 0; --k) {
+        const float around = float(fx_.range(0, 2 * PI)), high = float(fx_.range(-0.9, 1.1)), far = float(fx_.range(1.2, 2.0));
+        const Vec3 away{std::sin(around) * far, high, std::cos(around) * far};
+        addMote({chest + away, away * (-1.0f / GATHER_SECONDS), GATHER_SECONDS, 0, float(fx_.range(0.012, 0.026)), whitened(ink, 0.08f) * 0.5f, true, 0.0f, 0.045f, false});
+    }
+}
+
+void Game::breakElementOut(const Actor& hero, Vec3 at, float strength) {
+    constexpr size_t MOST_BURSTS = 10;
+    if (!drama_.drawsBrush() || elementBursts_.size() >= MOST_BURSTS) return;
+    elementBursts_.push_back({at, elementOf(hero.cls), strength * (drama_.level() == DramaLevel::Full ? 1.0f : 0.6f), float(fx_.next()), 0});
+}
+
+void Game::addElementBursts(float dt) {
+    for (ElementBurst& b : elementBursts_) b.age += dt;
+    std::erase_if(elementBursts_, [](const ElementBurst& b) { return b.age >= ELEMENT_BURST_SECONDS; });
+    for (const ElementBurst& b : elementBursts_) appendElementBurst(renderer_->effects, b.element, b.at, b.strength, b.seed, b.age);
+}
+
+void Game::addElementAura(const Actor& a, const SkillDef& ability) {
+    constexpr float RISING = 0.15f, FADING = 0.25f;
+    if (!drama_.drawsBrush()) return;
+    const float time = a.ability.active() ? a.ability.time : a.anim.actionTime;
+    const float strength = std::clamp(time / RISING, 0.0f, 1.0f) * std::clamp((ability.length - time) / FADING, 0.0f, 1.0f);
+    if (strength > 0) appendElementAura(renderer_->effects, elementOf(a.cls), circledBody(a), float(window_.time()), strength);
+}
+
+void Game::burstMotes(Vec3 where, Vec3 direction, Vec3 ink, float strength) {
+    constexpr float STREAKS = 40.0f, GLINTS = 5.0f, FLASH_SECONDS = 0.13f;
+    const auto scattered = [&](float spread) {
+        return normalize(direction + Vec3{float(fx_.range(-1, 1)), float(fx_.range(-0.5, 1)), float(fx_.range(-1, 1))} * spread);
+    };
+    for (int k = motesDue(STREAKS * strength, 1.0f); k > 0; --k)
+        addMote({where, scattered(0.75f) * float(fx_.range(4.0, 14.0)), float(fx_.range(0.2, 0.5)), 0, float(fx_.range(0.01, 0.026)), whitened(ink, k % 4 == 0 ? 0.6f : 0.05f) * 1.8f, true, 9.0f, 0.05f, false});
+    for (int k = motesDue(GLINTS * strength, 1.0f); k > 0; --k)
+        addMote({where + scattered(1.0f) * 0.25f, scattered(1.6f) * float(fx_.range(0.8, 2.6)), float(fx_.range(0.6, 1.3)), 0, float(fx_.range(0.08, 0.17)), whitened(ink, 0.12f) * 0.45f, true, -0.5f, 0.0f, true});
+    if (motesDue(1.0f, 1.0f) > 0) addMote({where, {}, FLASH_SECONDS, 0, 0.9f + 0.7f * strength, whitened(ink, 0.6f) * 0.5f, true, 0.0f, 0.0f, true});
+}
+
+}  // namespace game

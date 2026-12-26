@@ -267,13 +267,30 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `docs/concept/faehigkeiten_*.png`; compare with `--studio --bildfolge --showcase <n> --camera 0,10,20`, live with `--faehigkeiten-debug`.
   `combat_net.*` = authoritative server, predicting client, simulated link (no sockets). `predictPlayer` must not deal damage or spawn anything.
 - Weighty blows: a marker's `"weight"` (`finisher`, `ultimate`; default quick) in `assets/abilities/*.json` marks the blow an ability builds up to (so far Finsternistanz and Sichelschlag). `game/sim/impact_show.hpp` is the pure, tested
-  course (darkness and quiet before, picture freeze and impact frame after, at most one frame per second), `game/impact_view.cpp` carries it out for the own hero, `blowFrame` / `gatherDarkness` (TONEMAP_FS) draw it, `Mixer::setSilence` hushes the sound.
-  Only the picture stands still, the sim never does. A blow that hits nobody shows nothing. The menu entry "Trefferblitze" (saved, `--ohne-trefferblitze`) turns the frames off for light-sensitive players. Hold a picture with `--trefferbild sammeln|tinte|papier`.
-- The Ronin (fifth class, `assets/abilities/ronin.json`) collects breath (`Actor::breath`, 0 to `MAX_BREATH`; `BreathRule`: gain on completion, gain on the first parry,
+  course (darkness and quiet before, picture freeze after), `game/impact_view.cpp` carries it out for the own hero, `gatherDarkness` (TONEMAP_FS) draws it, `Mixer::setSilence` hushes the sound.
+  Only the picture stands still, the sim never does. The blow opens its impact frame through `BattleDrama` (`DramaCue::Finisher`), the only source of flashes, so its pause and the menu entry "KAMPFEFFEKTE" govern every flash
+  ("aus" also switches the darkness, silence and freeze off). A blow that hits nobody shows nothing. Hold the darkness with `--wuchtbild sammeln`.
+- Fighting in flight: attacks, abilities and the dodge work in the air (not during an air drop's dive). `AbilityRun::aloft` = begun in flight: the body keeps its height, sinks by
+  `AIR_ABILITY_SINK` or climbs with the jet (`burnSteam`, `settleInAir`); cuts reach `AIR_ATTACK_REACH` / `AIR_ABILITY_REACH` up and down, shots aim down (`climbTowards`), zones are
+  set on the floor. Look at it with `--luftkampf`.
+- The Ronin (fifth class, `assets/abilities/ronin.json`) fights at range with blade waves: every `strike`, `burst` or `wave` cue of an ability with `waveRange` and every basic step with
+  `AttackStep::waveRange` hits up close and then sends piercing `Projectile`s with a `width` (`sendWaves`, `sendBasicWave`; bodies already cut are skipped, `WAVE_SHARE` of the damage),
+  drawn by `appendBladeWave`. He collects breath (`Actor::breath`, 0 to `MAX_BREATH`; `BreathRule`: gain on completion, gain on the first parry,
   power per point for the pulses) and answers parries through a base trigger (`warded` -> `strike`). He wears the Schuetze's legendary armour (`wardrobeOf`, `ownsLooksFor`) with his
   own great katana. Armour is shared by weight: light = Klinge and Feldscher, medium = Schuetze and Ronin, heavy = Bollwerk (masks in `items.cpp`).
   Their own look is the Sichelkessel set (`IT_SICKLE_*`, `outfits/set_ronin.py`, `armour/helm_crescent.py`), which brings its colours along like the themed sets and stands in
   the Schuetze's row there (`classPieceOf`). `weapons/great_katana_scabbard.py` is modelled in the sword's frame; `attachScabbard` keeps it on the back. `--atem 0..3` shows breath.
+- Larger-than-life picture of the player's own hero only (never bots, allies or enemies; `Game::dramatic`): `game/content/battle_drama.*` (pure, tested: which event opens an impact frame,
+  at most one per 0.8 s against flicker, speed lines, brush strokes, limb smear) and `game/battle_view.cpp` (afterimages = copies of bones and instances with `AFTERIMAGE_MATERIAL`, shared with
+  `AFTERIMAGE` in DYNAMIC_FS). Impact frame, speed lines and edge blur are drawn in `TONEMAP_FS` from `Renderer::drama`. The Escape menu entry "KAMPFEFFEKTE" (voll, ruhig = no flashes, aus) is saved.
+  `game/battle_motes.cpp` scatters the hero's particles (circles, slashes, blade waves, dashes, wind-ups, hits; capped by `MOST_MOTES`, fewer at "ruhig", none at "aus"); a `Spark` can be a streak (`stretch`) or a `glint`.
+  The sim never reads any of it. Look at it with `--wuchtbild papier|tusche|tempo`, `--effekte`, or a fight: `--simulate gegner --gegner junk_snatcher --selbstkampf --party-size 1 --sequence 90`.
+- Pictures on the ground: seals, waves, cracks, slashes and flame walls are painted in `EFFECT_FS` (`shaders_effects.hpp`); every class has its own seal figure (`SealMotif`, chosen in
+  `sealOfClass`, carried in `span`), but `embodyCircles` (`game/content/element_effects.*`, pure, tested) replaces every flat
+  circle of an ability with ribbons of energy streaming around the body (`EffectKind::Orbit`) plus a closed ribbon at the true reach (`CLOSED_RIBBON`), in the class element (`elementOf`: Schuetze lightning,
+  Bollwerk fire, Feldscher nature, Klinge shadow flame, Ronin frost; also as aura, and as one burst per hit, `EffectKind::Element`). `heat` colours them from dark over the main colour to white-hot. No floating symbols such as leaves or crystals, the user found them trashy. Call it wherever ability shapes are appended. Warnings, target ring, heal circles, scorch and shade are
+  patterns in `MARKER_FS` (`GroundMarker`; `Blessing` = friendly circles). Ability effects belong to the player's own hero only: `Game::showsMagic` hides those of bots and other
+  players, who are seen by their body animation, placed models and shots. Warnings of enemies are always drawn. New ability pictures must ask `showsMagic`.
 - Ability evolution (docs/FAEHIGKEITEN.md): a 109-node web per ability (12 spokes x 9 rings + crown; 3 rank majors per direction,
   3 bridges, small `facets` elsewhere, laid out in `web`) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
   neighbour (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.

@@ -39,7 +39,7 @@ struct Args {
     float warmUpSeconds = 0;
     bool visitPatrol = false;
     int allyReadiness = -1;
-    bool selfPlay = false;
+    bool selfPlay = false, fightInFlight = false;
     int raidBoss = -1;
     std::string ui;
     std::vector<game::ArmourChoice> armour;
@@ -94,8 +94,6 @@ void usage() {
         "  --lights-demo [anzahl]    Gaslaternen (Standard 48) und Dampfschlote um den Startpunkt (Test)\n"
         "  --no-audio                ohne Ton starten\n"
         "  --ohne-musik              Klaenge ja, Musik nein\n"
-        "  --ohne-trefferblitze      keine Schwarzweiss-Blitze bei schweren Treffern (lichtempfindliche Augen)\n"
-        "  --trefferbild <name>      haelt ein Bild fest: sammeln, tinte, papier\n"
         "  --volume <0..1>           Lautstaerke (Standard 0.8; L stumm, +/- im Spiel)\n"
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
@@ -122,6 +120,7 @@ void usage() {
         "  --verbuendete <0..3>      Verbuendete des Bezirks rufen, wie sie bei dieser Bereitschaft kaemen\n"
         "  --verbuendete-handeln     mit --showcase verbuendete: jede Figur zeigt ihre dritte Faehigkeit\n"
         "  --selbstkampf             Der Held kaempft allein und kann nicht fallen\n"
+        "  --luftkampf               Wie --selbstkampf, aber im Flug\n"
         "  --bezirksphase <phase>    Bezirk in diese Phase setzen: normal|escalation|encounter|aftermath|reconstruction|restored\n"
         "  --wetter <art>            Wetter festhalten: klar|regen|nebel\n"
         "  --ladebild <png>          Ladebildschirm bei halbem Balken speichern\n"
@@ -174,6 +173,8 @@ void usage() {
         "  --faehigkeit <1..5>[,<s>] Showcase-Klassenfiguren mitten in ihrer Faehigkeit (Taste 1..5), <s> Sekunden nach dem\n"
         "                            Tastendruck (Standard: der Ausloesemoment)\n"
         "  --bildfolge               Die --showcase-Figur in allen fuenf Faehigkeiten, je vier Phasen (mit --studio)\n"
+        "  --effekte voll|ruhig|aus  Uebersteigerte Kampfeffekte des eigenen Helden (Standard voll; ruhig ohne Blitzbilder)\n"
+        "  --wuchtbild papier|tusche|tempo|sammeln  Einschlagbild, Tempolinien oder Dunkel vor dem Schlag festhalten (fuer Bildschirmfotos)\n"
         "  --faehigkeiten-debug      Wege, Trefferflaechen, Wirkradien und Zeitmarken laufender Faehigkeiten anzeigen\n"
         "  --no-hud");
 }
@@ -194,14 +195,6 @@ game::FacePose heldFace(const std::string& name) {
     if (name == "blick") return {.gazeYaw = 0.3f, .gazePitch = 0.1f};
     if (name != "ruhig") std::fprintf(stderr, "unbekannte Miene %s, nehme ruhig\n", name.c_str());
     return {};
-}
-
-game::HeldBlow heldBlow(const std::string& name) {
-    if (name == "sammeln") return game::HeldBlow::Gather;
-    if (name == "tinte") return game::HeldBlow::Ink;
-    if (name == "papier") return game::HeldBlow::Paper;
-    std::fprintf(stderr, "unbekanntes Trefferbild %s\n", name.c_str());
-    return game::HeldBlow::None;
 }
 
 Args parse(int argc, char** argv) {
@@ -299,6 +292,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--streife") a.visitPatrol = true;
         else if (k == "--ereignis") a.event = val();
         else if (k == "--selbstkampf") a.selfPlay = true;
+        else if (k == "--luftkampf") a.selfPlay = a.fightInFlight = true;
         else if (k == "--verbuendete") a.allyReadiness = std::clamp(std::atoi(val().c_str()), 0, 3);
         else if (k == "--verbuendete-handeln") a.game.alliesCasting = true;
         else if (k == "--bezirksphase") a.districtPhase = val();
@@ -388,6 +382,14 @@ Args parse(int argc, char** argv) {
         }
         else if (k == "--waffe-legendaer") a.game.showcaseLegendaryWeapons = true;
         else if (k == "--bildfolge") a.game.abilityStoryboard = true;
+        else if (k == "--effekte") {
+            game::DramaLevel level = game::DramaLevel::Full;
+            if (!game::parseDrama(val(), level)) std::fprintf(stderr, "--effekte erwartet voll|ruhig|aus\n"), std::exit(2);
+            a.game.drama = level;
+        } else if (k == "--wuchtbild") {
+            const std::string held = val();
+            a.game.heldDrama = held == "papier" ? game::HeldDrama::Paper : held == "tusche" ? game::HeldDrama::Ink : held == "sammeln" ? game::HeldDrama::Gather : game::HeldDrama::Rush;
+        }
         else if (k == "--faehigkeiten-debug") a.game.abilityDebug = true;
         else if (k == "--entwicklung") {
             if (!game::parseBuild(val(), a.game.evolution)) std::fprintf(stderr, "--entwicklung erwartet a/b/c[+123K]\n");
@@ -427,8 +429,6 @@ Args parse(int argc, char** argv) {
         else if (k == "--tex-budget") a.game.textureBudgetMB = std::atoi(val().c_str());
         else if (k == "--no-audio") a.game.audio = false;
         else if (k == "--ohne-musik") a.game.music = false;
-        else if (k == "--ohne-trefferblitze") a.game.impactFrames = false;
-        else if (k == "--trefferbild") a.game.heldBlow = heldBlow(val());
         else if (k == "--volume") a.game.volume = std::clamp(float(std::atof(val().c_str())), 0.0f, 1.0f);
         else if (k == "--reise") {
             game::MapId target;
@@ -529,7 +529,7 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "Unbekanntes Ereignis '%s' auf dieser Karte\n", args.event.c_str());
             return 2;
         }
-        if (args.selfPlay) game.sim().keepHeroUnharmed(true), game.autoplay(true);
+        if (args.selfPlay) game.sim().keepHeroUnharmed(true), game.autoplay(true), game.fightInFlight(args.fightInFlight);
         if (args.allyReadiness >= 0 && !game.callAllies(args.allyReadiness)) std::fprintf(stderr, "Kein Platz fuer Verbuendete\n");
         if (!args.event.empty() && args.hasCamera) game.setCamera(args.yaw, args.pitch, args.dist);
         if (args.simulate == "dungeon" || args.simulate == "boss") {

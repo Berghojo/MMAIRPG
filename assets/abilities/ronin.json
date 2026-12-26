@@ -3,7 +3,7 @@
     {
       "id": "ronin_great_arc",
       "name": "Sichelschlag",
-      "hint": "Vorstoss mit wuchtigem Hieb: 26 Schaden, +1 Atem",
+      "hint": "Vorstoss, Sichelwelle mit 26 Schaden, 15 m, +1 Atem",
       "motion": {"mode": "lunge", "distance": 3, "start": 0.4, "end": 0.62, "accelerate": 0.1, "decelerate": 0.35},
       "phases": {"impact": 0.62, "recovery": 0.78, "length": 1.12},
       "cancel": {"chainFrom": 0.82, "moveFrom": 0.8},
@@ -12,7 +12,7 @@
         {"time": 0.4, "cue": "step", "vfx": "dust"},
         {"time": 0.62, "cue": "strike", "vfx": "slash_left", "shake": 0.4, "weight": "finisher"}
       ],
-      "values": {"cooldown": 8, "range": 7, "radius": 3, "halfAngle": 1.2, "pathWidth": 1.2, "damage": 26},
+      "values": {"cooldown": 8, "range": 15, "waveRange": 15, "projectileSpeed": 26, "radius": 3, "halfAngle": 1.2, "pathWidth": 1.2, "damage": 26},
       "breath": {"gain": 1},
       "sounds": {"cast": "cast_great_arc", "impact": "impact_blade"},
       "directions": [
@@ -279,7 +279,7 @@
     {
       "id": "ronin_steam_moon",
       "name": "Dampfmond",
-      "hint": "Halbmondhieb: 22 Schaden in 4 m, +1 Atem",
+      "hint": "Breite Mondwelle: 22 Schaden, 12 m weit, +1 Atem",
       "motion": {"mode": "lunge", "distance": 2, "start": 0.26, "end": 0.5, "accelerate": 0.15, "decelerate": 0.4},
       "phases": {"impact": 0.56, "recovery": 0.74, "length": 1.08},
       "cancel": {"chainFrom": 0.78, "moveFrom": 0.76},
@@ -288,7 +288,7 @@
         {"time": 0.5, "cue": "step", "vfx": "dust"},
         {"time": 0.56, "cue": "strike", "vfx": "slash_right", "shake": 0.35}
       ],
-      "values": {"cooldown": 10, "range": 7, "radius": 4, "halfAngle": 1.571, "damage": 22},
+      "values": {"cooldown": 10, "range": 12, "waveRange": 12, "projectileSpeed": 22, "radius": 4, "halfAngle": 1.571, "damage": 22},
       "breath": {"gain": 1},
       "sounds": {"cast": "cast_steam_moon", "impact": "cleaver_finisher"},
       "directions": [
@@ -554,7 +554,7 @@
     {
       "id": "ronin_iron_stance",
       "name": "Eisenruhe",
-      "hint": "2 s Abwehr mit 20 Schild, kontert mit 18 Schaden",
+      "hint": "2 s Abwehr, 20 Schild, Konterwelle mit 18 Schaden",
       "motion": {"mode": "lunge", "distance": 0, "start": 0.04, "end": 0.34, "accelerate": 0.2, "decelerate": 0.4},
       "phases": {"impact": 0.1, "recovery": 2, "length": 2.3},
       "cancel": {"chainFrom": 2.02, "moveFrom": 2.01},
@@ -564,7 +564,7 @@
         {"time": 0.06, "cue": "infuse", "vfx": "none"},
         {"time": 1.95, "cue": "step", "vfx": "dust"}
       ],
-      "values": {"cooldown": 12, "range": 7, "radius": 3, "halfAngle": 1.2, "damage": 18, "shield": 20, "guard": 0.1, "guardTime": 2},
+      "values": {"cooldown": 12, "range": 12, "waveRange": 12, "projectileSpeed": 28, "radius": 3, "halfAngle": 1.2, "damage": 18, "shield": 20, "guard": 0.1, "guardTime": 2},
       "triggers": [{"on": "warded", "effect": "strike", "limit": 1, "vfx": "counter_arc"}],
       "breath": {"gain": 1, "parry": 1},
       "sounds": {"cast": "cast_iron_stance", "impact": "impact_blade"},
@@ -829,16 +829,16 @@
     {
       "id": "ronin_cloud_path",
       "name": "Wolkenpfad",
-      "hint": "Gleitet 5 m durch Gegner: 12 Schaden, +1 Atem",
+      "hint": "Gleitet 5 m: 12 Schaden, Welle am Ende, +1 Atem",
       "motion": {"mode": "dash", "distance": 5, "start": 0.12, "end": 0.48, "accelerate": 0.15, "decelerate": 0.35},
       "phases": {"impact": 0.48, "recovery": 0.58, "length": 0.84},
       "cancel": {"chainFrom": 0.6, "moveFrom": 0.56},
       "targeting": "free_aim",
       "markers": [
         {"time": 0.12, "cue": "step", "vfx": "steam_blast", "shake": 0.1},
-        {"time": 0.48, "cue": "step", "vfx": "dust"}
+        {"time": 0.48, "cue": "wave", "vfx": "slash_up", "shake": 0.2}
       ],
-      "values": {"cooldown": 8, "range": 7, "pathWidth": 1.2, "damage": 12},
+      "values": {"cooldown": 8, "range": 12, "waveRange": 12, "projectileSpeed": 26, "pathWidth": 1.2, "damage": 12},
       "breath": {"gain": 1},
       "sounds": {"cast": "cast_cloud_path", "impact": "swing_sabre"},
       "directions": [
@@ -1107,7 +1107,7 @@
     {
       "id": "ronin_sky_seal",
       "name": "Himmelsiegel",
-      "hint": "Vier Impulse mit 12 Schaden in 5 m, kostet Atem",
+      "hint": "4-mal 12 Schaden, je acht Wellen, kostet Atem",
       "motion": {"mode": "channel", "distance": 0, "start": 0.3, "end": 4.1, "accelerate": 0.05, "decelerate": 0.05},
       "phases": {"impact": 1, "recovery": 4.2, "length": 4.6},
       "cancel": {"chainFrom": 4.24, "moveFrom": 4.22},
@@ -1118,7 +1118,7 @@
         {"time": 3, "cue": "burst", "vfx": "ground_rune", "shake": 0.25},
         {"time": 4, "cue": "burst", "vfx": "ground_crack", "shake": 0.5}
       ],
-      "values": {"cooldown": 24, "range": 8, "radius": 5, "damage": 12},
+      "values": {"cooldown": 24, "range": 11, "waveRange": 11, "projectileSpeed": 18, "radius": 5, "damage": 12},
       "breath": {"power": 0.12},
       "sounds": {"cast": "cast_sky_seal", "impact": "impact_quake"},
       "directions": [

@@ -1235,9 +1235,11 @@ layout(binding = 2) uniform sampler2D u_exposure;
 layout(binding = 3) uniform sampler2D u_depth;
 uniform vec3 u_mood;
 uniform float u_blowDarkness;
-uniform int u_blowFrame;
 uniform vec3 u_blowAt;
-uniform float u_blowFooting;
+layout(binding = 4) uniform sampler2D u_normals;
+uniform vec4 u_drama;
+uniform vec4 u_dramaFocus;
+uniform vec3 u_dramaAccent;
 in vec2 v_uv;
 out vec4 o_color;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -1394,6 +1396,65 @@ vec3 sunShafts(ivec2 hi) {
   return u_sunColor.rgb * (open / max(total, 1e-4)) * reach * reach * style.shafts * STRENGTH;
 }
 
+vec2 fromFocus() { return (v_uv - u_dramaFocus.xy) * vec2(u_viewport.x * u_viewport.w, 1.0); }
+
+vec3 rushBlur(vec3 hdr, float exposure) {
+  const int TAPS = 12;
+  const float REACH = 0.11;
+  float share = u_drama.z * smoothstep(0.38, 0.95, length(fromFocus()));
+  if (share < 0.01) return hdr;
+  vec2 stepUv = (u_dramaFocus.xy - v_uv) * REACH * share / float(TAPS);
+  vec2 uv = v_uv + stepUv * ignTone(gl_FragCoord.xy);
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < TAPS; i++, uv += stepUv) sum += texture(u_hdr, uv).rgb;
+  return mix(hdr, sum * exposure / float(TAPS), min(share * 2.0, 1.0));
+}
+float speedLines(float cells, float closest, float share, float drawing) {
+  vec2 q = fromFocus();
+  float r = length(q), turn = (atan(q.y, q.x) / 6.2831853 + 0.5) * cells;
+  uint line = uint(floor(turn)) * 1597334677u ^ (uint(drawing) + 1u) * 3812015801u;
+  line = (line ^ (line >> 15)) * 2246822519u;
+  line ^= line >> 13;
+  float pick = float(line & 0xffffu) / 65535.0, start = mix(closest, closest + 0.45, float(line >> 16) / 65535.0);
+  float halfWidth = 0.42 * smoothstep(start, start + 0.7, r);
+  float pixel = cells * u_viewport.w / (6.2831853 * max(r, 0.05));
+  return step(1.0 - share, pick) * (1.0 - smoothstep(halfWidth - pixel, halfWidth + pixel, abs(fract(turn) - 0.5))) * step(start, r);
+}
+float paperTone(vec3 hdr) { float l = luma(hdr); return sqrt(l / (1.0 + l)); }
+float softTone(ivec2 px, ivec2 hi, float exposure) {
+  float sum = 0.0;
+  for (int j = -1; j <= 1; j++)
+    for (int i = -1; i <= 1; i++) sum += paperTone(texelFetch(u_hdr, clamp(px + ivec2(i, j) * 2, ivec2(0), hi), 0).rgb * exposure);
+  return sum / 9.0;
+}
+vec3 impactDrawing(ivec2 px, ivec2 hi, float exposure) {
+  const vec3 PAPER = vec3(0.97, 0.955, 0.91), INK = vec3(0.02, 0.014, 0.03);
+  const float WIDE = 0.055, NEUTRAL = 0.43;
+  float around = 0.0;
+  for (int i = 0; i < 12; i++) {
+    float a = float(i) * 2.399963, d = WIDE * sqrt((float(i) + 0.5) / 12.0);
+    around += paperTone(texture(u_hdr, v_uv + d * vec2(cos(a) / (u_viewport.x * u_viewport.w), sin(a))).rgb * exposure);
+  }
+  around /= 12.0;
+  float light = smoothstep(-0.018, 0.018, softTone(px, hi, exposure) - mix(around, NEUTRAL, 0.6));
+  float ground = smoothstep(0.86, 0.95, texelFetch(u_normals, px, 0).y);
+  float figure = (1.0 - ground) * step(viewDepth(rawDepth(px, hi)), u_dramaFocus.w + 3.0);
+  light = mix(light, smoothstep(-0.02, 0.02, softTone(px, hi, exposure) - 0.52), figure);
+  light = max(light, ground);
+  light *= 1.0 - silhouette(px, hi).ink;
+  light = min(light, 1.0 - speedLines(72.0, 0.36, 0.75, u_dramaFocus.z));
+  if (u_drama.x > 1.5) light = 1.0 - light;
+  vec2 q = fromFocus();
+  vec2 cut = vec2(cos(u_drama.w), sin(u_drama.w));
+  float along = dot(q, cut), off = abs(dot(q, vec2(-cut.y, cut.x)));
+  float blade = 0.02 * max(1.0 - abs(along) / 0.95, 0.0);
+  vec3 drawn = mix(INK, PAPER, light);
+  float behind = step(0.0005, blade) * (1.0 - figure);
+  drawn = mix(drawn, INK, (1.0 - smoothstep(blade * 2.1, blade * 2.1 + 0.004, off)) * behind);
+  drawn = mix(drawn, u_dramaAccent, (1.0 - smoothstep(blade * 1.5, blade * 1.5 + 0.004, off)) * behind);
+  return mix(drawn, vec3(1.0), (1.0 - smoothstep(blade, blade + 0.003, off)) * behind);
+}
+
 vec3 pullTowardsUmber(vec3 c) {
   float l = luma(c);
   vec3 sepia = vec3(dot(c, vec3(0.393, 0.769, 0.189)), dot(c, vec3(0.349, 0.686, 0.168)), dot(c, vec3(0.272, 0.534, 0.131)));
@@ -1431,34 +1492,6 @@ vec3 gatherDarkness(vec3 c) {
   c = mix(c, vec3(grey), 0.6 * u_blowDarkness * away);
   return c * (1.0 - u_blowDarkness * mix(0.25, 1.0, away));
 }
-float hashedRay(float n) { return fract(sin(n * 91.345) * 47453.5453); }
-float speedLines(vec2 away) {
-  const float RAYS = 150.0;
-  float angle = (atan(away.y, away.x) / 6.2831853 + 0.5) * RAYS;
-  float ray = floor(angle);
-  float start = 0.34 + 0.5 * hashedRay(ray);
-  float reach = clamp((length(away) - start) / 0.45, 0.0, 1.0);
-  float halfWidth = 0.42 * reach * step(0.35, hashedRay(ray + 7.0));
-  return step(abs(fract(angle) - 0.5), halfWidth);
-}
-float figureNearBlow(ivec2 px, ivec2 hi) {
-  const float FIGHT_RADIUS = 7.0, ABOVE_FLOOR = 0.12, TALLEST = 4.5;
-  float depth = rawDepth(px, hi);
-  if (depth <= 0.0) return 0.0;
-  vec4 world = u_invViewProj * vec4(v_uv * 2.0 - 1.0, depth, 1.0);
-  world.xyz /= world.w;
-  float height = world.y - u_blowFooting;
-  return step(length(world.xz - u_blowAt.xz), FIGHT_RADIUS) * step(ABOVE_FLOOR, height) * step(height, TALLEST);
-}
-vec3 blowFrame(vec3 c, ivec2 px, ivec2 hi) {
-  const vec3 INK = vec3(0.02, 0.02, 0.035), PAPER = vec3(0.97, 0.96, 0.93);
-  float light = dot(c, vec3(0.299, 0.587, 0.114));
-  float figure = figureNearBlow(px, hi);
-  float edge = step(0.35, silhouette(px, hi).ink);
-  float ink = figure > 0.5 ? step(light, 0.5) * (1.0 - edge) : max(max(step(light, 0.1), edge), speedLines(fromBlow()));
-  if (u_blowFrame == 2) ink = 1.0 - ink;
-  return mix(PAPER, INK, ink);
-}
 void main() {
   float exposure = texelFetch(u_exposure, ivec2(0), 0).r;
   vec3 bloom = vec3(0.0);
@@ -1480,6 +1513,7 @@ void main() {
   } else {
     hdr = texture(u_hdr, v_uv).rgb * exposure;
   }
+  if (u_drama.z > 0.01) hdr = rushBlur(hdr, exposure);
   float ink = 0.0;
   if (style.painterly > 0.0 || style.outline > 0.0 || style.silhouetteGlow > 0.0) hdr = stylise(hdr, px, hi, exposure, ink);
   if (style.shafts > 0.0) hdr += sunShafts(hi) * exposure;
@@ -1487,7 +1521,8 @@ void main() {
   if (ink > 0.0) hdr *= 1.0 - ink;
   vec3 c = toSrgb(clamp(grade(tonemap(hdr), px), 0.0, 1.0));
   if (u_blowDarkness > 0.0) c = gatherDarkness(c);
-  if (u_blowFrame != 0) c = blowFrame(c, px, hi);
+  if (u_drama.y > 0.01) c = mix(c, vec3(1.0), 0.62 * u_drama.y * speedLines(110.0, 0.5, 0.42 * u_drama.y, u_dramaFocus.z));
+  if (u_drama.x > 0.5) c = impactDrawing(px, hi, exposure);
   o_color = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
 }
 )";
@@ -1858,13 +1893,23 @@ inline const std::string PARTICLE_VS = glsl::HEADER + R"(
 layout(location = 0) in vec2 a_corner;
 layout(location = 5) in vec4 i_posSize;
 layout(location = 6) in vec4 i_color;
+layout(location = 7) in vec4 i_stretch;
 out vec2 v_uv;
 out vec4 v_color;
 out float v_z;
+flat out float v_glint;
 void main() {
   vec3 right = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
   vec3 up = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
   vec3 p = i_posSize.xyz + (right * (a_corner.x - 0.5) + up * (a_corner.y - 0.5)) * i_posSize.w;
+  float drawnOut = length(i_stretch.xyz);
+  if (drawnOut > 1e-3) {
+    vec3 along = i_stretch.xyz / drawnOut;
+    vec3 across = cross(along, normalize(cross(right, up)));
+    across = length(across) > 0.05 ? normalize(across) : right;
+    p = i_posSize.xyz + across * (a_corner.x - 0.5) * i_posSize.w + along * (a_corner.y - 0.5) * (i_posSize.w + drawnOut);
+  }
+  v_glint = i_stretch.w;
   v_uv = a_corner;
   v_color = i_color;
   vec4 c = u_viewProj * vec4(p, 1.0);
@@ -1878,11 +1923,18 @@ layout(binding = 3) uniform sampler2D u_depth;
 in vec2 v_uv;
 in vec4 v_color;
 in float v_z;
+flat in float v_glint;
 out vec4 o_color;
 void main() {
   bool additive = v_color.a < 0.0;
   float r = length(v_uv - 0.5) * 2.0;
-  float a = smoothstep(1.0, 0.2, r) * abs(v_color.a);
+  float a = smoothstep(1.0, 0.2, r);
+  if (v_glint > 0.5) {
+    vec2 q = abs(v_uv - 0.5) * 2.0;
+    float rays = clamp(0.035 / (q.x * q.y * 6.0 + 0.03) - 0.12, 0.0, 1.0);
+    a = max(rays * (1.0 - r), smoothstep(0.3, 0.0, r)) * step(r, 1.0);
+  }
+  a *= abs(v_color.a);
   float sceneZ = u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7);
   a *= clamp((sceneZ - v_z) * 2.0, 0.0, 1.0);   // soft particles
   if (a < 0.003) discard;

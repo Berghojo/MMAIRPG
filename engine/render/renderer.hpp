@@ -13,6 +13,7 @@
 #include "engine/render/atmosphere.hpp"
 #include "engine/render/camera.hpp"
 #include "engine/render/effect_shape.hpp"
+#include "engine/render/screen_drama.hpp"
 #include "engine/render/gaslight.hpp"
 #include "engine/render/grass.hpp"
 #include "engine/render/ibl.hpp"
@@ -45,14 +46,15 @@ struct Environment {
 
 struct BlowPicture {
     float darkness = 0;
-    int frame = 0;
     Vec3 at;
-    float footing = 0;
 };
 
 enum class Standing : uint8_t { Neutral, Calm, Hero, Foe };
 
 /** A dynamic mesh instance (characters, weapons, props) with a simple PBR material. */
+/** Dynamic material of a figure's afterimage: albedo = ink, emissive = 1 fresh .. 0 gone (`AFTERIMAGE`, DYNAMIC_FS). */
+constexpr int AFTERIMAGE_MATERIAL = 12;
+
 struct DynamicInstance {
     MeshHandle mesh;
     /** What the instance casts into the shadow cascades: a lighter mesh than `mesh` (indexCount 0 = `mesh` itself). */
@@ -134,7 +136,7 @@ struct ReflectionProbe {
 
 struct GroundMarker {
     enum Shape { Circle = 0, Ring = 1, Cone = 2 };
-    enum Pattern { Plain = 0, Spokes = 1, Stripes = 2, Arcs = 3, Scorch = 4, Shade = 5, Outline = 6 };
+    enum Pattern { Plain = 0, Spokes = 1, Stripes = 2, Arcs = 3, Scorch = 4, Shade = 5, Outline = 6, Blessing = 7 };
     Vec3 center;
     float radius = 3, inner = 0, halfAngle = 0.5f, yaw = 0;
     int shape = Circle;
@@ -149,6 +151,8 @@ struct Particle {
     Vec3 color{1, 1, 1};
     float alpha = 1;
     bool additive = false;
+    Vec3 stretch;        // metres the particle is drawn out along its way
+    bool glint = false;  // a twinkling four-pointed star instead of a soft dot
 };
 
 enum class Quality { Potato, Low, Medium, High, Ultra };
@@ -227,6 +231,7 @@ public:
     /** Ground telegraphs drawn this frame (filled by the game before render()). */
     std::vector<GroundMarker> markers;
     std::vector<EffectShape> effects;
+    ScreenDrama drama;
     /** Skinning matrices (animated world * inverse bind) of this frame, see DynamicInstance::boneBase. */
     std::vector<Mat4> bones;
 
@@ -342,6 +347,7 @@ private:
     void buildHiZ(int w, int h);
     void renderForward(const std::vector<Particle>& particles, const FrameState& f);
     void renderPost(const Camera& cam, const FrameState& f);
+    void uploadDrama(const Camera& cam) const;
     void createTargets(int w, int h);
     void createShadowMap(int size);
     void computeCascades(const Camera& cam, Vec3 sunDir);

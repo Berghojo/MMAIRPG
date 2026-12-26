@@ -32,14 +32,15 @@ void Game::updateImpactShow(float dt) {
     impactShow_.update(dt);
     const WorldSim& shown = shownSim();
     const Actor& hero = shown.player();
-    const SkillDef* ability = runningAbility(hero);
+    const bool plays = dramatic(hero) && drama_.level() != DramaLevel::Off;
+    const SkillDef* ability = plays ? runningAbility(hero) : nullptr;
     const Anticipation coming = ability ? anticipationOf(*ability, hero.ability.time) : Anticipation{};
     if (coming.active()) {
         impactShow_.anticipate(coming);
         gatherStrength(hero, *ability, coming, dt);
     }
     soundOfGathering(ability, coming);
-    landWeightyBlows(hero);
+    if (plays) landWeightyBlows(hero);
     const float silence = impactShow_.quiet() ? 1.0f : 0.0f;
     if (silence != silenceAsked_) mixer_.setSilence(silence);
     silenceAsked_ = silence;
@@ -73,6 +74,7 @@ void Game::landWeightyBlows(const Actor& hero) {
     if (!struck || weight == ImpactWeight::Quick) return;
     const float freeze = blowStyle(weight).freeze;
     impactShow_.land(weight);
+    drama_.strike(DramaCue::Finisher, at, heroInk(hero.cls));
     hitStop(hero.id, freeze);
     for (const CombatEvent& e : shownSim().events())
         if (e.attacker == hero.id && (e.type == CombatEvent::Hit || e.type == CombatEvent::Kill)) hitStop(e.target, freeze);
@@ -88,12 +90,8 @@ BlowPicture Game::blowPicture() const {
     BlowPicture picture;
     const Actor& hero = shownSim().player();
     picture.darkness = impactShow_.darkness();
-    if (impactFrames_) picture.frame = int(impactShow_.frame());
-    if (opts_.heldBlow == HeldBlow::Gather) picture.darkness = blowStyle(ImpactWeight::Ultimate).darkness;
-    if (opts_.heldBlow == HeldBlow::Ink) picture.frame = int(BlowFrame::InkOnPaper);
-    if (opts_.heldBlow == HeldBlow::Paper) picture.frame = int(BlowFrame::PaperOnInk);
+    if (opts_.heldDrama == HeldDrama::Gather) picture.darkness = blowStyle(ImpactWeight::Ultimate).darkness;
     picture.at = hero.anim.pos + Vec3{0, CHEST_HEIGHT * hero.anim.scale, 0};
-    picture.footing = hero.anim.pos.y;
     return picture;
 }
 

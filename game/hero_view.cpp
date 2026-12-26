@@ -340,6 +340,7 @@ void Game::refreshHeroColours(int look) {
 }
 
 void Game::refreshHeroModel(int look) {
+    forgetDrama();
     heroModelFailed_ = false;
     if (useCustomPbrCharacters_) {
         heroModelLive_ = needsOwnModel(look);

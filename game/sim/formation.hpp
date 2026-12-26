@@ -22,7 +22,7 @@ constexpr int formationLane(int slot) {
 }
 
 inline float formationBack(ClassId cls) {
-    if (cls == ClassId::Klinge || cls == ClassId::Ronin) return FORMATION_BLADE_BACK;
+    if (cls == ClassId::Klinge) return FORMATION_BLADE_BACK;
     return classDef(cls).role == PartyRole::Tank ? FORMATION_TANK_BACK : FORMATION_SUPPORT_BACK;
 }
 

@@ -34,7 +34,6 @@ SaveGame sample() {
     save.coins = 1234;
     save.keyLevel = 4;
     save.gear = 1.25f;
-    save.impactFrames = false;
     save.cls = game::ClassId::Schuetze;
     save.sex = game::Sex::Male;
     save.items["gibt_es_nicht_mehr"] = 3;
@@ -213,4 +212,17 @@ TEST("Spielstand: die Startstufe hebt an, senkt nie und gibt Punkte frei") {
     CHECK_EQ(game::skillPoints().available(sim->progress().evolution, game::ClassId::Klinge, sim->progress().level), game::skillPoints().budget(game::MAX_HERO_LEVEL));
     sim->raiseLevel(1);
     CHECK_EQ(sim->progress().level, game::MAX_HERO_LEVEL);
+}
+
+TEST("Spielstand: abgeschaltete Trefferblitze eines aelteren Stands bleiben aus") {
+    SaveGame save;
+    save.drama = game::DramaLevel::Full;
+    std::string text = game::writeSave(save);
+    const std::string drama = "\"drama\": \"voll\"";
+    CHECK(text.find(drama) != std::string::npos);
+    text.replace(text.find(drama), drama.size(), "\"impactFrames\": false");
+    SaveGame loaded;
+    std::vector<std::string> problems;
+    CHECK(game::readSave(text, loaded, problems));
+    CHECK(loaded.drama == game::DramaLevel::Calm);
 }

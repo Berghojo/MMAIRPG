@@ -294,6 +294,8 @@ void Game::addDungeon(const Vec3& cam) {
     // telegraphs on the ground: steam white rings, brass cones, hot orange circles
     renderer_->markers.clear();
     for (const Telegraph& t : sim_->telegraphs()) {
+        const Actor* owner = sim_->find(t.owner);
+        if (owner && !showsMagic(*owner)) continue;
         GroundMarker m;
         m.center = {t.center.x, sim_->ground().height(t.center.x, t.center.y), t.center.y};
         m.radius = t.radius;
@@ -306,6 +308,7 @@ void Game::addDungeon(const Vec3& cam) {
                   : t.shape == Telegraph::Ring        ? Vec3{2.1f, 0.25f, 0.1f}  // scalding ring: hostile = red/orange; white is decoration only
                   : t.shape == Telegraph::Cone        ? Vec3{2.0f, 0.62f, 0.15f}
                                                       : Vec3{2.2f, 0.55f, 0.12f};
+        if (t.heal || t.from == Faction::Player) m.pattern = GroundMarker::Blessing;
         m.progress = t.progress();
         renderer_->markers.push_back(m);
         // steam builds up where it will erupt

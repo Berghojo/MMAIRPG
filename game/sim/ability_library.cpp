@@ -58,7 +58,7 @@ const NameTable<StageAim> STAGE_AIMS{{"natural", StageAim::Natural}, {"forward",
 const NameTable<Targeting> TARGETINGS{{"free_aim", Targeting::FreeAim}, {"soft_enemy", Targeting::SoftEnemy}, {"soft_ally", Targeting::SoftAlly}, {"self", Targeting::Self}};
 const NameTable<AbilityCue> CUES{{"step", AbilityCue::Step}, {"shot", AbilityCue::Shot}, {"strike", AbilityCue::Strike}, {"burst", AbilityCue::Burst},
                                  {"support", AbilityCue::Support}, {"infuse", AbilityCue::Infuse}, {"guard", AbilityCue::Guard}, {"deploy", AbilityCue::Deploy},
-                                 {"blink", AbilityCue::Blink}, {"evolve", AbilityCue::Evolve}};
+                                 {"blink", AbilityCue::Blink}, {"evolve", AbilityCue::Evolve}, {"wave", AbilityCue::Wave}};
 const NameTable<AbilityVfx> EFFECTS{{"none", AbilityVfx::None}, {"dust", AbilityVfx::Dust}, {"muzzle_gear", AbilityVfx::MuzzleGear}, {"slash_up", AbilityVfx::SlashUp},
                                     {"slash_left", AbilityVfx::SlashLeft}, {"slash_right", AbilityVfx::SlashRight}, {"spin_ring", AbilityVfx::SpinRing},
                                     {"shockwave", AbilityVfx::Shockwave}, {"ground_crack", AbilityVfx::GroundCrack}, {"dome_burst", AbilityVfx::DomeBurst},
@@ -606,7 +606,7 @@ const std::vector<AbilityStat>& abilityStats() {
 #define MOTION_STAT(name) {#name, [](SkillDef& s) -> float& { return s.motion.name; }}
 #define ZONE_STAT(name) {"zone." #name, [](SkillDef& s) -> float& { return s.zone.name; }}
     static const std::vector<AbilityStat> stats{
-        STAT(cooldown), STAT(range), STAT(radius), STAT(halfAngle), STAT(pathWidth), STAT(allyRadius), STAT(projectileSpeed),
+        STAT(cooldown), STAT(range), STAT(radius), STAT(halfAngle), STAT(pathWidth), STAT(allyRadius), STAT(projectileSpeed), STAT(waveRange),
         STAT(evadeFrom), STAT(evadeTo), STAT(damage), STAT(heal), STAT(shield), STAT(dot), STAT(dotTime), STAT(regen), STAT(regenTime), STAT(guard), STAT(guardTime),
         STAT(allyGuard), STAT(threat), STAT(stun), STAT(slow), STAT(slowTime), STAT(knockback), STAT(taunt), STAT(leech), STAT(execute), STAT(threshold), STAT(revive),
         STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(ricochet), STAT(echoShare), STAT(echoRadius),

@@ -391,7 +391,7 @@ bool offersFeature(const SkillDef& def, AbilityFeature feature) {
     };
     const auto trigger = [&](auto&& test) { return std::any_of(def.triggers.begin(), def.triggers.begin() + def.triggerCount, test); };
     switch (feature) {
-        case AbilityFeature::Projectile: return cue({AbilityCue::Shot}) || def.zone.kind == ZoneKind::Drone || trigger([](const AbilityTrigger& t) { return t.effect == TriggerEffect::Volley; });
+        case AbilityFeature::Projectile: return cue({AbilityCue::Shot, AbilityCue::Wave}) || def.waveRange > 0 || def.zone.kind == ZoneKind::Drone || trigger([](const AbilityTrigger& t) { return t.effect == TriggerEffect::Volley; });
         case AbilityFeature::Zone: return def.zone.kind != ZoneKind::None;
         case AbilityFeature::Ally: return cue({AbilityCue::Support, AbilityCue::Infuse});
         case AbilityFeature::Strike: return cue({AbilityCue::Strike, AbilityCue::Burst}) || def.pathWidth > 0 || trigger([](const AbilityTrigger& t) { return t.effect == TriggerEffect::Strike; });
@@ -674,6 +674,7 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
         lines.push_back(line);
     }
     if (strikes > 0 && def.damage > 0) lines.push_back(times(strikes) + number(def.damage) + " Schaden im Umkreis " + number(def.radius) + " m");
+    if (def.waveRange > 0 && def.damage > 0) lines.push_back("Klingenwelle fliegt " + number(def.waveRange) + " m mit " + number(def.damage * WAVE_SHARE) + " Schaden");
     if (def.pathWidth > 0 && def.damage > 0) lines.push_back("Trifft jeden im Weg mit " + number(def.damage * brushShare(def)));
     if (def.heal > 0) lines.push_back(number(def.heal) + " Heilung" + (def.allyRadius > 0 ? " im Umkreis " + number(def.allyRadius) + " m" : ""));
     if (def.regen > 0) lines.push_back(number(def.regen) + " Heilung je s fuer " + number(def.regenTime) + " s");

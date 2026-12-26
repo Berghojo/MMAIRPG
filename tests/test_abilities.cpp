@@ -939,6 +939,99 @@ float sealDamage(int breath) {
 }
 }  // namespace
 
+TEST("Ronin: jeder Angriff trifft auf Entfernung, und kein Koerper wird von Hieb und Welle zugleich getroffen") {
+    const auto basicHit = [](float distance) {
+        AbilityWorld w(ClassId::Ronin);
+        w.sim->setCriticalHits(false);
+        w.bringFoe(distance);
+        game::PlayerInput attack;
+        attack.attack = true;
+        attack.aim = AHEAD;
+        w.run(TICK, attack, TICK, [&] { w.holdFoe(); });
+        w.run(1.5f, {}, TICK, [&] { w.holdFoe(); });
+        return healthLost(w);
+    };
+    const float close = basicHit(1.8f), far = basicHit(10.0f);
+    CHECK(close > 0);
+    CHECK_NEAR(far / close, game::WAVE_SHARE, 0.02f);
+    CHECK_NEAR(basicHit(18.0f), 0, 1e-3);
+    for (const int slot : {GREAT_ARC, STEAM_MOON, SKY_SEAL}) {
+        AbilityWorld w(ClassId::Ronin);
+        w.sim->setCriticalHits(false);
+        w.bringFoe(9.0f);
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), slot, w.enemy));
+        w.run(castTime(slot) + 0.6f, {}, TICK, [&] { w.holdFoe(); });
+        CHECK(healthLost(w) > 0);
+    }
+}
+
+TEST("Luftkampf: Grundangriff und Faehigkeiten treffen im Flug, der Held bleibt in der Luft und landet danach") {
+    constexpr float HEIGHT = 3.0f;
+    const auto launched = [](AbilityWorld& w) {
+        w.sim->setCriticalHits(false);
+        w.bringFoe(1.8f);
+        w.player().ability = {};
+        w.player().anim.pos.y += HEIGHT;
+        w.player().anim.airborne = true;
+        w.player().anim.vertVel = 0;
+    };
+    const auto above = [](AbilityWorld& w) { return w.player().anim.pos.y - w.hf.height(w.player().anim.pos.x, w.player().anim.pos.z); };
+    for (int c = 0; c < int(ClassId::Count); ++c) {
+        AbilityWorld w{ClassId(c)};
+        launched(w);
+        game::PlayerInput attack;
+        attack.attack = true;
+        attack.aim = AHEAD;
+        w.run(TICK, attack, TICK, [&] { w.holdFoe(); });
+        w.run(0.3f, {}, TICK, [&] { w.holdFoe(); });
+        CHECK(healthLost(w) > 0);
+        CHECK(above(w) > 0.5f * HEIGHT);
+        w.run(3.0f, {}, TICK, [&] { w.holdFoe(); });
+        CHECK(!w.player().anim.airborne);
+    }
+    forEachAbility([&](ClassId cls, int slot, const SkillDef& sk) {
+        AbilityWorld w(cls);
+        launched(w);
+        CHECK(w.sim->useSkill(w.player(), slot, sk.targeting == game::Targeting::SoftEnemy ? w.enemy : 0));
+        w.run(0.5f * sk.impact, {}, TICK, [&] { w.holdFoe(); });
+        CHECK(w.player().ability.active() && w.player().anim.airborne);
+        CHECK(above(w) > 0.6f * HEIGHT);
+        w.run(sk.length + 3.0f, {}, TICK, [&] { w.holdFoe(); });
+        CHECK(!w.player().anim.airborne && !w.player().ability.active());
+        CHECK_NEAR(above(w), 0, 0.05f);
+        const bool onlyAnswers = sk.guardTime > 0;
+        if (sk.damage > 0 && !onlyAnswers && sk.targeting == game::Targeting::SoftEnemy) CHECK(healthLost(w) > 0);
+    });
+}
+
+TEST("Luftkampf: der Ausweichschritt geht auch in der Luft, und Dampf haelt den Helden waehrend einer Faehigkeit oben") {
+    AbilityWorld w(ClassId::Ronin);
+    w.player().anim.pos.y += 4.0f;
+    w.player().anim.airborne = true;
+    game::PlayerInput dodge = moving(RIGHT);
+    dodge.dodge = true;
+    w.run(TICK, dodge);
+    CHECK(w.player().anim.action == game::Action::Dodge);
+    w.run(0.2f, moving(RIGHT));
+    CHECK(w.player().anim.airborne);
+    CHECK(length(w.moved()) > 1.5f);
+
+    std::array<float, 2> left{};
+    for (const bool held : {false, true}) {
+        AbilityWorld seal(ClassId::Ronin);
+        seal.player().anim.pos.y += 4.0f;
+        seal.player().anim.airborne = true;
+        CHECK(seal.sim->useSkill(seal.player(), SKY_SEAL, 0));
+        game::PlayerInput in;
+        in.jumpHeld = held;
+        seal.run(1.0f, in);
+        CHECK(seal.player().ability.active());
+        left[held] = seal.player().anim.pos.y;
+    }
+    CHECK(left[1] > left[0] + 1.0f);
+}
+
 TEST("Ronin: vollendete Faehigkeiten geben Atem bis drei, ein Abbruch gibt keinen") {
     AbilityWorld w(ClassId::Ronin);
     for (const int slot : {GREAT_ARC, STEAM_MOON, IRON_STANCE, CLOUD_PATH}) {
@@ -1056,8 +1149,7 @@ TEST("Wucht: das Dunkel waechst bis zum Schlag, kurz davor wird es still") {
     CHECK(!game::anticipationOf(dance, blow + 0.01f).active());
 }
 
-TEST("Wucht: ein Ultimate steht laenger als ein Finisher, das Blitzbild ist kurz und kommt hoechstens einmal je Sekunde") {
-    using game::BlowFrame;
+TEST("Wucht: ein Ultimate steht laenger als ein Finisher, ein schneller Treffer gar nicht") {
     using game::ImpactWeight;
     const auto stands = [](ImpactWeight weight) {
         game::ImpactShow show;
@@ -1069,19 +1161,6 @@ TEST("Wucht: ein Ultimate steht laenger als ein Finisher, das Blitzbild ist kurz
     CHECK_EQ(stands(ImpactWeight::Quick), 0.0f);
     CHECK_NEAR(stands(ImpactWeight::Finisher), 0.15f, 0.02f);
     CHECK_NEAR(stands(ImpactWeight::Ultimate), 0.3f, 0.02f);
-    game::ImpactShow show;
-    show.land(ImpactWeight::Ultimate);
-    CHECK(show.frame() == BlowFrame::InkOnPaper);
-    show.update(0.06f);
-    CHECK(show.frame() == BlowFrame::PaperOnInk);
-    show.update(0.06f);
-    CHECK(show.frame() == BlowFrame::None);
-    show.land(ImpactWeight::Ultimate);
-    CHECK(show.frame() == BlowFrame::None);
-    CHECK(show.frozen());
-    show.update(1.0f);
-    show.land(ImpactWeight::Finisher);
-    CHECK(show.frame() == BlowFrame::InkOnPaper);
 }
 
 TEST("Wucht: das Dunkel hebt sich nach dem Schlag und die Bilder laufen wieder") {

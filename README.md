@@ -75,7 +75,7 @@ Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC u
 **Steuerung (Action-Kamera):** Klick ins Spiel fängt die Maus, die Maus dreht die Kamera (Esc gibt sie frei) ·
 Fadenkreuz in der Bildmitte · WASD laufen · Shift sprinten · **rechte Maustaste halten: Ziel aufschalten** (der Gegner
 am nächsten zum Fadenkreuz; loslassen = freie Kamera) · Pfeiltasten links/rechts drehen · Mausrad Zoom ·
-**LMB (oder J) halten: Grundangriff** · **1–5 Klassenfähigkeiten** (gehen immer dorthin, wohin du zielst) · Leertaste springen, halten: Dampfschub (zündet auch im Sturzflug nach einem Luftabwurf) ·
+**LMB (oder J) halten: Grundangriff** · **1–5 Klassenfähigkeiten** (gehen immer dorthin, wohin du zielst) · Leertaste springen, halten: Dampfschub (zündet auch im Sturzflug nach einem Luftabwurf); Angriffe, Fähigkeiten und Ausweichen gehen auch in der Luft ·
 V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken · kein Blocken (Verteidigung: Ausweichsprint, Sprung, Bewegung) ·
 P Gruppenfenster (F Bots auffüllen, X Bot entfernen) · E Lift/Lohnkiste · **M Bezirkskarte mit Ereignissen** (Linksklick Markierung setzen / Farbe wechseln, Rechtsklick entfernen) · N kleine Karte nordwaerts/mitdrehend · L Ton an/aus ·
 +/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F4 Bildstil (A-F) ·
@@ -322,7 +322,7 @@ Wachen und Figuren ohne Klasse behalten das Schwert (`AttackStyle::Sword`).
 | Bollwerk | Saebel + Turmschild | Hieb 0,22/0,12/0,30 · Hieb 0,20/0,12/0,32 · Schildstoss 0,26/0,10/0,42 | 13 · 13 · 10 | Stoss: 1,6 m Rueckstoss, Taumeln, 2,5× Bedrohung (Hiebe 1,5×) | ~14 |
 | Feldscher | Laternenstab | Fegen 0,22/0,14/0,30 · Stoss 0,20/0,10/0,36 | 12 · 14 | Reichweite 2,9/3,2 m; **Funkenglut**: jeder Treffer heilt den schwaechsten Verbuendeten (14 m) um 4/6 | ~12 + ~7,6 Heilung/s |
 | Klinge | zwei Hackmesser | links/rechts/links je 0,10/0,08/0,14 · Kreuzhieb 0,16/0,12/0,28 | 8 · 8 · 8 · 20 | schnellste Kette, Finale breiter (2,2 m) | ~33 |
-| Ronin | Grosskatana | Bogen 0,22/0,12/0,24 · Bogen 0,22/0,12/0,26 · weiter Bogen 0,34/0,13/0,36 | 17 · 17 · 30 | beidhaendig, langsam, weit (3,0 bis 3,2 m) | ~35 |
+| Ronin | Grosskatana | Bogen 0,22/0,12/0,24 · Bogen 0,22/0,12/0,26 · weiter Bogen 0,34/0,13/0,36 | 17 · 17 · 30 | beidhaendig, langsam; jeder Hieb wirft eine Klingenwelle 13 m weit (80 % Schaden, durchschlagend) | ~35 |
 | Schuetze | Dampfbuechse | Schuss 0,08/0,04/0,30 (alle 0,42 s) | 11 | Kugel 24 m zum Fadenkreuz (Zielhilfe), auch im Laufen; nach 6 Schuessen 0,9 s Dampf ablassen | ~21 |
 
 \* mit Klassenfaktoren, Treffer jedes Schritts angenommen, ohne das fruehe Ketten (das bringt im Nahkampf rund 30 % mehr).
@@ -366,11 +366,11 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 | Schuetze | 3 Sogschritt | Sprint 5 m in Laufrichtung, unberuehrbar | 7 s |
 | Schuetze | 4 Druckfeld | 2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s | 12 s |
 | Schuetze | 5 Ueberdrucksalve | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s |
-| Ronin | 1 Sichelschlag | 3 m Vorstoss: wuchtiger Bogen zu 26, +1 Atem | 8 s |
-| Ronin | 2 Dampfmond | 2 m Schritt: Halbmond zu 22 in 4 m, +1 Atem | 10 s |
-| Ronin | 3 Eisenruhe | 2 s Haltung, 20 Schild: Abwehr kontert mit 18, +1 Atem (+2 mit Abwehr) | 12 s |
-| Ronin | 4 Wolkenpfad | 5 m Schritt: 12 Schaden im Weg, +1 Atem | 8 s |
-| Ronin | 5 Himmelsiegel | 4 s: vier Impulse zu 12 in 5 m, verbraucht Atem | 24 s |
+| Ronin | 1 Sichelschlag | 3 m Vorstoss: Sichelwelle zu 26 fliegt 15 m, +1 Atem | 8 s |
+| Ronin | 2 Dampfmond | 2 m Schritt: breite Mondwelle zu 22, 12 m, +1 Atem | 10 s |
+| Ronin | 3 Eisenruhe | 2 s Haltung, 20 Schild: Abwehr wirft Welle zu 18, +1 Atem (+2 mit Abwehr) | 12 s |
+| Ronin | 4 Wolkenpfad | 5 m Schritt: 12 Schaden, Welle zum Schluss, +1 Atem | 8 s |
+| Ronin | 5 Himmelsiegel | 4 s: vier Impulse zu 12, je acht Wellen, nutzt Atem | 24 s |
 
 **Atem des Ronin:** Jede vollendete Faehigkeit 1 bis 4 gibt einen Punkt, eine Abwehr in der Eisenruhe einen weiteren (hoechstens drei). Das Himmelsiegel
 verbraucht alle Punkte, jeder staerkt seine Impulse um 12 %. Drei Lampen an der Klinge und drei Felder in der Leiste zeigen den Vorrat.

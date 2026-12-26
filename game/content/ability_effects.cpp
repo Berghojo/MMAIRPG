@@ -21,7 +21,21 @@ float visualScale(const SkillDef& def) { return std::clamp(def.evolution.size, 0
 bool isEclipse(AbilityId id) { return id == AbilityId::EclipseDance; }
 bool hasBuiltInGhosts(AbilityId id) { return id == AbilityId::SlipstreamStep || id == AbilityId::Shadowstep || id == AbilityId::EclipseDance; }
 
-EffectKind sealOfClass(ClassId cls) { return cls == ClassId::Ronin ? EffectKind::MoonSeal : EffectKind::GroundRune; }
+struct Seal {
+    EffectKind kind = EffectKind::GroundRune;
+    SealMotif motif = SealMotif::Gears;
+};
+Seal sealOfClass(ClassId cls) {
+    switch (cls) {
+        case ClassId::Ronin: return {EffectKind::MoonSeal, SealMotif::Gears};
+        case ClassId::Feldscher: return {EffectKind::GroundRune, SealMotif::Petals};
+        case ClassId::Klinge: return {EffectKind::GroundRune, SealMotif::Blades};
+        case ClassId::Schuetze: return {EffectKind::GroundRune, SealMotif::Reticle};
+        case ClassId::Bollwerk:
+        case ClassId::Count: break;
+    }
+    return {};
+}
 bool liesOnGround(EffectKind kind) {
     return kind == EffectKind::GroundRune || kind == EffectKind::MoonSeal || kind == EffectKind::GroundCrack || kind == EffectKind::Shockwave;
 }
@@ -31,7 +45,7 @@ struct Brush {
     EffectPalette palette;
     const EffectAnchor& at;
     std::vector<EffectShape>& out;
-    EffectKind seal = EffectKind::GroundRune;
+    Seal seal{};
 
     EffectShape& add(EffectKind kind, Vec3 offset, float size, float age) {
         EffectShape s;
@@ -46,6 +60,11 @@ struct Brush {
         s.seed = float(out.size() % 7) * 0.37f;
         out.push_back(s);
         return out.back();
+    }
+    EffectShape& add(Seal figure, Vec3 offset, float size, float age) {
+        EffectShape& s = add(figure.kind, offset, size, age);
+        s.span = float(int(figure.motif));
+        return s;
     }
     EffectShape& slash(float reach, float sweep, float tilt, float height, float age) {
         EffectShape& s = add(EffectKind::Slash, {0, height * at.scale, 0}, reach, age);
@@ -997,7 +1016,7 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
     const float beat = std::clamp(zone.sinceTick / std::max(def.tick, 0.1f), 0.0f, 1.0f);
     const ClassId cls = classOfAbility(skill.look);
     Brush b{zone.part > 0 ? AbilityVisualController::palette(skill, zoneDirection(skill, zone.part)) : AbilityVisualController::palette(skill), anchor, out, sealOfClass(classOfAbility(skill.look))};
-    const auto steady = [&](EffectKind kind, float size, float alpha = 0.65f) -> EffectShape& {
+    const auto steady = [&](auto kind, float size, float alpha = 0.65f) -> EffectShape& {
         EffectShape& s = b.add(kind, {}, size, STEADY_RUNE_AGE);
         s.alpha = alpha * shown;
         s.seed = float(zone.serial % 5) * 0.7f;
@@ -1190,7 +1209,29 @@ void appendProjectileEffect(AbilityId id, Vec3 pos, float yaw, std::vector<Effec
     b.add(EffectKind::Streak, {}, bolt ? 0.08f : 0.13f, 0.1f).height = bolt ? 2.0f : 1.45f;
 }
 
+void appendBladeWave(const SkillDef& def, Vec3 pos, float yaw, float width, float tilt, float metresLeft, std::vector<EffectShape>& out) {
+    constexpr int CRESCENTS = 3;
+    constexpr float CURVE = 1.55f, SWEEP = 2.3f, FULLY_DRAWN = 0.36f, FADE_METRES = 2.0f, SPACING = 0.3f;
+    const Vec3 forward{std::sin(yaw), 0, std::cos(yaw)};
+    const float strength = std::clamp(metresLeft / FADE_METRES, 0.0f, 1.0f);
+    EffectAnchor anchor;
+    anchor.yaw = yaw;
+    Brush b{AbilityVisualController::palette(def), anchor, out};
+    for (int k = 0; k < CRESCENTS; ++k) {
+        const float reach = width * CURVE * (1.0f - 0.16f * float(k));
+        anchor.pos = pos - forward * (reach + SPACING * float(k));
+        EffectShape& crescent = b.slash(reach, SWEEP, tilt, 0, FULLY_DRAWN + 0.05f * float(k));
+        crescent.alpha = strength * (k == 0 ? 1.5f : 1.0f - 0.3f * float(k));
+        crescent.seed = 0.17f * float(k);
+    }
+    anchor.pos = pos - forward * 0.2f;
+    EffectShape& wake = b.add(EffectKind::Streak, {}, 0.09f, 0.1f);
+    wake.height = 1.8f * width, wake.alpha = 0.8f * strength;
+}
+
 void appendProjectileEffect(const SkillDef& def, int generation, Vec3 pos, float yaw, std::vector<EffectShape>& out) {
+    constexpr float SMALL_WAVE = 0.55f, STEADY = 10.0f;
+    if (def.waveRange > 0) return appendBladeWave(def, pos, yaw, SMALL_WAVE, 0.0f, STEADY, out);
     if (def.build.invested() == 0) return appendProjectileEffect(def.look, pos, yaw, out);
     EffectAnchor anchor;
     anchor.pos = pos, anchor.yaw = yaw;

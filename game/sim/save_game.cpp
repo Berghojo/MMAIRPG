@@ -22,6 +22,8 @@ constexpr float FARTHEST_PIN = 100000.0f;
 const NameTable<ClassId> CLASS_NAMES = {{"bollwerk", ClassId::Bollwerk}, {"feldscher", ClassId::Feldscher},
                                         {"klinge", ClassId::Klinge},     {"schuetze", ClassId::Schuetze},
                                         {"ronin", ClassId::Ronin}};
+const NameTable<DramaLevel> DRAMA_NAMES = {
+    {dramaName(DramaLevel::Full), DramaLevel::Full}, {dramaName(DramaLevel::Calm), DramaLevel::Calm}, {dramaName(DramaLevel::Off), DramaLevel::Off}};
 const NameTable<Sex> SEX_NAMES = {{"m", Sex::Male}, {"w", Sex::Female}};
 const NameTable<QuestProgress::State> QUEST_STATES = {
     {"gesperrt", QuestProgress::Locked}, {"offen", QuestProgress::Active}, {"erledigt", QuestProgress::Done}};
@@ -123,10 +125,10 @@ std::filesystem::path fromEnvironment(const char* name) {
 std::string writeSave(const SaveGame& save) {
     std::ostringstream out;
     out << "{\n  \"version\": " << SAVE_VERSION << ",\n  \"level\": " << save.level << ",\n  \"xp\": " << save.xp
-        << ",\n  \"coins\": " << save.coins << ",\n  \"keyLevel\": " << save.keyLevel << ",\n  \"gear\": " << save.gear
-        << ",\n  \"impactFrames\": " << (save.impactFrames ? "true" : "false");
+        << ",\n  \"coins\": " << save.coins << ",\n  \"keyLevel\": " << save.keyLevel << ",\n  \"gear\": " << save.gear;
     if (save.cls)
         out << ",\n  \"class\": " << quoted(nameOf(*save.cls, CLASS_NAMES)) << ",\n  \"sex\": " << quoted(nameOf(save.sex, SEX_NAMES));
+    out << ",\n  \"drama\": " << quoted(nameOf(save.drama, DRAMA_NAMES));
     if (save.appearance) writeAppearance(out, *save.appearance);
     writeList(out, "items", save.items, [&](const auto& item) {
         out << "{\"id\": " << quoted(item.first) << ", \"count\": " << item.second << "}";
@@ -195,6 +197,12 @@ AbilityBuild readNodes(const JsonReader& entry) {
     }
     return build;
 }
+
+bool flashesWereSwitchedOff(const JsonReader& r) {
+    bool flashes = true;
+    r.flag("impactFrames", flashes);
+    return !flashes;
+}
 }  // namespace
 
 bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& problems) {
@@ -213,7 +221,8 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
     r.whole("coins", save.coins, 0, MAX_COUNT);
     r.whole("keyLevel", save.keyLevel, 1, MAX_KEY_LEVEL);
     r.number("gear", save.gear, 1.0f, MAX_GEAR);
-    r.flag("impactFrames", save.impactFrames);
+    if (r.has("drama")) r.choice("drama", save.drama, DRAMA_NAMES);
+    else if (flashesWereSwitchedOff(r)) save.drama = DramaLevel::Calm;
     if (r.has("class")) {
         ClassId cls = ClassId::Klinge;
         r.choice("class", cls, CLASS_NAMES);

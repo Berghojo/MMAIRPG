@@ -138,6 +138,8 @@ struct MotionDef {
     float brush = 1;
 };
 constexpr int MAX_EXTRA_STAGES = 3;
+/** Strength of a blade wave compared with the cut it leaves. */
+constexpr float WAVE_SHARE = 0.8f;
 
 enum class Targeting : uint8_t { FreeAim, SoftEnemy, SoftAlly, Self };
 
@@ -152,6 +154,7 @@ enum class AbilityCue : uint8_t {
     Deploy,   // the ability's zone appears
     Blink,    // collision-safe teleport along the whole path
     Evolve,   // an evolved trigger with a fixed moment (AbilityMarker::trigger)
+    Wave,     // a blade wave alone, without a cut up close
 };
 
 enum class AbilityVfx : uint8_t {
@@ -310,6 +313,7 @@ struct SkillDef {
     float pathWidth = 0;                 // enemies this close to the travelling caster are hit once
     float allyRadius = 0;
     float projectileSpeed = 44;
+    float waveRange = 0;                 // metres a Strike or Burst flies on as blade waves, 0 = none
     bool pierce = false;
     float evadeFrom = 0, evadeTo = 0;    // untouchable in this window
 

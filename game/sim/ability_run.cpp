@@ -75,7 +75,7 @@ bool WorldSim::glide(Actor& a, Vec2 step, float seconds, bool throughBodies) {
         if (open < BLOCKED_PROGRESS * part) return false;
         const Vec2 before = flat(a.anim.pos);
         const Vec2 next = before + direction * open;
-        if (ground_.height(next.x, next.y, a.anim.pos.y) < a.anim.pos.y - LEDGE_DROP) return false;
+        if (!a.anim.airborne && ground_.height(next.x, next.y, a.anim.pos.y) < a.anim.pos.y - LEDGE_DROP) return false;
         a.anim.velocity = direction * (open / partSeconds);
         moveActor(a, direction, open / partSeconds, partSeconds, false);
         if (dot(flat(a.anim.pos) - before, direction) < BLOCKED_PROGRESS * open) return false;
@@ -118,6 +118,7 @@ AbilityRun WorldSim::planAbility(Actor& a, int slot, int targetId) {
     run.target = targetId;
     run.origin = run.stageOrigin = a.anim.pos;
     run.momentum = std::clamp(a.momentum, 0.0f, 1.0f);
+    run.aloft = a.anim.airborne;
     run.breath = sk.breath.power > 0 ? a.breath : 0;
     const Actor* t = targetId ? find(targetId) : nullptr;
     const Vec2 facing = headingOf(a.anim.yaw);
@@ -137,7 +138,7 @@ AbilityRun WorldSim::planAbility(Actor& a, int slot, int targetId) {
 
 bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     if (slot < 0 || slot >= SKILL_SLOTS || !a.alive() || a.faction != Faction::Player) return false;
-    if (!skillReady(a, slot) || a.dashTime > 0 || a.anim.airborne) return false;
+    if (!skillReady(a, slot) || a.dashTime > 0 || a.anim.diving) return false;
     if (const SkillDef* current = runningAbility(a); current && a.ability.time < current->cancel.chainFrom) return false;
     if (a.anim.action == Action::Dodge && a.anim.actionTime < DODGE_BURST) return false;
     const SkillDef& sk = skillOf(a, slot);
@@ -196,22 +197,25 @@ void WorldSim::travelAbility(Actor& a, const SkillDef& sk, float from, float to)
     }
     run.pending = run.pending + Movement::step(motion, f0, f1, run.direction, run.side) * run.stageShare;
     run.pendingSeconds += to - from;
-    if (motion.mode == MotionMode::Leap) a.anim.airborne = f1 < 1.0f;
+    const bool leaps = motion.mode == MotionMode::Leap && !run.aloft;
+    if (leaps) a.anim.airborne = f1 < 1.0f;
     if (length(run.pending) < SMALLEST_GLIDE && f1 < 1.0f) return;
     if (!run.obstructed) {
         const Vec3 start = a.anim.pos;
         const Vec2 before = flat(start);
         const float travelled = run.travelled;
         const bool leaping = a.anim.airborne;
-        a.anim.airborne = false;
-        a.anim.pos.y = ground_.height(before.x, before.y, a.anim.pos.y);
+        if (!run.aloft) {
+            a.anim.airborne = false;
+            a.anim.pos.y = ground_.height(before.x, before.y, a.anim.pos.y);
+        }
         run.obstructed = !glide(a, run.pending, run.pendingSeconds, motion.throughBodies);
         a.anim.airborne = leaping;
         run.travelled += length(flat(a.anim.pos) - before);
         brushPast(a, sk, before);
         raiseTravel(a, sk, start, travelled, run.travelled);
     }
-    if (motion.mode == MotionMode::Leap) a.anim.pos.y = ground_.height(a.anim.pos.x, a.anim.pos.z, run.stageOrigin.y) + leapHeight(motion, f1);
+    if (leaps) a.anim.pos.y = ground_.height(a.anim.pos.x, a.anim.pos.z, run.stageOrigin.y) + leapHeight(motion, f1);
     run.pending = {};
     run.pendingSeconds = 0;
 }
@@ -244,23 +248,51 @@ void WorldSim::strike(Actor& a, const SkillDef& sk, int slot, float reach, float
     const float amount = sk.damage * scale * outgoing(a) * (1.0f + MOMENTUM_POWER * a.ability.momentum);
     const float share = std::min(scale, 1.0f);
     bool inReach = false, landed = false;
+    std::vector<int> struck;
     for (Actor& o : actors_) {
         if (!hostileTo(a, o)) continue;
         const Vec2 d = flat(o.anim.pos) - flat(a.anim.pos);
         const float distance = length(d);
-        if (distance > reach + reachOfBody(o) || std::abs(o.anim.pos.y - a.anim.pos.y) > REACH_HEIGHT * o.anim.scale) continue;
+        if (distance > reach + reachOfBody(o) || std::abs(o.anim.pos.y - a.anim.pos.y) > (a.anim.airborne ? AIR_ABILITY_REACH : REACH_HEIGHT * o.anim.scale)) continue;
         if (halfAngle < FULL_CIRCLE_CONE && distance > STRIKE_POINT_BLANK && std::abs(angleDiff(a.anim.yaw, yawOf(d))) > halfAngle) continue;
         inReach = true;
         if (brushIsItsBlow(sk) && std::find(a.ability.brushed.begin(), a.ability.brushed.end(), o.id) != a.ability.brushed.end()) continue;
+        struck.push_back(o.id);
         skillHit(a, o, sk, amount, d, {sk, slot, o.anim.pos, unitOr(d, headingOf(a.anim.yaw)), o.id, 0, share});
         landed = true;
     }
-    if (!inReach) return;
+    if (sk.waveRange > 0) sendWaves(a, sk, slot, reach, halfAngle, scale, struck);
+    if (!inReach && sk.waveRange <= 0) return;
     const Vec2 heading = headingOf(a.anim.yaw);
     const float ahead = halfAngle < FULL_CIRCLE_CONE ? STRIKE_CENTRE * reach : 0;
     raise(a, TriggerEvent::Strike, {sk, slot, a.anim.pos + Vec3{heading.x * ahead, 0, heading.y * ahead}, heading, 0, 0, share});
     if (!landed) return;
     a.hitStop = std::max(a.hitStop, STRIKE_HOLD);
+}
+
+void WorldSim::sendWaves(Actor& a, const SkillDef& sk, int slot, float reach, float halfAngle, float scale, const std::vector<int>& struck) {
+    constexpr int RING_BLADES = 8;
+    constexpr float STEEPEST_RING = 2.0f, RING_LANDS_AT = 0.7f;
+    constexpr float RING_WIDTH_SHARE = 0.25f, CONE_WIDTH_SHARE = 0.4f, WAVE_TILT = 0.3f;
+    if (predicting_) return;
+    const bool ring = halfAngle >= FULL_CIRCLE_CONE;
+    const Actor* mark = ring ? nearestEnemy(a, a.anim.pos, sk.waveRange, 0) : a.ability.target ? find(a.ability.target) : nullptr;
+    if (mark && !hostileTo(a, *mark)) mark = nullptr;
+    const Vec2 ahead = mark ? unitOr(flat(mark->anim.pos) - flat(a.anim.pos), headingOf(a.anim.yaw)) : headingOf(a.anim.yaw);
+    const float amount = sk.damage * WAVE_SHARE * scale * outgoing(a) * (1.0f + MOMENTUM_POWER * a.ability.momentum);
+    const int blades = ring ? RING_BLADES : 1;
+    for (int k = 0; k < blades; ++k) {
+        Projectile wave = abilityShot(a, sk, slot, rotateOnGround(ahead, 2 * PI * float(k) / float(blades)), amount);
+        wave.left = sk.waveRange;
+        wave.share = std::min(scale, 1.0f) * WAVE_SHARE;
+        wave.width = ring ? RING_WIDTH_SHARE * reach : CONE_WIDTH_SHARE * reach * std::sin(std::min(halfAngle, 0.5f * PI));
+        wave.tilt = ring ? 0.0f : WAVE_TILT;
+        wave.pierces = MAX_WAVE_BODIES;
+        wave.hits = struck;
+        if (ring && a.anim.airborne) wave.climb = std::max(-STEEPEST_RING, (ground_.height(wave.pos.x, wave.pos.z, wave.pos.y) - a.anim.pos.y) / (RING_LANDS_AT * sk.waveRange));
+        if (k == 0 && mark) wave.climb = climbTowards(mark, wave.pos, a.anim.airborne);
+        bornProjectiles_.push_back(std::move(wave));
+    }
 }
 
 void WorldSim::supportAllies(Actor& a, const SkillDef& sk, float scale) {
@@ -271,6 +303,10 @@ void WorldSim::supportAllies(Actor& a, const SkillDef& sk, float scale) {
         skillReachAlly(a, o, sk, strength);
         raise(a, TriggerEvent::Heal, {sk, a.ability.slot, o.anim.pos, headingOf(a.anim.yaw), o.id, 0, std::min(scale, 1.0f)});
     }
+}
+
+namespace {
+constexpr float WAVE_REACH = 3.0f, WAVE_ANGLE = 1.2f;
 }
 
 void WorldSim::fireMarker(Actor& a, const SkillDef& sk, int index) {
@@ -290,6 +326,7 @@ void WorldSim::fireMarker(Actor& a, const SkillDef& sk, int index) {
             if (!m.recast) raise(a, TriggerEvent::Pulse, {sk, a.ability.slot, a.anim.pos, headingOf(a.anim.yaw), 0, 0, share});
             break;
         }
+        case AbilityCue::Wave: sendWaves(a, sk, a.ability.slot, WAVE_REACH, WAVE_ANGLE, m.scale, a.ability.brushed); break;
         case AbilityCue::Support: supportAllies(a, sk, m.scale); break;
         case AbilityCue::Infuse: {
             Actor* patient = a.ability.target ? find(a.ability.target) : nullptr;
@@ -378,7 +415,7 @@ bool WorldSim::advanceAbility(Actor& a, float dt) {
     }
     a.speed = length(a.anim.velocity);
     if (!a.anim.airborne) a.anim.pos.y = ground_.height(a.anim.pos.x, a.anim.pos.z, a.anim.pos.y);
-    a.anim.vertVel = 0;
+    if (!run.aloft) a.anim.vertVel = 0;
     return true;
 }
 
@@ -386,10 +423,11 @@ void WorldSim::finishAbility(Actor& a) { a.ability = {}; }
 
 void WorldSim::breakAbility(Actor& a, int by) {
     const int slot = a.ability.slot;
+    const bool aloft = a.ability.aloft && a.anim.airborne;
     const SkillDef& sk = *runningAbility(a);
     abandonSkill(a);
     a.cooldown[size_t(slot)] = sk.cooldown * BROKEN_COOLDOWN_SHARE;
-    a.anim.airborne = false;
+    a.anim.airborne = aloft;
     startAction(a, Action::Hit);
     events_.push_back({CombatEvent::AbilityBroken, by, a.id, 0, a.anim.pos + Vec3{0, 1.9f, 0}, slot});
 }
@@ -417,6 +455,7 @@ void WorldSim::deployZone(Actor& a, const SkillDef& sk) {
         const Vec2 ahead = flat(a.anim.pos) + headingOf(a.anim.yaw) * sk.zone.ahead;
         if (walkable(a, ahead.x, ahead.y)) pos = {ahead.x, ground_.height(ahead.x, ahead.y, a.anim.pos.y), ahead.y};
     }
+    if (a.anim.airborne) pos.y = ground_.height(pos.x, pos.z, pos.y);
     placeZone(a, sk, a.ability.slot, 0, pos, a.anim.yaw, zones_);
 }
 

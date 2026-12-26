@@ -34,7 +34,7 @@ std::array<ClassDef, size_t(ClassId::Count)> makeClasses() {
     c[size_t(ClassId::Feldscher)] = describe("Feldscher", "Heiler", PartyRole::Healer, AttackStyle::LanternStaff, 150, 0.6f, 1.0f, 7.0f);
     c[size_t(ClassId::Klinge)] = describe("Klinge", "Nahkampf", PartyRole::Damage, AttackStyle::DualCleaver, 160, 1.15f, 1.0f, 1.6f);
     c[size_t(ClassId::Schuetze)] = describe("Schuetze", "Fernkampf", PartyRole::Damage, AttackStyle::Rifle, 135, 1.1f, 1.0f, 11.0f);
-    c[size_t(ClassId::Ronin)] = describe("Ronin", "Nahkampf", PartyRole::Damage, AttackStyle::GreatKatana, 175, 1.1f, 1.1f, 2.0f);
+    c[size_t(ClassId::Ronin)] = describe("Ronin", "Fernkampf", PartyRole::Damage, AttackStyle::GreatKatana, 175, 1.1f, 1.1f, 8.0f);
     setCombatStats(c[size_t(ClassId::Bollwerk)], 30, 0.05f, 1.5f, 1.0f);
     setCombatStats(c[size_t(ClassId::Feldscher)], 12, 0.05f, 1.5f, 1.15f);
     setCombatStats(c[size_t(ClassId::Klinge)], 15, 0.20f, 1.75f, 1.0f);
@@ -103,6 +103,8 @@ std::array<BasicAttack, 6> makeAttacks() {
         a.step[0] = step(0.22f, 0.12f, 0.24f, 17, 3.0f, 1.2f);
         a.step[1] = step(0.22f, 0.12f, 0.26f, 17, 3.0f, 1.2f);
         a.step[2] = step(0.34f, 0.13f, 0.36f, 30, 3.2f, 0.8f);
+        a.projectileSpeed = 26;
+        for (int k = 0; k < 3; ++k) a.step[size_t(k)].waveRange = 13, a.step[size_t(k)].waveWidth = k < 2 ? 0.9f : 1.4f;
     }
     {  // Sword: the classic combo (enemies, guards); mirrors actionDuration / inHitWindow in character.cpp
         BasicAttack& a = b[size_t(AttackStyle::Sword)];
