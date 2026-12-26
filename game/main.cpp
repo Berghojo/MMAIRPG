@@ -128,7 +128,7 @@ void usage() {
         "                            kopf (Nahansicht), hut (Kopfbedeckung zeigen), feld<n> (Zeile n oeffnen), wahl<n> (Wert n waehlen), z. B. aussehen,ratfolk,kopf\n"
         "  --entwicklung <a>/<b>/<c>[+123K]  Raenge je Richtung (0-3), Bruecken 1-3, K = Krone; fuer --faehigkeit, --bildfolge, --ui entwicklung\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
-        "  --npcs <n>                Stadtbewohner (Standard 400, 0 = keine)\n"
+        "  --npcs <n>                Stadtbewohner (Standard 500, 0 = keine)\n"
         "  --showcase <all|klassen|zivil|0..15>  Figurentypen ansehen (mit --camera; 0-9 die zehn Klassenfiguren, 10 Schrotthund,\n"
         "                           12 Boss, 13/14 Unterstadt-Gegner, 15 Grundfigur; klassen = alle zehn mit gezogener Waffe)\n"
         "  --kunststil <A..F>        Bildstil (im Spiel F4 schaltet weiter): A Grounded, B Stylized PBR,\n"

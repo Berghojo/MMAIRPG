@@ -758,7 +758,16 @@ void WorldSim::forfeitBegunEvents() {
         if (e.def >= 0 && e.begun()) forfeit(e, true);
 }
 
+void WorldSim::yieldToColossus() {
+    for (WorldEvent& e : worldEvents_) {
+        disengage(e);
+        forfeit(e, false);
+    }
+    worldEvents_.clear();
+}
+
 void WorldSim::leavePastPhase() {
+    if (district()) noticePhase();
     for (WorldEvent& e : worldEvents_) {
         const EventDef& def = eventDefs_->events[size_t(e.def)];
         if (e.engaged || (eventFits(def, eventPlace(e)) && !outOfZone(e))) continue;

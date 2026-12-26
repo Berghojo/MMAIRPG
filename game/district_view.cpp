@@ -21,7 +21,6 @@ constexpr float TETHER_METRES = 110.0f;
 constexpr double TETHER_WISPS = 0.55;
 constexpr float ALARM_MARGIN = 34.0f;
 constexpr int SOLDIERS_IN_BATTLE = 26;
-constexpr int NPC_DEFAULT_COUNT = 1000;
 constexpr float FALL_ACCELERATION = 7.0f, REBUILD_CLIMB = 1.2f;
 constexpr float COLLAPSE_METRES = 320.0f, COLLAPSE_SHAKE_METRES = 160.0f;
 constexpr float COLLAPSE_PUFFS_PER_SECOND = 150.0f;
@@ -172,6 +171,7 @@ void Game::tendTownMood() {
     mood.alarm = sim_->colossusFights() ? def->colossus.arena + ALARM_MARGIN : 0.0f;
     mood.gathering = phase.gathering;
     if (sim_->colossusFights()) mood.front = sim_->colossusMarches() ? sim_->colossus().at : sim_->colossalField(), mood.soldiers = SOLDIERS_IN_BATTLE;
+    mood.residents = std::min(1.0f, phase.townsfolk);
     npcs_->setMood(mood);
     std::vector<int> lost;
     const DistrictStatus& status = districts_->status(map_.id);

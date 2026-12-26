@@ -833,7 +833,7 @@ DensityReport measureDensity(int bubble, float seconds, bool print = false) {
 TEST("NPC-Dichte: um den Spieler sind genug Stadtbewohner") {
     const DensityReport off = measureDensity(0, 900.0f, true);
     const DensityReport on = measureDensity(game::NPC_BUBBLE_TARGET, 900.0f, true);
-    CHECK(on.r30 >= 12.0f);
+    CHECK(on.r30 >= float(game::NPC_BUBBLE_NEAR_TARGET) * 0.4f);
     CHECK(on.r60 > off.r60 * 1.5f);
     CHECK(on.r120 > off.r120);
     CHECK(on.r80min >= float(game::NPC_BUBBLE_TARGET) * 0.6f);

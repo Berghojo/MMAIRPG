@@ -436,7 +436,7 @@ Marktständen, Stadtmauer mit Tortürmen; draußen Schlackehalden und tote Bäum
 
 ## Stadtbewohner (NPC-KI)
 
-Rund 260 Stadtbewohner (`--npcs <n>`, 0 = keine) beleben Straßen und Marktplatz: Arbeiter pendeln
+Bis zu 500 Stadtbewohner (`--npcs <n>`, 0 = keine) beleben Straßen und Marktplatz: Arbeiter pendeln
 zwischen Haustür, Fabriktor und Wirtshaus, Händler stehen hinter ihren Ständen und preisen Ware an,
 Laternenanzünder gehen in der Dämmerung die Gaslaternen ab, die Stadtwache in Dampfrüstung geht
 Streife, Bettler und Flaneure sitzen auf Bänken, Gassenkinder rennen herum, Trägerautomaten
@@ -487,7 +487,7 @@ ziehen zufaellige Gruppen durch die Gebiete, auch durch die Stadtbezirke. Felder
 
 Jede Karte ist ein Bezirk mit eigenem Lauf: Alltag, Vorzeichen, Angriff eines Titanen, Nachspiel, Wiederaufbau, Fest. Die Titanen sind 87 bis 114 m
 hoch, ziehen auf wechselnden Wegen durch die ganze Stadt zu ihrem Ziel und reissen dabei echte Haeuser ein; die Ruinen bleiben, bis sie hinter Geruesten wieder
-wachsen. Vor, bei und hinter ihnen laufen mehrere Ereignisse zugleich: Barrikaden und Koeder lenken den Titanen um, Bewohner fliehen, Stadtwachen kaempfen und fallen.
+wachsen. Erhebt sich ein Titan, scheitern alle anderen Ereignisse, und bis zu seinem Ende zaehlt nur er: Bewohner fliehen, Stadtwachen kaempfen und fallen.
 Der Zustand der Welt wird gespeichert. **O** oeffnet die Weltlage.
 
 | Karte | Titan |

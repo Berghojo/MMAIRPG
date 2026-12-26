@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <set>
@@ -11,6 +13,9 @@
 #include "game/content/titan_legs.hpp"
 #include "game/sim/combat_net.hpp"
 #include "game/sim/district_world.hpp"
+#include "engine/core/jobs.hpp"
+#include "game/content/npc_wardrobe.hpp"
+#include "game/sim/npc.hpp"
 #include "game/sim/open_way.hpp"
 #include "game/sim/sector_collision.hpp"
 #include "game/sim/world_sim.hpp"
@@ -141,7 +146,7 @@ TEST("Bezirke: Definitionen laden fehlerfrei und jede Karte hat eine") {
 }
 
 TEST("Bezirke: Phasendauern liegen in den vorgesehenen Grenzen") {
-    const float limits[game::DISTRICT_PHASES][2] = {{180, 360}, {5, 10}, {15, 30}, {15, 30}, {45, 90}, {15, 30}};
+    const float limits[game::DISTRICT_PHASES][2] = {{180, 360}, {5, 10}, {15, 40}, {15, 30}, {45, 90}, {15, 30}};
     for (const game::DistrictDef& def : shippedDistricts().districts)
         for (int p = 0; p < game::DISTRICT_PHASES; ++p) {
             CHECK(def.phases[size_t(p)].minutes.min >= limits[p][0]);
@@ -512,7 +517,7 @@ TEST("Koloss: laeuft die Zeit ab, zieht er ab und der Bezirk bleibt beschaedigt"
     Arena arena;
     arena.startEncounter();
     arena.world.credit(HERE, "Held", game::ContributionKind::Damage, 20);
-    for (int second = 0; second < 32 * 60 && arena.status().phase == DistrictPhase::Encounter; ++second) {
+    for (int second = 0; second < 40 * 60 && arena.status().phase == DistrictPhase::Encounter; ++second) {
         arena.world.attend(HERE);
         arena.world.advance(1.0f);
     }
@@ -555,19 +560,27 @@ TEST("Koloss: laufen alle Helden davon, ist der Kampf nach kurzer Frist verloren
 TEST("Koloss: wer sich zu ihm zurueckkaempft, verliert den Kampf nicht, blosses Umherstreifen rettet ihn nicht") {
     Arena arena;
     joinFight(arena);
-    const auto ring = [&](float distance) {
+    const auto put = [&](Vec2 at) {
         game::CharacterState& hero = arena.sim->player().anim;
-        const Vec2 at = arena.sim->colossus().at + Vec2{distance, 0};
         hero.pos = {at.x, arena.sim->floorAt(at), at.y};
         hero.velocity = {0, 0};
     };
-    for (float distance = 260; distance > 90; distance -= 15) {
-        ring(distance);
+    const auto towardsColossus = [&] {
+        const Vec3 at = arena.sim->player().anim.pos;
+        return arena.sim->colossus().at - Vec2{at.x, at.z};
+    };
+    put(arena.sim->colossus().at + Vec2{260, 0});
+    for (int stride = 0; stride < 11 && length(towardsColossus()) > 105.0f; ++stride) {
+        const Vec3 at = arena.sim->player().anim.pos;
+        put(Vec2{at.x, at.z} + normalize(towardsColossus()) * 15.0f);
         arena.run(game::DESERTION_SECONDS * 0.4f);
         CHECK(arena.sim->colossusFights());
     }
+    const Vec2 lair = arena.sim->colossus().at;
+    const Vec2 outskirts = arena.node(arena.def().colossus.route.goal).field;
+    const Vec2 outward = normalize(outskirts - lair);
     for (int s = 0; s < int(game::DESERTION_SECONDS) + 12 && arena.sim->colossusFights(); ++s) {
-        ring(s % 2 ? 240.0f : 200.0f);
+        put(outskirts + outward * (s % 2 ? 40.0f : 0.0f));
         arena.run(1.0f);
     }
     CHECK(arena.status().outcome == EncounterOutcome::Lost);
@@ -603,9 +616,10 @@ TEST("Koloss: hat ihn noch niemand getroffen, zieht er ohne Helden weiter") {
     arena.startEncounter();
     CHECK(!arena.status().encounter.joined);
     arena.stand(arena.node(arena.def().colossus.route.goal).field);
-    arena.holdGround(game::DESERTION_SECONDS * 2.6f);
+    const Vec2 start = arena.sim->colossus().at;
+    arena.holdGround(game::DESERTION_SECONDS * 1.5f);
     CHECK(arena.sim->colossusFights());
-    CHECK(arena.sim->colossusMarches());
+    CHECK(length(arena.sim->colossus().at - start) > 20.0f);
 }
 
 TEST("Koloss: Vorarbeit in der Eskalation schwaecht ihn") {
@@ -1009,27 +1023,26 @@ TEST("Gefaehrten: wer abgehaengt wird, schliesst auf der Hoehe des Anfuehrers wi
     }
 }
 
-TEST("Kampfzonen: vor, bei und hinter dem Koloss laufen zugleich Ereignisse, hoechstens acht") {
+TEST("Kampfzonen: erhebt sich der Koloss, scheitern alle anderen Ereignisse und es kommen keine neuen") {
     for (const MapId map : {MapId::Innenstadt, MapId::Hafenviertel}) {
         Arena arena(map);
+        arena.world.enterPhase(map, DistrictPhase::Escalation);
+        arena.run(40.0f);
+        CHECK(!arena.sim->worldEvents().empty());
+        const game::WorldEvent joined = arena.sim->worldEvents().front();
+        arena.stand(arena.sim->eventFocus(joined));
+        arena.run(1.0f);
+        CHECK(arena.sim->worldEvents().front().engaged);
         arena.startEncounter();
-        std::set<game::EncounterZone> seen;
-        size_t most = 0;
-        for (int second = 0; second < 330 && arena.sim->colossusFights(); ++second) {
-            arena.world.encounter(map).pressure = 0.1f;
+        CHECK(arena.sim->worldEvents().empty());
+        CHECK(arena.noticed(game::RewardNotice::EventFailed));
+        const std::string& lost = game::eventCatalog().events[size_t(joined.def)].id;
+        CHECK(arena.world.status(map).tally.at(lost).times[size_t(game::EventOutcome::Timeout)] == 1);
+        for (int second = 0; second < 90 && arena.sim->colossusFights(); ++second) {
             arena.stand(arena.sim->colossalField() + Vec2{60, 0});
             arena.run(1.0f);
-            for (const game::WorldEvent& e : arena.sim->worldEvents()) {
-                const bool fresh = seen.insert(e.zone).second;
-                if (fresh) std::cout << "        " << game::mapInfo(map).key << " nach " << second << " s: " << game::eventCatalog().events[size_t(e.def)].name << "\n";
-            }
-            most = std::max(most, arena.sim->worldEvents().size());
+            CHECK(arena.sim->worldEvents().empty());
         }
-        CHECK(seen.count(game::EncounterZone::Front) == 1);
-        CHECK(seen.count(game::EncounterZone::Active) == 1);
-        CHECK(seen.count(game::EncounterZone::Rear) == 1);
-        CHECK(most >= 3);
-        CHECK(most <= size_t(game::MOST_DISTRICT_EVENTS));
     }
 }
 
@@ -1357,4 +1370,80 @@ TEST("Titanenfigur: jeder Koloss hat seine Figur und eine eigene Fortbewegung") 
         }
     }
     CHECK_EQ(gaits.size(), size_t(game::MAP_COUNT));
+}
+
+namespace {
+struct StreetLife {
+    int seen = 0, standing = 0, samples = 0;
+    std::array<int, size_t(game::NpcActivity::Count)> idlers{};
+    float standingShare() const { return float(standing) / float(std::max(seen, 1)); }
+    float around() const { return float(seen) / float(std::max(samples, 1)); }
+};
+
+StreetLife watchStreet(game::MapId id, float hour, game::DistrictPhase phase) {
+    constexpr float STEP = 0.1f;
+    constexpr int SETTLING_TICKS = 900, TICKS = 2400, SAMPLE_EVERY = 50;
+    const mmtest::LoadedMap& map = mmtest::loadedMap(id);
+    const game::DistrictDef* def = shippedDistricts().of(id);
+    CHECK(def != nullptr);
+    Heightfield hf;
+    game::WorldSim world(hf, 1, [](float, float, float, std::vector<Collider>&) {});
+    world.enemyGroupsTarget = 0;
+    world.spawnPlayer("P", def->heart);
+    game::NpcWorld nw;
+    nw.blocked = [&](float x, float z) {
+        float y = 0;
+        return !map.data.collision.groundHeight(x, z, 20.0f, 25.0f, y);
+    };
+    game::NpcSim npcs(map.data.cityNav, 1337u, std::move(nw));
+    const float residents = def->phase(phase).townsfolk, folk = game::mapInfo(id).townsfolk;
+    game::NpcSim::TownMood mood;
+    mood.centre = def->heart;
+    mood.gathering = def->phase(phase).gathering;
+    mood.residents = std::min(1.0f, residents);
+    npcs.setMood(mood);
+    npcs.bubbleTarget = int(std::lround(float(game::NPC_BUBBLE_TARGET) * folk * residents));
+    npcs.bubbleNearTarget = int(std::lround(float(game::NPC_BUBBLE_NEAR_TARGET) * folk * residents));
+    npcs.populate(int(std::lround(float(game::NPC_DEFAULT_COUNT) * folk)), hour, game::districtRoleMix(id));
+    static JobSystem jobs(3);
+    StreetLife life;
+    for (int tick = 1; tick <= TICKS; ++tick) {
+        world.update(STEP, {});
+        npcs.update(STEP, hour, &world, &jobs);
+        if (tick < SETTLING_TICKS || tick % SAMPLE_EVERY != 0) continue;
+        ++life.samples;
+        const Vec3 hero = world.actors().front().anim.pos;
+        for (const game::Npc& n : npcs.npcs()) {
+            if (n.hidden || n.indoors || length(n.pos - Vec2{hero.x, hero.z}) > game::NPC_BUBBLE_RADIUS) continue;
+            ++life.seen;
+            if (length(n.vel) > 0.2f) continue;
+            ++life.standing;
+            ++life.idlers[size_t(n.activity)];
+        }
+    }
+    return life;
+}
+}
+
+TEST("Strassenleben: die meisten Buerger sind unterwegs statt herumzustehen") {
+    for (int m = 0; m < int(game::MAP_COUNT); ++m)
+        for (const float hour : {9.5f, 19.0f}) {
+            const StreetLife life = watchStreet(MapId(m), hour, DistrictPhase::Normal);
+            std::printf("        %s, %.1f Uhr: %.0f um den Helden, %.0f %% stehen;", game::mapInfo(MapId(m)).key, hour, life.around(), 100 * life.standingShare());
+            for (size_t a = 0; a < life.idlers.size(); ++a)
+                if (life.idlers[a] >= life.samples) std::printf(" %s %d", game::npcActivityName(game::NpcActivity(a)), life.idlers[a] / life.samples);
+            std::printf("\n");
+            CHECK(life.around() >= 15);
+            CHECK(life.around() <= 110);
+            CHECK(life.standingShare() < 0.2f);
+        }
+}
+
+TEST("Strassenleben: ein zerstoerter Bezirk ist fast menschenleer") {
+    for (int m = 0; m < int(game::MAP_COUNT); ++m)
+        for (const DistrictPhase phase : {DistrictPhase::Encounter, DistrictPhase::Aftermath}) {
+            const StreetLife life = watchStreet(MapId(m), 11.0f, phase);
+            std::printf("        %s, Phase %d: %.0f um den Helden, %.0f %% stehen\n", game::mapInfo(MapId(m)).key, int(phase), life.around(), 100 * life.standingShare());
+            CHECK(life.around() <= 25);
+        }
 }

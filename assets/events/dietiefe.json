@@ -6,7 +6,7 @@
       "map": "dietiefe",
       "announce": "Die Rostbuben kassieren ab. Nicht heute!",
       "prop": "prop_stall",
-      "patience": 240,
+      "patience": 480,
       "integrity": 170,
       "xp": 450,
       "coins": 60,
@@ -18,7 +18,7 @@
         {"at": [82, 191], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [3, 5], [0, -13]]}
       ],
       "stages": [
-        {"id": "halten", "text": "Schuetze die Haendler", "goal": "defend", "time": 240, "marker": "HAENDLER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}, {"delay": 80, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "halten", "text": "Schuetze die Haendler", "goal": "defend", "time": 360, "marker": "HAENDLER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}, {"delay": 80, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -27,7 +27,7 @@
       "map": "dietiefe",
       "announce": "Vermummte loeschen die Laternen. Es wird dunkel in der Tiefe!",
       "prop": "enemies/blacksteam/soul_lantern",
-      "patience": 240,
+      "patience": 480,
       "xp": 350,
       "coins": 45,
       "success": {"flags": {"generator_aus": 1}, "progress": -0.05},
@@ -38,7 +38,7 @@
         {"at": [78, 231], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [3, 5], [0, -13]]}
       ],
       "stages": [
-        {"id": "laternen", "text": "Entzuende die Laternen wieder", "goal": "valves", "time": 180, "marker": "LATERNE", "action": "Laterne entzuenden", "counter": "Laternen", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}, {"enemy": "shadow_knight", "count": 1}]}]}
+        {"id": "laternen", "text": "Entzuende die Laternen wieder", "goal": "valves", "time": 270, "marker": "LATERNE", "action": "Laterne entzuenden", "counter": "Laternen", "waves": [{"delay": 0, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "covenant_acolyte", "count": 2}, {"enemy": "shadow_knight", "count": 1}]}]}
       ]
     },
     {
@@ -47,7 +47,7 @@
       "map": "dietiefe",
       "announce": "Die Koechin muss kurz weg. Jemand muss ruehren!",
       "prop": "prop_noodle_stall",
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 45,
       "success": {"progress": -0.04},
@@ -58,7 +58,7 @@
         {"at": [28, 403], "entries": [[0, 25], [0, -25]]}
       ],
       "stages": [
-        {"id": "ruehren", "text": "Bleib am Kessel und ruehre", "goal": "hold", "time": 200, "amount": 60, "marker": "RUEHREN", "waves": [{"delay": 10, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}, {"delay": 42, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}]}
+        {"id": "ruehren", "text": "Bleib am Kessel und ruehre", "goal": "hold", "time": 300, "amount": 60, "marker": "RUEHREN", "waves": [{"delay": 10, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}, {"delay": 42, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -67,7 +67,7 @@
       "map": "dietiefe",
       "announce": "Die Pilzernte hat Beine bekommen!",
       "prop": "prop_fungus_cluster",
-      "patience": 240,
+      "patience": 480,
       "xp": 250,
       "coins": 45,
       "success": {"progress": -0.04},
@@ -78,7 +78,7 @@
         {"at": [-48, -563], "entries": [[-6, 24], [6, -24], [16, 4]], "objectives": [[-3, 13], [4, -4], [13, 3], [2, 6]]}
       ],
       "stages": [
-        {"id": "fangen", "text": "Fang die Pilze ein", "goal": "collect", "time": 150, "flee": 3.6, "marker": "PILZ", "counter": "Im Korb"}
+        {"id": "fangen", "text": "Fang die Pilze ein", "goal": "collect", "time": 225, "flee": 3.6, "marker": "PILZ", "counter": "Im Korb"}
       ]
     },
     {
@@ -87,7 +87,7 @@
       "map": "dietiefe",
       "announce": "Medizin fuer die Tiefe, verfolgt von den Rostbuben!",
       "prop": "prop_cargo_handcart",
-      "patience": 240,
+      "patience": 480,
       "integrity": 140,
       "xp": 350,
       "coins": 45,
@@ -98,8 +98,8 @@
         {"at": [-104, -395], "entries": [[-6, 24], [6, -24]], "path": [[0, 0], [12, -46], [30, -90]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Bring die Medizin durch", "goal": "escort", "time": 330, "marker": "MEDIZIN", "fallback": "zurueck", "waves": [{"progress": 0.15, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"progress": 0.6, "enemies": [{"enemy": "lookout", "count": 1}, {"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}]},
-        {"id": "zurueck", "text": "Hol die Medizin zurueck", "goal": "hunt", "time": 150, "waves": [{"delay": 0, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "geleit", "text": "Bring die Medizin durch", "goal": "escort", "time": 495, "marker": "MEDIZIN", "fallback": "zurueck", "waves": [{"progress": 0.15, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"progress": 0.6, "enemies": [{"enemy": "lookout", "count": 1}, {"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}]},
+        {"id": "zurueck", "text": "Hol die Medizin zurueck", "goal": "hunt", "time": 225, "waves": [{"delay": 0, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -107,7 +107,7 @@
       "name": "Der Zahnraddieb",
       "map": "dietiefe",
       "announce": "Jemand hat der Aufzugswaerterin das Zahnrad geklaut!",
-      "patience": 240,
+      "patience": 480,
       "xp": 250,
       "coins": 60,
       "success": {"progress": -0.04},
@@ -117,7 +117,7 @@
         {"at": [82, 191], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [3, 5], [0, -13]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Stelle den Zahnraddieb", "goal": "chase", "time": 75, "alias": "Zahnraddieb", "marker": "ZAHNRADDIEB", "waves": [{"delay": 0, "enemies": [{"enemy": "lookout", "count": 1}]}]}
+        {"id": "jagd", "text": "Stelle den Zahnraddieb", "goal": "chase", "time": 112, "alias": "Zahnraddieb", "marker": "ZAHNRADDIEB", "waves": [{"delay": 0, "enemies": [{"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
@@ -127,7 +127,7 @@
       "announce": "Frischer Schrott aus der Oberstadt! Wer zuerst kommt...",
       "prop": "enemies/rustjack/scrap_lump",
       "phases": ["normal"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"progress": -0.05},
@@ -137,7 +137,7 @@
         {"at": [40, 115], "entries": [[0, 25], [-6, -24]], "objectives": [[-2, 9], [0, -13], [-4, -4]]}
       ],
       "stages": [
-        {"id": "sammeln", "text": "Bring den Schrott zum Haendler", "goal": "deliver", "time": 200, "marker": "SCHROTT", "counter": "Gebracht", "waves": [{"delay": 8, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "sammeln", "text": "Bring den Schrott zum Haendler", "goal": "deliver", "time": 300, "marker": "SCHROTT", "counter": "Gebracht", "waves": [{"delay": 8, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -147,7 +147,7 @@
       "announce": "Ein Botenkarren braucht Geleit durch die Stollen!",
       "prop": "prop_cargo_handcart",
       "phases": ["normal"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"progress": -0.05},
@@ -157,7 +157,7 @@
         {"at": [-104, -395], "entries": [[-6, 24], [6, -24]], "path": [[0, 0], [12, -46], [30, -90]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite den Botenkarren", "goal": "escort", "time": 300, "marker": "BOTENKARREN", "waves": [{"progress": 0.25, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.65, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+        {"id": "geleit", "text": "Begleite den Botenkarren", "goal": "escort", "time": 450, "marker": "BOTENKARREN", "waves": [{"progress": 0.25, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.65, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
@@ -167,7 +167,7 @@
       "announce": "Unter dem Markt laeuft eine fremde Maschine!",
       "prop": "prop_steam_boiler_unit",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"generator_aus": 1}, "text": "Seine Generatoren laufen schlecht an."},
@@ -177,7 +177,7 @@
         {"at": [82, 191], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [3, 5], [0, -13]]}
       ],
       "stages": [
-        {"id": "generatoren", "text": "Schalte die Generatoren ab", "goal": "valves", "time": 150, "marker": "GENERATOR", "action": "Generator abschalten", "counter": "Abgeschaltet", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "generatoren", "text": "Schalte die Generatoren ab", "goal": "valves", "time": 225, "marker": "GENERATOR", "action": "Generator abschalten", "counter": "Abgeschaltet", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -187,7 +187,7 @@
       "announce": "Die Bande reisst Haeuser ab, fuer den Thron!",
       "prop": "prop_crates",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "integrity": 170,
@@ -198,7 +198,7 @@
         {"at": [65, 65], "entries": [[6, 24], [0, -24]], "objectives": [[6, 0], [6, 11], [0, -13]]}
       ],
       "stages": [
-        {"id": "halten", "text": "Schuetze die Bewohner", "goal": "defend", "time": 160, "marker": "BEWOHNER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "halten", "text": "Schuetze die Bewohner", "goal": "defend", "time": 240, "marker": "BEWOHNER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -208,7 +208,7 @@
       "announce": "Die Schrottraeuber schleppen Bauteile zum Thron!",
       "prop": "enemies/rustjack/scrap_lump",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"teile_zurueck": 1}},
@@ -218,7 +218,7 @@
         {"at": [-48, -169], "entries": [[-6, -24], [22, 0]], "objectives": [[13, 0], [4, 8], [0, -13]]}
       ],
       "stages": [
-        {"id": "zurueck", "text": "Bring die Bauteile zurueck", "goal": "deliver", "time": 160, "marker": "BAUTEIL", "counter": "Zurueck", "waves": [{"delay": 5, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}]}
+        {"id": "zurueck", "text": "Bring die Bauteile zurueck", "goal": "deliver", "time": 240, "marker": "BAUTEIL", "counter": "Zurueck", "waves": [{"delay": 5, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -227,7 +227,7 @@
       "map": "dietiefe",
       "announce": "Seine Bande sammelt sich im Schacht!",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"bande_zerschlagen": 1}},
@@ -238,7 +238,7 @@
         {"at": [78, 231], "entries": [[0, 25], [0, -25]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Zerschlage die Bande", "goal": "hunt", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}, {"enemy": "boiler_bruiser", "count": 1}]}]}
+        {"id": "jagd", "text": "Zerschlage die Bande", "goal": "hunt", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}, {"enemy": "boiler_bruiser", "count": 1}]}]}
       ]
     },
     {
@@ -248,7 +248,7 @@
       "announce": "Aus dem Stapelhaus klopft es!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "easedBy": "evakuiert",
@@ -258,7 +258,7 @@
         {"at": [65, 65], "entries": [[6, 24], [0, -24]], "objectives": [[6, 0], [6, 11], [0, -13]]}
       ],
       "stages": [
-        {"id": "graben", "text": "Grabe die Bewohner aus", "goal": "work", "time": 220, "amount": 10, "marker": "KLOPFZEICHEN", "counter": "Gerettet"}
+        {"id": "graben", "text": "Grabe die Bewohner aus", "goal": "work", "time": 330, "amount": 10, "marker": "KLOPFZEICHEN", "counter": "Gerettet"}
       ]
     },
     {
@@ -268,7 +268,7 @@
       "announce": "Die Wintervorraete liegen im Dreck!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"progress": 0.1},
@@ -277,7 +277,7 @@
         {"at": [28, 403], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [3, 5], [0, -13]]}
       ],
       "stages": [
-        {"id": "bergen", "text": "Bring die Vorraete in Sicherheit", "goal": "deliver", "time": 220, "marker": "VORRAT", "counter": "Geborgen", "waves": [{"delay": 15, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "bergen", "text": "Bring die Vorraete in Sicherheit", "goal": "deliver", "time": 330, "marker": "VORRAT", "counter": "Geborgen", "waves": [{"delay": 15, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -287,7 +287,7 @@
       "announce": "Halbe Maschinen laufen einfach weiter!",
       "prop": "enemies/rustjack/junk_pile",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"progress": 0.12},
@@ -296,7 +296,7 @@
         {"at": [-103, -397], "entries": [[-6, 24], [6, -24]], "objectives": [[-3, 13], [-9, 2], [0, -13]]}
       ],
       "stages": [
-        {"id": "abbauen", "text": "Zerlege die Maschinen", "goal": "work", "time": 220, "amount": 12, "marker": "MASCHINE", "counter": "Zerlegt", "waves": [{"delay": 10, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "abbauen", "text": "Zerlege die Maschinen", "goal": "work", "time": 330, "amount": 12, "marker": "MASCHINE", "counter": "Zerlegt", "waves": [{"delay": 10, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -305,7 +305,7 @@
       "map": "dietiefe",
       "announce": "Ein Kesselbrecher haust im neuen Stollen!",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 420,
       "coins": 60,
       "success": {"progress": 0.12},
@@ -314,7 +314,7 @@
         {"at": [-110, -243], "entries": [[6, 24], [-6, -24]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Vertreibe den Kesselbrecher", "goal": "hunt", "time": 220, "waves": [{"delay": 0, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "jagd", "text": "Vertreibe den Kesselbrecher", "goal": "hunt", "time": 330, "waves": [{"delay": 0, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -324,7 +324,7 @@
       "announce": "Der Staub steht in den Gassen. Oeffnet die Klappen!",
       "prop": "prop_steam_grate_vent",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"progress": 0.12},
@@ -333,7 +333,7 @@
         {"at": [65, 65], "entries": [[6, 24], [0, -24]], "objectives": [[6, 0], [6, 11], [0, -13]]}
       ],
       "stages": [
-        {"id": "klappen", "text": "Oeffne die Luftklappen", "goal": "valves", "time": 180, "marker": "LUFTKLAPPE", "action": "Klappe oeffnen", "counter": "Geoeffnet", "waves": [{"delay": 20, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "klappen", "text": "Oeffne die Luftklappen", "goal": "valves", "time": 270, "marker": "LUFTKLAPPE", "action": "Klappe oeffnen", "counter": "Geoeffnet", "waves": [{"delay": 20, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -343,7 +343,7 @@
       "announce": "Die Stapelhaeuser wachsen wieder!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "needs": [{"structure": "stapelhaus_sued", "states": ["rebuilding"]}],
@@ -352,7 +352,7 @@
         {"at": [-2, 2], "entries": [[16, 9], [-4, 16]], "objectives": [[9, 0], [-3, 13], [0, -13]]}
       ],
       "stages": [
-        {"id": "bauen", "text": "Hilf beim Stapeln", "goal": "work", "time": 240, "amount": 16, "marker": "BAUSTELLE", "counter": "Gestapelt"}
+        {"id": "bauen", "text": "Hilf beim Stapeln", "goal": "work", "time": 360, "amount": 16, "marker": "BAUSTELLE", "counter": "Gestapelt"}
       ]
     },
     {
@@ -362,7 +362,7 @@
       "announce": "Haengesteg und Lift brauchen neue Seile!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "needs": [{"structure": "haengesteg", "states": ["rebuilding"]}],
@@ -371,7 +371,7 @@
         {"at": [-2, 2], "entries": [[16, 9], [-4, 16]], "objectives": [[9, 0], [-3, 13], [0, -13]]}
       ],
       "stages": [
-        {"id": "spannen", "text": "Spann die Seile", "goal": "work", "time": 240, "amount": 14, "marker": "SEIL", "counter": "Gespannt", "waves": [{"delay": 20, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "spannen", "text": "Spann die Seile", "goal": "work", "time": 360, "amount": 14, "marker": "SEIL", "counter": "Gespannt", "waves": [{"delay": 20, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -381,7 +381,7 @@
       "announce": "Blech von oben, frisch gefallen!",
       "prop": "prop_cargo_handcart",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "integrity": 140,
@@ -391,7 +391,7 @@
         {"at": [-104, -395], "entries": [[-6, 24], [6, -24]], "path": [[0, 0], [12, -46], [30, -90]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite die Blechfuhre", "goal": "escort", "time": 300, "marker": "BLECHFUHRE", "waves": [{"progress": 0.3, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "geleit", "text": "Begleite die Blechfuhre", "goal": "escort", "time": 450, "marker": "BLECHFUHRE", "waves": [{"progress": 0.3, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -401,7 +401,7 @@
       "announce": "Die Bande will die Baustelle schroepfen!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "integrity": 170,
@@ -411,7 +411,7 @@
         {"at": [82, 191], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [3, 5], [0, -13]]}
       ],
       "stages": [
-        {"id": "halten", "text": "Schuetze die Flicker", "goal": "defend", "time": 220, "marker": "FLICKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+        {"id": "halten", "text": "Schuetze die Flicker", "goal": "defend", "time": 330, "marker": "FLICKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
@@ -421,7 +421,7 @@
       "announce": "Den Flickern fehlen Schrauben!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"repair": {"*": 0.2}},
@@ -430,7 +430,7 @@
         {"at": [65, 65], "entries": [[6, 24], [0, -24]], "objectives": [[6, 0], [6, 11], [0, -13]]}
       ],
       "stages": [
-        {"id": "bringen", "text": "Bring die Schrauben zur Baustelle", "goal": "deliver", "time": 220, "marker": "SCHRAUBEN", "counter": "Gebracht"}
+        {"id": "bringen", "text": "Bring die Schrauben zur Baustelle", "goal": "deliver", "time": 330, "marker": "SCHRAUBEN", "counter": "Gebracht"}
       ]
     },
     {
@@ -440,7 +440,7 @@
       "announce": "Kauft, bevor es rostet!",
       "prop": "prop_crates",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 330,
       "coins": 95,
       "sites": [
@@ -448,7 +448,7 @@
         {"at": [65, 65], "entries": [[6, 24], [0, -24]], "objectives": [[6, 0], [6, 11], [0, -13]]}
       ],
       "stages": [
-        {"id": "waren", "text": "Bring die Waren zum Stand", "goal": "deliver", "time": 170, "marker": "WARE", "counter": "Gebracht"}
+        {"id": "waren", "text": "Bring die Waren zum Stand", "goal": "deliver", "time": 255, "marker": "WARE", "counter": "Gebracht"}
       ]
     },
     {
@@ -458,7 +458,7 @@
       "announce": "Die Kinder haben Gluehpilze freigelassen!",
       "prop": "enemies/mirebound/bog_light",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 320,
       "coins": 80,
       "sites": [
@@ -466,7 +466,7 @@
         {"at": [75, 220], "entries": [[0, 25], [0, -25], [19, 0]], "objectives": [[13, 0], [6, -6], [6, 11], [0, -13], [5, 3]]}
       ],
       "stages": [
-        {"id": "pilze", "text": "Fang die Gluehpilze", "goal": "collect", "time": 150, "flee": 2.4, "marker": "GLUEHPILZ", "counter": "Gefangen"}
+        {"id": "pilze", "text": "Fang die Gluehpilze", "goal": "collect", "time": 225, "flee": 2.4, "marker": "GLUEHPILZ", "counter": "Gefangen"}
       ]
     },
     {
@@ -476,7 +476,7 @@
       "announce": "Eine Bergungsexpedition bricht auf!",
       "prop": "prop_cargo_handcart",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 320,
       "coins": 80,
       "sites": [
@@ -484,7 +484,7 @@
         {"at": [-104, -395], "entries": [[-6, 24], [6, -24]], "path": [[0, 0], [12, -46], [30, -90]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite den Bergungstrupp", "goal": "escort", "time": 300, "marker": "BERGUNGSTRUPP"}
+        {"id": "geleit", "text": "Begleite den Bergungstrupp", "goal": "escort", "time": 450, "marker": "BERGUNGSTRUPP"}
       ]
     },
     {
@@ -495,7 +495,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 60,
       "weight": 1.3,
@@ -510,7 +510,7 @@
         {"at": [-60, -56], "entries": [[22, 13], [13, -22]], "objectives": [[13, 0], [9, -9], [6, 11]], "node": "siedlung"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 210, "waves": [{"delay": 25, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 315, "waves": [{"delay": 25, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -521,7 +521,7 @@
       "prop": "prop_cargo_handcart",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -537,7 +537,7 @@
         {"at": [-39, -83], "entries": [[12, 22], [-24, -6]], "objectives": [[-2, 9], [-8, -5], [6, 11]], "node": "siedlung"}
       ],
       "stages": [
-        {"id": "s_collect", "text": "Fuehre die Bewohner hinaus", "goal": "collect", "time": 170, "waves": [{"delay": 30, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "BEWOHNER", "counter": "Erledigt"}
+        {"id": "s_collect", "text": "Fuehre die Bewohner hinaus", "goal": "collect", "time": 255, "waves": [{"delay": 30, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "BEWOHNER", "counter": "Erledigt"}
       ]
     },
     {
@@ -548,7 +548,7 @@
       "prop": "prop_cargo_handcart",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -564,7 +564,7 @@
         {"at": [-49, -51], "entries": [[12, 22], [0, -25]], "path": [[0, 0], [23, 40], [23, 58]], "node": "siedlung"}
       ],
       "stages": [
-        {"id": "s_escort", "text": "Begleite den Versorgungswagen", "goal": "escort", "time": 240, "waves": [{"progress": 0.4, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}], "marker": "WAGEN"}
+        {"id": "s_escort", "text": "Begleite den Versorgungswagen", "goal": "escort", "time": 360, "waves": [{"progress": 0.4, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}], "marker": "WAGEN"}
       ]
     },
     {
@@ -575,7 +575,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -590,7 +590,7 @@
         {"at": [-55, -66], "entries": [[18, 18], [9, -15]], "objectives": [[13, 0], [-3, 13], [6, -6]], "node": "siedlung"}
       ],
       "stages": [
-        {"id": "s_defend", "text": "Verteidige die Stuetzen", "goal": "defend", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 1}, {"enemy": "lookout", "count": 1}]}], "marker": "STUETZE"}
+        {"id": "s_defend", "text": "Verteidige die Stuetzen", "goal": "defend", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 1}, {"enemy": "lookout", "count": 1}]}], "marker": "STUETZE"}
       ]
     },
     {
@@ -601,7 +601,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -618,7 +618,7 @@
         {"at": [0, -80], "entries": [[12, 22], [-25, 0], [24, -6]], "objectives": [[9, 0], [6, 11], [0, -6]], "node": "siedlung"}
       ],
       "stages": [
-        {"id": "s_deliver", "text": "Bring die Munition zum Geschuetz", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "MUNITION", "counter": "Erledigt"}
+        {"id": "s_deliver", "text": "Bring die Munition zum Geschuetz", "goal": "deliver", "time": 255, "waves": [{"delay": 20, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "MUNITION", "counter": "Erledigt"}
       ]
     },
     {
@@ -629,7 +629,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -646,7 +646,7 @@
         {"at": [71, 11], "entries": [[-6, -24], [16, 16], [15, -8]], "objectives": [[6, -6], [6, 11], [0, -13]], "node": "haengebruecken"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -657,7 +657,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -673,7 +673,7 @@
         {"at": [59, -24], "entries": [[12, 22], [-5, -19]], "objectives": [[13, 0], [6, 11], [0, -6]], "node": "haengebruecken"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Raeume die Strasse frei", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "SCHUTT", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Raeume die Strasse frei", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "SCHUTT", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -683,7 +683,7 @@
       "announce": "Sammler schleppen Ersatzteile zum Thron!",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -701,7 +701,7 @@
         {"at": [-18, -41], "entries": [[-24, 6], [-6, -23], [14, 14]], "objectives": [[6, 11], [-13, 3], [0, -9]], "node": "siedlung"}
       ],
       "stages": [
-        {"id": "s_chase", "text": "Fang die Schrottsammler ab", "goal": "chase", "time": 120, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "s_chase", "text": "Fang die Schrottsammler ab", "goal": "chase", "time": 180, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -712,7 +712,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 60,
       "weight": 1.3,
@@ -727,7 +727,7 @@
         {"at": [-58, -60], "entries": [[18, 18], [12, -20]], "objectives": [[13, 0], [-5, -3], [9, -9]], "node": "siedlung"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Verstaerke den Uebergang", "goal": "work", "time": 210, "waves": [{"delay": 25, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "UEBERGANG", "counter": "Verstaerkt", "amount": 9}
+        {"id": "s_work", "text": "Verstaerke den Uebergang", "goal": "work", "time": 315, "waves": [{"delay": 25, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "UEBERGANG", "counter": "Verstaerkt", "amount": 9}
       ]
     },
     {
@@ -737,7 +737,7 @@
       "announce": "Aus den Werkstaetten kriechen Schrottmaschinen!",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -752,7 +752,7 @@
         {"at": [74, -49], "entries": [[12, 22], [-24, -6], [22, -12]], "node": "haengebruecken"}
       ],
       "stages": [
-        {"id": "s_hunt", "text": "Zerlege die Schrottmaschinen", "goal": "hunt", "time": 180, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}]}
+        {"id": "s_hunt", "text": "Zerlege die Schrottmaschinen", "goal": "hunt", "time": 270, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
@@ -763,7 +763,7 @@
       "prop": "structures/scrap_generator",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -779,7 +779,7 @@
         {"at": [-45, -36], "entries": [[18, 18], [-12, -22]], "objectives": [[13, 0], [6, -6], [6, 11]], "node": "siedlung"}
       ],
       "stages": [
-        {"id": "s_valves", "text": "Schalte die Magnete ein", "goal": "valves", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "MAGNET", "action": "Magnet einschalten", "counter": "Eingeschaltet"}
+        {"id": "s_valves", "text": "Schalte die Magnete ein", "goal": "valves", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "MAGNET", "action": "Magnet einschalten", "counter": "Eingeschaltet"}
       ]
     },
     {
@@ -790,7 +790,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -805,7 +805,7 @@
         {"at": [32, -25], "entries": [[12, 22], [-12, -22]], "objectives": [[-2, 6], [-5, -3], [6, 11]], "node": "haengebruecken"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Schaffe einen Durchgang", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "DURCHGANG", "counter": "Frei", "amount": 9}
+        {"id": "s_work", "text": "Schaffe einen Durchgang", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "DURCHGANG", "counter": "Frei", "amount": 9}
       ]
     },
     {
@@ -816,7 +816,7 @@
       "prop": "structures/kill_switch",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 45,
       "weight": 1.6,
@@ -830,7 +830,7 @@
         {"at": [-34, -70], "entries": [[-12, -22], [15, 15]], "objectives": [[-2, 6], [-8, -5], [0, -9]], "node": "siedlung"}
       ],
       "stages": [
-        {"id": "s_valves", "text": "Loese die Stuetzen", "goal": "valves", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "STUETZE", "action": "Stuetze loesen", "counter": "Geloest"}
+        {"id": "s_valves", "text": "Loese die Stuetzen", "goal": "valves", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "STUETZE", "action": "Stuetze loesen", "counter": "Geloest"}
       ]
     },
     {
@@ -840,7 +840,7 @@
       "announce": "Eine Ruine droht auf die Strasse zu kippen!",
       "prop": "prop_crates",
       "phases": ["encounter"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -850,7 +850,7 @@
       "zone": "rear",
       "when": {"destroyed": 1},
       "stages": [
-        {"id": "stuetzen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 180, "amount": 9, "marker": "STUETZBALKEN", "counter": "Gestuetzt", "waves": [{"delay": 30, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "stuetzen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 270, "amount": 9, "marker": "STUETZBALKEN", "counter": "Gestuetzt", "waves": [{"delay": 30, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -860,7 +860,7 @@
       "announce": "Eine Ruine droht auf die Strasse zu kippen!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -869,7 +869,7 @@
       "success": {"progress": 0.05, "repair": {"@": 0.3}},
       "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 200, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 300, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -879,7 +879,7 @@
       "announce": "Hier fehlt ein Haus. Packt mit an!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -888,7 +888,7 @@
       "success": {"repair": {"@": 0.6}, "text": "Dieses Haus steht bald wieder."},
       "partial": {"repair": {"@": 0.3}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 220, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
+        {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 330, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
       ]
     },
     {
@@ -898,7 +898,7 @@
       "announce": "Diebe raeumen die Baustelle leer!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -908,7 +908,7 @@
       "success": {"repair": {"@": 0.5}, "text": "Die Diebe sind weg. Hier geht es voran."},
       "partial": {"repair": {"@": 0.25}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 200, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+        {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 300, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
       ]
     }
   ]

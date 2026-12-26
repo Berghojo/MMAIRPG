@@ -29,7 +29,7 @@
       "eventGap": [8, 16],
       "events": 4,
       "hostility": 1.5,
-      "townsfolk": 0.8,
+      "townsfolk": 0.6,
       "gathering": 0,
       "mood": {"fogTint": [1.15, 0.9, 0.75], "fogDensity": 1.25, "haze": 1.3, "lamps": 1.1, "clouds": 1.1, "light": [1.0, 0.92, 0.85]},
       "dressing": [{"model": "prop_steam_grate_vent", "at": [[-184, 4], [-156, 20]]}]
@@ -38,11 +38,11 @@
       "title": "Die Schmiede erwacht",
       "announce": "Der Hochofen steht auf und schaut euch an! Oeffnet die Kuehlventile!",
       "hint": "Zerstoert die Hitzeleitungen, dann liegt der Reaktor frei.",
-      "minutes": [24, 26],
+      "minutes": [34, 36],
       "eventGap": [45, 90],
-      "events": 6,
+      "events": 0,
       "hostility": 0.25,
-      "townsfolk": 0.55,
+      "townsfolk": 0.15,
       "gathering": 0,
       "mood": {"fogTint": [1.25, 0.72, 0.5], "fogDensity": 1.6, "haze": 1.8, "lamps": 1.25, "clouds": 1.4, "light": [0.85, 0.6, 0.45]},
       "dressing": [{"model": "enemies/ashcoil/slag_heap", "at": [[-196, -26], [-150, -8], [-186, 30], [-160, 26]], "scale": 1.8}]
@@ -55,7 +55,7 @@
       "eventGap": [20, 40],
       "events": 5,
       "hostility": 1.25,
-      "townsfolk": 0.4,
+      "townsfolk": 0.12,
       "gathering": 0,
       "mood": {"fogTint": [0.9, 0.88, 0.86], "fogDensity": 1.5, "haze": 1.5, "lamps": 0.6, "clouds": 1.2, "light": [0.78, 0.78, 0.82]},
       "dressing": [{"model": "enemies/ashcoil/slag_heap", "at": [[-182, -20], [-160, 18], [-192, 28]], "scale": 1.4}]
@@ -68,8 +68,8 @@
       "eventGap": [25, 45],
       "events": 5,
       "hostility": 0.75,
-      "townsfolk": 0.8,
-      "gathering": 0.15,
+      "townsfolk": 0.4,
+      "gathering": 0.05,
       "mood": {"fogTint": [1.0, 0.96, 0.9], "fogDensity": 1.15, "haze": 1.2, "lamps": 1.0, "clouds": 1.0},
       "dressing": [
         {"model": "prop_ladle_wagon", "at": [[-184, 8]], "yaw": 0.6},
@@ -85,8 +85,8 @@
       "eventGap": [25, 45],
       "events": 4,
       "hostility": 0.25,
-      "townsfolk": 1.3,
-      "gathering": 0.5,
+      "townsfolk": 1.1,
+      "gathering": 0.2,
       "mood": {"fogTint": [1.08, 0.98, 0.86], "fogDensity": 0.85, "haze": 0.9, "lamps": 1.3, "clouds": 0.8, "light": [1.06, 1.0, 0.94]},
       "dressing": [{"model": "prop_banner", "at": [[-186, -18], [-152, 8], [-180, 32]]}, {"model": "prop_stall", "at": [[-176, 20], [-160, 22]]}]
     }
