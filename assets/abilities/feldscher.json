@@ -10,7 +10,7 @@
       "targeting": "soft_ally",
       "markers": [{"time": 0.34, "cue": "step", "vfx": "dust"}, {"time": 0.4, "cue": "support", "vfx": "heal_ring"}, {"time": 0.4, "cue": "burst"}],
       "values": {"cooldown": 2, "range": 9, "radius": 3.5, "allyRadius": 9, "damage": 12, "heal": 22, "slow": 0.25, "slowTime": 2},
-      "sounds": {"cast": "skill_heal", "impact": "heal_tick"},
+      "sounds": {"cast": "skill_heal", "impact": "impact_mending"},
       "directions": [
         {
           "id": "wander",
@@ -259,7 +259,7 @@
       "targeting": "soft_ally",
       "markers": [{"time": 0.5, "cue": "step", "vfx": "dust"}, {"time": 0.6, "cue": "infuse", "vfx": "infuse_spiral"}],
       "values": {"cooldown": 8, "range": 22, "heal": 50.0, "regen": 7, "regenTime": 5},
-      "sounds": {"cast": "skill_heal", "impact": "skill_heal"},
+      "sounds": {"cast": "cast_aether_infusion", "impact": "impact_mending"},
       "directions": [
         {
           "id": "steps",
@@ -510,7 +510,7 @@
       ],
       "values": {"cooldown": 20.0, "range": 14, "allyRadius": 7, "heal": 12},
       "zone": {"kind": "beacon", "life": 10.0, "radius": 7, "tick": 1, "heal": 9, "ahead": 0.8},
-      "sounds": {"cast": "skill_heal_area", "impact": "skill_heal_area"},
+      "sounds": {"cast": "cast_beacon", "impact": "skill_heal_area"},
       "directions": [
         {
           "id": "path",
@@ -773,7 +773,7 @@
         "knockback": 2.5
       },
       "zone": {"kind": "ward", "life": 5, "radius": 5, "tick": 0.5, "guard": 0.35, "follows": true},
-      "sounds": {"cast": "skill_backjump", "impact": "skill_guard"},
+      "sounds": {"cast": "cast_ward", "impact": "impact_shield"},
       "directions": [
         {
           "id": "evade",
@@ -1030,7 +1030,7 @@
       ],
       "values": {"cooldown": 90.0, "range": 12, "allyRadius": 12, "heal": 20.0, "guard": 0.3, "guardTime": 2, "revive": 0.4},
       "zone": {"kind": "aura", "life": 5, "radius": 8, "tick": 1, "heal": 8, "follows": true},
-      "sounds": {"cast": "skill_heal_area", "impact": "skill_empower"},
+      "sounds": {"cast": "skill_heal_area", "impact": "impact_mending"},
       "directions": [
         {
           "id": "walk",

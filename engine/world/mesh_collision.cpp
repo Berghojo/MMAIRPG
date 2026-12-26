@@ -227,10 +227,11 @@ void MeshCollisionBvh::clear() {
     instanceNodes_.clear();
     columns_.reset();
     terrain_.reset();
+    terrainMaterials_.clear();
     bmin_ = bmax_ = Vec3{};
 }
 
-void MeshCollisionBvh::addMesh(const MeshData& mesh, const Mat4& xform, uint8_t flags) {
+void MeshCollisionBvh::addMesh(const MeshData& mesh, const Mat4& xform, uint8_t flags, uint8_t material) {
     const size_t nIdx = mesh.indices.size();
     for (size_t i = 0; i + 2 < nIdx; i += 3) {
         const uint32_t i0 = mesh.indices[i];
@@ -251,6 +252,7 @@ void MeshCollisionBvh::addMesh(const MeshData& mesh, const Mat4& xform, uint8_t 
         t.bmin = vMin(t.a, vMin(t.b, t.c));
         t.bmax = vMax(t.a, vMax(t.b, t.c));
         t.flags = flags;
+        t.material = material;
         tris_.push_back(t);
     }
 }
@@ -478,6 +480,54 @@ bool MeshCollisionBvh::groundLocal(float x, float z, float ceilY, uint8_t mask, 
             hit |= groundTri(t.a, t.b, t.c, t.normal, x, z, ceilY, bestY, bestN);
         });
     return hit;
+}
+
+void MeshCollisionBvh::materialLocal(Vec3 feet, float ceilY, float& bestY, uint8_t& material) const {
+    walkBoxes(
+        nodes_,
+        [&](Vec3 low, Vec3 high) {
+            return feet.x >= low.x - GROUND_BOX_PAD && feet.x <= high.x + GROUND_BOX_PAD && feet.z >= low.z - GROUND_BOX_PAD &&
+                   feet.z <= high.z + GROUND_BOX_PAD && low.y <= ceilY && high.y >= bestY;
+        },
+        [&](int k) {
+            const CollisionTri& t = tris_[size_t(k)];
+            Vec3 normal;
+            if (t.material != UNKNOWN_MATERIAL && groundTri(t.a, t.b, t.c, t.normal, feet.x, feet.z, ceilY, bestY, normal)) material = t.material;
+        });
+}
+
+void MeshCollisionBvh::terrainMaterial(Vec3 feet, float ceilY, float& bestY, uint8_t& material) const {
+    const TerrainLayer* layer = terrain_ ? terrain_->layerAt(feet.x, feet.z) : nullptr;
+    float y = 0;
+    if (!layer || !terrain_->height(feet.x, feet.z, y) || y > ceilY || y <= bestY) return;
+    const int i = std::clamp(int((feet.x - layer->x0) / layer->cell), 0, layer->cols - 2);
+    const int j = std::clamp(int((feet.z - layer->z0) / layer->cell), 0, layer->rows - 2);
+    const size_t index = layer->material(i, j);
+    if (index >= terrainMaterials_.size() || terrainMaterials_[index] == UNKNOWN_MATERIAL) return;
+    bestY = y;
+    material = terrainMaterials_[index];
+}
+
+uint8_t MeshCollisionBvh::floorMaterial(Vec3 feet, float reach) const {
+    const float ceilY = feet.y + reach;
+    float bestY = feet.y - reach;
+    uint8_t material = UNKNOWN_MATERIAL;
+    materialLocal(feet, ceilY, bestY, material);
+    const auto [begin, end] = columns_ ? columns_->around(feet.x, feet.z) : std::pair<const ColumnEntry*, const ColumnEntry*>{};
+    for (const ColumnEntry* entry = begin; entry != end; ++entry) {
+        if (entry->bottom > ceilY || entry->top < bestY) continue;
+        const CollisionInstance& in = instances_[size_t(entry->instance)];
+        if ((in.flags & COL_WALKABLE) == 0) continue;
+        const Vec3 local = in.inverse.transformPoint(feet);
+        float localBest = in.inverse.transformPoint({feet.x, bestY, feet.z}).y;
+        uint8_t found = UNKNOWN_MATERIAL;
+        in.shape->materialLocal(local, in.inverse.transformPoint({feet.x, floorLimit(in, ceilY), feet.z}).y, localBest, found);
+        if (found == UNKNOWN_MATERIAL) continue;
+        bestY = in.xform.transformPoint({local.x, localBest, local.z}).y;
+        material = found;
+    }
+    terrainMaterial(feet, ceilY, bestY, material);
+    return material;
 }
 
 float MeshCollisionBvh::terrainHeight(float x, float z, float fallback) const {

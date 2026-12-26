@@ -1,5 +1,5 @@
 #pragma once
-// Procedural sound set: deterministic synthesis from a seed into PCM at load time (no sound files).
+// The sound set: recordings from assets/audio, with deterministic synthesis from a seed as fallback.
 #include <cstdint>
 #include <string>
 
@@ -39,8 +39,23 @@ enum class Sfx : int {
     LegBollwerkChime,
     LegFeldscherResonance,
     LegKlingeWhisper,
+    HitBlade, HitCritical, PerfectDodge, Interrupt, ShieldAbsorb, ZoneTick,
+    CastTwinArc, CastShadowstep, CastPhantomGuard, CastEclipseDance, CastAetherInfusion, CastBeacon, CastWard,
+    CastDrone, CastConcussive, CastBarrage, CastGreatArc, CastSteamMoon, CastIronStance, CastCloudPath,
+    CastSkySeal,
+    ImpactBlade, ImpactHammer, ImpactQuake, ImpactShield, ImpactAether, ImpactMending,
+    VoiceMaleEffort, VoiceMaleShout, VoiceMalePain, VoiceMaleDeath, VoiceFemaleEffort, VoiceFemaleShout,
+    VoiceFemalePain, VoiceFemaleDeath,
+    FoeAshAttack, FoeAshPain, FoeAshDeath, FoeCovenantAttack, FoeCovenantPain, FoeCovenantDeath, FoeChronoAttack,
+    FoeChronoPain, FoeChronoDeath, FoeMireAttack, FoeMirePain, FoeMireDeath, FoeRustAttack, FoeRustPain,
+    FoeRustDeath, FoeSkyAttack, FoeSkyPain, FoeSkyDeath,
+    TitanRoar, TitanStep, TitanBreak, QuestDone, LevelUp,
+    StepWood, StepDirt, StepWater, WalkerStep, HordeHorn,
+    WarnCharge, WarnLeap, WarnTrap, WarnBlink, WarnSummon, WarnBarrage, WarnRally, WarnMend, FoeSlam, FoeBlink,
+    Coins, ItemGained, LegendaryFound, ChestOpen, QuestStarted, EventStarted, EventFailed,
+    UiMenuOpen, UiMenuClose, UiUnlock,
     // seamless ambience loops
-    LoopWorld, LoopCity, LoopUndercity, LoopVent,
+    LoopWorld, LoopCity, LoopUndercity, LoopVent, LoopRain,
     Count
 };
 const char* sfxName(Sfx s);
@@ -48,6 +63,9 @@ const char* sfxName(Sfx s);
 bool sfxLoops(Sfx s);
 /** How many variations the bank holds of `s` (loops one or two, frequent one-shots three). */
 int sfxVariations(Sfx s);
+
+/** The older sound whose synthesis stands in for `s` while its recordings are missing (`s` itself if it has its own). */
+Sfx synthesisOf(Sfx s);
 
 /** Synthesises one variation of a sound (pure function of id, variation and seed). */
 SoundBuffer synthesize(Sfx s, int variation, uint32_t seed);

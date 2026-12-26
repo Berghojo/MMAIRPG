@@ -466,14 +466,115 @@ const char* sfxName(Sfx s) {
                                   "swing_sabre", "shield_bash", "swing_staff", "spark_heal", "swing_cleaver",
                                   "cleaver_finisher", "cleaver_second_hit", "rifle_shot", "rifle_vent",
                                   "leg_schuetze_hum", "leg_bollwerk_chime", "leg_feldscher_resonance", "leg_klinge_whisper",
-                                  "loop_world", "loop_city", "loop_undercity", "loop_vent"};
+        "hit_blade", "hit_critical", "perfect_dodge", "interrupt", "shield_absorb", "zone_tick",
+        "cast_twin_arc", "cast_shadowstep", "cast_phantom_guard", "cast_eclipse_dance", "cast_aether_infusion",
+        "cast_beacon", "cast_ward", "cast_drone", "cast_concussive", "cast_barrage", "cast_great_arc",
+        "cast_steam_moon", "cast_iron_stance", "cast_cloud_path", "cast_sky_seal",
+        "impact_blade", "impact_hammer", "impact_quake", "impact_shield", "impact_aether", "impact_mending",
+        "voice_male_effort", "voice_male_shout", "voice_male_pain", "voice_male_death", "voice_female_effort",
+        "voice_female_shout", "voice_female_pain", "voice_female_death",
+        "foe_ash_attack", "foe_ash_pain", "foe_ash_death", "foe_covenant_attack", "foe_covenant_pain",
+        "foe_covenant_death", "foe_chrono_attack", "foe_chrono_pain", "foe_chrono_death", "foe_mire_attack",
+        "foe_mire_pain", "foe_mire_death", "foe_rust_attack", "foe_rust_pain", "foe_rust_death", "foe_sky_attack",
+        "foe_sky_pain", "foe_sky_death",
+        "titan_roar", "titan_step", "titan_break", "quest_done", "level_up",
+        "step_wood", "step_dirt", "step_water", "walker_step", "horde_horn", "warn_charge", "warn_leap",
+        "warn_trap", "warn_blink", "warn_summon", "warn_barrage", "warn_rally", "warn_mend", "foe_slam",
+        "foe_blink", "coins", "item_gained", "legendary_found", "chest_open", "quest_started", "event_started",
+        "event_failed", "ui_menu_open", "ui_menu_close", "ui_unlock",
+        "loop_world", "loop_city", "loop_undercity", "loop_vent", "loop_rain"};
     static_assert(sizeof(names) / sizeof(names[0]) == size_t(Sfx::Count));
     return names[size_t(s)];
 }
 
 bool sfxLoops(Sfx s) { return s == Sfx::GrenadeFuse || s >= Sfx::LoopWorld; }
 
+namespace {
+Sfx standInForFoe(Sfx s) {
+    const int kind = (int(s) - int(Sfx::FoeAshAttack)) % 3;
+    return kind == 0 ? Sfx::TelegraphWarn : kind == 1 ? Sfx::HitFlesh : Sfx::Kill;
+}
+int synthesisSeed(Sfx s) {
+    constexpr int RECORDED_ONLY = int(Sfx::LoopWorld) - int(Sfx::HitBlade);
+    return s >= Sfx::LoopWorld ? int(s) - RECORDED_ONLY : int(s);
+}
+}  // namespace
+
+Sfx synthesisOf(Sfx s) {
+    if (s >= Sfx::FoeAshAttack && s <= Sfx::FoeSkyDeath) return standInForFoe(s);
+    switch (s) {
+        case Sfx::HitBlade: return Sfx::HitFlesh;
+        case Sfx::HitCritical: return Sfx::HitMetal;
+        case Sfx::PerfectDodge: return Sfx::SparkHeal;
+        case Sfx::Interrupt: return Sfx::ShieldBash;
+        case Sfx::ShieldAbsorb: return Sfx::HitMetal;
+        case Sfx::ZoneTick: return Sfx::Ricochet;
+        case Sfx::CastTwinArc: return Sfx::SkSpin;
+        case Sfx::CastShadowstep: return Sfx::SkLeap;
+        case Sfx::CastPhantomGuard: return Sfx::SkGuard;
+        case Sfx::CastEclipseDance: return Sfx::SkEmpower;
+        case Sfx::CastAetherInfusion: return Sfx::SkHeal;
+        case Sfx::CastBeacon: return Sfx::SkHealArea;
+        case Sfx::CastWard: return Sfx::SkGuard;
+        case Sfx::CastDrone: return Sfx::RifleVent;
+        case Sfx::CastConcussive: return Sfx::SkVent;
+        case Sfx::CastBarrage: return Sfx::SkShot;
+        case Sfx::CastGreatArc: return Sfx::SkCharge;
+        case Sfx::CastSteamMoon: return Sfx::SkVent;
+        case Sfx::CastIronStance: return Sfx::SkGuard;
+        case Sfx::CastCloudPath: return Sfx::SkLeap;
+        case Sfx::CastSkySeal: return Sfx::SkEmpower;
+        case Sfx::ImpactBlade: return Sfx::CleaverFinisher;
+        case Sfx::ImpactHammer: return Sfx::ShieldBash;
+        case Sfx::ImpactQuake: return Sfx::GrenadeBlast;
+        case Sfx::ImpactShield: return Sfx::SkGuard;
+        case Sfx::ImpactAether: return Sfx::GrenadeBlast;
+        case Sfx::ImpactMending: return Sfx::HealTick;
+        case Sfx::VoiceMaleEffort:
+        case Sfx::VoiceMaleShout:
+        case Sfx::VoiceFemaleEffort:
+        case Sfx::VoiceFemaleShout: return Sfx::Swing1;
+        case Sfx::VoiceMalePain:
+        case Sfx::VoiceFemalePain: return Sfx::HitFlesh;
+        case Sfx::VoiceMaleDeath:
+        case Sfx::VoiceFemaleDeath: return Sfx::Kill;
+        case Sfx::TitanRoar: return Sfx::TelegraphBoss;
+        case Sfx::TitanStep:
+        case Sfx::TitanBreak: return Sfx::GrenadeBlast;
+        case Sfx::QuestDone:
+        case Sfx::LevelUp:
+        case Sfx::LegendaryFound: return Sfx::SkEmpower;
+        case Sfx::StepWood:
+        case Sfx::StepDirt: return Sfx::StepCobble;
+        case Sfx::StepWater: return Sfx::StepGrass;
+        case Sfx::WalkerStep:
+        case Sfx::FoeSlam: return Sfx::GrenadeBlast;
+        case Sfx::HordeHorn:
+        case Sfx::WarnSummon:
+        case Sfx::EventStarted:
+        case Sfx::EventFailed: return Sfx::TelegraphBoss;
+        case Sfx::WarnCharge:
+        case Sfx::WarnLeap:
+        case Sfx::WarnTrap:
+        case Sfx::WarnBlink:
+        case Sfx::WarnBarrage:
+        case Sfx::WarnRally:
+        case Sfx::WarnMend: return Sfx::TelegraphWarn;
+        case Sfx::FoeBlink: return Sfx::SkVent;
+        case Sfx::Coins:
+        case Sfx::ItemGained: return Sfx::HealTick;
+        case Sfx::ChestOpen: return Sfx::SkGuard;
+        case Sfx::QuestStarted:
+        case Sfx::UiMenuOpen: return Sfx::UiPanelOpen;
+        case Sfx::UiMenuClose: return Sfx::UiPanelClose;
+        case Sfx::UiUnlock: return Sfx::UiSkill;
+        case Sfx::LoopRain: return Sfx::LoopVent;
+        default: return s;
+    }
+}
+
 int sfxVariations(Sfx s) {
+    if (synthesisOf(s) != s) return 1;
     if (s == Sfx::LoopVent) return 2;
     if (sfxLoops(s)) return 1;
     if ((s >= Sfx::StepCobble && s <= Sfx::StepAutomaton) || (s >= Sfx::HitFlesh && s <= Sfx::HitAutomaton)) return 5;
@@ -486,7 +587,8 @@ int sfxVariations(Sfx s) {
 }
 
 SoundBuffer synthesize(Sfx s, int variation, uint32_t seed) {
-    const uint32_t h = hash3(seed, int(s), variation, 0x50d);
+    s = synthesisOf(s);
+    const uint32_t h = hash3(seed, synthesisSeed(s), variation, 0x50d);
     Gen g(h, 0.1f);
     if (sfxLoops(s)) {
         std::vector<float> x = ambienceLoop(s, g, float(variation));

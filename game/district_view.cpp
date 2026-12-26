@@ -299,8 +299,8 @@ void Game::collapse(const StructureDef& house, ShownHouse& shown, float target, 
         throwPieces(house, shown.level);
         if (mixer_.enabled()) {
             PlayParams rumble;
-            rumble.gain = 1.4f, rumble.pitch = 0.45f, rumble.maxDist = COLLAPSE_METRES;
-            mixer_.play(int(Sfx::GrenadeBlast), middle, rumble);
+            rumble.gain = 1.2f, rumble.pitch = 0.6f, rumble.minDist = 10.0f, rumble.maxDist = COLLAPSE_METRES;
+            mixer_.play(int(Sfx::ImpactQuake), middle, rumble);
         }
     }
     shown.speed += FALL_ACCELERATION * dt;
@@ -435,11 +435,7 @@ void Game::tendFootfalls(const ColossalDef& c, const ColossalFight& fight) {
         const Vec3 at{foot.at.x, foot.floor, foot.at.y};
         const float distance = length(at - camera_.eye);
         shake_ = std::min(1.0f, shake_ + FOOTFALL_SHAKE * std::max(0.0f, 1.0f - distance / FOOTFALL_METRES));
-        if (mixer_.enabled()) {
-            PlayParams boom;
-            boom.gain = 1.3f, boom.pitch = 0.35f, boom.maxDist = COLLAPSE_METRES;
-            mixer_.play(int(Sfx::GrenadeBlast), at, boom);
-        }
+        playTitan(Sfx::TitanStep, at, 0.9f, 1.0f);
         for (int k = 0; k < FOOTFALL_PUFFS && distance < FOOTFALL_DUST_METRES && sparks_.size() < MOST_SPARKS; ++k) {
             const float angle = 2 * PI * (float(k) + float(fx_.range(0, 1))) / float(FOOTFALL_PUFFS);
             const Vec3 out{std::sin(angle), 0, std::cos(angle)};

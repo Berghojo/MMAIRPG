@@ -214,11 +214,15 @@ void Game::showPlannedAbility() {
 }
 
 void Game::askForEvolution(const std::vector<EvolutionRequest>& requests) {
+    constexpr float UNLOCK_GAIN = 0.7f;
+    bool granted = false;
     for (const EvolutionRequest& request : requests) {
         const EvolutionAnswer answer = sim_->requestEvolution(request);
         evolutionMenu_.say(evolutionAnswerText(answer));
         if (answer != EvolutionAnswer::Granted) break;
+        granted = true;
     }
+    if (granted) playInterface(Sfx::UiUnlock, UNLOCK_GAIN);
     if (!requests.empty()) storeSave();
 }
 

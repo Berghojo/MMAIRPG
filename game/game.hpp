@@ -12,6 +12,8 @@
 #include "engine/audio/ambience.hpp"  // AUDIO
 #include "engine/audio/device.hpp"    // AUDIO
 #include "engine/audio/mixer.hpp"     // AUDIO
+#include "engine/audio/music.hpp"
+#include "engine/audio/sounds.hpp"
 #include "engine/core/jobs.hpp"
 #include "engine/gfx/font.hpp"
 #include "engine/gfx/sprite_batch.hpp"
@@ -46,6 +48,7 @@
 #include "game/sim/objective_guide.hpp"
 #include "game/sim/save_game.hpp"
 #include "game/sim/sector_collision.hpp"
+#include "game/sim/music_director.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
@@ -124,6 +127,7 @@ struct GameOptions {
     bool abilityStoryboard = false;
     // ---- AUDIO
     bool audio = true;    // false: --no-audio (and headless screenshots)
+    bool music = true;
     float volume = 0.8f;  // master volume 0..1 (--volume)
     // ---- /AUDIO
     std::optional<WorldPhase> forcedPhase;
@@ -787,6 +791,36 @@ private:
     int townFight_ = 0;
     // ---- /NPC
     // ---- AUDIO (the device is declared after the mixer: it stops the callback before the mixer goes)
+    void loadMusic();
+    void updateMusic(float dt);
+    bool fightsBoss() const;
+    void playInterface(mm::Sfx sound, float gain);
+    void voiceEvent(const CombatEvent& e);
+    void speakAs(const Actor& hero, HeroVoice moment, float chance);
+    void cryAs(const Actor& foe, FoeVoice moment, float chance);
+    void playTitan(mm::Sfx sound, mm::Vec3 at, float gain, float pitch);
+    void updateTitanVoice();
+    void soundReward(const RewardNotice& notice);
+    void stepSounds(const Actor& walker, float gain, float pitch);
+    void playAt(mm::Sfx sound, mm::Vec3 at, float gain, float pitch, float maxDist);
+    void warnOfAbility(const Actor& foe, int before);
+    void soundLanding(const TelegraphWatch::Item& zone);
+    void updateRain(float dt);
+    void updateMenuSounds();
+    void updateChestSound();
+    VoiceGate rewardGate_;
+    mm::Mixer::Handle rainVoice_ = 0;
+    float rainHeard_ = 0;
+    bool menuHeard_ = false, chestHeard_ = false;
+    struct TitanHeard {
+        int body = 0;
+        bool staggered = false, dying = false;
+    };
+    TitanHeard titanHeard_;
+    VoiceGate voiceGate_;
+    mm::MusicPlayer music_;
+    MusicDirector musicDirector_;
+    int musicPlaying_ = mm::MusicPlayer::SILENCE;
     std::unique_ptr<mm::SoundBank> sounds_;
     mm::Mixer mixer_;
     std::unique_ptr<mm::AudioDevice> audioDevice_;
@@ -795,6 +829,7 @@ private:
         float phase = 0, fall = 0;
         bool airborne = false;
         Action action = Action::None;
+        int ability = -1;
     };
     std::vector<AudioTrack> audioTrack_;
     std::vector<AudioTrack> audioTrackScratch_;
@@ -818,7 +853,7 @@ private:
     std::vector<std::pair<int, float>> healGate_;  // target id, seconds until its next heal chime
     int audioSkillPressed_ = -1;  // skill slot the player pressed this frame (UI: click or "not ready")
     int audioFocus_ = 0;          // the HUD's focus enemy (UI: target switch tick)
-    float targetTickGate_ = 0;    // at most one tick per 0.4 s when the focus flickers between two
+    float targetTickGate_ = 0;
     bool audioPanel_ = false;     // group panel state last frame
     // ---- /AUDIO
 };

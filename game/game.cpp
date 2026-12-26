@@ -263,6 +263,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         const std::string recordings = std::filesystem::is_directory(MM_AUDIO_DIR, ec) ? MM_AUDIO_DIR : "assets/audio";
         sounds_ = std::make_unique<SoundBank>(buildSoundBank(opts_.seed, recordings));
         mixer_.setBank(sounds_.get());
+        loadMusic();
         std::string err;
         audioDevice_ = AudioDevice::open(mixer_, err);
         std::printf("Ton: %s (%zu Klaenge, davon %d aufgenommen, %.1f MB, %.0f ms)\n",
@@ -1062,7 +1063,7 @@ void Game::updateAudio(float dt) {
     static float lastMaster = -1;
     const float master = muted_ ? 0.0f : volume_ * (focused ? 1.0f : 0.25f);  // quieter in the background
     if (master != lastMaster) mixer_.setMasterVolume(master), lastMaster = master;
-    mixer_.setListener(camera_.eye, normalize(camera_.target - camera_.eye), {0, 1, 0});
+    mixer_.setListener(camera_.eye, normalize(camera_.target - camera_.eye), {0, 1, 0}, sim_->player().anim.pos + Vec3{0, 1.2f, 0});
 
     auto play = [&](Sfx s, Vec3 at, float gain = 1, float pitch = 1, float maxDist = 40, float priority = 1) {
         PlayParams p;
@@ -1072,19 +1073,23 @@ void Game::updateAudio(float dt) {
         p.priority = priority;
         return mixer_.play(int(s), at, p);
     };
-    auto ui = [&](Sfx s, float gain = 1) {  // interface: centred, dry, high priority
-        PlayParams p;
-        p.gain = gain;
-        p.bus = Bus::Ui;
-        p.spatial = false;
-        p.reverb = 0;
-        p.priority = 50;
-        mixer_.play(int(s), {}, p);
-    };
     auto species = [&](const Actor& a) { return archetypeAppearance(archetypeOf(a)).species; };
     const WorldSim& shown = shownSim();
     const int playerId = shown.player().id;
+    constexpr float OTHERS_GAIN = 0.6f, TARGET_TICK_GAIN = 0.2f, TARGET_TICK_PAUSE = 1.5f;
+    auto nearness = [&](int actor) { return actor == playerId ? 1.0f : OTHERS_GAIN; };
+    auto playBlow = [&](const CombatEvent& e, bool ours) {
+        PlayParams p;
+        const bool kill = e.type == CombatEvent::Kill;
+        p.gain = ours ? 1.0f : OTHERS_GAIN;
+        p.priority = 3;
+        p.duck = ours ? blowDuck(e.critical, kill) : 0.0f;
+        if (e.critical) mixer_.play(int(Sfx::HitCritical), e.where, p);
+        if (kill) mixer_.play(int(Sfx::Kill), e.where, p);
+    };
     bool skillUsed = false;
+    voiceGate_.update(dt);
+    rewardGate_.update(dt);
     for (auto& g : healGate_) g.second -= dt;
     std::erase_if(healGate_, [](const auto& g) { return g.second <= 0; });
     staffHitByScratch_.clear();
@@ -1092,6 +1097,7 @@ void Game::updateAudio(float dt) {
     for (const CombatEvent& e : shown.events()) {
         const Actor* att = shown.find(e.attacker);
         const Actor* tgt = shown.find(e.target);
+        voiceEvent(e);
         switch (e.type) {
             case CombatEvent::Swing: {  // the weapon through air (game/sim/sound_cues.hpp swingCue)
                 const SwingCue c = swingCue(e.style, e.step);
@@ -1101,25 +1107,27 @@ void Game::updateAudio(float dt) {
                     const float yaw = att->anim.yaw;
                     at = at + Vec3{std::cos(yaw), 0, -std::sin(yaw)} * (0.6f * c.side);
                 }
-                play(c.sfx, at, c.gain, c.pitch);
+                play(c.sfx, at, c.gain * nearness(e.attacker), c.pitch);
                 break;
             }
             case CombatEvent::Hit:
             case CombatEvent::Kill: {
                 const bool bot = tgt && species(*tgt) == Species::Automaton;
-                const bool armour = tgt && (tgt->fx.guard > 0 || tgt->kind == EnemyKind::Brute || tgt->kind == EnemyKind::Boss);
-                const float level = std::clamp(0.5f + e.damage / 40, 0.5f, 1.2f);
+                const bool armour = tgt && (tgt->fx.guard > 0 || tgt->kind == EnemyKind::Brute || tgt->kind == EnemyKind::Boss || tgt->colossal != NOT_COLOSSAL);
+                const bool ours = e.attacker == playerId || e.target == playerId;
+                const float level = std::clamp(0.5f + e.damage / 40, 0.5f, 1.0f) * (ours ? 1.0f : OTHERS_GAIN);
                 // a melee basic attack in progress may change the hit: shield bash, the cleavers' double chop
                 const bool basic = att && (att->anim.action == Action::Attack1 || att->anim.action == Action::Attack2 || att->anim.action == Action::Attack3);
                 const HitCue cue = basic ? hitCue(att->anim.attackStyle, att->anim.attackStep) : HitCue::Material;
+                const bool blade = basic && cutsWithBlade(att->anim.attackStyle, att->anim.attackStep);
                 if (cue == HitCue::ShieldBash) play(Sfx::ShieldBash, e.where, std::max(level, 0.9f));
-                else play(bot ? Sfx::HitAutomaton : armour ? Sfx::HitMetal : Sfx::HitFlesh, e.where, level);
+                else play(materialHit({bot, armour}, blade), e.where, level);
+                if (e.critical || e.type == CombatEvent::Kill) playBlow(e, ours);
                 if (cue == HitCue::MaterialPlusSecondChop) play(Sfx::CleaverSecondHit, e.where, level * 0.9f);
                 if (basic && att->anim.attackStyle == AttackStyle::LanternStaff) staffHitBy.push_back(att->id);
-                if (e.type == CombatEvent::Kill) play(Sfx::Kill, e.where, 1.0f, bot ? 0.85f : 1.0f);
                 break;
             }
-            case CombatEvent::Absorb: play(Sfx::HitMetal, e.where, 0.6f, 1.3f); break;
+            case CombatEvent::Absorb: play(Sfx::ShieldAbsorb, e.where, 0.8f); break;
             case CombatEvent::Skill: {
                 if (e.attacker == playerId) skillUsed = true;
                 Sfx sfx;
@@ -1139,10 +1147,9 @@ void Game::updateAudio(float dt) {
                 if (att && e.skill >= 0 && e.skill < SKILL_SLOTS && evolvedSound(abilityDef(classDef(att->cls).skills[size_t(e.skill)].id, e.build), e.step, sfx, gain)) play(sfx, e.where, gain, 1.2f, 40, 1);
                 break;
             }
-            case CombatEvent::AbilityBroken: play(Sfx::ShieldBash, e.where, 0.8f, 0.8f, 45, 4); break;
-            case CombatEvent::ZoneTick: play(Sfx::RifleShot, e.where, 0.35f, 1.5f, 40, 1); break;
+            case CombatEvent::AbilityBroken: play(Sfx::Interrupt, e.where, 0.8f, 0.8f, 45, 4); break;
+            case CombatEvent::ZoneTick: play(Sfx::ZoneTick, e.where, 0.6f); break;
             case CombatEvent::SkillRelease:
-            case CombatEvent::Flourish:
             case CombatEvent::SkillImpact: break;
             case CombatEvent::Heal: {  // a soft sigh on the healed, at most every 0.4 s per target (heal mist ticks)
                 // Funkenglut: the staff's hit (emitted just before, same frame, same healer) heals: a soft crackle
@@ -1157,9 +1164,10 @@ void Game::updateAudio(float dt) {
                 break;
             }
             case CombatEvent::Telegraph: {  // enemy wind-up: loud, far-reaching and never stolen
+                if (att && att->enemy.active()) break;
                 const bool boss = att && att->kind == EnemyKind::Boss;
                 PlayParams p;
-                p.gain = boss ? 1.1f : 0.9f;
+                p.gain = boss ? 0.8f : 0.5f;
                 p.minDist = boss ? 12.0f : 6.0f;  // stays loud across the arena: it is a warning
                 p.maxDist = boss ? 80.0f : 45.0f;
                 p.priority = 8;
@@ -1170,9 +1178,10 @@ void Game::updateAudio(float dt) {
             case CombatEvent::Shot:  // basic rifle shot (every 0.42 s): its own light report, kept below the skill shot
                 play(Sfx::RifleShot, e.where, e.attacker == playerId ? 0.6f : 0.4f, 1.0f, 45, 1);
                 break;
-            case CombatEvent::Interrupt: play(Sfx::ShieldBash, e.where, 1.0f, 1.25f, 45, 4); break;
+            case CombatEvent::Interrupt: play(Sfx::Interrupt, e.where, 1.0f, 1.0f, 45, 4); break;
             case CombatEvent::Blast: play(Sfx::GrenadeBlast, e.where, 0.5f, 1.25f, 50, 2); break;
-            case CombatEvent::PerfectDodge: play(Sfx::SparkHeal, e.where, 0.9f, 1.35f, 35, 4); break;
+            case CombatEvent::PerfectDodge: play(Sfx::PerfectDodge, e.where, 1.0f, 1.0f, 35, 4); break;
+            case CombatEvent::Flourish: break;
         }
     }
     // telegraph starts / ends: the grenade's fuse loop and blast, the release of enemy area attacks
@@ -1189,13 +1198,15 @@ void Game::updateAudio(float dt) {
         },
         [&](const TelegraphWatch::Item& it) {
             mixer_.stop(it.voice);
-            if (it.heal || it.ticking) return;
-            const Vec3 at{it.center.x, sim_->ground().height(it.center.x, it.center.y) + 0.5f, it.center.y};
-            if (it.from == Faction::Player) play(Sfx::GrenadeBlast, at, 1.1f, 1.0f, 60, 5);
-            else if (it.shape != Telegraph::Cone) play(Sfx::SkVent, at, 0.9f, 0.8f, 50, 5);  // cones end in the brute's swing
+            soundLanding(it);
+        },
+        [&](const Telegraph& t) {
+            const Actor* owner = sim_->find(t.owner);
+            const EnemyDef* def = owner && owner->enemy.ability >= 0 ? sim_->enemyDef(*owner) : nullptr;
+            return def ? std::optional(def->abilities[size_t(owner->enemy.ability)].kind) : std::nullopt;
         });
     // interface: skill click / "not ready", target switch, group panel
-    if (audioSkillPressed_ >= 0 && sim_->player().alive()) ui(skillUsed ? Sfx::UiSkill : Sfx::UiDenied, skillUsed ? 0.5f : 0.6f);
+    if (audioSkillPressed_ >= 0 && sim_->player().alive()) playInterface(skillUsed ? Sfx::UiSkill : Sfx::UiDenied, skillUsed ? 0.3f : 0.6f);
     audioSkillPressed_ = -1;
     {
         const Actor& p = sim_->player();
@@ -1205,29 +1216,31 @@ void Game::updateAudio(float dt) {
             if (a.faction != Faction::Player && a.alive())
                 if (const float d = length(a.anim.pos - p.anim.pos); d < best) best = d, focus = a.id;
         targetTickGate_ -= dt;
-        if (focus != audioFocus_ && focus && targetTickGate_ <= 0) ui(Sfx::UiTarget, 0.45f), targetTickGate_ = 0.4f;
+        if (focus != audioFocus_ && focus && targetTickGate_ <= 0) playInterface(Sfx::UiTarget, TARGET_TICK_GAIN), targetTickGate_ = TARGET_TICK_PAUSE;
         audioFocus_ = focus;
     }
-    if (partyPanel_ != audioPanel_) ui(partyPanel_ ? Sfx::UiPanelOpen : Sfx::UiPanelClose, 0.6f);
+    if (partyPanel_ != audioPanel_) playInterface(partyPanel_ ? Sfx::UiPanelOpen : Sfx::UiPanelClose, 0.6f);
     audioPanel_ = partyPanel_;
+    updateMenuSounds();
+    updateChestSound();
     updateAmbience(dt);
+    updateRain(dt);
+    updateMusic(dt);
+    updateTitanVoice();
     audioTrackScratch_.clear();
     audioTrackScratch_.reserve(sim_->actors().size());
     for (const Actor& a : sim_->actors()) {
         const CharacterState& s = a.anim;
-        AudioTrack t{a.id, s.walkPhase, 0, s.airborne, s.action};
+        AudioTrack t{a.id, s.walkPhase, 0, s.airborne, s.action, a.enemy.ability};
         auto it = std::find_if(audioTrack_.begin(), audioTrack_.end(), [&](const AudioTrack& o) { return o.id == a.id; });
-        const bool near = length(s.pos - camera_.eye) < 35;
+        const bool near = length(s.pos - sim_->player().anim.pos) < 35;
+        if (it != audioTrack_.end()) warnOfAbility(a, it->ability);
         if (it != audioTrack_.end() && near && a.alive()) {
             const Species sp = species(a);
             const float lightK = sp == Species::Ratfolk ? 0.6f : 1.0f;
             if (!s.airborne && !it->airborne && a.speed > 0.3f && footfalls(it->phase, s.walkPhase)) {
-                Sfx step = Sfx::StepGrass;
-                if (sim_->run().active) step = Sfx::StepGrate;
-                else if (hf_.plateauMask(s.pos.x, s.pos.z) > 0.5f) step = Sfx::StepCobble;
-                if (sp == Species::Automaton) step = Sfx::StepAutomaton;
                 const float gain = std::clamp(0.35f + a.speed * 0.08f, 0.3f, 0.9f) * lightK;
-                play(step, s.pos, gain, sp == Species::Ratfolk ? 1.25f : 1.0f, 25);
+                stepSounds(a, gain, sp == Species::Ratfolk ? 1.25f : 1.0f);
             }
             t.fall = s.airborne ? std::min(it->fall, s.vertVel) : 0;
             if (it->airborne && !s.airborne) play(Sfx::Land, s.pos, std::clamp(-it->fall / 8, 0.25f, 1.2f) * lightK);

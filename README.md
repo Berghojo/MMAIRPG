@@ -529,13 +529,13 @@ unlesbare Datei bleibt unangetastet, die Sitzung wird dann nicht gespeichert.
 Die Klaenge sind CC0-Aufnahmen mit prozeduraler Synthese als Rueckfall: liegt `assets/audio/<name>_<n>.wav` vor, nimmt die
 Klangbank diese Varianten, sonst (fehlende Datei) synthetisiert sie den Klang beim Start (deterministisch aus dem Seed; ~9 MB
 16-Bit-PCM, parallel in ~0,1 s). Regeln, Namen und Quellen der Aufnahmen: `assets/audio/LICENSES.md` (derzeit
-alle 54 Klaenge als Aufnahmen, 188 Dateien, jede mit Quelle). Klangwelt: Messing, Eisen, Dampf, Ventile, Uhrwerk - nichts Elektrisches.
+alle 116 Klaenge als Aufnahmen, 397 Dateien, jede mit Quelle). Klangwelt: Messing, Eisen, Dampf, Ventile, Uhrwerk - nichts Elektrisches.
 Die Synthese zielt auf realistisch statt verspielt: keine Tonhoehen-Sweeps, keine reinen Sinustoene oder
 Glocken; Aufschlaege sind viele unharmonische, schnell gedaempfte Moden plus Rauschtransient, Hiebe bandgefiltertes
 Rauschen im Tempo der Klinge, Schritte Ferse + Ballen mit Untergrundkoernung. Jeder Abspielvorgang variiert
-leicht (Tonhoehe +-3 %, Helligkeit, Pegel), Schritte und Treffer haben je 5 Varianten.
+leicht (Tonhoehe +-3 %, Helligkeit, Pegel), Schritte und Treffer haben 5 bis 6 Varianten, und nie kommt dieselbe zweimal nacheinander.
 
-- **Kampf:** Schwert-Whoosh je Combo-Schlag, Treffer (Fleisch, Metall, Automat), Tod, Ausweichen, Landung (lauter
+- **Kampf:** Schwert-Whoosh je Combo-Schlag, Treffer (Klinge, stumpf, Metall, Automat), kritische Treffer mit eigenem Schlag, Tod, Ausweichen, Landung (lauter
   bei tiefem Fall), Schritte im Takt der Schrittphase je Untergrund (Pflaster in der Stadt, Gras, Gitter in der
   Unterstadt; Automaten schwer und metallisch, Rattenvolk leiser und heller), Querschlaeger, wenn eine Kugel eine Wand trifft.
 - **Grundangriffe je Klasse** (`swingCue`/`hitCue` in `game/sim/sound_cues.hpp`; Gegner behalten den Schwert-Whoosh):
@@ -547,6 +547,11 @@ leicht (Tonhoehe +-3 %, Helligkeit, Pegel), Schritte und Treffer haben je 5 Vari
 - **Klassenfaehigkeiten:** jede hat einen Klang beim Ausholen und einen bei der Wirkung, ausgeloest von denselben
   Zeitmarken wie Treffer und Effekte (`abilityMarkSound`, `game/sim/sound_cues.hpp`); Schritte, Schuesse und der
   Abbruch klingen eigens.
+- **Stimmen:** Helden stoehnen, rufen und schreien je Geschlecht (Tonhoehe nach Volk), jede Gegnerfraktion hat eigene Laute fuer
+  Angriff, Schmerz und Tod (Raenge klingen tiefer), der Titan bruellt beim Erwachen, Taumeln und Sterben. Eine Kehle spricht nie doppelt (`VoiceGate`).
+- **Musik:** je ein Stueck fuer Stadt, Umland, Unterstadt, Kampf, Boss und Titan (`assets/music/`, CC0, Ogg Vorbis ueber stb_vorbis). `MusicDirector`
+  (`game/sim/music_director.hpp`) waehlt die Stimmung: Kampfmusik erst nach 1,5 s Gefecht, Ruhe erst nach 7 s. `MusicPlayer` (`engine/audio/music.*`) blendet
+  ueber, Erkundungsmusik geht dort weiter, wo sie aufhoerte. Ein kritischer Treffer oder Kill drueckt Musik und Atmosphaere kurz weg. `--ohne-musik` schaltet sie ab.
 - **Warnungen:** jede Gegner-Ausholbewegung (Telegraph) kuendigt sich mit anschwellendem Zischen ueber schneller
   werdender Ratsche und kurzem Dampfpfiff an, die Bossin mit tiefem zweitoenigem Dampfhorn; Flaechenangriffe enden in
   einem Dampfstoss.
@@ -559,13 +564,13 @@ leicht (Tonhoehe +-3 %, Helligkeit, Pegel), Schritte und Treffer haben je 5 Vari
   Schichten in ~2 s mit konstanter Leistung ueber (`engine/audio/ambience.hpp`). Dampfventile (Stadt und Unterstadt)
   zischen positioniert in Schleife; hoechstens 4 Stimmen, nach Abstand gestartet/gestoppt.
 - **Hall:** Schroeder/Freeverb-Netz im Audio-Thread (feste Puffer, blockweise, keine Allokation) auf einem Send der
-  Sfx- und Atmo-Stimmen (UI nie): trocken im Freien, leicht in den Stadtstrassen, gross und nass in der Unterstadt.
+  Sfx- und Atmo-Stimmen (UI nie): kaum hoerbar im Freien, leicht in den Stadtstrassen, gross und nass in der Unterstadt.
 
-Ein eigener Mixer (48 kHz Stereo, 48 Stimmen mit Verdraengung, Entfernungsdaempfung, Panorama, Tiefpass mit Abstand,
+Ein eigener Mixer (48 kHz Stereo, 48 Stimmen mit Verdraengung, hoechstens 6 je Klang, Entfernung ab dem Helden, Panorama ab der Kamera, Tiefpass mit Abstand,
 Hall-Send, Limiter) laeuft im Audio-Thread; miniaudio (`third_party/miniaudio`, Public Domain/MIT-0) liefert nur das
-Ausgabegeraet. **M** schaltet stumm, **+/-** aendern die Lautstaerke; `--no-audio`, `--volume 0..1`. Ohne Geraet
+Ausgabegeraet. **L** schaltet stumm, **+/-** aendern die Lautstaerke; `--no-audio`, `--volume 0..1`. Ohne Geraet
 laeuft das Spiel stumm weiter. `mm_audiorender --out <dir> [--recordings <dir>]` schreibt alle Klaenge als WAV, dazu `mix_kampf.wav`,
-`mix_faehigkeiten.wav` (alle Faehigkeiten, Warnungen, Granate), `mix_angriffe.wav` (Grundangriffe aller Klassen) und `mix_atmo.wav` (Welt -> Stadt -> Unterstadt mit Hall).
+`mix_faehigkeiten.wav` (alle Faehigkeiten, Warnungen, Granate), `mix_angriffe.wav` (Grundangriffe aller Klassen), `mix_gefecht.wav` (ein Gefecht mit Musik und Stimmen) und `mix_atmo.wav` (Welt -> Stadt -> Unterstadt mit Hall).
 
 ## Minimap
 

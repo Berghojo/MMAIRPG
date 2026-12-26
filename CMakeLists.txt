@@ -25,7 +25,7 @@ endif()
 find_package(Threads REQUIRED)
 
 # stb_truetype (third party, font files -> glyph outlines): implementation in one file, warnings off for it only
-add_library(mm_stb STATIC third_party/stb/stb_truetype_impl.cpp)
+add_library(mm_stb STATIC third_party/stb/stb_truetype_impl.cpp third_party/stb/stb_vorbis_impl.cpp)
 target_include_directories(mm_stb PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(mm_stb PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>)
 
@@ -56,6 +56,7 @@ add_library(mm_core STATIC
   engine/anim/clip.cpp
   engine/net/interpolation.cpp
   engine/audio/mixer.cpp
+  engine/audio/music.cpp
   engine/audio/sounds.cpp
   engine/audio/reverb.cpp
   engine/audio/wav.cpp
@@ -77,7 +78,7 @@ target_compile_options(mm_texbake PRIVATE ${MM_WARNINGS})
 # Offline audio check: renders every procedural sound to WAV files (no device)
 add_executable(mm_audiorender tools/audiorender/main.cpp)
 target_link_libraries(mm_audiorender PRIVATE mm_core)
-target_compile_definitions(mm_audiorender PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio")
+target_compile_definitions(mm_audiorender PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio" MM_MUSIC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/music")
 target_compile_options(mm_audiorender PRIVATE ${MM_WARNINGS})
 
 # Game content + simulation (no GPU)
@@ -121,6 +122,7 @@ add_library(mm_game_logic STATIC
   game/content/maps.cpp game/content/weather.cpp
   game/content/water_map.cpp
   game/content/authored_map.cpp
+  game/content/floor_kind.cpp
   game/content/buildings.cpp
   game/content/buildings_modelled.cpp
   game/content/buildings_interior.cpp
@@ -259,10 +261,10 @@ if(MM_BUILD_CLIENT)
     target_link_libraries(mm_miniaudio PUBLIC Threads::Threads)
   endif()
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/atmosphere.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/action_bar.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/ui/loading_screen.cpp game/developer_view.cpp game/dungeon_view.cpp game/walker_view.cpp game/enemy_view.cpp game/enemy_hud.cpp game/enemy_scene.cpp game/event_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/appearance_view.cpp game/evolution_view.cpp game/crowd.cpp game/civilian_view.cpp game/civilian_showcase.cpp game/minimap.cpp game/ui/brass_kit.cpp game/district_view.cpp game/district_hud.cpp game/legendary_view.cpp
+  add_executable(mmairpg game/main.cpp game/game.cpp game/audio_view.cpp game/atmosphere.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/action_bar.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/ui/loading_screen.cpp game/developer_view.cpp game/dungeon_view.cpp game/walker_view.cpp game/enemy_view.cpp game/enemy_hud.cpp game/enemy_scene.cpp game/event_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/appearance_view.cpp game/evolution_view.cpp game/crowd.cpp game/civilian_view.cpp game/civilian_showcase.cpp game/minimap.cpp game/ui/brass_kit.cpp game/district_view.cpp game/district_hud.cpp game/legendary_view.cpp
                engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
-  target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"
+  target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio" MM_MUSIC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/music"
                                             MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts")
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
 
@@ -296,7 +298,7 @@ if(MM_BUILD_TESTS)
   add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_hero_stats.cpp tests/test_evolution.cpp tests/test_enemies.cpp tests/test_events.cpp tests/test_save.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp tests/test_appearance.cpp tests/test_civil.cpp tests/test_districts.cpp tests/test_legendary.cpp tests/test_relics.cpp tests/test_legendary_menu.cpp tests/test_weather.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_definitions(mm_tests PRIVATE MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts"
-                                              MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio"
+                                              MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio" MM_MUSIC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/music"
                                               MM_SCAN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/textures/scans")
   target_compile_options(mm_tests PRIVATE ${MM_WARNINGS})
   add_test(NAME mm_tests COMMAND mm_tests)

@@ -68,6 +68,7 @@ void Game::collectRewards(float dt) {
     std::erase_if(rewardToasts_, [](const RewardToast& t) { return t.age > TOAST_SECONDS; });
     auto toast = [&](std::string text, uint32_t colour) { rewardToasts_.push_back({std::move(text), colour, 0}); };
     for (const RewardNotice& n : sim_->notices()) {
+        soundReward(n);
         switch (n.kind) {
             case RewardNotice::Experience: toast(fmt("+%d Erfahrung", n.amount), packColor(178, 150, 236)); break;
             case RewardNotice::Coins: toast(fmt("+%d Kronen", n.amount) + (n.text == "Muenzen" ? "" : " (" + n.text + ")"), hud::GOLD); break;
