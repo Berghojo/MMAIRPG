@@ -47,12 +47,23 @@ class SkillSet {
 public:
     class Iterator {
     public:
+        using iterator_category = std::input_iterator_tag;
+        using value_type = SkillDef;
+        using difference_type = std::ptrdiff_t;
+        using pointer = const SkillDef*;
+        using reference = const SkillDef&;
         explicit Iterator(const SkillDef* const* at) : at_(at) {}
         const SkillDef& operator*() const { return **at_; }
         Iterator& operator++() {
             ++at_;
             return *this;
         }
+        Iterator operator++(int) {
+            const Iterator before = *this;
+            ++at_;
+            return before;
+        }
+        bool operator==(const Iterator& other) const { return at_ == other.at_; }
         bool operator!=(const Iterator& other) const { return at_ != other.at_; }
 
     private:
