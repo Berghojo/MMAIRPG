@@ -199,7 +199,7 @@
      "map": "industriebezirk", "collect": "glutkern", "count": 3, "after": "kriechende_glut", "xp": 450, "coins": 50},
     {"id": "ueberdruck", "name": "Ueberdruck", "text": "Lass den Hochofenkoloss ueberhitzen und schlage zu, solange seine Panzerung offen steht.",
      "map": "industriebezirk", "kill": "furnace_colossus", "count": 1, "after": "gestohlene_glut", "xp": 700, "coins": 80},
-    {"id": "schmiedeherr", "name": "Der Schmiedeherr", "text": "Der Schmiedeherr zieht mit seiner Garde durch die Werkstrassen. Bring sein Herz zum Erloeschen.",
+    {"id": "schmiedeherr", "name": "Der Schmiedeherr", "text": "Der Schmiedeherr zieht mit seiner Garde durch die Werkstrassen. Loesche die Glut in seiner Brust.",
      "map": "industriebezirk", "kill": "forge_overlord", "count": 1, "after": "ueberdruck", "xp": 1500, "coins": 250, "power": 0.07}
   ]
 }

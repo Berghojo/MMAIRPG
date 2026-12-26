@@ -7,7 +7,7 @@
   "metal": [0.42, 0.36, 0.34],
   "cloth": [0.2, 0.13, 0.1],
   "lore": "Der Schmiedeherr goss sich selbst neu, bis nichts Weiches uebrig war. Aus seinem Kern laesst sich noch schmieden.",
-  "material": {"id": "ofenherzglut", "name": "Ofenherzglut", "lore": "Glut aus dem Kern des Schmiedeherrn. Sie erlischt nicht, sie wartet."},
+  "material": {"id": "ofenherzglut", "name": "Ofenherzglut", "lore": "Glut aus dem Kern des Schmiedeherrn. Sie ist nicht erloschen, sie wartet nur."},
   "sets": [
     {
       "class": "schuetze",
@@ -32,7 +32,7 @@
       "class": "bollwerk",
       "id": "forgesworn_colossus",
       "name": "Schmiedeschwur-Koloss",
-      "lore": "Die Leibwache des Schmiedeherrn schwor beim Amboss. Der Amboss hat den Schwur behalten.",
+      "lore": "Die Leibwache des Schmiedeherrn schwor ihren Eid am Amboss. Gehalten hat ihn nur der Amboss.",
       "visual": "Die Essen in den Schultern brennen, Asche rieselt.",
       "pieces": {
         "head": {"name": "Tiegelhelm"},
@@ -45,7 +45,7 @@
         "id": "pistonbreaker",
         "name": "Kolbenbrecher",
         "offhand": "Hochofenwall",
-        "lore": "Ein Kolben, der sein Gehaeuse satt hatte."
+        "lore": "Ein Kolben, der von seinem Gehaeuse genug hatte."
       }
     },
     {
@@ -64,7 +64,7 @@
       "weapon": {
         "id": "cooling_rod_of_renewal",
         "name": "Kuehlstab der Erneuerung",
-        "lore": "Er wurde aus dem Kern gezogen, damit der Schmiedeherr faellt. Seither lindert er."
+        "lore": "Man zog ihn aus dem Kern, um den Schmiedeherrn zu stuerzen. Seither heilt er lieber."
       }
     },
     {
@@ -83,7 +83,7 @@
       "weapon": {
         "id": "twin_crucible_blades",
         "name": "Zwillings-Tiegelklingen",
-        "lore": "Die Schneiden bleiben fluessig. Schleifen eruebrigt sich."
+        "lore": "Die Schneiden bleiben fluessig. Den Schleifstein kannst du dir sparen."
       }
     }
   ]

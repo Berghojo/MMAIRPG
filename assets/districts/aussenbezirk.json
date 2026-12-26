@@ -13,7 +13,7 @@
     "normal": {
       "title": "Landleben",
       "announce": "Auf den Hoefen wird gesaet, geerntet und getratscht.",
-      "hint": "Je mehr Fuhren verloren gehen, desto weiter kommt das Moor.",
+      "hint": "Je mehr Fuhren verloren gehen, desto naeher rueckt das Moor.",
       "minutes": [180, 360],
       "eventGap": [35, 70],
       "events": 4,
@@ -22,8 +22,8 @@
       "gathering": 0
     },
     "escalation": {
-      "title": "Es quillt",
-      "announce": "Ueber Nacht ist das Moor drei Felder naeher gekommen!",
+      "title": "Das Moor steigt",
+      "announce": "Ueber Nacht ist das Moor drei Felder naeher gerueckt!",
       "hint": "Trockene Felder und tote Knoten schwaechen den Hueter.",
       "minutes": [5, 10],
       "eventGap": [8, 16],
@@ -87,7 +87,7 @@
     "restored": {
       "title": "Erntefest",
       "announce": "Die Ernte ist drin. Heute wird gefeiert!",
-      "hint": "Fuhrleute zahlen in Naturalien und Kronen.",
+      "hint": "Die Fuhrleute zahlen heute besonders gut.",
       "minutes": [15, 30],
       "eventGap": [25, 45],
       "events": 4,
@@ -3833,7 +3833,7 @@
     "enemy": "mire_warden",
     "announce": "Das Feld reisst auf. Der Hueter erhebt sich!",
     "victory": "Der Hueter sinkt zurueck ins Moor. Das Wasser faellt!",
-    "defeat": "Der Hueter hat sich die Felder geholt. Nur die Schornsteine ragen heraus.",
+    "defeat": "Der Hueter hat sich die Felder geholt. Nur noch die Schornsteine schauen heraus.",
     "meter": "Ueberwucherung",
     "shardName": "Kupferwurzel",
     "shardModel": "enemies/mirebound/root_snare",
@@ -4046,7 +4046,7 @@
       {"flag": "felder_trocken", "on": "pressure", "per": -0.1, "text": "Auf trockenen Feldern waechst er langsam"},
       {"flag": "wucherung_gestutzt", "on": "parts", "per": -0.12, "text": "Seine Knoten sind jung und weich"},
       {"flag": "pilze_vertrieben", "on": "summons", "per": -0.2, "text": "Dem Hueter fehlt das Moosvolk"},
-      {"flag": "felder_geflutet", "on": "damage", "per": 0.12, "text": "Auf nassem Boden greift er tiefer"},
+      {"flag": "felder_geflutet", "on": "damage", "per": 0.12, "text": "Auf nassem Boden wurzelt er tiefer"},
       {"flag": "maschinen_verloren", "on": "destruction", "per": 0.15, "text": "Keine Pumpe haelt ihn auf"}
     ],
     "height": 95,
@@ -4267,7 +4267,7 @@
           "destruction": 0.0,
           "weight": 1,
           "needs": [{"flag": "sperre_hoefe", "max": 0}],
-          "condition": "keine Sperre an Feldhoefe",
+          "condition": "keine Barrikade: Feldhoefe",
           "influences": [{"flag": "barrikade_hoefe", "per": -0.65}, {"flag": "lockung_hoefe", "per": 2.5}]
         },
         {
@@ -4282,7 +4282,7 @@
           "destruction": 0.1,
           "weight": 1,
           "needs": [{"flag": "sperre_waldweg", "max": 0}],
-          "condition": "keine Sperre an Waldweg",
+          "condition": "keine Barrikade: Waldweg",
           "influences": [{"flag": "barrikade_waldweg", "per": -0.65}, {"flag": "lockung_waldweg", "per": 2.5}]
         },
         {
@@ -4297,7 +4297,7 @@
           "destruction": 0.27,
           "weight": 1,
           "needs": [{"flag": "sperre_graben", "max": 0}],
-          "condition": "keine Sperre an Bewaesserungsgraben",
+          "condition": "keine Barrikade: Bewaesserungsgraben",
           "influences": [{"flag": "barrikade_graben", "per": -0.65}, {"flag": "lockung_graben", "per": 2.5}]
         },
         {
@@ -4312,7 +4312,7 @@
           "destruction": 0.33,
           "weight": 1,
           "needs": [{"flag": "sperre_uferweg", "max": 0}],
-          "condition": "keine Sperre an Uferweg",
+          "condition": "keine Barrikade: Uferweg",
           "influences": [{"flag": "barrikade_uferweg", "per": -0.65}, {"flag": "lockung_uferweg", "per": 2.5}]
         },
         {
@@ -4327,7 +4327,7 @@
           "destruction": 0.03,
           "weight": 1,
           "needs": [{"flag": "sperre_hoefe", "max": 0}],
-          "condition": "keine Sperre an Feldhoefe",
+          "condition": "keine Barrikade: Feldhoefe",
           "influences": [{"flag": "barrikade_hoefe", "per": -0.65}, {"flag": "lockung_hoefe", "per": 2.5}]
         },
         {
@@ -4342,7 +4342,7 @@
           "destruction": 0.03,
           "weight": 1,
           "needs": [{"flag": "sperre_waldweg", "max": 0}],
-          "condition": "keine Sperre an Waldweg",
+          "condition": "keine Barrikade: Waldweg",
           "influences": [{"flag": "barrikade_waldweg", "per": -0.65}, {"flag": "lockung_waldweg", "per": 2.5}]
         },
         {
@@ -4357,7 +4357,7 @@
           "destruction": 0.1,
           "weight": 1,
           "needs": [{"flag": "sperre_graben", "max": 0}],
-          "condition": "keine Sperre an Bewaesserungsgraben",
+          "condition": "keine Barrikade: Bewaesserungsgraben",
           "influences": [{"flag": "barrikade_graben", "per": -0.65}, {"flag": "lockung_graben", "per": 2.5}]
         },
         {
@@ -4372,7 +4372,7 @@
           "destruction": 0.1,
           "weight": 1,
           "needs": [{"flag": "sperre_hoefe", "max": 0}],
-          "condition": "keine Sperre an Feldhoefe",
+          "condition": "keine Barrikade: Feldhoefe",
           "influences": [{"flag": "barrikade_hoefe", "per": -0.65}, {"flag": "lockung_hoefe", "per": 2.5}]
         },
         {
@@ -4408,7 +4408,7 @@
           "destruction": 0.9,
           "weight": 1,
           "needs": [{"flag": "sperre_uferweg", "max": 0}],
-          "condition": "keine Sperre an Uferweg",
+          "condition": "keine Barrikade: Uferweg",
           "influences": [{"flag": "barrikade_uferweg", "per": -0.65}, {"flag": "lockung_uferweg", "per": 2.5}]
         },
         {
@@ -4444,7 +4444,7 @@
           "destruction": 0.9,
           "weight": 1,
           "needs": [{"flag": "sperre_graben", "max": 0}],
-          "condition": "keine Sperre an Bewaesserungsgraben",
+          "condition": "keine Barrikade: Bewaesserungsgraben",
           "influences": [{"flag": "barrikade_graben", "per": -0.65}, {"flag": "lockung_graben", "per": 2.5}]
         },
         {
@@ -4477,7 +4477,7 @@
           "destruction": 0.63,
           "weight": 1,
           "needs": [{"flag": "sperre_anger", "max": 0}],
-          "condition": "keine Sperre an Dorfanger",
+          "condition": "keine Barrikade: Dorfanger",
           "influences": [{"flag": "barrikade_anger", "per": -0.65}, {"flag": "lockung_anger", "per": 2.5}]
         },
         {
@@ -4518,7 +4518,7 @@
           "destruction": 0.7,
           "weight": 1,
           "needs": [{"flag": "sperre_anger", "max": 0}],
-          "condition": "keine Sperre an Dorfanger",
+          "condition": "keine Barrikade: Dorfanger",
           "influences": [{"flag": "barrikade_anger", "per": -0.65}, {"flag": "lockung_anger", "per": 2.5}]
         },
         {
@@ -4565,7 +4565,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_anger", "max": 0}],
-          "condition": "keine Sperre an Dorfanger",
+          "condition": "keine Barrikade: Dorfanger",
           "influences": [{"flag": "barrikade_anger", "per": -0.65}, {"flag": "lockung_anger", "per": 2.5}]
         }
       ]

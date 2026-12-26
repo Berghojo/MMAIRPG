@@ -175,7 +175,7 @@
   "quests": [
     {"id": "anker_ueber_dem_hafen", "name": "Anker ueber dem Hafen", "text": "Korsaren seilen sich ins Hafenviertel ab. Wirf ihre Enterkommandos zurueck.",
      "map": "hafenviertel", "kill": "sky_deckhand", "count": 9, "xp": 300, "coins": 30},
-    {"id": "gestohlener_himmel", "name": "Gestohlener Himmel", "text": "Die Gleiterspaeher tragen Flugkarten. Hol sie vom Himmel: genug Schaden im Flug laesst sie abstuerzen.",
+    {"id": "gestohlener_himmel", "name": "Gestohlener Himmel", "text": "Die Gleiterspaeher tragen Flugkarten. Hol sie vom Himmel: Wer im Flug genug einsteckt, stuerzt ab.",
      "map": "hafenviertel", "collect": "flugkarte", "count": 4, "after": "anker_ueber_dem_hafen", "xp": 450, "coins": 50},
     {"id": "faust_aus_messing", "name": "Die Faust aus Messing", "text": "Ein Entergardist ruft Nachschub aus der Luft. Schalte ihn aus, bevor das Deck voll ist.",
      "map": "hafenviertel", "kill": "boarding_guard", "count": 1, "after": "gestohlener_himmel", "xp": 700, "coins": 80},

@@ -3,7 +3,7 @@
     {
       "id": "aether_pulse",
       "name": "Aetherpuls",
-      "hint": "Seitschritt 1,2 m, Aethergeschoss 30 m: 24 Schaden",
+      "hint": "Schuss aus dem Seitschritt: 24 Schaden, 30 m",
       "motion": {"mode": "strafe", "distance": 1.2, "start": 0.1, "end": 0.3, "accelerate": 0.15, "decelerate": 0.45},
       "phases": {"impact": 0.26, "recovery": 0.38, "length": 0.55},
       "cancel": {"chainFrom": 0.36, "moveFrom": 0.32},
@@ -15,7 +15,7 @@
         {
           "id": "mobility",
           "name": "Beweglichkeit",
-          "text": "Der Schuetze schiesst aus der Bewegung.",
+          "text": "Schiessen, ohne stehen zu bleiben.",
           "colour": [0.22, 0.84, 1.0],
           "ranks": [
             {
@@ -34,7 +34,7 @@
               "id": "aether_pulse.mobility.2",
               "requires": "aether_pulse.mobility.1",
               "name": "Doppelschritt",
-              "text": "Ein zweiter Schritt von {stage.distance} m, aus dem ein weiteres Geschoss faellt.",
+              "text": "Ein zweiter Schritt ueber {stage.distance} m mit einem weiteren Schuss.",
               "category": "movement",
               "phase": "travel",
               "priority": 120,
@@ -47,7 +47,7 @@
               "id": "aether_pulse.mobility.3",
               "requires": "aether_pulse.mobility.2",
               "name": "Gesteuerter Feuerlauf",
-              "text": "Alle Schritte werden zu lenkbaren, unberuehrbaren Laeufen: 60 % weiter.",
+              "text": "Alle Schritte werden zu lenkbaren Laeufen: unverwundbar und 60 % weiter.",
               "category": "movement",
               "phase": "travel",
               "priority": 130,
@@ -65,13 +65,13 @@
         {
           "id": "energy",
           "name": "Energie",
-          "text": "Das Geschoss entlaedt sich ueber viele Gegner.",
+          "text": "Ein Schuss, viele Getroffene.",
           "colour": [0.16, 0.48, 1.0],
           "ranks": [
             {
               "id": "aether_pulse.energy.1",
               "name": "Splitterkern",
-              "text": "Zerspringt beim Einschlag in {trigger.count} Splitter zu {trigger.damage} Schaden.",
+              "text": "Zerspringt beim Einschlag in {trigger.count} Splitter mit je {trigger.damage} Schaden.",
               "category": "projectile",
               "phase": "aftermath",
               "priority": 210,
@@ -170,7 +170,7 @@
         {
           "id": "aether_pulse.bridge.1",
           "name": "Zuendschritt",
-          "text": "Jeder ankommende Schritt stoesst eine Aetherwelle von {trigger.damage} Schaden aus.",
+          "text": "Jeder Schritt endet mit einer Aetherwelle: {trigger.damage} Schaden.",
           "category": "secondary",
           "phase": "effect",
           "priority": 400,
@@ -204,7 +204,7 @@
       "crown": {
         "id": "aether_pulse.crown",
         "name": "Perpetuum Mobile",
-        "text": "Der Puls laedt sich selbst: {trigger.count} Splitter im Ring, {trigger.damage} Schaden, und der Lauf bleibt heiss.",
+        "text": "Der Puls laedt sich selbst nach: {trigger.count} Splitter im Ring mit je {trigger.damage} Schaden.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
@@ -267,7 +267,7 @@
     {
       "id": "clockwork_drone",
       "name": "Uhrwerkdrohne",
-      "hint": "1,5 m vor: Drohne schiesst 12 s auf Gegner, 18 m",
+      "hint": "Drohne, die 12 s auf Gegner bis 18 m schiesst",
       "motion": {"mode": "lunge", "distance": 1.5, "start": 0.2, "end": 0.5, "accelerate": 0.2, "decelerate": 0.4},
       "phases": {"impact": 0.55, "recovery": 0.72, "length": 0.95},
       "cancel": {"chainFrom": 0.7, "moveFrom": 0.66},
@@ -284,13 +284,13 @@
         {
           "id": "flight",
           "name": "Absetzer",
-          "text": "Der Schuetze bleibt nach dem Aufbau nicht stehen.",
+          "text": "Aufbauen und sofort weiter.",
           "colour": [0.22, 0.84, 1.0],
           "ranks": [
             {
               "id": "clockwork_drone.flight.1",
               "name": "Abstoss",
-              "text": "Nach dem Absetzen ein unberuehrbarer Satz {stage.distance} m zurueck.",
+              "text": "Nach dem Absetzen springst du unverwundbar {stage.distance} m zurueck.",
               "category": "movement",
               "phase": "travel",
               "priority": 110,
@@ -428,7 +428,7 @@
         {
           "id": "clockwork_drone.bridge.1",
           "name": "Sturzbomber",
-          "text": "Bei der Landung des Absetzers platzt die Luft: {trigger.damage} Schaden.",
+          "text": "Deine Landung schlaegt ein: {trigger.damage} Schaden.",
           "category": "secondary",
           "phase": "effect",
           "priority": 400,
@@ -439,7 +439,7 @@
         {
           "id": "clockwork_drone.bridge.2",
           "name": "Zahnradhagel",
-          "text": "Die Werkstatt fuettert die Waffen: beim Absetzen {trigger.count} Zahnraeder zu {trigger.damage} Schaden.",
+          "text": "Beim Absetzen fliegen {trigger.count} Zahnraeder mit je {trigger.damage} Schaden.",
           "category": "secondary",
           "phase": "effect",
           "priority": 410,
@@ -450,7 +450,7 @@
         {
           "id": "clockwork_drone.bridge.3",
           "name": "Oelpfuetze",
-          "text": "Am Startpunkt bleibt {ground.life} s ein bremsendes Oelfeld.",
+          "text": "Am Startpunkt bleibt {ground.life} s lang eine Oelpfuetze, die Gegner bremst.",
           "category": "secondary",
           "phase": "effect",
           "priority": 420,
@@ -462,7 +462,7 @@
       "crown": {
         "id": "clockwork_drone.crown",
         "name": "Schwarmgeist",
-        "text": "Die Drohne bleibt 4 s laenger und ruft beim Absetzen einen zweiten Stoerer.",
+        "text": "Die Drohne bleibt 4 s laenger und ruft beim Absetzen eine zweite.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
@@ -524,7 +524,7 @@
     {
       "id": "slipstream_step",
       "name": "Sogschritt",
-      "hint": "Sprint 5 m in Laufrichtung, unberuehrbar",
+      "hint": "Sprint ueber 5 m, dabei unverwundbar",
       "motion": {"mode": "dash", "distance": 5, "start": 0.05, "end": 0.3, "accelerate": 0.1, "decelerate": 0.3, "throughBodies": true},
       "phases": {"impact": 0.3, "recovery": 0.38, "length": 0.5},
       "cancel": {"chainFrom": 0.3, "moveFrom": 0.3},
@@ -559,7 +559,7 @@
               "id": "slipstream_step.wake.2",
               "requires": "slipstream_step.wake.1",
               "name": "Zweiter Atem",
-              "text": "Ein zweiter unberuehrbarer Sprint von {stage.distance} m.",
+              "text": "Ein zweiter Sprint ueber {stage.distance} m, wieder unverwundbar.",
               "category": "movement",
               "phase": "travel",
               "priority": 120,
@@ -610,7 +610,7 @@
               "id": "slipstream_step.sparks.2",
               "requires": "slipstream_step.sparks.1",
               "name": "Entladung",
-              "text": "Wer im Weg steht, wird mit {damage} Schaden durchzuckt.",
+              "text": "Wer im Weg steht, bekommt einen Schlag: {damage} Schaden.",
               "category": "damage",
               "phase": "travel",
               "priority": 220,
@@ -623,7 +623,7 @@
               "id": "slipstream_step.sparks.3",
               "requires": "slipstream_step.sparks.2",
               "name": "Ankunftsknall",
-              "text": "Jede Ankunft schleudert Gegner fort: {trigger.damage} Schaden, {trigger.radius} m.",
+              "text": "Jede Ankunft schleudert Gegner fort: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
               "category": "secondary",
               "phase": "aftermath",
               "priority": 230,
@@ -642,7 +642,7 @@
             {
               "id": "slipstream_step.reload.1",
               "name": "Zurueckgelassenes Relais",
-              "text": "Am Ausgangspunkt bleibt {ground.life} s ein Energierelais zurueck.",
+              "text": "Am Ausgangspunkt bleibt {ground.life} s lang ein Energierelais zurueck.",
               "category": "deployable",
               "phase": "cast",
               "priority": 310,
@@ -666,7 +666,7 @@
               "id": "slipstream_step.reload.3",
               "requires": "slipstream_step.reload.2",
               "name": "Streufeuer",
-              "text": "Zum Abschluss {trigger.count} Geschosse rundum zu {trigger.damage} Schaden.",
+              "text": "Zum Abschluss fliegen {trigger.count} Geschosse in alle Richtungen: je {trigger.damage} Schaden.",
               "category": "projectile",
               "phase": "aftermath",
               "priority": 330,
@@ -704,7 +704,7 @@
         {
           "id": "slipstream_step.bridge.3",
           "name": "Aufziehfeder",
-          "text": "Der Sog spannt die Feder neu: {trigger.seconds} s kuerzere Abklingzeit.",
+          "text": "Verkuerzt die Abklingzeit um {trigger.seconds} s.",
           "category": "secondary",
           "phase": "effect",
           "priority": 420,
@@ -716,7 +716,7 @@
       "crown": {
         "id": "slipstream_step.crown",
         "name": "Kometenlauf",
-        "text": "Weiter, haerter, heller: am Ende ein Einschlag von {trigger.damage} Schaden.",
+        "text": "Du laeufst weiter und schlaegst am Ende ein: {trigger.damage} Schaden.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
@@ -728,9 +728,9 @@
       "facets": [
         {"id": "distance", "name": "Sog-Siebenmeile", "text": "+0,03 m Weg.", "add": {"distance": 0.029}},
         {"id": "cooldown", "name": "Sog-Schmierung", "text": "-0,07 s Abklingzeit.", "add": {"cooldown": -0.072}},
-        {"id": "evadeTo", "name": "Sog-Nebelhaut", "text": "+0,01 s laenger unberuehrbar.", "add": {"evadeTo": 0.01}},
+        {"id": "evadeTo", "name": "Sog-Nebelhaut", "text": "+0,01 s laenger unverwundbar.", "add": {"evadeTo": 0.01}},
         {"id": "meister0", "name": "Meisterschaft: Sog", "text": "+0,06 m Weg, -0,14 s Abklingzeit.", "add": {"distance": 0.058, "cooldown": -0.14}},
-        {"id": "wagnis0", "name": "Blinder Sturz", "text": "+0,12 m Weg, +0,02 s laenger unberuehrbar.", "add": {"distance": 0.12, "evadeTo": 0.02}},
+        {"id": "wagnis0", "name": "Blinder Sturz", "text": "+0,12 m Weg, +0,02 s laenger unverwundbar.", "add": {"distance": 0.12, "evadeTo": 0.02}},
         {"id": "damage_pathWidth", "name": "Sog-Schliff", "text": "+0,27 Schaden, +0,02 m Breite im Weg.", "add": {"damage": 0.27, "pathWidth": 0.02}},
         {"id": "grenze0", "name": "Grenzgang: Sog und Funken", "text": "+0,06 m Weg, +0,55 Schaden, +0,04 m Breite im Weg.", "add": {"distance": 0.058, "damage": 0.55, "pathWidth": 0.039}},
         {"id": "kniff1", "name": "Sogkniff: Funken", "text": "+0,06 m Weg, +0,27 Schaden, +0,02 m Breite im Weg.", "add": {"distance": 0.058, "damage": 0.27, "pathWidth": 0.02}},
@@ -741,7 +741,7 @@
         {"id": "meister2", "name": "Meisterschaft: Nachlader", "text": "-0,14 s Abklingzeit, +0,55 Schaden, +0,04 m Breite im Weg.", "add": {"cooldown": -0.14, "damage": 0.55, "pathWidth": 0.039}},
         {"id": "wagnis2", "name": "Leeres Magazin", "text": "+1,1 Schaden, +0,08 m Breite im Weg, +0,06 m Weg.", "add": {"damage": 1.1, "pathWidth": 0.078, "distance": 0.058}},
         {"id": "grenze2", "name": "Grenzgang: Nachlader und Sog", "text": "-0,14 s Abklingzeit, +0,06 m Weg.", "add": {"cooldown": -0.14, "distance": 0.058}},
-        {"id": "kniff0", "name": "Sogkniff: Sog", "text": "+0,02 s laenger unberuehrbar, +0,03 m Weg.", "add": {"evadeTo": 0.02, "distance": 0.029}}
+        {"id": "kniff0", "name": "Sogkniff: Sog", "text": "+0,02 s laenger unverwundbar, +0,03 m Weg.", "add": {"evadeTo": 0.02, "distance": 0.029}}
       ],
       "web": [
         "distance * distance cooldown * cooldown evadeTo * meister0",
@@ -776,7 +776,7 @@
     {
       "id": "concussive_field",
       "name": "Druckfeld",
-      "hint": "2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s",
+      "hint": "Du weichst zurueck: Feld betaeubt und bremst 5 s",
       "motion": {"mode": "backstep", "distance": 2, "start": 0.14, "end": 0.44, "accelerate": 0.1, "decelerate": 0.4},
       "phases": {"impact": 0.44, "recovery": 0.56, "length": 0.75},
       "cancel": {"chainFrom": 0.5, "moveFrom": 0.46},
@@ -793,7 +793,7 @@
         {
           "id": "recoil",
           "name": "Rueckstoss",
-          "text": "Der Druck traegt den Schuetzen.",
+          "text": "Der Rueckstoss traegt dich davon.",
           "colour": [0.22, 0.84, 1.0],
           "ranks": [
             {
@@ -824,7 +824,7 @@
               "id": "concussive_field.recoil.3",
               "requires": "concussive_field.recoil.2",
               "name": "Nachsetzen",
-              "text": "Nach der Landung ein unberuehrbarer Sprint von {stage.distance} m.",
+              "text": "Nach der Landung sprintest du unverwundbar {stage.distance} m weiter.",
               "category": "movement",
               "phase": "aftermath",
               "priority": 130,
@@ -887,7 +887,7 @@
             {
               "id": "concussive_field.works.1",
               "name": "Minenkranz",
-              "text": "Aus dem Feld fliegen {trigger.count} Bolzen zu {trigger.damage} Schaden.",
+              "text": "Aus dem Feld fliegen {trigger.count} Bolzen mit je {trigger.damage} Schaden.",
               "category": "projectile",
               "phase": "effect",
               "priority": 310,
@@ -933,7 +933,7 @@
         {
           "id": "concussive_field.bridge.1",
           "name": "Nachdruck",
-          "text": "Ankommen laesst den Boden kippen: Gegner werden {trigger.amount} m herangezogen.",
+          "text": "Jede Ankunft zieht Gegner {trigger.amount} m heran.",
           "category": "secondary",
           "phase": "effect",
           "priority": 400,
@@ -955,7 +955,7 @@
         {
           "id": "concussive_field.bridge.3",
           "name": "Verankerung",
-          "text": "Beim Start gibt die Anlage {trigger.amount} Schild.",
+          "text": "Beim Start erhaeltst du {trigger.amount} Schild.",
           "category": "secondary",
           "phase": "effect",
           "priority": 420,
@@ -1032,7 +1032,7 @@
     {
       "id": "overclock_barrage",
       "name": "Ueberdrucksalve",
-      "hint": "Seitlauf 3 m: acht durchschlagende Bolzen zu 20",
+      "hint": "Acht durchschlagende Bolzen mit je 20 Schaden",
       "motion": {"mode": "strafe", "distance": 3, "start": 0.2, "end": 1.1, "accelerate": 0.12, "decelerate": 0.15},
       "phases": {"impact": 1.1, "recovery": 1.2, "length": 1.5},
       "cancel": {"chainFrom": 1.18, "moveFrom": 1.14},
@@ -1085,7 +1085,7 @@
               "id": "overclock_barrage.chassis.3",
               "requires": "overclock_barrage.chassis.2",
               "name": "Rueckzugsgefecht",
-              "text": "Ein unberuehrbarer Satz {stage.distance} m zurueck mit zwei weiteren Schuessen.",
+              "text": "Du springst unverwundbar {stage.distance} m zurueck und schiesst noch zweimal.",
               "category": "movement",
               "phase": "aftermath",
               "priority": 130,
@@ -1128,7 +1128,7 @@
               "id": "overclock_barrage.overpressure.3",
               "requires": "overclock_barrage.overpressure.2",
               "name": "Kesselentladung",
-              "text": "Zum Schluss ein Faecher aus {trigger.count} Geschossen zu {trigger.damage}.",
+              "text": "Zum Schluss ein Faecher aus {trigger.count} Geschossen mit je {trigger.damage} Schaden.",
               "category": "projectile",
               "phase": "aftermath",
               "priority": 230,
@@ -1191,7 +1191,7 @@
         {
           "id": "overclock_barrage.bridge.1",
           "name": "Feuerwalze",
-          "text": "Der Lauf legt eine {ground.life} s brennende Bahn.",
+          "text": "Hinter dir brennt der Boden {ground.life} s lang.",
           "category": "secondary",
           "phase": "effect",
           "priority": 400,
@@ -1202,7 +1202,7 @@
         {
           "id": "overclock_barrage.bridge.2",
           "name": "Rotierender Kessel",
-          "text": "Jeder Schuss sitzt tiefer und kuehlt sich selbst.",
+          "text": "Jeder Schuss trifft haerter und verkuerzt die Abklingzeit.",
           "category": "damage",
           "phase": "effect",
           "priority": 410,

@@ -6,15 +6,15 @@
   "colour": [0.42, 0.95, 0.36],
   "metal": [0.62, 0.4, 0.24],
   "cloth": [0.16, 0.28, 0.16],
-  "lore": "Das Moor hat dem Hueter Kupfer in die Adern gelegt und Wurzeln in die Maschinen. Beides treibt aus.",
-  "material": {"id": "kupferwurzel", "name": "Kupferwurzel", "lore": "Sie waechst, wenn man sie in Ruhe laesst. Und wenn nicht, auch."},
+  "lore": "Das Moor gab dem Hueter Kupfer in die Adern und seinen Maschinen Wurzeln. Beides schlaegt noch aus.",
+  "material": {"id": "kupferwurzel", "name": "Kupferwurzel", "lore": "Sie waechst, wenn man sie in Ruhe laesst. Wenn nicht, dann erst recht."},
   "sets": [
     {
       "class": "schuetze",
       "id": "verdant_pathfinder",
       "name": "Gruenpfadfinder",
       "lore": "Er kennt den Weg nicht. Der Weg kennt ihn.",
-      "visual": "Kleine Laternen aus Bluetenglas treiben am Mantel.",
+      "visual": "Kleine Laternen aus Bluetenglas schweben um den Mantel.",
       "pieces": {
         "head": {"name": "Farnhut"},
         "shoulders": {"name": "Blattschultern"},
@@ -25,7 +25,7 @@
       "weapon": {
         "id": "rootcoil_rifle",
         "name": "Wurzelspulenbuechse",
-        "lore": "Um den Lauf windet sich eine Wurzel. Sie laedt nach."
+        "lore": "Um den Lauf windet sich eine Wurzel. Praktisch: Sie laedt nach."
       }
     },
     {
@@ -45,7 +45,7 @@
         "id": "wildroot_hammer",
         "name": "Wildwurzelhammer",
         "offhand": "Kupferrindenschild",
-        "lore": "Im Fruehjahr schlaegt der Stiel aus."
+        "lore": "Im Fruehjahr treibt der Stiel Blaetter. Zuschlagen kann er das ganze Jahr."
       }
     },
     {
@@ -71,7 +71,7 @@
       "class": "klinge",
       "id": "thornwalker",
       "name": "Dornenlaeufer",
-      "lore": "Barfuss waere mutiger. Aber niemand hat je behauptet, sie seien dumm.",
+      "lore": "Barfuss waere mutiger. Aber mutig ist im Moor noch keiner alt geworden.",
       "visual": "Dornenranken folgen den Klingen.",
       "pieces": {
         "head": {"name": "Dornenkapuze"},
@@ -83,7 +83,7 @@
       "weapon": {
         "id": "twin_briar_blades",
         "name": "Zwillings-Dornklingen",
-        "lore": "Sie schneiden nicht, sie verhaken sich."
+        "lore": "Sie schneiden nicht, sie lassen nicht mehr los."
       }
     }
   ]

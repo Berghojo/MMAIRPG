@@ -170,7 +170,7 @@
       ],
       "phases": [
         {"below": 0.66, "banner": "Der Schrottbaron oeffnet die Ventile!", "speed": 1.10, "damage": 1.12, "haste": 1.15, "cast": "ueberdruck"},
-        {"below": 0.33, "banner": "Der Kessel gluet - ALLES RAUS!", "speed": 1.22, "damage": 1.28, "haste": 1.40, "cast": "pluenderpfiff"}
+        {"below": 0.33, "banner": "Der Kessel glueht! ALLE MANN RAUS!", "speed": 1.22, "damage": 1.28, "haste": 1.40, "cast": "pluenderpfiff"}
       ]
     }
   ],

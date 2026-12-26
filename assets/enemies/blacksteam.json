@@ -203,7 +203,7 @@
      "map": "innenstadt", "kill": "covenant_acolyte", "count": 8, "xp": 300, "coins": 30},
     {"id": "gefangene_lichter", "name": "Gefangene Lichter", "text": "Der Bund sperrt Seelen in Laternen. Bring das gestohlene Licht zurueck.",
      "map": "innenstadt", "collect": "seelenlicht", "count": 4, "after": "masken_im_rauch", "xp": 450, "coins": 50},
-    {"id": "gebrochener_schild", "name": "Gebrochener Schild", "text": "Zerschlage die Barriere eines Bundwaechters. Wer eine Barriere bricht, streift seine Flueche ab.",
+    {"id": "gebrochener_schild", "name": "Gebrochener Schild", "text": "Zerschlage die Barriere eines Bundwaechters. Wer eine Barriere bricht, wird seine Flueche los.",
      "map": "innenstadt", "kill": "covenant_sentinel", "count": 1, "after": "gefangene_lichter", "xp": 700, "coins": 80},
     {"id": "schwarze_messe", "name": "Die schwarze Messe", "text": "Der Erzbischof fuehrt die Schwarze Prozession durch den Bezirk. Unterbrich sein letztes Urteil.",
      "map": "innenstadt", "kill": "covenant_archon", "count": 1, "after": "gebrochener_schild", "xp": 1500, "coins": 250, "power": 0.08}

@@ -7,7 +7,7 @@
   "units": [
     {
       "id": "vorschieber", "name": "Vorschieber", "role": "line", "health": 1.4, "preferred": [0, 3],
-      "barks": ["Keil rein!", "Haltet die Schicht!", "Von der Seite!"],
+      "barks": ["Keil rein!", "Haltet durch, Leute!", "Von der Seite!"],
       "abilities": [
         {"id": "keilstoss", "name": "Keilstoss", "aim": "enemy", "icon": "chevron", "anim": "gauntlet_sweep", "windup": 0.6, "cooldown": 2.8, "reach": 2.5, "damage": 0.7, "armoured": 0.5, "turns": true},
         {"id": "gegenhalt", "name": "Gegenhalt", "aim": "self", "icon": "shield", "anim": "ward_raise", "windup": 0.8, "cooldown": 13, "guard": 0.35, "seconds": 4, "holds": true},
@@ -44,7 +44,7 @@
     },
     {
       "id": "schichtflicker", "name": "Schichtflicker", "role": "support", "health": 0.95, "preferred": [4, 10],
-      "barks": ["Das haelt noch!", "Dampf raus!", "Weiterarbeiten!"],
+      "barks": ["Das haelt noch!", "Dampf raus!", "Weiter geht's!"],
       "abilities": [
         {"id": "werkzeughieb", "name": "Werkzeughieb", "aim": "enemy", "icon": "chevron", "anim": "gauntlet_sweep", "windup": 0.5, "cooldown": 4, "reach": 2, "damage": 0.3},
         {"id": "nachziehen", "name": "Nachziehen", "aim": "friend", "icon": "latch", "anim": "trap_plant", "windup": 1.0, "cooldown": 14, "reach": 9, "shield": 0.18, "shieldCap": 0.1, "seconds": 5},

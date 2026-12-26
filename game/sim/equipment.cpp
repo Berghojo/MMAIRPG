@@ -22,9 +22,9 @@ const char* equipmentAnswerText(EquipmentAnswer answer) {
         case EquipmentAnswer::Granted: return "Erledigt";
         case EquipmentAnswer::UnknownItem: return "Diesen Gegenstand gibt es nicht";
         case EquipmentAnswer::NotOwned: return "Noch nicht erbeutet";
-        case EquipmentAnswer::WrongClass: return "Gehoert einer anderen Klasse";
+        case EquipmentAnswer::WrongClass: return "Das traegt nur eine andere Klasse";
         case EquipmentAnswer::WrongSlot: return "Passt nicht an diese Stelle";
-        case EquipmentAnswer::AlreadyDone: return "Schon geschehen";
+        case EquipmentAnswer::AlreadyDone: return "Das ist schon erledigt";
         case EquipmentAnswer::NoMaterials: return "Zu wenig Bossmaterial";
     }
     return "";

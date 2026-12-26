@@ -210,7 +210,7 @@
      "members": [{"enemy": "mire_warden", "count": [1, 1]}, {"enemy": "reedwalker", "count": [1, 2]}, {"enemy": "mossling", "count": [1, 2]}]}
   ],
   "quests": [
-    {"id": "etwas_im_moos", "name": "Etwas im Moos", "text": "Auf den Westfeldern bewegen sich die Moospolster. Schlage die Mooskapplinge zurueck.",
+    {"id": "etwas_im_moos", "name": "Etwas im Moos", "text": "Auf den Westfeldern bewegt sich das Moos. Schlage die Mooskapplinge zurueck.",
      "map": "aussenbezirk", "kill": "mossling", "count": 8, "xp": 300, "coins": 30},
     {"id": "augen_im_schilf", "name": "Augen im Schilf", "text": "Nimm den Schilfgaengern ihre Irrlichtaugen ab.",
      "map": "aussenbezirk", "collect": "irrlichtauge", "count": 3, "after": "etwas_im_moos", "xp": 450, "coins": 50},

@@ -12,7 +12,7 @@
   "phases": {
     "normal": {
       "title": "Marktbetrieb",
-      "announce": "Die Innenstadt geht ihren Geschaeften nach.",
+      "announce": "In der Innenstadt geht alles seinen gewohnten Gang.",
       "hint": "Je mehr Ueberfaelle gelingen, desto eher kommt der Bund.",
       "minutes": [180, 360],
       "eventGap": [35, 70],
@@ -24,7 +24,7 @@
     "escalation": {
       "title": "Fluesternde Laternen",
       "announce": "Maskierte sammeln sich in den Gassen. Der Bund bereitet eine Schwarze Messe vor!",
-      "hint": "Gestoerte Schreine und gerettete Laternen schwaechen den Erzbischof.",
+      "hint": "Jeder geloeschte Schrein und jede Laterne schwaecht den Erzbischof.",
       "minutes": [5, 10],
       "eventGap": [8, 16],
       "events": 4,
@@ -55,7 +55,7 @@
     },
     "aftermath": {
       "title": "Nach der Messe",
-      "announce": "Ueber dem Markt haengt noch Verderbnis. Helft den Verschuetteten!",
+      "announce": "Die Verderbnis liegt noch ueber dem Markt. Helft den Verschuetteten!",
       "hint": "Reinigt den Platz, bevor die Handwerker kommen.",
       "minutes": [15, 30],
       "eventGap": [20, 40],
@@ -86,7 +86,7 @@
     "restored": {
       "title": "Fest der Lichter",
       "announce": "Der Markt ist wieder offen. Die Laternen brennen heller als zuvor!",
-      "hint": "Haendler zahlen Festpreise.",
+      "hint": "Die Haendler zahlen heute Spitzenpreise.",
       "minutes": [15, 30],
       "eventGap": [25, 45],
       "events": 4,
@@ -5084,10 +5084,10 @@
     ],
     "ritual": {"name": "Seelenmesse", "gap": 42, "seconds": 11, "pressure": 0.14, "mend": 0.03, "stagger": 9, "breakShare": 0.02, "destruction": 8},
     "influences": [
-      {"flag": "schrein_gestoert", "on": "parts", "per": -0.12, "text": "Gestoerte Schreine sind bruechig"},
+      {"flag": "schrein_gestoert", "on": "parts", "per": -0.12, "text": "Geloeschte Schreine sind bruechig"},
       {"flag": "kult_zerschlagen", "on": "summons", "per": -0.2, "text": "Dem Bund fehlen Akolythen"},
       {"flag": "laternen_brennen", "on": "damage", "per": -0.1, "text": "Schutzlaternen daempfen die Flueche"},
-      {"flag": "schrein_gewachsen", "on": "pressure", "per": 0.15, "text": "Ungestoerte Schreine naehren die Verderbnis"},
+      {"flag": "schrein_gewachsen", "on": "pressure", "per": 0.15, "text": "Seine Schreine naehren die Verderbnis"},
       {"flag": "laternen_erloschen", "on": "destruction", "per": 0.2, "text": "Ohne Laternen trifft er haerter"}
     ],
     "height": 112,
@@ -5312,7 +5312,7 @@
           "destruction": 0.07,
           "weight": 1,
           "needs": [{"flag": "sperre_markt", "max": 0}],
-          "condition": "keine Sperre an Marktplatz",
+          "condition": "keine Barrikade: Marktplatz",
           "influences": [{"flag": "barrikade_markt", "per": -0.65}, {"flag": "lockung_markt", "per": 2.5}]
         },
         {
@@ -5341,7 +5341,7 @@
           "destruction": 0.2,
           "weight": 1,
           "needs": [{"flag": "sperre_ostring", "max": 0}],
-          "condition": "keine Sperre an Ostring",
+          "condition": "keine Barrikade: Ostring",
           "influences": [{"flag": "barrikade_ostring", "per": -0.65}, {"flag": "lockung_ostring", "per": 2.5}]
         },
         {
@@ -5379,7 +5379,7 @@
           "destruction": 0.5,
           "weight": 1,
           "needs": [{"flag": "sperre_kolonnaden", "max": 0}],
-          "condition": "keine Sperre an Kolonnadenviertel",
+          "condition": "keine Barrikade: Kolonnadenviertel",
           "influences": [{"flag": "barrikade_kolonnaden", "per": -0.65}, {"flag": "lockung_kolonnaden", "per": 2.5}]
         },
         {
@@ -5394,7 +5394,7 @@
           "destruction": 0.43,
           "weight": 1,
           "needs": [{"flag": "sperre_triumph", "max": 0}],
-          "condition": "keine Sperre an Triumphstrasse",
+          "condition": "keine Barrikade: Triumphstrasse",
           "influences": [{"flag": "barrikade_triumph", "per": -0.65}, {"flag": "lockung_triumph", "per": 2.5}]
         },
         {
@@ -5409,7 +5409,7 @@
           "destruction": 0.43,
           "weight": 1,
           "needs": [{"flag": "sperre_markt", "max": 0}],
-          "condition": "keine Sperre an Marktplatz",
+          "condition": "keine Barrikade: Marktplatz",
           "influences": [{"flag": "barrikade_markt", "per": -0.65}, {"flag": "lockung_markt", "per": 2.5}]
         },
         {
@@ -5443,7 +5443,7 @@
           "destruction": 0.4,
           "weight": 1,
           "needs": [{"flag": "sperre_kolonnaden", "max": 0}],
-          "condition": "keine Sperre an Kolonnadenviertel",
+          "condition": "keine Barrikade: Kolonnadenviertel",
           "influences": [{"flag": "barrikade_kolonnaden", "per": -0.65}, {"flag": "lockung_kolonnaden", "per": 2.5}]
         },
         {
@@ -5477,7 +5477,7 @@
           "destruction": 0.4,
           "weight": 1,
           "needs": [{"flag": "sperre_markt", "max": 0}],
-          "condition": "keine Sperre an Marktplatz",
+          "condition": "keine Barrikade: Marktplatz",
           "influences": [{"flag": "barrikade_markt", "per": -0.65}, {"flag": "lockung_markt", "per": 2.5}]
         },
         {
@@ -5492,7 +5492,7 @@
           "destruction": 0.2,
           "weight": 1,
           "needs": [{"flag": "sperre_markt", "max": 0}],
-          "condition": "keine Sperre an Marktplatz",
+          "condition": "keine Barrikade: Marktplatz",
           "influences": [{"flag": "barrikade_markt", "per": -0.65}, {"flag": "lockung_markt", "per": 2.5}]
         },
         {
@@ -5507,7 +5507,7 @@
           "destruction": 0.2,
           "weight": 1,
           "needs": [{"flag": "sperre_ostring", "max": 0}],
-          "condition": "keine Sperre an Ostring",
+          "condition": "keine Barrikade: Ostring",
           "influences": [{"flag": "barrikade_ostring", "per": -0.65}, {"flag": "lockung_ostring", "per": 2.5}]
         },
         {
@@ -5522,7 +5522,7 @@
           "destruction": 0.43,
           "weight": 1,
           "needs": [{"flag": "sperre_triumph", "max": 0}],
-          "condition": "keine Sperre an Triumphstrasse",
+          "condition": "keine Barrikade: Triumphstrasse",
           "influences": [{"flag": "barrikade_triumph", "per": -0.65}, {"flag": "lockung_triumph", "per": 2.5}]
         },
         {
@@ -5537,7 +5537,7 @@
           "destruction": 0.43,
           "weight": 1,
           "needs": [{"flag": "sperre_ostring", "max": 0}],
-          "condition": "keine Sperre an Ostring",
+          "condition": "keine Barrikade: Ostring",
           "influences": [{"flag": "barrikade_ostring", "per": -0.65}, {"flag": "lockung_ostring", "per": 2.5}]
         },
         {
@@ -5552,7 +5552,7 @@
           "destruction": 0.17,
           "weight": 1,
           "needs": [{"flag": "sperre_triumph", "max": 0}],
-          "condition": "keine Sperre an Triumphstrasse",
+          "condition": "keine Barrikade: Triumphstrasse",
           "influences": [{"flag": "barrikade_triumph", "per": -0.65}, {"flag": "lockung_triumph", "per": 2.5}]
         },
         {
@@ -5567,7 +5567,7 @@
           "destruction": 0.17,
           "weight": 1,
           "needs": [{"flag": "sperre_kolonnaden", "max": 0}],
-          "condition": "keine Sperre an Kolonnadenviertel",
+          "condition": "keine Barrikade: Kolonnadenviertel",
           "influences": [{"flag": "barrikade_kolonnaden", "per": -0.65}, {"flag": "lockung_kolonnaden", "per": 2.5}]
         },
         {
@@ -5600,7 +5600,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_senat", "max": 0}],
-          "condition": "keine Sperre an Senatsplatz",
+          "condition": "keine Barrikade: Senatsplatz",
           "influences": [{"flag": "barrikade_senat", "per": -0.65}, {"flag": "lockung_senat", "per": 2.5}]
         },
         {
@@ -5638,7 +5638,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_senat", "max": 0}],
-          "condition": "keine Sperre an Senatsplatz",
+          "condition": "keine Barrikade: Senatsplatz",
           "influences": [{"flag": "barrikade_senat", "per": -0.65}, {"flag": "lockung_senat", "per": 2.5}]
         },
         {
@@ -5670,7 +5670,7 @@
           "destruction": 0.8,
           "weight": 1,
           "needs": [{"flag": "sperre_senat", "max": 0}],
-          "condition": "keine Sperre an Senatsplatz",
+          "condition": "keine Barrikade: Senatsplatz",
           "influences": [{"flag": "barrikade_senat", "per": -0.65}, {"flag": "lockung_senat", "per": 2.5}]
         }
       ]

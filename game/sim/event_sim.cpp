@@ -747,7 +747,7 @@ bool WorldSim::outOfZone(const WorldEvent& e) const {
 
 void WorldSim::overrun(WorldEvent& e) {
     if (e.zone != EncounterZone::Front || !colossusFights() || length(eventFocus(e) - colossus_.at) > OVERRUN_RANGE) return;
-    announce(eventDefs_->events[size_t(e.def)].name + ": vom Koloss ueberrannt!");
+    announce(eventDefs_->events[size_t(e.def)].name + ": Der Koloss hat alles ueberrannt!");
     advanceEvent(e, stageShare(e) >= eventDefs_->events[size_t(e.def)].partialFrom ? EventOutcome::Timeout : EventOutcome::Failure);
 }
 

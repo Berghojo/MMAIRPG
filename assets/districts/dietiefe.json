@@ -23,7 +23,7 @@
     "escalation": {
       "title": "Klappern in den Rohren",
       "announce": "Aus den Rohren klappert es. Der Schrottbaron zaehlt seine Schulden!",
-      "hint": "Abgeschaltete Generatoren machen seinen Thron langsam.",
+      "hint": "Ohne Generatoren wird sein Thron langsamer.",
       "minutes": [5, 10],
       "eventGap": [8, 16],
       "events": 4,
@@ -61,7 +61,7 @@
     },
     "reconstruction": {
       "title": "Wiederaufbau",
-      "announce": "Die Tiefe flickt sich selbst. Packt mit an!",
+      "announce": "Die Tiefe hilft sich selbst. Packt mit an!",
       "hint": "Jede Lieferung beschleunigt den Aufbau.",
       "minutes": [45, 90],
       "eventGap": [25, 45],
@@ -75,7 +75,7 @@
     "restored": {
       "title": "Grosser Schrottmarkt",
       "announce": "Der Schrottmarkt ist eroeffnet. Alles muss raus!",
-      "hint": "Bergungstrupps zahlen fuer Begleitung.",
+      "hint": "Bergungstrupps zahlen gut fuer Geleitschutz.",
       "minutes": [15, 30],
       "eventGap": [25, 45],
       "events": 4,
@@ -4667,7 +4667,7 @@
     "enemy": "scrap_baron",
     "announce": "Der Schrottbaron faehrt aus dem Kanal herauf!",
     "victory": "Der Thron zerfaellt. Der Baron flieht durch die Rohre!",
-    "defeat": "Der Baron laesst einsammeln, was von der Tiefe uebrig ist.",
+    "defeat": "Der Baron sammelt ein, was von der Tiefe noch uebrig ist.",
     "meter": "Schrottberg",
     "shardName": "Schrott",
     "shardModel": "enemies/rustjack/scrap_lump",
@@ -4869,10 +4869,10 @@
     ],
     "ritual": {"name": "Einsammeln!", "gap": 42, "seconds": 11, "pressure": 0.14, "mend": 0.03, "stagger": 9, "breakShare": 0.02, "destruction": 7},
     "influences": [
-      {"flag": "generator_aus", "on": "parts", "per": -0.12, "text": "Abgeschaltete Generatoren laufen schlecht an"},
+      {"flag": "generator_aus", "on": "parts", "per": -0.12, "text": "Seine Generatoren kommen nur schwer in Gang"},
       {"flag": "bande_zerschlagen", "on": "summons", "per": -0.2, "text": "Dem Baron fehlen Laufburschen"},
       {"flag": "teile_zurueck", "on": "health", "per": -0.08, "text": "Seinem Thron fehlen Teile"},
-      {"flag": "schrott_verloren", "on": "pressure", "per": 0.15, "text": "Gestohlener Schrott fuer seinen Thron"},
+      {"flag": "schrott_verloren", "on": "pressure", "per": 0.15, "text": "Gestohlener Schrott staerkt seinen Thron"},
       {"flag": "siedlung_verloren", "on": "destruction", "per": 0.15, "text": "Niemand hat die Haeuser gestuetzt"}
     ],
     "height": 87,
@@ -5022,7 +5022,7 @@
           "destruction": 0.27,
           "weight": 1,
           "needs": [{"flag": "sperre_laternenstollen", "max": 0}],
-          "condition": "keine Sperre an Laternenstollen",
+          "condition": "keine Barrikade: Laternenstollen",
           "influences": [{"flag": "barrikade_laternenstollen", "per": -0.65}, {"flag": "lockung_laternenstollen", "per": 2.5}]
         },
         {
@@ -5066,7 +5066,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_bergemarkt", "max": 0}],
-          "condition": "keine Sperre an Bergemarkt",
+          "condition": "keine Barrikade: Bergemarkt",
           "influences": [{"flag": "barrikade_bergemarkt", "per": -0.65}, {"flag": "lockung_bergemarkt", "per": 2.5}]
         },
         {
@@ -5109,7 +5109,7 @@
           "destruction": 0.73,
           "weight": 1,
           "needs": [{"flag": "sperre_bergemarkt", "max": 0}],
-          "condition": "keine Sperre an Bergemarkt",
+          "condition": "keine Barrikade: Bergemarkt",
           "influences": [{"flag": "barrikade_bergemarkt", "per": -0.65}, {"flag": "lockung_bergemarkt", "per": 2.5}]
         },
         {
@@ -5152,7 +5152,7 @@
           "destruction": 0.73,
           "weight": 1,
           "needs": [{"flag": "sperre_laternenstollen", "max": 0}],
-          "condition": "keine Sperre an Laternenstollen",
+          "condition": "keine Barrikade: Laternenstollen",
           "influences": [{"flag": "barrikade_laternenstollen", "per": -0.65}, {"flag": "lockung_laternenstollen", "per": 2.5}]
         },
         {
@@ -5209,7 +5209,7 @@
           "destruction": 0.93,
           "weight": 1,
           "needs": [{"flag": "sperre_siedlung", "max": 0}],
-          "condition": "keine Sperre an Zentrale Siedlung",
+          "condition": "keine Barrikade: Zentrale Siedlung",
           "influences": [{"flag": "barrikade_siedlung", "per": -0.65}, {"flag": "lockung_siedlung", "per": 2.5}]
         },
         {
@@ -5264,7 +5264,7 @@
           "destruction": 0.87,
           "weight": 1,
           "needs": [{"flag": "sperre_haengebruecken", "max": 0}],
-          "condition": "keine Sperre an Haengebruecken",
+          "condition": "keine Barrikade: Haengebruecken",
           "influences": [{"flag": "barrikade_haengebruecken", "per": -0.65}, {"flag": "lockung_haengebruecken", "per": 2.5}]
         },
         {
@@ -5319,7 +5319,7 @@
           "destruction": 0.87,
           "weight": 1,
           "needs": [{"flag": "sperre_bergemarkt", "max": 0}],
-          "condition": "keine Sperre an Bergemarkt",
+          "condition": "keine Barrikade: Bergemarkt",
           "influences": [{"flag": "barrikade_bergemarkt", "per": -0.65}, {"flag": "lockung_bergemarkt", "per": 2.5}]
         },
         {
@@ -5348,7 +5348,7 @@
           "destruction": 0.43,
           "weight": 1,
           "needs": [{"flag": "sperre_siedlung", "max": 0}],
-          "condition": "keine Sperre an Zentrale Siedlung",
+          "condition": "keine Barrikade: Zentrale Siedlung",
           "influences": [{"flag": "barrikade_siedlung", "per": -0.65}, {"flag": "lockung_siedlung", "per": 2.5}]
         },
         {
@@ -5389,7 +5389,7 @@
           "destruction": 0.5,
           "weight": 1,
           "needs": [{"flag": "sperre_siedlung", "max": 0}],
-          "condition": "keine Sperre an Zentrale Siedlung",
+          "condition": "keine Barrikade: Zentrale Siedlung",
           "influences": [{"flag": "barrikade_siedlung", "per": -0.65}, {"flag": "lockung_siedlung", "per": 2.5}]
         }
       ]

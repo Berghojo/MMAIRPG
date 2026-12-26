@@ -6,14 +6,14 @@
   "colour": [1.0, 0.72, 0.16],
   "metal": [0.55, 0.38, 0.22],
   "cloth": [0.26, 0.2, 0.14],
-  "lore": "Der Baron besass alles, was andere weggeworfen hatten. Nun besitzt es dich, ein wenig.",
+  "lore": "Dem Baron gehoerte alles, was andere wegwarfen. Jetzt gehoert es dir. Oder du ihm.",
   "material": {"id": "zahnkernschrott", "name": "Zahnkernschrott", "lore": "Ein Klumpen, der noch versucht, eine Maschine zu sein."},
   "sets": [
     {
       "class": "schuetze",
       "id": "scrap_ranger",
       "name": "Schrottlaeufer",
-      "lore": "Kennt jeden Schacht der Tiefe und was darin noch laeuft.",
+      "lore": "Kennt jeden Schacht der Tiefe und alles, was darin noch laeuft.",
       "visual": "Eine kleine Spaehmaschine umkreist den Hut.",
       "pieces": {
         "head": {"name": "Helm mit Linsenkranz"},
@@ -25,14 +25,14 @@
       "weapon": {
         "id": "junkstorm_rifle",
         "name": "Schrottsturm",
-        "lore": "Verschiesst alles. Schrauben sind nur Hoeflichkeit."
+        "lore": "Verschiesst einfach alles. Schrauben sind noch das Freundlichste."
       }
     },
     {
       "class": "bollwerk",
       "id": "iron_warlord",
       "name": "Eiserner Kriegsherr",
-      "lore": "Seine Rangabzeichen sind Panzerplatten von denen, die Rangabzeichen trugen.",
+      "lore": "Seine Rangabzeichen sind die Panzerplatten derer, die welche hatten.",
       "visual": "Zahnraeder greifen sichtbar in den Schultern ineinander.",
       "pieces": {
         "head": {"name": "Kesselhelm"},
@@ -52,7 +52,7 @@
       "class": "feldscher",
       "id": "wasteland_engineer",
       "name": "Oedlandingenieur",
-      "lore": "Repariert Menschen nach demselben Handbuch wie Pumpen.",
+      "lore": "Repariert Menschen und Pumpen nach demselben Handbuch.",
       "visual": "Am Guertel arbeiten Pumpen und Zeiger um die Wette.",
       "pieces": {
         "head": {"name": "Schweisserbrille"},

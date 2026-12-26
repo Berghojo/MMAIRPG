@@ -122,7 +122,7 @@ std::string titleOfNode(const AbilityDefinition& ability, int node) {
 }
 
 std::string aboutNode(const AbilityDefinition& ability, int node) {
-    if (node == CROWN_NODE) return "Das Meisterstueck der Faehigkeit. Jedes Paar von Bruecken fuehrt hierher.";
+    if (node == CROWN_NODE) return "Das Meisterstueck dieser Faehigkeit. Zwei beliebige Bruecken fuehren dich hierher.";
     if (isBridgeNode(node)) return "Verbindet zwei Richtungen und oeffnet die Krone.";
     if (isRankNode(node)) return ability.directions[size_t(directionOfNode(node))].text;
     return "Jeder Nachbarknoten fuehrt hierher.";
@@ -130,15 +130,15 @@ std::string aboutNode(const AbilityDefinition& ability, int node) {
 
 std::string requirementText(const AbilityDefinition& ability, EvolutionNode node, NodeState state, int price, int pointsLeft, int routeNodes) {
     if (state == NodeState::Locked) {
-        std::string text = "Noch nicht angeschlossen. Klick plant den guenstigsten Weg: " + std::to_string(routeNodes) + " Knoten, " + std::to_string(price) + " Punkte.";
+        std::string text = "Noch nicht erreichbar. Klicke, um den guenstigsten Weg zu planen: " + std::to_string(routeNodes) + " Knoten, " + std::to_string(price) + " Punkte.";
         if (const int needed = ability.requiredRank(node.index); needed >= 0) text += " Fuehrt ueber " + ability.node(needed).name + ".";
         return text;
     }
     const int missing = price - pointsLeft;
-    if (state == NodeState::Unaffordable) return missing == 1 ? "Es fehlt 1 Punkt. Stufenaufstiege bringen neue." : "Es fehlen " + std::to_string(missing) + " Punkte. Stufenaufstiege bringen neue.";
-    if (state == NodeState::Planned) return "Wird mit R eingebaut, Klick nimmt es zurueck.";
-    if (state == NodeState::Open) return "Klick oder Enter plant diesen Knoten ein.";
-    return "Verbessert diese Faehigkeit; der Heldenwert gilt dauerhaft und ueberall.";
+    if (state == NodeState::Unaffordable) return missing == 1 ? "Dir fehlt noch 1 Punkt. Mit jeder Stufe bekommst du neue." : "Dir fehlen noch " + std::to_string(missing) + " Punkte. Mit jeder Stufe bekommst du neue.";
+    if (state == NodeState::Planned) return "Eingeplant. Mit R einbauen, mit einem Klick zuruecknehmen.";
+    if (state == NodeState::Open) return "Mit Klick oder Enter einplanen.";
+    return "Verbessert diese Faehigkeit. Der Heldenwert gilt immer und ueberall.";
 }
 
 std::string changeText(const char* what, float before, float after, const char* unit) {
@@ -442,7 +442,7 @@ void Game::drawEvolutionPreview(const hud::Kit& K, const EvolutionLayout& L) {
     const HeroBox& box = L.preview;
     if (!arena_) {
         K.b.shape(box.x, box.y, box.w, box.h, ShapeStyle{WINDOW, 0, 8 * u, 0, 1, 0.7f});
-        K.text("Der Vorfuehrraum ist im Einsatz nicht erreichbar.", box.x + box.w / 2, box.y + box.h / 2, K.body(16, hud::DIM).at(Align::Center, VAlign::Middle));
+        K.text("Die Vorschau gibt es nicht waehrend eines Einsatzes.", box.x + box.w / 2, box.y + box.h / 2, K.body(16, hud::DIM).at(Align::Center, VAlign::Middle));
         return drawEngravedFrame(K, box);
     }
     const float strip = 30 * u;

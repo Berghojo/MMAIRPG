@@ -6,7 +6,7 @@
   "colour": [0.55, 1.0, 0.22],
   "metal": [0.48, 0.5, 0.46],
   "cloth": [0.18, 0.2, 0.16],
-  "lore": "In Atoxic zaehlt man nicht die Toten, sondern die Halbwertszeit. Die Kathedrale war beides.",
+  "lore": "In Atoxic misst man das Leben in Halbwertszeiten. Die der Kathedrale ist abgelaufen.",
   "material": {"id": "spaltkern", "name": "Gedaempfter Spaltkern", "lore": "Er ist abgeschaltet. Meistens."},
   "sets": [
     {
@@ -32,7 +32,7 @@
       "class": "bollwerk",
       "id": "containment_titan",
       "name": "Eindaemmungstitan",
-      "lore": "Er wurde um den Reaktor herum gebaut. Der Reaktor ist nicht mehr da.",
+      "lore": "Er wurde um einen Reaktor herum gebaut. Wo der Reaktor geblieben ist, fragt lieber keiner.",
       "visual": "Der Kern in der Brust pulsiert, Warnlichter kreisen.",
       "pieces": {
         "head": {"name": "Druckhelm"},
@@ -52,7 +52,7 @@
       "class": "feldscher",
       "id": "coolant_architect",
       "name": "Kuehlmittelarchitekt",
-      "lore": "Er plant, wo die Hitze hin darf.",
+      "lore": "Er weiss immer, wohin mit der Hitze.",
       "visual": "Kuehlmittel leuchtet in allen Leitungen.",
       "pieces": {
         "head": {"name": "Kuehlhaube"},
@@ -64,15 +64,15 @@
       "weapon": {
         "id": "aether_condenser_staff",
         "name": "Aetherkondensator",
-        "lore": "Er saugt Dampf ein und gibt Ruhe ab."
+        "lore": "Er saugt Dampf ein und atmet Ruhe aus."
       }
     },
     {
       "class": "klinge",
       "id": "thermal_phantom",
       "name": "Waermephantom",
-      "lore": "Waermebilder zeigen zwei. Es gibt nur eins, an zwei Orten.",
-      "visual": "Heisse und kalte Schemen loesen sich ab.",
+      "lore": "Das Waermebild zeigt zwei Gestalten. Gezaehlt hat man immer nur eine.",
+      "visual": "Heisse und kalte Schemen loesen einander ab.",
       "pieces": {
         "head": {"name": "Thermalvisier"},
         "shoulders": {"name": "Radiatorschultern"},
@@ -83,7 +83,7 @@
       "weapon": {
         "id": "twin_fusion_blades",
         "name": "Zwillings-Fusionsklingen",
-        "lore": "Einzeln sind sie sicher."
+        "lore": "Einzeln sind sie ungefaehrlich. Zusammen sind sie eine kritische Masse."
       }
     }
   ]

@@ -12,8 +12,8 @@
   "phases": {
     "normal": {
       "title": "Regelbetrieb",
-      "announce": "Der Reaktor summt, die Pumpen pumpen.",
-      "hint": "Jede verlorene Fuhre bringt den Kern naeher an die Grenze.",
+      "announce": "Der Reaktor summt, die Pumpen laufen.",
+      "hint": "Jede verlorene Lieferung bringt den Kern naeher an den Rand.",
       "minutes": [180, 360],
       "eventGap": [35, 70],
       "events": 4,
@@ -23,7 +23,7 @@
     },
     "escalation": {
       "title": "Die Nadel zittert",
-      "announce": "Die Anzeigen steigen und keiner hat etwas gedreht!",
+      "announce": "Die Anzeigen steigen, und keiner hat etwas angefasst!",
       "hint": "Laufende Pumpen und geborgene Regler daempfen die Kernschmelze.",
       "minutes": [5, 10],
       "eventGap": [8, 16],
@@ -82,7 +82,7 @@
     },
     "restored": {
       "title": "Volle Leistung",
-      "announce": "Tuerkises Licht in jeder Lampe. Der Reaktor laeuft ruhig!",
+      "announce": "Jede Lampe leuchtet tuerkis. Der Reaktor laeuft ruhig!",
       "hint": "Kristallhaendler zahlen Hoechstpreise.",
       "minutes": [15, 30],
       "eventGap": [25, 45],
@@ -7746,7 +7746,7 @@
     "title": "Kernschmelze",
     "announce": "Die Kathedrale reisst auf. Der Kern glueht orange!",
     "victory": "Der Kern kuehlt ab. Das Licht wird wieder tuerkis!",
-    "defeat": "Der Kern hat das Viertel versengt. Ueberall klafft Metall.",
+    "defeat": "Der Kern hat das Viertel verbrannt. Nur verbogenes Metall ist uebrig.",
     "meter": "Kernhitze",
     "shardName": "Regler",
     "shardModel": "enemies/chronophage/time_shard",
@@ -8118,7 +8118,7 @@
           "destruction": 0.03,
           "weight": 1,
           "needs": [{"flag": "sperre_kuehlwerk", "max": 0}],
-          "condition": "keine Sperre an Kuehlwerk Sued",
+          "condition": "keine Barrikade: Kuehlwerk Sued",
           "influences": [{"flag": "barrikade_kuehlwerk", "per": -0.65}, {"flag": "lockung_kuehlwerk", "per": 2.5}]
         },
         {
@@ -8133,7 +8133,7 @@
           "destruction": 0.43,
           "weight": 1,
           "needs": [{"flag": "sperre_westschacht", "max": 0}],
-          "condition": "keine Sperre an Westlicher Wartungsschacht",
+          "condition": "keine Barrikade: Westlicher Wartungsschacht",
           "influences": [{"flag": "barrikade_westschacht", "per": -0.65}, {"flag": "lockung_westschacht", "per": 2.5}]
         },
         {
@@ -8148,7 +8148,7 @@
           "destruction": 0.0,
           "weight": 1,
           "needs": [{"flag": "sperre_ostschacht", "max": 0}],
-          "condition": "keine Sperre an Oestlicher Wartungsschacht",
+          "condition": "keine Barrikade: Oestlicher Wartungsschacht",
           "influences": [{"flag": "barrikade_ostschacht", "per": -0.65}, {"flag": "lockung_ostschacht", "per": 2.5}]
         },
         {
@@ -8163,7 +8163,7 @@
           "destruction": 0.93,
           "weight": 1,
           "needs": [{"flag": "sperre_westschacht", "max": 0}],
-          "condition": "keine Sperre an Westlicher Wartungsschacht",
+          "condition": "keine Barrikade: Westlicher Wartungsschacht",
           "influences": [{"flag": "barrikade_westschacht", "per": -0.65}, {"flag": "lockung_westschacht", "per": 2.5}]
         },
         {
@@ -8178,7 +8178,7 @@
           "destruction": 0.93,
           "weight": 1,
           "needs": [{"flag": "sperre_kuehlwerk", "max": 0}],
-          "condition": "keine Sperre an Kuehlwerk Sued",
+          "condition": "keine Barrikade: Kuehlwerk Sued",
           "influences": [{"flag": "barrikade_kuehlwerk", "per": -0.65}, {"flag": "lockung_kuehlwerk", "per": 2.5}]
         },
         {
@@ -8193,7 +8193,7 @@
           "destruction": 0.43,
           "weight": 1,
           "needs": [{"flag": "sperre_ostschacht", "max": 0}],
-          "condition": "keine Sperre an Oestlicher Wartungsschacht",
+          "condition": "keine Barrikade: Oestlicher Wartungsschacht",
           "influences": [{"flag": "barrikade_ostschacht", "per": -0.65}, {"flag": "lockung_ostschacht", "per": 2.5}]
         },
         {
@@ -8208,7 +8208,7 @@
           "destruction": 0.43,
           "weight": 1,
           "needs": [{"flag": "sperre_kuehlwerk", "max": 0}],
-          "condition": "keine Sperre an Kuehlwerk Sued",
+          "condition": "keine Barrikade: Kuehlwerk Sued",
           "influences": [{"flag": "barrikade_kuehlwerk", "per": -0.65}, {"flag": "lockung_kuehlwerk", "per": 2.5}]
         },
         {
@@ -8240,7 +8240,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_knoten", "max": 0}],
-          "condition": "keine Sperre an Schienenknoten Nord",
+          "condition": "keine Barrikade: Schienenknoten Nord",
           "influences": [{"flag": "barrikade_knoten", "per": -0.65}, {"flag": "lockung_knoten", "per": 2.5}]
         },
         {
@@ -8272,7 +8272,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_westschacht", "max": 0}],
-          "condition": "keine Sperre an Westlicher Wartungsschacht",
+          "condition": "keine Barrikade: Westlicher Wartungsschacht",
           "influences": [{"flag": "barrikade_westschacht", "per": -0.65}, {"flag": "lockung_westschacht", "per": 2.5}]
         },
         {
@@ -8302,7 +8302,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_knoten", "max": 0}],
-          "condition": "keine Sperre an Schienenknoten Nord",
+          "condition": "keine Barrikade: Schienenknoten Nord",
           "influences": [{"flag": "barrikade_knoten", "per": -0.65}, {"flag": "lockung_knoten", "per": 2.5}]
         },
         {
@@ -8332,7 +8332,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_ostschacht", "max": 0}],
-          "condition": "keine Sperre an Oestlicher Wartungsschacht",
+          "condition": "keine Barrikade: Oestlicher Wartungsschacht",
           "influences": [{"flag": "barrikade_ostschacht", "per": -0.65}, {"flag": "lockung_ostschacht", "per": 2.5}]
         },
         {
@@ -8391,7 +8391,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_verteiler", "max": 0}],
-          "condition": "keine Sperre an Hauptverteilerkammer",
+          "condition": "keine Barrikade: Hauptverteilerkammer",
           "influences": [{"flag": "barrikade_verteiler", "per": -0.65}, {"flag": "lockung_verteiler", "per": 2.5}]
         },
         {
@@ -8423,7 +8423,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_verteiler", "max": 0}],
-          "condition": "keine Sperre an Hauptverteilerkammer",
+          "condition": "keine Barrikade: Hauptverteilerkammer",
           "influences": [{"flag": "barrikade_verteiler", "per": -0.65}, {"flag": "lockung_verteiler", "per": 2.5}]
         }
       ]

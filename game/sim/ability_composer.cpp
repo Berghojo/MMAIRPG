@@ -151,7 +151,7 @@ void AbilityComposer::applyStructure(ComposedAbility& out, ModifierTrace& trace,
         case ModifierOp::Enable:
             if (o.flag == AbilityFlag::AnyDirection) def.motion.anyDirection = true, trace.steps.push_back("in jede Richtung");
             if (o.flag == AbilityFlag::ThroughBodies) def.motion.throughBodies = true, trace.steps.push_back("durch Koerper hindurch");
-            if (o.flag == AbilityFlag::Evasive) def.motion.evasive = true, trace.steps.push_back("unberuehrbar im Lauf");
+            if (o.flag == AbilityFlag::Evasive) def.motion.evasive = true, trace.steps.push_back("unverwundbar im Lauf");
             if (o.flag == AbilityFlag::Pierce) def.pierce = true, trace.steps.push_back("durchschlagend");
             if (o.flag == AbilityFlag::ZoneFollows) def.zone.follows = true, trace.steps.push_back("Zone folgt");
             if (o.flag == AbilityFlag::Mobile) def.mobile = true, trace.steps.push_back("beweglich");
@@ -552,7 +552,7 @@ std::string stageWords(const MotionDef& m) {
     if (m.anyDirection || m.aim == StageAim::Wish) words += " in jede Richtung";
     std::string traits;
     if (m.turnRate > 0) traits += "lenkbar";
-    if (m.evasive) traits += traits.empty() ? "unberuehrbar" : ", unberuehrbar";
+    if (m.evasive) traits += traits.empty() ? "unverwundbar" : ", unverwundbar";
     if (m.throughBodies) traits += traits.empty() ? "durch Gegner" : ", durch Gegner";
     return traits.empty() ? words : words + " (" + traits + ")";
 }
@@ -684,7 +684,7 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
     if (def.stun > 0) lines.push_back("Betaeubt " + number(def.stun) + " s");
     if (def.revive > 0) lines.push_back("Holt Gefallene mit " + percent(def.revive) + " % zurueck");
     if (def.zone.kind != ZoneKind::None) lines.push_back(zoneWords(def.zone) + (def.zone.follows ? ", begleitet" : ""));
-    if (def.evadeTo > def.evadeFrom) lines.push_back("Unberuehrbar fuer " + number(def.evadeTo - def.evadeFrom) + " s");
+    if (def.evadeTo > def.evadeFrom) lines.push_back("Unverwundbar fuer " + number(def.evadeTo - def.evadeFrom) + " s");
     if (def.breath.gain > 0) lines.push_back("+" + number(float(def.breath.gain)) + " Atem nach vollendeter Ausfuehrung");
     if (def.breath.parry > 0) lines.push_back("+" + number(float(def.breath.parry)) + " Atem bei erster Abwehr");
     if (def.breath.power > 0) lines.push_back("Verbraucht Atem: +" + percent(def.breath.power) + " % Pulsschaden je Punkt");

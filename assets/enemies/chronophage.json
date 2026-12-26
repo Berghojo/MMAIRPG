@@ -2,7 +2,7 @@
   "faction": {
     "id": "chronophage",
     "name": "Chronophagen-Dominium",
-    "motto": "Eure Stunden waren immer schon unsere.",
+    "motto": "Eure Stunden gehoerten schon immer uns.",
     "colour": [0.56, 0.46, 0.98],
     "fumes": [0.62, 0.56, 0.86],
     "sparks": [0.55, 0.50, 1.40],

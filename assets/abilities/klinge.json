@@ -3,7 +3,7 @@
     {
       "id": "twin_arc",
       "name": "Zwillingsbogen",
-      "hint": "Diagonal 2 m: zwei Schnitte zu 12, Blutung 3 s",
+      "hint": "Zwei Schnitte mit je 12 Schaden, Blutung 3 s",
       "motion": {"mode": "lunge", "distance": 2, "start": 0.12, "end": 0.36, "accelerate": 0.15, "decelerate": 0.4, "skew": 0.5},
       "phases": {"impact": 0.36, "recovery": 0.5, "length": 0.72},
       "cancel": {"chainFrom": 0.42, "moveFrom": 0.4},
@@ -37,7 +37,7 @@
               "id": "twin_arc.dance.2",
               "requires": "twin_arc.dance.1",
               "name": "Gegenbogen",
-              "text": "Ein Bogenlauf von {stage.distance} m um das Ziel mit einem dritten Schnitt.",
+              "text": "Du laeufst {stage.distance} m im Bogen um das Ziel und schneidest ein drittes Mal.",
               "category": "movement",
               "phase": "aftermath",
               "priority": 120,
@@ -50,7 +50,7 @@
               "id": "twin_arc.dance.3",
               "requires": "twin_arc.dance.2",
               "name": "Durchtanzen",
-              "text": "Gleitet durch Gegner hindurch und schneidet sie im Weg.",
+              "text": "Du gleitest durch Gegner hindurch und schneidest sie dabei.",
               "category": "movement",
               "phase": "travel",
               "priority": 130,
@@ -86,7 +86,7 @@
               "id": "twin_arc.blood.2",
               "requires": "twin_arc.blood.1",
               "name": "Klingenwellen",
-              "text": "Schlagtreffer schicken {trigger.count} Schnittwellen zu {trigger.damage} voraus.",
+              "text": "Schlagtreffer schicken {trigger.count} Schnittwellen mit je {trigger.damage} Schaden nach vorn.",
               "category": "projectile",
               "phase": "effect",
               "priority": 220,
@@ -98,7 +98,7 @@
               "id": "twin_arc.blood.3",
               "requires": "twin_arc.blood.2",
               "name": "Blutrausch",
-              "text": "Getoetete Gegner reissen andere mit: {trigger.damage} Schaden, {trigger.radius} m.",
+              "text": "Getoetete Gegner reissen andere mit: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
               "category": "secondary",
               "phase": "aftermath",
               "priority": 230,
@@ -129,7 +129,7 @@
               "id": "twin_arc.shadow.2",
               "requires": "twin_arc.shadow.1",
               "name": "Lebensfaden",
-              "text": "Jeder Getroffene gibt {trigger.seconds} s Abklingzeit zurueck, bis zu {trigger.limit} mal.",
+              "text": "Jeder Getroffene gibt {trigger.seconds} s Abklingzeit zurueck, bis zu {trigger.limit}-mal.",
               "category": "resource",
               "phase": "effect",
               "priority": 320,
@@ -141,7 +141,7 @@
               "id": "twin_arc.shadow.3",
               "requires": "twin_arc.shadow.2",
               "name": "Schattensog",
-              "text": "Zum Abschluss zieht ein Sog Gegner aus {ground.radius} m zusammen.",
+              "text": "Zum Abschluss zieht ein Sog alle Gegner in {ground.radius} m zusammen.",
               "category": "geometry",
               "phase": "aftermath",
               "priority": 330,
@@ -167,7 +167,7 @@
         {
           "id": "twin_arc.bridge.2",
           "name": "Rote Nacht",
-          "text": "Schatten und Blut: die Wunden bluten laenger.",
+          "text": "Die Wunden bluten laenger.",
           "category": "damage",
           "phase": "effect",
           "priority": 410,
@@ -190,7 +190,7 @@
       "crown": {
         "id": "twin_arc.crown",
         "name": "Tausend Schnitte",
-        "text": "Der Bogen endet im Klingensturm: {trigger.count} Klingen zu {trigger.damage}.",
+        "text": "Der Bogen endet in einem Klingensturm: {trigger.count} Klingen mit je {trigger.damage} Schaden.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
@@ -255,7 +255,7 @@
     {
       "id": "shadowstep",
       "name": "Schattenschritt",
-      "hint": "Sprung durch die Schatten 5 m, trifft den ganzen Weg",
+      "hint": "Schattensprung ueber 5 m, trifft alle im Weg",
       "motion": {"mode": "teleport", "distance": 5, "start": 0.12, "end": 0.24, "accelerate": 0, "decelerate": 0, "throughBodies": true},
       "phases": {"impact": 0.24, "recovery": 0.42, "length": 0.6},
       "cancel": {"chainFrom": 0.36, "moveFrom": 0.34},
@@ -284,7 +284,7 @@
             {
               "id": "shadowstep.rift.1",
               "name": "Zweiter Schatten",
-              "text": "Eine weitere Versetzung um {stage.distance} m mit einem Hieb.",
+              "text": "Ein zweiter Schattenschritt ueber {stage.distance} m mit einem Hieb.",
               "category": "movement",
               "phase": "travel",
               "priority": 110,
@@ -296,7 +296,7 @@
               "id": "shadowstep.rift.2",
               "requires": "shadowstep.rift.1",
               "name": "Heimweg",
-              "text": "Kehrt am Ende bis zu {stage.distance} m zum Ausgangspunkt zurueck und schlaegt dort zu.",
+              "text": "Am Ende kehrst du bis zu {stage.distance} m zum Ausgangspunkt zurueck und schlaegst dort zu.",
               "category": "movement",
               "phase": "aftermath",
               "priority": 120,
@@ -327,7 +327,7 @@
             {
               "id": "shadowstep.venom.1",
               "name": "Giftklinge",
-              "text": "Getroffene leiden {dotTime} s lang {dot} Schaden je s.",
+              "text": "Getroffene erleiden {dotTime} s lang {dot} Schaden je s.",
               "category": "status",
               "phase": "effect",
               "priority": 210,
@@ -339,7 +339,7 @@
               "id": "shadowstep.venom.2",
               "requires": "shadowstep.venom.1",
               "name": "Ankunftsstoss",
-              "text": "Jede Ankunft schlaegt eine Welle: {trigger.damage} Schaden, {trigger.radius} m.",
+              "text": "Jede Ankunft schlaegt eine Welle: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
               "category": "secondary",
               "phase": "aftermath",
               "priority": 220,
@@ -378,7 +378,7 @@
             {
               "id": "shadowstep.deceit.1",
               "name": "Berstendes Trugbild",
-              "text": "Das Trugbild am Start explodiert nach {ground.life} s: {ground.damage} Schaden, {ground.radius} m.",
+              "text": "Das Trugbild am Start explodiert nach {ground.life} s: {ground.damage} Schaden im Umkreis von {ground.radius} m.",
               "category": "geometry",
               "phase": "aftermath",
               "priority": 310,
@@ -463,7 +463,7 @@
       "facets": [
         {"id": "distance", "name": "Schatten-Sprungfeder", "text": "+0,06 m Weg.", "add": {"distance": 0.06}},
         {"id": "cooldown", "name": "Schatten-Taktfeder", "text": "-0,18 s Abklingzeit.", "add": {"cooldown": -0.18}},
-        {"id": "evadeTo", "name": "Schatten-Nebelhaut", "text": "+0,01 s laenger unberuehrbar.", "add": {"evadeTo": 0.012}},
+        {"id": "evadeTo", "name": "Schatten-Nebelhaut", "text": "+0,01 s laenger unverwundbar.", "add": {"evadeTo": 0.012}},
         {"id": "meister0", "name": "Meisterschaft: Riss", "text": "+0,12 m Weg, -0,35 s Abklingzeit.", "add": {"distance": 0.12, "cooldown": -0.35}},
         {"id": "wagnis0", "name": "Halber Schritt", "text": "+0,24 m Weg, -1,28 Schaden.", "add": {"distance": 0.24, "damage": -1.28}},
         {"id": "damage", "name": "Schatten-Wucht", "text": "+0,53 Schaden.", "add": {"damage": 0.53}},
@@ -481,7 +481,7 @@
         {"id": "meister2", "name": "Meisterschaft: Trugbild", "text": "+0,23 s laenger verlangsamt, +0,13 m Wirkungsradius.", "add": {"slowTime": 0.23, "radius": 0.13}},
         {"id": "wagnis2", "name": "Lautloser Geist", "text": "+0,46 s laenger verlangsamt, -1,28 Schaden.", "add": {"slowTime": 0.46, "damage": -1.28}},
         {"id": "grenze2", "name": "Grenzgang: Trugbild und Riss", "text": "+0,23 s laenger verlangsamt, +0,12 m Weg.", "add": {"slowTime": 0.23, "distance": 0.12}},
-        {"id": "kniff0", "name": "Schattenkniff: Riss", "text": "+0,02 s laenger unberuehrbar, +0,06 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.06}}
+        {"id": "kniff0", "name": "Schattenkniff: Riss", "text": "+0,02 s laenger unverwundbar, +0,06 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.06}}
       ],
       "web": [
         "distance * distance cooldown * cooldown evadeTo * meister0",
@@ -516,7 +516,7 @@
     {
       "id": "whirlwind",
       "name": "Wirbelsturm",
-      "hint": "Wandernder Wirbel 3 m: vier Treffer zu 9 rundum",
+      "hint": "Wirbel ueber 3 m: trifft 4-mal mit 9 Schaden",
       "motion": {"mode": "dash", "distance": 3, "start": 0.16, "end": 0.6, "accelerate": 0.15, "decelerate": 0.2, "throughBodies": true},
       "phases": {"impact": 0.6, "recovery": 0.7, "length": 0.9},
       "cancel": {"chainFrom": 0.66, "moveFrom": 0.64},
@@ -564,7 +564,7 @@
               "id": "whirlwind.storm.3",
               "requires": "whirlwind.storm.2",
               "name": "Auge des Sturms",
-              "text": "Unberuehrbar im Wirbel, 50 % mehr Weg.",
+              "text": "Unverwundbar im Wirbel, 50 % mehr Weg.",
               "category": "movement",
               "phase": "travel",
               "priority": 130,
@@ -584,7 +584,7 @@
             {
               "id": "whirlwind.blades.1",
               "name": "Splitterkranz",
-              "text": "Schlagtreffer schleudern {trigger.count} Splitter zu {trigger.damage} rundum.",
+              "text": "Schlagtreffer schleudern {trigger.count} Splitter mit je {trigger.damage} Schaden in alle Richtungen.",
               "category": "projectile",
               "phase": "effect",
               "priority": 210,
@@ -596,7 +596,7 @@
               "id": "whirlwind.blades.2",
               "requires": "whirlwind.blades.1",
               "name": "Klingenbogen",
-              "text": "Die ersten {trigger.limit} Treffer springen auf einen weiteren Gegner: {trigger.damage}.",
+              "text": "Die ersten {trigger.limit} Treffer springen auf einen weiteren Gegner: {trigger.damage} Schaden.",
               "category": "secondary",
               "phase": "effect",
               "priority": 220,
@@ -673,7 +673,7 @@
         {
           "id": "whirlwind.bridge.1",
           "name": "Klingensturm",
-          "text": "Jede Boe wirft {trigger.count} Klingen zu {trigger.damage} Schaden.",
+          "text": "Jede Boe schleudert {trigger.count} Klingen mit je {trigger.damage} Schaden.",
           "category": "secondary",
           "phase": "effect",
           "priority": 400,
@@ -684,7 +684,7 @@
         {
           "id": "whirlwind.bridge.2",
           "name": "Blutrad",
-          "text": "Die Klingen trinken: mehr Leben je Treffer.",
+          "text": "Jeder Treffer heilt dich staerker.",
           "category": "damage",
           "phase": "effect",
           "priority": 410,
@@ -695,7 +695,7 @@
         {
           "id": "whirlwind.bridge.3",
           "name": "Atemzug im Auge",
-          "text": "Am Ende {trigger.amount} Schild fuer dich.",
+          "text": "Am Ende erhaeltst du {trigger.amount} Schild.",
           "category": "secondary",
           "phase": "effect",
           "priority": 420,
@@ -772,7 +772,7 @@
     {
       "id": "phantom_guard",
       "name": "Phantomwacht",
-      "hint": "Ausweichschritt 1,5 m: 80 % Schutz 1 s, Konterhieb",
+      "hint": "Ausweichen: 1 s lang 80 % Schutz, dann Konter",
       "motion": {"mode": "strafe", "distance": 1.5, "start": 0.06, "end": 0.26, "accelerate": 0.1, "decelerate": 0.4},
       "phases": {"impact": 0.32, "recovery": 0.45, "length": 0.7},
       "cancel": {"chainFrom": 0.45, "moveFrom": 0.4},
@@ -818,7 +818,7 @@
               "id": "phantom_guard.phantom.2",
               "requires": "phantom_guard.phantom.1",
               "name": "Hinterhalt",
-              "text": "Danach eine Versetzung bis zu {stage.distance} m zum Ziel mit einem Hieb.",
+              "text": "Danach tauchst du bis zu {stage.distance} m entfernt beim Ziel auf und schlaegst zu.",
               "category": "movement",
               "phase": "aftermath",
               "priority": 120,
@@ -853,7 +853,7 @@
             {
               "id": "phantom_guard.riposte.1",
               "name": "Klingenspiegel",
-              "text": "Abgewehrte Angriffe schneiden zurueck: {trigger.damage} Schaden, {trigger.radius} m.",
+              "text": "Abgewehrte Angriffe schneiden zurueck: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
               "category": "secondary",
               "phase": "travel",
               "priority": 210,
@@ -865,7 +865,7 @@
               "id": "phantom_guard.riposte.2",
               "requires": "phantom_guard.riposte.1",
               "name": "Faecherhieb",
-              "text": "Der Konterhieb schickt {trigger.count} Schnittwellen zu {trigger.damage} voraus.",
+              "text": "Der Konterhieb schickt {trigger.count} Schnittwellen mit je {trigger.damage} Schaden nach vorn.",
               "category": "projectile",
               "phase": "effect",
               "priority": 220,
@@ -953,7 +953,7 @@
         {
           "id": "phantom_guard.bridge.2",
           "name": "Spiegelschleier",
-          "text": "Riposte und Schleier: beim Start ein Schild von {trigger.amount}.",
+          "text": "Beim Start erhaeltst du {trigger.amount} Schild.",
           "category": "secondary",
           "phase": "effect",
           "priority": 410,
@@ -964,7 +964,7 @@
         {
           "id": "phantom_guard.bridge.3",
           "name": "Nebellaeufer",
-          "text": "Die Wache dauert laenger und du wirst schneller.",
+          "text": "Die Wacht dauert laenger, und du wirst schneller.",
           "category": "secondary",
           "phase": "effect",
           "priority": 420,
@@ -976,7 +976,7 @@
       "crown": {
         "id": "phantom_guard.crown",
         "name": "Geisterklinge",
-        "text": "Eine zweite Phantomklinge faechert: {trigger.count} Hiebe zu {trigger.damage}.",
+        "text": "Eine zweite Phantomklinge schlaegt {trigger.count}-mal zu: je {trigger.damage} Schaden.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
@@ -988,7 +988,7 @@
       "facets": [
         {"id": "distance", "name": "Phantom-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
         {"id": "cooldown", "name": "Phantom-Taktfeder", "text": "-0,2 s Abklingzeit.", "add": {"cooldown": -0.2}},
-        {"id": "evadeTo", "name": "Phantom-Nebelhaut", "text": "+0,01 s laenger unberuehrbar.", "add": {"evadeTo": 0.012}},
+        {"id": "evadeTo", "name": "Phantom-Nebelhaut", "text": "+0,01 s laenger unverwundbar.", "add": {"evadeTo": 0.012}},
         {"id": "meister0", "name": "Meisterschaft: Phantom", "text": "+0,04 m Weg, -0,4 s Abklingzeit.", "add": {"distance": 0.036, "cooldown": -0.4}},
         {"id": "wagnis0", "name": "Alles Riskieren", "text": "+0,07 m Weg, -1,44 Schaden.", "add": {"distance": 0.071, "damage": -1.44}},
         {"id": "damage", "name": "Phantom-Wucht", "text": "+0,6 Schaden.", "add": {"damage": 0.6}},
@@ -1006,7 +1006,7 @@
         {"id": "meister2", "name": "Meisterschaft: Schleier", "text": "+0,8 % Schutz, +0,1 s laengerer Schutz.", "add": {"guard": 0.008, "guardTime": 0.1}},
         {"id": "wagnis2", "name": "Zaudernde Wacht", "text": "+1,5 % Schutz, -1,44 Schaden.", "add": {"guard": 0.015, "damage": -1.44}},
         {"id": "grenze2", "name": "Grenzgang: Schleier und Phantom", "text": "+0,8 % Schutz, +0,04 m Weg.", "add": {"guard": 0.008, "distance": 0.036}},
-        {"id": "kniff0", "name": "Phantomkniff: Phantom", "text": "+0,02 s laenger unberuehrbar, +0,02 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.018}}
+        {"id": "kniff0", "name": "Phantomkniff: Phantom", "text": "+0,02 s laenger unverwundbar, +0,02 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.018}}
       ],
       "web": [
         "distance * distance cooldown * cooldown evadeTo * meister0",
@@ -1041,7 +1041,7 @@
     {
       "id": "eclipse_dance",
       "name": "Finsternistanz",
-      "hint": "Bogen 4 m: fuenf Hiebe, Finale; stark unter 35 %",
+      "hint": "Fuenf Hiebe und Finale, staerker unter 35 % Leben",
       "motion": {"mode": "curve", "distance": 4, "start": 0.2, "end": 0.9, "accelerate": 0.15, "decelerate": 0.2, "bend": 2.4, "throughBodies": true},
       "phases": {"impact": 0.95, "recovery": 1.1, "length": 1.35},
       "cancel": {"chainFrom": 1.08, "moveFrom": 1.05},
@@ -1090,7 +1090,7 @@
               "id": "eclipse_dance.orbit.2",
               "requires": "eclipse_dance.orbit.1",
               "name": "Zugabe",
-              "text": "Ein Sprint bis zu {stage.distance} m zum Ziel mit einem weiteren Hieb.",
+              "text": "Du sprintest bis zu {stage.distance} m zum Ziel und schlaegst noch einmal zu.",
               "category": "movement",
               "phase": "aftermath",
               "priority": 120,
@@ -1130,7 +1130,7 @@
             {
               "id": "eclipse_dance.eclipse.1",
               "name": "Schattenblitze",
-              "text": "Die ersten {trigger.limit} Schlagtreffer springen auf {trigger.count} Gegner: {trigger.damage}.",
+              "text": "Die ersten {trigger.limit} Schlagtreffer springen auf {trigger.count} Gegner: {trigger.damage} Schaden.",
               "category": "secondary",
               "phase": "effect",
               "priority": 210,
@@ -1142,7 +1142,7 @@
               "id": "eclipse_dance.eclipse.2",
               "requires": "eclipse_dance.eclipse.1",
               "name": "Totale Finsternis",
-              "text": "{ground.life} s nach dem Finale: {ground.damage} Schaden, {ground.radius} m, betaeubt.",
+              "text": "{ground.life} s nach dem Finale: {ground.damage} Schaden im Umkreis von {ground.radius} m, betaeubt.",
               "category": "geometry",
               "phase": "aftermath",
               "priority": 220,
@@ -1154,7 +1154,7 @@
               "id": "eclipse_dance.eclipse.3",
               "requires": "eclipse_dance.eclipse.2",
               "name": "Kernschatten",
-              "text": "Getoetete Gegner bersten: {trigger.damage} Schaden, {trigger.radius} m, auch in Kette.",
+              "text": "Getoetete Gegner bersten: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, auch in Kette.",
               "category": "secondary",
               "phase": "aftermath",
               "priority": 230,
@@ -1173,7 +1173,7 @@
             {
               "id": "eclipse_dance.bloodmoon.1",
               "name": "Blutpanzer",
-              "text": "Jeder Getroffene gibt {trigger.amount} Schild, bis zu {trigger.limit} mal.",
+              "text": "Jeder Getroffene gibt {trigger.amount} Schild, bis zu {trigger.limit}-mal.",
               "category": "status",
               "phase": "effect",
               "priority": 310,
@@ -1223,7 +1223,7 @@
         {
           "id": "eclipse_dance.bridge.2",
           "name": "Blutfinsternis",
-          "text": "Verfinsterung und Blutmond: mehr Leben je Treffer.",
+          "text": "Jeder Treffer heilt dich staerker.",
           "category": "damage",
           "phase": "effect",
           "priority": 410,
@@ -1234,7 +1234,7 @@
         {
           "id": "eclipse_dance.bridge.3",
           "name": "Mondschleier",
-          "text": "Beim Start {trigger.amount} Schild.",
+          "text": "Beim Start erhaeltst du {trigger.amount} Schild.",
           "category": "secondary",
           "phase": "effect",
           "priority": 420,
@@ -1246,7 +1246,7 @@
       "crown": {
         "id": "eclipse_dance.crown",
         "name": "Ewige Nacht",
-        "text": "Eine Scheibe aus Schatten bleibt {ground.life} s und frisst die Schwachen.",
+        "text": "Eine Scheibe aus Schatten bleibt {ground.life} s liegen und frisst die Schwachen.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
@@ -1258,7 +1258,7 @@
       "facets": [
         {"id": "distance", "name": "Mond-Siebenmeile", "text": "+0,05 m Weg.", "add": {"distance": 0.048}},
         {"id": "cooldown", "name": "Mond-Taktfeder", "text": "-1,5 s Abklingzeit.", "add": {"cooldown": -1.5}},
-        {"id": "evadeTo", "name": "Mond-Nebelhaut", "text": "+0,01 s laenger unberuehrbar.", "add": {"evadeTo": 0.012}},
+        {"id": "evadeTo", "name": "Mond-Nebelhaut", "text": "+0,01 s laenger unverwundbar.", "add": {"evadeTo": 0.012}},
         {"id": "meister0", "name": "Meisterschaft: Umlauf", "text": "+0,1 m Weg, -3 s Abklingzeit.", "add": {"distance": 0.095, "cooldown": -3.0}},
         {"id": "wagnis0", "name": "Neumond", "text": "+0,19 m Weg, -1,28 Schaden.", "add": {"distance": 0.19, "damage": -1.28}},
         {"id": "damage", "name": "Mond-Wucht", "text": "+0,53 Schaden.", "add": {"damage": 0.53}},
@@ -1276,7 +1276,7 @@
         {"id": "meister2", "name": "Meisterschaft: Blutmond", "text": "+1,1 % Lebensraub, +0,2 m Rueckstoss.", "add": {"leech": 0.011, "knockback": 0.2}},
         {"id": "wagnis2", "name": "Kurze Nacht", "text": "+2,3 % Lebensraub, -1,28 Schaden.", "add": {"leech": 0.023, "damage": -1.28}},
         {"id": "grenze2", "name": "Grenzgang: Blutmond und Umlauf", "text": "+1,1 % Lebensraub, +0,1 m Weg.", "add": {"leech": 0.011, "distance": 0.095}},
-        {"id": "kniff0", "name": "Mondkniff: Umlauf", "text": "+0,02 s laenger unberuehrbar, +0,05 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.048}}
+        {"id": "kniff0", "name": "Mondkniff: Umlauf", "text": "+0,02 s laenger unverwundbar, +0,05 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.048}}
       ],
       "web": [
         "distance * distance cooldown * cooldown evadeTo * meister0",

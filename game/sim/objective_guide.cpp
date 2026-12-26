@@ -80,9 +80,9 @@ struct EventGuideWriter {
     ObjectiveGuide escort() const {
         const Vec2 wagon = sim.eventFocus(event);
         const std::string name = labelOr(stage.marker, "WAGEN");
-        if (distanceTo(wagon) > ESCORT_REACH) return {"Geh in den Kreis, nur mit dir geht es voran", name, wagon, ESCORT_REACH};
+        if (distanceTo(wagon) > ESCORT_REACH) return {"Geh in den Kreis, ohne dich geht es nicht voran", name, wagon, ESCORT_REACH};
         if (sim.raidersWithin(event, wagon, ESCORT_BLOCK_RANGE)) return {"Besiege die Gegner, sie versperren den Weg", name, wagon, ESCORT_REACH, true};
-        if (stage.gentle) return {"Geh langsam mit, wer rennt, zerbricht die Ladung", name, wagon, ESCORT_REACH};
+        if (stage.gentle) return {"Geh langsam mit! Wenn du rennst, geht die Ladung kaputt", name, wagon, ESCORT_REACH};
         return {"Bleib im Kreis und geh mit bis zum Ziel", name, wagon, ESCORT_REACH};
     }
 
@@ -112,7 +112,7 @@ struct EventGuideWriter {
         const float reach = stage.reach > 0 ? stage.reach : WORK_REACH;
         const std::string name = labelOr(stage.marker, "HILF MIT");
         if (sim.raidersWithin(event, at, std::max(reach, WORK_THREAT_RANGE))) return {"Besiege erst die Gegner am Marker", name, at, reach, true};
-        if (distanceTo(at) > reach) return {"Stell dich in den Kreis, die Arbeit geht von selbst", name, at, reach};
+        if (distanceTo(at) > reach) return {"Stell dich in den Kreis, dann geht die Arbeit von selbst", name, at, reach};
         return {"Bleib im Kreis stehen, bis 100 % erreicht sind", name, at, reach};
     }
 

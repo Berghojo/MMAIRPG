@@ -24,7 +24,7 @@
     "escalation": {
       "title": "Ueberdruck im Netz",
       "announce": "Die Druckanzeigen spielen verrueckt. Etwas heizt die Oefen von unten an!",
-      "hint": "Stabile Oefen und geschlossene Ventile nehmen ihm die Hitze.",
+      "hint": "Stabile Oefen und geschlossene Ventile entziehen ihm Hitze.",
       "minutes": [5, 10],
       "eventGap": [8, 16],
       "events": 4,
@@ -48,7 +48,7 @@
       "dressing": [{"model": "enemies/ashcoil/slag_heap", "at": [[-196, -26], [-150, -8], [-186, 30], [-160, 26]], "scale": 1.8}]
     },
     "aftermath": {
-      "title": "Kaltgelegte Oefen",
+      "title": "Kalte Oefen",
       "announce": "Die Oefen sind kalt, die Hallen halb eingestuerzt. Packt mit an!",
       "hint": "Sichert Oefen und Maschinen, bevor die Bautrupps kommen.",
       "minutes": [15, 30],
@@ -80,7 +80,7 @@
     "restored": {
       "title": "Hochkonjunktur",
       "announce": "Das Werk laeuft auf Hochtouren. Eisen ist billig wie nie!",
-      "hint": "Das Werk zahlt Sonderpreise.",
+      "hint": "Das Werk zahlt heute besonders gut.",
       "minutes": [15, 30],
       "eventGap": [25, 45],
       "events": 4,
@@ -6972,9 +6972,9 @@
     ],
     "ritual": {"name": "Energieumleitung", "gap": 42, "seconds": 11, "pressure": 0.14, "mend": 0.03, "stagger": 9, "breakShare": 0.02, "destruction": 8},
     "influences": [
-      {"flag": "ofen_stabil", "on": "damage", "per": -0.1, "text": "Stabile Oefen nehmen ihm Hitze"},
+      {"flag": "ofen_stabil", "on": "damage", "per": -0.1, "text": "Stabile Oefen entziehen ihm Hitze"},
       {"flag": "ventile_zu", "on": "parts", "per": -0.12, "text": "Ohne Dampf sind seine Leitungen bruechig"},
-      {"flag": "brut_zerschlagen", "on": "summons", "per": -0.2, "text": "Ihm fehlen Aschekriecher"},
+      {"flag": "brut_zerschlagen", "on": "summons", "per": -0.2, "text": "Ihm fehlen Aschenkriecher"},
       {"flag": "ofen_geplatzt", "on": "pressure", "per": 0.15, "text": "Geplatzte Oefen heizen ihn an"},
       {"flag": "arbeiter_gefangen", "on": "destruction", "per": 0.15, "text": "Niemand konnte die Hallen sichern"}
     ],
@@ -7164,7 +7164,7 @@
           "destruction": 0.27,
           "weight": 1,
           "needs": [{"flag": "sperre_gleisfeld", "max": 0}],
-          "condition": "keine Sperre an Gleisfeld",
+          "condition": "keine Barrikade: Gleisfeld",
           "influences": [{"flag": "barrikade_gleisfeld", "per": -0.65}, {"flag": "lockung_gleisfeld", "per": 2.5}]
         },
         {
@@ -7179,7 +7179,7 @@
           "destruction": 0.1,
           "weight": 1,
           "needs": [{"flag": "sperre_fabrikstrasse", "max": 0}],
-          "condition": "keine Sperre an Fabrikstrasse",
+          "condition": "keine Barrikade: Fabrikstrasse",
           "influences": [{"flag": "barrikade_fabrikstrasse", "per": -0.65}, {"flag": "lockung_fabrikstrasse", "per": 2.5}]
         },
         {
@@ -7194,7 +7194,7 @@
           "destruction": 0.7,
           "weight": 1,
           "needs": [{"flag": "sperre_kohlenhof", "max": 0}],
-          "condition": "keine Sperre an Kohlenhof",
+          "condition": "keine Barrikade: Kohlenhof",
           "influences": [{"flag": "barrikade_kohlenhof", "per": -0.65}, {"flag": "lockung_kohlenhof", "per": 2.5}]
         },
         {
@@ -7228,7 +7228,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_lager", "max": 0}],
-          "condition": "keine Sperre an Lagerkomplex",
+          "condition": "keine Barrikade: Lagerkomplex",
           "influences": [{"flag": "barrikade_lager", "per": -0.65}, {"flag": "lockung_lager", "per": 2.5}]
         },
         {
@@ -7262,7 +7262,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_kohlenhof", "max": 0}],
-          "condition": "keine Sperre an Kohlenhof",
+          "condition": "keine Barrikade: Kohlenhof",
           "influences": [{"flag": "barrikade_kohlenhof", "per": -0.65}, {"flag": "lockung_kohlenhof", "per": 2.5}]
         },
         {
@@ -7305,7 +7305,7 @@
           "destruction": 0.87,
           "weight": 1,
           "needs": [{"flag": "sperre_lager", "max": 0}],
-          "condition": "keine Sperre an Lagerkomplex",
+          "condition": "keine Barrikade: Lagerkomplex",
           "influences": [{"flag": "barrikade_lager", "per": -0.65}, {"flag": "lockung_lager", "per": 2.5}]
         },
         {
@@ -7348,7 +7348,7 @@
           "destruction": 0.87,
           "weight": 1,
           "needs": [{"flag": "sperre_fabrikstrasse", "max": 0}],
-          "condition": "keine Sperre an Fabrikstrasse",
+          "condition": "keine Barrikade: Fabrikstrasse",
           "influences": [{"flag": "barrikade_fabrikstrasse", "per": -0.65}, {"flag": "lockung_fabrikstrasse", "per": 2.5}]
         },
         {
@@ -7363,7 +7363,7 @@
           "destruction": 0.27,
           "weight": 1,
           "needs": [{"flag": "sperre_gleisfeld", "max": 0}],
-          "condition": "keine Sperre an Gleisfeld",
+          "condition": "keine Barrikade: Gleisfeld",
           "influences": [{"flag": "barrikade_gleisfeld", "per": -0.65}, {"flag": "lockung_gleisfeld", "per": 2.5}]
         },
         {
@@ -7378,7 +7378,7 @@
           "destruction": 0.27,
           "weight": 1,
           "needs": [{"flag": "sperre_fabrikstrasse", "max": 0}],
-          "condition": "keine Sperre an Fabrikstrasse",
+          "condition": "keine Barrikade: Fabrikstrasse",
           "influences": [{"flag": "barrikade_fabrikstrasse", "per": -0.65}, {"flag": "lockung_fabrikstrasse", "per": 2.5}]
         },
         {
@@ -7437,7 +7437,7 @@
           "destruction": 0.87,
           "weight": 1,
           "needs": [{"flag": "sperre_dampfzentrale", "max": 0}],
-          "condition": "keine Sperre an Dampfzentrale",
+          "condition": "keine Barrikade: Dampfzentrale",
           "influences": [{"flag": "barrikade_dampfzentrale", "per": -0.65}, {"flag": "lockung_dampfzentrale", "per": 2.5}]
         },
         {
@@ -7482,7 +7482,7 @@
           "destruction": 0.8,
           "weight": 1,
           "needs": [{"flag": "sperre_dampfzentrale", "max": 0}],
-          "condition": "keine Sperre an Dampfzentrale",
+          "condition": "keine Barrikade: Dampfzentrale",
           "influences": [{"flag": "barrikade_dampfzentrale", "per": -0.65}, {"flag": "lockung_dampfzentrale", "per": 2.5}]
         },
         {
@@ -7517,7 +7517,7 @@
           "destruction": 0.6,
           "weight": 1,
           "needs": [{"flag": "sperre_dampfzentrale", "max": 0}],
-          "condition": "keine Sperre an Dampfzentrale",
+          "condition": "keine Barrikade: Dampfzentrale",
           "influences": [{"flag": "barrikade_dampfzentrale", "per": -0.65}, {"flag": "lockung_dampfzentrale", "per": 2.5}]
         }
       ]

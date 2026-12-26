@@ -6,7 +6,7 @@
   "colour": [0.62, 0.42, 1.0],
   "metal": [0.78, 0.62, 0.3],
   "cloth": [0.16, 0.12, 0.24],
-  "lore": "Als die Schwarze Messe verstummte, blieben Glas, Weihrauch und Stahl zurueck. Wer sie traegt, hoert die Orgel noch.",
+  "lore": "Als die Schwarze Messe verstummte, blieben Glas, Weihrauch und Stahl zurueck. Wer sie traegt, hoert noch immer die Orgel.",
   "material": {"id": "vesperglas", "name": "Vesperglas", "lore": "Splitter der Messfenster, in denen noch Seelenlicht haengt."},
   "sets": [
     {
@@ -45,7 +45,7 @@
         "id": "hammer_of_absolution",
         "name": "Hammer der Absolution",
         "offhand": "Sanktumsschild",
-        "lore": "Der Kloeppel der grossen Glocke, an einen Stiel gebunden. Wer getroffen wird, ist freigesprochen."
+        "lore": "Der Kloeppel der grossen Glocke, an einen Stiel gebunden. Wen er trifft, dem ist vergeben."
       }
     },
     {

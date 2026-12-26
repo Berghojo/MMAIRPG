@@ -74,7 +74,7 @@
         {"at": [420, -84], "entries": [[24, 14], [-28, 16], [20, -18]], "objectives": [[12, 16], [19, 8], [-8, -18], [0, 4]]}
       ],
       "stages": [
-        {"id": "fangen", "text": "Fang die ausgebuexten Karren", "goal": "collect", "time": 150, "flee": 3.5}
+        {"id": "fangen", "text": "Fang die ausgebuexten Karren ein", "goal": "collect", "time": 150, "flee": 3.5}
       ]
     },
     {
@@ -94,7 +94,7 @@
         {"at": [20, -505], "entries": [[26, 6], [-26, 10], [2, 26]]}
       ],
       "stages": [
-        {"id": "huepfen", "text": "Huepf ihn wieder auf", "goal": "jump", "time": 135, "amount": 15, "waves": [{"delay": 12, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "huepfen", "text": "Zieh ihn mit Huepfen wieder auf", "goal": "jump", "time": 135, "amount": 15, "waves": [{"delay": 12, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -120,7 +120,7 @@
       "id": "maskenball",
       "name": "Masken im Senat",
       "map": "innenstadt",
-      "announce": "Unter den Gaesten tragen einige ihre Masken zu lange!",
+      "announce": "Einige Gaeste wollen ihre Masken nicht abnehmen!",
       "patience": 480,
       "xp": 400,
       "coins": 70,
@@ -220,7 +220,7 @@
       "id": "kultversammlung",
       "name": "Versammlung im Schatten",
       "map": "innenstadt",
-      "announce": "Eine Versammlung des Bundes! Sprengt sie!",
+      "announce": "Der Bund haelt eine Versammlung ab. Sprengt sie!",
       "phases": ["escalation"],
       "patience": 240,
       "xp": 300,
@@ -246,7 +246,7 @@
       "patience": 240,
       "xp": 300,
       "coins": 40,
-      "success": {"flags": {"schrein_gestoert": 1}, "text": "Die Schreine des Erzbischofs werden bruechig sein."},
+      "success": {"flags": {"schrein_gestoert": 1}, "text": "Die Schreine des Erzbischofs werden bruechig."},
       "failure": {"flags": {"schrein_gewachsen": 1}, "progress": 0.08},
       "sites": [
         {"at": [-42, 80], "entries": [[22, 13], [-22, 12], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]]},
@@ -424,7 +424,7 @@
       "xp": 300,
       "coins": 40,
       "integrity": 140,
-      "success": {"repair": {"*": 0.3}, "text": "Der Steinwagen ist da. Es geht schneller voran!"},
+      "success": {"repair": {"*": 0.3}, "text": "Der Steinwagen ist da. Jetzt geht es schneller voran!"},
       "sites": [
         {"at": [20, 241], "entries": [[25, 0], [6, 24], [-22, 12]], "path": [[0, 0], [-38, 29], [-58, 18]]},
         {"at": [-28, 395], "entries": [[-18, 18], [-22, -13], [6, -24]], "path": [[0, 0], [18, -44], [54, -44]]}
@@ -523,7 +523,7 @@
         {"at": [-92, 272], "entries": [[-25, 0], [-6, -24], [22, -12]], "objectives": [[13, 0], [-11, -7], [9, -9], [-9, 2], [0, -13]]}
       ],
       "stages": [
-        {"id": "lichter", "text": "Fang die Seelenlichter", "goal": "collect", "time": 225, "flee": 2.4, "marker": "SEELENLICHT", "counter": "Gefangen"}
+        {"id": "lichter", "text": "Fang die Seelenlichter ein", "goal": "collect", "time": 225, "flee": 2.4, "marker": "SEELENLICHT", "counter": "Gefangen"}
       ]
     },
     {
@@ -540,7 +540,7 @@
       "weight": 1.3,
       "scaling": {"amount": 0.15, "time": -0.03},
       "needs": [{"flag": "barrikade_@", "max": 0}],
-      "success": {"text": "Die Barrikade steht. Hier laeuft der Erzbischof in eine Falle!", "flags": {"barrikade_@": 1}},
+      "success": {"text": "Die Barrikade steht. Hier laeuft der Erzbischof in die Falle!", "flags": {"barrikade_@": 1}},
       "followUps": [{"event": "schutz_innenstadt", "after": ["success"], "weight": 4}],
       "sites": [
         {"at": [1, 106], "entries": [[25, 0], [-6, -24]], "objectives": [[13, 0], [9, -9], [0, -13]], "node": "markt"},
@@ -550,14 +550,14 @@
         {"at": [18, 463], "entries": [[-6, 24], [-24, -6], [0, -25]], "objectives": [[-3, 13], [-8, -5], [9, -9]], "node": "senat"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 315, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Bau die Barrikade fertig", "goal": "work", "time": 315, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
       "id": "evakuierung_innenstadt",
       "name": "Raus aus den Haeusern",
       "map": "innenstadt",
-      "announce": "Der Erzbischof haelt auf dieses Viertel zu! Bringt die Leute weg!",
+      "announce": "Der Erzbischof kommt genau hierher! Bringt die Leute in Sicherheit!",
       "prop": "prop_cargo_handcart",
       "phases": ["encounter"],
       "zone": "front",
@@ -567,7 +567,7 @@
       "weight": 1,
       "scaling": {"amount": 0.15, "time": -0.03},
       "success": {"flags": {"evakuiert": 1}, "text": "Die Haeuser sind leer."},
-      "partial": {"flags": {"evakuiert": 1}, "text": "Immerhin ein Teil ist geschafft."},
+      "partial": {"flags": {"evakuiert": 1}, "text": "Immerhin einen Teil haben wir geschafft."},
       "failure": {"flags": {"verletzte": 1}, "text": "Einige haben es nicht mehr geschafft."},
       "followUps": [{"event": "versorgung_innenstadt", "after": ["success"], "weight": 4}, {"event": "rettung_innenstadt", "after": ["failure", "timeout", "partial"], "weight": 8}],
       "sites": [
@@ -583,7 +583,7 @@
     },
     {
       "id": "versorgung_innenstadt",
-      "name": "Versorgung an die Front",
+      "name": "Nachschub fuer die Front",
       "map": "innenstadt",
       "announce": "Die Verteidiger brauchen Verbandszeug und Pulver!",
       "prop": "prop_cargo_handcart",
@@ -596,7 +596,7 @@
       "scaling": {"amount": 0.15, "time": -0.03},
       "integrity": 150,
       "success": {"flags": {"helfer": 1}, "pressure": -0.03, "text": "Die Verteidiger sind versorgt."},
-      "partial": {"pressure": -0.015, "text": "Immerhin ein Teil ist geschafft."},
+      "partial": {"pressure": -0.015, "text": "Immerhin einen Teil haben wir geschafft."},
       "followUps": [{"event": "barrikade_innenstadt", "after": ["success"], "weight": 4}],
       "sites": [
         {"at": [-6, 62], "entries": [[-22, 12], [24, -6], [-16, -16]], "path": [[0, 0], [46, -12], [90, -30]], "node": "markt"},
@@ -613,7 +613,7 @@
       "id": "schutz_innenstadt",
       "name": "Haltet die Haeuser",
       "map": "innenstadt",
-      "announce": "Pluenderer und Vorhut nehmen sich die Haeuser vor!",
+      "announce": "Pluenderer fallen ueber die Haeuser her!",
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "front",
@@ -651,7 +651,7 @@
       "scaling": {"amount": 0.15, "time": -0.03},
       "when": {"health": [0, 0.8]},
       "success": {"text": "Volltreffer!", "stagger": 6, "pressure": -0.04},
-      "partial": {"stagger": 3.0, "pressure": -0.02, "text": "Immerhin ein Teil ist geschafft."},
+      "partial": {"stagger": 3.0, "pressure": -0.02, "text": "Immerhin einen Teil haben wir geschafft."},
       "followUps": [{"event": "rettung_innenstadt", "after": ["failure", "timeout"], "weight": 6}],
       "sites": [
         {"at": [-90, -61], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "dom"},
@@ -680,7 +680,7 @@
       "scaling": {"amount": 0.15, "time": -0.03},
       "when": {"destroyed": 1},
       "success": {"flags": {"helfer": 1, "evakuiert": 1}, "text": "Die Geretteten packen mit an."},
-      "partial": {"flags": {"helfer": 1, "evakuiert": 1}, "text": "Immerhin ein Teil ist geschafft."},
+      "partial": {"flags": {"helfer": 1, "evakuiert": 1}, "text": "Immerhin einen Teil haben wir geschafft."},
       "failure": {"flags": {"verletzte": 1}},
       "followUps": [{"event": "strasse_innenstadt", "after": ["success", "partial"], "weight": 5}],
       "sites": [
@@ -709,7 +709,7 @@
       "scaling": {"amount": 0.15, "time": -0.03},
       "when": {"destroyed": 2},
       "success": {"flags": {"strassen_frei": 1}, "repair": {"@": 0.1}, "text": "Die Strasse ist frei."},
-      "partial": {"repair": {"@": 0.05}, "text": "Immerhin ein Teil ist geschafft."},
+      "partial": {"repair": {"@": 0.05}, "text": "Immerhin einen Teil haben wir geschafft."},
       "followUps": [{"event": "ruine_stuetzen_innenstadt", "after": ["success", "partial"], "weight": 6}],
       "sites": [
         {"at": [-68, -27], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "dom"},
@@ -734,8 +734,8 @@
       "coins": 45,
       "weight": 1,
       "scaling": {"amount": 0.15, "time": -0.03},
-      "success": {"text": "Der Zug ist gesprengt!", "stagger": 5, "flags": {"kult_zerschlagen": 1}},
-      "partial": {"stagger": 2.5, "text": "Immerhin ein Teil ist geschafft."},
+      "success": {"text": "Die Prozession ist zerschlagen!", "stagger": 5, "flags": {"kult_zerschlagen": 1}},
+      "partial": {"stagger": 2.5, "text": "Immerhin einen Teil haben wir geschafft."},
       "failure": {"pressure": 0.03},
       "followUps": [{"event": "rettung_innenstadt", "after": ["failure", "timeout"], "weight": 6}],
       "sites": [
@@ -764,7 +764,7 @@
       "weight": 1,
       "scaling": {"amount": 0.15, "time": -0.03},
       "success": {"text": "Sein Schutz bricht zusammen!", "stagger": 10},
-      "partial": {"stagger": 5.0, "text": "Immerhin ein Teil ist geschafft."},
+      "partial": {"stagger": 5.0, "text": "Immerhin einen Teil haben wir geschafft."},
       "failure": {"text": "Die Schreine staerken ihn!", "reform": true, "pressure": 0.04},
       "timeout": {"text": "Die Schreine staerken ihn!", "pressure": 0.04},
       "followUps": [{"event": "rettung_innenstadt", "after": ["failure", "timeout"], "weight": 6}],
@@ -811,7 +811,7 @@
       "id": "verfluchter_markt",
       "name": "Der verfluchte Platz",
       "map": "innenstadt",
-      "announce": "Hinter ihm bleibt Verderbnis zurueck!",
+      "announce": "Wo er war, bleibt Verderbnis zurueck!",
       "prop": "enemies/blacksteam/rune_seal",
       "phases": ["encounter"],
       "zone": "rear",
@@ -821,7 +821,7 @@
       "weight": 1,
       "scaling": {"amount": 0.15, "time": -0.03},
       "success": {"text": "Das Pflaster ist wieder rein.", "flags": {"gereinigt": 1}, "pressure": -0.03},
-      "partial": {"pressure": -0.015, "text": "Immerhin ein Teil ist geschafft."},
+      "partial": {"pressure": -0.015, "text": "Immerhin einen Teil haben wir geschafft."},
       "followUps": [{"event": "ruine_stuetzen_innenstadt", "after": ["success", "partial"], "weight": 4}],
       "sites": [
         {"at": [-47, -83], "entries": [[6, 24], [-22, 12], [-18, -18]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "dom"},
@@ -849,7 +849,7 @@
       "scaling": {"amount": 0.15, "time": -0.03},
       "when": {"destroyed": 1},
       "success": {"text": "Die Relikte sind sicher.", "flags": {"schrein_gestoert": 1}, "repair": {"@": 0.15}},
-      "partial": {"repair": {"@": 0.075}, "text": "Immerhin ein Teil ist geschafft."},
+      "partial": {"repair": {"@": 0.075}, "text": "Immerhin einen Teil haben wir geschafft."},
       "followUps": [{"event": "ruine_stuetzen_innenstadt", "after": ["success", "partial"], "weight": 4}],
       "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
       "stages": [
@@ -871,7 +871,7 @@
       "scaling": {"amount": 0.15, "time": -0.03},
       "when": {"destination": true},
       "success": {"text": "Die Messe stockt!", "stagger": 12, "pressure": -0.18},
-      "partial": {"stagger": 6.0, "pressure": -0.09, "text": "Immerhin ein Teil ist geschafft."},
+      "partial": {"stagger": 6.0, "pressure": -0.09, "text": "Immerhin einen Teil haben wir geschafft."},
       "failure": {"pressure": 0.08},
       "followUps": [],
       "sites": [
@@ -893,8 +893,8 @@
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
       "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
-      "success": {"repair": {"@": 0.3}, "text": "Die Ruine haelt. Der Aufbau geht spaeter schneller."},
-      "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
+      "success": {"repair": {"@": 0.3}, "text": "Die Ruine haelt. Das beschleunigt den Aufbau."},
+      "partial": {"repair": {"@": 0.15}, "text": "Immerhin einen Teil haben wir geschafft."},
       "zone": "rear",
       "when": {"destroyed": 1},
       "stages": [
@@ -915,7 +915,7 @@
       "weight": 2,
       "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
       "success": {"progress": 0.05, "repair": {"@": 0.3}},
-      "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
+      "partial": {"repair": {"@": 0.15}, "text": "Immerhin einen Teil haben wir geschafft."},
       "stages": [
         {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 300, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}]}
       ]
@@ -934,7 +934,7 @@
       "weight": 3,
       "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
       "success": {"repair": {"@": 0.6}, "text": "Dieses Haus steht bald wieder."},
-      "partial": {"repair": {"@": 0.3}, "text": "Immerhin ein Teil ist geschafft."},
+      "partial": {"repair": {"@": 0.3}, "text": "Immerhin einen Teil haben wir geschafft."},
       "stages": [
         {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 330, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
       ]
@@ -954,7 +954,7 @@
       "weight": 2,
       "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
       "success": {"repair": {"@": 0.5}, "text": "Die Diebe sind weg. Hier geht es voran."},
-      "partial": {"repair": {"@": 0.25}, "text": "Immerhin ein Teil ist geschafft."},
+      "partial": {"repair": {"@": 0.25}, "text": "Immerhin einen Teil haben wir geschafft."},
       "stages": [
         {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 300, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
       ]

@@ -27,7 +27,7 @@
     },
     {
       "id": "phasenvermesserin", "name": "Phasenvermesserin", "role": "specialist", "health": 0.95, "preferred": [12, 22],
-      "barks": ["Der Ort steht fest!", "Das Echo kommt!", "Drei, zwei, jetzt!"],
+      "barks": ["Position berechnet!", "Gleich kommt das Echo!", "Drei, zwei, jetzt!"],
       "abilities": [
         {"id": "linsenstich", "name": "Linsenstich", "aim": "enemy", "icon": "chevron", "anim": "eye_bolt", "windup": 0.6, "cooldown": 4, "reach": 16, "damage": 0.35},
         {"id": "echomessung", "name": "Echomessung", "aim": "heroes", "icon": "clock", "anim": "hex_cast", "windup": 0.8, "cooldown": 14, "reach": 18, "seconds": 3, "relief": {"hazard": 0.1}},
@@ -44,7 +44,7 @@
     },
     {
       "id": "protokollantin", "name": "Protokollantin", "role": "support", "health": 0.85, "preferred": [6, 14],
-      "barks": ["Das ist vermerkt!", "Die Zeit bleibt Euch!", "Keine Wiederholung!"],
+      "barks": ["Das ist vermerkt!", "Ihr habt noch Zeit!", "Bitte nicht noch einmal!"],
       "abilities": [
         {"id": "zwischenstand", "name": "Zwischenstand", "aim": "friend", "icon": "stitch", "anim": "trap_plant", "windup": 0.8, "cooldown": 13, "reach": 8, "heal": 0.06, "healCap": 0.2},
         {"id": "wiederholungsvermerk", "name": "Wiederholungsvermerk", "aim": "enemy", "icon": "docket", "anim": "signal_call", "windup": 1.0, "cooldown": 14, "reach": 14, "mark": {"opening": "rewound", "bonus": 0.15, "titan": 0, "hits": 1, "seconds": 5}},

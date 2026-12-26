@@ -7,7 +7,7 @@
   "metal": [0.86, 0.74, 0.42],
   "cloth": [0.12, 0.22, 0.3],
   "lore": "Der Monarch frass Stunden, bis keine mehr uebrig war. Was er nicht verdaute, tickt weiter.",
-  "material": {"id": "stundensplitter", "name": "Stundensplitter", "lore": "Ein Stueck Zeit, das niemand vermisst hat."},
+  "material": {"id": "stundensplitter", "name": "Stundensplitter", "lore": "Ein Stueck Zeit, das niemand vermisst."},
   "sets": [
     {
       "class": "schuetze",
@@ -25,14 +25,14 @@
       "weapon": {
         "id": "secondhand_rifle",
         "name": "Sekundenzeiger",
-        "lore": "Ihr Lauf war der laengste Zeiger im Turm."
+        "lore": "Ihr Lauf war einmal der laengste Zeiger im Uhrturm."
       }
     },
     {
       "class": "bollwerk",
       "id": "eternal_sentinel",
       "name": "Ewiger Waechter",
-      "lore": "Er steht am selben Fleck, in jeder Stunde, die es je gab.",
+      "lore": "Er steht immer am selben Fleck, und das zu jeder Stunde, die es je gab.",
       "visual": "Ein Pendel aus Licht schwingt vor dem Schild.",
       "pieces": {
         "head": {"name": "Zifferblatthelm"},
@@ -45,14 +45,14 @@
         "id": "pendulum_hammer",
         "name": "Pendelhammer",
         "offhand": "Epochenschild",
-        "lore": "Er schlaegt nicht zu. Er kommt nur zurueck."
+        "lore": "Er schlaegt nicht zu. Er schwingt nur zurueck."
       }
     },
     {
       "class": "feldscher",
       "id": "keeper_of_moments",
       "name": "Hueter der Augenblicke",
-      "lore": "Er bewahrt die guten auf und gibt sie zurueck, wenn sie fehlen.",
+      "lore": "Er hebt die guten Stunden auf und gibt sie zurueck, wenn sie fehlen.",
       "visual": "Sand rinnt aufwaerts um den Stab.",
       "pieces": {
         "head": {"name": "Stundenhaube"},
@@ -71,7 +71,7 @@
       "class": "klinge",
       "id": "temporal_phantom",
       "name": "Zeitphantom",
-      "lore": "Man sieht nur, wo es war.",
+      "lore": "Man sieht immer nur, wo es eben noch war.",
       "visual": "Nachbilder deiner letzten Schritte bleiben kurz stehen.",
       "pieces": {
         "head": {"name": "Nullstundenmaske"},
@@ -83,7 +83,7 @@
       "weapon": {
         "id": "twin_meridian_blades",
         "name": "Zwillings-Meridianklingen",
-        "lore": "Zwischen ihren Schneiden liegt genau ein Mittag."
+        "lore": "Wenn beide Schneiden sich treffen, schlaegt es zwoelf."
       }
     }
   ]

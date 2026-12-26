@@ -24,7 +24,7 @@
     "escalation": {
       "title": "Schatten ueber dem Kai",
       "announce": "Fremde Luftschiffe kreuzen vor der Kueste. Die Himmelskorsaren kommen!",
-      "hint": "Gesicherte Krane und Ladung nehmen ihm die Munition.",
+      "hint": "Sind Krane und Ladung sicher, geht ihm die Munition aus.",
       "minutes": [5, 10],
       "eventGap": [8, 16],
       "events": 4,
@@ -7333,7 +7333,7 @@
       },
       {
         "below": 0.3,
-        "announce": "Alle Geschuetze feuern frei!",
+        "announce": "Der Admiral feuert aus allen Rohren!",
         "tempo": 1.3,
         "reform": true,
         "attacks": ["enterhieb", "armillarwelle", "breitseite", "bombenteppich", "sphaerenstrahl", "entermannschaft", "frachtkapseln", "haeuserbrecher"]
@@ -7343,7 +7343,7 @@
     "influences": [
       {"flag": "krane_gesichert", "on": "destruction", "per": -0.2, "text": "Gesicherte Krane halten stand"},
       {"flag": "luftschiff_erkannt", "on": "parts", "per": -0.12, "text": "Seine Anker sind schlecht gesetzt"},
-      {"flag": "korsaren_geschlagen", "on": "summons", "per": -0.2, "text": "Ihm fehlen Entermaenner"},
+      {"flag": "korsaren_geschlagen", "on": "summons", "per": -0.2, "text": "Seine Entermannschaft ist duenn besetzt"},
       {"flag": "ladung_verloren", "on": "damage", "per": 0.12, "text": "Geraubtes Pulver fuer seine Geschuetze"},
       {"flag": "kai_besetzt", "on": "pressure", "per": 0.15, "text": "Der Kai war schon besetzt"}
     ],
@@ -7496,7 +7496,7 @@
           "destruction": 0.7,
           "weight": 1,
           "needs": [{"flag": "sperre_frachtkai", "max": 0}],
-          "condition": "keine Sperre an Frachtkai",
+          "condition": "keine Barrikade: Frachtkai",
           "influences": [{"flag": "barrikade_frachtkai", "per": -0.65}, {"flag": "lockung_frachtkai", "per": 2.5}]
         },
         {
@@ -7528,7 +7528,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_werft", "max": 0}],
-          "condition": "keine Sperre an Werftviertel",
+          "condition": "keine Barrikade: Werftviertel",
           "influences": [{"flag": "barrikade_werft", "per": -0.65}, {"flag": "lockung_werft", "per": 2.5}]
         },
         {
@@ -7560,7 +7560,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_speicher", "max": 0}],
-          "condition": "keine Sperre an Speicherstadt",
+          "condition": "keine Barrikade: Speicherstadt",
           "influences": [{"flag": "barrikade_speicher", "per": -0.65}, {"flag": "lockung_speicher", "per": 2.5}]
         },
         {
@@ -7592,7 +7592,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_werft", "max": 0}],
-          "condition": "keine Sperre an Werftviertel",
+          "condition": "keine Barrikade: Werftviertel",
           "influences": [{"flag": "barrikade_werft", "per": -0.65}, {"flag": "lockung_werft", "per": 2.5}]
         },
         {
@@ -7607,7 +7607,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_speicher", "max": 0}],
-          "condition": "keine Sperre an Speicherstadt",
+          "condition": "keine Barrikade: Speicherstadt",
           "influences": [{"flag": "barrikade_speicher", "per": -0.65}, {"flag": "lockung_speicher", "per": 2.5}]
         },
         {
@@ -7622,7 +7622,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_frachtkai", "max": 0}],
-          "condition": "keine Sperre an Frachtkai",
+          "condition": "keine Barrikade: Frachtkai",
           "influences": [{"flag": "barrikade_frachtkai", "per": -0.65}, {"flag": "lockung_frachtkai", "per": 2.5}]
         },
         {
@@ -7651,7 +7651,7 @@
           "destruction": 0.57,
           "weight": 1,
           "needs": [{"flag": "sperre_fischmarkt", "max": 0}],
-          "condition": "keine Sperre an Fischmarkt",
+          "condition": "keine Barrikade: Fischmarkt",
           "influences": [{"flag": "barrikade_fischmarkt", "per": -0.65}, {"flag": "lockung_fischmarkt", "per": 2.5}]
         },
         {
@@ -7680,7 +7680,7 @@
           "destruction": 0.57,
           "weight": 1,
           "needs": [{"flag": "sperre_frachtkai", "max": 0}],
-          "condition": "keine Sperre an Frachtkai",
+          "condition": "keine Barrikade: Frachtkai",
           "influences": [{"flag": "barrikade_frachtkai", "per": -0.65}, {"flag": "lockung_frachtkai", "per": 2.5}]
         },
         {
@@ -7695,7 +7695,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_fischmarkt", "max": 0}],
-          "condition": "keine Sperre an Fischmarkt",
+          "condition": "keine Barrikade: Fischmarkt",
           "influences": [{"flag": "barrikade_fischmarkt", "per": -0.65}, {"flag": "lockung_fischmarkt", "per": 2.5}]
         },
         {
@@ -7710,7 +7710,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_speicher", "max": 0}],
-          "condition": "keine Sperre an Speicherstadt",
+          "condition": "keine Barrikade: Speicherstadt",
           "influences": [{"flag": "barrikade_speicher", "per": -0.65}, {"flag": "lockung_speicher", "per": 2.5}]
         },
         {
@@ -7725,7 +7725,7 @@
           "destruction": 0.33,
           "weight": 1,
           "needs": [{"flag": "sperre_zollturm", "max": 0}],
-          "condition": "keine Sperre an Zollturm",
+          "condition": "keine Barrikade: Zollturm",
           "influences": [{"flag": "barrikade_zollturm", "per": -0.65}, {"flag": "lockung_zollturm", "per": 2.5}]
         },
         {
@@ -7740,7 +7740,7 @@
           "destruction": 1,
           "weight": 1,
           "needs": [{"flag": "sperre_zollturm", "max": 0}],
-          "condition": "keine Sperre an Zollturm",
+          "condition": "keine Barrikade: Zollturm",
           "influences": [{"flag": "barrikade_zollturm", "per": -0.65}, {"flag": "lockung_zollturm", "per": 2.5}]
         },
         {
@@ -7755,7 +7755,7 @@
           "destruction": 0.0,
           "weight": 1,
           "needs": [{"flag": "sperre_zollturm", "max": 0}],
-          "condition": "keine Sperre an Zollturm",
+          "condition": "keine Barrikade: Zollturm",
           "influences": [{"flag": "barrikade_zollturm", "per": -0.65}, {"flag": "lockung_zollturm", "per": 2.5}]
         }
       ]

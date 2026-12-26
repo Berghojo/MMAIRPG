@@ -29,9 +29,9 @@ StatBoosts EvolutionProgress::boosts(ClassId cls) const {
 const char* evolutionAnswerText(EvolutionAnswer answer) {
     switch (answer) {
         case EvolutionAnswer::Granted: return "Eingebaut";
-        case EvolutionAnswer::UnknownNode: return "Diesen Rang gibt es nicht";
+        case EvolutionAnswer::UnknownNode: return "Diesen Knoten gibt es nicht";
         case EvolutionAnswer::AlreadyOwned: return "Schon eingebaut";
-        case EvolutionAnswer::MissingRank: return "Noch fuehrt kein Weg dorthin";
+        case EvolutionAnswer::MissingRank: return "Dorthin fuehrt noch kein Weg";
         case EvolutionAnswer::NoPoints: return "Nicht genug Punkte";
         case EvolutionAnswer::NoMoney: return "Nicht genug Kronen";
         case EvolutionAnswer::NothingToReset: return "Hier ist nichts eingebaut";
