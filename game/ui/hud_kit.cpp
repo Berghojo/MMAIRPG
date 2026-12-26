@@ -122,6 +122,15 @@ void Kit::diamond(float cx, float cy, float size, uint32_t color, uint32_t borde
     b.shape(cx - e / 2, cy - e / 2, e, e, ShapeStyle{color, border, 0.12f * e, border ? std::max(1.0f, u) : 0.0f}, mm::PI / 4);
 }
 
+void Kit::attackMark(float cx, float tip, float size) const {
+    const float thickness = size * 0.3f, arm = size / std::sqrt(2.0f) + thickness, middle = size / 4;
+    const uint32_t shadow = mm::packColor(0, 0, 0, 200);
+    for (const float grow : {2 * u, 0.0f})
+        for (const float side : {-1.0f, 1.0f})
+            b.shape(cx + side * middle - (arm + 2 * grow) / 2, tip - middle - (thickness + 2 * grow) / 2, arm + 2 * grow, thickness + 2 * grow,
+                    ShapeStyle{grow > 0 ? shadow : HOSTILE, 0, thickness * 0.3f, 0}, -side * mm::PI / 4);
+}
+
 void Kit::ornament(float cx, float y, float w, uint32_t color) const {
     const int steps = 10;
     const float half = w / 2, t = std::max(1.0f, u);

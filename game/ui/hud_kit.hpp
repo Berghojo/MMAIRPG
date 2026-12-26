@@ -84,6 +84,7 @@ struct Kit {
     /** Soft glow around a box (selection, ready flash). */
     void glow(float x, float y, float w, float h, uint32_t color, float spread, float radius = 6) const;
     void diamond(float cx, float cy, float size, uint32_t color, uint32_t border = 0) const;
+    void attackMark(float cx, float tip, float size) const;
     /** Line that fades out at both ends, with a small diamond in the middle (titles, banners). */
     void ornament(float cx, float y, float w, uint32_t color) const;
     /** Horizontal band across the screen behind banners. */

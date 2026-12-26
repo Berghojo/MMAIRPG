@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "game/game.hpp"
+#include "game/sim/objective_guide.hpp"
 #include "game/ui/controls.hpp"
 #include "game/ui/hud_kit.hpp"
 
@@ -160,10 +161,11 @@ void Game::drawColossusHud(const hud::Kit& K, int w, int h) {
     const float u = K.u, cx = float(w) / 2;
     const Vec3 hero = sim_->player().anim.pos;
     const DistrictStatus& s = districts_->status(map_.id);
-    auto label = [&](Vec3 at, const std::string& text, uint32_t colour, float range) {
+    auto label = [&](Vec3 at, const std::string& text, uint32_t colour, float range, bool attackable = false) {
         float sx, sy;
         if (length(at - hero) > range || !camera_.worldToScreen(at, sx, sy)) return;
-        K.diamond(sx, sy, 12 * u, colour, packColor(0, 0, 0, 210));
+        if (attackable) K.attackMark(sx, sy + 7 * u, 16 * u);
+        else K.diamond(sx, sy, 12 * u, colour, packColor(0, 0, 0, 210));
         K.text(text, sx, sy - 13 * u, K.label(12, colour).at(Align::Center, VAlign::Baseline));
     };
     for (size_t i = 0; i < def->structures.size() && i < sectors_.floors().size(); ++i) {
@@ -208,9 +210,11 @@ void Game::drawColossusHud(const hud::Kit& K, int w, int h) {
         if (e.parts[i].health <= 0 || (p.role == PartRole::Device && sim_->colossusMarches())) continue;
         const Vec2 spot = sim_->colossalPartAt(i);
         const Vec3 at{spot.x, sim_->floorAt(spot) + p.height + 0.7f, spot.y};
-        const bool device = p.role == PartRole::Device;
-        label(at, device ? p.name : fmt("%s  %.0f %%", p.name.c_str(), double(std::ceil(100 * e.parts[i].health))), device ? hud::STEAM : packColor(214, 130, 250), PART_LABEL_METRES);
+        const bool device = p.role == PartRole::Device, attackable = titanPartAttackable(*sim_, i);
+        if (!device && !attackable) continue;
+        label(at, device ? p.name : fmt("%s  %.0f %%", p.name.c_str(), double(std::ceil(100 * e.parts[i].health))), device ? hud::STEAM : hud::HOSTILE, PART_LABEL_METRES, attackable);
     }
+    if (const std::optional<Vec3> foot = attackableTitanFoot(*sim_, {hero.x, hero.z})) label(*foot, "", hud::HOSTILE, PART_LABEL_METRES, true);
     for (const Vec2 shard : fight.shards) label({shard.x, sim_->floorAt(shard) + 1.9f, shard.y}, c.shardName, hud::GOLD, PART_LABEL_METRES);
     if (const int device = sim_->nearbyDevice(hero); device >= 0)
         K.text("E  " + c.parts[size_t(device)].action, cx, float(h) * 0.64f, K.label(16, hud::STEAM).at(Align::Center, VAlign::Middle));

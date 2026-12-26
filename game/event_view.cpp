@@ -19,8 +19,6 @@ constexpr float STACKED_REACH = 1.7f;
 constexpr float WAYPOINT_MARGIN = 95.0f, AT_EVENT_METRES = 30.0f;
 constexpr float RING_METRES = 45.0f, RING_LIFT = 0.15f;
 constexpr int RING_DOTS = 40;
-constexpr float TARGET_ARROW = 30.0f, LESSER_ARROW = 0.6f, ARROW_BOB = 5.0f, ARROW_BOBS_PER_SECOND = 1.4f, ARROW_OVER_LABEL = 34.0f;
-constexpr float STRIKE_METRES = 90.0f;
 constexpr float INSTRUCTION_Y = 104.0f, INSTRUCTION_BELOW_ANNOUNCEMENT = 60.0f;
 constexpr const char* PROP_DIRECTORY = "models/env/kit/any/";
 constexpr const char* MODEL_DIRECTORY = "models/";
@@ -70,20 +68,6 @@ Vec2 warningSpot(const Camera& camera, Vec3 at, float margin, float panels) {
     const Vec4 clip = camera.viewProj * Vec4{at.x, at.y, at.z, 1};
     if (ahead && x > margin && x < wide - panels) return {x, margin};
     return {clip.x < 0 ? margin : wide - panels, high * EDGE_MARKER_HEIGHT};
-}
-
-void drawChevron(const hud::Kit& K, float x, float tip, float width, float thickness, uint32_t colour) {
-    const float arm = width / std::sqrt(2.0f) + thickness, middle = width / 4;
-    for (const float side : {-1.0f, 1.0f})
-        K.b.shape(x + side * middle - arm / 2, tip - middle - thickness / 2, arm, thickness, ShapeStyle{colour, 0, thickness * 0.3f, 0}, -side * PI / 4);
-}
-
-void drawTargetArrow(const hud::Kit& K, float x, float tip, float size, uint32_t colour) {
-    const float thickness = size * 0.24f, rim = 3 * K.u;
-    for (const float above : {0.0f, size * 0.42f}) {
-        drawChevron(K, x, tip - above, size + rim, thickness + 2 * rim, packColor(0, 0, 0, 200));
-        drawChevron(K, x, tip - above, size, thickness, colour);
-    }
 }
 
 bool losable(EventGoal goal) { return goal == EventGoal::Defend || goal == EventGoal::Escort; }
@@ -210,7 +194,6 @@ void Game::drawGuidance(const hud::Kit& K, int w, int h) {
     if (!g) return;
     if (g->guide.ring > 0) drawGroundRing(K, g->guide.at, g->guide.ring, g->guide.urgent ? hud::HOSTILE : hud::STEAM);
     if (!g->guide.target.empty()) drawWaypoint(K, *g);
-    drawTargetArrows(K, *g);
     if (!g->guide.instruction.empty()) drawInstruction(K, *g, w, h);
 }
 
@@ -230,33 +213,11 @@ void Game::drawWaypoint(const hud::Kit& K, const Guidance& g) {
     const float distance = length(g.guide.at - Vec2{hero.x, hero.z});
     float sx, sy;
     const bool inView = camera_.worldToScreen(at, sx, sy) && sx > 0 && sx < float(camera_.width) && sy > 0 && sy < float(camera_.height);
-    if (inView && distance < g.labelledWithin && (!g.guide.unlabelled || !g.guide.strikes.empty())) return;
+    if (inView && distance < g.labelledWithin && !g.guide.unlabelled) return;
     const Vec2 spot = warningSpot(camera_, at, WAYPOINT_MARGIN * u, PANEL_COLUMN * u);
     K.diamond(spot.x, spot.y, 18 * u, g.colour, packColor(0, 0, 0, 210));
     K.text(g.guide.target, spot.x, spot.y - 17 * u, K.label(13, g.colour).at(Align::Center, VAlign::Baseline));
     K.text(std::to_string(int(std::lround(distance))) + " m", spot.x, spot.y + 20 * u, K.label(12, hud::TEXT).at(Align::Center, VAlign::Middle));
-}
-
-void Game::drawTargetArrows(const hud::Kit& K, const Guidance& g) {
-    if (g.labelledWithin <= 0) return;
-    const float u = K.u, bob = ARROW_BOB * u * std::sin(2 * PI * ARROW_BOBS_PER_SECOND * sim_->player().anim.time);
-    const Vec3 hero = sim_->player().anim.pos;
-    const auto point = [&](Vec3 over, float range, float size, uint32_t colour, const std::string& words) {
-        float sx, sy;
-        if (length(over - hero) > range || !camera_.worldToScreen(over, sx, sy)) return;
-        const float tip = sy - ARROW_OVER_LABEL * u + bob;
-        drawTargetArrow(K, sx, tip, size * u, colour);
-        if (!words.empty()) K.text(words, sx, tip - 1.6f * size * u, K.label(14, colour).at(Align::Center, VAlign::Baseline));
-    };
-    if (g.guide.strikes.empty()) {
-        if (!g.guide.target.empty()) point({g.guide.at.x, sim_->floorAt(g.guide.at) + MARKER_HEIGHT, g.guide.at.y}, g.labelledWithin, TARGET_ARROW, hud::GOLD, "");
-        return;
-    }
-    const auto nearest = std::min_element(g.guide.strikes.begin(), g.guide.strikes.end(), [&](Vec3 a, Vec3 b) { return length(a - hero) < length(b - hero); });
-    for (auto over = g.guide.strikes.begin(); over != g.guide.strikes.end(); ++over) {
-        const bool first = over == nearest;
-        point(*over, STRIKE_METRES, first ? TARGET_ARROW : TARGET_ARROW * LESSER_ARROW, hud::HOSTILE, first && g.title.empty() ? "ANGREIFEN" : "");
-    }
 }
 
 void Game::drawGroundRing(const hud::Kit& K, Vec2 at, float radius, uint32_t colour) {

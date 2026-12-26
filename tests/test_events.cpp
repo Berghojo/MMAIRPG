@@ -384,20 +384,6 @@ TEST("Ereignisse: gekaempft wird gegen viele verschiedene Gegner, nicht gegen ei
     CHECK(town.noticed(game::RewardNotice::EventDone));
 }
 
-TEST("Ereignisse: der Hinweis zeigt auf jeden Gegner, der fallen muss") {
-    Town town(game::MapId::Innenstadt);
-    const int def = shippedEvents().index("marktueberfall");
-    const int event = town.sim->startEvent(def, 0);
-    town.stand(shippedEvents().events[size_t(def)].sites[0].at);
-    size_t marked = 0;
-    for (int second = 0; second < 25 && marked < 2; ++second) {
-        town.run(1.0f);
-        marked = game::guideThroughEvent(*town.sim, *town.find(event), town.sim->player()).strikes.size();
-        CHECK(marked <= town.raiders(event).size());
-    }
-    CHECK(marked >= 2);
-}
-
 TEST("Ereignisse: ist die Aufgabe geschafft, brechen die uebrigen Gegner zusammen") {
     Town town(game::MapId::Innenstadt);
     const int def = shippedEvents().index("rohrbruch");

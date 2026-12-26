@@ -444,7 +444,6 @@ private:
     std::optional<Guidance> guidance() const;
     void drawGuidance(const hud::Kit& K, int w, int h);
     void drawInstruction(const hud::Kit& K, const Guidance& g, int w, int h);
-    void drawTargetArrows(const hud::Kit& K, const Guidance& g);
     void drawWaypoint(const hud::Kit& K, const Guidance& g);
     void drawGroundRing(const hud::Kit& K, mm::Vec2 at, float radius, uint32_t colour);
     void submitEventProps();

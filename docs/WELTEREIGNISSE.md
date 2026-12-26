@@ -85,7 +85,7 @@ und Zeit an die Zahl der Helden an, `followUps` ruft je nach Ausgang das naechst
 
 Was gerade zu tun ist, sagt `game/sim/objective_guide.*`: ein Satz oben in der Mitte (Ereignis, an dem der Held steht, sonst der Titan), eine Wegmarke mit
 Entfernung zum naechsten offenen Ziel, auch am Bildrand, und ein Kreis am Boden, wo man stehen muss. Der Satz folgt dem Augenblick (hingehen, Gegner vertreiben, E druecken).
-Pfeile ueber den Koepfen zeigen das Ziel: rot auf alles, was gerade geschlagen werden muss (`strikes`: Gegner, Schilde, Heiler, die Fuesse des offenen Titanen), gold auf den Ort der naechsten Aufgabe.
+Ein kleines rotes Zeichen steht nur ueber dem, was sich gerade beschaedigen laesst: stehende Bauteile und der naechste Fuss des ungeschuetzten Titanen (`titanPartAttackable`, `attackableTitanFoot`). Gewoehnliche Gegner tragen keines.
 Ist kein Ereignis nah, zeigt eine Wegmarke zum naechsten in `ANNOUNCE_RANGE`. Eine neue Art von Aufgabe (`EventGoal`) braucht dort ihren Satz.
 
 Gefochten wird gegen gemischte Trupps: Aus einer Welle (`waves`) werden 8 bis 16 leichtere Gegner (hoechstens 24 je Ereignis, 48 je Karte zugleich). Die Haelfte sind die

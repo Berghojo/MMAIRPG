@@ -1,6 +1,6 @@
 #pragma once
+#include <optional>
 #include <string>
-#include <vector>
 
 #include "engine/core/vecmath.hpp"
 
@@ -17,10 +17,11 @@ struct ObjectiveGuide {
     float ring = 0;
     bool urgent = false;
     bool unlabelled = false;
-    std::vector<mm::Vec3> strikes;
 };
 
 ObjectiveGuide guideThroughEvent(const WorldSim& sim, const WorldEvent& event, const Actor& hero);
 ObjectiveGuide guideThroughTitanFight(const WorldSim& sim, const Actor& hero);
+bool titanPartAttackable(const WorldSim& sim, size_t part);
+std::optional<mm::Vec3> attackableTitanFoot(const WorldSim& sim, mm::Vec2 from);
 
 }

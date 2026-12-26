@@ -913,20 +913,36 @@ TEST("Koloss: der Hinweis nennt Schilde, dann den Titanen, beim Ritual das Gerae
     Arena arena;
     arena.startEncounter();
     const auto hint = [&] { return game::guideThroughTitanFight(*arena.sim, arena.sim->player()).instruction; };
-    const auto strikes = [&] { return game::guideThroughTitanFight(*arena.sim, arena.sim->player()).strikes.size(); };
     CHECK(hint().find("Zerstoere zuerst: Seelenschrein (noch 3)") != std::string::npos);
-    CHECK_EQ(strikes(), size_t(3));
     for (const int id : std::vector<int>(arena.sim->colossus().parts))
         if (id) arena.fell(id);
     arena.holdGround(1.0f);
     CHECK(hint().find("Greif ihn am Marker an") != std::string::npos);
-    CHECK(strikes() >= 1);
     for (int s = 0; s < 90 && arena.sim->colossus().channel <= 0; ++s) {
         arena.world.encounter(HERE).route.halt = 60.0f;
         arena.holdGround(1.0f);
     }
     CHECK(arena.sim->colossus().channel > 0);
     CHECK(hint().find("Unterbrich das Ritual") == 0 || hint().find("Druecke E") == 0);
+}
+
+TEST("Koloss: markiert ist nur, was sich gerade angreifen laesst") {
+    Arena arena;
+    arena.startEncounter();
+    const size_t parts = arena.def().colossus.parts.size();
+    const auto marked = [&] {
+        size_t count = 0;
+        for (size_t i = 0; i < parts; ++i) count += game::titanPartAttackable(*arena.sim, i) ? 1 : 0;
+        return count;
+    };
+    const auto footMarked = [&] { return game::attackableTitanFoot(*arena.sim, arena.post).has_value(); };
+    CHECK_EQ(marked(), size_t(3));
+    CHECK(!footMarked());
+    for (const int id : std::vector<int>(arena.sim->colossus().parts))
+        if (id) arena.fell(id);
+    arena.holdGround(1.0f);
+    CHECK_EQ(marked(), size_t(0));
+    CHECK(footMarked());
 }
 
 TEST("Koloss: am Ziel besiegt zaehlt anders als unterwegs, und das Ziel hat seinen eigenen Endkampf") {

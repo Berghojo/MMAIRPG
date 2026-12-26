@@ -12,7 +12,7 @@ using namespace mm;
 namespace {
 constexpr float RAIDERS_IN_SIGHT = 30.0f;
 constexpr float PRESSURE_ALARM = 0.6f;
-constexpr float ABOVE_RAIDER = 2.5f, ABOVE_FOOT = 6.0f, ABOVE_PART = 1.6f;
+constexpr float ABOVE_FOOT = 6.0f;
 
 Vec2 flat(const Actor& a) { return {a.anim.pos.x, a.anim.pos.z}; }
 
@@ -29,7 +29,7 @@ const Actor* nearestRaider(const WorldSim& sim, const WorldEvent& event, Vec2 fr
     return best;
 }
 
-ObjectiveGuide attack(const std::string& instruction, const Actor& raider) { return {instruction, "GEGNER", flat(raider), 0, false, true}; }
+ObjectiveGuide attack(const std::string& instruction, const Actor& raider) { return {instruction, "GEGNER", flat(raider)}; }
 
 struct EventGuideWriter {
     const WorldSim& sim;
@@ -47,7 +47,7 @@ struct EventGuideWriter {
     }
 
     ObjectiveGuide hunt() const {
-        if (const Actor* raider = nearestRaider(sim, event, flat(hero))) return attack("Besiege die Gegner am Marker", *raider);
+        if (const Actor* raider = nearestRaider(sim, event, flat(hero))) return attack("Besiege die Gegner", *raider);
         return {"Warte hier, gleich kommen Gegner", "HIER", sim.eventFocus(event), 0, false, true};
     }
 
@@ -126,25 +126,7 @@ struct EventGuideWriter {
         return {"Lauf zum Marker, um die Last aufzuheben", labelOr(stage.marker, "AUFNEHMEN"), event.items[*load]};
     }
 
-    std::vector<Vec3> raidersInSight() const {
-        std::vector<Vec3> out;
-        for (const int id : event.actors)
-            if (const Actor* raider = sim.find(id); raider && raider->alive() && distanceTo(flat(*raider)) < RAIDERS_IN_SIGHT)
-                out.push_back(raider->anim.pos + Vec3{0, ABOVE_RAIDER * raider->anim.scale, 0});
-        return out;
-    }
-
-    bool mustFight(const ObjectiveGuide& guide) const {
-        return guide.urgent || stage.goal == EventGoal::Hunt || stage.goal == EventGoal::Chase || stage.goal == EventGoal::Defend;
-    }
-
     ObjectiveGuide write() const {
-        ObjectiveGuide guide = task();
-        if (mustFight(guide)) guide.strikes = raidersInSight();
-        return guide;
-    }
-
-    ObjectiveGuide task() const {
         switch (stage.goal) {
             case EventGoal::Defend: return defend();
             case EventGoal::Valves: return valves();
@@ -188,20 +170,7 @@ struct TitanGuideWriter {
         float best = 1e9f;
         for (const ColossalFoot& foot : sim.colossus().feet)
             if (const float distance = length(foot.at - flat(hero)); foot.planted() && distance < best) at = foot.at, best = distance;
-        ObjectiveGuide guide{instruction, "HIER ANGREIFEN", at, 0, urgent, true, {}};
-        for (const ColossalFoot& foot : sim.colossus().feet)
-            if (foot.planted()) guide.strikes.push_back({foot.at.x, foot.floor + ABOVE_FOOT, foot.at.y});
-        return guide;
-    }
-
-    ObjectiveGuide destroy(PartRole role, const std::string& instruction, size_t nearest) const {
-        ObjectiveGuide guide{instruction, titan.parts[nearest].name, sim.colossalPartAt(nearest), 0, false, false, {}};
-        for (size_t i = 0; i < titan.parts.size(); ++i) {
-            if (titan.parts[i].role != role || encounter.parts[i].health <= 0) continue;
-            const Vec2 at = sim.colossalPartAt(i);
-            guide.strikes.push_back({at.x, sim.floorAt(at) + titan.parts[i].height + ABOVE_PART, at.y});
-        }
-        return guide;
+        return {instruction, "TITAN", at, 0, urgent};
     }
 
     ObjectiveGuide useDevice(size_t device, const std::string& purpose) const {
@@ -213,9 +182,9 @@ struct TitanGuideWriter {
     ObjectiveGuide breakShield(size_t shield) const {
         const ColossalPartDef& part = titan.parts[shield];
         const std::string left = part.name + " (noch " + std::to_string(standing(PartRole::Shield)) + ")";
-        if (!sim.colossusMarches()) return destroy(PartRole::Shield, "Er ist geschuetzt! Zerstoere zuerst: " + left, shield);
+        if (!sim.colossusMarches()) return {"Er ist geschuetzt! Zerstoere zuerst: " + left, part.name, sim.colossalPartAt(shield)};
         const BossRouteNode& next = titan.route.nodes[size_t(titan.route.edges[size_t(sim.colossalRoute().edge)].to)];
-        return destroy(PartRole::Shield, "Lauf voraus: " + next.name + ". Dort zerstoeren: " + left, shield);
+        return {"Lauf voraus: " + next.name + ". Dort zerstoeren: " + left, part.name, sim.colossalPartAt(shield)};
     }
 
     ObjectiveGuide write() const {
@@ -226,7 +195,7 @@ struct TitanGuideWriter {
         if (sim.colossus().stagger > 0) return strike("Er ist verwundbar: Jetzt zuschlagen", true);
         if (settled && device && sim.colossusAtGoal() && encounter.pressure > PRESSURE_ALARM) return useDevice(*device, "Senke " + titan.meter);
         if (shield) return breakShield(*shield);
-        if (settled && mender) return destroy(PartRole::Mender, "Zerstoere zuerst: " + titan.parts[*mender].name + ". Es heilt ihn", *mender);
+        if (settled && mender) return {"Zerstoere zuerst: " + titan.parts[*mender].name + ". Es heilt ihn", titan.parts[*mender].name, sim.colossalPartAt(*mender)};
         return strike("Er ist ungeschuetzt: Greif ihn am Marker an");
     }
 };
@@ -235,6 +204,27 @@ struct TitanGuideWriter {
 ObjectiveGuide guideThroughEvent(const WorldSim& sim, const WorldEvent& event, const Actor& hero) {
     const EventStage& stage = sim.eventDefs()->events[size_t(event.def)].stages[size_t(event.stage)];
     return EventGuideWriter{sim, event, stage, hero}.write();
+}
+
+bool titanPartAttackable(const WorldSim& sim, size_t part) {
+    const DistrictDef* district = sim.district();
+    if (!district || !sim.colossusFights() || sim.colossus().rising > 0) return false;
+    if (district->colossus.parts[part].role == PartRole::Device) return false;
+    return sim.districts()->status(district->map).encounter.parts[part].health > 0 && sim.colossalPartGrown(part) >= 1;
+}
+
+std::optional<Vec3> attackableTitanFoot(const WorldSim& sim, Vec2 from) {
+    const ColossalFight& fight = sim.colossus();
+    if (!sim.colossusFights() || fight.rising > 0 || (sim.colossusGuarded() && fight.stagger <= 0)) return std::nullopt;
+    std::optional<Vec3> best;
+    float nearest = 1e9f;
+    for (const ColossalFoot& foot : fight.feet) {
+        const float distance = length(foot.at - from);
+        if (!foot.planted() || distance >= nearest) continue;
+        best = Vec3{foot.at.x, foot.floor + ABOVE_FOOT, foot.at.y};
+        nearest = distance;
+    }
+    return best;
 }
 
 ObjectiveGuide guideThroughTitanFight(const WorldSim& sim, const Actor& hero) {

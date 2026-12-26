@@ -316,8 +316,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Event waves are warbands of different enemies, not hordes (`warbandOf`, event_sim.cpp): 8 to 16 lighter bodies (`EnemyState::mass` < 1, `lesser()`), half of them the kinds of the wave,
   half other common and specialist enemies of the factions on that map, an elite from the second wave on. They emerge at the site's `entries`. Thieves and gentle loads keep the authored few.
   Raiders of an event are never removed by distance.
-- What to do on screen comes from `game/sim/objective_guide.*` (GPU-free, tested): one instruction, the target and `strikes`, every point that has to be hit. `event_view.cpp` draws the
-  instruction, the waypoint, the ground ring and the target arrows (red = attack, gold = go there). A new `EventGoal` or titan state needs its sentence there.
+- What to do on screen comes from `game/sim/objective_guide.*` (GPU-free, tested): one instruction and its target. `event_view.cpp` draws the
+  instruction, the waypoint and the ground ring. Keep markers sparse: the red mark (`Kit::attackMark`) means "can be damaged right now" and sits only on titan parts and the nearest open foot, never on ordinary enemies. A new `EventGoal` or titan state needs its sentence there.
 - During `encounter` no district events run (`"events": 0` in `assets/districts/*.json`), running ones vanish without a price (`silencedByTitan`). The zone events stay in the files:
   a number above 0 brings them back, `--ereignis` starts one by hand. Parts of a titan (`partRoots`) never travel: they sink when it sets out and rise again at its next stop.
 - Districts and titans (docs/WELTEREIGNISSE.md): `assets/districts/<map>.json` -> `game/content/district_defs.*` (strict loader) -> `game/sim/district_world.*`
