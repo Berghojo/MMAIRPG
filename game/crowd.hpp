@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <thread>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,12 @@
 
 namespace game {
 
+struct CrowdVoice {
+    Sex sex = Sex::Female;
+    Species species = Species::Human;
+    bool elder = false;
+};
+
 class Crowd {
 public:
     Crowd(mm::JobSystem& jobs, CivilianKit& civilians, const CharacterLodPolicy& policy = {});
@@ -34,6 +41,7 @@ public:
     void prepare(const NpcSim& sim);
     void restart(MapId district);
     void setConditions(WorldPhase phase, CivilEnvironment environment);
+    std::optional<CrowdVoice> voiceOf(const NpcSim& sim, int npc) const;
     /** Collects the barks of the last sim update and ages the shown ones. */
     void update(const NpcSim& sim, float dt);
 

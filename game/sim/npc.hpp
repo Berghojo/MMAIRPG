@@ -136,6 +136,8 @@ struct NpcBark {
 
 // ------------------------------------------------------------------ looks
 
+std::vector<std::string> npcBarkTexts();
+
 /** Number of mesh variants per role (game/content/npc_wardrobe.hpp: NPC_MESH_BUDGET models in all). */
 int npcLookVariants(NpcRole r);
 /** Mesh-defining appearance of variant `v` of a role: sliders, species, outfit; colours zero. */

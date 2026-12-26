@@ -421,6 +421,13 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - The living world is a pure table in `game/sim/world_sounds.*` (tested): one-shots per district with pause, distance, hours and place (`Haunt`: sky, street, shore, a real workshop door), levels for
   the steady loops (townsfolk murmur by people nearby, waves by distance to `WaterMap`, birds by day, crickets by night) and the call at 0, 6, 12 and 18 o'clock. `game/world_sounds_view.cpp` plays them.
   Anything `madeByPeople` is silent while a titan is awake. Music follows district and night (`MusicDirector::moodOfDistrict`). Listen with `mix_bezirke.wav` from `mm_audiorender` (24 s per district, accents hurried).
+- Spoken lines: `assets/voice/lines.json` (speakers with a voice description, lines with `text` for the screen and `spoken` with umlauts; a hero line's id is the ability key, a townsfolk
+  line's `text` must exist in `LINES` of `npc.cpp`, tested) -> `tools/voice/generate_lines.py` (Qwen3-TTS, runs on the CPU at about 20 s per line, picks the takes a speech recogniser understands)
+  -> `assets/voice/<speaker>/<line>_<take>.wav`. `game/content/voice_lines.*` loads them behind the `Sfx` sounds, `game/sim/speech_floor.hpp` decides who may speak, `game/speech_view.cpp` plays them.
+  A missing recording is silent. Changed a line: record it again with `--line <id> --again`. An invented voice can come out with a foreign accent that every line inherits: the script
+  rates how German a design sounds and keeps the best of `--designs`; replace a voice with `--redesign --again --speaker <id>` (the rating means nothing for single words like "Moin"). The voices are AI-made, the only exception to the CC0 rule (`assets/voice/LICENSES.md`).
+- German game text: short everyday sentences as people say them. Barks react to the moment and keep contractions ("geht's"); townsfolk address heroes with Ihr/Euch. Ability texts use full
+  verbs and "mit je X Schaden", never "zu X". Instructions tell the player with "du" what to do; announcements talk to everyone ("Haltet ...").
 
 ## HUD and fonts
 

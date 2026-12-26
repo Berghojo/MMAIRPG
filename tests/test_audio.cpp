@@ -1,4 +1,7 @@
 // Audio: procedural synthesis, mixer (voices, stealing, panning, limiter), SPSC queue. No device.
+#include <iterator>
+#include <fstream>
+#include <cstring>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -18,6 +21,10 @@
 #include "game/sim/sound_cues.hpp"
 #include "game/sim/world_sounds.hpp"
 #include "tests/shared_map.hpp"
+#include "game/content/asset_paths.hpp"
+#include "game/content/voice_lines.hpp"
+#include "game/sim/npc.hpp"
+#include "game/sim/speech_floor.hpp"
 #include "tests/test.hpp"
 
 using namespace mm;
@@ -997,4 +1004,81 @@ TEST("Musik: Ueberblendung, Fortsetzung der Erkundung, Neubeginn des Kampfes, Bu
     CHECK(energy(secondFight, 9600, 19200) > 0);
     CHECK_NEAR(energy(secondFight, 9600, 19200), energy(firstFight, 9600, 19200), 1e-3 * energy(firstFight, 9600, 19200));
     CHECK(seconds < 0.2);
+}
+
+namespace {
+std::string transliterated(std::string words) {
+    const std::pair<const char*, const char*> letters[] = {{"\u00e4", "ae"}, {"\u00f6", "oe"}, {"\u00fc", "ue"}, {"\u00c4", "Ae"}, {"\u00d6", "Oe"}, {"\u00dc", "Ue"}, {"\u00df", "ss"}};
+    for (const auto& [umlaut, plain] : letters)
+        for (size_t at; (at = words.find(umlaut)) != std::string::npos;) words.replace(at, std::strlen(umlaut), plain);
+    return words;
+}
+}
+
+TEST("Stimmen: jede Faehigkeit hat in beiden Geschlechtern ihren Ausruf, Buergerzeilen sagt die Stadt wirklich") {
+    std::vector<std::string> problems;
+    std::ifstream in(game::resolveAssetPath("voice/lines.json"), std::ios::binary);
+    const game::VoiceCast cast = game::parseVoiceCast({std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()}, problems);
+    CHECK(problems.empty());
+    for (int c = 0; c < int(game::ClassId::Count); ++c) {
+        const auto cls = game::ClassId(c);
+        CHECK_EQ(std::count_if(cast.speakers.begin(), cast.speakers.end(), [&](const auto& s) { return s.cls == cls; }), 2);
+        for (const game::SkillDef& skill : game::classDef(cls).skills)
+            CHECK(std::any_of(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.cls == cls && l.id == skill.key; }));
+    }
+    const std::vector<std::string> said = game::npcBarkTexts();
+    for (const game::VoiceLine& line : cast.lines) {
+        CHECK_EQ(transliterated(line.spoken), line.text);
+        if (line.townsfolk) CHECK(std::find(said.begin(), said.end(), line.text) != said.end());
+    }
+}
+
+TEST("Stimmen: nur aufgenommene Zeilen werden gesprochen, jede von der richtigen Stimme") {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "mm_stimmen_test";
+    std::filesystem::create_directories(dir / "klinge_w");
+    std::filesystem::create_directories(dir / "buerger_2");
+    const std::vector<float> second(size_t(Mixer::RATE), 0.2f);
+    CHECK(writeWav((dir / "klinge_w" / "shadowstep_0.wav").string(), second, 1, Mixer::RATE));
+    CHECK(writeWav((dir / "klinge_w" / "shadowstep_1.wav").string(), second, 1, Mixer::RATE));
+    CHECK(writeWav((dir / "buerger_2" / "gruss_moin_0.wav").string(), second, 1, Mixer::RATE));
+    SoundBank bank;
+    bank.sounds.resize(size_t(Sfx::Count));
+    game::VoiceLibrary voices;
+    voices.load(game::voiceCast(), dir.string(), bank);
+    std::filesystem::remove_all(dir);
+    CHECK_EQ(voices.recordedLines(), 2);
+    const auto shout = voices.heroLine(game::ClassId::Klinge, game::Sex::Female, "shadowstep");
+    CHECK(shout.has_value());
+    CHECK(shout && shout->sound >= int(Sfx::Count) && bank.sounds[size_t(shout->sound)].size() == 2);
+    CHECK(shout && std::abs(shout->seconds - 1.0f) < 0.01f);
+    CHECK(!voices.heroLine(game::ClassId::Klinge, game::Sex::Male, "shadowstep"));
+    CHECK(!voices.heroLine(game::ClassId::Klinge, game::Sex::Female, "twin_arc"));
+    CHECK(voices.townLine(game::Sex::Male, true, "Moin.").has_value());
+    CHECK(!voices.townLine(game::Sex::Male, false, "Moin."));
+    CHECK(!voices.townLine(game::Sex::Male, true, "Guten Tag."));
+}
+
+TEST("Stimmen: fehlerhafte Zeilen werden mit Fundstelle abgelehnt") {
+    std::vector<std::string> problems;
+    game::parseVoiceCast(R"({"speakers": [{"id": "a", "class": "koch", "sex": "male", "voice": "v", "sample": "s"}], "lines": [{"id": "x", "townsfolk": true, "text": "t"}]})", problems);
+    CHECK_EQ(problems.size(), size_t(2));
+}
+
+TEST("Stimmen: niemand redet dem Helden hinein, ein Ultimate darf frueher rufen") {
+    using game::Urgency;
+    game::SpeechFloor floor;
+    CHECK(floor.claim(Urgency::Chatter, 1.0f));
+    CHECK(!floor.claim(Urgency::Chatter, 1.0f));
+    CHECK(floor.claim(Urgency::Shout, 1.0f));
+    CHECK(!floor.claim(Urgency::Ultimate, 1.0f));
+    floor.update(1.1f);
+    CHECK(!floor.claim(Urgency::Shout, 1.0f));
+    CHECK(floor.claim(Urgency::Ultimate, 1.0f));
+    floor.update(0.5f);
+    floor.heroFallsSilent();
+    floor.update(3.1f);
+    CHECK(floor.claim(Urgency::Chatter, 1.0f));
+    CHECK(!floor.claim(Urgency::Shout, 1.0f));
+    floor.update(game::SpeechFloor::SHOUT_PAUSE);
+    CHECK(floor.claim(Urgency::Shout, 1.0f));
 }

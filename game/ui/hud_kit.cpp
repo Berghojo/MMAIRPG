@@ -122,6 +122,17 @@ void Kit::diamond(float cx, float cy, float size, uint32_t color, uint32_t borde
     b.shape(cx - e / 2, cy - e / 2, e, e, ShapeStyle{color, border, 0.12f * e, border ? std::max(1.0f, u) : 0.0f}, mm::PI / 4);
 }
 
+void Kit::speechBubble(const std::string& words, float x, float bottom, float fade, float size) const {
+    const uint32_t paper = withAlpha(mm::packColor(16, 17, 21, 225), fade);
+    mm::TextStyle style = body(14 * size, withAlpha(mm::packColor(250, 240, 214), fade));
+    style.shadow = 0;
+    const float wide = measure(words, style) + 22 * u * size, high = 26 * u * size, left = x - wide / 2, top = bottom - high;
+    b.shape(left, top + 2 * u, wide, high, ShapeStyle{withAlpha(SHADOW, fade * 0.7f), 0, high / 2, 0, 8 * u});
+    diamond(x, bottom, 10 * u * size, paper);
+    b.shape(left, top, wide, high, ShapeStyle{paper, withAlpha(PANEL_EDGE, fade), high / 2, std::max(1.0f, u), 1, 0.8f});
+    text(words, x, top + high / 2, style.at(mm::Align::Center, mm::VAlign::Middle));
+}
+
 void Kit::attackMark(float cx, float tip, float size) const {
     const float thickness = size * 0.3f, arm = size / std::sqrt(2.0f) + thickness, middle = size / 4;
     const uint32_t shadow = mm::packColor(0, 0, 0, 200);

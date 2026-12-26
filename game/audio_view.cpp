@@ -73,11 +73,11 @@ void Game::playInterface(Sfx sound, float gain) {
 
 void Game::speakAs(const Actor& hero, HeroVoice moment, float chance) {
     if (!isPartyMember(hero) || float(fx_.range(0, 1)) >= chance) return;
-    if (moment == HeroVoice::Death) voiceGate_.hush(hero.id);
+    if (moment == HeroVoice::Death) voiceGate_.hush(hero.id), breakOffSpeech(hero.id);
     if (!voiceGate_.speak(hero.id, VOICE_PAUSE)) return;
     PlayParams p;
     p.gain = VOICE_GAIN * (hero.id == shownSim().player().id ? 1.0f : COMPANION_VOICE);
-    p.pitch = voicePitch(archetypeAppearance(archetypeOf(hero)).species);
+    p.pitch = voicePitch(speciesOf(hero));
     p.maxDist = VOICE_METRES;
     p.priority = 2;
     mixer_.play(int(heroVoice(lookSex(hero.look), moment)), hero.anim.pos + Vec3{0, VOICE_HEIGHT, 0}, p);
@@ -110,7 +110,7 @@ void Game::voiceEvent(const CombatEvent& e) {
             cryAs(*attacker, FoeVoice::Attack, FOE_SWING_CHANCE);
             return;
         case CombatEvent::Skill:
-            if (attacker) speakAs(*attacker, e.skill == ULTIMATE ? HeroVoice::Shout : HeroVoice::Effort, SKILL_VOICE_CHANCE);
+            if (attacker && !shoutFor(*attacker, e.skill)) speakAs(*attacker, e.skill == ULTIMATE ? HeroVoice::Shout : HeroVoice::Effort, SKILL_VOICE_CHANCE);
             return;
         case CombatEvent::Telegraph:
             if (attacker) cryAs(*attacker, FoeVoice::Attack, 1.0f);

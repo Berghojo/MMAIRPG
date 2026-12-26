@@ -1,0 +1,91 @@
+#include <algorithm>
+#include <cstdio>
+
+#include "game/content/asset_paths.hpp"
+#include "game/content/voice_lines.hpp"
+#include "game/crowd.hpp"
+#include "game/game.hpp"
+
+using namespace mm;
+
+namespace game {
+
+namespace {
+constexpr float MOUTH_HEIGHT = 1.6f, BUBBLE_HEIGHT = 2.25f;
+constexpr float SHOUT_CHANCE = 0.5f, COMPANION_SHOUT_CHANCE = 0.2f, COMPANION_ULTIMATE_CHANCE = 0.6f;
+constexpr float SHOUT_GAIN = 0.95f, COMPANION_GAIN = 0.65f, SHOUT_METRES = 40.0f, SHOUT_PRIORITY = 5.0f, SHOUT_DUCK = 0.35f;
+constexpr float CHATTER_GAIN = 0.6f, CHATTER_METRES = 32.0f, CHATTER_PRIORITY = 1.5f;
+constexpr float WORDS_LINGER = 1.0f, FADE_IN_RATE = 8.0f, FADE_OUT_RATE = 3.0f;
+
+float shoutChance(bool own, bool ultimate) {
+    if (own) return ultimate ? 1.0f : SHOUT_CHANCE;
+    return ultimate ? COMPANION_ULTIMATE_CHANCE : COMPANION_SHOUT_CHANCE;
+}
+}
+
+void Game::loadVoices() {
+    voices_.load(voiceCast(), resolveAssetDir("voice"), *sounds_);
+    std::printf("Stimmen: %d gesprochene Zeilen\n", voices_.recordedLines());
+}
+
+bool Game::shoutFor(const Actor& hero, int skill) {
+    if (arena_ || hero.faction != Faction::Player || hero.slot < 0 || skill < 0 || skill >= SKILL_SLOTS) return false;
+    const std::optional<SpokenLine> line = voices_.heroLine(hero.cls, lookSex(hero.look), skillOf(hero, skill).key);
+    if (!line) return false;
+    const bool own = hero.id == sim_->player().id, ultimate = skill == SKILL_SLOTS - 1;
+    if (float(fx_.range(0, 1)) >= shoutChance(own, ultimate)) return false;
+    if (!speechFloor_.claim(ultimate ? Urgency::Ultimate : Urgency::Shout, line->seconds)) return false;
+    PlayParams p;
+    p.gain = own ? SHOUT_GAIN : COMPANION_GAIN;
+    p.pitch = voicePitch(speciesOf(hero));
+    p.maxDist = SHOUT_METRES;
+    p.priority = SHOUT_PRIORITY;
+    p.duck = own ? SHOUT_DUCK : 0.0f;
+    voiceGate_.hush(hero.id);
+    voiceGate_.speak(hero.id, line->seconds);
+    heroSpeech_ = {mixer_.play(line->sound, hero.anim.pos + Vec3{0, MOUTH_HEIGHT, 0}, p), hero.id, line->text, 0, line->seconds};
+    return true;
+}
+
+void Game::breakOffSpeech(int hero) {
+    if (heroSpeech_.hero != hero || heroSpeech_.words.empty()) return;
+    mixer_.stop(heroSpeech_.voice);
+    speechFloor_.heroFallsSilent();
+    heroSpeech_ = {};
+}
+
+void Game::updateSpeech(float dt) {
+    speechFloor_.update(dt);
+    if (heroSpeech_.words.empty()) return;
+    heroSpeech_.age += dt;
+    const Actor* hero = sim_->find(heroSpeech_.hero);
+    if (hero && heroSpeech_.age < heroSpeech_.seconds) mixer_.setPosition(heroSpeech_.voice, hero->anim.pos + Vec3{0, MOUTH_HEIGHT, 0});
+    if (!hero || heroSpeech_.age > heroSpeech_.seconds + WORDS_LINGER) heroSpeech_ = {};
+}
+
+void Game::speakInTown() {
+    const Vec3 ear = sim_->player().anim.pos;
+    for (const NpcBark& bark : npcs_->barks()) {
+        if (length(bark.pos - ear) > CHATTER_METRES) continue;
+        const std::optional<CrowdVoice> voice = crowd_->voiceOf(*npcs_, bark.npc);
+        if (!voice) continue;
+        const std::optional<SpokenLine> line = voices_.townLine(voice->sex, voice->elder, bark.text);
+        if (!line || !speechFloor_.claim(Urgency::Chatter, line->seconds)) continue;
+        PlayParams p;
+        p.gain = CHATTER_GAIN;
+        p.pitch = voicePitch(voice->species);
+        p.maxDist = CHATTER_METRES;
+        p.priority = CHATTER_PRIORITY;
+        mixer_.play(line->sound, bark.pos, p);
+    }
+}
+
+void Game::drawHeroSpeech(const hud::Kit& K) const {
+    const Actor* hero = heroSpeech_.words.empty() ? nullptr : sim_->find(heroSpeech_.hero);
+    float x = 0, y = 0;
+    if (!hero || !camera_.worldToScreen(hero->anim.pos + Vec3{0, BUBBLE_HEIGHT * hero->anim.scale, 0}, x, y)) return;
+    const float left = heroSpeech_.seconds + WORDS_LINGER - heroSpeech_.age;
+    K.speechBubble(heroSpeech_.words, x, y, std::clamp(std::min(heroSpeech_.age * FADE_IN_RATE, left * FADE_OUT_RATE), 0.0f, 1.0f));
+}
+
+}

@@ -51,6 +51,8 @@
 #include "game/sim/sector_collision.hpp"
 #include "game/sim/impact_show.hpp"
 #include "game/sim/music_director.hpp"
+#include "game/content/voice_lines.hpp"
+#include "game/sim/speech_floor.hpp"
 #include "game/sim/world_sounds.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
@@ -855,6 +857,21 @@ private:
     };
     TitanHeard titanHeard_;
     VoiceGate voiceGate_;
+    struct HeroSpeech {
+        mm::Mixer::Handle voice = 0;
+        int hero = 0;
+        std::string words;
+        float age = 0, seconds = 0;
+    };
+    void loadVoices();
+    bool shoutFor(const Actor& hero, int skill);
+    void breakOffSpeech(int hero);
+    void updateSpeech(float dt);
+    void speakInTown();
+    void drawHeroSpeech(const hud::Kit& K) const;
+    VoiceLibrary voices_;
+    SpeechFloor speechFloor_;
+    HeroSpeech heroSpeech_;
     mm::MusicPlayer music_;
     MusicDirector musicDirector_;
     int musicPlaying_ = mm::MusicPlayer::SILENCE;

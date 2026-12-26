@@ -109,6 +109,12 @@ constexpr const char* INDOOR_LINES[] = {
 };
 }
 
+std::vector<std::string> npcBarkTexts() {
+    std::vector<std::string> texts;
+    for (const Lines& of : LINES) texts.insert(texts.end(), of.lines.begin(), of.lines.end());
+    return texts;
+}
+
 // ------------------------------------------------------------------ looks
 
 int npcLookVariants(NpcRole r) { return npcWardrobe(r).variants; }

@@ -1,0 +1,5 @@
+numpy
+qwen-tts==0.1.1
+scipy
+soundfile
+torch

@@ -265,6 +265,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         std::error_code ec;
         const std::string recordings = std::filesystem::is_directory(MM_AUDIO_DIR, ec) ? MM_AUDIO_DIR : "assets/audio";
         sounds_ = std::make_unique<SoundBank>(buildSoundBank(opts_.seed, recordings));
+        loadVoices();
         mixer_.setBank(sounds_.get());
         loadMusic();
         std::string err;
@@ -1098,6 +1099,7 @@ void Game::updateAudio(float dt) {
     };
     bool skillUsed = false;
     voiceGate_.update(dt);
+    updateSpeech(dt);
     rewardGate_.update(dt);
     for (auto& g : healGate_) g.second -= dt;
     std::erase_if(healGate_, [](const auto& g) { return g.second <= 0; });
@@ -1772,6 +1774,7 @@ void Game::updateNpcs(float dt) {
     crowd_->setConditions(sim_->worldPhase(), civilEnvironment());
     crowd_->noteSimMs(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
     crowd_->update(*npcs_, dt);
+    speakInTown();
     syncLampLights();
 }
 
@@ -2214,7 +2217,8 @@ FacePose Game::faceOf(const Actor& a) const {
                           : a.anim.action == Action::Hit   ? FaceMood::Pain
                           : a.anim.weaponDrawn > 0.5f      ? FaceMood::Fighting
                                                            : FaceMood::Calm;
-    return livingFace(a.anim.time, a.anim.seed ? a.anim.seed : uint32_t(a.id) + 1u, mood, false);
+    const bool speaking = heroSpeech_.hero == a.id && heroSpeech_.age < heroSpeech_.seconds;
+    return livingFace(a.anim.time, a.anim.seed ? a.anim.seed : uint32_t(a.id) + 1u, mood, speaking);
 }
 
 void Game::addCharacter(const Actor& a, const Look& look) {

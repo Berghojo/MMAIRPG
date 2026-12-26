@@ -549,6 +549,9 @@ leicht (Tonhoehe +-3 %, Helligkeit, Pegel), Schritte und Treffer haben 5 bis 6 V
   Abbruch klingen eigens.
 - **Stimmen:** Helden stoehnen, rufen und schreien je Geschlecht (Tonhoehe nach Volk), jede Gegnerfraktion hat eigene Laute fuer
   Angriff, Schmerz und Tod (Raenge klingen tiefer), der Titan bruellt beim Erwachen, Taumeln und Sterben. Eine Kehle spricht nie doppelt (`VoiceGate`).
+- **Gesprochene Zeilen:** die fuenf Klassen rufen beim Einsatz ihrer Faehigkeiten einen kurzen Satz (Frau und Mann mit eigener Stimme, die Ultimates immer,
+  die uebrigen gelegentlich), Bewohner sprechen Gruss, Flucht und Ausweichen, wenn sie nah sind. Dazu steht eine Sprechblase. Die Stimmen sind KI-erzeugt
+  (Qwen3-TTS, Apache 2.0, `assets/voice/LICENSES.md`), Texte und Sprecher stehen in `assets/voice/lines.json`, neu gesprochen wird mit `tools/voice/generate_lines.py`.
 - **Musik:** je ein Stueck fuer Stadt, Umland, Unterstadt, Kampf, Boss und Titan (`assets/music/`, CC0, Ogg Vorbis ueber stb_vorbis). `MusicDirector`
   (`game/sim/music_director.hpp`) waehlt die Stimmung: Kampfmusik erst nach 1,5 s Gefecht, Ruhe erst nach 7 s. `MusicPlayer` (`engine/audio/music.*`) blendet
   ueber, Erkundungsmusik geht dort weiter, wo sie aufhoerte. Ein kritischer Treffer oder Kill drueckt Musik und Atmosphaere kurz weg. `--ohne-musik` schaltet sie ab.
