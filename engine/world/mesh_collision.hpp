@@ -15,11 +15,14 @@ enum CollisionFlags : uint8_t {
     COL_SOLID = 2,
 };
 
+constexpr uint8_t UNKNOWN_MATERIAL = 0;
+
 struct CollisionTri {
     Vec3 a, b, c;
     Vec3 normal;
     Vec3 bmin, bmax;
     uint8_t flags = COL_WALKABLE | COL_SOLID;
+    uint8_t material = UNKNOWN_MATERIAL;
 };
 
 struct CollisionNode {
@@ -50,10 +53,11 @@ struct RazedBuilding {
 class MeshCollisionBvh {
 public:
     void clear();
-    void addMesh(const MeshData& mesh, const Mat4& xform, uint8_t flags = COL_WALKABLE | COL_SOLID);
+    void addMesh(const MeshData& mesh, const Mat4& xform, uint8_t flags = COL_WALKABLE | COL_SOLID, uint8_t material = UNKNOWN_MATERIAL);
     /** Adds `shape` (built, kept alive by the caller) without copying its triangles; false if the transform is not supported. */
     bool addInstance(const MeshCollisionBvh* shape, const Mat4& xform, uint8_t flags = COL_WALKABLE | COL_SOLID, int building = -1);
     void setTerrain(std::shared_ptr<const TerrainGrid> terrain) { terrain_ = std::move(terrain); }
+    void setTerrainMaterials(std::vector<uint8_t> materials) { terrainMaterials_ = std::move(materials); }
     const TerrainGrid* terrain() const { return terrain_.get(); }
     void build();
 
@@ -66,6 +70,7 @@ public:
     float terrainHeight(float x, float z, float fallback) const;
     bool groundHeight(float x, float z, float refY, float maxStepUp, float& outY, Vec3* outNormal = nullptr) const;
     bool supportHeight(float x, float z, float refY, float maxStepUp, float footRadius, float& outY, Vec3* outNormal = nullptr) const;
+    uint8_t floorMaterial(Vec3 feet, float reach) const;
     Vec3 resolveCapsule(Vec3 feetPos, float radius, float height) const;
     bool raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT, Vec3* outNormal = nullptr) const;
     void setOverlay(std::shared_ptr<const MeshCollisionBvh> overlay) { overlay_ = std::move(overlay); }
@@ -97,6 +102,8 @@ private:
     float floorLimit(const CollisionInstance& in, float ceilY) const;
     bool brokenOffBelow(const CollisionInstance& in, float y) const;
     bool groundLocal(float x, float z, float ceilY, uint8_t mask, float& bestY, Vec3& bestN) const;
+    void materialLocal(Vec3 feet, float ceilY, float& bestY, uint8_t& material) const;
+    void terrainMaterial(Vec3 feet, float ceilY, float& bestY, uint8_t& material) const;
     bool pushLocal(Vec3& p, float radius, float yMin, float yMax, uint8_t mask) const;
     bool rayLocal(Vec3 origin, Vec3 dir, uint8_t mask, float& bestT, Vec3& bestN) const;
 
@@ -108,6 +115,7 @@ private:
     std::shared_ptr<const ColumnIndex> columns_;
     std::vector<CollisionNode> instanceNodes_;
     std::shared_ptr<const TerrainGrid> terrain_;
+    std::vector<uint8_t> terrainMaterials_;
     Vec3 bmin_{}, bmax_{};
     std::shared_ptr<const MeshCollisionBvh> overlay_;
     std::vector<RazedBuilding> razed_;

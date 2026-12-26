@@ -85,16 +85,10 @@ void Game::walkerStepEffects(const StreetWalker& walker, const WalkerFootstep& s
         sparks_.push_back({vent, velocity, float(fx_.range(0.9, 1.6)), 0, float(fx_.range(0.5, 0.9)), {0.8f, 0.8f, 0.78f}, false, -0.8f});
     }
     PlayParams thud;
-    thud.gain = 1.9f;
-    thud.pitch = 0.3f;
     thud.minDist = 14.0f;
     thud.maxDist = THUD_DISTANCE;
     thud.priority = 6.0f;
-    mixer_.play(int(Sfx::Land), step.pos, thud);
-    PlayParams clank = thud;
-    clank.gain = 0.8f;
-    clank.pitch = 0.55f;
-    mixer_.play(int(Sfx::ShieldBash), step.pos + Vec3{0, 1.0f, 0}, clank);
+    mixer_.play(int(Sfx::WalkerStep), step.pos, thud);
 }
 
 }  // namespace game

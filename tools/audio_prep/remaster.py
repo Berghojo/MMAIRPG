@@ -16,7 +16,10 @@ ATTACK_LEAD_SECONDS = 0.004
 VOICE_SHARE = 0.12
 SUB_BASS_HZ = 50.0
 TITAN_BASS_HZ = 25.0
-STRUCK = ('hits', 'splat', 'bfh', 'mw/metal_hit', 'mw/metal_slam', 'mw/hammer', 'clash', 'tiny/apple', 'tiny/metal-hammer', 'gear/boots', 'gear/sword', 'bang', 'foot', 'plate', 'sfx1/slam', 'metal-impact')
+LOOP_RMS = 0.1
+FUSE_RMS = 0.12
+LOOP_PEAK = 0.8
+STRUCK = ('hits', 'splat', 'bfh', 'mw/metal_hit', 'mw/metal_slam', 'mw/hammer', 'clash', 'tiny/apple', 'tiny/metal-hammer', 'gear/boots', 'gear/sword', 'bang', 'rifle', 'powder', 'chunky', 'sea', 'foot', 'plate', 'sfx1/slam', 'metal-impact', 'mw/wood', 'bfh/wood', 'wet/splash', 'tiny/soil', 'tiny/mud')
 SPOKEN = ('him', 'her', 'strain', 'cr2/human', 'goblin')
 OPENGAMEART = 'https://opengameart.org/content/'
 
@@ -62,6 +65,25 @@ PACKS = {
     'strain': ('15-vocal-male-strainhurtpainjump-sounds', 'slightscream-{}.flac', '15 vocal male strain/hurt/pain/jump sounds', 'qubodup'),
     'dying': ('grunts-male-death-and-pain', '{}.wav', 'grunts of male death and pain', 'thebardofblasphemy'),
     'metal-impact': ('metal-impact-sounds', '{}.wav', 'Metal Impact Sounds', 'BMacZero'),
+    'wet': ('40-cc0-water-splash-slime-sfx', '{}.ogg', '40 CC0 water / splash / slime SFX', 'rubberduck'),
+    'loops': ('30-cc0-sfx-loops', '{}.ogg', '30 CC0 SFX loops', 'rubberduck'),
+    'rain': ('amb-rain-loop-1', '{}.ogg', 'AMB Rain Loop 1', 'Kresiek The Furry'),
+    'windy': ('windy-ambient-noise', '{}.ogg', 'windy ambient noise', 'Some Weirdo'),
+    'wind': ('wind1', '{}.wav', 'wind1', 'Luke.RUSTLTD'),
+    'dungeon': ('loopable-dungeon-ambience', '{}.ogg', 'Loopable Dungeon Ambience', 'IgnasD'),
+    'rumble': ('low-rumbling', '{}.mp3', 'Low Rumbling', 'Musheran'),
+    'crowd': ('crowd-shoutingspeaking-ambience', '{}.ogg', 'Crowd Shouting/Speaking Ambience', 'StarNinjas'),
+    'boat': ('steamboat-engine-sound', '{}.wav', 'Steamboat Engine Sound', 'aryansihan2004'),
+    'purse': ('fantasy-accessory-sfx-library', 'sfx__{}.wav', 'Fantasy Accessory SFX Library', 'Vehicle'),
+    'gold': ('sack-of-gold', '{}.wav', 'Sack of Gold', 'Amarikah'),
+    'chest': ('open-chest-sfx', '{}.wav', 'open chest SFX', 'Oiboo'),
+    'page': ('10-book-page-flips', 'book_flip.{}.ogg', '10 Book Page Flips', 'StarNinjas'),
+    'reload': ('gun-reload-sounds', '{}.wav', 'Gun reload sounds', 'SpringySpringo'),
+    'rifle': ('gunshot-sounds', 'sounds__{}.wav', 'Gunshot Sounds', 'Tabasco'),
+    'sea': ('battle-at-sea', '{}.ogg', 'Battle at sea', 'Thimras'),
+    'chunky': ('chunky-explosion', '{}.mp3', 'Chunky Explosion', 'Joth'),
+    'horn': ('their-coming-generic-horn-sound', '{}.ogg', 'Their Coming (generic horn sound)', 'StumpyStrust'),
+    'fuse': ('simple-fuse-sound', '{}.ogg', 'Simple Fuse Sound', 'themightyglider'),
     'powder': ('gunshots', '{}.wav', 'Gunshots', 'kurt'),
 }
 
@@ -75,11 +97,16 @@ def air(centre, length, gain=0.0, delay=0.0, peak_at=0.45, start=0.1):
 
 
 RECIPES = {}
+LOOPS = {}
 
 
 def sound(name, loudness, takes, longest=2.0, fade=0.06, floor=SUB_BASS_HZ):
     for index, layers in enumerate(takes):
         RECIPES[f'{name}_{index}'] = dict(loudness=loudness, layers=layers, longest=longest, fade=fade, floor=floor)
+
+
+def loop(name, seconds, crossfade, layers, hp=30.0):
+    LOOPS[f'{name}_0'] = dict(seconds=seconds, crossfade=crossfade, layers=layers, hp=hp)
 
 
 def two(number):
@@ -225,6 +252,67 @@ def author_foes():
     sound('level_up', -16, [[layer('sfx1/gong_01', -3, 0.8), layer('rpg/battle__magic1', -4, p), layer('bell/4', -3, p, 0.1), layer('bell/2', -4, 1.5 * p, 0.25), layer('steam/3', -14, 0.7, 0.1, length=0.9)] for p in (1.0, 0.94, 1.06)], longest=2.2, fade=0.8)
 
 
+def author_ground():
+    sound('step_wood', -25, [[layer(f'mw/wood_hit_{two(w)}', -2, p, lp=3800, length=0.16), layer(f'gear/boots-leather-step-0{b}', 0), layer(f'foot/Stone{f}', -9, 0.75, lp=2500)]
+                             for w, p, b, f in [(1, 0.70, 1, 'L1'), (3, 0.75, 2, 'R1'), (4, 0.68, 3, 'L2'), (6, 0.72, 4, 'R2'), (8, 0.78, 1, 'L3'), (9, 0.66, 2, 'R3')]], longest=0.32)
+    sound('step_dirt', -25, [[layer(f'foot/Sand{s}', 0), layer(f'foot/Stone{s}', -8, 0.85), layer(f'gear/boots-leather-step-0{b}', -4, 0.95)]
+                             for s, b in [('L1', 1), ('R1', 2), ('L2', 3), ('R2', 4), ('L3', 2), ('R3', 1)]], longest=0.34)
+    sound('step_water', -23, [[layer(f'wet/splash_{two(w)}', 0, p, length=0.42), layer(f'tiny/mud-steps-0{m}', -7, 1.0, length=0.35), layer(f'gear/boots-leather-step-0{b}', -10)]
+                              for w, p, m, b in [(6, 1.0, 1, 1), (8, 1.1, 2, 2), (15, 1.0, 3, 3), (14, 1.05, 4, 4), (13, 1.15, 5, 1)]], longest=0.45, fade=0.12)
+    sound('step_automaton', -23, [[layer(f'plate/{p}', 0, 0.62), layer(f'mw/hammer_0{h}', -5, 0.55, length=0.3), layer(f'steam/{s}', -17, 1.4, 0.05, length=0.16), layer('mw/keys_01', -18, 0.7, 0.03)]
+                                  for p, h, s in [('09', 1, 1), ('10', 2, 3), ('11', 3, 4), ('23', 4, 1), ('25', 2, 5)]], longest=0.42, fade=0.1)
+    sound('walker_step', -13, [[layer(f'bang/{c}', 0, 0.5, lp=2500), layer('mw/metal_slam_01', -3, p, 0.015), layer(f'winch/{w}', -11, 0.7, 0.18, start=0.2, length=0.8), layer(f'steam/{s}', -9, 0.75, 0.2, length=0.8)]
+                               for c, p, w, s in [('cannon_01', 0.6, 5, 2), ('cannon_02', 0.55, 6, 4), ('cannon_04', 0.65, 7, 3)]], longest=1.6, fade=0.4, floor=35.0)
+
+
+def author_guns():
+    sound('rifle_shot', -15, [[layer('rifle/mosin', -2, p, start=st, length=0.5, hp=90, fade=0.25), layer(f'bang/shot_0{k}', -3), layer(f'hits/{two(h)}', -7, 0.8), layer('steam/1', -17, 1.5, 0.03, length=0.2), layer('mw/lock_open_01', -17, 1.2, 0.16, length=0.12)]
+                              for p, st, k, h in [(1.0, 0.2, 1, 19), (1.05, 3.45, 2, 22), (0.97, 5.95, 3, 24), (1.03, 8.7, 1, 26), (0.94, 3.45, 3, 20)]], longest=0.42, fade=0.15)
+    sound('rifle_vent', -20, [[layer('reload/assaultriflereload1_0', 0, p, length=0.5), layer(f'steam/{s}', -8, 0.9, 0.06, length=0.45, lp=7000)] for p, s in [(1.0, 1), (0.93, 3), (1.07, 4)]], longest=0.65, fade=0.2)
+    sound('grenade_blast', -11, [[layer('chunky/Chunky Explosion', -4, p, length=2.0, hp=90, fade=0.8), layer(f'bang/{c}', 0), layer(f'bang/{c}', 0, 1.5, hp=1200), layer('steam/2', -7, 0.6, 0.02, length=0.9, lp=6000), layer(f'bfh/rock_breaking_0{b}', -3, 0.9, 0.03, hp=300), layer(f'bfh/rock_falling_0{r}', -5, 1.0, 0.25, hp=300), layer(f'bfh/metal_falling_0{m}', -11, 1.2, 0.35)]
+                                 for p, c, b, r, m in [(1.0, 'cannon_03', 1, 1, 2), (0.9, 'cannon_05', 2, 4, 4), (1.1, 'cannon_02', 3, 6, 5)]], longest=2.1, fade=0.8)
+    loop('grenade_fuse_loop', 1.2, 0.15, [layer('bang/fw_loop', 0, 0.8, start=2.0, length=2.0, hp=500, lp=7000), layer('fuse/fuse', -6, 0.6, hp=700, lp=6000)], hp=300.0)
+
+
+def author_warnings():
+    sound('telegraph_warn', -17, [[layer('winch/3', -5, 0.7 * p, start=0.3, length=0.6, lp=6000), layer(f'steam/{s}', -5, 0.8, 0.1, length=0.55, lp=4500, swell=0.8), layer('sfx1/gong_02', -1, 1.2 * p, length=0.6)] for p, s in [(1.3, 2), (1.4, 4), (1.2, 5)]], longest=0.8, fade=0.2)
+    sound('telegraph_boss', -13, [[layer('horn/theircoming3', 0, p, length=1.8, hp=350, fade=0.6), layer('horn/theircoming3', -8, p, length=1.8, fade=0.6), layer('whistle/steam_whistle', -3, 0.5 * p, length=1.5, lp=5000, fade=0.5), layer('sfx1/gong_01', -5, 0.6), layer('winch/5', -12, 0.8, start=0.2, length=1.0)] for p in (1.35, 1.25, 1.45)], longest=1.9, fade=0.6)
+    sound('horde_horn', -13, [[layer('horn/theircoming', 0, p, start=st, length=2.6, hp=280, fade=0.9), layer('horn/theircoming', -7, p, start=st, length=2.6, fade=0.9), layer('sfx2/thunder_01', -14, 0.8, start=0.2, length=2.0)] for p, st in [(1.25, 0.0), (1.18, 3.2), (1.32, 6.6)]], longest=2.8, fade=0.9)
+    sound('warn_charge', -16, [[layer('winch/9', -3, 1.5, start=st, length=0.55), layer(f'steam/{s}', -4, 0.7, 0.08, length=0.6, lp=4500, swell=0.85), layer(f'plate/{a}', -5, 0.6), layer(f'plate/{b}', -4, 0.6, 0.22)] for st, s, a, b in [(0.3, 2, '09', '10'), (0.9, 4, '11', '23'), (1.6, 5, '25', '09')]], longest=0.8, fade=0.12)
+    sound('warn_leap', -17, [[layer(f'gear/quiver-leather-squeeze-{two(q)}', -4, 0.7), layer(f'steam/{s}', -7, 1.0, 0.15, length=0.3, lp=6000), air(1000, 0.55, 0, 0.18, 0.4)] for q, s in [(3, 1), (7, 3), (11, 4)]], longest=0.75, fade=0.15)
+    sound('warn_trap', -19, [[layer(f'winch/{w}', -3, 1.7, start=0.2, length=0.4), layer('tiny/handcuffs-metal-lock-01', 0, p, 0.32), layer('mw/metal_close_01', -7, 1.3, 0.34)] for w, p in [(7, 0.8), (8, 0.7), (9, 0.9)]], longest=0.75, fade=0.15)
+    sound('warn_blink', -18, [[layer(f'scifi/{z}', -3, 0.7), layer(f'rpg/NPC__shade__shade{s}', -7, 1.3), air(1700, 0.5, -3, 0.0, 0.85)] for z, s in [('08a', 2), ('08b', 4), ('16b', 5)]], longest=0.8, fade=0.12)
+    sound('warn_summon', -16, [[layer('horn/theircoming3', 0, p, length=0.9, hp=400, fade=0.4), layer(f'mw/hammer_0{h}', -5, 0.6), layer(f'mw/hammer_0{h}', -5, 0.6, 0.25)] for p, h in [(2.0, 1), (1.85, 2), (2.15, 3)]], longest=1.1, fade=0.35)
+    sound('warn_barrage', -17, [[layer(f'bang/{f}', 0, p, length=0.8), layer('winch/2', -9, 1.6, length=0.35), layer('tiny/tin-whistle-whoosh-01', -9, 0.8, 0.1)] for f, p in [('fw_01', 1.0), ('fw_03', 1.0), ('fw_05', 0.9)]], longest=0.95, fade=0.3)
+    sound('warn_rally', -17, [[layer(f'tiny/metal-hammer-hit-0{h}', 0, 0.7, length=0.4), layer(f'tiny/metal-hammer-hit-0{h}', -1, 0.75, 0.2, length=0.4), layer('arms/Dagger Draw Fast', -9, length=0.4)] for h in (1, 2)] + [[layer('sfx1/gong_02', 0, 1.1, length=0.8), layer('tiny/metal-hammer-hit-02', -4, 0.8, 0.2, length=0.4)]], longest=0.8, fade=0.2)
+    sound('warn_mend', -20, [[layer('wet/bubble_01', 0, p), layer(f'steam/{s}', -9, 0.8, 0.1, length=0.6), layer(f'bell/{b}', -10, 0.8, 0.1)] for p, s, b in [(1.0, 1, 1), (0.85, 3, 2), (1.15, 4, 3)]], longest=0.9, fade=0.3)
+    sound('foe_slam', -14, [[layer(f'bang/{c}', -1, 0.75), layer(f'steam/{s}', -5, 0.8, 0.02, length=0.7), layer(f'bfh/rock_breaking_0{r}', -4, 0.9, 0.01), layer(f'hits/{two(h)}', -2, 0.65)] for c, s, r, h in [('cannon_01', 2, 1, 19), ('cannon_02', 4, 2, 22), ('cannon_04', 5, 3, 24)]], longest=1.1, fade=0.35)
+    sound('foe_blink', -17, [[air(1500, 0.3, 0, 0.0, 0.15), layer(f'scifi/{z}', -5, 0.8), layer(f'bang/{b}', -7, 0.8)] for z, b in [('15a', 'bang_01'), ('15c', 'bang_02'), ('10b', 'bang_05')]], longest=0.7, fade=0.25)
+
+
+def author_rewards():
+    sound('coins', -23, [[layer(f'purse/coins-shake-0{c}', -5, 0.8, lp=9000), layer(f'rpg80/item_coins_0{k}', 0)] for c, k in [(1, 1), (3, 3), (4, 2), (7, 1), (8, 3)]], longest=0.6, fade=0.2)
+    sound('item_gained', -22, [[layer('rpg/inventory__cloth', -3), layer(f'gear/belt-buckle-0{b}', -2, 1.0, 0.09), layer(f'bell/{d}', -12, 1.3, 0.12)] for b, d in [(1, 1), (3, 2), (5, 3)]], longest=0.75, fade=0.3)
+    sound('legendary_found', -16, [[layer('sfx1/gong_01', -2, p), layer('rpg/battle__spell', -7, 1.2 * p, 0.05, length=1.6), layer('bell/4', -4, p, 0.15), layer('bell/2', -5, 1.33 * p, 0.32), layer('bell/3', -4, 2.0 * p, 0.5), layer('gold/gold_sack', -14, 0.9, 0.2)] for p in (1.0, 0.94, 1.06)], longest=2.4, fade=1.0)
+    sound('chest_open', -18, [[layer('chest/open chest_0', 0, p, length=1.7), layer('gold/gold_sack', -7, 0.9, 0.7, length=1.2), layer('steam/3', -13, 0.9, 0.05, length=0.6)] for p in (1.0, 0.92, 1.08)], longest=2.1, fade=0.5)
+    sound('quest_started', -20, [[layer(f'page/{k}', 0), layer('bell/4', -8, p, 0.2), layer('bell/2', -9, 1.2 * p, 0.38)] for k, p in [(4, 1.0), (8, 0.95), (6, 1.05)]], longest=1.3, fade=0.5)
+    sound('event_started', -17, [[layer('horn/theircoming3', -2, p, length=1.1, hp=350, fade=0.5), layer('sfx1/bell_01', -3, 0.8), layer('sfx1/bell_01', -5, 0.8, 0.45)] for p in (1.6, 1.5, 1.7)], longest=1.7, fade=0.6)
+    sound('event_failed', -17, [[layer('sfx1/gong_01', 0, p), layer('horn/theircoming3', -5, 0.8 * p, length=1.5, fade=0.8), layer('steam/2', -13, 0.5, 0.2, length=1.2)] for p in (0.55, 0.5, 0.6)], longest=2.2, fade=0.9)
+
+
+def author_interface():
+    sound('ui_menu_open', -25, [[layer(f'page/{k}', 0, start=st), layer('mw/lock_open_01', -8, 1.1)] for k, st in [(8, 0.12), (4, 0.06), (2, 0.0)]], longest=0.6, fade=0.2)
+    sound('ui_menu_close', -26, [[layer(f'page/{k}', 0, 1.1), layer(f'rpg80/book_0{b}', -6, 1.1)] for k, b in [(6, 1), (5, 2), (4, 3)]], longest=0.5, fade=0.2)
+    sound('ui_unlock', -21, [[layer('tiny/keyhole-lockbox-turn-01', 0, p), layer('winch/2', -8, 1.8, length=0.3), layer('bell/3', -8, p, 0.18), layer(f'steam/{s}', -18, 1.4, 0.15, length=0.3)] for p, s in [(1.0, 1), (0.93, 3), (1.07, 4)]], longest=0.9, fade=0.4)
+
+
+def author_surroundings():
+    loop('loop_world', 32.0, 2.5, [layer('windy/windy_ambiance_0', 0, start=40.0, length=36.0, hp=90), layer('wind/wind2', -3, start=8.0, length=27.0, hp=500), layer('wind/wind4', -3, 1.5, start=20.0, length=23.0, hp=900)])
+    loop('loop_city', 32.0, 2.0, [layer('crowd/crowd_shouting_0', -2, 0.92, start=1.0, length=26.0, hp=150, lp=5000), layer('boat/steamboat_engine', -9, start=0.3, length=6.5), layer('boiler/generator_loop', -8, start=2.0, length=19.0), layer('loops/machine_08', -13), layer('windy/windy_ambiance_0', -9, start=100.0, length=36.0)], hp=60.0)
+    loop('loop_undercity', 32.0, 2.5, [layer('dungeon/dungeon_ambient_1_0', 0, start=54.0, length=37.0, lp=5000), layer('loops/water_flowing', -12, 0.8), layer('rumble/low-rumbling-176033', -20, start=2.0, length=19.0, hp=60), layer('boiler/generator_loop', -14, 0.7, start=4.0, length=21.0)], hp=40.0)
+    loop('loop_rain', 24.0, 2.0, [layer('rain/amb_rain_loop_1', 0, start=10.0, length=28.0, hp=150), layer('loops/rain', -9, 0.9, hp=1200)], hp=100.0)
+
+
 _decoded = {}
 
 
@@ -342,6 +430,48 @@ def rendered(root, recipe):
     return x
 
 
+def endless(x, samples, crossfade):
+    total = samples + crossfade
+    fade = min(crossfade, len(x) // 3)
+    rise = np.sin(0.5 * np.pi * np.arange(fade) / fade)
+    period = len(x) - fade
+    out = np.zeros(total + len(x))
+    for at in range(0, total, period):
+        piece = x.copy()
+        if at:
+            piece[:fade] *= rise
+        piece[len(x) - fade:] *= rise[::-1]
+        out[at:at + len(x)] += piece[:len(out) - at]
+    return out[:total]
+
+
+def seamless(x, samples):
+    fade = len(x) - samples
+    rise = np.sin(0.5 * np.pi * np.arange(fade) / fade)
+    out = x[:samples].copy()
+    out[:fade] = out[:fade] * rise + x[samples:] * np.cos(0.5 * np.pi * np.arange(fade) / fade)
+    return out
+
+
+def rendered_loop(root, recipe):
+    samples, crossfade = int(recipe['seconds'] * SR), int(recipe['crossfade'] * SR)
+    total = np.zeros(samples + crossfade)
+    for l in recipe['layers']:
+        x = decode(root, l['source'])[int(l['start'] * SR):]
+        if l['length']:
+            x = x[:int(l['length'] * SR)]
+        if l['pitch'] != 1.0:
+            x = resample_poly(x, 1000, int(round(1000 * l['pitch'])))
+        x = filtered(x, max(l['hp'], recipe['hp']), l['lp'])
+        x = x / np.sqrt(np.mean(x ** 2)) * 10 ** (l['gain'] / 20)
+        total += endless(x, samples, crossfade)
+    x = seamless(total, samples)
+    x -= x.mean()
+    wanted = LOOP_RMS if recipe['seconds'] > 2 else FUSE_RMS
+    x *= wanted / np.sqrt(np.mean(x ** 2))
+    return np.clip(x, -LOOP_PEAK, LOOP_PEAK)
+
+
 def licence_row(name, recipe):
     parts, urls, authors = [], [], []
     for l in recipe['layers']:
@@ -359,22 +489,35 @@ def author_everything():
     author_swings()
     author_hits()
     author_steps()
+    author_ground()
+    author_guns()
+    author_warnings()
+    author_rewards()
+    author_interface()
+    author_surroundings()
     author_abilities()
     author_voices()
     author_foes()
 
 
+def family(name):
+    return name.rsplit('_', 1)[0]
+
+
 def main():
     root, out, rows = sys.argv[1:4]
+    chosen = set(sys.argv[4:])
     author_everything()
-    names = {name.rsplit('_', 1)[0] for name in RECIPES}
+    wanted = {name for name in [*RECIPES, *LOOPS] if not chosen or family(name) in chosen}
+    replaced = {family(name) for name in wanted}
     for old in os.listdir(out):
-        if old.endswith('.wav') and old[:-4].rsplit('_', 1)[0] in names:
+        if old.endswith('.wav') and family(old[:-4]) in replaced:
             os.remove(os.path.join(out, old))
     written = {}
-    for name, recipe in RECIPES.items():
+    for name in sorted(wanted):
+        recipe = RECIPES.get(name) or LOOPS[name]
         try:
-            x = rendered(root, recipe)
+            x = rendered(root, recipe) if name in RECIPES else rendered_loop(root, recipe)
         except Exception as problem:
             raise SystemExit(f'{name}: {problem!r}')
         sf.write(os.path.join(out, name + '.wav'), x, SR, subtype='PCM_16')

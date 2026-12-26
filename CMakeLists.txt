@@ -122,6 +122,7 @@ add_library(mm_game_logic STATIC
   game/content/maps.cpp game/content/weather.cpp
   game/content/water_map.cpp
   game/content/authored_map.cpp
+  game/content/floor_kind.cpp
   game/content/buildings.cpp
   game/content/buildings_modelled.cpp
   game/content/buildings_interior.cpp

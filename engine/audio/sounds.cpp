@@ -478,7 +478,11 @@ const char* sfxName(Sfx s) {
         "foe_mire_pain", "foe_mire_death", "foe_rust_attack", "foe_rust_pain", "foe_rust_death", "foe_sky_attack",
         "foe_sky_pain", "foe_sky_death",
         "titan_roar", "titan_step", "titan_break", "quest_done", "level_up",
-        "loop_world", "loop_city", "loop_undercity", "loop_vent"};
+        "step_wood", "step_dirt", "step_water", "walker_step", "horde_horn", "warn_charge", "warn_leap",
+        "warn_trap", "warn_blink", "warn_summon", "warn_barrage", "warn_rally", "warn_mend", "foe_slam",
+        "foe_blink", "coins", "item_gained", "legendary_found", "chest_open", "quest_started", "event_started",
+        "event_failed", "ui_menu_open", "ui_menu_close", "ui_unlock",
+        "loop_world", "loop_city", "loop_undercity", "loop_vent", "loop_rain"};
     static_assert(sizeof(names) / sizeof(names[0]) == size_t(Sfx::Count));
     return names[size_t(s)];
 }
@@ -538,7 +542,33 @@ Sfx synthesisOf(Sfx s) {
         case Sfx::TitanStep:
         case Sfx::TitanBreak: return Sfx::GrenadeBlast;
         case Sfx::QuestDone:
-        case Sfx::LevelUp: return Sfx::SkEmpower;
+        case Sfx::LevelUp:
+        case Sfx::LegendaryFound: return Sfx::SkEmpower;
+        case Sfx::StepWood:
+        case Sfx::StepDirt: return Sfx::StepCobble;
+        case Sfx::StepWater: return Sfx::StepGrass;
+        case Sfx::WalkerStep:
+        case Sfx::FoeSlam: return Sfx::GrenadeBlast;
+        case Sfx::HordeHorn:
+        case Sfx::WarnSummon:
+        case Sfx::EventStarted:
+        case Sfx::EventFailed: return Sfx::TelegraphBoss;
+        case Sfx::WarnCharge:
+        case Sfx::WarnLeap:
+        case Sfx::WarnTrap:
+        case Sfx::WarnBlink:
+        case Sfx::WarnBarrage:
+        case Sfx::WarnRally:
+        case Sfx::WarnMend: return Sfx::TelegraphWarn;
+        case Sfx::FoeBlink: return Sfx::SkVent;
+        case Sfx::Coins:
+        case Sfx::ItemGained: return Sfx::HealTick;
+        case Sfx::ChestOpen: return Sfx::SkGuard;
+        case Sfx::QuestStarted:
+        case Sfx::UiMenuOpen: return Sfx::UiPanelOpen;
+        case Sfx::UiMenuClose: return Sfx::UiPanelClose;
+        case Sfx::UiUnlock: return Sfx::UiSkill;
+        case Sfx::LoopRain: return Sfx::LoopVent;
         default: return s;
     }
 }

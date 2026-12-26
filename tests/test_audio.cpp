@@ -16,6 +16,7 @@
 #include "game/sim/classes.hpp"
 #include "game/sim/music_director.hpp"
 #include "game/sim/sound_cues.hpp"
+#include "tests/shared_map.hpp"
 #include "tests/test.hpp"
 
 using namespace mm;
@@ -176,7 +177,7 @@ TEST("Audio: Klangbank parallel gebaut = einzeln synthetisiert, Groesse im Rahme
         for (const SoundBuffer& b : bank.sounds[size_t(s)]) CHECK(b.size() > 1000);
         CHECK(bank.sounds[size_t(s)][0].pcm == synthesize(Sfx(s), 0, 11).pcm);
     }
-    CHECK(bank.bytes() < 16u * 1000 * 1000);
+    CHECK(bank.bytes() < 20u * 1000 * 1000);
     CHECK(synthesize(Sfx::LoopCity, 0, 11).pcm != synthesize(Sfx::LoopCity, 0, 12).pcm);  // the seed matters
 }
 
@@ -705,6 +706,100 @@ TEST("Audio: jede Gegnerfraktion hat eigene Stimmen, Helden je Geschlecht") {
     CHECK(game::heroVoice(game::Sex::Male, game::HeroVoice::Death) == Sfx::VoiceMaleDeath);
     CHECK(game::heroVoice(game::Sex::Female, game::HeroVoice::Pain) == Sfx::VoiceFemalePain);
     CHECK(game::foeVoicePitch(game::EnemyRank::Boss) < game::foeVoicePitch(game::EnemyRank::Common));
+}
+
+TEST("Audio: der Boden bestimmt den Schritt, unbekannter Boden nimmt den ueblichen") {
+    using game::FloorKind;
+    CHECK(game::floorKindOf("cobble_dark") == FloorKind::Stone);
+    CHECK(game::floorKindOf("planks") == FloorKind::Wood);
+    CHECK(game::floorKindOf("iron_rust") == FloorKind::Metal);
+    CHECK(game::floorKindOf("water") == FloorKind::Water);
+    CHECK(game::floorKindOf("lamp_glow") == FloorKind::Unknown);
+    CHECK(game::stepSound(FloorKind::Wood, FloorKind::Stone) == Sfx::StepWood);
+    CHECK(game::stepSound(FloorKind::Unknown, FloorKind::Stone) == Sfx::StepCobble);
+    CHECK(game::stepSound(FloorKind::Unknown, FloorKind::Grass) == Sfx::StepGrass);
+}
+
+TEST("Audio: der oberste bekannte Boden zaehlt, Platzhalter werden durchschaut") {
+    const auto plate = [](float y) {
+        MeshData mesh;
+        for (const Vec3 p : {Vec3{-1, y, -1}, Vec3{-1, y, 1}, Vec3{1, y, -1}, Vec3{1, y, 1}}) {
+            MeshVertex v{};
+            v.px = p.x, v.py = p.y, v.pz = p.z;
+            mesh.vertices.push_back(v);
+        }
+        mesh.indices = {0, 1, 2, 2, 1, 3};
+        return mesh;
+    };
+    constexpr uint8_t STONE = 1, WOOD = 3, WATER = 6;
+    MeshCollisionBvh boards;
+    boards.addMesh(plate(0.1f), Mat4{}, COL_WALKABLE, WOOD);
+    boards.build();
+    MeshCollisionBvh world;
+    world.addMesh(plate(0.0f), Mat4{}, COL_WALKABLE, STONE);
+    world.addMesh(plate(0.2f), Mat4{}, COL_WALKABLE);
+    world.addMesh(plate(2.0f), Mat4{}, COL_WALKABLE, WATER);
+    CHECK(world.addInstance(&boards, Mat4::translate({5, 0, 0})));
+    CHECK(world.addInstance(&boards, Mat4::translate({0, 1, 0})));
+    world.build();
+    CHECK_EQ(int(world.floorMaterial({0, 0.2f, 0}, 0.35f)), int(STONE));
+    CHECK_EQ(int(world.floorMaterial({0, 1.1f, 0}, 0.35f)), int(WOOD));
+    CHECK_EQ(int(world.floorMaterial({0, 2.0f, 0}, 0.35f)), int(WATER));
+    CHECK_EQ(int(world.floorMaterial({5, 0.1f, 0}, 0.35f)), int(WOOD));
+    CHECK_EQ(int(world.floorMaterial({9, 0, 0}, 0.35f)), int(UNKNOWN_MATERIAL));
+}
+
+TEST("Audio: am Ankunftspunkt jedes Stadtbezirks klingt der Boden nicht nach Gras") {
+    for (const game::MapId id : {game::MapId::Innenstadt, game::MapId::Industriebezirk, game::MapId::Hafenviertel}) {
+        const mmtest::LoadedMap& map = mmtest::loadedMap(id);
+        const Vec3 feet{map.plan.spawn.x, map.plan.spawnY, map.plan.spawn.y};
+        const auto floor = game::FloorKind(map.data.collision.floorMaterial(feet, 0.35f));
+        CHECK(floor != game::FloorKind::Unknown);
+        CHECK(floor != game::FloorKind::Grass);
+    }
+}
+
+TEST("Audio: Vorwarnungen unterscheiden sich nach der Art der Gegnerfaehigkeit") {
+    using game::EnemyAbilityKind;
+    std::vector<Sfx> heard;
+    for (const EnemyAbilityKind kind : {EnemyAbilityKind::Area, EnemyAbilityKind::Charge, EnemyAbilityKind::Leap, EnemyAbilityKind::Trap, EnemyAbilityKind::Blink,
+                                        EnemyAbilityKind::Summon, EnemyAbilityKind::Barrage, EnemyAbilityKind::Rally, EnemyAbilityKind::Mend}) {
+        Sfx sound;
+        CHECK(game::enemyWarning(kind, sound));
+        CHECK(std::find(heard.begin(), heard.end(), sound) == heard.end());
+        heard.push_back(sound);
+    }
+    Sfx none;
+    CHECK(!game::enemyWarning(EnemyAbilityKind::Strike, none));
+    CHECK(game::enemyLanding(EnemyAbilityKind::Blink) != game::enemyLanding(EnemyAbilityKind::Leap));
+}
+
+TEST("Audio: eine abgebrochene Ansage gilt als unterbrochen, eine ausgelaufene nicht") {
+    for (const float shown : {0.4f, 1.45f}) {
+        game::TelegraphWatch watch;
+        std::vector<game::Telegraph> zones(1);
+        zones[0].windup = 1.5f;
+        const auto start = [](const game::Telegraph&) { return uint32_t(0); };
+        int interrupted = 0;
+        const auto end = [&](const game::TelegraphWatch::Item& zone) { interrupted += zone.interrupted(); };
+        watch.update(zones, start, end);
+        zones[0].time = shown;
+        watch.update(zones, start, end);
+        watch.update({}, start, end);
+        CHECK_EQ(interrupted, shown < 1.0f ? 1 : 0);
+    }
+}
+
+TEST("Audio: Belohnungen und Ereignisse sind zu hoeren, reine Zaehler nicht") {
+    using Notice = game::RewardNotice;
+    game::RewardCue cue;
+    for (const Notice::Kind kind : {Notice::Coins, Notice::Item, Notice::Material, Notice::Legendary, Notice::LevelUp, Notice::QuestStarted, Notice::QuestDone,
+                                    Notice::EventStarted, Notice::EventDone, Notice::EventFailed, Notice::DistrictWon, Notice::DistrictLost}) {
+        CHECK(game::rewardCue(kind, cue));
+        CHECK(cue.gain > 0);
+    }
+    CHECK(!game::rewardCue(Notice::Experience, cue));
+    CHECK(!game::rewardCue(Notice::QuestProgress, cue));
 }
 
 TEST("Audio: eine Kehle spricht nicht zweimal zugleich") {

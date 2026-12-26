@@ -8,6 +8,7 @@
 #include "engine/core/math.hpp"
 #include "engine/render/glb_loader.hpp"
 #include "game/content/asset_paths.hpp"
+#include "game/content/floor_kind.hpp"
 
 namespace game {
 using namespace mm;
@@ -32,6 +33,15 @@ const GlbAsset* cachedEnvGlb(const std::string& relPath) {
     return &ins->second;
 }
 
+bool isCollisionChunk(const std::string& relPath) { return std::filesystem::path(relPath).filename().string().starts_with("c_"); }
+
+std::vector<uint8_t> terrainFloors(const AuthoredTerrain& terrain) {
+    std::vector<uint8_t> floors;
+    floors.reserve(terrain.materials.size());
+    for (const std::string& name : terrain.materials) floors.push_back(uint8_t(floorKindOf(name)));
+    return floors;
+}
+
 std::shared_ptr<const MeshCollisionBvh> collisionShape(const std::string& relPath) {
     static std::unordered_map<std::string, std::weak_ptr<const MeshCollisionBvh>> cache;
     if (auto it = cache.find(relPath); it != cache.end())
@@ -41,7 +51,9 @@ std::shared_ptr<const MeshCollisionBvh> collisionShape(const std::string& relPat
     GlbAsset asset;
     if (!loadGlbAsset(full, asset, nullptr, GlbContent::ShapeOnly)) return nullptr;
     auto shape = std::make_shared<MeshCollisionBvh>();
-    for (const GlbPrimitive& gp : asset.primitives) shape->addMesh(gp.mesh, Mat4{}, COL_WALKABLE | COL_SOLID);
+    const bool drawn = !isCollisionChunk(relPath);
+    for (const GlbPrimitive& gp : asset.primitives)
+        shape->addMesh(gp.mesh, Mat4{}, COL_WALKABLE | COL_SOLID, drawn ? uint8_t(floorKindOf(gp.materialName)) : UNKNOWN_MATERIAL);
     shape->build();
     if (shape->triangles().empty()) return nullptr;
     cache[relPath] = shape;
@@ -262,6 +274,7 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
         if (!grid->empty()) {
             outData.terrain = grid;
             outData.collision.setTerrain(grid);
+            outData.collision.setTerrainMaterials(terrainFloors(sc.terrain));
         }
     }
     std::unordered_map<std::string, std::shared_ptr<const MeshCollisionBvh>> used;
@@ -276,7 +289,7 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
         if (!outData.collision.addInstance(it->second.get(), xf, flags, prop.building)) {
             const GlbAsset* asset = cachedEnvGlb(prop.glb);
             if (!asset) continue;
-            for (const GlbPrimitive& gp : asset->primitives) outData.collision.addMesh(gp.mesh, xf, flags);
+            for (const GlbPrimitive& gp : asset->primitives) outData.collision.addMesh(gp.mesh, xf, flags, uint8_t(floorKindOf(gp.materialName)));
         }
     }
     for (auto& [path, shape] : used)

@@ -785,6 +785,17 @@ private:
     void playTitan(mm::Sfx sound, mm::Vec3 at, float gain, float pitch);
     void updateTitanVoice();
     void soundReward(const RewardNotice& notice);
+    void stepSounds(const Actor& walker, float gain, float pitch);
+    void playAt(mm::Sfx sound, mm::Vec3 at, float gain, float pitch, float maxDist);
+    void warnOfAbility(const Actor& foe, int before);
+    void soundLanding(const TelegraphWatch::Item& zone);
+    void updateRain(float dt);
+    void updateMenuSounds();
+    void updateChestSound();
+    VoiceGate rewardGate_;
+    mm::Mixer::Handle rainVoice_ = 0;
+    float rainHeard_ = 0;
+    bool menuHeard_ = false, chestHeard_ = false;
     struct TitanHeard {
         int body = 0;
         bool staggered = false, dying = false;
@@ -802,6 +813,7 @@ private:
         float phase = 0, fall = 0;
         bool airborne = false;
         Action action = Action::None;
+        int ability = -1;
     };
     std::vector<AudioTrack> audioTrack_;
     std::vector<AudioTrack> audioTrackScratch_;

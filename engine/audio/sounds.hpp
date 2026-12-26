@@ -50,8 +50,12 @@ enum class Sfx : int {
     FoeChronoPain, FoeChronoDeath, FoeMireAttack, FoeMirePain, FoeMireDeath, FoeRustAttack, FoeRustPain,
     FoeRustDeath, FoeSkyAttack, FoeSkyPain, FoeSkyDeath,
     TitanRoar, TitanStep, TitanBreak, QuestDone, LevelUp,
+    StepWood, StepDirt, StepWater, WalkerStep, HordeHorn,
+    WarnCharge, WarnLeap, WarnTrap, WarnBlink, WarnSummon, WarnBarrage, WarnRally, WarnMend, FoeSlam, FoeBlink,
+    Coins, ItemGained, LegendaryFound, ChestOpen, QuestStarted, EventStarted, EventFailed,
+    UiMenuOpen, UiMenuClose, UiUnlock,
     // seamless ambience loops
-    LoopWorld, LoopCity, LoopUndercity, LoopVent,
+    LoopWorld, LoopCity, LoopUndercity, LoopVent, LoopRain,
     Count
 };
 const char* sfxName(Sfx s);

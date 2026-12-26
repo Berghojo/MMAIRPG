@@ -1,6 +1,7 @@
 // mm_audiorender --out <dir> [--recordings <dir>]: writes every sound (recorded or procedural) (all variations), a short combat mix, a class
 // skill sequence, the class basic attacks and an ambience walk (open world -> city -> Undercity, with the environment reverb)
 // through the mixer as 16-bit WAV files, for listening and offline analysis. No audio device needed.
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -60,6 +61,68 @@ std::vector<Cue> skirmish() {
     cues.push_back({14.15f, Sfx::FoeAshDeath, second, 0.85f});
     cues.push_back({16.0f, Sfx::QuestDone, hero, 0.55f});
     return cues;
+}
+
+std::vector<Cue> surroundings() {
+    using mm::Sfx;
+    constexpr float STEP_EVERY = 0.4f, ON_EACH_FLOOR = 2.6f, WARNINGS_FROM = 21.0f, WARNING_EVERY = 1.9f, LANDS_AFTER = 1.0f, REWARDS_FROM = 37.0f;
+    const mm::Vec3 feet{0, 0, 0}, foe{1.5f, 1.2f, -5.0f};
+    std::vector<Cue> cues;
+    float floorFrom = 0.4f;
+    for (const Sfx step : {Sfx::StepCobble, Sfx::StepWood, Sfx::StepDirt, Sfx::StepGrate, Sfx::StepWater, Sfx::StepAutomaton}) {
+        for (float at = 0; at < ON_EACH_FLOOR; at += STEP_EVERY) cues.push_back({floorFrom + at, step, feet, 0.8f});
+        floorFrom += ON_EACH_FLOOR + 0.5f;
+    }
+    struct Attack {
+        Sfx warning, landing;
+    };
+    float at = WARNINGS_FROM;
+    for (const Attack& attack : {Attack{Sfx::TelegraphWarn, Sfx::FoeSlam}, Attack{Sfx::WarnCharge, Sfx::FoeSlam}, Attack{Sfx::WarnLeap, Sfx::FoeSlam},
+                                 Attack{Sfx::WarnBlink, Sfx::FoeBlink}, Attack{Sfx::WarnBarrage, Sfx::GrenadeBlast}}) {
+        cues.push_back({at, attack.warning, foe, 0.8f});
+        cues.push_back({at + LANDS_AFTER, attack.landing, foe, 0.7f});
+        at += WARNING_EVERY + 0.4f;
+    }
+    for (const Sfx warning : {Sfx::WarnTrap, Sfx::WarnSummon, Sfx::WarnRally, Sfx::WarnMend}) cues.push_back({at, warning, foe, 0.8f}), at += 1.0f;
+    at = REWARDS_FROM;
+    for (const Sfx reward : {Sfx::Coins, Sfx::ItemGained, Sfx::QuestStarted, Sfx::EventStarted, Sfx::EventFailed, Sfx::ChestOpen, Sfx::LegendaryFound, Sfx::UiMenuOpen,
+                             Sfx::UiUnlock, Sfx::UiMenuClose}) {
+        cues.push_back({at, reward, {0, 1.2f, 0}, 0.65f});
+        at += reward == Sfx::LegendaryFound || reward == Sfx::EventFailed || reward == Sfx::ChestOpen ? 2.5f : 1.6f;
+    }
+    cues.push_back({at, Sfx::HordeHorn, {20, 2, -40}, 1.2f});
+    cues.push_back({at + 3.0f, Sfx::WalkerStep, {4, 0, -12}});
+    cues.push_back({at + 4.6f, Sfx::WalkerStep, {2, 0, -9}});
+    return cues;
+}
+
+void renderSurroundings(const mm::SoundBank& bank, const std::string& path) {
+    constexpr float SECONDS = 63, STEP = 0.01f, RAIN_FROM = 9.0f, RAIN_UNTIL = 20.0f, RAIN_LEVEL = 0.26f;
+    mm::Mixer mixer(&bank);
+    mixer.setEnabled(true);
+    mixer.setListener({0, 2.2f, 4.6f}, {0, -0.15f, -1}, {0, 1, 0}, {0, 1.2f, 0});
+    const mm::ReverbSetting room = mm::environmentReverb({0, 1, 0});
+    mixer.setReverb(room.wet, room.room, room.damp);
+    mm::PlayParams bed;
+    bed.bus = mm::Bus::Ambience, bed.spatial = false, bed.loop = true, bed.gain = mm::bedLevel(mm::Bed::City), bed.reverb = 0;
+    mixer.play(int(mm::Sfx::LoopCity), {}, bed);
+    bed.gain = 0;
+    const mm::Mixer::Handle rain = mixer.play(int(mm::Sfx::LoopRain), {}, bed);
+    const std::vector<Cue> cues = surroundings();
+    constexpr int CHUNK = int(STEP * mm::Mixer::RATE);
+    std::vector<float> pcm(size_t(SECONDS * mm::Mixer::RATE) * 2);
+    for (int c = 0; c * CHUNK < int(pcm.size() / 2); ++c) {
+        const float now = float(c) * STEP;
+        mixer.setGain(rain, RAIN_LEVEL * std::clamp(std::min(now - RAIN_FROM, RAIN_UNTIL - now), 0.0f, 1.0f));
+        for (const Cue& cue : cues) {
+            if (cue.time < now || cue.time >= now + STEP) continue;
+            mm::PlayParams p;
+            p.gain = cue.gain, p.pitch = cue.pitch, p.minDist = 6, p.maxDist = 100;
+            mixer.play(int(cue.sound), cue.at, p);
+        }
+        mixer.render(pcm.data() + size_t(c) * CHUNK * 2, CHUNK);
+    }
+    writeWav(path, pcm, 2);
 }
 
 void renderSkirmish(const mm::SoundBank& bank, const std::string& music, const std::string& path) {
@@ -234,6 +297,7 @@ int main(int argc, char** argv) {
         writeWav(out + "/mix_atmo.wav", o, 2);
     }
     renderSkirmish(bank, music, out + "/mix_gefecht.wav");
+    renderSurroundings(bank, out + "/mix_umgebung.wav");
     std::printf("%zu Sounds, %.2f MB PCM -> %s\n", bank.sounds.size(), double(bank.bytes()) / 1e6, out.c_str());
     return 0;
 }

@@ -3,12 +3,14 @@
 // of game.cpp so it can be tested without a window or an audio device.
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "engine/audio/sounds.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/enemy_defs.hpp"
+#include "game/content/floor_kind.hpp"
 #include "game/sim/classes.hpp"
 #include "game/sim/world_sim.hpp"
 
@@ -111,6 +113,72 @@ inline mm::Sfx materialHit(const StruckBody& body, bool blade) {
     return blade ? mm::Sfx::HitBlade : mm::Sfx::HitFlesh;
 }
 
+inline mm::Sfx stepSound(FloorKind floor, FloorKind usual) {
+    switch (floor == FloorKind::Unknown ? usual : floor) {
+        case FloorKind::Metal: return mm::Sfx::StepGrate;
+        case FloorKind::Wood: return mm::Sfx::StepWood;
+        case FloorKind::Dirt: return mm::Sfx::StepDirt;
+        case FloorKind::Water: return mm::Sfx::StepWater;
+        case FloorKind::Stone: return mm::Sfx::StepCobble;
+        default: return mm::Sfx::StepGrass;
+    }
+}
+
+inline bool enemyWarning(EnemyAbilityKind kind, mm::Sfx& out) {
+    switch (kind) {
+        case EnemyAbilityKind::Area: out = mm::Sfx::TelegraphWarn; return true;
+        case EnemyAbilityKind::Charge: out = mm::Sfx::WarnCharge; return true;
+        case EnemyAbilityKind::Leap:
+        case EnemyAbilityKind::Vault: out = mm::Sfx::WarnLeap; return true;
+        case EnemyAbilityKind::Trap: out = mm::Sfx::WarnTrap; return true;
+        case EnemyAbilityKind::Blink:
+        case EnemyAbilityKind::Rewind: out = mm::Sfx::WarnBlink; return true;
+        case EnemyAbilityKind::Summon:
+        case EnemyAbilityKind::Airdrop: out = mm::Sfx::WarnSummon; return true;
+        case EnemyAbilityKind::Lob:
+        case EnemyAbilityKind::Barrage: out = mm::Sfx::WarnBarrage; return true;
+        case EnemyAbilityKind::Rally: out = mm::Sfx::WarnRally; return true;
+        case EnemyAbilityKind::Mend: out = mm::Sfx::WarnMend; return true;
+        case EnemyAbilityKind::Strike:
+        case EnemyAbilityKind::Throw: return false;
+    }
+    return false;
+}
+
+inline mm::Sfx enemyLanding(EnemyAbilityKind kind) {
+    switch (kind) {
+        case EnemyAbilityKind::Blink:
+        case EnemyAbilityKind::Rewind: return mm::Sfx::FoeBlink;
+        case EnemyAbilityKind::Lob:
+        case EnemyAbilityKind::Barrage: return mm::Sfx::GrenadeBlast;
+        default: return mm::Sfx::FoeSlam;
+    }
+}
+
+struct RewardCue {
+    mm::Sfx sfx = mm::Sfx::Coins;
+    float gain = 1;
+};
+inline bool rewardCue(RewardNotice::Kind kind, RewardCue& out) {
+    switch (kind) {
+        case RewardNotice::Coins: out = {mm::Sfx::Coins, 0.7f}; return true;
+        case RewardNotice::Item:
+        case RewardNotice::Material: out = {mm::Sfx::ItemGained, 0.7f}; return true;
+        case RewardNotice::Legendary: out = {mm::Sfx::LegendaryFound, 0.75f}; return true;
+        case RewardNotice::LevelUp: out = {mm::Sfx::LevelUp, 0.7f}; return true;
+        case RewardNotice::QuestStarted: out = {mm::Sfx::QuestStarted, 0.85f}; return true;
+        case RewardNotice::QuestDone:
+        case RewardNotice::EventDone:
+        case RewardNotice::DistrictWon: out = {mm::Sfx::QuestDone, 0.55f}; return true;
+        case RewardNotice::EventStarted: out = {mm::Sfx::EventStarted, 0.6f}; return true;
+        case RewardNotice::EventFailed:
+        case RewardNotice::DistrictLost: out = {mm::Sfx::EventFailed, 0.6f}; return true;
+        case RewardNotice::Experience:
+        case RewardNotice::QuestProgress: return false;
+    }
+    return false;
+}
+
 /** How far a blow pushes music and ambience back. */
 inline float blowDuck(bool critical, bool kill) { return critical ? 0.55f : kill ? 0.4f : 0.0f; }
 
@@ -189,12 +257,20 @@ public:
         Faction from = Faction::Hostile;
         bool heal = false;
         bool ticking = false;  // a lasting zone (heal mist, barrage): no fuse and no blast of its own
+        float left = 0;
+        std::optional<EnemyAbilityKind> ability;
         uint32_t voice = 0;  // what onStart returned (e.g. a fuse loop to stop)
         bool seen = false;
+        bool interrupted() const { return left > INTERRUPTED_FROM_SECONDS; }
     };
+    static constexpr float INTERRUPTED_FROM_SECONDS = 0.25f;
     /** onStart(const Telegraph&) -> uint32_t voice; onEnd(const Item&). */
     template <class OnStart, class OnEnd>
     void update(const std::vector<Telegraph>& now, OnStart&& onStart, OnEnd&& onEnd) {
+        update(now, onStart, onEnd, [](const Telegraph&) { return std::optional<EnemyAbilityKind>(); });
+    }
+    template <class OnStart, class OnEnd, class AbilityBehind>
+    void update(const std::vector<Telegraph>& now, OnStart&& onStart, OnEnd&& onEnd, AbilityBehind&& abilityBehind) {
         for (Item& it : items_) it.seen = false;
         for (const Telegraph& t : now) {
             Item* match = nullptr;
@@ -205,9 +281,10 @@ public:
                 }
             if (match) {
                 match->seen = true;
+                match->left = t.windup - t.time;
                 continue;
             }
-            Item it{t.owner, t.center, t.shape, t.from, t.heal, t.tick > 0, 0, true};
+            Item it{t.owner, t.center, t.shape, t.from, t.heal, t.tick > 0, t.windup - t.time, abilityBehind(t), 0, true};
             it.voice = onStart(t);
             items_.push_back(it);
         }

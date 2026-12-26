@@ -1089,6 +1089,7 @@ void Game::updateAudio(float dt) {
     };
     bool skillUsed = false;
     voiceGate_.update(dt);
+    rewardGate_.update(dt);
     for (auto& g : healGate_) g.second -= dt;
     std::erase_if(healGate_, [](const auto& g) { return g.second <= 0; });
     staffHitByScratch_.clear();
@@ -1163,6 +1164,7 @@ void Game::updateAudio(float dt) {
                 break;
             }
             case CombatEvent::Telegraph: {  // enemy wind-up: loud, far-reaching and never stolen
+                if (att && att->enemy.active()) break;
                 const bool boss = att && att->kind == EnemyKind::Boss;
                 PlayParams p;
                 p.gain = boss ? 0.8f : 0.5f;
@@ -1175,7 +1177,7 @@ void Game::updateAudio(float dt) {
             case CombatEvent::HordeHorn: {
                 PlayParams p;
                 p.gain = 1.2f, p.minDist = 30.0f, p.maxDist = 170.0f, p.priority = 8;
-                mixer_.play(int(Sfx::TelegraphBoss), e.where + Vec3{0, 2.0f, 0}, p);
+                mixer_.play(int(Sfx::HordeHorn), e.where + Vec3{0, 2.0f, 0}, p);
                 break;
             }
             case CombatEvent::Impact: play(Sfx::Ricochet, e.where, 0.7f, 1.0f, 30); break;
@@ -1202,10 +1204,12 @@ void Game::updateAudio(float dt) {
         },
         [&](const TelegraphWatch::Item& it) {
             mixer_.stop(it.voice);
-            if (it.heal || it.ticking) return;
-            const Vec3 at{it.center.x, sim_->ground().height(it.center.x, it.center.y) + 0.5f, it.center.y};
-            if (it.from == Faction::Player) play(Sfx::GrenadeBlast, at, 1.1f, 1.0f, 60, 5);
-            else if (it.shape != Telegraph::Cone) play(Sfx::SkVent, at, 0.9f, 0.8f, 50, 5);  // cones end in the brute's swing
+            soundLanding(it);
+        },
+        [&](const Telegraph& t) {
+            const Actor* owner = sim_->find(t.owner);
+            const EnemyDef* def = owner && owner->enemy.ability >= 0 ? sim_->enemyDef(*owner) : nullptr;
+            return def ? std::optional(def->abilities[size_t(owner->enemy.ability)].kind) : std::nullopt;
         });
     // interface: skill click / "not ready", target switch, group panel
     if (audioSkillPressed_ >= 0 && sim_->player().alive()) playInterface(skillUsed ? Sfx::UiSkill : Sfx::UiDenied, skillUsed ? 0.3f : 0.6f);
@@ -1223,26 +1227,26 @@ void Game::updateAudio(float dt) {
     }
     if (partyPanel_ != audioPanel_) playInterface(partyPanel_ ? Sfx::UiPanelOpen : Sfx::UiPanelClose, 0.6f);
     audioPanel_ = partyPanel_;
+    updateMenuSounds();
+    updateChestSound();
     updateAmbience(dt);
+    updateRain(dt);
     updateMusic(dt);
     updateTitanVoice();
     audioTrackScratch_.clear();
     audioTrackScratch_.reserve(sim_->actors().size());
     for (const Actor& a : sim_->actors()) {
         const CharacterState& s = a.anim;
-        AudioTrack t{a.id, s.walkPhase, 0, s.airborne, s.action};
+        AudioTrack t{a.id, s.walkPhase, 0, s.airborne, s.action, a.enemy.ability};
         auto it = std::find_if(audioTrack_.begin(), audioTrack_.end(), [&](const AudioTrack& o) { return o.id == a.id; });
         const bool near = length(s.pos - sim_->player().anim.pos) < 35;
+        if (it != audioTrack_.end()) warnOfAbility(a, it->ability);
         if (it != audioTrack_.end() && near && a.alive()) {
             const Species sp = species(a);
             const float lightK = sp == Species::Ratfolk ? 0.6f : 1.0f;
             if (!s.airborne && !it->airborne && a.speed > 0.3f && footfalls(it->phase, s.walkPhase)) {
-                Sfx step = Sfx::StepGrass;
-                if (sim_->run().active) step = Sfx::StepGrate;
-                else if (hf_.plateauMask(s.pos.x, s.pos.z) > 0.5f) step = Sfx::StepCobble;
-                if (sp == Species::Automaton) step = Sfx::StepAutomaton;
                 const float gain = std::clamp(0.35f + a.speed * 0.08f, 0.3f, 0.9f) * lightK;
-                play(step, s.pos, gain, sp == Species::Ratfolk ? 1.25f : 1.0f, 25);
+                stepSounds(a, gain, sp == Species::Ratfolk ? 1.25f : 1.0f);
             }
             t.fall = s.airborne ? std::min(it->fall, s.vertVel) : 0;
             if (it->airborne && !s.airborne) play(Sfx::Land, s.pos, std::clamp(-it->fall / 8, 0.25f, 1.2f) * lightK);

@@ -401,7 +401,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `Game::updateAudio`. `MusicDirector` (`game/sim/music_director.hpp`) picks the mood, `MusicPlayer` (`engine/audio/music.*`) crossfades.
 - A new sound: append to `Sfx` before the loops, add its name in `sfxName` and a stand-in in `synthesisOf`, a layered recipe in
   `tools/audio_prep/remaster.py` (at least 3 takes, CC0 only) and the table rows in `assets/audio/LICENSES.md`. Ability sounds are named in `assets/abilities/*.json`
-  (`sounds`: cast and impact; every cast is unique, tested). Listen with `mm_audiorender --out <dir>` (`mix_gefecht.wav` is a whole skirmish with music).
+  (`sounds`: cast and impact; every cast is unique, tested). Listen with `mm_audiorender --out <dir>` (`mix_gefecht.wav`: a skirmish with music; `mix_umgebung.wav`: floors, rain, enemy warnings, rewards). `remaster.py <downloads> <out> <rows.json> [names]` renders only the named sounds.
+- Footsteps ask `MeshCollisionBvh::floorMaterial` for the drawn floor (`floorKindOf`, `game/content/floor_kind.*`, by material name; `c_*` collision chunks are placeholders and count as unknown).
+  A new walkable kit material needs a row there. Enemy wind-ups sound by `EnemyAbilityKind` (`enemyWarning`, `enemyLanding`), rewards by `RewardNotice` kind (`rewardCue`).
 
 ## HUD and fonts
 

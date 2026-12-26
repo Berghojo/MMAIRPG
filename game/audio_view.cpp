@@ -151,9 +151,98 @@ void Game::updateTitanVoice() {
 }
 
 void Game::soundReward(const RewardNotice& notice) {
-    constexpr float FANFARE_GAIN = 0.7f, QUEST_GAIN = 0.55f;
-    if (notice.kind == RewardNotice::LevelUp) playInterface(Sfx::LevelUp, FANFARE_GAIN);
-    if (notice.kind == RewardNotice::QuestDone || notice.kind == RewardNotice::EventDone) playInterface(Sfx::QuestDone, QUEST_GAIN);
+    constexpr float REWARD_PAUSE = 0.15f;
+    RewardCue cue;
+    if (rewardCue(notice.kind, cue) && rewardGate_.speak(int(cue.sfx), REWARD_PAUSE)) playInterface(cue.sfx, cue.gain);
+}
+
+void Game::playAt(Sfx sound, Vec3 at, float gain, float pitch, float maxDist) {
+    PlayParams p;
+    p.gain = gain;
+    p.pitch = pitch;
+    p.maxDist = maxDist;
+    mixer_.play(int(sound), at, p);
+}
+
+void Game::stepSounds(const Actor& walker, float gain, float pitch) {
+    constexpr float STEP_METRES = 25.0f, FLOOR_REACH = 0.35f;
+    constexpr float PUDDLES_FROM = 0.6f, PUDDLE_GAIN = 0.3f;
+    const Vec3 feet = walker.anim.pos;
+    const bool below = sim_->run().active;
+    const bool paved = map_.info().ambience == MapAmbience::Streets || hf_.plateauMask(feet.x, feet.z) > STREETS_FROM;
+    const FloorKind usual = below ? FloorKind::Metal : paved ? FloorKind::Stone : FloorKind::Grass;
+    const FloorKind floor = below || !authoredMap_.loaded ? usual : FloorKind(authoredMap_.collision.floorMaterial(feet, FLOOR_REACH));
+    const Sfx step = stepSound(floor, usual);
+    const bool machine = archetypeAppearance(archetypeOf(walker)).species == Species::Automaton;
+    if (!machine || step == Sfx::StepWater) playAt(step, feet, gain, pitch, STEP_METRES);
+    if (machine) playAt(Sfx::StepAutomaton, feet, gain, pitch, STEP_METRES);
+    const bool outdoors = activeIndoorBuilding_ < 0;
+    if (step == Sfx::StepCobble && outdoors && weather_.wet > PUDDLES_FROM) playAt(Sfx::StepWater, feet, gain * PUDDLE_GAIN, pitch, STEP_METRES);
+}
+
+void Game::warnOfAbility(const Actor& foe, int before) {
+    const EnemyDef* def = sim_->enemyDef(foe);
+    Sfx sound;
+    if (!def || !foe.alive() || foe.enemy.ability < 0 || foe.enemy.ability == before) return;
+    if (!enemyWarning(def->abilities[size_t(foe.enemy.ability)].kind, sound)) return;
+    PlayParams p;
+    p.gain = def->towering() ? 0.9f : 0.7f;
+    p.pitch = foeVoicePitch(def->rank);
+    p.minDist = def->towering() ? 10.0f : 6.0f;
+    p.maxDist = def->towering() ? 65.0f : 45.0f;
+    p.priority = 8;
+    mixer_.play(int(sound), foe.anim.pos + Vec3{0, VOICE_HEIGHT * foe.anim.scale, 0}, p);
+}
+
+void Game::soundLanding(const TelegraphWatch::Item& zone) {
+    const bool endsInASwing = zone.shape == Telegraph::Cone && !zone.ability;
+    if (zone.heal || zone.ticking || zone.interrupted() || endsInASwing) return;
+    const Vec3 at{zone.center.x, sim_->ground().height(zone.center.x, zone.center.y) + 0.5f, zone.center.y};
+    PlayParams p;
+    p.priority = 5;
+    p.maxDist = 60;
+    Sfx sound = Sfx::GrenadeBlast;
+    if (zone.from != Faction::Player) {
+        sound = enemyLanding(zone.ability.value_or(EnemyAbilityKind::Area));
+        p.gain = 0.7f;
+    }
+    mixer_.play(int(sound), at, p);
+}
+
+void Game::updateRain(float dt) {
+    constexpr float RAIN_LEVEL = 0.26f, UNDER_A_ROOF = 0.3f, FOLLOW_SECONDS = 0.6f, INAUDIBLE = 0.002f;
+    const bool sheltered = activeIndoorBuilding_ >= 0;
+    const float wanted = weather_.rain * RAIN_LEVEL * (sheltered ? UNDER_A_ROOF : 1.0f);
+    rainHeard_ += (wanted - rainHeard_) * (1.0f - std::exp(-dt / FOLLOW_SECONDS));
+    if (rainHeard_ < INAUDIBLE) {
+        if (rainVoice_) mixer_.stop(rainVoice_);
+        rainVoice_ = 0;
+        return;
+    }
+    if (rainVoice_) return mixer_.setGain(rainVoice_, rainHeard_);
+    PlayParams p;
+    p.bus = Bus::Ambience;
+    p.spatial = false;
+    p.loop = true;
+    p.vary = false;
+    p.gain = rainHeard_;
+    p.reverb = 0;
+    p.priority = NEVER_STEAL;
+    rainVoice_ = mixer_.play(int(Sfx::LoopRain), {}, p);
+}
+
+void Game::updateMenuSounds() {
+    constexpr float MENU_GAIN = 0.8f;
+    const bool open = heroMenu_.isOpen() || evolutionMenu_.isOpen() || legendaryMenu_.isOpen() || menu_.open() || districtMap_;
+    if (open != menuHeard_) playInterface(open ? Sfx::UiMenuOpen : Sfx::UiMenuClose, MENU_GAIN);
+    menuHeard_ = open;
+}
+
+void Game::updateChestSound() {
+    const InstanceRun& run = sim_->run();
+    const bool opened = run.active && run.chestOpened;
+    if (opened && !chestHeard_) playInterface(Sfx::ChestOpen, 0.8f);
+    chestHeard_ = opened;
 }
 
 }  // namespace game
