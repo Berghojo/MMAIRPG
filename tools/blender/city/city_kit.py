@@ -101,40 +101,59 @@ class Piece(hero.Builder):
         self.box(frame, tuple(at + out * 0.2 + Vector((0, 0, -0.12))), (width + 0.7, 0.5, 0.24), rot=(0, 0, yaw))
 
     def hall(self, center, size, height, wall="ashlar", trim="ashlar_dark", glass="amber_window", bays=(5, 3), storeys=1, pointed=False,
-             frame="brass", door=False):
+             frame="brass", door=False, open_portals=(), portal_w=3.8, portal_h=4.8, floor_mat="ashlar_dark",
+             ramp_len=2.6, ramp_drop=1.6):
         """Rectangular block on center z with cornices, pilasters between the bays and arched windows on all four sides."""
         x, y, z = center
         w, d = size
-        self.box(wall, (x, y, z + height / 2), (w, d, height), bevel=0.12)
-        self.box(trim, (x, y, z + 0.45), (w + 0.7, d + 0.7, 0.9), bevel=0.08)
+        if open_portals:
+            self.hollow_room(wall, floor_mat, wall, (x, y, z), (w, d, height), wall_t=0.9, portals=open_portals,
+                             portal_w=portal_w, portal_h=portal_h, frame_mat=trim, ramp_len=ramp_len, ramp_drop=ramp_drop)
+        else:
+            self.box(wall, (x, y, z + height / 2), (w, d, height), bevel=0.12)
+            self.box(trim, (x, y, z + 0.45), (w + 0.7, d + 0.7, 0.9), bevel=0.08)
         self.box(trim, (x, y, z + height - 0.2), (w + 1.1, d + 1.1, 0.5), bevel=0.1)
         self.box(frame, (x, y, z + height + 0.12), (w + 0.7, d + 0.7, 0.16))
         level = height / storeys
         for s in range(1, storeys):
-            self.box(trim, (x, y, z + level * s), (w + 0.6, d + 0.6, 0.32))
+            if open_portals:
+                for sy in (-1, 1):
+                    self.box(trim, (x, y + sy * (d / 2 + 0.15), z + level * s), (w + 0.6, 0.35, 0.32))
+                for sx in (-1, 1):
+                    self.box(trim, (x + sx * (w / 2 + 0.15), y, z + level * s), (0.35, d + 0.6, 0.32))
+            else:
+                self.box(trim, (x, y, z + level * s), (w + 0.6, d + 0.6, 0.32))
+        side_map = {0.0: "S", math.pi: "N", math.pi / 2: "E", -math.pi / 2: "W"}
         for yaw, run, off, count in ((0.0, w, d / 2, bays[0]), (math.pi, w, d / 2, bays[0]), (math.pi / 2, d, w / 2, bays[1]),
                                      (-math.pi / 2, d, w / 2, bays[1])):
             out = Vector((math.sin(yaw), -math.cos(yaw), 0.0))
             side = Vector((math.cos(yaw), math.sin(yaw), 0.0))
             pitch = run / count
+            s_code = side_map[yaw]
             for k in range(count + 1):
-                p = Vector((x, y, 0)) + out * (off + 0.12) + side * ((k - count / 2) * pitch * (1 - 0.3 / max(run, 1)))
+                offset_along = (k - count / 2) * pitch * (1 - 0.3 / max(run, 1))
+                if s_code in open_portals and abs(offset_along) < portal_w * 0.52:
+                    continue
+                p = Vector((x, y, 0)) + out * (off + 0.12) + side * offset_along
                 self.box(trim, (p.x, p.y, z + height / 2), (0.55, 0.42, height - 0.6), rot=(0, 0, yaw))
             for s in range(storeys):
                 for k in range(count):
-                    if door and yaw == 0.0 and s == 0 and k == count // 2:
+                    offset_along = (k + 0.5 - count / 2) * pitch
+                    if s == 0 and ((door and yaw == 0.0 and k == count // 2) or (s_code in open_portals and abs(offset_along) < portal_w * 0.65)):
                         continue
-                    p = Vector((x, y, 0)) + out * off + side * ((k + 0.5 - count / 2) * pitch)
+                    p = Vector((x, y, 0)) + out * off + side * offset_along
                     self.window(p.x, p.y, z + level * s + 1.5, min(2.4, pitch * 0.46), level - 2.6, yaw, glass, frame, pointed)
 
-    def portal(self, x, y, z, width, height, yaw=0.0, leaf="planks_dark", frame="ashlar_dark"):
+    def portal(self, x, y, z, width, height, yaw=0.0, leaf="planks_dark", frame="ashlar_dark", open_door=False):
         out = Vector((math.sin(yaw), -math.cos(yaw), 0.0))
         side = Vector((math.cos(yaw), math.sin(yaw), 0.0))
         at = Vector((x, y, z)) + out * 0.2
-        self.box(leaf, tuple(at + Vector((0, 0, height / 2))), (width, 0.3, height), rot=(0, 0, yaw))
+        if not open_door:
+            self.box(leaf, tuple(at + Vector((0, 0, height / 2))), (width, 0.3, height), rot=(0, 0, yaw))
         for sgn in (-1, 1):
             self.box(frame, tuple(at + side * sgn * (width / 2 + 0.35) + Vector((0, 0, height / 2))), (0.7, 0.9, height), rot=(0, 0, yaw))
-            self.box("brass", tuple(at + side * sgn * width * 0.2 + out * 0.2 + Vector((0, 0, height * 0.42))), (0.16, 0.14, 0.7), rot=(0, 0, yaw))
+            if not open_door:
+                self.box("brass", tuple(at + side * sgn * width * 0.2 + out * 0.2 + Vector((0, 0, height * 0.42))), (0.16, 0.14, 0.7), rot=(0, 0, yaw))
         self.arch(frame, tuple(at + Vector((0, 0, height))), width + 1.0, width * 0.42, 0.9, 0.7, segs=10, rot_z=yaw)
         self.arch("lamp_glow", tuple(at + Vector((0, 0, height))), width * 0.7, width * 0.25, 0.25, 0.4, segs=8, rot_z=yaw)
 

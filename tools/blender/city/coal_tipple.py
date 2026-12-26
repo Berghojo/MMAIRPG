@@ -32,10 +32,14 @@ for x, h in ((12.5, 13.0), (19.0, 8.0)):
     for sy in (-1, 1):
         p.beam("iron", (x, sy * 2.4, 0), (x, sy * 1.2, h), 0.4, 0.4)
     p.beam("iron", (x, -2.2, h * 0.5), (x, 2.2, h * 0.5), 0.3, 0.3)
-p.hall((26.0, 0, 0.0), (5.0, 5.4), 7.0, wall="brick_soot", trim="iron", bays=(2, 2), frame="iron")
-p.box("slate", (26.0, 0, 7.6), (6.0, 6.4, 0.5))
+p.hall((26.0, 0, 0.35), (5.6, 5.8), 6.8, wall="brick_soot", trim="iron", bays=(2, 2), frame="iron",
+       open_portals=("S",), portal_w=2.6, portal_h=3.8, floor_mat="iron", ramp_len=1.8, ramp_drop=1.2)
+p.box("iron", (26.0, 1.6, 1.0), (3.0, 1.0, 1.2))
+p.box("lava", (26.0, 1.4, 1.7), (1.2, 0.4, 0.45))
+p.hanging_lantern((26.0, 0.0, 5.2), scale=0.75)
+p.box("slate", (26.0, 0, 7.6), (6.4, 6.6, 0.5))
 for sx in (-1, 1):
     p.beam("iron", (sx * 2.2, 0, 27.0), (0, 0, 35.0), 0.4, 0.4)
 p.wheel((0, 0, 34.4), 2.6, axle="Y", spokes=8, width=0.3)
 p.box("lamp_glow", (0, -5.3, 16.2), (0.8, 0.5, 0.8))
-p.finish(6000)
+p.finish(7200)

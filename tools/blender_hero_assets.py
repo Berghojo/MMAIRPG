@@ -345,7 +345,8 @@ class Builder:
                     self.box(wall_mat, (cx, wy, cz + ph + lintel_h * 0.5), (pw + 0.1, wall_t, lintel_h))
                     self.box(frame_mat, (cx, wy, cz + ph + 0.22), (pw + 0.8, wall_t + 0.30, 0.44))
                     yaw = 0.0 if side == "S" else math.pi
-                    self.entry_ramp(floor_mat, (cx, cy + sgn * hd), yaw, pw + 0.4, ramp_len, cz, ramp_drop, frame_mat)
+                    if ramp_len > 0.0 and ramp_drop > 0.0:
+                        self.entry_ramp(floor_mat, (cx, cy + sgn * hd), yaw, pw + 0.4, ramp_len, cz, ramp_drop, frame_mat)
             else:
                 sgn = -1.0 if side == "W" else 1.0
                 wx = cx + sgn * (hw - wall_t * 0.5)
@@ -361,30 +362,33 @@ class Builder:
                     self.box(wall_mat, (wx, cy, cz + ph + lintel_h * 0.5), (wall_t, pw + 0.1, lintel_h))
                     self.box(frame_mat, (wx, cy, cz + ph + 0.22), (wall_t + 0.30, pw + 0.8, 0.44))
                     yaw = -math.pi * 0.5 if side == "W" else math.pi * 0.5
-                    self.entry_ramp(floor_mat, (cx + sgn * hw, cy), yaw, pw + 0.4, ramp_len, cz, ramp_drop, frame_mat)
+                    if ramp_len > 0.0 and ramp_drop > 0.0:
+                        self.entry_ramp(floor_mat, (cx + sgn * hw, cy), yaw, pw + 0.4, ramp_len, cz, ramp_drop, frame_mat)
 
     def hollow_rotunda(self, wall_mat, floor_mat, ceil_mat, center, r_out, r_in, height, segs=12,
                        portal_angles=(-math.pi * 0.5,), portal_half_ang=0.28, portal_h=4.6,
                        frame_mat="ashlar_dark", ramp_len=2.6, ramp_drop=1.8, floor_depth=2.4):
         cx, cy, cz = center
-        self.cyl(floor_mat, (cx, cy, cz - floor_depth), r_out, r_out, floor_depth, segs=segs, smooth=False)
+        if floor_mat is not None and floor_depth > 0.0:
+            self.cyl(floor_mat, (cx, cy, cz - floor_depth), r_out, r_out, floor_depth, segs=segs, smooth=False)
         if ceil_mat is not None:
             self.cyl(ceil_mat, (cx, cy, cz + height), r_out, r_out, 0.65, segs=segs, smooth=False)
         r_mid = 0.5 * (r_out + r_in)
         wall_t = max(0.35, r_out - r_in)
         chord = 2.0 * r_out * math.sin(math.pi / segs) + 0.18
-        ph = min(portal_h, height - 0.5)
+        ph = min(portal_h, height)
         for k in range(segs):
-            a = 2.0 * math.pi * (k + 0.5) / segs - math.pi
-            is_open = any(abs(math.atan2(math.sin(a - pa), math.cos(a - pa))) < portal_half_ang for pa in portal_angles)
+            a = 2.0 * math.pi * k / segs - math.pi * 0.5
+            is_open = any(abs(math.atan2(math.sin(a - pa), math.cos(a - pa))) < max(portal_half_ang, math.pi / segs * 0.55) for pa in portal_angles)
             wx, wy = cx + math.cos(a) * r_mid, cy + math.sin(a) * r_mid
             rot_z = a + math.pi * 0.5
             if not is_open:
                 self.box(wall_mat, (wx, wy, cz + height * 0.5), (chord, wall_t, height), rot=(0.0, 0.0, rot_z))
             else:
-                lintel_h = max(0.3, height - ph)
-                self.box(wall_mat, (wx, wy, cz + ph + lintel_h * 0.5), (chord, wall_t, lintel_h), rot=(0.0, 0.0, rot_z))
-                self.box(frame_mat, (wx, wy, cz + ph + 0.22), (chord + 0.35, wall_t + 0.32, 0.44), rot=(0.0, 0.0, rot_z))
+                lintel_h = height - ph
+                if lintel_h > 0.15:
+                    self.box(wall_mat, (wx, wy, cz + ph + lintel_h * 0.5), (chord, wall_t, lintel_h), rot=(0.0, 0.0, rot_z))
+                    self.box(frame_mat, (wx, wy, cz + ph + 0.22), (chord + 0.35, wall_t + 0.32, 0.44), rot=(0.0, 0.0, rot_z))
         for pa in portal_angles:
             ca, sa = math.cos(pa), math.sin(pa)
             pw = max(3.2, 2.0 * r_in * math.sin(portal_half_ang))
@@ -393,7 +397,8 @@ class Builder:
                 ja = pa + sgn * portal_half_ang
                 self.box(frame_mat, (cx + math.cos(ja) * r_mid, cy + math.sin(ja) * r_mid, cz + ph * 0.5),
                          (0.55, wall_t + 0.36, ph), rot=(0.0, 0.0, ja + math.pi * 0.5))
-            self.entry_ramp(floor_mat, (cx + ca * (r_out - 0.1), cy + sa * (r_out - 0.1)), yaw, pw, ramp_len, cz, ramp_drop, frame_mat)
+            if ramp_len > 0.0 and ramp_drop > 0.0:
+                self.entry_ramp(floor_mat, (cx + ca * (r_out - 0.1), cy + sa * (r_out - 0.1)), yaw, pw, ramp_len, cz, ramp_drop, frame_mat)
 
     def _assign_cubic_uvs(self, bm, scale=0.25):
         uv_layer = bm.loops.layers.uv.verify()

@@ -10,8 +10,17 @@ from city_kit import Piece  # noqa: E402
 p = Piece("aether_wheel_hall")
 p.steps("ashlar_dark", (0, 0, 0.8), (33.0, 23.0), 2)
 p.box("ashlar_dark", (0, 0, -0.6), (34.0, 24.0, 1.8))
-p.hall((0, 0, 0.8), (31.0, 18.0), 14.0, glass="sapphire_glow", bays=(9, 5), storeys=2, door=True)
-p.portal(0, -9.1, 0.8, 3.2, 5.0)
+p.hall((0, 0, 0.8), (31.0, 18.0), 14.0, glass="sapphire_glow", bays=(9, 5), storeys=2, door=True,
+       open_portals=("S", "N"), portal_w=3.8, portal_h=5.2, floor_mat="iron", ramp_len=2.4, ramp_drop=1.2)
+p.portal(0, -9.1, 0.8, 3.8, 5.2, open_door=True)
+p.portal(0, 9.1, 0.8, 3.8, 5.2, yaw=math.pi, open_door=True)
+p.cyl("iron", (0, 0, 0.8), 3.6, 3.3, 0.8, segs=16)
+p.cogwheel("brass", (0, 0, 5.6), 3.8, teeth=14, thick=0.55, axis="Y")
+p.cyl("sapphire_glow", (0, -0.8, 5.6), 1.1, 1.1, 1.6, segs=12, rot=(math.pi / 2, 0, 0))
+for sx in (-9.6, 9.6):
+    p.box("iron", (sx, 0.0, 1.45), (2.2, 6.4, 1.3))
+    p.box("sapphire_glow", (sx, 0.0, 2.2), (1.4, 5.4, 0.25))
+    p.chandelier((sx, 0.0, 10.6), radius=1.5, drop=4.0, arms=6, glow="sapphire_glow")
 p.cyl("ashlar", (0, 0, 14.8), 8.4, 8.0, 7.0, segs=24)
 for k in range(12):
     a = 2 * math.pi * k / 12
@@ -42,4 +51,4 @@ for sx in (-1, 1):
         p.turret((x, y, 0.0), 1.9, 22.0, 3.0, glass="sapphire_glow", segs=12)
         p.dome("copper", (x, y, 22.2), 2.2, 3.2, segs=14, rings=5)
         p.torus_ring("brass", (x, y, 28.2), 1.3, 0.12, segs=16, tube_segs=5, rot=(math.pi / 2, 0, 0.4))
-p.finish(17000)
+p.finish(20000)

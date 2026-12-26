@@ -8,8 +8,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from city_kit import Piece  # noqa: E402
 
 p = Piece("breakwater_bastion")
-p.cyl("ashlar_dark", (0, 0, -8.00), 12.50, 10.90, 14.20, segs=12, smooth=False)
-p.cyl("brass", (0, 0, 6.10), 11.10, 11.10, 0.55, segs=12)
+p.hollow_rotunda("ashlar_dark", "flagstone", "timber", (0, 0, 0.35), 11.2, 9.6, 6.0, segs=12,
+                 portal_angles=(-math.pi * 0.5,), portal_half_ang=0.26, portal_h=4.4,
+                 frame_mat="ashlar", ramp_len=3.0, ramp_drop=3.0, floor_depth=8.4)
+p.box("planks_dark", (0, 3.2, 0.85), (3.8, 1.4, 0.96))
+for bx, by in ((-5.4, 1.8), (-4.4, 2.6), (5.2, 1.8)):
+    p.barrel((bx, by, 0.35), radius=0.38, height=0.92)
+p.chandelier((0, 0.0, 4.8), radius=1.8, drop=1.4, arms=6)
+p.cyl("brass", (0, 0, 6.35), 11.10, 11.10, 0.55, segs=12)
 p.cyl("ashlar", (0, 0, 6.20), 10.40, 9.60, 15.40, segs=12, smooth=False)
 p.cyl("ashlar_dark", (0, 0, 21.40), 9.90, 10.90, 2.30, segs=12, smooth=False)
 p.cyl("brass", (0, 0, 23.60), 11.00, 11.00, 0.35, segs=12)
@@ -33,4 +39,4 @@ for k in range(8):
     p.cyl("brass", (math.cos(a) * 3.45, math.sin(a) * 3.45, 32.25), 0.18, 0.18, 3.55, segs=6)
 p.dome("copper", (0, 0, 35.70), 4.45, 4.95, segs=12, rings=5, ribs=8, rib_mat="brass")
 p.cyl("brass", (0, 0, 40.55), 0.28, 0.05, 2.60, segs=8)
-p.finish(2600)
+p.finish(4400)

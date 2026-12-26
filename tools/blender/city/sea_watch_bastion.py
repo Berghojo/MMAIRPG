@@ -8,9 +8,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from city_kit import Piece  # noqa: E402
 
 p = Piece("sea_watch_bastion")
-p.cyl("ashlar_dark", (0.0, 0.0, -2.0), 6.6, 5.8, 9.2, segs=8, smooth=False)
+p.hollow_rotunda("ashlar_dark", "flagstone", "timber", (0.0, 0.0, 0.35), 6.2, 5.1, 6.8, segs=8,
+                 portal_angles=(-math.pi * 0.5,), portal_half_ang=0.38, portal_h=4.2,
+                 frame_mat="ashlar", ramp_len=2.6, ramp_drop=2.4, floor_depth=2.4)
+p.box("timber", (0.0, 1.8, 0.82), (2.4, 1.2, 0.92))
+p.barrel((-2.6, 1.2, 0.35), radius=0.36, height=0.88)
+p.barrel((2.6, 1.2, 0.35), radius=0.36, height=0.88)
+p.hanging_lantern((0.0, 0.0, 5.4), scale=0.85)
 for k in range(8):
     a = k * math.pi / 4.0
+    if abs(math.atan2(math.sin(a + math.pi * 0.5), math.cos(a + math.pi * 0.5))) < 0.45:
+        continue
     ca, sa = math.cos(a), math.sin(a)
     p.box("ashlar_dark", (ca * 6.0, sa * 6.0, 2.2), (1.15, 1.55, 8.2), rot=(0, 0, a + math.pi / 2))
     p.box("ashlar", (ca * 5.65, sa * 5.65, 6.4), (1.05, 1.15, 0.65), rot=(0, 0, a + math.pi / 2))
@@ -56,4 +64,4 @@ for k in range(4):
 p.cyl("brass", (0.0, 0.0, 27.5), 0.48, 0.34, 0.75, segs=10)
 p.dome("brass", (0.0, 0.0, 28.2), 0.42, 0.42, segs=10, rings=3)
 p.cyl("brass", (0.0, 0.0, 28.5), 0.14, 0.03, 1.75, segs=8)
-p.finish(3200)
+p.finish(4400)

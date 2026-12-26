@@ -8,14 +8,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from city_kit import Piece  # noqa: E402
 
 p = Piece("stone_watch_keep")
-p.box("ashlar_dark", (0, 0, 2.00), (8.40, 8.40, 8.00))
+p.hollow_room("ashlar_dark", "flagstone", "timber", (0, 0, 0.35), (8.40, 8.40, 5.75), wall_t=0.85,
+              portals=("S",), portal_w=2.8, portal_h=3.8, frame_mat="ashlar", ramp_len=2.2, ramp_drop=1.8)
 p.box("ashlar", (0, 0, 6.20), (7.90, 7.90, 0.65))
 p.box("ashlar", (0, 0, 12.10), (7.15, 7.15, 11.40))
 for sx in (-1, 1):
     for sy in (-1, 1):
         p.box("ashlar_dark", (sx * 3.55, sy * 3.55, 12.10), (0.78, 0.78, 11.60))
 
-p.portal(0.0, -4.20, 0.0, 2.0, 3.4, yaw=0.0, leaf="planks_dark", frame="ashlar_dark")
+p.portal(0.0, -4.20, 0.35, 2.8, 3.8, yaw=0.0, frame="ashlar_dark", open_door=True)
+p.box("ashlar", (0.0, 2.9, 1.65), (2.6, 1.1, 2.6))
+p.box("lava", (0.0, 2.38, 1.05), (1.3, 0.25, 1.1))
+p.box("planks_dark", (0.0, 0.1, 0.82), (2.8, 1.2, 0.92))
+p.barrel((-2.6, 1.8, 0.35), radius=0.35, height=0.88)
+p.barrel((2.6, 1.8, 0.35), radius=0.35, height=0.88)
+p.chandelier((0.0, 0.0, 4.6), radius=1.1, drop=1.4, arms=4)
 for wz in (8.6, 13.6):
     for yaw in (0.0, math.pi / 2, math.pi, -math.pi / 2):
         ca, sa = math.cos(yaw), math.sin(yaw)
@@ -42,4 +49,4 @@ for k in range(4):
     a = k * math.pi / 2.0 + math.pi / 4.0
     p.beam("brass", (math.cos(a) * 6.18, math.sin(a) * 6.18, 21.45), (0.0, 0.0, 28.25), 0.16, 0.16)
 p.cyl("brass", (0, 0, 28.10), 0.20, 0.04, 2.35, segs=6)
-p.finish(2200)
+p.finish(3800)
