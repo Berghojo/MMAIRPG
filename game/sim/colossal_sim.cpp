@@ -550,6 +550,8 @@ void WorldSim::chooseColossalAttack(const DistrictDef& def, float dt) {
     for (float& left : colossus_.cooldown) left = std::max(0.0f, left - pace);
     colossus_.pause = std::max(0.0f, colossus_.pause - pace);
     if (colossus_.pause > 0 || colossus_.stagger > 0 || colossus_.channel > 0) return;
+    const bool ritualDue = colossus_.ritualIn <= 0 && !colossusMarches();
+    if (ritualDue) return;
     std::vector<int> ready;
     std::vector<int> known = stage.attacks;
     const bool marches = colossusMarches();
