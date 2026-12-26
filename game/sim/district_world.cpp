@@ -102,6 +102,7 @@ RouteProgress readRoute(const JsonVal& v, const BossRouteGraph& graph) {
 void writeStatus(std::ostream& out, const DistrictDef& def, const DistrictStatus& s) {
     out << "{\"map\": " << quoted(mapInfo(def.map).key) << ", \"phase\": " << quoted(phaseKey(s.phase)) << ", \"cycle\": " << s.cycle
         << ", \"progress\": " << s.progress << ", \"duration\": " << s.duration << ", \"elapsed\": " << s.elapsed
+        << ", \"readiness\": " << s.readiness << ", \"championRest\": " << s.championRest
         << ", \"outcome\": " << quoted(OUTCOME_KEYS[size_t(s.outcome)]) << ", \"flags\": {";
     bool first = true;
     for (const auto& [name, value] : s.flags) {
@@ -381,6 +382,7 @@ void DistrictWorld::advance(float seconds) {
             step(def, s, slice);
             left -= slice;
         }
+        s.championRest = std::max(0.0f, s.championRest - seconds);
         attended_[size_t(def.map)] = std::max(0.0f, attended_[size_t(def.map)] - seconds);
         if (s.encounter.active && s.encounter.joined && (s.encounter.deserted += seconds) >= DESERTION_SECONDS) concludeEncounter(def.map, EncounterOutcome::Lost);
     }
@@ -454,6 +456,11 @@ bool DistrictWorld::repair(MapId map, int structure, float share) {
     return true;
 }
 
+void DistrictWorld::changeReadiness(MapId map, int by) {
+    int& readiness = status_[size_t(map)].readiness;
+    readiness = std::clamp(readiness + by, LOWEST_READINESS, HIGHEST_READINESS);
+}
+
 float DistrictWorld::influence(MapId map, InfluenceOn on) const {
     const DistrictDef* d = def(map);
     if (!d) return 1;
@@ -506,6 +513,8 @@ bool DistrictWorld::readStatus(const JsonVal& v, const DistrictDef& def, Distric
     s.progress = clamped(numberOf(v, "progress", 0));
     s.duration = std::clamp(numberOf(v, "duration", 60), 1.0f, def.phase(s.phase).minutes.max * 60.0f);
     s.elapsed = std::max(0.0f, numberOf(v, "elapsed", 0));
+    s.readiness = std::clamp(int(numberOf(v, "readiness", USUAL_READINESS)), LOWEST_READINESS, HIGHEST_READINESS);
+    s.championRest = std::clamp(numberOf(v, "championRest", 0), 0.0f, CHAMPION_REST_SECONDS);
     const std::string outcome = v.get("outcome") ? v.get("outcome")->asStr() : "";
     for (size_t k = 0; k < std::size(OUTCOME_KEYS); ++k)
         if (outcome == OUTCOME_KEYS[k]) s.outcome = EncounterOutcome(k);

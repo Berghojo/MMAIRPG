@@ -51,6 +51,7 @@ MenuCommand PauseMenu::activateDeveloper(DeveloperEntry entry) {
         case DeveloperEntry::Skins: return {MenuCommand::Kind::AllSkins};
         case DeveloperEntry::Unharmed: return {MenuCommand::Kind::ToggleUnharmed};
         case DeveloperEntry::Weather: return {MenuCommand::Kind::NextWeather};
+        case DeveloperEntry::Allies: close(); return {MenuCommand::Kind::CallAllies};
         case DeveloperEntry::Travel: openPage(MenuPage::Travel, 0); break;
         case DeveloperEntry::Titan: openPage(MenuPage::Titan, int(DistrictPhase::Encounter)); break;
         case DeveloperEntry::Count: break;

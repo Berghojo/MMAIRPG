@@ -1,0 +1,82 @@
+{
+  "id": "schichtkeile",
+  "name": "Die Schichtkeile",
+  "motto": "Keine Schicht gibt auf!",
+  "map": "industriebezirk",
+  "palette": {"cloth": [0.325, 0.412, 0.49], "enamel": [0.82, 0.745, 0.616], "dark": [0.216, 0.22, 0.227], "strap": [0.23, 0.16, 0.12]},
+  "units": [
+    {
+      "id": "vorschieber", "name": "Vorschieber", "role": "line", "health": 1.4, "preferred": [0, 3],
+      "barks": ["Keil rein!", "Haltet die Schicht!", "Von der Seite!"],
+      "abilities": [
+        {"id": "keilstoss", "name": "Keilstoss", "aim": "enemy", "icon": "chevron", "anim": "gauntlet_sweep", "windup": 0.6, "cooldown": 2.8, "reach": 2.5, "damage": 0.7, "armoured": 0.5, "turns": true},
+        {"id": "gegenhalt", "name": "Gegenhalt", "aim": "self", "icon": "shield", "anim": "ward_raise", "windup": 0.8, "cooldown": 13, "guard": 0.35, "seconds": 4, "holds": true},
+        {"id": "flankenschritt", "name": "Flankenschritt", "aim": "enemy", "icon": "arrow", "anim": "shield_bash", "windup": 0.6, "cooldown": 10, "reach": 5, "shifts": true, "mark": {"opening": "armour", "bonus": 0.1, "titan": 0, "hits": 1, "seconds": 3}}
+      ],
+      "look": {"species": "dwarf", "sex": "m", "girth": 230, "beard": "beard_c_braided", "hairColour": 5, "wear": [
+        {"id": "trousers_cargo", "colours": ["dark", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_work", "colours": ["strap", "strap", "strap"]},
+        {"id": "apron_leather", "colours": ["dark", "cloth", "strap"]},
+        {"id": "belt_pouches", "colours": ["strap", "strap", "strap"]},
+        {"id": "gloves_leather", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "vorschieber_joch", "bone": "chest"}, {"model": "vorschieber_platte", "bone": "forearm_l"}, {"model": "vorschieber_keil", "bone": "hand_r", "held": "grip"}, {"model": "vorschieber_schurz", "bone": "pelvis", "held": "fitted"}]
+    },
+    {
+      "id": "druckprueferin", "name": "Druckprueferin", "role": "specialist", "health": 1.0, "preferred": [4, 9],
+      "barks": ["Der Druck steigt!", "Jetzt ist sie offen!", "Nicht frontal!"],
+      "abilities": [
+        {"id": "pruefimpuls", "name": "Pruefimpuls", "aim": "enemy", "icon": "chevron", "anim": "eye_bolt", "windup": 0.6, "cooldown": 3.5, "reach": 8, "damage": 0.45},
+        {"id": "freilauf", "name": "Freilauf", "aim": "enemy", "icon": "arrow", "anim": "spore_puff", "windup": 0.9, "cooldown": 16, "reach": 8, "mark": {"opening": "heat", "bonus": 0.15, "titan": 0, "hits": 1, "seconds": 3}},
+        {"id": "lastmessung", "name": "Lastmessung", "aim": "enemy", "icon": "gauge", "anim": "signal_lob", "windup": 1.0, "cooldown": 12, "reach": 10, "mark": {"opening": "heat", "bonus": 0.2, "titan": 0.1, "hits": 1, "seconds": 5, "part": "weapon", "prolongs": 1.0}}
+      ],
+      "look": {"species": "human", "sex": "w", "girth": 90, "hair": "hair_h_side_crop", "wear": [
+        {"id": "trousers_cargo", "colours": ["dark", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_tall", "colours": ["strap", "strap", "strap"]},
+        {"id": "vest_work", "colours": ["enamel", "cloth", "strap"]},
+        {"id": "belt_plain", "colours": ["strap", "strap", "strap"]},
+        {"id": "gloves_leather", "colours": ["strap", "strap", "strap"]},
+        {"id": "goggles", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "druckprueferin_roehren", "bone": "chest"}, {"model": "druckprueferin_hueftplatte", "bone": "pelvis"}, {"model": "druckprueferin_zange", "bone": "hand_r", "held": "grip"}]
+    },
+    {
+      "id": "schichtflicker", "name": "Schichtflicker", "role": "support", "health": 0.95, "preferred": [4, 10],
+      "barks": ["Das haelt noch!", "Dampf raus!", "Weiterarbeiten!"],
+      "abilities": [
+        {"id": "werkzeughieb", "name": "Werkzeughieb", "aim": "enemy", "icon": "chevron", "anim": "gauntlet_sweep", "windup": 0.5, "cooldown": 4, "reach": 2, "damage": 0.3},
+        {"id": "nachziehen", "name": "Nachziehen", "aim": "friend", "icon": "latch", "anim": "trap_plant", "windup": 1.0, "cooldown": 14, "reach": 9, "shield": 0.18, "shieldCap": 0.1, "seconds": 5},
+        {"id": "dampfablass", "name": "Dampfablass", "aim": "pool", "icon": "arrow", "anim": "steam_vent", "windup": 0.9, "cooldown": 16, "reach": 8, "seconds": 4, "relief": {"hazard": 0.25}, "pool": {"seconds": 4, "damage": 1.0, "slow": 0.5}}
+      ],
+      "look": {"species": "human", "sex": "m", "girth": 235, "beard": "beard_c_moustache", "hair": "hair_h_swept_short", "wear": [
+        {"id": "trousers_cargo", "colours": ["dark", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_work", "colours": ["strap", "strap", "strap"]},
+        {"id": "apron_leather", "colours": ["dark", "cloth", "strap"]},
+        {"id": "belt_plain", "colours": ["strap", "strap", "strap"]},
+        {"id": "gloves_leather", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "schichtflicker_balg", "bone": "chest"}, {"model": "schichtflicker_kaesten", "bone": "pelvis"}, {"model": "schichtflicker_manometer", "bone": "forearm_r"}, {"model": "schichtflicker_pumpe", "bone": "hand_r", "held": "grip"}]
+    },
+    {
+      "id": "vorarbeiterin_berta_keil", "name": "Vorarbeiterin Berta Keil", "role": "champion", "health": 2.2, "preferred": [2, 5], "walk": 1.2, "run": 3.2,
+      "barks": ["Schichtwechsel!", "Das Ding gibt nach!", "Saubere Arbeit!"],
+      "abilities": [
+        {"id": "presshub", "name": "Presshub", "aim": "enemy", "icon": "chevron", "anim": "piston_punch", "windup": 0.9, "cooldown": 4.5, "reach": 3, "damage": 1.0, "jolts": true},
+        {"id": "halt_den_kessel", "name": "Halt den Kessel", "aim": "friend", "icon": "latch", "anim": "ward_raise", "windup": 1.0, "cooldown": 19, "reach": 6, "most": 2, "shield": 0.15, "shieldCap": 0.15, "seconds": 4},
+        {"id": "schichtwechsel", "name": "Schichtwechsel", "aim": "enemy", "icon": "gauge", "anim": "trap_plant", "windup": 1.6, "cooldown": 24, "reach": 12, "mark": {"opening": "heat", "bonus": 0.25, "titan": 0.12, "hits": 2, "seconds": 6, "part": "weapon"}}
+      ],
+      "look": {"species": "dwarf", "sex": "w", "fixed": true, "face": "face_dwarf_f_b", "hair": "hair_d_crown", "hairColour": 6, "girth": 240, "wear": [
+        {"id": "trousers_cargo", "colours": ["dark", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_work", "colours": ["strap", "strap", "strap"]},
+        {"id": "apron_leather", "colours": ["dark", "cloth", "strap"]},
+        {"id": "belt_plain", "colours": ["strap", "strap", "strap"]},
+        {"id": "gloves_leather", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "vorarbeiterin_berta_keil_schulter", "bone": "chest", "held": "fitted"}, {"model": "vorarbeiterin_berta_keil_kolben", "bone": "upperarm_r"}, {"model": "vorarbeiterin_berta_keil_schurz", "bone": "pelvis", "held": "fitted"}, {"model": "vorarbeiterin_berta_keil_spindel", "bone": "ground"}]
+    }
+  ]
+}

@@ -185,6 +185,8 @@ void WorldSim::changeMap(const MapPlan* m, const DungeonLayout* d, Vec2 arrival,
     zones_.clear();
     traps_.clear();
     pools_.clear();
+    squads_.clear();
+    titanCheckpoint_ = -1;
     setMap(m);
     setDungeon(d);
     ground_.dungeon = nullptr;
@@ -488,6 +490,8 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     if (!scripted && partyMember(target)) amount *= armorFactor(armorOf(target));
     if (target.kind == EnemyKind::Boss) amount *= raidDamageTaken(target);
     if (target.enemy.active()) amount *= enemyDamageTaken(target, {from.x, from.z});
+    if (!scripted && stagger && attacker && target.mark.active()) amount *= useMark(*attacker, target, {from.x, from.z});
+    if (target.ally.active()) amount *= allyDamageTaken(attacker);
     if (target.colossal != NOT_COLOSSAL) {
         amount *= colossalDamageTaken(target) * (fromSoldier(attackerId) ? SOLDIER_SHARE : 1.0f);
         if (amount <= 0) return;
@@ -514,6 +518,9 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         if (amount <= 0) return;
     }
     // ---- /classes
+    const float booked = allyBooked(find(attackerId), target, amount);
+    if (booked < amount && booked <= 0) return;
+    amount = booked;
     target.hp -= amount;
     target.regenDelay = 6.0f;
     target.enemy.unharmed = 0;
@@ -531,6 +538,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         events_.push_back({CombatEvent::Kill, attackerId, target.id, amount, mid});
         events_.back().critical = critical;
         if (target.enemy.active()) enemyDefeated(target);
+        if (target.ally.active()) allyFell(target);
         if (run_.active && target.instance) {
             if (target.faction == Faction::Hostile) {
                 if (target.pack >= 0) run_.trash += DungeonLayout::trashValue(target.kind);
@@ -546,7 +554,8 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         jarFlight(target, amount, attackerId);
         const float force = std::clamp(amount / std::max(target.maxHp, 1.0f) * 3.5f + (stagger ? 0.35f : 0.15f), 0.2f, 1.4f) * bossScale;
         applyHitImpulse(target.anim, hitDir, force);
-        const bool flinch = stagger && (!target.enemy.active() || enemyFlinches(target, amount)) && target.kind != EnemyKind::Boss && !target.ability.active() &&
+        const bool braced = target.ally.active() && (target.fx.guardTime > 0 || amount < HEAVY_BLOW_SHARE * target.maxHp);
+        const bool flinch = stagger && !braced && (!target.enemy.active() || enemyFlinches(target, amount)) && target.kind != EnemyKind::Boss && !target.ability.active() &&
                             !(target.slot >= 0 && target.anim.action != Action::None && target.anim.action != Action::Hit);
         if (flinch) {
             startAction(target, Action::Hit);
@@ -1189,6 +1198,7 @@ void WorldSim::recoverPools(Actor& a, float dt) {
 void WorldSim::update(float dt, const PlayerInput& in) {
     time_ += dt;
     events_.clear();
+    allyCues_.clear();
     notices_.clear();
     impacts_.clear();
     const bool acts = length(in.move) > 0.1f || in.attack || in.interact || in.skill >= 0;
@@ -1303,7 +1313,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
 void WorldSim::separateActors() {
     crowding_.clear();
     for (const Actor& a : actors_)
-        crowding_.push_back({flatPos(a.anim.pos), a.anim.scale, a.alive() && !passingThrough(a) && a.colossal != COLOSSAL_BODY});
+        crowding_.push_back({flatPos(a.anim.pos), a.anim.scale, a.alive() && !passingThrough(a) && a.colossal != COLOSSAL_BODY, a.ally.active(), a.slot >= 0});
     const auto shift = [this](size_t index, Vec2 by) {
         Actor& a = actors_[index];
         if (!walkable(a, a.anim.pos.x + by.x, a.anim.pos.z + by.y)) return;
@@ -1316,6 +1326,7 @@ void WorldSim::separateActors() {
             const Vec2 d = crowding_[j].at - crowding_[i].at;
             const float apart = ACTOR_RADIUS * (crowding_[i].scale + crowding_[j].scale);
             if (std::abs(d.x) >= apart || std::abs(d.y) >= apart || !crowding_[j].solid) continue;
+            if ((crowding_[i].ally && crowding_[j].hero) || (crowding_[i].hero && crowding_[j].ally)) continue;
             const float distance = length(d);
             if (distance >= apart || distance <= 1e-4f) continue;
             const Vec2 push = d * ((apart - distance) * 0.5f / distance);
@@ -1328,7 +1339,7 @@ void WorldSim::separateActors() {
 // ---- NPC hook (npc stream)
 bool WorldSim::fromSoldier(int attacker) const {
     const Actor* a = find(attacker);
-    return a && a->external && a->faction == Faction::Player;
+    return a && a->external && !a->ally.active() && a->faction == Faction::Player;
 }
 
 int WorldSim::addExternal(const std::string& name, Vec2 at, float hp, float damageMul) {

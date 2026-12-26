@@ -307,6 +307,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   humanoid pose and grounds the feet; `leg_*` joints switch to `poseWalker`, four legs with IK, a `core` joint to `poseFloater`; `orbit_*` joints spin, `float_*` bob), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in
   `tools/blender/enemies/<faction>/`; one shared atlas per faction, its tiles are baked in place, so bake sequentially.
   Water that groups must avoid is `assets/maps/<map>/water.json` (`tools/extract_map_water.py`; rerun after map changes).
+- District defenders (docs/VERBUENDETE.md): `assets/allies/<map>.json` -> `game/content/ally_defs.*` (strict loader) -> `game/sim/ally_sim.cpp` (squads answer events and three
+  titan checkpoints). They are actors with `Actor::ally.active()`, on the heroes' side but no players: they never block a hero, never land the last blow on a titan or part, stop when no
+  hero stands, and pay for damage out of what heroes dealt (`AllyLedger`). A specialist's `AllyMark` is used up by any hero's ordinary hits. Bodies are townsfolk (`allyLook`), gear is
+  modelled on the dressed body (`tools/blender/allies/`, bodies from `mm_charview --verbuendete <dir>`); `held: fitted` pieces take their skinning from the clothes below at load
+  (`GearFitting`), so `AllyView::load` runs before `CivilianKit::upload`. Look at them with `--studio --showcase verbuendete --map <map>`, live with `--verbuendete 0..3`.
 - Open world events: `assets/events/<map>.json` -> `game/content/event_defs.*` (strict loader, shares `json_reader.hpp` with the
   enemy files) -> `game/sim/event_sim.cpp` (director, stages, waves; raiders walk to their objective via `raidObjective`,
   enemy_sim.cpp). Cities have no calm zones and events have no cap. Sites must be free ground at or below the map's spawn

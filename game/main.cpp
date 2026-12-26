@@ -38,6 +38,8 @@ struct Args {
     float enemySeconds = -1;
     float warmUpSeconds = 0;
     bool visitPatrol = false;
+    int allyReadiness = -1;
+    bool selfPlay = false;
     int raidBoss = -1;
     std::string ui;
     std::vector<game::ArmourChoice> armour;
@@ -115,6 +117,9 @@ void usage() {
         "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, alert, spawn oder eine Faehigkeit des Gegners;\n"
         "                            alle = jede Bewegung nebeneinander, ohne Sekunde laeuft sie ab\n"
         "  --ereignis <id>           Ereignis (assets/events/*.json) am naechsten Ort starten und dorthin gehen\n"
+        "  --verbuendete <0..3>      Verbuendete des Bezirks rufen, wie sie bei dieser Bereitschaft kaemen\n"
+        "  --verbuendete-handeln     mit --showcase verbuendete: jede Figur zeigt ihre dritte Faehigkeit\n"
+        "  --selbstkampf             Der Held kaempft allein und kann nicht fallen\n"
         "  --bezirksphase <phase>    Bezirk in diese Phase setzen: normal|escalation|encounter|aftermath|reconstruction|restored\n"
         "  --wetter <art>            Wetter festhalten: klar|regen|nebel\n"
         "  --ladebild <png>          Ladebildschirm bei halbem Balken speichern\n"
@@ -130,7 +135,7 @@ void usage() {
         "  --entwicklung <a>/<b>/<c>[+123K]  Raenge je Richtung (0-3), Bruecken 1-3, K = Krone; fuer --faehigkeit, --bildfolge, --ui entwicklung\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 500, 0 = keine)\n"
-        "  --showcase <all|klassen|zivil|0..15>  Figurentypen ansehen (mit --camera; 0-9 die zehn Klassenfiguren, 10 Schrotthund,\n"
+        "  --showcase <all|klassen|zivil|verbuendete|0..15>  Figurentypen ansehen (mit --camera; 0-9 die zehn Klassenfiguren, 10 Schrotthund,\n"
         "                           12 Boss, 13/14 Unterstadt-Gegner, 15 Grundfigur; klassen = alle zehn mit gezogener Waffe)\n"
         "  --kunststil <A..F>        Bildstil (im Spiel F4 schaltet weiter): A Grounded, B Stylized PBR,\n"
         "                            C Konzept (Malfilter, Konturen, Messing-Grading), D Stylized Atmospheric,\n"
@@ -283,6 +288,9 @@ Args parse(int argc, char** argv) {
         else if (k == "--gegner") a.enemy = val();
         else if (k == "--streife") a.visitPatrol = true;
         else if (k == "--ereignis") a.event = val();
+        else if (k == "--selbstkampf") a.selfPlay = true;
+        else if (k == "--verbuendete") a.allyReadiness = std::clamp(std::atoi(val().c_str()), 0, 3);
+        else if (k == "--verbuendete-handeln") a.game.alliesCasting = true;
         else if (k == "--bezirksphase") a.districtPhase = val();
         else if (k == "--ladebild") a.game.loadingPicture = val();
         else if (k == "--wetter") {
@@ -303,10 +311,11 @@ Args parse(int argc, char** argv) {
         }
         else if (k == "--showcase") {
             const std::string v = val();
-            a.game.civilianShowcase = v == "zivil";
+            a.game.civilianShowcase = v == "zivil" || v == "verbuendete";
             a.showcase = v == "all"     ? game::Game::SHOWCASE_ALL
                          : v == "klassen" ? game::Game::SHOWCASE_CLASSES
                          : v == "zivil" ? game::Game::SHOWCASE_CIVILIANS
+                         : v == "verbuendete" ? game::Game::SHOWCASE_ALLIES
                                         : std::atoi(v.c_str());
         }
         else if (k == "--lage") {
@@ -508,6 +517,8 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "Unbekanntes Ereignis '%s' auf dieser Karte\n", args.event.c_str());
             return 2;
         }
+        if (args.selfPlay) game.sim().keepHeroUnharmed(true), game.autoplay(true);
+        if (args.allyReadiness >= 0 && !game.callAllies(args.allyReadiness)) std::fprintf(stderr, "Kein Platz fuer Verbuendete\n");
         if (!args.event.empty() && args.hasCamera) game.setCamera(args.yaw, args.pitch, args.dist);
         if (args.simulate == "dungeon" || args.simulate == "boss") {
             game.startDungeon(args.simulate == "boss", args.raidBoss);

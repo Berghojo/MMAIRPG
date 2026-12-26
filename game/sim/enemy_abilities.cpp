@@ -366,6 +366,7 @@ void WorldSim::updatePools(float dt) {
     for (Actor& a : actors_) a.enemy.poolMend = a.enemy.poolHaste = 0;
     for (EnemyPool& pool : pools_) {
         pool.left -= dt;
+        pool.eased.seconds = std::max(0.0f, pool.eased.seconds - dt);
         pool.tick += dt;
         const bool bites = pool.tick >= POOL_TICK;
         if (bites) pool.tick -= POOL_TICK;
@@ -373,14 +374,14 @@ void WorldSim::updatePools(float dt) {
             Actor& o = actors_[i];
             if (!o.alive() || o.instance || length(flat(o.anim.pos) - flat(pool.pos)) > pool.radius || std::abs(o.anim.pos.y - pool.pos.y) > POOL_REACH_UP) continue;
             if (const EnemyDef* def = enemyDef(o); def && def->faction == pool.faction) {
-                o.enemy.poolMend = std::max(o.enemy.poolMend, pool.mend);
+                o.enemy.poolMend = std::max(o.enemy.poolMend, pool.mend * pool.nourish());
                 o.enemy.poolHaste = std::max(o.enemy.poolHaste, pool.haste);
             }
             if (o.faction != Faction::Player || o.anim.airborne) continue;
-            stallHero(o, pool.stall);
+            stallHero(o, pool.stall * pool.hold());
             if (!bites) continue;
-            if (pool.damage > 0) damageFrom(pool.owner, pool.pos, o, pool.damage * POOL_TICK, 1.0f, false);
-            afflict(o, pool.slow, POOL_SLOW_SECONDS, 0, flat(pool.pos));
+            if (pool.damage > 0) damageFrom(pool.owner, pool.pos, o, pool.damage * POOL_TICK * pool.bite() * o.fx.exposure(ReliefFrom::Hazard), 1.0f, false);
+            afflict(o, pool.slow * pool.grip(), POOL_SLOW_SECONDS, 0, flat(pool.pos));
         }
     }
     std::erase_if(pools_, [](const EnemyPool& p) { return p.left <= 0; });
@@ -389,6 +390,8 @@ void WorldSim::updatePools(float dt) {
 void WorldSim::updateTraps(float dt) {
     for (EnemyTrap& trap : traps_) {
         trap.left -= dt;
+        trap.latched = std::max(0.0f, trap.latched - dt);
+        if (trap.latched > 0) continue;
         if (trap.arming > 0) {
             trap.arming -= dt;
             continue;
@@ -398,7 +401,7 @@ void WorldSim::updateTraps(float dt) {
             if (o.faction != Faction::Player || !o.alive() || o.anim.airborne) continue;
             if (length(flat(o.anim.pos) - flat(trap.pos)) > trap.radius + TRAP_REACH || std::abs(o.anim.pos.y - trap.pos.y) > 1.5f) continue;
             if (o.anim.action == Action::Dodge && o.anim.actionTime < DODGE_BURST) continue;
-            damageFrom(trap.owner, trap.pos, o, trap.damage);
+            damageFrom(trap.owner, trap.pos, o, trap.damage * o.fx.exposure(ReliefFrom::Hazard));
             afflict(o, trap.slow, trap.slowTime, 0, flat(trap.pos));
             layCurse(o, trap.curse, trap.owner);
             events_.push_back({CombatEvent::Impact, trap.owner, o.id, trap.damage, trap.pos});
@@ -410,6 +413,7 @@ void WorldSim::updateTraps(float dt) {
 
 void WorldSim::afflict(Actor& target, float slow, float slowTime, float knockback, Vec2 from) {
     if (!target.alive() || target.faction != Faction::Player || target.external) return;
+    slow *= target.fx.exposure(ReliefFrom::Slow);
     if (slow > 0 && slowTime > 0) {
         target.fx.slow = std::max(target.fx.slowTime > 0 ? target.fx.slow : 0.0f, slow);
         target.fx.slowTime = std::max(target.fx.slowTime, slowTime);

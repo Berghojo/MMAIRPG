@@ -13,6 +13,7 @@ constexpr float WORTH_REWINDING = 0.06f;
 constexpr float BLINK_STEP = 0.5f;
 constexpr float STEEPEST_BLINK_STEP = 1.0f;
 constexpr float STALL_SECONDS = 0.15f;
+constexpr float ARRIVAL_SECONDS = 4.0f, REWOUND_SECONDS = 3.0f;
 
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
 }  // namespace
@@ -66,6 +67,7 @@ void WorldSim::appearAt(Actor& a, Vec3 at) {
     a.anim.pos = a.enemy.footing = at;
     a.anim.velocity = {0, 0};
     a.dashTime = 0;
+    a.enemy.arrived = ARRIVAL_SECONDS;
     a.stuckTime = 0;
     a.closest = 1e9f;
     const Actor* target = find(a.target);
@@ -87,6 +89,7 @@ void WorldSim::rewind(Actor& a, const EnemyAbility& ability) {
     const float before = a.hp;
     a.hp = std::max(a.hp, std::min(then.hp, a.hp + ability.mend * a.maxHp));
     appearAt(a, then.pos);
+    if (a.hp > before) a.enemy.rewound = REWOUND_SECONDS;
     if (a.hp > before) events_.push_back({CombatEvent::Heal, a.id, a.id, a.hp - before, a.anim.pos + Vec3{0, 1.8f * a.anim.scale, 0}});
 }
 
@@ -105,6 +108,7 @@ void WorldSim::echoTelegraphs(const EnemyAbility& ability, size_t first) {
 }
 
 void WorldSim::stallHero(Actor& hero, float share) {
+    share *= hero.fx.exposure(ReliefFrom::Stall);
     if (share <= 0) return;
     hero.fx.stall = std::max(hero.fx.stallTime > 0 ? hero.fx.stall : 0.0f, share);
     hero.fx.stallTime = STALL_SECONDS;

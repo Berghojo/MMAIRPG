@@ -80,6 +80,12 @@ std::vector<CivilianKit::Lods> CivilianKit::upload(MeshPool& pool, const std::ve
     return out;
 }
 
+const CivilShapeModel& CivilianKit::built(const CivilianLook& look) {
+    startBuild();
+    if (builder_.joinable()) builder_.join();
+    return built_[size_t(civilShapeIndex(look.identity.species, look.identity.sex))];
+}
+
 void CivilianKit::upload(MeshPool& pool) {
     startBuild();
     const auto t0 = std::chrono::steady_clock::now();

@@ -1,0 +1,79 @@
+{
+  "id": "trockenfurche",
+  "name": "Die Trockenfurche",
+  "motto": "Unser Boden, unser Zuhause!",
+  "map": "aussenbezirk",
+  "palette": {"cloth": [0.467, 0.545, 0.663], "enamel": [0.831, 0.757, 0.616], "dark": [0.655, 0.369, 0.294], "strap": [0.3, 0.2, 0.13]},
+  "units": [
+    {
+      "id": "furchenhalter", "name": "Furchenhalter", "role": "line", "health": 1.3, "preferred": [2, 4],
+      "barks": ["Nicht ueber den Rain!", "Fuer das Dorf!", "Auf trockenem Boden!"],
+      "abilities": [
+        {"id": "gabelstoss", "name": "Gabelstoss", "aim": "enemy", "icon": "chevron", "anim": "void_lance", "windup": 0.6, "cooldown": 2.8, "reach": 3.5, "damage": 0.6, "turns": true},
+        {"id": "feldrain", "name": "Feldrain", "aim": "self", "icon": "furrow", "anim": "ward_raise", "windup": 0.8, "cooldown": 13, "guard": 0.25, "seconds": 4, "holds": true, "relief": {"slow": 0.2}},
+        {"id": "bodenzeichen", "name": "Bodenzeichen", "aim": "enemy", "icon": "furrow", "anim": "signal_call", "windup": 0.7, "cooldown": 12, "reach": 6, "mark": {"opening": "regrowth", "bonus": 0, "titan": 0, "hits": 1, "seconds": 4, "dries": 0.25, "drySeconds": 4}}
+      ],
+      "look": {"species": "human", "sex": "m", "girth": 190, "wear": [
+        {"id": "trousers_cargo", "colours": ["strap", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "boots_work", "colours": ["strap", "strap", "strap"]},
+        {"id": "apron_cloth", "colours": ["enamel", "dark", "strap"]},
+        {"id": "belt_pouches", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "furchenhalter_gabel", "bone": "hand_r", "held": "plumb"}, {"model": "furchenhalter_flechtschiene", "bone": "forearm_l"}, {"model": "furchenhalter_schurz", "bone": "pelvis", "held": "fitted"}, {"model": "furchenhalter_hut", "bone": "head"}]
+    },
+    {
+      "id": "grabenmeisterin", "name": "Grabenmeisterin", "role": "specialist", "health": 1.05, "preferred": [4, 10],
+      "barks": ["Das Wasser laeuft ab!", "Jetzt nachsetzen!", "Den Graben halten!"],
+      "abilities": [
+        {"id": "schaufelstoss", "name": "Schaufelstoss", "aim": "enemy", "icon": "chevron", "anim": "gauntlet_sweep", "windup": 0.6, "cooldown": 3.5, "reach": 2.5, "damage": 0.45},
+        {"id": "bodenprobe", "name": "Bodenprobe", "aim": "enemy", "icon": "furrow", "anim": "signal_call", "windup": 0.8, "cooldown": 12, "reach": 8, "mark": {"opening": "regrowth", "bonus": 0, "titan": 0, "hits": 1, "seconds": 5, "dries": 0.5, "driesElite": 0.25, "driesTitan": 0.1, "drySeconds": 4, "part": "mender"}},
+        {"id": "trockengraben", "name": "Trockengraben", "aim": "pool", "icon": "furrow", "anim": "trap_plant", "windup": 1.2, "cooldown": 16, "reach": 10, "pool": {"seconds": 5, "mend": 1.0, "slow": 0.25}}
+      ],
+      "look": {"species": "dwarf", "sex": "w", "girth": 225, "hair": "hair_d_tied_curls", "wear": [
+        {"id": "breeches_puffed", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_work", "colours": ["strap", "strap", "strap"]},
+        {"id": "jacket_work", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "belt_pouches", "colours": ["strap", "strap", "strap"]},
+        {"id": "headscarf", "colours": ["enamel", "enamel", "strap"]}
+      ]},
+      "gear": [{"model": "grabenmeisterin_schuetz", "bone": "chest"}, {"model": "grabenmeisterin_umhang", "bone": "chest", "held": "fitted"}, {"model": "grabenmeisterin_spaten", "bone": "hand_r", "held": "plumb"}, {"model": "grabenmeisterin_schurz", "bone": "pelvis", "held": "fitted"}]
+    },
+    {
+      "id": "kraeuterkundige", "name": "Kraeuterkundige", "role": "support", "health": 0.85, "preferred": [4, 10],
+      "barks": ["Ein ruhiger Atemzug!", "Nicht im Moor stehen!", "Gleich wird es leichter!"],
+      "abilities": [
+        {"id": "kraeuterhilfe", "name": "Kraeuterhilfe", "aim": "friend", "icon": "stitch", "anim": "trap_plant", "windup": 0.9, "cooldown": 13, "reach": 10, "heal": 0.08, "healCap": 0.23},
+        {"id": "leichter_schritt", "name": "Leichter Schritt", "aim": "friend", "icon": "arrow", "anim": "spore_puff", "windup": 0.8, "cooldown": 15, "reach": 10, "eases": 0.3, "seconds": 4, "relief": {"slow": 0.15}},
+        {"id": "trockenluft", "name": "Trockenluft", "aim": "heroes", "icon": "arrow", "anim": "signal_call", "windup": 1.0, "cooldown": 18, "reach": 8, "most": 2, "seconds": 4, "relief": {"hazard": 0.15}}
+      ],
+      "look": {"species": "human", "sex": "w", "girth": 170, "hair": "hair_h_bun", "wear": [
+        {"id": "skirt_long", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "boots_work", "colours": ["strap", "strap", "strap"]},
+        {"id": "apron_cloth", "colours": ["enamel", "dark", "strap"]},
+        {"id": "belt_plain", "colours": ["strap", "strap", "strap"]},
+        {"id": "headscarf", "colours": ["enamel", "enamel", "strap"]}
+      ]},
+      "gear": [{"model": "kraeuterkundige_kiepe", "bone": "chest"}, {"model": "kraeuterkundige_umhang", "bone": "chest", "held": "fitted"}, {"model": "kraeuterkundige_korb", "bone": "hand_r", "held": "plumb"}, {"model": "kraeuterkundige_zerstaeuber", "bone": "hand_l", "held": "plumb"}, {"model": "kraeuterkundige_schurz", "bone": "pelvis", "held": "fitted"}]
+    },
+    {
+      "id": "muehlenmeisterin_hilda_korn", "name": "Muehlenmeisterin Hilda Korn", "role": "champion", "health": 2.0, "preferred": [6, 14], "walk": 1.2, "run": 3.2,
+      "barks": ["Der Wind dreht sich!", "Keine Wurzel haelt ewig!", "Morgen wird wieder gesaet!"],
+      "abilities": [
+        {"id": "windstoss", "name": "Windstoss", "aim": "enemy", "icon": "arrow", "anim": "staff_sweep", "windup": 0.9, "cooldown": 5, "reach": 10, "damage": 0.75, "jolts": true},
+        {"id": "muehlenwind", "name": "Muehlenwind", "aim": "heroes", "icon": "arrow", "anim": "signal_call", "windup": 1.0, "cooldown": 19, "reach": 9, "most": 2, "seconds": 5, "relief": {"slow": 0.2}},
+        {"id": "trockene_winde", "name": "Trockene Winde", "aim": "enemy", "icon": "furrow", "anim": "root_drink", "windup": 1.5, "cooldown": 25, "reach": 14, "mark": {"opening": "regrowth", "bonus": 0, "titan": 0, "hits": 1, "seconds": 5, "dries": 0.65, "driesElite": 0.35, "driesTitan": 0.15, "drySeconds": 5, "part": "mender"}}
+      ],
+      "look": {"species": "human", "sex": "w", "fixed": true, "face": "face_human_f_c", "hair": "hair_h_high_pony", "hairColour": 11, "girth": 165, "height": 190, "wear": [
+        {"id": "skirt_long", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_work", "colours": ["strap", "strap", "strap"]},
+        {"id": "waistcoat", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "belt_pouches", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "muehlenmeisterin_hilda_korn_schaerpe", "bone": "chest", "held": "fitted"}, {"model": "muehlenmeisterin_hilda_korn_schurz", "bone": "pelvis", "held": "fitted"}, {"model": "muehlenmeisterin_hilda_korn_windmuehle", "bone": "ground"}]
+    }
+  ]
+}

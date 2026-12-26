@@ -404,7 +404,7 @@ void WorldSim::updateTelegraphs(float dt) {
                 else o.hp = std::min(o.maxHp, o.hp + amount);
             } else if (!t.heal && o.faction != t.from) {
                 const bool dodged = evading(o);
-                damageFrom(t.owner, from, o, amount, 1.0f, false);
+                damageFrom(t.owner, from, o, amount * (t.echo > 0 ? o.fx.exposure(ReliefFrom::Hazard) : 1.0f), 1.0f, false);
                 if (!dodged) {
                     afflict(o, t.slow, t.slowTime, t.knockback, flat(from));
                     layCurse(o, t.curse, t.owner);

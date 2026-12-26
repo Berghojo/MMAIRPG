@@ -171,7 +171,7 @@ void Game::tendTownMood() {
     mood.centre = sim_->colossusFights() ? sim_->colossus().at : def->heart;
     mood.alarm = sim_->colossusFights() ? def->colossus.arena + ALARM_MARGIN : 0.0f;
     mood.gathering = phase.gathering;
-    if (sim_->colossusFights()) mood.front = sim_->colossusMarches() ? sim_->colossus().at : sim_->colossalField(), mood.soldiers = SOLDIERS_IN_BATTLE;
+    if (sim_->colossusFights()) mood.front = sim_->colossusMarches() ? sim_->colossus().at : sim_->colossalField(), mood.soldiers = allyCatalog().of(map_.id) ? 0 : SOLDIERS_IN_BATTLE;
     mood.residents = std::min(1.0f, phase.townsfolk);
     npcs_->setMood(mood);
     std::vector<int> lost;

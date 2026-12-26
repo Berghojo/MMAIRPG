@@ -106,6 +106,10 @@ TEST("Menue: Entwicklerseite fuehrt zu Bezirken und Titan und wieder zurueck") {
     CHECK(m.page() == MenuPage::Developer);
     CHECK(m.activate(int(game::DeveloperEntry::Unharmed), cls, sex).kind == MenuCommand::Kind::ToggleUnharmed);
     CHECK(m.page() == MenuPage::Developer);
+    CHECK(m.activate(int(game::DeveloperEntry::Allies), cls, sex).kind == MenuCommand::Kind::CallAllies);
+    CHECK(!m.open());
+    m.press(MenuKey::Escape, cls, sex);
+    m.activate(int(game::MenuEntry::Developer), cls, sex);
     m.activate(int(game::DeveloperEntry::Travel), cls, sex);
     CHECK_EQ(m.entries(), game::MAP_COUNT + 1);
     m.press(MenuKey::Escape, cls, sex);

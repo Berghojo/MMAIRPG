@@ -133,6 +133,7 @@ void WorldSim::updateEnemyWorld(float dt) {
     updatePools(dt);
     updateEnemyGroups(dt);
     updateEvents(dt);
+    updateAllies(dt);
     updateQuests();
 }
 
@@ -270,6 +271,7 @@ void WorldSim::regenerateEnemy(Actor& a, const EnemyDef& def, float dt) {
     float share = e.poolMend;
     if (e.mendTime > 0) share += e.mend;
     if (e.unharmed >= def.regeneration.delay) share += def.regeneration.rate;
+    if (e.dryTime > 0) share *= 1.0f - e.dry;
     if (share <= 0 || a.hp >= a.maxHp) {
         e.mendTick = 0;
         return;
