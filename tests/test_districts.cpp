@@ -1239,6 +1239,60 @@ TEST("Luftabwurf: ein gefallener Held kommt mit vollem Leben an einem festen Pun
     CHECK(hero().anim.pos.y > arena.sim->floorAt(drop->at) + 100.0f);
 }
 
+TEST("Luftabwurf: wer waehlen darf, bleibt liegen, bis der Landepunkt gewaehlt ist, und landet genau dort") {
+    Arena arena;
+    arena.sturdy = false;
+    const auto hero = [&]() -> game::Actor& { return arena.sim->player(); };
+    arena.sim->letHeroChooseAirDrop(true);
+    const game::AirDrop* nearest = arena.sim->airDropFor({hero().anim.pos.x, hero().anim.pos.z});
+    const game::AirDrop* wanted = nullptr;
+    for (const game::AirDrop& drop : arena.def().airDrops)
+        if (&drop != nearest) wanted = &drop;
+    CHECK(wanted != nullptr);
+    CHECK(!arena.sim->chooseAirDrop(wanted->id));
+    hero().hp = 0, hero().deadTime = 0;
+    arena.run(game::RESPAWN_SECONDS + 3.0f);
+    CHECK(!hero().alive());
+    CHECK(arena.sim->awaitsAirDropChoice());
+    CHECK(!arena.sim->chooseAirDrop("gibt_es_nicht"));
+    CHECK(arena.sim->chooseAirDrop(wanted->id));
+    CHECK(arena.sim->chosenAirDrop() == wanted);
+    arena.run(0.2f);
+    CHECK(hero().alive());
+    CHECK(hero().anim.diving);
+    CHECK(length(Vec2{hero().anim.pos.x, hero().anim.pos.z} - wanted->at) < 6.0f);
+    CHECK(!arena.sim->awaitsAirDropChoice());
+    CHECK(arena.sim->chosenAirDrop() == nullptr);
+}
+
+TEST("Luftabwurf: eine fruehe Wahl verkuerzt die Wartezeit nicht") {
+    Arena arena;
+    arena.sturdy = false;
+    const auto hero = [&]() -> game::Actor& { return arena.sim->player(); };
+    arena.sim->letHeroChooseAirDrop(true);
+    hero().hp = 0, hero().deadTime = 0;
+    CHECK(arena.sim->chooseAirDrop(arena.def().airDrops.front().id));
+    arena.run(game::RESPAWN_SECONDS - 0.5f);
+    CHECK(!hero().alive());
+    arena.run(1.0f);
+    CHECK(hero().alive());
+}
+
+TEST("Luftabwurf: beim Titanen ist ein Punkt gesperrt, mindestens einer bleibt immer offen") {
+    Arena arena;
+    arena.startEncounter();
+    arena.sim->letHeroChooseAirDrop(true);
+    arena.sim->player().hp = 0, arena.sim->player().deadTime = 0;
+    int open = 0;
+    for (const game::AirDrop& drop : arena.def().airDrops) {
+        const bool allowed = arena.sim->airDropOpen(drop);
+        CHECK_EQ(arena.sim->chooseAirDrop(drop.id), allowed);
+        open += allowed;
+        if (allowed && open > 1) CHECK(length(drop.at - arena.sim->colossus().at) >= game::AIR_DROP_CLEARANCE);
+    }
+    CHECK(open >= 1);
+}
+
 TEST("Luftabwurf: im Titanenkampf liegt der Punkt ausserhalb seiner Reichweite") {
     Arena arena;
     arena.startEncounter();

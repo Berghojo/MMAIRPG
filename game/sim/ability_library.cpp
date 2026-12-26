@@ -183,6 +183,7 @@ void readBase(const JsonReader& in, SkillDef& s) {
         else values.number(name.c_str(), abilityStats()[size_t(stat)].of(s), -LARGEST, LARGEST);
     }
     in.flag("pierce", s.pierce);
+    in.flag("mobile", s.mobile);
     if (in.has("zone")) s.zone = readZone(in.child("zone"));
     sounds.choice("cast", s.castSound, soundNames());
     sounds.choice("impact", s.impactSound, soundNames());
@@ -383,7 +384,7 @@ constexpr std::array<std::pair<const char*, HeroStat>, HERO_STATS> BOOSTED_STATS
                                                                                   {"recovery", HeroStat::Recovery}}};
 
 BoostKinds readBoosts(const JsonReader& in) {
-    constexpr float SMALLEST = 0.01f, LARGEST = 20;
+    constexpr float SMALLEST_BOOST = 0.01f, LARGEST_BOOST = 20;
     BoostKinds kinds;
     for (const JsonReader& b : in.list("boosts")) {
         refuseUnknownKeys(b, {"id", "small", "large"});
@@ -395,8 +396,8 @@ BoostKinds readBoosts(const JsonReader& in) {
         }
         BoostKind kind;
         kind.small.stat = kind.large.stat = known->second;
-        b.number("small", kind.small.amount, SMALLEST, LARGEST, true);
-        b.number("large", kind.large.amount, SMALLEST, LARGEST, true);
+        b.number("small", kind.small.amount, SMALLEST_BOOST, LARGEST_BOOST, true);
+        b.number("large", kind.large.amount, SMALLEST_BOOST, LARGEST_BOOST, true);
         if (!kinds.emplace(id, kind).second) b.complain("'" + id + "' doppelt");
     }
     if (kinds.size() != HERO_STATS) in.complain("'boosts' muss jeden Heldenwert genau einmal nennen");
@@ -517,7 +518,7 @@ AbilityId abilityIdOf(const std::string& name, int& newcomers) {
 }
 
 std::unique_ptr<AbilityDefinition> readAbility(const JsonReader& in, int classIndex, int slot, const BoostKinds& boosts, const EvolutionBalance& balance, int& newcomers) {
-    refuseUnknownKeys(in, {"id", "name", "hint", "look", "motion", "phases", "cancel", "targeting", "markers", "values", "pierce", "zone", "triggers", "breath", "sounds", "directions", "bridges", "crown", "facets", "web", "stats", "crownStats"});
+    refuseUnknownKeys(in, {"id", "name", "hint", "look", "motion", "phases", "cancel", "targeting", "markers", "values", "pierce", "mobile", "zone", "triggers", "breath", "sounds", "directions", "bridges", "crown", "facets", "web", "stats", "crownStats"});
     auto a = std::make_unique<AbilityDefinition>();
     a->id = in.text("id", true);
     a->name = in.text("name", true);

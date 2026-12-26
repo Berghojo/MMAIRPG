@@ -106,13 +106,13 @@ damage on its own pulses per point.
 
 | Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD |
 |---|---|---|---|---|---|
-| 1 | Sichelschlag (`ronin_great_arc`) | charged lunge, wide arc | 3 m | 3 m Vorstoss: wuchtiger Bogen zu 26, +1 Atem | 8 s |
-| 2 | Dampfmond (`ronin_steam_moon`) | short step, half moon | 2 m | 2 m Schritt: Halbmond zu 22 in 4 m, +1 Atem | 10 s |
-| 3 | Eisenruhe (`ronin_iron_stance`) | stands still, answers the first parry | 0 m | 2 s Haltung, 20 Schild: Abwehr kontert mit 18 | 12 s |
-| 4 | Wolkenpfad (`ronin_cloud_path`) | dash that cuts the way | 5 m | 5 m Schritt: 12 Schaden im Weg, +1 Atem | 8 s |
-| 5 | Himmelsiegel (`ronin_sky_seal`) | channelled seal, four pulses | 0 m | 4 s: vier Impulse zu 12 in 5 m, verbraucht Atem | 24 s |
+| 1 | Sichelschlag (`ronin_great_arc`) | fast lunge, wide arc | 4.5 m | 4,5 m Vorstoss: schneller Bogen zu 24, +1 Atem | 6 s |
+| 2 | Dampfmond (`ronin_steam_moon`) | curved run around the target, half moon | 4.5 m | Bogenlauf 4,5 m ums Ziel: Halbmond zu 22, +1 Atem | 8 s |
+| 3 | Eisenruhe (`ronin_iron_stance`) | sidestep, then free to run and strike while the guard lasts; answers the first parry | 2.5 m | Seitschritt: 20 Schild, 2 s Abwehr kontert zu 18 | 12 s |
+| 4 | Wolkenpfad (`ronin_cloud_path`) | dash through enemies that cuts the way | 7 m | 7 m durch Gegner: 12 Schaden im Weg, +1 Atem | 6 s |
+| 5 | Himmelsiegel (`ronin_sky_seal`) | lunge, then four sweeping cuts at a run | 4 m | 4 m Vorstoss, 4 Hiebe zu 12 im Lauf, zehrt Atem | 24 s |
 
-The stance and the seal are the two exceptions to "every ability moves the body"; their first Fluss node adds a way.
+Every ability moves the body by at least 2.5 m and hands the legs back right after its blow (`cancel.moveFrom`); the seal is `mobile`, he runs through it.
 
 ## Bots
 

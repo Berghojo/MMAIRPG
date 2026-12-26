@@ -823,18 +823,48 @@ void WorldSim::think(Actor& a, float dt) {
     moveActor(a, desired, maxSpeed, dt, turn);
 }
 
+bool WorldSim::awayFromTitan(const AirDrop& drop) const {
+    const DistrictDef* def = district();
+    if (!def || !colossusFights()) return true;
+    if (length(drop.at - colossus_.at) < AIR_DROP_CLEARANCE) return false;
+    const RouteProgress& route = colossalRoute();
+    return !route.travelling() || drop.id != def->colossus.route.nodes[size_t(def->colossus.route.edges[size_t(route.edge)].to)].id;
+}
+
+bool WorldSim::airDropOpen(const AirDrop& drop) const { return awayFromTitan(drop) || &drop == airDropFor(flatPos(actors_[0].anim.pos)); }
+
+bool WorldSim::awaitsAirDropChoice() const {
+    if (!heroChoosesAirDrop_ || run_.active || actors_.empty() || actors_[0].alive()) return false;
+    const DistrictDef* def = district();
+    return def && !def->airDrops.empty();
+}
+
+bool WorldSim::chooseAirDrop(const std::string& id) {
+    if (!awaitsAirDropChoice()) return false;
+    const std::vector<AirDrop>& drops = district()->airDrops;
+    const auto drop = std::find_if(drops.begin(), drops.end(), [&](const AirDrop& d) { return d.id == id; });
+    if (drop == drops.end() || !airDropOpen(*drop)) return false;
+    chosenAirDrop_ = id;
+    return true;
+}
+
+const AirDrop* WorldSim::chosenAirDrop() const {
+    if (chosenAirDrop_.empty() || !awaitsAirDropChoice()) return nullptr;
+    for (const AirDrop& drop : district()->airDrops)
+        if (drop.id == chosenAirDrop_ && airDropOpen(drop)) return &drop;
+    return nullptr;
+}
+
 const AirDrop* WorldSim::airDropFor(Vec2 fallen) const {
     const DistrictDef* def = district();
     if (!def || def->airDrops.empty()) return nullptr;
     const bool titan = colossusFights();
-    const RouteProgress* route = titan ? &colossalRoute() : nullptr;
-    const std::string next = route && route->travelling() ? def->colossus.route.nodes[size_t(def->colossus.route.edges[size_t(route->edge)].to)].id : "";
     const AirDrop *best = nullptr, *farthest = nullptr;
     float bestDistance = 1e9f, farthestDistance = -1;
     for (const AirDrop& drop : def->airDrops) {
         const float fromTitan = titan ? length(drop.at - colossus_.at) : 1e9f, distance = length(drop.at - fallen);
         if (fromTitan > farthestDistance) farthest = &drop, farthestDistance = fromTitan;
-        if (fromTitan < AIR_DROP_CLEARANCE || drop.id == next || distance >= bestDistance) continue;
+        if (!awayFromTitan(drop) || distance >= bestDistance) continue;
         best = &drop, bestDistance = distance;
     }
     return best ? best : farthest;
@@ -857,6 +887,8 @@ void WorldSim::airDrop(Actor& hero, const AirDrop& drop) {
 }
 
 void WorldSim::rise(Actor& p) {
+    const AirDrop* chosen = chosenAirDrop();
+    chosenAirDrop_.clear();
     p.hp = p.maxHp;
     p.energy = p.maxEnergy;
     p.steam = p.maxSteam;
@@ -865,7 +897,7 @@ void WorldSim::rise(Actor& p) {
     p.steamBoosting = p.anim.boosting = false;
     p.anim.action = Action::None;
     p.anim.airborne = false;
-    if (const AirDrop* drop = airDropFor(flatPos(p.anim.pos))) {
+    if (const AirDrop* drop = chosen ? chosen : airDropFor(flatPos(p.anim.pos))) {
         airDrop(p, *drop);
         return;
     }
@@ -1235,8 +1267,9 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         updateInstance(dt, in);
     } else {
         if (p.alive()) {
+            chosenAirDrop_.clear();
             updatePlayer(p, in, dt);
-        } else if (p.deadTime > RESPAWN_SECONDS) {
+        } else if (p.deadTime > RESPAWN_SECONDS && (!awaitsAirDropChoice() || chosenAirDrop())) {
             rise(p);
         }
         // ---- bots follow the player and fight with the same intents a player would send; enemies

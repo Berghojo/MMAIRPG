@@ -115,24 +115,12 @@ namespace {
 Vec3 around(float angle, float radius, float height) { return {std::sin(angle) * radius, height, std::cos(angle) * radius}; }
 
 void appendMasteryBurst(const SkillDef& def, const EffectAnchor& anchor, float progress, std::vector<EffectShape>& out) {
-    constexpr float TURN = 2 * mm::PI;
     const int tier = masteryTier(def.build);
     if (tier < 3) return;
     const float reach = std::max(def.radius, 2.0f);
-    for (int k = 0; k < (tier == MASTERY_TIERS ? 3 : 1); ++k) {
-        Brush b{AbilityVisualController::palette(def, k), anchor, out};
-        b.add(EffectKind::Shockwave, {0, 0.05f + 0.12f * float(k), 0}, reach * (1.0f + 0.3f * float(k)), progress);
-    }
     Brush b{AbilityVisualController::palette(def), anchor, out};
-    b.add(EffectKind::Star, {0, 1.1f * anchor.scale, 0}, 1.0f + 0.4f * float(tier), progress);
-    if (tier < MASTERY_TIERS) return;
-    b.add(EffectKind::GroundCrack, {}, reach * 1.1f, progress);
-    b.add(EffectKind::Pillar, {}, 0.55f, progress).height = 6.0f;
-    for (int k = 0; k < 10; ++k) {
-        Brush spark{AbilityVisualController::palette(def, k % EVOLUTION_DIRECTIONS), anchor, out};
-        const float angle = TURN * float(k) / 10;
-        spark.add(EffectKind::Star, around(angle, reach * progress * 1.3f, 0.4f + 2.2f * progress * (1.0f - progress)), 0.45f, progress);
-    }
+    b.add(EffectKind::Shockwave, {0, 0.05f, 0}, reach, progress);
+    if (tier == MASTERY_TIERS) b.add(EffectKind::Star, {0, 1.1f * anchor.scale, 0}, 1.2f, progress);
 }
 float healingSize(const SkillDef& def) {
     constexpr float LARGEST = 1.8f;
@@ -327,28 +315,18 @@ void appendBodyEffect(const SkillDef& def, float time, const EffectAnchor& ancho
             }
             break;
         }
-        case AbilityId::GreatArc:
-            if (time < motion.start) {
-                const float charged = time / motion.start;
-                b.add(EffectKind::Orb, front * -0.5f + rightSide(anchor.yaw) * 0.5f + Vec3{0, 1.35f * anchor.scale, 0}, 0.08f + 0.16f * charged, 0.2f);
-                EffectShape& gather = b.add(EffectKind::Spiral, {0, 0.05f, 0}, 0.9f - 0.3f * charged, std::fmod(time * 2.5f, 1.0f));
-                gather.height = 1.6f, gather.span = 1.4f, gather.alpha = 0.5f * charged;
-            }
-            break;
         case AbilityId::IronStance: {
             const float shown = std::clamp(std::min(time / 0.15f, (def.recovery - time) / 0.2f), 0.0f, 1.0f);
             if (shown <= 0) break;
             EffectShape& wall = b.add(EffectKind::Dome, front * 0.35f, 1.15f, STEADY_RUNE_AGE);
-            wall.height = 2.0f, wall.alpha = 0.55f * shown;
-            b.add(EffectKind::GroundRune, {}, 1.3f, STEADY_RUNE_AGE).alpha = 0.6f * shown;
+            wall.height = 2.0f, wall.alpha = 0.4f * shown;
             break;
         }
         case AbilityId::SkySeal: {
-            const float shown = std::clamp(std::min(time / 0.4f, (motion.end - time) / 0.3f), 0.0f, 1.0f);
+            const float shown = std::clamp(std::min(time / 0.3f, (def.recovery - time) / 0.3f), 0.0f, 1.0f);
             if (shown <= 0) break;
             EffectShape& seal = b.add(EffectKind::GroundRune, {}, def.radius, STEADY_RUNE_AGE);
-            seal.alpha = 0.7f * shown, seal.yaw = time * 0.4f;
-            b.add(EffectKind::Rays, {}, def.radius * 0.95f, STEADY_RUNE_AGE).height = 0.6f + 0.8f * shown;
+            seal.alpha = 0.5f * shown, seal.yaw = time * 0.4f;
             break;
         }
         case AbilityId::PhantomGuard:
@@ -470,50 +448,32 @@ void appendMastery(const SkillDef& def, float time, float shown, const EffectAnc
     const float tall = anchor.scale;
     if (tier >= 1) {
         Brush b = brush(0);
-        EffectShape& rune = b.add(EffectKind::GroundRune, {}, 1.1f + 0.25f * float(tier), STEADY_RUNE_AGE);
-        rune.alpha = 0.8f * shown, rune.yaw = time * 1.5f;
+        EffectShape& rune = b.add(EffectKind::GroundRune, {}, 1.0f + 0.12f * float(tier), STEADY_RUNE_AGE);
+        rune.alpha = 0.45f * shown, rune.yaw = time * 1.5f;
     }
     if (tier >= 2) {
-        for (int k = 0; k < 3; ++k) {
+        for (int k = 0; k < 2; ++k) {
             Brush b = brush(k);
-            const float angle = time * 4.0f + TURN * float(k) / 3;
-            b.add(EffectKind::Orb, around(angle, 0.9f, (1.0f + 0.35f * std::sin(time * 5 + float(k) * 2)) * tall), 0.13f, 0.2f).alpha = shown;
+            b.add(EffectKind::Orb, around(time * 4.0f + TURN * float(k) / 2, 0.8f, 1.0f * tall), 0.09f, 0.2f).alpha = 0.8f * shown;
         }
-        Brush b = brush(1);
-        b.add(EffectKind::GearRing, {0, 2.25f * tall, 0}, 0.55f, STEADY_RUNE_AGE).alpha = shown;
     }
     if (tier >= 3) {
-        for (int k = 0; k < 4; ++k) {
-            Brush b = brush(k);
-            EffectShape& column = b.add(EffectKind::Pillar, around(-time * 2.0f + TURN * float(k) / 4, 1.8f, 0), 0.11f, STEADY_RUNE_AGE);
-            column.height = 2.2f + 0.6f * std::sin(time * 6 + float(k)), column.alpha = 0.75f * shown;
-        }
         Brush b = brush(2);
-        EffectShape& funnel = b.add(EffectKind::Spiral, {0, 0.05f, 0}, 0.85f, std::fmod(time * 1.3f, 1.0f));
-        funnel.height = 2.4f, funnel.span = 2.4f, funnel.alpha = 0.8f * shown;
+        EffectShape& funnel = b.add(EffectKind::Spiral, {0, 0.05f, 0}, 0.75f, std::fmod(time * 1.3f, 1.0f));
+        funnel.height = 1.6f, funnel.span = 1.6f, funnel.alpha = 0.5f * shown;
     }
     if (tier < MASTERY_TIERS) return;
-    for (int k = 0; k < 8; ++k) {
+    for (int k = 0; k < 3; ++k) {
         Brush b = brush(k);
-        EffectShape& blade = b.add(EffectKind::Slash, {0, 1.15f * tall, 0}, 1.55f, 0.3f);
-        blade.yaw = time * 7.0f + TURN * float(k) / 8, blade.span = 0.45f, blade.height = 0.45f * std::sin(TURN * float(k) / 8), blade.alpha = shown;
-        const float rise = std::fmod(time * 1.4f + float(k) * 0.125f, 1.0f);
-        b.add(EffectKind::Star, around(TURN * float(k) / 8 + time, 1.2f + rise, 3.2f * rise), 0.34f, rise).alpha = shown;
+        const float rise = std::fmod(time * 1.4f + float(k) / 3, 1.0f);
+        b.add(EffectKind::Star, around(TURN * float(k) / 3 + time, 0.8f, 2.0f * rise), 0.24f, rise).alpha = 0.8f * shown;
     }
-    for (int k = 0; k < 2; ++k) {
-        Brush b = brush(k + 1);
-        EffectShape& rune = b.add(EffectKind::GroundRune, {}, 3.4f - 1.2f * float(k), STEADY_RUNE_AGE);
-        rune.alpha = 0.65f * shown, rune.yaw = time * (k == 0 ? -0.8f : 2.2f);
-    }
-    Brush b = brush(0);
-    EffectShape& crown = b.add(EffectKind::Rays, {0, 2.3f * tall, 0}, 0.9f, STEADY_RUNE_AGE);
-    crown.height = 1.4f, crown.alpha = shown;
 }
 
 }  // namespace
 
 void AbilityVisualController::appendLayers(const SkillDef& def, float time, const EffectAnchor& anchor, Vec2 direction, std::vector<EffectShape>& out) {
-    constexpr int MOST_OF_A_KIND = 4;
+    constexpr int MOST_OF_A_KIND = 2;
     constexpr float FADE_IN = 0.1f, GEAR_SPEED = 5.0f, ARC_SPEED = 9.0f;
     const EvolutionLook& look = def.evolution;
     const float shown = std::clamp(std::min(time / FADE_IN, (def.length - time) / (2 * FADE_IN)), 0.0f, 1.0f);
@@ -620,6 +580,29 @@ void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, Ab
             if (vfx == AbilityVfx::GroundCrack) b.add(EffectKind::GroundCrack, {}, reach * 0.8f, progress);
             return;
     }
+}
+
+bool isFellowHero(const WorldSim& sim, int actor, int viewer) {
+    if (actor == viewer) return false;
+    const Actor* a = sim.find(actor);
+    return a && a->slot >= 0 && a->faction == Faction::Player && !a->external;
+}
+
+bool sheltersAllies(const AbilityZone& zone) {
+    const ZoneDef& def = zoneDef(abilityDef(zone.ability, zone.build), zone.part);
+    return def.heal > 0 || def.shield > 0 || def.guard > 0;
+}
+
+void appendShelter(const AbilityZone& zone, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
+    constexpr float FADE = 0.4f, CALM = 0.45f;
+    const ZoneDef& def = zoneDef(abilityDef(zone.ability, zone.build), zone.part);
+    Brush b{def.heal > 0 ? effectPalette(AbilityId::LanternPulse) : effectPalette(AbilityId::AetherPulse), anchor, out};
+    EffectShape& ground = b.add(EffectKind::GroundRune, {}, def.radius, STEADY_RUNE_AGE);
+    ground.alpha = CALM * std::clamp(std::min(zone.time / 0.2f, (def.life - zone.time) / FADE), 0.0f, 1.0f);
+}
+
+void soften(std::vector<EffectShape>& shapes, size_t first, float strength) {
+    for (size_t k = first; k < shapes.size(); ++k) shapes[k].alpha *= strength;
 }
 
 void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::vector<EffectShape>& out) {

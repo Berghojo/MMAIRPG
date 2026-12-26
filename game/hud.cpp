@@ -60,6 +60,10 @@ void Game::showUi(const std::string& which) {
         partyPanel_ = true;
         return;
     }
+    if (which == "landung") {
+        fallInBattle();
+        return;
+    }
     if (which == "welt") {
         worldPanel_ = true;
         return;
@@ -177,7 +181,7 @@ void Game::drawHud(int w, int h) {
             K.text("Ihr seid gefallen", float(w) / 2, float(h) * 0.42f, K.title(58, hud::HOSTILE).at(Align::Center, VAlign::Middle));
             K.ornament(float(w) / 2, float(h) * 0.42f + 44 * u, 420 * u, hud::withAlpha(hud::HOSTILE, 0.8f));
             const Actor& p = sim_->player();
-            if (const AirDrop* drop = sim_->run().active ? nullptr : sim_->airDropFor({p.anim.pos.x, p.anim.pos.z}))
+            if (const AirDrop* drop = sim_->run().active || sim_->awaitsAirDropChoice() ? nullptr : sim_->airDropFor({p.anim.pos.x, p.anim.pos.z}))
                 K.text(fmt("Luftabwurf ueber %s in %.0f s", drop->name.c_str(), double(std::ceil(std::max(0.0f, RESPAWN_SECONDS - p.deadTime)))), float(w) / 2, float(h) * 0.42f + 72 * u,
                        K.label(17, hud::TEXT).at(Align::Center, VAlign::Middle));
         } else if (sim_->player().anim.diving) {
@@ -192,7 +196,7 @@ void Game::drawHud(int w, int h) {
             K.keycap("ESC", textLeft - 6 * u - K.keycapWidth("ESC", kh), y, kh);
         }
     }
-    if (districtMap_) minimap_->drawDistrict(K, w, h, map_, *sim_, pins());
+    if (districtMap_) minimap_->drawDistrict(K, w, h, map_, *sim_, pins(), airDropUnderMouse());
     if (profiler_) drawProfiler(K);
     if (heroMenu_.isOpen()) drawHeroMenu(w, h);
     if (legendaryMenu_.isOpen()) drawLegendary(w, h);

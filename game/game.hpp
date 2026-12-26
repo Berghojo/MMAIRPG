@@ -185,6 +185,8 @@ public:
     /** Headless demo: a hostile appears on the plaza; guards engage, civilians flee. */
     void townFight();
     void dropFromSky();
+    /** The hero falls at once: the landing map opens. */
+    void fallInBattle();
     // ---- /NPC
     /** Uploads every streamed texture level now (headless screenshots want final resolution). */
     void finishTextureStreaming();
@@ -331,6 +333,9 @@ private:
     bool updateEvolution(mm::Input& in);
     bool updateDistrictMap(mm::Input& in);
     void readMapMouse(mm::Input& in);
+    void readLandingMouse(const mm::Input& in);
+    const AirDrop* airDropUnderMouse() const;
+    bool landingMap_ = false;
     MapPins& pins() { return mapPins_[size_t(map_.id)]; }
     Rect districtExtent() const;
     void readEvolutionMouse(mm::Input& in);
@@ -680,6 +685,8 @@ private:
     std::vector<LiveFlourish> flourishes_;
     void addBodyConditions(const Actor& a);
     void addFlourishes(float dt);
+    void addShelters(int viewer, float reach);
+    void addAbilityDebug(float reach);
     struct FlashLight {
         mm::Vec3 pos;
         float radius;

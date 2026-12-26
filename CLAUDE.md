@@ -294,6 +294,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Relic looks (`game/content/relic_looks.*`) are one byte per slot on top of an ordinary class piece (`Appearance::relics`) and never touch stats. Models come from
   `outfits/relic_sets.py`, `armour/relic_heads.py`, `weapons/relic_weapons.py`, `relics/ornaments.py` (no `.blend` committed, the scripts are the source); parts of hand 3 and 4
   are the moving ornaments. After changing models or `COLOURS` rerun `tools/bake_legendary_icons.py`. Look at them with `--showcase klassen --legendaer <boss>[,0..2]`.
+- Effects are private: `addAbilityEffects` and `spawnEffects` (game.cpp) skip fellow heroes (`isFellowHero`) except for ground that shelters allies (`appendShelter`).
+  A new ability picture or event must keep that rule, and own effects stay quiet (`EFFECT_STRENGTH`).
+- Respawn: the client calls `letHeroChooseAirDrop(true)`, the fallen hero then waits for `chooseAirDrop` (landing map, `Minimap::landingSheet`, `--ui landung`); tests and self-playing headless runs (`autoplay_`) keep the automatic drop.
 - Enemy factions (docs/GEGNER.md): `assets/enemies/<faction>.json` -> `game/content/enemy_defs.*` (`EnemyCatalog`, strict loader: a
   file with any problem is rejected with its path). Enemies have **no level**: factions are equally strong per rank (test), and health follows the
   square root of the hero's power (`HERO_MIGHT_SHARE`). `WorldSim::setEnemies` switches the roaming enemies on (tests without it

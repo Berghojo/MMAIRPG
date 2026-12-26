@@ -44,15 +44,18 @@ danach keinen Weg mehr hat. Punkte: 8 zu Beginn und 4 je Stufe; ein volles Netz 
 
 ## Meisterschaft
 
-Je mehr Knoten eine Faehigkeit hat, desto praechtiger wird sie (`masteryTier`, `NODES_FOR_TIER`). Jede Stufe behaelt,
+Je mehr Knoten eine Faehigkeit hat, desto reicher wird sie (`masteryTier`, `NODES_FOR_TIER`). Jede Stufe behaelt,
 was die davor hatte:
 
 | Stufe | ab Knoten | Dazu kommt |
 |---|---|---|
 | 1 | 6 | drehende Bodenrune |
-| 2 | 18 | kreisende Kugeln, Zahnrad ueber dem Kopf |
-| 3 | 35 | Lichtsaeulen, Spirale; Druckwellen und Stern bei jeder Wirkung |
-| 4 | 60 | Klingenkranz, aufsteigende Sterne, Strahlenkrone, Bodenriss und Funkenkranz; eine zusaetzliche Drehung der Figur |
+| 2 | 18 | zwei kreisende Kugeln |
+| 3 | 35 | Spirale; eine Druckwelle bei jeder Wirkung |
+| 4 | 60 | drei aufsteigende Sterne, ein Stern bei jeder Wirkung; eine zusaetzliche Drehung der Figur |
+
+Diese Bilder sieht nur der eigene Held (`isFellowHero`, `appendShelter`): von Mitspielern bleibt allein der Boden, in dem Verbuendete stehen sollen.
+Mit `"mobile": true` laeuft der Held waehrend der ganzen Faehigkeit.
 
 Mit jeder Stufe holen die Arme weiter aus, und die Treffer erschuettern die Kamera staerker.
 

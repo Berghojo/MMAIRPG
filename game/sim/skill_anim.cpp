@@ -396,10 +396,10 @@ void greatArc(SkillPose& p, float t, const Def& d, float) {
     p.spinePitch = 0.24f * charge + track(t, {{0, 0}, {b.wind, 0}, {b.hit, 0.3f, E::In}, {b.recover, 0.22f}, {b.end, 0}});
     p.drop = 0.2f * charge + 0.18f * bump(b.wind, b.hit, b.recover, b.end, t);
     p.lunge = track(t, {{0, 0}, {b.wind, -0.12f}, {b.hit, 0.18f, E::In}, {b.recover, 0.12f}, {b.end, 0}});
-    strideLegs(p, t, d, {.reach = 0.5f, .lift = 0.1f, .steps = 2, .first = 1, .width = 0.08f});
+    strideLegs(p, t, d, {.reach = 0.55f, .lift = 0.16f, .steps = 3, .first = 1, .width = 0.06f});
 }
 
-void steamMoon(SkillPose& p, float t, const Def& d, float) {
+void steamMoon(SkillPose& p, float t, const Def& d, float side) {
     const Beats b(d);
     bothArms(p, t, b);
     const float after = b.hit + 0.16f;
@@ -411,10 +411,10 @@ void steamMoon(SkillPose& p, float t, const Def& d, float) {
     p.spineRoll = 0.14f * bump(b.arrive, b.hit, after, b.end, t);
     p.spinePitch = track(t, {{0, 0}, {b.arrive, 0.12f}, {b.hit, 0.3f, E::In}, {b.recover, 0.2f}, {b.end, 0}});
     p.drop = 0.22f * bump(0.05f, b.arrive, b.recover, b.end, t);
-    strideLegs(p, t, d, {.reach = 0.36f, .lift = 0.1f, .steps = 2, .first = 0, .width = 0.12f});
+    strideLegs(p, t, d, {.forward = 0.75f, .side = -0.6f * side, .reach = 0.5f, .lift = 0.16f, .steps = 3, .first = 0, .width = 0.08f});
 }
 
-void ironStance(SkillPose& p, float t, const Def& d, float) {
+void ironStance(SkillPose& p, float t, const Def& d, float side) {
     const Beats b(d);
     p.rightWeight = p.leftWeight = envelope(t, b.end, 0.1f, 0.24f);
     const float held = bump(0.0f, 0.18f, b.recover, b.end, t), breathing = 0.02f * std::sin(t * 3.4f) * held;
@@ -424,7 +424,7 @@ void ironStance(SkillPose& p, float t, const Def& d, float) {
     p.spinePitch = 0.1f * held - breathing;
     p.headPitch = -0.05f * held;
     p.drop = 0.17f * held - 0.5f * breathing;
-    strideLegs(p, t, d, {.reach = 0.24f, .lift = 0.06f, .steps = 2, .first = 1, .width = 0.12f});
+    strideLegs(p, t, d, {.forward = 0, .side = -side, .reach = 0.36f, .lift = 0.1f, .steps = 2, .first = side > 0 ? 0 : 1, .width = 0.1f});
 }
 
 void cloudPath(SkillPose& p, float t, const Def& d, float) {
@@ -446,23 +446,24 @@ void cloudPath(SkillPose& p, float t, const Def& d, float) {
 void skySeal(SkillPose& p, float t, const Def& d, float) {
     const Beats b(d);
     bothArms(p, t, b);
-    constexpr float RAISE = 0.42f, SLAM = 0.08f;
-    float pulse = 0, jolt = 0;
+    constexpr float SWING = 0.16f, FOLLOW = 0.07f;
+    const float ready = bump(0.0f, b.wind, b.recover, b.end, t);
+    float sweep = -1, jolt = 0, blow = 1;
     for (int i = 0; i < d.markerCount; ++i) {
         const AbilityMarker& m = d.markers[size_t(i)];
         if (m.cue != AbilityCue::Burst || m.recast) continue;
-        pulse = std::max(pulse, bump(m.time - RAISE, m.time - SLAM, m.time - SLAM, m.time, t));
+        sweep = lerpf(sweep, blow, ease(E::Smooth, std::clamp((t - m.time + SWING) / (SWING + FOLLOW), 0.0f, 1.0f)));
         jolt += decayingShake(t, m.time, 14.0f, 58.0f);
+        blow = -blow;
     }
-    const float planted = bump(0.0f, b.wind, b.arrive, b.end, t);
-    armR(p, lerpf(0.5f, 0.95f, planted) + 0.75f * pulse + 0.05f * jolt, lerpf(-0.2f, -0.05f, planted), lerpf(0.85f, 0.75f, planted) + 0.35f * pulse);
-    armL(p, lerpf(0.65f, 1.0f, planted) + 0.75f * pulse + 0.05f * jolt, lerpf(-0.2f, -0.12f, planted), lerpf(0.95f, 0.8f, planted) + 0.35f * pulse);
-    p.spinePitch = 0.2f * planted - 0.26f * pulse + 0.04f * jolt;
-    p.headPitch = 0.12f * planted - 0.2f * pulse;
-    p.drop = 0.2f * planted - 0.12f * pulse;
-    if (d.motion.distance >= 1) return strideLegs(p, t, d, {.reach = 0.2f, .lift = 0.07f, .steps = 8, .first = 1, .width = 0.12f});
-    p.legOverride = planted;
-    feet(p, 0.1f, -0.12f, 0.15f, -0.15f);
+    sweep *= ready;
+    const float extended = ready * (1.0f - 0.5f * std::abs(sweep));
+    armR(p, lerpf(0.5f, 1.25f, ready) + 0.05f * jolt, -0.2f + 0.85f * sweep, lerpf(0.85f, 0.35f, extended));
+    armL(p, lerpf(0.65f, 1.2f, ready) + 0.05f * jolt, -0.2f + 0.65f * sweep, 0.95f);
+    p.chestYaw = 0.95f * sweep;
+    p.spinePitch = 0.24f * ready + 0.04f * jolt;
+    p.drop = 0.14f * ready;
+    strideLegs(p, t, d, {.reach = 0.5f, .lift = 0.16f, .steps = 3, .first = 1, .width = 0.05f});
 }
 
 using PoseFn = void (*)(SkillPose&, float, const Def&, float side);

@@ -704,6 +704,13 @@ public:
     mm::Vec2 respawnPoint() const;
     /** The fixed place where a hero fallen here comes back: the nearest one clear of the titan. */
     const AirDrop* airDropFor(mm::Vec2 fallen) const;
+    /** With a choice the fallen hero stays down until an open air drop is picked; without one the nearest is taken after RESPAWN_SECONDS. */
+    void letHeroChooseAirDrop(bool choose) { heroChoosesAirDrop_ = choose; }
+    bool awaitsAirDropChoice() const;
+    bool airDropOpen(const AirDrop& drop) const;
+    /** Picks the drop with this id for the fallen hero; false when it is closed, unknown or nobody waits. */
+    bool chooseAirDrop(const std::string& id);
+    const AirDrop* chosenAirDrop() const;
     void airDrop(Actor& hero, const AirDrop& drop);
     /** Hero damage multiplier from loot (persists across runs). */
     float gearScore() const { return gear_; }
@@ -959,6 +966,7 @@ private:
     bool busyMove(Actor& a, mm::Vec2& desired, float& maxSpeed, bool& turn) const;
     static void recoverPools(Actor& a, float dt);
     void rise(Actor& p);
+    bool awayFromTitan(const AirDrop& drop) const;
     void skydive(Actor& p, const PlayerInput& in, float dt);
     void adoptEquipment();
     void updatePlayer(Actor& p, const PlayerInput& in, float dt);
@@ -1342,6 +1350,8 @@ private:
     std::vector<Telegraph> telegraphs_;
     std::vector<Projectile> projectiles_;
     std::vector<AbilityZone> zones_;
+    bool heroChoosesAirDrop_ = false;
+    std::string chosenAirDrop_;
     int nextZone_ = 1;
     bool predicting_ = false;
     Party party_;

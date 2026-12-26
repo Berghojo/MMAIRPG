@@ -126,11 +126,11 @@ constexpr Planned PLAN[] = {
     {AbilityId::SlipstreamStep, ClassId::Schuetze, MotionMode::Dash, 5, 7},
     {AbilityId::ConcussiveField, ClassId::Schuetze, MotionMode::Backstep, 2, 12},
     {AbilityId::OverclockBarrage, ClassId::Schuetze, MotionMode::Strafe, 3, 60},
-    {AbilityId::GreatArc, ClassId::Ronin, MotionMode::Lunge, 3, 8},
-    {AbilityId::SteamMoon, ClassId::Ronin, MotionMode::Lunge, 2, 10},
-    {AbilityId::IronStance, ClassId::Ronin, MotionMode::Lunge, 0, 12},
-    {AbilityId::CloudPath, ClassId::Ronin, MotionMode::Dash, 5, 8},
-    {AbilityId::SkySeal, ClassId::Ronin, MotionMode::Channel, 0, 24},
+    {AbilityId::GreatArc, ClassId::Ronin, MotionMode::Lunge, 4.5f, 6},
+    {AbilityId::SteamMoon, ClassId::Ronin, MotionMode::Curve, 4.5f, 8},
+    {AbilityId::IronStance, ClassId::Ronin, MotionMode::Strafe, 2.5f, 12},
+    {AbilityId::CloudPath, ClassId::Ronin, MotionMode::Dash, 7, 6},
+    {AbilityId::SkySeal, ClassId::Ronin, MotionMode::Dash, 4, 24},
 };
 }  // namespace
 
@@ -146,7 +146,7 @@ TEST("Kampfsystem: fuenfundzwanzig Faehigkeiten mit geplantem Weg, Abklingzeit u
         CHECK(keys.insert(sk.key).second && names.insert(sk.name).second);
         CHECK(std::string(sk.hint).size() > 10 && std::string(sk.hint).size() <= 60);
         CHECK(sk.motion.start > 0 && sk.motion.start < sk.motion.end && sk.motion.end < sk.length);
-        CHECK(sk.impact > 0 && sk.impact < sk.recovery && sk.recovery < sk.length && sk.length <= (sk.motion.distance > 0 ? 1.5f : 4.7f));
+        CHECK(sk.impact > 0 && sk.impact < sk.recovery && sk.recovery < sk.length && sk.length <= (sk.mobile || sk.motion.distance <= 0 ? 4.7f : 1.5f));
         CHECK(sk.cancel.moveFrom < sk.length && sk.cancel.chainFrom < sk.length);
         CHECK(sk.cooldown > 0);
         CHECK(sk.markerCount > 0 && sk.markerCount <= int(game::MAX_ABILITY_MARKERS));
@@ -897,6 +897,39 @@ TEST("Effekte: jede Zone bleibt sichtbar, solange sie wirkt") {
     }
 }
 
+TEST("Effekte: von Mitspielern zaehlt nur Boden, der heilt, schuetzt oder abschirmt") {
+    const auto zoneOf = [](AbilityId id) {
+        game::AbilityZone zone;
+        zone.kind = game::abilityDef(id).zone.kind, zone.ability = id, zone.time = 1;
+        return zone;
+    };
+    CHECK(game::sheltersAllies(zoneOf(AbilityId::RestorationBeacon)));
+    CHECK(game::sheltersAllies(zoneOf(AbilityId::FortressProtocol)));
+    CHECK(!game::sheltersAllies(zoneOf(AbilityId::ClockworkDrone)));
+    CHECK(!game::sheltersAllies(zoneOf(AbilityId::ConcussiveField)));
+    const game::AbilityZone beacon = zoneOf(AbilityId::RestorationBeacon);
+    std::vector<EffectShape> calm, own;
+    game::appendShelter(beacon, {}, calm);
+    game::appendZoneEffect(beacon, {}, own);
+    CHECK(drawable(calm));
+    CHECK_EQ(calm.size(), size_t(1));
+    CHECK(own.size() > calm.size());
+    CHECK_NEAR(calm.front().size, game::abilityDef(AbilityId::RestorationBeacon).zone.radius, 1e-5);
+}
+
+TEST("Effekte: Mitstreiter gelten als fremd, der eigene Held und Gegner nicht") {
+    AbilityWorld w(ClassId::Ronin);
+    w.bringFoe(3);
+    w.sim->fillParty(2);
+    const int own = w.player().id;
+    const auto friendly = std::find_if(w.sim->actors().begin(), w.sim->actors().end(), [](const game::Actor& a) { return a.bot; });
+    CHECK(friendly != w.sim->actors().end());
+    CHECK(game::isFellowHero(*w.sim, friendly->id, own));
+    CHECK(!game::isFellowHero(*w.sim, own, own));
+    CHECK(!game::isFellowHero(*w.sim, w.enemy, own));
+    CHECK(!game::isFellowHero(*w.sim, -1, own));
+}
+
 TEST("Effekte: die Entwickleransicht zeigt den Weg vom Start bis zum geplanten Ziel") {
     AbilityWorld arena(ClassId::Schuetze);
     std::vector<EffectShape> idle;
@@ -977,34 +1010,41 @@ TEST("Ronin: die Eisenruhe beantwortet genau den ersten abgewehrten Treffer und 
         CHECK(w.sim->externalAttack(w.enemy));
         w.run(seconds, {}, TICK, [&] { w.foe().attackCooldown = 100; });
     };
-    w.run(0.15f);
+    w.run(0.36f);
     CHECK_NEAR(healthLost(w), 0, 1e-3);
     CHECK_EQ(w.player().breath, 0);
+    w.bringFoe(1.6f);
     attacked(0.8f);
     const float counter = healthLost(w);
     CHECK(counter > 10);
-    CHECK_EQ(w.player().breath, 1);
+    CHECK_EQ(w.player().breath, 2);
     attacked(0.8f);
     CHECK_NEAR(healthLost(w), counter, 1e-3);
-    CHECK_EQ(w.player().breath, 1);
+    CHECK_EQ(w.player().breath, 2);
     w.run(1.5f, {}, TICK, [&] { w.holdFoe(); });
     CHECK_EQ(w.player().breath, 2);
 }
 
-TEST("Ronin: in der Eisenruhe steht der Koerper still, mit Unerschuetterlich laeuft er") {
-    std::array<float, 2> walked{};
-    for (const int rank : {0, 3}) {
+TEST("Ronin: jede Faehigkeit bringt ihn voran, danach laeuft er sofort weiter") {
+    for (int slot = 0; slot < game::SKILL_SLOTS; ++slot) {
+        const SkillDef& sk = game::classDef(ClassId::Ronin).skills[size_t(slot)];
+        CHECK(sk.motion.distance >= 2.5f);
         AbilityWorld w(ClassId::Ronin);
-        learn(w, IRON_STANCE, FLOW, rank);
-        CHECK(w.sim->useSkill(w.player(), IRON_STANCE, 0));
-        w.run(0.5f, moving({}));
+        CHECK(w.sim->useSkill(w.player(), slot, 0));
+        w.run(sk.motion.end + 0.05f, moving({}));
         const Vec2 before = w.moved();
-        w.run(1.2f, moving(RIGHT));
-        CHECK(w.player().ability.active());
-        walked[rank ? 1 : 0] = length(w.moved() - before);
+        CHECK(length(before) > 2);
+        w.run(0.8f, moving(RIGHT));
+        CHECK(length(w.moved() - before) > 1.5f);
     }
-    CHECK(walked[0] < 0.05f);
-    CHECK(walked[1] > 1.5f);
+}
+
+TEST("Ronin: die Abwehr der Eisenruhe haelt an, waehrend er weiterlaeuft") {
+    AbilityWorld w(ClassId::Ronin);
+    CHECK(w.sim->useSkill(w.player(), IRON_STANCE, 0));
+    w.run(1.2f, moving(RIGHT));
+    CHECK(w.player().fx.guardTime > 0);
+    CHECK(length(w.moved()) > 4);
 }
 
 TEST("Ronin: Stille Uhr verkuerzt mit jedem Impuls nur die anderen Abklingzeiten") {

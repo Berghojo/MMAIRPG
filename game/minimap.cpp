@@ -335,6 +335,17 @@ constexpr float SHEET_TOP = 84.0f, SHEET_BOTTOM = 88.0f, SHEET_SIDE = 48.0f;
 constexpr float SHEET_LABEL_LINE = 17.0f;
 const uint32_t RESTING_SITE = packColor(255, 226, 160);
 const uint32_t STATION = packColor(140, 205, 235);
+constexpr float LANDING_REACH = 34.0f, LANDING_SIZE = 30.0f;
+const uint32_t LANDING = packColor(110, 235, 160);
+const uint32_t LANDING_CHOSEN = packColor(255, 220, 110);
+const uint32_t LANDING_CLOSED = packColor(130, 126, 122);
+
+std::string landingPrompt(const WorldSim& sim) {
+    const AirDrop* chosen = sim.chosenAirDrop();
+    if (!chosen) return "Linksklick auf einen Landepunkt: dort kommst du zurueck";
+    const int seconds = int(std::ceil(std::max(0.0f, RESPAWN_SECONDS - sim.actors()[0].deadTime)));
+    return "Luftabwurf ueber " + chosen->name + " in " + std::to_string(seconds) + " s";
+}
 }
 
 Minimap::Sheet Minimap::districtSheet(int w, int h, float u) const {
@@ -343,6 +354,22 @@ Minimap::Sheet Minimap::districtSheet(int w, int h, float u) const {
     sheet.view = fitMapView(district_, float(w) - 2 * SHEET_SIDE * u, high);
     sheet.half = Vec2{district_.width(), district_.depth()} * (0.5f * sheet.view.pxPerMetre);
     sheet.centre = {float(w) * 0.5f, SHEET_TOP * u + high * 0.5f};
+    return sheet;
+}
+
+Minimap::Sheet Minimap::landingSheet(int w, int h, float u, const WorldSim& sim) const {
+    constexpr float MARGIN = 70.0f;
+    Sheet sheet = districtSheet(w, h, u);
+    const Vec3 fallen = sim.actors()[0].anim.pos;
+    Vec2 low{fallen.x, fallen.z}, high = low;
+    for (const AirDrop& drop : sim.district()->airDrops) {
+        low = {std::min(low.x, drop.at.x), std::min(low.y, drop.at.y)};
+        high = {std::max(high.x, drop.at.x), std::max(high.y, drop.at.y)};
+    }
+    const Vec2 span = high - low + Vec2{2 * MARGIN, 2 * MARGIN};
+    const Vec2 closer = sheet.half * 2.0f;
+    sheet.view.pxPerMetre = std::max(sheet.view.pxPerMetre, std::min(closer.x / span.x, closer.y / span.y));
+    sheet.view.centre = (low + high) * 0.5f;
     return sheet;
 }
 
@@ -355,14 +382,32 @@ bool Minimap::districtPoint(int w, int h, float u, Vec2 px, Vec2& world, float& 
     return true;
 }
 
-void Minimap::drawDistrict(const hud::Kit& K, int w, int h, const MapPlan& map, const WorldSim& sim, const MapPins& pins) {
+const AirDrop* Minimap::airDropAt(int w, int h, float u, Vec2 px, const WorldSim& sim) const {
+    if (!sim.awaitsAirDropChoice()) return nullptr;
+    const Sheet sheet = landingSheet(w, h, u, sim);
+    const AirDrop* under = nullptr;
+    float nearest = LANDING_REACH * u;
+    for (const AirDrop& drop : sim.district()->airDrops) {
+        const float distance = length(sheet.centre + worldToMap(sheet.view, drop.at) - px);
+        if (distance >= nearest || !sim.airDropOpen(drop)) continue;
+        under = &drop, nearest = distance;
+    }
+    return under;
+}
+
+void Minimap::drawDistrict(const hud::Kit& K, int w, int h, const MapPlan& map, const WorldSim& sim, const MapPins& pins, const AirDrop* hovered) {
     if (sim.actors().empty()) return;
     SpriteBatch& batch = K.b;
     const float u = K.u;
-    const Sheet sheet = districtSheet(w, h, u);
+    const bool landing = sim.awaitsAirDropChoice();
+    const Sheet sheet = landing ? landingSheet(w, h, u, sim) : districtSheet(w, h, u);
     const MapView& v = sheet.view;
     const Vec2 centre = sheet.centre, half = sheet.half;
     auto onScreen = [&](Vec2 world) { return centre + worldToMap(v, world); };
+    auto onSheet = [&](Vec2 world) {
+        const Vec2 off = worldToMap(v, world);
+        return std::abs(off.x) < half.x && std::abs(off.y) < half.y;
+    };
 
     batch.rect(0, 0, float(w), float(h), packColor(8, 9, 12, 215));
     K.panel(centre.x - half.x - 6 * u, centre.y - half.y - 6 * u, 2 * half.x + 12 * u, 2 * half.y + 12 * u, hud::GOLD);
@@ -385,6 +430,19 @@ void Minimap::drawDistrict(const hud::Kit& K, int w, int h, const MapPlan& map, 
         K.text(text, at.x, at.y, st);
     };
 
+    if (landing) {
+        const AirDrop* chosen = sim.chosenAirDrop();
+        for (const AirDrop& drop : sim.district()->airDrops) {
+            const Vec2 px = onScreen(drop.at);
+            const bool open = sim.airDropOpen(drop);
+            const uint32_t colour = !open ? LANDING_CLOSED : &drop == chosen ? LANDING_CHOSEN : LANDING;
+            const float size = LANDING_SIZE * (open && (&drop == hovered || &drop == chosen) ? 1.35f : 1.0f) * u;
+            batch.shape(px.x - size / 2, px.y - size / 2, size, size, ShapeStyle{hud::withAlpha(colour, 0.35f), colour, size / 2, 3 * u});
+            icon(DIAMOND, px, size * 0.5f, colour);
+            label(open ? drop.name : drop.name + " (Titan)", px + Vec2{0, size / 2 + 11 * u}, colour);
+        }
+    }
+
     // ---- event zones: every site where something can happen, the running events on top
     const EventCatalog* catalog = sim.eventDefs();
     const float zone = std::max(EVENT_ENGAGE_RANGE * v.pxPerMetre, 9 * u);
@@ -392,7 +450,7 @@ void Minimap::drawDistrict(const hud::Kit& K, int w, int h, const MapPlan& map, 
         batch.shape(px.x - zone, px.y - zone, 2 * zone, 2 * zone, ShapeStyle{fill, border, zone, width});
     };
     std::vector<Vec2> sites;
-    if (catalog)
+    if (catalog && !landing)
         for (const EventDef& def : catalog->events) {
             if (def.map != map.info().key) continue;
             for (const EventSite& site : def.sites)
@@ -400,9 +458,11 @@ void Minimap::drawDistrict(const hud::Kit& K, int w, int h, const MapPlan& map, 
         }
     for (const Vec2& s : sites) ring(onScreen(s), hud::withAlpha(RESTING_SITE, 0.22f), hud::withAlpha(RESTING_SITE, 0.9f), 1.5f * u);
     if (catalog)
-        for (const WorldEvent& e : sim.worldEvents()) ring(onScreen(sim.eventFocus(e)), packColor(232, 100, 30, 130), packColor(255, 205, 70), 2.5f * u);
+        for (const WorldEvent& e : sim.worldEvents())
+            if (!landing) ring(onScreen(sim.eventFocus(e)), packColor(232, 100, 30, 130), packColor(255, 205, 70), 2.5f * u);
 
     for (const ElevatorSite& e : map.elevators) {
+        if (landing) break;
         const Vec2 px = onScreen(e.pos);
         icon(SQUARE, px, 15 * u, STATION);
         label(e.label, px + Vec2{0, 16 * u}, STATION);
@@ -412,15 +472,17 @@ void Minimap::drawDistrict(const hud::Kit& K, int w, int h, const MapPlan& map, 
     if (catalog)
         for (const WorldEvent& e : sim.worldEvents()) {
             const Vec2 focus = sim.eventFocus(e), px = onScreen(focus);
+            if (!onSheet(focus)) continue;
             icon(DIAMOND, px, 20 * u, packColor(255, 205, 70));
-            label(catalog->events[size_t(e.def)].name + "  " + metresTo(focus), px + Vec2{0, zone + 10 * u}, hud::GOLD);
+            label(catalog->events[size_t(e.def)].name + "  " + metresTo(focus), px + Vec2{0, landing ? 18 * u : zone + 10 * u}, hud::GOLD);
         }
     for (const Actor& a : sim.actors())
-        if (a.slot >= 0 && a.id != p.id && !a.external)
+        if (a.slot >= 0 && a.id != p.id && !a.external && onSheet({a.anim.pos.x, a.anim.pos.z}))
             icon(DOT, onScreen({a.anim.pos.x, a.anim.pos.z}), 8 * u, a.alive() ? roleColour(uint8_t(classDef(a.cls).role)) : packColor(120, 120, 115));
     icon(ARROW, onScreen({p.anim.pos.x, p.anim.pos.z}), 24 * u, packColor(90, 235, 130), mapSpriteRotation({std::sin(p.anim.yaw), std::cos(p.anim.yaw)}));
 
     for (const MapPin& pin : pins.all()) {
+        if (!onSheet(pin.at)) continue;
         const Vec2 px = onScreen(pin.at);
         const float size = 20 * u;
         batch.shape(px.x - size / 2, px.y - size / 2, size, size, ShapeStyle{PIN_COLOURS[pin.colour], packColor(12, 12, 14), size / 2, 2.5f * u});
@@ -429,7 +491,7 @@ void Minimap::drawDistrict(const hud::Kit& K, int w, int h, const MapPlan& map, 
     }
 
     // ---- title above, legend below
-    K.text(map.info().name, centre.x, 42 * u, K.title(32, hud::TEXT).at(Align::Center, VAlign::Middle));
+    K.text(landing ? std::string("Waehle deinen Landepunkt") : std::string(map.info().name), centre.x, 42 * u, K.title(32, hud::TEXT).at(Align::Center, VAlign::Middle));
     const float y = float(h) - 56 * u;
     const TextStyle st = K.body(15, hud::TEXT).at(Align::Left, VAlign::Middle);
     struct Entry {
@@ -437,9 +499,11 @@ void Minimap::drawDistrict(const hud::Kit& K, int w, int h, const MapPlan& map, 
         uint32_t colour;
         const char* text;
     };
-    std::vector<Entry> legend{{ARROW, packColor(90, 235, 130), "Du"}, {SQUARE, STATION, "Bahnhof / Aufzug"}};
-    if (sites.empty()) legend.push_back({RING, hud::FAINT, "Keine Ereignisse in diesem Bezirk"});
-    else legend.insert(legend.end(), {{DIAMOND, packColor(255, 205, 70), "Laufendes Ereignis"}, {RING, RESTING_SITE, "Ereignisort (ruht)"}});
+    std::vector<Entry> legend{{ARROW, packColor(90, 235, 130), "Du"}};
+    if (landing) legend.insert(legend.end(), {{DIAMOND, LANDING, "Landepunkt"}, {DIAMOND, LANDING_CLOSED, "Gesperrt: Titan zu nah"}, {DIAMOND, packColor(255, 205, 70), "Laufendes Ereignis"}});
+    else legend.push_back({SQUARE, STATION, "Bahnhof / Aufzug"});
+    if (!landing && sites.empty()) legend.push_back({RING, hud::FAINT, "Keine Ereignisse in diesem Bezirk"});
+    if (!sites.empty()) legend.insert(legend.end(), {{DIAMOND, packColor(255, 205, 70), "Laufendes Ereignis"}, {RING, RESTING_SITE, "Ereignisort (ruht)"}});
     constexpr float ICON_ROOM = 22.0f, GAP = 30.0f;
     float total = -GAP * u;
     for (const Entry& e : legend) total += (ICON_ROOM + GAP) * u + K.measure(e.text, st);
@@ -449,6 +513,10 @@ void Minimap::drawDistrict(const hud::Kit& K, int w, int h, const MapPlan& map, 
         x += ICON_ROOM * u;
         K.text(e.text, x, y, st);
         x += K.measure(e.text, st) + GAP * u;
+    }
+    if (landing) {
+        K.text(landingPrompt(sim), centre.x, float(h) - 26 * u, K.label(17, sim.chosenAirDrop() ? LANDING_CHOSEN : LANDING).at(Align::Center, VAlign::Middle));
+        return;
     }
     K.text("Linksklick: Markierung setzen oder Farbe wechseln     Rechtsklick: Markierung entfernen", centre.x, float(h) - 28 * u,
            K.body(14, hud::DIM).at(Align::Center, VAlign::Middle));

@@ -30,7 +30,7 @@ constexpr float DRONE_MUZZLE_HEIGHT = 1.7f;
 constexpr float ZONE_GUARD_OVERLAP = 0.15f;
 constexpr float PULL_STOPS_AT = 0.9f;
 constexpr float ECHO_SLOW_SECONDS = 2.0f;
-constexpr float STANCE_WALK = 0.55f;
+constexpr float STANCE_WALK = 0.85f;
 constexpr float ANSWER_SPEED = 11.0f;
 constexpr float ZONE_SHIELD_SECONDS = 6.0f;
 

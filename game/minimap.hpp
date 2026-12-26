@@ -26,6 +26,7 @@ struct Kit;
 struct CityPlan;
 class WorldSim;
 class NpcSim;
+struct AirDrop;
 struct MapPlan;
 
 class Minimap {
@@ -47,7 +48,9 @@ public:
 
     /** The whole district as a sheet over the screen: event zones (running ones bright and named, resting sites faint),
      *  stations and lifts, party, player and pins. Inside an open SpriteBatch. */
-    void drawDistrict(const hud::Kit& K, int w, int h, const MapPlan& map, const WorldSim& sim, const MapPins& pins);
+    void drawDistrict(const hud::Kit& K, int w, int h, const MapPlan& map, const WorldSim& sim, const MapPins& pins, const AirDrop* hovered = nullptr);
+    /** The open air drop under a pixel of the district sheet, null when there is none. */
+    const AirDrop* airDropAt(int w, int h, float u, mm::Vec2 px, const WorldSim& sim) const;
     /** World point under a pixel of the district sheet and the metres `px` pixels span there; false beside the sheet. */
     bool districtPoint(int w, int h, float u, mm::Vec2 px, mm::Vec2& world, float& metresPerPx) const;
 
@@ -67,6 +70,8 @@ private:
         mm::Vec2 centre, half;  // screen px
     };
     Sheet districtSheet(int w, int h, float u) const;
+    /** The same sheet brought close to the air drops and the fallen hero. */
+    Sheet landingSheet(int w, int h, float u, const WorldSim& sim) const;
     void drawSheet(int w, int h, mm::Vec2 screenCentre, mm::Vec2 half, const MapView& v, const Layer& layer, float bezel, int mode);
 
     const DungeonLayout& dungeon_;

@@ -3,16 +3,16 @@
     {
       "id": "ronin_great_arc",
       "name": "Sichelschlag",
-      "hint": "3 m Vorstoss: wuchtiger Bogen zu 26, +1 Atem",
-      "motion": {"mode": "lunge", "distance": 3, "start": 0.4, "end": 0.62, "accelerate": 0.1, "decelerate": 0.35},
-      "phases": {"impact": 0.62, "recovery": 0.78, "length": 1.12},
-      "cancel": {"chainFrom": 0.82, "moveFrom": 0.8},
+      "hint": "4,5 m Vorstoss: schneller Bogen zu 24, +1 Atem",
+      "motion": {"mode": "lunge", "distance": 4.5, "start": 0.16, "end": 0.44, "accelerate": 0.1, "decelerate": 0.25},
+      "phases": {"impact": 0.44, "recovery": 0.56, "length": 0.84},
+      "cancel": {"chainFrom": 0.56, "moveFrom": 0.52},
       "targeting": "soft_enemy",
       "markers": [
-        {"time": 0.4, "cue": "step", "vfx": "dust"},
-        {"time": 0.62, "cue": "strike", "vfx": "slash_left", "shake": 0.4}
+        {"time": 0.16, "cue": "step", "vfx": "dust"},
+        {"time": 0.44, "cue": "strike", "vfx": "slash_left", "shake": 0.25}
       ],
-      "values": {"cooldown": 8, "range": 7, "radius": 3, "halfAngle": 1.2, "pathWidth": 1.2, "damage": 26},
+      "values": {"cooldown": 6, "range": 8, "radius": 3, "halfAngle": 1.2, "pathWidth": 1.2, "damage": 24},
       "breath": {"gain": 1},
       "sounds": {"cast": "skill_charge", "impact": "cleaver_finisher"},
       "directions": [
@@ -40,7 +40,7 @@
               "id": "ronin_great_arc.flow.2",
               "requires": "ronin_great_arc.flow.1",
               "name": "Zweiter Takt",
-              "text": "Danach setzt du {stage.distance} m nach: ein kleinerer Bogen zu 12 Schaden.",
+              "text": "Danach setzt du {stage.distance} m nach: ein kleinerer Bogen zu 11 Schaden.",
               "category": "movement",
               "phase": "aftermath",
               "priority": 120,
@@ -279,16 +279,16 @@
     {
       "id": "ronin_steam_moon",
       "name": "Dampfmond",
-      "hint": "2 m Schritt: Halbmond zu 22 in 4 m, +1 Atem",
-      "motion": {"mode": "lunge", "distance": 2, "start": 0.26, "end": 0.5, "accelerate": 0.15, "decelerate": 0.4},
-      "phases": {"impact": 0.56, "recovery": 0.74, "length": 1.08},
-      "cancel": {"chainFrom": 0.78, "moveFrom": 0.76},
+      "hint": "Bogenlauf 4,5 m ums Ziel: Halbmond zu 22, +1 Atem",
+      "motion": {"mode": "curve", "distance": 4.5, "bend": 2.2, "start": 0.12, "end": 0.48, "accelerate": 0.15, "decelerate": 0.2, "throughBodies": true},
+      "phases": {"impact": 0.5, "recovery": 0.62, "length": 0.92},
+      "cancel": {"chainFrom": 0.62, "moveFrom": 0.58},
       "targeting": "soft_enemy",
       "markers": [
-        {"time": 0.5, "cue": "step", "vfx": "dust"},
-        {"time": 0.56, "cue": "strike", "vfx": "slash_right", "shake": 0.35}
+        {"time": 0.12, "cue": "step", "vfx": "dust"},
+        {"time": 0.5, "cue": "strike", "vfx": "slash_right", "shake": 0.2}
       ],
-      "values": {"cooldown": 10, "range": 7, "radius": 4, "halfAngle": 1.571, "damage": 22},
+      "values": {"cooldown": 8, "range": 7, "radius": 4, "halfAngle": 1.571, "damage": 22},
       "breath": {"gain": 1},
       "sounds": {"cast": "skill_vent", "impact": "cleaver_finisher"},
       "directions": [
@@ -301,7 +301,7 @@
             {
               "id": "ronin_steam_moon.flow.1",
               "name": "Wandelnder Mond",
-              "text": "Der Schritt laesst sich lenken, waehrend er laeuft.",
+              "text": "Der Bogenlauf laesst sich lenken.",
               "category": "movement",
               "phase": "travel",
               "priority": 110,
@@ -330,7 +330,7 @@
               "id": "ronin_steam_moon.flow.3",
               "requires": "ronin_steam_moon.flow.2",
               "name": "Weites Firmament",
-              "text": "Der Schritt reicht 1 m weiter und der Bogen wird 1 m groesser.",
+              "text": "Der Lauf reicht 1 m weiter und der Halbmond wird 1 m groesser.",
               "category": "movement",
               "phase": "travel",
               "priority": 130,
@@ -554,15 +554,15 @@
     {
       "id": "ronin_iron_stance",
       "name": "Eisenruhe",
-      "hint": "2 s Haltung, 20 Schild: Abwehr kontert mit 18",
-      "motion": {"mode": "lunge", "distance": 0, "start": 0.04, "end": 0.34, "accelerate": 0.2, "decelerate": 0.4},
-      "phases": {"impact": 0.1, "recovery": 2, "length": 2.3},
-      "cancel": {"chainFrom": 2.02, "moveFrom": 2.01},
+      "hint": "Seitschritt: 20 Schild, 2 s Abwehr kontert zu 18",
+      "motion": {"mode": "strafe", "distance": 2.5, "start": 0.04, "end": 0.3, "accelerate": 0.1, "decelerate": 0.4},
+      "phases": {"impact": 0.1, "recovery": 0.7, "length": 1},
+      "cancel": {"chainFrom": 0.4, "moveFrom": 0.36},
       "targeting": "soft_enemy",
       "markers": [
         {"time": 0.02, "cue": "guard", "vfx": "dome_burst"},
         {"time": 0.06, "cue": "infuse", "vfx": "none"},
-        {"time": 1.95, "cue": "step", "vfx": "dust"}
+        {"time": 0.3, "cue": "step", "vfx": "dust"}
       ],
       "values": {"cooldown": 12, "range": 7, "radius": 3, "halfAngle": 1.2, "damage": 18, "shield": 20, "guard": 0.1, "guardTime": 2},
       "triggers": [{"on": "warded", "effect": "strike", "limit": 1, "vfx": "counter_arc"}],
@@ -572,20 +572,20 @@
         {
           "id": "flow",
           "name": "Fluss",
-          "text": "Stille ist kein Stillstand.",
+          "text": "Ruhe ist kein Stillstand.",
           "colour": [0.149, 0.949, 0.8],
           "ranks": [
             {
               "id": "ronin_iron_stance.flow.1",
               "name": "Schritt in Stille",
-              "text": "Zu Beginn ein Schritt von 2 m in jede Richtung.",
+              "text": "Der Schritt folgt deiner Eingabe in jede Richtung und reicht 1 m weiter.",
               "category": "movement",
               "phase": "cast",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
               "operations": [
                 {"op": "enable", "flag": "any_direction"},
-                {"op": "add", "stat": "distance", "value": 2}
+                {"op": "add", "stat": "distance", "value": 1}
               ],
               "visual": {"ghosts": 1}
             },
@@ -593,7 +593,7 @@
               "id": "ronin_iron_stance.flow.2",
               "requires": "ronin_iron_stance.flow.1",
               "name": "Antwortschritt",
-              "text": "Nach der ersten Abwehr trittst du {trigger.amount} m auf den Angreifer zu.",
+              "text": "Nach der ersten Abwehr stuermst du {trigger.amount} m auf den Angreifer zu.",
               "category": "movement",
               "phase": "effect",
               "priority": 120,
@@ -607,13 +607,15 @@
               "id": "ronin_iron_stance.flow.3",
               "requires": "ronin_iron_stance.flow.2",
               "name": "Unerschuetterlich",
-              "text": "Du kannst dich in der Haltung bewegen, ohne sie zu verlieren.",
+              "text": "Der Schritt reicht 1,5 m weiter und gleitet unberuehrbar durch Gegner.",
               "category": "movement",
               "phase": "travel",
               "priority": 130,
               "compatibility": {"overlap": "stack"},
               "operations": [
-                {"op": "enable", "flag": "mobile"}
+                {"op": "enable", "flag": "through_bodies"},
+                {"op": "enable", "flag": "evasive"},
+                {"op": "add", "stat": "distance", "value": 1.5}
               ],
               "visual": {"ghosts": 2}
             }
@@ -677,7 +679,7 @@
             {
               "id": "ronin_iron_stance.oath.1",
               "name": "Fester Eid",
-              "text": "10 Schild mehr zu Beginn der Haltung.",
+              "text": "10 Schild mehr zu Beginn.",
               "category": "status",
               "phase": "cast",
               "priority": 310,
@@ -748,7 +750,7 @@
         {
           "id": "ronin_iron_stance.bridge.3",
           "name": "Fliessende Wacht",
-          "text": "Die Haltung endet mit {trigger.amount%} % mehr Tempo fuer {trigger.seconds} s.",
+          "text": "Nach dem Schritt {trigger.seconds} s lang {trigger.amount%} % schneller.",
           "category": "secondary",
           "phase": "aftermath",
           "priority": 420,
@@ -829,16 +831,16 @@
     {
       "id": "ronin_cloud_path",
       "name": "Wolkenpfad",
-      "hint": "5 m Schritt: 12 Schaden im Weg, +1 Atem",
-      "motion": {"mode": "dash", "distance": 5, "start": 0.12, "end": 0.48, "accelerate": 0.15, "decelerate": 0.35},
-      "phases": {"impact": 0.48, "recovery": 0.58, "length": 0.84},
-      "cancel": {"chainFrom": 0.6, "moveFrom": 0.56},
+      "hint": "7 m durch Gegner: 12 Schaden im Weg, +1 Atem",
+      "motion": {"mode": "dash", "distance": 7, "start": 0.06, "end": 0.4, "accelerate": 0.1, "decelerate": 0.25, "throughBodies": true},
+      "phases": {"impact": 0.4, "recovery": 0.48, "length": 0.7},
+      "cancel": {"chainFrom": 0.46, "moveFrom": 0.42},
       "targeting": "free_aim",
       "markers": [
-        {"time": 0.12, "cue": "step", "vfx": "steam_blast", "shake": 0.1},
-        {"time": 0.48, "cue": "step", "vfx": "dust"}
+        {"time": 0.06, "cue": "step", "vfx": "steam_blast", "shake": 0.08},
+        {"time": 0.4, "cue": "step", "vfx": "dust"}
       ],
-      "values": {"cooldown": 8, "range": 7, "pathWidth": 1.2, "damage": 12},
+      "values": {"cooldown": 6, "range": 9, "pathWidth": 1.2, "damage": 12},
       "breath": {"gain": 1},
       "sounds": {"cast": "skill_leap", "impact": "swing_sabre"},
       "directions": [
@@ -880,13 +882,12 @@
               "id": "ronin_cloud_path.flow.3",
               "requires": "ronin_cloud_path.flow.2",
               "name": "Leichter als Dampf",
-              "text": "Der erste Schritt reicht 2,5 m weiter und gleitet unberuehrbar durch Gegner.",
+              "text": "Der erste Schritt reicht 2,5 m weiter und macht unberuehrbar.",
               "category": "movement",
               "phase": "travel",
               "priority": 130,
               "compatibility": {"overlap": "stack"},
               "operations": [
-                {"op": "enable", "flag": "through_bodies"},
                 {"op": "enable", "flag": "evasive"},
                 {"op": "add", "stat": "distance", "value": 2.5}
               ],
@@ -1107,16 +1108,17 @@
     {
       "id": "ronin_sky_seal",
       "name": "Himmelsiegel",
-      "hint": "4 s: vier Impulse zu 12 in 5 m, verbraucht Atem",
-      "motion": {"mode": "channel", "distance": 0, "start": 0.3, "end": 4.1, "accelerate": 0.05, "decelerate": 0.05},
-      "phases": {"impact": 1, "recovery": 4.2, "length": 4.6},
-      "cancel": {"chainFrom": 4.24, "moveFrom": 4.22},
-      "targeting": "self",
+      "hint": "4 m Vorstoss, 4 Hiebe zu 12 im Lauf, zehrt Atem",
+      "motion": {"mode": "dash", "distance": 4, "start": 0.12, "end": 0.42, "accelerate": 0.1, "decelerate": 0.2},
+      "phases": {"impact": 0.5, "recovery": 2.36, "length": 2.65},
+      "cancel": {"chainFrom": 2.36, "moveFrom": 2.32},
+      "mobile": true,
+      "targeting": "free_aim",
       "markers": [
-        {"time": 1, "cue": "burst", "vfx": "ground_rune", "shake": 0.25},
-        {"time": 2, "cue": "burst", "vfx": "shockwave", "shake": 0.25},
-        {"time": 3, "cue": "burst", "vfx": "ground_rune", "shake": 0.25},
-        {"time": 4, "cue": "burst", "vfx": "ground_crack", "shake": 0.5}
+        {"time": 0.5, "cue": "burst", "vfx": "spin_ring", "shake": 0.15},
+        {"time": 1.1, "cue": "burst", "vfx": "spin_ring", "shake": 0.15},
+        {"time": 1.7, "cue": "burst", "vfx": "spin_ring", "shake": 0.15},
+        {"time": 2.3, "cue": "burst", "vfx": "ground_crack", "shake": 0.3}
       ],
       "values": {"cooldown": 24, "range": 8, "radius": 5, "damage": 12},
       "breath": {"power": 0.12},
@@ -1131,13 +1133,14 @@
             {
               "id": "ronin_sky_seal.flow.1",
               "name": "Wanderndes Siegel",
-              "text": "Waehrend der Kanalisierung gehst du 3 m, frei lenkbar.",
+              "text": "Der Vorstoss reicht 2 m weiter und laesst sich lenken.",
               "category": "movement",
               "phase": "travel",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
               "operations": [
-                {"op": "add", "stat": "distance", "value": 3}
+                {"op": "add", "stat": "distance", "value": 2},
+                {"op": "add", "stat": "turnRate", "value": 7}
               ],
               "visual": {"ghosts": 1}
             },
@@ -1159,7 +1162,7 @@
               "id": "ronin_sky_seal.flow.3",
               "requires": "ronin_sky_seal.flow.2",
               "name": "Schwebendes Siegel",
-              "text": "Der Gang reicht 1,5 m weiter und fuehrt durch Gegner hindurch.",
+              "text": "Der Vorstoss reicht 1,5 m weiter und fuehrt durch Gegner hindurch.",
               "category": "movement",
               "phase": "travel",
               "priority": 130,

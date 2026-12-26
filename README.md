@@ -366,14 +366,23 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 | Schuetze | 3 Sogschritt | Sprint 5 m in Laufrichtung, unberuehrbar | 7 s |
 | Schuetze | 4 Druckfeld | 2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s | 12 s |
 | Schuetze | 5 Ueberdrucksalve | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s |
-| Ronin | 1 Sichelschlag | 3 m Vorstoss: wuchtiger Bogen zu 26, +1 Atem | 8 s |
-| Ronin | 2 Dampfmond | 2 m Schritt: Halbmond zu 22 in 4 m, +1 Atem | 10 s |
-| Ronin | 3 Eisenruhe | 2 s Haltung, 20 Schild: Abwehr kontert mit 18, +1 Atem (+2 mit Abwehr) | 12 s |
-| Ronin | 4 Wolkenpfad | 5 m Schritt: 12 Schaden im Weg, +1 Atem | 8 s |
-| Ronin | 5 Himmelsiegel | 4 s: vier Impulse zu 12 in 5 m, verbraucht Atem | 24 s |
+| Ronin | 1 Sichelschlag | 4,5 m Vorstoss: schneller Bogen zu 24, +1 Atem | 6 s |
+| Ronin | 2 Dampfmond | Bogenlauf 4,5 m ums Ziel: Halbmond zu 22, +1 Atem | 8 s |
+| Ronin | 3 Eisenruhe | Seitschritt 2,5 m: 20 Schild, 2 s Abwehr kontert zu 18, +1 Atem (+2 mit Abwehr) | 12 s |
+| Ronin | 4 Wolkenpfad | 7 m durch Gegner: 12 Schaden im Weg, +1 Atem | 6 s |
+| Ronin | 5 Himmelsiegel | 4 m Vorstoss, dann im Lauf vier Hiebe zu 12 in 5 m, verbraucht Atem | 24 s |
 
 **Atem des Ronin:** Jede vollendete Faehigkeit 1 bis 4 gibt einen Punkt, eine Abwehr in der Eisenruhe einen weiteren (hoechstens drei). Das Himmelsiegel
 verbraucht alle Punkte, jeder staerkt seine Impulse um 12 %. Drei Lampen an der Klinge und drei Felder in der Leiste zeigen den Vorrat.
+
+Der Ronin steht bei keiner Faehigkeit still: jede bringt ihn voran, und kurz nach dem Hieb laeuft er wieder frei. Die Abwehr der Eisenruhe haelt dabei an.
+
+**Bilder der Mitspieler:** Von anderen Helden sieht man nur, was einen selbst angeht: Boden, der heilt, schuetzt oder abschirmt, als ruhigen Kreis in
+wahrer Groesse, dazu Heilung und Schilde, die man selbst bekommt. Ihre Hiebe, Wellen, Lichtblitze und Schadenszahlen bleiben aus, ihre Bewegungen und Geschosse nicht.
+Warnflaechen der Gegner sind immer zu sehen.
+
+**Nach dem Tod** oeffnet sich die Bezirkskarte: ein Linksklick waehlt den Landepunkt, frueh gewaehlt geht es nach 4 s weiter. Punkte nahe am Titan sind
+gesperrt. Im Instanzlauf bleibt es beim Eingang.
 
 **Ruestung nach Gewicht:** leicht = Klinge und Feldscher, mittel = Schuetze und Ronin, schwer = Bollwerk. Klassen eines Gewichts koennen dieselben
 Teile tragen; Waffen bleiben bei ihrer Klasse.

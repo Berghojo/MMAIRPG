@@ -53,6 +53,15 @@ void appendCondition(const BodyCondition& condition, float time, const EffectAnc
 float flourishLife(BodyFlourish kind);
 void appendFlourish(BodyFlourish kind, const EffectAnchor& anchor, mm::Vec3 by, float age, std::vector<mm::EffectShape>& out);
 
+/** True for the deeds of a fellow hero: the viewer only sees of them what matters to the viewer. */
+bool isFellowHero(const WorldSim& sim, int actor, int viewer);
+/** Ground that heals, shields or protects allies: the one picture of a fellow hero's ability that everybody sees. */
+bool sheltersAllies(const AbilityZone& zone);
+/** The calm version of such ground: its true reach and nothing else. */
+void appendShelter(const AbilityZone& zone, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
+/** Dims every shape from `first` on. */
+void soften(std::vector<mm::EffectShape>& shapes, size_t first, float strength);
+
 void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
 /** Whoever shows a whole legendary set breathes in the colours of its boss. */
 void appendFullLook(int collection, float time, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
