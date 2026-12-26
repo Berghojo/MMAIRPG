@@ -30,6 +30,8 @@ public:
 
     void startBuild();
     void upload(mm::MeshPool& meshes);
+    /** Waits for the build; empty again after upload(). */
+    const CivilShapeModel& built(const CivilianLook& look);
     bool ready() const { return ready_; }
 
     CivilianOutfit dress(const CivilianLook& look) const;

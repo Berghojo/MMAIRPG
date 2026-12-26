@@ -1,0 +1,82 @@
+{
+  "id": "siegeltraeger",
+  "name": "Die Siegeltraeger",
+  "motto": "Recht vor Furcht!",
+  "map": "innenstadt",
+  "palette": {"cloth": [0.471, 0.184, 0.231], "enamel": [0.894, 0.851, 0.741], "dark": [0.204, 0.204, 0.216], "strap": [0.2, 0.13, 0.09]},
+  "units": [
+    {
+      "id": "siegelgardist", "name": "Siegelgardist", "role": "line", "health": 1.35, "preferred": [0, 3],
+      "barks": ["Im Namen der Stadt!", "Haltet die Gasse!", "Der Weg ist frei!"],
+      "abilities": [
+        {"id": "amtsstoss", "name": "Amtsstoss", "aim": "enemy", "icon": "chevron", "anim": "heavy_swing", "windup": 0.5, "cooldown": 2.4, "reach": 2.5, "damage": 0.65, "turns": true},
+        {"id": "siegelstand", "name": "Siegelstand", "aim": "self", "icon": "shield", "anim": "ward_raise", "windup": 0.8, "cooldown": 12, "guard": 0.3, "seconds": 4, "holds": true},
+        {"id": "schirmwechsel", "name": "Schirmwechsel", "aim": "heroes", "icon": "stitch", "anim": "shield_bash", "windup": 0.6, "cooldown": 14, "reach": 5, "shifts": true, "seconds": 4, "relief": {"curse": 0.1}}
+      ],
+      "look": {"species": "human", "sex": "m", "wear": [
+        {"id": "trousers_straight", "colours": ["dark", "enamel", "strap"]},
+        {"id": "shirt_plain", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_tall", "colours": ["strap", "strap", "strap"]},
+        {"id": "coat_uniform", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "belt_pouches", "colours": ["strap", "strap", "strap"]},
+        {"id": "gloves_leather", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "siegelgardist_mantel", "bone": "chest", "held": "fitted"}, {"model": "siegelgardist_bogen", "bone": "chest"}, {"model": "siegelgardist_schild", "bone": "forearm_l"}, {"model": "siegelgardist_stab", "bone": "hand_r", "held": "grip"}, {"model": "siegelgardist_schurz", "bone": "pelvis", "held": "fitted"}]
+    },
+    {
+      "id": "siegelprueferin", "name": "Siegelprueferin", "role": "specialist", "health": 0.95, "preferred": [7, 14],
+      "barks": ["Dieses Siegel gilt nicht!", "Hier ist die Luecke!", "Antrag abgelehnt!"],
+      "abilities": [
+        {"id": "siegelstich", "name": "Siegelstich", "aim": "enemy", "icon": "chevron", "anim": "eye_bolt", "windup": 0.6, "cooldown": 3.2, "reach": 12, "damage": 0.45},
+        {"id": "gegenzeichnung", "name": "Gegenzeichnung", "aim": "enemy", "icon": "seal", "anim": "signal_lob", "windup": 1.1, "cooldown": 14, "reach": 14, "mark": {"opening": "barrier", "bonus": 0.3, "titan": 0.15, "hits": 1, "seconds": 5, "part": "shield"}},
+        {"id": "aktenzeichen", "name": "Aktenzeichen", "aim": "enemy", "icon": "docket", "anim": "hex_cast", "windup": 0.8, "cooldown": 11, "reach": 12, "mark": {"opening": "caster", "bonus": 0, "titan": 0, "hits": 1, "seconds": 5, "delaysCurse": 1.0}}
+      ],
+      "look": {"species": "elf", "sex": "w", "girth": 90, "hair": "hair_e_crown_bun", "wear": [
+        {"id": "trousers_straight", "colours": ["dark", "enamel", "strap"]},
+        {"id": "blouse", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_tall", "colours": ["dark", "strap", "strap"]},
+        {"id": "coat_long", "colours": ["dark", "cloth", "strap"]},
+        {"id": "belt_plain", "colours": ["strap", "strap", "strap"]},
+        {"id": "gloves_long", "colours": ["dark", "enamel", "strap"]}
+      ]},
+      "gear": [{"model": "siegelprueferin_kragen", "bone": "chest", "held": "fitted"}, {"model": "siegelprueferin_zirkel", "bone": "hand_r", "held": "plumb"}, {"model": "siegelprueferin_patronen", "bone": "pelvis"}, {"model": "siegelprueferin_schurz", "bone": "pelvis", "held": "fitted"}]
+    },
+    {
+      "id": "stadtversorger", "name": "Stadtversorger", "role": "support", "health": 0.9, "preferred": [4, 9],
+      "barks": ["Ein Siegel nach dem anderen!", "Ich sehe Euch!", "Die Stadt atmet."],
+      "abilities": [
+        {"id": "lichtstoss", "name": "Lichtstoss", "aim": "enemy", "icon": "chevron", "anim": "eye_bolt", "windup": 0.5, "cooldown": 4, "reach": 4, "damage": 0.3},
+        {"id": "ruheschein", "name": "Ruheschein", "aim": "friend", "icon": "stitch", "anim": "signal_call", "windup": 0.8, "cooldown": 12, "reach": 9, "heal": 0.08, "healCap": 0.25},
+        {"id": "entlastung", "name": "Entlastung", "aim": "friend", "icon": "drop", "anim": "spore_puff", "windup": 0.9, "cooldown": 14, "reach": 10, "liftsCurse": 1}
+      ],
+      "look": {"species": "human", "sex": "m", "girth": 225, "beard": "beard_c_short", "hair": "hair_h_curls", "wear": [
+        {"id": "trousers_straight", "colours": ["dark", "enamel", "strap"]},
+        {"id": "shirt_plain", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "boots_work", "colours": ["strap", "strap", "strap"]},
+        {"id": "jacket_work", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "apron_cloth", "colours": ["enamel", "cloth", "strap"]},
+        {"id": "belt_plain", "colours": ["strap", "strap", "strap"]},
+        {"id": "gloves_leather", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "stadtversorger_kapuze", "bone": "chest", "held": "fitted"}, {"model": "stadtversorger_kanister", "bone": "pelvis"}, {"model": "stadtversorger_schurz", "bone": "pelvis", "held": "fitted"}, {"model": "stadtversorger_laterne", "bone": "hand_r", "held": "plumb"}]
+    },
+    {
+      "id": "siegelmeisterin_adelheid_voss", "name": "Siegelmeisterin Adelheid Voss", "role": "champion", "health": 2.1, "preferred": [3, 7], "walk": 1.3, "run": 3.6,
+      "barks": ["Dieser Erlass ist nichtig!", "Ich unterzeichne den Sieg.", "Die Strasse gehoert den Buergern!"],
+      "abilities": [
+        {"id": "dienstsiegel", "name": "Dienstsiegel", "aim": "enemy", "icon": "seal", "anim": "boiler_slam", "windup": 0.9, "cooldown": 4.2, "reach": 3, "damage": 0.95, "jolts": true},
+        {"id": "buergerrecht", "name": "Buergerrecht", "aim": "heroes", "icon": "shield", "anim": "signal_call", "windup": 1.0, "cooldown": 18, "reach": 8, "most": 2, "seconds": 5, "relief": {"curse": 0.12}},
+        {"id": "widerruf", "name": "Widerruf", "aim": "enemy", "icon": "seal", "anim": "staff_verdict", "windup": 1.5, "cooldown": 25, "reach": 12, "mark": {"opening": "barrier", "bonus": 0.35, "titan": 0.18, "hits": 2, "seconds": 6, "part": "shield"}}
+      ],
+      "look": {"species": "elf", "sex": "w", "fixed": true, "face": "face_elf_f_b", "hair": "hair_e_crown_bun", "hairColour": 8, "height": 190, "wear": [
+        {"id": "trousers_straight", "colours": ["dark", "enamel", "strap"]},
+        {"id": "blouse", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_tall", "colours": ["dark", "strap", "strap"]},
+        {"id": "coat_long", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "belt_plain", "colours": ["strap", "strap", "strap"]},
+        {"id": "gloves_long", "colours": ["dark", "enamel", "strap"]}
+      ]},
+      "gear": [{"model": "siegelmeisterin_adelheid_voss_rahmen", "bone": "chest"}, {"model": "siegelmeisterin_adelheid_voss_mantel", "bone": "chest", "held": "fitted"}, {"model": "siegelmeisterin_adelheid_voss_schurz", "bone": "pelvis", "held": "fitted"}, {"model": "siegelmeisterin_adelheid_voss_armschienen", "bone": "forearm_l", "held": "fitted"}, {"model": "siegelmeisterin_adelheid_voss_presse", "bone": "ground"}]
+    }
+  ]
+}

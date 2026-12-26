@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "tools/charview/ally_bodies.hpp"
 #include "engine/core/jobs.hpp"
 #include "engine/gfx/image.hpp"
 #include "game/content/appearance.hpp"
@@ -345,6 +346,7 @@ int main(int argc, char** argv) {
         else if (k == "--symbol") iconSlot = std::clamp(std::atoi(val().c_str()), 0, int(game::EQ_WEAPON));
         else if (k == "--obj") obj = val();
         else if (k == "--body-obj") bodyObj = val();
+        else if (k == "--verbuendete") return writeAllyBodies(val()) ? 0 : 1;
         else if (k == "--out") out = val();
         else return std::fprintf(stderr, "unbekannte Option %s\n", k.c_str()), 2;
     }

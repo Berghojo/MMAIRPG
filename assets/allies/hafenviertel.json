@@ -1,0 +1,75 @@
+{
+  "id": "festmacher",
+  "name": "Die Festmacher",
+  "motto": "Was fliegt, wird festgemacht!",
+  "map": "hafenviertel",
+  "palette": {"cloth": [0.714, 0.498, 0.161], "enamel": [0.875, 0.82, 0.706], "dark": [0.29, 0.208, 0.145], "strap": [0.22, 0.15, 0.1]},
+  "units": [
+    {
+      "id": "kaihalter", "name": "Kaihalter", "role": "line", "health": 1.25, "preferred": [0, 4],
+      "barks": ["Fest am Kai!", "Nicht auf meine Planken!", "Leine los!"],
+      "abilities": [
+        {"id": "kaizug", "name": "Kaizug", "aim": "enemy", "icon": "chevron", "anim": "reed_lash", "windup": 0.6, "cooldown": 2.8, "reach": 3, "damage": 0.6, "turns": true},
+        {"id": "leinenwechsel", "name": "Leinenwechsel", "aim": "self", "icon": "hook", "anim": "shield_bash", "windup": 0.5, "cooldown": 12, "shifts": true, "guard": 0.2, "seconds": 3},
+        {"id": "festpunkt", "name": "Festpunkt", "aim": "enemy", "icon": "hook", "anim": "rope_lash", "windup": 0.9, "cooldown": 15, "reach": 5, "slow": 0.2, "slowSeconds": 3}
+      ],
+      "look": {"species": "ratfolk", "sex": "m", "girth": 225, "wear": [
+        {"id": "breeches_puffed", "colours": ["dark", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "wraps", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "vest_work", "colours": ["cloth", "dark", "strap"]},
+        {"id": "belt_pouches", "colours": ["strap", "strap", "strap"]},
+        {"id": "flat_cap", "colours": ["dark", "dark", "strap"]}
+      ]},
+      "gear": [{"model": "kaihalter_schultern", "bone": "chest", "held": "fitted"}, {"model": "kaihalter_trommel", "bone": "pelvis"}, {"model": "kaihalter_haken", "bone": "hand_r", "held": "plumb"}, {"model": "kaihalter_schurz", "bone": "pelvis", "held": "fitted"}]
+    },
+    {
+      "id": "trossenfaengerin", "name": "Trossenfaengerin", "role": "specialist", "health": 0.95, "preferred": [8, 18],
+      "barks": ["Runter mit dir!", "Landen verboten!", "Wer bestellt, der zahlt!"],
+      "abilities": [
+        {"id": "hakenstopp", "name": "Hakenstopp", "aim": "enemy", "icon": "hook", "anim": "rope_lash", "windup": 0.6, "cooldown": 11, "reach": 10, "mark": {"opening": "grapple", "bonus": 0.15, "titan": 0, "hits": 1, "seconds": 5}},
+        {"id": "landezeichen", "name": "Landezeichen", "aim": "enemy", "icon": "arrow", "anim": "signal_call", "windup": 0.8, "cooldown": 16, "reach": 18, "most": 3, "mark": {"opening": "pod", "bonus": 0.15, "titan": 0.1, "hits": 1, "seconds": 5}},
+        {"id": "fangwurf", "name": "Fangwurf", "aim": "enemy", "icon": "hook", "anim": "hook_throw", "windup": 1.0, "cooldown": 13, "reach": 18, "slow": 0.15, "slowSeconds": 3, "mark": {"opening": "glider", "bonus": 0.1, "titan": 0, "hits": 1, "seconds": 4, "grounds": 2}}
+      ],
+      "look": {"species": "ratfolk", "sex": "w", "girth": 80, "wear": [
+        {"id": "breeches_puffed", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "wraps", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "belt_pouches", "colours": ["strap", "strap", "strap"]},
+        {"id": "gloves_leather", "colours": ["dark", "dark", "strap"]},
+        {"id": "neckerchief", "colours": ["cloth", "cloth", "strap"]},
+        {"id": "goggles", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "trossenfaengerin_takelung", "bone": "chest"}, {"model": "trossenfaengerin_reif", "bone": "hand_r", "held": "plumb"}, {"model": "trossenfaengerin_schurz", "bone": "pelvis", "held": "fitted"}]
+    },
+    {
+      "id": "segelflickerin", "name": "Segelflickerin", "role": "support", "health": 0.9, "preferred": [4, 10],
+      "barks": ["Segel dicht!", "Das flicken wir!", "Nicht in den Wind!"],
+      "abilities": [
+        {"id": "rippenklopfer", "name": "Rippenklopfer", "aim": "enemy", "icon": "chevron", "anim": "gauntlet_sweep", "windup": 0.6, "cooldown": 4, "reach": 2, "damage": 0.3},
+        {"id": "flicken", "name": "Flicken", "aim": "friend", "icon": "stitch", "anim": "trap_plant", "windup": 0.8, "cooldown": 13, "reach": 8, "heal": 0.06, "healCap": 0.2},
+        {"id": "windschirm", "name": "Windschirm", "aim": "heroes", "icon": "shield", "anim": "ward_raise", "windup": 1.0, "cooldown": 16, "reach": 8, "most": 2, "seconds": 5, "relief": {"ranged": 0.15}}
+      ],
+      "look": {"species": "human", "sex": "w", "hair": "hair_h_bun", "wear": [
+        {"id": "skirt_long", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_work", "colours": ["strap", "strap", "strap"]},
+        {"id": "vest_work", "colours": ["cloth", "dark", "strap"]},
+        {"id": "belt_plain", "colours": ["strap", "strap", "strap"]},
+        {"id": "gloves_leather", "colours": ["dark", "dark", "strap"]},
+        {"id": "goggles", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "segelflickerin_rolle", "bone": "chest"}, {"model": "segelflickerin_tasche", "bone": "pelvis"}, {"model": "segelflickerin_faecher", "bone": "hand_r", "held": "grip"}, {"model": "segelflickerin_schurz", "bone": "pelvis", "held": "fitted"}]
+    },
+    {
+      "id": "kapitaen_knoten", "name": "Kapitaen Knoten", "role": "champion", "health": 1.9, "preferred": [12, 24], "body": "floater", "walk": 1.4, "run": 3.2,
+      "barks": ["Liegeplatz zugewiesen!", "Unbefugtes Fliegen!", "Danke fuer Ihren Anlauf!"],
+      "abilities": [
+        {"id": "anlegemanoever", "name": "Anlegemanoever", "aim": "enemy", "icon": "hook", "anim": "rope_lash", "windup": 0.9, "cooldown": 5, "reach": 15, "damage": 0.8},
+        {"id": "freie_einfahrt", "name": "Freie Einfahrt", "aim": "heroes", "icon": "arrow", "anim": "signal_call", "windup": 1.0, "cooldown": 18, "reach": 10, "most": 2, "seconds": 4, "relief": {"ranged": 0.1}},
+        {"id": "liegeplatzpflicht", "name": "Liegeplatzpflicht", "aim": "enemy", "icon": "hook", "anim": "hook_throw", "windup": 1.5, "cooldown": 25, "reach": 22, "mark": {"opening": "glider", "bonus": 0.25, "titan": 0.12, "hits": 1, "seconds": 6, "grounds": 2}}
+      ],
+      "gear": [{"model": "kapitaen_knoten_rumpf", "bone": "body"}, {"model": "kapitaen_knoten_propeller_l", "bone": "propeller_l"}, {"model": "kapitaen_knoten_propeller_r", "bone": "propeller_r"}, {"model": "kapitaen_knoten_trommel", "bone": "drum"}, {"model": "kapitaen_knoten_ring", "bone": "ring"}, {"model": "kapitaen_knoten_glocke", "bone": "bell"}]
+    }
+  ]
+}

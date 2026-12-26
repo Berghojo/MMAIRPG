@@ -1,0 +1,84 @@
+{
+  "id": "nullminute",
+  "name": "Die Nullminute",
+  "motto": "Jede Sekunde zaehlt.",
+  "map": "wissenschaftsbezirk",
+  "palette": {"cloth": [0.153, 0.325, 0.263], "enamel": [0.914, 0.878, 0.8], "dark": [0.145, 0.165, 0.176], "strap": [0.21, 0.14, 0.1]},
+  "units": [
+    {
+      "id": "messwart", "name": "Messwart", "role": "line", "health": 1.25, "preferred": [0, 3],
+      "barks": ["Messpunkt gesichert!", "Haltet die Position!", "Abweichung erkannt!"],
+      "abilities": [
+        {"id": "messstoss", "name": "Messstoss", "aim": "enemy", "icon": "chevron", "anim": "staff_sweep", "windup": 0.5, "cooldown": 2.8, "reach": 2.5, "damage": 0.55, "turns": true},
+        {"id": "fixpunkt", "name": "Fixpunkt", "aim": "self", "icon": "shield", "anim": "ward_raise", "windup": 0.8, "cooldown": 14, "guard": 0.25, "seconds": 4, "holds": true, "relief": {"slow": 0.2}},
+        {"id": "abweichung", "name": "Abweichung", "aim": "enemy", "icon": "clock", "anim": "signal_call", "windup": 0.7, "cooldown": 12, "reach": 8, "mark": {"opening": "arrival", "bonus": 0.1, "titan": 0, "hits": 1, "seconds": 4}}
+      ],
+      "look": {"species": "human", "sex": "m", "wear": [
+        {"id": "trousers_straight", "colours": ["dark", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_tall", "colours": ["strap", "strap", "strap"]},
+        {"id": "waistcoat", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "belt_pouches", "colours": ["strap", "strap", "strap"]},
+        {"id": "cravat", "colours": ["dark", "dark", "strap"]},
+        {"id": "gloves_leather", "colours": ["strap", "strap", "strap"]},
+        {"id": "goggles", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "messwart_rahmen", "bone": "chest"}, {"model": "messwart_messlatte", "bone": "hand_r", "held": "plumb"}, {"model": "messwart_koecher", "bone": "pelvis"}, {"model": "messwart_schurz", "bone": "pelvis", "held": "fitted"}]
+    },
+    {
+      "id": "phasenvermesserin", "name": "Phasenvermesserin", "role": "specialist", "health": 0.95, "preferred": [12, 22],
+      "barks": ["Der Ort steht fest!", "Das Echo kommt!", "Drei, zwei, jetzt!"],
+      "abilities": [
+        {"id": "linsenstich", "name": "Linsenstich", "aim": "enemy", "icon": "chevron", "anim": "eye_bolt", "windup": 0.6, "cooldown": 4, "reach": 16, "damage": 0.35},
+        {"id": "echomessung", "name": "Echomessung", "aim": "heroes", "icon": "clock", "anim": "hex_cast", "windup": 0.8, "cooldown": 14, "reach": 18, "seconds": 3, "relief": {"hazard": 0.1}},
+        {"id": "vorhersage", "name": "Vorhersage", "aim": "enemy", "icon": "clock", "anim": "signal_lob", "windup": 1.0, "cooldown": 12, "reach": 20, "mark": {"opening": "forecast", "bonus": 0.2, "titan": 0.1, "hits": 1, "seconds": 4}}
+      ],
+      "look": {"species": "elf", "sex": "w", "girth": 80, "height": 185, "hair": "hair_e_crown_bun", "wear": [
+        {"id": "trousers_straight", "colours": ["dark", "enamel", "strap"]},
+        {"id": "blouse", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_tall", "colours": ["dark", "strap", "strap"]},
+        {"id": "coat_long", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "belt_plain", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "phasenvermesserin_schiene", "bone": "hand_r", "held": "plumb"}, {"model": "phasenvermesserin_stativ", "bone": "pelvis"}, {"model": "phasenvermesserin_kragen", "bone": "chest", "held": "fitted"}, {"model": "phasenvermesserin_schurz", "bone": "pelvis", "held": "fitted"}]
+    },
+    {
+      "id": "protokollantin", "name": "Protokollantin", "role": "support", "health": 0.85, "preferred": [6, 14],
+      "barks": ["Das ist vermerkt!", "Die Zeit bleibt Euch!", "Keine Wiederholung!"],
+      "abilities": [
+        {"id": "zwischenstand", "name": "Zwischenstand", "aim": "friend", "icon": "stitch", "anim": "trap_plant", "windup": 0.8, "cooldown": 13, "reach": 8, "heal": 0.06, "healCap": 0.2},
+        {"id": "wiederholungsvermerk", "name": "Wiederholungsvermerk", "aim": "enemy", "icon": "docket", "anim": "signal_call", "windup": 1.0, "cooldown": 14, "reach": 14, "mark": {"opening": "rewound", "bonus": 0.15, "titan": 0, "hits": 1, "seconds": 5}},
+        {"id": "zeitprotokoll", "name": "Zeitprotokoll", "aim": "heroes", "icon": "clock", "anim": "ward_raise", "windup": 0.9, "cooldown": 16, "reach": 12, "seconds": 5, "relief": {"stall": 0.5}}
+      ],
+      "look": {"species": "human", "sex": "w", "girth": 245, "height": 70, "hair": "hair_h_waves", "wear": [
+        {"id": "breeches_puffed", "colours": ["dark", "enamel", "strap"]},
+        {"id": "blouse", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_work", "colours": ["strap", "strap", "strap"]},
+        {"id": "jacket_short", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "belt_plain", "colours": ["strap", "strap", "strap"]},
+        {"id": "goggles", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "protokollantin_walze", "bone": "chest"}, {"model": "protokollantin_walzen", "bone": "pelvis"}, {"model": "protokollantin_register", "bone": "hand_r", "held": "plumb"}]
+    },
+    {
+      "id": "professor_severin_null", "name": "Professor Severin Null", "role": "champion", "health": 1.85, "preferred": [12, 24], "walk": 1.2, "run": 3.2,
+      "barks": ["Exakt wie berechnet!", "Die Nullminute beginnt!", "Ein bemerkenswertes Ergebnis!"],
+      "abilities": [
+        {"id": "kalibrierimpuls", "name": "Kalibrierimpuls", "aim": "enemy", "icon": "clock", "anim": "hex_cast", "windup": 0.9, "cooldown": 5, "reach": 18, "damage": 0.75},
+        {"id": "eichfenster", "name": "Eichfenster", "aim": "heroes", "icon": "clock", "anim": "signal_call", "windup": 1.0, "cooldown": 20, "reach": 10, "most": 2, "seconds": 5, "relief": {"stall": 0.35}},
+        {"id": "nullminute", "name": "Nullminute", "aim": "enemy", "icon": "clock", "anim": "hour_strike", "windup": 1.6, "cooldown": 26, "reach": 24, "mark": {"opening": "forecast", "bonus": 0.2, "titan": 0.12, "hits": 2, "seconds": 5}}
+      ],
+      "look": {"species": "elf", "sex": "m", "fixed": true, "face": "face_elf_m_c", "hair": "hair_e_half_up", "hairColour": 11, "beard": "beard_c_short", "height": 195, "wear": [
+        {"id": "trousers_straight", "colours": ["dark", "enamel", "strap"]},
+        {"id": "shirt_plain", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_tall", "colours": ["strap", "strap", "strap"]},
+        {"id": "waistcoat", "colours": ["dark", "enamel", "strap"]},
+        {"id": "coat_long", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "cravat", "colours": ["dark", "dark", "strap"]},
+        {"id": "belt_plain", "colours": ["strap", "strap", "strap"]},
+        {"id": "gloves_leather", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "professor_severin_null_revers", "bone": "chest", "held": "fitted"}, {"model": "professor_severin_null_schurz", "bone": "pelvis", "held": "fitted"}, {"model": "professor_severin_null_uhrwerk", "bone": "ground"}]
+    }
+  ]
+}

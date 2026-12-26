@@ -457,6 +457,14 @@ void WorldSim::tickSkills(Actor& a, float dt) {
         if (Actor* by = find(f.regenBy)) heal(*by, a, f.regen);
         else a.hp = std::min(a.maxHp, a.hp + f.regen);
     }
+    for (AllyRelief& r : f.relief) r.left = std::max(0.0f, r.left - dt);
+    if (f.aid.ticks > 0 && (f.aid.tick -= dt) <= 0) {
+        f.aid.tick += 1.0f;
+        --f.aid.ticks;
+        const float before = a.hp;
+        a.hp = std::min(a.maxHp, a.hp + f.aid.amount);
+        if (a.hp > before) events_.push_back({CombatEvent::Heal, a.id, a.id, a.hp - before, a.anim.pos + Vec3{0, 1.8f, 0}});
+    }
     if (f.shieldTime > 0 && (f.shieldTime -= dt) <= 0) f.shield = 0;
     a.dashTime = std::max(0.0f, a.dashTime - dt);
     tendCurse(a, dt);
@@ -473,7 +481,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
 void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
     Actor* owner = pr.skill >= 0 ? find(pr.owner) : nullptr;
     if (!owner) {
-        damageFrom(pr.owner, pr.pos, hit, pr.damage, pr.threat);
+        damageFrom(pr.owner, pr.pos, hit, pr.damage * (hit.faction == Faction::Player ? hit.fx.exposure(ReliefFrom::Ranged) : 1.0f), pr.threat);
         if (hit.faction == Faction::Player) {
             afflict(hit, pr.slow, pr.slowTime, pr.knockback, flat(pr.pos) - pr.dir);
             layCurse(hit, pr.curse, pr.owner);

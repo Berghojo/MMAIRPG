@@ -11,6 +11,7 @@
 #include "engine/render/vegetation.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/event_defs.hpp"
+#include "game/sim/ally_roster.hpp"
 #include "game/sim/outfit_phase.hpp"
 #include "game/sim/district_world.hpp"
 #include "game/sim/event_orchestration.hpp"
@@ -56,6 +57,17 @@ struct CurseState {
     float vulnerability() const { return 1.0f + weaken * float(marks); }
 };
 
+/** Share of one kind of harm that a defender keeps off a hero. */
+struct AllyRelief {
+    float share = 0, left = 0;
+};
+
+/** First aid by a defender: whole ticks, one a second. */
+struct AllyAid {
+    float amount = 0, tick = 0;
+    int ticks = 0;
+};
+
 struct SkillEffects {
     float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
     float shield = 0, shieldTime = 0;   // absorbs damage before health
@@ -77,11 +89,14 @@ struct SkillEffects {
     AbilityBuild wardBuild;
     int wardBreath = 0;
     float wardPause = 0;
+    std::array<AllyRelief, RELIEFS> relief{};
+    AllyAid aid;
 
     float damageFactor() const { return powerTime > 0 ? 1.0f + power : 1.0f; }
     float hasteFactor() const { return hasteTime > 0 ? 1.0f + haste : 1.0f; }
     float slowFactor() const { return slowTime > 0 ? 1.0f - slow : 1.0f; }
     float guardFactor() const { return guardTime > 0 ? 1.0f - guard : 1.0f; }
+    float exposure(ReliefFrom from) const { return relief[size_t(from)].left > 0 ? 1.0f - relief[size_t(from)].share : 1.0f; }
     float recoveryFactor() const { return stallTime > 0 ? 1.0f - stall : 1.0f; }
 };
 
@@ -208,6 +223,9 @@ struct EnemyState {
     int waypoint = 0;
     int detours = 0;
     float detour = 0;
+    float dry = 0, dryTime = 0;
+    float arrived = 0, rewound = 0;
+    float joltRest = 0;
 
     bool lesser() const { return mass < 1; }
     float health() const { return lesser() ? LESSER_HEALTH : 1.0f; }
@@ -248,6 +266,7 @@ struct EnemyTrap {
     float damage = 5, slow = 0, slowTime = 0;
     EnemyCurse curse;
     int look = -1;
+    float latched = 0;
 };
 
 struct EnemyPool {
@@ -258,6 +277,12 @@ struct EnemyPool {
     float damage = 0, slow = 0, mend = 0;
     float stall = 0, haste = 0;
     float tick = 0;
+    AllyPoolRelief eased;
+
+    float bite() const { return eased.seconds > 0 ? 1.0f - eased.damage : 1.0f; }
+    float grip() const { return eased.seconds > 0 ? 1.0f - eased.slow : 1.0f; }
+    float hold() const { return eased.seconds > 0 ? 1.0f - eased.stall : 1.0f; }
+    float nourish() const { return eased.seconds > 0 ? 1.0f - eased.mend : 1.0f; }
 };
 
 struct RewardNotice {
@@ -455,6 +480,8 @@ struct Actor {
     float stunned = 0;
     bool cleansing = false;
     EnemyState enemy;
+    AllyState ally;
+    AllyMark mark;
 
     bool alive() const { return hp > 0; }
     bool reachable() const { return alive() && !anim.diving && !enemy.hidden() && colossal != COLOSSAL_BODY; }
@@ -787,6 +814,16 @@ public:
     bool colossusFights() const { return colossus_.body != 0 && colossus_.farewell <= 0; }
     const std::optional<RewardSummary>& districtReward() const { return districtReward_; }
 
+    void setAllies(const AllyCatalog* catalog);
+    const AllyCatalog* allies() const { return allies_; }
+    const AllyUnit* allyUnit(const Actor& a) const { return allies_ ? allies_->unit(a.ally.unit) : nullptr; }
+    const AllyAbility* allyMarkOf(const Actor& a) const;
+    const std::vector<AllySquad>& allySquads() const { return squads_; }
+    const std::vector<AllyCue>& allyCues() const { return allyCues_; }
+    int allyReadiness() const;
+    int alliesOnMap() const;
+    /** Calls the defenders of this map to `at` by hand (developer page, pictures, tests). */
+    int callAlliesTo(mm::Vec2 at, const AllyRoster& roster);
     void setEnemies(const EnemyCatalog* catalog);
     const EnemyCatalog* enemies() const { return enemies_; }
     const EnemyDef* enemyDef(const Actor& a) const { return enemies_ ? enemies_->enemy(a.enemy.def) : nullptr; }
@@ -1165,6 +1202,54 @@ private:
     void raidObjective(Actor& a, const EnemyDef& def, float dt);
     std::vector<int> warbandOf(const EventWave& wave, int raiders, int waveNumber) const;
     void updateEnemyWorld(float dt);
+    // ally_sim.cpp
+    void updateAllies(float dt);
+    void musterForEvents();
+    void musterForTitan();
+    int musterSquad(AllySquad squad, const AllyRoster& roster);
+    int spawnAlly(int unit, const AllySquad& squad, int anchor, float strength);
+    const EnemyDef* localCommon() const;
+    float partyMight(mm::Vec2 at) const;
+    bool allyApproach(AllySquad& squad) const;
+    mm::Vec2 allyFocus(const AllySquad& squad) const;
+    int allyCheckpoint() const;
+    AllySquad* squadOf(int id);
+    void tendSquad(AllySquad& squad, float dt);
+    void settleSquad(int event, bool won);
+    void tendAlly(Actor& a, float dt);
+    void tendAllyMode(Actor& a, const AllySquad& squad, float dt);
+    void enterAllyMode(Actor& a, AllyMode mode);
+    void takePost(Actor& a);
+    void walkAlly(Actor& a, mm::Vec2 goal, float speed, float dt);
+    mm::Vec2 allyPost(const Actor& a, const AllySquad& squad) const;
+    bool allyMayStand(mm::Vec2 at, float floor) const;
+    bool openBetween(mm::Vec2 from, mm::Vec2 to, float floor) const;
+    bool chooseAllyCast(Actor& a, const AllySquad& squad);
+    int allyTarget(const Actor& a, const AllySquad& squad, const AllyAbility& ability, float reach) const;
+    int allyFoe(const Actor& a, const AllySquad& squad, const AllyAbility& ability, float reach) const;
+    int allyFriend(const Actor& a, const AllyAbility& ability) const;
+    int relievedHero(const Actor& a, const AllyAbility& ability) const;
+    int easedPool(const Actor& a, const AllyAbility& ability) const;
+    int latchedTrap(const Actor& a, const AllyAbility& ability) const;
+    bool offersOpening(const Actor& foe, const AllySquad& squad, const AllyMarkDef& mark) const;
+    bool openingRipe(const Actor& foe, const AllyMarkDef& mark, mm::Vec2 from) const;
+    bool claimedByAlly(const Actor& by, int target) const;
+    bool foePresses(const Actor& a, float range) const;
+    void beginAllyCast(Actor& a, int ability, int target);
+    void driveAllyCast(Actor& a, float dt);
+    void releaseAllyCast(Actor& a, const AllyAbility& ability);
+    void allyHits(Actor& a, const AllyAbility& ability, Actor& foe);
+    void layMark(Actor& foe, const Actor& by, int ability);
+    void layMarks(Actor& a, const AllyAbility& ability);
+    void aidFriend(const Actor& a, const AllyAbility& ability, Actor& target);
+    void relieveHeroes(const Actor& a, const AllyAbility& ability);
+    float useMark(const Actor& attacker, Actor& target, mm::Vec2 from);
+    float allyBooked(const Actor* attacker, const Actor& target, float amount);
+    float allyDamageTaken(const Actor* attacker) const;
+    void allyFell(const Actor& a);
+    void tendMarks(float dt);
+    void barkAlly(Actor& a, AllySquad& squad, int line, bool urgent);
+    static void soothe(Actor& target, ReliefFrom from, float share, float seconds);
     bool underWater(const Actor& a) const;
     bool onDryLand(const Actor& a) const;
     void washAshore(float dt);
@@ -1257,6 +1342,11 @@ private:
         int target = 0;
         bool fromPod = false;
     };
+    const AllyCatalog* allies_ = nullptr;
+    std::vector<AllySquad> squads_;
+    std::vector<AllyCue> allyCues_;
+    int nextSquad_ = 1;
+    int titanCheckpoint_ = -1;
     const EnemyCatalog* enemies_ = nullptr;
     std::vector<EnemyGroup> enemyGroups_;
     std::vector<float> groupReadyAt_, factionReadyAt_;
@@ -1337,6 +1427,7 @@ private:
         mm::Vec2 at;
         float scale = 1;
         bool solid = false;
+        bool ally = false, hero = false;
     };
     std::vector<CrowdedBody> crowding_;
     int nextId_ = 1;

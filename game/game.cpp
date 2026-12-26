@@ -131,7 +131,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     hasDungeon_ = map_.undercityLift() >= 0;
     openSave();
 
-    if ((opts_.npcs > 0 && !opts_.studio) || opts_.civilianShowcase) civilians_ = std::make_unique<CivilianKit>();
+    if (!opts_.studio || opts_.civilianShowcase) civilians_ = std::make_unique<CivilianKit>();
     if (civilians_) civilians_->startBuild();
     if (opts_.npcs > 0 && !opts_.studio) crowd_ = std::make_unique<Crowd>(jobs_, *civilians_, opts_.characterLod);
     const RenderSettings preset = RenderSettings::preset(opts_.quality);
@@ -166,6 +166,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     MaterialArrays cityTex = std::move(tex.city);
     loading.step("Stadtbewohner", 0.65f);
     projectileModels_.load(*meshes_);
+    allyView_.load(allyCatalog(), civilians_ && !useCustomPbrCharacters_ ? civilians_.get() : nullptr, *meshes_);
     if (civilians_ && !useCustomPbrCharacters_) civilians_->upload(*meshes_);
     if (crowd_ && !useCustomPbrCharacters_) crowd_->upload(*meshes_);
     buildWalkerMeshes();
@@ -210,6 +211,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     sim_->forceWorldPhase(opts_.forcedPhase);
     if (!opts_.studio) sim_->setEnemies(&enemyCatalog());
     if (!opts_.studio) sim_->setEvents(&eventCatalog(), std::random_device{}());
+    if (!opts_.studio) sim_->setAllies(&allyCatalog());
     if (!opts_.studio) openDistricts();
     if (save_.active()) sim_->restoreProgress(save_.data());
     sim_->raiseLevel(opts_.startLevel);
@@ -541,6 +543,11 @@ void Game::addShowcase() {
     }
     if (showcase_ == SHOWCASE_CIVILIANS) {
         addCivilianShowcase();
+        return;
+    }
+    if (showcase_ == SHOWCASE_ALLIES) {
+        if (const AllyForce* force = civilians_ ? allyCatalog().of(map_.id) : nullptr)
+            allyView_.drawLineup(*force, *civilians_, sim_->ground(), sim_->player().anim.pos, sim_->player().anim.time, opts_.alliesCasting, renderer_->bones, dynamic_);
         return;
     }
     const bool classes = showcase_ == SHOWCASE_CLASSES;
@@ -1709,6 +1716,7 @@ void Game::update(float dt) {
         renderer_->invalidateShadows();
     }
     // ---- end undercity
+    allyView_.hear(*sim_, dt);
     updateNpcs(dt);  // NPC
     updateWalkerEffects(dt);
     spawnEffects();
@@ -2671,10 +2679,10 @@ void Game::updateCamera(float dt) {
     const float tall = portrait ? heights_[size_t(showcase_)] : 1.0f;
     const float civilFocus = camDist_ < 2.1f ? 1.45f : 0.95f;
     const float focusH = portrait ? (camDist_ < 1.2f ? 1.61f : (camDist_ < 2.1f ? 1.38f : 0.96f))
-                         : showcase_ == SHOWCASE_CIVILIANS ? civilFocus
+                         : showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? civilFocus
                          : (flying ? 1.72f : 1.55f);
     const Vec3 target = p.anim.pos + Vec3{0, focusH * tall, 0};
-    const float k = portrait || showcase_ == SHOWCASE_CIVILIANS ? 1.0f : (1.0f - std::exp(-dt * (flying ? 22.0f : 12.0f)));
+    const float k = portrait || showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? 1.0f : (1.0f - std::exp(-dt * (flying ? 22.0f : 12.0f)));
     constexpr float CUT_BEYOND = 25.0f;
     if (p.anim.diving && length(target - camFocus_) > CUT_BEYOND) camFocus_ = target, camColState_ = {};
     camFocus_ = camFocus_ + (target - camFocus_) * k;
@@ -2685,7 +2693,7 @@ void Game::updateCamera(float dt) {
     const float pitch = camPitch_ - titanView_ * COLOSSUS_LOOK_UP;
     const Vec3 back{std::sin(camYaw_) * std::cos(pitch), std::sin(pitch), std::cos(camYaw_) * std::cos(pitch)};
     const Vec3 right = normalize(cross(back * -1.0f, {0, 1, 0}));
-    const float wantedShoulder = portrait || showcase_ == SHOWCASE_CIVILIANS ? 0.0f : SHOULDER_OFFSET;
+    const float wantedShoulder = portrait || showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? 0.0f : SHOULDER_OFFSET;
     const bool inside = sim_->run().active;
     Vec3 pivot = camFocus_ + right * wantedShoulder;
     Vec3 eye = pivot + back * camDistSmooth_;
@@ -2858,6 +2866,10 @@ void Game::render(float dt) {
     renderer_->effects.clear();
     addShowcase();
     if (!opts_.studio) addAbilityEffects(dt);
+    if (civilians_ && !arena_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active) {
+        allyView_.draw(*sim_, *civilians_, camera_, opts_.characterLod, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_);
+        charStats_.triangles += allyView_.triangles();
+    }
     if (crowd_ && npcsPopulated_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active && !arena_ &&
         (renderer_->settings.city || renderer_->settings.authoredScene)) {
         if (useCustomPbrCharacters_)

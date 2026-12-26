@@ -8,6 +8,7 @@
 
 #include "engine/core/json.hpp"
 #include "game/content/district_defs.hpp"
+#include "game/sim/ally_roster.hpp"
 #include "game/sim/boss_navigation.hpp"
 
 namespace game {
@@ -86,6 +87,8 @@ struct DistrictStatus {
     EncounterOutcome outcome = EncounterOutcome::None;
     std::map<std::string, Contribution> contributions;
     int structureRevision = 0;
+    int readiness = USUAL_READINESS;
+    float championRest = 0;
 
     float remaining() const { return duration * (1.0f - progress); }
     int flag(const std::string& name) const;
@@ -115,6 +118,8 @@ public:
     float influence(MapId map, InfluenceOn on) const;
     EncounterStatus& encounter(MapId map) { return status_[size_t(map)].encounter; }
     void concludeEncounter(MapId map, EncounterOutcome outcome);
+    void changeReadiness(MapId map, int by);
+    void restChampion(MapId map) { status_[size_t(map)].championRest = CHAMPION_REST_SECONDS; }
     bool atDestination(MapId map) const;
     EncounterOutcome victoryHere(MapId map) const { return atDestination(map) ? EncounterOutcome::Won : EncounterOutcome::Repelled; }
 

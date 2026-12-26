@@ -1,0 +1,84 @@
+{
+  "id": "schachtlotsen",
+  "name": "Die Schachtlotsen",
+  "motto": "Niemand bleibt zurueck.",
+  "map": "dietiefe",
+  "palette": {"cloth": [0.467, 0.482, 0.404], "enamel": [0.847, 0.8, 0.706], "dark": [0.224, 0.212, 0.2], "strap": [0.22, 0.16, 0.12]},
+  "units": [
+    {
+      "id": "gassenhalter", "name": "Gassenhalter", "role": "line", "health": 1.25, "preferred": [0, 3],
+      "barks": ["Hier kommt keiner durch.", "Licht halten!", "Der Weg steht."],
+      "abilities": [
+        {"id": "schrottschlag", "name": "Schrottschlag", "aim": "enemy", "icon": "chevron", "anim": "heavy_swing", "windup": 0.5, "cooldown": 2.6, "reach": 2.5, "damage": 0.6, "turns": true},
+        {"id": "engpass", "name": "Engpass", "aim": "self", "icon": "shield", "anim": "ward_raise", "windup": 0.7, "cooldown": 13, "guard": 0.3, "seconds": 4, "holds": true},
+        {"id": "lichtzeichen", "name": "Lichtzeichen", "aim": "enemy", "icon": "lamp", "anim": "signal_call", "windup": 0.6, "cooldown": 15, "reach": 8, "mark": {"opening": "threat", "bonus": 0.1, "titan": 0, "hits": 1, "seconds": 4}}
+      ],
+      "look": {"species": "ratfolk", "sex": "m", "girth": 225, "wear": [
+        {"id": "trousers_cargo", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "shirt_plain", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "wraps", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "coat_patched", "colours": ["dark", "cloth", "strap"]},
+        {"id": "scarf_wrap", "colours": ["cloth", "cloth", "strap"]},
+        {"id": "belt_pouches", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "gassenhalter_schulter", "bone": "chest", "held": "fitted"}, {"model": "gassenhalter_laterne", "bone": "chest"}, {"model": "gassenhalter_gitter", "bone": "forearm_l"}, {"model": "gassenhalter_brecheisen", "bone": "hand_r", "held": "grip"}, {"model": "gassenhalter_schurz", "bone": "pelvis", "held": "fitted"}]
+    },
+    {
+      "id": "fallenleserin", "name": "Fallenleserin", "role": "specialist", "health": 0.9, "preferred": [5, 12],
+      "barks": ["Da liegt was.", "Nicht auf den Schrott!", "Ich hab sie."],
+      "abilities": [
+        {"id": "kurzer_stoss", "name": "Kurzer Stoss", "aim": "enemy", "icon": "chevron", "anim": "staff_sweep", "windup": 0.5, "cooldown": 3.5, "reach": 3, "damage": 0.4},
+        {"id": "fallenkeil", "name": "Fallenkeil", "aim": "trap", "icon": "latch", "anim": "trap_plant", "windup": 1.1, "cooldown": 16, "reach": 8, "latch": 5},
+        {"id": "spurlesen", "name": "Spurlesen", "aim": "enemy", "icon": "lamp", "anim": "signal_call", "windup": 0.9, "cooldown": 10, "reach": 12, "most": 2, "mark": {"opening": "hidden", "bonus": 0.15, "titan": 0.1, "hits": 1, "seconds": 6}}
+      ],
+      "look": {"species": "ratfolk", "sex": "w", "girth": 80, "wear": [
+        {"id": "trousers_cargo", "colours": ["dark", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "wraps", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "jacket_short", "colours": ["cloth", "dark", "strap"]},
+        {"id": "scarf_wrap", "colours": ["cloth", "cloth", "strap"]},
+        {"id": "belt_pouches", "colours": ["strap", "strap", "strap"]},
+        {"id": "goggles", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "fallenleserin_rechen", "bone": "hand_r", "held": "plumb"}, {"model": "fallenleserin_schurz", "bone": "pelvis", "held": "fitted"}, {"model": "fallenleserin_raeder", "bone": "pelvis"}]
+    },
+    {
+      "id": "wegweiserin", "name": "Wegweiserin", "role": "support", "health": 0.85, "preferred": [6, 14],
+      "barks": ["Hier entlang.", "Atme. Weiter.", "Alle raus."],
+      "abilities": [
+        {"id": "kurzer_verband", "name": "Kurzer Verband", "aim": "friend", "icon": "stitch", "anim": "trap_plant", "windup": 0.8, "cooldown": 14, "reach": 8, "heal": 0.05, "healCap": 0.18},
+        {"id": "notweg", "name": "Notweg", "aim": "heroes", "icon": "arrow", "anim": "signal_call", "windup": 0.7, "cooldown": 14, "reach": 12, "most": 2, "seconds": 5, "relief": {"slow": 0.2}},
+        {"id": "dampfzeichen", "name": "Dampfzeichen", "aim": "pool", "icon": "arrow", "anim": "ward_raise", "windup": 0.9, "cooldown": 15, "reach": 12, "seconds": 5, "relief": {"hazard": 0.2}, "pool": {"seconds": 5, "damage": 0.2}}
+      ],
+      "look": {"species": "human", "sex": "w", "girth": 80, "height": 190, "hair": "hair_h_side_crop", "wear": [
+        {"id": "trousers_straight", "colours": ["dark", "enamel", "strap"]},
+        {"id": "shirt_rolled", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "boots_tall", "colours": ["strap", "strap", "strap"]},
+        {"id": "waistcoat", "colours": ["cloth", "dark", "strap"]},
+        {"id": "coat_long", "colours": ["dark", "cloth", "strap"]},
+        {"id": "scarf_wrap", "colours": ["cloth", "cloth", "strap"]},
+        {"id": "belt_pouches", "colours": ["strap", "strap", "strap"]},
+        {"id": "goggles", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "wegweiserin_schilder", "bone": "chest"}, {"model": "wegweiserin_tafel", "bone": "hand_r", "held": "plumb"}, {"model": "wegweiserin_taschen", "bone": "pelvis"}]
+    },
+    {
+      "id": "mara_schachtlicht_rinne", "name": "Mara Schachtlicht Rinne", "role": "champion", "health": 1.95, "preferred": [8, 16], "walk": 1.2, "run": 3.4,
+      "barks": ["Mein Licht bleibt an.", "Hier ist der Durchgang.", "Keiner bleibt im Dunkeln."],
+      "abilities": [
+        {"id": "lichtkegel", "name": "Lichtkegel", "aim": "enemy", "icon": "lamp", "anim": "furnace_breath", "windup": 0.8, "cooldown": 4, "reach": 12, "damage": 0.65, "jolts": true},
+        {"id": "heimweg", "name": "Heimweg", "aim": "heroes", "icon": "arrow", "anim": "signal_call", "windup": 1.0, "cooldown": 19, "reach": 8, "most": 2, "seconds": 5, "relief": {"hazard": 0.15, "slow": 0.1}},
+        {"id": "letzte_laterne", "name": "Letzte Laterne", "aim": "enemy", "icon": "lamp", "anim": "overpressure", "windup": 1.4, "cooldown": 24, "reach": 18, "most": 3, "mark": {"opening": "hidden", "bonus": 0.25, "titan": 0.12, "hits": 1, "seconds": 7, "part": "weapon"}}
+      ],
+      "look": {"species": "ratfolk", "sex": "w", "fixed": true, "face": "face_rat_f_c", "hair": "mane_r_tied", "hairColour": 10, "girth": 215, "wear": [
+        {"id": "trousers_cargo", "colours": ["dark", "enamel", "strap"]},
+        {"id": "shirt_plain", "colours": ["cloth", "enamel", "strap"]},
+        {"id": "wraps", "colours": ["enamel", "enamel", "strap"]},
+        {"id": "coat_patched", "colours": ["dark", "cloth", "strap"]},
+        {"id": "scarf_wrap", "colours": ["dark", "dark", "strap"]},
+        {"id": "belt_plain", "colours": ["strap", "strap", "strap"]}
+      ]},
+      "gear": [{"model": "mara_schachtlicht_rinne_umhang", "bone": "chest", "held": "fitted"}, {"model": "mara_schachtlicht_rinne_schulter", "bone": "chest", "held": "fitted"}, {"model": "mara_schachtlicht_rinne_scheinwerfer", "bone": "hand_r", "held": "plumb"}, {"model": "mara_schachtlicht_rinne_schurz", "bone": "pelvis", "held": "fitted"}]
+    }
+  ]
+}

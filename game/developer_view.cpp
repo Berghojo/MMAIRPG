@@ -41,6 +41,7 @@ std::string Game::menuEntryText(int entry) const {
         case DeveloperEntry::Skins: return "ALLE LEGENDAEREN SKINS";
         case DeveloperEntry::Unharmed: return sim_->heroUnharmed() ? "UNVERWUNDBAR: AN" : "UNVERWUNDBAR: AUS";
         case DeveloperEntry::Weather: return std::string("WETTER: ") + weatherLabel(opts_.weather);
+        case DeveloperEntry::Allies: return "VERBUENDETE RUFEN";
         case DeveloperEntry::Travel: return "BEZIRK WECHSELN";
         case DeveloperEntry::Titan: return "TITAN";
         case DeveloperEntry::Count: break;
@@ -59,6 +60,7 @@ void Game::obeyMenu(const MenuCommand& cmd) {
         case Kind::AllSkins: return grantAllSkins();
         case Kind::ToggleUnharmed: return sim_->keepHeroUnharmed(!sim_->heroUnharmed());
         case Kind::NextWeather: return chooseNextWeather();
+        case Kind::CallAllies: return callDefenders();
         case Kind::Travel:
             if (!travelTo(cmd.map)) sayDeveloper("Reise jetzt nicht moeglich");
             return;
@@ -88,6 +90,17 @@ void Game::grantAllSkins() {
     for (int c = 0; c < BOSS_COLLECTIONS; ++c) gear.addMaterials(c, std::max(0, TRIAL_MATERIALS - gear.materials(c)));
     sim_->restoreEquipment(gear.state());
     sayDeveloper("alle legendaeren Skins freigeschaltet");
+}
+
+bool Game::callAllies(int readiness) {
+    if (sim_->run().active) return false;
+    const Vec3 at = sim_->player().anim.pos;
+    return sim_->callAlliesTo({at.x, at.z}, allyRoster(readiness, AllyCall::Titan, true, 0)) != 0;
+}
+
+void Game::callDefenders() {
+    const AllyForce* force = allyCatalog().of(map_.id);
+    sayDeveloper(force && callAllies(HIGHEST_READINESS) ? force->name + ": " + force->motto : "hier ist kein Platz fuer Verbuendete");
 }
 
 bool Game::travelTo(MapId target) {

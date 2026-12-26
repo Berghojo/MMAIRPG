@@ -188,6 +188,7 @@ float WorldSim::colossalDamageTaken(const Actor& target) const {
 
 void WorldSim::creditColossalDamage(int attacker, const Actor& target, float amount) {
     const Actor* by = find(attacker);
+    if (by && by->ally.active()) return;
     const float share = std::min(amount, target.hp) / std::max(1.0f, target.maxHp);
     const bool body = target.colossal < 0;
     if (body && colossus_.channel > 0) colossus_.channelDamage += share;
@@ -320,7 +321,10 @@ void WorldSim::tendParts(const DistrictDef& def, float dt) {
     }
     float mending = 0;
     for (size_t i = 0; i < e.parts.size(); ++i)
-        if (def.colossus.parts[i].role == PartRole::Mender && e.parts[i].health > 0) mending += def.colossus.parts[i].mend;
+        if (def.colossus.parts[i].role == PartRole::Mender && e.parts[i].health > 0) {
+            const Actor* part = i < colossus_.parts.size() ? find(colossus_.parts[i]) : nullptr;
+            mending += def.colossus.parts[i].mend * (part && part->enemy.dryTime > 0 ? 1.0f - part->enemy.dry : 1.0f);
+        }
     Actor* boss = find(colossus_.body);
     if (boss && boss->alive() && mending > 0 && colossus_.stagger <= 0 && !colossusMarches()) boss->hp = std::min(boss->maxHp, boss->hp + boss->maxHp * mending * dt);
 }

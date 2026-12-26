@@ -708,6 +708,9 @@ void WorldSim::razeAround(Vec2 at, float radius) {
 }
 
 void WorldSim::settleEvent(const WorldEvent& e, EventOutcome outcome) {
+    settleSquad(e.id, outcome == EventOutcome::Success || outcome == EventOutcome::Partial);
+    if (district() && outcome == EventOutcome::Success) districts_->changeReadiness(map_->id, 1);
+    else if (district() && outcome != EventOutcome::Partial && e.begun()) districts_->changeReadiness(map_->id, -1);
     const EventDef& def = eventDefs_->events[size_t(e.def)];
     const size_t index = size_t(e.def);
     if (def.cooldown > 0) {

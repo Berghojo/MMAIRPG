@@ -43,6 +43,7 @@
 #include "game/projectile_models.hpp"
 #include "game/sim/ground_marks.hpp"
 #include "game/sim/npc.hpp"      // NPC
+#include "game/ally_view.hpp"
 #include "game/civilian_view.hpp"
 #include "game/content/minimap_map.hpp"
 #include "game/sim/objective_guide.hpp"
@@ -133,6 +134,7 @@ struct GameOptions {
     // ---- /AUDIO
     std::optional<WorldPhase> forcedPhase;
     bool civilianShowcase = false;
+    bool alliesCasting = false;
     int civilianFirst = 1;
     int civilianCount = 8;
     bool civilianNamed = false;
@@ -172,9 +174,12 @@ public:
     static constexpr int SHOWCASE_CLASSES = int(Archetype::Count) + 1;
     static constexpr int SHOWCASE_ENEMIES = int(Archetype::Count) + 2;
     static constexpr int SHOWCASE_CIVILIANS = int(Archetype::Count) + 3;
+    static constexpr int SHOWCASE_ALLIES = int(Archetype::Count) + 4;
     bool previewEnemies(const std::string& which, const std::string& motion, float seconds);
     bool startEnemyFight(const std::string& id);
     bool visitPatrol();
+    /** Calls the district's defenders to the hero as they would come at `readiness` (0..3). */
+    bool callAllies(int readiness);
     void simulateAhead(float seconds, float step);
     void startDungeon(bool atBoss, int raidBoss = -1);
     bool triggerElevator(int index = 0);
@@ -272,6 +277,7 @@ private:
     void chooseNextLevel();
     void chooseNextWeather();
     void grantAllSkins();
+    void callDefenders();
     void steerTitan(DistrictPhase phase);
     void sayDeveloper(const std::string& text);
     PauseMenu menu_;
@@ -421,6 +427,7 @@ private:
         float age = 0;
     };
     EnemyView enemyView_;
+    AllyView allyView_;
     std::vector<RewardToast> rewardToasts_;
     struct EnemyPreview {
         int def = 0;
