@@ -16,7 +16,7 @@
           "id": "rush",
           "name": "Ansturm",
           "text": "Der Hammer zieht den Koerper mit.",
-          "colour": [0.15, 0.95, 0.8],
+          "colour": [0.96, 0.72, 0.28],
           "ranks": [
             {
               "id": "piston_strike.rush.1",
@@ -32,7 +32,7 @@
                 {"op": "multiply", "stat": "distance", "value": 1.4}
               ],
               "animation": {"lean": 0.15},
-              "visual": {"ghosts": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "piston_strike.rush.2",
@@ -45,7 +45,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "lunge", "aim": "forward", "distance": 1.4, "seconds": 0.24, "recast": 0.6}],
               "animation": {"twist": 0.25},
-              "visual": {"ghosts": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "piston_strike.rush.3",
@@ -57,8 +57,8 @@
               "priority": 130,
               "compatibility": {"overlap": "replace"},
               "operations": [{"op": "reshape", "mode": "leap", "height": 0.8}, {"op": "enable", "flag": "any_direction"}],
-              "animation": {"spins": 1},
-              "visual": {"ghosts": 2}
+              "animation": {"crouch": 0.08, "lean": 0.14},
+              "visual": {"embers": 1}
             }
           ]
         },
@@ -66,7 +66,7 @@
           "id": "steam",
           "name": "Dampf",
           "text": "Jeder Schlag laesst Druck ab.",
-          "colour": [1.0, 0.25, 0.18],
+          "colour": [1.0, 0.36, 0.08],
           "ranks": [
             {
               "id": "piston_strike.steam.1",
@@ -89,7 +89,7 @@
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [{"op": "trigger", "on": "hit", "effect": "chain", "count": 2, "damage": 8, "radius": 5, "limit": 1}],
-              "visual": {"arcs": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "piston_strike.steam.3",
@@ -108,7 +108,7 @@
                   "zone": {"kind": "echo", "life": 0.6, "radius": 3, "damage": 12, "slow": 0.3, "maxAlive": 3}
                 }
               ],
-              "visual": {"embers": 2, "size": 0.15}
+              "visual": {"embers": 1, "size": 0.12}
             }
           ]
         },
@@ -116,7 +116,7 @@
           "id": "plate",
           "name": "Panzerung",
           "text": "Angreifen heisst decken.",
-          "colour": [1.0, 0.68, 0.18],
+          "colour": [1.0, 0.82, 0.36],
           "ranks": [
             {
               "id": "piston_strike.plate.1",
@@ -151,7 +151,7 @@
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [{"op": "trigger", "on": "hit", "effect": "pull", "radius": 5, "amount": 1.8, "limit": 1}],
-              "visual": {"gears": 2}
+              "visual": {"gears": 1}
             }
           ]
         }
@@ -166,7 +166,7 @@
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 10, "radius": 2.8, "knockback": 1}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"embers": 1}
         },
         {
           "id": "piston_strike.bridge.2",
@@ -177,7 +177,7 @@
           "priority": 410,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "hit", "effect": "shield", "amount": 5, "limit": 5}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1}
         },
         {
           "id": "piston_strike.bridge.3",
@@ -188,7 +188,7 @@
           "priority": 420,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "knockback", "value": 0.8}, {"op": "multiply", "stat": "distance", "value": 1.15}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1}
         }
       ],
       "crown": {
@@ -200,8 +200,8 @@
         "priority": 500,
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "damage": 26, "radius": 4, "stun": 0.8}, {"op": "add", "stat": "damage", "value": 6}],
-        "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "animation": {"crouch": 0.06, "lean": 0.12, "reach": 0.2},
+        "visual": {"gears": 1, "embers": 1, "size": 0.12}
       },
       "facets": [
         {"id": "distance", "name": "Kolben-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
@@ -291,7 +291,7 @@
           "id": "advance",
           "name": "Vormarsch",
           "text": "Die Mauer marschiert.",
-          "colour": [0.15, 0.95, 0.8],
+          "colour": [0.96, 0.72, 0.28],
           "ranks": [
             {
               "id": "iron_bastion.advance.1",
@@ -302,7 +302,7 @@
               "priority": 110,
               "compatibility": {"overlap": "stack"},
               "operations": [{"op": "set", "stat": "turnRate", "value": 5}, {"op": "multiply", "stat": "distance", "value": 1.3}],
-              "visual": {"ghosts": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "iron_bastion.advance.2",
@@ -315,7 +315,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "shielded_advance", "aim": "forward", "distance": 2.4, "seconds": 0.36, "recast": 0.6}],
               "animation": {"lean": 0.12},
-              "visual": {"ghosts": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "iron_bastion.advance.3",
@@ -328,7 +328,7 @@
               "compatibility": {"overlap": "stack"},
               "operations": [{"op": "enable", "flag": "through_bodies"}, {"op": "add", "stat": "pathWidth", "value": 1.3}],
               "animation": {"crouch": 0.08},
-              "visual": {"ghosts": 1, "embers": 1}
+              "visual": {"embers": 1}
             }
           ]
         },
@@ -336,7 +336,7 @@
           "id": "reprisal",
           "name": "Vergeltung",
           "text": "Wer die Bastion schlaegt, bereut es.",
-          "colour": [1.0, 0.25, 0.18],
+          "colour": [1.0, 0.36, 0.08],
           "ranks": [
             {
               "id": "iron_bastion.reprisal.1",
@@ -347,7 +347,7 @@
               "priority": 210,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 9, "radius": 2.8}],
-              "visual": {"arcs": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "iron_bastion.reprisal.2",
@@ -359,7 +359,7 @@
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [{"op": "trigger", "on": "warded", "effect": "volley", "count": 3, "angle": 0.25, "damage": 8}],
-              "visual": {"arcs": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "iron_bastion.reprisal.3",
@@ -371,7 +371,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "echo", "life": 1.2, "radius": 5, "damage": 22, "stun": 0.8}}],
-              "visual": {"arcs": 2, "size": 0.15}
+              "visual": {"embers": 1, "size": 0.12}
             }
           ]
         },
@@ -379,7 +379,7 @@
           "id": "wall",
           "name": "Schildwall",
           "text": "Die Bastion schuetzt alle.",
-          "colour": [1.0, 0.68, 0.18],
+          "colour": [1.0, 0.82, 0.36],
           "ranks": [
             {
               "id": "iron_bastion.wall.1",
@@ -414,7 +414,7 @@
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [{"op": "trigger", "on": "warded", "effect": "refund", "seconds": 0.8}],
-              "visual": {"gears": 2}
+              "visual": {"gears": 1}
             }
           ]
         }
@@ -429,7 +429,7 @@
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 8, "radius": 3, "knockback": 2}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"embers": 1}
         },
         {
           "id": "iron_bastion.bridge.2",
@@ -440,7 +440,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "shield", "value": 15}, {"op": "add", "stat": "allyGuard", "value": 0.05}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1}
         },
         {
           "id": "iron_bastion.bridge.3",
@@ -451,7 +451,7 @@
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 3, "radius": 8}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1}
         }
       ],
       "crown": {
@@ -463,8 +463,8 @@
         "priority": 500,
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "vortex", "life": 4, "radius": 5, "tick": 0.5, "damage": 3, "pull": 0.8}}, {"op": "add", "stat": "guard", "value": 0.1}],
-        "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "animation": {"crouch": 0.06, "lean": 0.12, "reach": 0.2},
+        "visual": {"gears": 1, "embers": 1, "size": 0.12}
       },
       "facets": [
         {"id": "distance", "name": "Eisen-Sprungfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
@@ -553,7 +553,7 @@
           "id": "steering",
           "name": "Lenkung",
           "text": "Ein Ansturm ohne Schienen.",
-          "colour": [0.15, 0.95, 0.8],
+          "colour": [0.96, 0.72, 0.28],
           "ranks": [
             {
               "id": "steam_charge.steering.1",
@@ -565,7 +565,7 @@
               "compatibility": {"overlap": "stack"},
               "operations": [{"op": "set", "stat": "turnRate", "value": 4}],
               "animation": {"lean": 0.12},
-              "visual": {"ghosts": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "steam_charge.steering.2",
@@ -577,7 +577,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "dash", "aim": "wish", "distance": 4, "seconds": 0.3, "through": true, "recast": 0.6}],
-              "visual": {"ghosts": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "steam_charge.steering.3",
@@ -590,7 +590,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "leap", "aim": "forward", "distance": 2.6, "seconds": 0.36, "height": 1.0, "recast": 0.8}],
               "animation": {"reach": 0.4},
-              "visual": {"ghosts": 2}
+              "visual": {"embers": 1}
             }
           ]
         },
@@ -598,7 +598,7 @@
           "id": "boiler",
           "name": "Kessel",
           "text": "Alles unter Dampf.",
-          "colour": [1.0, 0.25, 0.18],
+          "colour": [1.0, 0.36, 0.08],
           "ranks": [
             {
               "id": "steam_charge.boiler.1",
@@ -617,7 +617,7 @@
                   "zone": {"kind": "trail", "life": 3, "radius": 1.3, "tick": 0.5, "damage": 5, "maxAlive": 8}
                 }
               ],
-              "visual": {"embers": 2}
+              "visual": {"embers": 1}
             },
             {
               "id": "steam_charge.boiler.2",
@@ -629,7 +629,7 @@
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [{"op": "trigger", "on": "hit", "effect": "burst", "damage": 7, "radius": 2.2, "limit": 3}],
-              "visual": {"arcs": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "steam_charge.boiler.3",
@@ -641,7 +641,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 5, "angle": 0.28, "damage": 11}],
-              "visual": {"arcs": 1, "size": 0.15}
+              "visual": {"embers": 1, "size": 0.12}
             }
           ]
         },
@@ -649,7 +649,7 @@
           "id": "ram",
           "name": "Rammbock",
           "text": "Niemand bleibt stehen.",
-          "colour": [1.0, 0.68, 0.18],
+          "colour": [1.0, 0.82, 0.36],
           "ranks": [
             {
               "id": "steam_charge.ram.1",
@@ -691,7 +691,7 @@
                   "zone": {"kind": "field", "life": 4, "radius": 4, "tick": 0.5, "slow": 0.5, "damage": 2}
                 }
               ],
-              "visual": {"gears": 2}
+              "visual": {"gears": 1}
             }
           ]
         }
@@ -706,7 +706,7 @@
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "stage_end", "effect": "zone", "zone": {"kind": "trail", "life": 3, "radius": 2.4, "tick": 0.5, "damage": 4}}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"embers": 1}
         },
         {
           "id": "steam_charge.bridge.2",
@@ -717,7 +717,7 @@
           "priority": 410,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 25, "seconds": 4}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1}
         },
         {
           "id": "steam_charge.bridge.3",
@@ -728,7 +728,7 @@
           "priority": 420,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "multiply", "stat": "distance", "value": 1.15}, {"op": "add", "stat": "knockback", "value": 1}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1}
         }
       ],
       "crown": {
@@ -740,8 +740,8 @@
         "priority": 500,
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "damage": 22, "radius": 4, "stun": 1}, {"op": "add", "stat": "pathWidth", "value": 0.6}],
-        "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "animation": {"crouch": 0.06, "lean": 0.12, "reach": 0.2},
+        "visual": {"gears": 1, "embers": 1, "size": 0.12}
       },
       "facets": [
         {"id": "distance", "name": "Dampf-Sprungfeder", "text": "+0,07 m Weg.", "add": {"distance": 0.071}},
@@ -812,7 +812,7 @@
           "id": "leap",
           "name": "Sprung",
           "text": "Hoeher, weiter, noch einmal.",
-          "colour": [0.15, 0.95, 0.8],
+          "colour": [0.96, 0.72, 0.28],
           "ranks": [
             {
               "id": "seismic_hammer.leap.1",
@@ -823,7 +823,7 @@
               "priority": 110,
               "compatibility": {"overlap": "stack"},
               "operations": [{"op": "set", "stat": "turnRate", "value": 4}, {"op": "multiply", "stat": "distance", "value": 1.4}],
-              "visual": {"ghosts": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "seismic_hammer.leap.2",
@@ -835,7 +835,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "leap", "aim": "forward", "distance": 2.2, "seconds": 0.4, "height": 0.9, "recast": 0.6}],
-              "visual": {"ghosts": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "seismic_hammer.leap.3",
@@ -847,8 +847,8 @@
               "priority": 130,
               "compatibility": {"overlap": "stack"},
               "operations": [{"op": "enable", "flag": "evasive"}, {"op": "enable", "flag": "through_bodies"}, {"op": "multiply", "stat": "height", "value": 1.8}],
-              "animation": {"spins": 1},
-              "visual": {"ghosts": 2}
+              "animation": {"crouch": 0.08, "lean": 0.14},
+              "visual": {"embers": 1}
             }
           ]
         },
@@ -856,7 +856,7 @@
           "id": "quake",
           "name": "Beben",
           "text": "Die Erde traegt den Schlag weiter.",
-          "colour": [1.0, 0.25, 0.18],
+          "colour": [1.0, 0.36, 0.08],
           "ranks": [
             {
               "id": "seismic_hammer.quake.1",
@@ -867,7 +867,7 @@
               "priority": 210,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "echo", "life": 0.5, "radius": 5.5, "damage": 12}}],
-              "visual": {"arcs": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "seismic_hammer.quake.2",
@@ -879,7 +879,7 @@
               "priority": 220,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "trigger", "on": "effect", "effect": "volley", "count": 5, "angle": 0.35, "damage": 9}],
-              "visual": {"arcs": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "seismic_hammer.quake.3",
@@ -891,7 +891,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [{"op": "trigger", "on": "kill", "effect": "burst", "damage": 20, "radius": 3.2, "depth": 1, "limit": 4}],
-              "visual": {"arcs": 2, "size": 0.15}
+              "visual": {"embers": 1, "size": 0.12}
             }
           ]
         },
@@ -899,7 +899,7 @@
           "id": "foundation",
           "name": "Fundament",
           "text": "Wo der Hammer faellt, steht die Gruppe.",
-          "colour": [1.0, 0.68, 0.18],
+          "colour": [1.0, 0.82, 0.36],
           "ranks": [
             {
               "id": "seismic_hammer.foundation.1",
@@ -941,7 +941,7 @@
                   "zone": {"kind": "field", "life": 5, "radius": 4, "tick": 0.5, "slow": 0.5, "guard": 0.15, "damage": 2}
                 }
               ],
-              "visual": {"gears": 2}
+              "visual": {"gears": 1}
             }
           ]
         }
@@ -956,7 +956,7 @@
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "stage_end", "effect": "zone", "zone": {"kind": "trail", "life": 4, "radius": 3, "tick": 0.6, "damage": 4, "slow": 0.3}}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"embers": 1}
         },
         {
           "id": "seismic_hammer.bridge.2",
@@ -967,7 +967,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "stun", "value": 0.5}, {"op": "add", "stat": "radius", "value": 0.6}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1}
         },
         {
           "id": "seismic_hammer.bridge.3",
@@ -978,7 +978,7 @@
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 6, "amount": 2}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1}
         }
       ],
       "crown": {
@@ -990,8 +990,8 @@
         "priority": 500,
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 10, "damage": 9, "radius": 9}, {"op": "add", "stat": "damage", "value": 10}],
-        "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "animation": {"crouch": 0.06, "lean": 0.12, "reach": 0.2},
+        "visual": {"gears": 1, "embers": 1, "size": 0.12}
       },
       "facets": [
         {"id": "distance", "name": "Beben-Sprungfeder", "text": "+0,03 m Weg.", "add": {"distance": 0.03}},
@@ -1082,7 +1082,7 @@
           "id": "march",
           "name": "Marsch",
           "text": "Die Festung geht mit.",
-          "colour": [0.15, 0.95, 0.8],
+          "colour": [0.96, 0.72, 0.28],
           "ranks": [
             {
               "id": "fortress_protocol.march.1",
@@ -1093,7 +1093,7 @@
               "priority": 110,
               "compatibility": {"overlap": "stack"},
               "operations": [{"op": "enable", "flag": "any_direction"}, {"op": "multiply", "stat": "distance", "value": 1.5}],
-              "visual": {"ghosts": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "fortress_protocol.march.2",
@@ -1105,7 +1105,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "stage", "mode": "shielded_advance", "aim": "wish", "distance": 3, "seconds": 0.5, "recast": 0.5}],
-              "visual": {"ghosts": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "fortress_protocol.march.3",
@@ -1117,7 +1117,7 @@
               "priority": 130,
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 8, "radius": 8}],
-              "visual": {"ghosts": 1, "embers": 1}
+              "visual": {"embers": 1}
             }
           ]
         },
@@ -1125,7 +1125,7 @@
           "id": "battery",
           "name": "Geschuetze",
           "text": "Die Festung schiesst.",
-          "colour": [1.0, 0.25, 0.18],
+          "colour": [1.0, 0.36, 0.08],
           "ranks": [
             {
               "id": "fortress_protocol.battery.1",
@@ -1136,7 +1136,7 @@
               "priority": 210,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [{"op": "trigger", "on": "zone_tick", "effect": "chain", "count": 1, "damage": 5, "radius": 7}],
-              "visual": {"arcs": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "fortress_protocol.battery.2",
@@ -1148,7 +1148,7 @@
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 11, "radius": 4}],
-              "visual": {"arcs": 1}
+              "visual": {"embers": 1}
             },
             {
               "id": "fortress_protocol.battery.3",
@@ -1160,7 +1160,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 45, "radius": 7, "stun": 1.5, "vfx": "ground_crack"}],
-              "visual": {"arcs": 2, "size": 0.2}
+              "visual": {"embers": 1, "size": 0.12}
             }
           ]
         },
@@ -1168,7 +1168,7 @@
           "id": "citadel",
           "name": "Zitadelle",
           "text": "Ein sicherer Ort.",
-          "colour": [1.0, 0.68, 0.18],
+          "colour": [1.0, 0.82, 0.36],
           "ranks": [
             {
               "id": "fortress_protocol.citadel.1",
@@ -1210,7 +1210,7 @@
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [{"op": "trigger", "on": "zone_tick", "effect": "refund", "seconds": 0.4}],
-              "visual": {"gears": 2}
+              "visual": {"gears": 1}
             }
           ]
         }
@@ -1225,7 +1225,7 @@
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "stage_end", "effect": "volley", "count": 6, "damage": 6, "radius": 9}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"embers": 1}
         },
         {
           "id": "fortress_protocol.bridge.2",
@@ -1236,7 +1236,7 @@
           "priority": 410,
           "compatibility": {"overlap": "stack"},
           "operations": [{"op": "add", "stat": "shield", "value": 20}, {"op": "add", "stat": "zone.life", "value": 2}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1}
         },
         {
           "id": "fortress_protocol.bridge.3",
@@ -1247,7 +1247,7 @@
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "effect", "effect": "empower", "amount": 0.15, "seconds": 8, "radius": 10}],
-          "visual": {"gears": 1, "arcs": 1}
+          "visual": {"gears": 1}
         }
       ],
       "crown": {
@@ -1259,8 +1259,8 @@
         "priority": 500,
         "compatibility": {"overlap": "sequence"},
         "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "heal": 30, "radius": 8}, {"op": "add", "stat": "guardTime", "value": 4}, {"op": "add", "stat": "zone.life", "value": 3}],
-        "animation": {"reach": 0.3},
-        "visual": {"gears": 2, "embers": 2, "size": 0.15}
+        "animation": {"crouch": 0.06, "lean": 0.12, "reach": 0.2},
+        "visual": {"gears": 1, "embers": 1, "size": 0.12}
       },
       "facets": [
         {"id": "distance", "name": "Bollwerk-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},

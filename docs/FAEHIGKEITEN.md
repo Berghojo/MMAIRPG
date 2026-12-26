@@ -44,17 +44,32 @@ danach keinen Weg mehr hat. Punkte: 8 zu Beginn und 4 je Stufe; ein volles Netz 
 
 ## Meisterschaft
 
-Je mehr Knoten eine Faehigkeit hat, desto praechtiger wird sie (`masteryTier`, `NODES_FOR_TIER`). Jede Stufe behaelt,
-was die davor hatte:
+Je mehr Knoten eine Faehigkeit hat, desto deutlicher praegt sie das Bild und die Haltung ihrer Klasse (`masteryTier`,
+`NODES_FOR_TIER`), ohne die Figur zu ueberdecken. Jede Stufe behaelt, was die davor hatte:
 
-| Stufe | ab Knoten | Dazu kommt |
+| Stufe | ab Knoten | Klassengerechte Zeichen |
 |---|---|---|
-| 1 | 6 | drehende Bodenrune |
-| 2 | 18 | kreisende Kugeln, Zahnrad ueber dem Kopf |
-| 3 | 35 | Lichtsaeulen, Spirale; Druckwellen und Stern bei jeder Wirkung |
-| 4 | 60 | Klingenkranz, aufsteigende Sterne, Strahlenkrone, Bodenriss und Funkenkranz; eine zusaetzliche Drehung der Figur |
+| 1 | 6 | dezenter Bodenkreis oder Schattenschleier (Klinge) |
+| 2 | 18 | klasseneigener Akzent (Messingring, Heilkreuze, Klingenblitze, Visierring oder Mondbogen) |
+| 3 | 35 | Dampf, Lichtband, Schattenfunken oder Windfaeden; zusaetzlicher Hoehepunkt-Ausbruch am Haupttreffer |
+| 4 | 60 | gekroenter Klassenabschluss (zweiter Rand, Zwillingsklingen, Heilkrone oder Doppelmond); volle Drehung nur fuer Klingen-Wirbel |
 
-Mit jeder Stufe holen die Arme weiter aus, und die Treffer erschuettern die Kamera staerker.
+Mit jeder Stufe gewinnt die klasseneigene Haltung an Nachdruck (tiefere Deckung beim Bollwerk, erhobener Laternenstab beim
+Feldscher, schaerferer Schnitt bei Klinge und Ronin, ruhigerer Anschlag beim Schuetzen).
+
+### Klassenthemen und Mischung
+
+Jede Klasse hat eine eigene Grundidentitaet und drei Entwicklungs-Themen (Richtung 1, 2 und 3), die das Grundbild jeder
+Faehigkeit in drei getrennten Raumzonen erweitern (Spur/Bewegung, Wirkung/Kante, Stand/Anker). Mehrere gewaehlte Richtungen
+und Bruecken mischen diese Themen ohne Ueberladung (`EvolutionLook::theme`, `EvolutionLook::bridges`, `themeSummary`):
+
+| Klasse | Identitaet | Richtung 1 (Spur) | Richtung 2 (Wirkung) | Richtung 3 (Anker) |
+|---|---|---|---|---|
+| Bollwerk | Kesselritter | Dampfschub (Dampfstoss) | Kesselglut (Glutfunken, Riss) | Messingbastion (Messingkranz) |
+| Feldscher | Feldarzt | Lebenswind (Lichtband, Schritt) | Sonnenbann (Sonnenstrahlen) | Schutzsegen (Heilkreuze, Kreis) |
+| Klinge | Gassenschlaechter | Trugphantom (Schattenecho) | Blutklinge (Klingenbogen) | Nachtschleier (Schattennebel) |
+| Schuetze | Aetherschuetze | Soglauf (Soglinien) | Aetherladung (Funkenblitz) | Uhrwerk (Visierring) |
+| Ronin | Aethersamurai | Wolkenfluss (Windfaeden) | Kesselglut (Glutbogen) | Mondseid (Mondsiegel) |
 
 ## Im Spiel
 

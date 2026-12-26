@@ -156,8 +156,8 @@ void main() {
     float shardPhase = fract((angle / PI2) * 9.0 + seed);
     float shards = inside(abs(shardPhase - 0.5) * 2.2 - (1.0 - r) * 1.4) * step(0.6, r) * step(r, 0.93);
     core = (outer + cog + inner + spokes) * shown;
-    glow = (ticks * 0.8 + shards * 0.22 + 0.10 * (1.0 - r) + 0.16 * smoothstep(0.55, 0.95, r)) * shown * step(r, 0.97);
-    body = 0.22 * shown * step(r, 0.97);
+    glow = (ticks * 0.8 + shards * 0.22 + 0.08 * (1.0 - r) + 0.14 * smoothstep(0.55, 0.95, r)) * shown * step(r, 0.97);
+    body = 0.14 * shown * step(r, 0.97);
   } else if (kind == CRACK) {
     float grown = smoothstep(0.0, 0.1, age), fading = 1.0 - smoothstep(0.55, 1.0, age);
     float bent = angle + (fxNoise(vec2(r * 4.5 + seed, floor(angle / PI2 * 11.0))) - 0.5) * 0.38 * r;
@@ -188,8 +188,8 @@ void main() {
     float web = 1.0 - smoothstep(0.03, 0.07, edge);
     float shown = formed * left;
     core = (web * (0.25 + 0.75 * rim * rim) + smoothstep(0.035, 0.0, v_uv.y) * 0.8) * shown;
-    glow = (0.05 + 0.5 * rim * rim * rim + 0.18 * step(0.8, pick) * (1.0 - web)) * shown;
-    body = 0.16 * shown;
+    glow = (0.04 + 0.45 * rim * rim * rim + 0.14 * step(0.8, pick) * (1.0 - web)) * shown;
+    body = 0.11 * shown;
   } else if (kind == SLASH) {
     float along = v_form.z < 0.0 ? 1.0 - v_uv.x : v_uv.x;
     float head = 1.0 - pow(1.0 - clamp(age / 0.45, 0.0, 1.0), 2.0), tail = smoothstep(0.2, 1.0, age);
@@ -290,9 +290,9 @@ void main() {
     float sceneZ = u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7);
     opacity *= clamp((sceneZ - v_z) * 4.0, 0.0, 1.0);
   }
-  const float CORE_LIGHT = 2.2, GLOW_LIGHT = 1.5;
+  const float CORE_LIGHT = 1.75, GLOW_LIGHT = 1.15;
   vec3 light = accent * core * CORE_LIGHT + tone * glow * GLOW_LIGHT;
-  float cover = clamp(max(body * 0.75, core * 0.55), 0.0, 1.0);
+  float cover = clamp(max(body * 0.7, core * 0.52), 0.0, 1.0);
   if (max(cover, glow) * opacity < 0.004) discard;
   o_color = vec4(light * opacity, cover * opacity);
 }

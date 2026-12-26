@@ -1935,29 +1935,29 @@ void Game::spawnEffects() {
                 const Vec3 ember = AbilityVisualController::palette(sk, m.cue == AbilityCue::Evolve ? sk.triggers[size_t(m.trigger)].source : -1).ember;
                 switch (m.vfx) {
                     case AbilityVfx::None: break;
-                    case AbilityVfx::Dust: ring(anchor.pos + Vec3{0, 0.12f, 0}, 6, {0.5f, 0.45f, 0.38f}, false, 1.3f, 0.16f, -0.2f, 0.4f, 0.3f); break;
+                    case AbilityVfx::Dust: ring(anchor.pos + Vec3{0, 0.12f, 0}, 4, {0.5f, 0.45f, 0.38f}, false, 1.2f, 0.14f, -0.2f, 0.35f, 0.25f); break;
                     case AbilityVfx::MuzzleGear:
-                        cone(chest + f * 0.95f, f, 9, ember, true, 6.0f, 0.4f, 0.04f, 0.8f, 0.2f);
-                        flash(chest + f * 0.95f, 6.0f, ember * 5.0f, 0.1f);
+                        cone(chest + f * 0.95f, f, 5, ember, true, 5.5f, 0.35f, 0.036f, 0.7f, 0.18f);
+                        flash(chest + f * 0.95f, 5.0f, ember * 3.5f, 0.09f);
                         break;
                     case AbilityVfx::GroundCrack:
-                        ring(anchor.pos + Vec3{0, 0.2f, 0}, 20, {0.42f, 0.36f, 0.3f}, false, 4.6f, 0.13f, 7.5f, 0.75f, 1.1f);
-                        burst(anchor.pos + Vec3{0, 0.3f, 0}, 16, ember, true, 5.0f, 0.045f, 7.0f, 1.8f);
-                        flash(anchor.pos + Vec3{0, 0.6f, 0}, 9.0f, ember * 7.0f, 0.22f);
+                        ring(anchor.pos + Vec3{0, 0.2f, 0}, 12, {0.42f, 0.36f, 0.3f}, false, 4.2f, 0.11f, 6.5f, 0.7f, 0.9f);
+                        burst(anchor.pos + Vec3{0, 0.3f, 0}, 10, ember, true, 4.6f, 0.04f, 6.5f, 1.6f);
+                        flash(anchor.pos + Vec3{0, 0.6f, 0}, 7.5f, ember * 5.0f, 0.18f);
                         break;
                     case AbilityVfx::SteamBlast:
-                        cone(chest - f * 0.3f, f * -1.0f, 14, {0.84f, 0.84f, 0.82f}, false, 3.6f, 0.6f, 0.26f, -0.5f, 0.55f);
-                        cone(chest - f * 0.3f, f * -1.0f, 8, ember, true, 4.2f, 0.5f, 0.04f, 2.0f, 0.3f);
+                        cone(chest - f * 0.3f, f * -1.0f, 8, {0.84f, 0.84f, 0.82f}, false, 3.2f, 0.55f, 0.22f, -0.5f, 0.45f);
+                        cone(chest - f * 0.3f, f * -1.0f, 5, ember, true, 3.8f, 0.45f, 0.036f, 1.8f, 0.25f);
                         break;
                     case AbilityVfx::HealRing:
                     case AbilityVfx::InfuseSpiral:
-                        burst(chest, 12, ember, true, 1.8f, 0.045f, -1.8f, 1.6f, 0.4f, 0.8f);
-                        flash(chest, 5.0f, ember * 3.0f, 0.18f);
+                        burst(chest, 6, ember, true, 1.6f, 0.04f, -1.6f, 1.4f, 0.35f, 0.7f);
+                        flash(chest, 4.5f, ember * 2.4f, 0.15f);
                         break;
-                    case AbilityVfx::Smoke: burst(chest, 14, ember, true, 2.6f, 0.035f, 1.0f, 1.0f, 0.2f, 0.5f); break;
+                    case AbilityVfx::Smoke: burst(chest, 8, ember, true, 2.2f, 0.032f, 0.9f, 0.9f, 0.2f, 0.42f); break;
                     default:
-                        ring(chest, 12, ember, true, 4.4f, 0.042f, 2.5f, 0.34f, 0.4f);
-                        flash(chest, 6.5f, ember * 4.0f, 0.15f);
+                        ring(chest, 7, ember, true, 4.0f, 0.038f, 2.2f, 0.3f, 0.35f);
+                        flash(chest, 5.5f, ember * 3.0f, 0.13f);
                         break;
                 }
                 if (a->id == playerId && m.shake > 0) {
@@ -1979,9 +1979,9 @@ void Game::spawnEffects() {
                 const AbilityTrigger& t = sk.triggers[size_t(e.step)];
                 const Vec3 ember = AbilityVisualController::palette(sk, t.source).ember;
                 const bool blast = e.type == CombatEvent::EchoBlast || t.effect == TriggerEffect::Burst;
-                if (blast) ring(e.where + Vec3{0, 0.4f, 0}, 12, ember, true, 4.6f, 0.05f, 2.0f, 0.32f);
-                else burst(e.where + Vec3{0, 0.4f, 0}, 4, ember, true, 1.8f, 0.04f, -0.5f, 1.2f, 0.2f, 0.4f);
-                if (blast) flash(e.where + Vec3{0, 0.6f, 0}, 5.0f, ember * 4.0f, 0.12f);
+                if (blast) ring(e.where + Vec3{0, 0.4f, 0}, 7, ember, true, 4.0f, 0.044f, 1.8f, 0.28f);
+                else burst(e.where + Vec3{0, 0.4f, 0}, 3, ember, true, 1.6f, 0.036f, -0.5f, 1.0f, 0.18f, 0.35f);
+                if (blast) flash(e.where + Vec3{0, 0.6f, 0}, 4.5f, ember * 3.0f, 0.1f);
                 break;
             }
             case CombatEvent::Flourish: {
@@ -1997,15 +1997,15 @@ void Game::spawnEffects() {
                 texts_.push_back({e.where + Vec3{0, 0.4f, 0}, "Abgebrochen", packColor(255, 140, 110), 0, FloatText::Big, 0});
                 break;
             case CombatEvent::ZoneTick:
-                flash(e.where, 3.5f, {1.2f, 2.8f, 5.0f}, 0.08f);
+                flash(e.where, 3.0f, {1.0f, 2.2f, 4.0f}, 0.06f);
                 break;
             case CombatEvent::SkillImpact: {
                 const Actor* a = shown.find(e.attacker);
                 if (!a || a->slot < 0 || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
                 const Vec3 ember = AbilityVisualController::palette(skillOf(*a, e.skill)).ember;
-                ring(e.where, 12, ember, true, 4.6f, 0.05f, 1.5f, 0.3f);
-                burst(e.where, 10, ember, true, 3.8f, 0.04f, 4.0f, 1.2f, 0.18f, 0.42f);
-                flash(e.where, 6.0f, ember * 5.0f, 0.14f);
+                ring(e.where, 7, ember, true, 4.0f, 0.044f, 1.4f, 0.26f);
+                burst(e.where, 6, ember, true, 3.4f, 0.036f, 3.5f, 1.0f, 0.16f, 0.35f);
+                flash(e.where, 5.0f, ember * 3.5f, 0.12f);
                 break;
             }
             case CombatEvent::Interrupt:
@@ -2030,7 +2030,7 @@ void Game::spawnEffects() {
         const Actor* owner = shown.find(pr.owner);
         const bool ability = owner && owner->slot >= 0 && pr.skill >= 0 && pr.skill < SKILL_SLOTS;
         const Vec3 color = ability ? AbilityVisualController::palette(abilityDef(pr.ability, pr.build)).ember : Vec3{1.0f, 0.78f, 0.34f};
-        sparks_.push_back({pr.pos, Vec3{pr.dir.x, 0, pr.dir.y} * -1.8f, ability ? 0.24f : 0.14f, 0, 0.055f, color, true, 0.0f});
+        sparks_.push_back({pr.pos, Vec3{pr.dir.x, 0, pr.dir.y} * -1.8f, ability ? 0.2f : 0.14f, 0, 0.05f, color, true, 0.0f});
     }
     updateEnemyEffects();
     for (const Actor& a : shown.actors()) {
@@ -2046,12 +2046,12 @@ void Game::spawnEffects() {
                     const float arcYaw = a.anim.yaw + dirSign * (sweep * 2.8f - 1.2f);
                     const Vec3 radial{std::sin(arcYaw), 0.0f, std::cos(arcYaw)};
                     const Vec3 tangent{std::cos(arcYaw) * dirSign, 0.2f, -std::sin(arcYaw) * dirSign};
-                    const Vec3 col = a.cls == ClassId::Klinge ? Vec3{1.0f, 0.38f, 0.18f}
-                                     : a.cls == ClassId::Feldscher ? Vec3{1.0f, 0.9f, 0.45f}
-                                     : a.cls == ClassId::Ronin     ? Vec3{0.45f, 0.72f, 1.0f}
-                                                                   : Vec3{1.0f, 0.8f, 0.42f};
-                    sparks_.push_back({a.anim.pos + radial * 1.22f + Vec3{0, 1.15f * a.anim.scale, 0}, tangent * 2.4f, 0.12f, 0, 0.065f, col, true, 0.4f});
-                    sparks_.push_back({a.anim.pos + radial * 0.82f + Vec3{0, 1.12f * a.anim.scale, 0}, tangent * 1.5f, 0.10f, 0, 0.048f, col * 0.85f, true, 0.4f});
+                    const Vec3 col = a.cls == ClassId::Klinge ? Vec3{0.74f, 0.26f, 1.0f}
+                                     : a.cls == ClassId::Feldscher ? Vec3{0.28f, 0.94f, 0.56f}
+                                     : a.cls == ClassId::Ronin     ? Vec3{0.48f, 0.76f, 1.0f}
+                                                                   : Vec3{1.0f, 0.72f, 0.28f};
+                    sparks_.push_back({a.anim.pos + radial * 1.22f + Vec3{0, 1.15f * a.anim.scale, 0}, tangent * 2.4f, 0.12f, 0, 0.06f, col, true, 0.4f});
+                    sparks_.push_back({a.anim.pos + radial * 0.82f + Vec3{0, 1.12f * a.anim.scale, 0}, tangent * 1.5f, 0.10f, 0, 0.044f, col * 0.85f, true, 0.4f});
                 }
             }
         }
