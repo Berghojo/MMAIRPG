@@ -73,7 +73,7 @@ namespace game {
 
 enum class HitMatter : uint8_t { Flesh, Metal, Shield };
 
-enum class HeldDrama : uint8_t { None, Paper, Ink, Rush, Gather };
+enum class HeldDrama : uint8_t { None, Paper, Ink, Rush, Gather, Still };
 
 struct GameOptions {
     std::optional<DramaLevel> drama;
@@ -197,6 +197,10 @@ public:
     bool teleportUpstairs(int index = 0);
     /** Headless demo: the local player is driven by a bot brain too (skills and effects in screenshots). */
     void autoplay(bool on) { autoplay_ = on; }
+    /** Gives every ability of the hero the ranks of `--entwicklung`. */
+    void adoptGivenPath();
+    /** The test arena: opens it when it is closed and sends for the next horde. */
+    void summonHorde();
     void fightInFlight(bool on) { flyingAutoplay_ = on; }
     /** Headless UI shots: "menu", "steuerung" (controls), "klassen" (class swap) or "gruppe" (group panel). */
     void showUi(const std::string& which);
@@ -291,6 +295,8 @@ private:
     void callDefenders();
     void steerTitan(DistrictPhase phase);
     void sayDeveloper(const std::string& text);
+    std::string arenaEntryText(ArenaEntry entry) const;
+    void obeyArena(MenuCommand::Kind kind);
     PauseMenu menu_;
     void updateMouseLook(mm::Input& in, double mouseDx, double mouseDy);
     /** Holding RMB locks onto the enemy nearest the crosshair and the camera keeps it in view; releasing frees it. */
@@ -711,6 +717,7 @@ private:
         mm::Vec3 from;
         bool own = false;
         int by = -1;
+        float charge = 0;
     };
     std::vector<LiveEffect> liveEffects_;
     // the player's own hero, drawn larger than life (game/battle_view.cpp)
@@ -724,6 +731,7 @@ private:
     void smearHero(const Actor& hero, float actionTime, const mm::Skeleton& skeleton, std::vector<mm::Mat4>& world) const;
     void leaveAfterimage(const Actor& hero, size_t firstInstance, int boneBase);
     void addAfterimages(float dt);
+    void addSpirit(const Actor& a, size_t firstInstance, int boneBase);
     void advanceDrama(float dt);
     int motesDue(float perSecond, float dt);
     void addMote(const Spark& mote);
@@ -742,7 +750,7 @@ private:
         float strength, seed, age;
     };
     std::vector<ElementBurst> elementBursts_;
-    void breakElementOut(const Actor& hero, mm::Vec3 at, float strength);
+    void breakElementOut(const Actor& hero, const Actor* victim, mm::Vec3 at, float strength);
     void addElementBursts(float dt);
     void addElementAura(const Actor& a, const SkillDef& ability);
     CircledBody circledBody(const Actor& a) const { return {a.anim.pos, a.anim.scale}; }
@@ -769,6 +777,13 @@ private:
     };
     std::vector<LiveFlourish> flourishes_;
     void addBodyConditions(const Actor& a);
+    /** 0..1, how far a body heated by the player's own hero is on its way to blow up. */
+    float heatShown(const Actor& a) const;
+    float iceShown(const Actor& a) const;
+    void watchStillness(const Actor& hero, bool plays);
+    float stillness_ = 0;
+    bool sheatheHeard_ = false;
+    void addAirClones(const AbilityZone& zone);
     void addFlourishes(float dt);
     struct FlashLight {
         mm::Vec3 pos;
@@ -921,6 +936,9 @@ private:
     };
     void loadVoices();
     bool shoutFor(const Actor& hero, int skill);
+    bool shout(const Actor& hero, const std::string& line, float chance, Urgency urgency);
+    void shoutAfterParry(const Actor& hero);
+    void shoutAtFlourish(const CombatEvent& e);
     void breakOffSpeech(int hero);
     void updateSpeech(float dt);
     void speakInTown();

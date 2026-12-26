@@ -39,6 +39,7 @@ private:
     void applyStructure(ComposedAbility& out, ModifierTrace& trace, const ModifierOperation& o) const;
     void applyNumbers(ComposedAbility& out, ModifierTrace& trace, const ModifierOperation& o) const;
     void layOutStages(SkillDef& def, const std::vector<ModifierOperation>& stages) const;
+    void hasten(SkillDef& def) const;
     void placeTriggers(SkillDef& def, float baseEffect) const;
     void settleTimeline(SkillDef& def) const;
     void present(ComposedAbility& out) const;

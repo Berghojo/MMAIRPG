@@ -88,7 +88,7 @@ bool TrainingArena::answers(TriggerEvent event) const {
 void TrainingArena::resetDummy() {
     const bool friendly = ability().targeting == Targeting::SoftAlly;
     const Vec2 stage = onGround(answers(TriggerEvent::Warded) ? DUMMY_IN_REACH : DUMMY_AHEAD, 0), away = onGround(0, OUT_OF_SIGHT);
-    placeBody(targets_[0], friendly ? away : stage, answers(TriggerEvent::Kill) ? FRAIL : STURDY, STURDY);
+    placeBody(targets_[0], friendly ? away : stage, answers(TriggerEvent::Kill) || answers(TriggerEvent::MarkBurst) ? FRAIL : STURDY, STURDY);
     placeBody(ally_, friendly ? stage : away, ALLY_HEALTH * WOUNDED_SHARE, ALLY_HEALTH);
     for (const int id : {targets_[0], ally_}) sim_->find(id)->anim.yaw = yaw_ + PI;
     Actor& p = performer();
@@ -120,7 +120,7 @@ void TrainingArena::cast() {
     Actor& p = performer();
     const Targeting targeting = ability().targeting;
     const int target = targeting == Targeting::SoftAlly ? ally_ : targeting == Targeting::SoftEnemy ? targets_[0] : 0;
-    if (sim_->useSkill(p, slot_, target)) ++report_.casts;
+    if (sim_->useSkill(p, slot_, target) && p.ability.active()) ++report_.casts;
 }
 
 void TrainingArena::watch() {
@@ -142,23 +142,54 @@ void TrainingArena::watch() {
     }
 }
 
+/** The armour answers to what its bearer does, so the performer fights on in it: blows, and a step aside every now and then. */
+void TrainingArena::actInArmor(PlayerInput& in) {
+    constexpr float DODGE_EVERY = 1.6f, DODGE_WINDOW = 0.05f;
+    const float beat = std::fmod(roundTime_, DODGE_EVERY);
+    in.target = targets_[0];
+    const bool struck = answers(TriggerEvent::ArmorStruck), endures = struck && report_.casts % 2 == 0;
+    in.attack = answers(TriggerEvent::ArmorHit) && !endures;
+    if (struck && std::abs(beat - 0.5f * DODGE_EVERY) <= DODGE_WINDOW) {
+        const Vec3 bearer = performer().anim.pos;
+        const Vec2 near{bearer.x + std::sin(yaw_) * DUMMY_IN_REACH, bearer.z + std::cos(yaw_) * DUMMY_IN_REACH};
+        Actor& striker = *sim_->find(targets_[lone_ ? 0 : ATTACKER]);
+        striker.anim.pos = {near.x, sim_->ground().height(near.x, near.y, height_), near.y};
+        striker.anim.yaw = yaw_ + PI;
+        striker.dashTime = 0;
+    }
+    if (endures || !answers(TriggerEvent::ArmorDodge) || beat > DODGE_WINDOW) return;
+    in.dodge = true;
+    in.move = Vec2{std::cos(yaw_), -std::sin(yaw_)} * (int(roundTime_ / DODGE_EVERY) % 2 ? 1.0f : -1.0f);
+}
+
 void TrainingArena::update(float dt) {
     if (untilCast_ > 0) {
         untilCast_ -= dt;
         if (untilCast_ <= 0) cast();
     }
     Actor& p = performer();
+    constexpr float SECOND_PRESS_AFTER = 1.4f;
+    const float waiting = p.prelude[size_t(slot_)];
+    constexpr float SWAP_AFTER = 2.2f;
+    const Actor* likeness = sim_->decoyOf(p, slot_);
+    if (likeness && sim_->canSwap(p, slot_) && likeness->decoy.span - likeness->decoy.left > SWAP_AFTER) sim_->useSkill(p, slot_, 0);
+    if (waiting > 0 && waiting < ability().prelude - SECOND_PRESS_AFTER && !p.ability.active()) cast();
     PlayerInput in;
     const Vec2 facing{std::sin(yaw_), std::cos(yaw_)};
     in.aim = facing;
+    if (p.ability.active() && !p.ability.released && p.ability.held < ability().charge.seconds) in.heldSkill = slot_, in.target = targets_[0];
     if (p.ability.active()) in.move = rotateOnGround(facing, SWAY * std::cos(SWAY_SPEED * p.ability.time));
+    const bool heating = std::any_of(targets_.begin(), targets_.begin() + std::ptrdiff_t(targetCount_), [&](int id) { return sim_->find(id)->fx.heatTime > 0; });
+    const float longest = answers(TriggerEvent::ArmorEnd) ? 2 * LONGEST_ROUND : LONGEST_ROUND;
+    const bool showsArmor = p.fx.armorTime > 0 && !p.ability.active() && (answers(TriggerEvent::ArmorHit) || answers(TriggerEvent::ArmorDodge) || answers(TriggerEvent::ArmorBeat) || answers(TriggerEvent::ArmorEnd) || answers(TriggerEvent::ArmorStruck));
+    if (showsArmor) actInArmor(in);
     for (Actor& a : sim_->actors()) a.regenDelay = NEVER_REGENERATE;
     if (!lone_) sim_->externalAttack(targets_[ATTACKER]);
-    else if (answers(TriggerEvent::Warded)) sim_->externalAttack(targets_[0]);
+    else if ((answers(TriggerEvent::Warded) || answers(TriggerEvent::ArmorStruck)) && in.heldSkill < 0) sim_->externalAttack(targets_[0]);
     sim_->update(dt, in);
     watch();
     roundTime_ += dt;
-    const bool busy = untilCast_ > 0 || performer().ability.active() || !sim_->projectiles().empty() || (!sim_->zones().empty() && (waitForZones_ || roundTime_ < LONGEST_ROUND));
+    const bool busy = heating || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || !sim_->projectiles().empty() || (!sim_->zones().empty() && (waitForZones_ || roundTime_ < LONGEST_ROUND));
     if (busy) return;
     rest_ += dt;
     if (rest_ >= PAUSE_BETWEEN_ROUNDS) beginRound();

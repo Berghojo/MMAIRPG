@@ -25,4 +25,11 @@ inline int pressedIndex(const mm::Input& in, Control c) {
     return -1;
 }
 
+inline int heldIndex(const mm::Input& in, Control c) {
+    const ControlBinding& b = controlBinding(c);
+    for (size_t i = 0; i < b.keys.size(); ++i)
+        if (b.keys[i] && in.isDown(b.keys[i])) return int(i);
+    return -1;
+}
+
 }  // namespace game

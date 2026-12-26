@@ -175,7 +175,11 @@ void Game::drawSkillRow(const hud::Kit& K, const Actor& hero, float x, float y) 
         slot.painted = icons_.get(), slot.uv = iconAtlas_.uv(skillIconIndex(hero.cls, s));
         slot.ready = skillReady(hero, s);
         slot.wait = hero.cooldown[i], slot.span = skill.cooldown;
+        if (skill.charges > 1) slot.count = skillCharges(hero, s);
         slot.denied = skillDenied_[i], slot.flash = skillReadyFlash_[i];
+        if (hero.prelude[i] > 0) slot.wait = hero.prelude[i], slot.span = skill.prelude, slot.flash = 0.35f;
+        if (const Actor* likeness = shownSim().decoyOf(hero, s); likeness && !likeness->decoy.swapped && skill.swaps > 0)
+            slot.wait = likeness->decoy.left, slot.span = likeness->decoy.span, slot.flash = 0.35f, slot.ready = true;
         const char key[2] = {char('1' + s), 0};
         drawSlot(K, x, y, slotSize, key, slot);
         evolutionPips(K, skill, x + slotSize / 2, y + slotSize);

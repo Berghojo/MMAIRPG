@@ -118,10 +118,11 @@ void Game::scatterBodyMotes(const Actor& hero, float dt) {
     }
 }
 
-void Game::breakElementOut(const Actor& hero, Vec3 at, float strength) {
+void Game::breakElementOut(const Actor& hero, const Actor* victim, Vec3 at, float strength) {
     constexpr size_t MOST_BURSTS = 10;
     if (!drama_.drawsBrush() || elementBursts_.size() >= MOST_BURSTS) return;
-    elementBursts_.push_back({at, elementOf(hero.cls), strength * (drama_.level() == DramaLevel::Full ? 1.0f : 0.6f), float(fx_.next()), 0});
+    const bool aflame = victim && victim->fx.bleedTime > 0 && victim->fx.bleedBy == hero.id && abilityDef(victim->fx.bleedFrom).burns;
+    elementBursts_.push_back({at, aflame ? Element::Fire : elementOf(hero.cls), strength * (drama_.level() == DramaLevel::Full ? 1.0f : 0.6f), float(fx_.next()), 0});
 }
 
 void Game::addElementBursts(float dt) {
@@ -135,7 +136,7 @@ void Game::addElementAura(const Actor& a, const SkillDef& ability) {
     if (!drama_.drawsBrush()) return;
     const float time = a.ability.active() ? a.ability.time : a.anim.actionTime;
     const float strength = std::clamp(time / RISING, 0.0f, 1.0f) * std::clamp((ability.length - time) / FADING, 0.0f, 1.0f);
-    if (strength > 0) appendElementAura(renderer_->effects, elementOf(a.cls), circledBody(a), float(window_.time()), strength);
+    if (strength > 0) appendElementAura(renderer_->effects, abilityElement(ability), circledBody(a), float(window_.time()), strength);
 }
 
 void Game::burstMotes(Vec3 where, Vec3 direction, Vec3 ink, float strength) {

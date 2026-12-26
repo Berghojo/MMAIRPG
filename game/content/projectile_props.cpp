@@ -22,6 +22,8 @@ const char* propAssetPath(ProjectileProp p) {
         case ProjectileProp::ClockworkDrone: return "props/clockwork_drone.mmm";
         case ProjectileProp::DroneNest: return "props/drone_nest.mmm";
         case ProjectileProp::HealingBeacon: return "props/healing_beacon.mmm";
+        case ProjectileProp::IceWall: return "props/ice_wall.mmm";
+        case ProjectileProp::IceFloor: return "props/ice_floor.mmm";
         default: return nullptr;
     }
 }
@@ -39,6 +41,11 @@ std::array<SlotMaterial, SLOT_COUNT> propPalette(ProjectileProp p) {
         case ProjectileProp::ClockworkDrone:
         case ProjectileProp::DroneNest: m[GLOW] = slot(colour(0.25f, 0.7f, 1.0f), 0.2f, 0, 4.5f, 0); break;
         case ProjectileProp::HealingBeacon: m[GLOW] = slot(colour(0.25f, 1.0f, 0.62f), 0.2f, 0, 4.5f, 0); break;
+        case ProjectileProp::IceWall:
+        case ProjectileProp::IceFloor:
+            m[GLOW] = slot(colour(0.5f, 0.78f, 0.98f), 0.12f, 0, 0.32f, 0);
+            m[TRIM] = slot(colour(0.78f, 0.9f, 1.0f), 0.2f, 0, 0.18f, 0);
+            break;
         default: break;
     }
     return m;

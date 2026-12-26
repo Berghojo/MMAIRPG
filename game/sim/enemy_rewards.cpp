@@ -88,6 +88,10 @@ void WorldSim::rollLoot(const LootTable& table) {
 
 void WorldSim::enemyDefeated(Actor& target) {
     liftCursesBy(target.id);
+    if (target.enemy.trial) {
+        ++trial_.slain;
+        return;
+    }
     bool byParty = false;
     for (int id : target.threat.id)
         if (const Actor* foe = id ? find(id) : nullptr; foe && foe->slot >= 0 && target.threat.of(id) > 1.0f) byParty = true;

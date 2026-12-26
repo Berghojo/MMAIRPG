@@ -42,9 +42,10 @@ void appendBodyEffect(const SkillDef& def, float time, const EffectAnchor& ancho
 /** What lies on a body as long as it lasts: burning or bleeding, chilled, dazed, shielded, untouchable. */
 struct BodyCondition {
     AbilityId wound = AbilityId::None;
-    bool chilled = false, dazed = false, shielded = false, untouchable = false;
+    bool chilled = false, dazed = false, shielded = false, untouchable = false, marked = false, frozen = false;
+    float heat = 0;
     EffectPalette shell;
-    bool any() const { return wound != AbilityId::None || chilled || dazed || shielded || untouchable; }
+    bool any() const { return wound != AbilityId::None || chilled || dazed || shielded || untouchable || marked || frozen || heat > 0; }
 };
 BodyCondition bodyCondition(const Actor& a);
 void appendCondition(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
@@ -57,6 +58,15 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
 /** Whoever shows a whole legendary set breathes in the colours of its boss. */
 void appendFullLook(int collection, float time, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
 void appendProjectileEffect(AbilityId id, mm::Vec3 pos, float yaw, std::vector<mm::EffectShape>& out);
+/** The energy gathering around a body that charges an ability: a preview of the blade growing with `charge` (0..1). */
+void appendChargeEffect(const SkillDef& def, float charge, float seconds, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
+/** The direction an ability was evolved furthest in, -1 for none. */
+int strongestDirection(const SkillDef& def);
+/** The element an ability shows: that of its class, but the heat path of the Ronin burns. `direction` = the evolution direction that made the picture, -1 = the ability itself. */
+mm::Element abilityElement(const SkillDef& def, int direction = -1);
+mm::Element zoneElement(const AbilityZone& zone);
+float zoneReach(const AbilityZone& zone);
+
 /** A blade wave in flight: a crescent leading, two fainter echoes behind it, thinning out over the last metres. */
 void appendBladeWave(const SkillDef& def, mm::Vec3 pos, float yaw, float width, float tilt, float metresLeft, std::vector<mm::EffectShape>& out);
 void appendProjectileEffect(const SkillDef& def, int generation, mm::Vec3 pos, float yaw, std::vector<mm::EffectShape>& out);

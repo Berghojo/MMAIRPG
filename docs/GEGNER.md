@@ -19,8 +19,23 @@ Anfang an spielbar und hat ihre eigene Bedrohung:
 | Wissenschaftsbezirk | Chronophagen-Dominium | |
 | Atoxic | Moorzirkel | Giesserei, Dominium |
 
-Gegner halten mit der Kraft des Helden (Heldenstufe und Ausruestung) nur zur Haelfte Schritt: beim Bemerken waechst ihr Leben mit
-der Wurzel daraus (`HERO_MIGHT_SHARE`, enemy_sim.cpp). Man wird also spuerbar staerker, ohne dass Kaempfe bedeutungslos werden.
+Gegner halten mit der Kraft des Helden nur teilweise Schritt: beim Auftauchen und beim Bemerken waechst ihr Leben mit Macht hoch 0,65
+(`HERO_MIGHT_SHARE`, enemy_sim.cpp). Man wird also spuerbar staerker, ohne dass Kaempfe bedeutungslos werden. Die Macht (`heroMight`,
+skills.cpp) zaehlt Heldenstufe, Ausruestung, Angriff und kritische Treffer aus dem Faehigkeitsnetz und 3 % je Rang, Bruecke und Krone. Ein
+frischer Held hat 1, Stufe 60 ohne Netz 3,4, Stufe 60 mit einem ausgebauten Pfad 7 bis 11. Titanen und Verbuendete rechnen mit derselben Macht, aber mit der Wurzel.
+
+| Bot gegen 20 Gegner | Stufe 1 | Stufe 60 ohne Netz | Stufe 60 mit Pfad |
+|---|---|---|---|
+| Schuetze | 42 s | 29 s | 15 bis 24 s |
+| Klinge | 66 s | 48 s | 25 bis 34 s |
+| Ronin | 92 s | 57 s | 27 bis 53 s |
+| Bollwerk | 119 s | 71 s | 29 bis 50 s |
+
+Neu messen: `MM_HORDE_PROBE=<Klasse 0..4> mm_tests "Messprotokoll Zeit"`. Der Feldscher-Bot heilt fast nur und taugt nicht zum Vergleich.
+
+**Testarena** (Esc, Entwickler, Testarena, oder Strg+H): raeumt die Strasse, stellt die Gruppe auf den naechsten freien Platz und ruft Horden
+von 10 bis 80 Gegnern, aus einer Fraktion oder gemischt, auf Zuruf oder als wachsende Wellen (jede fuenfte mit Boss). Es gibt dort weder
+Beute noch Erfahrung noch Ereignisse. Wer faellt, steht in der Arena wieder auf. Ohne Fenster: `--simulate arena --selbstkampf`.
 Jede Fraktion hat eine eigene Auftragskette auf ihrer Heimatkarte, die beim ersten Besuch beginnt. Was auf den Karten passiert,
 bestimmen vor allem die [Weltereignisse](WELTEREIGNISSE.md).
 

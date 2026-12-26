@@ -69,7 +69,7 @@ und Bruecken mischen diese Themen ohne Ueberladung (`EvolutionLook::theme`, `Evo
 | Feldscher | Feldarzt | Lebenswind (Lichtband, Schritt) | Sonnenbann (Sonnenstrahlen) | Schutzsegen (Heilkreuze, Kreis) |
 | Klinge | Gassenschlaechter | Trugphantom (Schattenecho) | Blutklinge (Klingenbogen) | Nachtschleier (Schattennebel) |
 | Schuetze | Aetherschuetze | Soglauf (Soglinien) | Aetherladung (Funkenblitz) | Uhrwerk (Visierring) |
-| Ronin | Aethersamurai | Wolkenfluss (Windfaeden) | Kesselglut (Glutbogen) | Mondseid (Mondsiegel) |
+| Ronin | Aethersamurai | Dampfpfad (Windfaeden, Dampfschwaden) | Hitzepfad (Glutbogen, Flammen) | Kaeltepfad (Mondsiegel, Eis) |
 
 ## Im Spiel
 
@@ -97,10 +97,15 @@ Knoten muss die Faehigkeit auch im vollen Netz noch aendern (Test).
 | Operation | Wirkung |
 |---|---|
 | `set`, `add`, `multiply` | aendert eine Zahl (`stat`), zum Beispiel `distance`, `radius`, `zone.life` |
-| `enable` | Schalter: `any_direction`, `through_bodies`, `evasive`, `pierce`, `zone_follows` |
+| `enable` | Schalter: `any_direction`, `through_bodies`, `evasive`, `pierce`, `zone_follows`, `full_circle` (Rundumhieb statt fliegender Klinge) |
 | `reshape` | ersetzt die Art der Grundbewegung |
 | `stage` | haengt eine weitere Bewegung an, `recast` macht sie erneut ausloesbar |
 | `trigger` | bei `on` (z. B. `impact`, `hit`, `kill`, `travel`, `zone_end`) geschieht `effect` (z. B. `burst`, `volley`, `chain`, `zone`, `echo`) |
+
+Besondere Zahlen: `charges` (Aufladungen, jede kommt einzeln nach einer Abklingzeit zurueck), `tempo` (schnellerer Ablauf, 1 = normal), `prelude` (zwei Teile: Sekunden,
+die der zweite Druck warten darf; der erste loest `on: prelude` am Ziel aus), `surge` (hoechstens so viele weitere Hiebe, einer je zwei getroffene Gegner), `markTime` (Dampfmal).
+Hitze: Ausloeser `flight` (entlang der fliegenden Klinge), `armor_end`, `overheated`; Wirkungen `ignite` (`burn`, `burnTime`), `consume` (`seconds` kuerzere Abklingzeit), `overheat` (`damage`, `seconds`);
+Zonen `fire` und `rift` mit `growth`/`growSeconds` (Wachstum), `fuse` (Zuendzeit), `fuel` (Schaden je Brennendem). Den Klang waehlt `evolvedSound` nach der Wirkung.
 
 Der Lader ist streng: unbekannte Schluessel, doppelte ids, fehlende Vorgaenger oder Raenge ohne Wirkung werden mit Pfad
 gemeldet und die Datei abgelehnt. Eine neue Richtung braucht nur JSON. Eine neue Grundfaehigkeit braucht zusaetzlich einen

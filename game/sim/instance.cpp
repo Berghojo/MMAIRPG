@@ -363,6 +363,7 @@ void WorldSim::thinkEnemy(Actor& a, float dt) {
 void WorldSim::updateTelegraphs(float dt) {
     const float impact = heavyImpact();
     for (Telegraph& t : telegraphs_) {
+        if (const Actor* maker = find(t.owner); maker && maker->fx.stillTime > 0 && !steadfast(*maker)) continue;
         t.time += dt;
         t.center = t.center + t.drift * dt;
         t.yaw += t.spin * dt;

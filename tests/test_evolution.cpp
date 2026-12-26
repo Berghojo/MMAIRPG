@@ -262,6 +262,10 @@ TEST("Entwicklung: der Koerper legt jede Etappe zurueck, bei jeder Bildrate glei
             sim.adoptEvolution({{{a.id, build}}});
             CHECK(sim.useSkill(sim.player(), a.slot, 0));
             const SkillDef& def = skillOf(sim.player(), a.slot);
+            if (def.prelude > 0) {
+                while (sim.player().prelude[size_t(a.slot)] > 0.5f * def.prelude) sim.update(dt, {});
+                CHECK(sim.useSkill(sim.player(), a.slot, 0));
+            }
             float travelled = 0;
             while (sim.player().ability.active() && sim.player().ability.time < def.cancel.moveFrom) {
                 sim.update(dt, {});
@@ -294,7 +298,7 @@ TEST("Entwicklung: Posen bleiben in jeder Kombination endlich und beginnen und e
             report(std::abs(now - before) < 0.45f, named(a, build) + ": Pose springt bei " + std::to_string(t) + " s von " + std::to_string(before) + " nach " + std::to_string(now));
             before = now;
         }
-        if (build.invested() > 0) CHECK_NEAR(AnimationEventController::clipTime(def, clip, clip.impact), clip.impact, 1e-5);
+        if (build.invested() > 0) CHECK_NEAR(AnimationEventController::clipTime(def, clip, clip.impact / def.tempo), clip.impact, 1e-5);
     });
 }
 
@@ -910,7 +914,7 @@ TEST("Entwicklung: Zustaende und Treffer am Koerper zeichnen gueltige Bilder") {
             sound("Zustand");
         }
     }
-    for (const BodyFlourish kind : {BodyFlourish::LifeSteal, BodyFlourish::Knocked, BodyFlourish::Finisher, BodyFlourish::Revival}) {
+    for (const BodyFlourish kind : {BodyFlourish::LifeSteal, BodyFlourish::Knocked, BodyFlourish::Finisher, BodyFlourish::Revival, BodyFlourish::Frozen, BodyFlourish::Shattered, BodyFlourish::Swapped}) {
         for (const float t : {0.2f, 0.5f, 0.8f}) {
             appendFlourish(kind, {}, {2, 0, 1}, t * flourishLife(kind), shapes);
             sound("Treffer");

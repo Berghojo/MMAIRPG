@@ -42,6 +42,7 @@ const char* menuTitle(MenuPage p) {
         case MenuPage::Developer: return "Entwickler";
         case MenuPage::Travel: return "Bezirk wechseln";
         case MenuPage::Titan: return "Titan";
+        case MenuPage::Arena: return "Testarena";
         case MenuPage::Closed: break;
     }
     return "";
@@ -100,10 +101,11 @@ void Game::showUi(const std::string& which) {
     menu_.press(MenuKey::Escape, c, sex);
     if (which == "steuerung") menu_.activate(int(MenuEntry::Controls), c, sex);
     if (which == "klassen") menu_.activate(int(MenuEntry::SwapClass), c, sex);
-    if (which != "entwickler" && which != "bezirke" && which != "titan") return;
+    if (which != "entwickler" && which != "bezirke" && which != "titan" && which != "arena") return;
     menu_.activate(int(MenuEntry::Developer), c, sex);
     if (which == "bezirke") menu_.activate(int(DeveloperEntry::Travel), c, sex);
     if (which == "titan") menu_.activate(int(DeveloperEntry::Titan), c, sex);
+    if (which == "arena") menu_.activate(int(DeveloperEntry::Arena), c, sex);
 }
 
 hud::Kit Game::hudKit() const { return hud::Kit{*batch_, *font_, *hudIcons_, hudIconAtlas_, hudScale() / 2}; }
@@ -288,6 +290,11 @@ void Game::drawCrosshair(const hud::Kit& K, int w, int h) {
         K.b.shape(x, y, bw, bh, mm::ShapeStyle{colour, 0, thick / 2});
     }
     K.b.shape(cx - thick, cy - thick, 2 * thick, 2 * thick, mm::ShapeStyle{colour, shadow, thick, 1});
+    if (charging(p)) {
+        const float charge = std::min(p.ability.held / runningAbility(p)->charge.seconds, 1.0f), wide = 130 * u, high = 8 * u, x = cx - wide / 2, y = cy + 46 * u;
+        K.b.shape(x - 2 * u, y - 2 * u, wide + 4 * u, high + 4 * u, mm::ShapeStyle{shadow, 0, high / 2 + 2 * u});
+        K.b.shape(x, y, std::max(wide * charge, high), high, mm::ShapeStyle{charge >= 1 ? hud::GOLD : packColor(120, 196, 255), 0, high / 2});
+    }
     const Actor* locked = lockTarget_ ? sim_->find(lockTarget_) : nullptr;
     float sx, sy;
     if (!locked || !camera_.worldToScreen(locked->anim.pos + Vec3{0, 1.1f * locked->anim.scale, 0}, sx, sy)) return;
@@ -622,6 +629,7 @@ Game::MenuLayout Game::menuLayout(int w, int h) const {
         case MenuPage::Main: ph = pad + title + float(n) * (entryH + gap) - gap + pad; break;
         case MenuPage::Developer:
         case MenuPage::Travel:
+        case MenuPage::Arena:
         case MenuPage::Titan: pw = 460 * u, ph = pad + title + float(n - 1) * (entryH + gap) + 8 * u + backH + pad; break;
         case MenuPage::SwapClass: pw = 500 * u, ph = pad + title + float(int(ClassId::Count)) * (60 * u + gap) + entryH + gap + 8 * u + backH + pad; break;
         case MenuPage::Controls:
@@ -687,6 +695,7 @@ void Game::drawPauseMenu(int w, int h) {
         case MenuPage::Main:
         case MenuPage::Developer:
         case MenuPage::Travel:
+        case MenuPage::Arena:
         case MenuPage::Titan:
             for (int i = 0; i < menu_.entries(); ++i) {
                 if (i == menu_.backEntry()) continue;

@@ -75,6 +75,12 @@ void ProjectileModels::append(const WorldSim& sim, const mm::Vec3& camera, std::
         const float yaw = std::atan2(pr.dir.x, pr.dir.y);
         draw(spec.prop, propTransform(spec, pr.pos, yaw, 0.0f, -spec.spin * pr.left), distance, out);
     }
+    for (const Actor& a : sim.actors()) {
+        const float distance = length(a.anim.pos - camera);
+        if (a.fx.frozenTime <= 0 || !a.alive() || distance > DRAW_METRES) continue;
+        const float size = 0.75f * a.anim.scale, tall = 2.6f * a.anim.scale;
+        draw(ProjectileProp::IceFloor, Mat4::translate(a.anim.pos) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, float(a.id % 11))) * Mat4::scale({size, tall, size}), distance, out);
+    }
 }
 
 void ProjectileModels::appendZone(const AbilityZone& zone, const mm::Vec3& camera, std::vector<mm::DynamicInstance>& out) const {
@@ -83,6 +89,14 @@ void ProjectileModels::appendZone(const AbilityZone& zone, const mm::Vec3& camer
     if (distance > DRAW_METRES) return;
     const float grown = 0.3f + 0.7f * eased(zone.time / UNFOLD_SECONDS);
     if (zone.kind == ZoneKind::Beacon) draw(ProjectileProp::HealingBeacon, propTransform({ProjectileProp::HealingBeacon, grown}, zone.pos, zone.yaw, 0, 0), distance, out);
+    if (zone.kind == ZoneKind::Wall) {
+        constexpr float SINKING = 0.45f, AUTHORED_HALF_WIDTH = 1.0f;
+        const ZoneDef& def = zoneDef(abilityDef(zone.ability, zone.build), zone.part);
+        const float up = eased(zone.time / UNFOLD_SECONDS) * eased((def.life - zone.time) / SINKING);
+        const float height = std::max(up, 0.02f);
+        const Vec3 size{def.radius / AUTHORED_HALF_WIDTH, height, 1.4f};
+        return draw(ProjectileProp::IceWall, Mat4::translate(zone.pos) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, zone.yaw)) * Mat4::scale(size), distance, out);
+    }
     if (zone.kind != ZoneKind::Drone && zone.kind != ZoneKind::Scout) return;
     constexpr float SCOUT_SCALE = 0.6f;
     const float size = zone.kind == ZoneKind::Scout ? grown * SCOUT_SCALE : grown;

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <optional>
 #include <cstdio>
 #include <random>
 #include <cstdlib>
@@ -42,7 +43,7 @@ constexpr float PAINTED_SKY_CLOUD_COVERAGE = 0.0f;
 constexpr float PAINTED_SUN_SIDE = 0.75f;
 constexpr float STUDIO_EXPOSURE = 0.25f;
 constexpr int LIGHTING_MODE_KEY = GLFW_KEY_F12;
-constexpr int DISTRICT_KEY = GLFW_KEY_B;
+constexpr int DISTRICT_KEY = GLFW_KEY_B, HORDE_KEY = GLFW_KEY_H;
 constexpr float TRANSIT_DRAW_DISTANCE = 260.0f;
 constexpr float TRAIN_PLATFORM_HEIGHT = 0.95f;
 constexpr float TRAIN_DOOR_TRAVEL = 1.1f;
@@ -406,9 +407,14 @@ Appearance Game::appearanceOf(Archetype a) const {
 
 bool Game::isShowcaseFigure(const Actor& a) { return a.id <= SHOWCASE_ID && a.id > SHOWCASE_ID - int(Archetype::Count); }
 
+namespace {
+/** The ability behind an evolved effect; armour lent to another class keeps answering with its own. */
+const SkillDef& evolvedFrom(const CombatEvent& e, const Actor& by) { return abilityDef(e.ability != AbilityId::None ? e.ability : classDef(by.cls).skills[size_t(e.skill)].id, e.build); }
+}  // namespace
+
 Archetype Game::archetypeOf(const Actor& a) {
     if (isShowcaseFigure(a)) return Archetype(SHOWCASE_ID - a.id);
-    if (a.faction == Faction::Player && a.slot >= 0) return Archetype(std::clamp(a.look, 0, CLASS_LOOKS - 1));
+    if (a.faction == Faction::Player && (a.slot >= 0 || a.decoy.active())) return Archetype(std::clamp(a.look, 0, CLASS_LOOKS - 1));
     if (a.kind == EnemyKind::Boss) return Archetype::Boss;
     if (a.kind == EnemyKind::Brute) return Archetype::Brute;
     // Undercity trash looks (Actor::look); open-world street gangs keep the scavenger look
@@ -420,6 +426,11 @@ constexpr float MOUSE_YAW_SPEED = 0.0032f, MOUSE_PITCH_SPEED = 0.0028f, CAMERA_P
 constexpr float CAMERA_FOV = 1.0f, SHOULDER_OFFSET = 0.55f;
 constexpr float LOCK_RANGE = 40.0f, LOCK_RELEASE_MARGIN = 8.0f, LOCK_MAX_ANGLE = 0.6f, LOCK_TURN_RATE = 10.0f;
 constexpr float CROSSHAIR_REACH = 90.0f, CROSSHAIR_STEP = 0.4f, CROSSHAIR_FAR_AIM = 40.0f, CROSSHAIR_MIN_AIM = 1.5f;
+int heldSkillKey(const mm::Input& in) {
+    const int k = heldIndex(in, Control::Skills);
+    return k < SKILL_SLOTS ? k : -1;
+}
+
 const SkillDef& waveLook(const Projectile& wave) { return wave.skill >= 0 ? abilityDef(wave.ability, wave.build) : abilityDef(AbilityId::GreatArc); }
 
 constexpr Archetype CLASS_LINEUP[] = {Archetype::Hero,    Archetype::Gunslinger, Archetype::Vanguard, Archetype::Shieldmaiden,
@@ -658,7 +669,7 @@ void Game::showFrozenAbility(const Actor& a) {
         appendZoneEffect(zone, spot, renderer_->effects);
         projectileModels_.appendZone(zone, camera_.eye, dynamic_);
     }
-    embodyCircles(renderer_->effects, first, elementOf(a.cls), circledBody(a), float(window_.time()));
+    embodyCircles(renderer_->effects, first, abilityElement(sk), circledBody(a), float(window_.time()));
     addElementAura(a, sk);
 }
 
@@ -706,13 +717,15 @@ void Game::addAbilityEffects(float dt) {
         return e.age >= markerEffectLife(e.trigger >= 0 ? sk.triggers[size_t(e.trigger)].vfx : sk.markers[size_t(e.marker)].vfx);
     });
     for (const LiveEffect& e : liveEffects_) {
-        const SkillDef& sk = abilityDef(e.ability, e.build);
+        std::optional<SkillDef> charged;
+        if (e.charge > 0) charged = chargedSkill(abilityDef(e.ability, e.build), e.charge);
+        const SkillDef& sk = charged ? *charged : abilityDef(e.ability, e.build);
         const size_t first = out.size();
         if (e.trigger >= 0) AbilityVisualController::appendTrigger(sk, e.trigger, sk.triggers[size_t(e.trigger)].vfx, e.anchor, e.from, e.age, out);
         else appendMarkerEffect(sk, e.marker, e.anchor, e.age, out);
         if (e.own && drama_.drawsBrush()) exaggerate(out, first);
         const Actor* maker = shown.find(e.by);
-        embodyCircles(out, first, maker ? elementOf(maker->cls) : Element::Fire, maker ? circledBody(*maker) : CircledBody{e.anchor.pos, e.anchor.scale}, float(window_.time()));
+        embodyCircles(out, first, abilityElement(sk, e.trigger >= 0 ? sk.triggers[size_t(e.trigger)].source : -1), maker ? circledBody(*maker) : CircledBody{e.anchor.pos, e.anchor.scale}, float(window_.time()));
     }
     addStrokes(dt);
     addElementBursts(dt);
@@ -725,7 +738,8 @@ void Game::addAbilityEffects(float dt) {
         if (!sk || length(a.anim.pos - camera_.eye) > EFFECT_DISTANCE) continue;
         const size_t first = out.size();
         appendBodyEffect(*sk, a.ability.time, effectAnchor(a), a.ability.direction, out);
-        embodyCircles(out, first, elementOf(a.cls), circledBody(a), float(window_.time()));
+        if (charging(a)) appendChargeEffect(*sk, std::min(a.ability.held / sk->charge.seconds, 1.0f), float(window_.time()), effectAnchor(a), out);
+        embodyCircles(out, first, abilityElement(*sk), circledBody(a), float(window_.time()));
         if (dramatic(a)) addElementAura(a, *sk);
         if (opts_.abilityDebug) appendAbilityDebug(a, out);
     }
@@ -738,9 +752,11 @@ void Game::addAbilityEffects(float dt) {
         const Actor* maker = shown.find(z.owner);
         const size_t first = out.size();
         if (!maker || showsMagic(*maker)) appendZoneEffect(z, anchor, out);
-        embodyCircles(out, first, maker ? elementOf(maker->cls) : Element::Fire, {z.pos, 1.0f}, float(window_.time()));
+        embodyCircles(out, first, zoneElement(z), {z.pos, 1.0f}, float(window_.time()));
         if (opts_.abilityDebug) appendZoneDebug(z, out);
         projectileModels_.appendZone(z, camera_.eye, dynamic_);
+        if ((z.kind == ZoneKind::Fire || z.kind == ZoneKind::Rift) && (!maker || showsMagic(*maker)))
+            renderer_->dynamicLights.push_back({z.pos + Vec3{0, 0.7f, 0}, 3.0f + zoneReach(z), Vec3{2.6f, 0.75f, 0.12f} * (0.85f + 0.15f * std::sin(float(window_.time()) * 5.0f + float(z.serial))), 0.0f});
         if (z.kind == ZoneKind::Beacon || z.kind == ZoneKind::Drone || z.kind == ZoneKind::Relay)
             renderer_->dynamicLights.push_back({z.pos + Vec3{0, 1.2f, 0}, 6.0f, AbilityVisualController::palette(abilityDef(z.ability, z.build)).tone * 3.2f, 0.0f});
     }
@@ -1180,9 +1196,12 @@ void Game::updateAudio(float dt) {
             }
             case CombatEvent::Evolved:
             case CombatEvent::EchoBlast: {
+                constexpr float MIGHTY_GAIN = 0.9f;
                 Sfx sfx;
                 float gain = 0;
-                if (att && e.skill >= 0 && e.skill < SKILL_SLOTS && evolvedSound(abilityDef(classDef(att->cls).skills[size_t(e.skill)].id, e.build), e.step, sfx, gain)) play(sfx, e.where, gain, 1.2f, 40, 1);
+                if (!att || e.skill < 0 || e.skill >= SKILL_SLOTS || !evolvedSound(evolvedFrom(e, *att), e.step, sfx, gain, e.type == CombatEvent::EchoBlast)) break;
+                play(sfx, e.where, gain, 1.0f, 45, gain >= MIGHTY_GAIN ? 4 : 1);
+                if (sfx == Sfx::ParryWave) shoutAfterParry(*att);
                 break;
             }
             case CombatEvent::AbilityBroken: play(Sfx::Interrupt, e.where, 0.8f, 0.8f, 45, 4); break;
@@ -1219,7 +1238,14 @@ void Game::updateAudio(float dt) {
             case CombatEvent::Interrupt: play(Sfx::Interrupt, e.where, 1.0f, 1.0f, 45, 4); break;
             case CombatEvent::Blast: play(Sfx::GrenadeBlast, e.where, 0.5f, 1.25f, 50, 2); break;
             case CombatEvent::PerfectDodge: play(Sfx::PerfectDodge, e.where, 1.0f, 1.0f, 35, 4); break;
-            case CombatEvent::Flourish: break;
+            case CombatEvent::Cracked: play(Sfx::IceFreeze, e.where, 0.45f, 1.5f); break;
+            case CombatEvent::CloneStrike: play(Sfx::BladeLaunch, e.where, 0.35f, 1.3f); break;
+            case CombatEvent::Flourish:
+                shoutAtFlourish(e);
+                if (BodyFlourish(e.step) == BodyFlourish::Shattered) play(Sfx::IceShatter, e.where, 0.85f, 1.0f, 45, 3);
+                if (BodyFlourish(e.step) == BodyFlourish::Frozen) play(Sfx::IceFreeze, e.where, 0.6f);
+                if (BodyFlourish(e.step) == BodyFlourish::Swapped) play(Sfx::IceSwap, e.where, 0.9f, 1.0f, 45, 3);
+                break;
         }
     }
     // telegraph starts / ends: the grenade's fuse loop and blast, the release of enemy area attacks
@@ -1585,6 +1611,7 @@ void Game::update(float dt) {
         if (in.wasPressed(LIGHTING_MODE_KEY)) toggleLightingMode();
         const bool control = in.isDown(GLFW_KEY_LEFT_CONTROL) || in.isDown(GLFW_KEY_RIGHT_CONTROL);
         if (control && in.wasPressed(DISTRICT_KEY)) steerDistrictByHand(in.isDown(GLFW_KEY_LEFT_SHIFT) || in.isDown(GLFW_KEY_RIGHT_SHIFT));
+        if (control && in.wasPressed(HORDE_KEY)) summonHorde();
         if (in.wasPressed(GLFW_KEY_F7)) {
             opts_.armorTier = (opts_.armorTier + 1) % 3;
             opts_.showcaseLegendaryWeapons = opts_.armorTier == 2;
@@ -1650,6 +1677,7 @@ void Game::update(float dt) {
     pin.toggleWeapon = pressed(in, Control::ToggleWeapon);  // US key names Z and Y: also the Z key of QWERTZ layouts
     pin.interact = pressed(in, Control::Interact);
     if (const int k = pressedIndex(in, Control::Skills); k >= 0 && k < SKILL_SLOTS) pin.skill = k;
+    pin.heldSkill = pin.skill >= 0 ? pin.skill : heldSkillKey(in);
     if (menuOpen) {
         const float facing = sim_->player().anim.yaw;
         pin = PlayerInput{};
@@ -1702,7 +1730,7 @@ void Game::update(float dt) {
         a.anim.weapon = weapons_[arch];
         a.anim.species = speciesOf(a);
         a.anim.offhand = offhands_[arch];
-        a.anim.stunned = a.fx.stunTime > 0;
+        a.anim.stunned = a.fx.stunTime > 0 && !heldInIce(a);
         a.anim.stowReach = useCustomPbrCharacters_ ? int(pbrBank_.characterStowReach(appearanceOf(Archetype(arch)))) : int(modelOf(a).reach);
     }
     {  // HUD feedback: a refused key flashes its slot / the Energie bar, a returning charge flashes once
@@ -1711,12 +1739,12 @@ void Game::update(float dt) {
             const size_t i = size_t(k);
             skillDenied_[i] = std::max(0.0f, skillDenied_[i] - dt);
             skillReadyFlash_[i] = std::max(0.0f, skillReadyFlash_[i] - dt);
-            const bool ready = p.cooldown[i] <= 0;
+            const bool ready = skillReady(p, k);
             if (readyKnown_ && ready && !lastReady_[i]) skillReadyFlash_[i] = 0.35f;
             lastReady_[i] = ready;
         }
         readyKnown_ = true;
-        if (pin.skill >= 0 && pin.skill < SKILL_SLOTS && !skillReady(p, pin.skill)) skillDenied_[size_t(pin.skill)] = 0.45f;
+        if (pin.skill >= 0 && pin.skill < SKILL_SLOTS && !skillReady(p, pin.skill) && !sim_->canSwap(p, pin.skill)) skillDenied_[size_t(pin.skill)] = 0.45f;
         dodgeDenied_ = std::max(0.0f, dodgeDenied_ - dt);
         if (pin.dodge && p.alive() && p.energy < DODGE_ENERGY) dodgeDenied_ = 0.45f;
     }
@@ -1866,6 +1894,7 @@ void Game::spawnEffects() {
     };
     auto addTrauma = [&](float amount) { shake_ = std::min(1.0f, shake_ + amount); };
     const int playerId = shown.player().id;
+    constexpr float FLURRY_WEIGHT = 0.25f;
     for (const CombatEvent& e : shown.events()) {
         hearDrama(e);
         switch (e.type) {
@@ -1884,12 +1913,14 @@ void Game::spawnEffects() {
                     const bool heavyHit = isKill || e.damage >= 18.0f || by->anim.action == Action::Skill;
                     if (meleeBasic || heavyHit) {
                         const float heavy = meleeBasic ? loadoutHeaviness(by->anim.weapon, by->anim.offhand) : std::clamp(e.damage / 45.0f, 0.25f, 1.0f);
-                        const float hold = (isKill ? 0.075f : 0.045f) + 0.04f * heavy;
+                        const SkillDef* cast = runningAbility(*by);
+                        const float weight = cast && cast->motion.hang > 0 ? FLURRY_WEIGHT : 1.0f;
+                        const float hold = ((isKill ? 0.075f : 0.045f) + 0.04f * heavy) * weight;
                         if (meleeBasic || by->anim.action == Action::Skill) hitStop(e.attacker, hold * 0.85f);
                         hitStop(e.target, hold);
                         if (e.attacker == playerId) {
-                            addTrauma((isKill ? 0.45f : 0.24f) + 0.26f * heavy);
-                            camKick_ = camKick_ + blowDir * ((isKill ? 0.14f : 0.07f) * (0.6f + 0.5f * heavy));
+                            addTrauma(((isKill ? 0.45f : 0.24f) + 0.26f * heavy) * weight);
+                            camKick_ = camKick_ + blowDir * (weight * (isKill ? 0.14f : 0.07f) * (0.6f + 0.5f * heavy));
                             if (isKill || e.damage >= 25.0f) fovKick_ += isKill ? 2.4f : 1.1f;
                         }
                     }
@@ -1897,7 +1928,7 @@ void Game::spawnEffects() {
                 const HitMatter matter = t ? matterOf(*t) : HitMatter::Flesh;
                 if (e.damage > 0) splashOf(matter, e.where, blowDir, isKill);
                 if (by && dramatic(*by)) burstMotes(e.where, blowDir, heroInk(by->cls), isKill ? 1.7f : e.critical ? 1.4f : e.damage >= 20 ? 1.0f : 0.6f);
-                if (by && dramatic(*by)) breakElementOut(*by, e.where, isKill ? 1.6f : e.critical ? 1.3f : e.damage >= 20 ? 1.0f : 0.65f);
+                if (by && dramatic(*by)) breakElementOut(*by, t, e.where, isKill ? 1.6f : e.critical ? 1.3f : e.damage >= 20 ? 1.0f : 0.65f);
                 if (isKill && t) throwBody(*t, blowDir, e.damage);
                 if (isKill && matter == HitMatter::Flesh) {
                     for (int i = 0; i < 14; ++i) {
@@ -1989,7 +2020,7 @@ void Game::spawnEffects() {
                 if (m.cue == AbilityCue::Infuse)
                     if (const Actor* patient = shown.find(e.target)) anchor = effectAnchor(*patient);
                 anchor.pos = m.cue == AbilityCue::Infuse ? anchor.pos : e.where;
-                if (markerEffectLife(m.vfx) > 0) liveEffects_.push_back({sk.id, sk.build, e.step, -1, 0, anchor, a->anim.pos, dramatic(*a), a->id});
+                if (markerEffectLife(m.vfx) > 0) liveEffects_.push_back({sk.id, sk.build, e.step, -1, 0, anchor, a->anim.pos, dramatic(*a), a->id}), liveEffects_.back().charge = e.charge;
                 const Vec3 f{std::sin(a->anim.yaw), 0, std::cos(a->anim.yaw)};
                 const Vec3 chest = anchor.pos + Vec3{0, 1.2f * a->anim.scale, 0};
                 const Vec3 ember = AbilityVisualController::palette(sk, m.cue == AbilityCue::Evolve ? sk.triggers[size_t(m.trigger)].source : -1).ember;
@@ -2031,17 +2062,39 @@ void Game::spawnEffects() {
             case CombatEvent::EchoBlast: {
                 const Actor* a = shown.find(e.attacker);
                 if (!a || !showsMagic(*a) || e.skill < 0 || e.skill >= SKILL_SLOTS) break;
-                const SkillDef& sk = abilityDef(classDef(a->cls).skills[size_t(e.skill)].id, e.build);
+                const SkillDef& sk = evolvedFrom(e, *a);
                 if (e.step >= sk.triggerCount) break;
                 EffectAnchor anchor;
                 anchor.pos = e.where, anchor.yaw = a->anim.yaw;
-                liveEffects_.push_back({sk.id, sk.build, 0, e.step, 0, anchor, e.from, dramatic(*a), a->id});
                 const AbilityTrigger& t = sk.triggers[size_t(e.step)];
+                if (e.type == CombatEvent::EchoBlast && t.zone >= 0 && sk.zones[size_t(t.zone)].kind == ZoneKind::Rift) {
+                    const Vec3 fire{1.0f, 0.42f, 0.08f};
+                    flash(e.where + Vec3{0, 2.0f, 0}, 26.0f, fire * 14.0f, 0.55f);
+                    ring(e.where + Vec3{0, 0.4f, 0}, 40, fire, true, 15.0f, 0.07f, 5.0f, 0.9f, 0.6f);
+                    burst(e.where + Vec3{0, 0.8f, 0}, 60, fire, true, 12.0f, 0.075f, 9.0f, 1.8f);
+                    if (a->id == playerId) addTrauma(1.0f), fovKick_ += 5.0f;
+                    break;
+                }
+                if (e.type == CombatEvent::EchoBlast && t.zone >= 0 && sk.zones[size_t(t.zone)].kind == ZoneKind::Stillness) {
+                    const Vec3 ice{0.45f, 0.8f, 1.0f};
+                    flash(e.where + Vec3{0, 2.0f, 0}, 22.0f, ice * 9.0f, 0.35f);
+                    ring(e.where + Vec3{0, 0.4f, 0}, 40, ice, true, 16.0f, 0.06f, 4.0f, 0.8f, 0.5f);
+                    if (a->id == playerId) addTrauma(0.7f), fovKick_ += 4.0f;
+                    break;
+                }
+                liveEffects_.push_back({sk.id, sk.build, 0, e.step, 0, anchor, e.from, dramatic(*a), a->id, e.charge});
                 const Vec3 ember = AbilityVisualController::palette(sk, t.source).ember;
                 const bool blast = e.type == CombatEvent::EchoBlast || t.effect == TriggerEffect::Burst;
                 if (blast) ring(e.where + Vec3{0, 0.4f, 0}, 7, ember, true, 4.0f, 0.044f, 1.8f, 0.28f);
                 else burst(e.where + Vec3{0, 0.4f, 0}, 3, ember, true, 1.6f, 0.036f, -0.5f, 1.0f, 0.18f, 0.35f);
                 if (blast) flash(e.where + Vec3{0, 0.6f, 0}, 4.5f, ember * 3.0f, 0.1f);
+                break;
+            }
+            case CombatEvent::Cracked: {
+                const Actor* by = shown.find(e.attacker);
+                if (by && !showsMagic(*by)) break;
+                burst(e.where, 9, {0.55f, 0.85f, 1.0f}, true, 5.0f, 0.05f, 2.0f, 1.0f);
+                flash(e.where, 3.0f, Vec3{0.55f, 0.85f, 1.0f} * 2.5f, 0.08f);
                 break;
             }
             case CombatEvent::Flourish: {
@@ -2051,7 +2104,20 @@ void Game::spawnEffects() {
                 const bool shownAlready = std::any_of(flourishes_.begin(), flourishes_.end(), [&](const LiveFlourish& f) { return f.kind == kind && f.target == e.target && f.age < 0.15f; });
                 const Actor* cause = shown.find(e.attacker);
                 const bool visible = (t && t->id == playerId) || !cause || showsMagic(*cause);
-                if (t && visible && !shownAlready && flourishes_.size() < MOST_FLOURISHES) flourishes_.push_back({kind, e.target, e.attacker, 0, effectAnchor(*t), e.from});
+                const bool bursts = kind == BodyFlourish::Shattered;
+                if (!visible || shownAlready || (!t && !bursts) || flourishes_.size() >= MOST_FLOURISHES) break;
+                EffectAnchor anchor;
+                if (t) anchor = effectAnchor(*t);
+                else anchor.pos = e.where;
+                flourishes_.push_back({kind, e.target, e.attacker, 0, anchor, e.from});
+                if (!bursts) break;
+                const Vec3 shard{0.55f, 0.85f, 1.0f};
+                for (int k = 0; k < 26; ++k) {
+                    const float around = float(fx_.range(0, 2 * PI));
+                    const Vec3 out{std::sin(around), float(fx_.range(0.1, 1.1)), std::cos(around)};
+                    sparks_.push_back({anchor.pos + Vec3{0, float(fx_.range(0.3, 1.7)), 0}, out * float(fx_.range(2.5, 7.0)), float(fx_.range(0.35, 0.8)), 0, float(fx_.range(0.03, 0.09)), shard * float(fx_.range(0.7, 1.6)), true, 11.0f, 0.05f, false});
+                }
+                flash(anchor.pos + Vec3{0, 1.0f, 0}, 5.0f, shard * 3.0f, 0.12f);
                 break;
             }
             case CombatEvent::AbilityBroken:
@@ -2335,7 +2401,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         fx.lod = characterLod(pixels, fx.lod, opts_.characterLod);
         ++charStats_.perLod[size_t(fx.lod)];
         charStats_.nearestPixels = std::max(charStats_.nearestPixels, pixels);
-        charStats_.triangles += enemyView_.draw(a, enemyCatalog().enemies[size_t(a.enemy.def)], anim, pose, root, fx.lod, fx.hitFlash, *renderer_);
+        charStats_.triangles += enemyView_.draw(a, enemyCatalog().enemies[size_t(a.enemy.def)], anim, pose, root, fx.lod, fx.hitFlash, heatShown(a), iceShown(a), *renderer_);
         return;
     }
     if (useCustomPbrCharacters_) {
@@ -2376,6 +2442,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     charStats_.nearestPixels = std::max(charStats_.nearestPixels, pixels);
     const float flash = std::max(fx.hitFlash > 0 ? 0.72f * std::min(1.0f, fx.hitFlash / 0.11f) : 0.0f,
                                  a.anim.action == Action::Hit && a.anim.actionTime < 0.12f ? 0.45f : 0.0f);
+    const float ice = iceShown(a), heat = ice > 0 ? 0.0f : heatShown(a), glare = heat * (0.75f + 0.25f * std::sin(float(window_.time()) * (7.0f + 19.0f * heat)));
     auto instance = [&](const MeshHandle& mesh, int slot) {
         const SlotMaterial& s = look[size_t(slot)];
         DynamicInstance d;
@@ -2384,7 +2451,13 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.roughness = s.rough;
         d.metallic = s.metal;
         d.emissive = s.emissive + flash;
-        d.material = s.type;
+        if (heat > 0) d.albedo = d.albedo * (1.0f - 0.85f * heat) + Vec3{1.0f, 0.035f, 0.012f} * (0.85f * heat), d.emissive += 1.1f * glare;
+        if (ice > 0) {
+            const Vec3 frost = Vec3{0.34f, 0.66f, 0.92f} * (0.7f + 0.5f * (d.albedo.x + d.albedo.y + d.albedo.z) / 3.0f);
+            d.albedo = d.albedo * (1.0f - 0.88f * ice) + frost * (0.88f * ice), d.roughness += (0.14f - d.roughness) * ice, d.emissive = 0.14f * ice + flash;
+        }
+        d.material = ice >= 1 ? ICE_MATERIAL : s.type;
+        if (ice >= 1) d.emissive = 0.5f * flash;
         d.standing = a.faction == Faction::Hostile ? Standing::Foe : a.faction == Faction::Player ? Standing::Hero : Standing::Neutral;
         d.seed = float(std::abs(a.id) % 17);
         d.detailLayer = s.detailLayer;
@@ -2561,6 +2634,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         dynamic_.push_back(d);
     }
     leaveAfterimage(a, firstInstance, boneBase);
+    addSpirit(a, firstInstance, boneBase);
     if (a.breath > 0 && a.alive() && a.anim.weapon == uint8_t(Weapon::GreatKatana)) glowBreathLamps(model, a.breath);
     if (!model.vents.empty() && camDist0 < 45 && a.alive()) {
         bool burst[3] = {false, false, false};
@@ -2908,7 +2982,7 @@ void Game::render(float dt) {
     const WorldSim& shown = shownSim();
     if (!(opts_.studio && showcase_ >= 0)) {
         for (const Actor& a : shown.actors()) {
-            if (a.external && !arena_) continue;
+            if (a.external && !arena_ && !a.decoy.active()) continue;
             if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.id == shown.player().id)) continue;
             if (lookMenu_.isOpen() && a.faction == Faction::Player && a.id != shown.player().id) continue;
             if (a.enemy.active() && (a.enemy.hidden() || !EnemyView::visible(a, camera_))) continue;
@@ -2916,6 +2990,7 @@ void Game::render(float dt) {
             else addCharacter(a, lookOf(a));
         }
     }
+    for (const AbilityZone& z : shown.zones()) addAirClones(z);
     addAfterimages(dt);
     advanceDrama(dt);
     renderer_->effects.clear();
@@ -2968,7 +3043,7 @@ void Game::render(float dt) {
             renderer_->dynamicLights.push_back({pr.pos, rad, col, 0.0f});
         }
     }
-    const float sparkTime = impactShow_.pictureTime(dt);
+    const float sparkTime = impactShow_.pictureTime(dt) * (1.0f - 0.95f * stillness_);
     for (Spark& s : sparks_) {
         s.age += sparkTime;
         s.vel.y -= s.gravity * sparkTime;

@@ -13,6 +13,7 @@ namespace game {
 namespace {
 constexpr float MOUTH_HEIGHT = 1.6f, BUBBLE_HEIGHT = 2.25f;
 constexpr float SHOUT_CHANCE = 0.5f, COMPANION_SHOUT_CHANCE = 0.2f, COMPANION_ULTIMATE_CHANCE = 0.6f;
+constexpr float PATH_LINE_SHARE = 0.65f, SWAP_SHOUT_CHANCE = 0.8f, SHATTER_SHOUT_CHANCE = 0.25f, PARRY_SHOUT_CHANCE = 0.4f;
 constexpr float SHOUT_GAIN = 0.95f, COMPANION_GAIN = 0.65f, SHOUT_METRES = 40.0f, SHOUT_PRIORITY = 5.0f, SHOUT_DUCK = 0.35f;
 constexpr float CHATTER_GAIN = 0.6f, CHATTER_METRES = 32.0f, CHATTER_PRIORITY = 1.5f;
 constexpr float WORDS_LINGER = 1.0f, FADE_IN_RATE = 8.0f, FADE_OUT_RATE = 3.0f;
@@ -30,11 +31,30 @@ void Game::loadVoices() {
 
 bool Game::shoutFor(const Actor& hero, int skill) {
     if (arena_ || hero.faction != Faction::Player || hero.slot < 0 || skill < 0 || skill >= SKILL_SLOTS) return false;
-    const std::optional<SpokenLine> line = voices_.heroLine(hero.cls, lookSex(hero.look), skillOf(hero, skill).key);
-    if (!line) return false;
-    const bool own = hero.id == sim_->player().id, ultimate = skill == SKILL_SLOTS - 1;
-    if (float(fx_.range(0, 1)) >= shoutChance(own, ultimate)) return false;
-    if (!speechFloor_.claim(ultimate ? Urgency::Ultimate : Urgency::Shout, line->seconds)) return false;
+    const SkillDef& sk = skillOf(hero, skill);
+    const std::string onPath = pathLine(sk.key, strongestDirection(sk));
+    const bool special = float(fx_.range(0, 1)) < PATH_LINE_SHARE && voices_.heroLine(hero.cls, lookSex(hero.look), onPath);
+    const bool ultimate = skill == SKILL_SLOTS - 1;
+    return shout(hero, special ? onPath : sk.key, shoutChance(hero.id == sim_->player().id, ultimate), ultimate ? Urgency::Ultimate : Urgency::Shout);
+}
+
+void Game::shoutAfterParry(const Actor& hero) {
+    if (!arena_ && hero.faction == Faction::Player && hero.slot >= 0) shout(hero, PARRY_LINE, PARRY_SHOUT_CHANCE, Urgency::Shout);
+}
+
+/** Trading places, breaking someone's ice and a parry are worth a word too. */
+void Game::shoutAtFlourish(const CombatEvent& e) {
+    const Actor* hero = shownSim().find(e.attacker);
+    if (arena_ || !hero || hero->faction != Faction::Player || hero->slot < 0) return;
+    const BodyFlourish kind = BodyFlourish(e.step);
+    if (kind == BodyFlourish::Swapped && e.attacker == e.target) shout(*hero, SWAP_LINE, SWAP_SHOUT_CHANCE, Urgency::Shout);
+    if (kind == BodyFlourish::Shattered) shout(*hero, SHATTER_LINE, SHATTER_SHOUT_CHANCE, Urgency::Shout);
+}
+
+bool Game::shout(const Actor& hero, const std::string& name, float chance, Urgency urgency) {
+    const std::optional<SpokenLine> line = voices_.heroLine(hero.cls, lookSex(hero.look), name);
+    const bool own = hero.id == sim_->player().id;
+    if (!line || float(fx_.range(0, 1)) >= chance || !speechFloor_.claim(urgency, line->seconds)) return false;
     PlayParams p;
     p.gain = own ? SHOUT_GAIN : COMPANION_GAIN;
     p.pitch = voicePitch(speciesOf(hero));

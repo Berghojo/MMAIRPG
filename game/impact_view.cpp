@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 
 #include "game/content/ability_effects.hpp"
@@ -41,9 +42,25 @@ void Game::updateImpactShow(float dt) {
     }
     soundOfGathering(ability, coming);
     if (plays) landWeightyBlows(hero);
-    const float silence = impactShow_.quiet() ? 1.0f : 0.0f;
+    watchStillness(hero, plays);
+    const float silence = impactShow_.quiet() ? 1.0f : sheatheHeard_ ? 0.0f : 0.55f * stillness_;
     if (silence != silenceAsked_) mixer_.setSilence(silence);
     silenceAsked_ = silence;
+}
+
+/** The hero's own standstill: the picture pales, the world falls quiet, and the blade clicks home just before all breaks. */
+void Game::watchStillness(const Actor& hero, bool plays) {
+    constexpr float PALES_IN = 0.12f, CLICK_BEFORE = 0.25f, CALM_SHARE = 0.5f;
+    const std::vector<AbilityZone>& zones = shownSim().zones();
+    const auto own = std::find_if(zones.begin(), zones.end(), [&](const AbilityZone& z) { return z.kind == ZoneKind::Stillness && z.owner == hero.id && !z.blasted; });
+    if (!plays || own == zones.end()) {
+        stillness_ = 0, sheatheHeard_ = false;
+        return;
+    }
+    stillness_ = std::min(1.0f, own->time / PALES_IN) * (drama_.level() == DramaLevel::Full ? 1.0f : CALM_SHARE);
+    if (sheatheHeard_ || own->time < zoneDef(abilityDef(own->ability, own->build), own->part).fuse - CLICK_BEFORE) return;
+    sheatheHeard_ = true;
+    playInterface(Sfx::IceSheathe, 1.0f);
 }
 
 void Game::soundOfGathering(const SkillDef* ability, const Anticipation& coming) {

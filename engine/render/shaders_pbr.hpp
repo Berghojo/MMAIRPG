@@ -494,6 +494,21 @@ void main() {
     shadePainted(s, v_world, 0.0, paintedLight, paintedFill);
     float struck = float((inst.meta.z >> 16) & 255) / 255.0;
     paintedLight += vec3(1.0, 0.86, 0.66) * (struck * (0.35 + dot(paintedFill, LUMINANCE) * 2.0));
+    float overheated = float((inst.meta.z >> 24) & 127) / 127.0;
+    bool frozen = ((inst.meta.z >> 31) & 1) != 0;
+    if (frozen && overheated > 0.0) {
+      vec3 view = normalize(u_camPos.xyz - v_world);
+      float rimmed = pow(1.0 - clamp(dot(s.N, view), 0.0, 1.0), 2.0), light = 0.55 + 0.45 * dot(s.N, normalize(u_sunDir.xyz));
+      float facets = fract(sin(dot(floor(v_world * 7.0 + s.N * 1.5), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+      vec3 ice = mix(vec3(0.16, 0.42, 0.66), vec3(0.62, 0.88, 1.02), clamp(rimmed + 0.3 * facets + 0.25 * max(s.N.y, 0.0), 0.0, 1.0)) * light * iceLight();
+      paintedLight = mix(paintedLight, ice, overheated * 0.86);
+      paintedFill *= 1.0 - 0.5 * overheated;
+    } else if (overheated > 0.0) {
+      float facing = clamp(dot(s.N, normalize(u_camPos.xyz - v_world)), 0.0, 1.0);
+      vec3 ember = mix(vec3(0.95, 0.03, 0.012), vec3(2.3, 0.16, 0.03), smoothstep(0.75, 1.0, overheated) * facing);
+      float throb = 0.82 + 0.18 * sin(u_time * mix(7.0, 26.0, overheated));
+      paintedLight = mix(paintedLight, ember * (0.35 + 0.65 * facing), overheated * 0.8 * throb);
+    }
     paintedLight += figureRim((inst.meta.z & FOE) != 0 ? STANDING_FOE : 0, s.N, v_world);
     paintedLight += pointLights(v_world, s.N, normalize(u_camPos.xyz - v_world), s.albedo, max(s.rough, 0.6), 0.0);
     o_direct = vec4(paintedLight, 1.0);

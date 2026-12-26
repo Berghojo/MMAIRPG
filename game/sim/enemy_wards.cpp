@@ -24,7 +24,7 @@ EnemyCurse WorldSim::curseOf(const Actor& caster, const EnemyCurse& spec) const 
 }
 
 void WorldSim::layCurse(Actor& target, const EnemyCurse& curse, int by) {
-    if (curse.marks <= 0 || !target.alive() || target.faction != Faction::Player || target.external || rolling(target)) return;
+    if (curse.marks <= 0 || !target.alive() || target.faction != Faction::Player || target.external || target.fx.parried || rolling(target)) return;
     CurseState& c = target.fx.curse;
     if (c.marks == 0) c.tick = CURSE_TICK;
     c.marks += curse.marks;
@@ -37,7 +37,7 @@ void WorldSim::layCurse(Actor& target, const EnemyCurse& curse, int by) {
     const float burst = c.burst;
     c = {};
     events_.push_back({CombatEvent::Impact, by, target.id, burst, target.anim.pos});
-    damageFrom(by, target.anim.pos, target, burst * target.fx.exposure(ReliefFrom::Curse), 1.0f, false);
+    damageFrom(by, target.anim.pos, target, burst * target.fx.exposure(ReliefFrom::Curse), 1.0f, false, true);
     afflict(target, CURSE_BURST_SLOW, CURSE_BURST_SLOW_SECONDS, 0, flat(target.anim.pos));
 }
 
@@ -51,7 +51,7 @@ void WorldSim::tendCurse(Actor& a, float dt) {
     }
     if ((c.tick -= dt) > 0 || rolling(a)) return;
     c.tick += CURSE_TICK;
-    if (c.drain > 0) damageFrom(c.by, a.anim.pos, a, c.drain * float(c.marks) * CURSE_TICK * a.fx.exposure(ReliefFrom::Curse), 1.0f, false);
+    if (c.drain > 0) damageFrom(c.by, a.anim.pos, a, c.drain * float(c.marks) * CURSE_TICK * a.fx.exposure(ReliefFrom::Curse), 1.0f, false, true);
 }
 
 void WorldSim::liftCursesBy(int caster) {

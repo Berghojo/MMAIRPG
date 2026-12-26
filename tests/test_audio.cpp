@@ -185,7 +185,7 @@ TEST("Audio: Klangbank parallel gebaut = einzeln synthetisiert, Groesse im Rahme
         for (const SoundBuffer& b : bank.sounds[size_t(s)]) CHECK(b.size() > 1000);
         CHECK(bank.sounds[size_t(s)][0].pcm == synthesize(Sfx(s), 0, 11).pcm);
     }
-    CHECK(bank.bytes() < 22u * 1000 * 1000);
+    CHECK(bank.bytes() < 25u * 1000 * 1000);
     CHECK(synthesize(Sfx::LoopCity, 0, 11).pcm != synthesize(Sfx::LoopCity, 0, 12).pcm);  // the seed matters
 }
 
@@ -394,6 +394,38 @@ TEST("Audio: jede Klassenfaehigkeit hat ihren Klang, Telegraphen-Start/-Ende") {
     w.update(tg, onStart, onEnd);
     CHECK_EQ(ended, 2);
     CHECK_EQ(w.size(), size_t(0));
+}
+
+namespace {
+std::set<Sfx> soundsOfPath(int slot, const game::AbilityBuild& build) {
+    const game::SkillDef& def = game::abilityDef(game::classDef(game::ClassId::Ronin).skills[size_t(slot)].id, build);
+    std::set<Sfx> heard;
+    for (int k = 0; k < def.triggerCount; ++k)
+        for (const bool blast : {false, true}) {
+            Sfx s;
+            float gain = 0;
+            if (!game::evolvedSound(def, k, s, gain, blast)) continue;
+            CHECK(gain > 0 && gain <= 1);
+            heard.insert(s);
+        }
+    return heard;
+}
+}  // namespace
+
+TEST("Audio: die Pfade des Ronin klingen nach Dampf, Feuer und Eis") {
+    const game::AbilityBuild steam = game::buildOf(3, 0, 0), heat = game::buildOf(0, 3, 0), cold = game::buildOf(0, 0, 3);
+    enum Slot { Sickle, Spirit, Stance, Cloud, Seal };
+    CHECK(soundsOfPath(Sickle, steam).count(Sfx::SteamMarkBurst));
+    CHECK(soundsOfPath(Spirit, steam).count(Sfx::SteamBurst) && soundsOfPath(Spirit, steam).count(Sfx::SteamMark));
+    CHECK(soundsOfPath(Stance, steam).count(Sfx::SteamCloud) && soundsOfPath(Stance, steam).count(Sfx::ParryWave));
+    CHECK(soundsOfPath(Seal, steam).count(Sfx::Suction));
+    CHECK(soundsOfPath(Sickle, heat).count(Sfx::FireOverheat) && soundsOfPath(Sickle, heat).count(Sfx::FireBlast));
+    CHECK(soundsOfPath(Spirit, heat).count(Sfx::FireIgnite) && soundsOfPath(Cloud, heat).count(Sfx::FireConsume));
+    CHECK(soundsOfPath(Seal, heat).count(Sfx::MagmaOpen) && soundsOfPath(Seal, heat).count(Sfx::RiftTear) && soundsOfPath(Seal, heat).count(Sfx::RiftBlast));
+    CHECK(soundsOfPath(Sickle, cold).count(Sfx::IceWall) && soundsOfPath(Seal, cold).count(Sfx::IceGround) && soundsOfPath(Seal, cold).count(Sfx::IceFreeze));
+    CHECK(soundsOfPath(Stance, cold).count(Sfx::IceStill) && soundsOfPath(Stance, cold).count(Sfx::IceCollapse) && soundsOfPath(Cloud, cold).count(Sfx::IceClone) && soundsOfPath(Seal, cold).count(Sfx::IceClone));
+    for (int slot = 0; slot < game::SKILL_SLOTS; ++slot)
+        for (const Sfx s : soundsOfPath(slot, steam)) CHECK(s != Sfx::FireBlast && s != Sfx::FireIgnite && s != Sfx::FrostBurst);
 }
 
 TEST("Audio: ausgeblendete Atmo-Schicht wird nie verdraengt") {
@@ -1026,6 +1058,10 @@ TEST("Stimmen: jede Faehigkeit hat in beiden Geschlechtern ihren Ausruf, Buerger
         for (const game::SkillDef& skill : game::classDef(cls).skills)
             CHECK(std::any_of(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.cls == cls && l.id == skill.key; }));
     }
+    const auto written = [&](const std::string& id) { return std::any_of(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.cls == game::ClassId::Ronin && l.id == id; }); };
+    for (const game::SkillDef& skill : game::classDef(game::ClassId::Ronin).skills)
+        for (int direction = 0; direction < game::EVOLUTION_DIRECTIONS; ++direction) CHECK(written(game::pathLine(skill.key, direction)));
+    for (const char* moment : {game::SWAP_LINE, game::SHATTER_LINE, game::PARRY_LINE}) CHECK(written(moment));
     const std::vector<std::string> said = game::npcBarkTexts();
     for (const game::VoiceLine& line : cast.lines) {
         CHECK_EQ(transliterated(line.spoken), line.text);

@@ -380,7 +380,7 @@ void WorldSim::updatePools(float dt) {
             if (o.faction != Faction::Player || o.anim.airborne) continue;
             stallHero(o, pool.stall * pool.hold());
             if (!bites) continue;
-            if (pool.damage > 0) damageFrom(pool.owner, pool.pos, o, pool.damage * POOL_TICK * pool.bite() * o.fx.exposure(ReliefFrom::Hazard), 1.0f, false);
+            if (pool.damage > 0) damageFrom(pool.owner, pool.pos, o, pool.damage * POOL_TICK * pool.bite() * o.fx.exposure(ReliefFrom::Hazard), 1.0f, false, true);
             afflict(o, pool.slow * pool.grip(), POOL_SLOW_SECONDS, 0, flat(pool.pos));
         }
     }
@@ -412,7 +412,7 @@ void WorldSim::updateTraps(float dt) {
 }
 
 void WorldSim::afflict(Actor& target, float slow, float slowTime, float knockback, Vec2 from) {
-    if (!target.alive() || target.faction != Faction::Player || target.external) return;
+    if (!target.alive() || target.faction != Faction::Player || target.external || target.fx.parried) return;
     slow *= target.fx.exposure(ReliefFrom::Slow);
     if (slow > 0 && slowTime > 0) {
         target.fx.slow = std::max(target.fx.slowTime > 0 ? target.fx.slow : 0.0f, slow);

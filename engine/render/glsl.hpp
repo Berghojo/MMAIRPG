@@ -30,6 +30,12 @@ layout(std140, binding = 0) uniform Frame {
   vec4 u_fogTint;       // rgb fog inscatter tint, w = playtest ambient level
   vec4 u_wallTint;      // rgb palette of the district's walls, w = falling rain 0..1
 };
+layout(binding = 27) uniform sampler2D u_eyeExposure;
+/** Light on ice that looks the same whatever the eye has adapted to, dimmer at night. */
+float iceLight() {
+  float adapted = texelFetch(u_eyeExposure, ivec2(0), 0).r;
+  return mix(0.46, 0.26, u_misc.y) / (adapted > 0.0 ? adapted : 1.0);
+}
 layout(std140, binding = 4) uniform Style {
   vec3 rimColour; float rimPower;
   vec3 glowColour; float silhouetteGlow;

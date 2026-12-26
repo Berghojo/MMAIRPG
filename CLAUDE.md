@@ -276,10 +276,27 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - The Ronin (fifth class, `assets/abilities/ronin.json`) fights at range with blade waves: every `strike`, `burst` or `wave` cue of an ability with `waveRange` and every basic step with
   `AttackStep::waveRange` hits up close and then sends piercing `Projectile`s with a `width` (`sendWaves`, `sendBasicWave`; bodies already cut are skipped, `WAVE_SHARE` of the damage),
   drawn by `appendBladeWave`. He collects breath (`Actor::breath`, 0 to `MAX_BREATH`; `BreathRule`: gain on completion, gain on the first parry,
-  power per point for the pulses) and answers parries through a base trigger (`warded` -> `strike`). He wears the Schuetze's legendary armour (`wardrobeOf`, `ownsLooksFor`) with his
+  power per point for the cuts of the Himmelsiegel) and parries one attack in the Eisenruhe (`parries`, `fx.parryTime`; damage over time passes as `seeping` and does not use it up), answered through a base trigger (`warded` -> `strike`); `stanceWalk` lets the player walk during an ability, `charge` makes it wait in the wind-up while `PlayerInput::heldSkill` is down (`chargedSkill` = the ability at that charge), `hang` holds a leap at its top, `armor` (cue `armor`, `raiseArmor`) is the Susanoo: shield, haste and faster Energie for some seconds, drawn as a giant copy of the hero (`Game::addSpirit`, `SPIRIT_MATERIAL`). He wears the Schuetze's legendary armour (`wardrobeOf`, `ownsLooksFor`) with his
   own great katana. Armour is shared by weight: light = Klinge and Feldscher, medium = Schuetze and Ronin, heavy = Bollwerk (masks in `items.cpp`).
   Their own look is the Sichelkessel set (`IT_SICKLE_*`, `outfits/set_ronin.py`, `armour/helm_crescent.py`), which brings its colours along like the themed sets and stands in
   the Schuetze's row there (`classPieceOf`). `weapons/great_katana_scabbard.py` is modelled in the sword's frame; `attachScabbard` keeps it on the back. `--atem 0..3` shows breath.
+  His base kit has no knockback (test). The three paths of every web are steam (`flow`: knockback, thrust, direction), heat (`ember`) and cold (`oath`: allies, slows, ice). `burn`/`burnTime` on a zone or trigger
+  sets alight (`setAlight`, runs in the bleed fields; `burns` on an ability makes its wound fire in words and pictures). Zones `fire`, `ice` and `wall`: a wall stops hostile shots (`stoppedByWall`) and ordinary
+  enemies (`holdBackAtWalls`; bosses, brutes and titans pass), `radius` = half its length. `abilityElement` / `zoneElement` choose fire or frost per path. Look at a path with `--ui entwicklung,<1-5> --entwicklung 0/3/0`.
+  Steam mark (Dampfmal): `markTime` on an ability or the trigger effect `mark` marks a body (`fx.markTime`, `layMark`); it goes off (`mark_burst`) when the body dies or a blow in the armour
+  detonates it (`markOrDetonate`, after 0.45 s). Bursts wait in `fallenMarks_`. `armor_dodge`, `armor_beat` (`every` seconds) and `armor_hit` fire while the spirit armour stands; the flag `full_circle` turns the flying blade into a ring.
+  Further steam pieces: a `parries` ability with `charge` is held as a guard and answers when let go (`letGuardGo`); the zone `steam` stops hostile shots and pushes back who touches it; `charges` stores several uses
+  (`skillCharges`, `spendSkill`, `Actor::drained`; never write `Actor::cooldown` for a use yourself); `tempo` runs the whole timeline faster (`hasten`); `prelude` splits an ability in two presses (`openPrelude`, event `prelude`, the cooldown starts
+  with the second press or when the window closes); `surge` adds cuts to a flurry, one per two bodies hit, by running the timeline back (`surgeOn`).
+  Heat pieces: `setAlight` stokes a fire that already burns (`stokes`; zones only refresh it); effect `consume` eats the rest at once, doubled; `overheat` reddens a body (`fx.heatTime`, `SkillEffects::glow`, `PBR_HEAT_SHIFT`) and
+  blows it up afterwards, dead or alive (`queueBlast`, `updateFallenBlasts`, event `overheated`). Zones grow with `growth` (`ZoneDef::reachAt`, never read `radius` alone); `rift` waits for `fuse` seconds and blasts once, stronger per
+  burning body (`fuel`). `flight` fires along the way of a blade wave, `armor_end` when the spirit armour ends. Burning ground is `EffectKind::Magma` (glowing cracks between plates).
+  Cold pieces (`game/sim/frost_sim.cpp`): `addFrost` counts points (`FROST_TO_FREEZE`), `freeze` holds the body (`heldInIce`; `steadfast` ones only slow down), the next blow of an ability breaks the ice (`breaksIce`, `shatter`; an ability never breaks ice it
+  made itself), splinters fly a tick later (`updateSplinters`). `stoodBy` = party and district defenders. Effects `frost`, `freeze`, `share_armor` (`fx.armorBy` = whose spirit), `relieve`, `decoy` (`Actor::decoy`, taunts, `decoy_end`; stat `swaps` = second press trades places);
+  stat `shelter` lends parries (`fx.parryBy`); zones `stillness` (`holdStill` until `fuse`: enemies and hostile shots stand, `gathersInCracks` keeps every harm per attacker, `breakStillness` lets it out at once; the hero sheathes via `fx.sheatheTime`, picture and hush in `Game::watchStillness`) and `clones` (each clone sends blade waves of its own, drawn by `Game::addAirClones`), zone fields `frost`, `freeze` (at its end), `shatters`; trigger fields `charged` (heal grows with the charge) and `iced`.
+  Frozen bodies and clones wear `ICE_MATERIAL` (DYNAMIC_FS) or `PBR_ICE`, frozen ground is `EffectKind::IceSheet`; all take their brightness from `iceLight()` (glsl.hpp, eye exposure on texture unit **27**).
+  Look at a path in a real fight with `--simulate arena --selbstkampf --entwicklung 0/0/3`.
+  What an evolved effect sounds like follows from what it does, not from its ability: `evolvedSound` / `blastNature` (sound_cues.hpp; steam, fire and frost for the Ronin, else the element of the class). A new effect or zone kind needs its row there.
 - Larger-than-life picture of the player's own hero only (never bots, allies or enemies; `Game::dramatic`): `game/content/battle_drama.*` (pure, tested: which event opens an impact frame,
   at most one per 0.8 s against flicker, speed lines, brush strokes, limb smear) and `game/battle_view.cpp` (afterimages = copies of bones and instances with `AFTERIMAGE_MATERIAL`, shared with
   `AFTERIMAGE` in DYNAMIC_FS). Impact frame, speed lines and edge blur are drawn in `TONEMAP_FS` from `Renderer::drama`. The Escape menu entry "KAMPFEFFEKTE" (voll, ruhig = no flashes, aus) is saved.
@@ -314,8 +331,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `outfits/relic_sets.py`, `armour/relic_heads.py`, `weapons/relic_weapons.py`, `relics/ornaments.py` (no `.blend` committed, the scripts are the source); parts of hand 3 and 4
   are the moving ornaments. After changing models or `COLOURS` rerun `tools/bake_legendary_icons.py`. Look at them with `--showcase klassen --legendaer <boss>[,0..2]`.
 - Enemy factions (docs/GEGNER.md): `assets/enemies/<faction>.json` -> `game/content/enemy_defs.*` (`EnemyCatalog`, strict loader: a
-  file with any problem is rejected with its path). Enemies have **no level**: factions are equally strong per rank (test), and health follows the
-  square root of the hero's power (`HERO_MIGHT_SHARE`). `WorldSim::setEnemies` switches the roaming enemies on (tests without it
+  file with any problem is rejected with its path). Enemies have **no level**: factions are equally strong per rank (test), and health follows
+  `heroMight` (level, gear, web stats, evolved ranks; skills.cpp) to the power of `HERO_MIGHT_SHARE`, set in `emerge` and `enemyNotices`; measure with `MM_HORDE_PROBE=<class>`. `WorldSim::setEnemies` switches the roaming enemies on (tests without it
   are unaffected); `Actor::enemy.def >= 0` marks them. Sim: `enemy_groups.cpp` (roaming groups: scouts
   probe clear corridors out from the hero, groups settle out of sight, march in file, dissolve when far; no fixed camps), `enemy_sim.cpp` (AI modes, phases, heat and frontal armour), `enemy_abilities.cpp`
   (kinds, telegraphs, traps, lingering pools, mending, `afflict` for slows and knockback on players), `enemy_wards.cpp` (curse marks on players in `fx.curse`, barriers that
@@ -438,7 +455,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - The living world is a pure table in `game/sim/world_sounds.*` (tested): one-shots per district with pause, distance, hours and place (`Haunt`: sky, street, shore, a real workshop door), levels for
   the steady loops (townsfolk murmur by people nearby, waves by distance to `WaterMap`, birds by day, crickets by night) and the call at 0, 6, 12 and 18 o'clock. `game/world_sounds_view.cpp` plays them.
   Anything `madeByPeople` is silent while a titan is awake. Music follows district and night (`MusicDirector::moodOfDistrict`). Listen with `mix_bezirke.wav` from `mm_audiorender` (24 s per district, accents hurried).
-- Spoken lines: `assets/voice/lines.json` (speakers with a voice description, lines with `text` for the screen and `spoken` with umlauts; a hero line's id is the ability key, a townsfolk
+- Spoken lines: `assets/voice/lines.json` (speakers with a voice description, lines with `text` for the screen and `spoken` with umlauts; a hero line's id is the ability key, with `.flow`, `.ember` or `.oath` behind it for a path (`pathLine`), or a moment (`SWAP_LINE` ...); a townsfolk
   line's `text` must exist in `LINES` of `npc.cpp`, tested) -> `tools/voice/generate_lines.py` (Qwen3-TTS, runs on the CPU at about 20 s per line, picks the takes a speech recogniser understands)
   -> `assets/voice/<speaker>/<line>_<take>.wav`. `game/content/voice_lines.*` loads them behind the `Sfx` sounds, `game/sim/speech_floor.hpp` decides who may speak, `game/speech_view.cpp` plays them.
   A missing recording is silent. Changed a line: record it again with `--line <id> --again`. An invented voice can come out with a foreign accent that every line inherits: the script
@@ -466,7 +483,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Loading picture (`game/ui/loading_screen.*`, art in `assets/ui/`): shown at start and by `Game::switchMap`; every long step of the constructor calls `loading.step(<text>, <bar>)`.
   The log line `Ladezeiten:` gives the real times for the bar positions. Look at it with `--ladebild <png>`, on a journey with `--reise <bezirk>`.
 - Developer page of the Escape menu (`game/developer_view.cpp`, `DeveloperEntry` in pause_menu.hpp): look and race, level, all skins, unharmed hero, weather, district, titan phases.
-  Open it headless with `--ui entwickler|bezirke|titan`.
+  Open it headless with `--ui entwickler|bezirke|titan|arena`.
+  Test arena: `game/sim/horde_trial.cpp` (`HordeTrial`, bodies marked `EnemyState::trial`: no loot, no events meanwhile), Ctrl+H calls a horde, headless `--simulate arena --selbstkampf`.
 - User-facing HUD strings stay German with ASCII transliteration; `--ui menu|steuerung|klassen|gruppe` opens a
   menu/panel for headless screenshots.
 

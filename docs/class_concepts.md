@@ -105,17 +105,21 @@ with a brass half moon, an aether tank and the scabbard on the back. It is mediu
 through everyone in its way and never strikes a body the blade has already hit.
 
 **Breath** (0 to 3): abilities 1 to 4 give one point when they are completed, a parry in the Eisenruhe one more. The Himmelsiegel spends all of it, 12 % more
-damage on its own pulses per point.
+damage on its own cuts per point.
 
 | Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD |
 |---|---|---|---|---|---|
-| 1 | Sichelschlag (`ronin_great_arc`) | charged lunge, wide arc | 3 m | 3 m Vorstoss: Sichelwelle zu 26 fliegt 15 m, +1 Atem | 8 s |
-| 2 | Dampfmond (`ronin_steam_moon`) | short step, half moon | 2 m | 2 m Schritt: breite Mondwelle zu 22, 12 m, +1 Atem | 10 s |
-| 3 | Eisenruhe (`ronin_iron_stance`) | stands still, answers the first parry | 0 m | 2 s Haltung, 20 Schild: Abwehr wirft Welle zu 18 | 12 s |
-| 4 | Wolkenpfad (`ronin_cloud_path`) | dash that cuts the way | 5 m | 5 m Schritt: 12 Schaden, Welle zum Schluss, +1 Atem | 8 s |
-| 5 | Himmelsiegel (`ronin_sky_seal`) | channelled seal, four pulses | 0 m | 4 s: vier Impulse zu 12, je acht Wellen, nutzt Atem | 24 s |
+| 1 | Sichelschlag (`ronin_great_arc`) | held key charges while walking (`charge`), letting go lunges and sends a blade whose size and damage grow with the charge | 3 m | Halten laedt auf: groessere Klinge, mehr Schaden | 8 s |
+| 2 | Susanoo (`ronin_steam_moon`) | spirit armour (`armor`, `AbilityCue::Armor`), cast while walking | 0 m | 6 s: 45 Schild, 30 % schneller, Ausweichen laedt 150 % schneller | 14 s |
+| 3 | Eisenruhe (`ronin_iron_stance`) | parry stance he can walk in: undoes one attack completely (`parries`), answers with a shockwave that hurts, then ends | free | Pariert einen Angriff ganz, Druckwelle trifft alle | 12 s |
+| 4 | Wolkenpfad (`ronin_cloud_path`) | dash slash through bodies, cuts everyone on the way | 8 m | 8 m Sturmschnitt: 24 Schaden an allen im Weg | 8 s |
+| 5 | Himmelsiegel (`ronin_sky_seal`) | leap, then a flurry of huge cuts from the air | 3 m | Sprung in die Luft: 10 Hiebe zu 5, Schlusshieb zu 15 | 24 s |
 
-The stance and the seal are the two exceptions to "every ability moves the body"; their first Fluss node adds a way.
+The stance has no way of its own (`stanceWalk`: the player walks). `hang` keeps a leap at its top for a share of the way.
+
+**Paths.** The base kit throws nobody back. Every web has the same three: steam (`flow`: knockback, thrust, speed, changes of direction), heat (`ember`: burning, auras, fire left
+on the ground, explosions) and cold (`oath`: shields, guard and healing for allies, slows, frozen ground, ice barriers). The bridges join two of them.
+The steam ranks are listed in README.md ("Pfade des Ronin").
 
 ## Bots
 
@@ -128,5 +132,5 @@ The first rule that fits, per role (`WorldSim::botIntent`):
   then Wirbelsturm; else Zwillingsbogen.
 - **Schuetze:** an enemy too close -> Druckfeld, then Sogschritt; boss, brute or pack -> Ueberdrucksalve; in range ->
   Uhrwerkdrohne; else Aetherpuls.
-- **Ronin:** keeps 6 to 8 m away; chased up close -> Eisenruhe; out of reach -> Wolkenpfad; boss, brute or pack -> Himmelsiegel; two or more -> Dampfmond;
+- **Ronin:** keeps 6 to 8 m away; chased up close -> Eisenruhe; out of reach -> Wolkenpfad; boss, brute or pack -> Himmelsiegel; two or more, a strong foe or chased, without a shield -> Susanoo; someone near on the way -> Wolkenpfad;
   else Sichelschlag.

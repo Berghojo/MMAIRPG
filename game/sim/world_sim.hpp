@@ -68,6 +68,17 @@ struct AllyAid {
     int ticks = 0;
 };
 
+/** Marked bodies go off one after the other, not all in one blow. */
+constexpr float MARK_FUSE = 0.14f;
+
+constexpr int FROST_TO_FREEZE = 3;
+constexpr float GLIDE_HASTE = 0.2f, GLIDE_DODGE = 0.6f;
+/** Harm that waits in a body standing still, and who dealt it. */
+struct CrackShare {
+    int by = 0;
+    float amount = 0;
+};
+
 struct SkillEffects {
     float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
     float shield = 0, shieldTime = 0;   // absorbs damage before health
@@ -75,6 +86,17 @@ struct SkillEffects {
     float bleedTick = 0;
     int bleedBy = 0;
     AbilityId bleedFrom = AbilityId::None;
+    float heatTime = 0, heatSpan = 0;   // glowing red before it blows up
+    float blastDamage = 0, blastBase = 0;
+    int blastBy = 0, blastSlot = 0;     // 0 = only the picture, the blast itself comes from elsewhere
+    AbilityId blastFrom = AbilityId::None;
+    AbilityBuild blastBuild;
+    float glow() const { return heatTime > 0 ? 1.0f - heatTime / std::max(heatSpan, 0.01f) : 0.0f; }
+    float markTime = 0;                 // marked by an ability: its death or a detonating blow sets off TriggerEvent::MarkBurst
+    float markFresh = 0;                // seconds until a further blow may detonate it
+    int markBy = 0, markSlot = 0;
+    AbilityId markFrom = AbilityId::None;
+    AbilityBuild markBuild;
     float tauntTime = 0;                // forced onto tauntBy
     int tauntBy = 0;
     float stunTime = 0;                 // stands still and does nothing (never on bosses)
@@ -85,15 +107,36 @@ struct SkillEffects {
     CurseState curse;
     float hasteTime = 0, haste = 0;     // party members move x(1 + haste)
     float powerTime = 0, power = 0;     // and deal x(1 + power)
+    float armorTime = 0, armorSpan = 0; // spirit armour: seconds left, seconds it was raised for
+    int armorSlot = -1;                 // the ability that raised it answers to what its bearer does
+    AbilityId armorFrom = AbilityId::None;
+    AbilityBuild armorBuild;
+    float armorDodge = 0;               // Energie comes back x(1 + armorDodge) meanwhile
     int wardSlot = -1;                  // the own ability whose guard is up: it answers to blocked attacks
     AbilityBuild wardBuild;
     int wardBreath = 0;
     float wardPause = 0;
+    float parryTime = 0;                // the next attack does nothing and is answered
+    bool parried = false;               // just now: the attack brings no slow, push or curse either
     std::array<AllyRelief, RELIEFS> relief{};
     AllyAid aid;
 
+    int frost = 0;                      // points; FROST_TO_FREEZE of them freeze the body
+    float frostTime = 0, frostPause = 0;
+    float frozenTime = 0, iceSettles = 0, thawTime = 0;  // in the ice; too fresh to break; safe from frost afterwards
+    int frozenBy = 0;
+    AbilityId frozenFrom = AbilityId::None;
+    float glideTime = 0;                // on friendly ice: faster, and Energie comes back sooner
+    float stillTime = 0;                // the world stands still around the body, harm gathers in its cracks
+    std::array<CrackShare, 4> cracks{};
+    float sheatheTime = 0;              // puts the weapon away although there is a fight
+    int parryBy = 0;                    // whose stance lent the parry, 0 = the own one
+    int armorBy = 0;                    // whose spirit armour it is
+
+    float ice() const { return frozenTime > 0 || stillTime > 0 ? 1.0f : 0.22f * float(frost); }
     float damageFactor() const { return powerTime > 0 ? 1.0f + power : 1.0f; }
-    float hasteFactor() const { return hasteTime > 0 ? 1.0f + haste : 1.0f; }
+    float dodgeFactor() const { return 1.0f + (armorTime > 0 ? armorDodge : 0.0f) + (glideTime > 0 ? GLIDE_DODGE : 0.0f); }
+    float hasteFactor() const { return 1.0f + std::max(hasteTime > 0 ? haste : 0.0f, glideTime > 0 ? GLIDE_HASTE : 0.0f); }
     float slowFactor() const { return slowTime > 0 ? 1.0f - slow : 1.0f; }
     float guardFactor() const { return guardTime > 0 ? 1.0f - guard : 1.0f; }
     float exposure(ReliefFrom from) const { return relief[size_t(from)].left > 0 ? 1.0f - relief[size_t(from)].share : 1.0f; }
@@ -169,8 +212,26 @@ struct AbilityRun {
     bool breathed = false;
     mm::Vec2 answer{0, 1};
     float answerLeft = 0;
+    float charge = 0;          // 0..1, how far the ability was charged before it was let go
+    float held = 0;            // seconds waited in the wind-up
+    bool keyDown = false;
+    bool released = false;
+    std::vector<int> relieved;   // allies the way has already freed
+    std::vector<int> cutBodies;  // everyone a surging flurry has reached
+    int surged = 0;            // further cuts it has added
+    int swings = 0;            // cuts done, so the waves of a flurry lean differently
     bool aloft = false;        // begun in flight and not landed since: the body keeps its height instead of the floor's
     bool active() const { return slot >= 0; }
+};
+
+/** A likeness of ice a hero left behind: it draws the enemies and bursts when its time is up. */
+struct Decoy {
+    int owner = 0, slot = 0;
+    AbilityId from = AbilityId::None;
+    AbilityBuild build;
+    float left = 0, span = 0, lure = 0;
+    bool swapped = false;
+    bool active() const { return owner != 0; }
 };
 
 enum class EnemyMode : uint8_t { Hidden, Emerging, Calm, Alert, Fight };
@@ -229,6 +290,7 @@ struct EnemyState {
     float dry = 0, dryTime = 0;
     float arrived = 0, rewound = 0;
     float joltRest = 0;
+    bool trial = false;  // belongs to the test arena
 
     bool lesser() const { return mass < 1; }
     float health() const { return lesser() ? LESSER_HEALTH : 1.0f; }
@@ -300,6 +362,26 @@ inline constexpr float EVENT_ENGAGE_RANGE = 110.0f, EVENT_LEAVE_RANGE = 150.0f;
 struct RaidReserve {
     int enemy = 0;
     float mass = 1;
+};
+
+constexpr std::array<int, 4> HORDE_SIZES{10, 20, 40, 80};
+constexpr int MOST_IN_TRIAL = 48;
+struct TrialRules {
+    int faction = -1;    // -1 = all of them mixed
+    int size = 1;        // of HORDE_SIZES
+    bool waves = false;  // the next, larger horde comes by itself once the last one has fallen
+};
+/** The developer's test arena: hordes on call at an open place of the district. No events, no loot, no experience. */
+struct HordeTrial {
+    bool active = false;
+    TrialRules rules;
+    mm::Vec2 at;
+    std::vector<RaidReserve> reserves;
+    int wave = 0, alive = 0, slain = 0, falls = 0;
+    float rest = 0;
+    float time = 0;              // spent fighting
+    float damage = 0, rate = 0;  // dealt by the party, and lately per second
+    int left() const { return alive + int(reserves.size()); }
 };
 
 struct WorldEvent {
@@ -402,7 +484,9 @@ struct Actor {
     ClassId cls = ClassId::Klinge;  // party members only
     int slot = -1;                // party slot (>= 0 = party member)
     bool bot = false;             // the slot is driven by a bot brain (same intent path as a player)
-    std::array<float, SKILL_SLOTS> cooldown{};
+    std::array<float, SKILL_SLOTS> cooldown{};    // to the next use that comes back, 0 = all in store
+    std::array<float, SKILL_SLOTS> prelude{};     // seconds left for the second press of an ability in two parts
+    std::array<uint8_t, SKILL_SLOTS> drained{};   // further uses missing behind that one
     std::array<AbilityBuild, SKILL_SLOTS> evolution{};
     StatBoosts boosts;
     std::array<std::array<uint8_t, MAX_TRIGGERS>, SKILL_SLOTS> triggered{};  // evolved effects fired since each ability was last used
@@ -479,6 +563,7 @@ struct Actor {
     float rad = 0;
     int encounter = -1;
     int colossal = NOT_COLOSSAL;
+    Decoy decoy;
     float girth = 0;
     float stunned = 0;
     bool cleansing = false;
@@ -490,9 +575,19 @@ struct Actor {
     bool reachable() const { return alive() && !anim.diving && !enemy.hidden() && colossal != COLOSSAL_BODY; }
 };
 /** Class value plus what the ability webs add for good. */
+/** Too mighty to stand still under the ice. */
+bool steadfast(const Actor& a);
+/** Motionless: frozen solid, or a likeness of ice. */
+bool heldInIce(const Actor& a);
+/** Party members and the defenders of the district. */
+bool stoodBy(const Actor& a, const Actor& o);
 float armorOf(const Actor& a);
 float critChanceOf(const Actor& a);
 float critDamageOf(const Actor& a);
+constexpr float EVOLVED_RANK_POWER = 0.03f;
+/** How much harder a hero hits than a fresh one of the class: level and equipment, the ability web's attack and crits, and its evolved
+ *  abilities (`EVOLVED_RANK_POWER` per rank, bridge or crown). 1 = a fresh hero. Enemies, titans and defenders size themselves by it. */
+float heroMight(const Actor& a);
 float healingPowerOf(const Actor& a);
 
 inline float colossalGirth(const Actor& a) { return a.colossal == COLOSSAL_FOOT ? a.girth : 0.0f; }
@@ -511,6 +606,11 @@ bool skillReady(const Actor& a, int slot);
 void resetSkills(Actor& a);
 void refundSkill(Actor& a, int slot);
 void abandonSkill(Actor& a);
+/** Waits in the wind-up of a chargeable ability while the key is down. */
+bool charging(const Actor& a);
+/** Uses of an ability in store right now, and starting the way back of one that was spent. */
+int skillCharges(const Actor& a, int slot);
+void spendSkill(Actor& a, int slot, float cooldown);
 
 struct PlayerInput {
     mm::Vec2 move;        // world-space direction (camera relative already applied), length <= 1
@@ -526,18 +626,19 @@ struct PlayerInput {
     bool toggleWeapon = false;
     bool interact = false;  // pressed this frame (portal, loot chest)
     int skill = -1;       // class skill slot 0..SKILL_SLOTS-1 pressed this frame
+    int heldSkill = -1;   // slot whose key is down: keeps a chargeable ability waiting
     int target = 0;       // focus actor id (camera lock-on / bot focus); 0 = aim assist along `aim`
 };
 /** The intent of a party member: produced by a player's input or by a bot brain, executed identically. */
 using Intent = PlayerInput;
 
 /** Small pictures on a body that belong to a hit, not to a marker of the ability. */
-enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival };
+enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Frozen, Shattered, Swapped };
 
 struct CombatEvent {
     // Impact: a projectile hit a wall; Shot: a basic-attack rifle shot left the muzzle; Interrupt: a skill broke an
     // enemy's wind-up (target); Blast: a tick of a party damage zone (Sperrfeuer) went off at `where`
-    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast, SkillRelease, SkillImpact, PerfectDodge, AbilityMark, AbilityBroken, ZoneTick, Evolved, EchoBlast, Flourish } type;
+    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast, SkillRelease, SkillImpact, PerfectDodge, AbilityMark, AbilityBroken, ZoneTick, Evolved, EchoBlast, Flourish, CloneStrike, Cracked } type;
     int attacker, target;
     float damage;
     mm::Vec3 where;
@@ -547,6 +648,8 @@ struct CombatEvent {
     AbilityBuild build;  // AbilityMark, Evolved: the ranks behind it
     mm::Vec3 from{};     // Evolved: where a leaping effect comes from
     bool critical = false;  // Hit, Kill
+    float charge = 0;       // AbilityMark: of the ability behind it
+    AbilityId ability = AbilityId::None;  // Evolved, EchoBlast: whose trigger it was, for armour lent to another class
 };
 
 /** A steam-rifle bullet or thrown vial (class skills). */
@@ -572,9 +675,12 @@ struct Projectile {
     float homing = 0;
     float width = 0;          // half the width of a blade wave, 0 = an ordinary shot
     float tilt = 0;
+    float flown = 0;
+    float charge = 0;         // of the ability that sent it
     bool blade() const { return width > 0; }
 };
 /** Something an ability left in the world: drone, pressure field, healing beacon, barrier or aura. */
+constexpr int AIR_CLONES = 3;
 struct AbilityZone {
     int serial = 0;
     ZoneKind kind = ZoneKind::None;
@@ -589,8 +695,13 @@ struct AbilityZone {
     float time = 0;
     float sinceTick = 0;
     int mark = 0;  // drone: the enemy it fires at
+    bool blasted = false;  // Rift: its blast is over
     std::vector<int> shielded;
+    std::array<float, AIR_CLONES> cloneYaw{};
+    int cloneSwings = 0;
 };
+/** Where the clone `index` of a zone of clones stands. */
+mm::Vec3 clonePlace(const AbilityZone& zone, int index);
 /** Metres added to a body's radius when a party member's projectile tests for a hit (generous aim). */
 constexpr float PROJECTILE_HIT_MARGIN = 0.3f;
 
@@ -767,6 +878,7 @@ public:
     /** Client prediction: advances only the local player, movement and timers, without damage, healing or zones. */
     void predictPlayer(float dt, const PlayerInput& input);
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
+    void launch(const Projectile& shot) { projectiles_.push_back(shot); }
     /** Hostile `e`'s current pick among the party (taunt, then threat). */
     Actor* pickEnemyTarget(const Actor& e, float range);
     /** Soft target: the nearest hostile within `range` and +-60 degrees of `ref` (move or camera direction). */
@@ -850,6 +962,10 @@ public:
     void followWorld(std::vector<WorldEvent> events, std::vector<Telegraph> telegraphs) { worldEvents_ = std::move(events), telegraphs_ = std::move(telegraphs); }
     void replicateColossus(const ColossalFight& fight) { colossus_ = fight; }
     void adoptEvolution(const EvolutionProgress& evolution);
+    /** The likeness this ability left behind, null when there is none. */
+    const Actor* decoyOf(const Actor& owner, int slot) const;
+    /** The next press trades places with it instead of using the ability. */
+    bool canSwap(const Actor& a, int slot) const;
     const EquipmentManager& equipment() const { return equipment_; }
     /** Asks to show, take off or exchange a legendary look. Everything is checked here, never by the caller. */
     EquipmentAnswer requestEquipment(const EquipmentRequest& request);
@@ -864,6 +980,13 @@ public:
     void restoreProgress(const SaveGame& save);
     /** Lifts the hero to `level`; never lowers a higher one. */
     void raiseLevel(int level);
+    /** Clears the streets and sets the party on the nearest open place; false during a dungeon run or a titan. */
+    bool enterTrial();
+    void leaveTrial();
+    /** Sends for a horde by the trial's rules; returns how many bodies come. */
+    int callHorde();
+    void setTrialRules(const TrialRules& rules) { trial_.rules = rules; }
+    const HordeTrial& trial() const { return trial_; }
     void keepHeroUnharmed(bool unharmed) { heroUnharmed_ = unharmed; }
     bool heroUnharmed() const { return heroUnharmed_; }
     const std::vector<RewardNotice>& notices() const { return notices_; }
@@ -924,7 +1047,11 @@ private:
     void think(Actor& a, float dt);
     void spawnGroup();
     void damage(Actor& attacker, Actor& target, float amount, float threatMul = 1.0f);
-    void damageFrom(int attackerId, mm::Vec3 from, Actor& target, float amount, float threatMul = 1.0f, bool stagger = true);
+    void damageFrom(int attackerId, mm::Vec3 from, Actor& target, float amount, float threatMul = 1.0f, bool stagger = true, bool seeping = false);
+    /** A charged guard that is let go answers on its own, without having met an attack. */
+    void letGuardGo(Actor& a);
+    void answerGuard(Actor& target, int attackerId);
+    bool parry(Actor& target, int attackerId, mm::Vec3 from, float amount);
     void heal(Actor& healer, Actor& target, float amount, float shield = 0, float shieldTime = 0);
     // ability_run.cpp
     bool advanceAbility(Actor& a, float dt);
@@ -935,6 +1062,7 @@ private:
     void brushPast(Actor& a, const SkillDef& sk, mm::Vec2 from);
     void fireMarker(Actor& a, const SkillDef& sk, int index);
     void blink(Actor& a, const SkillDef& sk, const MotionDef& motion);
+    void steerCharge(Actor& a, const PlayerInput& in, float dt);
     void turnToTarget(Actor& a, const SkillDef& sk, float dt);
     void finishAbility(Actor& a);
     void breakAbility(Actor& a, int by);
@@ -954,6 +1082,8 @@ private:
         int generation = 0;
         float share = 1;
     };
+    float surgeOn(Actor& a, const SkillDef& sk, int marker);
+    bool openPrelude(Actor& a, int slot, int targetId);
     void raise(Actor& owner, TriggerEvent on, const EvolvedMoment& moment);
     void raiseTravel(Actor& owner, const SkillDef& sk, mm::Vec3 from, float before, float after);
     void raiseWarded(Actor& target, int attacker);
@@ -974,6 +1104,49 @@ private:
     static void drawBreath(Actor& a, const SkillDef& sk);
     void answerStep(Actor& a, float seconds);
     void grantShield(Actor& o, float amount, float seconds);
+    void raiseArmor(Actor& a, const SkillDef& sk, int slot);
+    void raiseArmored(Actor& bearer, TriggerEvent on, const Actor& subject);
+    void beatArmor(Actor& bearer, float dt);
+    void layMark(const Actor& by, Actor& victim, const SkillDef& sk, int slot, float seconds);
+    void markOrDetonate(const Actor& by, const EvolvedMoment& m, float seconds);
+    void setAlight(const Actor& by, Actor& o, const SkillDef& sk, float perSecond, float seconds, bool stokes = true);
+    float eatFire(Actor& o);
+    void overheat(const Actor& by, Actor& o, const EvolvedMoment& m, const AbilityTrigger& t);
+    void addFrost(const Actor& by, Actor& o, int points);
+    void freeze(const Actor& by, Actor& o, float seconds, AbilityId from);
+    bool breaksIce(const Actor& by, const Actor& o, const SkillDef& sk) const;
+    void shatter(int by, Actor& o);
+    void updateSplinters(float dt);
+    void tickFrost(Actor& a, float dt);
+    void chill(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void shareArmor(const Actor& owner, const EvolvedMoment& m, float radius);
+    void relieve(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void shelterAllies(const Actor& guardian, const SkillDef& sk);
+    void answerFromArmor(Actor& struck, int attacker);
+    void holdStill(const AbilityZone& z, Actor& owner, const ZoneDef& def);
+    void breakStillness(AbilityZone& z, Actor& owner, const SkillDef& sk);
+    bool gathersInCracks(Actor& target, int attacker, float amount, mm::Vec3 at);
+    void releaseCracks(Actor& o, mm::Vec3 from);
+    bool heldInStillness(const Projectile& pr) const;
+    void harm(int attackerId, mm::Vec3 from, Actor& target, float amount, bool stagger, bool critical);
+    void freezeAtEnd(const AbilityZone& z, const Actor& owner, const SkillDef& sk);
+    void strikeWithClones(AbilityZone& z, const Actor& owner, const SkillDef& sk);
+    void swapWithDecoy(Actor& a, int slot);
+    void updateDecoys(float dt);
+    struct PendingDecoy {
+        Decoy decoy;
+        mm::Vec3 at;
+        float yaw;
+    };
+    void standDecoy(const PendingDecoy& p);
+    void queueBlast(Actor& o, float fuse);
+    void updateFallenBlasts(float dt);
+    void raiseFlight(const Projectile& pr, float before);
+    void raiseRing(Actor& owner, const SkillDef& sk, int slot, float reach);
+    void riftBlast(AbilityZone& z, Actor& owner, const SkillDef& sk);
+    void heatAboveRift(const AbilityZone& z, const Actor& owner, const ZoneDef& def);
+    void holdBackAtWalls();
+    bool stoppedByZone(const Projectile& pr, mm::Vec2 before) const;
     void answeringStrike(Actor& owner, const EvolvedMoment& moment);
     float roomToSide(Actor& a, const SkillDef& sk, AbilityRun run, float side);
     void tickSkills(Actor& a, float dt);
@@ -1275,6 +1448,14 @@ private:
     void callAllies(const Actor& a, float radius, const Actor& target);
     bool ambushSprung(const Actor& a, const EnemyDef& def);
     void emerge(Actor& a);
+    void clearRoamers();
+    std::optional<mm::Vec2> nearestEventGround(mm::Vec2 from) const;
+    std::optional<mm::Vec2> arrivalNear(mm::Vec2 hero);
+    void returnToTrial(Actor& a);
+    std::vector<int> hordeKinds(bool elite) const;
+    void sendHorde(mm::Vec2 hero);
+    void driveOn(Actor& foe, mm::Vec2 hero);
+    void updateTrial(float dt);
     void braceForParty(Actor& a, const EnemyDef& def);
     void restoreEnemy(Actor& a);
     void advancePhase(Actor& a, const EnemyDef& def);
@@ -1326,6 +1507,7 @@ private:
     void stallHero(Actor& hero, float share);
     float climbTowards(const Actor* target, mm::Vec3 from, bool shooterAloft = false) const;
     float burnSteam(Actor& p, const PlayerInput& in, float dt);
+    float roomAbove(const Actor& a, float floor) const;
     void settleInAir(Actor& p, float fromY, float boostAccel, float dt);
     int helpersNear(const Actor& a, int def, float radius) const;
     void tendBarrier(Actor& a, const EnemyDef& def, float dt);
@@ -1366,6 +1548,7 @@ private:
     int nextGroup_ = 1;
     const EventCatalog* eventDefs_ = nullptr;
     std::vector<WorldEvent> worldEvents_;
+    HordeTrial trial_;
     WorldStateOutfitController outfitState_;
     std::map<std::pair<int, int>, float> siteRestUntil_;
     std::vector<float> eventRestUntil_;
@@ -1396,6 +1579,28 @@ private:
     LegendaryLoot districtLoot_;
     std::vector<Projectile> bornProjectiles_;  // released by evolved effects while the projectiles are being moved
     std::vector<AbilityZone> bornZones_;
+    struct FallenMark {
+        int victim, by, slot;
+        AbilityId ability;
+        AbilityBuild build;
+        mm::Vec3 at;
+        float fuse;
+    };
+    std::vector<FallenMark> fallenMarks_, burstingMarks_;
+    struct Splinter {
+        int victim, by;
+        mm::Vec3 at;
+        float fuse;
+    };
+    std::vector<Splinter> splinters_, flyingSplinters_;
+    std::vector<PendingDecoy> pendingDecoys_;
+    struct FallenBlast {
+        FallenMark body;
+        float damage, share;
+    };
+    std::vector<FallenBlast> fallenBlasts_, burstingBlasts_;
+    void burstMark(const Actor& victim, float fuse);
+    void updateFallenMarks(float dt);
     std::string announcement_;
     float announcementTime_ = 0;
     float scoutTimer_ = 0;

@@ -28,6 +28,34 @@ bool Game::dramatic(const Actor& a) const { return !opts_.studio && showcase_ < 
 
 bool Game::showsMagic(const Actor& a) const { return opts_.studio || showcase_ >= 0 || a.faction != Faction::Player || a.id == shownSim().player().id; }
 
+float Game::heatShown(const Actor& a) const {
+    const Actor* by = a.fx.blastBy ? shownSim().find(a.fx.blastBy) : nullptr;
+    return !by || showsMagic(*by) ? a.fx.glow() : 0.0f;
+}
+
+float Game::iceShown(const Actor& a) const { return a.decoy.active() ? 1.0f : a.alive() ? a.fx.ice() : 0.0f; }
+
+/** The clones of the Himmelsiegel: the hero's own body in ice, caught in the flurry again and again. */
+void Game::addAirClones(const AbilityZone& zone) {
+    constexpr int FIRST_CLONE_ID = -7000, IDS = 64;
+    constexpr float OFFSET_EACH = 0.13f;
+    const Actor* maker = shownSim().find(zone.owner);
+    const SkillDef& sk = abilityDef(zone.ability, zone.build);
+    if (zone.kind != ZoneKind::Clones || !maker || !showsMagic(*maker)) return;
+    static Actor body;
+    const float from = sk.firstEffect(), span = std::max(sk.recovery - from, 0.1f) * 0.5f;
+    for (int k = 0; k < AIR_CLONES; ++k) {
+        body = *maker;
+        body.id = FIRST_CLONE_ID - (zone.serial * AIR_CLONES + k) % IDS;
+        body.fx = {}, body.breath = 0, body.hp = body.maxHp, body.decoy.owner = maker->id;
+        body.anim.pos = clonePlace(zone, k), body.anim.yaw = zone.cloneYaw[size_t(k)];
+        body.anim.action = Action::Skill, body.anim.ability = sk.id, body.anim.build = sk.build, body.anim.weaponDrawn = 1;
+        body.anim.airborne = true, body.anim.velocity = {};
+        body.anim.actionTime = from + std::fmod(zone.time + OFFSET_EACH * float(k), span);
+        addCharacter(body, lookOf(body));
+    }
+}
+
 float Game::heroRush() const {
     const Actor& hero = shownSim().player();
     if (hero.anim.diving) return 0.75f;
@@ -153,6 +181,41 @@ void Game::leaveAfterimage(const Actor& hero, size_t firstInstance, int boneBase
     }
 }
 
+/** The spirit armour: the figure's own body and blade once more, towering around it, so it moves and strikes along. */
+void Game::addSpirit(const Actor& a, size_t firstInstance, int boneBase) {
+    constexpr float RISING = 0.4f, FADING = 0.6f, OWN_TALL = 2.1f, LENT_TALL = 1.6f, FIRST_SHARE = 0.45f, BEHIND = 0.3f, BROKEN = 0.6f;
+    const Actor* caller = a.fx.armorBy ? shownSim().find(a.fx.armorBy) : &a;
+    if (a.fx.armorTime <= 0 || !a.alive() || a.decoy.active() || !caller || !showsMagic(*caller)) return;
+    const float risen = std::clamp((a.fx.armorSpan - a.fx.armorTime) / RISING, 0.0f, 1.0f), left = std::clamp(a.fx.armorTime / FADING, 0.0f, 1.0f);
+    const float TALL = caller->id == a.id ? OWN_TALL : LENT_TALL;
+    const float grown = 1 - (1 - risen) * (1 - risen);
+    const Vec3 back = Vec3{std::sin(a.anim.yaw), 0, std::cos(a.anim.yaw)} * -BEHIND;
+    const Mat4 tower = Mat4::translate(a.anim.pos + back) * Mat4::scale(Vec3{1, 1, 1} * (TALL * (FIRST_SHARE + (1 - FIRST_SHARE) * grown))) * Mat4::translate(a.anim.pos * -1.0f);
+    constexpr Vec3 BURNING_INK{1.0f, 0.46f, 0.14f};
+    const bool burning = a.fx.armorFrom != AbilityId::None && abilityElement(abilityDef(a.fx.armorFrom, a.fx.armorBuild)) == Element::Fire;
+    const Vec3 ink = burning ? BURNING_INK : heroInk(caller->cls);
+    std::vector<Mat4>& bones = renderer_->bones;
+    const size_t bodyEnd = bones.size(), pieceEnd = dynamic_.size();
+    for (size_t i = size_t(boneBase); i < bodyEnd; ++i) {
+        const Mat4 raised = tower * bones[i];
+        bones.push_back(raised);
+    }
+    for (size_t i = firstInstance; i < pieceEnd; ++i) {
+        DynamicInstance piece = dynamic_[i];
+        if (piece.shadowMesh.indexCount > 0) piece.mesh = piece.shadowMesh;
+        if (piece.boneBase >= 0) piece.boneBase = int(bodyEnd);
+        else piece.model = tower * piece.model;
+        piece.castsShadow = false;
+        piece.material = SPIRIT_MATERIAL;
+        piece.albedo = ink;
+        piece.emissive = grown * left * (a.fx.shield > 0 ? 1.0f : BROKEN);
+        piece.detailLayer = piece.surfaceLayer = -1;
+        piece.pieceMask = 0;
+        piece.standing = Standing::Neutral;
+        dynamic_.push_back(piece);
+    }
+}
+
 void Game::addAfterimages(float dt) {
     const Vec3 hero = shownSim().player().anim.pos;
     for (Afterimage& image : afterimages_) {
@@ -180,11 +243,13 @@ void Game::advanceDrama(float dt) {
     const Vec3 chest = hero.anim.pos + Vec3{0, CHEST_HEIGHT * hero.anim.scale, 0};
     drama_.advance(dt, plays ? heroRush() : 0.0f, chest);
     renderer_->drama = plays ? drama_.picture() : ScreenDrama{};
+    renderer_->drama.stillness = plays ? stillness_ : 0.0f;
     if (opts_.heldDrama == HeldDrama::None) return;
     ScreenDrama& held = renderer_->drama;
     held.focus = chest, held.accent = heroInk(hero.cls), held.slashAngle = 0.52f;
     held.impact = opts_.heldDrama == HeldDrama::Paper ? ImpactFrame::Paper : opts_.heldDrama == HeldDrama::Ink ? ImpactFrame::Ink : ImpactFrame::None;
     held.streaks = held.blur = opts_.heldDrama == HeldDrama::Rush ? 1.0f : 0.0f;
+    held.stillness = opts_.heldDrama == HeldDrama::Still ? 1.0f : 0.0f;
 }
 
 void Game::chooseDrama(DramaLevel level) {

@@ -19,7 +19,7 @@ TITAN_BASS_HZ = 25.0
 LOOP_RMS = 0.1
 FUSE_RMS = 0.12
 LOOP_PEAK = 0.8
-STRUCK = ('hits', 'splat', 'bfh', 'mw/metal_hit', 'mw/metal_slam', 'mw/hammer', 'clash', 'tiny/apple', 'tiny/metal-hammer', 'gear/boots', 'gear/sword', 'bang', 'rifle', 'powder', 'chunky', 'sea', 'foot', 'plate', 'sfx1/slam', 'metal-impact', 'mw/wood', 'bfh/wood', 'wet/splash', 'tiny/soil', 'tiny/mud')
+STRUCK = ('boom', 'dull', 'blast', 'muffled', 'hits', 'splat', 'bfh', 'mw/metal_hit', 'mw/metal_slam', 'mw/hammer', 'clash', 'tiny/apple', 'tiny/metal-hammer', 'gear/boots', 'gear/sword', 'bang', 'rifle', 'powder', 'chunky', 'sea', 'foot', 'plate', 'sfx1/slam', 'metal-impact', 'mw/wood', 'bfh/wood', 'wet/splash', 'tiny/soil', 'tiny/mud')
 SPOKEN = ('him', 'her', 'strain', 'cr2/human', 'goblin')
 OPENGAMEART = 'https://opengameart.org/content/'
 
@@ -105,6 +105,14 @@ PACKS = {
     'chunky': ('chunky-explosion', '{}.mp3', 'Chunky Explosion', 'Joth'),
     'horn': ('their-coming-generic-horn-sound', '{}.ogg', 'Their Coming (generic horn sound)', 'StumpyStrust'),
     'fuse': ('simple-fuse-sound', '{}.ogg', 'Simple Fuse Sound', 'themightyglider'),
+    'staff': ('fire-staff-sound-effects', 'LEGIT Audio_FIRE STAFF - FREE__Wavs__LEGIT_FIR_Fire_Staff {}-Audio.wav', 'Fire Staff Sound Effects', 'LEGIT Audio'),
+    'flare': ('flare-ignition', '{}.flac', 'Flare ignition', 'qubodup'),
+    'flame': ('catching-fire', '{}.ogg', 'Catching fire', 'themightyglider'),
+    'blaze': ('fire-crackling', '{}.wav', 'Fire Crackling', 'AntumDeluge'),
+    'boom': ('explosions-4', '{}.ogg', 'Explosions', 'EZduzziteh'),
+    'dull': ('dull-explosion', '{}.flac', 'Dull explosion', 'qubodup'),
+    'blast': ('explosion-8', '{}.wav', 'Explosion', 'Kutejnikov'),
+    'muffled': ('muffled-distant-explosion', '{}.wav', 'Muffled Distant Explosion', 'NenadSimic'),
     'powder': ('gunshots', '{}.wav', 'Gunshots', 'kurt'),
 }
 
@@ -211,10 +219,10 @@ def author_abilities():
     sound('cast_concussive', -15, [[layer('sfx1/slam_02', 0, p), layer('scifi/15b', -3, 0.6), layer('steam/2', -10, 0.6, 0.05, length=0.7), layer('sfx2/thunder_01', -5, 1.3, start=0.2, length=1.0)] for p in (0.7, 0.62, 0.78)], longest=1.2, fade=0.4)
     sound('cast_barrage', -16, [[layer('winch/9', -3, 1.6, start=st, length=0.5), layer('steam/5', -6, 1.4, 0.2, length=0.5), layer(f'bang/shot_0{k}', 0, 0.9, 0.42)] for st, k in [(0.3, 1), (0.9, 3), (1.6, 2)]], longest=0.95, fade=0.2)
     sound('cast_great_arc', -16, [[layer('arms/Katana Draw Fast', -4, event=e, length=0.7), air(850, 0.42, 0, 0.12), air(1900, 0.30, -5, 0.2), layer('swish/7', 0, 0.65, 0.14)] for e in (0, 1, 2)], longest=0.95, fade=0.2)
-    sound('cast_steam_moon', -16, [[layer(f'steam/{s}', -3, 0.85, length=0.7), air(1300, 0.4, 0, 0.1), layer(f'sword/{b}', -10, 0.7, 0.1)] for s, b in [(2, 8), (3, 10), (4, 5)]], longest=1.0, fade=0.3)
+    sound('cast_spirit_call', -16, [[layer('troll/troll-roars_0', -7, 0.55, event=e, length=0.9, lp=1800), layer('rpg/battle__spell', -3, p, length=1.2), air(700, 0.8, -4, peak_at=0.6), layer('sfx1/gong_01', -9, 0.5, 0.12)] for e, p in [(0, 0.7), (1, 0.64), (2, 0.76)]], longest=1.5, fade=0.5)
     sound('cast_iron_stance', -18, [[layer('arms/Katana Sheath Fast', 0, event=e, length=0.6), layer('sfx1/gong_01', -8, 0.55, 0.2)] for e in (0, 1, 2)], longest=1.4, fade=0.6)
-    sound('cast_cloud_path', -18, [[layer('gust/whoosh2_0', 0, p, start=st, length=0.7, swell=0.5), air(2000, 0.35, -5), layer('rpg/inventory__cloth', -7)] for p, st in [(1.2, 0.8), (1.35, 1.6), (1.1, 2.4)]], longest=0.7, fade=0.2)
-    sound('cast_sky_seal', -16, [[layer('sfx1/gong_01', 0, p), layer('rpg/battle__spell', -4, 0.8, length=1.6), layer(f'bell/{b}', -6, 0.8)] for p, b in [(0.7, 3), (0.64, 2), (0.76, 4)]], longest=2.0, fade=0.8)
+    sound('cast_cloud_path', -17, [[layer('gust/whoosh2_0', -1, p, start=st, length=0.6, swell=0.4), layer(f'steam/{s}', -6, 0.8, length=0.4), air(1500, 0.34, -2, 0.16), layer('swish/7', 0, 0.7, 0.18), layer(f'sword/{b}', -8, 0.75, 0.24, length=0.5)] for p, st, s, b in [(1.2, 0.8, 1, 8), (1.35, 1.6, 3, 10), (1.1, 2.4, 4, 5)]], longest=0.85, fade=0.25)
+    sound('cast_sky_seal', -16, [[layer(f'steam/{s}', 0, 0.6, length=0.9), layer('gust/whoosh2_0', -2, p, start=st, length=0.7, swell=0.5), layer('arms/Katana Draw Fast', -5, event=e, delay=0.12, length=0.6), layer('sfx1/slam_02', -6, 0.7), layer('rpg/battle__spell', -9, 0.7, length=1.0)] for s, p, st, e in [(1, 0.9, 0.8, 0), (3, 1.0, 1.6, 1), (4, 0.84, 2.4, 2)]], longest=1.3, fade=0.4)
     sound('impact_blade', -15, [[air(1900, 0.22, 0), layer(f'swish/{s}', 0, 0.85), layer(f'gear/sword-knife-clash-{c}', -8, 0.8, 0.06), layer(f'hits/{two(h)}', -5, 0.85, 0.06)] for s, c, h in [(3, '08', 14), (7, '16', 16), (8, '27', 23), (9, '33', 28)]], longest=0.6, fade=0.15)
     sound('impact_hammer', -12, [[layer(f'tiny/metal-hammer-hit-0{h}', 0, 0.55, length=0.9), layer(f'hits/{two(b)}', 0, 0.65), layer(f'steam/{s}', -13, 0.9, 0.04, length=0.5), layer(f'bfh/rock_breaking_0{r}', -8)] for h, b, s, r in [(2, 19, 1, 1), (1, 22, 3, 3), (2, 24, 4, 1)]], longest=1.0, fade=0.35)
     sound('impact_quake', -12, [[layer(f'bang/{c}', 0, 0.55), layer(f'bfh/rock_breaking_0{r}', -4, 0.8, 0.03), layer(f'bfh/rock_falling_0{f}', -8, 0.9, 0.22), layer('sfx2/thunder_01', -5, 1.0, start=0.2, length=1.5)] for c, r, f in [('cannon_01', 1, 1), ('cannon_04', 2, 3), ('cannon_05', 3, 9)]], longest=1.8, fade=0.7)
@@ -373,6 +381,38 @@ def author_blows():
 
 
 _decoded = {}
+
+
+def author_paths():
+    sound('blade_launch', -14, [[layer(f'swish/{s}', 0, 0.6), air(1100, 0.5, -1), layer(f'sword/{b}', -5, 0.65, length=0.8), layer('sfx1/slam_02', -7, 0.6), layer('gust/whoosh2_0', -5, 0.9, 0.08, start=1.6, length=0.7, swell=0.3)] for s, b in [(3, 8), (7, 10), (8, 5)]], longest=1.0, fade=0.4)
+    sound('spirit_armor', -14, [[layer('sfx1/gong_02', -4, 0.55 * p), layer('rpg/battle__spell', -4, 0.85 * p, length=1.2), layer('sfx1/slam_06', -2, 0.55), layer('troll/troll-roars_0', -12, 0.5, 0.05, event=e, length=0.9, lp=1500), air(900, 0.6, -5, peak_at=0.25)] for p, e in [(1.0, 1), (0.93, 2), (1.07, 0)]], longest=1.6, fade=0.7)
+    sound('parry_wave', -11, [[layer(f'clash/{c}', 0, 0.85), layer(f'gear/sword-knife-clash-{k}', -3, 0.75), layer('blast/explosion_1', -5, 0.7, 0.04, lp=4000), air(1000, 0.6, -4, 0.05, 0.2), layer('sfx1/gong_02', -9, 1.4, 0.02, length=1.0)] for c, k in [(1, '08'), (9, '16'), (10, '27')]], longest=1.4, fade=0.6)
+    sound('storm_cut', -17, [[air(c, 0.17, -1, peak_at=0.35), layer(f'swish/{s}', -2, 1.1), layer(f'sword/{b}', -9, 1.15, length=0.25)] for c, s, b in [(2400, 13, 3), (2800, 5, 6), (2150, 2, 4), (2600, 4, 7)]], longest=0.36, fade=0.1)
+    sound('steam_burst', -15, [[layer(f'steam/{s}', 0, 0.55, length=0.8), layer(f'steam/{z}', -5, 0.9, 0.05, length=0.5), layer('sfx1/slam_02', -4, 0.7), air(800, 0.45, -3, peak_at=0.15)] for s, z in [(1, 3), (2, 4), (3, 1)]], longest=1.1, fade=0.45)
+    sound('steam_mark', -23, [[layer(f'steam/{s}', 0, 0.9, length=0.24, lp=6500), layer(f'rpg80/lock_0{k}', -10, 1.1)] for s, k in [(1, 1), (2, 2), (4, 3)]], longest=0.32, fade=0.12)
+    sound('steam_mark_burst', -13, [[layer(f'bang/{b}', -1, 0.85), layer(f'steam/{s}', 0, 0.65, 0.01, length=0.8), layer('mw/metal_hit_04', -13, 0.6), air(1300, 0.4, -4, 0.02, 0.2)] for b, s in [('bang_03', 2), ('bang_07', 3), ('bang_01', 4)]], longest=1.2, fade=0.5)
+    sound('suction', -17, [[layer('gust/whoosh2_0', 0, 0.6 * p, start=st, length=1.7, swell=0.8), air(450, 0.85, -2, 0.1, 0.9), air(900, 0.85, -3, 0.75, 0.9), layer('loops/noise_01', -9, 0.5, start=0.5, length=1.7, swell=0.85, lp=1400), layer('rpg/battle__spell', -14, 0.5, length=1.4, swell=0.8)] for p, st in [(1.0, 0.8), (0.92, 1.6), (1.1, 2.2)]], longest=1.9, fade=0.25)
+    sound('steam_cloud', -18, [[layer(f'steam/{s}', 0, 0.45, length=1.7), layer(f'steam/{z}', -4, 0.55, 0.3, length=1.4), layer('boiler/generator_loop', -8, 1.3, start=st, length=1.7, hp=200, swell=0.3), layer('sfx1/slam_02', -8, 0.6)] for s, z, st in [(1, 4, 2.0), (2, 3, 6.0), (4, 1, 11.0)]], longest=2.1, fade=0.9)
+    sound('fire_ignite', -19, [[layer(f'staff/{n}', 0), layer('flare/ignition', -8, p, start=0.25, length=0.7), layer('flame/flame_0', -6, 0.8, hp=80)] for n, p in [(11, 1.0), (8, 0.9), (20, 1.1)]], longest=0.8, fade=0.3)
+    sound('fire_consume', -14, [[air(700, 0.3, -5, peak_at=0.9), layer(f'staff/{n}', 0, 0.9, 0.14), layer('boom/explosion2', -5, 0.9, 0.15), layer('sfx1/slam_02', -4, 0.75, 0.14)] for n in (1, 3, 9)], longest=1.1, fade=0.45)
+    sound('fire_overheat', -18, [[layer('staff/5', 0, p, start=1.2, length=1.5, swell=0.93), air(1500, 0.85, -5, 0.6, 0.93), layer('flare/ignition', -8, 0.6 * p, start=0.2, length=1.4, swell=0.93), layer(f'staff/{n}', -10, 1.1)] for p, n in [(1.0, 7), (1.12, 6), (0.9, 8)]], longest=1.5, fade=0.04)
+    sound('fire_blast', -11, [[layer(f'staff/{n}', 0, 0.85), layer('boom/explosions4', -2, 0.7), layer('dull/explosion_dull', -3, 0.6), layer(f'bang/{c}', -4, 0.65), layer('blaze/fire-1', -14, 1.0, 0.25, length=1.3, hp=300)] for n, c in [(17, 'cannon_01'), (19, 'cannon_04'), (13, 'cannon_02')]], longest=1.8, fade=0.9)
+    sound('magma_open', -16, [[layer(f'bfh/rock_breaking_0{r}', -4, 0.5), layer('staff/25', 0, p, start=st, length=1.9, swell=0.25), layer(f'wet/bubble_0{b}', -5, 0.5, 0.25), layer('bubble/bubbles-loop1-amp', -5, 0.6, 0.45, start=3.2, length=1.5), layer('loops/water_boiling', -10, 0.5, 0.2, length=2.0)] for r, p, st, b in [(1, 0.8, 0.5, 1), (2, 0.72, 3.0, 2), (3, 0.88, 5.0, 3)]], longest=2.6, fade=1.1)
+    sound('rift_tear', -12, [[layer('swish/7', -2, 0.55), layer(f'sword/{b}', -7, 0.6, length=0.7), layer(f'bfh/rock_breaking_0{r}', 0, 0.45, 0.06), layer(f'bfh/rock_falling_0{r}', -4, 0.5, 0.25), layer('sfx2/thunder_01', -5, 0.6 * p, 0.05, length=1.6), layer('staff/5', -3, 0.7 * p, 0.1, start=0.6, length=1.5, swell=0.93), layer('rumble/low-rumbling-176033', -9, 1.5, length=1.6, swell=0.8)] for b, r, p in [(8, 1, 1.0), (10, 2, 0.93), (5, 3, 1.07)]], longest=1.7, fade=0.1, floor=35.0)
+    sound('rift_blast', -8, [[layer('muffled/NenadSimic - Muffled Distant Explosion', -1, 1.2 * p, length=2.5), layer('bang/cannon_01', -1, 0.45 * p), layer(f'staff/{n}', 0, 0.6), layer('blast/explosion_1', -3, 0.55 * p), layer('chunky/Chunky Explosion', -4, 0.8 * p), layer('staff/10', -7, 0.6, 0.35), layer(f'bfh/rock_falling_0{r}', -11, 0.5, 0.6), layer('blaze/fire-1', -16, 0.8, 0.9, length=2.2, hp=250)] for p, n, r in [(1.0, 17, 1), (0.92, 19, 3), (1.08, 13, 9)]], longest=4.0, fade=2.0, floor=32.0)
+    sound('frost_burst', -14, [[layer(f'bfh/glass_breaking_0{g}', 0, 0.65), air(2600, 0.45, -5, peak_at=0.15), layer('sfx1/slam_02', -4, 0.7), layer(f'bell/{b}', -15, 1.8, length=0.8)] for g, b in [(1, 1), (4, 2), (6, 3)]], longest=1.2, fade=0.5)
+    sound('ice_wall', -14, [[layer(f'bfh/glass_breaking_0{g}', -2, 0.45), layer(f'bfh/rock_breaking_0{r}', -3, 0.7), layer('sfx1/slam_06', 0, 0.5), layer(f'bfh/glass_falling_0{r}', -9, 0.7, 0.2), layer(f'mw/wood_cracking_0{r}', -8, 1.3)] for g, r in [(3, 1), (4, 2), (6, 3)]], longest=1.4, fade=0.5)
+    sound('ice_freeze', -16, [[layer(f'mw/wood_cracking_0{c}', 0, 2.1), layer(f'mw/wood_cracking_0{c}', -4, 1.6, 0.11), layer(f'bfh/glass_hit_0{h}', -6, 0.8, 0.05), air(4200, 0.5, -6, peak_at=0.75), layer(f'bfh/glass_falling_0{c}', -12, 1.5, 0.18)] for c, h in [(1, 1), (2, 2), (3, 1)]], longest=0.9, fade=0.35)
+    sound('ice_shatter', -13, [[layer(f'bfh/glass_breaking_0{g}', 0, 0.9), layer(f'bfh/glass_falling_0{f}', -3, 1.15, 0.12), layer(f'bfh/rock_breaking_0{f}', -7, 1.4), layer('sfx1/slam_02', -7, 1.1)] for g, f in [(1, 1), (3, 2), (6, 3)]], longest=1.2, fade=0.45)
+    sound('ice_clone', -16, [[air(1800, 0.55, -4, peak_at=0.85), layer(f'mw/wood_cracking_0{c}', -1, 1.1, 0.1), layer(f'bfh/glass_hit_0{h}', -4, 0.45, 0.32), layer(f'bell/{c}', -13, 1.4, 0.34, length=0.8)] for c, h in [(1, 2), (2, 1), (3, 2)]], longest=1.3, fade=0.5)
+    sound('ice_swap', -15, [[air(2400, 0.28, 0, peak_at=0.8), air(1500, 0.3, -3, delay=0.2, peak_at=0.15), layer(f'bfh/glass_falling_0{f}', -7, 1.3, 0.2), layer(f'bell/{f}', -12, 2.1, 0.2, length=0.6)] for f in (1, 2, 3)], longest=0.9, fade=0.35)
+    sound('ice_still', -13, [[air(700, 0.5, 0, peak_at=0.92), layer('sfx1/slam_02', -3, 0.4, 0.45), layer(f'mw/wood_cracking_0{r}', -4, 0.8, 0.45), layer(f'bfh/glass_hit_0{h}', -5, 0.35, 0.5), layer('muffled/NenadSimic - Muffled Distant Explosion', -7, 0.7, 0.45, length=1.4), layer(f'bell/{r}', -13, 0.6, 0.55, length=1.4)] for r, h in [(1, 1), (2, 2), (3, 1)]], longest=2.0, fade=0.8)
+    sound('ice_sheathe', -14, [[layer(f'tiny/{s}', -3, 0.95), layer(f'bfh/glass_hit_0{h}', -9, 1.9, 0.22, length=0.2), layer(f'bell/{b}', -12, 2.4, 0.22, length=0.5)] for s, h, b in [('seax-sheathe-01', 1, 1), ('seax-sheathe-02', 2, 2), ('knife-sheathe-01', 1, 3)]], longest=0.7, fade=0.25)
+    sound('ice_collapse', -9, [[layer(f'bfh/glass_breaking_0{g}', 0, 0.55), layer(f'bfh/glass_breaking_0{h}', -2, 0.8, 0.05), layer('sfx1/slam_02', -1, 0.5), layer('blast/explosion_1', -7, 0.5), layer(f'bfh/rock_breaking_0{f}', -3, 0.55, 0.03), layer(f'bfh/glass_falling_0{f}', -3, 0.7, 0.2), layer(f'bfh/glass_falling_0{f}', -8, 0.5, 0.5)] for g, h, f in [(1, 4, 1), (3, 6, 2), (6, 1, 3)]], longest=2.2, fade=0.9)
+    sound('ice_ground', -19, [[layer(f'bfh/glass_falling_0{g}', -2, 0.6), air(3000, 0.7, -5, peak_at=0.3), layer(f'mw/wood_cracking_0{g}', -5, 1.5, 0.08), layer(f'bfh/glass_hit_0{h}', -7, 0.5)] for g, h in [(1, 1), (2, 2), (3, 1)]], longest=1.3, fade=0.6)
+    sound('storm_burst', -14, [[layer('arc/groundhit', 0, p), layer('arc/snaploop', -5, 0.9 * p, start=st, length=0.6), layer('sfx2/thunder_01', -6, 1.3 * p, 0.02, length=1.0, hp=100), layer(f'bang/{b}', -4, 0.9)] for p, st, b in [(1.0, 0.2, 'bang_01'), (0.9, 1.4, 'bang_07'), (1.1, 2.6, 'bang_09')]], longest=1.2, fade=0.5)
+    sound('nature_burst', -15, [[layer('rpg/battle__magic1', -2, 0.8 * p), layer(f'bfh/wood_breaking_0{w}', -4, 0.7), layer('sfx1/slam_03', -3, 0.7), air(1200, 0.5, -5, peak_at=0.2)] for p, w in [(1.0, 1), (0.92, 2), (1.1, 3)]], longest=1.2, fade=0.5)
+    sound('shadow_burst', -14, [[layer(f'rpg/NPC__shade__shade{s}', -2, 0.6), layer('sfx1/slam_02', -1, 0.55), layer('dull/explosion_dull', -4, 0.7), air(500, 0.7, -3, 0.02, 0.2)] for s in (1, 3, 14)], longest=1.2, fade=0.5)
 
 
 def describe(source):
@@ -567,6 +607,7 @@ def author_everything():
     author_animals()
     author_elements()
     author_blows()
+    author_paths()
     author_abilities()
     author_voices()
     author_foes()

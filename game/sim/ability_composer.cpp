@@ -1,5 +1,6 @@
 #include "game/sim/ability_composer.hpp"
 #include "game/sim/classes.hpp"
+#include "game/sim/world_sim.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -75,6 +76,15 @@ AbilityVfx pictureOf(const AbilityTrigger& t) {
         case TriggerEffect::Refund: return AbilityVfx::Sparks;
         case TriggerEffect::Haste: return AbilityVfx::SteamBlast;
         case TriggerEffect::Empower: return AbilityVfx::InfuseSpiral;
+        case TriggerEffect::Mark: return AbilityVfx::Smoke;
+        case TriggerEffect::Frost:
+        case TriggerEffect::Relieve:
+        case TriggerEffect::Decoy: return AbilityVfx::Sparks;
+        case TriggerEffect::Freeze:
+        case TriggerEffect::ShareArmor: return AbilityVfx::Shockwave;
+        case TriggerEffect::Ignite: return AbilityVfx::Sparks;
+        case TriggerEffect::Consume:
+        case TriggerEffect::Overheat: return AbilityVfx::Shockwave;
         case TriggerEffect::Strike: return AbilityVfx::CounterArc;
         case TriggerEffect::Advance: return AbilityVfx::SteamBlast;
         case TriggerEffect::Quicken: return AbilityVfx::Sparks;
@@ -129,7 +139,8 @@ ComposedAbility AbilityComposer::compose(AbilityBuild build, std::vector<const E
         for (ModifierTrace& t : out.trace)
             for (const ModifierOperation& o : t.modifier->operations)
                 if (o.op == op) applyNumbers(out, t, o);
-    placeTriggers(out.def, baseEffect);
+    hasten(out.def);
+    placeTriggers(out.def, baseEffect / out.def.tempo);
     settleTimeline(out.def);
     present(out);
     return out;
@@ -153,8 +164,13 @@ void AbilityComposer::applyStructure(ComposedAbility& out, ModifierTrace& trace,
             if (o.flag == AbilityFlag::ThroughBodies) def.motion.throughBodies = true, trace.steps.push_back("durch Koerper hindurch");
             if (o.flag == AbilityFlag::Evasive) def.motion.evasive = true, trace.steps.push_back("unverwundbar im Lauf");
             if (o.flag == AbilityFlag::Pierce) def.pierce = true, trace.steps.push_back("durchschlagend");
+            if (o.flag == AbilityFlag::FullCircle) {
+                def.halfAngle = FULL_CIRCLE_CONE;
+                def.waveRange = 0;
+                def.range = std::min(def.range, def.motion.distance + def.radius);
+                trace.steps.push_back("Rundumhieb statt fliegender Klinge");
+            }
             if (o.flag == AbilityFlag::ZoneFollows) def.zone.follows = true, trace.steps.push_back("Zone folgt");
-            if (o.flag == AbilityFlag::Mobile) def.mobile = true, trace.steps.push_back("beweglich");
             return;
         case ModifierOp::Stage:
             if (def.stageCount >= MAX_EXTRA_STAGES) throw std::length_error(trace.modifier->id + ": zu viele Bewegungsstufen");
@@ -224,6 +240,14 @@ void AbilityComposer::layOutStages(SkillDef& def, const std::vector<ModifierOper
     }
 }
 
+void AbilityComposer::hasten(SkillDef& def) const {
+    if (def.tempo == 1) return;
+    const auto sooner = [&](auto&... moments) { ((moments /= def.tempo), ...); };
+    sooner(def.impact, def.recovery, def.length, def.cancel.chainFrom, def.cancel.moveFrom, def.evadeFrom, def.evadeTo, def.charge.at, def.motion.start, def.motion.end);
+    for (int k = 0; k < def.stageCount; ++k) sooner(def.stages[size_t(k)].start, def.stages[size_t(k)].end);
+    for (int i = 0; i < def.markerCount; ++i) sooner(def.markers[size_t(i)].time);
+}
+
 void AbilityComposer::placeTriggers(SkillDef& def, float baseEffect) const {
     const float finale = lastMoment(def) + FIRST_MOMENT;
     for (int i = 0; i < def.triggerCount; ++i) {
@@ -241,7 +265,9 @@ void AbilityComposer::placeTriggers(SkillDef& def, float baseEffect) const {
 
 void AbilityComposer::settleTimeline(SkillDef& def) const {
     const float free = std::min(def.cancel.moveFrom, def.cancel.chainFrom);
-    if (const float late = lastMoment(def) + CLOSING_GAP - free; late > 0) {
+    constexpr float RISING_CUT_ENDS = 0.4f;
+    const bool rises = std::any_of(def.zones.begin(), def.zones.begin() + def.zoneCount, [](const ZoneDef& z) { return z.kind == ZoneKind::Rift; });
+    if (const float late = lastMoment(def) + (rises ? RISING_CUT_ENDS : CLOSING_GAP) - free; late > 0) {
         def.cancel.moveFrom += late;
         def.cancel.chainFrom += late;
         def.recovery += late;
@@ -451,17 +477,17 @@ void describeMotion(const std::string& name, const MotionDef& m, std::vector<std
 
 void describeZone(const std::string& name, const ZoneDef& z, std::vector<std::string>& out) {
     out.push_back(name + ".kind=" + zoneKindName(z.kind));
-    for (const auto& [key, value] : {std::pair{"life", z.life}, {"radius", z.radius}, {"tick", z.tick}, {"heal", z.heal}, {"damage", z.damage}, {"slow", z.slow}, {"guard", z.guard},
-                                     {"ahead", z.ahead}, {"pull", z.pull}, {"stun", z.stun}, {"knockback", z.knockback}, {"shield", z.shield}, {"maxAlive", float(z.maxAlive)}})
+    for (const auto& [key, value] : {std::pair{"life", z.life}, {"radius", z.radius}, {"tick", z.tick}, {"heal", z.heal}, {"damage", z.damage}, {"slow", z.slow}, {"guard", z.guard}, {"burn", z.burn}, {"burnTime", z.burnTime},
+                                     {"ahead", z.ahead}, {"pull", z.pull}, {"stun", z.stun}, {"knockback", z.knockback}, {"shield", z.shield}, {"growth", z.growth}, {"growSeconds", z.growSeconds}, {"fuse", z.fuse}, {"fuel", z.fuel}, {"frost", float(z.frost)}, {"freeze", z.freeze}, {"maxAlive", float(z.maxAlive)}})
         out.push_back(name + "." + key + "=" + exact(value));
-    out.push_back(name + ".flags=" + std::to_string(int(z.follows) + 2 * int(z.atStart)));
+    out.push_back(name + ".flags=" + std::to_string(int(z.follows) + 2 * int(z.atStart) + 4 * int(z.shatters)));
 }
 
 void describeTrigger(const std::string& name, const AbilityTrigger& t, std::vector<std::string>& out) {
     out.push_back(name + "=" + triggerEventName(t.on) + ">" + triggerEffectName(t.effect));
     for (const auto& [key, value] : {std::pair{"depth", float(t.depth)}, {"limit", float(t.limit)}, {"count", float(t.count)}, {"every", t.every}, {"delay", t.delay}, {"damage", t.damage},
                                      {"heal", t.heal}, {"amount", t.amount}, {"radius", t.radius}, {"angle", t.angle}, {"seconds", t.seconds}, {"stun", t.stun}, {"slow", t.slow},
-                                     {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"zone", float(t.zone)}, {"source", float(t.source)}})
+                                     {"burn", t.burn}, {"burnTime", t.burnTime}, {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"iced", t.iced}, {"charged", t.charged}, {"zone", float(t.zone)}, {"source", float(t.source)}})
         out.push_back(name + "." + key + "=" + exact(value));
 }
 }
@@ -475,9 +501,11 @@ std::vector<std::string> describeAbility(const SkillDef& def) {
                                      {"crouch", def.accent.crouch}, {"twist", def.accent.twist}, {"reach", def.accent.reach}, {"size", def.evolution.size},
                                      {"gears", float(def.evolution.gears)}, {"arcs", float(def.evolution.arcs)}, {"embers", float(def.evolution.embers)}, {"ghosts", float(def.evolution.ghosts)},
                                      {"theme0", def.evolution.theme[0]}, {"theme1", def.evolution.theme[1]}, {"theme2", def.evolution.theme[2]}, {"bridges", float(def.evolution.bridges)},
-                                     {"breathGain", float(def.breath.gain)}, {"breathParry", float(def.breath.parry)}, {"breathPower", def.breath.power}})
+                                     {"breathGain", float(def.breath.gain)}, {"breathParry", float(def.breath.parry)}, {"breathPower", def.breath.power},
+                                     {"chargeAt", def.charge.at}, {"chargeSeconds", def.charge.seconds}, {"chargeWalk", def.charge.walk}, {"chargeDamage", def.charge.damage},
+                                     {"chargeSize", def.charge.size}, {"chargeKnockback", def.charge.knockback}, {"chargeReach", def.charge.reach}})
         out.push_back(std::string(key) + "=" + exact(value));
-    out.push_back("flags=" + std::to_string(int(def.pierce) + 2 * int(def.cancel.interruptible) + 4 * int(def.mobile)));
+    out.push_back("flags=" + std::to_string(int(def.pierce) + 2 * int(def.cancel.interruptible) + 4 * int(def.parries)));
     describeMotion("motion", def.motion, out);
     for (int k = 0; k < def.stageCount; ++k) describeMotion("stage" + std::to_string(k), def.stages[size_t(k)], out);
     for (int k = 0; k < def.markerCount; ++k) {
@@ -501,10 +529,10 @@ uint64_t abilityDigest(const SkillDef& def) {
 namespace {
 std::map<std::string, float> triggerValues(const AbilityTrigger& t) {
     return {{"damage", t.damage}, {"heal", t.heal}, {"amount", t.amount}, {"radius", t.radius}, {"count", float(t.count)}, {"seconds", t.seconds}, {"stun", t.stun},
-            {"slow", t.slow}, {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"every", t.every}, {"delay", t.delay}, {"limit", float(t.limit)}};
+            {"slow", t.slow}, {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"burn", t.burn}, {"burnTime", t.burnTime}, {"every", t.every}, {"delay", t.delay}, {"limit", float(t.limit)}, {"iced", t.iced}, {"full", t.heal * t.charged}};
 }
 std::map<std::string, float> zoneValues(const ZoneDef& z) {
-    return {{"life", z.life}, {"radius", z.radius}, {"damage", z.damage}, {"heal", z.heal}, {"slow", z.slow}, {"guard", z.guard}, {"tick", z.tick}, {"pull", z.pull}, {"stun", z.stun}, {"shield", z.shield}, {"maxAlive", float(z.maxAlive)}};
+    return {{"life", z.life}, {"radius", z.radius}, {"damage", z.damage}, {"heal", z.heal}, {"slow", z.slow}, {"guard", z.guard}, {"burn", z.burn}, {"burnTime", z.burnTime}, {"tick", z.tick}, {"pull", z.pull}, {"stun", z.stun}, {"knockback", z.knockback}, {"shield", z.shield}, {"maxAlive", float(z.maxAlive)}, {"grown", z.radius + z.growth}, {"freeze", z.freeze}, {"frost", float(z.frost)}, {"fuse", z.fuse}, {"fuel", z.fuel}, {"most", z.damage + z.fuel * float(MOST_RIFT_FUEL)}};
 }
 
 /** "trigger.damage", "zone.life" and "stage.distance" belong to the rank itself, everything else to the whole ability. */
@@ -569,6 +597,17 @@ const char* eventWords(TriggerEvent on) {
         case TriggerEvent::Strike: return "Bei jedem Schlagtreffer";
         case TriggerEvent::Hit: return "Je getroffenem Gegner";
         case TriggerEvent::Kill: return "Beim Todesstoss";
+        case TriggerEvent::MarkBurst: return "Platzt ein Dampfmal";
+        case TriggerEvent::ArmorDodge: return "Beim Ausweichen in der Ruestung";
+        case TriggerEvent::ArmorBeat: return "Im Takt der Ruestung";
+        case TriggerEvent::Prelude: return "Beim ersten Druck";
+        case TriggerEvent::ArmorEnd: return "Endet die Ruestung";
+        case TriggerEvent::ArmorStruck: return "Wird ein Traeger der Ruestung geschlagen";
+        case TriggerEvent::Shattered: return "Zersplittert ein Gefrorener";
+        case TriggerEvent::DecoyEnd: return "Zerspringt der Eisklon";
+        case TriggerEvent::Overheated: return "Platzt ein Ueberhitzter";
+        case TriggerEvent::Flight: return "Auf der Flugbahn";
+        case TriggerEvent::ArmorHit: return "Bei jedem Treffer in der Ruestung";
         case TriggerEvent::Heal: return "Je erreichtem Verbuendeten";
         case TriggerEvent::ZoneTick: return "Bei jedem Takt der Zone";
         case TriggerEvent::ZoneEnd: return "Wenn die Zone vergeht";
@@ -591,16 +630,31 @@ std::string zoneWords(const ZoneDef& z) {
         case ZoneKind::Trail: name = "Spur"; break;
         case ZoneKind::Echo: name = "Nachhall"; break;
         case ZoneKind::Vortex: name = "Sog"; break;
+        case ZoneKind::Steam: name = "Dampfwolke, haelt Geschosse auf,"; break;
+        case ZoneKind::Clones: return number(float(AIR_CLONES)) + " Eisklone in der Luft, " + number(z.life) + " s, je Hieb " + number(z.damage) + " Schaden";
+        case ZoneKind::Stillness:
+            return "Stillstand " + number(z.radius) + " m, " + number(z.fuse) + " s: Gegner und Geschosse erstarren, der gesammelte Schaden bricht mit " + number(z.damage) + " weiterem auf einmal aus";
+        case ZoneKind::Fire: name = "Lavaboden"; break;
+        case ZoneKind::Rift:
+            return "Glutriss " + number(z.radius) + " m: nach " + number(z.fuse) + " s Explosion mit " + number(z.damage) + " Schaden, je Brennendem +" + number(z.fuel) + ", hoechstens " +
+                   number(z.damage + z.fuel * float(MOST_RIFT_FUEL));
+        case ZoneKind::Ice: name = "Eisflaeche"; break;
+        case ZoneKind::Wall: return "Eisbarriere " + number(2 * z.radius) + " m breit, " + number(z.life) + " s, haelt Geschosse und Gegner auf" + (z.freeze > 0 ? ", zerfaellt und friert Nahe " + number(z.freeze) + " s ein" : std::string());
         case ZoneKind::None: break;
     }
     std::string words = std::string(name) + " " + number(z.radius) + " m, " + number(z.life) + " s";
+    if (z.growth > 0) words += ", waechst auf " + number(z.radius + z.growth) + " m";
     if (z.damage > 0) words += ", " + number(z.damage) + " Schaden";
     if (z.heal > 0) words += ", " + number(z.heal) + " Heilung";
     if (z.shield > 0) words += ", einmal " + number(z.shield) + " Schild";
     if (z.guard > 0) words += ", " + percent(z.guard) + " % Schutz";
     if (z.slow > 0) words += ", bremst " + percent(z.slow) + " %";
+    if (z.burn > 0) words += ", verbrennt " + number(z.burn) + " je s";
     if (z.pull > 0) words += ", zieht heran";
+    if (z.kind == ZoneKind::Steam) words += ", draengt Gegner " + number(z.knockback) + " m zurueck";
     if (z.stun > 0) words += ", betaeubt";
+    if (z.frost > 0) words += ", gibt Frost";
+    if (z.shatters) words += ", zersplittert Gefrorene";
     return words;
 }
 
@@ -611,8 +665,8 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
         case TriggerEffect::Burst: words += "Explosion " + number(t.damage) + within(); break;
         case TriggerEffect::Volley: words += number(float(t.count)) + " Geschosse zu " + number(t.damage); break;
         case TriggerEffect::Chain: words += "Blitz auf " + number(float(t.count)) + " Gegner zu " + number(t.damage); break;
-        case TriggerEffect::Mend: words += number(t.heal) + " Heilung" + within(); break;
-        case TriggerEffect::Shield: words += number(t.amount) + " Schild" + within(); break;
+        case TriggerEffect::Mend: words += number(t.heal) + " Heilung" + within() + (t.charged > 1 ? ", voll geladen " + number(t.heal * t.charged) : std::string()); break;
+        case TriggerEffect::Shield: words += number(t.amount) + " Schild" + within() + (t.iced > 1 ? ", auf Eis " + number(t.iced) + "-fach" : std::string()); break;
         case TriggerEffect::Guard: words += percent(t.amount) + " % Schutz" + within(); break;
         case TriggerEffect::Pull: words += "zieht Gegner heran" + within(); break;
         case TriggerEffect::Zone: words += zoneWords(def.zones[size_t(t.zone)]); break;
@@ -622,12 +676,23 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
             break;
         case TriggerEffect::Haste: words += percent(t.amount) + " % schneller fuer " + number(t.seconds) + " s"; break;
         case TriggerEffect::Empower: words += percent(t.amount) + " % mehr Schaden fuer " + number(t.seconds) + " s"; break;
-        case TriggerEffect::Strike: words += "Gegenbogen " + number(def.damage) + " im Umkreis " + number(def.radius) + " m"; break;
+        case TriggerEffect::Strike: words += (def.halfAngle < FULL_CIRCLE_CONE ? "Gegenbogen " : "Druckwelle ") + number(def.damage) + " im Umkreis " + number(def.radius) + " m"; break;
         case TriggerEffect::Advance: words += number(t.amount) + " m zum Ziel"; break;
         case TriggerEffect::Quicken: words += number(t.seconds) + " s kuerzere Abklingzeit der uebrigen Faehigkeiten"; break;
+        case TriggerEffect::Ignite: words += "setzt in Brand oder schuert das Feuer"; break;
+        case TriggerEffect::Consume: words += "verbraucht das Brennen, der Rest trifft sofort doppelt" + (t.seconds > 0 ? ", " + number(t.seconds) + " s kuerzere Abklingzeit" : std::string()); break;
+        case TriggerEffect::Overheat: words += "ueberhitzt " + (t.radius > 0 ? "alle Brennenden" + within() : std::string("den Gegner")) + ", nach " + number(t.seconds) + " s " + number(t.damage) + " Schaden und das doppelte Restfeuer"; break;
+        case TriggerEffect::Frost: words += number(float(t.count)) + " Frost" + within() + (t.amount > 0 ? ", voll geladen " + number(float(t.count) + t.amount) : std::string()); break;
+        case TriggerEffect::Freeze: words += "friert " + (t.radius > 0 ? "alle" + within() : std::string("den Gegner")) + " " + number(t.seconds) + " s ein"; break;
+        case TriggerEffect::ShareArmor: words += "die Ruestung geht auf alle Verbuendeten" + within() + " ueber"; break;
+        case TriggerEffect::Relieve: words += "Verbuendete" + within() + " erhalten " + number(t.amount) + " Schild und verlieren Verlangsamungen"; break;
+        case TriggerEffect::Decoy: words += "ein Eisklon verspottet " + number(t.seconds) + " s lang Gegner" + within(); break;
+        case TriggerEffect::Mark: words += "Dampfmal fuer " + number(t.seconds) + " s, der naechste Treffer zuendet es"; break;
     }
     if (t.stun > 0) words += ", betaeubt " + number(t.stun) + " s";
     if (t.slow > 0) words += ", bremst " + percent(t.slow) + " %";
+    if (t.burn > 0) words += ", verbrennt " + number(t.burn) + " je s";
+    if (t.knockback > 0) words += ", stoesst " + number(t.knockback) + " m zurueck";
     return words;
 }
 }
@@ -653,7 +718,7 @@ std::string rankTooltip(const ComposedAbility& ability, const EvolutionRank& ran
 }
 
 std::string movementSummary(const SkillDef& def) {
-    std::string words = def.motion.distance > 0 ? stageWords(def.motion) : def.mobile ? "Bewegliche Haltung" : "Fester Stand";
+    std::string words = def.motion.distance > 0 ? stageWords(def.motion) : def.stanceWalk > 0 ? "Haltung im Gehen, " + percent(def.stanceWalk) + " % Lauftempo" : "Fester Stand";
     for (int k = 0; k < def.stageCount; ++k) words += ", dann " + stageWords(def.stages[size_t(k)]);
     return words;
 }
@@ -675,12 +740,27 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
     }
     if (strikes > 0 && def.damage > 0) lines.push_back(times(strikes) + number(def.damage) + " Schaden im Umkreis " + number(def.radius) + " m");
     if (def.waveRange > 0 && def.damage > 0) lines.push_back("Klingenwelle fliegt " + number(def.waveRange) + " m mit " + number(def.damage * WAVE_SHARE) + " Schaden");
+    if (def.charge.active()) {
+        const SkillDef full = chargedSkill(def, 1);
+        lines.push_back("Halten laedt " + number(def.charge.seconds) + " s auf: bis " + number(full.damage) + " Schaden, " + (full.knockback > 0 ? number(full.knockback) + " m Rueckstoss, " : std::string()) + number(def.charge.size) + "-fache Groesse");
+    }
     if (def.pathWidth > 0 && def.damage > 0) lines.push_back("Trifft jeden im Weg mit " + number(def.damage * brushShare(def)));
     if (def.heal > 0) lines.push_back(number(def.heal) + " Heilung" + (def.allyRadius > 0 ? " im Umkreis " + number(def.allyRadius) + " m" : ""));
     if (def.regen > 0) lines.push_back(number(def.regen) + " Heilung je s fuer " + number(def.regenTime) + " s");
     if (def.shield > 0) lines.push_back(number(def.shield) + " Schild");
+    if (def.armor.active())
+        lines.push_back("Geisterruestung " + number(def.armor.seconds) + " s: " + number(def.armor.shield) + " Schild, " + percent(def.armor.haste) + " % schneller, Ausweichen laedt " +
+                        percent(def.armor.dodge) + " % schneller");
+    if (def.parries) lines.push_back("Pariert einen Angriff vollstaendig, " + number(def.guardTime) + " s bereit");
+    if (def.shelter > 0) lines.push_back("Jeder Verbuendete im Umkreis " + number(def.shelter) + " m pariert ebenfalls einen Angriff");
+    if (def.swaps > 0) lines.push_back("Zweiter Druck tauscht den Platz mit dem Eisklon");
     if (def.guard > 0) lines.push_back(percent(def.guard) + " % Schutz fuer " + number(def.guardTime) + " s");
-    if (def.dot > 0) lines.push_back("Blutung " + number(def.dot) + " je s fuer " + number(def.dotTime) + " s");
+    if (def.dot > 0) lines.push_back((def.burns ? "Verbrennung " : "Blutung ") + number(def.dot) + " je s fuer " + number(def.dotTime) + " s");
+    if (def.tempo > 1) lines.push_back(percent(def.tempo - 1) + " % schnellerer Ablauf");
+    if (def.surge > 0) lines.push_back("Ein Hieb mehr je 2 getroffene Gegner, hoechstens " + number(def.surge));
+    if (def.prelude > 0) lines.push_back("Zwei Teile, der zweite binnen " + number(def.prelude) + " s");
+    if (def.charges > 1) lines.push_back(number(def.charges) + " Aufladungen, je " + number(def.cooldown) + " s");
+    if (def.markTime > 0) lines.push_back("Zeichnet Getroffene fuer " + number(def.markTime) + " s");
     if (def.leech > 0) lines.push_back("Heilt um " + percent(def.leech) + " % des Schadens");
     if (def.stun > 0) lines.push_back("Betaeubt " + number(def.stun) + " s");
     if (def.revive > 0) lines.push_back("Holt Gefallene mit " + percent(def.revive) + " % zurueck");
@@ -688,7 +768,7 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
     if (def.evadeTo > def.evadeFrom) lines.push_back("Unverwundbar fuer " + number(def.evadeTo - def.evadeFrom) + " s");
     if (def.breath.gain > 0) lines.push_back("+" + number(float(def.breath.gain)) + " Atem nach vollendeter Ausfuehrung");
     if (def.breath.parry > 0) lines.push_back("+" + number(float(def.breath.parry)) + " Atem bei erster Abwehr");
-    if (def.breath.power > 0) lines.push_back("Verbraucht Atem: +" + percent(def.breath.power) + " % Pulsschaden je Punkt");
+    if (def.breath.power > 0) lines.push_back("Verbraucht Atem: +" + percent(def.breath.power) + " % Schaden je Punkt");
     for (int k = 0; k < def.triggerCount; ++k) lines.push_back(triggerWords(def, def.triggers[size_t(k)]));
     return lines;
 }
@@ -707,7 +787,7 @@ const char* classThemeName(int classIndex, int direction) {
         {"Lebenswind", "Sonnenbann", "Schutzsegen"},
         {"Trugphantom", "Blutklinge", "Nachtschleier"},
         {"Soglauf", "Aetherladung", "Uhrwerk"},
-        {"Wolkenfluss", "Kesselglut", "Mondseid"},
+        {"Dampfpfad", "Hitzepfad", "Kaeltepfad"},
     }};
     const size_t cls = size_t(std::clamp(classIndex, 0, int(ClassId::Count) - 1));
     const size_t dir = size_t(std::clamp(direction, 0, EVOLUTION_DIRECTIONS - 1));

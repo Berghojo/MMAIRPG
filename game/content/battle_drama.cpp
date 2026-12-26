@@ -82,6 +82,12 @@ DramaLevel nextDrama(DramaLevel level) { return DramaLevel((int(level) + 1) % in
 std::optional<DramaCue> dramaCueOf(const CombatEvent& event, const Actor& hero) {
     if (event.type == CombatEvent::PerfectDodge && event.target == hero.id) return hero.ability.active() ? DramaCue::Parry : DramaCue::Evade;
     if (event.attacker != hero.id || event.target == hero.id) return {};
+    if (event.type == CombatEvent::EchoBlast && event.skill >= 0) {
+        const SkillDef& sk = abilityDef(classDef(hero.cls).skills[size_t(event.skill)].id, event.build);
+        const int zone = event.step < sk.triggerCount ? sk.triggers[event.step].zone : -1;
+        const ZoneKind kind = zone >= 0 ? sk.zones[size_t(zone)].kind : ZoneKind::None;
+        return kind == ZoneKind::Rift || kind == ZoneKind::Stillness ? std::optional(DramaCue::Finisher) : std::nullopt;
+    }
     if (event.type == CombatEvent::Flourish && BodyFlourish(event.step) == BodyFlourish::Finisher) return DramaCue::Finisher;
     if (event.type != CombatEvent::Hit && event.type != CombatEvent::Kill) return {};
     if (event.critical) return DramaCue::Critical;

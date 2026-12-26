@@ -17,6 +17,8 @@ enum class ProjectileProp : uint8_t {
     ClockworkDrone,
     DroneNest,
     HealingBeacon,
+    IceWall,
+    IceFloor,
     Count
 };
 

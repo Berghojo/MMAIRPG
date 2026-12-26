@@ -40,7 +40,7 @@ enum class Sfx : int {
     LegKlingeWhisper,
     HitBlade, HitCritical, PerfectDodge, Interrupt, ShieldAbsorb, ZoneTick,
     CastTwinArc, CastShadowstep, CastPhantomGuard, CastEclipseDance, CastAetherInfusion, CastBeacon, CastWard,
-    CastDrone, CastConcussive, CastBarrage, CastGreatArc, CastSteamMoon, CastIronStance, CastCloudPath,
+    CastDrone, CastConcussive, CastBarrage, CastGreatArc, CastSpiritCall, CastIronStance, CastCloudPath,
     CastSkySeal,
     ImpactBlade, ImpactHammer, ImpactQuake, ImpactShield, ImpactAether, ImpactMending,
     VoiceMaleEffort, VoiceMaleShout, VoiceMalePain, VoiceMaleDeath, VoiceFemaleEffort, VoiceFemaleShout,
@@ -56,6 +56,10 @@ enum class Sfx : int {
     ForgeHammer, SteamHammer, ShiftWhistle, TowerBell, ElectricArc, Clockwork, TownCough, GullCall, CrowCall, DogBark,
     CatMeow, RatSqueak, FrogCroak, OwlCall, CattleLow, SheepBleat, ShipHorn, ShipCreak, Thunder, ToxicBubbles,
     BlowGather, BlowFinisher, BlowUltimate,
+    BladeLaunch, SpiritArmor, ParryWave, StormCut, SteamBurst, SteamMark, SteamMarkBurst, Suction, SteamCloud,
+    FireIgnite, FireConsume, FireOverheat, FireBlast, MagmaOpen, RiftTear, RiftBlast,
+    FrostBurst, IceWall, IceGround, StormBurst, NatureBurst, ShadowBurst,
+    IceFreeze, IceShatter, IceClone, IceSwap, IceStill, IceSheathe, IceCollapse,
     // seamless ambience loops
     LoopWorld, LoopCity, LoopUndercity, LoopVent, LoopRain, LoopMurmur, LoopWaves, LoopBirds, LoopCrickets,
     Count

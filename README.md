@@ -80,7 +80,8 @@ V Ausweichsprint · Z (oder Y) Waffe ziehen/wegstecken · kein Blocken (Verteidi
 P Gruppenfenster (F Bots auffüllen, X Bot entfernen) · E Lift/Lohnkiste · **M Bezirkskarte mit Ereignissen** (Linksklick Markierung setzen / Farbe wechseln, Rechtsklick entfernen) · N kleine Karte nordwaerts/mitdrehend · L Ton an/aus ·
 +/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F4 Bildstil (A-F) ·
 F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü** ·
-für Entwickler: Strg+B weckt den Titanen des Bezirks, Strg+Umschalt+B springt in die nächste Phase
+für Entwickler: Strg+B weckt den Titanen des Bezirks, Strg+Umschalt+B springt in die nächste Phase,
+Strg+H ruft in der Testarena die nächste Horde (Esc, Entwickler, Testarena: Größe, Fraktion, Wellen von selbst)
 
 **Zielhilfe:** großzügig, aber nur am Fadenkreuz: ein Gegner zählt als anvisiert, wenn er höchstens 1 m + 10 % der
 Entfernung neben der Ziellinie steht (nie mehr als 26° daneben, nie hinter dir). Dann biegen Schüsse, Würfe und Sprünge
@@ -94,12 +95,12 @@ Figur steht still; die Welt läuft weiter. Die Tastenliste kommt aus einer Tabel
 die Eingabe liest.
 
 **Vollbild** (`--fullscreen` beim Start, F11 im Spiel schaltet hin und her): Hauptmonitor in Desktop-Aufloesung.
-Unter WSL2/WSLg randlos (unverziertes Fenster ueber den ganzen Monitor, ueber X11/XWayland), weil WSLg beim
-echten GLFW-Vollbild den Windows-Rahmen stehen laesst; sonst exklusiv (`glfwSetWindowMonitor`). Die Startausgabe
+Randlos (unverziertes Fenster ueber den ganzen Monitor, unter WSL ueber X11/XWayland): ein exklusives Vollbild
+verschwindet, sobald ein anderes Fenster nach vorn kommt, und WSLg laesst dabei den Windows-Rahmen stehen. Die Startausgabe
 `Fenster: Plattform ..., Vollbild ..., Mausblick ...` und jede Umschaltung (`Vollbild an/aus: ...`) zeigen, was
 benutzt wurde. Umgebungsvariablen zum Ausprobieren:
 `MM_GLFW_PLATFORM=x11|wayland|auto` (auto: X11 unter WSL, sonst GLFW-Wahl; braucht GLFW >= 3.4),
-`MM_FULLSCREEN=borderless|exclusive|auto` (auto: randlos unter WSL, sonst exklusiv),
+`MM_FULLSCREEN=borderless|exclusive|auto` (auto: randlos),
 `MM_MOUSE_LOOK=soft|lock` (Mausblick ohne/mit Zeigerfang; unter WSL standardmaessig soft).
 
 **Qualitätsstufen** (`--quality potato|low|medium|high|ultra`, F2 im Spiel): Renderauflösung mit
@@ -366,14 +367,48 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 | Schuetze | 3 Sogschritt | Sprint 5 m in Laufrichtung, unberuehrbar | 7 s |
 | Schuetze | 4 Druckfeld | 2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s | 12 s |
 | Schuetze | 5 Ueberdrucksalve | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s |
-| Ronin | 1 Sichelschlag | 3 m Vorstoss: Sichelwelle zu 26 fliegt 15 m, +1 Atem | 8 s |
-| Ronin | 2 Dampfmond | 2 m Schritt: breite Mondwelle zu 22, 12 m, +1 Atem | 10 s |
-| Ronin | 3 Eisenruhe | 2 s Haltung, 20 Schild: Abwehr wirft Welle zu 18, +1 Atem (+2 mit Abwehr) | 12 s |
-| Ronin | 4 Wolkenpfad | 5 m Schritt: 12 Schaden, Welle zum Schluss, +1 Atem | 8 s |
-| Ronin | 5 Himmelsiegel | 4 s: vier Impulse zu 12, je acht Wellen, nutzt Atem | 24 s |
+| Ronin | 1 Sichelschlag | Taste halten laedt im Gehen bis 1,5 s auf, Loslassen schickt nach 3 m Vorstoss die Klinge los: 20 bis 50 Schaden, bis 2,2-fache Groesse, 15 bis 19,5 m weit, +1 Atem | 8 s |
+| Ronin | 2 Susanoo | Riesige Geisterruestung fuer 6 s: 45 Schild, 30 % schneller, Ausweichen laedt 150 % schneller; im Laufen wirkbar, +1 Atem | 14 s |
+| Ronin | 3 Eisenruhe | 2 s Paradehaltung im Gehen: pariert einen Angriff vollstaendig, die Druckwelle trifft alle in 5,5 m (28 Schaden), danach endet die Haltung, +1 Atem (+2 mit Parade) | 12 s |
+| Ronin | 4 Wolkenpfad | Sturmschnitt ueber 8 m durch Gegner hindurch: 24 Schaden an allen im Weg, +1 Atem | 8 s |
+| Ronin | 5 Himmelsiegel | Sprung in die Luft, zehn Hiebe zu 5 und ein Schlusshieb zu 15, jeder schickt eine Welle 14 m weit, nutzt Atem | 24 s |
 
 **Atem des Ronin:** Jede vollendete Faehigkeit 1 bis 4 gibt einen Punkt, eine Abwehr in der Eisenruhe einen weiteren (hoechstens drei). Das Himmelsiegel
-verbraucht alle Punkte, jeder staerkt seine Impulse um 12 %. Drei Lampen an der Klinge und drei Felder in der Leiste zeigen den Vorrat.
+verbraucht alle Punkte, jeder staerkt seine Hiebe um 12 %. Drei Lampen an der Klinge und drei Felder in der Leiste zeigen den Vorrat.
+
+**Pfade des Ronin:** Die Grundformen stossen niemanden zurueck, das bringt erst das Netz. *Dampfpfad*: Rueckstoss, mehr Schub und Tempo, Richtungswechsel.
+*Hitzepfad*: Verbrennung, Flammenauren, brennender Boden, Explosionen. *Kaeltepfad*: Eisflaechen, eingefrorene Gegner und Hilfe fuer die Verbuendeten.
+
+**Frost und Eis:** 3 Frost frieren einen Gegner 2,5 s ein. Der naechste Hieb einer Faehigkeit (kein Grundangriff) zersplittert ihn: 30 Schaden, bei Nachbarn in 3,5 m
+10 Schaden und 1 Frost, dazu 6 Schild fuer Verbuendete in 8 m. Danach ist er 4 s gegen Frost gefeit. Bosse und Kolosse bleiben beweglich und werden nur langsamer.
+Auf eigenem Eis laufen Verbuendete 20 % schneller und laden Energie 60 % schneller. Eiswaende halten Geschosse und gewoehnliche Gegner auf.
+
+| Kaeltepfad | Rang I | Rang II | Rang III |
+|---|---|---|---|
+| Sichelschlag | Treffer geben Frost, Verbuendete heilen 8 bis 32 je nach Ladung | die Klinge zieht eine Eisbahn | Eiswall, der beim Zerfallen einfriert |
+| Susanoo | wer einen Traeger schlaegt, bekommt Frost | eine Eisflaeche folgt dem Helden | der Geist geht auf alle Verbuendeten ueber |
+| Eisenruhe | die Parade friert den Angreifer ein | jeder Verbuendete in 6 m pariert ebenfalls | Absoluter Nullpunkt: Gegner und Geschosse in 12 m erstarren 2 s, der gesammelte Schaden bricht danach auf einmal aus |
+| Wolkenpfad | Eisklon am Start verspottet und zerspringt | Eisspur, beruehrte Verbuendete werden frei und geschildet | zweiter Druck tauscht den Platz mit dem Klon |
+| Himmelsiegel | friert beim Absprung alle Nahen ein | Eisboden, jeder Hieb schildet Verbuendete | drei Eisklone in der Luft greifen selbst an |
+
+| Dampfpfad | Rang I | Rang II | Rang III |
+|---|---|---|---|
+| Sichelschlag | Rueckstoss waechst mit der Ladung | Rundumhieb, Umkreis waechst mit der Ladung | Dampfmal: platzt beim Tod des Gegners |
+| Susanoo | Ausweichen stoesst Gegner weg | regelmaessige Dampfwellen | Angriffe setzen das Dampfmal oder zuenden es |
+| Eisenruhe | staerkere Druckwelle mit Rueckstoss | Block halten und die Druckwelle aufladen | Dampfwolke haelt Geschosse auf und draengt Gegner weg |
+| Wolkenpfad | 4 m weiter, lenkbar | Rueckstoss und Dampfmal | 3 Aufladungen, je 5 s |
+| Himmelsiegel | 40 % schneller | je 2 getroffene Gegner ein Hieb mehr, hoechstens 6 | erster Druck Sog, zweiter Druck der Sturm |
+
+| Hitzepfad | Rang I | Rang II | Rang III |
+|---|---|---|---|
+| Sichelschlag | setzt in Brand, staerker mit der Ladung | Lava entlang der Flugbahn | Getroffene ueberhitzen und explodieren |
+| Susanoo | Flammenmantel | Treffer in der Ruestung zuenden und schueren | am Ende ueberhitzen alle Brennenden im Umkreis |
+| Eisenruhe | Druckwelle setzt in Brand | Block halten: die Hitze waechst auf 6 m | der parierte Angreifer ueberhitzt |
+| Wolkenpfad | Feuerspur | frisst das Feuer im Weg und kommt schneller zurueck | alle Getroffenen explodieren hinter ihm |
+| Himmelsiegel | jeder Hieb schuert das Feuer | Feuerkreis waechst auf 7 m | Hieb nach oben reisst den Boden auf, 1,5 s spaeter eine riesige Explosion |
+
+**Feuer:** Brennen ist Schaden je Sekunde, den weitere Hitze schuert (hoechstens 12 je s). Fressen loest den Rest sofort und doppelt aus. Ueberhitzte
+Gegner gluehen immer roeter und platzen dann, auch wenn sie vorher sterben.
 
 **Ruestung nach Gewicht:** leicht = Klinge und Feldscher, mittel = Schuetze und Ronin, schwer = Bollwerk. Klassen eines Gewichts koennen dieselben
 Teile tragen; Waffen bleiben bei ihrer Klasse.
@@ -550,7 +585,7 @@ leicht (Tonhoehe +-3 %, Helligkeit, Pegel), Schritte und Treffer haben 5 bis 6 V
 - **Stimmen:** Helden stoehnen, rufen und schreien je Geschlecht (Tonhoehe nach Volk), jede Gegnerfraktion hat eigene Laute fuer
   Angriff, Schmerz und Tod (Raenge klingen tiefer), der Titan bruellt beim Erwachen, Taumeln und Sterben. Eine Kehle spricht nie doppelt (`VoiceGate`).
 - **Gesprochene Zeilen:** die fuenf Klassen rufen beim Einsatz ihrer Faehigkeiten einen kurzen Satz (Frau und Mann mit eigener Stimme, die Ultimates immer,
-  die uebrigen gelegentlich), Bewohner sprechen Gruss, Flucht und Ausweichen, wenn sie nah sind. Dazu steht eine Sprechblase. Die Stimmen sind KI-erzeugt
+  die uebrigen gelegentlich; der Ronin hat je Pfad eigene Saetze und Rufe fuer Platztausch, Splitter und Parade), Bewohner sprechen Gruss, Flucht und Ausweichen, wenn sie nah sind. Dazu steht eine Sprechblase. Die Stimmen sind KI-erzeugt
   (Qwen3-TTS, Apache 2.0, `assets/voice/LICENSES.md`), Texte und Sprecher stehen in `assets/voice/lines.json`, neu gesprochen wird mit `tools/voice/generate_lines.py`.
 - **Musik:** je ein Stueck fuer Stadt, Umland, Unterstadt, Kampf, Boss und Titan (`assets/music/`, CC0, Ogg Vorbis ueber stb_vorbis). `MusicDirector`
   (`game/sim/music_director.hpp`) waehlt die Stimmung: Kampfmusik erst nach 1,5 s Gefecht, Ruhe erst nach 7 s. `MusicPlayer` (`engine/audio/music.*`) blendet

@@ -4668,7 +4668,7 @@ TEST("Handmodellierte Waffen: groesste Haupthand plus groesste Nebenhand bleibt 
 
 TEST("Wurfmodelle: jede Geschosshaut laedt, LOD-Stufen werden guenstiger, nur Waffenslots, Masse in Metern") {
     constexpr size_t MOST_TRIANGLES = 3000;
-    constexpr float LONGEST_METRES = 1.6f;
+    constexpr float LONGEST_METRES = 1.6f, WALL_METRES = 3.0f;
     for (int p = 1; p < int(game::ProjectileProp::Count); ++p) {
         const char* path = game::propAssetPath(game::ProjectileProp(p));
         CHECK(path != nullptr);
@@ -4685,7 +4685,7 @@ TEST("Wurfmodelle: jede Geschosshaut laedt, LOD-Stufen werden guenstiger, nur Wa
         }
         CHECK(triangles[0] > 100 && triangles[0] <= MOST_TRIANGLES);
         for (size_t lod = 1; lod < triangles.size(); ++lod) CHECK(triangles[lod] < triangles[lod - 1]);
-        CHECK(longest > 0.05f && longest <= LONGEST_METRES);
+        CHECK(longest > 0.05f && longest <= (game::ProjectileProp(p) == game::ProjectileProp::IceWall ? WALL_METRES : LONGEST_METRES));
     }
 }
 

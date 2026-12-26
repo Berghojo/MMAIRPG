@@ -10,6 +10,7 @@ int PauseMenu::entries() const {
         case MenuPage::Developer: return int(DeveloperEntry::Count) + 1;
         case MenuPage::Travel: return MAP_COUNT + 1;
         case MenuPage::Titan: return int(DistrictPhase::Count) + 1;
+        case MenuPage::Arena: return int(ArenaEntry::Count) + 1;
         case MenuPage::Closed: break;
     }
     return 0;
@@ -39,6 +40,7 @@ void PauseMenu::leavePage() {
         case MenuPage::Developer: return openPage(MenuPage::Main, int(MenuEntry::Developer));
         case MenuPage::Travel: return openPage(MenuPage::Developer, int(DeveloperEntry::Travel));
         case MenuPage::Titan: return openPage(MenuPage::Developer, int(DeveloperEntry::Titan));
+        case MenuPage::Arena: return openPage(MenuPage::Developer, int(DeveloperEntry::Arena));
         case MenuPage::Main:
         case MenuPage::Closed: return close();
     }
@@ -52,9 +54,22 @@ MenuCommand PauseMenu::activateDeveloper(DeveloperEntry entry) {
         case DeveloperEntry::Unharmed: return {MenuCommand::Kind::ToggleUnharmed};
         case DeveloperEntry::Weather: return {MenuCommand::Kind::NextWeather};
         case DeveloperEntry::Allies: close(); return {MenuCommand::Kind::CallAllies};
+        case DeveloperEntry::Arena: openPage(MenuPage::Arena, 0); break;
         case DeveloperEntry::Travel: openPage(MenuPage::Travel, 0); break;
         case DeveloperEntry::Titan: openPage(MenuPage::Titan, int(DistrictPhase::Encounter)); break;
         case DeveloperEntry::Count: break;
+    }
+    return {};
+}
+
+MenuCommand PauseMenu::activateArena(ArenaEntry entry) {
+    switch (entry) {
+        case ArenaEntry::Horde: close(); return {MenuCommand::Kind::CallHorde};
+        case ArenaEntry::Size: return {MenuCommand::Kind::NextHordeSize};
+        case ArenaEntry::Faction: return {MenuCommand::Kind::NextHordeFaction};
+        case ArenaEntry::Waves: return {MenuCommand::Kind::ToggleHordeWaves};
+        case ArenaEntry::Leave: close(); return {MenuCommand::Kind::LeaveArena};
+        case ArenaEntry::Count: break;
     }
     return {};
 }
@@ -91,6 +106,7 @@ MenuCommand PauseMenu::activate(int i, ClassId current, Sex currentSex) {
             return {MenuCommand::Kind::SwapClass, c, sex_};
         }
         case MenuPage::Developer: return activateDeveloper(DeveloperEntry(i));
+        case MenuPage::Arena: return activateArena(ArenaEntry(i));
         case MenuPage::Travel: {
             close();
             MenuCommand travel{MenuCommand::Kind::Travel};

@@ -55,6 +55,7 @@ PlayerInput sanitizedInput(const PlayerInput& input) {
     in.aim = length(aim) > 1e-3f ? normalize(aim) : Vec2{};
     if (!std::isfinite(in.aimPoint.x) || !std::isfinite(in.aimPoint.y)) in.hasAimPoint = false, in.aimPoint = {};
     if (in.skill < 0 || in.skill >= SKILL_SLOTS) in.skill = -1;
+    if (in.heldSkill < 0 || in.heldSkill >= SKILL_SLOTS) in.heldSkill = -1;
     return in;
 }
 

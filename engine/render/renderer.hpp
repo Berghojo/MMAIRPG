@@ -54,6 +54,10 @@ enum class Standing : uint8_t { Neutral, Calm, Hero, Foe };
 /** A dynamic mesh instance (characters, weapons, props) with a simple PBR material. */
 /** Dynamic material of a figure's afterimage: albedo = ink, emissive = 1 fresh .. 0 gone (`AFTERIMAGE`, DYNAMIC_FS). */
 constexpr int AFTERIMAGE_MATERIAL = 12;
+/** A giant see-through spirit of light around a figure: albedo = its light, emissive = presence 0..1 (SPIRIT_FS, drawn over the finished scene). */
+constexpr int SPIRIT_MATERIAL = 13;
+/** A body frozen solid or a likeness of ice: no colour of its own is left (`ICE_BODY`, DYNAMIC_FS); emissive = flash of a hit. */
+constexpr int ICE_MATERIAL = 14;
 
 struct DynamicInstance {
     MeshHandle mesh;
@@ -114,7 +118,8 @@ struct PbrDrawItem {
 
 constexpr uint32_t PBR_LOOMING = 2;
 constexpr uint32_t PBR_FOE = 4;
-constexpr int PBR_FLASH_SHIFT = 16;
+constexpr int PBR_FLASH_SHIFT = 16, PBR_HEAT_SHIFT = 24;
+constexpr uint32_t PBR_ICE = 1u << 31;  // the heat bits say how far the body is frozen instead
 constexpr uint8_t RUIN_ANY = 255;
 constexpr int MAX_RUINS = 160;
 
@@ -338,7 +343,9 @@ private:
         int64_t tris = 0;
     };
     void prepareDynamic(const std::vector<DynamicInstance>& dynamic);
-    void buildDynamicList(DynamicList& list, bool shadow);
+    enum class DynamicPass { Main, Shadow, Spirit };
+    void buildDynamicList(DynamicList& list, DynamicPass pass);
+    void drawSpirits();
     void drawDynamic(const DynamicList& list, size_t first, size_t last, int64_t tris);
     void runCompute(const Camera& cam, const Environment& env, const FrameState& f);
     void renderShadows(const FrameState& f);
@@ -448,10 +455,10 @@ private:
     std::vector<float> effectData_;
     void drawEffects();
     std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, hizCopy_, hizDown_, ssgi_s_, ssgiBlur_s_, ssr_, taa_, dof_, skinScatter_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
-        particle_, vegMain_, vegShadow_, dynMain_, dynShadow_;
+        particle_, vegMain_, vegShadow_, dynMain_, dynShadow_, spirit_;
     // per-frame scratch, kept to avoid reallocating every frame
     const std::vector<DynamicInstance>* dynamic_ = nullptr;
-    DynamicList dynMainList_, dynShadowList_;
+    DynamicList dynMainList_, dynShadowList_, spiritList_;
     std::vector<float> particleData_;
     gl::GLuint emptyVao_ = 0, dynVao_ = 0, particleVao_ = 0, waterVao_ = 0, quad_ = 0;
     Buffer waterVbo_, waterIbo_;

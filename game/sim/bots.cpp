@@ -238,8 +238,14 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         const SkillDef& sk = cd.skills[size_t(slot)];
         return fd < sk.motion.distance + std::max(sk.radius, sk.pathWidth) * 0.85f;
     };
+    constexpr float BOT_CHARGE = 0.7f, HURRIED_CHARGE = 0.25f, FOE_TOO_CLOSE = 3.5f;
+    if (const SkillDef* sk = runningAbility(a); sk && sk->charge.active() && !a.ability.released && focus) {
+        const float wanted = (fd < FOE_TOO_CLOSE ? HURRIED_CHARGE : BOT_CHARGE) * sk->charge.seconds;
+        in.heldSkill = a.ability.held < wanted ? a.ability.slot : -1;
+        in.aim = norm(flat(focus->anim.pos) - me);
+    }
     auto cast = [&](int slot, const Actor* at) {
-        in.skill = slot;
+        in.skill = in.heldSkill = slot;
         if (!at) return;
         in.target = at->id;
         in.aim = norm(flat(at->anim.pos) - me);
@@ -303,9 +309,10 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
                 const bool strong = focus->kind == EnemyKind::Boss || focus->kind == EnemyKind::Brute || near >= 3;
                 const bool pressed = focus->target == a.id && fd < 3.2f;
                 if (pressed && ready(2)) cast(2, focus);
-                else if (fd > cd.skills[0].waveRange && fd < cd.skills[3].motion.distance + cd.skills[3].waveRange && ready(3)) cast(3, focus);
+                else if (fd > cd.skills[0].waveRange && fd < cd.skills[0].waveRange + cd.skills[3].motion.distance && ready(3)) cast(3, focus);
                 else if (strong && fd < cd.skills[4].waveRange * 0.7f && ready(4)) cast(4, focus);
-                else if ((near >= 2 || strong) && fd < cd.skills[1].waveRange - 2.0f && ready(1)) cast(1, focus);
+                else if ((near >= 2 || strong || focus->target == a.id) && fd < cd.skills[0].waveRange && a.fx.shield <= 0 && ready(1)) cast(1, focus);
+                else if (near >= 1 && fd < cd.skills[3].motion.distance - 1.5f && ready(3)) cast(3, focus);
                 else if (fd < cd.skills[0].waveRange - 2.0f && ready(0)) cast(0, focus);
                 break;
             }

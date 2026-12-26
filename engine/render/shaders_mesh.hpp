@@ -259,6 +259,36 @@ void main() {
 )" + (shadow ? "  gl_Position = u_lightViewProj * p;\n}\n" : "  gl_Position = u_viewProj * p;\n}\n");
 }
 
+/** The spirit armour (`SPIRIT_MATERIAL`): a body of light, bright along its outline, with energy streaming up through it. */
+inline const std::string SPIRIT_FS = glsl::HEADER + Heightfield::glsl() + R"(
+in vec3 v_world;
+in vec3 v_normal;
+in vec3 v_tri;
+flat in vec4 v_albedoRough;
+flat in vec4 v_material;
+layout(binding = 2) uniform sampler2D u_exposure;
+layout(location = 0) out vec4 o_color;
+void main() {
+  vec3 eyeWay = u_camPos.xyz - v_world;
+  float outline = 1.0 - clamp(abs(dot(normalize(v_normal), normalize(eyeWay))), 0.0, 1.0);
+  float rim = outline * outline * outline;
+  vec2 stream = vec2((v_tri.x + v_tri.z) * 4.5, v_tri.y * 3.0 - u_time * 1.2);
+  vec2 bend = th_noised(stream * 0.6).xy;
+  float current = abs(th_noised(stream + bend * 1.2).x);
+  float vein = exp(-current * current * 90.0);
+  float cloud = 0.5 + 0.5 * th_noised(stream * 0.45 + 7.0).x;
+  float presence = v_material.y * smoothstep(0.8, 3.0, length(eyeWay));
+  vec3 tone = v_albedoRough.rgb;
+  vec3 deep = tone * tone * tone;
+  const float SPIRIT_LIGHT = 1.35;
+  float eyeAdapted = texelFetch(u_exposure, ivec2(0), 0).r;
+  float steady = SPIRIT_LIGHT / (eyeAdapted > 0.0 ? eyeAdapted : 1.0);
+  vec3 light = deep * (0.05 + 0.14 * cloud) + tone * tone * rim * 1.2 + mix(tone, vec3(1.0), 0.25) * (rim * rim * 0.8 + vein * (0.1 + 0.5 * outline));
+  float cover = 0.1 + 0.45 * rim;
+  o_color = vec4(light * steady * presence, cover * presence);
+}
+)";
+
 inline const std::string DYNAMIC_FS = glsl::HEADER + glsl::SKIN_MARK + Heightfield::glsl() + glsl::LIGHTING + glsl::MATERIAL + COTANGENT + SURFACE_FRAME_GLSL + R"(
 layout(binding = 1) uniform sampler2DArray u_tAlbedo;
 layout(binding = 8) uniform sampler2DArray u_tAux;
@@ -925,6 +955,22 @@ void paintAfterimage(vec3 N) {
   o_gbuf = vec4(N, 1.0);
   o_vel = vec2(0.0);
 }
+const int ICE_BODY = 14;
+void paintIceBody(vec3 N) {
+  vec3 toEye = normalize(u_camPos.xyz - v_world), sun = normalize(u_sunDir.xyz);
+  float day = iceLight();
+  vec3 cell = floor(v_world * 9.0 + N * 1.2);
+  float facet = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+  vec3 bent = normalize(N + (facet - 0.5) * vec3(0.5, 0.3, -0.5));
+  float outline = pow(1.0 - clamp(dot(N, toEye), 0.0, 1.0), 2.2), lit = 0.6 + 0.4 * dot(bent, sun), rime = smoothstep(0.45, 0.95, N.y + 0.3 * facet);
+  float glint = pow(max(dot(reflect(-sun, bent), toEye), 0.0), 60.0);
+  vec3 ice = mix(vec3(0.06, 0.27, 0.48), vec3(0.3, 0.68, 0.92), clamp(lit * 0.75 + 0.35 * facet, 0.0, 1.0));
+  ice = mix(ice, vec3(0.88, 0.97, 1.06), clamp(rime * 0.65 + outline, 0.0, 1.0)) * v_ao;
+  o_direct = vec4(ice * day + vec3(1.0) * (glint * 0.7 * day + v_material.y), 1.0);
+  o_ambient = vec4(0.0, 0.0, 0.0, 1.0);
+  o_gbuf = vec4(N, 0.3);
+  o_vel = vec2(0.0);
+}
 void main() {
   vec3 N = normalize(v_normal);
   vec3 paintedForm = vec3(0.0);
@@ -944,6 +990,10 @@ void main() {
   int type = int(v_material.z + 0.5) & 63;
   if (type == AFTERIMAGE) {
     paintAfterimage(N);
+    return;
+  }
+  if (type == ICE_BODY) {
+    paintIceBody(N);
     return;
   }
   s.emissive = v_albedoRough.rgb * v_material.y;

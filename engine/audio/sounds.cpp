@@ -469,7 +469,7 @@ const char* sfxName(Sfx s) {
         "hit_blade", "hit_critical", "perfect_dodge", "interrupt", "shield_absorb", "zone_tick",
         "cast_twin_arc", "cast_shadowstep", "cast_phantom_guard", "cast_eclipse_dance", "cast_aether_infusion",
         "cast_beacon", "cast_ward", "cast_drone", "cast_concussive", "cast_barrage", "cast_great_arc",
-        "cast_steam_moon", "cast_iron_stance", "cast_cloud_path", "cast_sky_seal",
+        "cast_spirit_call", "cast_iron_stance", "cast_cloud_path", "cast_sky_seal",
         "impact_blade", "impact_hammer", "impact_quake", "impact_shield", "impact_aether", "impact_mending",
         "voice_male_effort", "voice_male_shout", "voice_male_pain", "voice_male_death", "voice_female_effort",
         "voice_female_shout", "voice_female_pain", "voice_female_death",
@@ -486,6 +486,10 @@ const char* sfxName(Sfx s) {
         "gull_call", "crow_call", "dog_bark", "cat_meow", "rat_squeak", "frog_croak", "owl_call",
         "cattle_low", "sheep_bleat", "ship_horn", "ship_creak", "thunder", "toxic_bubbles",
         "blow_gather", "blow_finisher", "blow_ultimate",
+        "blade_launch", "spirit_armor", "parry_wave", "storm_cut", "steam_burst", "steam_mark", "steam_mark_burst", "suction",
+        "steam_cloud", "fire_ignite", "fire_consume", "fire_overheat", "fire_blast", "magma_open", "rift_tear", "rift_blast",
+        "frost_burst", "ice_wall", "ice_ground", "storm_burst", "nature_burst", "shadow_burst",
+        "ice_freeze", "ice_shatter", "ice_clone", "ice_swap", "ice_still", "ice_sheathe", "ice_collapse",
         "loop_world", "loop_city", "loop_undercity", "loop_vent", "loop_rain", "loop_murmur",
         "loop_waves", "loop_birds", "loop_crickets"};
     static_assert(sizeof(names) / sizeof(names[0]) == size_t(Sfx::Count));
@@ -526,7 +530,7 @@ Sfx synthesisOf(Sfx s) {
         case Sfx::CastConcussive: return Sfx::SkVent;
         case Sfx::CastBarrage: return Sfx::SkShot;
         case Sfx::CastGreatArc: return Sfx::SkCharge;
-        case Sfx::CastSteamMoon: return Sfx::SkVent;
+        case Sfx::CastSpiritCall: return Sfx::SkVent;
         case Sfx::CastIronStance: return Sfx::SkGuard;
         case Sfx::CastCloudPath: return Sfx::SkLeap;
         case Sfx::CastSkySeal: return Sfx::SkEmpower;
@@ -585,6 +589,35 @@ Sfx synthesisOf(Sfx s) {
         case Sfx::BlowGather: return Sfx::SkEmpower;
         case Sfx::BlowFinisher: return Sfx::CleaverFinisher;
         case Sfx::ElectricArc: return Sfx::HealTick;
+        case Sfx::BladeLaunch:
+        case Sfx::StormCut: return Sfx::CleaverFinisher;
+        case Sfx::SpiritArmor: return Sfx::SkEmpower;
+        case Sfx::ParryWave:
+        case Sfx::IceStill:
+        case Sfx::IceSheathe:
+        case Sfx::IceCollapse:
+        case Sfx::IceWall: return Sfx::ShieldBash;
+        case Sfx::SteamBurst:
+        case Sfx::SteamMark:
+        case Sfx::Suction:
+        case Sfx::SteamCloud:
+        case Sfx::FireIgnite:
+        case Sfx::FireOverheat:
+        case Sfx::MagmaOpen: return Sfx::SkVent;
+        case Sfx::SteamMarkBurst:
+        case Sfx::FireConsume:
+        case Sfx::FireBlast:
+        case Sfx::RiftTear:
+        case Sfx::RiftBlast:
+        case Sfx::FrostBurst:
+        case Sfx::StormBurst:
+        case Sfx::NatureBurst:
+        case Sfx::IceShatter:
+        case Sfx::ShadowBurst: return Sfx::GrenadeBlast;
+        case Sfx::IceFreeze:
+        case Sfx::IceClone:
+        case Sfx::IceSwap:
+        case Sfx::IceGround: return Sfx::Ricochet;
         case Sfx::TownCough:
         case Sfx::GullCall:
         case Sfx::CrowCall:

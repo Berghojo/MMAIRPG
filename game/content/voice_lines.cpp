@@ -1,6 +1,7 @@
 #include "game/content/voice_lines.hpp"
 
 #include <algorithm>
+#include <array>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -67,6 +68,11 @@ float longestSeconds(const std::vector<SoundBuffer>& takes) {
     return float(samples) / float(Mixer::RATE);
 }
 
+}
+
+std::string pathLine(const std::string& ability, int direction) {
+    static constexpr std::array<const char*, EVOLUTION_DIRECTIONS> PATHS{"flow", "ember", "oath"};
+    return direction < 0 || direction >= EVOLUTION_DIRECTIONS ? ability : ability + "." + PATHS[size_t(direction)];
 }
 
 VoiceCast parseVoiceCast(const std::string& json, std::vector<std::string>& problems) {

@@ -172,7 +172,14 @@ void Game::drawEventMarkers(const hud::Kit& K) {
     }
 }
 
+static std::string trialReport(const HordeTrial& trial) {
+    const std::string fallen = trial.falls > 0 ? "   " + std::to_string(trial.falls) + "x gefallen" : "";
+    if (trial.wave == 0 || trial.left() == 0) return std::to_string(trial.slain) + " besiegt in " + std::to_string(int(trial.time)) + " s" + fallen + "   Strg+H: naechste Horde";
+    return std::to_string(trial.left()) + " uebrig   " + std::to_string(trial.slain) + " besiegt   " + std::to_string(int(std::lround(trial.rate))) + " Schaden/s" + fallen;
+}
+
 std::optional<Game::Guidance> Game::guidance() const {
+    if (const HordeTrial& trial = sim_->trial(); trial.active) return Guidance{"Testarena, Horde " + std::to_string(trial.wave), {trialReport(trial), "", trial.at}, hud::GOLD, 0};
     const EventCatalog* catalog = sim_->eventDefs();
     const Actor& hero = sim_->player();
     if (!catalog || sim_->run().active || !hero.alive() || hero.anim.diving) return std::nullopt;

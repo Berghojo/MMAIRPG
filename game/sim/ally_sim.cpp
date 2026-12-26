@@ -136,7 +136,7 @@ const EnemyDef* WorldSim::localCommon() const {
 float WorldSim::partyMight(Vec2 at) const {
     float might = 1;
     for (const Actor& a : actors_)
-        if (partyMember(a) && a.alive() && length(flat(a.anim.pos) - at) < TITAN_CALL_RANGE) might = std::max(might, a.damageMul);
+        if (partyMember(a) && a.alive() && length(flat(a.anim.pos) - at) < TITAN_CALL_RANGE) might = std::max(might, heroMight(a));
     return std::pow(might, MIGHT_SHARE);
 }
 

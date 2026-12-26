@@ -128,10 +128,10 @@ constexpr Planned PLAN[] = {
     {AbilityId::ConcussiveField, ClassId::Schuetze, MotionMode::Backstep, 2, 12},
     {AbilityId::OverclockBarrage, ClassId::Schuetze, MotionMode::Strafe, 3, 60},
     {AbilityId::GreatArc, ClassId::Ronin, MotionMode::Lunge, 3, 8},
-    {AbilityId::SteamMoon, ClassId::Ronin, MotionMode::Lunge, 2, 10},
+    {AbilityId::SteamMoon, ClassId::Ronin, MotionMode::Lunge, 0, 14},
     {AbilityId::IronStance, ClassId::Ronin, MotionMode::Lunge, 0, 12},
-    {AbilityId::CloudPath, ClassId::Ronin, MotionMode::Dash, 5, 8},
-    {AbilityId::SkySeal, ClassId::Ronin, MotionMode::Channel, 0, 24},
+    {AbilityId::CloudPath, ClassId::Ronin, MotionMode::Dash, 8, 8},
+    {AbilityId::SkySeal, ClassId::Ronin, MotionMode::Leap, 3, 24},
 };
 }  // namespace
 
@@ -147,7 +147,7 @@ TEST("Kampfsystem: fuenfundzwanzig Faehigkeiten mit geplantem Weg, Abklingzeit u
         CHECK(keys.insert(sk.key).second && names.insert(sk.name).second);
         CHECK(std::string(sk.hint).size() > 10 && std::string(sk.hint).size() <= 60);
         CHECK(sk.motion.start > 0 && sk.motion.start < sk.motion.end && sk.motion.end < sk.length);
-        CHECK(sk.impact > 0 && sk.impact < sk.recovery && sk.recovery < sk.length && sk.length <= (sk.motion.distance > 0 ? 1.5f : 4.7f));
+        CHECK(sk.impact > 0 && sk.impact < sk.recovery && sk.recovery < sk.length && sk.length <= (sk.motion.hang > 0 ? 3.0f : sk.motion.distance > 0 ? 1.5f : 2.5f));
         CHECK(sk.cancel.moveFrom < sk.length && sk.cancel.chainFrom < sk.length);
         CHECK(sk.cooldown > 0);
         CHECK(sk.markerCount > 0 && sk.markerCount <= int(game::MAX_ABILITY_MARKERS));
@@ -355,7 +355,7 @@ TEST("Kampfsystem: ein Ansturm trifft den Gegner im Weg einmal und stockt am End
 
 TEST("Kampfsystem: Eingabe waehrend der Bewegung verdoppelt den Weg nicht") {
     forEachAbility([&](ClassId c, int slot, const SkillDef& sk) {
-        if (sk.motion.mode == MotionMode::Strafe || sk.motion.mode == MotionMode::Backstep || sk.motion.mode == MotionMode::Channel) return;
+        if (sk.motion.mode == MotionMode::Strafe || sk.motion.mode == MotionMode::Backstep || sk.motion.mode == MotionMode::Channel || sk.stanceWalk > 0) return;
         AbilityWorld w(c);
         CHECK(w.sim->useSkill(w.player(), slot, 0));
         w.run(sk.motion.start, moving(AHEAD));
@@ -955,7 +955,7 @@ TEST("Ronin: jeder Angriff trifft auf Entfernung, und kein Koerper wird von Hieb
     CHECK(close > 0);
     CHECK_NEAR(far / close, game::WAVE_SHARE, 0.02f);
     CHECK_NEAR(basicHit(18.0f), 0, 1e-3);
-    for (const int slot : {GREAT_ARC, STEAM_MOON, SKY_SEAL}) {
+    for (const int slot : {GREAT_ARC, SKY_SEAL}) {
         AbilityWorld w(ClassId::Ronin);
         w.sim->setCriticalHits(false);
         w.bringFoe(9.0f);
@@ -1032,6 +1032,82 @@ TEST("Luftkampf: der Ausweichschritt geht auch in der Luft, und Dampf haelt den 
     CHECK(left[1] > left[0] + 1.0f);
 }
 
+namespace {
+struct ChargedCut {
+    float damage = 0, width = 0, pushed = 0, walked = 0, charge = 0;
+};
+
+ChargedCut chargedCut(float holdSeconds, float distance, float dt = TICK, int steam = 0) {
+    AbilityWorld w(ClassId::Ronin);
+    learn(w, GREAT_ARC, FLOW, steam);
+    w.sim->setCriticalHits(false);
+    w.bringFoe(distance);
+    w.player().ability = {};
+    game::PlayerInput press = moving(RIGHT * -1.0f);
+    press.skill = press.heldSkill = GREAT_ARC;
+    press.target = w.enemy;
+    w.run(dt, press, dt, [&] { w.holdFoe(); });
+    game::PlayerInput hold = press;
+    hold.skill = -1;
+    w.run(holdSeconds, hold, dt, [&] { w.holdFoe(); });
+    ChargedCut cut;
+    cut.walked = length(w.moved());
+    const Vec2 foe = ground2(w.foe().anim.pos);
+    w.run(2.0f, {}, dt, [&] {
+        w.holdFoe();
+        cut.charge = std::max(cut.charge, w.player().ability.charge);
+        for (const game::Projectile& p : w.sim->projectiles()) cut.width = std::max(cut.width, p.width);
+    });
+    cut.damage = healthLost(w);
+    cut.pushed = length(ground2(w.foe().anim.pos) - foe);
+    return cut;
+}
+}  // namespace
+
+TEST("Ronin: der Sichelschlag laedt beim Halten auf, Klinge und Schaden wachsen mit, der Rueckstoss kommt erst mit dem Dampf") {
+    const ChargedCut tap = chargedCut(0.0f, 9.0f), half = chargedCut(1.05f, 9.0f), full = chargedCut(2.2f, 9.0f);
+    CHECK_NEAR(tap.charge, 0, 1e-3);
+    CHECK_NEAR(half.charge, 0.5f, 0.05f);
+    CHECK_NEAR(full.charge, 1.0f, 1e-3);
+    CHECK(tap.damage > 0);
+    CHECK(half.damage > 1.5f * tap.damage && full.damage > 1.3f * half.damage);
+    CHECK_NEAR(full.damage / tap.damage, 2.5f, 0.05f);
+    CHECK_NEAR(full.width / tap.width, 2.2f, 0.02f);
+    CHECK(full.pushed < 0.3f);
+    CHECK_NEAR(full.pushed, tap.pushed, 0.05f);
+    const auto steamed = [](float hold) { return chargedCut(hold, 9.0f, TICK, 1).pushed; };
+    const float light = steamed(0.0f), heavy = steamed(2.2f);
+    CHECK(light > 0.6f);
+    CHECK(heavy > light + 1.5f);
+}
+
+TEST("Ronin: beim Aufladen laeuft der Held weiter, und nach zu langem Halten loest der Hieb von selbst aus") {
+    CHECK(chargedCut(1.5f, 9.0f).walked > 4.0f);
+    AbilityWorld w(ClassId::Ronin);
+    game::PlayerInput hold = moving({});
+    hold.skill = hold.heldSkill = GREAT_ARC;
+    w.run(TICK, hold);
+    hold.skill = -1;
+    w.run(2.0f, hold);
+    CHECK(game::charging(w.player()));
+    w.run(4.0f, hold);
+    CHECK(!w.player().ability.active());
+}
+
+TEST("Ronin: Ladung haengt nicht an der Bildrate, und Ausweichen bricht sie ab") {
+    CHECK_NEAR(chargedCut(1.0f, 9.0f, 1.0f / 30.0f).charge, chargedCut(1.0f, 9.0f, 1.0f / 120.0f).charge, 0.04f);
+    AbilityWorld w(ClassId::Ronin);
+    game::PlayerInput hold = moving(RIGHT);
+    hold.skill = hold.heldSkill = GREAT_ARC;
+    w.run(TICK, hold);
+    hold.skill = -1;
+    w.run(1.0f, hold);
+    hold.dodge = true;
+    w.run(TICK, hold);
+    CHECK(!w.player().ability.active());
+    CHECK(w.sim->projectiles().empty());
+}
+
 TEST("Ronin: vollendete Faehigkeiten geben Atem bis drei, ein Abbruch gibt keinen") {
     AbilityWorld w(ClassId::Ronin);
     for (const int slot : {GREAT_ARC, STEAM_MOON, IRON_STANCE, CLOUD_PATH}) {
@@ -1053,71 +1129,696 @@ TEST("Ronin: vollendete Faehigkeiten geben Atem bis drei, ein Abbruch gibt keine
     CHECK_EQ(broken.player().breath, 0);
 }
 
-TEST("Ronin: das Himmelsiegel verbraucht allen Atem, jeder Punkt staerkt die vier Impulse um 12 %") {
+TEST("Ronin: das Himmelsiegel verbraucht allen Atem, jeder Punkt staerkt die Hiebe um 12 %") {
     const float calm = sealDamage(0);
     CHECK(calm > 0);
     CHECK_NEAR(sealDamage(1) / calm, 1.12f, 0.01f);
     CHECK_NEAR(sealDamage(3) / calm, 1.36f, 0.01f);
 }
 
-TEST("Ronin: die Eisenruhe beantwortet genau den ersten abgewehrten Treffer und gibt dafuer einmal Atem") {
+TEST("Ronin: die Eisenruhe pariert genau einen Angriff ganz, die Druckwelle trifft") {
     AbilityWorld w(ClassId::Ronin);
     w.sim->setCriticalHits(false);
     w.bringFoe(1.6f);
     w.player().ability = {};
     CHECK(w.sim->useSkill(w.player(), IRON_STANCE, 0));
     const auto attacked = [&](float seconds) {
+        const Vec2 at = ground2(w.player().anim.pos) + AHEAD * 1.6f;
+        w.foe().anim.pos = {at.x, w.hf.height(at.x, at.y), at.y};
         w.foe().anim.yaw = 0;
         CHECK(w.sim->externalAttack(w.enemy));
         w.run(seconds, {}, TICK, [&] { w.foe().attackCooldown = 100; });
     };
     w.run(0.15f);
+    const float health = w.player().hp;
     CHECK_NEAR(healthLost(w), 0, 1e-3);
-    CHECK_EQ(w.player().breath, 0);
-    attacked(0.8f);
-    const float counter = healthLost(w);
-    CHECK(counter > 10);
-    CHECK_EQ(w.player().breath, 1);
-    attacked(0.8f);
-    CHECK_NEAR(healthLost(w), counter, 1e-3);
-    CHECK_EQ(w.player().breath, 1);
-    w.run(1.5f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK_EQ(w.player().fx.shield, 0.0f);
+    attacked(1.0f);
+    const float answer = healthLost(w);
+    CHECK(answer > 20);
+    CHECK(length(ground2(w.foe().anim.pos) - ground2(w.player().anim.pos)) < 2.5f);
+    CHECK_EQ(w.player().hp, health);
     CHECK_EQ(w.player().breath, 2);
+    CHECK(!w.player().ability.active());
+    w.foe().dashTime = 0;
+    w.foe().fx = {};
+    w.foe().anim.action = game::Action::None;
+    attacked(0.8f);
+    CHECK(w.player().hp < health);
+    CHECK_NEAR(healthLost(w), answer, 1e-3);
 }
 
-TEST("Ronin: in der Eisenruhe steht der Koerper still, mit Unerschuetterlich laeuft er") {
-    std::array<float, 2> walked{};
-    for (const int rank : {0, 3}) {
-        AbilityWorld w(ClassId::Ronin);
-        learn(w, IRON_STANCE, FLOW, rank);
-        CHECK(w.sim->useSkill(w.player(), IRON_STANCE, 0));
-        w.run(0.5f, moving({}));
-        const Vec2 before = w.moved();
-        w.run(1.2f, moving(RIGHT));
-        CHECK(w.player().ability.active());
-        walked[rank ? 1 : 0] = length(w.moved() - before);
-    }
-    CHECK(walked[0] < 0.05f);
-    CHECK(walked[1] > 1.5f);
+TEST("Ronin: Blutung verbraucht die Parade nicht, und ohne Angriff verfaellt sie") {
+    AbilityWorld w(ClassId::Ronin);
+    w.bringFoe(6.0f);
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), IRON_STANCE, 0));
+    w.run(0.1f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(w.player().fx.parryTime > 0);
+    const float health = w.player().hp;
+    w.player().fx.bleedTime = 1.0f, w.player().fx.bleed = 5, w.player().fx.bleedTick = 0, w.player().fx.bleedBy = w.enemy;
+    w.run(0.3f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(w.player().hp < health);
+    CHECK(w.player().fx.parryTime > 0);
+    CHECK_NEAR(healthLost(w), 0, 1e-3);
+    w.run(2.5f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK_EQ(w.player().fx.parryTime, 0.0f);
 }
 
-TEST("Ronin: Stille Uhr verkuerzt mit jedem Impuls nur die anderen Abklingzeiten") {
+TEST("Ronin: in der Eisenruhe geht der Held weiter") {
+    AbilityWorld w(ClassId::Ronin);
+    CHECK(w.sim->useSkill(w.player(), IRON_STANCE, 0));
+    w.run(0.5f, moving({}));
+    const Vec2 before = w.moved();
+    w.run(1.2f, moving(RIGHT));
+    CHECK(w.player().ability.active());
+    CHECK(length(w.moved() - before) > 2.0f);
+}
+
+namespace {
+struct HeldGuard {
+    float damage = 0, pushed = 0;
+    bool stood = false, steamed = false;
+};
+
+HeldGuard heldGuard(int rank, float hold, float distance, bool attackedMidway = false) {
+    AbilityWorld w(ClassId::Ronin);
+    w.sim->setCriticalHits(false);
+    learn(w, IRON_STANCE, FLOW, rank);
+    w.bringFoe(distance);
+    w.foe().anim.yaw = 0;
+    w.player().ability = {};
+    game::PlayerInput press = moving({});
+    press.skill = press.heldSkill = IRON_STANCE;
+    w.run(TICK, press, TICK, [&] { w.holdFoe(); });
+    press.skill = -1;
+    const Vec2 stood = ground2(w.foe().anim.pos);
+    HeldGuard out;
+    w.run(0.5f * hold, press, TICK, [&] { w.holdFoe(); });
+    if (attackedMidway) CHECK(w.sim->externalAttack(w.enemy));
+    w.run(0.5f * hold, press);
+    out.stood = w.player().fx.parryTime > 0;
+    w.run(0.6f);
+    out.steamed = std::any_of(w.sim->zones().begin(), w.sim->zones().end(), [](const game::AbilityZone& z) { return z.kind == game::ZoneKind::Steam; });
+    out.damage = healthLost(w), out.pushed = length(ground2(w.foe().anim.pos) - stood);
+    return out;
+}
+}  // namespace
+
+TEST("Ronin: gehalten laedt die Eisenruhe ihre Druckwelle auf und entlaedt sie beim Loslassen auch ohne Parade") {
+    CHECK_NEAR(heldGuard(1, 1.0f, 2.0f).damage, 0, 1e-3);
+    const HeldGuard light = heldGuard(2, 0.7f, 2.0f), full = heldGuard(2, 3.0f, 2.0f);
+    CHECK(light.stood && full.stood);
+    CHECK(light.damage > 0);
+    CHECK(full.damage > 1.4f * light.damage);
+    CHECK(full.pushed > light.pushed + 1.0f);
+    CHECK_NEAR(heldGuard(2, 0.7f, 8.5f).damage, 0, 1e-3);
+    CHECK(heldGuard(2, 3.0f, 8.5f).damage > 0);
+    CHECK(!full.steamed);
+    CHECK(heldGuard(3, 1.0f, 2.0f).steamed);
+}
+
+TEST("Ronin: ein Angriff beim Aufladen wird pariert und entlaedt die Druckwelle sofort") {
+    const HeldGuard met = heldGuard(2, 1.6f, 1.6f, true);
+    CHECK(met.damage > 0);
+    CHECK(!met.stood);
+}
+
+TEST("Ronin: die Dampfwolke verschluckt feindliche Geschosse und draengt Gegner hinaus, dann vergeht sie") {
+    AbilityWorld w(ClassId::Ronin);
+    learn(w, IRON_STANCE, FLOW, 3);
+    w.bringFoe(20.0f);
+    w.player().ability = {};
+    game::PlayerInput press = moving({});
+    press.skill = press.heldSkill = IRON_STANCE;
+    w.run(TICK, press, TICK, [&] { w.holdFoe(); });
+    press.skill = -1;
+    w.run(0.8f, press, TICK, [&] { w.holdFoe(); });
+    w.run(0.3f, {}, TICK, [&] { w.holdFoe(); });
+    const auto shoot = [&] {
+        game::Projectile shot;
+        shot.owner = w.enemy, shot.from = game::Faction::Hostile;
+        const Vec2 from = ground2(w.player().anim.pos) + AHEAD * 8.0f;
+        shot.pos = {from.x, w.player().anim.pos.y + 1.2f, from.y};
+        shot.dir = AHEAD * -1.0f, shot.speed = 24, shot.left = 30;
+        w.sim->launch(shot);
+        const float health = w.player().hp + w.player().fx.shield;
+        w.run(0.6f, {}, TICK, [&] { w.holdFoe(); });
+        return health - w.player().hp - w.player().fx.shield;
+    };
+    CHECK_NEAR(shoot(), 0, 1e-3);
+    w.bringFoe(1.5f);
+    w.run(0.8f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(length(ground2(w.foe().anim.pos) - ground2(w.player().anim.pos)) > 3.2f);
+    w.bringFoe(20.0f);
+    w.run(4.0f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(shoot() > 0);
+}
+
+TEST("Ronin: das Himmelsiegel springt hoch, schlaegt elfmal aus der Luft und landet wieder") {
+    AbilityWorld w(ClassId::Ronin);
+    w.sim->setCriticalHits(false);
+    w.bringFoe(9.0f);
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), SKY_SEAL, w.enemy));
+    int blows = 0;
+    float highest = 0, lowestBlow = 100;
+    w.run(castTime(SKY_SEAL) + 0.6f, {}, TICK, [&] {
+        w.holdFoe();
+        const float height = w.player().anim.pos.y - w.hf.height(w.player().anim.pos.x, w.player().anim.pos.z);
+        highest = std::max(highest, height);
+        for (const game::CombatEvent& e : w.sim->events())
+            if (e.type == game::CombatEvent::AbilityMark && w.player().ability.active() && game::skillOf(w.player(), SKY_SEAL).markers[e.step].cue == game::AbilityCue::Strike) ++blows, lowestBlow = std::min(lowestBlow, height);
+    });
+    CHECK_EQ(blows, 11);
+    CHECK(highest > 2.5f);
+    CHECK(lowestBlow > 2.0f);
+    CHECK(healthLost(w) > 40);
+    CHECK(!w.player().anim.airborne);
+}
+
+TEST("Ronin: Stille Uhr verkuerzt mit jedem Hieb nur die anderen Abklingzeiten") {
     std::array<std::array<float, 2>, 2> left{};
     for (const int rank : {0, 3}) {
         AbilityWorld w(ClassId::Ronin);
-        learn(w, SKY_SEAL, OATH, rank);
+        if (rank) {
+            game::EvolutionProgress progress;
+            progress.builds[game::abilityLibrary().find(AbilityId::SkySeal)->id] = game::AbilityBuild{}.withNode(game::bridgeNode(2));
+            w.sim->adoptEvolution(progress);
+        }
         CHECK(w.sim->useSkill(w.player(), SKY_SEAL, 0));
         w.player().cooldown[size_t(CLOUD_PATH)] = 20;
         w.run(castTime(SKY_SEAL));
         left[rank ? 1 : 0] = {w.player().cooldown[size_t(CLOUD_PATH)], w.player().cooldown[size_t(SKY_SEAL)]};
     }
-    CHECK_NEAR(left[0][0] - left[1][0], 4 * 0.3f, 0.02f);
+    CHECK_NEAR(left[0][0] - left[1][0], 11 * 0.11f, 0.02f);
     CHECK_NEAR(left[0][1], left[1][1], 0.02f);
+}
+
+TEST("Ronin: der Wolkenpfad schneidet jeden auf dem Weg genau einmal und gleitet hindurch") {
+    for (const float distance : {2.0f, 4.5f, 7.0f}) {
+        AbilityWorld w(ClassId::Ronin);
+        w.sim->setCriticalHits(false);
+        w.bringFoe(distance);
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
+        int hits = 0;
+        w.run(castTime(CLOUD_PATH) + 0.5f, {}, TICK, [&] {
+            w.holdFoe();
+            hits += w.count(game::CombatEvent::Hit);
+        });
+        CHECK_EQ(hits, 1);
+        CHECK(healthLost(w) > 20);
+        CHECK(length(w.moved()) > 7.5f);
+    }
+    AbilityWorld aside(ClassId::Ronin);
+    aside.bringFoe(4.5f, 5.0f);
+    aside.player().ability = {};
+    CHECK(aside.sim->useSkill(aside.player(), CLOUD_PATH, 0));
+    aside.run(castTime(CLOUD_PATH), {}, TICK, [&] { aside.holdFoe(); });
+    CHECK_NEAR(healthLost(aside), 0, 1e-3);
+}
+
+TEST("Ronin: Susanoo gibt Schild und Tempo und laedt das Ausweichen schneller, dann vergeht es") {
+    const game::ArmorRule armor = game::abilityDef(AbilityId::SteamMoon).armor;
+    std::array<float, 2> ran{}, energy{};
+    for (const bool armored : {false, true}) {
+        AbilityWorld w(ClassId::Ronin);
+        game::PlayerInput run = moving({0, 1});
+        if (armored) CHECK(w.sim->useSkill(w.player(), STEAM_MOON, 0));
+        w.run(castTime(STEAM_MOON) + 0.1f, run);
+        if (armored) CHECK_NEAR(w.player().fx.shield, armor.shield, 1e-3);
+        w.player().energy = 0, w.player().energyDelay = game::ENERGY_REGEN_DELAY;
+        const Vec3 from = w.player().anim.pos;
+        w.run(1.5f, run);
+        ran[armored] = length(w.player().anim.pos - from), energy[armored] = w.player().energy;
+        if (!armored) continue;
+        w.run(armor.seconds, run);
+        CHECK_NEAR(w.player().fx.shield, 0, 1e-3);
+        CHECK_NEAR(w.player().fx.hasteFactor(), 1, 1e-3);
+        CHECK_NEAR(w.player().fx.dodgeFactor(), 1, 1e-3);
+    }
+    CHECK(ran[1] > ran[0] * (1 + 0.8f * armor.haste));
+    CHECK(energy[1] > energy[0] * 2);
+}
+
+TEST("Ronin: Susanoo laesst sich im Laufen beschwoeren") {
+    AbilityWorld w(ClassId::Ronin);
+    CHECK(w.sim->useSkill(w.player(), STEAM_MOON, 0));
+    w.run(0.5f, moving({0, 1}));
+    CHECK(length(w.moved()) > 1.0f);
+    CHECK(w.player().fx.armorTime > 0);
+}
+
+TEST("Ronin: ohne Netz stoesst keine Faehigkeit zurueck, erst der Dampfpfad schiebt") {
+    for (const SkillDef& skill : game::classDef(ClassId::Ronin).skills) {
+        const SkillDef& plain = game::abilityDef(skill.id);
+        CHECK_EQ(plain.knockback, 0.0f);
+        for (int k = 0; k < plain.triggerCount; ++k) CHECK_EQ(plain.triggers[size_t(k)].knockback, 0.0f);
+        const SkillDef& steamed = game::abilityDef(skill.id, game::AbilityBuild{}.with(FLOW, 2));
+        float push = steamed.knockback;
+        for (int k = 0; k < steamed.triggerCount; ++k) push = std::max(push, steamed.triggers[size_t(k)].knockback);
+        if (skill.id != AbilityId::SkySeal) CHECK(push > 0);
+    }
+    AbilityWorld w(ClassId::Ronin);
+    learn(w, IRON_STANCE, FLOW, 1);
+    w.bringFoe(1.6f);
+    w.foe().anim.yaw = 0;
+    CHECK(w.sim->useSkill(w.player(), IRON_STANCE, 0));
+    w.run(0.15f);
+    CHECK(w.sim->externalAttack(w.enemy));
+    w.run(1.0f, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    CHECK(length(ground2(w.foe().anim.pos) - ground2(w.player().anim.pos)) > 4.0f);
+}
+
+TEST("Ronin: das Kesselrad trifft rundum, und sein Umkreis waechst mit der Ladung") {
+    const auto behind = [](float distance, float hold, int rank) {
+        AbilityWorld w(ClassId::Ronin);
+        w.sim->setCriticalHits(false);
+        learn(w, GREAT_ARC, FLOW, rank);
+        w.bringFoe(-distance);
+        w.player().ability = {};
+        game::PlayerInput press;
+        press.aim = AHEAD;
+        press.skill = press.heldSkill = GREAT_ARC;
+        w.run(TICK, press, TICK, [&] { w.holdFoe(); });
+        press.skill = -1;
+        w.run(hold, press, TICK, [&] { w.holdFoe(); });
+        w.run(2.0f, {}, TICK, [&] { w.holdFoe(); });
+        return healthLost(w);
+    };
+    CHECK(game::abilityDef(AbilityId::GreatArc, game::AbilityBuild{}.with(FLOW, 1)).halfAngle < 0.5f * game::FULL_CIRCLE_CONE);
+    CHECK(behind(1.0f, 0, 2) > 0);
+    CHECK_NEAR(behind(5.5f, 0, 2), 0, 1e-3);
+    CHECK(behind(5.5f, 2.0f, 2) > 0);
+}
+
+TEST("Ronin: wer mit Dampfmal stirbt, explodiert und stoesst andere weg, auch wenn ein anderer ihn toetet") {
+    for (const bool marked : {true, false}) {
+        AbilityWorld w(ClassId::Ronin);
+        w.sim->setCriticalHits(false);
+        learn(w, GREAT_ARC, FLOW, marked ? 3 : 2);
+        w.bringFoe(2.5f);
+        game::Actor second = w.foe();
+        second.id = 70001;
+        second.anim.pos.x += 6.0f;
+        w.sim->actors().push_back(second);
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), GREAT_ARC, 0));
+        const auto calm = [&] {
+            w.holdFoe();
+            game::Actor& other = *w.sim->find(70001);
+            other.attackCooldown = 100, other.fx.stunTime = 0.1f;
+        };
+        w.run(castTime(GREAT_ARC), {}, TICK, calm);
+        CHECK_EQ(w.foe().fx.markTime > 0, marked);
+        game::Actor& other = *w.sim->find(70001);
+        const Vec3 beside = w.foe().anim.pos + Vec3{2.0f, 0, 0};
+        other.anim.pos = {beside.x, w.hf.height(beside.x, beside.z), beside.z};
+        other.hp = other.maxHp;
+        other.fx.markTime = 0;
+        w.foe().hp = 1, w.foe().fx.bleed = 50, w.foe().fx.bleedTime = 2, w.foe().fx.bleedTick = 0.05f, w.foe().fx.bleedBy = 0;
+        w.run(1.0f, {}, TICK, calm);
+        CHECK(!w.foe().alive());
+        CHECK_EQ(w.sim->find(70001)->hp < other.maxHp, marked);
+        const float apart = length(ground2(w.sim->find(70001)->anim.pos) - ground2(beside));
+        CHECK_EQ(apart > 2.0f, marked);
+    }
+}
+
+TEST("Ronin: Susanoo stoesst beim Ausweichen Dampf aus und pulsiert von selbst") {
+    const auto bursts = [](int rank, bool dodge) {
+        AbilityWorld w(ClassId::Ronin);
+        w.sim->setCriticalHits(false);
+        learn(w, STEAM_MOON, FLOW, rank);
+        w.bringFoe(2.0f);
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), STEAM_MOON, 0));
+        w.run(castTime(STEAM_MOON), {}, TICK, [&] { w.holdFoe(); });
+        w.foe().hp = w.foe().maxHp;
+        game::PlayerInput in = moving(RIGHT);
+        in.dodge = dodge;
+        w.run(TICK, in, TICK, [&] { w.holdFoe(); });
+        w.run(0.4f, {}, TICK, [&] { w.holdFoe(); });
+        const bool pushed = healthLost(w) > 0;
+        int beats = 0;
+        w.run(6.0f, {}, TICK, [&] { beats += w.count(game::CombatEvent::Evolved); });
+        return std::pair{pushed, beats};
+    };
+    CHECK(!bursts(1, false).first);
+    CHECK(bursts(1, true).first);
+    CHECK_EQ(bursts(1, false).second, 0);
+    CHECK(bursts(2, false).second >= 2);
+}
+
+TEST("Ronin: in der Ruestung zeichnet der erste Hieb, der naechste zuendet das Dampfmal") {
+    AbilityWorld w(ClassId::Ronin);
+    w.sim->setCriticalHits(false);
+    learn(w, STEAM_MOON, FLOW, 3);
+    w.bringFoe(9.0f);
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), STEAM_MOON, 0));
+    w.run(castTime(STEAM_MOON), {}, TICK, [&] { w.holdFoe(); });
+    CHECK_EQ(w.foe().fx.markTime, 0.0f);
+    const Vec2 stood = ground2(w.foe().anim.pos);
+    game::PlayerInput attack;
+    attack.attack = true, attack.aim = AHEAD, attack.target = w.enemy;
+    bool marked = false, detonated = false;
+    w.run(2.5f, attack, TICK, [&] {
+        w.holdFoe();
+        if (marked && w.foe().fx.markTime <= 0) detonated = true;
+        marked = marked || w.foe().fx.markTime > 0;
+    });
+    CHECK(marked && detonated);
+    CHECK(length(ground2(w.foe().anim.pos) - stood) > 2.0f);
+}
+
+TEST("Ronin: der gelenkte Wolkenpfad folgt der Eingabe und reicht weiter") {
+    const auto dashed = [](int rank) {
+        AbilityWorld w(ClassId::Ronin);
+        learn(w, CLOUD_PATH, FLOW, rank);
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
+        w.run(0.2f, moving(AHEAD));
+        w.run(0.35f, moving(RIGHT));
+        return w.moved();
+    };
+    const Vec2 plain = dashed(0), steered = dashed(1);
+    CHECK(std::abs(dot(plain, RIGHT)) < 1.0f);
+    CHECK(dot(steered, RIGHT) > 3.0f);
+    const float reach = game::abilityDef(AbilityId::CloudPath, game::AbilityBuild{}.with(FLOW, 1)).motion.distance;
+    CHECK(reach >= 12.0f && reach < 13.0f);
+}
+
+TEST("Ronin: der Dampfschnitt stoesst zurueck und hinterlaesst ein Dampfmal") {
+    AbilityWorld w(ClassId::Ronin);
+    learn(w, CLOUD_PATH, FLOW, 2);
+    w.bringFoe(4.0f);
+    w.player().ability = {};
+    const Vec2 stood = ground2(w.foe().anim.pos);
+    CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
+    w.run(castTime(CLOUD_PATH), {}, TICK, [&] { w.holdFoe(); });
+    CHECK(w.foe().fx.markTime > 0);
+    CHECK(length(ground2(w.foe().anim.pos) - stood) > 1.5f);
+}
+
+TEST("Ronin: drei Aufladungen lassen sich nacheinander nutzen und kommen einzeln zurueck") {
+    AbilityWorld w(ClassId::Ronin);
+    learn(w, CLOUD_PATH, FLOW, 3);
+    const auto dash = [&] {
+        const bool went = w.sim->useSkill(w.player(), CLOUD_PATH, 0);
+        w.run(castTime(CLOUD_PATH));
+        return went;
+    };
+    CHECK_EQ(game::skillCharges(w.player(), CLOUD_PATH), 3);
+    CHECK(dash() && dash() && dash());
+    CHECK_EQ(game::skillCharges(w.player(), CLOUD_PATH), 0);
+    CHECK(!dash());
+    const float refill = game::skillOf(w.player(), CLOUD_PATH).cooldown;
+    CHECK(refill > 4.0f && refill <= 5.0f);
+    int before = 0, steps = 0;
+    w.run(3 * refill, {}, TICK, [&] {
+        const int now = game::skillCharges(w.player(), CLOUD_PATH);
+        CHECK(now - before <= 1);
+        steps += now > before, before = now;
+    });
+    CHECK_EQ(steps, 3);
+    CHECK_EQ(before, 3);
+    AbilityWorld plain(ClassId::Ronin);
+    CHECK_EQ(game::skillCharges(plain.player(), CLOUD_PATH), 1);
+}
+
+TEST("Ronin: Dampf beschleunigt das Himmelsiegel ohne Hiebe zu verlieren") {
+    const auto cuts = [](const SkillDef& def) { return std::count_if(def.markers.begin(), def.markers.begin() + def.markerCount, [](const game::AbilityMarker& m) { return m.cue == game::AbilityCue::Strike; }); };
+    const SkillDef &plain = game::abilityDef(AbilityId::SkySeal), &fast = game::abilityDef(AbilityId::SkySeal, game::AbilityBuild{}.with(FLOW, 1));
+    CHECK_NEAR(fast.length, plain.length / 1.4f, 0.02f);
+    CHECK_NEAR(fast.motion.end, plain.motion.end / 1.4f, 0.02f);
+    CHECK_EQ(cuts(fast), cuts(plain));
+}
+
+TEST("Ronin: Ueberdruck gibt je zwei getroffene Gegner einen Hieb mehr, hoechstens sechs") {
+    const auto cuts = [](int foes, int rank) {
+        AbilityWorld w(ClassId::Ronin);
+        learn(w, SKY_SEAL, FLOW, rank);
+        w.bringFoe(3.0f);
+        std::vector<int> ids{w.enemy};
+        for (int k = 1; k < foes; ++k) {
+            const int id = w.sim->addExternal("Ziel", ground2(w.start) + AHEAD * 3.0f + RIGHT * (0.25f * float(k % 5) - 0.5f), 100000.0f, 1);
+            w.sim->find(id)->faction = game::Faction::Hostile;
+            ids.push_back(id);
+        }
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), SKY_SEAL, 0));
+        int swings = 0;
+        for (float t = 0; t < 6.0f && w.player().ability.active(); t += TICK) {
+            swings = std::max(swings, w.player().ability.swings);
+            for (const int id : ids) w.sim->find(id)->hp = w.sim->find(id)->maxHp;
+            w.run(TICK);
+        }
+        CHECK(!w.player().ability.active());
+        CHECK(!w.player().anim.airborne);
+        return swings;
+    };
+    const int plain = cuts(4, 1);
+    CHECK_EQ(plain, 11);
+    CHECK_EQ(cuts(1, 2), plain);
+    CHECK_EQ(cuts(3, 2), plain + 1);
+    CHECK_EQ(cuts(4, 2), plain + 2);
+    CHECK_EQ(cuts(16, 2), plain + 6);
+}
+
+TEST("Ronin: das geteilte Himmelsiegel zieht erst heran und schlaegt beim zweiten Druck zu") {
+    AbilityWorld w(ClassId::Ronin);
+    learn(w, SKY_SEAL, FLOW, 3);
+    w.bringFoe(9.0f);
+    CHECK(w.sim->useSkill(w.player(), SKY_SEAL, 0));
+    CHECK(!w.player().ability.active());
+    CHECK(w.player().cooldown[SKY_SEAL] <= 0);
+    CHECK(!w.sim->useSkill(w.player(), SKY_SEAL, 0));
+    w.run(1.2f);
+    CHECK_EQ(w.sim->zones().size(), size_t(1));
+    const Vec2 centre = ground2(w.sim->zones().front().pos);
+    CHECK(length(ground2(w.foe().anim.pos) - centre) < 1.6f);
+    CHECK(w.sim->useSkill(w.player(), SKY_SEAL, 0));
+    CHECK(w.player().ability.active());
+    CHECK(w.player().cooldown[SKY_SEAL] > 0);
+
+    AbilityWorld idle(ClassId::Ronin);
+    learn(idle, SKY_SEAL, FLOW, 3);
+    CHECK(idle.sim->useSkill(idle.player(), SKY_SEAL, 0));
+    idle.run(4.2f);
+    CHECK(idle.player().cooldown[SKY_SEAL] > 0);
+    CHECK(!idle.sim->useSkill(idle.player(), SKY_SEAL, 0));
+}
+
+TEST("Ronin: der Hitzepfad laesst Boden und Gegner brennen, auch nachdem sie das Feuer verlassen haben") {
+    AbilityWorld w(ClassId::Ronin);
+    w.sim->setCriticalHits(false);
+    learn(w, STEAM_MOON, EMBER, 2);
+    w.bringFoe(2.0f);
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), STEAM_MOON, 0));
+    w.run(3.0f, {}, TICK, [&] { w.holdFoe(); });
+    const float burnt = healthLost(w);
+    CHECK(burnt > 10);
+    CHECK(w.foe().fx.bleedTime > 0);
+    CHECK(game::abilityDef(w.foe().fx.bleedFrom).burns);
+    const Vec2 away = ground2(w.player().anim.pos) + AHEAD * 14.0f;
+    w.foe().anim.pos = {away.x, w.hf.height(away.x, away.y), away.y};
+    w.run(1.2f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(healthLost(w) > burnt + 2);
+}
+
+namespace {
+float powerOf(AbilityWorld& w) { return game::classDef(w.player().cls).damage * w.player().boosts.factor(game::HeroStat::Attack); }
+
+void setFire(AbilityWorld& w, game::Actor& body, float seconds) {
+    body.fx.bleedTime = seconds, body.fx.bleed = 4, body.fx.bleedTick = 1, body.fx.bleedBy = w.player().id, body.fx.bleedFrom = AbilityId::GreatArc;
+}
+
+int bystander(AbilityWorld& w, Vec2 at) {
+    const int id = w.sim->addExternal("Ziel", at, 100000.0f, 1);
+    w.sim->find(id)->faction = game::Faction::Hostile;
+    return id;
+}
+}  // namespace
+
+TEST("Ronin: jeder Hitzetreffer schuert das Feuer, aber nicht ueber zwoelf je Sekunde") {
+    AbilityWorld w(ClassId::Ronin);
+    w.sim->setCriticalHits(false);
+    learn(w, SKY_SEAL, EMBER, 1);
+    w.bringFoe(3.0f);
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), SKY_SEAL, 0));
+    float first = 0, hottest = 0;
+    w.run(castTime(SKY_SEAL), {}, TICK, [&] {
+        w.holdFoe();
+        if (first == 0) first = w.foe().fx.bleed;
+        hottest = std::max(hottest, w.foe().fx.bleed);
+    });
+    const float power = powerOf(w);
+    CHECK(first > 0);
+    CHECK(hottest > 2 * first);
+    CHECK(hottest <= 12.01f * power);
+}
+
+TEST("Ronin: ein Ueberhitzter wird immer roeter, platzt dann und setzt seinen Nachbarn in Brand") {
+    AbilityWorld w(ClassId::Ronin);
+    w.sim->setCriticalHits(false);
+    learn(w, GREAT_ARC, EMBER, 3);
+    w.bringFoe(3.0f);
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), GREAT_ARC, 0));
+    w.run(1.2f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(w.foe().fx.heatTime > 0);
+    const int other = bystander(w, ground2(w.foe().anim.pos) + RIGHT * 2.0f);
+    w.sim->find(other)->fx = {};
+    float glow = w.foe().fx.glow(), most = 0, before = w.foe().hp;
+    bool rising = true;
+    while (w.foe().fx.heatTime > 0) {
+        rising = rising && w.foe().fx.glow() >= glow - 1e-4f;
+        glow = w.foe().fx.glow(), most = std::max(most, glow), before = w.foe().hp;
+        w.run(TICK, {}, TICK, [&] { w.holdFoe(); });
+    }
+    w.run(2 * TICK);
+    CHECK(rising);
+    CHECK(most > 0.9f);
+    CHECK(before - w.foe().hp >= 39 * powerOf(w));
+    CHECK(w.sim->find(other)->hp <= w.sim->find(other)->maxHp - 19 * powerOf(w));
+    CHECK(w.sim->find(other)->fx.bleedTime > 0);
+    CHECK_EQ(w.foe().fx.blastBy, 0);
+}
+
+TEST("Ronin: stirbt ein Ueberhitzter vorher, platzt er sofort") {
+    AbilityWorld w(ClassId::Ronin);
+    learn(w, GREAT_ARC, EMBER, 3);
+    w.bringFoe(3.0f);
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), GREAT_ARC, 0));
+    w.run(1.2f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(w.foe().fx.heatTime > 0);
+    const int other = bystander(w, ground2(w.foe().anim.pos) + RIGHT * 2.0f);
+    w.sim->find(other)->fx = {};
+    w.foe().hp = 0.1f;
+    setFire(w, w.foe(), 3);
+    w.foe().fx.bleedTick = TICK;
+    w.run(0.3f);
+    CHECK(!w.foe().alive());
+    CHECK(w.sim->find(other)->hp < w.sim->find(other)->maxHp);
+}
+
+TEST("Ronin: der Zuendschnitt frisst das Feuer, trifft sofort haerter und verkuerzt die Abklingzeit") {
+    const auto cut = [](bool burning) {
+        AbilityWorld w(ClassId::Ronin);
+        w.sim->setCriticalHits(false);
+        learn(w, CLOUD_PATH, EMBER, 2);
+        w.bringFoe(4.0f);
+        if (burning) setFire(w, w.foe(), 4);
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
+        w.run(0.5f, {}, TICK, [&] { w.holdFoe(); });
+        return std::pair{healthLost(w), w.player().cooldown[CLOUD_PATH]};
+    };
+    const auto [plain, wait] = cut(false);
+    const auto [fed, shorter] = cut(true);
+    CHECK(fed > plain + 20);
+    CHECK_NEAR(wait - shorter, 1.0f, 0.05f);
+}
+
+TEST("Ronin: die Feuerschneise legt Lava entlang der Flugbahn") {
+    AbilityWorld w(ClassId::Ronin);
+    learn(w, GREAT_ARC, EMBER, 2);
+    CHECK(w.sim->useSkill(w.player(), GREAT_ARC, 0));
+    w.run(1.5f);
+    int patches = 0;
+    float farthest = 0;
+    for (const game::AbilityZone& z : w.sim->zones()) {
+        CHECK(z.kind == game::ZoneKind::Fire);
+        ++patches, farthest = std::max(farthest, dot(ground2(z.pos) - ground2(w.start), AHEAD));
+    }
+    CHECK(patches >= 4);
+    CHECK(farthest > 9.0f);
+}
+
+TEST("Ronin: Letztes Urteil reisst den Boden auf und explodiert erst danach, jeder Brennende macht es staerker") {
+    const auto judged = [](int burning, float& early) {
+        AbilityWorld w(ClassId::Ronin);
+        w.sim->setCriticalHits(false);
+        learn(w, SKY_SEAL, EMBER, 3);
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), SKY_SEAL, 0));
+        const auto rift = [&] { return std::find_if(w.sim->zones().begin(), w.sim->zones().end(), [](const game::AbilityZone& z) { return z.kind == game::ZoneKind::Rift; }); };
+        for (int k = 0; k < 400 && rift() == w.sim->zones().end(); ++k) w.run(TICK);
+        CHECK(rift() != w.sim->zones().end());
+        CHECK(!w.player().anim.airborne);
+        const Vec2 centre = ground2(rift()->pos);
+        std::vector<int> ids;
+        for (int k = 0; k < 10; ++k) ids.push_back(bystander(w, centre + AHEAD * (9.5f + 0.1f * float(k)) + RIGHT * (0.6f * float(k) - 2.7f)));
+        w.run(1.3f);
+        CHECK(w.sim->find(ids[0])->fx.glow() > 0.7f);
+        early = w.sim->find(ids[9])->maxHp - w.sim->find(ids[9])->hp;
+        for (int k = 0; k < burning; ++k) setFire(w, *w.sim->find(ids[size_t(k)]), 4);
+        w.run(0.3f);
+        return (w.sim->find(ids[9])->maxHp - w.sim->find(ids[9])->hp) / powerOf(w);
+    };
+    float early = 1;
+    const float plain = judged(0, early);
+    CHECK_NEAR(early, 0, 1e-3);
+    CHECK_NEAR(plain, 120, 1);
+    CHECK_NEAR(judged(4, early), 180, 1);
+    CHECK_NEAR(judged(9, early), 240, 1);
+}
+
+TEST("Ronin: im Schmelzofen waechst die Hitze um den Helden") {
+    const SkillDef& def = game::abilityDef(AbilityId::IronStance, game::AbilityBuild{}.with(EMBER, 2));
+    CHECK(def.charge.active());
+    const auto heat = std::find_if(def.zones.begin(), def.zones.begin() + def.zoneCount, [](const game::ZoneDef& z) { return z.growth > 0; });
+    CHECK(heat != def.zones.begin() + def.zoneCount);
+    CHECK_NEAR(heat->reachAt(0), 3, 1e-4);
+    CHECK_NEAR(heat->reachAt(heat->life), 6, 1e-4);
+}
+
+TEST("Ronin: die Eisbarriere haelt Gegner und ihre Geschosse auf, eigene Hiebe gehen hindurch") {
+    const auto walled = [](AbilityWorld& w) {
+        w.sim->setCriticalHits(false);
+        learn(w, GREAT_ARC, OATH, 3);
+        w.bringFoe(20.0f, 20.0f);
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), GREAT_ARC, 0));
+        w.run(castTime(GREAT_ARC), {}, TICK, [&] { w.holdFoe(); });
+        const auto wall = std::find_if(w.sim->zones().begin(), w.sim->zones().end(), [](const game::AbilityZone& z) { return z.kind == game::ZoneKind::Wall; });
+        CHECK(wall != w.sim->zones().end());
+        return ground2(wall->pos);
+    };
+    AbilityWorld body(ClassId::Ronin);
+    const Vec2 wall = walled(body);
+    float nearest = 100;
+    for (int k = 0; k < 60; ++k) {
+        const Vec2 at = k == 0 ? wall - AHEAD * 1.5f : ground2(body.foe().anim.pos) + AHEAD * 0.06f;
+        body.foe().anim.pos = {at.x, body.hf.height(at.x, at.y), at.y};
+        body.run(TICK, {}, TICK, [&] { body.holdFoe(); });
+        nearest = std::min(nearest, dot(wall - ground2(body.foe().anim.pos), AHEAD));
+    }
+    CHECK(nearest > 0.4f);
+
+    for (const bool hostile : {true, false}) {
+        AbilityWorld w(ClassId::Ronin);
+        const Vec2 ice = walled(w);
+        const Vec2 from = ice - AHEAD * 3.0f;
+        game::Projectile shot;
+        shot.owner = hostile ? w.enemy : w.player().id;
+        shot.from = hostile ? game::Faction::Hostile : w.player().faction;
+        shot.pos = {from.x, w.hf.height(from.x, from.y) + 1.2f, from.y};
+        shot.dir = AHEAD, shot.speed = 12;
+        w.sim->launch(shot);
+        w.run(0.4f, {}, TICK, [&] { w.holdFoe(); });
+        CHECK_EQ(w.sim->projectiles().empty(), hostile);
+    }
 }
 
 TEST("Ronin: das Ruhesiegel schuetzt jeden nur einmal") {
     AbilityWorld w(ClassId::Ronin);
-    learn(w, CLOUD_PATH, OATH, 1);
+    learn(w, CLOUD_PATH, OATH, 2);
     CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
     w.run(castTime(CLOUD_PATH));
     CHECK(!w.sim->zones().empty());
@@ -1126,7 +1827,326 @@ TEST("Ronin: das Ruhesiegel schuetzt jeden nur einmal") {
         w.player().anim.pos = w.start;
         most = std::max(most, w.player().fx.shield);
     });
-    CHECK(most > 0 && most < 12);
+    CHECK(most > 0 && most < 13);
+}
+
+namespace {
+/** Someone of the party who only stands there. */
+int comrade(AbilityWorld& w, Vec2 at) {
+    const int id = w.sim->addExternal("Gefaehrte", at, 100, 1);
+    w.sim->find(id)->slot = 1;
+    return id;
+}
+
+void setFrozen(AbilityWorld& w, game::Actor& body, float seconds) {
+    body.fx.frozenTime = seconds, body.fx.frozenBy = w.player().id;
+}
+
+void coldWorld(AbilityWorld& w, int slot, int rank, float foeAhead) {
+    w.sim->setCriticalHits(false);
+    learn(w, slot, OATH, rank);
+    w.bringFoe(foeAhead);
+    w.player().ability = {};
+}
+
+bool foeFreezes(AbilityWorld& w, int slot, float seconds) {
+    CHECK(w.sim->useSkill(w.player(), slot, 0));
+    bool frozen = false;
+    w.run(seconds, {}, TICK, [&] { w.foe().attackCooldown = 100, frozen = frozen || w.foe().fx.frozenTime > 0; });
+    return frozen;
+}
+}  // namespace
+
+TEST("Kaelte: drei Frost frieren ein, danach ist der Koerper eine Weile dagegen gefeit") {
+    AbilityWorld w(ClassId::Ronin);
+    coldWorld(w, GREAT_ARC, 1, 3.0f);
+    w.foe().fx.frost = 2, w.foe().fx.frostTime = 5;
+    CHECK(foeFreezes(w, GREAT_ARC, castTime(GREAT_ARC)));
+    CHECK(game::heldInIce(w.foe()));
+    const Vec3 stood = w.foe().anim.pos;
+    w.run(1.0f);
+    CHECK(length(ground2(w.foe().anim.pos) - ground2(stood)) < 0.05f);
+    w.run(2.0f, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    CHECK_EQ(w.foe().fx.frozenTime, 0.0f);
+    CHECK(w.foe().fx.thawTime > 0);
+    w.foe().fx.frost = 0;
+    w.player().cooldown = {};
+    w.player().anim.pos = w.start, w.player().anim.yaw = PI;
+    w.bringFoe(3.0f);
+    CHECK(w.sim->useSkill(w.player(), GREAT_ARC, 0));
+    w.run(0.9f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK_EQ(w.foe().fx.frost, 0);
+}
+
+TEST("Kaelte: eine Faehigkeit zersplittert das Eis, trifft Nachbarn und schildet Verbuendete, ein Grundangriff nicht") {
+    const auto struck = [](bool ability) {
+        AbilityWorld w(ClassId::Ronin);
+        w.sim->setCriticalHits(false);
+        w.bringFoe(2.5f);
+        w.player().ability = {};
+        const int other = bystander(w, ground2(w.foe().anim.pos) - AHEAD * 0.2f + RIGHT * 3.3f);
+        const int mate = comrade(w, ground2(w.start) - AHEAD * 2.0f);
+        setFrozen(w, w.foe(), 5);
+        float shield = 0;
+        if (ability) CHECK(w.sim->useSkill(w.player(), GREAT_ARC, 0));
+        game::PlayerInput in;
+        in.attack = !ability, in.aim = AHEAD;
+        w.run(1.1f, in, TICK, [&] { shield = std::max(shield, w.sim->find(mate)->fx.shield); });
+        CHECK(healthLost(w) > 0);
+        CHECK_EQ(w.foe().fx.frozenTime > 0, !ability);
+        CHECK_EQ(shield > 0, ability);
+        CHECK_EQ(w.sim->find(other)->fx.frost > 0, ability);
+        return healthLost(w);
+    };
+    CHECK(struck(true) > 30);
+    struck(false);
+}
+
+TEST("Kaelte: Bosse bleiben unter dem Eis beweglich, es bricht aber auch an ihnen") {
+    AbilityWorld w(ClassId::Ronin);
+    coldWorld(w, SKY_SEAL, 1, 3.0f);
+    w.foe().kind = game::EnemyKind::Boss;
+    CHECK(foeFreezes(w, SKY_SEAL, 0.5f));
+    CHECK(!game::heldInIce(w.foe()));
+    CHECK_EQ(w.foe().fx.stunTime, 0.0f);
+    CHECK(w.foe().fx.slow > 0.2f);
+}
+
+TEST("Kaelte: die Reifklinge heilt Verbuendete, voll aufgeladen ein Vielfaches") {
+    const auto healed = [](bool hold) {
+        AbilityWorld w(ClassId::Ronin);
+        coldWorld(w, GREAT_ARC, 1, 3.0f);
+        const int mate = comrade(w, ground2(w.start) - AHEAD * 3.0f);
+        w.sim->find(mate)->hp = 10, w.sim->find(mate)->regenDelay = 100;
+        CHECK(w.sim->useSkill(w.player(), GREAT_ARC, 0));
+        game::PlayerInput in;
+        in.aim = AHEAD, in.heldSkill = hold ? GREAT_ARC : -1;
+        w.run(1.9f, in, TICK, [&] { w.holdFoe(); });
+        w.run(1.6f, {}, TICK, [&] { w.holdFoe(); });
+        return w.sim->find(mate)->hp - 10;
+    };
+    const float quick = healed(false), full = healed(true);
+    CHECK(quick > 3);
+    CHECK(full > 2.5f * quick);
+}
+
+TEST("Kaelte: der geteilte Geist steigt auf jeden Verbuendeten, wer sie schlaegt, bekommt Frost") {
+    AbilityWorld w(ClassId::Ronin);
+    coldWorld(w, STEAM_MOON, 3, 1.6f);
+    const int mate = comrade(w, ground2(w.foe().anim.pos) + AHEAD * 1.6f), far = comrade(w, ground2(w.start) - AHEAD * 30.0f);
+    CHECK(w.sim->useSkill(w.player(), STEAM_MOON, 0));
+    w.run(castTime(STEAM_MOON), {}, TICK, [&] { w.holdFoe(); });
+    CHECK(w.sim->find(mate)->fx.armorTime > 0);
+    CHECK(w.sim->find(mate)->fx.shield > 0);
+    CHECK_EQ(w.sim->find(far)->fx.armorTime, 0.0f);
+    std::vector<EffectShape> shapes;
+    w.foe().fx = {};
+    w.foe().anim.yaw = PI;
+    CHECK(w.sim->externalAttack(w.enemy));
+    w.run(0.8f, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    CHECK(w.foe().fx.frost > 0);
+}
+
+TEST("Kaelte: die schuetzende Ruhe pariert fuer jeden Nahen einmal") {
+    AbilityWorld w(ClassId::Ronin);
+    coldWorld(w, IRON_STANCE, 2, 20.0f);
+    const int near = comrade(w, ground2(w.start) + RIGHT * 3.0f), far = comrade(w, ground2(w.start) - RIGHT * 12.0f);
+    CHECK(w.sim->useSkill(w.player(), IRON_STANCE, 0));
+    w.run(0.2f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(w.sim->find(near)->fx.parryTime > 0);
+    CHECK_EQ(w.sim->find(far)->fx.parryTime, 0.0f);
+    const Vec2 beside = ground2(w.sim->find(near)->anim.pos) + AHEAD * 1.6f;
+    w.foe().fx = {};
+    w.foe().anim.pos = {beside.x, w.hf.height(beside.x, beside.y), beside.y}, w.foe().anim.yaw = 0;
+    CHECK(w.sim->externalAttack(w.enemy));
+    w.run(0.6f, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    CHECK_EQ(w.sim->find(near)->hp, w.sim->find(near)->maxHp);
+    CHECK(w.foe().fx.frozenTime > 0);
+}
+
+namespace {
+const game::AbilityZone* stillnessOf(const AbilityWorld& w) {
+    const auto found = std::find_if(w.sim->zones().begin(), w.sim->zones().end(), [](const game::AbilityZone& z) { return z.kind == game::ZoneKind::Stillness; });
+    return found == w.sim->zones().end() ? nullptr : &*found;
+}
+
+/** The hero parries a blow of the foe; returns once the world stands still. */
+void parryIntoStillness(AbilityWorld& w) {
+    coldWorld(w, IRON_STANCE, 3, 1.6f);
+    CHECK(w.sim->useSkill(w.player(), IRON_STANCE, 0));
+    w.run(0.15f, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    w.bringFoe(1.6f);
+    w.foe().fx = {}, w.foe().anim.yaw = 0;
+    w.foe().hp = w.foe().maxHp = 5000;
+    CHECK(w.sim->externalAttack(w.enemy));
+    for (int k = 0; k < 90 && !stillnessOf(w); ++k) w.run(TICK, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    w.run(0.1f);
+    CHECK(stillnessOf(w) != nullptr);
+}
+
+/** Runs until just after everything has broken out. */
+void untilItBreaks(AbilityWorld& w) {
+    for (int k = 0; k < 240 && stillnessOf(w) && !stillnessOf(w)->blasted; ++k) w.run(TICK);
+}
+}  // namespace
+
+TEST("Kaelte: im Nullpunkt erstarren Gegner und Geschosse, der Schaden bricht erst am Ende aus") {
+    AbilityWorld w(ClassId::Ronin);
+    parryIntoStillness(w);
+    if (!stillnessOf(w)) return;
+    CHECK(game::heldInIce(w.foe()));
+    const Vec2 centre = ground2(stillnessOf(w)->pos), from = centre + RIGHT * 6.0f;
+    game::Projectile shot;
+    shot.owner = w.enemy, shot.from = game::Faction::Hostile;
+    shot.pos = {from.x, w.hf.height(from.x, from.y) + 1.2f, from.y};
+    shot.dir = RIGHT * -1.0f, shot.speed = 12, shot.damage = 20;
+    w.sim->launch(shot);
+    const float health = w.foe().hp, own = w.player().hp;
+    const Vec3 stood = w.foe().anim.pos;
+    w.run(0.2f);
+    game::Projectile blow;
+    blow.owner = w.player().id, blow.from = w.player().faction;
+    blow.pos = stood + Vec3{0, 1.0f, 0} - Vec3{AHEAD.x, 0, AHEAD.y} * 1.0f;
+    blow.dir = AHEAD, blow.speed = 12, blow.damage = 70, blow.left = 5;
+    w.sim->launch(blow);
+    w.run(0.4f);
+    CHECK_EQ(w.foe().hp, health);
+    CHECK_EQ(w.sim->projectiles().size(), size_t(1));
+    if (!w.sim->projectiles().empty()) CHECK(length(ground2(w.sim->projectiles()[0].pos) - from) < 0.01f);
+    CHECK(length(ground2(w.foe().anim.pos) - ground2(stood)) < 0.05f);
+    untilItBreaks(w);
+    const float base = game::zoneDef(game::abilityDef(stillnessOf(w)->ability, stillnessOf(w)->build), stillnessOf(w)->part).damage;
+    CHECK(health - w.foe().hp > 70 + 0.5f * base);
+    CHECK(w.sim->projectiles().empty());
+    CHECK_EQ(w.player().hp, own);
+    CHECK_EQ(w.foe().fx.stillTime, 0.0f);
+}
+
+TEST("Kaelte: der Nullpunkt endet nach seiner Zeit und laesst Ferne in Ruhe") {
+    AbilityWorld w(ClassId::Ronin);
+    parryIntoStillness(w);
+    if (!stillnessOf(w)) return;
+    const Vec2 far = ground2(w.start) + AHEAD * 25.0f;
+    w.foe().fx = {};
+    w.foe().anim.pos = {far.x, w.hf.height(far.x, far.y), far.y};
+    w.run(0.3f, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    CHECK(!game::heldInIce(w.foe()));
+    const float health = w.foe().hp;
+    untilItBreaks(w);
+    w.run(1.0f, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    CHECK_EQ(w.foe().hp, health);
+    CHECK(stillnessOf(w) == nullptr);
+    CHECK_EQ(w.player().fx.sheatheTime, 0.0f);
+}
+
+TEST("Kaelte: ein Boss watet durch den Nullpunkt, sein Schaden sammelt sich trotzdem") {
+    AbilityWorld w(ClassId::Ronin);
+    parryIntoStillness(w);
+    if (!stillnessOf(w)) return;
+    w.foe().fx = {};
+    w.foe().kind = game::EnemyKind::Boss;
+    w.run(0.2f, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    CHECK(!game::heldInIce(w.foe()));
+    CHECK(w.foe().fx.slow > 0.5f);
+    CHECK(w.foe().fx.stillTime > 0);
+}
+
+TEST("Kaelte: der Eisklon verspottet, zerspringt nach seiner Zeit und verschwindet") {
+    AbilityWorld w(ClassId::Ronin);
+    coldWorld(w, CLOUD_PATH, 1, 3.0f);
+    CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
+    w.run(castTime(CLOUD_PATH), {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    const game::Actor* clone = w.sim->decoyOf(w.player(), CLOUD_PATH);
+    CHECK(clone != nullptr);
+    if (!clone) return;
+    CHECK(length(ground2(clone->anim.pos) - ground2(w.start)) < 0.5f);
+    CHECK_EQ(clone->look, w.player().look);
+    w.run(0.6f, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    CHECK(w.foe().fx.tauntTime > 0);
+    CHECK_EQ(w.foe().fx.tauntBy, w.sim->decoyOf(w.player(), CLOUD_PATH)->id);
+    CHECK(!w.sim->canSwap(w.player(), CLOUD_PATH));
+    const float before = healthLost(w);
+    w.run(5.0f, {}, TICK, [&] {
+        const Vec2 at = ground2(w.start) + AHEAD * 2.0f;
+        w.foe().anim.pos = {at.x, w.hf.height(at.x, at.y), at.y};
+        w.foe().attackCooldown = 100;
+    });
+    CHECK(w.sim->decoyOf(w.player(), CLOUD_PATH) == nullptr);
+    CHECK(healthLost(w) > before + 15);
+}
+
+TEST("Kaelte: der Platztausch geht genau einmal, der Klon friert dann am neuen Ort ein") {
+    AbilityWorld w(ClassId::Ronin);
+    coldWorld(w, CLOUD_PATH, 3, 25.0f);
+    CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
+    w.run(castTime(CLOUD_PATH) + 0.4f, {}, TICK, [&] { w.holdFoe(); });
+    const Vec2 there = ground2(w.player().anim.pos);
+    CHECK(length(there - ground2(w.start)) > 4);
+    CHECK(w.sim->canSwap(w.player(), CLOUD_PATH));
+    CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
+    w.run(TICK);
+    CHECK(length(ground2(w.player().anim.pos) - ground2(w.start)) < 0.6f);
+    CHECK(length(ground2(w.sim->decoyOf(w.player(), CLOUD_PATH)->anim.pos) - there) < 0.6f);
+    CHECK(!w.sim->canSwap(w.player(), CLOUD_PATH));
+    CHECK(!w.sim->useSkill(w.player(), CLOUD_PATH, 0));
+    bool frozen = false;
+    w.run(5.0f, {}, TICK, [&] {
+        const Vec2 at = there + AHEAD * 2.0f;
+        w.foe().anim.pos = {at.x, w.hf.height(at.x, at.y), at.y};
+        w.foe().attackCooldown = 100;
+        frozen = frozen || w.foe().fx.frozenTime > 0;
+    });
+    CHECK(frozen);
+}
+
+TEST("Kaelte: der rettende Pfad loest Verlangsamungen und schildet") {
+    AbilityWorld w(ClassId::Ronin);
+    coldWorld(w, CLOUD_PATH, 2, 25.0f);
+    const int mate = comrade(w, ground2(w.start) + AHEAD * 4.0f + RIGHT);
+    w.sim->find(mate)->fx.slow = 0.5f, w.sim->find(mate)->fx.slowTime = 9;
+    CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
+    w.run(castTime(CLOUD_PATH), {}, TICK, [&] { w.holdFoe(); });
+    CHECK_EQ(w.sim->find(mate)->fx.slowTime, 0.0f);
+    CHECK(w.sim->find(mate)->fx.shield > 0);
+}
+
+TEST("Kaelte: der Absprung friert alle Nahen ein, die eigenen Hiebe brechen das Eis nicht") {
+    AbilityWorld w(ClassId::Ronin);
+    coldWorld(w, SKY_SEAL, 1, 3.0f);
+    const int behind = bystander(w, ground2(w.start) - AHEAD * 4.0f), far = bystander(w, ground2(w.start) - AHEAD * 14.0f);
+    CHECK(foeFreezes(w, SKY_SEAL, 0.4f));
+    CHECK(w.sim->find(behind)->fx.frozenTime > 0);
+    CHECK_EQ(w.sim->find(far)->fx.frozenTime, 0.0f);
+    w.run(1.4f);
+    CHECK(healthLost(w) > 0);
+    CHECK(w.foe().fx.frozenTime > 0);
+}
+
+TEST("Kaelte: die Eisklone in der Luft greifen von selbst an, jeder einen anderen Gegner") {
+    AbilityWorld w(ClassId::Ronin);
+    coldWorld(w, SKY_SEAL, 3, 5.0f);
+    const int left = bystander(w, ground2(w.start) - RIGHT * 6.0f), back = bystander(w, ground2(w.start) - AHEAD * 7.0f);
+    CHECK(w.sim->useSkill(w.player(), SKY_SEAL, 0));
+    w.run(castTime(SKY_SEAL), {}, TICK, [&] { w.holdFoe(); });
+    CHECK(std::any_of(w.sim->zones().begin(), w.sim->zones().end(), [](const game::AbilityZone& z) { return z.kind == game::ZoneKind::Clones && z.pos.y > 0; }));
+    CHECK(!w.player().ability.active());
+    const float foe = w.foe().hp, one = w.sim->find(left)->hp, two = w.sim->find(back)->hp;
+    w.run(1.5f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(w.foe().hp < foe);
+    CHECK(w.sim->find(left)->hp < one);
+    CHECK(w.sim->find(back)->hp < two);
+    w.run(4.0f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(std::none_of(w.sim->zones().begin(), w.sim->zones().end(), [](const game::AbilityZone& z) { return z.kind == game::ZoneKind::Clones; }));
+}
+
+TEST("Kaelte: auf eigenem Eis laufen Verbuendete schneller") {
+    AbilityWorld w(ClassId::Ronin);
+    coldWorld(w, STEAM_MOON, 2, 25.0f);
+    const int mate = comrade(w, ground2(w.start) + RIGHT * 2.0f);
+    CHECK(w.sim->useSkill(w.player(), STEAM_MOON, 0));
+    w.run(castTime(STEAM_MOON) + 0.6f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(w.sim->find(mate)->fx.glideTime > 0);
+    CHECK(w.sim->find(mate)->fx.hasteFactor() > 1.1f);
 }
 
 TEST("Wucht: Finsternistanz endet als Ultimate, Sichelschlag als Finisher, alles andere bleibt schnell") {

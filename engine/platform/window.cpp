@@ -54,14 +54,14 @@ bool useSoftLook() {
 
 bool envIs(const char* value, const char* want) { return value && std::strcmp(value, want) == 0; }
 
-/** MM_FULLSCREEN=borderless|exclusive|auto; auto = borderless on WSL (WSLg keeps the Windows frame around a
- * monitor-fullscreen window), exclusive elsewhere. */
+/** MM_FULLSCREEN=borderless|exclusive|auto; auto = borderless: an exclusive window minimises as soon as another
+ * one comes to the front, and WSLg keeps the Windows frame around it. */
 FullscreenMode chooseFullscreenMode() {
     const char* m = std::getenv("MM_FULLSCREEN");
     if (envIs(m, "borderless")) return FullscreenMode::Borderless;
     if (envIs(m, "exclusive")) return FullscreenMode::Exclusive;
     if (m && !envIs(m, "auto") && *m) fprintf(stderr, "MM_FULLSCREEN=%s unbekannt (borderless|exclusive|auto), nehme auto\n", m);
-    return runningOnWsl() ? FullscreenMode::Borderless : FullscreenMode::Exclusive;
+    return FullscreenMode::Borderless;
 }
 
 /** Picks the GLFW platform before glfwInit. MM_GLFW_PLATFORM=x11|wayland|auto. auto = X11 (XWayland) for visible
@@ -122,6 +122,7 @@ Window::Window(const WindowConfig& cfg) {
         glfwWindowHint(GLFW_DEPTH_BITS, 0);
         glfwWindowHint(GLFW_STENCIL_BITS, 0);
         glfwWindowHint(GLFW_SCALE_TO_MONITOR, GLFW_TRUE);
+        glfwWindowHint(GLFW_AUTO_ICONIFY, GLFW_FALSE);
         GLFWwindow* w = glfwCreateWindow(cfg.width, cfg.height, cfg.title.c_str(), nullptr, nullptr);
         if (!w) glfwTerminate();
         return w;

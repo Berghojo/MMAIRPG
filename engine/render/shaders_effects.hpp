@@ -9,7 +9,7 @@ constexpr int EFFECT_GRID_U = 32, EFFECT_GRID_V = 8;
 constexpr int EFFECT_VERTICES = EFFECT_GRID_U * EFFECT_GRID_V * 6;
 
 inline const std::string EFFECT_KINDS = R"(
-const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14, MOON = 15, BRUSH = 16, FLARE = 17, ORBIT = 18, ELEMENT = 19;
+const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14, MOON = 15, BRUSH = 16, FLARE = 17, ORBIT = 18, ELEMENT = 19, MAGMA = 20, FLAME = 21, ICE_SHEET = 22;
 const int STORM = 0, FIRE = 1, NATURE = 2, SHADOW = 3, FROST = 4, CLOSED_RIBBON = 10;
 const float PI2 = 6.2831853;
 )";
@@ -50,7 +50,7 @@ void main() {
   vec2 c = uv * 2.0 - 1.0;
   vec3 offset = (cameraRight * c.x + cameraUp * c.y) * size;
   vec3 normal = toCamera;
-  if (kind == RUNE || kind == MOON || kind == CRACK || kind == WAVE) {
+  if (kind == RUNE || kind == MOON || kind == CRACK || kind == WAVE || kind == MAGMA || kind == ICE_SHEET) {
     offset = (side * c.x + forward * c.y) * size + up * GROUND_LIFT;
     normal = up;
   } else if (kind == DOME) {
@@ -69,7 +69,7 @@ void main() {
     float belly = pow(max(sin(PI2 * 0.5 * pow(along, 1.35)), 0.0), 0.7);
     offset = (forward * cos(angle) + side * sin(angle)) * size * mix(1.0 - 0.3 * belly, 1.0 + 0.04 * belly, uv.y);
     normal = up;
-  } else if (kind == PILLAR || kind == GHOST) {
+  } else if (kind == PILLAR || kind == GHOST || kind == FLAME) {
     vec3 flatRight = normalize(cross(up, toCamera));
     offset = flatRight * c.x * size + up * uv.y * height;
   } else if (kind == FLARE) {
@@ -112,7 +112,7 @@ void main() {
   v_side = side;
   v_forward = forward;
   v_length = size * PI2 * (int(span + 0.5) >= CLOSED_RIBBON ? 0.5 : 0.82);
-  if (kind == RUNE || kind == MOON || kind == CRACK || kind == WAVE) v_form.y = size;
+  if (kind == RUNE || kind == MOON || kind == CRACK || kind == WAVE || kind == MAGMA || kind == ICE_SHEET) v_form.y = size;
   gl_Position = u_viewProj * vec4(world, 1.0);
   v_z = gl_Position.w;
 }
@@ -310,6 +310,89 @@ vec2 burstEnergy(int element, vec2 c, float age, float seed) {
   return vec2(density * (1.0 - 0.75 * age) * smoothstep(0.25, 0.7, cloud) * 1.1 + flash, density * 0.65) * rim;
 }
 )"
+R"(
+float plateEdge(vec2 p) {
+  vec2 cell = floor(p), f = fract(p), nearest = vec2(0.0), home = vec2(0.0);
+  float best = 8.0;
+  for (int y = -1; y <= 1; ++y)
+    for (int x = -1; x <= 1; ++x) {
+      vec2 g = vec2(x, y), q = g + 0.15 + 0.7 * vec2(fxHash(cell + g), fxHash(cell + g + 41.7)) - f;
+      if (dot(q, q) < best) best = dot(q, q), nearest = q, home = g;
+    }
+  float edge = 8.0;
+  for (int y = -2; y <= 2; ++y)
+    for (int x = -2; x <= 2; ++x) {
+      vec2 g = home + vec2(x, y), q = g + 0.15 + 0.7 * vec2(fxHash(cell + g), fxHash(cell + g + 41.7)) - f;
+      if (dot(q - nearest, q - nearest) > 1e-4) edge = min(edge, dot(0.5 * (q + nearest), normalize(q - nearest)));
+    }
+  return edge;
+}
+vec3 furnace(float heat) {
+  vec3 ember = mix(vec3(0.16, 0.006, 0.0), vec3(1.5, 0.16, 0.01), smoothstep(0.0, 0.45, heat));
+  return mix(mix(ember, vec3(2.8, 0.48, 0.02), smoothstep(0.4, 0.8, heat)), vec3(4.2, 1.5, 0.16), smoothstep(0.82, 1.0, heat));
+}
+vec4 flameTongue(vec2 c, float rise, float shown, float seed) {
+  float climb = rise * 2.2 - u_time * 2.6;
+  float sway = (fxNoise(vec2(climb * 0.8, seed * 13.0)) - 0.5) * 0.9 * rise;
+  float wide = 0.72 * pow(1.0 - rise, 0.75) * smoothstep(-0.12, 0.16, rise);
+  float inner = 1.0 - abs(c.x + sway) / max(wide, 0.02) - (0.25 + 1.5 * rise) * (0.6 * fxNoise(vec2(c.x * 3.4 + seed * 7.0, climb * 1.5)) + 0.4 * fxNoise(vec2(c.x * 9.0 + seed * 3.0, climb * 3.4)));
+  float heat = clamp(inner * 1.25 * (1.0 - 0.55 * rise), 0.0, 1.0), cover = smoothstep(0.02, 0.22, inner) * shown;
+  return vec4(furnace(0.45 + 0.55 * heat) * cover, cover * 0.75);
+}
+vec4 frozenGround(vec2 c, float size, float shown, float seed) {
+  vec2 metres = v_world.xz, deep = metres + (sunkenPoint(c, 0.22) - c) * size;
+  float r = length(c), angle = atan(c.x, c.y);
+  vec2 warp = vec2(fxNoise(metres * 1.3 + 5.2), fxNoise(metres * 1.3 + 23.1)) - 0.5;
+  float ragged = r + (fxNoise(vec2(cos(angle), sin(angle)) * 4.0 + seed * 7.0) - 0.5) * 0.2 + (fxNoise(metres * 4.0) - 0.5) * 0.09;
+  float mask = smoothstep(1.0, 0.93, ragged), rim = smoothstep(0.55, 0.98, ragged);
+  float crack = smoothstep(0.045, 0.0, plateEdge(metres * 0.75 + warp * 0.7)), veins = smoothstep(0.03, 0.0, plateEdge(metres * 2.1 + warp));
+  float buried = smoothstep(0.09, 0.0, plateEdge(deep * 0.9 + 7.3));
+  vec3 view = normalize(u_camPos.xyz - v_world), sun = normalize(u_sunDir.xyz);
+  vec3 normal = normalize(vec3((fxNoise(metres * 2.4) - 0.5) * 0.22, 1.0, (fxNoise(metres * 2.4 + 9.0) - 0.5) * 0.22));
+  float fresnel = pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 3.0);
+  float glint = pow(max(dot(reflect(-sun, normal), view), 0.0), 90.0);
+  float sparkle = step(0.985, fxHash(floor(metres * 34.0))) * step(0.5, fract(u_time * 0.35 + fxHash(floor(metres * 34.0) + 3.0)));
+  float day = iceLight();
+  vec3 ice = mix(vec3(0.05, 0.27, 0.46), vec3(0.26, 0.64, 0.86), fxCloud(deep * 0.9 + seed)) + vec3(0.1, 0.24, 0.3) * buried;
+  float rime = clamp(crack * 0.85 + veins * 0.3 + rim * (0.35 + 0.75 * fxNoise(metres * 9.0)), 0.0, 1.0);
+  ice = mix(ice, vec3(0.86, 0.96, 1.05), rime) + vec3(0.3, 0.5, 0.62) * fresnel;
+  float cover = mix(0.78, 0.94, rime) * mask * shown;
+  return vec4((ice * day + vec3(1.0, 0.97, 0.9) * glint * 0.6 * day + vec3(0.5, 0.8, 1.0) * sparkle * 0.6 * day) * cover, cover);
+}
+/** Colour and cover of oven ground: cooled plates over a lake of lava that wells up between and over them. */
+vec4 ovenGround(vec2 c, float size, float torn, float shown, float seed) {
+  vec2 metres = v_world.xz, deep = metres + (sunkenPoint(c, 0.16) - c) * size;
+  float slow = u_time * 0.22, angle = atan(c.x, c.y), r = length(c);
+  vec2 warp = vec2(fxNoise(metres * 1.7 + 3.1), fxNoise(metres * 1.7 + 19.4)) - 0.5;
+  float mask, open;
+  if (torn < 0.0) {
+    float ragged = r + (fxNoise(vec2(cos(angle), sin(angle)) * 3.0 + seed * 7.0) - 0.5) * 0.24 + (fxNoise(metres * 3.3) - 0.5) * 0.1;
+    mask = smoothstep(1.0, 0.84, ragged);
+    open = smoothstep(0.6, 0.05, r) * 0.22;
+  } else {
+    float ahead = c.y * size, reach = torn * size;
+    float sway = (fxNoise(vec2(ahead * 0.55, seed * 5.0)) - 0.5) * 1.7 + (fxNoise(vec2(ahead * 2.1, seed * 9.0)) - 0.5) * 0.5;
+    float tapered = smoothstep(-0.8, 0.6, ahead) * smoothstep(reach + 0.1, reach - 1.8, ahead);
+    float off = abs(c.x * size - sway * smoothstep(0.0, 2.0, ahead));
+    float gap = (0.5 + 0.45 * fxNoise(vec2(ahead * 1.3, seed))) * tapered;
+    open = smoothstep(gap, gap * 0.45, off) * step(0.01, tapered);
+    mask = smoothstep(gap * 4.0 + 0.7 * tapered, gap * 1.2, off + (fxNoise(metres * 2.6) - 0.5) * 0.5) * step(0.01, tapered);
+  }
+  float swell = fxCloud(metres * 0.8 + vec2(slow * 0.5, -slow * 0.35) + seed);
+  float edge = plateEdge(metres * 1.35 + warp * 0.55);
+  float fine = plateEdge(metres * 3.7 + warp);
+  float width = 0.045 + 0.13 * smoothstep(0.42, 0.72, swell) + 0.5 * open;
+  float lava = max(smoothstep(width, width * 0.3, edge), 0.5 * smoothstep(0.06, 0.0, fine) * smoothstep(0.45, 0.7, swell));
+  lava = max(lava, max(open, smoothstep(0.66, 0.74, swell)));
+  float flow = fxCloud(deep * 2.3 + vec2(slow, -slow * 1.6) + 2.0 * warp);
+  float bubble = pow(fxNoise(deep * 5.0 + vec2(-slow, slow) * 2.0), 6.0);
+  float heat = lava * (0.42 + 0.75 * smoothstep(0.25, 0.7, flow) + 0.5 * bubble) * (0.88 + 0.12 * sin(u_time * 2.3 + seed * 6.0 + swell * 9.0));
+  float bank = smoothstep(width + 0.2, width, edge);
+  vec3 crust = vec3(0.034, 0.025, 0.021) * (0.55 + 0.9 * fxNoise(metres * 11.0)) + vec3(0.5, 0.035, 0.0) * bank * 0.55;
+  vec3 light = mix(crust, furnace(clamp(heat, 0.0, 1.0)), smoothstep(0.08, 0.4, lava));
+  return vec4(light, 0.96) * mask * shown;
+}
+)"
 R"(void main() {
   int kind = int(v_form.x + 0.5), element = int(v_form.z + 0.5) % CLOSED_RIBBON;
   float age = v_accentAge.w, seed = v_form.w;
@@ -317,6 +400,21 @@ R"(void main() {
   float r = length(c), angle = atan(c.x, c.y);
   vec3 tone = v_color.rgb, accent = v_accentAge.rgb;
   float glow = 0.0, core = 0.0, body = 0.0;
+  if (kind == MAGMA) {
+    o_color = ovenGround(c, v_form.y, v_form.z - 1.0, v_color.a, seed);
+    if (o_color.a < 0.004) discard;
+    return;
+  }
+  if (kind == ICE_SHEET) {
+    o_color = frozenGround(c, v_form.y, v_color.a, seed);
+    if (o_color.a < 0.004) discard;
+    return;
+  }
+  if (kind == FLAME) {
+    o_color = flameTongue(c, v_uv.y, v_color.a * smoothstep(0.0, 0.15, age) * (1.0 - smoothstep(0.55, 1.0, age)), seed);
+    if (o_color.a < 0.004) discard;
+    return;
+  }
   if (kind == RUNE) {
     float shown = drawnIn(angle, age) * tornAway(c, age, seed);
     float turn = u_time * 0.35 + seed;

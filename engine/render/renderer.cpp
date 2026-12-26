@@ -257,6 +257,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     vegMain_ = std::make_unique<Shader>(vegetationVS(false), VEGETATION_FS, "vegetation");
     vegShadow_ = std::make_unique<Shader>(vegetationVS(true), VEGETATION_SHADOW_FS, "vegetation-shadow");
     dynMain_ = std::make_unique<Shader>(dynamicVS(false), DYNAMIC_FS, "dynamic");
+    spirit_ = std::make_unique<Shader>(dynamicVS(false), SPIRIT_FS, "spirit");
     dynShadow_ = std::make_unique<Shader>(dynamicVS(true), EMPTY_FS, "dynamic-shadow");
     pbrMain_ = std::make_unique<Shader>(pbrVS(false), PBR_FS, "pbr");
     pbrShadow_ = std::make_unique<Shader>(pbrVS(true), PBR_SHADOW_FS, "pbr-shadow");
@@ -712,9 +713,10 @@ void Renderer::uploadStyleUniforms() {
 
 void Renderer::prepareDynamic(const std::vector<DynamicInstance>& dynamic) {
     dynamic_ = &dynamic;
-    buildDynamicList(dynMainList_, false);
+    buildDynamicList(dynMainList_, DynamicPass::Main);
+    buildDynamicList(spiritList_, DynamicPass::Spirit);
     if (settings.shadowsOn()) {
-        buildDynamicList(dynShadowList_, true);
+        buildDynamicList(dynShadowList_, DynamicPass::Shadow);
     } else {
         dynShadowList_.sorted.clear();
         dynShadowList_.data.clear();
@@ -737,13 +739,14 @@ constexpr int HAIR_MATERIAL = 9;
 constexpr int STANDING_STRIDE = 64;
 }
 
-void Renderer::buildDynamicList(DynamicList& list, bool shadow) {
+void Renderer::buildDynamicList(DynamicList& list, DynamicPass pass) {
+    const bool shadow = pass == DynamicPass::Shadow;
     auto meshOf = [shadow](const DynamicInstance* d) -> const MeshHandle& { return shadow && d->shadowMesh.indexCount > 0 ? d->shadowMesh : d->mesh; };
     auto twoSided = [](const DynamicInstance* d) { return d->material == HAIR_MATERIAL; };
     list.sorted.clear();
     list.sorted.reserve(dynamic_->size());
     for (const DynamicInstance& d : *dynamic_)
-        if (!shadow || d.castsShadow) list.sorted.push_back(&d);
+        if ((d.material == SPIRIT_MATERIAL) == (pass == DynamicPass::Spirit) && (!shadow || d.castsShadow)) list.sorted.push_back(&d);
     auto batchKey = [&](const DynamicInstance* d) { return std::tuple(twoSided(d), meshOf(d).firstIndex, meshOf(d).indexCount); };
     std::sort(list.sorted.begin(), list.sorted.end(), [&](auto a, auto b) { return batchKey(a) < batchKey(b); });
     auto sqrt8 = [](float c) { return uint32_t(std::lround(std::sqrt(std::clamp(c, 0.0f, 1.0f)) * 255.0f)); };
@@ -1175,6 +1178,7 @@ void Renderer::renderScene(const Camera& cam, const FrameState& f) {
         if (skinLayers_ > 0) skinDetail_.bind(5);
         if (skinNormalLayers_ > 0) skinNormal_.bind(11);
         if (skinMuscleLayers_ > 0) skinMuscle_.bind(10);
+        exposure_.bind(27);
         if (facePaintLayers_ > 0) facePaint_.bind(24);
         if (faceReliefLayers_ > 0) faceRelief_.bind(25);
         if (headPaintLayers_ > 0) headPaint_.bind(26);
@@ -1343,10 +1347,27 @@ void Renderer::drawEffects() {
     gpuStats.drawCalls++;
 }
 
+/** Only the nearest surface of the spirit glows, so its many layers of cloth and plate do not add up to a white blot. */
+void Renderer::drawSpirits() {
+    if (spiritList_.cmds.empty()) return;
+    spirit_->use();
+    exposure_.bind(2);
+    gl::Enable(gl::CULL_FACE);
+    gl::DepthMask(gl::TRUE_);
+    gl::ColorMask(gl::FALSE_, gl::FALSE_, gl::FALSE_, gl::FALSE_);
+    drawDynamic(spiritList_, 0, spiritList_.cmds.size(), spiritList_.tris);
+    gl::ColorMask(gl::TRUE_, gl::TRUE_, gl::TRUE_, gl::TRUE_);
+    gl::DepthMask(gl::FALSE_);
+    gl::DepthFunc(gl::EQUAL);
+    drawDynamic(spiritList_, 0, spiritList_.cmds.size(), spiritList_.tris);
+    gl::DepthFunc(gl::GREATER);
+    gl::Disable(gl::CULL_FACE);
+}
+
 void Renderer::renderForward(const std::vector<Particle>& particles, const FrameState& f) {
     const bool hasWater = !settings.studio && !settings.authoredScene;
     const bool hasGlass = !pbrGlassBatches_.empty();
-    const bool anyForward = hasWater || hasGlass || !markers.empty() || !effects.empty() || !particles.empty();
+    const bool anyForward = hasWater || hasGlass || !markers.empty() || !effects.empty() || !particles.empty() || !spiritList_.cmds.empty();
     if (anyForward) {
         GpuScope g(timers_, "Wasser/Partikel");
         if (hasWater) {
@@ -1395,6 +1416,7 @@ void Renderer::renderForward(const std::vector<Particle>& particles, const Frame
             gl::DrawArraysInstanced(gl::TRIANGLE_STRIP, 0, 4, gl::GLsizei(particles.size()));
             gpuStats.drawCalls++;
         }
+        drawSpirits();
         setBlend(BlendMode::None);
         gl::Disable(gl::DEPTH_TEST);
     }
@@ -1412,7 +1434,8 @@ void Renderer::uploadDrama(const Camera& cam) const {
     const float u = ahead ? std::clamp(clip.x / clip.w * 0.5f + 0.5f, 0.1f, 0.9f) : 0.5f, v = ahead ? std::clamp(clip.y / clip.w * 0.5f + 0.5f, 0.1f, 0.9f) : 0.5f;
     tonemap_->setVec4("u_drama", float(int(drama.impact)), drama.streaks, drama.blur, drama.slashAngle)
         .setVec4("u_dramaFocus", u, v, drama.drawing, std::max(clip.w, 0.0f))
-        .setVec3("u_dramaAccent", drama.accent.x, drama.accent.y, drama.accent.z);
+        .setVec3("u_dramaAccent", drama.accent.x, drama.accent.y, drama.accent.z)
+        .setFloat("u_stillness", drama.stillness);
 }
 
 void Renderer::renderPost(const Camera& cam, const FrameState& f) {

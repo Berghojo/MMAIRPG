@@ -9,6 +9,7 @@
 #include "engine/core/rng.hpp"
 #include "engine/render/art_style.hpp"
 #include "engine/gfx/image.hpp"
+#include "engine/platform/failure_report.hpp"
 #include "engine/platform/window.hpp"
 #include "game/content/relic_looks.hpp"
 #include "game/game.hpp"
@@ -110,7 +111,7 @@ void usage() {
         "  --flycam <dx>,<h>,<dz>,<yaw>,<pitch>[,<fov>]  Freie Flugkamera relativ zur Bezirksmitte\n"
         "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
-        "  --simulate <combat|dungeon|boss|town|gegner|abwurf>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
+        "  --simulate <combat|dungeon|boss|town|gegner|abwurf|arena>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
         "                            abwurf = der Held faellt ueber dem naechsten Abwurfpunkt vom Himmel\n"
         "                            gegner = Kampf gegen den mit --gegner genannten Gegner\n"
         "  --gegner <id|fraktion|all>  Gegner ansehen (assets/enemies/*.json, mit --camera), z. B. scrap_baron\n"
@@ -133,7 +134,7 @@ void usage() {
         "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|aussehen[,...]|entwicklung[,<1-5>[,<x>,<y>[,<zoom>]]]|legenden[,<0-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "                            aussehen: dahinter Rasse (human|elf|dwarf|ratfolk|automaton), Ids aus assets/appearance,\n"
         "                            kopf (Nahansicht), hut (Kopfbedeckung zeigen), feld<n> (Zeile n oeffnen), wahl<n> (Wert n waehlen), z. B. aussehen,ratfolk,kopf\n"
-        "  --entwicklung <a>/<b>/<c>[+123K]  Raenge je Richtung (0-3), Bruecken 1-3, K = Krone; fuer --faehigkeit, --bildfolge, --ui entwicklung\n"
+        "  --entwicklung <a>/<b>/<c>[+123K]  Raenge je Richtung (0-3), Bruecken 1-3, K = Krone; fuer --faehigkeit, --bildfolge, --ui entwicklung, --simulate arena\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 500, 0 = keine)\n"
         "  --showcase <all|klassen|zivil|verbuendete|0..15>  Figurentypen ansehen (mit --camera; 0-9 die zehn Klassenfiguren, 10 Schrotthund,\n"
@@ -174,7 +175,7 @@ void usage() {
         "                            Tastendruck (Standard: der Ausloesemoment)\n"
         "  --bildfolge               Die --showcase-Figur in allen fuenf Faehigkeiten, je vier Phasen (mit --studio)\n"
         "  --effekte voll|ruhig|aus  Uebersteigerte Kampfeffekte des eigenen Helden (Standard voll; ruhig ohne Blitzbilder)\n"
-        "  --wuchtbild papier|tusche|tempo|sammeln  Einschlagbild, Tempolinien oder Dunkel vor dem Schlag festhalten (fuer Bildschirmfotos)\n"
+        "  --wuchtbild papier|tusche|tempo|sammeln|stille  Einschlagbild, Tempolinien, Dunkel vor dem Schlag oder Stillstand festhalten (fuer Bildschirmfotos)\n"
         "  --faehigkeiten-debug      Wege, Trefferflaechen, Wirkradien und Zeitmarken laufender Faehigkeiten anzeigen\n"
         "  --no-hud");
 }
@@ -388,7 +389,7 @@ Args parse(int argc, char** argv) {
             a.game.drama = level;
         } else if (k == "--wuchtbild") {
             const std::string held = val();
-            a.game.heldDrama = held == "papier" ? game::HeldDrama::Paper : held == "tusche" ? game::HeldDrama::Ink : held == "sammeln" ? game::HeldDrama::Gather : game::HeldDrama::Rush;
+            a.game.heldDrama = held == "papier" ? game::HeldDrama::Paper : held == "tusche" ? game::HeldDrama::Ink : held == "sammeln" ? game::HeldDrama::Gather : held == "stille" ? game::HeldDrama::Still : game::HeldDrama::Rush;
         }
         else if (k == "--faehigkeiten-debug") a.game.abilityDebug = true;
         else if (k == "--entwicklung") {
@@ -474,6 +475,7 @@ int main(int argc, char** argv) {
     Args args = parse(argc, argv);
     args.game.assetDir = findAssets(args.assets, argv[0]);
     const bool headless = !args.screenshot.empty() || !args.dumpShaders.empty();
+    if (!headless) mm::watchForFailures((game::defaultSavePath().parent_path() / "fehler.log").string(), true);
     if (args.game.lootCollection < 0) args.game.savePath = savePathFor(args, headless);
     if (!args.dumpShaders.empty()) {  // read by every Shader constructor (engine/gfx/shader.cpp)
         std::filesystem::create_directories(args.dumpShaders);
@@ -512,6 +514,7 @@ int main(int argc, char** argv) {
         if (args.simulate == "flight") game.debugFlight(true);
         if (args.simulate == "town") game.townFight();
         if (args.simulate == "abwurf") game.dropFromSky();
+        if (args.simulate == "arena") game.adoptGivenPath(), game.summonHorde();
         game.showcase(args.showcase);
         const bool enemyFight = args.simulate == "gegner";
         if (!args.enemy.empty() && !(enemyFight ? game.startEnemyFight(args.enemy) : game.previewEnemies(args.enemy, args.enemyMotion, args.enemySeconds))) {
@@ -589,7 +592,7 @@ int main(int argc, char** argv) {
             window.swap();
         }
     } catch (const std::exception& e) {
-        std::fprintf(stderr, "Fehler: %s\n", e.what());
+        mm::reportFailure(e.what());
         return 1;
     }
     return 0;

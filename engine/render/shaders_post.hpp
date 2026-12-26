@@ -1240,6 +1240,7 @@ layout(binding = 4) uniform sampler2D u_normals;
 uniform vec4 u_drama;
 uniform vec4 u_dramaFocus;
 uniform vec3 u_dramaAccent;
+uniform float u_stillness;
 in vec2 v_uv;
 out vec4 o_color;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -1492,6 +1493,11 @@ vec3 gatherDarkness(vec3 c) {
   c = mix(c, vec3(grey), 0.6 * u_blowDarkness * away);
   return c * (1.0 - u_blowDarkness * mix(0.25, 1.0, away));
 }
+vec3 stoodStill(vec3 c) {
+  float ice = smoothstep(0.04, 0.3, c.b - c.r);
+  vec3 pale = dot(c, vec3(0.299, 0.587, 0.114)) * vec3(0.84, 0.96, 1.08);
+  return mix(c, pale, u_stillness * (0.88 - 0.6 * ice));
+}
 void main() {
   float exposure = texelFetch(u_exposure, ivec2(0), 0).r;
   vec3 bloom = vec3(0.0);
@@ -1520,6 +1526,7 @@ void main() {
   hdr = (hdr + bloom) * u_mood;
   if (ink > 0.0) hdr *= 1.0 - ink;
   vec3 c = toSrgb(clamp(grade(tonemap(hdr), px), 0.0, 1.0));
+  if (u_stillness > 0.0) c = stoodStill(c);
   if (u_blowDarkness > 0.0) c = gatherDarkness(c);
   if (u_drama.y > 0.01) c = mix(c, vec3(1.0), 0.62 * u_drama.y * speedLines(110.0, 0.5, 0.42 * u_drama.y, u_dramaFocus.z));
   if (u_drama.x > 0.5) c = impactDrawing(px, hi, exposure);

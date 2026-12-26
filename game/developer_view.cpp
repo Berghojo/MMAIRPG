@@ -42,6 +42,7 @@ std::string Game::menuEntryText(int entry) const {
         case MenuPage::Main: return PauseMenu::entryLabel(MenuEntry(entry)) + (MenuEntry(entry) == MenuEntry::Drama ? std::string(": ") + dramaLabel(drama_.level()) : std::string());
         case MenuPage::Travel: return mapInfo(MapId(entry)).name + std::string(MapId(entry) == map_.id ? "  (HIER)" : "");
         case MenuPage::Titan: return PauseMenu::phaseLabel(DistrictPhase(entry));
+        case MenuPage::Arena: return arenaEntryText(ArenaEntry(entry));
         case MenuPage::Developer: break;
         default: return "";
     }
@@ -52,6 +53,7 @@ std::string Game::menuEntryText(int entry) const {
         case DeveloperEntry::Unharmed: return sim_->heroUnharmed() ? "UNVERWUNDBAR: AN" : "UNVERWUNDBAR: AUS";
         case DeveloperEntry::Weather: return std::string("WETTER: ") + weatherLabel(opts_.weather);
         case DeveloperEntry::Allies: return "VERBUENDETE RUFEN";
+        case DeveloperEntry::Arena: return "TESTARENA";
         case DeveloperEntry::Travel: return "BEZIRK WECHSELN";
         case DeveloperEntry::Titan: return "TITAN";
         case DeveloperEntry::Count: break;
@@ -76,7 +78,49 @@ void Game::obeyMenu(const MenuCommand& cmd) {
             if (!travelTo(cmd.map)) sayDeveloper("Reise jetzt nicht moeglich");
             return;
         case Kind::TitanPhase: return steerTitan(cmd.phase);
+        case Kind::CallHorde:
+        case Kind::NextHordeSize:
+        case Kind::NextHordeFaction:
+        case Kind::ToggleHordeWaves:
+        case Kind::LeaveArena: return obeyArena(cmd.kind);
     }
+}
+
+std::string Game::arenaEntryText(ArenaEntry entry) const {
+    const TrialRules& rules = sim_->trial().rules;
+    switch (entry) {
+        case ArenaEntry::Horde: return "HORDE RUFEN  (STRG+H)";
+        case ArenaEntry::Size: return "GROESSE: " + std::to_string(HORDE_SIZES[size_t(rules.size)]) + " GEGNER";
+        case ArenaEntry::Faction: return "GEGNER: " + (rules.faction < 0 ? std::string("ALLE GEMISCHT") : enemyCatalog().factions[size_t(rules.faction)].name);
+        case ArenaEntry::Waves: return rules.waves ? "WEITERE WELLEN: VON SELBST" : "WEITERE WELLEN: AUF ZURUF";
+        case ArenaEntry::Leave: return sim_->trial().active ? "ARENA VERLASSEN" : "ARENA IST LEER";
+        case ArenaEntry::Count: break;
+    }
+    return "";
+}
+
+void Game::obeyArena(MenuCommand::Kind kind) {
+    TrialRules rules = sim_->trial().rules;
+    switch (kind) {
+        case MenuCommand::Kind::CallHorde: return summonHorde();
+        case MenuCommand::Kind::NextHordeSize: rules.size = (rules.size + 1) % int(HORDE_SIZES.size()); break;
+        case MenuCommand::Kind::NextHordeFaction: rules.faction = rules.faction + 1 < int(enemyCatalog().factions.size()) ? rules.faction + 1 : -1; break;
+        case MenuCommand::Kind::ToggleHordeWaves: rules.waves = !rules.waves; break;
+        default: return sim_->leaveTrial();
+    }
+    sim_->setTrialRules(rules);
+}
+
+void Game::adoptGivenPath() {
+    if (opts_.evolution == AbilityBuild{}) return;
+    EvolutionProgress ranks;
+    for (const SkillDef& skill : classDef(sim_->player().cls).skills) ranks.builds[abilityLibrary().find(skill.id)->id] = opts_.evolution;
+    sim_->adoptEvolution(ranks);
+}
+
+void Game::summonHorde() {
+    if (!sim_->trial().active && !sim_->enterTrial()) return sayDeveloper("die Arena oeffnet nicht im Dungeon und nicht beim Titanen");
+    sayDeveloper(std::to_string(sim_->callHorde()) + " Gegner kommen");
 }
 
 void Game::chooseNextLevel() {

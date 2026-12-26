@@ -276,7 +276,7 @@ void WorldSim::scaleColossus(const DistrictDef& def) {
     Actor* boss = find(colossus_.body);
     if (!boss || heroes == colossus_.heroes) return;
     colossus_.heroes = heroes;
-    colossus_.might = std::max(1.0f, actors_[0].damageMul);
+    colossus_.might = std::max(1.0f, heroMight(actors_[0]));
     const float share = districts_->status(def.map).encounter.health;
     boss->maxHp = c.health * districts_->influence(def.map, InfluenceOn::Health) * std::pow(colossus_.might, MIGHT_SHARE) * (1.0f + c.partyHealth * float(heroes - 1));
     boss->hp = boss->maxHp * share;

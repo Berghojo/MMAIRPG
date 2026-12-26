@@ -3,12 +3,14 @@
 // of game.cpp so it can be tested without a window or an audio device.
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "engine/audio/sounds.hpp"
 #include "game/content/appearance.hpp"
+#include "game/content/element_effects.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/floor_kind.hpp"
 #include "game/sim/classes.hpp"
@@ -23,17 +25,76 @@ inline bool skillEventSound(ClassId cls, int slot, mm::Sfx& out) {
     return true;
 }
 
-/** Sound of an evolved effect (CombatEvent::Evolved): only those that strike or heal are heard. */
-inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& gain) {
+/** What an evolved blast is made of: the Ronin's three paths, for everyone else the element of the class. */
+enum class BlastNature : uint8_t { Plain, Steam, Fire, Frost, Storm, Nature, Shadow };
+inline BlastNature blastNature(const SkillDef& def, const AbilityTrigger& t) {
+    constexpr BlastNature PATHS[] = {BlastNature::Steam, BlastNature::Fire, BlastNature::Frost};
+    const ClassId cls = classOfAbility(def.look);
+    if (cls == ClassId::Ronin) return t.source >= 0 && t.source < int(std::size(PATHS)) ? PATHS[t.source] : BlastNature::Plain;
+    switch (elementOf(cls)) {
+        case mm::Element::Storm: return BlastNature::Storm;
+        case mm::Element::Fire: return BlastNature::Fire;
+        case mm::Element::Nature: return BlastNature::Nature;
+        case mm::Element::Shadow: return BlastNature::Shadow;
+        case mm::Element::Frost: return BlastNature::Frost;
+    }
+    return BlastNature::Plain;
+}
+inline mm::Sfx blastSound(BlastNature nature) {
+    switch (nature) {
+        case BlastNature::Steam: return mm::Sfx::SteamBurst;
+        case BlastNature::Fire: return mm::Sfx::FireBlast;
+        case BlastNature::Frost: return mm::Sfx::FrostBurst;
+        case BlastNature::Storm: return mm::Sfx::StormBurst;
+        case BlastNature::Nature: return mm::Sfx::NatureBurst;
+        case BlastNature::Shadow: return mm::Sfx::ShadowBurst;
+        case BlastNature::Plain: break;
+    }
+    return mm::Sfx::GrenadeBlast;
+}
+
+/** Sound of a zone an evolved effect opens, and of the blast some of them end in (`blast`). */
+inline bool evolvedZoneSound(const SkillDef& def, const AbilityTrigger& t, bool blast, mm::Sfx& out, float& gain) {
+    const ZoneDef& zone = def.zones[size_t(t.zone)];
+    const bool oneOfMany = t.on == TriggerEvent::Travel;
+    if (blast && zone.kind == ZoneKind::Stillness) return out = mm::Sfx::IceCollapse, gain = 1.0f, true;
+    if (blast) return out = zone.kind == ZoneKind::Rift ? mm::Sfx::RiftBlast : blastSound(blastNature(def, t)), gain = zone.kind == ZoneKind::Rift ? 1.0f : 0.5f, true;
+    switch (zone.kind) {
+        case ZoneKind::Trail: return false;
+        case ZoneKind::Rift: out = mm::Sfx::RiftTear, gain = 1.0f; return true;
+        case ZoneKind::Fire: out = oneOfMany ? mm::Sfx::FireIgnite : mm::Sfx::MagmaOpen, gain = oneOfMany ? 0.25f : 0.8f; return true;
+        case ZoneKind::Ice: out = mm::Sfx::IceGround, gain = oneOfMany ? 0.3f : 0.7f; return true;
+        case ZoneKind::Wall: out = mm::Sfx::IceWall, gain = 0.8f; return true;
+        case ZoneKind::Clones: out = mm::Sfx::IceClone, gain = 0.8f; return true;
+        case ZoneKind::Stillness: out = mm::Sfx::IceStill, gain = 1.0f; return true;
+        case ZoneKind::Steam: out = mm::Sfx::SteamCloud, gain = 0.8f; return true;
+        case ZoneKind::Vortex: out = mm::Sfx::Suction, gain = 0.8f; return true;
+        default: out = zone.burn > 0 ? mm::Sfx::FireIgnite : def.impactSound, gain = zone.burn > 0 ? 0.7f : 0.35f; return true;
+    }
+}
+
+/** Sound of an evolved effect (CombatEvent::Evolved) or of the late blast of its zone (CombatEvent::EchoBlast). */
+inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& gain, bool blast = false) {
     if (trigger < 0 || trigger >= def.triggerCount) return false;
     const AbilityTrigger& t = def.triggers[size_t(trigger)];
+    if (t.on == TriggerEvent::Flight) return false;
     gain = 0.5f;
     switch (t.effect) {
-        case TriggerEffect::Burst: out = mm::Sfx::GrenadeBlast, gain = 0.3f; return true;
+        case TriggerEffect::Burst:
+            if (t.on == TriggerEvent::MarkBurst) out = mm::Sfx::SteamMarkBurst, gain = 0.8f;
+            else out = blastSound(blastNature(def, t)), gain = t.on == TriggerEvent::Overheated ? 0.9f : 0.55f;
+            return true;
+        case TriggerEffect::Strike: out = mm::Sfx::ParryWave, gain = 1.0f; return t.on == TriggerEvent::Warded;
+        case TriggerEffect::Mark: out = mm::Sfx::SteamMark, gain = 0.4f; return true;
+        case TriggerEffect::Freeze: out = mm::Sfx::IceFreeze, gain = 0.9f; return t.radius > 0;
+        case TriggerEffect::ShareArmor: out = mm::Sfx::SpiritArmor, gain = 0.6f; return true;
+        case TriggerEffect::Decoy: out = mm::Sfx::IceClone, gain = 0.8f; return true;
+        case TriggerEffect::Ignite: out = mm::Sfx::FireIgnite, gain = 0.35f; return true;
+        case TriggerEffect::Consume: out = mm::Sfx::FireConsume, gain = 0.7f; return true;
+        case TriggerEffect::Overheat: out = mm::Sfx::FireOverheat, gain = 0.6f; return true;
         case TriggerEffect::Chain: out = mm::Sfx::ZoneTick; return true;
         case TriggerEffect::Volley: out = mm::Sfx::RifleShot; return true;
-        case TriggerEffect::Zone: out = def.zones[size_t(t.zone)].kind == ZoneKind::Trail ? mm::Sfx::SparkHeal : def.impactSound; gain = 0.35f;
-            return def.zones[size_t(t.zone)].kind != ZoneKind::Trail;
+        case TriggerEffect::Zone: return evolvedZoneSound(def, t, blast, out, gain);
         default: return false;
     }
 }

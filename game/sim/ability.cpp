@@ -58,7 +58,27 @@ Vec2 pathOffset(const MotionDef& motion, float fraction, Vec2 direction, float s
     return ahead * (radius * std::sin(angle)) + inward * (radius * (1.0f - std::cos(angle)));
 }
 
-float leapHeight(const MotionDef& motion, float fraction) { return 4.0f * motion.height * fraction * (1.0f - fraction); }
+SkillDef chargedSkill(const SkillDef& def, float charge) {
+    SkillDef out = def;
+    const auto grow = [&](float& value, float full) { value *= 1.0f + (full - 1.0f) * std::clamp(charge, 0.0f, 1.0f); };
+    grow(out.damage, def.charge.damage);
+    if (def.burns) grow(out.dot, def.charge.damage);
+    grow(out.radius, def.charge.size);
+    grow(out.pathWidth, def.charge.size);
+    grow(out.knockback, def.charge.knockback);
+    grow(out.waveRange, def.charge.reach);
+    for (int k = 0; k < out.triggerCount; ++k) {
+        AbilityTrigger& t = out.triggers[size_t(k)];
+        grow(t.heal, t.charged);
+        if (t.effect == TriggerEffect::Frost) t.count += int(t.amount * charge + 1e-3f);
+    }
+    return out;
+}
+
+float leapHeight(const MotionDef& motion, float fraction) {
+    const float rise = 0.5f * (1.0f - std::clamp(motion.hang, 0.0f, 0.9f)), edge = std::min(std::min(fraction, 1.0f - fraction), rise) / rise;
+    return motion.height * edge * (2.0f - edge);
+}
 
 const MotionDef& motionStage(const SkillDef& def, int index) { return index < 0 ? def.motion : def.stages[size_t(index)]; }
 

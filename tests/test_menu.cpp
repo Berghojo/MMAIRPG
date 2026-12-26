@@ -128,6 +128,16 @@ TEST("Menue: Entwicklerseite fuehrt zu Bezirken und Titan und wieder zurueck") {
     CHECK(!m.open());
     m.press(MenuKey::Escape, cls, sex);
     m.activate(int(game::MenuEntry::Developer), cls, sex);
+    m.activate(int(game::DeveloperEntry::Arena), cls, sex);
+    CHECK(m.activate(int(game::ArenaEntry::Size), cls, sex).kind == MenuCommand::Kind::NextHordeSize);
+    CHECK(m.page() == MenuPage::Arena);
+    m.press(MenuKey::Escape, cls, sex);
+    CHECK_EQ(m.cursor(), int(game::DeveloperEntry::Arena));
+    m.activate(int(game::DeveloperEntry::Arena), cls, sex);
+    CHECK(m.activate(int(game::ArenaEntry::Horde), cls, sex).kind == MenuCommand::Kind::CallHorde);
+    CHECK(!m.open());
+    m.press(MenuKey::Escape, cls, sex);
+    m.activate(int(game::MenuEntry::Developer), cls, sex);
     m.activate(int(game::DeveloperEntry::Titan), cls, sex);
     const MenuCommand titan = m.press(MenuKey::Confirm, cls, sex);
     CHECK(titan.kind == MenuCommand::Kind::TitanPhase);

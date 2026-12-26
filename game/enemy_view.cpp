@@ -90,7 +90,7 @@ namespace {
 constexpr float STRUCK_FLASH_SECONDS = 0.11f;
 }
 
-int64_t EnemyView::draw(const Actor& a, const EnemyDef& def, const CharacterState& anim, const Pose& pose, const Mat4& root, int lod, float struckSeconds, Renderer& renderer) {
+int64_t EnemyView::draw(const Actor& a, const EnemyDef& def, const CharacterState& anim, const Pose& pose, const Mat4& root, int lod, float struckSeconds, float heat, float ice, Renderer& renderer) {
     const Model& model = models_[size_t(a.enemy.def)];
     const float presence = bodyPresence(anim);
     const float width = std::max(presence, THINNEST_BODY);
@@ -105,6 +105,8 @@ int64_t EnemyView::draw(const Actor& a, const EnemyDef& def, const CharacterStat
     if (anim.scale > LOOMING_SCALE) item.flags |= PBR_LOOMING;
     if (a.alive()) item.flags |= PBR_FOE;
     item.flags |= uint32_t(255.0f * std::clamp(struckSeconds / STRUCK_FLASH_SECONDS, 0.0f, 1.0f)) << PBR_FLASH_SHIFT;
+    item.flags |= uint32_t(127.0f * std::clamp(ice > 0 ? ice : heat, 0.0f, 1.0f)) << PBR_HEAT_SHIFT;
+    if (ice > 0) item.flags |= PBR_ICE;
     renderer.pbrItems.push_back(item);
     const int bone = model.rig.find(def.light.bone);
     if (def.light.strength > 0 && bone >= 0 && a.alive()) {

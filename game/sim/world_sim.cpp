@@ -452,6 +452,7 @@ void WorldSim::startAction(Actor& a, Action act) {
         a.energy = std::max(0.0f, a.energy - DODGE_ENERGY);
         a.energyDelay = ENERGY_REGEN_DELAY;
         a.perfectDodge = false;
+        raiseArmored(a, TriggerEvent::ArmorDodge, a);
     }
 }
 
@@ -460,12 +461,41 @@ bool WorldSim::rollsCritical(const Actor* attacker, const Actor& target) {
     return critRng_.chance(critChanceOf(*attacker));
 }
 
+bool WorldSim::parry(Actor& target, int attackerId, Vec3 from, float amount) {
+    if (target.fx.parryTime <= 0 || amount <= 0) return false;
+    target.fx.parryTime = 0;
+    target.fx.parried = true;
+    events_.push_back({CombatEvent::Absorb, attackerId, target.id, amount, (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0}});
+    Actor* guardian = target.fx.parryBy ? find(std::exchange(target.fx.parryBy, 0)) : &target;
+    if (!guardian || (guardian != &target && guardian->fx.parryTime <= 0)) return true;
+    guardian->fx.parryTime = 0;
+    answerGuard(*guardian, attackerId);
+    return true;
+}
+
+void WorldSim::letGuardGo(Actor& a) {
+    a.fx.parryTime = 0;
+    a.fx.wardBreath = 0;
+    answerGuard(a, 0);
+}
+
+void WorldSim::answerGuard(Actor& target, int attackerId) {
+    target.fx.wardPause = 0;
+    if (const SkillDef* sk = runningAbility(target); sk && sk->charge.active() && !target.ability.released)
+        target.ability.released = true, target.ability.charge = std::min(target.ability.held / sk->charge.seconds, 1.0f);
+    raiseWarded(target, attackerId);
+    if (const SkillDef* sk = runningAbility(target); sk && sk->parries) target.ability.time = std::max(target.ability.time, sk->recovery - PARRY_RELEASE);
+    target.fx.wardSlot = -1;
+    if (target.fx.guard <= 0) target.fx.guardTime = 0;
+}
+
 void WorldSim::damage(Actor& attacker, Actor& target, float amount, float threatMul) {
     damageFrom(attacker.id, attacker.anim.pos, target, amount, threatMul);
 }
 
-void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount, float threatMul, bool stagger) {
+void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount, float threatMul, bool stagger, bool seeping) {
     if (!target.alive() || predicting_) return;
+    if (!seeping && threatMul > 0 && !evading(target) && parry(target, attackerId, from, amount)) return;
     if (heroUnharmed_ && &target == &actors_.front()) return;
     if (target.ability.active() && evading(target)) {
         if (!target.ability.evaded) events_.push_back({CombatEvent::PerfectDodge, attackerId, target.id, amount, target.anim.pos + Vec3{0, 1.1f, 0}});
@@ -485,6 +515,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     }
     const bool scripted = threatMul <= 0;
     const Actor* attacker = find(attackerId);
+    if (!scripted && !seeping) answerFromArmor(target, attackerId);
     const bool critical = !scripted && rollsCritical(attacker, target);
     if (critical) amount *= critDamageOf(*attacker);
     if (!scripted && partyMember(target)) amount *= armorFactor(armorOf(target));
@@ -507,7 +538,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
             target.threat.add(attackerId, amount * classDef(by->cls).threat * threatMul);
     if (target.fx.guardTime > 0) {
         amount *= target.fx.guardFactor();
-        raiseWarded(target, attackerId);
+        if (target.fx.parryTime <= 0) raiseWarded(target, attackerId);
     }
     if (target.enemy.barrier > 0 && (amount = barrierAbsorbs(target, amount, attackerId, mid)) <= 0) return;
     if (target.fx.shield > 0) {
@@ -521,12 +552,22 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     const float booked = allyBooked(find(attackerId), target, amount);
     if (booked < amount && booked <= 0) return;
     amount = booked;
-    target.hp -= amount;
+    if (!scripted && gathersInCracks(target, attackerId, amount, mid)) return;
+    harm(attackerId, from, target, amount, stagger, critical);
+}
+
+void WorldSim::harm(int attackerId, Vec3 from, Actor& target, float amount, bool stagger, bool critical) {
+    const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
+    target.hp = target.decoy.active() ? std::max(1.0f, target.hp - amount) : target.hp - amount;
     target.regenDelay = 6.0f;
     target.enemy.unharmed = 0;
     if (target.hp <= 0) {
         target.hp = 0;
         target.fx.curse = {};
+        target.fx.stillTime = 0, target.fx.cracks = {};
+        burstMark(target, MARK_FUSE);
+        queueBlast(target, MARK_FUSE);
+        shatter(attackerId, target);
         startAction(target, Action::Death);
         target.deadTime = 0;
         abandonSkill(target);
@@ -667,6 +708,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         a.hitStop = o.hitStop = 0.045f + 0.02f * a.momentum;
         a.momentum = std::min(1.0f, a.momentum + 0.25f);
         a.momentumHold = std::max(a.momentumHold, 1.35f);
+        raiseArmored(a, TriggerEvent::ArmorHit, o);
         damageFrom(a.id, s.pos, o, dmg, st.threat, st.stagger);
         if (st.knockback > 0 && o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0)
             shove(o, d, st.knockback, 0.2f);  // shield bash: shoved back
@@ -713,9 +755,11 @@ void WorldSim::sendBasicWave(Actor& a, const AttackStep& step, float speed) {
 }
 
 void WorldSim::updateCombat(Actor& a, float dt) {
+    constexpr float STARTLED_IN_ICE = 0.12f;
     CharacterState& s = a.anim;
     if (s.action == Action::None) return;
     if (a.ability.active()) s.actionTime = a.ability.time;
+    else if (heldInIce(a)) s.actionTime = std::min(s.actionTime, STARTLED_IN_ICE);
     else s.actionTime += (a.hitStop > 0 ? dt * 0.1f : dt) * a.enemy.rate;
     const float dur = actionLength(a);
     const float t = s.actionTime / dur;
@@ -904,6 +948,10 @@ void WorldSim::rise(Actor& p) {
     p.steamBoosting = p.anim.boosting = false;
     p.anim.action = Action::None;
     p.anim.airborne = false;
+    if (trial_.active) {
+        ++trial_.falls;
+        return returnToTrial(p);
+    }
     if (const AirDrop* drop = airDropFor(flatPos(p.anim.pos))) {
         airDrop(p, *drop);
         return;
@@ -1020,6 +1068,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         if (!drawn) p.combatTime = 0;
     }
     const float beforeAbility = s.pos.y;
+    steerCharge(p, in, dt);
     if (advanceAbility(p, dt)) {
         const bool aloft = p.ability.aloft && s.airborne;
         p.steamBoosting = aloft && in.jumpHeld && p.steam > 0;
@@ -1143,6 +1192,7 @@ int WorldSim::skillAimTarget(const Actor& p, const PlayerInput& in, const SkillD
 }
 
 bool WorldSim::busyMove(Actor& a, Vec2& desired, float& maxSpeed, bool& turn) const {
+    if (heldInIce(a)) return true;
     const CharacterState& s = a.anim;
     if (a.dashTime > 0) {  // skill dash or knock-back
         desired = a.dashDir;
@@ -1206,14 +1256,14 @@ void WorldSim::updateStances(float dt) {
             a.combatTime = combat ? 0.0f : a.combatTime + dt;
             // draw when in combat (fast when a swing is already under way: one flow into the attack), stow
             // after WEAPON_STOW_AFTER s of peace or by hand
-            const bool armed = !a.enemy.active() && !a.holstered && a.combatTime < WEAPON_STOW_AFTER;
+            const bool armed = !a.enemy.active() && !a.holstered && a.combatTime < WEAPON_STOW_AFTER && (a.fx.sheatheTime <= 0 || s.action != Action::None);
             // calm draws take the weapon's time (a hammer is heaved); an attack always draws in 0.2 s
-            const float rate = isAttack(s.action) || s.action == Action::Skill ? 1.0f / 0.2f : 1.0f / std::max(0.2f, weaponAnimProfile(s.weapon).drawTime);
+            const float rate = isAttack(s.action) || s.action == Action::Skill || a.fx.sheatheTime > 0 ? 1.0f / 0.2f : 1.0f / std::max(0.2f, weaponAnimProfile(s.weapon).drawTime);
             s.weaponDrawn = std::clamp(s.weaponDrawn + (armed ? rate : -rate) * dt, 0.0f, 1.0f);
         }
         a.hitStop = std::max(0.0f, a.hitStop - dt);
         s.seed = hashU32(uint32_t(a.id) * 0x9e3779b9u + 17u);
-        stepAnimation(s, dt, &g);
+        if (!heldInIce(a)) stepAnimation(s, dt, &g);
     }
 }
 
@@ -1233,8 +1283,9 @@ void WorldSim::predictPlayer(float dt, const PlayerInput& in) {
 }
 
 void WorldSim::recoverPools(Actor& a, float dt) {
-    if (a.energyDelay > 0) a.energyDelay -= dt;
-    else a.energy = std::min(a.maxEnergy, a.energy + ENERGY_REGEN * dt);
+    const float rest = dt * a.fx.dodgeFactor();
+    if (a.energyDelay > 0) a.energyDelay -= rest;
+    else a.energy = std::min(a.maxEnergy, a.energy + ENERGY_REGEN * rest);
     if (a.steamBoosting || a.anim.airborne) return;
     if (a.steamDelay > 0) a.steamDelay -= dt;
     else a.steam = std::min(a.maxSteam, a.steam + STEAM_REGEN * dt);
@@ -1252,7 +1303,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     Actor& p = actors_[0];
     p.damageMul = gear_ * heroLevelPower(progress_.level);
     for (Actor& a : actors_) {
-        a.anim.time = time_;
+        if (!heldInIce(a)) a.anim.time = time_;
         if (!a.alive()) {
             a.steamBoosting = false;
             a.deadTime += dt;
@@ -1325,12 +1376,17 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         }
         washAshore(dt);
         updateEnemyWorld(dt);
-        updateDistrict(dt);
+        if (!trial_.active) updateDistrict(dt);
         updateTelegraphs(dt);
     }
     updateZones(dt);
+    updateFallenMarks(dt);
+    updateFallenBlasts(dt);
+    updateSplinters(dt);
+    updateDecoys(dt);
     updateProjectiles(dt);
     updateStances(dt);
+    updateTrial(dt);
     separateActors();
     keepOutOfWalls();
     // remove long-dead or far-away enemies, keep the open-world population up
@@ -1406,6 +1462,9 @@ void WorldSim::clearField() {
     zones_.clear();
     bornProjectiles_.clear();
     bornZones_.clear();
+    pendingDecoys_.clear();
+    splinters_.clear();
+    std::erase_if(actors_, [](const Actor& a) { return a.decoy.active(); });
 }
 
 void WorldSim::removeActor(int id) {

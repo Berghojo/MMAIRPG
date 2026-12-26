@@ -2,6 +2,8 @@
 // What abilities do to bodies; how they move and when they act is ability_run.cpp.
 #include <algorithm>
 #include <cmath>
+#include <utility>
+#include <optional>
 
 #include "game/content/city.hpp"
 #include "game/sim/world_sim.hpp"
@@ -198,6 +200,14 @@ float WorldSim::outgoing(const Actor& a) const {
 float armorOf(const Actor& a) { return classDef(a.cls).armor + a.boosts.at(HeroStat::Armor); }
 float critChanceOf(const Actor& a) { return classDef(a.cls).critChance + a.boosts.share(HeroStat::CritChance); }
 float critDamageOf(const Actor& a) { return classDef(a.cls).critDamage + a.boosts.share(HeroStat::CritDamage); }
+float heroMight(const Actor& a) {
+    const ClassDef& cls = classDef(a.cls);
+    const float critical = (1.0f + critChanceOf(a) * (critDamageOf(a) - 1.0f)) / (1.0f + cls.critChance * (cls.critDamage - 1.0f));
+    int majors = 0;
+    for (const AbilityBuild& build : a.evolution)
+        for (int node = 0; node < EVOLUTION_NODES; ++node) majors += isMajorNode(node) && build.nodes[size_t(node)] ? 1 : 0;
+    return a.damageMul * a.boosts.factor(HeroStat::Attack) * critical * (1.0f + EVOLVED_RANK_POWER * float(majors));
+}
 float healingPowerOf(const Actor& a) { return classDef(a.cls).healingPower + a.boosts.share(HeroStat::HealingPower); }
 
 const SkillDef& skillOf(const Actor& a, int slot) { return abilityDef(classDef(a.cls).skills[size_t(slot)].id, a.evolution[size_t(slot)]); }
@@ -215,17 +225,28 @@ bool evading(const Actor& a) {
     return stage && stage->evasive;
 }
 
-bool skillReady(const Actor& a, int slot) {
-    return slot >= 0 && slot < SKILL_SLOTS && a.cooldown[size_t(slot)] <= 0;
+int skillCharges(const Actor& a, int slot) {
+    const int most = std::max(1, int(std::lround(skillOf(a, slot).charges)));
+    return a.cooldown[size_t(slot)] <= 0 ? most : std::max(0, most - 1 - int(a.drained[size_t(slot)]));
 }
+
+void spendSkill(Actor& a, int slot, float cooldown) {
+    if (a.cooldown[size_t(slot)] > 0) ++a.drained[size_t(slot)];
+    else a.cooldown[size_t(slot)] = cooldown;
+}
+
+bool skillReady(const Actor& a, int slot) { return slot >= 0 && slot < SKILL_SLOTS && skillCharges(a, slot) > 0; }
 
 void resetSkills(Actor& a) {
     a.cooldown = {};
+    a.drained = {};
+    a.prelude = {};
 }
 
 void refundSkill(Actor& a, int slot) {
     if (slot < 0 || slot >= SKILL_SLOTS) return;
-    a.cooldown[size_t(slot)] = 0;
+    if (a.drained[size_t(slot)] > 0) --a.drained[size_t(slot)];
+    else a.cooldown[size_t(slot)] = 0;
 }
 
 bool passingThrough(const Actor& a) {
@@ -235,8 +256,14 @@ bool passingThrough(const Actor& a) {
     return motion.throughBodies && a.ability.time <= motion.end;
 }
 
+bool charging(const Actor& a) {
+    const SkillDef* sk = runningAbility(a);
+    return sk && sk->charge.active() && !a.ability.released && a.ability.held > 0;
+}
+
 void abandonSkill(Actor& a) {
     a.ability = {};
+    a.fx.parryTime = 0;
     a.dashTime = 0;
     a.dashSpeed = 0;
     a.queuedSkill = -1;
@@ -350,12 +377,32 @@ void WorldSim::tauntOnto(Actor& a, Actor& o, float seconds) {
     if (o.instance && !o.engaged) engagePack(o);
 }
 
+/** The stronger damage over time wins; a body that is already burning keeps its beat, so quick auras do not put off the next tick for ever. */
+/** Fire is stoked: every further blow of heat burns hotter and starts the time anew. Burning ground only keeps it going. */
+void WorldSim::setAlight(const Actor& by, Actor& o, const SkillDef& sk, float perSecond, float seconds, bool stokes) {
+    constexpr float HOTTER = 2.0f, HOTTEST = 12.0f;
+    if (perSecond <= 0 || seconds <= 0 || !o.alive()) return;
+    float strength = perSecond * outgoing(by);
+    SkillEffects& fx = o.fx;
+    const bool already = fx.bleedTime > 0;
+    if (already && sk.burns && abilityDef(fx.bleedFrom).burns) strength = std::max({strength, fx.bleed, stokes ? std::min(fx.bleed + HOTTER * outgoing(by), HOTTEST * outgoing(by)) : 0.0f});
+    if (already && fx.bleed > strength) return;
+    if (!already) fx.bleedTick = 1.0f;
+    fx.bleedTime = std::max(already ? fx.bleedTime : 0.0f, seconds);
+    fx.bleed = strength, fx.bleedBy = by.id, fx.bleedFrom = sk.look;
+}
+
 void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Vec2 push, const EvolvedMoment& moment) {
     float dmg = amount;
     const bool executed = sk.execute > 0 && o.maxHp > 0 && o.hp / o.maxHp < sk.threshold;
     if (executed) dmg *= 1.0f + sk.execute;
     if (executed) flourish(BodyFlourish::Finisher, a, o);
     const float hp0 = o.hp;
+    raiseArmored(a, TriggerEvent::ArmorHit, o);
+    if (std::vector<int>& bodies = a.ability.cutBodies; sk.surge > 0 && a.ability.slot == moment.slot && std::find(bodies.begin(), bodies.end(), o.id) == bodies.end()) bodies.push_back(o.id);
+    if (sk.markTime > 0) layMark(a, o, sk, moment.slot, sk.markTime);
+    const bool splinters = breaksIce(a, o, sk);
+    if (splinters) shatter(a.id, o);
     damage(a, o, dmg, sk.threat);
     const float hitHold = std::clamp(0.035f + dmg * 0.0007f + (sk.stun > 0 ? 0.025f : 0.0f) + (executed ? 0.03f : 0.0f), 0.035f, 0.09f);
     o.hitStop = std::max(o.hitStop, hitHold);
@@ -364,14 +411,9 @@ void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Ve
         flourish(BodyFlourish::LifeSteal, a, o);
     }
     raise(a, TriggerEvent::Hit, moment);
+    if (splinters) raise(a, TriggerEvent::Shattered, moment);
     if (!o.alive()) return raise(a, TriggerEvent::Kill, moment);
-    if (sk.dot > 0 && sk.dotTime > 0) {
-        o.fx.bleedTime = sk.dotTime;
-        o.fx.bleed = sk.dot * outgoing(a);
-        o.fx.bleedBy = a.id;
-        o.fx.bleedFrom = sk.look;
-        o.fx.bleedTick = 1.0f;
-    }
+    setAlight(a, o, sk, sk.dot, sk.dotTime);
     tauntOnto(a, o, sk.taunt);
     if (sk.stun > 0 || sk.slow > 0 || sk.knockback > 0) applyControl(a.id, o, sk.stun, sk.slow, sk.slowTime, sk.knockback, push);
 }
@@ -442,14 +484,29 @@ bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float sl
 void WorldSim::tickSkills(Actor& a, float dt) {
     const float recovery = dt * a.boosts.factor(HeroStat::Recovery) * a.fx.recoveryFactor();
     a.fx.stallTime = std::max(0.0f, a.fx.stallTime - dt);
-    for (float& c : a.cooldown) c = std::max(0.0f, c - recovery);
+    for (int slot = 0; slot < SKILL_SLOTS; ++slot) {
+        float &left = a.cooldown[size_t(slot)], &waiting = a.prelude[size_t(slot)];
+        if (waiting > 0 && (waiting -= dt) <= 0) waiting = 0, spendSkill(a, slot, skillOf(a, slot).cooldown);
+        left = std::max(0.0f, left - recovery);
+        if (left <= 0 && a.drained[size_t(slot)] > 0) --a.drained[size_t(slot)], left = skillOf(a, slot).cooldown;
+    }
     SkillEffects& f = a.fx;
     if (f.guardTime > 0 && (f.guardTime -= dt) <= 0) f.guardTime = 0, f.wardSlot = -1, f.wardBreath = 0;
     f.tauntTime = std::max(0.0f, f.tauntTime - dt);
     f.stunTime = std::max(0.0f, f.stunTime - dt);
     f.hasteTime = std::max(0.0f, f.hasteTime - dt);
     f.powerTime = std::max(0.0f, f.powerTime - dt);
+    beatArmor(a, dt);
+    if (f.armorTime > 0 && f.armorTime <= dt) raiseArmored(a, TriggerEvent::ArmorEnd, a);
+    f.armorTime = std::max(0.0f, f.armorTime - dt);
     f.wardPause = std::max(0.0f, f.wardPause - dt);
+    f.parryTime = std::max(0.0f, f.parryTime - dt);
+    if (f.parryTime <= 0) f.parryBy = 0;
+    tickFrost(a, dt);
+    f.parried = false;
+    if (f.heatTime > 0 && (f.heatTime -= dt) <= 0) f.heatTime = 0, queueBlast(a, 0);
+    f.markTime = std::max(0.0f, f.markTime - dt);
+    f.markFresh = std::max(0.0f, f.markFresh - dt);
     if (f.slowTime > 0 && (f.slowTime -= dt) <= 0) f.slowTime = 0, f.slow = 0;
     if (f.regenTicks > 0 && (f.regenTick -= dt) <= 0) {
         f.regenTick += 1.0f;
@@ -473,7 +530,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
         if ((f.bleedTick -= dt) <= 0) {
             f.bleedTick += 1.0f;
             const Vec3 from = a.anim.pos;
-            damageFrom(f.bleedBy, from, a, f.bleed, 1.0f, false);
+            damageFrom(f.bleedBy, from, a, f.bleed, 1.0f, false, true);
         }
     }
 }
@@ -481,6 +538,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
 void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
     Actor* owner = pr.skill >= 0 ? find(pr.owner) : nullptr;
     if (!owner) {
+        if (Actor* by = find(pr.owner)) raiseArmored(*by, TriggerEvent::ArmorHit, hit);
         damageFrom(pr.owner, pr.pos, hit, pr.damage * (hit.faction == Faction::Player ? hit.fx.exposure(ReliefFrom::Ranged) : 1.0f), pr.threat);
         if (hit.faction == Faction::Player) {
             afflict(hit, pr.slow, pr.slowTime, pr.knockback, flat(pr.pos) - pr.dir);
@@ -491,7 +549,9 @@ void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
         if (pr.pierces-- <= 0) pr.left = -1;
         return;
     }
-    const SkillDef& sk = abilityDef(pr.ability, pr.build);
+    std::optional<SkillDef> charged;
+    if (pr.charge > 0) charged = chargedSkill(abilityDef(pr.ability, pr.build), pr.charge);
+    const SkillDef& sk = charged ? *charged : abilityDef(pr.ability, pr.build);
     const EvolvedMoment moment{sk, pr.skill, pr.pos, pr.dir, hit.id, pr.generation, pr.share};
     events_.push_back({CombatEvent::SkillImpact, owner->id, hit.id, pr.damage, pr.pos, pr.skill});
     skillHit(*owner, hit, sk, pr.damage, pr.dir, moment);
@@ -506,6 +566,7 @@ void WorldSim::updateProjectiles(float dt) {
     projectiles_.insert(projectiles_.end(), bornProjectiles_.begin(), bornProjectiles_.end());
     bornProjectiles_.clear();
     for (Projectile& pr : projectiles_) {
+        if (pr.left <= 0 || heldInStillness(pr)) continue;
         if (pr.homing > 0) steerHoming(pr, dt);
         const float step = pr.speed * dt;
         const Vec2 p0{pr.pos.x, pr.pos.z};
@@ -514,6 +575,7 @@ void WorldSim::updateProjectiles(float dt) {
         const float fromY = pr.pos.y;
         pr.pos.y += pr.climb * step;
         pr.left -= step;
+        raiseFlight(pr, std::exchange(pr.flown, pr.flown + step));
         Actor* hit = nullptr;
         float hitT = 2;
         for (Actor& o : actors_) {
@@ -547,6 +609,7 @@ void WorldSim::updateProjectiles(float dt) {
                 }
             }
         }
+        wall = wall || stoppedByZone(pr, p0);
         if (wall) {
             pr.left = -1;
             events_.push_back({CombatEvent::Impact, pr.owner, 0, 0, pr.pos, pr.skill});

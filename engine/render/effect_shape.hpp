@@ -27,6 +27,9 @@ enum class EffectKind : uint8_t {
     Flare,
     Orbit,
     Element,
+    Magma,  // oven ground: dark crust with lava pushing through; `span` 0 = a round patch, 1..2 = a rift torn open ahead by span - 1
+    Flame,  // one licking tongue of fire, `height` tall
+    IceSheet,  // frozen ground: clear ice with deep cracks, white with rime towards its ragged edge
     Count
 };
 
