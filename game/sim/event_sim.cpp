@@ -291,7 +291,6 @@ int WorldSim::beginEvent(int def, int site, int structure, EncounterZone zone) {
     e.site = site;
     e.structure = structure;
     e.zone = zone;
-    if (district()) e.bornIn = districts_->status(map_->id).phase;
     e.patienceLeft = d->patience;
     e.maxIntegrity = d->integrity;
     e.players = activeHeroes();
@@ -764,19 +763,17 @@ void WorldSim::forfeitBegunEvents() {
         if (e.def >= 0 && e.begun()) forfeit(e, true);
 }
 
-bool WorldSim::silencedByTitan(const WorldEvent& e) const {
-    if (!district() || districts_->status(map_->id).phase != DistrictPhase::Encounter) return false;
-    return e.bornIn != DistrictPhase::Encounter && districtPhase()->events == 0;
+void WorldSim::yieldToColossus() {
+    for (WorldEvent& e : worldEvents_) {
+        disengage(e);
+        forfeit(e, false);
+    }
+    worldEvents_.clear();
 }
 
 void WorldSim::leavePastPhase() {
+    if (district()) noticePhase();
     for (WorldEvent& e : worldEvents_) {
-        if (silencedByTitan(e)) {
-            disengage(e);
-            restSite(e);
-            e.def = -1;
-            continue;
-        }
         const EventDef& def = eventDefs_->events[size_t(e.def)];
         if (e.engaged || (eventFits(def, eventPlace(e)) && !outOfZone(e))) continue;
         const bool samePhase = !district() || (def.phases & phaseBit(districts_->status(map_->id).phase)) != 0;

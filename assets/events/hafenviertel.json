@@ -6,7 +6,7 @@
       "map": "hafenviertel",
       "announce": "Korsaren entern die Kaimauer! Rettet die Fracht!",
       "prop": "prop_crates",
-      "patience": 240,
+      "patience": 480,
       "integrity": 170,
       "xp": 450,
       "coins": 60,
@@ -18,7 +18,7 @@
         {"at": [524, 209], "entries": [[25, 0], [-13, 22]], "objectives": [[13, 0], [-3, 13], [6, 11]]}
       ],
       "stages": [
-        {"id": "halten", "text": "Schuetze die Fracht", "goal": "defend", "time": 240, "marker": "FRACHT", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}, {"enemy": "glider_scout", "count": 1}]}, {"delay": 80, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
+        {"id": "halten", "text": "Schuetze die Fracht", "goal": "defend", "time": 360, "marker": "FRACHT", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}, {"enemy": "glider_scout", "count": 1}]}, {"delay": 80, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
       ]
     },
     {
@@ -27,7 +27,7 @@
       "map": "hafenviertel",
       "announce": "Das Leuchtfeuer darf nicht erloeschen, ein Schiff laeuft ein!",
       "prop": "prop_aether_brazier",
-      "patience": 240,
+      "patience": 480,
       "xp": 350,
       "coins": 45,
       "success": {"progress": -0.04},
@@ -38,7 +38,7 @@
         {"at": [300, 240], "entries": [[25, 0], [-22, 12]]}
       ],
       "stages": [
-        {"id": "licht", "text": "Halte das Leuchtfeuer am Brennen", "goal": "hold", "time": 210, "amount": 60, "marker": "LEUCHTFEUER", "waves": [{"delay": 8, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}, {"delay": 42, "enemies": [{"enemy": "glider_scout", "count": 1}, {"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "licht", "text": "Halte das Leuchtfeuer am Brennen", "goal": "hold", "time": 315, "amount": 60, "marker": "LEUCHTFEUER", "waves": [{"delay": 8, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}, {"delay": 42, "enemies": [{"enemy": "glider_scout", "count": 1}, {"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -47,7 +47,7 @@
       "map": "hafenviertel",
       "announce": "Die Heringsfaesser rollen davon!",
       "prop": "prop_barrels",
-      "patience": 240,
+      "patience": 480,
       "xp": 250,
       "coins": 45,
       "success": {"progress": -0.04},
@@ -58,7 +58,7 @@
         {"at": [427, 153], "entries": [[25, 0], [0, 25], [-24, 6]], "objectives": [[13, 0], [-3, 13], [-13, 3], [0, -9], [5, 3]]}
       ],
       "stages": [
-        {"id": "fangen", "text": "Halte die Faesser auf", "goal": "collect", "time": 150, "flee": 3.4, "marker": "FASS", "counter": "Gestoppt"}
+        {"id": "fangen", "text": "Halte die Faesser auf", "goal": "collect", "time": 225, "flee": 3.4, "marker": "FASS", "counter": "Gestoppt"}
       ]
     },
     {
@@ -67,7 +67,7 @@
       "map": "hafenviertel",
       "announce": "Ein Karren ohne Papiere, ein Fuhrmann mit Angst. Bringt ihn durch!",
       "prop": "prop_cargo_handcart",
-      "patience": 240,
+      "patience": 480,
       "integrity": 130,
       "xp": 350,
       "coins": 45,
@@ -78,8 +78,8 @@
         {"at": [-420, 120], "entries": [[24, 6], [-24, -6]], "path": [[0, 0], [-40, -5], [-74, -19]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite den Schmuggelkarren", "goal": "escort", "time": 330, "marker": "SCHMUGGELKARREN", "fallback": "zurueck", "waves": [{"progress": 0.15, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.6, "enemies": [{"enemy": "glider_scout", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]},
-        {"id": "zurueck", "text": "Hol das Schmuggelgut zurueck", "goal": "hunt", "time": 150, "waves": [{"delay": 0, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
+        {"id": "geleit", "text": "Begleite den Schmuggelkarren", "goal": "escort", "time": 495, "marker": "SCHMUGGELKARREN", "fallback": "zurueck", "waves": [{"progress": 0.15, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.6, "enemies": [{"enemy": "glider_scout", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]},
+        {"id": "zurueck", "text": "Hol das Schmuggelgut zurueck", "goal": "hunt", "time": 225, "waves": [{"delay": 0, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
       ]
     },
     {
@@ -87,7 +87,7 @@
       "name": "Der Seekartendieb",
       "map": "hafenviertel",
       "announce": "Ein Gleiterspaeher flieht mit den Seekarten des Hafenmeisters!",
-      "patience": 240,
+      "patience": 480,
       "xp": 250,
       "coins": 60,
       "success": {"progress": -0.04},
@@ -97,7 +97,7 @@
         {"at": [262, 165], "entries": [[25, 0], [6, 24], [-24, 6]], "objectives": [[13, 0], [-2, 9], [6, -6]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Hol den Seekartendieb ein", "goal": "chase", "time": 75, "alias": "Seekartendieb", "marker": "KARTENDIEB", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 1}]}]}
+        {"id": "jagd", "text": "Hol den Seekartendieb ein", "goal": "chase", "time": 112, "alias": "Seekartendieb", "marker": "KARTENDIEB", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 1}]}]}
       ]
     },
     {
@@ -106,7 +106,7 @@
       "map": "hafenviertel",
       "announce": "Ein Korsarenschiff hat den Hafen am Haken! Loest die Ankerketten!",
       "prop": "enemies/skybrass/sky_anchor",
-      "patience": 240,
+      "patience": 480,
       "xp": 350,
       "coins": 45,
       "success": {"flags": {"luftschiff_erkannt": 1}, "progress": -0.05},
@@ -117,7 +117,7 @@
         {"at": [101, 250], "entries": [[25, 0], [-25, 0], [0, -25]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
       ],
       "stages": [
-        {"id": "ketten", "text": "Loese die drei Ankerketten", "goal": "valves", "time": 180, "marker": "ANKERKETTE", "action": "Ankerkette loesen", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}, {"enemy": "glider_scout", "count": 1}]}]}
+        {"id": "ketten", "text": "Loese die drei Ankerketten", "goal": "valves", "time": 270, "marker": "ANKERKETTE", "action": "Ankerkette loesen", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}, {"enemy": "glider_scout", "count": 1}]}]}
       ]
     },
     {
@@ -127,7 +127,7 @@
       "announce": "Sieben Kisten, sechs auf der Liste. Wo ist der Rest?",
       "prop": "prop_crates",
       "phases": ["normal"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"progress": -0.05},
@@ -137,7 +137,7 @@
         {"at": [229, 112], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -3], [6, 11]]}
       ],
       "stages": [
-        {"id": "bringen", "text": "Bring die Fracht zum Lager", "goal": "deliver", "time": 210, "marker": "FRACHT", "counter": "Gebracht", "waves": [{"delay": 10, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "bringen", "text": "Bring die Fracht zum Lager", "goal": "deliver", "time": 315, "marker": "FRACHT", "counter": "Gebracht", "waves": [{"delay": 10, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -147,7 +147,7 @@
       "announce": "Ein Kapitaen will heil zu seinem Schiff!",
       "prop": "prop_cargo_handcart",
       "phases": ["normal"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"progress": -0.05},
@@ -157,7 +157,7 @@
         {"at": [197, 129], "entries": [[0, 25], [0, -25], [24, -6]], "path": [[0, 0], [0, 48], [-6, 96]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite den Seesack", "goal": "escort", "time": 300, "marker": "KAPITAEN", "waves": [{"progress": 0.25, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.65, "enemies": [{"enemy": "glider_scout", "count": 2}]}]}
+        {"id": "geleit", "text": "Begleite den Seesack", "goal": "escort", "time": 450, "marker": "KAPITAEN", "waves": [{"progress": 0.25, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"progress": 0.65, "enemies": [{"enemy": "glider_scout", "count": 2}]}]}
       ]
     },
     {
@@ -166,7 +166,7 @@
       "map": "hafenviertel",
       "announce": "Vom Leuchtturm aus sieht man fremde Schiffe!",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "radius": 9,
@@ -177,7 +177,7 @@
         {"at": [300, 240], "entries": [[25, 0], [-22, 12]]}
       ],
       "stages": [
-        {"id": "spaehen", "text": "Halte den Ausguck", "goal": "hold", "time": 130, "amount": 30, "waves": [{"delay": 5, "enemies": [{"enemy": "glider_scout", "count": 2}]}, {"delay": 35, "enemies": [{"enemy": "glider_scout", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "spaehen", "text": "Halte den Ausguck", "goal": "hold", "time": 195, "amount": 30, "waves": [{"delay": 5, "enemies": [{"enemy": "glider_scout", "count": 2}]}, {"delay": 35, "enemies": [{"enemy": "glider_scout", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -187,7 +187,7 @@
       "announce": "Die Krane muessen fest, bevor es kracht!",
       "prop": "prop_barrels",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"krane_gesichert": 1}, "text": "Die Krane halten stand."},
@@ -197,7 +197,7 @@
         {"at": [229, 112], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -3], [6, 11]]}
       ],
       "stages": [
-        {"id": "zurren", "text": "Zurre die Krane fest", "goal": "valves", "time": 150, "marker": "KRANSEIL", "action": "Seil festzurren", "counter": "Gezurrt", "waves": [{"delay": 5, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "zurren", "text": "Zurre die Krane fest", "goal": "valves", "time": 225, "marker": "KRANSEIL", "action": "Seil festzurren", "counter": "Gezurrt", "waves": [{"delay": 5, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -207,7 +207,7 @@
       "announce": "Die Korsaren haben es auf das Pulver abgesehen!",
       "prop": "prop_barrels",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"evakuiert": 1}},
@@ -217,7 +217,7 @@
         {"at": [262, 165], "entries": [[25, 0], [6, 24], [-24, 6]], "objectives": [[13, 0], [-2, 9], [6, -6]]}
       ],
       "stages": [
-        {"id": "retten", "text": "Bring das Pulver ins Lager", "goal": "deliver", "time": 160, "marker": "PULVERFASS", "counter": "Gerettet", "waves": [{"delay": 5, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}]}
+        {"id": "retten", "text": "Bring das Pulver ins Lager", "goal": "deliver", "time": 240, "marker": "PULVERFASS", "counter": "Gerettet", "waves": [{"delay": 5, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -227,7 +227,7 @@
       "announce": "Ein Enterkommando treibt die Dockarbeiter zusammen!",
       "prop": "prop_crates",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "integrity": 170,
@@ -237,7 +237,7 @@
         {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "halten", "text": "Schuetze die Dockarbeiter", "goal": "defend", "time": 160, "marker": "DOCKARBEITER", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
+        {"id": "halten", "text": "Schuetze die Dockarbeiter", "goal": "defend", "time": 240, "marker": "DOCKARBEITER", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
       ]
     },
     {
@@ -247,7 +247,7 @@
       "announce": "Im Hafen liegt mehr Fracht als im Lager!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"progress": 0.12},
@@ -256,7 +256,7 @@
         {"at": [229, 112], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -3], [6, 11]]}
       ],
       "stages": [
-        {"id": "bergen", "text": "Berge die Ladung", "goal": "deliver", "time": 220, "marker": "TREIBGUT", "counter": "Geborgen", "waves": [{"delay": 15, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}]}
+        {"id": "bergen", "text": "Berge die Ladung", "goal": "deliver", "time": 330, "marker": "TREIBGUT", "counter": "Geborgen", "waves": [{"delay": 15, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}]}
       ]
     },
     {
@@ -266,7 +266,7 @@
       "announce": "Jemand pfeift unter dem Schuppendach!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "easedBy": "evakuiert",
@@ -275,7 +275,7 @@
         {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "graben", "text": "Grabe die Matrosen aus", "goal": "work", "time": 220, "amount": 10, "marker": "MATROSE", "counter": "Gerettet"}
+        {"id": "graben", "text": "Grabe die Matrosen aus", "goal": "work", "time": 330, "amount": 10, "marker": "MATROSE", "counter": "Gerettet"}
       ]
     },
     {
@@ -285,7 +285,7 @@
       "announce": "Ueberall stecken noch Enterhaken!",
       "prop": "enemies/skybrass/boarding_hook",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"progress": 0.12},
@@ -294,7 +294,7 @@
         {"at": [-167, 134], "entries": [[0, 25], [-6, -24], [21, 0]], "objectives": [[13, 0], [-3, 13], [-5, -3]]}
       ],
       "stages": [
-        {"id": "loesen", "text": "Loese die Enterhaken", "goal": "work", "time": 220, "amount": 12, "marker": "ENTERHAKEN", "counter": "Geloest", "waves": [{"delay": 10, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "loesen", "text": "Loese die Enterhaken", "goal": "work", "time": 330, "amount": 12, "marker": "ENTERHAKEN", "counter": "Geloest", "waves": [{"delay": 10, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -303,7 +303,7 @@
       "map": "hafenviertel",
       "announce": "Eine Enterwache hat den Rueckzug verpasst!",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 420,
       "coins": 60,
       "success": {"progress": 0.12},
@@ -312,7 +312,7 @@
         {"at": [262, 165], "entries": [[25, 0], [6, 24], [-24, 6]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Entwaffne die Enterwache", "goal": "hunt", "time": 220, "waves": [{"delay": 0, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
+        {"id": "jagd", "text": "Entwaffne die Enterwache", "goal": "hunt", "time": 330, "waves": [{"delay": 0, "enemies": [{"enemy": "boarding_guard", "count": 1}, {"enemy": "sky_deckhand", "count": 2}]}]}
       ]
     },
     {
@@ -322,7 +322,7 @@
       "announce": "Die Hafeneinfahrt ist versperrt!",
       "prop": "prop_net_drying_rack",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"progress": 0.12},
@@ -331,7 +331,7 @@
         {"at": [-152, 226], "entries": [[24, -6], [-5, -20]], "objectives": [[6, -6], [0, -13], [13, 3]]}
       ],
       "stages": [
-        {"id": "raeumen", "text": "Raeum die Sperren weg", "goal": "valves", "time": 180, "marker": "SPERRE", "action": "Sperre raeumen", "counter": "Geraeumt", "waves": [{"delay": 20, "enemies": [{"enemy": "glider_scout", "count": 2}]}]}
+        {"id": "raeumen", "text": "Raeum die Sperren weg", "goal": "valves", "time": 270, "marker": "SPERRE", "action": "Sperre raeumen", "counter": "Geraeumt", "waves": [{"delay": 20, "enemies": [{"enemy": "glider_scout", "count": 2}]}]}
       ]
     },
     {
@@ -341,7 +341,7 @@
       "announce": "Ohne Kran keine Ladung!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "needs": [{"structure": "kaikran_ost", "states": ["rebuilding"]}],
@@ -350,7 +350,7 @@
         {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "bauen", "text": "Hilf den Zimmerleuten", "goal": "work", "time": 240, "amount": 16, "marker": "BAUSTELLE", "counter": "Gesetzt"}
+        {"id": "bauen", "text": "Hilf den Zimmerleuten", "goal": "work", "time": 360, "amount": 16, "marker": "BAUSTELLE", "counter": "Gesetzt"}
       ]
     },
     {
@@ -360,7 +360,7 @@
       "announce": "Der Luftkutter hat mehr Loch als Rumpf!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "needs": [{"structure": "beiboot", "states": ["rebuilding"]}],
@@ -369,7 +369,7 @@
         {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "flicken", "text": "Flick den Rumpf", "goal": "work", "time": 240, "amount": 14, "marker": "LECK", "counter": "Geflickt", "waves": [{"delay": 20, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}]}
+        {"id": "flicken", "text": "Flick den Rumpf", "goal": "work", "time": 360, "amount": 14, "marker": "LECK", "counter": "Geflickt", "waves": [{"delay": 20, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}]}
       ]
     },
     {
@@ -379,7 +379,7 @@
       "announce": "Ein Holzwagen kommt den Kai entlang!",
       "prop": "prop_cargo_handcart",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "integrity": 140,
@@ -389,7 +389,7 @@
         {"at": [197, 129], "entries": [[0, 25], [0, -25], [24, -6]], "path": [[0, 0], [0, 48], [-6, 96]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite den Holzwagen", "goal": "escort", "time": 300, "marker": "HOLZWAGEN", "waves": [{"progress": 0.3, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "geleit", "text": "Begleite den Holzwagen", "goal": "escort", "time": 450, "marker": "HOLZWAGEN", "waves": [{"progress": 0.3, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -399,7 +399,7 @@
       "announce": "Strandraeuber wollen die Baustelle pluendern!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "integrity": 170,
@@ -408,7 +408,7 @@
         {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "halten", "text": "Schuetze die Zimmerleute", "goal": "defend", "time": 220, "marker": "ZIMMERLEUTE", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}, {"enemy": "glider_scout", "count": 1}]}]}
+        {"id": "halten", "text": "Schuetze die Zimmerleute", "goal": "defend", "time": 330, "marker": "ZIMMERLEUTE", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}, {"enemy": "glider_scout", "count": 1}]}]}
       ]
     },
     {
@@ -418,7 +418,7 @@
       "announce": "Fuer die Daecher fehlt Segeltuch!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"repair": {"*": 0.2}},
@@ -427,7 +427,7 @@
         {"at": [229, 112], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -3], [6, 11]]}
       ],
       "stages": [
-        {"id": "bringen", "text": "Bring das Segeltuch zur Baustelle", "goal": "deliver", "time": 220, "marker": "SEGELTUCH", "counter": "Gebracht"}
+        {"id": "bringen", "text": "Bring das Segeltuch zur Baustelle", "goal": "deliver", "time": 330, "marker": "SEGELTUCH", "counter": "Gebracht"}
       ]
     },
     {
@@ -437,7 +437,7 @@
       "announce": "Eine Fregatte voller Gewuerze will geloescht werden!",
       "prop": "prop_barrels",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 330,
       "coins": 95,
       "sites": [
@@ -445,7 +445,7 @@
         {"at": [262, 165], "entries": [[25, 0], [6, 24], [-24, 6]], "objectives": [[13, 0], [-2, 9], [6, -6]]}
       ],
       "stages": [
-        {"id": "loeschen", "text": "Loesche die Ladung", "goal": "deliver", "time": 170, "marker": "GEWUERZE", "counter": "Geloescht"}
+        {"id": "loeschen", "text": "Loesche die Ladung", "goal": "deliver", "time": 255, "marker": "GEWUERZE", "counter": "Geloescht"}
       ]
     },
     {
@@ -455,14 +455,14 @@
       "announce": "Der Hafen tanzt. Wer springt am hoechsten?",
       "prop": "prop_market_gazebo",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 350,
       "coins": 90,
       "sites": [
         {"at": [-2, 184], "entries": [[0, 25], [-22, -13], [6, -24]]}
       ],
       "stages": [
-        {"id": "tanz", "text": "Tanze auf dem Kai", "goal": "jump", "time": 150, "amount": 14}
+        {"id": "tanz", "text": "Tanze auf dem Kai", "goal": "jump", "time": 225, "amount": 14}
       ]
     },
     {
@@ -472,7 +472,7 @@
       "announce": "Ein Haendlerkarren sucht den Weg zum Markt!",
       "prop": "prop_cargo_handcart",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 320,
       "coins": 80,
       "sites": [
@@ -480,7 +480,7 @@
         {"at": [197, 129], "entries": [[0, 25], [0, -25], [24, -6]], "path": [[0, 0], [0, 48], [-6, 96]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Fuehre die Haendler zum Markt", "goal": "escort", "time": 300, "marker": "HAENDLER"}
+        {"id": "geleit", "text": "Fuehre die Haendler zum Markt", "goal": "escort", "time": 450, "marker": "HAENDLER"}
       ]
     },
     {
@@ -491,7 +491,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 60,
       "weight": 1.3,
@@ -507,7 +507,7 @@
         {"at": [-48, 175], "entries": [[18, 18], [-6, -24]], "objectives": [[6, 0], [-3, 13], [6, 11]], "node": "zollturm"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 210, "waves": [{"delay": 25, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 315, "waves": [{"delay": 25, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -518,7 +518,7 @@
       "prop": "prop_cargo_handcart",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -535,7 +535,7 @@
         {"at": [8, 175], "entries": [[24, 6], [-13, 22], [-24, -6]], "objectives": [[6, 0], [-2, 6], [-11, -7]], "node": "zollturm"}
       ],
       "stages": [
-        {"id": "s_collect", "text": "Fuehre die Bewohner hinaus", "goal": "collect", "time": 170, "waves": [{"delay": 30, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "BEWOHNER", "counter": "Erledigt"}
+        {"id": "s_collect", "text": "Fuehre die Bewohner hinaus", "goal": "collect", "time": 255, "waves": [{"delay": 30, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "BEWOHNER", "counter": "Erledigt"}
       ]
     },
     {
@@ -546,7 +546,7 @@
       "prop": "prop_cargo_handcart",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -563,7 +563,7 @@
         {"at": [-28, 213], "entries": [[25, 0], [6, 22]], "path": [[0, 0], [48, 0], [62, 34]], "node": "zollturm"}
       ],
       "stages": [
-        {"id": "s_escort", "text": "Begleite den Versorgungswagen", "goal": "escort", "time": 240, "waves": [{"progress": 0.4, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}], "marker": "WAGEN"}
+        {"id": "s_escort", "text": "Begleite den Versorgungswagen", "goal": "escort", "time": 360, "waves": [{"progress": 0.4, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}], "marker": "WAGEN"}
       ]
     },
     {
@@ -574,7 +574,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -590,7 +590,7 @@
         {"at": [-21, 163], "entries": [[12, 22], [24, -6]], "objectives": [[-3, 13], [4, -4], [6, 11]], "node": "zollturm"}
       ],
       "stages": [
-        {"id": "s_defend", "text": "Verteidige die Stuetzen", "goal": "defend", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 1}, {"enemy": "glider_scout", "count": 1}]}], "marker": "STUETZE"}
+        {"id": "s_defend", "text": "Verteidige die Stuetzen", "goal": "defend", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 1}, {"enemy": "glider_scout", "count": 1}]}], "marker": "STUETZE"}
       ]
     },
     {
@@ -601,7 +601,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -619,7 +619,7 @@
         {"at": [6, 201], "entries": [[24, 6], [-22, 12], [13, -22]], "objectives": [[9, 0], [-11, -7], [9, -9]], "node": "zollturm"}
       ],
       "stages": [
-        {"id": "s_deliver", "text": "Bring die Munition zum Geschuetz", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "MUNITION", "counter": "Erledigt"}
+        {"id": "s_deliver", "text": "Bring die Munition zum Geschuetz", "goal": "deliver", "time": 255, "waves": [{"delay": 20, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "MUNITION", "counter": "Erledigt"}
       ]
     },
     {
@@ -630,7 +630,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -648,7 +648,7 @@
         {"at": [12, 196], "entries": [[24, 6], [0, 25], [-25, 0]], "objectives": [[9, 0], [-3, 13], [9, -9]], "node": "fischmarkt"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -659,7 +659,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -676,7 +676,7 @@
         {"at": [28, 142], "entries": [[6, -24], [5, 20]], "objectives": [[9, -9], [6, 11], [-3, 5]], "node": "fischmarkt"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Raeume die Strasse frei", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "SCHUTT", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Raeume die Strasse frei", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "SCHUTT", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -687,7 +687,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 90,
       "weight": 1,
@@ -704,7 +704,7 @@
         {"at": [-16, 216], "entries": [[0, 25], [6, -24]], "objectives": [[-3, 13], [-8, -5], [9, -9]], "node": "zollturm"}
       ],
       "stages": [
-        {"id": "s_deliver", "text": "Bring die Fracht in Sicherheit", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "FRACHT", "counter": "Geborgen"}
+        {"id": "s_deliver", "text": "Bring die Fracht in Sicherheit", "goal": "deliver", "time": 255, "waves": [{"delay": 20, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "FRACHT", "counter": "Geborgen"}
       ]
     },
     {
@@ -715,7 +715,7 @@
       "prop": "prop_cargo_handcart",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -733,7 +733,7 @@
         {"at": [-43, 166], "entries": [[6, 24], [-25, 0]], "objectives": [[-3, 13], [-11, -7], [-13, 3]], "node": "zollturm"}
       ],
       "stages": [
-        {"id": "s_defend", "text": "Schuetze die Hafenarbeiter", "goal": "defend", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 1}, {"enemy": "glider_scout", "count": 1}]}], "marker": "HAFENARBEITER"}
+        {"id": "s_defend", "text": "Schuetze die Hafenarbeiter", "goal": "defend", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 1}, {"enemy": "glider_scout", "count": 1}]}], "marker": "HAFENARBEITER"}
       ]
     },
     {
@@ -744,7 +744,7 @@
       "prop": "enemies/skybrass/sky_anchor",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 60,
       "weight": 1.3,
@@ -760,7 +760,7 @@
         {"at": [10, 185], "entries": [[18, 18], [-24, -6], [18, -18]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "zollturm"}
       ],
       "stages": [
-        {"id": "s_valves", "text": "Aktiviere die Anker", "goal": "valves", "time": 210, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "ANKER", "action": "Anker ausloesen", "counter": "Ausgeloest"}
+        {"id": "s_valves", "text": "Aktiviere die Anker", "goal": "valves", "time": 315, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "ANKER", "action": "Anker ausloesen", "counter": "Ausgeloest"}
       ]
     },
     {
@@ -771,7 +771,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -791,7 +791,7 @@
         {"at": [-41, 202], "entries": [[-6, -24], [22, -12]], "objectives": [[6, 0], [9, -9], [-9, 2]], "node": "zollturm"}
       ],
       "stages": [
-        {"id": "s_defend", "text": "Halte Lager und Krane", "goal": "defend", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 1}, {"enemy": "glider_scout", "count": 1}]}], "marker": "LAGER"}
+        {"id": "s_defend", "text": "Halte Lager und Krane", "goal": "defend", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 1}, {"enemy": "glider_scout", "count": 1}]}], "marker": "LAGER"}
       ]
     },
     {
@@ -802,7 +802,7 @@
       "prop": "prop_barrels",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -813,7 +813,7 @@
       "followUps": [{"event": "ruine_stuetzen_hafenviertel", "after": ["success", "partial"], "weight": 4}],
       "ruins": ["haus", "turm", "wahrzeichen", "bauwerk"],
       "stages": [
-        {"id": "s_deliver", "text": "Birg die Ladung", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "LADUNG", "counter": "Geborgen"}
+        {"id": "s_deliver", "text": "Birg die Ladung", "goal": "deliver", "time": 255, "waves": [{"delay": 20, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "LADUNG", "counter": "Geborgen"}
       ]
     },
     {
@@ -824,7 +824,7 @@
       "prop": "structures/signal_flare",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 45,
       "weight": 1.6,
@@ -839,7 +839,7 @@
         {"at": [-15, 192], "entries": [[24, 6], [-6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [4, 8]], "node": "zollturm"}
       ],
       "stages": [
-        {"id": "s_valves", "text": "Schalte die Relais ab", "goal": "valves", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "RELAIS", "action": "Relais abschalten", "counter": "Abgeschaltet"}
+        {"id": "s_valves", "text": "Schalte die Relais ab", "goal": "valves", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "RELAIS", "action": "Relais abschalten", "counter": "Abgeschaltet"}
       ]
     },
     {
@@ -849,7 +849,7 @@
       "announce": "Eine Ruine droht auf die Strasse zu kippen!",
       "prop": "prop_crates",
       "phases": ["encounter"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -859,7 +859,7 @@
       "zone": "rear",
       "when": {"destroyed": 1},
       "stages": [
-        {"id": "stuetzen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 180, "amount": 9, "marker": "STUETZBALKEN", "counter": "Gestuetzt", "waves": [{"delay": 30, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}]}
+        {"id": "stuetzen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 270, "amount": 9, "marker": "STUETZBALKEN", "counter": "Gestuetzt", "waves": [{"delay": 30, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}]}
       ]
     },
     {
@@ -869,7 +869,7 @@
       "announce": "Eine Ruine droht auf die Strasse zu kippen!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -878,7 +878,7 @@
       "success": {"progress": 0.05, "repair": {"@": 0.3}},
       "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 200, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}]}
+        {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 300, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}]}
       ]
     },
     {
@@ -888,7 +888,7 @@
       "announce": "Hier fehlt ein Haus. Packt mit an!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -897,7 +897,7 @@
       "success": {"repair": {"@": 0.6}, "text": "Dieses Haus steht bald wieder."},
       "partial": {"repair": {"@": 0.3}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 220, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
+        {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 330, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
       ]
     },
     {
@@ -907,7 +907,7 @@
       "announce": "Diebe raeumen die Baustelle leer!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -917,7 +917,7 @@
       "success": {"repair": {"@": 0.5}, "text": "Die Diebe sind weg. Hier geht es voran."},
       "partial": {"repair": {"@": 0.25}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 200, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+        {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 300, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
       ]
     }
   ]

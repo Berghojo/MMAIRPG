@@ -278,7 +278,6 @@ struct WorldEvent {
     int id = 0;
     int def = -1, site = 0, stage = 0, structure = -1;
     EncounterZone zone = EncounterZone::Count;
-    DistrictPhase bornIn = DistrictPhase::Count;
     bool engaged = false;
     float patienceLeft = 0, stageTime = 0, presence = 0;
     float integrity = 0, maxIntegrity = 1;
@@ -1075,6 +1074,7 @@ private:
     float stageAmount(const WorldEvent& e) const;
     float stageTimeLimit(const WorldEvent& e) const;
     std::string eventPlace(const WorldEvent& e) const;
+    void yieldToColossus();
     void leavePastPhase();
     void updateDistrict(float dt);
     void noticePhase();
@@ -1163,7 +1163,6 @@ private:
     mm::Vec2 raidGoal(const WorldEvent& e, int member) const;
     mm::Vec2 raidCourse(Actor& a, float dt);
     void raidObjective(Actor& a, const EnemyDef& def, float dt);
-    bool silencedByTitan(const WorldEvent& e) const;
     std::vector<int> warbandOf(const EventWave& wave, int raiders, int waveNumber) const;
     void updateEnemyWorld(float dt);
     bool underWater(const Actor& a) const;

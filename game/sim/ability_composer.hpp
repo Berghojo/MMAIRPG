@@ -64,5 +64,8 @@ std::string rankTooltip(const ComposedAbility& ability, const EvolutionRank& ran
 std::string movementSummary(const SkillDef& def);
 /** What the ability does, one line per effect. */
 std::vector<std::string> effectSummary(const SkillDef& def);
+const char* classIdentityName(int classIndex);
+const char* classThemeName(int classIndex, int direction);
+std::string themeSummary(const SkillDef& def);
 
 }  // namespace game

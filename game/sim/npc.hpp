@@ -24,13 +24,14 @@ namespace game {
 
 class WorldSim;
 
-constexpr int NPC_BUBBLE_TARGET = 160;
+constexpr int NPC_DEFAULT_COUNT = 500;
+constexpr int NPC_BUBBLE_TARGET = 80;
 constexpr float NPC_BUBBLE_RADIUS = 80.0f;
 constexpr float NPC_BUBBLE_SPAWN_MIN = 42.0f;
 constexpr float NPC_BUBBLE_SPAWN_MIN_HIDDEN = 22.0f;
 constexpr float NPC_BUBBLE_VIEW_COS = 0.64f;
 constexpr float NPC_BUBBLE_NEAR_RING = 30.0f;
-constexpr int NPC_BUBBLE_NEAR_TARGET = 52;
+constexpr int NPC_BUBBLE_NEAR_TARGET = 24;
 constexpr float NPC_BUBBLE_DESPAWN = 150.0f;
 constexpr float NPC_BUBBLE_INTERVAL = 0.5f;
 constexpr int NPC_BUBBLE_PER_PASS = 16;
@@ -102,6 +103,7 @@ struct Npc {
     float stuckDist = 0;    // distance to the waypoint when the current no-progress spell began
     int stuckIndex = -1;    // waypoint index of that spell (-1: not moving)
     uint8_t unstick = 0;    // escalation stage reached in this spell
+    bool trapped = false;
     bool giveUp = false;    // move() asks the serial phase for a new destination
     float ghost = 0;        // seconds left of walking without local avoidance (last-resort nudge)
     // perception
@@ -224,6 +226,7 @@ public:
         float gatherRadius = 24;
         mm::Vec2 front;
         int soldiers = 0;
+        float residents = 1;
     };
     void setMood(const TownMood& mood) { mood_ = mood; }
     void closeBuildings(std::vector<int> buildings);
@@ -298,6 +301,12 @@ private:
     bool clearLine(mm::Vec2 a, mm::Vec2 b, float maxLen) const;
     void recycleAroundPlayers(float dt, float hour);
     bool recyclable(const Npc& n) const;
+    bool movedOut(const Npc& n) const;
+    void emptyStreets();
+    void goIndoorsUnseen(Npc& n);
+    void freeTrapped();
+    bool unseen(mm::Vec2 at) const;
+    int nodeAround(const Npc& n, mm::Vec2 centre, float nearest, float farthest, uint32_t salt);
     bool bubbleSpot(const Npc& n, const Observer& p, bool preferInner, mm::Vec2& out) const;
     void releaseSeat(Npc& n);
     void releaseIndoorSpot(Npc& n);
@@ -322,7 +331,7 @@ private:
     mm::Vec2 plazaLo_{1e9f, 1e9f}, plazaHi_{-1e9f, -1e9f};
     std::vector<mm::Vec2> positions_;        // snapshot for the spatial hash
     std::vector<mm::Vec2> velocities_;
-    std::vector<int> scratchDue_, scratchNodes_;
+    std::vector<int> scratchDue_, scratchNodes_, scratchGoals_;
     SpatialHash hash_;
     std::vector<mm::Collider> movingObstacles_;
     TownMood mood_;

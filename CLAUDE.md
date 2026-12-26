@@ -237,7 +237,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   culling, MDI) over more CPU draw calls. When changing performance-relevant code, state the expected
   effect, and measure with `--profile` where a GPU is available.
 - Commits: English, imperative subject, body explaining why. Work on a feature branch; the default
-  branch is `ccr-422ff194-rb9x6x` (there is no `main`). Open PRs, don't merge without the user.
+  branch is `master`. Open PRs, don't merge without the user.
 
 ## Gameplay code
 
@@ -320,7 +320,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   instruction, the waypoint and the ground ring. Keep markers sparse: the red mark (`Kit::attackMark`) means "can be damaged right now" and sits only on titan parts and the nearest open foot, never on ordinary enemies. A new `EventGoal` or titan state needs its sentence there.
   On the ground (`game/sim/ground_marks.*`, drawn by `Game::addGroundMarks`): the current target, open titan parts and the open foot stand in a thin red ring
   (`GroundMarker::Outline`, like Guild Wars 2; orange filled shapes stay reserved for attacks), everything airborne casts a soft shade (`GroundMarker::Shade`) on the floor below it.
-- During `encounter` no district events run (`"events": 0` in `assets/districts/*.json`), running ones vanish without a price (`silencedByTitan`). The zone events stay in the files:
+- During `encounter` no district events run (`"events": 0` in `assets/districts/*.json`), running ones fail when it rises (`yieldToColossus`). The zone events stay in the files:
   a number above 0 brings them back, `--ereignis` starts one by hand. Parts of a titan (`partRoots`) never travel: they sink when it sets out and rise again at its next stop.
 - Districts and titans (docs/WELTEREIGNISSE.md): `assets/districts/<map>.json` -> `game/content/district_defs.*` (strict loader) -> `game/sim/district_world.*`
   (`DistrictWorld`: phases, structures, flags, contributions, runs for all maps, saved) and `game/sim/colossal_sim.cpp` (the boss: parts, telegraphs, stages, `raze`). A `structures` entry has either `model` (placed set piece with one model per state, `tools/blender/structures/<map>.py`) or

@@ -269,8 +269,10 @@ struct AnimationAccent {
 struct EvolutionLook {
     std::array<mm::Vec3, EVOLUTION_DIRECTIONS> colour{};
     std::array<uint8_t, EVOLUTION_DIRECTIONS> rank{};
+    std::array<float, EVOLUTION_DIRECTIONS> theme{};
+    uint8_t bridges = 0;
     mm::Vec3 blend{1, 1, 1};
-    float strength = 0;  // 0 = the plain ability .. 1 = everything invested
+    float strength = 0;
     float size = 1;
     int gears = 0, arcs = 0, embers = 0, ghosts = 0;
 };

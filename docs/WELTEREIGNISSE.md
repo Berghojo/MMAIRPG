@@ -9,7 +9,7 @@ dort ist und auch zwischen zwei Sitzungen (Spielstand).
 | --- | --- | --- |
 | `normal` | 180 bis 360 | Alltag, kleine Ereignisse, deren Ausgang Folgen hinterlaesst |
 | `escalation` | 5 bis 10 | Vorzeichen, mehr Gegner, Bewohner bleiben weg, die Folgen verkuerzen oder verlaengern die Phase |
-| `encounter` | 24 bis 26 | Der Titan zieht durch die Stadt zu seinem Ziel |
+| `encounter` | 34 bis 36 | Der Titan zieht durch die Stadt zu seinem Ziel |
 | `aftermath` | 15 bis 30 | Truemmer, Verletzte, je nach Sieg oder Niederlage andere Ereignisse |
 | `reconstruction` | 45 bis 90 | Bauwerke wachsen sichtbar zurueck, Spieler helfen und beschleunigen |
 | `restored` | 15 bis 30 | Fest, Haendler, danach wieder Alltag |
@@ -39,11 +39,11 @@ Alle Werte stehen in `assets/districts/<karte>.json` (`phases`), ein Fehler in d
   ihn ungeschuetzt; das zaehlt als Teilnahme und loest keine Frist aus (`heroesAtColossus`).
 - Ausgaenge: unterwegs besiegt (`Repelled`), am Ziel besiegt (`Won`), Ziel verloren (`Lost`), Zeit abgelaufen (`Expired`). Jeder richtet anders
   viel Schaden an und fuehrt zu anderem Lohn und Wiederaufbau.
-- Ein begonnener Kampf ruht nie: Hat ein Held den Titanen getroffen und ist 30 Sekunden lang kein lebender Held mehr in seiner Naehe
+- Ein begonnener Kampf ruht nie: Hat ein Held den Titanen getroffen und ist 90 Sekunden lang kein lebender Held mehr in seiner Naehe
   (`DESERTION_SECONDS`), ist der Kampf verloren (`Lost`), auch nach einem Kartenwechsel. Hat ihn noch niemand getroffen, zieht er weiter.
 
 - Wer sich dem Titanen wieder naehert, haelt die Frist an: Sie beginnt neu, sobald ein Held ihm mindestens 5 m naeher
-  kommt als zuvor. Was der Titan selbst laeuft, wird angerechnet; blosses Umherstreifen zaehlt nicht. Auch ein Held im
+  kommt als zuvor. Was der Titan selbst laeuft, zaehlt weder fuer noch gegen ihn; blosses Umherstreifen zaehlt nicht. Auch ein Held im
   Luftabwurf haelt sie an.
 
 ## Rueckkehr nach dem Tod: der Luftabwurf
@@ -75,10 +75,11 @@ was in `girth` Metern an der Linie steht, stuerzt ein, wenn er vorbeikommt.
 
 ## Die drei Kampfzonen
 
-Waehrend der Titan kaempft, ruhen alle anderen Ereignisse: `"events": 0` in der Phase `encounter` jeder Bezirksdatei. Was beim Ausbruch noch laeuft, verschwindet
-samt Gegnern, ohne Preis und ohne Fehlschlag (`silencedByTitan`). Damit fallen auch Sperren, Barrikaden und Lockungen weg, der Titan waehlt seinen Weg allein.
+Erhebt sich der Titan, scheitern alle laufenden Ereignisse (`yieldToColossus`, event_sim.cpp), und bis zum Ende des Kampfes beginnt kein neues: `events` der Phase
+`encounter` steht in allen Bezirken auf 0. Die Kampfereignisse selbst sind noch da und lassen sich mit einem Wert ueber 0 wieder zuschalten; der Rest dieses Abschnitts
+beschreibt sie.
 
-Die Ereignisse der Kampfzonen stehen weiter in den Dateien (`--ereignis` startet eines von Hand). Wer `events` ueber 0 setzt, bekommt sie zurueck: vor ihm (`front`: sperren, raeumen, locken), bei ihm (`active`: Teile, Geraete, Druck) und
+Dann laufen rund um den Titanen mehrere Ereignisse zugleich: vor ihm (`front`: sperren, raeumen, locken), bei ihm (`active`: Teile, Geraete, Druck) und
 hinter ihm (`rear`: retten, loeschen, bergen). Alle 45 bis 90 Sekunden kommt eine neue Gelegenheit. `when` prueft Leben, ob er schon am Ziel ist, und die Zahl der Ruinen, `scaling` passt Menge
 und Zeit an die Zahl der Helden an, `followUps` ruft je nach Ausgang das naechste, und was gerade lief, kommt seltener. Jedes Ereignis kennt Erfolg, Teilerfolg, Fehlschlag und Zeitablauf (`success`, `partial`, `failure`,
 `timeout`). Der Lohn richtet sich nach dem eigenen Anteil; wer nur dabeisteht, geht leer aus.
@@ -97,7 +98,7 @@ Jedes ungeloeste Ereignis hat einen Preis. Nennt die Datei keinen (`failure`, `t
 waechst der Druck, im Alltag und in der Eskalation die Gefahr, Nachwehen und Wiederaufbau dauern laenger (hoechstens die laengste Dauer der Phase), das Fest endet
 frueher. Weggehen haelt die Uhr eines begonnenen Ereignisses nicht an, und wer die Karte wechselt, gibt es verloren.
 
-Bewohner fliehen vor dem Titanen und koennen sterben, Stadtwachen ruecken in Trupps an und fallen (`npc_battle.cpp`). Im Wiederaufbau entstehen Baustellen nur dort, wo wirklich
+`townsfolk` je Phase ist der Anteil der Bewohner, der in der Stadt bleibt (`TownMood::residents`); die uebrigen gehen nach Hause. Bewohner fliehen vor dem Titanen und koennen sterben, Stadtwachen ruecken in Trupps an und fallen (`npc_battle.cpp`). Im Wiederaufbau entstehen Baustellen nur dort, wo wirklich
 etwas zerstoert wurde (`reconstruction.cpp`).
 
 | Begriff aus dem Auftrag | im Code |

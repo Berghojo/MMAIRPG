@@ -34,7 +34,7 @@ struct PartStatus {
 };
 
 /** A fight that heroes have joined is lost once none of them has been near the titan for this long. */
-constexpr float DESERTION_SECONDS = 30.0f;
+constexpr float DESERTION_SECONDS = 90.0f;
 
 struct EncounterStatus {
     bool active = false;

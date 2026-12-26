@@ -5,6 +5,7 @@
 #include "engine/core/vecmath.hpp"
 #include "game/sim/ability.hpp"
 #include "game/sim/anim_layers.hpp"
+#include "game/sim/classes.hpp"
 
 namespace game {
 
@@ -174,13 +175,16 @@ void lanternPulse(SkillPose& p, float t, const Def& d, float) {
 void aetherInfusion(SkillPose& p, float t, const Def& d, float side) {
     const Beats b(d);
     bothArms(p, t, b);
-    armL(p, track(t, {{0, 0.4f}, {b.wind * 0.6f, 1.05f}, {b.wind, 1.25f}, {b.hit - 0.08f, 0.7f}, {b.hit, 1.6f, E::Out}, {b.recover, 1.5f}, {b.end, 0.4f}}),
-         track(t, {{0, 0.1f}, {b.wind, -0.25f}, {b.hit - 0.08f, 0.7f}, {b.hit, 0.05f, E::Out}, {b.end, 0.1f}}), track(t, {{0, 0.7f}, {b.wind, 1.95f}, {b.hit, 0.15f, E::Out}, {b.end, 0.7f}}));
-    armR(p, track(t, {{0, 0.6f}, {b.wind, 0.9f}, {b.hit, 0.35f}, {b.end, 0.6f}}), track(t, {{0, -0.3f}, {b.hit, -0.75f}, {b.end, -0.3f}}), 0.7f);
-    p.chestYaw = track(t, {{0, 0}, {b.wind, 0.35f}, {b.hit, -0.45f, E::Out}, {b.end, 0}});
-    p.headPitch = 0.28f * bump(0.0f, 0.1f, b.wind, b.wind + 0.12f, t);
-    p.spineRoll = 0.16f * side * bump(b.wind, b.wind + 0.08f, b.arrive, b.arrive + 0.12f, t);
-    p.drop = 0.12f * bump(b.wind - 0.05f, b.wind + 0.05f, b.hit, b.recover, t);
+    armR(p, track(t, {{0, 0.6f}, {b.wind, 1.35f}, {b.hit - 0.06f, 1.85f}, {b.hit, 2.25f, E::Out}, {b.recover, 2.05f}, {b.end, 0.6f}}),
+         track(t, {{0, -0.3f}, {b.wind, -0.4f}, {b.hit, -0.22f, E::Out}, {b.end, -0.3f}}),
+         track(t, {{0, 0.7f}, {b.wind, 1.1f}, {b.hit, 0.35f, E::Out}, {b.end, 0.7f}}));
+    armL(p, track(t, {{0, 0.4f}, {b.wind * 0.6f, 0.95f}, {b.wind, 1.15f}, {b.hit - 0.08f, 0.85f}, {b.hit, 1.45f, E::Out}, {b.recover, 1.35f}, {b.end, 0.4f}}),
+         track(t, {{0, 0.1f}, {b.wind, -0.2f}, {b.hit - 0.08f, 0.5f}, {b.hit, 0.75f, E::Out}, {b.end, 0.1f}}),
+         track(t, {{0, 0.7f}, {b.wind, 1.6f}, {b.hit, 0.25f, E::Out}, {b.end, 0.7f}}));
+    p.chestYaw = track(t, {{0, 0}, {b.wind, 0.3f}, {b.hit, -0.35f, E::Out}, {b.end, 0}});
+    p.headPitch = 0.22f * bump(0.0f, 0.1f, b.wind, b.wind + 0.12f, t);
+    p.spineRoll = 0.14f * side * bump(b.wind, b.wind + 0.08f, b.arrive, b.arrive + 0.12f, t);
+    p.drop = 0.10f * bump(b.wind - 0.05f, b.wind + 0.05f, b.hit, b.recover, t);
     strideLegs(p, t, d, {.forward = 0.1f, .side = -side, .reach = 0.27f, .lift = 0.1f, .steps = 2, .first = side > 0 ? 0 : 1, .width = 0.08f});
 }
 
@@ -431,15 +435,17 @@ void cloudPath(SkillPose& p, float t, const Def& d, float) {
     const Beats b(d);
     bothArms(p, t, b);
     const float run = bump(b.wind - 0.05f, b.wind + 0.05f, b.arrive - 0.06f, b.arrive + 0.04f, t), stop = bump(b.arrive - 0.05f, b.arrive + 0.05f, b.recover, b.end, t);
-    armR(p, track(t, {{0, 0.5f}, {b.wind, -0.35f}, {b.arrive - 0.08f, -0.55f}, {b.arrive + 0.06f, 1.2f, E::Out}, {b.end, 0.5f}}),
-         track(t, {{0, -0.2f}, {b.wind, -0.55f}, {b.arrive - 0.08f, -0.7f}, {b.arrive + 0.06f, -1.1f, E::Out}, {b.end, -0.2f}}),
-         track(t, {{0, 0.85f}, {b.wind, 0.4f}, {b.arrive, 0.25f}, {b.end, 0.85f}}));
-    armL(p, track(t, {{0, 0.65f}, {b.wind, 0.35f}, {b.arrive, 0.2f}, {b.end, 0.65f}}), track(t, {{0, -0.2f}, {b.wind, -0.45f}, {b.arrive, -0.5f}, {b.end, -0.2f}}), 0.7f);
-    p.spinePitch = 0.62f * run - 0.08f * stop;
+    armR(p, track(t, {{0, 0.5f}, {b.wind, -0.28f}, {b.arrive - 0.08f, -0.42f}, {b.arrive + 0.06f, 1.32f, E::Out}, {b.end, 0.5f}}),
+         track(t, {{0, -0.2f}, {b.wind, -0.45f}, {b.arrive - 0.08f, -0.58f}, {b.arrive + 0.06f, 0.35f, E::Out}, {b.end, -0.2f}}),
+         track(t, {{0, 0.85f}, {b.wind, 0.65f}, {b.arrive, 0.18f}, {b.end, 0.85f}}));
+    armL(p, track(t, {{0, 0.65f}, {b.wind, 0.45f}, {b.arrive - 0.08f, 0.4f}, {b.arrive + 0.06f, 1.25f, E::Out}, {b.end, 0.65f}}),
+         track(t, {{0, -0.2f}, {b.wind, -0.35f}, {b.arrive - 0.08f, -0.4f}, {b.arrive + 0.06f, 0.15f, E::Out}, {b.end, -0.2f}}),
+         track(t, {{0, 0.9f}, {b.wind, 1.05f}, {b.arrive + 0.06f, 0.45f, E::Out}, {b.end, 0.9f}}));
+    p.spinePitch = 0.58f * run - 0.08f * stop;
     p.pelvisPitch = 0.16f * run;
-    p.headPitch = -0.34f * run;
-    p.chestYaw = -0.5f * run - 0.25f * stop;
-    p.drop = 0.18f * run + 0.2f * stop;
+    p.headPitch = -0.32f * run;
+    p.chestYaw = track(t, {{0, 0}, {b.wind, -0.65f}, {b.arrive - 0.06f, -0.75f}, {b.arrive + 0.06f, 0.55f, E::Out}, {b.end, 0}});
+    p.drop = 0.2f * run + 0.22f * stop;
     strideLegs(p, t, d, {.reach = 0.52f, .lift = 0.18f, .steps = 3, .first = 1, .width = 0.03f});
 }
 
@@ -509,6 +515,79 @@ float clipEffectEnd(const SkillDef& clip) {
 }
 
 float along(float t, float t0, float t1, float v0, float v1) { return t1 > t0 ? v0 + (v1 - v0) * std::clamp((t - t0) / (t1 - t0), 0.0f, 1.0f) : v1; }
+
+void applyClassReach(SkillPose& pose, ClassId cls, float open) {
+    switch (cls) {
+        case ClassId::Bollwerk:
+            pose.rOut -= 0.55f * open;
+            pose.rFwd += 0.18f * open;
+            pose.lFwd += 0.14f * open;
+            return;
+        case ClassId::Feldscher:
+            pose.rFwd += 0.32f * open;
+            pose.lOut += 0.48f * open;
+            return;
+        case ClassId::Klinge:
+            pose.lOut += 0.62f * open;
+            pose.rOut -= 0.62f * open;
+            return;
+        case ClassId::Schuetze:
+            if (pose.rifleGrip || pose.rifleAim) {
+                pose.scope = std::min(1.0f, pose.scope + 0.25f * open);
+                pose.spinePitch -= 0.08f * open;
+                return;
+            }
+            pose.lOut += 0.35f * open;
+            return;
+        case ClassId::Ronin:
+            pose.chestYaw += 0.36f * open;
+            pose.rFwd += 0.16f * open;
+            pose.lFwd += 0.16f * open;
+            return;
+        case ClassId::Count: return;
+    }
+}
+
+void applyThemePosture(SkillPose& pose, ClassId cls, const std::array<float, EVOLUTION_DIRECTIONS>& theme, float travel, float impact) {
+    const float flow = theme[0], power = theme[1], anchor = theme[2];
+    switch (cls) {
+        case ClassId::Bollwerk:
+            pose.spinePitch += 0.12f * flow * travel;
+            pose.rFwd += 0.16f * power * impact;
+            pose.lFwd += 0.18f * anchor * impact;
+            pose.drop += 0.05f * anchor * std::max(travel, impact);
+            return;
+        case ClassId::Feldscher:
+            pose.spineRoll += 0.08f * flow * travel;
+            pose.rFwd += 0.22f * power * impact;
+            pose.spinePitch -= 0.07f * anchor * impact;
+            pose.lOut += 0.16f * anchor * impact;
+            return;
+        case ClassId::Klinge:
+            pose.spinePitch += 0.14f * flow * travel;
+            pose.drop += 0.05f * flow * travel + 0.04f * anchor * impact;
+            pose.chestYaw += 0.16f * power * impact;
+            pose.lOut += 0.14f * power * impact;
+            pose.rOut -= 0.14f * power * impact;
+            return;
+        case ClassId::Schuetze:
+            pose.spinePitch += 0.12f * flow * travel;
+            if (pose.rifleGrip || pose.rifleAim) {
+                pose.scope = std::min(1.0f, pose.scope + 0.2f * power * impact);
+                pose.spinePitch -= 0.06f * anchor * impact;
+            }
+            pose.drop += 0.035f * anchor * std::max(travel, impact);
+            return;
+        case ClassId::Ronin:
+            pose.spinePitch += 0.11f * flow * travel;
+            pose.chestYaw += 0.22f * power * impact;
+            pose.rFwd += 0.12f * power * impact;
+            pose.lFwd += 0.12f * power * impact;
+            pose.drop += 0.055f * anchor * std::max(travel, impact);
+            return;
+        case ClassId::Count: return;
+    }
+}
 }  // namespace
 
 float AnimationEventController::clipTime(const SkillDef& evolved, const SkillDef& clip, float sec) {
@@ -527,22 +606,23 @@ float AnimationEventController::clipTime(const SkillDef& evolved, const SkillDef
 
 void AnimationEventController::addAccent(SkillPose& pose, const SkillDef& evolved, const SkillDef& clip, float sec) {
     const AnimationAccent& accent = evolved.accent;
+    const ClassId cls = classOfAbility(evolved.look);
+    float travelSwell = 0;
     if (const MotionDef* stage = movingStage(evolved, sec)) {
         const float share = (sec - stage->start) / std::max(stage->end - stage->start, 1e-3f);
-        const float swell = std::sin(share * mm::PI);
+        travelSwell = std::sin(share * mm::PI);
         const bool main = stage == &evolved.motion;
-        pose.spinePitch += accent.lean * swell;
-        pose.drop += accent.crouch * swell;
-        pose.chestYaw += accent.twist * swell * (main ? 1.0f : -1.0f);
-        if (main) pose.spin += 2 * mm::PI * std::round(accent.spins) * share * share * (3 - 2 * share);
-        if (!main && stage->mode == MotionMode::Leap) pose.legOverride = std::max(pose.legOverride, swell);
+        pose.spinePitch += accent.lean * travelSwell;
+        pose.drop += accent.crouch * travelSwell;
+        pose.chestYaw += accent.twist * travelSwell * (main ? 1.0f : -1.0f);
+        const float spins = cls == ClassId::Klinge ? std::min(std::round(accent.spins), 2.0f) : 0.0f;
+        if (main && spins > 0 && stage->mode != MotionMode::Teleport) pose.spin += 2 * mm::PI * spins * share * share * (3 - 2 * share);
+        if (!main && stage->mode == MotionMode::Leap) pose.legOverride = std::max(pose.legOverride, travelSwell);
     }
-    if (accent.reach > 0) {
-        constexpr float REACH_SECONDS = 0.22f, WIDEST = 0.7f;
-        const float open = std::exp(-std::pow((sec - evolved.impact) / REACH_SECONDS, 2.0f)) * accent.reach * WIDEST;
-        pose.lOut += open;
-        if (!pose.rifleGrip) pose.rOut -= open;
-    }
+    constexpr float REACH_SECONDS = 0.22f, WIDEST = 0.55f;
+    const float impactPulse = std::exp(-std::pow((sec - evolved.impact) / REACH_SECONDS, 2.0f));
+    if (accent.reach > 0) applyClassReach(pose, cls, impactPulse * std::min(accent.reach, 1.0f) * WIDEST);
+    applyThemePosture(pose, cls, evolved.evolution.theme, travelSwell, impactPulse);
     for (int i = 0; i < evolved.markerCount; ++i) {
         const AbilityMarker& m = evolved.markers[size_t(i)];
         if (m.cue == AbilityCue::Shot && m.time > clipEffectEnd(clip)) pose.recoil = std::max(pose.recoil, recoilKick(sec - m.time));

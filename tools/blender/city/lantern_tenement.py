@@ -16,13 +16,27 @@ FLOORS = (
 )
 z = 0.4
 for f, (x, y, w, d, wall) in enumerate(FLOORS):
-    p.box(wall, (x, y, z + 1.75), (w, d, 3.5))
-    p.box("timber", (x, y, z + 3.55), (w + 0.7, d + 0.7, 0.3))
+    fh = 4.4 if f == 0 else 3.5
+    if f == 0:
+        p.hollow_room(wall, "planks_dark", "timber", (x, y, z), (w, d, fh), wall_t=0.65,
+                      portals=("S", "N"), portal_w=3.2, portal_h=3.6, frame_mat="timber", ramp_len=2.0, ramp_drop=1.4)
+        p.box("planks_dark", (-4.4, 0.2, z + 0.55), (1.2, 6.2, 1.1))
+        p.box("planks", (-4.4, 0.2, z + 1.12), (1.4, 6.4, 0.10))
+        for sy in (-2.0, 2.0):
+            p.box("timber", (3.4, sy, z + 0.42), (2.0, 1.1, 0.84))
+            p.hanging_lantern((3.4, sy, z + 3.2), scale=0.65)
+        p.hanging_lantern((-2.2, 0.0, z + 3.2), scale=0.75)
+        p.box("timber", (x, y, z + fh + 0.05), (w + 0.7, d + 0.7, 0.3))
+    else:
+        p.box(wall, (x, y, z + 1.75), (w, d, 3.5))
+        p.box("timber", (x, y, z + 3.55), (w + 0.7, d + 0.7, 0.3))
     for sx in (-1, 1):
         for sy in (-1, 1):
-            p.box("timber", (x + sx * w / 2, y + sy * d / 2, z + 1.75), (0.4, 0.4, 3.5))
+            p.box("timber", (x + sx * w / 2, y + sy * d / 2, z + fh * 0.5), (0.4, 0.4, fh))
     for k in range(4):
         wx = x + (k - 1.5) * w * 0.24
+        if f == 0 and abs(wx - x) < 2.2:
+            continue
         if (k + f) % 4:
             p.box("amber_window", (wx, y - d / 2 - 0.03, z + 1.9), (1.2, 0.12, 1.5))
             p.box("timber", (wx, y - d / 2 - 0.1, z + 1.05), (1.6, 0.3, 0.16))
@@ -46,7 +60,7 @@ for f, (x, y, w, d, wall) in enumerate(FLOORS):
             cx = bx + (k - 1.5) * 1.4
             p.quad_sheet(cloth, (cx - 0.5, y - d / 2 - 1.9, z + 2.5), (cx + 0.5, y - d / 2 - 1.9, z + 2.5),
                          (cx + 0.5, y - d / 2 - 1.95, z + 1.35), (cx - 0.5, y - d / 2 - 1.95, z + 1.35))
-    z += 3.7
+    z += fh + 0.2
 for x, h0, h1, mat in ((-5.4, 6.0, 14.5, "neon_red"), (5.6, 12.0, 21.0, "neon_red"), (-3.8, 19.0, 25.0, "neon_teal")):
     p.box("iron", (x, -7.5, (h0 + h1) / 2), (1.9, 0.5, h1 - h0 + 0.5))
     for k in range(int((h1 - h0) / 1.7)):
@@ -59,6 +73,6 @@ p.gable("roof_tile", (0.4, -0.2, z), (9.0, 8.0), 3.4, along="X", ends="planks_da
 p.chimney((3.6, 2.2, z - 1.0), 0.6, 6.5)
 p.cyl("planks_dark", (-5.0, 3.0, 26.6), 1.4, 1.4, 2.4, segs=10)
 p.cone("copper", (-5.0, 3.0, 29.0), 1.7, 1.2, segs=10)
-p.portal(0, -5.5, 0.4, 2.0, 2.6, frame="timber")
+p.portal(0, -5.5, 0.4, 3.2, 3.6, frame="timber", open_door=True)
 p.pipe("iron_rust", [(7.4, 3.5, 0.4), (7.4, 3.5, 17.0), (5.4, 3.5, 17.0)], 0.35)
-p.finish(5000)
+p.finish(6500)

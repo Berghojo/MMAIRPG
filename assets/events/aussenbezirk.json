@@ -6,7 +6,7 @@
       "map": "aussenbezirk",
       "announce": "Ein Versorgungswagen braucht Geleit!",
       "prop": "prop_hay_wagon",
-      "patience": 240,
+      "patience": 480,
       "integrity": 220,
       "xp": 300,
       "coins": 55,
@@ -17,8 +17,8 @@
         {"at": [24, 24], "entries": [[14, 16], [16, -16], [-6, 22]], "path": [[0, 0], [40, -2], [90, 6]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite den Wagen", "goal": "escort", "time": 300, "fallback": "zurueck", "waves": [{"progress": 0.25, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"progress": 0.65, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}]},
-        {"id": "zurueck", "text": "Hol die Ladung zurueck", "goal": "hunt", "time": 120, "waves": [{"delay": 0, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
+        {"id": "geleit", "text": "Begleite den Wagen", "goal": "escort", "time": 450, "fallback": "zurueck", "waves": [{"progress": 0.25, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"progress": 0.65, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}]},
+        {"id": "zurueck", "text": "Hol die Ladung zurueck", "goal": "hunt", "time": 180, "waves": [{"delay": 0, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
       ]
     },
     {
@@ -26,7 +26,7 @@
       "name": "Die Hochzeitstorte",
       "map": "aussenbezirk",
       "announce": "Die Torte muss heil zur Hochzeit!",
-      "patience": 220,
+      "patience": 440,
       "xp": 180,
       "coins": 40,
       "prop": "prop_flower_cart",
@@ -38,7 +38,7 @@
         {"at": [-24, 24], "entries": [[-14, 16], [-16, -16], [6, 22]], "path": [[0, 0], [-40, -14], [-90, -22]]}
       ],
       "stages": [
-        {"id": "torte", "text": "Begleite die Torte - nicht rennen", "goal": "escort", "time": 240, "gentle": true}
+        {"id": "torte", "text": "Begleite die Torte - nicht rennen", "goal": "escort", "time": 360, "gentle": true}
       ]
     },
     {
@@ -46,7 +46,7 @@
       "name": "Mittagsschlaf",
       "map": "aussenbezirk",
       "announce": "Pssst! Der Kutscher macht Mittagsschlaf.",
-      "patience": 220,
+      "patience": 440,
       "xp": 200,
       "coins": 40,
       "prop": "prop_hay_wagon",
@@ -57,7 +57,7 @@
         {"at": [24, 24], "entries": [[12, 10], [12, -12], [-10, 12]]}
       ],
       "stages": [
-        {"id": "wache", "text": "Lass niemanden den Kutscher wecken", "goal": "hold", "time": 150, "amount": 45, "waves": [{"delay": 8, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}, {"delay": 30, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+        {"id": "wache", "text": "Lass niemanden den Kutscher wecken", "goal": "hold", "time": 225, "amount": 45, "waves": [{"delay": 8, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}, {"delay": 30, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
@@ -65,7 +65,7 @@
       "name": "Karren auf Abwegen",
       "map": "aussenbezirk",
       "announce": "Die Handkarren rollen ins Feld!",
-      "patience": 220,
+      "patience": 440,
       "xp": 160,
       "coins": 35,
       "prop": "prop_cargo_handcart",
@@ -76,7 +76,7 @@
         {"at": [24, 24], "entries": [[12, 10], [12, -12], [-10, 12]], "objectives": [[10, 0], [0, 12], [-6, -14], [8, -8]]}
       ],
       "stages": [
-        {"id": "fangen", "text": "Fang die ausgebuexten Karren", "goal": "collect", "time": 100, "flee": 3.5}
+        {"id": "fangen", "text": "Fang die ausgebuexten Karren", "goal": "collect", "time": 150, "flee": 3.5}
       ]
     },
     {
@@ -84,7 +84,7 @@
       "name": "Der Gurkendieb",
       "map": "aussenbezirk",
       "announce": "Haltet den Gurkendieb!",
-      "patience": 220,
+      "patience": 440,
       "xp": 180,
       "coins": 35,
       "success": {"progress": -0.04},
@@ -93,7 +93,7 @@
         {"at": [-24, 24], "entries": [[0, 0]], "objectives": [[-30, -12], [-6, 18], [14, -8], [0, 0]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Fang den Gurkendieb", "goal": "chase", "time": 75, "alias": "Gurkendieb", "waves": [{"delay": 0, "enemies": [{"enemy": "lookout", "count": 1}]}]}
+        {"id": "jagd", "text": "Fang den Gurkendieb", "goal": "chase", "time": 112, "alias": "Gurkendieb", "waves": [{"delay": 0, "enemies": [{"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
@@ -102,7 +102,7 @@
       "map": "aussenbezirk",
       "announce": "Ueber Nacht ist das Moor bis an die Felder gekrochen!",
       "prop": "prop_hay_wagon",
-      "patience": 240,
+      "patience": 480,
       "integrity": 180,
       "xp": 450,
       "coins": 60,
@@ -114,7 +114,7 @@
         {"at": [435, -14], "entries": [[-24, 6], [0, -25], [24, -6]], "objectives": [[13, 0], [-5, -3], [9, -9]]}
       ],
       "stages": [
-        {"id": "ernte", "text": "Schuetze die Ernte", "goal": "defend", "time": 240, "marker": "ERNTE", "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "reedwalker", "count": 1}, {"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}, {"delay": 80, "enemies": [{"enemy": "bog_guardian", "count": 1}]}]}
+        {"id": "ernte", "text": "Schuetze die Ernte", "goal": "defend", "time": 360, "marker": "ERNTE", "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "reedwalker", "count": 1}, {"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}, {"delay": 80, "enemies": [{"enemy": "bog_guardian", "count": 1}]}]}
       ]
     },
     {
@@ -123,7 +123,7 @@
       "map": "aussenbezirk",
       "announce": "Irrlichter locken die Kinder ins Moor!",
       "prop": "enemies/mirebound/bog_light",
-      "patience": 240,
+      "patience": 480,
       "xp": 280,
       "coins": 45,
       "success": {"progress": -0.04},
@@ -134,7 +134,7 @@
         {"at": [45, 157], "entries": [[22, 13], [-22, 12]], "objectives": [[6, 0], [-3, 13], [6, 11], [-13, 3], [-4, 4]]}
       ],
       "stages": [
-        {"id": "lichter", "text": "Fang die Irrlichter ein", "goal": "collect", "time": 160, "flee": 3.2, "marker": "IRRLICHT", "counter": "Gefangen", "waves": [{"delay": 12, "enemies": [{"enemy": "mossling", "count": 2}]}]}
+        {"id": "lichter", "text": "Fang die Irrlichter ein", "goal": "collect", "time": 240, "flee": 3.2, "marker": "IRRLICHT", "counter": "Gefangen", "waves": [{"delay": 12, "enemies": [{"enemy": "mossling", "count": 2}]}]}
       ]
     },
     {
@@ -143,7 +143,7 @@
       "map": "aussenbezirk",
       "announce": "Das Brunnenwasser schmeckt nach Moor. Reisst die Wurzeln heraus!",
       "prop": "enemies/mirebound/root_snare",
-      "patience": 240,
+      "patience": 480,
       "xp": 350,
       "coins": 45,
       "success": {"flags": {"wucherung_gestutzt": 1}, "progress": -0.05},
@@ -154,7 +154,7 @@
         {"at": [205, 529], "entries": [[6, 24], [-22, 12], [13, -22]], "objectives": [[9, 0], [-3, 13], [9, -9]]}
       ],
       "stages": [
-        {"id": "wurzeln", "text": "Reiss die drei Wurzeln heraus", "goal": "valves", "time": 180, "marker": "WURZEL", "action": "Wurzel herausreissen", "counter": "Ausgerissen", "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "mossling", "count": 2}, {"enemy": "reedwalker", "count": 1}]}]}
+        {"id": "wurzeln", "text": "Reiss die drei Wurzeln heraus", "goal": "valves", "time": 270, "marker": "WURZEL", "action": "Wurzel herausreissen", "counter": "Ausgerissen", "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "mossling", "count": 2}, {"enemy": "reedwalker", "count": 1}]}]}
       ]
     },
     {
@@ -164,7 +164,7 @@
       "announce": "Die Milch wird sauer, wenn sie noch laenger steht!",
       "prop": "prop_barrels",
       "phases": ["normal"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"progress": -0.05},
@@ -174,7 +174,7 @@
         {"at": [45, 157], "entries": [[22, 13], [-22, 12]], "objectives": [[6, 0], [-3, 13], [6, 11]]}
       ],
       "stages": [
-        {"id": "bringen", "text": "Bring die Milch zum Hof", "goal": "deliver", "time": 200, "marker": "MILCHKANNE", "counter": "Gebracht", "waves": [{"delay": 8, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "bringen", "text": "Bring die Milch zum Hof", "goal": "deliver", "time": 300, "marker": "MILCHKANNE", "counter": "Gebracht", "waves": [{"delay": 8, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -183,7 +183,7 @@
       "map": "aussenbezirk",
       "announce": "Etwas mit zu vielen Beinen steht im Kohl!",
       "phases": ["normal"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"progress": -0.05},
@@ -193,7 +193,7 @@
         {"at": [205, 529], "entries": [[6, 24], [-22, 12], [-18, -18]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Vertreibe die Moorwesen", "goal": "hunt", "time": 180, "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 3, "perExtraMember": 0.5}, {"enemy": "reedwalker", "count": 1}]}]}
+        {"id": "jagd", "text": "Vertreibe die Moorwesen", "goal": "hunt", "time": 270, "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 3, "perExtraMember": 0.5}, {"enemy": "reedwalker", "count": 1}]}]}
       ]
     },
     {
@@ -203,7 +203,7 @@
       "announce": "Die Hecke war gestern noch kniehoch!",
       "prop": "enemies/mirebound/moss_mound",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"wucherung_gestutzt": 1}, "text": "Seine Knoten bleiben jung und weich."},
@@ -213,7 +213,7 @@
         {"at": [110, 220], "entries": [[-18, 18], [15, 9], [-15, -9]], "objectives": [[6, 0], [-2, 6], [-11, -7]]}
       ],
       "stages": [
-        {"id": "stutzen", "text": "Stutze die Wucherung", "goal": "work", "time": 170, "amount": 12, "marker": "WUCHERUNG", "counter": "Gestutzt", "waves": [{"delay": 5, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "mossling", "count": 2}]}]}
+        {"id": "stutzen", "text": "Stutze die Wucherung", "goal": "work", "time": 255, "amount": 12, "marker": "WUCHERUNG", "counter": "Gestutzt", "waves": [{"delay": 5, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "mossling", "count": 2}]}]}
       ]
     },
     {
@@ -223,7 +223,7 @@
       "announce": "Die Graeben laufen ueber. Oeffnet die Schieber!",
       "prop": "prop_water_pump_fountain",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"felder_trocken": 1, "evakuiert": 1}},
@@ -233,7 +233,7 @@
         {"at": [45, 157], "entries": [[22, 13], [-22, 12]], "objectives": [[6, 0], [-3, 13], [6, 11]]}
       ],
       "stages": [
-        {"id": "schieber", "text": "Oeffne die Schieber", "goal": "valves", "time": 150, "marker": "SCHIEBER", "action": "Schieber oeffnen", "counter": "Geoeffnet", "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "schieber", "text": "Oeffne die Schieber", "goal": "valves", "time": 225, "marker": "SCHIEBER", "action": "Schieber oeffnen", "counter": "Geoeffnet", "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -243,7 +243,7 @@
       "announce": "Das Moosvolk ueberwuchert die Maschinen!",
       "prop": "prop_steam_harvester",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "integrity": 170,
@@ -254,7 +254,7 @@
         {"at": [205, 529], "entries": [[6, 24], [-22, 12], [-18, -18]], "objectives": [[9, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "halten", "text": "Schuetze die Landmaschine", "goal": "defend", "time": 160, "marker": "LANDMASCHINE", "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 4, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "reedwalker", "count": 1}, {"enemy": "mossling", "count": 2}]}]}
+        {"id": "halten", "text": "Schuetze die Landmaschine", "goal": "defend", "time": 240, "marker": "LANDMASCHINE", "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 4, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "reedwalker", "count": 1}, {"enemy": "mossling", "count": 2}]}]}
       ]
     },
     {
@@ -263,7 +263,7 @@
       "map": "aussenbezirk",
       "announce": "Aus dem Wald kommen Pilze. Zu Fuss!",
       "phases": ["escalation"],
-      "patience": 120,
+      "patience": 240,
       "xp": 300,
       "coins": 40,
       "success": {"flags": {"pilze_vertrieben": 1}},
@@ -274,7 +274,7 @@
         {"at": [45, 157], "entries": [[22, 13], [-22, 12]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Vertreibe das Moosvolk", "goal": "hunt", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 5, "perExtraMember": 0.5}, {"enemy": "reedwalker", "count": 1}]}]}
+        {"id": "jagd", "text": "Vertreibe das Moosvolk", "goal": "hunt", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 5, "perExtraMember": 0.5}, {"enemy": "reedwalker", "count": 1}]}]}
       ]
     },
     {
@@ -284,7 +284,7 @@
       "announce": "Die Strasse gehoert jetzt den Wurzeln!",
       "prop": "enemies/mirebound/root_snare",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"progress": 0.12},
@@ -293,7 +293,7 @@
         {"at": [110, 220], "entries": [[-18, 18], [15, 9], [-15, -9]], "objectives": [[6, 0], [-2, 6], [-11, -7]]}
       ],
       "stages": [
-        {"id": "roden", "text": "Rode die Ranken", "goal": "work", "time": 220, "amount": 12, "marker": "RANKE", "counter": "Gerodet", "waves": [{"delay": 10, "enemies": [{"enemy": "mossling", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}]}
+        {"id": "roden", "text": "Rode die Ranken", "goal": "work", "time": 330, "amount": 12, "marker": "RANKE", "counter": "Gerodet", "waves": [{"delay": 10, "enemies": [{"enemy": "mossling", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -303,7 +303,7 @@
       "announce": "Die Bauern sitzen auf ihren Daechern fest!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "easedBy": "evakuiert",
@@ -313,7 +313,7 @@
         {"at": [205, 529], "entries": [[6, 24], [-22, 12], [-18, -18]], "objectives": [[9, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "retten", "text": "Hol die Bauern herunter", "goal": "work", "time": 220, "amount": 10, "marker": "BAUER", "counter": "Gerettet"}
+        {"id": "retten", "text": "Hol die Bauern herunter", "goal": "work", "time": 330, "amount": 10, "marker": "BAUER", "counter": "Gerettet"}
       ]
     },
     {
@@ -323,7 +323,7 @@
       "announce": "Das Ackergeraet steckt bis zum Griff im Moor!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"progress": 0.1},
@@ -332,7 +332,7 @@
         {"at": [45, 157], "entries": [[22, 13], [-22, 12]], "objectives": [[6, 0], [-3, 13], [6, 11]]}
       ],
       "stages": [
-        {"id": "bergen", "text": "Bring das Geraet aufs Trockene", "goal": "deliver", "time": 220, "marker": "PFLUG", "counter": "Geborgen", "waves": [{"delay": 15, "enemies": [{"enemy": "mossling", "count": 2}]}]}
+        {"id": "bergen", "text": "Bring das Geraet aufs Trockene", "goal": "deliver", "time": 330, "marker": "PFLUG", "counter": "Geborgen", "waves": [{"delay": 15, "enemies": [{"enemy": "mossling", "count": 2}]}]}
       ]
     },
     {
@@ -341,7 +341,7 @@
       "map": "aussenbezirk",
       "announce": "Ein Moorwaechter hat den Rueckweg nicht gefunden!",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 420,
       "coins": 60,
       "success": {"progress": 0.12},
@@ -350,7 +350,7 @@
         {"at": [205, 529], "entries": [[6, 24], [-22, 12], [-18, -18]]}
       ],
       "stages": [
-        {"id": "jagd", "text": "Bring den Moorwaechter zur Ruhe", "goal": "hunt", "time": 220, "waves": [{"delay": 0, "enemies": [{"enemy": "bog_guardian", "count": 1}, {"enemy": "mossling", "count": 2}]}]}
+        {"id": "jagd", "text": "Bring den Moorwaechter zur Ruhe", "goal": "hunt", "time": 330, "waves": [{"delay": 0, "enemies": [{"enemy": "bog_guardian", "count": 1}, {"enemy": "mossling", "count": 2}]}]}
       ]
     },
     {
@@ -360,7 +360,7 @@
       "announce": "Steckt neue Wegmarken, bevor es dunkel wird!",
       "prop": "prop_field_shrine",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "success": {"progress": 0.12},
@@ -369,7 +369,7 @@
         {"at": [110, 220], "entries": [[-18, 18], [15, 9], [-15, -9]], "objectives": [[6, 0], [-2, 6], [-11, -7]]}
       ],
       "stages": [
-        {"id": "marken", "text": "Setze die Wegmarken", "goal": "valves", "time": 180, "marker": "WEGMARKE", "action": "Wegmarke setzen", "counter": "Gesetzt", "waves": [{"delay": 20, "enemies": [{"enemy": "mossling", "count": 2}]}]}
+        {"id": "marken", "text": "Setze die Wegmarken", "goal": "valves", "time": 270, "marker": "WEGMARKE", "action": "Wegmarke setzen", "counter": "Gesetzt", "waves": [{"delay": 20, "enemies": [{"enemy": "mossling", "count": 2}]}]}
       ]
     },
     {
@@ -379,7 +379,7 @@
       "announce": "Ohne Bruecke keine Ernte!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "needs": [{"structure": "feldbruecke", "states": ["rebuilding"]}],
@@ -388,7 +388,7 @@
         {"at": [202, 264], "entries": [[24, 6], [-6, 24], [-24, -6]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "bauen", "text": "Hilf beim Brueckenbau", "goal": "work", "time": 240, "amount": 16, "marker": "BAUSTELLE", "counter": "Verbaut"}
+        {"id": "bauen", "text": "Hilf beim Brueckenbau", "goal": "work", "time": 360, "amount": 16, "marker": "BAUSTELLE", "counter": "Verbaut"}
       ]
     },
     {
@@ -398,7 +398,7 @@
       "announce": "Der Erlenhof braucht ein neues Strohdach!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "needs": [{"structure": "hof_erlen", "states": ["rebuilding"]}],
@@ -407,7 +407,7 @@
         {"at": [202, 264], "entries": [[24, 6], [-6, 24], [-24, -6]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "decken", "text": "Hilf beim Decken", "goal": "work", "time": 240, "amount": 14, "marker": "DACH", "counter": "Gedeckt", "waves": [{"delay": 20, "enemies": [{"enemy": "mossling", "count": 2}]}]}
+        {"id": "decken", "text": "Hilf beim Decken", "goal": "work", "time": 360, "amount": 14, "marker": "DACH", "counter": "Gedeckt", "waves": [{"delay": 20, "enemies": [{"enemy": "mossling", "count": 2}]}]}
       ]
     },
     {
@@ -417,7 +417,7 @@
       "announce": "Die Felder brauchen neues Saatgut!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "success": {"repair": {"*": 0.2}},
@@ -426,7 +426,7 @@
         {"at": [110, 220], "entries": [[-18, 18], [15, 9], [-15, -9]], "objectives": [[6, 0], [-2, 6], [-11, -7]]}
       ],
       "stages": [
-        {"id": "saeen", "text": "Bring das Saatgut aufs Feld", "goal": "deliver", "time": 220, "marker": "SAATGUT", "counter": "Gebracht"}
+        {"id": "saeen", "text": "Bring das Saatgut aufs Feld", "goal": "deliver", "time": 330, "marker": "SAATGUT", "counter": "Gebracht"}
       ]
     },
     {
@@ -436,7 +436,7 @@
       "announce": "Der Holzwagen braucht Geleit!",
       "prop": "prop_hay_wagon",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "integrity": 140,
@@ -446,7 +446,7 @@
         {"at": [110, 220], "entries": [[-18, 18], [15, 9], [-15, -9]], "path": [[0, 0], [-44, 18], [-86, 42]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite den Holzwagen", "goal": "escort", "time": 300, "marker": "HOLZWAGEN", "waves": [{"progress": 0.3, "enemies": [{"enemy": "mossling", "count": 3, "perExtraMember": 0.5}]}]}
+        {"id": "geleit", "text": "Begleite den Holzwagen", "goal": "escort", "time": 450, "marker": "HOLZWAGEN", "waves": [{"progress": 0.3, "enemies": [{"enemy": "mossling", "count": 3, "perExtraMember": 0.5}]}]}
       ]
     },
     {
@@ -456,7 +456,7 @@
       "announce": "Das Moosvolk mag keine trockenen Fuesse. Es kommt!",
       "prop": "prop_water_pump_fountain",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "integrity": 170,
@@ -466,7 +466,7 @@
         {"at": [205, 529], "entries": [[6, 24], [-22, 12], [-18, -18]], "objectives": [[9, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
-        {"id": "halten", "text": "Schuetze die Pumpe", "goal": "defend", "time": 220, "marker": "PUMPE", "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 4, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "mossling", "count": 3}, {"enemy": "reedwalker", "count": 1}]}]}
+        {"id": "halten", "text": "Schuetze die Pumpe", "goal": "defend", "time": 330, "marker": "PUMPE", "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 4, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "mossling", "count": 3}, {"enemy": "reedwalker", "count": 1}]}]}
       ]
     },
     {
@@ -476,7 +476,7 @@
       "announce": "Die Kapelle spielt. Alle auf das Feld!",
       "prop": "prop_hay_wagon",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 350,
       "coins": 90,
       "sites": [
@@ -484,7 +484,7 @@
         {"at": [110, 220], "entries": [[-18, 18], [15, 9], [-15, -9]]}
       ],
       "stages": [
-        {"id": "tanz", "text": "Tanze auf dem Feld", "goal": "jump", "time": 150, "amount": 14}
+        {"id": "tanz", "text": "Tanze auf dem Feld", "goal": "jump", "time": 225, "amount": 14}
       ]
     },
     {
@@ -494,7 +494,7 @@
       "announce": "Die Ernte faehrt in die Stadt!",
       "prop": "prop_hay_wagon",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 320,
       "coins": 90,
       "sites": [
@@ -502,7 +502,7 @@
         {"at": [110, 220], "entries": [[-18, 18], [15, 9], [-15, -9]], "path": [[0, 0], [-44, 18], [-86, 42]]}
       ],
       "stages": [
-        {"id": "geleit", "text": "Begleite die Erntekarawane", "goal": "escort", "time": 300, "marker": "KARAWANE"}
+        {"id": "geleit", "text": "Begleite die Erntekarawane", "goal": "escort", "time": 450, "marker": "KARAWANE"}
       ]
     },
     {
@@ -512,7 +512,7 @@
       "announce": "Die Aepfel rollen den Hang hinunter!",
       "prop": "prop_barrels",
       "phases": ["restored"],
-      "patience": 280,
+      "patience": 560,
       "xp": 320,
       "coins": 80,
       "sites": [
@@ -520,7 +520,7 @@
         {"at": [205, 529], "entries": [[6, 24], [-22, 12], [-18, -18]], "objectives": [[9, 0], [-3, 13], [-11, -7], [9, -9], [6, 11]]}
       ],
       "stages": [
-        {"id": "aepfel", "text": "Sammle die Aepfel ein", "goal": "collect", "time": 150, "flee": 2.4, "marker": "APFEL", "counter": "Gesammelt"}
+        {"id": "aepfel", "text": "Sammle die Aepfel ein", "goal": "collect", "time": 225, "flee": 2.4, "marker": "APFEL", "counter": "Gesammelt"}
       ]
     },
     {
@@ -531,7 +531,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 60,
       "weight": 1.3,
@@ -547,7 +547,7 @@
         {"at": [-24, -22], "entries": [[25, 0], [0, 25], [-18, -18]], "objectives": [[13, 0], [-3, 13], [9, -9]], "node": "anger"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 210, "waves": [{"delay": 25, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Baue die Barrikade fertig", "goal": "work", "time": 315, "waves": [{"delay": 25, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -558,7 +558,7 @@
       "prop": "prop_cargo_handcart",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -575,7 +575,7 @@
         {"at": [30, -26], "entries": [[12, 22], [-18, 18], [18, -18]], "objectives": [[13, 0], [-3, 13], [9, -9]], "node": "anger"}
       ],
       "stages": [
-        {"id": "s_collect", "text": "Fuehre die Bewohner hinaus", "goal": "collect", "time": 170, "waves": [{"delay": 30, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "BEWOHNER", "counter": "Erledigt"}
+        {"id": "s_collect", "text": "Fuehre die Bewohner hinaus", "goal": "collect", "time": 255, "waves": [{"delay": 30, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "BEWOHNER", "counter": "Erledigt"}
       ]
     },
     {
@@ -586,7 +586,7 @@
       "prop": "prop_cargo_handcart",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -603,7 +603,7 @@
         {"at": [-13, 7], "entries": [[25, 0], [6, 24], [-24, 6]], "path": [[0, 0], [29, 38], [48, 43]], "node": "anger"}
       ],
       "stages": [
-        {"id": "s_escort", "text": "Begleite den Versorgungswagen", "goal": "escort", "time": 240, "waves": [{"progress": 0.4, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}], "marker": "WAGEN"}
+        {"id": "s_escort", "text": "Begleite den Versorgungswagen", "goal": "escort", "time": 360, "waves": [{"progress": 0.4, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}], "marker": "WAGEN"}
       ]
     },
     {
@@ -614,7 +614,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -630,7 +630,7 @@
         {"at": [3, -58], "entries": [[22, 13], [-25, 0], [0, -25]], "objectives": [[13, 0], [9, -9], [6, 11]], "node": "anger"}
       ],
       "stages": [
-        {"id": "s_defend", "text": "Verteidige die Stuetzen", "goal": "defend", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "mossling", "count": 1}, {"enemy": "reedwalker", "count": 1}]}], "marker": "STUETZE"}
+        {"id": "s_defend", "text": "Verteidige die Stuetzen", "goal": "defend", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "mossling", "count": 1}, {"enemy": "reedwalker", "count": 1}]}], "marker": "STUETZE"}
       ]
     },
     {
@@ -641,7 +641,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -659,7 +659,7 @@
         {"at": [26, -5], "entries": [[25, 0], [6, 24], [-24, 6]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "anger"}
       ],
       "stages": [
-        {"id": "s_deliver", "text": "Bring die Munition zum Geschuetz", "goal": "deliver", "time": 170, "waves": [{"delay": 20, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "MUNITION", "counter": "Erledigt"}
+        {"id": "s_deliver", "text": "Bring die Munition zum Geschuetz", "goal": "deliver", "time": 255, "waves": [{"delay": 20, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "MUNITION", "counter": "Erledigt"}
       ]
     },
     {
@@ -670,7 +670,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -688,7 +688,7 @@
         {"at": [-148, 292], "entries": [[6, 24], [-22, 12], [-18, -18]], "objectives": [[9, 0], [-3, 13], [-11, -7]], "node": "uferweg"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -699,7 +699,7 @@
       "prop": "prop_crates",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -716,7 +716,7 @@
         {"at": [-139, 245], "entries": [[18, 18], [-13, 22], [0, -25]], "objectives": [[-3, 13], [3, 5], [-13, 3]], "node": "uferweg"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Raeume die Strasse frei", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "SCHUTT", "counter": "Erledigt", "amount": 9}
+        {"id": "s_work", "text": "Raeume die Strasse frei", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "SCHUTT", "counter": "Erledigt", "amount": 9}
       ]
     },
     {
@@ -727,7 +727,7 @@
       "prop": "structures/sluice_gate",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 60,
       "weight": 1.3,
@@ -746,7 +746,7 @@
         {"at": [4, 10], "entries": [[25, 0], [-22, -13], [6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "anger"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Wirf die Pumpen an", "goal": "work", "time": 210, "waves": [{"delay": 25, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "PUMPE", "counter": "Laeuft", "amount": 9}
+        {"id": "s_work", "text": "Wirf die Pumpen an", "goal": "work", "time": 315, "waves": [{"delay": 25, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "PUMPE", "counter": "Laeuft", "amount": 9}
       ]
     },
     {
@@ -756,7 +756,7 @@
       "announce": "Pilzwesen schiessen aus dem Acker!",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -774,7 +774,7 @@
         {"at": [-38, -41], "entries": [[-11, 19], [-14, -14]], "node": "anger"}
       ],
       "stages": [
-        {"id": "s_hunt", "text": "Vertreibe die Pilzwesen", "goal": "hunt", "time": 180, "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 3, "perExtraMember": 0.5}, {"enemy": "reedwalker", "count": 1}]}]}
+        {"id": "s_hunt", "text": "Vertreibe die Pilzwesen", "goal": "hunt", "time": 270, "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 3, "perExtraMember": 0.5}, {"enemy": "reedwalker", "count": 1}]}]}
       ]
     },
     {
@@ -785,7 +785,7 @@
       "prop": "structures/sluice_gate",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 60,
       "weight": 1.3,
@@ -801,7 +801,7 @@
         {"at": [30, -21], "entries": [[18, 18], [-13, 22], [18, -18]], "objectives": [[9, 0], [-3, 13], [9, -9]], "node": "anger"}
       ],
       "stages": [
-        {"id": "s_valves", "text": "Stelle die Schieber", "goal": "valves", "time": 210, "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "SCHIEBER", "action": "Schieber stellen", "counter": "Gestellt"}
+        {"id": "s_valves", "text": "Stelle die Schieber", "goal": "valves", "time": 315, "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "SCHIEBER", "action": "Schieber stellen", "counter": "Gestellt"}
       ]
     },
     {
@@ -812,7 +812,7 @@
       "prop": "prop_cargo_handcart",
       "phases": ["encounter"],
       "zone": "front",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -829,7 +829,7 @@
         {"at": [-21, 1], "entries": [[6, 24], [-22, 12], [6, -24]], "path": [[0, 0], [29, -38], [35, -86]], "node": "anger"}
       ],
       "stages": [
-        {"id": "s_escort", "text": "Begleite den Erntewagen", "goal": "escort", "time": 240, "waves": [{"progress": 0.4, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}], "marker": "ERNTEWAGEN"}
+        {"id": "s_escort", "text": "Begleite den Erntewagen", "goal": "escort", "time": 360, "waves": [{"progress": 0.4, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}], "marker": "ERNTEWAGEN"}
       ]
     },
     {
@@ -840,7 +840,7 @@
       "prop": "structures/growth_node",
       "phases": ["encounter"],
       "zone": "rear",
-      "patience": 150,
+      "patience": 300,
       "xp": 280,
       "coins": 45,
       "weight": 1,
@@ -856,7 +856,7 @@
         {"at": [-148, 244], "entries": [[22, 13], [-6, 24], [-25, 0]], "objectives": [[9, 0], [-3, 13], [6, 11]], "node": "uferweg"}
       ],
       "stages": [
-        {"id": "s_work", "text": "Reisse die Wurzeln aus", "goal": "work", "time": 170, "waves": [{"delay": 25, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "WURZEL", "counter": "Ausgerissen", "amount": 9}
+        {"id": "s_work", "text": "Reisse die Wurzeln aus", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "WURZEL", "counter": "Ausgerissen", "amount": 9}
       ]
     },
     {
@@ -867,7 +867,7 @@
       "prop": "structures/growth_node",
       "phases": ["encounter"],
       "zone": "active",
-      "patience": 150,
+      "patience": 300,
       "xp": 340,
       "coins": 45,
       "weight": 1.6,
@@ -882,7 +882,7 @@
         {"at": [5, -14], "entries": [[24, 6], [0, 25], [-24, 6]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "anger"}
       ],
       "stages": [
-        {"id": "s_valves", "text": "Kappe die Knoten", "goal": "valves", "time": 170, "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "WURZELKNOTEN", "action": "Knoten kappen", "counter": "Gekappt"}
+        {"id": "s_valves", "text": "Kappe die Knoten", "goal": "valves", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "mossling", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "mossling", "count": 2}]}], "marker": "WURZELKNOTEN", "action": "Knoten kappen", "counter": "Gekappt"}
       ]
     },
     {
@@ -892,7 +892,7 @@
       "announce": "Eine Ruine droht auf die Strasse zu kippen!",
       "prop": "prop_crates",
       "phases": ["encounter"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -902,7 +902,7 @@
       "zone": "rear",
       "when": {"destroyed": 1},
       "stages": [
-        {"id": "stuetzen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 180, "amount": 9, "marker": "STUETZBALKEN", "counter": "Gestuetzt", "waves": [{"delay": 30, "enemies": [{"enemy": "mossling", "count": 2}]}]}
+        {"id": "stuetzen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 270, "amount": 9, "marker": "STUETZBALKEN", "counter": "Gestuetzt", "waves": [{"delay": 30, "enemies": [{"enemy": "mossling", "count": 2}]}]}
       ]
     },
     {
@@ -912,7 +912,7 @@
       "announce": "Eine Ruine droht auf die Strasse zu kippen!",
       "prop": "prop_crates",
       "phases": ["aftermath"],
-      "patience": 240,
+      "patience": 480,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -921,7 +921,7 @@
       "success": {"progress": 0.05, "repair": {"@": 0.3}},
       "partial": {"repair": {"@": 0.15}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 200, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "mossling", "count": 2}]}]}
+        {"id": "raeumen", "text": "Stuetze die Mauern ab", "goal": "work", "time": 300, "amount": 10, "marker": "STUETZBALKEN", "counter": "Geraeumt", "waves": [{"delay": 15, "enemies": [{"enemy": "mossling", "count": 2}]}]}
       ]
     },
     {
@@ -931,7 +931,7 @@
       "announce": "Hier fehlt ein Haus. Packt mit an!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -940,7 +940,7 @@
       "success": {"repair": {"@": 0.6}, "text": "Dieses Haus steht bald wieder."},
       "partial": {"repair": {"@": 0.3}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 220, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
+        {"id": "bauen", "text": "Hilf beim Aufbau", "goal": "work", "time": 330, "amount": 12, "marker": "BAUSTELLE", "counter": "Fertig"}
       ]
     },
     {
@@ -950,7 +950,7 @@
       "announce": "Diebe raeumen die Baustelle leer!",
       "prop": "prop_crates",
       "phases": ["reconstruction"],
-      "patience": 280,
+      "patience": 560,
       "xp": 300,
       "coins": 40,
       "scaling": {"amount": 0.15, "time": -0.03},
@@ -960,7 +960,7 @@
       "success": {"repair": {"@": 0.5}, "text": "Die Diebe sind weg. Hier geht es voran."},
       "partial": {"repair": {"@": 0.25}, "text": "Immerhin ein Teil ist geschafft."},
       "stages": [
-        {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 200, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
+        {"id": "wache", "text": "Schuetze die Handwerker", "goal": "defend", "time": 300, "marker": "HANDWERKER", "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "junk_snatcher", "count": 2}, {"enemy": "lookout", "count": 1}]}]}
       ]
     }
   ]

@@ -1,4 +1,5 @@
 #include "game/sim/ability_composer.hpp"
+#include "game/sim/classes.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -257,25 +258,78 @@ void AbilityComposer::settleTimeline(SkillDef& def) const {
 }
 
 void AbilityComposer::crownWithMastery(SkillDef& def) const {
-    constexpr float REACH_PER_TIER = 0.15f, SHAKE_PER_TIER = 0.06f, CROUCH_AT_TOP = 0.08f;
+    constexpr float SHAKE_PER_TIER = 0.03f, MAX_MASTERY_SHAKE = 0.14f;
     const int tier = masteryTier(def.build);
     if (tier == 0) return;
-    def.accent.reach = std::min(1.0f, def.accent.reach + REACH_PER_TIER * float(tier));
-    if (tier == MASTERY_TIERS) def.accent.spins += 1, def.accent.crouch += CROUCH_AT_TOP;
+    const float tiers = float(tier);
+    switch (classOfAbility(def.look)) {
+        case ClassId::Bollwerk:
+            def.accent.crouch += 0.022f * tiers;
+            def.accent.lean += 0.03f * tiers;
+            def.accent.reach = std::min(1.0f, def.accent.reach + 0.08f * tiers);
+            break;
+        case ClassId::Feldscher:
+            def.accent.reach = std::min(1.0f, def.accent.reach + 0.09f * tiers);
+            def.accent.twist += 0.035f * tiers;
+            break;
+        case ClassId::Klinge:
+            def.accent.crouch += 0.018f * tiers;
+            def.accent.twist += 0.06f * tiers;
+            def.accent.reach = std::min(1.0f, def.accent.reach + 0.10f * tiers);
+            if (tier == MASTERY_TIERS && (def.look == AbilityId::Whirlwind || def.look == AbilityId::EclipseDance)) def.accent.spins += 1;
+            break;
+        case ClassId::Schuetze:
+            def.accent.crouch += 0.015f * tiers;
+            def.accent.lean += 0.025f * tiers;
+            def.accent.reach = std::min(1.0f, def.accent.reach + 0.06f * tiers);
+            break;
+        case ClassId::Ronin:
+            def.accent.crouch += 0.02f * tiers;
+            def.accent.twist += 0.075f * tiers;
+            def.accent.reach = std::min(1.0f, def.accent.reach + 0.09f * tiers);
+            break;
+        case ClassId::Count: break;
+    }
+    const float bonusShake = std::min(MAX_MASTERY_SHAKE, SHAKE_PER_TIER * tiers);
     for (int i = 0; i < def.markerCount; ++i)
-        if (repeatable(def.markers[size_t(i)].cue)) def.markers[size_t(i)].shake += SHAKE_PER_TIER * float(tier);
+        if (repeatable(def.markers[size_t(i)].cue)) def.markers[size_t(i)].shake += bonusShake;
 }
 
 void AbilityComposer::present(ComposedAbility& out) const {
+    constexpr float RANK_WEIGHT = 0.28f, BRIDGE_WEIGHT = 0.26f, CROWN_WEIGHT = 0.34f;
+    constexpr float FACET_WEIGHT = 0.06f, BORDER_FACET_WEIGHT = 0.035f;
     EvolutionLook& look = out.def.evolution;
-    Vec3 sum{};
-    float weight = 0;
     for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) look.colour[size_t(d)] = definition_.directions[size_t(d)].colour;
     for (int node = 0; node < EVOLUTION_NODES; ++node) {
-        if (!out.def.build.has(node) || !isMajorNode(node)) continue;
-        if (isRankNode(node)) look.rank[size_t(directionOfNode(node))]++;
-        sum = sum + definition_.nodeColour(node);
-        weight += 1;
+        if (!out.def.build.has(node)) continue;
+        if (node == CROWN_NODE) {
+            for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) look.theme[size_t(d)] += CROWN_WEIGHT;
+        } else if (isBridgeNode(node)) {
+            const int b = bridgeOfNode(node);
+            look.bridges |= uint8_t(1u << b);
+            look.theme[size_t(b)] += BRIDGE_WEIGHT;
+            look.theme[size_t(secondDirectionOfBridge(b))] += BRIDGE_WEIGHT;
+        } else if (isRankNode(node)) {
+            const int d = directionOfNode(node);
+            look.rank[size_t(d)]++;
+            look.theme[size_t(d)] += RANK_WEIGHT;
+        } else {
+            const int spoke = spokeOfNode(node);
+            const int d = directionOfNode(node);
+            if (spoke % SPOKES_PER_DIRECTION == BRIDGE_SPOKE) {
+                look.theme[size_t(d)] += BORDER_FACET_WEIGHT;
+                look.theme[size_t(secondDirectionOfBridge(d))] += BORDER_FACET_WEIGHT;
+            } else {
+                look.theme[size_t(d)] += FACET_WEIGHT;
+            }
+        }
+    }
+    Vec3 sum{};
+    float weight = 0;
+    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) {
+        look.theme[size_t(d)] = std::clamp(look.theme[size_t(d)], 0.0f, 1.0f);
+        sum = sum + look.colour[size_t(d)] * look.theme[size_t(d)];
+        weight += look.theme[size_t(d)];
     }
     for (const ModifierTrace& t : out.trace) {
         const AbilityModifier& m = *t.modifier;
@@ -284,6 +338,12 @@ void AbilityComposer::present(ComposedAbility& out) const {
         AnimationAccent& a = out.def.accent;
         a.spins += m.accent.spins, a.lean += m.accent.lean, a.crouch += m.accent.crouch, a.twist += m.accent.twist, a.reach += m.accent.reach;
     }
+    AnimationAccent& accent = out.def.accent;
+    accent.lean += 0.08f * look.theme[0];
+    accent.twist += 0.14f * look.theme[1];
+    accent.reach = std::min(1.0f, accent.reach + 0.16f * look.theme[1]);
+    if (classOfAbility(out.def.look) != ClassId::Feldscher) accent.crouch += 0.045f * look.theme[2];
+    else accent.reach = std::min(1.0f, accent.reach + 0.12f * look.theme[2]);
     crownWithMastery(out.def);
     if (weight > 0) look.blend = sum * (1.0f / weight);
     constexpr float NODES_FOR_FULL_TINT = 30;
@@ -414,6 +474,7 @@ std::vector<std::string> describeAbility(const SkillDef& def) {
                                      {"chainFrom", def.cancel.chainFrom}, {"moveFrom", def.cancel.moveFrom}, {"spins", def.accent.spins}, {"lean", def.accent.lean},
                                      {"crouch", def.accent.crouch}, {"twist", def.accent.twist}, {"reach", def.accent.reach}, {"size", def.evolution.size},
                                      {"gears", float(def.evolution.gears)}, {"arcs", float(def.evolution.arcs)}, {"embers", float(def.evolution.embers)}, {"ghosts", float(def.evolution.ghosts)},
+                                     {"theme0", def.evolution.theme[0]}, {"theme1", def.evolution.theme[1]}, {"theme2", def.evolution.theme[2]}, {"bridges", float(def.evolution.bridges)},
                                      {"breathGain", float(def.breath.gain)}, {"breathParry", float(def.breath.parry)}, {"breathPower", def.breath.power}})
         out.push_back(std::string(key) + "=" + exact(value));
     out.push_back("flags=" + std::to_string(int(def.pierce) + 2 * int(def.cancel.interruptible) + 4 * int(def.mobile)));
@@ -629,6 +690,55 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
     if (def.breath.power > 0) lines.push_back("Verbraucht Atem: +" + percent(def.breath.power) + " % Pulsschaden je Punkt");
     for (int k = 0; k < def.triggerCount; ++k) lines.push_back(triggerWords(def, def.triggers[size_t(k)]));
     return lines;
+}
+
+const char* classIdentityName(int classIndex) {
+    static constexpr std::array<const char*, size_t(ClassId::Count)> NAMES{
+        "Kesselritter", "Feldarzt", "Gassenschlaechter", "Aetherschuetze", "Aethersamurai",
+    };
+    const size_t idx = size_t(std::clamp(classIndex, 0, int(ClassId::Count) - 1));
+    return NAMES[idx];
+}
+
+const char* classThemeName(int classIndex, int direction) {
+    static constexpr std::array<std::array<const char*, EVOLUTION_DIRECTIONS>, size_t(ClassId::Count)> THEMES{{
+        {"Dampfschub", "Kesselglut", "Messingbastion"},
+        {"Lebenswind", "Sonnenbann", "Schutzsegen"},
+        {"Trugphantom", "Blutklinge", "Nachtschleier"},
+        {"Soglauf", "Aetherladung", "Uhrwerk"},
+        {"Wolkenfluss", "Kesselglut", "Mondseid"},
+    }};
+    const size_t cls = size_t(std::clamp(classIndex, 0, int(ClassId::Count) - 1));
+    const size_t dir = size_t(std::clamp(direction, 0, EVOLUTION_DIRECTIONS - 1));
+    return THEMES[cls][dir];
+}
+
+std::string themeSummary(const SkillDef& def) {
+    constexpr float ACTIVE_THEME = 0.05f;
+    const int cls = int(classOfAbility(def.look));
+    std::vector<int> active;
+    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d)
+        if (def.evolution.theme[size_t(d)] >= ACTIVE_THEME) active.push_back(d);
+    if (active.empty()) return classIdentityName(cls);
+    std::sort(active.begin(), active.end(), [&](int a, int b) {
+        const float wa = def.evolution.theme[size_t(a)], wb = def.evolution.theme[size_t(b)];
+        return std::abs(wa - wb) > 1e-4f ? wa > wb : a < b;
+    });
+    const auto bridgedBetween = [&](int a, int b) {
+        for (int k = 0; k < EVOLUTION_BRIDGES; ++k) {
+            if ((def.evolution.bridges & uint8_t(1u << k)) == 0) continue;
+            const int other = secondDirectionOfBridge(k);
+            if ((k == a && other == b) || (k == b && other == a)) return true;
+        }
+        return false;
+    };
+    std::string out = classThemeName(cls, active[0]);
+    for (size_t i = 1; i < active.size(); ++i) {
+        out += bridgedBetween(active[i - 1], active[i]) ? " x " : " + ";
+        out += classThemeName(cls, active[i]);
+    }
+    if (def.build.crowned()) out += " (Krone)";
+    return out;
 }
 
 }  // namespace game
