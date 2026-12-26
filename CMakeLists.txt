@@ -77,7 +77,7 @@ target_compile_options(mm_texbake PRIVATE ${MM_WARNINGS})
 
 # Offline audio check: renders every procedural sound to WAV files (no device)
 add_executable(mm_audiorender tools/audiorender/main.cpp)
-target_link_libraries(mm_audiorender PRIVATE mm_core)
+target_link_libraries(mm_audiorender PRIVATE mm_game_logic mm_core)
 target_compile_definitions(mm_audiorender PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio" MM_MUSIC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/music")
 target_compile_options(mm_audiorender PRIVATE ${MM_WARNINGS})
 
@@ -123,6 +123,7 @@ add_library(mm_game_logic STATIC
   game/content/water_map.cpp
   game/content/authored_map.cpp
   game/content/floor_kind.cpp
+  game/sim/world_sounds.cpp
   game/content/buildings.cpp
   game/content/buildings_modelled.cpp
   game/content/buildings_interior.cpp
@@ -261,7 +262,7 @@ if(MM_BUILD_CLIENT)
     target_link_libraries(mm_miniaudio PUBLIC Threads::Threads)
   endif()
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/audio_view.cpp game/atmosphere.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/action_bar.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/ui/loading_screen.cpp game/developer_view.cpp game/dungeon_view.cpp game/walker_view.cpp game/enemy_view.cpp game/enemy_hud.cpp game/enemy_scene.cpp game/event_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/appearance_view.cpp game/evolution_view.cpp game/crowd.cpp game/civilian_view.cpp game/civilian_showcase.cpp game/minimap.cpp game/ui/brass_kit.cpp game/district_view.cpp game/district_hud.cpp game/legendary_view.cpp
+  add_executable(mmairpg game/main.cpp game/game.cpp game/audio_view.cpp game/world_sounds_view.cpp game/atmosphere.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/action_bar.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/ui/loading_screen.cpp game/developer_view.cpp game/dungeon_view.cpp game/walker_view.cpp game/enemy_view.cpp game/enemy_hud.cpp game/enemy_scene.cpp game/event_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/appearance_view.cpp game/evolution_view.cpp game/crowd.cpp game/civilian_view.cpp game/civilian_showcase.cpp game/minimap.cpp game/ui/brass_kit.cpp game/district_view.cpp game/district_hud.cpp game/legendary_view.cpp
                engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
   target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio" MM_MUSIC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/music"

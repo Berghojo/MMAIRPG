@@ -54,8 +54,10 @@ enum class Sfx : int {
     WarnCharge, WarnLeap, WarnTrap, WarnBlink, WarnSummon, WarnBarrage, WarnRally, WarnMend, FoeSlam, FoeBlink,
     Coins, ItemGained, LegendaryFound, ChestOpen, QuestStarted, EventStarted, EventFailed,
     UiMenuOpen, UiMenuClose, UiUnlock,
+    ForgeHammer, SteamHammer, ShiftWhistle, TowerBell, ElectricArc, Clockwork, TownCough, GullCall, CrowCall, DogBark,
+    CatMeow, RatSqueak, FrogCroak, OwlCall, CattleLow, SheepBleat, ShipHorn, ShipCreak, Thunder, ToxicBubbles,
     // seamless ambience loops
-    LoopWorld, LoopCity, LoopUndercity, LoopVent, LoopRain,
+    LoopWorld, LoopCity, LoopUndercity, LoopVent, LoopRain, LoopMurmur, LoopWaves, LoopBirds, LoopCrickets,
     Count
 };
 const char* sfxName(Sfx s);

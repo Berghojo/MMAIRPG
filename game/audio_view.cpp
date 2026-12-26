@@ -49,7 +49,8 @@ void Game::updateMusic(float dt) {
     const Actor& hero = sim_->player();
     MusicSituation now;
     now.undercity = sim_->run().active;
-    now.streets = map_.info().ambience == MapAmbience::Streets || hf_.plateauMask(hero.anim.pos.x, hero.anim.pos.z) > STREETS_FROM;
+    now.map = map_.id;
+    now.night = env_.sunDir.y < 0;
     now.fighting = hero.combatTime < IN_COMBAT_SECONDS;
     now.boss = now.fighting && fightsBoss();
     now.titan = colossusHudShown();
@@ -207,28 +208,6 @@ void Game::soundLanding(const TelegraphWatch::Item& zone) {
         p.gain = 0.7f;
     }
     mixer_.play(int(sound), at, p);
-}
-
-void Game::updateRain(float dt) {
-    constexpr float RAIN_LEVEL = 0.26f, UNDER_A_ROOF = 0.3f, FOLLOW_SECONDS = 0.6f, INAUDIBLE = 0.002f;
-    const bool sheltered = activeIndoorBuilding_ >= 0;
-    const float wanted = weather_.rain * RAIN_LEVEL * (sheltered ? UNDER_A_ROOF : 1.0f);
-    rainHeard_ += (wanted - rainHeard_) * (1.0f - std::exp(-dt / FOLLOW_SECONDS));
-    if (rainHeard_ < INAUDIBLE) {
-        if (rainVoice_) mixer_.stop(rainVoice_);
-        rainVoice_ = 0;
-        return;
-    }
-    if (rainVoice_) return mixer_.setGain(rainVoice_, rainHeard_);
-    PlayParams p;
-    p.bus = Bus::Ambience;
-    p.spatial = false;
-    p.loop = true;
-    p.vary = false;
-    p.gain = rainHeard_;
-    p.reverb = 0;
-    p.priority = NEVER_STEAL;
-    rainVoice_ = mixer_.play(int(Sfx::LoopRain), {}, p);
 }
 
 void Game::updateMenuSounds() {

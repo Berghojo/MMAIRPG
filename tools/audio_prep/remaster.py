@@ -65,6 +65,27 @@ PACKS = {
     'strain': ('15-vocal-male-strainhurtpainjump-sounds', 'slightscream-{}.flac', '15 vocal male strain/hurt/pain/jump sounds', 'qubodup'),
     'dying': ('grunts-male-death-and-pain', '{}.wav', 'grunts of male death and pain', 'thebardofblasphemy'),
     'metal-impact': ('metal-impact-sounds', '{}.wav', 'Metal Impact Sounds', 'BMacZero'),
+    'gull': ('solo-seagull-sound-effects', 'Seagull {}.wav', 'Solo Seagull Sound Effects', 'Rango Mango'),
+    'beach': ('beach-ocean-waves', 'wave_0{}_cc0-18363__jasinski__alkaibeach.flac', 'Beach Ocean Waves', 'jasinski'),
+    'river': ('sea-and-river-wave-sounds', '{}.mp3', 'Sea and river wave sounds', 'RandomMind'),
+    'smith': ('blacksmiths-hammer', '{}.wav', "Blacksmith's Hammer", 'VishwaJai'),
+    'arc': ('electricity-game-sound-pack', '{}.wav', 'Electricity Game Sound Pack', 'faxcorp'),
+    'tick': ('ticking-clock', '{}.wav', 'Ticking clock.', 'bart'),
+    'windup': ('clock-wind-sounds', '{}.wav', 'Clock Wind Sounds', 'BMacZero'),
+    'crows': ('crows-singing', '{}.ogg', 'Crows singing', 'IgnasD'),
+    'dog': ('dog-sounds', '{}.mp3', 'Dog sounds', 'pauliuw'),
+    'cat': ('cat-purr-meow', 'cat_{}.wav', 'Cat Purr & Meow', 'Kerzoven'),
+    'rat': ('squeaky-rat', '{}.ogg', 'Squeaky Rat', 'qubodup'),
+    'cough': ('old-man-cough', '{}.flac', 'Old Man Cough', 'AntumDeluge'),
+    'frog': ('frog-croaks', '{}.mp3', 'Frog Croaks', 'EZduzziteh'),
+    'owl': ('birdcricketfrog-and-mosquito-sounds', '{}.ogg', 'Bird,cricket,frog and mosquito sounds', 'Aj_'),
+    'yak': ('yak-imitation', '{}.flac', 'Yak Imitation', 'AntumDeluge'),
+    'sheep': ('sheep-baa', '{}.flac', 'Sheep Baa', 'AntumDeluge'),
+    'storm': ('rain-long-thunder', '{}.ogg', 'Rain + Long Thunder', 'WuxiaScrub'),
+    'bubble': ('bubble-sound-effects', '{}.wav', 'Bubble Sound Effects', 'BMacZero'),
+    'birds': ('ambient-bird-sounds', '{}.ogg', 'Ambient Bird Sounds', 'isaiah658'),
+    'morning': ('amb-morning-sounds-perfect-loop', '{}.wav', 'AMB Morning Sounds (Perfect Loop)', 'Kresiek The Furry'),
+    'crickets': ('crickets-ambient-noise-loopable', '{}.mp3', 'Crickets Ambient Noise - loopable', 'Wolfgang_'),
     'wet': ('40-cc0-water-splash-slime-sfx', '{}.ogg', '40 CC0 water / splash / slime SFX', 'rubberduck'),
     'loops': ('30-cc0-sfx-loops', '{}.ogg', '30 CC0 SFX loops', 'rubberduck'),
     'rain': ('amb-rain-loop-1', '{}.ogg', 'AMB Rain Loop 1', 'Kresiek The Furry'),
@@ -105,8 +126,8 @@ def sound(name, loudness, takes, longest=2.0, fade=0.06, floor=SUB_BASS_HZ):
         RECIPES[f'{name}_{index}'] = dict(loudness=loudness, layers=layers, longest=longest, fade=fade, floor=floor)
 
 
-def loop(name, seconds, crossfade, layers, hp=30.0):
-    LOOPS[f'{name}_0'] = dict(seconds=seconds, crossfade=crossfade, layers=layers, hp=hp)
+def loop(name, seconds, crossfade, layers, hp=30.0, evened=False):
+    LOOPS[f'{name}_0'] = dict(seconds=seconds, crossfade=crossfade, layers=layers, hp=hp, evened=evened)
 
 
 def two(number):
@@ -313,6 +334,39 @@ def author_surroundings():
     loop('loop_rain', 24.0, 2.0, [layer('rain/amb_rain_loop_1', 0, start=10.0, length=28.0, hp=150), layer('loops/rain', -9, 0.9, hp=1200)], hp=100.0)
 
 
+def author_townlife():
+    sound('forge_hammer', -20, [[layer('smith/blacksmithhammer', 0, p), layer('smith/blacksmithhammer', g, p * 1.02, 0.42), layer('smith/blacksmithhammer', -3, p * 0.99, 0.84)] for p, g in [(0.9, -2), (0.82, -4), (0.97, -1), (0.87, -3)]], longest=1.5, fade=0.4)
+    sound('steam_hammer', -18, [[layer('mw/metal_slam_01', -2, p, 0.12), layer(f'bang/{c}', -4, 0.6, 0.12, lp=1800), layer(f'steam/{s}', -8, 0.7, 0.22, length=0.9, lp=5000)] for p, c, s in [(0.55, 'cannon_01', 2), (0.6, 'cannon_02', 4), (0.5, 'cannon_04', 5)]], longest=1.6, fade=0.5)
+    sound('shift_whistle', -17, [[layer('whistle/steam_whistle', 0, p), layer('whistle/steamwhistle_0', -4, p * 0.8)] for p in (0.62, 0.58, 0.66)], longest=3.4, fade=0.7)
+    sound('tower_bell', -16, [[layer('sfx1/bell_01', 0, p, lp=2600), layer('sfx1/bell_01', -4, 1.5 * p, lp=2600), layer('sfx1/gong_01', -4, 1.6 * p, hp=120)] for p in (0.32, 0.315, 0.325)], longest=3.4, fade=1.6)
+    sound('electric_arc', -21, [[layer('arc/snaploop', 0, p, start=st, length=0.9), layer(f'arc/{n}', -5, 0.9, 0.1, length=0.8, hp=300)] for p, st, n in [(1.0, 0.2, 'hit'), (0.85, 1.4, 'groundhit'), (1.1, 2.6, 'shieldhit'), (0.92, 3.6, 'teleport_1')]], longest=1.2, fade=0.35)
+    sound('clockwork', -25, [[layer('tick/ticking_clock', 0, p, start=st, length=2.4), layer(f'windup/{w}', -6, 1.0, 0.5)] for p, st, w in [(1.0, 0.3, 'multiwind1'), (0.8, 2.6, 'multiwind2'), (1.25, 4.4, 'multiwind1')]], longest=2.6, fade=0.3)
+    sound('town_cough', -23, [[layer('cough/old-man-cough', 0, p, start=st, length=ln, lp=6000)] for p, st, ln in [(1.0, 0.0, 1.1), (1.12, 1.15, 1.0), (0.9, 2.5, 0.9)]], longest=1.3, fade=0.2)
+
+
+def author_animals():
+    sound('gull_call', -20, [[layer(f'gull/{g}', 0, p, hp=700, lp=9000)] for g, p in [('Ambient 1', 0.95), ('Ambient 5', 0.95), ('Ambient 6', 0.92), ('Big Ambient 2', 0.95), ('Ambient 4', 0.9)]], longest=3.6, fade=0.4)
+    sound('crow_call', -21, [[layer('crows/Crows', 0, p, start=st, length=1.6, hp=400)] for p, st in [(1.0, 0.0), (0.94, 3.0), (1.04, 5.0), (0.97, 7.0)]], longest=1.7, fade=0.4)
+    sound('dog_bark', -20, [[layer('dog/montageAudio-20120706_125721', 0, p, start=st, length=ln, hp=150, lp=6000)] for p, st, ln in [(1.0, 5.9, 2.0), (0.93, 15.9, 1.1), (1.05, 16.9, 1.9), (0.97, 24.9, 1.2)]], longest=2.1, fade=0.3)
+    sound('cat_meow', -24, [[layer(f'cat/{c}', 0, 1.0, hp=300)] for c in ('mewfood', 'softmew', 'mewpurr')], longest=1.8, fade=0.3)
+    sound('rat_squeak', -27, [[layer('rat/montage-sfx-20130922_153659', 0, p, start=st, length=ln, lp=8000)] for p, st, ln in [(1.0, 0.45, 0.3), (1.05, 1.1, 0.6), (0.95, 1.95, 0.35)]], longest=0.7, fade=0.08)
+    sound('frog_croak', -25, [[layer(f'frog/croak_0{f}', 0, p, hp=200)] for f, p in [(1, 1.0), (3, 0.95), (4, 1.0), (1, 0.85)]], longest=1.3, fade=0.2)
+    sound('owl_call', -26, [[layer('owl/birdNight', 0, p, lp=1200), layer('owl/birdNight', -3, p * 0.97, 1.1, lp=1200)] for p in (0.5, 0.46, 0.53)], longest=2.6, fade=0.5)
+    sound('cattle_low', -21, [[layer('yak/yak', 0, p, lp=3000)] for p in (0.5, 0.44, 0.56)], longest=1.3, fade=0.3)
+    sound('sheep_bleat', -23, [[layer('sheep/sheep_baa', 0, p)] for p in (1.0, 0.88, 1.12)], longest=1.1, fade=0.2)
+
+
+def author_elements():
+    sound('ship_horn', -16, [[layer('horn/theircoming3', 0, p, length=2.6, hp=220, fade=1.0), layer('horn/theircoming3', -1, 1.26 * p, length=2.8, hp=300, fade=1.0), layer('horn/theircoming3', -9, p, length=2.6, fade=1.0), layer('whistle/steam_whistle', -14, 0.4, length=2.4, lp=2500, fade=0.8)] for p in (1.05, 0.98, 1.12)], longest=3.2, fade=1.2)
+    sound('ship_creak', -26, [[layer(f'mw/{q}', 0, p), layer(f'winch/{w}', -12, 0.5, 0.2, start=0.2, length=0.9, lp=3000)] for q, p, w in [('wood_squeak_01', 0.6, 2), ('wood_squeak_02', 0.5, 3), ('wood_squeak_01', 0.75, 5)]], longest=1.6, fade=0.4)
+    sound('thunder', -15, [[layer('storm/rain-thunder', 0, p, start=st, length=ln, hp=130, lp=4500, fade=2.0), layer('storm/rain-thunder', -9, p, start=st, length=ln, lp=200, fade=2.0), layer('sfx2/thunder_01', -8, 0.7, lp=2500)] for p, st, ln in [(1.0, 21.0, 5.0), (0.85, 24.5, 5.0), (0.92, 28.0, 5.0)]], longest=5.5, fade=2.2)
+    sound('toxic_bubbles', -25, [[layer('bubble/bubbles-loop2-amp', 0, p, start=st, length=1.6), layer(f'wet/bubble_0{b}', -3, 0.6, 0.2)] for p, st, b in [(0.7, 0.2, 1), (0.6, 2.2, 2), (0.8, 4.3, 3)]], longest=2.2, fade=0.4)
+    loop('loop_murmur', 24.0, 2.0, [layer('crowd/crowd_shouting_0', 0, 0.95, start=1.0, length=26.0, hp=180, lp=2600), layer('crowd/crowd_shouting_0', -3, 0.86, start=9.0, length=17.0, hp=180, lp=2000)], hp=150.0)
+    loop('loop_waves', 30.0, 2.5, [layer('river/VistulaShort', -4, start=30.0, length=34.0, hp=150), *[layer(f'beach/{b}', -2, 0.8, hp=150) for b in (1, 4)]], hp=100.0)
+    loop('loop_birds', 26.0, 2.0, [layer('morning/amb_morning', 0, start=2.0, length=29.0, hp=1100), layer('birds/birds-isaiah658', -8, start=1.0, length=28.5, hp=1500)], hp=900.0, evened=True)
+    loop('loop_crickets', 22.0, 1.5, [layer('crickets/crickets_1', 0, start=0.2, length=11.0, hp=1500), layer('crickets/crickets_1', -6, 0.85, start=3.0, length=8.0, hp=1500)], hp=1000.0)
+
+
 _decoded = {}
 
 
@@ -453,6 +507,13 @@ def seamless(x, samples):
     return out
 
 
+def with_even_peaks(x):
+    window = int(0.04 * SR)
+    level = np.sqrt(np.convolve(x ** 2, np.ones(window) / window, 'same'))
+    usual = np.median(level)
+    return x * (usual / np.maximum(level, usual)) ** 0.65
+
+
 def rendered_loop(root, recipe):
     samples, crossfade = int(recipe['seconds'] * SR), int(recipe['crossfade'] * SR)
     total = np.zeros(samples + crossfade)
@@ -465,6 +526,8 @@ def rendered_loop(root, recipe):
         x = filtered(x, max(l['hp'], recipe['hp']), l['lp'])
         x = x / np.sqrt(np.mean(x ** 2)) * 10 ** (l['gain'] / 20)
         total += endless(x, samples, crossfade)
+    if recipe['evened']:
+        total = with_even_peaks(total)
     x = seamless(total, samples)
     x -= x.mean()
     wanted = LOOP_RMS if recipe['seconds'] > 2 else FUSE_RMS
@@ -495,6 +558,9 @@ def author_everything():
     author_rewards()
     author_interface()
     author_surroundings()
+    author_townlife()
+    author_animals()
+    author_elements()
     author_abilities()
     author_voices()
     author_foes()

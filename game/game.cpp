@@ -1225,6 +1225,7 @@ void Game::updateAudio(float dt) {
     updateChestSound();
     updateAmbience(dt);
     updateRain(dt);
+    updateWorldSounds(dt);
     updateMusic(dt);
     updateTitanVoice();
     audioTrackScratch_.clear();
@@ -1324,7 +1325,7 @@ void Game::updateAmbience(float dt) {
         p.priority = 0.5f;
         mixer_.play(int(s), camera_.eye + Vec3{std::sin(ang) * r, float(fx_.range(-1.0, 5.0)), std::cos(ang) * r}, p);
     };
-    accent(0, beds_.weight(Bed::City), Sfx::AmbClank, 3, 8, 10, 28, 0.5f);
+    accent(0, beds_.weight(Bed::City), Sfx::AmbClank, 8, 20, 10, 28, 0.5f);
     accent(1, beds_.weight(Bed::Undercity), Sfx::AmbDrip, 0.8f, 3.5f, 3, 14, 0.45f);
     accent(2, beds_.weight(Bed::Undercity), Sfx::AmbGroan, 9, 20, 8, 25, 0.7f);
     accent(3, beds_.weight(Bed::World), Sfx::AmbClank, 8, 16, 30, 40, 0.35f);

@@ -49,6 +49,7 @@
 #include "game/sim/save_game.hpp"
 #include "game/sim/sector_collision.hpp"
 #include "game/sim/music_director.hpp"
+#include "game/sim/world_sounds.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
@@ -809,8 +810,22 @@ private:
     void updateMenuSounds();
     void updateChestSound();
     VoiceGate rewardGate_;
-    mm::Mixer::Handle rainVoice_ = 0;
-    float rainHeard_ = 0;
+    struct SteadyLoop {
+        mm::Mixer::Handle voice = 0;
+        float heard = 0;
+    };
+    void followLoop(SteadyLoop& loop, mm::Sfx sound, float wanted, float dt);
+    void updateWorldSounds(float dt);
+    void listenAround();
+    bool findHaunt(Haunt haunt, float nearest, float farthest, mm::Vec3& at);
+    void playAccent(const WorldAccent& accent);
+    void callTheHour(float dt);
+    SteadyLoop rain_, murmur_, waves_, birds_, crickets_;
+    Surroundings around_;
+    MapId accentsOf_ = MapId::Count;
+    std::vector<float> worldAccentPause_;
+    float thunderPause_ = 12, listenPause_ = 0, strikePause_ = 0, hoursHeard_ = -1;
+    int strikesLeft_ = 0;
     bool menuHeard_ = false, chestHeard_ = false;
     struct TitanHeard {
         int body = 0;

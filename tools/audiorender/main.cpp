@@ -2,6 +2,7 @@
 // skill sequence, the class basic attacks and an ambience walk (open world -> city -> Undercity, with the environment reverb)
 // through the mixer as 16-bit WAV files, for listening and offline analysis. No audio device needed.
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -12,6 +13,9 @@
 #include "engine/audio/music.hpp"
 #include "engine/audio/sounds.hpp"
 #include "engine/audio/wav.hpp"
+#include "engine/core/rng.hpp"
+#include "game/sim/music_director.hpp"
+#include "game/sim/world_sounds.hpp"
 
 #ifndef MM_AUDIO_DIR
 #define MM_AUDIO_DIR ""
@@ -159,6 +163,68 @@ void renderSkirmish(const mm::SoundBank& bank, const std::string& music, const s
     }
     writeWav(path, pcm, 2);
 }
+
+struct District {
+    game::MapId map;
+    bool night;
+    float crowd, shore, rain;
+};
+
+void renderDistricts(const mm::SoundBank& bank, const std::string& music, const std::string& path) {
+    constexpr float EACH = 24, STEP = 0.01f, MUSIC_LEVEL = 0.5f, HURRY = 0.35f, RAIN_LEVEL = 0.26f;
+    constexpr int CHUNK = int(STEP * mm::Mixer::RATE), CHUNKS = int(EACH / STEP);
+    constexpr District TOUR[] = {{game::MapId::Innenstadt, false, 0.6f, 0, 0},    {game::MapId::Industriebezirk, false, 0.5f, 0, 0}, {game::MapId::Hafenviertel, false, 0.4f, 1, 0},
+                                 {game::MapId::DieTiefe, false, 0.3f, 0, 0},   {game::MapId::Wissenschaftsbezirk, false, 0, 0, 0}, {game::MapId::Aussenbezirk, false, 0, 0.3f, 0},
+                                 {game::MapId::Aussenbezirk, true, 0, 0.5f, 0}, {game::MapId::Atoxic, false, 0, 0, 0},            {game::MapId::Innenstadt, true, 0, 0, 1}};
+    mm::Rng rng(7);
+    std::vector<float> pcm;
+    for (const District& stop : TOUR) {
+        game::MusicSituation situation;
+        situation.map = stop.map, situation.night = stop.night;
+        game::MusicDirector director;
+        director.update(situation, 0);
+        mm::MusicPlayer player;
+        std::string error;
+        if (auto track = mm::MusicTrack::load(music + "/" + game::musicFile(director.mood()) + ".ogg", error)) player.setTrack(0, std::move(track), true);
+        player.play(0, 1.0f);
+        mm::Mixer mixer(&bank);
+        mixer.setMusic(&player);
+        mixer.setEnabled(true);
+        mixer.setBusVolume(mm::Bus::Music, MUSIC_LEVEL);
+        mixer.setListener({0, 2.2f, 4.6f}, {0, -0.15f, -1}, {0, 1, 0}, {0, 1.2f, 0});
+        const mm::ReverbSetting room = mm::environmentReverb({0, 1, 0});
+        mixer.setReverb(room.wet, room.room, room.damp);
+        const auto bed = [&](mm::Sfx sound, float gain) {
+            mm::PlayParams p;
+            p.bus = mm::Bus::Ambience, p.spatial = false, p.loop = true, p.gain = gain, p.reverb = 0;
+            if (gain > 0) mixer.play(int(sound), {}, p);
+        };
+        const bool country = stop.map == game::MapId::Aussenbezirk;
+        bed(country ? mm::Sfx::LoopWorld : mm::Sfx::LoopCity, mm::bedLevel(country ? mm::Bed::World : mm::Bed::City));
+        const game::NatureLevels nature = game::natureLevels({stop.map, stop.night, false, false, stop.rain, stop.crowd, stop.shore});
+        bed(mm::Sfx::LoopMurmur, nature.murmur), bed(mm::Sfx::LoopWaves, nature.waves), bed(mm::Sfx::LoopBirds, nature.birds), bed(mm::Sfx::LoopCrickets, nature.crickets);
+        bed(mm::Sfx::LoopRain, stop.rain * RAIN_LEVEL);
+        const auto accents = game::worldAccents(stop.map);
+        std::vector<float> pause;
+        for (const game::WorldAccent& accent : accents) pause.push_back(float(rng.range(1, accent.shortestPause * HURRY + 2)));
+        const size_t from = pcm.size();
+        pcm.resize(from + size_t(CHUNKS) * CHUNK * 2);
+        for (int c = 0; c < CHUNKS; ++c) {
+            for (size_t i = 0; i < accents.size(); ++i) {
+                if ((pause[i] -= STEP) > 0) continue;
+                const game::WorldAccent& accent = accents[i];
+                pause[i] = float(rng.range(accent.shortestPause, accent.longestPause)) * HURRY;
+                if (!game::heardNow(accent, stop.night, game::WorldPhase::Normal)) continue;
+                const float angle = float(rng.range(0, 6.28)), metres = float(rng.range(accent.nearest, accent.farthest));
+                mm::PlayParams p;
+                p.bus = mm::Bus::Ambience, p.gain = accent.gain, p.minDist = std::max(3.0f, accent.farthest * 0.4f), p.maxDist = accent.farthest * 1.6f, p.reverb = 0.8f;
+                mixer.play(int(accent.sound), {std::sin(angle) * metres, 3, std::cos(angle) * metres}, p);
+            }
+            mixer.render(pcm.data() + from + size_t(c) * CHUNK * 2, CHUNK);
+        }
+    }
+    writeWav(path, pcm, 2);
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -298,6 +364,7 @@ int main(int argc, char** argv) {
     }
     renderSkirmish(bank, music, out + "/mix_gefecht.wav");
     renderSurroundings(bank, out + "/mix_umgebung.wav");
+    renderDistricts(bank, music, out + "/mix_bezirke.wav");
     std::printf("%zu Sounds, %.2f MB PCM -> %s\n", bank.sounds.size(), double(bank.bytes()) / 1e6, out.c_str());
     return 0;
 }

@@ -1,6 +1,6 @@
 # Musik (assets/music)
 
-Sechs Schleifen als Ogg Vorbis, stereo, 48 kHz, auf -18 dB gepegelt (`tools/audio_prep/music.py`). Nur **CC0 / Public Domain**.
+Zwoelf Schleifen als Ogg Vorbis, stereo, 48 kHz, auf -18 dB gepegelt (`tools/audio_prep/music.py`). Nur **CC0 / Public Domain**.
 Fehlt eine Datei, bleibt ihre Stimmung ohne Musik. Der Dateiname gehoert zur Stimmung (`musicFile`, game/sim/music_director.hpp).
 "Naht" heisst: Stille an den Enden entfernt und das Ende ueber 3 s in den Anfang ueberblendet; die uebrigen Stuecke sind
 schon vom Autor nahtlos.
@@ -13,3 +13,9 @@ schon vom Autor nahtlos.
 | music_combat.ogg | Determined Pursuit (epic orchestra loop) | Emma_MA | https://opengameart.org/content/determined-pursuit-epic-orchestra-loop | CC0 1.0 |
 | music_boss.ogg | Boss Battle Music | SubspaceAudio (Juhani Junkala) | https://opengameart.org/content/boss-battle-music | CC0 1.0 |
 | music_titan.ogg | QaziJamJam (orchestral battle theme) (Naht) | Emma_MA | https://opengameart.org/content/qazijamjam-orchestral-battle-theme | CC0 1.0 |
+| music_industry.ogg | Factorio Clone Music (Naht) | Pro Sensory | https://opengameart.org/content/factorio-clone-music | CC0 1.0 |
+| music_harbour.ogg | Merchants and Sea Salt (Naht) | NBJDLukasAbsolute | https://opengameart.org/content/merchants-and-sea-salt | CC0 1.0 |
+| music_depths.ogg | Dungeon Ambience (Naht) | yd | https://opengameart.org/content/dungeon-ambience | CC0 1.0 |
+| music_science.ogg | The Relic Under the Ice (Naht) | Umplix | https://opengameart.org/content/the-relic-under-the-ice | CC0 1.0 |
+| music_toxic.ogg | Horror Atmosphere: Post Apocalyptic Wastelands | SubspaceAudio (Juhani Junkala) | https://opengameart.org/content/horror-atmosphere | CC0 1.0 |
+| music_night.ogg | Fantasy: Rising Moon (Naht) | RandomMind | https://opengameart.org/content/fantasy-rising-moon | CC0 1.0 |

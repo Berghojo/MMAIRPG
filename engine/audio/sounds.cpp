@@ -482,7 +482,11 @@ const char* sfxName(Sfx s) {
         "warn_trap", "warn_blink", "warn_summon", "warn_barrage", "warn_rally", "warn_mend", "foe_slam",
         "foe_blink", "coins", "item_gained", "legendary_found", "chest_open", "quest_started", "event_started",
         "event_failed", "ui_menu_open", "ui_menu_close", "ui_unlock",
-        "loop_world", "loop_city", "loop_undercity", "loop_vent", "loop_rain"};
+        "forge_hammer", "steam_hammer", "shift_whistle", "tower_bell", "electric_arc", "clockwork", "town_cough",
+        "gull_call", "crow_call", "dog_bark", "cat_meow", "rat_squeak", "frog_croak", "owl_call",
+        "cattle_low", "sheep_bleat", "ship_horn", "ship_creak", "thunder", "toxic_bubbles",
+        "loop_world", "loop_city", "loop_undercity", "loop_vent", "loop_rain", "loop_murmur",
+        "loop_waves", "loop_birds", "loop_crickets"};
     static_assert(sizeof(names) / sizeof(names[0]) == size_t(Sfx::Count));
     return names[size_t(s)];
 }
@@ -568,7 +572,31 @@ Sfx synthesisOf(Sfx s) {
         case Sfx::UiMenuOpen: return Sfx::UiPanelOpen;
         case Sfx::UiMenuClose: return Sfx::UiPanelClose;
         case Sfx::UiUnlock: return Sfx::UiSkill;
-        case Sfx::LoopRain: return Sfx::LoopVent;
+        case Sfx::ForgeHammer:
+        case Sfx::SteamHammer:
+        case Sfx::Clockwork:
+        case Sfx::ShipCreak: return Sfx::AmbClank;
+        case Sfx::ShiftWhistle:
+        case Sfx::ShipHorn:
+        case Sfx::TowerBell:
+        case Sfx::Thunder: return Sfx::AmbGroan;
+        case Sfx::ElectricArc: return Sfx::HealTick;
+        case Sfx::TownCough:
+        case Sfx::GullCall:
+        case Sfx::CrowCall:
+        case Sfx::DogBark:
+        case Sfx::CatMeow:
+        case Sfx::RatSqueak:
+        case Sfx::FrogCroak:
+        case Sfx::OwlCall:
+        case Sfx::CattleLow:
+        case Sfx::SheepBleat:
+        case Sfx::ToxicBubbles: return Sfx::AmbDrip;
+        case Sfx::LoopRain:
+        case Sfx::LoopMurmur:
+        case Sfx::LoopWaves:
+        case Sfx::LoopBirds:
+        case Sfx::LoopCrickets: return Sfx::LoopVent;
         default: return s;
     }
 }

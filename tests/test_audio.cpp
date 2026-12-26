@@ -16,6 +16,7 @@
 #include "game/sim/classes.hpp"
 #include "game/sim/music_director.hpp"
 #include "game/sim/sound_cues.hpp"
+#include "game/sim/world_sounds.hpp"
 #include "tests/shared_map.hpp"
 #include "tests/test.hpp"
 
@@ -177,7 +178,7 @@ TEST("Audio: Klangbank parallel gebaut = einzeln synthetisiert, Groesse im Rahme
         for (const SoundBuffer& b : bank.sounds[size_t(s)]) CHECK(b.size() > 1000);
         CHECK(bank.sounds[size_t(s)][0].pcm == synthesize(Sfx(s), 0, 11).pcm);
     }
-    CHECK(bank.bytes() < 20u * 1000 * 1000);
+    CHECK(bank.bytes() < 22u * 1000 * 1000);
     CHECK(synthesize(Sfx::LoopCity, 0, 11).pcm != synthesize(Sfx::LoopCity, 0, 12).pcm);  // the seed matters
 }
 
@@ -708,6 +709,85 @@ TEST("Audio: jede Gegnerfraktion hat eigene Stimmen, Helden je Geschlecht") {
     CHECK(game::foeVoicePitch(game::EnemyRank::Boss) < game::foeVoicePitch(game::EnemyRank::Common));
 }
 
+TEST("Musik: jeder Bezirk hat sein Stueck, nachts wird es ueberall ueber der Erde stiller") {
+    using game::MapId;
+    using game::MusicMood;
+    const auto moodIn = [](MapId map, bool night) {
+        game::MusicDirector director;
+        game::MusicSituation now;
+        now.map = map, now.night = night;
+        director.update(now, 0.1f);
+        return director.mood();
+    };
+    std::set<MusicMood> byDay;
+    for (int map = 0; map < game::MAP_COUNT; ++map) {
+        byDay.insert(moodIn(MapId(map), false));
+        CHECK(game::explores(moodIn(MapId(map), true)));
+    }
+    CHECK_EQ(int(byDay.size()), game::MAP_COUNT);
+    CHECK(moodIn(MapId::Hafenviertel, true) == MusicMood::Night);
+    CHECK(moodIn(MapId::Atoxic, true) == MusicMood::Toxic);
+    CHECK(int(MusicMood::Count) <= MusicPlayer::TRACKS);
+}
+
+TEST("Welt: jeder Bezirk hat eigene Geraeusche, Menschen verstummen beim Titanen") {
+    using game::MapId;
+    using game::WorldPhase;
+    std::set<std::set<Sfx>> mixes;
+    for (int map = 0; map < game::MAP_COUNT; ++map) {
+        std::set<Sfx> mix;
+        for (const game::WorldAccent& accent : game::worldAccents(MapId(map))) {
+            mix.insert(accent.sound);
+            CHECK(accent.shortestPause > 0 && accent.shortestPause < accent.longestPause);
+            CHECK(accent.nearest > 0 && accent.nearest < accent.farthest);
+            if (accent.madeByPeople) CHECK(!game::heardNow(accent, false, WorldPhase::Encounter));
+            CHECK(game::heardNow(accent, false, WorldPhase::Normal) || game::heardNow(accent, true, WorldPhase::Normal));
+        }
+        CHECK(mix.size() >= 4);
+        mixes.insert(mix);
+    }
+    CHECK_EQ(int(mixes.size()), game::MAP_COUNT);
+}
+
+TEST("Welt: Stimmengewirr waechst mit den Leuten, Voegel am Tag, Grillen nachts, Regen macht beide still") {
+    CHECK_EQ(game::crowdLevel(1.0f), 0.0f);
+    CHECK(game::crowdLevel(3.0f) < game::crowdLevel(6.0f));
+    CHECK_EQ(game::crowdLevel(50.0f), 1.0f);
+    CHECK_EQ(game::crowdShare(game::CROWD_METRES), 0.0f);
+    game::Surroundings around;
+    around.map = game::MapId::Aussenbezirk;
+    CHECK(game::natureLevels(around).birds > 0 && game::natureLevels(around).crickets == 0);
+    around.night = true;
+    CHECK(game::natureLevels(around).birds == 0 && game::natureLevels(around).crickets > 0);
+    around.rain = 1;
+    CHECK_EQ(game::natureLevels(around).crickets, 0.0f);
+    around.undercity = true, around.crowd = around.shore = 1;
+    CHECK_EQ(game::natureLevels(around).murmur + game::natureLevels(around).waves, 0.0f);
+}
+
+TEST("Welt: Wellen sind am Ufer zu hoeren und verklingen landeinwaerts") {
+    game::WaterMap sea;
+    sea.build({{{0, 0, -100}, {0, 0, 100}, {200, 0, 0}}});
+    const auto seabed = [](Vec2 at) { return at.x > 0 ? -3.0f : 2.0f; };
+    const auto heardAt = [&](float x) { return game::shoreLevel(game::metresToWater(sea, {x, 0}, seabed)); };
+    CHECK_EQ(heardAt(20), 1.0f);
+    CHECK(heardAt(-3) > heardAt(-12));
+    CHECK(heardAt(-12) > 0);
+    CHECK_EQ(heardAt(-60), 0.0f);
+    game::Surroundings sewer;
+    sewer.map = game::MapId::DieTiefe, sewer.shore = 1;
+    CHECK_EQ(game::natureLevels(sewer).waves, 0.0f);
+    CHECK_EQ(game::shoreLevel(game::metresToWater(game::WaterMap{}, {0, 0}, seabed)), 0.0f);
+}
+
+TEST("Welt: die Stunde schlaegt viermal am Tag, auch um Mitternacht, nicht beim Laden") {
+    CHECK(game::quarterOfDayPassed(5.99f, 6.01f));
+    CHECK(game::quarterOfDayPassed(23.99f, 0.01f));
+    CHECK(!game::quarterOfDayPassed(6.01f, 7.0f));
+    CHECK(!game::quarterOfDayPassed(-1.0f, 9.5f));
+    CHECK_EQ(game::hourCall(game::MapId::Atoxic).strikes, 0);
+}
+
 TEST("Audio: der Boden bestimmt den Schritt, unbekannter Boden nimmt den ueblichen") {
     using game::FloorKind;
     CHECK(game::floorKindOf("cobble_dark") == FloorKind::Stone);
@@ -817,7 +897,6 @@ TEST("Musik: Stimmung folgt der Lage, kurze Kaempfe und Pausen wechseln sie nich
     using game::MusicMood;
     game::MusicDirector d;
     game::MusicSituation calm, fight, boss, titan;
-    calm.streets = fight.streets = true;
     fight.fighting = boss.fighting = boss.boss = titan.titan = true;
     auto run = [&](const game::MusicSituation& s, float seconds) {
         for (float t = 0; t < seconds; t += 0.05f) d.update(s, 0.05f);

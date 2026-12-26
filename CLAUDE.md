@@ -410,6 +410,10 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Footsteps ask `MeshCollisionBvh::floorMaterial` for the drawn floor (`floorKindOf`, `game/content/floor_kind.*`, by material name; `c_*` collision chunks are placeholders and count as unknown).
   A new walkable kit material needs a row there. Enemy wind-ups sound by `EnemyAbilityKind` (`enemyWarning`, `enemyLanding`), rewards by `RewardNotice` kind (`rewardCue`).
 
+- The living world is a pure table in `game/sim/world_sounds.*` (tested): one-shots per district with pause, distance, hours and place (`Haunt`: sky, street, shore, a real workshop door), levels for
+  the steady loops (townsfolk murmur by people nearby, waves by distance to `WaterMap`, birds by day, crickets by night) and the call at 0, 6, 12 and 18 o'clock. `game/world_sounds_view.cpp` plays them.
+  Anything `madeByPeople` is silent while a titan is awake. Music follows district and night (`MusicDirector::moodOfDistrict`). Listen with `mix_bezirke.wav` from `mm_audiorender` (24 s per district, accents hurried).
+
 ## HUD and fonts
 
 - Text: `engine/gfx/font_atlas.*` (mm_core, GPU-free, tested) bakes the three faces (`mm::FontFace` Body / Bold /

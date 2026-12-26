@@ -1,8 +1,8 @@
 # Aufnahmen (assets/audio)
 
-Vollstaendige CC0-1.0-Tonaufnahmen fuer alle 142 Spielklaenge (`Sfx::Count`,
-einschliesslich aller 6 nahtlosen Schleifen) in `buildSoundBank` (engine/audio/sounds.cpp):
-483 Dateien, eine Tabellenzeile je Datei. Keine Datei ist synthetisch gerendert.
+Vollstaendige CC0-1.0-Tonaufnahmen fuer alle 166 Spielklaenge (`Sfx::Count`,
+einschliesslich aller 10 nahtlosen Schleifen) in `buildSoundBank` (engine/audio/sounds.cpp):
+554 Dateien, eine Tabellenzeile je Datei. Keine Datei ist synthetisch gerendert.
 
 ## Regeln
 
@@ -526,3 +526,74 @@ und schreibt ihre Tabellenzeilen gleich mit. Die Musik (`assets/music/LICENSES.m
 | warn_trap_0.wav | Chain winch sounds: winch - Marker #7.wav x1.7 + Fantasy Sound Effects (Tinysized SFX): handcuffs-metal-lock-01.wav x0.8 + 100 CC0 metal and wood SFX: metal_close_01.ogg x1.3 (https://opengameart.org/content/chain-winch-sounds, https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx, https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | bart, Vehicle, rubberduck | CC0 1.0 |
 | warn_trap_1.wav | Chain winch sounds: winch - Marker #8.wav x1.7 + Fantasy Sound Effects (Tinysized SFX): handcuffs-metal-lock-01.wav x0.7 + 100 CC0 metal and wood SFX: metal_close_01.ogg x1.3 (https://opengameart.org/content/chain-winch-sounds, https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx, https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | bart, Vehicle, rubberduck | CC0 1.0 |
 | warn_trap_2.wav | Chain winch sounds: winch - Marker #9.wav x1.7 + Fantasy Sound Effects (Tinysized SFX): handcuffs-metal-lock-01.wav x0.9 + 100 CC0 metal and wood SFX: metal_close_01.ogg x1.3 (https://opengameart.org/content/chain-winch-sounds, https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx, https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | bart, Vehicle, rubberduck | CC0 1.0 |
+| cat_meow_0.wav | Cat Purr & Meow: cat_mewfood.wav (https://opengameart.org/content/cat-purr-meow) | Kerzoven | CC0 1.0 |
+| cat_meow_1.wav | Cat Purr & Meow: cat_softmew.wav (https://opengameart.org/content/cat-purr-meow) | Kerzoven | CC0 1.0 |
+| cat_meow_2.wav | Cat Purr & Meow: cat_mewpurr.wav (https://opengameart.org/content/cat-purr-meow) | Kerzoven | CC0 1.0 |
+| cattle_low_0.wav | Yak Imitation: yak.flac x0.5 (https://opengameart.org/content/yak-imitation) | AntumDeluge | CC0 1.0 |
+| cattle_low_1.wav | Yak Imitation: yak.flac x0.44 (https://opengameart.org/content/yak-imitation) | AntumDeluge | CC0 1.0 |
+| cattle_low_2.wav | Yak Imitation: yak.flac x0.56 (https://opengameart.org/content/yak-imitation) | AntumDeluge | CC0 1.0 |
+| clockwork_0.wav | Ticking clock.: ticking_clock.wav + Clock Wind Sounds: multiwind1.wav (https://opengameart.org/content/ticking-clock, https://opengameart.org/content/clock-wind-sounds) | bart, BMacZero | CC0 1.0 |
+| clockwork_1.wav | Ticking clock.: ticking_clock.wav x0.8 + Clock Wind Sounds: multiwind2.wav (https://opengameart.org/content/ticking-clock, https://opengameart.org/content/clock-wind-sounds) | bart, BMacZero | CC0 1.0 |
+| clockwork_2.wav | Ticking clock.: ticking_clock.wav x1.25 + Clock Wind Sounds: multiwind1.wav (https://opengameart.org/content/ticking-clock, https://opengameart.org/content/clock-wind-sounds) | bart, BMacZero | CC0 1.0 |
+| crow_call_0.wav | Crows singing: Crows.ogg (https://opengameart.org/content/crows-singing) | IgnasD | CC0 1.0 |
+| crow_call_1.wav | Crows singing: Crows.ogg x0.94 (https://opengameart.org/content/crows-singing) | IgnasD | CC0 1.0 |
+| crow_call_2.wav | Crows singing: Crows.ogg x1.04 (https://opengameart.org/content/crows-singing) | IgnasD | CC0 1.0 |
+| crow_call_3.wav | Crows singing: Crows.ogg x0.97 (https://opengameart.org/content/crows-singing) | IgnasD | CC0 1.0 |
+| dog_bark_0.wav | Dog sounds: montageAudio-20120706_125721.mp3 (https://opengameart.org/content/dog-sounds) | pauliuw | CC0 1.0 |
+| dog_bark_1.wav | Dog sounds: montageAudio-20120706_125721.mp3 x0.93 (https://opengameart.org/content/dog-sounds) | pauliuw | CC0 1.0 |
+| dog_bark_2.wav | Dog sounds: montageAudio-20120706_125721.mp3 x1.05 (https://opengameart.org/content/dog-sounds) | pauliuw | CC0 1.0 |
+| dog_bark_3.wav | Dog sounds: montageAudio-20120706_125721.mp3 x0.97 (https://opengameart.org/content/dog-sounds) | pauliuw | CC0 1.0 |
+| electric_arc_0.wav | Electricity Game Sound Pack: snaploop.wav + Electricity Game Sound Pack: hit.wav x0.9 (https://opengameart.org/content/electricity-game-sound-pack) | faxcorp | CC0 1.0 |
+| electric_arc_1.wav | Electricity Game Sound Pack: snaploop.wav x0.85 + Electricity Game Sound Pack: groundhit.wav x0.9 (https://opengameart.org/content/electricity-game-sound-pack) | faxcorp | CC0 1.0 |
+| electric_arc_2.wav | Electricity Game Sound Pack: snaploop.wav x1.1 + Electricity Game Sound Pack: shieldhit.wav x0.9 (https://opengameart.org/content/electricity-game-sound-pack) | faxcorp | CC0 1.0 |
+| electric_arc_3.wav | Electricity Game Sound Pack: snaploop.wav x0.92 + Electricity Game Sound Pack: teleport_1.wav x0.9 (https://opengameart.org/content/electricity-game-sound-pack) | faxcorp | CC0 1.0 |
+| forge_hammer_0.wav | Blacksmith's Hammer: blacksmithhammer.wav x0.9 + Blacksmith's Hammer: blacksmithhammer.wav x0.918 + Blacksmith's Hammer: blacksmithhammer.wav x0.891 (https://opengameart.org/content/blacksmiths-hammer) | VishwaJai | CC0 1.0 |
+| forge_hammer_1.wav | Blacksmith's Hammer: blacksmithhammer.wav x0.82 + Blacksmith's Hammer: blacksmithhammer.wav x0.8364 + Blacksmith's Hammer: blacksmithhammer.wav x0.8118 (https://opengameart.org/content/blacksmiths-hammer) | VishwaJai | CC0 1.0 |
+| forge_hammer_2.wav | Blacksmith's Hammer: blacksmithhammer.wav x0.97 + Blacksmith's Hammer: blacksmithhammer.wav x0.9894 + Blacksmith's Hammer: blacksmithhammer.wav x0.9603 (https://opengameart.org/content/blacksmiths-hammer) | VishwaJai | CC0 1.0 |
+| forge_hammer_3.wav | Blacksmith's Hammer: blacksmithhammer.wav x0.87 + Blacksmith's Hammer: blacksmithhammer.wav x0.8874 + Blacksmith's Hammer: blacksmithhammer.wav x0.8613 (https://opengameart.org/content/blacksmiths-hammer) | VishwaJai | CC0 1.0 |
+| frog_croak_0.wav | Frog Croaks: croak_01.mp3 (https://opengameart.org/content/frog-croaks) | EZduzziteh | CC0 1.0 |
+| frog_croak_1.wav | Frog Croaks: croak_03.mp3 x0.95 (https://opengameart.org/content/frog-croaks) | EZduzziteh | CC0 1.0 |
+| frog_croak_2.wav | Frog Croaks: croak_04.mp3 (https://opengameart.org/content/frog-croaks) | EZduzziteh | CC0 1.0 |
+| frog_croak_3.wav | Frog Croaks: croak_01.mp3 x0.85 (https://opengameart.org/content/frog-croaks) | EZduzziteh | CC0 1.0 |
+| gull_call_0.wav | Solo Seagull Sound Effects: Seagull Ambient 1.wav x0.95 (https://opengameart.org/content/solo-seagull-sound-effects) | Rango Mango | CC0 1.0 |
+| gull_call_1.wav | Solo Seagull Sound Effects: Seagull Ambient 5.wav x0.95 (https://opengameart.org/content/solo-seagull-sound-effects) | Rango Mango | CC0 1.0 |
+| gull_call_2.wav | Solo Seagull Sound Effects: Seagull Ambient 6.wav x0.92 (https://opengameart.org/content/solo-seagull-sound-effects) | Rango Mango | CC0 1.0 |
+| gull_call_3.wav | Solo Seagull Sound Effects: Seagull Big Ambient 2.wav x0.95 (https://opengameart.org/content/solo-seagull-sound-effects) | Rango Mango | CC0 1.0 |
+| gull_call_4.wav | Solo Seagull Sound Effects: Seagull Ambient 4.wav x0.9 (https://opengameart.org/content/solo-seagull-sound-effects) | Rango Mango | CC0 1.0 |
+| loop_birds_0.wav | AMB Morning Sounds (Perfect Loop): amb_morning.wav + Ambient Bird Sounds: birds-isaiah658.ogg (https://opengameart.org/content/amb-morning-sounds-perfect-loop, https://opengameart.org/content/ambient-bird-sounds) | Kresiek The Furry, isaiah658 | CC0 1.0 |
+| loop_crickets_0.wav | Crickets Ambient Noise - loopable: crickets_1.mp3 + Crickets Ambient Noise - loopable: crickets_1.mp3 x0.85 (https://opengameart.org/content/crickets-ambient-noise-loopable) | Wolfgang_ | CC0 1.0 |
+| loop_murmur_0.wav | Crowd Shouting/Speaking Ambience: crowd_shouting_0.ogg x0.95 + Crowd Shouting/Speaking Ambience: crowd_shouting_0.ogg x0.86 (https://opengameart.org/content/crowd-shoutingspeaking-ambience) | StarNinjas | CC0 1.0 |
+| loop_waves_0.wav | Sea and river wave sounds: VistulaShort.mp3 + Beach Ocean Waves: alkaibeach.flac x0.8 + Beach Ocean Waves: alkaibeach.flac x0.8 (https://opengameart.org/content/sea-and-river-wave-sounds, https://opengameart.org/content/beach-ocean-waves) | RandomMind, jasinski | CC0 1.0 |
+| owl_call_0.wav | Bird,cricket,frog and mosquito sounds: birdNight.ogg x0.5 + Bird,cricket,frog and mosquito sounds: birdNight.ogg x0.485 (https://opengameart.org/content/birdcricketfrog-and-mosquito-sounds) | Aj_ | CC0 1.0 |
+| owl_call_1.wav | Bird,cricket,frog and mosquito sounds: birdNight.ogg x0.46 + Bird,cricket,frog and mosquito sounds: birdNight.ogg x0.4462 (https://opengameart.org/content/birdcricketfrog-and-mosquito-sounds) | Aj_ | CC0 1.0 |
+| owl_call_2.wav | Bird,cricket,frog and mosquito sounds: birdNight.ogg x0.53 + Bird,cricket,frog and mosquito sounds: birdNight.ogg x0.5141 (https://opengameart.org/content/birdcricketfrog-and-mosquito-sounds) | Aj_ | CC0 1.0 |
+| rat_squeak_0.wav | Squeaky Rat: montage-sfx-20130922_153659.ogg (https://opengameart.org/content/squeaky-rat) | qubodup | CC0 1.0 |
+| rat_squeak_1.wav | Squeaky Rat: montage-sfx-20130922_153659.ogg x1.05 (https://opengameart.org/content/squeaky-rat) | qubodup | CC0 1.0 |
+| rat_squeak_2.wav | Squeaky Rat: montage-sfx-20130922_153659.ogg x0.95 (https://opengameart.org/content/squeaky-rat) | qubodup | CC0 1.0 |
+| sheep_bleat_0.wav | Sheep Baa: sheep_baa.flac (https://opengameart.org/content/sheep-baa) | AntumDeluge | CC0 1.0 |
+| sheep_bleat_1.wav | Sheep Baa: sheep_baa.flac x0.88 (https://opengameart.org/content/sheep-baa) | AntumDeluge | CC0 1.0 |
+| sheep_bleat_2.wav | Sheep Baa: sheep_baa.flac x1.12 (https://opengameart.org/content/sheep-baa) | AntumDeluge | CC0 1.0 |
+| shift_whistle_0.wav | Steam whistle: steam_whistle.wav x0.62 + Steam whistle: steamwhistle_0.wav x0.496 (https://opengameart.org/content/steam-whistle) | bart | CC0 1.0 |
+| shift_whistle_1.wav | Steam whistle: steam_whistle.wav x0.58 + Steam whistle: steamwhistle_0.wav x0.464 (https://opengameart.org/content/steam-whistle) | bart | CC0 1.0 |
+| shift_whistle_2.wav | Steam whistle: steam_whistle.wav x0.66 + Steam whistle: steamwhistle_0.wav x0.528 (https://opengameart.org/content/steam-whistle) | bart | CC0 1.0 |
+| ship_creak_0.wav | 100 CC0 metal and wood SFX: wood_squeak_01.ogg x0.6 + Chain winch sounds: winch - Marker #2.wav x0.5 (https://opengameart.org/content/100-cc0-metal-and-wood-sfx, https://opengameart.org/content/chain-winch-sounds) | rubberduck, bart | CC0 1.0 |
+| ship_creak_1.wav | 100 CC0 metal and wood SFX: wood_squeak_02.ogg x0.5 + Chain winch sounds: winch - Marker #3.wav x0.5 (https://opengameart.org/content/100-cc0-metal-and-wood-sfx, https://opengameart.org/content/chain-winch-sounds) | rubberduck, bart | CC0 1.0 |
+| ship_creak_2.wav | 100 CC0 metal and wood SFX: wood_squeak_01.ogg x0.75 + Chain winch sounds: winch - Marker #5.wav x0.5 (https://opengameart.org/content/100-cc0-metal-and-wood-sfx, https://opengameart.org/content/chain-winch-sounds) | rubberduck, bart | CC0 1.0 |
+| ship_horn_0.wav | Their Coming (generic horn sound): theircoming3.ogg x1.05 + Their Coming (generic horn sound): theircoming3.ogg x1.323 + Their Coming (generic horn sound): theircoming3.ogg x1.05 + Steam whistle: steam_whistle.wav x0.4 (https://opengameart.org/content/their-coming-generic-horn-sound, https://opengameart.org/content/steam-whistle) | StumpyStrust, bart | CC0 1.0 |
+| ship_horn_1.wav | Their Coming (generic horn sound): theircoming3.ogg x0.98 + Their Coming (generic horn sound): theircoming3.ogg x1.2348 + Their Coming (generic horn sound): theircoming3.ogg x0.98 + Steam whistle: steam_whistle.wav x0.4 (https://opengameart.org/content/their-coming-generic-horn-sound, https://opengameart.org/content/steam-whistle) | StumpyStrust, bart | CC0 1.0 |
+| ship_horn_2.wav | Their Coming (generic horn sound): theircoming3.ogg x1.12 + Their Coming (generic horn sound): theircoming3.ogg x1.4112 + Their Coming (generic horn sound): theircoming3.ogg x1.12 + Steam whistle: steam_whistle.wav x0.4 (https://opengameart.org/content/their-coming-generic-horn-sound, https://opengameart.org/content/steam-whistle) | StumpyStrust, bart | CC0 1.0 |
+| steam_hammer_0.wav | 100 CC0 metal and wood SFX: metal_slam_01.ogg x0.55 + 25 CC0 bang / firework SFX: cannon_01.ogg x0.6 + Steam release sounds: steam hisses - Marker #2.wav x0.7 (https://opengameart.org/content/100-cc0-metal-and-wood-sfx, https://opengameart.org/content/25-cc0-bang-firework-sfx, https://opengameart.org/content/steam-release-sounds) | rubberduck, bart | CC0 1.0 |
+| steam_hammer_1.wav | 100 CC0 metal and wood SFX: metal_slam_01.ogg x0.6 + 25 CC0 bang / firework SFX: cannon_02.ogg x0.6 + Steam release sounds: steam hisses - Marker #4.wav x0.7 (https://opengameart.org/content/100-cc0-metal-and-wood-sfx, https://opengameart.org/content/25-cc0-bang-firework-sfx, https://opengameart.org/content/steam-release-sounds) | rubberduck, bart | CC0 1.0 |
+| steam_hammer_2.wav | 100 CC0 metal and wood SFX: metal_slam_01.ogg x0.5 + 25 CC0 bang / firework SFX: cannon_04.ogg x0.6 + Steam release sounds: steam hisses - Marker #5.wav x0.7 (https://opengameart.org/content/100-cc0-metal-and-wood-sfx, https://opengameart.org/content/25-cc0-bang-firework-sfx, https://opengameart.org/content/steam-release-sounds) | rubberduck, bart | CC0 1.0 |
+| thunder_0.wav | Rain + Long Thunder: rain-thunder.ogg + Rain + Long Thunder: rain-thunder.ogg + 100 CC0 SFX #2: sfx100v2_thunder_01.ogg x0.7 (https://opengameart.org/content/rain-long-thunder, https://opengameart.org/content/100-cc0-sfx-2) | WuxiaScrub, rubberduck | CC0 1.0 |
+| thunder_1.wav | Rain + Long Thunder: rain-thunder.ogg x0.85 + Rain + Long Thunder: rain-thunder.ogg x0.85 + 100 CC0 SFX #2: sfx100v2_thunder_01.ogg x0.7 (https://opengameart.org/content/rain-long-thunder, https://opengameart.org/content/100-cc0-sfx-2) | WuxiaScrub, rubberduck | CC0 1.0 |
+| thunder_2.wav | Rain + Long Thunder: rain-thunder.ogg x0.92 + Rain + Long Thunder: rain-thunder.ogg x0.92 + 100 CC0 SFX #2: sfx100v2_thunder_01.ogg x0.7 (https://opengameart.org/content/rain-long-thunder, https://opengameart.org/content/100-cc0-sfx-2) | WuxiaScrub, rubberduck | CC0 1.0 |
+| tower_bell_0.wav | 100 CC0 SFX: bell_01.ogg x0.32 + 100 CC0 SFX: bell_01.ogg x0.48 + 100 CC0 SFX: gong_01.ogg x0.512 (https://opengameart.org/content/100-cc0-sfx) | rubberduck | CC0 1.0 |
+| tower_bell_1.wav | 100 CC0 SFX: bell_01.ogg x0.315 + 100 CC0 SFX: bell_01.ogg x0.4725 + 100 CC0 SFX: gong_01.ogg x0.504 (https://opengameart.org/content/100-cc0-sfx) | rubberduck | CC0 1.0 |
+| tower_bell_2.wav | 100 CC0 SFX: bell_01.ogg x0.325 + 100 CC0 SFX: bell_01.ogg x0.4875 + 100 CC0 SFX: gong_01.ogg x0.52 (https://opengameart.org/content/100-cc0-sfx) | rubberduck | CC0 1.0 |
+| town_cough_0.wav | Old Man Cough: old-man-cough.flac (https://opengameart.org/content/old-man-cough) | AntumDeluge | CC0 1.0 |
+| town_cough_1.wav | Old Man Cough: old-man-cough.flac x1.12 (https://opengameart.org/content/old-man-cough) | AntumDeluge | CC0 1.0 |
+| town_cough_2.wav | Old Man Cough: old-man-cough.flac x0.9 (https://opengameart.org/content/old-man-cough) | AntumDeluge | CC0 1.0 |
+| toxic_bubbles_0.wav | Bubble Sound Effects: bubbles-loop2-amp.wav x0.7 + 40 CC0 water / splash / slime SFX: bubble_01.ogg x0.6 (https://opengameart.org/content/bubble-sound-effects, https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | BMacZero, rubberduck | CC0 1.0 |
+| toxic_bubbles_1.wav | Bubble Sound Effects: bubbles-loop2-amp.wav x0.6 + 40 CC0 water / splash / slime SFX: bubble_02.ogg x0.6 (https://opengameart.org/content/bubble-sound-effects, https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | BMacZero, rubberduck | CC0 1.0 |
+| toxic_bubbles_2.wav | Bubble Sound Effects: bubbles-loop2-amp.wav x0.8 + 40 CC0 water / splash / slime SFX: bubble_03.ogg x0.6 (https://opengameart.org/content/bubble-sound-effects, https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | BMacZero, rubberduck | CC0 1.0 |
