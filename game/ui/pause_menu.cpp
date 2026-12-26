@@ -74,6 +74,7 @@ MenuCommand PauseMenu::activate(int i, ClassId current, Sex currentSex) {
                     openPage(MenuPage::SwapClass, int(current));
                     sex_ = currentSex;
                     break;
+                case MenuEntry::ImpactFrames: return {MenuCommand::Kind::ToggleImpactFrames};
                 case MenuEntry::Developer: openPage(MenuPage::Developer, 0); break;
                 case MenuEntry::Quit: close(); return {MenuCommand::Kind::Quit};
                 case MenuEntry::Count: break;
@@ -117,6 +118,7 @@ const char* PauseMenu::entryLabel(MenuEntry e) {
         case MenuEntry::Resume: return "WEITERSPIELEN";
         case MenuEntry::Controls: return "STEUERUNG";
         case MenuEntry::SwapClass: return "KLASSE WECHSELN";
+        case MenuEntry::ImpactFrames: return "TREFFERBLITZE";
         case MenuEntry::Developer: return "ENTWICKLER";
         case MenuEntry::Quit: return "SPIEL BEENDEN";
         case MenuEntry::Count: break;

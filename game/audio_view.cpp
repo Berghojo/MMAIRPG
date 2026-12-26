@@ -140,6 +140,19 @@ void Game::playTitan(Sfx sound, Vec3 at, float gain, float pitch) {
     mixer_.play(int(sound), at, p);
 }
 
+void Game::soundBrokenParts(bool sameTitan) {
+    constexpr float PART_HEIGHT = 3.0f;
+    const std::vector<PartStatus>& parts = sim_->districts()->encounter(map_.id).parts;
+    uint32_t broken = 0;
+    for (size_t i = 0; i < parts.size(); ++i) broken |= parts[i].health > 0 ? 0u : 1u << i;
+    const uint32_t fresh = sameTitan ? broken & ~brokenParts_ : 0u;
+    brokenParts_ = broken;
+    for (size_t i = 0; i < parts.size(); ++i) {
+        const Vec2 at = sim_->colossalPartAt(i);
+        if (fresh >> i & 1u) playTitan(Sfx::TitanBreak, {at.x, sim_->colossus().footing + PART_HEIGHT, at.y}, 1.0f, 1.0f);
+    }
+}
+
 void Game::updateTitanVoice() {
     constexpr float ROAR_HEIGHT = 12.0f;
     const ColossalFight& fight = sim_->colossus();
@@ -148,6 +161,7 @@ void Game::updateTitanVoice() {
     if (now.body && now.body != titanHeard_.body) playTitan(Sfx::TitanRoar, at, 1.0f, WAKING_PITCH);
     else if (now.body && now.dying && !titanHeard_.dying) playTitan(Sfx::TitanRoar, at, 1.1f, DYING_PITCH);
     else if (now.body && now.staggered && !titanHeard_.staggered) playTitan(Sfx::TitanRoar, at, 0.9f, STAGGERED_PITCH);
+    if (now.body) soundBrokenParts(now.body == titanHeard_.body);
     titanHeard_ = now;
 }
 

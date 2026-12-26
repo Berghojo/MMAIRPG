@@ -214,6 +214,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     if (!opts_.studio) sim_->setAllies(&allyCatalog());
     if (!opts_.studio) openDistricts();
     if (save_.active()) sim_->restoreProgress(save_.data());
+    impactFrames_ = opts_.impactFrames && (!save_.active() || save_.data().impactFrames);
     sim_->raiseLevel(opts_.startLevel);
     sim_->setAuthoredCollision(&authoredMap_.collision);
     sim_->setDungeon(hasDungeon_ ? &dungeon_ : nullptr);
@@ -688,7 +689,7 @@ void Game::addAbilityEffects(float dt) {
     const WorldSim& shown = shownSim();
     constexpr float EFFECT_DISTANCE = 90.0f;
     std::vector<EffectShape>& out = renderer_->effects;
-    for (LiveEffect& e : liveEffects_) e.age += dt;
+    for (LiveEffect& e : liveEffects_) e.age += impactShow_.pictureTime(dt);
     std::erase_if(liveEffects_, [](const LiveEffect& e) {
         const SkillDef& sk = abilityDef(e.ability, e.build);
         return e.age >= markerEffectLife(e.trigger >= 0 ? sk.triggers[size_t(e.trigger)].vfx : sk.markers[size_t(e.marker)].vfx);
@@ -1046,6 +1047,7 @@ void Game::storeSave() {
     storeWorld(save);
     save.cls = opts_.playerClass;
     save.sex = opts_.playerSex;
+    save.impactFrames = impactFrames_;
     save.appearance = heroStyle_;
     storeOutfit(heroLoadouts_, save);
     storePins(mapPins_, save);
@@ -1720,6 +1722,7 @@ void Game::update(float dt) {
     updateNpcs(dt);  // NPC
     updateWalkerEffects(dt);
     spawnEffects();
+    updateImpactShow(dt);
     updateAudio(dt);  // AUDIO
     in.endFrame();
 }
@@ -2743,8 +2746,9 @@ void Game::updateCamera(float dt) {
             }
         eye.y = std::max(eye.y, ground.height(eye.x, eye.z, floorRefY) + 0.4f);
     }
-    shake_ = std::max(0.0f, shake_ - dt * 1.9f);
-    camKick_ = camKick_ * std::exp(-dt * 14.0f);
+    const float shakeTime = impactShow_.pictureTime(dt);
+    shake_ = std::max(0.0f, shake_ - shakeTime * 1.9f);
+    camKick_ = camKick_ * std::exp(-shakeTime * 14.0f);
     float fovTarget = 2.4f * p.momentum;
     const SkillDef* ability = runningAbility(p);
     const MotionDef* travel = ability ? movingStage(*ability, p.ability.time) : nullptr;
@@ -2754,7 +2758,7 @@ void Game::updateCamera(float dt) {
     fovKick_ += (fovTarget - fovKick_) * (1.0f - std::exp(-dt * 11.0f));
     constexpr float DEG_TO_RAD = PI / 180.0f;
     const float tt = p.anim.time;
-    const float amp = shake_ * shake_ * 0.14f;
+    const float amp = impactShow_.frozen() ? 0.0f : shake_ * shake_ * 0.14f;
     const Vec3 jolt = Vec3{std::sin(tt * 83.0f), std::sin(tt * 61.0f + 1.3f), std::cos(tt * 47.0f + 0.7f)} * amp;
     camera_.eye = eye + jolt + camKick_;
     camera_.target = pivot + Vec3{0, -0.1f, 0} + jolt * 0.55f + camKick_ * 0.35f;
@@ -2844,6 +2848,7 @@ void Game::render(float dt) {
         std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !shownSim().find(kv.first); });
     dynamic_.clear();
     renderer_->pbrItems.clear();
+    renderer_->blow = blowPicture();
     updateRuins(dt);
     if (sim_->run().active || arena_) renderer_->staticPbrScene.clear();
     else if (authoredMap_.loaded && !opts_.studio)
@@ -2898,7 +2903,7 @@ void Game::render(float dt) {
     }
     if (!opts_.studio) {
         for (FlashLight& fl : flashLights_) {
-            fl.age += dt;
+            fl.age += impactShow_.pictureTime(dt);
             if (fl.age >= fl.life) continue;
             const float k = 1.0f - fl.age / fl.life;
             renderer_->dynamicLights.push_back({fl.pos, fl.radius * (0.65f + 0.35f * k), fl.color * (k * k), 0.0f});
@@ -2913,11 +2918,12 @@ void Game::render(float dt) {
             renderer_->dynamicLights.push_back({pr.pos, rad, col, 0.0f});
         }
     }
+    const float sparkTime = impactShow_.pictureTime(dt);
     for (Spark& s : sparks_) {
-        s.age += dt;
-        s.vel.y -= s.gravity * dt;
-        s.vel = s.vel * std::exp(-dt * 1.5f);
-        s.pos += s.vel * dt;
+        s.age += sparkTime;
+        s.vel.y -= s.gravity * sparkTime;
+        s.vel = s.vel * std::exp(-sparkTime * 1.5f);
+        s.pos += s.vel * sparkTime;
     }
     std::erase_if(sparks_, [](const Spark& s) { return s.age >= s.life; });
     particles_.clear();

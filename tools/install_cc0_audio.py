@@ -216,8 +216,6 @@ RECIPES = [
     ("kill_1", "oneshot", {"layers": [{"src": f"{P100}/gong_02.ogg", "pitch": 0.76}, {"src": f"{P100}/hit_04.ogg", "pitch": 0.82, "gain_db": -3}], "peak": 0.88, "maxlen": 0.85}, ["100"]),
     ("kill_2", "oneshot", {"layers": [{"src": f"{P100}/gong_01.ogg", "pitch": 0.68}, {"src": f"{P100}/metal_05.ogg", "pitch": 0.7, "gain_db": -4}], "peak": 0.88, "maxlen": 0.85}, ["100"]),
 
-    ("skill_taunt_0", "oneshot", {"layers": [{"src": f"{P100}/gong_01.ogg", "pitch": 0.9}, {"src": f"{P100}/metal_07.ogg", "gain_db": -4}, {"src": f"{PRPG}/NPC/giant/giant1.wav", "pitch": 0.95, "gain_db": -5}], "peak": 0.85, "maxlen": 0.9}, ["100", "rpg"]),
-    ("skill_taunt_1", "oneshot", {"layers": [{"src": f"{P100}/gong_02.ogg", "pitch": 0.86}, {"src": f"{P100}/metal_08.ogg", "gain_db": -4}, {"src": f"{PRPG}/NPC/giant/giant2.wav", "pitch": 0.95, "gain_db": -5}], "peak": 0.85, "maxlen": 0.9}, ["100", "rpg"]),
 
     ("skill_guard_0", "oneshot", {"layers": [{"src": f"{P100}/metal_08.ogg", "pitch": 0.9}, {"src": f"{P100}/slam_03.ogg", "gain_db": -4}, {"src": f"{PRPG}/inventory/chainmail1.wav", "gain_db": -6}], "peak": 0.82, "maxlen": 0.65}, ["100", "rpg"]),
     ("skill_guard_1", "oneshot", {"layers": [{"src": f"{P100}/metal_09.ogg", "pitch": 0.92}, {"src": f"{P100}/slam_04.ogg", "gain_db": -4}, {"src": f"{PRPG}/inventory/chainmail2.wav", "gain_db": -6}], "peak": 0.82, "maxlen": 0.65}, ["100", "rpg"]),
@@ -244,14 +242,10 @@ RECIPES = [
     ("skill_spin_0", "oneshot", {"layers": [{"src": f"{PRPG}/battle/swing.wav", "pitch": 0.9}, {"src": f"{PRPG}/battle/swing3.wav", "pitch": 0.95, "delay": 0.14}, {"src": f"{PRPG}/battle/sword-unsheathe.wav", "gain_db": -5}], "peak": 0.84, "maxlen": 0.7}, ["rpg"]),
     ("skill_spin_1", "oneshot", {"layers": [{"src": f"{PRPG}/battle/swing2.wav", "pitch": 0.88}, {"src": f"{PRPG}/battle/swing.wav", "pitch": 0.94, "delay": 0.14}, {"src": f"{PRPG}/battle/sword-unsheathe3.wav", "gain_db": -5}], "peak": 0.84, "maxlen": 0.7}, ["rpg"]),
 
-    ("skill_bleed_0", "oneshot", {"layers": [{"src": f"{PRPG}/battle/sword-unsheathe2.wav", "pitch": 1.05}, {"src": f"{P100}/metal_03.ogg", "pitch": 1.1, "gain_db": -4}], "peak": 0.85, "maxlen": 0.55}, ["rpg", "100"]),
-    ("skill_bleed_1", "oneshot", {"layers": [{"src": f"{PRPG}/battle/sword-unsheathe5.wav", "pitch": 1.02}, {"src": f"{P100}/metal_04.ogg", "pitch": 1.08, "gain_db": -4}], "peak": 0.85, "maxlen": 0.55}, ["rpg", "100"]),
 
     ("skill_empower_0", "oneshot", {"layers": [{"src": f"{PSCI}/teleport_01.ogg", "pitch": 0.85}, {"src": f"{PSTM}/steam hisses - Marker #4.wav", "gain_db": -5}], "peak": 0.82, "maxlen": 0.95}, ["scifi", "steam"]),
     ("skill_empower_1", "oneshot", {"layers": [{"src": f"{PSCI}/teleport_02.ogg", "pitch": 0.88}, {"src": f"{PSTM}/steam hisses - Marker #3.wav", "gain_db": -5}], "peak": 0.82, "maxlen": 0.95}, ["scifi", "steam"]),
 
-    ("skill_grenade_throw_0", "oneshot", {"layers": [{"src": f"{PRPG}/battle/swing2.wav", "pitch": 1.1}, {"src": f"{P100}/switch_01.ogg", "gain_db": -6}], "peak": 0.74, "maxlen": 0.45}, ["rpg", "100"]),
-    ("skill_grenade_throw_1", "oneshot", {"layers": [{"src": f"{PRPG}/battle/swing.wav", "pitch": 1.12}, {"src": f"{P100}/switch_02.ogg", "gain_db": -6}], "peak": 0.74, "maxlen": 0.45}, ["rpg", "100"]),
 
     ("skill_backjump_0", "oneshot", {"layers": [{"src": f"{PSTM}/steam hisses - Marker #5.wav", "pitch": 1.1}, {"src": f"{P100}/spring_06.ogg", "gain_db": -4}], "peak": 0.8, "maxlen": 0.5}, ["steam", "100"]),
     ("skill_backjump_1", "oneshot", {"layers": [{"src": f"{PSTM}/steam hisses - Marker #1.wav", "pitch": 1.12}, {"src": f"{P100}/spring_07.ogg", "gain_db": -4}], "peak": 0.8, "maxlen": 0.5}, ["steam", "100"]),

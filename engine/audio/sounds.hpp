@@ -12,9 +12,8 @@ enum class Sfx : int {
     HitFlesh, HitMetal, HitAutomaton, Kill,
     Dodge, Land,  // Dodge: the quick directional dash
     StepCobble, StepGrass, StepGrate, StepAutomaton,
-    // class skills (one per game::SkillEffect; Grenade has throw, fuse loop and blast)
-    SkTaunt, SkGuard, SkCharge, SkVent, SkHeal, SkHealArea, SkShot, SkLeap, SkSpin, SkBleed, SkEmpower,
-    SkGrenadeThrow, GrenadeFuse, GrenadeBlast, SkBackJump,
+    SkGuard, SkCharge, SkVent, SkHeal, SkHealArea, SkShot, SkLeap, SkSpin, SkEmpower,
+    GrenadeFuse, GrenadeBlast, SkBackJump,
     // combat cues
     HealTick,       // a heal lands on someone (small brass chime)
     TelegraphWarn,  // enemy wind-up: rising pressure whistle over an accelerating ratchet
@@ -50,12 +49,13 @@ enum class Sfx : int {
     FoeChronoPain, FoeChronoDeath, FoeMireAttack, FoeMirePain, FoeMireDeath, FoeRustAttack, FoeRustPain,
     FoeRustDeath, FoeSkyAttack, FoeSkyPain, FoeSkyDeath,
     TitanRoar, TitanStep, TitanBreak, QuestDone, LevelUp,
-    StepWood, StepDirt, StepWater, WalkerStep, HordeHorn,
+    StepWood, StepDirt, StepWater, WalkerStep,
     WarnCharge, WarnLeap, WarnTrap, WarnBlink, WarnSummon, WarnBarrage, WarnRally, WarnMend, FoeSlam, FoeBlink,
     Coins, ItemGained, LegendaryFound, ChestOpen, QuestStarted, EventStarted, EventFailed,
     UiMenuOpen, UiMenuClose, UiUnlock,
     ForgeHammer, SteamHammer, ShiftWhistle, TowerBell, ElectricArc, Clockwork, TownCough, GullCall, CrowCall, DogBark,
     CatMeow, RatSqueak, FrogCroak, OwlCall, CattleLow, SheepBleat, ShipHorn, ShipCreak, Thunder, ToxicBubbles,
+    BlowGather, BlowFinisher, BlowUltimate,
     // seamless ambience loops
     LoopWorld, LoopCity, LoopUndercity, LoopVent, LoopRain, LoopMurmur, LoopWaves, LoopBirds, LoopCrickets,
     Count

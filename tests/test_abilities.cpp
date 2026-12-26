@@ -11,6 +11,7 @@
 #include "game/content/appearance.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/combat_net.hpp"
+#include "game/sim/impact_show.hpp"
 #include "game/sim/skill_anim.hpp"
 #include "game/sim/world_sim.hpp"
 #include "tests/test.hpp"
@@ -1033,4 +1034,64 @@ TEST("Ronin: das Ruhesiegel schuetzt jeden nur einmal") {
         most = std::max(most, w.player().fx.shield);
     });
     CHECK(most > 0 && most < 12);
+}
+
+TEST("Wucht: Finsternistanz endet als Ultimate, Sichelschlag als Finisher, alles andere bleibt schnell") {
+    using game::ImpactWeight;
+    for (int id = 1; id < int(game::AbilityId::Count); ++id) {
+        const game::AbilityMarker* blow = game::weightiestBlow(game::abilityDef(game::AbilityId(id)));
+        const std::string key = game::abilityDef(game::AbilityId(id)).key;
+        const ImpactWeight expected = key == "eclipse_dance" ? ImpactWeight::Ultimate : key == "ronin_great_arc" ? ImpactWeight::Finisher : ImpactWeight::Quick;
+        CHECK((blow ? blow->weight : ImpactWeight::Quick) == expected);
+    }
+}
+
+TEST("Wucht: das Dunkel waechst bis zum Schlag, kurz davor wird es still") {
+    const game::SkillDef& dance = game::abilityDef(game::AbilityId::EclipseDance);
+    const float blow = game::weightiestBlow(dance)->time;
+    CHECK(!game::anticipationOf(dance, 0).active());
+    CHECK(game::anticipationOf(dance, 0.3f * blow).darkness < game::anticipationOf(dance, 0.8f * blow).darkness);
+    CHECK(!game::anticipationOf(dance, 0.8f * blow).quiet);
+    CHECK(game::anticipationOf(dance, blow - 0.02f).quiet);
+    CHECK(!game::anticipationOf(dance, blow + 0.01f).active());
+}
+
+TEST("Wucht: ein Ultimate steht laenger als ein Finisher, das Blitzbild ist kurz und kommt hoechstens einmal je Sekunde") {
+    using game::BlowFrame;
+    using game::ImpactWeight;
+    const auto stands = [](ImpactWeight weight) {
+        game::ImpactShow show;
+        show.land(weight);
+        float seconds = 0;
+        for (; show.frozen(); seconds += 0.01f) show.update(0.01f);
+        return seconds;
+    };
+    CHECK_EQ(stands(ImpactWeight::Quick), 0.0f);
+    CHECK_NEAR(stands(ImpactWeight::Finisher), 0.15f, 0.02f);
+    CHECK_NEAR(stands(ImpactWeight::Ultimate), 0.3f, 0.02f);
+    game::ImpactShow show;
+    show.land(ImpactWeight::Ultimate);
+    CHECK(show.frame() == BlowFrame::InkOnPaper);
+    show.update(0.06f);
+    CHECK(show.frame() == BlowFrame::PaperOnInk);
+    show.update(0.06f);
+    CHECK(show.frame() == BlowFrame::None);
+    show.land(ImpactWeight::Ultimate);
+    CHECK(show.frame() == BlowFrame::None);
+    CHECK(show.frozen());
+    show.update(1.0f);
+    show.land(ImpactWeight::Finisher);
+    CHECK(show.frame() == BlowFrame::InkOnPaper);
+}
+
+TEST("Wucht: das Dunkel hebt sich nach dem Schlag und die Bilder laufen wieder") {
+    game::ImpactShow show;
+    show.anticipate({0.7f, 1.0f, 0.05f, true});
+    CHECK(show.quiet());
+    show.land(game::ImpactWeight::Ultimate);
+    CHECK(!show.quiet());
+    CHECK(show.pictureTime(0.1f) < 0.01f);
+    for (int k = 0; k < 100; ++k) show.update(0.01f);
+    CHECK_EQ(show.darkness(), 0.0f);
+    CHECK_EQ(show.pictureTime(0.1f), 0.1f);
 }

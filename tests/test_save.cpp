@@ -34,6 +34,7 @@ SaveGame sample() {
     save.coins = 1234;
     save.keyLevel = 4;
     save.gear = 1.25f;
+    save.impactFrames = false;
     save.cls = game::ClassId::Schuetze;
     save.sex = game::Sex::Male;
     save.items["gibt_es_nicht_mehr"] = 3;

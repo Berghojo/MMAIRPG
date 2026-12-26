@@ -11,14 +11,14 @@ namespace game {
 /** Pages of the Escape menu; Closed = playing. */
 enum class MenuPage : uint8_t { Closed, Main, Controls, SwapClass, Developer, Travel, Titan };
 /** Entries of the main page, top to bottom. */
-enum class MenuEntry : uint8_t { Resume, Controls, SwapClass, Developer, Quit, Count };
+enum class MenuEntry : uint8_t { Resume, Controls, SwapClass, ImpactFrames, Developer, Quit, Count };
 enum class DeveloperEntry : uint8_t { Look, Level, Skins, Unharmed, Weather, Allies, Travel, Titan, Count };
 /** Keyboard input the menu understands (the client maps keys to these through the controls table). */
 enum class MenuKey : uint8_t { Escape, Up, Down, Confirm };
 
 /** What the client has to do after a menu input. */
 struct MenuCommand {
-    enum class Kind : uint8_t { None, Quit, SwapClass, Look, NextLevel, AllSkins, ToggleUnharmed, NextWeather, CallAllies, Travel, TitanPhase } kind = Kind::None;
+    enum class Kind : uint8_t { None, Quit, SwapClass, ToggleImpactFrames, Look, NextLevel, AllSkins, ToggleUnharmed, NextWeather, CallAllies, Travel, TitanPhase } kind = Kind::None;
     ClassId cls = ClassId::Klinge;  // SwapClass: the class to switch to
     Sex sex = Sex::Female;          // SwapClass: the sex of its look
     MapId map = MapId::Count;

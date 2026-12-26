@@ -457,9 +457,9 @@ void footstep(Gen& g, Surface s, float weight) {
 const char* sfxName(Sfx s) {
     static const char* names[] = {"swing1", "swing2", "swing3", "hit_flesh", "hit_metal", "hit_automaton", "kill",
                                   "dodge", "land", "step_cobble", "step_grass", "step_grate", "step_automaton",
-                                  "skill_taunt", "skill_guard", "skill_charge", "skill_vent", "skill_heal", "skill_heal_area",
-                                  "skill_shot", "skill_leap", "skill_spin", "skill_bleed", "skill_empower",
-                                  "skill_grenade_throw", "grenade_fuse_loop", "grenade_blast", "skill_backjump",
+                                  "skill_guard", "skill_charge", "skill_vent", "skill_heal", "skill_heal_area",
+                                  "skill_shot", "skill_leap", "skill_spin", "skill_empower",
+                                  "grenade_fuse_loop", "grenade_blast", "skill_backjump",
                                   "heal_tick", "telegraph_warn", "telegraph_boss", "ricochet",
                                   "ui_skill", "ui_denied", "ui_target", "ui_panel_open", "ui_panel_close",
                                   "amb_clank", "amb_drip", "amb_groan", "dodge_automaton",
@@ -478,13 +478,14 @@ const char* sfxName(Sfx s) {
         "foe_mire_pain", "foe_mire_death", "foe_rust_attack", "foe_rust_pain", "foe_rust_death", "foe_sky_attack",
         "foe_sky_pain", "foe_sky_death",
         "titan_roar", "titan_step", "titan_break", "quest_done", "level_up",
-        "step_wood", "step_dirt", "step_water", "walker_step", "horde_horn", "warn_charge", "warn_leap",
+        "step_wood", "step_dirt", "step_water", "walker_step", "warn_charge", "warn_leap",
         "warn_trap", "warn_blink", "warn_summon", "warn_barrage", "warn_rally", "warn_mend", "foe_slam",
         "foe_blink", "coins", "item_gained", "legendary_found", "chest_open", "quest_started", "event_started",
         "event_failed", "ui_menu_open", "ui_menu_close", "ui_unlock",
         "forge_hammer", "steam_hammer", "shift_whistle", "tower_bell", "electric_arc", "clockwork", "town_cough",
         "gull_call", "crow_call", "dog_bark", "cat_meow", "rat_squeak", "frog_croak", "owl_call",
         "cattle_low", "sheep_bleat", "ship_horn", "ship_creak", "thunder", "toxic_bubbles",
+        "blow_gather", "blow_finisher", "blow_ultimate",
         "loop_world", "loop_city", "loop_undercity", "loop_vent", "loop_rain", "loop_murmur",
         "loop_waves", "loop_birds", "loop_crickets"};
     static_assert(sizeof(names) / sizeof(names[0]) == size_t(Sfx::Count));
@@ -499,8 +500,9 @@ Sfx standInForFoe(Sfx s) {
     return kind == 0 ? Sfx::TelegraphWarn : kind == 1 ? Sfx::HitFlesh : Sfx::Kill;
 }
 int synthesisSeed(Sfx s) {
-    constexpr int RECORDED_ONLY = int(Sfx::LoopWorld) - int(Sfx::HitBlade);
-    return s >= Sfx::LoopWorld ? int(s) - RECORDED_ONLY : int(s);
+    constexpr int RECORDED_ONLY = int(Sfx::LoopWorld) - int(Sfx::HitBlade), RETIRED_SOUNDS = 3;
+    const int place = s >= Sfx::LoopWorld ? int(s) - RECORDED_ONLY : int(s);
+    return s >= Sfx::GrenadeFuse ? place + RETIRED_SOUNDS : place;
 }
 }  // namespace
 
@@ -544,6 +546,7 @@ Sfx synthesisOf(Sfx s) {
         case Sfx::VoiceFemaleDeath: return Sfx::Kill;
         case Sfx::TitanRoar: return Sfx::TelegraphBoss;
         case Sfx::TitanStep:
+        case Sfx::BlowUltimate:
         case Sfx::TitanBreak: return Sfx::GrenadeBlast;
         case Sfx::QuestDone:
         case Sfx::LevelUp:
@@ -553,7 +556,6 @@ Sfx synthesisOf(Sfx s) {
         case Sfx::StepWater: return Sfx::StepGrass;
         case Sfx::WalkerStep:
         case Sfx::FoeSlam: return Sfx::GrenadeBlast;
-        case Sfx::HordeHorn:
         case Sfx::WarnSummon:
         case Sfx::EventStarted:
         case Sfx::EventFailed: return Sfx::TelegraphBoss;
@@ -580,6 +582,8 @@ Sfx synthesisOf(Sfx s) {
         case Sfx::ShipHorn:
         case Sfx::TowerBell:
         case Sfx::Thunder: return Sfx::AmbGroan;
+        case Sfx::BlowGather: return Sfx::SkEmpower;
+        case Sfx::BlowFinisher: return Sfx::CleaverFinisher;
         case Sfx::ElectricArc: return Sfx::HealTick;
         case Sfx::TownCough:
         case Sfx::GullCall:
@@ -609,7 +613,7 @@ int sfxVariations(Sfx s) {
     if (s == Sfx::RifleShot) return SFX_VARIATIONS;  // spammed every 0.42 s: many takes so it never machine-guns
     if (s == Sfx::RifleVent || s == Sfx::CleaverFinisher) return 2;
     if (s >= Sfx::SwingSabre && s <= Sfx::CleaverSecondHit) return 4;
-    if (s < Sfx::SkTaunt || s == Sfx::DodgeAutomaton || s == Sfx::SkShot || s == Sfx::AmbClank || s == Sfx::AmbDrip || s == Sfx::Ricochet || s == Sfx::HealTick)
+    if (s < Sfx::SkGuard || s == Sfx::DodgeAutomaton || s == Sfx::SkShot || s == Sfx::AmbClank || s == Sfx::AmbDrip || s == Sfx::Ricochet || s == Sfx::HealTick)
         return 3;
     return 2;
 }
@@ -705,14 +709,6 @@ SoundBuffer synthesize(Sfx s, int variation, uint32_t seed) {
             peak = 0.6f;
             break;
         // ---- class skills: brass, iron and steam
-        case Sfx::SkTaunt: {  // a hammer on a brass gong plate, a short blast from a pressure valve
-            len(1.6f);
-            modal(g, g.rnd(95, 115), GONG, 1.1f, 1.0f, 0, 0.93f);
-            thump(g, 260, 110, 0.06f, 0.5f);
-            hiss(g, 0.05f, 0.01f, 0.18f, 0.25f, 2600, 1600, 0.6f, 0.45f, 2.0f);
-            peak = 0.85f;
-            break;
-        }
         case Sfx::SkGuard:  // two plates clamp shut over the arm, a latch, a breath of steam
             len(0.5f);
             modal(g, g.rnd(420, 520), PLATE, 0.1f, 1.0f, 0, 0.85f);
@@ -777,18 +773,6 @@ SoundBuffer synthesize(Sfx s, int variation, uint32_t seed) {
             for (int c = 0; c < 14; ++c, t += dt, dt *= 1.12f) tick(g, t, g.rnd(3000, 4000), 0.1f);
             break;
         }
-        case Sfx::SkBleed: {  // a serrated edge: swish, then a grinding scrape over iron
-            len(0.6f);
-            whoosh(g, 0.25f, 400, 2200, 0.9f, 0.9f);
-            Svf f;
-            for (size_t i = at(g, 0.08f); i < at(g, 0.32f); ++i) {
-                const float t = Gen::t(i) - 0.08f;
-                const float teeth = 0.4f + 0.6f * std::abs(g.noise());  // irregular stick-slip, not a buzz
-                g.out[i] += f.step(g.noise(), 3200 - 2500 * t, 2.0f) * teeth * expEnv(t, 0.01f, 0.07f) * 0.5f;
-            }
-            modal(g, g.rnd(1100, 1400), PLATE, 0.06f, 0.3f, 0.08f, 0.8f);
-            break;
-        }
         case Sfx::SkEmpower: {  // a spring is wound (accelerating ratchet), pressure builds, a latch snaps
             len(1.0f);
             float t = 0, dt = 0.09f;
@@ -800,12 +784,6 @@ SoundBuffer synthesize(Sfx s, int variation, uint32_t seed) {
             peak = 0.8f;
             break;
         }
-        case Sfx::SkGrenadeThrow:  // the pin rings off, the bomb tumbles through the air
-            len(0.4f);
-            modal(g, g.rnd(1800, 2400), PLATE, 0.05f, 0.5f, 0, 0.8f);
-            whoosh(g, 0.3f, 350, 1500, 0.9f, 0.7f, 0.03f);
-            peak = 0.6f;
-            break;
         case Sfx::GrenadeBlast:
             len(1.9f);
             explosion(g, 1.0f + 0.1f * v);

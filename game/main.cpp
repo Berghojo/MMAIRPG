@@ -94,6 +94,8 @@ void usage() {
         "  --lights-demo [anzahl]    Gaslaternen (Standard 48) und Dampfschlote um den Startpunkt (Test)\n"
         "  --no-audio                ohne Ton starten\n"
         "  --ohne-musik              Klaenge ja, Musik nein\n"
+        "  --ohne-trefferblitze      keine Schwarzweiss-Blitze bei schweren Treffern (lichtempfindliche Augen)\n"
+        "  --trefferbild <name>      haelt ein Bild fest: sammeln, tinte, papier\n"
         "  --volume <0..1>           Lautstaerke (Standard 0.8; L stumm, +/- im Spiel)\n"
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
@@ -192,6 +194,14 @@ game::FacePose heldFace(const std::string& name) {
     if (name == "blick") return {.gazeYaw = 0.3f, .gazePitch = 0.1f};
     if (name != "ruhig") std::fprintf(stderr, "unbekannte Miene %s, nehme ruhig\n", name.c_str());
     return {};
+}
+
+game::HeldBlow heldBlow(const std::string& name) {
+    if (name == "sammeln") return game::HeldBlow::Gather;
+    if (name == "tinte") return game::HeldBlow::Ink;
+    if (name == "papier") return game::HeldBlow::Paper;
+    std::fprintf(stderr, "unbekanntes Trefferbild %s\n", name.c_str());
+    return game::HeldBlow::None;
 }
 
 Args parse(int argc, char** argv) {
@@ -417,6 +427,8 @@ Args parse(int argc, char** argv) {
         else if (k == "--tex-budget") a.game.textureBudgetMB = std::atoi(val().c_str());
         else if (k == "--no-audio") a.game.audio = false;
         else if (k == "--ohne-musik") a.game.music = false;
+        else if (k == "--ohne-trefferblitze") a.game.impactFrames = false;
+        else if (k == "--trefferbild") a.game.heldBlow = heldBlow(val());
         else if (k == "--volume") a.game.volume = std::clamp(float(std::atof(val().c_str())), 0.0f, 1.0f);
         else if (k == "--reise") {
             game::MapId target;

@@ -43,6 +43,13 @@ struct Environment {
     float lampLevel = 1;          // 0..1 brightness of the static point-light set (gas lamps lit at dusk)
 };
 
+struct BlowPicture {
+    float darkness = 0;
+    int frame = 0;
+    Vec3 at;
+    float footing = 0;
+};
+
 enum class Standing : uint8_t { Neutral, Calm, Hero, Foe };
 
 /** A dynamic mesh instance (characters, weapons, props) with a simple PBR material. */
@@ -242,6 +249,7 @@ public:
     void setPointLights(const std::vector<PointLight>& lights) { gaslight_->setLights(lights); }
     /** Steam vents: the particle pool is laid out once, simulated and lit in a compute shader. */
     void setSteamEmitters(const std::vector<SteamEmitter>& emitters) { gaslight_->setEmitters(emitters); }
+    BlowPicture blow;
     /** Per-frame extra lights (muzzle / furnace flashes), filled by the game before render(). */
     std::vector<PointLight> dynamicLights;
     /** Skin detail array sampled by skin with a detailLayer: per body layer rgb = albedo multiplier x0.5,

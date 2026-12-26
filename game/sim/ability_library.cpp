@@ -72,6 +72,7 @@ const NameTable<TriggerEvent> TRIGGER_EVENTS{
     {"start", TriggerEvent::Start}, {"effect", TriggerEvent::Effect}, {"stage_end", TriggerEvent::StageEnd}, {"finale", TriggerEvent::Finale}, {"travel", TriggerEvent::Travel},
     {"release", TriggerEvent::Release}, {"impact", TriggerEvent::Impact}, {"strike", TriggerEvent::Strike}, {"hit", TriggerEvent::Hit}, {"kill", TriggerEvent::Kill},
     {"heal", TriggerEvent::Heal}, {"zone_tick", TriggerEvent::ZoneTick}, {"zone_end", TriggerEvent::ZoneEnd}, {"warded", TriggerEvent::Warded}, {"pulse", TriggerEvent::Pulse}};
+const NameTable<ImpactWeight> WEIGHTS{{"quick", ImpactWeight::Quick}, {"finisher", ImpactWeight::Finisher}, {"ultimate", ImpactWeight::Ultimate}};
 const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"burst", TriggerEffect::Burst}, {"volley", TriggerEffect::Volley}, {"chain", TriggerEffect::Chain}, {"mend", TriggerEffect::Mend}, {"shield", TriggerEffect::Shield},
     {"guard", TriggerEffect::Guard}, {"pull", TriggerEffect::Pull}, {"zone", TriggerEffect::Zone}, {"echo", TriggerEffect::Echo}, {"refund", TriggerEffect::Refund},
@@ -152,7 +153,7 @@ ZoneDef readZone(const JsonReader& in) {
 
 void readMarkers(const JsonReader& in, SkillDef& s) {
     for (const JsonReader& m : in.list("markers")) {
-        refuseUnknownKeys(m, {"time", "cue", "vfx", "scale", "shake"});
+        refuseUnknownKeys(m, {"time", "cue", "vfx", "scale", "shake", "weight"});
         if (s.markerCount >= int(MAX_ABILITY_MARKERS)) return m.complain("zu viele Marker");
         AbilityMarker marker;
         m.number("time", marker.time, 0.001f, LONGEST_ABILITY, true);
@@ -160,6 +161,7 @@ void readMarkers(const JsonReader& in, SkillDef& s) {
         m.choice("vfx", marker.vfx, EFFECTS);
         m.number("scale", marker.scale, 0, 10);
         m.number("shake", marker.shake, 0, 2);
+        m.choice("weight", marker.weight, WEIGHTS);
         if (s.markerCount > 0 && marker.time < s.markers[size_t(s.markerCount - 1)].time) m.complain("Marker muessen nach der Zeit geordnet sein");
         s.markers[size_t(s.markerCount++)] = marker;
     }

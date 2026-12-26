@@ -49,6 +49,7 @@
 #include "game/sim/objective_guide.hpp"
 #include "game/sim/save_game.hpp"
 #include "game/sim/sector_collision.hpp"
+#include "game/sim/impact_show.hpp"
 #include "game/sim/music_director.hpp"
 #include "game/sim/world_sounds.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
@@ -66,6 +67,8 @@
 namespace game {
 
 enum class HitMatter : uint8_t { Flesh, Metal, Shield };
+
+enum class HeldBlow : uint8_t { None, Gather, Ink, Paper };
 
 struct GameOptions {
     std::optional<WeatherKind> weather;
@@ -130,6 +133,8 @@ struct GameOptions {
     // ---- AUDIO
     bool audio = true;    // false: --no-audio (and headless screenshots)
     bool music = true;
+    bool impactFrames = true;
+    HeldBlow heldBlow = HeldBlow::None;
     float volume = 0.8f;  // master volume 0..1 (--volume)
     // ---- /AUDIO
     std::optional<WorldPhase> forcedPhase;
@@ -808,6 +813,7 @@ private:
     void cryAs(const Actor& foe, FoeVoice moment, float chance);
     void playTitan(mm::Sfx sound, mm::Vec3 at, float gain, float pitch);
     void updateTitanVoice();
+    void soundBrokenParts(bool sameTitan);
     void soundReward(const RewardNotice& notice);
     void stepSounds(const Actor& walker, float gain, float pitch);
     void playAt(mm::Sfx sound, mm::Vec3 at, float gain, float pitch, float maxDist);
@@ -823,6 +829,15 @@ private:
     };
     void followLoop(SteadyLoop& loop, mm::Sfx sound, float wanted, float dt);
     void updateWorldSounds(float dt);
+    void updateImpactShow(float dt);
+    void gatherStrength(const Actor& hero, const SkillDef& ability, const Anticipation& coming, float dt);
+    void soundOfGathering(const SkillDef* ability, const Anticipation& coming);
+    void landWeightyBlows(const Actor& hero);
+    mm::BlowPicture blowPicture() const;
+    ImpactShow impactShow_;
+    float motesDue_ = 0, silenceAsked_ = 0;
+    bool gatheringHeard_ = false, impactFrames_ = true;
+    uint32_t brokenParts_ = 0;
     void listenAround();
     bool findHaunt(Haunt haunt, float nearest, float farthest, mm::Vec3& at);
     void playAccent(const WorldAccent& accent);

@@ -111,6 +111,7 @@ public:
     void setListener(Vec3 pos, Vec3 fwd, Vec3 up, Vec3 focus);
     void setBusVolume(Bus b, float v);
     void setMasterVolume(float v);
+    void setSilence(float share);
     /** Environment reverb on the send (see Reverb::set); glides, so it can be set every frame. */
     void setReverb(float wet, float room, float damp);
     int droppedCommands() const { return dropped_; }
@@ -130,7 +131,7 @@ public:
 
 private:
     struct Command {
-        enum Type : uint8_t { Play, Stop, Pos, Gain, Listener, BusVol, Master, Verb } type = Play;
+        enum Type : uint8_t { Play, Stop, Pos, Gain, Listener, BusVol, Master, Verb, Silence } type = Play;
         Handle handle = 0;
         int sound = 0;
         const SoundBuffer* buf = nullptr;
@@ -178,6 +179,7 @@ private:
     std::array<float, BLOCK> send_{};
     std::array<float, 2 * BLOCK> musicBlock_{};
     float duck_ = 0, musicGain_ = 0;
+    float silence_ = 0, silenceSmooth_ = 0;
     std::atomic<int> active_{0};
 };
 

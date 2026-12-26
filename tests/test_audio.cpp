@@ -788,6 +788,27 @@ TEST("Welt: die Stunde schlaegt viermal am Tag, auch um Mitternacht, nicht beim 
     CHECK_EQ(game::hourCall(game::MapId::Atoxic).strikes, 0);
 }
 
+TEST("Audio: Stille verschluckt alles, danach kommt der Schlag sofort voll") {
+    const SoundBank bank = buildSoundBank(3);
+    Mixer mixer(&bank);
+    mixer.setEnabled(true);
+    PlayParams loop;
+    loop.loop = true, loop.spatial = false;
+    mixer.play(int(Sfx::LoopVent), {}, loop);
+    const auto loudness = [&](float seconds) {
+        std::vector<float> out(size_t(seconds * Mixer::RATE) * 2);
+        mixer.render(out.data(), int(out.size() / 2));
+        double sum = 0;
+        for (size_t k = out.size() / 2; k < out.size(); ++k) sum += double(out[k]) * double(out[k]);
+        return std::sqrt(sum / double(out.size() / 2));
+    };
+    const double before = loudness(0.5f);
+    mixer.setSilence(1);
+    CHECK(loudness(0.06f) < 0.1 * before);
+    mixer.setSilence(0);
+    CHECK(loudness(0.01f) > 0.6 * before);
+}
+
 TEST("Audio: der Boden bestimmt den Schritt, unbekannter Boden nimmt den ueblichen") {
     using game::FloorKind;
     CHECK(game::floorKindOf("cobble_dark") == FloorKind::Stone);

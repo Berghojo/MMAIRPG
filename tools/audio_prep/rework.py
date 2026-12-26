@@ -183,8 +183,8 @@ def derive_third(outdir, name_base):
     write(os.path.join(outdir, name_base + '_2.wav'), y)
 
 
-DERIVED = ['skill_taunt', 'skill_guard', 'skill_charge', 'skill_vent', 'skill_heal', 'skill_heal_area', 'skill_leap', 'skill_spin',
-           'skill_bleed', 'skill_empower', 'skill_grenade_throw', 'skill_backjump', 'rifle_vent', 'cleaver_finisher',
+DERIVED = ['skill_guard', 'skill_charge', 'skill_vent', 'skill_heal', 'skill_heal_area', 'skill_leap', 'skill_spin',
+           'skill_empower', 'skill_backjump', 'rifle_vent', 'cleaver_finisher',
            'telegraph_warn', 'telegraph_boss']
 
 

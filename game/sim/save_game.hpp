@@ -33,6 +33,7 @@ struct SavedGear {
 struct SaveGame {
     int level = 1, xp = 0, coins = 0, keyLevel = 1;
     float gear = 1;
+    bool impactFrames = true;
     std::map<std::string, int> items;
     std::map<std::string, SavedQuest> quests;
     std::optional<ClassId> cls;

@@ -175,6 +175,8 @@ enum class AbilityVfx : uint8_t {
     CounterArc,
 };
 
+enum class ImpactWeight : uint8_t { Quick, Finisher, Ultimate };
+
 struct AbilityMarker {
     float time = 0;
     AbilityCue cue = AbilityCue::Step;
@@ -184,6 +186,7 @@ struct AbilityMarker {
     int8_t stage = -1;    // Blink: the evolved stage it carries out, -1 = the base motion
     int8_t trigger = -1;  // Evolve: index into SkillDef::triggers
     bool recast = false;
+    ImpactWeight weight = ImpactWeight::Quick;
 };
 constexpr size_t MAX_ABILITY_MARKERS = 40;
 

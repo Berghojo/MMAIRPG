@@ -117,6 +117,7 @@ public:
 
     float influence(MapId map, InfluenceOn on) const;
     EncounterStatus& encounter(MapId map) { return status_[size_t(map)].encounter; }
+    const EncounterStatus& encounter(MapId map) const { return status_[size_t(map)].encounter; }
     void concludeEncounter(MapId map, EncounterOutcome outcome);
     void changeReadiness(MapId map, int by);
     void restChampion(MapId map) { status_[size_t(map)].championRest = CHAMPION_REST_SECONDS; }

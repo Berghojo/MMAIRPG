@@ -120,6 +120,13 @@ void Mixer::setMasterVolume(float v) {
     push(c);
 }
 
+void Mixer::setSilence(float share) {
+    Command c;
+    c.type = Command::Silence;
+    c.value = std::clamp(share, 0.0f, 1.0f);
+    push(c);
+}
+
 void Mixer::setReverb(float wet, float room, float damp) {
     Command c;
     c.type = Command::Verb;
@@ -237,6 +244,7 @@ void Mixer::apply(const Command& c) {
         }
         case Command::BusVol: bus_[size_t(c.sound)] = c.value; break;
         case Command::Master: master_ = c.value; break;
+        case Command::Silence: silence_ = c.value; break;
         case Command::Verb: reverb_.set(c.a.x, c.a.y, c.a.z); break;
     }
 }
@@ -339,10 +347,13 @@ void Mixer::render(float* out, int frames) {
         duck_ *= std::exp(-float(n) / (DUCK_RECOVERY_SECONDS * float(RATE)));
         // master volume (smoothed) + peak limiter: instant attack, ~150 ms release, never above 0.98
         constexpr float CEIL = 0.98f;
+        constexpr float FALLING_SILENT = 0.003f, BREAKING_SILENCE = 0.05f, DEPTH_OF_SILENCE = 0.96f;
         const float release = std::exp(-1.0f / (0.15f * RATE));
         for (int i = 0; i < n; ++i) {
             masterSmooth_ += (master_ - masterSmooth_) * 0.002f;
-            float a = dst[2 * i] * masterSmooth_, b = dst[2 * i + 1] * masterSmooth_;
+            silenceSmooth_ += (silence_ - silenceSmooth_) * (silence_ > silenceSmooth_ ? FALLING_SILENT : BREAKING_SILENCE);
+            const float loudness = masterSmooth_ * (1.0f - DEPTH_OF_SILENCE * silenceSmooth_);
+            float a = dst[2 * i] * loudness, b = dst[2 * i + 1] * loudness;
             if (!std::isfinite(a)) a = 0;
             if (!std::isfinite(b)) b = 0;
             const float peak = std::max(std::abs(a), std::abs(b));

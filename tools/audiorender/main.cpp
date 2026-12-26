@@ -94,9 +94,8 @@ std::vector<Cue> surroundings() {
         cues.push_back({at, reward, {0, 1.2f, 0}, 0.65f});
         at += reward == Sfx::LegendaryFound || reward == Sfx::EventFailed || reward == Sfx::ChestOpen ? 2.5f : 1.6f;
     }
-    cues.push_back({at, Sfx::HordeHorn, {20, 2, -40}, 1.2f});
-    cues.push_back({at + 3.0f, Sfx::WalkerStep, {4, 0, -12}});
-    cues.push_back({at + 4.6f, Sfx::WalkerStep, {2, 0, -9}});
+    cues.push_back({at, Sfx::WalkerStep, {4, 0, -12}});
+    cues.push_back({at + 1.6f, Sfx::WalkerStep, {2, 0, -9}});
     return cues;
 }
 
@@ -271,8 +270,8 @@ int main(int argc, char** argv) {
         mm::PlayParams ui;
         ui.bus = mm::Bus::Ui;
         ui.spatial = false;
-        const Sfx skills[] = {Sfx::SkTaunt, Sfx::SkGuard, Sfx::SkCharge, Sfx::SkVent, Sfx::SkHeal, Sfx::SkHealArea, Sfx::SkShot,
-                              Sfx::SkLeap, Sfx::SkSpin, Sfx::SkBleed, Sfx::SkEmpower, Sfx::SkBackJump, Sfx::SkGrenadeThrow};
+        const Sfx skills[] = {Sfx::SkGuard, Sfx::SkCharge, Sfx::SkVent, Sfx::SkHeal, Sfx::SkHealArea, Sfx::SkShot,
+                              Sfx::SkLeap, Sfx::SkSpin, Sfx::SkEmpower, Sfx::SkBackJump, Sfx::BlowFinisher, Sfx::BlowUltimate, Sfx::TitanBreak};
         std::vector<float> o(size_t(36 * mm::Mixer::RATE) * 2);
         mm::Mixer::Handle fuse = 0;
         for (int c = 0; c * chunk < int(o.size() / 2); ++c) {

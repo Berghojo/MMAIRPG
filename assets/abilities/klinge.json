@@ -1053,7 +1053,7 @@
         {"time": 0.56, "cue": "burst", "vfx": "slash_up", "shake": 0.15},
         {"time": 0.7, "cue": "burst", "vfx": "slash_left", "shake": 0.15},
         {"time": 0.82, "cue": "burst", "vfx": "spin_ring", "shake": 0.2},
-        {"time": 0.95, "cue": "burst", "vfx": "shockwave", "scale": 2.4, "shake": 0.7}
+        {"time": 0.95, "cue": "burst", "vfx": "shockwave", "scale": 2.4, "shake": 0.7, "weight": "ultimate"}
       ],
       "values": {
         "cooldown": 60.0,

@@ -341,7 +341,8 @@ TEST("Verbuendete: jedes Ausruestungsteil liegt vor, wird in der Ferne billiger 
     for (const AllyUnit& unit : shippedAllies().units) {
         int nearest = 0;
         for (const AllyGear& gear : unit.gear) {
-            const std::optional<ModelAsset>& asset = cachedModelAsset("allies/" + gear.model + ".mmm");
+            const std::string file = "allies/" + gear.model + ".mmm";
+            const std::optional<ModelAsset>& asset = cachedModelAsset(file);
             CHECK(asset.has_value());
             if (!asset) continue;
             std::vector<size_t> triangles(size_t(asset->lodCount), 0);

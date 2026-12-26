@@ -1436,6 +1436,7 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
     exposure_.bind(2);
     depthCopy_.bind(3);
     tonemap_->use().setVec3("u_mood", f.lightTint.x, f.lightTint.y, f.lightTint.z);
+    tonemap_->setFloat("u_blowDarkness", blow.darkness).setInt("u_blowFrame", blow.frame).setVec3("u_blowAt", blow.at.x, blow.at.y, blow.at.z).setFloat("u_blowFooting", blow.footing);
     drawFullscreen();
 
     gl::BindFramebuffer(gl::FRAMEBUFFER, 0);

@@ -266,6 +266,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   age, drawn as instanced shapes by `EFFECT_VS/FS` (`engine/render/shaders_effects.hpp`; kinds shared with `EffectKind`, effect_shape.hpp). Targets:
   `docs/concept/faehigkeiten_*.png`; compare with `--studio --bildfolge --showcase <n> --camera 0,10,20`, live with `--faehigkeiten-debug`.
   `combat_net.*` = authoritative server, predicting client, simulated link (no sockets). `predictPlayer` must not deal damage or spawn anything.
+- Weighty blows: a marker's `"weight"` (`finisher`, `ultimate`; default quick) in `assets/abilities/*.json` marks the blow an ability builds up to (so far Finsternistanz and Sichelschlag). `game/sim/impact_show.hpp` is the pure, tested
+  course (darkness and quiet before, picture freeze and impact frame after, at most one frame per second), `game/impact_view.cpp` carries it out for the own hero, `blowFrame` / `gatherDarkness` (TONEMAP_FS) draw it, `Mixer::setSilence` hushes the sound.
+  Only the picture stands still, the sim never does. A blow that hits nobody shows nothing. The menu entry "Trefferblitze" (saved, `--ohne-trefferblitze`) turns the frames off for light-sensitive players. Hold a picture with `--trefferbild sammeln|tinte|papier`.
 - The Ronin (fifth class, `assets/abilities/ronin.json`) collects breath (`Actor::breath`, 0 to `MAX_BREATH`; `BreathRule`: gain on completion, gain on the first parry,
   power per point for the pulses) and answers parries through a base trigger (`warded` -> `strike`). He wears the Schuetze's legendary armour (`wardrobeOf`, `ownsLooksFor`) with his
   own great katana. Armour is shared by weight: light = Klinge and Feldscher, medium = Schuetze and Ronin, heavy = Bollwerk (masks in `items.cpp`).

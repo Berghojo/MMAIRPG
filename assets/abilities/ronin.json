@@ -10,7 +10,7 @@
       "targeting": "soft_enemy",
       "markers": [
         {"time": 0.4, "cue": "step", "vfx": "dust"},
-        {"time": 0.62, "cue": "strike", "vfx": "slash_left", "shake": 0.4}
+        {"time": 0.62, "cue": "strike", "vfx": "slash_left", "shake": 0.4, "weight": "finisher"}
       ],
       "values": {"cooldown": 8, "range": 7, "radius": 3, "halfAngle": 1.2, "pathWidth": 1.2, "damage": 26},
       "breath": {"gain": 1},

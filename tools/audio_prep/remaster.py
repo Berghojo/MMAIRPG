@@ -298,7 +298,6 @@ def author_guns():
 def author_warnings():
     sound('telegraph_warn', -17, [[layer('winch/3', -5, 0.7 * p, start=0.3, length=0.6, lp=6000), layer(f'steam/{s}', -5, 0.8, 0.1, length=0.55, lp=4500, swell=0.8), layer('sfx1/gong_02', -1, 1.2 * p, length=0.6)] for p, s in [(1.3, 2), (1.4, 4), (1.2, 5)]], longest=0.8, fade=0.2)
     sound('telegraph_boss', -13, [[layer('horn/theircoming3', 0, p, length=1.8, hp=350, fade=0.6), layer('horn/theircoming3', -8, p, length=1.8, fade=0.6), layer('whistle/steam_whistle', -3, 0.5 * p, length=1.5, lp=5000, fade=0.5), layer('sfx1/gong_01', -5, 0.6), layer('winch/5', -12, 0.8, start=0.2, length=1.0)] for p in (1.35, 1.25, 1.45)], longest=1.9, fade=0.6)
-    sound('horde_horn', -13, [[layer('horn/theircoming', 0, p, start=st, length=2.6, hp=280, fade=0.9), layer('horn/theircoming', -7, p, start=st, length=2.6, fade=0.9), layer('sfx2/thunder_01', -14, 0.8, start=0.2, length=2.0)] for p, st in [(1.25, 0.0), (1.18, 3.2), (1.32, 6.6)]], longest=2.8, fade=0.9)
     sound('warn_charge', -16, [[layer('winch/9', -3, 1.5, start=st, length=0.55), layer(f'steam/{s}', -4, 0.7, 0.08, length=0.6, lp=4500, swell=0.85), layer(f'plate/{a}', -5, 0.6), layer(f'plate/{b}', -4, 0.6, 0.22)] for st, s, a, b in [(0.3, 2, '09', '10'), (0.9, 4, '11', '23'), (1.6, 5, '25', '09')]], longest=0.8, fade=0.12)
     sound('warn_leap', -17, [[layer(f'gear/quiver-leather-squeeze-{two(q)}', -4, 0.7), layer(f'steam/{s}', -7, 1.0, 0.15, length=0.3, lp=6000), air(1000, 0.55, 0, 0.18, 0.4)] for q, s in [(3, 1), (7, 3), (11, 4)]], longest=0.75, fade=0.15)
     sound('warn_trap', -19, [[layer(f'winch/{w}', -3, 1.7, start=0.2, length=0.4), layer('tiny/handcuffs-metal-lock-01', 0, p, 0.32), layer('mw/metal_close_01', -7, 1.3, 0.34)] for w, p in [(7, 0.8), (8, 0.7), (9, 0.9)]], longest=0.75, fade=0.15)
@@ -365,6 +364,12 @@ def author_elements():
     loop('loop_waves', 30.0, 2.5, [layer('river/VistulaShort', -4, start=30.0, length=34.0, hp=150), *[layer(f'beach/{b}', -2, 0.8, hp=150) for b in (1, 4)]], hp=100.0)
     loop('loop_birds', 26.0, 2.0, [layer('morning/amb_morning', 0, start=2.0, length=29.0, hp=1100), layer('birds/birds-isaiah658', -8, start=1.0, length=28.5, hp=1500)], hp=900.0, evened=True)
     loop('loop_crickets', 22.0, 1.5, [layer('crickets/crickets_1', 0, start=0.2, length=11.0, hp=1500), layer('crickets/crickets_1', -6, 0.85, start=3.0, length=8.0, hp=1500)], hp=1000.0)
+
+
+def author_blows():
+    sound('blow_gather', -20, [[air(500, 0.5, 0, 0, 0.93), air(1800, 0.42, -4, 0.08, 0.95), layer('gust/whoosh2_0', -3, p, start=st, length=0.48, swell=0.95), layer('rpg/battle__spell', -10, 1.4 * p, start=0.1, length=0.46, swell=0.95)] for p, st in [(1.0, 0.8), (0.92, 1.6), (1.08, 2.4)]], longest=0.52, fade=0.01)
+    sound('blow_finisher', -12, [[layer(f'gear/sword-knife-clash-{c}', -3, 0.7), layer(f'hits/{two(h)}', -1, 0.6), layer('sfx1/slam_02', -2, 0.7), layer('bang/cannon_01', -5, 0.8, lp=2500), air(1200, 0.5, -7, 0.14), layer('sfx1/gong_02', -12, 1.6, 0.02, length=1.0)] for c, h in [('08', 14), ('16', 16), ('27', 23)]], longest=1.3, fade=0.6)
+    sound('blow_ultimate', -9, [[layer('bang/cannon_01', 0, 0.55 * p), layer('sfx1/slam_02', -2, 0.55 * p), layer(f'gear/sword-knife-clash-{c}', -5, 0.6), layer(f'bfh/{m}', -5, 0.7), layer('sfx1/gong_01', -9, 0.8 * p, length=2.2), layer('sfx2/thunder_01', -8, 0.9 * p, 0.3, hp=120, length=2.0), layer('bfh/metal_falling_01', -14, 0.8, 0.34)] for p, c, m in [(1.0, '08', 'metal_hit_01'), (0.93, '27', 'metal_hit_02'), (1.07, '33', 'metal_hit_03')]], longest=2.6, fade=1.2)
 
 
 _decoded = {}
@@ -561,6 +566,7 @@ def author_everything():
     author_townlife()
     author_animals()
     author_elements()
+    author_blows()
     author_abilities()
     author_voices()
     author_foes()

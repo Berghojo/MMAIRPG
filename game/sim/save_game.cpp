@@ -123,7 +123,8 @@ std::filesystem::path fromEnvironment(const char* name) {
 std::string writeSave(const SaveGame& save) {
     std::ostringstream out;
     out << "{\n  \"version\": " << SAVE_VERSION << ",\n  \"level\": " << save.level << ",\n  \"xp\": " << save.xp
-        << ",\n  \"coins\": " << save.coins << ",\n  \"keyLevel\": " << save.keyLevel << ",\n  \"gear\": " << save.gear;
+        << ",\n  \"coins\": " << save.coins << ",\n  \"keyLevel\": " << save.keyLevel << ",\n  \"gear\": " << save.gear
+        << ",\n  \"impactFrames\": " << (save.impactFrames ? "true" : "false");
     if (save.cls)
         out << ",\n  \"class\": " << quoted(nameOf(*save.cls, CLASS_NAMES)) << ",\n  \"sex\": " << quoted(nameOf(save.sex, SEX_NAMES));
     if (save.appearance) writeAppearance(out, *save.appearance);
@@ -212,6 +213,7 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
     r.whole("coins", save.coins, 0, MAX_COUNT);
     r.whole("keyLevel", save.keyLevel, 1, MAX_KEY_LEVEL);
     r.number("gear", save.gear, 1.0f, MAX_GEAR);
+    r.flag("impactFrames", save.impactFrames);
     if (r.has("class")) {
         ClassId cls = ClassId::Klinge;
         r.choice("class", cls, CLASS_NAMES);

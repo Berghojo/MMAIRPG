@@ -29,7 +29,7 @@ void Game::sayDeveloper(const std::string& text) { rewardToasts_.push_back({"Ent
 
 std::string Game::menuEntryText(int entry) const {
     switch (menu_.page()) {
-        case MenuPage::Main: return PauseMenu::entryLabel(MenuEntry(entry));
+        case MenuPage::Main: return PauseMenu::entryLabel(MenuEntry(entry)) + std::string(MenuEntry(entry) != MenuEntry::ImpactFrames ? "" : impactFrames_ ? ": AN" : ": AUS");
         case MenuPage::Travel: return mapInfo(MapId(entry)).name + std::string(MapId(entry) == map_.id ? "  (HIER)" : "");
         case MenuPage::Titan: return PauseMenu::phaseLabel(DistrictPhase(entry));
         case MenuPage::Developer: break;
@@ -55,6 +55,7 @@ void Game::obeyMenu(const MenuCommand& cmd) {
         case Kind::None: return;
         case Kind::Quit: return window_.close();
         case Kind::SwapClass: return swapPlayerClass(cmd.cls, cmd.sex);
+        case Kind::ToggleImpactFrames: impactFrames_ = !impactFrames_; return storeSave();
         case Kind::Look: openHeroMenu(); return setHeroPage(true);
         case Kind::NextLevel: return chooseNextLevel();
         case Kind::AllSkins: return grantAllSkins();

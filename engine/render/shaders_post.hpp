@@ -1234,6 +1234,10 @@ layout(binding = 1) uniform sampler2D u_bloom;
 layout(binding = 2) uniform sampler2D u_exposure;
 layout(binding = 3) uniform sampler2D u_depth;
 uniform vec3 u_mood;
+uniform float u_blowDarkness;
+uniform int u_blowFrame;
+uniform vec3 u_blowAt;
+uniform float u_blowFooting;
 in vec2 v_uv;
 out vec4 o_color;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -1416,6 +1420,45 @@ vec3 grade(vec3 c, ivec2 px) {
   return c;
 }
 
+vec2 fromBlow() {
+  vec4 clip = u_viewProj * vec4(u_blowAt, 1.0);
+  vec2 centre = clip.w > 0.0 ? clip.xy / clip.w * 0.5 + 0.5 : vec2(0.5);
+  return (v_uv - centre) * vec2(u_viewport.x * u_viewport.w, 1.0);
+}
+vec3 gatherDarkness(vec3 c) {
+  float away = smoothstep(0.12, 0.75, length(fromBlow()));
+  float grey = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(c, vec3(grey), 0.6 * u_blowDarkness * away);
+  return c * (1.0 - u_blowDarkness * mix(0.25, 1.0, away));
+}
+float hashedRay(float n) { return fract(sin(n * 91.345) * 47453.5453); }
+float speedLines(vec2 away) {
+  const float RAYS = 150.0;
+  float angle = (atan(away.y, away.x) / 6.2831853 + 0.5) * RAYS;
+  float ray = floor(angle);
+  float start = 0.34 + 0.5 * hashedRay(ray);
+  float reach = clamp((length(away) - start) / 0.45, 0.0, 1.0);
+  float halfWidth = 0.42 * reach * step(0.35, hashedRay(ray + 7.0));
+  return step(abs(fract(angle) - 0.5), halfWidth);
+}
+float figureNearBlow(ivec2 px, ivec2 hi) {
+  const float FIGHT_RADIUS = 7.0, ABOVE_FLOOR = 0.12, TALLEST = 4.5;
+  float depth = rawDepth(px, hi);
+  if (depth <= 0.0) return 0.0;
+  vec4 world = u_invViewProj * vec4(v_uv * 2.0 - 1.0, depth, 1.0);
+  world.xyz /= world.w;
+  float height = world.y - u_blowFooting;
+  return step(length(world.xz - u_blowAt.xz), FIGHT_RADIUS) * step(ABOVE_FLOOR, height) * step(height, TALLEST);
+}
+vec3 blowFrame(vec3 c, ivec2 px, ivec2 hi) {
+  const vec3 INK = vec3(0.02, 0.02, 0.035), PAPER = vec3(0.97, 0.96, 0.93);
+  float light = dot(c, vec3(0.299, 0.587, 0.114));
+  float figure = figureNearBlow(px, hi);
+  float edge = step(0.35, silhouette(px, hi).ink);
+  float ink = figure > 0.5 ? step(light, 0.5) * (1.0 - edge) : max(max(step(light, 0.1), edge), speedLines(fromBlow()));
+  if (u_blowFrame == 2) ink = 1.0 - ink;
+  return mix(PAPER, INK, ink);
+}
 void main() {
   float exposure = texelFetch(u_exposure, ivec2(0), 0).r;
   vec3 bloom = vec3(0.0);
@@ -1443,6 +1486,8 @@ void main() {
   hdr = (hdr + bloom) * u_mood;
   if (ink > 0.0) hdr *= 1.0 - ink;
   vec3 c = toSrgb(clamp(grade(tonemap(hdr), px), 0.0, 1.0));
+  if (u_blowDarkness > 0.0) c = gatherDarkness(c);
+  if (u_blowFrame != 0) c = blowFrame(c, px, hi);
   o_color = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
 }
 )";

@@ -119,7 +119,8 @@ void AllyView::load(const AllyCatalog& catalog, CivilianKit* civilians, MeshPool
             piece.hold = g.hold == AllyHold::Fitted && !civilians ? AllyHold::Worn : g.hold;
             piece.place = g.bone;
             if (const auto at = std::find(bones.begin(), bones.end(), g.bone); at != bones.end()) piece.bone = int(at - bones.begin());
-            const std::optional<ModelAsset>& asset = cachedModelAsset("allies/" + g.model + ".mmm");
+            const std::string file = "allies/" + g.model + ".mmm";
+            const std::optional<ModelAsset>& asset = cachedModelAsset(file);
             if (!asset) {
                 std::printf("[Verbuendete] Modell %s fehlt\n", g.model.c_str());
                 continue;

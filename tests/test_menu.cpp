@@ -341,3 +341,11 @@ TEST("HUD-Symbole: jedes Symbol sichtbar, keins fuellt die Zelle, alle verschied
         }
     CHECK(game::bakeHudIcons(48).rgba == a.rgba);
 }
+
+TEST("Menue: Trefferblitze lassen sich umschalten, das Menue bleibt offen") {
+    game::PauseMenu m;
+    m.press(game::MenuKey::Escape, game::ClassId::Klinge, game::Sex::Female);
+    const game::MenuCommand toggle = m.activate(int(game::MenuEntry::ImpactFrames), game::ClassId::Klinge, game::Sex::Female);
+    CHECK(toggle.kind == game::MenuCommand::Kind::ToggleImpactFrames);
+    CHECK(m.open());
+}
