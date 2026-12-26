@@ -39,6 +39,13 @@ TEST("Menue: Esc oeffnet und schliesst, Pfeile laufen im Kreis") {
     CHECK(!m.open());
 }
 
+TEST("Menue: Kampfeffekte schalten weiter und lassen das Menue offen") {
+    game::PauseMenu m;
+    m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);
+    CHECK(m.activate(int(game::MenuEntry::Drama), ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::NextDrama);
+    CHECK(m.page() == MenuPage::Main);
+}
+
 TEST("Menue: Untermenues, Esc fuehrt zurueck, Beenden") {
     game::PauseMenu m;
     m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);
@@ -71,8 +78,7 @@ TEST("Menue: Klassenwahl startet bei der aktiven Klasse, Maus und Tastatur") {
     CHECK(!m.open());
     // keyboard: one down from Feldscher is Klinge
     m.press(MenuKey::Escape, ClassId::Feldscher, game::Sex::Female);
-    m.press(MenuKey::Down, ClassId::Feldscher, game::Sex::Female);
-    m.press(MenuKey::Down, ClassId::Feldscher, game::Sex::Female);
+    for (int entry = 0; entry < int(game::MenuEntry::SwapClass); ++entry) m.press(MenuKey::Down, ClassId::Feldscher, game::Sex::Female);
     m.press(MenuKey::Confirm, ClassId::Feldscher, game::Sex::Female);
     m.press(MenuKey::Down, ClassId::Feldscher, game::Sex::Female);
     MenuCommand c = m.press(MenuKey::Confirm, ClassId::Feldscher, game::Sex::Female);

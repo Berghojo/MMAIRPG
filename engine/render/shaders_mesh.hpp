@@ -912,6 +912,19 @@ void paintFur(inout Surface s, inout vec3 N, inout vec3 paintedForm) {
   s.rough = mix(0.9, 0.55, bare);
 }
 
+const int AFTERIMAGE = 12;
+void paintAfterimage(vec3 N) {
+  vec3 toEye = normalize(u_camPos.xyz - v_world);
+  float outline = pow(1.0 - clamp(abs(dot(N, toEye)), 0.0, 1.0), 1.5);
+  float edge = smoothstep(0.2, 0.55, outline);
+  float bristle = 0.5 + 0.35 * th_noised(vec2(v_world.y * 3.0, (v_world.x + v_world.z) * 22.0)).x + 0.15 * th_noised(v_world.xz * 60.0 + v_world.y * 9.0).x;
+  if (bristle > v_material.y * mix(0.85, 1.7, edge)) discard;
+  vec3 ink = v_albedoRough.rgb * v_albedoRough.rgb;
+  o_direct = vec4(mix(ink * 0.7, v_albedoRough.rgb * 2.6, edge), 1.0);
+  o_ambient = vec4(0.0, 0.0, 0.0, 1.0);
+  o_gbuf = vec4(N, 1.0);
+  o_vel = vec2(0.0);
+}
 void main() {
   vec3 N = normalize(v_normal);
   vec3 paintedForm = vec3(0.0);
@@ -929,6 +942,10 @@ void main() {
   s.N = N;
   s.translucency = 0.0;
   int type = int(v_material.z + 0.5) & 63;
+  if (type == AFTERIMAGE) {
+    paintAfterimage(N);
+    return;
+  }
   s.emissive = v_albedoRough.rgb * v_material.y;
   if (type == 0 && v_material.y > 0.5) {
     float core = pow(clamp(dot(N, normalize(u_camPos.xyz - v_world)), 0.0, 1.0), 1.6);

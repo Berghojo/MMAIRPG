@@ -57,6 +57,8 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
 /** Whoever shows a whole legendary set breathes in the colours of its boss. */
 void appendFullLook(int collection, float time, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
 void appendProjectileEffect(AbilityId id, mm::Vec3 pos, float yaw, std::vector<mm::EffectShape>& out);
+/** A blade wave in flight: a crescent leading, two fainter echoes behind it, thinning out over the last metres. */
+void appendBladeWave(const SkillDef& def, mm::Vec3 pos, float yaw, float width, float tilt, float metresLeft, std::vector<mm::EffectShape>& out);
 void appendProjectileEffect(const SkillDef& def, int generation, mm::Vec3 pos, float yaw, std::vector<mm::EffectShape>& out);
 
 /** Debug view: planned path of every movement stage, reach and cones, evasive window, markers and evolved radii of a running ability. */

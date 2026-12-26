@@ -94,23 +94,26 @@ answer.
 | 4 | Druckfeld (`concussive_field`) | retreat, field at the start | 2 m | 2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s | 12 s |
 | 5 | Ueberdrucksalve (`overclock_barrage`) | strafe, eight bolts | 3 m | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s |
 
-## Ronin - the aether samurai (melee damage, "Nahkampf")
+## Ronin - the aether samurai (ranged damage, "Fernkampf")
 
 **Fantasy.** A precise duellist with one great katana: slow wind-ups, sweeping aether arcs, a stance that answers the blow.
 
 **Look.** The Sichelkessel set: indigo lacquered lamellae with brass edges over a cream robe, a rust-red sash, tied shin guards, an open helm
 with a brass half moon, an aether tank and the scabbard on the back. It is medium armour, so the Schuetze can wear it too.
 
+**Blade waves.** Every cut hits up close and also sends a crescent of aether on (basic attack 13 m, abilities 11 to 15 m, 80 % of the cut's damage). It passes
+through everyone in its way and never strikes a body the blade has already hit.
+
 **Breath** (0 to 3): abilities 1 to 4 give one point when they are completed, a parry in the Eisenruhe one more. The Himmelsiegel spends all of it, 12 % more
 damage on its own pulses per point.
 
 | Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD |
 |---|---|---|---|---|---|
-| 1 | Sichelschlag (`ronin_great_arc`) | charged lunge, wide arc | 3 m | 3 m Vorstoss: wuchtiger Bogen zu 26, +1 Atem | 8 s |
-| 2 | Dampfmond (`ronin_steam_moon`) | short step, half moon | 2 m | 2 m Schritt: Halbmond zu 22 in 4 m, +1 Atem | 10 s |
-| 3 | Eisenruhe (`ronin_iron_stance`) | stands still, answers the first parry | 0 m | 2 s Haltung, 20 Schild: Abwehr kontert mit 18 | 12 s |
-| 4 | Wolkenpfad (`ronin_cloud_path`) | dash that cuts the way | 5 m | 5 m Schritt: 12 Schaden im Weg, +1 Atem | 8 s |
-| 5 | Himmelsiegel (`ronin_sky_seal`) | channelled seal, four pulses | 0 m | 4 s: vier Impulse zu 12 in 5 m, verbraucht Atem | 24 s |
+| 1 | Sichelschlag (`ronin_great_arc`) | charged lunge, wide arc | 3 m | 3 m Vorstoss: Sichelwelle zu 26 fliegt 15 m, +1 Atem | 8 s |
+| 2 | Dampfmond (`ronin_steam_moon`) | short step, half moon | 2 m | 2 m Schritt: breite Mondwelle zu 22, 12 m, +1 Atem | 10 s |
+| 3 | Eisenruhe (`ronin_iron_stance`) | stands still, answers the first parry | 0 m | 2 s Haltung, 20 Schild: Abwehr wirft Welle zu 18 | 12 s |
+| 4 | Wolkenpfad (`ronin_cloud_path`) | dash that cuts the way | 5 m | 5 m Schritt: 12 Schaden, Welle zum Schluss, +1 Atem | 8 s |
+| 5 | Himmelsiegel (`ronin_sky_seal`) | channelled seal, four pulses | 0 m | 4 s: vier Impulse zu 12, je acht Wellen, nutzt Atem | 24 s |
 
 The stance and the seal are the two exceptions to "every ability moves the body"; their first Fluss node adds a way.
 
@@ -125,5 +128,5 @@ The first rule that fits, per role (`WorldSim::botIntent`):
   then Wirbelsturm; else Zwillingsbogen.
 - **Schuetze:** an enemy too close -> Druckfeld, then Sogschritt; boss, brute or pack -> Ueberdrucksalve; in range ->
   Uhrwerkdrohne; else Aetherpuls.
-- **Ronin:** chased up close -> Eisenruhe; a gap -> Wolkenpfad; boss, brute or pack -> Himmelsiegel; two or more -> Dampfmond;
+- **Ronin:** keeps 6 to 8 m away; chased up close -> Eisenruhe; out of reach -> Wolkenpfad; boss, brute or pack -> Himmelsiegel; two or more -> Dampfmond;
   else Sichelschlag.

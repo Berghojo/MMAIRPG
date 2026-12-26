@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "game/content/battle_drama.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/minimap_map.hpp"
 #include "game/sim/appearance_persistence.hpp"
@@ -45,6 +46,7 @@ struct SaveGame {
     std::set<std::string> looks;           // unlocked legendary looks
     std::vector<SavedGear> worn;
     std::string world, events;
+    DramaLevel drama = DramaLevel::Full;
     double worldTime = 0;
 };
 

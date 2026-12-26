@@ -17,7 +17,7 @@ constexpr float DEEPEST_DROP = 2.5f;
 constexpr float SHORTEST_VAULT = 1.5f;
 constexpr float VAULT_STEP = 0.75f;
 constexpr float CLIMB_AIM_METRES = 60.0f;
-constexpr float STEEPEST_CLIMB = 1.5f;
+constexpr float STEEPEST_CLIMB = 1.5f, STEEPEST_AIR_SHOT = 4.0f;
 
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
 float approach(float from, float to, float step) { return from < to ? std::min(to, from + step) : std::max(to, from - step); }
@@ -133,11 +133,12 @@ void WorldSim::vault(Actor& a, const EnemyAbility& ability) {
     shove(a, course, metres, std::max(ability.travel, 0.05f));
 }
 
-float WorldSim::climbTowards(const Actor* target, Vec3 from) const {
-    if (!target || !target->alive() || target->enemy.lift <= 0) return 0;
+float WorldSim::climbTowards(const Actor* target, Vec3 from, bool shooterAloft) const {
+    if (!target || !target->alive() || (target->enemy.lift <= 0 && !shooterAloft)) return 0;
     const float distance = length(flat(target->anim.pos) - flat(from));
     if (distance < ACTOR_RADIUS || distance > CLIMB_AIM_METRES) return 0;
-    return std::clamp((target->anim.pos.y + target->anim.scale - from.y) / distance, -STEEPEST_CLIMB, STEEPEST_CLIMB);
+    const float steepest = shooterAloft ? STEEPEST_AIR_SHOT : STEEPEST_CLIMB;
+    return std::clamp((target->anim.pos.y + target->anim.scale - from.y) / distance, -steepest, steepest);
 }
 
 int WorldSim::helpersNear(const Actor& a, int def, float radius) const {

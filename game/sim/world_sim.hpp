@@ -112,6 +112,8 @@ constexpr float STEAM_REGEN = 75.0f;
 constexpr float STEAM_REGEN_DELAY = 0.30f;
 constexpr float STEAM_BOOST_ACCEL = 46.0f;
 constexpr float STEAM_GENTLE_ACCEL = 38.0f;
+/** Fighting in flight: the slow sinking while striking or casting, and how far below or above cuts still reach. */
+constexpr float AIR_ATTACK_SINK = 2.5f, AIR_ABILITY_SINK = 1.0f, AIR_ATTACK_REACH = 4.0f, AIR_ABILITY_REACH = 6.0f;
 constexpr float STEAM_BRAKE_ACCEL = 85.0f;  // against a fall the jet burns harder: a dive is caught within a second
 constexpr float RESPAWN_SECONDS = 4.0f;
 constexpr float AIR_DROP_HEIGHT = 150.0f;
@@ -167,6 +169,7 @@ struct AbilityRun {
     bool breathed = false;
     mm::Vec2 answer{0, 1};
     float answerLeft = 0;
+    bool aloft = false;        // begun in flight and not landed since: the body keeps its height instead of the floor's
     bool active() const { return slot >= 0; }
 };
 
@@ -547,6 +550,7 @@ struct CombatEvent {
 };
 
 /** A steam-rifle bullet or thrown vial (class skills). */
+constexpr int MAX_WAVE_BODIES = 1000;
 struct Projectile {
     int owner = 0;
     Faction from = Faction::Player;
@@ -566,6 +570,9 @@ struct Projectile {
     float share = 1;          // of the ability's strength: evolved effects of a weaker shot are weaker too
     int pierces = 0, rebounds = 0;
     float homing = 0;
+    float width = 0;          // half the width of a blade wave, 0 = an ordinary shot
+    float tilt = 0;
+    bool blade() const { return width > 0; }
 };
 /** Something an ability left in the world: drone, pressure field, healing beacon, barrier or aura. */
 struct AbilityZone {
@@ -932,6 +939,8 @@ private:
     void finishAbility(Actor& a);
     void breakAbility(Actor& a, int by);
     void strike(Actor& a, const SkillDef& sk, int slot, float reach, float halfAngle, float scale);
+    void sendWaves(Actor& a, const SkillDef& sk, int slot, float reach, float halfAngle, float scale, const std::vector<int>& struck);
+    void sendBasicWave(Actor& a, const AttackStep& step, float speed);
     void supportAllies(Actor& a, const SkillDef& sk, float scale);
     void deployZone(Actor& a, const SkillDef& sk);
     void placeZone(const Actor& owner, const SkillDef& sk, int slot, int part, mm::Vec3 pos, float yaw, std::vector<AbilityZone>& into);
@@ -1315,7 +1324,9 @@ private:
     void rewind(Actor& a, const EnemyAbility& ability);
     void echoTelegraphs(const EnemyAbility& ability, size_t first);
     void stallHero(Actor& hero, float share);
-    float climbTowards(const Actor* target, mm::Vec3 from) const;
+    float climbTowards(const Actor* target, mm::Vec3 from, bool shooterAloft = false) const;
+    float burnSteam(Actor& p, const PlayerInput& in, float dt);
+    void settleInAir(Actor& p, float fromY, float boostAccel, float dt);
     int helpersNear(const Actor& a, int def, float radius) const;
     void tendBarrier(Actor& a, const EnemyDef& def, float dt);
     float enemyDamageTaken(Actor& target, mm::Vec2 from);

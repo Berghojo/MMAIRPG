@@ -2940,7 +2940,7 @@ TEST("Sprung: Schwung bleibt in der Luft, Lenken nur schwach") {
     CHECK(length(p().anim.velocity) > runSpeed * 0.5f);  // on the ground it would have stopped by now
 }
 
-TEST("Sprung: nicht waehrend Ausweichrolle, Angriff oder Trefferreaktion") {
+TEST("Sprung: nicht waehrend Ausweichrolle, Angriff oder Trefferreaktion, aber Angriff im Sprung") {
     for (int k = 0; k < 3; ++k) {
         SimFixture f;
         f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
@@ -2953,16 +2953,16 @@ TEST("Sprung: nicht waehrend Ausweichrolle, Angriff oder Trefferreaktion") {
         f.sim->update(1.0f / 60, in);
         CHECK(!f.sim->player().anim.airborne);
     }
-    // and no roll or swing while airborne
     SimFixture f;
     f.sim->spawnPlayer("P", f.sim->findSpawn(0, 0));
     game::PlayerInput in;
     in.jump = true;
     f.sim->update(1.0f / 60, in);
     in = {};
-    in.dodge = in.attack = true;
+    in.attack = true;
     f.sim->update(1.0f / 60, in);
-    CHECK(f.sim->player().anim.action == game::Action::None);
+    CHECK(f.sim->player().anim.airborne);
+    CHECK(f.sim->player().anim.action != game::Action::None);
 }
 
 TEST("Ausweichrolle: Unverwundbarkeit gegen einen Schwertschlag") {

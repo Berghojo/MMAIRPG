@@ -110,7 +110,7 @@ add_library(mm_game_logic STATIC
   game/content/carved_body.cpp
   game/content/garment_asset.cpp
   game/content/weapons.cpp
-  game/content/projectile_props.cpp game/content/ability_effects.cpp
+  game/content/projectile_props.cpp game/content/ability_effects.cpp game/content/battle_drama.cpp game/content/element_effects.cpp
   game/content/armour_heavy.cpp
   game/content/armour_light.cpp
   game/content/armour_assets.cpp
@@ -261,7 +261,7 @@ if(MM_BUILD_CLIENT)
     target_link_libraries(mm_miniaudio PUBLIC Threads::Threads)
   endif()
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/audio_view.cpp game/atmosphere.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/action_bar.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/ui/loading_screen.cpp game/developer_view.cpp game/dungeon_view.cpp game/walker_view.cpp game/enemy_view.cpp game/enemy_hud.cpp game/enemy_scene.cpp game/event_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/appearance_view.cpp game/evolution_view.cpp game/crowd.cpp game/civilian_view.cpp game/ally_view.cpp game/civilian_showcase.cpp game/minimap.cpp game/ui/brass_kit.cpp game/district_view.cpp game/district_hud.cpp game/legendary_view.cpp
+  add_executable(mmairpg game/main.cpp game/game.cpp game/audio_view.cpp game/atmosphere.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/action_bar.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/ui/loading_screen.cpp game/developer_view.cpp game/dungeon_view.cpp game/walker_view.cpp game/enemy_view.cpp game/enemy_hud.cpp game/enemy_scene.cpp game/event_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/appearance_view.cpp game/evolution_view.cpp game/crowd.cpp game/civilian_view.cpp game/ally_view.cpp game/battle_view.cpp game/battle_motes.cpp game/civilian_showcase.cpp game/minimap.cpp game/ui/brass_kit.cpp game/district_view.cpp game/district_hud.cpp game/legendary_view.cpp
                engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
   target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio" MM_MUSIC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/music"
@@ -295,7 +295,7 @@ endif()
 
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_hero_stats.cpp tests/test_evolution.cpp tests/test_enemies.cpp tests/test_events.cpp tests/test_allies.cpp tests/test_save.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp tests/test_appearance.cpp tests/test_civil.cpp tests/test_districts.cpp tests/test_legendary.cpp tests/test_relics.cpp tests/test_legendary_menu.cpp tests/test_weather.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_hero_stats.cpp tests/test_evolution.cpp tests/test_enemies.cpp tests/test_events.cpp tests/test_allies.cpp tests/test_drama.cpp tests/test_save.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp tests/test_appearance.cpp tests/test_civil.cpp tests/test_districts.cpp tests/test_legendary.cpp tests/test_relics.cpp tests/test_legendary_menu.cpp tests/test_weather.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_definitions(mm_tests PRIVATE MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts"
                                               MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio" MM_MUSIC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/music"

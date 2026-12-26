@@ -293,7 +293,7 @@ void WorldSim::launchProjectile(Actor& a, const SkillDef& sk, float scale) {
     }
     Projectile pr = abilityShot(a, sk, run.slot, dir, sk.damage * scale * outgoing(a) * (1.0f + 0.25f * run.momentum));
     pr.share = std::min(scale, 1.0f);
-    pr.climb = climbTowards(find(run.target), pr.pos);
+    pr.climb = climbTowards(find(run.target), pr.pos, a.anim.airborne);
     releaseFan(pr, sk);
     raise(a, TriggerEvent::Release, {sk, run.slot, pr.pos, dir, run.target, 0, pr.share});
 }
@@ -487,7 +487,8 @@ void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
             layCurse(hit, pr.curse, pr.owner);
         }
         else if (hit.alive() && (pr.stun > 0 || pr.slow > 0 || pr.knockback > 0)) applyControl(pr.owner, hit, pr.stun, pr.slow, pr.slowTime, pr.knockback, pr.dir);
-        pr.left = -1;
+        pr.hits.push_back(hit.id);
+        if (pr.pierces-- <= 0) pr.left = -1;
         return;
     }
     const SkillDef& sk = abilityDef(pr.ability, pr.build);
@@ -523,7 +524,7 @@ void WorldSim::updateProjectiles(float dt) {
             if (std::abs(o.anim.pos.y + 1.0f * o.anim.scale - pr.pos.y) > 1.4f * o.anim.scale) continue;
             const Vec2 c = flat(o.anim.pos) - p0;
             const float along = std::clamp(dot(c, pr.dir), 0.0f, step);
-            if (length(c - pr.dir * along) > std::max(0.45f * o.anim.scale, colossalGirth(o)) + PROJECTILE_HIT_MARGIN) continue;
+            if (length(c - pr.dir * along) > std::max(0.45f * o.anim.scale, colossalGirth(o)) + PROJECTILE_HIT_MARGIN + pr.width) continue;
             if (along / std::max(step, 1e-4f) < hitT) hitT = along / std::max(step, 1e-4f), hit = &o;
         }
         if (hit) {

@@ -68,6 +68,7 @@ void ProjectileModels::draw(ProjectileProp prop, const mm::Mat4& model, float di
 void ProjectileModels::append(const WorldSim& sim, const mm::Vec3& camera, std::vector<mm::DynamicInstance>& out) const {
     using namespace mm;
     for (const Projectile& pr : sim.projectiles()) {
+        if (pr.blade()) continue;
         const PropSpec spec = shotProp(pr.skill);
         const float distance = length(pr.pos - camera);
         if (spec.prop == ProjectileProp::None || distance > DRAW_METRES) continue;

@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <limits>
 #include <chrono>
 #include <cmath>
 #include <memory>
@@ -40,6 +41,8 @@
 #include "game/pbr_assets.hpp"
 #include "game/world_stream.hpp"
 #include "game/content/ability_effects.hpp"
+#include "game/content/battle_drama.hpp"
+#include "game/content/element_effects.hpp"
 #include "game/projectile_models.hpp"
 #include "game/sim/ground_marks.hpp"
 #include "game/sim/npc.hpp"      // NPC
@@ -66,7 +69,11 @@ namespace game {
 
 enum class HitMatter : uint8_t { Flesh, Metal, Shield };
 
+enum class HeldDrama : uint8_t { None, Paper, Ink, Rush };
+
 struct GameOptions {
+    std::optional<DramaLevel> drama;
+    HeldDrama heldDrama = HeldDrama::None;
     std::optional<WeatherKind> weather;
     std::string loadingPicture;
     uint32_t seed = 1337;
@@ -186,6 +193,7 @@ public:
     bool teleportUpstairs(int index = 0);
     /** Headless demo: the local player is driven by a bot brain too (skills and effects in screenshots). */
     void autoplay(bool on) { autoplay_ = on; }
+    void fightInFlight(bool on) { flyingAutoplay_ = on; }
     /** Headless UI shots: "menu", "steuerung" (controls), "klassen" (class swap) or "gruppe" (group panel). */
     void showUi(const std::string& which);
     bool wearArmourNow(const std::vector<ArmourChoice>& choices);
@@ -658,8 +666,11 @@ private:
         mm::Vec3 color;
         bool additive;
         float gravity;
+        float stretch = 0;  // seconds of flight the spark is drawn out over
+        bool glint = false;
     };
     std::vector<Spark> sparks_;
+    bool flyingAutoplay_ = false;
     std::vector<mm::Particle> ambientParticles_;
     double weatherSeconds_ = 0;
     Weather weather_;
@@ -694,8 +705,57 @@ private:
         float age;
         EffectAnchor anchor;
         mm::Vec3 from;
+        bool own = false;
+        int by = -1;
     };
     std::vector<LiveEffect> liveEffects_;
+    // the player's own hero, drawn larger than life (game/battle_view.cpp)
+    bool dramatic(const Actor& a) const;
+    /** Circles, glows and trails belong to the own hero and to enemies; of every other friend only the body moves. */
+    bool showsMagic(const Actor& a) const;
+    float heroRush() const;
+    void hearDrama(const CombatEvent& e);
+    void prepareStroke(const Actor& hero);
+    void addStrokes(float dt);
+    void smearHero(const Actor& hero, float actionTime, const mm::Skeleton& skeleton, std::vector<mm::Mat4>& world) const;
+    void leaveAfterimage(const Actor& hero, size_t firstInstance, int boneBase);
+    void addAfterimages(float dt);
+    void advanceDrama(float dt);
+    int motesDue(float perSecond, float dt);
+    void addMote(const Spark& mote);
+    void scatterCircleMotes(const mm::EffectShape& circle, float dt);
+    void scatterSlashMotes(const mm::EffectShape& slash, float dt);
+    void scatterShapeMotes(float dt);
+    void scatterWaveMotes(const Projectile& wave, float dt);
+    void scatterBodyMotes(const Actor& hero, float dt);
+    void burstMotes(mm::Vec3 where, mm::Vec3 direction, mm::Vec3 ink, float strength);
+    void forgetDrama();
+    void chooseDrama(DramaLevel level);
+    BattleDrama drama_;
+    struct ElementBurst {
+        mm::Vec3 at;
+        Element element;
+        float strength, seed, age;
+    };
+    std::vector<ElementBurst> elementBursts_;
+    void breakElementOut(const Actor& hero, mm::Vec3 at, float strength);
+    void addElementBursts(float dt);
+    void addElementAura(const Actor& a, const SkillDef& ability);
+    CircledBody circledBody(const Actor& a) const { return {a.anim.pos, a.anim.scale}; }
+    struct LiveStroke {
+        mm::EffectShape shape;
+        float age;
+    };
+    std::vector<LiveStroke> strokes_;
+    struct Afterimage {
+        float age = std::numeric_limits<float>::max();
+        mm::Vec3 at, ink;
+        std::vector<mm::Mat4> bones;
+        std::vector<mm::DynamicInstance> pieces;
+    };
+    std::array<Afterimage, 6> afterimages_;
+    mm::Vec3 lastAfterimage_;
+    int swingHand_ = 1;
     struct LiveFlourish {
         BodyFlourish kind;
         int target, by;

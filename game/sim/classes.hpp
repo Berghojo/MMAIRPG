@@ -27,6 +27,8 @@ struct AttackStep {
     float knockback = 0;   // metres the hit pushes enemies back (not brutes or the boss)
     float threat = 1;      // threat multiplier on top of the class's
     bool stagger = true;   // the hit can make the target flinch
+    float waveRange = 0;   // metres the cut flies on as a blade wave, 0 = melee only
+    float waveWidth = 0;   // half its width
     float heal = 0;        // LanternStaff "Funkenglut": heals the lowest ally in range once per hitting step
     float duration() const { return windup + active + recovery; }
 };
@@ -38,6 +40,8 @@ struct BasicAttack {
     std::array<AttackStep, 4> step{};
     bool projectile = false;   // Rifle: step 0 fires one Projectile, step[1] is the steam vent (not part of the cycle)
     float projectileSpeed = 42;
+    bool sendsWaves() const { return step[0].waveRange > 0; }
+    float reach() const { return sendsWaves() ? step[0].waveRange : step[0].range; }
     int heatShots = 6;         // Rifle: every heatShots-th shot is followed by the vent step
     float sparkRange = 14;     // LanternStaff: metres around the healer in which the spark finds an ally
 };

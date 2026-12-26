@@ -101,6 +101,7 @@ float patternLine(vec2 at, float r, float R) {
   if (u_pattern < 0.5) return 0.0;
   if (u_pattern < 1.5) return smoothstep(0.80, 0.95, abs(sin(angle * 8.0))) * smoothstep(0.25, 0.45, r / R);
   if (u_pattern < 2.5) return smoothstep(0.55, 0.85, sin((at.x + at.y) * 4.2));
+  if (u_pattern > 3.5) return 0.0;
   return smoothstep(0.70, 0.92, sin(r * 5.2));
 }
 float scorchNoise(vec2 p) {
@@ -109,20 +110,75 @@ float scorchNoise(vec2 p) {
   vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + vec2(1, 1), vec2(127.1, 311.7)))) * 43758.5453);
   return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
 }
-vec4 scorched(vec2 at, float height) {
-  float ragged = scorchNoise(at * 1.7 + u_m0.xz) * 0.6 + scorchNoise(at * 4.3 + u_m0.zx) * 0.4;
-  float share = length(at) / u_m0.w + (ragged - 0.5) * 0.55;
-  float soot = smoothstep(1.0, 0.25, share) * u_m2.w * smoothstep(0.30, 0.12, abs(height));
-  float embers = smoothstep(0.62, 0.80, ragged) * smoothstep(0.95, 0.4, share);
-  return vec4(u_m2.rgb * embers, soot * 0.72);
+float paintNoise(vec2 p) { return scorchNoise(p) * 0.62 + scorchNoise(p * 2.7 + 9.1) * 0.38; }
+float glowingCracks(vec2 p, float width) {
+  vec2 bent = p + 0.45 * vec2(scorchNoise(p * 1.3 + 4.0), scorchNoise(p * 1.3 + 17.0));
+  float coarse = abs(scorchNoise(bent * 1.5) - 0.5), fine = abs(scorchNoise(bent * 3.4 + 31.0) - 0.5);
+  return max(smoothstep(width, 0.0, coarse), 0.6 * smoothstep(width * 0.8, 0.0, fine));
 }
-vec4 outlined(float r, float R) {
-  float halfWidth = 0.03 + 0.012 * R, soft = clamp(fwidth(r), 0.01, 0.3);
+vec4 scorched(vec2 at, float height) {
+  float angle = atan(at.x, at.y), share = length(at) / u_m0.w;
+  float splash = scorchNoise(vec2(cos(angle), sin(angle)) * 5.0 + u_m0.xz) * 0.55 + scorchNoise(vec2(cos(angle), sin(angle)) * 13.0 + u_m0.zx) * 0.25;
+  float ragged = paintNoise(at * 2.1 + u_m0.xz);
+  float reach = 0.5 + 0.55 * splash;
+  float soot = smoothstep(reach, reach * 0.35, share + (ragged - 0.5) * 0.25) * u_m2.w * smoothstep(0.30, 0.12, abs(height));
+  float embers = glowingCracks(at * 1.3 + u_m0.xz, 0.07) * smoothstep(0.85, 0.2, share) * step(0.01, soot);
+  return vec4(u_m2.rgb * embers * (0.8 + 0.2 * sin(u_time * 7.0 + ragged * 20.0)), soot * 0.82);
+}
+vec4 outlined(vec2 at, float r, float R) {
+  const float QUARTERS = 4.0;
+  float halfWidth = 0.028 + 0.012 * R, soft = clamp(fwidth(r), 0.01, 0.3);
   float inward = R - 2.0 * halfWidth - r;
-  float line = smoothstep(halfWidth + soft, halfWidth, abs(inward));
-  float rim = smoothstep(2.0 * halfWidth + soft, halfWidth, abs(inward));
-  float glow = 0.22 * smoothstep(0.35 * R, 0.0, max(inward, 0.0)) * step(0.0, inward);
-  return vec4(u_m2.rgb * max(line, glow), max(0.55 * rim, 0.9 * line)) * u_m2.w;
+  float turn = atan(at.x, at.y) / 6.2831853 * QUARTERS + u_time * 0.12;
+  float nearGap = abs(fract(turn) - 0.5) * 2.0;
+  float bracket = smoothstep(0.9, 0.86, nearGap);
+  float thick = halfWidth * mix(0.55, 1.35, smoothstep(0.55, 0.85, nearGap));
+  float line = smoothstep(thick + soft, thick, abs(inward)) * bracket;
+  float rim = smoothstep(2.0 * thick + soft, thick, abs(inward)) * bracket;
+  float fine = 0.55 * smoothstep(halfWidth * 0.35 + soft, halfWidth * 0.35, abs(inward - 4.5 * halfWidth));
+  float point = smoothstep(soft, -soft, abs(fract(turn + 0.5) - 0.5) / QUARTERS * 6.2831853 * r - 0.5 * (inward + 2.0 * halfWidth)) * step(-2.0 * halfWidth, inward) * step(inward, 5.0 * halfWidth);
+  float glow = 0.2 * smoothstep(0.35 * R, 0.0, max(inward, 0.0)) * step(0.0, inward);
+  float bright = max(max(line, fine), max(point, glow));
+  return vec4(u_m2.rgb * bright, max(max(0.6 * rim, 0.9 * line), 0.7 * point)) * u_m2.w;
+}
+vec4 shaded(float r, float R) {
+  float share = r / R;
+  return vec4(0.0, 0.0, 0.0, u_m2.w * (0.55 * smoothstep(1.0, 0.35, share) + 0.45 * smoothstep(0.62, 0.3, share)));
+}
+float borderTeeth(vec2 at, float depthIn, float run) {
+  const float TOOTH = 0.42, LINE = 0.05, BAND = 0.24;
+  float slant = fract(run / TOOTH + depthIn * 1.6 - u_time * 0.7);
+  float tooth = smoothstep(0.0, 0.08, slant) * smoothstep(0.55, 0.47, slant);
+  return tooth * smoothstep(LINE, LINE + 0.03, depthIn) * smoothstep(BAND, BAND - 0.03, depthIn) * 0.75 + smoothstep(0.02, 0.0, abs(depthIn - BAND - 0.03));
+}
+vec4 blessed(vec2 at, float r, float R, float inside, float edge, float depthIn) {
+  float share = r / R, angle = atan(at.x, at.y) + u_time * 0.12;
+  float soft = max(fwidth(share), 0.004) * 1.5;
+  float petals = smoothstep(0.012 + soft, 0.0, abs(share - 0.88 * sqrt(abs(cos(angle * 3.0)))));
+  petals += 0.6 * smoothstep(0.01 + soft, 0.0, abs(share - 0.6 * sqrt(abs(sin(angle * 3.0 + 0.5)))));
+  float breath = fract(u_time * 0.35);
+  float ripple = exp(-pow((share - breath) * 14.0, 2.0)) * (1.0 - breath);
+  float mist = smoothstep(0.4, 0.8, paintNoise(at * 1.1 + vec2(u_time * 0.25, -u_time * 0.18)));
+  float fill = step(share, u_m2.w);
+  float light = 0.95 * edge + inside * (0.45 * petals + 0.3 * ripple + 0.16 * mist + 0.1 * fill + 0.35 * smoothstep(0.03, 0.0, abs(depthIn - 0.18)));
+  return vec4(u_m2.rgb * light, inside * (0.12 + 0.2 * edge));
+}
+vec4 threatening(vec2 at, float r, float R, float k, float inside, float edge, float depthIn, float run) {
+  float ragged = (paintNoise(at * 2.3) - 0.5) * 0.05;
+  float ahead = u_m2.w - (k + ragged * step(k, 0.97));
+  float lasting = step(0.999, u_m2.w);
+  float burnt = max(smoothstep(-0.01, 0.01, ahead), lasting) * inside;
+  float front = smoothstep(0.035, 0.0, abs(ahead)) * inside * (1.0 - lasting);
+  float trail = exp(-max(ahead, 0.0) * 7.0) * burnt * (1.0 - lasting);
+  float cracks = glowingCracks(at * 0.9 + u_m0.xz, 0.075);
+  float urgent = smoothstep(0.75, 1.0, u_m2.w) * (1.0 - lasting);
+  float beat = 0.5 + 0.5 * sin(u_m2.w * 60.0);
+  float heat = 0.75 + 0.25 * sin(u_time * 4.0 + paintNoise(at * 1.4) * 12.0);
+  float light = edge * (1.0 + 0.5 * urgent * beat) + 0.55 * borderTeeth(at, depthIn, run) * inside + 1.1 * front +
+                burnt * (0.1 + 0.62 * cracks * heat) + 0.32 * trail + 0.06 * inside + 0.12 * cracks * inside * (1.0 - burnt) +
+                0.26 * inside * patternLine(at, r, R) + 0.16 * urgent * beat * inside;
+  float dark = inside * (0.16 + 0.24 * burnt * (1.0 - cracks) + 0.3 * smoothstep(0.34, 0.0, depthIn));
+  return vec4(u_m2.rgb * light + vec3(0.5, 0.42, 0.3) * front, dark);
 }
 void main() {
   vec3 ground = groundUnderPixel();
@@ -133,15 +189,15 @@ void main() {
   float ang = abs(mod(atan(v_local.x, v_local.y) - u_m1.w + 3.14159265, 6.2831853) - 3.14159265);
   float px = min(fwidth(r) * 1.5, 0.3);
   if (ground.y < u_m0.y - markerHalfHeight(R) || ground.y > u_m0.y + 0.5 * markerHalfHeight(R) || abs(facing.y) < LOWEST_FACING_UP * length(facing)) discard;
-  if (u_pattern > 5.5) {
-    o_color = outlined(r, R);
+  if (u_pattern > 5.5 && u_pattern < 6.5) {
+    o_color = outlined(v_local, r, R);
     return;
   }
-  if (u_pattern > 4.5) {
-    o_color = vec4(0.0, 0.0, 0.0, u_m2.w * smoothstep(1.0, 0.55, r / R));
+  if (u_pattern > 4.5 && u_pattern < 5.5) {
+    o_color = shaded(r, R);
     return;
   }
-  if (u_pattern > 3.5) {
+  if (u_pattern > 3.5 && u_pattern < 4.5) {
     o_color = scorched(v_local, ground.y - u_m0.y);
     return;
   }
@@ -151,12 +207,9 @@ void main() {
   if (d > px) discard;
   float inside = smoothstep(px, -px, d);
   float edge = smoothstep(0.18, 0.0, abs(d)) * inside + smoothstep(px, 0.0, abs(d));
-  // fill sweeps outwards (inwards for rings) as the attack winds up
   float k = shape == 1 ? (R - r) / max(R - u_m1.y, 0.01) : r / R;
-  float fill = step(k, u_m2.w) * inside;
-  float front = smoothstep(0.06, 0.0, abs(k - u_m2.w)) * inside;
-  float a = 0.07 * inside + 0.16 * fill + 0.9 * edge + 0.8 * front + 0.22 * inside * patternLine(v_local, r, R);
-  o_color = vec4(u_m2.rgb * a, 0.0);  // additive with the particle blend (ONE, ONE_MINUS_SRC_ALPHA)
+  float run = shape == 2 && (ang - u_m1.z) * max(r, 0.5) > r - R ? r : atan(v_local.x, v_local.y) * R;
+  o_color = u_pattern > 6.5 ? blessed(v_local, r, R, inside, edge, -d) : threatening(v_local, r, R, k, inside, edge, -d, run);
 }
 )";
 }  // namespace
@@ -253,7 +306,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     gl::VertexArrayAttribFormat(particleVao_, 0, 2, gl::FLOAT, gl::FALSE_, 0);
     gl::VertexArrayAttribBinding(particleVao_, 0, 0);
     gl::VertexArrayBindingDivisor(particleVao_, 1, 1);
-    for (gl::GLuint a = 5; a <= 6; ++a) {
+    for (gl::GLuint a = 5; a <= 7; ++a) {
         gl::EnableVertexArrayAttrib(particleVao_, a);
         gl::VertexArrayAttribFormat(particleVao_, a, 4, gl::FLOAT, gl::FALSE_, (a - 5) * 16);
         gl::VertexArrayAttribBinding(particleVao_, a, 1);
@@ -1330,12 +1383,13 @@ void Renderer::renderForward(const std::vector<Particle>& particles, const Frame
         }
         drawEffects();
         if (!particles.empty()) {
+            constexpr size_t PARTICLE_FLOATS = 12;
             particleData_.clear();
-            particleData_.reserve(particles.size() * 8);
+            particleData_.reserve(particles.size() * PARTICLE_FLOATS);
             for (const Particle& p : particles)
                 particleData_.insert(particleData_.end(),
-                                     {p.pos.x, p.pos.y, p.pos.z, p.size, p.color.x, p.color.y, p.color.z, p.additive ? -p.alpha : p.alpha});
-            gl::VertexArrayVertexBuffer(particleVao_, 1, ring_->id(), gl::GLintptr(ring_->push(particleData_)), 32);
+                                     {p.pos.x, p.pos.y, p.pos.z, p.size, p.color.x, p.color.y, p.color.z, p.additive ? -p.alpha : p.alpha, p.stretch.x, p.stretch.y, p.stretch.z, p.glint ? 1.0f : 0.0f});
+            gl::VertexArrayVertexBuffer(particleVao_, 1, ring_->id(), gl::GLintptr(ring_->push(particleData_)), PARTICLE_FLOATS * sizeof(float));
             particle_->use();
             gl::BindVertexArray(particleVao_);
             gl::DrawArraysInstanced(gl::TRIANGLE_STRIP, 0, 4, gl::GLsizei(particles.size()));
@@ -1350,6 +1404,15 @@ void Renderer::renderForward(const std::vector<Particle>& particles, const Frame
         gaslight_->drawSteam(f.w, f.h, resolveFbo_->id(), emptyVao_);
         gl::DepthMask(gl::FALSE_);
     }
+}
+
+void Renderer::uploadDrama(const Camera& cam) const {
+    const Vec4 clip = cam.viewProj * Vec4{drama.focus.x, drama.focus.y, drama.focus.z, 1};
+    const bool ahead = clip.w > 0.01f;
+    const float u = ahead ? std::clamp(clip.x / clip.w * 0.5f + 0.5f, 0.1f, 0.9f) : 0.5f, v = ahead ? std::clamp(clip.y / clip.w * 0.5f + 0.5f, 0.1f, 0.9f) : 0.5f;
+    tonemap_->setVec4("u_drama", float(int(drama.impact)), drama.streaks, drama.blur, drama.slashAngle)
+        .setVec4("u_dramaFocus", u, v, drama.drawing, std::max(clip.w, 0.0f))
+        .setVec3("u_dramaAccent", drama.accent.x, drama.accent.y, drama.accent.z);
 }
 
 void Renderer::renderPost(const Camera& cam, const FrameState& f) {
@@ -1436,6 +1499,8 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
     exposure_.bind(2);
     depthCopy_.bind(3);
     tonemap_->use().setVec3("u_mood", f.lightTint.x, f.lightTint.y, f.lightTint.z);
+    gbuf_.bind(4);
+    uploadDrama(cam);
     drawFullscreen();
 
     gl::BindFramebuffer(gl::FRAMEBUFFER, 0);

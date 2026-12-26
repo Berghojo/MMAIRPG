@@ -70,6 +70,7 @@ MenuCommand PauseMenu::activate(int i, ClassId current, Sex currentSex) {
             switch (MenuEntry(i)) {
                 case MenuEntry::Resume: close(); break;
                 case MenuEntry::Controls: openPage(MenuPage::Controls, 0); break;
+                case MenuEntry::Drama: return {MenuCommand::Kind::NextDrama};
                 case MenuEntry::SwapClass:
                     openPage(MenuPage::SwapClass, int(current));
                     sex_ = currentSex;
@@ -116,6 +117,7 @@ const char* PauseMenu::entryLabel(MenuEntry e) {
     switch (e) {
         case MenuEntry::Resume: return "WEITERSPIELEN";
         case MenuEntry::Controls: return "STEUERUNG";
+        case MenuEntry::Drama: return "KAMPFEFFEKTE";
         case MenuEntry::SwapClass: return "KLASSE WECHSELN";
         case MenuEntry::Developer: return "ENTWICKLER";
         case MenuEntry::Quit: return "SPIEL BEENDEN";

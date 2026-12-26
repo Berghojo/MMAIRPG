@@ -640,7 +640,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         pr.from = a.faction;
         pr.dir = dir;
         pr.pos = s.pos + Vec3{dir.x * 0.5f, 1.35f * s.scale, dir.y * 0.5f};
-        pr.climb = climbTowards(find(a.aimTarget), pr.pos);
+        pr.climb = climbTowards(find(a.aimTarget), pr.pos, s.airborne);
         pr.speed = ba.projectileSpeed;
         pr.left = st.range;
         pr.damage = st.damage * outgoing(a);
@@ -651,7 +651,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         events_.push_back({CombatEvent::Shot, a.id, a.aimTarget, pr.damage, pr.pos, -1, ba.style, 0});
         return;
     }
-    if (s.actionTime >= st.windup + st.active) return;
+    if (s.actionTime >= st.windup + st.active || a.shotFired) return;
     const float kineticMul = 1.0f + 0.15f * a.momentum;
     const float reach = st.range * s.scale, dmg = st.damage * outgoing(a) * kineticMul;
     for (size_t i = 0; i < actors_.size(); ++i) {
@@ -660,7 +660,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         if (std::find(a.hitThisSwing.begin(), a.hitThisSwing.end(), o.id) != a.hitThisSwing.end()) continue;
         const Vec2 d{o.anim.pos.x - s.pos.x, o.anim.pos.z - s.pos.z};
         const float dist = length(d);
-        const bool level = std::abs(o.anim.pos.y - s.pos.y) <= (o.colossal != NOT_COLOSSAL ? COLOSSAL_REACH_UP : 1.5f * s.scale);
+        const bool level = std::abs(o.anim.pos.y - s.pos.y) <= (o.colossal != NOT_COLOSSAL ? COLOSSAL_REACH_UP : s.airborne ? AIR_ATTACK_REACH : 1.5f * s.scale);
         if (dist > reach + colossalGirth(o) || !level) continue;
         if (std::abs(angleDiff(s.yaw, std::atan2(d.x, d.y))) > st.arc) continue;
         a.hitThisSwing.push_back(o.id);
@@ -680,6 +680,36 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
             if (low) heal(a, *low, st.heal * healingOf(a), 0, 0);
         }
     }
+    if (st.waveRange > 0) sendBasicWave(a, st, ba.projectileSpeed);
+}
+
+void WorldSim::sendBasicWave(Actor& a, const AttackStep& step, float speed) {
+    constexpr float WAVE_TILT = 0.35f;
+    a.shotFired = true;
+    if (predicting_) return;
+    const CharacterState& s = a.anim;
+    Vec2 dir{std::sin(s.yaw), std::cos(s.yaw)};
+    const Actor* mark = a.aimTarget ? find(a.aimTarget) : nullptr;
+    if (mark && (!mark->reachable() || mark->faction == a.faction)) mark = nullptr;
+    if (mark) {
+        const Vec2 d = flatPos(mark->anim.pos) - flatPos(s.pos);
+        if (length(d) > 1e-3f) dir = d * (1.0f / length(d));
+    }
+    Projectile wave;
+    wave.owner = a.id;
+    wave.from = a.faction;
+    wave.dir = dir;
+    wave.pos = s.pos + Vec3{dir.x * 0.5f, 1.35f * s.scale, dir.y * 0.5f};
+    wave.climb = mark ? climbTowards(mark, wave.pos, s.airborne) : 0.0f;
+    wave.speed = speed;
+    wave.left = step.waveRange;
+    wave.damage = step.damage * WAVE_SHARE * outgoing(a);
+    wave.threat = step.threat;
+    wave.width = step.waveWidth;
+    wave.tilt = s.attackStep == 1 ? -WAVE_TILT : WAVE_TILT;
+    wave.pierces = MAX_WAVE_BODIES;
+    wave.hits = a.hitThisSwing;
+    projectiles_.push_back(std::move(wave));
 }
 
 void WorldSim::updateCombat(Actor& a, float dt) {
@@ -934,7 +964,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         p.queuedSkill = in.skill;
         p.queuedSkillTimer = SKILL_BUFFER_SECONDS;
     }
-    if (p.queuedSkill >= 0 && !s.airborne) {
+    if (p.queuedSkill >= 0) {
         const int slot = p.queuedSkill;
         const SkillDef& sk = skillOf(p, slot);
         const int target = skillAimTarget(p, in, sk);
@@ -947,21 +977,21 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         }
     }
     const BasicAttack* ba = classAttack(p);
-    if (in.attack && !s.airborne && p.dashTime <= 0) {
+    if (in.attack && p.dashTime <= 0) {
         const bool chaining = ba && comboChainable(s, *ba);
         const bool free = s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && !dodgeBursting(s)) || skillRecovery(p);
         if (chaining) {
+            if (ba->sendsWaves()) aimShot(p, in, *ba);
             startClassStep(p, (s.attackStep + 1) % ba->steps);
         } else if (free) {
             p.holstered = false;
             finishAbility(p);
-            if (ba && ba->projectile) aimShot(p, in, *ba);
+            if (ba && (ba->projectile || ba->sendsWaves())) aimShot(p, in, *ba);
             if (ba) startClassStep(p, 0);
             else p.combo = 1, startAction(p, Action::Attack1);
         }
     }
-    const bool abilityLeap = s.airborne && p.ability.active();
-    if (in.dodge && (!s.airborne || abilityLeap) && !dodgeBursting(s) && p.energy >= DODGE_ENERGY) {
+    if (in.dodge && !dodgeBursting(s) && p.energy >= DODGE_ENERGY) {
         Vec2 dir = moving ? in.move * (1.0f / length(in.move)) : Vec2{-std::sin(s.yaw), -std::cos(s.yaw)};
         if (moving && in.sprint && in.target == 0 && !aimAssist(p, dir, 8.0f, false)) s.yaw = std::atan2(dir.x, dir.y);
         const Vec2 fwd{std::sin(s.yaw), std::cos(s.yaw)}, right{-fwd.y, fwd.x};
@@ -972,7 +1002,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         p.dashTime = 0;
         p.dashSpeed = 0;
         p.combo = 0;
-        if (abilityLeap) s.vertVel = 0;
+        if (s.airborne) s.vertVel = 0;
         if (const SkillDef* running = runningAbility(p); running && p.ability.time < running->firstEffect()) refundSkill(p, p.ability.slot);
         finishAbility(p);
         startAction(p, Action::Dodge);
@@ -989,8 +1019,18 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         p.holstered = drawn;
         if (!drawn) p.combatTime = 0;
     }
+    const float beforeAbility = s.pos.y;
     if (advanceAbility(p, dt)) {
-        p.steamBoosting = s.boosting = false;
+        const bool aloft = p.ability.aloft && s.airborne;
+        p.steamBoosting = aloft && in.jumpHeld && p.steam > 0;
+        p.flare = false;
+        if (aloft) {
+            const float thrust = burnSteam(p, in, dt);
+            if (thrust <= 0) s.vertVel = -AIR_ABILITY_SINK;
+            settleInAir(p, beforeAbility, thrust > 0 ? thrust : GRAVITY, dt);
+            p.ability.aloft = s.airborne;
+        }
+        s.boosting = p.steamBoosting;
         updateCombat(p, dt);
         s.momentum = p.momentum;
         return;
@@ -1001,19 +1041,19 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     if (isAttack(s.action) && p.dashTime <= 0) {
         const float t = s.actionTime / actionLength(p);
         const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
-        const bool rifle = ba && ba->projectile;
+        const bool rifle = ba && ba->projectile, ranged = rifle || (ba && ba->sendsWaves());
         const bool finisher = ba ? s.attackStep + 1 >= ba->steps : s.action == Action::Attack3;
         if (!moving) {
             const float lunge = finisher ? 0.95f : 0.65f;
-            desired = facing * (!rifle && t > 0.15f && t < 0.52f ? lunge : 0.0f);
+            desired = facing * (!ranged && !s.airborne && t > 0.15f && t < 0.52f ? lunge : 0.0f);
             maxSpeed = (finisher ? 2.8f : 2.1f) + 1.6f * p.momentum;
-        } else if (!rifle && !inRecovery(s, ba)) {
+        } else if (!rifle && !s.airborne && !inRecovery(s, ba)) {
             maxSpeed *= SWING_MOVE_SPEED_SHARE;
         }
         // aim: attacks face the crosshair (strafing allowed), turning onto an enemy the aim assist finds within reach
         const Vec2 ref = length(in.aim) > 0.1f ? in.aim : moving ? in.move : facing;
         float want = std::atan2(ref.x, ref.y);
-        if (const Actor* r = rifle && p.aimTarget ? find(p.aimTarget) : nullptr; r && r->alive())
+        if (const Actor* r = ranged && p.aimTarget ? find(p.aimTarget) : nullptr; r && r->alive())
             want = std::atan2(r->anim.pos.x - s.pos.x, r->anim.pos.z - s.pos.z);  // the rifle turns to its mark
         else if (const Actor* f = in.target ? find(in.target) : nullptr; f && f->reachable() && f->faction != p.faction &&
                                                                          length(Vec2{f->anim.pos.x - s.pos.x, f->anim.pos.z - s.pos.z}) < 3.5f)
@@ -1029,14 +1069,8 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
                           (p.steamBoosting ? p.steam > 0.0f : (p.steam >= STEAM_BOOST_MIN && (!in.jump || s.vertVel < JUMP_SPEED * 0.65f)));
     p.flare = p.flare && s.airborne && !in.jumpHeld;
     p.steamBoosting = canBoost || p.flare;
-    float boostAccel = 0.0f;
-    if (p.steamBoosting) {
-        p.steam = std::max(0.0f, p.steam - STEAM_DRAIN * dt);
-        p.steamDelay = STEAM_REGEN_DELAY;
-        boostAccel = in.gentleThrust ? STEAM_GENTLE_ACCEL : s.vertVel < 0 ? STEAM_BRAKE_ACCEL : STEAM_BOOST_ACCEL;
-        if (p.flare && s.vertVel >= -FLARE_SPEED) boostAccel = GRAVITY;  // sinks gently to the ground
-        if (p.steam <= 0.0f) p.steamBoosting = false;
-    }
+    const float boostAccel = burnSteam(p, in, dt);
+    if (s.airborne && isAttack(s.action)) s.vertVel = std::max(s.vertVel, -AIR_ATTACK_SINK);
     if (s.airborne) {
         const float airControl = p.steamBoosting ? AIR_BOOST_CONTROL : AIR_CONTROL;
         if (turn && length(desired) > 0.1f) {
@@ -1055,29 +1089,40 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     for (int k = 0; k < sub; ++k)
         moveActor(p, desired, maxSpeed, dt / float(sub), turn, snappy ? PLAYER_ACCEL : 10.0f, snappy ? PLAYER_DECEL : 10.0f);
     if (!s.airborne && y0 - s.pos.y > 0.3f + 1.5f * length(s.velocity) * dt) s.airborne = true, s.vertVel = 0;
-    const float groundY = s.airborne ? ground_.height(s.pos.x, s.pos.z, y0) : s.pos.y;
-    if (s.airborne) {
-        fall(s, y0, groundY, dt, boostAccel);
-        stopAtCeiling(s, y0, run_.active ? nullptr : authoredCol_);
-    }
+    if (s.airborne) settleInAir(p, y0, boostAccel, dt);
     if (!s.airborne) p.steamBoosting = false;
     s.boosting = p.steamBoosting;
-    if (s.airborne && run_.active && dungeon_) {
-        const float top = dungeon_->ceilingAt(s.pos.x, s.pos.z) - 1.9f * s.scale;
-        if (s.pos.y > top && top > groundY) {
-            s.pos.y = top;
-            s.vertVel = std::min(s.vertVel, 0.0f);
-        }
-    }
     updateCombat(p, dt);
     s.momentum = p.momentum;
+}
+
+float WorldSim::burnSteam(Actor& p, const PlayerInput& in, float dt) {
+    if (!p.steamBoosting) return 0;
+    const float rising = p.anim.vertVel;
+    p.steam = std::max(0.0f, p.steam - STEAM_DRAIN * dt);
+    p.steamDelay = STEAM_REGEN_DELAY;
+    if (p.steam <= 0.0f) p.steamBoosting = false;
+    if (p.flare && rising >= -FLARE_SPEED) return GRAVITY;
+    return in.gentleThrust ? STEAM_GENTLE_ACCEL : rising < 0 ? STEAM_BRAKE_ACCEL : STEAM_BOOST_ACCEL;
+}
+
+void WorldSim::settleInAir(Actor& p, float fromY, float boostAccel, float dt) {
+    CharacterState& s = p.anim;
+    const float floor = ground_.height(s.pos.x, s.pos.z, fromY);
+    fall(s, fromY, floor, dt, boostAccel);
+    stopAtCeiling(s, fromY, run_.active ? nullptr : authoredCol_);
+    if (!s.airborne || !run_.active || !dungeon_) return;
+    const float top = dungeon_->ceilingAt(s.pos.x, s.pos.z) - 1.9f * s.scale;
+    if (s.pos.y <= top || top <= floor) return;
+    s.pos.y = top;
+    s.vertVel = std::min(s.vertVel, 0.0f);
 }
 
 void WorldSim::aimShot(Actor& p, const PlayerInput& in, const BasicAttack& ba) {
     CharacterState& s = p.anim;
     const Vec2 facing{std::sin(s.yaw), std::cos(s.yaw)};
     const Vec2 ref = length(in.aim) > 0.1f ? in.aim : facing;
-    const float range = ba.step[0].range;
+    const float range = ba.reach();
     const Actor* f = in.target ? find(in.target) : nullptr;
     if (!(f && f->reachable() && f->faction != p.faction && length(flatPos(f->anim.pos) - flatPos(s.pos)) <= range)) f = aimAssist(p, ref, range, false);
     p.aimTarget = f ? f->id : 0;
