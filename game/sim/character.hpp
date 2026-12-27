@@ -56,6 +56,7 @@ struct AnimDynamics {
     float gaitSpeed = 0;              // ground speed driving the gait shape: eased, held through a dash burst
     float stride = 0, strideVel = 0;  // stance travel (m) eased in on start-up: feet never pop to full stride
     float aim = 0, aimVel = 0;
+    float scope = 0, scopeVel = 0;
     float aimClock = 0;
     float grip = 0, gripVel = 0;
     Action lastAction = Action::None;

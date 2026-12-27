@@ -1185,8 +1185,8 @@ TEST("Schuetze: Zielfernrohr liegt bei gezielten Schuessen am Auge und hoeher al
     const auto [shotOc, shotEye, shotRoll] = evalAt(game::Action::Attack1, game::AbilityId::None, 0.05f);
     const auto [hipOc, hipEye, hipRoll] = evalAt(game::Action::Skill, game::AbilityId::PowderMine, 0.18f);
 
-    CHECK(length(scopeOc - scopeEye) < 0.38f);
-    CHECK(length(shotOc - shotEye) < 0.38f);
+    CHECK(length(scopeOc - scopeEye) < 0.08f);
+    CHECK(length(shotOc - shotEye) < 0.08f);
     CHECK((shotEye.y - shotOc.y) < (hipEye.y - hipOc.y) - 0.12f);
     CHECK(scopeRoll < -0.1f);
     CHECK(shotRoll < -0.1f);

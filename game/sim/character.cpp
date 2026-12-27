@@ -216,6 +216,7 @@ constexpr float LEAN_OMEGA = 13.0f;
 constexpr float LEAN_BANK_GAIN = 0.045f;
 constexpr float LEAN_BANK_MAX = 0.42f;
 constexpr float GAIT_EASE_RATE = 16.0f;
+constexpr float SCOPE_OMEGA = 34.0f;
 constexpr float STRIDE_OMEGA = 20.0f;
 constexpr float IDLE_FADE_IN_RATE = 6.0f;
 constexpr float IDLE_FADE_OUT_RATE = 12.0f;
@@ -453,7 +454,7 @@ float rifleAim(const CharacterState& s) {
     return shot || currentSkillPose(s).rifleAim ? 1.0f : 0.0f;
 }
 
-float rifleScope(const CharacterState& s, float aim) {
+float wantedScope(const CharacterState& s, float aim) {
     if (s.action == Action::Skill) {
         const SkillPose sk = currentSkillPose(s);
         return std::clamp(sk.weight * sk.scope, 0.0f, 1.0f);
@@ -465,6 +466,9 @@ float rifleScope(const CharacterState& s, float aim) {
     }
     return aim;
 }
+
+/** How closely the eye is at the scope (springed like the shouldering, so that abilities blend into the aim). */
+float rifleScope(const CharacterState& s) { return s.dyn.init ? std::clamp(s.dyn.scope, 0.0f, 1.0f) : wantedScope(s, rifleAim(s)); }
 
 void carryWeaponsInRun(Upper& u, const CharacterState& s, const Gait& g, float drawn, float swing) {
     const WeaponAnimProfile& wp = weaponAnimProfile(s.weapon);
@@ -524,7 +528,7 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     }
     carryWeaponsInRun(u, s, g, drawn, swingA);
     const float aim = rifleAim(s);
-    const float scope = rifleScope(s, aim);
+    const float scope = rifleScope(s);
     const float bob = 0.03f * std::sin(g.ph * 2.0f) * g.moveK * (1.0f - 0.55f * scope);
     const std::pair<UpperParam, float> aimPose[] = {
         {R_FWD, lerpf(0.28f, 1.18f, scope) + bob},
@@ -631,7 +635,11 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
             u[CROUCH] += track(t, {{0, 0}, {k.wind, 0.04f}, {k.hit, -0.16f, Ease::Out}, {k.follow, -0.11f}, {1, 0}});
             break;
         case Strike::RifleShot: {
-            addRifleRecoil(u, 1.25f * recoilKick((t - k.hit) * dur));
+            const float kick = recoilKick((t - k.hit) * dur);
+            addRifleRecoil(u, 1.45f * kick);
+            u[CHEST_YAW] += 0.1f * kick;
+            u[SPINE_PITCH] += track(t, {{0, 0}, {k.hit, 0.1f}, {k.follow, 0.03f}, {1, 0}});
+            u[CROUCH] -= track(t, {{0, 0}, {k.hit, 0.035f}, {k.follow, 0.05f}, {1, 0}});
             break;
         }
         case Strike::RifleVent: {
@@ -644,8 +652,10 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
             u[L_FWD] = lerpf(base[L_FWD], 0.65f, v) + 0.1f * fan;
             u[L_OUT] = lerpf(base[L_OUT], 0.30f, v) + 0.15f * fan;
             u[L_ELBOW] = lerpf(base[L_ELBOW], 1.30f, v);
-            u[CHEST_YAW] += 0.2f * v;
-            u[SPINE_PITCH] -= 0.06f * v;
+            u[CHEST_YAW] += 0.34f * v;
+            u[SPINE_PITCH] += 0.12f * v;
+            u[SPINE_ROLL] += 0.1f * v;
+            u[CROUCH] -= 0.06f * v;
             break;
         }
     }
@@ -1522,6 +1532,7 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
         d.airW = g.jump ? 1.0f : 0.0f;
         d.aim = rifleAim(s);
         d.aimClock = d.aim > 0 ? 0.7f : 0.0f;
+        d.scope = wantedScope(s, d.aim);
         d.grip = smooth(0.85f, 1.0f, d.aim);
         d.tuck = g.jump ? jumpTuck(s.vertVel) : 0.0f;
         d.idleW = standingStill(s) ? 1.0f : 0.0f;
@@ -1660,6 +1671,8 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
     else d.aimClock = std::max(0.0f, d.aimClock - dt);
     spring(d.aim, d.aimVel, d.aimClock > 0 ? 1.0f : 0.0f, 28.0f, 1.0f, dt);  // snapped up in ~0.1 s
     d.aim = std::clamp(d.aim, 0.0f, 1.0f);
+    spring(d.scope, d.scopeVel, wantedScope(s, d.aim), SCOPE_OMEGA, 1.0f, dt);
+    d.scope = std::clamp(d.scope, 0.0f, 1.0f);
     {
         const bool isRifle = weaponAnimProfile(s.weapon).rest == WeaponRest::Shouldered;
         const bool vent = classSwing(s) && s.attackStyle == AttackStyle::Rifle && s.attackStep == 1;
@@ -1725,11 +1738,11 @@ void rightHand(const HumanoidRig& r, const Quat& sh, const Quat& ua, const Quat&
     rot = q2 * hd;
 }
 
-/** Left arm two-bone IK in chest space onto `target`, the hand matching `handRot`; elbow points out and down. */
-void leftArmIK(const HumanoidRig& r, const Quat& sh, Vec3 target, const Quat& handRot, Quat& ua, Quat& fa, Quat& hd) {
+/** Two-bone IK of an arm (0 left, 1 right) in chest space onto `target`, the hand matching `handRot`; elbow points out and down. */
+void armIK(const HumanoidRig& r, size_t side, const Quat& sh, Vec3 target, const Quat& handRot, Quat& ua, Quat& fa, Quat& hd) {
     const auto& b = r.skel.bones();
-    const float l1 = -b[size_t(r.foreArm[0])].offset.y, l2 = -b[size_t(r.hand[0])].offset.y;
-    const Vec3 a = b[size_t(r.shoulder[0])].offset + sh.rotate(b[size_t(r.upperArm[0])].offset);
+    const float l1 = -b[size_t(r.foreArm[side])].offset.y, l2 = -b[size_t(r.hand[side])].offset.y;
+    const Vec3 a = b[size_t(r.shoulder[side])].offset + sh.rotate(b[size_t(r.upperArm[side])].offset);
     Vec3 to = sh.conjugate().rotate(target - a);  // shoulder frame
     float dist = length(to);
     const Vec3 dir = dist > 1e-4f ? to * (1.0f / dist) : Vec3{0, -1, 0};
@@ -1744,7 +1757,7 @@ void leftArmIK(const HumanoidRig& r, const Quat& sh, Vec3 target, const Quat& ha
     Quat q = fromTo(normalize(h0), dir);
     // twist about the shoulder-hand axis so the elbow points out (+X) and down
     const Vec3 e = q.rotate({0, -l1, 0});
-    const Vec3 pole = normalize(Vec3{1.0f, -0.6f, -0.2f});
+    const Vec3 pole = normalize(Vec3{side == 0 ? 1.0f : -1.0f, -0.6f, -0.2f});
     const Vec3 ep = e - dir * dot(e, dir), pp = pole - dir * dot(pole, dir);
     if (length(ep) > 1e-4f && length(pp) > 1e-4f) {
         const Vec3 en = normalize(ep), pn = normalize(pp);
@@ -1753,6 +1766,18 @@ void leftArmIK(const HumanoidRig& r, const Quat& sh, Vec3 target, const Quat& ha
     }
     ua = q;
     hd = (sh * ua * fa).conjugate() * handRot;
+}
+
+const Quat PALM_UNDER_FORE_END = ry(0.93f) * rz(-0.5f * PI);
+constexpr Vec3 WRIST_UNDER_FORE_END{0.05f, -0.075f, -0.065f};
+constexpr Vec3 AIMING_EYE{-0.031f, 0.102f, 0.085f};
+constexpr float SCOPE_HEIGHT = 0.074f, EYEPIECE_BEHIND_GRIP = 0.11f, EYE_RELIEF = 0.045f, SCOPE_KICKBACK = 0.035f;
+
+/** Where the grip hand holds the rifle (chest space) so that the aiming eye looks through its scope along `rifle`. */
+Vec3 gripBehindScope(const HumanoidRig& r, const Pose& p, const Quat& rifle, float kick) {
+    const auto& b = r.skel.bones();
+    const Vec3 eye = b[size_t(r.neck)].offset + p.rotation[size_t(r.neck)].rotate(b[size_t(r.head)].offset + p.rotation[size_t(r.head)].rotate(AIMING_EYE));
+    return eye - rifle.rotate({0, SCOPE_HEIGHT, -EYEPIECE_BEHIND_GRIP - EYE_RELIEF + SCOPE_KICKBACK * kick});
 }
 }  // namespace
 
@@ -1997,7 +2022,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     }
     if (isSwing(s.action) && strike == Strike::RifleShot) {  // recoil into the shoulder: the body takes it a little softer than the arms
         const float sec = (t - keys.hit) * dur;
-        rootShift.z -= sec > 0 ? 0.022f * (1.0f - std::exp(-sec * 60.0f)) * std::exp(-sec * 13.0f) * sw : 0.0f;
+        rootShift.z -= sec > 0 ? 0.045f * (1.0f - std::exp(-sec * 60.0f)) * std::exp(-sec * 13.0f) * sw : 0.0f;
     }
     if (s.action == Action::Hit) rootShift.z -= 0.14f * hitRecoil(t) * std::max(0.35f, std::cos(s.hitDir));
     // hips sway over the stance leg (walk; heavy weapons swing the hips wider)
@@ -2075,7 +2100,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         lookYaw = std::clamp(std::atan2(lx, lz), -1.1f, 1.1f) * lookW * (1.0f - spinning);
         lookPitch = -std::clamp(std::atan2(to.y, std::max(1e-3f, std::sqrt(lx * lx + lz * lz))), -0.4f, 0.4f) * lookW;
     }
-    const float scopeW = rifleScope(s, rifleAim(s)) * (1.0f - deathW) * (1.0f - dashLegW);
+    const float scopeW = rifleScope(s) * (1.0f - deathW) * (1.0f - dashLegW);
     const float idleHead = (1.0f - 0.8f * lookW) * (1.0f - scopeW);
     const float skillHead = skill.weight * skill.headPitch - DIVE_HEAD_UP * diveW;
     const float scopePitch = 0.15f * scopeW;
@@ -2105,8 +2130,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const Quat shL = rz(-drop), shR = rz(drop);
     p.rotation[size_t(r.shoulder[0])] = shL;
     p.rotation[size_t(r.shoulder[1])] = shR;
-    const Quat uaR = rz(u[R_OUT] + id.rOut - drop) * fwd(u[R_FWD] + id.rFwd) * ry(u[R_TWIST]);
-    const Quat faR = fwd(u[R_ELBOW] + id.rElbow);
+    Quat uaR = rz(u[R_OUT] + id.rOut - drop) * fwd(u[R_FWD] + id.rFwd) * ry(u[R_TWIST]);
+    Quat faR = fwd(u[R_ELBOW] + id.rElbow);
     Quat hdR = fwd(-0.35f);
     const float aim = rifleAim(s), vent = isSwing(s.action) && strike == Strike::RifleVent ? ventHold(t) : 0.0f;
     const float rifleOrient = wp.rest == WeaponRest::Shouldered ? smooth(0.55f, 0.95f, drawn) * (1.0f - deathW) * (1.0f - dashLegW) : 0.0f;
@@ -2119,11 +2144,19 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         const float sweepYaw = skill.weight * skill.chestYaw + 0.25f * vent;
         aimDir = ry(sweepYaw).rotate(aimDir);
         const float yaw = std::atan2(aimDir.x, aimDir.z);
-        const float pitch = std::clamp(std::asin(std::clamp(aimDir.y, -0.95f, 0.95f)) + 0.22f * kick + skill.weight * skill.riflePitch - 0.35f * vent, -1.2f, 1.2f);
+        const float steadyPitch = std::asin(std::clamp(aimDir.y, -0.95f, 0.95f)) + skill.weight * skill.riflePitch - 0.35f * vent;
+        const float pitch = std::clamp(steadyPitch + 0.22f * kick, -1.2f, 1.2f);
         const float roll = 0.65f * vent - 0.08f * (1.0f - aim);
         const Quat chestQ = p.rotation[size_t(r.pelvis)] * p.rotation[size_t(r.spine)] * p.rotation[size_t(r.chest)];
-        const Quat faWorld = chestQ * shR * uaR * faR;
         const Quat targetWorld = ry(yaw) * rx(-pitch) * rz(roll);
+        if (scopeW > 0.001f) {
+            const Quat steady = chestQ.conjugate() * ry(yaw) * rx(-steadyPitch) * rz(roll);
+            Quat uaS, faS, hdS;
+            armIK(r, 1, shR, gripBehindScope(r, p, steady, kick), chestQ.conjugate() * targetWorld, uaS, faS, hdS);
+            uaR = Quat::slerp(uaR, uaS, scopeW * rifleOrient);
+            faR = Quat::slerp(faR, faS, scopeW * rifleOrient);
+        }
+        const Quat faWorld = chestQ * shR * uaR * faR;
         hdR = Quat::slerp(hdR, faWorld.conjugate() * targetWorld, rifleOrient);
     }
     const bool hasShield = s.offhand == uint8_t(Offhand::TowerShield) || s.offhand == uint8_t(Offhand::RiotShield);
@@ -2148,10 +2181,10 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         Quat ua, fa, hd;
         const float offGrip = lerpf(twoGrip ? wp.offGrip : RIFLE_PROFILE.offGrip, RIFLE_PROFILE.offGrip, aim);
         const float rifleHand = twoGrip ? std::min(1.0f, rifleGrip) : (rifleGrip > 0 ? 1.0f : 0.0f);
-        if (rifleHand < 1.0f) leftArmIK(r, shL, hand + handRot.rotate({0, 0, offGrip}), handRot, ua, fa, hd);
+        if (rifleHand < 1.0f) armIK(r, 0, shL, hand + handRot.rotate({0, 0, offGrip}), handRot, ua, fa, hd);
         if (rifleHand > 0.0f) {
             Quat uaR2, faR2, hdR2;
-            leftArmIK(r, shL, hand + handRot.rotate({0, lerpf(-0.04f, -0.015f, aim), offGrip}), handRot * ry(PI), uaR2, faR2, hdR2);
+            armIK(r, 0, shL, hand + handRot.rotate(Vec3{0, 0, offGrip} + WRIST_UNDER_FORE_END), handRot * PALM_UNDER_FORE_END, uaR2, faR2, hdR2);
             if (rifleHand >= 1.0f) ua = uaR2, fa = faR2, hd = hdR2;
             else hd = Quat::slerp(hd, hdR2, rifleHand);
         }

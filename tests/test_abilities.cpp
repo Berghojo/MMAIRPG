@@ -4195,3 +4195,36 @@ TEST("Feldscher: Blutlache nutzt stabile Nebel-Seeds, Teslaspule und Kraftfeld z
     CHECK(hold.headPitch < -0.25f);
 }
 
+
+TEST("Schuetze: jede Faehigkeit holt aus, dreht den Koerper durch und zielt im Moment des Schusses geradeaus") {
+    const auto pose = [](AbilityId id, float t, float side = 1.0f) { return game::skillPose(id, t, side); };
+    for (const AbilityId id : {AbilityId::AetherPulse, AbilityId::ScatterShot}) {
+        const SkillDef& shot = game::abilityDef(id);
+        CHECK(pose(id, shot.impact - 0.08f).chestYaw < -0.2f);
+        CHECK(std::abs(pose(id, shot.impact).chestYaw) < 0.12f);
+        CHECK(std::abs(pose(id, shot.impact).riflePitch) < 0.12f);
+        CHECK(pose(id, shot.impact + 0.08f).chestYaw > 0.35f);
+        CHECK(pose(id, shot.impact).rifleGrip);
+    }
+    const SkillDef& mine = game::abilityDef(AbilityId::PowderMine);
+    CHECK(pose(mine.id, mine.motion.start).chestYaw > 0.5f);
+    CHECK(pose(mine.id, mine.impact).chestYaw < -0.55f);
+    CHECK(pose(mine.id, mine.impact).drop > 0.4f);
+    const SkillDef& hook = game::abilityDef(AbilityId::GrappleHook);
+    for (const float side : {-1.0f, 1.0f}) {
+        CHECK(pose(hook.id, 0.07f, side).chestYaw > 0.6f);
+        CHECK(pose(hook.id, 0.15f, side).chestYaw < -0.4f);
+    }
+    const SkillDef& strike = game::abilityDef(AbilityId::AirStrike);
+    CHECK(pose(strike.id, strike.impact).riflePitch > 0.9f);
+    const game::SkillPose command = pose(strike.id, strike.recovery + 0.02f);
+    CHECK(!command.rifleGrip);
+    CHECK(command.leftWeight > 0.9f);
+}
+
+TEST("Schuetze: beim Aufladen des Aetherpulses bleiben die Beine frei zum Gehen") {
+    const SkillDef& pulse = game::abilityDef(AbilityId::AetherPulse);
+    CHECK(pulse.charge.walk > 0);
+    CHECK_NEAR(game::skillPose(pulse.id, pulse.charge.at, 1.0f).legOverride, 0, 1e-4);
+    CHECK(game::skillPose(pulse.id, (pulse.motion.start + pulse.motion.end) * 0.5f, 1.0f).legOverride > 0.9f);
+}
