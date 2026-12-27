@@ -914,7 +914,7 @@ TEST("Entwicklung: Zustaende und Treffer am Koerper zeichnen gueltige Bilder") {
             sound("Zustand");
         }
     }
-    for (const BodyFlourish kind : {BodyFlourish::LifeSteal, BodyFlourish::Knocked, BodyFlourish::Finisher, BodyFlourish::Revival, BodyFlourish::Frozen, BodyFlourish::Shattered, BodyFlourish::Swapped}) {
+    for (const BodyFlourish kind : {BodyFlourish::LifeSteal, BodyFlourish::Knocked, BodyFlourish::Finisher, BodyFlourish::Revival, BodyFlourish::Frozen, BodyFlourish::Shattered, BodyFlourish::Swapped, BodyFlourish::Slammed}) {
         for (const float t : {0.2f, 0.5f, 0.8f}) {
             appendFlourish(kind, {}, {2, 0, 1}, t * flourishLife(kind), shapes);
             sound("Treffer");

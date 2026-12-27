@@ -107,11 +107,11 @@ struct Planned {
     float distance, cooldown;
 };
 constexpr Planned PLAN[] = {
-    {AbilityId::PistonStrike, ClassId::Bollwerk, MotionMode::Lunge, 1.5f, 1.5f},
+    {AbilityId::PistonStrike, ClassId::Bollwerk, MotionMode::Lunge, 2, 4.5f},
     {AbilityId::IronBastion, ClassId::Bollwerk, MotionMode::ShieldedAdvance, 2, 12},
-    {AbilityId::SteamCharge, ClassId::Bollwerk, MotionMode::Dash, 6, 9},
-    {AbilityId::SeismicHammer, ClassId::Bollwerk, MotionMode::Leap, 2.5f, 15},
-    {AbilityId::FortressProtocol, ClassId::Bollwerk, MotionMode::ShieldedAdvance, 2, 75},
+    {AbilityId::SteamCharge, ClassId::Bollwerk, MotionMode::Dash, 7, 10},
+    {AbilityId::SeismicHammer, ClassId::Bollwerk, MotionMode::Leap, 4, 14},
+    {AbilityId::FortressProtocol, ClassId::Bollwerk, MotionMode::ShieldedAdvance, 2, 30},
     {AbilityId::LanternPulse, ClassId::Feldscher, MotionMode::Lunge, 1, 2},
     {AbilityId::AetherInfusion, ClassId::Feldscher, MotionMode::Strafe, 1.5f, 8},
     {AbilityId::RestorationBeacon, ClassId::Feldscher, MotionMode::Lunge, 2, 20},
@@ -918,11 +918,11 @@ constexpr int FLOW = 0, EMBER = 1, OATH = 2;
 
 void learn(AbilityWorld& w, int slot, int direction, int rank) {
     game::EvolutionProgress progress;
-    progress.builds[game::abilityLibrary().find(game::classDef(ClassId::Ronin).skills[size_t(slot)].id)->id] = game::AbilityBuild{}.with(direction, rank);
+    progress.builds[game::abilityLibrary().find(game::classDef(w.player().cls).skills[size_t(slot)].id)->id] = game::AbilityBuild{}.with(direction, rank);
     w.sim->adoptEvolution(progress);
 }
 
-float castTime(int slot) { return game::classDef(ClassId::Ronin).skills[size_t(slot)].length + 0.1f; }
+float castTime(int slot, ClassId cls = ClassId::Ronin) { return game::classDef(cls).skills[size_t(slot)].length + 0.1f; }
 
 float healthLost(AbilityWorld& w) { return w.foe().maxHp - w.foe().hp; }
 
@@ -2149,12 +2149,12 @@ TEST("Kaelte: auf eigenem Eis laufen Verbuendete schneller") {
     CHECK(w.sim->find(mate)->fx.hasteFactor() > 1.1f);
 }
 
-TEST("Wucht: Finsternistanz endet als Ultimate, Sichelschlag als Finisher, alles andere bleibt schnell") {
+TEST("Wucht: Finsternistanz endet als Ultimate, Sichelschlag und Bebenhammer als Finisher, alles andere bleibt schnell") {
     using game::ImpactWeight;
     for (int id = 1; id < int(game::AbilityId::Count); ++id) {
         const game::AbilityMarker* blow = game::weightiestBlow(game::abilityDef(game::AbilityId(id)));
         const std::string key = game::abilityDef(game::AbilityId(id)).key;
-        const ImpactWeight expected = key == "eclipse_dance" ? ImpactWeight::Ultimate : key == "ronin_great_arc" ? ImpactWeight::Finisher : ImpactWeight::Quick;
+        const ImpactWeight expected = key == "eclipse_dance" ? ImpactWeight::Ultimate : key == "ronin_great_arc" || key == "seismic_hammer" ? ImpactWeight::Finisher : ImpactWeight::Quick;
         CHECK((blow ? blow->weight : ImpactWeight::Quick) == expected);
     }
 }
@@ -2248,3 +2248,227 @@ TEST("Ronin: Susanoo oeffnet beide Arme symmetrisch und Kesselrad dreht den Koer
     CHECK(mid.spin > 1.0f);
 }
 
+
+namespace {
+enum BulwarkSlot { PISTON, BASTION, RAM, QUAKE, FORTRESS };
+
+struct Thrown {
+    float damage = 0, moved = 0;
+    bool dazed = false, crashed = false;
+};
+
+Thrown thrownByPiston(int steam, float wallBehind) {
+    AbilityWorld w(ClassId::Bollwerk);
+    w.sim->setCriticalHits(false);
+    learn(w, PISTON, FLOW, steam);
+    w.bringFoe(2.4f);
+    if (wallBehind > 0) {
+        const Vec2 at = ground2(w.player().anim.pos) + AHEAD * (2.4f + wallBehind);
+        for (int k = -3; k <= 3; ++k) w.colliders.push_back({at.x + 0.6f * float(k), at.y, 0.4f});
+    }
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), PISTON, w.enemy));
+    const Vec2 stood = ground2(w.foe().anim.pos);
+    Thrown out;
+    w.run(1.2f, {}, TICK, [&] {
+        w.foe().attackCooldown = 100;
+        out.dazed |= w.foe().fx.stunTime > 0;
+        for (const game::CombatEvent& e : w.sim->events()) out.crashed |= e.type == game::CombatEvent::Flourish && game::BodyFlourish(e.step) == game::BodyFlourish::Slammed;
+    });
+    out.damage = healthLost(w), out.moved = length(ground2(w.foe().anim.pos) - stood);
+    return out;
+}
+
+void shootAt(AbilityWorld& w, const game::Actor& target, float damage, const game::PlayerInput& in = {}) {
+    constexpr float FROM = 1.5f;
+    game::Projectile shot;
+    shot.owner = w.enemy, shot.from = game::Faction::Hostile;
+    shot.pos = target.anim.pos + Vec3{0, 1.2f, FROM};
+    shot.dir = {0, -1}, shot.speed = 30, shot.damage = damage;
+    w.sim->launch(shot);
+    w.run(0.1f, in, TICK, [&] { if (w.enemy) w.holdFoe(); });
+}
+
+struct HeldShield {
+    float damage = 0, lost = 0, stored = 0;
+};
+
+HeldShield heldShield(int blows, int heat = 0, float strength = 30) {
+    AbilityWorld w(ClassId::Bollwerk);
+    w.sim->setCriticalHits(false);
+    learn(w, BASTION, EMBER, heat);
+    w.bringFoe(3.0f);
+    w.player().ability = {};
+    w.player().cooldown = {};
+    game::PlayerInput hold = moving({});
+    hold.skill = hold.heldSkill = BASTION;
+    w.run(TICK, hold, TICK, [&] { w.holdFoe(); });
+    hold.skill = -1;
+    w.run(0.6f, hold, TICK, [&] { w.holdFoe(); });
+    CHECK(game::charging(w.player()));
+    const float health = w.player().hp = w.player().maxHp = 100000;
+    w.player().fx.shield = 0;
+    HeldShield out;
+    for (int k = 0; k < blows; ++k) {
+        shootAt(w, w.player(), strength, hold);
+    }
+    out.lost = health - w.player().hp;
+    out.stored = w.player().ability.stored;
+    w.run(1.2f - 0.1f * float(blows), hold, TICK, [&] { w.holdFoe(); });
+    w.run(0.6f, {}, TICK, [&] { w.holdFoe(); });
+    out.damage = healthLost(w);
+    return out;
+}
+
+game::Actor& comrade(AbilityWorld& w, float ahead, float aside) {
+    const Vec2 at = ground2(w.player().anim.pos) + AHEAD * ahead + RIGHT * aside;
+    const int id = w.sim->addExternal("Gefaehrte", at, 200, 1);
+    game::Actor& friendly = *w.sim->find(id);
+    friendly.slot = 1;
+    return friendly;
+}
+}  // namespace
+
+TEST("Bollwerk: wer nach dem Schmetterhieb gegen eine Wand fliegt, nimmt Aufprallschaden und ist betaeubt") {
+    const Thrown open = thrownByPiston(1, 0), walled = thrownByPiston(1, 1.6f), plain = thrownByPiston(0, 1.2f);
+    CHECK(open.moved > 2.0f && !open.crashed && !open.dazed);
+    CHECK(walled.crashed && walled.dazed);
+    CHECK(walled.damage > open.damage + 10);
+    CHECK(!plain.crashed);
+}
+
+TEST("Bollwerk: ein Geworfener reisst den Naechsten mit, beide nehmen den Aufprall") {
+    AbilityWorld w(ClassId::Bollwerk);
+    w.sim->setCriticalHits(false);
+    learn(w, PISTON, FLOW, 1);
+    w.bringFoe(2.4f);
+    const Vec2 behind = ground2(w.player().anim.pos) + AHEAD * 5.0f;
+    const int second = w.sim->addExternal("Hintermann", behind, 5000, 0);
+    w.sim->find(second)->faction = game::Faction::Hostile;
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), PISTON, w.enemy));
+    w.run(1.2f, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    CHECK(w.sim->find(second)->hp < 5000);
+}
+
+TEST("Bollwerk: die Bastion speichert abgewehrten Schaden bis zur Grenze und entlaedt ihn beim Loslassen") {
+    const HeldShield calm = heldShield(0), struck = heldShield(2), flooded = heldShield(6), boiler = heldShield(6, 2);
+    CHECK_NEAR(calm.stored, 0, 1e-3);
+    CHECK(struck.stored > 5 && struck.lost > 0);
+    CHECK(struck.damage > calm.damage + 0.8f * struck.stored);
+    CHECK(flooded.stored <= 60.001f);
+    CHECK(flooded.stored > struck.stored);
+    CHECK(boiler.stored >= flooded.stored);
+    CHECK_NEAR(heldShield(1, 0, 4000).stored, 60, 1e-3);
+    CHECK_NEAR(heldShield(1, 2, 4000).stored, 120, 5);
+}
+
+TEST("Bollwerk: vollendete Faehigkeiten und Abwehr geben Druck, das Festungsprotokoll verbraucht ihn fuer Schild und Wucht") {
+    const auto shielded = [](int pressure) {
+        AbilityWorld w(ClassId::Bollwerk);
+        w.player().breath = pressure;
+        CHECK(w.sim->useSkill(w.player(), FORTRESS, 0));
+        float most = 0;
+        w.run(castTime(FORTRESS, ClassId::Bollwerk), {}, TICK, [&] { most = std::max(most, w.player().fx.shield); });
+        CHECK_EQ(w.player().breath, 0);
+        return most;
+    };
+    CHECK_NEAR(shielded(3) / shielded(0), 1.75f, 0.02f);
+    AbilityWorld w(ClassId::Bollwerk);
+    CHECK(w.sim->useSkill(w.player(), PISTON, 0));
+    w.run(castTime(PISTON, ClassId::Bollwerk));
+    CHECK_EQ(w.player().breath, 1);
+}
+
+TEST("Bollwerk: der Lichtwall haelt feindliche Geschosse auf") {
+    AbilityWorld w(ClassId::Bollwerk);
+    learn(w, BASTION, OATH, 3);
+    w.bringFoe(20.0f, 20.0f);
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), BASTION, 0));
+    w.run(castTime(BASTION, ClassId::Bollwerk), {}, TICK, [&] { w.holdFoe(); });
+    const auto wall = std::find_if(w.sim->zones().begin(), w.sim->zones().end(), [](const game::AbilityZone& z) { return z.kind == game::ZoneKind::Wall; });
+    CHECK(wall != w.sim->zones().end());
+    const Vec2 from = ground2(wall->pos) + AHEAD * 3.0f;
+    game::Projectile shot;
+    shot.owner = w.enemy, shot.from = game::Faction::Hostile;
+    shot.pos = {from.x, w.hf.height(from.x, from.y) + 1.2f, from.y};
+    shot.dir = AHEAD * -1.0f, shot.speed = 12;
+    w.sim->launch(shot);
+    w.run(0.4f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(w.sim->projectiles().empty());
+}
+
+TEST("Bollwerk: mit Opfermut traegt er einen Teil des Schadens seiner Verbuendeten") {
+    const auto ordeal = [](int rank) {
+        AbilityWorld w(ClassId::Bollwerk);
+        learn(w, BASTION, OATH, rank);
+        w.bringFoe(20.0f, 20.0f);
+        const int id = comrade(w, -2.0f, 1.0f).id;
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), BASTION, 0));
+        w.run(0.4f);
+        game::Actor& friendly = *w.sim->find(id);
+        friendly.fx.shield = friendly.fx.guardTime = 0;
+        w.player().fx.shield = 0;
+        const float before = friendly.hp, own = w.player().hp;
+        shootAt(w, friendly, 50);
+        return std::pair{before - friendly.hp, own - w.player().hp};
+    };
+    const auto alone = ordeal(1), bonded = ordeal(2);
+    CHECK_NEAR(bonded.first / alone.first, 0.6f, 0.01f);
+    CHECK_NEAR(alone.second, 0, 1e-3);
+    CHECK(bonded.second > 0 && bonded.second < 0.4f * alone.first);
+}
+
+TEST("Bollwerk: Unbezwingbar laesst niemanden fallen, danach endet der Schutz") {
+    AbilityWorld w(ClassId::Bollwerk);
+    learn(w, FORTRESS, OATH, 3);
+    w.bringFoe(20.0f, 20.0f);
+    const int id = comrade(w, -2.0f, 1.0f).id;
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), FORTRESS, 0));
+    w.run(1.2f);
+    CHECK(w.sim->find(id)->fx.undyingTime > 0);
+    shootAt(w, *w.sim->find(id), 100000);
+    CHECK(w.sim->find(id)->alive());
+    w.run(4.5f);
+    CHECK_EQ(w.sim->find(id)->fx.undyingTime, 0.0f);
+    shootAt(w, *w.sim->find(id), 100000);
+    CHECK(!w.sim->find(id)->alive());
+}
+
+TEST("Bollwerk: die Schmelznaht laesst Gegner mehr einstecken, Demut schwaecher zuschlagen") {
+    AbilityWorld melting(ClassId::Bollwerk);
+    melting.sim->setCriticalHits(false);
+    learn(melting, PISTON, EMBER, 2);
+    melting.bringFoe(2.4f);
+    melting.player().ability = {};
+    CHECK(melting.sim->useSkill(melting.player(), PISTON, melting.enemy));
+    melting.run(castTime(PISTON, ClassId::Bollwerk), {}, TICK, [&] { melting.holdFoe(); });
+    CHECK_NEAR(melting.foe().fx.meltFactor(), 1.15f, 1e-3);
+    melting.run(5.0f, {}, TICK, [&] { melting.holdFoe(); });
+    CHECK_NEAR(melting.foe().fx.meltFactor(), 1.0f, 1e-3);
+
+    AbilityWorld cowed(ClassId::Bollwerk);
+    learn(cowed, QUAKE, OATH, 3);
+    cowed.bringFoe(4.0f);
+    cowed.player().ability = {};
+    CHECK(cowed.sim->useSkill(cowed.player(), QUAKE, cowed.enemy));
+    cowed.run(castTime(QUAKE, ClassId::Bollwerk), {}, TICK, [&] { cowed.holdFoe(); });
+    CHECK_NEAR(cowed.foe().fx.weakFactor(), 0.7f, 1e-3);
+}
+
+TEST("Bollwerk: auf freiem Feld endet kein Wurf in einem Aufprall, auch nicht betaeubt durch den Ansturm") {
+    AbilityWorld w(ClassId::Bollwerk);
+    w.bringFoe(3.0f);
+    w.player().ability = {};
+    CHECK(w.sim->useSkill(w.player(), RAM, w.enemy));
+    const Vec2 stood = ground2(w.foe().anim.pos);
+    bool crashed = false;
+    w.run(1.6f, {}, TICK, [&] {
+        for (const game::CombatEvent& e : w.sim->events()) crashed |= e.type == game::CombatEvent::Flourish && game::BodyFlourish(e.step) == game::BodyFlourish::Slammed;
+    });
+    CHECK(length(ground2(w.foe().anim.pos) - stood) > 1.0f);
+    CHECK(!crashed);
+}

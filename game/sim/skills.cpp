@@ -416,6 +416,7 @@ void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Ve
     setAlight(a, o, sk, sk.dot, sk.dotTime);
     tauntOnto(a, o, sk.taunt);
     if (sk.stun > 0 || sk.slow > 0 || sk.knockback > 0) applyControl(a.id, o, sk.stun, sk.slow, sk.slowTime, sk.knockback, push);
+    if (sk.knockback > 0) hurl(a, o, sk, moment.slot);
 }
 
 void WorldSim::skillReachAlly(Actor& a, Actor& o, const SkillDef& sk, float scale) {
@@ -503,6 +504,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
     f.parryTime = std::max(0.0f, f.parryTime - dt);
     if (f.parryTime <= 0) f.parryBy = 0;
     tickFrost(a, dt);
+    tickBulwark(a, dt);
     f.parried = false;
     if (f.heatTime > 0 && (f.heatTime -= dt) <= 0) f.heatTime = 0, queueBlast(a, 0);
     f.markTime = std::max(0.0f, f.markTime - dt);

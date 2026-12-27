@@ -297,6 +297,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Frozen bodies and clones wear `ICE_MATERIAL` (DYNAMIC_FS) or `PBR_ICE`, frozen ground is `EffectKind::IceSheet`; all take their brightness from `iceLight()` (glsl.hpp, eye exposure on texture unit **27**).
   Look at a path in a real fight with `--simulate arena --selbstkampf --entwicklung 0/0/3`.
   What an evolved effect sounds like follows from what it does, not from its ability: `evolvedSound` / `blastNature` (sound_cues.hpp; steam, fire and frost for the Ronin, else the element of the class). A new effect or zone kind needs its row there.
+- The Bollwerk (`assets/abilities/bollwerk.json`) shares the Ronin's rules: `breath` is his pressure (on screen "Druck", `breathWord`; its `power` also strengthens the Support cue), `charge` holds the
+  Eiserne Bastion. His own pieces live in `game/sim/bulwark_sim.cpp`: stat `slam` = a body thrown by the ability (`hurl`, `fx.hurl`) crashes once into a wall or another body (`updateHurled`, event `slammed`,
+  `BodyFlourish::Slammed`; pulls never crash); `store.share` / `store.most` = damage blocked while the shield is held (`holdPressure`) comes back in the first blow (`releasedPressure`); effects `melt` (takes more), `weaken` (deals
+  less, both halved on `steadfast` ones), `bond` (`shareBurden`: the guardian takes a share behind his own guard, which fills his store) and `undying` (nobody falls below 1 health).
+  His paths are seismic (`flow`, `Element::Quake`: dust, cracks that stay on the floor), heat (`ember`) and holy (`oath`, `Element::Holy`: pale gold light). A `wall` of his is `props/brass_wall.mmm`, lit from its seams. Look at a path with `--studio --bildfolge --showcase 1 --camera 0,10,20 --entwicklung 3/0/0`.
 - Larger-than-life picture of the player's own hero only (never bots, allies or enemies; `Game::dramatic`): `game/content/battle_drama.*` (pure, tested: which event opens an impact frame,
   at most one per 0.8 s against flicker, speed lines, brush strokes, limb smear) and `game/battle_view.cpp` (afterimages = copies of bones and instances with `AFTERIMAGE_MATERIAL`, shared with
   `AFTERIMAGE` in DYNAMIC_FS). Impact frame, speed lines and edge blur are drawn in `TONEMAP_FS` from `Renderer::drama`. The Escape menu entry "KAMPFEFFEKTE" (voll, ruhig = no flashes, aus) is saved.

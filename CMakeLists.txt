@@ -163,6 +163,7 @@ add_library(mm_game_logic STATIC
   game/sim/enemy_time.cpp
   game/sim/horde_trial.cpp
   game/sim/frost_sim.cpp
+  game/sim/bulwark_sim.cpp
   game/sim/event_sim.cpp game/sim/ally_sim.cpp game/sim/objective_guide.cpp game/sim/ground_marks.cpp
   game/sim/save_game.cpp
   game/content/enemy_defs.cpp

@@ -37,7 +37,7 @@ enum class EffectKind : uint8_t {
 enum class SealMotif : uint8_t { Gears, Petals, Blades, Reticle };
 
 /** What a class fights with: the form of `EffectKind::Element` and what breaks out of an `Orbit` (`elementForm`, EFFECT_FS). */
-enum class Element : uint8_t { Storm, Fire, Nature, Shadow, Frost, Steam };
+enum class Element : uint8_t { Storm, Fire, Nature, Shadow, Frost, Steam, Quake, Holy };
 
 /** One glowing form of an ability, a pure function of its values: no history, no texture. */
 struct EffectShape {

@@ -65,7 +65,7 @@ und Bruecken mischen diese Themen ohne Ueberladung (`EvolutionLook::theme`, `Evo
 
 | Klasse | Identitaet | Richtung 1 (Spur) | Richtung 2 (Wirkung) | Richtung 3 (Anker) |
 |---|---|---|---|---|
-| Bollwerk | Kesselritter | Dampfschub (Dampfstoss) | Kesselglut (Glutfunken, Riss) | Messingbastion (Messingkranz) |
+| Bollwerk | Kesselritter | Seismisch (Staub, Risse im Boden) | Hitze (Glutfunken, Feuer) | Heilig (Lichtstrahlen, Siegel) |
 | Feldscher | Feldarzt | Lebenswind (Lichtband, Schritt) | Sonnenbann (Sonnenstrahlen) | Schutzsegen (Heilkreuze, Kreis) |
 | Klinge | Gassenschlaechter | Trugphantom (Schattenecho) | Blutklinge (Klingenbogen) | Nachtschleier (Schattennebel) |
 | Schuetze | Aetherschuetze | Soglauf (Soglinien) | Aetherladung (Funkenblitz) | Uhrwerk (Visierring) |

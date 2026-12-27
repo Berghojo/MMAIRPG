@@ -3,155 +3,166 @@
     {
       "id": "piston_strike",
       "name": "Kolbenschlag",
-      "hint": "Ausfall mit Hammerschlag, verspottet Gegner",
-      "motion": {"mode": "lunge", "distance": 1.5, "start": 0.16, "end": 0.36, "accelerate": 0.15, "decelerate": 0.45},
-      "phases": {"impact": 0.32, "recovery": 0.48, "length": 0.8},
-      "cancel": {"chainFrom": 0.5, "moveFrom": 0.46},
+      "hint": "Schwerer Hammerschlag: verspottet, gibt 1 Druck",
+      "motion": {"mode": "lunge", "distance": 2, "start": 0.2, "end": 0.42, "accelerate": 0.15, "decelerate": 0.45},
+      "phases": {"impact": 0.38, "recovery": 0.56, "length": 0.92},
+      "cancel": {"chainFrom": 0.58, "moveFrom": 0.54},
       "targeting": "soft_enemy",
-      "markers": [{"time": 0.3, "cue": "step", "vfx": "dust"}, {"time": 0.32, "cue": "strike", "vfx": "slash_up", "shake": 0.45}],
-      "values": {"cooldown": 1.5, "range": 5, "radius": 2.8, "halfAngle": 1, "damage": 21, "threat": 2.5, "knockback": 0.6, "taunt": 1.5},
+      "markers": [
+        {"time": 0.34, "cue": "step", "vfx": "dust"},
+        {"time": 0.38, "cue": "strike", "vfx": "slash_up", "shake": 0.55}
+      ],
+      "values": {"cooldown": 4.5, "range": 6, "radius": 3, "halfAngle": 1.1, "damage": 38, "threat": 2.5, "knockback": 1.2, "taunt": 3},
+      "burns": true,
+      "breath": {"gain": 1},
       "sounds": {"cast": "skill_charge", "impact": "impact_hammer"},
       "directions": [
         {
-          "id": "rush",
-          "name": "Ansturm",
-          "text": "Der Hammer zieht dich mit.",
-          "colour": [0.96, 0.72, 0.28],
+          "id": "flow",
+          "name": "Seismisch",
+          "text": "Der Hammer trifft mit der Wucht eines Bebens.",
+          "colour": [0.62, 0.38, 0.19],
           "ranks": [
             {
-              "id": "piston_strike.rush.1",
-              "name": "Durchbruch",
-              "text": "Der Ausfall geht durch Gegner hindurch, trifft sie im Weg und reicht 40 % weiter.",
-              "category": "movement",
-              "phase": "travel",
+              "id": "piston_strike.flow.1",
+              "name": "Schmetterhieb",
+              "text": "Der Schlag wirft Gegner {knockback} m weit. Wer gegen eine Wand oder einen anderen Gegner prallt, nimmt {slam} Schaden und ist kurz betaeubt.",
+              "category": "status",
+              "phase": "effect",
               "priority": 110,
-              "compatibility": {"overlap": "stack"},
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
               "operations": [
-                {"op": "enable", "flag": "through_bodies"},
-                {"op": "add", "stat": "pathWidth", "value": 0.9},
-                {"op": "multiply", "stat": "distance", "value": 1.4}
+                {"op": "add", "stat": "knockback", "value": 1.8},
+                {"op": "add", "stat": "slam", "value": 14}
               ],
-              "animation": {"lean": 0.15},
-              "visual": {"embers": 1}
+              "animation": {"lean": 0.12},
+              "visual": {"ghosts": 1}
             },
             {
-              "id": "piston_strike.rush.2",
-              "requires": "piston_strike.rush.1",
-              "name": "Zweiter Kolben",
-              "text": "Ein weiterer Ausfall ueber {stage.distance} m mit einem zweiten Schlag.",
-              "category": "movement",
+              "id": "piston_strike.flow.2",
+              "requires": "piston_strike.flow.1",
+              "name": "Bodenwelle",
+              "text": "Nach dem Schlag rollt eine Welle {trigger.radius} m weit durch den Boden: {trigger.damage} Schaden, und Getroffene laufen {trigger.slowTime} s lang langsamer.",
+              "category": "geometry",
               "phase": "aftermath",
               "priority": 120,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "lunge", "aim": "forward", "distance": 1.4, "seconds": 0.24, "recast": 0.6}],
-              "animation": {"twist": 0.25},
-              "visual": {"embers": 1}
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 18, "radius": 8, "angle": 0.6, "slow": 0.35, "slowTime": 3}
+              ],
+              "visual": {"ghosts": 1}
             },
             {
-              "id": "piston_strike.rush.3",
-              "requires": "piston_strike.rush.2",
-              "name": "Hammerflug",
-              "text": "Der Ausfall wird zum Sprung in jede Richtung.",
-              "category": "movement",
-              "phase": "travel",
+              "id": "piston_strike.flow.3",
+              "requires": "piston_strike.flow.2",
+              "name": "Erdramme",
+              "text": "Halten laedt den Hammer {charge.seconds} s lang auf: bis zum {charge.damage}-fachen Schaden, und Gegner fliegen {charge.knockback}-mal so weit.",
+              "category": "damage",
+              "phase": "cast",
               "priority": 130,
-              "compatibility": {"overlap": "replace"},
-              "operations": [{"op": "reshape", "mode": "leap", "height": 0.8}, {"op": "enable", "flag": "any_direction"}],
-              "animation": {"crouch": 0.08, "lean": 0.14},
-              "visual": {"embers": 1}
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [
+                {"op": "set", "stat": "charge.at", "value": 0.12},
+                {"op": "set", "stat": "charge.seconds", "value": 1.2},
+                {"op": "set", "stat": "charge.walk", "value": 0.6},
+                {"op": "set", "stat": "charge.damage", "value": 2.2},
+                {"op": "set", "stat": "charge.size", "value": 1.4},
+                {"op": "set", "stat": "charge.knockback", "value": 1.8}
+              ],
+              "animation": {"crouch": 0.05},
+              "visual": {"ghosts": 1}
             }
           ]
         },
         {
-          "id": "steam",
-          "name": "Dampf",
-          "text": "Jeder Schlag laesst Druck ab.",
+          "id": "ember",
+          "name": "Hitze",
+          "text": "Der Hammer kommt gluehend aus dem Kessel.",
           "colour": [1.0, 0.36, 0.08],
           "ranks": [
             {
-              "id": "piston_strike.steam.1",
-              "name": "Dampfstoss",
-              "text": "Schlagtreffer blasen Dampf aus: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
-              "category": "secondary",
+              "id": "piston_strike.ember.1",
+              "name": "Gluehender Hammer",
+              "text": "Getroffene brennen {dotTime} s lang mit {dot} Schaden je s. Weitere Hitze schuert das Feuer.",
+              "category": "status",
               "phase": "effect",
               "priority": 210,
-              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "strike", "effect": "burst", "damage": 7, "radius": 3}],
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [
+                {"op": "add", "stat": "dot", "value": 5},
+                {"op": "add", "stat": "dotTime", "value": 4}
+              ],
               "visual": {"embers": 1}
             },
             {
-              "id": "piston_strike.steam.2",
-              "requires": "piston_strike.steam.1",
-              "name": "Funkenschlag",
-              "text": "Vom ersten Getroffenen springen Funken auf {trigger.count} Gegner.",
-              "category": "secondary",
+              "id": "piston_strike.ember.2",
+              "requires": "piston_strike.ember.1",
+              "name": "Schmelznaht",
+              "text": "Der Hammer weicht Panzer auf: Getroffene nehmen {trigger.seconds} s lang {trigger.amount%} % mehr Schaden von allen.",
+              "category": "status",
               "phase": "effect",
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "hit", "effect": "chain", "count": 2, "damage": 8, "radius": 5, "limit": 1}],
+              "operations": [{"op": "trigger", "on": "hit", "effect": "melt", "amount": 0.15, "seconds": 5}],
               "visual": {"embers": 1}
             },
             {
-              "id": "piston_strike.steam.3",
-              "requires": "piston_strike.steam.2",
-              "name": "Nachschlag",
-              "text": "Der Boden bebt nach: {ground.damage} Schaden im Umkreis von {ground.radius} m.",
-              "category": "geometry",
+              "id": "piston_strike.ember.3",
+              "requires": "piston_strike.ember.2",
+              "name": "Esse",
+              "text": "Der Boden vor dir reisst auf. Nach {ground.fuse} s explodiert er mit {ground.damage} Schaden im Umkreis von {ground.radius} m, je Brennendem mit {ground.fuel} mehr.",
+              "category": "deployable",
               "phase": "aftermath",
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {
-                  "op": "trigger",
-                  "on": "strike",
-                  "effect": "zone",
-                  "zone": {"kind": "echo", "life": 0.6, "radius": 3, "damage": 12, "slow": 0.3, "maxAlive": 3}
-                }
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "rift", "life": 2.6, "radius": 3.5, "ahead": 1.8, "tick": 0.6, "damage": 26, "fuse": 1.0, "fuel": 6, "burn": 5, "burnTime": 4}}
               ],
-              "visual": {"embers": 1, "size": 0.12}
+              "animation": {"crouch": 0.06},
+              "visual": {"embers": 1}
             }
           ]
         },
         {
-          "id": "plate",
-          "name": "Panzerung",
-          "text": "Angriff ist die beste Verteidigung.",
-          "colour": [1.0, 0.82, 0.36],
+          "id": "oath",
+          "name": "Heilig",
+          "text": "Heiliges Licht im Hammer schuetzt die Gruppe.",
+          "colour": [1.0, 0.93, 0.68],
           "ranks": [
             {
-              "id": "piston_strike.plate.1",
-              "name": "Schlagpanzer",
-              "text": "Jeder Schlagtreffer gibt {trigger.amount} Schild.",
+              "id": "piston_strike.oath.1",
+              "name": "Schild des Lichts",
+              "text": "Jeder Schlagtreffer gibt dir und Verbuendeten im Umkreis von {trigger.radius} m {trigger.amount} Schild.",
               "category": "status",
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "strike", "effect": "shield", "amount": 8}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "strike", "effect": "shield", "amount": 12, "radius": 6}],
+              "visual": {"arcs": 1}
             },
             {
-              "id": "piston_strike.plate.2",
-              "requires": "piston_strike.plate.1",
-              "name": "Schulterschluss",
-              "text": "Schlagtreffer schuetzen Verbuendete im Umkreis von {trigger.radius} m: {trigger.amount%} % fuer {trigger.seconds} s.",
-              "category": "status",
-              "phase": "effect",
-              "priority": 320,
-              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "strike", "effect": "guard", "amount": 0.2, "seconds": 2, "radius": 5}],
-              "visual": {"gears": 1}
-            },
-            {
-              "id": "piston_strike.plate.3",
-              "requires": "piston_strike.plate.2",
-              "name": "Ankerkette",
-              "text": "Der erste Treffer zieht Gegner aus {trigger.radius} m heran.",
+              "id": "piston_strike.oath.2",
+              "requires": "piston_strike.oath.1",
+              "name": "Lichtketten",
+              "text": "Vor dem Schlag ziehen Ketten aus Licht Gegner aus {trigger.radius} m bis zu {trigger.amount} m heran.",
               "category": "geometry",
+              "phase": "cast",
+              "priority": 320,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 7, "amount": 4}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "piston_strike.oath.3",
+              "requires": "piston_strike.oath.2",
+              "name": "Glockenschlag",
+              "text": "Jeder getroffene Gegner verkuerzt die Abklingzeit der anderen Faehigkeiten um {trigger.seconds} s, hoechstens {trigger.limit}-mal je Schlag.",
+              "category": "resource",
               "phase": "effect",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "hit", "effect": "pull", "radius": 5, "amount": 1.8, "limit": 1}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "hit", "effect": "quicken", "seconds": 0.6, "limit": 4}],
+              "visual": {"arcs": 1}
             }
           ]
         }
@@ -159,72 +170,81 @@
       "bridges": [
         {
           "id": "piston_strike.bridge.1",
-          "name": "Dampframme",
-          "text": "Am Ende des Ansturms schiesst Dampf hervor: {trigger.damage} Schaden.",
+          "name": "Berstkolben",
+          "text": "Geworfene Gegner nehmen beim Aufprall {slam} Schaden und explodieren: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
           "category": "secondary",
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 10, "radius": 2.8, "knockback": 1}],
-          "visual": {"embers": 1}
+          "operations": [
+            {"op": "add", "stat": "slam", "value": 6},
+            {"op": "trigger", "on": "slammed", "effect": "burst", "damage": 10, "radius": 2.6, "burn": 4, "burnTime": 3, "limit": 4}
+          ],
+          "visual": {"ghosts": 1}
         },
         {
           "id": "piston_strike.bridge.2",
           "name": "Heisses Eisen",
-          "text": "Jeder Schlagtreffer haertet die Platte: {trigger.amount} Schild.",
+          "text": "Jeder getroffene Gegner haertet deine Platte: {trigger.amount} Schild.",
           "category": "secondary",
           "phase": "effect",
           "priority": 410,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "hit", "effect": "shield", "amount": 5, "limit": 5}],
-          "visual": {"gears": 1}
+          "operations": [{"op": "trigger", "on": "hit", "effect": "shield", "amount": 6, "limit": 5}],
+          "visual": {"embers": 1}
         },
         {
           "id": "piston_strike.bridge.3",
           "name": "Schulterwurf",
-          "text": "Der Ansturm traegt weiter und wirft Gegner zurueck.",
+          "text": "Der Ausfall reicht weiter und wirft Gegner haerter.",
           "category": "damage",
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "stack"},
-          "operations": [{"op": "add", "stat": "knockback", "value": 0.8}, {"op": "multiply", "stat": "distance", "value": 1.15}],
-          "visual": {"gears": 1}
+          "operations": [
+            {"op": "add", "stat": "knockback", "value": 0.8},
+            {"op": "multiply", "stat": "distance", "value": 1.25}
+          ],
+          "visual": {"arcs": 1}
         }
       ],
       "crown": {
         "id": "piston_strike.crown",
         "name": "Weltenkolben",
-        "text": "Ein Nachbeben folgt jedem Schlag: {trigger.damage} Schaden und Betaeubung.",
+        "text": "Ein Nachbeben folgt jedem Schlag: {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.stun} s Betaeubung.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
         "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "damage": 26, "radius": 4, "stun": 0.8}, {"op": "add", "stat": "damage", "value": 6}],
+        "operations": [
+          {"op": "trigger", "on": "finale", "effect": "burst", "damage": 26, "radius": 4, "stun": 0.8},
+          {"op": "add", "stat": "damage", "value": 6}
+        ],
         "animation": {"crouch": 0.06, "lean": 0.12, "reach": 0.2},
         "visual": {"gears": 1, "embers": 1, "size": 0.12}
       },
       "facets": [
         {"id": "distance", "name": "Kolben-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
-        {"id": "pathWidth", "name": "Kolben-Schneise", "text": "+0,08 m Breite im Weg.", "add": {"pathWidth": 0.083}},
+        {"id": "pathWidth", "name": "Kolben-Aufprall", "text": "+1 Schaden beim Aufprall Geworfener.", "add": {"slam": 1}},
         {"id": "knockback", "name": "Kolben-Prellkraft", "text": "+0,12 m Rueckstoss.", "add": {"knockback": 0.12}},
-        {"id": "meister0", "name": "Meisterschaft: Ansturm", "text": "+0,04 m Weg, +0,17 m Breite im Weg.", "add": {"distance": 0.036, "pathWidth": 0.17}},
+        {"id": "meister0", "name": "Meisterschaft: Seismisch", "text": "+0,04 m Weg, +2 Schaden beim Aufprall Geworfener.", "add": {"distance": 0.036, "slam": 2}},
         {"id": "wagnis0", "name": "Vollhub", "text": "+0,07 m Weg, -1,68 Schaden.", "add": {"distance": 0.071, "damage": -1.68}},
         {"id": "damage", "name": "Kolben-Wucht", "text": "+0,7 Schaden.", "add": {"damage": 0.7}},
         {"id": "radius", "name": "Kolben-Umkreis", "text": "+0,08 m Wirkungsradius.", "add": {"radius": 0.082}},
         {"id": "stun", "name": "Kolben-Taumel", "text": "+0,05 s Betaeubung.", "add": {"stun": 0.05}},
-        {"id": "grenze0", "name": "Grenzgang: Ansturm und Dampf", "text": "+0,04 m Weg, +1,4 Schaden.", "add": {"distance": 0.036, "damage": 1.4}},
-        {"id": "kniff1", "name": "Kolbenkniff: Dampf", "text": "+0,1 s Betaeubung, +0,7 Schaden.", "add": {"stun": 0.1, "damage": 0.7}},
-        {"id": "meister1", "name": "Meisterschaft: Dampf", "text": "+1,4 Schaden, +0,16 m Wirkungsradius.", "add": {"damage": 1.4, "radius": 0.16}},
+        {"id": "grenze0", "name": "Grenzgang: Seismisch und Hitze", "text": "+0,04 m Weg, +1,4 Schaden.", "add": {"distance": 0.036, "damage": 1.4}},
+        {"id": "kniff1", "name": "Kolbenkniff: Hitze", "text": "+0,1 s Betaeubung, +0,7 Schaden.", "add": {"stun": 0.1, "damage": 0.7}},
+        {"id": "meister1", "name": "Meisterschaft: Hitze", "text": "+1,4 Schaden, +0,16 m Wirkungsradius.", "add": {"damage": 1.4, "radius": 0.16}},
         {"id": "wagnis1", "name": "Lockere Manschette", "text": "+2,8 Schaden, -0,4 m Reichweite.", "add": {"damage": 2.8, "range": -0.4}},
         {"id": "threat", "name": "Kolben-Herausforderung", "text": "+0,07 Bedrohung.", "add": {"threat": 0.071}},
-        {"id": "cooldown", "name": "Kolben-Taktfeder", "text": "-0,04 s Abklingzeit.", "add": {"cooldown": -0.037}},
+        {"id": "cooldown", "name": "Kolben-Taktfeder", "text": "-0,1 s Abklingzeit.", "add": {"cooldown": -0.1}},
         {"id": "halfAngle", "name": "Kolben-Armschwung", "text": "+0,04 breiterer Bogen.", "add": {"halfAngle": 0.045}},
-        {"id": "grenze1", "name": "Grenzgang: Dampf und Panzerung", "text": "+1,4 Schaden, +0,14 Bedrohung.", "add": {"damage": 1.4, "threat": 0.14}},
-        {"id": "kniff2", "name": "Kolbenkniff: Panzerung", "text": "+0,09 breiterer Bogen, +0,07 Bedrohung.", "add": {"halfAngle": 0.09, "threat": 0.071}},
-        {"id": "meister2", "name": "Meisterschaft: Panzerung", "text": "+0,14 Bedrohung, -0,07 s Abklingzeit.", "add": {"threat": 0.14, "cooldown": -0.075}},
+        {"id": "grenze1", "name": "Grenzgang: Hitze und Heilig", "text": "+1,4 Schaden, +0,14 Bedrohung.", "add": {"damage": 1.4, "threat": 0.14}},
+        {"id": "kniff2", "name": "Kolbenkniff: Heilig", "text": "+0,09 breiterer Bogen, +0,07 Bedrohung.", "add": {"halfAngle": 0.09, "threat": 0.071}},
+        {"id": "meister2", "name": "Meisterschaft: Heilig", "text": "+0,14 Bedrohung, -0,2 s Abklingzeit.", "add": {"threat": 0.14, "cooldown": -0.2}},
         {"id": "wagnis2", "name": "Gusseiserne Faust", "text": "+0,29 Bedrohung, -1,68 Schaden.", "add": {"threat": 0.29, "damage": -1.68}},
-        {"id": "grenze2", "name": "Grenzgang: Panzerung und Ansturm", "text": "+0,14 Bedrohung, +0,04 m Weg.", "add": {"threat": 0.14, "distance": 0.036}},
-        {"id": "kniff0", "name": "Kolbenkniff: Ansturm", "text": "+0,24 m Rueckstoss, +0,02 m Weg.", "add": {"knockback": 0.24, "distance": 0.018}}
+        {"id": "grenze2", "name": "Grenzgang: Heilig und Seismisch", "text": "+0,14 Bedrohung, +0,04 m Weg.", "add": {"threat": 0.14, "distance": 0.036}},
+        {"id": "kniff0", "name": "Kolbenkniff: Seismisch", "text": "+0,24 m Rueckstoss, +0,02 m Weg.", "add": {"knockback": 0.24, "distance": 0.018}}
       ],
       "web": [
         "distance * distance pathWidth * pathWidth knockback * meister0",
@@ -259,162 +279,181 @@
     {
       "id": "iron_bastion",
       "name": "Eiserne Bastion",
-      "hint": "Vorruecken: 5 s 45 % Schutz, 30 Schild, Spott",
-      "motion": {"mode": "shielded_advance", "distance": 2, "start": 0.2, "end": 0.62, "accelerate": 0.25, "decelerate": 0.3},
+      "hint": "Halten: Schild hoch. Loslassen: Druckwelle",
+      "motion": {"mode": "shielded_advance", "distance": 2, "start": 0.26, "end": 0.62, "accelerate": 0.25, "decelerate": 0.3},
       "phases": {"impact": 0.62, "recovery": 0.82, "length": 1.1},
       "cancel": {"chainFrom": 0.78, "moveFrom": 0.7},
       "targeting": "soft_enemy",
       "markers": [
-        {"time": 0.2, "cue": "guard"},
-        {"time": 0.34, "cue": "step", "vfx": "dust"},
+        {"time": 0.12, "cue": "guard"},
+        {"time": 0.36, "cue": "step", "vfx": "dust"},
         {"time": 0.56, "cue": "step", "vfx": "dust"},
-        {"time": 0.62, "cue": "burst", "vfx": "dome_burst", "shake": 0.35},
+        {"time": 0.62, "cue": "burst", "vfx": "dome_burst", "shake": 0.45},
         {"time": 0.62, "cue": "support"}
       ],
       "values": {
         "cooldown": 12,
-        
         "range": 6,
-        "radius": 5,
-        "allyRadius": 4,
-        "damage": 6,
-        "shield": 30.0,
-        "guard": 0.45,
-        "guardTime": 5,
+        "radius": 4.5,
+        "allyRadius": 5,
+        "damage": 14,
+        "shield": 30,
+        "guard": 0.55,
+        "guardTime": 3,
         "allyGuard": 0.2,
         "threat": 4,
-        "taunt": 4
+        "taunt": 4,
+        "knockback": 1.5,
+        "store.share": 1,
+        "store.most": 60
       },
+      "burns": true,
+      "charge": {"at": 0.2, "seconds": 2, "walk": 0.5, "damage": 1.5, "size": 1.3},
+      "breath": {"gain": 1, "parry": 1},
       "sounds": {"cast": "skill_guard", "impact": "impact_shield"},
       "directions": [
         {
-          "id": "advance",
-          "name": "Vormarsch",
-          "text": "Die Mauer marschiert.",
-          "colour": [0.96, 0.72, 0.28],
+          "id": "flow",
+          "name": "Seismisch",
+          "text": "Unter dem Schild bebt der Boden.",
+          "colour": [0.62, 0.38, 0.19],
           "ranks": [
             {
-              "id": "iron_bastion.advance.1",
-              "name": "Schwenk",
-              "text": "Der Vormarsch laesst sich lenken und reicht 30 % weiter.",
-              "category": "movement",
-              "phase": "travel",
+              "id": "iron_bastion.flow.1",
+              "name": "Grollen",
+              "text": "Jeder abgewehrte Schlag laesst den Boden beben: {trigger.damage} Schaden im Umkreis von {trigger.radius} m. Mit erhobenem Schild laeufst du schneller.",
+              "category": "secondary",
+              "phase": "effect",
               "priority": 110,
-              "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "set", "stat": "turnRate", "value": 5}, {"op": "multiply", "stat": "distance", "value": 1.3}],
-              "visual": {"embers": 1}
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [
+                {"op": "add", "stat": "charge.walk", "value": 0.35},
+                {"op": "trigger", "on": "warded", "effect": "burst", "vfx": "ground_crack", "damage": 8, "radius": 3.5, "slow": 0.3, "slowTime": 2}
+              ],
+              "visual": {"ghosts": 1}
             },
             {
-              "id": "iron_bastion.advance.2",
-              "requires": "iron_bastion.advance.1",
-              "name": "Zweite Reihe",
-              "text": "Du rueckst weitere {stage.distance} m vor und stoesst noch einmal zu.",
-              "category": "movement",
-              "phase": "aftermath",
+              "id": "iron_bastion.flow.2",
+              "requires": "iron_bastion.flow.1",
+              "name": "Erdstoss",
+              "text": "Die Druckwelle wirft Gegner {knockback} m weit. Wer dabei aufprallt, nimmt {slam} Schaden und ist kurz betaeubt.",
+              "category": "status",
+              "phase": "effect",
               "priority": 120,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "shielded_advance", "aim": "forward", "distance": 2.4, "seconds": 0.36, "recast": 0.6}],
-              "animation": {"lean": 0.12},
-              "visual": {"embers": 1}
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [
+                {"op": "add", "stat": "knockback", "value": 2.7},
+                {"op": "add", "stat": "slam", "value": 16}
+              ],
+              "visual": {"ghosts": 1}
             },
             {
-              "id": "iron_bastion.advance.3",
-              "requires": "iron_bastion.advance.2",
-              "name": "Schildramme",
-              "text": "Du rammst alle Gegner im Weg.",
-              "category": "movement",
-              "phase": "travel",
+              "id": "iron_bastion.flow.3",
+              "requires": "iron_bastion.flow.2",
+              "name": "Nachbeben",
+              "text": "Nach {ground.life} s bebt die Erde noch einmal: {ground.damage} Schaden im Umkreis von {ground.radius} m und {ground.stun} s Betaeubung.",
+              "category": "deployable",
+              "phase": "aftermath",
               "priority": 130,
-              "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "through_bodies"}, {"op": "add", "stat": "pathWidth", "value": 1.3}],
-              "animation": {"crouch": 0.08},
-              "visual": {"embers": 1}
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "echo", "life": 1.2, "radius": 6.5, "damage": 34, "stun": 1.0, "knockback": 1.5}}
+              ],
+              "animation": {"crouch": 0.06},
+              "visual": {"ghosts": 1}
             }
           ]
         },
         {
-          "id": "reprisal",
-          "name": "Vergeltung",
-          "text": "Wer die Bastion schlaegt, bereut es.",
+          "id": "ember",
+          "name": "Hitze",
+          "text": "Der Schild glueht und gibt jeden Schlag zurueck.",
           "colour": [1.0, 0.36, 0.08],
           "ranks": [
             {
-              "id": "iron_bastion.reprisal.1",
-              "name": "Gegendruck",
-              "text": "Jeder abgewehrte Angriff loest eine Explosion aus: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
-              "category": "secondary",
-              "phase": "aftermath",
+              "id": "iron_bastion.ember.1",
+              "name": "Gluthaut",
+              "text": "Wer deinen Schild trifft, brennt {trigger.burnTime} s lang mit {trigger.burn} Schaden je s.",
+              "category": "status",
+              "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 9, "radius": 2.8}],
+              "operations": [{"op": "trigger", "on": "warded", "effect": "ignite", "burn": 5, "burnTime": 4}],
               "visual": {"embers": 1}
             },
             {
-              "id": "iron_bastion.reprisal.2",
-              "requires": "iron_bastion.reprisal.1",
-              "name": "Nietenhagel",
-              "text": "Auf jeden abgewehrten Angriff antworten {trigger.count} Nieten mit je {trigger.damage} Schaden.",
-              "category": "projectile",
-              "phase": "aftermath",
+              "id": "iron_bastion.ember.2",
+              "requires": "iron_bastion.ember.1",
+              "name": "Druckkessel",
+              "text": "Der Schild speichert bis zu {store.most} Schaden, und die Druckwelle setzt Gegner in Brand.",
+              "category": "resource",
+              "phase": "effect",
               "priority": 220,
-              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "volley", "count": 3, "angle": 0.25, "damage": 8}],
+              "compatibility": {"overlap": "stack", "needs": ["guard"]},
+              "operations": [
+                {"op": "add", "stat": "store.most", "value": 60},
+                {"op": "add", "stat": "dot", "value": 5},
+                {"op": "add", "stat": "dotTime", "value": 4}
+              ],
               "visual": {"embers": 1}
             },
             {
-              "id": "iron_bastion.reprisal.3",
-              "requires": "iron_bastion.reprisal.2",
-              "name": "Kesselschlag",
-              "text": "Kurz nach dem Vormarsch entlaedt sich der Kessel: {ground.damage} Schaden im Umkreis von {ground.radius} m, betaeubt.",
-              "category": "geometry",
+              "id": "iron_bastion.ember.3",
+              "requires": "iron_bastion.ember.2",
+              "name": "Kernschmelze",
+              "text": "Nach der Druckwelle breitet sich {ground.life} s lang Lava aus, erst {ground.radius} m, dann {ground.grown} m weit: {ground.damage} Schaden je Takt.",
+              "category": "deployable",
               "phase": "aftermath",
               "priority": 230,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "echo", "life": 1.2, "radius": 5, "damage": 22, "stun": 0.8}}],
-              "visual": {"embers": 1, "size": 0.12}
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "fire", "life": 5, "radius": 2.5, "tick": 0.5, "damage": 4, "burn": 5, "burnTime": 4, "growth": 2.5}}
+              ],
+              "animation": {"crouch": 0.06},
+              "visual": {"embers": 1}
             }
           ]
         },
         {
-          "id": "wall",
-          "name": "Schildwall",
-          "text": "Die Bastion schuetzt alle.",
-          "colour": [1.0, 0.82, 0.36],
+          "id": "oath",
+          "name": "Heilig",
+          "text": "Der Schild ist fuer alle gesegnet.",
+          "colour": [1.0, 0.93, 0.68],
           "ranks": [
             {
-              "id": "iron_bastion.wall.1",
-              "name": "Feldschanze",
-              "text": "Hinterlaesst {ground.life} s eine Barriere mit {ground.guard%} % Schutz.",
-              "category": "deployable",
-              "phase": "effect",
+              "id": "iron_bastion.oath.1",
+              "name": "Schutzsegen",
+              "text": "Schon beim Heben schuetzt dein Segen Verbuendete im Umkreis von {trigger.radius} m: {trigger.amount%} % weniger Schaden fuer {trigger.seconds} s.",
+              "category": "status",
+              "phase": "cast",
               "priority": 310,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "ward", "life": 5, "radius": 4, "tick": 0.5, "guard": 0.25}}],
-              "visual": {"gears": 1}
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [{"op": "trigger", "on": "start", "effect": "guard", "amount": 0.3, "seconds": 5, "radius": 7}],
+              "visual": {"arcs": 1}
             },
             {
-              "id": "iron_bastion.wall.2",
-              "requires": "iron_bastion.wall.1",
-              "name": "Kampfgeist",
-              "text": "Heilt Verbuendete im Umkreis von {trigger.radius} m um {trigger.heal}.",
-              "category": "secondary",
-              "phase": "effect",
+              "id": "iron_bastion.oath.2",
+              "requires": "iron_bastion.oath.1",
+              "name": "Opfermut",
+              "text": "Fuer {trigger.seconds} s traegst du {trigger.amount%} % des Schadens, den Verbuendete im Umkreis von {trigger.radius} m nehmen. Auch dieser Schaden fuellt den Schild.",
+              "category": "status",
+              "phase": "cast",
               "priority": 320,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "mend", "heal": 14, "radius": 6}],
-              "visual": {"gears": 1}
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [{"op": "trigger", "on": "start", "effect": "bond", "amount": 0.4, "seconds": 6, "radius": 9}],
+              "visual": {"arcs": 1}
             },
             {
-              "id": "iron_bastion.wall.3",
-              "requires": "iron_bastion.wall.2",
-              "name": "Dampfruecklauf",
-              "text": "Jeder abgewehrte Angriff gibt {trigger.seconds} s Abklingzeit zurueck.",
-              "category": "resource",
+              "id": "iron_bastion.oath.3",
+              "requires": "iron_bastion.oath.2",
+              "name": "Lichtwall",
+              "text": "Vor dir steht {ground.life} s lang ein Wall aus heiligem Licht. Er haelt Geschosse und Gegner auf.",
+              "category": "deployable",
               "phase": "aftermath",
               "priority": 330,
-              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "refund", "seconds": 0.8}],
-              "visual": {"gears": 1}
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "wall", "life": 6, "radius": 3, "ahead": 2.5}}],
+              "visual": {"arcs": 1}
             }
           ]
         }
@@ -422,47 +461,53 @@
       "bridges": [
         {
           "id": "iron_bastion.bridge.1",
-          "name": "Vorwaertsverteidigung",
-          "text": "Jede Ankunft stoesst zurueck: {trigger.damage} Schaden.",
+          "name": "Gluehende Platte",
+          "text": "Jeder abgewehrte Schlag sprueht Funken: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
           "category": "secondary",
           "phase": "effect",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 8, "radius": 3, "knockback": 2}],
-          "visual": {"embers": 1}
+          "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 9, "radius": 3, "knockback": 1}],
+          "visual": {"ghosts": 1}
         },
         {
           "id": "iron_bastion.bridge.2",
           "name": "Eisenmauer",
-          "text": "Mehr Schild fuer alle.",
-          "category": "damage",
+          "text": "Mehr Schild fuer alle und mehr Schutz fuer Verbuendete.",
+          "category": "status",
           "phase": "effect",
           "priority": 410,
           "compatibility": {"overlap": "stack"},
-          "operations": [{"op": "add", "stat": "shield", "value": 15}, {"op": "add", "stat": "allyGuard", "value": 0.05}],
-          "visual": {"gears": 1}
+          "operations": [
+            {"op": "add", "stat": "shield", "value": 15},
+            {"op": "add", "stat": "allyGuard", "value": 0.05}
+          ],
+          "visual": {"embers": 1}
         },
         {
           "id": "iron_bastion.bridge.3",
-          "name": "Marschtritt",
-          "text": "Die Gruppe folgt: {trigger.amount%} % schneller fuer {trigger.seconds} s.",
+          "name": "Prozession",
+          "text": "Die Gruppe folgt dir {trigger.seconds} s lang {trigger.amount%} % schneller.",
           "category": "secondary",
-          "phase": "effect",
+          "phase": "aftermath",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 3, "radius": 8}],
-          "visual": {"gears": 1}
+          "visual": {"arcs": 1}
         }
       ],
       "crown": {
         "id": "iron_bastion.crown",
         "name": "Lebende Festung",
-        "text": "Ein Wachfeld bleibt {ground.life} s um dich und zieht Gegner an.",
+        "text": "Die Druckwelle schuechtert ein: Gegner im Umkreis von {trigger.radius} m schlagen {trigger.seconds} s lang {trigger.amount%} % schwaecher zu, und dein Schild haelt mehr ab.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
         "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "vortex", "life": 4, "radius": 5, "tick": 0.5, "damage": 3, "pull": 0.8}}, {"op": "add", "stat": "guard", "value": 0.1}],
+        "operations": [
+          {"op": "trigger", "on": "finale", "effect": "weaken", "amount": 0.3, "seconds": 5, "radius": 7},
+          {"op": "add", "stat": "guard", "value": 0.08}
+        ],
         "animation": {"crouch": 0.06, "lean": 0.12, "reach": 0.2},
         "visual": {"gears": 1, "embers": 1, "size": 0.12}
       },
@@ -470,24 +515,24 @@
         {"id": "distance", "name": "Eisen-Sprungfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
         {"id": "cooldown", "name": "Eisen-Schmierung", "text": "-0,3 s Abklingzeit.", "add": {"cooldown": -0.3}},
         {"id": "allyRadius", "name": "Eisen-Rufweite", "text": "+0,14 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.14}},
-        {"id": "meister0", "name": "Meisterschaft: Vormarsch", "text": "+0,05 m Weg, -0,6 s Abklingzeit.", "add": {"distance": 0.048, "cooldown": -0.6}},
+        {"id": "meister0", "name": "Meisterschaft: Seismisch", "text": "+0,05 m Weg, -0,6 s Abklingzeit.", "add": {"distance": 0.048, "cooldown": -0.6}},
         {"id": "wagnis0", "name": "Eingegrabener Schild", "text": "+0,1 m Weg, -0,48 Schaden.", "add": {"distance": 0.095, "damage": -0.48}},
         {"id": "damage", "name": "Eisen-Schliff", "text": "+0,2 Schaden.", "add": {"damage": 0.2}},
-        {"id": "radius", "name": "Eisen-Weitung", "text": "+0,15 m Wirkungsradius.", "add": {"radius": 0.15}},
+        {"id": "radius", "name": "Eisen-Kesselwand", "text": "+3 gespeicherter Schaden.", "add": {"store.most": 3}},
         {"id": "knockback", "name": "Eisen-Rammstoss", "text": "+0,12 m Rueckstoss.", "add": {"knockback": 0.12}},
-        {"id": "grenze0", "name": "Grenzgang: Vormarsch und Vergeltung", "text": "+0,05 m Weg, +0,4 Schaden.", "add": {"distance": 0.048, "damage": 0.4}},
-        {"id": "kniff1", "name": "Eisenkniff: Vergeltung", "text": "+0,24 m Rueckstoss, +0,2 Schaden.", "add": {"knockback": 0.24, "damage": 0.2}},
-        {"id": "meister1", "name": "Meisterschaft: Vergeltung", "text": "+0,4 Schaden, +0,29 m Wirkungsradius.", "add": {"damage": 0.4, "radius": 0.29}},
+        {"id": "grenze0", "name": "Grenzgang: Seismisch und Hitze", "text": "+0,05 m Weg, +0,4 Schaden.", "add": {"distance": 0.048, "damage": 0.4}},
+        {"id": "kniff1", "name": "Eisenkniff: Hitze", "text": "+0,24 m Rueckstoss, +0,2 Schaden.", "add": {"knockback": 0.24, "damage": 0.2}},
+        {"id": "meister1", "name": "Meisterschaft: Hitze", "text": "+0,4 Schaden, +6 gespeicherter Schaden.", "add": {"damage": 0.4, "store.most": 6}},
         {"id": "wagnis1", "name": "Nietenfresser", "text": "+0,8 Schaden, -0,48 m Reichweite.", "add": {"damage": 0.8, "range": -0.48}},
         {"id": "shield", "name": "Eisen-Nietenblech", "text": "+1 Schild.", "add": {"shield": 1.0}},
-        {"id": "guard", "name": "Eisen-Standfestigkeit", "text": "+0,7 % Schutz.", "add": {"guard": 0.007}},
-        {"id": "guardTime", "name": "Eisen-Ausdauer", "text": "+0,3 s laengerer Schutz.", "add": {"guardTime": 0.3}},
-        {"id": "grenze1", "name": "Grenzgang: Vergeltung und Schildwall", "text": "+0,4 Schaden, +2 Schild.", "add": {"damage": 0.4, "shield": 2.0}},
-        {"id": "kniff2", "name": "Eisenkniff: Schildwall", "text": "+0,6 s laengerer Schutz, +1 Schild.", "add": {"guardTime": 0.6, "shield": 1.0}},
-        {"id": "meister2", "name": "Meisterschaft: Schildwall", "text": "+2 Schild, +1,3 % Schutz.", "add": {"shield": 2.0, "guard": 0.013}},
+        {"id": "guard", "name": "Eisen-Standfestigkeit", "text": "+0,5 % Schutz.", "add": {"guard": 0.005}},
+        {"id": "guardTime", "name": "Eisen-Ausdauer", "text": "+0,15 s laengerer Schutz.", "add": {"guardTime": 0.15}},
+        {"id": "grenze1", "name": "Grenzgang: Hitze und Heilig", "text": "+0,4 Schaden, +2 Schild.", "add": {"damage": 0.4, "shield": 2.0}},
+        {"id": "kniff2", "name": "Eisenkniff: Heilig", "text": "+0,3 s laengerer Schutz, +1 Schild.", "add": {"guardTime": 0.3, "shield": 1.0}},
+        {"id": "meister2", "name": "Meisterschaft: Heilig", "text": "+2 Schild, +1 % Schutz.", "add": {"shield": 2.0, "guard": 0.01}},
         {"id": "wagnis2", "name": "Schweres Tor", "text": "+4 Schild, -0,48 Schaden.", "add": {"shield": 4.0, "damage": -0.48}},
-        {"id": "grenze2", "name": "Grenzgang: Schildwall und Vormarsch", "text": "+2 Schild, +0,05 m Weg.", "add": {"shield": 2.0, "distance": 0.048}},
-        {"id": "kniff0", "name": "Eisenkniff: Vormarsch", "text": "+0,28 m Radius fuer Verbuendete, +0,02 m Weg.", "add": {"allyRadius": 0.28, "distance": 0.024}}
+        {"id": "grenze2", "name": "Grenzgang: Heilig und Seismisch", "text": "+2 Schild, +0,05 m Weg.", "add": {"shield": 2.0, "distance": 0.048}},
+        {"id": "kniff0", "name": "Eisenkniff: Seismisch", "text": "+0,28 m Radius fuer Verbuendete, +0,02 m Weg.", "add": {"allyRadius": 0.28, "distance": 0.024}}
       ],
       "web": [
         "distance * distance cooldown * cooldown allyRadius * meister0",
@@ -522,176 +567,167 @@
     {
       "id": "steam_charge",
       "name": "Dampfansturm",
-      "hint": "Ansturm ueber 6 m: rammt und unterbricht Gegner",
-      "motion": {"mode": "dash", "distance": 6, "start": 0.18, "end": 0.58, "accelerate": 0.25, "decelerate": 0.1, "throughBodies": true},
-      "phases": {"impact": 0.58, "recovery": 0.74, "length": 1},
-      "cancel": {"chainFrom": 0.72, "moveFrom": 0.68},
+      "hint": "Ansturm: rammt Gegner und wirft sie um",
+      "motion": {"mode": "dash", "distance": 7, "start": 0.2, "end": 0.64, "accelerate": 0.25, "decelerate": 0.1, "throughBodies": true},
+      "phases": {"impact": 0.64, "recovery": 0.8, "length": 1.08},
+      "cancel": {"chainFrom": 0.78, "moveFrom": 0.74},
       "targeting": "soft_enemy",
       "markers": [
-        {"time": 0.18, "cue": "step", "vfx": "steam_blast", "shake": 0.25},
-        {"time": 0.32, "cue": "step", "vfx": "dust"},
-        {"time": 0.45, "cue": "step", "vfx": "dust"},
-        {"time": 0.58, "cue": "burst", "vfx": "sparks", "shake": 0.6}
+        {"time": 0.2, "cue": "step", "vfx": "steam_blast", "shake": 0.3},
+        {"time": 0.34, "cue": "step", "vfx": "dust"},
+        {"time": 0.49, "cue": "step", "vfx": "dust"},
+        {"time": 0.64, "cue": "burst", "vfx": "sparks", "shake": 0.65}
       ],
-      "values": {
-        "cooldown": 9,
-        
-        "range": 9,
-        "radius": 2.2,
-        "pathWidth": 1.3,
-        "damage": 17,
-        "guard": 0.3,
-        "guardTime": 1,
-        "threat": 2,
-        "stun": 0.6,
-        "knockback": 2.5,
-        "taunt": 3
-      },
+      "values": {"cooldown": 10, "range": 10, "radius": 2.4, "pathWidth": 1.3, "damage": 18, "guard": 0.35, "guardTime": 1.2, "threat": 2, "stun": 0.6, "knockback": 3, "slam": 12, "taunt": 3},
+      "burns": true,
+      "breath": {"gain": 1},
       "sounds": {"cast": "skill_vent", "impact": "shield_bash"},
       "directions": [
         {
-          "id": "steering",
-          "name": "Lenkung",
-          "text": "Ein Ansturm ohne Schienen.",
-          "colour": [0.96, 0.72, 0.28],
+          "id": "flow",
+          "name": "Seismisch",
+          "text": "Unter deinen Schritten bricht der Boden.",
+          "colour": [0.62, 0.38, 0.19],
           "ranks": [
             {
-              "id": "steam_charge.steering.1",
-              "name": "Lenkrad",
-              "text": "Der Ansturm laesst sich lenken.",
-              "category": "movement",
+              "id": "steam_charge.flow.1",
+              "name": "Stampfende Schritte",
+              "text": "Jeder zweite Meter erschuettert den Boden: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "geometry",
               "phase": "travel",
               "priority": 110,
-              "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "set", "stat": "turnRate", "value": 4}],
-              "animation": {"lean": 0.12},
-              "visual": {"embers": 1}
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "travel", "effect": "burst", "vfx": "ground_crack", "every": 2, "damage": 6, "radius": 3, "slow": 0.3, "slowTime": 2}
+              ],
+              "visual": {"ghosts": 1}
             },
             {
-              "id": "steam_charge.steering.2",
-              "requires": "steam_charge.steering.1",
-              "name": "Kehrtwende",
-              "text": "Ein zweiter Ansturm von {stage.distance} m in jede Richtung.",
-              "category": "movement",
-              "phase": "travel",
+              "id": "steam_charge.flow.2",
+              "requires": "steam_charge.flow.1",
+              "name": "Verwerfung",
+              "text": "Am Ziel schiebt sich der Boden {trigger.radius} m weit nach vorn auf: {trigger.damage} Schaden, und Gegner fliegen {trigger.knockback} m zurueck.",
+              "category": "geometry",
+              "phase": "aftermath",
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "dash", "aim": "wish", "distance": 4, "seconds": 0.3, "through": true, "recast": 0.6}],
-              "visual": {"embers": 1}
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 20, "radius": 7, "angle": 0.8, "knockback": 2.5}
+              ],
+              "animation": {"reach": 0.2},
+              "visual": {"ghosts": 1}
             },
             {
-              "id": "steam_charge.steering.3",
-              "requires": "steam_charge.steering.2",
-              "name": "Absprung",
-              "text": "Endet mit einem Sprung von {stage.distance} m und einem Aufschlag.",
-              "category": "movement",
-              "phase": "aftermath",
+              "id": "steam_charge.flow.3",
+              "requires": "steam_charge.flow.2",
+              "name": "Lawine",
+              "text": "Wer gegen eine Wand oder einen anderen Gegner prallt, reisst die Umstehenden mit: {trigger.damage} Schaden im Umkreis von {trigger.radius} m. Jeder Aufprall verkuerzt die Abklingzeit um 1 s.",
+              "category": "secondary",
+              "phase": "effect",
               "priority": 130,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "leap", "aim": "forward", "distance": 2.6, "seconds": 0.36, "height": 1.0, "recast": 0.8}],
-              "animation": {"reach": 0.4},
-              "visual": {"embers": 1}
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "slammed", "effect": "burst", "damage": 16, "radius": 3, "stun": 0.5},
+                {"op": "trigger", "on": "slammed", "effect": "refund", "seconds": 1, "limit": 4}
+              ],
+              "visual": {"ghosts": 1}
             }
           ]
         },
         {
-          "id": "boiler",
-          "name": "Kessel",
-          "text": "Alles unter Dampf.",
+          "id": "ember",
+          "name": "Hitze",
+          "text": "Der Kessel laeuft heiss, der Boden brennt.",
           "colour": [1.0, 0.36, 0.08],
           "ranks": [
             {
-              "id": "steam_charge.boiler.1",
-              "name": "Glutbahn",
-              "text": "Hinterlaesst eine brennende Bahn: {ground.damage} Schaden je Takt, {ground.life} s.",
+              "id": "steam_charge.ember.1",
+              "name": "Glutspur",
+              "text": "Hinter dir brennt der Boden {ground.life} s lang: {ground.damage} Schaden je Takt.",
               "category": "deployable",
               "phase": "travel",
               "priority": 210,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {
-                  "op": "trigger",
-                  "on": "travel",
-                  "effect": "zone",
-                  "every": 1.4,
-                  "zone": {"kind": "trail", "life": 3, "radius": 1.3, "tick": 0.5, "damage": 5, "maxAlive": 8}
-                }
+                {"op": "trigger", "on": "travel", "effect": "zone", "every": 1.6, "zone": {"kind": "fire", "life": 4, "radius": 1.5, "tick": 0.6, "damage": 3, "burn": 5, "burnTime": 4, "maxAlive": 10}}
               ],
               "visual": {"embers": 1}
             },
             {
-              "id": "steam_charge.boiler.2",
-              "requires": "steam_charge.boiler.1",
-              "name": "Ueberdruckventil",
-              "text": "Die ersten {trigger.limit} Gerammten explodieren: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
-              "category": "secondary",
-              "phase": "travel",
+              "id": "steam_charge.ember.2",
+              "requires": "steam_charge.ember.1",
+              "name": "Brandramme",
+              "text": "Gerammte brennen {dotTime} s lang mit {dot} Schaden je s und nehmen {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.",
+              "category": "status",
+              "phase": "effect",
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "hit", "effect": "burst", "damage": 7, "radius": 2.2, "limit": 3}],
+              "operations": [
+                {"op": "add", "stat": "dot", "value": 5},
+                {"op": "add", "stat": "dotTime", "value": 4},
+                {"op": "trigger", "on": "hit", "effect": "melt", "amount": 0.15, "seconds": 5}
+              ],
               "visual": {"embers": 1}
             },
             {
-              "id": "steam_charge.boiler.3",
-              "requires": "steam_charge.boiler.2",
-              "name": "Bugwelle",
-              "text": "Am Ende schiessen {trigger.count} Dampfstrahlen mit je {trigger.damage} Schaden nach vorn.",
-              "category": "projectile",
+              "id": "steam_charge.ember.3",
+              "requires": "steam_charge.ember.2",
+              "name": "Magmawoge",
+              "text": "Am Ziel schwappt Glut {trigger.radius} m weit nach vorn: {trigger.damage} Schaden, und Getroffene brennen.",
+              "category": "geometry",
               "phase": "aftermath",
               "priority": 230,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 5, "angle": 0.28, "damage": 11}],
-              "visual": {"embers": 1, "size": 0.12}
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 28, "radius": 7, "angle": 0.8, "burn": 6, "burnTime": 4}
+              ],
+              "animation": {"reach": 0.2},
+              "visual": {"embers": 1}
             }
           ]
         },
         {
-          "id": "ram",
-          "name": "Rammbock",
-          "text": "Niemand bleibt stehen.",
-          "colour": [1.0, 0.82, 0.36],
+          "id": "oath",
+          "name": "Heilig",
+          "text": "Dein Segen begleitet die Gruppe.",
+          "colour": [1.0, 0.93, 0.68],
           "ranks": [
             {
-              "id": "steam_charge.ram.1",
-              "name": "Schleppnetz",
-              "text": "Zieht Gegner unterwegs mit.",
-              "category": "geometry",
+              "id": "steam_charge.oath.1",
+              "name": "Schutzgeleit",
+              "text": "Verbuendete, an denen du vorbeistuermst, erhalten einmal {trigger.amount} Schild und verlieren Verlangsamungen.",
+              "category": "status",
               "phase": "travel",
               "priority": 310,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "travel", "effect": "pull", "every": 1.5, "radius": 3.5, "amount": 1.3}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "travel", "effect": "relieve", "every": 1, "amount": 18, "radius": 3, "seconds": 6}],
+              "visual": {"arcs": 1}
             },
             {
-              "id": "steam_charge.ram.2",
-              "requires": "steam_charge.ram.1",
-              "name": "Prellbock",
-              "text": "Jeder Gerammte gibt {trigger.amount} Schild, bis zu {trigger.limit}-mal.",
-              "category": "status",
-              "phase": "travel",
-              "priority": 320,
-              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "hit", "effect": "shield", "amount": 6, "limit": 5}],
-              "visual": {"gears": 1}
-            },
-            {
-              "id": "steam_charge.ram.3",
-              "requires": "steam_charge.ram.2",
-              "name": "Dampfwand",
-              "text": "Am Ziel steht {ground.life} s eine Dampfwand, die um {ground.slow%} % bremst.",
+              "id": "steam_charge.oath.2",
+              "requires": "steam_charge.oath.1",
+              "name": "Geweihter Boden",
+              "text": "Am Ziel steht {ground.life} s lang ein Schutzfeld: {ground.guard%} % Schutz und einmal {ground.shield} Schild fuer alle darin.",
               "category": "deployable",
               "phase": "aftermath",
-              "priority": 330,
+              "priority": 320,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {
-                  "op": "trigger",
-                  "on": "finale",
-                  "effect": "zone",
-                  "zone": {"kind": "field", "life": 4, "radius": 4, "tick": 0.5, "slow": 0.5, "damage": 2}
-                }
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "ward", "life": 5, "radius": 4.5, "tick": 0.5, "guard": 0.25, "shield": 12}}
               ],
-              "visual": {"gears": 1}
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "steam_charge.oath.3",
+              "requires": "steam_charge.oath.2",
+              "name": "Fesseln des Lichts",
+              "text": "Fesseln aus Licht ziehen unterwegs jeden Gegner im Umkreis von {trigger.radius} m mit. Sie sind {trigger.stun} s betaeubt.",
+              "category": "geometry",
+              "phase": "travel",
+              "priority": 330,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "travel", "effect": "pull", "every": 2, "radius": 4.5, "amount": 2.5, "stun": 0.8}],
+              "visual": {"arcs": 1}
             }
           ]
         }
@@ -700,24 +736,26 @@
         {
           "id": "steam_charge.bridge.1",
           "name": "Feuerbremse",
-          "text": "Jede Ankunft setzt den Boden in Brand fuer {ground.life} s.",
+          "text": "Jede Ankunft setzt den Boden {ground.life} s lang in Brand.",
           "category": "secondary",
-          "phase": "effect",
+          "phase": "aftermath",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "zone", "zone": {"kind": "trail", "life": 3, "radius": 2.4, "tick": 0.5, "damage": 4}}],
-          "visual": {"embers": 1}
+          "operations": [
+            {"op": "trigger", "on": "stage_end", "effect": "zone", "zone": {"kind": "fire", "life": 3, "radius": 2.4, "tick": 0.5, "damage": 4, "burn": 4, "burnTime": 3, "maxAlive": 2}}
+          ],
+          "visual": {"ghosts": 1}
         },
         {
           "id": "steam_charge.bridge.2",
           "name": "Kesselpanzer",
           "text": "Beim Start erhaeltst du {trigger.amount} Schild.",
           "category": "secondary",
-          "phase": "effect",
+          "phase": "cast",
           "priority": 410,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 25, "seconds": 4}],
-          "visual": {"gears": 1}
+          "visual": {"embers": 1}
         },
         {
           "id": "steam_charge.bridge.3",
@@ -727,44 +765,50 @@
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "stack"},
-          "operations": [{"op": "multiply", "stat": "distance", "value": 1.15}, {"op": "add", "stat": "knockback", "value": 1}],
-          "visual": {"gears": 1}
+          "operations": [
+            {"op": "multiply", "stat": "distance", "value": 1.15},
+            {"op": "add", "stat": "knockback", "value": 1}
+          ],
+          "visual": {"arcs": 1}
         }
       ],
       "crown": {
         "id": "steam_charge.crown",
         "name": "Lokomotive",
-        "text": "Volldampf voraus: Der erste Aufprall verursacht {trigger.damage} Schaden und betaeubt.",
+        "text": "Volldampf voraus: Am Ziel nimmt jeder im Umkreis von {trigger.radius} m {trigger.damage} Schaden und ist {trigger.stun} s betaeubt.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
         "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "damage": 22, "radius": 4, "stun": 1}, {"op": "add", "stat": "pathWidth", "value": 0.6}],
+        "operations": [
+          {"op": "trigger", "on": "finale", "effect": "burst", "damage": 22, "radius": 4, "stun": 1},
+          {"op": "add", "stat": "pathWidth", "value": 0.6}
+        ],
         "animation": {"crouch": 0.06, "lean": 0.12, "reach": 0.2},
         "visual": {"gears": 1, "embers": 1, "size": 0.12}
       },
       "facets": [
         {"id": "distance", "name": "Dampf-Sprungfeder", "text": "+0,07 m Weg.", "add": {"distance": 0.071}},
         {"id": "cooldown", "name": "Dampf-Schmierung", "text": "-0,22 s Abklingzeit.", "add": {"cooldown": -0.22}},
-        {"id": "guardTime", "name": "Dampf-Ausdauer", "text": "+0,06 s laengerer Schutz.", "add": {"guardTime": 0.06}},
-        {"id": "meister0", "name": "Meisterschaft: Lenkung", "text": "+0,14 m Weg, -0,45 s Abklingzeit.", "add": {"distance": 0.14, "cooldown": -0.45}},
+        {"id": "guardTime", "name": "Dampf-Prellbock", "text": "+0,8 Schaden beim Aufprall Geworfener.", "add": {"slam": 0.8}},
+        {"id": "meister0", "name": "Meisterschaft: Seismisch", "text": "+0,14 m Weg, -0,45 s Abklingzeit.", "add": {"distance": 0.14, "cooldown": -0.45}},
         {"id": "wagnis0", "name": "Kesseldruck Rot", "text": "+0,29 m Weg, -1,36 Schaden.", "add": {"distance": 0.29, "damage": -1.36}},
         {"id": "damage", "name": "Dampf-Schliff", "text": "+0,57 Schaden.", "add": {"damage": 0.57}},
         {"id": "radius", "name": "Dampf-Weitung", "text": "+0,06 m Wirkungsradius.", "add": {"radius": 0.064}},
-        {"id": "dot_dotTime", "name": "Dampf-Wundbrand", "text": "+0,4 Blutung je s, +0,3 s laengere Blutung.", "add": {"dot": 0.4, "dotTime": 0.3}},
-        {"id": "grenze0", "name": "Grenzgang: Lenkung und Kessel", "text": "+0,14 m Weg, +1,13 Schaden.", "add": {"distance": 0.14, "damage": 1.13}},
-        {"id": "kniff1", "name": "Dampfkniff: Kessel", "text": "+0,8 Blutung je s, +0,6 s laengere Blutung, +0,57 Schaden.", "add": {"dot": 0.8, "dotTime": 0.6, "damage": 0.57}},
-        {"id": "meister1", "name": "Meisterschaft: Kessel", "text": "+1,13 Schaden, +0,13 m Wirkungsradius.", "add": {"damage": 1.13, "radius": 0.13}},
+        {"id": "dot_dotTime", "name": "Dampf-Glut", "text": "+0,4 Brandschaden je s, brennt 0,3 s laenger.", "add": {"dot": 0.4, "dotTime": 0.3}},
+        {"id": "grenze0", "name": "Grenzgang: Seismisch und Hitze", "text": "+0,14 m Weg, +1,13 Schaden.", "add": {"distance": 0.14, "damage": 1.13}},
+        {"id": "kniff1", "name": "Dampfkniff: Hitze", "text": "+0,8 Brandschaden je s, brennt 0,6 s laenger, +0,57 Schaden.", "add": {"dot": 0.8, "dotTime": 0.6, "damage": 0.57}},
+        {"id": "meister1", "name": "Meisterschaft: Hitze", "text": "+1,13 Schaden, +0,13 m Wirkungsradius.", "add": {"damage": 1.13, "radius": 0.13}},
         {"id": "wagnis1", "name": "Ohne Bremsen", "text": "+2,27 Schaden, -0,72 m Reichweite.", "add": {"damage": 2.27, "range": -0.72}},
         {"id": "pathWidth", "name": "Dampf-Breitseite", "text": "+0,03 m Breite im Weg.", "add": {"pathWidth": 0.031}},
         {"id": "knockback", "name": "Dampf-Rammstoss", "text": "+0,1 m Rueckstoss.", "add": {"knockback": 0.1}},
         {"id": "stun", "name": "Dampf-Schaedelklang", "text": "+0,05 s Betaeubung.", "add": {"stun": 0.05}},
-        {"id": "grenze1", "name": "Grenzgang: Kessel und Rammbock", "text": "+1,13 Schaden, +0,06 m Breite im Weg.", "add": {"damage": 1.13, "pathWidth": 0.062}},
-        {"id": "kniff2", "name": "Dampfkniff: Rammbock", "text": "+0,1 s Betaeubung, +0,03 m Breite im Weg.", "add": {"stun": 0.1, "pathWidth": 0.031}},
-        {"id": "meister2", "name": "Meisterschaft: Rammbock", "text": "+0,06 m Breite im Weg, +0,2 m Rueckstoss.", "add": {"pathWidth": 0.062, "knockback": 0.2}},
+        {"id": "grenze1", "name": "Grenzgang: Hitze und Heilig", "text": "+1,13 Schaden, +0,06 m Breite im Weg.", "add": {"damage": 1.13, "pathWidth": 0.062}},
+        {"id": "kniff2", "name": "Dampfkniff: Heilig", "text": "+0,1 s Betaeubung, +0,03 m Breite im Weg.", "add": {"stun": 0.1, "pathWidth": 0.031}},
+        {"id": "meister2", "name": "Meisterschaft: Heilig", "text": "+0,06 m Breite im Weg, +0,2 m Rueckstoss.", "add": {"pathWidth": 0.062, "knockback": 0.2}},
         {"id": "wagnis2", "name": "Eisenschaedel", "text": "+0,12 m Breite im Weg, -1,36 Schaden.", "add": {"pathWidth": 0.12, "damage": -1.36}},
-        {"id": "grenze2", "name": "Grenzgang: Rammbock und Lenkung", "text": "+0,06 m Breite im Weg, +0,14 m Weg.", "add": {"pathWidth": 0.062, "distance": 0.14}},
-        {"id": "kniff0", "name": "Dampfkniff: Lenkung", "text": "+0,12 s laengerer Schutz, +0,07 m Weg.", "add": {"guardTime": 0.12, "distance": 0.071}}
+        {"id": "grenze2", "name": "Grenzgang: Heilig und Seismisch", "text": "+0,06 m Breite im Weg, +0,14 m Weg.", "add": {"pathWidth": 0.062, "distance": 0.14}},
+        {"id": "kniff0", "name": "Dampfkniff: Seismisch", "text": "+1,6 Schaden beim Aufprall Geworfener, +0,07 m Weg.", "add": {"slam": 1.6, "distance": 0.071}}
       ],
       "web": [
         "distance * distance cooldown * cooldown guardTime * meister0",
@@ -799,149 +843,169 @@
     {
       "id": "seismic_hammer",
       "name": "Bebenhammer",
-      "hint": "Sprung: 30 Schaden in 4 m, betaeubt 1,5 s",
-      "motion": {"mode": "leap", "distance": 2.5, "start": 0.28, "end": 0.66, "accelerate": 0.1, "decelerate": 0.1, "height": 1.1},
-      "phases": {"impact": 0.66, "recovery": 0.86, "length": 1.2},
-      "cancel": {"chainFrom": 0.9, "moveFrom": 0.86},
+      "hint": "Sprung: Beben betaeubt und bremst Gegner",
+      "motion": {"mode": "leap", "distance": 4, "start": 0.28, "end": 0.74, "accelerate": 0.1, "decelerate": 0.1, "height": 1.6},
+      "phases": {"impact": 0.74, "recovery": 0.94, "length": 1.28},
+      "cancel": {"chainFrom": 0.98, "moveFrom": 0.94},
       "targeting": "soft_enemy",
-      "markers": [{"time": 0.28, "cue": "step", "vfx": "dust"}, {"time": 0.66, "cue": "burst", "vfx": "ground_crack", "shake": 0.9}],
-      "values": {"cooldown": 15, "range": 7, "radius": 4, "damage": 30.0, "threat": 2, "stun": 1.5, "slow": 0.3, "slowTime": 3},
+      "markers": [
+        {"time": 0.28, "cue": "step", "vfx": "dust"},
+        {"time": 0.74, "cue": "burst", "vfx": "ground_crack", "shake": 0.95, "weight": "finisher"}
+      ],
+      "values": {"cooldown": 14, "range": 8, "radius": 4.5, "damage": 42, "threat": 2, "stun": 1.5, "slow": 0.3, "slowTime": 3},
+      "burns": true,
+      "breath": {"gain": 1},
       "sounds": {"cast": "skill_leap", "impact": "impact_quake"},
       "directions": [
         {
-          "id": "leap",
-          "name": "Sprung",
-          "text": "Hoeher, weiter, noch einmal.",
-          "colour": [0.96, 0.72, 0.28],
+          "id": "flow",
+          "name": "Seismisch",
+          "text": "Ein Schlag, und die Erde bewegt sich.",
+          "colour": [0.62, 0.38, 0.19],
           "ranks": [
             {
-              "id": "seismic_hammer.leap.1",
-              "name": "Luftruder",
-              "text": "Der Sprung laesst sich in der Luft lenken und reicht 40 % weiter.",
+              "id": "seismic_hammer.flow.1",
+              "name": "Weites Beben",
+              "text": "Du springst {distance} m weit, bist im Flug unverwundbar, und das Beben reicht {radius} m weit.",
               "category": "movement",
               "phase": "travel",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "set", "stat": "turnRate", "value": 4}, {"op": "multiply", "stat": "distance", "value": 1.4}],
-              "visual": {"embers": 1}
+              "operations": [
+                {"op": "add", "stat": "radius", "value": 1.5},
+                {"op": "multiply", "stat": "distance", "value": 1.3},
+                {"op": "enable", "flag": "evasive"}
+              ],
+              "visual": {"ghosts": 1}
             },
             {
-              "id": "seismic_hammer.leap.2",
-              "requires": "seismic_hammer.leap.1",
-              "name": "Zweiter Satz",
-              "text": "Ein weiterer Sprung ueber {stage.distance} m mit einem zweiten Beben.",
+              "id": "seismic_hammer.flow.2",
+              "requires": "seismic_hammer.flow.1",
+              "name": "Kraterwurf",
+              "text": "Das Beben wirft Gegner {knockback} m weit. Wer dabei aufprallt, nimmt {slam} Schaden und bleibt laenger liegen.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 120,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [
+                {"op": "add", "stat": "knockback", "value": 3.2},
+                {"op": "add", "stat": "slam", "value": 18}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "seismic_hammer.flow.3",
+              "requires": "seismic_hammer.flow.2",
+              "name": "Dreifaches Beben",
+              "text": "Auf den Schlag folgen zwei weitere Spruenge ueber je {stage.distance} m, jeder mit 60 % der Kraft.",
               "category": "movement",
               "phase": "aftermath",
-              "priority": 120,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "leap", "aim": "forward", "distance": 2.2, "seconds": 0.4, "height": 0.9, "recast": 0.6}],
-              "visual": {"embers": 1}
-            },
-            {
-              "id": "seismic_hammer.leap.3",
-              "requires": "seismic_hammer.leap.2",
-              "name": "Schwerelos",
-              "text": "In der Luft unverwundbar. Der Sprung geht durch Gegner und fast doppelt so hoch.",
-              "category": "movement",
-              "phase": "travel",
               "priority": 130,
-              "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "evasive"}, {"op": "enable", "flag": "through_bodies"}, {"op": "multiply", "stat": "height", "value": 1.8}],
-              "animation": {"crouch": 0.08, "lean": 0.14},
-              "visual": {"embers": 1}
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "stage", "mode": "leap", "aim": "wish", "distance": 3.5, "seconds": 0.4, "pause": 0.12, "height": 1.3, "recast": 0.6},
+                {"op": "stage", "mode": "leap", "aim": "wish", "distance": 3.5, "seconds": 0.4, "pause": 0.12, "height": 1.3, "recast": 0.6}
+              ],
+              "animation": {"crouch": 0.06},
+              "visual": {"ghosts": 1}
             }
           ]
         },
         {
-          "id": "quake",
-          "name": "Beben",
-          "text": "Die Erde traegt den Schlag weiter.",
+          "id": "ember",
+          "name": "Hitze",
+          "text": "Unter dem Hammer bricht die Glut hervor.",
           "colour": [1.0, 0.36, 0.08],
           "ranks": [
             {
-              "id": "seismic_hammer.quake.1",
-              "name": "Zweite Welle",
-              "text": "Eine Nachwelle trifft {ground.radius} m weit mit {ground.damage} Schaden.",
-              "category": "geometry",
-              "phase": "aftermath",
+              "id": "seismic_hammer.ember.1",
+              "name": "Magmakrater",
+              "text": "Der Einschlag laesst {ground.life} s lang Lava zurueck, die auf {ground.grown} m waechst: {ground.damage} Schaden je Takt.",
+              "category": "deployable",
+              "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "echo", "life": 0.5, "radius": 5.5, "damage": 12}}],
+              "operations": [
+                {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "fire", "life": 5, "radius": 3, "tick": 0.5, "damage": 4, "burn": 5, "burnTime": 4, "growth": 1.5}}
+              ],
               "visual": {"embers": 1}
             },
             {
-              "id": "seismic_hammer.quake.2",
-              "requires": "seismic_hammer.quake.1",
-              "name": "Erdspalten",
-              "text": "{trigger.count} Risse schiessen nach vorn: je {trigger.damage} Schaden.",
-              "category": "projectile",
+              "id": "seismic_hammer.ember.2",
+              "requires": "seismic_hammer.ember.1",
+              "name": "Kettenbruch",
+              "text": "Wer am Beben stirbt, explodiert: {trigger.damage} Schaden im Umkreis von {trigger.radius} m. Stirbt dabei der naechste, explodiert auch er.",
+              "category": "secondary",
               "phase": "effect",
               "priority": 220,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "volley", "count": 5, "angle": 0.35, "damage": 9}],
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "kill", "effect": "burst", "vfx": "ground_crack", "depth": 1, "damage": 24, "radius": 3.5, "burn": 5, "burnTime": 4}
+              ],
               "visual": {"embers": 1}
             },
             {
-              "id": "seismic_hammer.quake.3",
-              "requires": "seismic_hammer.quake.2",
-              "name": "Kettenbruch",
-              "text": "Erschlagene Gegner bersten: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, auch in Kette.",
-              "category": "secondary",
+              "id": "seismic_hammer.ember.3",
+              "requires": "seismic_hammer.ember.2",
+              "name": "Vulkan",
+              "text": "Der Boden reisst {ground.radius} m weit auf und bricht nach {ground.fuse} s aus: {ground.damage} Schaden, je Brennendem {ground.fuel} mehr.",
+              "category": "deployable",
               "phase": "aftermath",
               "priority": 230,
-              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "kill", "effect": "burst", "damage": 20, "radius": 3.2, "depth": 1, "limit": 4}],
-              "visual": {"embers": 1, "size": 0.12}
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "rift", "life": 4, "radius": 7, "tick": 0.6, "damage": 48, "fuse": 1.6, "fuel": 8, "burn": 5, "burnTime": 4}}
+              ],
+              "animation": {"crouch": 0.08},
+              "visual": {"embers": 1}
             }
           ]
         },
         {
-          "id": "foundation",
-          "name": "Fundament",
-          "text": "Wo der Hammer faellt, steht die Gruppe.",
-          "colour": [1.0, 0.82, 0.36],
+          "id": "oath",
+          "name": "Heilig",
+          "text": "Der Hammer weiht den Boden.",
+          "colour": [1.0, 0.93, 0.68],
           "ranks": [
             {
-              "id": "seismic_hammer.foundation.1",
-              "name": "Schwerefeld",
-              "text": "Zieht beim Ausholen Gegner aus {trigger.radius} m heran.",
+              "id": "seismic_hammer.oath.1",
+              "name": "Ruf des Lichts",
+              "text": "Vor dem Sprung zieht das Licht Gegner aus {trigger.radius} m bis zu {trigger.amount} m heran.",
               "category": "geometry",
               "phase": "cast",
               "priority": 310,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 7.5, "amount": 2.5}],
-              "visual": {"gears": 1}
+              "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 7, "amount": 3.5}],
+              "visual": {"arcs": 1}
             },
             {
-              "id": "seismic_hammer.foundation.2",
-              "requires": "seismic_hammer.foundation.1",
-              "name": "Bollwerkpflicht",
-              "text": "Der Einschlag gibt Verbuendeten im Umkreis von {trigger.radius} m {trigger.amount%} % Schutz fuer {trigger.seconds} s.",
-              "category": "status",
+              "id": "seismic_hammer.oath.2",
+              "requires": "seismic_hammer.oath.1",
+              "name": "Heilkreis",
+              "text": "Der Einschlag stellt {ground.life} s lang ein Schutzfeld auf: {ground.guard%} % Schutz und {ground.heal} Heilung je s fuer alle darin.",
+              "category": "deployable",
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "guard", "amount": 0.25, "seconds": 3, "radius": 6}],
-              "visual": {"gears": 1}
+              "operations": [
+                {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "ward", "life": 6, "radius": 5, "tick": 1, "guard": 0.25, "heal": 4}}
+              ],
+              "visual": {"arcs": 1}
             },
             {
-              "id": "seismic_hammer.foundation.3",
-              "requires": "seismic_hammer.foundation.2",
-              "name": "Truemmerfeld",
-              "text": "Hinterlaesst {ground.life} s Truemmer: bremst um {ground.slow%} % und deckt die Gruppe.",
-              "category": "deployable",
+              "id": "seismic_hammer.oath.3",
+              "requires": "seismic_hammer.oath.2",
+              "name": "Demut",
+              "text": "Gegner im Umkreis von {trigger.radius} m schlagen {trigger.seconds} s lang {trigger.amount%} % schwaecher zu und greifen dich an.",
+              "category": "status",
               "phase": "effect",
               "priority": 330,
-              "compatibility": {"overlap": "sequence"},
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {
-                  "op": "trigger",
-                  "on": "effect",
-                  "effect": "zone",
-                  "zone": {"kind": "field", "life": 5, "radius": 4, "tick": 0.5, "slow": 0.5, "guard": 0.15, "damage": 2}
-                }
+                {"op": "trigger", "on": "effect", "effect": "weaken", "radius": 8, "amount": 0.3, "seconds": 6},
+                {"op": "add", "stat": "taunt", "value": 4}
               ],
-              "visual": {"gears": 1}
+              "visual": {"arcs": 1}
             }
           ]
         }
@@ -950,35 +1014,38 @@
         {
           "id": "seismic_hammer.bridge.1",
           "name": "Aufschlagkrater",
-          "text": "Jede Landung laesst {ground.life} s einen Krater zurueck.",
+          "text": "Jede Landung schleudert Glut hoch: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
           "category": "secondary",
-          "phase": "effect",
+          "phase": "aftermath",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "zone", "zone": {"kind": "trail", "life": 4, "radius": 3, "tick": 0.6, "damage": 4, "slow": 0.3}}],
-          "visual": {"embers": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 10, "radius": 3.5, "burn": 4, "burnTime": 3}],
+          "visual": {"ghosts": 1}
         },
         {
           "id": "seismic_hammer.bridge.2",
           "name": "Grundbeben",
-          "text": "Betaeubt laenger.",
+          "text": "Betaeubt laenger und reicht weiter.",
           "category": "damage",
           "phase": "effect",
           "priority": 410,
           "compatibility": {"overlap": "stack"},
-          "operations": [{"op": "add", "stat": "stun", "value": 0.5}, {"op": "add", "stat": "radius", "value": 0.6}],
-          "visual": {"gears": 1}
+          "operations": [
+            {"op": "add", "stat": "stun", "value": 0.5},
+            {"op": "add", "stat": "radius", "value": 0.6}
+          ],
+          "visual": {"embers": 1}
         },
         {
           "id": "seismic_hammer.bridge.3",
           "name": "Schwerer Fall",
-          "text": "Vor dem Sprung zieht es die Gegner zu dir heran.",
+          "text": "Jede Landung gibt Verbuendeten im Umkreis von {trigger.radius} m {trigger.amount} Schild.",
           "category": "secondary",
-          "phase": "effect",
+          "phase": "aftermath",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 6, "amount": 2}],
-          "visual": {"gears": 1}
+          "operations": [{"op": "trigger", "on": "stage_end", "effect": "shield", "amount": 12, "radius": 6}],
+          "visual": {"arcs": 1}
         }
       ],
       "crown": {
@@ -989,7 +1056,10 @@
         "phase": "aftermath",
         "priority": 500,
         "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 10, "damage": 9, "radius": 9}, {"op": "add", "stat": "damage", "value": 10}],
+        "operations": [
+          {"op": "trigger", "on": "finale", "effect": "volley", "count": 10, "damage": 9, "radius": 9},
+          {"op": "add", "stat": "damage", "value": 10}
+        ],
         "animation": {"crouch": 0.06, "lean": 0.12, "reach": 0.2},
         "visual": {"gears": 1, "embers": 1, "size": 0.12}
       },
@@ -997,24 +1067,24 @@
         {"id": "distance", "name": "Beben-Sprungfeder", "text": "+0,03 m Weg.", "add": {"distance": 0.03}},
         {"id": "cooldown", "name": "Beben-Schwungrad", "text": "-0,38 s Abklingzeit.", "add": {"cooldown": -0.38}},
         {"id": "threat", "name": "Beben-Herausforderung", "text": "+0,12 Bedrohung.", "add": {"threat": 0.12}},
-        {"id": "meister0", "name": "Meisterschaft: Sprung", "text": "+0,06 m Weg, -0,75 s Abklingzeit.", "add": {"distance": 0.06, "cooldown": -0.75}},
+        {"id": "meister0", "name": "Meisterschaft: Seismisch", "text": "+0,06 m Weg, -0,75 s Abklingzeit.", "add": {"distance": 0.06, "cooldown": -0.75}},
         {"id": "wagnis0", "name": "Ein Schlag", "text": "+0,12 m Weg, -2,4 Schaden.", "add": {"distance": 0.12, "damage": -2.4}},
         {"id": "damage", "name": "Beben-Biss", "text": "+1 Schaden.", "add": {"damage": 1.0}},
         {"id": "radius", "name": "Beben-Ausladung", "text": "+0,12 m Wirkungsradius.", "add": {"radius": 0.12}},
         {"id": "knockback", "name": "Beben-Rammstoss", "text": "+0,12 m Rueckstoss.", "add": {"knockback": 0.12}},
-        {"id": "grenze0", "name": "Grenzgang: Sprung und Beben", "text": "+0,06 m Weg, +2 Schaden.", "add": {"distance": 0.06, "damage": 2.0}},
-        {"id": "kniff1", "name": "Bebenkniff: Beben", "text": "+0,24 m Rueckstoss, +1 Schaden.", "add": {"knockback": 0.24, "damage": 1.0}},
-        {"id": "meister1", "name": "Meisterschaft: Beben", "text": "+2 Schaden, +0,23 m Wirkungsradius.", "add": {"damage": 2.0, "radius": 0.23}},
+        {"id": "grenze0", "name": "Grenzgang: Seismisch und Hitze", "text": "+0,06 m Weg, +2 Schaden.", "add": {"distance": 0.06, "damage": 2.0}},
+        {"id": "kniff1", "name": "Bebenkniff: Hitze", "text": "+0,24 m Rueckstoss, +1 Schaden.", "add": {"knockback": 0.24, "damage": 1.0}},
+        {"id": "meister1", "name": "Meisterschaft: Hitze", "text": "+2 Schaden, +0,23 m Wirkungsradius.", "add": {"damage": 2.0, "radius": 0.23}},
         {"id": "wagnis1", "name": "Lange Ausholung", "text": "+4 Schaden, -0,56 m Reichweite.", "add": {"damage": 4.0, "range": -0.56}},
         {"id": "stun", "name": "Beben-Schaedelklang", "text": "+0,02 s Betaeubung.", "add": {"stun": 0.024}},
         {"id": "slow", "name": "Beben-Bleigewicht", "text": "+1,7 % Verlangsamung.", "add": {"slow": 0.017}},
         {"id": "slowTime", "name": "Beben-Zaehfluss", "text": "+0,36 s laenger verlangsamt.", "add": {"slowTime": 0.36}},
-        {"id": "grenze1", "name": "Grenzgang: Beben und Fundament", "text": "+2 Schaden, +0,05 s Betaeubung.", "add": {"damage": 2.0, "stun": 0.048}},
-        {"id": "kniff2", "name": "Bebenkniff: Fundament", "text": "+0,72 s laenger verlangsamt, +0,02 s Betaeubung.", "add": {"slowTime": 0.72, "stun": 0.024}},
-        {"id": "meister2", "name": "Meisterschaft: Fundament", "text": "+0,05 s Betaeubung, +3,3 % Verlangsamung.", "add": {"stun": 0.048, "slow": 0.033}},
+        {"id": "grenze1", "name": "Grenzgang: Hitze und Heilig", "text": "+2 Schaden, +0,05 s Betaeubung.", "add": {"damage": 2.0, "stun": 0.048}},
+        {"id": "kniff2", "name": "Bebenkniff: Heilig", "text": "+0,72 s laenger verlangsamt, +0,02 s Betaeubung.", "add": {"slowTime": 0.72, "stun": 0.024}},
+        {"id": "meister2", "name": "Meisterschaft: Heilig", "text": "+0,05 s Betaeubung, +3,3 % Verlangsamung.", "add": {"stun": 0.048, "slow": 0.033}},
         {"id": "wagnis2", "name": "Tiefer Stein", "text": "+0,1 s Betaeubung, -2,4 Schaden.", "add": {"stun": 0.095, "damage": -2.4}},
-        {"id": "grenze2", "name": "Grenzgang: Fundament und Sprung", "text": "+0,05 s Betaeubung, +0,06 m Weg.", "add": {"stun": 0.048, "distance": 0.06}},
-        {"id": "kniff0", "name": "Bebenkniff: Sprung", "text": "+0,24 Bedrohung, +0,03 m Weg.", "add": {"threat": 0.24, "distance": 0.03}}
+        {"id": "grenze2", "name": "Grenzgang: Heilig und Seismisch", "text": "+0,05 s Betaeubung, +0,06 m Weg.", "add": {"stun": 0.048, "distance": 0.06}},
+        {"id": "kniff0", "name": "Bebenkniff: Seismisch", "text": "+0,24 Bedrohung, +0,03 m Weg.", "add": {"threat": 0.24, "distance": 0.03}}
       ],
       "web": [
         "distance * distance cooldown * cooldown threat * meister0",
@@ -1049,7 +1119,7 @@
     {
       "id": "fortress_protocol",
       "name": "Festungsprotokoll",
-      "hint": "Aura fuer 10 s: 35 % Schutz und 45 Schild in 7 m",
+      "hint": "Aura: schuetzt alle, verbraucht den Druck",
       "motion": {"mode": "shielded_advance", "distance": 2, "start": 0.35, "end": 0.75, "accelerate": 0.3, "decelerate": 0.4},
       "phases": {"impact": 0.8, "recovery": 1.05, "length": 1.4},
       "cancel": {"chainFrom": 1, "moveFrom": 0.95},
@@ -1061,156 +1131,150 @@
         {"time": 0.8, "cue": "burst"},
         {"time": 0.8, "cue": "deploy"}
       ],
-      "values": {
-        "cooldown": 75,
-        
-        "range": 8,
-        "radius": 7,
-        "allyRadius": 7,
-        "damage": 12,
-        "shield": 45,
-        "guard": 0.5,
-        "guardTime": 10.0,
-        "allyGuard": 0.35,
-        "threat": 4,
-        "taunt": 5
-      },
-      "zone": {"kind": "aura", "life": 10.0, "radius": 7, "tick": 0.5, "guard": 0.35, "follows": true},
+      "values": {"cooldown": 30, "range": 8, "radius": 7, "allyRadius": 7, "damage": 24, "shield": 40, "guard": 0.5, "guardTime": 8, "allyGuard": 0.3, "threat": 4, "taunt": 5},
+      "burns": true,
+      "breath": {"power": 0.25},
+      "zone": {"kind": "aura", "life": 8, "radius": 7, "tick": 0.5, "guard": 0.3, "follows": true},
       "sounds": {"cast": "skill_empower", "impact": "impact_shield"},
       "directions": [
         {
-          "id": "march",
-          "name": "Marsch",
-          "text": "Die Festung geht mit.",
-          "colour": [0.96, 0.72, 0.28],
+          "id": "flow",
+          "name": "Seismisch",
+          "text": "Die Festung laesst die Erde beben.",
+          "colour": [0.62, 0.38, 0.19],
           "ranks": [
             {
-              "id": "fortress_protocol.march.1",
-              "name": "Schwenkbare Festung",
-              "text": "Der Vormarsch folgt deiner Eingabe und reicht 50 % weiter.",
-              "category": "movement",
-              "phase": "cast",
-              "priority": 110,
-              "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "any_direction"}, {"op": "multiply", "stat": "distance", "value": 1.5}],
-              "visual": {"embers": 1}
-            },
-            {
-              "id": "fortress_protocol.march.2",
-              "requires": "fortress_protocol.march.1",
-              "name": "Sturmschritt",
-              "text": "Du rueckst weitere {stage.distance} m vor und schuetzt noch einmal.",
-              "category": "movement",
+              "id": "fortress_protocol.flow.1",
+              "name": "Grollende Erde",
+              "text": "Solange die Aura steht, bebt der Boden jede halbe Sekunde: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, und Gegner laufen langsamer.",
+              "category": "secondary",
               "phase": "aftermath",
-              "priority": 120,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "shielded_advance", "aim": "wish", "distance": 3, "seconds": 0.5, "recast": 0.5}],
-              "visual": {"embers": 1}
+              "priority": 110,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "burst", "damage": 4, "radius": 6, "slow": 0.3, "slowTime": 1}],
+              "visual": {"ghosts": 1}
             },
             {
-              "id": "fortress_protocol.march.3",
-              "requires": "fortress_protocol.march.2",
-              "name": "Marschbefehl",
-              "text": "Verbuendete im Umkreis von {trigger.radius} m laufen {trigger.seconds} s lang {trigger.amount%} % schneller.",
+              "id": "fortress_protocol.flow.2",
+              "requires": "fortress_protocol.flow.1",
+              "name": "Unverrueckbar",
+              "text": "Wer dich schlaegt, fliegt {trigger.knockback} m zurueck. Prallt er auf, nimmt er {slam} Schaden.",
               "category": "status",
+              "phase": "effect",
+              "priority": 120,
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [
+                {"op": "add", "stat": "slam", "value": 16},
+                {"op": "trigger", "on": "warded", "effect": "burst", "vfx": "ground_crack", "damage": 8, "radius": 3, "knockback": 3}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "fortress_protocol.flow.3",
+              "requires": "fortress_protocol.flow.2",
+              "name": "Weltbeben",
+              "text": "Endet die Aura, bricht der Boden auf: {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.stun} s Betaeubung.",
+              "category": "secondary",
               "phase": "aftermath",
               "priority": 130,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 8, "radius": 8}],
-              "visual": {"embers": 1}
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [
+                {"op": "trigger", "on": "zone_end", "effect": "burst", "vfx": "ground_crack", "damage": 60, "radius": 9, "stun": 1.5, "knockback": 2}
+              ],
+              "visual": {"ghosts": 1}
             }
           ]
         },
         {
-          "id": "battery",
-          "name": "Geschuetze",
-          "text": "Die Festung schiesst.",
+          "id": "ember",
+          "name": "Hitze",
+          "text": "Die Festung steht in Flammen.",
           "colour": [1.0, 0.36, 0.08],
           "ranks": [
             {
-              "id": "fortress_protocol.battery.1",
-              "name": "Bordkanone",
-              "text": "Jeder Takt der Aura trifft {trigger.count} Gegner mit {trigger.damage} Schaden.",
-              "category": "secondary",
+              "id": "fortress_protocol.ember.1",
+              "name": "Hochofen",
+              "text": "Die Aura glueht: Gegner im Umkreis von {zone.radius} m nehmen {zone.damage} Schaden je Takt und brennen {zone.burnTime} s lang mit {zone.burn} Schaden je s.",
+              "category": "deployable",
               "phase": "effect",
               "priority": 210,
-              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "chain", "count": 1, "damage": 5, "radius": 7}],
+              "compatibility": {"overlap": "stack", "needs": ["zone"]},
+              "operations": [
+                {"op": "add", "stat": "zone.damage", "value": 3},
+                {"op": "add", "stat": "zone.burn", "value": 5},
+                {"op": "add", "stat": "zone.burnTime", "value": 4}
+              ],
               "visual": {"embers": 1}
             },
             {
-              "id": "fortress_protocol.battery.2",
-              "requires": "fortress_protocol.battery.1",
+              "id": "fortress_protocol.ember.2",
+              "requires": "fortress_protocol.ember.1",
               "name": "Reaktivpanzer",
-              "text": "Abgewehrte Angriffe explodieren: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "text": "Jeder Schlag gegen dich loest eine Explosion aus: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
               "category": "secondary",
-              "phase": "aftermath",
+              "phase": "effect",
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 11, "radius": 4}],
+              "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 14, "radius": 3.5, "burn": 5, "burnTime": 4}],
               "visual": {"embers": 1}
             },
             {
-              "id": "fortress_protocol.battery.3",
-              "requires": "fortress_protocol.battery.2",
-              "name": "Letzte Salve",
-              "text": "Endet die Aura, faellt die Festung: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, {trigger.stun} s Betaeubung.",
-              "category": "secondary",
+              "id": "fortress_protocol.ember.3",
+              "requires": "fortress_protocol.ember.2",
+              "name": "Letzte Schmelze",
+              "text": "Endet die Aura, ueberhitzen alle Brennenden im Umkreis von {trigger.radius} m und platzen nach {trigger.seconds} s: {trigger.damage} Schaden plus das doppelte Restfeuer.",
+              "category": "status",
               "phase": "aftermath",
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 45, "radius": 7, "stun": 1.5, "vfx": "ground_crack"}],
-              "visual": {"embers": 1, "size": 0.12}
+              "operations": [
+                {"op": "trigger", "on": "zone_end", "effect": "overheat", "damage": 36, "seconds": 1.5, "radius": 9},
+                {"op": "trigger", "on": "overheated", "effect": "burst", "damage": 16, "radius": 3, "burn": 4, "burnTime": 4}
+              ],
+              "visual": {"embers": 1}
             }
           ]
         },
         {
-          "id": "citadel",
-          "name": "Zitadelle",
-          "text": "Ein sicherer Ort.",
-          "colour": [1.0, 0.82, 0.36],
+          "id": "oath",
+          "name": "Heilig",
+          "text": "Das Licht laesst niemanden fallen.",
+          "colour": [1.0, 0.93, 0.68],
           "ranks": [
             {
-              "id": "fortress_protocol.citadel.1",
-              "name": "Lazarett",
-              "text": "Jeder Takt der Aura heilt Verbuendete im Umkreis von {trigger.radius} m um {trigger.heal}.",
-              "category": "secondary",
-              "phase": "effect",
+              "id": "fortress_protocol.oath.1",
+              "name": "Heiliger Schein",
+              "text": "Die Aura heilt jede halbe Sekunde alle im Umkreis von {trigger.radius} m um {trigger.heal}.",
+              "category": "status",
+              "phase": "aftermath",
               "priority": 310,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [{"op": "trigger", "on": "zone_tick", "effect": "mend", "heal": 2.5, "radius": 7}],
-              "visual": {"gears": 1}
+              "visual": {"arcs": 1}
             },
             {
-              "id": "fortress_protocol.citadel.2",
-              "requires": "fortress_protocol.citadel.1",
-              "name": "Grundstein",
-              "text": "Am Aufbauort bleibt {ground.life} s eine Barriere mit {ground.guard%} % Schutz.",
-              "category": "deployable",
-              "phase": "effect",
+              "id": "fortress_protocol.oath.2",
+              "requires": "fortress_protocol.oath.1",
+              "name": "Schutzpatron",
+              "text": "In der Aura traegst du {trigger.amount%} % des Schadens deiner Verbuendeten.",
+              "category": "status",
+              "phase": "aftermath",
               "priority": 320,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [
-                {
-                  "op": "trigger",
-                  "on": "effect",
-                  "effect": "zone",
-                  "zone": {"kind": "ward", "life": 10, "radius": 5, "tick": 0.5, "guard": 0.3, "heal": 2}
-                }
-              ],
-              "visual": {"gears": 1}
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "bond", "amount": 0.35, "seconds": 0.8, "radius": 8}],
+              "visual": {"arcs": 1}
             },
             {
-              "id": "fortress_protocol.citadel.3",
-              "requires": "fortress_protocol.citadel.2",
-              "name": "Kesselkreislauf",
-              "text": "Jeder Takt der Aura gibt {trigger.seconds} s Abklingzeit zurueck.",
-              "category": "resource",
+              "id": "fortress_protocol.oath.3",
+              "requires": "fortress_protocol.oath.2",
+              "name": "Unbezwingbar",
+              "text": "{trigger.seconds} s lang kann niemand im Umkreis von {trigger.radius} m fallen, auch du nicht.",
+              "category": "status",
               "phase": "effect",
               "priority": 330,
-              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "refund", "seconds": 0.4}],
-              "visual": {"gears": 1}
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "undying", "seconds": 4, "radius": 10}],
+              "visual": {"arcs": 1}
             }
           ]
         }
@@ -1221,69 +1285,76 @@
           "name": "Waffenmarsch",
           "text": "Jede Ankunft feuert {trigger.count} Nieten mit je {trigger.damage} Schaden ab.",
           "category": "secondary",
-          "phase": "effect",
+          "phase": "aftermath",
           "priority": 400,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "stage_end", "effect": "volley", "count": 6, "damage": 6, "radius": 9}],
-          "visual": {"embers": 1}
+          "visual": {"ghosts": 1}
         },
         {
           "id": "fortress_protocol.bridge.2",
           "name": "Bunker",
-          "text": "Mehr Schild.",
-          "category": "damage",
+          "text": "Mehr Schild, und die Aura haelt laenger.",
+          "category": "status",
           "phase": "effect",
           "priority": 410,
           "compatibility": {"overlap": "stack"},
-          "operations": [{"op": "add", "stat": "shield", "value": 20}, {"op": "add", "stat": "zone.life", "value": 2}],
-          "visual": {"gears": 1}
+          "operations": [
+            {"op": "add", "stat": "shield", "value": 15},
+            {"op": "add", "stat": "zone.life", "value": 2}
+          ],
+          "visual": {"embers": 1}
         },
         {
           "id": "fortress_protocol.bridge.3",
           "name": "Vorruecken",
-          "text": "Die ganze Gruppe macht {trigger.amount%} % mehr Schaden.",
+          "text": "Die ganze Gruppe macht {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.",
           "category": "secondary",
           "phase": "effect",
           "priority": 420,
           "compatibility": {"overlap": "sequence"},
           "operations": [{"op": "trigger", "on": "effect", "effect": "empower", "amount": 0.15, "seconds": 8, "radius": 10}],
-          "visual": {"gears": 1}
+          "visual": {"arcs": 1}
         }
       ],
       "crown": {
         "id": "fortress_protocol.crown",
-        "name": "Unbezwingbar",
-        "text": "Die Festung heilt, schuetzt und bleibt laenger.",
+        "name": "Zitadelle",
+        "text": "Die Festung heilt alle im Umkreis von {trigger.radius} m um {trigger.heal}, schuetzt und bleibt laenger.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
         "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "heal": 30, "radius": 8}, {"op": "add", "stat": "guardTime", "value": 4}, {"op": "add", "stat": "zone.life", "value": 3}],
+        "operations": [
+          {"op": "trigger", "on": "finale", "effect": "mend", "heal": 30, "radius": 8},
+          {"op": "add", "stat": "guardTime", "value": 4},
+          {"op": "add", "stat": "zone.life", "value": 3}
+        ],
         "animation": {"crouch": 0.06, "lean": 0.12, "reach": 0.2},
         "visual": {"gears": 1, "embers": 1, "size": 0.12}
       },
       "facets": [
         {"id": "distance", "name": "Bollwerk-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
         {"id": "allyRadius", "name": "Bollwerk-Rufweite", "text": "+0,2 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.2}},
-        {"id": "cooldown", "name": "Bollwerk-Schwungrad", "text": "-2,25 s Abklingzeit.", "add": {"cooldown": -2.25}},
-        {"id": "meister0", "name": "Meisterschaft: Marsch", "text": "+0,05 m Weg, +0,41 m Radius fuer Verbuendete.", "add": {"distance": 0.048, "allyRadius": 0.41}},
+        {"id": "cooldown", "name": "Bollwerk-Schwungrad", "text": "-0,8 s Abklingzeit.", "add": {"cooldown": -0.8}},
+        {"id": "meister0", "name": "Meisterschaft: Seismisch", "text": "+0,05 m Weg, +0,41 m Radius fuer Verbuendete.", "add": {"distance": 0.048, "allyRadius": 0.41}},
         {"id": "wagnis0", "name": "Alles auf die Mauer", "text": "+0,1 m Weg, -0,96 Schaden.", "add": {"distance": 0.095, "damage": -0.96}},
         {"id": "damage", "name": "Bollwerk-Biss", "text": "+0,4 Schaden.", "add": {"damage": 0.4}},
         {"id": "radius", "name": "Bollwerk-Ausladung", "text": "+0,2 m Wirkungsradius.", "add": {"radius": 0.2}},
         {"id": "zone_radius", "name": "Bollwerk-Bannweite", "text": "+0,24 m groessere Zone.", "add": {"zone.radius": 0.24}},
-        {"id": "grenze0", "name": "Grenzgang: Marsch und Geschuetze", "text": "+0,05 m Weg, +0,8 Schaden.", "add": {"distance": 0.048, "damage": 0.8}},
-        {"id": "kniff1", "name": "Bollwerkkniff: Geschuetze", "text": "+0,49 m groessere Zone, +0,4 Schaden.", "add": {"zone.radius": 0.49, "damage": 0.4}},
-        {"id": "meister1", "name": "Meisterschaft: Geschuetze", "text": "+0,8 Schaden, +0,41 m Wirkungsradius.", "add": {"damage": 0.8, "radius": 0.41}},
+        {"id": "grenze0", "name": "Grenzgang: Seismisch und Hitze", "text": "+0,05 m Weg, +0,8 Schaden.", "add": {"distance": 0.048, "damage": 0.8}},
+        {"id": "kniff1", "name": "Bollwerkkniff: Hitze", "text": "+0,49 m groessere Zone, +0,4 Schaden.", "add": {"zone.radius": 0.49, "damage": 0.4}},
+        {"id": "meister1", "name": "Meisterschaft: Hitze", "text": "+0,8 Schaden, +0,41 m Wirkungsradius.", "add": {"damage": 0.8, "radius": 0.41}},
         {"id": "wagnis1", "name": "Kanonenfutter", "text": "+1,6 Schaden, -0,64 m Reichweite.", "add": {"damage": 1.6, "range": -0.64}},
         {"id": "shield", "name": "Bollwerk-Panzerhaut", "text": "+1,5 Schild.", "add": {"shield": 1.5}},
         {"id": "guardTime", "name": "Bollwerk-Ausdauer", "text": "+0,5 s laengerer Schutz.", "add": {"guardTime": 0.5}},
         {"id": "zone_life", "name": "Bollwerk-Bestand", "text": "+0,5 s laengere Dauer.", "add": {"zone.life": 0.5}},
-        {"id": "grenze1", "name": "Grenzgang: Geschuetze und Zitadelle", "text": "+0,8 Schaden, +3 Schild.", "add": {"damage": 0.8, "shield": 3.0}},
-        {"id": "kniff2", "name": "Bollwerkkniff: Zitadelle", "text": "+1 s laengere Dauer, +1,5 Schild.", "add": {"zone.life": 1.0, "shield": 1.5}},
-        {"id": "meister2", "name": "Meisterschaft: Zitadelle", "text": "+3 Schild, +1 s laengerer Schutz.", "add": {"shield": 3.0, "guardTime": 1.0}},
+        {"id": "grenze1", "name": "Grenzgang: Hitze und Heilig", "text": "+0,8 Schaden, +3 Schild.", "add": {"damage": 0.8, "shield": 3.0}},
+        {"id": "kniff2", "name": "Bollwerkkniff: Heilig", "text": "+1 s laengere Dauer, +1,5 Schild.", "add": {"zone.life": 1.0, "shield": 1.5}},
+        {"id": "meister2", "name": "Meisterschaft: Heilig", "text": "+3 Schild, +1 s laengerer Schutz.", "add": {"shield": 3.0, "guardTime": 1.0}},
         {"id": "wagnis2", "name": "Versiegelte Tore", "text": "+6 Schild, -0,96 Schaden.", "add": {"shield": 6.0, "damage": -0.96}},
-        {"id": "grenze2", "name": "Grenzgang: Zitadelle und Marsch", "text": "+3 Schild, +0,05 m Weg.", "add": {"shield": 3.0, "distance": 0.048}},
-        {"id": "kniff0", "name": "Bollwerkkniff: Marsch", "text": "-4,5 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -4.5, "distance": 0.024}}
+        {"id": "grenze2", "name": "Grenzgang: Heilig und Seismisch", "text": "+3 Schild, +0,05 m Weg.", "add": {"shield": 3.0, "distance": 0.048}},
+        {"id": "kniff0", "name": "Bollwerkkniff: Seismisch", "text": "-1,6 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -1.6, "distance": 0.024}}
       ],
       "web": [
         "distance * distance allyRadius * allyRadius cooldown * meister0",

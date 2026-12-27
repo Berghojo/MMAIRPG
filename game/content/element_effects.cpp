@@ -15,7 +15,7 @@ constexpr float BELONGS_TO_BODY = 1.6f;
 Vec3 leaning(float around, float tilt) { return Vec3{std::sin(around), 0, std::cos(around)} * std::sin(tilt) + Vec3{0, std::cos(tilt), 0}; }
 
 bool isSeal(EffectKind kind) { return kind == EffectKind::GroundRune || kind == EffectKind::MoonSeal; }
-bool isFlatCircle(EffectKind kind) { return isSeal(kind) || kind == EffectKind::GroundCrack || kind == EffectKind::Shockwave; }
+bool isFlatCircle(EffectKind kind, Element element) { return isSeal(kind) || (kind == EffectKind::GroundCrack && element != Element::Quake) || kind == EffectKind::Shockwave; }
 
 void colour(EffectShape& shape, Element element) {
     shape.color = elementColours(element).tone;
@@ -109,6 +109,8 @@ ElementColours elementColours(Element element) {
         case Element::Nature: return {{0.05f, 0.5f, 0.16f}, {0.52f, 1.0f, 0.4f}};
         case Element::Shadow: return {{0.24f, 0.03f, 0.46f}, {0.78f, 0.3f, 1.0f}};
         case Element::Steam: return {{0.74f, 0.84f, 0.92f}, {0.96f, 0.99f, 1.0f}};
+        case Element::Quake: return {{0.5f, 0.3f, 0.15f}, {0.86f, 0.58f, 0.34f}};
+        case Element::Holy: return {{1.0f, 0.8f, 0.38f}, {1.0f, 0.97f, 0.84f}};
         case Element::Frost: break;
     }
     return {{0.08f, 0.4f, 0.95f}, {0.74f, 0.94f, 1.0f}};
@@ -119,7 +121,7 @@ void embodyCircles(std::vector<EffectShape>& shapes, size_t first, Element eleme
     int circles = 0;
     for (size_t i = first; i < drawn; ++i) {
         if (shapes[i].kind == EffectKind::Slash) colour(shapes[i], element);
-        if (!isFlatCircle(shapes[i].kind) || circles >= MOST_EMBODIED_CIRCLES) continue;
+        if (!isFlatCircle(shapes[i].kind, element) || circles >= MOST_EMBODIED_CIRCLES) continue;
         ++circles;
         const EffectShape circle = shapes[i];
         Embodiment work{shapes, element, body, seconds};
@@ -127,7 +129,7 @@ void embodyCircles(std::vector<EffectShape>& shapes, size_t first, Element eleme
         else if (circle.kind == EffectKind::Shockwave) work.wave(circle);
         else work.eruption(circle);
     }
-    shapes.erase(std::remove_if(shapes.begin() + std::ptrdiff_t(first), shapes.begin() + std::ptrdiff_t(drawn), [](const EffectShape& s) { return isFlatCircle(s.kind); }),
+    shapes.erase(std::remove_if(shapes.begin() + std::ptrdiff_t(first), shapes.begin() + std::ptrdiff_t(drawn), [&](const EffectShape& s) { return isFlatCircle(s.kind, element); }),
                  shapes.begin() + std::ptrdiff_t(drawn));
 }
 

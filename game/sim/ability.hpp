@@ -268,6 +268,7 @@ enum class TriggerEvent : uint8_t {
     ZoneEnd,
     Warded,    // an attack is evaded or met by the ability's guard
     Pulse,
+    Slammed,
 };
 
 enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower, Strike, Advance, Quicken, Mark,
@@ -279,6 +280,10 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     Relieve,     // once per use and body: `amount` shield, and slows fall off
     Decoy,       // a likeness of ice stays for `seconds` and taunts within `radius`
     Overheat,  // the subject, or every burning body within `radius`, glows red for `seconds` and then blows up with its fire
+    Melt,
+    Weaken,
+    Bond,
+    Undying,
 };
 
 /** One evolved behaviour: what happens (`effect`) when (`on`). `depth` is how many generations of evolved effects it still
@@ -349,6 +354,11 @@ struct ArmorRule {
     bool active() const { return seconds > 0; }
 };
 
+struct StoreRule {
+    float share = 0, most = 0;
+    bool active() const { return share > 0; }
+};
+
 struct SkillDef {
     AbilityId id = AbilityId::None;
     AbilityId look = AbilityId::None;  // whose poses, palette and icon it wears
@@ -397,6 +407,8 @@ struct SkillDef {
     BreathRule breath;
     ChargeRule charge;
     ArmorRule armor;
+    StoreRule store;
+    float slam = 0;
     bool burns = false;                  // its damage over time is fire, not a wound
     float stanceWalk = 0;                // share of the running speed the player keeps while holding still otherwise
 

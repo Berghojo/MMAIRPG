@@ -25,11 +25,13 @@ inline bool skillEventSound(ClassId cls, int slot, mm::Sfx& out) {
     return true;
 }
 
-/** What an evolved blast is made of: the Ronin's three paths, for everyone else the element of the class. */
-enum class BlastNature : uint8_t { Plain, Steam, Fire, Frost, Storm, Nature, Shadow };
+/** What an evolved blast is made of: the paths of Ronin and Bollwerk, for everyone else the element of the class. */
+enum class BlastNature : uint8_t { Plain, Steam, Fire, Frost, Storm, Nature, Shadow, Quake, Holy };
 inline BlastNature blastNature(const SkillDef& def, const AbilityTrigger& t) {
     constexpr BlastNature PATHS[] = {BlastNature::Steam, BlastNature::Fire, BlastNature::Frost};
     const ClassId cls = classOfAbility(def.look);
+    if (cls == ClassId::Bollwerk && t.source == 0) return BlastNature::Quake;
+    if (cls == ClassId::Bollwerk && t.source == 2) return BlastNature::Holy;
     if (cls == ClassId::Ronin) return t.source >= 0 && t.source < int(std::size(PATHS)) ? PATHS[t.source] : BlastNature::Plain;
     switch (elementOf(cls)) {
         case mm::Element::Storm: return BlastNature::Storm;
@@ -38,6 +40,8 @@ inline BlastNature blastNature(const SkillDef& def, const AbilityTrigger& t) {
         case mm::Element::Shadow: return BlastNature::Shadow;
         case mm::Element::Frost: return BlastNature::Frost;
         case mm::Element::Steam: return BlastNature::Steam;
+        case mm::Element::Quake: return BlastNature::Quake;
+        case mm::Element::Holy: return BlastNature::Holy;
     }
     return BlastNature::Plain;
 }
@@ -49,6 +53,8 @@ inline mm::Sfx blastSound(BlastNature nature) {
         case BlastNature::Storm: return mm::Sfx::StormBurst;
         case BlastNature::Nature: return mm::Sfx::NatureBurst;
         case BlastNature::Shadow: return mm::Sfx::ShadowBurst;
+        case BlastNature::Quake: return mm::Sfx::ImpactQuake;
+        case BlastNature::Holy: return mm::Sfx::ImpactMending;
         case BlastNature::Plain: break;
     }
     return mm::Sfx::GrenadeBlast;
@@ -65,7 +71,7 @@ inline bool evolvedZoneSound(const SkillDef& def, const AbilityTrigger& t, bool 
         case ZoneKind::Rift: out = mm::Sfx::RiftTear, gain = 1.0f; return true;
         case ZoneKind::Fire: out = oneOfMany ? mm::Sfx::FireIgnite : mm::Sfx::MagmaOpen, gain = oneOfMany ? 0.25f : 0.8f; return true;
         case ZoneKind::Ice: out = mm::Sfx::IceGround, gain = oneOfMany ? 0.3f : 0.7f; return true;
-        case ZoneKind::Wall: out = mm::Sfx::IceWall, gain = 0.8f; return true;
+        case ZoneKind::Wall: out = classOfAbility(def.id) == ClassId::Bollwerk ? mm::Sfx::SkGuard : mm::Sfx::IceWall, gain = 0.8f; return true;
         case ZoneKind::Clones: out = mm::Sfx::IceClone, gain = 0.8f; return true;
         case ZoneKind::Stillness: out = mm::Sfx::IceStill, gain = 1.0f; return true;
         case ZoneKind::Steam: out = mm::Sfx::SteamCloud, gain = 0.8f; return true;
@@ -93,6 +99,10 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
         case TriggerEffect::Ignite: out = mm::Sfx::FireIgnite, gain = 0.35f; return true;
         case TriggerEffect::Consume: out = mm::Sfx::FireConsume, gain = 0.7f; return true;
         case TriggerEffect::Overheat: out = mm::Sfx::FireOverheat, gain = 0.6f; return true;
+        case TriggerEffect::Melt: out = mm::Sfx::FireIgnite, gain = 0.3f; return true;
+        case TriggerEffect::Weaken: out = mm::Sfx::FoeSlam, gain = 0.5f; return true;
+        case TriggerEffect::Bond:
+        case TriggerEffect::Undying: out = mm::Sfx::SpiritArmor, gain = 0.5f; return t.on != TriggerEvent::ZoneTick;
         case TriggerEffect::Chain: out = mm::Sfx::ZoneTick; return true;
         case TriggerEffect::Volley: out = mm::Sfx::RifleShot; return true;
         case TriggerEffect::Zone: return evolvedZoneSound(def, t, blast, out, gain);

@@ -84,7 +84,11 @@ AbilityVfx pictureOf(const AbilityTrigger& t) {
         case TriggerEffect::ShareArmor: return AbilityVfx::Shockwave;
         case TriggerEffect::Ignite: return AbilityVfx::Sparks;
         case TriggerEffect::Consume:
-        case TriggerEffect::Overheat: return AbilityVfx::Shockwave;
+        case TriggerEffect::Overheat:
+        case TriggerEffect::Weaken: return AbilityVfx::Shockwave;
+        case TriggerEffect::Melt: return AbilityVfx::Sparks;
+        case TriggerEffect::Bond:
+        case TriggerEffect::Undying: return AbilityVfx::DomeBurst;
         case TriggerEffect::Strike: return AbilityVfx::CounterArc;
         case TriggerEffect::Advance: return AbilityVfx::SteamBlast;
         case TriggerEffect::Quicken: return AbilityVfx::Sparks;
@@ -613,6 +617,7 @@ const char* eventWords(TriggerEvent on) {
         case TriggerEvent::ZoneEnd: return "Wenn die Zone vergeht";
         case TriggerEvent::Warded: return "Bei abgewehrtem Angriff";
         case TriggerEvent::Pulse: return "Bei jedem Puls";
+        case TriggerEvent::Slammed: return "Prallt ein Geworfener auf";
     }
     return "";
 }
@@ -687,6 +692,10 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
         case TriggerEffect::ShareArmor: words += "die Ruestung geht auf alle Verbuendeten" + within() + " ueber"; break;
         case TriggerEffect::Relieve: words += "Verbuendete" + within() + " erhalten " + number(t.amount) + " Schild und verlieren Verlangsamungen"; break;
         case TriggerEffect::Decoy: words += "ein Eisklon verspottet " + number(t.seconds) + " s lang Gegner" + within(); break;
+        case TriggerEffect::Melt: words += "weicht Panzer auf, " + percent(t.amount) + " % mehr Schaden fuer " + number(t.seconds) + " s" + within(); break;
+        case TriggerEffect::Weaken: words += "Gegner" + within() + " schlagen " + number(t.seconds) + " s lang " + percent(t.amount) + " % schwaecher zu"; break;
+        case TriggerEffect::Bond: words += "du traegst " + number(t.seconds) + " s lang " + percent(t.amount) + " % des Schadens deiner Verbuendeten" + within(); break;
+        case TriggerEffect::Undying: words += "Verbuendete" + within() + " koennen " + number(t.seconds) + " s lang nicht fallen"; break;
         case TriggerEffect::Mark: words += "Dampfmal fuer " + number(t.seconds) + " s, der naechste Treffer zuendet es"; break;
     }
     if (t.stun > 0) words += ", betaeubt " + number(t.stun) + " s";
@@ -723,6 +732,8 @@ std::string movementSummary(const SkillDef& def) {
     return words;
 }
 
+std::string breathWord(const SkillDef& def) { return classOfAbility(def.look) == ClassId::Bollwerk ? "Druck" : "Atem"; }
+
 std::vector<std::string> effectSummary(const SkillDef& def) {
     std::vector<std::string> lines;
     int shots = 0, strikes = 0;
@@ -752,6 +763,8 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
         lines.push_back("Geisterruestung " + number(def.armor.seconds) + " s: " + number(def.armor.shield) + " Schild, " + percent(def.armor.haste) + " % schneller, Ausweichen laedt " +
                         percent(def.armor.dodge) + " % schneller");
     if (def.parries) lines.push_back("Pariert einen Angriff vollstaendig, " + number(def.guardTime) + " s bereit");
+    if (def.store.active()) lines.push_back("Speichert " + percent(def.store.share) + " % des abgewehrten Schadens, hoechstens " + number(def.store.most) + ", und entlaedt ihn beim Loslassen");
+    if (def.slam > 0 && def.knockback > 0) lines.push_back("Geworfene Gegner nehmen beim Aufprall " + number(def.slam) + " Schaden");
     if (def.shelter > 0) lines.push_back("Jeder Verbuendete im Umkreis " + number(def.shelter) + " m pariert ebenfalls einen Angriff");
     if (def.swaps > 0) lines.push_back("Zweiter Druck tauscht den Platz mit dem Eisklon");
     if (def.guard > 0) lines.push_back(percent(def.guard) + " % Schutz fuer " + number(def.guardTime) + " s");
@@ -766,9 +779,9 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
     if (def.revive > 0) lines.push_back("Holt Gefallene mit " + percent(def.revive) + " % zurueck");
     if (def.zone.kind != ZoneKind::None) lines.push_back(zoneWords(def.zone) + (def.zone.follows ? ", begleitet" : ""));
     if (def.evadeTo > def.evadeFrom) lines.push_back("Unverwundbar fuer " + number(def.evadeTo - def.evadeFrom) + " s");
-    if (def.breath.gain > 0) lines.push_back("+" + number(float(def.breath.gain)) + " Atem nach vollendeter Ausfuehrung");
-    if (def.breath.parry > 0) lines.push_back("+" + number(float(def.breath.parry)) + " Atem bei erster Abwehr");
-    if (def.breath.power > 0) lines.push_back("Verbraucht Atem: +" + percent(def.breath.power) + " % Schaden je Punkt");
+    if (def.breath.gain > 0) lines.push_back("+" + number(float(def.breath.gain)) + " " + breathWord(def) + " nach vollendeter Ausfuehrung");
+    if (def.breath.parry > 0) lines.push_back("+" + number(float(def.breath.parry)) + " " + breathWord(def) + " bei erster Abwehr");
+    if (def.breath.power > 0) lines.push_back("Verbraucht " + breathWord(def) + ": +" + percent(def.breath.power) + (def.shield > 0 ? " % Schaden und Schild je Punkt" : " % Schaden je Punkt"));
     for (int k = 0; k < def.triggerCount; ++k) lines.push_back(triggerWords(def, def.triggers[size_t(k)]));
     return lines;
 }
@@ -783,7 +796,7 @@ const char* classIdentityName(int classIndex) {
 
 const char* classThemeName(int classIndex, int direction) {
     static constexpr std::array<std::array<const char*, EVOLUTION_DIRECTIONS>, size_t(ClassId::Count)> THEMES{{
-        {"Dampfschub", "Kesselglut", "Messingbastion"},
+        {"Seismisch", "Hitze", "Heilig"},
         {"Lebenswind", "Sonnenbann", "Schutzsegen"},
         {"Trugphantom", "Blutklinge", "Nachtschleier"},
         {"Soglauf", "Aetherladung", "Uhrwerk"},

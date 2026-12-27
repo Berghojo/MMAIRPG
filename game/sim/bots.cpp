@@ -288,7 +288,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
                 const bool unheld = focus->target != a.id && focus->target != 0;
                 if (interruptible(focus) && inReach(3) && ready(3)) cast(3, focus);
                 else if (interruptible(focus) && fd < cd.skills[2].range && ready(2)) cast(2, focus);
-                else if ((endangered >= 2 || a.hp < a.maxHp * 0.3f) && ready(4)) cast(4, focus);
+                else if ((endangered >= 2 || a.hp < a.maxHp * 0.3f || (near >= 3 && a.breath >= MAX_BREATH)) && ready(4)) cast(4, focus);
                 else if (fd > 3.5f && fd < cd.skills[2].range && ready(2)) cast(2, focus);
                 else if (((unheld && fd < cd.skills[1].radius) || (near >= 1 && a.hp < a.maxHp * 0.75f)) && ready(1)) cast(1, focus);
                 else if (near >= 2 && inReach(3) && ready(3)) cast(3, focus);

@@ -1247,6 +1247,7 @@ void Game::updateAudio(float dt) {
                 shoutAtFlourish(e);
                 if (BodyFlourish(e.step) == BodyFlourish::Shattered) play(Sfx::IceShatter, e.where, 0.85f, 1.0f, 45, 3);
                 if (BodyFlourish(e.step) == BodyFlourish::Frozen) play(Sfx::IceFreeze, e.where, 0.6f);
+                if (BodyFlourish(e.step) == BodyFlourish::Slammed) play(Sfx::FoeSlam, e.where, 0.9f, 1.0f, 45, 3);
                 if (BodyFlourish(e.step) == BodyFlourish::Swapped) play(Sfx::IceSwap, e.where, 0.9f, 1.0f, 45, 3);
                 break;
         }
