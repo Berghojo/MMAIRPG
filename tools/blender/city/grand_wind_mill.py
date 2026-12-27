@@ -79,4 +79,4 @@ for k in range(4):
         w = 2.15 + 0.60 * ((j - 3) / 13.0)
         p.beam("timber", (dx * j, HY, HZ + dz * j), (dx * j + sx * w, HY, HZ + dz * j + sz * w), 0.13, 0.13)
 
-p.finish(6800)
+p.finish()

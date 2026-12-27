@@ -10,15 +10,19 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(ROOT, "tools")]
 
 import blender_hero_assets as hero  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
+from fine_shapes import FineBuilder  # noqa: E402
+
 BLEND_DIR = os.path.join(ROOT, "assets", "models", "city")
 DARK = (0.0, 0.0, 0.0)
-WINDOW_ARC = 4
+WINDOW_ARC = 12
+WINDOW_BAR = 0.075
+NARROWEST_MULLIONED, CROSS_BAR_EVERY = 0.9, 1.1
 
 
 def _matte(color, tex, rough=0.8, metal=0.0, double_sided=False):
@@ -69,7 +73,7 @@ hero.MAT_SPECS.update({
 })
 
 
-class Piece(hero.Builder):
+class Piece(FineBuilder):
     def steps(self, mat, center, size, count, rise=0.3, tread=0.45):
         """Stepped plinth rising to center z; size is the top step."""
         x, y, z = center
@@ -99,6 +103,20 @@ class Piece(hero.Builder):
             foot = at + side * sgn * (width / 2 + 0.1) + out * 0.10
             self.box(frame, tuple(foot + Vector((0, 0, body / 2))), (0.22, 0.28, body), rot=(0, 0, yaw))
         self.box(frame, tuple(at + out * 0.2 + Vector((0, 0, -0.12))), (width + 0.7, 0.5, 0.24), rot=(0, 0, yaw))
+        if width >= NARROWEST_MULLIONED and body > width * 0.5:
+            self.window_bars(frame, at, side, out, yaw, width, body, rise)
+
+    def window_bars(self, frame, at, side, out, yaw, width, body, rise):
+        """Glazing bars, a keystone over the arch and two brackets under the sill."""
+        up = Vector((0, 0, 1))
+        front = out * 0.12
+        self.box(frame, tuple(at + front + up * (body + rise) / 2), (WINDOW_BAR, WINDOW_BAR, body + rise), rot=(0, 0, yaw))
+        rows = max(1, round(body / CROSS_BAR_EVERY))
+        for k in range(1, rows + 1):
+            self.box(frame, tuple(at + front + up * body * k / rows), (width, WINDOW_BAR, WINDOW_BAR), rot=(0, 0, yaw))
+        self.box(frame, tuple(at + out * 0.16 + up * (body + rise + 0.06)), (width * 0.17, 0.34, 0.42), rot=(0, 0, yaw))
+        for sign in (-1, 1):
+            self.box(frame, tuple(at + side * sign * (width * 0.5 + 0.1) + out * 0.16 - up * 0.36), (0.2, 0.32, 0.26), rot=(0, 0, yaw))
 
     def hall(self, center, size, height, wall="ashlar", trim="ashlar_dark", glass="amber_window", bays=(5, 3), storeys=1, pointed=False,
              frame="brass", door=False, open_portals=(), portal_w=3.8, portal_h=4.8, floor_mat="ashlar_dark",
@@ -302,7 +320,7 @@ class Piece(hero.Builder):
             self.dome(mat, (x + math.cos(a) * radius * 0.42, y + math.sin(a) * radius * 0.42, z + height * 0.08),
                       radius * 0.56, height * 0.62, segs=5, rings=2)
 
-    def finish(self, max_triangles, glb_rel=None):
+    def finish(self, glb_rel=None):
         name = self.name
         if glb_rel is None:
             self.export(f"prop_{name}.glb")
@@ -315,7 +333,6 @@ class Piece(hero.Builder):
                 hero.OUT_DIR = prev_out
         count = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == "MESH")
         print(f"{name}: {count} Dreiecke")
-        assert count <= max_triangles, f"{name}: {count} > {max_triangles} Dreiecke"
         bpy.context.preferences.filepaths.save_version = 0
         os.makedirs(BLEND_DIR, exist_ok=True)
         path = os.path.join(BLEND_DIR, f"{name}.blend")

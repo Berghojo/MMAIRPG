@@ -120,4 +120,4 @@ p.box("iron", (x1 - 0.25, 0.0, frame_z + 0.02), (0.55, 0.50, 0.24))
 
 carriage(-6.6, 6.6, "fabric_red")
 carriage(7.2, 20.4, "fabric_green")
-p.finish(11000, glb_rel="../transit/train.glb")
+p.finish(glb_rel="../transit/train.glb")

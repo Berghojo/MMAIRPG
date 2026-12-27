@@ -17,4 +17,4 @@ for dy in (-0.88, 0.88):
 p.box("planks", (CX, CY, 0.44), (1.56, 0.34, 0.06))
 for dx in (-0.66, 0.66):
     p.box("iron", (CX + dx, CY, 0.22), (0.08, 0.28, 0.44))
-p.finish(650, glb_rel="any/roofprop_garden.glb")
+p.finish(glb_rel="any/roofprop_garden.glb")

@@ -25,4 +25,4 @@ p.cyl("planks_dark", (0.28, 0.08, 0.845), 0.018, 0.014, 0.025, segs=8)
 p.box("planks_dark", (0.0, 0.32, 0.815), (1.24, 0.06, 0.05))
 for sx in (-0.58, 0.58):
     p.box("planks_dark", (sx, 0.14, 0.815), (0.06, 0.36, 0.05))
-p.finish(900, glb_rel="furniture/desk.glb")
+p.finish(glb_rel="furniture/desk.glb")

@@ -51,4 +51,4 @@ for sx in (-1, 1):
         p.turret((x, y, 0.0), 1.9, 22.0, 3.0, glass="sapphire_glow", segs=12)
         p.dome("copper", (x, y, 22.2), 2.2, 3.2, segs=14, rings=5)
         p.torus_ring("brass", (x, y, 28.2), 1.3, 0.12, segs=16, tube_segs=5, rot=(math.pi / 2, 0, 0.4))
-p.finish(20000)
+p.finish()

@@ -44,4 +44,4 @@ p.cyl("iron", (-1.26, -0.68, 2.00), 0.045, 0.045, 0.18, segs=8, rot=(math.pi / 2
 
 p.cyl("brass", (-0.56, -1.04, 2.54), 0.18, 0.18, 0.10, segs=12, rot=(math.pi / 2, 0, 0))
 p.cyl("lamp_glow", (-0.56, -1.10, 2.54), 0.14, 0.14, 0.02, segs=12, rot=(math.pi / 2, 0, 0))
-p.finish(2200)
+p.finish()

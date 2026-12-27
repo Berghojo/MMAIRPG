@@ -20,4 +20,4 @@ for z in (1.88, 2.52, 3.16):
 p.cone("copper", (CX, CY, 3.52), 1.18, 0.76, segs=14, smooth=False)
 p.cyl("brass", (CX, CY, 4.24), 0.06, 0.02, 0.24, segs=6)
 p.pipe("copper", [(CX + 0.42, CY - 1.04, 2.00), (CX + 0.42, CY - 1.16, 2.00), (CX + 0.42, CY - 1.16, 0.0)], 0.065)
-p.finish(650, glb_rel="any/roofprop_tank.glb")
+p.finish(glb_rel="any/roofprop_tank.glb")

@@ -27,4 +27,4 @@ for k, (r, a, size, mat) in enumerate(((1.5, 0.6, 0.18, "copper"), (2.1, 2.5, 0.
     if k in (1, 3):
         p.torus_ring("brass", (x, y, h + 0.55 + size), size * 1.6, 0.03, segs=18, tube_segs=4, rot=(0.4, 0, 0))
 p.torus_ring("brass", (0, 0, 4.2), 4.9, 0.09, segs=36, tube_segs=5, rot=(0.35, 0.1, 0))
-p.finish(2600)
+p.finish()

@@ -28,4 +28,4 @@ for frac, rf in ((0.10, 0.91), (0.32, 0.99), (0.68, 0.99), (0.90, 0.91)):
     p.cyl("iron", (0.0, 0.0, h * frac - 0.022), r * rf, r * rf, 0.044, segs=16, smooth=False)
 p.cyl("brass", (0.0, -r * 0.98, h * 0.50), 0.026, 0.022, 0.04, segs=8, rot=(math.pi / 2, 0, 0))
 p.cyl("brass", (0.14, 0.06, h - 0.035), 0.030, 0.026, 0.025, segs=8)
-p.finish(650, glb_rel="furniture/barrel.glb")
+p.finish(glb_rel="furniture/barrel.glb")

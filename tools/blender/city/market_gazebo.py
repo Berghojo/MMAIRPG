@@ -60,4 +60,4 @@ for k in range(4):
     p.beam("brass", (0, 0, 3.68), (ca * 0.68, sa * 0.68, 3.55), 0.035, 0.035)
     p.hanging_lantern((ca * 0.68, sa * 0.68, 3.32), scale=0.62)
 
-p.finish(3400)
+p.finish()

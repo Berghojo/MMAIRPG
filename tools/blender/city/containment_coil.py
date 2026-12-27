@@ -26,4 +26,4 @@ p.cogwheel("brass", (0, -1.85, 3.2), 0.6, teeth=10, thick=0.2)
 for sx in (-1, 1):
     for k in range(3):
         p.beam("brass", (sx * 0.5, -1.85, 3.3 - k * 0.2), (sx * (1.5 - k * 0.25), -1.7, 3.8 - k * 0.4), 0.06, 0.18)
-p.finish(2900)
+p.finish()

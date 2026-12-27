@@ -27,4 +27,4 @@ p.valve_wheel((-0.68, -0.88, 1.95), 0.24, axis="Y", rim="brass", spokes=6)
 
 p.cyl("iron", (0.38, -0.20, 2.86), 0.20, 0.18, 2.52, segs=10)
 p.cyl("brass", (0.38, -0.20, 4.10), 0.23, 0.23, 0.12, segs=10)
-p.finish(1400, glb_rel="furniture/machine.glb")
+p.finish(glb_rel="furniture/machine.glb")

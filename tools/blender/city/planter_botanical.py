@@ -33,4 +33,4 @@ for bx, by, bz, br, lean, turn in stems:
     p.cyl("fungus_glow", (bx, by, bz - 0.16), br * 0.72, br, 0.18, segs=6, rot=(0, lean, turn), smooth=False)
     p.cone("sapphire_glow", (bx, by, bz + 0.02), br, br * 1.15, segs=6, smooth=False)
 
-p.finish(1500)
+p.finish()

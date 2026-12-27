@@ -18,6 +18,8 @@ from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import mm_kit as mk  # noqa: E402
+from mm_curved import curved_bmesh  # noqa: E402
+from mm_detail import SHELL_FACTOR, near  # noqa: E402
 
 from enemy_materials import MATERIALS, build_material  # noqa: E402
 
@@ -32,6 +34,7 @@ BONES = list(PARENTS)
 COAT_BONES = {"coat_front": (0.0, 0.12), "coat_back": (0.0, -0.13), "coat_l": (0.14, 0.0), "coat_r": (-0.14, 0.0)}
 ATLAS_TILES = 2
 LODS = 3
+NEAR_DETAIL = 5
 CLOTH = 0.012
 DRAPE_CLEARANCE = 0.5
 SHARP_DEGREES = 38.0
@@ -303,14 +306,20 @@ class Figure:
         axis = self.torso()
         hem_at = hem if callable(hem) else (lambda a: hem)
         cache = {}
+        finer = SHELL_FACTOR if near() else 1
+        columns, rows = nu * finer, nv * finer
+
+        def tatter(i):
+            whole, part = divmod(i, finer)
+            return jag(whole) if part == 0 else jag(whole) * (1 - part / finer) + jag(whole + 1) * part / finer
 
         def column(i):
             if i in cache:
                 return cache[i]
-            angle = angles[0] + (angles[1] - angles[0]) * i / nu
-            low, reach, points = hem_at(angle) + (jag(i) if jag else 0.0), 0.0, []
-            for j in range(nv + 1):
-                v = j / nv
+            angle = angles[0] + (angles[1] - angles[0]) * i / columns
+            low, reach, points = hem_at(angle) + (tatter(i) if jag else 0.0), 0.0, []
+            for j in range(rows + 1):
+                v = j / rows
                 y = top + (low - top) * v
                 hit, direction = self.surface(axis, y, angle, 0.0)
                 centre = Vector((0, y, axis[0].z))
@@ -321,7 +330,7 @@ class Figure:
             cache[i] = points
             return points
 
-        self.add(mk.shell(lambda u, v: column(round(u * nu))[round(v * nv)], nu, nv, thickness), material,
+        self.add(mk.shell(lambda u, v: column(round(u * columns))[round(v * rows)], nu, nv, thickness), material,
                  weights=lambda p: self.coat_weights(p, top, stiff), max_lod=max_lod)
 
     def coat_weights(self, p, top, stiff=0.0):
@@ -365,7 +374,7 @@ def on(point, normal, up=(0, 1, 0)):
 
 def dome(radius, height, segments=8, rings=3, matrix=None):
     profile = [(radius * math.cos(a), height * math.sin(a)) for a in [math.pi / 2 * k / rings for k in range(rings)]]
-    return mk.lathe([(0, -0.001)] + profile + [(0, height)], segments, matrix)
+    return mk.lathe([(0, -0.001)] + profile + [(0, height)], segments, matrix, rounded=True)
 
 
 def rivets(points, radius=0.006):
@@ -402,7 +411,7 @@ def tapered(path, radii, segments, squash=1.0):
     bm.faces.new(loops[-1])
     if mk.signed_volume(bm) < 0:
         bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
-    return bm
+    return curved_bmesh(bm)
 
 
 def loft(loops):
@@ -417,7 +426,7 @@ def loft(loops):
     bm.faces.new(rows[-1])
     if mk.signed_volume(bm) < 0:
         bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
-    return bm
+    return curved_bmesh(bm)
 
 
 def oval(centre, width, up, down, segments=14, power=1.0, tilt=0.0):
@@ -555,6 +564,7 @@ def bake(obj, tile, folder, prefix, tile_pixels, samples, kinds=tuple(BAKES)):
     size = tile_pixels * ATLAS_TILES
     for kind in kinds:
         bake_type = BAKES[kind]
+        scene.cycles.samples = min(samples, 4) if kind == "emissive" else samples
         image = bpy.data.images.new(f"bake_{kind}", size, size, alpha=False, float_buffer=False, is_data=kind != "albedo" and kind != "emissive")
         for material in obj.data.materials:
             nodes = material.node_tree.nodes
@@ -743,6 +753,7 @@ def finish(fig, tile, budgets, prefix="rustjack", tile_pixels=1024, folder_name=
     folder = os.path.join(root, "assets", "models", "enemies", folder_name)
     os.makedirs(folder, exist_ok=True)
     unwrap(source, tile)
+    budgets = (budgets[0] * NEAR_DETAIL, *budgets[1:])
     lods = [reduced(source, fig, lod, budgets[lod]) for lod in range(LODS)]
     bpy.data.objects.remove(source)
     bake(lods[0], tile, folder, prefix, tile_pixels, int(os.environ.get("MM_SAMPLES", "24")))

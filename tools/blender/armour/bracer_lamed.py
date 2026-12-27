@@ -69,7 +69,7 @@ def buckle(t):
     place = frame(position, limb_normal(BUCKLE_ANGLE))
     pieces = [box((0, 0, 0.0015), (0.0105, 0.011, 0.0015), 0.0, 1, place)]
     pieces.append(box((0, 0, 0.0035), (0.0085, 0.0085, 0.0008), 0.0, 1, place))
-    pieces.append(lathe([(0, 0), (0.002, 0), (0.0015, 0.005), (0, 0.0055)], 6, place))
+    pieces.append(lathe([(0, 0), (0.002, 0), (0.0015, 0.005), (0, 0.0055)], 6, place, rounded=True))
     return pieces
 
 
@@ -86,7 +86,7 @@ def build(lod):
             for u in (0.25, 0.75):
                 point, normal = lame_surface(i)(u, 0.3)
                 head = tuple(p + n * PLATE for p, n in zip(point, normal))
-                brass.append(lathe([(0, 0), (0.0042, 0), (0.0034, 0.0025), (0, 0.0034)], 6, frame(head, normal)))
+                brass.append(lathe([(0, 0), (0.0042, 0), (0.0034, 0.0025), (0, 0.0034)], 6, frame(head, normal), rounded=True))
     if d["buckles"]:
         for t in STRAP_STATIONS:
             brass += buckle(t)

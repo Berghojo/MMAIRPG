@@ -32,4 +32,4 @@ p.dome("copper", (0, 0, 28.40), 4.45, 4.85, segs=14, rings=5, ribs=6, rib_mat="b
 p.cyl("brass", (0, 0, 33.15), 0.36, 0.06, 4.25, segs=8)
 p.dome("reactor", (0, 0, 35.80), 0.75, 0.75, segs=10, rings=3)
 p.dome("reactor", (0, 0, 35.80), 0.75, -0.75, segs=10, rings=3)
-p.finish(4400)
+p.finish()

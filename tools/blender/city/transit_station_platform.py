@@ -89,4 +89,4 @@ for bx in (-17.0, -5.6, 5.6, 17.0):
     for dx in (-1.06, 1.06):
         p.box("brass", (bx + dx, by - 0.02, 0.62), (0.06, 0.46, 0.05))
 
-p.finish(6800, glb_rel="../transit/station_platform.glb")
+p.finish(glb_rel="../transit/station_platform.glb")

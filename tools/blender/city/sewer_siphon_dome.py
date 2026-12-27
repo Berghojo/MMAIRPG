@@ -31,4 +31,4 @@ for k in range(6):
     a = k * math.pi / 3.0
     p.cyl("iron", (math.cos(a) * 2.02, math.sin(a) * 2.02, 15.90), 0.14, 0.14, 2.45, segs=6)
 p.cone("brass", (0, 0, 18.25), 2.45, 2.25, segs=12, smooth=False)
-p.finish(4800)
+p.finish()

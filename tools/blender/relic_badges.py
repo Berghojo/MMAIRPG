@@ -6,7 +6,7 @@ import bpy  # noqa: F401 (makes mathutils importable)
 import bmesh
 import mathutils
 
-from mm_kit import box, frame, lathe, ring, slab, sweep, translate, vec
+from mm_kit import box, frame, lathe, ring, signed_volume, slab, sweep, translate, vec
 
 
 def facing(point, normal, up=(0.0, 1.0, 0.0)):
@@ -25,6 +25,8 @@ def flat(outline, half_thickness):
     piece = slab(outline, half_thickness)
     piece.transform(mathutils.Matrix(((0, 0, 1, 0), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 1))))
     bmesh.ops.recalc_face_normals(piece, faces=piece.faces)
+    if signed_volume(piece) < 0:
+        bmesh.ops.reverse_faces(piece, faces=list(piece.faces))
     return piece
 
 

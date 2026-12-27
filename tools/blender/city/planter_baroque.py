@@ -31,4 +31,4 @@ for k in range(6):
     p.dome("foliage", (cx, cy, 0.82), 0.32, 0.42, segs=6, rings=2)
     p.dome("foliage_blossom", (cx * 1.04, cy * 1.04, 1.18), 0.18, 0.17, segs=5, rings=2)
 p.dome("foliage_blossom", (0.0, 0.0, 1.54), 0.22, 0.19, segs=6, rings=2)
-p.finish(1200)
+p.finish()

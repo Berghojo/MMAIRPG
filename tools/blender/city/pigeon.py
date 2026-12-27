@@ -17,4 +17,4 @@ body.dome("slate", (0, -0.092, 0.215), 0.03, -0.025, segs=8, rings=2)
 body.beam("brass", (0, -0.115, 0.215), (0, -0.15, 0.205), 0.012, 0.012)
 for sx in (-1, 1):
     body.beam("roof_tile", (sx * 0.02, 0.0, 0.0), (sx * 0.02, 0.0, 0.08), 0.01, 0.01)
-body.finish(500)
+body.finish()

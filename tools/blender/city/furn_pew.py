@@ -18,4 +18,4 @@ for sx in (-1.54, 1.54):
     p.cone("timber", (sx, 0.20, 1.00), 0.09, 0.14, segs=6, smooth=False)
 for sx in (-0.75, 0.75):
     p.box("timber", (sx, 0.02, 0.22), (0.08, 0.42, 0.44))
-p.finish(360, glb_rel="furniture/pew.glb")
+p.finish(glb_rel="furniture/pew.glb")

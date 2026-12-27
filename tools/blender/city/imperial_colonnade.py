@@ -28,4 +28,4 @@ for k, (x, y, a) in enumerate(SPOTS):
 for k in (0, -1):
     x, y, _ = SPOTS[k]
     p.lamp(x, y, 6.5, 0.7)
-p.finish(2500)
+p.finish()

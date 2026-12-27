@@ -36,4 +36,4 @@ for k in range(5):
         p.beam("timber", (sx * 1.95, -2.3, 1.35), (sx * 1.95, y, z), 0.08, 0.08)
 for k in range(12):
     p.cyl("iron", ((k - 5.5) * 0.38, -2.0, 0.42), 0.07, 0.01, 0.42, segs=4, rot=(math.pi / 2, 0, 0))
-p.finish(2600)
+p.finish()

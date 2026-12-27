@@ -57,4 +57,4 @@ for k in range(8):
     p.box("ashlar_dark", (x, y, 1.6), (1.7, 1.7, 2.4), rot=(0, 0, a), bevel=0.08)
     p.box("fabric_blue" if k % 2 else "fabric_red", (x, y, 3.2), (1.5, 1.1, 0.35), rot=(0, 0, a))
     p.box("fabric_cream", (x, y, 3.5), (1.3, 1.0, 0.25), rot=(0, 0, a + 0.3))
-p.finish(15000)
+p.finish()

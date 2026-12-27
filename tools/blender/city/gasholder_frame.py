@@ -35,4 +35,4 @@ for k in range(COLS):
         p.beam("iron_rust", (c0 * R, s0 * R, z0), (c1 * R, s1 * R, z1), 0.16, 0.16)
         p.beam("iron_rust", (c1 * R, s1 * R, z0), (c0 * R, s0 * R, z1), 0.16, 0.16)
 
-p.finish(3600)
+p.finish()

@@ -24,4 +24,4 @@ for color in ("red", "green", "blue"):
         p.beam("iron", (sx, -0.05, 2.75), (sx, -1.48, 2.75), 0.055, 0.055)
         p.beam("iron", (sx, -0.05, 2.38), (sx, -0.82, 2.75), 0.045, 0.045)
         p.box("brass", (sx, -1.52, 2.75), (0.08, 0.06, 0.08))
-    p.finish(220, glb_rel=f"any/awning_fabric_{color}.glb")
+    p.finish(glb_rel=f"any/awning_fabric_{color}.glb")

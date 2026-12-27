@@ -33,4 +33,4 @@ for x, y, z in ((-1.9, 1.3, 0.0), (-1.0, 1.4, 0.0), (-1.45, 1.35, 0.55)):
     for k in range(3):
         p.arch("timber", (x + (k - 1) * 0.36, y, z + 0.08), 0.5, 0.42, 0.05, 0.05, segs=6, rot_z=math.pi / 2)
 p.cyl("planks", (2.2, 1.3, -0.05), 0.36, 0.36, 0.95, segs=10)
-p.finish(1900)
+p.finish()

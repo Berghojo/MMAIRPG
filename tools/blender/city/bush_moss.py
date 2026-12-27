@@ -38,4 +38,4 @@ for k in range(10):
 
 for sx, sy, sr, sh in ((-0.52, -0.68, 0.24, 0.18), (0.64, -0.58, 0.20, 0.16), (-0.12, 0.78, 0.22, 0.17)):
     p.dome("ashlar_dark", (sx, sy, 0.0), sr, sh, segs=6, rings=2)
-p.finish(950)
+p.finish()

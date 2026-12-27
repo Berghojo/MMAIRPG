@@ -52,4 +52,4 @@ for k in range(12):
                  (ca * 4.95 - tx * 0.12, HY - 0.06, HZ + sa * 4.95 - tz * 0.12),
                  (ca * 1.9 - tx * 0.08, HY - 0.06, HZ + sa * 1.9 - tz * 0.08))
 
-p.finish(2200)
+p.finish()

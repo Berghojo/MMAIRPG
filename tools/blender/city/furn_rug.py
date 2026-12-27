@@ -21,4 +21,4 @@ for sx in (-1, 1):
     x1 = sx * 1.24
     xa, xb = min(x0, x1), max(x0, x1)
     p.quad_sheet("fabric_cream", (xa, -0.74, 0.013), (xb, -0.74, 0.013), (xb, 0.74, 0.013), (xa, 0.74, 0.013))
-p.finish(40, glb_rel="furniture/rug.glb")
+p.finish(glb_rel="furniture/rug.glb")

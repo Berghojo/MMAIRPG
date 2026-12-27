@@ -36,7 +36,7 @@ def build_leaf(side):
         p.box("brass", (hx, sy * 0.058, 0.485), (0.024, 0.045, 0.022))
         p.box("brass", (hx - 0.055 * s, sy * 0.076, 0.485), (0.115, 0.018, 0.022))
 
-    p.finish(420, glb_rel=f"any/door_leaf_{side}.glb")
+    p.finish(glb_rel=f"any/door_leaf_{side}.glb")
 
 
 build_leaf("l")
