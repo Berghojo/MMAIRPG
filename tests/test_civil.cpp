@@ -75,7 +75,7 @@ TEST("Zivil: ein Koerperbau bringt gueltige Teile mit guenstigeren Detailstufen"
             CHECK(game::civilTriangles(lods, 1) <= game::civilTriangles(lods, 0));
             CHECK(game::civilTriangles(lods, 2) <= game::civilTriangles(lods, 1));
         }
-    CHECK(game::civilTriangles(shape.body, 0) < 16000);
+    CHECK(game::civilTriangles(shape.body, 0) < 120000);
     CHECK(game::civilTriangles(shape.body, 1) < game::civilTriangles(shape.body, 0));
     CHECK(game::civilTriangles(shape.body, 2) < game::civilTriangles(shape.body, 1));
 }

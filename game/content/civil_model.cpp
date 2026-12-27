@@ -6,6 +6,7 @@
 #include "game/content/carved_head.hpp"
 #include "game/content/character_parts.hpp"
 #include "game/content/civil_clothing.hpp"
+#include "game/content/curved_skin.hpp"
 #include "game/content/garment_asset.hpp"
 #include "game/content/sculpt.hpp"
 #include "game/sim/character.hpp"
@@ -21,7 +22,7 @@ namespace {
 
 constexpr int PROXY_LOD = CHARACTER_LODS - 1;
 constexpr float COLLAR_RADIUS = 0.11f;
-constexpr std::array<float, CHARACTER_LODS> BODY_ERROR{0.0012f, 0.0035f, 0.012f};
+constexpr std::array<float, CHARACTER_LODS> BODY_ERROR{0.0f, 0.0035f, 0.012f};
 constexpr std::array<size_t, CHARACTER_LODS> BODY_TARGET{0, 0, 900};
 constexpr float RAT_HEADGEAR_SCALE = 1.34f;
 constexpr Vec3 RAT_HEADGEAR_LIFT{0, 0.012f, 0.012f};
@@ -130,7 +131,7 @@ CivilLods civilBody(const Sculptor& S, const RegionMap& regions) {
     std::array<CharacterLod, CHARACTER_LODS> parts;
     if (S.carvedBody) parts = carvedBodyParts(S);
     for (int lod = 0; lod < CHARACTER_LODS; ++lod) {
-        MeshData simplified = simplifyMakeHuman(skin, BODY_ERROR[size_t(lod)], BODY_TARGET[size_t(lod)]);
+        MeshData simplified = lod == 0 ? roundedAlongNormals(skin) : simplifyMakeHuman(skin, BODY_ERROR[size_t(lod)], BODY_TARGET[size_t(lod)]);
         std::array<MeshData, SLOT_COUNT> slots;
         append(slots[size_t(skinSlot)], simplified);
         for (int slot = 0; slot < SLOT_COUNT; ++slot) {

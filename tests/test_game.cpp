@@ -13,6 +13,7 @@
 #include "engine/render/surface_frame.hpp"
 #include "engine/render/texcodec.hpp"
 #include "game/content/carved_body.hpp"
+#include "game/content/curved_skin.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/garment_asset.hpp"
@@ -2144,6 +2145,44 @@ bool hasNoLooseHairShreds(const MeshData& hair) {
     return true;
 }
 }  // namespace
+
+TEST("Haut: Rundung folgt der Kugel, bleibt geschlossen und behaelt gueltige Gewichte") {
+    constexpr float RADIUS = 0.1f, ROUNDED_ERROR = 0.0006f;
+    MeshData ball;
+    const Vec3 corners[] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    for (const Vec3& corner : corners) {
+        ball.vertex(corner * RADIUS, corner, 0, 0);
+        ball.skin.push_back({{uint8_t(ball.skin.size()), 9, 0, 0}, {200, 55, 0, 0}});
+    }
+    ball.indices = {0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5};
+    const MeshData rounded = game::roundedAlongNormals(ball);
+    CHECK_EQ(rounded.indices.size(), ball.indices.size());
+    MeshData finer;
+    constexpr int STEPS = 16;
+    for (int ring = 0; ring <= STEPS; ++ring)
+        for (int side = 0; side < STEPS; ++side) {
+            const float polar = mm::PI * (float(ring) + 0.25f) / (float(STEPS) + 0.5f), around = 2 * mm::PI * float(side) / float(STEPS);
+            const Vec3 normal{std::sin(polar) * std::cos(around), std::cos(polar), std::sin(polar) * std::sin(around)};
+            finer.vertex(normal * RADIUS, normal, 0, 0);
+            finer.skin.push_back({{uint8_t(ring), 40, 0, 0}, {200, 55, 0, 0}});
+        }
+    for (uint32_t ring = 0; ring < STEPS; ++ring)
+        for (uint32_t side = 0; side < STEPS; ++side) {
+            const uint32_t next = (side + 1) % STEPS, a = ring * STEPS + side, b = ring * STEPS + next;
+            finer.indices.insert(finer.indices.end(), {a, b, a + STEPS, b, b + STEPS, a + STEPS});
+        }
+    const MeshData smooth = game::roundedAlongNormals(finer);
+    CHECK(smooth.indices.size() > finer.indices.size() * 3);
+    CHECK_EQ(smooth.skin.size(), smooth.vertices.size());
+    for (const MeshVertex& v : smooth.vertices) CHECK_NEAR(length(Vec3{v.px, v.py, v.pz}), RADIUS, ROUNDED_ERROR);
+    for (const SkinInfluence& s : smooth.skin) CHECK_EQ(int(s.weight[0]) + s.weight[1] + s.weight[2] + s.weight[3], 255);
+    std::map<std::pair<uint32_t, uint32_t>, int> uses;
+    for (size_t t = 0; t + 2 < smooth.indices.size(); t += 3)
+        for (size_t k = 0; k < 3; ++k) ++uses[std::minmax(smooth.indices[t + k], smooth.indices[t + (k + 1) % 3])];
+    const size_t openEdges = size_t(std::count_if(uses.begin(), uses.end(), [](const auto& edge) { return edge.second == 1; }));
+    CHECK(openEdges <= size_t(STEPS) * 8);
+    for (const auto& [edge, count] : uses) CHECK(count <= 2);
+}
 
 TEST("Haare: Schuetzen-Frisuren bleiben je LOD im Budget und ohne lose Reste") {
     constexpr size_t MAX_HAIR_TRIANGLES[] = {32000, 3600, 600};

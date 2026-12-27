@@ -96,6 +96,7 @@ add_library(mm_game_logic STATIC
   game/sim/appearance_persistence.cpp
   game/sim/outfit_phase.cpp
   game/content/characters.cpp
+  game/content/curved_skin.cpp
   game/content/model_cache.cpp
   game/content/hero_model.cpp
   game/content/humanbody.cpp
