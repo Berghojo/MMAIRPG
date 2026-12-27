@@ -10,7 +10,7 @@ constexpr int EFFECT_VERTICES = EFFECT_GRID_U * EFFECT_GRID_V * 6;
 
 inline const std::string EFFECT_KINDS = R"(
 const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14, MOON = 15, BRUSH = 16, FLARE = 17, ORBIT = 18, ELEMENT = 19, MAGMA = 20, FLAME = 21, ICE_SHEET = 22;
-const int STORM = 0, FIRE = 1, NATURE = 2, SHADOW = 3, FROST = 4, STEAM = 5, CLOSED_RIBBON = 10;
+const int STORM = 0, FIRE = 1, NATURE = 2, SHADOW = 3, FROST = 4, STEAM = 5, QUAKE = 6, HOLY = 7, CLOSED_RIBBON = 10;
 const float PI2 = 6.2831853;
 )";
 
@@ -248,6 +248,8 @@ vec3 heat(int element, float t) {
   if (element == SHADOW) deep = vec3(0.02, 0.0, 0.05), mid = vec3(0.62, 0.05, 1.7), hot = vec3(2.6, 1.3, 3.8);
   if (element == FROST) deep = vec3(0.03, 0.16, 0.42), mid = vec3(0.28, 0.95, 2.0), hot = vec3(2.6, 3.2, 3.7);
   if (element == STEAM) deep = vec3(0.24, 0.30, 0.36), mid = vec3(0.92, 0.96, 1.0), hot = vec3(2.3, 2.55, 2.8);
+  if (element == QUAKE) deep = vec3(0.12, 0.07, 0.035), mid = vec3(0.56, 0.31, 0.14), hot = vec3(1.7, 1.05, 0.55);
+  if (element == HOLY) deep = vec3(0.3, 0.19, 0.05), mid = vec3(1.95, 1.6, 0.85), hot = vec3(3.6, 3.4, 2.9);
   return t < 0.5 ? mix(deep, mid, t * 2.0) : mix(mid, hot, t * 2.0 - 1.0);
 }
 vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed) {
@@ -282,6 +284,19 @@ vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed
     float mist = smoothstep(0.28, 0.82, vapor * 0.75 + shear * 0.35) * 0.48;
     float energy = (mist + whip + secondary) * window * strength;
     return vec2(energy, (mist * 0.85 + whip * 0.35) * window * strength);
+  }
+  if (element == QUAKE) {
+    float dust = warped(vec2(flow * 0.55, y * 1.5 + seed * 5.0), 1.5);
+    float grit = smoothstep(0.8, 0.95, fxHash(floor(vec2(metres * 9.0 + u_time * 4.0, y * 5.0 + seed * 9.0))));
+    float cloud = smoothstep(0.3, 0.8, dust) * 0.55;
+    return vec2(cloud + grit * 0.6, cloud * 1.3 + grit * 0.7) * window * strength;
+  }
+  if (element == HOLY) {
+    float threads = 0.0;
+    for (int k = 0; k < 3; k++) threads += filament(y - 0.6 * sin(metres * 2.2 + u_time * 3.0 + float(k) * 2.09 + seed * 6.0), 0.03);
+    float beads = pow(0.5 + 0.5 * sin(metres * 14.0 - u_time * 9.0), 8.0) * exp(-y * y * 30.0);
+    float energy = (min(threads, 1.8) * 0.5 + beads * 0.7) * window * strength;
+    return vec2(energy, energy * 0.3);
   }
   float smoke = warped(vec2(flow * 0.75, y * 1.7 + seed * 5.0), 1.6);
   float density = smoothstep(0.0, 0.5, smoke * 1.25 + window * 0.75 + strength * 0.75 - 1.4);
@@ -320,6 +335,20 @@ vec2 burstEnergy(int element, vec2 c, float age, float seed) {
     float cloud = warped(c * 2.1 * (1.3 - 0.45 * spread) + vec2(seed * 9.0, -age * 1.4), 1.6);
     float mist = smoothstep(0.22, 0.78, cloud + 0.42 - r * 0.85) * 0.55;
     return vec2((ring + jets * 0.65 + mist) * left + flash * 0.85, (mist * 0.75 + ring * 0.25) * left) * rim;
+  }
+  if (element == QUAKE) {
+    const float CHUNKS = 17.0;
+    float place = (angle / PI2 + 0.5) * CHUNKS + seed * 7.0, cell = mod(floor(place), CHUNKS), pick = fxHash(vec2(cell, seed));
+    float flown = spread * (0.35 + 0.55 * pick), chunk = smoothstep(0.07 + 0.04 * pick, 0.03, length(vec2((fract(place) - 0.5) / CHUNKS * PI2 * r, r - flown)));
+    float cloud = smoothstep(0.25, 0.8, warped(c * 2.2 + seed * 9.0, 1.5) + 0.42 - r) * 0.6;
+    float ring = exp(-pow((r - spread * 0.8) * 10.0, 2.0)) * 0.5;
+    return vec2((chunk * 0.7 + cloud * 0.7 + ring) * left + flash * 0.6, (chunk + cloud + ring * 0.4) * left) * rim;
+  }
+  if (element == HOLY) {
+    float halo = min(filament(r - spread * 0.62, 0.016), 1.6);
+    float rays = (pow(abs(cos(angle * 4.0)), 60.0) + 0.45 * pow(abs(cos(angle * 8.0 + 0.4)), 40.0)) * smoothstep(spread, 0.1, r) * smoothstep(0.0, 0.12, r);
+    float haze = exp(-r * r * 5.0) * 0.32;
+    return vec2((halo * 0.6 + rays * 0.8 + haze) * left + flash, haze * left) * rim;
   }
   if (element == NATURE) {
     float swirl = angle * 3.0 + log(r + 0.08) * 4.5 - age * 5.0 + seed * 6.0;

@@ -4724,7 +4724,7 @@ TEST("Wurfmodelle: jede Geschosshaut laedt, LOD-Stufen werden guenstiger, nur Wa
         }
         CHECK(triangles[0] > 100 && triangles[0] <= MOST_TRIANGLES);
         for (size_t lod = 1; lod < triangles.size(); ++lod) CHECK(triangles[lod] < triangles[lod - 1]);
-        CHECK(longest > 0.05f && longest <= (game::ProjectileProp(p) == game::ProjectileProp::IceWall ? WALL_METRES : LONGEST_METRES));
+        CHECK(longest > 0.05f && longest <= (game::ProjectileProp(p) == game::ProjectileProp::IceWall || game::ProjectileProp(p) == game::ProjectileProp::BrassWall ? WALL_METRES : LONGEST_METRES));
     }
 }
 

@@ -50,6 +50,17 @@ void drawFlight(const hud::Kit& K, const Actor& a, float x, float y, float width
     if (!down && a.enemy.aloft <= 0) return;
     K.text(down ? "ABGESTUERZT" : "IN DER LUFT", x + width / 2, y - 16 * K.u, K.label(12, down ? packColor(255, 214, 120) : packColor(150, 196, 255)).at(Align::Center, VAlign::Baseline));
 }
+void drawWounds(const hud::Kit& K, const Actor& a, float x, float y) {
+    constexpr uint32_t NOTCH = packColor(255, 84, 66), VENOM = packColor(120, 226, 84), LAMING = packColor(206, 240, 70);
+    const float u = K.u, step = 10 * u;
+    if (a.fx.notches > 0)
+        for (int k = 0; k < NOTCHES_TO_RUPTURE; ++k) K.diamond(x + 4 * u + step * float(k), y, 8 * u, k < a.fx.notches ? NOTCH : packColor(40, 22, 22, 200), packColor(0, 0, 0, 220));
+    if (a.fx.venom <= 0) return;
+    const float at = x + (a.fx.notches > 0 ? step * float(NOTCHES_TO_RUPTURE) + 6 * u : 0.0f);
+    const uint32_t colour = a.fx.venom >= VENOM_WEAKENS ? LAMING : VENOM;
+    K.b.shape(at, y - 4 * u, 8 * u, 8 * u, ShapeStyle{colour, packColor(0, 0, 0, 220), 4 * u, std::max(1.0f, u)});
+    K.text(fmt("%d", a.fx.venom), at + 11 * u, y, K.label(12, colour).at(Align::Left, VAlign::Middle));
+}
 }  // namespace
 
 void Game::drawCurse(const hud::Kit& K, const Actor& cursed, float x, float y) {
@@ -111,6 +122,7 @@ void Game::drawEnemyPlates(const hud::Kit& K, const Actor* focus) {
         if (def->heat.active()) drawHeat(K, a, sx - width / 2, sy - 4 * u, width);
         if (def->flight.active()) drawFlight(K, a, sx - width / 2, sy - 4 * u, width);
         if (warded) drawBarrier(K, a, sx - width / 2, sy - 4 * u, width);
+        drawWounds(K, a, sx - width / 2, sy + height + 7 * u + (a.casting > 0 ? 20 * u : 0.0f));
         const EnemyAbility* cast = sim_->enemyAbility(a);
         if (!cast || a.casting <= 0 || a.enemy.ability == 0) continue;
         const float castK = std::clamp(1.0f - a.casting * a.enemy.haste / std::max(cast->windup, 0.05f), 0.0f, 1.0f), castY = sy + height + 4 * u;

@@ -41,7 +41,7 @@ std::string exact(float value) {
 }
 
 bool repeatable(AbilityCue cue) {
-    return cue == AbilityCue::Shot || cue == AbilityCue::Strike || cue == AbilityCue::Burst || cue == AbilityCue::Support || cue == AbilityCue::Infuse;
+    return cue == AbilityCue::Shot || cue == AbilityCue::Strike || cue == AbilityCue::Burst || cue == AbilityCue::Support || cue == AbilityCue::Infuse || cue == AbilityCue::Hunt || cue == AbilityCue::Reap;
 }
 
 std::vector<AbilityMarker> mainEffect(const SkillDef& def) {
@@ -83,8 +83,18 @@ AbilityVfx pictureOf(const AbilityTrigger& t) {
         case TriggerEffect::Freeze:
         case TriggerEffect::ShareArmor: return AbilityVfx::Shockwave;
         case TriggerEffect::Ignite: return AbilityVfx::Sparks;
+        case TriggerEffect::Notch: return AbilityVfx::CounterArc;
+        case TriggerEffect::Venom: return AbilityVfx::Smoke;
+        case TriggerEffect::Pressure:
+        case TriggerEffect::Vent: return AbilityVfx::SteamBlast;
+        case TriggerEffect::Flash: return AbilityVfx::Sparks;
+        case TriggerEffect::Erupt:
         case TriggerEffect::Consume:
-        case TriggerEffect::Overheat: return AbilityVfx::Shockwave;
+        case TriggerEffect::Overheat:
+        case TriggerEffect::Weaken: return AbilityVfx::Shockwave;
+        case TriggerEffect::Melt: return AbilityVfx::Sparks;
+        case TriggerEffect::Bond:
+        case TriggerEffect::Undying: return AbilityVfx::DomeBurst;
         case TriggerEffect::Strike: return AbilityVfx::CounterArc;
         case TriggerEffect::Advance: return AbilityVfx::SteamBlast;
         case TriggerEffect::Quicken: return AbilityVfx::Sparks;
@@ -420,7 +430,7 @@ bool offersFeature(const SkillDef& def, AbilityFeature feature) {
         case AbilityFeature::Projectile: return cue({AbilityCue::Shot, AbilityCue::Wave}) || def.waveRange > 0 || def.zone.kind == ZoneKind::Drone || trigger([](const AbilityTrigger& t) { return t.effect == TriggerEffect::Volley; });
         case AbilityFeature::Zone: return def.zone.kind != ZoneKind::None;
         case AbilityFeature::Ally: return cue({AbilityCue::Support, AbilityCue::Infuse});
-        case AbilityFeature::Strike: return cue({AbilityCue::Strike, AbilityCue::Burst}) || def.pathWidth > 0 || trigger([](const AbilityTrigger& t) { return t.effect == TriggerEffect::Strike; });
+        case AbilityFeature::Strike: return cue({AbilityCue::Strike, AbilityCue::Burst, AbilityCue::Hunt, AbilityCue::Reap}) || def.pathWidth > 0 || trigger([](const AbilityTrigger& t) { return t.effect == TriggerEffect::Strike; });
         case AbilityFeature::Guard: return cue({AbilityCue::Guard}) || def.evadeTo > 0;
         case AbilityFeature::Node:
             return def.zone.kind == ZoneKind::Drone ||
@@ -478,7 +488,7 @@ void describeMotion(const std::string& name, const MotionDef& m, std::vector<std
 void describeZone(const std::string& name, const ZoneDef& z, std::vector<std::string>& out) {
     out.push_back(name + ".kind=" + zoneKindName(z.kind));
     for (const auto& [key, value] : {std::pair{"life", z.life}, {"radius", z.radius}, {"tick", z.tick}, {"heal", z.heal}, {"damage", z.damage}, {"slow", z.slow}, {"guard", z.guard}, {"burn", z.burn}, {"burnTime", z.burnTime},
-                                     {"ahead", z.ahead}, {"pull", z.pull}, {"stun", z.stun}, {"knockback", z.knockback}, {"shield", z.shield}, {"growth", z.growth}, {"growSeconds", z.growSeconds}, {"fuse", z.fuse}, {"fuel", z.fuel}, {"frost", float(z.frost)}, {"freeze", z.freeze}, {"maxAlive", float(z.maxAlive)}})
+                                     {"ahead", z.ahead}, {"pull", z.pull}, {"stun", z.stun}, {"knockback", z.knockback}, {"shield", z.shield}, {"growth", z.growth}, {"growSeconds", z.growSeconds}, {"fuse", z.fuse}, {"fuel", z.fuel}, {"frost", float(z.frost)}, {"freeze", z.freeze}, {"venom", float(z.venom)}, {"maxAlive", float(z.maxAlive)}})
         out.push_back(name + "." + key + "=" + exact(value));
     out.push_back(name + ".flags=" + std::to_string(int(z.follows) + 2 * int(z.atStart) + 4 * int(z.shatters)));
 }
@@ -487,7 +497,7 @@ void describeTrigger(const std::string& name, const AbilityTrigger& t, std::vect
     out.push_back(name + "=" + triggerEventName(t.on) + ">" + triggerEffectName(t.effect));
     for (const auto& [key, value] : {std::pair{"depth", float(t.depth)}, {"limit", float(t.limit)}, {"count", float(t.count)}, {"every", t.every}, {"delay", t.delay}, {"damage", t.damage},
                                      {"heal", t.heal}, {"amount", t.amount}, {"radius", t.radius}, {"angle", t.angle}, {"seconds", t.seconds}, {"stun", t.stun}, {"slow", t.slow},
-                                     {"burn", t.burn}, {"burnTime", t.burnTime}, {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"iced", t.iced}, {"charged", t.charged}, {"zone", float(t.zone)}, {"source", float(t.source)}})
+                                     {"burn", t.burn}, {"burnTime", t.burnTime}, {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"iced", t.iced}, {"charged", t.charged}, {"venom", float(t.venom)}, {"zone", float(t.zone)}, {"source", float(t.source)}})
         out.push_back(name + "." + key + "=" + exact(value));
 }
 }
@@ -529,10 +539,10 @@ uint64_t abilityDigest(const SkillDef& def) {
 namespace {
 std::map<std::string, float> triggerValues(const AbilityTrigger& t) {
     return {{"damage", t.damage}, {"heal", t.heal}, {"amount", t.amount}, {"radius", t.radius}, {"count", float(t.count)}, {"seconds", t.seconds}, {"stun", t.stun},
-            {"slow", t.slow}, {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"burn", t.burn}, {"burnTime", t.burnTime}, {"every", t.every}, {"delay", t.delay}, {"limit", float(t.limit)}, {"iced", t.iced}, {"full", t.heal * t.charged}};
+            {"slow", t.slow}, {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"burn", t.burn}, {"burnTime", t.burnTime}, {"every", t.every}, {"delay", t.delay}, {"limit", float(t.limit)}, {"iced", t.iced}, {"venom", float(t.venom)}, {"full", t.heal * t.charged}};
 }
 std::map<std::string, float> zoneValues(const ZoneDef& z) {
-    return {{"life", z.life}, {"radius", z.radius}, {"damage", z.damage}, {"heal", z.heal}, {"slow", z.slow}, {"guard", z.guard}, {"burn", z.burn}, {"burnTime", z.burnTime}, {"tick", z.tick}, {"pull", z.pull}, {"stun", z.stun}, {"knockback", z.knockback}, {"shield", z.shield}, {"maxAlive", float(z.maxAlive)}, {"grown", z.radius + z.growth}, {"freeze", z.freeze}, {"frost", float(z.frost)}, {"fuse", z.fuse}, {"fuel", z.fuel}, {"most", z.damage + z.fuel * float(MOST_RIFT_FUEL)}};
+    return {{"life", z.life}, {"radius", z.radius}, {"damage", z.damage}, {"heal", z.heal}, {"slow", z.slow}, {"guard", z.guard}, {"burn", z.burn}, {"burnTime", z.burnTime}, {"tick", z.tick}, {"pull", z.pull}, {"stun", z.stun}, {"knockback", z.knockback}, {"shield", z.shield}, {"maxAlive", float(z.maxAlive)}, {"grown", z.radius + z.growth}, {"freeze", z.freeze}, {"frost", float(z.frost)}, {"venom", float(z.venom)}, {"fuse", z.fuse}, {"fuel", z.fuel}, {"most", z.damage + z.fuel * float(MOST_RIFT_FUEL)}};
 }
 
 /** "trigger.damage", "zone.life" and "stage.distance" belong to the rank itself, everything else to the whole ability. */
@@ -606,6 +616,9 @@ const char* eventWords(TriggerEvent on) {
         case TriggerEvent::Shattered: return "Zersplittert ein Gefrorener";
         case TriggerEvent::DecoyEnd: return "Zerspringt der Eisklon";
         case TriggerEvent::Overheated: return "Platzt ein Ueberhitzter";
+        case TriggerEvent::Ruptured: return "Reisst ein Gegner auf";
+        case TriggerEvent::Collapsed: return "Bricht ein Vergifteter zusammen";
+        case TriggerEvent::PoisonDeath: return "Stirbt ein Vergifteter";
         case TriggerEvent::Flight: return "Auf der Flugbahn";
         case TriggerEvent::ArmorHit: return "Bei jedem Treffer in der Ruestung";
         case TriggerEvent::Heal: return "Je erreichtem Verbuendeten";
@@ -613,6 +626,7 @@ const char* eventWords(TriggerEvent on) {
         case TriggerEvent::ZoneEnd: return "Wenn die Zone vergeht";
         case TriggerEvent::Warded: return "Bei abgewehrtem Angriff";
         case TriggerEvent::Pulse: return "Bei jedem Puls";
+        case TriggerEvent::Slammed: return "Prallt ein Geworfener auf";
     }
     return "";
 }
@@ -639,6 +653,7 @@ std::string zoneWords(const ZoneDef& z) {
             return "Glutriss " + number(z.radius) + " m: nach " + number(z.fuse) + " s Explosion mit " + number(z.damage) + " Schaden, je Brennendem +" + number(z.fuel) + ", hoechstens " +
                    number(z.damage + z.fuel * float(MOST_RIFT_FUEL));
         case ZoneKind::Ice: name = "Eisflaeche"; break;
+        case ZoneKind::Miasma: name = "Giftwolke"; break;
         case ZoneKind::Wall: return "Eisbarriere " + number(2 * z.radius) + " m breit, " + number(z.life) + " s, haelt Geschosse und Gegner auf" + (z.freeze > 0 ? ", zerfaellt und friert Nahe " + number(z.freeze) + " s ein" : std::string());
         case ZoneKind::None: break;
     }
@@ -653,6 +668,7 @@ std::string zoneWords(const ZoneDef& z) {
     if (z.pull > 0) words += ", zieht heran";
     if (z.kind == ZoneKind::Steam) words += ", draengt Gegner " + number(z.knockback) + " m zurueck";
     if (z.stun > 0) words += ", betaeubt";
+    if (z.venom > 0) words += ", vergiftet";
     if (z.frost > 0) words += ", gibt Frost";
     if (z.shatters) words += ", zersplittert Gefrorene";
     return words;
@@ -687,12 +703,23 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
         case TriggerEffect::ShareArmor: words += "die Ruestung geht auf alle Verbuendeten" + within() + " ueber"; break;
         case TriggerEffect::Relieve: words += "Verbuendete" + within() + " erhalten " + number(t.amount) + " Schild und verlieren Verlangsamungen"; break;
         case TriggerEffect::Decoy: words += "ein Eisklon verspottet " + number(t.seconds) + " s lang Gegner" + within(); break;
+        case TriggerEffect::Melt: words += "weicht Panzer auf, " + percent(t.amount) + " % mehr Schaden fuer " + number(t.seconds) + " s" + within(); break;
+        case TriggerEffect::Weaken: words += "Gegner" + within() + " schlagen " + number(t.seconds) + " s lang " + percent(t.amount) + " % schwaecher zu"; break;
+        case TriggerEffect::Bond: words += "du traegst " + number(t.seconds) + " s lang " + percent(t.amount) + " % des Schadens deiner Verbuendeten" + within(); break;
+        case TriggerEffect::Undying: words += "Verbuendete" + within() + " koennen " + number(t.seconds) + " s lang nicht fallen"; break;
+        case TriggerEffect::Notch: words += number(float(t.count)) + (t.count > 1 ? " Kerben" : " Kerbe") + within(); break;
+        case TriggerEffect::Venom: words += number(float(t.count)) + " Gift" + within(); break;
+        case TriggerEffect::Erupt: words += "das Gift platzt" + within() + ", je Gift " + number(t.damage) + " Schaden"; break;
+        case TriggerEffect::Pressure: words += number(float(t.count)) + " Druck"; break;
+        case TriggerEffect::Vent: words += (t.amount > 1 ? "ab " + number(t.amount) + " Druck " : std::string()) + "aller Druck entlaedt sich, je Druck " + number(t.damage) + " Schaden" + within(); break;
+        case TriggerEffect::Flash: words += "du blitzt hinter den Gegner"; break;
         case TriggerEffect::Mark: words += "Dampfmal fuer " + number(t.seconds) + " s, der naechste Treffer zuendet es"; break;
     }
     if (t.stun > 0) words += ", betaeubt " + number(t.stun) + " s";
     if (t.slow > 0) words += ", bremst " + percent(t.slow) + " %";
     if (t.burn > 0) words += ", verbrennt " + number(t.burn) + " je s";
-    if (t.knockback > 0) words += ", stoesst " + number(t.knockback) + " m zurueck";
+    if (t.venom > 0) words += ", gibt " + number(float(t.venom)) + " Gift";
+    if (t.knockback > 0) words += (t.effect == TriggerEffect::Vent ? std::string(", stoesst je Druck ") : std::string(", stoesst ")) + number(t.knockback) + " m zurueck";
     return words;
 }
 }
@@ -723,12 +750,15 @@ std::string movementSummary(const SkillDef& def) {
     return words;
 }
 
+std::string breathWord(const SkillDef& def) { return classOfAbility(def.look) == ClassId::Bollwerk ? "Druck" : "Atem"; }
+
 std::vector<std::string> effectSummary(const SkillDef& def) {
     std::vector<std::string> lines;
     int shots = 0, strikes = 0;
     for (int i = 0; i < def.markerCount; ++i) {
         shots += def.markers[size_t(i)].cue == AbilityCue::Shot;
-        strikes += def.markers[size_t(i)].cue == AbilityCue::Strike || def.markers[size_t(i)].cue == AbilityCue::Burst;
+        const AbilityCue cue = def.markers[size_t(i)].cue;
+        strikes += cue == AbilityCue::Strike || cue == AbilityCue::Burst || cue == AbilityCue::Hunt || cue == AbilityCue::Reap;
     }
     const auto times = [](int n) { return n > 1 ? number(float(n)) + " x " : std::string(); };
     if (shots > 0) {
@@ -744,6 +774,9 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
         const SkillDef full = chargedSkill(def, 1);
         lines.push_back("Halten laedt " + number(def.charge.seconds) + " s auf: bis " + number(full.damage) + " Schaden, " + (full.knockback > 0 ? number(full.knockback) + " m Rueckstoss, " : std::string()) + number(def.charge.size) + "-fache Groesse");
     }
+    if (def.huntRange > 0) lines.push_back("Jeder Sprung sucht den naechsten Gegner im Umkreis " + number(def.huntRange) + " m");
+    if (def.notches > 0) lines.push_back("Jeder Treffer hinterlaesst " + number(def.notches) + (def.notches > 1 ? " Kerben, die " : " Kerbe, die ") + number(float(NOTCHES_TO_RUPTURE)) + ". reisst den Gegner auf");
+    if (def.reap > 0) lines.push_back("Der letzte Hieb erntet alle Kerben im Umkreis " + number(def.reapReach()) + " m: je Kerbe " + number(def.reap) + " Schaden und etwas Leben");
     if (def.pathWidth > 0 && def.damage > 0) lines.push_back("Trifft jeden im Weg mit " + number(def.damage * brushShare(def)));
     if (def.heal > 0) lines.push_back(number(def.heal) + " Heilung" + (def.allyRadius > 0 ? " im Umkreis " + number(def.allyRadius) + " m" : ""));
     if (def.regen > 0) lines.push_back(number(def.regen) + " Heilung je s fuer " + number(def.regenTime) + " s");
@@ -752,6 +785,8 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
         lines.push_back("Geisterruestung " + number(def.armor.seconds) + " s: " + number(def.armor.shield) + " Schild, " + percent(def.armor.haste) + " % schneller, Ausweichen laedt " +
                         percent(def.armor.dodge) + " % schneller");
     if (def.parries) lines.push_back("Pariert einen Angriff vollstaendig, " + number(def.guardTime) + " s bereit");
+    if (def.store.active()) lines.push_back("Speichert " + percent(def.store.share) + " % des abgewehrten Schadens, hoechstens " + number(def.store.most) + ", und entlaedt ihn beim Loslassen");
+    if (def.slam > 0 && def.knockback > 0) lines.push_back("Geworfene Gegner nehmen beim Aufprall " + number(def.slam) + " Schaden");
     if (def.shelter > 0) lines.push_back("Jeder Verbuendete im Umkreis " + number(def.shelter) + " m pariert ebenfalls einen Angriff");
     if (def.swaps > 0) lines.push_back("Zweiter Druck tauscht den Platz mit dem Eisklon");
     if (def.guard > 0) lines.push_back(percent(def.guard) + " % Schutz fuer " + number(def.guardTime) + " s");
@@ -766,9 +801,9 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
     if (def.revive > 0) lines.push_back("Holt Gefallene mit " + percent(def.revive) + " % zurueck");
     if (def.zone.kind != ZoneKind::None) lines.push_back(zoneWords(def.zone) + (def.zone.follows ? ", begleitet" : ""));
     if (def.evadeTo > def.evadeFrom) lines.push_back("Unverwundbar fuer " + number(def.evadeTo - def.evadeFrom) + " s");
-    if (def.breath.gain > 0) lines.push_back("+" + number(float(def.breath.gain)) + " Atem nach vollendeter Ausfuehrung");
-    if (def.breath.parry > 0) lines.push_back("+" + number(float(def.breath.parry)) + " Atem bei erster Abwehr");
-    if (def.breath.power > 0) lines.push_back("Verbraucht Atem: +" + percent(def.breath.power) + " % Schaden je Punkt");
+    if (def.breath.gain > 0) lines.push_back("+" + number(float(def.breath.gain)) + " " + breathWord(def) + " nach vollendeter Ausfuehrung");
+    if (def.breath.parry > 0) lines.push_back("+" + number(float(def.breath.parry)) + " " + breathWord(def) + " bei erster Abwehr");
+    if (def.breath.power > 0) lines.push_back("Verbraucht " + breathWord(def) + ": +" + percent(def.breath.power) + (def.shield > 0 ? " % Schaden und Schild je Punkt" : " % Schaden je Punkt"));
     for (int k = 0; k < def.triggerCount; ++k) lines.push_back(triggerWords(def, def.triggers[size_t(k)]));
     return lines;
 }
@@ -783,9 +818,9 @@ const char* classIdentityName(int classIndex) {
 
 const char* classThemeName(int classIndex, int direction) {
     static constexpr std::array<std::array<const char*, EVOLUTION_DIRECTIONS>, size_t(ClassId::Count)> THEMES{{
-        {"Dampfschub", "Kesselglut", "Messingbastion"},
+        {"Seismisch", "Hitze", "Heilig"},
         {"Lebenswind", "Sonnenbann", "Schutzsegen"},
-        {"Trugphantom", "Blutklinge", "Nachtschleier"},
+        {"Blitzklinge", "Giftklinge", "Dampfklinge"},
         {"Soglauf", "Aetherladung", "Uhrwerk"},
         {"Dampfpfad", "Hitzepfad", "Kaeltepfad"},
     }};
