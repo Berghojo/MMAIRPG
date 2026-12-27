@@ -26,6 +26,7 @@ MoteWays waysOf(Element element) {
         case Element::Fire: return {0.5f, 2.8f, -1.6f, 0.05f};
         case Element::Nature: return {0.8f, 1.1f, 0.5f, 0.08f};
         case Element::Shadow: return {0.4f, 1.7f, -0.9f, 0.04f};
+        case Element::Steam: return {2.2f, 1.9f, -1.2f, 0.03f};
         case Element::Frost: break;
     }
     return {0.9f, 0.7f, 1.8f, 0.12f};
@@ -46,7 +47,7 @@ void Game::addMote(const Spark& mote) {
 void Game::scatterCircleMotes(const EffectShape& circle, float dt) {
     constexpr float PER_METRE = 24.0f, WIDEST = 5.0f, FADED = 0.85f;
     if (circle.age > FADED || circle.alpha < 0.2f || circle.size < 0.5f) return;
-    const MoteWays ways = waysOf(Element(int(circle.span + 0.5f)));
+    const MoteWays ways = waysOf(Element(int(circle.span + 0.5f) % int(CLOSED_RIBBON)));
     const Vec3 lean = std::abs(circle.up.x) < 0.9f ? Vec3{1, 0, 0} : Vec3{0, 0, 1}, side = normalize(cross(circle.up, lean)), ahead = cross(side, circle.up);
     for (int k = motesDue(PER_METRE * std::min(circle.size, WIDEST), dt); k > 0; --k) {
         const float around = float(fx_.range(0, 2 * PI)), out = circle.size * float(fx_.range(0.92, 1.06));
@@ -96,6 +97,41 @@ void Game::scatterWaveMotes(const Projectile& wave, float dt) {
         addMote({onEdge(), Vec3{float(fx_.range(-0.5, 0.5)), float(fx_.range(0.1, 0.9)), float(fx_.range(-0.5, 0.5))}, float(fx_.range(0.4, 0.95)), 0, float(fx_.range(0.08, 0.17)), whitened(ink, 0.15f) * 0.45f, true, -0.2f, 0.0f, true});
     for (int k = motesDue(WISPS * wave.width, dt); k > 0; --k)
         addMote({onEdge(), forward * 1.5f + Vec3{0, float(fx_.range(0.1, 0.7)), 0}, float(fx_.range(0.35, 0.7)), 0, float(fx_.range(0.1, 0.2)), STEAM, false, -0.3f});
+}
+
+void Game::scatterZoneMotes(const AbilityZone& z, float dt) {
+    if (opts_.studio || showcase_ >= 0) return;
+    if (z.kind != ZoneKind::Vortex && z.kind != ZoneKind::Steam) return;
+    const SkillDef& sk = abilityDef(z.ability, z.build);
+    const ZoneDef& def = zoneDef(sk, z.part);
+    const float reach = def.reachAt(z.time);
+    const Vec3 mistTint{0.82f, 0.90f, 0.96f};
+    if (z.kind == ZoneKind::Vortex) {
+        // High-speed wind-shear streaks + fine mist pulled along a logarithmic inward spiral into the vortex eye
+        for (int k = motesDue(110.0f, dt); k > 0; --k) {
+            const float angle = float(fx_.range(0, 2 * PI)), r = reach * float(fx_.range(0.32, 1.02));
+            const Vec3 radial{std::sin(angle), 0.0f, std::cos(angle)}, tangent{radial.z, 0.0f, -radial.x};
+            const Vec3 pos = z.pos + radial * r + Vec3{0, float(fx_.range(0.15, 1.15)), 0};
+            const float pull = float(fx_.range(6.5, 11.5)), swirl = float(fx_.range(4.5, 8.5));
+            const Vec3 vel = radial * (-pull) + tangent * swirl + Vec3{0, float(fx_.range(0.8, 2.4)), 0};
+            addMote({pos, vel, float(fx_.range(0.24, 0.48)), 0, float(fx_.range(0.014, 0.032)), mistTint * float(fx_.range(0.9, 1.5)), true, -1.6f, 0.09f, false});
+        }
+        for (int k = motesDue(26.0f, dt); k > 0; --k) {
+            const float angle = float(fx_.range(0, 2 * PI)), r = reach * float(fx_.range(0.12, 0.55));
+            const Vec3 radial{std::sin(angle), 0.0f, std::cos(angle)}, tangent{radial.z, 0.0f, -radial.x};
+            const Vec3 pos = z.pos + radial * r + Vec3{0, float(fx_.range(0.2, 1.6)), 0};
+            addMote({pos, tangent * float(fx_.range(3.5, 6.0)) + Vec3{0, float(fx_.range(2.2, 4.2)), 0}, float(fx_.range(0.4, 0.75)), 0, float(fx_.range(0.12, 0.24)), STEAM, false, -0.8f, 0.0f, false});
+        }
+        return;
+    }
+    // ZoneKind::Steam: swirling perimeter pressure wisps
+    for (int k = motesDue(42.0f, dt); k > 0; --k) {
+        const float angle = float(fx_.range(0, 2 * PI)), r = reach * float(fx_.range(0.72, 1.04));
+        const Vec3 radial{std::sin(angle), 0.0f, std::cos(angle)}, tangent{radial.z, 0.0f, -radial.x};
+        const Vec3 pos = z.pos + radial * r + Vec3{0, float(fx_.range(0.2, 1.4)), 0};
+        addMote({pos, tangent * float(fx_.range(3.0, 5.5)) + radial * float(fx_.range(0.2, 1.2)) + Vec3{0, float(fx_.range(0.7, 1.8)), 0},
+                 float(fx_.range(0.25, 0.55)), 0, float(fx_.range(0.014, 0.028)), mistTint * 1.15f, true, -0.8f, 0.07f, false});
+    }
 }
 
 void Game::scatterBodyMotes(const Actor& hero, float dt) {

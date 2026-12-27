@@ -191,9 +191,9 @@ void Game::addSpirit(const Actor& a, size_t firstInstance, int boneBase) {
     const float grown = 1 - (1 - risen) * (1 - risen);
     const Vec3 back = Vec3{std::sin(a.anim.yaw), 0, std::cos(a.anim.yaw)} * -BEHIND;
     const Mat4 tower = Mat4::translate(a.anim.pos + back) * Mat4::scale(Vec3{1, 1, 1} * (TALL * (FIRST_SHARE + (1 - FIRST_SHARE) * grown))) * Mat4::translate(a.anim.pos * -1.0f);
-    constexpr Vec3 BURNING_INK{1.0f, 0.46f, 0.14f};
-    const bool burning = a.fx.armorFrom != AbilityId::None && abilityElement(abilityDef(a.fx.armorFrom, a.fx.armorBuild)) == Element::Fire;
-    const Vec3 ink = burning ? BURNING_INK : heroInk(caller->cls);
+    constexpr Vec3 BURNING_INK{1.0f, 0.46f, 0.14f}, STEAM_INK{0.82f, 0.92f, 0.99f};
+    const Element el = a.fx.armorFrom != AbilityId::None ? abilityElement(abilityDef(a.fx.armorFrom, a.fx.armorBuild)) : elementOf(caller->cls);
+    const Vec3 ink = el == Element::Fire ? BURNING_INK : el == Element::Steam ? STEAM_INK : heroInk(caller->cls);
     std::vector<Mat4>& bones = renderer_->bones;
     const size_t bodyEnd = bones.size(), pieceEnd = dynamic_.size();
     for (size_t i = size_t(boneBase); i < bodyEnd; ++i) {

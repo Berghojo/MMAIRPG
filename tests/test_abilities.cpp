@@ -2194,3 +2194,57 @@ TEST("Wucht: das Dunkel hebt sich nach dem Schlag und die Bilder laufen wieder")
     CHECK_EQ(show.darkness(), 0.0f);
     CHECK_EQ(show.pictureTime(0.1f), 0.1f);
 }
+
+TEST("Ronin: Dampfpfad nutzt Dampf-Element, Dampfsog baut Zyklon ohne Flacker-Seeds") {
+    const SkillDef& steam = game::abilityDef(AbilityId::SkySeal, game::AbilityBuild{}.with(FLOW, 3));
+    const SkillDef& heat = game::abilityDef(AbilityId::SkySeal, game::AbilityBuild{}.with(EMBER, 3));
+    const SkillDef& cold = game::abilityDef(AbilityId::SkySeal, game::AbilityBuild{}.with(OATH, 3));
+    CHECK(game::abilityElement(steam) == Element::Steam);
+    CHECK(game::abilityElement(heat) == Element::Fire);
+    CHECK(game::abilityElement(cold) == Element::Frost);
+
+    game::AbilityZone vortex;
+    vortex.kind = game::ZoneKind::Vortex;
+    vortex.ability = AbilityId::SkySeal;
+    vortex.build = steam.build;
+    vortex.part = 1;
+    vortex.time = 0.25f;
+    vortex.sinceTick = 0.05f;
+    std::vector<EffectShape> frameA, frameB;
+    game::appendZoneEffect(vortex, {}, frameA);
+    vortex.time = 0.27f;
+    game::appendZoneEffect(vortex, {}, frameB);
+
+    int funnels = 0, streaks = 0, slashes = 0;
+    std::vector<float> seedsA, seedsB;
+    for (const EffectShape& s : frameA) {
+        if (s.kind == EffectKind::Spiral && s.span < 0.0f) ++funnels;
+        if (s.kind == EffectKind::Streak) ++streaks;
+        if (s.kind == EffectKind::Slash) ++slashes;
+        if (s.kind == EffectKind::Smoke) seedsA.push_back(s.seed);
+    }
+    for (const EffectShape& s : frameB)
+        if (s.kind == EffectKind::Smoke) seedsB.push_back(s.seed);
+    CHECK(funnels >= 2);
+    CHECK(streaks >= 4);
+    CHECK(slashes >= 2);
+    CHECK_EQ(seedsA.size(), seedsB.size());
+    int stable = 0;
+    for (size_t i = 0; i < seedsA.size(); ++i)
+        if (std::abs(seedsA[i] - seedsB[i]) < 1e-4f) ++stable;
+    CHECK(stable >= int(seedsA.size()) - 1);
+}
+
+TEST("Ronin: Susanoo oeffnet beide Arme symmetrisch und Kesselrad dreht den Koerper") {
+    const SkillDef& spirit = game::abilityDef(AbilityId::SteamMoon);
+    const game::SkillPose open = game::skillPose(AbilityId::SteamMoon, spirit.impact + 0.08f, 1.0f);
+    CHECK(open.rOut < -0.5f);
+    CHECK(open.lOut > 0.5f);
+    CHECK(open.offhandFree > 0.8f);
+
+    const game::AbilityBuild wheel = game::AbilityBuild{}.with(FLOW, 2);
+    const SkillDef& cut = game::abilityDef(AbilityId::GreatArc, wheel);
+    const game::SkillPose mid = game::skillPose(AbilityId::GreatArc, (cut.motion.start + cut.impact) * 0.5f, 1.0f, wheel);
+    CHECK(mid.spin > 1.0f);
+}
+

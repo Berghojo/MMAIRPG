@@ -698,11 +698,18 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
         case Action::Cast: {  // off hand: wind back, thrust (shot, throw, heal, whistle); legs keep striding
             const float c = castCurve(t);
             const float wind = std::max(0.0f, -c) / 0.35f;
+            const float thrust = std::max(c, 0.0f);
             u[L_FWD] = u[L_FWD] + (1.45f - u[L_FWD]) * c;
-            u[L_OUT] = lerpf(u[L_OUT], -0.15f, std::max(c, 0.0f));
-            u[L_ELBOW] = lerpf(u[L_ELBOW], 0.15f, std::max(c, 0.0f)) + 0.8f * wind;
-            u[CHEST_YAW] += 0.4f * c;
+            u[L_OUT] = lerpf(u[L_OUT], -0.15f, thrust);
+            u[L_ELBOW] = lerpf(u[L_ELBOW], 0.15f, thrust) + 0.8f * wind;
+            u[CHEST_YAW] += (s.weapon == uint8_t(Weapon::GreatKatana) ? 0.58f : 0.4f) * c;
             u[SPINE_PITCH] += track(t, {{0, 0}, {0.2f, -0.1f}, {0.4f, 0.1f, Ease::Out}, {1, 0}});
+            if (s.weapon == uint8_t(Weapon::GreatKatana)) {
+                u[R_FWD] = lerpf(u[R_FWD], -0.18f, thrust);
+                u[R_OUT] = lerpf(u[R_OUT], -0.78f, thrust);
+                u[R_ELBOW] = lerpf(u[R_ELBOW], 0.42f, thrust);
+                u[SPINE_ROLL] += 0.12f * thrust;
+            }
             break;
         }
         default: break;
@@ -2132,7 +2139,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float readyRifleGrip = wp.rest == WeaponRest::Shouldered ? smooth(0.55f, 0.98f, drawn) * (1.0f - vent) * skillGrip * (1.0f - dashLegW) : 0.0f;
     const float rifleGrip = (d.init ? d.grip : std::max(readyRifleGrip, smooth(0.85f, 1.0f, aim) * (1.0f - vent) * skillGrip)) * castFree * (1.0f - deathW);
     const bool twoGrip = gripsWithBothHands(wp, s.offhand) && wp.rest != WeaponRest::Shouldered;
-    const float gripW = std::max(twoGrip ? smooth(0.72f, 0.98f, drawn) * castFree * (1.0f - deathW) : 0.0f, rifleGrip);
+    const float twoFree = s.action == Action::Skill ? 1.0f - std::clamp(skill.weight * skill.offhandFree, 0.0f, 1.0f) : 1.0f;
+    const float gripW = std::max(twoGrip ? smooth(0.72f, 0.98f, drawn) * castFree * twoFree * (1.0f - deathW) : 0.0f, rifleGrip);
     if (gripW > 0.001f) {
         Vec3 hand;
         Quat handRot;

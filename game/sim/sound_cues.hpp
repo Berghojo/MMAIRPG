@@ -37,6 +37,7 @@ inline BlastNature blastNature(const SkillDef& def, const AbilityTrigger& t) {
         case mm::Element::Nature: return BlastNature::Nature;
         case mm::Element::Shadow: return BlastNature::Shadow;
         case mm::Element::Frost: return BlastNature::Frost;
+        case mm::Element::Steam: return BlastNature::Steam;
     }
     return BlastNature::Plain;
 }

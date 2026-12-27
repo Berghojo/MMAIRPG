@@ -740,6 +740,7 @@ private:
     void scatterShapeMotes(float dt);
     void scatterWaveMotes(const Projectile& wave, float dt);
     void scatterBodyMotes(const Actor& hero, float dt);
+    void scatterZoneMotes(const AbilityZone& z, float dt);
     void burstMotes(mm::Vec3 where, mm::Vec3 direction, mm::Vec3 ink, float strength);
     void forgetDrama();
     void chooseDrama(DramaLevel level);

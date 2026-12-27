@@ -751,7 +751,10 @@ void Game::addAbilityEffects(float dt) {
         anchor.pos = z.pos, anchor.yaw = z.yaw, anchor.up = groundUp(z.pos);
         const Actor* maker = shown.find(z.owner);
         const size_t first = out.size();
-        if (!maker || showsMagic(*maker)) appendZoneEffect(z, anchor, out);
+        if (!maker || showsMagic(*maker)) {
+            appendZoneEffect(z, anchor, out);
+            scatterZoneMotes(z, dt);
+        }
         embodyCircles(out, first, zoneElement(z), {z.pos, 1.0f}, float(window_.time()));
         if (opts_.abilityDebug) appendZoneDebug(z, out);
         projectileModels_.appendZone(z, camera_.eye, dynamic_);

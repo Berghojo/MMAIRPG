@@ -352,7 +352,7 @@ private:
     void renderScene(const Camera& cam, const FrameState& f);
     void renderLighting(const Camera& cam, const FrameState& f);
     void buildHiZ(int w, int h);
-    void renderForward(const std::vector<Particle>& particles, const FrameState& f);
+    void renderForward(const Camera& cam, const std::vector<Particle>& particles, const FrameState& f);
     void renderPost(const Camera& cam, const FrameState& f);
     void uploadDrama(const Camera& cam) const;
     void createTargets(int w, int h);
@@ -453,7 +453,8 @@ private:
     std::unique_ptr<Shader> effect_;
     gl::GLuint effectVao_ = 0;
     std::vector<float> effectData_;
-    void drawEffects();
+    std::vector<uint32_t> effectOrder_;
+    void drawEffects(const Camera& cam);
     std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, hizCopy_, hizDown_, ssgi_s_, ssgiBlur_s_, ssr_, taa_, dof_, skinScatter_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
         particle_, vegMain_, vegShadow_, dynMain_, dynShadow_, spirit_;
     // per-frame scratch, kept to avoid reallocating every frame

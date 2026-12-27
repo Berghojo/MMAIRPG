@@ -62,7 +62,7 @@ void appendProjectileEffect(AbilityId id, mm::Vec3 pos, float yaw, std::vector<m
 void appendChargeEffect(const SkillDef& def, float charge, float seconds, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
 /** The direction an ability was evolved furthest in, -1 for none. */
 int strongestDirection(const SkillDef& def);
-/** The element an ability shows: that of its class, but the heat path of the Ronin burns. `direction` = the evolution direction that made the picture, -1 = the ability itself. */
+/** The element an ability shows: that of its class, with the Ronin's steam path steaming and heat path burning. `direction` = the evolution direction that made the picture, -1 = the ability itself. */
 mm::Element abilityElement(const SkillDef& def, int direction = -1);
 mm::Element zoneElement(const AbilityZone& zone);
 float zoneReach(const AbilityZone& zone);

@@ -108,6 +108,7 @@ ElementColours elementColours(Element element) {
         case Element::Fire: return {{1.0f, 0.12f, 0.004f}, {1.0f, 0.5f, 0.05f}};
         case Element::Nature: return {{0.05f, 0.5f, 0.16f}, {0.52f, 1.0f, 0.4f}};
         case Element::Shadow: return {{0.24f, 0.03f, 0.46f}, {0.78f, 0.3f, 1.0f}};
+        case Element::Steam: return {{0.74f, 0.84f, 0.92f}, {0.96f, 0.99f, 1.0f}};
         case Element::Frost: break;
     }
     return {{0.08f, 0.4f, 0.95f}, {0.74f, 0.94f, 1.0f}};

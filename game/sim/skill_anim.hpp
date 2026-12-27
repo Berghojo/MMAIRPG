@@ -11,6 +11,7 @@ struct SkillPose {
     float spinePitch = 0, spineRoll = 0, chestYaw = 0, headPitch = 0;
     float rFwd = 0, rOut = 0, rElbow = 0, rTwist = 0, rightWeight = 0;
     float lFwd = 0, lOut = 0, lElbow = 0, leftWeight = 0;
+    float offhandFree = 0;  // 0..1: releases left hand from two-hand hilt IK (e.g. Susanoo open-arm summon)
     float recoil = 0;
     float riflePitch = 0;
     bool rifleAim = false;

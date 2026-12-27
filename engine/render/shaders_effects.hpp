@@ -10,7 +10,7 @@ constexpr int EFFECT_VERTICES = EFFECT_GRID_U * EFFECT_GRID_V * 6;
 
 inline const std::string EFFECT_KINDS = R"(
 const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14, MOON = 15, BRUSH = 16, FLARE = 17, ORBIT = 18, ELEMENT = 19, MAGMA = 20, FLAME = 21, ICE_SHEET = 22;
-const int STORM = 0, FIRE = 1, NATURE = 2, SHADOW = 3, FROST = 4, CLOSED_RIBBON = 10;
+const int STORM = 0, FIRE = 1, NATURE = 2, SHADOW = 3, FROST = 4, STEAM = 5, CLOSED_RIBBON = 10;
 const float PI2 = 6.2831853;
 )";
 
@@ -93,9 +93,15 @@ void main() {
   } else if (kind == SPIRAL) {
     int strand = cell.y / 4;
     float v = (float(cell.y % 4) + corner.y) / 4.0;
-    float angle = uv.x * span * PI2 + float(strand) * PI2 * 0.5 + u_time * 5.0;
+    bool funnel = span < 0.0;
+    float turns = abs(span);
+    float swirl = funnel ? -u_time * 8.5 + i_form.w * PI2 : u_time * 5.0;
+    float angle = uv.x * turns * PI2 + float(strand) * PI2 * 0.5 + swirl;
     vec3 outward = side * sin(angle) + forward * cos(angle);
-    offset = outward * size * (1.0 - 0.25 * uv.x) + up * (uv.x * height + (v - 0.5) * 0.14);
+    float rScale = funnel ? mix(0.24, 1.35, pow(uv.x, 0.85)) : (1.0 - 0.25 * uv.x);
+    float sway = funnel ? sin(uv.x * 6.0 - u_time * 4.5 + i_form.w * 5.0) * 0.07 * size : 0.0;
+    float ribbonH = funnel ? mix(0.14, 0.44, sin(uv.x * PI2 * 0.5)) * (0.65 + 0.35 * clamp(size * 0.4, 0.0, 2.0)) : 0.14;
+    offset = outward * (size * rScale + sway) + up * (uv.x * height + (v - 0.5) * ribbonH);
     normal = outward;
     uv.y = v;
   } else if (kind == STREAK) {
@@ -112,7 +118,7 @@ void main() {
   v_side = side;
   v_forward = forward;
   v_length = size * PI2 * (int(span + 0.5) >= CLOSED_RIBBON ? 0.5 : 0.82);
-  if (kind == RUNE || kind == MOON || kind == CRACK || kind == WAVE || kind == MAGMA || kind == ICE_SHEET) v_form.y = size;
+  if (kind == RUNE || kind == MOON || kind == CRACK || kind == WAVE || kind == MAGMA || kind == ICE_SHEET || kind == SMOKE) v_form.y = size;
   gl_Position = u_viewProj * vec4(world, 1.0);
   v_z = gl_Position.w;
 }
@@ -241,6 +247,7 @@ vec3 heat(int element, float t) {
   if (element == NATURE) deep = vec3(0.0, 0.16, 0.08), mid = vec3(0.12, 1.25, 0.42), hot = vec3(2.2, 3.2, 1.3);
   if (element == SHADOW) deep = vec3(0.02, 0.0, 0.05), mid = vec3(0.62, 0.05, 1.7), hot = vec3(2.6, 1.3, 3.8);
   if (element == FROST) deep = vec3(0.03, 0.16, 0.42), mid = vec3(0.28, 0.95, 2.0), hot = vec3(2.6, 3.2, 3.7);
+  if (element == STEAM) deep = vec3(0.24, 0.30, 0.36), mid = vec3(0.92, 0.96, 1.0), hot = vec3(2.3, 2.55, 2.8);
   return t < 0.5 ? mix(deep, mid, t * 2.0) : mix(mid, hot, t * 2.0 - 1.0);
 }
 vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed) {
@@ -266,6 +273,15 @@ vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed
     float spine = min(filament(y + 0.12 * sin(metres * 2.0 + seed * 9.0), 0.04), 1.6) * 0.5;
     float glitter = smoothstep(0.86, 0.97, fxHash(floor(vec2(metres * 26.0 + u_time * 8.0, y * 9.0)))) * 0.55 * step(0.45, strands);
     return vec2((mist + spine + glitter) * window, (mist + spine) * window * 0.6) * strength;
+  }
+  if (element == STEAM) {
+    float shear = fxNoise(vec2(flow * 1.15, y * 4.2 + seed * 7.0)) * 0.6 + fxNoise(vec2(flow * 2.6, y * 10.5)) * 0.4;
+    float vapor = warped(vec2(flow * 0.65, y * 1.9 + seed * 5.0), 1.25);
+    float whip = min(filament(y - 0.24 * sin(metres * 1.8 - u_time * 5.0 + seed * 9.0), 0.055), 1.5) * 0.52;
+    float secondary = min(filament(y + 0.38 * sin(metres * 2.7 - u_time * 6.5 + seed * 4.0), 0.028), 1.3) * 0.32;
+    float mist = smoothstep(0.28, 0.82, vapor * 0.75 + shear * 0.35) * 0.48;
+    float energy = (mist + whip + secondary) * window * strength;
+    return vec2(energy, (mist * 0.85 + whip * 0.35) * window * strength);
   }
   float smoke = warped(vec2(flow * 0.75, y * 1.7 + seed * 5.0), 1.6);
   float density = smoothstep(0.0, 0.5, smoke * 1.25 + window * 0.75 + strength * 0.75 - 1.4);
@@ -297,6 +313,13 @@ vec2 burstEnergy(int element, vec2 c, float age, float seed) {
     float needle = smoothstep(0.03 * slim + 0.004, 0.0, abs(fract(place) - 0.5) / NEEDLES * PI2 * r) * step(r, reach) * smoothstep(0.05, 0.25, r);
     float mist = smoothstep(0.3, 0.8, warped(c * 2.2 + seed * 9.0, 1.2) + 0.45 - r) * 0.3;
     return vec2((needle * 0.85 + mist) * left + flash, (needle * 0.4 + mist * 0.7) * left) * rim;
+  }
+  if (element == STEAM) {
+    float ring = exp(-pow((r - spread * 0.78) * 14.0, 2.0)) * 0.95;
+    float jets = pow(0.5 + 0.5 * sin(angle * 8.0 + seed * 11.0 + fxNoise(c * 4.0) * 1.6), 4.0) * smoothstep(0.12, 0.55, r) * smoothstep(spread, spread * 0.35, r);
+    float cloud = warped(c * 2.1 * (1.3 - 0.45 * spread) + vec2(seed * 9.0, -age * 1.4), 1.6);
+    float mist = smoothstep(0.22, 0.78, cloud + 0.42 - r * 0.85) * 0.55;
+    return vec2((ring + jets * 0.65 + mist) * left + flash * 0.85, (mist * 0.75 + ring * 0.25) * left) * rim;
   }
   if (element == NATURE) {
     float swirl = angle * 3.0 + log(r + 0.08) * 4.5 - age * 5.0 + seed * 6.0;
@@ -336,15 +359,56 @@ vec4 flameTongue(vec2 c, float rise, float shown, float seed) {
   float sway = (fxNoise(vec2(climb * 0.8, seed * 13.0)) - 0.5) * 0.9 * rise;
   float wide = 0.72 * pow(1.0 - rise, 0.75) * smoothstep(-0.12, 0.16, rise);
   float inner = 1.0 - abs(c.x + sway) / max(wide, 0.02) - (0.25 + 1.5 * rise) * (0.6 * fxNoise(vec2(c.x * 3.4 + seed * 7.0, climb * 1.5)) + 0.4 * fxNoise(vec2(c.x * 9.0 + seed * 3.0, climb * 3.4)));
-  float heat = clamp(inner * 1.25 * (1.0 - 0.55 * rise), 0.0, 1.0), cover = smoothstep(0.02, 0.22, inner) * shown;
-  return vec4(furnace(0.45 + 0.55 * heat) * cover, cover * 0.75);
+  float heat = clamp(inner * 1.25 * (1.0 - 0.55 * rise), 0.0, 1.0);
+  float sceneZ = u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7);
+  float soft = mix(1.0, clamp((sceneZ - v_z) * 3.5, 0.0, 1.0), smoothstep(0.08, 0.35, rise));
+  float cover = smoothstep(0.02, 0.22, inner) * shown * soft;
+  return vec4(furnace(0.45 + 0.55 * heat) * cover, cover * 0.62);
+}
+vec4 volumetricSmoke(vec2 c, float size, float age, float alpha, float seed, vec3 tone) {
+  float r2 = dot(c, c);
+  if (r2 >= 1.0) return vec4(0.0);
+  float fadeIn = smoothstep(0.0, 0.14, age);
+  float fadeOut = 1.0 - smoothstep(0.32, 1.0, age);
+  float env = fadeIn * fadeOut;
+  float spin = seed * PI2 + age * (fract(seed * 7.3) > 0.5 ? 1.5 : -1.5);
+  vec2 rc = turned(c, spin);
+  float grow = 1.0 - 0.22 * age;
+  vec2 q = vec2(fxCloud(rc * 1.65 + seed * 11.3), fxCloud(rc * 1.65 + seed * 23.7 + 4.1)) - 0.5;
+  float wisp = fxCloud(rc * 2.1 * grow + q * 0.85 + vec2(seed * 7.0, seed * 3.0 - age * 1.25));
+  float radial = pow(1.0 - r2, 1.25);
+  float dens = radial * smoothstep(0.16, 0.78, wisp * 0.92 + radial * 0.45 - (1.0 - fadeOut) * 0.35);
+  float sceneZ = u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7);
+  float soft = clamp((sceneZ - v_z) / max(size * 0.45, 0.18), 0.0, 1.0);
+  float a = clamp(dens * env * soft * alpha, 0.0, 0.78);
+  if (a < 0.004) return vec4(0.0);
+  vec3 camRight = vec3(u_view[0][0], u_view[1][0], u_view[2][0]);
+  vec3 camUp = vec3(u_view[0][1], u_view[1][1], u_view[2][1]);
+  vec3 toCam = normalize(u_camPos.xyz - v_world);
+  vec3 N = normalize(camRight * c.x + camUp * c.y + toCam * sqrt(max(1.0 - r2, 0.0)));
+  vec3 sunDir = normalize(u_sunDir.xyz);
+  float wrap = clamp(dot(N, sunDir) * 0.5 + 0.5, 0.0, 1.0);
+  vec2 ls = vec2(dot(sunDir, camRight), dot(sunDir, camUp));
+  vec2 lc = c + ls * 0.28;
+  float lrad = max(1.0 - dot(lc, lc), 0.0);
+  float dl = lrad * smoothstep(0.18, 0.78, fxCloud(turned(lc, spin) * 2.1 * grow + q * 0.7 + vec2(seed * 7.0, seed * 3.0 - age * 1.25)));
+  float selfLit = exp(-1.8 * dl);
+  float rim = pow(1.0 - sqrt(max(1.0 - r2, 0.0)), 2.2) * (1.0 - dens * 0.55);
+  float shade = clamp(0.32 + 0.48 * wrap * mix(0.45, 1.0, selfLit) + 0.2 * max(N.y, 0.0) + 0.16 * rim, 0.25, 1.22);
+  vec3 base = clamp(tone, vec3(0.0), vec3(1.5));
+  float pale = min(base.r, min(base.g, base.b));
+  vec3 coolShadow = mix(base * 0.48, base * vec3(0.56, 0.64, 0.74), clamp(pale * 1.2, 0.0, 1.0));
+  vec3 sunlit = base * mix(vec3(1.15), vec3(1.18, 1.20, 1.24), clamp(pale * 1.2, 0.0, 1.0));
+  vec3 col = mix(coolShadow, sunlit, clamp((shade - 0.25) / 0.95, 0.0, 1.0));
+  float envGain = mix(1.15, max(iceLight() * 1.95, 0.65), smoothstep(0.25, 0.75, pale));
+  return vec4(col * envGain * a, a);
 }
 vec4 frozenGround(vec2 c, float size, float shown, float seed) {
   vec2 metres = v_world.xz, deep = metres + (sunkenPoint(c, 0.22) - c) * size;
   float r = length(c), angle = atan(c.x, c.y);
   vec2 warp = vec2(fxNoise(metres * 1.3 + 5.2), fxNoise(metres * 1.3 + 23.1)) - 0.5;
   float ragged = r + (fxNoise(vec2(cos(angle), sin(angle)) * 4.0 + seed * 7.0) - 0.5) * 0.2 + (fxNoise(metres * 4.0) - 0.5) * 0.09;
-  float mask = smoothstep(1.0, 0.93, ragged), rim = smoothstep(0.55, 0.98, ragged);
+  float mask = smoothstep(1.0, 0.78, ragged), rim = smoothstep(0.62, 0.96, ragged) * smoothstep(1.0, 0.85, ragged);
   float crack = smoothstep(0.045, 0.0, plateEdge(metres * 0.75 + warp * 0.7)), veins = smoothstep(0.03, 0.0, plateEdge(metres * 2.1 + warp));
   float buried = smoothstep(0.09, 0.0, plateEdge(deep * 0.9 + 7.3));
   vec3 view = normalize(u_camPos.xyz - v_world), sun = normalize(u_sunDir.xyz);
@@ -354,9 +418,9 @@ vec4 frozenGround(vec2 c, float size, float shown, float seed) {
   float sparkle = step(0.985, fxHash(floor(metres * 34.0))) * step(0.5, fract(u_time * 0.35 + fxHash(floor(metres * 34.0) + 3.0)));
   float day = iceLight();
   vec3 ice = mix(vec3(0.05, 0.27, 0.46), vec3(0.26, 0.64, 0.86), fxCloud(deep * 0.9 + seed)) + vec3(0.1, 0.24, 0.3) * buried;
-  float rime = clamp(crack * 0.85 + veins * 0.3 + rim * (0.35 + 0.75 * fxNoise(metres * 9.0)), 0.0, 1.0);
+  float rime = clamp(crack * 0.85 + veins * 0.3 + rim * (0.28 + 0.55 * fxNoise(metres * 9.0)), 0.0, 1.0);
   ice = mix(ice, vec3(0.86, 0.96, 1.05), rime) + vec3(0.3, 0.5, 0.62) * fresnel;
-  float cover = mix(0.78, 0.94, rime) * mask * shown;
+  float cover = mix(0.76, 0.92, rime) * mask * shown;
   return vec4((ice * day + vec3(1.0, 0.97, 0.9) * glint * 0.6 * day + vec3(0.5, 0.8, 1.0) * sparkle * 0.6 * day) * cover, cover);
 }
 /** Colour and cover of oven ground: cooled plates over a lake of lava that wells up between and over them. */
@@ -367,7 +431,7 @@ vec4 ovenGround(vec2 c, float size, float torn, float shown, float seed) {
   float mask, open;
   if (torn < 0.0) {
     float ragged = r + (fxNoise(vec2(cos(angle), sin(angle)) * 3.0 + seed * 7.0) - 0.5) * 0.24 + (fxNoise(metres * 3.3) - 0.5) * 0.1;
-    mask = smoothstep(1.0, 0.84, ragged);
+    mask = smoothstep(1.0, 0.72, ragged);
     open = smoothstep(0.6, 0.05, r) * 0.22;
   } else {
     float ahead = c.y * size, reach = torn * size;
@@ -390,7 +454,7 @@ vec4 ovenGround(vec2 c, float size, float torn, float shown, float seed) {
   float bank = smoothstep(width + 0.2, width, edge);
   vec3 crust = vec3(0.034, 0.025, 0.021) * (0.55 + 0.9 * fxNoise(metres * 11.0)) + vec3(0.5, 0.035, 0.0) * bank * 0.55;
   vec3 light = mix(crust, furnace(clamp(heat, 0.0, 1.0)), smoothstep(0.08, 0.4, lava));
-  return vec4(light, 0.96) * mask * shown;
+  return vec4(light, 0.94) * mask * shown;
 }
 )"
 R"(void main() {
@@ -412,6 +476,11 @@ R"(void main() {
   }
   if (kind == FLAME) {
     o_color = flameTongue(c, v_uv.y, v_color.a * smoothstep(0.0, 0.15, age) * (1.0 - smoothstep(0.55, 1.0, age)), seed);
+    if (o_color.a < 0.004) discard;
+    return;
+  }
+  if (kind == SMOKE) {
+    o_color = volumetricSmoke(c, v_form.y, age, v_color.a, seed, tone);
     if (o_color.a < 0.004) discard;
     return;
   }
@@ -545,19 +614,24 @@ R"(  } else if (kind == DOME) {
     glow = (line(scaled - 0.77, 0.06) * step(0.5, fract(angle / PI2 * 20.0 - turn)) * 0.6 + smoothstep(0.7, 0.0, scaled) * 0.35) * fading;
     body = core * 0.4;
   } else if (kind == SPIRAL) {
-    float head = smoothstep(0.0, 0.5, age) * 1.25, tail = smoothstep(0.35, 1.0, age) * 1.1;
-    float seen = smoothstep(tail - 0.1, tail + 0.25, v_uv.x) * (1.0 - smoothstep(head - 0.12, head, v_uv.x));
+    bool funnel = v_form.z < 0.0;
     float across = 1.0 - abs(v_uv.y * 2.0 - 1.0);
-    core = smoothstep(0.55, 0.85, across) * seen;
-    glow = smoothstep(0.0, 0.6, across) * seen * 0.7;
-    body = glow * 0.5;
-  } else if (kind == SMOKE) {
-    float fading = 1.0 - smoothstep(0.25, 1.0, age);
-    float puff = fxCloud(c * 1.9 + vec2(seed * 7.0, seed * 3.0 - age * 1.6));
-    float shape = puff + (1.0 - r * (1.25 - 0.35 * age)) * 0.9 - 0.55 - (1.0 - fading) * 0.5;
-    float filled = smoothstep(0.0, 0.05, shape);
-    glow = filled * (0.28 + 0.4 * smoothstep(0.3, 0.05, shape)) * fading;
-    body = filled * 0.8 * fading;
+    float strands = fxNoise(vec2(v_uv.x * 14.0 - u_time * (funnel ? 8.0 : 5.0) + seed * 5.0, v_uv.y * 4.0)) * 0.65 +
+                    fxNoise(vec2(v_uv.x * 31.0 - u_time * 11.0 + seed, v_uv.y * 9.0)) * 0.35;
+    if (funnel) {
+      float seen = smoothstep(0.0, 0.14, v_uv.x) * (1.0 - smoothstep(0.72, 1.0, v_uv.x)) * smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.82, 1.0, age));
+      float whip = smoothstep(0.28, 0.85, strands + across * 0.35);
+      core = smoothstep(0.55, 0.9, across) * (0.45 + 0.75 * whip) * seen;
+      glow = smoothstep(0.0, 0.72, across) * (0.35 + 0.65 * whip) * seen * 0.85;
+      body = glow * 0.22;
+    } else {
+      float head = smoothstep(0.0, 0.5, age) * 1.25, tail = smoothstep(0.35, 1.0, age) * 1.1;
+      float ends = smoothstep(0.0, 0.1, v_uv.x) * (1.0 - smoothstep(0.82, 1.0, v_uv.x));
+      float seen = smoothstep(tail - 0.1, tail + 0.25, v_uv.x) * (1.0 - smoothstep(head - 0.12, head, v_uv.x)) * ends;
+      core = smoothstep(0.55, 0.85, across) * (0.55 + 0.55 * strands) * seen;
+      glow = smoothstep(0.0, 0.6, across) * (0.5 + 0.5 * strands) * seen * 0.7;
+      body = glow * 0.35;
+    }
   } else if (kind == STAR) {
     float fading = 1.0 - smoothstep(0.2, 1.0, age);
     vec2 p = abs(c) * (1.0 + age * 0.6);
@@ -630,7 +704,7 @@ R"(  } else if (kind == DOME) {
   core = clamp(core, 0.0, 1.0);
   glow = clamp(glow, 0.0, 1.0);
   float opacity = v_color.a;
-  if (kind != RUNE && kind != CRACK && kind != WAVE) {
+  if (kind != RUNE && kind != MOON && kind != CRACK && kind != WAVE) {
     float sceneZ = u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7);
     opacity *= clamp((sceneZ - v_z) * 4.0, 0.0, 1.0);
   }
@@ -641,8 +715,9 @@ R"(  } else if (kind == DOME) {
   float cover = clamp(max(body * 0.7, core * 0.52), 0.0, 1.0);
   if (kind == ORBIT || kind == ELEMENT) {
     const float ELEMENT_LIGHT = 1.45;
-    light = heat(element, core) * smoothstep(0.0, 0.3, core) * ELEMENT_LIGHT;
-    cover = clamp(body, 0.0, 0.95);
+    float vis = element == STEAM ? smoothstep(0.0, 0.18, core) : smoothstep(0.0, 0.3, core);
+    light = heat(element, core) * vis * ELEMENT_LIGHT;
+    cover = element == SHADOW ? clamp(body * 0.7, 0.0, 0.8) : clamp(body * vis * 0.42, 0.0, 0.5);
     glow = core;
   }
   if (max(cover, glow) * opacity < 0.004) discard;

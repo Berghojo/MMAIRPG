@@ -608,7 +608,7 @@ void Renderer::render(Camera& cam, const Environment& unstyledEnv, float dt, con
     }
     renderScene(cam, f);
     renderLighting(cam, f);
-    renderForward(particles, f);
+    renderForward(cam, particles, f);
     renderPost(cam, f);
     prevViewProj_ = cam.unjitteredViewProj;
     prevCamEye_ = cam.eye;
@@ -1332,13 +1332,46 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
     }
 }
 
-void Renderer::drawEffects() {
+namespace {
+int effectLayer(EffectKind kind) {
+    switch (kind) {
+        case EffectKind::Magma:
+        case EffectKind::IceSheet: return 0;
+        case EffectKind::GroundCrack: return 1;
+        case EffectKind::GroundRune:
+        case EffectKind::MoonSeal: return 2;
+        case EffectKind::Shockwave: return 3;
+        default: return 4;
+    }
+}
+
+Vec3 effectSortCenter(const EffectShape& e) {
+    if (e.kind == EffectKind::Flame || e.kind == EffectKind::Pillar || e.kind == EffectKind::Rays || e.kind == EffectKind::Flare || e.kind == EffectKind::Spiral)
+        return e.pos + e.up * (0.5f * e.height);
+    return e.pos;
+}
+}  // namespace
+
+void Renderer::drawEffects(const Camera& cam) {
     if (effects.empty()) return;
+    effectOrder_.resize(effects.size());
+    for (size_t i = 0; i < effects.size(); ++i) effectOrder_[i] = uint32_t(i);
+    // Ground decals always go under airborne shapes; within each layer, sort back-to-front for premultiplied alpha.
+    std::stable_sort(effectOrder_.begin(), effectOrder_.end(), [&](uint32_t ia, uint32_t ib) {
+        const EffectShape& a = effects[ia], &b = effects[ib];
+        const int la = effectLayer(a.kind), lb = effectLayer(b.kind);
+        if (la != lb) return la < lb;
+        const float da = dot(effectSortCenter(a) - cam.eye, cam.forward);
+        const float db = dot(effectSortCenter(b) - cam.eye, cam.forward);
+        return da > db;
+    });
     effectData_.clear();
     effectData_.reserve(effects.size() * EFFECT_FLOATS);
-    for (const EffectShape& e : effects)
+    for (uint32_t idx : effectOrder_) {
+        const EffectShape& e = effects[idx];
         effectData_.insert(effectData_.end(), {e.pos.x, e.pos.y, e.pos.z, e.size, e.up.x, e.up.y, e.up.z, e.yaw, e.color.x, e.color.y, e.color.z, e.alpha,
                                                e.accent.x, e.accent.y, e.accent.z, e.age, float(e.kind), e.height, e.span, e.seed});
+    }
     gl::VertexArrayVertexBuffer(effectVao_, 0, ring_->id(), gl::GLintptr(ring_->push(effectData_)), EFFECT_FLOATS * 4);
     gl::DepthMask(gl::FALSE_);
     effect_->use();
@@ -1364,7 +1397,7 @@ void Renderer::drawSpirits() {
     gl::Disable(gl::CULL_FACE);
 }
 
-void Renderer::renderForward(const std::vector<Particle>& particles, const FrameState& f) {
+void Renderer::renderForward(const Camera& cam, const std::vector<Particle>& particles, const FrameState& f) {
     const bool hasWater = !settings.studio && !settings.authoredScene;
     const bool hasGlass = !pbrGlassBatches_.empty();
     const bool anyForward = hasWater || hasGlass || !markers.empty() || !effects.empty() || !particles.empty() || !spiritList_.cmds.empty();
@@ -1402,7 +1435,7 @@ void Renderer::renderForward(const std::vector<Particle>& particles, const Frame
             gl::Disable(gl::CULL_FACE);
             gl::Enable(gl::DEPTH_TEST);
         }
-        drawEffects();
+        drawEffects(cam);
         if (!particles.empty()) {
             constexpr size_t PARTICLE_FLOATS = 12;
             particleData_.clear();
