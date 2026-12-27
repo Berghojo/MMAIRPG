@@ -239,6 +239,11 @@ enum class ZoneKind : uint8_t {
     Screen,     // drones circling their owner: hostile shots end there
     Miasma,
     Wall, Steam,    // a barrier of ice across the way, `radius` = half its length: stops hostile shots and bodies
+    Blood,      // a pool that drinks from enemies and gives `drain` of it back to the wounded
+    Sanctum,    // consecrated ground: slows and curses fall off friends, enemies in it strike weaker
+    Judgement,  // a pillar of light that falls after `fuse` seconds, burns enemies and heals friends
+    Medic,      // a hovering drone that flies to the most wounded friend, and zaps enemies when nobody needs it
+    Coil,       // a tesla coil: strikes the nearest enemy and everyone between two coils of its owner
 };
 
 struct ZoneDef {
@@ -271,6 +276,10 @@ struct ZoneDef {
     bool heir = false;           // takes over what ranks gave the ability's own zone and answers like it
     int bombs() const { return tick > 0 && life > fuse ? int((life - fuse) / tick + 1e-3f) : 0; }
     float maxAlive = 1;            // of one owner; the oldest gives way
+    float drain = 0;             // share of the damage dealt that flows back to the wounded
+    float dazzle = 0;            // enemies in it deal this share less damage
+    float seeks = 0;             // metres in which it opens under the nearest enemy instead of where it was called
+    float repels = 0;            // above 0: hostile shots end at its edge
     int venom = 0;
     float reachAt(float time) const { return growth == 0 ? radius : radius + growth * std::clamp(time / std::max(growSeconds > 0 ? growSeconds : life, 0.01f), 0.0f, 1.0f); }
 };
@@ -322,6 +331,7 @@ enum class TriggerEvent : uint8_t {
     FieldCollapsed,   // the charged field has been drawn together
     RideEnd,     // somebody arrives at the end of the rope of a winch
     Warded,    // an attack is evaded or met by the ability's guard
+    Saved,     // the ability's grace kept somebody alive
     Pulse,
     Slammed,
 };
@@ -344,6 +354,14 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     Vent,
     Flash,
     Overheat,  // the subject, or every burning body within `radius`, glows red for `seconds` and then blows up with its fire
+    Drain,      // damage to the subject or everyone in `radius`; `amount` of it flows to the most wounded friends
+    Harvest,    // tears wounds open: `damage` and twice what they would still have bled, `amount` of it flows back
+    Pact,       // friends heal by `amount` of the damage they deal, for `seconds`
+    Grace,      // the next deadly blow within `seconds` leaves `amount` of the health instead
+    Dazzle,     // enemies deal `amount` less damage for `seconds`
+    Overclock,  // the cooldowns of friends run `amount` faster for `seconds`
+    Nanites,    // `heal` a second for `seconds`; from a body at full health they hop to a wounded one within `radius`, `count` times
+    BloodBond,       // friends in `radius` carry `amount` of each other's wounds for `seconds`
     Melt,
     Weaken,
     Bond,
@@ -467,6 +485,8 @@ struct SkillDef {
     float between = 0;                   // seconds from the end of one use to the next one in store
     float markTime = 0;                  // seconds an enemy it hits stays marked, see TriggerEvent::MarkBurst
     float shelter = 0;                   // metres in which a parrying guard lends everyone a parry of their own
+    float price = 0;                     // share of the caster's full health it costs, never the last of it
+    float overflow = 0;                  // share of the healing beyond full health that stays as a shield
     float notches = 0;
     float reap = 0;
     float toxin = 0;

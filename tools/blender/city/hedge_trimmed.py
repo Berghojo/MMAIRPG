@@ -22,4 +22,4 @@ for x in (-1.02, -0.34, 0.34, 1.02):
 for x in (-0.98, 0.0, 0.98):
     p.dome("foliage_blossom", (x, -0.28, 0.92), 0.14, 0.11, segs=5, rings=2)
     p.dome("foliage_blossom", (x, 0.28, 0.92), 0.14, 0.11, segs=5, rings=2)
-p.finish(1400)
+p.finish()

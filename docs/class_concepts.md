@@ -71,6 +71,12 @@ the group needs the light.
 | 4 | Notfallbarriere (`emergency_ward`) | retreat, dome that follows | 2.5 m | 2,5 m zurueck: 45 Schild, 35 % Schutz im Umkreis 5 m | 15 s |
 | 5 | Lebenslinie (`lifeline_protocol`) | steerable walking channel, revives | 4 m | 4 m im Gehen: 5 x 20 im Umkreis 12 m, holt Gefallene | 90 s |
 
+**Paths.** The same three run through every ability:
+
+- **Blood (Blutpfad):** heals by hurting. Drains life to the most wounded, opens wounds and tears them all at once, pays with the healer's own life, binds the group so it shares its blows.
+- **Holy (Lichtpfad):** prevents. A guardian angel catches a deadly blow, hallowed ground cleanses, beams of light strike enemies and mend allies, blinded enemies hit softer, surplus healing becomes a shield.
+- **Technology (Technikpfad):** works on its own. Nanites hop from the healthy to the wounded, coils arc between each other, medic drones look for patients, overclocking makes the group's abilities recharge faster.
+
 ## Klinge - the alley butcher (melee damage, "Nahkampf")
 
 **Fantasy.** A duellist who never stands still: crosses diagonally, blinks through the enemy, spins on, sidesteps the

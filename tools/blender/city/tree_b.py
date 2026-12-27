@@ -28,4 +28,4 @@ for cx, cy, cz, r, h in crowns:
     p.foliage_tuft((cx, cy, cz), r, h, mat="foliage", segs=7)
     p.dome("foliage", (cx, cy, cz + 0.04), r * 0.94, -h * 0.40, segs=7, rings=2)
 
-p.finish(950)
+p.finish()

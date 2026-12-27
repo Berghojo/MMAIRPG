@@ -14,7 +14,7 @@ namespace game {
 
 namespace {
 constexpr size_t MAX_CACHED_HERO_MODELS = 48;
-constexpr uint64_t HERO_BANK_INDEX_PERCENT = 400, HERO_BANK_VERTEX_PERCENT = 200;
+constexpr uint64_t HERO_BANK_INDEX_PERCENT = 130, HERO_BANK_VERTEX_PERCENT = 35;
 constexpr const char* HERO_FILE_PREFIX = "hero-";
 constexpr const char* HERO_FILE_SUFFIX = ".mmc";
 

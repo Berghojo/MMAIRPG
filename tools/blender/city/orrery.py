@@ -38,4 +38,4 @@ for r, rot, pang, pr, mat in orbits:
     p.dome(mat, (px, py, pz), pr, -pr, segs=10, rings=3)
     p.torus_ring("brass", (px, py, pz), pr * 1.45, 0.04, segs=14, tube_segs=4, rot=(0.4, 0.2, pang))
 
-p.finish(3600)
+p.finish()

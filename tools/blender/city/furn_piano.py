@@ -25,4 +25,4 @@ for sx in (-0.54, 0.54):
     p.dome("lamp_glow", (sx, -0.08, 1.25), 0.025, 0.045, segs=6, rings=2)
 for sx in (-0.12, 0.0, 0.12):
     p.box("brass", (sx, -0.14, 0.05), (0.045, 0.12, 0.03))
-p.finish(550, glb_rel="furniture/piano.glb")
+p.finish(glb_rel="furniture/piano.glb")

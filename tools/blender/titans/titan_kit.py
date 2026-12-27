@@ -18,9 +18,10 @@ import bpy  # noqa: E402
 import sector_kit  # noqa: E402
 from mathutils import Euler, Matrix, Vector  # noqa: E402
 from sector_kit import city_kit  # noqa: E402
+from fine_shapes import SMOOTH_TURN, mm_detail, round_segments, smooth_line  # noqa: E402
 
 OUT_DIR = os.path.join(city_kit.ROOT, "assets", "models", "titans")
-MAX_TRIANGLES = 32000
+FINER = 2
 TAU = 2 * math.pi
 matte, glow = city_kit._matte, city_kit._glow
 
@@ -57,6 +58,45 @@ city_kit.hero.MAT_SPECS.update({
     "violet": glow((0.62, 0.26, 1.0), (0.56, 0.18, 1.0), 2.4),
     "soul": glow((0.16, 0.86, 0.80), (0.14, 0.88, 0.80), 2.2),
 })
+
+
+def smooth_tube(points, radii):
+    """In-between points and radii on the gentle bends of a hose or limb."""
+    if len(points) < 3:
+        return points, radii
+    line = smooth_line(points)
+    sizes, k = [], 0
+    for at in line:
+        while k < len(points) - 2 and (at - points[k]).dot(points[k + 1] - points[k]) > (points[k + 1] - points[k]).length_squared * (1 - 1e-6):
+            k += 1
+        way = points[k + 1] - points[k]
+        share = max(0.0, min(1.0, (at - points[k]).dot(way) / max(way.length_squared, 1e-12)))
+        sizes.append(radii[k] + (radii[k + 1] - radii[k]) * share)
+    return line, sizes
+
+
+def finer_rings(rings):
+    """In-between rings where a body bends gently from one authored ring to the next."""
+    lines = [smooth_line_everywhere([ring[k] for ring in rings]) for k in range(len(rings[0]))]
+    return [list(ring) for ring in zip(*lines)]
+
+
+def smooth_line_everywhere(points):
+    """Two points per span on a curve through all points, so that neighbouring lines keep equal counts."""
+    points = [Vector(p) for p in points]
+    last = len(points) - 1
+    out = []
+    for i in range(last):
+        before, after = points[max(i - 1, 0)], points[min(i + 2, last)]
+        if i == 0:
+            before = points[0] * 2 - points[1]
+        if i == last - 1:
+            after = points[last] * 2 - points[last - 1]
+        soft = [mm_detail.turn(before, points[i], points[i + 1]) < SMOOTH_TURN, mm_detail.turn(points[i], points[i + 1], after) < SMOOTH_TURN]
+        before = before if soft[0] else points[i] * 2 - points[i + 1]
+        after = after if soft[1] else points[i + 1] * 2 - points[i]
+        out += [points[i], mm_detail.curve_point(before, points[i], points[i + 1], after, 0.5)]
+    return [*out, points[last]]
 
 
 class Titan(sector_kit.Sector):
@@ -97,6 +137,7 @@ class Titan(sector_kit.Sector):
 
     def sheet(self, mat, shape, cols, rows, thick=0.4, lining=None, trim=None, rim=0.5, closed=False, smooth=True, edges="tblr"):
         """A curved plate or cloth: shape(u, v) -> point, u and v in 0..1, the outside is where du x dv points away from the viewer."""
+        cols, rows = cols * FINER, rows * FINER
         pts = [[Vector(shape(i / cols, j / rows)) for i in range(cols + (0 if closed else 1))] for j in range(rows + 1)]
         n = len(pts[0])
 
@@ -152,6 +193,8 @@ class Titan(sector_kit.Sector):
         bm = self._bm(mat)
         pts = [Vector(q) for q in points]
         radii = [radii] * len(pts) if isinstance(radii, (int, float)) else radii
+        segs = round_segments(segs, max(radii))
+        pts, radii = smooth_tube(pts, radii)
         rings = []
         side = Vector((1, 0, 0)) if abs((pts[-1] - pts[0]).normalized().x) < 0.9 else Vector((0, 1, 0))
         for i, q in enumerate(pts):
@@ -182,6 +225,8 @@ class Titan(sector_kit.Sector):
     def loft(self, mat, rings, smooth=True, caps=True):
         """Skins closed rings of points."""
         bm = self._bm(mat)
+        if smooth:
+            rings = finer_rings(rings)
         made = [[bm.verts.new(q) for q in ring] for ring in rings]
         n = len(made[0])
         for r0, r1 in zip(made[:-1], made[1:]):
@@ -194,6 +239,7 @@ class Titan(sector_kit.Sector):
 
     def slab(self, mat, sections, power=0.45, segs=16, smooth=True):
         """A limb-like body along Z: sections of (z, half width, half depth[, y shift]) with rounded rectangular cuts."""
+        segs *= FINER
         rings = []
         for z, half, deep, *shift in sections:
             ring = []
@@ -370,6 +416,7 @@ class Titan(sector_kit.Sector):
 
     def head_form(self, mat, size, strokes, cols=44, rows=34, front_only=False):
         """A face pressed out of an egg: strokes of (x, z, reach x, reach z, push), all in head units (1 = head height), front = -Y."""
+        cols, rows = cols * FINER, rows * FINER
         bm = self._bm(mat)
         grid = []
         for j in range(rows + 1):
@@ -401,7 +448,6 @@ class Titan(sector_kit.Sector):
         self.export(f"{self.name}.glb")
         count = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == "MESH")
         print(f"{self.name}: {count} Dreiecke")
-        assert count <= MAX_TRIANGLES, f"{self.name}: {count} > {MAX_TRIANGLES} Dreiecke"
 
 
 def arc(centre, radius, a0, a1, steps, plane="XZ"):

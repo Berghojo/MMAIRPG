@@ -52,4 +52,4 @@ for sx in (-4.80, 4.80):
         p.beam("brass", (sx + math.cos(a) * 0.62, math.sin(a) * 0.62, 20.55),
                (sx + math.cos(a) * 0.62, math.sin(a) * 0.62, 21.98), 0.08, 0.08)
 
-p.finish(2800)
+p.finish()

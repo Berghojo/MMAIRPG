@@ -28,4 +28,4 @@ for k in range(-3, 4):
 for sx in (-0.24, 0.24):
     p.box("planks_dark", (sx, -0.18, 0.14), (0.14, 0.56, 0.05))
 p.box("brass", (0.34, -0.08, 1.02), (0.28, 0.05, 0.05), rot=(0, 0.18, 0))
-p.finish(550, glb_rel="furniture/loom.glb")
+p.finish(glb_rel="furniture/loom.glb")

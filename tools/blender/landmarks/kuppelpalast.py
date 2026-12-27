@@ -23,7 +23,7 @@ def wing(m, side):
     front = -HALF_DEPTH
     m.facade((x0, front), (x1, front), 4, FLOOR, NOBILE - 0.8, 2.9, FLOOR, 5.0, pilaster=1.0, wall="ashlar", pointed=False, depth=1.4, lights=1)
     m.facade((x0, front), (x1, front), 4, NOBILE, ATTIC, 2.6, NOBILE + 1.4, NOBILE + 7.6, pilaster=0.8, wall="plaster_cream", pointed=False, lights=2)
-    m.facade((x0, front), (x1, front), 4, ATTIC + 1.0, ROOF, 1.5, ATTIC + 1.7, ATTIC + 3.0, wall="plaster_cream", pointed=False, lights=2, hood=False, steps=6)
+    m.facade((x0, front), (x1, front), 4, ATTIC + 1.0, ROOF, 1.5, ATTIC + 1.7, ATTIC + 3.0, wall="plaster_cream", pointed=False, lights=2, hood=False, steps=12)
     width = (x1 - x0) / 4
     with m.push(0, front, 0):
         for k in (1, 2, 3):
@@ -35,7 +35,7 @@ def sides_and_rear(m):
     for a, b, bays in ((corners[0], corners[1], 5), (corners[1], corners[2], 12), (corners[2], corners[3], 5)):
         m.facade(a, b, bays, FLOOR, NOBILE - 0.8, 2.4, FLOOR + 1.0, 5.0, pilaster=0.9, wall="ashlar", pointed=False, depth=0.9)
         m.facade(a, b, bays, NOBILE, ATTIC, 2.4, NOBILE + 1.4, NOBILE + 7.6, pilaster=0.7, wall="plaster_cream", pointed=False)
-        m.facade(a, b, bays, ATTIC + 1.0, ROOF, 1.5, ATTIC + 1.7, ATTIC + 3.0, wall="plaster_cream", pointed=False, hood=False, steps=6)
+        m.facade(a, b, bays, ATTIC + 1.0, ROOF, 1.5, ATTIC + 1.7, ATTIC + 3.0, wall="plaster_cream", pointed=False, hood=False, steps=12)
 
 
 def portico(m):
@@ -91,7 +91,7 @@ def central_dome(m):
     for k in range(sides):
         a = 2 * math.pi * k / sides
         with m.push(math.sin(a) * apothem, y - math.cos(a) * apothem, 0.0, a):
-            m.bay(width, base + 1.0, base + drum, 1.7, base + 2.4, base + 6.6, pointed=False, wall="plaster_cream", steps=6)
+            m.bay(width, base + 1.0, base + drum, 1.7, base + 2.4, base + 6.6, pointed=False, wall="plaster_cream", steps=12)
         b = a + math.pi / sides
         m.column(math.sin(b) * (radius + 0.9), y - math.cos(b) * (radius + 0.9), base + 1.0, base + drum - 0.4, 0.42, sides=8)
     top = base + drum
@@ -112,7 +112,7 @@ def central_dome(m):
 def corner_pavilion(m, x):
     y = -HALF_DEPTH + 4.0
     m.rect_loft("ashlar", (x, y), [(4.7, 4.7, ROOF), (4.7, 4.7, ROOF + 1.4)])
-    m.ring_facade((x, y), 4.2, 4.2, 2, 2, ROOF + 1.4, ROOF + 7.4, 1.6, ROOF + 2.4, ROOF + 5.0, pilaster=0.6, wall="plaster_cream", pointed=False, steps=6)
+    m.ring_facade((x, y), 4.2, 4.2, 2, 2, ROOF + 1.4, ROOF + 7.4, 1.6, ROOF + 2.4, ROOF + 5.0, pilaster=0.6, wall="plaster_cream", pointed=False, steps=12)
     m.cornice((x, y), 4.2, 4.2, ROOF + 7.4, 0.6, 1.0, band="brass")
     m.dome(x, y, ROOF + 8.4, 4.1, 5.2, "slate", ribs=12, rings=7)
     m.lantern(x, y, ROOF + 13.4, 0.85, 5.0)

@@ -25,7 +25,7 @@ Je Teil und Geschlecht `assets/models/outfits/civil_<id>_{m,f}.mmm` + `.mmb` (+ 
   dazu fest `METAL`, `TRIM` (Messing), `GLOW` (Laternenlicht).
 - Auftrag von der Haut aus (Meter), damit aeussere Ebenen innen liegende nicht durchstossen: legs 0.006, shirt 0.007,
   footwear 0.010, waistcoat 0.012, jacket 0.019, apron 0.024, belt 0.027, neck 0.022, bag 0.030.
-- Drei LODs, Dreiecksbudget je Teil: LOD0 <= 8000 (lange Maentel und Roecke <= 12000), LOD1 <= 2400, LOD2 <= 500.
+- Drei LODs, Dreiecksbudget je Teil: LOD0 <= 30000 (der Export unterteilt nur Kanten, an denen sich die Flaeche biegt), LOD1 <= 1200, LOD2 <= 250.
 - Offene Kleidung ist zweiseitig. Mantelschoesse und Roecke lassen hinten in der Mitte einen Schlitz fuer den Rattenschwanz
   (ab Guertellinie, unten >= 8 cm breit). Kragen enden vorn so tief, dass ein Zwergenbart darueber liegt.
 

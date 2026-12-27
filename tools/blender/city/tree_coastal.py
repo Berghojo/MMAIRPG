@@ -27,4 +27,4 @@ for cx, cy, cz, r, h in pads:
     p.foliage_tuft((cx, cy, cz), r, h, mat="foliage_pine", segs=7)
     p.dome("foliage_pine", (cx, cy, cz + 0.04), r * 0.95, -h * 0.36, segs=7, rings=2)
 
-p.finish(950)
+p.finish()

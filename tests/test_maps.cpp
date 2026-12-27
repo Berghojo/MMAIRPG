@@ -624,7 +624,7 @@ TEST("Karten: Bezirke besitzen vertikale Mehrgeschoss-Architektur und Dachkronen
 
 namespace {
 constexpr float HOUSE_BAY = 3.0f;
-constexpr size_t TOWN_FRONT_TRIANGLES_PER_BAY = 1100;
+constexpr size_t TOWN_FRONT_TRIANGLES_PER_BAY = 3500;
 
 mm::GlbAsset townPiece(const std::string& family, const std::string& piece) {
     mm::GlbAsset asset;

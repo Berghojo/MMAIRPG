@@ -244,4 +244,4 @@ def build():
 if __name__ == "__main__":
     enemy_kit.ATLAS_TILES = 1
     mk.new_scene(1)
-    finish(build(), tile=0, budgets=(65000, 14400, 5200), prefix="storm_golem", tile_pixels=2048, folder_name="golem", kind="allies")
+    finish(build(), tile=0, budgets=(13000, 14400, 5200), prefix="storm_golem", tile_pixels=2048, folder_name="golem", kind="allies")

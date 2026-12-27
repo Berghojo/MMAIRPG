@@ -26,4 +26,4 @@ p.beam("timber", (CX - 1.02, CY, 1.58), (CX + 1.02, CY, 1.58), 0.08, 0.08)
 for px, py, pz in ((CX - 0.38, CY - 0.68, 0.76), (CX + 0.44, CY, 1.68)):
     p.box("plaster_grey", (px, py, pz), (0.12, 0.20, 0.12))
     p.box("ashlar_dark", (px, py - 0.09, pz + 0.08), (0.08, 0.09, 0.09))
-p.finish(420, glb_rel="any/roofprop_pigeons.glb")
+p.finish(glb_rel="any/roofprop_pigeons.glb")

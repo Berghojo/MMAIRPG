@@ -31,4 +31,4 @@ for sx, sy, sz, h, cr, ch, lean, turn in shrooms:
     p.dome("fungus_glow", (tx, ty, tz - 0.02), cr * 0.90, -ch * 0.36, segs=8, rings=2)
     p.dome("fungus_glow", (tx, ty, tz + ch * 0.72), cr * 0.36, ch * 0.26, segs=6, rings=2)
 
-p.finish(950)
+p.finish()

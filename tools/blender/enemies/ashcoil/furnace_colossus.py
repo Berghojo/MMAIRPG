@@ -150,4 +150,4 @@ def build():
 
 if __name__ == "__main__":
     mk.new_scene(1)
-    done(build(), 2, (60000, 13760, 5000))
+    done(build(), 2, (24000, 8600, 2500))

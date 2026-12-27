@@ -166,7 +166,7 @@ void Game::hearDrama(const CombatEvent& e) {
     if (!dramatic(hero)) return;
     if (e.type == CombatEvent::Swing && e.attacker == hero.id && e.style != AttackStyle::Rifle) prepareStroke(hero);
     const std::optional<DramaCue> cue = dramaCueOf(e, hero);
-    if (!cue || !drama_.strike(*cue, e.where, heroInk(hero.cls))) return;
+    if (!cue || !drama_.strike(*cue, e.where, inkOf(hero))) return;
     constexpr float IMPACT_HOLD = 0.1f;
     hitStop(hero.id, IMPACT_HOLD);
     hitStop(e.type == CombatEvent::PerfectDodge ? e.attacker : e.target, IMPACT_HOLD);
@@ -214,7 +214,7 @@ void Game::prepareStroke(const Actor& hero) {
     SwingPath& path = paths[size_t(swingHand_)];
     path.pivot = hero.anim.pos + Vec3{0, CHEST_HEIGHT * anim.scale, 0};
     if (longest[size_t(swingHand_)] <= 0) return;
-    if (const std::optional<EffectShape> stroke = brushStroke(path, heroInk(hero.cls))) strokes_.push_back({*stroke, HEAD_START - strike});
+    if (const std::optional<EffectShape> stroke = brushStroke(path, inkOf(hero))) strokes_.push_back({*stroke, HEAD_START - strike});
 }
 
 void Game::addStrokes(float dt) {
@@ -263,7 +263,7 @@ void Game::leaveAfterimage(const Actor& hero, size_t firstInstance, int boneBase
     Afterimage& image = *std::max_element(afterimages_.begin(), afterimages_.end(), [](const Afterimage& a, const Afterimage& b) { return a.age < b.age; });
     image.age = 0;
     image.at = hero.anim.pos;
-    image.ink = heroInk(hero.cls);
+    image.ink = inkOf(hero);
     image.bones.assign(renderer_->bones.begin() + boneBase, renderer_->bones.end());
     image.pieces.assign(dynamic_.begin() + std::ptrdiff_t(firstInstance), dynamic_.end());
     for (DynamicInstance& piece : image.pieces) {
@@ -289,7 +289,7 @@ void Game::addSpirit(const Actor& a, size_t firstInstance, int boneBase) {
     const Mat4 tower = Mat4::translate(a.anim.pos + back) * Mat4::scale(Vec3{1, 1, 1} * (TALL * (FIRST_SHARE + (1 - FIRST_SHARE) * grown))) * Mat4::translate(a.anim.pos * -1.0f);
     constexpr Vec3 BURNING_INK{1.0f, 0.46f, 0.14f}, STEAM_INK{0.82f, 0.92f, 0.99f};
     const Element el = a.fx.armorFrom != AbilityId::None ? abilityElement(abilityDef(a.fx.armorFrom, a.fx.armorBuild)) : elementOf(caller->cls);
-    const Vec3 ink = el == Element::Fire ? BURNING_INK : el == Element::Steam ? STEAM_INK : heroInk(caller->cls);
+    const Vec3 ink = el == Element::Fire ? BURNING_INK : el == Element::Steam ? STEAM_INK : inkOf(*caller);
     std::vector<Mat4>& bones = renderer_->bones;
     const size_t bodyEnd = bones.size(), pieceEnd = dynamic_.size();
     for (size_t i = size_t(boneBase); i < bodyEnd; ++i) {
@@ -342,7 +342,7 @@ void Game::advanceDrama(float dt) {
     renderer_->drama.stillness = plays ? stillness_ : 0.0f;
     if (opts_.heldDrama == HeldDrama::None) return;
     ScreenDrama& held = renderer_->drama;
-    held.focus = chest, held.accent = heroInk(hero.cls), held.slashAngle = 0.52f;
+    held.focus = chest, held.accent = inkOf(hero), held.slashAngle = 0.52f;
     held.impact = opts_.heldDrama == HeldDrama::Paper ? ImpactFrame::Paper : opts_.heldDrama == HeldDrama::Ink ? ImpactFrame::Ink : ImpactFrame::None;
     held.streaks = held.blur = opts_.heldDrama == HeldDrama::Rush ? 1.0f : 0.0f;
     held.stillness = opts_.heldDrama == HeldDrama::Still ? 1.0f : 0.0f;

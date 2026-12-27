@@ -80,8 +80,8 @@ void usage() {
         "  --ohne-speichern          Fortschritt weder laden noch speichern\n"
         "  --class <klasse>          bollwerk|feldscher|klinge|schuetze|ronin (Standard klinge)\n"
         "  --geschlecht <m|w>        Geschlecht der Klassenfigur (Standard: Schuetze, Bollwerk m; Feldscher, Klinge w)\n"
-        "  --figuren-lod <a,b>       Figuren-LOD nach Bildhoehe: LOD0 ab a px, LOD1 ab b px, darunter Proxy (Standard 130,40)\n"
-        "  --figuren-budget <a,b,c>  Dreiecke je Figur in LOD0, LOD1, Proxy inkl. Waffen (Standard 120000,48000,5400)\n"
+        "  --figuren-lod <a,b>       Figuren-LOD nach Bildhoehe: LOD0 ab a px, LOD1 ab b px, darunter Proxy (Standard 320,55)\n"
+        "  --figuren-budget <a,b,c>  Dreiecke je Figur in LOD0, LOD1, Proxy inkl. Waffen (Standard 420000,24000,2700)\n"
         "  --bots <0..9>             Bots in der Gruppe (Standard 0; --simulate: volle Gruppe)\n"
         "  --party-size <1..10>      Gruppengroesse inklusive Spieler, Rest Bots (Standard 1)\n"
         "  --stufe <1..60>           Mindeststufe beim Start (Standard 60, --simulate: 1); hebt auch den Spielstand an\n"
@@ -230,13 +230,13 @@ Args parse(int argc, char** argv) {
         } else if (k == "--figuren-lod") {
             const std::string v = val();
             if (!game::parseLodPixels(v, a.game.characterLod)) {
-                std::fprintf(stderr, "Ungueltige LOD-Schwellen '%s' (z. B. 180,55: Bildhoehe in px, absteigend)\n", v.c_str());
+                std::fprintf(stderr, "Ungueltige LOD-Schwellen '%s' (z. B. 320,55: Bildhoehe in px, absteigend)\n", v.c_str());
                 std::exit(2);
             }
         } else if (k == "--figuren-budget") {
             const std::string v = val();
             if (!game::parseLodTriangles(v, a.game.characterLod)) {
-                std::fprintf(stderr, "Ungueltiges Dreiecksbudget '%s' (z. B. 120000,48000,5400, absteigend)\n", v.c_str());
+                std::fprintf(stderr, "Ungueltiges Dreiecksbudget '%s' (z. B. 420000,24000,2700, absteigend)\n", v.c_str());
                 std::exit(2);
             }
         } else if (k == "--geschlecht" || k == "--sex") {

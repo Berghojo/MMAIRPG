@@ -42,7 +42,7 @@ def collar(radius, z, length, segments, x=0.0, y=0.0):
 
 
 def rivet(position, normal):
-    return lathe([(0, 0), (0.0032, 0), (0.0022, 0.0022), (0, 0.0028)], 5, frame(position, normal))
+    return lathe([(0, 0), (0.0032, 0), (0.0022, 0.0022), (0, 0.0028)], 5, frame(position, normal), rounded=True)
 
 
 def stock(model, d):

@@ -176,4 +176,4 @@ def fig_left_only(fig):
 
 if __name__ == "__main__":
     mk.new_scene(1)
-    finish(build(), tile=3, budgets=(70000, 15200, 5600))
+    finish(build(), tile=3, budgets=(28000, 9500, 2800))

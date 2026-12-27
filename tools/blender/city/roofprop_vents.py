@@ -27,4 +27,4 @@ for dx, dy, h, r, cap in stacks:
         p.beam("iron", (x + math.cos(a) * r * 0.85, y + math.sin(a) * r * 0.85, h),
                (x + math.cos(a) * r * 0.85, y + math.sin(a) * r * 0.85, h + 0.15), 0.03, 0.03)
 p.pipe("copper", [(CX - 0.68, CY + 0.48, 1.18), (CX + 0.20, CY - 0.58, 1.18)], 0.085)
-p.finish(760, glb_rel="any/roofprop_vents.glb")
+p.finish(glb_rel="any/roofprop_vents.glb")

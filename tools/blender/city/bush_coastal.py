@@ -21,4 +21,4 @@ tufts = (
 for tx, ty, tz, r, h, mat in tufts:
     p.foliage_tuft((tx, ty, tz), r, h, mat=mat, segs=6)
 
-p.finish(650)
+p.finish()

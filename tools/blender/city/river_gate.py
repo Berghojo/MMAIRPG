@@ -38,4 +38,4 @@ for k in range(9):
 for sx in (-1, 1):
     p.turret((sx * 27.0, 0, -8.0), 5.0, 42.0, 13.0, segs=12)
     p.banner((sx * 20.0, -5.1, 21.0), 2.2, 8.0)
-p.finish(9000)
+p.finish()

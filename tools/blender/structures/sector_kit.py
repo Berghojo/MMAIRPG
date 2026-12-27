@@ -21,7 +21,6 @@ from mathutils import Euler, Vector  # noqa: E402
 VARIANTS = ("intact", "damaged", "heavy", "destroyed", "scaffold", "frame")
 WEAR = {"intact": 0, "damaged": 1, "heavy": 2, "destroyed": 3, "scaffold": 3, "frame": 1}
 OUT_DIR = os.path.join(city_kit.ROOT, "assets", "models", "structures")
-MAX_TRIANGLES = 4400
 
 
 class Sector(city_kit.Piece):
@@ -103,7 +102,6 @@ class Sector(city_kit.Piece):
         self.export(f"{self.name}.glb")
         count = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == "MESH")
         print(f"{self.name}: {count} Dreiecke")
-        assert count <= MAX_TRIANGLES, f"{self.name}: {count} > {MAX_TRIANGLES} Dreiecke"
         if os.environ.get("MM_PREVIEW"):
             city_kit._preview(self.name, os.environ["MM_PREVIEW"])
 

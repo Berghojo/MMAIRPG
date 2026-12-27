@@ -329,6 +329,7 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     a.lastSideRight = a.ability.side > 0;
     a.anim.yaw = yawOf(a.ability.aim);
     spendSkill(a, slot, sk.cooldown);
+    payPrice(a, sk);
     a.triggered[size_t(slot)] = {};
     a.momentumHold = std::max(a.momentumHold, sk.length + 0.9f);
     a.holstered = false;
@@ -834,6 +835,12 @@ void WorldSim::updateZones(float dt) {
             dropBombs(z, *owner, sk);
             continue;
         }
+        if (z.kind == ZoneKind::Judgement) {
+            z.sinceTick = 0;
+            if (!z.blasted && z.time >= def.fuse) judge(z, *owner, sk);
+            continue;
+        }
+        if (z.kind == ZoneKind::Medic) flyMedic(z, *owner, def, dt);
         if (z.kind == ZoneKind::Stillness) {
             z.sinceTick = 0;
             if (z.time < def.fuse) holdStill(z, *owner, def);
@@ -909,7 +916,7 @@ void WorldSim::freezeAtEnd(const AbilityZone& z, const Actor& owner, const Skill
 
 bool WorldSim::stoppedByZone(const Projectile& pr, Vec2 before) const {
     return std::any_of(zones_.begin(), zones_.end(), [&](const AbilityZone& z) {
-        const bool round = z.kind == ZoneKind::Steam || z.kind == ZoneKind::Screen;
+        const bool round = z.kind == ZoneKind::Steam || z.kind == ZoneKind::Screen || zoneDef(abilityDef(z.ability, z.build), z.part).repels > 0;
         if ((z.kind != ZoneKind::Wall && !round) || !reachesWall(z, pr.pos.y)) return false;
         const Actor* owner = find(z.owner);
         if (!owner || owner->faction == pr.from) return false;
@@ -1045,6 +1052,8 @@ void WorldSim::tickZone(AbilityZone& z, Actor& owner, const SkillDef& sk) {
         events_.push_back({CombatEvent::ZoneTick, owner.id, target->id, def.damage, pr.pos, z.slot});
         return;
     }
+    if (z.kind == ZoneKind::Medic) return tickMedic(z, owner, sk);
+    if (z.kind == ZoneKind::Coil) return tickCoil(z, owner, sk);
     if (z.kind == ZoneKind::Clones) return strikeWithClones(z, owner, sk);
     if (z.kind == ZoneKind::Storm) return stormStrike(z, owner, sk);
     if (z.kind == ZoneKind::Relay) {
@@ -1057,20 +1066,25 @@ void WorldSim::tickZone(AbilityZone& z, Actor& owner, const SkillDef& sk) {
     if (z.kind == ZoneKind::Echo) announceEcho(z, owner, sk);
     constexpr float EMBERS_SHARE = 0.5f, FROST_HELPING_SECONDS = 0.9f, VENOM_HELPING_SECONDS = 0.6f;
     const float reach = z.kind == ZoneKind::Rift ? EMBERS_SHARE * def.radius : def.reachAt(z.time), harm = z.kind == ZoneKind::Rift ? 0.0f : def.damage;
+    float taken = 0;
     for (Actor& o : actors_) {
         const Vec2 inward = flat(z.pos) - flat(o.anim.pos);
         if (length(inward) > reach + reachOfBody(o)) continue;
         if (z.kind == ZoneKind::Ice && stoodBy(owner, o)) o.fx.glideTime = std::max(o.fx.glideTime, def.tick + ZONE_GUARD_OVERLAP);
         if (o.ally.active() && def.shield > 0 && stoodBy(owner, o)) shieldOnce(z, o, def.shield);
         if (partyAlly(owner, o) && o.alive()) {
-            if (def.heal > 0 && o.hp < o.maxHp) heal(owner, o, def.heal * healingOf(owner));
+            if (def.heal > 0 && (o.hp < o.maxHp || sk.overflow > 0)) mend(owner, o, def.heal * healingOf(owner), sk);
+            if (z.kind == ZoneKind::Sanctum) o.fx.slow = o.fx.slowTime = o.fx.stallTime = 0, o.fx.curse = {};
             if (def.shield > 0) shieldOnce(z, o, def.shield);
             if (def.guard > 0) guardActor(o, def.guard, def.tick + ZONE_GUARD_OVERLAP);
         } else if (hostileTo(owner, o)) {
             if (def.shatters) shatter(owner.id, o);
             if (def.venom > 0 && o.fx.venomPause <= 0) o.fx.venomPause = VENOM_HELPING_SECONDS, addVenom(owner, o, def.venom, sk, z.slot);
             if (def.frost > 0 && o.fx.frostPause <= 0) o.fx.frostPause = FROST_HELPING_SECONDS, addFrost(owner, o, def.frost);
+            const float before = o.hp;
             if (harm > 0) damageFrom(owner.id, z.pos, o, harm * outgoing(owner), 1.0f, false);
+            taken += before - o.hp;
+            dazzle(owner, o, def.dazzle, def.tick + ZONE_GUARD_OVERLAP);
             setAlight(owner, o, sk, def.burn, def.burnTime, false);
             const float dragged = def.pull > 0 ? std::min(def.pull, std::max(0.0f, length(inward) - PULL_STOPS_AT)) : 0;
             const Vec2 push = def.pull > 0 ? inward : inward * -1.0f;
@@ -1079,6 +1093,7 @@ void WorldSim::tickZone(AbilityZone& z, Actor& owner, const SkillDef& sk) {
             if (def.knockback > 0) hurl(owner, o, def.crash * outgoing(owner), 0);
         }
     }
+    if (def.drain > 0) pourLife(owner, z.pos, taken * def.drain);
 }
 
 }  // namespace game

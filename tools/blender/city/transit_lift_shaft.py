@@ -47,4 +47,4 @@ p.wheel((0.0, -0.25, TOP + 2.25), 1.35, axle="Y", rim="iron", spokes=8, width=0.
 p.wheel((0.0, 0.25, TOP + 2.25), 1.35, axle="Y", rim="brass", spokes=8, width=0.14)
 for sx in (-0.32, 0.32):
     p.beam("iron", (sx, 0.0, 0.0), (sx, 0.0, TOP + 2.25), 0.055, 0.055)
-p.finish(2200, glb_rel="../transit/lift_shaft.glb")
+p.finish(glb_rel="../transit/lift_shaft.glb")

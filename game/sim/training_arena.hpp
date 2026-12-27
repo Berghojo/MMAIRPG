@@ -63,6 +63,7 @@ private:
     void prepareConditions(SkillEffects& fx);
     void actInArmor(PlayerInput& in);
     bool answers(TriggerEvent event) const;
+    bool awaitsRescue();
     void beginRound();
     void cast();
     void watch();

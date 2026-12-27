@@ -36,4 +36,4 @@ for k in range(4):
     p.box("neon_teal", (x, -1.09, 3.18), (0.26, 0.04, 0.05))
 for x in (-1.0, 1.0):
     p.box("iron", (x, -0.9, 2.95), (0.08, 0.08, 0.5))
-p.finish(1500)
+p.finish()

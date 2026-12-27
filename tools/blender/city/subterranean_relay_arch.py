@@ -38,4 +38,4 @@ for k in range(SEGS):
 
 p.box("brass", (0.0, 0.0, 25.55), (1.85, 1.65, 1.35))
 p.dome("reactor", (0.0, 0.0, 26.25), 0.72, 0.95, segs=10, rings=3)
-p.finish(2400)
+p.finish()

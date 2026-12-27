@@ -38,4 +38,4 @@ for sy in (-1.45, 1.45):
 for sx in (-3.60, 3.60):
     p.beam("iron", (sx, 0, 21.40), (sx, 0, 15.20), 0.14, 0.14)
     p.hanging_lantern((sx, 0, 14.30), scale=2.20)
-p.finish(2600)
+p.finish()

@@ -314,7 +314,7 @@ TEST("Heldenmodell: Packen haelt Handles und Skin zusammen") {
 }
 
 TEST("Heldenmodell: Speicherbereich fasst die gemessenen Spitzenmodelle") {
-    constexpr uint32_t MEASURED_MAX_VERTICES = 52565, MEASURED_MAX_INDICES = 109359;
+    constexpr uint32_t MEASURED_MAX_VERTICES = 230312, MEASURED_MAX_INDICES = 889623;
     const HeroBankSize size = heroBankSize(CharacterLodPolicy{});
     CHECK(size.vertices >= MEASURED_MAX_VERTICES * 13 / 10);
     CHECK(size.indices >= MEASURED_MAX_INDICES * 13 / 10);

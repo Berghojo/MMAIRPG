@@ -31,7 +31,7 @@ def collar(radius, z, length, segments, x=0.0, y=GRIP_Y, bevel=0.0):
 
 def rivet(position, normal, radius=0.0045, segments=6):
     return lathe([(0, 0), (radius, 0), (radius * 0.7, radius * 0.6), (0, radius * 0.8)], segments,
-                 frame(position, normal))
+                 frame(position, normal), rounded=True)
 
 def steam_cylinder(model, name, x, y, z0, z1, radius, stroke, segments, detail=True):
     """Brass cylinder along +Z with iron end caps; its rod slides out of the front end by `stroke` at the impact."""

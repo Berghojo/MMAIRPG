@@ -51,4 +51,4 @@ for k in range(6):
 p.dome("copper", (0, 0, 35.30), 2.15, 3.10, segs=12, rings=5, ribs=6, rib_mat="brass")
 p.cyl("brass", (0, 0, 38.25), 0.28, 0.06, 3.55, segs=8)
 p.torus_ring("brass", (0, 0, 39.80), 0.85, 0.09, segs=14, tube_segs=5)
-p.finish(2800)
+p.finish()

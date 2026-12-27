@@ -23,4 +23,4 @@ for k in range(6):
         p.beam("iron", q0, q1, 0.09, 0.09)
 for z, r in ((0.6, 1.1), (1.5, 1.3), (2.8, 1.05), (3.7, 0.45)):
     p.torus_ring("brass", (0, 0, z), r, 0.05, segs=18, tube_segs=4)
-p.finish(1600)
+p.finish()

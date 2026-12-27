@@ -13,4 +13,4 @@ p.beam("fabric_blue", (0, 0, 0.46), (0, 0, 0.66), 0.10, 0.10)
 for k in range(4):
     a = math.pi / 4 + k * math.pi / 2
     p.beam("iron", (0.03 * math.cos(a), 0.03 * math.sin(a), 0.44), (0.10 * math.cos(a), 0.10 * math.sin(a), 0.72), 0.018, 0.018)
-p.finish(400)
+p.finish()

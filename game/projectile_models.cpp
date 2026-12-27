@@ -280,6 +280,12 @@ void ProjectileModels::appendZone(const AbilityZone& zone, const mm::Vec3& camer
         const ProjectileProp wall = classOfAbility(zone.ability) == ClassId::Bollwerk ? ProjectileProp::BrassWall : ProjectileProp::IceWall;
         return draw(wall, Mat4::translate(zone.pos) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, zone.yaw)) * Mat4::scale(size), distance, out);
     }
+    if (zone.kind == ZoneKind::Coil) return draw(ProjectileProp::TeslaCoil, propTransform({ProjectileProp::TeslaCoil, grown}, zone.pos, zone.yaw, 0, 0), distance, out);
+    if (zone.kind == ZoneKind::Medic) {
+        constexpr float MEDIC_SCALE = 1.35f, MEDIC_HEIGHT = 1.9f, MEDIC_BOB = 0.08f;
+        const Vec3 hovers{0, MEDIC_HEIGHT * eased(zone.time / DRONE_RISE_SECONDS) + MEDIC_BOB * std::sin(zone.time * 3.1f), 0};
+        return draw(ProjectileProp::MedicDrone, propTransform({ProjectileProp::MedicDrone, grown * MEDIC_SCALE}, zone.pos + hovers, zone.yaw, 0, 0), distance, out);
+    }
     if (zone.kind == ZoneKind::Airstrike) return appendBombs(zone, distance, out);
     if (zone.kind == ZoneKind::Layer) {
         constexpr float SIZE = 0.85f, LEGS_SIZE = 1.9f;

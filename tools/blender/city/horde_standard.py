@@ -26,4 +26,4 @@ for k in range(8):
 for k in range(8):
     a, b = k * math.pi / 4, (k + 1) * math.pi / 4
     p.beam("iron", (0.13 * math.cos(a), 0, 2.62 + 0.13 * math.sin(a)), (0.13 * math.cos(b), 0, 2.62 + 0.13 * math.sin(b)), 0.045, 0.045)
-p.finish(1200)
+p.finish()

@@ -427,6 +427,19 @@ def author_paths():
     sound('shadow_burst', -14, [[layer(f'rpg/NPC__shade__shade{s}', -2, 0.6), layer('sfx1/slam_02', -1, 0.55), layer('dull/explosion_dull', -4, 0.7), air(500, 0.7, -3, 0.02, 0.2)] for s in (1, 3, 14)], longest=1.2, fade=0.5)
 
 
+def author_remedies():
+    sound('blood_drain', -20, [[layer(f'wet/slime_{two(w)}', 0, 0.75), layer(f'wet/bubble_0{b}', -6, 0.6, 0.05), air(420, 0.5, -4, peak_at=0.7)] for w, b in [(3, 1), (7, 2), (12, 3)]], longest=0.8, fade=0.3)
+    sound('blood_burst', -14, [[layer(f'wet/splash_{two(w)}', 0, 0.65), layer(f'wet/slime_{two(k)}', -2, 0.6), layer('sfx1/slam_02', -3, 0.6)] for w, k in [(2, 5), (6, 9), (11, 14)]], longest=1.0, fade=0.4)
+    sound('blood_pool', -18, [[layer(f'wet/splash_{two(w)}', -3, 0.5), layer(f'wet/slime_{two(k)}', 0, 0.45, 0.08), layer(f'wet/bubble_0{b}', -4, 0.45, 0.25)] for w, k, b in [(4, 2, 1), (8, 8, 2), (13, 15, 3)]], longest=1.5, fade=0.5)
+    sound('holy_beam', -13, [[air(2100, 0.3, -4, peak_at=0.85), layer(f'bell/{b}', -3, 1.0 * p, 0.06, length=1.2), layer('rpg/battle__magic1', -4, 0.7 * p, 0.05), layer('sfx1/slam_06', -2, 0.8, 0.05), layer('sfx1/gong_02', -11, 1.5, 0.05, length=1.0)] for b, p in [(1, 1.0), (2, 0.94), (3, 1.06)]], longest=1.4, fade=0.6)
+    sound('holy_ground', -19, [[layer('sfx1/gong_02', -4, 1.2 * p, length=1.6), layer(f'bell/{b}', -5, 0.75, 0.1, length=1.6), layer('rpg/battle__spell', -7, 0.8 * p, length=1.4)] for b, p in [(2, 1.0), (3, 0.92), (4, 1.08)]], longest=2.0, fade=0.9)
+    sound('holy_bless', -21, [[layer(f'bell/{b}', 0, 1.6), layer(f'bell/{b}', -5, 2.4, 0.09), layer('rpg/battle__magic1', -8, 1.5)] for b in (1, 2, 4)], longest=1.0, fade=0.5)
+    sound('holy_saved', -13, [[layer('sfx1/gong_02', -2, 1.0 * p, length=1.8), layer(f'bell/{b}', -2, 1.0, 0.04, length=1.6), layer(f'bell/{b}', -5, 1.5, 0.16, length=1.4), layer('rpg/battle__magic1', -4, 0.75 * p), air(1700, 0.7, -5, peak_at=0.2)] for b, p in [(1, 1.0), (3, 0.93), (4, 1.07)]], longest=2.0, fade=0.9)
+    sound('tech_arc', -20, [[layer('arc/snaploop', 0, p, start=st, length=0.3), layer('arc/hit', -6, 1.2 * p)] for p, st in [(1.0, 0.3), (1.12, 1.2), (0.92, 2.2)]], longest=0.5, fade=0.15)
+    sound('tech_drone', -20, [[layer(f'windup/singlewind{w}', 0, 1.1, length=0.7), layer(f'scifi/{s}', -7, 0.9, 0.2), layer(f'rpg80/lock_0{w}', -5, 1.2)] for w, s in [(1, '14a'), (2, '14b'), (3, '14c')]], longest=1.1, fade=0.35)
+    sound('tech_charge', -21, [[layer('arc/recharge', 0, 1.2 * p, length=0.8), layer(f'rpg80/lock_0{k}', -7, 1.3), layer('arc/snaploop', -12, 1.3, 0.1, start=st, length=0.3)] for p, k, st in [(1.0, 1, 0.5), (1.1, 2, 1.5), (0.9, 3, 2.4)]], longest=1.0, fade=0.35)
+
+
 def describe(source):
     pack, item = source.split('/', 1)
     folder, pattern, title, author = PACKS[pack]
@@ -620,6 +633,7 @@ def author_everything():
     author_elements()
     author_blows()
     author_paths()
+    author_remedies()
     author_abilities()
     author_voices()
     author_foes()

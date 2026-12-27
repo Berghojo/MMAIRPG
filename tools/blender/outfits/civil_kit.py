@@ -27,8 +27,8 @@ __all__ = ["Civil", "Cut", "Surface", "FITS", "Limb", "Trunk", "Hole", "across",
            "body_radius", "UP", "OUT", "FRONT", "tube", "ribbon", "grid_mesh", "cylinder", "disc_studs", "revolve", "TORSO", "ARMS"]
 
 UP, OUT, FRONT = np.array([0.0, 1.0, 0.0]), np.array([1.0, 0.0, 0.0]), np.array([0.0, 0.0, 1.0])
-LOD_BUDGETS = (8000, 2400, 500)
-LONG_BUDGET = 12000
+LOD_BUDGETS = (3500, 1200, 250)
+LONG_BUDGET = 5000
 LONG_PIECES = ("coat_long", "coat_frock", "coat_patched", "coat_uniform", "coat_lab", "robe_cleric", "cloak_travel", "skirt_long",
                "skirt_layered")
 LOD_INFLATE = (0.0, 0.0022, 0.006)

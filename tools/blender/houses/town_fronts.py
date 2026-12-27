@@ -34,7 +34,8 @@ BAYS = (2, 3, 4, 5, 6, 7)
 BACK = Vector((0.0, 1.0, 0.0))
 GLASS_AT = 0.24
 DOOR_WIDTH, DOOR_LEAF = 1.6, 2.35
-ARCH_STEPS = 8
+ARCH_STEPS = 16
+DRUM_ARCH_STEPS = 12
 LAMP_LIT = "amber_window"
 DARK_GLASS = "glass_lit"
 
@@ -136,7 +137,7 @@ def dentils(m, mat, width, z, reach, spacing=0.5, size=0.2, height=0.2):
 def balusters(m, mat, x0, x1, y, z, count, height=0.72, girth=0.075):
     for k in range(count):
         x = x0 + (x1 - x0) * (k + 0.5) / count
-        m.loft(mat, (x, y, z), [(girth * 0.7, 0.0), (girth * 1.35, height * 0.3), (girth * 0.6, height * 0.75), (girth, height)], 4, math.pi / 4, cap=False)
+        m.loft(mat, (x, y, z), [(girth * 0.7, 0.0), (girth * 1.35, height * 0.3), (girth * 0.6, height * 0.75), (girth, height)], 6, smooth=True, cap=False)
 
 
 def rail(m, spec, x0, x1, y, z, per_metre=3.0):
@@ -183,8 +184,8 @@ def giant_column(m, spec, x, z0, z1, radius=0.27):
     bar(m, trim, x - 0.42, x + 0.42, z0, z0 + 0.5, -0.52, 0.0)
     shaft = z1 - z0 - 1.15
     m.loft(trim, (x, -0.16, z0 + 0.5), [(radius * 1.35, 0.0), (radius * 1.35, 0.12), (radius, 0.24), (radius * 1.02, shaft * 0.35), (radius * 0.86, shaft)], 10, smooth=True, cap=False)
-    m.loft(spec["metal"], (x, -0.16, z0 + 0.5 + shaft), [(radius * 0.96, 0.0), (radius * 0.96, 0.07)], 10, cap=False)
-    m.loft(trim, (x, -0.16, z0 + 0.57 + shaft), [(radius * 0.88, 0.0), (radius * 1.15, 0.26), (radius * 1.55, 0.42)], 10)
+    m.loft(spec["metal"], (x, -0.16, z0 + 0.5 + shaft), [(radius * 0.96, 0.0), (radius * 0.96, 0.07)], 20, cap=False)
+    m.loft(trim, (x, -0.16, z0 + 0.57 + shaft), [(radius * 0.88, 0.0), (radius * 1.15, 0.26), (radius * 1.55, 0.42)], 20)
     bar(m, trim, x - 0.42, x + 0.42, z1 - 0.18, z1, -0.56, 0.0)
 
 
@@ -206,7 +207,7 @@ def pediment(m, spec, cx, z, half, curved):
     trim = spec["trim"]
     bar(m, trim, cx - half, cx + half, z, z + 0.14, -0.3, 0.0)
     rise = 0.44
-    steps = 6 if curved else 2
+    steps = 16 if curved else 2
     pts = []
     for k in range(steps + 1):
         t = -1.0 + 2.0 * k / steps
@@ -450,7 +451,7 @@ def crest(spec, bays):
         for s in (-1, 1):
             m.face(trim, ((cx + s * half, y0, -0.1), (cx + s * half, y1, -0.1), (cx + s * half, y1, 2.2), (cx + s * half, y0, 2.2)), (s, 0, 0))
             bar(m, trim, cx + s * 0.7 - 0.14, cx + s * 0.7 + 0.14, -0.1, 2.2, y0 - 0.08, y0)
-        curve = Landmark.arch_curve(1.1, 1.3, spec["arch"] == "pointed", 6)
+        curve = Landmark.arch_curve(1.1, 1.3, spec["arch"] == "pointed", DRUM_ARCH_STEPS)
         pane = [(-0.55, 0.42)] + curve + [(0.55, 0.42)]
         m.face(LAMP_LIT if (k + bays) % 3 else "slate", [(cx + x, y0 + 0.03, z) for x, z in pane], FRONT)
         for (ax, az), (bx, bz) in zip(curve, curve[1:]):
@@ -459,7 +460,7 @@ def crest(spec, bays):
             m.face(trim, ((cx + s * 0.55, y0, -0.1), (cx + s * half, y0, -0.1), (cx + s * half, y0, 2.2), (cx + s * 0.55, y0, 2.2)), FRONT)
         m.face(trim, ((cx - 0.55, y0, -0.1), (cx + 0.55, y0, -0.1), (cx + 0.55, y0, 0.42), (cx - 0.55, y0, 0.42)), FRONT)
         bar(m, spec["metal"], cx - 0.03, cx + 0.03, 0.42, 1.75, y0 - 0.03, y0 + 0.03)
-        steps = 2 if spec["arch"] == "pointed" else 6
+        steps = 2 if spec["arch"] == "pointed" else 16
         rise = 1.0 if spec["arch"] == "pointed" else 0.5
         arc = []
         for j in range(steps + 1):
@@ -494,12 +495,12 @@ def lit_drum(m, spec, radius, z0, z1, sides, opening):
         with m.push(math.cos(a) * apothem, math.sin(a) * apothem, 0.0, a + math.pi / 2):
             sill = z0 + (z1 - z0) * 0.2
             spring = z0 + (z1 - z0) * 0.62
-            curve = Landmark.arch_curve(opening, spring, spec["arch"] == "pointed", 6)
+            curve = Landmark.arch_curve(opening, spring, spec["arch"] == "pointed", DRUM_ARCH_STEPS)
             side_faces(m, spec["wall"], [(-face / 2, z0), (face / 2, z0), (face / 2, z1), (-face / 2, z1)], 0.0, FRONT)
             m.face("lamp_glow", [(x, -0.04, z) for x, z in [(-opening / 2, sill)] + curve + [(opening / 2, sill)]], FRONT)
             bar(m, trim, -0.05, 0.05, sill, spring + opening * 0.4, -0.12, -0.04)
             bar(m, trim, -opening / 2 - 0.12, opening / 2 + 0.12, sill - 0.12, sill, -0.18, 0.0)
-            outer = Landmark.arch_curve(opening + 0.3, spring, spec["arch"] == "pointed", 6)
+            outer = Landmark.arch_curve(opening + 0.3, spring, spec["arch"] == "pointed", DRUM_ARCH_STEPS)
             for (ax, az), (bx, bz) in zip(outer, outer[1:]):
                 m.beam(trim, (ax, -0.07, az), (bx, -0.07, bz), 0.16, 0.14)
         c = 2 * math.pi * k / sides
@@ -556,7 +557,7 @@ def crown_spire(spec):
         with m.push((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.0, turn):
             side_faces(m, spec["wall"], [(-half, 0.5), (half, 0.5), (half, 8.6), (-half, 8.6)], 0.0, FRONT)
             for x in (-0.62, 0.62):
-                lancet = Landmark.arch_curve(0.72, 5.9, True, 6)
+                lancet = Landmark.arch_curve(0.72, 5.9, True, DRUM_ARCH_STEPS)
                 m.face("lamp_glow", [(x + px, -0.04, z) for px, z in [(-0.36, 2.4)] + lancet + [(0.36, 2.4)]], FRONT)
                 for (ax, az), (bx, bz) in zip(lancet, lancet[1:]):
                     m.beam(trim, (x + ax * 1.2, -0.08, az + 0.05), (x + bx * 1.2, -0.08, bz + 0.05), 0.2, 0.13)

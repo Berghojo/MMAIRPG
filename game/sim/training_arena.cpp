@@ -18,6 +18,7 @@ constexpr float SWAY = 0.7f, SWAY_SPEED = 2.4f;
 constexpr int ATTACKER = 3;
 constexpr int DIFFERENT_LEADS = 5;
 constexpr float ATTACKER_LEAD = 0.09f;
+constexpr float DEADLY_BLOW_AFTER = 1.5f;
 constexpr int ALLY_SLOT = 1;
 constexpr float DUMMY_AHEAD = 2.3f, DUMMY_FOR_HOOK = 9.0f, DUMMY_IN_FIELD = 5.5f, DUMMY_IN_REACH = 1.4f, OUT_OF_SIGHT = 70.0f;
 }  // namespace
@@ -188,6 +189,15 @@ void TrainingArena::carryHurled(float dt) {
     }
 }
 
+bool TrainingArena::awaitsRescue() {
+    if (!answers(TriggerEvent::Saved)) return false;
+    const auto graced = [&](int id) { return sim_->find(id)->fx.graceTime > 0; };
+    const int endangered = graced(ally_) ? ally_ : performer().id;
+    if (!graced(endangered)) return false;
+    if (roundTime_ >= DEADLY_BLOW_AFTER) sim_->strikeDown(endangered);
+    return true;
+}
+
 void TrainingArena::update(float dt) {
     if (untilCast_ > 0) {
         untilCast_ -= dt;
@@ -222,11 +232,12 @@ void TrainingArena::update(float dt) {
     for (Actor& a : sim_->actors()) a.regenDelay = NEVER_REGENERATE;
     if (!lone_) sim_->externalAttack(targets_[ATTACKER]);
     else if ((answers(TriggerEvent::Warded) || answers(TriggerEvent::ArmorStruck)) && in.heldSkill < 0) sim_->externalAttack(targets_[0]);
+    const bool endangered = awaitsRescue();
     sim_->update(dt, in);
     carryHurled(dt);
     watch();
     roundTime_ += dt;
-    const bool busy = heating || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || performer().ride.active() || !sim_->projectiles().empty() || (std::any_of(sim_->zones().begin(), sim_->zones().end(), [](const AbilityZone& z) { return z.kind != ZoneKind::Wingman; }) && (waitForZones_ || roundTime_ < (answers(TriggerEvent::FieldCollapsed) ? 2 * LONGEST_ROUND : LONGEST_ROUND)));
+    const bool busy = heating || endangered || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || performer().ride.active() || !sim_->projectiles().empty() || (std::any_of(sim_->zones().begin(), sim_->zones().end(), [](const AbilityZone& z) { return z.kind != ZoneKind::Wingman; }) && (waitForZones_ || roundTime_ < (answers(TriggerEvent::FieldCollapsed) ? 2 * LONGEST_ROUND : LONGEST_ROUND)));
     if (busy) return;
     rest_ += dt;
     if (rest_ >= PAUSE_BETWEEN_ROUNDS) beginRound();

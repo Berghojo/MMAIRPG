@@ -5,8 +5,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from mm_kit import blade
 from plate_kit import Model, box, finish, lathe, lifted, rotate, shell, sweep, translate
+from mm_kit import blade  # noqa: E402, plate_kit adds its folder to the path
 
 LODS = [{"round": 32, "rows": 8, "trim": 6, "moon": 18, "ribs": 8}, {"round": 20, "rows": 5, "trim": 4, "moon": 9, "ribs": 4},
         {"round": 12, "rows": 3, "trim": 0, "moon": 5, "ribs": 0}]

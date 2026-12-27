@@ -62,6 +62,7 @@ enum class Sfx : int {
     IceFreeze, IceShatter, IceClone, IceSwap, IceStill, IceSheathe, IceCollapse,
     MineSet, CastPump, Buckshot, HookThrow, HookLand, BombFall,
     SkyBolt, PoleClash, LiveRope, DroneLaunch, GolemSlam, BuckReturn,
+    BloodDrain, BloodBurst, BloodPool, HolyBeam, HolyGround, HolyBless, HolySaved, TechArc, TechDrone, TechCharge,
     // seamless ambience loops
     LoopWorld, LoopCity, LoopUndercity, LoopVent, LoopRain, LoopMurmur, LoopWaves, LoopBirds, LoopCrickets,
     Count

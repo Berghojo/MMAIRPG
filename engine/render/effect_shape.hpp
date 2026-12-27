@@ -30,6 +30,9 @@ enum class EffectKind : uint8_t {
     Magma,  // oven ground: dark crust with lava pushing through; `span` 0 = a round patch, 1..2 = a rift torn open ahead by span - 1
     Flame,  // one licking tongue of fire, `height` tall
     IceSheet,  // frozen ground: clear ice with deep cracks, white with rime towards its ragged edge
+    Stream,  // energy flowing from `pos` along `up` over `height` metres, made of the element in `span`
+    BloodPool,
+    HolyGround,
     Bolt,  // lightning from `pos` along `up`, `height` metres long; `span` 0 = a straight, thick beam
     Count
 };
@@ -38,7 +41,7 @@ enum class EffectKind : uint8_t {
 enum class SealMotif : uint8_t { Gears, Petals, Blades, Reticle };
 
 /** What a class fights with: the form of `EffectKind::Element` and what breaks out of an `Orbit` (`elementForm`, EFFECT_FS). */
-enum class Element : uint8_t { Storm, Fire, Nature, Shadow, Frost, Steam, Quake, Holy };
+enum class Element : uint8_t { Storm, Fire, Nature, Shadow, Frost, Steam, Quake, Holy, Blood, Radiant, Tech };
 
 /** One glowing form of an ability, a pure function of its values: no history, no texture. */
 struct EffectShape {
@@ -55,7 +58,7 @@ struct EffectShape {
     float span = 2;    // Slash, Brush: radians swept (sign = direction); Spiral: turns (negative = flaring cyclone funnel); GroundRune: SealMotif; Orbit, Element: Element, + CLOSED_RIBBON for a whole ring
     float seed = 0;
 };
-constexpr float CLOSED_RIBBON = 10;
+constexpr float CLOSED_RIBBON = 16;
 constexpr int EFFECT_FLOATS = 20;
 
 }  // namespace mm

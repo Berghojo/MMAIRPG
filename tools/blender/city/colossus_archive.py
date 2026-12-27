@@ -45,4 +45,4 @@ p.dome("cavern_sapphire", (5.4, 2.0, 27.0), 1.3, -1.3, segs=14, rings=5)
 for sx in (-1, 1):
     p.turret((sx * 12.4, -7.0, 0.0), 1.5, 17.0, 6.0, wall="ashlar_dark", glass="cavern_sapphire")
     p.banner((sx * 5.6, -7.9, 8.8), 1.9, 6.4)
-p.finish(16000)
+p.finish()

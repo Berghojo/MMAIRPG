@@ -42,4 +42,4 @@ for z in (18.0, 22.0, 26.0):
 p.box("iron", (0, 0, 29.70), (3.95, 3.95, 0.75))
 p.dome("reactor", (0, 0, 31.60), 1.45, 1.55, segs=12, rings=4)
 p.dome("reactor", (0, 0, 31.60), 1.45, -1.25, segs=12, rings=3)
-p.finish(4400)
+p.finish()

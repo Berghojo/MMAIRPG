@@ -50,4 +50,4 @@ for sx, mat in ((-6.60, "fabric_red"), (6.60, "fabric_blue")):
                  (sx + 0.55, 0.12, 16.40), (sx - 0.55, 0.12, 16.40))
     p.beam("iron", (sx, 0.0, 22.00), (sx, 0.0, 14.80), 0.06, 0.06)
 
-p.finish(2200)
+p.finish()

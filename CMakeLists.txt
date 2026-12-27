@@ -96,6 +96,7 @@ add_library(mm_game_logic STATIC
   game/sim/appearance_persistence.cpp
   game/sim/outfit_phase.cpp
   game/content/characters.cpp
+  game/content/curved_skin.cpp
   game/content/model_cache.cpp
   game/content/hero_model.cpp
   game/content/humanbody.cpp
@@ -164,6 +165,7 @@ add_library(mm_game_logic STATIC
   game/sim/enemy_time.cpp
   game/sim/horde_trial.cpp
   game/sim/frost_sim.cpp
+  game/sim/remedy_sim.cpp
   game/sim/bulwark_sim.cpp
   game/sim/blade_sim.cpp
   game/sim/event_sim.cpp game/sim/ally_sim.cpp game/sim/objective_guide.cpp game/sim/ground_marks.cpp

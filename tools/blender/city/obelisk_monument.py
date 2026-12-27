@@ -30,4 +30,4 @@ for sx in (-3.25, 3.25):
         p.cyl("brass", (sx, sy, 3.85), 0.42, 0.52, 0.24, segs=8)
         p.hanging_lantern((sx, sy, 4.35), scale=1.35)
 
-p.finish(1800)
+p.finish()

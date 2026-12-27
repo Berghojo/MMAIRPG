@@ -5,9 +5,12 @@ import sys
 import bpy
 import mathutils
 
+from mm_curved import curved, rolled_edges
+
 MAGIC = b"MMMA"
 PLAIN_VERSION, TEXTURED_VERSION = 1, 2
 STRIP_LAYER = "strip"
+CURVED = "mm_curved"
 NO_STRIP = (-1.0, -1.0)
 SLOTS = ["SKIN", "CLOTH", "CLOTH2", "LEATHER", "METAL", "TRIM", "EYES", "GLOW", "HAIR", "FLESH", "LIPS", "LASH"]
 ROLES = {"PRIMARY": 0xF0, "ACCENT": 0xF1, "STRAP": 0xF2}
@@ -42,6 +45,10 @@ def triangles_by_slot(obj, depsgraph, into_frame):
     mesh.calc_loop_triangles()
     matrix = into_frame @ obj.matrix_world
     positions = [matrix @ v.co for v in mesh.vertices]
+    if CURVED in obj:
+        by_slot = {slot_code(obj, obj.material_slots[0].material): refined_triangles(mesh, positions, obj[CURVED])}
+        evaluated.to_mesh_clear()
+        return by_slot
     strips = mesh.uv_layers.get(STRIP_LAYER)
     by_slot = {}
     for tri in mesh.loop_triangles:
@@ -52,6 +59,14 @@ def triangles_by_slot(obj, depsgraph, into_frame):
             (positions[i], tuple(strips.data[loop].uv) if strips else None) for i, loop in zip(tri.vertices, tri.loops)))
     evaluated.to_mesh_clear()
     return by_slot
+
+
+def refined_triangles(mesh, positions, edge_width):
+    """The object is a cage: its smooth surface with rolled hard edges is what the engine gets."""
+    points, faces = curved([p[:] for p in positions], [tri.vertices[:] for tri in mesh.loop_triangles])
+    points, faces = rolled_edges(points, faces, edge_width)
+    corners = [(mathutils.Vector(p), None) for p in points.tolist()]
+    return [tuple(corners[i] for i in face) for face in faces.tolist()]
 
 
 def slot_code(obj, material):

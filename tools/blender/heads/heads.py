@@ -26,9 +26,9 @@ OUTPUT = os.path.join(HERE, "..", "..", "..", "assets", "models", "heads")
 SKIN, TRIM, METAL, EYES, HAIR, FLESH, LIPS = 0, 5, 4, 6, 8, 9, 10
 FIXED, FACE, BEARD, EYE, TAIL, UPPER_LID, LOWER_LID, MOUTH = range(8)
 BODY_SEAM = -38.0
-SKIN_TRIANGLES = (18000, 5200, 800)
-HAIR_TRIANGLES = (17000, 4800, 700)
-PART_TRIANGLES = (2800, 720, 110)
+SKIN_TRIANGLES = (32000, 2600, 420)
+HAIR_TRIANGLES = (28000, 2400, 380)
+PART_TRIANGLES = (5000, 360, 60)
 CAST_STEPS = (1, 3, 6)
 EDGE_REACH = 2.5
 LID_SHADE = (71.0, 127.0)
@@ -308,7 +308,7 @@ def lid_parts(head, blank, ink, shade):
     out = []
     for purpose, start, end, size in ((UPPER_LID, top + 0.05, top + 0.05 + 1.15 * (top - bottom), 1.075), (LOWER_LID, bottom - 0.05, bottom - 0.05 - 0.75 * (top - bottom), 1.055)):
         part = struct.pack("<II", SKIN, purpose)
-        for across, up in ((16, 8), (8, 4), (2, 1)):
+        for across, up in ((32, 16), (8, 4), (2, 1)):
             rim = start + (0.17 if purpose == UPPER_LID else 0.07) * (end - start)
             pieces = [(np.linspace(start, rim, 2), ink if purpose == UPPER_LID else blank), (np.linspace(rim, end, up + 1), shade if purpose == UPPER_LID else blank)]
             points, ways, uvs, faces = [], [], [], []
@@ -334,7 +334,7 @@ def mouth_part(head):
     """The dark behind the lips."""
     y, half = head["mouth"]
     part = struct.pack("<II", SKIN, MOUTH)
-    for rings, spokes in ((6, 16), (4, 10), (2, 6)):
+    for rings, spokes in ((10, 32), (4, 10), (2, 6)):
         tilt = np.linspace(0, math.pi / 2, rings + 1)[1:]
         turn = np.arange(spokes) * 2 * math.pi / spokes
         way = np.concatenate([[(0, 0, 1)], np.stack([np.sin(tilt)[:, None] * np.cos(turn), np.sin(tilt)[:, None] * np.sin(turn), np.cos(tilt)[:, None] * np.ones(spokes)], -1).reshape(-1, 3)])
@@ -379,7 +379,7 @@ def modelled_part(slot, purpose, clay, budgets, uv_of=None, head=None, blurs=(0,
 def eye_part(eye, iris, warp=None):
     centre, radius = np.array(eye[0], float), eye[1]
     out = struct.pack("<II", EYES, EYE)
-    for rings, spokes in ((9, 24), (5, 14), (2, 8)):
+    for rings, spokes in ((18, 48), (5, 14), (2, 8)):
         tilt = np.linspace(0, math.radians(82), rings + 1)[1:]
         turn = np.arange(spokes) * 2 * math.pi / spokes
         way = np.concatenate([[(0, 0, 1)], np.stack([np.sin(tilt)[:, None] * np.cos(turn), np.sin(tilt)[:, None] * np.sin(turn),

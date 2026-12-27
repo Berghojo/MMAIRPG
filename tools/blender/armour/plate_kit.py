@@ -32,7 +32,7 @@ def lifted(point, normal, amount):
 
 def rivet(position, normal, radius, segments=6):
     return lathe([(0, 0), (radius, 0), (radius * 0.92, radius * 0.35), (radius * 0.6, radius * 0.72), (0, radius * 0.85)],
-                 segments, frame(position, normal))
+                 segments, frame(position, normal), rounded=True)
 
 
 def surface_rim(surface, v, count, lift, radius, segments):

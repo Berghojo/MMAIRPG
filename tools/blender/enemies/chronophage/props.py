@@ -17,7 +17,7 @@ def time_rift():
     crystal(prop, Matrix.Translation((0, 0.36, 0)) @ Matrix.Rotation(0.3, 4, "Z"), (0.095, 0.230, 0.080), "root")
     for x, z, h, t in ((0.42, 0.14, 0.14, 0.3), (-0.40, 0.18, 0.12, -0.4), (0.30, -0.20, 0.10, 0.5), (-0.28, -0.16, 0.15, -0.2)):
         crystal(prop, Matrix.Translation((x, h * 0.5, z)) @ Matrix.Rotation(t, 4, "Z"), (h * 0.34, h, h * 0.30), "root", "void_crystal", 5, waist=0.2, max_lod=1)
-    return prop, 0, (7000, 2240, 840)
+    return prop, 0, (2800, 1400, 420)
 
 
 def time_shard():
@@ -26,7 +26,7 @@ def time_shard():
     crystal(prop, Matrix.Rotation(math.pi / 2, 4, "X"), (0.042, 0.200, 0.042), "root", facets=6, waist=0.3)
     prop.put([mk.ring(0.074, 0.060, -0.010, 0.010, 20), mk.ring(0.060, 0.040, 0.070, 0.082, 16)], GILT)
     prop.put([tapered([Vector((0.064 * math.cos(a), 0.064 * math.sin(a), 0.02)), Vector((0.092 * math.cos(a), 0.092 * math.sin(a), -0.03)), Vector((0.060 * math.cos(a), 0.060 * math.sin(a), -0.13))], [0.010, 0.012, 0.002], 5) for a in (TURN * k / 3 for k in range(3))], IVORY)
-    return prop, 1, (1050, 448, 280)
+    return prop, 1, (420, 280, 140)
 
 
 def clock_hand():
@@ -38,7 +38,7 @@ def clock_hand():
     prop.put([mk.ring(0.143, 0.128, -0.010, 0.010, 26, here), mk.ring(0.110, 0.098, -0.026, 0.026, 26, here)], GILT, 1)
     crystal(prop, here, (0.050, 0.085, 0.040), "root", "void_crystal")
     crystal(prop, Matrix.Translation((0, -0.42, 0)), (0.052, 0.245, 0.034), "root", "void_crystal", waist=0.35)
-    return prop, 2, (1850, 704, 400)
+    return prop, 2, (740, 440, 200)
 
 
 def ward_shard():

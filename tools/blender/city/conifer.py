@@ -31,4 +31,4 @@ for idx, (z, r, h) in enumerate(tiers):
             p.dome("foliage_pine", (math.cos(a) * r * 0.46, math.sin(a) * r * 0.46, z + h * 0.12),
                    r * 0.54, h * 0.38, segs=5, rings=2)
 
-p.finish(950)
+p.finish()

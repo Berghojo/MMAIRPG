@@ -31,4 +31,4 @@ for px, py, pz in ((1.36, -0.58, 4.45), (-1.28, 0.48, 4.65), (0.38, -0.88, 5.65)
     p.cyl("fungus_glow", (px, py, pz - 0.12), 0.16, 0.22, 0.18, segs=6, smooth=False)
     p.cone("sapphire_glow", (px, py, pz + 0.06), 0.22, 0.26, segs=6, smooth=False)
 
-p.finish(1050)
+p.finish()

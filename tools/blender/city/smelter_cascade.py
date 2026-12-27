@@ -50,4 +50,4 @@ for sx in (-1, 1):
     p.chimney((sx * 9.6, 8.4, 17.0), 1.7, 20.0)
     p.pipe("iron_rust", [(sx * 12.4, 4.0, 1.0), (sx * 12.4, 4.0, 22.0), (sx * 6.0, 4.0, 22.0)], 0.7)
     p.cogwheel("brass", (sx * 9.0, 1.7, 15.0), 1.5, teeth=12, thick=0.45)
-p.finish(9500)
+p.finish()

@@ -37,7 +37,7 @@ def soul_shrine():
             y = 0.86 - 0.62 * v + 0.05 * v ** 5 * abs(math.sin(9 * u))
             return Vector((s * (0.236 + 0.095 * u), y, 0.062 + 0.012 * math.cos(9 * u) * v)), Vector((0, 0, 1))
         prop.put(mk.shell(strip, 8, 8, 0.010), "violet")
-    return prop, 0, (11250, 3200, 1040)
+    return prop, 0, (4500, 2000, 520)
 
 
 class Hung:
@@ -59,7 +59,7 @@ def soul_bolt():
         path = [Vector((r * math.cos(a + t), r * math.sin(a + t), z)) for r, t, z in ((0.030, 0.0, 0.12), (0.056, 0.5, 0.02), (0.050, 1.1, -0.10), (0.022, 1.7, -0.24), (0.004, 2.2, -0.34))]
         prop.put(tapered(path, [0.005, 0.013, 0.014, 0.010, 0.002], 6), "violet")
     prop.put(mk.ring(0.056, 0.042, -0.010, 0.010, 12), "gilt", 1)
-    return prop, 1, (2250, 672, 300)
+    return prop, 1, (900, 420, 150)
 
 
 def soul_lantern():
@@ -69,7 +69,7 @@ def soul_lantern():
     for k in range(4):
         d = Vector((math.cos(TURN * k / 4), 0, math.sin(TURN * k / 4)))
         prop.put(mk.lathe([(0, 0), (0.014, 0), (0.018, 0.018), (0, 0.075)], 5, mk.frame(d * 0.110 + Vector((0, -0.10, 0)), d + Vector((0, -0.6, 0)))), "gilt", 1)
-    return prop, 2, (4000, 1120, 520)
+    return prop, 2, (1600, 700, 260)
 
 
 def rune_seal():
@@ -88,7 +88,7 @@ def rune_seal():
         a = TURN * (k + 0.5) / 4
         d = Vector((math.cos(a), 0, math.sin(a)))
         prop.put(mk.lathe([(0, 0), (0.018, 0), (0.022, 0.03), (0, 0.13)], 6, mk.frame(d * 0.292, d * 0.35 + Vector((0, 1, 0)))), "gilt", 1)
-    return prop, 3, (3250, 960, 440)
+    return prop, 3, (1300, 600, 220)
 
 
 BUILDERS = {f.__name__: f for f in (soul_shrine, soul_bolt, soul_lantern, rune_seal)}

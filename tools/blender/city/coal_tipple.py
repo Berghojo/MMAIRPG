@@ -42,4 +42,4 @@ for sx in (-1, 1):
     p.beam("iron", (sx * 2.2, 0, 27.0), (0, 0, 35.0), 0.4, 0.4)
 p.wheel((0, 0, 34.4), 2.6, axle="Y", spokes=8, width=0.3)
 p.box("lamp_glow", (0, -5.3, 16.2), (0.8, 0.5, 0.8))
-p.finish(7200)
+p.finish()

@@ -492,6 +492,7 @@ const char* sfxName(Sfx s) {
         "ice_freeze", "ice_shatter", "ice_clone", "ice_swap", "ice_still", "ice_sheathe", "ice_collapse",
         "mine_set", "cast_pump", "buckshot", "hook_throw", "hook_land", "bomb_fall",
         "sky_bolt", "pole_clash", "live_rope", "drone_launch", "golem_slam", "buck_return",
+        "blood_drain", "blood_burst", "blood_pool", "holy_beam", "holy_ground", "holy_bless", "holy_saved", "tech_arc", "tech_drone", "tech_charge",
         "loop_world", "loop_city", "loop_undercity", "loop_vent", "loop_rain", "loop_murmur",
         "loop_waves", "loop_birds", "loop_crickets"};
     static_assert(sizeof(names) / sizeof(names[0]) == size_t(Sfx::Count));
@@ -627,7 +628,17 @@ Sfx synthesisOf(Sfx s) {
         case Sfx::StormBurst:
         case Sfx::NatureBurst:
         case Sfx::IceShatter:
-        case Sfx::ShadowBurst: return Sfx::GrenadeBlast;
+        case Sfx::ShadowBurst:
+        case Sfx::BloodBurst:
+        case Sfx::HolyBeam: return Sfx::GrenadeBlast;
+        case Sfx::BloodDrain:
+        case Sfx::BloodPool: return Sfx::SkVent;
+        case Sfx::HolyGround:
+        case Sfx::HolyBless:
+        case Sfx::HolySaved:
+        case Sfx::TechCharge: return Sfx::SkHeal;
+        case Sfx::TechArc:
+        case Sfx::TechDrone: return Sfx::Ricochet;
         case Sfx::IceFreeze:
         case Sfx::IceClone:
         case Sfx::IceSwap:

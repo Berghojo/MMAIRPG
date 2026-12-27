@@ -22,7 +22,7 @@ def slag_heap():
     prop.put(mk.ring(0.10, 0.078, -0.02, 0.26, 14, mk.frame((-0.30, 0.22, 0.20), (-0.5, 0.6, 0.5))), "gunmetal")
     prop.put(gear(0.15, 9, 0.016, Matrix.Translation((0.28, 0.34, 0.16)) @ Matrix.Rotation(1.0, 4, "X") @ Matrix.Rotation(0.5, 4, "Y")), "bronze")
     prop.put(mk.box((0, 0, 0), (0.12, 0.010, 0.09), 0.004, 1, Matrix.Translation((0.0, 0.30, -0.34)) @ Matrix.Rotation(-0.8, 4, "X")), "enamel_red", 1)
-    return prop, 0, (7500, 2240, 840)
+    return prop, 0, (3000, 1400, 420)
 
 
 def ember_slug():
@@ -33,7 +33,7 @@ def ember_slug():
     prop.put(mk.tube(0.049, -0.075, 0.010, 14), "furnace")
     prop.put([mk.box((0.047 * math.cos(a), 0.047 * math.sin(a), -0.033), (0.006, 0.006, 0.045), 0.002, 1) for a in (TURN * k / 7 for k in range(7))], "gunmetal", 1)
     prop.put(mk.lathe([(0, -0.24), (0.018, -0.18), (0.028, -0.15), (0, -0.148)], 8), "furnace")
-    return prop, 1, (2500, 768, 340)
+    return prop, 1, (1000, 480, 170)
 
 
 def slag_bomb():
@@ -42,7 +42,7 @@ def slag_bomb():
     for a, b in ((0.0, 0.0), (0.0, math.pi / 2), (math.pi / 2, 0.0)):
         prop.put(mk.ring(0.150, 0.122, -0.016, 0.016, 20, Matrix.Rotation(a, 4, "X") @ Matrix.Rotation(b, 4, "Y")), "gunmetal")
     prop.put([mk.tube(0.034, 0.128, 0.156, 10, 0.004, mk.frame((0, 0, 0), d)) for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))], "bronze", 1)
-    return prop, 2, (3750, 1040, 480)
+    return prop, 2, (1500, 650, 240)
 
 
 def coal_mine():
@@ -57,7 +57,7 @@ def coal_mine():
         a = TURN * (k + 0.5) / 4
         d = Vector((math.cos(a), 0, math.sin(a)))
         prop.put(tapered([d * 0.19 + Vector((0, 0.07, 0)), d * 0.30 + Vector((0, 0.10, 0)), d * 0.34 + Vector((0, 0.0, 0))], [0.026, 0.024, 0.010], 7), "iron_pale")
-    return prop, 3, (3750, 1120, 500)
+    return prop, 3, (1500, 700, 250)
 
 
 BUILDERS = {f.__name__: f for f in (slag_heap, ember_slug, slag_bomb, coal_mine)}
