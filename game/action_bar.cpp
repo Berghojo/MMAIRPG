@@ -42,6 +42,7 @@ constexpr uint32_t BAR_EDGE = packColor(150, 118, 66, 235);
 constexpr uint32_t WELL = packColor(5, 6, 10, 235);
 constexpr uint32_t EXPERIENCE = packColor(150, 118, 224);
 constexpr uint32_t BREATH = packColor(72, 236, 224);
+constexpr uint32_t BULWARK_PRESSURE = packColor(255, 152, 48);
 constexpr uint32_t PRESSURE = packColor(255, 206, 140);
 constexpr float BREATH_WIDTH = 7.0f;
 constexpr float BREATH_HEIGHT = 12.0f;
@@ -178,7 +179,7 @@ void Game::drawSkillRow(const hud::Kit& K, const Actor& hero, float x, float y) 
     attack.tint = packColor(220, 214, 200);
     drawSlot(K, x, smallY, smallSize, "LMB", attack);
     const float pipsX = x + smallSize + (SIDE_GAP - BREATH_WIDTH) * u / 2;
-    if (usesBreath(hero)) drawPips(K, hero.breath, MAX_BREATH, BREATH, pipsX, smallY, smallSize);
+    if (usesBreath(hero)) drawPips(K, hero.breath, MAX_BREATH, hero.cls == ClassId::Bollwerk ? BULWARK_PRESSURE : BREATH, pipsX, smallY, smallSize);
     else if (usesPressure(hero)) drawPips(K, hero.fx.pressure, MAX_PRESSURE, PRESSURE, pipsX, smallY, smallSize);
     x += smallSize + SIDE_GAP * u;
     for (int s = 0; s < SKILL_SLOTS; ++s) {

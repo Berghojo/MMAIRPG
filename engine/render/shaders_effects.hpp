@@ -10,7 +10,7 @@ constexpr int EFFECT_VERTICES = EFFECT_GRID_U * EFFECT_GRID_V * 6;
 
 inline const std::string EFFECT_KINDS = R"(
 const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14, MOON = 15, BRUSH = 16, FLARE = 17, ORBIT = 18, ELEMENT = 19, MAGMA = 20, FLAME = 21, ICE_SHEET = 22, STREAM = 23, BLOOD_POOL = 24, HOLY_GROUND = 25;
-const int STORM = 0, FIRE = 1, NATURE = 2, SHADOW = 3, FROST = 4, STEAM = 5, BLOOD = 6, HOLY = 7, TECH = 8, CLOSED_RIBBON = 10;
+const int STORM = 0, FIRE = 1, NATURE = 2, SHADOW = 3, FROST = 4, STEAM = 5, QUAKE = 6, HOLY = 7, BLOOD = 8, RADIANT = 9, TECH = 10, CLOSED_RIBBON = 16;
 const float PI2 = 6.2831853;
 )";
 
@@ -33,7 +33,7 @@ flat out float v_length;
 const ivec2 GRID = ivec2(32, 8);
 const ivec2 CORNERS[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 0), ivec2(1, 1), ivec2(0, 1));
 const float GROUND_LIFT = 0.05;
-float swayOf(int element) { return element == TECH || element == HOLY ? 0.0 : 0.14; }
+float swayOf(int element) { return element == TECH || element == RADIANT ? 0.0 : 0.14; }
 void main() {
   int quad = gl_VertexID / 6;
   ivec2 cell = ivec2(quad % GRID.x, quad / GRID.x);
@@ -255,8 +255,10 @@ vec3 heat(int element, float t) {
   if (element == FROST) deep = vec3(0.03, 0.16, 0.42), mid = vec3(0.28, 0.95, 2.0), hot = vec3(2.6, 3.2, 3.7);
   if (element == STEAM) deep = vec3(0.24, 0.30, 0.36), mid = vec3(0.92, 0.96, 1.0), hot = vec3(2.3, 2.55, 2.8);
   if (element == BLOOD) deep = vec3(0.12, 0.0, 0.005), mid = vec3(1.15, 0.02, 0.04), hot = vec3(3.0, 0.55, 0.5);
-  if (element == HOLY) deep = vec3(0.5, 0.26, 0.05), mid = vec3(1.9, 1.3, 0.5), hot = vec3(3.6, 3.3, 2.5);
+  if (element == RADIANT) deep = vec3(0.5, 0.26, 0.05), mid = vec3(1.9, 1.3, 0.5), hot = vec3(3.6, 3.3, 2.5);
   if (element == TECH) deep = vec3(0.0, 0.1, 0.22), mid = vec3(0.05, 1.25, 1.7), hot = vec3(2.2, 3.5, 3.8);
+  if (element == QUAKE) deep = vec3(0.12, 0.07, 0.035), mid = vec3(0.56, 0.31, 0.14), hot = vec3(1.7, 1.05, 0.55);
+  if (element == HOLY) deep = vec3(0.3, 0.19, 0.05), mid = vec3(1.95, 1.6, 0.85), hot = vec3(3.6, 3.4, 2.9);
   return t < 0.5 ? mix(deep, mid, t * 2.0) : mix(mid, hot, t * 2.0 - 1.0);
 }
 vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed) {
@@ -299,7 +301,7 @@ vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed
     float energy = (vein + side_ + drops * 0.5 + 0.12 * strands) * window * strength;
     return vec2(energy, min(energy * 1.5, 1.0));
   }
-  if (element == HOLY) {
+  if (element == RADIANT) {
     float veil = pow(0.5 + 0.5 * sin(y * 16.0 + 2.0 * fxNoise(vec2(metres * 0.9 - u_time * 1.4, seed * 7.0)) * PI2), 3.0) * 0.34;
     float spine = min(filament(y, 0.05), 1.6) * 0.42;
     float dust = smoothstep(0.9, 0.98, fxHash(floor(vec2(metres * 18.0 - u_time * 5.0, y * 8.0)))) * 0.6;
@@ -311,6 +313,19 @@ vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed
     float arc = min(filament(y - zigzag(metres * 2.6, tick) * 1.0 - zigzag(metres * 8.0, tick + 4.0) * 0.4, 0.04), 1.7) * 0.6;
     float rails = (line(abs(y) - 0.8, 0.035) + 0.6 * line(abs(y) - 0.62, 0.02)) * step(0.35, fract(metres * 1.6 - u_time * 2.6)) * 0.4;
     float energy = (arc * window + rails) * strength;
+    return vec2(energy, energy * 0.3);
+  }
+  if (element == QUAKE) {
+    float dust = warped(vec2(flow * 0.55, y * 1.5 + seed * 5.0), 1.5);
+    float grit = smoothstep(0.8, 0.95, fxHash(floor(vec2(metres * 9.0 + u_time * 4.0, y * 5.0 + seed * 9.0))));
+    float cloud = smoothstep(0.3, 0.8, dust) * 0.55;
+    return vec2(cloud + grit * 0.6, cloud * 1.3 + grit * 0.7) * window * strength;
+  }
+  if (element == HOLY) {
+    float threads = 0.0;
+    for (int k = 0; k < 3; k++) threads += filament(y - 0.6 * sin(metres * 2.2 + u_time * 3.0 + float(k) * 2.09 + seed * 6.0), 0.03);
+    float beads = pow(0.5 + 0.5 * sin(metres * 14.0 - u_time * 9.0), 8.0) * exp(-y * y * 30.0);
+    float energy = (min(threads, 1.8) * 0.5 + beads * 0.7) * window * strength;
     return vec2(energy, energy * 0.3);
   }
   float smoke = warped(vec2(flow * 0.75, y * 1.7 + seed * 5.0), 1.6);
@@ -351,6 +366,20 @@ vec2 burstEnergy(int element, vec2 c, float age, float seed) {
     float mist = smoothstep(0.22, 0.78, cloud + 0.42 - r * 0.85) * 0.55;
     return vec2((ring + jets * 0.65 + mist) * left + flash * 0.85, (mist * 0.75 + ring * 0.25) * left) * rim;
   }
+  if (element == QUAKE) {
+    const float CHUNKS = 17.0;
+    float place = (angle / PI2 + 0.5) * CHUNKS + seed * 7.0, cell = mod(floor(place), CHUNKS), pick = fxHash(vec2(cell, seed));
+    float flown = spread * (0.35 + 0.55 * pick), chunk = smoothstep(0.07 + 0.04 * pick, 0.03, length(vec2((fract(place) - 0.5) / CHUNKS * PI2 * r, r - flown)));
+    float cloud = smoothstep(0.25, 0.8, warped(c * 2.2 + seed * 9.0, 1.5) + 0.42 - r) * 0.6;
+    float ring = exp(-pow((r - spread * 0.8) * 10.0, 2.0)) * 0.5;
+    return vec2((chunk * 0.7 + cloud * 0.7 + ring) * left + flash * 0.6, (chunk + cloud + ring * 0.4) * left) * rim;
+  }
+  if (element == HOLY) {
+    float halo = min(filament(r - spread * 0.62, 0.016), 1.6);
+    float rays = (pow(abs(cos(angle * 4.0)), 60.0) + 0.45 * pow(abs(cos(angle * 8.0 + 0.4)), 40.0)) * smoothstep(spread, 0.1, r) * smoothstep(0.0, 0.12, r);
+    float haze = exp(-r * r * 5.0) * 0.32;
+    return vec2((halo * 0.6 + rays * 0.8 + haze) * left + flash, haze * left) * rim;
+  }
   if (element == NATURE) {
     float swirl = angle * 3.0 + log(r + 0.08) * 4.5 - age * 5.0 + seed * 6.0;
     float arms = pow(0.5 + 0.5 * sin(swirl), 9.0) + 0.5 * pow(0.5 + 0.5 * sin(swirl * 2.0 + 1.7), 16.0);
@@ -366,7 +395,7 @@ vec2 burstEnergy(int element, vec2 c, float age, float seed) {
     float mist = smoothstep(0.35, 0.8, warped(c * 2.6 + seed * 9.0, 1.4) + 0.35 - r) * 0.35;
     return vec2((spurt * 0.55 + drop * 0.7 + mist) * left + flash * 0.4, (spurt + drop + mist) * left) * rim;
   }
-  if (element == HOLY) {
+  if (element == RADIANT) {
     float energy = 0.0;
     for (int layer = 0; layer < 2; layer++) {
       float count = layer == 0 ? 17.0 : 11.0, place = (angle / PI2 + 0.5) * count + seed * 13.0 + age * (layer == 0 ? 0.6 : -0.5);

@@ -122,7 +122,7 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
         case TriggerEffect::Grace:
         case TriggerEffect::Overclock:
         case TriggerEffect::Nanites:
-        case TriggerEffect::Bond: evolvedSupport(owner, m, t); break;
+        case TriggerEffect::BloodBond: evolvedSupport(owner, m, t); break;
         case TriggerEffect::Drain: drain(owner, m, t); break;
         case TriggerEffect::Harvest: harvest(owner, m, t); break;
         case TriggerEffect::Dazzle: dazzleAround(owner, m, t); break;
@@ -177,6 +177,10 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
         case TriggerEffect::Decoy:
             pendingDecoys_.push_back({{owner.id, m.slot, m.def.id, m.def.build, t.seconds, t.seconds, t.radius}, {m.where.x, ground_.height(m.where.x, m.where.z, m.where.y), m.where.z}, std::atan2(m.direction.x, m.direction.y)});
             break;
+        case TriggerEffect::Melt:
+        case TriggerEffect::Weaken: lessen(owner, m, t); break;
+        case TriggerEffect::Bond:
+        case TriggerEffect::Undying: standTogether(owner, m, t); break;
         case TriggerEffect::Overheat:
             if (t.radius <= 0) {
                 if (Actor* victim = find(m.subject); victim && hostileTo(owner, *victim)) overheat(owner, *victim, m, t);
@@ -348,6 +352,7 @@ void WorldSim::evolvedHit(Actor& owner, Actor& victim, const EvolvedMoment& m, c
     addVenom(owner, victim, t.venom, m.def, m.slot);
     if (t.stun <= 0 && t.slow <= 0 && t.knockback <= 0) return;
     applyControl(owner.id, victim, t.stun, t.slow, t.slowTime, t.knockback, unitOr(flat(victim.anim.pos) - flat(m.where), m.direction));
+    if (t.knockback > 0 && t.on != TriggerEvent::Slammed) hurl(owner, victim, m.def, m.slot);
 }
 
 void WorldSim::evolvedVolley(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t) {

@@ -529,7 +529,9 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         if (amount <= 0) return;
         creditColossalDamage(attackerId, target, amount);
     }
-    amount *= target.fx.curse.vulnerability();
+    amount *= target.fx.curse.vulnerability() * target.fx.meltFactor();
+    if (!scripted && attacker) amount *= attacker->fx.weakFactor();
+    if (!scripted && !seeping) amount = shareBurden(attackerId, from, target, amount);
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     target.lastAttacker = attackerId;
     if (target.instance && target.faction == Faction::Hostile && !target.engaged) engagePack(target);
@@ -538,6 +540,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         if (const Actor* by = find(attackerId); by && by->faction == Faction::Player)
             target.threat.add(attackerId, amount * classDef(by->cls).threat * threatMul);
     if (target.fx.guardTime > 0) {
+        holdPressure(target, amount * (1.0f - target.fx.guardFactor()));
         amount *= target.fx.guardFactor();
         if (target.fx.parryTime <= 0) raiseWarded(target, attackerId);
     }
@@ -560,9 +563,11 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
 
 void WorldSim::harm(int attackerId, Vec3 from, Actor& target, float amount, bool stagger, bool critical) {
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
-    if (savedByGrace(target, amount)) return;
+    const bool cannotFall = target.decoy.active() || target.fx.undyingTime > 0;
+    const bool mayNeedGrace = !cannotFall || target.fx.hallowTime > 0;
+    if (mayNeedGrace && savedByGrace(target, amount)) return;
     const float before = target.hp;
-    target.hp = target.decoy.active() ? std::max(1.0f, target.hp - amount) : target.hp - amount;
+    target.hp = cannotFall ? std::max(1.0f, target.hp - amount) : target.hp - amount;
     target.regenDelay = 6.0f;
     target.enemy.unharmed = 0;
     stealLife(attackerId, target, before - std::max(target.hp, 0.0f));
@@ -1390,6 +1395,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     updateFallenMarks(dt);
     updateFallenBlasts(dt);
     updateSplinters(dt);
+    updateHurled(dt);
     updateBladeMoments(dt);
     updateDecoys(dt);
     updateSavedBodies();

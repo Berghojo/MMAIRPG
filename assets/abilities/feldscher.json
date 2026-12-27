@@ -1054,7 +1054,7 @@
               "phase": "effect",
               "priority": 110,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "bond", "amount": 0.4, "seconds": 8, "radius": 12}],
+              "operations": [{"op": "trigger", "on": "effect", "effect": "blood_bond", "amount": 0.4, "seconds": 8, "radius": 12}],
               "visual": {"embers": 1}
             },
             {

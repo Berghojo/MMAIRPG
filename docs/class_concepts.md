@@ -47,14 +47,16 @@ Kesselkolosse (brutes) can be stunned and interrupted but are too heavy to be pu
 
 **Fantasy.** A walking boiler in riveted plate with a tower shield and a heavy sabre. Everything about him is
 weight and pressure: short, heavy steps, a steam charge, a leaping slam (all he does counts triple threat).
+He builds pressure (`breath`, shown as "Druck") with abilities 1 to 4 and by blocking, and the fortress spends it. Thrown bodies crash into walls
+and each other (`slam`), and the held bastion stores what it blocks (`store`). The ranks of his three paths are listed in README.md ("Pfade des Bollwerks").
 
 | Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD |
 |---|---|---|---|---|---|
-| 1 | Kolbenschlag (`piston_strike`) | hammer lunge, taunt | 1.5 m | Ausfall 1,5 m, Hammerschlag 2,8 m, verspottet | 1.5 s |
-| 2 | Eiserne Bastion (`iron_bastion`) | shielded advance | 2 m | Vormarsch 2 m: 45 % Schutz 5 s, Spott, 30 Schild | 12 s |
-| 3 | Dampfansturm (`steam_charge`) | ram through everything | 6 m | Ansturm 6 m: rammt alles im Weg, unterbricht | 9 s |
-| 4 | Bebenhammer (`seismic_hammer`) | leaping slam | 2.5 m | Sprung 2,5 m: 30 im Umkreis 4 m, betaeubt 1,5 s | 15 s |
-| 5 | Festungsprotokoll (`fortress_protocol`) | advance, aura for the group | 2 m | 2 m vor: Aura 7 m, 35 % Schutz, 45 Schild, 10 s | 75 s |
+| 1 | Kolbenschlag (`piston_strike`) | hammer lunge, taunt | 2 m | Schwerer Hammerschlag: verspottet, gibt 1 Druck | 4.5 s |
+| 2 | Eiserne Bastion (`iron_bastion`) | held guard that stores blocked damage | 2 m | Halten: Schild hoch. Loslassen: Druckwelle | 12 s |
+| 3 | Dampfansturm (`steam_charge`) | ram through everything | 7 m | Ansturm: rammt Gegner und wirft sie um | 10 s |
+| 4 | Bebenhammer (`seismic_hammer`) | leaping slam | 4 m | Sprung: Beben betaeubt und bremst Gegner | 14 s |
+| 5 | Festungsprotokoll (`fortress_protocol`) | advance, aura for the group | 2 m | Aura: schuetzt alle, verbraucht den Druck | 30 s |
 
 ## Feldscher - the field surgeon (healer, "Heiler")
 
@@ -132,7 +134,7 @@ The steam ranks are listed in README.md ("Pfade des Ronin").
 ## Bots
 
 The first rule that fits, per role (`WorldSim::botIntent`):
-- **Bollwerk:** a wind-up -> Bebenhammer, else Dampfansturm; two allies low or himself under 30 % -> Festungsprotokoll;
+- **Bollwerk:** a wind-up -> Bebenhammer, else Dampfansturm; two allies low, himself under 30 % or a pack with full pressure -> Festungsprotokoll;
   a gap -> Dampfansturm; a loose enemy or under pressure -> Eiserne Bastion; a pack -> Bebenhammer; else Kolbenschlag.
 - **Feldscher:** a fallen ally or a group in danger -> Lebenslinie; one under 45 % -> Aetherinfusion; pressed or an ally
   close by under 40 % -> Notfallbarriere; two hurt -> Genesungsbake; the rest and nothing to heal -> Laternenpuls.

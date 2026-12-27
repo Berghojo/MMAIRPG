@@ -412,6 +412,14 @@ std::set<Sfx> soundsOfPath(int slot, const game::AbilityBuild& build, game::Clas
 }
 }  // namespace
 
+TEST("Audio: die Pfade des Bollwerks klingen nach Beben, Feuer und heiligem Licht") {
+    enum Slot { Piston, Bastion, Ram };
+    const auto heard = [](int slot, const game::AbilityBuild& build) { return soundsOfPath(slot, build, game::ClassId::Bollwerk); };
+    CHECK(heard(Bastion, game::buildOf(3, 0, 0)).count(Sfx::ImpactQuake) && heard(Ram, game::buildOf(3, 0, 0)).count(Sfx::ImpactQuake));
+    CHECK(heard(Piston, game::buildOf(0, 3, 0)).count(Sfx::RiftBlast) && heard(Ram, game::buildOf(0, 3, 0)).count(Sfx::FireBlast));
+    CHECK(heard(Bastion, game::buildOf(0, 0, 3)).count(Sfx::SkGuard) && !heard(Bastion, game::buildOf(0, 0, 3)).count(Sfx::IceWall));
+}
+
 TEST("Audio: die Pfade der Klinge klingen nach Blitz, Gift und Dampf") {
     const game::AbilityBuild storm = game::buildOf(3, 0, 0), venom = game::buildOf(0, 3, 0), steam = game::buildOf(0, 0, 3);
     for (const int slot : {0, 1, 2, 3, 4}) {
@@ -1084,12 +1092,10 @@ TEST("Stimmen: jede Faehigkeit hat in beiden Geschlechtern ihren Ausruf, Buerger
         for (const game::SkillDef& skill : game::classDef(cls).skills)
             CHECK(std::any_of(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.cls == cls && l.id == skill.key; }));
     }
-    const auto written = [&](const std::string& id) { return std::any_of(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.cls == game::ClassId::Ronin && l.id == id; }); };
-    for (const game::SkillDef& skill : game::classDef(game::ClassId::Ronin).skills)
-        for (int direction = 0; direction < game::EVOLUTION_DIRECTIONS; ++direction) CHECK(written(game::pathLine(skill.key, direction)));
-    const auto healerSays = [&](const std::string& id) { return std::any_of(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.cls == game::ClassId::Feldscher && l.id == id; }); };
-    for (const game::SkillDef& skill : game::classDef(game::ClassId::Feldscher).skills)
-        for (int direction = 0; direction < game::EVOLUTION_DIRECTIONS; ++direction) CHECK(healerSays(game::pathLine(skill.key, direction)));
+    const auto written = [&](const std::string& id) { return std::any_of(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.id == id; }); };
+    for (const game::ClassId cls : {game::ClassId::Ronin, game::ClassId::Bollwerk, game::ClassId::Feldscher})
+        for (const game::SkillDef& skill : game::classDef(cls).skills)
+            for (int direction = 0; direction < game::EVOLUTION_DIRECTIONS; ++direction) CHECK(written(game::pathLine(skill.key, direction)));
     CHECK_EQ(game::pathLine("lantern_pulse", 0), std::string("lantern_pulse.blood"));
     for (const char* moment : {game::SWAP_LINE, game::SHATTER_LINE, game::PARRY_LINE}) CHECK(written(moment));
     const std::vector<std::string> said = game::npcBarkTexts();

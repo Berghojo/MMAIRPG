@@ -95,7 +95,8 @@ void ProjectileModels::appendZone(const AbilityZone& zone, const mm::Vec3& camer
         const float up = eased(zone.time / UNFOLD_SECONDS) * eased((def.life - zone.time) / SINKING);
         const float height = std::max(up, 0.02f);
         const Vec3 size{def.radius / AUTHORED_HALF_WIDTH, height, 1.4f};
-        return draw(ProjectileProp::IceWall, Mat4::translate(zone.pos) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, zone.yaw)) * Mat4::scale(size), distance, out);
+        const ProjectileProp wall = classOfAbility(zone.ability) == ClassId::Bollwerk ? ProjectileProp::BrassWall : ProjectileProp::IceWall;
+        return draw(wall, Mat4::translate(zone.pos) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, zone.yaw)) * Mat4::scale(size), distance, out);
     }
     if (zone.kind == ZoneKind::Coil) return draw(ProjectileProp::TeslaCoil, propTransform({ProjectileProp::TeslaCoil, grown}, zone.pos, zone.yaw, 0, 0), distance, out);
     if (zone.kind == ZoneKind::Medic) {

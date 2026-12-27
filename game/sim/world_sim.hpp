@@ -90,6 +90,16 @@ struct NaniteSwarm {
     int ticks = 0, hops = 0, by = 0;
     bool active() const { return ticks > 0; }
 };
+/** A body thrown by an ability with `slam`: whose blow it was and what the crash into a wall or another body costs. */
+struct Hurl {
+    int by = 0, slot = 0;
+    AbilityId from = AbilityId::None;
+    AbilityBuild build;
+    float damage = 0;
+    mm::Vec2 last;
+    bool fresh = false;
+    bool active() const { return by != 0; }
+};
 
 struct SkillEffects {
     float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
@@ -164,15 +174,23 @@ struct SkillEffects {
     float hallowTime = 0;               // just saved: nothing harms it for a moment
     float dazzleTime = 0, dazzle = 0;   // blinded: deals this share less damage
     float clockTime = 0, clock = 0;     // overclocked: cooldowns run x(1 + clock)
-    float bondTime = 0, bond = 0;       // this share of its harm is carried by the others of the same bond
-    int bondBy = 0;
+    float bloodBondTime = 0, bloodBond = 0;       // this share of its harm is carried by the others of the same bond
+    int bloodBondBy = 0;
     NaniteSwarm nanites;
+    Hurl hurl;
+    float meltTime = 0, melt = 0;
+    float weakTime = 0, weak = 0;
+    float bondTime = 0, bond = 0;
+    int bondTo = 0;
+    float undyingTime = 0;
 
     float ice() const { return frozenTime > 0 || stillTime > 0 ? 1.0f : 0.22f * float(frost); }
     float weakness() const { return venom >= VENOM_WEAKENS ? 1.0f - VENOM_WEAKNESS : 1.0f; }
     float damageFactor() const { return (powerTime > 0 ? 1.0f + power : 1.0f) + PRESSURE_POWER * float(pressure); }
     float dodgeFactor() const { return 1.0f + (armorTime > 0 ? armorDodge : 0.0f) + (glideTime > 0 ? GLIDE_DODGE : 0.0f); }
     float hasteFactor() const { return 1.0f + std::max(hasteTime > 0 ? haste : 0.0f, glideTime > 0 ? GLIDE_HASTE : 0.0f) + PRESSURE_HASTE * float(pressure); }
+    float meltFactor() const { return meltTime > 0 ? 1.0f + melt : 1.0f; }
+    float weakFactor() const { return weakTime > 0 ? 1.0f - weak : 1.0f; }
     float slowFactor() const { return slowTime > 0 ? 1.0f - slow : 1.0f; }
     float guardFactor() const { return guardTime > 0 ? 1.0f - guard : 1.0f; }
     float exposure(ReliefFrom from) const { return relief[size_t(from)].left > 0 ? 1.0f - relief[size_t(from)].share : 1.0f; }
@@ -253,6 +271,7 @@ struct AbilityRun {
     float answerLeft = 0;
     float charge = 0;          // 0..1, how far the ability was charged before it was let go
     float held = 0;            // seconds waited in the wind-up
+    float stored = 0;
     bool keyDown = false;
     bool released = false;
     std::vector<int> relieved;   // allies the way has already freed
@@ -261,6 +280,13 @@ struct AbilityRun {
     int swings = 0;            // cuts done, so the waves of a flurry lean differently
     bool aloft = false;        // begun in flight and not landed since: the body keeps its height instead of the floor's
     bool active() const { return slot >= 0; }
+};
+
+struct Crash {
+    int body = 0, against = 0;
+    Hurl hurl;
+    mm::Vec3 at;
+    mm::Vec2 way;
 };
 
 /** A likeness of ice a hero left behind: it draws the enemies and bursts when its time is up. */
@@ -672,7 +698,7 @@ struct PlayerInput {
 using Intent = PlayerInput;
 
 /** Small pictures on a body that belong to a hit, not to a marker of the ability. */
-enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Frozen, Shattered, Swapped, Ruptured, Collapsed, Flashed,
+enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Frozen, Shattered, Swapped, Ruptured, Collapsed, Flashed, Slammed,
     LifeFlow,   // life leaves `from` and reaches the body
     WoundTorn,  // a wound was torn open
     BloodPaid,  // the caster gave life for the ability
@@ -1166,6 +1192,15 @@ private:
     bool breaksIce(const Actor& by, const Actor& o, const SkillDef& sk) const;
     void shatter(int by, Actor& o);
     void updateSplinters(float dt);
+    void hurl(const Actor& by, Actor& o, const SkillDef& sk, int slot);
+    void updateHurled(float dt);
+    void crash(const Crash& c);
+    void holdPressure(Actor& a, float blocked) const;
+    float releasedPressure(Actor& a, const SkillDef& sk);
+    void lessen(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void standTogether(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    float shareBurden(int attackerId, mm::Vec3 from, const Actor& ward, float amount);
+    static void tickBulwark(Actor& a, float dt);
     void tickFrost(Actor& a, float dt);
     void chill(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     void shareArmor(const Actor& owner, const EvolvedMoment& m, float radius);
@@ -1676,6 +1711,7 @@ private:
         float fuse;
     };
     std::vector<Splinter> splinters_, flyingSplinters_;
+    std::vector<Crash> crashes_;
     std::vector<PendingDecoy> pendingDecoys_;
     struct SavedBody {
         int body, by, slot;

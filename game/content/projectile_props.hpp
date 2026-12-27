@@ -21,6 +21,7 @@ enum class ProjectileProp : uint8_t {
     IceFloor,
     TeslaCoil,
     MedicDrone,
+    BrassWall,
     Count
 };
 

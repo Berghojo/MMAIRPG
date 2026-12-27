@@ -395,16 +395,16 @@ void WorldSim::fireMarker(Actor& a, const SkillDef& sk, int index) {
         case AbilityCue::Hunt:
         case AbilityCue::Reap: {
             const float breath = m.recast ? 1.0f : 1.0f + sk.breath.power * float(a.ability.breath);
-            const float share = std::min(m.scale, 1.0f);
+            const float share = std::min(m.scale, 1.0f), pressure = m.recast ? 0.0f : releasedPressure(a, sk);
             ++a.ability.swings;
             a.ability.reaping = m.cue == AbilityCue::Reap;
-            strike(a, sk, a.ability.slot, a.ability.reaping ? sk.reapReach() : sk.radius, m.cue == AbilityCue::Strike ? sk.halfAngle : FULL_CIRCLE_CONE, m.scale * breath);
+            strike(a, sk, a.ability.slot, a.ability.reaping ? sk.reapReach() : sk.radius, m.cue == AbilityCue::Strike ? sk.halfAngle : FULL_CIRCLE_CONE, m.scale * breath + pressure);
             a.ability.reaping = false;
             if (!m.recast) raise(a, TriggerEvent::Pulse, {sk, a.ability.slot, a.anim.pos, headingOf(a.anim.yaw), 0, 0, share});
             break;
         }
         case AbilityCue::Wave: sendWaves(a, sk, a.ability.slot, WAVE_REACH, WAVE_ANGLE, m.scale, a.ability.brushed); break;
-        case AbilityCue::Support: supportAllies(a, sk, m.scale); break;
+        case AbilityCue::Support: supportAllies(a, sk, m.scale * (1.0f + sk.breath.power * float(a.ability.breath))); break;
         case AbilityCue::Infuse: {
             Actor* patient = a.ability.target ? find(a.ability.target) : nullptr;
             if (!patient || !partyAlly(a, *patient)) patient = &a;
@@ -500,6 +500,7 @@ bool WorldSim::advanceAbility(Actor& a, float dt) {
             letGuardGo(a);
             return true;
         } else run.released = true, run.charge = std::min(run.held / sk.charge.seconds, 1.0f), run.origin = run.stageOrigin = a.anim.pos;
+        if (waits && sk.store.active()) a.fx.guardTime = std::max(a.fx.guardTime, sk.guardTime);
         if (waits && sk.parries && a.fx.parryTime > 0) a.fx.parryTime = a.fx.guardTime = sk.guardTime;
     }
     while (run.time < end - TIME_EPSILON) {

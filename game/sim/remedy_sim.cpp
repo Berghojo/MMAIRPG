@@ -133,7 +133,7 @@ void WorldSim::bless(Actor& owner, Actor& o, const EvolvedMoment& m, const Abili
     switch (t.effect) {
         case TriggerEffect::Pact: strengthen(fx.pact, fx.pactTime, t.amount, t.seconds), fx.pactBy = owner.id; break;
         case TriggerEffect::Overclock: strengthen(fx.clock, fx.clockTime, t.amount, t.seconds); break;
-        case TriggerEffect::Bond: strengthen(fx.bond, fx.bondTime, t.amount, t.seconds), fx.bondBy = owner.id; break;
+        case TriggerEffect::BloodBond: strengthen(fx.bloodBond, fx.bloodBondTime, t.amount, t.seconds), fx.bloodBondBy = owner.id; break;
         case TriggerEffect::Grace:
             strengthen(fx.grace, fx.graceTime, t.amount, t.seconds);
             fx.graceBy = owner.id, fx.graceSlot = m.slot, fx.graceFrom = m.def.id, fx.graceBuild = m.def.build;
@@ -188,12 +188,12 @@ void WorldSim::updateSavedBodies() {
 }
 
 float WorldSim::carriedAlone(Actor& target, float amount) {
-    if (target.fx.bondTime <= 0) return amount;
+    if (target.fx.bloodBondTime <= 0) return amount;
     std::vector<Actor*> companions;
     for (Actor& o : actors_)
-        if (o.id != target.id && o.alive() && o.fx.bondTime > 0 && o.fx.bondBy == target.fx.bondBy && o.instance == target.instance && length(flat(o.anim.pos) - flat(target.anim.pos)) <= BOND_REACH) companions.push_back(&o);
+        if (o.id != target.id && o.alive() && o.fx.bloodBondTime > 0 && o.fx.bloodBondBy == target.fx.bloodBondBy && o.instance == target.instance && length(flat(o.anim.pos) - flat(target.anim.pos)) <= BOND_REACH) companions.push_back(&o);
     if (companions.empty()) return amount;
-    const float shared = amount * target.fx.bond, each = shared / float(companions.size());
+    const float shared = amount * target.fx.bloodBond, each = shared / float(companions.size());
     for (Actor* o : companions) {
         o->hp = std::max(std::min(o->hp, 1.0f), o->hp - each);
         flow(BodyFlourish::LifeFlow, *o, chestOf(*o), chestOf(target), target.id);
@@ -203,7 +203,7 @@ float WorldSim::carriedAlone(Actor& target, float amount) {
 
 void WorldSim::tickRemedies(Actor& a, float dt) {
     SkillEffects& f = a.fx;
-    for (float* left : {&f.pactTime, &f.graceTime, &f.hallowTime, &f.dazzleTime, &f.clockTime, &f.bondTime}) *left = std::max(0.0f, *left - dt);
+    for (float* left : {&f.pactTime, &f.graceTime, &f.hallowTime, &f.dazzleTime, &f.clockTime, &f.bloodBondTime}) *left = std::max(0.0f, *left - dt);
     tickNanites(a, dt);
 }
 
