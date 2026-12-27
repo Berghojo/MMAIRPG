@@ -203,32 +203,34 @@ Ein Blender-Skript je Gegner unter `tools/blender/enemies/<fraktion>/` (`enemy_k
 `docs/ASSET_PIPELINE.md`: 19 Grundknochen (Laeufer mit `leg_{f,b}{l,r}_{1,2,3}` bekommen ihren eigenen Gang, `poseWalker`), dazu Mantel-, Schweif-, Sack- und Haengeknochen (`dangle_*`; `dangle_hand_l` haengt senkrecht aus der linken Hand, `hold_hand_l` haelt Stab oder Schild aufrecht, gleich wie der Arm steht, `dangle_hand_r` das Tau der rechten, `wing_l`/`wing_r` falten sich am Boden und spreizen sich im Flug, `orbit_<achse>_<knochen>_<n>` kreist, `float_<knochen>_<n>` wippt, `core` ersetzt den Koerper eines schwebenden Gegners), Netze `LOD0..LOD2`. Alle Gegner einer
 Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und wenige Zeichenaufrufe.
 
+Obergrenzen in Dreiecken. LOD0 baut `enemy_kit.py` fuenfmal so fein wie im Skript angegeben (`NEAR_DETAIL`), die fernen Stufen genau nach Skript:
+
 | | LOD0 | LOD1 | LOD2 |
 |---|---|---|---|
-| Schrottdieb | 18 000 | 6 500 | 1 800 |
-| Spaeher | 22 000 | 8 000 | 2 200 |
-| Kesselbrecher | 24 000 | 8 500 | 2 400 |
-| Schrottbaron | 28 000 | 9 500 | 2 800 |
-| Mooskappling | 18 000 | 6 500 | 1 800 |
-| Schilfgaenger | 22 000 | 8 000 | 2 200 |
-| Moorwaechter | 25 000 | 8 800 | 2 500 |
-| Moorhueter | 30 000 | 10 000 | 3 000 |
-| Aschenkriecher | 13 000 | 4 800 | 1 500 |
-| Patrouillenautomat | 18 000 | 6 500 | 2 000 |
-| Hochofenkoloss | 24 000 | 8 600 | 2 500 |
-| Schmiedeherr | 30 000 | 10 500 | 3 000 |
-| Akolyth | 18 000 | 6 500 | 1 800 |
-| Schattenritter | 22 000 | 8 000 | 2 200 |
-| Bundwaechter | 25 000 | 8 800 | 2 500 |
-| Erzbischof des Bundes | 30 000 | 10 500 | 3 000 |
-| Deckmatrose | 18 000 | 6 500 | 1 800 |
-| Gleiterspaeher | 22 000 | 8 000 | 2 200 |
-| Entergardist | 25 000 | 8 800 | 2 500 |
-| Korsarenadmiral | 30 000 | 10 500 | 3 000 |
-| Zeitirrlicht | 7 900 | 3 600 | 1 200 |
-| Leerenwaechter | 22 000 | 8 000 | 2 200 |
-| Zeitgolem | 25 000 | 8 800 | 2 500 |
-| Monarch der Chronophagen | 30 000 | 10 500 | 3 000 |
+| Schrottdieb | 90 000 | 6 500 | 1 800 |
+| Spaeher | 110 000 | 8 000 | 2 200 |
+| Kesselbrecher | 120 000 | 8 500 | 2 400 |
+| Schrottbaron | 140 000 | 9 500 | 2 800 |
+| Mooskappling | 90 000 | 6 500 | 1 800 |
+| Schilfgaenger | 110 000 | 8 000 | 2 200 |
+| Moorwaechter | 125 000 | 8 800 | 2 500 |
+| Moorhueter | 150 000 | 10 000 | 3 000 |
+| Aschenkriecher | 65 000 | 4 800 | 1 500 |
+| Patrouillenautomat | 90 000 | 6 500 | 2 000 |
+| Hochofenkoloss | 120 000 | 8 600 | 2 500 |
+| Schmiedeherr | 150 000 | 10 500 | 3 000 |
+| Akolyth | 90 000 | 6 500 | 1 800 |
+| Schattenritter | 110 000 | 8 000 | 2 200 |
+| Bundwaechter | 125 000 | 8 800 | 2 500 |
+| Erzbischof des Bundes | 150 000 | 10 500 | 3 000 |
+| Deckmatrose | 90 000 | 6 500 | 1 800 |
+| Gleiterspaeher | 110 000 | 8 000 | 2 200 |
+| Entergardist | 125 000 | 8 800 | 2 500 |
+| Korsarenadmiral | 150 000 | 10 500 | 3 000 |
+| Zeitirrlicht | 39 500 | 3 600 | 1 200 |
+| Leerenwaechter | 110 000 | 8 000 | 2 200 |
+| Zeitgolem | 125 000 | 8 800 | 2 500 |
+| Monarch der Chronophagen | 150 000 | 10 500 | 3 000 |
 
     mm_charview --archetype 0 --naked --body-obj <verz>/b0.obj
     MM_REFERENCE_BODY=<verz>/b0.obj python tools/blender/enemies/rustjack/scrap_baron.py
