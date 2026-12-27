@@ -22,4 +22,4 @@ p.quad_block("iron_rust", [
     (CX - 1.30, CY - 1.08, 2.28), (CX + 1.30, CY - 1.08, 2.28),
     (CX + 1.30, CY + 1.08, 1.98), (CX - 1.30, CY + 1.08, 1.98),
 ], 0.08)
-p.finish(420, glb_rel="any/roofprop_shed.glb")
+p.finish(glb_rel="any/roofprop_shed.glb")

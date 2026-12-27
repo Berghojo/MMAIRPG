@@ -56,4 +56,4 @@ for k in range(8):
     a = k * math.pi / 4.0
     p.beam("brass", (math.cos(a) * 0.82, math.sin(a) * 0.82, 7.76), (0.0, 0.0, 8.42), 0.038, 0.038)
 p.cyl("brass", (0, 0, 8.40), 0.06, 0.02, 0.28, segs=6)
-p.finish(2500)
+p.finish()

@@ -22,4 +22,4 @@ for sx in (-1.08, 1.08):
     bm = p._bm("iron")
     vs = [bm.verts.new(q) for q in ((CX + sx, CY - 0.88, 0.42), (CX + sx, CY + 0.88, 0.42), (CX + sx, CY, 0.98))]
     bm.faces.new(vs if sx > 0 else vs[::-1])
-p.finish(320, glb_rel="any/roofprop_skylight.glb")
+p.finish(glb_rel="any/roofprop_skylight.glb")

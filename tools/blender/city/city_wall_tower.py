@@ -46,4 +46,4 @@ for k in range(4):
 p.cyl("brass", (0, 0, 38.5), 0.28, 0.05, 4.0, segs=8)
 p.dome("brass", (0, 0, 39.2), 0.55, 0.55, segs=10, rings=3)
 p.dome("brass", (0, 0, 39.2), 0.55, -0.55, segs=10, rings=3)
-p.finish(2200)
+p.finish()

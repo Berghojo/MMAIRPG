@@ -455,8 +455,8 @@ class Gear:
         new_scene(len(LODS))
         for level, detail in enumerate(LODS):
             self.parts, self.moving, self.d = {}, [], detail
-            build(self)
             model = Model(level)
+            build(self)
             for slot, pieces in sorted(self.parts.items()):
                 model.add(f"{slot.lower()}", slot, pieces)
             for k, (slot, pieces, pivot, axis, turns) in enumerate(self.moving):

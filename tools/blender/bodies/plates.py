@@ -8,6 +8,7 @@ import numpy as np
 SKIN, METAL, TRIM, EYES, FLESH, LIPS = 0, 4, 5, 6, 9, 10
 LEFT_TO_RIGHT = 7
 FIRST_LEFT_BONE, FIRST_RIGHT_BONE = 5, 12
+PLATE_ROUNDS, ROUNDER, TUBE_ROUNDS = 1, 3, 2
 CREASE_DEGREES = 24.0
 CLEARANCE, CLOSE_BLUR = 0.35, (0.7, 0.10)
 
@@ -80,6 +81,17 @@ class Limb:
         return np.stack([c[..., 0] + np.sin(angle) * r, y, c[..., 1] + np.cos(angle) * r], -1)
 
 
+def between(values):
+    """The values with one more between every two, on a line that curves through them."""
+    v = np.asarray(values, float)
+    if len(v) < 3:
+        return np.insert(v, 1, v.mean())
+    before = np.r_[2 * v[0] - v[1], v[:-2]]
+    after = np.r_[v[2:], 2 * v[-1] - v[-2]]
+    middle = (9 * (v[:-1] + v[1:]) - before - after) / 16
+    return np.insert(v, np.arange(1, len(v)), middle)
+
+
 class Kit:
     """Collects the pieces of one body for one level of detail (0 nearest)."""
 
@@ -107,7 +119,10 @@ class Kit:
         if self.detail == 2 and len(angles) > 3:
             pick = [0, len(angles) // 2, len(angles) - 1]
             angles, top, bottom = angles[pick], top[pick], bottom[pick]
-        rows = [rows, max(1, rows - 1), 1][self.detail]
+        if self.detail == 0:
+            for _ in range(PLATE_ROUNDS):
+                angles, top, bottom = between(angles), between(top), between(bottom)
+        rows = [max(rows * 2, 4), max(1, rows - 1), 1][self.detail]
         a = np.radians(angles)
         reach = np.mean(limb.radius(a, (top + bottom) / 2))
         inset_a = min(0.45 * abs(a[1] - a[0]), bevel / reach)
@@ -144,7 +159,8 @@ class Kit:
 
     def lathe(self, slot, bone, centre, axis, profile, sides=14, squash=1.0, start=0.0, teeth=0.0, paired=False):
         """Turned part: `profile` lists (distance along `axis`, radius); `teeth` pushes every second side pair out."""
-        sides = [sides, max(8, sides // 2), 6][self.detail]
+        near = self.detail == 0
+        sides = [sides * ROUNDER, max(8, sides // 2), 6][self.detail]
         axis = np.array(axis, float) / np.linalg.norm(axis)
         up = np.array((0, 1, 0) if abs(axis[1]) < 0.9 else (0, 0, 1), float)
         u = np.cross(up, axis)
@@ -155,8 +171,8 @@ class Kit:
         slope = np.gradient(np.array([p[1] for p in profile], float))
         for k, (s, r) in enumerate(profile):
             rr = np.full(sides, r, float)
-            if teeth and self.detail == 0 and 0 < k < len(profile) - 1:
-                rr += teeth * (np.arange(sides) % 4 < 2)
+            if teeth and near and 0 < k < len(profile) - 1:
+                rr += teeth * (np.arange(sides) % (4 * ROUNDER) < 2 * ROUNDER)
             points.append(np.array(centre) + s * axis + rr[:, None] * (np.cos(turn)[:, None] * u + np.sin(turn)[:, None] * w * squash))
             edge.append(np.full(sides, 0.9 if 0 < k < len(profile) - 1 and slope[k] <= 0 else 0.0))
         points = np.concatenate(points)
@@ -190,15 +206,15 @@ class Kit:
     def tube(self, slot, bone, path, ring_every, sides, bulge=0.0):
         """A tapered hose or tail through rows (x, y, z, radius)."""
         from mm_clay import curve_points
-        rows = curve_points(path, [ring_every, max(2, ring_every // 3), 1][self.detail])
-        sides = [sides, max(6, sides // 2), 4][self.detail]
+        rows = curve_points(path, [ring_every * TUBE_ROUNDS, max(2, ring_every // 3), 1][self.detail])
+        sides = [sides * ROUNDER, max(6, sides // 2), 4][self.detail]
         p, r = rows[:, :3], rows[:, 3].copy()
         way = np.gradient(p, axis=0)
         way /= np.linalg.norm(way, axis=1)[:, None]
         side = np.cross(way, (1.0, 0.0, 0.0))
         side /= np.linalg.norm(side, axis=1)[:, None]
         other = np.cross(way, side)
-        groove = (np.arange(len(p)) % 2 == 0) & (self.detail == 0)
+        groove = (np.arange(len(p)) % (2 * TUBE_ROUNDS) < TUBE_ROUNDS) & (self.detail == 0)
         r *= np.where(groove, 1 - bulge, 1.0)
         turn = np.arange(sides) / sides * 2 * np.pi
         points = (p[:, None] + r[:, None, None] * (np.cos(turn)[None, :, None] * side[:, None] + np.sin(turn)[None, :, None] * other[:, None])).reshape(-1, 3)

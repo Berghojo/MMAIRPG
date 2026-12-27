@@ -62,7 +62,7 @@ def build_stair(rise, tag):
 
     p.box("planks", (1.50, 0.5 * (land_y0 + land_y1), half - 0.04), (2.64, land_y1 - land_y0, 0.08))
     p.box("timber", (1.50, 0.5 * (land_y0 + land_y1), half - 0.15), (2.68, land_y1 - land_y0 + 0.04, 0.14))
-    p.finish(1800, glb_rel=f"any/stair_{tag}.glb")
+    p.finish(glb_rel=f"any/stair_{tag}.glb")
 
 
 def build_stairwell_rail():
@@ -84,7 +84,7 @@ def build_stairwell_rail():
     for nx, ny in ((BAY, STAIR_STRIP), (BAY, 2 * BAY - 0.05), (0.0, 2 * BAY - 0.05)):
         p.box("timber", (nx, ny, 0.50), (0.095, 0.095, 1.00))
         p.dome("brass", (nx, ny, 1.00), 0.058, 0.068, segs=8, rings=2)
-    p.finish(750, glb_rel="any/stairwell_rail.glb")
+    p.finish(glb_rel="any/stairwell_rail.glb")
 
 
 build_stair(3.4, "34")

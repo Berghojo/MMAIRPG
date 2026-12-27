@@ -27,4 +27,4 @@ for bx, by, bz, r, h in boughs:
     p.foliage_tuft((bx, by, bz), r, h, mat="foliage_soot", segs=6)
     p.dome("foliage_soot", (bx, by, bz + 0.04), r * 0.92, -h * 0.38, segs=6, rings=2)
 
-p.finish(950)
+p.finish()

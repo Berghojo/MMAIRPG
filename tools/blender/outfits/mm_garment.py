@@ -28,6 +28,7 @@ VERSION = 1
 SKIN_VERTICES = 4
 MAX_LIFT = 0.03
 BIND_SOFTNESS = 0.01
+ROLLED_EDGE = 0.0012
 SIDES = ("_l", "_r")
 TORSO = ("pelvis", "spine", "chest", "neck", "shoulder")
 ARM = ("upperarm", "forearm")
@@ -549,6 +550,8 @@ class Garment:
         obj = bpy.data.objects.new(f"{name}@{lod}", mesh)
         obj.data.materials.append(material(slot))
         obj["mm_slot"] = slot
+        if lod == 0:
+            obj[mm_export.CURVED] = ROLLED_EDGE
         obj["mm_region"] = ",".join(region)
         if region_y:
             obj["mm_region_y"] = list(region_y)

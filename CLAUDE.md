@@ -25,6 +25,11 @@ README.md (German) describes features and architecture; this file covers how to 
   pommel, cylinder, gear, gauge, stack) live in `tools/blender/mm_steam.py`, grip axis at y = -0.06 along +Z, edge
   towards -Y, shields in the left forearm frame facing +X. A character's weapons together stay within
   2 x `weaponTriangles` + 32 per LOD (hammer + tower shield is the tightest pair).
+- Close-up detail (LOD0) has no tight triangle budget: the shared kits model it finer than the authored numbers, the farther levels exactly as authored. The numbers in
+  the scripts stay the shape. `mm_detail.py` (`Level.near`, set by `new_scene` / `Model(lod)`: rounder turned parts, curves through the key points, small chamfers; under 7 segments counts as a
+  meant facet unless `rounded=True`), `mm_blade.py` (flanks of a blade with varying thickness), `mm_curved.py` (garments and enemies: splits only edges whose surface bends more than
+  0.3 mm; the exporter does it, the `.blend` keeps the light cage), `city/fine_shapes.py` (`FineBuilder`: city pieces, structures, titans), `mm_landmark.py` (cathedrals, town fronts). A kit that
+  builds its levels itself must call `Model(lod)` before the first piece. The bare skin is not thinned at LOD0 but rounded along its normals at load (`roundedAlongNormals`, curved_skin.cpp). Improve a kit rather than raising numbers in single scripts. LOD1, LOD2 and pieces standing about by the dozen stay cheap.
 - City landmarks are hand-modelled in `tools/blender/landmarks/<name>.py` with the masonry kit `tools/blender/mm_landmark.py`
   (authored Z-up, front towards -Y) and written as `assets/models/env/kit/any/prop_<name>.glb`. A new one must be listed in
   `BLENDER_HERO_PROTECTED` (`tools/mmworld/scene.py`) and `LANDMARK_PROPS` (`tools/mmworld/export.py`), is placed with

@@ -76,4 +76,4 @@ for i in range(4):
     p.quad_sheet("fabric_red", (u0, 1.35, 21.40), (u1, 1.35, 21.40),
                  (u1 * 1.32, 2.55 + w1, 10.60), (u0 * 1.32, 2.55 + w0, 10.60))
 
-p.finish(3600)
+p.finish()

@@ -64,4 +64,4 @@ for sx in (-1, 1):
 for sx in (-1, 1):
     p.box("ashlar_dark", (sx * 10.6, -11.4, 1.4), (1.8, 1.8, 2.2), bevel=0.08)
     p.lamp(sx * 10.6, -11.4, 2.5, 2.6)
-p.finish(20000)
+p.finish()

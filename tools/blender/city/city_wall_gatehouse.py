@@ -48,4 +48,4 @@ for pz in (11.2, 12.8, 14.4):
 
 p.cogwheel("brass", (0.0, -5.55, 24.8), 2.55, teeth=12, thick=0.38, axis="Y")
 p.cogwheel("brass", (0.0, 5.55, 24.8), 2.55, teeth=12, thick=0.38, axis="Y")
-p.finish(5000)
+p.finish()

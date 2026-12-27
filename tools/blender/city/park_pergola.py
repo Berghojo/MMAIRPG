@@ -49,4 +49,4 @@ vines = (
 for vx, vy, vz, vr, vh, mat in vines:
     p.foliage_tuft((vx, vy, vz), vr, vh, mat=mat, segs=6)
 
-p.finish(2200)
+p.finish()

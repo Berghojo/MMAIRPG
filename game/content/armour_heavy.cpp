@@ -287,7 +287,7 @@ Vec3 ontoYoke(const Sculptor& S, const Loft& chestLoft, float ringY, float out, 
     constexpr float NECK_RADIUS = 0.098f, NECK_DEPTH = 0.96f, NECK_BASE_DROP = 0.012f, FRONT_FULLNESS = 0.55f;
     const float a = std::atan2(p.x, p.z), height = std::sqrt(p.x * p.x + p.z * p.z) - NOMINAL_RADIUS;
     const Vec3 outward = chestLoft.dir(a);
-    if (p.y <= 0.0f) return chestLoft.point(ringY + p.y, a, out + height);
+    if (p.y <= 0.0f) return clearOfSkin(S, chestLoft.point(ringY + p.y, a, out + height), outward);
     const Vec3 chestRing = chestLoft.point(ringY, a, out);
     const Vec3 neckBase = S.P(S.r.neck, {0, -NECK_BASE_DROP, 0});
     const Vec3 neckRing = neckBase + Vec3{std::sin(a) * NECK_RADIUS, 0, std::cos(a) * NECK_RADIUS * NECK_DEPTH};

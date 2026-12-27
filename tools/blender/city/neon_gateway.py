@@ -35,4 +35,4 @@ for k in range(9):
     drop = 0.5 + 0.35 * math.cos(k * math.pi / 4) ** 2
     p.beam("iron", (x, 0, 7.8), (x + 0.01, 0, 7.8 - drop), 0.04, 0.04)
     p.lathe("neon_red", (x, 0, 7.0 - drop), [(0.1, 0.0), (0.34, 0.2), (0.34, 0.55), (0.1, 0.8)], segs=8)
-p.finish(2200)
+p.finish()

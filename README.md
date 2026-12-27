@@ -259,20 +259,19 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
 
 ## Figuren-LOD (Dreiecksbudget, Bildhoehe, Proxy)
 
-Jede Figur hat drei Stufen mit festem **Dreiecksbudget** inklusive Waffen (`CharacterLodPolicy`, characters.hpp):
-LOD0 24000, LOD1 12000, Proxy 2400; 19 % davon gehen an die Waffen (Ladestufen je Teil nach Anteil, kleine Teile wie
-Nadeln und Zahnraeder fallen in der Ferne weg, die Silhouette bleibt). Die Nah-Stufen werden fehlerbegrenzt
-vereinfacht (hoechstens 6 bzw. 14 mm Abweichung, kleine Einzelteile wie Knoepfe und Nieten gehen zuerst; Kratzer, Naehte
-und Abnutzung tragen die Materialtexturen): sie bleiben heil, ueberschreiten das Budget bei viel Ausruestung aber
-(Plattenruestung bis ~16k). Der **Proxy** ist eine geschlossene Huelle aller Schichten (Maentel als Volumen), grob
-polygonisiert und auf das Budget vereinfacht; Farben und Hautgewichte uebernimmt er von LOD1.
+Jede Figur hat drei Stufen (`CharacterLodPolicy`, characters.hpp). Die **Nahstufe** traegt die Modelle so fein, wie sie
+modelliert sind; ihre Grenze von 420000 Dreiecken samt Waffen faengt nur Ausreisser ab. LOD1 (24000) und der Proxy (2700)
+haben ein festes **Dreiecksbudget**; ein Teil davon geht an die Waffen (Ladestufen je Teil nach Anteil, kleine Teile wie
+Nadeln und Zahnraeder fallen in der Ferne weg, die Silhouette bleibt). Wird das Budget ueberschritten, vereinfacht der Bau
+fehlerbegrenzt (hoechstens 2 bzw. 8 mm Abweichung, kleine Einzelteile wie Knoepfe und Nieten gehen zuerst). Der **Proxy**
+ist eine geschlossene Huelle aller Schichten (Maentel als Volumen), grob polygonisiert und auf das Budget vereinfacht;
+Farben und Hautgewichte uebernimmt er von LOD1.
 Die Stufe waehlt die **Bildhoehe** der Figur in Pixeln (Sichtfeld und Aufloesung, nicht nur der Abstand), mit
-Hysterese gegen Flackern: LOD0 ab 220 px, LOD1 ab 70 px, darunter Proxy (`--figuren-lod 220,70`,
-`--figuren-budget 24000,12000,2400`). Schatten wirft jede Figur eine Stufe groeber, bewegliche Dampfteile nur in LOD0;
+Hysterese gegen Flackern: LOD0 ab 320 px, LOD1 ab 55 px, darunter Proxy (`--figuren-lod 320,55`,
+`--figuren-budget 420000,24000,2700`). Schatten wirft jede Figur eine Stufe groeber, bewegliche Dampfteile nur in LOD0;
 Spieler, Gruppe, Gegner und alle Stadtbewohner nutzen dasselbe System und dieselben instanzierten Multi-Draws.
 `--profile` / F3 zeigt sichtbare Figuren je Stufe, Dreiecke, Bildhoehe der naechsten Figur, Meshes im Multi-Draw
-(Kamera und Schatten) und die Groesse des Mesh-Pools. Stadtszene (llvmpipe, nur als Anhalt): 1,91 → 0,56 Mio. Dreiecke,
-Schattenpass -33 %. Vergleich LOD0 / LOD1 / Proxy aus der Naehe: `docs/screenshots/character_lods.jpg`.
+(Kamera und Schatten) und die Groesse des Mesh-Pools. Vergleich LOD0 / LOD1 / Proxy aus der Naehe: `docs/screenshots/character_lods.jpg`.
 
 ## Klassen und Gruppe
 

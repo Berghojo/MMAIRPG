@@ -58,4 +58,4 @@ for sx in (-0.70, 0.70):
     for sy in (-0.70, 0.70):
         p.beam("field", (0.0, -10.90, 6.32), (sx, -10.90 + sy, 5.95), 0.045, 0.045)
 p.crate((0.0, -10.90, 5.36), (1.58, 1.58, 1.18), planks="planks", frame="timber")
-p.finish(2200)
+p.finish()

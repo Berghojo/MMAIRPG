@@ -26,4 +26,4 @@ for sx, sy, sh, cr in ((-1.15, -0.62, 2.15, 0.96), (1.08, 0.56, 1.72, 0.82), (-0
     p.dome("fungus_glow", (sx, sy, sh + 0.02), cr * 0.90, -cr * 0.30, segs=8, rings=2)
     p.dome("fungus_glow", (sx, sy, sh + cr * 0.48), cr * 0.34, cr * 0.22, segs=6, rings=2)
 
-p.finish(950)
+p.finish()

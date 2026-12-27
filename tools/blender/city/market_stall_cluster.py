@@ -37,4 +37,4 @@ for ox, canopy in ((-1.32, "fabric_red"), (1.32, "fabric_blue")):
 
 p.crate((0.0, 0.26, 0.34), (0.54, 0.62, 0.68), planks="timber", frame="planks_dark")
 p.barrel((0.0, -0.74, 0.0), radius=0.30, height=0.78, hoops="brass")
-p.finish(2200)
+p.finish()

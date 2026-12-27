@@ -16,4 +16,4 @@ for sx in (-0.30, 0.30):
     p.box("brass", (sx, Y - 0.05, Z0 + 1.56), (0.035, 0.03, 0.78))
     p.box("brass", (sx * 0.25, Y - 0.06, Z0 + 1.02), (0.04, 0.05, 0.28))
 p.box("iron", (0.0, Y - 0.02, Z0 + 1.08), (0.04, 0.09, 2.15))
-p.finish(260, glb_rel="../transit/train_doors.glb")
+p.finish(glb_rel="../transit/train_doors.glb")

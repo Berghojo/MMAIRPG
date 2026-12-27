@@ -46,4 +46,4 @@ for sx in (-1, 1):
     p.box("planks", (x + sx * 12.6, 0, 26.4), (2.2, 1.8, 1.8), bevel=0.06)
     p.box("planks_dark", (x + sx * 1.0, -2.8, 24.4), (2.2, 2.0, 1.8), bevel=0.06)
     p.banner((sx * 9.0, -8.9, 12.6), 1.8, 7.0)
-p.finish(16000)
+p.finish()

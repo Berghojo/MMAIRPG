@@ -26,4 +26,4 @@ for li, dy in enumerate((-0.52, 0.52)):
                      (CX + x1, CY + dy + 0.08, z_top - h), (CX + x0, CY + dy + 0.08, z_top - h))
         for px in (x0 + 0.08, x1 - 0.08):
             p.box("timber", (CX + px, CY + dy, z_top + 0.03), (0.03, 0.04, 0.08))
-p.finish(360, glb_rel="any/roofprop_laundry.glb")
+p.finish(glb_rel="any/roofprop_laundry.glb")

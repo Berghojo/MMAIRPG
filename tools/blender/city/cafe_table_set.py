@@ -67,4 +67,4 @@ for k in range(3):
         p.beam("brass", (cx + ca * 0.24 + tx * ox, cy + sa * 0.24 + ty * ox, 0.48),
                (cx + ca * 0.24 + tx * ox, cy + sa * 0.24 + ty * ox, top_z), 0.018, 0.018)
 
-p.finish(2200)
+p.finish()

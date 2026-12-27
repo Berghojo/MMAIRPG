@@ -42,4 +42,4 @@ for k in range(3):
         (ca * 2.40, sa * 2.40, 19.60),
     ], 0.32)
 
-p.finish(3000)
+p.finish()

@@ -14,11 +14,17 @@ from mathutils import Matrix, Vector
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, TOOLS)
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 import blender_hero_assets as hero  # noqa: E402
+import mm_detail  # noqa: E402
 
 UV_SCALE = 0.22
 FRONT = Vector((0.0, -1.0, 0.0))
 UP = Vector((0.0, 0.0, 1.0))
+FINER = 2
+CHAMFER_SHARE, WIDEST_CHAMFER, SMALLEST_CHAMFERED = 0.12, 0.05, 0.25
+SMOOTH_TURN = math.radians(40.0)
 
 
 class Landmark:
@@ -62,6 +68,9 @@ class Landmark:
         self._wind(mat, list(self._verts(mat, points)), outward, False)
 
     def box(self, mat, center, size):
+        if min(size) >= SMALLEST_CHAMFERED:
+            self.chamfered_box(mat, center, size)
+            return
         cx, cy, cz = center
         hx, hy, hz = (s * 0.5 for s in size)
         for axis, sign in ((0, 1), (0, -1), (1, 1), (1, -1), (2, 1), (2, -1)):
@@ -78,6 +87,38 @@ class Landmark:
             out[axis] = sign
             self.face(mat, corners, out)
 
+    def chamfered_box(self, mat, center, size):
+        """A dressed stone: six faces, twelve bevelled edges, eight cut corners."""
+        half = Vector(size) * 0.5
+        cut = min(min(size) * CHAMFER_SHARE, WIDEST_CHAMFER)
+        middle = Vector(center)
+
+        def at(signs, axis):
+            return middle + Vector([s * (h if a == axis else h - cut) for a, (s, h) in enumerate(zip(signs, half))])
+
+        for axis in range(3):
+            u, v = [a for a in range(3) if a != axis]
+            for sign in (-1, 1):
+                out = Vector([sign if a == axis else 0 for a in range(3)])
+                corners = []
+                for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                    signs = [0, 0, 0]
+                    signs[axis], signs[u], signs[v] = sign, su, sv
+                    corners.append(at(signs, axis))
+                self.face(mat, corners, out)
+            for su in (-1, 1):
+                for sv in (-1, 1):
+                    ends = []
+                    for along in (-1, 1):
+                        signs = [0, 0, 0]
+                        signs[axis], signs[u], signs[v] = along, su, sv
+                        ends.append(signs)
+                    out = [0, 0, 0]
+                    out[u], out[v] = su, sv
+                    self.face(mat, (at(ends[0], u), at(ends[1], u), at(ends[1], v), at(ends[0], v)), out)
+        for signs in ((x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)):
+            self.face(mat, [at(signs, axis) for axis in range(3)], signs)
+
     def beam(self, mat, start, end, width, height):
         a, b = Vector(start), Vector(end)
         along = (b - a).normalized()
@@ -92,7 +133,10 @@ class Landmark:
         self.face(mat, [b + r for r in ring], along)
 
     def loft(self, mat, center, sections, sides, phase=0.0, smooth=False, cap=True):
-        """Stacked regular polygons: sections = [(circumradius, z), ...], a radius of 0 closes to a point."""
+        """Stacked regular polygons: sections = [(circumradius, z), ...], a radius of 0 closes to a point. Smooth ones are
+        turned bodies: twice the sides and a line that curves through the given radii."""
+        if smooth:
+            sides, sections = sides * FINER, self.curved_sections(sections)
         cx, cy, cz = center
         dirs = [(math.cos(phase + 2 * math.pi * k / sides), math.sin(phase + 2 * math.pi * k / sides)) for k in range(sides)]
         shared = [self._verts(mat, [(cx + c * r, cy + s * r, cz + z) for c, s in dirs]) for r, z in sections] if smooth else None
@@ -111,6 +155,21 @@ class Landmark:
         top_r, top_z = sections[-1]
         if cap and top_r > 1e-4:
             self.face(mat, [(cx + c * top_r, cy + s * top_r, cz + top_z) for c, s in dirs], UP)
+
+    @staticmethod
+    def curved_sections(sections):
+        points = [Vector((radius, z, 0.0)) for radius, z in sections]
+        last = len(points) - 1
+        gentle = [0 < k < last and 1e-3 < mm_detail.turn(points[k - 1], points[k], points[k + 1]) < SMOOTH_TURN for k in range(last + 1)]
+        out = []
+        for k in range(last):
+            start, end = points[k], points[k + 1]
+            out.append(start)
+            if gentle[k] or gentle[k + 1]:
+                before = points[k - 1] if gentle[k] else start * 2 - end
+                after = points[k + 2] if gentle[k + 1] else end * 2 - start
+                out.append(mm_detail.curve_point(before, start, end, after, 1 / FINER))
+        return [(max(p.x, 0.0), p.y) for p in [*out, points[-1]]]
 
     def rect_loft(self, mat, center, sections, cap=True):
         """Stacked rectangles: sections = [(half_x, half_y, z), ...]; cornices, plinths, stepped tops."""
@@ -151,7 +210,7 @@ class Landmark:
         return pts
 
     def bay(self, width, z0, z1, opening, sill, spring, wall="ashlar", trim="ashlar", glass="amber_window", pointed=True, depth=0.7,
-            steps=8, lights=2, hood=True):
+            steps=16, lights=2, hood=True):
         """One facade bay in the plane y = 0 facing -Y: wall with an arched, recessed, mullioned opening."""
         hw, ho = width * 0.5, opening * 0.5
         curve = self.arch_curve(opening, spring, pointed, steps)
@@ -236,7 +295,7 @@ class Landmark:
                 self.loft("ashlar", (x + c * (r + size * 0.7), y + s * (r + size * 0.7), z + height * t), [(0.0, 0.0), (size, size), (0.0, size * 2.6)], 4, a)
         self.loft("brass", (x, y, z + height * 0.97), [(0.0, 0.0), (radius * 0.12, radius * 0.12), (0.0, radius * 0.3), (radius * 0.05, radius * 0.34), (0.0, height * 0.14)], 6)
 
-    def flying_buttress(self, outer, inner, thickness=0.9, steps=7):
+    def flying_buttress(self, outer, inner, thickness=0.9, steps=14):
         """Quarter arch from an outer pier point up to the clerestory wall, with a sloped coping."""
         a, b = Vector(outer), Vector(inner)
         flat = Vector((b.x - a.x, b.y - a.y, 0.0))
@@ -272,7 +331,7 @@ class Landmark:
 
     def rose_window(self, radius, z, glass="amber_window", petals=12):
         """Wheel window in the plane y = 0 facing -Y."""
-        steps = petals * 2
+        steps = petals * 2 * FINER
         ring = [(math.cos(2 * math.pi * k / steps), math.sin(2 * math.pi * k / steps)) for k in range(steps)]
         self.face(glass, [(c * radius, -0.12, z + s * radius) for c, s in ring], FRONT)
         for scale, width, depth, mat in ((1.08, 0.7, 0.8, "ashlar"), (0.97, 0.22, 0.95, "brass"), (0.36, 0.35, 0.55, "ashlar")):
@@ -281,7 +340,7 @@ class Landmark:
                 r = radius * scale
                 self.beam(mat, (c0 * r, -depth * 0.4, z + s0 * r), (c1 * r, -depth * 0.4, z + s1 * r), depth, width)
         for k in range(petals):
-            c, s = ring[k * 2]
+            c, s = ring[k * 2 * FINER]
             self.beam("ashlar", (c * radius * 0.36, -0.25, z + s * radius * 0.36), (c * radius, -0.25, z + s * radius), 0.34, 0.24)
             m = 2 * math.pi * (k + 0.5) / petals
             for side in (-1, 1):
@@ -290,7 +349,7 @@ class Landmark:
                           (math.cos(m) * radius * 0.93, -0.25, z + math.sin(m) * radius * 0.93), 0.3, 0.2)
 
     def clock(self, radius, z):
-        steps = 24
+        steps = 24 * FINER
         ring = [(math.cos(2 * math.pi * k / steps), math.sin(2 * math.pi * k / steps)) for k in range(steps)]
         self.face("lamp_glow", [(c * radius, -0.3, z + s * radius) for c, s in ring], FRONT)
         for k in range(steps):
@@ -339,10 +398,11 @@ class Landmark:
         profile = [(radius * math.cos(t * math.pi / 2) ** 0.85 if t < 1 else 0.0, height * math.sin(t * math.pi / 2)) for t in (k / rings for k in range(rings + 1))]
         profile[-1] = (radius * 0.1, height)
         self.loft(mat, (x, y, z), profile, ribs * 2, smooth=True)
+        line = self.curved_sections(profile)
         for k in range(ribs):
             a = 2 * math.pi * k / ribs
             c, s = math.cos(a), math.sin(a)
-            for (r0, z0), (r1, z1) in zip(profile, profile[1:]):
+            for (r0, z0), (r1, z1) in zip(line, line[1:]):
                 self.beam("brass", (x + c * r0, y + s * r0, z + z0), (x + c * r1, y + s * r1, z + z1), radius * 0.05, radius * 0.035)
 
     def lantern(self, x, y, z, radius, height, mat="slate"):

@@ -35,4 +35,4 @@ for fx, fy, r, h, mat in (
     (0.26, 0.22, 0.30, 0.44, "foliage_pine"),
 ):
     p.dome(mat, (fx, fy, 0.78), r, h, segs=7, rings=2)
-p.finish(1150)
+p.finish()

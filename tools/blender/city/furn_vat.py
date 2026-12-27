@@ -20,4 +20,4 @@ for z in (0.48, 1.05):
 for sx in (-1.22, 1.22):
     p.cyl("brass", (sx, 0.0, 1.05), 0.16, 0.16, 0.22, segs=8, rot=(0, math.pi / 2, 0))
 p.cyl("molten", (0, 0, 1.46), 1.04, 1.04, 0.06, segs=16)
-p.finish(750, glb_rel="furniture/vat.glb")
+p.finish(glb_rel="furniture/vat.glb")

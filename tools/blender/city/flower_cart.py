@@ -62,4 +62,4 @@ for bx, by, bz, mat in blooms:
         p.dome(mat, (bx + dx, by + dy, bz + dz), 0.095, 0.085, segs=5, rings=2)
 
 p.hanging_lantern((-0.90, -0.62, 2.02), scale=0.45, cap="brass")
-p.finish(2500)
+p.finish()

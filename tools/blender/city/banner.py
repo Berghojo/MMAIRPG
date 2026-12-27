@@ -61,4 +61,4 @@ for j in range(ROWS - 2):
             pts.append((x, wave + sgn * 0.015, z))
         p.quad_sheet("brass", *(pts if sgn > 0 else pts[::-1]))
 
-p.finish(1200)
+p.finish()

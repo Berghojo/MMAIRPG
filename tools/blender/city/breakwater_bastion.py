@@ -39,4 +39,4 @@ for k in range(8):
     p.cyl("brass", (math.cos(a) * 3.45, math.sin(a) * 3.45, 32.25), 0.18, 0.18, 3.55, segs=6)
 p.dome("copper", (0, 0, 35.70), 4.45, 4.95, segs=12, rings=5, ribs=8, rib_mat="brass")
 p.cyl("brass", (0, 0, 40.55), 0.28, 0.05, 2.60, segs=8)
-p.finish(4400)
+p.finish()

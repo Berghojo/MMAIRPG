@@ -56,4 +56,4 @@ for k in range(6):
     ca, sa = math.cos(a), math.sin(a)
     p.beam("brass", (ca * 0.78, sa * 0.78, 2.46), (ca * 0.58, sa * 0.58, 2.98), 0.038, 0.038)
 p.torus_ring("brass", (0, 0, 2.98), 0.58, 0.028, segs=18, tube_segs=4)
-p.finish(1800)
+p.finish()

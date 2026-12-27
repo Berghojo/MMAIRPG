@@ -21,4 +21,4 @@ for color in ("red", "green", "blue"):
     p.box("brass", (1.50, -0.145, 3.35), (0.28, 0.025, 0.28), rot=(0, 0.7854, 0))
     p.box("iron", (1.50, -0.10, 3.70), (0.76, 0.06, 0.08))
     p.box("brass", (1.50, -0.11, 3.74), (0.24, 0.07, 0.08))
-    p.finish(220, glb_rel=f"any/sign_fabric_{color}.glb")
+    p.finish(glb_rel=f"any/sign_fabric_{color}.glb")

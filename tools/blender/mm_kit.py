@@ -6,6 +6,7 @@ import bpy
 import bmesh
 import mathutils
 
+import mm_detail as detail
 from mm_export import ROLES, SLOTS, export
 
 PREVIEW_COLOURS = {
@@ -30,12 +31,17 @@ GLOW_STRENGTH = 6.0
 WELD_DISTANCE = 1e-6
 ENGINE_CREASE_DEGREES = 40.0
 NOMINAL_LIMB_RADIUS = 0.05
+BOX_EDGE_SEGMENTS = 3
+FEWEST_ROUND_PIPE = 5
+SLAB_EDGE_SHARE = 0.3
+RIM_BULGE = 0.32
 
 
 def new_scene(lod_count):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for level in range(lod_count):
         bpy.context.scene.collection.children.link(bpy.data.collections.new(f"LOD{level}"))
+    detail.model_level(0)
 
 
 def material(slot):
@@ -85,8 +91,13 @@ def frame(origin, direction):
     return m
 
 
-def lathe(profile, segments, matrix=None):
-    """Revolves (radius, z) pairs around local +Z; a radius of 0 closes the end in one pole."""
+def lathe(profile, segments, matrix=None, rounded=None):
+    """Revolves (radius, z) pairs around local +Z; a radius of 0 closes the end in one pole. Few segments mean facets
+    unless `rounded` says otherwise."""
+    if rounded is None:
+        rounded = segments >= detail.FACETED_BELOW
+    segments = detail.round_segments(segments, max(radius for radius, _ in profile), rounded)
+    profile = detail.profile(profile, rounded)
     bm = bmesh.new()
     rings = []
     for radius, z in profile:
@@ -127,13 +138,17 @@ def tube(radius, z0, z1, segments, bevel=0.0, matrix=None):
 
 def ring(outer, inner, z0, z1, segments, matrix=None):
     """A band with a hole (collar, scope ring): outer wall, inner wall, flat ends."""
+    segments = detail.round_segments(segments, outer)
+    section = [(outer, z0), (outer, z1), (inner, z1), (inner, z0)]
+    if segments >= detail.FACETED_BELOW:
+        section = detail.outline(section)
     bm = bmesh.new()
     loops = []
-    for radius, z in ((outer, z0), (outer, z1), (inner, z1), (inner, z0)):
+    for radius, z in section:
         loops.append([bm.verts.new((radius * math.cos(2 * math.pi * k / segments),
                                     radius * math.sin(2 * math.pi * k / segments), z)) for k in range(segments)])
-    for i in range(4):
-        a, b = loops[i], loops[(i + 1) % 4]
+    for i in range(len(loops)):
+        a, b = loops[i], loops[(i + 1) % len(loops)]
         for k in range(segments):
             n = (k + 1) % segments
             bm.faces.new((a[k], a[n], b[n], b[k]))
@@ -145,6 +160,9 @@ def box(center, half, bevel=0.0, segments=1, matrix=None):
     bmesh.ops.create_cube(bm, size=2.0)
     bmesh.ops.scale(bm, vec=vec(half), verts=bm.verts)
     bmesh.ops.translate(bm, vec=vec(center), verts=bm.verts)
+    if detail.near():
+        bevel = bevel if bevel > 0 else min(detail.CHAMFER_SHARE * min(half), detail.WIDEST_CHAMFER)
+        segments = max(segments, BOX_EDGE_SEGMENTS)
     if bevel > 0 and segments > 0:
         bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=segments, profile=0.5,
                         affect="EDGES", clamp_overlap=True)
@@ -153,6 +171,9 @@ def box(center, half, bevel=0.0, segments=1, matrix=None):
 
 def slab(outline, half_thickness, bevel=0.0, segments=1, matrix=None):
     """Extrudes a side outline given as (z, y) pairs across X (a stock, a guard plate, a blade)."""
+    outline = detail.outline(outline)
+    if detail.near():
+        segments = max(segments, BOX_EDGE_SEGMENTS)
     bm = bmesh.new()
     front = [bm.verts.new((half_thickness, y, z)) for z, y in outline]
     back = [bm.verts.new((-half_thickness, y, z)) for z, y in outline]
@@ -165,6 +186,8 @@ def slab(outline, half_thickness, bevel=0.0, segments=1, matrix=None):
     for k in range(count):
         n = (k + 1) % count
         bm.faces.new((back[k], back[n], front[n], front[k]))
+    if detail.near() and bevel <= 0:
+        bevel = min(SLAB_EDGE_SHARE * half_thickness, detail.WIDEST_CHAMFER)
     if bevel > 0 and segments > 0:
         rims = [e for e in bm.edges if abs(e.verts[0].co.x - e.verts[1].co.x) < 1e-9]
         bmesh.ops.bevel(bm, geom=rims, offset=bevel, segments=segments, profile=0.5, affect="EDGES",
@@ -178,6 +201,8 @@ def signed_area(outline):
 
 def sweep(radius, path, segments, matrix=None, closed=False):
     """A round tube along a polyline (pipes, hoses, rims): capped at both ends, or a ring when `closed`."""
+    segments = detail.round_segments(segments, radius, segments >= FEWEST_ROUND_PIPE)
+    path = detail.smoothed(path, closed)
     bm = bmesh.new()
     loops = []
     points = [vec(p) for p in path]
@@ -193,7 +218,7 @@ def sweep(radius, path, segments, matrix=None, closed=False):
                       for k in range(segments)])
     pairs = list(zip(loops, loops[1:] + loops[:1])) if closed else list(zip(loops, loops[1:]))
     for a, b in pairs:
-        offset = nearest_rotation(a, b) if closed else 0
+        offset = nearest_rotation(a, b) if closed or detail.near() else 0
         for k in range(segments):
             n = (k + 1) % segments
             bm.faces.new((a[k], a[n], b[(n + offset) % segments], b[(k + offset) % segments]))
@@ -216,7 +241,9 @@ def blade(outline, holes=(), half_thickness=0.004, matrix=None):
     """A flat plate from a side outline of (z, y) pairs with punched holes, extruded across X by a thickness that may
     vary over the outline (a wedge from spine to edge): half_thickness is a number or a function of (z, y)."""
     thickness = half_thickness if callable(half_thickness) else (lambda z, y: half_thickness)
-    loops = [list(outline)] + [list(hole) for hole in holes]
+    loops = [detail.outline(outline)] + [detail.outline(hole) for hole in holes]
+    if detail.near() and callable(half_thickness):
+        return place(ground_blade(loops, [corner for loop in (outline, *holes) for corner in loop], half_thickness), matrix)
     bm = bmesh.new()
     front, back = [], []
     for loop in loops:
@@ -236,6 +263,22 @@ def blade(outline, holes=(), half_thickness=0.004, matrix=None):
     if signed_volume(bm) < 0:
         bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
     return place(bm, matrix)
+
+
+def ground_blade(loops, corners, half_thickness):
+    from mm_blade import flanks
+    points, heights, faces, rim = flanks(loops, corners, half_thickness)
+    bm = bmesh.new()
+    front, back = ([bm.verts.new((side * h, y, z)) for (z, y), h in zip(points, heights)] for side in (1, -1))
+    for a, b, c in faces.tolist():
+        bm.faces.new((front[a], front[b], front[c]))
+        bm.faces.new((back[c], back[b], back[a]))
+    for a, b in rim:
+        bm.faces.new((front[b], front[a], back[a], back[b]))
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    if signed_volume(bm) < 0:
+        bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+    return bm
 
 
 def limb_point(angle, y, height):
@@ -258,6 +301,8 @@ def deform(piece, warp):
 
 def shell(surface, nu, nv, thickness, matrix=None):
     """A plate of `thickness` on surface(u, v) -> (point, outward normal) over [0, 1]^2: outer and inner skin plus rim."""
+    if detail.near():
+        nu, nv = nu * detail.SHELL_FACTOR, nv * detail.SHELL_FACTOR
     bm = bmesh.new()
     inner, outer = [], []
     for j in range(nv + 1):
@@ -275,12 +320,28 @@ def shell(surface, nu, nv, thickness, matrix=None):
             bm.faces.new((inner[j][i], inner[j + 1][i], inner[j + 1][i + 1], inner[j][i + 1]))
     border = [(0, i) for i in range(nu)] + [(j, nu) for j in range(nv)] + \
              [(nv, i) for i in range(nu, 0, -1)] + [(j, 0) for j in range(nv, 0, -1)]
+    rounded = [rolled_edge(bm, inner, outer, j, i, thickness) for j, i in border] if detail.near() else None
     for k, (j, i) in enumerate(border):
-        nj, ni = border[(k + 1) % len(border)]
-        bm.faces.new((inner[j][i], inner[nj][ni], outer[nj][ni], outer[j][i]))
+        n = (k + 1) % len(border)
+        nj, ni = border[n]
+        if rounded:
+            bm.faces.new((inner[j][i], inner[nj][ni], rounded[n], rounded[k]))
+            bm.faces.new((rounded[k], rounded[n], outer[nj][ni], outer[j][i]))
+        else:
+            bm.faces.new((inner[j][i], inner[nj][ni], outer[nj][ni], outer[j][i]))
     if signed_volume(bm) < 0:
         bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
     return place(bm, matrix)
+
+
+def rolled_edge(bm, inner, outer, j, i, thickness):
+    """The middle vertex of a plate's rim, pushed away from the plate so the edge reads as rolled instead of sawn."""
+    rows, columns = len(inner) - 1, len(inner[0]) - 1
+    middle = (inner[j][i].co + outer[j][i].co) * 0.5
+    inside = inner[min(max(j, 1), rows - 1)][min(max(i, 1), columns - 1)].co - inner[j][i].co
+    if inside.length > 1e-9:
+        middle -= inside.normalized() * (thickness * RIM_BULGE)
+    return bm.verts.new(middle)
 
 
 def signed_volume(bm):
@@ -313,6 +374,7 @@ class Model:
 
     def __init__(self, lod):
         self.lod = lod
+        detail.model_level(lod)
         self.collection = bpy.data.collections[f"LOD{lod}"]
 
     def add(self, name, slot, pieces, motion=None, pivot=(0, 0, 0), axis=(0, 0, 1), amount=0.0):

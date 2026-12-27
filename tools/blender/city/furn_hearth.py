@@ -27,4 +27,4 @@ for sx in (-0.86, 0.86):
     p.cyl("brass", (sx, 0.14, 1.75), 0.07, 0.04, 0.22, segs=8)
     p.cyl("plaster_cream", (sx, 0.14, 1.97), 0.03, 0.03, 0.14, segs=6)
     p.dome("lamp_glow", (sx, 0.14, 2.11), 0.032, 0.055, segs=6, rings=2)
-p.finish(650, glb_rel="furniture/hearth.glb")
+p.finish(glb_rel="furniture/hearth.glb")

@@ -2,6 +2,7 @@
 #include "game/content/carved_body.hpp"
 #include "game/content/carved_head.hpp"
 #include "game/content/character_parts.hpp"
+#include "game/content/curved_skin.hpp"
 #include "game/content/humanbeard.hpp"
 #include "game/content/humanface.hpp"
 
@@ -1828,6 +1829,8 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                     } else if (slots[k] == EYES) {
                         appendMesh(dst, simplifyWeldedLod(fitted, 0.05f, 24));
                     }
+                } else if (slots[k] == SKIN && lod == 0 && !glbLoaded) {
+                    for (const MeshData& part : skinParts) appendMesh(dst, roundedAlongNormals(part));
                 } else {
                     appendMesh(dst, simplifyMakeHuman(skinParts[SKIN_HEAD], HEAD_ERR[lod]));
                     appendMesh(dst, lod < PROXY_LOD ? MeshData(skinParts[SKIN_UNDERWEAR_EDGE]) : simplifyMakeHuman(skinParts[SKIN_UNDERWEAR_EDGE], DETAIL_ERR[lod]));

@@ -49,4 +49,4 @@ for lx in (-2.20, 0.0, 2.20):
     p.beam("brass", (lx, 0.0, ly), (lx, 0.0, ly - 0.56), 0.035, 0.035)
     p.hanging_lantern((lx, 0.0, ly - 0.86), scale=1.05)
 
-p.finish(2200)
+p.finish()

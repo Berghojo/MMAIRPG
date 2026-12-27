@@ -36,4 +36,4 @@ for sx, sy, sh, sr in ((2.0, 1.4, 8.6, 1.65), (-2.1, -1.2, 7.4, 1.45), (-0.8, 2.
 
 p.dome("copper", (0, 0, 17.90), 5.10, 5.15, segs=16, rings=5, ribs=8, rib_mat="brass")
 p.cyl("brass", (0, 0, 22.90), 0.35, 0.06, 2.15, segs=8)
-p.finish(2800)
+p.finish()

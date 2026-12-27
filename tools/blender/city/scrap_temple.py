@@ -43,4 +43,4 @@ p.cyl("lava", (2.8, -3.6, 2.95), 0.95, 0.95, 0.1, segs=14)
 p.cyl("brass", (0, 0, 19.6), 0.4, 0.06, 5.0, segs=8)
 for k in range(3):
     p.torus_ring("brass", (0, 0, 20.4 + k * 1.1), 0.8 - k * 0.2, 0.1, segs=14, tube_segs=5)
-p.finish(6000)
+p.finish()
