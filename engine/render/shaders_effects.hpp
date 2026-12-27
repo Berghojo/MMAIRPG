@@ -250,15 +250,15 @@ float filament(float d, float width) { return width / (abs(d) + width * 0.5); }
 vec3 heat(int element, float t) {
   vec3 deep = vec3(0.32, 0.015, 0.0), mid = vec3(2.1, 0.42, 0.02), hot = vec3(3.6, 2.3, 0.8);
   if (element == STORM) deep = vec3(0.015, 0.05, 0.42), mid = vec3(0.1, 0.85, 2.3), hot = vec3(2.4, 3.1, 4.0);
-  if (element == NATURE) deep = vec3(0.0, 0.16, 0.08), mid = vec3(0.12, 1.25, 0.42), hot = vec3(2.2, 3.2, 1.3);
+  if (element == NATURE) deep = vec3(0.0, 0.16, 0.06), mid = vec3(0.16, 1.38, 0.34), hot = vec3(2.0, 3.1, 1.15);
   if (element == SHADOW) deep = vec3(0.02, 0.0, 0.05), mid = vec3(0.62, 0.05, 1.7), hot = vec3(2.6, 1.3, 3.8);
   if (element == FROST) deep = vec3(0.03, 0.16, 0.42), mid = vec3(0.28, 0.95, 2.0), hot = vec3(2.6, 3.2, 3.7);
   if (element == STEAM) deep = vec3(0.24, 0.30, 0.36), mid = vec3(0.92, 0.96, 1.0), hot = vec3(2.3, 2.55, 2.8);
   if (element == BLOOD) deep = vec3(0.12, 0.0, 0.005), mid = vec3(1.15, 0.02, 0.04), hot = vec3(3.0, 0.55, 0.5);
   if (element == RADIANT) deep = vec3(0.5, 0.26, 0.05), mid = vec3(1.9, 1.3, 0.5), hot = vec3(3.6, 3.3, 2.5);
   if (element == TECH) deep = vec3(0.0, 0.1, 0.22), mid = vec3(0.05, 1.25, 1.7), hot = vec3(2.2, 3.5, 3.8);
-  if (element == QUAKE) deep = vec3(0.12, 0.07, 0.035), mid = vec3(0.56, 0.31, 0.14), hot = vec3(1.7, 1.05, 0.55);
-  if (element == HOLY) deep = vec3(0.3, 0.19, 0.05), mid = vec3(1.95, 1.6, 0.85), hot = vec3(3.6, 3.4, 2.9);
+  if (element == QUAKE) deep = vec3(0.14, 0.08, 0.035), mid = vec3(0.78, 0.44, 0.18), hot = vec3(2.15, 1.38, 0.65);
+  if (element == HOLY) deep = vec3(0.28, 0.16, 0.04), mid = vec3(1.45, 1.12, 0.48), hot = vec3(2.55, 2.25, 1.55);
   return t < 0.5 ? mix(deep, mid, t * 2.0) : mix(mid, hot, t * 2.0 - 1.0);
 }
 vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed) {
@@ -275,9 +275,10 @@ vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed
   }
   if (element == NATURE) {
     float silk = 0.0;
-    for (int k = 0; k < 4; k++) silk += filament(y - 0.62 * sin(metres * (1.5 + 0.35 * float(k)) + u_time * 2.0 + float(k) * 1.9 + seed * 6.0), 0.028);
-    float energy = (min(silk, 1.8) * 0.45 + 0.1 * strands) * window * strength;
-    return vec2(energy, energy * 0.18);
+    for (int k = 0; k < 4; k++) silk += filament(y - 0.58 * sin(metres * (1.5 + 0.35 * float(k)) + u_time * 2.4 + float(k) * 1.9 + seed * 6.0), 0.032);
+    float fume = smoothstep(0.32, 0.82, warped(vec2(flow * 0.7, y * 2.0 + seed * 5.0), 1.35)) * 0.36;
+    float energy = (min(silk, 1.8) * 0.48 + fume) * window * strength;
+    return vec2(energy, (min(silk, 1.4) * 0.16 + fume * 0.6) * window * strength);
   }
   if (element == FROST) {
     float mist = smoothstep(0.25, 0.8, strands) * 0.42;
@@ -316,17 +317,18 @@ vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed
     return vec2(energy, energy * 0.3);
   }
   if (element == QUAKE) {
-    float dust = warped(vec2(flow * 0.55, y * 1.5 + seed * 5.0), 1.5);
-    float grit = smoothstep(0.8, 0.95, fxHash(floor(vec2(metres * 9.0 + u_time * 4.0, y * 5.0 + seed * 9.0))));
-    float cloud = smoothstep(0.3, 0.8, dust) * 0.55;
-    return vec2(cloud + grit * 0.6, cloud * 1.3 + grit * 0.7) * window * strength;
+    float dust = warped(vec2(flow * 0.55, y * 1.6 + seed * 5.0), 1.55);
+    float vein = min(filament(y - zigzag(metres * 2.4, floor(seed * 17.0)) * 0.52, 0.026), 1.5) * 0.55;
+    float grit = smoothstep(0.78, 0.95, fxHash(floor(vec2(metres * 10.0 + u_time * 4.5, y * 5.5 + seed * 9.0))));
+    float cloud = smoothstep(0.3, 0.82, dust) * 0.5;
+    return vec2(cloud + vein + grit * 0.55, (cloud * 0.9 + grit * 0.55)) * window * strength;
   }
   if (element == HOLY) {
     float threads = 0.0;
-    for (int k = 0; k < 3; k++) threads += filament(y - 0.6 * sin(metres * 2.2 + u_time * 3.0 + float(k) * 2.09 + seed * 6.0), 0.03);
-    float beads = pow(0.5 + 0.5 * sin(metres * 14.0 - u_time * 9.0), 8.0) * exp(-y * y * 30.0);
-    float energy = (min(threads, 1.8) * 0.5 + beads * 0.7) * window * strength;
-    return vec2(energy, energy * 0.3);
+    for (int k = 0; k < 3; k++) threads += filament(y - 0.56 * sin(metres * 2.2 + u_time * 3.0 + float(k) * 2.09 + seed * 6.0), 0.026);
+    float beads = pow(0.5 + 0.5 * sin(metres * 14.0 - u_time * 9.0), 10.0) * exp(-y * y * 34.0);
+    float energy = (min(threads, 1.5) * 0.46 + beads * 0.65) * window * strength;
+    return vec2(energy, energy * 0.24);
   }
   float smoke = warped(vec2(flow * 0.75, y * 1.7 + seed * 5.0), 1.6);
   float density = smoothstep(0.0, 0.5, smoke * 1.25 + window * 0.75 + strength * 0.75 - 1.4);
@@ -362,31 +364,32 @@ vec2 burstEnergy(int element, vec2 c, float age, float seed) {
     return vec2((needle * 0.85 + mist) * left + flash, (needle * 0.4 + mist * 0.7) * left) * rim;
   }
   if (element == STEAM) {
-    float ring = exp(-pow((r - spread * 0.78) * 14.0, 2.0)) * 0.95;
-    float jets = pow(0.5 + 0.5 * sin(angle * 8.0 + seed * 11.0 + fxNoise(c * 4.0) * 1.6), 4.0) * smoothstep(0.12, 0.55, r) * smoothstep(spread, spread * 0.35, r);
-    float cloud = warped(c * 2.1 * (1.3 - 0.45 * spread) + vec2(seed * 9.0, -age * 1.4), 1.6);
-    float mist = smoothstep(0.22, 0.78, cloud + 0.42 - r * 0.85) * 0.55;
-    return vec2((ring + jets * 0.65 + mist) * left + flash * 0.85, (mist * 0.75 + ring * 0.25) * left) * rim;
+    float warp = warped(c * 2.5 * (1.2 - 0.35 * spread) + vec2(seed * 9.0, -age * 1.6), 1.8);
+    float ring = exp(-pow((r - spread * (0.68 + 0.16 * warp)) * 10.0, 2.0)) * (0.42 + 0.58 * warp);
+    float wisps = smoothstep(0.32, 0.84, warped(c * 3.8 + vec2(seed * 13.0, age * 2.2), 1.4)) * smoothstep(0.08, 0.45, r) * smoothstep(spread, spread * 0.2, r);
+    float billow = smoothstep(0.28, 0.82, warp + 0.35 - r * 0.92) * 0.52;
+    return vec2((ring * 0.72 + wisps * 0.42 + billow) * left + flash * 0.55, (billow * 0.65 + ring * 0.2) * left) * rim;
   }
   if (element == QUAKE) {
-    const float CHUNKS = 17.0;
+    const float CHUNKS = 19.0;
     float place = (angle / PI2 + 0.5) * CHUNKS + seed * 7.0, cell = mod(floor(place), CHUNKS), pick = fxHash(vec2(cell, seed));
-    float flown = spread * (0.35 + 0.55 * pick), chunk = smoothstep(0.07 + 0.04 * pick, 0.03, length(vec2((fract(place) - 0.5) / CHUNKS * PI2 * r, r - flown)));
-    float cloud = smoothstep(0.25, 0.8, warped(c * 2.2 + seed * 9.0, 1.5) + 0.42 - r) * 0.6;
-    float ring = exp(-pow((r - spread * 0.8) * 10.0, 2.0)) * 0.5;
-    return vec2((chunk * 0.7 + cloud * 0.7 + ring) * left + flash * 0.6, (chunk + cloud + ring * 0.4) * left) * rim;
+    float flown = spread * (0.32 + 0.62 * pick), chunk = smoothstep(0.065 + 0.035 * pick, 0.022, length(vec2((fract(place) - 0.5) / CHUNKS * PI2 * r, r - flown)));
+    float cloud = smoothstep(0.28, 0.82, warped(c * 2.3 + seed * 9.0, 1.55) + 0.38 - r) * 0.55;
+    float ring = exp(-pow((r - spread * 0.8) * 11.0, 2.0)) * 0.55;
+    return vec2((chunk * 0.85 + cloud * 0.6 + ring) * left + flash * 0.55, (chunk * 0.75 + cloud * 0.7 + ring * 0.3) * left) * rim;
   }
   if (element == HOLY) {
-    float halo = min(filament(r - spread * 0.62, 0.016), 1.6);
-    float rays = (pow(abs(cos(angle * 4.0)), 60.0) + 0.45 * pow(abs(cos(angle * 8.0 + 0.4)), 40.0)) * smoothstep(spread, 0.1, r) * smoothstep(0.0, 0.12, r);
-    float haze = exp(-r * r * 5.0) * 0.32;
-    return vec2((halo * 0.6 + rays * 0.8 + haze) * left + flash, haze * left) * rim;
+    float halo = min(filament(r - spread * 0.64, 0.013), 1.25);
+    float rays = (pow(abs(cos(angle * 4.0)), 64.0) + 0.45 * pow(abs(cos(angle * 8.0 + 0.4)), 44.0)) * smoothstep(spread, 0.12, r) * smoothstep(0.06, 0.2, r);
+    float haze = exp(-r * r * 9.0) * 0.2;
+    return vec2((halo * 0.42 + rays * 0.72 + haze) * left + flash * 0.55, haze * 0.5 * left) * rim;
   }
   if (element == NATURE) {
     float swirl = angle * 3.0 + log(r + 0.08) * 4.5 - age * 5.0 + seed * 6.0;
-    float arms = pow(0.5 + 0.5 * sin(swirl), 9.0) + 0.5 * pow(0.5 + 0.5 * sin(swirl * 2.0 + 1.7), 16.0);
-    float ring = smoothstep(0.35, 0.0, abs(r - spread * 0.7));
-    return vec2(arms * ring * 0.85 * left + flash, arms * ring * 0.3 * left) * rim;
+    float arms = pow(0.5 + 0.5 * sin(swirl), 8.0) + 0.5 * pow(0.5 + 0.5 * sin(swirl * 2.0 + 1.7), 14.0);
+    float mist = smoothstep(0.3, 0.8, warped(c * 2.4 + vec2(seed * 7.0, -age * 1.8), 1.5) + 0.36 - r * 0.9) * 0.46;
+    float ring = smoothstep(0.36, 0.0, abs(r - spread * 0.7));
+    return vec2((arms * ring * 0.85 + mist) * left + flash * 0.75, (arms * ring * 0.25 + mist * 0.55) * left) * rim;
   }
   if (element == BLOOD) {
     const float SPURTS = 13.0;
@@ -691,9 +694,9 @@ R"(  } else if (kind == DOME) {
     float rim = 1.0 - abs(dot(normalize(v_normal), normalize(u_camPos.xyz - v_world)));
     float web = 1.0 - smoothstep(0.03, 0.07, edge);
     float shown = formed * left;
-    core = (web * (0.25 + 0.75 * rim * rim) + smoothstep(0.035, 0.0, v_uv.y) * 0.8) * shown;
-    glow = (0.04 + 0.45 * rim * rim * rim + 0.14 * step(0.8, pick) * (1.0 - web)) * shown;
-    body = 0.11 * shown;
+    core = (web * (0.08 + 0.92 * rim * rim) + smoothstep(0.04, 0.0, v_uv.y) * 0.85) * shown;
+    glow = (0.02 + 0.56 * rim * rim * rim + 0.14 * step(0.82, pick) * rim * (1.0 - web)) * shown;
+    body = (0.03 + 0.14 * rim * rim) * shown;
   } else if (kind == SLASH) {
     float along = v_form.z < 0.0 ? 1.0 - v_uv.x : v_uv.x;
     float head = 1.0 - pow(1.0 - clamp(age / 0.45, 0.0, 1.0), 2.0), tail = smoothstep(0.2, 1.0, age);

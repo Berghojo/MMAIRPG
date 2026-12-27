@@ -4026,3 +4026,96 @@ TEST("Klinge: die Pfade tragen Blitz, Gift und Dampf im Bild") {
         CHECK(game::abilityElement(sk) == Element::Shadow);
     }
 }
+
+TEST("Klinge: Miasma nutzt stabile Zyklus-Seeds, Dampfpfad bleibt ohne Violett, Schattenschritt dreht den Rumpf") {
+    const SkillDef& steamDance = game::abilityDef(AbilityId::EclipseDance, game::AbilityBuild{}.with(STEAM, 3));
+    std::vector<EffectShape> standing;
+    game::AbilityVisualController::appendLayers(steamDance, 0.35f, {}, {0, 1}, standing);
+    int steamClouds = 0;
+    for (const EffectShape& s : standing) {
+        if (s.kind != EffectKind::Smoke) continue;
+        ++steamClouds;
+        CHECK(s.color.x > 0.65f && s.color.y > 0.65f && s.color.z > 0.65f);
+    }
+    CHECK(steamClouds >= 2);
+
+    game::AbilityZone miasma;
+    miasma.kind = game::ZoneKind::Miasma;
+    miasma.ability = AbilityId::EclipseDance;
+    miasma.build = game::AbilityBuild{}.with(VENOM, 3);
+    miasma.part = 1;
+    miasma.time = 0.45f;
+    miasma.sinceTick = 0.1f;
+    std::vector<EffectShape> frameA, frameB;
+    game::appendZoneEffect(miasma, {}, frameA);
+    miasma.time = 0.47f;
+    game::appendZoneEffect(miasma, {}, frameB);
+    int slashes = 0;
+    std::vector<float> seedsA, seedsB;
+    for (const EffectShape& s : frameA) {
+        if (s.kind == EffectKind::Slash) ++slashes;
+        if (s.kind == EffectKind::Smoke) seedsA.push_back(s.seed);
+    }
+    for (const EffectShape& s : frameB)
+        if (s.kind == EffectKind::Smoke) seedsB.push_back(s.seed);
+    CHECK(slashes >= 2);
+    CHECK_EQ(seedsA.size(), seedsB.size());
+    int stable = 0;
+    for (size_t i = 0; i < seedsA.size(); ++i)
+        if (std::abs(seedsA[i] - seedsB[i]) < 1e-4f) ++stable;
+    CHECK(stable >= int(seedsA.size()) - 1);
+
+    const SkillDef& step = game::abilityDef(AbilityId::Shadowstep);
+    const game::SkillPose coiled = game::skillPose(AbilityId::Shadowstep, step.motion.start, 1.0f);
+    const game::SkillPose riposte = game::skillPose(AbilityId::Shadowstep, step.impact + 0.05f, 1.0f);
+    CHECK(coiled.chestYaw < -0.3f);
+    CHECK(riposte.chestYaw > 0.4f);
+}
+
+TEST("Bollwerk: Lichtwall und Heilig-Schutz zeigen goldene Strahlen, Demut nutzt keinen Trichter, Bebenhammer dreht den Koerper") {
+    game::AbilityZone wall;
+    wall.kind = game::ZoneKind::Wall;
+    wall.ability = AbilityId::IronBastion;
+    wall.build = game::AbilityBuild{}.with(2, 3);
+    wall.part = 1;
+    wall.time = 0.5f;
+    std::vector<EffectShape> wallShapes;
+    game::appendZoneEffect(wall, {}, wallShapes);
+    int wallRays = 0, wallMist = 0;
+    for (const EffectShape& s : wallShapes) {
+        if (s.kind == EffectKind::Rays) ++wallRays;
+        if (s.kind == EffectKind::Smoke) ++wallMist;
+    }
+    CHECK(wallRays >= 3);
+    CHECK(wallMist >= 3);
+
+    game::AbilityZone ward;
+    ward.kind = game::ZoneKind::Ward;
+    ward.ability = AbilityId::SeismicHammer;
+    ward.build = game::AbilityBuild{}.with(2, 3);
+    ward.part = 1;
+    ward.time = 0.6f;
+    std::vector<EffectShape> wardShapes;
+    game::appendZoneEffect(ward, {}, wardShapes);
+    int wardRays = 0, wardCrosses = 0;
+    for (const EffectShape& s : wardShapes) {
+        if (s.kind == EffectKind::Rays) ++wardRays;
+        if (s.kind == EffectKind::Cross) ++wardCrosses;
+    }
+    CHECK(wardRays >= 1);
+    CHECK_EQ(wardCrosses, 0);
+
+    game::BodyCondition cowed;
+    cowed.cowed = true;
+    std::vector<EffectShape> condShapes;
+    game::appendCondition(cowed, 0.4f, {}, condShapes);
+    CHECK(!condShapes.empty());
+    for (const EffectShape& s : condShapes)
+        if (s.kind == EffectKind::Spiral) CHECK(s.span > 0.0f);
+
+    const SkillDef& slam = game::abilityDef(AbilityId::SeismicHammer);
+    const game::SkillPose apex = game::skillPose(AbilityId::SeismicHammer, slam.motion.end - 0.1f, 1.0f);
+    const game::SkillPose hit = game::skillPose(AbilityId::SeismicHammer, slam.motion.end, 1.0f);
+    CHECK(apex.chestYaw < -0.35f);
+    CHECK(hit.chestYaw > 0.25f);
+}

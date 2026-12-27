@@ -120,7 +120,6 @@ void Game::scatterRemedyMotes(const AbilityZone& z, float dt) {
 void Game::scatterZoneMotes(const AbilityZone& z, float dt) {
     if (opts_.studio || showcase_ >= 0) return;
     if (z.kind == ZoneKind::Blood || z.kind == ZoneKind::Sanctum) return scatterRemedyMotes(z, dt);
-    if (z.kind != ZoneKind::Vortex && z.kind != ZoneKind::Steam) return;
     const SkillDef& sk = abilityDef(z.ability, z.build);
     const ZoneDef& def = zoneDef(sk, z.part);
     const float reach = def.reachAt(z.time);
@@ -143,13 +142,51 @@ void Game::scatterZoneMotes(const AbilityZone& z, float dt) {
         }
         return;
     }
-    // ZoneKind::Steam: swirling perimeter pressure wisps
-    for (int k = motesDue(42.0f, dt); k > 0; --k) {
-        const float angle = float(fx_.range(0, 2 * PI)), r = reach * float(fx_.range(0.72, 1.04));
-        const Vec3 radial{std::sin(angle), 0.0f, std::cos(angle)}, tangent{radial.z, 0.0f, -radial.x};
-        const Vec3 pos = z.pos + radial * r + Vec3{0, float(fx_.range(0.2, 1.4)), 0};
-        addMote({pos, tangent * float(fx_.range(3.0, 5.5)) + radial * float(fx_.range(0.2, 1.2)) + Vec3{0, float(fx_.range(0.7, 1.8)), 0},
-                 float(fx_.range(0.25, 0.55)), 0, float(fx_.range(0.014, 0.028)), mistTint * 1.15f, true, -0.8f, 0.07f, false});
+    if (z.kind == ZoneKind::Steam) {
+        // Swirling perimeter pressure wisps
+        for (int k = motesDue(42.0f, dt); k > 0; --k) {
+            const float angle = float(fx_.range(0, 2 * PI)), r = reach * float(fx_.range(0.72, 1.04));
+            const Vec3 radial{std::sin(angle), 0.0f, std::cos(angle)}, tangent{radial.z, 0.0f, -radial.x};
+            const Vec3 pos = z.pos + radial * r + Vec3{0, float(fx_.range(0.2, 1.4)), 0};
+            addMote({pos, tangent * float(fx_.range(3.0, 5.5)) + radial * float(fx_.range(0.2, 1.2)) + Vec3{0, float(fx_.range(0.7, 1.8)), 0},
+                     float(fx_.range(0.25, 0.55)), 0, float(fx_.range(0.014, 0.028)), mistTint * 1.15f, true, -0.8f, 0.07f, false});
+        }
+        return;
+    }
+    if (z.kind == ZoneKind::Miasma) {
+        // Rising toxic emerald spores and caustic acid glints inside the venom cloud
+        const Vec3 venomGlow{0.26f, 0.95f, 0.24f};
+        for (int k = motesDue(52.0f, dt); k > 0; --k) {
+            const float angle = float(fx_.range(0, 2 * PI)), r = reach * std::sqrt(float(fx_.next()));
+            const Vec3 radial{std::sin(angle), 0.0f, std::cos(angle)}, tangent{radial.z, 0.0f, -radial.x};
+            const Vec3 pos = z.pos + radial * r + Vec3{0, float(fx_.range(0.1, 0.9)), 0};
+            const bool glint = fx_.chance(0.22f);
+            addMote({pos, tangent * float(fx_.range(0.8, 2.0)) + Vec3{0, float(fx_.range(0.8, 2.2)), 0}, float(fx_.range(0.45, 0.95)), 0,
+                     glint ? float(fx_.range(0.07, 0.13)) : float(fx_.range(0.016, 0.034)), venomGlow * (glint ? 1.1f : 1.45f), true, -0.6f, glint ? 0.0f : 0.04f, glint});
+        }
+        return;
+    }
+    if (z.kind == ZoneKind::Wall) {
+        const bool holy = classOfAbility(sk.look) == ClassId::Bollwerk;
+        const Vec3 right{std::cos(z.yaw), 0.0f, -std::sin(z.yaw)};
+        const Vec3 tint = holy ? Vec3{1.0f, 0.86f, 0.45f} : Vec3{0.58f, 0.88f, 1.0f};
+        for (int k = motesDue(36.0f, dt); k > 0; --k) {
+            const float along = float(fx_.range(-0.92, 0.92)) * reach;
+            const Vec3 pos = z.pos + right * along + Vec3{float(fx_.range(-0.18, 0.18)), float(fx_.range(0.1, 1.8)), float(fx_.range(-0.18, 0.18))};
+            const bool glint = fx_.chance(0.28f);
+            addMote({pos, Vec3{float(fx_.range(-0.2, 0.2)), holy ? float(fx_.range(0.9, 2.0)) : float(fx_.range(-0.2, 0.6)), float(fx_.range(-0.2, 0.2))}, float(fx_.range(0.45, 0.9)), 0,
+                     glint ? float(fx_.range(0.08, 0.14)) : float(fx_.range(0.014, 0.03)), tint * (glint ? 1.05f : 1.35f), true, holy ? -0.7f : 0.5f, glint ? 0.0f : 0.03f, glint});
+        }
+        return;
+    }
+    if (z.kind == ZoneKind::Fire || z.kind == ZoneKind::Rift) {
+        const Vec3 ember{1.0f, 0.52f, 0.12f};
+        for (int k = motesDue(z.kind == ZoneKind::Rift ? 48.0f : 26.0f, dt); k > 0; --k) {
+            const float angle = float(fx_.range(0, 2 * PI)), r = reach * std::sqrt(float(fx_.next()));
+            const Vec3 pos = z.pos + Vec3{std::sin(angle) * r, float(fx_.range(0.08, 0.45)), std::cos(angle) * r};
+            addMote({pos, Vec3{float(fx_.range(-0.5, 0.5)), float(fx_.range(1.6, 3.8)), float(fx_.range(-0.5, 0.5))}, float(fx_.range(0.35, 0.85)), 0,
+                     float(fx_.range(0.012, 0.028)), ember * 1.6f, true, -1.2f, 0.04f, false});
+        }
     }
 }
 
