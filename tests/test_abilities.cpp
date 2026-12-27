@@ -117,11 +117,11 @@ constexpr Planned PLAN[] = {
     {AbilityId::RestorationBeacon, ClassId::Feldscher, MotionMode::Lunge, 2, 20},
     {AbilityId::EmergencyWard, ClassId::Feldscher, MotionMode::Backstep, 2.5f, 15},
     {AbilityId::LifelineProtocol, ClassId::Feldscher, MotionMode::Channel, 4, 90},
-    {AbilityId::TwinArc, ClassId::Klinge, MotionMode::Lunge, 2, 1},
-    {AbilityId::Shadowstep, ClassId::Klinge, MotionMode::Teleport, 5, 7},
-    {AbilityId::Whirlwind, ClassId::Klinge, MotionMode::Dash, 3, 10},
+    {AbilityId::TwinArc, ClassId::Klinge, MotionMode::Lunge, 2, 3},
+    {AbilityId::Shadowstep, ClassId::Klinge, MotionMode::Teleport, 5, 8},
+    {AbilityId::Whirlwind, ClassId::Klinge, MotionMode::Lunge, 0, 10},
     {AbilityId::PhantomGuard, ClassId::Klinge, MotionMode::Strafe, 1.5f, 8},
-    {AbilityId::EclipseDance, ClassId::Klinge, MotionMode::Curve, 4, 60},
+    {AbilityId::EclipseDance, ClassId::Klinge, MotionMode::Lunge, 0, 24},
     {AbilityId::AetherPulse, ClassId::Schuetze, MotionMode::Strafe, 1.2f, 1},
     {AbilityId::ClockworkDrone, ClassId::Schuetze, MotionMode::Lunge, 1.5f, 18},
     {AbilityId::SlipstreamStep, ClassId::Schuetze, MotionMode::Dash, 5, 7},
@@ -331,7 +331,7 @@ TEST("Kampfsystem: Ausfaelle halten vor dem Gegner, Anstuerme laufen durch ihn h
         });
         const float beyond = dot(w.moved(), AHEAD);
         if (sk.motion.throughBodies && sk.motion.mode != MotionMode::Curve) CHECK(beyond > 2.5f);
-        if (!sk.motion.throughBodies) CHECK(beyond < 1.2f);
+        if (!sk.motion.throughBodies && sk.huntRange <= 0) CHECK(beyond < 1.2f);
     });
 }
 
@@ -486,7 +486,7 @@ TEST("Kampfsystem: jede Angriffsfaehigkeit trifft den Gegner vor der Figur") {
 
 TEST("Kampfsystem: Betaeubung, Spott und Rueckstoss kommen beim Gegner an") {
     forEachAbility([&](ClassId c, int slot, const SkillDef& sk) {
-        if (sk.stun <= 0 && sk.taunt <= 0) return;
+        if (sk.parries || (sk.stun <= 0 && sk.taunt <= 0)) return;
         AbilityWorld w(c);
         w.bringFoe(1.5f);
         CHECK(w.sim->useSkill(w.player(), slot, w.enemy));
@@ -2471,4 +2471,184 @@ TEST("Bollwerk: auf freiem Feld endet kein Wurf in einem Aufprall, auch nicht be
     });
     CHECK(length(ground2(w.foe().anim.pos) - stood) > 1.0f);
     CHECK(!crashed);
+}
+
+namespace {
+constexpr int TWIN_ARC = 0, SHADOWSTEP = 1, WHIRLWIND = 2, PHANTOM_GUARD = 3, ECLIPSE = 4;
+constexpr int STORM = 0, VENOM = 1, STEAM = 2;
+
+struct BladeWorld : AbilityWorld {
+    BladeWorld(int slot, int path, int rank, float ahead) : AbilityWorld(ClassId::Klinge) {
+        sim->setCriticalHits(false);
+        bringFoe(ahead);
+        game::EvolutionProgress progress;
+        if (rank > 0) progress.builds[game::classDef(ClassId::Klinge).skills[size_t(slot)].key] = game::AbilityBuild{}.with(path, rank);
+        sim->adoptEvolution(progress);
+        player().ability = {}, player().cooldown = {};
+        player().anim.yaw = PI;
+    }
+    void cast(int slot, float seconds, float dt = TICK) {
+        player().cooldown = {};
+        CHECK(sim->useSkill(player(), slot, enemy));
+        run(seconds, {}, dt, [&] { if (sim->find(enemy)) foe().attackCooldown = 100, foe().dashTime = 0; });
+    }
+    int addFoe(float ahead, float aside) {
+        const int id = sim->addExternal("Ziel", ground2(start) + AHEAD * ahead + RIGHT * aside, 5000, 0.0f);
+        game::Actor& other = *sim->find(id);
+        other.faction = game::Faction::Hostile, other.attackCooldown = 100;
+        other.hp = other.maxHp = 5000;
+        return id;
+    }
+};
+
+float lostBy(game::Actor& foe) { return foe.maxHp - foe.hp; }
+}  // namespace
+
+TEST("Klinge: Hiebe hinterlassen Kerben, die fuenfte reisst den Gegner auf und heilt") {
+    BladeWorld w(TWIN_ARC, STORM, 0, 1.8f);
+    w.cast(TWIN_ARC, 0.7f);
+    CHECK_EQ(w.foe().fx.notches, 2);
+    w.foe().fx.notches = game::NOTCHES_TO_RUPTURE - 1;
+    w.player().hp = 50;
+    const float before = lostBy(w.foe());
+    w.cast(TWIN_ARC, 0.7f);
+    CHECK_EQ(w.foe().fx.notches, 1);
+    CHECK(lostBy(w.foe()) - before > 60);
+    CHECK(w.player().hp > 50);
+    w.run(9.0f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK_EQ(w.foe().fx.notches, 0);
+}
+
+TEST("Klinge: der letzte Schlag der Grundkette hinterlaesst eine Kerbe") {
+    BladeWorld w(TWIN_ARC, STORM, 0, 1.6f);
+    game::PlayerInput in;
+    in.attack = true, in.target = w.enemy, in.aim = AHEAD;
+    int most = 0;
+    w.run(3.0f, in, TICK, [&] { w.holdFoe(), most = std::max(most, w.foe().fx.notches); });
+    CHECK(most >= 1);
+}
+
+TEST("Gift: es beisst je Sekunde, lahmt ab 3, schwaecht ab 6 und laesst bei 10 zusammenbrechen") {
+    BladeWorld w(TWIN_ARC, VENOM, 1, 1.8f);
+    w.cast(TWIN_ARC, 0.7f);
+    CHECK_EQ(w.foe().fx.venom, 2);
+    const float before = lostBy(w.foe());
+    w.foe().fx.bleedTime = 0;
+    w.run(1.1f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(lostBy(w.foe()) > before);
+    CHECK_EQ(w.foe().fx.slowTime, 0.0f);
+    w.foe().fx.venom = game::VENOM_LAMES;
+    w.run(1.1f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(w.foe().fx.slowTime > 0);
+    CHECK_EQ(w.foe().fx.weakness(), 1.0f);
+    w.foe().fx.venom = game::VENOM_WEAKENS;
+    CHECK(w.foe().fx.weakness() < 0.8f);
+    w.foe().fx.venom = game::VENOM_COLLAPSE - 1, w.foe().fx.venomTime = 5;
+    w.foe().anim.pos = w.player().anim.pos + Vec3{0, 0, -1.6f};
+    w.player().anim.yaw = PI;
+    w.foe().fx.stunTime = 0;
+    float stunned = 0;
+    w.player().cooldown = {};
+    CHECK(w.sim->useSkill(w.player(), TWIN_ARC, w.enemy));
+    w.run(0.6f, {}, TICK, [&] { w.foe().attackCooldown = 100, stunned = std::max(stunned, w.foe().fx.stunTime); });
+    CHECK(stunned > 1.0f);
+    CHECK_EQ(w.foe().fx.venom, 0);
+    CHECK(w.foe().fx.venomNumb > 0);
+}
+
+TEST("Gift: stirbt ein Vergifteter mit der Seuche im Leib, steckt er seine Nachbarn an") {
+    BladeWorld w(TWIN_ARC, VENOM, 3, 1.8f);
+    const int neighbour = w.addFoe(4.4f, 0);
+    w.cast(TWIN_ARC, 0.7f);
+    CHECK(w.foe().fx.venom > 0);
+    const int before = w.sim->find(neighbour)->fx.venom;
+    w.foe().hp = 0.5f;
+    w.run(1.5f);
+    CHECK(w.sim->find(neighbour)->fx.venom >= before + 3);
+}
+
+TEST("Dampf: Treffer bauen Druck auf, er macht schneller und staerker und entweicht wieder") {
+    BladeWorld w(TWIN_ARC, STEAM, 1, 1.8f);
+    w.cast(TWIN_ARC, 0.7f);
+    CHECK_EQ(w.player().fx.pressure, 2);
+    CHECK(w.player().fx.damageFactor() > 1.09f && w.player().fx.hasteFactor() > 1.07f);
+    w.run(8.0f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK_EQ(w.player().fx.pressure, 0);
+}
+
+TEST("Dampf: voller Druck entlaedt sich in einem schweren Schlag, halber wartet") {
+    const auto damageWith = [](int pressure) {
+        BladeWorld w(TWIN_ARC, STEAM, 3, 1.8f);
+        w.player().fx.pressure = pressure, w.player().fx.pressureTime = 5;
+        w.cast(TWIN_ARC, 0.9f);
+        if (pressure == game::MAX_PRESSURE) CHECK_EQ(w.player().fx.pressure, 0);
+        else CHECK(w.player().fx.pressure > 0);
+        return lostBy(w.foe());
+    };
+    CHECK(damageWith(game::MAX_PRESSURE) > damageWith(0) + 25);
+}
+
+TEST("Klinge: der Schattenschritt landet hinter dem Ziel") {
+    BladeWorld w(SHADOWSTEP, STORM, 0, 4.0f);
+    const Vec3 spot = w.foe().anim.pos;
+    w.cast(SHADOWSTEP, 0.4f);
+    CHECK(dot(ground2(w.player().anim.pos) - ground2(spot), AHEAD) > 0.5f);
+    CHECK(lostBy(w.foe()) > 10);
+}
+
+TEST("Klinge: im Wirbelsturm laeuft der Held weiter und trifft fuenfmal") {
+    BladeWorld w(WHIRLWIND, STORM, 0, 1.5f);
+    CHECK(w.sim->useSkill(w.player(), WHIRLWIND, 0));
+    int hits = 0;
+    game::PlayerInput in = moving(RIGHT);
+    w.run(2.0f, in, TICK, [&] {
+        w.foe().anim.pos = w.player().anim.pos + Vec3{0, 0, -1.5f}, w.foe().attackCooldown = 100;
+        for (const game::CombatEvent& e : w.sim->events()) hits += e.type == game::CombatEvent::AbilityMark;
+    });
+    CHECK_EQ(hits, 5);
+    CHECK(dot(w.moved(), RIGHT) > 2.0f);
+}
+
+TEST("Klinge: die Phantomwacht pariert ganz und schlaegt hinter dem Angreifer zu") {
+    BladeWorld w(PHANTOM_GUARD, STORM, 0, 1.6f);
+    CHECK(w.sim->useSkill(w.player(), PHANTOM_GUARD, 0));
+    w.run(0.4f, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    const float health = w.player().hp;
+    const Vec2 at = ground2(w.player().anim.pos) + AHEAD * 1.6f;
+    w.foe().anim.pos = {at.x, w.hf.height(at.x, at.y), at.y}, w.foe().anim.yaw = 0;
+    CHECK_NEAR(lostBy(w.foe()), 0, 1e-3);
+    CHECK(w.sim->externalAttack(w.enemy));
+    float stunned = 0;
+    w.run(0.9f, {}, TICK, [&] { w.foe().attackCooldown = 100, w.foe().dashTime = 0, stunned = std::max(stunned, w.foe().fx.stunTime); });
+    CHECK_EQ(w.player().hp, health);
+    CHECK(lostBy(w.foe()) > 20);
+    CHECK(stunned > 0.5f);
+    CHECK_EQ(w.foe().fx.notches, 2);
+    CHECK(dot(ground2(w.player().anim.pos) - ground2(w.foe().anim.pos), AHEAD) > 0.5f);
+}
+
+TEST("Klinge: die Finsternistanz springt von Gegner zu Gegner, erntet am Ende und haengt nicht an der Bildrate") {
+    const auto dance = [](float dt) {
+        BladeWorld w(ECLIPSE, STORM, 0, 3.0f);
+        std::vector<int> foes{w.enemy, w.addFoe(3.0f, 6.0f), w.addFoe(8.0f, 0), w.addFoe(8.0f, 6.0f)};
+        w.cast(ECLIPSE, 2.4f, dt);
+        std::vector<float> lost;
+        for (const int id : foes) {
+            CHECK_EQ(w.sim->find(id)->fx.notches * int(length(ground2(w.sim->find(id)->anim.pos) - ground2(w.player().anim.pos)) < 5.0f), 0);
+            lost.push_back(lostBy(*w.sim->find(id)));
+            CHECK(lost.back() > 10);
+        }
+        return lost;
+    };
+    const std::vector<float> fine = dance(1.0f / 120), coarse = dance(1.0f / 30);
+    for (size_t k = 0; k < fine.size(); ++k) CHECK_NEAR(fine[k], coarse[k], 0.5f);
+}
+
+TEST("Klinge: die Pfade tragen Blitz, Gift und Dampf im Bild") {
+    using mm::Element;
+    for (const SkillDef& sk : game::classDef(ClassId::Klinge).skills) {
+        const auto on = [&](int path) { return game::abilityElement(game::abilityDef(sk.id, game::AbilityBuild{}.with(path, 3))); };
+        CHECK(on(STORM) == Element::Storm && on(VENOM) == Element::Nature && on(STEAM) == Element::Steam);
+        CHECK(game::abilityElement(sk) == Element::Shadow);
+    }
 }

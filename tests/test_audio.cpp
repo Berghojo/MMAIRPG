@@ -420,6 +420,15 @@ TEST("Audio: die Pfade des Bollwerks klingen nach Beben, Feuer und heiligem Lich
     CHECK(heard(Bastion, game::buildOf(0, 0, 3)).count(Sfx::SkGuard) && !heard(Bastion, game::buildOf(0, 0, 3)).count(Sfx::IceWall));
 }
 
+TEST("Audio: die Pfade der Klinge klingen nach Blitz, Gift und Dampf") {
+    const game::AbilityBuild storm = game::buildOf(3, 0, 0), venom = game::buildOf(0, 3, 0), steam = game::buildOf(0, 0, 3);
+    for (const int slot : {0, 1, 2, 3, 4}) {
+        CHECK(soundsOfPath(slot, storm, game::ClassId::Klinge).count(Sfx::StormBurst));
+        CHECK(soundsOfPath(slot, venom, game::ClassId::Klinge).count(Sfx::NatureBurst));
+        CHECK(soundsOfPath(slot, steam, game::ClassId::Klinge).count(Sfx::SteamMarkBurst));
+    }
+}
+
 TEST("Audio: die Pfade des Ronin klingen nach Dampf, Feuer und Eis") {
     const game::AbilityBuild steam = game::buildOf(3, 0, 0), heat = game::buildOf(0, 3, 0), cold = game::buildOf(0, 0, 3);
     enum Slot { Sickle, Spirit, Stance, Cloud, Seal };

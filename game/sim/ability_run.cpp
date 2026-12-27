@@ -56,6 +56,7 @@ float distanceToSegment(Vec2 p, Vec2 a, Vec2 b) {
     const float along = squared > 1e-8f ? std::clamp(dot(p - a, ab) / squared, 0.0f, 1.0f) : 0.0f;
     return length(p - (a + ab * along));
 }
+bool delivers(AbilityCue cue) { return cue == AbilityCue::Strike || cue == AbilityCue::Burst || cue == AbilityCue::Hunt; }
 /** Charges strike whoever stands in their way instead of striking them at the end; for all others the way is a bonus. */
 bool brushIsItsBlow(const SkillDef& sk) { return brushShare(sk) >= 1.0f; }
 using Movement = AbilityMovementController;
@@ -151,7 +152,7 @@ AbilityRun WorldSim::planAbility(Actor& a, int slot, int targetId) {
 float WorldSim::surgeOn(Actor& a, const SkillDef& sk, int marker) {
     constexpr int BODIES_PER_CUT = 2, CUTS_AT_ONCE = 2;
     AbilityRun& run = a.ability;
-    const auto ordinary = [&](int i) { return sk.markers[size_t(i)].cue == AbilityCue::Strike && !sk.markers[size_t(i)].recast && sk.markers[size_t(i)].scale <= 1; };
+    const auto ordinary = [&](int i) { return delivers(sk.markers[size_t(i)].cue) && !sk.markers[size_t(i)].recast && sk.markers[size_t(i)].scale <= 1; };
     if (sk.surge <= 0 || !ordinary(marker)) return 0;
     for (int i = marker + 1; i < sk.markerCount; ++i)
         if (ordinary(i)) return 0;
@@ -381,18 +382,23 @@ void WorldSim::fireMarker(Actor& a, const SkillDef& sk, int index) {
     const AbilityMarker& m = sk.markers[size_t(index)];
     const Vec3 before = a.anim.pos;
     if (m.cue == AbilityCue::Blink) blink(a, sk, motionStage(sk, m.stage));
-    events_.push_back({CombatEvent::AbilityMark, a.id, a.ability.target, m.shake, before, a.ability.slot, AttackStyle::Sword, uint8_t(index), sk.build});
+    if (m.cue == AbilityCue::Hunt) huntNext(a, sk);
+    events_.push_back({CombatEvent::AbilityMark, a.id, a.ability.target, m.shake, m.cue == AbilityCue::Hunt ? a.anim.pos : before, a.ability.slot, AttackStyle::Sword, uint8_t(index), sk.build});
     events_.back().charge = a.ability.charge;
     switch (m.cue) {
         case AbilityCue::Step:
         case AbilityCue::Blink: break;
         case AbilityCue::Shot: launchProjectile(a, sk, m.scale); break;
         case AbilityCue::Strike:
-        case AbilityCue::Burst: {
+        case AbilityCue::Burst:
+        case AbilityCue::Hunt:
+        case AbilityCue::Reap: {
             const float breath = m.recast ? 1.0f : 1.0f + sk.breath.power * float(a.ability.breath);
             const float share = std::min(m.scale, 1.0f), pressure = m.recast ? 0.0f : releasedPressure(a, sk);
             ++a.ability.swings;
-            strike(a, sk, a.ability.slot, sk.radius, m.cue == AbilityCue::Strike ? sk.halfAngle : FULL_CIRCLE_CONE, m.scale * breath + pressure);
+            a.ability.reaping = m.cue == AbilityCue::Reap;
+            strike(a, sk, a.ability.slot, a.ability.reaping ? sk.reapReach() : sk.radius, m.cue == AbilityCue::Strike ? sk.halfAngle : FULL_CIRCLE_CONE, m.scale * breath + pressure);
+            a.ability.reaping = false;
             if (!m.recast) raise(a, TriggerEvent::Pulse, {sk, a.ability.slot, a.anim.pos, headingOf(a.anim.yaw), 0, 0, share});
             break;
         }
@@ -741,7 +747,7 @@ void WorldSim::tickZone(AbilityZone& z, Actor& owner, const SkillDef& sk) {
         return;
     }
     if (z.kind == ZoneKind::Echo) announceEcho(z, owner, sk);
-    constexpr float EMBERS_SHARE = 0.5f, FROST_HELPING_SECONDS = 0.9f;
+    constexpr float EMBERS_SHARE = 0.5f, FROST_HELPING_SECONDS = 0.9f, VENOM_HELPING_SECONDS = 0.6f;
     const float reach = z.kind == ZoneKind::Rift ? EMBERS_SHARE * def.radius : def.reachAt(z.time), harm = z.kind == ZoneKind::Rift ? 0.0f : def.damage;
     for (Actor& o : actors_) {
         const Vec2 inward = flat(z.pos) - flat(o.anim.pos);
@@ -754,6 +760,7 @@ void WorldSim::tickZone(AbilityZone& z, Actor& owner, const SkillDef& sk) {
             if (def.guard > 0) guardActor(o, def.guard, def.tick + ZONE_GUARD_OVERLAP);
         } else if (hostileTo(owner, o)) {
             if (def.shatters) shatter(owner.id, o);
+            if (def.venom > 0 && o.fx.venomPause <= 0) o.fx.venomPause = VENOM_HELPING_SECONDS, addVenom(owner, o, def.venom, sk, z.slot);
             if (def.frost > 0 && o.fx.frostPause <= 0) o.fx.frostPause = FROST_HELPING_SECONDS, addFrost(owner, o, def.frost);
             if (harm > 0) damageFrom(owner.id, z.pos, o, harm * outgoing(owner), 1.0f, false);
             setAlight(owner, o, sk, def.burn, def.burnTime, false);

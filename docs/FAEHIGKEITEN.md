@@ -67,7 +67,7 @@ und Bruecken mischen diese Themen ohne Ueberladung (`EvolutionLook::theme`, `Evo
 |---|---|---|---|---|
 | Bollwerk | Kesselritter | Seismisch (Staub, Risse im Boden) | Hitze (Glutfunken, Feuer) | Heilig (Lichtstrahlen, Siegel) |
 | Feldscher | Feldarzt | Lebenswind (Lichtband, Schritt) | Sonnenbann (Sonnenstrahlen) | Schutzsegen (Heilkreuze, Kreis) |
-| Klinge | Gassenschlaechter | Trugphantom (Schattenecho) | Blutklinge (Klingenbogen) | Nachtschleier (Schattennebel) |
+| Klinge | Gassenschlaechter | Blitzpfad (Nachbilder, Blitze) | Giftpfad (gruener Bogen, Giftwolken) | Dampfpfad (Dampfschwaden) |
 | Schuetze | Aetherschuetze | Soglauf (Soglinien) | Aetherladung (Funkenblitz) | Uhrwerk (Visierring) |
 | Ronin | Aethersamurai | Dampfpfad (Windfaeden, Dampfschwaden) | Hitzepfad (Glutbogen, Flammen) | Kaeltepfad (Mondsiegel, Eis) |
 
@@ -106,6 +106,9 @@ Besondere Zahlen: `charges` (Aufladungen, jede kommt einzeln nach einer Abklingz
 die der zweite Druck warten darf; der erste loest `on: prelude` am Ziel aus), `surge` (hoechstens so viele weitere Hiebe, einer je zwei getroffene Gegner), `markTime` (Dampfmal).
 Hitze: Ausloeser `flight` (entlang der fliegenden Klinge), `armor_end`, `overheated`; Wirkungen `ignite` (`burn`, `burnTime`), `consume` (`seconds` kuerzere Abklingzeit), `overheat` (`damage`, `seconds`);
 Zonen `fire` und `rift` mit `growth`/`growSeconds` (Wachstum), `fuse` (Zuendzeit), `fuel` (Schaden je Brennendem). Den Klang waehlt `evolvedSound` nach der Wirkung.
+Klinge: Werte `notches` (Kerben je Treffer), `reap` (Schaden je Kerbe, die eine Marke `reap` erntet), `toxin` (staerkeres Gift), `huntRange` (Reichweite einer Marke `hunt`, die zum naechsten Gegner springt);
+Ausloeser `ruptured`, `collapsed`, `poison_death`; Wirkungen `notch`, `venom` (`count`, `radius`), `erupt` (`damage` je Gift), `pressure` (`count`), `vent` (`damage` und `knockback` je Druck, erst ab `amount`),
+`flash` (hinter den Gegner, hoechstens `radius` weit); Zone `miasma`, Feld `venom` an Zonen und an `burst`/`chain`.
 
 Der Lader ist streng: unbekannte Schluessel, doppelte ids, fehlende Vorgaenger oder Raenge ohne Wirkung werden mit Pfad
 gemeldet und die Datei abgelehnt. Eine neue Richtung braucht nur JSON. Eine neue Grundfaehigkeit braucht zusaetzlich einen

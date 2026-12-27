@@ -32,6 +32,8 @@ inline BlastNature blastNature(const SkillDef& def, const AbilityTrigger& t) {
     const ClassId cls = classOfAbility(def.look);
     if (cls == ClassId::Bollwerk && t.source == 0) return BlastNature::Quake;
     if (cls == ClassId::Bollwerk && t.source == 2) return BlastNature::Holy;
+    constexpr BlastNature KLINGE_PATHS[] = {BlastNature::Storm, BlastNature::Nature, BlastNature::Steam};
+    if (cls == ClassId::Klinge && t.source >= 0 && t.source < int(std::size(KLINGE_PATHS))) return KLINGE_PATHS[t.source];
     if (cls == ClassId::Ronin) return t.source >= 0 && t.source < int(std::size(PATHS)) ? PATHS[t.source] : BlastNature::Plain;
     switch (elementOf(cls)) {
         case mm::Element::Storm: return BlastNature::Storm;
@@ -74,6 +76,7 @@ inline bool evolvedZoneSound(const SkillDef& def, const AbilityTrigger& t, bool 
         case ZoneKind::Wall: out = classOfAbility(def.id) == ClassId::Bollwerk ? mm::Sfx::SkGuard : mm::Sfx::IceWall, gain = 0.8f; return true;
         case ZoneKind::Clones: out = mm::Sfx::IceClone, gain = 0.8f; return true;
         case ZoneKind::Stillness: out = mm::Sfx::IceStill, gain = 1.0f; return true;
+        case ZoneKind::Miasma: out = mm::Sfx::NatureBurst, gain = 0.45f; return true;
         case ZoneKind::Steam: out = mm::Sfx::SteamCloud, gain = 0.8f; return true;
         case ZoneKind::Vortex: out = mm::Sfx::Suction, gain = 0.8f; return true;
         default: out = zone.burn > 0 ? mm::Sfx::FireIgnite : def.impactSound, gain = zone.burn > 0 ? 0.7f : 0.35f; return true;
@@ -103,8 +106,12 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
         case TriggerEffect::Weaken: out = mm::Sfx::FoeSlam, gain = 0.5f; return true;
         case TriggerEffect::Bond:
         case TriggerEffect::Undying: out = mm::Sfx::SpiritArmor, gain = 0.5f; return t.on != TriggerEvent::ZoneTick;
-        case TriggerEffect::Chain: out = mm::Sfx::ZoneTick; return true;
-        case TriggerEffect::Volley: out = mm::Sfx::RifleShot; return true;
+        case TriggerEffect::Chain: out = classOfAbility(def.look) == ClassId::Klinge ? mm::Sfx::StormBurst : mm::Sfx::ZoneTick, gain = classOfAbility(def.look) == ClassId::Klinge ? 0.35f : 0.5f; return true;
+        case TriggerEffect::Volley: out = classOfAbility(def.look) == ClassId::Klinge ? mm::Sfx::BladeLaunch : mm::Sfx::RifleShot; return true;
+        case TriggerEffect::Notch: out = mm::Sfx::HitBlade; return true;
+        case TriggerEffect::Venom: out = mm::Sfx::NatureBurst, gain = 0.4f; return t.radius > 0;
+        case TriggerEffect::Erupt: out = mm::Sfx::NatureBurst, gain = 0.8f; return true;
+        case TriggerEffect::Vent: out = mm::Sfx::SteamMarkBurst, gain = 0.95f; return true;
         case TriggerEffect::Zone: return evolvedZoneSound(def, t, blast, out, gain);
         default: return false;
     }

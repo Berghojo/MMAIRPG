@@ -42,7 +42,8 @@ constexpr uint32_t BAR_EDGE = packColor(150, 118, 66, 235);
 constexpr uint32_t WELL = packColor(5, 6, 10, 235);
 constexpr uint32_t EXPERIENCE = packColor(150, 118, 224);
 constexpr uint32_t BREATH = packColor(72, 236, 224);
-constexpr uint32_t PRESSURE = packColor(255, 152, 48);
+constexpr uint32_t BULWARK_PRESSURE = packColor(255, 152, 48);
+constexpr uint32_t PRESSURE = packColor(255, 206, 140);
 constexpr float BREATH_WIDTH = 7.0f;
 constexpr float BREATH_HEIGHT = 12.0f;
 
@@ -52,13 +53,23 @@ bool usesBreath(const Actor& hero) {
     return false;
 }
 
-void drawBreath(const hud::Kit& K, uint32_t colour, int breath, float x, float y, float height) {
-    const float u = K.u, step = height / float(MAX_BREATH);
-    for (int k = 0; k < MAX_BREATH; ++k) {
-        const float top = y + height - step * float(k + 1) + (step - BREATH_HEIGHT * u) / 2;
-        const bool held = k < breath;
-        if (held) K.glow(x, top, BREATH_WIDTH * u, BREATH_HEIGHT * u, hud::withAlpha(colour, 0.7f), 7 * u, 3);
-        K.b.shape(x, top, BREATH_WIDTH * u, BREATH_HEIGHT * u, ShapeStyle{held ? colour : WELL, held ? colour : hud::withAlpha(BAR_EDGE, 0.6f), 2 * u, std::max(1.0f, u)});
+bool usesPressure(const Actor& hero) {
+    if (hero.fx.pressure > 0) return true;
+    for (int slot = 0; slot < SKILL_SLOTS; ++slot) {
+        const SkillDef& skill = skillOf(hero, slot);
+        for (int k = 0; k < skill.triggerCount; ++k)
+            if (skill.triggers[size_t(k)].effect == TriggerEffect::Pressure) return true;
+    }
+    return false;
+}
+
+void drawPips(const hud::Kit& K, int filled, int most, uint32_t colour, float x, float y, float height) {
+    const float u = K.u, step = height / float(most), tall = std::min(BREATH_HEIGHT * u, 0.75f * step);
+    for (int k = 0; k < most; ++k) {
+        const float top = y + height - step * float(k + 1) + (step - tall) / 2;
+        const bool held = k < filled;
+        if (held) K.glow(x, top, BREATH_WIDTH * u, tall, hud::withAlpha(colour, 0.7f), 7 * u, 3);
+        K.b.shape(x, top, BREATH_WIDTH * u, tall, ShapeStyle{held ? colour : WELL, held ? colour : hud::withAlpha(BAR_EDGE, 0.6f), 2 * u, std::max(1.0f, u)});
     }
 }
 
@@ -167,7 +178,9 @@ void Game::drawSkillRow(const hud::Kit& K, const Actor& hero, float x, float y) 
     ActionSlot attack;
     attack.tint = packColor(220, 214, 200);
     drawSlot(K, x, smallY, smallSize, "LMB", attack);
-    if (usesBreath(hero)) drawBreath(K, hero.cls == ClassId::Bollwerk ? PRESSURE : BREATH, hero.breath, x + smallSize + (SIDE_GAP - BREATH_WIDTH) * u / 2, smallY, smallSize);
+    const float pipsX = x + smallSize + (SIDE_GAP - BREATH_WIDTH) * u / 2;
+    if (usesBreath(hero)) drawPips(K, hero.breath, MAX_BREATH, hero.cls == ClassId::Bollwerk ? BULWARK_PRESSURE : BREATH, pipsX, smallY, smallSize);
+    else if (usesPressure(hero)) drawPips(K, hero.fx.pressure, MAX_PRESSURE, PRESSURE, pipsX, smallY, smallSize);
     x += smallSize + SIDE_GAP * u;
     for (int s = 0; s < SKILL_SLOTS; ++s) {
         const size_t i = size_t(s);
