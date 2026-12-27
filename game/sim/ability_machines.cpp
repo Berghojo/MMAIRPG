@@ -46,7 +46,7 @@ void WorldSim::biteHook(Actor& a, const SkillDef& sk) {
 }
 
 /** Reeled in, the bodies slide up to the hero; when the hero flies instead, whoever is swept up slides along with them. */
-void WorldSim::dragPrey(Actor& a, const SkillDef& sk, float to) {
+void WorldSim::dragPrey(Actor& a, const SkillDef&, float to) {
     constexpr float IN_FRONT = 1.7f, STEP = 0.5f, DAZED = 0.35f;
     if (predicting_) return;
     AbilityRun& run = a.ability;

@@ -187,6 +187,26 @@ void Game::scatterZoneMotes(const AbilityZone& z, float dt) {
             addMote({pos, Vec3{float(fx_.range(-0.5, 0.5)), float(fx_.range(1.6, 3.8)), float(fx_.range(-0.5, 0.5))}, float(fx_.range(0.35, 0.85)), 0,
                      float(fx_.range(0.012, 0.028)), ember * 1.6f, true, -1.2f, 0.04f, false});
         }
+        return;
+    }
+    if (z.kind == ZoneKind::Coil) {
+        const Vec3 volt{0.25f, 0.88f, 1.0f};
+        for (int k = motesDue(42.0f, dt); k > 0; --k) {
+            const float angle = float(fx_.range(0, 2 * PI)), r = float(fx_.range(0.15, 0.95));
+            const Vec3 pos = z.pos + Vec3{std::sin(angle) * r, float(fx_.range(1.0, 1.85)), std::cos(angle) * r};
+            addMote({pos, Vec3{std::sin(angle) * float(fx_.range(1.5, 4.2)), float(fx_.range(0.5, 2.2)), std::cos(angle) * float(fx_.range(1.5, 4.2))},
+                     float(fx_.range(0.18, 0.42)), 0, float(fx_.range(0.012, 0.026)), volt * 1.7f, true, 1.4f, 0.05f, false});
+        }
+        return;
+    }
+    if (z.kind == ZoneKind::Ward && def.repels > 0) {
+        const Vec3 volt{0.28f, 0.9f, 1.0f};
+        for (int k = motesDue(34.0f, dt); k > 0; --k) {
+            const float angle = float(fx_.range(0, 2 * PI)), r = reach * float(fx_.range(0.86, 1.02));
+            const Vec3 pos = z.pos + Vec3{std::sin(angle) * r, float(fx_.range(0.2, 1.9)), std::cos(angle) * r};
+            addMote({pos, Vec3{float(fx_.range(-0.6, 0.6)), float(fx_.range(0.6, 1.8)), float(fx_.range(-0.6, 0.6))},
+                     float(fx_.range(0.25, 0.55)), 0, float(fx_.range(0.014, 0.028)), volt * 1.45f, true, -0.4f, 0.04f, false});
+        }
     }
 }
 

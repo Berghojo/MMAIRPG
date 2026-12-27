@@ -101,7 +101,7 @@ struct Brush {
         s.height = metres, s.span = float(element), s.alpha = alpha;
     }
     /** A soft shaft of light from the sky. */
-    void lightShaft(float width, float height, float age, float alpha = 1) { stream(Element::Radiant, {0, height, 0}, {}, width, age, alpha); }
+    void lightShaft(float width, float height, float age, float alpha = 0.72f) { stream(Element::Radiant, {0, height, 0}, {}, width, age, alpha); }
     EffectShape& burst(Element element, Vec3 offset, float size, float age) {
         EffectShape& s = add(EffectKind::Element, offset, size, age);
         s.span = float(element);
@@ -494,8 +494,8 @@ void appendThemeStanding(const SkillDef& def, int themeIdx, float weight, float 
             } else if (themeIdx == HOLY_PATH) {
                 b.rays(0.55f, 1.9f * tall, STEADY_RUNE_AGE).alpha = alpha * 0.9f;
             } else {
-                EffectShape& spark = b.burst(Element::Tech, around(time * 3.1f, 0.4f, (0.6f + 0.8f * std::fmod(time * 0.7f, 1.0f)) * tall), 0.45f, std::fmod(time * 3.0f, 1.0f));
-                spark.alpha = std::min(1.0f, alpha * 1.5f);
+                EffectShape& spark = b.burst(Element::Tech, around(time * 3.1f, 0.56f, (0.65f + 0.72f * std::fmod(std::max(time, 0.0f) * 0.7f, 1.0f)) * tall), 0.32f, std::fmod(std::max(time, 0.0f) * 2.6f, 1.0f));
+                spark.alpha = std::min(1.0f, alpha * 1.15f);
             }
             return;
         case ClassId::Klinge:
@@ -1603,13 +1603,15 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
                 shelter.height = 1.35f;
             }
             break;
-        case ZoneKind::Beacon:
+        case ZoneKind::Beacon: {
             if (def.drain > 0) steady(EffectKind::BloodPool, def.radius * 0.55f, 0.9f);
             steady(b.seal, 1.35f, 0.55f);
-            b.add(EffectKind::Shockwave, {}, std::min(def.radius, 6.0f), beat).alpha = 0.45f * shown;
+            const float pulse = std::fmod(std::max(zone.time, 0.0f) / 1.25f, 1.0f);
+            b.add(EffectKind::Shockwave, {}, std::min(def.radius, 6.0f), pulse).alpha = 0.42f * shown;
             steady(EffectKind::Rays, 0.48f, 0.38f).height = 1.75f;
             b.crosses(1.5f, 1.1f, beat, 3, 0.95f, 0.68f * shown);
             break;
+        }
         case ZoneKind::Ward: {
             if (cls == ClassId::Bollwerk) {
                 const float rad = std::clamp(def.radius, 1.8f, 5.5f);
@@ -1623,9 +1625,19 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
                 break;
             }
             const bool repels = def.repels > 0;
-            EffectShape& s = steady(EffectKind::Dome, repels ? def.radius : 1.6f, 0.4f);
+            const float rad = repels ? def.radius : 1.6f;
+            EffectShape& s = steady(EffectKind::Dome, rad, repels ? 0.44f : 0.4f);
             s.height = repels ? 0.8f * def.radius : 2.2f;
-            if (repels) s.color = VOLT.tone, s.accent = VOLT.accent;
+            if (repels) {
+                b.palette = VOLT;
+                s.color = VOLT.tone, s.accent = VOLT.accent;
+                const float tPos = std::max(zone.time, 0.0f);
+                const float pulse = std::fmod(tPos / 1.15f, 1.0f);
+                steady(b.seal, rad * 0.92f, 0.45f).yaw = tPos * 0.55f;
+                EffectShape& circuit = b.add(EffectKind::GearRing, {0, 0.14f, 0}, rad * 0.58f, STEADY_RUNE_AGE);
+                circuit.yaw = -tPos * 0.9f, circuit.alpha = 0.56f * shown;
+                b.add(EffectKind::Shockwave, {}, rad, pulse).alpha = 0.38f * shown;
+            }
             b.crosses(1.1f, 1.1f, beat, 2, 0.9f, 0.65f * shown);
             break;
         }
@@ -1732,19 +1744,43 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
             b.add(EffectKind::Shockwave, {}, reach, pulse).alpha = std::clamp(0.52f * shown, 0.0f, 1.0f);
             break;
         }
-        case ZoneKind::Blood:
+        case ZoneKind::Blood: {
             b.palette = SANGUINE;
-            steady(EffectKind::BloodPool, def.radius * (0.35f + 0.65f * std::min(1.0f, zone.time * 3.0f)) * 1.08f, 1.0f);
+            const float tPos = std::max(zone.time, 0.0f);
+            const float reach = def.radius * (0.35f + 0.65f * std::min(1.0f, tPos * 3.0f));
+            steady(EffectKind::BloodPool, reach * 1.08f, 1.0f);
             for (int k = 0; k < 3; ++k) {
-                const float turn = 2.4f * float(k) + 1.7f * std::floor(zone.time * 1.2f + float(k) * 0.4f), own = std::fmod(zone.time * 1.2f + float(k) * 0.4f, 1.0f);
-                b.burst(Element::Blood, around(turn, def.radius * (0.3f + 0.2f * float(k)), 0.25f), 0.55f, own).alpha = 0.8f * shown;
+                const float phase = tPos * 1.15f + float(k) * 0.37f;
+                const float own = std::fmod(phase, 1.0f);
+                const int cycle = int(std::floor(phase));
+                const float turn = 2.4f * float(k) + 1.7f * float(cycle);
+                EffectShape& spurt = b.burst(Element::Blood, around(turn, def.radius * (0.28f + 0.2f * float(k)), 0.24f), 0.52f, own);
+                spurt.seed = stableSeed(k + 23, cycle);
+                spurt.alpha = 0.82f * shown * std::sin(PI * std::clamp(own, 0.02f, 0.98f));
             }
+            for (int k = 0; k < 4; ++k) {
+                const float phase = tPos * 0.48f + float(k) * 0.618f;
+                const float own = std::fmod(phase, 1.0f);
+                const int cycle = int(std::floor(phase));
+                EffectShape& mist = b.add(EffectKind::Smoke, around(TURN * float(k) / 4.0f + 0.55f * tPos, reach * (0.28f + 0.42f * std::sin(PI * own)), 0.22f + 0.95f * own), 0.42f + 0.36f * own, own);
+                mist.color = {0.42f, 0.032f, 0.016f};
+                mist.seed = stableSeed(k + 31, cycle);
+                mist.alpha = 0.62f * shown * std::sin(PI * std::clamp(own, 0.02f, 0.98f));
+            }
+            const float pulse = std::fmod(tPos / 1.3f, 1.0f);
+            b.add(EffectKind::Shockwave, {}, reach, pulse).alpha = 0.32f * shown;
             break;
-        case ZoneKind::Sanctum:
+        }
+        case ZoneKind::Sanctum: {
             b.palette = RADIANCE;
-            steady(EffectKind::HolyGround, def.radius * (0.4f + 0.6f * std::min(1.0f, zone.time * 2.5f)), 1.0f);
-            steady(EffectKind::Rays, def.radius * 0.94f, 0.3f).height = 1.1f;
+            const float tPos = std::max(zone.time, 0.0f);
+            const float reach = def.radius * (0.4f + 0.6f * std::min(1.0f, tPos * 2.5f));
+            steady(EffectKind::HolyGround, reach, 1.0f);
+            steady(EffectKind::Rays, reach * 0.94f, 0.32f).height = 1.25f;
+            const float pulse = std::fmod(tPos / 1.4f, 1.0f);
+            b.add(EffectKind::Shockwave, {}, reach, pulse).alpha = 0.3f * shown;
             break;
+        }
         case ZoneKind::Judgement: {
             constexpr float SHINES = 0.8f, TALL = 16.0f;
             b.palette = RADIANCE;
@@ -1752,16 +1788,18 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
             if (since < 0) {
                 const float ripe = std::clamp(zone.time / def.fuse, 0.0f, 1.0f);
                 b.add(EffectKind::HolyGround, {}, def.radius, STEADY_RUNE_AGE).alpha = 0.35f + 0.65f * ripe;
-                b.lightShaft(0.1f + 0.3f * ripe, TALL, STEADY_RUNE_AGE, 0.3f + 0.6f * ripe);
+                b.lightShaft(0.1f + 0.3f * ripe, TALL, STEADY_RUNE_AGE, 0.25f + 0.48f * ripe);
                 break;
             }
             if (since >= SHINES) break;
             const float t = since / SHINES, spread = 1.0f - (1.0f - t) * (1.0f - t);
-            for (const float share : {1.0f, 0.55f, 0.25f}) b.lightShaft(def.radius * share * (1.0f - 0.6f * t), TALL, 0.1f + 0.9f * t);
-            b.rays(def.radius * (0.5f + 0.5f * spread), 5.0f * (1.0f - 0.5f * t), t).alpha = 0.9f;
+            b.lightShaft(def.radius * 1.0f * (1.0f - 0.6f * t), TALL, 0.1f + 0.9f * t, 0.42f);
+            b.lightShaft(def.radius * 0.55f * (1.0f - 0.6f * t), TALL, 0.1f + 0.9f * t, 0.58f);
+            b.lightShaft(def.radius * 0.25f * (1.0f - 0.6f * t), TALL, 0.1f + 0.9f * t, 0.72f);
+            b.rays(def.radius * (0.5f + 0.5f * spread), 5.0f * (1.0f - 0.5f * t), t).alpha = 0.85f;
             b.add(EffectKind::HolyGround, {}, def.radius * 1.1f, STEADY_RUNE_AGE).alpha = 1.0f - t;
-            b.burst(Element::Radiant, {0, 1.0f, 0}, def.radius * 0.8f, t);
-            b.add(EffectKind::Shockwave, {}, def.radius * 1.15f, t).alpha = 1.0f;
+            b.burst(Element::Radiant, {0, 1.0f, 0}, def.radius * 0.75f, t);
+            b.add(EffectKind::Shockwave, {}, def.radius * 1.15f, t).alpha = 0.95f;
             break;
         }
         case ZoneKind::Medic: {
@@ -1774,10 +1812,16 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
         case ZoneKind::Coil: {
             constexpr float TIP = 1.5f;
             b.palette = VOLT;
-            for (int k = 0; k < 2; ++k) b.burst(Element::Tech, {0, TIP, 0}, 0.7f - 0.2f * float(k), std::fmod(zone.time * 2.2f + 0.5f * float(k), 1.0f)).alpha = 0.9f * shown;
-            const float turn = 1.9f * std::floor(zone.time * 7.0f);
-            b.stream(Element::Tech, {0, TIP, 0}, around(turn, 0.9f, 0.05f), 0.2f, STEADY_RUNE_AGE, 0.75f * shown);
-            b.add(EffectKind::Shockwave, {}, std::min(def.radius, 6.0f), beat).alpha = 0.25f * shown;
+            const float tPos = std::max(zone.time, 0.0f);
+            EffectShape& halo = b.add(EffectKind::GearRing, {0, TIP, 0}, 0.44f, STEADY_RUNE_AGE);
+            halo.yaw = tPos * 1.4f, halo.alpha = 0.72f * shown;
+            for (int k = 0; k < 2; ++k) {
+                b.burst(Element::Tech, {0, TIP, 0}, 0.62f - 0.18f * float(k), std::fmod(tPos * 2.2f + 0.5f * float(k), 1.0f)).alpha = 0.82f * shown;
+                const float turn = 1.9f * std::floor(tPos * 6.5f + float(k) * 0.5f) + PI * float(k);
+                b.stream(Element::Tech, {0, TIP, 0}, around(turn, 0.95f + 0.25f * float(k), 0.06f), 0.18f, STEADY_RUNE_AGE, (0.76f - 0.14f * float(k)) * shown);
+            }
+            const float pulse = std::fmod(tPos / 1.1f, 1.0f);
+            b.add(EffectKind::Shockwave, {}, std::min(def.radius, 6.0f), pulse).alpha = 0.34f * shown;
             break;
         }
         case ZoneKind::Miasma: {
@@ -2237,10 +2281,11 @@ void appendFlourish(BodyFlourish kind, const EffectAnchor& anchor, Vec3 by, floa
         }
         case BodyFlourish::Saved: {
             Brush b{RADIANCE, anchor, out};
-            for (const float width : {1.3f, 0.6f}) b.lightShaft(width * anchor.scale, 11.0f, t);
-            b.rays(1.2f * anchor.scale, 3.4f, t).alpha = 0.9f;
-            b.burst(Element::Radiant, {0, CHEST * anchor.scale, 0}, 2.4f * anchor.scale, t);
-            b.add(EffectKind::Shockwave, {}, 3.0f, t).alpha = 0.9f;
+            b.lightShaft(1.3f * anchor.scale, 11.0f, t, 0.45f);
+            b.lightShaft(0.6f * anchor.scale, 11.0f, t, 0.68f);
+            b.rays(1.2f * anchor.scale, 3.4f, t).alpha = 0.85f;
+            b.burst(Element::Radiant, {0, CHEST * anchor.scale, 0}, 2.1f * anchor.scale, t);
+            b.add(EffectKind::Shockwave, {}, 3.0f, t).alpha = 0.85f;
             return;
         }
         case BodyFlourish::MendBeam: {

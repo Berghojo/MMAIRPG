@@ -187,45 +187,64 @@ void fortressProtocol(SkillPose& p, float t, const Def& d, float) {
 void lanternPulse(SkillPose& p, float t, const Def& d, float) {
     const Beats b(d);
     bothArms(p, t, b);
-    armR(p, track(t, {{0, 0.6f}, {b.wind, 0.75f}, {b.hit - 0.05f, 1.6f}, {b.hit, 1.95f, E::Out}, {b.recover, 1.8f}, {b.end, 0.6f}}),
-         track(t, {{0, -0.3f}, {b.wind, -0.7f}, {b.hit, -0.1f, E::Out}, {b.end, -0.3f}}), track(t, {{0, 0.9f}, {b.wind, 1.8f}, {b.hit, 0.25f, E::Out}, {b.end, 0.9f}}));
-    armL(p, track(t, {{0, 0.3f}, {b.wind, 1.0f}, {b.hit, 0.35f}, {b.end, 0.3f}}), track(t, {{0, 0.1f}, {b.wind, -0.1f}, {b.hit, 0.9f, E::Out}, {b.recover, 0.7f}, {b.end, 0.1f}}),
-         track(t, {{0, 0.6f}, {b.wind, 1.6f}, {b.hit, 0.3f}, {b.end, 0.6f}}));
-    p.chestYaw = track(t, {{0, 0}, {b.wind, -0.45f}, {b.hit, 0.3f, E::Out}, {b.end, 0}});
-    p.spinePitch = track(t, {{0, 0}, {b.wind, 0.2f}, {b.hit, -0.1f, E::Out}, {b.end, 0}});
-    p.drop = 0.1f * bump(0.0f, b.wind, b.wind, b.hit, t);
-    p.lunge = 0.08f * bump(b.wind, b.hit, b.recover, b.end, t);
-    strideLegs(p, t, d, {.reach = 0.26f, .lift = 0.08f, .steps = 2, .first = 1});
+    const float jolt = decayingShake(t, b.hit, 16.0f, 64.0f);
+    armR(p, track(t, {{0, 0.6f}, {b.wind, 0.55f}, {b.hit - 0.05f, 1.65f}, {b.hit, 2.08f, E::Out}, {b.recover, 1.88f}, {b.end, 0.6f}}) + 0.06f * jolt,
+         track(t, {{0, -0.3f}, {b.wind, -0.88f}, {b.hit, 0.14f, E::Out}, {b.recover, 0.04f}, {b.end, -0.3f}}),
+         track(t, {{0, 0.9f}, {b.wind, 1.85f}, {b.hit, 0.22f, E::Out}, {b.end, 0.9f}}),
+         track(t, {{0, 0}, {b.wind, 0.45f}, {b.hit, -0.52f, E::Out}, {b.end, 0}}));
+    armL(p, track(t, {{0, 0.3f}, {b.wind, 1.15f}, {b.hit, 0.42f}, {b.end, 0.3f}}),
+         track(t, {{0, 0.1f}, {b.wind, -0.25f}, {b.hit, 1.15f, E::Out}, {b.recover, 0.85f}, {b.end, 0.1f}}),
+         track(t, {{0, 0.6f}, {b.wind, 1.65f}, {b.hit, 0.28f}, {b.end, 0.6f}}));
+    p.chestYaw = track(t, {{0, 0}, {b.wind, -0.62f}, {b.hit, 0.48f, E::Out}, {b.recover, 0.34f}, {b.end, 0}});
+    p.spineRoll = track(t, {{0, 0}, {b.wind, -0.16f}, {b.hit, 0.18f, E::Out}, {b.end, 0}});
+    p.spinePitch = track(t, {{0, 0}, {b.wind, 0.24f}, {b.hit, -0.16f, E::Out}, {b.end, 0}}) + 0.04f * jolt;
+    p.headPitch = track(t, {{0, 0}, {b.wind, 0.14f}, {b.hit, -0.16f, E::Out}, {b.end, 0}});
+    p.drop = 0.18f * bump(0.0f, b.wind, b.wind, b.hit, t);
+    p.lunge = 0.15f * bump(b.wind, b.hit, b.recover, b.end, t);
+    strideLegs(p, t, d, {.reach = 0.3f, .lift = 0.09f, .steps = 2, .first = 1, .width = 0.08f});
 }
 
 void aetherInfusion(SkillPose& p, float t, const Def& d, float side) {
     const Beats b(d);
     bothArms(p, t, b);
-    armR(p, track(t, {{0, 0.6f}, {b.wind, 1.35f}, {b.hit - 0.06f, 1.85f}, {b.hit, 2.25f, E::Out}, {b.recover, 2.05f}, {b.end, 0.6f}}),
-         track(t, {{0, -0.3f}, {b.wind, -0.4f}, {b.hit, -0.22f, E::Out}, {b.end, -0.3f}}),
-         track(t, {{0, 0.7f}, {b.wind, 1.1f}, {b.hit, 0.35f, E::Out}, {b.end, 0.7f}}));
-    armL(p, track(t, {{0, 0.4f}, {b.wind * 0.6f, 0.95f}, {b.wind, 1.15f}, {b.hit - 0.08f, 0.85f}, {b.hit, 1.45f, E::Out}, {b.recover, 1.35f}, {b.end, 0.4f}}),
-         track(t, {{0, 0.1f}, {b.wind, -0.2f}, {b.hit - 0.08f, 0.5f}, {b.hit, 0.75f, E::Out}, {b.end, 0.1f}}),
-         track(t, {{0, 0.7f}, {b.wind, 1.6f}, {b.hit, 0.25f, E::Out}, {b.end, 0.7f}}));
-    p.chestYaw = track(t, {{0, 0}, {b.wind, 0.3f}, {b.hit, -0.35f, E::Out}, {b.end, 0}});
-    p.headPitch = 0.22f * bump(0.0f, 0.1f, b.wind, b.wind + 0.12f, t);
-    p.spineRoll = 0.14f * side * bump(b.wind, b.wind + 0.08f, b.arrive, b.arrive + 0.12f, t);
-    p.drop = 0.10f * bump(b.wind - 0.05f, b.wind + 0.05f, b.hit, b.recover, t);
-    strideLegs(p, t, d, {.forward = 0.1f, .side = -side, .reach = 0.27f, .lift = 0.1f, .steps = 2, .first = side > 0 ? 0 : 1, .width = 0.08f});
+    armR(p, track(t, {{0, 0.6f}, {b.wind, 1.38f}, {b.hit - 0.06f, 1.92f}, {b.hit, 2.32f, E::Out}, {b.recover, 2.12f}, {b.end, 0.6f}}),
+         track(t, {{0, -0.3f}, {b.wind, -0.58f}, {b.hit, -0.18f, E::Out}, {b.end, -0.3f}}),
+         track(t, {{0, 0.7f}, {b.wind, 1.25f}, {b.hit, 0.28f, E::Out}, {b.end, 0.7f}}),
+         track(t, {{0, 0}, {b.wind, 0.4f}, {b.hit, -0.42f * side, E::Out}, {b.end, 0}}));
+    armL(p, track(t, {{0, 0.4f}, {b.wind * 0.6f, 1.02f}, {b.wind, 1.24f}, {b.hit - 0.08f, 0.92f}, {b.hit, 1.55f, E::Out}, {b.recover, 1.4f}, {b.end, 0.4f}}),
+         track(t, {{0, 0.1f}, {b.wind, -0.28f}, {b.hit - 0.08f, 0.58f}, {b.hit, 0.92f, E::Out}, {b.end, 0.1f}}),
+         track(t, {{0, 0.7f}, {b.wind, 1.65f}, {b.hit, 0.22f, E::Out}, {b.end, 0.7f}}));
+    p.chestYaw = track(t, {{0, 0}, {b.wind, 0.42f}, {b.hit, -0.46f, E::Out}, {b.recover, -0.32f}, {b.end, 0}});
+    p.spinePitch = track(t, {{0, 0}, {b.wind, 0.16f}, {b.hit, -0.14f, E::Out}, {b.end, 0}});
+    p.headPitch = track(t, {{0, 0}, {b.wind, 0.22f}, {b.hit, -0.1f, E::Out}, {b.end, 0}});
+    p.spineRoll = 0.22f * side * bump(b.wind, b.wind + 0.08f, b.arrive, b.arrive + 0.12f, t);
+    p.drop = 0.16f * bump(b.wind - 0.05f, b.wind + 0.05f, b.hit, b.recover, t);
+    p.lunge = 0.1f * bump(b.wind, b.hit, b.recover, b.end, t);
+    strideLegs(p, t, d, {.forward = 0.12f, .side = -side, .reach = 0.3f, .lift = 0.11f, .steps = 2, .first = side > 0 ? 0 : 1, .width = 0.1f});
 }
 
 void restorationBeacon(SkillPose& p, float t, const Def& d, float) {
     const Beats b(d);
     bothArms(p, t, b);
+    const float lift = std::max(b.wind + 0.05f, b.arrive - 0.1f);
     const float crouch = bump(0.0f, b.wind * 0.7f, b.wind, b.wind + 0.1f, t);
-    const float plant = bump(b.arrive - 0.1f, b.hit, b.recover, b.end, t);
-    armL(p, track(t, {{0, 0.4f}, {b.wind, 0.55f}, {b.arrive - 0.1f, 1.3f}, {b.hit, 0.72f, E::In}, {b.recover, 0.7f}, {b.end, 0.4f}}), track(t, {{0, 0.1f}, {b.hit, -0.12f}, {b.end, 0.1f}}),
-         track(t, {{0, 0.7f}, {b.wind, 1.6f}, {b.hit, 0.15f, E::In}, {b.end, 0.7f}}));
-    armR(p, track(t, {{0, 0.6f}, {b.wind, 0.2f}, {b.hit, 1.1f}, {b.recover, 1.5f}, {b.end, 0.6f}}), -0.4f, 0.8f);
-    p.spinePitch = 0.45f * crouch + 0.62f * plant;
-    p.headPitch = -0.15f * crouch - 0.1f * plant;
-    p.drop = 0.3f * crouch + 0.38f * plant;
-    strideLegs(p, t, d, {.reach = 0.36f, .lift = 0.12f, .steps = 3, .first = 1});
+    const float hoist = bump(b.wind * 0.6f, lift, lift, b.hit, t);
+    const float plant = bump(b.arrive - 0.08f, b.hit, b.recover, b.end, t);
+    const float jolt = decayingShake(t, b.hit, 16.0f, 68.0f);
+    armL(p, track(t, {{0, 0.4f}, {b.wind, 0.52f}, {lift, 1.65f}, {b.hit, 0.68f, E::In}, {b.recover, 0.66f}, {b.end, 0.4f}}) + 0.06f * jolt,
+         track(t, {{0, 0.1f}, {b.wind, 0.38f}, {lift, 0.24f}, {b.hit, -0.22f, E::In}, {b.end, 0.1f}}),
+         track(t, {{0, 0.7f}, {b.wind, 1.65f}, {lift, 0.45f}, {b.hit, 0.18f, E::In}, {b.end, 0.7f}}));
+    armR(p, track(t, {{0, 0.6f}, {b.wind, 0.15f}, {lift, 1.85f}, {b.hit, 1.22f, E::In}, {b.recover, 1.48f}, {b.end, 0.6f}}) + 0.07f * jolt,
+         track(t, {{0, -0.3f}, {b.wind, -0.82f}, {lift, -0.52f}, {b.hit, -0.28f, E::In}, {b.end, -0.3f}}),
+         track(t, {{0, 0.8f}, {b.wind, 1.35f}, {lift, 0.35f}, {b.hit, 0.42f, E::In}, {b.end, 0.8f}}),
+         track(t, {{0, 0}, {b.wind, 0.55f}, {lift, 0.25f}, {b.hit, -0.48f, E::In}, {b.end, 0}}));
+    p.chestYaw = track(t, {{0, 0}, {b.wind, -0.42f}, {lift, -0.26f}, {b.hit, 0.46f, E::In}, {b.recover, 0.36f}, {b.end, 0}});
+    p.spineRoll = track(t, {{0, 0}, {b.wind, -0.16f}, {b.hit, 0.22f, E::In}, {b.recover, 0.16f}, {b.end, 0}});
+    p.spinePitch = 0.38f * crouch - 0.16f * hoist + 0.64f * plant + 0.05f * jolt;
+    p.headPitch = -0.18f * crouch - 0.16f * hoist - 0.12f * plant;
+    p.drop = 0.28f * crouch + 0.42f * plant;
+    p.lunge = 0.12f * plant;
+    strideLegs(p, t, d, {.reach = 0.38f, .lift = 0.13f, .steps = 3, .first = 1, .width = 0.12f});
     p.footPitch[1] += 0.7f * plant * p.legOverride;
 }
 
@@ -233,29 +252,46 @@ void emergencyWard(SkillPose& p, float t, const Def& d, float) {
     const Beats b(d);
     bothArms(p, t, b);
     const float hop = arc(t, b.wind, b.arrive);
-    p.hop = 0.24f * hop;
-    armR(p, track(t, {{0, 0.6f}, {b.wind, 1.2f}, {b.arrive - 0.06f, 1.0f}, {b.hit, 1.9f, E::Out}, {b.recover, 1.8f}, {b.end, 0.6f}}), track(t, {{0, -0.3f}, {b.hit, -0.55f}, {b.end, -0.3f}}), 0.5f);
-    armL(p, track(t, {{0, 0.4f}, {b.wind, 1.5f, E::Out}, {b.arrive, 1.55f}, {b.recover, 1.5f}, {b.end, 0.4f}}), track(t, {{0, 0.1f}, {b.hit, 0.35f}, {b.end, 0.1f}}), track(t, {{0, 0.7f}, {b.wind, 0.25f}, {b.end, 0.7f}}));
-    p.spinePitch = track(t, {{0, 0}, {b.wind, 0.28f}, {b.wind + 0.08f, -0.22f, E::Out}, {b.arrive, 0.32f}, {b.recover, 0.15f}, {b.end, 0}});
-    p.drop = track(t, {{0, 0}, {b.wind, 0.2f}, {b.wind + 0.08f, 0.0f}, {b.arrive, 0.1f}, {b.arrive + 0.06f, 0.28f, E::Out}, {b.end, 0}});
+    const float jolt = decayingShake(t, b.hit, 15.0f, 62.0f);
+    p.hop = 0.28f * hop;
+    armR(p, track(t, {{0, 0.6f}, {b.wind, 1.35f}, {b.arrive - 0.06f, 1.12f}, {b.hit, 2.05f, E::Out}, {b.recover, 1.88f}, {b.end, 0.6f}}) + 0.06f * jolt,
+         track(t, {{0, -0.3f}, {b.wind, -0.68f}, {b.hit, -0.78f, E::Out}, {b.recover, -0.62f}, {b.end, -0.3f}}),
+         track(t, {{0, 0.7f}, {b.wind, 1.25f}, {b.hit, 0.22f, E::Out}, {b.end, 0.7f}}),
+         track(t, {{0, 0}, {b.wind, 0.42f}, {b.hit, -0.52f, E::Out}, {b.end, 0}}));
+    armL(p, track(t, {{0, 0.4f}, {b.wind, 1.62f, E::Out}, {b.arrive, 1.68f}, {b.recover, 1.52f}, {b.end, 0.4f}}),
+         track(t, {{0, 0.1f}, {b.wind, 0.18f}, {b.hit, 0.95f, E::Out}, {b.recover, 0.78f}, {b.end, 0.1f}}),
+         track(t, {{0, 0.7f}, {b.wind, 0.45f}, {b.hit, 0.2f, E::Out}, {b.end, 0.7f}}));
+    p.chestYaw = track(t, {{0, 0}, {b.wind, -0.34f}, {b.arrive - 0.06f, -0.18f}, {b.hit, 0.36f, E::Out}, {b.recover, 0.24f}, {b.end, 0}});
+    p.spineRoll = track(t, {{0, 0}, {b.wind, -0.14f}, {b.hit, 0.18f, E::Out}, {b.recover, 0.12f}, {b.end, 0}});
+    p.spinePitch = track(t, {{0, 0}, {b.wind, 0.34f}, {b.wind + 0.08f, -0.26f, E::Out}, {b.arrive, 0.36f}, {b.recover, 0.14f}, {b.end, 0}}) + 0.04f * jolt;
+    p.headPitch = track(t, {{0, 0}, {b.wind, 0.18f}, {b.wind + 0.08f, -0.22f, E::Out}, {b.hit, -0.12f}, {b.end, 0}});
+    p.drop = track(t, {{0, 0}, {b.wind, 0.24f}, {b.wind + 0.08f, 0.0f}, {b.arrive, 0.12f}, {b.arrive + 0.06f, 0.32f, E::Out}, {b.end, 0}});
     p.legOverride = bump(b.wind - 0.05f, b.wind + 0.02f, b.arrive + 0.06f, b.recover + 0.1f, t);
-    feet(p, 0.16f + 0.24f * hop, -0.3f + 0.2f * hop, 0.05f, -0.05f);
-    p.footLift[0] = 0.18f * hop;
-    p.footLift[1] = 0.12f * hop;
-    p.footPitch[1] = 0.35f * bump(b.arrive - 0.05f, b.arrive, b.recover, b.end, t);
+    feet(p, 0.16f + 0.26f * hop, -0.3f + 0.22f * hop, 0.08f, -0.08f);
+    p.footLift[0] = 0.22f * hop;
+    p.footLift[1] = 0.14f * hop;
+    p.footPitch[1] = 0.38f * bump(b.arrive - 0.05f, b.arrive, b.recover, b.end, t);
 }
 
 void lifelineProtocol(SkillPose& p, float t, const Def& d, float) {
     const Beats b(d);
     bothArms(p, t, b);
+    const float gather = bump(0.0f, b.wind * 0.65f, b.wind * 0.85f, b.wind + 0.08f, t);
     const float raised = bump(0.05f, b.wind, b.recover, b.end, t);
-    const float beat = std::sin((t - b.wind) / 0.15f * TAU) * bump(b.wind, b.wind + 0.05f, b.arrive, b.recover, t);
-    armR(p, lerpf(0.6f, 2.75f, raised) + 0.06f * beat, lerpf(-0.3f, -0.24f, raised), lerpf(0.9f, 0.35f, raised));
-    armL(p, lerpf(0.4f, 1.1f, raised), lerpf(0.1f, 0.85f, raised) + 0.06f * beat, lerpf(0.7f, 0.5f, raised));
-    p.spinePitch = -0.14f * raised;
-    p.headPitch = -0.24f * raised;
-    p.chestYaw = 0.12f * raised;
-    strideLegs(p, t, d, {.reach = 0.36f, .lift = 0.11f, .steps = 5, .first = 0});
+    const float beat = std::sin((t - b.wind) / 0.16f * TAU) * bump(b.wind, b.wind + 0.06f, b.arrive, b.recover, t);
+    armR(p, lerpf(0.6f, 2.85f, raised) - 0.35f * gather + 0.08f * beat,
+         lerpf(-0.3f, -0.2f, raised) - 0.25f * gather,
+         lerpf(0.9f, 0.22f, raised) + 0.45f * gather,
+         lerpf(0.0f, -0.45f, raised) + 0.1f * beat);
+    armL(p, lerpf(0.4f, 1.32f, raised) + 0.05f * beat,
+         lerpf(0.1f, 1.08f, raised) + 0.08f * beat,
+         lerpf(0.7f, 0.32f, raised));
+    p.spinePitch = 0.24f * gather - 0.24f * raised + 0.04f * beat;
+    p.headPitch = 0.16f * gather - 0.32f * raised;
+    p.chestYaw = -0.24f * gather + 0.28f * raised + 0.05f * beat;
+    p.spineRoll = -0.12f * gather + 0.14f * raised;
+    p.drop = 0.2f * gather + 0.08f * raised;
+    strideLegs(p, t, d, {.reach = 0.38f, .lift = 0.12f, .steps = 5, .first = 0, .width = 0.12f});
 }
 
 void twinArc(SkillPose& p, float t, const Def& d, float side) {
