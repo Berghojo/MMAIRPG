@@ -30,6 +30,7 @@ struct AttackStep {
     float waveRange = 0;   // metres the cut flies on as a blade wave, 0 = melee only
     float waveWidth = 0;   // half its width
     float heal = 0;        // LanternStaff "Funkenglut": heals the lowest ally in range once per hitting step
+    int notches = 0;
     float duration() const { return windup + active + recovery; }
 };
 

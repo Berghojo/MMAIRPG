@@ -297,6 +297,10 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Frozen bodies and clones wear `ICE_MATERIAL` (DYNAMIC_FS) or `PBR_ICE`, frozen ground is `EffectKind::IceSheet`; all take their brightness from `iceLight()` (glsl.hpp, eye exposure on texture unit **27**).
   Look at a path in a real fight with `--simulate arena --selbstkampf --entwicklung 0/0/3`.
   What an evolved effect sounds like follows from what it does, not from its ability: `evolvedSound` / `blastNature` (sound_cues.hpp; steam, fire and frost for the Ronin, else the element of the class). A new effect or zone kind needs its row there.
+- The Klinge (`assets/abilities/klinge.json`, `game/sim/blade_sim.cpp`): notches (`fx.notches`, stat `notches`, `AttackStep::notches`; the 5th ruptures via `bladeMoments_`, event `ruptured`), cue `hunt` hops behind the next
+  enemy (`huntNext`, stat `huntRange`), cue `reap` harvests notches. Paths of every web: `storm` (chains, charges, `flash`), `venom` (`fx.venom`: slow from `VENOM_LAMES`, weaker from `VENOM_WEAKENS`, breakdown at `VENOM_COLLAPSE`,
+  events `collapsed` and `poison_death`, effects `venom` and `erupt`, zone `miasma`) and `steam` (`fx.pressure`: haste and damage per point, let out by effect `vent`). Never let `ruptured` lay notches, it would feed itself.
+  `flash` may not hang on events in the middle of a blow. `abilityElement` and `blastNature` map the paths to lightning, nature and steam. HUD: pips in `action_bar.cpp` and `drawWounds` (`enemy_hud.cpp`).
 - Larger-than-life picture of the player's own hero only (never bots, allies or enemies; `Game::dramatic`): `game/content/battle_drama.*` (pure, tested: which event opens an impact frame,
   at most one per 0.8 s against flicker, speed lines, brush strokes, limb smear) and `game/battle_view.cpp` (afterimages = copies of bones and instances with `AFTERIMAGE_MATERIAL`, shared with
   `AFTERIMAGE` in DYNAMIC_FS). Impact frame, speed lines and edge blur are drawn in `TONEMAP_FS` from `Renderer::drama`. The Escape menu entry "KAMPFEFFEKTE" (voll, ruhig = no flashes, aus) is saved.

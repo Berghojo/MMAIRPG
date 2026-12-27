@@ -44,8 +44,9 @@ struct BodyCondition {
     AbilityId wound = AbilityId::None;
     bool chilled = false, dazed = false, shielded = false, untouchable = false, marked = false, frozen = false;
     float heat = 0;
+    int venom = 0, notches = 0, pressure = 0;
     EffectPalette shell;
-    bool any() const { return wound != AbilityId::None || chilled || dazed || shielded || untouchable || marked || frozen || heat > 0; }
+    bool any() const { return wound != AbilityId::None || chilled || dazed || shielded || untouchable || marked || frozen || heat > 0 || venom > 0 || notches > 0 || pressure > 0; }
 };
 BodyCondition bodyCondition(const Actor& a);
 void appendCondition(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);

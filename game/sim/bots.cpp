@@ -297,10 +297,10 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
             }
             case ClassId::Klinge: {
                 const bool burst = focus->kind == EnemyKind::Boss || focus->kind == EnemyKind::Brute || near >= 3;
-                if (interruptible(focus) && inReach(3) && ready(3)) cast(3, focus);
-                else if (fd > 4.5f && fd < cd.skills[1].range && ready(1)) cast(1, focus);
-                else if (burst && fd < cd.skills[4].radius && ready(4)) cast(4, focus);
-                else if (focus->target == a.id && fd < 3.0f && a.hp < a.maxHp * 0.7f && ready(3)) cast(3, focus);
+                const bool pressed = focus->target == a.id && fd < 3.2f;
+                if (pressed && ready(3)) cast(3, focus);
+                else if (fd > 3.5f && fd < cd.skills[1].range && ready(1)) cast(1, focus);
+                else if (burst && fd < cd.skills[4].huntRange * 0.7f && ready(4)) cast(4, focus);
                 else if ((near >= 2 || focus->kind == EnemyKind::Boss) && fd < cd.skills[2].radius && ready(2)) cast(2, focus);
                 else if (inReach(0) && ready(0)) cast(0, focus);
                 break;

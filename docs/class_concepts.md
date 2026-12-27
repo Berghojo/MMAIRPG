@@ -76,11 +76,13 @@ answer.
 
 | Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD |
 |---|---|---|---|---|---|
-| 1 | Zwillingsbogen (`twin_arc`) | diagonal cross step | 2 m | Diagonal 2 m: zwei Schnitte zu 12, Blutung 3 s | 1 s |
-| 2 | Schattenschritt (`shadowstep`) | teleport | 5 m | Sprung durch die Schatten 5 m, trifft den ganzen Weg | 7 s |
-| 3 | Wirbelsturm (`whirlwind`) | travelling spin | 3 m | Wandernder Wirbel 3 m: vier Treffer zu 9 rundum | 10 s |
-| 4 | Phantomwacht (`phantom_guard`) | guarded evasive step, counter | 1.5 m | Ausweichschritt 1,5 m: 80 % Schutz 1 s, Konterhieb | 8 s |
-| 5 | Finsternistanz (`eclipse_dance`) | arcing combo, execute | 4 m | Bogen 4 m: fuenf Hiebe, Finale; stark unter 35 % | 60 s |
+| 1 | Zwillingsbogen (`twin_arc`) | diagonal cross step, two notches | 2 m | Zwei Schnitte mit je 15 Schaden und je 1 Kerbe | 3 s |
+| 2 | Schattenschritt (`shadowstep`) | teleport behind the target | 5 m | Sprung hinter das Ziel, 18 Schaden und 1 Kerbe | 8 s |
+| 3 | Wirbelsturm (`whirlwind`) | spin while walking freely | free | Wirbel im Laufen: 5-mal 8 Schaden und 1 Kerbe | 10 s |
+| 4 | Phantomwacht (`phantom_guard`) | evasive step into a parry, answer from behind the attacker | 1.5 m | 1,2 s Parade: hinter den Angreifer, 26 Schaden | 8 s |
+| 5 | Finsternistanz (`eclipse_dance`) | leaps from enemy to enemy, reaps the notches, execute | free | 8 Spruenge zu Gegnern, dann die Kerbenernte | 24 s |
+
+Notches (`fx.notches`) tie the kit together: the fifth tears a body open. The three paths of every web are lightning (`storm`), poison (`venom`) and steam (`steam`), see README.
 
 ## Schuetze - the steam-rifle marksman (ranged damage, "Fernkampf")
 

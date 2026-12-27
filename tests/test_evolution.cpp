@@ -315,7 +315,7 @@ TEST("Entwicklung: jede Kombination zeichnet gueltige Bilder und nennt ihre Wirk
             const AbilityTrigger& t = def.triggers[size_t(k)];
             const size_t before = shapes.size();
             AbilityVisualController::appendTrigger(def, k, t.vfx, anchor, {2, 1, 0}, 0.1f, shapes);
-            report(shapes.size() > before, named(a, build) + ": Ausloeser ohne Bild");
+            report(shapes.size() > before, named(a, build) + ": Ausloeser ohne Bild (" + triggerEffectName(t.effect) + ")");
         }
         for (int part = def.zone.kind == ZoneKind::None ? 1 : 0; part <= def.zoneCount; ++part) {
             AbilityZone zone;
@@ -745,7 +745,8 @@ TEST("Entwicklung: Meisterschaft laesst jede Faehigkeit sichtbar wachsen und am 
                     if (!growing.has(n) && a.opens(growing, n)) growing = growing.withNode(n), grew = true;
             }
             std::vector<EffectShape> out;
-            AbilityVisualController::appendLayers(abilityDef(a.base.id, growing), 0.7f, {}, {0, 1}, out);
+            const SkillDef& grown = abilityDef(a.base.id, growing);
+            AbilityVisualController::appendLayers(grown, std::min(0.7f, 0.5f * grown.length), {}, {0, 1}, out);
             ++tier;
             report(masteryTier(growing) == tier && out.size() > shapes, a.base.key + std::string(" Stufe ") + std::to_string(tier));
             shapes = out.size();
@@ -905,16 +906,19 @@ TEST("Entwicklung: Zustaende und Treffer am Koerper zeichnen gueltige Bilder") {
         shapes.clear();
     };
     for (const float time : {0.0f, 0.37f, 12.6f}) {
-        for (int k = 0; k < 5; ++k) {
+        for (int k = 0; k < 8; ++k) {
             BodyCondition c;
             CHECK(!c.any());
             if (k == 0) c.wound = AbilityId::Shadowstep;
             c.chilled = k == 1, c.dazed = k == 2, c.shielded = k == 3, c.untouchable = k == 4;
+            if (k == 5) c.venom = 9;
+            if (k == 6) c.notches = 4;
+            if (k == 7) c.pressure = MAX_PRESSURE;
             appendCondition(c, time, {}, shapes);
             sound("Zustand");
         }
     }
-    for (const BodyFlourish kind : {BodyFlourish::LifeSteal, BodyFlourish::Knocked, BodyFlourish::Finisher, BodyFlourish::Revival, BodyFlourish::Frozen, BodyFlourish::Shattered, BodyFlourish::Swapped}) {
+    for (const BodyFlourish kind : {BodyFlourish::LifeSteal, BodyFlourish::Knocked, BodyFlourish::Finisher, BodyFlourish::Revival, BodyFlourish::Frozen, BodyFlourish::Shattered, BodyFlourish::Swapped, BodyFlourish::Ruptured, BodyFlourish::Collapsed, BodyFlourish::Flashed}) {
         for (const float t : {0.2f, 0.5f, 0.8f}) {
             appendFlourish(kind, {}, {2, 0, 1}, t * flourishLife(kind), shapes);
             sound("Treffer");
@@ -939,7 +943,10 @@ TEST("Entwicklung: Lebensraub, Rueckstoss, Gnadenstoss und Wiederbelebung melden
         }
         return false;
     };
-    CHECK(seen("twin_arc", BodyFlourish::LifeSteal, false));
+    CHECK(seen("eclipse_dance", BodyFlourish::LifeSteal, false));
+    CHECK(seen("twin_arc", BodyFlourish::Ruptured, false));
+    CHECK(seen("twin_arc", BodyFlourish::Collapsed, false));
+    CHECK(seen("eclipse_dance", BodyFlourish::Flashed, false));
     CHECK(seen("piston_strike", BodyFlourish::Knocked, false));
-    CHECK(seen("phantom_guard", BodyFlourish::Finisher, true));
+    CHECK(seen("eclipse_dance", BodyFlourish::Finisher, true));
 }

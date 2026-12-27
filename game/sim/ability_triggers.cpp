@@ -92,6 +92,7 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
     uint8_t& fired = owner.triggered[size_t(m.slot)][size_t(index)];
     if (t.limit > 0 && fired >= t.limit) return;
     const bool lent = owner.fx.armorBy != 0 && owner.fx.armorBy != owner.id && m.def.id == owner.fx.armorFrom;
+    if (t.effect == TriggerEffect::Vent && owner.fx.pressure < std::max(1, int(t.amount))) return;
     if (fired < UINT8_MAX && !lent) ++fired;
     const Actor* burning = t.effect == TriggerEffect::Consume ? find(m.subject) : nullptr;
     if (announce && (t.effect != TriggerEffect::Consume || (burning && burning->fx.bleedTime > 0))) {
@@ -154,6 +155,14 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
             break;
         case TriggerEffect::Frost:
         case TriggerEffect::Freeze: chill(owner, m, t); break;
+        case TriggerEffect::Notch:
+        case TriggerEffect::Venom: spreadOver(owner, m, t); break;
+        case TriggerEffect::Erupt: eruptVenom(owner, m, t); break;
+        case TriggerEffect::Pressure: buildPressure(owner, t.count); break;
+        case TriggerEffect::Vent: ventPressure(owner, m, t); break;
+        case TriggerEffect::Flash:
+            if (const Actor* o = find(m.subject); o && hostileTo(owner, *o) && length(flat(o->anim.pos) - flat(owner.anim.pos)) <= t.radius) hopBehind(owner, *o, owner.anim.pos);
+            break;
         case TriggerEffect::ShareArmor: shareArmor(owner, m, t.radius); break;
         case TriggerEffect::Relieve: relieve(owner, m, t); break;
         case TriggerEffect::Decoy:
@@ -295,7 +304,9 @@ void WorldSim::raiseRing(Actor& owner, const SkillDef& sk, int slot, float reach
 }
 
 void WorldSim::answeringStrike(Actor& owner, const EvolvedMoment& m) {
-    owner.anim.yaw = std::atan2(m.direction.x, m.direction.y);
+    const Actor* o = m.subject ? find(m.subject) : nullptr;
+    const Vec2 towards = o && hostileTo(owner, *o) ? unitOr(flat(o->anim.pos) - flat(owner.anim.pos), m.direction) : m.direction;
+    owner.anim.yaw = std::atan2(towards.x, towards.y);
     strike(owner, m.def, m.slot, m.def.radius, m.def.halfAngle, m.share);
 }
 
@@ -325,6 +336,7 @@ void WorldSim::evolvedHit(Actor& owner, Actor& victim, const EvolvedMoment& m, c
         return;
     }
     setAlight(owner, victim, m.def, t.burn, t.burnTime);
+    addVenom(owner, victim, t.venom, m.def, m.slot);
     if (t.stun <= 0 && t.slow <= 0 && t.knockback <= 0) return;
     applyControl(owner.id, victim, t.stun, t.slow, t.slowTime, t.knockback, unitOr(flat(victim.anim.pos) - flat(m.where), m.direction));
 }
