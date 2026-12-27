@@ -114,7 +114,10 @@ README.md (German) describes features and architecture; this file covers how to 
 - Three more sets per class follow `docs/concept/set_{kupfer,koenigsgold,nachtstahl}.png` (`outfits/set_themes.py`, `MM_PIECES=nacht.klinge.coat,...`; assets
   `{kupfer,koenig,nacht}_<class>_<piece>_{m,f}`, items `IT_{COPPER,ROYAL,NIGHT}_*`). `game/content/class_sets.*` holds their palette, headgear and
   `wearClassSet`; pieces bring their own colours (`classSetColour`) unless the player recolours them.
-  Worn with a set top, weapons take the set's shape (`weapons/<prefix>_<name>.mmm`, `tools/blender/weapons/set_weapons.py`). Look at them with `--set kupfer|koenigsgold|nachtstahl`.
+  Worn with a set top, weapons take the set's shape (`weapons/<prefix>_<name>.mmm`, `tools/blender/weapons/set_weapons.py`). Look at them with `--set kupfer|koenigsgold|nachtstahl|rubinglut`.
+  The fourth set Rubinglut (`docs/concept/set_rubinglut.png`, `outfits/set_rubin.py`, `MM_PIECES=klinge.coat,trousers,...`, assets `rubin_*`, items `IT_RUBY_*`) is sleeveless and is the only one with a row of its
+  own for the Ronin (`weapons/rubin_katana.py`); trousers and boots are shared by all classes. Item ids of the sets are not contiguous: go through `setPieceOf` / `itemOf` (class_sets.cpp).
+  Glow colours darker than 0.65 keep their hue in the core instead of burning out to white (`whiteCore`, shaders_mesh.hpp).
 - Beards (`tools/blender/hair/beard_styles.py`: short, groomed, full, goatee) are short strips rooted in the real face; export it first with
   `mm_charview --archetype 6 --naked --body-obj build/outfit_reference/face_m.obj` (archetype 4 for `face_f.obj`; the `.head` file holds the
   `headPoint` mapping). The skin's beard shadow fills the gaps (`GROWN_BEARD_COVERAGE`, shaders_mesh.hpp).

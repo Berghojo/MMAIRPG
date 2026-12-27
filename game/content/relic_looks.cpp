@@ -102,7 +102,7 @@ void wearRelicSet(Appearance& a, int collection, int embellishment) {
     if (!isModelledSetItem(a.item(EQ_TOP))) return;
     constexpr int CLASS_OF_PIECES[RELIC_CLASSES] = {MARKSMAN, BULWARK, MEDIC, SHADE};
     constexpr int PIECES_PER_CLASS = 4;
-    const int look = collection * RELIC_CLASSES + CLASS_OF_PIECES[(classPieceOf(a.item(EQ_TOP)) - IT_MARKSMAN_COAT) / PIECES_PER_CLASS % RELIC_CLASSES];
+    const int look = collection * RELIC_CLASSES + CLASS_OF_PIECES[(standardPieceOf(a.item(EQ_TOP)) - IT_MARKSMAN_COAT) / PIECES_PER_CLASS % RELIC_CLASSES];
     for (EquipSlot slot : {EQ_HEAD, EQ_SHOULDERS, EQ_TOP, EQ_TROUSERS, EQ_SHOES}) wearRelic(a, slot, look, embellishment);
     if (a.weapon() != Weapon::GreatKatana) wearRelic(a, EQ_WEAPON, look, embellishment);
 }

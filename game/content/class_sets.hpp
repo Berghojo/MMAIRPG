@@ -8,7 +8,7 @@
 
 namespace game {
 
-enum class ClassSet : uint8_t { Messing, Kupfer, Koenigsgold, Nachtstahl, Count };
+enum class ClassSet : uint8_t { Messing, Kupfer, Koenigsgold, Nachtstahl, Rubinglut, Count };
 
 const char* classSetName(ClassSet set);
 /** Prefix of the set's own weapon files; a weapon without such a file keeps the standard shape. */
@@ -17,8 +17,7 @@ bool parseClassSet(std::string_view text, ClassSet& out);
 
 /** The set a hand-modelled class piece belongs to; empty for every other item. */
 std::optional<ClassSet> classSetOf(int item);
-/** The piece of the class sets that stands in the same place: the Sichelkessel pieces share the Schuetze's row. */
-int classPieceOf(int item);
+int standardPieceOf(int item);
 /** Palette index a set piece brings along for a material slot; empty when the piece keeps the wearer's colour. */
 std::optional<int> classSetColour(int item, CharSlot slot);
 /** The modelled headgear a set puts in place of the plain hat, cap or helm; `asset` is null when the item keeps its own. */

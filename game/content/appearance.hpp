@@ -77,7 +77,7 @@ enum class Hair : uint8_t { Bald, Cropped, SweptBack, Mohawk, Long, Braid, Topkn
 enum class FacialHair : uint8_t { None, MuttonChops, FullBeard, Goatee, Moustache, Stubble, ShortBeard, GroomedBeard, BraidedBeard, Count };
 
 // Sculpt pieces: what an equipment item looks like (items.hpp maps item ids to a piece + variant).
-enum class Headwear : uint8_t { None, Goggles, TopHat, Bowler, FlatCap, Hood, Respirator, IronHelm, DomeHelm, WideHat, GunnerHat, Circlet, PlagueMask, Count };
+enum class Headwear : uint8_t { None, Goggles, TopHat, Bowler, FlatCap, Hood, Respirator, IronHelm, DomeHelm, WideHat, GunnerHat, Circlet, PlagueMask, HalfMask, Count };
 enum class Torso : uint8_t { None, Shirt, Waistcoat, Greatcoat, Jacket, Apron, Plated, Robe, Rags, Corset, FieldCoat, LeatherArmour, Duster, Count };
 enum class Legwear : uint8_t { None, Trousers, Breeches, Skirt, Leggings, Greaves, Count };
 enum class Footwear : uint8_t { None, Boots, WorkBoots, HighBoots, Count };

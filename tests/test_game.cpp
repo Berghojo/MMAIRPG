@@ -1545,7 +1545,7 @@ TEST("Klassen: jedes modellierte Set sitzt an Mann und Frau, voll ausgearbeitet 
     constexpr size_t FEWEST_NEAR_TRIANGLES = 1000;
     for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
         const game::HumanBody body = game::buildHumanBody(game::archetypeAppearance(archetype));
-        for (int item = game::IT_MARKSMAN_COAT; item <= game::IT_SICKLE_PAULDRONS; ++item) {
+        for (int item = game::IT_MARKSMAN_COAT; item <= game::IT_RUBY_RONIN_PAULDRONS; ++item) {
             if (!game::isModelledSetItem(item)) continue;
             const game::GarmentAsset* garment = game::garmentFor(item, archetype == game::Archetype::Gunslinger, body);
             CHECK(garment != nullptr);
@@ -1604,6 +1604,16 @@ TEST("Klassen: der Ronin traegt das Sichelkessel-Set, das auch dem Schuetzen pas
         game::Appearance night = look;
         game::wearClassSet(night, game::ClassSet::Nachtstahl);
         CHECK_EQ(night.item(game::EQ_TOP), int(game::IT_NIGHT_MARKSMAN_COAT));
+        game::Appearance ruby = night;
+        game::wearClassSet(ruby, game::ClassSet::Rubinglut);
+        for (int piece = 0; piece < 4; ++piece) {
+            const int item = game::IT_RUBY_RONIN_COAT + piece;
+            CHECK_EQ(ruby.item(game::itemInfo(item).slot), item);
+            CHECK_EQ(game::standardPieceOf(item), game::IT_MARKSMAN_COAT + piece);
+        }
+        CHECK_EQ(ruby.item(game::EQ_HEAD), int(game::IT_HALF_MASK));
+        game::wearClassSet(ruby, game::ClassSet::Messing);
+        CHECK_EQ(ruby.item(game::EQ_TOP), int(game::IT_SICKLE_COAT));
         int scabbard = 0;
         for (const game::RigidPart& part : allCharacters()[size_t(archetype)].rigid) scabbard += part.bone == rig.chest && part.hand == 0 && part.stowBone < 0;
         CHECK(scabbard >= 3);
@@ -4684,6 +4694,10 @@ TEST("Handmodellierte Waffen: jede LOD-Stufe guenstiger als die naehere, im Waff
             CHECK(game::loadModelAsset(game::modelAssetDir() + "/weapons/" + name + ".mmm").has_value());
             checkHandMadeWeapon(name);
         }
+    for (const char* own : {"rubin_great_katana", "rubin_great_katana_scabbard"}) {
+        CHECK(game::loadModelAsset(game::modelAssetDir() + "/weapons/" + own + ".mmm").has_value());
+        checkHandMadeWeapon(own);
+    }
     CHECK(game::weaponFromAsset(game::Weapon::Rifle));
 }
 

@@ -158,7 +158,7 @@ bool clipsHairUnderHat(const ItemInfo& head) { return wearsBrimmedHat(head); }
 bool wearsFaceMask(const ItemInfo& head) {
     if (!head.id) return false;
     const Headwear piece = Headwear(head.piece);
-    return (piece == Headwear::GunnerHat || piece == Headwear::Hood) && (head.variant & HV_FACE_MASK);
+    return (piece == Headwear::GunnerHat || piece == Headwear::Hood || piece == Headwear::HalfMask) && (head.variant & HV_FACE_MASK);
 }
 
 float hairRim(const ItemInfo& head) {
@@ -2669,10 +2669,18 @@ std::array<mm::MeshData, CHARACTER_LODS> weaponLods(const WeldedChain& part, dou
 }  // namespace
 
 namespace {
-/** The scabbard stays on the back where the stowed sword (the parts since `sword`) fills it. */
-void attachScabbard(Sculptor& S, size_t sword) {
-    static const std::string SCABBARD = "weapons/great_katana_scabbard.mmm";
-    const std::optional<ModelAsset>& scabbard = cachedModelAsset(SCABBARD);
+const ModelAsset* scabbardOf(const char* set) {
+    static const std::string SCABBARD = "great_katana_scabbard.mmm";
+    const auto cached = [](const std::string& path) {
+        const auto& asset = cachedModelAsset(path);
+        return asset ? &*asset : nullptr;
+    };
+    const ModelAsset* own = set ? cached("weapons/" + std::string(set) + "_" + SCABBARD) : nullptr;
+    return own ? own : cached("weapons/" + SCABBARD);
+}
+
+void attachScabbard(Sculptor& S, size_t sword, const char* set) {
+    const ModelAsset* scabbard = scabbardOf(set);
     if (!scabbard || S.rigid.size() == sword) return;
     const int bone = S.rigid[sword].stowBone;
     const Mat4 socket = S.rigid[sword].stowLocal;
@@ -2717,7 +2725,7 @@ void attachWeapons(Sculptor& S) {
     size_t first = S.rigid.size();
     attachModel(rh, mainHand, weldedMain, 1);
     if (size_t(S.look.weapon()) < std::size(WEAPON_STOW)) stow(S, first, WEAPON_STOW[size_t(S.look.weapon())]);
-    if (S.look.weapon() == Weapon::GreatKatana) attachScabbard(S, first);
+    if (S.look.weapon() == Weapon::GreatKatana) attachScabbard(S, first, set);
     first = S.rigid.size();
     attachModel(off == Offhand::Cleaver ? lh : r.foreArm[0], offHand, weldedOff, 2);
     if (size_t(off) < std::size(OFFHAND_STOW)) stow(S, first, OFFHAND_STOW[size_t(off)]);

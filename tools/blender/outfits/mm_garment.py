@@ -253,10 +253,11 @@ def components(f, n):
     return np.array([find(x) for x in range(n)])
 
 
-def fitted(ref, rules, ease, smooth=40, hold=0.85, min_faces=40):
+def fitted(ref, rules, ease, smooth=40, hold=0.85, min_faces=40, snap=np.inf):
     """The body surface where every vertex lies inside the cuts of its bone (rules: {bone base name: [Cut]}; bones
     not listed are left out), lifted by ease(points, bases) along the normal, relaxed so it bridges the body's
-    hollows but never comes closer than hold * ease, its openings laid onto their cut planes."""
+    hollows but never comes closer than hold * ease, its openings laid onto their cut planes
+    where those pass within `snap`."""
     count = len(ref.p)
     keep = np.zeros(count, bool)
     nearest = np.full(count, -1)
@@ -272,7 +273,7 @@ def fitted(ref, rules, ease, smooth=40, hold=0.85, min_faces=40):
                 continue
             d = np.stack([c.distance(ref.p[chosen]) for c in sided], axis=1)
             keep[chosen] = (d >= 0).all(axis=1)
-            nearest[chosen] = len(planes) + np.argmin(np.abs(d), axis=1)
+            nearest[chosen] = np.where(np.abs(d).min(axis=1) <= snap, len(planes) + np.argmin(np.abs(d), axis=1), -1)
             planes += sided
     faces = ref.faces[keep[ref.faces].all(axis=1)]
     used = np.unique(faces)

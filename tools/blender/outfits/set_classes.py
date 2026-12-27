@@ -177,17 +177,22 @@ def feldscher_coat(g, fit):
     hips = Trunk(g.ref, 1.0)
     fore = Limb(g.ref, "forearm_l", "hand_l")
     for lod in (0, 1):
-        shelf = [hips.frame(fit.waist - 0.135, a, 0.050) for a in (0.84, 1.20, 1.56)]
-        g.rigid(lod, "vial_rack", "LEATHER", merge(*[box(place, (0.040, 0.017, 0.030), 0.1) for place in shelf]), "pelvis", ("pelvis",), mirrored=False)
-        for k, angle in enumerate((0.84, 1.20, 1.56)):
-            point, axes = hips.frame(fit.waist - 0.088, angle, 0.080)
-            g.rigid(lod, f"vial{k}", "GLOW", loft([point + np.outer(np.cos(t), axes[0]) * r + np.outer(np.sin(t), axes[2]) * r + axes[1] * h
-                                                 for t in [np.arange(6) * math.pi / 3] for r, h in ((0.019, -0.050), (0.022, -0.044), (0.022, 0.036))],
-                                                 lambda p, c=point: p - c, caps=(True, True)), "pelvis", ("pelvis",), mirrored=False)
-            g.rigid(lod, f"vial_cap{k}", "TRIM", merge(box((point + axes[1] * 0.044 - axes[2] * 0.021, axes), (0.021, 0.013, 0.021), 0.25),
-                                                      box((point - axes[1] * 0.040 - axes[2] * 0.026, axes), (0.027, 0.010, 0.026), 0.12)), "pelvis", ("pelvis",), mirrored=False)
+        vials(g, lod, fit, hips)
         cloth_strip(g, lod, "tabard", "CLOTH2", "TRIM", hips, [(fit.waist - 0.03, fit.waist - 0.03, -0.32, 0.32, 0.034), (0.80, 0.80, -0.36, 0.36, 0.052), (0.56, 0.56, -0.34, 0.34, 0.072)], 0.09)
         medic_marks(g, lod, fit, hips)
+
+
+def vials(g, lod, fit, hips):
+    """A leather rack with three glowing vials on the left hip."""
+    shelf = [hips.frame(fit.waist - 0.135, a, 0.050) for a in (0.84, 1.20, 1.56)]
+    g.rigid(lod, "vial_rack", "LEATHER", merge(*[box(place, (0.040, 0.017, 0.030), 0.1) for place in shelf]), "pelvis", ("pelvis",), mirrored=False)
+    for k, angle in enumerate((0.84, 1.20, 1.56)):
+        point, axes = hips.frame(fit.waist - 0.088, angle, 0.080)
+        g.rigid(lod, f"vial{k}", "GLOW", loft([point + np.outer(np.cos(t), axes[0]) * r + np.outer(np.sin(t), axes[2]) * r + axes[1] * h
+                                             for t in [np.arange(6) * math.pi / 3] for r, h in ((0.019, -0.050), (0.022, -0.044), (0.022, 0.036))],
+                                             lambda p, c=point: p - c, caps=(True, True)), "pelvis", ("pelvis",), mirrored=False)
+        g.rigid(lod, f"vial_cap{k}", "TRIM", merge(box((point + axes[1] * 0.044 - axes[2] * 0.021, axes), (0.021, 0.013, 0.021), 0.25),
+                                                  box((point - axes[1] * 0.040 - axes[2] * 0.026, axes), (0.027, 0.010, 0.026), 0.12)), "pelvis", ("pelvis",), mirrored=False)
 
 
 def medic_marks(g, lod, fit, hips):

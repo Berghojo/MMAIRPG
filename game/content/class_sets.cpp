@@ -10,9 +10,14 @@ namespace {
 constexpr int SET_CLASSES = 4;
 constexpr int SET_PIECES = 4;
 constexpr int ITEMS_PER_SET = SET_CLASSES * SET_PIECES;
-constexpr int FIRST_SET_ITEM = IT_MARKSMAN_COAT;
 
-enum SetClass { MARKSMAN, BULWARK, MEDIC, SHADE };
+enum SetClass { MARKSMAN, BULWARK, MEDIC, SHADE, RONIN };
+constexpr int SET_WEARERS = RONIN + 1;
+
+struct SetPiece {
+    ClassSet set = ClassSet::Messing;
+    int wearer = MARKSMAN, piece = 0;
+};
 
 struct SetColours {
     uint8_t cloth, cloth2, leather, metal, trim, glow;
@@ -24,8 +29,9 @@ constexpr uint8_t AGED_COPPER = 7, IVORY_PLATE = 8, NIGHT_STEEL = 9, PATINA = 10
 constexpr uint8_t WARM_BRASS = 0, AGED_BRASS = 4, SILVER = 7;
 constexpr uint8_t BLUE_GLOW = 3, TEAL_GLOW = 6;
 constexpr uint8_t RUST_RED = 17, INDIGO_LACQUER = 12, PLUM_LEATHER = 10;
+constexpr uint8_t CRIMSON = 11, BLACK_LACQUER = 11, ROSE_GOLD = 2, RUBY_GLOW = 8, VIOLET_GLOW = 9;
 
-constexpr SetColours COLOURS[int(ClassSet::Count)][SET_CLASSES] = {
+constexpr SetColours COLOURS[int(ClassSet::Count)][SET_WEARERS] = {
     {},
     {{SAND, MUSTARD, WORK_LEATHER, AGED_COPPER, AGED_BRASS, TEAL_GLOW},
      {SAND, MUSTARD, WORK_LEATHER, AGED_COPPER, AGED_BRASS, TEAL_GLOW},
@@ -38,26 +44,48 @@ constexpr SetColours COLOURS[int(ClassSet::Count)][SET_CLASSES] = {
     {{NIGHT_BLACK, TEAL, NIGHT_LEATHER, NIGHT_STEEL, SILVER, TEAL_GLOW},
      {NAVY, TEAL, NIGHT_LEATHER, NIGHT_STEEL, SILVER, TEAL_GLOW},
      {NAVY, TEAL, NIGHT_LEATHER, NIGHT_STEEL, SILVER, TEAL_GLOW},
-     {NAVY, TEAL, NIGHT_LEATHER, NIGHT_STEEL, SILVER, TEAL_GLOW}}};
+     {NAVY, TEAL, NIGHT_LEATHER, NIGHT_STEEL, SILVER, TEAL_GLOW}},
+    {{CRIMSON, NIGHT_BLACK, NIGHT_LEATHER, BLACK_LACQUER, ROSE_GOLD, RUBY_GLOW},
+     {CRIMSON, NIGHT_BLACK, NIGHT_LEATHER, NIGHT_STEEL, ROSE_GOLD, RUBY_GLOW},
+     {CREAM, CRIMSON, NIGHT_LEATHER, IVORY_PLATE, ROSE_GOLD, RUBY_GLOW},
+     {NIGHT_BLACK, PURPLE, NIGHT_LEATHER, BLACK_LACQUER, ROSE_GOLD, VIOLET_GLOW},
+     {CRIMSON, NIGHT_BLACK, NIGHT_LEATHER, BLACK_LACQUER, ROSE_GOLD, RUBY_GLOW}}};
 
 constexpr SetColours SICKLE_COLOURS{RUST_RED, CREAM, PLUM_LEATHER, INDIGO_LACQUER, WARM_BRASS, TEAL_GLOW};
 
-constexpr uint8_t HEADGEAR[int(ClassSet::Count)][SET_CLASSES] = {{IT_GUNNER_HAT, ITEM_NONE, IT_GOGGLES, ITEM_NONE},
+constexpr uint8_t HEADGEAR[int(ClassSet::Count)][SET_WEARERS] = {{IT_GUNNER_HAT, ITEM_NONE, IT_GOGGLES, ITEM_NONE},
                                                                   {IT_FLAT_CAP, IT_GOGGLES, IT_GOGGLES, IT_HOOD},
                                                                   {IT_GUNNER_HAT, IT_VALKYRIE_CIRCLET, IT_GOGGLES, IT_ASSASSIN_HOOD},
-                                                                  {IT_TOP_HAT, IT_DOME_HELM, IT_HOOD, IT_ASSASSIN_HOOD}};
+                                                                  {IT_TOP_HAT, IT_DOME_HELM, IT_HOOD, IT_ASSASSIN_HOOD},
+                                                                  {IT_HALF_MASK, IT_VALKYRIE_CIRCLET, IT_VALKYRIE_CIRCLET, IT_ASSASSIN_HOOD, IT_HALF_MASK}};
 
-constexpr const char* ASSET_PREFIXES[int(ClassSet::Count)] = {"messing", "kupfer", "koenig", "nacht"};
-constexpr const char* NAMES[int(ClassSet::Count)] = {"messing", "kupfer", "koenigsgold", "nachtstahl"};
+constexpr const char* ASSET_PREFIXES[int(ClassSet::Count)] = {"messing", "kupfer", "koenig", "nacht", "rubin"};
+constexpr const char* NAMES[int(ClassSet::Count)] = {"messing", "kupfer", "koenigsgold", "nachtstahl", "rubinglut"};
 
 bool isSickleItem(int item) { return item >= IT_SICKLE_COAT && item <= IT_SICKLE_HELM; }
 
-int classOf(int item) { return (item - FIRST_SET_ITEM) % ITEMS_PER_SET / SET_PIECES; }
+SetPiece rowPiece(ClassSet set, int position) { return {set, position / SET_PIECES, position % SET_PIECES}; }
+
+std::optional<SetPiece> setPieceOf(int item) {
+    if (!isModelledSetItem(item)) return std::nullopt;
+    if (item >= IT_RUBY_MARKSMAN_COAT) return rowPiece(ClassSet::Rubinglut, item - IT_RUBY_MARKSMAN_COAT);
+    if (isSickleItem(item)) return SetPiece{ClassSet::Messing, RONIN, item - IT_SICKLE_COAT};
+    const int position = item - IT_MARKSMAN_COAT;
+    return rowPiece(ClassSet(position / ITEMS_PER_SET), position % ITEMS_PER_SET);
+}
+
+int standardWearer(int wearer) { return wearer == RONIN ? int(MARKSMAN) : wearer; }
+
+int itemOf(const SetPiece& p) {
+    if (p.set == ClassSet::Rubinglut) return IT_RUBY_MARKSMAN_COAT + p.wearer * SET_PIECES + p.piece;
+    if (p.set == ClassSet::Messing && p.wearer == RONIN) return IT_SICKLE_COAT + p.piece;
+    return IT_MARKSMAN_COAT + int(p.set) * ITEMS_PER_SET + standardWearer(p.wearer) * SET_PIECES + p.piece;
+}
 
 const SetColours* coloursOf(int item) {
     if (isSickleItem(item)) return &SICKLE_COLOURS;
-    const std::optional<ClassSet> set = classSetOf(item);
-    return set && *set != ClassSet::Messing ? &COLOURS[int(*set)][classOf(item)] : nullptr;
+    const std::optional<SetPiece> p = setPieceOf(item);
+    return p && p->set != ClassSet::Messing ? &COLOURS[int(p->set)][p->wearer] : nullptr;
 }
 
 }  // namespace
@@ -72,11 +100,14 @@ bool parseClassSet(std::string_view text, ClassSet& out) {
     return false;
 }
 
-int classPieceOf(int item) { return isSickleItem(item) && isModelledSetItem(item) ? item - IT_SICKLE_COAT + IT_MARKSMAN_COAT : item; }
+int standardPieceOf(int item) {
+    const std::optional<SetPiece> p = setPieceOf(item);
+    return p ? itemOf({ClassSet::Messing, standardWearer(p->wearer), p->piece}) : item;
+}
 
 std::optional<ClassSet> classSetOf(int item) {
-    if (!isModelledSetItem(item)) return std::nullopt;
-    return ClassSet((classPieceOf(item) - FIRST_SET_ITEM) / ITEMS_PER_SET);
+    const std::optional<SetPiece> p = setPieceOf(item);
+    return p ? std::optional(p->set) : std::nullopt;
 }
 
 std::optional<int> classSetColour(int item, CharSlot slot) {
@@ -106,13 +137,15 @@ SetHeadgear classSetHeadgear(const Appearance& a) {
 }
 
 void wearClassSet(Appearance& a, ClassSet set) {
-    if (!isModelledSetItem(a.item(EQ_TOP)) || (set == ClassSet::Messing && isSickleItem(a.item(EQ_TOP)))) return;
-    const int top = classPieceOf(a.item(EQ_TOP));
+    const std::optional<SetPiece> top = setPieceOf(a.item(EQ_TOP));
+    if (!top || (set == ClassSet::Messing && top->set == ClassSet::Messing)) return;
+    const auto wearerIn = [&](const SetPiece& worn) { return a.weapon() == Weapon::GreatKatana ? int(RONIN) : worn.wearer; };
     for (uint8_t& worn : a.equipment)
-        if (isModelledSetItem(worn)) worn = uint8_t(FIRST_SET_ITEM + int(set) * ITEMS_PER_SET + (classPieceOf(worn) - FIRST_SET_ITEM) % ITEMS_PER_SET);
+        if (const std::optional<SetPiece> p = setPieceOf(worn)) worn = uint8_t(itemOf({set, wearerIn(*p), p->piece}));
     if (set == ClassSet::Messing) return;
-    a.equipment[EQ_HEAD] = HEADGEAR[int(set)][classOf(top)];
-    const SetColours& c = COLOURS[int(set)][classOf(top)];
+    const int wearer = set == ClassSet::Rubinglut ? wearerIn(*top) : standardWearer(top->wearer);
+    a.equipment[EQ_HEAD] = HEADGEAR[int(set)][wearer];
+    const SetColours& c = COLOURS[int(set)][wearer];
     a.colours[C_CLOTH] = c.cloth;
     a.colours[C_CLOTH2] = c.cloth2;
     a.colours[C_LEATHER] = c.leather;

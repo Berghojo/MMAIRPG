@@ -999,7 +999,9 @@ void main() {
   s.emissive = v_albedoRough.rgb * v_material.y;
   if (type == 0 && v_material.y > 0.5) {
     float core = pow(clamp(dot(N, normalize(u_camPos.xyz - v_world)), 0.0, 1.0), 1.6);
-    vec3 coreTint = mix(v_albedoRough.rgb, mix(v_albedoRough.rgb, vec3(1.0), 0.72), core);
+    float brightest = max(v_albedoRough.r, max(v_albedoRough.g, v_albedoRough.b));
+    float whiteCore = 0.72 * smoothstep(0.65, 0.9, brightest);
+    vec3 coreTint = mix(v_albedoRough.rgb, mix(v_albedoRough.rgb, vec3(1.0), whiteCore), core);
     s.emissive = coreTint * v_material.y * (0.55 + 0.85 * core);
   }
   float curv = surfaceCurvature(N);
