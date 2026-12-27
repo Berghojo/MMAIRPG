@@ -158,6 +158,8 @@ enum class AbilityCue : uint8_t {
     Evolve,   // an evolved trigger with a fixed moment (AbilityMarker::trigger)
     Wave,     // a blade wave alone, without a cut up close
     Armor,    // the caster's spirit armour rises
+    Hunt,
+    Reap,
 };
 
 enum class AbilityVfx : uint8_t {
@@ -195,6 +197,7 @@ struct AbilityMarker {
     ImpactWeight weight = ImpactWeight::Quick;
 };
 constexpr size_t MAX_ABILITY_MARKERS = 40;
+constexpr float REAP_SHARE = 0.7f;
 constexpr float PARRY_RELEASE = 0.25f;  // a parry cuts the stance short to this last movement
 
 struct CancelRules {
@@ -215,6 +218,7 @@ enum class ZoneKind : uint8_t {
     Ice,     // frozen ground
     Clones,  // likenesses of the hero in the air, `radius` away from the middle: each strikes with blade waves on its own
     Stillness,  // enemies and hostile shots stand still until `fuse`; what they suffer meanwhile bursts out of them at once
+    Miasma,
     Wall, Steam,    // a barrier of ice across the way, `radius` = half its length: stops hostile shots and bodies
     Blood,      // a pool that drinks from enemies and gives `drain` of it back to the wounded
     Sanctum,    // consecrated ground: slows and curses fall off friends, enemies in it strike weaker
@@ -243,6 +247,7 @@ struct ZoneDef {
     float dazzle = 0;            // enemies in it deal this share less damage
     float seeks = 0;             // metres in which it opens under the nearest enemy instead of where it was called
     float repels = 0;            // above 0: hostile shots end at its edge
+    int venom = 0;
     int maxAlive = 1;            // of one owner; the oldest gives way
     float reachAt(float time) const { return growth == 0 ? radius : radius + growth * std::clamp(time / std::max(growSeconds > 0 ? growSeconds : life, 0.01f), 0.0f, 1.0f); }
 };
@@ -270,6 +275,9 @@ enum class TriggerEvent : uint8_t {
     ArmorStruck,  // an enemy up close strikes a bearer
     Shattered,    // a blow of the ability broke the ice of a frozen body
     DecoyEnd,     // the likeness of ice bursts
+    Ruptured,
+    Collapsed,
+    PoisonDeath,
     Overheated,   // a body the ability overheated blows up
     Flight,       // every `every` metres a projectile flies, or around the ring of a full circle
     Heal,      // an ally is reached
@@ -288,6 +296,12 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     ShareArmor,  // everyone who stands with the hero in `radius` gets the ability's spirit armour
     Relieve,     // once per use and body: `amount` shield, and slows fall off
     Decoy,       // a likeness of ice stays for `seconds` and taunts within `radius`
+    Notch,
+    Venom,
+    Erupt,
+    Pressure,
+    Vent,
+    Flash,
     Overheat,  // the subject, or every burning body within `radius`, glows red for `seconds` and then blows up with its fire
     Drain,      // damage to the subject or everyone in `radius`; `amount` of it flows to the most wounded friends
     Harvest,    // tears wounds open: `damage` and twice what they would still have bled, `amount` of it flows back
@@ -315,6 +329,7 @@ struct AbilityTrigger {
     float stun = 0, slow = 0, slowTime = 0, knockback = 0;
     float burn = 0, burnTime = 0;
     float charged = 1;   // heal grows up to this multiple with the charge
+    int venom = 0;
     float iced = 1;      // Shield: times as much for who stands on friendly ice
     int zone = -1;       // index into SkillDef::zones
     int source = -1;     // evolution direction that brought it
@@ -405,6 +420,10 @@ struct SkillDef {
     float shelter = 0;                   // metres in which a parrying guard lends everyone a parry of their own
     float price = 0;                     // share of the caster's full health it costs, never the last of it
     float overflow = 0;                  // share of the healing beyond full health that stays as a shield
+    float notches = 0;
+    float reap = 0;
+    float toxin = 0;
+    float huntRange = 0;
     float swaps = 0;                     // above 0: a second press trades places with the likeness of ice
     float regen = 0, regenTime = 0;
     float guard = 0, guardTime = 0;
@@ -439,6 +458,7 @@ struct SkillDef {
     mm::Sfx castSound = mm::Sfx::SkSpin;
     mm::Sfx impactSound = mm::Sfx::Land;
 
+    float reapReach() const { return std::max(radius, REAP_SHARE * huntRange); }
     float firstEffect() const;
 };
 

@@ -193,7 +193,7 @@ bool WorldSim::swapPlayerClass(ClassId cls, Sex sex) {
 // ---------------------------------------------------------------------------------------------- skills
 
 float WorldSim::outgoing(const Actor& a) const {
-    if (a.faction != Faction::Player) return a.damageMul;
+    if (a.faction != Faction::Player) return a.damageMul * a.fx.weakness();
     return classDef(a.cls).damage * a.damageMul * a.boosts.factor(HeroStat::Attack) * a.fx.damageFactor();
 }
 
@@ -393,7 +393,7 @@ void WorldSim::setAlight(const Actor& by, Actor& o, const SkillDef& sk, float pe
 }
 
 void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Vec2 push, const EvolvedMoment& moment) {
-    float dmg = amount;
+    float dmg = amount + (a.ability.reaping ? reapNotches(a, o, sk) : 0.0f);
     const bool executed = sk.execute > 0 && o.maxHp > 0 && o.hp / o.maxHp < sk.threshold;
     if (executed) dmg *= 1.0f + sk.execute;
     if (executed) flourish(BodyFlourish::Finisher, a, o);
@@ -414,6 +414,7 @@ void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Ve
     if (splinters) raise(a, TriggerEvent::Shattered, moment);
     if (!o.alive()) return raise(a, TriggerEvent::Kill, moment);
     setAlight(a, o, sk, sk.dot, sk.dotTime);
+    if (moment.generation == 0 && !a.ability.reaping) addNotches(a, o, int(std::lround(sk.notches)), &sk, moment.slot);
     tauntOnto(a, o, sk.taunt);
     if (sk.stun > 0 || sk.slow > 0 || sk.knockback > 0) applyControl(a.id, o, sk.stun, sk.slow, sk.slowTime, sk.knockback, push);
 }
@@ -505,6 +506,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
     if (f.parryTime <= 0) f.parryBy = 0;
     tickFrost(a, dt);
     tickRemedies(a, dt);
+    tickBlade(a, dt);
     f.parried = false;
     if (f.heatTime > 0 && (f.heatTime -= dt) <= 0) f.heatTime = 0, queueBlast(a, 0);
     f.markTime = std::max(0.0f, f.markTime - dt);

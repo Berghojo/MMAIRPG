@@ -573,6 +573,7 @@ void WorldSim::harm(int attackerId, Vec3 from, Actor& target, float amount, bool
         burstMark(target, MARK_FUSE);
         queueBlast(target, MARK_FUSE);
         shatter(attackerId, target);
+        loseVenom(target);
         startAction(target, Action::Death);
         target.deadTime = 0;
         abandonSkill(target);
@@ -715,6 +716,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         a.momentumHold = std::max(a.momentumHold, 1.35f);
         raiseArmored(a, TriggerEvent::ArmorHit, o);
         damageFrom(a.id, s.pos, o, dmg, st.threat, st.stagger);
+        addNotches(a, o, st.notches, nullptr, -1);
         if (st.knockback > 0 && o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0)
             shove(o, d, st.knockback, 0.2f);  // shield bash: shoved back
         if (st.heal > 0 && a.hitThisSwing.size() == 1) {  // Funkenglut: the first hit of the step heals the lowest ally
@@ -1388,6 +1390,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     updateFallenMarks(dt);
     updateFallenBlasts(dt);
     updateSplinters(dt);
+    updateBladeMoments(dt);
     updateDecoys(dt);
     updateSavedBodies();
     updateProjectiles(dt);
@@ -1470,6 +1473,7 @@ void WorldSim::clearField() {
     bornZones_.clear();
     pendingDecoys_.clear();
     splinters_.clear();
+    bladeMoments_.clear();
     std::erase_if(actors_, [](const Actor& a) { return a.decoy.active(); });
 }
 

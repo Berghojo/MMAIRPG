@@ -59,6 +59,7 @@ private:
     void placeBody(int id, mm::Vec2 at, float hp, float maxHp);
     void resetBodies();
     void resetDummy();
+    void prepareConditions(SkillEffects& fx);
     void actInArmor(PlayerInput& in);
     bool answers(TriggerEvent event) const;
     bool awaitsRescue();

@@ -73,6 +73,11 @@ constexpr float MARK_FUSE = 0.14f;
 
 constexpr int FROST_TO_FREEZE = 3;
 constexpr float GLIDE_HASTE = 0.2f, GLIDE_DODGE = 0.6f;
+constexpr int NOTCHES_TO_RUPTURE = 5;
+constexpr int VENOM_LAMES = 3, VENOM_WEAKENS = 6, VENOM_COLLAPSE = 10;
+constexpr float VENOM_WEAKNESS = 0.25f;
+constexpr int MAX_PRESSURE = 5;
+constexpr float PRESSURE_HASTE = 0.04f, PRESSURE_POWER = 0.05f;
 /** Harm that waits in a body standing still, and who dealt it. */
 struct CrackShare {
     int by = 0;
@@ -137,6 +142,16 @@ struct SkillEffects {
     float stillTime = 0;                // the world stands still around the body, harm gathers in its cracks
     std::array<CrackShare, 4> cracks{};
     float sheatheTime = 0;              // puts the weapon away although there is a fight
+    int notches = 0;
+    float notchTime = 0;
+    int venom = 0;
+    float venomTime = 0, venomTick = 0, venomPause = 0, venomNumb = 0;
+    float venomStrength = 0;
+    int venomBy = 0, venomSlot = 0;
+    AbilityId venomFrom = AbilityId::None;
+    AbilityBuild venomBuild;
+    int pressure = 0;
+    float pressureTime = 0;
     int parryBy = 0;                    // whose stance lent the parry, 0 = the own one
     int armorBy = 0;                    // whose spirit armour it is
 
@@ -154,9 +169,10 @@ struct SkillEffects {
     NaniteSwarm nanites;
 
     float ice() const { return frozenTime > 0 || stillTime > 0 ? 1.0f : 0.22f * float(frost); }
-    float damageFactor() const { return powerTime > 0 ? 1.0f + power : 1.0f; }
+    float weakness() const { return venom >= VENOM_WEAKENS ? 1.0f - VENOM_WEAKNESS : 1.0f; }
+    float damageFactor() const { return (powerTime > 0 ? 1.0f + power : 1.0f) + PRESSURE_POWER * float(pressure); }
     float dodgeFactor() const { return 1.0f + (armorTime > 0 ? armorDodge : 0.0f) + (glideTime > 0 ? GLIDE_DODGE : 0.0f); }
-    float hasteFactor() const { return 1.0f + std::max(hasteTime > 0 ? haste : 0.0f, glideTime > 0 ? GLIDE_HASTE : 0.0f); }
+    float hasteFactor() const { return 1.0f + std::max(hasteTime > 0 ? haste : 0.0f, glideTime > 0 ? GLIDE_HASTE : 0.0f) + PRESSURE_HASTE * float(pressure); }
     float slowFactor() const { return slowTime > 0 ? 1.0f - slow : 1.0f; }
     float guardFactor() const { return guardTime > 0 ? 1.0f - guard : 1.0f; }
     float exposure(ReliefFrom from) const { return relief[size_t(from)].left > 0 ? 1.0f - relief[size_t(from)].share : 1.0f; }
@@ -229,6 +245,8 @@ struct AbilityRun {
     bool obstructed = false;
     bool evaded = false;
     std::vector<int> brushed;
+    std::vector<int> hunted;
+    bool reaping = false;
     int breath = 0;
     bool breathed = false;
     mm::Vec2 answer{0, 1};
@@ -654,7 +672,7 @@ struct PlayerInput {
 using Intent = PlayerInput;
 
 /** Small pictures on a body that belong to a hit, not to a marker of the ability. */
-enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Frozen, Shattered, Swapped,
+enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Frozen, Shattered, Swapped, Ruptured, Collapsed, Flashed,
     LifeFlow,   // life leaves `from` and reaches the body
     WoundTorn,  // a wound was torn open
     BloodPaid,  // the caster gave life for the ability
@@ -1164,6 +1182,18 @@ private:
     void strikeWithClones(AbilityZone& z, const Actor& owner, const SkillDef& sk);
     void swapWithDecoy(Actor& a, int slot);
     void updateDecoys(float dt);
+    void addNotches(const Actor& by, Actor& o, int points, const SkillDef* sk, int slot);
+    void addVenom(const Actor& by, Actor& o, int points, const SkillDef& sk, int slot);
+    void loseVenom(Actor& o);
+    void tickBlade(Actor& a, float dt);
+    void spreadOver(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void eruptVenom(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    static void buildPressure(Actor& a, int points);
+    void ventPressure(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    bool hopBehind(Actor& a, const Actor& o, mm::Vec3 comingFrom);
+    void huntNext(Actor& a, const SkillDef& sk);
+    float reapNotches(Actor& a, Actor& o, const SkillDef& sk);
+    void updateBladeMoments(float dt);
     struct PendingDecoy {
         Decoy decoy;
         mm::Vec3 at;
@@ -1653,6 +1683,12 @@ private:
         AbilityBuild build;
     };
     std::vector<SavedBody> savedBodies_, answeredSaves_;
+    struct BladeMoment {
+        TriggerEvent on;
+        FallenMark body;
+        float strength;
+    };
+    std::vector<BladeMoment> bladeMoments_, dueBladeMoments_;
     struct FallenBlast {
         FallenMark body;
         float damage, share;
