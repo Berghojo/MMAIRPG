@@ -60,6 +60,7 @@ private:
     void resetBodies();
     void resetDummy();
     void carryHurled(float dt);
+    void prepareConditions(SkillEffects& fx);
     void actInArmor(PlayerInput& in);
     bool answers(TriggerEvent event) const;
     void beginRound();

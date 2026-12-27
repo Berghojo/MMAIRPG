@@ -85,6 +85,7 @@ std::array<BasicAttack, 6> makeAttacks() {
         a.steps = 4;
         for (int k = 0; k < 3; ++k) a.step[size_t(k)] = step(0.09f, 0.08f, 0.14f, 8, 2.0f, 1.0f);
         a.step[3] = step(0.14f, 0.11f, 0.21f, 20, 2.2f, 1.2f);
+        a.step[3].notches = 1;
     }
     {
         BasicAttack& a = b[size_t(AttackStyle::Rifle)];

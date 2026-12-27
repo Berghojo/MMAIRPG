@@ -23,6 +23,7 @@ enum class ProjectileProp : uint8_t {
     Bomb,
     Hook,
     Winch,
+    BrassWall,
     Count
 };
 

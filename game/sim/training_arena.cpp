@@ -79,6 +79,7 @@ void TrainingArena::resetBodies() {
     p.anim.airborne = false;
     p.anim.weaponDrawn = 1;
     if (lone_) resetDummy();
+    for (size_t k = 0; k < targetCount_; ++k) prepareConditions(sim_->find(targets_[k])->fx);
 }
 
 bool TrainingArena::answers(TriggerEvent event) const {
@@ -86,10 +87,23 @@ bool TrainingArena::answers(TriggerEvent event) const {
     return std::any_of(sk.triggers.begin(), sk.triggers.begin() + sk.triggerCount, [&](const AbilityTrigger& t) { return t.on == event; });
 }
 
+void TrainingArena::prepareConditions(SkillEffects& fx) {
+    constexpr float LONG_ENOUGH = 8.0f;
+    fx.notches = answers(TriggerEvent::Ruptured) ? NOTCHES_TO_RUPTURE - 1 : 0;
+    fx.venom = answers(TriggerEvent::Collapsed) ? VENOM_COLLAPSE - 1 : answers(TriggerEvent::PoisonDeath) ? 1 : 0;
+    fx.venomBy = performer().id, fx.venomSlot = slot_, fx.venomFrom = ability().id, fx.venomBuild = ability().build;
+    fx.notchTime = fx.venomTime = LONG_ENOUGH;
+    fx.venomTick = 1;
+    const SkillDef& sk = ability();
+    const bool vents = std::any_of(sk.triggers.begin(), sk.triggers.begin() + sk.triggerCount, [](const AbilityTrigger& t) { return t.effect == TriggerEffect::Vent; });
+    performer().fx.pressure = vents ? MAX_PRESSURE : 0;
+    performer().fx.pressureTime = LONG_ENOUGH;
+}
+
 void TrainingArena::resetDummy() {
     const bool friendly = ability().targeting == Targeting::SoftAlly;
     const Vec2 stage = onGround(answers(TriggerEvent::ZoneStrike) ? DUMMY_IN_FIELD : answers(TriggerEvent::Warded) ? DUMMY_IN_REACH : ability().motion.mode == MotionMode::Grapple ? DUMMY_FOR_HOOK : DUMMY_AHEAD, 0), away = onGround(0, OUT_OF_SIGHT);
-    placeBody(targets_[0], friendly ? away : stage, answers(TriggerEvent::Kill) || answers(TriggerEvent::MarkBurst) ? FRAIL : STURDY, STURDY);
+    placeBody(targets_[0], friendly ? away : stage, answers(TriggerEvent::Kill) || answers(TriggerEvent::MarkBurst) || answers(TriggerEvent::PoisonDeath) ? FRAIL : STURDY, STURDY);
     placeBody(ally_, friendly ? stage : away, ALLY_HEALTH * WOUNDED_SHARE, ALLY_HEALTH);
     for (const int id : {targets_[0], ally_}) sim_->find(id)->anim.yaw = yaw_ + PI;
     Actor& p = performer();
@@ -212,7 +226,7 @@ void TrainingArena::update(float dt) {
     carryHurled(dt);
     watch();
     roundTime_ += dt;
-    const bool busy = heating || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || performer().ride.active() || !sim_->projectiles().empty() || (std::any_of(sim_->zones().begin(), sim_->zones().end(), [](const AbilityZone& z) { return z.kind != ZoneKind::Wingman; }) && (waitForZones_ || roundTime_ < (answers(TriggerEvent::Collapsed) ? 2 * LONGEST_ROUND : LONGEST_ROUND)));
+    const bool busy = heating || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || performer().ride.active() || !sim_->projectiles().empty() || (std::any_of(sim_->zones().begin(), sim_->zones().end(), [](const AbilityZone& z) { return z.kind != ZoneKind::Wingman; }) && (waitForZones_ || roundTime_ < (answers(TriggerEvent::FieldCollapsed) ? 2 * LONGEST_ROUND : LONGEST_ROUND)));
     if (busy) return;
     rest_ += dt;
     if (rest_ >= PAUSE_BETWEEN_ROUNDS) beginRound();

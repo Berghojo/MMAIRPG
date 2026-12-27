@@ -347,21 +347,21 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 
 | Klasse | Fähigkeit | Wirkung | Abklingzeit |
 |---|---|---|---|
-| Bollwerk | 1 Kolbenschlag | Ausfall 1,5 m, Hammerschlag 2,8 m, verspottet | 1,5 s |
-| Bollwerk | 2 Eiserne Bastion | Vormarsch 2 m: 45 % Schutz 5 s, Spott, 30 Schild | 12 s |
-| Bollwerk | 3 Dampfansturm | Ansturm 6 m: rammt alles im Weg, unterbricht | 9 s |
-| Bollwerk | 4 Bebenhammer | Sprung 2,5 m: 30 im Umkreis 4 m, betaeubt 1,5 s | 15 s |
-| Bollwerk | 5 Festungsprotokoll | 2 m vor: Aura 7 m, 35 % Schutz, 45 Schild, 10 s | 75 s |
+| Bollwerk | 1 Kolbenschlag | Ausfall 2 m, schwerer Hammerschlag: 38 Schaden in 3 m, verspottet, +1 Druck | 4,5 s |
+| Bollwerk | 2 Eiserne Bastion | Taste halten hebt bis zu 4,5 s im Gehen den Schild (55 % Schutz) und speichert den abgewehrten Schaden (hoechstens 60), Loslassen entlaedt ihn als Druckwelle in 4,5 m, 30 Schild, +1 Druck (+2 mit Abwehr) | 12 s |
+| Bollwerk | 3 Dampfansturm | Ansturm 7 m: rammt alles im Weg und wirft es 3 m weit, wer dabei aufprallt nimmt 12 Schaden, +1 Druck | 10 s |
+| Bollwerk | 4 Bebenhammer | Sprung 4 m: 42 im Umkreis 4,5 m, betaeubt 1,5 s, bremst 3 s, +1 Druck | 14 s |
+| Bollwerk | 5 Festungsprotokoll | 2 m vor: Aura 7 m fuer 8 s mit 30 % Schutz, 40 Schild fuer alle, 24 Schaden, verbraucht den Druck | 30 s |
 | Feldscher | 1 Laternenpuls | 1 m vor: heilt 22 im Umkreis 9 m, blendet Gegner | 2 s |
 | Feldscher | 2 Aetherinfusion | Seitschritt 1,5 m: Ziel +50, dann 7 je s fuer 5 s | 8 s |
 | Feldscher | 3 Genesungsbake | 2 m vor: Laterne heilt 9 je s im Umkreis 7 m, 10 s | 20 s |
 | Feldscher | 4 Notfallbarriere | 2,5 m zurueck: 45 Schild, 35 % Schutz im Umkreis 5 m | 15 s |
 | Feldscher | 5 Lebenslinie | 4 m im Gehen: 5 x 20 im Umkreis 12 m, holt Gefallene | 90 s |
-| Klinge | 1 Zwillingsbogen | Diagonal 2 m: zwei Schnitte zu 12, Blutung 3 s | 1 s |
-| Klinge | 2 Schattenschritt | Sprung durch die Schatten 5 m, trifft den ganzen Weg | 7 s |
-| Klinge | 3 Wirbelsturm | Wandernder Wirbel 3 m: vier Treffer zu 9 rundum | 10 s |
-| Klinge | 4 Phantomwacht | Ausweichschritt 1,5 m: 80 % Schutz 1 s, Konterhieb | 8 s |
-| Klinge | 5 Finsternistanz | Bogen 4 m: fuenf Hiebe, Finale; stark unter 35 % | 60 s |
+| Klinge | 1 Zwillingsbogen | Diagonal 2 m: zwei Schnitte mit je 15 Schaden und je 1 Kerbe, Blutung 3 s | 3 s |
+| Klinge | 2 Schattenschritt | Sprung durch die Schatten hinter das Ziel: 18 Schaden, 1 Kerbe, bremst 40 % | 8 s |
+| Klinge | 3 Wirbelsturm | 1,2 s Wirbel im freien Lauf: fuenf Treffer rundum mit je 8 Schaden (der letzte 12) und je 1 Kerbe | 10 s |
+| Klinge | 4 Phantomwacht | Ausweichschritt, dann 1,2 s Parade im Gehen: haelt einen Angriff ganz auf, der Held erscheint hinter dem Angreifer (bis 14 m) und schlaegt mit 26 Schaden, 0,8 s Betaeubung und 2 Kerben zu | 8 s |
+| Klinge | 5 Finsternistanz | Unverwundbar acht Spruenge von Gegner zu Gegner (10 m weit) mit je 9 Schaden, das Finale erntet alle Kerben; stark unter 35 % Leben | 24 s |
 | Schuetze | 1 Aetherpuls | Halten laedt 1,1 s lang auf: 24 bis 72 Schaden, 30 m, das Geschoss waechst und stoppt beim ersten Gegner | 2,5 s |
 | Schuetze | 2 Springmine | wird nach 0,6 s scharf und geht unter dem ersten Gegner hoch: 48 Schaden, 3,5 m; 3 Aufladungen | 8 s je Mine |
 | Schuetze | 3 Donnerbuechse | Schrotkegel 9 m: 72 Schaden aus der Naehe, 14 am Rand; der Rueckstoss wirft den Schuetzen 4 m zurueck | 7 s |
@@ -376,6 +376,71 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 **Wege des Schuetzen:** Kein Rang ersetzt etwas, alle drei Wege lassen sich mischen. Elektrizitaet bestimmt, was mit dem getroffenen Gegner geschieht
 (Blitze springen weiter, laehmen, ziehen zusammen), Schwarzpulver, was am Ort geschieht (Explosion, Gegner ineinander schleudern), Technologie, wer mitmacht
 (Drohnen, krabbelnde Minen, der Golem). Bosse werden nicht gezogen oder geschleudert, sie nehmen den Schaden sofort.
+**Druck des Bollwerks:** Jede vollendete Faehigkeit 1 bis 4 gibt einen Punkt, eine Abwehr in der Bastion einen weiteren (hoechstens drei). Das
+Festungsprotokoll verbraucht alle Punkte, jeder staerkt Schild und Schaden um 25 %. Drei Felder in der Leiste zeigen den Vorrat.
+
+**Aufprall:** Wen das Bollwerk gegen eine Wand oder einen anderen Gegner wirft, der nimmt Aufprallschaden und ist 0,7 s betaeubt, der Getroffene ebenso.
+
+**Pfade des Bollwerks:** *Seismisch*: Beben, Bodenwellen, Wucht und Aufprall. *Hitze*: Feuer, aufgeweichte Panzer, Lava und Ausbrueche. *Heilig*:
+Segen, Schilde, ein Wall aus Licht und Schaden, den er fuer andere traegt.
+
+| Seismisch | Rang I | Rang II | Rang III |
+|---|---|---|---|
+| Kolbenschlag | wirft weiter, mit Aufprall | Bodenwelle 8 m nach vorn | halten laedt den Hammer auf |
+| Eiserne Bastion | jeder abgewehrte Schlag laesst den Boden beben, schneller mit Schild | Druckwelle wirft weit, mit Aufprall | Nachbeben betaeubt |
+| Dampfansturm | jeder zweite Meter bebt | der Boden schiebt sich am Ziel 7 m weit auf | Aufprall reisst Umstehende mit und verkuerzt die Abklingzeit |
+| Bebenhammer | weiter, groesser, unverwundbar im Flug | Beben wirft mit Aufprall | zwei weitere Spruenge |
+| Festungsprotokoll | der Boden bebt, solange die Aura steht | wer ihn schlaegt, fliegt zurueck | am Ende bricht der Boden auf |
+
+| Hitze | Rang I | Rang II | Rang III |
+|---|---|---|---|
+| Kolbenschlag | setzt in Brand | Getroffene nehmen 15 % mehr Schaden von allen | der Boden reisst auf und explodiert |
+| Eiserne Bastion | wer den Schild trifft, brennt | speichert doppelt so viel, Druckwelle setzt in Brand | wachsende Lava |
+| Dampfansturm | Glutspur | Gerammte brennen und nehmen mehr Schaden | Glutwoge nach vorn |
+| Bebenhammer | wachsender Lavakrater | wer daran stirbt, explodiert | Vulkan mit 7 m Umkreis |
+| Festungsprotokoll | die Aura brennt | jeder Schlag gegen ihn loest eine Explosion aus | am Ende platzen alle Brennenden |
+
+| Heilig | Rang I | Rang II | Rang III |
+|---|---|---|---|
+| Kolbenschlag | jeder Schlagtreffer schildet die Gruppe | Ketten aus Licht ziehen Gegner heran | Treffer verkuerzen die anderen Abklingzeiten |
+| Eiserne Bastion | schuetzt Verbuendete schon beim Heben | traegt 40 % ihres Schadens und speichert ihn | Lichtwall haelt Geschosse und Gegner auf |
+| Dampfansturm | befreit und schildet Verbuendete am Weg | geweihter Boden am Ziel | Fesseln aus Licht ziehen Gegner mit |
+| Bebenhammer | zieht vor dem Sprung heran | Schutzfeld, das heilt | Gegner schlagen 30 % schwaecher zu |
+| Festungsprotokoll | die Aura heilt | traegt 35 % des Schadens aller | 4 s lang kann niemand fallen |
+
+**Kerben der Klinge:** Jeder Treffer ihrer Faehigkeiten und der letzte Schlag der Grundkette hinterlaesst eine Kerbe (haelt 8 s). Die fuenfte reisst den Gegner auf:
+30 Schaden, und die Klinge heilt sich etwas. Rote Rauten unter dem Lebensbalken zeigen die Kerben, daneben steht das Gift.
+
+**Pfade der Klinge:** *Blitzpfad*: Tempo, Spruenge, Aufladungen und Blitze, die ueberspringen. *Giftpfad*: Gift, das sich stapelt. *Dampfpfad*: Druck, der sich in schweren Schlaegen entlaedt.
+
+**Gift:** Jeder Punkt beisst sechs Sekunden lang jede Sekunde. Ab 3 Gift ist der Gegner 30 % langsamer, ab 6 macht er 25 % weniger Schaden, bei 10 bricht er zusammen:
+35 Schaden und 1,5 s Betaeubung (Bosse und Kolosse werden nicht betaeubt). Danach ist er 3 s gegen Gift gefeit.
+
+**Druck:** Hoechstens 5 Punkte, jeder macht 4 % schneller und 5 % staerker. Nach 5 s ohne neuen Druck entweicht er. Fuenf Felder in der Leiste zeigen ihn.
+
+| Blitzpfad | Rang I | Rang II | Rang III |
+|---|---|---|---|
+| Zwillingsbogen | 4 m in jede Richtung, durch Gegner hindurch | ein Blitzsprung zum Ziel mit drittem Schnitt | aufgerissene Gegner schicken einen Kettenblitz los |
+| Schattenschritt | zwei Aufladungen | Blitze springen vom Getroffenen ueber | ein Todesstoss bringt ihn 4 s frueher zurueck und macht schneller |
+| Wirbelsturm | 25 % schneller, mehr Lauftempo | jede Drehung verschiesst Blitze | je 2 Getroffene eine Drehung mehr, hoechstens 4 |
+| Phantomwacht | Parade macht schneller und verkuerzt die Abklingzeit | Gegenblitz auf 4 Gegner | zwei Aufladungen, weiterer Schritt |
+| Finsternistanz | weitere Spruenge, bis zu 4 mehr | jeder Sprung schlaegt Blitze | danach 35 % schneller, Todesstoesse verkuerzen die Abklingzeit |
+
+| Giftpfad | Rang I | Rang II | Rang III |
+|---|---|---|---|
+| Zwillingsbogen | jeder Treffer vergiftet | aufgerissene Gegner verspritzen Gift | sterbende Vergiftete platzen und stecken andere an |
+| Schattenschritt | 3 Gift | Giftwolke am Absprung | das Gift im Ziel wirkt auf einmal |
+| Wirbelsturm | Giftwolke zieht mit | Gift wirkt 60 % staerker | am Ende platzt das Gift in allen Nahen |
+| Phantomwacht | der Angreifer bekommt 4 Gift | Giftschleier waehrend der Parade | 1 s laengere Betaeubung, Gift fuer alle Nahen |
+| Finsternistanz | jeder Hieb vergiftet | Giftnebel ueber dem Tanzplatz | das Finale laesst alles Gift platzen |
+
+| Dampfpfad der Klinge | Rang I | Rang II | Rang III |
+|---|---|---|---|
+| Zwillingsbogen | Treffer bauen Druck auf | haerter, mit Rueckstoss | bei 5 Druck ein Dampfschlag |
+| Schattenschritt | Ankunft stoesst alle zurueck | 2 Druck, haerter | Druck entlaedt sich und betaeubt |
+| Wirbelsturm | jede Drehung baut Druck auf | Sog | am Ende platzt der Kessel |
+| Phantomwacht | Parade gibt 3 Druck | Dampf haelt Geschosse auf | der Gegenhieb entlaedt den Druck |
+| Finsternistanz | jeder Sprung baut Druck auf | 30 % schneller, haerter | Kesselexplosion nach dem Finale |
 
 **Atem des Ronin:** Jede vollendete Faehigkeit 1 bis 4 gibt einen Punkt, eine Abwehr in der Eisenruhe einen weiteren (hoechstens drei). Das Himmelsiegel
 verbraucht alle Punkte, jeder staerkt seine Hiebe um 12 %. Drei Lampen an der Klinge und drei Felder in der Leiste zeigen den Vorrat.
@@ -589,7 +654,7 @@ leicht (Tonhoehe +-3 %, Helligkeit, Pegel), Schritte und Treffer haben 5 bis 6 V
 - **Stimmen:** Helden stoehnen, rufen und schreien je Geschlecht (Tonhoehe nach Volk), jede Gegnerfraktion hat eigene Laute fuer
   Angriff, Schmerz und Tod (Raenge klingen tiefer), der Titan bruellt beim Erwachen, Taumeln und Sterben. Eine Kehle spricht nie doppelt (`VoiceGate`).
 - **Gesprochene Zeilen:** die fuenf Klassen rufen beim Einsatz ihrer Faehigkeiten einen kurzen Satz (Frau und Mann mit eigener Stimme, die Ultimates immer,
-  die uebrigen gelegentlich; der Ronin hat je Pfad eigene Saetze und Rufe fuer Platztausch, Splitter und Parade), Bewohner sprechen Gruss, Flucht und Ausweichen, wenn sie nah sind. Dazu steht eine Sprechblase. Die Stimmen sind KI-erzeugt
+  die uebrigen gelegentlich; Ronin und Bollwerk haben je Pfad eigene Saetze, der Ronin dazu Rufe fuer Platztausch, Splitter und Parade), Bewohner sprechen Gruss, Flucht und Ausweichen, wenn sie nah sind. Dazu steht eine Sprechblase. Die Stimmen sind KI-erzeugt
   (Qwen3-TTS, Apache 2.0, `assets/voice/LICENSES.md`), Texte und Sprecher stehen in `assets/voice/lines.json`, neu gesprochen wird mit `tools/voice/generate_lines.py`.
 - **Musik:** je ein Stueck fuer Stadt, Umland, Unterstadt, Kampf, Boss und Titan (`assets/music/`, CC0, Ogg Vorbis ueber stb_vorbis). `MusicDirector`
   (`game/sim/music_director.hpp`) waehlt die Stimmung: Kampfmusik erst nach 1,5 s Gefecht, Ruhe erst nach 7 s. `MusicPlayer` (`engine/audio/music.*`) blendet

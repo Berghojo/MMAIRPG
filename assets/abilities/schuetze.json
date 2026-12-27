@@ -2825,7 +2825,7 @@
                 },
                 {
                   "op": "trigger",
-                  "on": "collapsed",
+                  "on": "field_collapsed",
                   "effect": "burst",
                   "vfx": "sky_bolt",
                   "damage": 150,

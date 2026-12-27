@@ -160,6 +160,8 @@ enum class AbilityCue : uint8_t {
     Evolve,   // an evolved trigger with a fixed moment (AbilityMarker::trigger)
     Wave,     // a blade wave alone, without a cut up close
     Armor,    // the caster's spirit armour rises
+    Hunt,
+    Reap,
 };
 
 enum class AbilityVfx : uint8_t {
@@ -200,6 +202,7 @@ struct AbilityMarker {
     ImpactWeight weight = ImpactWeight::Quick;
 };
 constexpr size_t MAX_ABILITY_MARKERS = 40;
+constexpr float REAP_SHARE = 0.7f;
 constexpr float PARRY_RELEASE = 0.25f;  // a parry cuts the stance short to this last movement
 
 struct CancelRules {
@@ -234,6 +237,7 @@ enum class ZoneKind : uint8_t {
     Hauler,     // a drone at the end of the rope: every `tick` seconds it hooks an enemy within `radius` and draws it in
     Cage,       // drones close bars around the place: light bodies inside stay inside, heavy ones take `expose` more damage
     Screen,     // drones circling their owner: hostile shots end there
+    Miasma,
     Wall, Steam,    // a barrier of ice across the way, `radius` = half its length: stops hostile shots and bodies
 };
 
@@ -267,6 +271,7 @@ struct ZoneDef {
     bool heir = false;           // takes over what ranks gave the ability's own zone and answers like it
     int bombs() const { return tick > 0 && life > fuse ? int((life - fuse) / tick + 1e-3f) : 0; }
     float maxAlive = 1;            // of one owner; the oldest gives way
+    int venom = 0;
     float reachAt(float time) const { return growth == 0 ? radius : radius + growth * std::clamp(time / std::max(growSeconds > 0 ? growSeconds : life, 0.01f), 0.0f, 1.0f); }
 };
 constexpr int MOST_RIFT_FUEL = 8;
@@ -295,6 +300,9 @@ enum class TriggerEvent : uint8_t {
     ArmorStruck,  // an enemy up close strikes a bearer
     Shattered,    // a blow of the ability broke the ice of a frozen body
     DecoyEnd,     // the likeness of ice bursts
+    Ruptured,
+    Collapsed,
+    PoisonDeath,
     Overheated,   // a body the ability overheated blows up
     Flight,       // every `every` metres a projectile flies, or around the ring of a full circle
     Heal,      // an ally is reached
@@ -311,10 +319,11 @@ enum class TriggerEvent : uint8_t {
     Crashed,     // a body the ability threw hits another one or a wall
     BlastJump,   // the shot into the ground throws its owner up
     ZoneStrike,  // a party member in the ability's charged field lands any blow
-    Collapsed,   // the charged field has been drawn together
+    FieldCollapsed,   // the charged field has been drawn together
     RideEnd,     // somebody arrives at the end of the rope of a winch
     Warded,    // an attack is evaded or met by the ability's guard
     Pulse,
+    Slammed,
 };
 
 enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower, Strike, Advance, Quicken, Mark,
@@ -328,7 +337,17 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     Deploy,     // the ability's own zone once more, `amount` metres to the side
     Swarm,      // `count` pellets fly on as small drones for `seconds`, `damage` each, through `pierceBodies` enemies and on to the next
     Tether,     // the subject hangs on a live rope for `seconds`
+    Notch,
+    Venom,
+    Erupt,
+    Pressure,
+    Vent,
+    Flash,
     Overheat,  // the subject, or every burning body within `radius`, glows red for `seconds` and then blows up with its fire
+    Melt,
+    Weaken,
+    Bond,
+    Undying,
 };
 
 /** One evolved behaviour: what happens (`effect`) when (`on`). `depth` is how many generations of evolved effects it still
@@ -347,6 +366,7 @@ struct AbilityTrigger {
     float stun = 0, slow = 0, slowTime = 0, knockback = 0;
     float burn = 0, burnTime = 0;
     float charged = 1;   // heal grows up to this multiple with the charge
+    int venom = 0;
     float iced = 1;      // Shield: times as much for who stands on friendly ice
     float later = 0;     // seconds until it happens, wherever the caster is by then
     bool full = false;   // only with a full charge
@@ -403,6 +423,11 @@ struct ArmorRule {
     bool active() const { return seconds > 0; }
 };
 
+struct StoreRule {
+    float share = 0, most = 0;
+    bool active() const { return share > 0; }
+};
+
 struct SkillDef {
     AbilityId id = AbilityId::None;
     AbilityId look = AbilityId::None;  // whose poses, palette and icon it wears
@@ -442,6 +467,10 @@ struct SkillDef {
     float between = 0;                   // seconds from the end of one use to the next one in store
     float markTime = 0;                  // seconds an enemy it hits stays marked, see TriggerEvent::MarkBurst
     float shelter = 0;                   // metres in which a parrying guard lends everyone a parry of their own
+    float notches = 0;
+    float reap = 0;
+    float toxin = 0;
+    float huntRange = 0;
     float swaps = 0;                     // above 0: a second press trades places with the likeness of ice
     float regen = 0, regenTime = 0;
     float guard = 0, guardTime = 0;
@@ -454,6 +483,8 @@ struct SkillDef {
     BreathRule breath;
     ChargeRule charge;
     ArmorRule armor;
+    StoreRule store;
+    float slam = 0;
     bool burns = false;                  // its damage over time is fire, not a wound
     float stanceWalk = 0;                // share of the running speed the player keeps while holding still otherwise
 
@@ -494,6 +525,7 @@ struct SkillDef {
     mm::Sfx castSound = mm::Sfx::SkSpin;
     mm::Sfx impactSound = mm::Sfx::Land;
 
+    float reapReach() const { return std::max(radius, REAP_SHARE * huntRange); }
     float firstEffect() const;
 };
 

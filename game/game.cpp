@@ -718,8 +718,8 @@ void Game::addFlourishes(float dt) {
     for (LiveFlourish& f : flourishes_) f.age += dt;
     std::erase_if(flourishes_, [](const LiveFlourish& f) { return f.age >= flourishLife(f.kind); });
     for (LiveFlourish& f : flourishes_) {
-        if (const Actor* by = shownSim().find(f.by)) f.from = by->anim.pos;
-        if (const Actor* target = shownSim().find(f.target); target && f.kind != BodyFlourish::Finisher) f.anchor.pos = target->anim.pos;
+        if (const Actor* by = shownSim().find(f.by); by && f.kind != BodyFlourish::Flashed) f.from = by->anim.pos;
+        if (const Actor* target = shownSim().find(f.target); target && f.kind != BodyFlourish::Finisher && f.kind != BodyFlourish::Flashed) f.anchor.pos = target->anim.pos;
         appendFlourish(f.kind, f.anchor, f.from, f.age, renderer_->effects);
     }
 }
@@ -1285,7 +1285,11 @@ void Game::updateAudio(float dt) {
                 shoutAtFlourish(e);
                 if (BodyFlourish(e.step) == BodyFlourish::Shattered) play(Sfx::IceShatter, e.where, 0.85f, 1.0f, 45, 3);
                 if (BodyFlourish(e.step) == BodyFlourish::Frozen) play(Sfx::IceFreeze, e.where, 0.6f);
+                if (BodyFlourish(e.step) == BodyFlourish::Slammed) play(Sfx::FoeSlam, e.where, 0.9f, 1.0f, 45, 3);
                 if (BodyFlourish(e.step) == BodyFlourish::Swapped) play(Sfx::IceSwap, e.where, 0.9f, 1.0f, 45, 3);
+                if (BodyFlourish(e.step) == BodyFlourish::Ruptured) play(Sfx::CleaverFinisher, e.where, 0.8f, 1.2f, 40, 3);
+                if (BodyFlourish(e.step) == BodyFlourish::Collapsed) play(Sfx::NatureBurst, e.where, 0.8f, 0.8f, 40, 3);
+                if (BodyFlourish(e.step) == BodyFlourish::Flashed) play(Sfx::PerfectDodge, e.where, 0.35f, 1.35f, 35, 2);
                 break;
         }
     }
@@ -2191,7 +2195,7 @@ void Game::spawnEffects() {
                 constexpr size_t MOST_FLOURISHES = 48;
                 const Actor* t = shown.find(e.target);
                 const BodyFlourish kind = BodyFlourish(e.step);
-                const bool shownAlready = std::any_of(flourishes_.begin(), flourishes_.end(), [&](const LiveFlourish& f) { return f.kind == kind && f.target == e.target && f.age < 0.15f; });
+                const bool shownAlready = kind != BodyFlourish::Flashed && std::any_of(flourishes_.begin(), flourishes_.end(), [&](const LiveFlourish& f) { return f.kind == kind && f.target == e.target && f.age < 0.15f; });
                 const Actor* cause = shown.find(e.attacker);
                 const bool visible = (t && t->id == playerId) || !cause || showsMagic(*cause);
                 const bool bursts = kind == BodyFlourish::Shattered;

@@ -268,7 +268,9 @@ void whirlwind(SkillPose& p, float t, const Def& d, float side) {
     armR(p, 1.5f, -0.2f - 1.35f * out, 0.2f, -0.5f);
     armL(p, 1.5f, 0.2f + 1.35f * out, 0.2f);
     p.chestYaw = track(t, {{0, 0}, {turnFrom, -0.6f * side}, {turnTo, 0.4f * side}, {b.end, 0}});
-    p.spin = track(t, {{0, 0}, {turnFrom, 0.12f * side}, {turnTo, -side * 2.0f * TAU, E::Smooth}});
+    constexpr float SECONDS_PER_TURN = 0.31f;
+    const float turns = std::max(2.0f, std::round((turnTo - turnFrom) / SECONDS_PER_TURN));
+    p.spin = track(t, {{0, 0}, {turnFrom, 0.12f * side}, {turnTo, -side * turns * TAU, E::Smooth}});
     p.spinePitch = 0.26f * out;
     p.spineRoll = 0.2f * side * bump(turnFrom, b.wind + 0.08f, b.arrive - 0.04f, turnTo, t);
     p.drop = 0.2f * out;
@@ -297,7 +299,8 @@ void eclipseDance(SkillPose& p, float t, const Def& d, float side) {
     const Beats b(d);
     bothArms(p, t, b);
     const float dance = bump(b.wind - 0.06f, b.wind, b.arrive, b.hit, t);
-    const float beat = (t - 0.28f) / 0.14f;
+    constexpr float FIRST_JUMP = 0.25f, JUMP_EVERY = 0.15f;
+    const float beat = (t - FIRST_JUMP) / JUMP_EVERY;
     const float swing = std::sin(beat * mm::PI);
     const float finish = bump(b.hit - 0.08f, b.hit, b.recover, b.end, t);
     armR(p, lerpf(track(t, {{0, 0.5f}, {b.wind, 1.9f}, {b.end, 0.5f}}), 1.5f + 0.7f * swing, dance) * (1.0f - finish) + 0.35f * finish, lerpf(lerpf(-0.3f, -0.7f + 0.85f * swing, dance), -1.15f, finish), 0.35f, -0.3f);

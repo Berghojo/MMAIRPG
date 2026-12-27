@@ -25,11 +25,15 @@ inline bool skillEventSound(ClassId cls, int slot, mm::Sfx& out) {
     return true;
 }
 
-/** What an evolved blast is made of: the Ronin's three paths, for everyone else the element of the class. */
-enum class BlastNature : uint8_t { Plain, Steam, Fire, Frost, Storm, Nature, Shadow };
+/** What an evolved blast is made of: the paths of Ronin and Bollwerk, for everyone else the element of the class. */
+enum class BlastNature : uint8_t { Plain, Steam, Fire, Frost, Storm, Nature, Shadow, Quake, Holy };
 inline BlastNature blastNature(const SkillDef& def, const AbilityTrigger& t) {
     constexpr BlastNature PATHS[] = {BlastNature::Steam, BlastNature::Fire, BlastNature::Frost};
     const ClassId cls = classOfAbility(def.look);
+    if (cls == ClassId::Bollwerk && t.source == 0) return BlastNature::Quake;
+    if (cls == ClassId::Bollwerk && t.source == 2) return BlastNature::Holy;
+    constexpr BlastNature KLINGE_PATHS[] = {BlastNature::Storm, BlastNature::Nature, BlastNature::Steam};
+    if (cls == ClassId::Klinge && t.source >= 0 && t.source < int(std::size(KLINGE_PATHS))) return KLINGE_PATHS[t.source];
     if (cls == ClassId::Ronin) return t.source >= 0 && t.source < int(std::size(PATHS)) ? PATHS[t.source] : BlastNature::Plain;
     constexpr BlastNature WAYS[] = {BlastNature::Storm, BlastNature::Plain, BlastNature::Plain};
     if (cls == ClassId::Schuetze && t.source >= 0 && t.source < int(std::size(WAYS))) return WAYS[t.source];
@@ -40,6 +44,8 @@ inline BlastNature blastNature(const SkillDef& def, const AbilityTrigger& t) {
         case mm::Element::Shadow: return BlastNature::Shadow;
         case mm::Element::Frost: return BlastNature::Frost;
         case mm::Element::Steam: return BlastNature::Steam;
+        case mm::Element::Quake: return BlastNature::Quake;
+        case mm::Element::Holy: return BlastNature::Holy;
     }
     return BlastNature::Plain;
 }
@@ -51,6 +57,8 @@ inline mm::Sfx blastSound(BlastNature nature) {
         case BlastNature::Storm: return mm::Sfx::StormBurst;
         case BlastNature::Nature: return mm::Sfx::NatureBurst;
         case BlastNature::Shadow: return mm::Sfx::ShadowBurst;
+        case BlastNature::Quake: return mm::Sfx::ImpactQuake;
+        case BlastNature::Holy: return mm::Sfx::ImpactMending;
         case BlastNature::Plain: break;
     }
     return mm::Sfx::GrenadeBlast;
@@ -80,9 +88,10 @@ inline bool evolvedZoneSound(const SkillDef& def, const AbilityTrigger& t, bool 
         case ZoneKind::Rift: out = mm::Sfx::RiftTear, gain = 1.0f; return true;
         case ZoneKind::Fire: out = oneOfMany ? mm::Sfx::FireIgnite : mm::Sfx::MagmaOpen, gain = oneOfMany ? 0.25f : 0.8f; return true;
         case ZoneKind::Ice: out = mm::Sfx::IceGround, gain = oneOfMany ? 0.3f : 0.7f; return true;
-        case ZoneKind::Wall: out = mm::Sfx::IceWall, gain = 0.8f; return true;
+        case ZoneKind::Wall: out = classOfAbility(def.id) == ClassId::Bollwerk ? mm::Sfx::SkGuard : mm::Sfx::IceWall, gain = 0.8f; return true;
         case ZoneKind::Clones: out = mm::Sfx::IceClone, gain = 0.8f; return true;
         case ZoneKind::Stillness: out = mm::Sfx::IceStill, gain = 1.0f; return true;
+        case ZoneKind::Miasma: out = mm::Sfx::NatureBurst, gain = 0.45f; return true;
         case ZoneKind::Steam: out = mm::Sfx::SteamCloud, gain = 0.8f; return true;
         case ZoneKind::Vortex: out = mm::Sfx::Suction, gain = 0.8f; return true;
         default: out = zone.burn > 0 ? mm::Sfx::FireIgnite : def.impactSound, gain = zone.burn > 0 ? 0.7f : 0.35f; return true;
@@ -98,7 +107,7 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
     switch (t.effect) {
         case TriggerEffect::Burst:
             if (t.on == TriggerEvent::MarkBurst) out = mm::Sfx::SteamMarkBurst, gain = 0.8f;
-            else if (t.on == TriggerEvent::Collapsed) out = mm::Sfx::Thunder, gain = 1.0f;
+            else if (t.on == TriggerEvent::FieldCollapsed) out = mm::Sfx::Thunder, gain = 1.0f;
             else out = blastSound(blastNature(def, t)), gain = t.on == TriggerEvent::Overheated ? 0.9f : 0.55f;
             return true;
         case TriggerEffect::Strike: out = mm::Sfx::ParryWave, gain = 1.0f; return t.on == TriggerEvent::Warded;
@@ -109,8 +118,16 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
         case TriggerEffect::Ignite: out = mm::Sfx::FireIgnite, gain = 0.35f; return true;
         case TriggerEffect::Consume: out = mm::Sfx::FireConsume, gain = 0.7f; return true;
         case TriggerEffect::Overheat: out = mm::Sfx::FireOverheat, gain = 0.6f; return true;
-        case TriggerEffect::Chain: out = blast ? mm::Sfx::PoleClash : mm::Sfx::ZoneTick, gain = blast ? 0.8f : 0.5f; return true;
-        case TriggerEffect::Volley: out = mm::Sfx::RifleShot; return true;
+        case TriggerEffect::Melt: out = mm::Sfx::FireIgnite, gain = 0.3f; return true;
+        case TriggerEffect::Weaken: out = mm::Sfx::FoeSlam, gain = 0.5f; return true;
+        case TriggerEffect::Bond:
+        case TriggerEffect::Undying: out = mm::Sfx::SpiritArmor, gain = 0.5f; return t.on != TriggerEvent::ZoneTick;
+        case TriggerEffect::Notch: out = mm::Sfx::HitBlade; return true;
+        case TriggerEffect::Venom: out = mm::Sfx::NatureBurst, gain = 0.4f; return t.radius > 0;
+        case TriggerEffect::Erupt: out = mm::Sfx::NatureBurst, gain = 0.8f; return true;
+        case TriggerEffect::Vent: out = mm::Sfx::SteamMarkBurst, gain = 0.95f; return true;
+        case TriggerEffect::Chain: out = classOfAbility(def.look) == ClassId::Klinge ? mm::Sfx::StormBurst : blast ? mm::Sfx::PoleClash : mm::Sfx::ZoneTick, gain = classOfAbility(def.look) == ClassId::Klinge ? 0.35f : blast ? 0.8f : 0.5f; return true;
+        case TriggerEffect::Volley: out = classOfAbility(def.look) == ClassId::Klinge ? mm::Sfx::BladeLaunch : mm::Sfx::RifleShot; return true;
         case TriggerEffect::Tether: out = mm::Sfx::LiveRope, gain = 0.7f; return true;
         case TriggerEffect::Swarm: out = mm::Sfx::DroneLaunch, gain = 0.8f; return true;
         case TriggerEffect::Deploy: out = mm::Sfx::MineSet, gain = 0.5f; return true;

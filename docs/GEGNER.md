@@ -29,7 +29,7 @@ frischer Held hat 1, Stufe 60 ohne Netz 3,4, Stufe 60 mit einem ausgebauten Pfad
 | Schuetze | 42 s | 29 s | 15 bis 24 s |
 | Klinge | 66 s | 48 s | 25 bis 34 s |
 | Ronin | 92 s | 57 s | 27 bis 53 s |
-| Bollwerk | 119 s | 71 s | 29 bis 50 s |
+| Bollwerk | 115 s | 71 s | 31 bis 43 s |
 
 Neu messen: `MM_HORDE_PROBE=<Klasse 0..4> mm_tests "Messprotokoll Zeit"`. Der Feldscher-Bot heilt fast nur und taugt nicht zum Vergleich.
 

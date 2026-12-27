@@ -85,7 +85,7 @@ void WorldSim::tendChargedField(AbilityZone& z, Actor& owner, const SkillDef& sk
     }
     if (z.collapse < COLLAPSE_SECONDS) return;
     z.time = def.life;
-    raise(owner, TriggerEvent::Collapsed, {sk, z.slot, z.pos, {std::sin(z.yaw), std::cos(z.yaw)}, 0, 0, z.power});
+    raise(owner, TriggerEvent::FieldCollapsed, {sk, z.slot, z.pos, {std::sin(z.yaw), std::cos(z.yaw)}, 0, 0, z.power});
 }
 
 const AbilityZone* WorldSim::fieldToCollapse(const Actor& a, int slot) const {
