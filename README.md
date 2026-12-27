@@ -410,6 +410,11 @@ Auf eigenem Eis laufen Verbuendete 20 % schneller und laden Energie 60 % schnell
 **Feuer:** Brennen ist Schaden je Sekunde, den weitere Hitze schuert (hoechstens 12 je s). Fressen loest den Rest sofort und doppelt aus. Ueberhitzte
 Gegner gluehen immer roeter und platzen dann, auch wenn sie vorher sterben.
 
+**Pfade des Feldschers:** *Blutpfad*: heilt durch Schaden. Entzogenes Leben fliesst zum am schwersten Verletzten, offene Wunden reissen auf einmal auf, eigenes Blut
+staerkt die Heilung, die Gruppe teilt ihre Treffer. *Lichtpfad*: beugt vor. Ein Engel faengt den toedlichen Treffer ab, Lichtstrahlen treffen Gegner und heilen Freunde, geweihter Boden loest Verlangsamungen,
+Geblendete schlagen schwaecher zu. *Technikpfad*: arbeitet von allein. Naniten springen zum naechsten Verletzten, Blitzspulen verbinden sich zu einem Bogen, Drohnen suchen Verletzte, Uebertaktung verkuerzt
+die Abklingzeiten der Gruppe. Ansehen mit `--studio --bildfolge --showcase 2 --camera 0,10,20 --entwicklung 3/0/0` (Licht `0/3/0`, Technik `0/0/3`).
+
 **Ruestung nach Gewicht:** leicht = Klinge und Feldscher, mittel = Schuetze und Ronin, schwer = Bollwerk. Klassen eines Gewichts koennen dieselben
 Teile tragen; Waffen bleiben bei ihrer Klasse.
 

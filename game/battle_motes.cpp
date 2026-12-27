@@ -27,6 +27,9 @@ MoteWays waysOf(Element element) {
         case Element::Nature: return {0.8f, 1.1f, 0.5f, 0.08f};
         case Element::Shadow: return {0.4f, 1.7f, -0.9f, 0.04f};
         case Element::Steam: return {2.2f, 1.9f, -1.2f, 0.03f};
+        case Element::Blood: return {1.4f, 0.8f, 5.5f, 0.0f};
+        case Element::Holy: return {0.35f, 1.5f, -0.7f, 0.1f};
+        case Element::Tech: return {2.8f, 1.2f, 0.6f, 0.04f};
         case Element::Frost: break;
     }
     return {0.9f, 0.7f, 1.8f, 0.12f};
@@ -99,8 +102,22 @@ void Game::scatterWaveMotes(const Projectile& wave, float dt) {
         addMote({onEdge(), forward * 1.5f + Vec3{0, float(fx_.range(0.1, 0.7)), 0}, float(fx_.range(0.35, 0.7)), 0, float(fx_.range(0.1, 0.2)), STEAM, false, -0.3f});
 }
 
+void Game::scatterRemedyMotes(const AbilityZone& z, float dt) {
+    constexpr float SPURTING = 16.0f, GLEAMING = 34.0f, BLOOD_FALLS = 7.0f;
+    const Vec3 blood{0.5f, 0.01f, 0.015f}, gold{1.6f, 1.15f, 0.5f};
+    const float reach = zoneReach(z);
+    const bool bloody = z.kind == ZoneKind::Blood;
+    for (int k = motesDue(bloody ? SPURTING : GLEAMING, dt); k > 0; --k) {
+        const float angle = float(fx_.range(0, 2 * PI)), r = reach * std::sqrt(float(fx_.range(0, 0.95)));
+        const Vec3 at = z.pos + Vec3{r * std::sin(angle), 0.1f, r * std::cos(angle)};
+        if (bloody) addMote({at, {float(fx_.range(-0.6, 0.6)), float(fx_.range(1.4, 3.0)), float(fx_.range(-0.6, 0.6))}, float(fx_.range(0.4, 0.7)), 0, float(fx_.range(0.02, 0.045)), blood, false, BLOOD_FALLS, 0.03f, false});
+        else addMote({at, {0, float(fx_.range(0.5, 1.4)), 0}, float(fx_.range(0.8, 1.6)), 0, float(fx_.range(0.012, 0.024)), gold, true, -0.2f, 0.05f, false});
+    }
+}
+
 void Game::scatterZoneMotes(const AbilityZone& z, float dt) {
     if (opts_.studio || showcase_ >= 0) return;
+    if (z.kind == ZoneKind::Blood || z.kind == ZoneKind::Sanctum) return scatterRemedyMotes(z, dt);
     if (z.kind != ZoneKind::Vortex && z.kind != ZoneKind::Steam) return;
     const SkillDef& sk = abilityDef(z.ability, z.build);
     const ZoneDef& def = zoneDef(sk, z.part);
@@ -137,7 +154,7 @@ void Game::scatterZoneMotes(const AbilityZone& z, float dt) {
 void Game::scatterBodyMotes(const Actor& hero, float dt) {
     constexpr float RUSHING = 260.0f, GATHERING = 190.0f, GATHER_SECONDS = 0.32f;
     if (!dramatic(hero) || !hero.alive()) return;
-    const Vec3 ink = heroInk(hero.cls), chest = hero.anim.pos + Vec3{0, CHEST * hero.anim.scale, 0};
+    const Vec3 ink = inkOf(hero), chest = hero.anim.pos + Vec3{0, CHEST * hero.anim.scale, 0};
     if (heroRush() > 0 && !hero.anim.diving) {
         const Vec3 way{hero.anim.velocity.x, 0, hero.anim.velocity.y};
         for (int k = motesDue(RUSHING, dt); k > 0; --k) {
@@ -158,7 +175,9 @@ void Game::breakElementOut(const Actor& hero, const Actor* victim, Vec3 at, floa
     constexpr size_t MOST_BURSTS = 10;
     if (!drama_.drawsBrush() || elementBursts_.size() >= MOST_BURSTS) return;
     const bool aflame = victim && victim->fx.bleedTime > 0 && victim->fx.bleedBy == hero.id && abilityDef(victim->fx.bleedFrom).burns;
-    elementBursts_.push_back({at, aflame ? Element::Fire : elementOf(hero.cls), strength * (drama_.level() == DramaLevel::Full ? 1.0f : 0.6f), float(fx_.next()), 0});
+    const SkillDef* ability = runningAbility(hero);
+    const Element own = ability ? abilityElement(*ability) : elementOf(hero.cls);
+    elementBursts_.push_back({at, aflame ? Element::Fire : own, strength * (drama_.level() == DramaLevel::Full ? 1.0f : 0.6f), float(fx_.next()), 0});
 }
 
 void Game::addElementBursts(float dt) {

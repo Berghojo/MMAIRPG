@@ -31,7 +31,7 @@ inline bool canSay(const VoiceSpeaker& speaker, const VoiceLine& line) {
     return speaker.townsfolk == line.townsfolk && speaker.cls == line.cls;
 }
 
-/** The shout for the way an ability was evolved: "flow", "ember" or "oath" behind its key. */
+/** The shout for the way an ability was evolved: "flow", "ember" or "oath" (the healer: "blood", "holy" or "tech") behind its key. */
 std::string pathLine(const std::string& ability, int direction);
 constexpr const char *SWAP_LINE = "ronin_swap", *SHATTER_LINE = "ronin_shatter", *PARRY_LINE = "ronin_parry";
 

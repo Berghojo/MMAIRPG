@@ -1,4 +1,5 @@
 #include "game/content/ability_effects.hpp"
+#include "game/content/battle_drama.hpp"
 #include "game/content/element_effects.hpp"
 #include "game/sim/legendary_defs.hpp"
 
@@ -9,7 +10,7 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr float CHEST = 1.15f, MUZZLE_AHEAD = 1.3f, MUZZLE_HEIGHT = 1.12f;
+constexpr float CHEST = FLOURISH_CHEST, MUZZLE_AHEAD = 1.3f, MUZZLE_HEIGHT = 1.12f;
 constexpr float STEADY_RUNE_AGE = 0.4f;
 constexpr float NODE_HEIGHT = 1.5f;
 constexpr float TURN = 2 * mm::PI;
@@ -38,9 +39,15 @@ Seal sealOfClass(ClassId cls) {
     return {};
 }
 bool liesOnGround(EffectKind kind) {
-    return kind == EffectKind::GroundRune || kind == EffectKind::MoonSeal || kind == EffectKind::GroundCrack || kind == EffectKind::Shockwave || kind == EffectKind::Magma || kind == EffectKind::IceSheet;
+    return kind == EffectKind::GroundRune || kind == EffectKind::MoonSeal || kind == EffectKind::GroundCrack || kind == EffectKind::Shockwave || kind == EffectKind::Magma || kind == EffectKind::IceSheet || kind == EffectKind::BloodPool || kind == EffectKind::HolyGround;
 }
 Vec3 vanishingSmoke(ClassId cls) { return cls == ClassId::Feldscher ? Vec3{0.08f, 0.42f, 0.26f} : Vec3{0.26f, 0.1f, 0.48f}; }
+
+constexpr EffectPalette SANGUINE{{0.62f, 0.02f, 0.02f}, {1.0f, 0.24f, 0.2f}, {0.9f, 0.08f, 0.07f}};
+constexpr EffectPalette RADIANCE{{1.0f, 0.76f, 0.32f}, {1.0f, 0.96f, 0.78f}, {1.0f, 0.86f, 0.48f}};
+constexpr EffectPalette VOLT{{0.08f, 0.55f, 0.82f}, {0.58f, 0.96f, 1.0f}, {0.32f, 0.86f, 1.0f}};
+enum RemedyPath { BLOOD_PATH, HOLY_PATH, TECH_PATH };
+const EffectPalette& remedyPalette(int path) { return path == BLOOD_PATH ? SANGUINE : path == HOLY_PATH ? RADIANCE : VOLT; }
 
 struct Brush {
     EffectPalette palette;
@@ -80,6 +87,23 @@ struct Brush {
             const float own = std::fmod(age + float(k) * 0.23f, 1.0f);
             add(EffectKind::Cross, {std::sin(angle) * dist, 0.35f + (0.28f * float(k % 3) + 0.65f * own) * height, std::cos(angle) * dist}, 0.13f * size, own).alpha = alpha;
         }
+    }
+    /** Energy flowing between two points relative to the anchor. */
+    void stream(Element element, Vec3 from, Vec3 to, float width, float age, float alpha = 1) {
+        const Vec3 way = to - from;
+        const float metres = length(way);
+        if (metres < 0.1f) return;
+        EffectShape& s = add(EffectKind::Stream, from, width, age);
+        s.up = way * (1.0f / metres);
+        s.yaw = std::atan2(way.x, way.z) + 0.5f * PI;
+        s.height = metres, s.span = float(element), s.alpha = alpha;
+    }
+    /** A soft shaft of light from the sky. */
+    void lightShaft(float width, float height, float age, float alpha = 1) { stream(Element::Holy, {0, height, 0}, {}, width, age, alpha); }
+    EffectShape& burst(Element element, Vec3 offset, float size, float age) {
+        EffectShape& s = add(EffectKind::Element, offset, size, age);
+        s.span = float(element);
+        return s;
     }
     EffectShape& rays(float radius, float height, float age) {
         EffectShape& s = add(EffectKind::Rays, {}, radius, age);
@@ -162,14 +186,13 @@ void appendSingleThemeExtension(const SkillDef& def, int themeIdx, float weight,
             }
             return;
         case ClassId::Feldscher:
-            if (themeIdx == 0) {
-                EffectShape& breeze = b.add(EffectKind::Spiral, {0, 0.1f, 0}, 0.65f, progress);
-                breeze.height = 1.65f * anchor.scale, breeze.span = 1.4f, breeze.alpha = strength * 0.72f;
-            } else if (themeIdx == 1) {
-                EffectShape& solar = b.rays(0.7f, 2.0f * anchor.scale, progress);
-                solar.alpha = strength * 0.68f;
+            if (themeIdx == BLOOD_PATH) {
+                b.burst(Element::Blood, {0, CHEST * anchor.scale, 0}, 1.1f + 0.5f * weight, progress).alpha = strength;
+            } else if (themeIdx == HOLY_PATH) {
+                b.rays(0.7f, 2.6f * anchor.scale, progress).alpha = strength * 0.8f;
+                b.burst(Element::Holy, {0, 1.5f * anchor.scale, 0}, 1.3f, progress).alpha = strength;
             } else {
-                b.add(EffectKind::Cross, {0, (1.15f + 0.55f * progress) * anchor.scale, 0}, 0.16f, progress).alpha = strength * 0.85f;
+                b.burst(Element::Tech, {0, CHEST * anchor.scale, 0}, 1.2f, progress).alpha = strength;
             }
             return;
         case ClassId::Klinge:
@@ -440,19 +463,16 @@ void appendThemeStanding(const SkillDef& def, int themeIdx, float weight, float 
             }
             return;
         case ClassId::Feldscher:
-            if (themeIdx == 0) {
-                if (trailGhost) {
-                    EffectShape& echo = b.add(EffectKind::Ghost, {-direction.x * 0.5f, 0, -direction.y * 0.5f}, 0.85f * tall, 0.45f);
-                    echo.height = 1.8f * tall, echo.span = 1.0f, echo.alpha = alpha * 0.85f;
-                } else {
-                    EffectShape& wind = b.add(EffectKind::Spiral, {0, 0.1f, 0}, 0.52f, std::fmod(time * 1.0f, 1.0f));
-                    wind.height = 1.45f * tall, wind.span = 1.35f, wind.alpha = alpha * 0.85f;
+            if (themeIdx == BLOOD_PATH) {
+                for (int k = 0; k < 2; ++k) {
+                    const float turn = time * 2.2f + PI * float(k);
+                    b.stream(Element::Blood, around(turn, 0.62f, 0.15f), around(turn + 1.6f, 0.3f, 1.55f * tall), 0.16f, STEADY_RUNE_AGE, std::min(1.0f, alpha * 1.6f));
                 }
-            } else if (themeIdx == 1) {
-                b.rays(0.55f, 1.55f * tall, STEADY_RUNE_AGE).alpha = alpha * 0.65f;
+            } else if (themeIdx == HOLY_PATH) {
+                b.rays(0.55f, 1.9f * tall, STEADY_RUNE_AGE).alpha = alpha * 0.9f;
             } else {
-                const float own = std::fmod(time * 0.9f + 0.4f, 1.0f);
-                b.add(EffectKind::Cross, around(time * 1.3f, 0.58f, (0.45f + 1.15f * own) * tall), 0.12f, own).alpha = alpha;
+                EffectShape& spark = b.burst(Element::Tech, around(time * 3.1f, 0.4f, (0.6f + 0.8f * std::fmod(time * 0.7f, 1.0f)) * tall), 0.45f, std::fmod(time * 3.0f, 1.0f));
+                spark.alpha = std::min(1.0f, alpha * 1.5f);
             }
             return;
         case ClassId::Klinge:
@@ -623,7 +643,7 @@ constexpr EffectPalette SUNRISE{{0.35f, 1.0f, 0.5f}, {1.0f, 0.95f, 0.65f}, {0.6f
 const EffectPalette& woundPalette(AbilityId wound) {
     if (abilityDef(wound).burns) return FLAME;
     if (wound == AbilityId::Shadowstep) return VENOM;
-    return wound == AbilityId::LanternPulse || wound == AbilityId::SteamCharge ? FLAME : BLOOD;
+    return wound == AbilityId::SteamCharge ? FLAME : BLOOD;
 }
 
 constexpr Vec3 DEBUG_PATH{0.2f, 1.0f, 0.3f}, DEBUG_REACH{1.0f, 0.25f, 0.1f}, DEBUG_ALLIES{0.2f, 0.6f, 1.0f}, DEBUG_BODY{1.0f, 1.0f, 1.0f}, DEBUG_EVOLVED{1.0f, 0.8f, 0.1f};
@@ -991,10 +1011,11 @@ void appendFullLook(int collection, float time, const EffectAnchor& anchor, std:
 }
 
 EffectPalette AbilityVisualController::palette(const SkillDef& def) {
-    constexpr float STRONGEST_TINT = 0.42f;
+    constexpr float TINT = 0.42f, REMEDY_TINT = 0.95f;
     EffectPalette p = effectPalette(def.look);
     if (def.build.invested() == 0) return p;
-    const float tint = STRONGEST_TINT * std::sqrt(def.evolution.strength);
+    const bool remedy = classOfAbility(def.look) == ClassId::Feldscher;
+    const float tint = remedy ? REMEDY_TINT : TINT * std::sqrt(def.evolution.strength);
     p.tone = mixed(p.tone, def.evolution.blend * 0.85f, tint);
     p.accent = mixed(p.accent, mixed(def.evolution.blend, {1, 1, 1}, 0.25f), tint * 0.6f);
     p.ember = mixed(p.ember, def.evolution.blend, tint * 0.8f);
@@ -1004,6 +1025,7 @@ EffectPalette AbilityVisualController::palette(const SkillDef& def) {
 EffectPalette AbilityVisualController::palette(const SkillDef& def, int direction) {
     EffectPalette base = palette(def);
     if (direction < 0 || def.build.invested() == 0) return base;
+    if (classOfAbility(def.look) == ClassId::Feldscher) return remedyPalette(direction % EVOLUTION_DIRECTIONS);
     const Vec3 colour = def.evolution.colour[size_t(direction % EVOLUTION_DIRECTIONS)];
     return {mixed(base.tone, colour * 0.82f, 0.5f), mixed(base.accent, mixed(colour, {1, 1, 1}, 0.3f), 0.45f), mixed(base.ember, colour, 0.55f)};
 }
@@ -1032,6 +1054,11 @@ void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, Ab
         case TriggerEffect::Chain: {
             const Vec3 way = anchor.pos - from;
             const float metres = std::sqrt(way.x * way.x + way.z * way.z);
+            if (cls == ClassId::Feldscher) {
+                b.stream(Element::Tech, from - anchor.pos + Vec3{0, 0.1f, 0}, {}, 0.45f, progress);
+                b.burst(Element::Tech, {}, 0.9f, progress);
+                return;
+            }
             if (metres > 0.1f) {
                 EffectShape& bolt = b.add(EffectKind::Streak, {}, 0.085f, 0.12f + 0.8f * progress);
                 bolt.yaw = std::atan2(way.x, way.z);
@@ -1144,12 +1171,47 @@ void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, Ab
             b.add(EffectKind::Shockwave, {}, 6.0f, progress).alpha = 0.8f;
             return;
         case TriggerEffect::Relieve:
-            b.palette = FROST;
+            b.palette = cls == ClassId::Feldscher ? RADIANCE : FROST;
             b.add(EffectKind::Shockwave, {}, t.radius, progress).alpha = 0.3f;
             return;
         case TriggerEffect::Decoy:
             b.palette = FROST;
             b.add(EffectKind::Shockwave, {}, 2.0f, progress).alpha = 0.9f;
+            return;
+        case TriggerEffect::Drain:
+        case TriggerEffect::Harvest: {
+            b.palette = SANGUINE;
+            const float wide = t.radius > 0 ? t.radius : 1.2f;
+            b.add(EffectKind::Shockwave, {}, wide, 1.0f - progress).alpha = 0.9f;
+            b.burst(Element::Blood, {0, 0.9f, 0}, std::min(wide * 0.7f, 3.0f), progress);
+            if (t.effect == TriggerEffect::Harvest) b.add(EffectKind::BloodPool, {}, wide * 0.8f * std::min(1.0f, 4.0f * progress), progress).alpha = 0.8f * (1.0f - progress);
+            return;
+        }
+        case TriggerEffect::Pact:
+        case TriggerEffect::Bond: {
+            constexpr int VEINS = 5;
+            b.palette = SANGUINE;
+            for (int k = 0; k < VEINS; ++k) {
+                const float turn = TURN * float(k) / VEINS + anchor.yaw;
+                b.stream(Element::Blood, {0, CHEST * anchor.scale, 0}, around(turn, std::min(reach, 4.0f) * std::min(1.0f, 0.3f + 2.0f * progress), 0.6f), 0.2f, progress, 0.9f);
+            }
+            return;
+        }
+        case TriggerEffect::Grace:
+            b.palette = RADIANCE;
+            b.add(EffectKind::HolyGround, {}, t.radius > 0 ? reach : 1.6f, progress).alpha = 1.0f - progress;
+            b.lightShaft(0.8f * anchor.scale, 7.0f, progress);
+            b.burst(Element::Holy, {0, 1.6f * anchor.scale, 0}, 1.8f, progress);
+            return;
+        case TriggerEffect::Dazzle:
+            b.palette = RADIANCE;
+            b.burst(Element::Holy, {0, 1.4f * anchor.scale, 0}, t.radius > 0 ? std::min(reach, 3.0f) : 1.3f, progress);
+            return;
+        case TriggerEffect::Overclock:
+        case TriggerEffect::Nanites:
+            b.palette = VOLT;
+            b.burst(Element::Tech, {0, CHEST * anchor.scale, 0}, 1.3f, progress);
+            if (t.radius > 0 && t.effect == TriggerEffect::Overclock) b.add(EffectKind::Shockwave, {}, reach, progress).alpha = 0.6f;
             return;
         case TriggerEffect::Overheat:
             b.palette = LAVA;
@@ -1212,25 +1274,29 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
             }
             break;
         case ZoneKind::Beacon:
+            if (def.drain > 0) steady(EffectKind::BloodPool, def.radius * 0.55f, 0.9f);
             steady(b.seal, 1.35f, 0.55f);
             b.add(EffectKind::Shockwave, {}, std::min(def.radius, 6.0f), beat).alpha = 0.45f * shown;
             steady(EffectKind::Rays, 0.48f, 0.38f).height = 1.75f;
             b.crosses(1.5f, 1.1f, beat, 3, 0.95f, 0.68f * shown);
             break;
         case ZoneKind::Ward: {
-            EffectShape& s = steady(EffectKind::Dome, 1.6f, 0.4f);
-            s.height = 2.2f;
+            const bool repels = def.repels > 0;
+            EffectShape& s = steady(EffectKind::Dome, repels ? def.radius : 1.6f, 0.4f);
+            s.height = repels ? 0.8f * def.radius : 2.2f;
+            if (repels) s.color = VOLT.tone, s.accent = VOLT.accent;
             b.crosses(1.1f, 1.1f, beat, 2, 0.9f, 0.65f * shown);
             break;
         }
         case ZoneKind::Aura:
-            if (def.burn > 0) {
+            if (def.burn > 0 && skill.burns) {
                 const float reach = def.reachAt(zone.time);
                 b.palette = LAVA;
                 flameRing(b, 5, 0.6f, 1.7f, STEADY_RUNE_AGE, 0.95f * shown, zone.time);
                 steady(EffectKind::Flare, reach, 0.55f).height = 0.35f;
                 break;
             }
+            if (def.burn > 0) steady(EffectKind::BloodPool, 0.7f * def.radius, 0.85f);
             steady(b.seal, 2.2f, 0.48f);
             if (skill.look == AbilityId::LifelineProtocol) b.crosses(2.0f, 1.35f, beat, 4, 0.95f, 0.65f * shown);
             b.add(EffectKind::Shockwave, {}, 3.1f, beat).alpha = 0.28f * shown;
@@ -1323,6 +1389,54 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
                 steamPuff(b, around(turn, rad, 0.28f + (outer ? 1.25f : 0.95f) * own), puffSize, own, puffAlpha, stableSeed(k + 11, cycle));
             }
             b.add(EffectKind::Shockwave, {}, reach, pulse).alpha = std::clamp(0.52f * shown, 0.0f, 1.0f);
+            break;
+        }
+        case ZoneKind::Blood:
+            b.palette = SANGUINE;
+            steady(EffectKind::BloodPool, def.radius * (0.35f + 0.65f * std::min(1.0f, zone.time * 3.0f)) * 1.08f, 1.0f);
+            for (int k = 0; k < 3; ++k) {
+                const float turn = 2.4f * float(k) + 1.7f * std::floor(zone.time * 1.2f + float(k) * 0.4f), own = std::fmod(zone.time * 1.2f + float(k) * 0.4f, 1.0f);
+                b.burst(Element::Blood, around(turn, def.radius * (0.3f + 0.2f * float(k)), 0.25f), 0.55f, own).alpha = 0.8f * shown;
+            }
+            break;
+        case ZoneKind::Sanctum:
+            b.palette = RADIANCE;
+            steady(EffectKind::HolyGround, def.radius * (0.4f + 0.6f * std::min(1.0f, zone.time * 2.5f)), 1.0f);
+            steady(EffectKind::Rays, def.radius * 0.94f, 0.3f).height = 1.1f;
+            break;
+        case ZoneKind::Judgement: {
+            constexpr float SHINES = 0.8f, TALL = 16.0f;
+            b.palette = RADIANCE;
+            const float since = zone.time - def.fuse;
+            if (since < 0) {
+                const float ripe = std::clamp(zone.time / def.fuse, 0.0f, 1.0f);
+                b.add(EffectKind::HolyGround, {}, def.radius, STEADY_RUNE_AGE).alpha = 0.35f + 0.65f * ripe;
+                b.lightShaft(0.1f + 0.3f * ripe, TALL, STEADY_RUNE_AGE, 0.3f + 0.6f * ripe);
+                break;
+            }
+            if (since >= SHINES) break;
+            const float t = since / SHINES, spread = 1.0f - (1.0f - t) * (1.0f - t);
+            for (const float share : {1.0f, 0.55f, 0.25f}) b.lightShaft(def.radius * share * (1.0f - 0.6f * t), TALL, 0.1f + 0.9f * t);
+            b.rays(def.radius * (0.5f + 0.5f * spread), 5.0f * (1.0f - 0.5f * t), t).alpha = 0.9f;
+            b.add(EffectKind::HolyGround, {}, def.radius * 1.1f, STEADY_RUNE_AGE).alpha = 1.0f - t;
+            b.burst(Element::Holy, {0, 1.0f, 0}, def.radius * 0.8f, t);
+            b.add(EffectKind::Shockwave, {}, def.radius * 1.15f, t).alpha = 1.0f;
+            break;
+        }
+        case ZoneKind::Medic: {
+            constexpr float HOVERS = 1.9f;
+            b.palette = VOLT;
+            b.add(EffectKind::Orb, {0, HOVERS, 0}, 0.34f, STEADY_RUNE_AGE).alpha = 0.45f * shown;
+            b.add(EffectKind::Streak, {0, HOVERS, 0}, 0.05f, 0.2f).alpha = 0.5f * shown;
+            break;
+        }
+        case ZoneKind::Coil: {
+            constexpr float TIP = 1.5f;
+            b.palette = VOLT;
+            for (int k = 0; k < 2; ++k) b.burst(Element::Tech, {0, TIP, 0}, 0.7f - 0.2f * float(k), std::fmod(zone.time * 2.2f + 0.5f * float(k), 1.0f)).alpha = 0.9f * shown;
+            const float turn = 1.9f * std::floor(zone.time * 7.0f);
+            b.stream(Element::Tech, {0, TIP, 0}, around(turn, 0.9f, 0.05f), 0.2f, STEADY_RUNE_AGE, 0.75f * shown);
+            b.add(EffectKind::Shockwave, {}, std::min(def.radius, 6.0f), beat).alpha = 0.25f * shown;
             break;
         }
         case ZoneKind::Ice: steady(EffectKind::IceSheet, def.radius * (0.4f + 0.6f * std::min(1.0f, zone.time * 4.0f)) * 1.06f, 1.0f); break;
@@ -1453,6 +1567,13 @@ BodyCondition bodyCondition(const Actor& a) {
     c.dazed = a.fx.stunTime > 0 && !c.frozen;
     c.marked = a.fx.markTime > 0;
     c.heat = a.fx.glow();
+    c.pact = a.fx.pactTime > 0;
+    c.graced = a.fx.graceTime > 0;
+    c.hallowed = a.fx.hallowTime > 0;
+    c.dazzled = a.fx.dazzleTime > 0;
+    c.overclocked = a.fx.clockTime > 0;
+    c.bound = a.fx.bondTime > 0;
+    c.nanites = a.fx.nanites.active();
     c.shielded = a.slot >= 0 && a.fx.armorTime <= 0 && (a.fx.shield > 0 || a.fx.guardTime > 0 || a.fx.parryBy != 0);
     c.untouchable = a.ability.active() && evading(a);
     if (c.shielded) c.shell = effectPalette(classDef(a.cls).skills[0].id);
@@ -1503,6 +1624,39 @@ void appendCondition(const BodyCondition& condition, float time, const EffectAnc
         flameRing(b, 4, 0.36f * tall, (0.7f + 1.8f * condition.heat) * tall, 0.3f, 0.45f + 0.5f * condition.heat, time);
         b.add(EffectKind::Orb, {0, 1.1f * tall, 0}, (0.3f + 0.9f * condition.heat * condition.heat) * tall, 0.3f).alpha = 0.55f * condition.heat;
     }
+    if (condition.pact || condition.bound) {
+        Brush b{SANGUINE, anchor, out};
+        const int veins = condition.pact && condition.bound ? 3 : 2;
+        for (int k = 0; k < veins; ++k) {
+            const float turn = time * 1.5f + TURN * float(k) / float(veins);
+            b.stream(Element::Blood, around(turn, 0.45f * tall, 0.2f * tall), around(turn + 1.9f, 0.38f * tall, 1.5f * tall), 0.1f * tall, STEADY_RUNE_AGE, 0.7f);
+        }
+    }
+    if (condition.graced || condition.hallowed) {
+        Brush b{RADIANCE, anchor, out};
+        for (int k = 0; k < 2; ++k) {
+            EffectShape& wing = b.slash((condition.hallowed ? 1.25f : 0.95f) * tall, 1.5f, k ? 0.9f : -0.9f, 1.35f, 0.34f);
+            wing.yaw += k ? -0.5f * PI - 0.7f : 0.5f * PI + 0.7f, wing.alpha = condition.hallowed ? 0.9f : 0.3f + 0.08f * std::sin(time * 2.4f);
+        }
+        if (condition.hallowed) b.rays(0.7f * tall, 2.6f * tall, STEADY_RUNE_AGE).alpha = 0.7f;
+    }
+    if (condition.dazzled) {
+        Brush b{RADIANCE, anchor, out};
+        b.burst(Element::Holy, ahead(anchor.yaw) * (0.25f * tall) + Vec3{0, 1.65f * tall, 0}, 0.5f * tall, 0.3f + 0.1f * std::sin(time * 9.0f)).alpha = 0.75f;
+    }
+    if (condition.overclocked) {
+        Brush b{VOLT, anchor, out};
+        const float step = std::floor(time * 9.0f);
+        b.stream(Element::Tech, around(step * 2.4f, 0.4f * tall, 0.3f * tall), around(step * 2.4f + 2.0f, 0.4f * tall, 1.6f * tall), 0.14f * tall, STEADY_RUNE_AGE, 0.75f);
+    }
+    if (condition.nanites) {
+        constexpr int SWARM = 6;
+        Brush b{VOLT, anchor, out};
+        for (int k = 0; k < SWARM; ++k) {
+            const float phase = time * 1.7f + TURN * float(k) / SWARM;
+            b.add(EffectKind::Star, around(phase, (0.42f + 0.1f * std::sin(phase * 2.3f)) * tall, (1.0f + 0.65f * std::sin(phase * 1.3f + float(k))) * tall), 0.13f, 0.25f).alpha = 0.8f;
+        }
+    }
     if (condition.dazed) {
         Brush b{DAZE, anchor, out};
         for (int k = 0; k < 3; ++k) b.add(EffectKind::Star, around(time * 4.0f + TURN * float(k) / 3, 0.36f * tall, 2.08f * tall), 0.24f, 0.15f).alpha = 0.85f;
@@ -1528,6 +1682,13 @@ float flourishLife(BodyFlourish kind) {
         case BodyFlourish::Frozen: return 0.45f;
         case BodyFlourish::Shattered: return 0.6f;
         case BodyFlourish::Swapped: return 0.55f;
+        case BodyFlourish::LifeFlow: return 0.65f;
+        case BodyFlourish::WoundTorn: return 0.5f;
+        case BodyFlourish::BloodPaid: return 0.5f;
+        case BodyFlourish::Saved: return 1.4f;
+        case BodyFlourish::MendBeam: return 0.7f;
+        case BodyFlourish::CoilArc: return 0.24f;
+        case BodyFlourish::NaniteHop: return 0.45f;
     }
     return 0;
 }
@@ -1579,6 +1740,54 @@ void appendFlourish(BodyFlourish kind, const EffectAnchor& anchor, Vec3 by, floa
             needles.span = float(Element::Frost);
             b.add(EffectKind::Shockwave, {}, bursts ? 3.5f : 1.8f, t).alpha = 0.8f;
             b.smoke(0.6f, t, mixed(FROST.tone, {0.9f, 0.97f, 1.0f}, 0.7f), 4, 0.5f);
+            return;
+        }
+        case BodyFlourish::LifeFlow: {
+            Brush b{SANGUINE, anchor, out};
+            b.stream(Element::Blood, by - anchor.pos, {0, CHEST * anchor.scale, 0}, 0.26f, t);
+            b.burst(Element::Blood, {0, CHEST * anchor.scale, 0}, 0.6f, t).alpha = 0.6f;
+            return;
+        }
+        case BodyFlourish::WoundTorn: {
+            Brush b{SANGUINE, anchor, out};
+            b.burst(Element::Blood, {0, CHEST * anchor.scale, 0}, 1.7f * anchor.scale, t);
+            b.slash(1.2f * anchor.scale, 2.4f, 0.7f, CHEST, t).alpha = 0.9f;
+            return;
+        }
+        case BodyFlourish::BloodPaid: {
+            constexpr int VEINS = 3;
+            Brush b{SANGUINE, anchor, out};
+            for (int k = 0; k < VEINS; ++k) b.stream(Element::Blood, {0, CHEST * anchor.scale, 0}, around(TURN * float(k) / VEINS, 1.3f, 0.3f + 1.6f * t), 0.2f, t);
+            return;
+        }
+        case BodyFlourish::Saved: {
+            Brush b{RADIANCE, anchor, out};
+            for (const float width : {1.3f, 0.6f}) b.lightShaft(width * anchor.scale, 11.0f, t);
+            b.rays(1.2f * anchor.scale, 3.4f, t).alpha = 0.9f;
+            b.burst(Element::Holy, {0, CHEST * anchor.scale, 0}, 2.4f * anchor.scale, t);
+            b.add(EffectKind::Shockwave, {}, 3.0f, t).alpha = 0.9f;
+            return;
+        }
+        case BodyFlourish::MendBeam: {
+            Brush b{VOLT, anchor, out};
+            b.stream(Element::Nature, by - anchor.pos, {0, CHEST * anchor.scale, 0}, 0.18f, t);
+            b.add(EffectKind::Orb, {0, CHEST * anchor.scale, 0}, 0.3f, t).alpha = 0.5f;
+            return;
+        }
+        case BodyFlourish::CoilArc: {
+            Brush b{VOLT, anchor, out};
+            b.stream(Element::Tech, by - anchor.pos, {0, CHEST * anchor.scale, 0}, 0.5f, t);
+            b.burst(Element::Tech, {0, CHEST * anchor.scale, 0}, 0.8f, t);
+            return;
+        }
+        case BodyFlourish::NaniteHop: {
+            constexpr int SWARM = 5;
+            Brush b{VOLT, anchor, out};
+            const Vec3 from = by - anchor.pos, to{0, CHEST * anchor.scale, 0};
+            for (int k = 0; k < SWARM; ++k) {
+                const float own = std::clamp(t * 1.3f - 0.06f * float(k), 0.0f, 1.0f);
+                b.add(EffectKind::Star, from + (to - from) * own + Vec3{0, 0.5f * std::sin(PI * own), 0} + around(2.4f * float(k), 0.12f, 0), 0.16f, 0.25f).alpha = 0.9f;
+            }
             return;
         }
         case BodyFlourish::Revival: {
@@ -1704,7 +1913,16 @@ Element abilityElement(const SkillDef& def, int direction) {
     const int path = direction >= 0 ? direction : dominantTheme(def);
     if (cls == ClassId::Ronin && path == STEAM_PATH) return Element::Steam;
     if (cls == ClassId::Ronin && path == HEAT) return Element::Fire;
+    if (cls == ClassId::Feldscher && path == BLOOD_PATH) return Element::Blood;
+    if (cls == ClassId::Feldscher && path == HOLY_PATH) return Element::Holy;
+    if (cls == ClassId::Feldscher && path == TECH_PATH) return Element::Tech;
     return elementOf(cls);
+}
+
+Vec3 inkOf(const Actor& hero) {
+    const SkillDef* ability = hero.cls == ClassId::Feldscher ? runningAbility(hero) : nullptr;
+    const int path = ability ? strongestDirection(*ability) : -1;
+    return path < 0 ? heroInk(hero.cls) : remedyPalette(path).tone;
 }
 
 float zoneReach(const AbilityZone& zone) { return zoneDef(abilityDef(zone.ability, zone.build), zone.part).reachAt(zone.time); }

@@ -43,14 +43,18 @@ void appendBodyEffect(const SkillDef& def, float time, const EffectAnchor& ancho
 struct BodyCondition {
     AbilityId wound = AbilityId::None;
     bool chilled = false, dazed = false, shielded = false, untouchable = false, marked = false, frozen = false;
+    bool pact = false, graced = false, hallowed = false, dazzled = false, overclocked = false, bound = false, nanites = false;
     float heat = 0;
     EffectPalette shell;
-    bool any() const { return wound != AbilityId::None || chilled || dazed || shielded || untouchable || marked || frozen || heat > 0; }
+    bool any() const { return wound != AbilityId::None || chilled || dazed || shielded || untouchable || marked || frozen || heat > 0 || pact || graced || hallowed || dazzled || overclocked || bound || nanites; }
 };
 BodyCondition bodyCondition(const Actor& a);
 void appendCondition(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
 
 /** Life drawn from a victim, dust under a thrown body, a finishing blow, a fallen ally rising. `by` is who caused it. */
+/** Colour of a hero's motes, strokes and afterimages: the class colour, for the healer the path of the ability at work. */
+mm::Vec3 inkOf(const Actor& hero);
+constexpr float FLOURISH_CHEST = 1.15f;
 float flourishLife(BodyFlourish kind);
 void appendFlourish(BodyFlourish kind, const EffectAnchor& anchor, mm::Vec3 by, float age, std::vector<mm::EffectShape>& out);
 
@@ -62,7 +66,7 @@ void appendProjectileEffect(AbilityId id, mm::Vec3 pos, float yaw, std::vector<m
 void appendChargeEffect(const SkillDef& def, float charge, float seconds, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
 /** The direction an ability was evolved furthest in, -1 for none. */
 int strongestDirection(const SkillDef& def);
-/** The element an ability shows: that of its class, with the Ronin's steam path steaming and heat path burning. `direction` = the evolution direction that made the picture, -1 = the ability itself. */
+/** The element an ability shows: that of its class, with the paths of Ronin and Feldscher in elements of their own. `direction` = the evolution direction that made the picture, -1 = the ability itself. */
 mm::Element abilityElement(const SkillDef& def, int direction = -1);
 mm::Element zoneElement(const AbilityZone& zone);
 float zoneReach(const AbilityZone& zone);

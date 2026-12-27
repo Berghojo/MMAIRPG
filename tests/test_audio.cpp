@@ -397,8 +397,8 @@ TEST("Audio: jede Klassenfaehigkeit hat ihren Klang, Telegraphen-Start/-Ende") {
 }
 
 namespace {
-std::set<Sfx> soundsOfPath(int slot, const game::AbilityBuild& build) {
-    const game::SkillDef& def = game::abilityDef(game::classDef(game::ClassId::Ronin).skills[size_t(slot)].id, build);
+std::set<Sfx> soundsOfPath(int slot, const game::AbilityBuild& build, game::ClassId cls = game::ClassId::Ronin) {
+    const game::SkillDef& def = game::abilityDef(game::classDef(cls).skills[size_t(slot)].id, build);
     std::set<Sfx> heard;
     for (int k = 0; k < def.triggerCount; ++k)
         for (const bool blast : {false, true}) {
@@ -426,6 +426,23 @@ TEST("Audio: die Pfade des Ronin klingen nach Dampf, Feuer und Eis") {
     CHECK(soundsOfPath(Stance, cold).count(Sfx::IceStill) && soundsOfPath(Stance, cold).count(Sfx::IceCollapse) && soundsOfPath(Cloud, cold).count(Sfx::IceClone) && soundsOfPath(Seal, cold).count(Sfx::IceClone));
     for (int slot = 0; slot < game::SKILL_SLOTS; ++slot)
         for (const Sfx s : soundsOfPath(slot, steam)) CHECK(s != Sfx::FireBlast && s != Sfx::FireIgnite && s != Sfx::FrostBurst);
+}
+
+TEST("Audio: die Pfade des Feldschers klingen nach Blut, Licht und Technik") {
+    const auto heard = [](int slot, const game::AbilityBuild& build) { return soundsOfPath(slot, build, game::ClassId::Feldscher); };
+    const game::AbilityBuild blood = game::buildOf(3, 0, 0), holy = game::buildOf(0, 3, 0), tech = game::buildOf(0, 0, 3);
+    enum Slot { Lantern, Infusion, Beacon, Ward, Lifeline };
+    CHECK(heard(Lantern, blood).count(Sfx::BloodDrain) && !heard(Lantern, blood).count(Sfx::SteamMarkBurst));
+    CHECK(heard(Beacon, blood).count(Sfx::BloodBurst) && heard(Ward, blood).count(Sfx::BloodPool));
+    CHECK(heard(Lantern, holy).count(Sfx::HolyBeam) && heard(Beacon, holy).count(Sfx::HolyGround) && heard(Lifeline, holy).count(Sfx::HolyBless));
+    CHECK(heard(Beacon, tech).count(Sfx::TechCharge) && heard(Lifeline, tech).count(Sfx::TechDrone) && heard(Ward, tech).count(Sfx::TechArc));
+    const std::set<Sfx> strange{Sfx::FireBlast, Sfx::FireIgnite, Sfx::FrostBurst, Sfx::SteamBurst, Sfx::SteamMarkBurst};
+    for (int slot = 0; slot < game::SKILL_SLOTS; ++slot)
+        for (const game::AbilityBuild& build : {blood, holy, tech})
+            for (const Sfx s : heard(slot, build)) CHECK(!strange.count(s));
+    Sfx out;
+    CHECK(game::remedySound(game::BodyFlourish::Saved, out) && out == Sfx::HolySaved);
+    CHECK(!game::remedySound(game::BodyFlourish::Shattered, out));
 }
 
 TEST("Audio: ausgeblendete Atmo-Schicht wird nie verdraengt") {
@@ -1061,6 +1078,10 @@ TEST("Stimmen: jede Faehigkeit hat in beiden Geschlechtern ihren Ausruf, Buerger
     const auto written = [&](const std::string& id) { return std::any_of(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.cls == game::ClassId::Ronin && l.id == id; }); };
     for (const game::SkillDef& skill : game::classDef(game::ClassId::Ronin).skills)
         for (int direction = 0; direction < game::EVOLUTION_DIRECTIONS; ++direction) CHECK(written(game::pathLine(skill.key, direction)));
+    const auto healerSays = [&](const std::string& id) { return std::any_of(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.cls == game::ClassId::Feldscher && l.id == id; }); };
+    for (const game::SkillDef& skill : game::classDef(game::ClassId::Feldscher).skills)
+        for (int direction = 0; direction < game::EVOLUTION_DIRECTIONS; ++direction) CHECK(healerSays(game::pathLine(skill.key, direction)));
+    CHECK_EQ(game::pathLine("lantern_pulse", 0), std::string("lantern_pulse.blood"));
     for (const char* moment : {game::SWAP_LINE, game::SHATTER_LINE, game::PARRY_LINE}) CHECK(written(moment));
     const std::vector<std::string> said = game::npcBarkTexts();
     for (const game::VoiceLine& line : cast.lines) {

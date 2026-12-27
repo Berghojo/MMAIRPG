@@ -9,8 +9,8 @@ constexpr int EFFECT_GRID_U = 32, EFFECT_GRID_V = 8;
 constexpr int EFFECT_VERTICES = EFFECT_GRID_U * EFFECT_GRID_V * 6;
 
 inline const std::string EFFECT_KINDS = R"(
-const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14, MOON = 15, BRUSH = 16, FLARE = 17, ORBIT = 18, ELEMENT = 19, MAGMA = 20, FLAME = 21, ICE_SHEET = 22;
-const int STORM = 0, FIRE = 1, NATURE = 2, SHADOW = 3, FROST = 4, STEAM = 5, CLOSED_RIBBON = 10;
+const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14, MOON = 15, BRUSH = 16, FLARE = 17, ORBIT = 18, ELEMENT = 19, MAGMA = 20, FLAME = 21, ICE_SHEET = 22, STREAM = 23, BLOOD_POOL = 24, HOLY_GROUND = 25;
+const int STORM = 0, FIRE = 1, NATURE = 2, SHADOW = 3, FROST = 4, STEAM = 5, BLOOD = 6, HOLY = 7, TECH = 8, CLOSED_RIBBON = 10;
 const float PI2 = 6.2831853;
 )";
 
@@ -33,6 +33,7 @@ flat out float v_length;
 const ivec2 GRID = ivec2(32, 8);
 const ivec2 CORNERS[6] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 0), ivec2(1, 1), ivec2(0, 1));
 const float GROUND_LIFT = 0.05;
+float swayOf(int element) { return element == TECH || element == HOLY ? 0.0 : 0.14; }
 void main() {
   int quad = gl_VertexID / 6;
   ivec2 cell = ivec2(quad % GRID.x, quad / GRID.x);
@@ -50,7 +51,7 @@ void main() {
   vec2 c = uv * 2.0 - 1.0;
   vec3 offset = (cameraRight * c.x + cameraUp * c.y) * size;
   vec3 normal = toCamera;
-  if (kind == RUNE || kind == MOON || kind == CRACK || kind == WAVE || kind == MAGMA || kind == ICE_SHEET) {
+  if (kind == RUNE || kind == MOON || kind == CRACK || kind == WAVE || kind == MAGMA || kind == ICE_SHEET || kind == BLOOD_POOL || kind == HOLY_GROUND) {
     offset = (side * c.x + forward * c.y) * size + up * GROUND_LIFT;
     normal = up;
   } else if (kind == DOME) {
@@ -83,6 +84,10 @@ void main() {
     float drift = closed ? 0.0 : sin(uv.x * 5.0 + i_form.w * 9.0 + u_time * 2.0) * 0.1 * uv.x;
     normal = side * sin(around) + forward * cos(around);
     offset = normal * size * (1.0 + drift) + up * (c.y * height * taper + drift * size);
+  } else if (kind == STREAM) {
+    float bow = sin(uv.y * PI2 * 0.5);
+    float sway = swayOf(int(span + 0.5)) * bow * height * sin(i_form.w * 17.0);
+    offset = up * uv.y * height + normalize(cross(up, toCamera)) * (c.x * size + sway) + vec3(0.0, abs(sway), 0.0);
   } else if (kind == GEAR) {
     offset = (side * c.x + up * c.y) * size;
     normal = forward;
@@ -118,7 +123,8 @@ void main() {
   v_side = side;
   v_forward = forward;
   v_length = size * PI2 * (int(span + 0.5) >= CLOSED_RIBBON ? 0.5 : 0.82);
-  if (kind == RUNE || kind == MOON || kind == CRACK || kind == WAVE || kind == MAGMA || kind == ICE_SHEET || kind == SMOKE) v_form.y = size;
+  if (kind == STREAM) v_length = height;
+  if (kind == RUNE || kind == MOON || kind == CRACK || kind == WAVE || kind == MAGMA || kind == ICE_SHEET || kind == BLOOD_POOL || kind == HOLY_GROUND || kind == SMOKE) v_form.y = size;
   gl_Position = u_viewProj * vec4(world, 1.0);
   v_z = gl_Position.w;
 }
@@ -248,6 +254,9 @@ vec3 heat(int element, float t) {
   if (element == SHADOW) deep = vec3(0.02, 0.0, 0.05), mid = vec3(0.62, 0.05, 1.7), hot = vec3(2.6, 1.3, 3.8);
   if (element == FROST) deep = vec3(0.03, 0.16, 0.42), mid = vec3(0.28, 0.95, 2.0), hot = vec3(2.6, 3.2, 3.7);
   if (element == STEAM) deep = vec3(0.24, 0.30, 0.36), mid = vec3(0.92, 0.96, 1.0), hot = vec3(2.3, 2.55, 2.8);
+  if (element == BLOOD) deep = vec3(0.12, 0.0, 0.005), mid = vec3(1.15, 0.02, 0.04), hot = vec3(3.0, 0.55, 0.5);
+  if (element == HOLY) deep = vec3(0.5, 0.26, 0.05), mid = vec3(1.9, 1.3, 0.5), hot = vec3(3.6, 3.3, 2.5);
+  if (element == TECH) deep = vec3(0.0, 0.1, 0.22), mid = vec3(0.05, 1.25, 1.7), hot = vec3(2.2, 3.5, 3.8);
   return t < 0.5 ? mix(deep, mid, t * 2.0) : mix(mid, hot, t * 2.0 - 1.0);
 }
 vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed) {
@@ -282,6 +291,27 @@ vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed
     float mist = smoothstep(0.28, 0.82, vapor * 0.75 + shear * 0.35) * 0.48;
     float energy = (mist + whip + secondary) * window * strength;
     return vec2(energy, (mist * 0.85 + whip * 0.35) * window * strength);
+  }
+  if (element == BLOOD) {
+    float vein = min(filament(y - 0.3 * sin(metres * 1.7 - u_time * 4.0 + seed * 9.0), 0.07), 1.7) * 0.42;
+    float side_ = min(filament(y + 0.45 * sin(metres * 2.6 - u_time * 5.2 + seed * 5.0), 0.03), 1.5) * 0.28;
+    float drops = smoothstep(0.62, 0.8, fxNoise(vec2(metres * 5.0 + u_time * 9.0, y * 4.0 + seed * 7.0)));
+    float energy = (vein + side_ + drops * 0.5 + 0.12 * strands) * window * strength;
+    return vec2(energy, min(energy * 1.5, 1.0));
+  }
+  if (element == HOLY) {
+    float veil = pow(0.5 + 0.5 * sin(y * 16.0 + 2.0 * fxNoise(vec2(metres * 0.9 - u_time * 1.4, seed * 7.0)) * PI2), 3.0) * 0.34;
+    float spine = min(filament(y, 0.05), 1.6) * 0.42;
+    float dust = smoothstep(0.9, 0.98, fxHash(floor(vec2(metres * 18.0 - u_time * 5.0, y * 8.0)))) * 0.6;
+    float energy = (veil + spine + dust + 0.12) * window * strength;
+    return vec2(energy, energy * 0.25);
+  }
+  if (element == TECH) {
+    float tick = floor(u_time * 24.0 + seed * 11.0);
+    float arc = min(filament(y - zigzag(metres * 2.6, tick) * 1.0 - zigzag(metres * 8.0, tick + 4.0) * 0.4, 0.04), 1.7) * 0.6;
+    float rails = (line(abs(y) - 0.8, 0.035) + 0.6 * line(abs(y) - 0.62, 0.02)) * step(0.35, fract(metres * 1.6 - u_time * 2.6)) * 0.4;
+    float energy = (arc * window + rails) * strength;
+    return vec2(energy, energy * 0.3);
   }
   float smoke = warped(vec2(flow * 0.75, y * 1.7 + seed * 5.0), 1.6);
   float density = smoothstep(0.0, 0.5, smoke * 1.25 + window * 0.75 + strength * 0.75 - 1.4);
@@ -326,6 +356,37 @@ vec2 burstEnergy(int element, vec2 c, float age, float seed) {
     float arms = pow(0.5 + 0.5 * sin(swirl), 9.0) + 0.5 * pow(0.5 + 0.5 * sin(swirl * 2.0 + 1.7), 16.0);
     float ring = smoothstep(0.35, 0.0, abs(r - spread * 0.7));
     return vec2(arms * ring * 0.85 * left + flash, arms * ring * 0.3 * left) * rim;
+  }
+  if (element == BLOOD) {
+    const float SPURTS = 13.0;
+    float place = (angle / PI2 + 0.5) * SPURTS + seed * 7.0, pick = fxHash(vec2(mod(floor(place), SPURTS), seed));
+    float reach = spread * (0.3 + 0.62 * pick), wide = 0.16 * (1.0 - 0.75 * r / max(reach, 0.05));
+    float spurt = smoothstep(wide, wide * 0.3, abs(fract(place) - 0.5)) * step(r, reach) * step(0.02, wide);
+    float drop = smoothstep(0.07, 0.03, length(vec2(r - reach, (fract(place) - 0.5) * PI2 / SPURTS * r)));
+    float mist = smoothstep(0.35, 0.8, warped(c * 2.6 + seed * 9.0, 1.4) + 0.35 - r) * 0.35;
+    return vec2((spurt * 0.55 + drop * 0.7 + mist) * left + flash * 0.4, (spurt + drop + mist) * left) * rim;
+  }
+  if (element == HOLY) {
+    float energy = 0.0;
+    for (int layer = 0; layer < 2; layer++) {
+      float count = layer == 0 ? 17.0 : 11.0, place = (angle / PI2 + 0.5) * count + seed * 13.0 + age * (layer == 0 ? 0.6 : -0.5);
+      float pick = fxHash(vec2(mod(floor(place), count), seed + float(layer))), reach = spread * (0.35 + 0.65 * pick);
+      float ray = exp(-pow((fract(place) - 0.5) * r * PI2 / count * 26.0, 2.0)) * smoothstep(0.5, 0.2, abs(fract(place) - 0.5));
+      energy += ray * smoothstep(reach, reach * 0.2, r) * (0.4 + 0.6 * pick);
+    }
+    float halo = exp(-r * r * 9.0) * 0.45;
+    return vec2((energy * 0.75 + halo) * left + flash, (energy + halo) * 0.15 * left) * rim;
+  }
+  if (element == TECH) {
+    float tick = floor(age * 9.0) + floor(seed * 90.0), energy = 0.0;
+    for (int k = 0; k < 6; k++) {
+      float aim = (float(k) + 0.5 * fxHash(vec2(float(k), tick))) / 6.0 * PI2;
+      vec2 way = vec2(sin(aim), cos(aim));
+      float out_ = dot(c, way), across = dot(c, vec2(way.y, -way.x));
+      energy += min(filament(across - zigzag(out_ * 8.0, tick + float(k)) * 0.26, 0.012), 1.4) * step(0.0, out_) * smoothstep(0.85, 0.1, out_);
+    }
+    float cogs = line(gearEdge(r, angle + age * 1.5, 14.0, spread * 0.8, 0.06), 0.014);
+    return vec2(min(energy * 0.5 + cogs * 0.8, 1.0) * left + flash, energy * 0.18 * left) * rim;
   }
   float cloud = warped(c * 2.4 * (1.25 - 0.5 * spread) + vec2(seed * 13.0, seed * 5.0 - age * 1.2), 2.2);
   float density = smoothstep(0.0, 0.32, cloud * 1.3 + 0.28 - r / max(spread, 0.05) * 0.72 - smoothstep(0.2, 1.0, age) * 0.75);
@@ -423,6 +484,37 @@ vec4 frozenGround(vec2 c, float size, float shown, float seed) {
   float cover = mix(0.76, 0.92, rime) * mask * shown;
   return vec4((ice * day + vec3(1.0, 0.97, 0.9) * glint * 0.6 * day + vec3(0.5, 0.8, 1.0) * sparkle * 0.6 * day) * cover, cover);
 }
+vec4 bloodGround(vec2 c, float size, float shown, float seed) {
+  vec2 metres = v_world.xz;
+  float r = length(c), angle = atan(c.x, c.y);
+  float ragged = r + (fxNoise(vec2(cos(angle), sin(angle)) * 3.2 + seed * 7.0) - 0.5) * 0.36 + (fxNoise(metres * 3.0) - 0.5) * 0.14;
+  float mask = smoothstep(1.0, 0.93, ragged), rim = smoothstep(0.78, 0.98, ragged);
+  vec2 flow = metres * 1.6 + vec2(u_time * 0.12, -u_time * 0.09);
+  float swell = fxCloud(flow + 1.8 * vec2(fxNoise(flow), fxNoise(flow + 9.0)));
+  float beat = fract(u_time * 0.5 + seed), ripple = sin((r - beat) * 40.0) * exp(-pow((r - beat) * 7.0, 2.0)) * (1.0 - beat);
+  vec3 view = normalize(u_camPos.xyz - v_world), sun = normalize(u_sunDir.xyz);
+  vec3 normal = normalize(vec3((fxNoise(flow * 2.0) - 0.5) * 0.5 + ripple * 0.2, 1.0, (fxNoise(flow * 2.0 + 5.0) - 0.5) * 0.5 + ripple * 0.2));
+  float fresnel = pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 4.0), glint = pow(max(dot(reflect(-sun, normal), view), 0.0), 60.0);
+  float day = iceLight();
+  vec3 blood = mix(vec3(0.12, 0.002, 0.004), vec3(0.42, 0.012, 0.016), smoothstep(0.3, 0.75, swell)) * mix(1.0, 0.45, rim);
+  vec3 light = blood * (0.35 + day) + vec3(0.7, 0.25, 0.22) * (fresnel * 0.5 + glint * 0.8) * day + vec3(0.55, 0.01, 0.02) * max(ripple, 0.0) * 0.8;
+  float cover = 0.93 * mask * shown;
+  return vec4(light * cover, cover);
+}
+vec4 holyGround(vec2 c, float size, float shown, float seed) {
+  vec2 metres = v_world.xz;
+  float r = length(c), angle = atan(c.x, c.y);
+  float mask = smoothstep(1.0, 0.86, r + (fxNoise(metres * 2.2) - 0.5) * 0.08);
+  float slow = u_time * 0.25;
+  float drift = fxNoise(metres * 0.7 + slow), veil = fxCloud(metres * 0.9 - slow * 0.8 + drift);
+  float sparkle = smoothstep(0.93, 0.99, fxHash(floor(metres * 14.0))) * (0.5 + 0.5 * sin(u_time * 3.0 + 40.0 * fxHash(floor(metres * 14.0) + 7.0)));
+  float shafts = pow(0.5 + 0.5 * sin(angle * 9.0 + drift * 2.0 + seed * 5.0 + slow), 3.0) + 0.6 * pow(0.5 + 0.5 * sin(angle * 14.0 - drift * 3.0 - slow * 1.6), 5.0);
+  shafts *= smoothstep(0.02, 0.25, r) * (1.0 - 0.7 * r);
+  float edge = exp(-pow((r - 0.93) * 22.0, 2.0));
+  float beat = fract(u_time * 0.35 + seed), wave = exp(-pow((r - beat) * 12.0, 2.0)) * (1.0 - beat);
+  float light = (0.08 + 0.26 * veil + 0.3 * shafts + 0.5 * sparkle + 0.7 * edge + 0.4 * wave) * mask * shown;
+  return vec4(mix(vec3(1.25, 0.72, 0.22), vec3(1.9, 1.65, 1.1), clamp(light, 0.0, 1.0)) * light, light * 0.22);
+}
 /** Colour and cover of oven ground: cooled plates over a lake of lava that wells up between and over them. */
 vec4 ovenGround(vec2 c, float size, float torn, float shown, float seed) {
   vec2 metres = v_world.xz, deep = metres + (sunkenPoint(c, 0.16) - c) * size;
@@ -467,6 +559,11 @@ R"(void main() {
   if (kind == MAGMA) {
     o_color = ovenGround(c, v_form.y, v_form.z - 1.0, v_color.a, seed);
     if (o_color.a < 0.004) discard;
+    return;
+  }
+  if (kind == BLOOD_POOL || kind == HOLY_GROUND) {
+    o_color = kind == BLOOD_POOL ? bloodGround(c, v_form.y, v_color.a, seed) : holyGround(c, v_form.y, v_color.a, seed);
+    if (max(o_color.a, o_color.r) < 0.004) discard;
     return;
   }
   if (kind == ICE_SHEET) {
@@ -674,6 +771,10 @@ R"(  } else if (kind == DOME) {
     energy.x += (closed ? 0.06 : 0.16) * pow(1.0 - c.y * c.y, 2.0) * strength;
     if (!closed) energy.x += exp(-pow((along - 0.07) * 16.0, 2.0)) * 0.45 * (1.0 - c.y * c.y) * strength;
     core = energy.x, body = energy.y;
+  } else if (kind == STREAM) {
+    float ends = smoothstep(0.0, 0.05, v_uv.y) * smoothstep(1.0, 0.95, v_uv.y);
+    vec2 energy = ribbonEnergy(element, -v_uv.y * v_length, c.x, ends * smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.55, 1.0, age)), seed);
+    core = energy.x, body = energy.y;
   } else if (kind == ELEMENT) {
     vec2 energy = burstEnergy(element, c, age, seed);
     core = energy.x, body = energy.y;
@@ -713,11 +814,11 @@ R"(  } else if (kind == DOME) {
   if (grand) accent = mix(accent, vec3(1.0), 0.5 * core * core) * 1.45;
   vec3 light = accent * core * CORE_LIGHT + tone * glow * GLOW_LIGHT;
   float cover = clamp(max(body * 0.7, core * 0.52), 0.0, 1.0);
-  if (kind == ORBIT || kind == ELEMENT) {
+  if (kind == ORBIT || kind == ELEMENT || kind == STREAM) {
     const float ELEMENT_LIGHT = 1.45;
     float vis = element == STEAM ? smoothstep(0.0, 0.18, core) : smoothstep(0.0, 0.3, core);
     light = heat(element, core) * vis * ELEMENT_LIGHT;
-    cover = element == SHADOW ? clamp(body * 0.7, 0.0, 0.8) : clamp(body * vis * 0.42, 0.0, 0.5);
+    cover = element == SHADOW || element == BLOOD ? clamp(body * 0.7, 0.0, 0.8) : clamp(body * vis * 0.42, 0.0, 0.5);
     glow = core;
   }
   if (max(cover, glow) * opacity < 0.004) discard;

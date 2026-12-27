@@ -67,18 +67,21 @@ const NameTable<AbilityVfx> EFFECTS{{"none", AbilityVfx::None}, {"dust", Ability
                                     {"steam_blast", AbilityVfx::SteamBlast}, {"counter_arc", AbilityVfx::CounterArc}};
 const NameTable<ZoneKind> ZONE_KINDS{{"none", ZoneKind::None}, {"drone", ZoneKind::Drone}, {"field", ZoneKind::Field}, {"beacon", ZoneKind::Beacon}, {"ward", ZoneKind::Ward},
                                      {"aura", ZoneKind::Aura}, {"scout", ZoneKind::Scout}, {"relay", ZoneKind::Relay}, {"trail", ZoneKind::Trail},
-                                     {"echo", ZoneKind::Echo}, {"vortex", ZoneKind::Vortex}, {"fire", ZoneKind::Fire}, {"ice", ZoneKind::Ice}, {"wall", ZoneKind::Wall}, {"stillness", ZoneKind::Stillness}, {"clones", ZoneKind::Clones}, {"steam", ZoneKind::Steam}, {"rift", ZoneKind::Rift}};
+                                     {"echo", ZoneKind::Echo}, {"vortex", ZoneKind::Vortex}, {"fire", ZoneKind::Fire}, {"ice", ZoneKind::Ice}, {"wall", ZoneKind::Wall}, {"stillness", ZoneKind::Stillness}, {"clones", ZoneKind::Clones}, {"steam", ZoneKind::Steam}, {"rift", ZoneKind::Rift},
+                                     {"blood", ZoneKind::Blood}, {"sanctum", ZoneKind::Sanctum}, {"judgement", ZoneKind::Judgement}, {"medic", ZoneKind::Medic}, {"coil", ZoneKind::Coil}};
 const NameTable<TriggerEvent> TRIGGER_EVENTS{
     {"start", TriggerEvent::Start}, {"effect", TriggerEvent::Effect}, {"stage_end", TriggerEvent::StageEnd}, {"finale", TriggerEvent::Finale}, {"travel", TriggerEvent::Travel},
     {"release", TriggerEvent::Release}, {"impact", TriggerEvent::Impact}, {"strike", TriggerEvent::Strike}, {"hit", TriggerEvent::Hit}, {"kill", TriggerEvent::Kill}, {"mark_burst", TriggerEvent::MarkBurst},
     {"prelude", TriggerEvent::Prelude}, {"armor_dodge", TriggerEvent::ArmorDodge}, {"armor_beat", TriggerEvent::ArmorBeat}, {"armor_hit", TriggerEvent::ArmorHit}, {"armor_end", TriggerEvent::ArmorEnd}, {"armor_struck", TriggerEvent::ArmorStruck}, {"shattered", TriggerEvent::Shattered}, {"decoy_end", TriggerEvent::DecoyEnd}, {"overheated", TriggerEvent::Overheated}, {"flight", TriggerEvent::Flight},
-    {"heal", TriggerEvent::Heal}, {"zone_tick", TriggerEvent::ZoneTick}, {"zone_end", TriggerEvent::ZoneEnd}, {"warded", TriggerEvent::Warded}, {"pulse", TriggerEvent::Pulse}};
+    {"heal", TriggerEvent::Heal}, {"zone_tick", TriggerEvent::ZoneTick}, {"zone_end", TriggerEvent::ZoneEnd}, {"warded", TriggerEvent::Warded}, {"saved", TriggerEvent::Saved}, {"pulse", TriggerEvent::Pulse}};
 const NameTable<ImpactWeight> WEIGHTS{{"quick", ImpactWeight::Quick}, {"finisher", ImpactWeight::Finisher}, {"ultimate", ImpactWeight::Ultimate}};
 const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"burst", TriggerEffect::Burst}, {"volley", TriggerEffect::Volley}, {"chain", TriggerEffect::Chain}, {"mend", TriggerEffect::Mend}, {"shield", TriggerEffect::Shield},
     {"guard", TriggerEffect::Guard}, {"pull", TriggerEffect::Pull}, {"zone", TriggerEffect::Zone}, {"echo", TriggerEffect::Echo}, {"refund", TriggerEffect::Refund},
     {"haste", TriggerEffect::Haste}, {"empower", TriggerEffect::Empower}, {"strike", TriggerEffect::Strike}, {"advance", TriggerEffect::Advance}, {"quicken", TriggerEffect::Quicken}, {"mark", TriggerEffect::Mark}, {"ignite", TriggerEffect::Ignite}, {"consume", TriggerEffect::Consume}, {"overheat", TriggerEffect::Overheat},
-    {"frost", TriggerEffect::Frost}, {"freeze", TriggerEffect::Freeze}, {"share_armor", TriggerEffect::ShareArmor}, {"relieve", TriggerEffect::Relieve}, {"decoy", TriggerEffect::Decoy}};
+    {"frost", TriggerEffect::Frost}, {"freeze", TriggerEffect::Freeze}, {"share_armor", TriggerEffect::ShareArmor}, {"relieve", TriggerEffect::Relieve}, {"decoy", TriggerEffect::Decoy},
+    {"drain", TriggerEffect::Drain}, {"harvest", TriggerEffect::Harvest}, {"pact", TriggerEffect::Pact}, {"grace", TriggerEffect::Grace}, {"dazzle", TriggerEffect::Dazzle},
+    {"overclock", TriggerEffect::Overclock}, {"nanites", TriggerEffect::Nanites}, {"bond", TriggerEffect::Bond}};
 const NameTable<ModifierCategory> CATEGORIES{
     {"movement", ModifierCategory::Movement}, {"targeting", ModifierCategory::Targeting}, {"projectile", ModifierCategory::Projectile}, {"geometry", ModifierCategory::Geometry},
     {"damage", ModifierCategory::Damage}, {"status", ModifierCategory::Status}, {"deployable", ModifierCategory::Deployable}, {"secondary", ModifierCategory::Secondary},
@@ -134,7 +137,7 @@ MotionDef readMotion(const JsonReader& in) {
 constexpr int FROST_LIMIT = 3;
 
 ZoneDef readZone(const JsonReader& in) {
-    refuseUnknownKeys(in, {"kind", "life", "radius", "tick", "heal", "damage", "slow", "burn", "burnTime", "guard", "ahead", "follows", "atStart", "pull", "stun", "knockback", "shield", "maxAlive", "growth", "growSeconds", "fuse", "fuel", "frost", "freeze", "shatters"});
+    refuseUnknownKeys(in, {"kind", "life", "radius", "tick", "heal", "damage", "slow", "burn", "burnTime", "guard", "ahead", "follows", "atStart", "pull", "stun", "knockback", "shield", "maxAlive", "growth", "growSeconds", "fuse", "fuel", "frost", "freeze", "shatters", "drain", "dazzle", "seeks", "repels"});
     ZoneDef z;
     in.choice("kind", z.kind, ZONE_KINDS, true);
     in.number("life", z.life, 0.1f, 60, true);
@@ -153,9 +156,14 @@ ZoneDef readZone(const JsonReader& in) {
     in.number("shield", z.shield, 0, LARGEST);
     in.number("growth", z.growth, 0, 10);
     in.number("growSeconds", z.growSeconds, 0, 20);
-    in.number("fuse", z.fuse, 0.2f, 5, z.kind == ZoneKind::Rift || z.kind == ZoneKind::Stillness);
+    in.number("fuse", z.fuse, 0.2f, 5, z.kind == ZoneKind::Rift || z.kind == ZoneKind::Stillness || z.kind == ZoneKind::Judgement);
     in.number("fuel", z.fuel, 0, LARGEST);
+    in.number("drain", z.drain, 0, 1, z.kind == ZoneKind::Blood);
+    in.number("dazzle", z.dazzle, 0, 0.9f);
+    in.number("seeks", z.seeks, 0, 20);
+    in.number("repels", z.repels, 0, 1);
     in.whole("maxAlive", z.maxAlive, 1, 12);
+    if (z.kind == ZoneKind::Judgement && z.fuse >= z.life) in.complain("'fuse' muss vor dem Ende von 'life' liegen");
     in.whole("frost", z.frost, 0, FROST_LIMIT);
     in.number("freeze", z.freeze, 0, 5);
     in.flag("shatters", z.shatters);
@@ -260,7 +268,7 @@ AbilityTrigger readTrigger(const JsonReader& in) {
     in.number("burnTime", t.burnTime, 0, 20, t.burn > 0);
     in.number("iced", t.iced, 1, 5);
     in.number("charged", t.charged, 1, 5);
-    const bool harms = t.effect == TriggerEffect::Burst || t.effect == TriggerEffect::Volley || t.effect == TriggerEffect::Chain;
+    const bool harms = t.effect == TriggerEffect::Burst || t.effect == TriggerEffect::Volley || t.effect == TriggerEffect::Chain || t.effect == TriggerEffect::Drain || t.effect == TriggerEffect::Harvest;
     if (harms && t.damage <= 0) in.complain("braucht 'damage'");
     if ((t.effect == TriggerEffect::Burst || t.effect == TriggerEffect::Chain || t.effect == TriggerEffect::Pull) && t.radius <= 0) in.complain("braucht 'radius'");
     if (t.effect == TriggerEffect::Mend && t.heal <= 0) in.complain("braucht 'heal'");
@@ -268,6 +276,11 @@ AbilityTrigger readTrigger(const JsonReader& in) {
          t.effect == TriggerEffect::Empower || t.effect == TriggerEffect::Advance) && t.amount <= 0)
         in.complain("braucht 'amount'");
     if ((t.effect == TriggerEffect::Refund || t.effect == TriggerEffect::Quicken) && t.seconds <= 0) in.complain("braucht 'seconds' (Abklingzeit)");
+    const bool shared = t.effect == TriggerEffect::Pact || t.effect == TriggerEffect::Grace || t.effect == TriggerEffect::Dazzle || t.effect == TriggerEffect::Overclock || t.effect == TriggerEffect::Bond;
+    if ((shared || t.effect == TriggerEffect::Drain || t.effect == TriggerEffect::Harvest) && (t.amount <= 0 || t.amount > 1)) in.complain("braucht 'amount' als Anteil bis 1");
+    if ((shared || t.effect == TriggerEffect::Nanites) && t.seconds <= 0) in.complain("braucht 'seconds'");
+    if ((t.effect == TriggerEffect::Harvest || t.effect == TriggerEffect::Nanites || t.effect == TriggerEffect::Bond) && t.radius <= 0) in.complain("braucht 'radius'");
+    if (t.effect == TriggerEffect::Nanites && t.heal <= 0) in.complain("braucht 'heal'");
     if (t.effect == TriggerEffect::Ignite && t.burn <= 0) in.complain("braucht 'burn'");
     if (t.effect == TriggerEffect::Overheat && (t.damage <= 0 || t.seconds <= 0)) in.complain("braucht 'damage' und 'seconds'");
     if ((t.effect == TriggerEffect::Mark || t.effect == TriggerEffect::Freeze || t.effect == TriggerEffect::Decoy) && t.seconds <= 0) in.complain("braucht 'seconds'");
@@ -658,11 +671,12 @@ const std::vector<AbilityStat>& abilityStats() {
         STAT(cooldown), STAT(range), STAT(radius), STAT(halfAngle), STAT(pathWidth), STAT(allyRadius), STAT(projectileSpeed), STAT(waveRange),
         STAT(evadeFrom), STAT(evadeTo), STAT(damage), STAT(heal), STAT(shield), STAT(dot), STAT(dotTime), STAT(markTime), STAT(regen), STAT(regenTime), STAT(guard), STAT(guardTime),
         STAT(allyGuard), STAT(threat), STAT(stun), STAT(slow), STAT(slowTime), STAT(knockback), STAT(taunt), STAT(leech), STAT(execute), STAT(threshold), STAT(revive),
-        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(tempo), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps),
+        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(tempo), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(price), STAT(overflow),
         CHARGE_STAT(at), CHARGE_STAT(seconds), CHARGE_STAT(walk), CHARGE_STAT(damage), CHARGE_STAT(size), CHARGE_STAT(knockback),
         MOTION_STAT(distance), MOTION_STAT(turnRate), MOTION_STAT(skew), MOTION_STAT(bend), MOTION_STAT(height),
         ARMOR_STAT(seconds), ARMOR_STAT(shield), ARMOR_STAT(haste), ARMOR_STAT(dodge),
-        ZONE_STAT(life), ZONE_STAT(radius), ZONE_STAT(tick), ZONE_STAT(heal), ZONE_STAT(damage), ZONE_STAT(slow), ZONE_STAT(guard)};
+        ZONE_STAT(life), ZONE_STAT(radius), ZONE_STAT(tick), ZONE_STAT(heal), ZONE_STAT(damage), ZONE_STAT(slow), ZONE_STAT(guard),
+        ZONE_STAT(burn), ZONE_STAT(burnTime), ZONE_STAT(drain), ZONE_STAT(dazzle), ZONE_STAT(repels)};
 #undef STAT
 #undef MOTION_STAT
 #undef ZONE_STAT

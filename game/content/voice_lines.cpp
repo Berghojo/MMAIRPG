@@ -9,6 +9,7 @@
 #include "engine/audio/wav.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/json_reader.hpp"
+#include "game/sim/classes.hpp"
 
 namespace game {
 using namespace mm;
@@ -71,8 +72,12 @@ float longestSeconds(const std::vector<SoundBuffer>& takes) {
 }
 
 std::string pathLine(const std::string& ability, int direction) {
-    static constexpr std::array<const char*, EVOLUTION_DIRECTIONS> PATHS{"flow", "ember", "oath"};
-    return direction < 0 || direction >= EVOLUTION_DIRECTIONS ? ability : ability + "." + PATHS[size_t(direction)];
+    using Paths = std::array<const char*, EVOLUTION_DIRECTIONS>;
+    static constexpr Paths PATHS{"flow", "ember", "oath"}, REMEDY_PATHS{"blood", "holy", "tech"};
+    if (direction < 0 || direction >= EVOLUTION_DIRECTIONS) return ability;
+    const auto& remedies = classDef(ClassId::Feldscher).skills;
+    const bool heals = std::any_of(remedies.begin(), remedies.end(), [&](const SkillDef& skill) { return ability == skill.key; });
+    return ability + "." + (heals ? REMEDY_PATHS : PATHS)[size_t(direction)];
 }
 
 VoiceCast parseVoiceCast(const std::string& json, std::vector<std::string>& problems) {

@@ -79,6 +79,13 @@ struct CrackShare {
     float amount = 0;
 };
 
+/** Tiny menders on a body: one tick a second, and off to somebody else once their host is whole. */
+struct NaniteSwarm {
+    float heal = 0, tick = 0, reach = 0;
+    int ticks = 0, hops = 0, by = 0;
+    bool active() const { return ticks > 0; }
+};
+
 struct SkillEffects {
     float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
     float shield = 0, shieldTime = 0;   // absorbs damage before health
@@ -133,6 +140,19 @@ struct SkillEffects {
     int parryBy = 0;                    // whose stance lent the parry, 0 = the own one
     int armorBy = 0;                    // whose spirit armour it is
 
+    float pactTime = 0, pact = 0;       // heals by this share of the damage it deals
+    int pactBy = 0;
+    float graceTime = 0, grace = 0;     // a deadly blow leaves this share of the health instead
+    int graceBy = 0, graceSlot = 0;
+    AbilityId graceFrom = AbilityId::None;
+    AbilityBuild graceBuild;
+    float hallowTime = 0;               // just saved: nothing harms it for a moment
+    float dazzleTime = 0, dazzle = 0;   // blinded: deals this share less damage
+    float clockTime = 0, clock = 0;     // overclocked: cooldowns run x(1 + clock)
+    float bondTime = 0, bond = 0;       // this share of its harm is carried by the others of the same bond
+    int bondBy = 0;
+    NaniteSwarm nanites;
+
     float ice() const { return frozenTime > 0 || stillTime > 0 ? 1.0f : 0.22f * float(frost); }
     float damageFactor() const { return powerTime > 0 ? 1.0f + power : 1.0f; }
     float dodgeFactor() const { return 1.0f + (armorTime > 0 ? armorDodge : 0.0f) + (glideTime > 0 ? GLIDE_DODGE : 0.0f); }
@@ -140,7 +160,8 @@ struct SkillEffects {
     float slowFactor() const { return slowTime > 0 ? 1.0f - slow : 1.0f; }
     float guardFactor() const { return guardTime > 0 ? 1.0f - guard : 1.0f; }
     float exposure(ReliefFrom from) const { return relief[size_t(from)].left > 0 ? 1.0f - relief[size_t(from)].share : 1.0f; }
-    float recoveryFactor() const { return stallTime > 0 ? 1.0f - stall : 1.0f; }
+    float recoveryFactor() const { return (stallTime > 0 ? 1.0f - stall : 1.0f) * (clockTime > 0 ? 1.0f + clock : 1.0f); }
+    float dazzleFactor() const { return dazzleTime > 0 ? 1.0f - dazzle : 1.0f; }
 };
 
 /** Energie: the only resource outside skills, and only a dodge spends it. Attacks, combos, jumps and
@@ -633,7 +654,15 @@ struct PlayerInput {
 using Intent = PlayerInput;
 
 /** Small pictures on a body that belong to a hit, not to a marker of the ability. */
-enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Frozen, Shattered, Swapped };
+enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Frozen, Shattered, Swapped,
+    LifeFlow,   // life leaves `from` and reaches the body
+    WoundTorn,  // a wound was torn open
+    BloodPaid,  // the caster gave life for the ability
+    Saved,      // the grace kept the body alive
+    MendBeam,   // a medic drone at `from` mends the body
+    CoilArc,    // lightning from `from`
+    NaniteHop,  // the menders fly on from `from`
+};
 
 struct CombatEvent {
     // Impact: a projectile hit a wall; Shot: a basic-attack rifle shot left the muzzle; Interrupt: a skill broke an
@@ -1014,6 +1043,8 @@ public:
     void clearField();
     /** Starts (or chains) a sword swing of an external actor; false while it can't attack. */
     bool externalAttack(int id);
+    /** A blow that would kill the body, for the training arena and tests. */
+    void strikeDown(int id);
     // ---- /NPC
 
 private:
@@ -1139,6 +1170,28 @@ private:
         float yaw;
     };
     void standDecoy(const PendingDecoy& p);
+    // remedy_sim.cpp
+    void flow(BodyFlourish kind, const Actor& by, mm::Vec3 from, mm::Vec3 at, int body);
+    void payPrice(Actor& a, const SkillDef& sk);
+    void mend(Actor& healer, Actor& target, float amount, const SkillDef& sk);
+    void pourLife(Actor& healer, mm::Vec3 from, float life);
+    float tearWound(Actor& o);
+    void drain(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void harvest(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void bless(Actor& owner, Actor& o, const EvolvedMoment& m, const AbilityTrigger& t);
+    void dazzle(const Actor& owner, Actor& o, float share, float seconds);
+    void dazzleAround(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void stealLife(int attacker, const Actor& victim, float lost);
+    bool savedByGrace(Actor& target, float amount);
+    void updateSavedBodies();
+    float carriedAlone(Actor& target, float amount);
+    void tickRemedies(Actor& a, float dt);
+    void tickNanites(Actor& a, float dt);
+    void judge(AbilityZone& z, Actor& owner, const SkillDef& sk);
+    Actor* mostWounded(const Actor& owner, mm::Vec3 at, float reach, const std::vector<int>& except);
+    void flyMedic(AbilityZone& z, const Actor& owner, const ZoneDef& def, float dt);
+    void tickMedic(AbilityZone& z, Actor& owner, const SkillDef& sk);
+    void tickCoil(AbilityZone& z, Actor& owner, const SkillDef& sk);
     void queueBlast(Actor& o, float fuse);
     void updateFallenBlasts(float dt);
     void raiseFlight(const Projectile& pr, float before);
@@ -1594,6 +1647,12 @@ private:
     };
     std::vector<Splinter> splinters_, flyingSplinters_;
     std::vector<PendingDecoy> pendingDecoys_;
+    struct SavedBody {
+        int body, by, slot;
+        AbilityId ability;
+        AbilityBuild build;
+    };
+    std::vector<SavedBody> savedBodies_, answeredSaves_;
     struct FallenBlast {
         FallenMark body;
         float damage, share;

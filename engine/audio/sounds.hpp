@@ -60,6 +60,7 @@ enum class Sfx : int {
     FireIgnite, FireConsume, FireOverheat, FireBlast, MagmaOpen, RiftTear, RiftBlast,
     FrostBurst, IceWall, IceGround, StormBurst, NatureBurst, ShadowBurst,
     IceFreeze, IceShatter, IceClone, IceSwap, IceStill, IceSheathe, IceCollapse,
+    BloodDrain, BloodBurst, BloodPool, HolyBeam, HolyGround, HolyBless, HolySaved, TechArc, TechDrone, TechCharge,
     // seamless ambience loops
     LoopWorld, LoopCity, LoopUndercity, LoopVent, LoopRain, LoopMurmur, LoopWaves, LoopBirds, LoopCrickets,
     Count

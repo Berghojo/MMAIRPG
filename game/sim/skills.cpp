@@ -435,7 +435,8 @@ void WorldSim::skillReachAlly(Actor& a, Actor& o, const SkillDef& sk, float scal
             if (e.faction == Faction::Hostile && e.alive() && !e.threat.empty() && e.instance == a.instance) e.threat.add(a.id, th);
         return;
     }
-    if (sk.heal > 0 || sk.shield > 0) heal(a, o, sk.heal * scale * healingOf(a), sk.shield * scale * healingOf(a), sk.guardTime > 0 ? sk.guardTime : ALLY_SHIELD_SECONDS);
+    if (sk.heal > 0) mend(a, o, sk.heal * scale * healingOf(a), sk);
+    if (sk.shield > 0) heal(a, o, 0, sk.shield * scale * healingOf(a), sk.guardTime > 0 ? sk.guardTime : ALLY_SHIELD_SECONDS);
     if (sk.shield > 0) events_.push_back({CombatEvent::Absorb, a.id, o.id, 0, o.anim.pos + Vec3{0, 1.6f, 0}});
     if (sk.allyGuard > 0 && o.id != a.id) guardActor(o, sk.allyGuard, sk.guardTime);
     if (sk.regen > 0 && sk.regenTime > 0) {
@@ -503,6 +504,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
     f.parryTime = std::max(0.0f, f.parryTime - dt);
     if (f.parryTime <= 0) f.parryBy = 0;
     tickFrost(a, dt);
+    tickRemedies(a, dt);
     f.parried = false;
     if (f.heatTime > 0 && (f.heatTime -= dt) <= 0) f.heatTime = 0, queueBlast(a, 0);
     f.markTime = std::max(0.0f, f.markTime - dt);

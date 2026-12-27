@@ -116,7 +116,15 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
         case TriggerEffect::Shield:
         case TriggerEffect::Guard:
         case TriggerEffect::Haste:
-        case TriggerEffect::Empower: evolvedSupport(owner, m, t); break;
+        case TriggerEffect::Empower:
+        case TriggerEffect::Pact:
+        case TriggerEffect::Grace:
+        case TriggerEffect::Overclock:
+        case TriggerEffect::Nanites:
+        case TriggerEffect::Bond: evolvedSupport(owner, m, t); break;
+        case TriggerEffect::Drain: drain(owner, m, t); break;
+        case TriggerEffect::Harvest: harvest(owner, m, t); break;
+        case TriggerEffect::Dazzle: dazzleAround(owner, m, t); break;
         case TriggerEffect::Pull:
             for (Actor& o : actors_) {
                 const Vec2 inward = flat(m.where) - flat(o.anim.pos);
@@ -128,6 +136,7 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
         case TriggerEffect::Zone: {
             const ZoneDef& zone = m.def.zones[size_t(t.zone)];
             Vec3 at = zone.atStart && owner.ability.active() ? owner.ability.origin : m.where;
+            if (const Actor* below = zone.seeks > 0 ? nearestEnemy(owner, at, zone.seeks, 0) : nullptr) at = below->anim.pos;
             if (const Vec2 ahead = flat(at) + m.direction * zone.ahead; zone.ahead > 0 && walkable(owner, ahead.x, ahead.y)) at = {ahead.x, at.y, ahead.y};
             placeZone(owner, m.def, m.slot, t.zone + 1, {at.x, zone.kind == ZoneKind::Clones ? owner.anim.pos.y : ground_.height(at.x, at.z, at.y), at.z}, std::atan2(m.direction.x, m.direction.y), bornZones_);
             break;
@@ -378,7 +387,7 @@ void WorldSim::evolvedChain(Actor& owner, const EvolvedMoment& m, const AbilityT
 void WorldSim::evolvedSupport(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t) {
     std::vector<Actor*> reached;
     const Actor* subject = m.subject ? find(m.subject) : nullptr;
-    const bool single = t.radius <= 0;
+    const bool single = t.radius <= 0 || t.effect == TriggerEffect::Nanites;
     const int only = subject && partyAlly(owner, *subject) ? subject->id : owner.id;
     for (Actor& o : actors_) {
         if (!o.alive() || !(single ? partyAlly(owner, o) : stoodBy(owner, o))) continue;
@@ -392,12 +401,12 @@ void WorldSim::evolvedSupport(Actor& owner, const EvolvedMoment& m, const Abilit
     for (Actor* o : reached) {
         SkillEffects& fx = o->fx;
         switch (t.effect) {
-            case TriggerEffect::Mend: heal(owner, *o, t.heal * m.share * healingOf(owner)); break;
+            case TriggerEffect::Mend: mend(owner, *o, t.heal * m.share * healingOf(owner), m.def); break;
             case TriggerEffect::Shield: grantShield(*o, t.amount * (fx.glideTime > 0 ? t.iced : 1.0f), t.seconds > 0 ? t.seconds : SHIELD_SECONDS); break;
             case TriggerEffect::Guard: guardActor(*o, t.amount, t.seconds); break;
             case TriggerEffect::Haste: fx.haste = fx.hasteTime > 0 ? std::max(fx.haste, t.amount) : t.amount, fx.hasteTime = std::max(fx.hasteTime, t.seconds); break;
             case TriggerEffect::Empower: fx.power = fx.powerTime > 0 ? std::max(fx.power, t.amount) : t.amount, fx.powerTime = std::max(fx.powerTime, t.seconds); break;
-            default: break;
+            default: bless(owner, *o, m, t); break;
         }
     }
 }

@@ -760,6 +760,12 @@ void Game::addAbilityEffects(float dt) {
         projectileModels_.appendZone(z, camera_.eye, dynamic_);
         if ((z.kind == ZoneKind::Fire || z.kind == ZoneKind::Rift) && (!maker || showsMagic(*maker)))
             renderer_->dynamicLights.push_back({z.pos + Vec3{0, 0.7f, 0}, 3.0f + zoneReach(z), Vec3{2.6f, 0.75f, 0.12f} * (0.85f + 0.15f * std::sin(float(window_.time()) * 5.0f + float(z.serial))), 0.0f});
+        if ((z.kind == ZoneKind::Sanctum || z.kind == ZoneKind::Judgement) && (!maker || showsMagic(*maker))) {
+            const float blazing = z.kind == ZoneKind::Judgement && z.blasted ? 2.5f : 1.0f;
+            renderer_->dynamicLights.push_back({z.pos + Vec3{0, 1.4f, 0}, 4.0f + zoneReach(z), Vec3{2.4f, 1.7f, 0.8f} * blazing, 0.0f});
+        }
+        if ((z.kind == ZoneKind::Coil || z.kind == ZoneKind::Medic) && (!maker || showsMagic(*maker)))
+            renderer_->dynamicLights.push_back({z.pos + Vec3{0, 1.7f, 0}, 5.0f, Vec3{0.4f, 1.6f, 2.2f} * (0.8f + 0.2f * std::sin(float(window_.time()) * 23.0f + float(z.serial))), 0.0f});
         if (z.kind == ZoneKind::Beacon || z.kind == ZoneKind::Drone || z.kind == ZoneKind::Relay)
             renderer_->dynamicLights.push_back({z.pos + Vec3{0, 1.2f, 0}, 6.0f, AbilityVisualController::palette(abilityDef(z.ability, z.build)).tone * 3.2f, 0.0f});
     }
@@ -1248,6 +1254,7 @@ void Game::updateAudio(float dt) {
                 if (BodyFlourish(e.step) == BodyFlourish::Shattered) play(Sfx::IceShatter, e.where, 0.85f, 1.0f, 45, 3);
                 if (BodyFlourish(e.step) == BodyFlourish::Frozen) play(Sfx::IceFreeze, e.where, 0.6f);
                 if (BodyFlourish(e.step) == BodyFlourish::Swapped) play(Sfx::IceSwap, e.where, 0.9f, 1.0f, 45, 3);
+                if (Sfx healer; remedySound(BodyFlourish(e.step), healer)) play(healer, e.where, BodyFlourish(e.step) == BodyFlourish::Saved ? 0.9f : 0.4f, 1.0f, 40, 1);
                 break;
         }
     }
@@ -1930,7 +1937,7 @@ void Game::spawnEffects() {
                 }
                 const HitMatter matter = t ? matterOf(*t) : HitMatter::Flesh;
                 if (e.damage > 0) splashOf(matter, e.where, blowDir, isKill);
-                if (by && dramatic(*by)) burstMotes(e.where, blowDir, heroInk(by->cls), isKill ? 1.7f : e.critical ? 1.4f : e.damage >= 20 ? 1.0f : 0.6f);
+                if (by && dramatic(*by)) burstMotes(e.where, blowDir, inkOf(*by), isKill ? 1.7f : e.critical ? 1.4f : e.damage >= 20 ? 1.0f : 0.6f);
                 if (by && dramatic(*by)) breakElementOut(*by, t, e.where, isKill ? 1.6f : e.critical ? 1.3f : e.damage >= 20 ? 1.0f : 0.65f);
                 if (isKill && t) throwBody(*t, blowDir, e.damage);
                 if (isKill && matter == HitMatter::Flesh) {
@@ -2078,6 +2085,13 @@ void Game::spawnEffects() {
                     if (a->id == playerId) addTrauma(1.0f), fovKick_ += 5.0f;
                     break;
                 }
+                if (e.type == CombatEvent::EchoBlast && t.zone >= 0 && sk.zones[size_t(t.zone)].kind == ZoneKind::Judgement) {
+                    const Vec3 dawn{1.0f, 0.82f, 0.45f};
+                    flash(e.where + Vec3{0, 1.6f, 0}, 12.0f, dawn * 5.0f, 0.3f);
+                    ring(e.where + Vec3{0, 0.4f, 0}, 16, dawn, true, 7.0f, 0.05f, 1.5f, 0.6f);
+                    if (a->id == playerId) addTrauma(0.25f);
+                    break;
+                }
                 if (e.type == CombatEvent::EchoBlast && t.zone >= 0 && sk.zones[size_t(t.zone)].kind == ZoneKind::Stillness) {
                     const Vec3 ice{0.45f, 0.8f, 1.0f};
                     flash(e.where + Vec3{0, 2.0f, 0}, 22.0f, ice * 9.0f, 0.35f);
@@ -2104,14 +2118,15 @@ void Game::spawnEffects() {
                 constexpr size_t MOST_FLOURISHES = 48;
                 const Actor* t = shown.find(e.target);
                 const BodyFlourish kind = BodyFlourish(e.step);
-                const bool shownAlready = std::any_of(flourishes_.begin(), flourishes_.end(), [&](const LiveFlourish& f) { return f.kind == kind && f.target == e.target && f.age < 0.15f; });
+                const bool shownAlready = std::any_of(flourishes_.begin(), flourishes_.end(), [&](const LiveFlourish& f) { return f.kind == kind && f.target == e.target && f.age < 0.15f && (e.target != 0 || length(f.from - e.from) < 0.1f); });
                 const Actor* cause = shown.find(e.attacker);
                 const bool visible = (t && t->id == playerId) || !cause || showsMagic(*cause);
                 const bool bursts = kind == BodyFlourish::Shattered;
-                if (!visible || shownAlready || (!t && !bursts) || flourishes_.size() >= MOST_FLOURISHES) break;
+                const bool freeArc = kind == BodyFlourish::CoilArc && e.target == 0;
+                if (!visible || shownAlready || (!t && !bursts && !freeArc) || flourishes_.size() >= MOST_FLOURISHES) break;
                 EffectAnchor anchor;
                 if (t) anchor = effectAnchor(*t);
-                else anchor.pos = e.where;
+                else anchor.pos = freeArc ? e.where - Vec3{0, FLOURISH_CHEST, 0} : e.where;
                 flourishes_.push_back({kind, e.target, e.attacker, 0, anchor, e.from});
                 if (!bursts) break;
                 const Vec3 shard{0.55f, 0.85f, 1.0f};
@@ -2179,7 +2194,7 @@ void Game::spawnEffects() {
                     const float arcYaw = a.anim.yaw + dirSign * (sweep * 2.8f - 1.2f);
                     const Vec3 radial{std::sin(arcYaw), 0.0f, std::cos(arcYaw)};
                     const Vec3 tangent{std::cos(arcYaw) * dirSign, 0.2f, -std::sin(arcYaw) * dirSign};
-                    const Vec3 col = heroInk(a.cls);
+                    const Vec3 col = inkOf(a);
                     sparks_.push_back({a.anim.pos + radial * 1.22f + Vec3{0, 1.15f * a.anim.scale, 0}, tangent * 2.4f, 0.12f, 0, 0.06f, col, true, 0.4f});
                     sparks_.push_back({a.anim.pos + radial * 0.82f + Vec3{0, 1.12f * a.anim.scale, 0}, tangent * 1.5f, 0.10f, 0, 0.044f, col * 0.85f, true, 0.4f});
                 }

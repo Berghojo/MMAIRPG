@@ -61,6 +61,7 @@ private:
     void resetDummy();
     void actInArmor(PlayerInput& in);
     bool answers(TriggerEvent event) const;
+    bool awaitsRescue();
     void beginRound();
     void cast();
     void watch();

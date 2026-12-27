@@ -25,12 +25,14 @@ inline bool skillEventSound(ClassId cls, int slot, mm::Sfx& out) {
     return true;
 }
 
-/** What an evolved blast is made of: the Ronin's three paths, for everyone else the element of the class. */
-enum class BlastNature : uint8_t { Plain, Steam, Fire, Frost, Storm, Nature, Shadow };
+/** What an evolved blast is made of: the three paths of Ronin and Feldscher, for everyone else the element of the class. */
+enum class BlastNature : uint8_t { Plain, Steam, Fire, Frost, Storm, Nature, Shadow, Blood, Holy, Tech };
 inline BlastNature blastNature(const SkillDef& def, const AbilityTrigger& t) {
     constexpr BlastNature PATHS[] = {BlastNature::Steam, BlastNature::Fire, BlastNature::Frost};
+    constexpr BlastNature REMEDIES[] = {BlastNature::Blood, BlastNature::Holy, BlastNature::Tech};
     const ClassId cls = classOfAbility(def.look);
     if (cls == ClassId::Ronin) return t.source >= 0 && t.source < int(std::size(PATHS)) ? PATHS[t.source] : BlastNature::Plain;
+    if (cls == ClassId::Feldscher) return t.source >= 0 && t.source < int(std::size(REMEDIES)) ? REMEDIES[t.source] : BlastNature::Nature;
     switch (elementOf(cls)) {
         case mm::Element::Storm: return BlastNature::Storm;
         case mm::Element::Fire: return BlastNature::Fire;
@@ -38,6 +40,9 @@ inline BlastNature blastNature(const SkillDef& def, const AbilityTrigger& t) {
         case mm::Element::Shadow: return BlastNature::Shadow;
         case mm::Element::Frost: return BlastNature::Frost;
         case mm::Element::Steam: return BlastNature::Steam;
+        case mm::Element::Blood: return BlastNature::Blood;
+        case mm::Element::Holy: return BlastNature::Holy;
+        case mm::Element::Tech: return BlastNature::Tech;
     }
     return BlastNature::Plain;
 }
@@ -49,6 +54,9 @@ inline mm::Sfx blastSound(BlastNature nature) {
         case BlastNature::Storm: return mm::Sfx::StormBurst;
         case BlastNature::Nature: return mm::Sfx::NatureBurst;
         case BlastNature::Shadow: return mm::Sfx::ShadowBurst;
+        case BlastNature::Blood: return mm::Sfx::BloodBurst;
+        case BlastNature::Holy: return mm::Sfx::HolyBeam;
+        case BlastNature::Tech: return mm::Sfx::TechArc;
         case BlastNature::Plain: break;
     }
     return mm::Sfx::GrenadeBlast;
@@ -70,6 +78,11 @@ inline bool evolvedZoneSound(const SkillDef& def, const AbilityTrigger& t, bool 
         case ZoneKind::Stillness: out = mm::Sfx::IceStill, gain = 1.0f; return true;
         case ZoneKind::Steam: out = mm::Sfx::SteamCloud, gain = 0.8f; return true;
         case ZoneKind::Vortex: out = mm::Sfx::Suction, gain = 0.8f; return true;
+        case ZoneKind::Blood: out = mm::Sfx::BloodPool, gain = 0.8f; return true;
+        case ZoneKind::Sanctum: out = mm::Sfx::HolyGround, gain = 0.8f; return true;
+        case ZoneKind::Judgement: return false;
+        case ZoneKind::Medic: out = mm::Sfx::TechDrone, gain = 0.7f; return true;
+        case ZoneKind::Coil: out = mm::Sfx::TechCharge, gain = 0.8f; return true;
         default: out = zone.burn > 0 ? mm::Sfx::FireIgnite : def.impactSound, gain = zone.burn > 0 ? 0.7f : 0.35f; return true;
     }
 }
@@ -82,7 +95,7 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
     gain = 0.5f;
     switch (t.effect) {
         case TriggerEffect::Burst:
-            if (t.on == TriggerEvent::MarkBurst) out = mm::Sfx::SteamMarkBurst, gain = 0.8f;
+            if (t.on == TriggerEvent::MarkBurst && classOfAbility(def.look) == ClassId::Ronin) out = mm::Sfx::SteamMarkBurst, gain = 0.8f;
             else out = blastSound(blastNature(def, t)), gain = t.on == TriggerEvent::Overheated ? 0.9f : 0.55f;
             return true;
         case TriggerEffect::Strike: out = mm::Sfx::ParryWave, gain = 1.0f; return t.on == TriggerEvent::Warded;
@@ -93,9 +106,31 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
         case TriggerEffect::Ignite: out = mm::Sfx::FireIgnite, gain = 0.35f; return true;
         case TriggerEffect::Consume: out = mm::Sfx::FireConsume, gain = 0.7f; return true;
         case TriggerEffect::Overheat: out = mm::Sfx::FireOverheat, gain = 0.6f; return true;
-        case TriggerEffect::Chain: out = mm::Sfx::ZoneTick; return true;
+        case TriggerEffect::Chain: out = blastNature(def, t) == BlastNature::Tech ? mm::Sfx::TechArc : mm::Sfx::ZoneTick; return true;
+        case TriggerEffect::Drain: out = mm::Sfx::BloodDrain; return t.on != TriggerEvent::Hit;
+        case TriggerEffect::Harvest: out = mm::Sfx::BloodBurst, gain = 0.8f; return true;
+        case TriggerEffect::Pact:
+        case TriggerEffect::Bond: out = mm::Sfx::BloodDrain, gain = 0.6f; return t.on != TriggerEvent::ZoneTick;
+        case TriggerEffect::Grace: out = mm::Sfx::HolyBless, gain = 0.7f; return true;
+        case TriggerEffect::Dazzle: out = mm::Sfx::HolyBless, gain = 0.35f; return true;
+        case TriggerEffect::Overclock:
+        case TriggerEffect::Nanites: out = mm::Sfx::TechCharge, gain = 0.45f; return t.on != TriggerEvent::ZoneTick;
         case TriggerEffect::Volley: out = mm::Sfx::RifleShot; return true;
         case TriggerEffect::Zone: return evolvedZoneSound(def, t, blast, out, gain);
+        default: return false;
+    }
+}
+
+/** Sound of a healer's picture on a body; false for the ones that stay quiet or belong to somebody else. */
+inline bool remedySound(BodyFlourish kind, mm::Sfx& out) {
+    switch (kind) {
+        case BodyFlourish::Saved: out = mm::Sfx::HolySaved; return true;
+        case BodyFlourish::WoundTorn: out = mm::Sfx::BloodBurst; return true;
+        case BodyFlourish::BloodPaid:
+        case BodyFlourish::LifeFlow: out = mm::Sfx::BloodDrain; return true;
+        case BodyFlourish::CoilArc: out = mm::Sfx::TechArc; return true;
+        case BodyFlourish::MendBeam:
+        case BodyFlourish::NaniteHop: out = mm::Sfx::TechCharge; return true;
         default: return false;
     }
 }

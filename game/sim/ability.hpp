@@ -216,6 +216,11 @@ enum class ZoneKind : uint8_t {
     Clones,  // likenesses of the hero in the air, `radius` away from the middle: each strikes with blade waves on its own
     Stillness,  // enemies and hostile shots stand still until `fuse`; what they suffer meanwhile bursts out of them at once
     Wall, Steam,    // a barrier of ice across the way, `radius` = half its length: stops hostile shots and bodies
+    Blood,      // a pool that drinks from enemies and gives `drain` of it back to the wounded
+    Sanctum,    // consecrated ground: slows and curses fall off friends, enemies in it strike weaker
+    Judgement,  // a pillar of light that falls after `fuse` seconds, burns enemies and heals friends
+    Medic,      // a hovering drone that flies to the most wounded friend, and zaps enemies when nobody needs it
+    Coil,       // a tesla coil: strikes the nearest enemy and everyone between two coils of its owner
 };
 
 struct ZoneDef {
@@ -234,6 +239,10 @@ struct ZoneDef {
     int frost = 0;               // points on every enemy, at most one helping in 0.9 s
     float freeze = 0;            // seconds: who stands close when the zone ends is frozen
     bool shatters = false;       // breaks the ice of everyone it strikes
+    float drain = 0;             // share of the damage dealt that flows back to the wounded
+    float dazzle = 0;            // enemies in it deal this share less damage
+    float seeks = 0;             // metres in which it opens under the nearest enemy instead of where it was called
+    float repels = 0;            // above 0: hostile shots end at its edge
     int maxAlive = 1;            // of one owner; the oldest gives way
     float reachAt(float time) const { return growth == 0 ? radius : radius + growth * std::clamp(time / std::max(growSeconds > 0 ? growSeconds : life, 0.01f), 0.0f, 1.0f); }
 };
@@ -267,6 +276,7 @@ enum class TriggerEvent : uint8_t {
     ZoneTick,
     ZoneEnd,
     Warded,    // an attack is evaded or met by the ability's guard
+    Saved,     // the ability's grace kept somebody alive
     Pulse,
 };
 
@@ -279,6 +289,14 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     Relieve,     // once per use and body: `amount` shield, and slows fall off
     Decoy,       // a likeness of ice stays for `seconds` and taunts within `radius`
     Overheat,  // the subject, or every burning body within `radius`, glows red for `seconds` and then blows up with its fire
+    Drain,      // damage to the subject or everyone in `radius`; `amount` of it flows to the most wounded friends
+    Harvest,    // tears wounds open: `damage` and twice what they would still have bled, `amount` of it flows back
+    Pact,       // friends heal by `amount` of the damage they deal, for `seconds`
+    Grace,      // the next deadly blow within `seconds` leaves `amount` of the health instead
+    Dazzle,     // enemies deal `amount` less damage for `seconds`
+    Overclock,  // the cooldowns of friends run `amount` faster for `seconds`
+    Nanites,    // `heal` a second for `seconds`; from a body at full health they hop to a wounded one within `radius`, `count` times
+    Bond,       // friends in `radius` carry `amount` of each other's wounds for `seconds`
 };
 
 /** One evolved behaviour: what happens (`effect`) when (`on`). `depth` is how many generations of evolved effects it still
@@ -385,6 +403,8 @@ struct SkillDef {
     float charges = 1;                   // uses in store; each comes back after one cooldown
     float markTime = 0;                  // seconds an enemy it hits stays marked, see TriggerEvent::MarkBurst
     float shelter = 0;                   // metres in which a parrying guard lends everyone a parry of their own
+    float price = 0;                     // share of the caster's full health it costs, never the last of it
+    float overflow = 0;                  // share of the healing beyond full health that stays as a shield
     float swaps = 0;                     // above 0: a second press trades places with the likeness of ice
     float regen = 0, regenTime = 0;
     float guard = 0, guardTime = 0;

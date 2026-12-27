@@ -918,7 +918,7 @@ constexpr int FLOW = 0, EMBER = 1, OATH = 2;
 
 void learn(AbilityWorld& w, int slot, int direction, int rank) {
     game::EvolutionProgress progress;
-    progress.builds[game::abilityLibrary().find(game::classDef(ClassId::Ronin).skills[size_t(slot)].id)->id] = game::AbilityBuild{}.with(direction, rank);
+    progress.builds[game::abilityLibrary().find(game::classDef(w.player().cls).skills[size_t(slot)].id)->id] = game::AbilityBuild{}.with(direction, rank);
     w.sim->adoptEvolution(progress);
 }
 
@@ -2193,6 +2193,278 @@ TEST("Wucht: das Dunkel hebt sich nach dem Schlag und die Bilder laufen wieder")
     for (int k = 0; k < 100; ++k) show.update(0.01f);
     CHECK_EQ(show.darkness(), 0.0f);
     CHECK_EQ(show.pictureTime(0.1f), 0.1f);
+}
+
+namespace {
+constexpr int BLOOD = 0, HOLY = 1, TECH = 2;
+constexpr int LANTERN = 0, INFUSION = 1, BEACON = 2, WARD = 3, LIFELINE = 4;
+
+void healerWorld(AbilityWorld& w, int slot, int path, int rank, float foeAhead) {
+    w.sim->setCriticalHits(false);
+    learn(w, slot, path, rank);
+    w.bringFoe(foeAhead);
+    w.player().ability = {};
+}
+
+void holdCast(AbilityWorld& w, int slot, float seconds, const std::function<void()>& each = {}) {
+    CHECK(w.sim->useSkill(w.player(), slot, 0));
+    w.run(seconds, {}, TICK, [&] {
+        w.holdFoe();
+        if (each) each();
+    });
+}
+
+bool showed(const AbilityWorld& w, game::BodyFlourish kind) {
+    const auto& events = w.sim->events();
+    return std::any_of(events.begin(), events.end(), [&](const game::CombatEvent& e) { return e.type == game::CombatEvent::Flourish && e.step == uint8_t(kind); });
+}
+
+int zonesOf(const AbilityWorld& w, game::ZoneKind kind) {
+    const auto& zones = w.sim->zones();
+    return int(std::count_if(zones.begin(), zones.end(), [&](const game::AbilityZone& z) { return z.kind == kind; }));
+}
+}  // namespace
+
+TEST("Blut: was der Puls dem Gegner nimmt, fliesst zum am schwersten Verletzten") {
+    AbilityWorld w(ClassId::Feldscher);
+    healerWorld(w, LANTERN, BLOOD, 2, 4.0f);
+    const int hurt = comrade(w, ground2(w.start) - AHEAD * 11.0f + RIGHT * 2.0f), hale = comrade(w, ground2(w.start) - AHEAD * 11.0f);
+    w.sim->find(hurt)->hp = 20, w.sim->find(hurt)->regenDelay = 100, w.sim->find(hale)->regenDelay = 100;
+    w.player().hp = w.player().maxHp;
+    bool flowed = false;
+    holdCast(w, LANTERN, 1.2f, [&] { flowed = flowed || showed(w, game::BodyFlourish::LifeFlow); });
+    CHECK(healthLost(w) > 6);
+    CHECK(flowed);
+    CHECK(w.sim->find(hurt)->hp > 20);
+    CHECK_EQ(w.sim->find(hale)->hp, w.sim->find(hale)->maxHp);
+}
+
+TEST("Blut: der Preis wird bezahlt, bringt den Feldscher aber nie um") {
+    for (const float share : {1.0f, 0.2f, 0.1f}) {
+        AbilityWorld w(ClassId::Feldscher);
+        healerWorld(w, WARD, BLOOD, 3, 20.0f);
+        w.player().hp = share * w.player().maxHp;
+        const float before = w.player().hp;
+        float lowest = before;
+        bool paid = false;
+        CHECK(w.sim->useSkill(w.player(), WARD, 0));
+        paid = showed(w, game::BodyFlourish::BloodPaid), lowest = w.player().hp;
+        w.run(0.3f, {}, TICK, [&] { w.holdFoe(), lowest = std::min(lowest, w.player().hp); });
+        CHECK_EQ(paid, share > 0.15f);
+        CHECK_EQ(lowest < before, share > 0.15f);
+        CHECK(lowest >= std::min(before, 0.149f * w.player().maxHp));
+    }
+}
+
+TEST("Blut: die Ernte reisst eine offene Wunde auf und bringt den Rest doppelt auf einmal") {
+    const auto harvested = [](float bleed) {
+        AbilityWorld w(ClassId::Feldscher);
+        healerWorld(w, INFUSION, BLOOD, 3, 3.0f);
+        w.player().hp = 0.5f * w.player().maxHp;
+        if (bleed > 0) w.foe().fx.bleed = bleed, w.foe().fx.bleedTime = 60, w.foe().fx.bleedFrom = AbilityId::LanternPulse, w.foe().fx.bleedBy = w.player().id;
+        bool torn = false;
+        holdCast(w, INFUSION, 1.4f, [&] { torn = torn || showed(w, game::BodyFlourish::WoundTorn); });
+        CHECK_EQ(torn, bleed > 0);
+        CHECK_EQ(w.foe().fx.bleedTime, 0.0f);
+        return healthLost(w);
+    };
+    const float plain = harvested(0), wounded = harvested(4);
+    CHECK(plain > 0);
+    CHECK(wounded > plain + 100);
+}
+
+TEST("Blut: im Blutpakt heilt eigener Schaden, ohne ihn nicht") {
+    const auto gained = [](float pact) {
+        AbilityWorld w(ClassId::Feldscher);
+        w.sim->setCriticalHits(false);
+        w.bringFoe(3.0f);
+        w.player().ability = {};
+        w.player().hp = 0.3f * w.player().maxHp;
+        w.player().fx.pact = pact, w.player().fx.pactTime = pact > 0 ? 10.0f : 0.0f, w.player().fx.pactBy = w.player().id;
+        const float before = w.player().hp;
+        game::PlayerInput in;
+        in.attack = true, in.aim = AHEAD;
+        w.run(1.5f, in, TICK, [&] { w.holdFoe(); });
+        CHECK(healthLost(w) > 0);
+        return w.player().hp - before;
+    };
+    CHECK(gained(0.5f) > gained(0) + 1);
+}
+
+TEST("Blut: die Blutsbande teilt Treffer auf, daran stirbt aber niemand") {
+    AbilityWorld w(ClassId::Feldscher);
+    healerWorld(w, LIFELINE, BLOOD, 1, 1.6f);
+    const int mate = comrade(w, ground2(w.start) - AHEAD * 4.0f);
+    w.sim->find(mate)->regenDelay = 100;
+    for (game::Actor* a : {&w.player(), w.sim->find(mate)}) a->fx.bond = 0.4f, a->fx.bondTime = 30, a->fx.bondBy = w.player().id;
+    w.sim->find(mate)->hp = 1.5f;
+    const float before = w.player().hp;
+    w.foe().fx = {}, w.foe().anim.yaw = 0;
+    CHECK(w.sim->externalAttack(w.enemy));
+    w.run(0.8f, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+    CHECK(w.player().hp < before);
+    CHECK(w.sim->find(mate)->alive());
+    CHECK_NEAR(w.sim->find(mate)->hp, 1.0f, 0.01f);
+}
+
+TEST("Licht: der Schutzengel rettet genau einmal, danach ist der Schutz verbraucht") {
+    AbilityWorld w(ClassId::Feldscher);
+    healerWorld(w, INFUSION, HOLY, 1, 20.0f);
+    w.player().hp = 0.5f * w.player().maxHp;
+    holdCast(w, INFUSION, 1.2f);
+    CHECK(w.player().fx.graceTime > 0);
+    w.sim->strikeDown(w.player().id);
+    CHECK(w.player().alive());
+    CHECK(w.player().hp >= 0.29f * w.player().maxHp);
+    CHECK(showed(w, game::BodyFlourish::Saved));
+    w.sim->strikeDown(w.player().id);
+    CHECK(w.player().alive());
+    w.run(1.2f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK_EQ(w.player().fx.graceTime, 0.0f);
+    w.sim->strikeDown(w.player().id);
+    CHECK(!w.player().alive());
+}
+
+TEST("Licht: Geblendete richten weniger Schaden an") {
+    const auto hurt = [](float dazzle) {
+        AbilityWorld w(ClassId::Feldscher);
+        w.sim->setCriticalHits(false);
+        w.bringFoe(1.6f);
+        w.foe().anim.yaw = 0;
+        w.foe().fx.dazzle = dazzle, w.foe().fx.dazzleTime = dazzle > 0 ? 10.0f : 0.0f;
+        const float before = w.player().hp;
+        CHECK(w.sim->externalAttack(w.enemy));
+        w.run(0.8f, {}, TICK, [&] { w.foe().attackCooldown = 100; });
+        return before - w.player().hp;
+    };
+    const float seeing = hurt(0), blind = hurt(0.5f);
+    CHECK(seeing > 0);
+    CHECK(blind > 0 && blind < 0.75f * seeing);
+}
+
+TEST("Licht: der Himmelsstrahl schlaegt erst nach der Warnung ein, trifft Gegner und heilt Verbuendete") {
+    AbilityWorld w(ClassId::Feldscher);
+    healerWorld(w, INFUSION, HOLY, 3, 2.5f);
+    w.player().hp = 0.2f * w.player().maxHp;
+    float struckAt = -1, seenAt = -1, time = 0;
+    holdCast(w, INFUSION, 2.4f, [&] {
+        time += TICK;
+        if (seenAt < 0 && zonesOf(w, game::ZoneKind::Judgement) > 0) seenAt = time;
+        if (struckAt < 0 && healthLost(w) > 0) struckAt = time;
+    });
+    CHECK(seenAt > 0);
+    CHECK_NEAR(struckAt - seenAt, 0.6f, 0.05f);
+    CHECK(w.foe().fx.dazzleTime > 0);
+}
+
+TEST("Licht: Ueberfluss wird zum Schild statt zu verpuffen") {
+    AbilityWorld w(ClassId::Feldscher);
+    healerWorld(w, LANTERN, HOLY, 1, 20.0f);
+    w.player().hp = w.player().maxHp;
+    float shield = 0;
+    holdCast(w, LANTERN, 1.2f, [&] { shield = std::max(shield, w.player().fx.shield); });
+    CHECK(shield > 0);
+}
+
+TEST("Technik: uebertaktet laden Faehigkeiten schneller") {
+    const auto left = [](float clock) {
+        AbilityWorld w(ClassId::Feldscher);
+        w.player().cooldown[BEACON] = 10;
+        w.player().fx.clock = clock, w.player().fx.clockTime = clock > 0 ? 5.0f : 0.0f;
+        w.run(2.0f);
+        return w.player().cooldown[BEACON];
+    };
+    CHECK_NEAR(left(0), 8.0f, 0.1f);
+    CHECK_NEAR(left(0.5f), 7.0f, 0.1f);
+}
+
+TEST("Technik: Naniten verlassen den Gesunden und heilen den Verletzten weiter") {
+    AbilityWorld w(ClassId::Feldscher);
+    healerWorld(w, INFUSION, TECH, 1, 20.0f);
+    const int mate = comrade(w, ground2(w.start) + RIGHT * 4.0f);
+    w.sim->find(mate)->hp = 30, w.sim->find(mate)->regenDelay = 100;
+    w.player().hp = w.player().maxHp;
+    w.player().fx.nanites = {5, 0.5f, 12, 8, 3, w.player().id};
+    bool hopped = false;
+    w.run(4.0f, {}, TICK, [&] { w.holdFoe(), hopped = hopped || showed(w, game::BodyFlourish::NaniteHop); });
+    CHECK(hopped);
+    CHECK(!w.player().fx.nanites.active());
+    CHECK(w.sim->find(mate)->fx.nanites.active());
+    CHECK(w.sim->find(mate)->hp > 40);
+}
+
+TEST("Technik: zwei Drohnen versorgen zwei Verletzte") {
+    AbilityWorld w(ClassId::Feldscher);
+    healerWorld(w, LIFELINE, TECH, 2, 20.0f);
+    int most = 0;
+    std::set<int> tended;
+    holdCast(w, LIFELINE, 3.0f, [&] {
+        w.player().hp = 0.5f * w.player().maxHp;
+        most = std::max(most, zonesOf(w, game::ZoneKind::Medic));
+    });
+    CHECK_EQ(most, 2);
+    const int mate = comrade(w, ground2(w.player().anim.pos) + RIGHT * 6.0f);
+    w.run(2.0f, {}, TICK, [&] {
+        w.holdFoe();
+        w.player().hp = 0.5f * w.player().maxHp, w.sim->find(mate)->hp = 20;
+        for (const game::AbilityZone& z : w.sim->zones())
+            if (z.kind == game::ZoneKind::Medic) tended.insert(z.mark);
+    });
+    CHECK(tended.count(mate) && tended.count(w.player().id));
+}
+
+TEST("Technik: zwischen zwei Spulen trifft der Blitz jeden auf der Linie") {
+    AbilityWorld w(ClassId::Feldscher);
+    healerWorld(w, LANTERN, TECH, 3, 20.0f);
+    holdCast(w, LANTERN, 1.2f);
+    CHECK_EQ(zonesOf(w, game::ZoneKind::Coil), 1);
+    const Vec2 first = ground2(w.start), second = first + RIGHT * 10.0f;
+    w.player().anim.pos = {second.x, w.hf.height(second.x, second.y), second.y};
+    w.player().cooldown = {};
+    holdCast(w, LANTERN, 1.2f);
+    CHECK_EQ(zonesOf(w, game::ZoneKind::Coil), 2);
+    const int near = bystander(w, first + RIGHT * 1.5f), middle = bystander(w, first + RIGHT * 5.0f), aside = bystander(w, first + RIGHT * 5.0f + AHEAD * 11.0f);
+    w.run(2.0f, {}, TICK, [&] { w.holdFoe(); });
+    const auto lost = [&](int id) { return w.sim->find(id)->maxHp - w.sim->find(id)->hp; };
+    CHECK(lost(middle) > 0);
+    CHECK(lost(near) + lost(middle) > 0);
+    CHECK_EQ(lost(aside), 0.0f);
+}
+
+TEST("Technik: am Kraftfeld zerschellen feindliche Geschosse, sonst treffen sie") {
+    const auto shotHurts = [](int rank) {
+        AbilityWorld w(ClassId::Feldscher);
+        healerWorld(w, WARD, TECH, rank, 25.0f);
+        holdCast(w, WARD, 1.0f);
+        w.player().fx.shield = 0;
+        game::Projectile shot;
+        shot.owner = w.enemy, shot.from = game::Faction::Hostile;
+        const Vec2 from = ground2(w.player().anim.pos) + AHEAD * 11.0f;
+        shot.pos = {from.x, w.player().anim.pos.y + 1.2f, from.y};
+        shot.dir = AHEAD * -1.0f, shot.speed = 24, shot.left = 30;
+        w.sim->launch(shot);
+        const float health = w.player().hp;
+        w.run(0.7f, {}, TICK, [&] { w.holdFoe(), w.player().fx.shield = 0; });
+        return health - w.player().hp;
+    };
+    CHECK(shotHurts(1) > 0);
+    CHECK_NEAR(shotHurts(3), 0, 1e-3);
+}
+
+TEST("Feldscher: jeder Pfad hat sein eigenes Element und seine eigene Farbe") {
+    for (const SkillDef& base : game::classDef(ClassId::Feldscher).skills) {
+        const SkillDef& blood = game::abilityDef(base.id, game::AbilityBuild{}.with(BLOOD, 3));
+        const SkillDef& holy = game::abilityDef(base.id, game::AbilityBuild{}.with(HOLY, 3));
+        const SkillDef& tech = game::abilityDef(base.id, game::AbilityBuild{}.with(TECH, 3));
+        CHECK(game::abilityElement(base) == Element::Nature);
+        CHECK(game::abilityElement(blood) == Element::Blood);
+        CHECK(game::abilityElement(holy) == Element::Holy);
+        CHECK(game::abilityElement(tech) == Element::Tech);
+        const Vec3 red = game::AbilityVisualController::palette(blood).tone, gold = game::AbilityVisualController::palette(holy).tone, blue = game::AbilityVisualController::palette(tech).tone;
+        CHECK(red.x > 2 * red.y && red.x > 2 * red.z);
+        CHECK(gold.x > gold.y && gold.y > gold.z);
+        CHECK(blue.z > blue.x && blue.y > blue.x);
+    }
 }
 
 TEST("Ronin: Dampfpfad nutzt Dampf-Element, Dampfsog baut Zyklon ohne Flacker-Seeds") {

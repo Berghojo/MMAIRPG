@@ -66,7 +66,7 @@ und Bruecken mischen diese Themen ohne Ueberladung (`EvolutionLook::theme`, `Evo
 | Klasse | Identitaet | Richtung 1 (Spur) | Richtung 2 (Wirkung) | Richtung 3 (Anker) |
 |---|---|---|---|---|
 | Bollwerk | Kesselritter | Dampfschub (Dampfstoss) | Kesselglut (Glutfunken, Riss) | Messingbastion (Messingkranz) |
-| Feldscher | Feldarzt | Lebenswind (Lichtband, Schritt) | Sonnenbann (Sonnenstrahlen) | Schutzsegen (Heilkreuze, Kreis) |
+| Feldscher | Feldarzt | Blutpfad (Blutstroeme, Lachen) | Lichtpfad (Lichtstrahlen, geweihter Boden) | Technikpfad (Lichtboegen, Naniten, Spulen, Drohnen) |
 | Klinge | Gassenschlaechter | Trugphantom (Schattenecho) | Blutklinge (Klingenbogen) | Nachtschleier (Schattennebel) |
 | Schuetze | Aetherschuetze | Soglauf (Soglinien) | Aetherladung (Funkenblitz) | Uhrwerk (Visierring) |
 | Ronin | Aethersamurai | Dampfpfad (Windfaeden, Dampfschwaden) | Hitzepfad (Glutbogen, Flammen) | Kaeltepfad (Mondsiegel, Eis) |
@@ -106,6 +106,13 @@ Besondere Zahlen: `charges` (Aufladungen, jede kommt einzeln nach einer Abklingz
 die der zweite Druck warten darf; der erste loest `on: prelude` am Ziel aus), `surge` (hoechstens so viele weitere Hiebe, einer je zwei getroffene Gegner), `markTime` (Dampfmal).
 Hitze: Ausloeser `flight` (entlang der fliegenden Klinge), `armor_end`, `overheated`; Wirkungen `ignite` (`burn`, `burnTime`), `consume` (`seconds` kuerzere Abklingzeit), `overheat` (`damage`, `seconds`);
 Zonen `fire` und `rift` mit `growth`/`growSeconds` (Wachstum), `fuse` (Zuendzeit), `fuel` (Schaden je Brennendem). Den Klang waehlt `evolvedSound` nach der Wirkung.
+
+Blut: `price` (Anteil des eigenen Lebens, nie unter 15 %), Zonen `blood` und jede Zone mit `drain`; Wirkungen `drain` (Schaden, der als Heilung zu den drei am schwersten Verletzten fliesst),
+`harvest` (reisst Blutungen auf: der Rest kommt doppelt und sofort), `pact` (eigener Schaden heilt), `bond` (Gebundene teilen Treffer, daran stirbt niemand).
+Licht: `overflow` (ueberzaehlige Heilung wird Schild), Wirkungen `grace` (ein toedlicher Treffer laesst Leben uebrig, danach `on: saved`), `dazzle` (weniger Schaden), Zonen `sanctum` (befreit von Verlangsamung und
+Fluch) und `judgement` (Lichtstrahl nach `fuse`, `seeks` = sucht den naechsten Gegner im Umkreis).
+Technik: Wirkungen `nanites` (heilen je Sekunde und springen vom Gesunden zum Verletzten), `overclock` (Abklingzeiten laufen schneller); Zonen `coil` (Blitzspule, zwischen zweien trifft der Bogen jeden), `medic` (Drohne,
+die Verletzte sucht), `repels` (die Barriere haelt feindliche Geschosse auf). Alles davon steht in `game/sim/remedy_sim.cpp`.
 
 Der Lader ist streng: unbekannte Schluessel, doppelte ids, fehlende Vorgaenger oder Raenge ohne Wirkung werden mit Pfad
 gemeldet und die Datei abgelehnt. Eine neue Richtung braucht nur JSON. Eine neue Grundfaehigkeit braucht zusaetzlich einen

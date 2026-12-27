@@ -515,6 +515,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     }
     const bool scripted = threatMul <= 0;
     const Actor* attacker = find(attackerId);
+    if (!scripted && attacker) amount *= attacker->fx.dazzleFactor();
     if (!scripted && !seeping) answerFromArmor(target, attackerId);
     const bool critical = !scripted && rollsCritical(attacker, target);
     if (critical) amount *= critDamageOf(*attacker);
@@ -553,14 +554,18 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     if (booked < amount && booked <= 0) return;
     amount = booked;
     if (!scripted && gathersInCracks(target, attackerId, amount, mid)) return;
+    amount = carriedAlone(target, amount);
     harm(attackerId, from, target, amount, stagger, critical);
 }
 
 void WorldSim::harm(int attackerId, Vec3 from, Actor& target, float amount, bool stagger, bool critical) {
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
+    if (savedByGrace(target, amount)) return;
+    const float before = target.hp;
     target.hp = target.decoy.active() ? std::max(1.0f, target.hp - amount) : target.hp - amount;
     target.regenDelay = 6.0f;
     target.enemy.unharmed = 0;
+    stealLife(attackerId, target, before - std::max(target.hp, 0.0f));
     if (target.hp <= 0) {
         target.hp = 0;
         target.fx.curse = {};
@@ -1384,6 +1389,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     updateFallenBlasts(dt);
     updateSplinters(dt);
     updateDecoys(dt);
+    updateSavedBodies();
     updateProjectiles(dt);
     updateStances(dt);
     updateTrial(dt);

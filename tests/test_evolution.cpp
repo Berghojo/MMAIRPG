@@ -905,16 +905,19 @@ TEST("Entwicklung: Zustaende und Treffer am Koerper zeichnen gueltige Bilder") {
         shapes.clear();
     };
     for (const float time : {0.0f, 0.37f, 12.6f}) {
-        for (int k = 0; k < 5; ++k) {
+        for (int k = 0; k < 12; ++k) {
             BodyCondition c;
             CHECK(!c.any());
             if (k == 0) c.wound = AbilityId::Shadowstep;
             c.chilled = k == 1, c.dazed = k == 2, c.shielded = k == 3, c.untouchable = k == 4;
+            c.pact = k == 5, c.graced = k == 6, c.hallowed = k == 7, c.dazzled = k == 8, c.overclocked = k == 9, c.bound = k == 10, c.nanites = k == 11;
+            CHECK(c.any());
             appendCondition(c, time, {}, shapes);
             sound("Zustand");
         }
     }
-    for (const BodyFlourish kind : {BodyFlourish::LifeSteal, BodyFlourish::Knocked, BodyFlourish::Finisher, BodyFlourish::Revival, BodyFlourish::Frozen, BodyFlourish::Shattered, BodyFlourish::Swapped}) {
+    for (const BodyFlourish kind : {BodyFlourish::LifeSteal, BodyFlourish::Knocked, BodyFlourish::Finisher, BodyFlourish::Revival, BodyFlourish::Frozen, BodyFlourish::Shattered, BodyFlourish::Swapped,
+                                    BodyFlourish::LifeFlow, BodyFlourish::WoundTorn, BodyFlourish::BloodPaid, BodyFlourish::Saved, BodyFlourish::MendBeam, BodyFlourish::CoilArc, BodyFlourish::NaniteHop}) {
         for (const float t : {0.2f, 0.5f, 0.8f}) {
             appendFlourish(kind, {}, {2, 0, 1}, t * flourishLife(kind), shapes);
             sound("Treffer");

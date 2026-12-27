@@ -109,6 +109,9 @@ ElementColours elementColours(Element element) {
         case Element::Nature: return {{0.05f, 0.5f, 0.16f}, {0.52f, 1.0f, 0.4f}};
         case Element::Shadow: return {{0.24f, 0.03f, 0.46f}, {0.78f, 0.3f, 1.0f}};
         case Element::Steam: return {{0.74f, 0.84f, 0.92f}, {0.96f, 0.99f, 1.0f}};
+        case Element::Blood: return {{0.5f, 0.01f, 0.02f}, {1.0f, 0.2f, 0.18f}};
+        case Element::Holy: return {{1.0f, 0.72f, 0.26f}, {1.0f, 0.95f, 0.74f}};
+        case Element::Tech: return {{0.05f, 0.5f, 0.72f}, {0.55f, 0.98f, 1.0f}};
         case Element::Frost: break;
     }
     return {{0.08f, 0.4f, 0.95f}, {0.74f, 0.94f, 1.0f}};
