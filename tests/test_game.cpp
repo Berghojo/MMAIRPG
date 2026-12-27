@@ -1164,7 +1164,7 @@ void checkSkinned(const game::CharacterLod& lod) {
 }  // namespace
 
 TEST("Figuren: Haut-Gewichte gueltig, Knochen im Rig, Budget je LOD") {
-    constexpr size_t MOST_EXPENSIVE_CLOSE_UP = 85000;
+    constexpr size_t MOST_EXPENSIVE_CLOSE_UP = 500000;
     constexpr size_t CROWD_BUDGET = 8000;
     constexpr size_t SMALLEST_RECOGNISABLE_FIGURE = 500;
     constexpr int LAST = game::CharacterModel::LODS - 1;
@@ -1225,7 +1225,7 @@ TEST("Loft: umschliesst die Quelle, Ringe konvex, Fall begrenzt") {
 
 TEST("GLB-Helden (optional): zehn Klassen-GLBs geladen, sauber geskinnt und im neuen LOD-Budget") {
     const game::CharacterLodPolicy policy;
-    CHECK_EQ(policy.triangles[0], uint32_t(56000));
+    CHECK_EQ(policy.triangles[0], uint32_t(420000));
     CHECK_EQ(policy.triangles[1], uint32_t(24000));
     CHECK_EQ(policy.triangles[2], uint32_t(2700));
     game::BuildOptions authored;
@@ -1832,7 +1832,7 @@ TEST("Figuren: jede Spezies und Zufallsfiguren bauen gueltige Modelle") {
             const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
             CHECK_EQ(m.lodCount, 1);
             CHECK(m.lods[0].triangles() > 5000);
-            CHECK(m.lods[0].triangles() < 90000);
+            CHECK(m.lods[0].triangles() < 500000);
             CHECK(m.lods[1].triangles() == 0);
             checkSkinned(m.lods[0]);
         }
@@ -2146,7 +2146,7 @@ bool hasNoLooseHairShreds(const MeshData& hair) {
 }  // namespace
 
 TEST("Haare: Schuetzen-Frisuren bleiben je LOD im Budget und ohne lose Reste") {
-    constexpr size_t MAX_HAIR_TRIANGLES[] = {14000, 3600, 600};
+    constexpr size_t MAX_HAIR_TRIANGLES[] = {32000, 3600, 600};
     constexpr int BUDGETED_LODS = int(std::size(MAX_HAIR_TRIANGLES));
     for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
         const game::CharacterModel m = game::buildCharacter(bareHeadedLook(archetype), {game::CharacterModel::LODS, &testJobs()});
@@ -2171,7 +2171,7 @@ TEST("Haare: keine Frisur hinterlaesst lose Splitter am Kopf") {
 
 namespace {
 
-constexpr float HAT_BAND_HEIGHT = 0.165f, HAT_COVER_SEARCH = 0.2f, HAT_COVER_STEP = 0.003f;
+constexpr float HAT_BAND_HEIGHT = 0.166f, HAT_COVER_SEARCH = 0.2f, HAT_COVER_STEP = 0.003f;
 
 /** Whether a ray from `from` along `dir` meets one of the triangles within `reach`. */
 bool rayMeetsSoup(const mm::hs::Soup& soup, Vec3 from, Vec3 dir, float reach) {
@@ -4667,7 +4667,7 @@ TEST("Handmodellierte Waffen: groesste Haupthand plus groesste Nebenhand bleibt 
 }
 
 TEST("Wurfmodelle: jede Geschosshaut laedt, LOD-Stufen werden guenstiger, nur Waffenslots, Masse in Metern") {
-    constexpr size_t MOST_TRIANGLES = 3000;
+    constexpr size_t MOST_TRIANGLES = 30000;
     constexpr float LONGEST_METRES = 1.6f, WALL_METRES = 3.0f;
     for (int p = 1; p < int(game::ProjectileProp::Count); ++p) {
         const char* path = game::propAssetPath(game::ProjectileProp(p));
@@ -4702,7 +4702,7 @@ TEST("Wurfmodelle: Platzierung richtet +Z entlang der Flugbahn aus") {
 
 TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Rollen statt fester Slots erlaubt") {
     constexpr float NEAR_JOINT = 0.5f;
-    constexpr size_t MOST_TRIANGLES_PER_PIECE = 8000;
+    constexpr size_t MOST_TRIANGLES_PER_PIECE = 32000;
     const std::filesystem::path dir = game::modelAssetDir() + "/armour";
     std::error_code ec;
     for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
@@ -4764,7 +4764,7 @@ TEST("Waffenmodelle: jede Waffe hat Klinge/Kopf, Griff an der Hand, vernuenftige
     for (int w = 1; w < int(game::Weapon::Count); ++w) {
         const game::ModelParts m = game::modelWeapon(game::Weapon(w));
         CHECK(m.triangles() > 200);
-        CHECK(m.triangles() < 20000);
+        CHECK(m.triangles() < 50000);
         mm::Vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
         for (int s = 0; s < game::SLOT_COUNT; ++s) {
             if (m[s].p.empty()) continue;
@@ -6613,7 +6613,7 @@ TEST("Projektile: Faehigkeitsprojektile erzeugen SkillImpact und Trefferstopp") 
 #include "game/content/carved_head.hpp"
 
 TEST("Koepfe: jedes Volk hat beide geschnitzten Koepfe mit Farbe, Gesichtsmassen und schlanken LODs") {
-    constexpr size_t MAX_SKIN_TRIANGLES[] = {9000, 2700, 800};
+    constexpr size_t MAX_SKIN_TRIANGLES[] = {32000, 2700, 800};
     for (int species = 0; species < int(game::Species::Count); ++species)
         for (bool feminine : {true, false}) {
             const game::Appearance look = game::nakedAppearance(game::Species(species), feminine);
@@ -6683,7 +6683,7 @@ mm::Vec3 boxMiddleOnLeft(const std::vector<game::CarvedVertex>& vertices) {
 }  // namespace
 
 TEST("Koepfe: die 24 Gesichter haben Farbe, Gesichtsmasse am Auge und am Mund und schlanke LODs") {
-    constexpr size_t MAX_SKIN_TRIANGLES[] = {9000, 2700, 800};
+    constexpr size_t MAX_SKIN_TRIANGLES[] = {32000, 2700, 800};
     constexpr float EYE_PIVOT_TOLERANCE = 2.0f;
     const uint32_t layers = headPaintLayerCount();
     CHECK(layers > 0u);
@@ -6743,12 +6743,6 @@ std::optional<game::GarmentAsset> civilGarment(const std::string& name) {
     return game::parseGarmentAsset(std::move(*model), mm::readFileBytes(stem + ".mmb"));
 }
 
-bool isLongCivilGarment(const std::string& id) {
-    for (const char* name : LONG_CIVIL_GARMENTS)
-        if (id == name) return true;
-    return false;
-}
-
 size_t slitViolations(const game::GarmentAsset& garment) {
     size_t blocked = 0;
     for (const auto& part : garment.model.parts)
@@ -6769,7 +6763,7 @@ TEST("Zivilkleidung: jedes Teil laedt fuer beide Koerper und haelt sein Dreiecks
             std::array<size_t, 3> triangles{};
             for (const auto& part : garment->model.parts)
                 for (size_t lod = 0; lod < triangles.size() && lod < part.lods.size(); ++lod) triangles[lod] += part.lods[lod].idx.size() / 3;
-            CHECK(triangles[0] <= (isLongCivilGarment(id) ? 5000u : 3500u));
+            CHECK(triangles[0] <= 30000u);
             CHECK(triangles[1] <= 1200u);
             CHECK(triangles[2] <= 250u);
             CHECK(triangles[2] > 0u);

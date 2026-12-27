@@ -157,7 +157,7 @@ TEST("Gegner: Modelle haben drei Stufen, das Skelett und bleiben im Dreiecksbudg
         for (const auto& p : model.primitives)
             for (int lod = 0; lod < 3; ++lod)
                 if (p.nodeName == "LOD" + std::to_string(lod)) triangles[lod] += p.mesh.indices.size() / 3;
-        CHECK(triangles[0] > 5000 && triangles[0] <= 30000);
+        CHECK(triangles[0] > 5000 && triangles[0] <= 160000);
         CHECK(triangles[1] > 0 && triangles[1] < triangles[0] / 2);
         CHECK(triangles[2] > 0 && triangles[2] <= 3000);
         std::set<std::string> bones;

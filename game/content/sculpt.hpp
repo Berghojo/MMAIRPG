@@ -295,7 +295,7 @@ public:
         attach(bone, std::move(lods), local, slot);
     }
     /** Triangles the hand-held weapons may use at each LOD (CharacterLodPolicy::weaponTriangles). */
-    std::array<uint32_t, CHARACTER_LODS> weaponTriangles{12160, 6080, 1216};
+    std::array<uint32_t, CHARACTER_LODS> weaponTriangles{84000, 6000, 1215};
 
     // ---- species bodies (sculpt_body.cpp)
     void buildBody();      // anatomy for every species (automatons use it as proxy for clothes and weights)
