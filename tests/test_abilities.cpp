@@ -4119,3 +4119,79 @@ TEST("Bollwerk: Lichtwall und Heilig-Schutz zeigen goldene Strahlen, Demut nutzt
     CHECK(apex.chestYaw < -0.35f);
     CHECK(hit.chestYaw > 0.25f);
 }
+
+TEST("Feldscher: Blutlache nutzt stabile Nebel-Seeds, Teslaspule und Kraftfeld zeigen Stromkreise, Posen drehen und heben den Koerper") {
+    game::AbilityZone blood;
+    blood.kind = game::ZoneKind::Blood;
+    blood.ability = AbilityId::EmergencyWard;
+    blood.build = game::AbilityBuild{}.with(0, 2);
+    blood.part = 1;
+    blood.time = 0.55f;
+    std::vector<EffectShape> bloodA, bloodB;
+    game::appendZoneEffect(blood, {}, bloodA);
+    blood.time = 0.57f;
+    game::appendZoneEffect(blood, {}, bloodB);
+    int pools = 0, bloodWaves = 0;
+    std::vector<float> seedsA, seedsB;
+    for (const EffectShape& s : bloodA) {
+        if (s.kind == EffectKind::BloodPool) ++pools;
+        if (s.kind == EffectKind::Shockwave) ++bloodWaves;
+        if (s.kind == EffectKind::Smoke) seedsA.push_back(s.seed);
+    }
+    for (const EffectShape& s : bloodB)
+        if (s.kind == EffectKind::Smoke) seedsB.push_back(s.seed);
+    CHECK(pools >= 1);
+    CHECK(bloodWaves >= 1);
+    CHECK(seedsA.size() >= 4);
+    CHECK_EQ(seedsA.size(), seedsB.size());
+    int stable = 0;
+    for (size_t i = 0; i < seedsA.size(); ++i)
+        if (std::abs(seedsA[i] - seedsB[i]) < 1e-4f) ++stable;
+    CHECK(stable >= int(seedsA.size()) - 1);
+
+    game::AbilityZone coil;
+    coil.kind = game::ZoneKind::Coil;
+    coil.ability = AbilityId::RestorationBeacon;
+    coil.build = game::AbilityBuild{}.with(2, 2);
+    coil.part = 1;
+    coil.time = 0.6f;
+    std::vector<EffectShape> coilShapes;
+    game::appendZoneEffect(coil, {}, coilShapes);
+    int coilStreams = 0, coilRings = 0;
+    for (const EffectShape& s : coilShapes) {
+        if (s.kind == EffectKind::Stream) ++coilStreams;
+        if (s.kind == EffectKind::GearRing) ++coilRings;
+    }
+    CHECK(coilStreams >= 2);
+    CHECK(coilRings >= 1);
+
+    game::AbilityZone field;
+    field.kind = game::ZoneKind::Ward;
+    field.ability = AbilityId::EmergencyWard;
+    field.build = game::AbilityBuild{}.with(2, 3);
+    field.part = 0;
+    field.time = 0.5f;
+    std::vector<EffectShape> fieldShapes;
+    game::appendZoneEffect(field, {}, fieldShapes);
+    int fieldRings = 0, fieldWaves = 0;
+    for (const EffectShape& s : fieldShapes) {
+        if (s.kind == EffectKind::GearRing) ++fieldRings;
+        if (s.kind == EffectKind::Shockwave) ++fieldWaves;
+    }
+    CHECK(fieldRings >= 1);
+    CHECK(fieldWaves >= 1);
+
+    const SkillDef& beacon = game::abilityDef(AbilityId::RestorationBeacon);
+    const game::SkillPose wind = game::skillPose(AbilityId::RestorationBeacon, beacon.motion.start, 1.0f);
+    const game::SkillPose plant = game::skillPose(AbilityId::RestorationBeacon, beacon.impact, 1.0f);
+    CHECK(wind.chestYaw < -0.25f);
+    CHECK(plant.chestYaw > 0.3f);
+    CHECK(plant.drop > 0.35f);
+
+    const SkillDef& ult = game::abilityDef(AbilityId::LifelineProtocol);
+    const game::SkillPose hold = game::skillPose(AbilityId::LifelineProtocol, 0.5f * (ult.motion.start + ult.recovery), 1.0f);
+    CHECK(hold.rFwd > 2.6f);
+    CHECK(hold.spinePitch < -0.18f);
+    CHECK(hold.headPitch < -0.25f);
+}
+

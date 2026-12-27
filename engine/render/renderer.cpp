@@ -1336,7 +1336,9 @@ namespace {
 int effectLayer(EffectKind kind) {
     switch (kind) {
         case EffectKind::Magma:
-        case EffectKind::IceSheet: return 0;
+        case EffectKind::IceSheet:
+        case EffectKind::BloodPool:
+        case EffectKind::HolyGround: return 0;
         case EffectKind::GroundCrack: return 1;
         case EffectKind::GroundRune:
         case EffectKind::MoonSeal: return 2;
@@ -1346,7 +1348,7 @@ int effectLayer(EffectKind kind) {
 }
 
 Vec3 effectSortCenter(const EffectShape& e) {
-    if (e.kind == EffectKind::Flame || e.kind == EffectKind::Pillar || e.kind == EffectKind::Rays || e.kind == EffectKind::Flare || e.kind == EffectKind::Spiral)
+    if (e.kind == EffectKind::Flame || e.kind == EffectKind::Pillar || e.kind == EffectKind::Rays || e.kind == EffectKind::Flare || e.kind == EffectKind::Spiral || e.kind == EffectKind::Stream)
         return e.pos + e.up * (0.5f * e.height);
     return e.pos;
 }
