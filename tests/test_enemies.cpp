@@ -9,6 +9,7 @@
 #include "engine/render/glb_loader.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/authored_map.hpp"
+#include "game/content/companion_bodies.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/enemy_rig.hpp"
 #include "game/content/minimap_map.hpp"
@@ -85,6 +86,12 @@ void slay(Arena& arena, int id) {
     arena.run(0.1f);
 }
 
+std::vector<game::EnemyDef> modelledBodies() {
+    std::vector<game::EnemyDef> bodies = definitions().enemies;
+    bodies.insert(bodies.end(), game::companionBodies().begin(), game::companionBodies().end());
+    return bodies;
+}
+
 }  // namespace
 
 TEST("Gegner: Definitionen aller Fraktionen laden fehlerfrei und vollstaendig") {
@@ -148,7 +155,7 @@ TEST("Gegner: Werte aendern sich allein durch die Definitionsdatei") {
 }
 
 TEST("Gegner: Modelle haben drei Stufen, das Skelett und bleiben im Dreiecksbudget") {
-    for (const game::EnemyDef& e : definitions().enemies) {
+    for (const game::EnemyDef& e : modelledBodies()) {
         const std::string path = game::resolveAssetPath(e.model);
         CHECK(!path.empty());
         GlbAsset model;
@@ -157,9 +164,9 @@ TEST("Gegner: Modelle haben drei Stufen, das Skelett und bleiben im Dreiecksbudg
         for (const auto& p : model.primitives)
             for (int lod = 0; lod < 3; ++lod)
                 if (p.nodeName == "LOD" + std::to_string(lod)) triangles[lod] += p.mesh.indices.size() / 3;
-        CHECK(triangles[0] > 5000 && triangles[0] <= 30000);
-        CHECK(triangles[1] > 0 && triangles[1] < triangles[0] / 2);
-        CHECK(triangles[2] > 0 && triangles[2] <= 3000);
+        CHECK(triangles[0] > 5000 && triangles[0] <= 75000);
+        CHECK(triangles[1] > 0 && triangles[1] * 3 < triangles[0] * 2);
+        CHECK(triangles[2] > 0 && triangles[2] <= 6000);
         std::set<std::string> bones;
         for (const auto& skin : model.skins) bones.insert(skin.jointNames.begin(), skin.jointNames.end());
         for (const char* need : {"pelvis", "chest", "head", "hand_l", "hand_r", "foot_l", "foot_r"}) CHECK(bones.count(need) == 1);
@@ -337,7 +344,7 @@ TEST("Gegner: Modell folgt der Animation mit den Fuessen am Boden, auch gefallen
     Heightfield hf = flatGround();
     game::Ground ground;
     ground.hf = &hf;
-    for (const game::EnemyDef& e : definitions().enemies) {
+    for (const game::EnemyDef& e : modelledBodies()) {
         GlbAsset asset;
         CHECK(loadGlbAsset(game::resolveAssetPath(e.model), asset));
         const game::EnemyRig rig = game::buildEnemyRig(asset.skins.front());

@@ -29,10 +29,10 @@ enum class AbilityId : uint8_t {
     PhantomGuard,
     EclipseDance,
     AetherPulse,
-    ClockworkDrone,
-    SlipstreamStep,
-    ConcussiveField,
-    OverclockBarrage,
+    PowderMine,
+    ScatterShot,
+    GrappleHook,
+    AirStrike,
     GreatArc,
     SteamMoon,
     IronStance,
@@ -41,7 +41,9 @@ enum class AbilityId : uint8_t {
     Count
 };
 
-enum class MotionMode : uint8_t { Lunge, Strafe, Backstep, Dash, Leap, Teleport, Channel, Curve, ShieldedAdvance };
+enum class MotionMode : uint8_t { Lunge, Strafe, Backstep, Dash, Leap, Teleport, Channel, Curve, ShieldedAdvance,
+    Grapple,  // a hook on a rope: pulls the body to whatever it bites into, up onto a roof if there is one
+};
 
 constexpr int EVOLUTION_DIRECTIONS = 3;
 constexpr int EVOLUTION_RANKS = 3;
@@ -179,6 +181,9 @@ enum class AbilityVfx : uint8_t {
     Sparks,
     SteamBlast,
     CounterArc,
+    BuckShot,
+    Rope,
+    SkyBolt,
 };
 
 enum class ImpactWeight : uint8_t { Quick, Finisher, Ultimate };
@@ -215,6 +220,20 @@ enum class ZoneKind : uint8_t {
     Ice,     // frozen ground
     Clones,  // likenesses of the hero in the air, `radius` away from the middle: each strikes with blade waves on its own
     Stillness,  // enemies and hostile shots stand still until `fuse`; what they suffer meanwhile bursts out of them at once
+    Mine,       // arms after `fuse` seconds, blows up `radius` wide when an enemy comes close or its life is over
+    Airstrike,  // from `fuse` on a bomb every `tick`, `spacing` metres apart along the aim
+    Wingman,    // small drone that flies beside its owner, `radius` metres out: a node
+    Lens,       // drone that waits in the line of fire: a node
+    Storm,      // a thunderstorm: every `tick` a bolt comes down on somebody below it
+    Golem,      // a machine that falls from the sky after `fuse` seconds, walks at `crawl` and slams whoever it reaches
+    Layer,      // a drone on legs beside its owner: raises `laid` where it stands every `tick` seconds
+    Spotter,    // a drone above its owner: every `tick` seconds it picks an enemy within `radius` and raises `spotted` there
+    Dud,        // an unexploded bomb: any blow, shot or blast of the party sets it off
+    Winch,      // holds a rope to where the hook brought its owner: party members ride along it
+    Charged,    // a charged field: blows of the party inside leap on, see SkillDef::fenceStun and collapses
+    Hauler,     // a drone at the end of the rope: every `tick` seconds it hooks an enemy within `radius` and draws it in
+    Cage,       // drones close bars around the place: light bodies inside stay inside, heavy ones take `expose` more damage
+    Screen,     // drones circling their owner: hostile shots end there
     Wall, Steam,    // a barrier of ice across the way, `radius` = half its length: stops hostile shots and bodies
 };
 
@@ -234,10 +253,25 @@ struct ZoneDef {
     int frost = 0;               // points on every enemy, at most one helping in 0.9 s
     float freeze = 0;            // seconds: who stands close when the zone ends is frozen
     bool shatters = false;       // breaks the ice of everyone it strikes
-    int maxAlive = 1;            // of one owner; the oldest gives way
+    bool atTarget = false;       // laid on the target, or `ahead` metres away without one
+    float spacing = 0;           // Airstrike: metres between two bombs
+    float toss = 0;              // metres a blast throws bodies up
+    float crash = 0;             // damage of a body thrown by it to everyone it runs into
+    float domino = 0;            // Mine: share every blast adds to the next, and it sets off its neighbours
+    float crawl = 0;             // Mine, Golem: metres per second towards the nearest enemy
+    float shots = 0;             // Mine: damage of the shots it fires every `tick` until it goes off
+    float solo = 0;              // Airstrike: fully charged, one bomb falls instead of the row, this many times as strong
+    float last = 0;              // Airstrike, Golem: how much mightier the last blast is
+    float turn = 0;              // radians off the direction it was called with
+    float expose = 0;            // Cage: share of further damage for bodies too heavy to be held
+    bool heir = false;           // takes over what ranks gave the ability's own zone and answers like it
+    int bombs() const { return tick > 0 && life > fuse ? int((life - fuse) / tick + 1e-3f) : 0; }
+    float maxAlive = 1;            // of one owner; the oldest gives way
     float reachAt(float time) const { return growth == 0 ? radius : radius + growth * std::clamp(time / std::max(growSeconds > 0 ? growSeconds : life, 0.01f), 0.0f, 1.0f); }
 };
 constexpr int MOST_RIFT_FUEL = 8;
+/** Share of the blast radius in which a mine notices a body. */
+constexpr float MINE_NOTICES = 0.45f;
 constexpr int MAX_EXTRA_ZONES = 9;
 
 /** Moments of an ability that evolved behaviour listens to. */
@@ -266,6 +300,19 @@ enum class TriggerEvent : uint8_t {
     Heal,      // an ally is reached
     ZoneTick,
     ZoneEnd,
+    Deployed,  // the ability's own zone was laid
+    Hooked,    // the hook bites into an enemy
+    TetherBeat,  // the current on the rope strikes again
+    TetherEnd,   // the rope comes off
+    Passive,     // always true: raised again and again for every living hero whose build answers it
+    Laid,        // a crawling drone sets something down
+    Spotted,     // a spotter drone has picked a place
+    Riddled,     // most of a scattering shot went into one body
+    Crashed,     // a body the ability threw hits another one or a wall
+    BlastJump,   // the shot into the ground throws its owner up
+    ZoneStrike,  // a party member in the ability's charged field lands any blow
+    Collapsed,   // the charged field has been drawn together
+    RideEnd,     // somebody arrives at the end of the rope of a winch
     Warded,    // an attack is evaded or met by the ability's guard
     Pulse,
 };
@@ -278,6 +325,9 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     ShareArmor,  // everyone who stands with the hero in `radius` gets the ability's spirit armour
     Relieve,     // once per use and body: `amount` shield, and slows fall off
     Decoy,       // a likeness of ice stays for `seconds` and taunts within `radius`
+    Deploy,     // the ability's own zone once more, `amount` metres to the side
+    Swarm,      // `count` pellets fly on as small drones for `seconds`, `damage` each, through `pierceBodies` enemies and on to the next
+    Tether,     // the subject hangs on a live rope for `seconds`
     Overheat,  // the subject, or every burning body within `radius`, glows red for `seconds` and then blows up with its fire
 };
 
@@ -298,6 +348,8 @@ struct AbilityTrigger {
     float burn = 0, burnTime = 0;
     float charged = 1;   // heal grows up to this multiple with the charge
     float iced = 1;      // Shield: times as much for who stands on friendly ice
+    float later = 0;     // seconds until it happens, wherever the caster is by then
+    bool full = false;   // only with a full charge
     int zone = -1;       // index into SkillDef::zones
     int source = -1;     // evolution direction that brought it
 };
@@ -337,6 +389,8 @@ struct ChargeRule {
     float seconds = 0;                   // to a full charge, 0 = cannot be charged
     float walk = 0;                      // share of the running speed meanwhile
     float damage = 1, size = 1, knockback = 1, reach = 1;
+    float pierce = 0;                    // further bodies a shot passes
+    float spread = 1;                    // share of a cone's width left at full charge
     bool active() const { return seconds > 0; }
 };
 
@@ -369,6 +423,8 @@ struct SkillDef {
     float range = 3;                     // aim assist reach, projectile flight
     float radius = 0;                    // Strike and Burst reach
     float halfAngle = FULL_CIRCLE_CONE;  // Strike cone
+    float falloff = 1;                   // share of a Strike's damage left at its full reach
+    float behind = 1;                    // share of a Strike's damage for whoever stands behind another body
     float pathWidth = 0;                 // enemies this close to the travelling caster are hit once
     float allyRadius = 0;
     float projectileSpeed = 44;
@@ -383,6 +439,7 @@ struct SkillDef {
     float prelude = 0;                   // seconds the second press may wait after the first one, see TriggerEvent::Prelude
     float surge = 0;                     // most further cuts a flurry adds, one for every two bodies it has cut
     float charges = 1;                   // uses in store; each comes back after one cooldown
+    float between = 0;                   // seconds from the end of one use to the next one in store
     float markTime = 0;                  // seconds an enemy it hits stays marked, see TriggerEvent::MarkBurst
     float shelter = 0;                   // metres in which a parrying guard lends everyone a parry of their own
     float swaps = 0;                     // above 0: a second press trades places with the likeness of ice
@@ -410,9 +467,27 @@ struct SkillDef {
     float volleyShare = 0.5f;            // of the shot's strength
     float pierceBodies = 0;
     float homing = 0;                    // radians per second towards the nearest enemy ahead
+    float seeks = 0;                     // seconds a shot looks for its own way from body to body, through `pierceBodies`
+    float beam = 0, beamSeconds = 0;     // held beyond a full charge: a beam of so much damage per tick for so long, each companion drone feeds it
     float ricochet = 0;                  // rebounds through the owner's drones and relays
     float echoShare = 0.5f;              // strength of a projectile repeated or rebounded by a node
     float echoRadius = 0;
+    float bounces = 0;                   // enemies a fully charged shot flies on to
+    float prism = 0;                     // share of the two shots that split off where a shot passes a node of its owner
+    float conducts = 0;                  // each armed mine of the owner passes a lightning chain on, so much stronger and longer
+    float surgeTime = 0, surgeReach = 0; // the chain also jumps to allies within `surgeReach` metres and charges them for so long
+    float surgeCrit = 0, surgeCritDamage = 0, surgeTempo = 0, surgeHaste = 0;  // surgeHaste: added share of the running speed, only on a rope
+    float blastJump = 0;                 // metres per second upwards when a strike is aimed at the ground
+    float fenceStun = 0, fenceDamage = 0;  // seconds and damage for enemies that cross the edge of a charged field, touch the bars of a cage or are hooked by a hauler
+    float collapses = 0;                 // above 0: a second press draws the charged field together
+    float rideSpeed = 0, rideRest = 0;   // metres per second along the rope of a winch, seconds until the same body may ride again
+    float chainPull = 0;                 // metres the bodies of one lightning chain rush at each other
+    float crash = 0;                     // damage of a body its knockback throws to everyone it runs into
+    float reels = 0;                     // above 0: the hook brings light bodies to the caster
+    float skewers = 0;                   // half width of the lane in which the hook runs through every enemy and brings the light ones back
+    float anchors = 0;                   // metres above the caster at which a drone can hold the hook in the open air, 0 = it cannot
+    float dangles = 0;                   // above 0: abilities work on the rope, and whoever reaches its end in the air may hang there for so many seconds
+    float legacy = 0;                    // above 0: a golem inherits like a ZoneDef::heir
     AnimationAccent accent;
     EvolutionLook evolution;
 

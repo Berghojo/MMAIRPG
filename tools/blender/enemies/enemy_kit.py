@@ -731,7 +731,7 @@ def preview(obj, path, height, yaws=(0, 35, 180), pixels=560):
         bpy.data.objects.remove(thing)
 
 
-def finish(fig, tile, budgets, prefix="rustjack", tile_pixels=1024, folder_name="rustjack"):
+def finish(fig, tile, budgets, prefix="rustjack", tile_pixels=1024, folder_name="rustjack", kind="enemies"):
     """MM_PREVIEW=<dir>: only render the turntable. Otherwise bake, cut LODs and write .glb and .blend."""
     source = assemble(fig, 0)
     height = max(v.co.y for v in source.data.vertices)
@@ -740,7 +740,7 @@ def finish(fig, tile, budgets, prefix="rustjack", tile_pixels=1024, folder_name=
         preview(source, os.path.join(os.environ["MM_PREVIEW"], fig.name), height, [int(y) for y in os.environ.get("MM_YAWS", "0,35,180").split(",")])
         return
     root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
-    folder = os.path.join(root, "assets", "models", "enemies", folder_name)
+    folder = os.path.join(root, "assets", "models", kind, folder_name)
     os.makedirs(folder, exist_ok=True)
     unwrap(source, tile)
     lods = [reduced(source, fig, lod, budgets[lod]) for lod in range(LODS)]
@@ -751,7 +751,5 @@ def finish(fig, tile, budgets, prefix="rustjack", tile_pixels=1024, folder_name=
 
 
 def body_path():
-    path = os.environ.get("MM_REFERENCE_BODY")
-    if not path:
-        raise SystemExit("MM_REFERENCE_BODY=<body.obj> (build-check/mm_charview --archetype 0 --naked --body-obj <body.obj>)")
-    return path
+    """The body every enemy was modelled on; the heroes' one has moved on since and would change their build."""
+    return os.environ.get("MM_REFERENCE_BODY", os.path.join(os.path.dirname(os.path.abspath(__file__)), "reference_body", "b0.obj"))

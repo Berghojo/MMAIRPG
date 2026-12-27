@@ -3,165 +3,328 @@
     {
       "id": "aether_pulse",
       "name": "Aetherpuls",
-      "hint": "Schuss aus dem Seitschritt: 24 Schaden, 30 m",
-      "motion": {"mode": "strafe", "distance": 1.2, "start": 0.1, "end": 0.3, "accelerate": 0.15, "decelerate": 0.45},
-      "phases": {"impact": 0.26, "recovery": 0.38, "length": 0.55},
-      "cancel": {"chainFrom": 0.36, "moveFrom": 0.32},
+      "hint": "Halten laedt auf: bis 72 Schaden",
+      "motion": {
+        "mode": "strafe",
+        "distance": 1.2,
+        "start": 0.1,
+        "end": 0.3,
+        "accelerate": 0.15,
+        "decelerate": 0.45
+      },
+      "phases": {
+        "impact": 0.26,
+        "recovery": 0.38,
+        "length": 0.55
+      },
+      "cancel": {
+        "chainFrom": 0.36,
+        "moveFrom": 0.32
+      },
       "targeting": "soft_enemy",
-      "markers": [{"time": 0.26, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.2}, {"time": 0.28, "cue": "step", "vfx": "dust"}],
-      "values": {"cooldown": 1, "range": 30.0, "projectileSpeed": 46, "damage": 24},
-      "sounds": {"cast": "skill_shot", "impact": "impact_aether"},
+      "markers": [
+        {
+          "time": 0.26,
+          "cue": "shot",
+          "vfx": "muzzle_gear",
+          "shake": 0.2
+        },
+        {
+          "time": 0.28,
+          "cue": "step",
+          "vfx": "dust"
+        }
+      ],
+      "values": {
+        "cooldown": 2.5,
+        "range": 30.0,
+        "projectileSpeed": 46,
+        "damage": 24
+      },
+      "charge": {
+        "at": 0.08,
+        "seconds": 1.1,
+        "walk": 0.8,
+        "damage": 3,
+        "size": 2.6
+      },
+      "sounds": {
+        "cast": "skill_shot",
+        "impact": "impact_aether"
+      },
       "directions": [
         {
-          "id": "mobility",
-          "name": "Beweglichkeit",
-          "text": "Schiessen, ohne stehen zu bleiben.",
-          "colour": [0.22, 0.84, 1.0],
+          "id": "electricity",
+          "name": "Elektrizitaet",
+          "text": "Blitze springen ueber, der Puls dringt durch, Verkettete prallen zusammen.",
+          "colour": [
+            0.3,
+            0.62,
+            1.0
+          ],
           "ranks": [
             {
-              "id": "aether_pulse.mobility.1",
-              "name": "Freier Schritt",
-              "text": "Der Seitschritt folgt deiner Eingabe in jede Richtung.",
-              "category": "movement",
-              "phase": "cast",
+              "id": "aether_pulse.electricity.1",
+              "name": "Kettenblitz",
+              "text": "Vom Getroffenen springen Blitze auf bis zu {trigger.count} Gegner in der Naehe: {trigger.damage} Schaden.",
+              "category": "status",
+              "phase": "effect",
               "priority": 110,
-              "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "any_direction"}],
-              "animation": {"lean": 0.12},
-              "visual": {"ghosts": 1}
-            },
-            {
-              "id": "aether_pulse.mobility.2",
-              "requires": "aether_pulse.mobility.1",
-              "name": "Doppelschritt",
-              "text": "Ein zweiter Schritt ueber {stage.distance} m mit einem weiteren Schuss.",
-              "category": "movement",
-              "phase": "travel",
-              "priority": 120,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "strafe", "aim": "wish", "distance": 1.0, "seconds": 0.2, "recast": 0.6}],
-              "animation": {"twist": 0.2},
-              "visual": {"ghosts": 1}
-            },
-            {
-              "id": "aether_pulse.mobility.3",
-              "requires": "aether_pulse.mobility.2",
-              "name": "Gesteuerter Feuerlauf",
-              "text": "Alle Schritte werden zu lenkbaren Laeufen: unverwundbar und 60 % weiter.",
-              "category": "movement",
-              "phase": "travel",
-              "priority": 130,
-              "compatibility": {"overlap": "stack"},
+              "compatibility": {
+                "overlap": "stack"
+              },
               "operations": [
-                {"op": "set", "stat": "turnRate", "value": 9},
-                {"op": "multiply", "stat": "distance", "value": 1.6},
-                {"op": "enable", "flag": "evasive"}
+                {
+                  "op": "trigger",
+                  "on": "hit",
+                  "effect": "chain",
+                  "depth": 1,
+                  "limit": 8,
+                  "count": 3,
+                  "damage": 9,
+                  "radius": 7
+                }
               ],
-              "animation": {"lean": 0.18, "crouch": 0.06},
-              "visual": {"ghosts": 1}
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "aether_pulse.electricity.2",
+              "requires": "aether_pulse.electricity.1",
+              "name": "Durchschlag",
+              "text": "Der Puls fliegt durch Gegner hindurch, statt beim ersten zu stoppen.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 120,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "pierceBodies",
+                  "value": 12
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "aether_pulse.electricity.3",
+              "requires": "aether_pulse.electricity.2",
+              "name": "Zusammenprall",
+              "text": "Verkettete Gegner werden bis zu {chainPull} m weit zueinander gezogen.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 130,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "chainPull",
+                  "value": 5
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
             }
           ]
         },
         {
-          "id": "energy",
-          "name": "Energie",
-          "text": "Ein Schuss, viele Getroffene.",
-          "colour": [0.16, 0.48, 1.0],
+          "id": "powder",
+          "name": "Schwarzpulver",
+          "text": "Der Puls sprengt, macht Gegner zu Bomben und prallt weiter.",
+          "colour": [
+            1.0,
+            0.42,
+            0.14
+          ],
           "ranks": [
             {
-              "id": "aether_pulse.energy.1",
-              "name": "Splitterkern",
-              "text": "Zerspringt beim Einschlag in {trigger.count} Splitter mit je {trigger.damage} Schaden.",
-              "category": "projectile",
-              "phase": "aftermath",
+              "id": "aether_pulse.powder.1",
+              "name": "Sprengkugel",
+              "text": "Jeder Einschlag explodiert: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "effect",
               "priority": 210,
-              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
-              "operations": [{"op": "trigger", "on": "impact", "effect": "volley", "count": 2, "angle": 0.7, "damage": 6}],
-              "visual": {"embers": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "impact",
+                  "effect": "burst",
+                  "depth": 1,
+                  "limit": 12,
+                  "damage": 10,
+                  "radius": 2.6
+                }
+              ],
+              "visual": {
+                "embers": 2
+              }
             },
             {
-              "id": "aether_pulse.energy.2",
-              "requires": "aether_pulse.energy.1",
-              "name": "Dreifacher Lauf",
-              "text": "Jeder Schuss faechert sich in drei Geschosse auf, die aeusseren mit {volleyShare%} % Kraft.",
-              "category": "projectile",
+              "id": "aether_pulse.powder.2",
+              "requires": "aether_pulse.powder.1",
+              "name": "Lebende Bombe",
+              "text": "Getroffene gluehen auf und explodieren: {trigger.damage} Schaden im Umkreis von {trigger.radius} m. Der Knall schleudert alle weg.",
+              "category": "secondary",
               "phase": "effect",
               "priority": 220,
-              "compatibility": {"overlap": "stack", "needs": ["projectile"]},
+              "compatibility": {
+                "overlap": "stack"
+              },
               "operations": [
-                {"op": "add", "stat": "volley", "value": 2},
-                {"op": "add", "stat": "volleyAngle", "value": 0.16},
-                {"op": "set", "stat": "volleyShare", "value": 0.35}
+                {
+                  "op": "trigger",
+                  "on": "overheated",
+                  "effect": "burst",
+                  "damage": 16,
+                  "radius": 3.6,
+                  "knockback": 3
+                },
+                {
+                  "op": "trigger",
+                  "on": "hit",
+                  "effect": "overheat",
+                  "damage": 24,
+                  "seconds": 0.7
+                },
+                {
+                  "op": "add",
+                  "stat": "crash",
+                  "value": 12
+                }
               ],
-              "animation": {"reach": 0.2},
-              "visual": {"embers": 1}
+              "visual": {
+                "embers": 2
+              }
             },
             {
-              "id": "aether_pulse.energy.3",
-              "requires": "aether_pulse.energy.2",
-              "name": "Nachbrand",
-              "text": "Einschlaege explodieren: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, auch bei wiederholten Geschossen.",
-              "category": "secondary",
-              "phase": "aftermath",
+              "id": "aether_pulse.powder.3",
+              "requires": "aether_pulse.powder.2",
+              "name": "Querschlaeger",
+              "text": "Voll geladen prallt der Puls noch zu {bounces} Gegnern weiter.",
+              "category": "projectile",
+              "phase": "effect",
               "priority": 230,
-              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
-              "operations": [{"op": "trigger", "on": "impact", "effect": "burst", "damage": 5, "radius": 2.4, "depth": 1}],
-              "visual": {"embers": 1, "size": 0.12}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "bounces",
+                  "value": 3
+                }
+              ],
+              "visual": {
+                "embers": 2
+              }
             }
           ]
         },
         {
           "id": "technology",
-          "name": "Technik",
-          "text": "Drohnen und Relais tragen den Puls weiter.",
-          "colour": [0.94, 0.72, 0.26],
+          "name": "Technologie",
+          "text": "Zwei Drohnen schiessen immer mit, der Puls sucht selbst, und ihr entladet zusammen einen Strahl.",
+          "colour": [
+            0.94,
+            0.72,
+            0.26
+          ],
           "ranks": [
             {
               "id": "aether_pulse.technology.1",
-              "name": "Abprall",
-              "text": "Setzt eine Spaehdrohne aus ({ground.life} s). Treffer springen ueber Drohnen zum naechsten Gegner.",
+              "name": "Drohnenpaar",
+              "text": "Zwei Drohnen begleiten dich immer. Im Kampf schiessen sie selbst alle {ground.tick} s einen Aetherpuls mit {ground.damage} Schaden auf Gegner in der Naehe.",
               "category": "deployable",
               "phase": "cast",
               "priority": 310,
-              "compatibility": {"overlap": "sequence", "needs": ["projectile", "node"]},
+              "compatibility": {
+                "overlap": "stack"
+              },
               "operations": [
-                {"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "scout", "life": 5, "radius": 14, "ahead": 0}},
-                {"op": "add", "stat": "ricochet", "value": 1}
+                {
+                  "op": "trigger",
+                  "on": "passive",
+                  "effect": "zone",
+                  "count": 2,
+                  "zone": {
+                    "kind": "wingman",
+                    "life": 3,
+                    "radius": 1.3,
+                    "tick": 1.5,
+                    "damage": 10,
+                    "maxAlive": 2
+                  }
+                }
               ],
-              "visual": {"gears": 1}
+              "visual": {
+                "gears": 1
+              }
             },
             {
               "id": "aether_pulse.technology.2",
               "bound": true,
               "requires": "aether_pulse.technology.1",
-              "name": "Echolauf",
-              "text": "Bis zu {trigger.count} Drohnen wiederholen jedes Geschoss mit {echoShare%} % Kraft.",
+              "name": "Suchender Puls",
+              "text": "Der Schuss sucht sich selbst seinen Weg und fliegt durch bis zu {pierceBodies} Gegner. Das gilt auch fuer die Pulse der Drohnen.",
               "category": "projectile",
               "phase": "effect",
               "priority": 320,
-              "compatibility": {"overlap": "sequence", "needs": ["projectile", "node"]},
-              "operations": [{"op": "trigger", "on": "release", "effect": "echo", "count": 2}],
-              "visual": {"gears": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "seeks",
+                  "value": 2.2
+                },
+                {
+                  "op": "add",
+                  "stat": "pierceBodies",
+                  "value": 5
+                }
+              ],
+              "visual": {
+                "gears": 1
+              }
             },
             {
               "id": "aether_pulse.technology.3",
               "requires": "aether_pulse.technology.2",
-              "name": "Energierelais",
-              "text": "Einschlaege hinterlassen fuer {ground.life} s ein Relais: {ground.damage} Schaden je Takt, zugleich ein Knoten fuer Abpraller.",
+              "name": "Drohnenstrahl",
+              "text": "Halte die volle Ladung weiter: Du und deine Drohnen entladen bis zu {beamSeconds} s lang einen Strahl durch alles in der Linie. Loslassen feuert den vollen Schuss.",
               "category": "deployable",
               "phase": "aftermath",
               "priority": 330,
-              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
+              "compatibility": {
+                "overlap": "stack"
+              },
               "operations": [
                 {
-                  "op": "trigger",
-                  "on": "impact",
-                  "effect": "zone",
-                  "depth": 1,
-                  "zone": {"kind": "relay", "life": 4, "radius": 6, "tick": 0.8, "damage": 3, "maxAlive": 2}
+                  "op": "add",
+                  "stat": "beam",
+                  "value": 5
+                },
+                {
+                  "op": "add",
+                  "stat": "beamSeconds",
+                  "value": 3
                 }
               ],
-              "visual": {"gears": 1}
+              "visual": {
+                "gears": 1
+              }
             }
           ]
         }
@@ -174,9 +337,21 @@
           "category": "secondary",
           "phase": "effect",
           "priority": 400,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 6, "radius": 2.6}],
-          "visual": {"embers": 1}
+          "compatibility": {
+            "overlap": "sequence"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "stage_end",
+              "effect": "burst",
+              "damage": 6,
+              "radius": 2.6
+            }
+          ],
+          "visual": {
+            "embers": 1
+          }
         },
         {
           "id": "aether_pulse.bridge.2",
@@ -185,9 +360,27 @@
           "category": "secondary",
           "phase": "effect",
           "priority": 410,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "drone", "life": 6, "radius": 12, "tick": 0.9, "damage": 5, "ahead": 0}}],
-          "visual": {"gears": 1}
+          "compatibility": {
+            "overlap": "sequence"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "start",
+              "effect": "zone",
+              "zone": {
+                "kind": "drone",
+                "life": 6,
+                "radius": 12,
+                "tick": 0.9,
+                "damage": 5,
+                "ahead": 0
+              }
+            }
+          ],
+          "visual": {
+            "gears": 1
+          }
         },
         {
           "id": "aether_pulse.bridge.3",
@@ -196,9 +389,21 @@
           "category": "secondary",
           "phase": "effect",
           "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 2.5}],
-          "visual": {"gears": 1}
+          "compatibility": {
+            "overlap": "sequence"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "finale",
+              "effect": "haste",
+              "amount": 0.25,
+              "seconds": 2.5
+            }
+          ],
+          "visual": {
+            "gears": 1
+          }
         }
       ],
       "crown": {
@@ -208,31 +413,205 @@
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 8, "damage": 6, "radius": 9}, {"op": "add", "stat": "damage", "value": 6}],
-        "animation": {"crouch": 0.05, "lean": 0.08, "reach": 0.2},
-        "visual": {"gears": 1, "embers": 1, "size": 0.12}
+        "compatibility": {
+          "overlap": "sequence"
+        },
+        "operations": [
+          {
+            "op": "trigger",
+            "on": "finale",
+            "effect": "volley",
+            "count": 8,
+            "damage": 6,
+            "radius": 9
+          },
+          {
+            "op": "add",
+            "stat": "damage",
+            "value": 6
+          }
+        ],
+        "animation": {
+          "crouch": 0.05,
+          "lean": 0.08,
+          "reach": 0.2
+        },
+        "visual": {
+          "gears": 1,
+          "embers": 1,
+          "size": 0.12
+        }
       },
       "facets": [
-        {"id": "distance", "name": "Aether-Sprungfeder", "text": "+0,01 m Weg.", "add": {"distance": 0.014}},
-        {"id": "cooldown", "name": "Aether-Schmierung", "text": "-0,01 s Abklingzeit.", "add": {"cooldown": -0.014}},
-        {"id": "projectileSpeed", "name": "Aether-Treibladung", "text": "+1,84 m/s Geschosstempo.", "add": {"projectileSpeed": 1.84}},
-        {"id": "meister0", "name": "Meisterschaft: Beweglichkeit", "text": "+0,03 m Weg, -0,03 s Abklingzeit.", "add": {"distance": 0.029, "cooldown": -0.027}},
-        {"id": "wagnis0", "name": "Ueberladene Spule", "text": "+0,06 m Weg, -1,92 Schaden.", "add": {"distance": 0.057, "damage": -1.92}},
-        {"id": "damage", "name": "Aether-Schliff", "text": "+0,8 Schaden.", "add": {"damage": 0.8}},
-        {"id": "knockback", "name": "Aether-Rammstoss", "text": "+0,09 m Rueckstoss.", "add": {"knockback": 0.086}},
-        {"id": "range", "name": "Aether-Fernsicht", "text": "+1,05 m Reichweite.", "add": {"range": 1.05}},
-        {"id": "grenze0", "name": "Grenzgang: Beweglichkeit und Energie", "text": "+0,03 m Weg, +1,6 Schaden.", "add": {"distance": 0.029, "damage": 1.6}},
-        {"id": "kniff1", "name": "Aetherkniff: Energie", "text": "+2,1 m Reichweite, +0,8 Schaden.", "add": {"range": 2.1, "damage": 0.8}},
-        {"id": "meister1", "name": "Meisterschaft: Energie", "text": "+1,6 Schaden, +0,17 m Rueckstoss.", "add": {"damage": 1.6, "knockback": 0.17}},
-        {"id": "wagnis1", "name": "Kurzer Lauf", "text": "+3,2 Schaden, +0,17 m Rueckstoss.", "add": {"damage": 3.2, "knockback": 0.17}},
-        {"id": "slow_slowTime", "name": "Aether-Bleigewicht", "text": "+0,6 % Verlangsamung, +0,04 s laenger verlangsamt.", "add": {"slow": 0.006, "slowTime": 0.045}},
-        {"id": "grenze1", "name": "Grenzgang: Energie und Technik", "text": "+1,6 Schaden, +1,2 % Verlangsamung, +0,09 s laenger verlangsamt.", "add": {"damage": 1.6, "slow": 0.012, "slowTime": 0.091}},
-        {"id": "kniff2", "name": "Aetherkniff: Technik", "text": "-0,03 s Abklingzeit, +0,6 % Verlangsamung, +0,04 s laenger verlangsamt.", "add": {"cooldown": -0.027, "slow": 0.006, "slowTime": 0.045}},
-        {"id": "meister2", "name": "Meisterschaft: Technik", "text": "+2,4 % Verlangsamung, +0,18 s laenger verlangsamt.", "add": {"slow": 0.024, "slowTime": 0.182}},
-        {"id": "wagnis2", "name": "Bleierner Kolben", "text": "+2,4 % Verlangsamung, +0,18 s laenger verlangsamt, -1,92 Schaden.", "add": {"slow": 0.024, "slowTime": 0.18, "damage": -1.92}},
-        {"id": "grenze2", "name": "Grenzgang: Technik und Beweglichkeit", "text": "+1,2 % Verlangsamung, +0,09 s laenger verlangsamt, +0,03 m Weg.", "add": {"slow": 0.012, "slowTime": 0.091, "distance": 0.029}},
-        {"id": "kniff0", "name": "Aetherkniff: Beweglichkeit", "text": "+3,68 m/s Geschosstempo, +0,01 m Weg.", "add": {"projectileSpeed": 3.68, "distance": 0.014}}
+        {
+          "id": "distance",
+          "name": "Aether-Sprungfeder",
+          "text": "+0,01 m Weg.",
+          "add": {
+            "distance": 0.014
+          }
+        },
+        {
+          "id": "cooldown",
+          "name": "Aether-Schmierung",
+          "text": "-0,01 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.014
+          }
+        },
+        {
+          "id": "projectileSpeed",
+          "name": "Aether-Treibladung",
+          "text": "+1,84 m/s Geschosstempo.",
+          "add": {
+            "projectileSpeed": 1.84
+          }
+        },
+        {
+          "id": "meister0",
+          "name": "Meisterschaft: Elektrizitaet",
+          "text": "+0,03 m Weg, -0,03 s Abklingzeit.",
+          "add": {
+            "distance": 0.029,
+            "cooldown": -0.027
+          }
+        },
+        {
+          "id": "wagnis0",
+          "name": "Ueberladene Spule",
+          "text": "+0,06 m Weg, -1,92 Schaden.",
+          "add": {
+            "distance": 0.057,
+            "damage": -1.92
+          }
+        },
+        {
+          "id": "damage",
+          "name": "Aether-Schliff",
+          "text": "+0,8 Schaden.",
+          "add": {
+            "damage": 0.8
+          }
+        },
+        {
+          "id": "knockback",
+          "name": "Aether-Rammstoss",
+          "text": "+0,09 m Rueckstoss.",
+          "add": {
+            "knockback": 0.086
+          }
+        },
+        {
+          "id": "range",
+          "name": "Aether-Fernsicht",
+          "text": "+1,05 m Reichweite.",
+          "add": {
+            "range": 1.05
+          }
+        },
+        {
+          "id": "grenze0",
+          "name": "Grenzgang: Elektrizitaet und Schwarzpulver",
+          "text": "+0,03 m Weg, +1,6 Schaden.",
+          "add": {
+            "distance": 0.029,
+            "damage": 1.6
+          }
+        },
+        {
+          "id": "kniff1",
+          "name": "Aetherkniff: Schwarzpulver",
+          "text": "+2,1 m Reichweite, +0,8 Schaden.",
+          "add": {
+            "range": 2.1,
+            "damage": 0.8
+          }
+        },
+        {
+          "id": "meister1",
+          "name": "Meisterschaft: Schwarzpulver",
+          "text": "+1,6 Schaden, +0,17 m Rueckstoss.",
+          "add": {
+            "damage": 1.6,
+            "knockback": 0.17
+          }
+        },
+        {
+          "id": "wagnis1",
+          "name": "Kurzer Lauf",
+          "text": "+3,2 Schaden, +0,17 m Rueckstoss.",
+          "add": {
+            "damage": 3.2,
+            "knockback": 0.17
+          }
+        },
+        {
+          "id": "slow_slowTime",
+          "name": "Aether-Bleigewicht",
+          "text": "+0,6 % Verlangsamung, +0,04 s laenger verlangsamt.",
+          "add": {
+            "slow": 0.006,
+            "slowTime": 0.045
+          }
+        },
+        {
+          "id": "grenze1",
+          "name": "Grenzgang: Schwarzpulver und Technologie",
+          "text": "+1,6 Schaden, +1,2 % Verlangsamung, +0,09 s laenger verlangsamt.",
+          "add": {
+            "damage": 1.6,
+            "slow": 0.012,
+            "slowTime": 0.091
+          }
+        },
+        {
+          "id": "kniff2",
+          "name": "Aetherkniff: Technologie",
+          "text": "-0,03 s Abklingzeit, +0,6 % Verlangsamung, +0,04 s laenger verlangsamt.",
+          "add": {
+            "cooldown": -0.027,
+            "slow": 0.006,
+            "slowTime": 0.045
+          }
+        },
+        {
+          "id": "meister2",
+          "name": "Meisterschaft: Technologie",
+          "text": "+2,4 % Verlangsamung, +0,18 s laenger verlangsamt.",
+          "add": {
+            "slow": 0.024,
+            "slowTime": 0.182
+          }
+        },
+        {
+          "id": "wagnis2",
+          "name": "Bleierner Kolben",
+          "text": "+2,4 % Verlangsamung, +0,18 s laenger verlangsamt, -1,92 Schaden.",
+          "add": {
+            "slow": 0.024,
+            "slowTime": 0.18,
+            "damage": -1.92
+          }
+        },
+        {
+          "id": "grenze2",
+          "name": "Grenzgang: Technologie und Elektrizitaet",
+          "text": "+1,2 % Verlangsamung, +0,09 s laenger verlangsamt, +0,03 m Weg.",
+          "add": {
+            "slow": 0.012,
+            "slowTime": 0.091,
+            "distance": 0.029
+          }
+        },
+        {
+          "id": "kniff0",
+          "name": "Aetherkniff: Elektrizitaet",
+          "text": "+3,68 m/s Geschosstempo, +0,01 m Weg.",
+          "add": {
+            "projectileSpeed": 3.68,
+            "distance": 0.014
+          }
+        }
       ],
       "web": [
         "distance * distance cooldown * cooldown projectileSpeed * meister0",
@@ -265,240 +644,676 @@
       "crownStats": "attack recovery critDamage"
     },
     {
-      "id": "clockwork_drone",
-      "name": "Uhrwerkdrohne",
-      "hint": "Drohne, die 12 s auf Gegner bis 18 m schiesst",
-      "motion": {"mode": "lunge", "distance": 1.5, "start": 0.2, "end": 0.5, "accelerate": 0.2, "decelerate": 0.4},
-      "phases": {"impact": 0.55, "recovery": 0.72, "length": 0.95},
-      "cancel": {"chainFrom": 0.7, "moveFrom": 0.66},
-      "targeting": "soft_enemy",
+      "id": "powder_mine",
+      "name": "Springmine",
+      "hint": "Mine mit 48 Schaden im Umkreis, 3 Aufladungen",
+      "motion": {
+        "mode": "lunge",
+        "distance": 0.6,
+        "start": 0.1,
+        "end": 0.3,
+        "accelerate": 0.2,
+        "decelerate": 0.4
+      },
+      "phases": {
+        "impact": 0.34,
+        "recovery": 0.46,
+        "length": 0.65
+      },
+      "cancel": {
+        "chainFrom": 0.4,
+        "moveFrom": 0.38
+      },
+      "targeting": "free_aim",
       "markers": [
-        {"time": 0.34, "cue": "step", "vfx": "dust"},
-        {"time": 0.48, "cue": "step", "vfx": "dust"},
-        {"time": 0.55, "cue": "deploy", "vfx": "ground_rune"}
+        {
+          "time": 0.2,
+          "cue": "step",
+          "vfx": "dust"
+        },
+        {
+          "time": 0.34,
+          "cue": "deploy",
+          "vfx": "sparks",
+          "shake": 0.1
+        }
       ],
-      "values": {"cooldown": 18, "range": 18, "projectileSpeed": 40.0},
-      "zone": {"kind": "drone", "life": 12, "radius": 18, "tick": 0.8, "damage": 9, "ahead": 0.7},
-      "sounds": {"cast": "cast_drone", "impact": "rifle_shot"},
+      "values": {
+        "cooldown": 8,
+        "range": 10,
+        "charges": 3
+      },
+      "zone": {
+        "kind": "mine",
+        "life": 45,
+        "radius": 3.5,
+        "damage": 48,
+        "ahead": 1.0,
+        "fuse": 0.6,
+        "maxAlive": 3
+      },
+      "sounds": {
+        "cast": "cast_drone",
+        "impact": "mine_set"
+      },
       "directions": [
         {
-          "id": "flight",
-          "name": "Absetzer",
-          "text": "Aufbauen und sofort weiter.",
-          "colour": [0.22, 0.84, 1.0],
+          "id": "electricity",
+          "name": "Elektrizitaet",
+          "text": "Der Knall schockt, deine Minen leiten die Blitze weiter und laden dein Team auf.",
+          "colour": [
+            0.3,
+            0.62,
+            1.0
+          ],
           "ranks": [
             {
-              "id": "clockwork_drone.flight.1",
-              "name": "Abstoss",
-              "text": "Nach dem Absetzen springst du unverwundbar {stage.distance} m zurueck.",
-              "category": "movement",
-              "phase": "travel",
+              "id": "powder_mine.electricity.1",
+              "name": "Schockmine",
+              "text": "Der Knall betaeubt {zone.stun} s. Blitze springen auf bis zu {trigger.count} Gegner in der Naehe: {trigger.damage} Schaden und kurz gelaehmt.",
+              "category": "status",
+              "phase": "effect",
               "priority": 110,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "backstep", "aim": "back", "distance": 2.0, "seconds": 0.24, "evasive": true}],
-              "animation": {"lean": -0.12},
-              "visual": {"ghosts": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "zone.stun",
+                  "value": 1.2
+                },
+                {
+                  "op": "trigger",
+                  "on": "zone_end",
+                  "effect": "chain",
+                  "depth": 1,
+                  "limit": 6,
+                  "count": 4,
+                  "damage": 10,
+                  "radius": 7,
+                  "stun": 0.6
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
             },
             {
-              "id": "clockwork_drone.flight.2",
-              "requires": "clockwork_drone.flight.1",
-              "name": "Begleiter",
-              "text": "Die Drohne bleibt nicht stehen, sondern begleitet dich.",
+              "id": "powder_mine.electricity.2",
+              "requires": "powder_mine.electricity.1",
+              "name": "Stromkreis",
+              "text": "Deine anderen Minen leiten die Blitze weiter, ohne hochzugehen. Jede macht die Kette laenger und {conducts%} % staerker.",
               "category": "deployable",
               "phase": "effect",
               "priority": 120,
-              "compatibility": {"overlap": "stack", "needs": ["zone"]},
-              "operations": [{"op": "enable", "flag": "zone_follows"}],
-              "visual": {"ghosts": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "conducts",
+                  "value": 0.3
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
             },
             {
-              "id": "clockwork_drone.flight.3",
-              "requires": "clockwork_drone.flight.2",
-              "name": "Gleiter",
-              "text": "Der Ausfall wird zum Gleitsprung: doppelt so weit und ueber Hindernisse hinweg.",
-              "category": "movement",
-              "phase": "travel",
+              "id": "powder_mine.electricity.3",
+              "requires": "powder_mine.electricity.2",
+              "name": "Hochspannung",
+              "text": "Blitze springen auch auf dich und Verbuendete: {surgeTime} s lang {surgeCrit%} % mehr Krit-Chance, {surgeCritDamage%} % mehr Krit-Schaden und {surgeTempo%} % schnellere Angriffe.",
+              "category": "status",
+              "phase": "effect",
               "priority": 130,
-              "compatibility": {"overlap": "replace"},
+              "compatibility": {
+                "overlap": "stack"
+              },
               "operations": [
-                {"op": "reshape", "mode": "leap", "height": 1.3},
-                {"op": "multiply", "stat": "distance", "value": 2},
-                {"op": "enable", "flag": "through_bodies"}
+                {
+                  "op": "add",
+                  "stat": "surgeTime",
+                  "value": 6
+                },
+                {
+                  "op": "add",
+                  "stat": "surgeReach",
+                  "value": 9
+                },
+                {
+                  "op": "add",
+                  "stat": "surgeCrit",
+                  "value": 0.2
+                },
+                {
+                  "op": "add",
+                  "stat": "surgeCritDamage",
+                  "value": 0.4
+                },
+                {
+                  "op": "add",
+                  "stat": "surgeTempo",
+                  "value": 0.25
+                }
               ],
-              "animation": {"reach": 0.4},
-              "visual": {"ghosts": 1}
+              "visual": {
+                "arcs": 1
+              }
             }
           ]
         },
         {
-          "id": "arms",
-          "name": "Bewaffnung",
-          "text": "Die Drohne wird zum Geschuetz.",
-          "colour": [0.16, 0.48, 1.0],
+          "id": "powder",
+          "name": "Schwarzpulver",
+          "text": "Mehr Pulver, mehr Splitter, Kettenreaktion und Feuer.",
+          "colour": [
+            1.0,
+            0.42,
+            0.14
+          ],
           "ranks": [
             {
-              "id": "clockwork_drone.arms.1",
-              "name": "Zwillingslauf",
-              "text": "Die Drohne feuert ein zweites Geschoss mit {volleyShare%} % Kraft.",
-              "category": "projectile",
+              "id": "powder_mine.powder.1",
+              "name": "Dicke Ladung",
+              "text": "Der Knall reicht {zone.radius} m weit und wirft Gegner in die Luft.",
+              "category": "deployable",
               "phase": "effect",
               "priority": 210,
-              "compatibility": {"overlap": "stack", "needs": ["projectile"]},
-              "operations": [{"op": "add", "stat": "volley", "value": 1}, {"op": "add", "stat": "volleyAngle", "value": 0.12}],
-              "visual": {"embers": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "zone.radius",
+                  "value": 1
+                },
+                {
+                  "op": "add",
+                  "stat": "zone.damage",
+                  "value": 12
+                },
+                {
+                  "op": "add",
+                  "stat": "zone.knockback",
+                  "value": 2
+                },
+                {
+                  "op": "add",
+                  "stat": "zone.toss",
+                  "value": 1.6
+                }
+              ],
+              "visual": {
+                "embers": 2
+              }
             },
             {
-              "id": "clockwork_drone.arms.2",
-              "requires": "clockwork_drone.arms.1",
-              "name": "Sprengbolzen",
-              "text": "Bolzen zerplatzen: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
-              "category": "secondary",
-              "phase": "aftermath",
+              "id": "powder_mine.powder.2",
+              "requires": "powder_mine.powder.1",
+              "name": "Splittermine",
+              "text": "Die Mine zerspringt in {trigger.count} kleine Minen mit je {ground.damage} Schaden.",
+              "category": "deployable",
+              "phase": "effect",
               "priority": 220,
-              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
-              "operations": [{"op": "trigger", "on": "impact", "effect": "burst", "damage": 5, "radius": 2}],
-              "visual": {"embers": 1}
-            },
-            {
-              "id": "clockwork_drone.arms.3",
-              "requires": "clockwork_drone.arms.2",
-              "name": "Selbstzerstoerung",
-              "text": "Am Ende sprengt sich die Drohne: {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.stun} s Betaeubung.",
-              "category": "secondary",
-              "phase": "aftermath",
-              "priority": 230,
-              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 45, "radius": 5, "stun": 1, "vfx": "ground_crack"}],
-              "visual": {"embers": 1}
-            }
-          ]
-        },
-        {
-          "id": "workshop",
-          "name": "Werkstatt",
-          "text": "Die Drohne hilft der ganzen Gruppe.",
-          "colour": [0.24, 0.86, 0.66],
-          "ranks": [
-            {
-              "id": "clockwork_drone.workshop.1",
-              "name": "Reparaturpuls",
-              "text": "Jeder Takt heilt Verbuendete im Umkreis von {trigger.radius} m um {trigger.heal}.",
-              "category": "secondary",
-              "phase": "effect",
-              "priority": 310,
-              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "mend", "heal": 2, "radius": 6}],
-              "visual": {"gears": 1}
-            },
-            {
-              "id": "clockwork_drone.workshop.2",
-              "requires": "clockwork_drone.workshop.1",
-              "name": "Magnetanker",
-              "text": "Beim Absetzen zieht ein Sog Gegner im Umkreis von {ground.radius} m zusammen.",
-              "category": "geometry",
-              "phase": "effect",
-              "priority": 320,
-              "compatibility": {"overlap": "sequence"},
+              "compatibility": {
+                "overlap": "stack"
+              },
               "operations": [
                 {
                   "op": "trigger",
-                  "on": "effect",
+                  "on": "zone_end",
                   "effect": "zone",
-                  "zone": {"kind": "vortex", "life": 2.5, "radius": 5, "tick": 0.5, "pull": 1.1, "slow": 0.3}
+                  "count": 4,
+                  "radius": 2.8,
+                  "zone": {
+                    "kind": "mine",
+                    "life": 9,
+                    "radius": 2,
+                    "damage": 18,
+                    "fuse": 0.5,
+                    "maxAlive": 12,
+                    "heir": true
+                  }
                 }
               ],
-              "visual": {"gears": 1}
+              "visual": {
+                "embers": 2
+              }
             },
             {
-              "id": "clockwork_drone.workshop.3",
-              "requires": "clockwork_drone.workshop.2",
-              "name": "Rueckspeisung",
-              "text": "Jeder Treffer der Drohne gibt {trigger.seconds} s Abklingzeit zurueck.",
-              "category": "resource",
-              "phase": "aftermath",
+              "id": "powder_mine.powder.3",
+              "requires": "powder_mine.powder.2",
+              "name": "Domino im Feuer",
+              "text": "Ein Knall zuendet die Nachbarn, jeder weitere ist um {zone.domino%} % staerker. Jede Mine hinterlaesst {ground.life} s lang ein Feuerfeld.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 230,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "zone.domino",
+                  "value": 0.25
+                },
+                {
+                  "op": "trigger",
+                  "on": "zone_end",
+                  "effect": "zone",
+                  "depth": 1,
+                  "zone": {
+                    "kind": "fire",
+                    "life": 4,
+                    "radius": 2.8,
+                    "tick": 0.5,
+                    "damage": 5,
+                    "maxAlive": 8,
+                    "burn": 5,
+                    "burnTime": 3
+                  }
+                }
+              ],
+              "visual": {
+                "embers": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "technology",
+          "name": "Technologie",
+          "text": "Eine Krabbeldrohne legt Minen, dann laufen sie selbst, und sie schiessen.",
+          "colour": [
+            0.94,
+            0.72,
+            0.26
+          ],
+          "ranks": [
+            {
+              "id": "powder_mine.technology.1",
+              "name": "Krabbeldrohne",
+              "text": "Eine Drohne krabbelt {ground.life} s neben dir her und setzt alle {ground.tick} s eine kleine Mine ab.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 310,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "start",
+                  "effect": "zone",
+                  "count": 1,
+                  "zone": {
+                    "kind": "layer",
+                    "life": 16,
+                    "radius": 14,
+                    "tick": 2.4,
+                    "fuse": 0.6,
+                    "crawl": 4.6,
+                    "maxAlive": 1
+                  }
+                },
+                {
+                  "op": "trigger",
+                  "on": "laid",
+                  "effect": "zone",
+                  "zone": {
+                    "kind": "mine",
+                    "life": 12,
+                    "radius": 2.6,
+                    "damage": 22,
+                    "fuse": 0.5,
+                    "maxAlive": 6,
+                    "heir": true
+                  }
+                }
+              ],
+              "visual": {
+                "gears": 1
+              }
+            },
+            {
+              "id": "powder_mine.technology.2",
+              "requires": "powder_mine.technology.1",
+              "name": "Krabbelbeine",
+              "text": "Alle Minen bekommen Beine und laufen mit {zone.crawl} m je s auf Gegner zu, auch die der Drohne.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 320,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "zone.crawl",
+                  "value": 2.6
+                }
+              ],
+              "visual": {
+                "gears": 1
+              }
+            },
+            {
+              "id": "powder_mine.technology.3",
+              "requires": "powder_mine.technology.2",
+              "name": "Selbstschuss",
+              "text": "Die Mine schiesst mit {zone.shots} Schaden, bis sie hochgeht.",
+              "category": "deployable",
+              "phase": "effect",
               "priority": 330,
-              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
-              "operations": [{"op": "trigger", "on": "impact", "effect": "refund", "seconds": 0.3}],
-              "visual": {"gears": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "zone.shots",
+                  "value": 7
+                },
+                {
+                  "op": "add",
+                  "stat": "zone.tick",
+                  "value": 0.4
+                }
+              ],
+              "visual": {
+                "gears": 1
+              }
             }
           ]
         }
       ],
       "bridges": [
         {
-          "id": "clockwork_drone.bridge.1",
-          "name": "Sturzbomber",
-          "text": "Deine Landung schlaegt ein: {trigger.damage} Schaden.",
+          "id": "powder_mine.bridge.1",
+          "name": "Funkenschlag",
+          "text": "Die Mine wirft beim Setzen {trigger.count} Funken mit je {trigger.damage} Schaden.",
           "category": "secondary",
           "phase": "effect",
           "priority": 400,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 12, "radius": 3}],
-          "visual": {"embers": 1}
+          "compatibility": {
+            "overlap": "stack"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "effect",
+              "effect": "volley",
+              "count": 6,
+              "damage": 7,
+              "radius": 11
+            }
+          ],
+          "visual": {
+            "embers": 1
+          }
         },
         {
-          "id": "clockwork_drone.bridge.2",
-          "name": "Zahnradhagel",
-          "text": "Beim Absetzen fliegen {trigger.count} Zahnraeder mit je {trigger.damage} Schaden.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 410,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "effect", "effect": "volley", "count": 6, "damage": 7, "radius": 11}],
-          "visual": {"gears": 1}
-        },
-        {
-          "id": "clockwork_drone.bridge.3",
+          "id": "powder_mine.bridge.2",
           "name": "Oelpfuetze",
           "text": "Am Startpunkt bleibt {ground.life} s lang eine Oelpfuetze, die Gegner bremst.",
           "category": "secondary",
           "phase": "effect",
+          "priority": 410,
+          "compatibility": {
+            "overlap": "stack"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "start",
+              "effect": "zone",
+              "zone": {
+                "kind": "trail",
+                "life": 5,
+                "radius": 3,
+                "tick": 0.5,
+                "slow": 0.45,
+                "atStart": true
+              }
+            }
+          ],
+          "visual": {
+            "gears": 1
+          }
+        },
+        {
+          "id": "powder_mine.bridge.3",
+          "name": "Aufziehfeder",
+          "text": "Nach dem Setzen {trigger.amount%} % schneller fuer {trigger.seconds} s.",
+          "category": "secondary",
+          "phase": "effect",
           "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "trail", "life": 5, "radius": 3, "tick": 0.5, "slow": 0.45, "atStart": true}}],
-          "visual": {"gears": 1}
+          "compatibility": {
+            "overlap": "stack"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "finale",
+              "effect": "haste",
+              "amount": 0.25,
+              "seconds": 2.5
+            }
+          ],
+          "visual": {
+            "gears": 1
+          }
         }
       ],
       "crown": {
-        "id": "clockwork_drone.crown",
-        "name": "Schwarmgeist",
-        "text": "Die Drohne bleibt 4 s laenger und ruft beim Absetzen eine zweite.",
+        "id": "powder_mine.crown",
+        "name": "Minenleger",
+        "text": "Der Knall richtet mehr Schaden an und hinterlaesst einen Sog.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "add", "stat": "zone.life", "value": 4}, {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "relay", "life": 8, "radius": 8, "tick": 0.7, "damage": 7, "ahead": 3}}],
-        "animation": {"crouch": 0.05, "lean": 0.08, "reach": 0.2},
-        "visual": {"gears": 1, "embers": 1, "size": 0.12}
+        "compatibility": {
+          "overlap": "stack"
+        },
+        "operations": [
+          {
+            "op": "add",
+            "stat": "zone.damage",
+            "value": 12
+          },
+          {
+            "op": "trigger",
+            "on": "zone_end",
+            "effect": "zone",
+            "zone": {
+              "kind": "vortex",
+              "life": 2.5,
+              "radius": 5,
+              "tick": 0.4,
+              "damage": 4,
+              "pull": 1.1
+            }
+          }
+        ],
+        "animation": {
+          "crouch": 0.05,
+          "lean": 0.08,
+          "reach": 0.2
+        },
+        "visual": {
+          "gears": 1,
+          "embers": 1,
+          "size": 0.12
+        }
       },
       "facets": [
-        {"id": "distance", "name": "Uhrwerk-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
-        {"id": "zone_life", "name": "Uhrwerk-Bestand", "text": "+0,18 s laengere Dauer.", "add": {"zone.life": 0.18}},
-        {"id": "cooldown", "name": "Uhrwerk-Schmierung", "text": "-0,25 s Abklingzeit.", "add": {"cooldown": -0.25}},
-        {"id": "meister0", "name": "Meisterschaft: Absetzer", "text": "+0,04 m Weg, +0,36 s laengere Dauer.", "add": {"distance": 0.036, "zone.life": 0.36}},
-        {"id": "wagnis0", "name": "Ueberdrehte Feder", "text": "+0,07 m Weg, -1,44 m Reichweite.", "add": {"distance": 0.071, "range": -1.44}},
-        {"id": "zone_damage", "name": "Uhrwerk-Funkensaat", "text": "+0,3 Schaden der Zone.", "add": {"zone.damage": 0.3}},
-        {"id": "zone_radius", "name": "Uhrwerk-Bannweite", "text": "+0,29 m groessere Zone.", "add": {"zone.radius": 0.29}},
-        {"id": "projectileSpeed", "name": "Uhrwerk-Treibladung", "text": "+1,6 m/s Geschosstempo.", "add": {"projectileSpeed": 1.6}},
-        {"id": "grenze0", "name": "Grenzgang: Absetzer und Bewaffnung", "text": "+0,04 m Weg, +0,6 Schaden der Zone.", "add": {"distance": 0.036, "zone.damage": 0.6}},
-        {"id": "kniff1", "name": "Uhrwerkkniff: Bewaffnung", "text": "+3,2 m/s Geschosstempo, +0,3 Schaden der Zone.", "add": {"projectileSpeed": 3.2, "zone.damage": 0.3}},
-        {"id": "meister1", "name": "Meisterschaft: Bewaffnung", "text": "+0,6 Schaden der Zone, +0,57 m groessere Zone.", "add": {"zone.damage": 0.6, "zone.radius": 0.57}},
-        {"id": "wagnis1", "name": "Schwarzpulverkern", "text": "+1,2 Schaden der Zone, -1,44 m Reichweite.", "add": {"zone.damage": 1.2, "range": -1.44}},
-        {"id": "grenze1", "name": "Grenzgang: Bewaffnung und Werkstatt", "text": "+0,6 Schaden der Zone, +0,36 s laengere Dauer.", "add": {"zone.damage": 0.6, "zone.life": 0.36}},
-        {"id": "kniff2", "name": "Uhrwerkkniff: Werkstatt", "text": "+0,57 m groessere Zone, +0,18 s laengere Dauer.", "add": {"zone.radius": 0.57, "zone.life": 0.18}},
-        {"id": "meister2", "name": "Meisterschaft: Werkstatt", "text": "+0,36 s laengere Dauer, -0,49 s Abklingzeit.", "add": {"zone.life": 0.36, "cooldown": -0.49}},
-        {"id": "wagnis2", "name": "Winzige Zahnraeder", "text": "+0,73 s laengere Dauer, -1,44 m Reichweite.", "add": {"zone.life": 0.73, "range": -1.44}},
-        {"id": "grenze2", "name": "Grenzgang: Werkstatt und Absetzer", "text": "+0,36 s laengere Dauer, +0,04 m Weg.", "add": {"zone.life": 0.36, "distance": 0.036}},
-        {"id": "kniff0", "name": "Uhrwerkkniff: Absetzer", "text": "-0,49 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -0.49, "distance": 0.018}}
+        {
+          "id": "distance",
+          "name": "Minen-Siebenmeile",
+          "text": "+0,02 m Weg.",
+          "add": {
+            "distance": 0.018
+          }
+        },
+        {
+          "id": "zone_life",
+          "name": "Minen-Bestand",
+          "text": "+0,72 s laengere Dauer.",
+          "add": {
+            "zone.life": 0.72
+          }
+        },
+        {
+          "id": "cooldown",
+          "name": "Minen-Schmierung",
+          "text": "-0,11 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.11
+          }
+        },
+        {
+          "id": "meister0",
+          "name": "Meisterschaft: Elektrizitaet",
+          "text": "+0,04 m Weg, +1,4 s laengere Dauer.",
+          "add": {
+            "distance": 0.036,
+            "zone.life": 1.4
+          }
+        },
+        {
+          "id": "wagnis0",
+          "name": "Ueberdrehte Feder",
+          "text": "+0,07 m Weg, -2,3 s laengere Dauer.",
+          "add": {
+            "distance": 0.071,
+            "zone.life": -2.3
+          }
+        },
+        {
+          "id": "zone_damage",
+          "name": "Minen-Funkensaat",
+          "text": "+0,66 Schaden der Zone.",
+          "add": {
+            "zone.damage": 0.66
+          }
+        },
+        {
+          "id": "zone_radius",
+          "name": "Minen-Bannweite",
+          "text": "+0,06 m groessere Zone.",
+          "add": {
+            "zone.radius": 0.058
+          }
+        },
+        {
+          "id": "zone_damage_b",
+          "name": "Minen-Treibladung",
+          "text": "+0,48 Schaden der Zone.",
+          "add": {
+            "zone.damage": 0.48
+          }
+        },
+        {
+          "id": "grenze0",
+          "name": "Grenzgang: Elektrizitaet und Schwarzpulver",
+          "text": "+0,04 m Weg, +1,3 Schaden der Zone.",
+          "add": {
+            "distance": 0.036,
+            "zone.damage": 1.3
+          }
+        },
+        {
+          "id": "kniff1",
+          "name": "Uhrwerkkniff: Schwarzpulver",
+          "text": "+1,6 Schaden der Zone.",
+          "add": {
+            "zone.damage": 1.6
+          }
+        },
+        {
+          "id": "meister1",
+          "name": "Meisterschaft: Schwarzpulver",
+          "text": "+1,3 Schaden der Zone, +0,11 m groessere Zone.",
+          "add": {
+            "zone.damage": 1.3,
+            "zone.radius": 0.11
+          }
+        },
+        {
+          "id": "wagnis1",
+          "name": "Schwarzpulverkern",
+          "text": "+2,6 Schaden der Zone, -2,3 s laengere Dauer.",
+          "add": {
+            "zone.damage": 2.6,
+            "zone.life": -2.3
+          }
+        },
+        {
+          "id": "grenze1",
+          "name": "Grenzgang: Schwarzpulver und Technologie",
+          "text": "+1,3 Schaden der Zone, +1,4 s laengere Dauer.",
+          "add": {
+            "zone.damage": 1.3,
+            "zone.life": 1.4
+          }
+        },
+        {
+          "id": "kniff2",
+          "name": "Uhrwerkkniff: Technologie",
+          "text": "+0,11 m groessere Zone, +0,72 s laengere Dauer.",
+          "add": {
+            "zone.radius": 0.11,
+            "zone.life": 0.72
+          }
+        },
+        {
+          "id": "meister2",
+          "name": "Meisterschaft: Technologie",
+          "text": "+1,4 s laengere Dauer, -0,22 s Abklingzeit.",
+          "add": {
+            "zone.life": 1.4,
+            "cooldown": -0.22
+          }
+        },
+        {
+          "id": "wagnis2",
+          "name": "Winzige Zahnraeder",
+          "text": "+0,62 s laengere Dauer.",
+          "add": {
+            "zone.life": 0.62
+          }
+        },
+        {
+          "id": "grenze2",
+          "name": "Grenzgang: Technologie und Elektrizitaet",
+          "text": "+1,4 s laengere Dauer, +0,04 m Weg.",
+          "add": {
+            "zone.life": 1.4,
+            "distance": 0.036
+          }
+        },
+        {
+          "id": "kniff0",
+          "name": "Uhrwerkkniff: Elektrizitaet",
+          "text": "-0,22 s Abklingzeit, +0,02 m Weg.",
+          "add": {
+            "cooldown": -0.22,
+            "distance": 0.018
+          }
+        }
       ],
       "web": [
         "distance * distance zone_life * zone_life cooldown * meister0",
         "zone_life distance cooldown zone_life distance cooldown zone_life distance wagnis0",
-        "distance zone_damage zone_life zone_radius * cooldown projectileSpeed distance grenze0",
-        "projectileSpeed zone_radius zone_damage projectileSpeed zone_radius zone_damage projectileSpeed zone_radius kniff1",
-        "zone_damage * zone_damage zone_radius * zone_radius projectileSpeed * meister1",
-        "zone_radius zone_damage projectileSpeed zone_radius zone_damage projectileSpeed zone_radius zone_damage wagnis1",
-        "zone_damage zone_life zone_radius cooldown * projectileSpeed zone_radius zone_damage grenze1",
+        "distance zone_damage zone_life zone_radius * cooldown zone_damage_b distance grenze0",
+        "zone_damage_b zone_radius zone_damage zone_damage_b zone_radius zone_damage zone_damage_b zone_radius kniff1",
+        "zone_damage * zone_damage zone_radius * zone_radius zone_damage_b * meister1",
+        "zone_radius zone_damage zone_damage_b zone_radius zone_damage zone_damage_b zone_radius zone_damage wagnis1",
+        "zone_damage zone_life zone_radius cooldown * zone_damage_b zone_radius zone_damage grenze1",
         "zone_radius cooldown zone_life zone_radius cooldown zone_life zone_radius cooldown kniff2",
         "zone_life * zone_life cooldown * cooldown zone_radius * meister2",
         "cooldown zone_life zone_radius cooldown zone_life zone_radius cooldown zone_life wagnis2",
@@ -522,240 +1337,656 @@
       "crownStats": "attack recovery critDamage"
     },
     {
-      "id": "slipstream_step",
-      "name": "Sogschritt",
-      "hint": "Sprint ueber 5 m, dabei unverwundbar",
-      "motion": {"mode": "dash", "distance": 5, "start": 0.05, "end": 0.3, "accelerate": 0.1, "decelerate": 0.3, "throughBodies": true},
-      "phases": {"impact": 0.3, "recovery": 0.38, "length": 0.5},
-      "cancel": {"chainFrom": 0.3, "moveFrom": 0.3},
-      "targeting": "free_aim",
+      "id": "scatter_shot",
+      "name": "Donnerbuechse",
+      "hint": "Schrot: nah 72 Schaden, wirft dich zurueck",
+      "motion": {
+        "mode": "backstep",
+        "distance": 4,
+        "start": 0.16,
+        "end": 0.44,
+        "accelerate": 0.06,
+        "decelerate": 0.5,
+        "throughBodies": true
+      },
+      "phases": {
+        "impact": 0.15,
+        "recovery": 0.5,
+        "length": 0.7
+      },
+      "cancel": {
+        "chainFrom": 0.48,
+        "moveFrom": 0.46
+      },
+      "targeting": "soft_enemy",
       "markers": [
-        {"time": 0.05, "cue": "step", "vfx": "steam_blast", "shake": 0.15},
-        {"time": 0.18, "cue": "step", "vfx": "dust"},
-        {"time": 0.3, "cue": "step", "vfx": "sparks"}
+        {
+          "time": 0.15,
+          "cue": "strike",
+          "vfx": "buckshot",
+          "shake": 0.6
+        },
+        {
+          "time": 0.43,
+          "cue": "step",
+          "vfx": "dust"
+        }
       ],
-      "values": {"cooldown": 7, "evadeFrom": 0.02, "evadeTo": 0.32},
-      "sounds": {"cast": "skill_backjump", "impact": "land"},
+      "values": {
+        "cooldown": 7,
+        "range": 9,
+        "radius": 9,
+        "halfAngle": 0.42,
+        "falloff": 0.2,
+        "damage": 72,
+        "behind": 0.3
+      },
+      "sounds": {
+        "cast": "cast_pump",
+        "impact": "buckshot"
+      },
       "directions": [
         {
-          "id": "wake",
-          "name": "Sog",
-          "text": "Schneller, weiter, lenkbar.",
-          "colour": [0.22, 0.84, 1.0],
+          "id": "electricity",
+          "name": "Elektrizitaet",
+          "text": "Der Schuss betaeubt, Halten buendelt den Schrot, zwei Ladungen in Folge.",
+          "colour": [
+            0.3,
+            0.62,
+            1.0
+          ],
           "ranks": [
             {
-              "id": "slipstream_step.wake.1",
-              "name": "Lenkbarer Sog",
-              "text": "Der Sprint laesst sich im Lauf lenken.",
-              "category": "movement",
-              "phase": "travel",
+              "id": "scatter_shot.electricity.1",
+              "name": "Schockschrot",
+              "text": "Der Schuss betaeubt {stun} s. Von jedem Getroffenen springt Strom auf {trigger.count} weitere: {trigger.damage} Schaden und kurz gelaehmt.",
+              "category": "secondary",
+              "phase": "effect",
               "priority": 110,
-              "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "set", "stat": "turnRate", "value": 7}],
-              "animation": {"lean": 0.12},
-              "visual": {"ghosts": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "stun",
+                  "value": 0.8
+                },
+                {
+                  "op": "trigger",
+                  "on": "hit",
+                  "effect": "chain",
+                  "depth": 1,
+                  "limit": 6,
+                  "count": 2,
+                  "damage": 9,
+                  "radius": 6,
+                  "stun": 0.4
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
             },
             {
-              "id": "slipstream_step.wake.2",
-              "requires": "slipstream_step.wake.1",
-              "name": "Zweiter Atem",
-              "text": "Ein zweiter Sprint ueber {stage.distance} m, wieder unverwundbar.",
-              "category": "movement",
-              "phase": "travel",
+              "id": "scatter_shot.electricity.2",
+              "requires": "scatter_shot.electricity.1",
+              "name": "Gebuendelte Ladung",
+              "text": "Taste halten laedt bis {charge.seconds} s auf: Der Schrot streut weniger und richtet bis zu {charge.damage}-fachen Schaden an.",
+              "category": "projectile",
+              "phase": "effect",
               "priority": 120,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "dash", "aim": "wish", "distance": 3.5, "seconds": 0.22, "through": true, "evasive": true}],
-              "visual": {"ghosts": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "set",
+                  "stat": "charge.at",
+                  "value": 0.1
+                },
+                {
+                  "op": "set",
+                  "stat": "charge.seconds",
+                  "value": 1
+                },
+                {
+                  "op": "set",
+                  "stat": "charge.walk",
+                  "value": 0.8
+                },
+                {
+                  "op": "set",
+                  "stat": "charge.damage",
+                  "value": 2
+                },
+                {
+                  "op": "set",
+                  "stat": "charge.spread",
+                  "value": 0.3
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
             },
             {
-              "id": "slipstream_step.wake.3",
-              "requires": "slipstream_step.wake.2",
-              "name": "Rueckenwind",
-              "text": "Danach {trigger.seconds} s lang {trigger.amount%} % schneller.",
-              "category": "status",
-              "phase": "aftermath",
+              "id": "scatter_shot.electricity.3",
+              "requires": "scatter_shot.electricity.2",
+              "name": "Doppelspule",
+              "text": "Du hast {charges} Ladungen, {between} s nach einem Schuss folgt schon der naechste. Dafuer laedt jede in {cooldown} s nach.",
+              "category": "resource",
+              "phase": "effect",
               "priority": 130,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.35, "seconds": 3}],
-              "visual": {"ghosts": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "charges",
+                  "value": 1
+                },
+                {
+                  "op": "add",
+                  "stat": "between",
+                  "value": 0.5
+                },
+                {
+                  "op": "add",
+                  "stat": "cooldown",
+                  "value": 3
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
             }
           ]
         },
         {
-          "id": "sparks",
-          "name": "Funken",
-          "text": "Der Sog wird zur Waffe.",
-          "colour": [0.16, 0.48, 1.0],
+          "id": "powder",
+          "name": "Schwarzpulver",
+          "text": "Volle Treffer explodieren, der Schuss nach unten hebt dich in die Luft.",
+          "colour": [
+            1.0,
+            0.42,
+            0.14
+          ],
           "ranks": [
             {
-              "id": "slipstream_step.sparks.1",
-              "name": "Glutspur",
-              "text": "Der Weg brennt {ground.life} s lang: {ground.damage} Schaden je Takt.",
-              "category": "deployable",
-              "phase": "travel",
+              "id": "scatter_shot.powder.1",
+              "name": "Volltreffer",
+              "text": "Steckt genug Schrot in einem Gegner, explodiert er sofort: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "effect",
               "priority": 210,
-              "compatibility": {"overlap": "sequence"},
+              "compatibility": {
+                "overlap": "stack"
+              },
               "operations": [
                 {
                   "op": "trigger",
-                  "on": "travel",
-                  "effect": "zone",
-                  "every": 1.3,
-                  "zone": {"kind": "trail", "life": 3, "radius": 1.2, "tick": 0.5, "damage": 4, "maxAlive": 8}
+                  "on": "riddled",
+                  "effect": "burst",
+                  "damage": 26,
+                  "radius": 2.8
                 }
               ],
-              "visual": {"embers": 1}
+              "visual": {
+                "embers": 2
+              }
             },
             {
-              "id": "slipstream_step.sparks.2",
-              "requires": "slipstream_step.sparks.1",
-              "name": "Entladung",
-              "text": "Wer im Weg steht, bekommt einen Schlag: {damage} Schaden.",
-              "category": "damage",
-              "phase": "travel",
+              "id": "scatter_shot.powder.2",
+              "requires": "scatter_shot.powder.1",
+              "name": "Raketensprung",
+              "text": "Schau steil nach unten: Der Schuss schleudert dich hoch, unter dir knallt es mit {trigger.damage} Schaden, und der Boden brennt {ground.life} s.",
+              "category": "movement",
+              "phase": "effect",
               "priority": 220,
-              "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "add", "stat": "damage", "value": 12}, {"op": "add", "stat": "pathWidth", "value": 1.3}],
-              "animation": {"lean": 0.16, "crouch": 0.05},
-              "visual": {"embers": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "blastJump",
+                  "value": 15
+                },
+                {
+                  "op": "trigger",
+                  "on": "blast_jump",
+                  "effect": "burst",
+                  "damage": 46,
+                  "radius": 3.6,
+                  "knockback": 3
+                },
+                {
+                  "op": "trigger",
+                  "on": "blast_jump",
+                  "effect": "zone",
+                  "zone": {
+                    "kind": "fire",
+                    "life": 5,
+                    "radius": 3.4,
+                    "tick": 0.5,
+                    "damage": 6,
+                    "maxAlive": 3,
+                    "burn": 6,
+                    "burnTime": 3
+                  }
+                }
+              ],
+              "visual": {
+                "embers": 2
+              }
             },
             {
-              "id": "slipstream_step.sparks.3",
-              "requires": "slipstream_step.sparks.2",
-              "name": "Ankunftsknall",
-              "text": "Jede Ankunft schleudert Gegner fort: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "id": "scatter_shot.powder.3",
+              "requires": "scatter_shot.powder.2",
+              "name": "Aufprallzuender",
+              "text": "Getroffene fliegen {knockback} m zurueck. Prallen sie auf Gegner oder Waende, explodieren sie sofort: {trigger.damage} Schaden.",
               "category": "secondary",
-              "phase": "aftermath",
+              "phase": "effect",
               "priority": 230,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 14, "radius": 3, "knockback": 2}],
-              "visual": {"embers": 1, "size": 0.12}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "crashed",
+                  "effect": "burst",
+                  "depth": 1,
+                  "limit": 10,
+                  "damage": 34,
+                  "radius": 3
+                },
+                {
+                  "op": "add",
+                  "stat": "knockback",
+                  "value": 4.5
+                },
+                {
+                  "op": "add",
+                  "stat": "crash",
+                  "value": 16
+                }
+              ],
+              "visual": {
+                "embers": 2
+              }
             }
           ]
         },
         {
-          "id": "reload",
-          "name": "Nachlader",
-          "text": "Der Sprint laedt das Gewehr.",
-          "colour": [0.94, 0.72, 0.26],
+          "id": "technology",
+          "name": "Technologie",
+          "text": "Der Schrot durchschlaegt alles, wird zu Minidrohnen, und ein Schirm deckt dich.",
+          "colour": [
+            0.94,
+            0.72,
+            0.26
+          ],
           "ranks": [
             {
-              "id": "slipstream_step.reload.1",
-              "name": "Zurueckgelassenes Relais",
-              "text": "Am Ausgangspunkt bleibt {ground.life} s lang ein Energierelais zurueck.",
+              "id": "scatter_shot.technology.1",
+              "name": "Durchschlag",
+              "text": "Der Schrot durchschlaegt jeden Koerper: Wer hinter einem anderen steht, bekommt vollen Schaden statt 30 %.",
               "category": "deployable",
-              "phase": "cast",
+              "phase": "effect",
               "priority": 310,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "relay", "life": 4, "radius": 6, "tick": 0.7, "damage": 6}}],
-              "visual": {"gears": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "behind",
+                  "value": 0.7
+                }
+              ],
+              "visual": {
+                "gears": 1
+              }
             },
             {
-              "id": "slipstream_step.reload.2",
-              "requires": "slipstream_step.reload.1",
-              "name": "Ueberdruck",
-              "text": "Ein ausgewichener Angriff macht dich {trigger.seconds} s um {trigger.amount%} % staerker.",
-              "category": "status",
-              "phase": "travel",
-              "priority": 320,
-              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "empower", "amount": 0.25, "seconds": 4}],
-              "visual": {"gears": 1}
-            },
-            {
-              "id": "slipstream_step.reload.3",
-              "requires": "slipstream_step.reload.2",
-              "name": "Streufeuer",
-              "text": "Zum Abschluss fliegen {trigger.count} Geschosse in alle Richtungen: je {trigger.damage} Schaden.",
+              "id": "scatter_shot.technology.2",
+              "requires": "scatter_shot.technology.1",
+              "name": "Minidrohnen",
+              "text": "Jede Kugel wird zur Minidrohne: {trigger.count} jagen {trigger.seconds} s lang Gegner, {trigger.damage} Schaden je Treffer. Jede fliegt durch bis zu {pierceBodies} hindurch zum naechsten.",
               "category": "projectile",
-              "phase": "aftermath",
+              "phase": "effect",
+              "priority": 320,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "effect",
+                  "effect": "swarm",
+                  "count": 8,
+                  "damage": 7,
+                  "seconds": 3.5
+                },
+                {
+                  "op": "add",
+                  "stat": "pierceBodies",
+                  "value": 3
+                }
+              ],
+              "visual": {
+                "gears": 1
+              }
+            },
+            {
+              "id": "scatter_shot.technology.3",
+              "requires": "scatter_shot.technology.2",
+              "name": "Schirmflug",
+              "text": "{ground.life} s lang fangen Drohnen Geschosse ab und nehmen {ground.guard%} % Schaden.",
+              "category": "deployable",
+              "phase": "effect",
               "priority": 330,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 6, "damage": 9}],
-              "animation": {"reach": 0.5},
-              "visual": {"gears": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "start",
+                  "effect": "zone",
+                  "zone": {
+                    "kind": "screen",
+                    "life": 2.5,
+                    "radius": 2.2,
+                    "guard": 0.3,
+                    "follows": true
+                  }
+                }
+              ],
+              "visual": {
+                "gears": 1
+              }
             }
           ]
         }
       ],
       "bridges": [
         {
-          "id": "slipstream_step.bridge.1",
-          "name": "Funkenschweif",
-          "text": "Der Sog entzuendet sich: bei jeder Ankunft {trigger.damage} Schaden an {trigger.count} Gegnern.",
+          "id": "scatter_shot.bridge.1",
+          "name": "Zuendfunke",
+          "text": "Die Landung zuendet: {trigger.damage} Schaden.",
           "category": "secondary",
           "phase": "effect",
           "priority": 400,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "chain", "count": 3, "damage": 9, "radius": 6}],
-          "visual": {"embers": 1}
+          "compatibility": {
+            "overlap": "stack"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "stage_end",
+              "effect": "burst",
+              "damage": 9,
+              "radius": 3
+            }
+          ],
+          "visual": {
+            "embers": 1
+          }
         },
         {
-          "id": "slipstream_step.bridge.2",
-          "name": "Heisse Spur",
-          "text": "Waehrend des Laufs fallen {ground.life} s lang glimmende Fallen.",
+          "id": "scatter_shot.bridge.2",
+          "name": "Heisse Huelsen",
+          "text": "Auf dem Rueckweg fallen {ground.life} s lang glimmende Huelsen.",
           "category": "secondary",
           "phase": "effect",
           "priority": 410,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "travel", "effect": "zone", "every": 2.5, "zone": {"kind": "trail", "life": 3, "radius": 1.8, "tick": 0.5, "damage": 4}}],
-          "visual": {"gears": 1}
+          "compatibility": {
+            "overlap": "stack"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "travel",
+              "effect": "zone",
+              "every": 1.3,
+              "zone": {
+                "kind": "trail",
+                "life": 3,
+                "radius": 1.3,
+                "tick": 0.5,
+                "damage": 4,
+                "maxAlive": 8
+              }
+            }
+          ],
+          "visual": {
+            "gears": 1
+          }
         },
         {
-          "id": "slipstream_step.bridge.3",
-          "name": "Aufziehfeder",
+          "id": "scatter_shot.bridge.3",
+          "name": "Ladestreifen",
           "text": "Verkuerzt die Abklingzeit um {trigger.seconds} s.",
           "category": "secondary",
           "phase": "effect",
           "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "refund", "seconds": 1.2}],
-          "visual": {"gears": 1}
+          "compatibility": {
+            "overlap": "stack"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "finale",
+              "effect": "refund",
+              "seconds": 1.2
+            }
+          ],
+          "visual": {
+            "gears": 1
+          }
         }
       ],
       "crown": {
-        "id": "slipstream_step.crown",
-        "name": "Kometenlauf",
-        "text": "Du laeufst weiter und schlaegst am Ende ein: {trigger.damage} Schaden.",
+        "id": "scatter_shot.crown",
+        "name": "Doppellauf",
+        "text": "Du fliegst weiter zurueck und schlaegst ein: {trigger.damage} Schaden.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "multiply", "stat": "distance", "value": 1.15}, {"op": "trigger", "on": "finale", "effect": "burst", "damage": 24, "radius": 4, "knockback": 2}],
-        "animation": {"crouch": 0.05, "lean": 0.08, "reach": 0.2},
-        "visual": {"gears": 1, "embers": 1, "size": 0.12}
+        "compatibility": {
+          "overlap": "stack"
+        },
+        "operations": [
+          {
+            "op": "trigger",
+            "on": "finale",
+            "effect": "burst",
+            "damage": 24,
+            "radius": 4,
+            "knockback": 2
+          },
+          {
+            "op": "multiply",
+            "stat": "distance",
+            "value": 1.15
+          }
+        ],
+        "animation": {
+          "crouch": 0.05,
+          "lean": 0.08,
+          "reach": 0.2
+        },
+        "visual": {
+          "gears": 1,
+          "embers": 1,
+          "size": 0.12
+        }
       },
       "facets": [
-        {"id": "distance", "name": "Sog-Siebenmeile", "text": "+0,03 m Weg.", "add": {"distance": 0.029}},
-        {"id": "cooldown", "name": "Sog-Schmierung", "text": "-0,07 s Abklingzeit.", "add": {"cooldown": -0.072}},
-        {"id": "evadeTo", "name": "Sog-Nebelhaut", "text": "+0,01 s laenger unverwundbar.", "add": {"evadeTo": 0.01}},
-        {"id": "meister0", "name": "Meisterschaft: Sog", "text": "+0,06 m Weg, -0,14 s Abklingzeit.", "add": {"distance": 0.058, "cooldown": -0.14}},
-        {"id": "wagnis0", "name": "Blinder Sturz", "text": "+0,12 m Weg, +0,02 s laenger unverwundbar.", "add": {"distance": 0.12, "evadeTo": 0.02}},
-        {"id": "damage_pathWidth", "name": "Sog-Schliff", "text": "+0,27 Schaden, +0,02 m Breite im Weg.", "add": {"damage": 0.27, "pathWidth": 0.02}},
-        {"id": "grenze0", "name": "Grenzgang: Sog und Funken", "text": "+0,06 m Weg, +0,55 Schaden, +0,04 m Breite im Weg.", "add": {"distance": 0.058, "damage": 0.55, "pathWidth": 0.039}},
-        {"id": "kniff1", "name": "Sogkniff: Funken", "text": "+0,06 m Weg, +0,27 Schaden, +0,02 m Breite im Weg.", "add": {"distance": 0.058, "damage": 0.27, "pathWidth": 0.02}},
-        {"id": "meister1", "name": "Meisterschaft: Funken", "text": "+1,1 Schaden, +0,08 m Breite im Weg.", "add": {"damage": 1.1, "pathWidth": 0.078}},
-        {"id": "wagnis1", "name": "Zunderpfad", "text": "+1,65 Schaden, +0,12 m Breite im Weg.", "add": {"damage": 1.65, "pathWidth": 0.117}},
-        {"id": "grenze1", "name": "Grenzgang: Funken und Nachlader", "text": "+0,55 Schaden, +0,04 m Breite im Weg, -0,14 s Abklingzeit.", "add": {"damage": 0.55, "pathWidth": 0.039, "cooldown": -0.14}},
-        {"id": "kniff2", "name": "Sogkniff: Nachlader", "text": "+0,06 m Weg, -0,07 s Abklingzeit.", "add": {"distance": 0.058, "cooldown": -0.072}},
-        {"id": "meister2", "name": "Meisterschaft: Nachlader", "text": "-0,14 s Abklingzeit, +0,55 Schaden, +0,04 m Breite im Weg.", "add": {"cooldown": -0.14, "damage": 0.55, "pathWidth": 0.039}},
-        {"id": "wagnis2", "name": "Leeres Magazin", "text": "+1,1 Schaden, +0,08 m Breite im Weg, +0,06 m Weg.", "add": {"damage": 1.1, "pathWidth": 0.078, "distance": 0.058}},
-        {"id": "grenze2", "name": "Grenzgang: Nachlader und Sog", "text": "-0,14 s Abklingzeit, +0,06 m Weg.", "add": {"cooldown": -0.14, "distance": 0.058}},
-        {"id": "kniff0", "name": "Sogkniff: Sog", "text": "+0,02 s laenger unverwundbar, +0,03 m Weg.", "add": {"evadeTo": 0.02, "distance": 0.029}}
+        {
+          "id": "distance",
+          "name": "Schrot-Siebenmeile",
+          "text": "+0,02 m Weg.",
+          "add": {
+            "distance": 0.023
+          }
+        },
+        {
+          "id": "cooldown",
+          "name": "Schrot-Schmierung",
+          "text": "-0,07 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.072
+          }
+        },
+        {
+          "id": "falloff",
+          "name": "Schrot-Nebelhaut",
+          "text": "+0,5 % Wucht auf Abstand.",
+          "add": {
+            "falloff": 0.005
+          }
+        },
+        {
+          "id": "meister0",
+          "name": "Meisterschaft: Elektrizitaet",
+          "text": "+0,05 m Weg, -0,14 s Abklingzeit.",
+          "add": {
+            "distance": 0.046,
+            "cooldown": -0.14
+          }
+        },
+        {
+          "id": "wagnis0",
+          "name": "Blinder Sturz",
+          "text": "+0,1 m Weg, +1 % Wucht auf Abstand.",
+          "add": {
+            "distance": 0.096,
+            "falloff": 0.01
+          }
+        },
+        {
+          "id": "damage_radius",
+          "name": "Schrot-Schliff",
+          "text": "+0,81 Schaden, +0,04 m Wirkungsradius.",
+          "add": {
+            "damage": 0.81,
+            "radius": 0.036
+          }
+        },
+        {
+          "id": "grenze0",
+          "name": "Grenzgang: Elektrizitaet und Schwarzpulver",
+          "text": "+0,05 m Weg, +1,7 Schaden, +0,07 m Wirkungsradius.",
+          "add": {
+            "distance": 0.046,
+            "damage": 1.7,
+            "radius": 0.07
+          }
+        },
+        {
+          "id": "kniff1",
+          "name": "Schrotkniff: Schwarzpulver",
+          "text": "+0,05 m Weg, +0,81 Schaden, +0,04 m Wirkungsradius.",
+          "add": {
+            "distance": 0.046,
+            "damage": 0.81,
+            "radius": 0.036
+          }
+        },
+        {
+          "id": "meister1",
+          "name": "Meisterschaft: Schwarzpulver",
+          "text": "+3,3 Schaden, +0,14 m Wirkungsradius.",
+          "add": {
+            "damage": 3.3,
+            "radius": 0.14
+          }
+        },
+        {
+          "id": "wagnis1",
+          "name": "Zunderpfad",
+          "text": "+4,9 Schaden, +0,21 m Wirkungsradius.",
+          "add": {
+            "damage": 4.9,
+            "radius": 0.21
+          }
+        },
+        {
+          "id": "grenze1",
+          "name": "Grenzgang: Schwarzpulver und Technologie",
+          "text": "+1,7 Schaden, +0,07 m Wirkungsradius, -0,14 s Abklingzeit.",
+          "add": {
+            "damage": 1.7,
+            "radius": 0.07,
+            "cooldown": -0.14
+          }
+        },
+        {
+          "id": "kniff2",
+          "name": "Schrotkniff: Technologie",
+          "text": "+0,05 m Weg, -0,07 s Abklingzeit.",
+          "add": {
+            "distance": 0.046,
+            "cooldown": -0.072
+          }
+        },
+        {
+          "id": "meister2",
+          "name": "Meisterschaft: Technologie",
+          "text": "-0,14 s Abklingzeit, +1,7 Schaden, +0,07 m Wirkungsradius.",
+          "add": {
+            "cooldown": -0.14,
+            "damage": 1.7,
+            "radius": 0.07
+          }
+        },
+        {
+          "id": "wagnis2",
+          "name": "Leeres Magazin",
+          "text": "+3,3 Schaden, +0,14 m Wirkungsradius, +0,05 m Weg.",
+          "add": {
+            "damage": 3.3,
+            "radius": 0.14,
+            "distance": 0.046
+          }
+        },
+        {
+          "id": "grenze2",
+          "name": "Grenzgang: Technologie und Elektrizitaet",
+          "text": "-0,14 s Abklingzeit, +0,05 m Weg.",
+          "add": {
+            "cooldown": -0.14,
+            "distance": 0.046
+          }
+        },
+        {
+          "id": "kniff0",
+          "name": "Schrotkniff: Elektrizitaet",
+          "text": "+1 % Wucht auf Abstand, +0,02 m Weg.",
+          "add": {
+            "falloff": 0.01,
+            "distance": 0.023
+          }
+        }
       ],
       "web": [
-        "distance * distance cooldown * cooldown evadeTo * meister0",
-        "cooldown distance evadeTo cooldown distance evadeTo cooldown distance wagnis0",
-        "distance damage_pathWidth cooldown damage_pathWidth * evadeTo distance distance grenze0",
-        "distance damage_pathWidth damage_pathWidth distance damage_pathWidth damage_pathWidth distance damage_pathWidth kniff1",
-        "damage_pathWidth * damage_pathWidth damage_pathWidth * damage_pathWidth distance * meister1",
-        "damage_pathWidth damage_pathWidth distance damage_pathWidth damage_pathWidth distance damage_pathWidth damage_pathWidth wagnis1",
-        "damage_pathWidth cooldown damage_pathWidth damage_pathWidth * distance distance damage_pathWidth grenze1",
-        "distance damage_pathWidth cooldown distance damage_pathWidth cooldown distance damage_pathWidth kniff2",
-        "cooldown * cooldown damage_pathWidth * damage_pathWidth distance * meister2",
-        "damage_pathWidth cooldown distance damage_pathWidth cooldown distance damage_pathWidth cooldown wagnis2",
-        "cooldown distance damage_pathWidth cooldown * distance evadeTo cooldown grenze2",
-        "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0"
+        "distance * distance cooldown * cooldown falloff * meister0",
+        "cooldown distance falloff cooldown distance falloff cooldown distance wagnis0",
+        "distance damage_radius cooldown damage_radius * falloff distance distance grenze0",
+        "distance damage_radius damage_radius distance damage_radius damage_radius distance damage_radius kniff1",
+        "damage_radius * damage_radius damage_radius * damage_radius distance * meister1",
+        "damage_radius damage_radius distance damage_radius damage_radius distance damage_radius damage_radius wagnis1",
+        "damage_radius cooldown damage_radius damage_radius * distance distance damage_radius grenze1",
+        "distance damage_radius cooldown distance damage_radius cooldown distance damage_radius kniff2",
+        "cooldown * cooldown damage_radius * damage_radius distance * meister2",
+        "damage_radius cooldown distance damage_radius cooldown distance damage_radius cooldown wagnis2",
+        "cooldown distance damage_radius cooldown * distance falloff cooldown grenze2",
+        "falloff cooldown distance falloff cooldown distance falloff cooldown kniff0"
       ],
       "stats": [
         "speed recovery speed recovery speed recovery speed recovery speed",
@@ -774,244 +2005,669 @@
       "crownStats": "attack recovery critDamage"
     },
     {
-      "id": "concussive_field",
-      "name": "Druckfeld",
-      "hint": "Du weichst zurueck: Feld betaeubt und bremst 5 s",
-      "motion": {"mode": "backstep", "distance": 2, "start": 0.14, "end": 0.44, "accelerate": 0.1, "decelerate": 0.4},
-      "phases": {"impact": 0.44, "recovery": 0.56, "length": 0.75},
-      "cancel": {"chainFrom": 0.5, "moveFrom": 0.46},
+      "id": "grapple_hook",
+      "name": "Enterhaken",
+      "hint": "Zieht dich bis 22 m zu Gegner, Wand oder Dach",
+      "motion": {
+        "mode": "grapple",
+        "distance": 22,
+        "start": 0.22,
+        "end": 0.72,
+        "accelerate": 0.25,
+        "decelerate": 0.2,
+        "height": 0.8,
+        "throughBodies": true
+      },
+      "phases": {
+        "impact": 0.73,
+        "recovery": 0.82,
+        "length": 1.0
+      },
+      "cancel": {
+        "chainFrom": 0.78,
+        "moveFrom": 0.76
+      },
       "targeting": "soft_enemy",
       "markers": [
-        {"time": 0.12, "cue": "deploy", "vfx": "ground_rune"},
-        {"time": 0.14, "cue": "burst", "vfx": "shockwave", "shake": 0.45},
-        {"time": 0.42, "cue": "step", "vfx": "dust"}
+        {
+          "time": 0.2,
+          "cue": "step",
+          "vfx": "rope",
+          "shake": 0.15
+        },
+        {
+          "time": 0.73,
+          "cue": "burst",
+          "vfx": "dust",
+          "shake": 0.25
+        }
       ],
-      "values": {"cooldown": 12, "range": 10.0, "radius": 3.5, "damage": 18, "stun": 1, "slow": 0.5, "slowTime": 1, "knockback": 1.5},
-      "zone": {"kind": "field", "life": 5, "radius": 3.5, "tick": 0.5, "damage": 4, "slow": 0.5, "atStart": true},
-      "sounds": {"cast": "cast_concussive", "impact": "impact_aether"},
+      "values": {
+        "cooldown": 9,
+        "range": 22,
+        "radius": 2.4,
+        "damage": 22
+      },
+      "sounds": {
+        "cast": "hook_throw",
+        "impact": "hook_land"
+      },
       "directions": [
         {
-          "id": "recoil",
-          "name": "Rueckstoss",
-          "text": "Der Rueckstoss traegt dich davon.",
-          "colour": [0.22, 0.84, 1.0],
+          "id": "electricity",
+          "name": "Elektrizitaet",
+          "text": "Das Seil bleibt gespannt und laedt alle auf, die daran entlangfahren.",
+          "colour": [
+            0.3,
+            0.62,
+            1.0
+          ],
           "ranks": [
             {
-              "id": "concussive_field.recoil.1",
-              "name": "Freier Rueckstoss",
-              "text": "Der Rueckschritt folgt deiner Eingabe in jede Richtung.",
-              "category": "movement",
-              "phase": "cast",
+              "id": "grapple_hook.electricity.1",
+              "name": "Seilwinde",
+              "text": "Am Abwurfpunkt haelt eine Winde das Seil {ground.life} s gespannt. Mit Springen fahrt ihr daran entlang, hin oder zurueck, jeder alle {rideRest} s.",
+              "category": "deployable",
+              "phase": "effect",
               "priority": 110,
-              "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "any_direction"}],
-              "visual": {"ghosts": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "start",
+                  "effect": "zone",
+                  "zone": {
+                    "kind": "winch",
+                    "life": 10,
+                    "radius": 2.4,
+                    "atStart": true
+                  }
+                },
+                {
+                  "op": "add",
+                  "stat": "rideSpeed",
+                  "value": 16
+                },
+                {
+                  "op": "add",
+                  "stat": "rideRest",
+                  "value": 4
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
             },
             {
-              "id": "concussive_field.recoil.2",
-              "requires": "concussive_field.recoil.1",
-              "name": "Drucksprung",
-              "text": "Der Rueckschritt wird zum hohen Sprung und reicht 50 % weiter.",
-              "category": "movement",
-              "phase": "travel",
+              "id": "grapple_hook.electricity.2",
+              "requires": "grapple_hook.electricity.1",
+              "name": "Unter Strom",
+              "text": "Winde und Seilende sind geladen. Wer faehrt, hat {surgeTime} s lang {surgeCrit%} % mehr Krit-Chance, {surgeCritDamage%} % mehr Krit-Schaden, {surgeTempo%} % schnellere Angriffe und {surgeHaste%} % mehr Lauftempo.",
+              "category": "status",
+              "phase": "effect",
               "priority": 120,
-              "compatibility": {"overlap": "replace"},
-              "operations": [{"op": "reshape", "mode": "leap", "height": 1.2}, {"op": "multiply", "stat": "distance", "value": 1.5}],
-              "animation": {"reach": 0.3},
-              "visual": {"ghosts": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "surgeTime",
+                  "value": 6
+                },
+                {
+                  "op": "add",
+                  "stat": "surgeCrit",
+                  "value": 0.2
+                },
+                {
+                  "op": "add",
+                  "stat": "surgeCritDamage",
+                  "value": 0.4
+                },
+                {
+                  "op": "add",
+                  "stat": "surgeTempo",
+                  "value": 0.25
+                },
+                {
+                  "op": "add",
+                  "stat": "surgeHaste",
+                  "value": 0.3
+                },
+                {
+                  "op": "add",
+                  "stat": "fenceStun",
+                  "value": 0.7
+                },
+                {
+                  "op": "add",
+                  "stat": "fenceDamage",
+                  "value": 10
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
             },
             {
-              "id": "concussive_field.recoil.3",
-              "requires": "concussive_field.recoil.2",
-              "name": "Nachsetzen",
-              "text": "Nach der Landung sprintest du unverwundbar {stage.distance} m weiter.",
-              "category": "movement",
-              "phase": "aftermath",
+              "id": "grapple_hook.electricity.3",
+              "requires": "grapple_hook.electricity.2",
+              "name": "Blitzgeschwindigkeit",
+              "text": "Ihr flitzt mit {rideSpeed} m je s am Seil entlang. Die Ankunft schockt alle im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.stun} s betaeubt.",
+              "category": "secondary",
+              "phase": "effect",
               "priority": 130,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "dash", "aim": "wish", "distance": 2.8, "seconds": 0.22, "evasive": true}],
-              "animation": {"lean": 0.12},
-              "visual": {"ghosts": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "rideSpeed",
+                  "value": 44
+                },
+                {
+                  "op": "trigger",
+                  "on": "ride_end",
+                  "effect": "burst",
+                  "damage": 26,
+                  "radius": 4.5,
+                  "stun": 1.0
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
             }
           ]
         },
         {
-          "id": "pressure",
-          "name": "Druck",
-          "text": "Das Feld schlaegt zurueck.",
-          "colour": [0.16, 0.48, 1.0],
+          "id": "powder",
+          "name": "Schwarzpulver",
+          "text": "Der Haken durchstoesst Gegner, holt sie heran und sprengt sie wieder weg.",
+          "colour": [
+            1.0,
+            0.42,
+            0.14
+          ],
           "ranks": [
             {
-              "id": "concussive_field.pressure.1",
-              "name": "Unterdruck",
-              "text": "Bevor es knallt, saugt das Feld Gegner aus {trigger.radius} m heran.",
-              "category": "geometry",
-              "phase": "cast",
+              "id": "grapple_hook.powder.1",
+              "name": "Zughaken",
+              "text": "Leichte Gegner fliegen zu dir. Schwere, Waende und Daecher ziehen dich.",
+              "category": "movement",
+              "phase": "effect",
               "priority": 210,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "start", "effect": "pull", "radius": 6.5, "amount": 2.5}],
-              "visual": {"embers": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "reels",
+                  "value": 1
+                }
+              ],
+              "visual": {
+                "embers": 2
+              }
             },
             {
-              "id": "concussive_field.pressure.2",
-              "requires": "concussive_field.pressure.1",
-              "name": "Nachbeben",
-              "text": "Vergeht das Feld, explodiert es: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
-              "category": "secondary",
-              "phase": "aftermath",
+              "id": "grapple_hook.powder.2",
+              "requires": "grapple_hook.powder.1",
+              "name": "Harpune",
+              "text": "Der Haken durchstoesst alle Gegner in einer Linie und zieht sie gemeinsam zu dir zurueck. Schwere bleiben stehen.",
+              "category": "status",
+              "phase": "effect",
               "priority": 220,
-              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "damage": 20, "radius": 4, "knockback": 2.5, "vfx": "ground_crack"}],
-              "visual": {"embers": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "skewers",
+                  "value": 1.0
+                }
+              ],
+              "visual": {
+                "embers": 2
+              }
             },
             {
-              "id": "concussive_field.pressure.3",
-              "requires": "concussive_field.pressure.2",
-              "name": "Lichtbogen",
-              "text": "Von den ersten {trigger.limit} Getroffenen springt je ein Blitz auf {trigger.count} weitere.",
+              "id": "grapple_hook.powder.3",
+              "requires": "grapple_hook.powder.2",
+              "name": "Rueckschlag",
+              "text": "Bei der Ankunft explodiert es: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, und alle fliegen wieder davon.",
               "category": "secondary",
               "phase": "effect",
               "priority": 230,
-              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "hit", "effect": "chain", "count": 2, "damage": 8, "radius": 6, "limit": 3}],
-              "visual": {"embers": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "stage_end",
+                  "effect": "burst",
+                  "damage": 36,
+                  "radius": 4.2,
+                  "knockback": 6,
+                  "depth": 1
+                },
+                {
+                  "op": "add",
+                  "stat": "crash",
+                  "value": 14
+                }
+              ],
+              "visual": {
+                "embers": 2
+              }
             }
           ]
         },
         {
-          "id": "works",
-          "name": "Anlage",
-          "text": "Das Feld wird zur Stellung.",
-          "colour": [0.94, 0.72, 0.26],
+          "id": "technology",
+          "name": "Technologie",
+          "text": "Drohnen halten den Haken in der Luft, werfen eigene Haken und sperren Gegner ein.",
+          "colour": [
+            0.94,
+            0.72,
+            0.26
+          ],
           "ranks": [
             {
-              "id": "concussive_field.works.1",
-              "name": "Minenkranz",
-              "text": "Aus dem Feld fliegen {trigger.count} Bolzen mit je {trigger.damage} Schaden.",
-              "category": "projectile",
+              "id": "grapple_hook.technology.1",
+              "name": "Ankerdrohne",
+              "text": "Zielst du nach oben, haelt eine Drohne den Haken bis {anchors} m hoch in der Luft, und du haengst bis {dangles} s daran. Am Seil wirken jetzt Faehigkeiten, auch bei der Fahrt mit der Winde.",
+              "category": "movement",
               "phase": "effect",
               "priority": 310,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "volley", "count": 8, "damage": 7}],
-              "visual": {"gears": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "anchors",
+                  "value": 12
+                },
+                {
+                  "op": "add",
+                  "stat": "dangles",
+                  "value": 4
+                }
+              ],
+              "visual": {
+                "gears": 1
+              }
             },
             {
-              "id": "concussive_field.works.2",
-              "requires": "concussive_field.works.1",
-              "name": "Zweites Feld",
-              "text": "Auch bei jeder Ankunft entsteht ein Feld: {ground.radius} m, {ground.life} s.",
+              "id": "grapple_hook.technology.2",
+              "requires": "grapple_hook.technology.1",
+              "name": "Hakendrohne",
+              "text": "Wo du ankommst, bleibt {ground.life} s eine Drohne. Alle {ground.tick} s wirft sie einen Haken und zieht Gegner zu sich, mit den Effekten deiner anderen Wege.",
               "category": "deployable",
-              "phase": "aftermath",
+              "phase": "effect",
               "priority": 320,
-              "compatibility": {"overlap": "sequence"},
+              "compatibility": {
+                "overlap": "stack"
+              },
               "operations": [
                 {
                   "op": "trigger",
                   "on": "stage_end",
                   "effect": "zone",
-                  "zone": {"kind": "field", "life": 3, "radius": 2.4, "tick": 0.5, "damage": 3, "slow": 0.4, "maxAlive": 2}
+                  "zone": {
+                    "kind": "hauler",
+                    "life": 6.5,
+                    "radius": 11,
+                    "tick": 1.8,
+                    "fuse": 0.5,
+                    "damage": 14
+                  }
                 }
               ],
-              "visual": {"gears": 1}
+              "visual": {
+                "gears": 1
+              }
             },
             {
-              "id": "concussive_field.works.3",
-              "requires": "concussive_field.works.2",
-              "name": "Schutzfeld",
-              "text": "Jeder Takt des Feldes gibt Verbuendeten darin {trigger.amount} Schild.",
-              "category": "status",
+              "id": "grapple_hook.technology.3",
+              "requires": "grapple_hook.technology.2",
+              "name": "Drohnenkaefig",
+              "text": "Bei der Ankunft sperren Drohnen {ground.life} s lang alle im Umkreis von {ground.radius} m ein. Verbuendete gehen frei durch, Schwere nehmen darin mehr Schaden.",
+              "category": "deployable",
               "phase": "effect",
               "priority": 330,
-              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "shield", "amount": 5, "radius": 3.5, "seconds": 4}],
-              "visual": {"gears": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "stage_end",
+                  "effect": "zone",
+                  "zone": {
+                    "kind": "cage",
+                    "life": 3.5,
+                    "radius": 5,
+                    "expose": 0.3
+                  }
+                }
+              ],
+              "visual": {
+                "gears": 1
+              }
             }
           ]
         }
       ],
       "bridges": [
         {
-          "id": "concussive_field.bridge.1",
-          "name": "Nachdruck",
+          "id": "grapple_hook.bridge.1",
+          "name": "Gefechtsseil",
           "text": "Jede Ankunft zieht Gegner {trigger.amount} m heran.",
           "category": "secondary",
           "phase": "effect",
           "priority": 400,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "stage_end", "effect": "pull", "radius": 5, "amount": 1.5}],
-          "visual": {"embers": 1}
+          "compatibility": {
+            "overlap": "stack"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "stage_end",
+              "effect": "pull",
+              "radius": 5,
+              "amount": 1.5
+            }
+          ],
+          "visual": {
+            "embers": 1
+          }
         },
         {
-          "id": "concussive_field.bridge.2",
-          "name": "Ueberdruckkammer",
-          "text": "Das Feld schlaegt haerter und bremst laenger.",
+          "id": "grapple_hook.bridge.2",
+          "name": "Verankerung",
+          "text": "Beim Start erhaeltst du {trigger.amount} Schild.",
           "category": "damage",
           "phase": "effect",
           "priority": 410,
-          "compatibility": {"overlap": "stack"},
-          "operations": [{"op": "add", "stat": "damage", "value": 8}, {"op": "add", "stat": "slowTime", "value": 1.5}],
-          "visual": {"gears": 1, "size": 0.12}
+          "compatibility": {
+            "overlap": "stack"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "start",
+              "effect": "shield",
+              "amount": 20,
+              "seconds": 4
+            }
+          ],
+          "visual": {
+            "gears": 1,
+            "size": 0.12
+          }
         },
         {
-          "id": "concussive_field.bridge.3",
-          "name": "Verankerung",
-          "text": "Beim Start erhaeltst du {trigger.amount} Schild.",
+          "id": "grapple_hook.bridge.3",
+          "name": "Rueckenwind",
+          "text": "Danach {trigger.seconds} s lang {trigger.amount%} % schneller.",
           "category": "secondary",
           "phase": "effect",
           "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 20, "seconds": 4}],
-          "visual": {"gears": 1}
+          "compatibility": {
+            "overlap": "stack"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "finale",
+              "effect": "haste",
+              "amount": 0.3,
+              "seconds": 3
+            }
+          ],
+          "visual": {
+            "gears": 1
+          }
         }
       ],
       "crown": {
-        "id": "concussive_field.crown",
-        "name": "Schwarzes Loch",
+        "id": "grapple_hook.crown",
+        "name": "Enterkommando",
         "text": "Am Ende saugt ein Wirbel alles {ground.life} s lang zusammen.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "vortex", "life": 3, "radius": 5, "tick": 0.4, "damage": 5, "pull": 1.2}}],
-        "animation": {"crouch": 0.05, "lean": 0.08, "reach": 0.2},
-        "visual": {"gears": 1, "embers": 1, "size": 0.12}
+        "compatibility": {
+          "overlap": "stack"
+        },
+        "operations": [
+          {
+            "op": "trigger",
+            "on": "finale",
+            "effect": "zone",
+            "zone": {
+              "kind": "vortex",
+              "life": 3,
+              "radius": 5,
+              "tick": 0.4,
+              "damage": 5,
+              "pull": 1.2
+            }
+          }
+        ],
+        "animation": {
+          "crouch": 0.05,
+          "lean": 0.08,
+          "reach": 0.2
+        },
+        "visual": {
+          "gears": 1,
+          "embers": 1,
+          "size": 0.12
+        }
       },
       "facets": [
-        {"id": "distance", "name": "Druck-Sprungfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
-        {"id": "cooldown", "name": "Druck-Taktfeder", "text": "-0,3 s Abklingzeit.", "add": {"cooldown": -0.3}},
-        {"id": "knockback", "name": "Druck-Rammstoss", "text": "+0,12 m Rueckstoss.", "add": {"knockback": 0.12}},
-        {"id": "meister0", "name": "Meisterschaft: Rueckstoss", "text": "+0,05 m Weg, -0,6 s Abklingzeit.", "add": {"distance": 0.048, "cooldown": -0.6}},
-        {"id": "wagnis0", "name": "Berstventil", "text": "+0,1 m Weg, -1,44 Schaden.", "add": {"distance": 0.095, "damage": -1.44}},
-        {"id": "damage", "name": "Druck-Wucht", "text": "+0,6 Schaden.", "add": {"damage": 0.6}},
-        {"id": "radius", "name": "Druck-Umkreis", "text": "+0,1 m Wirkungsradius.", "add": {"radius": 0.1}},
-        {"id": "stun", "name": "Druck-Schaedelklang", "text": "+0,05 s Betaeubung.", "add": {"stun": 0.05}},
-        {"id": "grenze0", "name": "Grenzgang: Rueckstoss und Druck", "text": "+0,05 m Weg, +1,2 Schaden.", "add": {"distance": 0.048, "damage": 1.2}},
-        {"id": "kniff1", "name": "Druckkniff: Druck", "text": "+0,1 s Betaeubung, +0,6 Schaden.", "add": {"stun": 0.1, "damage": 0.6}},
-        {"id": "meister1", "name": "Meisterschaft: Druck", "text": "+1,2 Schaden, +0,2 m Wirkungsradius.", "add": {"damage": 1.2, "radius": 0.2}},
-        {"id": "wagnis1", "name": "Schmaler Trichter", "text": "+2,4 Schaden, -0,8 m Reichweite.", "add": {"damage": 2.4, "range": -0.8}},
-        {"id": "zone_life", "name": "Druck-Uhrwerkherz", "text": "+0,12 s laengere Dauer.", "add": {"zone.life": 0.12}},
-        {"id": "zone_radius", "name": "Druck-Bannweite", "text": "+0,1 m groessere Zone.", "add": {"zone.radius": 0.1}},
-        {"id": "zone_damage", "name": "Druck-Funkensaat", "text": "+0,28 Schaden der Zone.", "add": {"zone.damage": 0.28}},
-        {"id": "grenze1", "name": "Grenzgang: Druck und Anlage", "text": "+1,2 Schaden, +0,24 s laengere Dauer.", "add": {"damage": 1.2, "zone.life": 0.24}},
-        {"id": "kniff2", "name": "Druckkniff: Anlage", "text": "+0,56 Schaden der Zone, +0,12 s laengere Dauer.", "add": {"zone.damage": 0.56, "zone.life": 0.12}},
-        {"id": "meister2", "name": "Meisterschaft: Anlage", "text": "+0,24 s laengere Dauer, +0,2 m groessere Zone.", "add": {"zone.life": 0.24, "zone.radius": 0.2}},
-        {"id": "wagnis2", "name": "Traege Pumpe", "text": "+0,48 s laengere Dauer, -1,44 Schaden.", "add": {"zone.life": 0.48, "damage": -1.44}},
-        {"id": "grenze2", "name": "Grenzgang: Anlage und Rueckstoss", "text": "+0,24 s laengere Dauer, +0,05 m Weg.", "add": {"zone.life": 0.24, "distance": 0.048}},
-        {"id": "kniff0", "name": "Druckkniff: Rueckstoss", "text": "+0,24 m Rueckstoss, +0,02 m Weg.", "add": {"knockback": 0.24, "distance": 0.024}}
+        {
+          "id": "distance",
+          "name": "Haken-Sprungfeder",
+          "text": "+0,04 m Weg.",
+          "add": {
+            "distance": 0.042
+          }
+        },
+        {
+          "id": "cooldown",
+          "name": "Haken-Taktfeder",
+          "text": "-0,21 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.21
+          }
+        },
+        {
+          "id": "radius",
+          "name": "Haken-Rammstoss",
+          "text": "+0,04 m Wirkungsradius.",
+          "add": {
+            "radius": 0.036
+          }
+        },
+        {
+          "id": "meister0",
+          "name": "Meisterschaft: Elektrizitaet",
+          "text": "+0,09 m Weg, -0,42 s Abklingzeit.",
+          "add": {
+            "distance": 0.087,
+            "cooldown": -0.42
+          }
+        },
+        {
+          "id": "wagnis0",
+          "name": "Berstventil",
+          "text": "+0,17 m Weg, -1,6 Schaden.",
+          "add": {
+            "distance": 0.171,
+            "damage": -1.6
+          }
+        },
+        {
+          "id": "damage",
+          "name": "Haken-Wucht",
+          "text": "+0,66 Schaden.",
+          "add": {
+            "damage": 0.66
+          }
+        },
+        {
+          "id": "radius_b",
+          "name": "Haken-Umkreis",
+          "text": "+0,04 m Wirkungsradius.",
+          "add": {
+            "radius": 0.035
+          }
+        },
+        {
+          "id": "range",
+          "name": "Haken-Schaedelklang",
+          "text": "+0,25 m Reichweite.",
+          "add": {
+            "range": 0.25
+          }
+        },
+        {
+          "id": "grenze0",
+          "name": "Grenzgang: Elektrizitaet und Schwarzpulver",
+          "text": "+0,09 m Weg, +1,3 Schaden.",
+          "add": {
+            "distance": 0.087,
+            "damage": 1.3
+          }
+        },
+        {
+          "id": "kniff1",
+          "name": "Hakenkniff: Schwarzpulver",
+          "text": "+0,5 m Reichweite, +0,66 Schaden.",
+          "add": {
+            "range": 0.5,
+            "damage": 0.66
+          }
+        },
+        {
+          "id": "meister1",
+          "name": "Meisterschaft: Schwarzpulver",
+          "text": "+1,3 Schaden, +0,07 m Wirkungsradius.",
+          "add": {
+            "damage": 1.3,
+            "radius": 0.07
+          }
+        },
+        {
+          "id": "wagnis1",
+          "name": "Schmaler Trichter",
+          "text": "+2,6 Schaden, -0,8 m Reichweite.",
+          "add": {
+            "damage": 2.6,
+            "range": -0.8
+          }
+        },
+        {
+          "id": "damage_b",
+          "name": "Haken-Uhrwerkherz",
+          "text": "+0,36 Schaden.",
+          "add": {
+            "damage": 0.36
+          }
+        },
+        {
+          "id": "radius_b_b",
+          "name": "Haken-Bannweite",
+          "text": "+0,04 m Wirkungsradius.",
+          "add": {
+            "radius": 0.04
+          }
+        },
+        {
+          "id": "distance_b",
+          "name": "Haken-Funkensaat",
+          "text": "+0,06 m Weg.",
+          "add": {
+            "distance": 0.06
+          }
+        },
+        {
+          "id": "grenze1",
+          "name": "Grenzgang: Schwarzpulver und Technologie",
+          "text": "+2 Schaden.",
+          "add": {
+            "damage": 2.0
+          }
+        },
+        {
+          "id": "kniff2",
+          "name": "Hakenkniff: Technologie",
+          "text": "+0,12 m Weg, +0,36 Schaden.",
+          "add": {
+            "distance": 0.117,
+            "damage": 0.36
+          }
+        },
+        {
+          "id": "meister2",
+          "name": "Meisterschaft: Technologie",
+          "text": "+0,72 Schaden, +0,08 m Wirkungsradius.",
+          "add": {
+            "damage": 0.72,
+            "radius": 0.08
+          }
+        },
+        {
+          "id": "wagnis2",
+          "name": "Traege Pumpe",
+          "text": "-0,14 Schaden.",
+          "add": {
+            "damage": -0.14
+          }
+        },
+        {
+          "id": "grenze2",
+          "name": "Grenzgang: Technologie und Elektrizitaet",
+          "text": "+0,72 Schaden, +0,09 m Weg.",
+          "add": {
+            "damage": 0.72,
+            "distance": 0.087
+          }
+        },
+        {
+          "id": "kniff0",
+          "name": "Hakenkniff: Elektrizitaet",
+          "text": "+0,07 m Wirkungsradius, +0,04 m Weg.",
+          "add": {
+            "radius": 0.072,
+            "distance": 0.042
+          }
+        }
       ],
       "web": [
-        "distance * distance cooldown * cooldown knockback * meister0",
-        "cooldown distance knockback cooldown distance knockback cooldown distance wagnis0",
-        "distance damage cooldown radius * knockback stun distance grenze0",
-        "stun radius damage stun radius damage stun radius kniff1",
-        "damage * damage radius * radius stun * meister1",
-        "radius damage stun radius damage stun radius damage wagnis1",
-        "damage zone_life radius zone_radius * stun zone_damage damage grenze1",
-        "zone_damage zone_radius zone_life zone_damage zone_radius zone_life zone_damage zone_radius kniff2",
-        "zone_life * zone_life zone_radius * zone_radius zone_damage * meister2",
-        "zone_radius zone_life zone_damage zone_radius zone_life zone_damage zone_radius zone_life wagnis2",
-        "zone_life distance zone_radius cooldown * zone_damage knockback zone_life grenze2",
-        "knockback cooldown distance knockback cooldown distance knockback cooldown kniff0"
+        "distance * distance cooldown * cooldown radius * meister0",
+        "cooldown distance radius cooldown distance radius cooldown distance wagnis0",
+        "distance damage cooldown radius_b * radius range distance grenze0",
+        "range radius_b damage range radius_b damage range radius_b kniff1",
+        "damage * damage radius_b * radius_b range * meister1",
+        "radius_b damage range radius_b damage range radius_b damage wagnis1",
+        "damage damage_b radius_b radius_b_b * range distance_b damage grenze1",
+        "distance_b radius_b_b damage_b distance_b radius_b_b damage_b distance_b radius_b_b kniff2",
+        "damage_b * damage_b radius_b_b * radius_b_b distance_b * meister2",
+        "radius_b_b damage_b distance_b radius_b_b damage_b distance_b radius_b_b damage_b wagnis2",
+        "damage_b distance radius_b_b cooldown * distance_b radius damage_b grenze2",
+        "radius cooldown distance radius cooldown distance radius cooldown kniff0"
       ],
       "stats": [
         "speed recovery speed recovery speed recovery speed recovery speed",
@@ -1030,244 +2686,689 @@
       "crownStats": "attack recovery critDamage"
     },
     {
-      "id": "overclock_barrage",
-      "name": "Ueberdrucksalve",
-      "hint": "Acht durchschlagende Bolzen mit je 20 Schaden",
-      "motion": {"mode": "strafe", "distance": 3, "start": 0.2, "end": 1.1, "accelerate": 0.12, "decelerate": 0.15},
-      "phases": {"impact": 1.1, "recovery": 1.2, "length": 1.5},
-      "cancel": {"chainFrom": 1.18, "moveFrom": 1.14},
+      "id": "air_strike",
+      "name": "Luftschlag",
+      "hint": "Zwoelf Bomben mit je 38 Schaden regnen aufs Ziel",
+      "motion": {
+        "mode": "lunge",
+        "distance": 0,
+        "start": 0.1,
+        "end": 0.3,
+        "accelerate": 0.2,
+        "decelerate": 0.2
+      },
+      "phases": {
+        "impact": 0.4,
+        "recovery": 0.6,
+        "length": 0.85
+      },
+      "cancel": {
+        "chainFrom": 0.55,
+        "moveFrom": 0.5
+      },
       "targeting": "soft_enemy",
       "markers": [
-        {"time": 0.24, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
-        {"time": 0.35999998, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
-        {"time": 0.48, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
-        {"time": 0.59999996, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
-        {"time": 0.71999997, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
-        {"time": 0.84, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
-        {"time": 0.96, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22},
-        {"time": 1.0799999, "cue": "shot", "vfx": "muzzle_gear", "shake": 0.22}
+        {
+          "time": 0.4,
+          "cue": "deploy",
+          "vfx": "muzzle_gear",
+          "shake": 0.2
+        }
       ],
-      "values": {"cooldown": 60.0, "range": 32, "projectileSpeed": 58, "damage": 20.0},
-      "pierce": true,
-      "sounds": {"cast": "cast_barrage", "impact": "rifle_vent"},
+      "values": {
+        "cooldown": 60.0,
+        "range": 28
+      },
+      "zone": {
+        "kind": "airstrike",
+        "life": 2.7,
+        "radius": 3.4,
+        "tick": 0.13,
+        "damage": 38,
+        "fuse": 1.1,
+        "spacing": 1.5,
+        "atTarget": true,
+        "ahead": 12
+      },
+      "sounds": {
+        "cast": "cast_barrage",
+        "impact": "bomb_fall"
+      },
       "directions": [
         {
-          "id": "chassis",
-          "name": "Fahrwerk",
-          "text": "Feuern im vollen Lauf.",
-          "colour": [0.22, 0.84, 1.0],
+          "id": "electricity",
+          "name": "Elektrizitaet",
+          "text": "Wo die Bomben fallen, steht das Feld unter Strom.",
+          "colour": [
+            0.3,
+            0.62,
+            1.0
+          ],
           "ranks": [
             {
-              "id": "overclock_barrage.chassis.1",
-              "name": "Freier Lauf",
-              "text": "Der Seitlauf folgt deiner Eingabe in jede Richtung.",
-              "category": "movement",
-              "phase": "cast",
+              "id": "air_strike.electricity.1",
+              "name": "Geladene Zone",
+              "text": "Der Einschlagort ist {zone.life} s lang geladen, {zone.radius} m weit. Jeder Angriff aus der Zone springt als Blitz auf weitere Gegner, auch bei Verbuendeten.",
+              "category": "deployable",
+              "phase": "effect",
               "priority": 110,
-              "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "enable", "flag": "any_direction"}],
-              "visual": {"ghosts": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "deployed",
+                  "effect": "zone",
+                  "zone": {
+                    "kind": "charged",
+                    "life": 10,
+                    "radius": 8
+                  }
+                },
+                {
+                  "op": "trigger",
+                  "on": "zone_strike",
+                  "effect": "chain",
+                  "count": 2,
+                  "damage": 10,
+                  "radius": 7
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
             },
             {
-              "id": "overclock_barrage.chassis.2",
-              "requires": "overclock_barrage.chassis.1",
-              "name": "Gesteuerter Lauf",
-              "text": "Lenkbar waehrend der ganzen Salve und 50 % weiter.",
-              "category": "movement",
-              "phase": "travel",
+              "id": "air_strike.electricity.2",
+              "requires": "air_strike.electricity.1",
+              "name": "Blitzwall",
+              "text": "Am Rand stehen Waende aus Strom. Wer hindurch will, erleidet {fenceDamage} Schaden und ist {fenceStun} s betaeubt.",
+              "category": "status",
+              "phase": "effect",
               "priority": 120,
-              "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "set", "stat": "turnRate", "value": 5}, {"op": "multiply", "stat": "distance", "value": 1.5}],
-              "animation": {"lean": 0.1},
-              "visual": {"ghosts": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "fenceStun",
+                  "value": 1.4
+                },
+                {
+                  "op": "add",
+                  "stat": "fenceDamage",
+                  "value": 14
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
             },
             {
-              "id": "overclock_barrage.chassis.3",
-              "requires": "overclock_barrage.chassis.2",
-              "name": "Rueckzugsgefecht",
-              "text": "Du springst unverwundbar {stage.distance} m zurueck und schiesst noch zweimal.",
-              "category": "movement",
-              "phase": "aftermath",
+              "id": "air_strike.electricity.3",
+              "requires": "air_strike.electricity.2",
+              "name": "Donnerschlag",
+              "text": "Erneut druecken: Die Zone zieht sich samt Gegnern zusammen, dann faellt der Donner mit {trigger.damage} Schaden auf {trigger.radius} m. Je mehr Zeit uebrig war, desto staerker: halb bis anderthalbfach.",
+              "category": "secondary",
+              "phase": "effect",
               "priority": 130,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "stage", "mode": "backstep", "aim": "back", "distance": 2.8, "seconds": 0.34, "evasive": true, "recast": 1, "recasts": 2}],
-              "visual": {"ghosts": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "collapses",
+                  "value": 1
+                },
+                {
+                  "op": "trigger",
+                  "on": "collapsed",
+                  "effect": "burst",
+                  "vfx": "sky_bolt",
+                  "damage": 150,
+                  "radius": 6,
+                  "stun": 1.8
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
             }
           ]
         },
         {
-          "id": "overpressure",
-          "name": "Ueberdruck",
-          "text": "Mehr Zerstoerung je Bolzen.",
-          "colour": [0.16, 0.48, 1.0],
+          "id": "powder",
+          "name": "Schwarzpulver",
+          "text": "Halten wirft eine Riesenbombe, Blindgaenger bleiben liegen.",
+          "colour": [
+            1.0,
+            0.42,
+            0.14
+          ],
           "ranks": [
             {
-              "id": "overclock_barrage.overpressure.1",
-              "name": "Spuernase",
-              "text": "Bolzen suchen sich ihr Ziel.",
-              "category": "targeting",
+              "id": "air_strike.powder.1",
+              "name": "Dicke Berta",
+              "text": "Halten: Statt der Reihe faellt eine einzige Riesenbombe mit {zone.soloDamage} Schaden. Alle Bomben schleudern Gegner ineinander.",
+              "category": "geometry",
               "phase": "effect",
               "priority": 210,
-              "compatibility": {"overlap": "stack", "needs": ["projectile"]},
-              "operations": [{"op": "add", "stat": "homing", "value": 3.2}],
-              "visual": {"embers": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "zone.solo",
+                  "value": 9
+                },
+                {
+                  "op": "add",
+                  "stat": "charge.at",
+                  "value": 0.3
+                },
+                {
+                  "op": "add",
+                  "stat": "charge.seconds",
+                  "value": 1.1
+                },
+                {
+                  "op": "add",
+                  "stat": "charge.walk",
+                  "value": 0.3
+                },
+                {
+                  "op": "add",
+                  "stat": "zone.radius",
+                  "value": 0.5
+                },
+                {
+                  "op": "add",
+                  "stat": "zone.damage",
+                  "value": 4
+                },
+                {
+                  "op": "add",
+                  "stat": "zone.knockback",
+                  "value": 2.2
+                },
+                {
+                  "op": "add",
+                  "stat": "zone.crash",
+                  "value": 12
+                }
+              ],
+              "visual": {
+                "embers": 2
+              }
             },
             {
-              "id": "overclock_barrage.overpressure.2",
-              "requires": "overclock_barrage.overpressure.1",
-              "name": "Sprengspitzen",
-              "text": "Bolzen zerplatzen: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
-              "category": "secondary",
-              "phase": "aftermath",
+              "id": "air_strike.powder.2",
+              "requires": "air_strike.powder.1",
+              "name": "Blindgaenger",
+              "text": "{trigger.count} Bomben bleiben {ground.life} s scharf liegen. Jeder Schuss oder Knall zuendet sie: {ground.damage} Schaden.",
+              "category": "deployable",
+              "phase": "effect",
               "priority": 220,
-              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
-              "operations": [{"op": "trigger", "on": "impact", "effect": "burst", "damage": 5, "radius": 1.8}],
-              "visual": {"embers": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "zone_end",
+                  "effect": "zone",
+                  "count": 5,
+                  "radius": 4.5,
+                  "zone": {
+                    "kind": "dud",
+                    "life": 14,
+                    "radius": 3.8,
+                    "damage": 55,
+                    "fuse": 0.4,
+                    "knockback": 3,
+                    "crash": 12,
+                    "maxAlive": 10
+                  },
+                  "depth": 1
+                }
+              ],
+              "visual": {
+                "embers": 2
+              }
             },
             {
-              "id": "overclock_barrage.overpressure.3",
-              "requires": "overclock_barrage.overpressure.2",
-              "name": "Kesselentladung",
-              "text": "Zum Schluss ein Faecher aus {trigger.count} Geschossen mit je {trigger.damage} Schaden.",
-              "category": "projectile",
-              "phase": "aftermath",
+              "id": "air_strike.powder.3",
+              "requires": "air_strike.powder.2",
+              "name": "Die Letzte",
+              "text": "Die letzte Bombe ist gigantisch und trifft viermal so hart.",
+              "category": "geometry",
+              "phase": "effect",
               "priority": 230,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 5, "angle": 0.22, "damage": 20}],
-              "animation": {"reach": 0.3},
-              "visual": {"embers": 1, "size": 0.12}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "zone.last",
+                  "value": 1
+                }
+              ],
+              "visual": {
+                "embers": 2
+              }
             }
           ]
         },
         {
-          "id": "cooling",
-          "name": "Kuehlung",
-          "text": "Maschinen schiessen mit.",
-          "colour": [0.94, 0.72, 0.26],
+          "id": "technology",
+          "name": "Technologie",
+          "text": "Eine Drohne ruft kleine Luftschlaege, ein Golem kommt herab und erbt alles.",
+          "colour": [
+            0.94,
+            0.72,
+            0.26
+          ],
           "ranks": [
             {
-              "id": "overclock_barrage.cooling.1",
-              "name": "Schuetzenhilfe",
-              "text": "Eine Spaehdrohne ({ground.life} s) wiederholt die Schuesse mit {echoShare%} % Kraft.",
+              "id": "air_strike.technology.1",
+              "name": "Beobachterdrohne",
+              "text": "Eine Drohne kreist {ground.life} s ueber dir und ruft alle {ground.tick} s von selbst einen kleinen Luftschlag auf Gegner. Er traegt alle Effekte deiner Bomben.",
               "category": "deployable",
-              "phase": "cast",
+              "phase": "effect",
               "priority": 310,
-              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
+              "compatibility": {
+                "overlap": "stack"
+              },
               "operations": [
-                {"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "scout", "life": 5, "radius": 14}},
-                {"op": "trigger", "on": "release", "effect": "echo", "count": 1},
-                {"op": "set", "stat": "echoShare", "value": 0.35}
+                {
+                  "op": "trigger",
+                  "on": "deployed",
+                  "effect": "zone",
+                  "count": 1,
+                  "zone": {
+                    "kind": "spotter",
+                    "life": 16,
+                    "radius": 24,
+                    "tick": 2.2,
+                    "fuse": 1.0,
+                    "maxAlive": 1
+                  }
+                },
+                {
+                  "op": "trigger",
+                  "on": "spotted",
+                  "effect": "zone",
+                  "zone": {
+                    "kind": "airstrike",
+                    "life": 1.3,
+                    "radius": 2.3,
+                    "tick": 0.14,
+                    "damage": 20,
+                    "fuse": 0.8,
+                    "spacing": 1.1,
+                    "maxAlive": 4,
+                    "heir": true
+                  }
+                }
               ],
-              "visual": {"gears": 1}
+              "visual": {
+                "gears": 1
+              }
             },
             {
-              "id": "overclock_barrage.cooling.2",
-              "requires": "overclock_barrage.cooling.1",
-              "name": "Abwaerme",
-              "text": "Jeder Treffer verkuerzt die Abklingzeit um {trigger.seconds} s.",
-              "category": "resource",
-              "phase": "aftermath",
-              "priority": 320,
-              "compatibility": {"overlap": "sequence", "needs": ["projectile"]},
-              "operations": [{"op": "trigger", "on": "impact", "effect": "refund", "seconds": 0.8}],
-              "visual": {"gears": 1}
-            },
-            {
-              "id": "overclock_barrage.cooling.3",
-              "requires": "overclock_barrage.cooling.2",
-              "name": "Gluehendes Relais",
-              "text": "Hinterlaesst {ground.life} s ein starkes Relais: {ground.damage} Schaden je Takt.",
+              "id": "air_strike.technology.2",
+              "requires": "air_strike.technology.1",
+              "name": "Golem",
+              "text": "Ein Golem schlaegt ein und kaempft 20 s fuer dich: {ground.damage} Schaden je Hieb.",
               "category": "deployable",
-              "phase": "aftermath",
+              "phase": "effect",
+              "priority": 320,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "deployed",
+                  "effect": "zone",
+                  "zone": {
+                    "kind": "golem",
+                    "life": 23,
+                    "radius": 3.4,
+                    "tick": 0.5,
+                    "damage": 38,
+                    "fuse": 3,
+                    "crawl": 4.4
+                  }
+                }
+              ],
+              "visual": {
+                "gears": 1
+              }
+            },
+            {
+              "id": "air_strike.technology.3",
+              "requires": "air_strike.technology.2",
+              "name": "Erbe der Maschine",
+              "text": "Der Golem uebernimmt alles, was deine Bomben auf den anderen Wegen koennen.",
+              "category": "status",
+              "phase": "effect",
               "priority": 330,
-              "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "relay", "life": 7, "radius": 7, "tick": 0.6, "damage": 8}}],
-              "visual": {"gears": 1}
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "legacy",
+                  "value": 1
+                }
+              ],
+              "visual": {
+                "gears": 1
+              }
             }
           ]
         }
       ],
       "bridges": [
         {
-          "id": "overclock_barrage.bridge.1",
-          "name": "Feuerwalze",
-          "text": "Hinter dir brennt der Boden {ground.life} s lang.",
+          "id": "air_strike.bridge.1",
+          "name": "Gluehende Krater",
+          "text": "Danach brennt das Ziel {ground.life} s lang.",
           "category": "secondary",
           "phase": "effect",
           "priority": 400,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "travel", "effect": "zone", "every": 2, "zone": {"kind": "trail", "life": 3, "radius": 2, "tick": 0.5, "damage": 6}}],
-          "visual": {"embers": 1}
+          "compatibility": {
+            "overlap": "stack"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "zone_end",
+              "effect": "zone",
+              "zone": {
+                "kind": "trail",
+                "life": 4,
+                "radius": 6,
+                "tick": 0.5,
+                "damage": 6
+              },
+              "depth": 1
+            }
+          ],
+          "visual": {
+            "embers": 1
+          }
         },
         {
-          "id": "overclock_barrage.bridge.2",
-          "name": "Rotierender Kessel",
-          "text": "Jeder Schuss trifft haerter und verkuerzt die Abklingzeit.",
+          "id": "air_strike.bridge.2",
+          "name": "Zweiter Schacht",
+          "text": "Jede Bombe trifft haerter, und das Luftschiff kommt frueher wieder.",
           "category": "damage",
           "phase": "effect",
           "priority": 410,
-          "compatibility": {"overlap": "stack"},
-          "operations": [{"op": "add", "stat": "damage", "value": 5}, {"op": "add", "stat": "cooldown", "value": -6}],
-          "visual": {"gears": 1, "size": 0.12}
+          "compatibility": {
+            "overlap": "stack"
+          },
+          "operations": [
+            {
+              "op": "add",
+              "stat": "zone.damage",
+              "value": 5
+            },
+            {
+              "op": "add",
+              "stat": "cooldown",
+              "value": -6
+            }
+          ],
+          "visual": {
+            "gears": 1,
+            "size": 0.12
+          }
         },
         {
-          "id": "overclock_barrage.bridge.3",
+          "id": "air_strike.bridge.3",
           "name": "Deckungsfeuer",
           "text": "Beim Start {trigger.amount%} % Schutz fuer {trigger.seconds} s.",
           "category": "secondary",
           "phase": "effect",
           "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "guard", "amount": 0.25, "seconds": 3}],
-          "visual": {"gears": 1}
+          "compatibility": {
+            "overlap": "stack"
+          },
+          "operations": [
+            {
+              "op": "trigger",
+              "on": "start",
+              "effect": "guard",
+              "amount": 0.25,
+              "seconds": 3
+            }
+          ],
+          "visual": {
+            "gears": 1
+          }
         }
       ],
       "crown": {
-        "id": "overclock_barrage.crown",
-        "name": "Kesselexplosion",
-        "text": "Die letzte Salve sprengt den Kessel: {trigger.damage} Schaden rundum.",
+        "id": "air_strike.crown",
+        "name": "Voller Schacht",
+        "text": "Drei weitere Bomben fallen, jede richtet {zone.damage} Schaden an.",
         "category": "secondary",
         "phase": "aftermath",
         "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "damage": 40, "radius": 6, "stun": 0.8}, {"op": "add", "stat": "damage", "value": 4}],
-        "animation": {"crouch": 0.05, "lean": 0.08, "reach": 0.2},
-        "visual": {"gears": 1, "embers": 1, "size": 0.12}
+        "compatibility": {
+          "overlap": "stack"
+        },
+        "operations": [
+          {
+            "op": "add",
+            "stat": "zone.life",
+            "value": 0.39
+          },
+          {
+            "op": "add",
+            "stat": "zone.damage",
+            "value": 4
+          }
+        ],
+        "animation": {
+          "crouch": 0.05,
+          "lean": 0.08,
+          "reach": 0.2
+        },
+        "visual": {
+          "gears": 1,
+          "embers": 1,
+          "size": 0.12
+        }
       },
       "facets": [
-        {"id": "distance", "name": "Kessel-Siebenmeile", "text": "+0,04 m Weg.", "add": {"distance": 0.036}},
-        {"id": "cooldown", "name": "Kessel-Schwungrad", "text": "-0,62 s Abklingzeit.", "add": {"cooldown": -0.62}},
-        {"id": "range", "name": "Kessel-Langlauf", "text": "+1,12 m Reichweite.", "add": {"range": 1.12}},
-        {"id": "meister0", "name": "Meisterschaft: Fahrwerk", "text": "+0,07 m Weg, -1,24 s Abklingzeit.", "add": {"distance": 0.071, "cooldown": -1.24}},
-        {"id": "wagnis0", "name": "Rote Nadel", "text": "+0,14 m Weg, -1,6 Schaden.", "add": {"distance": 0.14, "damage": -1.6}},
-        {"id": "damage", "name": "Kessel-Biss", "text": "+0,38 Schaden.", "add": {"damage": 0.38}},
-        {"id": "homing", "name": "Kessel-Spuerkompass", "text": "+0,13 Zielsuche.", "add": {"homing": 0.13}},
-        {"id": "projectileSpeed", "name": "Kessel-Treibladung", "text": "+2,32 m/s Geschosstempo.", "add": {"projectileSpeed": 2.32}},
-        {"id": "grenze0", "name": "Grenzgang: Fahrwerk und Ueberdruck", "text": "+0,07 m Weg, +0,76 Schaden.", "add": {"distance": 0.071, "damage": 0.76}},
-        {"id": "kniff1", "name": "Kesselkniff: Ueberdruck", "text": "+4,64 m/s Geschosstempo, +0,38 Schaden.", "add": {"projectileSpeed": 4.64, "damage": 0.38}},
-        {"id": "meister1", "name": "Meisterschaft: Ueberdruck", "text": "+0,76 Schaden, +0,27 Zielsuche.", "add": {"damage": 0.76, "homing": 0.27}},
-        {"id": "wagnis1", "name": "Offene Klappe", "text": "+1,51 Schaden, -2,56 m Reichweite.", "add": {"damage": 1.51, "range": -2.56}},
-        {"id": "knockback", "name": "Kessel-Prellkraft", "text": "+0,12 m Rueckstoss.", "add": {"knockback": 0.12}},
-        {"id": "grenze1", "name": "Grenzgang: Ueberdruck und Kuehlung", "text": "+0,76 Schaden, -1,24 s Abklingzeit.", "add": {"damage": 0.76, "cooldown": -1.24}},
-        {"id": "kniff2", "name": "Kesselkniff: Kuehlung", "text": "+0,24 m Rueckstoss, -0,62 s Abklingzeit.", "add": {"knockback": 0.24, "cooldown": -0.62}},
-        {"id": "meister2", "name": "Meisterschaft: Kuehlung", "text": "-1,24 s Abklingzeit, +0,76 Schaden.", "add": {"cooldown": -1.24, "damage": 0.76}},
-        {"id": "wagnis2", "name": "Verzogener Lauf", "text": "+1,51 Schaden, -2,56 m Reichweite.", "add": {"damage": 1.51, "range": -2.56}},
-        {"id": "grenze2", "name": "Grenzgang: Kuehlung und Fahrwerk", "text": "-1,24 s Abklingzeit, +0,07 m Weg.", "add": {"cooldown": -1.24, "distance": 0.071}},
-        {"id": "kniff0", "name": "Kesselkniff: Fahrwerk", "text": "+2,24 m Reichweite, +0,04 m Weg.", "add": {"range": 2.24, "distance": 0.036}}
+        {
+          "id": "zone_radius",
+          "name": "Bomben-Siebenmeile",
+          "text": "+0,03 m groessere Zone.",
+          "add": {
+            "zone.radius": 0.025
+          }
+        },
+        {
+          "id": "cooldown",
+          "name": "Bomben-Schwungrad",
+          "text": "-0,62 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.62
+          }
+        },
+        {
+          "id": "range",
+          "name": "Bomben-Langlauf",
+          "text": "+1,1 m Reichweite.",
+          "add": {
+            "range": 1.1
+          }
+        },
+        {
+          "id": "meister0",
+          "name": "Meisterschaft: Elektrizitaet",
+          "text": "+0,05 m groessere Zone, -1,2 s Abklingzeit.",
+          "add": {
+            "zone.radius": 0.05,
+            "cooldown": -1.2
+          }
+        },
+        {
+          "id": "wagnis0",
+          "name": "Rote Nadel",
+          "text": "+0,1 m groessere Zone, -2,9 Schaden der Zone.",
+          "add": {
+            "zone.radius": 0.098,
+            "zone.damage": -2.9
+          }
+        },
+        {
+          "id": "zone_damage",
+          "name": "Bomben-Biss",
+          "text": "+0,68 Schaden der Zone.",
+          "add": {
+            "zone.damage": 0.68
+          }
+        },
+        {
+          "id": "zone_radius_b",
+          "name": "Bomben-Spuerkompass",
+          "text": "+0,03 m groessere Zone.",
+          "add": {
+            "zone.radius": 0.033
+          }
+        },
+        {
+          "id": "range_b",
+          "name": "Bomben-Treibladung",
+          "text": "+0,93 m Reichweite.",
+          "add": {
+            "range": 0.93
+          }
+        },
+        {
+          "id": "grenze0",
+          "name": "Grenzgang: Elektrizitaet und Schwarzpulver",
+          "text": "+0,05 m groessere Zone, +1,4 Schaden der Zone.",
+          "add": {
+            "zone.radius": 0.05,
+            "zone.damage": 1.4
+          }
+        },
+        {
+          "id": "kniff1",
+          "name": "Bombenkniff: Schwarzpulver",
+          "text": "+1,9 m Reichweite, +0,68 Schaden der Zone.",
+          "add": {
+            "range": 1.9,
+            "zone.damage": 0.68
+          }
+        },
+        {
+          "id": "meister1",
+          "name": "Meisterschaft: Schwarzpulver",
+          "text": "+1,4 Schaden der Zone, +0,07 m groessere Zone.",
+          "add": {
+            "zone.damage": 1.4,
+            "zone.radius": 0.068
+          }
+        },
+        {
+          "id": "wagnis1",
+          "name": "Offene Klappe",
+          "text": "+2,7 Schaden der Zone, -2,6 m Reichweite.",
+          "add": {
+            "zone.damage": 2.7,
+            "range": -2.6
+          }
+        },
+        {
+          "id": "zone_damage_b",
+          "name": "Bomben-Prellkraft",
+          "text": "+0,6 Schaden der Zone.",
+          "add": {
+            "zone.damage": 0.6
+          }
+        },
+        {
+          "id": "grenze1",
+          "name": "Grenzgang: Schwarzpulver und Technologie",
+          "text": "+1,4 Schaden der Zone, -1,2 s Abklingzeit.",
+          "add": {
+            "zone.damage": 1.4,
+            "cooldown": -1.2
+          }
+        },
+        {
+          "id": "kniff2",
+          "name": "Bombenkniff: Technologie",
+          "text": "+1,2 Schaden der Zone, -0,62 s Abklingzeit.",
+          "add": {
+            "zone.damage": 1.2,
+            "cooldown": -0.62
+          }
+        },
+        {
+          "id": "meister2",
+          "name": "Meisterschaft: Technologie",
+          "text": "-1,2 s Abklingzeit, +1,4 Schaden der Zone.",
+          "add": {
+            "cooldown": -1.2,
+            "zone.damage": 1.4
+          }
+        },
+        {
+          "id": "wagnis2",
+          "name": "Verzogener Lauf",
+          "text": "+2,7 Schaden der Zone, -2,6 m Reichweite.",
+          "add": {
+            "zone.damage": 2.7,
+            "range": -2.6
+          }
+        },
+        {
+          "id": "grenze2",
+          "name": "Grenzgang: Technologie und Elektrizitaet",
+          "text": "-1,2 s Abklingzeit, +0,05 m groessere Zone.",
+          "add": {
+            "cooldown": -1.2,
+            "zone.radius": 0.05
+          }
+        },
+        {
+          "id": "kniff0",
+          "name": "Bombenkniff: Elektrizitaet",
+          "text": "+2,2 m Reichweite, +0,03 m groessere Zone.",
+          "add": {
+            "range": 2.2,
+            "zone.radius": 0.025
+          }
+        }
       ],
       "web": [
-        "distance * distance cooldown * cooldown range * meister0",
-        "cooldown distance range cooldown distance range cooldown distance wagnis0",
-        "distance damage cooldown homing * range projectileSpeed distance grenze0",
-        "projectileSpeed homing damage projectileSpeed homing damage projectileSpeed homing kniff1",
-        "damage * damage homing * homing projectileSpeed * meister1",
-        "homing damage projectileSpeed homing damage projectileSpeed homing damage wagnis1",
-        "damage cooldown homing damage * projectileSpeed knockback damage grenze1",
-        "knockback damage cooldown knockback damage cooldown knockback damage kniff2",
-        "cooldown * cooldown damage * damage knockback * meister2",
-        "damage cooldown knockback damage cooldown knockback damage cooldown wagnis2",
-        "cooldown distance damage cooldown * knockback range cooldown grenze2",
-        "range cooldown distance range cooldown distance range cooldown kniff0"
+        "zone_radius * zone_radius cooldown * cooldown range * meister0",
+        "cooldown zone_radius range cooldown zone_radius range cooldown zone_radius wagnis0",
+        "zone_radius zone_damage cooldown zone_radius_b * range range_b zone_radius grenze0",
+        "range_b zone_radius_b zone_damage range_b zone_radius_b zone_damage range_b zone_radius_b kniff1",
+        "zone_damage * zone_damage zone_radius_b * zone_radius_b range_b * meister1",
+        "zone_radius_b zone_damage range_b zone_radius_b zone_damage range_b zone_radius_b zone_damage wagnis1",
+        "zone_damage cooldown zone_radius_b zone_damage * range_b zone_damage_b zone_damage grenze1",
+        "zone_damage_b zone_damage cooldown zone_damage_b zone_damage cooldown zone_damage_b zone_damage kniff2",
+        "cooldown * cooldown zone_damage * zone_damage zone_damage_b * meister2",
+        "zone_damage cooldown zone_damage_b zone_damage cooldown zone_damage_b zone_damage cooldown wagnis2",
+        "cooldown zone_radius zone_damage cooldown * zone_damage_b range cooldown grenze2",
+        "range cooldown zone_radius range cooldown zone_radius range cooldown kniff0"
       ],
       "stats": [
         "speed recovery speed recovery speed recovery speed recovery speed",

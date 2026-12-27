@@ -55,9 +55,12 @@ float flourishLife(BodyFlourish kind);
 void appendFlourish(BodyFlourish kind, const EffectAnchor& anchor, mm::Vec3 by, float age, std::vector<mm::EffectShape>& out);
 
 void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
+/** A bomb too big for sparks alone: fire dome, blast wave and a rising head of smoke, `reach` metres wide. */
+constexpr float GREAT_BLAST_SECONDS = 1.5f;
+void appendGreatBlast(std::vector<mm::EffectShape>& out, mm::Vec3 at, float reach, float age);
 /** Whoever shows a whole legendary set breathes in the colours of its boss. */
 void appendFullLook(int collection, float time, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
-void appendProjectileEffect(AbilityId id, mm::Vec3 pos, float yaw, std::vector<mm::EffectShape>& out);
+void appendProjectileEffect(AbilityId id, mm::Vec3 pos, float yaw, std::vector<mm::EffectShape>& out, float thick = 1);
 /** The energy gathering around a body that charges an ability: a preview of the blade growing with `charge` (0..1). */
 void appendChargeEffect(const SkillDef& def, float charge, float seconds, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
 /** The direction an ability was evolved furthest in, -1 for none. */
@@ -69,7 +72,7 @@ float zoneReach(const AbilityZone& zone);
 
 /** A blade wave in flight: a crescent leading, two fainter echoes behind it, thinning out over the last metres. */
 void appendBladeWave(const SkillDef& def, mm::Vec3 pos, float yaw, float width, float tilt, float metresLeft, std::vector<mm::EffectShape>& out);
-void appendProjectileEffect(const SkillDef& def, int generation, mm::Vec3 pos, float yaw, std::vector<mm::EffectShape>& out);
+void appendProjectileEffect(const SkillDef& def, int generation, mm::Vec3 pos, float yaw, std::vector<mm::EffectShape>& out, float thick = 1);
 
 /** Debug view: planned path of every movement stage, reach and cones, evasive window, markers and evolved radii of a running ability. */
 void appendAbilityDebug(const Actor& a, std::vector<mm::EffectShape>& out);

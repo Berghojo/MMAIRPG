@@ -347,6 +347,10 @@ void Game::throwBody(const Actor& a, Vec3 blow, float damage) {
 
 Vec3 Game::thrownOffset(const Actor& a, const ActorFx& fx) const {
     constexpr float THROW_SECONDS = 0.55f, HOP_SHARE = 0.22f;
+    if (a.fx.tossTime > 0 && a.fx.tossSpan > 0) {
+        const float left = a.fx.tossTime / a.fx.tossSpan;
+        return {0, 4 * a.fx.tossHeight * left * (1.0f - left), 0};
+    }
     if (a.alive() || fx.throwMetres <= 0) return {};
     const float t = std::clamp(a.deadTime / THROW_SECONDS, 0.0f, 1.0f);
     const float gone = fx.throwMetres * (1.0f - (1.0f - t) * (1.0f - t));

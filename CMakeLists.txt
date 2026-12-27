@@ -110,7 +110,7 @@ add_library(mm_game_logic STATIC
   game/content/carved_body.cpp
   game/content/garment_asset.cpp
   game/content/weapons.cpp
-  game/content/projectile_props.cpp game/content/ability_effects.cpp game/content/battle_drama.cpp game/content/element_effects.cpp
+  game/content/projectile_props.cpp game/content/ability_effects.cpp game/content/current_effects.cpp game/content/battle_drama.cpp game/content/element_effects.cpp
   game/content/armour_heavy.cpp
   game/content/armour_light.cpp
   game/content/armour_assets.cpp
@@ -150,7 +150,8 @@ add_library(mm_game_logic STATIC
   game/sim/npc_anim.cpp
   game/sim/clip_anim.cpp
   game/sim/ability.cpp game/sim/classes.cpp
-  game/sim/ability_run.cpp game/sim/ability_movement.cpp game/sim/ability_triggers.cpp game/sim/legendary_defs.cpp game/sim/equipment.cpp game/sim/legendary_rewards.cpp game/sim/ability_library.cpp game/sim/ability_composer.cpp game/sim/skill_points.cpp game/sim/training_arena.cpp game/sim/combat_net.cpp game/sim/skill_anim.cpp
+  game/sim/ability_run.cpp game/sim/ability_movement.cpp game/sim/ability_triggers.cpp game/sim/ability_machines.cpp game/sim/rope_ride.cpp
+  game/sim/hook_drones.cpp game/sim/thunder_field.cpp game/sim/legendary_defs.cpp game/sim/equipment.cpp game/sim/legendary_rewards.cpp game/sim/ability_library.cpp game/sim/ability_composer.cpp game/sim/skill_points.cpp game/sim/training_arena.cpp game/sim/combat_net.cpp game/sim/skill_anim.cpp
   game/sim/party.cpp
   game/sim/skills.cpp
   game/sim/enemy_anim.cpp
@@ -171,6 +172,7 @@ add_library(mm_game_logic STATIC
   game/sim/district_world.cpp
   game/sim/colossal_sim.cpp game/sim/colossal_walk.cpp game/sim/boss_navigation.cpp game/sim/open_way.cpp game/sim/reconstruction.cpp game/sim/event_store.cpp game/sim/event_orchestration.cpp game/content/boss_route.cpp
   game/sim/sector_collision.cpp
+  game/content/companion_bodies.cpp
   game/content/enemy_rig.cpp
   game/content/titan_legs.cpp game/content/titan_figure.cpp
   game/sim/bots.cpp game/sim/footing.cpp

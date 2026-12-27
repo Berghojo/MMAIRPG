@@ -68,7 +68,7 @@ und Bruecken mischen diese Themen ohne Ueberladung (`EvolutionLook::theme`, `Evo
 | Bollwerk | Kesselritter | Dampfschub (Dampfstoss) | Kesselglut (Glutfunken, Riss) | Messingbastion (Messingkranz) |
 | Feldscher | Feldarzt | Lebenswind (Lichtband, Schritt) | Sonnenbann (Sonnenstrahlen) | Schutzsegen (Heilkreuze, Kreis) |
 | Klinge | Gassenschlaechter | Trugphantom (Schattenecho) | Blutklinge (Klingenbogen) | Nachtschleier (Schattennebel) |
-| Schuetze | Aetherschuetze | Soglauf (Soglinien) | Aetherladung (Funkenblitz) | Uhrwerk (Visierring) |
+| Schuetze | Aetherschuetze | Elektrizitaet (Soglinien) | Schwarzpulver (Funkenblitz) | Technologie (Visierring) |
 | Ronin | Aethersamurai | Dampfpfad (Windfaeden, Dampfschwaden) | Hitzepfad (Glutbogen, Flammen) | Kaeltepfad (Mondsiegel, Eis) |
 
 ## Im Spiel
@@ -106,6 +106,7 @@ Besondere Zahlen: `charges` (Aufladungen, jede kommt einzeln nach einer Abklingz
 die der zweite Druck warten darf; der erste loest `on: prelude` am Ziel aus), `surge` (hoechstens so viele weitere Hiebe, einer je zwei getroffene Gegner), `markTime` (Dampfmal).
 Hitze: Ausloeser `flight` (entlang der fliegenden Klinge), `armor_end`, `overheated`; Wirkungen `ignite` (`burn`, `burnTime`), `consume` (`seconds` kuerzere Abklingzeit), `overheat` (`damage`, `seconds`);
 Zonen `fire` und `rift` mit `growth`/`growSeconds` (Wachstum), `fuse` (Zuendzeit), `fuel` (Schaden je Brennendem). Den Klang waehlt `evolvedSound` nach der Wirkung.
+Zone `mine`: nach `fuse` scharf, geht unter dem ersten Gegner hoch, `maxAlive` zugleich. Zone `airstrike`: ab `fuse` alle `tick` s eine Bombe, `spacing` m auseinander; `atTarget` legt sie auf das Ziel, sonst `ahead` m voraus. Bewegung `grapple`: Haken zum Ziel, zur ersten Wand oder auf das Dach darueber. Wert `falloff`: Anteil des Schadens am Rand der Reichweite. `charge.pierce`: Gegner, die ein voll geladener Schuss durchschlaegt.
 
 Der Lader ist streng: unbekannte Schluessel, doppelte ids, fehlende Vorgaenger oder Raenge ohne Wirkung werden mit Pfad
 gemeldet und die Datei abgelehnt. Eine neue Richtung braucht nur JSON. Eine neue Grundfaehigkeit braucht zusaetzlich einen

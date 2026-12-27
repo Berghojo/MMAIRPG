@@ -151,6 +151,7 @@ Intent WorldSim::botIntent(Actor& a, float dt) {
     if (catchUp(a)) return {};
     Intent in = decide(a, dt);
     leapLedge(a, in);
+    considerRope(a, in);
     return in;
 }
 
@@ -240,7 +241,8 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
     };
     constexpr float BOT_CHARGE = 0.7f, HURRIED_CHARGE = 0.25f, FOE_TOO_CLOSE = 3.5f;
     if (const SkillDef* sk = runningAbility(a); sk && sk->charge.active() && !a.ability.released && focus) {
-        const float wanted = (fd < FOE_TOO_CLOSE ? HURRIED_CHARGE : BOT_CHARGE) * sk->charge.seconds;
+        const bool pours = sk->beam > 0 && fd >= FOE_TOO_CLOSE && fd < 0.8f * sk->range;
+        const float wanted = pours ? sk->charge.seconds + sk->beamSeconds : (fd < FOE_TOO_CLOSE ? HURRIED_CHARGE : BOT_CHARGE) * sk->charge.seconds;
         in.heldSkill = a.ability.held < wanted ? a.ability.slot : -1;
         in.aim = norm(flat(focus->anim.pos) - me);
     }
@@ -318,12 +320,14 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
             }
             case ClassId::Schuetze: {
                 const bool burst = focus->kind == EnemyKind::Boss || focus->kind == EnemyKind::Brute || enemies >= 4;
-                if (dn < 3.2f && ready(3)) cast(3, nearest);
-                else if (dn < 2.5f && nearest->target == a.id && ready(2)) {
-                    cast(2, nullptr);
-                    in.move = norm(me - flat(nearest->anim.pos));
-                } else if (burst && fd < cd.skills[4].range * 0.6f && ready(4)) cast(4, focus);
-                else if (fd < cd.skills[1].zone.radius - 3.0f && ready(1)) cast(1, focus);
+                const float buckshot = cd.skills[2].radius;
+                const AbilityZone* field = fieldToCollapse(a, 4);
+                const auto inside = [&](const Actor& o) { return o.faction != a.faction && o.reachable() && o.instance == a.instance && length(flat(o.anim.pos) - flat(field->pos)) <= chargedReach(*field); };
+                if (field && field->time > 3.5f && std::any_of(actors_.begin(), actors_.end(), inside)) in.skill = 4;
+                else if (dn < 0.5f * buckshot && ready(2)) cast(2, nearest);
+                else if (burst && fd < cd.skills[4].range * 0.8f && ready(4)) cast(4, focus);
+                else if (dn < 7.0f && dn > 2.0f && nearest->target == a.id && ready(1)) cast(1, nearest);
+                else if (fd > 12.0f && fd < cd.skills[3].range && focus->hp < focus->maxHp * 0.3f && enemies <= 1 && !fleeing && ready(3)) cast(3, focus);
                 else if (fd < cd.skills[0].range - 4.0f && ready(0)) cast(0, focus);
                 break;
             }

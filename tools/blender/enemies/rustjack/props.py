@@ -52,7 +52,7 @@ def junk_pile():
     flag = mk.shell(lambda u, v: (Vector((-0.12 + 0.62 * u + 0.0 * v, 1.62 - (0.46 - jag(round(u * 8))) * v - 0.05 * u, -0.355 + 0.05 * math.sin(u * 5.0 + v))), Vector((0, 0, 1))), 8, 4, 0.008)
     prop.put(flag, "cloth_red")
     prop.put(gear(0.10, 9, 0.010, on((0.16, 1.42, -0.300), (0, 0, 1))), "brass", 1)
-    return prop, 0, (5200, 2200, 700)
+    return prop, 0, (13000, 3520, 1400)
 
 
 def snap_trap():
@@ -72,7 +72,7 @@ def snap_trap():
         prop.put(mk.sweep(0.008, coil, 5), "brass", 0)
     prop.put(mk.lathe([(0, 0.0), (0.105, 0.0), (0.105, 0.030), (0.075, 0.048), (0, 0.048)], 14, UP), "brass")
     prop.put(crystal_shards(0.62, Matrix.Translation((0, 0.040, 0))), "crystal")
-    return prop, 1, (3000, 1400, 420)
+    return prop, 1, (7500, 2240, 840)
 
 
 def scrap_lump():
@@ -82,7 +82,7 @@ def scrap_lump():
     prop.put(ellipsoid((0, 0, 0), (0.085, 0.075, 0.080), 9, 6), "iron")
     for d in ((1, 0.5, 0.1), (-0.8, 0.7, 0.4), (0.1, -1, 0.5), (-0.4, 0.2, -1.0), (0.5, 0.6, -0.6)):
         prop.put([mk.tube(0.020, 0.0, 0.150, 6, 0.0, mk.frame((0, 0, 0), d)), mk.tube(0.034, 0.140, 0.170, 6, 0.004, mk.frame((0, 0, 0), d))], "iron", 1)
-    return prop, 2, (1600, 700, 240)
+    return prop, 2, (4000, 1120, 480)
 
 
 def signal_crystal():
@@ -95,7 +95,7 @@ def signal_crystal():
         d = Vector((math.cos(a), 0, math.sin(a)))
         prop.put(mk.sweep(0.009, [d * 0.080 + Vector((0, -0.05, 0)), d * 0.102 + Vector((0, 0.04, 0)), d * 0.070 + Vector((0, 0.12, 0))], 5), "brass", 1)
     prop.put(crystal_shards(1.55, Matrix.Translation((0, -0.06, 0))), "crystal")
-    return prop, 3, (1200, 600, 220)
+    return prop, 3, (3000, 960, 440)
 
 
 BUILDERS = {f.__name__: f for f in (junk_pile, snap_trap, scrap_lump, signal_crystal)}

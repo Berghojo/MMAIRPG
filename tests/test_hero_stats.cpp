@@ -85,7 +85,7 @@ TEST("Heldenwerte: ein Fluch senkt Ruestung, Tempo und Abklingen") {
 TEST("Heldenwerte: abgelaufene Wirkungen zaehlen nicht mehr") {
     Actor hero = heroWith("alle,fluch");
     SkillEffects& fx = hero.fx;
-    fx.powerTime = fx.guardTime = fx.hasteTime = fx.slowTime = fx.stallTime = 0;
+    fx.powerTime = fx.guardTime = fx.hasteTime = fx.slowTime = fx.stallTime = fx.surgeTime = 0;
     fx.regenTicks = 0, fx.shield = 0, fx.curse = {};
     for (const StatValue& value : game::heroStats(hero)) CHECK(!value.raised() && !value.lowered());
 }
@@ -100,6 +100,11 @@ TEST("Heldenwerte: Zahlen stimmen mit der Wirkung ueberein und sind lesbar") {
     CHECK_EQ(game::heroStatText(HeroStat::CritChance, 20), std::string("20 %"));
     CHECK_EQ(game::heroStatText(HeroStat::Speed, 6.6f), std::string("6.6"));
     CHECK_EQ(game::heroStatText(HeroStat::Armor, 48), std::string("48"));
+    const Actor charged = heroWith("ladung");
+    const StatValue chance = statOf(charged, HeroStat::CritChance), harder = statOf(charged, HeroStat::CritDamage);
+    CHECK(chance.raised() && harder.raised());
+    CHECK_NEAR(chance.now - chance.base, 20.0f, 1e-3f);
+    CHECK_NEAR(harder.now - harder.base, 40.0f, 1e-3f);
     SkillEffects none;
     CHECK(!game::parseEffects("quatsch", 100, none));
 }

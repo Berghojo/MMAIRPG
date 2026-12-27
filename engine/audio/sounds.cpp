@@ -490,6 +490,8 @@ const char* sfxName(Sfx s) {
         "steam_cloud", "fire_ignite", "fire_consume", "fire_overheat", "fire_blast", "magma_open", "rift_tear", "rift_blast",
         "frost_burst", "ice_wall", "ice_ground", "storm_burst", "nature_burst", "shadow_burst",
         "ice_freeze", "ice_shatter", "ice_clone", "ice_swap", "ice_still", "ice_sheathe", "ice_collapse",
+        "mine_set", "cast_pump", "buckshot", "hook_throw", "hook_land", "bomb_fall",
+        "sky_bolt", "pole_clash", "live_rope", "drone_launch", "golem_slam", "buck_return",
         "loop_world", "loop_city", "loop_undercity", "loop_vent", "loop_rain", "loop_murmur",
         "loop_waves", "loop_birds", "loop_crickets"};
     static_assert(sizeof(names) / sizeof(names[0]) == size_t(Sfx::Count));
@@ -526,7 +528,19 @@ Sfx synthesisOf(Sfx s) {
         case Sfx::CastAetherInfusion: return Sfx::SkHeal;
         case Sfx::CastBeacon: return Sfx::SkHealArea;
         case Sfx::CastWard: return Sfx::SkGuard;
+        case Sfx::MineSet:
+        case Sfx::CastPump:
+        case Sfx::HookThrow:
         case Sfx::CastDrone: return Sfx::RifleVent;
+        case Sfx::Buckshot: return Sfx::SkShot;
+        case Sfx::HookLand: return Sfx::Land;
+        case Sfx::BombFall: return Sfx::TelegraphWarn;
+        case Sfx::SkyBolt: return Sfx::GrenadeBlast;
+        case Sfx::PoleClash: return Sfx::HitMetal;
+        case Sfx::LiveRope: return Sfx::Ricochet;
+        case Sfx::DroneLaunch: return Sfx::RifleVent;
+        case Sfx::GolemSlam: return Sfx::GrenadeBlast;
+        case Sfx::BuckReturn: return Sfx::Swing2;
         case Sfx::CastConcussive: return Sfx::SkVent;
         case Sfx::CastBarrage: return Sfx::SkShot;
         case Sfx::CastGreatArc: return Sfx::SkCharge;

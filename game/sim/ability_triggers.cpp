@@ -23,6 +23,7 @@ constexpr float LARGEST_SHIELD_SHARE = 0.5f;
 constexpr float NODE_REACH = 18.0f;
 constexpr float PULL_STOPS_AT = 0.9f;
 constexpr float CHAIN_LOSS = 0.85f;
+constexpr float FULL_CHARGE = 0.99f;
 constexpr float HOMING_REACH = 14.0f;
 constexpr float HOMING_CONE = 1.1f;
 constexpr size_t MOST_PROJECTILES_PER_OWNER = 96;
@@ -30,7 +31,7 @@ constexpr size_t MOST_PROJECTILES_PER_OWNER = 96;
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
 bool hostileTo(const Actor& a, const Actor& o) { return o.faction != a.faction && o.reachable() && o.instance == a.instance; }
 bool partyAlly(const Actor& a, const Actor& o) { return o.faction == a.faction && (o.slot >= 0 || o.id == a.id) && o.instance == a.instance; }
-bool isNode(ZoneKind kind) { return kind == ZoneKind::Drone || kind == ZoneKind::Scout || kind == ZoneKind::Relay; }
+bool isNode(ZoneKind kind) { return kind == ZoneKind::Drone || kind == ZoneKind::Scout || kind == ZoneKind::Relay || kind == ZoneKind::Wingman || kind == ZoneKind::Lens; }
 }  // namespace
 
 Actor* WorldSim::nearestEnemy(const Actor& owner, Vec3 pos, float reach, int except) {
@@ -85,16 +86,17 @@ void WorldSim::raiseWarded(Actor& target, int attacker) {
     raise(target, TriggerEvent::Warded, {sk, slot, target.anim.pos, from ? unitOr(flat(from->anim.pos) - flat(target.anim.pos), facing) : facing, attacker, 0, 1});
 }
 
-void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool announce) {
+void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool announce, bool due) {
     if (predicting_ || index < 0) return;
     const AbilityTrigger& t = m.def.triggers[size_t(index)];
-    if (m.generation > t.depth) return;
+    if (m.generation > t.depth || (t.full && m.charge < FULL_CHARGE)) return;
     uint8_t& fired = owner.triggered[size_t(m.slot)][size_t(index)];
-    if (t.limit > 0 && fired >= t.limit) return;
+    if (t.limit > 0 && fired >= t.limit && !due) return;
     const bool lent = owner.fx.armorBy != 0 && owner.fx.armorBy != owner.id && m.def.id == owner.fx.armorFrom;
-    if (fired < UINT8_MAX && !lent) ++fired;
+    if (fired < UINT8_MAX && !lent && !due) ++fired;
+    if (t.later > 0 && !due) return postpone(owner, m, index, t.later);
     const Actor* burning = t.effect == TriggerEffect::Consume ? find(m.subject) : nullptr;
-    if (announce && (t.effect != TriggerEffect::Consume || (burning && burning->fx.bleedTime > 0))) {
+    if (announce && t.on != TriggerEvent::Passive && (t.effect != TriggerEffect::Consume || (burning && burning->fx.bleedTime > 0))) {
         CombatEvent e{CombatEvent::Evolved, owner.id, m.subject, t.damage, m.where, m.slot, AttackStyle::Sword, uint8_t(index), m.def.build};
         e.from = owner.anim.pos;
         e.ability = m.def.id;
@@ -103,6 +105,7 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
     }
     switch (t.effect) {
         case TriggerEffect::Burst:
+            igniteDuds(owner.instance, m.where, t.radius);
             for (Actor& o : actors_) {
                 const Vec2 way = flat(o.anim.pos) - flat(m.where);
                 if (!hostileTo(owner, o) || length(way) > t.radius + std::max(ACTOR_RADIUS * o.anim.scale, colossalGirth(o))) continue;
@@ -125,13 +128,25 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
                 applyControl(owner.id, o, t.stun, t.slow, t.slowTime, std::min(t.amount, std::max(0.0f, distance - PULL_STOPS_AT)), inward);
             }
             break;
-        case TriggerEffect::Zone: {
-            const ZoneDef& zone = m.def.zones[size_t(t.zone)];
-            Vec3 at = zone.atStart && owner.ability.active() ? owner.ability.origin : m.where;
-            if (const Vec2 ahead = flat(at) + m.direction * zone.ahead; zone.ahead > 0 && walkable(owner, ahead.x, ahead.y)) at = {ahead.x, at.y, ahead.y};
-            placeZone(owner, m.def, m.slot, t.zone + 1, {at.x, zone.kind == ZoneKind::Clones ? owner.anim.pos.y : ground_.height(at.x, at.z, at.y), at.z}, std::atan2(m.direction.x, m.direction.y), bornZones_);
+        case TriggerEffect::Zone: openZones(owner, m, t); break;
+        case TriggerEffect::Swarm: releaseSwarm(owner, m, t); break;
+        case TriggerEffect::Deploy: {
+            const Vec2 aside = rightOf(m.direction) * t.amount, at = flat(m.where) + aside, opposite = flat(m.where) - aside;
+            const Vec2 free = walkable(owner, at.x, at.y) ? at : walkable(owner, opposite.x, opposite.y) ? opposite : flat(m.where);
+            placeZone(owner, m.def, m.slot, 0, {free.x, ground_.height(free.x, free.y, m.where.y), free.y}, std::atan2(m.direction.x, m.direction.y), bornZones_);
             break;
         }
+        case TriggerEffect::Tether:
+            if (Actor* victim = find(m.subject); victim && hostileTo(owner, *victim)) {
+                SkillEffects& fx = victim->fx;
+                if (fx.tetherTime > 0 && fx.tetherBy == owner.id) {
+                    fx.tetherTime = 0;
+                    raise(owner, TriggerEvent::TetherEnd, {m.def, m.slot, victim->anim.pos, m.direction, victim->id, 1, m.share});
+                    if (!victim->alive()) break;
+                }
+                fx.tetherTime = t.seconds, fx.tetherBeat = 0, fx.tetherBy = owner.id, fx.tetherSlot = m.slot, fx.tetherTrigger = index, fx.tetherFrom = m.def.id, fx.tetherBuild = m.def.build;
+            }
+            break;
         case TriggerEffect::Echo: repeatThroughNodes(owner, m, t); break;
         case TriggerEffect::Refund:
             owner.cooldown[size_t(m.slot)] = std::max(0.0f, owner.cooldown[size_t(m.slot)] - t.seconds);
@@ -171,6 +186,80 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
             if (owner.ability.slot == m.slot) owner.ability.answer = m.direction, owner.ability.answerLeft = t.amount;
             break;
     }
+}
+
+void WorldSim::postpone(const Actor& owner, const EvolvedMoment& m, int trigger, float seconds, bool meeting) {
+    const float charge = m.charge <= 0 && owner.ability.active() && owner.ability.slot == m.slot ? owner.ability.charge : m.charge;
+    pendingEffects_.push_back({owner.id, m.slot, m.def.id, m.def.build, m.where, m.direction, m.subject, m.generation, m.share, charge, seconds, trigger, meeting});
+}
+
+void WorldSim::updatePendingEffects(float dt) {
+    for (PendingEffect& p : pendingEffects_) p.fuse -= dt;
+    dueEffects_.clear();
+    std::copy_if(pendingEffects_.begin(), pendingEffects_.end(), std::back_inserter(dueEffects_), [](const PendingEffect& p) { return p.fuse <= 0; });
+    std::erase_if(pendingEffects_, [](const PendingEffect& p) { return p.fuse <= 0; });
+    for (const PendingEffect& p : dueEffects_) {
+        Actor* owner = find(p.owner);
+        if (!owner || !owner->alive()) continue;
+        const EvolvedMoment moment{abilityDef(p.ability, p.build), p.slot, p.where, p.direction, p.subject, p.generation, p.share, p.charge};
+        if (p.meeting) announceMeeting(*owner, moment, p.trigger);
+        else runTrigger(*owner, moment, p.trigger, true, true);
+    }
+}
+
+void WorldSim::openZones(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t) {
+    constexpr float UNFOLDED = 0.3f, STAYS_UNFOLDED = 1.0f, BELOW_HANGING = 3.6f;
+    const ZoneDef& zone = m.def.zones[size_t(t.zone)];
+    const float yaw = std::atan2(m.direction.x, m.direction.y) + zone.turn;
+    const auto open = [&](Vec3 at) {
+        placeZone(owner, m.def, m.slot, t.zone + 1, {at.x, zone.kind == ZoneKind::Clones || (zone.kind == ZoneKind::Hauler && owner.ability.hangs) ? owner.anim.pos.y - (zone.kind == ZoneKind::Hauler ? BELOW_HANGING : 0.0f) : ground_.height(at.x, at.z, at.y), at.z}, yaw, bornZones_);
+        if (zone.solo > 0 || zone.kind == ZoneKind::Spotter)
+            bornZones_.back().solo = std::any_of(zones_.begin(), zones_.end(), [&](const AbilityZone& z) { return z.owner == owner.id && z.ability == m.def.id && z.solo && (z.part == 0 || z.kind == ZoneKind::Spotter); });
+    };
+    if (zone.kind == ZoneKind::Wingman || zone.kind == ZoneKind::Screen || zone.kind == ZoneKind::Layer) {
+        int flying = 0;
+        for (AbilityZone& z : zones_)
+            if (z.owner == owner.id && z.ability == m.def.id && z.part == t.zone + 1) z.time = std::min(z.time, t.on == TriggerEvent::Passive ? STAYS_UNFOLDED : UNFOLDED), ++flying;
+        for (int k = flying; k < t.count; ++k) open(owner.anim.pos);
+        return;
+    }
+    for (int k = 0; t.count > 1 && k < t.count; ++k) {
+        const Vec2 out = headingOf(yaw + 2 * PI * float(k) / float(t.count)) * t.radius, at = flat(m.where) + out;
+        open(walkable(owner, at.x, at.y) ? Vec3{at.x, m.where.y, at.y} : m.where);
+    }
+    if (t.count > 1) return;
+    Vec3 at = zone.atStart && owner.ability.active() ? owner.ability.origin : m.where;
+    if (const Vec2 ahead = flat(at) + m.direction * zone.ahead; zone.ahead > 0 && walkable(owner, ahead.x, ahead.y)) at = {ahead.x, at.y, ahead.y};
+    open(at);
+}
+
+/** The bodies one chain of lightning has struck rush at each other; a moment later they meet. */
+void WorldSim::drawTogether(Actor& owner, const EvolvedMoment& m, int trigger, const std::vector<int>& struck) {
+    constexpr float MEETS = 0.24f, SHOWN = 0.45f;
+    Vec3 middle{};
+    int bodies = 0;
+    for (const int id : struck)
+        if (const Actor* o = find(id); o && hostileTo(owner, *o)) middle = middle + o->anim.pos, ++bodies;
+    if (bodies < 2) return;
+    middle = middle * (1.0f / float(bodies));
+    for (size_t k = 0; k < struck.size(); ++k) {
+        Actor* o = find(struck[k]);
+        if (!o || !hostileTo(owner, *o)) continue;
+        const Vec2 inward = flat(middle) - flat(o->anim.pos);
+        const float way = std::min(m.def.chainPull, std::max(0.0f, length(inward) - 0.5f * PULL_STOPS_AT));
+        if (k > 0) o->fx.chainTime = SHOWN, o->fx.chainBy = owner.id, o->fx.chainTo = struck[k - 1];
+        if (way <= 0) continue;
+        applyControl(owner.id, *o, 0, 0, 0, way, inward);
+        hurl(owner, *o, m.def.crash * outgoing(owner) * m.share, m.generation);
+    }
+    postpone(owner, {m.def, m.slot, middle, m.direction, 0, m.generation, m.share, m.charge}, trigger, MEETS, true);
+}
+
+void WorldSim::announceMeeting(const Actor& owner, const EvolvedMoment& m, int trigger) {
+    CombatEvent e{CombatEvent::EchoBlast, owner.id, 0, 0, m.where, m.slot, AttackStyle::Sword, uint8_t(trigger), m.def.build};
+    e.from = m.where;
+    e.ability = m.def.id;
+    events_.push_back(e);
 }
 
 /** A mark goes off once: when its bearer dies or a further blow of the armour's bearer detonates it. */
@@ -280,7 +369,7 @@ void WorldSim::raiseFlight(const Projectile& pr, float before) {
     for (int k = 0; k < sk.triggerCount; ++k) {
         const AbilityTrigger& t = sk.triggers[size_t(k)];
         if (t.on != TriggerEvent::Flight || int(pr.flown / t.every) <= int(before / t.every)) continue;
-        if (Actor* owner = find(pr.owner)) runTrigger(*owner, {sk, pr.skill, pr.pos, pr.dir, 0, pr.generation, pr.share}, k, true);
+        if (Actor* owner = find(pr.owner)) runTrigger(*owner, {sk, pr.skill, pr.pos, pr.dir, 0, pr.generation, pr.share, pr.charge}, k, true);
     }
 }
 
@@ -327,6 +416,7 @@ void WorldSim::evolvedHit(Actor& owner, Actor& victim, const EvolvedMoment& m, c
     setAlight(owner, victim, m.def, t.burn, t.burnTime);
     if (t.stun <= 0 && t.slow <= 0 && t.knockback <= 0) return;
     applyControl(owner.id, victim, t.stun, t.slow, t.slowTime, t.knockback, unitOr(flat(victim.anim.pos) - flat(m.where), m.direction));
+    if (t.knockback > 0) hurl(owner, victim, m.def.crash * outgoing(owner) * m.share, m.generation, &m.def, m.slot);
 }
 
 void WorldSim::evolvedVolley(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t) {
@@ -340,6 +430,7 @@ void WorldSim::evolvedVolley(Actor& owner, const EvolvedMoment& m, const Ability
         Projectile pr = abilityShot(owner, m.def, m.slot, rotateOnGround(m.direction, turn), t.damage * outgoing(owner) * m.share);
         pr.pos = {m.where.x, std::max(m.where.y, ground_.height(m.where.x, m.where.z, m.where.y) + SHOT_HEIGHT), m.where.z};
         pr.left = t.radius > 0 ? t.radius : VOLLEY_RANGE;
+        pr.pierces = 0;
         pr.generation = m.generation + 1;
         pr.rebounds = 0;
         if (startsInside) pr.hits.push_back(m.subject);
@@ -347,12 +438,52 @@ void WorldSim::evolvedVolley(Actor& owner, const EvolvedMoment& m, const Ability
     }
 }
 
+const AbilityZone* WorldSim::conductor(const Actor& owner, Vec3 from, float reach, const std::vector<int>& passed) const {
+    const AbilityZone* nearest = nullptr;
+    for (const AbilityZone& z : zones_) {
+        const ZoneDef& def = zoneDef(abilityDef(z.ability, z.build), z.part);
+        const float way = length(flat(z.pos) - flat(from));
+        if (z.kind != ZoneKind::Mine || z.owner != owner.id || z.instance != owner.instance || z.time < def.fuse || z.time >= def.life || way >= reach) continue;
+        if (std::find(passed.begin(), passed.end(), z.serial) == passed.end()) nearest = &z, reach = way;
+    }
+    return nearest;
+}
+
+/** The current of a chain also runs into comrades near any of its nodes: they crit more, crit harder and strike faster. */
+void WorldSim::chargeAllies(const Actor& owner, const EvolvedMoment& m, int trigger, const std::vector<Vec3>& nodes) {
+    for (Actor& o : actors_) {
+        if (!o.alive() || !partyAlly(owner, o)) continue;
+        const Vec3* source = nullptr;
+        float nearest = m.def.surgeReach;
+        for (const Vec3& node : nodes)
+            if (const float way = length(flat(o.anim.pos) - flat(node)); way < nearest) source = &node, nearest = way;
+        if (!source) continue;
+        SkillEffects& fx = o.fx;
+        fx.surgeTime = m.def.surgeTime, fx.surgeCrit = m.def.surgeCrit, fx.surgeCritDamage = m.def.surgeCritDamage, fx.surgeTempo = m.def.surgeTempo;
+        const Vec3 at = o.anim.pos + Vec3{0, SHOT_HEIGHT * o.anim.scale, 0};
+        CombatEvent e{CombatEvent::Evolved, owner.id, o.id, 0, at, m.slot, AttackStyle::Sword, uint8_t(trigger), m.def.build};
+        e.from = {source->x, std::max(source->y, at.y), source->z};
+        e.ability = m.def.id;
+        events_.push_back(e);
+    }
+}
+
 void WorldSim::evolvedChain(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t, int trigger) {
-    std::vector<int> struck;
+    constexpr float CONDUCTS_WITHIN = 11.0f, MOST_CURRENT = 2.5f, MINE_HEIGHT = 0.4f;
+    constexpr int LONGER_BY = 2;
+    std::vector<int> struck, passed;
+    std::vector<Vec3> nodes{m.where};
     if (m.subject) struck.push_back(m.subject);
     Vec3 from = m.where;
     float share = m.share;
-    for (int jump = 0; jump < t.count; ++jump) {
+    const auto flash = [&](int target, float amount, Vec3 at) {
+        CombatEvent e{CombatEvent::Evolved, owner.id, target, amount, at, m.slot, AttackStyle::Sword, uint8_t(trigger), m.def.build};
+        e.from = {from.x, std::max(from.y, at.y), from.z};
+        e.ability = m.def.id;
+        events_.push_back(e);
+        return e.from;
+    };
+    for (int jump = 0, jumps = t.count; jump < jumps; ++jump) {
         Actor* next = nullptr;
         float nearest = t.radius;
         for (Actor& o : actors_) {
@@ -360,19 +491,27 @@ void WorldSim::evolvedChain(Actor& owner, const EvolvedMoment& m, const AbilityT
             if (!hostileTo(owner, o) || distance >= nearest || std::find(struck.begin(), struck.end(), o.id) != struck.end()) continue;
             next = &o, nearest = distance;
         }
+        if (const AbilityZone* mine = m.def.conducts > 0 ? conductor(owner, from, next ? nearest : CONDUCTS_WITHIN, passed) : nullptr) {
+            flash(0, 0, mine->pos + Vec3{0, MINE_HEIGHT, 0});
+            passed.push_back(mine->serial);
+            nodes.push_back(mine->pos);
+            from = mine->pos;
+            share = std::min(share * (1.0f + m.def.conducts), MOST_CURRENT * m.share);
+            jumps += LONGER_BY;
+            continue;
+        }
         if (!next && jump == 0 && m.subject)
             if (Actor* alone = find(m.subject); alone && hostileTo(owner, *alone)) next = alone;
-        if (!next) return;
-        const Vec3 at = next->anim.pos + Vec3{0, SHOT_HEIGHT * next->anim.scale, 0};
-        CombatEvent e{CombatEvent::Evolved, owner.id, next->id, t.damage, at, m.slot, AttackStyle::Sword, uint8_t(trigger), m.def.build};
-        e.from = {from.x, std::max(from.y, at.y), from.z};
-        e.ability = m.def.id;
-        events_.push_back(e);
+        if (!next) break;
+        const Vec3 origin = flash(next->id, t.damage, next->anim.pos + Vec3{0, SHOT_HEIGHT * next->anim.scale, 0});
         struck.push_back(next->id);
+        nodes.push_back(next->anim.pos);
         from = next->anim.pos;
-        evolvedHit(owner, *next, {m.def, m.slot, e.from, m.direction, next->id, m.generation, share}, t);
+        evolvedHit(owner, *next, {m.def, m.slot, origin, m.direction, next->id, m.generation, share}, t);
         share *= CHAIN_LOSS;
     }
+    if (m.def.chainPull > 0) drawTogether(owner, m, trigger, struck);
+    if (m.def.surgeTime > 0) chargeAllies(owner, m, trigger, nodes);
 }
 
 void WorldSim::evolvedSupport(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t) {

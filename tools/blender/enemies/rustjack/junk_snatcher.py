@@ -210,4 +210,4 @@ def build():
 
 if __name__ == "__main__":
     mk.new_scene(1)
-    finish(build(), tile=0, budgets=(18000, 6500, 1800))
+    finish(build(), tile=0, budgets=(45000, 10400, 3600))

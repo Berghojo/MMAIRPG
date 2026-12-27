@@ -203,35 +203,38 @@ Ein Blender-Skript je Gegner unter `tools/blender/enemies/<fraktion>/` (`enemy_k
 `docs/ASSET_PIPELINE.md`: 19 Grundknochen (Laeufer mit `leg_{f,b}{l,r}_{1,2,3}` bekommen ihren eigenen Gang, `poseWalker`), dazu Mantel-, Schweif-, Sack- und Haengeknochen (`dangle_*`; `dangle_hand_l` haengt senkrecht aus der linken Hand, `hold_hand_l` haelt Stab oder Schild aufrecht, gleich wie der Arm steht, `dangle_hand_r` das Tau der rechten, `wing_l`/`wing_r` falten sich am Boden und spreizen sich im Flug, `orbit_<achse>_<knochen>_<n>` kreist, `float_<knochen>_<n>` wippt, `core` ersetzt den Koerper eines schwebenden Gegners), Netze `LOD0..LOD2`. Alle Gegner einer
 Fraktion teilen einen Atlas (Albedo, Normale, ORM, Glut), also ein Material und wenige Zeichenaufrufe.
 
+Alle Gegner stehen auf dem Koerper in `tools/blender/enemies/reference_body` (Stand 24.12.2026, 1,76 m). Der Koerper der Helden
+wurde danach schlanker und kleiner; ein frischer Export aus `mm_charview` wuerde die Gegner schmaler machen. Der Sturmgolem ist auf dem
+neueren Koerper gebaut: `MM_REFERENCE_BODY=<verz>/b0.obj` (aus `mm_charview --archetype 0 --naked --body-obj <verz>/b0.obj`).
+
 | | LOD0 | LOD1 | LOD2 |
 |---|---|---|---|
-| Schrottdieb | 18 000 | 6 500 | 1 800 |
-| Spaeher | 22 000 | 8 000 | 2 200 |
-| Kesselbrecher | 24 000 | 8 500 | 2 400 |
-| Schrottbaron | 28 000 | 9 500 | 2 800 |
-| Mooskappling | 18 000 | 6 500 | 1 800 |
-| Schilfgaenger | 22 000 | 8 000 | 2 200 |
-| Moorwaechter | 25 000 | 8 800 | 2 500 |
-| Moorhueter | 30 000 | 10 000 | 3 000 |
-| Aschenkriecher | 13 000 | 4 800 | 1 500 |
-| Patrouillenautomat | 18 000 | 6 500 | 2 000 |
-| Hochofenkoloss | 24 000 | 8 600 | 2 500 |
-| Schmiedeherr | 30 000 | 10 500 | 3 000 |
-| Akolyth | 18 000 | 6 500 | 1 800 |
-| Schattenritter | 22 000 | 8 000 | 2 200 |
-| Bundwaechter | 25 000 | 8 800 | 2 500 |
-| Erzbischof des Bundes | 30 000 | 10 500 | 3 000 |
-| Deckmatrose | 18 000 | 6 500 | 1 800 |
-| Gleiterspaeher | 22 000 | 8 000 | 2 200 |
-| Entergardist | 25 000 | 8 800 | 2 500 |
-| Korsarenadmiral | 30 000 | 10 500 | 3 000 |
-| Zeitirrlicht | 7 900 | 3 600 | 1 200 |
-| Leerenwaechter | 22 000 | 8 000 | 2 200 |
-| Zeitgolem | 25 000 | 8 800 | 2 500 |
-| Monarch der Chronophagen | 30 000 | 10 500 | 3 000 |
+| Schrottdieb | 30 200 | 10 400 | 3 600 |
+| Spaeher | 42 900 | 12 800 | 4 400 |
+| Kesselbrecher | 42 900 | 13 600 | 4 800 |
+| Schrottbaron | 53 400 | 15 200 | 5 600 |
+| Mooskappling | 20 400 | 10 400 | 3 600 |
+| Schilfgaenger | 24 700 | 12 800 | 4 400 |
+| Moorwaechter | 36 000 | 14 100 | 5 000 |
+| Moorhueter | 41 100 | 16 000 | 6 000 |
+| Aschenkriecher | 13 900 | 7 700 | 3 000 |
+| Patrouillenautomat | 25 300 | 10 400 | 4 000 |
+| Hochofenkoloss | 38 400 | 13 800 | 5 000 |
+| Schmiedeherr | 38 900 | 16 800 | 6 000 |
+| Akolyth | 31 200 | 10 400 | 3 600 |
+| Schattenritter | 34 300 | 12 800 | 4 400 |
+| Bundwaechter | 37 500 | 14 100 | 5 000 |
+| Erzbischof des Bundes | 47 300 | 16 800 | 6 000 |
+| Deckmatrose | 42 100 | 10 400 | 3 600 |
+| Gleiterspaeher | 50 600 | 12 800 | 4 400 |
+| Entergardist | 56 200 | 14 100 | 5 000 |
+| Korsarenadmiral | 54 500 | 16 800 | 6 000 |
+| Zeitirrlicht | 7 900 | 4 800 | 2 400 |
+| Leerenwaechter | 40 200 | 12 800 | 4 400 |
+| Zeitgolem | 45 700 | 14 100 | 5 000 |
+| Monarch der Chronophagen | 62 500 | 16 800 | 6 000 |
 
-    mm_charview --archetype 0 --naked --body-obj <verz>/b0.obj
-    MM_REFERENCE_BODY=<verz>/b0.obj python tools/blender/enemies/rustjack/scrap_baron.py
+    python tools/blender/enemies/rustjack/scrap_baron.py
     MM_PREVIEW=<verz> ...   # nur Vorschau rendern, vor dem Backen ansehen
     python tools/blender/enemies/rebake.py <fraktion> [--maps albedo,orm] [modell ...]   # Atlas aus den .blend auffrischen
 

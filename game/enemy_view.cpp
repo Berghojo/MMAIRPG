@@ -60,9 +60,10 @@ EnemyView::Model EnemyView::collect(const UploadedGlb* glb) {
     return model;
 }
 
-void EnemyView::load(const EnemyCatalog& catalog, PbrAssetBank& bank, MeshPool& pool) {
+void EnemyView::load(const EnemyCatalog& catalog, std::span<const EnemyDef> companions, PbrAssetBank& bank, MeshPool& pool) {
     std::vector<std::string> paths;
     for (const EnemyDef& def : catalog.enemies) paths.push_back(def.model);
+    for (const EnemyDef& def : companions) paths.push_back(def.model);
     for (const std::string& path : paths) bank.preloadGlb(path, pool, GlbJoints::Own);
     for (const EnemyPropDef& prop : catalog.props) bank.preloadGlb(prop.model, pool, GlbJoints::Own);
     for (const std::string& path : paths) {
@@ -103,7 +104,7 @@ int64_t EnemyView::draw(const Actor& a, const EnemyDef& def, const CharacterStat
     item.materialId = model.source->parts.front().materialId;
     item.isCharacter = true;
     if (anim.scale > LOOMING_SCALE) item.flags |= PBR_LOOMING;
-    if (a.alive()) item.flags |= PBR_FOE;
+    if (a.alive() && a.faction == Faction::Hostile) item.flags |= PBR_FOE;
     item.flags |= uint32_t(255.0f * std::clamp(struckSeconds / STRUCK_FLASH_SECONDS, 0.0f, 1.0f)) << PBR_FLASH_SHIFT;
     item.flags |= uint32_t(127.0f * std::clamp(ice > 0 ? ice : heat, 0.0f, 1.0f)) << PBR_HEAT_SHIFT;
     if (ice > 0) item.flags |= PBR_ICE;

@@ -36,7 +36,7 @@ def cargo_pod():
     prop.put(mk.sweep(0.014, [sail(k / 32, 1.0) for k in range(32)], 6, closed=True), GOLD)
     prop.put(mk.lathe([(0, 0), (0.060, 0), (0.050, 0.035), (0.016, 0.05), (0.020, 0.10), (0, 0.13)], 10, Matrix.Translation((0, 1.63, 0)) @ UPRIGHT), GOLD)
     prop.put(ellipsoid((0, 1.02, 0), (0.060, 0.080, 0.060), 12, 7), "sky_orb")
-    return prop, 0, (5200, 2200, 600)
+    return prop, 0, (13000, 3520, 1200)
 
 
 def boarding_hook():
@@ -45,7 +45,7 @@ def boarding_hook():
     grapnel(Hung(prop), Matrix.Rotation(-math.pi / 2, 4, "X"), 2.0, None)
     trail = [Vector(p) for p in ((0, 0, -0.03), (0.020, 0.014, -0.16), (-0.024, 0.024, -0.34), (0.026, -0.012, -0.54), (-0.012, -0.040, -0.76), (0.018, -0.060, -0.98))]
     prop.put(mk.sweep(0.014, trail, 7), "rope")
-    return prop, 1, (1300, 600, 200)
+    return prop, 1, (3250, 960, 400)
 
 
 def flash_bomb():
@@ -55,7 +55,7 @@ def flash_bomb():
         prop.put(mk.sweep(0.0125, [turn @ Vector((0.095 * math.cos(a), 0.095 * math.sin(a), 0)) for a in (TURN * k / 20 for k in range(20))], 6, closed=True), GOLD)
     for s in (1, -1):
         prop.put(mk.lathe([(0, 0), (0.034, 0), (0.030, 0.022), (0.012, 0.030), (0, 0.055)], 10, mk.frame(Vector((0, s * 0.088, 0)), (0, s, 0))), "bronze", 1)
-    return prop, 2, (1500, 640, 220)
+    return prop, 2, (3750, 1024, 440)
 
 
 def sky_anchor():
@@ -80,7 +80,7 @@ def sky_anchor():
     for k in range(4):
         turn = Matrix.Translation((0, 2.07 + 0.125 * k, 0)) @ Matrix.Rotation(math.pi / 2 * (k % 2), 4, "Y")
         prop.put(mk.sweep(0.016, [turn @ Vector((0.045 * math.cos(a), 0.085 * math.sin(a), 0)) for a in (TURN * j / 12 for j in range(12))], 6, closed=True), "bronze", 1)
-    return prop, 3, (2600, 1100, 360)
+    return prop, 3, (6500, 1760, 720)
 
 
 BUILDERS = {f.__name__: f for f in (cargo_pod, boarding_hook, flash_bomb, sky_anchor)}

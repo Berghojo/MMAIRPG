@@ -67,6 +67,7 @@ SkillDef chargedSkill(const SkillDef& def, float charge) {
     grow(out.pathWidth, def.charge.size);
     grow(out.knockback, def.charge.knockback);
     grow(out.waveRange, def.charge.reach);
+    grow(out.halfAngle, def.charge.spread);
     for (int k = 0; k < out.triggerCount; ++k) {
         AbilityTrigger& t = out.triggers[size_t(k)];
         grow(t.heal, t.charged);

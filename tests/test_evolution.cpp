@@ -166,8 +166,8 @@ TEST("Entwicklung: Zeitplan, Weg, Kosten und Abklingzeit sind in jeder Kombinati
     forEachBuild([](const AbilityDefinition& a, AbilityBuild build) {
         const SkillDef& def = abilityDef(a.base.id, build);
         const std::string name = named(a, build);
-        report(totalDistance(def) >= std::min(1.0f, a.base.motion.distance) && totalDistance(def) < 25.0f, name + ": Weg");
-        report(def.cooldown >= 0.5f && def.cooldown <= a.base.cooldown, name + ": Abklingzeit");
+        report(totalDistance(def) >= std::min(1.0f, a.base.motion.distance) && totalDistance(def) < (a.base.motion.mode == MotionMode::Grapple ? 30.0f : 25.0f), name + ": Weg");
+        report(def.cooldown >= 0.5f && def.cooldown <= a.base.cooldown * std::max(1.0f, def.charges / a.base.charges), name + ": Abklingzeit");
         report(def.length < a.base.length + 2.0f && def.recovery <= def.length && def.cancel.chainFrom <= def.length && def.cancel.moveFrom <= def.length, name + ": Dauer");
         float from = def.motion.end;
         for (int k = 0; k < def.stageCount; ++k) {
@@ -209,7 +209,7 @@ TEST("Entwicklung: keine Kombination loest endlos Folgen aus") {
         arena.start(a.slot, build);
         arena.rehearse(1, 6, 1.0f / 30);
         const ArenaReport& r = arena.report();
-        report(r.mostProjectiles <= MOST_PROJECTILES && r.mostZones <= MOST_ZONES && r.mostEvents <= MOST_EVENTS, named(a, build) + ": ufert aus");
+        report(r.mostProjectiles <= MOST_PROJECTILES && r.mostZones <= MOST_ZONES && r.mostEvents <= MOST_EVENTS, named(a, build) + ": ufert aus, " + std::to_string(r.mostProjectiles) + " Geschosse, " + std::to_string(r.mostZones) + " Zonen, " + std::to_string(r.mostEvents) + " Ereignisse");
         projectiles = std::max(projectiles, r.mostProjectiles), zones = std::max(zones, r.mostZones), events = std::max(events, r.mostEvents);
         for (const Projectile& p : arena.sim().projectiles()) CHECK(p.generation <= DEEPEST_GENERATION);
     });
@@ -315,7 +315,7 @@ TEST("Entwicklung: jede Kombination zeichnet gueltige Bilder und nennt ihre Wirk
             const AbilityTrigger& t = def.triggers[size_t(k)];
             const size_t before = shapes.size();
             AbilityVisualController::appendTrigger(def, k, t.vfx, anchor, {2, 1, 0}, 0.1f, shapes);
-            report(shapes.size() > before, named(a, build) + ": Ausloeser ohne Bild");
+            report(shapes.size() > before, named(a, build) + ": " + triggerEventName(t.on) + " -> " + triggerEffectName(t.effect) + " ohne Bild");
         }
         for (int part = def.zone.kind == ZoneKind::None ? 1 : 0; part <= def.zoneCount; ++part) {
             AbilityZone zone;
@@ -336,30 +336,42 @@ TEST("Entwicklung: jede Kombination zeichnet gueltige Bilder und nennt ihre Wirk
     });
 }
 
-TEST("Entwicklung: Aetherpuls 2/1/3 vereint alle sechs Raenge in einem Schuss") {
+TEST("Entwicklung: die grosse Explosion zeichnet nur gueltige Formen und vergeht") {
+    std::vector<EffectShape> shapes;
+    for (float age = 0; age < GREAT_BLAST_SECONDS; age += 0.05f) appendGreatBlast(shapes, {1, 2, 3}, 12.0f, age);
+    CHECK(!shapes.empty());
+    for (const EffectShape& s : shapes) CHECK(s.size > 0 && s.size < 30 && s.age >= 0 && s.age <= 1 && s.alpha >= 0 && s.alpha <= 1.001f);
+    shapes.clear();
+    appendGreatBlast(shapes, {}, 12.0f, GREAT_BLAST_SECONDS);
+    CHECK(shapes.empty());
+}
+
+TEST("Entwicklung: Aetherpuls 1/1/3 vereint alle fuenf Raenge in einem Schuss") {
     const AbilityDefinition& pulse = *abilityLibrary().find("aether_pulse");
     TrainingArena arena = arenaFor(pulse);
-    arena.start(pulse.slot, buildOf(2, 1, 3));
+    arena.start(pulse.slot, buildOf(1, 1, 3));
     const SkillDef& def = arena.ability();
-    CHECK(def.motion.anyDirection && def.stageCount == 1 && def.ricochet >= 1);
+    CHECK(def.seeks > 0 && def.beam > 0);
     std::set<ZoneKind> zones;
-    int shots = 0, splinters = 0, rebounds = 0, echoes = 0;
-    std::set<int> triggered;
-    for (int i = 0; i < 180; ++i) {
+    std::set<TriggerEffect> triggered;
+    int shots = 0;
+    size_t most = 0;
+    float beamed = 0;
+    for (int i = 0; i < 420; ++i) {
         arena.update(FRAME);
+        beamed = std::max(beamed, arena.sim().actors()[0].ability.beaming);
+        most = std::max(most, arena.sim().projectiles().size());
         for (const AbilityZone& z : arena.sim().zones()) zones.insert(z.kind);
         for (const CombatEvent& e : arena.sim().events()) {
             if (e.type == CombatEvent::AbilityMark && def.markers[e.step].cue == AbilityCue::Shot) ++shots;
-            if (e.type == CombatEvent::Evolved) triggered.insert(e.step);
-            if (e.type == CombatEvent::ZoneTick && e.from.y != 0) ++rebounds;
-            if (e.type == CombatEvent::ZoneTick && e.target == 0) ++echoes;
+            if (e.type == CombatEvent::Evolved) triggered.insert(def.triggers[e.step].effect);
         }
-        for (const Projectile& p : arena.sim().projectiles()) splinters += p.generation > 0 ? 1 : 0;
     }
-    CHECK(shots >= 2);
-    CHECK(splinters > 0 && rebounds > 0 && echoes > 0);
-    CHECK(zones.count(ZoneKind::Scout) == 1 && zones.count(ZoneKind::Relay) == 1);
-    CHECK(triggered.size() >= 3);
+    CHECK(shots >= 1);
+    CHECK(most >= 2);
+    CHECK(beamed > 1.0f);
+    CHECK(zones.count(ZoneKind::Wingman) == 1);
+    CHECK(triggered.count(TriggerEffect::Chain) == 1 && triggered.count(TriggerEffect::Burst) == 1);
 }
 
 EvolutionRequest buyEntry(ClassId cls, int slot, int direction) {
@@ -566,10 +578,10 @@ TEST("Entwicklung: fehlerhafte Dateien werden mit Fundstelle abgelehnt") {
         return problems;
     };
     CHECK(problemsWith("aether_pulse", "aether_pulse").empty());
-    CHECK(!problemsWith("\"requires\": \"aether_pulse.mobility.1\"", "\"requires\": \"aether_pulse.mobility.3\"").empty());
-    CHECK(!problemsWith("aether_pulse.energy.2", "aether_pulse.energy.1").empty());
-    CHECK(!problemsWith("\"op\": \"enable\"", "\"op\": \"zaubern\"").empty());
-    CHECK(!problemsWith("\"stat\": \"turnRate\"", "\"stat\": \"unfug\"").empty());
+    CHECK(!problemsWith("\"requires\": \"aether_pulse.electricity.1\"", "\"requires\": \"aether_pulse.electricity.3\"").empty());
+    CHECK(!problemsWith("aether_pulse.powder.2", "aether_pulse.powder.1").empty());
+    CHECK(!problemsWith("\"op\": \"trigger\"", "\"op\": \"zaubern\"").empty());
+    CHECK(!problemsWith("\"stat\": \"crash\"", "\"stat\": \"unfug\"").empty());
     CHECK(!problemsWith("\"priority\"", "\"prioritaet\"").empty());
     fs::remove_all(broken);
 }
@@ -745,7 +757,7 @@ TEST("Entwicklung: Meisterschaft laesst jede Faehigkeit sichtbar wachsen und am 
                     if (!growing.has(n) && a.opens(growing, n)) growing = growing.withNode(n), grew = true;
             }
             std::vector<EffectShape> out;
-            AbilityVisualController::appendLayers(abilityDef(a.base.id, growing), 0.7f, {}, {0, 1}, out);
+            AbilityVisualController::appendLayers(abilityDef(a.base.id, growing), std::min(0.7f, 0.7f * a.base.length), {}, {0, 1}, out);
             ++tier;
             report(masteryTier(growing) == tier && out.size() > shapes, a.base.key + std::string(" Stufe ") + std::to_string(tier));
             shapes = out.size();

@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "game/content/companion_bodies.hpp"
 #include "game/game.hpp"
 #include "game/sim/skill_anim.hpp"
 
@@ -73,7 +74,7 @@ float telltaleMoment(const PreviewMotion& motion) {
 }  // namespace
 
 void Game::loadEnemies() {
-    enemyView_.load(enemyCatalog(), pbrBank_, *meshes_);
+    enemyView_.load(enemyCatalog(), companionBodies(), pbrBank_, *meshes_);
 }
 
 void Game::addEnemies() {
@@ -196,9 +197,10 @@ void Game::updateEnemyEffects() {
 bool Game::previewEnemies(const std::string& which, const std::string& motion, float seconds) {
     enemyPreview_.clear();
     const EnemyCatalog& catalog = enemyCatalog();
-    for (size_t i = 0; i < catalog.enemies.size(); ++i) {
-        const EnemyDef& def = catalog.enemies[i];
-        if (which != "all" && which != def.id && which != catalog.factions[size_t(def.faction)].id) continue;
+    for (size_t i = 0; i < catalog.enemies.size() + companionBodies().size(); ++i) {
+        const EnemyDef& def = bodyDef(int(i));
+        const bool foe = i < catalog.enemies.size();
+        if (which != def.id && !(foe && (which == "all" || which == catalog.factions[size_t(def.faction)].id))) continue;
         const std::vector<std::string> motions = motion == EVERY_MOTION ? motionNames(def) : std::vector<std::string>{motion};
         for (const std::string& name : motions) {
             PreviewMotion probe;
@@ -212,15 +214,14 @@ bool Game::previewEnemies(const std::string& which, const std::string& motion, f
 }
 
 void Game::addEnemyPreview() {
-    const EnemyCatalog& catalog = enemyCatalog();
     const Actor& p = sim_->player();
     const float middle = 0.5f * float(enemyPreview_.size() - 1);
     enemyPreviewClock_ += frameDt_;
     float spacing = 0;
-    for (const EnemyPreview& preview : enemyPreview_) spacing = std::max(spacing, PREVIEW_SPACING * catalog.enemies[size_t(preview.def)].scale);
+    for (const EnemyPreview& preview : enemyPreview_) spacing = std::max(spacing, PREVIEW_SPACING * bodyDef(preview.def).scale);
     for (size_t k = 0; k < enemyPreview_.size(); ++k) {
         const EnemyPreview& preview = enemyPreview_[k];
-        const EnemyDef& def = catalog.enemies[size_t(preview.def)];
+        const EnemyDef& def = bodyDef(preview.def);
         PreviewMotion motion;
         previewMotion(def, preview.motion, motion);
         const float seconds = preview.seconds >= 0 ? preview.seconds : std::fmod(enemyPreviewClock_, motionLength(motion));

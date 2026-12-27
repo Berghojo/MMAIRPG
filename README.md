@@ -260,15 +260,15 @@ Uniforms/Instanzen; ein gemeinsamer std140-Frame-UBO für alle Shader; Immutable
 ## Figuren-LOD (Dreiecksbudget, Bildhoehe, Proxy)
 
 Jede Figur hat drei Stufen mit festem **Dreiecksbudget** inklusive Waffen (`CharacterLodPolicy`, characters.hpp):
-LOD0 24000, LOD1 12000, Proxy 2400; 19 % davon gehen an die Waffen (Ladestufen je Teil nach Anteil, kleine Teile wie
+LOD0 120000, LOD1 48000, Proxy 5400; rund ein Viertel davon gehen an die Waffen (Ladestufen je Teil nach Anteil, kleine Teile wie
 Nadeln und Zahnraeder fallen in der Ferne weg, die Silhouette bleibt). Die Nah-Stufen werden fehlerbegrenzt
 vereinfacht (hoechstens 6 bzw. 14 mm Abweichung, kleine Einzelteile wie Knoepfe und Nieten gehen zuerst; Kratzer, Naehte
 und Abnutzung tragen die Materialtexturen): sie bleiben heil, ueberschreiten das Budget bei viel Ausruestung aber
 (Plattenruestung bis ~16k). Der **Proxy** ist eine geschlossene Huelle aller Schichten (Maentel als Volumen), grob
 polygonisiert und auf das Budget vereinfacht; Farben und Hautgewichte uebernimmt er von LOD1.
 Die Stufe waehlt die **Bildhoehe** der Figur in Pixeln (Sichtfeld und Aufloesung, nicht nur der Abstand), mit
-Hysterese gegen Flackern: LOD0 ab 220 px, LOD1 ab 70 px, darunter Proxy (`--figuren-lod 220,70`,
-`--figuren-budget 24000,12000,2400`). Schatten wirft jede Figur eine Stufe groeber, bewegliche Dampfteile nur in LOD0;
+Hysterese gegen Flackern: LOD0 ab 130 px, LOD1 ab 40 px, darunter Proxy (`--figuren-lod 130,40`,
+`--figuren-budget 120000,48000,5400`). Schatten wirft jede Figur eine Stufe groeber, bewegliche Dampfteile nur in LOD0;
 Spieler, Gruppe, Gegner und alle Stadtbewohner nutzen dasselbe System und dieselben instanzierten Multi-Draws.
 `--profile` / F3 zeigt sichtbare Figuren je Stufe, Dreiecke, Bildhoehe der naechsten Figur, Meshes im Multi-Draw
 (Kamera und Schatten) und die Groesse des Mesh-Pools. Stadtszene (llvmpipe, nur als Anhalt): 1,91 → 0,56 Mio. Dreiecke,
@@ -362,16 +362,20 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 | Klinge | 3 Wirbelsturm | Wandernder Wirbel 3 m: vier Treffer zu 9 rundum | 10 s |
 | Klinge | 4 Phantomwacht | Ausweichschritt 1,5 m: 80 % Schutz 1 s, Konterhieb | 8 s |
 | Klinge | 5 Finsternistanz | Bogen 4 m: fuenf Hiebe, Finale; stark unter 35 % | 60 s |
-| Schuetze | 1 Aetherpuls | Seitschritt 1,2 m, Aethergeschoss 30 m: 24 Schaden | 1 s |
-| Schuetze | 2 Uhrwerkdrohne | 1,5 m vor: Drohne schiesst 12 s auf Gegner, 18 m | 18 s |
-| Schuetze | 3 Sogschritt | Sprint 5 m in Laufrichtung, unberuehrbar | 7 s |
-| Schuetze | 4 Druckfeld | 2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s | 12 s |
-| Schuetze | 5 Ueberdrucksalve | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s |
+| Schuetze | 1 Aetherpuls | Halten laedt 1,1 s lang auf: 24 bis 72 Schaden, 30 m, das Geschoss waechst und stoppt beim ersten Gegner | 2,5 s |
+| Schuetze | 2 Springmine | wird nach 0,6 s scharf und geht unter dem ersten Gegner hoch: 48 Schaden, 3,5 m; 3 Aufladungen | 8 s je Mine |
+| Schuetze | 3 Donnerbuechse | Schrotkegel 9 m: 72 Schaden aus der Naehe, 14 am Rand; der Rueckstoss wirft den Schuetzen 4 m zurueck | 7 s |
+| Schuetze | 4 Enterhaken | zieht bis 22 m weit zu Gegnern, an Waende und auf Daecher; 22 Schaden bei der Ankunft | 9 s |
+| Schuetze | 5 Luftschlag | Leuchtrakete aufs Ziel (28 m), dann zwoelf Bomben in einer Reihe zu je 38, 3,4 m | 60 s |
 | Ronin | 1 Sichelschlag | Taste halten laedt im Gehen bis 1,5 s auf, Loslassen schickt nach 3 m Vorstoss die Klinge los: 20 bis 50 Schaden, bis 2,2-fache Groesse, 15 bis 19,5 m weit, +1 Atem | 8 s |
 | Ronin | 2 Susanoo | Riesige Geisterruestung fuer 6 s: 45 Schild, 30 % schneller, Ausweichen laedt 150 % schneller; im Laufen wirkbar, +1 Atem | 14 s |
 | Ronin | 3 Eisenruhe | 2 s Paradehaltung im Gehen: pariert einen Angriff vollstaendig, die Druckwelle trifft alle in 5,5 m (28 Schaden), danach endet die Haltung, +1 Atem (+2 mit Parade) | 12 s |
 | Ronin | 4 Wolkenpfad | Sturmschnitt ueber 8 m durch Gegner hindurch: 24 Schaden an allen im Weg, +1 Atem | 8 s |
 | Ronin | 5 Himmelsiegel | Sprung in die Luft, zehn Hiebe zu 5 und ein Schlusshieb zu 15, jeder schickt eine Welle 14 m weit, nutzt Atem | 24 s |
+
+**Wege des Schuetzen:** Kein Rang ersetzt etwas, alle drei Wege lassen sich mischen. Elektrizitaet bestimmt, was mit dem getroffenen Gegner geschieht
+(Blitze springen weiter, laehmen, ziehen zusammen), Schwarzpulver, was am Ort geschieht (Explosion, Gegner ineinander schleudern), Technologie, wer mitmacht
+(Drohnen, krabbelnde Minen, der Golem). Bosse werden nicht gezogen oder geschleudert, sie nehmen den Schaden sofort.
 
 **Atem des Ronin:** Jede vollendete Faehigkeit 1 bis 4 gibt einen Punkt, eine Abwehr in der Eisenruhe einen weiteren (hoechstens drei). Das Himmelsiegel
 verbraucht alle Punkte, jeder staerkt seine Hiebe um 12 %. Drei Lampen an der Klinge und drei Felder in der Leiste zeigen den Vorrat.

@@ -312,29 +312,32 @@ void paintSchuetze(Painter& P, int slot) {
             P.fill([](Vec2 p) { return circle(p, {0, 0}, 0.2f); }, AZURE_LIGHT, 0.04f);
             break;
         case 1:
-            emblem(P, [](Vec2 p) { return gearRing(p, {0, 0}, 0.68f, 0.045f, 14); }, GOLD * 0.75f, AZURE * 0.35f);
-            for (const float side : {-1.0f, 1.0f})
-                for (int k = 0; k < 3; ++k) P.fill([&](Vec2 p) { return shard({p.x * side, p.y}, {0.16f, 0.08f - 0.1f * float(k)}, 0.42f - 0.34f * float(k), 0.68f - 0.13f * float(k), 0.065f); }, GOLD, 0.035f);
-            P.fill([](Vec2 p) { return std::min({circle(p, {0, 0}, 0.28f), shard(p, {0, -0.2f}, -PI / 2, 0.38f, 0.07f), box(p, {0, 0.34f}, 0.04f, 0.12f), seg(p, {-0.24f, 0.46f}, {0.24f, 0.46f}, 0.03f)}); }, GOLD, 0.045f);
-            emblem(P, [](Vec2 p) { return circle(p, {0, 0}, 0.17f); }, AZURE_LIGHT, AZURE);
+            for (int k = 0; k < 8; ++k) emblem(P, [k](Vec2 p) { return shard(p, dir(float(k) * PI / 4) * 0.52f, float(k) * PI / 4, 0.26f, 0.07f); }, GOLD, GOLD * 0.4f);
+            emblem(P, [](Vec2 p) { return circle(p, {0, 0}, 0.52f); }, GOLD * 0.8f, AZURE * 0.35f);
+            P.fill([](Vec2 p) { return circle(p, {0, 0}, 0.38f); }, rgb(40, 34, 32), 0.0f);
+            emblem(P, [](Vec2 p) { return circle(p, {0, 0}, 0.17f); }, rgb(255, 92, 46), rgb(255, 70, 20));
             break;
         case 2:
-            emblem(P, [](Vec2 p) { return std::min({seg(p, {-0.62f, 0.3f}, {0.16f, 0.3f}, 0.035f), seg(p, {-0.78f, -0.3f}, {0.1f, -0.3f}, 0.035f), seg(p, {-0.5f, 0.48f}, {-0.1f, 0.48f}, 0.025f), seg(p, {-0.46f, -0.48f}, {-0.06f, -0.48f}, 0.025f)}); }, AZURE * 0.8f, AZURE);
-            emblem(P, [](Vec2 p) { return std::min(seg(p, {-0.8f, 0}, {0.4f, 0}, 0.075f), poly(p, {{0.86f, 0}, {0.16f, 0.4f}, {0.36f, 0}, {0.16f, -0.4f}})); }, AZURE_LIGHT, AZURE);
+            for (int k = -2; k <= 2; ++k)
+                emblem(P, [k](Vec2 p) { return shard(p, dir(0.27f * float(k)) * 0.62f - Vec2{0.05f, 0}, 0.27f * float(k), k % 2 ? 0.26f : 0.34f, 0.055f); }, rgb(255, 176, 74), rgb(255, 110, 20));
+            for (const float y : {-0.11f, 0.11f}) emblem(P, [y](Vec2 p) { return box(p, {-0.32f, y}, 0.4f, 0.085f); }, GOLD, AZURE * 0.3f);
+            P.fill([](Vec2 p) { return poly(p, {{-0.7f, 0.2f}, {-0.94f, -0.42f}, {-0.76f, -0.5f}, {-0.52f, -0.2f}}); }, rgb(120, 66, 34), 0.045f);
             break;
         case 3:
-            emblem(P, [](Vec2 p) { return std::min({ellipse(p, {0, -0.4f}, 0.76f, 0.3f, 0.09f), ellipse(p, {0, -0.4f}, 0.42f, 0.16f, 0.13f)}); }, AZURE, AZURE);
-            for (const float x : {-0.52f, -0.27f, 0.27f, 0.52f}) emblem(P, [x](Vec2 p) { return shard(p, {x, -0.34f}, PI / 2, 0.95f - std::abs(x) * 0.9f, 0.045f); }, AZURE, AZURE * 0.6f);
-            emblem(P, [](Vec2 p) { return shard(p, {0, -0.42f}, PI / 2, 1.24f, 0.13f); }, AZURE_LIGHT, AZURE);
+            emblem(P, [](Vec2 p) { return seg(p, {-0.8f, -0.8f}, {0.14f, 0.14f}, 0.05f); }, GOLD * 0.8f, AZURE * 0.4f);
+            for (int k = 0; k < 4; ++k) P.fill([k](Vec2 p) { return circle(p, Vec2{-0.68f, -0.68f} + Vec2{0.21f, 0.21f} * float(k), 0.075f); }, GOLD, 0.03f);
+            emblem(P, [](Vec2 p) {
+                const Vec2 q = rot(p - Vec2{0.2f, 0.2f}, -PI / 4);
+                return std::min({poly(q, {{0.72f, 0}, {0.4f, 0.14f}, {-0.1f, 0.06f}, {-0.1f, -0.06f}, {0.4f, -0.14f}}), poly(q, {{0.42f, 0.1f}, {0.04f, 0.5f}, {0.16f, 0.12f}}), poly(q, {{0.42f, -0.1f}, {0.04f, -0.5f}, {0.16f, -0.12f}})});
+            }, AZURE_LIGHT, AZURE);
             break;
         default:
-            emblem(P, [](Vec2 p) { return std::max(gearRing(p, {0, 0}, 0.68f, 0.05f, 14), -p.x * 0.7f + p.y * 0.7f - 0.42f); }, GOLD, AZURE * 0.35f);
             for (int k = -1; k <= 1; ++k)
                 emblem(P, [k](Vec2 p) {
-                    const Vec2 shift{0.27f * float(k), -0.27f * float(k)};
-                    const Vec2 q = rot(p - shift, -PI / 4);
-                    return std::min(poly(q, {{0.66f, 0}, {0.26f, 0.15f}, {0.34f, 0}, {0.26f, -0.15f}}), poly(q, {{0.32f, 0.055f}, {-0.6f, 0}, {0.32f, -0.055f}}));
-                }, k == 0 ? AZURE_LIGHT : AZURE, AZURE);
+                    const Vec2 q = p - Vec2{0.48f * float(k), k == 0 ? -0.02f : 0.3f};
+                    return std::min({ellipse(q, {0, 0}, 0.17f, 0.32f, 0.5f), poly(q, {{-0.18f, 0.5f}, {0.18f, 0.5f}, {0.07f, 0.2f}, {-0.07f, 0.2f}})});
+                }, k == 0 ? GOLD : GOLD * 0.75f, AZURE * 0.3f);
+            emblem(P, [](Vec2 p) { return std::max(star(p, {0, -0.72f}, 0.6f, 0.26f, 9), -p.y - 0.78f); }, rgb(255, 150, 54), rgb(255, 90, 16));
             break;
     }
 }

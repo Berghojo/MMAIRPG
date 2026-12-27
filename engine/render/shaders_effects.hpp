@@ -9,7 +9,7 @@ constexpr int EFFECT_GRID_U = 32, EFFECT_GRID_V = 8;
 constexpr int EFFECT_VERTICES = EFFECT_GRID_U * EFFECT_GRID_V * 6;
 
 inline const std::string EFFECT_KINDS = R"(
-const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14, MOON = 15, BRUSH = 16, FLARE = 17, ORBIT = 18, ELEMENT = 19, MAGMA = 20, FLAME = 21, ICE_SHEET = 22;
+const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14, MOON = 15, BRUSH = 16, FLARE = 17, ORBIT = 18, ELEMENT = 19, MAGMA = 20, FLAME = 21, ICE_SHEET = 22, BOLT = 23;
 const int STORM = 0, FIRE = 1, NATURE = 2, SHADOW = 3, FROST = 4, STEAM = 5, CLOSED_RIBBON = 10;
 const float PI2 = 6.2831853;
 )";
@@ -69,7 +69,7 @@ void main() {
     float belly = pow(max(sin(PI2 * 0.5 * pow(along, 1.35)), 0.0), 0.7);
     offset = (forward * cos(angle) + side * sin(angle)) * size * mix(1.0 - 0.3 * belly, 1.0 + 0.04 * belly, uv.y);
     normal = up;
-  } else if (kind == PILLAR || kind == GHOST || kind == FLAME) {
+  } else if (kind == PILLAR || kind == GHOST || kind == FLAME || kind == BOLT) {
     vec3 flatRight = normalize(cross(up, toCamera));
     offset = flatRight * c.x * size + up * uv.y * height;
   } else if (kind == FLARE) {
@@ -677,6 +677,22 @@ R"(  } else if (kind == DOME) {
   } else if (kind == ELEMENT) {
     vec2 energy = burstEnergy(element, c, age, seed);
     core = energy.x, body = energy.y;
+  } else if (kind == BOLT && v_form.z < 0.5) {
+    float metres = v_uv.y * v_form.y, ends = smoothstep(0.0, 0.5, metres) * smoothstep(0.0, 0.3, v_form.y - metres);
+    float rush = 0.5 + 0.5 * sin(metres * 2.6 - u_time * 34.0 + seed * 9.0), ripple = 0.5 + 0.5 * sin(metres * 7.3 - u_time * 61.0);
+    float off = c.x * (1.0 + 0.16 * sin(metres * 1.9 - u_time * 23.0)), edge = 1.0 - smoothstep(0.7, 1.0, abs(c.x));
+    core = exp(-off * off * mix(34.0, 20.0, rush)) * (1.5 + 0.4 * ripple) * ends;
+    glow = (exp(-off * off * 5.0) * (0.9 + 0.5 * rush) + 0.12) * edge * ends;
+    body = 0.9 * exp(-off * off * 14.0) * ends;
+  } else if (kind == BOLT) {
+    float metres = v_uv.y * v_form.y, tick = floor(u_time * 20.0 + seed * 23.0);
+    float held = smoothstep(0.0, 0.7, metres) * smoothstep(0.0, 0.7, v_form.y - metres), window = pow(1.0 - c.x * c.x, 2.0);
+    float main_ = filament(c.x - (zigzag(metres * 1.7 + 3.0, tick) * 1.15 + zigzag(metres * 5.5, tick + 4.0) * 0.4) * held, 0.035);
+    float side_ = filament(c.x - (zigzag(metres * 1.2 + 9.0, tick + 7.0) * 1.6 + zigzag(metres * 4.1, tick + 2.0) * 0.5) * held, 0.014);
+    float fading = 1.0 - smoothstep(0.6, 1.0, age);
+    core = (min(main_, 1.8) * 0.75 + min(side_, 1.6) * 0.35) * window * fading;
+    glow = (min(main_, 1.0) * 0.6 + 0.16) * window * fading;
+    body = core * 0.25;
   } else if (kind == CROSS) {
     float fading = smoothstep(0.0, 0.15, age) * (1.0 - smoothstep(0.55, 1.0, age));
     float glimmer = 0.75 + 0.25 * sin(u_time * 7.0 + seed * 40.0);

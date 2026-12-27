@@ -46,4 +46,4 @@ def build():
 
 if __name__ == "__main__":
     mk.new_scene(1)
-    finish(build(), tile=1, budgets=(22000, 8000, 2200))
+    finish(build(), tile=1, budgets=(55000, 12800, 4400))

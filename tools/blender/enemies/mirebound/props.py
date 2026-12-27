@@ -31,7 +31,7 @@ def moss_mound():
         prop.put(mk.lathe([(0, 0), (0.024, 0.01), (0.024, 0.12), (0, 0.14)], 8, mk.frame(tip, (lean, 1, 0))), "cattail")
     for x, z in ((0.28, 0.42), (-0.20, 0.40), (-0.55, 0.05)):
         prop.put(ellipsoid((x, 0.33 - 0.25 * abs(x), z), (0.030, 0.036, 0.030), 8, 6), "bog_glow", 1)
-    return prop, 0, (6500, 2600, 800)
+    return prop, 0, (16250, 4160, 1600)
 
 
 def root_snare():
@@ -52,7 +52,7 @@ def root_snare():
         d = Vector((math.sin(a), 0, math.cos(a)))
         prop.put(tapered([d * 0.02 + Vector((0, 0.02, 0)), d * 0.080 + Vector((0, 0.065, 0)), d * 0.055 + Vector((0, 0.135, 0))], [0.030, 0.034, 0.004], 7, 0.5), "moss_dark", 1)
     prop.put(ellipsoid((0, 0.075, 0), (0.048, 0.062, 0.048), 10, 7), "bog_glow")
-    return prop, 1, (3200, 1500, 450)
+    return prop, 1, (8000, 2400, 900)
 
 
 def spore_pod():
@@ -66,7 +66,7 @@ def spore_pod():
         prop.put(ellipsoid((0.125 * math.cos(a), 0.01 + 0.04 * (k % 2), 0.125 * math.sin(a)), (0.028, 0.034, 0.028), 8, 5), "bog_glow")
     prop.put(clump((0, 0.145, 0), (0, 1, 0), 0.080) + fringe([(Vector((0.07 * math.cos(a), 0.14, 0.07 * math.sin(a))), Vector((math.cos(a), 0, math.sin(a)))) for a in (2 * math.pi * k / 9 for k in range(9))], 0.16, 0.014), "moss", 1)
     prop.put(gnarled([(0, 0.14, 0), (0.03, 0.20, 0.01), (0.01, 0.27, 0.05)], 0.020, 0.006, 7, 6), "bark", 1)
-    return prop, 2, (1700, 750, 260)
+    return prop, 2, (4250, 1200, 520)
 
 
 def bog_light():
@@ -78,7 +78,7 @@ def bog_light():
         turn = [(0.066 * math.cos(a + 0.5 * j), 0.066 * math.sin(a + 0.5 * j), -0.15 + 0.045 * j) for j in range(6)]
         prop.put(gnarled(turn, 0.014, 0.004, 12, 6), "bark_pale")
         prop.put(mk.lathe([(0, -0.10), (0.012, -0.02), (0, 0.06)], 4, Matrix.Translation((0.082 * math.cos(a + 1), 0.082 * math.sin(a + 1), -0.10))), "bog_glow", 1)
-    return prop, 3, (900, 450, 180)
+    return prop, 3, (2250, 720, 360)
 
 
 BUILDERS = {f.__name__: f for f in (moss_mound, root_snare, spore_pod, bog_light)}

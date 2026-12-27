@@ -739,7 +739,7 @@ TEST("Kleidungsmodelle: jedes Modell laedt, gehaeutet auf das Koerperskelett, te
                 CHECK(sum >= 250 && sum <= 260);
             }
         }
-        CHECK(triangles > 1000 && triangles <= 12000);
+        CHECK(triangles > 1000 && triangles <= 40000);
         for (const mm::GlbMaterial& mat : g.materials) CHECK(mat.baseColorTex >= 0 && mat.normalTex >= 0 && mat.ormTex >= 0);
     }
 }

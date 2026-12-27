@@ -10,6 +10,18 @@
 
 namespace game {
 
+/** Where a rope leaves the hand of its thrower and where it sits in a body. */
+mm::Vec3 ropeHand(const Actor& a);
+mm::Vec3 ropeKnot(const Actor& a);
+/** Where the rope of a winch runs: its pulley, the hand of whoever hangs on it, the chain of the hook in the ground. */
+struct WinchLine {
+    mm::Vec3 pulley, middle, hook;
+    bool held = false;
+};
+WinchLine winchLine(const WorldSim& sim, const AbilityZone& winch);
+/** Whoever holds the rope in the body: the hand, or one of the drones at the hero's side. */
+mm::Vec3 ropeSource(const WorldSim& sim, const Actor& by, const Actor& a);
+
 class ProjectileModels {
 public:
     static constexpr int LODS = 3;
@@ -28,6 +40,13 @@ private:
     std::array<std::array<size_t, LODS>, size_t(ProjectileProp::Count)> triangles_{};
     std::array<std::array<SlotMaterial, SLOT_COUNT>, size_t(ProjectileProp::Count)> palettes_{};
 
+    void rope(mm::Vec3 from, mm::Vec3 to, float slack, float distance, std::vector<mm::DynamicInstance>& out) const;
+    void appendFetters(const WorldSim& sim, const Actor& a, float distance, std::vector<mm::DynamicInstance>& out) const;
+    void appendLegs(const mm::Vec3& middle, const AbilityZone& zone, float size, float distance, std::vector<mm::DynamicInstance>& out) const;
+    void appendMine(const AbilityZone& zone, float grown, float distance, std::vector<mm::DynamicInstance>& out) const;
+    void appendRope(const WorldSim& sim, const Actor& a, float distance, std::vector<mm::DynamicInstance>& out) const;
+    void appendWinch(const WorldSim& sim, const AbilityZone& zone, float distance, std::vector<mm::DynamicInstance>& out) const;
+    void appendBombs(const AbilityZone& zone, float distance, std::vector<mm::DynamicInstance>& out) const;
     void draw(ProjectileProp prop, const mm::Mat4& model, float distance, std::vector<mm::DynamicInstance>& out) const;
 };
 

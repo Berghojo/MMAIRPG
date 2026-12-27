@@ -379,6 +379,10 @@ void Game::drawInstanceHud(const hud::Kit& K, int w, int h) {
         K.text(text, px + 18 * u + kw + 12 * u, py + ph / 2, TextStyle(st).at(Align::Left, VAlign::Middle));
     };
 
+    if (sim_->ropeInReach(p)) {
+        prompt("LEERTASTE", "Am Seil entlang");
+        if (!run.active) return;
+    }
     if (!run.active) {
         if (!travel_.active())
             if (const int lift = sim_->nearElevator(); lift >= 0) {

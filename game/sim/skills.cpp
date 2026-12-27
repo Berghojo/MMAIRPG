@@ -198,8 +198,8 @@ float WorldSim::outgoing(const Actor& a) const {
 }
 
 float armorOf(const Actor& a) { return classDef(a.cls).armor + a.boosts.at(HeroStat::Armor); }
-float critChanceOf(const Actor& a) { return classDef(a.cls).critChance + a.boosts.share(HeroStat::CritChance); }
-float critDamageOf(const Actor& a) { return classDef(a.cls).critDamage + a.boosts.share(HeroStat::CritDamage); }
+float critChanceOf(const Actor& a) { return classDef(a.cls).critChance + a.boosts.share(HeroStat::CritChance) + (a.fx.surgeTime > 0 ? a.fx.surgeCrit : 0.0f); }
+float critDamageOf(const Actor& a) { return classDef(a.cls).critDamage + a.boosts.share(HeroStat::CritDamage) + (a.fx.surgeTime > 0 ? a.fx.surgeCritDamage : 0.0f); }
 float heroMight(const Actor& a) {
     const ClassDef& cls = classDef(a.cls);
     const float critical = (1.0f + critChanceOf(a) * (critDamageOf(a) - 1.0f)) / (1.0f + cls.critChance * (cls.critDamage - 1.0f));
@@ -233,13 +233,16 @@ int skillCharges(const Actor& a, int slot) {
 void spendSkill(Actor& a, int slot, float cooldown) {
     if (a.cooldown[size_t(slot)] > 0) ++a.drained[size_t(slot)];
     else a.cooldown[size_t(slot)] = cooldown;
+    a.pause[size_t(slot)] = skillOf(a, slot).between;
 }
 
-bool skillReady(const Actor& a, int slot) { return slot >= 0 && slot < SKILL_SLOTS && skillCharges(a, slot) > 0; }
+bool skillReady(const Actor& a, int slot) { return slot >= 0 && slot < SKILL_SLOTS && a.pause[size_t(slot)] <= 0 && skillCharges(a, slot) > 0; }
 
 void resetSkills(Actor& a) {
     a.cooldown = {};
     a.drained = {};
+    a.pause = {};
+    a.ropePause = 0;
     a.prelude = {};
 }
 
@@ -250,6 +253,7 @@ void refundSkill(Actor& a, int slot) {
 }
 
 bool passingThrough(const Actor& a) {
+    if (a.ride.active()) return true;
     const SkillDef* sk = runningAbility(a);
     if (!sk) return false;
     const MotionDef& motion = motionStage(*sk, a.ability.stage);
@@ -320,9 +324,18 @@ void WorldSim::launchProjectile(Actor& a, const SkillDef& sk, float scale) {
     }
     Projectile pr = abilityShot(a, sk, run.slot, dir, sk.damage * scale * outgoing(a) * (1.0f + 0.25f * run.momentum));
     pr.share = std::min(scale, 1.0f);
-    pr.climb = climbTowards(find(run.target), pr.pos, a.anim.airborne);
+    constexpr float UPHILL = 0.6f;
+    const Actor* mark = find(run.target);
+    pr.climb = climbTowards(mark, pr.pos, a.anim.airborne || (mark && std::abs(mark->anim.pos.y - a.anim.pos.y) > UPHILL));
+    if (sk.charge.active()) {
+        constexpr float GIRTH = 0.3f;
+        pr.charge = run.charge;
+        pr.girth = GIRTH * (sk.charge.size - 1) * run.charge;
+        pr.pierces += int(sk.charge.pierce * run.charge + 1e-3f);
+        pr.bounces = run.charge >= 0.99f ? int(std::lround(sk.bounces)) : 0;
+    }
     releaseFan(pr, sk);
-    raise(a, TriggerEvent::Release, {sk, run.slot, pr.pos, dir, run.target, 0, pr.share});
+    raise(a, TriggerEvent::Release, {sk, run.slot, pr.pos, dir, run.target, 0, pr.share, run.charge});
 }
 
 Projectile WorldSim::abilityShot(const Actor& owner, const SkillDef& sk, int slot, Vec2 direction, float amount) const {
@@ -341,6 +354,8 @@ Projectile WorldSim::abilityShot(const Actor& owner, const SkillDef& sk, int slo
     pr.pierces = int(std::lround(sk.pierceBodies));
     pr.rebounds = int(std::lround(sk.ricochet));
     pr.homing = sk.homing;
+    pr.hunts = sk.seeks;
+    pr.left = std::max(pr.left, sk.seeks * sk.projectileSpeed);
     return pr;
 }
 
@@ -399,6 +414,7 @@ void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Ve
     if (executed) flourish(BodyFlourish::Finisher, a, o);
     const float hp0 = o.hp;
     raiseArmored(a, TriggerEvent::ArmorHit, o);
+    chargedStrike(a, a.anim.pos, o);
     if (std::vector<int>& bodies = a.ability.cutBodies; sk.surge > 0 && a.ability.slot == moment.slot && std::find(bodies.begin(), bodies.end(), o.id) == bodies.end()) bodies.push_back(o.id);
     if (sk.markTime > 0) layMark(a, o, sk, moment.slot, sk.markTime);
     const bool splinters = breaksIce(a, o, sk);
@@ -411,11 +427,14 @@ void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Ve
         flourish(BodyFlourish::LifeSteal, a, o);
     }
     raise(a, TriggerEvent::Hit, moment);
+    if (constexpr float MOST_OF_IT = 0.6f; sk.falloff < 1 && amount >= MOST_OF_IT * sk.damage * outgoing(a)) raise(a, TriggerEvent::Riddled, moment);
     if (splinters) raise(a, TriggerEvent::Shattered, moment);
     if (!o.alive()) return raise(a, TriggerEvent::Kill, moment);
     setAlight(a, o, sk, sk.dot, sk.dotTime);
     tauntOnto(a, o, sk.taunt);
-    if (sk.stun > 0 || sk.slow > 0 || sk.knockback > 0) applyControl(a.id, o, sk.stun, sk.slow, sk.slowTime, sk.knockback, push);
+    const float nearness = sk.falloff < 1 ? std::clamp(amount / std::max(sk.damage * outgoing(a), 0.01f), 0.0f, 1.0f) : 1.0f, force = nearness * nearness;
+    if (sk.stun > 0 || sk.slow > 0 || sk.knockback > 0) applyControl(a.id, o, sk.stun, sk.slow, sk.slowTime, sk.knockback * force, push);
+    if (sk.knockback > 0) hurl(a, o, sk.crash * outgoing(a), moment.generation, &sk, moment.slot);
 }
 
 void WorldSim::skillReachAlly(Actor& a, Actor& o, const SkillDef& sk, float scale) {
@@ -474,8 +493,10 @@ bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float sl
         o.fx.slow = std::max(o.fx.slowTime > 0 ? o.fx.slow : 0.0f, std::clamp(slow, 0.0f, 0.9f));
         o.fx.slowTime = std::max(o.fx.slowTime, slowTime);
     }
-    if (knockback > 0 && o.kind != EnemyKind::Brute && o.casting <= 0) {
-        shove(o, push, knockback, 0.2f);
+    constexpr float SHOVE_SECONDS = 0.2f;
+    const bool fliesFaster = o.fx.hurlTime > 0 && o.dashTime > 0 && o.dashSpeed > knockback / SHOVE_SECONDS;
+    if (knockback > 0 && o.kind != EnemyKind::Brute && o.casting <= 0 && !fliesFaster) {
+        shove(o, push, knockback, SHOVE_SECONDS);
         if (const Actor* by = find(byId); by && knockback >= DUSTY_KNOCKBACK) flourish(BodyFlourish::Knocked, *by, o);
     }
     return interrupted;
@@ -484,10 +505,12 @@ bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float sl
 void WorldSim::tickSkills(Actor& a, float dt) {
     const float recovery = dt * a.boosts.factor(HeroStat::Recovery) * a.fx.recoveryFactor();
     a.fx.stallTime = std::max(0.0f, a.fx.stallTime - dt);
+    a.ropePause = std::max(0.0f, a.ropePause - dt);
     for (int slot = 0; slot < SKILL_SLOTS; ++slot) {
         float &left = a.cooldown[size_t(slot)], &waiting = a.prelude[size_t(slot)];
         if (waiting > 0 && (waiting -= dt) <= 0) waiting = 0, spendSkill(a, slot, skillOf(a, slot).cooldown);
         left = std::max(0.0f, left - recovery);
+        if (!a.ability.active() || a.ability.slot != slot) a.pause[size_t(slot)] = std::max(0.0f, a.pause[size_t(slot)] - dt);
         if (left <= 0 && a.drained[size_t(slot)] > 0) --a.drained[size_t(slot)], left = skillOf(a, slot).cooldown;
     }
     SkillEffects& f = a.fx;
@@ -496,6 +519,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
     f.stunTime = std::max(0.0f, f.stunTime - dt);
     f.hasteTime = std::max(0.0f, f.hasteTime - dt);
     f.powerTime = std::max(0.0f, f.powerTime - dt);
+    f.surgeTime = std::max(0.0f, f.surgeTime - dt);
     beatArmor(a, dt);
     if (f.armorTime > 0 && f.armorTime <= dt) raiseArmored(a, TriggerEvent::ArmorEnd, a);
     f.armorTime = std::max(0.0f, f.armorTime - dt);
@@ -538,7 +562,10 @@ void WorldSim::tickSkills(Actor& a, float dt) {
 void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
     Actor* owner = pr.skill >= 0 ? find(pr.owner) : nullptr;
     if (!owner) {
-        if (Actor* by = find(pr.owner)) raiseArmored(*by, TriggerEvent::ArmorHit, hit);
+        if (Actor* by = find(pr.owner)) {
+            raiseArmored(*by, TriggerEvent::ArmorHit, hit);
+            chargedStrike(*by, by->anim.pos, hit);
+        }
         damageFrom(pr.owner, pr.pos, hit, pr.damage * (hit.faction == Faction::Player ? hit.fx.exposure(ReliefFrom::Ranged) : 1.0f), pr.threat);
         if (hit.faction == Faction::Player) {
             afflict(hit, pr.slow, pr.slowTime, pr.knockback, flat(pr.pos) - pr.dir);
@@ -551,15 +578,38 @@ void WorldSim::projectileHit(Projectile& pr, Actor& hit) {
     }
     std::optional<SkillDef> charged;
     if (pr.charge > 0) charged = chargedSkill(abilityDef(pr.ability, pr.build), pr.charge);
+    if (pr.drone) {
+        constexpr float PRICK = 0.25f;
+        charged = abilityDef(pr.ability, pr.build);
+        charged->knockback = charged->crash = 0, charged->stun = std::min(charged->stun, PRICK);
+    }
     const SkillDef& sk = charged ? *charged : abilityDef(pr.ability, pr.build);
-    const EvolvedMoment moment{sk, pr.skill, pr.pos, pr.dir, hit.id, pr.generation, pr.share};
+    const EvolvedMoment moment{sk, pr.skill, pr.pos, pr.dir, hit.id, pr.generation, pr.share, pr.charge};
     events_.push_back({CombatEvent::SkillImpact, owner->id, hit.id, pr.damage, pr.pos, pr.skill});
     skillHit(*owner, hit, sk, pr.damage, pr.dir, moment);
     raise(*owner, TriggerEvent::Impact, moment);
     if (pr.rebounds > 0) rebound(*owner, pr, sk, hit.id);
     pr.rebounds = 0;
     pr.hits.push_back(hit.id);
+    if (pr.bounces > 0 && flyOn(pr, *owner, hit.id)) return;
     if (!sk.pierce && pr.pierces-- <= 0) pr.left = -1;
+    if (pr.left > 0) aimOnward(pr, *owner);
+}
+
+/** A shot that has passed through a body heads for the height of the next one in its way, or flies level. */
+void WorldSim::aimOnward(Projectile& shot, const Actor& owner) {
+    constexpr float LANE = 1.5f;
+    const Actor* next = nullptr;
+    float nearest = shot.left;
+    for (const Actor& o : actors_) {
+        const Vec2 way = flat(o.anim.pos) - flat(shot.pos);
+        const float ahead = dot(way, shot.dir);
+        if (o.faction == owner.faction || !o.reachable() || o.instance != owner.instance || ahead <= 0 || ahead >= nearest || length(way - shot.dir * ahead) > LANE * o.anim.scale) continue;
+        if (std::find(shot.hits.begin(), shot.hits.end(), o.id) != shot.hits.end()) continue;
+        next = &o, nearest = ahead;
+    }
+    if (next) aimFromAbove(shot, *next);
+    else shot.climb = 0;
 }
 
 void WorldSim::updateProjectiles(float dt) {
@@ -567,7 +617,15 @@ void WorldSim::updateProjectiles(float dt) {
     bornProjectiles_.clear();
     for (Projectile& pr : projectiles_) {
         if (pr.left <= 0 || heldInStillness(pr)) continue;
-        if (pr.homing > 0) steerHoming(pr, dt);
+        if (pr.hunts > 0) {
+            pr.hunts -= dt;
+            if (pr.hunts <= 0) {
+                pr.left = 0;
+                continue;
+            }
+            huntOn(pr, dt);
+        }
+        else if (pr.homing > 0) steerHoming(pr, dt);
         const float step = pr.speed * dt;
         const Vec2 p0{pr.pos.x, pr.pos.z};
         pr.pos.x += pr.dir.x * step;
@@ -576,6 +634,7 @@ void WorldSim::updateProjectiles(float dt) {
         pr.pos.y += pr.climb * step;
         pr.left -= step;
         raiseFlight(pr, std::exchange(pr.flown, pr.flown + step));
+        if (pr.skill >= 0 && !pr.split) passLens(pr, p0);
         Actor* hit = nullptr;
         float hitT = 2;
         for (Actor& o : actors_) {
@@ -586,7 +645,7 @@ void WorldSim::updateProjectiles(float dt) {
             if (std::abs(o.anim.pos.y + 1.0f * o.anim.scale - pr.pos.y) > 1.4f * o.anim.scale) continue;
             const Vec2 c = flat(o.anim.pos) - p0;
             const float along = std::clamp(dot(c, pr.dir), 0.0f, step);
-            if (length(c - pr.dir * along) > std::max(0.45f * o.anim.scale, colossalGirth(o)) + PROJECTILE_HIT_MARGIN + pr.width) continue;
+            if (length(c - pr.dir * along) > std::max(0.45f * o.anim.scale, colossalGirth(o)) + PROJECTILE_HIT_MARGIN + pr.width + pr.girth) continue;
             if (along / std::max(step, 1e-4f) < hitT) hitT = along / std::max(step, 1e-4f), hit = &o;
         }
         if (hit) {
@@ -609,11 +668,21 @@ void WorldSim::updateProjectiles(float dt) {
                 }
             }
         }
-        wall = wall || stoppedByZone(pr, p0);
+        if (wall && pr.drone) {
+            constexpr float TURNS_BACK = 2.4f, OFF_THE_GROUND = 0.6f;
+            pr.pos = {p0.x, std::max(fromY, ground_.height(p0.x, p0.y, fromY) + OFF_THE_GROUND), p0.y};
+            pr.dir = rotateOnGround(pr.dir, TURNS_BACK), pr.climb = 0;
+            wall = false;
+        }
+        wall = wall || stoppedByZone(pr, p0) || strikesDud(pr, p0);
         if (wall) {
             pr.left = -1;
             events_.push_back({CombatEvent::Impact, pr.owner, 0, 0, pr.pos, pr.skill});
-            if (Actor* owner = pr.skill >= 0 ? find(pr.owner) : nullptr) raise(*owner, TriggerEvent::Impact, {abilityDef(pr.ability, pr.build), pr.skill, pr.pos, pr.dir * -1.0f, 0, pr.generation, pr.share});
+            if (Actor* owner = pr.skill >= 0 ? find(pr.owner) : nullptr) raise(*owner, TriggerEvent::Impact, {abilityDef(pr.ability, pr.build), pr.skill, pr.pos, pr.dir * -1.0f, 0, pr.generation, pr.share, pr.charge});
+            if (pr.bounces > 0) {
+                pr.pos.x = p0.x, pr.pos.y = std::max(pr.pos.y, fromY), pr.pos.z = p0.y;
+                if (const Actor* owner = find(pr.owner)) flyOn(pr, *owner, 0);
+            }
         }
     }
     std::erase_if(projectiles_, [](const Projectile& p) { return p.left <= 0; });

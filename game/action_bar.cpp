@@ -176,6 +176,11 @@ void Game::drawSkillRow(const hud::Kit& K, const Actor& hero, float x, float y) 
         slot.ready = skillReady(hero, s);
         slot.wait = hero.cooldown[i], slot.span = skill.cooldown;
         if (skill.charges > 1) slot.count = skillCharges(hero, s);
+        if (hero.pause[i] > 0 && skillCharges(hero, s) > 0) slot.wait = hero.pause[i], slot.span = skill.between;
+        if (const AbilityZone* field = sim_->fieldToCollapse(hero, s)) {
+            const float life = zoneDef(abilityDef(field->ability, field->build), field->part).life;
+            slot.ready = true, slot.wait = life - field->time, slot.span = life;
+        }
         slot.denied = skillDenied_[i], slot.flash = skillReadyFlash_[i];
         if (hero.prelude[i] > 0) slot.wait = hero.prelude[i], slot.span = skill.prelude, slot.flash = 0.35f;
         if (const Actor* likeness = shownSim().decoyOf(hero, s); likeness && !likeness->decoy.swapped && skill.swaps > 0)

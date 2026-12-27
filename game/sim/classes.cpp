@@ -170,10 +170,10 @@ ClassId classOfAbility(AbilityId id) {
         case AbilityId::PhantomGuard:
         case AbilityId::EclipseDance: return ClassId::Klinge;
         case AbilityId::AetherPulse:
-        case AbilityId::ClockworkDrone:
-        case AbilityId::SlipstreamStep:
-        case AbilityId::ConcussiveField:
-        case AbilityId::OverclockBarrage: return ClassId::Schuetze;
+        case AbilityId::PowderMine:
+        case AbilityId::ScatterShot:
+        case AbilityId::GrappleHook:
+        case AbilityId::AirStrike: return ClassId::Schuetze;
         case AbilityId::GreatArc:
         case AbilityId::SteamMoon:
         case AbilityId::IronStance:

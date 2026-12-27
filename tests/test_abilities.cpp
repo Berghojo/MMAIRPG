@@ -6,6 +6,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "game/content/appearance.hpp"
@@ -122,11 +123,11 @@ constexpr Planned PLAN[] = {
     {AbilityId::Whirlwind, ClassId::Klinge, MotionMode::Dash, 3, 10},
     {AbilityId::PhantomGuard, ClassId::Klinge, MotionMode::Strafe, 1.5f, 8},
     {AbilityId::EclipseDance, ClassId::Klinge, MotionMode::Curve, 4, 60},
-    {AbilityId::AetherPulse, ClassId::Schuetze, MotionMode::Strafe, 1.2f, 1},
-    {AbilityId::ClockworkDrone, ClassId::Schuetze, MotionMode::Lunge, 1.5f, 18},
-    {AbilityId::SlipstreamStep, ClassId::Schuetze, MotionMode::Dash, 5, 7},
-    {AbilityId::ConcussiveField, ClassId::Schuetze, MotionMode::Backstep, 2, 12},
-    {AbilityId::OverclockBarrage, ClassId::Schuetze, MotionMode::Strafe, 3, 60},
+    {AbilityId::AetherPulse, ClassId::Schuetze, MotionMode::Strafe, 1.2f, 2.5f},
+    {AbilityId::PowderMine, ClassId::Schuetze, MotionMode::Lunge, 0.6f, 8},
+    {AbilityId::ScatterShot, ClassId::Schuetze, MotionMode::Backstep, 4, 7},
+    {AbilityId::GrappleHook, ClassId::Schuetze, MotionMode::Grapple, 22, 9},
+    {AbilityId::AirStrike, ClassId::Schuetze, MotionMode::Lunge, 0, 60},
     {AbilityId::GreatArc, ClassId::Ronin, MotionMode::Lunge, 3, 8},
     {AbilityId::SteamMoon, ClassId::Ronin, MotionMode::Lunge, 0, 14},
     {AbilityId::IronStance, ClassId::Ronin, MotionMode::Lunge, 0, 12},
@@ -232,9 +233,8 @@ TEST("Kampfsystem: Richtung folgt Eingabe, Ziel und Blick") {
     };
     const Case cases[] = {
         {ClassId::Schuetze, 0, RIGHT, RIGHT},                  {ClassId::Schuetze, 0, RIGHT * -1.0f, RIGHT * -1.0f},
-        {ClassId::Schuetze, 2, RIGHT, RIGHT},                  {ClassId::Schuetze, 2, AHEAD * -1.0f, AHEAD * -1.0f},
-        {ClassId::Schuetze, 2, {}, AHEAD},                     {ClassId::Schuetze, 3, {}, AHEAD * -1.0f},
-        {ClassId::Schuetze, 3, AHEAD, AHEAD * -1.0f},          {ClassId::Feldscher, 3, {}, AHEAD * -1.0f},
+        {ClassId::Schuetze, 2, {}, AHEAD * -1.0f},             {ClassId::Schuetze, 2, AHEAD, AHEAD * -1.0f},
+        {ClassId::Schuetze, 3, {}, AHEAD},                     {ClassId::Feldscher, 3, {}, AHEAD * -1.0f},
         {ClassId::Klinge, 1, RIGHT * -1.0f, RIGHT * -1.0f},    {ClassId::Klinge, 3, RIGHT, RIGHT},
         {ClassId::Bollwerk, 2, {}, AHEAD},                     {ClassId::Bollwerk, 0, {}, AHEAD},
     };
@@ -504,7 +504,7 @@ TEST("Kampfsystem: Betaeubung, Spott und Rueckstoss kommen beim Gegner an") {
 }
 
 TEST("Kampfsystem: Ausweichfenster schuetzen vor Schaden, davor und danach nicht") {
-    for (const auto& [cls, slot] : {std::pair{ClassId::Schuetze, 2}, std::pair{ClassId::Klinge, 1}, std::pair{ClassId::Klinge, 3}, std::pair{ClassId::Klinge, 4}, std::pair{ClassId::Feldscher, 3}}) {
+    for (const auto& [cls, slot] : {std::pair{ClassId::Klinge, 1}, std::pair{ClassId::Klinge, 3}, std::pair{ClassId::Klinge, 4}, std::pair{ClassId::Feldscher, 3}}) {
         const SkillDef& sk = game::classDef(cls).skills[size_t(slot)];
         CHECK(sk.evadeTo > sk.evadeFrom);
         AbilityWorld w(cls);
@@ -548,31 +548,19 @@ TEST("Kampfsystem: Feldscher heilt sich und die Gruppe, die Lebenslinie holt Gef
     }
 }
 
-TEST("Kampfsystem: Drohne schiesst, Druckfeld bremst, Bake heilt, Barriere folgt, alle vergehen") {
+TEST("Kampfsystem: Mine wartet, Bake heilt, Barriere folgt, alle vergehen") {
     {
         AbilityWorld w(ClassId::Schuetze);
-        w.bringFoe(8.0f);
-        CHECK(w.sim->useSkill(w.player(), 1, w.enemy));
+        w.bringFoe(20.0f);
+        CHECK(w.sim->useSkill(w.player(), 1, 0));
         w.run(0.6f, {}, TICK, [&] { w.holdFoe(); });
         CHECK_EQ(int(w.sim->zones().size()), 1);
         const Vec3 nest = w.sim->zones()[0].pos;
-        const float before = w.foe().hp;
-        w.run(3.0f, moving(RIGHT), TICK, [&] { w.holdFoe(); });
-        CHECK(before - w.foe().hp > 2.5f * game::abilityDef(AbilityId::ClockworkDrone).zone.damage);
-        CHECK(length(w.sim->zones()[0].pos - nest) < 1e-4f);
-        w.run(10.0f);
-        CHECK(w.sim->zones().empty());
-    }
-    {
-        AbilityWorld w(ClassId::Schuetze);
-        w.bringFoe(1.5f);
-        CHECK(w.sim->useSkill(w.player(), 3, w.enemy));
-        w.run(0.9f);
+        w.run(5.0f, moving(RIGHT), TICK, [&] { w.holdFoe(); });
         CHECK_EQ(int(w.sim->zones().size()), 1);
-        CHECK(length(ground2(w.sim->zones()[0].pos) - ground2(w.start)) < 0.1f);
-        w.foe().anim.pos = w.start;
-        w.run(0.55f, {}, TICK, [&] { w.foe().attackCooldown = 100, w.foe().anim.pos = w.start; });
-        CHECK(w.foe().fx.slowTime > 0 && w.foe().fx.slow > 0.45f);
+        CHECK(length(w.sim->zones()[0].pos - nest) < 1e-4f);
+        w.run(game::abilityDef(AbilityId::PowderMine).zone.life, {}, TICK, [&] { w.holdFoe(); });
+        CHECK(w.sim->zones().empty());
     }
     {
         AbilityWorld w(ClassId::Feldscher);
@@ -733,7 +721,7 @@ TEST("Netz: Vorhersage und Server landen bei jeder Faehigkeit am selben Ort, ohn
             CHECK(g.apart() < 0.01f);
             CHECK_NEAR(length(g.server.moved()), chord(sk.motion), 0.06);
             CHECK_EQ(g.client.player().cooldown[size_t(slot)] > 0, g.server.player().cooldown[size_t(slot)] > 0);
-            if (sk.motion.mode != MotionMode::Teleport) CHECK(g.largestJump < 0.7f);
+            if (sk.motion.mode != MotionMode::Teleport) CHECK(g.largestJump < (sk.motion.mode == MotionMode::Grapple ? 1.2f : 0.7f));
         }
     });
 }
@@ -898,6 +886,118 @@ TEST("Effekte: jede Zone bleibt sichtbar, solange sie wirkt") {
     }
 }
 
+TEST("Schuetze: der geladene Aetherpuls trifft haerter und stoppt beim ersten Gegner") {
+    const auto lost = [](float seconds) {
+        AbilityWorld w(ClassId::Schuetze);
+        w.bringFoe(8.0f);
+        const SkillDef& sk = game::abilityDef(AbilityId::AetherPulse);
+        game::Actor second = w.foe();
+        second.id = 90001;
+        second.anim.pos = second.anim.pos + Vec3{AHEAD.x, 0, AHEAD.y} * 3.0f;
+        w.sim->actors().push_back(second);
+        game::PlayerInput in = moving({});
+        in.skill = 0, in.heldSkill = 0;
+        w.sim->update(TICK, in);
+        in.skill = -1;
+        const auto hold = [&] {
+            for (game::Actor& a : w.sim->actors())
+                if (a.faction == game::Faction::Hostile) a.attackCooldown = 100, a.fx.stunTime = std::max(a.fx.stunTime, 0.1f);
+        };
+        w.run(seconds, in, TICK, hold);
+        in.heldSkill = -1;
+        w.run(sk.length + 0.8f, in, TICK, hold);
+        return std::pair{5000.0f - w.foe().hp, 5000.0f - w.sim->find(90001)->hp};
+    };
+    const auto tapped = lost(0.0f), full = lost(1.4f);
+    CHECK(tapped.first > 0 && tapped.second <= 0);
+    CHECK(full.first > tapped.first * 1.8f && full.second <= 0);
+}
+
+TEST("Schuetze: drei Minen warten scharf und gehen unter dem ersten Gegner hoch") {
+    AbilityWorld w(ClassId::Schuetze);
+    w.bringFoe(18.0f);
+    const auto mines = [&] { return int(std::count_if(w.sim->zones().begin(), w.sim->zones().end(), [](const game::AbilityZone& z) { return z.kind == game::ZoneKind::Mine; })); };
+    for (int k = 0; k < 3; ++k) {
+        CHECK(w.sim->useSkill(w.player(), 1, 0));
+        w.run(0.9f, moving(RIGHT), TICK, [&] { w.holdFoe(); });
+        CHECK_EQ(mines(), k + 1);
+    }
+    CHECK(!w.sim->useSkill(w.player(), 1, 0));
+    CHECK_EQ(mines(), 3);
+    const float before = w.foe().hp;
+    w.foe().anim.pos = w.sim->zones()[0].pos;
+    int blasts = 0;
+    w.run(0.2f, {}, TICK, [&] { w.holdFoe(), blasts += w.count(game::CombatEvent::Blast); });
+    CHECK(blasts >= 1 && mines() < 3);
+    CHECK(before - w.foe().hp >= game::abilityDef(AbilityId::PowderMine).zone.damage * 0.5f);
+    w.foe().anim.pos = w.start + Vec3{60, 0, 60};
+    w.run(game::abilityDef(AbilityId::PowderMine).cooldown + 0.5f, {}, TICK, [&] { w.holdFoe(); });
+    CHECK(w.sim->useSkill(w.player(), 1, 0));
+}
+
+TEST("Schuetze: die Donnerbuechse zerreisst aus der Naehe und wirft den Schuetzen zurueck") {
+    const auto shot = [](float ahead) {
+        AbilityWorld w(ClassId::Schuetze);
+        w.bringFoe(ahead);
+        CHECK(w.sim->useSkill(w.player(), 2, w.enemy));
+        w.run(0.9f, {}, TICK, [&] { w.holdFoe(); });
+        return std::pair{5000.0f - w.foe().hp, dot(w.moved(), AHEAD)};
+    };
+    const auto close = shot(1.8f), far = shot(8.0f), beyond = shot(13.0f);
+    CHECK(far.first > 0 && close.first > far.first * 2.5f);
+    CHECK(beyond.first <= 0);
+    CHECK(close.second < -3.0f && far.second < -3.0f);
+}
+
+TEST("Schuetze: der Enterhaken zieht zum Gegner und an die Wand, nicht hindurch") {
+    {
+        AbilityWorld w(ClassId::Schuetze);
+        w.bringFoe(15.0f);
+        CHECK(w.sim->useSkill(w.player(), 3, w.enemy));
+        w.run(0.9f, {}, TICK, [&] { w.holdFoe(); });
+        const float gap = length(ground2(w.foe().anim.pos) - ground2(w.player().anim.pos));
+        CHECK(gap > 0.5f && gap < 2.6f);
+        CHECK(w.foe().hp < w.foe().maxHp);
+    }
+    {
+        AbilityWorld w(ClassId::Schuetze);
+        const Vec2 wall = ground2(w.start) + AHEAD * 10.0f;
+        w.colliders.push_back({wall.x, wall.y, 1.5f});
+        CHECK(w.sim->useSkill(w.player(), 3, 0));
+        w.run(0.9f);
+        const float way = dot(w.moved(), AHEAD);
+        CHECK(way > 5.5f && way < 9.0f);
+    }
+    {
+        AbilityWorld w(ClassId::Schuetze);
+        CHECK(w.sim->useSkill(w.player(), 3, 0));
+        w.run(0.9f);
+        CHECK_NEAR(dot(w.moved(), AHEAD), game::abilityDef(AbilityId::GrappleHook).motion.distance, 0.3f);
+        CHECK(!w.player().anim.airborne);
+    }
+}
+
+TEST("Schuetze: der Luftschlag wirft jede Bombe einzeln auf das Ziel") {
+    AbilityWorld w(ClassId::Schuetze);
+    w.bringFoe(14.0f);
+    CHECK(w.sim->useSkill(w.player(), 4, w.enemy));
+    int blasts = 0, most = 0;
+    float first = 0, t = 0;
+    w.run(9.0f, {}, TICK, [&] {
+        w.holdFoe();
+        t += TICK;
+        const int now = w.count(game::CombatEvent::Blast);
+        blasts += now, most = std::max(most, now);
+        if (now && first <= 0) first = t;
+    });
+    const game::ZoneDef& strike = game::abilityDef(AbilityId::AirStrike).zone;
+    CHECK_EQ(blasts, strike.bombs());
+    CHECK_EQ(most, 1);
+    CHECK(first > 0.8f);
+    CHECK(5000.0f - w.foe().hp > strike.damage * 2.0f);
+    CHECK(w.sim->zones().empty());
+}
+
 TEST("Effekte: die Entwickleransicht zeigt den Weg vom Start bis zum geplanten Ziel") {
     AbilityWorld arena(ClassId::Schuetze);
     std::vector<EffectShape> idle;
@@ -909,7 +1009,7 @@ TEST("Effekte: die Entwickleransicht zeigt den Weg vom Start bis zum geplanten Z
     CHECK(drawable(shapes));
     float farthest = 0;
     for (size_t k = 0; k <= 16 && k < shapes.size(); ++k) farthest = std::max(farthest, length(ground2(shapes[k].pos) - ground2(arena.player().ability.origin)));
-    CHECK_NEAR(farthest, game::abilityDef(AbilityId::SlipstreamStep).motion.distance, 0.01f);
+    CHECK_NEAR(farthest, game::abilityDef(AbilityId::ScatterShot).motion.distance, 0.01f);
 }
 
 namespace {
@@ -2193,6 +2293,995 @@ TEST("Wucht: das Dunkel hebt sich nach dem Schlag und die Bilder laufen wieder")
     for (int k = 0; k < 100; ++k) show.update(0.01f);
     CHECK_EQ(show.darkness(), 0.0f);
     CHECK_EQ(show.pictureTime(0.1f), 0.1f);
+}
+
+namespace {
+constexpr int PULSE = 0, MINE = 1, BUCKSHOT = 2, HOOK = 3, STRIKE = 4;
+
+/** A gunner with an invested ability among still targets. */
+struct GunnerRange : AbilityWorld {
+    static constexpr float HEALTH = 5000;
+    int slot;
+    Vec2 aim = AHEAD;
+    GunnerRange(int used, int current, int powder, int machines) : AbilityWorld(ClassId::Schuetze), slot(used) {
+        game::EvolutionProgress progress;
+        progress.builds[game::abilityLibrary().find(game::classDef(ClassId::Schuetze).skills[size_t(slot)].id)->id] = game::AbilityBuild{}.with(0, current).with(1, powder).with(2, machines);
+        sim->adoptEvolution(progress);
+        sim->setCriticalHits(false);
+    }
+    int add(float ahead, float aside) {
+        const int id = 90001 + int(sim->actors().size());
+        game::Actor other = foe();
+        other.id = id;
+        other.hp = HEALTH, other.fx = {};
+        const Vec2 at = ground2(player().anim.pos) + AHEAD * ahead + RIGHT * aside;
+        other.anim.pos = {at.x, hf.height(at.x, at.y), at.y};
+        sim->actors().push_back(other);
+        return id;
+    }
+    void hold() {
+        for (game::Actor& a : sim->actors())
+            if (a.faction == game::Faction::Hostile) a.attackCooldown = 100, a.fx.stunTime = std::max(a.fx.stunTime, 0.03f);
+    }
+    void wait(float seconds, const std::function<void()>& each = {}) {
+        game::PlayerInput in;
+        in.aim = aim;
+        run(seconds, in, TICK, [&] {
+            hold();
+            if (each) each();
+        });
+    }
+    void cast(int target, float seconds, const std::function<void()>& each = {}) {
+        if (const game::Actor* o = sim->find(target)) aim = normalize(ground2(o->anim.pos - player().anim.pos));
+        player().anim.yaw = std::atan2(aim.x, aim.y);
+        CHECK(sim->useSkill(player(), slot, target));
+        wait(seconds, each);
+    }
+    void castFull(float seconds, const std::function<void()>& each = {}) {
+        game::PlayerInput in = moving({});
+        in.skill = slot, in.heldSkill = slot;
+        sim->update(TICK, in);
+        in.skill = -1;
+        const auto step = [&] {
+            hold();
+            if (each) each();
+        };
+        run(1.4f, in, TICK, step);
+        in.heldSkill = -1;
+        run(seconds, in, TICK, step);
+    }
+    float lost(int id) { return HEALTH - sim->find(id)->hp; }
+    Vec2 at(int id) { return ground2(sim->find(id)->anim.pos); }
+    float gap(int a, int b) { return length(at(a) - at(b)); }
+    int zones(game::ZoneKind kind) {
+        return int(std::count_if(sim->zones().begin(), sim->zones().end(), [&](const game::AbilityZone& z) { return z.kind == kind; }));
+    }
+};
+}  // namespace
+
+TEST("Schuetze: vom getroffenen Gegner springen Blitze auf die Nachbarn") {
+    const auto chained = [](int current) {
+        GunnerRange w(PULSE, current, 0, 0);
+        w.bringFoe(9.0f);
+        const int near = w.add(9.0f, 4.0f), next = w.add(9.0f, 8.5f), far = w.add(9.0f, -14.0f);
+        w.cast(w.enemy, 1.2f);
+        return std::array{w.lost(near), w.lost(next), w.lost(far)};
+    };
+    const auto plain = chained(0), struck = chained(1);
+    CHECK(plain[0] <= 0 && plain[1] <= 0);
+    CHECK(struck[0] > 4.0f && struck[1] > 4.0f && struck[2] <= 0);
+}
+
+TEST("Schuetze: ab Rang 2 der Elektrizitaet fliegt der Puls durch Gegner hindurch") {
+    const auto behind = [](int current) {
+        GunnerRange w(PULSE, current, 0, 0);
+        w.bringFoe(17.0f);
+        const int other = w.add(25.0f, 0.0f);
+        const Vec2 stand = ground2(w.player().anim.pos), far = stand + normalize(w.at(w.enemy) - stand) * 25.0f;
+        w.sim->find(other)->anim.pos = {far.x, w.hf.height(far.x, far.y), far.y};
+        w.cast(w.enemy, 1.4f);
+        return w.lost(other);
+    };
+    CHECK(behind(1) <= 0);
+    CHECK(behind(2) > 15.0f);
+}
+
+TEST("Schuetze: Rang 3 der Elektrizitaet zieht verkettete Gegner zueinander, Bosse bleiben stehen") {
+    const auto gaps = [](int current, bool boss) {
+        GunnerRange w(PULSE, current, 0, 0);
+        w.bringFoe(10.0f, -3.0f);
+        const int other = w.add(10.0f, 3.0f);
+        if (boss) w.sim->find(other)->kind = game::EnemyKind::Boss;
+        const Vec2 stood = w.at(other);
+        w.cast(w.enemy, 1.2f);
+        return std::pair{w.gap(w.enemy, other), length(w.at(other) - stood)};
+    };
+    CHECK(gaps(2, false).first > 5.0f);
+    CHECK(gaps(3, false).first < 2.5f);
+    CHECK(gaps(3, true).second < 0.5f);
+}
+
+TEST("Schuetze: der Puls explodiert, rammt und prallt weiter") {
+    const auto beside = [](int powder) {
+        GunnerRange w(PULSE, 0, powder, 0);
+        w.bringFoe(8.0f);
+        const int other = w.add(8.0f, 2.2f);
+        w.cast(w.enemy, 0.9f);
+        return w.lost(other);
+    };
+    CHECK(beside(0) <= 0 && beside(1) > 5.0f);
+    const auto behind = [](int powder) {
+        GunnerRange w(PULSE, 0, powder, 0);
+        w.bringFoe(6.0f);
+        const int other = w.add(9.4f, 0.0f);
+        w.cast(w.enemy, 1.2f);
+        return w.lost(other);
+    };
+    CHECK(behind(2) > behind(1) + 6.0f);
+    const auto far = [](int powder) {
+        GunnerRange w(PULSE, 0, powder, 0);
+        w.bringFoe(8.0f);
+        const int other = w.add(8.0f, 7.0f);
+        w.castFull(1.5f);
+        return w.lost(other);
+    };
+    CHECK(far(2) <= 0 && far(3) > 5.0f);
+}
+
+TEST("Schuetze: zwei Drohnen sind immer da und schiessen im Kampf selbst Aetherpulse") {
+    GunnerRange w(PULSE, 0, 0, 1);
+    w.bringFoe(40.0f);
+    w.wait(8.0f);
+    CHECK_EQ(w.zones(game::ZoneKind::Wingman), 2);
+    CHECK(w.lost(w.enemy) <= 0);
+    w.bringFoe(8.0f);
+    w.foe().target = w.player().id;
+    w.wait(4.0f);
+    CHECK_EQ(w.zones(game::ZoneKind::Wingman), 2);
+    CHECK(w.lost(w.enemy) > 30.0f && w.lost(w.enemy) < 80.0f);
+    GunnerRange bare(PULSE, 0, 0, 0);
+    bare.wait(2.0f);
+    CHECK_EQ(bare.zones(game::ZoneKind::Wingman), 0);
+}
+
+TEST("Schuetze: die Pulse der Drohnen tragen die Effekte der anderen Wege, auch auf Dauer") {
+    const auto beside = [](int electricity) {
+        GunnerRange w(PULSE, electricity, 0, 1);
+        w.bringFoe(8.0f);
+        const int neighbour = w.add(8.0f, 3.0f);
+        w.foe().target = w.player().id;
+        w.sim->find(neighbour)->anim.pos.y = w.foe().anim.pos.y;
+        w.wait(20.0f);
+        return w.lost(neighbour);
+    };
+    CHECK(beside(1) > beside(0) + 60.0f);
+}
+
+TEST("Schuetze: auf Rang 2 sucht sich der Puls seinen Weg durch mehrere Gegner") {
+    const auto struck = [](int machines) {
+        GunnerRange w(PULSE, 0, 0, machines);
+        w.bringFoe(6.0f);
+        const std::array<int, 3> others{w.add(9.0f, 5.0f), w.add(14.0f, 1.0f), w.add(10.0f, -6.0f)};
+        w.castFull(2.5f);
+        return int(std::count_if(others.begin(), others.end(), [&](int id) { return w.lost(id) > 40.0f; }));
+    };
+    CHECK_EQ(struck(0), 0);
+    CHECK_EQ(struck(2), 3);
+}
+
+TEST("Schuetze: weiter gehalten entlaedt sich die volle Ladung mit den Drohnen als Strahl") {
+    GunnerRange w(PULSE, 0, 0, 3);
+    w.bringFoe(8.0f);
+    const int behind = w.add(12.0f, 0.0f), aside = w.add(8.0f, 6.0f);
+    w.wait(1.0f);
+    game::PlayerInput in = moving({});
+    in.aim = w.aim, in.skill = in.heldSkill = PULSE, in.target = w.enemy;
+    w.sim->update(TICK, in);
+    in.skill = -1;
+    float burned = 0, atFull = -1;
+    w.run(7.0f, in, TICK, [&] {
+        w.hold();
+        burned = std::max(burned, w.player().ability.beaming);
+        if (w.player().ability.beaming > 0 && atFull < 0) atFull = w.lost(behind);
+        if (w.player().ability.active() && !w.player().ability.released) CHECK(w.lost(aside) <= 0 || w.player().ability.beaming <= 0 || w.lost(aside) < w.lost(behind) + 60.0f);
+    });
+    CHECK(burned > 2.7f && burned < 3.3f);
+    CHECK(w.lost(behind) > atFull + 90.0f);
+    CHECK(!w.player().ability.active());
+    GunnerRange early(PULSE, 0, 0, 3);
+    early.bringFoe(8.0f);
+    float none = 0;
+    early.castFull(0.5f, [&] { none = std::max(none, early.player().ability.beaming); });
+    CHECK(none < 0.2f);
+}
+
+TEST("Schuetze: die Schockmine laehmt und ihre Blitze springen auf Nachbarn") {
+    GunnerRange w(MINE, 1, 0, 0);
+    w.bringFoe(20.0f);
+    w.cast(0, 1.2f);
+    const Vec3 mine = w.sim->zones()[0].pos;
+    const Vec3 right{RIGHT.x, 0, RIGHT.y};
+    const int beside = w.add(20.0f, 0.0f), far = w.add(20.0f, 0.0f);
+    w.foe().anim.pos = mine;
+    w.sim->find(beside)->anim.pos = mine + right * 5.5f;
+    w.sim->find(far)->anim.pos = mine + right * 20.0f;
+    float struck = 0, shocked = 0;
+    w.wait(0.4f, [&] { struck = std::max(struck, w.foe().fx.stunTime), shocked = std::max(shocked, w.sim->find(beside)->fx.stunTime); });
+    CHECK(struck > 0.9f);
+    CHECK(shocked > 0.4f);
+    CHECK(w.lost(beside) > 5.0f);
+    CHECK_EQ(w.lost(far), 0.0f);
+    CHECK_EQ(w.player().fx.surgeTime, 0.0f);
+}
+
+TEST("Schuetze: Minen leiten den Blitz weiter, ohne hochzugehen") {
+    float lost[2] = {};
+    for (const int rank : {1, 2}) {
+        GunnerRange w(MINE, rank, 0, 0);
+        w.bringFoe(30.0f);
+        w.cast(0, 0.9f);
+        const Vec3 right{RIGHT.x, 0, RIGHT.y};
+        w.player().anim.pos = w.start + right * 9.0f;
+        w.cast(0, 1.2f);
+        CHECK_EQ(w.zones(game::ZoneKind::Mine), 2);
+        const Vec3 first = w.sim->zones()[0].pos, second = w.sim->zones()[1].pos;
+        const int behind = w.add(30.0f, 0.0f);
+        w.sim->find(behind)->anim.pos = second + right * 5.5f;
+        w.foe().anim.pos = first;
+        w.wait(0.3f);
+        CHECK(w.lost(w.enemy) > 20.0f);
+        CHECK_EQ(w.zones(game::ZoneKind::Mine), 1);
+        lost[rank - 1] = w.lost(behind);
+    }
+    CHECK_EQ(lost[0], 0.0f);
+    CHECK(lost[1] > 10.0f);
+}
+
+TEST("Schuetze: Hochspannung laedt den Helden auf und macht ihn schneller") {
+    GunnerRange w(MINE, 3, 0, 0);
+    w.bringFoe(20.0f);
+    w.cast(0, 1.2f);
+    const float chance = game::critChanceOf(w.player()), harder = game::critDamageOf(w.player());
+    w.foe().anim.pos = w.sim->zones()[0].pos;
+    w.wait(0.3f);
+    CHECK(w.player().fx.surgeTime > 5.0f);
+    CHECK_NEAR(game::critChanceOf(w.player()), chance + 0.2f, 1e-4f);
+    CHECK_NEAR(game::critDamageOf(w.player()), harder + 0.4f, 1e-4f);
+    const auto castSeconds = [&] {
+        w.player().cooldown.fill(0);
+        CHECK(w.sim->useSkill(w.player(), 0, 0));
+        int ticks = 0;
+        for (; w.player().ability.active() && ticks < 300; ++ticks) w.wait(TICK);
+        return float(ticks) * TICK;
+    };
+    const float quick = castSeconds();
+    w.player().fx.surgeTime = 0;
+    CHECK_EQ(game::critChanceOf(w.player()), chance);
+    CHECK_NEAR(castSeconds() / quick, 1.25f, 0.12f);
+}
+
+TEST("Schuetze: die Mine wirft hoch, zerspringt und steigert sich") {
+    GunnerRange w(MINE, 0, 3, 0);
+    w.bringFoe(20.0f);
+    w.cast(0, 1.3f);
+    w.foe().anim.pos = w.sim->zones()[0].pos;
+    float height = 0;
+    std::vector<float> strengths;
+    int most = 0;
+    w.wait(2.5f, [&] {
+        height = std::max(height, w.foe().fx.tossHeight);
+        most = std::max(most, w.zones(game::ZoneKind::Mine));
+        if (w.zones(game::ZoneKind::Mine) >= 2 && strengths.size() == 1) w.foe().anim.pos = w.sim->zones()[0].pos;
+        for (const game::CombatEvent& e : w.sim->events())
+            if (e.type == game::CombatEvent::Blast) strengths.push_back(e.damage);
+    });
+    CHECK(height > 1.0f);
+    CHECK(most >= 3);
+    CHECK(strengths.size() >= 3);
+    CHECK_EQ(w.player().fx.dominoes > 0 || w.player().fx.dominoTime <= 0, true);
+}
+
+TEST("Schuetze: die Krabbeldrohne legt Minen, erst auf Rang 2 laufen sie selbst") {
+    const auto laid = [](int machines) {
+        GunnerRange w(MINE, 0, 0, machines);
+        w.bringFoe(11.0f);
+        std::set<int> small;
+        float walked = 0, ownWalked = 0, farthest = 0;
+        w.cast(0, 14.0f, [&] {
+            for (const game::AbilityZone& z : w.sim->zones()) {
+                if (z.kind == game::ZoneKind::Mine && z.part > 0) small.insert(z.serial), walked = std::max(walked, z.walked);
+                if (z.kind == game::ZoneKind::Mine && z.part == 0) ownWalked = std::max(ownWalked, z.walked);
+                if (z.kind == game::ZoneKind::Layer) farthest = std::max(farthest, length(ground2(z.pos) - ground2(w.player().anim.pos)));
+            }
+        });
+        CHECK(small.size() >= 4 && small.size() <= 7);
+        CHECK(farthest > 3.0f && farthest < 12.0f);
+        const float lost = w.lost(w.enemy);
+        w.wait(16.0f);
+        CHECK_EQ(w.zones(game::ZoneKind::Layer), 0);
+        return std::tuple{walked, ownWalked, lost};
+    };
+    const auto [still, resting, spared] = laid(1);
+    const auto [walks, runs, hurt] = laid(2);
+    CHECK(still <= 0 && resting <= 0);
+    CHECK(walks > 1.5f && runs > 1.5f);
+    CHECK(hurt > spared + 20.0f);
+}
+
+TEST("Schuetze: auf Rang 3 schiesst die Mine, bevor sie hochgeht") {
+    GunnerRange w(MINE, 0, 0, 3);
+    w.bringFoe(11.0f);
+    w.cast(0, 0.9f);
+    bool blown = false;
+    float beforeBlast = 0;
+    w.wait(8.0f, [&] {
+        blown |= w.count(game::CombatEvent::Blast) > 0;
+        if (!blown) beforeBlast = w.lost(w.enemy);
+    });
+    CHECK(blown && beforeBlast > 5.0f);
+}
+
+TEST("Schuetze: der Schockschrot betaeubt alle Getroffenen und laesst Strom springen") {
+    GunnerRange w(BUCKSHOT, 1, 0, 0);
+    w.bringFoe(7.0f);
+    const int aside = w.add(5.0f, 5.0f);
+    float stunned = 0, shocked = 0;
+    w.cast(w.enemy, 0.9f, [&] { stunned = std::max(stunned, w.foe().fx.stunTime), shocked = std::max(shocked, w.sim->find(aside)->fx.stunTime); });
+    CHECK(stunned > 0.6f);
+    CHECK(shocked > 0.3f);
+    CHECK(w.lost(aside) > 4.0f);
+}
+
+TEST("Schuetze: Halten buendelt den Schrot, trifft haerter und streut weniger") {
+    const auto shot = [](bool held, int machines) {
+        GunnerRange w(BUCKSHOT, 2, 0, machines);
+        w.bringFoe(2.2f);
+        float cone = 0;
+        const auto look = [&] {
+            for (const game::CombatEvent& e : w.sim->events())
+                if (e.type == game::CombatEvent::AbilityMark && e.charge > 0) cone = e.charge;
+        };
+        if (held) w.castFull(1.4f, look);
+        else w.cast(w.enemy, 1.4f, look);
+        CHECK(held ? cone > 0.99f : cone < 0.1f);
+        return w.lost(w.enemy);
+    };
+    const float quick = shot(false, 0), full = shot(true, 0);
+    CHECK_NEAR(full / quick, 2.0f, 0.25f);
+    CHECK(shot(true, 2) > shot(false, 2) * 1.7f);
+    const game::AbilityBuild build = game::AbilityBuild{}.with(0, 2);
+    const game::SkillDef& loose = game::abilityDef(AbilityId::ScatterShot, build);
+    CHECK_NEAR(game::chargedSkill(loose, 1).halfAngle, 0.3f * loose.halfAngle, 1e-4f);
+    CHECK(!game::abilityDef(AbilityId::ScatterShot).charge.active());
+}
+
+TEST("Schuetze: beim Laden zeigen zwei Blitze, wie eng der Schrot wird") {
+    const auto width = [](float charge) {
+        std::vector<mm::EffectShape> shapes;
+        game::EffectAnchor anchor;
+        anchor.pos = {40, 12, -30};
+        game::appendChargeEffect(game::abilityDef(AbilityId::ScatterShot, game::AbilityBuild{}.with(0, 2)), charge, 3.0f, anchor, shapes);
+        std::vector<Vec3> ways;
+        for (const mm::EffectShape& s : shapes)
+            if (s.kind == mm::EffectKind::Bolt && s.size >= 0.3f && s.height > 5.0f && length(s.pos - anchor.pos) < 3.0f) ways.push_back(s.up);
+        CHECK_EQ(ways.size(), size_t(2));
+        return ways.size() == 2 ? length(ways[0] - ways[1]) : 0.0f;
+    };
+    CHECK(width(0) > 0.6f);
+    CHECK(width(1) < 0.45f * width(0));
+}
+
+TEST("Schuetze: die Doppelspule haelt zwei Ladungen mit kurzer Pause und laedt laenger nach") {
+    GunnerRange w(BUCKSHOT, 3, 0, 0);
+    w.bringFoe(7.0f);
+    const game::SkillDef& doubled = game::skillOf(w.player(), BUCKSHOT);
+    CHECK_NEAR(doubled.cooldown, game::abilityDef(AbilityId::ScatterShot).cooldown + 3.0f, 0.2f);
+    CHECK_EQ(game::skillCharges(w.player(), BUCKSHOT), 2);
+    w.cast(w.enemy, 0.0f);
+    CHECK_EQ(game::skillCharges(w.player(), BUCKSHOT), 1);
+    while (w.player().ability.active()) w.wait(TICK);
+    CHECK(!game::skillReady(w.player(), BUCKSHOT));
+    w.wait(0.3f);
+    CHECK(!game::skillReady(w.player(), BUCKSHOT));
+    w.wait(0.3f);
+    CHECK(game::skillReady(w.player(), BUCKSHOT));
+    w.cast(w.enemy, 1.5f);
+    CHECK(!game::skillReady(w.player(), BUCKSHOT));
+    CHECK_EQ(game::skillCharges(w.player(), BUCKSHOT), 0);
+    w.wait(8.5f);
+    CHECK_EQ(game::skillCharges(w.player(), BUCKSHOT), 1);
+    GunnerRange both(BUCKSHOT, 3, 2, 0);
+    CHECK_EQ(game::skillCharges(both.player(), BUCKSHOT), 2);
+}
+
+TEST("Schuetze: genug Schrot sprengt den Gegner sofort, Streifschuesse nicht") {
+    const auto beside = [](int powder, float metres) {
+        GunnerRange w(BUCKSHOT, 0, powder, 0);
+        w.bringFoe(metres);
+        const int near = w.add(metres + 1.2f, 2.0f);
+        w.sim->find(near)->kind = game::EnemyKind::Boss;
+        GunnerRange bare(BUCKSHOT, 0, 0, 0);
+        bare.bringFoe(metres);
+        const int same = bare.add(metres + 1.2f, 2.0f);
+        w.cast(w.enemy, 0.4f), bare.cast(bare.enemy, 0.4f);
+        return w.lost(near) - bare.lost(same);
+    };
+    CHECK_NEAR(beside(0, 2.5f), 0.0f, 0.5f);
+    CHECK(beside(1, 2.5f) > 15.0f);
+    const auto blasts = [](float metres) {
+        GunnerRange w(BUCKSHOT, 0, 1, 0);
+        w.bringFoe(metres);
+        w.cast(w.enemy, 0.4f);
+        CHECK(w.lost(w.enemy) > 1.0f);
+        return int(w.player().triggered[BUCKSHOT][0]);
+    };
+    CHECK_EQ(blasts(2.5f), 1);
+    CHECK_EQ(blasts(7.5f), 0);
+}
+
+TEST("Schuetze: Minidrohnen bremsen keinen Weggeschleuderten") {
+    const auto flown = [](int technology) {
+        GunnerRange w(BUCKSHOT, 0, 3, technology);
+        w.bringFoe(2.5f);
+        float fastest = 0;
+        w.cast(w.enemy, 0.3f, [&] { fastest = std::max(fastest, w.foe().dashSpeed); });
+        return std::pair{fastest, w.foe().dashSpeed};
+    };
+    const auto [alone, aloneAfter] = flown(0);
+    const auto [hunted, huntedAfter] = flown(2);
+    CHECK(alone > 15.0f);
+    CHECK_NEAR(hunted, alone, 0.5f);
+    CHECK_NEAR(huntedAfter, aloneAfter, 0.5f);
+}
+
+TEST("Schuetze: der Schuss nach unten hebt ab, sprengt unter sich und zuendet den Boden an") {
+    const auto jump = [](int powder, bool down) {
+        GunnerRange w(BUCKSHOT, 0, powder, 0);
+        w.bringFoe(2.0f);
+        const float ground = w.player().anim.pos.y;
+        float top = 0;
+        int fires = 0;
+        game::PlayerInput in;
+        in.aim = w.aim, in.skill = BUCKSHOT, in.aimsDown = down;
+        w.sim->update(TICK, in);
+        in.skill = -1;
+        w.run(1.2f, in, TICK, [&] { w.hold(), top = std::max(top, w.player().anim.pos.y - ground), fires = std::max(fires, w.zones(game::ZoneKind::Fire)); });
+        return std::tuple{top, fires, w.lost(w.enemy)};
+    };
+    const auto [low, none, shot] = jump(2, false);
+    CHECK(low < 1.0f && none == 0 && shot > 40.0f);
+    const auto [plain, cold, hit] = jump(1, true);
+    CHECK(plain < 1.0f && cold == 0);
+    const auto [high, fire, blown] = jump(2, true);
+    CHECK(high > 3.5f && high < 8.0f);
+    CHECK_EQ(fire, 1);
+    CHECK(blown > 35.0f);
+}
+
+TEST("Schuetze: auf Rang 3 explodieren Weggeschleuderte beim Aufprall") {
+    const auto bowled = [](int powder) {
+        GunnerRange w(BUCKSHOT, 0, powder, 0);
+        w.bringFoe(2.2f);
+        const int behind = w.add(5.4f, 0.0f), witness = w.add(5.4f, 2.8f);
+        w.sim->find(behind)->kind = w.sim->find(witness)->kind = game::EnemyKind::Boss;
+        const Vec2 before = w.at(w.enemy);
+        int crashes = 0;
+        w.cast(w.enemy, 1.0f, [&] { crashes += w.count(game::CombatEvent::Crash); });
+        return std::tuple{crashes, length(w.at(w.enemy) - before), w.lost(behind)};
+    };
+    const auto [none, stood, grazed] = bowled(2);
+    const auto [crashes, flown, struck] = bowled(3);
+    CHECK(none == 0 && stood < 1.0f);
+    CHECK(crashes >= 1 && flown > 1.0f);
+    CHECK(struck > grazed + 35.0f);
+}
+
+TEST("Schuetze: ein Koerper faengt den Schrot ab, Durchschlag trifft auch den dahinter voll") {
+    const auto behind = [](int machines) {
+        GunnerRange w(BUCKSHOT, 0, 0, machines);
+        w.bringFoe(3.0f);
+        const int second = w.add(4.6f, 0.0f), aside = w.add(4.6f, 1.6f);
+        w.cast(w.enemy, 0.4f);
+        return std::tuple{w.lost(w.enemy), w.lost(second), w.lost(aside)};
+    };
+    const auto [front, covered, free] = behind(0);
+    const auto [same, pierced, open] = behind(1);
+    CHECK_NEAR(front, same, 0.5f);
+    CHECK_NEAR(free, open, 0.5f);
+    CHECK(covered > 1.0f && covered < 0.4f * free);
+    CHECK(pierced > 0.9f * open);
+}
+
+TEST("Schuetze: Minidrohnen jagen durch mehrere Gegner, auch hinter dem Schuetzen, und erloeschen") {
+    GunnerRange w(BUCKSHOT, 0, 0, 2);
+    w.bringFoe(5.0f);
+    const int back = w.add(-9.0f, 1.0f), side = w.add(2.0f, 9.0f);
+    size_t most = 0, struck = 0;
+    w.cast(w.enemy, 4.5f, [&] {
+        size_t drones = 0;
+        for (const game::Projectile& p : w.sim->projectiles()) drones += p.drone, struck = std::max(struck, p.hits.size());
+        most = std::max(most, drones);
+    });
+    CHECK_EQ(int(most), 8);
+    CHECK(struck >= 2);
+    CHECK(w.lost(back) > 5.0f);
+    CHECK(w.lost(side) > 5.0f);
+    CHECK(w.sim->projectiles().empty());
+}
+
+TEST("Schuetze: auf Rang 3 deckt ein Drohnenschirm die Donnerbuechse") {
+    GunnerRange w(BUCKSHOT, 0, 0, 3);
+    w.bringFoe(14.0f);
+    w.cast(w.enemy, 0.6f);
+    CHECK_EQ(w.zones(game::ZoneKind::Screen), 1);
+}
+
+TEST("Schuetze: die Beobachterdrohne ruft von selbst kleine Luftschlaege mit den Effekten der Bomben") {
+    const auto called = [](int electricity, int powder) {
+        GunnerRange w(STRIKE, electricity, powder, 1);
+        w.bringFoe(14.0f);
+        const int far = w.add(-12.0f, 0.0f);
+        int strikes = 0, duds = 0;
+        std::set<int> seen, left;
+        w.cast(w.enemy, 17.5f, [&] {
+            for (const game::AbilityZone& z : w.sim->zones())
+                if (z.kind == game::ZoneKind::Airstrike && z.part > 0 && seen.insert(z.serial).second) ++strikes;
+            for (const game::AbilityZone& z : w.sim->zones())
+                if (z.kind == game::ZoneKind::Dud && left.insert(z.serial).second) ++duds;
+        });
+        CHECK_EQ(w.zones(game::ZoneKind::Spotter), 0);
+        return std::tuple{strikes, duds, w.lost(w.enemy) + w.lost(far)};
+    };
+    const auto [strikes, none, plain] = called(0, 0);
+    CHECK(strikes >= 5 && strikes <= 8);
+    CHECK_EQ(none, 0);
+    const auto [again, duds, blown] = called(1, 2);
+    CHECK(again >= 3 && duds == 5 * (again + 1));
+    CHECK(blown > plain);
+    const SkillDef& sk = game::abilityDef(AbilityId::AirStrike, game::AbilityBuild{}.with(1, 3).with(2, 1));
+    const auto small = std::find_if(sk.zones.begin(), sk.zones.end(), [](const game::ZoneDef& z) { return z.kind == game::ZoneKind::Airstrike; });
+    CHECK(small != sk.zones.end() && small->crash > 0 && small->knockback > 0 && small->last > 0 && small->solo > 0);
+    CHECK(small->solo * small->damage < sk.zone.solo * sk.zone.damage);
+}
+
+namespace {
+/** Throws the hook at an enemy 14 m ahead, waits until the rope is taut and clears the way. */
+struct RopeRange : GunnerRange {
+    Vec2 winch, far;
+    RopeRange(int current, int powder = 0) : GunnerRange(HOOK, current, powder, 0) {
+        bringFoe(14.0f);
+        winch = ground2(player().anim.pos);
+        cast(enemy, 1.1f);
+        if (zones(game::ZoneKind::Winch)) far = ground2(rope().far);
+    }
+    const game::AbilityZone& rope() {
+        return *std::find_if(sim->zones().begin(), sim->zones().end(), [](const game::AbilityZone& z) { return z.kind == game::ZoneKind::Winch; });
+    }
+    /** Presses the jump key once and returns how long the ride took, 0 when none began. */
+    float ride() {
+        game::PlayerInput in;
+        in.aim = aim, in.jump = true;
+        sim->update(TICK, in);
+        float seconds = 0;
+        for (in.jump = false; player().ride.active() && seconds < 5.0f; seconds += TICK) hold(), sim->update(TICK, in);
+        return seconds;
+    }
+    Vec2 here() { return ground2(player().anim.pos); }
+};
+}  // namespace
+
+TEST("Schuetze: die Seilwinde bleibt stehen und traegt hin und zurueck, mit eigener Pause") {
+    CHECK(GunnerRange(HOOK, 0, 0, 0).zones(game::ZoneKind::Winch) == 0);
+    RopeRange w(1);
+    CHECK(w.zones(game::ZoneKind::Winch) == 1);
+    CHECK(length(ground2(w.rope().pos) - w.winch) < 0.5f && length(w.far - w.here()) < 1.0f && length(w.far - w.winch) > 8.0f);
+    const float cooldown = w.player().cooldown[HOOK];
+    const float back = w.ride();
+    CHECK(back > 0.4f && back < 1.5f);
+    CHECK(length(w.here() - w.winch) < 1.5f && !w.player().anim.airborne);
+    CHECK(w.player().ropePause > 3.0f && std::abs(w.player().cooldown[HOOK] - (cooldown - back)) < 0.2f);
+    CHECK(w.player().fx.surgeTime <= 0);
+    CHECK(w.ride() == 0 && w.player().anim.airborne);
+    w.wait(4.1f);
+    CHECK(w.ride() > 0.4f);
+    CHECK(length(w.here() - w.far) < 1.0f);
+    w.wait(6.0f);
+    CHECK(w.zones(game::ZoneKind::Winch) == 0);
+}
+
+TEST("Schuetze: auch Verbuendete fahren am Seil, jeder mit seiner eigenen Pause") {
+    RopeRange w(2);
+    game::Actor mate = w.player();
+    mate.id = 70001, mate.slot = 1, mate.bot = false, mate.cls = ClassId::Klinge, mate.ability = {};
+    w.sim->actors().push_back(mate);
+    CHECK(w.ride() > 0);
+    CHECK(!w.sim->ropeInReach(w.player()));
+    const game::Actor* other = w.sim->find(70001);
+    CHECK(w.sim->ropeInReach(*other) != nullptr);
+    game::Actor stranger = *other;
+    stranger.faction = game::Faction::Hostile;
+    CHECK(w.sim->ropeInReach(stranger) == nullptr);
+}
+
+TEST("Schuetze: unter Strom laedt das Seil auf, in Blitzgeschwindigkeit schockt die Ankunft") {
+    RopeRange charged(2);
+    CHECK(charged.player().fx.surgeTime <= 0);
+    const float usual = charged.ride();
+    const game::SkillEffects& fx = charged.player().fx;
+    CHECK(fx.surgeTime > 5.0f && fx.surgeCrit > 0.1f && fx.surgeCritDamage > 0.3f && fx.surgeTempo > 0.2f && fx.hasteFactor() > 1.25f);
+    RopeRange flash(3);
+    const int waiting = flash.add(0, 0);
+    flash.sim->find(waiting)->anim.pos = flash.rope().pos + Vec3{0, 0, 2.5f};
+    const float before = flash.lost(waiting);
+    CHECK(flash.ride() < 0.45f * usual);
+    CHECK(flash.lost(waiting) > before + 15.0f && flash.sim->find(waiting)->fx.stunTime > 0.6f);
+}
+
+TEST("Schuetze: am Seil laesst ein Ausweichen los, und die Winde steht auch beim Zughaken") {
+    RopeRange w(1);
+    game::PlayerInput in;
+    in.jump = true;
+    w.sim->update(TICK, in);
+    CHECK(w.player().ride.active());
+    in.jump = false;
+    w.run(0.3f, in);
+    in.dodge = true;
+    w.sim->update(TICK, in);
+    CHECK(!w.player().ride.active() && w.player().ropePause > 0);
+    w.wait(1.5f);
+    CHECK(!w.player().anim.airborne);
+    RopeRange reel(1, 1);
+    CHECK(reel.zones(game::ZoneKind::Winch) == 1);
+    CHECK(length(reel.far - reel.winch) > 8.0f && length(reel.here() - reel.winch) < 1.0f);
+    CHECK(reel.ride() > 0.4f);
+    CHECK(length(reel.here() - reel.far) < 1.0f);
+}
+
+TEST("Schuetze: der Zughaken holt den Gegner und alle auf dem Weg, ein Boss zieht den Schuetzen") {
+    GunnerRange w(HOOK, 0, 2, 0);
+    w.bringFoe(14.0f);
+    const int between = w.add(8.0f, 0.9f);
+    const Vec2 stood = ground2(w.player().anim.pos);
+    w.cast(w.enemy, 1.3f);
+    CHECK(length(ground2(w.player().anim.pos) - stood) < 1.0f);
+    CHECK(length(w.at(w.enemy) - stood) < 5.0f);
+    CHECK(length(w.at(between) - stood) < 6.0f);
+    CHECK(w.lost(w.enemy) > 15.0f && w.lost(between) > 10.0f);
+    GunnerRange heavy(HOOK, 0, 3, 0);
+    heavy.bringFoe(14.0f);
+    heavy.foe().kind = game::EnemyKind::Boss;
+    const Vec2 boss = heavy.at(heavy.enemy), here = ground2(heavy.player().anim.pos);
+    heavy.cast(heavy.enemy, 1.3f);
+    CHECK(length(heavy.at(heavy.enemy) - boss) < 1.0f);
+    CHECK(length(ground2(heavy.player().anim.pos) - here) > 8.0f);
+}
+
+TEST("Schuetze: die Harpune durchstoesst eine ganze Linie, der Rueckschlag wirft alle wieder weg") {
+    const auto line = [](int powder) {
+        GunnerRange w(HOOK, 0, powder, 0);
+        w.bringFoe(10.0f);
+        const int first = w.add(6.0f, 0.4f), last = w.add(17.0f, -0.4f), aside = w.add(12.0f, 5.0f), heavy = w.add(14.0f, 0.0f);
+        w.sim->find(heavy)->kind = game::EnemyKind::Boss;
+        const Vec2 boss = w.at(heavy), stood = w.at(aside), here = ground2(w.player().anim.pos);
+        w.cast(w.enemy, 1.6f);
+        CHECK(length(w.at(heavy) - boss) < 1.0f && length(w.at(aside) - stood) < 1.0f && w.lost(aside) <= 0);
+        CHECK_EQ(w.lost(heavy) > 0, powder >= 2);
+        const auto far = [&](int id) { return length(w.at(id) - here); };
+        return std::array{far(w.enemy), far(first), far(last), w.lost(last), w.lost(first)};
+    };
+    const auto single = line(1), pierced = line(2), blown = line(3);
+    CHECK(single[0] < 4.0f && single[2] > 15.0f && single[3] <= 0);
+    CHECK(pierced[0] < 4.0f && pierced[1] < 4.0f && pierced[2] < 4.0f && pierced[3] > 10.0f);
+    CHECK(blown[0] > pierced[0] + 2.0f && blown[2] > pierced[2] + 2.0f);
+    CHECK(blown[3] > pierced[3] + 25.0f);
+}
+
+TEST("Schuetze: ein vom Puls Getroffener gluht auf, explodiert und schleudert die Nachbarn weg") {
+    GunnerRange w(PULSE, 0, 2, 0);
+    w.bringFoe(10.0f);
+    const int near = w.add(11.0f, 2.6f);
+    const Vec2 before = w.at(near);
+    float glow = 0;
+    w.cast(w.enemy, 0.8f, [&] { glow = std::max(glow, w.foe().fx.glow()); });
+    const float early = w.lost(near);
+    w.wait(1.2f);
+    CHECK(glow > 0.2f);
+    CHECK(w.lost(near) > early + 10.0f);
+    CHECK(length(w.at(near) - before) > 1.0f);
+}
+
+TEST("Schuetze: auf Rang 3 hinterlaesst jede Mine ein Feuerfeld, vorher keine") {
+    const auto burning = [](int powder) {
+        GunnerRange w(MINE, 0, powder, 0);
+        w.bringFoe(20.0f);
+        w.cast(0, 1.3f);
+        w.foe().anim.pos = w.sim->zones()[0].pos;
+        int fires = 0;
+        bool alight = false;
+        w.wait(2.0f, [&] { fires = std::max(fires, w.zones(game::ZoneKind::Fire)), alight |= w.foe().fx.bleedTime > 0; });
+        CHECK_EQ(alight, powder >= 3);
+        return fires;
+    };
+    CHECK_EQ(burning(2), 0);
+    CHECK(burning(3) >= 1);
+}
+
+TEST("Schuetze: nach oben gezielt haelt die Ankerdrohne den Haken in der Luft, das Seil traegt alle hinauf") {
+    const auto rises = [](int current, int machines, float rise) {
+        GunnerRange w(HOOK, current, 0, machines);
+        w.bringFoe(40.0f);
+        const float floor = w.player().anim.pos.y;
+        w.player().aimRise = rise;
+        float highest = 0;
+        w.cast(0, 1.0f, [&] { highest = std::max(highest, w.player().anim.pos.y - floor); });
+        return highest;
+    };
+    CHECK(rises(0, 0, 0.5f) < 2.0f);
+    CHECK(rises(0, 1, 0.0f) < 2.0f);
+    CHECK(rises(0, 1, 0.5f) > 7.0f && rises(0, 1, 3.0f) < 13.0f);
+    GunnerRange w(HOOK, 1, 0, 1);
+    w.bringFoe(40.0f);
+    const Vec3 stood = w.player().anim.pos;
+    w.player().aimRise = 0.5f;
+    w.cast(0, 1.0f);
+    CHECK_EQ(w.zones(game::ZoneKind::Winch), 1);
+    const game::AbilityZone& rope = *std::find_if(w.sim->zones().begin(), w.sim->zones().end(), [](const game::AbilityZone& z) { return z.kind == game::ZoneKind::Winch; });
+    CHECK(rope.settled && rope.hangs && rope.far.y > stood.y + 7.0f);
+    const float far = rope.far.y;
+    w.wait(6.5f);
+    CHECK(!w.player().anim.airborne);
+    w.player().anim.pos = stood;
+    game::PlayerInput in;
+    in.aim = w.aim, in.jump = true;
+    w.sim->update(TICK, in);
+    CHECK(w.player().ride.active());
+    in.jump = false;
+    float highest = 0;
+    w.run(2.0f, in, TICK, [&] { highest = std::max(highest, w.player().anim.pos.y); });
+    CHECK(highest > far - 0.5f);
+    CHECK(w.player().ride.active() && w.player().ride.hung > 0);
+    in.jump = true;
+    w.sim->update(TICK, in);
+    CHECK(!w.player().ride.active() && w.player().anim.airborne);
+}
+
+TEST("Schuetze: am Seil einer Drohne wirken Faehigkeiten, ohne sie nicht") {
+    const auto shootsAloft = [](int slot) {
+        GunnerRange w(HOOK, 0, 0, 1);
+        w.bringFoe(26.0f);
+        w.player().aimRise = 0.5f;
+        w.cast(0, 1.0f);
+        const Vec3 hangs = w.player().anim.pos;
+        CHECK(w.player().ride.hung > 0 && hangs.y > 7.0f);
+        game::PlayerInput in;
+        in.aim = w.aim, in.skill = slot, in.target = w.enemy;
+        w.sim->update(TICK, in);
+        CHECK(w.player().ability.active() && w.player().ability.slot == slot);
+        in.skill = -1;
+        float strays = 0;
+        w.run(1.6f, in, TICK, [&] { w.hold(), strays = std::max(strays, length(w.player().anim.pos - hangs)); });
+        CHECK(strays < 1.0f && w.player().ride.hung > 0);
+        w.run(4.0f, in, TICK, [&] { w.hold(); });
+        CHECK(!w.player().ride.active() && !w.player().anim.airborne);
+        return w.lost(w.enemy);
+    };
+    CHECK(shootsAloft(PULSE) > 10.0f);
+    shootsAloft(MINE);
+    const auto shootsRiding = [](int machines) {
+        GunnerRange w(HOOK, 1, 0, machines);
+        w.bringFoe(14.0f);
+        w.cast(w.enemy, 1.1f);
+        game::PlayerInput in;
+        in.aim = w.aim, in.jump = true;
+        w.sim->update(TICK, in);
+        CHECK(w.player().ride.active());
+        in.jump = false, in.skill = PULSE, in.target = w.enemy;
+        const float before = w.lost(w.enemy);
+        w.sim->update(TICK, in);
+        in.skill = -1;
+        const bool casts = w.player().ability.active() && w.player().ride.active();
+        w.run(1.5f, in, TICK, [&] { w.hold(); });
+        CHECK(!w.player().ride.active() && !w.player().anim.airborne);
+        CHECK_EQ(casts, w.lost(w.enemy) > before);
+        return casts;
+    };
+    CHECK(!shootsRiding(0));
+    CHECK(shootsRiding(1));
+}
+
+TEST("Schuetze: die Hakendrohne zieht Gegner zum Seilende, mit den Effekten der anderen Wege") {
+    struct Catch { float away, lost, stunned, passed, boss; };
+    const auto hauls = [](int current, int powder, int machines) {
+        GunnerRange w(HOOK, current, powder, machines);
+        w.bringFoe(10.0f);
+        w.cast(w.enemy, 0.9f);
+        const Vec2 here = ground2(w.player().anim.pos);
+        const float ahead = dot(here - ground2(w.player().anim.pos), AHEAD);
+        w.foe().anim.pos = {here.x + AHEAD.x * 60, w.foe().anim.pos.y, here.y + AHEAD.y * 60};
+        const int far = w.add(ahead + 8.0f, 0.0f), behind = w.add(ahead + 10.0f, 0.3f), boss = w.add(ahead, 9.0f);
+        for (const int id : {far, behind, boss}) w.sim->find(id)->dashTime = 0, w.sim->find(id)->anim.velocity = {};
+        w.sim->find(boss)->kind = game::EnemyKind::Boss;
+        const Vec2 stood = w.at(boss);
+        Catch c{99, 0, 0, 99, 0};
+        w.wait(2.6f, [&] {
+            c.away = std::min(c.away, length(w.at(far) - here)), c.passed = std::min(c.passed, length(w.at(behind) - here));
+            c.stunned = std::max(c.stunned, w.sim->find(far)->fx.stunTime);
+        });
+        c.lost = w.lost(far), c.boss = length(w.at(boss) - stood);
+        return c;
+    };
+    const Catch none = hauls(0, 0, 1), plain = hauls(0, 0, 2), live = hauls(2, 0, 2), harpoon = hauls(0, 2, 2), blast = hauls(0, 3, 2);
+    CHECK(none.away > 7.0f && none.lost <= 0);
+    CHECK(plain.away < 3.0f && plain.lost > 10.0f && plain.boss < 1.0f);
+    CHECK(live.lost > plain.lost + 5.0f && live.stunned > plain.stunned + 0.1f);
+    CHECK(harpoon.away < 3.5f && harpoon.passed < 3.5f);
+    CHECK(blast.lost > plain.lost + 12.0f);
+}
+
+TEST("Schuetze: aus dem Drohnenkaefig kommt niemand heraus, Schwere nehmen darin mehr Schaden") {
+    const auto flees = [](int current, int powder, int machines) {
+        GunnerRange w(HOOK, current, powder, machines);
+        w.bringFoe(10.0f);
+        const int heavy = w.add(11.0f, 1.5f);
+        w.sim->find(heavy)->kind = game::EnemyKind::Boss;
+        w.cast(w.enemy, 1.1f);
+        const auto cage = std::find_if(w.sim->zones().begin(), w.sim->zones().end(), [](const game::AbilityZone& z) { return z.kind == game::ZoneKind::Cage; });
+        const Vec3 middle = cage != w.sim->zones().end() ? cage->pos : w.player().anim.pos;
+        const float before = w.lost(w.enemy);
+        float farthest = 0, shocked = 0;
+        w.wait(1.6f, [&] {
+            const Vec2 out = normalize(w.at(w.enemy) - ground2(middle) + AHEAD * 0.01f);
+            w.foe().anim.pos.x += out.x * 5.0f * TICK, w.foe().anim.pos.z += out.y * 5.0f * TICK;
+            farthest = std::max(farthest, length(w.at(w.enemy) - ground2(middle)));
+            shocked = std::max(shocked, w.foe().fx.fencePause);
+        });
+        return std::tuple{farthest, w.sim->find(heavy)->fx.exposeTime > 0, w.lost(w.enemy) - before, shocked > 0};
+    };
+    const auto [free, exposed0, lost0, shocked0] = flees(0, 0, 2);
+    const auto [held, exposed1, lost1, shocked1] = flees(0, 0, 3);
+    const auto [wired, exposed2, lost2, shocked2] = flees(2, 0, 3);
+    CHECK(free > 7.0f && !exposed0);
+    CHECK(held < 5.3f && exposed1 && !shocked1);
+    CHECK(wired < 5.3f && shocked2 && lost2 > lost1 + 5.0f);
+    GunnerRange w(HOOK, 0, 3, 3);
+    w.bringFoe(10.0f);
+    float farthest = 0;
+    int crashes = 0;
+    Vec2 middle{};
+    w.cast(w.enemy, 2.6f, [&] {
+        for (const game::AbilityZone& z : w.sim->zones())
+            if (z.kind == game::ZoneKind::Cage) middle = ground2(z.pos), farthest = std::max(farthest, length(w.at(w.enemy) - middle));
+        for (const game::CombatEvent& e : w.sim->events()) crashes += e.type == game::CombatEvent::Crash;
+    });
+    CHECK(farthest > 2.0f && farthest < 5.5f);
+    CHECK(crashes >= 1);
+}
+
+TEST("Schuetze: aus der geladenen Zone springt jeder Angriff weiter, von ausserhalb nicht") {
+    const auto leaps = [](bool inside) {
+        GunnerRange w(STRIKE, 1, 0, 0);
+        w.bringFoe(14.0f);
+        w.cast(w.enemy, 4.0f);
+        CHECK_EQ(w.zones(game::ZoneKind::Charged), 1);
+        const int near = w.add(14.0f, 4.0f);
+        if (inside) w.player().anim.pos = w.foe().anim.pos - Vec3{AHEAD.x, 0, AHEAD.y} * 5.0f;
+        CHECK_EQ(w.player().fx.sparkTime > 0, false);
+        game::PlayerInput in;
+        in.aim = w.aim, in.attack = true, in.target = w.enemy;
+        w.run(2.0f, in, TICK, [&] { w.hold(); });
+        CHECK_EQ(w.player().fx.sparkTime > 0, inside);
+        CHECK(w.lost(w.enemy) > 0);
+        return w.lost(near);
+    };
+    CHECK(leaps(true) > 15.0f);
+    CHECK(leaps(false) <= 0);
+}
+
+TEST("Schuetze: die Waende der geladenen Zone betaeuben wer hindurch will") {
+    const auto crossing = [](int current) {
+        GunnerRange w(STRIKE, current, 0, 0);
+        w.bringFoe(14.0f);
+        w.cast(w.enemy, 4.0f);
+        const Vec3 middle = w.sim->zones().front().pos;
+        const int runner = w.add(14.0f, 12.0f), calm = w.add(14.0f, 3.0f);
+        w.sim->find(runner)->anim.pos = middle + Vec3{RIGHT.x, 0, RIGHT.y} * 8.2f;
+        w.sim->update(TICK, {});
+        const float stun = w.sim->find(runner)->fx.stunTime;
+        CHECK(w.sim->find(calm)->fx.stunTime < 0.5f);
+        return std::pair{stun, w.lost(runner)};
+    };
+    const auto [open, unhurt] = crossing(1);
+    const auto [walled, hurt] = crossing(2);
+    CHECK(open < 0.5f && unhurt <= 0);
+    CHECK(walled > 1.0f && hurt > 8.0f);
+}
+
+TEST("Schuetze: der zweite Druck zieht Zone und Gegner zusammen, der Donner waechst mit der Restzeit") {
+    const auto thunder = [](float waited) {
+        GunnerRange w(STRIKE, 3, 0, 0);
+        w.bringFoe(14.0f);
+        w.cast(w.enemy, waited);
+        const Vec2 middle = ground2(w.sim->zones().front().pos);
+        const int edge = w.add(14.0f, 5.5f), outside = w.add(14.0f, 13.0f);
+        CHECK(w.sim->fieldToCollapse(w.player(), STRIKE) != nullptr);
+        CHECK(!game::skillReady(w.player(), STRIKE));
+        CHECK(w.sim->useSkill(w.player(), STRIKE, 0));
+        CHECK(w.sim->fieldToCollapse(w.player(), STRIKE) == nullptr);
+        w.wait(1.3f);
+        CHECK(length(w.at(edge) - middle) < 2.5f);
+        CHECK(w.lost(outside) <= 0 && w.sim->find(edge)->fx.stunTime > 0.8f);
+        CHECK_EQ(w.zones(game::ZoneKind::Charged), 0);
+        return w.lost(edge);
+    };
+    const float early = thunder(3.5f), late = thunder(8.5f);
+    CHECK(late > 60.0f && early > 1.4f * late);
+    GunnerRange plain(STRIKE, 2, 0, 0);
+    plain.bringFoe(14.0f);
+    plain.cast(plain.enemy, 4.0f);
+    CHECK(plain.sim->fieldToCollapse(plain.player(), STRIKE) == nullptr);
+}
+
+TEST("Schuetze: gehalten faellt eine einzige Riesenbombe, kurz gedrueckt die Reihe") {
+    const auto strike = [](bool held, int powder) {
+        GunnerRange w(STRIKE, 0, powder, 0);
+        w.bringFoe(14.0f);
+        std::vector<float> sizes;
+        float hardest = 0, last = w.HEALTH;
+        const auto look = [&] {
+            for (const game::CombatEvent& e : w.sim->events())
+                if (e.type == game::CombatEvent::Blast) sizes.push_back(e.damage);
+            hardest = std::max(hardest, last - w.foe().hp), last = w.foe().hp;
+        };
+        if (held) w.castFull(4.0f, look);
+        else w.cast(w.enemy, 4.0f, look);
+        return std::pair{sizes, hardest};
+    };
+    const auto [row, light] = strike(false, 1);
+    const auto [single, heavy] = strike(true, 1);
+    CHECK_EQ(row.size(), size_t(game::abilityDef(AbilityId::AirStrike).zone.bombs()));
+    CHECK_EQ(single.size(), size_t(1));
+    CHECK(single[0] > 2.0f * row[0]);
+    CHECK(heavy > 300.0f && heavy > 3.0f * light);
+    const auto [ending, mighty] = strike(false, 3);
+    CHECK(*std::max_element(ending.begin(), ending.end()) > 1.5f * *std::min_element(ending.begin(), ending.end()));
+}
+
+TEST("Schuetze: Blindgaenger bleiben liegen, bis ein Schuss sie zuendet, und zuenden einander") {
+    GunnerRange w(STRIKE, 0, 2, 0);
+    w.bringFoe(14.0f);
+    w.cast(w.enemy, 5.0f);
+    CHECK_EQ(w.zones(game::ZoneKind::Dud), 5);
+    w.wait(2.0f);
+    CHECK_EQ(w.zones(game::ZoneKind::Dud), 5);
+    const Vec3 dud = std::find_if(w.sim->zones().begin(), w.sim->zones().end(), [](const game::AbilityZone& z) { return z.kind == game::ZoneKind::Dud; })->pos;
+    w.foe().anim.pos = dud + Vec3{RIGHT.x, 0, RIGHT.y} * 2.5f;
+    const float before = w.lost(w.enemy);
+    w.player().anim.pos = dud - Vec3{AHEAD.x, 0, AHEAD.y} * 7.0f;
+    game::PlayerInput in;
+    in.aim = AHEAD, in.attack = true;
+    w.player().anim.yaw = std::atan2(AHEAD.x, AHEAD.y);
+    w.run(2.5f, in, TICK, [&] { w.hold(); });
+    CHECK(w.zones(game::ZoneKind::Dud) < 5);
+    CHECK(w.lost(w.enemy) > before + 30.0f);
+}
+
+TEST("Schuetze: der Golem schlaegt ein, kaempft und uebernimmt die anderen Wege") {
+    GunnerRange w(STRIKE, 1, 1, 3);
+    w.bringFoe(14.0f);
+    const int marked = w.add(14.0f, 13.0f);
+    int golems = 0, fists = 0;
+    w.cast(w.enemy, 14.0f, [&] {
+        golems = std::max(golems, w.zones(game::ZoneKind::Golem));
+        for (const game::CombatEvent& e : w.sim->events()) fists += e.type == game::CombatEvent::Blast && game::ZoneKind(e.step) == game::ZoneKind::Golem;
+    });
+    CHECK(w.lost(marked) > 20.0f);
+    CHECK_EQ(golems, 1);
+    CHECK(fists >= 5);
+    const SkillDef& sk = game::abilityDef(AbilityId::AirStrike, w.player().ability.build.invested() ? w.player().ability.build : game::AbilityBuild{}.with(0, 1).with(1, 1).with(2, 3));
+    const auto golem = std::find_if(sk.zones.begin(), sk.zones.end(), [](const game::ZoneDef& z) { return z.kind == game::ZoneKind::Golem; });
+    CHECK(golem != sk.zones.end() && golem->crash > 0 && golem->heir);
+    w.wait(14.0f);
+    CHECK_EQ(w.zones(game::ZoneKind::Golem), 0);
 }
 
 TEST("Ronin: Dampfpfad nutzt Dampf-Element, Dampfsog baut Zyklon ohne Flacker-Seeds") {

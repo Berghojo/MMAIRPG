@@ -19,6 +19,10 @@ enum class ProjectileProp : uint8_t {
     HealingBeacon,
     IceWall,
     IceFloor,
+    Mine,
+    Bomb,
+    Hook,
+    Winch,
     Count
 };
 

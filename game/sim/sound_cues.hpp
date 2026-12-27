@@ -31,6 +31,8 @@ inline BlastNature blastNature(const SkillDef& def, const AbilityTrigger& t) {
     constexpr BlastNature PATHS[] = {BlastNature::Steam, BlastNature::Fire, BlastNature::Frost};
     const ClassId cls = classOfAbility(def.look);
     if (cls == ClassId::Ronin) return t.source >= 0 && t.source < int(std::size(PATHS)) ? PATHS[t.source] : BlastNature::Plain;
+    constexpr BlastNature WAYS[] = {BlastNature::Storm, BlastNature::Plain, BlastNature::Plain};
+    if (cls == ClassId::Schuetze && t.source >= 0 && t.source < int(std::size(WAYS))) return WAYS[t.source];
     switch (elementOf(cls)) {
         case mm::Element::Storm: return BlastNature::Storm;
         case mm::Element::Fire: return BlastNature::Fire;
@@ -62,6 +64,19 @@ inline bool evolvedZoneSound(const SkillDef& def, const AbilityTrigger& t, bool 
     if (blast) return out = zone.kind == ZoneKind::Rift ? mm::Sfx::RiftBlast : blastSound(blastNature(def, t)), gain = zone.kind == ZoneKind::Rift ? 1.0f : 0.5f, true;
     switch (zone.kind) {
         case ZoneKind::Trail: return false;
+        case ZoneKind::Wingman:
+        case ZoneKind::Lens:
+        case ZoneKind::Screen: out = mm::Sfx::DroneLaunch, gain = 0.5f; return true;
+        case ZoneKind::Hauler:
+        case ZoneKind::Layer:
+        case ZoneKind::Spotter: out = mm::Sfx::DroneLaunch, gain = 0.9f; return true;
+        case ZoneKind::Airstrike: out = mm::Sfx::BombFall, gain = 0.45f; return true;
+        case ZoneKind::Cage: out = mm::Sfx::MineSet, gain = 1.0f; return true;
+        case ZoneKind::Dud: out = mm::Sfx::MineSet, gain = 0.6f; return true;
+        case ZoneKind::Charged: out = mm::Sfx::Thunder, gain = 0.6f; return true;
+        case ZoneKind::Winch: out = mm::Sfx::MineSet, gain = 0.7f; return true;
+        case ZoneKind::Storm: out = mm::Sfx::Thunder, gain = 0.8f; return true;
+        case ZoneKind::Golem: out = mm::Sfx::BombFall, gain = 0.8f; return true;
         case ZoneKind::Rift: out = mm::Sfx::RiftTear, gain = 1.0f; return true;
         case ZoneKind::Fire: out = oneOfMany ? mm::Sfx::FireIgnite : mm::Sfx::MagmaOpen, gain = oneOfMany ? 0.25f : 0.8f; return true;
         case ZoneKind::Ice: out = mm::Sfx::IceGround, gain = oneOfMany ? 0.3f : 0.7f; return true;
@@ -83,6 +98,7 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
     switch (t.effect) {
         case TriggerEffect::Burst:
             if (t.on == TriggerEvent::MarkBurst) out = mm::Sfx::SteamMarkBurst, gain = 0.8f;
+            else if (t.on == TriggerEvent::Collapsed) out = mm::Sfx::Thunder, gain = 1.0f;
             else out = blastSound(blastNature(def, t)), gain = t.on == TriggerEvent::Overheated ? 0.9f : 0.55f;
             return true;
         case TriggerEffect::Strike: out = mm::Sfx::ParryWave, gain = 1.0f; return t.on == TriggerEvent::Warded;
@@ -93,8 +109,11 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
         case TriggerEffect::Ignite: out = mm::Sfx::FireIgnite, gain = 0.35f; return true;
         case TriggerEffect::Consume: out = mm::Sfx::FireConsume, gain = 0.7f; return true;
         case TriggerEffect::Overheat: out = mm::Sfx::FireOverheat, gain = 0.6f; return true;
-        case TriggerEffect::Chain: out = mm::Sfx::ZoneTick; return true;
+        case TriggerEffect::Chain: out = blast ? mm::Sfx::PoleClash : mm::Sfx::ZoneTick, gain = blast ? 0.8f : 0.5f; return true;
         case TriggerEffect::Volley: out = mm::Sfx::RifleShot; return true;
+        case TriggerEffect::Tether: out = mm::Sfx::LiveRope, gain = 0.7f; return true;
+        case TriggerEffect::Swarm: out = mm::Sfx::DroneLaunch, gain = 0.8f; return true;
+        case TriggerEffect::Deploy: out = mm::Sfx::MineSet, gain = 0.5f; return true;
         case TriggerEffect::Zone: return evolvedZoneSound(def, t, blast, out, gain);
         default: return false;
     }

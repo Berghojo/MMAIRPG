@@ -24,6 +24,10 @@ const char* propAssetPath(ProjectileProp p) {
         case ProjectileProp::HealingBeacon: return "props/healing_beacon.mmm";
         case ProjectileProp::IceWall: return "props/ice_wall.mmm";
         case ProjectileProp::IceFloor: return "props/ice_floor.mmm";
+        case ProjectileProp::Mine: return "props/pressure_grenade.mmm";
+        case ProjectileProp::Bomb: return "props/steam_bolt.mmm";
+        case ProjectileProp::Hook: return "props/harpoon_anchor.mmm";
+        case ProjectileProp::Winch: return "props/rope_winch.mmm";
         default: return nullptr;
     }
 }
@@ -39,6 +43,11 @@ std::array<SlotMaterial, SLOT_COUNT> propPalette(ProjectileProp p) {
     switch (p) {
         case ProjectileProp::Slug: m[GLOW] = slot(colour(1.0f, 0.72f, 0.3f), 0.3f, 0, 4.0f, 0); break;
         case ProjectileProp::ClockworkDrone:
+        case ProjectileProp::Winch:
+            m[METAL] = slot(colour(0.44f, 0.43f, 0.43f), 0.42f, 1, 0, 2);
+            m[GLOW] = slot(colour(0.25f, 0.7f, 1.0f), 0.2f, 0, 4.5f, 0);
+            break;
+        case ProjectileProp::Bomb: m[GLOW] = slot(colour(0.4f, 0.06f, 0.035f), 0.42f, 0, 0, 0); break;
         case ProjectileProp::DroneNest: m[GLOW] = slot(colour(0.25f, 0.7f, 1.0f), 0.2f, 0, 4.5f, 0); break;
         case ProjectileProp::HealingBeacon: m[GLOW] = slot(colour(0.25f, 1.0f, 0.62f), 0.2f, 0, 4.5f, 0); break;
         case ProjectileProp::IceWall:

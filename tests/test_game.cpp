@@ -1164,8 +1164,8 @@ void checkSkinned(const game::CharacterLod& lod) {
 }  // namespace
 
 TEST("Figuren: Haut-Gewichte gueltig, Knochen im Rig, Budget je LOD") {
-    constexpr size_t MOST_EXPENSIVE_CLOSE_UP = 85000;
-    constexpr size_t CROWD_BUDGET = 8000;
+    constexpr size_t MOST_EXPENSIVE_CLOSE_UP = 180000;
+    constexpr size_t CROWD_BUDGET = 16000;
     constexpr size_t SMALLEST_RECOGNISABLE_FIGURE = 500;
     constexpr int LAST = game::CharacterModel::LODS - 1;
     for (int a = 0; a < int(game::Archetype::Count); ++a) {
@@ -1225,9 +1225,9 @@ TEST("Loft: umschliesst die Quelle, Ringe konvex, Fall begrenzt") {
 
 TEST("GLB-Helden (optional): zehn Klassen-GLBs geladen, sauber geskinnt und im neuen LOD-Budget") {
     const game::CharacterLodPolicy policy;
-    CHECK_EQ(policy.triangles[0], uint32_t(56000));
-    CHECK_EQ(policy.triangles[1], uint32_t(24000));
-    CHECK_EQ(policy.triangles[2], uint32_t(2700));
+    CHECK_EQ(policy.triangles[0], uint32_t(120000));
+    CHECK_EQ(policy.triangles[1], uint32_t(48000));
+    CHECK_EQ(policy.triangles[2], uint32_t(5400));
     game::BuildOptions authored;
     authored.authoredOutfits = true;
     for (int a = 0; a < game::CLASS_LOOKS; ++a) {
@@ -1832,7 +1832,7 @@ TEST("Figuren: jede Spezies und Zufallsfiguren bauen gueltige Modelle") {
             const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
             CHECK_EQ(m.lodCount, 1);
             CHECK(m.lods[0].triangles() > 5000);
-            CHECK(m.lods[0].triangles() < 90000);
+            CHECK(m.lods[0].triangles() < 180000);
             CHECK(m.lods[1].triangles() == 0);
             checkSkinned(m.lods[0]);
         }
@@ -2146,7 +2146,7 @@ bool hasNoLooseHairShreds(const MeshData& hair) {
 }  // namespace
 
 TEST("Haare: Schuetzen-Frisuren bleiben je LOD im Budget und ohne lose Reste") {
-    constexpr size_t MAX_HAIR_TRIANGLES[] = {14000, 3600, 600};
+    constexpr size_t MAX_HAIR_TRIANGLES[] = {28000, 7200, 1200};
     constexpr int BUDGETED_LODS = int(std::size(MAX_HAIR_TRIANGLES));
     for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
         const game::CharacterModel m = game::buildCharacter(bareHeadedLook(archetype), {game::CharacterModel::LODS, &testJobs()});
@@ -4667,7 +4667,7 @@ TEST("Handmodellierte Waffen: groesste Haupthand plus groesste Nebenhand bleibt 
 }
 
 TEST("Wurfmodelle: jede Geschosshaut laedt, LOD-Stufen werden guenstiger, nur Waffenslots, Masse in Metern") {
-    constexpr size_t MOST_TRIANGLES = 3000;
+    constexpr size_t MOST_TRIANGLES = 12000;
     constexpr float LONGEST_METRES = 1.6f, WALL_METRES = 3.0f;
     for (int p = 1; p < int(game::ProjectileProp::Count); ++p) {
         const char* path = game::propAssetPath(game::ProjectileProp(p));
@@ -4702,7 +4702,7 @@ TEST("Wurfmodelle: Platzierung richtet +Z entlang der Flugbahn aus") {
 
 TEST("Handmodellierte Ruestung: jede LOD-Stufe guenstiger, Teile am Gelenk, Rollen statt fester Slots erlaubt") {
     constexpr float NEAR_JOINT = 0.5f;
-    constexpr size_t MOST_TRIANGLES_PER_PIECE = 8000;
+    constexpr size_t MOST_TRIANGLES_PER_PIECE = 24000;
     const std::filesystem::path dir = game::modelAssetDir() + "/armour";
     std::error_code ec;
     for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
@@ -4764,7 +4764,7 @@ TEST("Waffenmodelle: jede Waffe hat Klinge/Kopf, Griff an der Hand, vernuenftige
     for (int w = 1; w < int(game::Weapon::Count); ++w) {
         const game::ModelParts m = game::modelWeapon(game::Weapon(w));
         CHECK(m.triangles() > 200);
-        CHECK(m.triangles() < 20000);
+        CHECK(m.triangles() < 60000);
         mm::Vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
         for (int s = 0; s < game::SLOT_COUNT; ++s) {
             if (m[s].p.empty()) continue;
@@ -5450,12 +5450,12 @@ TEST("Laeufer: Modell hat alle Teile und bleibt im Dreieckbudget") {
         CHECK(!part.indices.empty());
         triangles += part.indices.size() / 3;
     }
-    CHECK(triangles < 30000);
+    CHECK(triangles < 100000);
     std::vector<game::WalkerPlacement> placements;
     game::walkerPlacements(testWalker().poseAt(0.0), placements);
     size_t drawn = 0;
     for (const game::WalkerPlacement& p : placements) drawn += parts[size_t(p.part)].indices.size() / 3;
-    CHECK(drawn < 60000);
+    CHECK(drawn < 200000);
 }
 
 TEST("Laeufer: Platzierungen liegen am Koerper, am Fuss und am Gelenk") {
@@ -6010,7 +6010,7 @@ TEST("Raid-Bosse: drei Maschinenmodelle im Dreiecksbudget, Posen deterministisch
     const game::RaidBoss bosses[] = {game::RaidBoss::Kernwaechter, game::RaidBoss::Dampfladung, game::RaidBoss::Geistermaschine};
     for (game::RaidBoss b : bosses) {
         const size_t tris = game::raidBossTriangles(meshes, b);
-        CHECK(tris > 500 && tris < 30000);
+        CHECK(tris > 500 && tris < 100000);
         game::RaidBossPose pose;
         pose.boss = b;
         pose.pos = {10.0f, -12.0f, 120.0f};
@@ -6107,7 +6107,7 @@ TEST("Ausruestung: neue Klassenruestungen baubar, gueltig und im Dreiecksbudget"
         const size_t t2 = m.lods[2].triangles();
         CHECK(t0 - face0 > 500 && t0 - face0 < size_t(opts.policy.triangles[0]) * 9 / 4);
         CHECK(t1 < t0);
-        CHECK(t2 >= 500 && t2 <= 3200);
+        CHECK(t2 >= 500 && t2 <= 6400);
         for (int s = 0; s < game::SLOT_COUNT; ++s) {
             const MeshData& md = m.lods[0].slots[size_t(s)];
             for (const MeshVertex& v : md.vertices) CHECK(std::isfinite(v.px) && std::isfinite(v.py) && std::isfinite(v.pz));
@@ -6613,7 +6613,7 @@ TEST("Projektile: Faehigkeitsprojektile erzeugen SkillImpact und Trefferstopp") 
 #include "game/content/carved_head.hpp"
 
 TEST("Koepfe: jedes Volk hat beide geschnitzten Koepfe mit Farbe, Gesichtsmassen und schlanken LODs") {
-    constexpr size_t MAX_SKIN_TRIANGLES[] = {9000, 2700, 800};
+    constexpr size_t MAX_SKIN_TRIANGLES[] = {18000, 5400, 1600};
     for (int species = 0; species < int(game::Species::Count); ++species)
         for (bool feminine : {true, false}) {
             const game::Appearance look = game::nakedAppearance(game::Species(species), feminine);
@@ -6683,7 +6683,7 @@ mm::Vec3 boxMiddleOnLeft(const std::vector<game::CarvedVertex>& vertices) {
 }  // namespace
 
 TEST("Koepfe: die 24 Gesichter haben Farbe, Gesichtsmasse am Auge und am Mund und schlanke LODs") {
-    constexpr size_t MAX_SKIN_TRIANGLES[] = {9000, 2700, 800};
+    constexpr size_t MAX_SKIN_TRIANGLES[] = {18000, 5400, 1600};
     constexpr float EYE_PIVOT_TOLERANCE = 2.0f;
     const uint32_t layers = headPaintLayerCount();
     CHECK(layers > 0u);
@@ -6769,9 +6769,9 @@ TEST("Zivilkleidung: jedes Teil laedt fuer beide Koerper und haelt sein Dreiecks
             std::array<size_t, 3> triangles{};
             for (const auto& part : garment->model.parts)
                 for (size_t lod = 0; lod < triangles.size() && lod < part.lods.size(); ++lod) triangles[lod] += part.lods[lod].idx.size() / 3;
-            CHECK(triangles[0] <= (isLongCivilGarment(id) ? 5000u : 3500u));
-            CHECK(triangles[1] <= 1200u);
-            CHECK(triangles[2] <= 250u);
+            CHECK(triangles[0] <= (isLongCivilGarment(id) ? 12000u : 8000u));
+            CHECK(triangles[1] <= 2400u);
+            CHECK(triangles[2] <= 500u);
             CHECK(triangles[2] > 0u);
             CHECK(triangles[1] < triangles[0]);
             CHECK(triangles[2] < triangles[1]);

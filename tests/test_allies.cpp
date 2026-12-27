@@ -337,7 +337,7 @@ TEST("Verbuendete: sie koennen weder Titan noch Bauteil erledigen") {
 }
 
 TEST("Verbuendete: jedes Ausruestungsteil liegt vor, wird in der Ferne billiger und bleibt im Rahmen") {
-    constexpr int UNIT_TRIANGLES = 24000;
+    constexpr int UNIT_TRIANGLES = 75000;
     for (const AllyUnit& unit : shippedAllies().units) {
         int nearest = 0;
         for (const AllyGear& gear : unit.gear) {

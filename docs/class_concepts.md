@@ -88,11 +88,24 @@ answer.
 
 | Key | Ability | Movement and purpose | Way | Effect (UI hint) | CD |
 |---|---|---|---|---|---|
-| 1 | Aetherpuls (`aether_pulse`) | side step, projectile | 1.2 m | Seitschritt 1,2 m, Aethergeschoss 30 m: 24 Schaden | 1 s |
-| 2 | Uhrwerkdrohne (`clockwork_drone`) | advance, drone | 1.5 m | 1,5 m vor: Drohne schiesst 12 s auf Gegner, 18 m | 18 s |
-| 3 | Sogschritt (`slipstream_step`) | dash, untouchable | 5 m | Sprint 5 m in Laufrichtung, unberuehrbar | 7 s |
-| 4 | Druckfeld (`concussive_field`) | retreat, field at the start | 2 m | 2 m zurueck: Feld 3,5 m, betaeubt und bremst 5 s | 12 s |
-| 5 | Ueberdrucksalve (`overclock_barrage`) | strafe, eight bolts | 3 m | Seitlauf 3 m: acht durchschlagende Bolzen zu 20 | 60 s |
+| 1 | Aetherpuls (`aether_pulse`) | side step, charged projectile | 1.2 m | Halten laedt auf: 24 bis 72 Schaden, stoppt beim ersten Gegner | 2.5 s |
+| 2 | Springmine (`powder_mine`) | advance, mine | 0.6 m | Mine mit 48 Schaden im Umkreis von 3,5 m, 3 Aufladungen | 8 s |
+| 3 | Donnerbuechse (`scatter_shot`) | cone, thrown back | 4 m | Schrotkegel 9 m: nah 72 Schaden, am Rand 14 | 7 s |
+| 4 | Enterhaken (`grapple_hook`) | pulled along a rope | 22 m | zieht zu Gegnern, an Waende und auf Daecher, 22 Schaden | 9 s |
+| 5 | Luftschlag (`air_strike`) | stands, bombs on the target | 0 m | zwoelf Bomben zu je 38 in einer Reihe | 60 s |
+
+**Paths.** No rank replaces anything, so all three can be combined freely: Elektrizitaet is what happens to the enemy that is hit,
+Schwarzpulver is what happens at the place, Technologie is who else takes part.
+
+| Ability | Elektrizitaet 1 / 2 / 3 | Schwarzpulver 1 / 2 / 3 | Technologie 1 / 2 / 3 |
+|---|---|---|---|
+| Aetherpuls | lightning jumps from the enemy hit to others nearby / the shot flies through enemies / the chained enemies rush at each other | explodes / whoever is hit glows and blows up, hurling the others / a full charge bounces on | two drones are always there and fire pulses of their own in a fight / the shot looks for its own way through enemies / held on: hero and drones pour out a beam |
+| Springmine | stuns, lightning chains to nearby enemies / your other mines pass the lightning on, longer and stronger / lightning charges you and allies: crit chance, crit damage, faster attacks | bigger, throws bodies up / breaks into four small mines / each further blast is stronger, every mine leaves fire | a crawling drone walks along and keeps laying small mines / every mine grows legs and runs to enemies / shoots until it blows |
+| Donnerbuechse | stuns and current jumps on / hold to bundle the shot: less spread, up to twice the damage (`charge.spread`) / two charges with a short pause (`between`) and a longer cooldown | whoever takes most of the shot blows up at once / looking steeply down: rocket jump, blast and fire below / bodies fly and blow up when they hit a body or a wall | goes through bodies: whoever stands behind takes full damage instead of 30 % / every pellet becomes a small drone that hunts through several enemies / drones shield the way back |
+| Enterhaken | a winch keeps the rope taut for 10 s, the party rides it both ways with the jump key, 4 s pause per hero / whoever rides is charged (crits, attack tempo, running speed) / lightning-fast ride, the arrival stuns around it | light enemies come to the hero / runs through a whole line and brings all of them / blast on arrival that throws them back | aimed upwards, a drone holds the hook in the open air, up to 12 m high, and with the winch the whole party rides up there; the hands stay free: abilities work on the rope, and a body hangs below the drone for up to 4 s (`dangles`), the jump key lets go / where the hero arrives a drone stays and keeps hooking enemies to itself, with the effects of the other paths / drones close a cage around the arrival: light enemies cannot leave and bounce off the bars, heavy ones take 30 % more damage |
+| Luftschlag | the target area is charged for 10 s, every blow of the party from inside leaps on / its edge is a fence of lightning that stuns whoever crosses it / a second press draws field and enemies together, then the thunder falls, stronger the more time was left | held: one giant bomb instead of the row / five duds stay, any shot or blast sets them off / a gigantic last bomb | a drone circles above and calls small airstrikes on its own, with every effect of the bombs / a golem lands and fights for 20 s / the golem inherits the other paths |
+
+Bosses and heavy bodies are never pulled or hurled: they take the damage of the impact at once, and the hook pulls the hero to them.
 
 ## Ronin - the aether samurai (ranged damage, "Fernkampf")
 
@@ -130,7 +143,7 @@ The first rule that fits, per role (`WorldSim::botIntent`):
   close by under 40 % -> Notfallbarriere; two hurt -> Genesungsbake; the rest and nothing to heal -> Laternenpuls.
 - **Klinge:** a wind-up or being chased -> Phantomwacht; a gap -> Schattenschritt; boss, brute or pack -> Finsternistanz,
   then Wirbelsturm; else Zwillingsbogen.
-- **Schuetze:** an enemy too close -> Druckfeld, then Sogschritt; boss, brute or pack -> Ueberdrucksalve; in range ->
-  Uhrwerkdrohne; else Aetherpuls.
+- **Schuetze:** an enemy too close -> Donnerbuechse; boss, brute or pack -> Luftschlag; chased -> Springmine; a lone, badly
+  wounded enemy far away -> Enterhaken; else Aetherpuls, charged to 70 %.
 - **Ronin:** keeps 6 to 8 m away; chased up close -> Eisenruhe; out of reach -> Wolkenpfad; boss, brute or pack -> Himmelsiegel; two or more, a strong foe or chased, without a shield -> Susanoo; someone near on the way -> Wolkenpfad;
   else Sichelschlag.

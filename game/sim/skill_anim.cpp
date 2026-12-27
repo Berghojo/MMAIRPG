@@ -320,7 +320,7 @@ void aetherPulse(SkillPose& p, float t, const Def& d, float side) {
     rifleHeld(p, t, 0.0f, b.end - 0.05f);
     const float kick = recoilKick(t - b.hit);
     p.recoil = 2.4f * kick;
-    p.scope = bump(0.0f, b.hit - 0.08f, b.hit + 0.05f, b.recover, t) * 0.6f;
+    p.scope = bump(0.0f, d.charge.active() ? d.charge.at : b.hit - 0.08f, b.hit + 0.05f, b.recover, t) * 0.6f;
     p.spineRoll = 0.17f * side * bump(b.wind, b.wind + 0.05f, b.arrive, b.arrive + 0.1f, t);
     p.spinePitch = 0.16f * bump(0.0f, b.wind, b.hit, b.end, t) - 0.18f * kick;
     p.drop = 0.17f * bump(0.0f, b.wind, b.arrive, b.end, t);
@@ -328,7 +328,7 @@ void aetherPulse(SkillPose& p, float t, const Def& d, float side) {
     strideLegs(p, t, d, {.forward = 0, .side = -side, .reach = 0.3f, .lift = 0.1f, .steps = 2, .first = side > 0 ? 0 : 1, .width = 0.1f});
 }
 
-void clockworkDrone(SkillPose& p, float t, const Def& d, float) {
+void powderMine(SkillPose& p, float t, const Def& d, float) {
     const Beats b(d);
     bothArms(p, t, b);
     const float set = bump(b.arrive - 0.1f, b.hit, b.recover, b.end, t);
@@ -342,49 +342,65 @@ void clockworkDrone(SkillPose& p, float t, const Def& d, float) {
     p.footPitch[1] += 0.8f * set * p.legOverride;
 }
 
-void slipstreamStep(SkillPose& p, float t, const Def& d, float) {
-    const Beats b(d);
-    bothArms(p, t, b);
-    const float rush = bump(0.0f, b.wind + 0.02f, b.arrive - 0.02f, b.arrive + 0.12f, t);
-    armR(p, lerpf(0.4f, -0.7f, rush), -0.35f, lerpf(1.0f, 0.5f, rush), 0.3f);
-    armL(p, lerpf(0.4f, -0.9f, rush), 0.3f, lerpf(0.8f, 0.3f, rush));
-    p.spinePitch = 0.72f * rush;
-    p.pelvisPitch = 0.2f * rush;
-    p.headPitch = -0.42f * rush;
-    p.drop = 0.22f * rush + 0.16f * bump(b.arrive, b.arrive + 0.05f, b.arrive + 0.08f, b.end, t);
-    strideLegs(p, t, d, {.reach = 0.6f, .lift = 0.24f, .steps = 3, .first = 1});
-}
-
-void concussiveField(SkillPose& p, float t, const Def& d, float) {
-    const Beats b(d);
-    p.leftWeight = envelope(t, b.end, 0.05f, 0.18f);
-    p.rightWeight = envelope(t, b.end, 0.06f, 0.18f) * 0.85f;
-    const float hop = arc(t, b.wind, b.arrive);
-    p.hop = 0.22f * hop;
-    armL(p, track(t, {{0, 0.6f}, {b.wind - 0.05f, 1.7f}, {b.wind + 0.03f, 0.35f, E::Out}, {b.arrive, 1.1f}, {b.end, 0.4f}}), track(t, {{0, 0.1f}, {b.wind, -0.1f}, {b.arrive, 0.6f}, {b.end, 0.1f}}), 0.4f);
-    armR(p, 0.35f, -0.3f, 1.35f, 0.5f);
-    p.spinePitch = track(t, {{0, 0}, {b.wind, 0.5f}, {b.wind + 0.1f, -0.2f, E::Out}, {b.arrive, 0.3f}, {b.end, 0}});
-    p.drop = track(t, {{0, 0}, {b.wind, 0.3f}, {b.wind + 0.08f, 0.0f}, {b.arrive, 0.1f}, {b.arrive + 0.06f, 0.26f, E::Out}, {b.end, 0}});
-    p.legOverride = bump(b.wind - 0.05f, b.wind + 0.02f, b.arrive + 0.06f, b.recover + 0.12f, t);
-    feet(p, 0.18f + 0.22f * hop, -0.3f + 0.18f * hop, 0.05f, -0.05f);
-    p.footLift[0] = 0.2f * hop;
-    p.footLift[1] = 0.12f * hop;
-}
-
-void overclockBarrage(SkillPose& p, float t, const Def& d, float side) {
+void scatterShot(SkillPose& p, float t, const Def& d, float) {
     const Beats b(d);
     rifleHeld(p, t, 0.0f, b.end - 0.06f);
-    const float venting = bump(b.arrive + 0.05f, b.recover, b.end - 0.1f, b.end, t);
-    float kick = 0;
-    for (int i = 0; i < d.markerCount; ++i)
-        if (d.markers[size_t(i)].cue == AbilityCue::Shot) kick = std::max(kick, recoilKick(t - d.markers[size_t(i)].time));
-    p.recoil = 1.7f * kick;
-    p.riflePitch = -0.35f * venting;
-    p.spinePitch = 0.2f * bump(0.0f, b.wind, b.arrive, b.recover, t) - 0.14f * kick - 0.08f * venting;
-    p.spineRoll = 0.12f * side * bump(b.wind, b.wind + 0.1f, b.arrive - 0.05f, b.arrive + 0.1f, t);
-    p.drop = 0.2f * bump(0.0f, b.wind, b.arrive, b.end, t);
-    p.lunge = -0.05f * kick;
-    strideLegs(p, t, d, {.forward = 0, .side = -side, .reach = 0.3f, .lift = 0.1f, .steps = 5, .first = side > 0 ? 0 : 1, .width = 0.1f});
+    const float kick = recoilKick(t - b.hit), flight = arc(t, b.wind, b.arrive);
+    p.recoil = 4.2f * kick;
+    p.spinePitch = 0.24f * bump(0.0f, 0.06f, b.hit - 0.01f, b.hit + 0.02f, t) - 0.42f * kick - 0.16f * flight;
+    p.chestYaw = -0.22f * kick;
+    p.hop = 0.26f * flight;
+    p.drop = 0.24f * bump(0.0f, 0.07f, b.hit, b.wind + 0.04f, t) + 0.3f * bump(b.arrive - 0.02f, b.arrive + 0.03f, b.arrive + 0.05f, b.end, t);
+    p.legOverride = bump(0.02f, 0.08f, b.arrive + 0.06f, b.end - 0.02f, t);
+    feet(p, 0.26f + 0.2f * flight, -0.3f - 0.05f * flight, 0.08f, -0.08f);
+    p.footLift[0] = 0.24f * flight;
+    p.footLift[1] = 0.12f * flight;
+}
+
+/** The hero stands against the rope and hauls the catch in, hand over hand, instead of flying along it. */
+void haulIn(SkillPose& p, float t, const Beats& b) {
+    bothArms(p, t, b);
+    const float braced = bump(b.wind - 0.05f, b.wind + 0.06f, b.arrive - 0.02f, b.end, t), heave = braced * (0.5f + 0.5f * std::sin((t - b.wind) * 17.0f)), landed = bump(b.arrive - 0.05f, b.hit, b.hit + 0.05f, b.end, t);
+    armL(p, track(t, {{0, 0.3f}, {0.07f, -0.7f}, {0.14f, 1.62f, E::Out}, {b.arrive, 1.25f}, {b.recover, 0.7f}, {b.end, 0.4f}}) - 0.35f * heave, 0.05f, 0.1f + 0.9f * heave);
+    armR(p, lerpf(0.3f, 1.35f - 0.35f * (braced - heave), braced), lerpf(-0.4f, -0.12f, braced), lerpf(0.9f, 0.25f + 0.9f * (braced - heave), braced), 0.3f);
+    p.chestYaw = track(t, {{0, 0}, {0.07f, 0.45f}, {0.14f, -0.35f, E::Out}, {b.wind + 0.08f, 0.15f}, {b.end, 0}}) + 0.28f * (heave - 0.5f * braced);
+    p.spinePitch = 0.12f * bump(0.0f, 0.08f, b.wind - 0.05f, b.wind, t) - 0.42f * braced + 0.2f * landed;
+    p.headPitch = 0.2f * braced;
+    p.drop = 0.12f * bump(0.0f, 0.1f, b.wind - 0.02f, b.wind + 0.03f, t) + 0.3f * braced;
+    p.legOverride = bump(b.wind - 0.06f, b.wind + 0.05f, b.hit + 0.04f, b.end - 0.03f, t);
+    feet(p, 0.42f, -0.3f, 0.12f, -0.12f);
+    p.footPitch[0] = -0.25f * braced;
+}
+
+void grappleHook(SkillPose& p, float t, const Def& d, float side) {
+    const Beats b(d);
+    if (side < 0) return haulIn(p, t, b);
+    bothArms(p, t, b);
+    const float flight = bump(b.wind, b.wind + 0.08f, b.arrive - 0.08f, b.arrive + 0.02f, t), land = bump(b.arrive - 0.03f, b.hit, b.hit + 0.04f, b.end, t);
+    armL(p, track(t, {{0, 0.3f}, {0.07f, -0.7f}, {0.14f, 1.62f, E::Out}, {b.arrive, 1.75f}, {b.recover, 0.7f}, {b.end, 0.4f}}), 0.08f, track(t, {{0, 0.6f}, {0.07f, 1.5f}, {0.14f, 0.05f}, {b.arrive, 0.35f}, {b.end, 0.6f}}));
+    armR(p, lerpf(0.3f, -0.6f, flight), -0.4f, lerpf(0.9f, 0.5f, flight), 0.3f);
+    p.chestYaw = track(t, {{0, 0}, {0.07f, 0.45f}, {0.14f, -0.35f, E::Out}, {b.arrive, -0.3f}, {b.end, 0}});
+    p.spinePitch = 0.5f * flight + 0.35f * land;
+    p.headPitch = -0.35f * flight;
+    p.drop = 0.12f * bump(0.0f, 0.1f, b.wind - 0.02f, b.wind + 0.03f, t) + 0.32f * land;
+    p.legOverride = bump(b.wind - 0.04f, b.wind + 0.05f, b.hit + 0.02f, b.end - 0.04f, t);
+    feet(p, lerpf(0.24f, -0.25f, flight), lerpf(-0.28f, -0.5f, flight), 0.07f, -0.07f);
+    p.footLift[0] = 0.34f * flight;
+    p.footLift[1] = 0.14f * flight;
+    p.footPitch[0] = p.footPitch[1] = 0.6f * flight;
+}
+
+void airStrike(SkillPose& p, float t, const Def& d, float) {
+    const Beats b(d);
+    rifleHeld(p, t, 0.0f, b.end - 0.06f);
+    const float raised = bump(0.0f, b.arrive, b.hit + 0.1f, b.end - 0.05f, t), kick = recoilKick(t - b.hit);
+    p.riflePitch = 1.05f * raised;
+    p.recoil = 2.0f * kick;
+    p.spinePitch = -0.26f * raised + 0.1f * kick;
+    p.headPitch = -0.3f * raised;
+    p.drop = 0.12f * raised + 0.08f * kick;
+    p.legOverride = raised;
+    feet(p, 0.2f, -0.24f, 0.08f, -0.08f);
 }
 
 void greatArc(SkillPose& p, float t, const Def& d, float) {
@@ -525,10 +541,10 @@ PoseFn poseFunction(AbilityId id) {
         case AbilityId::PhantomGuard: return phantomGuard;
         case AbilityId::EclipseDance: return eclipseDance;
         case AbilityId::AetherPulse: return aetherPulse;
-        case AbilityId::ClockworkDrone: return clockworkDrone;
-        case AbilityId::SlipstreamStep: return slipstreamStep;
-        case AbilityId::ConcussiveField: return concussiveField;
-        case AbilityId::OverclockBarrage: return overclockBarrage;
+        case AbilityId::PowderMine: return powderMine;
+        case AbilityId::ScatterShot: return scatterShot;
+        case AbilityId::GrappleHook: return grappleHook;
+        case AbilityId::AirStrike: return airStrike;
         case AbilityId::GreatArc: return greatArc;
         case AbilityId::SteamMoon: return steamMoon;
         case AbilityId::IronStance: return ironStance;

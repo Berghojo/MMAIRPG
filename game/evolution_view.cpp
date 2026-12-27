@@ -22,7 +22,7 @@ constexpr float GEAR_SPEED = 0.18f, BREATH_SPEED = 3.0f;
 constexpr float ROOM_HALF = 22.0f, ROOM_HEIGHT = 9.0f, ROOM_GRID = 2.0f;  // holds the farthest preview camera
 constexpr float PREVIEW_AHEAD = 3.0f, PREVIEW_FOCUS_HEIGHT = 0.9f, PREVIEW_PITCH = 0.42f, PREVIEW_FOV = 0.8f;
 constexpr float PREVIEW_NEAREST = 7.0f, PREVIEW_FARTHEST = 18.0f, PREVIEW_ZOOM_STEP = 0.7f, PREVIEW_ASIDE = -1.8f;
-constexpr float PREVIEW_FOLLOW = 4.0f;
+constexpr float PREVIEW_FOLLOW = 4.0f, FIELD_ROOM = 3.2f;
 constexpr float LONGEST_ARENA_STEP = 1.0f / 30;
 
 constexpr std::array<std::pair<Control, EvolutionKey>, 9> EVOLUTION_KEYS{{{Control::MenuUp, EvolutionKey::Up},
@@ -157,6 +157,7 @@ void Game::changeStage(std::unique_ptr<TrainingArena> arena) {
     renderer_->invalidateShadows();
     actorFx_.clear();
     liveEffects_.clear();
+    bolts_.clear(), meetings_.clear(), greatBlasts_.clear();
     flourishes_.clear();
     sparks_.clear();
     texts_.clear();
@@ -281,16 +282,22 @@ void Game::readEvolutionMouse(Input& in) {
 }
 
 void Game::updateArena(float dt) {
-    if (arena_) arena_->update(std::min(dt, LONGEST_ARENA_STEP));
+    if (arena_) dressForAnimation(arena_->sim()), arena_->update(std::min(dt, LONGEST_ARENA_STEP));
 }
 
 void Game::aimPreviewCamera(float dt) {
     const Vec2 facing{std::sin(arenaPlace_.yaw), std::cos(arenaPlace_.yaw)};
     const Vec3 middle = Vec3{arenaPlace_.at.x + facing.x * PREVIEW_AHEAD, arena_->floor(), arenaPlace_.at.y + facing.y * PREVIEW_AHEAD};
-    const Vec3 wanted = (middle + arena_->performer().anim.pos) * 0.5f + Vec3{0, PREVIEW_FOCUS_HEIGHT, 0};
+    Vec3 wanted = (middle + arena_->performer().anim.pos) * 0.5f + Vec3{0, PREVIEW_FOCUS_HEIGHT, 0};
+    float room = 0;
+    for (const AbilityZone& zone : arena_->sim().zones())
+        if (zone.kind == ZoneKind::Charged) room = FIELD_ROOM * zoneDef(abilityDef(zone.ability, zone.build), zone.part).radius, wanted = zone.pos + Vec3{0, PREVIEW_FOCUS_HEIGHT, 0};
+    constexpr float NEAR_BY = 6.0f, ROOM_PER_METRE = 1.9f;
+    if (const float strays = length(arena_->performer().anim.pos - middle); strays > NEAR_BY) room = std::max(room, PREVIEW_NEAREST + ROOM_PER_METRE * (strays - NEAR_BY));
+    previewRoom_ += (room - previewRoom_) * (1.0f - std::exp(-dt * PREVIEW_FOLLOW));
     previewFocus_ = previewFocus_ + (wanted - previewFocus_) * (1.0f - std::exp(-dt * PREVIEW_FOLLOW));
 
-    const float yaw = arenaPlace_.yaw + PREVIEW_ASIDE, distance = previewDistance_;
+    const float yaw = arenaPlace_.yaw + PREVIEW_ASIDE, distance = std::max(previewDistance_, previewRoom_);
     const Vec3 back{std::sin(yaw) * std::cos(PREVIEW_PITCH), std::sin(PREVIEW_PITCH), std::cos(yaw) * std::cos(PREVIEW_PITCH)};
     const int w = window_.framebufferWidth(), h = window_.framebufferHeight();
     const HeroBox view = evolutionLayout(w, h, hudScale() / 2).preview;

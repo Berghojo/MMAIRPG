@@ -354,6 +354,7 @@ private:
     bool wearsHeroModel(const Actor& a) const { return heroModelLive_ && a.id == shownSim().player().id && int(archetypeOf(a)) == heroModelLook_; }
     const Model& modelOf(const Actor& a) const { return wearsHeroModel(a) ? heroModel_ : models_[size_t(archetypeOf(a))]; }
     WorldSim& shownSim();
+    void dressForAnimation(WorldSim& stage) const;
     const WorldSim& shownSim() const;
     void changeStage(std::unique_ptr<TrainingArena> arena);
     void addShowcaseRoom();
@@ -386,6 +387,7 @@ private:
     std::pair<int, AbilityBuild> rehearsed_{-1, {}};
     mm::Vec3 previewFocus_;
     float previewDistance_ = 12.5f;
+    float previewRoom_ = 0;  // metres the workshop camera stands back at least, for abilities that fill a wide field
     float evolutionTime_ = 0, evolutionHp_ = 0;
     float evolutionMouseX_ = 0, evolutionMouseY_ = 0;
     void openLegendary();
@@ -720,6 +722,11 @@ private:
         float charge = 0;
     };
     std::vector<LiveEffect> liveEffects_;
+    struct LiveBolt {
+        mm::Vec3 at;
+        float size, age;
+    };
+    std::vector<LiveBolt> bolts_, meetings_, greatBlasts_;
     // the player's own hero, drawn larger than life (game/battle_view.cpp)
     bool dramatic(const Actor& a) const;
     /** Circles, glows and trails belong to the own hero and to enemies; of every other friend only the body moves. */
@@ -785,6 +792,9 @@ private:
     float stillness_ = 0;
     bool sheatheHeard_ = false;
     void addAirClones(const AbilityZone& zone);
+    void addGolem(const AbilityZone& zone);
+    /** Bolts, charged bodies and live ropes of the gunner. */
+    void addCurrents(float dt);
     void addFlourishes(float dt);
     struct FlashLight {
         mm::Vec3 pos;

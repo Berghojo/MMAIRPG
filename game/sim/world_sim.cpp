@@ -529,6 +529,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         creditColossalDamage(attackerId, target, amount);
     }
     amount *= target.fx.curse.vulnerability();
+    if (target.fx.exposeTime > 0) amount *= 1.0f + target.fx.expose;
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     target.lastAttacker = attackerId;
     if (target.instance && target.faction == Faction::Hostile && !target.engaged) engagePack(target);
@@ -695,6 +696,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
     if (s.actionTime >= st.windup + st.active || a.shotFired) return;
     const float kineticMul = 1.0f + 0.15f * a.momentum;
     const float reach = st.range * s.scale, dmg = st.damage * outgoing(a) * kineticMul;
+    if (a.faction == Faction::Player && !predicting_) igniteDuds(a.instance, s.pos, reach, s.yaw, st.arc);
     for (size_t i = 0; i < actors_.size(); ++i) {
         Actor& o = actors_[i];
         if (o.id == a.id || o.faction == a.faction || !o.reachable()) continue;
@@ -709,6 +711,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         a.momentum = std::min(1.0f, a.momentum + 0.25f);
         a.momentumHold = std::max(a.momentumHold, 1.35f);
         raiseArmored(a, TriggerEvent::ArmorHit, o);
+        chargedStrike(a, a.anim.pos, o);
         damageFrom(a.id, s.pos, o, dmg, st.threat, st.stagger);
         if (st.knockback > 0 && o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0)
             shove(o, d, st.knockback, 0.2f);  // shield bash: shoved back
@@ -760,7 +763,7 @@ void WorldSim::updateCombat(Actor& a, float dt) {
     if (s.action == Action::None) return;
     if (a.ability.active()) s.actionTime = a.ability.time;
     else if (heldInIce(a)) s.actionTime = std::min(s.actionTime, STARTLED_IN_ICE);
-    else s.actionTime += (a.hitStop > 0 ? dt * 0.1f : dt) * a.enemy.rate;
+    else s.actionTime += (a.hitStop > 0 ? dt * 0.1f : dt) * a.enemy.rate * (s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3 ? a.fx.tempoFactor() : 1.0f);
     const float dur = actionLength(a);
     const float t = s.actionTime / dur;
     const bool attacking = s.action == Action::Attack1 || s.action == Action::Attack2 || s.action == Action::Attack3;
@@ -984,24 +987,9 @@ void WorldSim::skydive(Actor& p, const PlayerInput& in, float dt) {
     p.flare = !byHand;
 }
 
-void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
-    if (!p.alive()) return;
+/** A pressed ability waits a moment for the running one to let it through. */
+void WorldSim::castQueued(Actor& p, const PlayerInput& in, float dt) {
     CharacterState& s = p.anim;
-    if (s.diving) return skydive(p, in, dt);
-    const bool moving = length(in.move) > 0.1f;
-    const float speedGoal = std::clamp(p.speed / PLAYER_SPRINT, 0.0f, 1.0f);
-    p.wish = in.move;
-    if (s.action == Action::Dodge || p.dashTime > 0 || (p.ability.active() && p.anim.actionTime > 0)) {
-        p.momentum = 1.0f;
-        p.momentumHold = std::max(p.momentumHold, 1.6f);
-    } else if (moving && !isAttack(s.action)) {
-        p.momentum = std::min(1.0f, p.momentum + (speedGoal - p.momentum) * (1.0f - std::exp(-dt * 4.5f)));
-        p.momentumHold = std::max(0.0f, p.momentumHold - dt);
-    } else if (p.momentumHold > 0) {
-        p.momentumHold = std::max(0.0f, p.momentumHold - dt);
-    } else if (!isAttack(s.action) && s.action != Action::Skill) {
-        p.momentum = std::max(0.0f, p.momentum - 1.25f * dt);
-    }
     constexpr float SKILL_BUFFER_SECONDS = 0.25f;
     if (p.queuedSkillTimer > 0) {
         p.queuedSkillTimer = std::max(0.0f, p.queuedSkillTimer - dt);
@@ -1024,6 +1012,30 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
             p.queuedSkillTimer = 0;
         }
     }
+}
+
+void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
+    if (!p.alive()) return;
+    CharacterState& s = p.anim;
+    if (s.diving) return skydive(p, in, dt);
+    if (rideRope(p, in, dt)) return;
+    const bool moving = length(in.move) > 0.1f;
+    const float speedGoal = std::clamp(p.speed / PLAYER_SPRINT, 0.0f, 1.0f);
+    p.wish = in.move;
+    p.aimsDown = in.aimsDown;
+    p.aimRise = in.aimRise;
+    if (s.action == Action::Dodge || p.dashTime > 0 || (p.ability.active() && p.anim.actionTime > 0)) {
+        p.momentum = 1.0f;
+        p.momentumHold = std::max(p.momentumHold, 1.6f);
+    } else if (moving && !isAttack(s.action)) {
+        p.momentum = std::min(1.0f, p.momentum + (speedGoal - p.momentum) * (1.0f - std::exp(-dt * 4.5f)));
+        p.momentumHold = std::max(0.0f, p.momentumHold - dt);
+    } else if (p.momentumHold > 0) {
+        p.momentumHold = std::max(0.0f, p.momentumHold - dt);
+    } else if (!isAttack(s.action) && s.action != Action::Skill) {
+        p.momentum = std::max(0.0f, p.momentum - 1.25f * dt);
+    }
+    castQueued(p, in, dt);
     const BasicAttack* ba = classAttack(p);
     if (in.attack && p.dashTime <= 0) {
         const bool chaining = ba && comboChainable(s, *ba);
@@ -1056,6 +1068,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         startAction(p, Action::Dodge);
     }
     if (in.jump && !s.airborne && (s.action == Action::None || inRecovery(s, ba) || skillRecovery(p))) {
+        if (const AbilityZone* rope = ropeInReach(p)) return boardRope(p, *rope);
         s.action = Action::None;
         finishAbility(p);
         p.combo = 0;
@@ -1305,6 +1318,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     for (Actor& a : actors_) {
         if (!heldInIce(a)) a.anim.time = time_;
         if (!a.alive()) {
+            a.ride = {};
             a.steamBoosting = false;
             a.deadTime += dt;
             if (a.anim.action == Action::Death) a.anim.actionTime = std::min(a.anim.actionTime + dt, actionDuration(Action::Death));
@@ -1336,7 +1350,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
             if (!turnValve(p)) useDevice(p);
         }
     }
-    if (in.jump && !run_.active && p.alive() && !p.anim.airborne) cheerJump(p);
+    if (in.jump && !run_.active && p.alive() && !p.anim.airborne && !ropeInReach(p)) cheerJump(p);
     if (run_.active) {
         updateInstance(dt, in);
     } else {
@@ -1380,6 +1394,8 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         updateTelegraphs(dt);
     }
     updateZones(dt);
+    updatePendingEffects(dt);
+    updateEntanglements(dt);
     updateFallenMarks(dt);
     updateFallenBlasts(dt);
     updateSplinters(dt);
@@ -1462,6 +1478,7 @@ void WorldSim::clearField() {
     zones_.clear();
     bornProjectiles_.clear();
     bornZones_.clear();
+    pendingEffects_.clear();
     pendingDecoys_.clear();
     splinters_.clear();
     std::erase_if(actors_, [](const Actor& a) { return a.decoy.active(); });

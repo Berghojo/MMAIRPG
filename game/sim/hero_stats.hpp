@@ -17,7 +17,7 @@ struct StatValue {
 std::array<StatValue, HERO_STATS> heroStats(const Actor& hero);
 std::string heroStatText(HeroStat stat, float value);
 
-/** `--buffs kraft,dampf,tempo,heilung,schild,fluch` or `alle` (every good one): long lasting effects to look at. */
+/** `--buffs kraft,dampf,tempo,ladung,heilung,schild,fluch` or `alle` (every good one): long lasting effects to look at. */
 bool parseEffects(const std::string& names, float maxHp, SkillEffects& fx);
 
 }  // namespace game

@@ -1183,7 +1183,7 @@ TEST("Schuetze: Zielfernrohr liegt bei gezielten Schuessen am Auge und hoeher al
 
     const auto [scopeOc, scopeEye, scopeRoll] = evalAt(game::Action::Skill, game::AbilityId::AetherPulse, game::abilityDef(game::AbilityId::AetherPulse).impact);
     const auto [shotOc, shotEye, shotRoll] = evalAt(game::Action::Attack1, game::AbilityId::None, 0.05f);
-    const auto [hipOc, hipEye, hipRoll] = evalAt(game::Action::Skill, game::AbilityId::ConcussiveField, 0.18f);
+    const auto [hipOc, hipEye, hipRoll] = evalAt(game::Action::Skill, game::AbilityId::PowderMine, 0.18f);
 
     CHECK(length(scopeOc - scopeEye) < 0.38f);
     CHECK(length(shotOc - shotEye) < 0.38f);

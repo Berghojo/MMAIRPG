@@ -2,6 +2,7 @@
 #include <array>
 #include <cmath>
 #include <optional>
+#include <utility>
 
 #include "game/sim/ability_movement.hpp"
 #include "game/sim/world_sim.hpp"
@@ -27,6 +28,7 @@ constexpr float REACH_HEIGHT = 2.0f;
 float reachOfBody(const Actor& a) { return std::max(REACH_OF_BODY * a.anim.scale, colossalGirth(a)); }
 constexpr float STRIKE_POINT_BLANK = 0.5f;
 constexpr float STRIKE_CENTRE = 0.5f;
+constexpr float FULL_FORCE_METRES = 2.5f;
 constexpr float MOMENTUM_POWER = 0.25f;
 constexpr float STRIKE_HOLD = 0.045f;
 constexpr float BROKEN_COOLDOWN_SHARE = 0.35f;
@@ -42,6 +44,8 @@ bool travels(const SkillDef& sk, float time) {
     return stage && stage->distance > 0;
 }
 constexpr float ANSWER_SPEED = 11.0f;
+constexpr float DOMINO_SECONDS = 4.0f, DOMINO_REACH = 1.6f, DOMINO_FUSE = 0.22f;
+constexpr int MOST_DOMINOES = 6;
 constexpr float ZONE_SHIELD_SECONDS = 6.0f;
 
 float angleDiff(float a, float b) { return std::remainder(b - a, 2 * PI); }
@@ -49,6 +53,8 @@ Vec2 flat(Vec3 p) { return {p.x, p.z}; }
 Vec2 headingOf(float yaw) { return {std::sin(yaw), std::cos(yaw)}; }
 float yawOf(Vec2 direction) { return std::atan2(direction.x, direction.y); }
 bool hostileTo(const Actor& a, const Actor& o) { return o.faction != a.faction && o.reachable() && o.instance == a.instance; }
+/** Bosses, brutes and titans hold their ground. */
+bool light(const Actor& o) { return o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && colossalGirth(o) <= 0; }
 bool partyAlly(const Actor& a, const Actor& o) { return o.faction == a.faction && (o.slot >= 0 || o.id == a.id) && o.instance == a.instance; }
 float distanceToSegment(Vec2 p, Vec2 a, Vec2 b) {
     const Vec2 ab = b - a;
@@ -59,6 +65,11 @@ float distanceToSegment(Vec2 p, Vec2 a, Vec2 b) {
 /** Charges strike whoever stands in their way instead of striking them at the end; for all others the way is a bonus. */
 bool brushIsItsBlow(const SkillDef& sk) { return brushShare(sk) >= 1.0f; }
 using Movement = AbilityMovementController;
+
+float shareAt(const SkillDef& sk, float distance, float reach) {
+    if (sk.falloff >= 1 || reach <= FULL_FORCE_METRES) return 1;
+    return 1.0f + (sk.falloff - 1.0f) * std::clamp((distance - FULL_FORCE_METRES) / (reach - FULL_FORCE_METRES), 0.0f, 1.0f);
+}
 }  // namespace
 
 float WorldSim::freeAhead(const Actor& a, Vec2 direction, float reach) const {
@@ -143,7 +154,116 @@ AbilityRun WorldSim::planAbility(Actor& a, int slot, int targetId) {
     }
     run.direction = Movement::baseDirection(sk, {run.aim, a.wish, run.side, t && t->faction != a.faction, {}, {}});
     if (Movement::facesTravel(sk.motion)) run.aim = run.direction;
+    if (sk.motion.mode == MotionMode::Grapple) castHook(a, sk, run);
     return run;
+}
+
+bool WorldSim::standsAt(Actor& a, Vec3 at) const {
+    const float level = std::exchange(a.anim.pos.y, at.y);
+    const bool free = walkable(a, at.x, at.z);
+    a.anim.pos.y = level;
+    return free;
+}
+
+float WorldSim::freeWay(const Actor& a, Vec2 direction, float reach, bool& walled) const {
+    constexpr float HAND = 1.4f, PROBE = 0.25f;
+    float wall = reach;
+    walled = false;
+    if (authoredCol_ && !authoredCol_->empty() && !(run_.active && a.instance)) {
+        walled = authoredCol_->raycast(a.anim.pos + Vec3{0, HAND, 0}, {direction.x, 0, direction.y}, reach, wall);
+        return walled ? wall : reach;
+    }
+    for (float way = PROBE; way < reach; way += PROBE)
+        if (const Vec2 at = flat(a.anim.pos) + direction * way; !walkable(a, at.x, at.y)) return walled = true, way;
+    return reach;
+}
+
+/** Aimed upwards, a drone carries the hook off and holds it where the view points, short of whatever stands in the way. */
+bool WorldSim::anchorAloft(const Actor& a, const SkillDef& sk, AbilityRun& run) const {
+    constexpr float LOOKS_UP = 0.18f, HAND = 1.4f, GAP = 1.0f, LEAST_RISE = 2.5f, HANGS_BELOW = 2.3f;
+    if (sk.anchors <= 0 || a.aimRise < LOOKS_UP) return false;
+    const float flatShare = 1.0f / std::sqrt(1.0f + a.aimRise * a.aimRise);
+    const float up = std::min({sk.motion.distance * a.aimRise * flatShare, sk.anchors, roomAbove(a, a.anim.pos.y) - HANGS_BELOW});
+    const Vec3 way{run.direction.x * sk.motion.distance * flatShare, up, run.direction.y * sk.motion.distance * flatShare};
+    const float metres = length(way);
+    float free = metres;
+    if (authoredCol_ && !authoredCol_->empty() && !(run_.active && a.instance)) {
+        if (float hit = metres; authoredCol_->raycast(a.anim.pos + Vec3{0, HAND, 0}, way * (1.0f / metres), metres, hit)) free = std::max(0.0f, hit - GAP);
+    } else {
+        bool walled = false;
+        const float ahead = sk.motion.distance * flatShare, wall = freeWay(a, run.direction, ahead, walled);
+        if (walled) free = metres * std::max(0.0f, wall - GAP) / ahead;
+    }
+    const Vec3 landing = a.anim.pos + way * (free / metres);
+    if (landing.y - a.anim.pos.y < LEAST_RISE) return false;
+    run.landing = landing;
+    run.hook = landing + Vec3{0, HANGS_BELOW, 0};
+    run.climbs = run.hangs = true;
+    run.target = 0;
+    run.stageShare = std::clamp(length(flat(landing) - flat(a.anim.pos)) / std::max(sk.motion.distance, 0.01f), 0.02f, 1.0f);
+    return true;
+}
+
+/** The hook flies to the target, else straight ahead into the first wall (and over its edge if a roof is in reach), else to the ground. */
+void WorldSim::castHook(Actor& a, const SkillDef& sk, AbilityRun& run) {
+    constexpr float HAND = 1.4f, GAP = 0.9f, WALL_GAP = 0.8f, OVER_THE_EDGE = 1.0f, HIGHEST_ROOF = 11.0f, OTHER_LEVEL = 1.2f, SHORTEST = 0.02f;
+    const Vec3 from = a.anim.pos;
+    const float reach = sk.motion.distance;
+    a.anim.abilitySide = run.side = 1;
+    const auto carry = [&](float way) { run.stageShare = std::clamp(way / std::max(reach, 0.01f), SHORTEST, 1.0f); };
+    const auto along = [&](float way) { return Vec3{from.x + run.direction.x * way, from.y, from.z + run.direction.y * way}; };
+    const auto climbTo = [&](Vec3 at) {
+        run.landing = at;
+        run.climbs = std::abs(at.y - from.y) > OTHER_LEVEL && standsAt(a, at);
+        return run.climbs;
+    };
+    if (anchorAloft(a, sk, run)) return;
+    if (const Actor* t = run.target ? find(run.target) : nullptr; t && hostileTo(a, *t) && length(flat(t->anim.pos) - flat(from)) <= reach) {
+        const float way = length(flat(t->anim.pos) - flat(from)) - GAP - ACTOR_RADIUS * a.anim.scale - reachOfBody(*t);
+        run.hook = t->anim.pos + Vec3{0, 1.1f * t->anim.scale, 0};
+        run.hooked = t->id;
+        run.reeling = sk.reels > 0 && light(*t);
+        if (run.reeling && sk.skewers > 0) {
+            run.direction = flat(t->anim.pos) - flat(from);
+            run.direction = run.direction * (1.0f / std::max(length(run.direction), 0.01f));
+            if (const std::vector<int> line = skewered(a, sk); !line.empty()) run.tip = line.back();
+            if (const Actor* tip = find(run.tip); tip && length(flat(tip->anim.pos) - flat(from)) > length(flat(t->anim.pos) - flat(from))) run.hook = tip->anim.pos + Vec3{0, 1.1f * tip->anim.scale, 0};
+            else run.tip = 0;
+        }
+        if (run.reeling) {
+            run.stageShare = 0;
+            a.anim.abilitySide = run.side = -1;
+            return;
+        }
+        carry(way);
+        const Vec3 beside = along(std::max(way, 0.0f));
+        climbTo({beside.x, ground_.height(beside.x, beside.z, t->anim.pos.y), beside.z});
+        return;
+    }
+    bool bites = false;
+    const float wall = freeWay(a, run.direction, reach, bites);
+    run.hook = along(wall) + Vec3{0, HAND, 0};
+    carry(bites ? wall - WALL_GAP : reach);
+    if (!bites) {
+        run.hook.y = ground_.height(run.hook.x, run.hook.z, from.y);
+        return;
+    }
+    const Vec3 edge = along(wall + OVER_THE_EDGE);
+    const float roof = ground_.height(edge.x, edge.z, from.y + HIGHEST_ROOF);
+    if (roof > from.y && climbTo({edge.x, roof, edge.z})) run.hook = {edge.x, roof + 0.3f, edge.z};
+}
+
+void WorldSim::swingAcross(Actor& a, const SkillDef& sk, float from, float to) {
+    AbilityRun& run = a.ability;
+    const auto at = [&](float share) { return alongRope(run.stageOrigin, run.landing, share); };
+    const Vec3 start = a.anim.pos;
+    const float before = run.travelled;
+    a.anim.pos = at(to);
+    a.anim.airborne = to < 1.0f || run.hangs;
+    if (to >= 1.0f) run.aloft = run.hangs;
+    if (to >= 1.0f && run.hangs && sk.dangles > 0 && !a.ride.active()) hangOn(a, sk);
+    run.travelled += length(flat(at(to)) - flat(at(from)));
+    raiseTravel(a, sk, start, before, run.travelled);
 }
 
 /** After the last ordinary cut a surging flurry runs its timeline back by one or two cuts as long as it still owes some.
@@ -192,7 +312,8 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     constexpr float PRELUDE_SETTLES = 0.3f;
     if (slot < 0 || slot >= SKILL_SLOTS || !a.alive() || a.faction != Faction::Player) return false;
     if (a.dashTime <= 0 && !a.anim.diving && canSwap(a, slot)) return swapWithDecoy(a, slot), true;
-    if (!skillReady(a, slot) || a.dashTime > 0 || a.anim.diving) return false;
+    if (!a.anim.diving && collapseField(a, slot)) return true;
+    if ((a.ride.active() && !castsOnRope(a)) || !skillReady(a, slot) || a.dashTime > 0 || a.anim.diving) return false;
     if (const SkillDef* current = runningAbility(a); current && a.ability.time < current->cancel.chainFrom) return false;
     if (a.anim.action == Action::Dodge && a.anim.actionTime < DODGE_BURST) return false;
     const SkillDef& sk = skillOf(a, slot);
@@ -201,6 +322,7 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     if (sk.prelude > 0 && a.prelude[size_t(slot)] <= 0) return openPrelude(a, slot, t ? t->id : 0);
     if (sk.prelude > 0 && a.prelude[size_t(slot)] > sk.prelude - PRELUDE_SETTLES) return false;
     a.prelude[size_t(slot)] = 0;
+    if (const MotionMode way = sk.motion.mode; a.ride.active() && (way == MotionMode::Grapple || way == MotionMode::Dash || way == MotionMode::Leap || way == MotionMode::Teleport)) leaveRope(a);
     a.ability = planAbility(a, slot, t ? t->id : 0);
     a.breath -= a.ability.breath;
     a.lastSideRight = a.ability.side > 0;
@@ -248,13 +370,20 @@ void WorldSim::travelAbility(Actor& a, const SkillDef& sk, float from, float to)
     const MotionDef& motion = motionStage(sk, run.stage);
     if (motion.mode == MotionMode::Teleport || to <= motion.start || from >= motion.end) return;
     const float f0 = travelFraction(motion, from), f1 = travelFraction(motion, to);
+    const bool hooked = motion.mode == MotionMode::Grapple;
+    if (hooked && run.hooked) {
+        if (!std::exchange(run.bitten, true)) biteHook(a, sk);
+        dragPrey(a, sk, f1);
+        if (run.reeling) return;
+    }
+    if (hooked && run.climbs) return swingAcross(a, sk, f0, f1);
     if (Movement::steerable(motion)) {
         run.direction = Movement::steered(motion, run.direction, a.wish, to - from);
         if (motion.mode == MotionMode::Dash && Movement::facesTravel(motion)) a.anim.yaw = yawOf(run.direction);
     }
     run.pending = run.pending + Movement::step(motion, f0, f1, run.direction, run.side) * run.stageShare;
     run.pendingSeconds += to - from;
-    const bool leaps = motion.mode == MotionMode::Leap && !run.aloft;
+    const bool leaps = (motion.mode == MotionMode::Leap || hooked) && !run.aloft;
     if (leaps) a.anim.airborne = f1 < 1.0f;
     if (length(run.pending) < SMALLEST_GLIDE && f1 < 1.0f) return;
     if (!run.obstructed) {
@@ -263,7 +392,7 @@ void WorldSim::travelAbility(Actor& a, const SkillDef& sk, float from, float to)
         const float travelled = run.travelled;
         const bool leaping = a.anim.airborne;
         if (!run.aloft) {
-            a.anim.airborne = false;
+            a.anim.airborne = hooked;
             a.anim.pos.y = ground_.height(before.x, before.y, a.anim.pos.y);
         }
         run.obstructed = !glide(a, run.pending, run.pendingSeconds, motion.throughBodies);
@@ -312,9 +441,20 @@ void WorldSim::blink(Actor& a, const SkillDef& sk, const MotionDef& motion) {
 void WorldSim::strike(Actor& a, const SkillDef& sk, int slot, float reach, float halfAngle, float scale) {
     if (predicting_) return;
     const float amount = sk.damage * scale * outgoing(a) * (1.0f + MOMENTUM_POWER * a.ability.momentum);
+    constexpr float COVERS = 0.45f;
     const float share = std::min(scale, 1.0f);
     bool inReach = false, landed = false;
     std::vector<int> struck;
+    igniteDuds(a.instance, a.anim.pos, reach, a.anim.yaw, halfAngle);
+    struct Body { Vec2 at; float away, wide; };
+    std::vector<Body> bodies;
+    if (sk.behind < 1)
+        for (const Actor& o : actors_)
+            if (const float away = length(flat(o.anim.pos) - flat(a.anim.pos)); hostileTo(a, o) && away <= reach) bodies.push_back({flat(o.anim.pos), away, COVERS * o.anim.scale});
+    const auto reaches = [&](Vec2 at, float away) {
+        const bool covered = std::any_of(bodies.begin(), bodies.end(), [&](const Body& b) { return b.away < away - b.wide && distanceToSegment(b.at, flat(a.anim.pos), at) <= b.wide; });
+        return covered ? sk.behind : 1.0f;
+    };
     for (Actor& o : actors_) {
         if (!hostileTo(a, o)) continue;
         const Vec2 d = flat(o.anim.pos) - flat(a.anim.pos);
@@ -324,7 +464,7 @@ void WorldSim::strike(Actor& a, const SkillDef& sk, int slot, float reach, float
         inReach = true;
         if (brushIsItsBlow(sk) && std::find(a.ability.brushed.begin(), a.ability.brushed.end(), o.id) != a.ability.brushed.end()) continue;
         struck.push_back(o.id);
-        skillHit(a, o, sk, amount, d, {sk, slot, o.anim.pos, unitOr(d, headingOf(a.anim.yaw)), o.id, 0, share});
+        skillHit(a, o, sk, amount * shareAt(sk, distance - reachOfBody(o), reach) * reaches(flat(o.anim.pos), distance), d, {sk, slot, o.anim.pos, unitOr(d, headingOf(a.anim.yaw)), o.id, 0, share});
         landed = true;
     }
     if (sk.waveRange > 0) sendWaves(a, sk, slot, reach, halfAngle, scale, struck);
@@ -380,6 +520,11 @@ constexpr float WAVE_REACH = 3.0f, WAVE_ANGLE = 1.2f;
 void WorldSim::fireMarker(Actor& a, const SkillDef& sk, int index) {
     const AbilityMarker& m = sk.markers[size_t(index)];
     const Vec3 before = a.anim.pos;
+    constexpr float GROUND_WITHIN = 4.5f;
+    if (m.cue == AbilityCue::Strike && sk.blastJump > 0 && a.aimsDown && before.y - ground_.height(before.x, before.z, before.y) < GROUND_WITHIN) {
+        a.ability.skyward = true;
+        return;
+    }
     if (m.cue == AbilityCue::Blink) blink(a, sk, motionStage(sk, m.stage));
     events_.push_back({CombatEvent::AbilityMark, a.id, a.ability.target, m.shake, before, a.ability.slot, AttackStyle::Sword, uint8_t(index), sk.build});
     events_.back().charge = a.ability.charge;
@@ -472,11 +617,12 @@ bool WorldSim::advanceAbility(Actor& a, float dt) {
         return false;
     }
     AbilityRun& run = a.ability;
+    const float pace = dt * (a.hitStop > 0 ? HIT_STOP_RATE : 1.0f) * a.fx.tempoFactor();
     std::optional<SkillDef> charged;
     if (run.charge > 0) charged = chargedSkill(*def, run.charge);
     const SkillDef& sk = charged ? *charged : *def;
     if (run.time >= sk.cancel.moveFrom) {
-        run.time += a.hitStop > 0 ? dt * HIT_STOP_RATE : dt;
+        run.time += pace;
         drawBreath(a, sk);
         return false;
     }
@@ -485,9 +631,13 @@ bool WorldSim::advanceAbility(Actor& a, float dt) {
     const Vec2 before = flat(a.anim.pos);
     const bool strolls = sk.stanceWalk > 0 && !travels(sk, run.time) && run.time >= sk.motion.start && length(a.wish) > MIN_MOVE_INPUT;
     if (strolls) moveActor(a, a.wish, PLAYER_RUN * sk.stanceWalk, dt, false, PLAYER_ACCEL, PLAYER_DECEL);
-    float end = run.time + (a.hitStop > 0 ? dt * HIT_STOP_RATE : dt);
+    float end = run.time + pace;
     if (sk.charge.active() && !run.released && end >= sk.charge.at) {
-        const bool waits = run.keyDown && run.held < sk.charge.seconds + FULL_CHARGE_PATIENCE;
+        constexpr float GATHERS = 0.3f;
+        const float full = sk.charge.seconds + GATHERS;
+        const bool waits = run.keyDown && run.held < (sk.beam > 0 ? full + sk.beamSeconds : sk.charge.seconds + FULL_CHARGE_PATIENCE);
+        if (!waits) run.beaming = 0;
+        else if (sk.beam > 0 && run.held >= full) burnBeam(a, sk, pace);
         if (waits) run.held += end - std::max(run.time, sk.charge.at), end = std::max(run.time, sk.charge.at);
         else if (sk.parries && a.fx.parryTime > 0 && run.held >= SHORTEST_GUARD_CHARGE) {
             letGuardGo(a);
@@ -508,6 +658,10 @@ bool WorldSim::advanceAbility(Actor& a, float dt) {
         while (run.nextMarker < sk.markerCount && sk.markers[size_t(run.nextMarker)].time <= run.time + TIME_EPSILON) {
             const int marker = run.nextMarker++;
             fireMarker(a, sk, marker);
+            if (run.skyward) {
+                launchOffBlast(a, sk);
+                return false;
+            }
             end -= surgeOn(a, sk, marker);
         }
     }
@@ -522,6 +676,19 @@ bool WorldSim::advanceAbility(Actor& a, float dt) {
     if (!a.anim.airborne) a.anim.pos.y = ground_.height(a.anim.pos.x, a.anim.pos.z, a.anim.pos.y);
     if (!run.aloft) a.anim.vertVel = 0;
     return true;
+}
+
+/** The shot goes into the ground: the ability ends here, and its owner leaves the blast upwards, along the way the movement keys point. */
+void WorldSim::launchOffBlast(Actor& a, const SkillDef& sk) {
+    const int slot = a.ability.slot;
+    const Vec3 at{a.anim.pos.x, ground_.height(a.anim.pos.x, a.anim.pos.z, a.anim.pos.y), a.anim.pos.z};
+    const Vec2 heading = headingOf(a.anim.yaw);
+    finishAbility(a);
+    a.anim.action = Action::None, a.anim.actionTime = 0;
+    a.anim.airborne = true, a.anim.vertVel = sk.blastJump;
+    a.anim.velocity = length(a.wish) > MIN_MOVE_INPUT ? unitOr(a.wish, heading) * PLAYER_RUN : Vec2{0, 0};
+    if (!predicting_) igniteDuds(a.instance, at, sk.radius * 0.5f);
+    raise(a, TriggerEvent::BlastJump, {sk, slot, at, heading, 0, 0, 1});
 }
 
 void WorldSim::finishAbility(Actor& a) { a.ability = {}; }
@@ -548,24 +715,38 @@ void WorldSim::placeZone(const Actor& owner, const SkillDef& sk, int slot, int p
     z.slot = slot;
     z.instance = owner.instance;
     z.yaw = yaw;
-    z.pos = pos;
+    z.pos = z.far = pos;
     z.cloneYaw.fill(yaw);
     into.push_back(z);
 }
 
 void WorldSim::deployZone(Actor& a, const SkillDef& sk) {
+    constexpr float FULLY_CHARGED = 0.95f;
     if (predicting_ || sk.zone.kind == ZoneKind::None) return;
-    std::erase_if(zones_, [&](const AbilityZone& z) { return z.owner == a.id && z.ability == sk.id && z.part == 0; });
+    const auto older = [&](const AbilityZone& z) { return z.owner == a.id && z.ability == sk.id && z.part == 0; };
+    while (std::count_if(zones_.begin(), zones_.end(), older) >= std::lround(sk.zone.maxAlive)) zones_.erase(std::find_if(zones_.begin(), zones_.end(), older));
     Vec3 pos = sk.zone.atStart ? a.ability.origin : a.anim.pos;
+    if (sk.zone.atTarget) {
+        const Actor* t = a.ability.target ? find(a.ability.target) : nullptr;
+        const bool inReach = t && hostileTo(a, *t) && length(flat(t->anim.pos) - flat(a.anim.pos)) <= sk.range;
+        const Vec2 at = inReach ? flat(t->anim.pos) : flat(a.anim.pos) + a.ability.aim * sk.zone.ahead;
+        const float level = inReach ? t->anim.pos.y : a.anim.pos.y;
+        const Vec3 place{at.x, ground_.height(at.x, at.y, level), at.y};
+        placeZone(a, sk, a.ability.slot, 0, place, yawOf(a.ability.aim), zones_);
+        zones_.back().solo = sk.zone.solo > 0 && a.ability.charge >= FULLY_CHARGED;
+        return raise(a, TriggerEvent::Deployed, {sk, a.ability.slot, place, a.ability.aim, a.ability.target, 0, 1});
+    }
     if (sk.zone.ahead > 0) {
         const Vec2 ahead = flat(a.anim.pos) + headingOf(a.anim.yaw) * sk.zone.ahead;
         if (walkable(a, ahead.x, ahead.y)) pos = {ahead.x, ground_.height(ahead.x, ahead.y, a.anim.pos.y), ahead.y};
     }
     if (a.anim.airborne) pos.y = ground_.height(pos.x, pos.z, pos.y);
     placeZone(a, sk, a.ability.slot, 0, pos, a.anim.yaw, zones_);
+    raise(a, TriggerEvent::Deployed, {sk, a.ability.slot, pos, headingOf(a.anim.yaw), 0, 0, 1});
 }
 
 void WorldSim::updateZones(float dt) {
+    raisePassives(dt);
     for (AbilityZone& z : zones_) {
         Actor* owner = find(z.owner);
         const SkillDef& sk = abilityDef(z.ability, z.build);
@@ -581,6 +762,69 @@ void WorldSim::updateZones(float dt) {
             heatAboveRift(z, *owner, def);
             if (z.time >= def.fuse) riftBlast(z, *owner, sk);
             z.sinceTick = 0;
+            continue;
+        }
+        if (z.kind == ZoneKind::Mine) {
+            if (!tendMine(z, *owner, sk, def, dt)) continue;
+            z.time = def.life;
+            SkillEffects& fx = owner->fx;
+            zoneBlast(*owner, sk, z, z.pos, 1.0f + (fx.dominoTime > 0 ? def.domino * float(std::min(fx.dominoes, MOST_DOMINOES)) : 0.0f));
+            if (def.domino > 0) {
+                fx.dominoes = fx.dominoTime > 0 ? fx.dominoes + 1 : 1, fx.dominoTime = DOMINO_SECONDS;
+                for (AbilityZone& next : zones_)
+                    if (next.kind == ZoneKind::Mine && next.owner == z.owner && next.time < zoneDef(abilityDef(next.ability, next.build), next.part).life && next.primed <= 0 &&
+                        length(flat(next.pos) - flat(z.pos)) <= DOMINO_REACH * def.radius)
+                        next.primed = DOMINO_FUSE;
+            }
+            if (z.part == 0 || def.heir) raise(*owner, TriggerEvent::ZoneEnd, {sk, z.slot, z.pos, headingOf(z.yaw), 0, z.part == 0 ? 0 : 1, 1});
+            continue;
+        }
+        if (z.kind == ZoneKind::Wingman) {
+            flyBeside(z, *owner, def, dt);
+            if (def.damage <= 0) z.sinceTick = 0;
+            else if (z.sinceTick >= def.tick) fireAlongside(z, *owner, sk, def);
+            continue;
+        }
+        if (z.kind == ZoneKind::Lens) {
+            z.sinceTick = 0;
+            continue;
+        }
+        if (z.kind == ZoneKind::Layer) {
+            tendLayer(z, *owner, sk, def, dt);
+            continue;
+        }
+        if (z.kind == ZoneKind::Spotter) {
+            tendSpotter(z, *owner, sk, def, dt);
+            continue;
+        }
+        if (z.kind == ZoneKind::Hauler) {
+            tendHauler(z, *owner, sk, def);
+            continue;
+        }
+        if (z.kind == ZoneKind::Cage) {
+            tendCage(z, *owner, sk, def);
+            continue;
+        }
+        if (z.kind == ZoneKind::Dud) {
+            tendDud(z, *owner, sk, def, dt);
+            continue;
+        }
+        if (z.kind == ZoneKind::Charged) {
+            tendChargedField(z, *owner, sk, def, dt);
+            continue;
+        }
+        if (z.kind == ZoneKind::Winch) {
+            z.sinceTick = 0;
+            stretchRope(z, *owner);
+            continue;
+        }
+        if (z.kind == ZoneKind::Golem) {
+            tendGolem(z, *owner, sk, def, dt);
+            continue;
+        }
+        if (z.kind == ZoneKind::Airstrike) {
+            z.sinceTick = 0;
+            dropBombs(z, *owner, sk);
             continue;
         }
         if (z.kind == ZoneKind::Stillness) {
@@ -602,7 +846,7 @@ void WorldSim::updateZones(float dt) {
     }
     std::erase_if(zones_, [](const AbilityZone& z) { return z.time >= zoneDef(abilityDef(z.ability, z.build), z.part).life; });
     for (AbilityZone& z : bornZones_) {
-        const int most = zoneDef(abilityDef(z.ability, z.build), z.part).maxAlive;
+        const int most = int(std::lround(zoneDef(abilityDef(z.ability, z.build), z.part).maxAlive));
         const auto same = [&](const AbilityZone& o) { return o.owner == z.owner && o.ability == z.ability && o.part == z.part; };
         while (std::count_if(zones_.begin(), zones_.end(), same) >= most) zones_.erase(std::find_if(zones_.begin(), zones_.end(), same));
         zones_.push_back(z);
@@ -658,7 +902,7 @@ void WorldSim::freezeAtEnd(const AbilityZone& z, const Actor& owner, const Skill
 
 bool WorldSim::stoppedByZone(const Projectile& pr, Vec2 before) const {
     return std::any_of(zones_.begin(), zones_.end(), [&](const AbilityZone& z) {
-        const bool round = z.kind == ZoneKind::Steam;
+        const bool round = z.kind == ZoneKind::Steam || z.kind == ZoneKind::Screen;
         if ((z.kind != ZoneKind::Wall && !round) || !reachesWall(z, pr.pos.y)) return false;
         const Actor* owner = find(z.owner);
         if (!owner || owner->faction == pr.from) return false;
@@ -717,6 +961,69 @@ void WorldSim::riftBlast(AbilityZone& z, Actor& owner, const SkillDef& sk) {
     }
 }
 
+int bombsOf(const AbilityZone& zone) { return zone.solo ? 1 : zoneDef(abilityDef(zone.ability, zone.build), zone.part).bombs(); }
+
+Vec3 bombPlace(const AbilityZone& zone, int index) {
+    constexpr float BESIDE = 0.9f;
+    const ZoneDef& def = zoneDef(abilityDef(zone.ability, zone.build), zone.part);
+    const Vec2 ahead = headingOf(zone.yaw), side = rightOf(ahead);
+    if (zone.solo) return zone.pos;
+    const float along = def.spacing * (float(index) - 0.5f * float(def.bombs() - 1)), across = index % 2 == 0 ? BESIDE : -BESIDE;
+    return {zone.pos.x + ahead.x * along + side.x * across, zone.pos.y, zone.pos.z + ahead.y * along + side.y * across};
+}
+
+bool WorldSim::mineTriggered(const AbilityZone& zone, const Actor& owner, const ZoneDef& def) const {
+    constexpr float NOTICES_UP_TO = 2.5f;
+    return std::any_of(actors_.begin(), actors_.end(), [&](const Actor& o) {
+        return hostileTo(owner, o) && std::abs(o.anim.pos.y - zone.pos.y) < NOTICES_UP_TO && length(flat(o.anim.pos) - flat(zone.pos)) <= MINE_NOTICES * def.radius + reachOfBody(o);
+    });
+}
+
+void WorldSim::zoneBlast(Actor& owner, const SkillDef& sk, const AbilityZone& zone, Vec3 at, float strength, float width) {
+    constexpr float HIGHEST_TOSS_SECONDS = 1.1f, TOSS_SECONDS_PER_METRE = 0.34f;
+    const ZoneDef& def = zoneDef(sk, zone.part);
+    const float reach = def.radius * width;
+    igniteDuds(zone.instance, at, reach);
+    CombatEvent e{CombatEvent::Blast, owner.id, 0, reach, at, zone.slot, AttackStyle::Sword, uint8_t(zone.kind), zone.build};
+    e.ability = sk.id;
+    events_.push_back(e);
+    for (Actor& o : actors_) {
+        const Vec2 out = flat(o.anim.pos) - flat(at);
+        if (!hostileTo(owner, o) || length(out) > reach + reachOfBody(o)) continue;
+        chargedStrike(owner, at, o);
+        if (zone.kind == ZoneKind::Airstrike && zone.part > 0) sparkFromBomb(owner, sk, zone.slot, at, o);
+        damageFrom(owner.id, at, o, def.damage * strength * outgoing(owner), sk.threat, false);
+        setAlight(owner, o, sk, def.burn, def.burnTime);
+        if (def.stun > 0 || def.slow > 0 || def.knockback > 0) applyControl(owner.id, o, def.stun, def.slow, ECHO_SLOW_SECONDS, def.knockback, out);
+        if (def.toss > 0 && o.alive() && light(o)) {
+            o.fx.tossTime = o.fx.tossSpan = std::min(HIGHEST_TOSS_SECONDS, TOSS_SECONDS_PER_METRE * def.toss + 0.2f), o.fx.tossHeight = def.toss;
+            applyControl(owner.id, o, o.fx.tossSpan, 0, 0, 0, out);
+        }
+        if (def.knockback > 0) hurl(owner, o, def.crash * outgoing(owner), zone.part == 0 ? 0 : 1);
+    }
+}
+
+float bombWidth(const AbilityZone& zone, int index) {
+    const ZoneDef& def = zoneDef(abilityDef(zone.ability, zone.build), zone.part);
+    constexpr float SOLO_WIDTH = 2.2f, SOLO_GROWS = 0.35f;
+    if (zone.solo) return SOLO_WIDTH * (1.0f + SOLO_GROWS * def.last);
+    return index == def.bombs() - 1 ? 1.0f + 1.2f * def.last : 1.0f;
+}
+
+void WorldSim::dropBombs(AbilityZone& z, Actor& owner, const SkillDef& sk) {
+    constexpr float LAST_BOMB_POWER = 3.0f, SOLO_LAST_POWER = 0.5f;
+    const ZoneDef& def = zoneDef(sk, z.part);
+    while (z.bombsFallen < bombsOf(z) && z.time >= def.fuse + def.tick * float(z.bombsFallen)) {
+        const float width = bombWidth(z, z.bombsFallen), strength = z.solo ? def.solo * (1.0f + SOLO_LAST_POWER * def.last) : 1.0f + (width > 1.0f ? LAST_BOMB_POWER * def.last : 0.0f);
+        Vec3 at = bombPlace(z, z.bombsFallen++);
+        at.y = ground_.height(at.x, at.z, at.y);
+        zoneBlast(owner, sk, z, at, strength, width);
+        if (z.part == 0 || def.heir) raise(owner, TriggerEvent::ZoneTick, {sk, z.slot, at, headingOf(z.yaw), 0, z.part == 0 ? 0 : 1, 1});
+    }
+    if (z.solo && z.bombsFallen > 0) z.time = std::max(z.time, def.life);
+    if ((z.part == 0 || def.heir) && z.time >= def.life) raise(owner, TriggerEvent::ZoneEnd, {sk, z.slot, z.pos, headingOf(z.yaw), 0, z.part == 0 ? 0 : 1, 1});
+}
+
 void WorldSim::tickZone(AbilityZone& z, Actor& owner, const SkillDef& sk) {
     const ZoneDef& def = zoneDef(sk, z.part);
     if (z.kind == ZoneKind::Drone) {
@@ -732,6 +1039,7 @@ void WorldSim::tickZone(AbilityZone& z, Actor& owner, const SkillDef& sk) {
         return;
     }
     if (z.kind == ZoneKind::Clones) return strikeWithClones(z, owner, sk);
+    if (z.kind == ZoneKind::Storm) return stormStrike(z, owner, sk);
     if (z.kind == ZoneKind::Relay) {
         Actor* target = z.mark ? find(z.mark) : nullptr;
         if (!target) return;
@@ -760,6 +1068,7 @@ void WorldSim::tickZone(AbilityZone& z, Actor& owner, const SkillDef& sk) {
             const Vec2 push = def.pull > 0 ? inward : inward * -1.0f;
             const float lasting = z.kind == ZoneKind::Echo ? ECHO_SLOW_SECONDS : def.tick + ZONE_GUARD_OVERLAP;
             if (def.stun > 0 || def.slow > 0 || def.knockback > 0 || dragged > 0) applyControl(owner.id, o, def.stun, def.slow, lasting, std::max(dragged, def.knockback), push);
+            if (def.knockback > 0) hurl(owner, o, def.crash * outgoing(owner), 0);
         }
     }
 }

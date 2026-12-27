@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -17,7 +18,8 @@ class EnemyView {
 public:
     static constexpr int LODS = 3;
 
-    void load(const EnemyCatalog& catalog, PbrAssetBank& bank, mm::MeshPool& pool);
+    /** `companions`: bodies that fight for the heroes; their models follow the catalog's, in order. */
+    void load(const EnemyCatalog& catalog, std::span<const EnemyDef> companions, PbrAssetBank& bank, mm::MeshPool& pool);
     bool hasModel(const Actor& a) const;
     bool hovers(const Actor& a) const;
     int64_t draw(const Actor& a, const EnemyDef& def, const CharacterState& anim, const mm::Pose& pose, const mm::Mat4& root, int lod, float struckSeconds, float heat, float ice, mm::Renderer& renderer);

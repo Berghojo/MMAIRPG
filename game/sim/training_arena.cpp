@@ -19,10 +19,10 @@ constexpr int ATTACKER = 3;
 constexpr int DIFFERENT_LEADS = 5;
 constexpr float ATTACKER_LEAD = 0.09f;
 constexpr int ALLY_SLOT = 1;
-constexpr float DUMMY_AHEAD = 2.3f, DUMMY_IN_REACH = 1.4f, OUT_OF_SIGHT = 70.0f;
+constexpr float DUMMY_AHEAD = 2.3f, DUMMY_FOR_HOOK = 9.0f, DUMMY_IN_FIELD = 5.5f, DUMMY_IN_REACH = 1.4f, OUT_OF_SIGHT = 70.0f;
 }  // namespace
 
-const std::array<TrainingArena::Mark, TrainingArena::TARGETS> TrainingArena::MARKS{{{2.3f, 0.0f, STURDY}, {2.6f, 1.3f, FRAIL}, {4.6f, -1.8f, STURDY}, {-1.3f, -0.5f, STURDY}, {6.5f, 0.8f, STURDY}, {7.4f, -1.2f, FRAIL}, {9.3f, 0.3f, STURDY}, {12.0f, -0.6f, STURDY}, {1.0f, -3.0f, STURDY}}};
+const std::array<TrainingArena::Mark, TrainingArena::TARGETS> TrainingArena::MARKS{{{2.3f, 0.0f, STURDY}, {2.6f, 1.3f, FRAIL}, {4.6f, -1.8f, STURDY}, {-1.3f, -0.5f, STURDY}, {5.6f, 0.5f, STURDY}, {7.4f, -1.2f, FRAIL}, {9.3f, 0.3f, STURDY}, {12.0f, -0.6f, STURDY}, {1.0f, -3.0f, STURDY}}};
 
 Heightfield levelTrainingGround() {
     constexpr float HALF_SIZE = 80, HEIGHT = 12, BLEND = 20;
@@ -66,8 +66,9 @@ void TrainingArena::placeBody(int id, Vec2 at, float hp, float maxHp) {
 }
 
 void TrainingArena::resetBodies() {
+    const float further = ability().motion.mode == MotionMode::Grapple ? DUMMY_FOR_HOOK - DUMMY_AHEAD : 0.0f;
     for (size_t k = 0; k < targetCount_; ++k) {
-        placeBody(targets_[k], onGround(MARKS[k].ahead, MARKS[k].aside), MARKS[k].hp, STURDY);
+        placeBody(targets_[k], onGround(MARKS[k].ahead + (MARKS[k].ahead > 0 ? further : 0.0f), MARKS[k].aside), MARKS[k].hp, STURDY);
         sim_->find(targets_[k])->anim.yaw = yaw_ + (MARKS[k].ahead > 0 ? PI : 0.0f);
     }
     placeBody(ally_, onGround(ALLY_AHEAD, ALLY_ASIDE), ALLY_HEALTH * WOUNDED_SHARE, ALLY_HEALTH);
@@ -87,7 +88,7 @@ bool TrainingArena::answers(TriggerEvent event) const {
 
 void TrainingArena::resetDummy() {
     const bool friendly = ability().targeting == Targeting::SoftAlly;
-    const Vec2 stage = onGround(answers(TriggerEvent::Warded) ? DUMMY_IN_REACH : DUMMY_AHEAD, 0), away = onGround(0, OUT_OF_SIGHT);
+    const Vec2 stage = onGround(answers(TriggerEvent::ZoneStrike) ? DUMMY_IN_FIELD : answers(TriggerEvent::Warded) ? DUMMY_IN_REACH : ability().motion.mode == MotionMode::Grapple ? DUMMY_FOR_HOOK : DUMMY_AHEAD, 0), away = onGround(0, OUT_OF_SIGHT);
     placeBody(targets_[0], friendly ? away : stage, answers(TriggerEvent::Kill) || answers(TriggerEvent::MarkBurst) ? FRAIL : STURDY, STURDY);
     placeBody(ally_, friendly ? stage : away, ALLY_HEALTH * WOUNDED_SHARE, ALLY_HEALTH);
     for (const int id : {targets_[0], ally_}) sim_->find(id)->anim.yaw = yaw_ + PI;
@@ -108,6 +109,7 @@ void TrainingArena::start(int slot, AbilityBuild build) {
 void TrainingArena::beginRound() {
     Actor& p = performer();
     p.ability = {};
+    p.ride = {};
     resetBodies();
     resetSkills(p);
     rest_ = roundTime_ = 0;
@@ -126,7 +128,7 @@ void TrainingArena::cast() {
 void TrainingArena::watch() {
     const Actor& p = performer();
     const SkillDef& sk = ability();
-    if (p.ability.active()) {
+    if (p.ability.active() && p.ability.slot == slot_) {
         report_.travelled = p.ability.travelled;
         report_.path.push_back(p.anim.pos);
     }
@@ -136,7 +138,7 @@ void TrainingArena::watch() {
     report_.mostEvents = std::max(report_.mostEvents, sim_->events().size());
     report_.shield = std::max({report_.shield, p.fx.shield, sim_->find(ally_)->fx.shield});
     for (const CombatEvent& e : sim_->events()) {
-        if (e.attacker != p.id) continue;
+        if (e.attacker != p.id || (p.ride.hung > 0 && p.ability.active() && p.ability.slot != slot_)) continue;
         if (e.type == CombatEvent::Hit || e.type == CombatEvent::Kill) report_.damage += e.damage;
         if (e.type == CombatEvent::Heal) report_.healing += e.damage;
     }
@@ -162,6 +164,16 @@ void TrainingArena::actInArmor(PlayerInput& in) {
     in.move = Vec2{std::cos(yaw_), -std::sin(yaw_)} * (int(roundTime_ / DODGE_EVERY) % 2 ? 1.0f : -1.0f);
 }
 
+/** Nobody walks the dummies, so whoever is hurled is carried along here. */
+void TrainingArena::carryHurled(float dt) {
+    for (size_t k = 0; k < targetCount_; ++k) {
+        Actor& o = *sim_->find(targets_[k]);
+        if (o.fx.hurlTime <= 0 || o.dashTime <= 0) continue;
+        const Vec2 at = Vec2{o.anim.pos.x, o.anim.pos.z} + o.dashDir * (o.dashSpeed * dt);
+        o.anim.pos = {at.x, sim_->ground().height(at.x, at.y, height_), at.y};
+    }
+}
+
 void TrainingArena::update(float dt) {
     if (untilCast_ > 0) {
         untilCast_ -= dt;
@@ -177,9 +189,19 @@ void TrainingArena::update(float dt) {
     PlayerInput in;
     const Vec2 facing{std::sin(yaw_), std::cos(yaw_)};
     in.aim = facing;
-    if (p.ability.active() && !p.ability.released && p.ability.held < ability().charge.seconds) in.heldSkill = slot_, in.target = targets_[0];
-    if (p.ability.active()) in.move = rotateOnGround(facing, SWAY * std::cos(SWAY_SPEED * p.ability.time));
-    const bool heating = std::any_of(targets_.begin(), targets_.begin() + std::ptrdiff_t(targetCount_), [&](int id) { return sim_->find(id)->fx.heatTime > 0; });
+    if (p.ability.active() && !p.ability.released && p.ability.held < ability().charge.seconds + (ability().beam > 0 ? 1.0f + ability().beamSeconds : 0.0f)) in.heldSkill = slot_, in.target = targets_[0];
+    if (p.ability.active() && (p.ability.released || (ability().charge.spread >= 1 && ability().beam <= 0))) in.move = rotateOnGround(facing, SWAY * std::cos(SWAY_SPEED * p.ability.time));
+    constexpr float COLLAPSE_AFTER = 4.6f;
+    if (const AbilityZone* field = sim_->fieldToCollapse(p, slot_); field && field->time > COLLAPSE_AFTER) sim_->useSkill(p, slot_, 0);
+    if (p.fx.sparkTime > 0 && !p.ability.active()) in.attack = true, in.target = targets_[0];
+    in.aimRise = ability().anchors > 0 && report_.casts % 2 == 1 ? 0.45f : 0.0f;
+    in.aimsDown = answers(TriggerEvent::BlastJump) && report_.casts % 2 == 1;
+    if (ability().zone.solo > 0) in.heldSkill = report_.casts % 2 == 1 ? slot_ : -1;
+    const auto dud = std::find_if(sim_->zones().begin(), sim_->zones().end(), [](const AbilityZone& z) { return z.kind == ZoneKind::Dud && z.time > 1.5f; });
+    if (dud != sim_->zones().end() && !p.ability.active()) in.attack = true, in.aimPoint = {dud->pos.x, dud->pos.z};
+    in.jump = !p.ability.active() && sim_->ropeInReach(p);
+    if (p.ride.hung > 0 && !p.ability.active()) in.skill = 0, in.target = targets_[0];
+    const bool heating = std::any_of(targets_.begin(), targets_.begin() + std::ptrdiff_t(targetCount_), [&](int id) { return sim_->find(id)->fx.heatTime > 0 || sim_->find(id)->fx.tetherTime > 0; });
     const float longest = answers(TriggerEvent::ArmorEnd) ? 2 * LONGEST_ROUND : LONGEST_ROUND;
     const bool showsArmor = p.fx.armorTime > 0 && !p.ability.active() && (answers(TriggerEvent::ArmorHit) || answers(TriggerEvent::ArmorDodge) || answers(TriggerEvent::ArmorBeat) || answers(TriggerEvent::ArmorEnd) || answers(TriggerEvent::ArmorStruck));
     if (showsArmor) actInArmor(in);
@@ -187,9 +209,10 @@ void TrainingArena::update(float dt) {
     if (!lone_) sim_->externalAttack(targets_[ATTACKER]);
     else if ((answers(TriggerEvent::Warded) || answers(TriggerEvent::ArmorStruck)) && in.heldSkill < 0) sim_->externalAttack(targets_[0]);
     sim_->update(dt, in);
+    carryHurled(dt);
     watch();
     roundTime_ += dt;
-    const bool busy = heating || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || !sim_->projectiles().empty() || (!sim_->zones().empty() && (waitForZones_ || roundTime_ < LONGEST_ROUND));
+    const bool busy = heating || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || performer().ride.active() || !sim_->projectiles().empty() || (std::any_of(sim_->zones().begin(), sim_->zones().end(), [](const AbilityZone& z) { return z.kind != ZoneKind::Wingman; }) && (waitForZones_ || roundTime_ < (answers(TriggerEvent::Collapsed) ? 2 * LONGEST_ROUND : LONGEST_ROUND)));
     if (busy) return;
     rest_ += dt;
     if (rest_ >= PAUSE_BETWEEN_ROUNDS) beginRound();

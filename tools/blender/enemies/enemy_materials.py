@@ -101,6 +101,9 @@ MATERIALS = {
     "time_crystal": Paint(srgb(92, 130, 246), srgb(224, 232, 255), srgb(40, 44, 168), 0.10, wear=0.9, bump=0.0, blotch=0.9, glow=(0.10, 0.20, 1.0)),
     "void_crystal": Paint(srgb(142, 92, 240), srgb(236, 220, 255), srgb(66, 28, 156), 0.10, wear=0.9, bump=0.0, blotch=0.9, glow=(0.17, 0.045, 0.95)),
     "time_silk": Paint(srgb(116, 82, 164), srgb(182, 146, 220), srgb(42, 24, 70), 0.72, weave=0.6, size=60, blotch=0.5),
+    "enamel_petrol": Paint(srgb(22, 66, 88), srgb(206, 168, 120), srgb(7, 20, 28), 0.40, 0.45, edge_rough=0.30, wear=1.0, blotch=0.45, stain=srgb(52, 44, 40), stain_amount=0.45, bump=0.0006),
+    "copper_wire": Paint(srgb(186, 98, 58), srgb(250, 176, 122), srgb(56, 24, 16), 0.32, 1.0, wear=0.7, blotch=0.3, bump=0.0004),
+    "storm_glow": Paint(srgb(96, 196, 255), srgb(226, 246, 255), srgb(30, 96, 210), 0.14, bump=0.0, blotch=0.6, glow=(0.10, 0.52, 1.0)),
     "skin": Paint(srgb(170, 122, 96), srgb(196, 146, 118), srgb(96, 56, 42), 0.55, size=160, bump=0.0006, wear=0.12, texture=True),
 }
 

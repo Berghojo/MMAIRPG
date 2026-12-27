@@ -133,7 +133,30 @@ struct SkillEffects {
     int parryBy = 0;                    // whose stance lent the parry, 0 = the own one
     int armorBy = 0;                    // whose spirit armour it is
 
+    float chainTime = 0;                // lightning still ties the body to `chainTo` while both rush together
+    int chainBy = 0, chainTo = 0;
+    float hurlTime = 0, hurlDamage = 0; // thrown by a blow that hurts whoever it runs into
+    int hurlBy = 0, hurlGeneration = 0, hurlSlot = -1;
+    AbilityId hurlFrom = AbilityId::None;  // whose `Crashed` answers the collision, None = nobody's
+    AbilityBuild hurlBuild;
+    float tossTime = 0, tossSpan = 0, tossHeight = 0;
+    float tetherTime = 0, tetherBeat = 0;  // on a live rope
+    int tetherBy = 0, tetherSlot = 0, tetherTrigger = 0;
+    AbilityId tetherFrom = AbilityId::None;
+    AbilityBuild tetherBuild;
+    float ropeTime = 0;                 // a hook of `ropeBy` sits in the body
+    int ropeBy = 0;
+    int cage = 0;                       // serial of the cage that holds the body
+    float exposeTime = 0, expose = 0;
+    float surgeTime = 0;                // charged by a comrade's lightning: crits and the pace of its blows
+    float surgeCrit = 0, surgeCritDamage = 0, surgeTempo = 0;
+    float sparkTime = 0, sparkPause = 0;  // stands in a charged field; until its next blow leaps on
+    float fencePause = 0;               // until the fence of such a field shocks the body again
+    float dominoTime = 0;               // of the mine layer: the blasts that count up
+    int dominoes = 0;
+
     float ice() const { return frozenTime > 0 || stillTime > 0 ? 1.0f : 0.22f * float(frost); }
+    float tempoFactor() const { return surgeTime > 0 ? 1.0f + surgeTempo : 1.0f; }
     float damageFactor() const { return powerTime > 0 ? 1.0f + power : 1.0f; }
     float dodgeFactor() const { return 1.0f + (armorTime > 0 ? armorDodge : 0.0f) + (glideTime > 0 ? GLIDE_DODGE : 0.0f); }
     float hasteFactor() const { return 1.0f + std::max(hasteTime > 0 ? haste : 0.0f, glideTime > 0 ? GLIDE_HASTE : 0.0f); }
@@ -214,15 +237,50 @@ struct AbilityRun {
     float answerLeft = 0;
     float charge = 0;          // 0..1, how far the ability was charged before it was let go
     float held = 0;            // seconds waited in the wind-up
+    float beaming = 0;         // seconds the held beam has burned, 0 = none
+    float beamReach = 0;
+    float beamTick = 0;
     bool keyDown = false;
     bool released = false;
+    bool skyward = false;      // the blow went into the ground: its owner is about to fly
     std::vector<int> relieved;   // allies the way has already freed
     std::vector<int> cutBodies;  // everyone a surging flurry has reached
     int surged = 0;            // further cuts it has added
     int swings = 0;            // cuts done, so the waves of a flurry lean differently
+    mm::Vec3 hook;             // Grapple: what the hook bit into
+    mm::Vec3 landing;          // where it carries the body
+    bool climbs = false;       // to another level, straight through the air
+    bool hangs = false;        // a drone holds the hook: the way ends in the open air
+    int hooked = 0;            // the enemy it bit into
+    int tip = 0;               // the farthest body on the hook when it ran through several
+    bool bitten = false;
+    bool reeling = false;      // the enemy comes to the hero instead
+    struct Prey {
+        int id = 0;
+        mm::Vec3 from;
+        float turn = 0;
+    };
+    std::vector<Prey> prey;    // everyone dragged along the rope
     bool aloft = false;        // begun in flight and not landed since: the body keeps its height instead of the floor's
     bool active() const { return slot >= 0; }
 };
+
+/** A party member on the rope of a winch. It keeps what it needs, so the ride ends well even if the winch folds meanwhile. */
+struct RopeRide {
+    int zone = 0;       // serial of the winch, 0 = not riding
+    int owner = 0, slot = 0;
+    AbilityId ability = AbilityId::None;
+    AbilityBuild build;
+    mm::Vec3 winch, far, boarded;
+    bool back = false;  // from the far end to the winch
+    bool hangs = false; // the far end is up in the air
+    float hung = 0;     // seconds left hanging there, 0 = still under way
+    bool lone = false;  // hangs on the hook of its own drone, without a winch
+    float speed = 0, share = 0;
+    bool active() const { return zone != 0; }
+};
+/** The way along a taut rope: steep first when it goes up, so the body passes over an edge instead of through the wall. */
+mm::Vec3 alongRope(mm::Vec3 from, mm::Vec3 to, float share);
 
 /** A likeness of ice a hero left behind: it draws the enemies and bursts when its time is up. */
 struct Decoy {
@@ -486,11 +544,16 @@ struct Actor {
     bool bot = false;             // the slot is driven by a bot brain (same intent path as a player)
     std::array<float, SKILL_SLOTS> cooldown{};    // to the next use that comes back, 0 = all in store
     std::array<float, SKILL_SLOTS> prelude{};     // seconds left for the second press of an ability in two parts
+    std::array<float, SKILL_SLOTS> pause{};      // until the next use in store may follow
     std::array<uint8_t, SKILL_SLOTS> drained{};   // further uses missing behind that one
     std::array<AbilityBuild, SKILL_SLOTS> evolution{};
     StatBoosts boosts;
     std::array<std::array<uint8_t, MAX_TRIGGERS>, SKILL_SLOTS> triggered{};  // evolved effects fired since each ability was last used
     AbilityRun ability;
+    RopeRide ride;
+    float ropePause = 0;          // until this body may ride a rope again, whoever it belongs to
+    bool aimsDown = false;        // PlayerInput::aimsDown of this tick
+    float aimRise = 0;            // PlayerInput::aimRise of this tick
     mm::Vec2 wish;                // movement input of this tick (abilities take their direction from it)
     bool lastSideRight = false;   // side of the last sidestep: without input the next one goes the other way
     float dashTime = 0, dashSpeed = 0;  // shoved by a knock-back
@@ -625,6 +688,8 @@ struct PlayerInput {
     bool gentleThrust = false;    // bots: a measured burst that sets them down on a ledge instead of the roof behind it
     bool toggleWeapon = false;
     bool interact = false;  // pressed this frame (portal, loot chest)
+    bool aimsDown = false;  // the view points steeply at the ground
+    float aimRise = 0;      // metres the view climbs per metre ahead, negative = down
     int skill = -1;       // class skill slot 0..SKILL_SLOTS-1 pressed this frame
     int heldSkill = -1;   // slot whose key is down: keeps a chargeable ability waiting
     int target = 0;       // focus actor id (camera lock-on / bot focus); 0 = aim assist along `aim`
@@ -638,7 +703,7 @@ enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Froze
 struct CombatEvent {
     // Impact: a projectile hit a wall; Shot: a basic-attack rifle shot left the muzzle; Interrupt: a skill broke an
     // enemy's wind-up (target); Blast: a tick of a party damage zone (Sperrfeuer) went off at `where`
-    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast, SkillRelease, SkillImpact, PerfectDodge, AbilityMark, AbilityBroken, ZoneTick, Evolved, EchoBlast, Flourish, CloneStrike, Cracked } type;
+    enum Type { Hit, Kill, Swing, Heal, Telegraph, Skill, Absorb, Impact, Shot, Interrupt, Blast, SkillRelease, SkillImpact, PerfectDodge, AbilityMark, AbilityBroken, ZoneTick, Evolved, EchoBlast, Flourish, CloneStrike, Cracked, Crash, SkyBolt, RopeRide, FenceShock, FieldCollapse, Beam, DroneHook } type;
     int attacker, target;
     float damage;
     mm::Vec3 where;
@@ -673,10 +738,15 @@ struct Projectile {
     float share = 1;          // of the ability's strength: evolved effects of a weaker shot are weaker too
     int pierces = 0, rebounds = 0;
     float homing = 0;
+    float girth = 0;          // metres a charged shot is thicker than an ordinary one
     float width = 0;          // half the width of a blade wave, 0 = an ordinary shot
     float tilt = 0;
     float flown = 0;
     float charge = 0;         // of the ability that sent it
+    float hunts = 0;          // seconds it still looks for its own way from enemy to enemy, 0 = an ordinary shot
+    bool drone = false;       // a pellet that has unfolded into a small drone
+    int bounces = 0;          // enemies it still flies on to
+    bool split = false;       // has passed a lens
     bool blade() const { return width > 0; }
 };
 /** Something an ability left in the world: drone, pressure field, healing beacon, barrier or aura. */
@@ -695,11 +765,32 @@ struct AbilityZone {
     float time = 0;
     float sinceTick = 0;
     int mark = 0;  // drone: the enemy it fires at
+    mm::Vec3 far;          // Winch: the other end of the rope
+    float collapse = -1;   // Charged: seconds since its owner drew it together
+    float power = 1;       // Charged: of the thunder it ends in
+    bool settled = false;  // Winch: the rope is taut and can be ridden
+    bool hangs = false;    // Winch: a drone holds the far end in the air
     bool blasted = false;  // Rift: its blast is over
     std::vector<int> shielded;
     std::array<float, AIR_CLONES> cloneYaw{};
     int cloneSwings = 0;
+    int bombsFallen = 0;
+    bool solo = false;     // Airstrike: the one big bomb
+    float primed = 0;         // Mine: seconds until it goes off; Hauler: until its catch arrives
+    float swing = -1;         // Golem: seconds into its slam
+    int strikes = 0;
+    float walked = 0;
+    mm::Vec2 pace;            // Golem, Mine: metres per second under way
 };
+/** Radius of a charged field right now: it shrinks once its owner draws it together. */
+float chargedReach(const AbilityZone& zone);
+int bombsOf(const AbilityZone& zone);
+/** Where bomb `index` of an air strike comes down, at the height of the middle. */
+mm::Vec3 bombPlace(const AbilityZone& zone, int index);
+/** Which bomb comes down last and how much wider its blast is. */
+float bombWidth(const AbilityZone& zone, int index);
+constexpr float GOLEM_BLOW = 0.5f, GOLEM_SWING = 1.15f;  // seconds into its slam: the fists land, it stands again
+/** Pairs of mines of one owner with a current between them: each to the next one laid, the last to the first when there are three. */
 /** Where the clone `index` of a zone of clones stands. */
 mm::Vec3 clonePlace(const AbilityZone& zone, int index);
 /** Metres added to a body's radius when a party member's projectile tests for a hit (generous aim). */
@@ -822,6 +913,8 @@ public:
     const MapPlan* map() const { return map_; }
     void changeMap(const MapPlan* m, const DungeonLayout* d, mm::Vec2 arrival, float yaw, float arrivalY = NO_HEIGHT);
     int nearElevator() const;
+    /** The rope whose end this party member can grab right now, nullptr when none or while it still has to wait. */
+    const AbilityZone* ropeInReach(const Actor& a) const;
     const DungeonLayout* dungeon() const { return dungeon_; }
     const StreetWalker* walker() const { return walker_.get(); }
     void setWalkerTime(double seconds);
@@ -966,6 +1059,8 @@ public:
     const Actor* decoyOf(const Actor& owner, int slot) const;
     /** The next press trades places with it instead of using the ability. */
     bool canSwap(const Actor& a, int slot) const;
+    /** The charged field a second press of `slot` would draw together, nullptr when there is none. */
+    const AbilityZone* fieldToCollapse(const Actor& a, int slot) const;
     const EquipmentManager& equipment() const { return equipment_; }
     /** Asks to show, take off or exchange a legendary look. Everything is checked here, never by the caller. */
     EquipmentAnswer requestEquipment(const EquipmentRequest& request);
@@ -1070,6 +1165,46 @@ private:
     void sendWaves(Actor& a, const SkillDef& sk, int slot, float reach, float halfAngle, float scale, const std::vector<int>& struck);
     void sendBasicWave(Actor& a, const AttackStep& step, float speed);
     void supportAllies(Actor& a, const SkillDef& sk, float scale);
+    void castHook(Actor& a, const SkillDef& sk, AbilityRun& run);
+    bool standsAt(Actor& a, mm::Vec3 at) const;
+    void swingAcross(Actor& a, const SkillDef& sk, float from, float to);
+    void zoneBlast(Actor& owner, const SkillDef& sk, const AbilityZone& zone, mm::Vec3 at, float strength = 1, float width = 1);
+    // ability_machines.cpp
+    void biteHook(Actor& a, const SkillDef& sk);
+    void dragPrey(Actor& a, const SkillDef& sk, float to);
+    /** Everyone the hook runs through on its way, nearest first. */
+    std::vector<int> skewered(const Actor& a, const SkillDef& sk) const;
+    void skewerLine(Actor& a, const SkillDef& sk, int bitten);
+    /** Metres until a wall stops the hook, at most `reach`. */
+    float freeWay(const Actor& a, mm::Vec2 direction, float reach, bool& walled) const;
+    void huntOn(Projectile& drone, float dt) const;
+    void flyBeside(AbilityZone& zone, const Actor& owner, const ZoneDef& def, float dt) const;
+    bool tendMine(AbilityZone& zone, Actor& owner, const SkillDef& sk, const ZoneDef& def, float dt);
+    void tendGolem(AbilityZone& zone, Actor& owner, const SkillDef& sk, const ZoneDef& def, float dt);
+    void crawlTowards(AbilityZone& zone, const Actor& owner, mm::Vec2 goal, float speed, float dt) const;
+    void stormStrike(AbilityZone& zone, Actor& owner, const SkillDef& sk);
+    void hurl(const Actor& by, Actor& o, float damage, int generation, const SkillDef* from = nullptr, int slot = -1);
+    void launchOffBlast(Actor& a, const SkillDef& sk);
+    /** Unexploded bombs in reach go off a moment later. A cone when `halfAngle` is given. */
+    void igniteDuds(int instance, mm::Vec3 at, float reach, float yaw = 0, float halfAngle = 7);
+    bool strikesDud(const Projectile& pr, mm::Vec2 before);
+    void tendDud(AbilityZone& zone, Actor& owner, const SkillDef& sk, const ZoneDef& def, float dt);
+    void settleHurled(Actor& a, float dt);
+    void updateEntanglements(float dt);
+    void tickTether(Actor& victim, float dt);
+    // hook_drones.cpp
+    bool castsOnRope(const Actor& a) const;
+    void hangOn(Actor& a, const SkillDef& sk);
+    bool castOnRope(Actor& a, const PlayerInput& in, float dt);
+    void castQueued(Actor& p, const PlayerInput& in, float dt);
+    bool caged(const Actor& a) const;
+    void tendHauler(AbilityZone& zone, Actor& owner, const SkillDef& sk, const ZoneDef& def);
+    void tendCage(AbilityZone& zone, Actor& owner, const SkillDef& sk, const ZoneDef& def);
+    bool anchorAloft(const Actor& a, const SkillDef& sk, AbilityRun& run) const;
+    bool flyOn(Projectile& pr, const Actor& owner, int hit);
+    void passLens(Projectile& pr, mm::Vec2 before);
+    bool mineTriggered(const AbilityZone& zone, const Actor& owner, const ZoneDef& def) const;
+    void dropBombs(AbilityZone& zone, Actor& owner, const SkillDef& sk);
     void deployZone(Actor& a, const SkillDef& sk);
     void placeZone(const Actor& owner, const SkillDef& sk, int slot, int part, mm::Vec3 pos, float yaw, std::vector<AbilityZone>& into);
     // ability_triggers.cpp
@@ -1081,13 +1216,33 @@ private:
         int subject = 0;
         int generation = 0;
         float share = 1;
+        float charge = 0;
     };
+    struct PendingEffect {
+        int owner, slot;
+        AbilityId ability;
+        AbilityBuild build;
+        mm::Vec3 where;
+        mm::Vec2 direction;
+        int subject, generation;
+        float share, charge, fuse;
+        int trigger;
+        bool meeting;  // only shows that the bodies of a chain have met
+    };
+    std::vector<PendingEffect> pendingEffects_, dueEffects_;
+    void postpone(const Actor& owner, const EvolvedMoment& m, int trigger, float seconds, bool meeting = false);
+    void updatePendingEffects(float dt);
+    void drawTogether(Actor& owner, const EvolvedMoment& m, int trigger, const std::vector<int>& struck);
+    const AbilityZone* conductor(const Actor& owner, mm::Vec3 from, float reach, const std::vector<int>& passed) const;
+    void chargeAllies(const Actor& owner, const EvolvedMoment& m, int trigger, const std::vector<mm::Vec3>& nodes);
+    void announceMeeting(const Actor& owner, const EvolvedMoment& m, int trigger);
+    void openZones(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     float surgeOn(Actor& a, const SkillDef& sk, int marker);
     bool openPrelude(Actor& a, int slot, int targetId);
     void raise(Actor& owner, TriggerEvent on, const EvolvedMoment& moment);
     void raiseTravel(Actor& owner, const SkillDef& sk, mm::Vec3 from, float before, float after);
     void raiseWarded(Actor& target, int attacker);
-    void runTrigger(Actor& owner, const EvolvedMoment& moment, int trigger, bool announce);
+    void runTrigger(Actor& owner, const EvolvedMoment& moment, int trigger, bool announce, bool due = false);
     void evolvedVolley(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t);
     void evolvedChain(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t, int trigger);
     void evolvedSupport(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t);
@@ -1096,8 +1251,25 @@ private:
     void rebound(Actor& owner, const Projectile& shot, const SkillDef& sk, int hit);
     const AbilityZone* nodeNear(const Actor& owner, mm::Vec3 pos, float reach) const;
     Actor* nearestEnemy(const Actor& owner, mm::Vec3 pos, float reach, int except);
+    void releaseSwarm(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     void steerHoming(Projectile& shot, float dt);
     void updateZones(float dt);
+    void tendChargedField(AbilityZone& zone, Actor& owner, const SkillDef& sk, const ZoneDef& def, float dt);
+    void shockAtFence(const AbilityZone& zone, const Actor& owner, const SkillDef& sk);
+    void sparkFromBomb(Actor& owner, const SkillDef& sk, int slot, mm::Vec3 at, const Actor& struck);
+    void burnBeam(Actor& a, const SkillDef& sk, float dt);
+    float openAhead(mm::Vec3 from, mm::Vec2 direction, float reach) const;
+    void raisePassives(float dt);
+    void fireAlongside(AbilityZone& z, Actor& owner, const SkillDef& sk, const ZoneDef& def);
+    void tendLayer(AbilityZone& z, Actor& owner, const SkillDef& sk, const ZoneDef& def, float dt);
+    void tendSpotter(AbilityZone& z, Actor& owner, const SkillDef& sk, const ZoneDef& def, float dt);
+    void chargedStrike(Actor& attacker, mm::Vec3 stands, const Actor& struck);
+    bool collapseField(const Actor& a, int slot);
+    void stretchRope(AbilityZone& zone, const Actor& owner);
+    void boardRope(Actor& a, const AbilityZone& rope);
+    void leaveRope(Actor& a);
+    bool rideRope(Actor& a, const PlayerInput& in, float dt);
+    void considerRope(const Actor& a, PlayerInput& in) const;
     void announceEcho(const AbilityZone& zone, const Actor& owner, const SkillDef& sk);
     void tickZone(AbilityZone& zone, Actor& owner, const SkillDef& sk);
     void shieldOnce(AbilityZone& zone, Actor& ally, float amount);
@@ -1158,6 +1330,7 @@ private:
     Projectile abilityShot(const Actor& owner, const SkillDef& sk, int slot, mm::Vec2 direction, float amount) const;
     /** Releases a shot with the further projectiles the ability fans out beside it. */
     static void aimFromAbove(Projectile& shot, const Actor& target);
+    void aimOnward(Projectile& shot, const Actor& owner);
     void releaseFan(const Projectile& shot, const SkillDef& sk);
     void guardActor(Actor& o, float guard, float seconds);
     void tauntOnto(Actor& a, Actor& o, float seconds);
@@ -1634,6 +1807,7 @@ private:
     std::vector<Telegraph> telegraphs_;
     std::vector<Projectile> projectiles_;
     std::vector<AbilityZone> zones_;
+    float passivesIn_ = 0;
     int nextZone_ = 1;
     bool predicting_ = false;
     Party party_;

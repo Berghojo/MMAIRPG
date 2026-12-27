@@ -2,6 +2,8 @@
 #include <cmath>
 #include <limits>
 
+#include "game/content/companion_bodies.hpp"
+#include "game/content/current_effects.hpp"
 #include "game/content/relic_looks.hpp"
 #include "game/game.hpp"
 
@@ -56,8 +58,102 @@ void Game::addAirClones(const AbilityZone& zone) {
     }
 }
 
+/** The golem of the Luftschlag: it drops out of the sky, walks, raises both fists and brings them down. */
+void Game::addGolem(const AbilityZone& zone) {
+    constexpr int GOLEM_ID = -7100, IDS = 16;
+    constexpr float FALL_SECONDS = 0.55f, FALL_METRES = 34.0f, SINKS = 0.7f, DEPTH = 3.4f;
+    if (zone.kind != ZoneKind::Golem) return;
+    const ZoneDef& def = zoneDef(abilityDef(zone.ability, zone.build), zone.part);
+    if (zone.time < def.fuse - FALL_SECONDS) return;
+    const int form = companionIndex(Companion::StormGolem);
+    const EnemyDef& model = bodyDef(form);
+    static Actor body;
+    body.id = GOLEM_ID - zone.serial % IDS;
+    body.faction = Faction::Player, body.hp = body.maxHp = 1;
+    body.enemy.def = form;
+    CharacterState& s = body.anim;
+    s.species = Species::Automaton, s.scale = model.scale, s.seed = uint32_t(zone.serial), s.time = zone.time;
+    s.pos = zone.pos, s.yaw = zone.yaw, s.velocity = zone.pace;
+    const float speed = length(zone.pace), legs = model.scale * model.stride;
+    s.walkPhase = std::fmod(zone.walked / (actorStepLength(std::max(speed, 1.0f), 0.0f) * 2.0f * legs), 1.0f);
+    s.action = Action::None, s.actionTime = 0, s.airborne = false;
+    if (const float left = def.fuse - zone.time; left > 0) s.pos.y += FALL_METRES * left / FALL_SECONDS, s.airborne = true, s.vertVel = -FALL_METRES / FALL_SECONDS;
+    if (const float left = def.life - zone.time; left < SINKS) s.pos.y -= DEPTH * (1.0f - std::max(left, 0.0f) / SINKS);
+    if (zone.swing >= 0) {
+        const SkillAnimTiming& timing = skillAnimTiming(SkillAnim::BoilerSlam);
+        s.action = Action::Skill, s.skillAnim = SkillAnim::BoilerSlam;
+        s.actionTime = zone.swing < GOLEM_BLOW ? timing.release * zone.swing / GOLEM_BLOW : timing.release + (timing.length - timing.release) * (zone.swing - GOLEM_BLOW) / (GOLEM_SWING - GOLEM_BLOW);
+    }
+    addCharacter(body, lookOf(body));
+}
+
+void Game::addCurrents(float dt) {
+    constexpr float SEEN = 70.0f;
+    constexpr int MOST_CHAINED = 20;
+    const WorldSim& shown = shownSim();
+    std::vector<EffectShape>& out = renderer_->effects;
+    const float now = float(window_.time());
+    for (std::vector<LiveBolt>* live : {&bolts_, &meetings_}) {
+        for (LiveBolt& b : *live) b.age += impactShow_.pictureTime(dt);
+        std::erase_if(*live, [](const LiveBolt& b) { return b.age >= SKY_BOLT_SECONDS; });
+    }
+    for (LiveBolt& b : greatBlasts_) b.age += impactShow_.pictureTime(dt);
+    std::erase_if(greatBlasts_, [](const LiveBolt& b) { return b.age >= GREAT_BLAST_SECONDS; });
+    for (const LiveBolt& b : greatBlasts_) appendGreatBlast(out, b.at, b.size, b.age);
+    for (const LiveBolt& b : bolts_) appendSkyBolt(out, b.at, b.size, b.age);
+    for (const LiveBolt& b : meetings_) appendClash(out, b.at, b.age);
+    const auto shows = [&](int id) {
+        const Actor* by = shown.find(id);
+        return by && showsMagic(*by);
+    };
+    for (const AbilityZone& z : shown.zones()) {
+        if (z.kind != ZoneKind::Winch || !shows(z.owner) || length((z.pos + z.far) * 0.5f - camera_.eye) > SEEN) continue;
+        const SkillDef& sk = abilityDef(z.ability, z.build);
+        if (sk.surgeTime <= 0) continue;
+        const WinchLine line = winchLine(shown, z);
+        const float left = std::clamp(zoneDef(sk, z.part).life - z.time, 0.0f, 1.0f);
+        appendRopeCurrent(out, line.pulley, line.middle, now);
+        appendRopeCurrent(out, line.middle, line.hook, now + 0.31f);
+        if (z.settled) appendCrackle(out, Vec3{line.hook.x, z.far.y, line.hook.z}, 0.6f, now + 0.53f, 0.9f * left);
+    }
+    for (const Actor& a : shown.actors()) {
+        constexpr float MUZZLE = 1.35f, AHEAD = 1.5f, DRONE = 1.5f, SWELLS = 5.0f;
+        const AbilityRun& run = a.ability;
+        if (run.beaming <= 0 || run.beamReach <= AHEAD || !a.alive() || length(a.anim.pos - camera_.eye) > SEEN) continue;
+        const Vec3 aim{run.aim.x, 0, run.aim.y}, chest = a.anim.pos + Vec3{0, MUZZLE * a.anim.scale, 0}, focus = chest + aim * AHEAD, end = chest + aim * run.beamReach;
+        const float strength = std::min(1.0f, SWELLS * run.beaming) * (showsMagic(a) ? 1.0f : 0.6f);
+        appendBeam(out, focus, end, strength, now);
+        for (const AbilityZone& z : shown.zones())
+            if (z.kind == ZoneKind::Wingman && z.owner == a.id) appendBolt(out, z.pos + Vec3{0, DRONE, 0}, focus, 0.4f * strength, 0.3f, 1.0f, std::fmod(now * 7.0f, 1.0f));
+        for (const Vec3& at : {focus, end}) renderer_->dynamicLights.push_back({at, 7.0f, Vec3{4.0f, 2.9f, 1.2f} * strength, 0.0f});
+        if (showsMagic(a) && fx_.range(0, 1) < 40.0 * dt)
+            sparks_.push_back({end, Vec3{float(fx_.range(-3, 3)), float(fx_.range(0.5, 4)), float(fx_.range(-3, 3))}, 0.5f, 0, 0.06f, {1.0f, 0.75f, 0.35f}, true, 9.0f});
+    }
+    int chained = 0;
+    for (const Actor& a : shown.actors()) {
+        if (!a.alive() || length(a.anim.pos - camera_.eye) > SEEN) continue;
+        if (a.fx.chainTime > 0 && chained < MOST_CHAINED && shows(a.fx.chainBy)) {
+            ++chained;
+            if (const Actor* tied = shown.find(a.fx.chainTo)) appendRopeCurrent(out, tied->anim.pos + Vec3{0, CHEST_HEIGHT * tied->anim.scale, 0}, a.anim.pos + Vec3{0, CHEST_HEIGHT * a.anim.scale, 0}, now);
+            appendCrackle(out, a.anim.pos, a.anim.scale, now + 0.37f * float(a.id % 11), std::min(1.0f, 4.0f * a.fx.chainTime));
+        }
+        if (a.fx.sparkTime > 0 && a.fx.surgeTime <= 0) appendCrackle(out, a.anim.pos, a.anim.scale, now + 0.29f * float(a.id % 13), showsMagic(a) ? 0.6f : 0.3f);
+        if (a.fx.fencePause > 0 && a.fx.stunTime > 0) appendCrackle(out, a.anim.pos, a.anim.scale, now + 0.41f * float(a.id % 7), 0.9f);
+        if (a.fx.surgeTime > 0) {
+            constexpr float FADES = 1.5f;
+            const float left = std::min(1.0f, a.fx.surgeTime * FADES);
+            appendCrackle(out, a.anim.pos, a.anim.scale, now + 0.29f * float(a.id % 13), (showsMagic(a) ? 0.8f : 0.35f) * left);
+            if (showsMagic(a)) appendElementAura(out, Element::Storm, circledBody(a), now, 0.6f * left);
+        }
+        if (a.fx.tetherTime > 0 && shows(a.fx.tetherBy)) appendRopeCurrent(out, ropeSource(shown, *shown.find(a.fx.tetherBy), a), ropeKnot(a), now);
+        if (a.fx.hurlTime > 0 && shows(a.fx.hurlBy) && fx_.range(0, 1) < 60.0 * dt)
+            sparks_.push_back({a.anim.pos + Vec3{0, 0.2f, 0}, Vec3{float(fx_.range(-0.6, 0.6)), 0.7f, float(fx_.range(-0.6, 0.6))}, 0.6f, 0, 0.24f, {0.5f, 0.45f, 0.39f}, false, -0.4f});
+    }
+}
+
 float Game::heroRush() const {
     const Actor& hero = shownSim().player();
+    if (hero.ride.active()) return hero.ride.hung > 0 ? 0.0f : 1.0f;
     if (hero.anim.diving) return 0.75f;
     if (hero.anim.action == Action::Dodge) return 0.8f;
     const SkillDef* ability = runningAbility(hero);
