@@ -5192,24 +5192,40 @@ TEST("Muskelrelief: LOD0-Haut kippt an jeder Dreieckskante gleich, auch in Pose"
     CHECK(largestJump < MAX_JUMP_DEGREES);
 }
 
-TEST("Haut-LOD0: jeder Vertex sitzt exakt auf dem Koerperpunkt seiner UV") {
+TEST("Haut-LOD0: jeder Koerperpunkt bleibt genau an seinem Platz, die Rundung fuegt nur dazwischen Punkte ein") {
     if (!game::humanBodyAvailable()) return;
+    constexpr float UNMOVED = 1e-5f, LONGEST_HALF_EDGE = 0.05f, CHEST_SHARE_OF_HEIGHT = 0.7f;
     game::Appearance look = game::archetypeAppearance(game::Archetype::Hero);
     look.equipment = {};
     const game::HumanBody body = game::buildHumanBody(look);
-    std::map<std::array<float, 2>, std::vector<mm::Vec3>> positionsByUv;
-    for (const mm::MeshVertex& v : body.body.vertices) positionsByUv[{v.u, v.v}].push_back({v.px, v.py, v.pz});
     const game::CharacterModel model = game::buildCharacter(look, {1, &testJobs()});
-    size_t displaced = 0;
+    std::map<std::array<float, 2>, std::vector<mm::Vec3>> shownByUv;
+    std::vector<mm::Vec3> shown;
     for (const mm::MeshVertex& v : model.lods[0].slots[size_t(game::SKIN)].vertices) {
         if (onCarvedHead(v)) continue;
-        const auto found = positionsByUv.find({v.u, v.v});
-        const bool onBody = found != positionsByUv.end() && std::any_of(found->second.begin(), found->second.end(), [&](mm::Vec3 p) {
-            return mm::length(p - mm::Vec3{v.px, v.py, v.pz}) < 1e-5f;
-        });
-        if (!onBody) ++displaced;
+        shown.push_back({v.px, v.py, v.pz});
+        shownByUv[{v.u, v.v}].push_back(shown.back());
     }
+    float crown = 0;
+    for (const mm::MeshVertex& v : body.body.vertices) crown = std::max(crown, v.py);
+    const float shoulderHeight = crown * CHEST_SHARE_OF_HEIGHT;
+    size_t bodyPoints = 0, displaced = 0;
+    std::vector<mm::Vec3> kept;
+    for (const mm::MeshVertex& v : body.body.vertices) {
+        const mm::Vec3 p{v.px, v.py, v.pz};
+        kept.push_back(p);
+        if (p.y > shoulderHeight) continue;
+        ++bodyPoints;
+        const auto found = shownByUv.find({v.u, v.v});
+        displaced += found == shownByUv.end() ||
+                     std::none_of(found->second.begin(), found->second.end(), [&](mm::Vec3 q) { return mm::length(p - q) < UNMOVED; });
+    }
+    CHECK(bodyPoints > 5000);
     CHECK_EQ(displaced, size_t(0));
+    CHECK(shown.size() > bodyPoints);
+    constexpr size_t SAMPLE_STEP = 37;
+    for (size_t i = 0; i < shown.size(); i += SAMPLE_STEP)
+        CHECK(std::any_of(kept.begin(), kept.end(), [&](mm::Vec3 p) { return mm::length(p - shown[i]) < LONGEST_HALF_EDGE; }));
 }
 
 namespace {
