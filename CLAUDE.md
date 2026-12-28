@@ -29,7 +29,8 @@ README.md (German) describes features and architecture; this file covers how to 
   Weapons must look usable: slim grips, one or two steam parts, short glowing vials, wear instead of polish. Compare them in the hand with `--studio --gezogen --showcase <n>`.
 - Hands close around what they hold (`game/content/hand_grip.hpp`: `gripOf` = how far each hand is closed, `gripInPalm` = how far the grip axis is moved from the hand bone into the palm). `closedFinger` (humanbody.cpp)
   bends the fingers of the bind pose, `layInPalm` (sculpt_outfit.cpp) moves the weapon, the left hand of a two-handed grip is corrected in character.cpp: change them together. The rifle has its own hold.
-- Wear on armour and weapons is painted by the shader for every metal (`wearMetal`, `dentedNormal`, shaders_mesh.hpp: tarnish, verdigris on brass, scratches, rubbed edges, dents), so models stay clean.
+- Wear on armour and weapons is painted by the shader for every metal of heroes and enemies alike (`engine/render/beaten_metal.hpp`: `wearMetal` = tarnish, verdigris on brass, nicks, rubbed edges; `dentedNormal` = hammer marks and dents), so models stay clean.
+  Enemies go through `wearFigure` (shaders_pbr.hpp), which also puts grime on everything that does not glow. `bentGear` bends worn gear by about 3 mm in both the picture and the shadow pass; what hangs on the head or hand bones stays straight (`HEAD_BONE`, `LEFT_HAND_BONE`, `RIGHT_HAND_BONE`, tested).
   `aetherInGlass` draws glowing vials as a liquid behind glass instead of a white neon tube.
 - Close-up detail (LOD0) has no tight triangle budget: the shared kits model it finer than the authored numbers, the farther levels exactly as authored. The numbers in
   the scripts stay the shape. `mm_detail.py` (`Level.near`, set by `new_scene` / `Model(lod)`: rounder turned parts, curves through the key points, small chamfers; under 7 segments counts as a
@@ -233,7 +234,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Materials: recipes in game/content/materials.cpp are baked by mm_texbake; inspect them with
   `build-check/mm_texbake --out <dir> --preview` (PNG previews) before judging them in-game.
 
-- Playable folder: `tools/package.ps1` builds `dist/Aetherhaven/Aetherhaven.exe` (`MM_PORTABLE`: static runtime, assets beside the exe, no `.blend`); not committed. A new path define must use `MM_ASSETS` in CMakeLists.txt.
+- Playable folder: `tools/package.ps1` builds `dist/Aetherhaven/Aetherhaven.exe` (`MM_PORTABLE`: static runtime, assets beside the exe, no `.blend`; the 2048 px scans of `build/assets/textures` replace the committed 512 px ones); not committed. A new path define must use `MM_ASSETS` in CMakeLists.txt.
 
 ## Layout and boundaries
 

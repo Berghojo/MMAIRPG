@@ -4,6 +4,7 @@
 
 #include "engine/render/glsl.hpp"
 #include "engine/render/glsl_material.hpp"
+#include "engine/render/beaten_metal.hpp"
 #include "engine/render/surface_frame.hpp"
 #include "engine/terrain/heightfield.hpp"
 
@@ -164,7 +165,7 @@ void main() {
 
 /** Dynamic meshes: per-instance model matrix + material, procedural micro-detail per material type. */
 inline std::string dynamicVS(bool shadow) {
-    return glsl::HEADER + MESH_INPUTS + R"(
+    return glsl::HEADER + MESH_INPUTS + BENT_GEAR_GLSL + R"(
 layout(location = 5) in vec4 i_m0;
 layout(location = 6) in vec4 i_m1;
 layout(location = 7) in vec4 i_m2;
@@ -222,7 +223,8 @@ void main() {
   v_browCol = browCol * browCol;
   v_lips = i_lips;
   mat4 m = mat4(i_m0, i_m1, i_m2, i_m3);
-  vec4 prevP = m * vec4(a_pos, 1.0);
+  vec3 rest = i_skin.x >= 0.0 ? bentGear(a_pos, int(i_material.z + 0.5) & 63, a_bones, a_weights) : a_pos;
+  vec4 prevP = m * vec4(rest, 1.0);
   v_hasVel = 0.0;
   if (i_skin.x >= 0.0) {
     int b = int(i_skin.x + 0.5);
@@ -231,11 +233,11 @@ void main() {
     if (u_hasPrevBones != 0) {
       mat4 pm = u_prevBones[b + int(a_bones.x)] * a_weights.x + u_prevBones[b + int(a_bones.y)] * a_weights.y +
                 u_prevBones[b + int(a_bones.z)] * a_weights.z + u_prevBones[b + int(a_bones.w)] * a_weights.w;
-      prevP = pm * vec4(a_pos, 1.0);
+      prevP = pm * vec4(rest, 1.0);
       v_hasVel = 1.0;
     }
   }
-  vec4 p = m * vec4(a_pos, 1.0);
+  vec4 p = m * vec4(rest, 1.0);
   if (i_skin.x >= 0.0 && fract(i_skin.x) > FLOWING_LEAST) {
     int hem = int(i_skin.x) - 1;
     float free = hangsFree(a_pos);
@@ -307,7 +309,7 @@ void main() {
 }
 )";
 
-inline const std::string DYNAMIC_FS = glsl::HEADER + glsl::SKIN_MARK + Heightfield::glsl() + glsl::LIGHTING + glsl::BOUNCE + glsl::MATERIAL + COTANGENT + SURFACE_FRAME_GLSL + R"(
+inline const std::string DYNAMIC_FS = glsl::HEADER + glsl::SKIN_MARK + Heightfield::glsl() + glsl::LIGHTING + glsl::BOUNCE + glsl::MATERIAL + COTANGENT + SURFACE_FRAME_GLSL + BEATEN_METAL_GLSL + R"(
 uniform float u_figureFill;
 const vec3 FIGURE_FILL = vec3(0.50, 0.43, 0.38);
 const float SKIN_FILL = 0.35, MOST_FIGURE_BOUNCE = 0.8;
@@ -922,33 +924,7 @@ void livingSkin(Surface s, vec3 wp, inout vec3 direct, inout vec3 ambient) {
   direct += s.albedo * vec3(0.95, 0.30, 0.16) * u_sunColor.rgb * (turning * 0.045);
   ambient += s.albedo * vec3(1.0, 0.62, 0.50) * skyRadiance(s.N, 4.0) * (u_fog.w * rim * 0.30 * s.ao);
 }
-const vec3 TARNISH_WARM = vec3(0.34, 0.30, 0.22), TARNISH_COLD = vec3(0.42, 0.38, 0.36), VERDIGRIS = vec3(0.10, 0.19, 0.15);
-const float SCRATCH_LIGHT = 0.55, DENT_DEPTH = 0.055, WORN_METAL_ROUGH = 0.46, TARNISHED_ROUGH = 0.80, RUBBED_ROUGH = 0.30;
-/** Thin strokes along one direction, broken off here and there; they fade before they get finer than a pixel. */
-float scratches(vec2 p, float turn, float pixel) {
-  float c = cos(turn), sn = sin(turn);
-  vec2 q = vec2(c * p.x - sn * p.y, sn * p.x + c * p.y);
-  float line = smoothstep(0.42, 0.62, th_noised(vec2(q.x * 420.0, q.y * 11.0 + turn * 7.0)).x);
-  return line * smoothstep(0.05, 0.35, th_noised(q * 23.0 + turn * 31.0).x) * (1.0 - smoothstep(0.0010, 0.0035, pixel));
-}
-/** Metal that has been to war: tarnish in the hollows, rubbed bright edges, scratches and shallow dents. */
-void wearMetal(inout Surface s, float edge, float crease) {
-  vec3 side = abs(normalize(v_triN));
-  vec2 p = side.x > max(side.y, side.z) ? v_tri.zy : side.y > side.z ? v_tri.xz : v_tri.xy;
-  float pixel = length(fwidth(v_tri));
-  float broad = th_noised(p * 9.0 + v_tri.yz * 3.0).x, fine = th_noised(p * 41.0 + 5.0).x;
-  float tarnish = clamp(smoothstep(-0.35, 0.55, broad + 0.45 * fine + 0.7 * crease) - 0.8 * edge, 0.0, 1.0);
-  float warm = smoothstep(1.4, 2.2, s.albedo.r / max(s.albedo.b, 0.02));
-  s.albedo *= mix(vec3(1.0), mix(TARNISH_COLD, TARNISH_WARM, warm), 0.62 * tarnish);
-  s.albedo = mix(s.albedo, VERDIGRIS, warm * 0.55 * smoothstep(0.35, 0.85, crease + 0.35 * fine));
-  float cuts = max(scratches(p, 0.45, pixel), scratches(p, 2.05, pixel));
-  s.albedo = mix(s.albedo, s.albedo * 2.1 + 0.035, cuts * SCRATCH_LIGHT);
-  s.rough = clamp(mix(mix(WORN_METAL_ROUGH, TARNISHED_ROUGH, tarnish), RUBBED_ROUGH, clamp(edge, 0.0, 1.0)) + 0.10 * fine, 0.25, 0.95);
-}
-vec3 dentedNormal(vec3 N) {
-  vec2 broad = th_noised(v_tri.xy * 17.0 + v_tri.z * 13.0).yz, fine = th_noised(v_tri.zy * 47.0 + v_tri.x * 29.0).yz;
-  return normalize(N + DENT_DEPTH * (vec3(broad, broad.x - broad.y) + 0.5 * vec3(fine.y, fine.x, -fine.x)));
-}
+)" + R"(
 /** Large soft blotches, dirt that gathers towards creases, and edges worn unevenly down to a lighter tone. */
 void paintMaterial(inout Surface s, int type) {
   if (type >= 2 && v_surface.x >= 0.0) paintTooling(s);
@@ -956,7 +932,7 @@ void paintMaterial(inout Surface s, int type) {
   float worn = 0.5 + 0.5 * th_noised(v_tri.zy * 34.0 + v_tri.x * 27.0).x;
   float edge = smoothstep(0.30, 0.75, v_curv) * mix(0.45, 1.25, worn);
   float crease = clamp((1.0 - v_ao) * 1.5, 0.0, 1.0);
-  if (type == 2) wearMetal(s, edge, crease);
+  if (type == 2) wearMetal(s, v_tri, v_triN, edge, crease);
   if (type == 3) s.rough = max(s.rough, mix(0.62, 0.85, worn));
   s.albedo *= brushTone(v_tri) * mix(type < 2 ? PAINTED_CLOTH_GRIME : PAINTED_GRIME, vec3(1.0), smoothstep(-0.75, 0.25, blotch - 0.35 * crease));
   s.albedo *= mix(PAINTED_LEG_SHADE, vec3(1.0), smoothstep(0.15, 1.25, v_tri.y));
@@ -1387,7 +1363,8 @@ void main() {
   if (type >= 1 && type <= 3 && !painted) conceptWear(s, type, curv, N);
   if (type <= 3 && painted) paintMaterial(s, type);
   s.N = !painted ? styleNormal(N) : (type == 4 || type == 11) && dot(paintedForm, paintedForm) > 0.0 ? normalize(paintedForm) : paintedNormal(type);
-  if (painted && type == 2) s.N = dentedNormal(s.N);
+  if (painted && type == 2) s.N = dentedNormal(s.N, v_tri, v_triN, v_axisX, v_axisY, mix(STEEL_IS_SMOOTHER, 1.0, isBrass(v_albedoRough.rgb)));
+  if (painted && type == 3) s.N = dentedNormal(s.N, v_tri, v_triN, v_axisX, v_axisY, LEATHER_DENTS);
   if (painted && type == 9) g_styleRimMask = PAINTED_HAIR_RIM;
   if (painted && (type == 4 || type == 10 || type == 11)) g_styleRimMask = 0.0;
   s.albedo = calmed(standing, s.albedo);

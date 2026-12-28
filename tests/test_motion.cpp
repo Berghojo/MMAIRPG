@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "engine/render/beaten_metal.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/district_defs.hpp"
 #include "game/content/enemy_defs.hpp"
@@ -133,6 +134,12 @@ TEST("Titanen: ein neuer Angriff uebernimmt weich aus der laufenden Bewegung") {
     const std::vector<game::PieceShift> before = motion.shown();
     motion.show(&clips.clips[1], 1, -clips.clips[1].windup, STEP);
     for (size_t i = 0; i < before.size(); ++i) CHECK(distanceOf(before[i], motion.shown()[i]) < 0.02f);
+}
+
+TEST("Ruestung: was Haende und Kopf tragen, bleibt gerade, denn der Shader kennt ihre Knochen") {
+    CHECK_EQ(game::humanoidRig().head, HEAD_BONE);
+    CHECK_EQ(game::humanoidRig().hand[0], LEFT_HAND_BONE);
+    CHECK_EQ(game::humanoidRig().hand[1], RIGHT_HAND_BONE);
 }
 
 TEST("Gegner: jeder hat eigene Ruhe, Gang, Treffer, Alarm und je Faehigkeit eine eigene Bewegung") {

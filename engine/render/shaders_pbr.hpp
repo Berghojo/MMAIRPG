@@ -1,7 +1,9 @@
 #pragma once
 #include <string>
 
+#include "engine/render/beaten_metal.hpp"
 #include "engine/render/glsl.hpp"
+#include "engine/render/surface_frame.hpp"
 
 namespace mm::shaders {
 
@@ -109,6 +111,10 @@ out vec3 v_tangent;
 out float v_bitangentSign;
 out vec2 v_uv;
 out vec4 v_color;
+out vec3 v_bindAt;
+out vec3 v_bindNormal;
+out vec3 v_axisX;
+out vec3 v_axisY;
 flat out int v_inst;
 out vec4 v_currClip;
 out vec4 v_prevClip;
@@ -155,6 +161,10 @@ void main() {
   v_bitangentSign = a_tangent.w < 0.0 ? -1.0 : 1.0;
   v_uv = a_uv;
   v_color = a_color;
+  v_bindAt = a_pos;
+  v_bindNormal = a_normal.xyz;
+  v_axisX = normalize(nm[0]);
+  v_axisY = normalize(nm[1]);
   v_inst = idx;
   v_currClip = u_currUnjitVP * wp;
   v_prevClip = u_prevUnjitVP * prevWp;
@@ -245,7 +255,7 @@ void main() {
 }
 )";
 
-inline const std::string PBR_FS = glsl::HEADER + glsl::LIGHTING + glsl::BOUNCE + FADE + RUINS + R"(
+inline const std::string PBR_FS = glsl::HEADER + glsl::LIGHTING + glsl::BOUNCE + SURFACE_FRAME_GLSL + BEATEN_METAL_GLSL + FADE + RUINS + R"(
 layout(binding = 0) uniform sampler2D u_pbrBaseColor;
 layout(binding = 1) uniform sampler2D u_pbrNormal;
 layout(binding = 2) uniform sampler2D u_pbrOrm;
@@ -291,6 +301,10 @@ in vec3 v_tangent;
 in float v_bitangentSign;
 in vec2 v_uv;
 in vec4 v_color;
+in vec3 v_bindAt;
+in vec3 v_bindNormal;
+in vec3 v_axisX;
+in vec3 v_axisY;
 flat in int v_inst;
 in vec4 v_currClip;
 in vec4 v_prevClip;
@@ -338,6 +352,21 @@ vec3 probeEnvironmentTint(vec3 wp, vec3 R, out float localBoost) {
   return tint;
 }
 
+const float FOE_DENTS = 0.30;
+const vec3 FOE_GRIME = vec3(0.58, 0.50, 0.44);
+/** Enemy gear has seen fights: beaten, tarnished metal, and grime on everything else that does not glow. */
+void wearFigure(inout Surface s) {
+  float crease = clamp((1.0 - s.ao) * 1.5, 0.0, 1.0), metal = smoothstep(0.30, 0.60, s.metal);
+  vec3 cloth = s.albedo;
+  Surface worn = s;
+  wearMetal(worn, v_bindAt, v_bindNormal, 0.0, crease);
+  float dull = 1.0 - smoothstep(0.02, 0.20, dot(s.emissive, LUMINANCE));
+  float blotch = wearNoise(v_bindAt.xy * 7.0 + v_bindAt.z * 6.0).x + 0.40 * wearNoise(v_bindAt.zy * 31.0 + v_bindAt.x * 17.0).x;
+  cloth *= mix(vec3(1.0), FOE_GRIME, dull * 0.75 * smoothstep(-0.25, 0.75, blotch + 0.8 * crease));
+  s.albedo = mix(cloth, worn.albedo, metal);
+  s.rough = mix(s.rough, worn.rough, metal);
+  s.N = dentedNormal(s.N, v_bindAt, v_bindNormal, v_axisX, v_axisY, mix(FOE_DENTS, mix(STEEL_IS_SMOOTHER, 1.0, isBrass(s.albedo)), metal));
+}
 const float PAINT_MIP_BIAS = 4.0;
 const int LOOMING = 2, FOE = 4;
 const uint CLOTH = 4u, LAMP = 8u, EARTH = 16u;
@@ -590,6 +619,7 @@ void main() {
 
   if (painted && mat.shadingModel != 3u) {
     s.N = facetNormal(N, v_world, style.facet);
+    wearFigure(s);
     vec3 paintedLight, paintedFill;
     shadePainted(s, v_world, 0.0, paintedLight, paintedFill);
     float struck = float((inst.meta.z >> 16) & 255) / 255.0;
