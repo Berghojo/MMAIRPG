@@ -1093,7 +1093,9 @@ private:
         float engageRest = 0, hurtRest = 0, spreeRest = 0, sinceKill = 0, answerIn = 0;
         HeroMoment answer = HeroMoment::Titan;
         int kills = 0;
+        TitanMoment titan;
     };
+    void soundTitanEvents(const TitanMoment& now);
     bool castSpeaks(SpeechChannel channel, const Actor& speaker, const std::string& id, float chance);
     bool foeCallsAbility(const Actor& foe, const EnemyDef& def, int ability);
     bool foeTaunts(const Actor& foe);
@@ -1116,7 +1118,6 @@ private:
     void breakOffSpeech(int hero);
     void updateSpeech(float dt);
     void speakInTown();
-    void drawSpeech(const hud::Kit& K) const;
     VoiceLibrary voices_;
     SpeechFloor speechFloor_;
     std::array<Speech, size_t(SpeechChannel::Count)> speech_;

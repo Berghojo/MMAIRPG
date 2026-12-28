@@ -55,30 +55,30 @@ struct Lines {
 const Lines LINES[] = {
     {NpcTrigger::Greet, -1, {"Guten Tag.", "Moin.", "Dampf auf!", "Ach, hallo!", "Na, auch unterwegs?", "Schoenen Tag noch!"}},
     {NpcTrigger::Greet, int(NpcRole::Guard), {"Guten Tag, Buerger.", "Alles in Ordnung hier?", "Weitergehen, bitte.", "Ich hab Euch im Auge."}},
-    {NpcTrigger::Greet, int(NpcRole::Porter), {"GRUSS, BUERGER.", "PFFT. GUTEN TAG.", "LADUNG UNTERWEGS."}},
-    {NpcTrigger::Greet, int(NpcRole::Urchin), {"He, du da!", "Haste mal 'nen Groschen?", "Wetten, ich bin schneller?"}},
+    {NpcTrigger::Greet, int(NpcRole::Porter), {"Ich gruesse Euch, Buerger.", "Dampf ab. Guten Tag.", "Ich trage eine Ladung."}},
+    {NpcTrigger::Greet, int(NpcRole::Urchin), {"He, du da vorne!", "Hast du mal einen Groschen?", "Wetten, ich bin schneller?"}},
     {NpcTrigger::Talk, -1, {"Heute laufen die Kessel wieder heiss.", "Seit die Fabrik Doppelschichten faehrt, sieht man kaum noch die Sonne.",
                             "In der Taverne gibt's warmes Kohlenbrot.", "Passt bei den Ventilen auf, die zischen ohne Vorwarnung."}},
     {NpcTrigger::Talk, int(NpcRole::Vendor), {"Zahnraeder, so gut wie neu! Nur drei Groschen.", "Frisches Oel, gefiltert und nicht gestreckt!",
                                               "Schaut ruhig, schaut! Echtes Messing aus der Oberstadt."}},
     {NpcTrigger::Talk, int(NpcRole::Guard), {"Da draussen treibt sich Gesindel herum. Haltet die Augen offen.", "In meinem Viertel gibt's keinen Aerger.",
                                              "Wenn Euch was Verdaechtiges auffaellt, ab zur Wache damit."}},
-    {NpcTrigger::Talk, int(NpcRole::Beggar), {"Habt Ihr 'ne Muenze fuer einen alten Kesselflicker?", "Frueher hab ich Lokomotiven gebaut..."}},
+    {NpcTrigger::Talk, int(NpcRole::Beggar), {"Habt Ihr eine Muenze fuer einen alten Kesselflicker?", "Frueher hab ich Lokomotiven gebaut..."}},
     {NpcTrigger::Talk, int(NpcRole::Lamplighter), {"Ohne mich waer's hier stockfinster.", "Jede Laterne ist ein kleines Feuer."}},
-    {NpcTrigger::Talk, int(NpcRole::Porter), {"AUFTRAG: KISTEN. STATUS: SCHWER.", "MEIN KESSEL BRAUCHT WASSER. SPAETER."}},
+    {NpcTrigger::Talk, int(NpcRole::Porter), {"Mein Auftrag sind Kisten. Sie sind schwer.", "Mein Kessel braucht Wasser. Spaeter."}},
     {NpcTrigger::Vend, -1, {"Zahnraeder! Federn! Ventile!", "Kohlenbrot, frisch aus dem Ofen!", "Messingknoepfe! Drei Stueck ein Groschen!",
-                            "Frisches Oel fuer Mensch und Maschine!", "Brillen! Okulare! Monokel!", "Heisser Russtee, frisch gebrueht!"}},
+                            "Frisches Oel fuer Mensch und Maschine!", "Brillen und Monokel, gleich hier!", "Heisser Russtee, frisch gebrueht!"}},
     {NpcTrigger::Flee, -1, {"Hilfe! Wachen!", "Lauft! Schnell!", "Sie sind in der Stadt!", "Bloss weg hier!", "Oh nein, nicht schon wieder!"}},
-    {NpcTrigger::Flee, int(NpcRole::Porter), {"GEFAHR ERKANNT. RUECKZUG.", "ALARM! ALARM!"}},
+    {NpcTrigger::Flee, int(NpcRole::Porter), {"Gefahr erkannt. Ich ziehe mich zurueck.", "Alarm! Alarm!"}},
     {NpcTrigger::Engage, -1, {"Im Namen der Stadtwache!", "Halt! Keinen Schritt weiter!", "Fuer die Stadt!", "Raus aus meiner Stadt!", "Zu den Waffen!", "Nicht in meinem Viertel!", "Schilde hoch, Knueppel raus!", "Das ist Ruhestoerung!"}},
-    {NpcTrigger::Investigate, -1, {"Was war das?", "Da wird gekaempft! Mir nach!", "Ich seh mal nach."}},
+    {NpcTrigger::Investigate, -1, {"Was war das?", "Da wird gekaempft! Mir nach!", "Ich sehe einmal nach."}},
     {NpcTrigger::Lamp, -1, {"So, jetzt sieht man wieder was.", "Schon wieder Nacht...", "Brenn schoen, Kleine.", "Auf zur naechsten Laterne."}},
-    {NpcTrigger::Beg, -1, {"Eine Muenze, bitte...", "Habt Ihr was uebrig?", "Vergelt's Gott."}},
-    {NpcTrigger::Play, -1, {"Fang mich doch!", "Hab dich!", "Du bist dran!", "Schneller, schneller!"}},
-    {NpcTrigger::Carry, -1, {"BITTE AUSWEICHEN.", "LADUNG UNTERWEGS.", "VORSICHT, SCHWER."}},
+    {NpcTrigger::Beg, -1, {"Eine Muenze, bitte...", "Habt Ihr was uebrig?", "Vergelt es Euch Gott."}},
+    {NpcTrigger::Play, -1, {"Fang mich doch!", "Ich hab dich!", "Du bist dran!", "Schneller, schneller!"}},
+    {NpcTrigger::Carry, -1, {"Bitte ausweichen.", "Ladung unterwegs.", "Vorsicht, die Kiste ist schwer."}},
     {NpcTrigger::Work, -1, {"Dann mal an die Arbeit.", "Endlich Feierabend!", "Ich muss los, die Schicht faengt an."}},
     {NpcTrigger::StepAside, -1, {"Verzeihung.", "Pass doch auf!", "Oh, Entschuldigung!", "Hoppla!"}},
-    {NpcTrigger::StepAside, int(NpcRole::Porter), {"KOLLISION VERMIEDEN.", "BITTE PLATZ MACHEN."}},
+    {NpcTrigger::StepAside, int(NpcRole::Porter), {"Zusammenstoss vermieden.", "Bitte macht Platz."}},
     {NpcTrigger::Smashed, -1, {"He! Spinnt Ihr?!", "Das war fast neu!", "Und wer bezahlt mir das?", "Haende weg davon!", "Habt Ihr noch alle Zahnraeder beisammen?!"}},
     {NpcTrigger::Mend, -1, {"Immer muss ich alles flicken!", "Schon wieder kaputt? Ich fass es nicht!", "Das darf doch nicht wahr sein!",
                             "Helden! Nichts als Aerger mit denen!", "Andere hauen drauf, und ich darf schuften!", "Und das kurz vor Feierabend!"}},
@@ -119,9 +119,63 @@ constexpr const char* INDOOR_LINES[] = {
 };
 }
 
+namespace {
+bool mendsStreets(NpcRole role) { return role == NpcRole::Worker || role == NpcRole::Loiterer || role == NpcRole::Vendor; }
+
+bool npcSays(NpcRole role, NpcTrigger trigger) {
+    using T = NpcTrigger;
+    using R = NpcRole;
+    switch (trigger) {
+        case T::Greet:
+        case T::Talk:
+        case T::StepAside: return true;
+        case T::Vend: return role == R::Vendor;
+        case T::Flee: return role != R::Guard;
+        case T::Engage:
+        case T::Investigate: return role == R::Guard;
+        case T::Lamp: return role == R::Lamplighter;
+        case T::Beg: return role == R::Beggar;
+        case T::Play: return role == R::Urchin;
+        case T::Carry: return role == R::Porter;
+        case T::Work: return role == R::Worker;
+        case T::Smashed: return mendsStreets(role) || role == R::Beggar || role == R::Lamplighter;
+        case T::Mend:
+        case T::Mended:
+        case T::InTheWay: return mendsStreets(role);
+        default: return false;
+    }
+}
+
+bool welcomesIndoors(NpcRole role, NpcTrigger trigger) {
+    const bool greeting = trigger == NpcTrigger::Greet || trigger == NpcTrigger::Talk || trigger == NpcTrigger::Vend;
+    return greeting && role != NpcRole::Porter && role != NpcRole::Urchin;
+}
+
+const Lines* linesFor(NpcRole role, NpcTrigger trigger) {
+    const Lines* best = nullptr;
+    for (const Lines& l : LINES)
+        if (l.trigger == trigger && (l.role == int(role) || (l.role < 0 && !best))) best = &l;
+    return best;
+}
+}
+
 std::vector<std::string> npcBarkTexts() {
     std::vector<std::string> texts;
     for (const Lines& of : LINES) texts.insert(texts.end(), of.lines.begin(), of.lines.end());
+    texts.insert(texts.end(), std::begin(INDOOR_LINES), std::end(INDOOR_LINES));
+    return texts;
+}
+
+std::vector<std::string> npcBarkTexts(NpcRole role) {
+    std::vector<std::string> texts;
+    bool indoors = false;
+    for (int t = 0; t < int(NpcTrigger::Count); ++t) {
+        const NpcTrigger trigger = NpcTrigger(t);
+        if (!npcSays(role, trigger)) continue;
+        if (const Lines* of = linesFor(role, trigger)) texts.insert(texts.end(), of->lines.begin(), of->lines.end());
+        indoors = indoors || welcomesIndoors(role, trigger);
+    }
+    if (indoors) texts.insert(texts.end(), std::begin(INDOOR_LINES), std::end(INDOOR_LINES));
     return texts;
 }
 
@@ -165,15 +219,13 @@ const char* npcActivityName(NpcActivity a) {
 }
 
 bool RuleMind::respond(const NpcSituation& s, NpcReply& out) {
-    if (s.indoors && (s.trigger == NpcTrigger::Greet || s.trigger == NpcTrigger::Talk || s.trigger == NpcTrigger::Vend)) {
+    if (s.indoors && welcomesIndoors(s.role, s.trigger)) {
         out.text = INDOOR_LINES[hashU32(s.seed) % std::size(INDOOR_LINES)];
         out.duration = std::clamp(1.6f + float(out.text.size()) * 0.06f, 2.0f, 5.0f);
         out.intent = NpcActivity::Count;
         return true;
     }
-    const Lines* best = nullptr;
-    for (const Lines& l : LINES)
-        if (l.trigger == s.trigger && (l.role == int(s.role) || (l.role < 0 && !best))) best = &l;
+    const Lines* best = linesFor(s.role, s.trigger);
     if (!best) return false;
     out.text = *(best->lines.begin() + hashU32(s.seed) % best->lines.size());
     out.duration = std::clamp(1.6f + float(out.text.size()) * 0.06f, 2.0f, 5.0f);

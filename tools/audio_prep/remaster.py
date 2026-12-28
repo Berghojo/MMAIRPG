@@ -346,6 +346,13 @@ def author_rewards():
     sound('event_failed', -17, [[layer('sfx1/gong_01', 0, p), layer('horn/theircoming3', -5, 0.8 * p, length=1.5, fade=0.8), layer('steam/2', -13, 0.5, 0.2, length=1.2)] for p in (0.55, 0.5, 0.6)], longest=2.2, fade=0.9)
 
 
+def author_titan_events():
+    sound('titan_kneel', -11, [[layer('bang/cannon_01', 0, 0.38 * p), layer(f'bfh/rock_breaking_0{r}', -3, 0.5 * p, 0.02), layer('mw/metal_slam_01', -4, 0.34 * p, 0.05), layer(f'bfh/metal_falling_0{m}', -7, 0.6 * p, 0.22), layer(f'bfh/rock_falling_0{f}', -8, 0.7, 0.4)] for p, r, m, f in [(1.0, 1, 2, 1), (0.9, 2, 4, 2), (1.1, 1, 1, 9)]], longest=3.2, fade=1.0, floor=TITAN_BASS_HZ)
+    sound('titan_rise', -13, [[layer('winch/5', -4, 0.45 * p, length=2.0, fade=0.5), layer('boiler/generator_loop', -6, 0.7 * p, start=4, length=2.6, fade=0.8), layer('steam/4', -6, 0.55, 0.9, length=1.6), layer('troll/troll-roars_0', -3, 0.55 * p, 1.1, event=e, length=1.5), layer('mw/metal_slam_01', -8, 0.45, 1.6)] for p, e in [(1.0, 0), (0.9, 2), (1.1, 3)]], longest=3.4, fade=0.9, floor=TITAN_BASS_HZ)
+    sound('trial_success', -15, [[layer('bang/cannon_01', -6, 0.6), layer('bell/4', -2, p), layer('bell/2', -3, 1.26 * p, 0.14), layer('bell/3', -2, 1.5 * p, 0.28), layer('bell/4', 0, 2.0 * p, 0.44), layer('sfx1/bell_01', -6, 1.2 * p, 0.3), layer('sfx1/gong_01', -9, 1.4 * p, 0.44)] for p in (1.0, 0.94, 1.06)], longest=2.6, fade=1.0)
+    sound('trial_failure', -15, [[layer('sfx1/gong_01', 0, 0.5 * p), layer('sfx1/bell_01', -5, 0.5 * p), layer('sfx1/gong_01', -2, 0.38 * p, 0.55), layer('bfh/rock_breaking_01', -10, 0.5, 0.55), layer('steam/2', -12, 0.45, 0.6, length=1.4)] for p in (1.0, 0.93, 1.07)], longest=2.8, fade=1.1)
+
+
 def author_interface():
     sound('ui_menu_open', -25, [[layer(f'page/{k}', 0, start=st), layer('mw/lock_open_01', -8, 1.1)] for k, st in [(8, 0.12), (4, 0.06), (2, 0.0)]], longest=0.6, fade=0.2)
     sound('ui_menu_close', -26, [[layer(f'page/{k}', 0, 1.1), layer(f'rpg80/book_0{b}', -6, 1.1)] for k, b in [(6, 1), (5, 2), (4, 3)]], longest=0.5, fade=0.2)
@@ -644,6 +651,7 @@ def author_everything():
     author_guns()
     author_warnings()
     author_rewards()
+    author_titan_events()
     author_interface()
     author_surroundings()
     author_townlife()

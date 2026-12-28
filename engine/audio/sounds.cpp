@@ -493,6 +493,7 @@ const char* sfxName(Sfx s) {
         "mine_set", "cast_pump", "buckshot", "hook_throw", "hook_land", "bomb_fall",
         "hit_wood", "hit_plant", "hit_stone", "hit_spirit", "hit_hull", "hit_glass", "hit_earth", "sky_bolt", "pole_clash", "live_rope", "drone_launch", "golem_slam", "buck_return",
         "blood_drain", "blood_burst", "blood_pool", "holy_beam", "holy_ground", "holy_bless", "holy_saved", "tech_arc", "tech_drone", "tech_charge",
+        "titan_kneel", "titan_rise", "trial_success", "trial_failure",
         "loop_world", "loop_city", "loop_undercity", "loop_vent", "loop_rain", "loop_murmur",
         "loop_waves", "loop_birds", "loop_crickets"};
     static_assert(sizeof(names) / sizeof(names[0]) == size_t(Sfx::Count));
@@ -570,7 +571,11 @@ Sfx synthesisOf(Sfx s) {
         case Sfx::VoiceFemalePain: return Sfx::HitFlesh;
         case Sfx::VoiceMaleDeath:
         case Sfx::VoiceFemaleDeath: return Sfx::Kill;
-        case Sfx::TitanRoar: return Sfx::TelegraphBoss;
+        case Sfx::TitanRoar:
+        case Sfx::TitanRise:
+        case Sfx::TrialFailure: return Sfx::TelegraphBoss;
+        case Sfx::TitanKneel: return Sfx::GrenadeBlast;
+        case Sfx::TrialSuccess: return Sfx::SkEmpower;
         case Sfx::TitanStep:
         case Sfx::BlowUltimate:
         case Sfx::TitanBreak: return Sfx::GrenadeBlast;

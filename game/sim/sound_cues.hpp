@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "engine/audio/sounds.hpp"
+#include "game/sim/titan_speech.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/body_material.hpp"
 #include "game/content/element_effects.hpp"
@@ -350,6 +351,18 @@ inline bool rewardCue(RewardNotice::Kind kind, RewardCue& out) {
         case RewardNotice::QuestProgress: return false;
     }
     return false;
+}
+
+/** What is heard when a titan's knees hit the ground, it gets up again, or a task against it is decided. */
+inline std::vector<mm::Sfx> titanEventSounds(const TitanMoment& before, const TitanMoment& now) {
+    std::vector<mm::Sfx> heard;
+    if (!now.body || now.body != before.body || now.dying) return heard;
+    if (now.kneeling && !before.kneeling) heard.push_back(mm::Sfx::TitanKneel);
+    if (before.kneeling && !now.kneeling) heard.push_back(mm::Sfx::TitanRise);
+    if (now.trialResult == before.trialResult) return heard;
+    if (now.trialResult == TitanTrial::HeroesPrevailed) heard.push_back(mm::Sfx::TrialSuccess);
+    if (now.trialResult == TitanTrial::HeroesFailed) heard.push_back(mm::Sfx::TrialFailure);
+    return heard;
 }
 
 /** How far a blow pushes music and ambience back. */

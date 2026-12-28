@@ -28,7 +28,7 @@ public:
     /** One force side by side in front of `at`, for the studio. */
     void drawLineup(const AllyForce& force, const CivilianKit& civilians, const Ground& ground, mm::Vec3 at, float time, bool casting, std::vector<mm::Mat4>& bones, std::vector<mm::DynamicInstance>& out);
     void drawLabels(const WorldSim& sim, const mm::Camera& camera, const hud::Kit& K) const;
-    void forget() { figures_.clear(), barks_.clear(); }
+    void forget() { figures_.clear(); }
     int64_t triangles() const { return triangles_; }
 
 private:
@@ -52,11 +52,6 @@ private:
         float spin = 0;
         std::array<Leg, 4> legs;
     };
-    struct Bark {
-        int ally = 0;
-        std::string text;
-        float age = 0;
-    };
 
     void drawFigure(const AllyUnit& unit, int index, const CharacterState& state, Figure& figure, const CivilianKit& civilians, const Ground& ground, std::vector<mm::Mat4>& bones,
                     std::vector<mm::DynamicInstance>& out);
@@ -69,7 +64,6 @@ private:
     std::vector<std::vector<Piece>> gear_;
     std::vector<std::array<SlotMaterial, SLOT_COUNT>> palettes_;
     std::unordered_map<int, Figure> figures_;
-    std::vector<Bark> barks_;
     float dt_ = 0;
     int64_t triangles_ = 0;
 };

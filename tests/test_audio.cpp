@@ -1170,9 +1170,46 @@ TEST("Stimmen: nur aufgenommene Zeilen werden gesprochen, jede von der richtigen
     CHECK(shout && std::abs(shout->seconds - 1.0f) < 0.01f);
     CHECK(!voices.heroLine(game::ClassId::Klinge, game::Sex::Male, "shadowstep"));
     CHECK(!voices.heroLine(game::ClassId::Klinge, game::Sex::Female, "twin_arc"));
-    CHECK(voices.townLine(game::Sex::Male, true, "Moin.").has_value());
-    CHECK(!voices.townLine(game::Sex::Male, false, "Moin."));
-    CHECK(!voices.townLine(game::Sex::Male, true, "Guten Tag."));
+    const auto adult = [](game::Sex sex, bool elder) { return game::TownVoice{game::Townsfolk::Adult, sex, elder}; };
+    CHECK(voices.townLine(adult(game::Sex::Male, true), "Moin.").has_value());
+    CHECK(!voices.townLine(adult(game::Sex::Male, false), "Moin."));
+    CHECK(!voices.townLine(adult(game::Sex::Male, true), "Guten Tag."));
+    CHECK(!voices.townLine({game::Townsfolk::Child, game::Sex::Male, false}, "Moin."));
+}
+
+TEST("Stimmen: jeder Bewohner hat fuer alles, was er sagen kann, eine Stimmzeile und jede davon ist aufgenommen") {
+    const game::VoiceCast& cast = game::voiceCast();
+    const std::filesystem::path voices = game::resolveAssetDir("voice");
+    using game::NpcRole;
+    using game::Sex;
+    using game::Townsfolk;
+    const auto voicesOf = [](NpcRole role) {
+        std::vector<game::TownVoice> all;
+        for (const Sex sex : {Sex::Female, Sex::Male}) {
+            if (role == NpcRole::Porter) return std::vector<game::TownVoice>{{Townsfolk::Porter, sex, false}};
+            if (role == NpcRole::Urchin) all.push_back({Townsfolk::Child, sex, false});
+            else all.push_back({Townsfolk::Adult, sex, false});
+            if (role != NpcRole::Urchin && role != NpcRole::Guard) all.push_back({Townsfolk::Adult, sex, true});
+        }
+        return all;
+    };
+    std::set<std::string> silent;
+    for (int r = 0; r < int(NpcRole::Count); ++r)
+        for (const std::string& text : game::npcBarkTexts(NpcRole(r)))
+            for (const game::TownVoice& voice : voicesOf(NpcRole(r))) {
+                const bool heard = std::any_of(cast.speakers.begin(), cast.speakers.end(), [&](const auto& s) {
+                    return game::soundsLike(s, voice) && std::any_of(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.townsfolk && l.text == text && game::canSay(s, l); });
+                });
+                if (!heard) silent.insert("ohne Stimmzeile: " + text);
+            }
+    for (const game::VoiceLine& line : cast.lines)
+        for (const game::VoiceSpeaker& speaker : cast.speakers) {
+            if (!line.townsfolk || !game::canSay(speaker, line)) continue;
+            const std::string stem = (voices / speaker.id / line.id).string() + "_0";
+            if (!std::filesystem::exists(stem + ".ogg") && !std::filesystem::exists(stem + ".wav")) silent.insert("ohne Aufnahme: " + speaker.id + "/" + line.id);
+        }
+    for (const std::string& what : silent) std::printf("%s\n", what.c_str());
+    CHECK(silent.empty());
 }
 
 TEST("Stimmen: fehlerhafte Zeilen werden mit Fundstelle abgelehnt") {
@@ -1239,7 +1276,8 @@ TEST("Stimmen: Verteidiger, Gegner und Titanen haben fuer alles, was sie tun, Wo
     CHECK(!districts.districts.empty());
     for (const game::DistrictDef& district : districts.districts) {
         const std::string& titan = district.colossus.id;
-        needed.merge(writtenIds({"omen", "wake", "stage_2", "stage_3", "ritual", "ritual_broken", "part", "stagger", "march", "taunt_1", "taunt_2", "taunt_3", "hero_down_1", "hero_down_2", "finale", "dying", "triumph"}, titan));
+        needed.merge(writtenIds({"omen", "wake", "stage_2", "stage_3", "ritual", "ritual_broken", "part", "stagger", "march", "taunt_1", "taunt_2", "taunt_3", "hero_down_1", "hero_down_2", "finale", "dying", "triumph",
+                                "kneel_1", "kneel_2", "rise_1", "trial_1", "trial_2", "trial_lost_1", "trial_won_1", "leave_1", "leave_2"}, titan));
         for (size_t k = 0; k < district.colossus.attacks.size(); ++k) {
             const game::ColossalAttackDef& attack = district.colossus.attacks[k];
             const bool footstep = attack.pattern == game::ColossalPattern::Stomp || int(k) == district.colossus.wake;
@@ -1251,7 +1289,7 @@ TEST("Stimmen: Verteidiger, Gegner und Titanen haben fuer alles, was sie tun, Wo
         if (!line(id)) std::printf("fehlt: %s\n", id.c_str()), ++missing;
     CHECK_EQ(missing, 0);
     for (const game::VoiceLine& l : cast.lines) {
-        if (l.speakers.empty()) continue;
+        if (l.speakers.empty() || l.townsfolk) continue;
         if (!needed.count(l.id)) std::printf("wird nie gesagt: %s\n", l.id.c_str());
         CHECK(needed.count(l.id) == 1);
         for (const std::string& speaker : l.speakers) CHECK(std::any_of(cast.speakers.begin(), cast.speakers.end(), [&](const auto& s) { return s.cast && s.id == speaker; }));
@@ -1324,6 +1362,55 @@ TEST("Titanrede: vom Vorzeichen bis zum Sturz sagt er zu jedem Wendepunkt das Pa
     now.dying = true;
     CHECK_EQ(hears(), std::string("dying"));
     CHECK_EQ(hears(game::TitanSpeech::TAUNT_AFTER), std::string());
+}
+
+TEST("Titanrede: Knien, Aufstehen, Pruefung und Aufbruch haben eigene Worte, abwechselnd und genau einmal") {
+    game::TitanSpeech speech;
+    game::TitanMoment now;
+    now.body = 7;
+    speech.hear(now, 0.1f);
+    const auto hears = [&] {
+        const std::optional<game::TitanWords> words = speech.hear(now, 0.1f);
+        return words ? words->moment : std::string();
+    };
+    now.kneeling = true;
+    CHECK_EQ(hears(), std::string("kneel_1"));
+    CHECK_EQ(hears(), std::string());
+    now.kneeling = false;
+    CHECK_EQ(hears(), std::string("rise_1"));
+    now.kneeling = true;
+    CHECK_EQ(hears(), std::string("kneel_2"));
+    now.kneeling = false;
+    hears();
+    now.trial = true;
+    CHECK_EQ(hears(), std::string("trial_1"));
+    now.trial = false, now.trialResult = game::TitanTrial::HeroesPrevailed;
+    CHECK_EQ(hears(), std::string("trial_lost_1"));
+    CHECK_EQ(hears(), std::string());
+    now.departing = true;
+    CHECK_EQ(hears(), std::string("leave_1"));
+    now.departing = false, now.trialResult = game::TitanTrial::Undecided;
+    CHECK_EQ(hears(), std::string());
+    now.trial = true;
+    CHECK_EQ(hears(), std::string("trial_2"));
+    now.trial = false, now.trialResult = game::TitanTrial::HeroesFailed;
+    CHECK_EQ(hears(), std::string("trial_won_1"));
+    now.departing = true;
+    CHECK_EQ(hears(), std::string("leave_2"));
+}
+
+TEST("Audio: ein Titan geht hoerbar in die Knie, steht auf, und jede Pruefung klingt nach ihrem Ausgang") {
+    game::TitanMoment before;
+    before.body = 7;
+    game::TitanMoment now = before;
+    now.kneeling = true;
+    CHECK(game::titanEventSounds(before, now) == std::vector<Sfx>{Sfx::TitanKneel});
+    CHECK(game::titanEventSounds(now, before) == std::vector<Sfx>{Sfx::TitanRise});
+    now.trialResult = game::TitanTrial::HeroesPrevailed;
+    CHECK(game::titanEventSounds(before, now) == (std::vector<Sfx>{Sfx::TitanKneel, Sfx::TrialSuccess}));
+    now.kneeling = false, now.trialResult = game::TitanTrial::HeroesFailed;
+    CHECK(game::titanEventSounds(before, now) == std::vector<Sfx>{Sfx::TrialFailure});
+    CHECK(game::titanEventSounds(game::TitanMoment{}, now).empty());
 }
 
 TEST("Titanrede: wer mitten in den Kampf kommt, hoert keine alten Ansagen") {
