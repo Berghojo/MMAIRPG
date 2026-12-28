@@ -111,13 +111,13 @@ bool SectorCollision::refresh(MeshCollisionBvh& ground, const AuthoredScene& sce
             const Vec2 at = structurePoint(s, box.at);
             const Mat4 turn = Mat4::rotate(Quat::axisAngle({0, 1, 0}, s.yaw));
             if (s.house() && box.height < HEAP_HEIGHT) {
-                overlay->addMesh(rubbleSlope(box), Mat4::translate({at.x, floors_[i], at.y}) * turn, COL_WALKABLE);
+                overlay->addMesh(rubbleSlope(box), Mat4::translate({at.x, floors_[i], at.y}) * turn, COL_WALKABLE, uint8_t(FloorKind::Stone));
                 addPatches(s, box, obstacles_);
                 continue;
             }
             const Mat4 place = Mat4::translate({at.x, floors_[i] - SUNK_INTO_GROUND, at.y}) * turn *
                                Mat4::scale({box.half.x, box.height + SUNK_INTO_GROUND, box.half.y});
-            overlay->addMesh(BOX, place, COL_WALKABLE | COL_SOLID);
+            overlay->addMesh(BOX, place, COL_WALKABLE | COL_SOLID, uint8_t(s.struck));
             addPatches(s, box, obstacles_);
         }
     }

@@ -513,6 +513,9 @@ private:
     void collectWindowGlows();
     void addWindowLight();
     void addSpores();
+    void addFallingWater(mm::Vec3 from, mm::Vec2 push, float floor, float phase, float size, float light);
+    void addFountains();
+    void addAirships();
     bool birdsWouldLandAt(mm::Vec2 at, float level) const;
     void settleFlock(float dt);
     void addBird(mm::Vec3 at, float yaw, float pitch, float wing, float size);
@@ -694,6 +697,11 @@ private:
     Weather weather_;
     std::optional<MapId> chimneysKnown_;
     std::vector<mm::Vec3> chimneys_, stacks_;
+    struct Fountain {
+        mm::Vec3 pos;
+        float yaw = 0;
+    };
+    std::vector<Fountain> fountains_;
     std::vector<mm::Vec3> windowGlows_;
     MapId windowGlowsMap_ = MapId::Count;
     mm::Vec2 windowGlowsAround_;
@@ -844,7 +852,9 @@ private:
         int lod = -1;
         mm::Vec2 throwWay;
         float throwMetres = 0;
+        mm::Vec3 hem, hemVelocity;
     };
+    void swingHem(const Actor& a, ActorFx& fx) const;
     mm::Vec3 thrownOffset(const Actor& a, const ActorFx& fx) const;
     /** Characters drawn this frame (party, enemies, showcase; the crowd counts its own): per LOD and triangles. */
     struct CharacterStats {
@@ -946,6 +956,16 @@ private:
     };
     TitanHeard titanHeard_;
     VoiceGate voiceGate_;
+    struct WallBlow {
+        float left = 0;
+    };
+    static constexpr float WALL_BLOW_DELAY = 0.05f;
+    WallBlow wallBlow_;
+    StruckBody struckBody(const Actor& body) const;
+    FloorKind struckWall(mm::Vec3 from, mm::Vec3 dir, float reach, mm::Vec3& at) const;
+    void soundWall(const WallCue& cue, mm::Vec3 at, float gain);
+    void soundImpact(const CombatEvent& shot, const Actor* shooter);
+    void soundWallBlow(float dt);
     struct HeroSpeech {
         mm::Mixer::Handle voice = 0;
         int hero = 0;

@@ -1210,12 +1210,14 @@ void Game::updateAudio(float dt) {
     std::erase_if(healGate_, [](const auto& g) { return g.second <= 0; });
     staffHitByScratch_.clear();
     auto& staffHitBy = staffHitByScratch_;
+    soundWallBlow(dt);
     for (const CombatEvent& e : shown.events()) {
         const Actor* att = shown.find(e.attacker);
         const Actor* tgt = shown.find(e.target);
         voiceEvent(e);
         switch (e.type) {
             case CombatEvent::Swing: {  // the weapon through air (game/sim/sound_cues.hpp swingCue)
+                if (att && e.attacker == playerId) wallBlow_.left = std::max(animStrikeTime(att->anim), 0.0f) + WALL_BLOW_DELAY;
                 const SwingCue c = swingCue(e.style, e.step);
                 if (c.silent) break;
                 Vec3 at = e.where + Vec3{0, 1.2f, 0};
@@ -1228,8 +1230,7 @@ void Game::updateAudio(float dt) {
             }
             case CombatEvent::Hit:
             case CombatEvent::Kill: {
-                const bool bot = tgt && species(*tgt) == Species::Automaton;
-                const bool armour = tgt && (tgt->fx.guard > 0 || tgt->kind == EnemyKind::Brute || tgt->kind == EnemyKind::Boss || tgt->colossal != NOT_COLOSSAL);
+                const StruckBody struck = tgt ? struckBody(*tgt) : StruckBody{};
                 const bool ours = e.attacker == playerId || e.target == playerId;
                 const float level = std::clamp(0.5f + e.damage / 40, 0.5f, 1.0f) * (ours ? 1.0f : OTHERS_GAIN);
                 // a melee basic attack in progress may change the hit: shield bash, the cleavers' double chop
@@ -1237,7 +1238,8 @@ void Game::updateAudio(float dt) {
                 const HitCue cue = basic ? hitCue(att->anim.attackStyle, att->anim.attackStep) : HitCue::Material;
                 const bool blade = basic && cutsWithBlade(att->anim.attackStyle, att->anim.attackStep);
                 if (cue == HitCue::ShieldBash) play(Sfx::ShieldBash, e.where, std::max(level, 0.9f));
-                else play(materialHit({bot, armour}, blade), e.where, level);
+                else play(materialHit(struck, blade), e.where, level, hitPitch(struck.scale));
+                if (e.attacker == playerId) wallBlow_.left = 0;
                 if (e.critical || e.type == CombatEvent::Kill) playBlow(e, ours);
                 if (cue == HitCue::MaterialPlusSecondChop) play(Sfx::CleaverSecondHit, e.where, level * 0.9f);
                 if (basic && att->anim.attackStyle == AttackStyle::LanternStaff) staffHitBy.push_back(att->id);
@@ -1293,7 +1295,7 @@ void Game::updateAudio(float dt) {
                 mixer_.play(int(boss ? Sfx::TelegraphBoss : Sfx::TelegraphWarn), e.where + Vec3{0, 1.5f, 0}, p);
                 break;
             }
-            case CombatEvent::Impact: play(Sfx::Ricochet, e.where, 0.7f, 1.0f, 30); break;
+            case CombatEvent::Impact: soundImpact(e, att); break;
             case CombatEvent::Shot:  // basic rifle shot (every 0.42 s): its own light report, kept below the skill shot
                 play(Sfx::RifleShot, e.where, e.attacker == playerId ? 0.6f : 0.4f, 1.0f, 45, 1);
                 break;
@@ -2589,6 +2591,8 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     const size_t firstInstance = dynamic_.size();
     if (lookMenu_.isOpen() && a.id == shownSim().player().id) heroHead_ = world[size_t(humanoidRig().head)].transformPoint({0, 0, 0});
     const auto& inv = model.inverseBind;
+    swingHem(a, fx);
+    renderer_->bones.push_back(Mat4::translate(fx.hem));
     const int boneBase = int(renderer_->bones.size());
     for (size_t i = 0; i < world.size(); ++i) renderer_->bones.push_back(world[i] * inv[i]);
     if (model.face.active()) appendFaceBones(model.face, faceOf(a), Mat4(renderer_->bones[size_t(boneBase + model.face.headBone)]), renderer_->bones);
@@ -2673,6 +2677,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
             if (m.indexCount == 0) continue;
             DynamicInstance d = instance(m, s);
             d.boneBase = boneBase;
+            d.flowing = true;
             d.shadowMesh = model.slots[size_t(shadowLod)][size_t(s)];
             d.castsShadow = d.shadowMesh.indexCount > 0;
             charStats_.triangles += m.indexCount / 3;

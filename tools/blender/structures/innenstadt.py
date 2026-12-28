@@ -1,4 +1,4 @@
-"""Destructible buildings of the Innenstadt market square: market row, founder monument, warding lantern, pilgrim arch."""
+"""Destructible pieces of the Innenstadt market square: market row, founder monument, warding lantern, pilgrim arch, stalls, carts, goods and cafe tables."""
 
 import math
 import os
@@ -184,4 +184,230 @@ def pilgrim_arch(p):
         p.scaffolding(4.3, 1.5, 7.6, 3)
 
 
-build({"market_row": market_row, "founder_monument": founder_monument, "warding_lantern": warding_lantern, "pilgrim_arch": pilgrim_arch})
+def broken(p, boards, crates=()):
+    """What lies about once a piece is smashed."""
+    p.planks(boards, "planks_dark")
+    for x, y, turn in crates:
+        p.box("planks", (x, y, 0.2), (0.44, 0.44, 0.4), rot=(0.35, 0.25, turn), bevel=0.02)
+
+
+def heap(p, mat, x, y, z, radius, rows=2):
+    """Fruit piled up in rings: (rows) layers, each smaller than the one below."""
+    for row in range(rows):
+        ring = radius * (0.68 - 0.34 * row)
+        count = max(1, 6 - 3 * row)
+        for k in range(count):
+            a = 2 * math.pi * k / count + 0.5 * row
+            p.dome(mat, (x + math.cos(a) * ring, y + math.sin(a) * ring, z + row * 0.1), 0.085, 0.16, segs=8, rings=3)
+
+
+def striped_awning(p, cloth, half_x, front, back, low, high):
+    stripes = 6
+    width = 2 * half_x / stripes
+    for k in range(stripes):
+        x = -half_x + width * k
+        mat = "fabric_cream" if k % 2 else cloth
+        p.quad_block(mat, [(x, front, low), (x + width, front, low), (x + width, back, high), (x, back, high)], 0.045)
+        p.box(mat, (x + width / 2, front, low - 0.12), (width, 0.04, 0.26))
+
+
+def booth(p, cloth, half_x=1.45):
+    """Table, posts and awning shared by the stalls; returns whether there is still something to lay out."""
+    if p.wear >= 3:
+        return False
+    tilt = 0.10 if p.wear == 2 else 0.0
+    p.box("planks", (0, -0.45, 0.92 - tilt), (2 * half_x - 0.1, 1.05, 0.08), rot=(0, tilt * 1.6, 0), bevel=0.01)
+    for k in range(7):
+        x = -half_x + 0.25 + k * (2 * half_x - 0.5) / 6
+        if p.wear < 2 or k % 3:
+            p.box("planks_dark", (x, -0.94, 0.46), (0.36, 0.05, 0.84))
+    for sx in (-1, 1):
+        p.beam("timber", (sx * half_x, -1.0, 0), (sx * half_x, -1.0, 2.2), 0.09, 0.09)
+        if p.wear < 2 or sx < 0:
+            p.beam("timber", (sx * half_x, 0.95, 0), (sx * half_x, 0.95, 2.75), 0.09, 0.09)
+            p.beam("timber", (sx * half_x, 0.95, 2.72), (sx * half_x, -1.15, 2.14), 0.07, 0.07)
+    if p.wear == 0 or p.variant == "frame":
+        striped_awning(p, cloth, half_x + 0.12, -1.25, 1.02, 2.2, 2.82)
+    else:
+        p.quad_block(cloth, [(-half_x, -1.1, 1.7), (0.1, -1.2, 2.05), (0.5, 0.95, 2.7), (-half_x, 0.95, 2.76)], 0.05)
+    if p.wear == 0:
+        p.hanging_lantern((half_x - 0.35, -0.9, 1.72), scale=0.55)
+    return p.variant != "frame"
+
+
+def fruit_stall(p):
+    if booth(p, "fabric_green"):
+        goods = (("fabric_red", -1.05, -0.65), ("straw", -0.5, -0.65), ("foliage", 0.05, -0.65), ("fabric_red", 0.6, -0.65), ("roof_tile", 1.1, -0.65))
+        for k, (mat, x, y) in enumerate(goods):
+            if p.wear == 2 and k % 2:
+                continue
+            p.box("timber", (x, y, 1.0), (0.48, 0.5, 0.12), bevel=0.01)
+            heap(p, mat, x, y, 1.04, 0.24, 3 if p.wear == 0 else 1)
+        for x in (-0.9, -0.2):
+            p.cyl("timber", (x, 0.35, 0), 0.24, 0.27, 0.5, segs=12)
+            heap(p, "foliage", x, 0.35, 0.48, 0.24)
+        p.beam("iron", (1.0, -0.2, 0.96), (1.0, -0.2, 1.5), 0.03, 0.03)
+        p.beam("brass", (0.72, -0.2, 1.48), (1.28, -0.2, 1.48), 0.03, 0.03)
+        for x in (0.72, 1.28):
+            p.cyl("brass", (x, -0.2, 1.2), 0.06, 0.12, 0.05, segs=10)
+    if p.wear >= 1 and not p.building_site:
+        for k, (x, y) in enumerate(((-1.2, -1.5), (-0.5, -1.7), (0.3, -1.45), (0.9, -1.75), (1.5, -1.4), (0.0, -2.0))[: 2 * p.wear]):
+            p.dome("fabric_red" if k % 2 else "straw", (x, y, 0), 0.085, 0.16, segs=8, rings=3)
+    if p.variant == "destroyed":
+        broken(p, [(-0.9, -0.3, 1.9, 0.3, 0.4), (0.5, 0.2, 2.1, -0.5, 0.5), (1.0, -0.8, 1.4, 1.1, 0.1), (-0.3, 0.7, 1.6, 0.05, 0.2)], ((-1.3, 0.6, 0.4), (1.3, 0.5, 1.1)))
+        p.quad_block("fabric_green", [(-1.4, -0.9, 0.1), (0.4, -1.1, 0.16), (0.7, 0.5, 0.5), (-1.1, 0.6, 0.14)], 0.05)
+    if p.building_site:
+        p.scaffolding(1.7, 1.25, 2.9, 2)
+
+
+def pottery_stall(p):
+    if booth(p, "fabric_blue"):
+        for k, x in enumerate((-1.1, -0.65, -0.2, 0.25, 0.7, 1.1)):
+            if p.wear == 2 and k % 2 == 0:
+                continue
+            mat = ("copper", "brass", "fabric_blue")[k % 3]
+            tall = 0.34 + 0.1 * (k % 2)
+            p.lathe(mat, (x, -0.55, 0.96), [(0.0, 0.0), (0.08, 0.0), (0.16, tall * 0.4), (0.13, tall * 0.7), (0.06, tall * 0.85), (0.09, tall), (0.0, tall)], segs=12)
+        for z in (1.35, 1.75):
+            p.box("planks", (0, 0.75, z), (2.5, 0.3, 0.05))
+            for k in range(6 if p.wear == 0 else 3):
+                p.lathe("brass" if k % 2 else "copper", (-1.0 + k * 0.4, 0.75, z + 0.03), [(0.0, 0.0), (0.06, 0.0), (0.11, 0.1), (0.05, 0.2), (0.07, 0.24), (0.0, 0.24)], segs=10)
+        for x in (-1.0, 1.05):
+            p.lathe("copper", (x, -1.45, 0), [(0.0, 0.0), (0.14, 0.0), (0.26, 0.26), (0.2, 0.48), (0.12, 0.56), (0.17, 0.64), (0.0, 0.64)], segs=14)
+    if p.variant == "destroyed":
+        broken(p, [(-0.8, 0.3, 2.0, -0.3, 0.5), (0.6, -0.4, 1.8, 0.4, 0.4), (0.2, 0.8, 1.5, 0.9, 0.1)], ((1.2, 0.7, 0.8),))
+        p.quad_block("fabric_blue", [(-0.6, -1.0, 0.1), (1.3, -0.9, 0.14), (1.2, 0.5, 0.45), (-0.4, 0.7, 0.12)], 0.05)
+    if p.wear >= 2 and not p.building_site:
+        for k, (x, y) in enumerate(((-1.3, -1.4), (-0.6, -1.6), (0.2, -1.4), (0.9, -1.6), (1.4, -1.2))):
+            p.cyl("copper" if k % 2 else "brass", (x, y, 0.05), 0.12, 0.05, 0.08, segs=6, rot=(0.6, 0.4 * k, k))
+    if p.building_site:
+        p.scaffolding(1.7, 1.25, 2.9, 2)
+
+
+def bakers_cart(p):
+    if p.wear < 3:
+        lean = 0.0 if p.wear < 2 else 0.16
+        p.box("boards_red", (0, 0, 0.86), (1.9, 0.95, 0.5), rot=(0, lean, 0), bevel=0.03)
+        p.box("planks", (0, 0, 1.13), (2.0, 1.05, 0.06), rot=(0, lean, 0))
+        for sx in (-1, 1):
+            if lean and sx > 0:
+                p.cyl("timber", (0.9, -0.95, 0.03), 0.42, 0.42, 0.06, segs=16)
+                continue
+            for sy in (-1, 1):
+                p.torus_ring("iron", (sx * 0.6, sy * 0.56, 0.42), 0.4, 0.035, segs=20, tube_segs=6, rot=(math.pi / 2, 0, 0))
+                for k in range(4):
+                    a = k * math.pi / 4
+                    p.beam("timber", (sx * 0.6 - math.cos(a) * 0.38, sy * 0.56, 0.42 - math.sin(a) * 0.38), (sx * 0.6 + math.cos(a) * 0.38, sy * 0.56, 0.42 + math.sin(a) * 0.38), 0.04, 0.04)
+        for sx in (-1, 1):
+            p.beam("brass", (sx * 0.9, 0.4, 1.1), (sx * 0.9, 0.4, 2.15), 0.05, 0.05)
+            p.beam("brass", (sx * 0.9, -0.4, 1.1), (sx * 0.9, -0.4, 2.15), 0.05, 0.05)
+        if p.wear < 2:
+            striped_awning(p, "fabric_red", 1.1, -0.72, 0.62, 2.12, 2.4)
+        if p.variant != "frame":
+            for k in range(7 if p.wear == 0 else 3):
+                p.cyl("plaster_ochre", (-0.8 + k * 0.24, -0.4, 1.24), 0.07, 0.07, 0.62, segs=8, rot=(-math.pi / 2, 0, 0))
+            for k in range(4):
+                p.dome("plaster_ochre", (-0.6 + k * 0.4, 0.32, 1.15), 0.15, 0.17, segs=10, rings=4)
+        p.pipe("iron", [(0.7, 0.3, 1.1), (0.7, 0.3, 2.0), (0.7, 0.3, 2.75)], 0.07)
+        p.cone("iron", (0.7, 0.3, 2.78), 0.16, 0.14, segs=10)
+    if p.variant == "destroyed":
+        broken(p, [(-0.5, 0.2, 1.7, 0.2, 0.4), (0.4, -0.2, 1.5, -0.6, 0.3), (0.1, 0.6, 1.3, 1.2, 0.1)], ((-0.9, -0.5, 0.5),))
+        p.box("boards_red", (0.2, 0.0, 0.3), (1.5, 0.8, 0.12), rot=(0.2, 0.25, 0.3))
+        p.torus_ring("iron", (1.0, -0.6, 0.05), 0.4, 0.035, segs=20, tube_segs=6)
+    if p.building_site:
+        p.materials(0.0, -0.9)
+
+
+def flower_wagon(p):
+    colours = ("fabric_red", "fabric_cream", "fabric_blue", "straw")
+    if p.wear < 3:
+        for level, (y, z) in enumerate(((-0.55, 0.42), (-0.1, 0.78), (0.35, 1.14))):
+            p.box("boards_green", (0, y, z), (2.0, 0.44, 0.08), bevel=0.01)
+            p.box("planks_dark", (0, y - 0.21, z + 0.1), (2.0, 0.04, 0.16))
+            for sx in (-1, 1):
+                p.beam("timber", (sx * 0.94, y, 0), (sx * 0.94, y, z), 0.07, 0.07)
+            if p.variant == "frame":
+                continue
+            for k in range(6):
+                if p.wear and (k + level) % (3 if p.wear == 1 else 2) == 0:
+                    continue
+                x = -0.8 + k * 0.32
+                p.cyl("roof_tile", (x, y, z + 0.04), 0.09, 0.12, 0.2, segs=9)
+                p.dome("foliage", (x, y, z + 0.22), 0.15, 0.16, segs=8, rings=3)
+                for n in range(5):
+                    a = n * 1.257 + k
+                    p.dome(colours[(k + level) % 4], (x + math.cos(a) * 0.09, y + math.sin(a) * 0.09, z + 0.32 + 0.03 * (n % 2)), 0.05, 0.06, segs=6, rings=2)
+        if p.wear == 0:
+            p.beam("iron", (-0.98, 0.5, 0), (-0.98, 0.5, 2.1), 0.05, 0.05)
+            p.hanging_lantern((-0.98, 0.5, 2.05), scale=0.5)
+    if p.wear >= 2 and not p.building_site:
+        for k, (x, y) in enumerate(((-0.9, -1.0), (-0.3, -1.2), (0.4, -0.95), (0.9, -1.25))):
+            p.cyl("roof_tile", (x, y, 0.1), 0.09, 0.12, 0.2, segs=9, rot=(1.4, 0, k * 1.1))
+            p.dome(colours[k], (x + 0.18, y - 0.1, 0), 0.08, 0.08, segs=7, rings=2)
+    if p.variant == "destroyed":
+        broken(p, [(-0.4, 0.0, 1.8, 0.25, 0.3), (0.5, 0.3, 1.6, -0.4, 0.4), (0.0, -0.5, 1.3, 1.0, 0.1)])
+        p.box("boards_green", (0.1, 0.1, 0.22), (1.6, 0.42, 0.07), rot=(0.25, 0.1, 0.5))
+    if p.building_site:
+        p.materials(0.0, -0.8)
+
+
+def goods_stack(p):
+    if p.wear < 3:
+        p.crate((-0.38, 0.28, 0.36), (0.7, 0.7, 0.72))
+        p.barrel((0.42, 0.3, 0), radius=0.32, height=0.86)
+        p.crate((0.32, -0.42, 0.28), (0.6, 0.6, 0.56), rot=(0, 0, 0.2))
+        if p.wear < 2:
+            p.crate((-0.36, 0.26, 1.0), (0.56, 0.56, 0.54), rot=(0, 0, 0.35))
+            p.box("fabric_cream", (-0.42, -0.5, 0.2), (0.6, 0.42, 0.4), rot=(0, 0, 0.3), bevel=0.14)
+            p.box("fabric_cream", (-0.38, -0.46, 0.5), (0.52, 0.38, 0.26), rot=(0, 0, -0.2), bevel=0.1)
+        if p.wear == 0:
+            heap(p, "straw", 0.42, 0.3, 0.84, 0.26)
+    if p.wear >= 1 and not p.building_site:
+        p.planks([(0.9, -0.8, 0.9, 0.6, 0.05), (-0.9, -0.9, 0.8, -0.5, 0.05)])
+    if p.variant == "destroyed":
+        broken(p, [(-0.2, 0.2, 1.2, 0.4, 0.3), (0.3, -0.1, 1.1, -0.7, 0.3)], ((-0.6, -0.3, 0.7), (0.6, 0.4, 1.4)))
+        p.torus_ring("iron", (0.3, -0.7, 0.03), 0.31, 0.022, segs=18, tube_segs=5)
+    if p.building_site:
+        p.materials(0.0, -0.5)
+
+
+def cafe_corner(p):
+    """Two small round tables with chairs under a big parasol."""
+    for sx in (-1, 1):
+        if p.wear >= 3 or (p.wear == 2 and sx > 0):
+            continue
+        p.cyl("iron", (sx * 0.85, 0, 0), 0.22, 0.05, 0.08, segs=12)
+        p.cyl("iron", (sx * 0.85, 0, 0.06), 0.04, 0.04, 0.68, segs=8)
+        p.cyl("planks", (sx * 0.85, 0, 0.74), 0.42, 0.42, 0.05, segs=18)
+        if p.wear == 0:
+            p.lathe("brass", (sx * 0.85, 0.05, 0.79), [(0.0, 0.0), (0.08, 0.0), (0.12, 0.08), (0.07, 0.18), (0.0, 0.2)], segs=12)
+            for k in (-1, 1):
+                p.cyl("fabric_cream", (sx * 0.85 + 0.2 * k, -0.15, 0.79), 0.05, 0.06, 0.07, segs=10)
+        for sy in (-1, 1):
+            y = sy * 0.78
+            p.cyl("boards_red", (sx * 0.85, y, 0.44), 0.2, 0.2, 0.05, segs=12)
+            for a in (0.8, 2.4, 3.9, 5.5):
+                p.beam("iron", (sx * 0.85 + math.cos(a) * 0.17, y + math.sin(a) * 0.17, 0.44), (sx * 0.85 + math.cos(a) * 0.21, y + math.sin(a) * 0.21, 0), 0.025, 0.025)
+            p.torus_ring("iron", (sx * 0.85, y + sy * 0.18, 0.74), 0.19, 0.018, segs=16, tube_segs=5, rot=(math.pi / 2, 0, 0))
+    if p.wear < 2:
+        p.cyl("ashlar_dark", (0, 0, 0), 0.28, 0.24, 0.16, segs=12)
+        p.cyl("timber", (0, 0, 0.12), 0.045, 0.04, 2.6, segs=8)
+        for k in range(8):
+            a, b = k * math.pi / 4, (k + 1) * math.pi / 4
+            rim = [(math.cos(t) * 1.65, math.sin(t) * 1.65, 2.18) for t in (a, b)]
+            p.quad_block("fabric_red" if k % 2 else "fabric_cream", [rim[0], rim[1], (math.cos(b) * 0.05, math.sin(b) * 0.05, 2.72), (math.cos(a) * 0.05, math.sin(a) * 0.05, 2.72)], 0.03)
+        p.dome("brass", (0, 0, 2.72), 0.07, 0.12, segs=8, rings=3)
+    if p.wear >= 2 and not p.building_site:
+        p.quad_block("fabric_red", [(-0.2, -0.9, 0.08), (1.4, -0.7, 0.1), (1.2, 0.6, 0.5), (0.0, 0.7, 0.1)], 0.04)
+        p.beam("timber", (-0.6, -0.8, 0.06), (1.2, 0.5, 0.3), 0.07, 0.07)
+        p.cyl("planks", (1.1, -0.9, 0.1), 0.42, 0.42, 0.05, segs=18, rot=(0.5, 0.2, 0))
+    if p.variant == "destroyed":
+        broken(p, [(-0.7, 0.2, 1.1, 0.3, 0.2), (-0.9, -0.5, 0.9, -0.8, 0.1)])
+        p.torus_ring("iron", (-0.5, 0.8, 0.03), 0.19, 0.018, segs=16, tube_segs=5)
+    if p.building_site:
+        p.materials(0.0, -0.9)
+
+
+build({"market_row": market_row, "founder_monument": founder_monument, "warding_lantern": warding_lantern, "pilgrim_arch": pilgrim_arch,
+       "fruit_stall": fruit_stall, "pottery_stall": pottery_stall, "bakers_cart": bakers_cart, "flower_wagon": flower_wagon,
+       "goods_stack": goods_stack, "cafe_corner": cafe_corner})

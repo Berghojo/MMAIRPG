@@ -61,6 +61,7 @@ enum class Sfx : int {
     FrostBurst, IceWall, IceGround, StormBurst, NatureBurst, ShadowBurst,
     IceFreeze, IceShatter, IceClone, IceSwap, IceStill, IceSheathe, IceCollapse,
     MineSet, CastPump, Buckshot, HookThrow, HookLand, BombFall,
+    HitWood, HitPlant, HitStone, HitSpirit, HitHull, HitGlass, HitEarth,
     SkyBolt, PoleClash, LiveRope, DroneLaunch, GolemSlam, BuckReturn,
     BloodDrain, BloodBurst, BloodPool, HolyBeam, HolyGround, HolyBless, HolySaved, TechArc, TechDrone, TechCharge,
     // seamless ambience loops

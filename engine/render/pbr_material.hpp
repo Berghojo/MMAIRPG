@@ -13,6 +13,7 @@
 namespace mm {
 
 inline constexpr uint32_t PBR_CLOTH = 4;
+inline constexpr uint32_t PBR_LAMP = 8;
 
 struct PbrMaterialGpu {
     Vec4 baseColor{1.0f, 1.0f, 1.0f, 1.0f};

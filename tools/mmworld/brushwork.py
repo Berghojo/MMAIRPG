@@ -38,11 +38,14 @@ def wobble(rng, size, cells, reach):
 class Stones:
     """Rows of stones with uneven widths: distance to the joint, position inside the stone and one random value per stone."""
 
-    def __init__(self, rng, size, rows, cols, gap, corner, uneven=0.28, waver=0.004):
+    def __init__(self, rng, size, rows, cols, gap, corner, uneven=0.28, waver=0.004, even_rows=False, arches=0, arch_rise=0.0, bond=False):
         y, x = np.mgrid[0:size, 0:size].astype(np.float32) / size
         x = (x + wobble(rng, size, 13, waver)) % 1.0
         y = (y + wobble(rng, size, 11, waver)) % 1.0
-        heights = 1.0 + rng.uniform(-uneven, uneven, rows) * 0.5
+        if arches:
+            within = (x * arches) % 1.0
+            y = (y + arch_rise * (1.0 - (2.0 * within - 1.0) ** 2)) % 1.0
+        heights = 1.0 + rng.uniform(-uneven, uneven, rows) * (0.0 if even_rows or bond else 0.5)
         edges_y = np.concatenate([[0.0], np.cumsum(heights / heights.sum())])
         row = np.clip(np.searchsorted(edges_y, y, side="right") - 1, 0, rows - 1)
         self.fx, self.fy = np.zeros_like(x), np.zeros_like(x)
@@ -50,9 +53,9 @@ class Stones:
         half_w, half_h = np.zeros_like(x), np.zeros_like(x)
         shift = 0.0
         for r in range(rows):
-            widths = 1.0 + rng.uniform(-uneven, uneven, cols)
+            widths = 1.0 + rng.uniform(-uneven, uneven, cols) * (0.0 if bond else 1.0)
             edges = np.concatenate([[0.0], np.cumsum(widths / widths.sum())])
-            shift += (0.5 + rng.uniform(-0.12, 0.12)) / cols
+            shift += (0.5 + rng.uniform(-0.12, 0.12) * (0.0 if bond else 1.0)) / cols
             here = row == r
             xr = (x[here] + shift) % 1.0
             col = np.clip(np.searchsorted(edges, xr, side="right") - 1, 0, cols - 1)
@@ -76,9 +79,10 @@ def pick(palette, key):
     return colours[np.minimum((key * len(colours)).astype(int), len(colours) - 1)]
 
 
-def paint_stones(t, rng, palette, joint, rows, cols, gap, corner, rough=0.86, bevel=0.012, uneven=0.28, waver=0.004, tone=0.16, brush=0.10):
-    """Fills a TexSet with painted stones."""
-    s = Stones(rng, t.size, rows, cols, gap, corner, uneven, waver)
+def paint_stones(t, rng, palette, joint, rows, cols, gap, corner, rough=0.86, bevel=0.012, uneven=0.28, waver=0.004, tone=0.16, brush=0.10,
+                 even_rows=False, arches=0, arch_rise=0.0, bond=False):
+    """Fills a TexSet with painted stones; `arches` bends the rows into that many arcs per tile, `bond` lays a strict half bond (masonry.py)."""
+    s = Stones(rng, t.size, rows, cols, gap, corner, uneven, waver, even_rows, arches, arch_rise, bond)
     face = smooth(0.0, bevel * 0.35, s.depth)
     edge = 1.0 - smooth(bevel * 0.25, bevel * 1.5, s.depth)
     lit = np.clip(s.towards_light, 0, 1) * edge

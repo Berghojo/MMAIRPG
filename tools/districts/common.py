@@ -611,13 +611,24 @@ def poly_circle(cx, cz, rx, rz, n=12, wob=0.10, ph=0.0):
 PLAZA_OVERLAP = 3.0
 
 
+def _inside(x, z, poly):
+    """point_in_polygon for a single point, without building arrays."""
+    inside = False
+    ax, az = poly[-1]
+    for bx, bz in poly:
+        if (az > z) != (bz > z) and x < ax + (z - az) * (bx - ax) / (bz - az):
+            inside = not inside
+        ax, az = bx, bz
+    return inside
+
+
 def _plaza_level(d, x, z):
     """Height of the square a point lies on (its outer rim excepted, so streets still reach it), or None."""
     for poly, y, _ in d.plazas:
         cx, cz = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
         reach = max(math.hypot(x - cx, z - cz), 1e-6)
         outward = 1.0 + PLAZA_OVERLAP / reach
-        if point_in_polygon(np.array([cx + (x - cx) * outward]), np.array([cz + (z - cz) * outward]), poly)[0]:
+        if _inside(cx + (x - cx) * outward, cz + (z - cz) * outward, poly):
             return float(y)
     return None
 
@@ -820,6 +831,56 @@ def furnish_park(d, cx, cz, rx, rz, tree_kinds, shrub_kinds, pergolas=3, gazebos
     d.keep_clear.append((cx - rx, cz - rz, cx + rx, cz + rz))
 
 
+PLAZA_LAMP_GAP = 14.0
+PLAZA_LAMP_INSET = 1.8
+PLAZA_LAMP_CLEARANCE = 3.0
+CANDELABRA_GAP = 18.0
+CANDELABRA_INSET = 7.0
+CANDELABRA_CLEARANCE = 4.0
+
+
+def _spots_along_edge(poly, gap, inset):
+    """Evenly spaced places just inside every side of a square, facing its middle."""
+    turn = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(poly, poly[1:] + poly[:1]))
+    side = 1.0 if turn > 0 else -1.0
+    for (ax, az), (bx, bz) in zip(poly, poly[1:] + poly[:1]):
+        length = math.hypot(bx - ax, bz - az)
+        if length < gap * 0.5:
+            continue
+        ux, uz = (bx - ax) / length, (bz - az) / length
+        nx, nz = -uz * side, ux * side
+        count = max(1, round(length / gap))
+        for k in range(count):
+            along = (k + 0.5) * length / count
+            yield ax + ux * along + nx * inset, az + uz * along + nz * inset, math.atan2(nx, nz)
+
+
+def _spots_inside(poly, gap, inset):
+    """Rows along the longest side of a square, centred on it and at least `inset` from its edges."""
+    (ax, az), (bx, bz) = max(zip(poly, poly[1:] + poly[:1]), key=lambda side: math.dist(*side))
+    length = math.hypot(bx - ax, bz - az)
+    ux, uz = (bx - ax) / length, (bz - az) / length
+    along = [x * ux + z * uz for x, z in poly]
+    across = [z * ux - x * uz for x, z in poly]
+    rows = []
+    for values in (along, across):
+        middle, half = (min(values) + max(values)) / 2, (max(values) - min(values)) / 2 - inset
+        count = max(0, math.floor(2 * half / gap)) + 1 if half > 0 else 0
+        rows.append([middle + (k - (count - 1) / 2) * gap for k in range(count)])
+    for s in rows[0]:
+        for t in rows[1]:
+            x, z = s * ux - t * uz, s * uz + t * ux
+            sides = zip(poly, poly[1:] + poly[:1])
+            if _inside(x, z, poly) and all(_segment_distance(x, z, a, b) >= inset for a, b in sides):
+                yield x, z
+
+
+def _segment_distance(x, z, a, b):
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    t = min(1.0, max(0.0, ((x - a[0]) * dx + (z - a[1]) * dz) / max(dx * dx + dz * dz, 1e-9)))
+    return math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)
+
+
 def furnish_plaza_life(d, poly, y, theme="imperial"):
     if len(poly) < 3:
         return
@@ -859,6 +920,16 @@ def furnish_plaza_life(d, poly, y, theme="imperial"):
             if math.hypot(qx - ex, qz - ez) < min_sep:
                 return False
         return True
+
+    for lx, lz in _spots_inside(poly, CANDELABRA_GAP, CANDELABRA_INSET):
+        if free_plaza_spot(lx, lz, CANDELABRA_CLEARANCE):
+            d.candelabra(lx, lz, y)
+            existing.append((lx, lz))
+
+    for lx, lz, yaw in _spots_along_edge(poly, PLAZA_LAMP_GAP, PLAZA_LAMP_INSET):
+        if free_plaza_spot(lx, lz, PLAZA_LAMP_CLEARANCE):
+            d.lamp(lx, lz, yaw, y)
+            existing.append((lx, lz))
 
     n = len(poly)
     for i in range(n):

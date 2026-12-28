@@ -349,6 +349,26 @@ TEST("NPC-LOD: ferne NPCs erreichen ihr Ziel trotzdem") {
     (void)s;
 }
 
+TEST("Laternen ohne Zuschauer gehen abends nacheinander an und morgens wieder aus") {
+    Town t(4, 4);
+    t.npcs->populate(1, 12.0f);
+    const auto litAt = [&](float hour) {
+        t.step(hour, 32, &jobs());
+        int lit = 0;
+        for (size_t p = 0; p < t.nav.pois.size(); ++p) lit += t.npcs->lampLit(int(p));
+        return lit;
+    };
+    const int lamps = int(std::count_if(t.nav.pois.begin(), t.nav.pois.end(), [](const auto& p) { return p.kind == game::CityNav::PoiKind::LampPost; }));
+    CHECK(lamps > 8);
+    CHECK_EQ(litAt(17.5f), 0);
+    const int early = litAt(18.8f);
+    CHECK(early > 0);
+    CHECK(early < lamps);
+    CHECK_EQ(litAt(20.6f), lamps);
+    CHECK_EQ(litAt(2.0f), lamps);
+    CHECK_EQ(litAt(9.0f), 0);
+}
+
 TEST("NPC-Leistung: 300 Stadtbewohner, Zeit je Tick") {
     Town t(6, 5);
     t.npcs->populate(300, 10.0f);

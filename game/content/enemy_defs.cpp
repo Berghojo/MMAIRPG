@@ -19,6 +19,8 @@ namespace {
 const NameTable<EnemyRank> RANKS{{"common", EnemyRank::Common}, {"specialist", EnemyRank::Specialist}, {"elite", EnemyRank::Elite}, {"boss", EnemyRank::Boss}};
 const NameTable<EnemyArchetype> ARCHETYPES{{"melee", EnemyArchetype::Melee}, {"ranged", EnemyArchetype::Ranged}, {"magic", EnemyArchetype::Magic}};
 const NameTable<Species> SPECIES{{"human", Species::Human}, {"ratfolk", Species::Ratfolk}, {"automaton", Species::Automaton}};
+const NameTable<BodyMaterial> BODIES{{"flesh", BodyMaterial::Flesh}, {"plate", BodyMaterial::Plate}, {"machine", BodyMaterial::Machine}, {"wood", BodyMaterial::Wood},
+                                     {"plant", BodyMaterial::Plant}, {"stone", BodyMaterial::Stone}, {"spirit", BodyMaterial::Spirit},   {"hull", BodyMaterial::Hull}};
 const NameTable<PatrolKind> PATROLS{{"guard", PatrolKind::Guard}, {"wander", PatrolKind::Wander}, {"route", PatrolKind::Route}};
 const NameTable<EnemyAbilityKind> ABILITY_KINDS{
     {"strike", EnemyAbilityKind::Strike}, {"area", EnemyAbilityKind::Area},     {"barrage", EnemyAbilityKind::Barrage}, {"throw", EnemyAbilityKind::Throw},
@@ -177,6 +179,8 @@ EnemyDef readEnemy(const Reader& r, int faction, const EnemyCatalog& catalog) {
     r.choice("rank", e.rank, RANKS, true);
     r.choice("archetype", e.archetype, ARCHETYPES, true);
     r.choice("species", e.species, SPECIES);
+    if (e.species == Species::Automaton) e.body = BodyMaterial::Machine;
+    r.choice("body", e.body, BODIES);
     r.number("scale", e.scale, 0.2f, 6.0f);
     r.number("health", e.health, 1.0f, 1.0e7f, true);
     r.number("damage", e.damage, 0.0f, 1.0e5f, true);

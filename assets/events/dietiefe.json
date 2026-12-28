@@ -463,7 +463,7 @@
       "coins": 80,
       "sites": [
         {"at": [3, 2], "entries": [[-10, 16], [13, 13]], "objectives": [[-2, 9], [-9, 2], [0, -13], [6, 2], [-3, -5]]},
-        {"at": [75, 220], "entries": [[0, 25], [0, -25], [19, 0]], "objectives": [[13, 0], [6, -6], [6, 11], [0, -13], [5, 3]]}
+        {"at": [75, 220], "entries": [[0, 25], [0, -25], [23.0, 0.0]], "objectives": [[7.7, -1.4], [6, -6], [6, 11], [0, -13], [5, 3]]}
       ],
       "stages": [
         {"id": "pilze", "text": "Fang die Gluehpilze ein", "goal": "collect", "time": 225, "flee": 2.4, "marker": "GLUEHPILZ", "counter": "Gefangen"}
@@ -506,7 +506,7 @@
       "sites": [
         {"at": [-153, 44], "entries": [[6, 24], [-24, -6]], "objectives": [[-3, 13], [-11, -7], [6, 11]], "node": "laternenstollen"},
         {"at": [-107, -102], "entries": [[12, 22], [-12, -22]], "objectives": [[-2, 6], [6, 11], [0, -6]], "node": "bergemarkt"},
-        {"at": [45, 13], "entries": [[12, 22], [-6, -24], [17, -10]], "objectives": [[6, 11], [0, -13], [6, 2]], "node": "haengebruecken"},
+        {"at": [45, 13], "entries": [[12, 22], [-6, -24], [21.3, -11.2]], "objectives": [[6, 11], [0, -13], [6, 2]], "node": "haengebruecken"},
         {"at": [-60, -56], "entries": [[22, 13], [13, -22]], "objectives": [[13, 0], [9, -9], [6, 11]], "node": "siedlung"}
       ],
       "stages": [

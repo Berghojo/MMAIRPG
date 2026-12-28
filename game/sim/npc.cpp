@@ -36,6 +36,11 @@ constexpr float LEAVES_UNSEEN = 60.0f;
 constexpr float SHORT_REST = 20.0f;
 constexpr float CLOSE_BY = 12.0f;
 constexpr float MOVING_OBSTACLE_REACH = 3.0f;
+constexpr uint64_t LAMP_ROUND_TICKS = 32;
+constexpr int LAMP_MINUTE_SALT = 7919;
+constexpr float LAMPS_FROM = 18.2f, LAMPS_SPREAD = 1.4f, LAMPS_LATEST = 20.5f;
+constexpr float DAWN_FROM = 5.6f, DAWN_SPREAD = 1.4f, DAWN_LATEST = 8.0f;
+constexpr float WATCHED_LAMP_METRES = 45.0f;
 constexpr const char* FIRST[] = {"Ada", "Bertram", "Clara", "Detlef", "Edda", "Friedrich", "Greta", "Hugo", "Ilse", "Jakob", "Klara",
                                  "Ludwig", "Magda", "Nikolaus", "Ottilie", "Paul", "Rosa", "Siegfried", "Theda", "Ulrich", "Vera", "Wilhelm"};
 constexpr const char* LAST[] = {"Kesselring", "Ventilmann", "Russ", "Kolbe", "Zahnrad", "Messing", "Dampfer", "Schmied", "Nietner",
@@ -1441,6 +1446,20 @@ bool NpcSim::unseen(Vec2 at) const {
     });
 }
 
+/** Four lamplighters cannot serve a whole city: a lamp nobody watches changes by itself at its own minute of dusk or dawn. */
+void NpcSim::tendUnattendedLamps(float hour) {
+    if (tick_ % LAMP_ROUND_TICKS != 0 || players_.empty()) return;
+    const auto& pois = nav_.data().pois;
+    for (const int lamp : lampTour_) {
+        const float own = float(hash2(seed_, lamp, LAMP_MINUTE_SALT) % 1000) / 1000.0f;
+        const bool night = inHours(hour, LAMPS_FROM + own * LAMPS_SPREAD, 24.0f) || hour < DAWN_FROM + own * DAWN_SPREAD;
+        if ((lampLit_[size_t(lamp)] != 0) == night) continue;
+        const bool late = inHours(hour, LAMPS_LATEST, 24.0f) || inHours(hour, DAWN_LATEST, LAMPS_FROM);
+        const bool watched = std::any_of(players_.begin(), players_.end(), [&](const Observer& p) { return length(p.pos - pois[size_t(lamp)].pos) < WATCHED_LAMP_METRES; });
+        if (late || !watched) lampLit_[size_t(lamp)] = night ? 1 : 0;
+    }
+}
+
 void NpcSim::freeTrapped() {
     for (Npc& n : npcs_)
         if (n.trapped && !n.hidden && !n.indoors && !n.fallen && n.actorId == 0 && n.role != NpcRole::Guard && unseen(n.pos)) goIndoorsUnseen(n);
@@ -1554,6 +1573,7 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
             if (e.type == CombatEvent::Hit || e.type == CombatEvent::Kill || e.type == CombatEvent::Absorb) noise_.push_back({{e.where.x, e.where.z}, 0, {e.where.x, e.where.z}});
     }
     emptyStreets();
+    tendUnattendedLamps(hour);
     freeTrapped();
     recycleAroundPlayers(dt, hour);
     // ---- AI LOD from the distance to the nearest player (things behind a player count as further away)

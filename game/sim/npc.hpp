@@ -25,13 +25,13 @@ namespace game {
 class WorldSim;
 
 constexpr int NPC_DEFAULT_COUNT = 500;
-constexpr int NPC_BUBBLE_TARGET = 80;
+constexpr int NPC_BUBBLE_TARGET = 104;
 constexpr float NPC_BUBBLE_RADIUS = 80.0f;
 constexpr float NPC_BUBBLE_SPAWN_MIN = 42.0f;
 constexpr float NPC_BUBBLE_SPAWN_MIN_HIDDEN = 22.0f;
 constexpr float NPC_BUBBLE_VIEW_COS = 0.64f;
 constexpr float NPC_BUBBLE_NEAR_RING = 30.0f;
-constexpr int NPC_BUBBLE_NEAR_TARGET = 24;
+constexpr int NPC_BUBBLE_NEAR_TARGET = 32;
 constexpr float NPC_BUBBLE_DESPAWN = 150.0f;
 constexpr float NPC_BUBBLE_INTERVAL = 0.5f;
 constexpr int NPC_BUBBLE_PER_PASS = 16;
@@ -305,6 +305,7 @@ private:
     bool recyclable(const Npc& n) const;
     bool movedOut(const Npc& n) const;
     void emptyStreets();
+    void tendUnattendedLamps(float hour);
     void goIndoorsUnseen(Npc& n);
     void freeTrapped();
     bool unseen(mm::Vec2 at) const;

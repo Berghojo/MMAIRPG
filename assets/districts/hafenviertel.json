@@ -128,7 +128,7 @@
     {
       "id": "lagerschuppen_ost",
       "name": "Lagerschuppen Ost",
-      "model": "cargo_shed",
+      "model": "cargo_shed", "material": "wood",
       "at": [34, 170],
       "yaw": -1.2,
       "integrity": 110,
@@ -141,7 +141,7 @@
     {
       "id": "lagerschuppen_west",
       "name": "Lagerschuppen West",
-      "model": "cargo_shed",
+      "model": "cargo_shed", "material": "wood",
       "at": [-26, 204],
       "yaw": 1.8,
       "integrity": 110,
@@ -167,7 +167,7 @@
     {
       "id": "beiboot",
       "name": "Luftkutter Moewe",
-      "model": "moored_skiff",
+      "model": "moored_skiff", "material": "wood",
       "at": [-24, 184],
       "yaw": 1.5708,
       "integrity": 100,

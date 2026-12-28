@@ -38,6 +38,7 @@ CORE = (-320.0, -320.0, 320.0, 320.0)
 RIVER_HALF = 22.0
 CATHEDRAL = (7.0, -132.0)
 PALACE = (-45.0, 30.0)
+PALACE_BACK_SLOPE, PALACE_SIDE_SLOPE = 13.0, 8.0
 RIVER_BANK = 5.5
 
 
@@ -79,7 +80,14 @@ def _ground(x, z, y, slope):
 
 def _place_palace(d, y):
     x, z = PALACE
-    d.terrain.grade_polygon([(x - 32, z - 15), (x + 32, z - 15), (x + 32, z + 23), (x - 32, z + 23)], y, margin=0.4, shoulder=9.0, under=0.3)
+
+    def slope_width(px, pz):
+        behind = np.maximum(z - 15 - pz, 0.0)
+        beside = np.maximum(np.abs(px - x) - 32, 0.0)
+        facing_back = smoothstep(0.7, 1.0, behind / np.maximum(np.hypot(behind, beside), 1e-6))
+        return PALACE_SIDE_SLOPE + (PALACE_BACK_SLOPE - PALACE_SIDE_SLOPE) * facing_back
+
+    d.terrain.grade_polygon([(x - 32, z - 15), (x + 32, z - 15), (x + 32, z + 23), (x - 32, z + 23)], y, margin=0.4, shoulder=PALACE_BACK_SLOPE, under=0.3, narrowed=slope_width)
     d.keep_clear.append((x - 34, z - 17, x + 34, z + 26))
     d.add_wall_opening((x - 32, z + 22), (x + 32, z + 22), 3.0)
     d.prop("kuppelpalast", x, z, 0.0, y)
@@ -167,12 +175,12 @@ def build():
     plaza(d, market, market_y)
     _place_palace(d, market_y)
     d.prop("fountain", -40, 88, 0.0, market_y)
+    d.light((-40.0, market_y + 3.1, 88.0), 24.0, (1.0, 0.74, 0.42), 14.0)
     d.prop("market_gazebo", -22, 102, 0.3, market_y)
     d.prop("statue_colossus", -56, 104, math.pi * 0.85, market_y, scale=(1.2, 1.2, 1.2))
     d.keep_clear.append((-64, 96, -48, 112))
     for sx, sz in ((-60, 72), (-48, 72), (-24, 70), (-58, 92)):
         face = math.pi if sz < 88 else 0.0
-        d.prop("stall", sx, sz, face, market_y)
         d.poi("market", (sx, market_y, sz + (1.6 if sz < 88 else -1.6)), face)
     for bx, bz in ((-46, 106), (-32, 106)):
         d.prop("bench", bx, bz, math.pi, market_y)

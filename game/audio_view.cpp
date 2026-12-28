@@ -179,6 +179,61 @@ void Game::playAt(Sfx sound, Vec3 at, float gain, float pitch, float maxDist) {
     mixer_.play(int(sound), at, p);
 }
 
+StruckBody Game::struckBody(const Actor& body) const {
+    const WorldSim& shown = shownSim();
+    const bool guarded = body.fx.guard > 0;
+    if (body.colossal != NOT_COLOSSAL) {
+        const DistrictDef* district = districts_->def(map_.id);
+        const EnemyDef* titan = district ? enemyCatalog().enemy(district->colossus.enemy) : nullptr;
+        const bool grown = titan && titan->body == BodyMaterial::Wood;
+        return {grown ? BodyMaterial::Wood : BodyMaterial::Hull, false, body.anim.scale};
+    }
+    if (const EnemyDef* def = shown.enemyDef(body)) return {def->body, guarded, def->scale};
+    if (archetypeAppearance(archetypeOf(body)).species == Species::Automaton) return {BodyMaterial::Machine, guarded, body.anim.scale};
+    const bool plated = body.kind == EnemyKind::Brute || body.kind == EnemyKind::Boss || body.cls == ClassId::Bollwerk;
+    return {plated ? BodyMaterial::Plate : BodyMaterial::Flesh, guarded, body.anim.scale};
+}
+
+FloorKind Game::struckWall(Vec3 from, Vec3 dir, float reach, Vec3& at) const {
+    float distance = 0;
+    uint8_t material = UNKNOWN_MATERIAL;
+    if (!authoredMap_.loaded || !authoredMap_.collision.raycast(from, dir, reach, distance, nullptr, &material)) return FloorKind::Unknown;
+    at = from + dir * distance;
+    return FloorKind(material);
+}
+
+void Game::soundWall(const WallCue& cue, Vec3 at, float gain) {
+    constexpr float WALL_METRES = 40.0f, RICOCHET_GAIN = 0.3f;
+    playAt(cue.sfx, at, cue.gain * gain, 1.0f, WALL_METRES);
+    if (cue.ricochet) playAt(Sfx::Ricochet, at, RICOCHET_GAIN * gain, 1.0f, WALL_METRES);
+}
+
+void Game::soundImpact(const CombatEvent& shot, const Actor* shooter) {
+    constexpr float BEFORE_WALL = 1.2f, THROUGH_WALL = 2.6f, CHEST = 1.2f, BODY_GAIN = 0.7f, BODY_METRES = 30.0f;
+    if (shot.target != 0 || !shooter) return playAt(Sfx::Ricochet, shot.where, BODY_GAIN, 1.0f, BODY_METRES);
+    const Vec3 way = shot.where - (shooter->anim.pos + Vec3{0, CHEST, 0});
+    const float distance = std::sqrt(dot(way, way));
+    if (distance < 0.01f) return playAt(Sfx::Ricochet, shot.where, BODY_GAIN, 1.0f, BODY_METRES);
+    const Vec3 dir = way * (1.0f / distance);
+    Vec3 at = shot.where;
+    const FloorKind wall = struckWall(shot.where - dir * std::min(BEFORE_WALL, distance), dir, THROUGH_WALL, at);
+    soundWall(wallHit(wall, true), at, shot.attacker == shownSim().player().id ? 1.0f : 0.6f);
+}
+
+void Game::soundWallBlow(float dt) {
+    constexpr float CHEST = 1.15f, REACH = 1.7f;
+    if (wallBlow_.left <= 0) return;
+    wallBlow_.left -= dt;
+    const Actor& hero = shownSim().player();
+    if (wallBlow_.left > 0 || !hero.alive() || hero.anim.attackStyle == AttackStyle::Rifle) return;
+    const Vec3 ahead{std::sin(hero.anim.yaw), 0, std::cos(hero.anim.yaw)};
+    Vec3 at;
+    float distance = 0;
+    const Vec3 chest = hero.anim.pos + Vec3{0, CHEST * hero.anim.scale, 0};
+    if (!authoredMap_.loaded || !authoredMap_.collision.raycast(chest, ahead, REACH, distance)) return;
+    soundWall(wallHit(struckWall(chest, ahead, REACH, at), false), at, 1.0f);
+}
+
 void Game::stepSounds(const Actor& walker, float gain, float pitch) {
     constexpr float STEP_METRES = 25.0f, FLOOR_REACH = 0.35f;
     constexpr float PUDDLES_FROM = 0.6f, PUDDLE_GAIN = 0.3f;

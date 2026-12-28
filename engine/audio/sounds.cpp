@@ -491,7 +491,7 @@ const char* sfxName(Sfx s) {
         "frost_burst", "ice_wall", "ice_ground", "storm_burst", "nature_burst", "shadow_burst",
         "ice_freeze", "ice_shatter", "ice_clone", "ice_swap", "ice_still", "ice_sheathe", "ice_collapse",
         "mine_set", "cast_pump", "buckshot", "hook_throw", "hook_land", "bomb_fall",
-        "sky_bolt", "pole_clash", "live_rope", "drone_launch", "golem_slam", "buck_return",
+        "hit_wood", "hit_plant", "hit_stone", "hit_spirit", "hit_hull", "hit_glass", "hit_earth", "sky_bolt", "pole_clash", "live_rope", "drone_launch", "golem_slam", "buck_return",
         "blood_drain", "blood_burst", "blood_pool", "holy_beam", "holy_ground", "holy_bless", "holy_saved", "tech_arc", "tech_drone", "tech_charge",
         "loop_world", "loop_city", "loop_undercity", "loop_vent", "loop_rain", "loop_murmur",
         "loop_waves", "loop_birds", "loop_crickets"};
@@ -516,7 +516,14 @@ int synthesisSeed(Sfx s) {
 Sfx synthesisOf(Sfx s) {
     if (s >= Sfx::FoeAshAttack && s <= Sfx::FoeSkyDeath) return standInForFoe(s);
     switch (s) {
+        case Sfx::HitPlant:
+        case Sfx::HitEarth:
         case Sfx::HitBlade: return Sfx::HitFlesh;
+        case Sfx::HitStone: return Sfx::StepCobble;
+        case Sfx::HitWood: return Sfx::HitFlesh;
+        case Sfx::HitSpirit:
+        case Sfx::HitGlass: return Sfx::Ricochet;
+        case Sfx::HitHull: return Sfx::HitAutomaton;
         case Sfx::HitCritical: return Sfx::HitMetal;
         case Sfx::PerfectDodge: return Sfx::SparkHeal;
         case Sfx::Interrupt: return Sfx::ShieldBash;

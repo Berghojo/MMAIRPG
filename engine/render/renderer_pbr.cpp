@@ -12,7 +12,7 @@ constexpr int STATE_SHIFT = 32;
 constexpr uint64_t CHARACTER_BIT = 1ull << 62, MASKED_BIT = 1ull << 61, DOUBLE_SIDED_BIT = 1ull << 60;
 constexpr uint64_t SHADOW_CUT_BIT = 1ull << 60, SHADOW_MASKED_BIT = 1ull << 61;
 constexpr int DYE_COLOURS = 4, EXTRA_MOVED = 16, EXTRA_INDEX_SHIFT = 8;
-constexpr float LARGEST_STEP_METRES = 3.0f, SMALLEST_CASTER_TEXELS = 1.0f, CLOTH_MARGIN = 0.25f;
+constexpr float LARGEST_STEP_METRES = 3.0f, SMALLEST_CASTER_TEXELS = 1.0f, SMALLEST_LAMP_CASTER = 0.06f, CLOTH_MARGIN = 0.25f;
 constexpr int OCCLUSION_LEVELS = 7;
 constexpr size_t FEWEST_CULLED_INSTANCES = 512;
 constexpr gl::GLuint INSTANCE_NUMBER_ATTRIBUTE = 8, INSTANCE_NUMBER_BINDING = 3;
@@ -131,7 +131,8 @@ uint64_t Renderer::pbrSortKey(const PbrDrawItem& d, uint8_t ruin, PbrPass pass) 
 void Renderer::collectPbr(PbrList& list, PbrPass pass, int cascade) {
     list.entries.clear();
     const bool shadow = pass == PbrPass::Shadow;
-    const float smallestCaster = shadow ? cascadeTexel_[size_t(cascade)] * SMALLEST_CASTER_TEXELS : 0.0f;
+    const float smallestCaster = shadow ? (cascade < CASCADES ? cascadeTexel_[size_t(cascade)] * SMALLEST_CASTER_TEXELS : SMALLEST_LAMP_CASTER) : 0.0f;
+    const Frustum* reach = !shadow ? nullptr : cascade < CASCADES ? &cascadeFrustum_[size_t(cascade)] : &lampFrustum_[size_t(cascade - CASCADES)];
     auto offer = [&](const PbrDrawItem& d, uint8_t ruin, uint8_t fade, bool castsShadow, bool shadowOnly, bool ownItem) {
         if (d.mesh.indexCount == 0 || (shadow ? !castsShadow : shadowOnly)) return;
         const bool blended = pbrMaterials_->material(d.materialId).gpu.alphaMode == ALPHA_BLENDED;
@@ -140,7 +141,7 @@ void Renderer::collectPbr(PbrList& list, PbrPass pass, int cascade) {
             Vec3 center;
             float radius;
             if (shadowBounds(d, d.shadowMesh.indexCount > 0 ? d.shadowMesh : d.mesh, center, radius) &&
-                (radius < smallestCaster || !cascadeFrustum_[size_t(cascade)].sphereVisible(center, radius)))
+                (radius < smallestCaster || !reach->sphereVisible(center, radius)))
                 return;
         }
         list.entries.push_back({pbrSortKey(d, ruin, pass), &d, ruin, fade, ownItem});
@@ -203,6 +204,11 @@ void Renderer::preparePbr() {
     for (int c = 0; c < CASCADES; ++c) {
         PbrList& list = pbrShadowList_[size_t(c)];
         if (settings.shadowsOn() && (stats_.cascadesUpdated & (1 << c))) buildPbrList(list, PbrPass::Shadow, c);
+        else list.commands.clear();
+    }
+    for (int k = 0; k < LAMP_SHADOWS; ++k) {
+        PbrList& list = pbrLampList_[size_t(k)];
+        if (gaslight_->shadowLamps()[size_t(k)].strength > 0.0f) buildPbrList(list, PbrPass::Shadow, CASCADES + k);
         else list.commands.clear();
     }
     if (pbrExtras_.empty()) pbrExtras_.push_back({});

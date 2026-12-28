@@ -8,6 +8,7 @@
 #include "engine/gfx/shader.hpp"
 #include "engine/render/camera.hpp"
 #include "engine/render/gaslight_math.hpp"
+#include "engine/render/lamp_shadow.hpp"
 
 namespace mm {
 
@@ -41,6 +42,10 @@ public:
     ~Gaslight();
     void setLights(const std::vector<PointLight>& lights);
     void setEmitters(const std::vector<SteamEmitter>& emitters);
+
+    /** Picks this frame's shadow casting lamps around the hero; `count` 0 = none. */
+    const ShadowLamps& chooseShadows(const Vec3& focus, int count);
+    const ShadowLamps& shadowLamps() const { return shadowLamps_; }
 
     /** Grid of this frame (from the settings); call before filling the frame UBO. */
     void configure(const GaslightSettings& s, float haze, bool volumetricSun = false);
@@ -77,6 +82,8 @@ private:
     std::unique_ptr<Shader> cull_, sort_, cluster_, haze_, steamSim_, steam_, composite_;
     Buffer staticLights_, visible_, clusters_, steam_buf_;
     int staticCount_ = 0;
+    std::vector<PointLight> placedLights_;
+    ShadowLamps shadowLamps_{};
     Buffer readback_;  // 4 frames x header (uvec4), persistently mapped
     const uint32_t* readbackPtr_ = nullptr;
     unsigned frame_ = 0;

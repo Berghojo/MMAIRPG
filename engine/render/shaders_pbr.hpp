@@ -99,7 +99,8 @@ layout(std430, binding = 13) readonly buffer PbrMaterials { PbrMaterial u_pbrMat
 const uint CLOTH = 4u;
 vec3 flutter(vec3 at, vec3 normal) {
   float along = dot(at, vec3(1.9, 0.7, 1.6));
-  return normal * ((sin(along - u_time * 3.4) * 0.6 + sin(along * 1.7 - u_time * 5.1) * 0.4) * 0.05 * u_wind.z);
+  float gust = 0.55 + 0.45 * sin(u_time * 0.7 + dot(at.xz, vec2(0.05, 0.04)));
+  return normal * ((sin(along - u_time * 3.4) * 0.6 + sin(along * 1.7 - u_time * 5.1) * 0.4) * 0.085 * gust * u_wind.z);
 }
 
 out vec3 v_world;
@@ -339,7 +340,7 @@ vec3 probeEnvironmentTint(vec3 wp, vec3 R, out float localBoost) {
 
 const float PAINT_MIP_BIAS = 4.0;
 const int LOOMING = 2, FOE = 4;
-const uint CLOTH = 4u;
+const uint CLOTH = 4u, LAMP = 8u;
 const float TOWN_NORMAL_SHARE = 0.75;
 const float TOWN_ROUGHNESS_FLOOR = 0.62;
 
@@ -357,7 +358,7 @@ vec3 paintedWall(vec3 albedo, vec3 N, float metal) {
 }
 const float STONE_KNEE = 0.16, STONE_SHOULDER = 0.40, STONE_CAVITY = 1.8, STONE_COLOUR = 1.12;
 uniform float u_stoneCalm;
-const float LAMP_KNEE = 0.9;
+const float LAMP_KNEE = 0.9, POOL_KNEE = 2.6, POOL_GAIN = 9.0;
 vec3 calmedStone(vec3 albedo, vec3 N, float metal) {
   float level = dot(albedo, LUMINANCE);
   float calm = STONE_KNEE + (level - STONE_KNEE) * STONE_SHOULDER;
@@ -366,7 +367,10 @@ vec3 calmedStone(vec3 albedo, vec3 N, float metal) {
   float wall = 1.0 - smoothstep(0.80, 0.95, N.y);
   return mix(albedo, richer * (calm / level), u_stoneCalm * wall * (1.0 - metal));
 }
-vec3 calmedLamps(vec3 light) { return light / (1.0 + LAMP_KNEE * dot(light, LUMINANCE)); }
+vec3 calmedLamps(vec3 light, float floorShare) {
+  vec3 pool = light * mix(1.0, POOL_GAIN, floorShare);
+  return pool / (1.0 + mix(LAMP_KNEE, POOL_KNEE, floorShare) * dot(pool, LUMINANCE));
+}
 const vec3 SOOT = vec3(0.42, 0.39, 0.38), DAMP = vec3(0.50, 0.50, 0.46), MOSS = vec3(0.34, 0.42, 0.20), RUNOFF = vec3(0.56, 0.52, 0.47);
 const vec3 HOUSE_TONES[6] = vec3[6](vec3(1.00, 0.99, 0.97), vec3(1.05, 0.95, 0.83), vec3(0.88, 0.92, 0.98), vec3(1.04, 0.90, 0.82), vec3(0.93, 0.95, 0.87), vec3(0.86, 0.84, 0.83));
 const float WEAR_REACH = 160.0;
@@ -374,11 +378,18 @@ vec3 houseTone(int building) {
   if (building < 0) return vec3(1.0);
   return HOUSE_TONES[int(fract(sin(float(building) * 12.9898) * 43758.5453) * 6.0) % 6];
 }
+const vec3 ROOF_TONES[5] = vec3[5](vec3(1.00, 1.00, 1.00), vec3(1.16, 0.98, 0.86), vec3(0.82, 0.90, 1.02), vec3(0.94, 1.05, 0.92), vec3(0.80, 0.78, 0.80));
+const float LOWEST_ROOF = 5.0;
+vec3 roofTone(int building) {
+  if (building < 0) return vec3(1.0);
+  return ROOF_TONES[int(fract(sin(float(building) * 78.233) * 24634.6345) * 5.0) % 5];
+}
 /** Years of weather on masonry: damp and moss at the foot, runoff below ledges, soot where the air stands still. */
 void weatherTown(inout vec3 albedo, inout float rough, vec3 N, float metal, float openSky, float height, int building) {
   float wall = (1.0 - smoothstep(0.55, 0.85, abs(N.y))) * (1.0 - metal);
   float street = smoothstep(0.80, 0.95, N.y) * (1.0 - metal);
   albedo *= mix(vec3(1.0), houseTone(building), wall);
+  if (height > LOWEST_ROOF) albedo *= mix(vec3(1.0), roofTone(building), (1.0 - wall) * (1.0 - metal) * step(0.2, N.y));
   float near = 1.0 - smoothstep(WEAR_REACH * 0.6, WEAR_REACH, length(u_camPos.xyz - v_world));
   if (near <= 0.0) return;
   float shade = 1.0 - smoothstep(0.35, 0.80, openSky);
@@ -591,7 +602,7 @@ void main() {
   if (u_isCharacterPass == 0 && mat.shadingModel < 3u) {
     float cavity = clamp(dot(s.N, N), 0.0, 1.0);
     s.ao *= mix(0.76, 1.0, cavity * cavity);
-    if (dot(s.emissive, s.emissive) > 0.04 && abs(N.y) < 0.65) {
+    if (dot(s.emissive, s.emissive) > 0.04 && abs(N.y) < 0.65 && (mat.flags & LAMP) == 0u) {
       vec3 wT = normalize(cross(vec3(0.0, 1.0, 0.0), N));
       float wx = dot(v_world, wT);
       float wy = v_world.y;
@@ -729,7 +740,7 @@ void main() {
   }
 
   vec3 lamps = pointLights(v_world, s.N, V, s.albedo, s.rough, s.metal);  // GASLIGHT
-  direct += paintedTown ? mix(lamps, calmedLamps(lamps), u_stoneCalm) : lamps;
+  direct += paintedTown ? mix(lamps, calmedLamps(lamps, smoothstep(0.75, 0.95, N.y)), u_stoneCalm) : lamps;
   direct += s.emissive;
 
   vec3 R = reflect(-V, s.N);

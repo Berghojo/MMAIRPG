@@ -25,6 +25,10 @@ import bpy
 import bmesh
 from mathutils import Euler, Matrix, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import fit_masonry  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEX_DIR = os.path.join(ROOT, "assets", "models", "env", "tex")
 OUT_DIR = os.path.join(ROOT, "assets", "models", "env", "kit", "any")
@@ -450,6 +454,7 @@ class Builder:
             export_image_format="AUTO",
         )
         _link_external_textures(out_path)
+        fit_masonry.refit(out_path)
         print(f"Blender GLB: {out_path} ({os.path.getsize(out_path) // 1024} KB, {len(objs)} materials)")
 
 

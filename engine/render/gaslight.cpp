@@ -48,8 +48,14 @@ void Gaslight::setLights(const std::vector<PointLight>& lights) {
     for (const PointLight& l : lights)
         g.push_back({{l.pos.x, l.pos.y, l.pos.z, l.radius}, {l.colour.x, l.colour.y, l.colour.z, std::clamp(l.flicker, 0.0f, 1.0f)}});
     staticCount_ = int(g.size());
+    placedLights_ = lights;
     if (g.empty()) g.push_back({});
     staticLights_ = Buffer(g.size() * sizeof(GpuLight), g.data());
+}
+
+const ShadowLamps& Gaslight::chooseShadows(const Vec3& focus, int count) {
+    shadowLamps_ = count > 0 ? chooseShadowLamps(placedLights_, focus, count) : ShadowLamps{};
+    return shadowLamps_;
 }
 
 void Gaslight::setEmitters(const std::vector<SteamEmitter>& emitters) {
@@ -152,7 +158,13 @@ void Gaslight::buildClusters(RingBuffer& ring, const Frustum& frustum, const std
         .setInt("u_planeCount", frustum.count);
     cull_->dispatch(unsigned(nStatic + nDyn + 63) / 64);
     gl::MemoryBarrier(gl::SHADER_STORAGE_BARRIER_BIT);
-    sort_->use().setInt("u_static", nStatic).setInt("u_capacity", MAX_VISIBLE).setFloat("u_lampLevel", lampLevel);
+    std::array<Vec4, LAMP_SHADOWS> shadows;
+    for (size_t k = 0; k < shadows.size(); ++k) shadows[k] = {shadowLamps_[k].pos.x, shadowLamps_[k].pos.y, shadowLamps_[k].pos.z, shadowLamps_[k].strength};
+    sort_->use()
+        .setInt("u_static", nStatic)
+        .setInt("u_capacity", MAX_VISIBLE)
+        .setFloat("u_lampLevel", lampLevel)
+        .setVec4Array("u_shadowLamps", &shadows[0].x, LAMP_SHADOWS);
     sort_->dispatch(1);
     gl::MemoryBarrier(gl::SHADER_STORAGE_BARRIER_BIT);
     clusters_.bindBase(gl::SHADER_STORAGE_BUFFER, 7);

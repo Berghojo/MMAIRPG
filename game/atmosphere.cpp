@@ -22,7 +22,8 @@ constexpr float SAME_BLOW_SECONDS = 3.0f;
 constexpr float SCORCH_SECONDS = 28.0f, SCORCH_FADE = 6.0f, SCORCH_LARGEST = 5.0f;
 
 constexpr float CHIMNEY_METRES = 170.0f;
-constexpr int PUFFS = 7, MOST_CHIMNEYS = 26;
+constexpr int PUFFS = 8, MOST_CHIMNEYS = 44;
+constexpr float SMOKING_SHARE = 0.78f;
 constexpr float PUFF_SECONDS = 7.5f;
 constexpr float CHIMNEY_TOP_SHARE = 0.85f;
 constexpr Vec3 STEAM_WORKS_STACKS[] = {{-25.0f, 96.0f, -14.0f}, {-9.0f, 84.0f, -16.0f}, {9.0f, 90.0f, -16.0f}, {25.0f, 74.0f, -14.0f}};
@@ -34,18 +35,28 @@ constexpr float WINDOW_METRES = 85.0f, WINDOW_REFRESH_METRES = 6.0f;
 constexpr float WINDOW_WALL_LEAST = 5.0f, WINDOW_WALL_EACH = 9.0f;
 constexpr float WINDOW_OUT = 2.6f, WINDOW_HEIGHT = 3.0f, WINDOW_REACH = 13.0f, WINDOW_LIT_SHARE = 0.72f;
 constexpr size_t MOST_WINDOW_LIGHTS = 64;
-constexpr Vec3 WINDOW_COLOUR{17.0f, 9.6f, 3.9f};
+constexpr Vec3 WINDOW_COLOUR{24.0f, 13.2f, 5.2f};
 
 constexpr int SPORES = 110;
 constexpr float SPORE_BOX = 22.0f;
 
 constexpr const char* BIRD_MODEL = "models/env/kit/any/prop_pigeon.glb";
 constexpr const char* WING_MODEL = "models/env/kit/any/prop_pigeon_wing.glb";
-constexpr size_t MOST_FLOCKS = 3;
+constexpr size_t MOST_FLOCKS = 5;
 constexpr float FLOCK_NEAREST = 15.0f, FLOCK_FARTHEST = 34.0f, FLOCK_FORGOTTEN = 70.0f;
 constexpr float SCARED_BY_HERO = 6.5f, SCARED_BY_ENEMY = 10.0f;
 constexpr float FLIGHT_SECONDS = 7.0f, FLOCK_SEARCH_SECONDS = 1.5f;
-constexpr int CIRCLING_BIRDS = 7;
+constexpr int CIRCLING_BIRDS = 14;
+
+constexpr const char* AIRSHIP_MODEL = "models/env/kit/any/prop_airship.glb";
+constexpr int CRUISING_AIRSHIPS = 3;
+constexpr float AIRSHIP_SPEED = 5.5f, AIRSHIP_HEIGHT = 92.0f, AIRSHIP_TIER = 22.0f, AIRSHIP_NEAREST_ROUND = 150.0f, AIRSHIP_WIDER = 85.0f, AIRSHIP_SCALE = 1.1f, SEEN_FROM_AFAR = 3.0f;
+
+constexpr float FOUNTAIN_METRES = 60.0f;
+constexpr int FOUNTAIN_SPOUTS = 4, SPOUT_DROPS = 14, CURTAIN_DROPS = 64, CROWN_DROPS = 14, MIST_PUFFS = 6;
+constexpr float SPOUT_REACH = 1.24f, SPOUT_TOP = 1.46f, BASIN_LEVEL = 0.76f, BOWL_EDGE = 1.70f, BOWL_LEVEL = 2.64f, CROWN_LEVEL = 4.05f;
+constexpr float WATER_GRAVITY = 9.81f;
+constexpr Vec3 WATER_LIGHT{0.80f, 0.92f, 1.0f};
 
 float unitHash(uint32_t seed, int a, int b) { return float(hashToFloat(hash2(seed, a, b))); }
 
@@ -132,10 +143,12 @@ void Game::collectChimneys() {
     chimneysKnown_ = map_.id;
     chimneys_.clear();
     stacks_.clear();
+    fountains_.clear();
     if (!authoredMap_.loaded) return;
     for (const AuthoredProp& p : authoredMap_.scene.props) {
         if (p.visible && p.glb.ends_with("/prop_steam_works.glb"))
             for (const Vec3& mouth : STEAM_WORKS_STACKS) stacks_.push_back(p.pos + Quat::axisAngle({0, 1, 0}, p.rotEuler.y).rotate(mouth));
+        if (p.visible && p.glb.ends_with("/prop_fountain.glb")) fountains_.push_back({p.pos, p.rotEuler.y});
         if (!p.visible || p.lod == LOD_SHELL || p.lod == LOD_INTERIOR || p.glb.find("/chimney.glb") == std::string::npos) continue;
         const UploadedGlb* model = pbrBank_.find(p.glb);
         if (!model || model->parts.empty()) continue;
@@ -161,7 +174,7 @@ void Game::addChimneySmoke() {
     for (size_t c = 0; c < chimneys_.size() && smoking < MOST_CHIMNEYS; ++c) {
         const Vec3 mouth = chimneys_[c];
         const float distance = length(mouth - camera_.eye);
-        if (unitHash(91, int(c), 1) > 0.55f || distance > CHIMNEY_METRES || !camera_.frustum.sphereVisible(mouth + Vec3{0, 4, 0}, 8.0f) || houseLost(mouth)) continue;
+        if (unitHash(91, int(c), 1) > SMOKING_SHARE || distance > CHIMNEY_METRES || !camera_.frustum.sphereVisible(mouth + Vec3{0, 4, 0}, 8.0f) || houseLost(mouth)) continue;
         ++smoking;
         const float fade = 1.0f - smoothstep(CHIMNEY_METRES * 0.7f, CHIMNEY_METRES, distance);
         for (int i = 0; i < PUFFS; ++i) {
@@ -233,6 +246,57 @@ void Game::addWindowLight() {
     for (const Vec3& at : windowGlows_) {
         const float near = 1.0f - smoothstep(WINDOW_METRES * 0.7f, WINDOW_METRES, length(Vec2{at.x, at.z} - here));
         if (near > 0 && !houseLost(at)) renderer_->dynamicLights.push_back({at, WINDOW_REACH, WINDOW_COLOUR * (night * near), 0.0f});
+    }
+}
+
+void Game::addFallingWater(Vec3 from, Vec2 push, float floor, float phase, float size, float light) {
+    const float fall = std::sqrt(2.0f * std::max(0.05f, from.y - floor) / WATER_GRAVITY);
+    const float t = std::fmod(float(window_.time()) / fall + phase, 1.0f) * fall;
+    const Vec3 at = from + Vec3{push.x * t, -0.5f * WATER_GRAVITY * t * t, push.y * t};
+    const Vec3 way{push.x, -WATER_GRAVITY * t, push.y};
+    ambientParticles_.push_back({at, size, WATER_LIGHT * light, 0.55f, false, way * 0.035f});
+}
+
+void Game::addFountains() {
+    const float light = std::clamp(env_.sunDir.y * 2.5f + 0.30f, 0.14f, 0.95f) * env_.sunlight;
+    const float time = float(window_.time());
+    for (const Fountain& fountain : fountains_) {
+        if (length(fountain.pos - camera_.eye) > FOUNTAIN_METRES || !camera_.frustum.sphereVisible(fountain.pos + Vec3{0, 2.2f, 0}, 5.0f)) continue;
+        const auto around = [&](float angle, float reach, float height) { return fountain.pos + Vec3{std::sin(angle) * reach, height, std::cos(angle) * reach}; };
+        for (int s = 0; s < FOUNTAIN_SPOUTS; ++s) {
+            const float angle = fountain.yaw + (float(s) + 0.5f) * 2.0f * PI / float(FOUNTAIN_SPOUTS);
+            const Vec2 out{std::sin(angle), std::cos(angle)};
+            for (int i = 0; i < SPOUT_DROPS; ++i) addFallingWater(around(angle, SPOUT_REACH, SPOUT_TOP), out * 1.5f, fountain.pos.y + BASIN_LEVEL, float(i) / float(SPOUT_DROPS), 0.075f, light);
+        }
+        for (int i = 0; i < CURTAIN_DROPS; ++i) {
+            const float angle = (float(i) + 0.7f * unitHash(61, i, 0)) * 2.0f * PI / float(CURTAIN_DROPS);
+            const Vec2 out{std::sin(angle), std::cos(angle)};
+            addFallingWater(around(angle, BOWL_EDGE, BOWL_LEVEL), out * (0.35f + 0.25f * unitHash(61, i, 1)), fountain.pos.y + BASIN_LEVEL, unitHash(61, i, 2), 0.060f, light);
+        }
+        for (int i = 0; i < CROWN_DROPS; ++i) {
+            const float angle = float(i) * 2.0f * PI / float(CROWN_DROPS);
+            const Vec2 out{std::sin(angle), std::cos(angle)};
+            addFallingWater(around(angle, 0.1f, CROWN_LEVEL), out * 1.6f, fountain.pos.y + BOWL_LEVEL, unitHash(62, i, 0), 0.065f, light);
+        }
+        for (int i = 0; i < MIST_PUFFS; ++i) {
+            const float t = std::fmod(time * 0.45f + float(i) / float(MIST_PUFFS), 1.0f);
+            const float angle = float(i) * 2.4f;
+            ambientParticles_.push_back({around(angle, 2.0f + 0.5f * t, BASIN_LEVEL + 0.1f + 0.35f * t), 0.30f + 0.45f * t, WATER_LIGHT * light, 0.13f * std::sin(PI * t), false});
+        }
+    }
+}
+
+void Game::addAirships() {
+    if (map_.id == MapId::DieTiefe || map_.id == MapId::Atoxic || !authoredMap_.loaded) return;
+    const float time = float(window_.time());
+    for (int i = 0; i < CRUISING_AIRSHIPS; ++i) {
+        const float radius = AIRSHIP_NEAREST_ROUND + AIRSHIP_WIDER * float(i);
+        const float direction = i % 2 == 0 ? 1.0f : -1.0f;
+        const float round = direction * time * AIRSHIP_SPEED / radius + unitHash(88, i, 0) * 2.0f * PI;
+        const float bob = std::sin(time * 0.21f + float(i) * 2.0f) * 1.4f;
+        const Vec3 at{std::sin(round) * radius, AIRSHIP_HEIGHT + AIRSHIP_TIER * float(i) + bob, std::cos(round) * radius};
+        const Mat4 place = Mat4::translate(at) * turned({0, 1, 0}, round + direction * PI / 2) * Mat4::scale({AIRSHIP_SCALE, AIRSHIP_SCALE, AIRSHIP_SCALE});
+        submitModel(AIRSHIP_MODEL, place, SEEN_FROM_AFAR);
     }
 }
 
@@ -350,6 +414,8 @@ void Game::addTownLife(float dt) {
     if (sim_->run().active) return;
     addChimneySmoke();
     addStackSmoke();
+    addFountains();
+    addAirships();
     addWindowLight();
     addSpores();
 }

@@ -727,7 +727,7 @@ Vec3 MeshCollisionBvh::resolveCapsule(Vec3 feetPos, float radius, float height) 
     return overlay_ ? overlay_->resolveCapsule(p, radius, height) : p;
 }
 
-bool MeshCollisionBvh::rayLocal(Vec3 origin, Vec3 dir, uint8_t mask, float& bestT, Vec3& bestN) const {
+bool MeshCollisionBvh::rayLocal(Vec3 origin, Vec3 dir, uint8_t mask, float& bestT, Vec3& bestN, uint8_t& material) const {
     const Vec3 invDir{
         std::abs(dir.x) > 1e-8f ? 1.0f / dir.x : 1e8f,
         std::abs(dir.y) > 1e-8f ? 1.0f / dir.y : 1e8f,
@@ -743,17 +743,19 @@ bool MeshCollisionBvh::rayLocal(Vec3 origin, Vec3 dir, uint8_t mask, float& best
             if (rayTriangle(origin, dir, t.a, t.b, t.c, tt) && tt < bestT) {
                 bestT = tt;
                 bestN = t.normal;
+                material = t.material;
                 hit = true;
             }
         });
     return hit;
 }
 
-bool MeshCollisionBvh::raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT, Vec3* outNormal) const {
+bool MeshCollisionBvh::raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT, Vec3* outNormal, uint8_t* outMaterial) const {
     if (empty()) return false;
     float bestT = maxDist;
+    uint8_t material = UNKNOWN_MATERIAL;
     Vec3 bestN{0, 1, 0};
-    bool hit = rayLocal(origin, dir, COL_SOLID, bestT, bestN);
+    bool hit = rayLocal(origin, dir, COL_SOLID, bestT, bestN, material);
     const Vec3 invDir{
         std::abs(dir.x) > 1e-8f ? 1.0f / dir.x : 1e8f,
         std::abs(dir.y) > 1e-8f ? 1.0f / dir.y : 1e8f,
@@ -766,10 +768,12 @@ bool MeshCollisionBvh::raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT
             if ((in.flags & COL_SOLID) == 0 || fallen(in) || !rayBox(origin, invDir, in.bmin, in.bmax, bestT)) return;
             Vec3 ln{0, 1, 0};
             float reached = bestT;
-            if (!in.shape->rayLocal(in.inverse.transformPoint(origin), in.inverse.transformDir(dir), COL_SOLID, reached, ln)) return;
+            uint8_t struck = UNKNOWN_MATERIAL;
+            if (!in.shape->rayLocal(in.inverse.transformPoint(origin), in.inverse.transformDir(dir), COL_SOLID, reached, ln, struck)) return;
             if (brokenOffBelow(in, origin.y + dir.y * reached)) return;
             bestT = reached;
             bestN = instanceNormal(in, ln);
+            material = struck;
             hit = true;
         });
     if (terrain_) {
@@ -796,6 +800,7 @@ bool MeshCollisionBvh::raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT
                                     if (rayTriangle(origin, dir, v[tr], v[tr + 1], v[tr + 2], tt) && tt < bestT) {
                                         bestT = tt;
                                         bestN = triNormal(v[tr], v[tr + 1], v[tr + 2]);
+                                        material = l->material(i, j) < terrainMaterials_.size() ? terrainMaterials_[l->material(i, j)] : UNKNOWN_MATERIAL;
                                         hit = true;
                                     }
                                 }
@@ -811,10 +816,11 @@ bool MeshCollisionBvh::raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT
             }
         }
     }
-    if (overlay_) hit |= overlay_->raycast(origin, dir, bestT, bestT, &bestN);
+    if (overlay_) hit |= overlay_->raycast(origin, dir, bestT, bestT, &bestN, &material);
     if (hit) {
         outT = bestT;
         if (outNormal) *outNormal = bestN;
+        if (outMaterial) *outMaterial = material;
     }
     return hit;
 }

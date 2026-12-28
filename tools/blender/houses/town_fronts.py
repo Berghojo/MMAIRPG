@@ -21,6 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
+import fit_masonry  # noqa: E402
 from mm_landmark import FRONT, UP, Landmark  # noqa: E402
 from mathutils import Vector  # noqa: E402
 from mmworld import ASSETS, TEX_DIR, kit  # noqa: E402
@@ -667,7 +668,9 @@ def main():
         directory = os.path.join(ASSETS, "models", "env", "kit", family)
         total = {}
         for name, piece in made.items():
-            total[name] = write_glb(os.path.join(directory, f"{name}.glb"), to_kit_mesh(piece), TEX_DIR, textures)
+            path = os.path.join(directory, f"{name}.glb")
+            total[name] = write_glb(path, to_kit_mesh(piece), TEX_DIR, textures)
+            fit_masonry.refit(path)
         print(family, {name: count for name, count in total.items() if name.endswith("_4") or name.startswith("crown")})
         if os.environ.get("MM_PREVIEW"):
             preview(family, made, os.environ["MM_PREVIEW"])

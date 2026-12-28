@@ -16,6 +16,7 @@ sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import fit_masonry  # noqa: E402
 import blender_hero_assets as hero  # noqa: E402
 import mm_detail  # noqa: E402
 
@@ -482,6 +483,7 @@ class Landmark:
         bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_apply=True, export_texcoords=True,
                                   export_normals=True, export_tangents=False, export_materials="EXPORT", export_image_format="AUTO")
         hero._link_external_textures(path)
+        fit_masonry.refit(path)
         preview = os.environ.get("MM_PREVIEW")
         if preview:
             self.render_preview(preview)

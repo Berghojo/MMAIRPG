@@ -1688,6 +1688,8 @@ layout(std430, binding = 12) readonly buffer PbrInstances { PbrInstance u_pbrIns
 layout(std430, binding = 13) readonly buffer PbrMaterials { PbrMaterial u_pbrMat[]; };
 
 uniform float u_glassInterior;
+const uint LAMP = 8u;
+const float LAMP_GLASS_GLOW = 1.8;
 
 in vec3 v_world;
 in vec3 v_normal;
@@ -1812,6 +1814,10 @@ void main() {
   if (far > 0.0) {
     color += transmit * far * interiorRoom(v_world, N, -V, irradiance);
     transmit *= 1.0 - far;
+  }
+  if ((mat.flags & LAMP) != 0u) {
+    color = mat.emissiveCutoff.rgb * (LAMP_GLASS_GLOW * mix(0.55, 1.0, NoV));
+    transmit = vec3(0.0);
   }
   float fog = fogAmount(u_camPos.xyz, -V, dist);
   float passed = dot(transmit, vec3(1.0 / 3.0));

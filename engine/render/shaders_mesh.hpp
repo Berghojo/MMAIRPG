@@ -203,6 +203,18 @@ flat out vec4 v_surface;
 out vec4 v_currClip;
 out vec4 v_prevClip;
 flat out float v_hasVel;
+const uint PELVIS_BONE = 0u;
+const float PELVIS_LEVEL = 0.98, HEM_BELOW = 0.42, FLOWING_LEAST = 0.1;
+float hangsFree(vec3 rest) {
+  float held = 0.0;
+  for (int k = 0; k < 4; k++) held += a_bones[k] == PELVIS_BONE ? a_weights[k] : 0.0;
+  float below = clamp((PELVIS_LEVEL - rest.y) / HEM_BELOW, 0.0, 1.0);
+  return smoothstep(0.10, 0.45, held) * below * below;
+}
+vec3 clothDrift(vec3 drift, vec3 at, float time) {
+  float wave = sin(dot(at, vec3(5.0, -4.0, 4.3)) - time * 5.2);
+  return drift + (length(drift) * 0.22 + 0.006 * u_wind.z) * wave * vec3(u_wind.x, 0.0, u_wind.y);
+}
 void main() {
   uint brow = uint(i_skin.w);
   vec3 browCol = vec3(brow & 255u, (brow >> 8) & 255u, (brow >> 16) & 255u) / 255.0;
@@ -224,6 +236,12 @@ void main() {
     }
   }
   vec4 p = m * vec4(a_pos, 1.0);
+  if (i_skin.x >= 0.0 && fract(i_skin.x) > FLOWING_LEAST) {
+    int hem = int(i_skin.x) - 1;
+    float free = hangsFree(a_pos);
+    p.xyz += clothDrift(u_bones[hem][3].xyz, p.xyz, u_time) * free;
+    if (u_hasPrevBones != 0) prevP.xyz += clothDrift(u_prevBones[hem][3].xyz, prevP.xyz, u_time) * free;
+  }
   v_world = p.xyz;
   v_normal = normalize(mat3(m) * a_normal.xyz);
   v_local = a_pos;
@@ -727,8 +745,8 @@ void shadeCarving(inout Surface s, float edgeLight) {
   s.albedo *= mix(vec3(1.0), vec3(0.46, 0.36, 0.36), crease * CARVED_CREASE);
 }
 
-const float IRIS_SATURATION = 0.62;
-const float IRIS_BRIGHTNESS = 0.42;
+const float IRIS_SATURATION = 0.80;
+const float IRIS_BRIGHTNESS = 0.64;
 const float STUBBLE_CELLS_PER_UV = 2300.0;
 const float MOUTH_INTERIOR_SHADE = 0.05;
 const float MOUTH_INTERIOR_OCCLUSION = 0.17;
@@ -897,6 +915,14 @@ void paintTooling(inout Surface s) {
   s.albedo = mix(s.albedo, tooled.albedo * mix(0.45, 1.0, groove) * (1.0 + 0.9 * lit), PAINTED_TOOLING);
 }
 /** Large soft blotches, dirt that gathers towards creases, and edges worn unevenly down to a lighter tone. */
+/** Blood under painted skin: a warm edge where light turns to shade and a soft bloom towards the outline. */
+void livingSkin(Surface s, vec3 wp, inout vec3 direct, inout vec3 ambient) {
+  float towards = dot(s.N, u_sunDir.xyz);
+  float turning = exp(-pow((towards - 0.08) / 0.24, 2.0));
+  float rim = pow(1.0 - clamp(dot(s.N, normalize(u_camPos.xyz - wp)), 0.0, 1.0), 3.0);
+  direct += s.albedo * vec3(0.95, 0.30, 0.16) * u_sunColor.rgb * (turning * 0.045);
+  ambient += s.albedo * vec3(1.0, 0.62, 0.50) * skyRadiance(s.N, 4.0) * (u_fog.w * rim * 0.30 * s.ao);
+}
 void paintMaterial(inout Surface s, int type) {
   if (type >= 2 && v_surface.x >= 0.0) paintTooling(s);
   float blotch = th_noised(v_tri.xy * 11.0 + v_tri.z * 9.0).x;
@@ -1164,18 +1190,19 @@ void main() {
     vec3 irisBase = irisColour * (0.56 + 0.30 * fibers) * (1.0 - 0.78 * limbal);
     vec3 irisCol = mix(irisBase, irisBase * vec3(1.22, 0.98, 0.74) + vec3(0.08, 0.05, 0.02), collarette * 0.48);
     irisCol *= 1.0 + 0.50 * caustic;
-    float lidShadow = mix(0.22, 1.0, smoothstep(0.46, -0.04, v_uv.y));
-    vec3 sclera = mix(vec3(0.47, 0.42, 0.39), vec3(0.30, 0.23, 0.21), smoothstep(0.52, 0.90, r));
+    float lidShadow = mix(0.34, 1.0, smoothstep(0.46, -0.04, v_uv.y));
+    vec3 sclera = mix(vec3(0.62, 0.58, 0.55), vec3(0.38, 0.30, 0.28), smoothstep(0.52, 0.90, r));
     s.albedo = mix(sclera, irisCol, iris) * (1.0 - 0.96 * pupil) * lidShadow;
     float glint1 = smoothstep(0.085, 0.024, length(v_uv - vec2(-0.15, 0.16)));
     float glint2 = smoothstep(0.044, 0.012, length(v_uv - vec2(0.17, -0.14)));
     vec3 eyeV = normalize(u_camPos.xyz - v_world);
+    float eyeLight = mix(1.35, 0.45, u_misc.y);
     vec3 eyeR = reflect(-eyeV, N);
     float corneaFres = pow(1.0 - clamp(dot(N, eyeV), 0.0, 1.0), 4.0);
     vec3 corneaEnv = u_weather.w > 0.5 ? mix(vec3(0.22, 0.25, 0.30), vec3(0.92, 0.88, 0.80), smoothstep(0.0, 0.7, eyeR.y))
                                        : skyRadiance(eyeR, 0.5) * u_fog.w;
     float sunCatch = u_sunDir.w > 0.5 ? pow(max(dot(eyeR, u_sunDir.xyz), 0.0), 180.0) : 0.0;
-    s.emissive += vec3(0.72, 0.70, 0.66) * glint1 + vec3(0.28, 0.30, 0.32) * glint2
+    s.emissive += (vec3(0.72, 0.70, 0.66) * glint1 + vec3(0.28, 0.30, 0.32) * glint2) * eyeLight
                 + corneaEnv * (corneaFres * 0.42 * lidShadow) + u_sunColor.rgb * (sunCatch * 0.45 * lidShadow);
     s.rough = 0.025;
 )" + R"(
@@ -1335,6 +1362,7 @@ void main() {
   if (painted) {
     s.rough = max(s.rough, type == 4 ? 0.8 : 0.0);
     shadePainted(s, v_world, type == 4 ? PAINTED_SKIN_SOFTNESS : 0.0, direct, ambient);
+    if (type == 4) livingSkin(s, v_world, direct, ambient);
   } else if (type == 4) shadeBody(s, skinNb, underwear, v_world, direct, ambient);
   else if (flowHair) shadeHair(s, hairTangent, hairShiftJitter, v_world, direct, ambient);
   else shadeDetailed(s, v_world, direct, ambient);

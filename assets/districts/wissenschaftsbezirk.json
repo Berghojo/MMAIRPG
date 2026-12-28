@@ -108,7 +108,7 @@
     {
       "id": "sternkuppel",
       "name": "Kleine Sternkuppel",
-      "model": "observatory_dome",
+      "model": "observatory_dome", "material": "glass",
       "at": [-47, -60],
       "yaw": -1.2,
       "integrity": 150,
@@ -147,7 +147,7 @@
     {
       "id": "labor",
       "name": "Glaslabor",
-      "model": "glass_lab",
+      "model": "glass_lab", "material": "glass",
       "at": [-42, -76],
       "yaw": -1.5708,
       "integrity": 100,
@@ -160,7 +160,7 @@
     {
       "id": "messfeld_west",
       "name": "Messfeld West",
-      "model": "crystal_array",
+      "model": "crystal_array", "material": "glass",
       "at": [-100, -60],
       "yaw": 0.6,
       "integrity": 80,
@@ -173,7 +173,7 @@
     {
       "id": "messfeld_ost",
       "name": "Messfeld Ost",
-      "model": "crystal_array",
+      "model": "crystal_array", "material": "glass",
       "at": [-60, -56],
       "yaw": -0.5,
       "integrity": 80,

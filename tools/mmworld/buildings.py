@@ -8,6 +8,7 @@ storey so the engine can lift off roofs and upper storeys when the player walks 
 import math
 
 from . import kit
+from .house_dressing import SILL, TOWN_ATTIC_SILL, TOWN_MID_SILL, HouseDressing
 from .kit import BAY, GROUND, HALL, UPPER, WALL
 
 STOREY_ROOF = 127
@@ -225,6 +226,7 @@ RUN_KINDS = ("win", "blank")
 
 def build(district, b):
     p = Placer(district)
+    p.dressing = HouseDressing(district, p, b, fixed_hash)
     door_set = {(WALL_SIDE[s], i, f) for (s, i, f) in b.doors}
     for k in range(b.floors):
         h = b.storey_height(k)
@@ -274,9 +276,13 @@ def town_front_pieces(b):
 def _town_front(district, p, b):
     for piece, storey in town_front_pieces(b):
         p.put(b, district.kit_glb(b.style, f"{piece}_{b.bw}"), 0.0, b.storey_base(storey), 0.0, storey=storey)
+        plain = {"front_mid": TOWN_MID_SILL, "front_attic": TOWN_ATTIC_SILL}.get(piece)
+        for bay in range(b.bw if plain else 0):
+            p.dressing.window(bay_origin(b, 0, bay, b.storey_base(storey)), 0.0, bay, storey, plain, shutters=piece == "front_mid")
     if b.sign:
         street = town_front_storey(b)
         p.put(b, district.kit_glb("any", "sign_" + b.sign), b.bw // 2 * BAY, b.storey_base(street), 0.0, 0.0, "deco", storey=street)
+        p.dressing.trade_sign(bay_origin(b, 0, b.bw // 2, b.storey_base(street)), 0.0, street)
 
 
 def _wall_side(district, p, b, side, k, h, y, door_set):
@@ -304,12 +310,17 @@ def _wall_side(district, p, b, side, k, h, y, door_set):
 
 def _bay_dressing(district, p, b, side, i, k, y, kind):
     ox, oy, oz = bay_origin(b, side, i, y)
-    if k > 0 and b.balconies and side == 0 and kind == "win" and i % 2 == (k % 2):
+    balcony = k > 0 and b.balconies and side == 0 and kind == "win" and i % 2 == (k % 2)
+    if kind == "win" and k > 0 and side == 0:
+        p.dressing.window((ox, oy, oz), SIDE_YAW[side], i, k, SILL, flowers=not balcony)
+    if balcony:
         p.put(b, district.kit_glb(b.style, "balcony"), ox, oy, oz, SIDE_YAW[side], "deco", storey=k)
     if k == 0 and side == 0 and kind in ("door", "shop") and b.awning:
         p.put(b, district.kit_glb("any", "awning_" + b.awning), ox, oy, oz, SIDE_YAW[side], "deco", storey=k)
     if k == 0 and side == 0 and kind in ("door", "shop") and b.sign:
         p.put(b, district.kit_glb("any", "sign_" + b.sign), ox, oy, oz, SIDE_YAW[side], "deco", storey=k)
+        if kind == "door":
+            p.dressing.trade_sign((ox, oy, oz), SIDE_YAW[side], k)
 
 
 def _quoins(district, p, b):

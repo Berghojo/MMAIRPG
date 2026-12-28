@@ -132,6 +132,9 @@ void readHouse(const JsonReader& r, StructureDef& s) {
     if (s.roof <= s.base) r.complain("'roof' muss ueber 'base' liegen");
 }
 
+constexpr const char* FURNISHING = "inventar";
+const NameTable<FloorKind> STRUCK{{"stone", FloorKind::Stone}, {"metal", FloorKind::Metal}, {"wood", FloorKind::Wood}, {"glass", FloorKind::Glass}};
+
 StructureDef readStructure(const JsonReader& r) {
     StructureDef s;
     s.id = r.text("id", true);
@@ -139,7 +142,9 @@ StructureDef readStructure(const JsonReader& r) {
     s.model = r.text("model");
     s.building = r.text("building");
     s.kind = r.text("kind", true);
-    s.yard = readSite(r.child("yard"));
+    s.struck = s.house() ? FloorKind::Stone : s.kind == FURNISHING ? FloorKind::Wood : FloorKind::Metal;
+    r.choice("material", s.struck, STRUCK);
+    if (s.kind != FURNISHING) s.yard = readSite(r.child("yard"));
     if (s.model.empty() == s.building.empty()) r.complain("genau eines von 'model' und 'building' wird gebraucht");
     if (s.house()) readHouse(r, s);
     r.point("at", s.at, true);

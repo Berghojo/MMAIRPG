@@ -9,6 +9,8 @@ import os
 
 import numpy as np
 
+import fit_masonry
+
 from . import ASSETS, ENV_DIR, TEX_DIR, kit
 from .buildings import Building, build
 from .glb import write_glb
@@ -484,7 +486,7 @@ class District:
         self.id, self.name, self.motto = map_id, name, motto
         self.terrain, self.bounds = terrain, bounds
         self.sky, self.underground, self.fog, self.fog_density = sky, underground, fog, fog_density
-        self.structure, self.deco, self.collide = Mesh(), Mesh(), Mesh()
+        self.structure, self.deco, self.collide = Mesh(fits_masonry=True), Mesh(fits_masonry=True), Mesh()
         self.instances, self.lights, self.pois, self.vents = [], [], [], []
         self.nodes, self.edges, self.node_kind = [], [], []
         self.streets, self.plazas, self.buildings, self.records = [], [], [], {}
@@ -507,7 +509,7 @@ class District:
         self.node_fine, self.node_coarse, self.fp_grid = {}, {}, {}
         self.street_grid = {}
         self.wall_openings = []
-        self.deferred_walls = []
+        self.deferred_walls, self.deferred_paving = [], []
         self.interior_nodes = set()
         self.door_links = []
         self.edge_index = None
@@ -559,8 +561,14 @@ class District:
     def lamp(self, x, z, yaw=0.0, y=None):
         y = self.prop("lamp_post", x, z, yaw, y, "deco")
         fx, fz = math.sin(yaw) * 0.55, math.cos(yaw) * 0.55
-        self.light((x + fx, y + 3.4, z + fz), 12.0, (1.0, 0.66, 0.34), 2.8)
+        self.light((x + fx, y + 3.4, z + fz), 15.0, (1.0, 0.66, 0.34), 11.0)
         self.poi("lamp", (x, y, z), yaw)
+
+    def candelabra(self, x, z, y):
+        """The five-armed lamp of the squares: it lights a wide pool around itself."""
+        self.prop("square_candelabra", x, z, 0.0, y, "solid")
+        self.light((x, y + 4.1, z), 21.0, (1.0, 0.66, 0.34), 14.0)
+        self.poi("lamp", (x, y, z), 0.0)
 
     def light(self, pos, radius, color, intensity):
         self.lights.append({"pos": [round(float(v), 3) for v in pos], "radius": radius, "color": list(color), "intensity": intensity})
@@ -677,8 +685,9 @@ class District:
         return False
 
     def weld(self, reach=12.0, rise=1.6):
-        for fn in self.deferred_walls:
-            fn()
+        for lay in self.deferred_paving + self.deferred_walls:
+            lay()
+        self.deferred_paving.clear()
         self.deferred_walls.clear()
         self._link_doors()
         degree = [0] * len(self.nodes)
@@ -1031,5 +1040,7 @@ def write_kit():
         else:
             mesh = kit_mesh(style, name)
         write_glb(full, mesh, TEX_DIR, tex)
+        if style != "collision":
+            fit_masonry.refit(full)
         count += 1
     return count

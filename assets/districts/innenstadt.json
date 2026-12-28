@@ -106,7 +106,7 @@
     {
       "id": "marktzeile_west",
       "name": "Marktzeile West",
-      "model": "market_row",
+      "model": "market_row", "material": "wood",
       "at": [-64, 72],
       "yaw": 1.5708,
       "integrity": 90,
@@ -119,7 +119,7 @@
     {
       "id": "marktzeile_ost",
       "name": "Marktzeile Ost",
-      "model": "market_row",
+      "model": "market_row", "material": "wood",
       "at": [-19, 82],
       "yaw": -1.5708,
       "integrity": 90,
@@ -132,7 +132,7 @@
     {
       "id": "gruenderdenkmal",
       "name": "Gruenderdenkmal",
-      "model": "founder_monument",
+      "model": "founder_monument", "material": "stone",
       "at": [-62, 84],
       "yaw": 1.5708,
       "integrity": 150,
@@ -171,7 +171,7 @@
     {
       "id": "pilgerbogen",
       "name": "Pilgerbogen",
-      "model": "pilgrim_arch",
+      "model": "pilgrim_arch", "material": "stone",
       "at": [-22, 104],
       "yaw": 1.2,
       "integrity": 130,
@@ -4883,7 +4883,26 @@
       ],
       "kind": "haus",
       "yard": {"at": [11, 27], "entries": [[-12, -22], [18, -18]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
-    }
+    },
+    {"id": "obststand_1", "name": "Obststand", "model": "fruit_stall", "at": [-46, 101.5], "yaw": 3.1416, "integrity": 60, "reach": 2, "solid": [{"at": [0, 0], "half": [1.4, 0.9], "height": 2.0}], "ruin": [], "kind": "inventar"},
+    {"id": "obststand_2", "name": "Obststand", "model": "fruit_stall", "at": [-26, 56], "yaw": 0, "integrity": 60, "reach": 2, "solid": [{"at": [0, 0], "half": [1.4, 0.9], "height": 2.0}], "ruin": [], "kind": "inventar"},
+    {"id": "obststand_3", "name": "Obststand", "model": "fruit_stall", "at": [-65.5, 64], "yaw": 1.5708, "integrity": 60, "reach": 2, "solid": [{"at": [0, 0], "half": [1.4, 0.9], "height": 2.0}], "ruin": [], "kind": "inventar"},
+    {"id": "toepferstand_1", "name": "Toepferstand", "model": "pottery_stall", "at": [-57, 56], "yaw": 0, "integrity": 60, "reach": 2, "solid": [{"at": [0, 0], "half": [1.4, 0.9], "height": 2.0}], "ruin": [], "kind": "inventar"},
+    {"id": "toepferstand_2", "name": "Toepferstand", "model": "pottery_stall", "at": [-31, 102.5], "yaw": 3.1416, "integrity": 60, "reach": 2, "solid": [{"at": [0, 0], "half": [1.4, 0.9], "height": 2.0}], "ruin": [], "kind": "inventar"},
+    {"id": "toepferstand_3", "name": "Toepferstand", "model": "pottery_stall", "at": [-52.5, 64], "yaw": -1.5708, "integrity": 60, "reach": 2, "solid": [{"at": [0, 0], "half": [1.4, 0.9], "height": 2.0}], "ruin": [], "kind": "inventar"},
+    {"id": "backkarren_1", "name": "Backkarren", "model": "bakers_cart", "at": [-39, 65], "yaw": 1.5708, "integrity": 45, "reach": 2, "solid": [{"at": [0, 0], "half": [0.9, 0.5], "height": 1.1}], "ruin": [], "kind": "inventar"},
+    {"id": "backkarren_2", "name": "Backkarren", "model": "bakers_cart", "at": [-31, 113], "yaw": 3.1416, "integrity": 45, "reach": 2, "solid": [{"at": [0, 0], "half": [0.9, 0.5], "height": 1.1}], "ruin": [], "kind": "inventar"},
+    {"id": "backkarren_3", "name": "Backkarren", "model": "bakers_cart", "at": [-35, 68.5], "yaw": 0, "integrity": 45, "reach": 2, "solid": [{"at": [0, 0], "half": [0.9, 0.5], "height": 1.1}], "ruin": [], "kind": "inventar"},
+    {"id": "blumenwagen_1", "name": "Blumenwagen", "model": "flower_wagon", "at": [-41.5, 101.5], "yaw": 1.5708, "integrity": 40, "reach": 2, "solid": [{"at": [0, 0], "half": [1.0, 0.7], "height": 1.2}], "ruin": [], "kind": "inventar"},
+    {"id": "blumenwagen_2", "name": "Blumenwagen", "model": "flower_wagon", "at": [-35.5, 74.5], "yaw": 0, "integrity": 40, "reach": 2, "solid": [{"at": [0, 0], "half": [1.0, 0.7], "height": 1.2}], "ruin": [], "kind": "inventar"},
+    {"id": "blumenwagen_3", "name": "Blumenwagen", "model": "flower_wagon", "at": [-61.5, 64], "yaw": -1.5708, "integrity": 40, "reach": 2, "solid": [{"at": [0, 0], "half": [1.0, 0.7], "height": 1.2}], "ruin": [], "kind": "inventar"},
+    {"id": "warenstapel_1", "name": "Warenstapel", "model": "goods_stack", "at": [-45, 68], "yaw": 0, "integrity": 35, "reach": 2, "solid": [{"at": [0, 0], "half": [0.7, 0.65], "height": 1.2}], "ruin": [], "kind": "inventar"},
+    {"id": "warenstapel_2", "name": "Warenstapel", "model": "goods_stack", "at": [-49.5, 106], "yaw": 0.5, "integrity": 35, "reach": 2, "solid": [{"at": [0, 0], "half": [0.7, 0.65], "height": 1.2}], "ruin": [], "kind": "inventar"},
+    {"id": "warenstapel_3", "name": "Warenstapel", "model": "goods_stack", "at": [-57, 71], "yaw": 1.2, "integrity": 35, "reach": 2, "solid": [{"at": [0, 0], "half": [0.7, 0.65], "height": 1.2}], "ruin": [], "kind": "inventar"},
+    {"id": "warenstapel_4", "name": "Warenstapel", "model": "goods_stack", "at": [-26, 64.5], "yaw": 0.3, "integrity": 35, "reach": 2, "solid": [{"at": [0, 0], "half": [0.7, 0.65], "height": 1.2}], "ruin": [], "kind": "inventar"},
+    {"id": "kaffeetische_1", "name": "Kaffeetische", "model": "cafe_corner", "at": [-31, 109.5], "yaw": 0, "integrity": 35, "reach": 2, "solid": [{"at": [0, 0], "half": [1.0, 0.4], "height": 0.75}], "ruin": [], "kind": "inventar"},
+    {"id": "kaffeetische_2", "name": "Kaffeetische", "model": "cafe_corner", "at": [-35.5, 98.5], "yaw": 0.6, "integrity": 35, "reach": 2, "solid": [{"at": [0, 0], "half": [1.0, 0.4], "height": 0.75}], "ruin": [], "kind": "inventar"},
+    {"id": "kaffeetische_3", "name": "Kaffeetische", "model": "cafe_corner", "at": [-30.5, 60], "yaw": 1.5708, "integrity": 35, "reach": 2, "solid": [{"at": [0, 0], "half": [1.0, 0.4], "height": 0.75}], "ruin": [], "kind": "inventar"}
   ],
   "colossus": {
     "id": "schwarze_messe",

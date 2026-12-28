@@ -124,9 +124,12 @@ Eine Botgruppe aus fuenf unverwundbaren Helden braucht fuer einen ganzen Zug je 
 `structures` kennt zwei Arten, beide mit den Zustaenden heil, beschaedigt, schwer beschaedigt, zerstoert, im Bau, wiederhergestellt:
 
 1. `model`: gesetzte Bauwerke mit eigenen Modellen je Zustand (`tools/blender/structures/<bezirk>.py`, Endungen `_intact` ...).
+   `"kind": "inventar"` sind Marktstaende, Karren und Tische: Sie zerbrechen und erstehen neu, brauchen aber keinen Hof (`yard`) und werden nie Ereignisort.
 2. `building`: ein **echtes Haus der Karte** (Name aus `scene.json`) oder ein Wahrzeichen (`prop_<name>`). Der Renderer schneidet es an einer
    gezackten Bruchkante ab (`RuinCut`, `RUINS` in `shaders_pbr.hpp`), die Kollision oberhalb der Ruine verschwindet, Bewohner fliehen, Tueren sind zu.
    `rubble` sind die Schutthaufen, `scaffold` die Gerueste, `ruin` die Kollision der Ruine.
+
+`material` (`stone`, `metal`, `wood`, `glass`) nennt, wie ein gesetztes Bauwerk klingt, wenn man es trifft; ohne Angabe Metall, bei `inventar` Holz, bei Haeusern Stein.
 
 Die Truemmermodelle baut `tools/blender/structures/titan_parts.py`. Hoechstens 160 Haeuser sind gleichzeitig angeschnitten (`MAX_RUINS`).
 

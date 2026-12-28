@@ -10,6 +10,7 @@
 
 #include "engine/audio/sounds.hpp"
 #include "game/content/appearance.hpp"
+#include "game/content/body_material.hpp"
 #include "game/content/element_effects.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/floor_kind.hpp"
@@ -241,13 +242,47 @@ inline bool cutsWithBlade(AttackStyle style, int step) {
 }
 
 struct StruckBody {
-    bool machine = false, armoured = false;
+    BodyMaterial material = BodyMaterial::Flesh;
+    bool guarded = false;
+    float scale = 1;
 };
 
 inline mm::Sfx materialHit(const StruckBody& body, bool blade) {
-    if (body.machine) return mm::Sfx::HitAutomaton;
-    if (body.armoured) return mm::Sfx::HitMetal;
+    if (body.guarded) return mm::Sfx::HitMetal;
+    switch (body.material) {
+        case BodyMaterial::Plate: return mm::Sfx::HitMetal;
+        case BodyMaterial::Machine: return mm::Sfx::HitAutomaton;
+        case BodyMaterial::Wood: return mm::Sfx::HitWood;
+        case BodyMaterial::Plant: return mm::Sfx::HitPlant;
+        case BodyMaterial::Stone: return mm::Sfx::HitStone;
+        case BodyMaterial::Spirit: return mm::Sfx::HitSpirit;
+        case BodyMaterial::Hull: return mm::Sfx::HitHull;
+        case BodyMaterial::Flesh: break;
+    }
     return blade ? mm::Sfx::HitBlade : mm::Sfx::HitFlesh;
+}
+
+/** Bigger bodies answer deeper. */
+inline float hitPitch(float scale) { return std::clamp(1.2f - 0.2f * scale, 0.72f, 1.08f); }
+
+struct WallCue {
+    mm::Sfx sfx = mm::Sfx::HitStone;
+    float gain = 0.75f;
+    bool ricochet = false;
+};
+/** What a wall, prop or the ground answers to a shot or to a blow that meets nobody. */
+inline WallCue wallHit(FloorKind struck, bool shot) {
+    switch (struck) {
+        case FloorKind::Metal: return shot ? WallCue{mm::Sfx::Ricochet, 0.7f} : WallCue{mm::Sfx::HitMetal, 0.7f};
+        case FloorKind::Wood: return {mm::Sfx::HitWood, 0.8f};
+        case FloorKind::Glass: return {mm::Sfx::HitGlass, 0.7f};
+        case FloorKind::Grass:
+        case FloorKind::Dirt: return {mm::Sfx::HitEarth, 0.7f};
+        case FloorKind::Water: return {mm::Sfx::StepWater, 0.7f};
+        case FloorKind::Stone:
+        case FloorKind::Unknown: break;
+    }
+    return {mm::Sfx::HitStone, 0.75f, shot};
 }
 
 inline mm::Sfx stepSound(FloorKind floor, FloorKind usual) {
@@ -256,6 +291,7 @@ inline mm::Sfx stepSound(FloorKind floor, FloorKind usual) {
         case FloorKind::Wood: return mm::Sfx::StepWood;
         case FloorKind::Dirt: return mm::Sfx::StepDirt;
         case FloorKind::Water: return mm::Sfx::StepWater;
+        case FloorKind::Glass:
         case FloorKind::Stone: return mm::Sfx::StepCobble;
         default: return mm::Sfx::StepGrass;
     }

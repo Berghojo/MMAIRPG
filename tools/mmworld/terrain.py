@@ -282,7 +282,8 @@ class Terrain:
             l.h[sj, si] = H
             l.ceil[sj, si] = C
 
-    def grade_polygon(self, poly, y, margin=0.6, shoulder=0.0, dig_only=False, under=0.18, record=True, hole=False):
+    def grade_polygon(self, poly, y, margin=0.6, shoulder=0.0, dig_only=False, under=0.18, record=True, hole=False, narrowed=None):
+        """`narrowed(x, z)` gives the shoulder width at a place where it is less than `shoulder`."""
         poly = np.asarray(poly, np.float64)
         ring = [tuple(p) for p in poly]
         if record:
@@ -303,8 +304,9 @@ class Terrain:
             C[core] = np.minimum(C[core], target)
             H[core] = np.minimum(H[core], target) if dig_only else np.minimum(target, C[core])
             if shoulder > 0:
-                band = (~core) & (d < reach)
-                w = smoothstep(m, reach, d)
+                outer = reach if narrowed is None else m + narrowed(X, Z)
+                band = (~core) & (d < outer)
+                w = smoothstep(m, outer, d)
                 H[band] = (y + (N - y) * w)[band]
             H = np.minimum(H, C)
             l.h[win] = H

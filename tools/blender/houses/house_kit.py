@@ -13,6 +13,7 @@ import sys
 TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, TOOLS)
 
+import fit_masonry  # noqa: E402
 from mmworld import ASSETS, TEX_DIR, kit  # noqa: E402,F401
 from mmworld.glb import write_glb  # noqa: E402
 from mmworld.mesh import Mesh  # noqa: E402,F401
@@ -185,6 +186,7 @@ def write_pieces(pieces):
     for (style, name), mesh in pieces.items():
         path = os.path.join(KIT_DIR, style, f"{name}.glb")
         print(f"{style}/{name}: {write_glb(path, mesh, TEX_DIR, textures)} triangles, {len(mesh.parts)} materials")
+        fit_masonry.refit(path)
         paths.append(path)
     if os.environ.get("MM_PREVIEW"):
         import house_preview

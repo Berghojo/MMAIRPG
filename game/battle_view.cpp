@@ -253,6 +253,19 @@ void Game::smearHero(const Actor& hero, float actionTime, const Skeleton& skelet
     for (Mat4& bone : world) bone = stretch * bone;
 }
 
+void Game::swingHem(const Actor& a, ActorFx& fx) const {
+    constexpr float STIFFNESS = 95.0f, DAMPING = 9.0f, TRAIL_SECONDS = 0.050f, LONGEST = 0.26f, LIFT = 0.35f, BREEZE = 0.022f, LONGEST_STEP = 0.033f;
+    const float dt = std::min(frameDt_, LONGEST_STEP);
+    const Vec2 trail = a.anim.velocity * -TRAIL_SECONDS;
+    const float gust = BREEZE * env_.windStrength * (0.6f + 0.4f * std::sin(float(window_.time()) * 1.3f + float(a.id)));
+    Vec3 wanted{trail.x + env_.windDir.x * gust, 0.0f, trail.y + env_.windDir.y * gust};
+    const float reach = length(wanted);
+    if (reach > LONGEST) wanted = wanted * (LONGEST / reach);
+    wanted.y += LIFT * std::hypot(wanted.x, wanted.z);
+    fx.hemVelocity = fx.hemVelocity + ((wanted - fx.hem) * STIFFNESS - fx.hemVelocity * DAMPING) * dt;
+    fx.hem = fx.hem + fx.hemVelocity * dt;
+}
+
 void Game::leaveAfterimage(const Actor& hero, size_t firstInstance, int boneBase) {
     if (!drama_.drawsAfterimages() || !dramatic(hero)) return;
     const bool rushing = !hero.anim.diving && heroRush() > 0;
@@ -269,6 +282,7 @@ void Game::leaveAfterimage(const Actor& hero, size_t firstInstance, int boneBase
     for (DynamicInstance& piece : image.pieces) {
         if (piece.shadowMesh.indexCount > 0) piece.mesh = piece.shadowMesh;
         piece.castsShadow = false;
+        piece.flowing = false;
         piece.material = AFTERIMAGE_MATERIAL;
         piece.albedo = image.ink;
         piece.detailLayer = piece.surfaceLayer = -1;
@@ -302,6 +316,7 @@ void Game::addSpirit(const Actor& a, size_t firstInstance, int boneBase) {
         if (piece.boneBase >= 0) piece.boneBase = int(bodyEnd);
         else piece.model = tower * piece.model;
         piece.castsShadow = false;
+        piece.flowing = false;
         piece.material = SPIRIT_MATERIAL;
         piece.albedo = ink;
         piece.emissive = grown * left * (a.fx.shield > 0 ? 1.0f : BROKEN);

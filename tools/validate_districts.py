@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mmworld.surface import WalkSurface, WallFeet  # noqa: E402
 
 DISTRICTS = ("innenstadt", "industriebezirk", "hafenviertel", "dietiefe", "wissenschaftsbezirk", "aussenbezirk", "atoxic")
-PROP_RECORD = struct.Struct("<HBB10fib3x")
+PROP_RECORD = struct.Struct("<HBB10fi3bx")
 STREET_NODE = 0
 STREET_EDGE = 1
 MIN_STREET_WIDTH = 5.0
@@ -35,12 +35,14 @@ FLYING = {"airship"}
 UNDERGROUND = {"tunnel"}
 AFLOAT = {"ship", "breakwater_bastion", "lighthouse_harbor", "drydock_arch", "harbor_gantry_crane", "city_wall_tower",
           "river_gate"}
-OVERHEAD = {"lantern_arch", "overhead_garland"}
+OVERHEAD = {"lantern_arch", "overhead_garland", "wall_ivy"}
+GROUND_DRESSING = ("gully_grate", "manhole_cover", "litter_", "crack_weeds")
 BIG_HEIGHT = 12.0
 GROUND_TOLERANCE = 0.6
 WALL_SAMPLE, WALL_OUTSIDE = 1.0, 0.45
 FOUNDATION_GAP = 0.15
 DOOR_DROP = 0.45
+DECK_REACH_UP = 0.1
 DOOR_WAY = tuple(0.3 * k for k in range(24))
 BASE_SLAB_HEIGHT = 3.0
 STREET_CLEARANCE = 0.5
@@ -201,6 +203,10 @@ class District:
         x, y, z = prop["pos"]
         self.findings[check].append(f"{prop['kind']} bei ({x:.0f}, {y:.1f}, {z:.0f}) {detail}".rstrip())
 
+    def lies_flat(self, p):
+        """Grates, covers and litter belong on the paving, right up to the walls."""
+        return p["kind"].startswith(GROUND_DRESSING)
+
     def is_tree(self, p):
         return p["kind"].startswith(TREES)
 
@@ -237,6 +243,8 @@ class District:
 
     def check_props_in_houses(self):
         for p in self.standing():
+            if self.lies_flat(p):
+                continue
             area = max((self.houses[k].intersection(p["base"]).area for k in self.house_tree.query(p["base"])
                         if self.scene["buildings"][k]["roofY"] > p["foot"] + 1.0), default=0.0)
             if area > 0.15 * p["base"].area and area > 0.05:
@@ -259,11 +267,17 @@ class District:
             if p["kind"] in AFLOAT or self.over_water(p) is not None:
                 continue
             x, y, z = p["pos"]
-            gap = p["foot"] - self.surface(x, z, y)
+            gap = p["foot"] - max(self.surface(x, z, y), self.walkable(x, z, y + DECK_REACH_UP))
             if gap > GROUND_TOLERANCE * 0.5:
                 self.report("Objekt schwebt", p, f"{gap:.1f} m")
-            elif y - self.surface(x, z, y) < -GROUND_TOLERANCE:
+            elif y - self.lowest_edge(p) < -GROUND_TOLERANCE:
                 self.report("Objekt versinkt im Boden", p, f"{surface_text(y - self.surface(x, z, y))}")
+
+    def lowest_edge(self, p):
+        """Ground at the downhill edge of a piece: an upright one on a slope stands there and is let into the ground uphill."""
+        x, y, z = p["pos"]
+        edge = [self.surface(px, pz, y) for px, pz in p["base"].exterior.coords]
+        return min(self.surface(x, z, y), *edge)
 
     def surface(self, x, z, y):
         """Highest walkable surface next to height y: the terrain or a street or house floor around the point."""
@@ -448,7 +462,7 @@ class District:
 
     def check_street_furniture(self):
         for p in self.standing():
-            if p["big"] and not self.is_tree(p) or p["kind"] in PASSABLE:
+            if p["big"] and not self.is_tree(p) or p["kind"] in PASSABLE or self.lies_flat(p):
                 continue
             spot = Point(p["pos"][0], p["pos"][2])
             for k in self.street_tree.query(spot.buffer(4.0)):

@@ -72,7 +72,7 @@ public:
     bool supportHeight(float x, float z, float refY, float maxStepUp, float footRadius, float& outY, Vec3* outNormal = nullptr) const;
     uint8_t floorMaterial(Vec3 feet, float reach) const;
     Vec3 resolveCapsule(Vec3 feetPos, float radius, float height) const;
-    bool raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT, Vec3* outNormal = nullptr) const;
+    bool raycast(Vec3 origin, Vec3 dir, float maxDist, float& outT, Vec3* outNormal = nullptr, uint8_t* outMaterial = nullptr) const;
     void setOverlay(std::shared_ptr<const MeshCollisionBvh> overlay) { overlay_ = std::move(overlay); }
     void setRazed(std::vector<RazedBuilding> razed) { razed_ = std::move(razed); }
 
@@ -105,7 +105,7 @@ private:
     void materialLocal(Vec3 feet, float ceilY, float& bestY, uint8_t& material) const;
     void terrainMaterial(Vec3 feet, float ceilY, float& bestY, uint8_t& material) const;
     bool pushLocal(Vec3& p, float radius, float yMin, float yMax, uint8_t mask) const;
-    bool rayLocal(Vec3 origin, Vec3 dir, uint8_t mask, float& bestT, Vec3& bestN) const;
+    bool rayLocal(Vec3 origin, Vec3 dir, uint8_t mask, float& bestT, Vec3& bestN, uint8_t& material) const;
 
     std::vector<CollisionTri> tris_;
     std::vector<int> indices_;

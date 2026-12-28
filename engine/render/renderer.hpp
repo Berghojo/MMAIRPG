@@ -76,6 +76,8 @@ struct DynamicInstance {
     float seed = 0;
     /** >= 0: skinned mesh, its bone indices start here in Renderer::bones (`model` is ignored). */
     int boneBase = -1;
+    /** The matrix in front of the palette holds the drift of hanging cloth (its translation, metres at the hem). */
+    bool flowing = false;
     int detailLayer = -1;
     bool hideUnderwear = false;
     float muscleRelief = 0;
@@ -208,6 +210,8 @@ struct RenderSettings {
     bool playtestLighting = false;
     float playtestAmbient = 1.0f;
     float glassInteriorDistance = 140.0f;
+    /** How many of the lamps nearest to the hero cast shadows at night. */
+    int lampShadows = 3;
     /** Scales the distances at which streamed buildings, decoration and interiors appear. */
     float worldDetail = 1.0f;
     /** Streamed models with a smaller radius on screen (internal pixels) are left out. */
@@ -438,6 +442,7 @@ private:
     void drawGlass(const FrameState& f);
     PbrList pbrMainList_, pbrGlassList_;
     std::array<PbrList, CASCADES> pbrShadowList_;
+    std::array<PbrList, LAMP_SHADOWS> pbrLampList_;
     std::vector<PbrEntry> pbrSortScratch_;
     std::vector<Vec4> pbrExtras_;
     std::vector<PlacedModel> prevPbrModels_;
@@ -487,6 +492,13 @@ private:
     std::array<Mat4, CASCADES> cascadeMat_;
     std::array<float, CASCADES> cascadeEnd_{}, cascadeTexel_{};
     std::array<Frustum, CASCADES> cascadeFrustum_;
+    void createLampShadows();
+    void chooseShadowLamps(const Environment& env, const FrameState& f);
+    void renderLampShadows();
+    GpuTexture lampShadowMap_;
+    std::array<std::unique_ptr<FrameTarget>, LAMP_SHADOWS> lampShadowFbo_;
+    std::array<Mat4, LAMP_SHADOWS> lampMat_;
+    std::array<Frustum, LAMP_SHADOWS> lampFrustum_;
     bool forceCascades_ = true;
     Vec3 lastLightDir_{0, 1, 0};
     uint64_t frame_ = 0;

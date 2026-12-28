@@ -74,6 +74,8 @@ inline std::string gasSortCs(int maxVisible, int sortCap) {
 uniform int u_static;
 uniform int u_capacity;
 uniform float u_lampLevel;
+uniform vec4 u_shadowLamps[4];
+const float SAME_LAMP = 0.01;
 shared uint s_key[SORT_CAP];
 float noise1(float x) {
   float i = floor(x), f = fract(x);
@@ -112,7 +114,12 @@ void main() {
     float dip = smoothstep(0.78, 0.95, noise1(tm * 0.6 + seed * 3.7));
     float flick = 1.0 - l.colourFlicker.w * (0.42 * nz + 0.35 * dip);
     g_lights[i * 2u] = l.posRadius;
-    g_lights[i * 2u + 1u] = vec4(l.colourFlicker.rgb * (level * flick), 0.0);
+    float shadowMark = 0.0;
+    for (int k = 0; k < 4; k++) {
+      vec3 apart = u_shadowLamps[k].xyz - p;
+      if (u_shadowLamps[k].w > 0.0 && dot(apart, apart) < SAME_LAMP) shadowMark = float(k + 1) + 0.9 * u_shadowLamps[k].w;
+    }
+    g_lights[i * 2u + 1u] = vec4(l.colourFlicker.rgb * (level * flick), shadowMark);
   }
   if (t == 0u) g_lightCount.x = m;
 }

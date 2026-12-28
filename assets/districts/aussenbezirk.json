@@ -107,7 +107,7 @@
     {
       "id": "hof_erlen",
       "name": "Erlenhof",
-      "model": "farmhouse",
+      "model": "farmhouse", "material": "wood",
       "at": [176, 268],
       "yaw": 1.3,
       "integrity": 120,
@@ -120,7 +120,7 @@
     {
       "id": "hof_binsen",
       "name": "Binsenhof",
-      "model": "farmhouse",
+      "model": "farmhouse", "material": "wood",
       "at": [228, 262],
       "yaw": -1.4,
       "integrity": 120,
@@ -133,7 +133,7 @@
     {
       "id": "feldbruecke",
       "name": "Feldbruecke",
-      "model": "field_bridge",
+      "model": "field_bridge", "material": "wood",
       "at": [202, 292],
       "yaw": 0.1,
       "integrity": 100,

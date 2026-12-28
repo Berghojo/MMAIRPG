@@ -158,6 +158,23 @@ def author_swings():
                          for c, k, b in [(900, 1, 1), (1050, 2, 2), (800, 1, 3), (950, 2, 4)]], longest=0.45)
 
 
+def author_struck_materials():
+    sound('hit_wood', -14, [[layer(f'mw/wood_hit_0{w}', 0), layer(f'bfh/wood_hit_0{k}', -4), layer(f'hits/{two(h)}', -8, 0.9), layer(f'mw/wood_cracking_0{c}', -11, delay=0.02, length=0.3)]
+                            for w, k, h, c in [(1, 1, 21, 1), (3, 2, 22, 2), (5, 3, 27, 3), (7, 1, 28, 4), (9, 2, 24, 1)]], longest=0.6, fade=0.2)
+    sound('hit_plant', -14, [[layer(f'hits/{two(h)}', 0, 0.9), layer(f'tiny/wood-twigs-break-0{t}', -5, length=0.35), layer(f'tiny/apple-cut-0{a}', -4, 0.85), layer(f'wet/slime_{two(w)}', -10)]
+                             for h, t, a, w in [(12, 1, 1, 2), (13, 2, 2, 5), (16, 1, 3, 8), (18, 2, 1, 11), (15, 1, 2, 14)]], longest=0.5, fade=0.15)
+    sound('hit_stone', -14, [[layer('bfh/rock_hit_01', 0, p), layer(f'hits/{two(h)}', -6, 0.8), layer(f'bfh/rock_falling_0{f}', -9, delay=0.05, length=0.45)]
+                             for p, h, f in [(1.0, 21, 1), (0.88, 22, 3), (1.12, 27, 5), (0.94, 28, 7), (1.06, 24, 9)]], longest=0.7, fade=0.25)
+    sound('hit_spirit', -15, [[layer(f'bfh/glass_hit_0{g}', 0, p), layer(f'tiny/paralyzer-discharge-0{d}', -13, 1.4, length=0.18), layer(f'bfh/glass_falling_0{f}', -10, 1.3, delay=0.04, length=0.4), layer(f'hits/{two(h)}', -9)]
+                              for g, p, d, f, h in [(1, 0.8, 1, 1, 14), (2, 0.8, 2, 2, 10), (1, 0.95, 1, 3, 17), (2, 0.92, 2, 4, 23), (1, 0.7, 2, 1, 28)]], longest=0.7, fade=0.3)
+    sound('hit_hull', -13, [[layer('mw/metal_slam_01', 0, p), layer(f'bfh/metal_hit_0{m}', -3, 0.6), layer(f'mw/metal_sheet_0{t}', -10, 0.7, delay=0.02, length=0.6), layer(f'hits/{two(h)}', -4, 0.75)]
+                            for p, m, t, h in [(0.62, 1, 1, 19), (0.7, 3, 2, 22), (0.56, 5, 3, 20), (0.66, 6, 4, 24), (0.75, 2, 5, 21)]], longest=1.0, fade=0.45)
+    sound('hit_glass', -15, [[layer(f'bfh/glass_breaking_0{b}', 0), layer(f'bfh/glass_hit_0{g}', -4), layer(f'bfh/glass_falling_0{f}', -8, delay=0.08)]
+                             for b, g, f in [(1, 1, 1), (3, 2, 2), (4, 1, 3), (6, 2, 4)]], longest=0.9, fade=0.3)
+    sound('hit_earth', -16, [[layer(f'hits/{two(h)}', 0, 0.7), layer('tiny/soil-steps-01', -3, p, length=0.3), layer(f'bfh/rock_falling_0{f}', -13, 1.3, delay=0.04, length=0.3)]
+                             for h, p, f in [(21, 1.0, 2), (22, 0.88, 4), (27, 1.14, 6), (28, 0.94, 8)]], longest=0.5, fade=0.2)
+
+
 def author_hits():
     sound('hit_flesh', -13, [[layer(f'hits/{two(h)}', 0), layer(f'bfh/hit_{two(c)}', -7, hp=900), layer(f'splat/{two(w)}', -13, hp=300)]
                              for h, c, w in [(12, 4, 1), (13, 9, 2), (16, 3, 3), (18, 5, 4), (15, 8, 5), (11, 4, 6)]], longest=0.45)
@@ -170,6 +187,7 @@ def author_hits():
                                                 ('Norse Sword Katana Blade on Blade', 1, 'thud2', 29), ('Mace Sabre Blade', 0, 'thud3', 21)]], longest=0.6, fade=0.2)
     sound('hit_automaton', -14, [[layer(f'tiny/metal-hammer-hit-0{h}', 0, p, length=0.6), layer(f'bfh/metal_hit_0{m}', -3), layer(f'hits/{two(b)}', -5, 0.9), layer('steam/2', -20, delay=0.03, length=0.25)]
                                  for h, p, m, b in [(1, 0.9, 2, 21), (2, 1.05, 4, 22), (1, 1.05, 5, 27), (2, 0.9, 1, 28), (1, 0.8, 3, 24)]], longest=0.65, fade=0.25)
+    author_struck_materials()
     sound('cleaver_second_hit', -14, [[layer(f'hits/{two(h)}', 0, delay=0.07), layer(f'tiny/apple-cut-0{a}', -1, delay=0.07), layer(f'rpg80/blade_0{b}', -7, delay=0.07)]
                                       for h, a, b in [(14, 2, 2), (16, 3, 1), (10, 1, 3), (13, 2, 1)]], longest=0.55)
     sound('shield_bash', -13, [[layer(f'tiny/metal-hammer-hit-0{h}', -2, 0.75, length=0.5), layer(f'hits/{two(b)}', 0, 0.85), layer(f'mw/metal_slam_01', -3, p)]

@@ -20,12 +20,16 @@ import zlib
 
 import numpy as np
 
+from .terraces import cut_terraces
 from . import ASSETS, ENV_DIR, TEX_DIR, kit
 from .buildings import town_front_pieces, town_front_storey
 from .foundations import finish_foundations
 from .glb import write_glb
+from .ground_dressing import dress_ground
 from .landmarks import HAND_MODELLED_ARCHITECTURE, LANDMARKS
+from .leaning import packed, settle_on_slopes
 from .mesh import Mesh, Part
+from .paving import STREET_MATERIALS
 from .textures import MATERIALS, write_material_textures
 
 ALWAYS, EXTERIOR, DECO, INTERIOR, SHELL = 0, 1, 2, 3, 4
@@ -38,7 +42,7 @@ LANDMARK_PROPS = ("prop_statue", "prop_fountain", "prop_smokestack", "prop_crane
                   "prop_windmill", "prop_orrery", "prop_reactor", "prop_tunnel", "prop_koenigsdom",
                   "prop_kuppelpalast") + tuple(f"prop_{k}" for k in (*LANDMARKS, *HAND_MODELLED_ARCHITECTURE))
 INTERIOR_PREFIXES = ("floor", "stair_", "stairwell_")
-REC = struct.Struct("<HBB10fib3x")
+REC = struct.Struct("<HBB10fi3bx")
 
 
 def split_mesh(mesh, size=CHUNK):
@@ -390,6 +394,7 @@ def settle_props(d):
 
 def write_district(d):
     tex = write_material_textures(TEX_DIR)
+    cut_terraces(d)
     rel_dir = f"models/env/districts/{d.id}"
     out = os.path.join(ASSETS, rel_dir)
     map_dir = os.path.join(ASSETS, "maps", d.id)
@@ -402,11 +407,13 @@ def write_district(d):
         if f.startswith("terrain") and f.endswith(".png") or f in ("collision.glb", "navmesh.bin", "props.bin"):
             os.remove(os.path.join(map_dir, f))
 
-    d.terrain.recess_mesh(d.structure, ("cobble", "cobble_dark", "flagstone", "dirt", "planks", "iron"), clearance=0.10, min_ny=0.7)
+    d.terrain.recess_mesh(d.structure, ("dirt", "planks", "iron", *STREET_MATERIALS), clearance=0.10, min_ny=0.7)
     d.terrain.recess_mesh(d.collide, ("planks",), clearance=0.10, min_ny=0.5)
     materials, layers = d.terrain.export(map_dir, "terrain", d.ground_material, d.terrain_holes)
     settle_props(d)
-    finish_foundations(d)
+    ground_level = finish_foundations(d)
+    dress_ground(d, ground_level)
+    settle_on_slopes(d, ground_level)
     palette = Mesh()
     for k, name in enumerate(materials):
         palette.quad(name, (k, 0, 0), (k + 1, 0, 0), (k + 1, 0, 1), (k, 0, 1), facing=(0, 1, 0))
@@ -419,8 +426,8 @@ def write_district(d):
     def ground(x, z):
         return float(d.terrain.height(x, z))
 
-    def add(glb, flags, lod, pos, yaw, scale, anchor, building=-1, storey=-1):
-        records.append((glb, flags, lod, pos, yaw, scale, anchor, int(building), int(storey)))
+    def add(glb, flags, lod, pos, yaw, scale, anchor, building=-1, storey=-1, lean=(0.0, 0.0)):
+        records.append((glb, flags, lod, pos, yaw, scale, anchor, int(building), int(storey), packed(lean)))
 
     meshes = [("s", d.structure, "solid", ALWAYS), ("d", d.deco, "deco", EXTERIOR), ("c", d.collide, "collision", ALWAYS)]
     meshes += [(f"x{k}", m, "solid", ALWAYS) for k, m in enumerate(d.extra_meshes)]
@@ -457,7 +464,7 @@ def write_district(d):
             chunk_anchor[key] = (cx, ground(cx, cz), cz)
             add(rel, LAYER_FLAGS["shell"], SHELL, (0.0, 0.0, 0.0), 0.0, (1.0, 1.0, 1.0), chunk_anchor[key])
 
-    for inst in d.instances:
+    for k, inst in enumerate(d.instances):
         glb, pos, yaw, layer, scale, owner = inst[:6]
         storey = inst[6] if len(inst) > 6 else -1
         lod, mode = classify(glb, layer, owner)
@@ -469,13 +476,13 @@ def write_district(d):
         else:
             anchor = pos
         bld_idx = -1 if owner is None else int(owner)
-        add(glb, LAYER_FLAGS[layer], lod, pos, yaw, scale, anchor, bld_idx, storey)
+        add(glb, LAYER_FLAGS[layer], lod, pos, yaw, scale, anchor, bld_idx, storey, d.leans.get(k, (0.0, 0.0)))
 
     table = sorted({r[0] for r in records})
     index = {g: i for i, g in enumerate(table)}
     assert len(table) < 65536
-    raw = b"".join(REC.pack(index[glb], flags, lod, *pos, yaw, *scale, *anchor, building, storey)
-                   for glb, flags, lod, pos, yaw, scale, anchor, building, storey in records)
+    raw = b"".join(REC.pack(index[glb], flags, lod, *pos, yaw, *scale, *anchor, building, storey, *lean)
+                   for glb, flags, lod, pos, yaw, scale, anchor, building, storey, lean in records)
     with open(os.path.join(map_dir, "props.bin"), "wb") as f:
         f.write(b"MMP3" + struct.pack("<I", len(raw)) + zlib.compress(raw, 6))
 

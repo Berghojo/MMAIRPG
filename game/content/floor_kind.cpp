@@ -20,7 +20,10 @@ constexpr std::array FLOOR_NAMES{
     FloorName{"wooden", FloorKind::Wood},    FloorName{"painted_wooden", FloorKind::Wood},
     FloorName{"grass", FloorKind::Grass},    FloorName{"field", FloorKind::Grass},     FloorName{"straw", FloorKind::Grass},
     FloorName{"foliage", FloorKind::Grass},  FloorName{"dirt", FloorKind::Dirt},       FloorName{"ballast", FloorKind::Dirt},
-    FloorName{"water", FloorKind::Water}};
+    FloorName{"water", FloorKind::Water},    FloorName{"boards", FloorKind::Wood},     FloorName{"bark", FloorKind::Wood},
+    FloorName{"amber_window", FloorKind::Glass}, FloorName{"glass", FloorKind::Glass}, FloorName{"lamp_glow", FloorKind::Glass},
+    FloorName{"neon", FloorKind::Glass},     FloorName{"fungus", FloorKind::Grass},    FloorName{"fabric", FloorKind::Grass},
+    FloorName{"wallpaper", FloorKind::Stone}};
 }  // namespace
 
 FloorKind floorKindOf(const std::string& materialName) {

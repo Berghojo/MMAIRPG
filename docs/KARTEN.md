@@ -153,6 +153,18 @@ Rechnern.
   (`buildingContaining` & `MMP2`-Stockwerk-Tags).
 
 
+## Boden, Hang und Marktplatz (Stand 2026-12)
+
+- Strassen und Plaetze werden zuletzt gepflastert: Fahrbahn, Rinne, Bordstein, Gehweg, Schwellen auf steilen Gassen; Plaetze mit Randband
+  und Kompassrose. Vor Haustueren unter Strassenhoehe ist der Bordstein abgesenkt.
+- Steile Boeschungen aus Mauerwerk werden beim Schreiben der Karte zu Terrassen: 4 m hohe Stufen mit echten Mauern, Pfeilern, Abdeckung,
+  Gehweg und Pflanzen. Zu Strassen, Haeusern und Ereignisplaetzen hin laufen die Mauern aus.
+- Kleine Dinge am Hang (Kisten, Baenke, Karren ...) neigen sich mit dem Boden, Laternen, Baeume und andere aufrechte Dinge bleiben senkrecht und
+  sitzen an der Talseite im Boden (`tools/mmworld/leaning.py`).
+- Fugen richten sich nach den Kanten: Jede Mauerflaeche bekommt ganze Steinreihen, an Ecken laufen die Steine herum.
+- Der Marktplatz der Innenstadt ist gefuellt (Obst, Toepfe, Brot, Blumen, Warenstapel, Kaffeetische). Alles zerbricht im Kampf mit dem Titan und
+  wird danach wieder aufgebaut (`"kind": "inventar"` in `assets/districts/innenstadt.json`).
+
 ## Handmodellierte Hausteile (Stand 2026-12)
 Die am haeufigsten gesetzten Baukastenteile stammen aus `tools/blender/houses/`: `chimneys.py` (Schornsteine aller zwoelf
 Stile), `dormers.py` (Gauben aller Stile), `shopfronts.py` (`wall_shop_40`, `wall_door_40`, `wall_door_34` der neun Stile ohne

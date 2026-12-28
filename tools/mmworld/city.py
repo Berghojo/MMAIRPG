@@ -8,8 +8,10 @@ import math
 
 import numpy as np
 
+from .retaining import PARAPET, RetainingWall
+from .paving import PAVED, SQUARES, pave_square, pave_street
+
 WALL_THICK = 0.6
-PARAPET = 1.0
 CURB = 0.45
 CORRIDOR_MARGIN = 0.4
 SKYBRIDGE_END_TRIM = 1.0
@@ -184,7 +186,10 @@ class Street:
         self._cum = np.concatenate([[0.0], np.cumsum(self._seg)])
         self.length = float(self._cum[-1])
         d.terrain.grade_corridor(p2, y, width / 2 + 0.4, shoulder, blend_limit, under=0.24)
-        self._surface(material, curb)
+        if curb and material in PAVED:
+            d.deferred_paving.append(lambda: pave_street(d, self, material))
+        else:
+            self._surface(material, curb)
         if walls:
             d.deferred_walls.append(self._walls)
         self.nodes = self._nav([q[0] for q in junctions]) if nav else []
@@ -227,18 +232,20 @@ class Street:
             ground = terrain.heights(outer[:, 0], outer[:, 1])
             natural = np.array([terrain.natural_height(x, z) for x, z in outer])
             ground = np.maximum(ground, natural)
+            wall = RetainingWall(self.d)
             for i in range(len(self.pts) - 1):
                 mx = 0.5 * (edge[i][0] + edge[i + 1][0])
                 mz = 0.5 * (edge[i][1] + edge[i + 1][1])
                 if self.d.point_in_opening(mx, mz, skip_street=self):
+                    wall.gap()
                     continue
                 diff_a, diff_b = ground[i] - self.y[i], ground[i + 1] - self.y[i + 1]
                 if max(diff_a, diff_b) > 1.35:
-                    top_a, top_b = max(self.y[i] + 0.7, ground[i] + 0.25), max(self.y[i + 1] + 0.7, ground[i + 1] + 0.25)
-                    self.d.wall_segment(edge[i], edge[i + 1], self.y[i] - 0.5, self.y[i + 1] - 0.5, top_a, top_b, side * self.normals[i])
+                    wall.hold(edge[i], edge[i + 1], side * self.normals[i], self.y[i:i + 2], ground[i:i + 2])
                 elif min(diff_a, diff_b) < -1.35:
-                    self.d.wall_segment(edge[i], edge[i + 1], min(ground[i], self.y[i]) - 0.9, min(ground[i + 1], self.y[i + 1]) - 0.9,
-                                        self.y[i] + PARAPET, self.y[i + 1] + PARAPET, side * self.normals[i])
+                    wall.drop(edge[i], edge[i + 1], side * self.normals[i], self.y[i:i + 2], ground[i:i + 2])
+                else:
+                    wall.gap()
 
     def _link_junctions(self, junctions):
         for s, _, _, other, j in junctions:
@@ -270,7 +277,10 @@ class Street:
 
 def plaza(d, poly, y, material="flagstone", walls=True, rim="ashlar", nav_step=10.0, shoulder=5.0):
     d.terrain.grade_polygon(poly, y, margin=0.5, shoulder=shoulder, under=0.24)
-    d.structure.poly(material, [(x, y, z) for x, z in poly], facing=(0, 1, 0))
+    if material in SQUARES:
+        d.deferred_paving.append(lambda: pave_square(d, poly, y, material))
+    else:
+        d.structure.poly(material, [(x, y, z) for x, z in poly], facing=(0, 1, 0))
     if walls:
         ring = [tuple(p) for p in poly]
 
@@ -287,18 +297,22 @@ def plaza(d, poly, y, material="flagstone", walls=True, rim="ashlar", nav_step=1
                 if np.dot((a + b) / 2 - centre, nrm) < 0:
                     nrm = -nrm
                 steps = max(1, int(L / 2.0))
+                wall = RetainingWall(d, rim)
                 for k in range(steps):
                     p0, p1 = a + e * k / steps, a + e * (k + 1) / steps
                     mx, mz = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
                     if d.point_in_opening(mx, mz):
+                        wall.gap()
                         continue
                     q0, q1 = p0 + nrm * 1.5, p1 + nrm * 1.5
                     g0 = max(d.terrain.height(*q0), d.terrain.natural_height(*q0))
                     g1 = max(d.terrain.height(*q1), d.terrain.natural_height(*q1))
                     if max(g0, g1) - y > 1.35:
-                        d.wall_segment(p0, p1, y - 0.5, y - 0.5, max(y + 0.7, g0 + 0.25), max(y + 0.7, g1 + 0.25), nrm)
+                        wall.hold(p0, p1, nrm, (y, y), (g0, g1))
                     elif y - min(g0, g1) > 1.35:
-                        d.wall_segment(p0, p1, min(g0, y) - 0.9, min(g1, y) - 0.9, y + PARAPET, y + PARAPET, nrm, material=rim)
+                        wall.drop(p0, p1, nrm, (y, y), (g0, g1))
+                    else:
+                        wall.gap()
 
         d.deferred_walls.append(_emit_plaza_walls)
     xs = [q[0] for q in poly]

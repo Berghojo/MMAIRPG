@@ -753,12 +753,30 @@ TEST("Audio: jede Faehigkeit hat einen eigenen Klang beim Ausholen") {
     CHECK_EQ(int(casts.size()), int(game::ClassId::Count) * game::SKILL_SLOTS);
 }
 
+TEST("Audio: Mauern, Holz, Glas und Metall antworten verschieden auf Schuss und Schlag") {
+    using game::FloorKind;
+    std::set<Sfx> shots;
+    for (FloorKind wall : {FloorKind::Stone, FloorKind::Metal, FloorKind::Wood, FloorKind::Glass, FloorKind::Dirt, FloorKind::Water}) shots.insert(game::wallHit(wall, true).sfx);
+    CHECK_EQ(shots.size(), size_t(6));
+    CHECK(game::wallHit(FloorKind::Metal, false).sfx == Sfx::HitMetal);
+    CHECK(game::wallHit(FloorKind::Stone, true).ricochet && !game::wallHit(FloorKind::Stone, false).ricochet);
+    CHECK(game::wallHit(FloorKind::Unknown, false).sfx == Sfx::HitStone);
+    CHECK(game::floorKindOf("amber_window") == FloorKind::Glass);
+    CHECK(game::floorKindOf("boards_red") == FloorKind::Wood);
+}
+
 TEST("Audio: Treffer klingen nach Waffe und Ziel") {
     using game::AttackStyle;
-    CHECK(game::materialHit({true, true}, true) == Sfx::HitAutomaton);
-    CHECK(game::materialHit({false, true}, true) == Sfx::HitMetal);
-    CHECK(game::materialHit({false, false}, true) == Sfx::HitBlade);
-    CHECK(game::materialHit({false, false}, false) == Sfx::HitFlesh);
+    using game::BodyMaterial;
+    CHECK(game::materialHit({BodyMaterial::Machine}, true) == Sfx::HitAutomaton);
+    CHECK(game::materialHit({BodyMaterial::Plate}, true) == Sfx::HitMetal);
+    CHECK(game::materialHit({BodyMaterial::Flesh, true}, true) == Sfx::HitMetal);
+    CHECK(game::materialHit({BodyMaterial::Flesh}, true) == Sfx::HitBlade);
+    CHECK(game::materialHit({BodyMaterial::Flesh}, false) == Sfx::HitFlesh);
+    CHECK(game::materialHit({BodyMaterial::Wood}, true) == Sfx::HitWood);
+    CHECK(game::materialHit({BodyMaterial::Stone}, true) == Sfx::HitStone);
+    CHECK(game::materialHit({BodyMaterial::Spirit}, true) == Sfx::HitSpirit);
+    CHECK(game::hitPitch(0.7f) > game::hitPitch(1.0f) && game::hitPitch(1.0f) > game::hitPitch(1.8f));
     CHECK(game::cutsWithBlade(AttackStyle::SabreShield, 0) && !game::cutsWithBlade(AttackStyle::SabreShield, 2));
     CHECK(!game::cutsWithBlade(AttackStyle::LanternStaff, 0) && !game::cutsWithBlade(AttackStyle::Rifle, 0));
     CHECK(game::blowDuck(true, false) > game::blowDuck(false, true));
@@ -888,7 +906,9 @@ TEST("Audio: der Boden bestimmt den Schritt, unbekannter Boden nimmt den ueblich
     CHECK(game::floorKindOf("planks") == FloorKind::Wood);
     CHECK(game::floorKindOf("iron_rust") == FloorKind::Metal);
     CHECK(game::floorKindOf("water") == FloorKind::Water);
-    CHECK(game::floorKindOf("lamp_glow") == FloorKind::Unknown);
+    CHECK(game::floorKindOf("lamp_glow") == FloorKind::Glass);
+    CHECK(game::floorKindOf("c_placeholder") == FloorKind::Unknown);
+    CHECK(game::stepSound(FloorKind::Glass, FloorKind::Stone) == Sfx::StepCobble);
     CHECK(game::stepSound(FloorKind::Wood, FloorKind::Stone) == Sfx::StepWood);
     CHECK(game::stepSound(FloorKind::Unknown, FloorKind::Stone) == Sfx::StepCobble);
     CHECK(game::stepSound(FloorKind::Unknown, FloorKind::Grass) == Sfx::StepGrass);

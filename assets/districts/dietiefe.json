@@ -94,7 +94,7 @@
     {
       "id": "stapelhaus_sued",
       "name": "Stapelhaus Sued",
-      "model": "stacked_shack",
+      "model": "stacked_shack", "material": "wood",
       "at": [-12, 10],
       "yaw": 1.5708,
       "integrity": 110,
@@ -107,7 +107,7 @@
     {
       "id": "stapelhaus_nord",
       "name": "Stapelhaus Nord",
-      "model": "stacked_shack",
+      "model": "stacked_shack", "material": "wood",
       "at": [-11, -13],
       "yaw": 1.5708,
       "integrity": 110,
@@ -120,7 +120,7 @@
     {
       "id": "lampenhaus",
       "name": "Haus der Lampenmacher",
-      "model": "stacked_shack",
+      "model": "stacked_shack", "material": "wood",
       "at": [-8, -22],
       "yaw": 1.2,
       "integrity": 110,
@@ -133,7 +133,7 @@
     {
       "id": "haengesteg",
       "name": "Haengesteg",
-      "model": "rope_bridge",
+      "model": "rope_bridge", "material": "wood",
       "at": [-1, -20],
       "yaw": 1.25,
       "integrity": 90,
@@ -159,7 +159,7 @@
     {
       "id": "garkueche",
       "name": "Garkueche",
-      "model": "soup_kitchen",
+      "model": "soup_kitchen", "material": "wood",
       "at": [-9, -2],
       "yaw": 1.5708,
       "integrity": 80,

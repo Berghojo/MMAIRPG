@@ -18,6 +18,7 @@
 namespace mm {
 namespace {
 constexpr int BLOOM_LEVELS = 7;
+constexpr float FAINTEST_CASTING_LAMPS = 0.6f;
 constexpr int LUM_SIZE = 256;
 constexpr gl::GLuint STYLE_UBO = 4;
 constexpr float NOISE_SHIFT_PER_FRAME = 5.588238f;
@@ -217,6 +218,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     ring_ = std::make_unique<RingBuffer>(192u << 20, 3);
     setReflectionProbes({});
 
+    createLampShadows();
     createShadowMap(settings.shadowSize);
 
     using namespace shaders;
@@ -393,6 +395,54 @@ void Renderer::createShadowMap(int size) {
         shadowFbo_[size_t(i)]->setDrawBuffer(false);
     }
     forceCascades_ = true;
+}
+
+void Renderer::createLampShadows() {
+    TextureDesc d;
+    d.width = d.height = LAMP_SHADOW_SIZE;
+    d.layers = LAMP_SHADOWS;
+    d.format = gl::DEPTH_COMPONENT32F;
+    d.shadowCompare = true;
+    lampShadowMap_ = GpuTexture(d);
+    for (int i = 0; i < LAMP_SHADOWS; ++i) {
+        auto& target = lampShadowFbo_[size_t(i)];
+        target = std::make_unique<FrameTarget>();
+        target->attachDepth(lampShadowMap_, i);
+        target->setDrawBuffer(false);
+        target->clearDepth(1.0f);
+    }
+}
+
+void Renderer::chooseShadowLamps(const Environment& env, const FrameState& f) {
+    const bool cast = f.gasLights && settings.shadowsOn() && env.lampLevel > FAINTEST_CASTING_LAMPS;
+    const ShadowLamps& lamps = gaslight_->chooseShadows(focus, cast ? settings.lampShadows : 0);
+    for (size_t k = 0; k < lamps.size(); ++k) {
+        if (lamps[k].strength <= 0.0f) continue;
+        lampMat_[k] = lampShadowMatrix(lamps[k].pos);
+        lampFrustum_[k] = Frustum::fromMatrix(lampMat_[k]);
+    }
+}
+
+void Renderer::renderLampShadows() {
+    lampShadowMap_.bind(LAMP_SHADOW_UNIT);
+    const ShadowLamps& lamps = gaslight_->shadowLamps();
+    if (std::none_of(lamps.begin(), lamps.end(), [](const ShadowLamp& l) { return l.strength > 0.0f; })) return;
+    GpuScope g(timers_, "Laternenschatten");
+    gl::Enable(gl::POLYGON_OFFSET_FILL);
+    gl::PolygonOffset(1.5f, 2.0f);
+    gl::Disable(gl::CULL_FACE);
+    gl::DepthFunc(gl::LESS);
+    for (size_t k = 0; k < lamps.size(); ++k) {
+        if (lamps[k].strength <= 0.0f) continue;
+        lampShadowFbo_[k]->bind(LAMP_SHADOW_SIZE, LAMP_SHADOW_SIZE);
+        lampShadowFbo_[k]->clearDepth(1.0f);
+        if (!dynShadowList_.cmds.empty()) {
+            dynShadow_->use().setMat4("u_lightViewProj", lampMat_[k].data());
+            drawDynamic(dynShadowList_, 0, dynShadowList_.cmds.size(), dynShadowList_.tris);
+        }
+        drawPbrShadow(pbrLampList_[k], lampMat_[k].data());
+    }
+    gl::Disable(gl::POLYGON_OFFSET_FILL);
 }
 
 void Renderer::createTargets(int w, int h, int postW, int postH) {
@@ -612,6 +662,7 @@ void Renderer::render(Camera& cam, const Environment& unstyledEnv, float dt, con
 
     runCompute(cam, env, f);
     renderShadows(f);
+    renderLampShadows();
     shadowMap_.bind(6);
     if (steamActive()) {
         GpuScope g(timers_, "Dampf (Compute)");
@@ -668,6 +719,7 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
     gaslight_->configure(settings.gaslight, env.haze, volumetricSun);
     f.lampLevel = env.lampLevel;
     f.gasLights = !settings.studio && !settings.playtestLighting && gaslight_->lightsActive(dynamicLights.size(), env.lampLevel);
+    chooseShadowLamps(env, f);
     f.gasHaze = !settings.studio && !settings.playtestLighting && gaslight_->hazeActive() && (f.gasLights || volumetricSun);
     f.city = city_ && settings.city && !settings.studio && !settings.authoredScene;
 
@@ -753,6 +805,10 @@ constexpr int HAIR_MATERIAL = 9;
 constexpr int STANDING_STRIDE = 64;
 }
 
+constexpr float FLOWING_MARK = 0.25f;
+
+static float paletteStart(const DynamicInstance& d) { return float(d.boneBase) + (d.flowing ? FLOWING_MARK : 0.0f); }
+
 void Renderer::buildDynamicList(DynamicList& list, DynamicPass pass) {
     const bool shadow = pass == DynamicPass::Shadow;
     auto meshOf = [shadow](const DynamicInstance* d) -> const MeshHandle& { return shadow && d->shadowMesh.indexCount > 0 ? d->shadowMesh : d->mesh; };
@@ -768,7 +824,7 @@ void Renderer::buildDynamicList(DynamicList& list, DynamicPass pass) {
     list.data.reserve(list.sorted.size());
     for (const DynamicInstance* d : list.sorted) {
         if (shadow) {
-            list.data.push_back({d->model, {}, {0.0f, 0.0f, float(d->material), 0.0f}, {float(d->boneBase), -1.0f, 0.0f, 0.0f}, {}, {-1.0f, 0.0f, 0.0f, 0.0f}});
+            list.data.push_back({d->model, {}, {0.0f, 0.0f, float(d->material), 0.0f}, {paletteStart(*d), -1.0f, 0.0f, 0.0f}, {}, {-1.0f, 0.0f, 0.0f, 0.0f}});
             continue;
         }
         const bool detail = d->detailLayer >= 0 && d->detailLayer < skinLayers_;
@@ -779,7 +835,7 @@ void Renderer::buildDynamicList(DynamicList& list, DynamicPass pass) {
         const float bodyFlags = (bodyRelief ? 1.0f : 0.0f) + (muscle ? 2.0f * std::round(std::clamp(d->muscleRelief, 0.0f, 1.0f) * 255.0f) : 0.0f) +
                                 (d->hideUnderwear ? 512.0f : 0.0f);
         list.data.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material + STANDING_STRIDE * int(d->standing)), d->seed},
-                             {float(d->boneBase), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
+                             {paletteStart(*d), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
                              v4(d->lipColour, d->lips),
                              {relief ? float(d->surfaceLayer) : -1.0f, d->surfaceScale, d->surfaceDepth, bodyFlags}});
         if (d->pieceMask && !detail) {
@@ -1415,6 +1471,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.bloom = false;
             s.worldDetail = 0.9f, s.smallestPixels = 1.0f;
             s.bounceLight = false;
+            s.lampShadows = 0;
             s.terrainDetail = false;
             s.grassRadius = 16.0f, s.grassNearRadius = 6.0f, s.grassCell = 0.24f;
             s.vegetationLod = 0.35f, s.vegetationDistance = 0.6f, s.vegetationShadowLod1 = true;
@@ -1431,6 +1488,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.ssao = false;
             s.ssr = false;
             s.worldDetail = 0.95f, s.smallestPixels = 0.9f;
+            s.lampShadows = 0;
             s.terrainDetail = false;
             s.grassRadius = 24.0f, s.grassNearRadius = 8.0f, s.grassCell = 0.2f;
             s.vegetationLod = 0.55f, s.vegetationDistance = 0.75f, s.vegetationShadowLod1 = true;
@@ -1439,6 +1497,7 @@ RenderSettings RenderSettings::preset(Quality q) {
         case Quality::Medium:
             s.renderScale = 0.85f;
             s.worldDetail = 1.0f, s.smallestPixels = 0.8f;
+            s.lampShadows = 2;
             s.shadowSize = 1536;
             s.shadowPcfTaps = 12;
             s.vegetationShadowCascades = 3;
@@ -1453,6 +1512,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.shadowDistance = 400.0f;
             s.worldDetail = 1.25f, s.smallestPixels = 0.5f;
             s.glassInteriorDistance = 220.0f;
+            s.lampShadows = LAMP_SHADOWS;
             s.gaslight = {40, 480.0f, 384, 12, 4, 32768, false};
             break;
     }

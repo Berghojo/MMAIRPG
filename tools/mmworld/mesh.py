@@ -9,6 +9,7 @@ import math
 
 import numpy as np
 
+from .masonry import BONDS, fit_quad
 from .textures import MATERIALS
 
 UP = np.array([0.0, 1.0, 0.0])
@@ -49,8 +50,9 @@ class Part:
 
 
 class Mesh:
-    def __init__(self):
+    def __init__(self, fits_masonry=False):
         self.parts = {}
+        self.fits_masonry = fits_masonry
 
     def part(self, mat):
         if mat not in MATERIALS:
@@ -97,10 +99,15 @@ class Mesh:
         p = self.part(mat)
         base = len(p.pos)
         n = (nx, ny, nz)
+        fitted = fit_quad(mat, pts, (tx, ty, tz), (bx, by, bz)) if self.fits_masonry and mat in BONDS and uv_origin is None else None
+        if fitted:
+            p.uv.extend(fitted)
         for qx, qy, qz in pts:
             dx, dy, dz = qx - ox, qy - oy, qz - oz
             p.pos.append((qx, qy, qz))
             p.nrm.append(n)
+            if fitted:
+                continue
             p.uv.append(((dx * tx + dy * ty + dz * tz) * inv, -(dx * bx + dy * by + dz * bz) * inv))
         idx = p.idx
         for i in range(1, count - 1):

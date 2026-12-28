@@ -111,6 +111,8 @@ bool readFile(const std::string& path, std::string& out) {
     return bool(f);
 }
 
+constexpr float PROP_LEAN_STEP = 1.0f / 200.0f;
+
 void loadPropsBin(const std::string& path, const JsonValue& table, std::vector<AuthoredProp>& out) {
     std::string data;
     if (!readFile(path, data)) return;
@@ -151,6 +153,10 @@ void loadPropsBin(const std::string& path, const JsonValue& table, std::vector<A
             int8_t st = -1;
             std::memcpy(&bld, r + 44, 4);
             std::memcpy(&st, r + 48, 1);
+            int8_t lean[2] = {0, 0};
+            std::memcpy(lean, r + 49, 2);
+            pr.rotEuler.x = float(lean[0]) * PROP_LEAN_STEP;
+            pr.rotEuler.z = float(lean[1]) * PROP_LEAN_STEP;
             pr.building = bld;
             pr.storey = st;
         } else if (ver == 2) {

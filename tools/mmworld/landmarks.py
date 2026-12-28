@@ -1215,16 +1215,20 @@ HAND_MODELLED_ARCHITECTURE = (
     "cavern_drill_rig", "spore_cultivation_vat", "subterranean_relay_arch",
 )
 HAND_MODELLED_DECORATION = (
+    "square_candelabra",
+    "window_shutters_green", "window_shutters_blue", "window_shutters_red", "window_flowers_red", "window_flowers_white",
+    "guild_sign_key", "guild_sign_boot", "guild_sign_tankard", "guild_sign_pretzel", "guild_sign_cogwheel",
     "imperial_colonnade", "royal_carriage", "ladle_wagon", "pipe_bridge", "net_drying_rack", "whale_skeleton", "noodle_stall",
     "neon_gateway", "aether_orrery", "specimen_dome", "steam_harvester", "hay_wagon", "containment_coil", "crystal_lantern",
     "lantern_arch", "banner", "notice_board", "overhead_garland", "water_pump_fountain", "cargo_handcart", "street_shrine",
     "steam_grate_vent", "steam_boiler_unit", "flower_cart", "cafe_table_set", "aether_brazier", "dock_bollard_cluster",
     "park_pergola", "rural_cart_well", "street_clock_kiosk", "market_stall_cluster", "stall", "market_gazebo",
-    "fountain", "hedge_trimmed", "planter_botanical", "planter_atoxic", "planter_baroque", "planter_iron",
+    "fountain", "hedge_trimmed", "wall_ivy", "planter_botanical", "planter_atoxic", "planter_baroque", "planter_iron",
     "barrels", "bush_moss", "crane", "harbor_gantry_crane",
     "newspaper_kiosk", "fountain_bench_ring", "tool_rack_workbench", "coal_heap_barrow", "cargo_crate_stack", "lobster_pot_pile",
     "scrap_heap_shrine", "laundry_line_posts", "telescope_stand", "specimen_cabinet", "milk_churn_cart", "scarecrow_haystack",
     "crystal_sampler_station", "filter_mask_stand",
+    "gully_grate", "manhole_cover", "litter_leaves", "litter_papers", "litter_straw", "crack_weeds",
     "fungus_cluster", "mushroom_giant", "bush_coastal", "tree_a", "tree_b", "tree_c", "tree_autumn", "tree_soot",
     "tree_botanical", "tree_coastal", "cypress", "conifer",
 )

@@ -20,7 +20,7 @@ PLINTH_FROM, PLINTH_REACH, PLINTH_LEDGE = 0.45, 0.13, 0.10
 THRESHOLD_DROP = 0.02
 
 DOOR_HALF, LANDING_DEPTH, DOOR_LIP = 1.25, 1.8, 0.2
-STEPLESS_DROP, TILTED_DROP = 0.27, 0.55
+STEPLESS_DROP, TILTED_DROP = 0.27, 0.42
 DOOR_HEADROOM = 0.65
 RISER, TREAD, MOST_STEPS = 0.165, 0.31, 44
 MEETS, BRIDGED = 0.21, 11
@@ -266,3 +266,4 @@ def finish_foundations(d):
             if kind == "ohne Treppe":
                 print(f"  {b.name}: kein Platz fuer eine Treppe vor der Tuer")
     print(f"  {d.id}: Hauseingaenge {', '.join(f'{k} {v}' for k, v in sorted(tally.items()))}")
+    return ground

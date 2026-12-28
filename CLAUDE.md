@@ -43,6 +43,18 @@ README.md (German) describes features and architecture; this file covers how to 
   `tools/validate_districts.py` reports `Haus schwebt` and `Haustuer ohne Boden`.
 - A new street or square renumbers and moves lots, but `assets/districts/<id>.json` names its destructible houses by building. After such a change run
   `python -I tools/relink_district_houses.py --write`; the validator reports `Zerstoerbares Haus steht woanders`.
+- Streets and squares are paved last from cross sections (`tools/mmworld/paving.py`: carriageway, gutter, kerb, pavement, sills on steep lanes; squares with bands and a compass star), dressed by
+  `ground_dressing.py` (grates, covers, leaves, weeds). Terraces and street walls come from `retaining.py` (`RetainingWall`: piers, coping, railing), shutters, flower boxes and trade signs from
+  `house_dressing.py`. Squares carry `square_candelabra` rows inside and lamp posts along the edge (`furnish_plaza_life`).
+- Steep masonry ground inside a town is cut into terraces when the map is written (`tools/mmworld/terraces.py`, `cut_terraces`): 4 m steps along the contour lines with real walls, a paved walk and plants.
+  Streets, squares, houses, event spots and `keep_clear` stay as they are, so an embankment needs about 2 m of free ground per step; `grade_polygon(..., narrowed=)` gives it a different width per side.
+  The kerb is lowered in front of doors that lie below the street (`_before_sunken_door`, `paving.py`).
+- Props on slopes: `settle_on_slopes` (`tools/mmworld/leaning.py`, at the end of `write_district`) tilts the `LYING` kinds with the ground and sinks the `UPRIGHT` ones to their downhill edge. The lean travels as two bytes
+  of the prop record (`REC` in export.py, `PROP_RECORD` in validate_districts.py, `PROP_LEAN_STEP` in authored_scene.cpp: keep in step). A new prop kind that lies flat needs a row in `LYING`.
+- Ashlar and brick are painted in a strict half bond (`bond=True`, `brushwork.Stones`) and every face is fitted to it, so joints meet the edges and stones turn the corners (`tools/mmworld/masonry.py`, `BONDS`
+  mirrors rows, columns and tile size of `textures.py`). `Mesh(fits_masonry=True)` does it while building, `fit_masonry.refit(path)` for a finished `.glb`; every exporter calls it, a new exporter must too.
+  Glowing materials with `lamp` in their name are lamps (`PBR_LAMP`): the shaders treat every other glowing or glass surface as a house window that may be dark.
+  After changing a bonded texture or `BONDS` run `python -I tools/fit_masonry.py` over all pieces.
 - Street edge decoration comes from `VIGNETTES` (`tools/districts/common.py`): small hand-arranged groups per theme, `SAME_PIECE_GAP` keeps a striking piece
   rare. `tools/mmworld/stages.py` keeps it off event spots and titan fields: raiders must reach every objective (tests/test_events.cpp).
 - Town house fronts (Innenstadt) are hand-modelled in `tools/blender/houses/town_fronts.py [palace|residence|minster]` (`MM_PREVIEW=<dir>` renders)
@@ -233,6 +245,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
    29 sky, 30 sun slices, 31 lamps; extent, height, layer and slice counts are mirrored in GLSL. Background jobs read
    `authoredMap_.collision`: call `bounceField().invalidate()` before changing it, `setWorld(nullptr, ...)` before replacing it.
    Static world draws carry their building in `boneBase` as `-2 - building` (house tone in `weatherTown`).
+   Lamp shadows (engine/render/lamp_shadow.hpp, `lampShadow` in glsl.hpp): texture unit **32**, the nearest lamps cast (`RenderSettings::lampShadows`), the slot travels in `g_lights[..].w`.
+   Swinging hems: `DynamicInstance::flowing` puts one hem matrix in front of the bone palette, `paletteStart` marks it with a quarter; `hangsFree` in shaders_mesh.hpp picks the cloth.
    Gaslight (engine/render/gaslight.*, shaders_gaslight.hpp, `glsl::CLUSTERS`): SSBO 6 static lights,
    7 cluster lists, 8 visible lights, 9 steam particles; compute scratch SSBO 0 (dynamic lights) and
    image unit 0 (haze); texture unit 15 haze volume. `pointLights()` / `applyWetness()` call sites are
@@ -418,6 +432,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   bits 8 to 15), rubble and scaffolds are pieces from `titan_parts.py`. After a map rebuild check that the building names still exist (test 'Stadthaeuser
   stuerzen wirklich ein'). Look at it with `--bezirksphase <phase> --zerstoerung <0..1> --vorlauf <s> --weltzeit <x> --ui welt`; in the running game Ctrl+B
   wakes the titan, Ctrl+Shift+B skips to the next phase (`steerDistrictByHand`, district_view.cpp).
+- Market goods (stalls, carts, flower stands, cafe tables on the Innenstadt market) are `structures` of kind `inventar`: they break and are rebuilt like any set piece but need no `yard` and never become an event place.
+  Keep them clear of event spots, titan parts and trails. Solid props on a titan field belong there too, not into the static map.
 - A titan travels: `colossus.route` (`game/content/boss_route.*`) is a graph of nodes and one-way edges, `game/sim/boss_navigation.*` weighs and chooses edges from the
   district's flags, `game/sim/colossal_walk.cpp` moves it, sets feet and crushes houses within `girth` of its line. `way` is the titan's line, `trail` the heroes'
   path beside it; both are needed. Test 'jedes Bauteil ist vom Kampfplatz aus zu Fuss erreichbar' guards the arenas (`field`, `parts`), rerun it after map rebuilds.
@@ -499,6 +515,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Footsteps ask `MeshCollisionBvh::floorMaterial` for the drawn floor (`floorKindOf`, `game/content/floor_kind.*`, by material name; `c_*` collision chunks are placeholders and count as unknown).
   A new walkable kit material needs a row there. Enemy wind-ups sound by `EnemyAbilityKind` (`enemyWarning`, `enemyLanding`), rewards by `RewardNotice` kind (`rewardCue`).
 
+- What a blow or shot sounds like depends on what it strikes: `EnemyDef::body` (`BodyMaterial`, JSON `body`) through `materialHit`, walls and floors through `MeshCollisionBvh::raycast(..., outMaterial)` and `wallHit`
+  (sound_cues.hpp), set pieces through `material` in `assets/districts/*.json`. A new kit material needs a row in `floor_kind.cpp`, or it answers like stone.
 - The living world is a pure table in `game/sim/world_sounds.*` (tested): one-shots per district with pause, distance, hours and place (`Haunt`: sky, street, shore, a real workshop door), levels for
   the steady loops (townsfolk murmur by people nearby, waves by distance to `WaterMap`, birds by day, crickets by night) and the call at 0, 6, 12 and 18 o'clock. `game/world_sounds_view.cpp` plays them.
   Anything `madeByPeople` is silent while a titan is awake. Music follows district and night (`MusicDirector::moodOfDistrict`). Listen with `mix_bezirke.wav` from `mm_audiorender` (24 s per district, accents hurried).

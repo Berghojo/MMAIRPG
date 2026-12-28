@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "engine/core/vecmath.hpp"
+#include "game/content/floor_kind.hpp"
 #include "game/content/boss_route.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/maps.hpp"
@@ -85,6 +86,7 @@ struct EventSite {
 
 struct StructureDef {
     std::string id, name, kind, model;
+    FloorKind struck = FloorKind::Metal;
     EventSite yard;
     std::string building;
     mm::Vec2 half;

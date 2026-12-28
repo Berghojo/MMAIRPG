@@ -177,6 +177,7 @@ Aenderungen an einer Karte neu ausfuehren).
 | `id`, `name`, `rank` | `rank`: `common`, `specialist`, `elite`, `boss` |
 | `archetype` | `melee`, `ranged`, `magic` |
 | `model`, `scale`, `species` | GLB unter `assets/`, Groesse, Bewegungsstil (`human`, `ratfolk`, `automaton`) |
+| `body` | Woraus der Koerper ist, bestimmt den Klang eines Treffers: `flesh`, `plate`, `machine`, `wood`, `plant`, `stone`, `spirit`, `hull`; ohne Angabe Fleisch, bei Automaten Maschine |
 | `health`, `partyHealth` | Leben; Zuschlag je weiterem Gruppenmitglied in 60 m (0.6 = +60 %) |
 | `damage`, `defense` | Grundschaden; Verteidigung senkt Schaden um `defense / (defense + 60)` |
 | `poise` | Anteil des Lebens, der am Stueck verloren gehen muss, bis der Gegner zusammenzuckt |

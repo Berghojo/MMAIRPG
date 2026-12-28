@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "engine/core/vecmath.hpp"
+#include "game/content/body_material.hpp"
 #include "game/content/appearance.hpp"
 #include "game/sim/classes.hpp"
 #include "game/sim/enemy_anim.hpp"
@@ -157,6 +158,7 @@ struct EnemyDef {
     EnemyRank rank = EnemyRank::Common;
     EnemyArchetype archetype = EnemyArchetype::Melee;
     Species species = Species::Human;
+    BodyMaterial body = BodyMaterial::Flesh;
     float scale = 1;
     float health = 50, damage = 8, defense = 0, poise = 0;
     float walk = 1.6f, run = 4.2f;

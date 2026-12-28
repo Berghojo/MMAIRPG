@@ -315,7 +315,7 @@ vec3 styleRim(vec3 N, vec3 wp) {
 
 const int STANDING_CALM = 1, STANDING_HERO = 2, STANDING_FOE = 3;
 const vec3 HERO_RIM = vec3(1.0, 0.84, 0.58), FOE_RIM = vec3(1.0, 0.36, 0.20);
-const float DUSK_RIM = 0.16;
+const float DUSK_RIM = 0.16, NIGHT_RIM_NEAR = 0.95;
 const float CALM_GREY_SHARE = 0.30, CALM_LEVEL = 0.86;
 vec3 figureRim(int standing, vec3 N, vec3 wp) {
   if (standing < STANDING_HERO || playtestLighting() || u_weather.w > 0.5) return vec3(0.0);
@@ -324,7 +324,7 @@ vec3 figureRim(int standing, vec3 N, vec3 wp) {
   float grazing = 1.0 - clamp(dot(N, toCamera / distance), 0.0, 1.0);
   float band = smoothstep(0.52, 0.90, grazing) * (0.45 + 0.55 * smoothstep(-0.4, 0.6, N.y));
   float level = 0.10 + DUSK_RIM * u_misc.y + dot(skyRadiance(vec3(0.0, 1.0, 0.0), 5.0), vec3(0.2126, 0.7152, 0.0722)) * u_fog.w * 0.55 + dot(u_sunColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.05;
-  return (standing == STANDING_HERO ? HERO_RIM : FOE_RIM) * (band * level * mix(0.55, 1.0, smoothstep(5.0, 22.0, distance)));
+  return (standing == STANDING_HERO ? HERO_RIM : FOE_RIM) * (band * level * mix(mix(0.55, NIGHT_RIM_NEAR, u_misc.y), 1.0, smoothstep(5.0, 22.0, distance)));
 }
 vec3 calmed(int standing, vec3 albedo) {
   if (standing != STANDING_CALM) return albedo;
@@ -446,6 +446,22 @@ void shade(Surface s, vec3 wp, out vec3 direct, out vec3 ambient) {
 }
 
 // ---- GASLIGHT: clustered point lights (GGX, windowed inverse square, flicker baked in by the cull pass)
+layout(binding = 32) uniform sampler2DArrayShadow u_lampShadows;
+const float LAMP_SHADOW_NEAR = 0.6, LAMP_SHADOW_FAR = 30.0, LAMP_SHADOW_SPREAD = 3.2;
+const float LAMP_SHADOW_OFFSET = 0.05, LAMP_SHADOW_BIAS = 0.04, LAMP_SHADOW_TEXEL = 1.0 / 1024.0;
+float lampShadow(float mark, vec3 fromLamp, vec3 N) {
+  vec3 at = fromLamp + N * LAMP_SHADOW_OFFSET;
+  float down = -at.y - LAMP_SHADOW_BIAS;
+  if (down < LAMP_SHADOW_NEAR) return 1.0;
+  vec2 uv = at.xz / (-at.y * LAMP_SHADOW_SPREAD);
+  float rim = max(abs(uv.x), abs(uv.y));
+  if (rim > 0.98) return 1.0;
+  uv = uv * 0.5 + 0.5;
+  float depth = LAMP_SHADOW_FAR / (LAMP_SHADOW_FAR - LAMP_SHADOW_NEAR) * (1.0 - LAMP_SHADOW_NEAR / down);
+  float slot = floor(mark) - 1.0, softness = LAMP_SHADOW_TEXEL * 1.4, lit = 0.0;
+  for (int k = 0; k < 4; k++) lit += texture(u_lampShadows, vec4(uv + softness * vec2((k & 1) * 2 - 1, (k >> 1) * 2 - 1), slot, depth));
+  return mix(1.0, lit * 0.25, fract(mark) * (1.0 / 0.9) * smoothstep(0.98, 0.75, rim));
+}
 vec3 pointLights(vec3 wp, vec3 N, vec3 V, vec3 albedo, float rough, float metallic) {
   if (playtestLighting()) return vec3(0.0);
   float fade;
@@ -476,7 +492,9 @@ vec3 pointLights(vec3 wp, vec3 N, vec3 V, vec3 albedo, float rough, float metall
     float hood = smoothstep(0.72, 0.26, fromL.y);
     float post = smoothstep(-0.996, -0.88, fromL.y);
     float cookie = mix(1.0, cage * hood * post, smoothstep(0.2, 1.6, sqrt(d2)) * 0.75);
-    sum += (diff * (1.0 - F) + spec) * g_lights[li * 2u + 1u].rgb * (gasAtten(d2, r2) * NoL * cookie);
+    vec4 glow = g_lights[li * 2u + 1u];
+    if (glow.w > 0.5) cookie *= lampShadow(glow.w, wp - pr.xyz, N);
+    sum += (diff * (1.0 - F) + spec) * glow.rgb * (gasAtten(d2, r2) * NoL * cookie);
   }
   return sum * fade;
 }
