@@ -14,10 +14,12 @@
 #include "engine/render/camera.hpp"
 #include "engine/render/effect_shape.hpp"
 #include "engine/render/screen_drama.hpp"
+#include "engine/render/bounce_field.hpp"
 #include "engine/render/gaslight.hpp"
 #include "engine/render/grass.hpp"
 #include "engine/render/ibl.hpp"
 #include "engine/render/material_arrays.hpp"
+#include "engine/render/lod_fade.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/pbr_material.hpp"
 #include "engine/render/vegetation.hpp"
@@ -118,8 +120,16 @@ struct PbrDrawItem {
 
 constexpr uint32_t PBR_LOOMING = 2;
 constexpr uint32_t PBR_FOE = 4;
+constexpr uint32_t PBR_FADING = 8;
 constexpr int PBR_FLASH_SHIFT = 16, PBR_HEAT_SHIFT = 24;
 constexpr uint32_t PBR_ICE = 1u << 31;  // the heat bits say how far the body is frozen instead
+/** One model of the streamed world this frame; `item` stays owned by the world stream. */
+struct PbrSceneRef {
+    const PbrDrawItem* item = nullptr;
+    uint8_t ruin = 0, fade = FADE_SOLID;
+    bool castsShadow = true, shadowOnly = false;
+};
+
 constexpr uint8_t RUIN_ANY = 255;
 constexpr int MAX_RUINS = 160;
 
@@ -198,6 +208,13 @@ struct RenderSettings {
     bool playtestLighting = false;
     float playtestAmbient = 1.0f;
     float glassInteriorDistance = 140.0f;
+    /** Scales the distances at which streamed buildings, decoration and interiors appear. */
+    float worldDetail = 1.0f;
+    /** Streamed models with a smaller radius on screen (internal pixels) are left out. */
+    float smallestPixels = 0.7f;
+    bool occlusion = true;
+    /** Traced sky visibility and bounced sun and lamp light around the player (BounceField). */
+    bool bounceLight = true;
 
     bool shadowsOn() const { return shadows && !playtestLighting; }
     bool skinScatterOn() const { return skinScatter && !playtestLighting; }
@@ -259,6 +276,9 @@ public:
     void setPointLights(const std::vector<PointLight>& lights) { gaslight_->setLights(lights); }
     /** Steam vents: the particle pool is laid out once, simulated and lit in a compute shader. */
     void setSteamEmitters(const std::vector<SteamEmitter>& emitters) { gaslight_->setEmitters(emitters); }
+    BounceField& bounceField() { return *bounce_; }
+    /** Position of the sun between the baked day slices (0 .. BOUNCE_SUNS - 1). */
+    float bounceSlice = 0;
     BlowPicture blow;
     /** Per-frame extra lights (muzzle / furnace flashes), filled by the game before render(). */
     std::vector<PointLight> dynamicLights;
@@ -300,7 +320,7 @@ public:
     PbrMaterialLibrary& pbrMaterials() { return *pbrMaterials_; }
     IblEnvironment& ibl() { return *ibl_; }
     std::vector<PbrDrawItem> pbrItems;
-    std::vector<PbrDrawItem> staticPbrScene;
+    std::vector<PbrSceneRef> staticPbrScene;
     std::vector<RuinCut> ruins;
     Vec4 cameraCutaway{0.0f, 0.0f, 0.0f, 0.0f};
     std::function<float(float, float, float)> groundHeightFn;
@@ -324,8 +344,8 @@ private:
     };
     /** What the passes of one frame share. */
     struct FrameState {
-        int w = 0, h = 0, outW = 0, outH = 0;  // internal and window resolution
-        float dt = 0, time = 0, night = 0, camAlt = 0;
+        int w = 0, h = 0, postW = 0, postH = 0, outW = 0, outH = 0;
+        float dt = 0, time = 0, night = 0, dusk = 0, lampLevel = 0, camAlt = 0;
         bool city = false, gasLights = false, gasHaze = false;
         Vec3 lightTint{1, 1, 1};
     };
@@ -355,7 +375,9 @@ private:
     void renderForward(const Camera& cam, const std::vector<Particle>& particles, const FrameState& f);
     void renderPost(const Camera& cam, const FrameState& f);
     void uploadDrama(const Camera& cam) const;
-    void createTargets(int w, int h);
+    void createTargets(int w, int h, int postW, int postH);
+    static uint32_t jitterPhases(const FrameState& f);
+    float textureMipBias() const;
     void createShadowMap(int size);
     void computeCascades(const Camera& cam, Vec3 sunDir);
     void drawFullscreen();
@@ -363,36 +385,71 @@ private:
     bool steamActive() const;
 
     struct PbrInstanceGpu {
+        Vec4 row0, row1, row2;
+        int32_t boneBase, materialIdx, flags, extra;
+    };
+    struct PbrEntry {
+        uint64_t key;
+        const PbrDrawItem* item;
+        uint8_t ruin, fade;
+        bool ownItem;
+    };
+    struct PbrGroup {
+        uint32_t materialId, firstCommand, commandCount;
+        bool doubleSided, isCharacter, masked, solidCaster;
+    };
+    struct PbrBounds {
+        Vec4 center, half;
+    };
+    struct PbrList {
+        std::vector<PbrEntry> entries;
+        std::vector<PbrInstanceGpu> instances;
+        std::vector<DrawElementsCmd> commands;
+        std::vector<PbrGroup> groups;
+        std::vector<uint32_t> commandOf;
+        std::vector<PbrBounds> bounds;
+        size_t instanceOffset = 0, commandOffset = 0;
+        int64_t triangles = 0;
+    };
+    struct PlacedModel {
+        uint32_t mesh;
         Mat4 model;
-        Mat4 normalMat;
-        Vec4 dye0, dye1, dye2, dye3;
-        int32_t boneBase, materialIdx, flags, dyeMaskBits;
     };
-    struct PbrBatch {
-        MeshHandle mesh;
-        uint32_t materialId = 0;
-        uint32_t firstInstance = 0;
-        uint32_t instanceCount = 0;
-        bool doubleSided = false;
-        bool isCharacter = false;
-        uint8_t alphaMode = 0;
-    };
-    void preparePbr();
     enum class PbrPass { Main, Shadow, Glass };
+    void createPbrBuffers();
+    void createFarthestDepth(int w, int h);
+    void buildFarthestDepth();
+    void ensureInstanceNumbers(size_t count);
+    const Mat4* previousModel(const PbrDrawItem& d) const;
+    void rememberPbrModels();
+    int32_t pushPbrExtra(const PbrDrawItem& d, bool ownItem);
+    uint64_t pbrSortKey(const PbrDrawItem& d, uint8_t ruin, PbrPass pass) const;
+    void collectPbr(PbrList& list, PbrPass pass, int cascade);
+    void buildPbrList(PbrList& list, PbrPass pass, int cascade);
+    void preparePbr();
+    void bindPbrInstances(const PbrList& list);
     void applyRuins(Shader& shader) const;
-    void drawPbrBatches(const std::vector<PbrBatch>& batches, const std::vector<PbrInstanceGpu>& instances, size_t instanceBufferOffset, PbrPass pass);
+    void drawPbrShadow(const PbrList& list, const float* lightViewProj);
+    void drawPbrGroups(Shader& shader, const PbrList& list, gl::GLuint commands, size_t commandOffset, PbrPass pass);
+    void drawPbrDirect(Shader& shader, const PbrList& list, PbrPass pass);
+    void prepareOcclusionPasses(const PbrList& list);
+    void cullOccluded(const PbrList& list, const Mat4& occluderViewProj, float zNear, bool secondPass);
+    void drawPbrMain(const Camera& cam, int hasPrevBones, const FrameState& f);
     void drawGlass(const FrameState& f);
-    std::vector<const PbrDrawItem*> pbrSortedScratch_;
-    std::vector<PbrInstanceGpu> pbrMainInst_, pbrGlassInst_;
-    std::vector<PbrBatch> pbrMainBatches_, pbrGlassBatches_;
-    size_t pbrMainOffset_ = 0, pbrGlassOffset_ = 0;
-    std::array<std::vector<PbrInstanceGpu>, CASCADES> pbrShadowInst_;
-    std::array<std::vector<PbrBatch>, CASCADES> pbrShadowBatches_;
-    std::array<size_t, CASCADES> pbrShadowOffset_{};
+    PbrList pbrMainList_, pbrGlassList_;
+    std::array<PbrList, CASCADES> pbrShadowList_;
+    std::vector<PbrEntry> pbrSortScratch_;
+    std::vector<Vec4> pbrExtras_;
+    std::vector<PlacedModel> prevPbrModels_;
+    std::vector<DrawElementsCmd> occlusionCommands_;
+    Buffer instanceNumbers_, culledCommands_, visibleInstances_;
+    GpuTexture farthestDepth_;
+    bool occludersKnown_ = false;
+    std::unique_ptr<Shader> farthestDepth_s_, occlusionCull_;
 
     std::unique_ptr<IblEnvironment> ibl_;
     std::unique_ptr<PbrMaterialLibrary> pbrMaterials_;
-    std::unique_ptr<Shader> pbrMain_, pbrShadow_, pbrGlass_;
+    std::unique_ptr<Shader> pbrMain_, pbrShadow_, pbrShadowSolid_, pbrGlass_;
     gl::GLuint pbrVao_ = 0;
     Buffer probeSsbo_;
     Vec3 iblBounce_{0.18f, 0.14f, 0.10f};
@@ -413,6 +470,8 @@ private:
     std::unique_ptr<GrassSystem> grass_;
     std::unique_ptr<Atmosphere> atmosphere_;
     std::unique_ptr<Gaslight> gaslight_;
+    std::unique_ptr<BounceField> bounce_;
+    void setBounceUniforms(Shader& shader, float lampLevel) const;
     std::unique_ptr<RingBuffer> ring_;
     GpuTimers timers_;
     CpuProfiler cpu_;
@@ -434,13 +493,13 @@ private:
     double time_ = 0;
 
     static constexpr int HIZ_LEVELS = 6;
-    int width_ = 0, height_ = 0;
+    int width_ = 0, height_ = 0, postWidth_ = 0, postHeight_ = 0;
     int shadowSize_ = 0, activeCascades_ = 0, hizLevels_ = 1;
     bool aoCleared_ = false;
-    GpuTexture direct_, ambient_, gbuf_, velocity_, depth_, depthCopy_, hiz_, ao_, aoBlur_, ssgi_, ssgiBlur_, resolved_, sceneCopy_, lum_, exposure_, ldr_;
+    GpuTexture direct_, ambient_, gbuf_, velocity_, depth_, depthCopy_, hiz_, ao_, aoBlur_, ssgi_, ssgiBlur_, resolved_, sceneCopy_, lum_, exposure_, lens_, ldr_;
     std::array<GpuTexture, 2> taaHistory_;
     std::vector<GpuTexture> bloom_;
-    std::unique_ptr<FrameTarget> mainFbo_, depthCopyFbo_, aoFbo_, aoBlurFbo_, ssgiFbo_, ssgiBlurFbo_, resolveFbo_, sceneCopyFbo_, lumFbo_, ldrFbo_;
+    std::unique_ptr<FrameTarget> mainFbo_, depthCopyFbo_, aoFbo_, aoBlurFbo_, ssgiFbo_, ssgiBlurFbo_, resolveFbo_, sceneCopyFbo_, lumFbo_, lensFbo_, ldrFbo_;
     std::array<std::unique_ptr<FrameTarget>, 2> taaFbo_;
     std::vector<std::unique_ptr<FrameTarget>> bloomFbo_;
     Mat4 prevViewProj_;

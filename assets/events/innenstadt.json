@@ -21,7 +21,7 @@
       ]
     },
     {
-      "id": "rohrbruch",
+      "id": "rohrbruch", "theme": "dampf",
       "name": "Geborstene Dampfleitung",
       "map": "innenstadt",
       "announce": "Eine Dampfleitung ist geborsten!",
@@ -32,16 +32,16 @@
       "success": {"progress": -0.04},
       "failure": {"progress": 0.06},
       "sites": [
-        {"at": [16, 232], "entries": [[22, 8], [-22, -6], [4, -26]], "objectives": [[-9, 7], [12, 6], [0, -12]]},
-        {"at": [-92, 272], "entries": [[24, -10], [-20, -14], [6, 22]], "objectives": [[-12, 4], [10, 8], [2, -14]]},
-        {"at": [20, -505], "entries": [[26, 6], [-26, 10], [2, 26]], "objectives": [[-12, 0], [12, 0], [0, 14]]}
+        {"at": [16, 232], "entries": [[22, 8], [-22, -6], [4, -26]], "objectives": [[-9, 7], [12.0, 8.0], [0, -12]]},
+        {"at": [-92, 272], "entries": [[24, -10], [-20, -14], [7.2, 19.8]], "objectives": [[-12, 4], [10, 8], [2, -14]]},
+        {"at": [20, -505], "entries": [[26, 6], [-26, 10], [0.3, 25.0]], "objectives": [[-12, 0], [12, 0], [0, 14]]}
       ],
       "stages": [
         {"id": "ventile", "text": "Schliesse die drei Ventile", "goal": "valves", "time": 225, "waves": [{"delay": 8, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}]}
       ]
     },
     {
-      "id": "suppendieb",
+      "id": "suppendieb", "theme": "diebe",
       "name": "Der Suppendieb",
       "map": "innenstadt",
       "announce": "Haltet den Dieb! Er hat die Suppe!",
@@ -89,9 +89,9 @@
       "success": {"progress": -0.04},
       "failure": {"progress": 0.06},
       "sites": [
-        {"at": [16, 232], "entries": [[24, 14], [-28, 16], [20, -18]]},
-        {"at": [-92, 272], "entries": [[24, -10], [-20, -14], [6, 22]]},
-        {"at": [20, -505], "entries": [[26, 6], [-26, 10], [2, 26]]}
+        {"at": [16, 232], "entries": [[24, 14], [-28, 16], [14.7, -16.6]]},
+        {"at": [-92, 272], "entries": [[24, -10], [-20, -14], [7.2, 19.8]]},
+        {"at": [20, -505], "entries": [[26, 6], [-26, 10], [0.3, 25.0]]}
       ],
       "stages": [
         {"id": "huepfen", "text": "Zieh ihn mit Huepfen wieder auf", "goal": "jump", "time": 135, "amount": 15, "waves": [{"delay": 12, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}]}
@@ -117,7 +117,7 @@
       ]
     },
     {
-      "id": "maskenball",
+      "id": "maskenball", "theme": "maskerade",
       "name": "Masken im Senat",
       "map": "innenstadt",
       "announce": "Einige Gaeste wollen ihre Masken nicht abnehmen!",
@@ -136,7 +136,7 @@
       ]
     },
     {
-      "id": "staatskutsche",
+      "id": "staatskutsche", "theme": "maskerade",
       "name": "Die Staatskutsche",
       "map": "innenstadt",
       "announce": "Ein Anschlag auf die Staatskutsche! Bringt sie in Sicherheit!",
@@ -156,7 +156,7 @@
       ]
     },
     {
-      "id": "schwarze_kerzen",
+      "id": "schwarze_kerzen", "theme": "kult",
       "name": "Schwarze Kerzen",
       "map": "innenstadt",
       "announce": "Der Schwarzdampf-Bund hat Seelenlaternen in den Strassen aufgestellt!",
@@ -168,7 +168,7 @@
       "failure": {"flags": {"schrein_gewachsen": 1}, "progress": 0.08},
       "sites": [
         {"at": [-60, 80], "entries": [[25, 0], [-6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]},
-        {"at": [326, -187], "entries": [[-22, 12], [11, 19]], "objectives": [[-3, 13], [-11, -7], [6, 11]]},
+        {"at": [326, -187], "entries": [[-22.5, 10.1], [11, 19]], "objectives": [[-3, 13], [-11, -7], [6, 11]]},
         {"at": [60, 500], "entries": [[25, 0], [-25, 0], [5, 17]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
@@ -176,7 +176,7 @@
       ]
     },
     {
-      "id": "pilgerzug",
+      "id": "pilgerzug", "theme": "kult",
       "name": "Der Pilgerzug",
       "map": "innenstadt",
       "announce": "Pilger bitten um Geleit zum Dom!",
@@ -210,14 +210,14 @@
       "failure": {"progress": 0.05},
       "sites": [
         {"at": [-92, 272], "entries": [[-25, 0], [-6, -24], [22, -12]], "objectives": [[13, 0], [-11, -7], [9, -9]]},
-        {"at": [326, -187], "entries": [[-22, 12], [11, 19]], "objectives": [[-3, 13], [-11, -7], [6, 11]]}
+        {"at": [326, -187], "entries": [[-22.5, 10.1], [11, 19]], "objectives": [[-3, 13], [-11, -7], [6, 11]]}
       ],
       "stages": [
         {"id": "bergen", "text": "Bring die Reliquien zum Schrein", "goal": "deliver", "time": 300, "marker": "RELIQUIE", "counter": "Geborgen", "waves": [{"delay": 6, "enemies": [{"enemy": "covenant_acolyte", "count": 2, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "shadow_knight", "count": 1}]}]}
       ]
     },
     {
-      "id": "kultversammlung",
+      "id": "kultversammlung", "theme": "kult",
       "name": "Versammlung im Schatten",
       "map": "innenstadt",
       "announce": "Der Bund haelt eine Versammlung ab. Sprengt sie!",
@@ -688,7 +688,7 @@
         {"at": [8, 96], "entries": [[25, 0], [6, 24], [-24, -6]], "objectives": [[13, 0], [-2, 9], [-11, -7]], "node": "markt"},
         {"at": [115, 120], "entries": [[-25, 0], [-6, -24]], "objectives": [[6, 0], [-2, 6], [-11, -7]], "node": "ostring"},
         {"at": [-5, 293], "entries": [[6, 24], [-15, 8]], "objectives": [[-2, 6], [4, -4], [6, 11]], "node": "triumph"},
-        {"at": [-143, 271], "entries": [[25, 0], [-22, -13], [6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "kolonnaden"}
+        {"at": [-143, 271], "entries": [[25, 0], [-22, -13], [8.8, -21.2]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "kolonnaden"}
       ],
       "stages": [
         {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "covenant_acolyte", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
@@ -723,7 +723,7 @@
       ]
     },
     {
-      "id": "prozession",
+      "id": "prozession", "theme": "kult",
       "name": "Die wandernde Prozession",
       "map": "innenstadt",
       "announce": "Akolythen begleiten den Erzbischof!",
@@ -857,7 +857,7 @@
       ]
     },
     {
-      "id": "letztes_ritual",
+      "id": "letztes_ritual", "theme": "kult",
       "name": "Das letzte Ritual",
       "map": "innenstadt",
       "announce": "Der Erzbischof beginnt die letzte Messe! Brecht die Siegel!",

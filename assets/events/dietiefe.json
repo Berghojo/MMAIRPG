@@ -1,7 +1,7 @@
 {
   "events": [
     {
-      "id": "schutzgeld",
+      "id": "schutzgeld", "theme": "diebe",
       "name": "Schutzgeld",
       "map": "dietiefe",
       "announce": "Die Rostbuben wollen Schutzgeld. Nicht heute!",
@@ -22,7 +22,7 @@
       ]
     },
     {
-      "id": "lichter_der_tiefe",
+      "id": "lichter_der_tiefe", "theme": "kult",
       "name": "Die Lichter gehen aus",
       "map": "dietiefe",
       "announce": "Vermummte loeschen die Laternen. Es wird dunkel in der Tiefe!",
@@ -103,7 +103,7 @@
       ]
     },
     {
-      "id": "glueckskater",
+      "id": "glueckskater", "theme": "diebe",
       "name": "Der Zahnraddieb",
       "map": "dietiefe",
       "announce": "Jemand hat der Aufzugswaerterin das Zahnrad geklaut!",
@@ -161,7 +161,7 @@
       ]
     },
     {
-      "id": "maschinen_pruefen",
+      "id": "maschinen_pruefen", "theme": "dampf",
       "name": "Was klappert da?",
       "map": "dietiefe",
       "announce": "Unter dem Markt laeuft eine fremde Maschine!",
@@ -202,7 +202,7 @@
       ]
     },
     {
-      "id": "gestohlene_teile",
+      "id": "gestohlene_teile", "theme": "diebe",
       "name": "Gestohlene Teile",
       "map": "dietiefe",
       "announce": "Die Schrottraeuber schleppen Bauteile zum Thron!",
@@ -262,7 +262,7 @@
       ]
     },
     {
-      "id": "vorraete",
+      "id": "vorraete", "theme": "sporen",
       "name": "Eingelegte Pilze",
       "map": "dietiefe",
       "announce": "Die Wintervorraete liegen im Dreck!",
@@ -318,7 +318,7 @@
       ]
     },
     {
-      "id": "luftschaechte",
+      "id": "luftschaechte", "theme": "dampf",
       "name": "Frische Luft",
       "map": "dietiefe",
       "announce": "Der Staub steht in den Gassen. Oeffnet die Klappen!",

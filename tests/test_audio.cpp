@@ -1093,8 +1093,11 @@ TEST("Stimmen: jede Faehigkeit hat in beiden Geschlechtern ihren Ausruf, Buerger
             CHECK(std::any_of(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.cls == cls && l.id == skill.key; }));
     }
     const auto written = [&](const std::string& id) { return std::any_of(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.id == id; }); };
-    for (const game::ClassId cls : {game::ClassId::Ronin, game::ClassId::Bollwerk, game::ClassId::Feldscher})
-        for (const game::SkillDef& skill : game::classDef(cls).skills)
+    for (int c = 0; c < int(game::ClassId::Count); ++c)
+        for (int number = 0; number < game::STRIKE_LINES; ++number) CHECK(written(game::strikeLine(game::ClassId(c), number)));
+    CHECK_EQ(game::strikeLine(game::ClassId::Klinge, 0), std::string("klinge_strike_1"));
+    for (int c = 0; c < int(game::ClassId::Count); ++c)
+        for (const game::SkillDef& skill : game::classDef(game::ClassId(c)).skills)
             for (int direction = 0; direction < game::EVOLUTION_DIRECTIONS; ++direction) CHECK(written(game::pathLine(skill.key, direction)));
     CHECK_EQ(game::pathLine("lantern_pulse", 0), std::string("lantern_pulse.blood"));
     for (const char* moment : {game::SWAP_LINE, game::SHATTER_LINE, game::PARRY_LINE}) CHECK(written(moment));
@@ -1152,5 +1155,11 @@ TEST("Stimmen: niemand redet dem Helden hinein, ein Ultimate darf frueher rufen"
     CHECK(floor.claim(Urgency::Chatter, 1.0f));
     CHECK(!floor.claim(Urgency::Shout, 1.0f));
     floor.update(game::SpeechFloor::SHOUT_PAUSE);
+    CHECK(!floor.claim(Urgency::Strike, 1.0f));
+    CHECK(floor.claim(Urgency::Shout, 1.0f));
+    floor.update(1.0f + game::SpeechFloor::STRIKE_PAUSE);
+    CHECK(floor.claim(Urgency::Strike, 1.0f));
+    floor.update(1.1f);
+    CHECK(!floor.claim(Urgency::Strike, 1.0f));
     CHECK(floor.claim(Urgency::Shout, 1.0f));
 }

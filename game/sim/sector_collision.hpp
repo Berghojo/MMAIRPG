@@ -11,6 +11,7 @@ namespace game {
 class SectorCollision {
 public:
     bool refresh(mm::MeshCollisionBvh& ground, const mm::AuthoredScene& scene, const DistrictWorld& world, MapId map, float referenceHeight);
+    bool outdated(const DistrictWorld& world, MapId map) const;
     const std::vector<float>& floors() const { return floors_; }
     const std::vector<mm::Collider>& obstacles() const { return obstacles_; }
 

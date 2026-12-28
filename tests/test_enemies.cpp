@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -1149,4 +1150,140 @@ TEST("Gegner: Fraktionen sind je Rang gleich stark, damit jede Karte offen steht
     }
     for (const game::QuestDef& q : c.quests)
         if (q.after >= 0) CHECK(c.quests[size_t(q.after)].map.empty() || q.map == c.quests[size_t(q.after)].map);
+}
+
+namespace {
+
+std::string overlayJson(const char* enemy, const char* replaces, const char* ability) {
+    return std::string(R"({"themes":[{"id":"probe","name":"Probe","overlays":[{"enemy":")") + enemy + R"(","replaces":")" + replaces + R"(","ability":)" + ability + "}]}]}";
+}
+
+bool themeRejected(const std::string& json, const char* because) {
+    game::EnemyCatalog catalog = definitions();
+    std::vector<std::string> problems;
+    const bool accepted = game::addEnemyThemes(json, catalog, problems);
+    const bool named = std::any_of(problems.begin(), problems.end(), [&](const std::string& p) { return p.find(because) != std::string::npos; });
+    return !accepted && named && catalog.themes.size() == definitions().themes.size() && catalog.variants.size() == definitions().variants.size();
+}
+
+constexpr const char* PLAIN_CIRCLE = R"({"id":"neu","name":"Neu","kind":"area","anim":"boiler_slam","windup":1.0,"radius":3})";
+
+}  // namespace
+
+TEST("Gegner: Themen werden nur vollstaendig und mit Fundstelle angenommen") {
+    game::EnemyCatalog catalog = definitions();
+    std::vector<std::string> problems;
+    CHECK(game::addEnemyThemes(overlayJson("mossling", "sporenstoss", PLAIN_CIRCLE), catalog, problems));
+    CHECK(problems.empty());
+    CHECK(themeRejected(overlayJson("niemand", "sporenstoss", PLAIN_CIRCLE), "niemand"));
+    CHECK(themeRejected(overlayJson("mossling", "wurzelfaust", PLAIN_CIRCLE), "Grundangriff"));
+    CHECK(themeRejected(overlayJson("mossling", "nichts", PLAIN_CIRCLE), "nichts"));
+    CHECK(themeRejected(overlayJson("reedwalker", "moossegen", PLAIN_CIRCLE), "angreifende"));
+    CHECK(themeRejected(overlayJson("mossling", "sporenstoss", R"({"id":"neu","name":"Neu","kind":"area","anim":"boiler_slam","windup":1.0,"damage":9})"), "'damage' erbt"));
+    CHECK(themeRejected(overlayJson("mossling", "sporenstoss", R"({"id":"neu","name":"Neu","kind":"rally","anim":"boiler_slam","windup":1.0})"), "muss angreifen"));
+    CHECK(themeRejected(overlayJson("mossling", "sporenstoss", R"({"id":"neu","name":"Neu","kind":"area","anim":"boiler_slam","windup":0.2})"), "Ausholen"));
+    CHECK(themeRejected(overlayJson("mossling", "sporenstoss",
+                                    R"({"id":"neu","name":"Neu","kind":"area","anim":"boiler_slam","windup":1.0,"pool":{"seconds":30,"radius":3,"damage":2}})"),
+                        "Pfuhl"));
+}
+
+TEST("Gegner: ein Thema tauscht Faehigkeiten, laesst Leben und Staerke wie sie sind") {
+    const game::EnemyCatalog& c = definitions();
+    CHECK(c.themes.size() >= 6);
+    for (size_t t = 0; t < c.themes.size(); ++t) {
+        int overlaid = 0;
+        for (int e = 0; e < int(c.enemies.size()); ++e) {
+            if (!c.overlaid(e, int(t))) continue;
+            ++overlaid;
+            const game::EnemyDef& base = *c.enemy(e);
+            const game::EnemyDef& themed = *c.enemy(e, int(t));
+            CHECK_EQ(themed.id, base.id);
+            CHECK_EQ(themed.health, base.health);
+            CHECK_EQ(themed.damage, base.damage);
+            CHECK_EQ(themed.abilities.size(), base.abilities.size());
+            int swapped = 0;
+            for (size_t k = 0; k < base.abilities.size(); ++k) {
+                const game::EnemyAbility& made = themed.abilities[k];
+                if (made.id == base.abilities[k].id) continue;
+                ++swapped;
+                CHECK_EQ(made.cooldown, base.abilities[k].cooldown);
+                CHECK(made.windup >= 0.5f);
+            }
+            CHECK(swapped >= 1 && swapped <= 2);
+        }
+        CHECK(overlaid >= 2);
+    }
+}
+
+TEST("Gegner: jede Themenfaehigkeit kuendigt sich an und laeuft ohne haengenden Zustand durch") {
+    const game::EnemyCatalog& c = definitions();
+    for (size_t t = 0; t < c.themes.size(); ++t)
+        for (int e = 0; e < int(c.enemies.size()); ++e) {
+            if (!c.overlaid(e, int(t))) continue;
+            const game::EnemyDef& themed = *c.enemy(e, int(t));
+            for (size_t k = 1; k < themed.abilities.size(); ++k) {
+                const game::EnemyAbility& ability = themed.abilities[k];
+                if (ability.id == c.enemy(e)->abilities[k].id) continue;
+                Arena arena(uint32_t(300 + 10 * e + k));
+                const float distance = std::max(1.5f, 0.5f * (ability.range.min + std::min(ability.range.max, 12.0f)));
+                const int id = arena.sim.spawnEnemy(e, {distance, 0});
+                arena.sim.find(id)->enemy.theme = int(t);
+                arena.sim.commandEnemy(id, int(k));
+                bool used = false, warned = false;
+                for (int i = 0; i < int(8.0f / TICK); ++i) {
+                    arena.sim.player().hp = arena.sim.player().maxHp;
+                    arena.sim.update(TICK, {});
+                    const game::Actor* a = arena.sim.find(id);
+                    if (a->enemy.ability != int(k)) continue;
+                    used = true;
+                    warned |= !arena.sim.telegraphs().empty() || ability.kind == game::EnemyAbilityKind::Throw || ability.kind == game::EnemyAbilityKind::Trap;
+                }
+                CHECK(used);
+                CHECK(warned);
+                CHECK(arena.sim.telegraphs().size() < 32);
+                for (const game::EnemyPool& pool : arena.sim.pools())
+                    if (pool.owner == id && pool.theme >= 0) CHECK_EQ(pool.theme, int(t));
+            }
+        }
+}
+
+namespace {
+
+float harmOfFighter(int enemy, int theme) {
+    constexpr uint32_t FIGHTS = 8;
+    constexpr float SECONDS = 60.0f, HEALTH = 100000.0f;
+    float harm = 0;
+    for (uint32_t seed = 1; seed <= FIGHTS; ++seed) {
+        Arena arena(seed);
+        const int id = arena.sim.spawnEnemy(enemy, {6, 0});
+        arena.sim.find(id)->enemy.theme = theme;
+        arena.sim.find(id)->threat.add(arena.sim.player().id, 100.0f);
+        for (int i = 0; i < int(SECONDS / TICK); ++i) {
+            game::Actor& hero = arena.sim.player();
+            hero.hp = hero.maxHp = HEALTH;
+            game::PlayerInput in;
+            const float t = float(i) * TICK;
+            if (std::fmod(t, 2.0f) < 0.9f) in.move = {std::sin(t * 0.8f), std::cos(t * 0.8f)};
+            arena.sim.update(TICK, in);
+            harm += std::max(0.0f, HEALTH - arena.sim.player().hp);
+        }
+    }
+    return harm / float(FIGHTS);
+}
+
+}  // namespace
+
+TEST("Gegner: kein Gegner mit Thema teilt im Einzelgefecht weit mehr oder weniger aus") {
+    constexpr float WEAKEST_ALONE = 0.4f, STRONGEST_ALONE = 1.6f;
+    const game::EnemyCatalog& c = definitions();
+    for (int e = 0; e < int(c.enemies.size()); ++e) {
+        float plain = 0;
+        for (size_t t = 0; t < c.themes.size(); ++t) {
+            if (!c.overlaid(e, int(t))) continue;
+            if (plain <= 0) plain = harmOfFighter(e, -1);
+            const float ratio = harmOfFighter(e, int(t)) / plain;
+            if (std::getenv("MM_THEME_PROBE")) std::cout << "        " << c.themes[t].id << " " << c.enemies[size_t(e)].id << " " << ratio << "\n";
+            CHECK(ratio > WEAKEST_ALONE && ratio < STRONGEST_ALONE);
+        }
+    }
 }

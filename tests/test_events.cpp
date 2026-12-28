@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
+#include <map>
 #include <memory>
 #include <set>
 #include <string>
@@ -189,6 +191,7 @@ void checkSites(game::MapId id, bool moving) {
             for (const Vec2& o : site.objectives) {
                 const Vec2 at = site.at + o;
                 const Vec2 spot = town.sim->findSpawn(at.x, at.y);
+                if (length(spot - at) >= 3.0f) std::cout << "        " << def.id << " Ort " << s << ": Ziel " << at.x << "," << at.y << " verstellt\n";
                 CHECK(length(spot - at) < 3.0f);
             }
             if (def.stages[0].waves.empty()) continue;
@@ -815,4 +818,149 @@ TEST("Ereignisse: vertan, halb geschafft und verstrichen haben eigene Folgen") {
         const game::EventOutcome expected = done < 0.5f ? game::EventOutcome::Timeout : done < 1.0f ? game::EventOutcome::Partial : game::EventOutcome::Success;
         CHECK_EQ(told->second.times[size_t(expected)], 1);
     }
+}
+
+namespace {
+
+const game::EventCatalog& unthemedEvents() {
+    static const game::EventCatalog catalog = [] {
+        game::EventCatalog plain = shippedEvents();
+        for (game::EventDef& event : plain.events) {
+            event.theme = -1;
+            for (game::EventStage& stage : event.stages)
+                for (game::EventWave& wave : stage.waves) wave.theme = -1;
+        }
+        return plain;
+    }();
+    return catalog;
+}
+
+struct Siege {
+    Town town;
+    int event = 0;
+    float harm = 0;
+    Siege(game::MapId map, const char* name, const game::EventCatalog& events, int place = 0) : town(map, events) {
+        const int def = events.index(name);
+        CHECK(def >= 0);
+        const game::EventDef& d = events.events[size_t(def)];
+        town.prepareFor(d);
+        const game::EventSite& site = d.sites[size_t(place)];
+        town.holdColossus(d, site.node);
+        town.stand(site.at);
+        event = town.sim->startEvent(def, place);
+        CHECK(event != 0);
+    }
+    void run(float seconds, float course = 0) {
+        for (int i = 0; i < int(seconds / TICK); ++i) {
+            game::Actor& hero = town.sim->player();
+            hero.hp = hero.maxHp;
+            game::PlayerInput in;
+            const float t = float(i) * TICK;
+            if (std::fmod(t, 2.0f) < 0.9f) in.move = {std::sin(t * 0.8f + course), std::cos(t * 0.8f + course)};
+            town.sim->update(TICK, in);
+            harm += std::max(0.0f, town.sim->player().maxHp - town.sim->player().hp);
+        }
+    }
+    std::vector<std::pair<int, float>> raiders() const {
+        std::vector<std::pair<int, float>> found;
+        for (const int id : town.raiders(event)) found.push_back({town.sim->find(id)->enemy.def, town.sim->find(id)->maxHp});
+        return found;
+    }
+    int themed() const {
+        int count = 0;
+        for (const int id : town.raiders(event)) count += town.sim->find(id)->enemy.theme >= 0 ? 1 : 0;
+        return count;
+    }
+    bool carries(const char* ability) const {
+        for (const int id : town.raiders(event))
+            for (const game::EnemyAbility& a : town.sim->enemyDef(*town.sim->find(id))->abilities)
+                if (a.id == ability) return true;
+        return false;
+    }
+};
+
+}  // namespace
+
+TEST("Ereignisse: eine Welle mit Thema traegt die getauschten Faehigkeiten, ohne Thema bleibt alles beim Alten") {
+    Siege themed(game::MapId::Aussenbezirk, "moor_kommt", shippedEvents());
+    Siege plain(game::MapId::Aussenbezirk, "moor_kommt", unthemedEvents());
+    themed.run(8.0f);
+    plain.run(8.0f);
+    CHECK(themed.themed() > 0);
+    CHECK_EQ(plain.themed(), 0);
+    CHECK(themed.carries("sporenwolke"));
+    CHECK(!plain.carries("sporenwolke"));
+    CHECK(plain.carries("sporenstoss"));
+    CHECK(themed.raiders() == plain.raiders());
+}
+
+TEST("Ereignisse: eine unbekannte Themen-Kennung wird abgelehnt") {
+    game::EventCatalog catalog;
+    std::vector<std::string> problems;
+    CHECK(!game::addEventDefinitions(R"({"events":[{"id":"x","name":"X","map":"innenstadt","announce":"!","theme":"gibtsnicht",
+        "sites":[{"at":[0,0],"entries":[[1,1]],"objectives":[[1,0]]}],
+        "stages":[{"id":"a","text":"A","goal":"valves"}]}]})",
+                                     foes(), catalog, problems));
+    CHECK(std::any_of(problems.begin(), problems.end(), [](const std::string& p) { return p.find("gibtsnicht") != std::string::npos; }));
+}
+
+TEST("Ereignisse: jedes Thema passt zu mehreren Ereignissen, jede Karte hat welche, und jede Welle aendert sich wirklich") {
+    const game::EventCatalog& events = shippedEvents();
+    std::map<std::string, int> perMap;
+    std::vector<int> uses(foes().themes.size(), 0);
+    for (const game::EventDef& event : events.events) {
+        bool themedEvent = false;
+        for (const game::EventStage& stage : event.stages)
+            for (const game::EventWave& wave : stage.waves) {
+                if (wave.theme < 0) continue;
+                themedEvent = true;
+                const bool changes = std::any_of(wave.members.begin(), wave.members.end(), [&](const game::WaveMember& m) { return foes().overlaid(m.enemy, wave.theme); });
+                if (!changes) std::cout << "        ohne Wirkung: " << event.id << "/" << stage.id << "\n";
+                CHECK(changes);
+            }
+        if (event.theme >= 0) ++uses[size_t(event.theme)];
+        if (themedEvent) ++perMap[event.map];
+    }
+    for (const int count : uses) CHECK(count >= 2);
+    CHECK_EQ(perMap.size(), size_t(7));
+    for (const auto& [map, count] : perMap) CHECK(count >= 3);
+}
+
+TEST("Ereignisse: Messprotokoll Themenstaerke") {
+    if (!std::getenv("MM_THEME_PROBE")) return;
+    const std::vector<std::pair<game::MapId, const char*>> cases{
+        {game::MapId::Aussenbezirk, "moor_kommt"}, {game::MapId::Atoxic, "sporenbruch"},       {game::MapId::Industriebezirk, "funkenflug"},
+        {game::MapId::Industriebezirk, "kesselueberdruck"}, {game::MapId::Innenstadt, "rohrbruch"}, {game::MapId::Innenstadt, "schwarze_kerzen"},
+        {game::MapId::Innenstadt, "maskenball"},    {game::MapId::Wissenschaftsbezirk, "zeitriss"}, {game::MapId::Hafenviertel, "enterkommando_kai"},
+        {game::MapId::DieTiefe, "schutzgeld"}};
+    for (const auto& [map, name] : cases) {
+        const int sites = int(shippedEvents().events[size_t(shippedEvents().index(name))].sites.size());
+        float withTheme = 0, without = 0;
+        for (int place = 0; place < sites; ++place) {
+            for (const float course : {0.0f, 2.1f}) {
+                Siege themed(map, name, shippedEvents(), place);
+                Siege plain(map, name, unthemedEvents(), place);
+                themed.run(60.0f, course);
+                plain.run(60.0f, course);
+                withTheme += themed.harm;
+                without += plain.harm;
+            }
+        }
+        std::cout << "        " << name << " (" << sites << " Orte): mit " << withTheme << ", ohne " << without << ", Verhaeltnis " << withTheme / std::max(1.0f, without) << "\n";
+    }
+}
+
+TEST("Ereignisse: ein Dieb mit Thema wirft Rauch, waehrend er flieht") {
+    Siege chase(game::MapId::Aussenbezirk, "gurkendieb", shippedEvents());
+    bool threwWhileFleeing = false;
+    for (int i = 0; i < int(30.0f / TICK) && !threwWhileFleeing; ++i) {
+        for (const int id : chase.town.raiders(chase.event)) {
+            const game::Actor* thief = chase.town.sim->find(id);
+            if (!thief->enemy.fleeing) continue;
+            if (thief->enemy.ability < 0) chase.town.stand({thief->anim.pos.x + 5.0f, thief->anim.pos.z});
+            else threwWhileFleeing |= chase.town.sim->enemyDef(*thief)->abilities[size_t(thief->enemy.ability)].whileFleeing;
+        }
+        chase.town.step();
+    }
+    CHECK(threwWhileFleeing);
 }

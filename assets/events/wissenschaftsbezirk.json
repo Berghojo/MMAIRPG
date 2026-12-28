@@ -1,7 +1,7 @@
 {
   "events": [
     {
-      "id": "zeitriss",
+      "id": "zeitriss", "theme": "zeit",
       "name": "Ein Riss in der Zeit",
       "map": "wissenschaftsbezirk",
       "announce": "Die Uhren laufen rueckwaerts! Verschliesst die Zeitrisse!",
@@ -41,7 +41,7 @@
       ]
     },
     {
-      "id": "gestohlene_minute",
+      "id": "gestohlene_minute", "theme": "zeit",
       "name": "Die gestohlene Minute",
       "map": "wissenschaftsbezirk",
       "announce": "Ein Irrlicht hat dem Professor eine Minute gestohlen!",
@@ -160,7 +160,7 @@
       ]
     },
     {
-      "id": "anomalien",
+      "id": "anomalien", "theme": "zeit",
       "name": "Anomalien",
       "map": "wissenschaftsbezirk",
       "announce": "Auf dem Platz ist es gleichzeitig gestern und morgen!",
@@ -260,7 +260,7 @@
       ]
     },
     {
-      "id": "restrisse",
+      "id": "restrisse", "theme": "zeit",
       "name": "Restrisse",
       "map": "wissenschaftsbezirk",
       "announce": "Kleine Risse pfeifen noch vor sich hin!",
@@ -560,7 +560,7 @@
       "sites": [
         {"at": [94, 51], "entries": [[25, 0], [-18, -18]], "path": [[0, 0], [48, 6], [63, 31]], "node": "campus"},
         {"at": [-38, 102], "entries": [[24, 6], [0, 25], [-24, 6]], "path": [[0, 0], [38, 29], [38, 58]], "node": "labore"},
-        {"at": [84, -251], "entries": [[-24, -6], [5, 17]], "path": [[0, 0], [-44, -18], [-88, -36]], "node": "uhrengarten"},
+        {"at": [84, -251], "entries": [[-24, -6], [2.0, 17.0]], "path": [[0, 0], [-44, -18], [-88, -36]], "node": "uhrengarten"},
         {"at": [178, 42], "entries": [[24, 6], [-6, 24], [-25, 0]], "path": [[0, 0], [-48, 0], [-96, -6]], "node": "kristallallee"},
         {"at": [319, -91], "entries": [[6, 24], [24, -6]], "path": [[0, 0], [12, 46], [12, 82]], "node": "uhrturm"}
       ],
@@ -646,7 +646,7 @@
         {"at": [-58, -63], "entries": [[-24, 6], [-6, -24]], "objectives": [[6, -6], [-13, 3], [0, -13]], "node": "sternwarte"},
         {"at": [98, 76], "entries": [[0, 25], [-24, 6], [-8, -15]], "objectives": [[-3, 13], [-11, -7], [-13, 3]], "node": "campus"},
         {"at": [-48, 126], "entries": [[25, 0], [0, 25], [-24, 6]], "objectives": [[13, 0], [-2, 9], [-11, -7]], "node": "labore"},
-        {"at": [72, -249], "entries": [[-18, -18], [24, -6]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "uhrengarten"},
+        {"at": [72, -249], "entries": [[-18, -18], [25.5, -8.6]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "uhrengarten"},
         {"at": [148, 28], "entries": [[0, 25], [-24, 6], [-12, -22]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "kristallallee"}
       ],
       "stages": [
@@ -703,7 +703,7 @@
       "sites": [
         {"at": [75, 38], "entries": [[25, 0], [-18, -18]], "objectives": [[13, 0], [-5, -3], [9, -9]], "node": "campus"},
         {"at": [-44, 86], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "labore"},
-        {"at": [90, -261], "entries": [[-25, 0], [17, 10], [-5, 19]], "objectives": [[-3, 13], [-11, -7], [3, 5]], "node": "uhrengarten"},
+        {"at": [90, -261], "entries": [[-25, 0], [19.2, 8.8], [-5, 19]], "objectives": [[-3, 13], [-11, -7], [3, 5]], "node": "uhrengarten"},
         {"at": [184, 22], "entries": [[-6, 24], [0, -25]], "objectives": [[-3, 13], [0, -13], [2, 6]], "node": "kristallallee"},
         {"at": [337, -103], "entries": [[-18, -18], [13, -22]], "objectives": [[-11, -7], [4, 8], [0, -13]], "node": "uhrturm"}
       ],
@@ -712,7 +712,7 @@
       ]
     },
     {
-      "id": "echos",
+      "id": "echos", "theme": "zeit",
       "name": "Echos der Vergangenheit",
       "map": "wissenschaftsbezirk",
       "announce": "Echos vergangener Kaempfe werden lebendig!",
@@ -816,7 +816,7 @@
       ]
     },
     {
-      "id": "letzte_synchronisation",
+      "id": "letzte_synchronisation", "theme": "zeit",
       "name": "Stunde Null",
       "map": "wissenschaftsbezirk",
       "announce": "Der Monarch stellt die Weltuhr! Haltet dagegen!",

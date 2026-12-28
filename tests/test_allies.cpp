@@ -237,7 +237,11 @@ TEST("Verbuendete: ein verlorenes Ereignis kostet genau eine Stufe") {
     post.run(3.0f);
     CHECK(id != 0);
     CHECK_EQ(post.world->status(MapId::Innenstadt).readiness, 2);
-    for (int i = 0; i < 60 * 400 && !post.sim->worldEvents().empty() && post.sim->worldEvents().front().id == id; ++i) post.step();
+    const Vec3 outOfTheFight = post.hero().anim.pos + Vec3{-120, 0, 0};
+    for (int i = 0; i < 60 * 400 && !post.sim->worldEvents().empty() && post.sim->worldEvents().front().id == id; ++i) {
+        post.hero().anim.pos = outOfTheFight;
+        post.step();
+    }
     CHECK_EQ(post.world->status(MapId::Innenstadt).readiness, 1);
 }
 

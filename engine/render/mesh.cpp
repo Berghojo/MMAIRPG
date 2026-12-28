@@ -47,6 +47,13 @@ void MeshData::bounds(Vec3& center, float& radius) const {
     for (const MeshVertex& v : vertices) radius = std::max(radius, length(Vec3{v.px, v.py, v.pz} - center));
 }
 
+Vec3 MeshData::halfExtent(Vec3 center) const {
+    Vec3 half;
+    for (const MeshVertex& v : vertices)
+        half = {std::max(half.x, std::abs(v.px - center.x)), std::max(half.y, std::abs(v.py - center.y)), std::max(half.z, std::abs(v.pz - center.z))};
+    return half;
+}
+
 void MeshData::computeNormals() {
     std::vector<Vec3> acc(vertices.size());
     for (size_t i = 0; i + 2 < indices.size(); i += 3) {

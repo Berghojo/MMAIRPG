@@ -33,6 +33,9 @@ inline bool canSay(const VoiceSpeaker& speaker, const VoiceLine& line) {
 
 /** The shout for the way an ability was evolved: "flow", "ember" or "oath" (the healer: "blood", "holy" or "tech") behind its key. */
 std::string pathLine(const std::string& ability, int direction);
+/** The battle cry a class throws in with the last blow of its basic attack, one of STRIKE_LINES. */
+std::string strikeLine(ClassId cls, int number);
+constexpr int STRIKE_LINES = 3;
 constexpr const char *SWAP_LINE = "ronin_swap", *SHATTER_LINE = "ronin_shatter", *PARRY_LINE = "ronin_parry";
 
 VoiceCast parseVoiceCast(const std::string& json, std::vector<std::string>& problems);

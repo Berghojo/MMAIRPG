@@ -130,6 +130,23 @@ Eine Botgruppe aus fuenf unverwundbaren Helden braucht fuer einen ganzen Zug je 
 
 Die Truemmermodelle baut `tools/blender/structures/titan_parts.py`. Hoechstens 160 Haeuser sind gleichzeitig angeschnitten (`MAX_RUINS`).
 
+## Themen der Angreifer
+
+Ein Ereignis, eine Stufe (`stages`) oder eine Welle (`waves`) kann `"theme"` nennen; die naehere Angabe gewinnt. Eine
+unbekannte Kennung lehnt der Lader ab. Die Themen selbst stehen in `assets/enemies/themes.json` (siehe
+[Gegnerfraktionen](GEGNER.md)). Entschieden wird im Sim beim Aufstellen der Welle, ohne Zufall und ohne Sonderfaelle im Code.
+
+| Thema | Ereignisse |
+|---|---|
+| `sporen` | Sporenbruch, Gegengift, Bohrkern (Atoxic); Moor, Wucherung, Pilzbefall, Pilze eindaemmen, Wurzeln im Brunnen, Ranken roden (Aussenbezirk); Eingelegte Pilze (Die Tiefe) |
+| `dampf` | Kuehlkreislauf, Kuehlpumpen, Ueberlast (Atoxic); Kesseldruck, Dampfventile, Ueberdruck (Industriebezirk); Rohrbruch (Innenstadt); Frische Luft, Was klappert da (Die Tiefe) |
+| `glut` | Heisse Bauteile (Atoxic); Funkenflug, Ofen, Schlackenwagen, Ofensturz (Industriebezirk) |
+| `kult` | Schwarze Kerzen, Kultversammlung, Pilgerzug, Prozession, letztes Ritual (Innenstadt); Lichter der Tiefe |
+| `maskerade` | Maskenball, Staatskutsche (Innenstadt) |
+| `zeit` | Zeitriss, Anomalien, Restrisse, gestohlene Minute, Echos, Stunde Null (Wissenschaftsbezirk) |
+| `entern` | Entern am Kai, Ladung retten, Leuchtfeuer, Alle Mann vom Kai, Haken loesen (Hafenviertel) |
+| `diebe` | Gurkendieb, Schutzgeld, gestohlene Teile, Zahnraddieb, Seekartendieb, Kohlendieb, Eisendiebe, Suppendieb |
+
 ## Folgen
 
 Ereignisse in `assets/events/<karte>.json` koennen `phases`, `needs`, `success` und `failure` haben. `flags` merken sich den Ausgang, `influences` des

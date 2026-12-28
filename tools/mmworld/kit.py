@@ -62,8 +62,17 @@ TOWN_FRONT_BAYS = (2, 7)
 HAND_MODELLED_PIECES = ("front_", "side_", "crest_", "crown_", "parapetrun_")
 
 
+HOUSE_KIT_ROOF_PIECES = ("chimney", "dormer")
+HOUSE_KIT_WALLS = ("wall_shop_40", "wall_door_40", "wall_door_34")
+HOUSE_KIT_WALL_STYLES = ("atoxic", "baroque", "brick", "civic", "harbor", "rural", "science", "slum", "soot")
+
+
 def is_hand_modelled(style, name):
-    """Pieces written by tools/blender/houses/town_fronts.py; write_kit() must never overwrite them."""
+    """Pieces written by the scripts in tools/blender/houses/; write_kit() must never overwrite them."""
+    if name in HOUSE_KIT_ROOF_PIECES:
+        return style in STYLES
+    if name in HOUSE_KIT_WALLS:
+        return style in HOUSE_KIT_WALL_STYLES
     return style in TOWN_FRONT_STYLES and name.startswith(HAND_MODELLED_PIECES)
 
 

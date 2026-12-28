@@ -38,11 +38,14 @@ void setColour(MeshVertex& v, Vec4 c) {
     v.r = b(c.x), v.g = b(c.y), v.b = b(c.z), v.a = b(c.w);
 }
 
+constexpr float FADE_BAND_SHARE = 0.1f;
+
 float maxScale(Vec3 s) { return std::max({std::abs(s.x), std::abs(s.y), std::abs(s.z)}); }
 
 }  // namespace
 
 void WorldStream::clear() {
+    draws_.clear();
     buckets_.clear();
     tiles_.clear();
     propItems_ = terrainItems_ = 0;
@@ -183,14 +186,14 @@ void WorldStream::load(const AuthoredScene& scene, const TerrainGrid* terrain, M
     if (!terrainPalette) pending.clear();
     for (const PendingTerrain& pt : pending) {
         Item it;
-        it.draw.mesh = pt.mesh;
-        it.draw.materialId = terrainPalette->parts[std::min<size_t>(pt.material, terrainPalette->parts.size() - 1)].materialId;
-        it.draw.boneBase = -1;
-        it.draw.castsShadow = true;
+        PbrDrawItem draw;
+        draw.mesh = pt.mesh;
+        draw.materialId = terrainPalette->parts[std::min<size_t>(pt.material, terrainPalette->parts.size() - 1)].materialId;
         it.center = pt.mesh.center;
         it.radius = pt.mesh.radius;
-        it.draw.boundsCenter = it.center;
-        it.draw.boundsRadius = it.radius;
+        draw.boundsCenter = it.center;
+        draw.boundsRadius = it.radius;
+        it.draw = addDraw(draw);
         it.anchor = it.center;
         tiles_[pt.tile].lod[size_t(pt.lod)].push_back(it);
         ++terrainItems_;
@@ -216,15 +219,17 @@ void WorldStream::load(const AuthoredScene& scene, const TerrainGrid* terrain, M
         for (const UploadedSubmesh& sub : g->parts) {
             if (sub.mesh.indexCount == 0) continue;
             Item it;
-            it.draw.mesh = sub.mesh;
-            it.draw.materialId = sub.materialId;
-            it.draw.model = xf;
-            it.draw.boneBase = -1;
-            it.draw.castsShadow = prop.castsShadow;
+            PbrDrawItem draw;
+            draw.mesh = sub.mesh;
+            draw.materialId = sub.materialId;
+            draw.model = xf;
+            draw.boneBase = -2 - std::max(prop.building, -1);
+            it.castsShadow = prop.castsShadow;
             it.center = xf.transformPoint(sub.mesh.center);
             it.radius = sub.mesh.radius * maxScale(prop.scale);
-            it.draw.boundsCenter = it.center;
-            it.draw.boundsRadius = it.radius;
+            draw.boundsCenter = it.center;
+            draw.boundsRadius = it.radius;
+            it.draw = addDraw(draw);
             it.anchor = prop.anchor;
             it.building = prop.building;
             it.storey = prop.storey;
@@ -241,6 +246,18 @@ void WorldStream::load(const AuthoredScene& scene, const TerrainGrid* terrain, M
                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
 }
 
+uint32_t WorldStream::addDraw(const PbrDrawItem& draw) {
+    draws_.push_back(draw);
+    return uint32_t(draws_.size() - 1);
+}
+
+WorldStreamRanges WorldStreamRanges::scaled(float detail, float smallestPixels) {
+    WorldStreamRanges r;
+    for (float* range : {&r.exterior, &r.deco, &r.interior, &r.terrainDetail}) *range *= detail;
+    r.smallestPixels = smallestPixels;
+    return r;
+}
+
 uint8_t WorldStream::ruinOf(int building, size_t tier) const {
     if (ruins_.empty()) return 0;
     if (tier == LOD_SHELL) return RUIN_ANY;
@@ -248,24 +265,25 @@ uint8_t WorldStream::ruinOf(int building, size_t tier) const {
     return found == ruins_.end() ? 0 : uint8_t(found - ruins_.begin() + 1);
 }
 
-void WorldStream::update(const Camera& cam, std::vector<PbrDrawItem>& out, int focusBuilding, int focusStorey, float maxShadowDist) const {
+void WorldStream::update(const Camera& cam, std::vector<PbrSceneRef>& out, int focusBuilding, int focusStorey, float maxShadowDist) const {
     out.clear();
     const Vec3 eye = cam.eye;
     const Frustum& fr = cam.frustum;
     const float shadowRange = std::min(ranges.shadow, std::max(maxShadowDist, 0.0f));
     const float offscreenRange = std::min(ranges.offscreenShadow, shadowRange);
-    auto emit = [&](const Item& it, float dist, uint8_t ruin) {
+    const float pixelsAtOneMetre = 0.5f * float(cam.height) / std::tan(0.5f * cam.fovY);
+    const float smallestAngle = ranges.smallestPixels / pixelsAtOneMetre;
+    auto emit = [&](const Item& it, float dist, uint8_t ruin, uint8_t fade, bool mayCast) {
+        if (it.radius < smallestAngle * dist) return;
         const bool inView = fr.sphereVisible(it.center, it.radius);
-        if (!inView && !(it.draw.castsShadow && dist < offscreenRange)) return;
-        out.push_back(it.draw);
-        out.back().ruin = ruin;
-        out.back().shadowOnly = !inView;
-        if (dist > shadowRange) out.back().castsShadow = false;
+        const bool casts = mayCast && it.castsShadow && dist <= shadowRange;
+        if (!inView && !(casts && dist < offscreenRange)) return;
+        out.push_back({&draws_[it.draw], ruin, fade, casts, !inView});
     };
     for (const Tile& t : tiles_) {
         const float d = distanceToBox(eye, t.bmin, t.bmax);
         if (!fr.aabbVisible(t.bmin, t.bmax) && d > offscreenRange) continue;
-        for (const Item& it : t.lod[d < ranges.terrainDetail ? 0 : 1]) emit(it, d, 0);
+        for (const Item& it : t.lod[d < ranges.terrainDetail ? 0 : 1]) emit(it, d, 0, FADE_SOLID, true);
     }
     const float reach[5] = {std::numeric_limits<float>::max(), ranges.exterior, ranges.deco, ranges.interior, std::numeric_limits<float>::max()};
     for (const Bucket& b : buckets_) {
@@ -277,8 +295,17 @@ void WorldStream::update(const Camera& cam, std::vector<PbrDrawItem>& out, int f
                 if (focusBuilding >= 0 && it.building == focusBuilding && it.storey > focusStorey) continue;
                 const bool inFocus = focusBuilding >= 0 && it.building == focusBuilding;
                 const float a = length(it.anchor - eye);
-                if (!inFocus && (tier == LOD_SHELL ? a < ranges.exterior : a > reach[tier])) continue;
-                emit(it, std::max(0.0f, length(it.center - eye) - it.radius), ruinOf(it.building, tier));
+                uint8_t fade = FADE_SOLID;
+                if (!inFocus && tier == LOD_SHELL) {
+                    const float detailed = lodPresence(a, ranges.exterior, ranges.exterior * FADE_BAND_SHARE);
+                    if (detailed >= 1.0f) continue;
+                    fade = fadeIn(detailed);
+                } else if (!inFocus && tier != LOD_ALWAYS) {
+                    const float presence = lodPresence(a, reach[tier], reach[tier] * FADE_BAND_SHARE);
+                    if (presence <= 0.0f) continue;
+                    fade = fadeOut(presence);
+                }
+                emit(it, std::max(0.0f, length(it.center - eye) - it.radius), ruinOf(it.building, tier), fade, inFocus || tier != LOD_INTERIOR);
             }
         }
     }

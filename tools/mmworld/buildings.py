@@ -75,6 +75,7 @@ class Building:
         self.roof, self.hall = roof, hall
         self.doors = doors if doors is not None else [("front", bays_w // 2, 0)]
         self.shopfront, self.ground_at = shopfront, ground_at
+        self.door_nodes, self.foot = [], [base_y] * 4
         self.chimneys, self.dormers, self.balconies = chimneys, dormers, balconies
         self.sign, self.awning = sign, awning
         self.arcade, self.lit = arcade, lit
@@ -557,41 +558,29 @@ def _furnish(district, p, b):
 
 
 def _foundation(district, b):
-    corners = [b.world(x, 0, z) for x, z in ((0, 0), (b.W, 0), (b.W, -b.D), (0, -b.D))]
-    lowest = min(district.terrain.height(c[0], c[2]) for c in corners)
-    for t in range(1, 4):
-        for x, z in ((b.W * t / 4, 0), (b.W * t / 4, -b.D), (0, -b.D * t / 4), (b.W, -b.D * t / 4)):
-            w = b.world(x, 0, z)
-            lowest = min(lowest, district.terrain.height(w[0], w[2]))
-    bottom = min(b.base_y - 0.4, lowest - 1.2)
-    district.footing(b, bottom)
+    """Digs the ground out from under the house; its base is built by foundations.py on the final terrain."""
     district.terrain.grade_polygon(b.footprint(0.0), b.base_y - 0.15, margin=0.4, dig_only=True, under=0.65, hole=True)
 
 
 def _entrance_aprons(district, b):
+    """Reserves and clears the ground before every door; the steps are built by foundations.py on the final terrain."""
     for (side, bay, floor) in b.doors:
         y_door = b.base_y + b.storey_base(floor)
         lx, lz, nx, nz = b._side_point(side, bay + 0.5)
         tx, tz = -nz, nx
         hw = 1.25
         out_len = 1.8
-        p_out = b.world(lx + nx * out_len, 0.0, lz + nz * out_len)
-        g_out = district.terrain.height(p_out[0], p_out[2])
-        if abs(y_door - g_out) > 2.2:
-            g_out = y_door - 0.02
-        y_outer = min(y_door, max(g_out, y_door - 0.85))
-        c0 = b.world(lx - tx * hw - nx * 0.2, y_door - b.base_y, lz - tz * hw - nz * 0.2)
-        c1 = b.world(lx + tx * hw - nx * 0.2, y_door - b.base_y, lz + tz * hw - nz * 0.2)
-        c2 = b.world(lx + tx * hw + nx * out_len, y_outer - b.base_y, lz + tz * hw + nz * out_len)
-        c3 = b.world(lx - tx * hw + nx * out_len, y_outer - b.base_y, lz - tz * hw + nz * out_len)
-        district.add_wall_opening((p_out[0], p_out[2]), (c0[0] + c1[0] - p_out[0], c0[2] + c1[2] - p_out[2]), DOOR_WALL_GAP, extend=0.0)
-        district.structure.quad("flagstone", c0, c1, c2, c3, facing=(0, 1, 0))
-        district.collide.quad("flagstone", c0, c1, c2, c3, facing=(0, 1, 0))
-        k0 = b.world(lx - tx * hw + nx * APRON_FACADE_GAP, 0.0, lz - tz * hw + nz * APRON_FACADE_GAP)
-        k1 = b.world(lx + tx * hw + nx * APRON_FACADE_GAP, 0.0, lz + tz * hw + nz * APRON_FACADE_GAP)
-        district.add_obstacle([(k0[0], k0[2]), (k1[0], k1[2]), (c2[0], c2[2]), (c3[0], c3[2])])
-        poly = [(c0[0], c0[2]), (c1[0], c1[2]), (c2[0], c2[2]), (c3[0], c3[2])]
-        district.terrain.grade_polygon(poly, min(y_door, y_outer) - 0.15, margin=0.2, dig_only=True, under=0.35)
+
+        def at(s, w):
+            return b.world(lx + tx * w + nx * s, 0.0, lz + tz * w + nz * s)[::2]
+
+        p_out, p_in = at(out_len, 0.0), at(-0.2, 0.0)
+        g_out = district.terrain.height(*p_out)
+        y_outer = min(y_door, max(g_out, y_door - 0.85)) if abs(y_door - g_out) <= 2.2 else y_door
+        district.add_wall_opening(p_out, (2 * p_in[0] - p_out[0], 2 * p_in[1] - p_out[1]), DOOR_WALL_GAP, extend=0.0)
+        district.add_obstacle([at(APRON_FACADE_GAP, -hw), at(APRON_FACADE_GAP, hw), at(out_len, hw), at(out_len, -hw)])
+        district.terrain.grade_polygon([at(-0.2, -hw), at(-0.2, hw), at(out_len, hw), at(out_len, -hw)], y_outer - 0.15, margin=0.2,
+                                       dig_only=True, under=0.35)
 
 
 def _nav(district, b):
@@ -609,6 +598,7 @@ def _nav(district, b):
             n_out = district.nav_node(outside, "door")
             district.nav_edge(n_out, n_in, 1.6)
             district.door(b, outside, inside, n_out, f)
+            b.door_nodes.append((side, i, f, n_out))
             district.door_links.append((n_out, b.street))
     if b.has_stairs():
         sx, sz = b.stairwell()

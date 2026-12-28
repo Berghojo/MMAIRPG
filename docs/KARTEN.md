@@ -123,6 +123,19 @@ Rechnern.
   | Aussenbezirk | Zehntscheune, Flurkapelle | Dampfmaeher, Erntewagen |
   | Atoxic | Schmelzkaskade, Archiv der Kaverne | Eindaemmungsspule, Kristalllaterne |
 
+  Dazu je Bezirk zwei Ausstattungsstuecke zum dichten Bestuecken (gemeinsame geschlossene Formen wie Dauben, Saecke,
+  Seile, Blaetter und Tuch in `tools/blender/city/dressing_kit.py`; Ursprung am Boden, Front wie alle Stadtstuecke):
+
+  | Bezirk | Ausstattung | Leuchtet (Hoehe) |
+  | --- | --- | --- |
+  | Innenstadt | `newspaper_kiosk`, `fountain_bench_ring` (4,8 m Durchmesser) | Kiosklaterne (2,0 m) |
+  | Industriebezirk | `tool_rack_workbench`, `coal_heap_barrow` | - |
+  | Hafenviertel | `cargo_crate_stack`, `lobster_pot_pile` | - |
+  | Die Tiefe | `scrap_heap_shrine`, `laundry_line_posts` (5 m breit) | Kerzen (0,1-0,9 m) |
+  | Wissenschaftsbezirk | `telescope_stand`, `specimen_cabinet` | Glaeser und Kugel (1,0-2,6 m) |
+  | Aussenbezirk | `milk_churn_cart`, `scarecrow_haystack` | - |
+  | Atoxic | `crystal_sampler_station`, `filter_mask_stand` | Kristalle und Laterne (0,3-1,4 m) |
+
   Neues Stueck: Skript schreiben, mit `python -I tools/blender/city/<name>.py` ausfuehren (`MM_PREVIEW=<dir>` rendert
   eine Vorschau), den Namen in `HAND_MODELLED_ARCHITECTURE` oder `HAND_MODELLED_DECORATION` (`tools/mmworld/landmarks.py`)
   eintragen und im Bezirksskript mit `monument()` aufstellen.
@@ -133,9 +146,19 @@ Rechnern.
 - **Pruefung:** `python -I tools/validate_districts.py [bezirk ...]` prueft die geschriebenen Karten ohne Neubau (rund
   15 s fuer alle): Bauwerke auf Strassen oder ineinander, quer stehende Tore, schwebende oder versunkene Objekte,
   Haeuser und Strassen im Wasser, Bruecken und Strassen ohne Anschluss, Stufen an Kreuzungen, Steigungen ueber 30 %,
-  Luftschiffe in Tuermen, Startpunkt ueber dem Boden. Nach jedem Bezirksbau ausfuehren.
+  Luftschiffe in Tuermen, Startpunkt ueber dem Boden, zerstoerbare Haeuser an der falschen Stelle. Nach jedem Bezirksbau ausfuehren.
 - Tests in `tests/test_maps.cpp` pruefen Flaeche (`>= 3,0 km²`, `>= 1.750 x 1.750 m`), Gebaeudehoehe (`>= 22 m`),
   Wegenetz (`>= 12.000` Knoten), symmetrischen Transit, bezirksspezifische Flora, Wahrzeichen, Null-Boden-Clipping in
   Gebaeuden/Strassen, begehbare Tueren/Kanten ohne unsichtbare Waende sowie Innenraum-Kamera-Sichtbarkeit
   (`buildingContaining` & `MMP2`-Stockwerk-Tags).
 
+
+## Handmodellierte Hausteile (Stand 2026-12)
+Die am haeufigsten gesetzten Baukastenteile stammen aus `tools/blender/houses/`: `chimneys.py` (Schornsteine aller zwoelf
+Stile), `dormers.py` (Gauben aller Stile), `shopfronts.py` (`wall_shop_40`, `wall_door_40`, `wall_door_34` der neun Stile ohne
+eigene Stadtfassaden) und `rug.py` (Teppich). Geschrieben werden sie mit dem Netz- und GLB-Schreiber des Baukastens, also mit
+denselben Materialien und UV-Massstaeben wie die Nachbarwaende; `house_kit.py` enthaelt die gemeinsamen Formen,
+`house_preview.py` rendert mit `MM_PREVIEW=<dir>` alt (git HEAD) neben neu. Namen, Ursprung, Aussenmasse und lichte
+Oeffnungen sind unveraendert (die Tuerfluegel bleiben `door_leaf_l/r`), Karten muessen nicht neu gebaut werden.
+`kit.is_hand_modelled` verhindert, dass der Baukasten sie ueberschreibt. Diese Teile haben keine eigenen LOD-Stufen; die
+Sichtweite regelt wie bisher die Ebene des Eintrags in der Karte.

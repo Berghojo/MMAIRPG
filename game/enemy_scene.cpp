@@ -24,6 +24,11 @@ const Vec3 TARGET_RING_COLOUR{2.4f, 0.16f, 0.08f};
 constexpr double CURSE_WISPS = 0.08;
 const Vec3 CURSE_COLOUR{0.62f, 0.16f, 1.1f};
 
+Vec3 poolColour(const EnemyPool& pool) {
+    const EnemyTheme* theme = enemyCatalog().theme(pool.theme);
+    return theme ? theme->colour : enemyCatalog().factions[size_t(pool.faction)].pools;
+}
+
 bool venting(SkillAnim anim) {
     return anim == SkillAnim::SteamVent || anim == SkillAnim::SteamCharge || anim == SkillAnim::PistonRoar || anim == SkillAnim::Overpressure ||
            anim == SkillAnim::BoilerSlam || anim == SkillAnim::SporePuff || anim == SkillAnim::LanternRain || anim == SkillAnim::RootGrasp || anim == SkillAnim::FurnaceBreath ||
@@ -95,7 +100,7 @@ void Game::addEnemies() {
         GroundMarker m;
         m.center = pool.pos;
         m.radius = pool.radius * (0.7f + 0.3f * fade);
-        m.color = enemyCatalog().factions[size_t(pool.faction)].pools * std::max(fade, 0.0f);
+        m.color = poolColour(pool) * std::max(fade, 0.0f);
         m.progress = 1.0f;
         renderer_->markers.push_back(m);
     }
@@ -140,7 +145,9 @@ void Game::updateEnemyEffects() {
         if (fx_.range(0, 1) > double(POOL_BUBBLES * pool.radius) || length(pool.pos - camera_.eye) > EFFECT_METRES) continue;
         const float angle = float(fx_.range(0, 2 * PI)), reach = pool.radius * std::sqrt(float(fx_.range(0, 1)));
         const Vec3 at = pool.pos + Vec3{std::sin(angle) * reach, 0.05f, std::cos(angle) * reach};
-        sparks_.push_back({at, {0, float(fx_.range(0.3, 0.9)), 0}, float(fx_.range(0.6, 1.2)), 0, 0.05f, enemyCatalog().factions[size_t(pool.faction)].pools, true, -0.3f});
+        const EnemyTheme* theme = enemyCatalog().theme(pool.theme);
+        const float rise = theme ? theme->motes.rise : float(fx_.range(0.3, 0.9));
+        sparks_.push_back({at, {0, rise, 0}, float(fx_.range(0.6, 1.2)), 0, theme ? theme->motes.size : 0.05f, poolColour(pool), !theme || theme->motes.glow, -0.3f});
     }
     for (const Actor& a : sim_->actors()) {
         const EnemyDef* def = sim_->enemyDef(a);
@@ -148,6 +155,11 @@ void Game::updateEnemyEffects() {
         const EnemyFaction& faction = enemyCatalog().factions[size_t(def->faction)];
         const Vec3 fumes = faction.fumes, embers = faction.sparks;
         const float scale = a.anim.scale;
+        if (const EnemyTheme* theme = enemyCatalog().theme(a.enemy.theme); theme && fx_.range(0, 1) < double(theme->motes.rate)) {
+            const float angle = float(fx_.range(0, 2 * PI));
+            const Vec3 at = a.anim.pos + Vec3{std::sin(angle) * 0.4f, float(fx_.range(0.3, 1.6)), std::cos(angle) * 0.4f} * scale;
+            sparks_.push_back({at, {0, theme->motes.rise, 0}, 0.9f, 0, theme->motes.size, theme->colour, theme->motes.glow, -0.2f});
+        }
         const Vec3 ahead{std::sin(a.anim.yaw), 0, std::cos(a.anim.yaw)};
         const Vec3 boiler = a.anim.pos + Vec3{0, 1.25f * scale, 0} - ahead * (0.25f * scale);
         if (a.anim.action == Action::Skill && a.anim.skillAnim == SkillAnim::EnemySpawn && a.anim.actionTime < 0.7f) {

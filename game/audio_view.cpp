@@ -106,7 +106,7 @@ void Game::voiceEvent(const CombatEvent& e) {
     switch (e.type) {
         case CombatEvent::Swing:
             if (!attacker) return;
-            speakAs(*attacker, HeroVoice::Effort, SWING_VOICE_CHANCE);
+            if (!shoutAtStrike(*attacker, e)) speakAs(*attacker, HeroVoice::Effort, SWING_VOICE_CHANCE);
             cryAs(*attacker, FoeVoice::Attack, FOE_SWING_CHANCE);
             return;
         case CombatEvent::Skill:

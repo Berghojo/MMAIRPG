@@ -888,74 +888,265 @@ def build_grand_wind_mill():
 # ==============================================================================
 # 8. GLEAMING BRASS AIRSHIP (All districts — sculpted ribbed hull & gondola)
 # ==============================================================================
+AIRSHIP_HALF_LENGTH = 22.0
+AIRSHIP_RADIUS = 6.2
+AIRSHIP_GORES = 24
+AIRSHIP_STATIONS = (-1.0, -0.975, -0.93, -0.87, -0.80, -0.71, -0.62, -0.52, -0.42, -0.31, -0.20, -0.09,
+                    0.02, 0.13, 0.24, 0.35, 0.46, 0.56, 0.66, 0.75, 0.83, 0.89, 0.94, 0.975, 1.0)
+AIRSHIP_HOOPS = (-0.87, -0.66, -0.44, -0.22, 0.0, 0.22, 0.44, 0.66, 0.87)
+AIRSHIP_GORE_PROFILE = ((0.0, 0.962), (0.22, 0.992), (0.5, 1.004), (0.78, 0.992))
+AIRSHIP_DECK = -7.20
+AIRSHIP_HULL = (
+    (-7.4, 1.20, -8.90),
+    (-6.0, 1.95, -9.55),
+    (-3.0, 2.25, -9.95),
+    (1.0, 2.30, -10.02),
+    (5.0, 2.20, -9.90),
+    (7.6, 1.75, -9.50),
+    (9.2, 0.90, -8.80),
+    (10.0, 0.12, -7.90),
+)
+
+
+def _airship_radius(t):
+    swell = 1.06 if t > 0 else 0.92 + 0.14 * (1.0 + t)
+    return AIRSHIP_RADIUS * math.sqrt(max(0.0, 1.0 - t * t)) * swell
+
+
+def _airship_skin(angle, t, lift=0.0):
+    r = _airship_radius(t) + lift
+    return (math.cos(angle) * r, t * AIRSHIP_HALF_LENGTH, math.sin(angle) * r)
+
+
+def _loft(b, mat, rings, smooth):
+    bm = b._bm(mat)
+    made = [[bm.verts.new(p) for p in ring] if len(ring) > 1 else [bm.verts.new(ring[0])] for ring in rings]
+    for r0, r1 in zip(made[:-1], made[1:]):
+        count = max(len(r0), len(r1))
+        for k in range(count):
+            n = (k + 1) % count
+            if len(r0) == 1:
+                face = bm.faces.new((r0[0], r1[n], r1[k]))
+            elif len(r1) == 1:
+                face = bm.faces.new((r0[k], r0[n], r1[0]))
+            else:
+                face = bm.faces.new((r0[k], r0[n], r1[n], r1[k]))
+            face.smooth = smooth
+    for ring in (made[0][::-1], made[-1]):
+        if len(ring) > 2:
+            bm.faces.new(ring)
+
+
+def _slab(b, mat, outline, normal, thick):
+    bm = b._bm(mat)
+    off = Vector(normal) * thick * 0.5
+    front = [bm.verts.new(Vector(p) + off) for p in outline]
+    back = [bm.verts.new(Vector(p) - off) for p in outline]
+    bm.faces.new(front)
+    bm.faces.new(back[::-1])
+    for k in range(len(outline)):
+        n = (k + 1) % len(outline)
+        bm.faces.new((back[k], back[n], front[n], front[k]))
+
+
+def _chain(b, mat, points, width):
+    for p0, p1 in zip(points[:-1], points[1:]):
+        b.beam(mat, p0, p1, width)
+
+
+def _airship_envelope(b):
+    rings = []
+    for t in AIRSHIP_STATIONS:
+        if abs(t) >= 1.0:
+            rings.append([(0.0, t * AIRSHIP_HALF_LENGTH, 0.0)])
+            continue
+        ring = []
+        for g in range(AIRSHIP_GORES):
+            for share, swell in AIRSHIP_GORE_PROFILE:
+                a = 2.0 * math.pi * (g + share) / AIRSHIP_GORES
+                r = _airship_radius(t) * swell
+                ring.append((math.cos(a) * r, t * AIRSHIP_HALF_LENGTH, math.sin(a) * r))
+        rings.append(ring)
+    _loft(b, "brass", rings, True)
+
+    for g in range(AIRSHIP_GORES):
+        a = 2.0 * math.pi * g / AIRSHIP_GORES
+        heavy = g % 6 == 0
+        _chain(b, "copper" if heavy else "iron", [_airship_skin(a, t, 0.02) for t in AIRSHIP_STATIONS[1:-1:2]],
+               0.24 if heavy else 0.10)
+    for t in AIRSHIP_HOOPS:
+        broad = abs(t) in (0.0, 0.66)
+        b.torus_ring("copper" if broad else "iron", (0.0, t * AIRSHIP_HALF_LENGTH, 0.0), _airship_radius(t),
+                     0.22 if broad else 0.10, segs=48, tube_segs=6 if broad else 4, rot=(math.pi * 0.5, 0.0, 0.0))
+    for t in (-0.66, 0.0, 0.66):
+        for g in range(AIRSHIP_GORES):
+            p = _airship_skin(2.0 * math.pi * (g + 0.5) / AIRSHIP_GORES, t, 0.04)
+            b.box("iron", p, (0.20, 0.34, 0.20), rot=(0.0, -2.0 * math.pi * (g + 0.5) / AIRSHIP_GORES, 0.0))
+
+    for t, r, h in ((0.968, 1.75, 0.5), (0.988, 1.05, 0.5)):
+        b.cyl("copper", (0.0, t * AIRSHIP_HALF_LENGTH - 0.25, 0.0), r, r * 0.8, h, segs=20, rot=(-math.pi * 0.5, 0.0, 0.0))
+    b.cyl("brass", (0.0, AIRSHIP_HALF_LENGTH - 0.3, 0.0), 0.55, 0.20, 1.5, segs=12, rot=(-math.pi * 0.5, 0.0, 0.0))
+    b.cyl("iron", (0.0, AIRSHIP_HALF_LENGTH + 1.1, 0.0), 0.14, 0.03, 2.0, segs=8, rot=(-math.pi * 0.5, 0.0, 0.0))
+    b.torus_ring("brass", (0.0, AIRSHIP_HALF_LENGTH + 1.2, 0.0), 0.36, 0.09, segs=14, tube_segs=6, rot=(math.pi * 0.5, 0.0, 0.0))
+    b.cyl("brass", (0.0, -AIRSHIP_HALF_LENGTH + 0.4, 0.0), 0.90, 0.10, 1.9, segs=14, rot=(math.pi * 0.5, 0.0, 0.0))
+
+    walk = [_airship_skin(math.pi * 0.5, t, 0.30) for t in (-0.44, -0.22, 0.0, 0.22, 0.44, 0.66)]
+    for side in (-0.55, 0.55):
+        _chain(b, "planks_dark", [(side * 0.5, p[1], p[2]) for p in walk], 0.45)
+        _chain(b, "brass", [(side, p[1], p[2] + 0.75) for p in walk], 0.08)
+        for p, q in zip(walk[:-1], walk[1:]):
+            for share in (0.0, 0.5):
+                at = [p[i] + (q[i] - p[i]) * share for i in range(3)]
+                b.beam("iron", (side, at[1], at[2] - 0.15), (side, at[1], at[2] + 0.75), 0.07)
+
+
+def _airship_fins(b):
+    fins = (
+        ((0.0, 0.0, 1.0), ((2.6, -13.4), (8.6, -20.8), (8.6, -22.6), (6.0, -23.3), (1.3, -22.8), (1.0, -17.0))),
+        ((0.0, 0.0, -1.0), ((2.6, -13.4), (7.0, -20.8), (7.0, -22.6), (5.2, -23.3), (1.3, -22.8), (1.0, -17.0))),
+        ((1.0, 0.0, 0.0), ((2.6, -13.4), (8.2, -20.8), (8.2, -22.4), (5.8, -23.2), (1.3, -22.8), (1.0, -17.0))),
+        ((-1.0, 0.0, 0.0), ((2.6, -13.4), (8.2, -20.8), (8.2, -22.4), (5.8, -23.2), (1.3, -22.8), (1.0, -17.0))),
+    )
+    for out, outline in fins:
+        out = Vector(out)
+        face = Vector((1.0, 0.0, 0.0)) if abs(out.z) > 0.5 else Vector((0.0, 0.0, 1.0))
+
+        def at(span, y, lift=0.0, out=out, face=face):
+            return tuple(out * span + Vector((0.0, y, 0.0)) + face * lift)
+
+        _slab(b, "fabric_red", [at(span, y) for span, y in outline], face, 0.20)
+        _chain(b, "brass", [at(span, y) for span, y in outline[:5]], 0.30)
+        tip_span, tip_y = outline[1]
+        for side in (-0.13, 0.13):
+            for share in (0.25, 0.5, 0.75):
+                span = 1.2 + (tip_span - 1.6) * share
+                lead = -13.4 + (tip_y + 13.4) * (span - 2.6) / (tip_span - 2.6)
+                b.beam("iron", at(span, min(lead, -15.6), side), at(span, -22.7, side), 0.09)
+            b.beam("brass", at(1.4, -20.9, side), at(tip_span - 0.1, -21.6, side), 0.16)
+        b.beam("iron", at(tip_span - 1.2, -20.4), at(2.0, -19.0, 2.4), 0.06)
+        b.beam("iron", at(tip_span - 1.2, -20.4), at(2.0, -19.0, -2.4), 0.06)
+
+
+def _airship_gondola(b):
+    rings = []
+    for y, hw, keel in AIRSHIP_HULL:
+        mid = keel + (AIRSHIP_DECK - keel) * 0.34
+        rings.append([(0.0, y, keel), (hw * 0.62, y, keel + 0.22), (hw * 0.95, y, mid), (hw, y, AIRSHIP_DECK),
+                      (-hw, y, AIRSHIP_DECK), (-hw * 0.95, y, mid), (-hw * 0.62, y, keel + 0.22)])
+    _loft(b, "planks_dark", rings, False)
+
+    for side in (-1.0, 1.0):
+        for share, lift, width in ((1.02, AIRSHIP_DECK + 0.05, 0.28), (0.97, -8.75, 0.16)):
+            _chain(b, "brass", [(side * hw * share, y, lift) for y, hw, _ in AIRSHIP_HULL], width)
+        _chain(b, "copper", [(side * hw * 0.64, y, keel + 0.20) for y, hw, keel in AIRSHIP_HULL], 0.14)
+    _chain(b, "brass", [(0.0, y, keel - 0.06) for y, _, keel in AIRSHIP_HULL], 0.24)
+
+    for y in (-4.6, -2.7, -0.8, 1.1, 3.0, 4.9, 6.6):
+        hw = 2.29 if y < 6.0 else 2.02
+        for side in (-1.0, 1.0):
+            x = side * hw
+            b.box("lamp_glow", (x, y, -8.10), (0.14, 1.05, 1.10))
+            for dy in (-0.58, 0.0, 0.58):
+                b.box("brass", (x + side * 0.08, y + dy, -8.10), (0.12, 0.10 if dy == 0.0 else 0.16, 1.20))
+            b.box("brass", (x + side * 0.10, y, -8.72), (0.26, 1.42, 0.16))
+            b.box("brass", (x + side * 0.08, y, -7.92), (0.12, 1.05, 0.08))
+            b.cyl("brass", (x - side * 0.07, y, -7.58), 0.56, 0.56, 0.16, segs=16, rot=(0.0, side * math.pi * 0.5, 0.0))
+    for y in (-3.6, -0.6, 2.4, 5.4):
+        for side in (-1.0, 1.0):
+            x = side * 2.17
+            b.torus_ring("brass", (x, y, -9.28), 0.28, 0.07, segs=12, tube_segs=4, rot=(0.0, math.pi * 0.5, 0.0))
+            b.cyl("lamp_glow", (x - side * 0.10, y, -9.28), 0.24, 0.24, 0.14, segs=10, rot=(0.0, side * math.pi * 0.5, 0.0))
+
+    b.box("copper", (0.0, 0.6, -7.06), (3.5, 11.6, 0.30), bevel=0.12)
+    b.box("planks_dark", (0.0, 0.6, -6.77), (2.6, 9.4, 0.40), bevel=0.10)
+    b.box("brass", (0.0, 0.6, -6.52), (2.9, 9.8, 0.14))
+    for y in (-3.4, -1.4, 0.6, 2.6, 4.6):
+        for side in (-1.32, 1.32):
+            b.box("lamp_glow", (side, y, -6.77), (0.08, 0.80, 0.24))
+
+    for side in (-1.0, 1.0):
+        rail = [(side * hw * 0.96, y, AIRSHIP_DECK + 0.95) for y, hw, _ in AIRSHIP_HULL[:-1]]
+        _chain(b, "brass", rail, 0.10)
+        for p in rail:
+            b.beam("iron", (p[0], p[1], AIRSHIP_DECK), p, 0.09)
+        for p, q in zip(rail[:-1], rail[1:]):
+            mid = [(p[i] + q[i]) * 0.5 for i in range(3)]
+            b.beam("iron", (mid[0], mid[1], AIRSHIP_DECK), tuple(mid), 0.07)
+    b.beam("brass", (-1.15, -7.4, AIRSHIP_DECK + 0.95), (1.15, -7.4, AIRSHIP_DECK + 0.95), 0.10)
+
+    for x, z in ((0.0, -8.05), (-0.78, -8.10), (0.78, -8.10)):
+        y = 9.66 - abs(x) * 0.55
+        b.box("lamp_glow", (x, y, z), (0.62, 0.16, 0.95), rot=(0.0, 0.0, -x * 0.62))
+        b.box("brass", (x, y + 0.08, z + 0.55), (0.74, 0.20, 0.12), rot=(0.0, 0.0, -x * 0.62))
+        b.box("brass", (x, y + 0.08, z - 0.55), (0.74, 0.22, 0.14), rot=(0.0, 0.0, -x * 0.62))
+    b.cyl("brass", (0.0, 9.6, -7.10), 0.30, 0.44, 0.70, segs=12, rot=(-math.pi * 0.5, 0.0, 0.0))
+    b.cyl("lamp_glow", (0.0, 10.28, -7.10), 0.36, 0.36, 0.10, segs=12, rot=(-math.pi * 0.5, 0.0, 0.0))
+    b.beam("planks_dark", (0.0, 9.4, -8.4), (0.0, 12.6, -8.9), 0.18)
+    _slab(b, "fabric_red", [(0.0, -7.6, -7.2), (0.0, -11.2, -7.4), (0.0, -10.2, -8.0), (0.0, -11.2, -8.6), (0.0, -7.6, -8.7)],
+          (1.0, 0.0, 0.0), 0.08)
+    b.beam("brass", (0.0, -7.4, -7.1), (0.0, -11.4, -7.2), 0.12)
+
+
+def _airship_propeller(b, hub, radius, blades, facing):
+    x, y, z = hub
+    for k in range(blades):
+        a = 2.0 * math.pi * k / blades + 0.4
+        out = Vector((math.cos(a), 0.0, math.sin(a)))
+        side = Vector((-math.sin(a), 0.0, math.cos(a)))
+        twist = Vector((0.0, facing * 0.22, 0.0))
+        at = Vector(hub)
+        outline = [at + out * 0.3 - side * 0.14, at + out * radius * 0.62 - side * 0.34 - twist,
+                   at + out * radius - side * 0.12 - twist * 0.6, at + out * radius * 0.97 + side * 0.20 + twist * 0.6,
+                   at + out * radius * 0.55 + side * 0.30 + twist, at + out * 0.3 + side * 0.14]
+        _slab(b, "planks_dark", outline, (0.0, 1.0, 0.0), 0.09)
+        b.beam("brass", tuple(at + out * radius * 0.78 - side * 0.27), tuple(at + out * radius * 0.78 + side * 0.27), 0.10, 0.16)
+    b.cyl("brass", (x, y, z), 0.36, 0.05, 0.75, segs=12, rot=(-facing * math.pi * 0.5, 0.0, 0.0))
+
+
+def _airship_engines(b):
+    for side in (-1.0, 1.0):
+        x, z = side * 5.0, -7.7
+        along = (-math.pi * 0.5, 0.0, 0.0)
+        for y, r0, r1, long, mat in ((-4.6, 0.45, 0.82, 0.9, "iron"), (-3.7, 0.82, 0.98, 1.3, "copper"),
+                                     (-2.4, 0.98, 0.98, 1.2, "copper"), (-1.2, 0.98, 0.62, 1.0, "brass"),
+                                     (-0.2, 0.62, 0.20, 0.6, "brass")):
+            b.cyl(mat, (x, y, z), r0, r1, long, segs=16, rot=along)
+        for y, r in ((-3.7, 1.02), (-2.4, 1.05), (-1.2, 1.02)):
+            b.torus_ring("brass", (x, y, z), r, 0.10, segs=18, tube_segs=5, rot=(math.pi * 0.5, 0.0, 0.0))
+        for dy in (-3.3, -2.6, -1.9):
+            b.cyl("iron", (x + side * 0.85, dy, z + 0.2), 0.15, 0.13, 1.1, segs=8, rot=(0.0, side * 0.5, 0.0))
+        b.box("lamp_glow", (x, -3.0, z + 0.99), (0.34, 0.9, 0.10))
+        _airship_propeller(b, (x, -4.75, z), 2.15, 4, -1.0)
+        for y in (-3.2, -1.6):
+            b.beam("brass", (side * 2.2, y, -7.9), (x, y, z), 0.24)
+            b.beam("iron", (side * 2.2, y, -9.1), (x, y, z - 0.6), 0.14)
+            b.beam("iron", (x, y, z + 0.8), _airship_skin(-math.pi * 0.5 + side * 0.72, y / AIRSHIP_HALF_LENGTH, -0.1), 0.11)
+    b.cyl("iron", (0.0, -8.6, -8.55), 0.20, 0.34, 1.4, segs=10, rot=(-math.pi * 0.5, 0.0, 0.0))
+    _airship_propeller(b, (0.0, -8.7, -8.55), 1.55, 3, -1.0)
+
+
+def _airship_rigging(b):
+    for side in (-1.0, 1.0):
+        under = -math.pi * 0.5 + side * 0.62
+        belly = [_airship_skin(under, t, 0.10) for t in (-0.50, -0.34, -0.18, -0.02, 0.14, 0.30, 0.46, 0.60)]
+        _chain(b, "copper", belly, 0.20)
+        anchors = [(side * 2.15, y, AIRSHIP_DECK + 0.1) for y in (-6.6, -3.9, -1.3, 1.3, 3.9, 6.6, 8.2)]
+        for k, foot in enumerate(anchors):
+            b.beam("iron", foot, belly[k], 0.09)
+            b.beam("iron", foot, belly[k + 1], 0.06)
+            b.box("brass", foot, (0.24, 0.24, 0.24))
+        low = -math.pi * 0.5 + side * 0.22
+        for y in (-5.4, -1.8, 1.8, 5.4):
+            b.beam("brass", (side * 1.3, y, -6.6), _airship_skin(low, y / AIRSHIP_HALF_LENGTH, -0.1), 0.18)
+
+
 def build_airship():
     b = Builder("airship")
-    # Smooth tapered zeppelin envelope (lathed along Y axis via rotation)
-    # Build lathe along Z then transform? Simpler: direct rings along Y!
-    bm = b._bm("brass")
-    L = 22.0
-    n_rings = 20
-    segs = 24
-    rings = []
-    for i in range(n_rings + 1):
-        t = (i / n_rings) * 2.0 - 1.0  # -1..1
-        y = t * L
-        # Teardrop zeppelin profile (blunter bow +Y, tapered stern -Y)
-        r = 6.2 * math.sqrt(max(0.0, 1.0 - t * t)) * (1.06 if t > 0 else 0.92 + 0.14 * (1.0 + t))
-        if r < 0.08:
-            rings.append([bm.verts.new((0.0, y, 0.0))])
-        else:
-            ring = []
-            for k in range(segs):
-                a = 2.0 * math.pi * k / segs
-                ring.append(bm.verts.new((math.cos(a) * r, y, math.sin(a) * r)))
-            rings.append(ring)
-    for r0, r1 in zip(rings[:-1], rings[1:]):
-        if len(r0) == 1 and len(r1) > 1:
-            for k in range(segs):
-                f = bm.faces.new((r0[0], r1[k], r1[(k + 1) % segs]))
-                f.smooth = True
-        elif len(r1) == 1 and len(r0) > 1:
-            for k in range(segs):
-                f = bm.faces.new((r0[k], r0[(k + 1) % segs], r1[0]))
-                f.smooth = True
-        else:
-            for k in range(segs):
-                kn = (k + 1) % segs
-                f = bm.faces.new((r0[k], r1[k], r1[kn], r0[kn]))
-                f.smooth = True
-
-    # Circumferential copper & iron ribs + glowing belly strip
-    for t in (-0.65, -0.35, 0.0, 0.35, 0.65):
-        y = t * L
-        r = 6.2 * math.sqrt(max(0.0, 1.0 - t * t)) * (1.06 if t > 0 else 0.92 + 0.14 * (1.0 + t)) + 0.12
-        b.torus_ring("copper" if t == 0.0 else "iron", (0.0, y, 0.0), r, 0.22, segs=24, tube_segs=6, rot=(math.pi * 0.5, 0.0, 0.0))
-    # Nose cone & bow spire
-    b.cyl("brass", (0.0, L - 0.5, 0.0), 0.6, 0.06, 3.6, segs=10, rot=(-math.pi * 0.5, 0.0, 0.0))
-
-    # Swept crimson & brass tail fins
-    b.quad_sheet("fabric_red", (0, -14.0, 2.2), (0, -22.5, 8.6), (0, -23.5, 1.5), (0, -15.5, 1.0))
-    b.quad_sheet("fabric_red", (0, -14.0, -2.2), (0, -22.5, -7.2), (0, -23.5, -1.5), (0, -15.5, -1.0))
-    for sx in (-1, 1):
-        b.quad_sheet("fabric_red", (sx * 2.2, -14.0, 0), (sx * 8.2, -22.0, 0), (sx * 1.4, -23.2, 0), (sx * 1.2, -15.2, 0))
-
-    # Ornate suspended passenger gondola with radiant warm cabin windows & engine nacelles
-    b.box("planks_dark", (0.0, 1.0, -8.2), (4.4, 15.5, 3.4), bevel=0.35)
-    b.box("brass", (0.0, 1.0, -6.4), (4.7, 16.0, 0.45))
-    b.box("brass", (0.0, 1.0, -10.0), (4.7, 16.0, 0.45))
-    for wy in (-4.8, -2.4, 0.0, 2.4, 4.8, 7.0):
-        b.box("lamp_glow", (2.26, wy, -8.1), (0.18, 1.5, 1.6))
-        b.box("lamp_glow", (-2.26, wy, -8.1), (0.18, 1.5, 1.6))
-    b.box("lamp_glow", (0.0, 8.85, -8.1), (2.8, 0.2, 1.6))
-    for sx in (-1, 1):
-        # Twin side propeller engine nacelles
-        b.cyl("iron", (sx * 4.4, -3.5, -7.8), 0.9, 0.65, 4.5, segs=12, rot=(math.pi * 0.5, 0.0, 0.0))
-        b.beam("brass", (sx * 2.1, -1.8, -7.8), (sx * 4.4, -1.8, -7.8), 0.35, 0.35)
-        for pa in (0.0, math.pi * 0.5):
-            b.beam("brass", (sx * 4.4 - math.cos(pa) * 2.1, -4.0, -7.8 - math.sin(pa) * 2.1),
-                   (sx * 4.4 + math.cos(pa) * 2.1, -4.0, -7.8 + math.sin(pa) * 2.1), 0.24, 0.14)
-        for ry in (-5.5, -1.5, 2.5, 6.5):
-            b.beam("iron", (sx * 2.0, ry, -6.4), (sx * 4.2, ry, -4.2), 0.12, 0.12)
+    _airship_envelope(b)
+    _airship_fins(b)
+    _airship_gondola(b)
+    _airship_engines(b)
+    _airship_rigging(b)
     b.export("prop_airship.glb")
 
 

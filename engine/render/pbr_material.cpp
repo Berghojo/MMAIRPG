@@ -102,6 +102,7 @@ uint32_t PbrMaterialLibrary::registerMaterial(const GlbMaterial& mat, const std:
     std::string key(reinterpret_cast<const char*>(&b), sizeof(b));
     if (auto it = bindingCache_.find(key); it != bindingCache_.end()) return it->second;
     materials_.push_back(b);
+    textureSets_.push_back(textureSetOf(b));
     dirty_ = true;
     const uint32_t id = uint32_t(materials_.size() - 1);
     bindingCache_.emplace(std::move(key), id);
@@ -151,6 +152,11 @@ uint32_t PbrMaterialLibrary::registerGlbAssetMaterials(const std::string& assetK
         outMaterialIds.push_back(id);
     }
     return outMaterialIds.empty() ? 0u : outMaterialIds[0];
+}
+
+uint32_t PbrMaterialLibrary::textureSetOf(const PbrMaterialBinding& b) {
+    const std::array<uint32_t, 5> textures = {b.baseColorTex, b.normalTex, b.ormTex, b.emissiveTex, b.dyeMaskTex};
+    return textureSetNumbers_.emplace(textures, uint32_t(textureSetNumbers_.size())).first->second;
 }
 
 void PbrMaterialLibrary::uploadMaterialBuffer() {

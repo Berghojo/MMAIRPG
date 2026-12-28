@@ -224,6 +224,9 @@ def build():
 
     squares = [
         showpiece_square(d, "senate_palace", 70.0, 480.0, 0.0, material="flagstone", rim="ashlar"),
+        showpiece_square(d, "twin_minster", -400.0, 440.0, 2.4, material="flagstone", rim="ashlar"),
+        showpiece_square(d, "aether_clock_spire", 500.0, -400.0, -0.9, material="flagstone", rim="ashlar"),
+        showpiece_square(d, "steam_works", -190.0, 775.0, math.pi, material="cobble_dark", rim="ashlar_dark"),
     ]
 
     web_streets = []

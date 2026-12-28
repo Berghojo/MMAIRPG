@@ -127,8 +127,8 @@
       "abilities": [
         {"id": "kesselschlag", "name": "Kesselschlag", "kind": "area", "shape": "circle", "anim": "boiler_slam",
          "windup": 1.25, "cooldown": 8, "range": [0, 4.5], "radius": 4.6, "damage": 2.1, "slow": 0.4, "slowTime": 2.0, "knockback": 2.0},
-        {"id": "dampframme", "name": "Dampframme", "kind": "charge", "anim": "steam_charge",
-         "windup": 1.10, "travel": 0.55, "cooldown": 12, "range": [6.0, 15.0], "distance": 12, "radius": 1.9, "damage": 1.9, "knockback": 3.0},
+        {"id": "dampframme", "name": "Kesselramme", "kind": "charge", "anim": "steam_charge", "then": "abdampf",
+         "windup": 1.10, "travel": 0.55, "cooldown": 13, "range": [6.0, 15.0], "distance": 12, "radius": 1.9, "damage": 1.2, "knockback": 3.0},
         {"id": "abdampf", "name": "Abdampf", "kind": "area", "shape": "cone", "anim": "steam_vent",
          "windup": 1.05, "cooldown": 14, "range": [0, 6.0], "radius": 7.0, "angle": 0.62, "damage": 1.6},
         {"id": "ueberdruckgebruell", "name": "Ueberdruckgebruell", "kind": "rally", "anim": "piston_roar", "signature": true,

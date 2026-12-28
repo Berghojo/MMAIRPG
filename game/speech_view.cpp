@@ -12,7 +12,8 @@ namespace game {
 
 namespace {
 constexpr float MOUTH_HEIGHT = 1.6f, BUBBLE_HEIGHT = 2.25f;
-constexpr float SHOUT_CHANCE = 0.5f, COMPANION_SHOUT_CHANCE = 0.2f, COMPANION_ULTIMATE_CHANCE = 0.6f;
+constexpr float SHOUT_CHANCE = 0.85f, COMPANION_SHOUT_CHANCE = 0.25f, COMPANION_ULTIMATE_CHANCE = 0.6f;
+constexpr float STRIKE_CHANCE = 0.45f, COMPANION_STRIKE_CHANCE = 0.08f;
 constexpr float PATH_LINE_SHARE = 0.65f, SWAP_SHOUT_CHANCE = 0.8f, SHATTER_SHOUT_CHANCE = 0.25f, PARRY_SHOUT_CHANCE = 0.4f;
 constexpr float SHOUT_GAIN = 0.95f, COMPANION_GAIN = 0.65f, SHOUT_METRES = 40.0f, SHOUT_PRIORITY = 5.0f, SHOUT_DUCK = 0.35f;
 constexpr float CHATTER_GAIN = 0.6f, CHATTER_METRES = 32.0f, CHATTER_PRIORITY = 1.5f;
@@ -36,6 +37,16 @@ bool Game::shoutFor(const Actor& hero, int skill) {
     const bool special = float(fx_.range(0, 1)) < PATH_LINE_SHARE && voices_.heroLine(hero.cls, lookSex(hero.look), onPath);
     const bool ultimate = skill == SKILL_SLOTS - 1;
     return shout(hero, special ? onPath : sk.key, shoutChance(hero.id == sim_->player().id, ultimate), ultimate ? Urgency::Ultimate : Urgency::Shout);
+}
+
+/** The last blow of a basic combo, or a rifle letting off steam after its last shot, earns a battle cry. */
+bool Game::shoutAtStrike(const Actor& hero, const CombatEvent& e) {
+    if (arena_ || hero.faction != Faction::Player || hero.slot < 0 || hero.cls >= ClassId::Count) return false;
+    const BasicAttack& attack = basicAttack(e.style);
+    const int last = attack.projectile ? 1 : attack.steps - 1;
+    if (int(e.step) != last) return false;
+    const int number = std::min(STRIKE_LINES - 1, int(fx_.range(0, float(STRIKE_LINES))));
+    return shout(hero, strikeLine(hero.cls, number), hero.id == sim_->player().id ? STRIKE_CHANCE : COMPANION_STRIKE_CHANCE, Urgency::Strike);
 }
 
 void Game::shoutAfterParry(const Actor& hero) {

@@ -24,6 +24,12 @@ LONGEST_EXTRA = 0.6
 UNDERSTOOD = 0.8
 NATIVE = 0.95
 ACCENT_WEIGHT = 0.3
+EFFORT_WEIGHT = 0.03
+MOST_EFFORT = 12.0
+LIKENESS_WEIGHT = 1.0
+CHEST_BAND, SHOUT_BAND = (100, 1000), (1000, 4000)
+SHOUTING = ('Shouting at the top of the lungs across a loud battlefield, a full-throated war cry with a strained, raised voice, '
+            'explosive attack on every word, furious energy, never calm, never whispering. ')
 
 
 def local_copy(name):
@@ -59,6 +65,45 @@ def design_missing_voices(speakers, listener, options):
                 break
         sf.write(REFERENCES / f"{speaker['id']}.wav", best, rate, subtype='PCM_16')
     del model
+    if options.device != 'cpu':
+        torch.cuda.empty_cache()
+
+
+def effort(samples, rate):
+    spectrum = np.abs(np.fft.rfft(np.asarray(samples, dtype=np.float64))) ** 2
+    pitch = np.fft.rfftfreq(len(samples), 1 / rate)
+    chest, shout = (np.sum(spectrum[(pitch >= low) & (pitch < high)]) for low, high in (CHEST_BAND, SHOUT_BAND))
+    return 10 * np.log10((shout + 1e-12) / (chest + 1e-12))
+
+
+def shouted_reference(speaker):
+    return REFERENCES / f"{speaker['id']}_shout.wav"
+
+
+def likeness(model, samples, rate, original):
+    heard = model.create_voice_clone_prompt(ref_audio=(np.asarray(samples, dtype=np.float32), rate), x_vector_only_mode=True)[0].ref_spk_embedding
+    return float(torch.nn.functional.cosine_similarity(heard.float().flatten(), original.float().flatten(), dim=0))
+
+
+def design_missing_shouts(speakers, model, listener, options):
+    missing = [s for s in speakers if 'shout' in s and (options.redesign or not shouted_reference(s).exists())]
+    if not missing:
+        return
+    designer = load_model(DESIGNER, options.device)
+    for speaker in missing:
+        calm, calm_rate = sf.read(REFERENCES / f"{speaker['id']}.wav")
+        original = model.create_voice_clone_prompt(ref_audio=(calm.astype(np.float32), calm_rate), x_vector_only_mode=True)[0].ref_spk_embedding
+        calm_effort, best, best_score = effort(calm, calm_rate), None, -np.inf
+        for _ in range(options.designs):
+            waves, rate = designer.generate_voice_design(text=speaker['shout'], language='German', instruct=SHOUTING + speaker['voice'])
+            native, (share, _) = listener.sounds_german(waves[0], rate), listener.understood(waves[0], rate, speaker['shout'])
+            gained, alike = effort(waves[0], rate) - calm_effort, likeness(model, waves[0], rate, original)
+            score = native * share + LIKENESS_WEIGHT * alike + EFFORT_WEIGHT * min(gained, MOST_EFFORT)
+            print(f"{speaker['id']:14} Ruf: klingt deutsch {native:.2f}, verstanden {share:.2f}, aehnlich {alike:.2f}, Kraft {gained:+.1f} dB", flush=True)
+            if score > best_score:
+                best, best_score = waves[0], score
+        sf.write(shouted_reference(speaker), best, rate, subtype='PCM_16')
+    del designer
     if options.device != 'cpu':
         torch.cuda.empty_cache()
 
@@ -129,7 +174,9 @@ def can_say(speaker, line):
 
 
 def record(speaker, lines, model, listener, options):
-    prompt = model.create_voice_clone_prompt(ref_audio=str(REFERENCES / f"{speaker['id']}.wav"), ref_text=speaker['sample'])
+    shouts = 'shout' in speaker
+    reference = shouted_reference(speaker) if shouts else REFERENCES / f"{speaker['id']}.wav"
+    prompt = model.create_voice_clone_prompt(ref_audio=str(reference), ref_text=speaker['shout' if shouts else 'sample'])
     folder = VOICES / speaker['id']
     folder.mkdir(parents=True, exist_ok=True)
     loudness = LOUDNESS['townsfolk' if speaker.get('townsfolk') else 'hero']
@@ -146,14 +193,15 @@ def record(speaker, lines, model, listener, options):
                 continue
             share, heard = listener.understood(wave, rate, spoken)
             native = listener.sounds_german(wave, rate)
-            judged.append((share if paced(wave, rate, spoken) else share - 1, native, heard, wave))
-        judged.sort(key=lambda take: -(take[0] + ACCENT_WEIGHT * take[1]))
+            strength = min(effort(wave, rate), MOST_EFFORT) if shouts else 0.0
+            judged.append((share if paced(wave, rate, spoken) else share - 1, native, heard, wave, strength))
+        judged.sort(key=lambda take: -(take[0] + ACCENT_WEIGHT * take[1] + EFFORT_WEIGHT * take[4]))
         kept = [take for take in judged if take[0] >= UNDERSTOOD][:options.takes]
         for old in folder.glob(f"{line['id']}_[0-9].wav"):
             old.unlink()
-        for number, (_, _, _, wave) in enumerate(kept):
+        for number, (_, _, _, wave, _) in enumerate(kept):
             sf.write(folder / f"{line['id']}_{number}.wav", finished(wave, rate, loudness), GAME_RATE, subtype='PCM_16')
-        print(f"{speaker['id']:14} {line['id']:22} {len(kept)} behalten, verstanden, klingt deutsch: {[(round(s, 2), round(n, 2), h) for s, n, h, _ in judged]}", flush=True)
+        print(f"{speaker['id']:14} {line['id']:22} {len(kept)} behalten, verstanden, klingt deutsch, Kraft: {[(round(s, 2), round(n, 2), round(float(e), 1), h) for s, n, h, _, e in judged]}", flush=True)
         if not kept:
             weak.append(f"{speaker['id']}/{line['id']}")
     return weak
@@ -181,6 +229,7 @@ def main():
     listener = Listener(options.device)
     design_missing_voices(speakers, listener, options)
     model = load_model(SPEAKER, options.device)
+    design_missing_shouts(speakers, model, listener, options)
     weak = []
     for speaker in speakers:
         weak += record(speaker, [line for line in lines if can_say(speaker, line)], model, listener, options)

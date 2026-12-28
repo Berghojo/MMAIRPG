@@ -1,38 +1,41 @@
-"""Fassgruppe: dockside cluster of three coopered oak barrels with iron hoops, brass bungs and timber chocks."""
+"""Fassgruppe: dockside cluster of three coopered oak barrels with single staves, iron hoops, a brass tap and its drip pail."""
 
 import math
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from city_kit import Piece  # noqa: E402
+from dressing_kit import Dressed  # noqa: E402
 
-p = Piece("barrels")
+p = Dressed("barrels")
 
+p.stave_barrel((-0.36, 0.22, 0.0), 0.368, 0.962, staves=15, yaw=0.1)
+p.stave_barrel((0.38, 0.18, 0.0), 0.348, 0.92, staves=14, wood=("planks", "planks_dark"), yaw=0.7)
+p.stave_barrel((-0.02, -0.36, 0.0), 0.338, 0.875, staves=14, yaw=0.25)
 
-def oak_barrel(x, y, z, r, h):
-    prof = [
-        (0.0, 0.025),
-        (r * 0.78, 0.025),
-        (r * 0.80, 0.0),
-        (r * 0.85, 0.0),
-        (r * 0.96, h * 0.22),
-        (r, h * 0.50),
-        (r * 0.96, h * 0.78),
-        (r * 0.85, h),
-        (r * 0.80, h),
-        (r * 0.78, h - 0.03),
-        (0.0, h - 0.03),
-    ]
-    p.lathe("planks_dark", (x, y, z), prof, segs=10, smooth=False)
-    p.cyl("timber", (x, y, z + h - 0.036), r * 0.77, r * 0.77, 0.012, segs=10, smooth=False)
-    for frac, rf in ((0.12, 0.96), (0.36, 1.035), (0.64, 1.035), (0.88, 0.96)):
-        p.cyl("iron", (x, y, z + h * frac - 0.02), r * rf, r * rf, 0.04, segs=10, smooth=False)
-    p.cyl("brass", (x + 0.11, y - 0.05, z + h - 0.03), 0.026, 0.022, 0.024, segs=6)
+p.turned("brass", (-0.02, -0.68, 0.30), ((0.035, 0.0), (0.030, 0.03), (0.022, 0.055)), segs=12, lean=(math.pi / 2, 0.0))
+p.tube("brass", [(-0.02, -0.70, 0.30), (-0.02, -0.722, 0.29), (-0.02, -0.722, 0.255)], 0.014, sides=8)
+p.tube("brass", [(-0.02, -0.705, 0.30), (-0.02, -0.705, 0.345)], 0.008, sides=6)
+p.tube("brass", [(-0.052, -0.705, 0.345), (0.012, -0.705, 0.345)], 0.008, sides=6)
+p.turned("timber", (-0.02, -0.63, 0.0), ((0.07, 0.0), (0.09, 0.13), (0.093, 0.14)), segs=14)
+for z, r in ((0.03, 0.077), (0.11, 0.089)):
+    p.loop_rope("iron", (-0.02, -0.63, z), r, 0.006, segs=16, sides=4)
+p.loop_rope("iron", (-0.02, -0.63, 0.15), 0.092, 0.006, tilt=(0.9, 0, 0), segs=14, sides=4)
 
+for sx, x, y in ((-1, -0.36, 0.22), (1, 0.38, 0.18)):
+    p.solid("timber", [(x - 0.07, y - 0.40, 0.0), (x + 0.07, y - 0.40, 0.0), (x + 0.07, y - 0.29, 0.0), (x - 0.07, y - 0.29, 0.0)],
+            [(x - 0.07, y - 0.33, 0.085), (x + 0.07, y - 0.33, 0.085), (x + 0.07, y - 0.29, 0.085), (x - 0.07, y - 0.29, 0.085)])
 
-oak_barrel(-0.36, 0.22, 0.0, 0.37, 0.98)
-oak_barrel(0.38, 0.18, 0.0, 0.35, 0.92)
-oak_barrel(-0.02, -0.36, 0.0, 0.34, 0.88)
-p.cyl("brass", (-0.02, -0.70, 0.44), 0.024, 0.020, 0.04, segs=8, rot=(math.pi / 2, 0, 0))
+top = 0.962 - 0.035
+p.turned("brass", (-0.45, 0.20, top), ((0.04, 0.0), (0.046, 0.009), (0.02, 0.016)), segs=14)
+p.turned("brass", (-0.26, 0.30, top), ((0.035, 0.0), (0.04, 0.066), (0.043, 0.07)), segs=14)
+p.loop_rope("brass", (-0.215, 0.30, top + 0.035), 0.022, 0.006, tilt=(math.pi / 2, 0, 0), segs=12, sides=5)
+p.tube("timber", [(0.24, 0.05, 0.92), (0.46, 0.22, 0.92)], 0.016, sides=10)
+p.tube("planks", [(0.425, 0.265, 0.944), (0.505, 0.165, 0.944)], 0.045, sides=14)
+p.coil("iron", (0.40, 0.14, 0.885), 0.075, 0.007, 2, segs=18)
+
+a = math.radians(-64)
+for k, (dz, width) in enumerate(((0.60, 0.12), (0.55, 0.09), (0.50, 0.11))):
+    bx, by = 0.38 + math.cos(a) * 0.362, 0.18 + math.sin(a) * 0.362
+    p.box("planks", (bx, by, dz), (width, 0.012, 0.018), rot=(0, 0.06 * (k - 1), a + math.pi / 2))
 p.finish()

@@ -1205,7 +1205,7 @@ AMBIENT_PROPS = {
 
 HAND_MODELLED_ARCHITECTURE = (
     "senate_palace", "river_gate", "rolling_mill", "coal_tipple", "trade_exchange", "tide_clock", "lantern_tenement", "scrap_temple",
-    "aether_wheel_hall", "grand_library", "great_barn", "field_shrine", "smelter_cascade", "colossus_archive",
+    "aether_wheel_hall", "grand_library", "twin_minster", "aether_clock_spire", "steam_works", "great_barn", "field_shrine", "smelter_cascade", "colossus_archive",
     "city_wall_tower", "city_wall_gatehouse", "bell_campanile", "triumphal_arch", "rotunda_pavilion", "obelisk_monument",
     "airship_mooring_mast", "tesla_spire", "glass_conservatory", "alchemical_alembic", "orrery", "celestial_armillary",
     "cooling_tower_hyper", "gasholder_frame", "cogwheel_monument", "steam_hammer_gantry", "water_tank",
@@ -1222,6 +1222,9 @@ HAND_MODELLED_DECORATION = (
     "park_pergola", "rural_cart_well", "street_clock_kiosk", "market_stall_cluster", "stall", "market_gazebo",
     "fountain", "hedge_trimmed", "planter_botanical", "planter_atoxic", "planter_baroque", "planter_iron",
     "barrels", "bush_moss", "crane", "harbor_gantry_crane",
+    "newspaper_kiosk", "fountain_bench_ring", "tool_rack_workbench", "coal_heap_barrow", "cargo_crate_stack", "lobster_pot_pile",
+    "scrap_heap_shrine", "laundry_line_posts", "telescope_stand", "specimen_cabinet", "milk_churn_cart", "scarecrow_haystack",
+    "crystal_sampler_station", "filter_mask_stand",
     "fungus_cluster", "mushroom_giant", "bush_coastal", "tree_a", "tree_b", "tree_c", "tree_autumn", "tree_soot",
     "tree_botanical", "tree_coastal", "cypress", "conifer",
 )

@@ -1,7 +1,7 @@
 {
   "events": [
     {
-      "id": "enterkommando_kai",
+      "id": "enterkommando_kai", "theme": "entern",
       "name": "Entern am Kai",
       "map": "hafenviertel",
       "announce": "Korsaren entern die Kaimauer! Rettet die Fracht!",
@@ -22,7 +22,7 @@
       ]
     },
     {
-      "id": "leuchtfeuer",
+      "id": "leuchtfeuer", "theme": "entern",
       "name": "Das Leuchtfeuer",
       "map": "hafenviertel",
       "announce": "Das Leuchtfeuer darf nicht erloeschen, ein Schiff laeuft ein!",
@@ -34,7 +34,7 @@
       "failure": {"progress": 0.06},
       "sites": [
         {"at": [-16, 240], "entries": [[-12, -22], [22, -12]]},
-        {"at": [-298, 205], "entries": [[-18, -18], [13, -22]]},
+        {"at": [-298, 205], "entries": [[-18, -18], [12.2, -19.1]]},
         {"at": [300, 240], "entries": [[25, 0], [-22, 12]]}
       ],
       "stages": [
@@ -83,7 +83,7 @@
       ]
     },
     {
-      "id": "seekartendieb",
+      "id": "seekartendieb", "theme": "diebe",
       "name": "Der Seekartendieb",
       "map": "hafenviertel",
       "announce": "Ein Gleiterspaeher flieht mit den Seekarten des Hafenmeisters!",
@@ -201,7 +201,7 @@
       ]
     },
     {
-      "id": "ladung_retten",
+      "id": "ladung_retten", "theme": "entern",
       "name": "Ladung in Sicherheit",
       "map": "hafenviertel",
       "announce": "Die Korsaren haben es auf das Pulver abgesehen!",
@@ -221,7 +221,7 @@
       ]
     },
     {
-      "id": "dockarbeiter",
+      "id": "dockarbeiter", "theme": "entern",
       "name": "Alle Mann vom Kai",
       "map": "hafenviertel",
       "announce": "Ein Enterkommando treibt die Dockarbeiter zusammen!",
@@ -279,7 +279,7 @@
       ]
     },
     {
-      "id": "enterhaken_loesen",
+      "id": "enterhaken_loesen", "theme": "entern",
       "name": "Haken in jeder Mauer",
       "map": "hafenviertel",
       "announce": "Ueberall stecken noch Enterhaken!",
@@ -500,11 +500,11 @@
       "success": {"text": "Die Barrikade steht. Hier laeuft der Admiral in die Falle!", "flags": {"barrikade_@": 1}},
       "followUps": [{"event": "schutz_hafenviertel", "after": ["success"], "weight": 4}],
       "sites": [
-        {"at": [213, 255], "entries": [[25, 0], [-25, 0], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "frachtkai"},
+        {"at": [213, 255], "entries": [[25, 0], [-25, 0], [-6.0, -19.0]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "frachtkai"},
         {"at": [315, 52], "entries": [[6, 24], [5, -19]], "objectives": [[-2, 6], [4, -4], [6, 11]], "node": "werft"},
         {"at": [121, 100], "entries": [[6, 24], [0, -25]], "objectives": [[-3, 13], [6, 11], [0, -13]], "node": "speicher"},
         {"at": [2, 182], "entries": [[25, 0], [-6, 24], [-24, -6]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "fischmarkt"},
-        {"at": [-48, 175], "entries": [[18, 18], [-6, -24]], "objectives": [[6, 0], [-3, 13], [6, 11]], "node": "zollturm"}
+        {"at": [-48, 175], "entries": [[18, 18], [-1.7, -22.8]], "objectives": [[6, 0], [-3, 13], [6, 11]], "node": "zollturm"}
       ],
       "stages": [
         {"id": "s_work", "text": "Bau die Barrikade fertig", "goal": "work", "time": 315, "waves": [{"delay": 25, "enemies": [{"enemy": "sky_deckhand", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
@@ -697,7 +697,7 @@
       "followUps": [{"event": "rettung_hafenviertel", "after": ["failure", "timeout"], "weight": 6}],
       "sites": [
         {"at": [417, 205], "entries": [[-24, 6], [6, -24], [13, 13]], "objectives": [[9, 0], [9, -9], [-13, 3]], "node": "mole"},
-        {"at": [193, 210], "entries": [[0, 25], [0, -25]], "objectives": [[9, 0], [-3, 13], [-5, -3]], "node": "frachtkai"},
+        {"at": [193, 210], "entries": [[0, 25], [0, -25]], "objectives": [[2.0, 0.0], [-3, 13], [-5, -3]], "node": "frachtkai"},
         {"at": [339, 18], "entries": [[25, 0], [-25, 0], [0, 17]], "objectives": [[13, 0], [-2, 6], [-5, -3]], "node": "werft"},
         {"at": [170, 61], "entries": [[25, 0], [-24, -6]], "objectives": [[13, 0], [-11, -7], [4, -4]], "node": "speicher"},
         {"at": [45, 199], "entries": [[-18, 18], [8, 15]], "objectives": [[6, 0], [-3, 13], [6, 11]], "node": "fischmarkt"},
@@ -730,7 +730,7 @@
         {"at": [315, 52], "entries": [[6, 24], [5, -19]], "objectives": [[-2, 6], [4, -4], [6, 11]], "node": "werft"},
         {"at": [120, 87], "entries": [[6, 24], [6, -24]], "objectives": [[9, 0], [9, -9], [4, 8]], "node": "speicher"},
         {"at": [0, 172], "entries": [[24, 6], [0, 25], [-24, -6]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "fischmarkt"},
-        {"at": [-43, 166], "entries": [[6, 24], [-25, 0]], "objectives": [[-3, 13], [-11, -7], [-13, 3]], "node": "zollturm"}
+        {"at": [-43, 166], "entries": [[6, 24], [-25, 0]], "objectives": [[-3, 13], [-7.1, -6.0], [-13, 3]], "node": "zollturm"}
       ],
       "stages": [
         {"id": "s_defend", "text": "Schuetze die Hafenarbeiter", "goal": "defend", "time": 255, "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 3, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 1}, {"enemy": "glider_scout", "count": 1}]}], "marker": "HAFENARBEITER"}

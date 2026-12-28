@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -46,6 +47,8 @@ public:
     void bindMaterialTexturesCached(uint32_t materialId, std::array<uint32_t, 5>& bound, bool glassOnly = false) const;
     void bindBaseColorCached(uint32_t materialId, uint32_t& boundBase) const;
     const PbrMaterialBinding& material(uint32_t materialId) const;
+    /** Materials with the same number share all their textures. */
+    uint32_t textureSet(uint32_t materialId) const { return textureSets_[materialId < textureSets_.size() ? size_t(materialId) : 0u]; }
     const Buffer& gpuBuffer() const { return materialSsbo_; }
     size_t materialCount() const { return materials_.size(); }
 
@@ -54,7 +57,11 @@ private:
 
     std::vector<GpuTexture> textures_;
     std::unordered_map<std::string, uint32_t> textureCache_;
+    uint32_t textureSetOf(const PbrMaterialBinding& b);
+
     std::vector<PbrMaterialBinding> materials_;
+    std::vector<uint32_t> textureSets_;
+    std::map<std::array<uint32_t, 5>, uint32_t> textureSetNumbers_;
     std::unordered_map<std::string, uint32_t> materialCache_;
     std::unordered_map<std::string, uint32_t> bindingCache_;
     Buffer materialSsbo_;

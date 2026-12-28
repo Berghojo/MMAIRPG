@@ -161,6 +161,7 @@ def build():
 
     squares = [
         showpiece_square(d, "trade_exchange", 95.0, -225.0, 0.0, material="flagstone", rim="ashlar"),
+        showpiece_square(d, "twin_minster", -330.0, -460.0, 0.2, material="flagstone", rim="ashlar"),
     ]
 
     web_streets = []

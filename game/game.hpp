@@ -509,6 +509,7 @@ private:
     void collectChimneys();
     bool houseLost(mm::Vec3 at) const;
     void addChimneySmoke();
+    void addStackSmoke();
     void collectWindowGlows();
     void addWindowLight();
     void addSpores();
@@ -574,6 +575,8 @@ private:
     void switchMap(MapId target, int arrivalElevator);
     void applyAuthoredMap();
     void rebuildNpcsForMap();
+    void installBounceLight();
+    void updateBounceLight();
     void installMapLighting();
     void addMapElevators(const mm::Vec3& cam);
     void addWorldDoors(const mm::Vec3& cam);
@@ -608,6 +611,7 @@ private:
     void applyRenderSettings(const mm::RenderSettings& preset);
     void applyStudioEnvironment();
     void cycleArtStyle();
+    void applyWorldDetail();
     void applyLightingMode(mm::RenderSettings& rs) const;
     void toggleLightingMode();
     /** Projected height in pixels of a character of height scale `scale` at `distance` (scaled by the quality preset). */
@@ -680,14 +684,16 @@ private:
         float gravity;
         float stretch = 0;  // seconds of flight the spark is drawn out over
         bool glint = false;
+        float rank = -1;
     };
     std::vector<Spark> sparks_;
+    int sparksRanked_ = 0;
     bool flyingAutoplay_ = false;
     std::vector<mm::Particle> ambientParticles_;
     double weatherSeconds_ = 0;
     Weather weather_;
     std::optional<MapId> chimneysKnown_;
-    std::vector<mm::Vec3> chimneys_;
+    std::vector<mm::Vec3> chimneys_, stacks_;
     std::vector<mm::Vec3> windowGlows_;
     MapId windowGlowsMap_ = MapId::Count;
     mm::Vec2 windowGlowsAround_;
@@ -949,6 +955,7 @@ private:
     void loadVoices();
     bool shoutFor(const Actor& hero, int skill);
     bool shout(const Actor& hero, const std::string& line, float chance, Urgency urgency);
+    bool shoutAtStrike(const Actor& hero, const CombatEvent& e);
     void shoutAfterParry(const Actor& hero);
     void shoutAtFlourish(const CombatEvent& e);
     void breakOffSpeech(int hero);

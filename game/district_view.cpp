@@ -111,7 +111,10 @@ void Game::restoreEvents() {
 void Game::updateDistricts(float dt) {
     if (!districts_) return;
     districts_->advance(dt);
-    if (authoredMap_.loaded) sectors_.refresh(authoredMap_.collision, authoredMap_.scene, *districts_, map_.id, map_.spawnY);
+    if (authoredMap_.loaded && sectors_.outdated(*districts_, map_.id)) {
+        renderer_->bounceField().invalidate();
+        sectors_.refresh(authoredMap_.collision, authoredMap_.scene, *districts_, map_.id, map_.spawnY);
+    }
     if (sim_->districtReward() && (!rewardShown_ || rewardAge_ < 0)) {
         rewardShown_ = sim_->districtReward();
         rewardAge_ = 0;

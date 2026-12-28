@@ -15,9 +15,11 @@
 #include "engine/core/rng.hpp"
 #include "engine/gfx/font_atlas.hpp"
 #include "engine/render/art_style.hpp"
+#include "engine/render/draw_order.hpp"
 #include "engine/render/gaslight_math.hpp"
 #include "engine/render/glb_loader.hpp"
 #include "engine/render/isosurface.hpp"
+#include "engine/render/lod_fade.hpp"
 #include "engine/render/mesh.hpp"
 #include "engine/render/texgen.hpp"
 #include "engine/render/scan_material.hpp"
@@ -25,8 +27,10 @@
 #include "engine/render/surface_frame.hpp"
 #include "engine/render/texture_budget.hpp"
 #include "engine/terrain/heightfield.hpp"
+#include "engine/world/bounce_bake.hpp"
 #include "engine/world/camera_collision.hpp"
 #include "engine/world/mesh_collision.hpp"
+#include "game/content/spark_budget.hpp"
 #include "tests/test.hpp"
 
 using namespace mm;
@@ -1500,4 +1504,131 @@ TEST("Clips: Mischraum, Ueberblendung, Zeitverzerrung und additive Ebene") {
     mm::blendInto(a, b, mask, 0.5f);
     CHECK_NEAR(angleOf(a.rotation[0]), 0.0f, 1e-5f);
     CHECK_NEAR(angleOf(a.rotation[1]), 0.5f, 1e-4f);
+}
+
+TEST("Zeichenreihenfolge: Radixsortierung ordnet nach Schluessel und bleibt stabil") {
+    struct Entry {
+        uint64_t key = 0;
+        uint32_t index = 0;
+    };
+    std::vector<Entry> entries, scratch;
+    for (uint32_t i = 0; i < 5000; ++i) entries.push_back({uint64_t(hash2(7, int32_t(i), 0) % 97) << 40 | uint64_t(hash2(7, int32_t(i), 1) % 5), i});
+    std::vector<Entry> expected = entries;
+    std::stable_sort(expected.begin(), expected.end(), [](const Entry& a, const Entry& b) { return a.key < b.key; });
+    sortByKey(entries, scratch);
+    CHECK(entries.size() == expected.size());
+    bool same = true;
+    for (size_t i = 0; i < entries.size(); ++i) same = same && entries[i].key == expected[i].key && entries[i].index == expected[i].index;
+    CHECK(same);
+    entries.clear();
+    sortByKey(entries, scratch);
+    CHECK(entries.empty());
+}
+
+TEST("Detailstufen: Ueberblendung verteilt jeden Bildpunkt auf genau eine Stufe") {
+    CHECK_NEAR(lodPresence(10.0f, 50.0f, 5.0f), 1.0, 1e-6);
+    CHECK_NEAR(lodPresence(47.5f, 50.0f, 5.0f), 0.5, 1e-6);
+    CHECK_NEAR(lodPresence(60.0f, 50.0f, 5.0f), 0.0, 1e-6);
+    CHECK(fadeOut(1.0f) == FADE_SOLID);
+    CHECK(fadeIn(0.0f) == FADE_SOLID);
+    for (const float presence : {0.001f, 0.25f, 0.5f, 0.75f, 0.999f}) {
+        const uint8_t leaving = fadeOut(presence), arriving = fadeIn(presence);
+        CHECK(leaving > FADE_SOLID);
+        CHECK(leaving < FADE_FULL);
+        CHECK((arriving & FADE_INVERSE) != 0);
+        CHECK((arriving & FADE_FULL) == leaving);
+    }
+}
+
+TEST("Netzhuelle: halbe Ausdehnung umschliesst alle Punkte um die Mitte") {
+    MeshData mesh;
+    for (const Vec3 p : {Vec3{-1, 0, 2}, Vec3{3, 1, 2}, Vec3{0, -4, 5}}) {
+        MeshVertex v{};
+        v.px = p.x;
+        v.py = p.y;
+        v.pz = p.z;
+        mesh.vertices.push_back(v);
+    }
+    const Vec3 half = mesh.halfExtent({1, 0, 3});
+    CHECK_NEAR(half.x, 2.0, 1e-6);
+    CHECK_NEAR(half.y, 4.0, 1e-6);
+    CHECK_NEAR(half.z, 2.0, 1e-6);
+}
+
+namespace {
+void addQuad(MeshData& mesh, Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
+    const uint32_t first = uint32_t(mesh.vertices.size());
+    for (const Vec3 p : {a, b, c, d}) {
+        MeshVertex v{};
+        v.px = p.x;
+        v.py = p.y;
+        v.pz = p.z;
+        mesh.vertices.push_back(v);
+    }
+    for (const uint32_t k : {0u, 1u, 2u, 0u, 2u, 3u}) mesh.indices.push_back(first + k);
+}
+float towards(const Vec4& field, Vec3 n) { return field.w + dot(field.xyz(), n); }
+}  // namespace
+
+TEST("Streulicht: freies Feld sieht den ganzen Himmel, eine Mauer nimmt Himmel und wirft Sonne zurueck") {
+    MeshData ground;
+    addQuad(ground, {-200, 0, -200}, {-200, 0, 200}, {200, 0, 200}, {200, 0, -200});
+    MeshCollisionBvh open;
+    open.addMesh(ground, Mat4{});
+    open.build();
+    std::array<Vec3, BOUNCE_SUNS> suns{};
+    suns[0] = normalize(Vec3{-1, 1, 0});
+    suns[1] = normalize(Vec3{1, 1, 0});
+    suns[2] = {0, -1, 0};
+    const LampGrid dark;
+    const BounceColumn free = bakeBounceColumn(open, dark, suns, 0, 0, 0);
+    CHECK_NEAR(towards(free.sky[1], {0, 1, 0}), 1.0, 0.02);
+
+    MeshData wall = ground;
+    addQuad(wall, {3, 0, -40}, {3, 30, -40}, {3, 30, 40}, {3, 0, 40});
+    MeshCollisionBvh street;
+    street.addMesh(wall, Mat4{});
+    street.build();
+    const BounceColumn beside = bakeBounceColumn(street, dark, suns, 0, 0, 0);
+    CHECK(towards(beside.sky[1], {1, 0, 0}) < towards(free.sky[1], {1, 0, 0}) - 0.2f);
+    const float facingSunlitWall = towards(beside.suns[1], {1, 0, 0});
+    const float facingShadedWall = towards(beside.suns[size_t(BOUNCE_LAYERS) + 1], {1, 0, 0});
+    CHECK(facingSunlitWall > facingShadedWall + 0.02f);
+    CHECK_NEAR(beside.suns[size_t(BOUNCE_LAYERS) * 2 + 1].w, 0.0, 1e-6);
+}
+
+TEST("Streulicht: Lampenraster liefert dasselbe Licht wie alle Lampen zusammen") {
+    std::vector<PointLight> lamps;
+    for (int i = 0; i < 60; ++i) {
+        PointLight l;
+        l.pos = {float(hash2(3, i, 0) % 120), 3.0f, float(hash2(3, i, 1) % 120)};
+        l.radius = 6.0f + float(hash2(3, i, 2) % 12);
+        lamps.push_back(l);
+    }
+    const LampGrid grid(lamps);
+    for (int k = 0; k < 40; ++k) {
+        const Vec3 at{float(hash2(5, k, 0) % 120), 0.0f, float(hash2(5, k, 1) % 120)};
+        Vec3 all{0, 0, 0};
+        for (const PointLight& l : lamps) all = all + LampGrid({l}).arriving(at, {0, 1, 0});
+        CHECK_NEAR(grid.arriving(at, {0, 1, 0}).x, all.x, 1e-3);
+    }
+    CHECK_NEAR(grid.arriving({-500, 0, -500}, {0, 1, 0}).x, 0.0, 1e-6);
+    CHECK_NEAR(LampGrid().arriving({0, 0, 0}, {0, 1, 0}).x, 0.0, 1e-6);
+}
+
+TEST("Funken: volles Gefecht zeigt weniger, kraeftigere Funken und haelt die Sicht auf den Helden frei") {
+    using namespace game;
+    CHECK_NEAR(sparkShare(0), 1.0, 1e-6);
+    CHECK_NEAR(sparkShare(100), 1.0, 1e-6);
+    CHECK(sparkShare(1000) < 0.5f);
+    CHECK(sparkShare(100000) >= FEWEST_SPARK_SHARE);
+    CHECK_NEAR(sparkVisibility(0.99f, 1.0f), 1.0, 1e-6);
+    CHECK_NEAR(sparkVisibility(0.1f, 0.4f), 1.0, 1e-6);
+    CHECK_NEAR(sparkVisibility(0.9f, 0.4f), 0.0, 1e-6);
+    CHECK(sparkBoldness(0.4f) > 1.0f);
+    CHECK(sparkBoldness(0.01f) <= BOLDEST_SPARK);
+    const Vec3 eye{0, 2, 10}, hero{0, 1, 0};
+    CHECK(smokeVisibility({0, 1.5f, 5}, eye, hero) < 0.35f);
+    CHECK_NEAR(smokeVisibility({0, 1, -4}, eye, hero), 1.0, 1e-6);
+    CHECK_NEAR(smokeVisibility({6, 1.5f, 5}, eye, hero), 1.0, 1e-6);
 }

@@ -152,6 +152,11 @@ int WorldSim::summonTarget(const Telegraph& t) const {
     return owner != actors_.end() ? owner->target : 0;
 }
 
+int WorldSim::themeOf(int actorId) const {
+    const auto found = std::find_if(actors_.begin(), actors_.end(), [&](const Actor& o) { return o.id == actorId; });
+    return found != actors_.end() ? found->enemy.theme : -1;
+}
+
 void WorldSim::beginEnemyAbility(Actor& a, const EnemyDef& def, int index, Vec2 at) {
     const EnemyAbility& ability = def.abilities[size_t(index)];
     EnemyState& e = a.enemy;
@@ -235,7 +240,7 @@ void WorldSim::releaseEnemyAbility(Actor& a, const EnemyDef& def, const EnemyAbi
             for (int k = 0; k < ability.count; ++k) {
                 const float angle = a.anim.yaw + (float(k) - 0.5f * float(ability.count - 1)) * 1.5f + 0.4f;
                 const Vec2 at = here + heading(angle) * ability.distance;
-                pendingSpawns_.push_back({ability.summon, findSpawn(at.x, at.y), a.target});
+                pendingSpawns_.push_back({ability.summon, findSpawn(at.x, at.y), a.target, false, a.enemy.theme});
             }
             break;
         default: break;
@@ -350,6 +355,7 @@ void WorldSim::addPool(const Actor& owner, const EnemyPoolSpec& spec, Vec2 at) {
     EnemyPool pool;
     pool.owner = owner.id;
     pool.faction = def.faction;
+    pool.theme = owner.enemy.theme;
     pool.pos = {at.x, ground_.height(at.x, at.y, owner.anim.pos.y), at.y};
     pool.radius = spec.radius;
     pool.left = pool.total = spec.seconds;

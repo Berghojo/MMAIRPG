@@ -573,7 +573,7 @@
         {"model": "structures/house_scaffold", "at": [-9.38, 5.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [330, 19], "entries": [[25, 0], [-25, 0], [5, -17]], "objectives": [[13, 0], [-11, -7], [5, -3]]}
+      "yard": {"at": [330, 19], "entries": [[25, 0], [-25, 0], [8.2, -20.2]], "objectives": [[13, 0], [-11, -7], [5, -3]]}
     },
     {
       "id": "haus_10",
@@ -784,7 +784,7 @@
         {"model": "structures/house_scaffold", "at": [-6.38, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [464, 221], "entries": [[25, 0], [-18, 18], [-15, -9]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      "yard": {"at": [464, 221], "entries": [[25, 0], [-18, 18], [-15.0, -15.5]], "objectives": [[13, 0], [-3, 13], [-11.0, -0.5]]}
     },
     {
       "id": "haus_16",
@@ -888,12 +888,12 @@
     {
       "id": "haus_19",
       "name": "Speicherhaus",
-      "building": "haf_44_b_0",
+      "building": "haf_46_b_0",
       "at": [21.02, 154.51],
       "half": [4.5, 7.5],
       "yaw": -1.66,
       "base": 2.75,
-      "roof": 40.85,
+      "roof": 30.65,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
@@ -920,7 +920,7 @@
         {"model": "structures/house_scaffold", "at": [6.37, 5.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [26, 169], "entries": [[-6, 24], [9, -16]], "objectives": [[-3, 13], [9, -9], [6, 11]]}
+      "yard": {"at": [26.0, 169.0], "entries": [[-6, 24], [9, -16]], "objectives": [[-3, 13], [9, -9], [6, 11]]}
     },
     {
       "id": "haus_20",
@@ -1332,12 +1332,12 @@
     {
       "id": "haus_31",
       "name": "Speicherhaus",
-      "building": "haf_48_b_4",
+      "building": "haf_50_b_4",
       "at": [305.64, 3.31],
       "half": [7.5, 6.0],
       "yaw": -1.5,
       "base": 11.88,
-      "roof": 43.18,
+      "roof": 32.98,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
@@ -1370,7 +1370,7 @@
         {"model": "structures/house_scaffold", "at": [-9.38, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [311, 17], "entries": [[25, 0], [0, 25], [-25, 0]], "objectives": [[13, 0], [-2, 9], [6, -6]]}
+      "yard": {"at": [311.0, 17.0], "entries": [[25, 0], [0, 25], [-25, 0]], "objectives": [[13, 0], [-2, 9], [6, -6]]}
     },
     {
       "id": "haus_32",
@@ -1483,12 +1483,12 @@
     {
       "id": "haus_35",
       "name": "Speicherhaus",
-      "building": "haf_45_b_1",
+      "building": "haf_47_b_1",
       "at": [115.52, 65.71],
       "half": [6.0, 4.5],
       "yaw": -1.65,
       "base": 7.13,
-      "roof": 35.03,
+      "roof": 24.83,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -1516,7 +1516,7 @@
         {"model": "structures/house_scaffold", "at": [-7.88, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [126, 66], "entries": [[0, 25], [0, -25], [24, -6]], "objectives": [[-3, 13], [9, -9], [4, 8]]}
+      "yard": {"at": [126.0, 66.0], "entries": [[0, 25], [0, -25], [24, -6]], "objectives": [[-3, 13], [9, -9], [4, 8]]}
     },
     {
       "id": "haus_36",
@@ -1605,12 +1605,12 @@
     {
       "id": "haus_38",
       "name": "Speicherhaus",
-      "building": "haf_46_b_3",
+      "building": "haf_48_b_3",
       "at": [193.28, 48.25],
       "half": [6.0, 4.5],
       "yaw": -1.6,
       "base": 7.76,
-      "roof": 39.06,
+      "roof": 35.66,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -1638,7 +1638,7 @@
         {"model": "structures/house_scaffold", "at": [-7.87, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [197, 57], "entries": [[0, 25], [-24, 6], [22, 6]], "objectives": [[9, 0], [-3, 13], [4, 8]]}
+      "yard": {"at": [197.0, 57.0], "entries": [[0, 25], [-24, 6], [22, 6]], "objectives": [[9, 0], [-3, 13], [4, 8]]}
     },
     {
       "id": "haus_39",
@@ -1812,12 +1812,12 @@
     {
       "id": "haus_44",
       "name": "Speicherhaus",
-      "building": "haf_45_b_0",
+      "building": "haf_47_b_0",
       "at": [112.52, 83.82],
       "half": [4.5, 6.0],
       "yaw": -1.66,
       "base": 6.03,
-      "roof": 33.93,
+      "roof": 40.73,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -1843,7 +1843,7 @@
         {"model": "structures/house_scaffold", "at": [-6.38, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [123, 84], "entries": [[0, 25], [0, -25]], "objectives": [[6, 0], [-3, 13], [0, -13]]}
+      "yard": {"at": [123.0, 84.0], "entries": [[0, 25], [0, -25]], "objectives": [[6, 0], [-3, 13], [0, -13]]}
     },
     {
       "id": "haus_45",
@@ -2580,12 +2580,12 @@
     {
       "id": "haus_63",
       "name": "Speicherhaus",
-      "building": "haf_46_a_1",
+      "building": "haf_48_a_1",
       "at": [203.45, 196.73],
       "half": [6.0, 6.0],
       "yaw": 1.5,
       "base": 2.3,
-      "roof": 40.4,
+      "roof": 43.8,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -2619,7 +2619,7 @@
         {"model": "structures/house_scaffold", "at": [-7.88, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [193, 198], "entries": [[0, 25], [0, -25]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
+      "yard": {"at": [193.0, 198.0], "entries": [[0, 25], [0, -25]], "objectives": [[15.3, -8.7], [-3, 13], [-11, -7]]}
     },
     {
       "id": "haus_64",
@@ -3330,42 +3330,42 @@
     {
       "id": "haus_83",
       "name": "Speicherhaus",
-      "building": "haf_48_b_3",
-      "at": [309.66, 84.91],
-      "half": [6.0, 7.5],
+      "building": "haf_50_b_3",
+      "at": [308.16, 85.01],
+      "half": [6.0, 9.0],
       "yaw": -1.51,
       "base": 5.96,
-      "roof": 33.86,
+      "roof": 40.66,
       "integrity": 100,
-      "reach": 7.5,
+      "reach": 9.0,
       "ruin": [
-        {"at": [-3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-5.7, -7.13], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-5.7, 7.13], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, -7.13], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, 7.13], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-3.0, -4.5], "half": [2.67, 3.2], "height": 0.45},
+        {"at": [-3.0, -4.5], "half": [1.33, 1.6], "height": 0.85},
+        {"at": [-3.0, 4.5], "half": [2.67, 3.2], "height": 0.45},
+        {"at": [-3.0, 4.5], "half": [1.33, 1.6], "height": 0.85},
+        {"at": [3.0, -4.5], "half": [2.67, 3.2], "height": 0.45},
+        {"at": [3.0, -4.5], "half": [1.33, 1.6], "height": 0.85},
+        {"at": [3.0, 4.5], "half": [2.67, 3.2], "height": 0.45},
+        {"at": [3.0, 4.5], "half": [1.33, 1.6], "height": 0.85},
+        {"at": [-5.7, -8.56], "half": [0.5, 0.6], "height": 3.5},
+        {"at": [-5.7, 8.56], "half": [0.5, 0.6], "height": 3.5},
+        {"at": [5.7, -8.56], "half": [0.5, 0.6], "height": 3.5},
+        {"at": [5.7, 8.56], "half": [0.5, 0.6], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_roof", "at": [-3.0, -3.75], "yaw": 1.4, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [-3.0, 3.75], "yaw": -1.1, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [3.0, -3.75], "yaw": 2.6, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [3.0, 3.75], "yaw": 0.1, "scale": 1.11}
+        {"model": "structures/house_rubble_roof", "at": [-3.0, -4.5], "yaw": 1.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.0, 4.5], "yaw": -1.1, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, -4.5], "yaw": 2.6, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 4.5], "yaw": 0.1, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-3.0, 9.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, 9.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-3.0, -9.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, -9.38], "yaw": 0, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-3.0, 10.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 10.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -10.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -10.88], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [320, 85], "entries": [[0, 25], [0, -25]], "objectives": [[6, -6], [3, 5], [0, -13]]}
+      "yard": {"at": [318.5, 85.1], "entries": [[0, 25], [0, -25]], "objectives": [[6, -6], [3, 5], [0, -13]]}
     },
     {
       "id": "haus_84",
@@ -3846,7 +3846,7 @@
         {"model": "structures/house_scaffold", "at": [-6.38, 5.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [381, 162], "entries": [[-25, 0], [24, -6]], "objectives": [[9, 0], [-8, -5], [0, -13]]}
+      "yard": {"at": [381, 162], "entries": [[-25, 0], [24, -6]], "objectives": [[9, 0], [-8, -5], [-3.9, -14.0]]}
     },
     {
       "id": "haus_98",
@@ -3960,12 +3960,12 @@
     {
       "id": "haus_101",
       "name": "Speicherhaus",
-      "building": "haf_49_b_0",
+      "building": "haf_51_b_0",
       "at": [368.56, 211.06],
       "half": [4.5, 6.0],
       "yaw": -1.5,
       "base": 2.45,
-      "roof": 26.95,
+      "roof": 30.35,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -3991,7 +3991,7 @@
         {"model": "structures/house_scaffold", "at": [-6.38, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [379, 211], "entries": [[25, 0], [0, 25], [-6, -24]], "objectives": [[13, 0], [-3, 13], [3, 5]]}
+      "yard": {"at": [379.0, 211.0], "entries": [[25, 0], [0, 25], [-6, -24]], "objectives": [[13, 0], [-3, 13], [3, 5]]}
     },
     {
       "id": "haus_102",
@@ -4349,7 +4349,7 @@
     {
       "id": "haus_111",
       "name": "Speicherhaus",
-      "building": "haf_46_b_0",
+      "building": "haf_48_b_0",
       "at": [188.38, 160.47],
       "half": [4.5, 4.5],
       "yaw": -1.63,
@@ -4377,7 +4377,7 @@
         {"model": "structures/house_scaffold", "at": [-6.37, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [192, 169], "entries": [[25, 0], [-25, 0], [5, 19]], "objectives": [[13, 0], [4, -4], [4, 8]]}
+      "yard": {"at": [192.0, 169.0], "entries": [[25, 0], [-25, 0], [5, 19]], "objectives": [[13, 0], [4, -4], [4, 8]]}
     },
     {
       "id": "haus_112",
@@ -4880,12 +4880,12 @@
     {
       "id": "haus_126",
       "name": "Speicherhaus",
-      "building": "haf_49_b_1",
+      "building": "haf_51_b_1",
       "at": [365.82, 149.86],
       "half": [6.0, 4.5],
       "yaw": -1.5,
       "base": 3.4,
-      "roof": 27.9,
+      "roof": 24.5,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -4911,7 +4911,7 @@
         {"model": "structures/house_scaffold", "at": [-7.87, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [374, 156], "entries": [[25, 0], [0, 25], [-24, 6]], "objectives": [[13, 0], [-2, 6], [-13, 3]]}
+      "yard": {"at": [374.0, 156.0], "entries": [[25, 0], [0, 25], [-24, 6]], "objectives": [[13, 0], [-2, 6], [-13, 3]]}
     },
     {
       "id": "haus_127",
@@ -5010,38 +5010,38 @@
     {
       "id": "haus_130",
       "name": "Speicherhaus",
-      "building": "haf_47_a_0",
-      "at": [274.6, 217.42],
-      "half": [6.0, 4.5],
-      "yaw": 1.56,
-      "base": 2.2,
-      "roof": 26.7,
+      "building": "haf_0_b_h87a_0",
+      "at": [299.11, 216.63],
+      "half": [4.5, 4.5],
+      "yaw": 1.61,
+      "base": 1.89,
+      "roof": 19.59,
       "integrity": 100,
-      "reach": 6.0,
+      "reach": 4.5,
       "ruin": [
-        {"at": [-3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-5.7, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-5.7, 4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, 4.27], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-2.25, 0.0], "half": [2.0, 2.67], "height": 0.45},
+        {"at": [-2.25, 0.0], "half": [1.0, 1.33], "height": 0.85},
+        {"at": [2.25, 0.0], "half": [2.0, 2.67], "height": 0.45},
+        {"at": [2.25, 0.0], "half": [1.0, 1.33], "height": 0.85},
+        {"at": [-4.28, -4.27], "half": [0.38, 0.5], "height": 3.5},
+        {"at": [-4.28, 4.27], "half": [0.38, 0.5], "height": 3.5},
+        {"at": [4.28, -4.27], "half": [0.38, 0.5], "height": 3.5},
+        {"at": [4.28, 4.27], "half": [0.38, 0.5], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_wall", "at": [-3.0, 0.0], "yaw": -2.7, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [3.0, 0.0], "yaw": 1.0, "scale": 1.11}
+        {"model": "structures/house_rubble_wall", "at": [-2.25, 0.0], "yaw": -2.7, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [2.25, 0.0], "yaw": 1.0, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-3.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-3.0, -6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, -6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [7.87, -2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [7.87, 2.25], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-2.25, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [270, 208], "entries": [[-6, 24], [-6, -24]], "objectives": [[-3, 13], [-5, -3], [6, -6]]}
+      "yard": {"at": [294.5, 207.2], "entries": [[-6.0, 27.5], [-3.0, -24.0]], "objectives": [[-3, 13], [-2.1, -2.2], [6, -6]]}
     },
     {
       "id": "haus_131",
@@ -5327,12 +5327,12 @@
     {
       "id": "haus_138",
       "name": "Speicherhaus",
-      "building": "haf_48_b_2",
+      "building": "haf_50_b_2",
       "at": [315.05, 153.16],
       "half": [6.0, 6.0],
       "yaw": -1.52,
       "base": 2.79,
-      "roof": 44.29,
+      "roof": 37.49,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -5366,7 +5366,7 @@
         {"model": "structures/house_scaffold", "at": [-8.4, 3.0], "yaw": 1.5708, "scale": 1.6}
       ],
       "kind": "haus",
-      "yard": {"at": [319, 162], "entries": [[25, 0], [-24, 6]], "objectives": [[13, 0], [-3, 13], [6, 11]]}
+      "yard": {"at": [319.0, 162.0], "entries": [[25, 0], [-24, 6]], "objectives": [[13, 0], [-3, 13], [6, 11]]}
     },
     {
       "id": "haus_139",
@@ -5406,12 +5406,12 @@
     {
       "id": "haus_140",
       "name": "Speicherhaus",
-      "building": "haf_49_b_5",
+      "building": "haf_51_b_5",
       "at": [357.98, 33.06],
       "half": [7.5, 4.5],
       "yaw": -1.51,
       "base": 9.05,
-      "roof": 40.35,
+      "roof": 36.95,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
@@ -5436,17 +5436,17 @@
         {"model": "structures/house_scaffold", "at": [-9.37, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [368, 33], "entries": [[0, 25], [0, -25]], "objectives": [[-2, 6], [0, -13], [-3, -5]]}
+      "yard": {"at": [368.0, 33.0], "entries": [[0, 25], [0, -25]], "objectives": [[-2, 6], [0, -13], [-3, -5]]}
     },
     {
       "id": "haus_141",
       "name": "Speicherhaus",
-      "building": "haf_49_b_6",
+      "building": "haf_51_b_6",
       "at": [355.75, -4.31],
       "half": [4.5, 4.5],
       "yaw": -1.51,
       "base": 11.91,
-      "roof": 50.01,
+      "roof": 36.41,
       "integrity": 100,
       "reach": 4.5,
       "ruin": [
@@ -5465,7 +5465,7 @@
         {"model": "structures/house_scaffold", "at": [2.25, -6.37], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [363, -17], "entries": [[0, 25], [-6, -24]], "objectives": [[6, 0], [-2, 6], [0, -13]]}
+      "yard": {"at": [363.0, -17.0], "entries": [[0, 25], [-6, -24]], "objectives": [[6, 0], [-2, 6], [0, -13]]}
     },
     {
       "id": "haus_142",
@@ -5557,46 +5557,46 @@
     {
       "id": "haus_145",
       "name": "Speicherhaus",
-      "building": "haf_48_a_1",
-      "at": [322.25, -8.15],
-      "half": [6.0, 4.5],
-      "yaw": 1.64,
-      "base": 12.69,
-      "roof": 54.19,
+      "building": "haf_6_a_h80b_0",
+      "at": [295.98, -14.05],
+      "half": [3.0, 6.0],
+      "yaw": 1.59,
+      "base": 13.27,
+      "roof": 30.97,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
-        {"at": [-3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-5.7, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-5.7, 4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, 4.27], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-1.5, 0.0], "half": [1.33, 3.56], "height": 0.45},
+        {"at": [-1.5, 0.0], "half": [0.67, 1.77], "height": 0.85},
+        {"at": [1.5, 0.0], "half": [1.33, 3.56], "height": 0.45},
+        {"at": [1.5, 0.0], "half": [0.67, 1.77], "height": 0.85},
+        {"at": [-2.85, -5.69], "half": [0.25, 0.67], "height": 3.5},
+        {"at": [-2.85, 5.69], "half": [0.25, 0.67], "height": 3.5},
+        {"at": [2.85, -5.69], "half": [0.25, 0.67], "height": 3.5},
+        {"at": [2.85, 5.69], "half": [0.25, 0.67], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_roof", "at": [-3.0, 0.0], "yaw": 1.4, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [3.0, 0.0], "yaw": -1.1, "scale": 1.11}
+        {"model": "structures/house_rubble_roof", "at": [-1.5, 0.0], "yaw": 1.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [1.5, 0.0], "yaw": -1.1, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-3.0, 6.9], "yaw": 0, "scale": 1.6},
-        {"model": "structures/house_scaffold", "at": [3.0, 6.9], "yaw": 0, "scale": 1.6},
-        {"model": "structures/house_scaffold", "at": [-3.0, -6.9], "yaw": 0, "scale": 1.6},
-        {"model": "structures/house_scaffold", "at": [3.0, -6.9], "yaw": 0, "scale": 1.6}
+        {"model": "structures/house_scaffold", "at": [-1.5, 8.4], "yaw": 0, "scale": 1.6},
+        {"model": "structures/house_scaffold", "at": [1.5, 8.4], "yaw": 0, "scale": 1.6},
+        {"model": "structures/house_scaffold", "at": [-1.5, -8.4], "yaw": 0, "scale": 1.6},
+        {"model": "structures/house_scaffold", "at": [1.5, -8.4], "yaw": 0, "scale": 1.6}
       ],
       "kind": "haus",
-      "yard": {"at": [313, -12], "entries": [[0, 25], [-24, 6], [0, -25]], "objectives": [[-8, -5], [3, 5], [-13, 3]]}
+      "yard": {"at": [286.7, -17.9], "entries": [[0.0, 32.5], [-24, 6], [0.0, -15.5]], "objectives": [[-8.0, -11.5], [3, 5], [-13, 3]]}
     },
     {
       "id": "haus_146",
       "name": "Speicherhaus",
-      "building": "haf_49_b_7",
+      "building": "haf_51_b_7",
       "at": [353.65, -14.75],
       "half": [6.0, 6.0],
       "yaw": -1.51,
       "base": 12.72,
-      "roof": 33.82,
+      "roof": 47.42,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -5628,7 +5628,7 @@
         {"model": "structures/house_scaffold", "at": [-7.87, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [364, -15], "entries": [[0, 25], [-6, -24]], "objectives": [[-2, 9], [0, -13], [5, -3]]}
+      "yard": {"at": [364.0, -15.0], "entries": [[0, 25], [-6, -24]], "objectives": [[-2, 9], [0, -13], [5, -3]]}
     },
     {
       "id": "haus_147",
@@ -5985,12 +5985,12 @@
     {
       "id": "haus_158",
       "name": "Speicherhaus",
-      "building": "haf_45_a_1",
-      "at": [137.12, 30.04],
+      "building": "haf_47_a_1",
+      "at": [137.19, 29.14],
       "half": [6.0, 6.0],
       "yaw": 1.5,
-      "base": 9.4,
-      "roof": 44.1,
+      "base": 9.46,
+      "roof": 33.96,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -6020,7 +6020,7 @@
         {"model": "structures/house_scaffold", "at": [3.0, -7.88], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [127, 31], "entries": [[0, 25], [-12, -22]], "objectives": [[-3, 13], [0, -13], [2, 6]]}
+      "yard": {"at": [127.1, 30.1], "entries": [[0, 25], [-12, -22]], "objectives": [[-3, 13], [0, -13], [2, 6]]}
     },
     {
       "id": "haus_159",
@@ -6150,46 +6150,46 @@
     {
       "id": "haus_163",
       "name": "Speicherhaus",
-      "building": "haf_49_a_0",
-      "at": [374.53, -5.29],
-      "half": [7.5, 6.0],
+      "building": "haf_51_a_0",
+      "at": [374.62, -3.80],
+      "half": [6.0, 6.0],
       "yaw": 1.63,
-      "base": 11.9,
-      "roof": 33.0,
+      "base": 11.79,
+      "roof": 43.09,
       "integrity": 100,
-      "reach": 7.5,
+      "reach": 6.0,
       "ruin": [
-        {"at": [-3.75, -3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.75, -3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-3.75, 3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.75, 3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.75, -3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.75, -3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.75, 3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.75, 3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-7.13, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-7.13, 5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [7.13, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [7.13, 5.7], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-3.0, -3.0], "half": [2.14, 2.67], "height": 0.45},
+        {"at": [-3.0, -3.0], "half": [1.06, 1.33], "height": 0.85},
+        {"at": [-3.0, 3.0], "half": [2.14, 2.67], "height": 0.45},
+        {"at": [-3.0, 3.0], "half": [1.06, 1.33], "height": 0.85},
+        {"at": [3.0, -3.0], "half": [2.14, 2.67], "height": 0.45},
+        {"at": [3.0, -3.0], "half": [1.06, 1.33], "height": 0.85},
+        {"at": [3.0, 3.0], "half": [2.14, 2.67], "height": 0.45},
+        {"at": [3.0, 3.0], "half": [1.06, 1.33], "height": 0.85},
+        {"at": [-5.7, -5.7], "half": [0.4, 0.5], "height": 3.5},
+        {"at": [-5.7, 5.7], "half": [0.4, 0.5], "height": 3.5},
+        {"at": [5.7, -5.7], "half": [0.4, 0.5], "height": 3.5},
+        {"at": [5.7, 5.7], "half": [0.4, 0.5], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_roof", "at": [-3.75, -3.0], "yaw": 2.6, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [-3.75, 3.0], "yaw": 0.1, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [3.75, -3.0], "yaw": -2.4, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [3.75, 3.0], "yaw": 1.3, "scale": 1.11}
+        {"model": "structures/house_rubble_roof", "at": [-3.0, -3.0], "yaw": 2.6, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.0, 3.0], "yaw": 0.1, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, -3.0], "yaw": -2.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 3.0], "yaw": 1.3, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-5.0, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-4.0, 7.87], "yaw": 0, "scale": 1.25},
         {"model": "structures/house_scaffold", "at": [0.0, 7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [5.0, 7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-5.0, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [4.0, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-4.0, -7.87], "yaw": 0, "scale": 1.25},
         {"model": "structures/house_scaffold", "at": [0.0, -7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [5.0, -7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [9.38, -3.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [9.38, 3.0], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [4.0, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.88, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.88, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [365, -16], "entries": [[0, 25], [-12, -22]], "objectives": [[-2, 9], [0, -13], [-3, -5]]}
+      "yard": {"at": [365.1, -14.5], "entries": [[0, 25], [-12, -22]], "objectives": [[-2, 9], [0, -13], [-3, -5]]}
     },
     {
       "id": "haus_164",
@@ -6299,12 +6299,12 @@
     {
       "id": "haus_167",
       "name": "Speicherhaus",
-      "building": "haf_49_b_4",
+      "building": "haf_51_b_4",
       "at": [359.05, 50.02],
       "half": [7.5, 4.5],
       "yaw": -1.51,
       "base": 7.79,
-      "roof": 35.69,
+      "roof": 39.09,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
@@ -6329,7 +6329,7 @@
         {"model": "structures/house_scaffold", "at": [9.37, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [367, 56], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [4, 8], [0, -13]]}
+      "yard": {"at": [367.0, 56.0], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [4, 8], [0, -13]]}
     },
     {
       "id": "haus_168",
@@ -6497,7 +6497,7 @@
         {"model": "structures/house_scaffold", "at": [-9.37, 5.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-45, 157], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [-11, -7], [-13, 3]]}
+      "yard": {"at": [-45, 157], "entries": [[0, 25], [0, -25]], "objectives": [[-3, 13], [-4.7, -5.3], [-13, 3]]}
     },
     {
       "id": "haus_172",
@@ -6531,17 +6531,17 @@
         {"model": "structures/house_scaffold", "at": [-4.88, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-39, 142], "entries": [[-18, 18], [-19, -11]], "objectives": [[-11, -7], [4, -4], [-9, 2]]}
+      "yard": {"at": [-39, 142], "entries": [[-18.0, 21.5], [-19, -11]], "objectives": [[-11, -7], [4, -4], [-9, 2]]}
     },
     {
       "id": "haus_173",
       "name": "Speicherhaus",
-      "building": "haf_45_b_2",
+      "building": "haf_47_b_2",
       "at": [115.73, 43.92],
       "half": [6.0, 6.0],
       "yaw": -1.65,
       "base": 8.21,
-      "roof": 49.71,
+      "roof": 36.11,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -6573,7 +6573,7 @@
         {"model": "structures/house_scaffold", "at": [8.4, 3.0], "yaw": 1.5708, "scale": 1.6}
       ],
       "kind": "haus",
-      "yard": {"at": [124, 50], "entries": [[22, 13], [0, -25]], "objectives": [[-2, 6], [4, -4], [6, 11]]}
+      "yard": {"at": [124.0, 50.0], "entries": [[22, 13], [0, -25]], "objectives": [[-2, 6], [4, -4], [6, 11]]}
     },
     {
       "id": "haus_174",
@@ -6676,7 +6676,7 @@
     {
       "id": "haus_177",
       "name": "Speicherhaus",
-      "building": "haf_44_a_0",
+      "building": "haf_46_a_0",
       "at": [42.32, 145.08],
       "half": [6.0, 6.0],
       "yaw": 1.48,
@@ -6713,7 +6713,7 @@
         {"model": "structures/house_scaffold", "at": [7.88, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [37, 136], "entries": [[-6, -24], [-13, 13]], "objectives": [[6, 0], [-8, -5], [0, -13]]}
+      "yard": {"at": [37.0, 136.0], "entries": [[-6, -24], [-13, 13]], "objectives": [[6, 0], [-8, -5], [0, -13]]}
     },
     {
       "id": "haus_178",
@@ -7092,12 +7092,12 @@
     {
       "id": "haus_189",
       "name": "Speicherhaus",
-      "building": "haf_45_b_3",
+      "building": "haf_47_b_3",
       "at": [116.64, 31.94],
       "half": [6.0, 6.0],
       "yaw": -1.64,
       "base": 9.18,
-      "roof": 50.68,
+      "roof": 33.68,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -7129,7 +7129,7 @@
         {"model": "structures/house_scaffold", "at": [-8.4, 3.0], "yaw": 1.5708, "scale": 1.6}
       ],
       "kind": "haus",
-      "yard": {"at": [118, 22], "entries": [[-18, -18], [13, -22]], "objectives": [[9, 0], [-5, -3], [9, -9]]}
+      "yard": {"at": [118.0, 22.0], "entries": [[-18, -18], [13, -22]], "objectives": [[9, 0], [-5, -3], [9, -9]]}
     }
   ],
   "colossus": {

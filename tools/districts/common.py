@@ -9,6 +9,7 @@ import struct
 import numpy as np
 
 from mmworld.city import tree
+from mmworld.stages import Stages
 from mmworld.terrain import point_in_polygon
 
 MONUMENT_STREET_GAP = 1.2
@@ -33,6 +34,106 @@ TOWER_GATE_GAP = 45.0
 CONNECTOR_REACH = 220.0
 BRIDGE_AT_STREET = 7.0
 ARCH_JUNCTION_GAP = 13.0
+VIGNETTE_SPACING = 13.0
+VIGNETTE_MIN_STREET = 24.0
+VIGNETTE_DOOR_GAP = 2.6
+VIGNETTE_PROP_GAP = 0.25
+VIGNETTE_WALL_GAP = 0.15
+SOLID_STREET_WIDTH = 8.0
+PROP_SEARCH_CELL = 8.0
+PROP_REACH = {
+    "newspaper_kiosk": 1.2, "fountain_bench_ring": 2.4, "tool_rack_workbench": 1.3, "coal_heap_barrow": 1.3,
+    "cargo_crate_stack": 1.3, "lobster_pot_pile": 1.3, "scrap_heap_shrine": 1.3, "laundry_line_posts": 2.5,
+    "telescope_stand": 0.9, "specimen_cabinet": 1.1, "milk_churn_cart": 1.3, "scarecrow_haystack": 1.3,
+    "crystal_sampler_station": 1.3, "filter_mask_stand": 1.1, "barrels": 0.8, "crates": 1.0, "bench": 0.9,
+    "planter_baroque": 0.8, "planter_iron": 0.9, "planter_botanical": 0.9, "planter_atoxic": 1.0,
+    "hedge_trimmed": 1.8, "bush_moss": 1.5, "bush_wild": 1.2, "bush_coastal": 1.4, "fungus_cluster": 1.1,
+    "notice_board": 1.4, "lamp_post": 0.5, "banner": 0.5,
+}
+PROP_DEPTH = {
+    "newspaper_kiosk": 2.1, "tool_rack_workbench": 1.3, "coal_heap_barrow": 1.9, "cargo_crate_stack": 1.6,
+    "lobster_pot_pile": 1.7, "scrap_heap_shrine": 1.7, "laundry_line_posts": 1.0, "telescope_stand": 1.7,
+    "specimen_cabinet": 1.2, "milk_churn_cart": 1.7, "scarecrow_haystack": 1.9, "crystal_sampler_station": 1.3,
+    "filter_mask_stand": 0.9, "barrels": 1.3, "crates": 1.0, "bench": 0.6, "planter_baroque": 1.5,
+    "planter_iron": 1.1, "planter_botanical": 1.7, "planter_atoxic": 1.9, "hedge_trimmed": 1.1,
+    "bush_moss": 2.5, "fungus_cluster": 1.7,
+}
+UNLISTED_PROP_REACH = 1.6
+SAME_PIECE_GAP = {
+    "newspaper_kiosk": 150.0, "tool_rack_workbench": 60.0, "coal_heap_barrow": 55.0, "cargo_crate_stack": 45.0,
+    "lobster_pot_pile": 55.0, "scrap_heap_shrine": 80.0, "laundry_line_posts": 45.0, "telescope_stand": 90.0,
+    "specimen_cabinet": 90.0, "milk_churn_cart": 60.0, "scarecrow_haystack": 70.0, "crystal_sampler_station": 60.0,
+    "filter_mask_stand": 80.0, "hedge_trimmed": 26.0,
+}
+OVERHEAD_PROPS = ("lantern_arch", "overhead_garland", "airship", "pipe_bridge", "neon_gateway")
+VIGNETTES = {
+    "imperial": (
+        (("newspaper_kiosk", 0.0), ("planter_baroque", 2.3)),
+        (("bench", 0.0), ("planter_baroque", -2.0), ("planter_baroque", 2.0)),
+        (("barrels", 0.0), ("crates", 2.1)),
+        (("hedge_trimmed", 0.0), ("bench", 3.0)),
+        (("milk_churn_cart", 0.0), ("crates", 2.6)),
+        (("coal_heap_barrow", 0.0),),
+        (("telescope_stand", 0.0), ("bench", 2.1)),
+        (("cargo_crate_stack", 0.0),),
+    ),
+    "industrial": (
+        (("tool_rack_workbench", 0.0), ("barrels", 2.4)),
+        (("coal_heap_barrow", 0.0), ("crates", 2.6)),
+        (("bench", 0.0), ("planter_iron", 2.1)),
+        (("cargo_crate_stack", 0.0), ("barrels", -2.4)),
+        (("laundry_line_posts", 0.0),),
+        (("crates", 0.0), ("barrels", 2.1)),
+        (("scrap_heap_shrine", 0.0),),
+    ),
+    "harbor": (
+        (("lobster_pot_pile", 0.0), ("barrels", 2.4)),
+        (("cargo_crate_stack", 0.0), ("crates", 2.6)),
+        (("bench", 0.0), ("lobster_pot_pile", 2.6)),
+        (("barrels", 0.0), ("planter_iron", 2.0)),
+        (("laundry_line_posts", 0.0),),
+        (("tool_rack_workbench", 0.0), ("barrels", 2.4)),
+        (("newspaper_kiosk", 0.0),),
+    ),
+    "deep": (
+        (("scrap_heap_shrine", 0.0), ("barrels", 2.4)),
+        (("laundry_line_posts", 0.0), ("crates", 3.8)),
+        (("tool_rack_workbench", 0.0), ("scrap_heap_shrine", 2.9)),
+        (("bench", 0.0), ("bush_moss", 2.7)),
+        (("coal_heap_barrow", 0.0), ("barrels", 2.4)),
+        (("crates", 0.0), ("barrels", 2.1)),
+        (("filter_mask_stand", 0.0),),
+        (("cargo_crate_stack", 0.0),),
+    ),
+    "science": (
+        (("telescope_stand", 0.0), ("bench", 2.1)),
+        (("specimen_cabinet", 0.0), ("planter_botanical", 2.3)),
+        (("bench", 0.0), ("planter_botanical", -2.1), ("planter_botanical", 2.1)),
+        (("hedge_trimmed", 0.0), ("telescope_stand", 3.0)),
+        (("crystal_sampler_station", 0.0),),
+        (("newspaper_kiosk", 0.0), ("bench", 2.4)),
+        (("crates", 0.0), ("barrels", 2.1)),
+        (("tool_rack_workbench", 0.0),),
+    ),
+    "rural": (
+        (("milk_churn_cart", 0.0), ("barrels", 2.4)),
+        (("scarecrow_haystack", 0.0), ("milk_churn_cart", 2.9)),
+        (("laundry_line_posts", 0.0),),
+        (("bench", 0.0), ("planter_baroque", 2.0)),
+        (("crates", 0.0), ("barrels", 2.1)),
+        (("tool_rack_workbench", 0.0),),
+    ),
+    "atoxic": (
+        (("crystal_sampler_station", 0.0), ("planter_atoxic", 2.6)),
+        (("filter_mask_stand", 0.0), ("crates", 2.4)),
+        (("bench", 0.0), ("fungus_cluster", 2.3)),
+        (("barrels", 0.0), ("crystal_sampler_station", 2.4)),
+        (("cargo_crate_stack", 0.0),),
+        (("tool_rack_workbench", 0.0), ("barrels", 2.4)),
+        (("scrap_heap_shrine", 0.0),),
+        (("crates", 0.0), ("barrels", 2.1)),
+    ),
+}
 
 
 def _spot_clear(d, x, z, radius=1.6, skip_street=None, check_keep_clear=True):
@@ -93,7 +194,8 @@ def flora_along(d, street, kinds, spacing=22.0, offset=0.85, start=12.0, both=Fa
         for sd in sides:
             px = x + nx * (street.width / 2 - offset) * sd
             pz = z + nz * (street.width / 2 - offset) * sd
-            if _spot_clear(d, px, pz, radius=1.1, skip_street=street):
+            on_level = abs(float(d.terrain.height(px, pz)) - y) < PLAZA_EDGE_DROP
+            if on_level and _spot_clear(d, px, pz, radius=1.1, skip_street=street):
                 kind = kinds[(k + (0 if sd > 0 else 1)) % len(kinds)]
                 d.prop(kind, px, pz, yaw, y, "deco")
         s += spacing
@@ -112,6 +214,7 @@ def plaza_planters(d, poly, y, kinds, inset=1.8, stride=1):
         level = abs(float(d.terrain.height(qx, qz)) - y) < PLAZA_EDGE_DROP
         landing = any(x0 < qx < x1 and z0 < qz < z1 for x0, z0, x1, z1 in d.keep_clear)
         if level and not landing and not _on_street(d, qx, qz) and not _in_building(d, qx, qz):
+            d.beside_plaza.append(len(d.instances))
             d.prop(kinds[i % len(kinds)], qx, qz, yaw, y, "deco")
 
 
@@ -724,28 +827,32 @@ def furnish_plaza_life(d, poly, y, theme="imperial"):
     cz = sum(p[1] for p in poly) / len(poly)
     existing = [(inst[1][0], inst[1][2]) for inst in d.instances if inst[5] is None and math.hypot(inst[1][0] - cx, inst[1][2] - cz) < 85.0]
     if theme == "imperial":
-        items = ("cafe_table_set", "flower_cart", "market_stall_cluster", "bench", "street_shrine", "cafe_table_set")
+        items = ("fountain_bench_ring", "newspaper_kiosk", "cafe_table_set", "flower_cart", "market_stall_cluster", "bench", "street_shrine", "cafe_table_set")
         planters = ("planter_baroque", "hedge_trimmed")
     elif theme == "industrial":
-        items = ("cargo_handcart", "steam_boiler_unit", "notice_board", "bench", "crates", "street_shrine")
+        items = ("tool_rack_workbench", "coal_heap_barrow", "cargo_handcart", "steam_boiler_unit", "notice_board", "bench", "crates", "street_shrine")
         planters = ("planter_iron", "bush_moss")
     elif theme == "harbor":
-        items = ("market_stall_cluster", "cargo_handcart", "cafe_table_set", "flower_cart", "dock_bollard_cluster", "bench")
+        items = ("cargo_crate_stack", "lobster_pot_pile", "market_stall_cluster", "cargo_handcart", "cafe_table_set", "flower_cart", "dock_bollard_cluster", "bench")
         planters = ("bush_coastal", "planter_iron")
     elif theme == "deep":
-        items = ("steam_boiler_unit", "cargo_handcart", "market_stall_cluster", "street_shrine", "notice_board", "bench")
+        items = ("scrap_heap_shrine", "laundry_line_posts", "steam_boiler_unit", "cargo_handcart", "market_stall_cluster", "street_shrine", "notice_board", "bench")
         planters = ("bush_moss", "planter_iron")
     elif theme == "science":
-        items = ("cafe_table_set", "aether_brazier", "street_shrine", "bench", "flower_cart", "notice_board")
+        items = ("telescope_stand", "specimen_cabinet", "fountain_bench_ring", "cafe_table_set", "aether_brazier", "street_shrine", "bench", "flower_cart", "notice_board")
         planters = ("planter_botanical", "hedge_trimmed")
     elif theme == "rural":
-        items = ("flower_cart", "market_stall_cluster", "rural_cart_well", "cafe_table_set", "bench", "cargo_handcart")
+        items = ("milk_churn_cart", "scarecrow_haystack", "fountain_bench_ring", "flower_cart", "market_stall_cluster", "rural_cart_well", "cafe_table_set", "bench", "cargo_handcart")
         planters = ("bush_wild", "planter_baroque")
     else:
-        items = ("aether_brazier", "street_shrine", "cargo_handcart", "steam_boiler_unit", "notice_board", "bench")
+        items = ("crystal_sampler_station", "filter_mask_stand", "aether_brazier", "street_shrine", "cargo_handcart", "steam_boiler_unit", "notice_board", "bench")
         planters = ("planter_atoxic", "fungus_cluster")
 
+    stages = Stages(d.id)
+
     def free_plaza_spot(qx, qz, min_sep=4.6):
+        if stages.occupied(qx, qz):
+            return False
         if not _spot_clear(d, qx, qz, radius=2.2, check_keep_clear=True) or abs(float(d.terrain.height(qx, qz)) - y) > PLAZA_EDGE_DROP:
             return False
         for ex, ez in existing:
@@ -764,6 +871,7 @@ def furnish_plaza_life(d, poly, y, theme="imperial"):
             d.lamp(lx, lz, yaw, y)
             existing.append((lx, lz))
         elif free_plaza_spot(lx, lz, 2.4):
+            d.beside_plaza.append(len(d.instances))
             d.prop(planters[i % len(planters)], lx, lz, yaw, y, "deco")
             existing.append((lx, lz))
         if ln > 16.0:
@@ -782,9 +890,77 @@ def furnish_plaza_life(d, poly, y, theme="imperial"):
                     d.light((mx, y + 3.0, mz), 18.0, (1.0, 0.78, 0.42), 2.0)
 
 
+class PlacedProps:
+    def __init__(self, d):
+        self.cells, self.pieces = {}, {}
+        for glb, pos, *_ in d.instances:
+            name = glb.rsplit("/", 1)[-1].removesuffix(".glb")
+            if name.startswith("prop_") and name[5:] not in OVERHEAD_PROPS:
+                self.add(name[5:], pos[0], pos[2])
+
+    def add(self, kind, x, z):
+        cell = (math.floor(x / PROP_SEARCH_CELL), math.floor(z / PROP_SEARCH_CELL))
+        self.cells.setdefault(cell, []).append((x, z, PROP_REACH.get(kind, UNLISTED_PROP_REACH)))
+
+        if kind in SAME_PIECE_GAP:
+            self.pieces.setdefault(kind, []).append((x, z))
+
+    def is_fresh(self, kind, x, z):
+        gap = SAME_PIECE_GAP.get(kind, 0.0)
+        return all(math.hypot(x - ox, z - oz) >= gap for ox, oz in self.pieces.get(kind, ()))
+
+    def leaves_room(self, kind, x, z):
+        reach = PROP_REACH[kind] + VIGNETTE_PROP_GAP
+        cx, cz = math.floor(x / PROP_SEARCH_CELL), math.floor(z / PROP_SEARCH_CELL)
+        return all(math.hypot(x - ox, z - oz) >= reach + other
+                   for ix in (cx - 1, cx, cx + 1) for iz in (cz - 1, cz, cz + 1)
+                   for ox, oz, other in self.cells.get((ix, iz), ()))
+
+
+def dress_street_edges(d, streets, theme):
+    placed = PlacedProps(d)
+    stages = Stages(d.id)
+    doors = {}
+    for node in (n for nodes in d.door_nodes.values() for n in nodes):
+        x, _, z = d.nodes[node]
+        doors.setdefault((math.floor(x / PROP_SEARCH_CELL), math.floor(z / PROP_SEARCH_CELL)), []).append((x, z))
+
+    def before_door(kind, x, z):
+        cx, cz = math.floor(x / PROP_SEARCH_CELL), math.floor(z / PROP_SEARCH_CELL)
+        return any(math.hypot(x - ox, z - oz) < PROP_REACH[kind] + VIGNETTE_DOOR_GAP
+                   for ix in (cx - 1, cx, cx + 1) for iz in (cz - 1, cz, cz + 1) for ox, oz in doors.get((ix, iz), ()))
+
+    count = 0
+    for si, st in enumerate(streets):
+        if st.length < VIGNETTE_MIN_STREET:
+            continue
+        layer = "solid" if st.width >= SOLID_STREET_WIDTH else "deco"
+        for k in range(int((st.length - VIGNETTE_SPACING) // VIGNETTE_SPACING)):
+            side = -1 if (si + k) % 2 == 0 else 1
+            choices = VIGNETTES[theme]
+            mx, _, mz, _ = st.point(VIGNETTE_SPACING * (k + 0.8))
+            turn = (choices[(si * 3 + k + i) % len(choices)] for i in range(len(choices)))
+            vignette = next((v for v in turn if all(placed.is_fresh(kind, mx, mz) for kind, _ in v)), ())
+            for kind, along in vignette:
+                x, y, z, t = st.point(VIGNETTE_SPACING * (k + 0.8) + along)
+                nx, nz = -t[1] * side, t[0] * side
+                inset = st.width * 0.5 - PROP_DEPTH[kind] * 0.5 - VIGNETTE_WALL_GAP
+                px, pz = x + nx * inset, z + nz * inset
+                level = abs(float(d.terrain.height(px, pz)) - y) < PLAZA_EDGE_DROP
+                if not level or stages.occupied(px, pz) or before_door(kind, px, pz) or not placed.leaves_room(kind, px, pz):
+                    continue
+                if not _spot_clear(d, px, pz, radius=PROP_REACH[kind] * 0.7, skip_street=st):
+                    continue
+                d.prop(kind, px, pz, math.atan2(-nx, -nz), y, layer)
+                placed.add(kind, px, pz)
+                count += 1
+    print(f"Strassenrand {theme}: {count} Dekorationen", flush=True)
+
+
 def furnish_street_ambient(d, streets, theme="imperial", arch_every=78.0, accent_every=36.0):
     arches = 0
     accents = 0
+    stages = Stages(d.id)
     for si, st in enumerate(streets):
         if st.length < 36.0:
             continue
@@ -830,7 +1006,7 @@ def furnish_street_ambient(d, streets, theme="imperial", arch_every=78.0, accent
 
             layer = "deco" if kind in ("steam_grate_vent", "notice_board") else "solid"
             rad = 1.4 if layer == "deco" else 2.2
-            if _spot_clear(d, px, pz, radius=rad, skip_street=st):
+            if not stages.occupied(px, pz) and _spot_clear(d, px, pz, radius=rad, skip_street=st):
                 d.prop(kind, px, pz, yaw, y, layer)
                 if kind in ("steam_grate_vent", "steam_boiler_unit"):
                     d.vent((px, y + (4.8 if kind == "steam_boiler_unit" else 0.4), pz), 1.35)
@@ -845,4 +1021,6 @@ def furnish_street_ambient(d, streets, theme="imperial", arch_every=78.0, accent
                 accents += 1
             k += 1
             s += accent_every
+
+    dress_street_edges(d, streets, theme)
 

@@ -15,17 +15,18 @@ layout(location = 6) in uvec4 a_bones;
 layout(location = 7) in vec4 a_weights;
 
 struct PbrInstance {
-  mat4 model;
-  mat4 normalMat;
-  vec4 dye0;
-  vec4 dye1;
-  vec4 dye2;
-  vec4 dye3;
+  vec4 row0;
+  vec4 row1;
+  vec4 row2;
   ivec4 meta;
 };
 layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
 layout(std430, binding = 12) readonly buffer PbrInstances { PbrInstance u_pbrInst[]; };
-uniform int u_instanceIndex;
+layout(location = 8) in uint a_instance;
+vec4 placed(vec4 row0, vec4 row1, vec4 row2, vec3 p) {
+  vec4 at = vec4(p, 1.0);
+  return vec4(dot(row0, at), dot(row1, at), dot(row2, at), 1.0);
+}
 uniform mat4 u_lightViewProj;
 
 out vec3 v_world;
@@ -34,17 +35,16 @@ out vec4 v_color;
 flat out int v_inst;
 
 void main() {
-  int idx = u_instanceIndex + gl_InstanceID;
+  int idx = int(a_instance);
   PbrInstance inst = u_pbrInst[idx];
-  mat4 m = inst.model;
+  vec4 wp = placed(inst.row0, inst.row1, inst.row2, a_pos);
   if (inst.meta.x >= 0) {
     int b = inst.meta.x;
-    m = u_bones[b + int(a_bones.x)] * a_weights.x +
-        u_bones[b + int(a_bones.y)] * a_weights.y +
-        u_bones[b + int(a_bones.z)] * a_weights.z +
-        u_bones[b + int(a_bones.w)] * a_weights.w;
+    wp = (u_bones[b + int(a_bones.x)] * a_weights.x +
+          u_bones[b + int(a_bones.y)] * a_weights.y +
+          u_bones[b + int(a_bones.z)] * a_weights.z +
+          u_bones[b + int(a_bones.w)] * a_weights.w) * vec4(a_pos, 1.0);
   }
-  vec4 wp = m * vec4(a_pos, 1.0);
   v_world = wp.xyz;
   v_uv = a_uv;
   v_color = a_color;
@@ -64,18 +64,25 @@ layout(location = 6) in uvec4 a_bones;
 layout(location = 7) in vec4 a_weights;
 
 struct PbrInstance {
-  mat4 model;
-  mat4 normalMat;
-  vec4 dye0;
-  vec4 dye1;
-  vec4 dye2;
-  vec4 dye3;
+  vec4 row0;
+  vec4 row1;
+  vec4 row2;
   ivec4 meta;
 };
 layout(std430, binding = 4) readonly buffer Bones { mat4 u_bones[]; };
 layout(std430, binding = 5) readonly buffer PrevBones { mat4 u_prevBones[]; };
 layout(std430, binding = 12) readonly buffer PbrInstances { PbrInstance u_pbrInst[]; };
-uniform int u_instanceIndex;
+layout(std430, binding = 11) readonly buffer PbrExtras { vec4 u_pbrExtra[]; };
+layout(location = 8) in uint a_instance;
+vec4 placed(vec4 row0, vec4 row1, vec4 row2, vec3 p) {
+  vec4 at = vec4(p, 1.0);
+  return vec4(dot(row0, at), dot(row1, at), dot(row2, at), 1.0);
+}
+mat3 normalTurn(PbrInstance i) {
+  vec3 x = cross(i.row1.xyz, i.row2.xyz), y = cross(i.row2.xyz, i.row0.xyz), z = cross(i.row0.xyz, i.row1.xyz);
+  return transpose(mat3(x, y, z)) * (dot(i.row0.xyz, x) < 0.0 ? -1.0 : 1.0);
+}
+const int MOVED = 16, DYE_COLOURS = 4;
 uniform mat4 u_currUnjitVP;
 uniform mat4 u_prevUnjitVP;
 uniform int u_hasPrevBones;
@@ -107,19 +114,25 @@ out vec4 v_prevClip;
 flat out float v_hasVel;
 
 void main() {
-  int idx = u_instanceIndex + gl_InstanceID;
+  int idx = int(a_instance);
   PbrInstance inst = u_pbrInst[idx];
-  mat4 m = inst.model;
-  mat3 nm = mat3(inst.normalMat);
-  vec4 prevWp = m * vec4(a_pos, 1.0);
+  mat3 nm = normalTurn(inst);
+  vec4 wp = placed(inst.row0, inst.row1, inst.row2, a_pos);
+  vec4 prevWp = wp;
   v_hasVel = 0.0;
+  if ((inst.meta.w & MOVED) != 0) {
+    int at = (inst.meta.w >> 8) + DYE_COLOURS;
+    prevWp = placed(u_pbrExtra[at], u_pbrExtra[at + 1], u_pbrExtra[at + 2], a_pos);
+    v_hasVel = 1.0;
+  }
   if (inst.meta.x >= 0) {
     int b = inst.meta.x;
-    m = u_bones[b + int(a_bones.x)] * a_weights.x +
-        u_bones[b + int(a_bones.y)] * a_weights.y +
-        u_bones[b + int(a_bones.z)] * a_weights.z +
-        u_bones[b + int(a_bones.w)] * a_weights.w;
+    mat4 m = u_bones[b + int(a_bones.x)] * a_weights.x +
+             u_bones[b + int(a_bones.y)] * a_weights.y +
+             u_bones[b + int(a_bones.z)] * a_weights.z +
+             u_bones[b + int(a_bones.w)] * a_weights.w;
     nm = mat3(m);
+    wp = m * vec4(a_pos, 1.0);
     if (u_hasPrevBones != 0) {
       mat4 pm = u_prevBones[b + int(a_bones.x)] * a_weights.x +
                 u_prevBones[b + int(a_bones.y)] * a_weights.y +
@@ -129,7 +142,6 @@ void main() {
       v_hasVel = 1.0;
     }
   }
-  vec4 wp = m * vec4(a_pos, 1.0);
   if ((u_pbrMat[inst.meta.y].flags & CLOTH) != 0u) wp.xyz += flutter(wp.xyz, normalize(nm * a_normal.xyz));
   v_world = wp.xyz;
   v_normal = normalize(nm * a_normal.xyz);
@@ -149,6 +161,15 @@ void main() {
 }
 )";
 }
+
+inline const std::string FADE = R"(
+const int FADING = 8;
+bool fadedAway(int flags) {
+  if ((flags & FADING) == 0) return false;
+  bool covered = ign(gl_FragCoord.xy) < float((flags >> 16) & 127) / 127.0;
+  return covered == (((flags >> 23) & 1) != 0);
+}
+)";
 
 inline const std::string RUINS = R"(
 const int MAX_RUINS = 160;
@@ -192,12 +213,9 @@ float ruinEdge(int slot, vec3 p) {
 inline const std::string PBR_SHADOW_FS = "#version 450 core\n" + RUINS + R"(
 layout(binding = 0) uniform sampler2D u_pbrBaseColor;
 struct PbrInstance {
-  mat4 model;
-  mat4 normalMat;
-  vec4 dye0;
-  vec4 dye1;
-  vec4 dye2;
-  vec4 dye3;
+  vec4 row0;
+  vec4 row1;
+  vec4 row2;
   ivec4 meta;
 };
 struct PbrMaterial {
@@ -226,7 +244,7 @@ void main() {
 }
 )";
 
-inline const std::string PBR_FS = glsl::HEADER + glsl::LIGHTING + RUINS + R"(
+inline const std::string PBR_FS = glsl::HEADER + glsl::LIGHTING + glsl::BOUNCE + FADE + RUINS + R"(
 layout(binding = 0) uniform sampler2D u_pbrBaseColor;
 layout(binding = 1) uniform sampler2D u_pbrNormal;
 layout(binding = 2) uniform sampler2D u_pbrOrm;
@@ -237,12 +255,9 @@ layout(binding = 8) uniform samplerCube u_iblPrefilter;
 layout(binding = 9) uniform sampler2D u_brdfLut;
 
 struct PbrInstance {
-  mat4 model;
-  mat4 normalMat;
-  vec4 dye0;
-  vec4 dye1;
-  vec4 dye2;
-  vec4 dye3;
+  vec4 row0;
+  vec4 row1;
+  vec4 row2;
   ivec4 meta;
 };
 struct PbrMaterial {
@@ -264,7 +279,9 @@ layout(std430, binding = 12) readonly buffer PbrInstances { PbrInstance u_pbrIns
 layout(std430, binding = 13) readonly buffer PbrMaterials { PbrMaterial u_pbrMat[]; };
 layout(std430, binding = 14) readonly buffer ReflProbes { uvec4 u_probeCount; ReflProbe u_probes[]; };
 
+layout(std430, binding = 11) readonly buffer PbrExtras { vec4 u_pbrExtra[]; };
 uniform int u_isCharacterPass;
+uniform float u_mipBias;
 uniform vec4 u_cameraCutaway;
 
 in vec3 v_world;
@@ -338,6 +355,54 @@ vec3 paintedWall(vec3 albedo, vec3 N, float metal) {
   vec3 graded = mix(vec3(0.86, 0.90, 1.02), vec3(1.05, 1.02, 0.97), smoothstep(-1.0, 14.0, height));
   return albedo * mix(vec3(1.0), u_wallTint.rgb * graded * (0.90 + 0.20 * wash), wall);
 }
+const float STONE_KNEE = 0.16, STONE_SHOULDER = 0.40, STONE_CAVITY = 1.8, STONE_COLOUR = 1.12;
+uniform float u_stoneCalm;
+const float LAMP_KNEE = 0.9;
+vec3 calmedStone(vec3 albedo, vec3 N, float metal) {
+  float level = dot(albedo, LUMINANCE);
+  float calm = STONE_KNEE + (level - STONE_KNEE) * STONE_SHOULDER;
+  if (level <= STONE_KNEE) return albedo;
+  vec3 richer = max(mix(vec3(level), albedo, STONE_COLOUR), vec3(0.0));
+  float wall = 1.0 - smoothstep(0.80, 0.95, N.y);
+  return mix(albedo, richer * (calm / level), u_stoneCalm * wall * (1.0 - metal));
+}
+vec3 calmedLamps(vec3 light) { return light / (1.0 + LAMP_KNEE * dot(light, LUMINANCE)); }
+const vec3 SOOT = vec3(0.42, 0.39, 0.38), DAMP = vec3(0.50, 0.50, 0.46), MOSS = vec3(0.34, 0.42, 0.20), RUNOFF = vec3(0.56, 0.52, 0.47);
+const vec3 HOUSE_TONES[6] = vec3[6](vec3(1.00, 0.99, 0.97), vec3(1.05, 0.95, 0.83), vec3(0.88, 0.92, 0.98), vec3(1.04, 0.90, 0.82), vec3(0.93, 0.95, 0.87), vec3(0.86, 0.84, 0.83));
+const float WEAR_REACH = 160.0;
+vec3 houseTone(int building) {
+  if (building < 0) return vec3(1.0);
+  return HOUSE_TONES[int(fract(sin(float(building) * 12.9898) * 43758.5453) * 6.0) % 6];
+}
+/** Years of weather on masonry: damp and moss at the foot, runoff below ledges, soot where the air stands still. */
+void weatherTown(inout vec3 albedo, inout float rough, vec3 N, float metal, float openSky, float height, int building) {
+  float wall = (1.0 - smoothstep(0.55, 0.85, abs(N.y))) * (1.0 - metal);
+  float street = smoothstep(0.80, 0.95, N.y) * (1.0 - metal);
+  albedo *= mix(vec3(1.0), houseTone(building), wall);
+  float near = 1.0 - smoothstep(WEAR_REACH * 0.6, WEAR_REACH, length(u_camPos.xyz - v_world));
+  if (near <= 0.0) return;
+  float shade = 1.0 - smoothstep(0.35, 0.80, openSky);
+  if (wall > 0.0) {
+    float along = dot(v_world.xz, normalize(vec2(-N.z, N.x) + 1e-5));
+    float broad = gasNoise(vec2(along * 0.13, v_world.y * 0.10));
+    float drip = gasNoise(vec2(along * 2.1, v_world.y * 0.11)) * 0.6 + gasNoise(vec2(along * 5.3, v_world.y * 0.23 + 9.1)) * 0.4;
+    float foot = 1.0 - smoothstep(0.2, 1.1 + 1.6 * broad, height);
+    float runoff = smoothstep(0.54, 0.80, drip) * smoothstep(0.30, 0.65, broad);
+    float soot = smoothstep(0.42, 0.85, gasNoise(vec2(along * 0.31 + 5.0, v_world.y * 0.27)) * 0.7 + shade * 0.45);
+    float moss = foot * shade * smoothstep(0.45, 0.75, gasNoise(vec2(along * 1.7, v_world.y * 1.9)));
+    albedo *= mix(vec3(1.0), RUNOFF, runoff * 0.75 * wall * near);
+    albedo *= mix(vec3(1.0), SOOT, soot * 0.55 * wall * near);
+    albedo *= mix(vec3(1.0), DAMP, foot * 0.80 * wall * near);
+    albedo = mix(albedo, MOSS * (0.35 + dot(albedo, LUMINANCE)), moss * 0.55 * wall * near);
+  }
+  if (street > 0.0) {
+    float patches = gasNoise(v_world.xz * 0.27 + 3.1) * 0.65 + gasNoise(v_world.xz * 1.1) * 0.35;
+    float mud = smoothstep(0.44, 0.70, patches + shade * 0.12);
+    float polished = smoothstep(0.55, 0.80, gasNoise(v_world.xz * 0.11 + 21.0));
+    albedo *= mix(vec3(1.0), vec3(0.58, 0.52, 0.46), mud * 0.85 * street * near);
+    rough = mix(rough, rough * 0.72, polished * (1.0 - mud) * street * near);
+  }
+}
 vec3 paintedStreet(vec3 albedo, vec3 N) {
   float street = smoothstep(0.80, 0.95, N.y);
   float worn = gasNoise(v_world.xz * 0.09) * 0.6 + gasNoise(v_world.xz * 0.31 + 7.7) * 0.4;
@@ -371,16 +436,17 @@ void main() {
   }
 
   PbrInstance inst = u_pbrInst[v_inst];
+  if (fadedAway(inst.meta.z)) discard;
   if ((inst.meta.z & LOOMING) != 0 && loomingCover() < bayer4x4(ivec2(gl_FragCoord.xy))) discard;
   PbrMaterial mat = u_pbrMat[inst.meta.y];
   int ruinSlot = (inst.meta.z >> 8) & 255;
   float brokenEdge = ruinEdge(ruinSlot, v_world);
   if (brokenEdge < 0.0) discard;
 
-  vec4 bc = texture(u_pbrBaseColor, v_uv);
+  vec4 bc = texture(u_pbrBaseColor, v_uv, u_mipBias);
   bool painted = handPainted() && u_isCharacterPass != 0;
   bool paintedTown = handPainted() && u_isCharacterPass == 0 && mat.shadingModel < 3u;
-  if (painted && mat.alphaMode != 1u) bc.rgb = mix(bc.rgb, texture(u_pbrBaseColor, v_uv, PAINT_MIP_BIAS).rgb, style.flatPaint);
+  if (painted && mat.alphaMode != 1u) bc.rgb = mix(bc.rgb, texture(u_pbrBaseColor, v_uv, PAINT_MIP_BIAS + u_mipBias).rgb, style.flatPaint);
   float alpha = bc.a * mat.baseColor.a * v_color.a;
   if (mat.alphaMode == 1u) {
     float sharpened = (alpha - mat.emissiveCutoff.w) / max(fwidth(alpha), 1e-4) + mat.emissiveCutoff.w;
@@ -391,32 +457,36 @@ void main() {
   if (mat.doubleSided != 0u && !gl_FrontFacing) N = -N;
   vec3 T = normalize(v_tangent - N * dot(N, v_tangent));
   vec3 B = cross(N, T) * v_bitangentSign;
-  vec3 nmSample = texture(u_pbrNormal, v_uv).xyz * 2.0 - 1.0;
+  vec3 nmSample = texture(u_pbrNormal, v_uv, u_mipBias).xyz * 2.0 - 1.0;
   nmSample.xy *= mat.params.z * (paintedTown ? TOWN_NORMAL_SHARE : 1.0);
   nmSample.z = sqrt(max(1.0 - dot(nmSample.xy, nmSample.xy), 0.0));
   vec3 Nw = normalize(T * nmSample.x + B * nmSample.y + N * nmSample.z);
 
   vec3 albedo = bc.rgb * mat.baseColor.rgb;
-  if ((mat.flags & 1u) != 0u && inst.meta.w != 0) {
+  if ((mat.flags & 1u) != 0u && (inst.meta.w & 15) != 0) {
     vec4 mask = texture(u_pbrDyeMask, v_uv);
     float lum = clamp(dot(albedo, vec3(0.299, 0.587, 0.114)) * 1.45, 0.25, 1.25);
     vec3 dyed = albedo;
-    if ((inst.meta.w & 1) != 0) dyed = mix(dyed, inst.dye0.rgb * lum, mask.r);
-    if ((inst.meta.w & 2) != 0) dyed = mix(dyed, inst.dye1.rgb * lum, mask.g);
-    if ((inst.meta.w & 4) != 0) dyed = mix(dyed, inst.dye2.rgb * lum, mask.b);
-    if ((inst.meta.w & 8) != 0) dyed = mix(dyed, inst.dye3.rgb * lum, mask.a);
+    int dye = inst.meta.w >> 8;
+    if ((inst.meta.w & 1) != 0) dyed = mix(dyed, u_pbrExtra[dye].rgb * lum, mask.r);
+    if ((inst.meta.w & 2) != 0) dyed = mix(dyed, u_pbrExtra[dye + 1].rgb * lum, mask.g);
+    if ((inst.meta.w & 4) != 0) dyed = mix(dyed, u_pbrExtra[dye + 2].rgb * lum, mask.b);
+    if ((inst.meta.w & 8) != 0) dyed = mix(dyed, u_pbrExtra[dye + 3].rgb * lum, mask.a);
     albedo = dyed;
   }
 
   if (paintedTown) {
-    albedo = paintedStreet(paintedWall(albedo, N, mat.params.x), N);
+    albedo = calmedStone(paintedStreet(paintedWall(albedo, N, mat.params.x), N), N, mat.params.x);
     if ((mat.flags & CLOTH) != 0u) Nw = clothRipple(Nw, T);
   }
 
-  vec3 orm = texture(u_pbrOrm, v_uv).rgb;
+  vec3 orm = texture(u_pbrOrm, v_uv, u_mipBias).rgb;
   float ao = mix(1.0, orm.r, mat.params.w) * v_color.y;
   float rough = clamp(orm.g * mat.params.y, 0.04, 1.0);
   float metal = clamp(orm.b * mat.params.x, 0.0, 1.0);
+  if (paintedTown) ao = pow(ao, mix(1.0, STONE_CAVITY, u_stoneCalm));
+  Bounce bounce = bounceAt(v_world, N);
+  if (paintedTown && mat.alphaMode != 2u && mat.shadingModel == 0u) weatherTown(albedo, rough, N, metal, bounce.sky.w, bounce.height, -2 - inst.meta.x);
   if (paintedTown && mat.alphaMode != 2u) rough = max(rough, mix(TOWN_ROUGHNESS_FLOOR, 0.34, metal));
 
   vec3 emissive = mat.emissiveCutoff.rgb;
@@ -658,16 +728,18 @@ void main() {
     direct += u_sunColor.rgb * sparkle * (1.6 * sh);
   }
 
-  direct += pointLights(v_world, s.N, V, s.albedo, s.rough, s.metal);  // GASLIGHT
+  vec3 lamps = pointLights(v_world, s.N, V, s.albedo, s.rough, s.metal);  // GASLIGHT
+  direct += paintedTown ? mix(lamps, calmedLamps(lamps), u_stoneCalm) : lamps;
   direct += s.emissive;
 
   vec3 R = reflect(-V, s.N);
   float localBoost = 1.0;
   vec3 probeTint = probeEnvironmentTint(v_world, R, localBoost);
   vec3 irradiance = texture(u_iblIrradiance, s.N).rgb * u_fog.w * probeTint * localBoost;
+  irradiance *= skyShare(bounce.sky, s.N);
   if (u_weather.w > 0.5) irradiance = vec3(dot(irradiance, vec3(0.2126, 0.7152, 0.0722)));
   float maxMip = 5.0;
-  vec3 prefiltered = textureLod(u_iblPrefilter, R, s.rough * maxMip).rgb * u_fog.w * probeTint * localBoost;
+  vec3 prefiltered = textureLod(u_iblPrefilter, R, s.rough * maxMip).rgb * u_fog.w * probeTint * localBoost * skyShare(bounce.sky, R);
   if (u_weather.w > 0.5) prefiltered = vec3(dot(prefiltered, vec3(0.2126, 0.7152, 0.0722)));
   vec3 F_env = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * pow(1.0 - NoV, 5.0);
   vec3 kD_env = (1.0 - F_env) * (1.0 - s.metal);
@@ -688,6 +760,7 @@ void main() {
   vec3 clothAmbient = clothMask > 0.01 ? mix(s.albedo, vec3(0.95, 0.90, 0.84), 0.45) * irradiance * (pow(1.0 - NoV, 3.6) * 0.28 * clothMask * s.ao) : vec3(0.0);
   vec3 ambient = kD_env * s.albedo * irradiance * s.ao + specEnv * sAO + clothAmbient;
   if (handPainted() && mat.shadingModel != 3u) ambient = ambient * DETAILED_FILL_SHARE + s.albedo * PAINT_MOONLIGHT * (u_misc.y * s.ao * (1.0 - s.metal));
+  ambient += diffColor * bounce.light * (s.ao / PI);
   if (u_isCharacterPass == 0 && s.metal > 0.55) {
     ambient += s.albedo * max(irradiance, vec3(0.06, 0.045, 0.032)) * (0.20 * s.metal * sAO);
   }

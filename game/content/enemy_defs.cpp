@@ -48,6 +48,12 @@ const NameTable<SkillAnim> ANIMS{{"enemy_alert", SkillAnim::EnemyAlert},     {"e
 
 using Reader = JsonReader;
 
+constexpr const char* THEME_FILE = "themes.json";
+constexpr int MOST_OVERLAYS_PER_ENEMY = 2;
+constexpr float ECHO_SHARE = 0.6f, EXTRA_SHOT_SHARE = 0.25f, POOL_STAY_SHARE = 0.35f;
+constexpr float SHORTEST_WARNING = 0.3f;
+constexpr float SMALLEST_SHARE = 0.3f, LARGEST_SHARE = 3.0f;
+
 bool needsMissile(EnemyAbilityKind kind) {
     return kind == EnemyAbilityKind::Throw || kind == EnemyAbilityKind::Lob || kind == EnemyAbilityKind::Barrage || kind == EnemyAbilityKind::Trap ||
            kind == EnemyAbilityKind::Airdrop;
@@ -80,7 +86,7 @@ EnemyCurse readCurse(const Reader& r) {
 bool placesItself(EnemyAbilityKind kind) { return kind == EnemyAbilityKind::Vault || kind == EnemyAbilityKind::Blink; }
 bool heals(EnemyAbilityKind kind) { return kind == EnemyAbilityKind::Mend || kind == EnemyAbilityKind::Rewind; }
 
-EnemyAbility readAbility(const Reader& r, const EnemyCatalog& catalog) {
+EnemyAbility readAbility(const Reader& r, const EnemyCatalog& catalog, bool overlay = false) {
     EnemyAbility a;
     a.id = r.text("id", true);
     a.name = r.text("name", true);
@@ -90,7 +96,7 @@ EnemyAbility readAbility(const Reader& r, const EnemyCatalog& catalog) {
     r.choice("anim", a.anim, ANIMS, true);
     r.number("windup", a.windup, 0.1f, 8.0f, true);
     r.number("travel", a.travel, 0.0f, 5.0f);
-    r.number("cooldown", a.cooldown, 0.2f, 600.0f, true);
+    r.number("cooldown", a.cooldown, 0.2f, 600.0f, !overlay);
     r.range("range", a.range, 80.0f);
     r.number("radius", a.radius, 0.1f, 60.0f);
     r.number("inner", a.inner, 0.0f, 60.0f);
@@ -118,6 +124,7 @@ EnemyAbility readAbility(const Reader& r, const EnemyCatalog& catalog) {
     r.whole("minPhase", a.minPhase, 0, 9);
     r.flag("signature", a.signature);
     r.flag("opener", a.opener);
+    r.flag("fleeing", a.whileFleeing);
     return a;
 }
 
@@ -342,6 +349,116 @@ void resolveSummons(const Reader& root, EnemyCatalog& catalog) {
     }
 }
 
+bool scattersShots(EnemyAbilityKind kind) {
+    return kind == EnemyAbilityKind::Throw || kind == EnemyAbilityKind::Barrage || kind == EnemyAbilityKind::Trap;
+}
+
+float hitsPerUse(const EnemyAbility& a) {
+    const float shots = scattersShots(a.kind) ? 1.0f + EXTRA_SHOT_SHARE * float(a.count - 1) : 1.0f;
+    return shots * (1.0f + ECHO_SHARE * float(a.echoes));
+}
+
+float poolValue(const EnemyAbility& a) { return a.pool.damage * a.pool.seconds * POOL_STAY_SHARE; }
+
+bool harms(EnemyAbilityKind kind) {
+    switch (kind) {
+        case EnemyAbilityKind::Strike:
+        case EnemyAbilityKind::Area:
+        case EnemyAbilityKind::Barrage:
+        case EnemyAbilityKind::Throw:
+        case EnemyAbilityKind::Lob:
+        case EnemyAbilityKind::Trap:
+        case EnemyAbilityKind::Leap:
+        case EnemyAbilityKind::Charge:
+        case EnemyAbilityKind::Blink: return true;
+        default: return false;
+    }
+}
+
+void inheritBudget(const Reader& r, const EnemyAbility& replaced, EnemyAbility& made) {
+    for (const char* key : {"damage", "cooldown", "heat", "minPhase", "signature", "opener"})
+        if (r.has(key)) r.complain(std::string("'") + key + "' erbt die Faehigkeit von der ersetzten");
+    made.cooldown = replaced.cooldown;
+    made.heat = replaced.heat;
+    made.minPhase = replaced.minPhase;
+    made.signature = replaced.signature;
+    made.opener = replaced.opener;
+    made.stance = replaced.stance;
+    if (!r.has("range")) made.range = replaced.range;
+    if (!r.has("curse")) made.curse = replaced.curse;
+    if (!r.has("ward")) made.ward = replaced.ward;
+}
+
+void balanceDamage(const Reader& r, const EnemyAbility& replaced, EnemyAbility& made) {
+    const float budget = abilityUseValue(replaced);
+    if (budget <= 0 || !harms(replaced.kind)) {
+        r.complain("ersetzt werden nur angreifende Faehigkeiten, '" + replaced.id + "' macht keinen Schaden");
+        return;
+    }
+    if (!harms(made.kind)) r.complain("'" + made.id + "' muss angreifen");
+    if (made.windup < SHORTEST_WARNING) r.complain("'" + made.id + "' braucht ein sichtbares Ausholen");
+    made.damage = std::max(0.0f, budget - poolValue(made)) / hitsPerUse(made);
+    if (std::abs(abilityUseValue(made) - budget) > THEME_STRENGTH_TOLERANCE * budget)
+        r.complain("der Pfuhl von '" + made.id + "' ist staerker als die ersetzte Faehigkeit");
+}
+
+int abilityNamed(const EnemyDef& def, const std::string& id) { return indexOfId(def.abilities, id); }
+
+void readOverlay(const Reader& r, const EnemyCatalog& catalog, EnemyTheme& theme, float waveShare, std::vector<EnemyDef>& variants) {
+    const int enemy = r.reference("enemy", catalog.enemies, true);
+    const std::string replaces = r.text("replaces", true);
+    if (enemy < 0) return;
+    const EnemyDef& base = catalog.enemies[size_t(enemy)];
+    const int slot = abilityNamed(base, replaces);
+    if (slot <= 0) {
+        r.complain("'" + base.id + "' hat keine ersetzbare Faehigkeit '" + replaces + "' (der Grundangriff bleibt)");
+        return;
+    }
+    if (theme.variantOf[size_t(enemy)] < 0) {
+        theme.variantOf[size_t(enemy)] = int(variants.size());
+        variants.push_back(base);
+    }
+    EnemyDef& variant = variants[size_t(theme.variantOf[size_t(enemy)])];
+    if (variant.abilities[size_t(slot)].id != replaces) {
+        r.complain("'" + replaces + "' wird zweimal ersetzt");
+        return;
+    }
+    const Reader a = r.child("ability");
+    EnemyAbility made = readAbility(a, catalog, true);
+    inheritBudget(a, base.abilities[size_t(slot)], made);
+    balanceDamage(a, base.abilities[size_t(slot)], made);
+    float measured = 1.0f;
+    r.number("share", measured, SMALLEST_SHARE, LARGEST_SHARE);
+    made.damage *= measured * waveShare;
+    made.pool.damage *= measured * waveShare;
+    made.then = a.reference("then", base.abilities);
+    if (abilityNamed(variant, made.id) >= 0) a.complain("doppelte id '" + made.id + "'");
+    variant.abilities[size_t(slot)] = made;
+    int swapped = 0;
+    for (size_t k = 0; k < variant.abilities.size(); ++k) swapped += variant.abilities[k].id != base.abilities[k].id ? 1 : 0;
+    if (swapped > MOST_OVERLAYS_PER_ENEMY) r.complain("hoechstens " + std::to_string(MOST_OVERLAYS_PER_ENEMY) + " Faehigkeiten je Gegner");
+}
+
+EnemyTheme readTheme(const Reader& r, const EnemyCatalog& catalog, std::vector<EnemyDef>& variants) {
+    EnemyTheme theme;
+    theme.id = r.text("id", true);
+    theme.name = r.text("name", true);
+    r.colour("colour", theme.colour);
+    if (r.has("motes")) {
+        const Reader m = r.child("motes");
+        m.number("rise", theme.motes.rise, -2.0f, 4.0f);
+        m.number("size", theme.motes.size, 0.02f, 0.3f);
+        m.number("rate", theme.motes.rate, 0.0f, 1.0f);
+        m.flag("glow", theme.motes.glow);
+    }
+    theme.variantOf.assign(catalog.enemies.size(), -1);
+    float waveShare = 1.0f;
+    r.number("share", waveShare, SMALLEST_SHARE, LARGEST_SHARE);
+    for (const Reader& o : r.list("overlays")) readOverlay(o, catalog, theme, waveShare, variants);
+    if (r.list("overlays").empty()) r.complain("'overlays' fehlt");
+    return theme;
+}
+
 struct DefinitionFile {
     std::string name, text;
 };
@@ -382,6 +499,35 @@ int EnemyCatalog::itemIndex(const std::string& id) const { return indexOfId(item
 int EnemyCatalog::lootIndex(const std::string& id) const { return indexOfId(loot, id); }
 int EnemyCatalog::groupIndex(const std::string& id) const { return indexOfId(groups, id); }
 int EnemyCatalog::questIndex(const std::string& id) const { return indexOfId(quests, id); }
+int EnemyCatalog::themeIndex(const std::string& id) const { return indexOfId(themes, id); }
+
+bool EnemyCatalog::overlaid(int enemyId, int themeId) const {
+    const EnemyTheme* found = theme(themeId);
+    return found && enemyId >= 0 && enemyId < int(found->variantOf.size()) && found->variantOf[size_t(enemyId)] >= 0;
+}
+
+float abilityUseValue(const EnemyAbility& ability) { return ability.damage * hitsPerUse(ability) + poolValue(ability); }
+
+bool addEnemyThemes(const std::string& json, EnemyCatalog& catalog, std::vector<std::string>& problems) {
+    const size_t before = problems.size();
+    JsonVal document;
+    if (!parseJson(json, document) || document.kind != JsonVal::Obj) {
+        problems.push_back(": kein gueltiges JSON");
+        return false;
+    }
+    const Reader root(document, "", problems);
+    std::vector<EnemyTheme> themes = catalog.themes;
+    std::vector<EnemyDef> variants = catalog.variants;
+    for (const Reader& r : root.list("themes")) {
+        EnemyTheme theme = readTheme(r, catalog, variants);
+        if (indexOfId(themes, theme.id) >= 0) r.complain("Thema '" + theme.id + "' ist doppelt");
+        themes.push_back(std::move(theme));
+    }
+    if (problems.size() != before) return false;
+    catalog.themes = std::move(themes);
+    catalog.variants = std::move(variants);
+    return true;
+}
 
 bool addEnemyDefinitions(const std::string& json, EnemyCatalog& catalog, std::vector<std::string>& problems) {
     const size_t before = problems.size();
@@ -448,10 +594,12 @@ EnemyCatalog loadEnemyCatalog(const std::string& directory, std::vector<std::str
     for (const auto& entry : fs::directory_iterator(directory, ec))
         if (entry.path().extension() == ".json") files.push_back(readDefinitionFile(entry.path()));
     std::sort(files.begin(), files.end(), [](const DefinitionFile& a, const DefinitionFile& b) { return a.name < b.name; });
-    for (const DefinitionFile& file : files) {
+    const auto themed = std::stable_partition(files.begin(), files.end(), [](const DefinitionFile& file) { return file.name != THEME_FILE; });
+    for (auto file = files.begin(); file != files.end(); ++file) {
         const size_t first = problems.size();
-        addEnemyDefinitions(file.text, catalog, problems);
-        for (size_t i = first; i < problems.size(); ++i) problems[i] = file.name + problems[i];
+        if (file < themed) addEnemyDefinitions(file->text, catalog, problems);
+        else addEnemyThemes(file->text, catalog, problems);
+        for (size_t i = first; i < problems.size(); ++i) problems[i] = file->name + problems[i];
     }
     return catalog;
 }

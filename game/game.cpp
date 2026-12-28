@@ -14,6 +14,7 @@
 
 #include "engine/audio/sounds.hpp"  // AUDIO
 #include "engine/core/math.hpp"
+#include "game/content/spark_budget.hpp"
 #include "game/content/companion_bodies.hpp"
 #include "game/content/current_effects.hpp"
 #include "game/content/model_asset.hpp"
@@ -43,6 +44,7 @@ using namespace mm;
 constexpr int SHOWCASE_ID = -100;
 constexpr float PAINTED_SKY_CLOUD_COVERAGE = 0.0f;
 constexpr float PAINTED_SUN_SIDE = 0.75f;
+constexpr float SUN_ARCH = 0.92f;
 constexpr float STUDIO_EXPOSURE = 0.25f;
 constexpr int LIGHTING_MODE_KEY = GLFW_KEY_F12;
 constexpr int DISTRICT_KEY = GLFW_KEY_B, HORDE_KEY = GLFW_KEY_H;
@@ -394,6 +396,7 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
 
 void Game::finishTextureStreaming() {
     if (streamer_) streamer_->finish();
+    if (renderer_ && renderer_->settings.bounceLight) renderer_->bounceField().complete();
 }
 
 Appearance Game::appearanceOf(Archetype a) const {
@@ -490,10 +493,18 @@ void Game::applyRenderSettings(const RenderSettings& preset) {
     rs.style = mm::artStyle(opts_.artStyle);
     rs.fixedExposure = opts_.fixedExposure;
     applyLightingMode(rs);
+    rs.authoredScene = authoredMap_.loaded && !opts_.studio;
+    applyWorldDetail();
     if (!opts_.studio) return;
     rs.studio = true;
     rs.city = rs.vegetation = rs.grass = rs.bloom = rs.ssao = false;
     if (rs.fixedExposure <= 0) rs.fixedExposure = STUDIO_EXPOSURE;
+}
+
+void Game::applyWorldDetail() {
+    RenderSettings& rs = renderer_->settings;
+    worldStream_.ranges = WorldStreamRanges::scaled(rs.worldDetail, rs.smallestPixels);
+    rs.glassInteriorDistance = worldStream_.ranges.interior;
 }
 
 void Game::applyLightingMode(RenderSettings& rs) const {
@@ -870,7 +881,7 @@ void Game::applyAuthoredMap() {
     worldStream_.load(sc, authoredMap_.terrain.get(), *meshes_, pbrBank_, *renderer_);
     doors_.build(sc);
     if (sim_) sim_->setDoors(&doors_);
-    renderer_->settings.glassInteriorDistance = worldStream_.ranges.interior;
+    applyWorldDetail();
     std::vector<ReflectionProbe> probes;
     probes.reserve(sc.probes.size());
     for (const AuthoredProbe& ap : sc.probes) {
@@ -896,6 +907,25 @@ void Game::applyAuthoredMap() {
     };
 }
 
+void Game::installBounceLight() {
+    BounceField& field = renderer_->bounceField();
+    std::array<Vec3, BOUNCE_SUNS> suns{};
+    if (map_.id != MapId::Atoxic)
+        for (int k = 0; k < BOUNCE_SUNS; ++k) {
+            const float angle = PI * (float(k) + 0.5f) / float(BOUNCE_SUNS);
+            suns[size_t(k)] = normalize(Vec3{std::cos(angle), std::sin(angle) * SUN_ARCH, 0.38f});
+            suns[size_t(k)] = normalize(Vec3{suns[size_t(k)].x, suns[size_t(k)].y, std::copysign(PAINTED_SUN_SIDE, authoredMap_.scene.sunDir.z)});
+        }
+    const bool traced = authoredMap_.loaded && !opts_.studio;
+    field.setWorld(traced ? &authoredMap_.collision : nullptr, gasLights_, suns, authoredMap_.scene.groundY);
+}
+
+void Game::updateBounceLight() {
+    const float angle = std::atan2(env_.sunDir.y / SUN_ARCH, env_.sunDir.x);
+    renderer_->bounceSlice = std::clamp(angle / PI * float(BOUNCE_SUNS) - 0.5f, 0.0f, float(BOUNCE_SUNS - 1));
+    if (renderer_->settings.bounceLight) renderer_->bounceField().follow(camFocus_);
+}
+
 void Game::installMapLighting() {
     std::vector<PointLight> lamps;
     std::vector<SteamEmitter> vents;
@@ -910,6 +940,7 @@ void Game::installMapLighting() {
     renderer_->setPointLights(lamps);
     renderer_->setSteamEmitters(vents);
     gasLights_ = std::move(lamps);
+    installBounceLight();
     gasLightPoi_.assign(gasLights_.size(), -1);
     gasLightLit_.assign(gasLights_.size(), 1);
     if (npcs_) {
@@ -941,6 +972,7 @@ void Game::switchMap(MapId target, int arrivalElevator) {
     if (evolutionMenu_.isOpen()) closeEvolution();
     LoadingScreen loading(window_, *font_, target, opts_.loadingPicture);
     loading.step("Stadtplan", 0.25f);
+    renderer_->bounceField().setWorld(nullptr, {}, {}, 0.0f);
     if (!loadAuthoredMap(target, opts_.seed, map_, authoredMap_))
         throw std::runtime_error(fmt("Bearbeitete Bezirkskarte fehlt fuer %s", mapInfo(target).name));
     city_ = map_.city;
@@ -1077,7 +1109,10 @@ bool Game::teleportUpstairs(int index) {
     return true;
 }
 
-Game::~Game() { storeSave(); }
+Game::~Game() {
+    storeSave();
+    if (renderer_) renderer_->bounceField().setWorld(nullptr, {}, {}, 0.0f);
+}
 
 namespace {
 constexpr float SAVE_INTERVAL = 2.0f;
@@ -3040,7 +3075,7 @@ void Game::render(float dt) {
 
     // sun position from the time of day
     const float dayAngle = (hours_ - 6.0f) / 24.0f * 2 * PI;  // 6:00 sunrise in the east (+X)
-    env_.sunDir = normalize(Vec3{std::cos(dayAngle), std::sin(dayAngle) * 0.92f, 0.38f});
+    env_.sunDir = normalize(Vec3{std::cos(dayAngle), std::sin(dayAngle) * SUN_ARCH, 0.38f});
     env_.windDir = normalize(Vec2{0.8f, 0.45f});
     env_.windStrength = 0.9f + 0.4f * std::sin(sim_->player().anim.time * 0.13f);
     env_.cloudCoverage = 0.22f;
@@ -3086,8 +3121,8 @@ void Game::render(float dt) {
     updateCamera(dt);
     camera_.update(renderer_->internalExtent(w), renderer_->internalExtent(h));
     if (opts_.studio) applyStudioEnvironment();
+    updateBounceLight();
 
-    // characters
     frameDt_ = dt;
     if (actorFx_.size() > shownSim().actors().size() + 64)  // forget actors the sim removed
         std::erase_if(actorFx_, [&](const auto& kv) { return kv.first >= 0 && !shownSim().find(kv.first); });
@@ -3096,9 +3131,11 @@ void Game::render(float dt) {
     renderer_->blow = blowPicture();
     updateRuins(dt);
     if (sim_->run().active || arena_) renderer_->staticPbrScene.clear();
-    else if (authoredMap_.loaded && !opts_.studio)
+    else if (authoredMap_.loaded && !opts_.studio) {
+        CpuScope s(renderer_->cpuProfiler(), "Weltausschnitt");
         worldStream_.update(camera_, renderer_->staticPbrScene, activeIndoorBuilding_, activeIndoorStorey_,
                             renderer_->settings.shadowsOn() ? renderer_->settings.shadowDistance : 0.0f);
+    }
     renderer_->bones.clear();
     charStats_ = {};
     const Vec3 cam = camera_.eye;
@@ -3168,6 +3205,7 @@ void Game::render(float dt) {
     }
     const float sparkTime = impactShow_.pictureTime(dt) * (1.0f - 0.95f * stillness_);
     for (Spark& s : sparks_) {
+        if (s.rank < 0) s.rank = float(hashToFloat(hash2(97, sparksRanked_++, 0)));
         s.age += sparkTime;
         s.vel.y -= s.gravity * sparkTime;
         s.vel = s.vel * std::exp(-sparkTime * 1.5f);
@@ -3178,10 +3216,14 @@ void Game::render(float dt) {
     particles_.reserve(sparks_.size() + ambientParticles_.size());
     particles_.insert(particles_.end(), ambientParticles_.begin(), ambientParticles_.end());
     ambientParticles_.clear();
+    const float share = sparkShare(sparks_.size()), bold = sparkBoldness(share);
+    const Vec3 heroChest = shown.player().anim.pos + Vec3{0, 1.1f, 0};
     for (const Spark& s : sparks_) {
         const float t = s.age / s.life;
-        particles_.push_back({s.pos, s.size * (s.additive ? 1.3f - 0.6f * t : 1.0f + t * 2.0f), s.additive ? s.color * (9.5f * (1.0f - t)) : s.color,
-                              s.additive ? 1.0f : 0.7f * (1.0f - t), s.additive, s.vel * s.stretch, s.glint});
+        const float seen = sparkVisibility(s.rank, share) * (s.additive ? 1.0f : smokeVisibility(s.pos, camera_.eye, heroChest));
+        if (seen <= 0) continue;
+        particles_.push_back({s.pos, s.size * bold * (s.additive ? 1.3f - 0.6f * t : 1.0f + t * 2.0f), s.additive ? s.color * (9.5f * (1.0f - t) * seen) : s.color,
+                              s.additive ? 1.0f : 0.7f * (1.0f - t) * seen, s.additive, s.vel * s.stretch, s.glint});
     }
 
     if (flyCam_) {

@@ -21,8 +21,13 @@ const NameTable<EncounterZone> ZONES{{"front", EncounterZone::Front}, {"active",
 const NameTable<EventOutcome> OUTCOMES{{"success", EventOutcome::Success}, {"partial", EventOutcome::Partial}, {"failure", EventOutcome::Failure}, {"timeout", EventOutcome::Timeout}};
 constexpr uint8_t PEACEFUL_PHASES = phaseBit(DistrictPhase::Normal) | phaseBit(DistrictPhase::Restored);
 
-EventWave readWave(const JsonReader& r, const EnemyCatalog& enemies) {
+int readTheme(const JsonReader& r, const EnemyCatalog& enemies, int inherited) {
+    return r.has("theme") ? r.reference("theme", enemies.themes) : inherited;
+}
+
+EventWave readWave(const JsonReader& r, const EnemyCatalog& enemies, int theme) {
     EventWave w;
+    w.theme = readTheme(r, enemies, theme);
     r.number("delay", w.delay, 0.0f, 600.0f);
     r.number("progress", w.progress, 0.0f, 1.0f);
     for (const JsonReader& m : r.list("enemies")) {
@@ -63,7 +68,8 @@ void readStages(const JsonReader& r, const EnemyCatalog& enemies, EventDef& even
         stage.marker = s.text("marker");
         stage.action = s.text("action");
         stage.counter = s.text("counter");
-        for (const JsonReader& w : s.list("waves")) stage.waves.push_back(readWave(w, enemies));
+        const int theme = readTheme(s, enemies, event.theme);
+        for (const JsonReader& w : s.list("waves")) stage.waves.push_back(readWave(w, enemies, theme));
         event.stages.push_back(stage);
     }
     for (size_t i = 0; i < event.stages.size(); ++i) {
@@ -136,6 +142,7 @@ EventDef readEvent(const JsonReader& r, const EnemyCatalog& enemies) {
     e.map = r.text("map", true);
     e.announce = r.text("announce", true);
     e.prop = r.text("prop");
+    e.theme = readTheme(r, enemies, -1);
     r.number("patience", e.patience, 30.0f, 3600.0f);
     r.number("integrity", e.integrity, 1.0f, 10000.0f);
     r.number("weight", e.weight, 0.05f, 10.0f);

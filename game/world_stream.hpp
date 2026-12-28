@@ -20,13 +20,17 @@ struct WorldStreamRanges {
     float shadow = 180.0f;
     float offscreenShadow = 80.0f;
     float terrainDetail = 440.0f;
+    float smallestPixels = 0.0f;
+
+    /** The ranges at full detail, drawn in or pushed out for a quality preset. */
+    static WorldStreamRanges scaled(float detail, float smallestPixels);
 };
 
 class WorldStream {
 public:
     void load(const mm::AuthoredScene& scene, const mm::TerrainGrid* terrain, mm::MeshPool& pool, PbrAssetBank& bank, mm::Renderer& renderer);
     void clear();
-    void update(const mm::Camera& cam, std::vector<mm::PbrDrawItem>& out, int focusBuilding = -1, int focusStorey = -1,
+    void update(const mm::Camera& cam, std::vector<mm::PbrSceneRef>& out, int focusBuilding = -1, int focusStorey = -1,
                 float maxShadowDist = 1e9f) const;
 
     void setRuins(std::vector<int> buildings) { ruins_ = std::move(buildings); }
@@ -38,7 +42,8 @@ public:
 
 private:
     struct Item {
-        mm::PbrDrawItem draw;
+        uint32_t draw = 0;
+        bool castsShadow = true;
         mm::Vec3 center;
         float radius = 0.0f;
         mm::Vec3 anchor;
@@ -69,6 +74,9 @@ private:
     bool marked_ = false;
     mm::MeshPool::Mark poolMark_;
     size_t bankMark_ = 0;
+    uint32_t addDraw(const mm::PbrDrawItem& draw);
+
+    std::vector<mm::PbrDrawItem> draws_;
     std::vector<Bucket> buckets_;
     std::vector<Tile> tiles_;
     size_t propItems_ = 0, terrainItems_ = 0;

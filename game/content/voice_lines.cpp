@@ -80,6 +80,11 @@ std::string pathLine(const std::string& ability, int direction) {
     return ability + "." + (heals ? REMEDY_PATHS : PATHS)[size_t(direction)];
 }
 
+std::string strikeLine(ClassId cls, int number) {
+    static constexpr std::array<const char*, size_t(ClassId::Count)> SPOKEN_BY{"bollwerk", "feldscher", "klinge", "schuetze", "ronin"};
+    return cls >= ClassId::Count ? std::string{} : std::string(SPOKEN_BY[size_t(cls)]) + "_strike_" + std::to_string(number + 1);
+}
+
 VoiceCast parseVoiceCast(const std::string& json, std::vector<std::string>& problems) {
     VoiceCast cast;
     JsonVal root;

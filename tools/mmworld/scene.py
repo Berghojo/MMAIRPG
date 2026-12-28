@@ -497,6 +497,7 @@ class District:
         self.grounded = []
         self.wet = []
         self.door_nodes = {}
+        self.beside_plaza = []
         self.sun_dir, self.sun_color = [0.45, 0.62, 0.64], [2.8, 2.1, 1.4]
         self.ambient, self.ibl, self.time_of_day = [0.18, 0.14, 0.11], 1.0, 0.65
         self.ground_rule = None
@@ -509,6 +510,8 @@ class District:
         self.deferred_walls = []
         self.interior_nodes = set()
         self.door_links = []
+        self.edge_index = None
+        self.building_footprints = []
         self.flat_roofs = []
         self.roof_links = []
 
@@ -549,7 +552,7 @@ class District:
     def prop(self, name, x, z, yaw=0.0, y=None, layer="solid", scale=(1, 1, 1)):
         if y is None:
             y = self.terrain.height(x, z)
-            self.grounded.append(len(self.instances))
+            self.grounded.append((len(self.instances), 0.0))
         self.instance(self.kit_glb("any", f"prop_{name}"), (x, y, z), yaw, layer, scale)
         return y
 
@@ -818,23 +821,28 @@ class District:
             self.collide.quad("iron", (a[0], y, a[1]), (b[0], y, b[1]), (b[0], y + h, b[1]), (a[0], y + h, a[1]),
                               facing=((a[0] + b[0]) / 2 - x, 0, (a[1] + b[1]) / 2 - z))
 
-    def footing(self, b, bottom):
-        material = kit.STYLES[b.style]["ground"]
-        side_names = ("front", "right", "back", "left")
-        door_bays = {(side, bay) for (side, bay, floor) in b.doors if floor == 0}
-        for s_idx, s_name in enumerate(side_names):
-            n_bays = b.bw if s_idx in (0, 2) else b.bd
-            for i in range(n_bays):
-                if (s_name, i) in door_bays or (b.arcade and s_idx == 0):
-                    continue
-                x0, z0, nx, nz = b._side_point(s_name, float(i))
-                x1, z1, _, _ = b._side_point(s_name, float(i + 1))
-                w0 = b.world(x0, 0.0, z0)
-                w1 = b.world(x1, 0.0, z1)
-                wn = b.world(x0 + nx, 0.0, z0 + nz)
-                out_dir = (wn[0] - w0[0], 0.0, wn[2] - w0[2])
-                self.structure.quad(material, (w0[0], bottom, w0[2]), (w1[0], bottom, w1[2]), (w1[0], b.base_y + 0.01, w1[2]),
-                                    (w0[0], b.base_y + 0.01, w0[2]), facing=out_dir)
+    def lead_door_to(self, door, foot):
+        """Sends everyone who leaves the house by this door over the foot of its steps."""
+        ways = [k for k in self.edges_at(door) if not self.interior_nodes.intersection(self.edges[k][:2])]
+        if not ways:
+            return
+        node = self.nav_node(foot, "sidewalk")
+        if node == door:
+            return
+        for k in ways:
+            a, b, width, kind = self.edges[k]
+            other = b if a == door else a
+            if other != node:
+                self.edges[k] = (node, other, width, kind)
+        self.nav_edge(door, node, 1.6, "stairs")
+
+    def edges_at(self, node):
+        if self.edge_index is None:
+            self.edge_index = {}
+            for k, (a, b, _, _) in enumerate(self.edges):
+                self.edge_index.setdefault(a, []).append(k)
+                self.edge_index.setdefault(b, []).append(k)
+        return self.edge_index.get(node, ())
 
     @staticmethod
     def _outward(outline, i):
@@ -856,6 +864,7 @@ class District:
             self.records[name]["roofAccess"] = [[round(float(v), 3) for v in q] for q in b.roof_access_path()]
         self.buildings.append(b)
         self.add_footprint(b.footprint(0.3))
+        self.building_footprints.append(self.footprints[-1])
         self.owner = len(self.buildings) - 1
         try:
             build(self, b)
@@ -917,13 +926,21 @@ class District:
         nx, nz = -uz * half_width, ux * half_width
         self.add_obstacle([(a[0] + nx, a[1] + nz), (b[0] + nx, b[1] + nz), (b[0] - nx, b[1] - nz), (a[0] - nx, a[1] - nz)])
 
-    def obstructed(self, outline):
+    def obstacles_at(self, point):
+        x, z = point
+        probe = [(x - 0.1, z - 0.1), (x + 0.1, z - 0.1), (x + 0.1, z + 0.1), (x - 0.1, z + 0.1)]
+        for key in _grid_keys(probe, FP_CELL):
+            for k in self.obstacle_grid.get(key, ()):
+                if _polygons_overlap(probe, self.obstacles[k]):
+                    yield self.obstacles[k]
+
+    def obstructed(self, outline, ignored=()):
         seen = set()
         for key in _grid_keys(outline, FP_CELL):
             for k in self.obstacle_grid.get(key, ()):
                 if k not in seen:
                     seen.add(k)
-                    if _polygons_overlap(outline, self.obstacles[k]):
+                    if id(self.obstacles[k]) not in ignored and _polygons_overlap(outline, self.obstacles[k]):
                         return True
         return False
 
@@ -1004,7 +1021,7 @@ def write_kit():
             continue
         if kit.is_hand_modelled(style, name):
             if not os.path.exists(full):
-                raise FileNotFoundError(f"{path}: run tools/blender/houses/town_fronts.py {style}")
+                raise FileNotFoundError(f"{path}: run its script in tools/blender/houses/ for {style}")
             continue
         if style == "collision":
             if name.startswith("stair_"):

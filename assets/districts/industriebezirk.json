@@ -549,12 +549,12 @@
     {
       "id": "haus_10",
       "name": "Arbeiterhaus",
-      "building": "ind_62_a_7",
-      "at": [-384.72, 124.59],
+      "building": "ind_64_a_6",
+      "at": [-384.58, 124.58],
       "half": [6.0, 4.5],
       "yaw": -3.08,
       "base": 21.7,
-      "roof": 56.4,
+      "roof": 53.0,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -580,7 +580,7 @@
         {"model": "structures/house_scaffold", "at": [7.87, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-390, 116], "entries": [[-18, 18], [-6, -24]], "objectives": [[6, 0], [-11, -7], [-13, 3]]}
+      "yard": {"at": [-389.9, 116.0], "entries": [[-18, 18], [-6, -24]], "objectives": [[6, 0], [-11, -7], [-13, 3]]}
     },
     {
       "id": "haus_11",
@@ -741,7 +741,7 @@
         {"model": "structures/house_scaffold", "at": [-9.38, 6.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-103, 148], "entries": [[0, 25], [0, -25], [-17, -5]], "objectives": [[4, -4], [3, 5], [0, -13]]}
+      "yard": {"at": [-103, 148], "entries": [[0, 25], [0, -25], [-16.0, -8.9]], "objectives": [[4, -4], [3, 5], [0, -13]]}
     },
     {
       "id": "haus_15",
@@ -1655,12 +1655,12 @@
     {
       "id": "haus_38",
       "name": "Arbeiterhaus",
-      "building": "ind_62_a_0",
+      "building": "ind_64_a_0",
       "at": [-111.89, 117.61],
       "half": [6.0, 4.5],
       "yaw": -3.13,
       "base": 19.95,
-      "roof": 54.65,
+      "roof": 44.45,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -1686,7 +1686,7 @@
         {"model": "structures/house_scaffold", "at": [-7.88, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-110, 123], "entries": [[25, 0], [-18, 18]], "objectives": [[13, 0], [-3, 13], [3, 5]]}
+      "yard": {"at": [-110.0, 123.0], "entries": [[25, 0], [-18, 18]], "objectives": [[13, 0], [-3, 13], [3, 5]]}
     },
     {
       "id": "haus_39",
@@ -1735,7 +1735,7 @@
         {"model": "structures/house_scaffold", "at": [-7.87, 6.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-147, 146], "entries": [[0, 25], [-25, 0], [-6, -24]], "objectives": [[-3, 13], [6, -6], [0, -13]]}
+      "yard": {"at": [-147, 146], "entries": [[0, 25], [-25, 0], [-6, -24]], "objectives": [[-3, 13], [1.0, -6.0], [0, -13]]}
     },
     {
       "id": "haus_40",
@@ -2038,38 +2038,38 @@
     {
       "id": "haus_47",
       "name": "Arbeiterhaus",
-      "building": "ind_63_b_3",
-      "at": [-345.64, 102.63],
-      "half": [6.0, 4.5],
-      "yaw": -0.12,
-      "base": 21.61,
-      "roof": 49.51,
+      "building": "ind_64_a_h6b_0",
+      "at": [-335.75, 112.29],
+      "half": [3.0, 6.0],
+      "yaw": -1.53,
+      "base": 21.41,
+      "roof": 52.71,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
-        {"at": [-3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-5.7, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-5.7, 4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, 4.27], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-1.5, 0.0], "half": [1.33, 3.56], "height": 0.45},
+        {"at": [-1.5, 0.0], "half": [0.67, 1.77], "height": 0.85},
+        {"at": [1.5, 0.0], "half": [1.33, 3.56], "height": 0.45},
+        {"at": [1.5, 0.0], "half": [0.67, 1.77], "height": 0.85},
+        {"at": [-2.85, -5.69], "half": [0.25, 0.67], "height": 3.5},
+        {"at": [-2.85, 5.69], "half": [0.25, 0.67], "height": 3.5},
+        {"at": [2.85, -5.69], "half": [0.25, 0.67], "height": 3.5},
+        {"at": [2.85, 5.69], "half": [0.25, 0.67], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_roof", "at": [-3.0, 0.0], "yaw": -1.0, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [3.0, 0.0], "yaw": 2.7, "scale": 1.11}
+        {"model": "structures/house_rubble_roof", "at": [-1.5, 0.0], "yaw": -1.0, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [1.5, 0.0], "yaw": 2.7, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-3.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-3.0, -6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, -6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-7.88, -2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-7.88, 2.25], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-1.5, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [1.5, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-1.5, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [1.5, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-4.88, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-4.88, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-345, 93], "entries": [[24, 6], [-25, 0]], "objectives": [[13, 0], [-2, 6], [-11, -7]]}
+      "yard": {"at": [-335.1, 102.7], "entries": [[24, 6], [-30.5, 0.0]], "objectives": [[13, 0], [-2, 6], [-11, -7]]}
     },
     {
       "id": "haus_48",
@@ -2162,7 +2162,7 @@
     {
       "id": "haus_50",
       "name": "Arbeiterhaus",
-      "building": "ind_62_a_1",
+      "building": "ind_64_a_1",
       "at": [-123.91, 117.69],
       "half": [6.0, 4.5],
       "yaw": -3.14,
@@ -2191,7 +2191,7 @@
         {"model": "structures/house_scaffold", "at": [3.0, -6.37], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-122, 123], "entries": [[25, 0], [-24, 6]], "objectives": [[13, 0], [-3, 13], [6, 11]]}
+      "yard": {"at": [-122.0, 123.0], "entries": [[25, 0], [-24, 6]], "objectives": [[13, 0], [-3, 13], [6, 11]]}
     },
     {
       "id": "haus_51",
@@ -2303,7 +2303,7 @@
         {"model": "structures/house_scaffold", "at": [5.0, -6.37], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-370, 177], "entries": [[-22, 12], [-12, -22]], "objectives": [[-3, 13], [-11, -7], [3, 5]]}
+      "yard": {"at": [-370, 177], "entries": [[-24.5, 12.0], [-12, -22]], "objectives": [[-0.5, 10.5], [-11, -7], [3, 5]]}
     },
     {
       "id": "haus_54",
@@ -2345,7 +2345,7 @@
         {"model": "structures/house_scaffold", "at": [7.87, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-368, 191], "entries": [[-24, 6], [-6, -24], [8, 15]], "objectives": [[-2, 9], [-11, -7], [6, 11]]}
+      "yard": {"at": [-368, 191], "entries": [[-26.0, 6.0], [-6, -24], [8, 15]], "objectives": [[-2, 9], [-11.0, -13.0], [6, 11]]}
     },
     {
       "id": "haus_55",
@@ -2379,43 +2379,43 @@
         {"model": "structures/house_scaffold", "at": [2.25, -9.37], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-374, 161], "entries": [[-13, 22], [-24, -6]], "objectives": [[-8, -5], [-13, 3], [0, -6]]}
+      "yard": {"at": [-374, 161], "entries": [[-13.0, 18.0], [-24, -6]], "objectives": [[-8, -5], [-6.7, 1.3], [0, -6]]}
     },
     {
       "id": "haus_56",
       "name": "Arbeiterhaus",
-      "building": "ind_59_b_h3a_4",
-      "at": [-349.34, 73.32],
-      "half": [4.5, 6.0],
+      "building": "ind_61_b_h2a_4",
+      "at": [-351.80, 76.49],
+      "half": [4.5, 3.0],
       "yaw": -1.51,
-      "base": 21.41,
-      "roof": 35.71,
+      "base": 21.38,
+      "roof": 35.68,
       "integrity": 100,
-      "reach": 6.0,
+      "reach": 4.5,
       "ruin": [
-        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-4.28, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-4.28, 5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.28, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.28, 5.7], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, -1.5], "half": [2.67, 1.33], "height": 0.45},
+        {"at": [0.0, -1.5], "half": [1.33, 0.67], "height": 0.85},
+        {"at": [0.0, 1.5], "half": [2.67, 1.33], "height": 0.45},
+        {"at": [0.0, 1.5], "half": [1.33, 0.67], "height": 0.85},
+        {"at": [-4.28, -2.85], "half": [0.5, 0.25], "height": 3.5},
+        {"at": [-4.28, 2.85], "half": [0.5, 0.25], "height": 3.5},
+        {"at": [4.28, -2.85], "half": [0.5, 0.25], "height": 3.5},
+        {"at": [4.28, 2.85], "half": [0.5, 0.25], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_wall", "at": [0.0, -3.0], "yaw": 2.7, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [0.0, 3.0], "yaw": 0.2, "scale": 1.11}
+        {"model": "structures/house_rubble_wall", "at": [0.0, -1.5], "yaw": 2.7, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 1.5], "yaw": 0.2, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-2.25, -7.88], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, -7.88], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.38, -3.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.38, 3.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-6.38, -3.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-6.38, 3.0], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-2.25, -4.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -4.88], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.38, -1.5], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.38, 1.5], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.38, -1.5], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.38, 1.5], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-351, 83], "entries": [[22, 13], [-24, 6]], "objectives": [[9, 0], [-2, 9], [6, 11]]}
+      "yard": {"at": [-353.5, 86.2], "entries": [[22, 13], [-24, 6]], "objectives": [[9, 0], [-2, 9], [6, 11]]}
     },
     {
       "id": "haus_57",
@@ -2465,40 +2465,40 @@
     {
       "id": "haus_58",
       "name": "Arbeiterhaus",
-      "building": "ind_59_b_0",
-      "at": [-281.57, 26.72],
-      "half": [7.5, 4.5],
+      "building": "ind_61_b_0",
+      "at": [-280.08, 26.59],
+      "half": [6.0, 4.5],
       "yaw": 0.09,
-      "base": 21.48,
-      "roof": 42.58,
+      "base": 21.29,
+      "roof": 38.98,
       "integrity": 100,
-      "reach": 7.5,
+      "reach": 6.0,
       "ruin": [
-        {"at": [-3.75, 0.0], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [-3.75, 0.0], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [3.75, 0.0], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [3.75, 0.0], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [-7.12, -4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-7.12, 4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [7.12, -4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [7.12, 4.28], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-3.0, 0.0], "half": [2.66, 3.33], "height": 0.45},
+        {"at": [-3.0, 0.0], "half": [1.34, 1.67], "height": 0.85},
+        {"at": [3.0, 0.0], "half": [2.66, 3.33], "height": 0.45},
+        {"at": [3.0, 0.0], "half": [1.34, 1.67], "height": 0.85},
+        {"at": [-5.7, -4.28], "half": [0.4, 0.5], "height": 3.5},
+        {"at": [-5.7, 4.28], "half": [0.4, 0.5], "height": 3.5},
+        {"at": [5.7, -4.28], "half": [0.4, 0.5], "height": 3.5},
+        {"at": [5.7, 4.28], "half": [0.4, 0.5], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_wall", "at": [-3.75, 0.0], "yaw": -1.3, "scale": 1.39},
-        {"model": "structures/house_rubble_roof", "at": [3.75, 0.0], "yaw": 2.4, "scale": 1.39}
+        {"model": "structures/house_rubble_wall", "at": [-3.0, 0.0], "yaw": -1.3, "scale": 1.39},
+        {"model": "structures/house_rubble_roof", "at": [3.0, 0.0], "yaw": 2.4, "scale": 1.39}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-5.0, 6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-4.0, 6.38], "yaw": 0, "scale": 1.25},
         {"model": "structures/house_scaffold", "at": [0.0, 6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [5.0, 6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-5.0, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [4.0, 6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-4.0, -6.38], "yaw": 0, "scale": 1.25},
         {"model": "structures/house_scaffold", "at": [0.0, -6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [5.0, -6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [9.37, -2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [9.37, 2.25], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [4.0, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.87, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.87, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-270, 18], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [9, -9], [6, 11]]}
+      "yard": {"at": [-268.5, 17.9], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [9, -9], [6, 11]]}
     },
     {
       "id": "haus_59",
@@ -2566,7 +2566,7 @@
         {"model": "structures/house_scaffold", "at": [3.0, -6.37], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-375, 155], "entries": [[-6, 24], [-17, -5]], "objectives": [[-3, 13], [-8, -5], [-13, 3]]}
+      "yard": {"at": [-375, 155], "entries": [[-6, 24], [-21.8, -6.3]], "objectives": [[-3.0, 7.5], [-8, -5], [-6.0, 3.0]]}
     },
     {
       "id": "haus_61",
@@ -2647,17 +2647,17 @@
         {"model": "structures/house_scaffold", "at": [9.37, 5.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-243, -49], "entries": [[18, 18], [-13, 22], [-12, -22]], "objectives": [[-3, 13], [-8, -5], [9, -9]]}
+      "yard": {"at": [-243, -49], "entries": [[18, 18], [-13, 22], [-12, -22]], "objectives": [[-3, 13], [-8, -5], [15.1, -12.5]]}
     },
     {
       "id": "haus_63",
       "name": "Arbeiterhaus",
-      "building": "ind_62_a_2",
+      "building": "ind_64_a_2",
       "at": [-134.45, 117.75],
       "half": [4.5, 4.5],
       "yaw": -3.14,
       "base": 21.12,
-      "roof": 45.62,
+      "roof": 49.02,
       "integrity": 100,
       "reach": 4.5,
       "ruin": [
@@ -2676,7 +2676,7 @@
         {"model": "structures/house_scaffold", "at": [6.38, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-144, 119], "entries": [[18, 18], [-24, 6], [-12, -22]], "objectives": [[-3, 13], [-11, -7], [6, 11]]}
+      "yard": {"at": [-144.0, 119.0], "entries": [[18, 18], [-24, 6], [-12, -22]], "objectives": [[-3, 13], [-11, -7], [6, 11]]}
     },
     {
       "id": "haus_64",
@@ -2722,38 +2722,38 @@
         {"model": "structures/house_scaffold", "at": [3.0, -10.88], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-363, 35], "entries": [[-10, -17], [5, 17]], "objectives": [[-5, -3], [3, 5], [3, -13]]}
+      "yard": {"at": [-363, 35], "entries": [[-10, -17], [5, 17]], "objectives": [[-5, -3], [0.9, 2.9], [3, -13]]}
     },
     {
       "id": "haus_65",
       "name": "Arbeiterhaus",
-      "building": "ind_63_b_2",
-      "at": [-335.17, 103.89],
-      "half": [4.5, 4.5],
+      "building": "ind_65_b_1",
+      "at": [-338.71, 103.47],
+      "half": [7.5, 4.5],
       "yaw": -0.12,
       "base": 21.61,
       "roof": 56.31,
       "integrity": 100,
-      "reach": 4.5,
+      "reach": 7.5,
       "ruin": [
-        {"at": [0.0, 0.0], "half": [4.0, 4.0], "height": 0.45},
-        {"at": [0.0, 0.0], "half": [2.0, 2.0], "height": 0.85},
-        {"at": [-4.27, -4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-4.27, 4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.27, -4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.27, 4.28], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, 0.0], "half": [6.67, 4.0], "height": 0.45},
+        {"at": [0.0, 0.0], "half": [3.33, 2.0], "height": 0.85},
+        {"at": [-7.12, -4.28], "half": [0.83, 0.5], "height": 3.5},
+        {"at": [-7.12, 4.28], "half": [0.83, 0.5], "height": 3.5},
+        {"at": [7.12, -4.28], "half": [0.83, 0.5], "height": 3.5},
+        {"at": [7.12, 4.28], "half": [0.83, 0.5], "height": 3.5}
       ],
       "rubble": [{"model": "structures/house_rubble_roof", "at": [0.0, 0.0], "yaw": 0.2, "scale": 1.67}],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-2.25, 6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, 6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-2.25, -6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, -6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.37, -2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.37, 2.25], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-3.75, 6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.75, 6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.75, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.75, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.37, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.37, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-340, 95], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-11, -7], [6, -6]]}
+      "yard": {"at": [-343.5, 94.6], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-11, -7], [4.3, -7.0]]}
     },
     {
       "id": "haus_66",
@@ -2800,31 +2800,31 @@
     {
       "id": "haus_67",
       "name": "Arbeiterhaus",
-      "building": "ind_63_a_h8a_4",
-      "at": [-260.66, 55.63],
-      "half": [3.0, 4.5],
-      "yaw": 1.43,
-      "base": 21.62,
-      "roof": 35.92,
+      "building": "ind_11_b_56",
+      "at": [-210.29, 72.87],
+      "half": [6.0, 9.0],
+      "yaw": 1.82,
+      "base": 21.5,
+      "roof": 56.2,
       "integrity": 100,
-      "reach": 4.5,
+      "reach": 9.0,
       "ruin": [
-        {"at": [0.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-2.85, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-2.85, 4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, 4.27], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, 0.0], "half": [5.34, 5.34], "height": 0.45},
+        {"at": [0.0, 0.0], "half": [2.66, 2.66], "height": 0.85},
+        {"at": [-5.7, -8.54], "half": [1.0, 1.0], "height": 3.5},
+        {"at": [-5.7, 8.54], "half": [1.0, 1.0], "height": 3.5},
+        {"at": [5.7, -8.54], "half": [1.0, 1.0], "height": 3.5},
+        {"at": [5.7, 8.54], "half": [1.0, 1.0], "height": 3.5}
       ],
       "rubble": [{"model": "structures/house_rubble_roof", "at": [0.0, 0.0], "yaw": 2.4, "scale": 1.11}],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [0.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [0.0, -6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [4.88, -2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [4.88, 2.25], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [0.0, 10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.88, -4.5], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.88, 4.5], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-260, 46], "entries": [[-6, -24], [-24, 0], [14, 14]], "objectives": [[9, 0], [-5, -3], [9, -9]]}
+      "yard": {"at": [-209.6, 63.2], "entries": [[-2.1, -25.0], [-18.7, -1.4], [14, 14]], "objectives": [[9, 0], [-14.2, -0.5], [9, -9]]}
     },
     {
       "id": "haus_68",
@@ -2867,8 +2867,8 @@
     {
       "id": "haus_69",
       "name": "Arbeiterhaus",
-      "building": "ind_62_b_4",
-      "at": [-253.12, 136.67],
+      "building": "ind_64_b_5",
+      "at": [-253.46, 136.68],
       "half": [7.5, 6.0],
       "yaw": 0.02,
       "base": 21.84,
@@ -2908,7 +2908,7 @@
         {"model": "structures/house_scaffold", "at": [-9.37, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-241, 128], "entries": [[25, 0], [0, 25], [-25, 0]], "objectives": [[13, 0], [-2, 9], [6, 11]]}
+      "yard": {"at": [-241.3, 128.0], "entries": [[25, 0], [0, 25], [-25, 0]], "objectives": [[13, 0], [-2, 9], [1.7, 9.8]]}
     },
     {
       "id": "haus_70",
@@ -2985,111 +2985,111 @@
     {
       "id": "haus_72",
       "name": "Arbeiterhaus",
-      "building": "ind_63_a_h8a_3",
-      "at": [-260.26, 63.31],
-      "half": [4.5, 6.0],
-      "yaw": 1.43,
-      "base": 21.66,
-      "roof": 35.96,
+      "building": "ind_11_b_55",
+      "at": [-212.89, 62.66],
+      "half": [4.5, 9.0],
+      "yaw": 1.82,
+      "base": 21.45,
+      "roof": 45.95,
       "integrity": 100,
-      "reach": 6.0,
+      "reach": 9.0,
       "ruin": [
-        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-4.28, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-4.28, 5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.28, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.28, 5.7], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, -4.5], "half": [2.67, 4.0], "height": 0.45},
+        {"at": [0.0, -4.5], "half": [1.33, 2.0], "height": 0.85},
+        {"at": [0.0, 4.5], "half": [2.67, 4.0], "height": 0.45},
+        {"at": [0.0, 4.5], "half": [1.33, 2.0], "height": 0.85},
+        {"at": [-4.28, -8.55], "half": [0.5, 0.75], "height": 3.5},
+        {"at": [-4.28, 8.55], "half": [0.5, 0.75], "height": 3.5},
+        {"at": [4.28, -8.55], "half": [0.5, 0.75], "height": 3.5},
+        {"at": [4.28, 8.55], "half": [0.5, 0.75], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_wall", "at": [0.0, -3.0], "yaw": 1.7, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [0.0, 3.0], "yaw": -0.8, "scale": 1.11}
+        {"model": "structures/house_rubble_wall", "at": [0.0, -4.5], "yaw": 1.7, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 4.5], "yaw": -0.8, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-2.25, 7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, 7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-2.25, -7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, -7.87], "yaw": 0, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-2.25, 10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -10.87], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-250, 63], "entries": [[0, 25], [-6, -24]], "objectives": [[-3, 13], [6, 11], [0, -13]]}
+      "yard": {"at": [-202.6, 62.3], "entries": [[2.2, 28.9], [-6, -24]], "objectives": [[4.0, 13.0], [6, 11], [0, -13]]}
     },
     {
       "id": "haus_73",
       "name": "Arbeiterhaus",
-      "building": "ind_63_a_h8b_4",
-      "at": [-275.87, 53.88],
-      "half": [4.5, 7.5],
-      "yaw": -1.72,
-      "base": 21.62,
-      "roof": 39.32,
+      "building": "ind_12_a_67",
+      "at": [-322.44, 33.94],
+      "half": [6.0, 7.5],
+      "yaw": -1.25,
+      "base": 21.75,
+      "roof": 49.65,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
-        {"at": [0.0, -3.75], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [0.0, -3.75], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [0.0, 3.75], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [0.0, 3.75], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [-4.28, -7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-4.28, 7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.28, -7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.28, 7.12], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, -3.75], "half": [4.44, 3.33], "height": 0.45},
+        {"at": [0.0, -3.75], "half": [2.23, 1.67], "height": 0.85},
+        {"at": [0.0, 3.75], "half": [4.44, 3.33], "height": 0.45},
+        {"at": [0.0, 3.75], "half": [2.23, 1.67], "height": 0.85},
+        {"at": [-5.71, -7.12], "half": [0.67, 0.5], "height": 3.5},
+        {"at": [-5.71, 7.12], "half": [0.67, 0.5], "height": 3.5},
+        {"at": [5.71, -7.12], "half": [0.67, 0.5], "height": 3.5},
+        {"at": [5.71, 7.12], "half": [0.67, 0.5], "height": 3.5}
       ],
       "rubble": [
         {"model": "structures/house_rubble_roof", "at": [0.0, -3.75], "yaw": 2.8, "scale": 1.39},
         {"model": "structures/house_rubble_wall", "at": [0.0, 3.75], "yaw": 0.3, "scale": 1.39}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-2.25, 9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, 9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-2.25, -9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, -9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.38, -5.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.38, 0.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.38, 5.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-6.38, -5.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-6.38, 0.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-6.38, 5.0], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-3.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.88, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.88, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.88, 5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, 5.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-264, 45], "entries": [[0, -25], [-20, 0], [17, 0]], "objectives": [[13, 0], [-3, 13], [9, -9]]}
+      "yard": {"at": [-310.6, 25.1], "entries": [[3.5, -25.0], [-20, 0], [17, 0]], "objectives": [[13, 0], [-1.0, 13.0], [9, -9]]}
     },
     {
       "id": "haus_74",
       "name": "Arbeiterhaus",
-      "building": "ind_59_b_h3b_4",
-      "at": [-332.28, 76.79],
-      "half": [3.0, 7.5],
-      "yaw": 1.63,
-      "base": 21.43,
-      "roof": 49.33,
+      "building": "ind_65_a_10",
+      "at": [-331.30, 85.42],
+      "half": [6.0, 6.0],
+      "yaw": 3.02,
+      "base": 21.6,
+      "roof": 42.7,
       "integrity": 100,
-      "reach": 7.5,
+      "reach": 6.0,
       "ruin": [
-        {"at": [0.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [0.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-2.85, -7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-2.85, 7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, -7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, 7.12], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, -3.0], "half": [5.34, 2.14], "height": 0.45},
+        {"at": [0.0, -3.0], "half": [2.66, 1.06], "height": 0.85},
+        {"at": [0.0, 3.0], "half": [5.34, 2.14], "height": 0.45},
+        {"at": [0.0, 3.0], "half": [2.66, 1.06], "height": 0.85},
+        {"at": [-5.7, -5.7], "half": [1.0, 0.4], "height": 3.5},
+        {"at": [-5.7, 5.7], "half": [1.0, 0.4], "height": 3.5},
+        {"at": [5.7, -5.7], "half": [1.0, 0.4], "height": 3.5},
+        {"at": [5.7, 5.7], "half": [1.0, 0.4], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_wall", "at": [0.0, -3.75], "yaw": -2.3, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [0.0, 3.75], "yaw": 1.4, "scale": 1.11}
+        {"model": "structures/house_rubble_wall", "at": [0.0, -3.0], "yaw": -2.3, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 3.0], "yaw": 1.4, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [0.0, 9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [0.0, -9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-4.88, -5.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-4.88, 0.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-4.88, 5.0], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [0.0, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, -4.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, 4.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-343, 87], "entries": [[-24, 6], [22, 13]], "objectives": [[6, 0], [-2, 6], [-11, -7]]}
+      "yard": {"at": [-342.0, 95.6], "entries": [[-24, 6], [22.6, 10.6]], "objectives": [[6, 0], [-5.5, 4.0], [-11, -7]]}
     },
     {
       "id": "haus_75",
@@ -3138,38 +3138,38 @@
     {
       "id": "haus_76",
       "name": "Arbeiterhaus",
-      "building": "ind_59_b_h3b_3",
-      "at": [-334.26, 69.36],
-      "half": [4.5, 6.0],
+      "building": "ind_61_b_h2b_3",
+      "at": [-340.99, 76.26],
+      "half": [3.0, 4.5],
       "yaw": 1.63,
-      "base": 21.39,
-      "roof": 35.69,
+      "base": 21.38,
+      "roof": 42.48,
       "integrity": 100,
-      "reach": 6.0,
+      "reach": 4.5,
       "ruin": [
-        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-4.27, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-4.27, 5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.27, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.27, 5.7], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, -2.25], "half": [1.78, 2.0], "height": 0.45},
+        {"at": [0.0, -2.25], "half": [0.89, 1.0], "height": 0.85},
+        {"at": [0.0, 2.25], "half": [1.78, 2.0], "height": 0.45},
+        {"at": [0.0, 2.25], "half": [0.89, 1.0], "height": 0.85},
+        {"at": [-2.85, -4.28], "half": [0.33, 0.38], "height": 3.5},
+        {"at": [-2.85, 4.28], "half": [0.33, 0.38], "height": 3.5},
+        {"at": [2.85, -4.28], "half": [0.33, 0.38], "height": 3.5},
+        {"at": [2.85, 4.28], "half": [0.33, 0.38], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_wall", "at": [0.0, -3.0], "yaw": -0.1, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [0.0, 3.0], "yaw": -2.6, "scale": 1.11}
+        {"model": "structures/house_rubble_wall", "at": [0.0, -2.25], "yaw": -0.1, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 2.25], "yaw": -2.6, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-2.25, 7.88], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, 7.88], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-2.25, -7.88], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, -7.88], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.37, -3.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.37, 3.0], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-1.5, 6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [1.5, 6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-1.5, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [1.5, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [4.87, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [4.87, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-344, 86], "entries": [[-24, 6], [12, 12]], "objectives": [[9, 0], [-2, 9], [-8, -5]]}
+      "yard": {"at": [-350.7, 92.9], "entries": [[-21.6, 6.6], [13.9, 4.8]], "objectives": [[9, 0], [-2, 9], [-8, -5]]}
     },
     {
       "id": "haus_77",
@@ -3244,87 +3244,87 @@
     {
       "id": "haus_79",
       "name": "Arbeiterhaus",
-      "building": "ind_63_a_9",
-      "at": [-323.75, 86.4],
-      "half": [7.5, 6.0],
+      "building": "ind_65_a_9",
+      "at": [-320.73, 86.81],
+      "half": [4.5, 6.0],
       "yaw": 3.01,
-      "base": 21.57,
-      "roof": 59.67,
+      "base": 21.56,
+      "roof": 52.86,
       "integrity": 100,
-      "reach": 7.5,
+      "reach": 6.0,
       "ruin": [
-        {"at": [-3.75, -3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.75, -3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-3.75, 3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.75, 3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.75, -3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.75, -3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.75, 3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.75, 3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-7.12, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-7.12, 5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [7.12, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [7.12, 5.7], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-2.25, -3.0], "half": [1.6, 2.67], "height": 0.45},
+        {"at": [-2.25, -3.0], "half": [0.8, 1.33], "height": 0.85},
+        {"at": [-2.25, 3.0], "half": [1.6, 2.67], "height": 0.45},
+        {"at": [-2.25, 3.0], "half": [0.8, 1.33], "height": 0.85},
+        {"at": [2.25, -3.0], "half": [1.6, 2.67], "height": 0.45},
+        {"at": [2.25, -3.0], "half": [0.8, 1.33], "height": 0.85},
+        {"at": [2.25, 3.0], "half": [1.6, 2.67], "height": 0.45},
+        {"at": [2.25, 3.0], "half": [0.8, 1.33], "height": 0.85},
+        {"at": [-4.27, -5.7], "half": [0.3, 0.5], "height": 3.5},
+        {"at": [-4.27, 5.7], "half": [0.3, 0.5], "height": 3.5},
+        {"at": [4.27, -5.7], "half": [0.3, 0.5], "height": 3.5},
+        {"at": [4.27, 5.7], "half": [0.3, 0.5], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_roof", "at": [-3.75, -3.0], "yaw": -3.0, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [-3.75, 3.0], "yaw": 0.7, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [3.75, -3.0], "yaw": -1.8, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [3.75, 3.0], "yaw": 1.9, "scale": 1.11}
+        {"model": "structures/house_rubble_roof", "at": [-2.25, -3.0], "yaw": -3.0, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-2.25, 3.0], "yaw": 0.7, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [2.25, -3.0], "yaw": -1.8, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [2.25, 3.0], "yaw": 1.9, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-5.0, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, 7.87], "yaw": 0, "scale": 1.25},
         {"model": "structures/house_scaffold", "at": [0.0, 7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [5.0, 7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-5.0, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -7.87], "yaw": 0, "scale": 1.25},
         {"model": "structures/house_scaffold", "at": [0.0, -7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [5.0, -7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [9.37, -3.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [9.37, 3.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-9.37, -3.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-9.37, 3.0], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [3.0, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, 3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-338, 91], "entries": [[24, 6], [-25, 0]], "objectives": [[-11, -7], [4, -4], [3, 5]]}
+      "yard": {"at": [-335.0, 91.4], "entries": [[24, 6], [-25, 0]], "objectives": [[-11, -7], [4.0, 2.0], [3, 5]]}
     },
     {
       "id": "haus_80",
       "name": "Arbeiterhaus",
-      "building": "ind_59_b_1",
-      "at": [-293.57, 27.77],
-      "half": [4.5, 4.5],
-      "yaw": 0.09,
-      "base": 21.71,
-      "roof": 42.81,
+      "building": "ind_61_a_0",
+      "at": [-283.22, 7.89],
+      "half": [7.5, 7.5],
+      "yaw": -3.05,
+      "base": 21.48,
+      "roof": 42.58,
       "integrity": 100,
-      "reach": 4.5,
+      "reach": 7.5,
       "ruin": [
-        {"at": [0.0, 0.0], "half": [4.0, 4.0], "height": 0.45},
-        {"at": [0.0, 0.0], "half": [2.0, 2.0], "height": 0.85},
-        {"at": [-4.28, -4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-4.28, 4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.28, -4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.28, 4.28], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, 0.0], "half": [6.67, 6.67], "height": 0.45},
+        {"at": [0.0, 0.0], "half": [3.33, 3.33], "height": 0.85},
+        {"at": [-7.13, -7.13], "half": [0.83, 0.83], "height": 3.5},
+        {"at": [-7.13, 7.13], "half": [0.83, 0.83], "height": 3.5},
+        {"at": [7.13, -7.13], "half": [0.83, 0.83], "height": 3.5},
+        {"at": [7.13, 7.13], "half": [0.83, 0.83], "height": 3.5}
       ],
       "rubble": [{"model": "structures/house_rubble_wall", "at": [0.0, 0.0], "yaw": -1.9, "scale": 1.67}],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-2.25, 6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, 6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-2.25, -6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, -6.38], "yaw": 0, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-3.75, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.75, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.75, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.75, -9.38], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-299, 19], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -3], [4, -4]]}
+      "yard": {"at": [-288.6, -0.9], "entries": [[25, 0], [-19.2, -1.6]], "objectives": [[13, 0], [-3.0, -6.5], [4, -4]]}
     },
     {
       "id": "haus_81",
       "name": "Arbeiterhaus",
-      "building": "ind_62_a_4",
-      "at": [-255.7, 119.32],
+      "building": "ind_64_a_4",
+      "at": [-255.70, 119.32],
       "half": [6.0, 4.5],
       "yaw": -3.12,
       "base": 21.85,
-      "roof": 49.75,
+      "roof": 42.95,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -3350,7 +3350,7 @@
         {"model": "structures/house_scaffold", "at": [7.87, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-263, 126], "entries": [[25, 0], [-6, -24], [-22, 6]], "objectives": [[13, 0], [-3, 13], [-5, -3]]}
+      "yard": {"at": [-263.0, 126.0], "entries": [[25, 0], [-6, -24], [-22, 6]], "objectives": [[13, 0], [-3, 13], [-5, -3]]}
     },
     {
       "id": "haus_82",
@@ -3397,70 +3397,70 @@
     {
       "id": "haus_83",
       "name": "Arbeiterhaus",
-      "building": "ind_63_a_h8a_2",
-      "at": [-261.35, 70.77],
-      "half": [3.0, 6.0],
-      "yaw": 1.43,
-      "base": 21.7,
-      "roof": 42.8,
+      "building": "ind_11_a_62",
+      "at": [-226.23, 95.90],
+      "half": [4.5, 4.5],
+      "yaw": -1.35,
+      "base": 21.49,
+      "roof": 45.99,
       "integrity": 100,
-      "reach": 6.0,
+      "reach": 4.5,
       "ruin": [
-        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-2.85, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-2.85, 5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, 5.7], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, -2.25], "half": [4.0, 2.0], "height": 0.45},
+        {"at": [0.0, -2.25], "half": [2.0, 1.0], "height": 0.85},
+        {"at": [0.0, 2.25], "half": [4.0, 2.0], "height": 0.45},
+        {"at": [0.0, 2.25], "half": [2.0, 1.0], "height": 0.85},
+        {"at": [-4.28, -4.28], "half": [0.75, 0.38], "height": 3.5},
+        {"at": [-4.28, 4.28], "half": [0.75, 0.38], "height": 3.5},
+        {"at": [4.28, -4.28], "half": [0.75, 0.38], "height": 3.5},
+        {"at": [4.28, 4.28], "half": [0.75, 0.38], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_roof", "at": [0.0, -3.0], "yaw": 1.4, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [0.0, 3.0], "yaw": -1.1, "scale": 1.11}
+        {"model": "structures/house_rubble_roof", "at": [0.0, -2.25], "yaw": 1.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [0.0, 2.25], "yaw": -1.1, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [0.0, 7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [0.0, -7.87], "yaw": 0, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [0.0, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -6.37], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-251, 71], "entries": [[0, -25], [6, 21]], "objectives": [[6, 0], [-3, 13], [0, -13]]}
+      "yard": {"at": [-215.9, 96.1], "entries": [[-5.3, -23.6], [6, 21]], "objectives": [[0.0, 0.0], [-3, 13], [-2.9, -13.8]]}
     },
     {
       "id": "haus_84",
       "name": "Arbeiterhaus",
-      "building": "ind_59_b_h3a_0",
-      "at": [-351.26, 43.23],
-      "half": [4.5, 6.0],
-      "yaw": -1.51,
-      "base": 21.32,
-      "roof": 32.22,
+      "building": "ind_61_b_h2b_0",
+      "at": [-342.89, 46.60],
+      "half": [4.5, 4.5],
+      "yaw": 1.63,
+      "base": 21.12,
+      "roof": 45.62,
       "integrity": 100,
-      "reach": 6.0,
+      "reach": 4.5,
       "ruin": [
-        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-4.27, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-4.27, 5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.27, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.27, 5.7], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, -2.25], "half": [2.67, 2.0], "height": 0.45},
+        {"at": [0.0, -2.25], "half": [1.33, 1.0], "height": 0.85},
+        {"at": [0.0, 2.25], "half": [2.67, 2.0], "height": 0.45},
+        {"at": [0.0, 2.25], "half": [1.33, 1.0], "height": 0.85},
+        {"at": [-4.27, -4.28], "half": [0.5, 0.38], "height": 3.5},
+        {"at": [-4.27, 4.28], "half": [0.5, 0.38], "height": 3.5},
+        {"at": [4.27, -4.28], "half": [0.5, 0.38], "height": 3.5},
+        {"at": [4.27, 4.28], "half": [0.5, 0.38], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_wall", "at": [0.0, -3.0], "yaw": 2.5, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [0.0, 3.0], "yaw": 0.0, "scale": 1.11}
+        {"model": "structures/house_rubble_wall", "at": [0.0, -2.25], "yaw": 2.5, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [0.0, 2.25], "yaw": 0.0, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-2.25, 7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, 7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-2.25, -7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, -7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.37, -3.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.37, 3.0], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-2.25, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-366, 29], "entries": [[-24, -6], [24, -6]], "objectives": [[-2, 6], [-11, -7], [4, -4]]}
+      "yard": {"at": [-357.6, 32.4], "entries": [[-24, -6], [24, -6]], "objectives": [[-2, 6], [-11, -7], [4.6, -6.4]]}
     },
     {
       "id": "haus_85",
@@ -3616,23 +3616,23 @@
     {
       "id": "haus_89",
       "name": "Arbeiterhaus",
-      "building": "ind_63_a_h8a_1",
-      "at": [-262.22, 76.75],
-      "half": [3.0, 6.0],
-      "yaw": 1.43,
-      "base": 21.73,
-      "roof": 46.23,
+      "building": "ind_12_b_60",
+      "at": [-286.07, 82.02],
+      "half": [7.5, 6.0],
+      "yaw": 1.84,
+      "base": 21.58,
+      "roof": 52.88,
       "integrity": 100,
-      "reach": 6.0,
+      "reach": 7.5,
       "ruin": [
-        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-2.85, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-2.85, 5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, 5.7], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, -3.0], "half": [6.67, 2.67], "height": 0.45},
+        {"at": [0.0, -3.0], "half": [3.33, 1.33], "height": 0.85},
+        {"at": [0.0, 3.0], "half": [6.67, 2.67], "height": 0.45},
+        {"at": [0.0, 3.0], "half": [3.33, 1.33], "height": 0.85},
+        {"at": [-7.12, -5.7], "half": [1.25, 0.5], "height": 3.5},
+        {"at": [-7.12, 5.7], "half": [1.25, 0.5], "height": 3.5},
+        {"at": [7.12, -5.7], "half": [1.25, 0.5], "height": 3.5},
+        {"at": [7.12, 5.7], "half": [1.25, 0.5], "height": 3.5}
       ],
       "rubble": [
         {"model": "structures/house_rubble_roof", "at": [0.0, -3.0], "yaw": 1.8, "scale": 1.11},
@@ -3643,7 +3643,7 @@
         {"model": "structures/house_scaffold", "at": [0.0, -7.87], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-252, 77], "entries": [[25, 0], [5, -20]], "objectives": [[13, 0], [-3, 13], [6, -6]]}
+      "yard": {"at": [-275.8, 82.3], "entries": [[25, 0], [5, -20]], "objectives": [[13, 0], [-7.3, 11.8], [6, -6]]}
     },
     {
       "id": "haus_90",
@@ -3724,12 +3724,12 @@
     {
       "id": "haus_92",
       "name": "Arbeiterhaus",
-      "building": "ind_62_a_3",
+      "building": "ind_64_a_3",
       "at": [-242.13, 119.04],
       "half": [7.5, 4.5],
       "yaw": -3.12,
       "base": 21.91,
-      "roof": 56.61,
+      "roof": 46.41,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
@@ -3757,7 +3757,7 @@
         {"model": "structures/house_scaffold", "at": [-9.38, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-238, 128], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-3, 13], [6, 11]]}
+      "yard": {"at": [-238.0, 128.0], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-1.7, 8.9]]}
     },
     {
       "id": "haus_93",
@@ -3833,91 +3833,91 @@
     {
       "id": "haus_95",
       "name": "Arbeiterhaus",
-      "building": "ind_61_a_2",
-      "at": [-306.24, -25.52],
-      "half": [6.0, 7.5],
+      "building": "ind_63_a_2",
+      "at": [-301.88, -24.41],
+      "half": [4.5, 7.5],
       "yaw": 2.89,
-      "base": 21.77,
-      "roof": 56.47,
+      "base": 21.74,
+      "roof": 46.24,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
-        {"at": [-3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-5.7, 7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, 7.12], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-2.25, -3.75], "half": [2.0, 2.67], "height": 0.45},
+        {"at": [-2.25, -3.75], "half": [1.0, 1.33], "height": 0.85},
+        {"at": [-2.25, 3.75], "half": [2.0, 2.67], "height": 0.45},
+        {"at": [-2.25, 3.75], "half": [1.0, 1.33], "height": 0.85},
+        {"at": [2.25, -3.75], "half": [2.0, 2.67], "height": 0.45},
+        {"at": [2.25, -3.75], "half": [1.0, 1.33], "height": 0.85},
+        {"at": [2.25, 3.75], "half": [2.0, 2.67], "height": 0.45},
+        {"at": [2.25, 3.75], "half": [1.0, 1.33], "height": 0.85},
+        {"at": [-4.28, -7.12], "half": [0.38, 0.5], "height": 3.5},
+        {"at": [-4.28, 7.12], "half": [0.38, 0.5], "height": 3.5},
+        {"at": [4.28, -7.12], "half": [0.38, 0.5], "height": 3.5},
+        {"at": [4.28, 7.12], "half": [0.38, 0.5], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_roof", "at": [-3.0, -3.75], "yaw": 2.2, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [-3.0, 3.75], "yaw": -0.3, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [3.0, -3.75], "yaw": -2.8, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [3.0, 3.75], "yaw": 0.9, "scale": 1.11}
+        {"model": "structures/house_rubble_roof", "at": [-2.25, -3.75], "yaw": 2.2, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-2.25, 3.75], "yaw": -0.3, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [2.25, -3.75], "yaw": -2.8, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [2.25, 3.75], "yaw": 0.9, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-3.0, 9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, 9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-3.0, -9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, -9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-7.88, -5.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-7.88, 0.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-7.88, 5.0], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-2.25, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, 9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-2.25, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -9.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.38, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.38, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.38, 5.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-305, -36], "entries": [[25, 0], [-12, -22]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
+      "yard": {"at": [-300.6, -34.9], "entries": [[25, 0], [-12, -22]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
     },
     {
       "id": "haus_96",
       "name": "Arbeiterhaus",
-      "building": "ind_59_b_3",
-      "at": [-352.37, 32.12],
-      "half": [6.0, 4.5],
+      "building": "ind_61_b_2",
+      "at": [-356.52, 32.39],
+      "half": [4.5, 4.5],
       "yaw": 0.06,
-      "base": 21.12,
-      "roof": 49.02,
+      "base": 21.04,
+      "roof": 52.34,
       "integrity": 100,
-      "reach": 6.0,
+      "reach": 4.5,
       "ruin": [
-        {"at": [-3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-5.7, -4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-5.7, 4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, -4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, 4.28], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-2.25, 0.0], "half": [2.0, 2.67], "height": 0.45},
+        {"at": [-2.25, 0.0], "half": [1.0, 1.33], "height": 0.85},
+        {"at": [2.25, 0.0], "half": [2.0, 2.67], "height": 0.45},
+        {"at": [2.25, 0.0], "half": [1.0, 1.33], "height": 0.85},
+        {"at": [-4.28, -4.28], "half": [0.38, 0.5], "height": 3.5},
+        {"at": [-4.28, 4.28], "half": [0.38, 0.5], "height": 3.5},
+        {"at": [4.28, -4.28], "half": [0.38, 0.5], "height": 3.5},
+        {"at": [4.28, 4.28], "half": [0.38, 0.5], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_wall", "at": [-3.0, 0.0], "yaw": -2.9, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [3.0, 0.0], "yaw": 0.8, "scale": 1.11}
+        {"model": "structures/house_rubble_wall", "at": [-2.25, 0.0], "yaw": -2.9, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [2.25, 0.0], "yaw": 0.8, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-3.0, -6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, -6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [7.87, -2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [7.87, 2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-7.87, -2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-7.87, 2.25], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-2.25, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [2.25, -6.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [6.37, 2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-365, 25], "entries": [[25, 0], [6, 24], [-25, 0]], "objectives": [[13, 0], [-2, 9], [-8, -5]]}
+      "yard": {"at": [-369.2, 25.3], "entries": [[25, 0], [3.2, 13.4], [-25, 0]], "objectives": [[13, 0], [0.4, 9.6], [-8, -5]]}
     },
     {
       "id": "haus_97",
       "name": "Arbeiterhaus",
-      "building": "ind_63_a_7",
-      "at": [-264.03, 93.28],
+      "building": "ind_65_a_7",
+      "at": [-263.14, 93.42],
       "half": [6.0, 7.5],
       "yaw": 2.99,
-      "base": 21.81,
-      "roof": 49.71,
+      "base": 21.82,
+      "roof": 39.52,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
@@ -3948,7 +3948,7 @@
         {"model": "structures/house_scaffold", "at": [7.87, 5.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-266, 103], "entries": [[24, 6], [0, 25], [-25, 0]], "objectives": [[6, 0], [-2, 9], [-13, 3]]}
+      "yard": {"at": [-265.1, 103.1], "entries": [[24, 6], [0, 25], [-25, 0]], "objectives": [[6, 0], [-2, 9], [-13, 3]]}
     },
     {
       "id": "haus_98",
@@ -3985,34 +3985,34 @@
     {
       "id": "haus_99",
       "name": "Arbeiterhaus",
-      "building": "ind_63_a_h8a_0",
-      "at": [-263.08, 82.73],
-      "half": [3.0, 6.0],
-      "yaw": 1.43,
+      "building": "ind_65_a_8",
+      "at": [-275.62, 94.60],
+      "half": [6.0, 4.5],
+      "yaw": 3.0,
       "base": 21.75,
-      "roof": 46.25,
+      "roof": 42.85,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
-        {"at": [0.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [0.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-2.85, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-2.85, 5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, 5.7], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, -2.25], "half": [5.34, 2.0], "height": 0.45},
+        {"at": [0.0, -2.25], "half": [2.66, 1.0], "height": 0.85},
+        {"at": [0.0, 2.25], "half": [5.34, 2.0], "height": 0.45},
+        {"at": [0.0, 2.25], "half": [2.66, 1.0], "height": 0.85},
+        {"at": [-5.7, -4.28], "half": [1.0, 0.38], "height": 3.5},
+        {"at": [-5.7, 4.28], "half": [1.0, 0.38], "height": 3.5},
+        {"at": [5.7, -4.28], "half": [1.0, 0.38], "height": 3.5},
+        {"at": [5.7, 4.28], "half": [1.0, 0.38], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_roof", "at": [0.0, -3.0], "yaw": 0.4, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [0.0, 3.0], "yaw": -2.1, "scale": 1.11}
+        {"model": "structures/house_rubble_roof", "at": [0.0, -2.25], "yaw": 0.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [0.0, 2.25], "yaw": -2.1, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [0.0, 7.87], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [0.0, -7.87], "yaw": 0, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [0.0, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -6.37], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-251, 74], "entries": [[0, -25], [5, 18]], "objectives": [[6, 0], [-3, 13], [0, -13]]}
+      "yard": {"at": [-263.5, 85.9], "entries": [[0, -25], [5, 18]], "objectives": [[6, 0], [-3.0, 16.5], [0, -13]]}
     },
     {
       "id": "haus_100",
@@ -4098,7 +4098,7 @@
         {"model": "structures/house_scaffold", "at": [9.38, 5.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-155, 101], "entries": [[12, 22], [0, -25], [-16, -4]], "objectives": [[6, -6], [6, 11], [0, -13]]}
+      "yard": {"at": [-155, 101], "entries": [[12, 22], [0, -25], [-20.0, -4.0]], "objectives": [[6, -6], [6, 11], [0, -13]]}
     },
     {
       "id": "haus_102",
@@ -4139,36 +4139,36 @@
     {
       "id": "haus_103",
       "name": "Arbeiterhaus",
-      "building": "ind_63_a_6",
-      "at": [-252.61, 98.12],
-      "half": [6.0, 4.5],
+      "building": "ind_65_a_6",
+      "at": [-250.23, 98.50],
+      "half": [7.5, 4.5],
       "yaw": 2.99,
-      "base": 21.86,
-      "roof": 46.36,
+      "base": 21.85,
+      "roof": 39.55,
       "integrity": 100,
-      "reach": 6.0,
+      "reach": 7.5,
       "ruin": [
-        {"at": [-3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-5.7, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-5.7, 4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, 4.27], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-3.75, 0.0], "half": [3.34, 2.67], "height": 0.45},
+        {"at": [-3.75, 0.0], "half": [1.66, 1.33], "height": 0.85},
+        {"at": [3.75, 0.0], "half": [3.34, 2.67], "height": 0.45},
+        {"at": [3.75, 0.0], "half": [1.66, 1.33], "height": 0.85},
+        {"at": [-7.12, -4.27], "half": [0.62, 0.5], "height": 3.5},
+        {"at": [-7.12, 4.27], "half": [0.62, 0.5], "height": 3.5},
+        {"at": [7.12, -4.27], "half": [0.62, 0.5], "height": 3.5},
+        {"at": [7.12, 4.27], "half": [0.62, 0.5], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_roof", "at": [-3.0, 0.0], "yaw": -1.4, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [3.0, 0.0], "yaw": 2.3, "scale": 1.11}
+        {"model": "structures/house_rubble_roof", "at": [-3.75, 0.0], "yaw": -1.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.75, 0.0], "yaw": 2.3, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-3.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-3.0, -6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, -6.37], "yaw": 0, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-3.75, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.75, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.75, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.75, -6.37], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-260, 105], "entries": [[24, 6], [-25, 0]], "objectives": [[13, 0], [-2, 6], [-9, 2]]}
+      "yard": {"at": [-257.6, 105.4], "entries": [[24, 6], [-25, 0]], "objectives": [[13, 0], [-2, 6], [-9, 2]]}
     },
     {
       "id": "haus_104",
@@ -4405,113 +4405,113 @@
     {
       "id": "haus_110",
       "name": "Arbeiterhaus",
-      "building": "ind_59_a_2",
-      "at": [-360.98, 16.74],
-      "half": [6.0, 4.5],
+      "building": "ind_61_a_2",
+      "at": [-357.08, 13.49],
+      "half": [6.0, 7.5],
       "yaw": -3.08,
-      "base": 20.96,
-      "roof": 55.66,
+      "base": 21.05,
+      "roof": 55.75,
       "integrity": 100,
-      "reach": 6.0,
+      "reach": 7.5,
       "ruin": [
-        {"at": [-3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-5.7, -4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-5.7, 4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, -4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, 4.28], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-3.0, 0.0], "half": [2.67, 4.45], "height": 0.45},
+        {"at": [-3.0, 0.0], "half": [1.33, 2.22], "height": 0.85},
+        {"at": [3.0, 0.0], "half": [2.67, 4.45], "height": 0.45},
+        {"at": [3.0, 0.0], "half": [1.33, 2.22], "height": 0.85},
+        {"at": [-5.7, -7.13], "half": [0.5, 0.83], "height": 3.5},
+        {"at": [-5.7, 7.13], "half": [0.5, 0.83], "height": 3.5},
+        {"at": [5.7, -7.13], "half": [0.5, 0.83], "height": 3.5},
+        {"at": [5.7, 7.13], "half": [0.5, 0.83], "height": 3.5}
       ],
       "rubble": [
         {"model": "structures/house_rubble_wall", "at": [-3.0, 0.0], "yaw": 0.1, "scale": 1.11},
         {"model": "structures/house_rubble_roof", "at": [3.0, 0.0], "yaw": -2.4, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-3.0, -6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, -6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [7.87, -2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [7.87, 2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-7.87, -2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-7.87, 2.25], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-3.0, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.87, -3.75], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.87, 3.75], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, -3.75], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.87, 3.75], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-363, 27], "entries": [[-25, 0], [22, -6], [5, 18]], "objectives": [[6, 0], [-2, 9], [-11, -7]]}
+      "yard": {"at": [-359.1, 23.7], "entries": [[-25, 0], [22, -6], [9.8, 19.3]], "objectives": [[6, 0], [-2, 9], [-11, -7]]}
     },
     {
       "id": "haus_111",
       "name": "Arbeiterhaus",
-      "building": "ind_61_a_3",
-      "at": [-316.45, -28.12],
-      "half": [4.5, 7.5],
+      "building": "ind_63_a_3",
+      "at": [-313.55, -27.38],
+      "half": [7.5, 7.5],
       "yaw": 2.89,
-      "base": 21.77,
-      "roof": 56.47,
+      "base": 21.8,
+      "roof": 46.3,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
-        {"at": [0.0, -3.75], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [0.0, -3.75], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [0.0, 3.75], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [0.0, 3.75], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [-4.27, -7.13], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-4.27, 7.13], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.27, -7.13], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.27, 7.13], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, -3.75], "half": [5.55, 3.33], "height": 0.45},
+        {"at": [0.0, -3.75], "half": [2.78, 1.67], "height": 0.85},
+        {"at": [0.0, 3.75], "half": [5.55, 3.33], "height": 0.45},
+        {"at": [0.0, 3.75], "half": [2.78, 1.67], "height": 0.85},
+        {"at": [-7.12, -7.13], "half": [0.83, 0.5], "height": 3.5},
+        {"at": [-7.12, 7.13], "half": [0.83, 0.5], "height": 3.5},
+        {"at": [7.12, -7.13], "half": [0.83, 0.5], "height": 3.5},
+        {"at": [7.12, 7.13], "half": [0.83, 0.5], "height": 3.5}
       ],
       "rubble": [
         {"model": "structures/house_rubble_roof", "at": [0.0, -3.75], "yaw": 1.2, "scale": 1.39},
         {"model": "structures/house_rubble_wall", "at": [0.0, 3.75], "yaw": -1.3, "scale": 1.39}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-2.25, 9.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, 9.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-2.25, -9.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, -9.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.37, -5.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.37, 0.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [6.37, 5.0], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-3.75, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.75, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.75, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.75, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.37, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.37, 0.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.37, 5.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-318, -18], "entries": [[24, 6], [-25, 0]], "objectives": [[-2, 9], [-11, -7], [-9, 2]]}
+      "yard": {"at": [-315.1, -17.3], "entries": [[24, 6], [-25, 0]], "objectives": [[-2, 9], [-11, -7], [-9, 2]]}
     },
     {
       "id": "haus_112",
       "name": "Arbeiterhaus",
-      "building": "ind_63_a_5",
-      "at": [-239.23, 100.23],
-      "half": [7.5, 4.5],
-      "yaw": 2.99,
-      "base": 21.82,
-      "roof": 53.12,
+      "building": "ind_65_a_5",
+      "at": [-237.07, 102.09],
+      "half": [6.0, 3.0],
+      "yaw": 2.98,
+      "base": 21.81,
+      "roof": 39.51,
       "integrity": 100,
-      "reach": 7.5,
+      "reach": 6.0,
       "ruin": [
-        {"at": [-3.75, 0.0], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [-3.75, 0.0], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [3.75, 0.0], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [3.75, 0.0], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [-7.13, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-7.13, 4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [7.13, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [7.13, 4.27], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-3.0, 0.0], "half": [2.66, 2.22], "height": 0.45},
+        {"at": [-3.0, 0.0], "half": [1.34, 1.11], "height": 0.85},
+        {"at": [3.0, 0.0], "half": [2.66, 2.22], "height": 0.45},
+        {"at": [3.0, 0.0], "half": [1.34, 1.11], "height": 0.85},
+        {"at": [-5.7, -2.85], "half": [0.4, 0.33], "height": 3.5},
+        {"at": [-5.7, 2.85], "half": [0.4, 0.33], "height": 3.5},
+        {"at": [5.7, -2.85], "half": [0.4, 0.33], "height": 3.5},
+        {"at": [5.7, 2.85], "half": [0.4, 0.33], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_wall", "at": [-3.75, 0.0], "yaw": 2.3, "scale": 1.39},
-        {"model": "structures/house_rubble_roof", "at": [3.75, 0.0], "yaw": -0.2, "scale": 1.39}
+        {"model": "structures/house_rubble_wall", "at": [-3.0, 0.0], "yaw": 2.3, "scale": 1.39},
+        {"model": "structures/house_rubble_roof", "at": [3.0, 0.0], "yaw": -0.2, "scale": 1.39}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-5.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [0.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [5.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-5.0, -6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [0.0, -6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [5.0, -6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-9.38, -2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-9.38, 2.25], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-4.0, 4.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, 4.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [4.0, 4.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-4.0, -4.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -4.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [4.0, -4.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, -1.5], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-7.88, 1.5], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-235, 109], "entries": [[24, 6], [-23, -6]], "objectives": [[13, 0], [6, 11], [-13, 3]]}
+      "yard": {"at": [-232.8, 110.9], "entries": [[24, 6], [-23, -6]], "objectives": [[13, 0], [6, 11], [-13, 3]]}
     },
     {
       "id": "haus_113",
@@ -4552,40 +4552,40 @@
     {
       "id": "haus_114",
       "name": "Arbeiterhaus",
-      "building": "ind_63_a_3",
-      "at": [-179.69, 110.64],
-      "half": [7.5, 4.5],
+      "building": "ind_65_a_3",
+      "at": [-176.89, 111.16],
+      "half": [4.5, 4.5],
       "yaw": 2.96,
-      "base": 21.47,
-      "roof": 45.97,
+      "base": 21.45,
+      "roof": 49.35,
       "integrity": 100,
-      "reach": 7.5,
+      "reach": 4.5,
       "ruin": [
-        {"at": [-3.75, 0.0], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [-3.75, 0.0], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [3.75, 0.0], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [3.75, 0.0], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [-7.12, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-7.12, 4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [7.12, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [7.12, 4.27], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-2.25, 0.0], "half": [2.0, 3.33], "height": 0.45},
+        {"at": [-2.25, 0.0], "half": [1.0, 1.67], "height": 0.85},
+        {"at": [2.25, 0.0], "half": [2.0, 3.33], "height": 0.45},
+        {"at": [2.25, 0.0], "half": [1.0, 1.67], "height": 0.85},
+        {"at": [-4.27, -4.27], "half": [0.3, 0.5], "height": 3.5},
+        {"at": [-4.27, 4.27], "half": [0.3, 0.5], "height": 3.5},
+        {"at": [4.27, -4.27], "half": [0.3, 0.5], "height": 3.5},
+        {"at": [4.27, 4.27], "half": [0.3, 0.5], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_wall", "at": [-3.75, 0.0], "yaw": -1.7, "scale": 1.39},
-        {"model": "structures/house_rubble_roof", "at": [3.75, 0.0], "yaw": 2.0, "scale": 1.39}
+        {"model": "structures/house_rubble_wall", "at": [-2.25, 0.0], "yaw": -1.7, "scale": 1.39},
+        {"model": "structures/house_rubble_roof", "at": [2.25, 0.0], "yaw": 2.0, "scale": 1.39}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-5.0, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, 6.37], "yaw": 0, "scale": 1.25},
         {"model": "structures/house_scaffold", "at": [0.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [5.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-5.0, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -6.37], "yaw": 0, "scale": 1.25},
         {"model": "structures/house_scaffold", "at": [0.0, -6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [5.0, -6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-9.37, -2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-9.37, 2.25], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [3.0, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, -2.25], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-6.37, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-182, 121], "entries": [[25, 0], [-24, 6]], "objectives": [[13, 0], [-2, 9], [-11, -7]]}
+      "yard": {"at": [-179.2, 121.5], "entries": [[25, 0], [-24, 6]], "objectives": [[13, 0], [-2, 9], [-11, -7]]}
     },
     {
       "id": "haus_115",
@@ -4666,12 +4666,12 @@
     {
       "id": "haus_117",
       "name": "Arbeiterhaus",
-      "building": "ind_59_a_1",
+      "building": "ind_61_a_1",
       "at": [-344.97, 14.21],
       "half": [6.0, 6.0],
       "yaw": -3.08,
       "base": 21.29,
-      "roof": 45.79,
+      "roof": 52.59,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -4701,7 +4701,7 @@
         {"model": "structures/house_scaffold", "at": [7.87, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-326, 20], "entries": [[25, 0], [-24, 6]], "objectives": [[13, 0], [-5, -3], [-13, 3]]}
+      "yard": {"at": [-326.0, 20.0], "entries": [[25, 0], [-24, 6]], "objectives": [[13, 0], [-5, -3], [-13, 3]]}
     },
     {
       "id": "haus_118",
@@ -4742,76 +4742,76 @@
     {
       "id": "haus_119",
       "name": "Arbeiterhaus",
-      "building": "ind_59_a_h2b_0",
-      "at": [-362.69, 7.18],
-      "half": [3.0, 7.5],
+      "building": "ind_61_a_h3b_1",
+      "at": [-371.26, -8.69],
+      "half": [4.5, 3.0],
       "yaw": -1.51,
-      "base": 20.95,
-      "roof": 38.65,
+      "base": 20.89,
+      "roof": 45.39,
       "integrity": 100,
-      "reach": 7.5,
+      "reach": 4.5,
       "ruin": [
-        {"at": [0.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [0.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-2.85, -7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-2.85, 7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, -7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, 7.12], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, -1.5], "half": [4.0, 1.07], "height": 0.45},
+        {"at": [0.0, -1.5], "half": [2.0, 0.53], "height": 0.85},
+        {"at": [0.0, 1.5], "half": [4.0, 1.07], "height": 0.45},
+        {"at": [0.0, 1.5], "half": [2.0, 0.53], "height": 0.85},
+        {"at": [-4.28, -2.85], "half": [0.75, 0.2], "height": 3.5},
+        {"at": [-4.28, 2.85], "half": [0.75, 0.2], "height": 3.5},
+        {"at": [4.28, -2.85], "half": [0.75, 0.2], "height": 3.5},
+        {"at": [4.28, 2.85], "half": [0.75, 0.2], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_roof", "at": [0.0, -3.75], "yaw": -2.4, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [0.0, 3.75], "yaw": 1.3, "scale": 1.11}
+        {"model": "structures/house_rubble_roof", "at": [0.0, -1.5], "yaw": -2.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [0.0, 1.5], "yaw": 1.3, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [0.0, 9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [0.0, -9.37], "yaw": 0, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [0.0, 4.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -4.87], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-368, 26], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-8, -5], [6, 11]]}
+      "yard": {"at": [-376.6, 10.1], "entries": [[28.2, -3.2], [-21.5, 0.0]], "objectives": [[13, 0], [-16.7, -2.7], [6, 11]]}
     },
     {
       "id": "haus_120",
       "name": "Arbeiterhaus",
-      "building": "ind_63_a_4",
-      "at": [-192.74, 106.73],
-      "half": [6.0, 6.0],
+      "building": "ind_65_a_4",
+      "at": [-188.19, 106.04],
+      "half": [7.5, 7.5],
       "yaw": 2.96,
-      "base": 21.62,
-      "roof": 52.92,
+      "base": 21.56,
+      "roof": 49.46,
       "integrity": 100,
-      "reach": 6.0,
+      "reach": 7.5,
       "ruin": [
-        {"at": [-3.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-3.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, -3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, -3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, 3.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, 3.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-5.7, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-5.7, 5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, -5.7], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, 5.7], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-3.75, -3.75], "half": [3.34, 3.34], "height": 0.45},
+        {"at": [-3.75, -3.75], "half": [1.66, 1.66], "height": 0.85},
+        {"at": [-3.75, 3.75], "half": [3.34, 3.34], "height": 0.45},
+        {"at": [-3.75, 3.75], "half": [1.66, 1.66], "height": 0.85},
+        {"at": [3.75, -3.75], "half": [3.34, 3.34], "height": 0.45},
+        {"at": [3.75, -3.75], "half": [1.66, 1.66], "height": 0.85},
+        {"at": [3.75, 3.75], "half": [3.34, 3.34], "height": 0.45},
+        {"at": [3.75, 3.75], "half": [1.66, 1.66], "height": 0.85},
+        {"at": [-7.12, -7.12], "half": [0.62, 0.62], "height": 3.5},
+        {"at": [-7.12, 7.12], "half": [0.62, 0.62], "height": 3.5},
+        {"at": [7.12, -7.12], "half": [0.62, 0.62], "height": 3.5},
+        {"at": [7.12, 7.12], "half": [0.62, 0.62], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_wall", "at": [-3.0, -3.0], "yaw": -1.3, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [-3.0, 3.0], "yaw": 2.4, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [3.0, -3.0], "yaw": -0.1, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [3.0, 3.0], "yaw": -2.6, "scale": 1.11}
+        {"model": "structures/house_rubble_wall", "at": [-3.75, -3.75], "yaw": -1.3, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [-3.75, 3.75], "yaw": 2.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.75, -3.75], "yaw": -0.1, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.75, 3.75], "yaw": -2.6, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-3.0, 7.88], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, 7.88], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-3.0, -7.88], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, -7.88], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [7.87, -3.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [7.87, 3.0], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-3.75, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.75, 9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.75, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.75, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.37, -3.75], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [9.37, 3.75], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-195, 117], "entries": [[24, 6], [-22, 12]], "objectives": [[13, 0], [-2, 9], [-11, -7]]}
+      "yard": {"at": [-190.5, 116.3], "entries": [[24, 6], [-22, 12]], "objectives": [[13, 0], [-2, 9], [-11, -7]]}
     },
     {
       "id": "haus_121",
@@ -4903,12 +4903,12 @@
     {
       "id": "haus_123",
       "name": "Arbeiterhaus",
-      "building": "ind_59_a_h2b_1",
-      "at": [-363.17, -0.34],
+      "building": "ind_61_a_h3a_0",
+      "at": [-356.79, 1.39],
       "half": [4.5, 7.5],
-      "yaw": -1.51,
-      "base": 20.96,
-      "roof": 42.06,
+      "yaw": 1.63,
+      "base": 20.83,
+      "roof": 38.53,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
@@ -4932,34 +4932,34 @@
         {"model": "structures/house_scaffold", "at": [2.25, -9.37], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-355, -19], "entries": [[25, 0], [0, 17]], "objectives": [[13, 0], [0, -6], [5, 3]]}
+      "yard": {"at": [-348.6, -17.3], "entries": [[25, 0], [0, 17]], "objectives": [[13, 0], [0, -6], [5, 3]]}
     },
     {
       "id": "haus_124",
       "name": "Arbeiterhaus",
-      "building": "ind_59_a_h2a_0",
-      "at": [-347.64, 2.76],
-      "half": [4.5, 4.5],
-      "yaw": 1.63,
-      "base": 20.95,
-      "roof": 48.85,
+      "building": "ind_61_b_1",
+      "at": [-340.22, 34.35],
+      "half": [7.5, 7.5],
+      "yaw": 0.06,
+      "base": 21.39,
+      "roof": 49.29,
       "integrity": 100,
-      "reach": 4.5,
+      "reach": 7.5,
       "ruin": [
-        {"at": [0.0, 0.0], "half": [4.0, 4.0], "height": 0.45},
-        {"at": [0.0, 0.0], "half": [2.0, 2.0], "height": 0.85},
-        {"at": [-4.27, -4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-4.27, 4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.27, -4.28], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [4.27, 4.28], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, 0.0], "half": [6.67, 6.67], "height": 0.45},
+        {"at": [0.0, 0.0], "half": [3.33, 3.33], "height": 0.85},
+        {"at": [-7.12, -7.13], "half": [0.83, 0.83], "height": 3.5},
+        {"at": [-7.12, 7.13], "half": [0.83, 0.83], "height": 3.5},
+        {"at": [7.12, -7.13], "half": [0.83, 0.83], "height": 3.5},
+        {"at": [7.12, 7.13], "half": [0.83, 0.83], "height": 3.5}
       ],
       "rubble": [{"model": "structures/house_rubble_wall", "at": [0.0, 0.0], "yaw": -3.1, "scale": 1.67}],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-2.25, -6.38], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [2.25, -6.38], "yaw": 0, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-3.75, -9.38], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.75, -9.38], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-346, -17], "entries": [[22, -12], [-13, -13]], "objectives": [[6, 0], [-2, 6], [-5, -3]]}
+      "yard": {"at": [-338.6, 14.6], "entries": [[19.5, -12.0], [-9.0, -13.0]], "objectives": [[6.0, 2.0], [-2, 6], [-5.0, -8.0]]}
     },
     {
       "id": "haus_125",
@@ -5000,12 +5000,12 @@
     {
       "id": "haus_126",
       "name": "Arbeiterhaus",
-      "building": "ind_59_a_h2b_2",
-      "at": [-363.75, -9.36],
+      "building": "ind_61_a_h3a_1",
+      "at": [-357.37, -7.63],
       "half": [4.5, 7.5],
-      "yaw": -1.51,
-      "base": 21.05,
-      "roof": 35.35,
+      "yaw": 1.63,
+      "base": 20.87,
+      "roof": 41.97,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
@@ -5029,45 +5029,45 @@
         {"model": "structures/house_scaffold", "at": [2.25, -9.38], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-347, -20], "entries": [[25, 0], [-22, -13]], "objectives": [[13, 0], [-2, 9], [-11, -7]]}
+      "yard": {"at": [-340.6, -18.3], "entries": [[25, 0], [-22, -13]], "objectives": [[13, 0], [-2.0, 6.0], [-11, -7]]}
     },
     {
       "id": "haus_127",
       "name": "Arbeiterhaus",
-      "building": "ind_59_a_h2a_1",
-      "at": [-349.62, -4.67],
-      "half": [3.0, 3.0],
-      "yaw": 1.63,
-      "base": 20.98,
-      "roof": 31.88,
+      "building": "ind_63_a_4",
+      "at": [-357.97, -34.13],
+      "half": [6.0, 3.0],
+      "yaw": 2.89,
+      "base": 21.51,
+      "roof": 52.81,
       "integrity": 100,
-      "reach": 3.0,
+      "reach": 6.0,
       "ruin": [
-        {"at": [0.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [0.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-2.85, -2.85], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-2.85, 2.85], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, -2.85], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [2.85, 2.85], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [0.0, 0.0], "half": [5.34, 2.67], "height": 0.45},
+        {"at": [0.0, 0.0], "half": [2.66, 1.33], "height": 0.85},
+        {"at": [-5.7, -2.85], "half": [1.0, 0.5], "height": 3.5},
+        {"at": [-5.7, 2.85], "half": [1.0, 0.5], "height": 3.5},
+        {"at": [5.7, -2.85], "half": [1.0, 0.5], "height": 3.5},
+        {"at": [5.7, 2.85], "half": [1.0, 0.5], "height": 3.5}
       ],
       "rubble": [{"model": "structures/house_rubble_roof", "at": [0.0, 0.0], "yaw": 0.2, "scale": 1.11}],
       "scaffold": [
         {"model": "structures/house_scaffold", "at": [0.0, 4.88], "yaw": 0, "scale": 1.25},
         {"model": "structures/house_scaffold", "at": [0.0, -4.88], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [4.88, 0.0], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [7.88, 0.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-344, -13], "entries": [[18, -18], [-18, -18]], "objectives": [[-11, -7], [9, -9], [-6, 2]]}
+      "yard": {"at": [-352.4, -42.5], "entries": [[10.8, -16.1], [-18, -18]], "objectives": [[-11, -7], [9, -9], [-6, 2]]}
     },
     {
       "id": "haus_128",
       "name": "Arbeiterhaus",
-      "building": "ind_61_b_1",
-      "at": [-368.05, -20.41],
+      "building": "ind_63_b_1",
+      "at": [-377.49, -22.85],
       "half": [7.5, 4.5],
       "yaw": -0.25,
-      "base": 21.46,
-      "roof": 49.36,
+      "base": 21.29,
+      "roof": 55.99,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
@@ -5097,17 +5097,17 @@
         {"model": "structures/house_scaffold", "at": [-9.37, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-348, -20], "entries": [[25, 0], [-22, -13]], "objectives": [[13, 0], [-2, 9], [-11, -7]]}
+      "yard": {"at": [-357.4, -22.4], "entries": [[25, 0], [-22, -13]], "objectives": [[13, 0], [-2, 9], [-11, -7]]}
     },
     {
       "id": "haus_129",
       "name": "Arbeiterhaus",
-      "building": "ind_56_b_6",
+      "building": "ind_58_b_6",
       "at": [-272.48, -156.42],
       "half": [6.0, 4.5],
       "yaw": 0.19,
       "base": 21.45,
-      "roof": 59.55,
+      "roof": 49.35,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -5131,17 +5131,17 @@
         {"model": "structures/house_scaffold", "at": [3.0, -6.38], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-264, -150], "entries": [[24, 6], [0, 25]], "objectives": [[13, 0], [-3, 13], [6, 11]]}
+      "yard": {"at": [-264.0, -150.0], "entries": [[24, 6], [0, 25]], "objectives": [[13, 0], [-3, 13], [6, 11]]}
     },
     {
       "id": "haus_130",
       "name": "Arbeiterhaus",
-      "building": "ind_56_b_5",
+      "building": "ind_58_b_5",
       "at": [-259.17, -158.93],
       "half": [7.5, 4.5],
       "yaw": 0.19,
       "base": 21.36,
-      "roof": 59.46,
+      "roof": 49.26,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
@@ -5167,17 +5167,17 @@
         {"model": "structures/house_scaffold", "at": [5.0, -6.38], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-261, -149], "entries": [[24, 6], [0, 25]], "objectives": [[9, 0], [-3, 13], [6, 11]]}
+      "yard": {"at": [-261.0, -149.0], "entries": [[24, 6], [0, 25]], "objectives": [[9, 0], [-3, 13], [6, 11]]}
     },
     {
       "id": "haus_131",
       "name": "Arbeiterhaus",
-      "building": "ind_56_b_7",
-      "at": [-285.73, -153.9],
+      "building": "ind_58_b_7",
+      "at": [-285.73, -153.90],
       "half": [7.5, 4.5],
       "yaw": 0.19,
       "base": 21.38,
-      "roof": 59.48,
+      "roof": 42.48,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
@@ -5205,7 +5205,7 @@
         {"model": "structures/house_scaffold", "at": [-9.38, 2.25], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-293, -147], "entries": [[0, 25], [-25, 0]], "objectives": [[-3, 13], [-11, -7], [4, 8]]}
+      "yard": {"at": [-293.0, -147.0], "entries": [[0, 25], [-25, 0]], "objectives": [[-3, 13], [-11, -7], [4, 8]]}
     },
     {
       "id": "haus_132",
@@ -5719,12 +5719,12 @@
     {
       "id": "haus_146",
       "name": "Arbeiterhaus",
-      "building": "ind_62_b_5",
-      "at": [-389.01, 142.28],
+      "building": "ind_64_b_6",
+      "at": [-389.35, 142.30],
       "half": [6.0, 6.0],
       "yaw": 0.06,
-      "base": 21.76,
-      "roof": 46.26,
+      "base": 21.77,
+      "roof": 46.27,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -5754,131 +5754,131 @@
         {"model": "structures/house_scaffold", "at": [3.0, -7.87], "yaw": 0, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-391, 152], "entries": [[6, 24], [-21, 12]], "objectives": [[9, 0], [-3, 13], [6, 11]]}
+      "yard": {"at": [-391.3, 152.0], "entries": [[6.0, 26.0], [-21, 12]], "objectives": [[9, 0], [-4.7, 12.0], [10.3, 9.8]]}
     },
     {
       "id": "haus_147",
       "name": "Arbeiterhaus",
-      "building": "ind_62_b_6",
-      "at": [-402.29, 144.63],
-      "half": [7.5, 7.5],
+      "building": "ind_64_b_7",
+      "at": [-406.94, 141.97],
+      "half": [7.5, 4.5],
       "yaw": 0.07,
       "base": 21.76,
       "roof": 49.66,
       "integrity": 100,
       "reach": 7.5,
       "ruin": [
-        {"at": [-3.75, -3.75], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [-3.75, -3.75], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [-3.75, 3.75], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [-3.75, 3.75], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [3.75, -3.75], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [3.75, -3.75], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [3.75, 3.75], "half": [3.33, 3.33], "height": 0.45},
-        {"at": [3.75, 3.75], "half": [1.67, 1.67], "height": 0.85},
-        {"at": [-7.12, -7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-7.12, 7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [7.12, -7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [7.12, 7.12], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-3.75, -2.25], "half": [3.33, 2.0], "height": 0.45},
+        {"at": [-3.75, -2.25], "half": [1.67, 1.0], "height": 0.85},
+        {"at": [-3.75, 2.25], "half": [3.33, 2.0], "height": 0.45},
+        {"at": [-3.75, 2.25], "half": [1.67, 1.0], "height": 0.85},
+        {"at": [3.75, -2.25], "half": [3.33, 2.0], "height": 0.45},
+        {"at": [3.75, -2.25], "half": [1.67, 1.0], "height": 0.85},
+        {"at": [3.75, 2.25], "half": [3.33, 2.0], "height": 0.45},
+        {"at": [3.75, 2.25], "half": [1.67, 1.0], "height": 0.85},
+        {"at": [-7.12, -4.27], "half": [0.5, 0.3], "height": 3.5},
+        {"at": [-7.12, 4.27], "half": [0.5, 0.3], "height": 3.5},
+        {"at": [7.12, -4.27], "half": [0.5, 0.3], "height": 3.5},
+        {"at": [7.12, 4.27], "half": [0.5, 0.3], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_roof", "at": [-3.75, -3.75], "yaw": -2.6, "scale": 1.39},
-        {"model": "structures/house_rubble_wall", "at": [-3.75, 3.75], "yaw": 1.1, "scale": 1.39},
-        {"model": "structures/house_rubble_roof", "at": [3.75, -3.75], "yaw": -1.4, "scale": 1.39},
-        {"model": "structures/house_rubble_wall", "at": [3.75, 3.75], "yaw": 2.3, "scale": 1.39}
+        {"model": "structures/house_rubble_roof", "at": [-3.75, -2.25], "yaw": -2.6, "scale": 1.39},
+        {"model": "structures/house_rubble_wall", "at": [-3.75, 2.25], "yaw": 1.1, "scale": 1.39},
+        {"model": "structures/house_rubble_roof", "at": [3.75, -2.25], "yaw": -1.4, "scale": 1.39},
+        {"model": "structures/house_rubble_wall", "at": [3.75, 2.25], "yaw": 2.3, "scale": 1.39}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-5.0, 9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [0.0, 9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [5.0, 9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-5.0, -9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [0.0, -9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [5.0, -9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-9.37, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-5.0, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [5.0, 6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-5.0, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [0.0, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [5.0, -6.37], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-9.37, -3.0], "yaw": 1.5708, "scale": 1.25},
         {"model": "structures/house_scaffold", "at": [-9.37, 0.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-9.37, 5.0], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-9.37, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-398, 154], "entries": [[12, 22], [-13, 13], [16, -4]], "objectives": [[9, 0], [-3, 13], [6, 11]]}
+      "yard": {"at": [-402.7, 151.3], "entries": [[12.0, 27.0], [-9.5, 13.0], [21.2, -1.0]], "objectives": [[5.6, -0.9], [-5.5, 17.3], [6, 11]]}
     },
     {
       "id": "haus_148",
       "name": "Arbeiterhaus",
-      "building": "ind_56_a_7",
-      "at": [-267.2, -173.59],
-      "half": [6.0, 4.5],
+      "building": "ind_58_a_6",
+      "at": [-269.70, -174.65],
+      "half": [7.5, 6.0],
       "yaw": -2.96,
-      "base": 21.41,
-      "roof": 42.51,
+      "base": 21.42,
+      "roof": 49.32,
       "integrity": 100,
-      "reach": 6.0,
+      "reach": 7.5,
       "ruin": [
-        {"at": [-3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, 0.0], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, 0.0], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-5.7, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-5.7, 4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, -4.27], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, 4.27], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-3.75, 0.0], "half": [3.34, 3.56], "height": 0.45},
+        {"at": [-3.75, 0.0], "half": [1.66, 1.77], "height": 0.85},
+        {"at": [3.75, 0.0], "half": [3.34, 3.56], "height": 0.45},
+        {"at": [3.75, 0.0], "half": [1.66, 1.77], "height": 0.85},
+        {"at": [-7.12, -5.69], "half": [0.62, 0.67], "height": 3.5},
+        {"at": [-7.12, 5.69], "half": [0.62, 0.67], "height": 3.5},
+        {"at": [7.12, -5.69], "half": [0.62, 0.67], "height": 3.5},
+        {"at": [7.12, 5.69], "half": [0.62, 0.67], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_wall", "at": [-3.0, 0.0], "yaw": -1.5, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [3.0, 0.0], "yaw": 2.2, "scale": 1.11}
+        {"model": "structures/house_rubble_wall", "at": [-3.75, 0.0], "yaw": -1.5, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.75, 0.0], "yaw": 2.2, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-3.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, 6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-3.0, -6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, -6.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-7.87, -2.25], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-7.87, 2.25], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [-3.75, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.75, 7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.75, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.75, -7.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-9.37, -3.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-9.37, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-259, -168], "entries": [[25, 0], [-24, 6]], "objectives": [[13, 0], [-2, 6], [9, -9]]}
+      "yard": {"at": [-261.5, -169.1], "entries": [[25, 0], [-24, 6]], "objectives": [[13, 0], [-2, 6], [9, -9]]}
     },
     {
       "id": "haus_149",
       "name": "Arbeiterhaus",
-      "building": "ind_56_a_8",
-      "at": [-279.59, -174.31],
-      "half": [6.0, 7.5],
-      "yaw": -2.96,
-      "base": 21.45,
-      "roof": 45.95,
+      "building": "ind_11_b_50",
+      "at": [-299.44, -173.70],
+      "half": [6.0, 9.0],
+      "yaw": 1.98,
+      "base": 21.07,
+      "roof": 48.97,
       "integrity": 100,
-      "reach": 7.5,
+      "reach": 9.0,
       "ruin": [
-        {"at": [-3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [-3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, -3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, -3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [3.0, 3.75], "half": [2.67, 2.67], "height": 0.45},
-        {"at": [3.0, 3.75], "half": [1.33, 1.33], "height": 0.85},
-        {"at": [-5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [-5.7, 7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, -7.12], "half": [0.5, 0.5], "height": 3.5},
-        {"at": [5.7, 7.12], "half": [0.5, 0.5], "height": 3.5}
+        {"at": [-3.0, -4.5], "half": [2.67, 3.2], "height": 0.45},
+        {"at": [-3.0, -4.5], "half": [1.33, 1.6], "height": 0.85},
+        {"at": [-3.0, 4.5], "half": [2.67, 3.2], "height": 0.45},
+        {"at": [-3.0, 4.5], "half": [1.33, 1.6], "height": 0.85},
+        {"at": [3.0, -4.5], "half": [2.67, 3.2], "height": 0.45},
+        {"at": [3.0, -4.5], "half": [1.33, 1.6], "height": 0.85},
+        {"at": [3.0, 4.5], "half": [2.67, 3.2], "height": 0.45},
+        {"at": [3.0, 4.5], "half": [1.33, 1.6], "height": 0.85},
+        {"at": [-5.7, -8.54], "half": [0.5, 0.6], "height": 3.5},
+        {"at": [-5.7, 8.54], "half": [0.5, 0.6], "height": 3.5},
+        {"at": [5.7, -8.54], "half": [0.5, 0.6], "height": 3.5},
+        {"at": [5.7, 8.54], "half": [0.5, 0.6], "height": 3.5}
       ],
       "rubble": [
-        {"model": "structures/house_rubble_roof", "at": [-3.0, -3.75], "yaw": -0.4, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [-3.0, 3.75], "yaw": -2.9, "scale": 1.11},
-        {"model": "structures/house_rubble_roof", "at": [3.0, -3.75], "yaw": 0.8, "scale": 1.11},
-        {"model": "structures/house_rubble_wall", "at": [3.0, 3.75], "yaw": -1.7, "scale": 1.11}
+        {"model": "structures/house_rubble_roof", "at": [-3.0, -4.5], "yaw": -0.4, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [-3.0, 4.5], "yaw": -2.9, "scale": 1.11},
+        {"model": "structures/house_rubble_roof", "at": [3.0, -4.5], "yaw": 0.8, "scale": 1.11},
+        {"model": "structures/house_rubble_wall", "at": [3.0, 4.5], "yaw": -1.7, "scale": 1.11}
       ],
       "scaffold": [
-        {"model": "structures/house_scaffold", "at": [-3.0, 9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, 9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [-3.0, -9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [3.0, -9.37], "yaw": 0, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [7.87, -5.0], "yaw": 1.5708, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, 10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, 10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [-3.0, -10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [3.0, -10.87], "yaw": 0, "scale": 1.25},
+        {"model": "structures/house_scaffold", "at": [7.87, -6.0], "yaw": 1.5708, "scale": 1.25},
         {"model": "structures/house_scaffold", "at": [7.87, 0.0], "yaw": 1.5708, "scale": 1.25},
-        {"model": "structures/house_scaffold", "at": [7.87, 5.0], "yaw": 1.5708, "scale": 1.25}
+        {"model": "structures/house_scaffold", "at": [7.87, 6.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-285, -188], "entries": [[-12, -22], [18, 5]], "objectives": [[13, 0], [-8, -5], [9, -9]]}
+      "yard": {"at": [-304.9, -187.4], "entries": [[-19.8, -17.5], [18, 5]], "objectives": [[13, 0], [-13.8, -3.4], [9, -9]]}
     },
     {
       "id": "haus_150",
@@ -6260,7 +6260,7 @@
         {"model": "structures/house_scaffold", "at": [9.37, 5.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-270, 203], "entries": [[18, 18], [0, -23]], "objectives": [[9, 0], [-8, -5], [9, -9]]}
+      "yard": {"at": [-270, 203], "entries": [[18, 18], [0, -23]], "objectives": [[9, 0], [-1.5, -5.0], [9, -9]]}
     },
     {
       "id": "haus_160",
@@ -6614,12 +6614,12 @@
     {
       "id": "haus_168",
       "name": "Arbeiterhaus",
-      "building": "ind_62_b_3",
+      "building": "ind_64_b_3",
       "at": [-46.64, 134.41],
       "half": [6.0, 6.0],
       "yaw": 0.01,
       "base": 10.86,
-      "roof": 28.56,
+      "roof": 42.16,
       "integrity": 100,
       "reach": 6.0,
       "ruin": [
@@ -6653,7 +6653,7 @@
         {"model": "structures/house_scaffold", "at": [-7.87, 3.0], "yaw": 1.5708, "scale": 1.25}
       ],
       "kind": "haus",
-      "yard": {"at": [-52, 125], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-11, -7], [-13, 3]]}
+      "yard": {"at": [-52.0, 125.0], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-11, -7], [-13, 3]]}
     },
     {
       "id": "haus_169",

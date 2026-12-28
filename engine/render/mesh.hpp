@@ -82,6 +82,7 @@ struct MeshData {
     void quad(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { indices.insert(indices.end(), {a, b, c, a, c, d}); }
     void append(const MeshData& o, const Mat4& xf);
     void bounds(Vec3& center, float& radius) const;
+    Vec3 halfExtent(Vec3 center) const;
     void computeNormals();
     void computeTangents();
 };
@@ -92,6 +93,7 @@ struct MeshHandle {
     int32_t baseVertex = 0;
     Vec3 center;
     float radius = 1;
+    Vec3 half;
 };
 
 struct MeshRegion {

@@ -22,12 +22,14 @@ import numpy as np
 
 from . import ASSETS, ENV_DIR, TEX_DIR, kit
 from .buildings import town_front_pieces, town_front_storey
+from .foundations import finish_foundations
 from .glb import write_glb
 from .landmarks import HAND_MODELLED_ARCHITECTURE, LANDMARKS
 from .mesh import Mesh, Part
 from .textures import MATERIALS, write_material_textures
 
 ALWAYS, EXTERIOR, DECO, INTERIOR, SHELL = 0, 1, 2, 3, 4
+SLAB_OVER_GROUND = 0.3
 CHUNK = 160.0
 F_COLLIDES, F_WALKABLE, F_SHADOW, F_VISIBLE = 1, 2, 4, 8
 LAYER_FLAGS = {"solid": F_COLLIDES | F_WALKABLE | F_SHADOW | F_VISIBLE, "deco": F_SHADOW | F_VISIBLE, "collision": F_COLLIDES | F_WALKABLE,
@@ -82,6 +84,9 @@ def shell_of(b, m, lit_hash):
         out_n = _outward(world, i)
         m.quad(wall, (a[0], b.base_y - 0.4, a[2]), (c[0], b.base_y - 0.4, c[2]), (c[0], b.base_y + top, c[2]), (a[0], b.base_y + top, a[2]),
                facing=out_n)
+        if b.foot[i] < b.base_y - 0.4:
+            foot = b.foot[i]
+            m.quad(style["ground"], (a[0], foot, a[2]), (c[0], foot, c[2]), (c[0], b.base_y - 0.4, c[2]), (a[0], b.base_y - 0.4, a[2]), facing=out_n)
         if b.lit:
             dx, dz = c[0] - a[0], c[2] - a[2]
             slen = math.hypot(dx, dz)
@@ -245,6 +250,60 @@ def _shell_crown(b, m, style, top):
         m.cylinder(shaft, (cx, cy - 0.5, cz), 1.0, 19.5, 6, top_radius=0.58)
 
 
+SHELL_CORNICE = {"low": -0.26, "high": 0.36, "reach": 0.52}
+SHELL_CHIMNEY = {"half_x": 0.55, "half_z": 0.43, "top": 3.3}
+SHELL_DORMER = {"left": 0.6, "right": 2.4, "front": 0.2, "back": -1.45, "eave": 1.54, "ridge": 2.3, "sill": 0.25, "head": 1.38, "pane": 0.52}
+SHELL_CREST = {"half": 0.84, "front": 0.24, "back": -0.95, "eave": 2.2, "ridge": 2.95, "sill": 0.42, "head": 1.75, "pane": 0.5}
+SHELL_PANE_LIFT = 0.05
+
+
+def _shell_dormer(m, at, out, wall, roof, pane, x, size):
+    """One roof window as the far stand-in sees it: front with its gable, the pane, both cheeks and roof slopes."""
+    half, front, back = size["half"], size["front"], size["back"]
+    eave, ridge = size["eave"], size["ridge"]
+    m.poly(wall, [at(x - half, -0.1, front), at(x + half, -0.1, front), at(x + half, eave, front), at(x, ridge, front), at(x - half, eave, front)],
+           facing=out(0, 0, 1))
+    if pane:
+        m.quad(pane, at(x - size["pane"], size["sill"], front + SHELL_PANE_LIFT), at(x + size["pane"], size["sill"], front + SHELL_PANE_LIFT),
+               at(x + size["pane"], size["head"], front + SHELL_PANE_LIFT), at(x - size["pane"], size["head"], front + SHELL_PANE_LIFT), facing=out(0, 0, 1))
+    for s in (-1, 1):
+        m.quad(wall, at(x + s * half, -0.1, front), at(x + s * half, eave, front), at(x + s * half, eave, back), at(x + s * half, -0.1, back), facing=out(s, 0, 0))
+        m.quad(roof, at(x + s * (half + 0.1), eave, front), at(x, ridge, front), at(x, ridge, back), at(x + s * (half + 0.1), eave, back), facing=out(s, 1, 0))
+
+
+def shell_roof_piece(b, name, pos, yaw, m):
+    """Cornices, chimneys and dormers of the far stand-in, at the very places the modelled roof pieces of the building stand."""
+    kind, _, bays = name.partition("_")
+    style = kit.STYLES.get(b.style, kit.STYLES["brick"])
+    c, s = math.cos(yaw), math.sin(yaw)
+
+    def out(x, y, z):
+        return x * c + z * s, y, -x * s + z * c
+
+    def at(x, y, z):
+        dx, dy, dz = out(x, y, z)
+        return pos[0] + dx, pos[1] + dy, pos[2] + dz
+
+    if kind == "cornicerun":
+        width, low, high, reach = int(bays) * kit.BAY, SHELL_CORNICE["low"], SHELL_CORNICE["high"], SHELL_CORNICE["reach"]
+        m.quad(style["trim"], at(0, low, reach * 0.4), at(width, low, reach * 0.4), at(width, high, reach), at(0, high, reach), facing=out(0, 0, 1))
+        m.quad(style["trim"], at(0, high, 0), at(width, high, 0), at(width, high, reach), at(0, high, reach), facing=(0, 1, 0))
+    elif kind == "chimney":
+        hx, hz, top = SHELL_CHIMNEY["half_x"], SHELL_CHIMNEY["half_z"], SHELL_CHIMNEY["top"]
+        ring = ((-hx, -hz), (hx, -hz), (hx, hz), (-hx, hz))
+        shaft = "brick_soot" if b.style in ("soot", "slum", "atoxic") else "brick_red"
+        for (x0, z0), (x1, z1) in zip(ring, ring[1:] + ring[:1]):
+            m.quad(shaft, at(x0, 0, z0), at(x1, 0, z1), at(x1, top, z1), at(x0, top, z0), facing=out(x0 + x1, 0, z0 + z1))
+        m.poly("iron", [at(x, top, z) for x, z in ring], facing=(0, 1, 0))
+    elif kind == "dormer":
+        size = {**SHELL_DORMER, "half": (SHELL_DORMER["right"] - SHELL_DORMER["left"]) / 2}
+        _shell_dormer(m, at, out, style["wall"], style["roof"], "amber_window", kit.BAY / 2, size)
+    elif kind == "crest":
+        count = int(bays)
+        for k in range(count):
+            _shell_dormer(m, at, out, style["trim"], style["roof"], "amber_window" if (k + count) % 3 else None, (k + 0.5) * kit.BAY, SHELL_CREST)
+
+
 def is_tree(glb):
     name = os.path.splitext(os.path.basename(glb))[0]
     return name.startswith("prop_tree") or name in ("prop_conifer", "prop_cypress", "prop_mushroom_giant")
@@ -319,9 +378,14 @@ def classify(glb, layer, owner):
 
 def settle_props(d):
     """Lowers what stands on open ground onto the final terrain, which was cut down below nearby streets and floors."""
-    for k in d.grounded:
+    for k, depth in d.grounded:
         glb, (x, y, z), *rest = d.instances[k]
-        d.instances[k] = (glb, (x, min(y, float(d.terrain.height(x, z))), z), *rest)
+        d.instances[k] = (glb, (x, min(y, float(d.terrain.height(x, z)) - depth), z), *rest)
+    for k in d.beside_plaza:
+        glb, (x, y, z), *rest = d.instances[k]
+        ground = float(d.terrain.height(x, z))
+        if y - ground > SLAB_OVER_GROUND:
+            d.instances[k] = (glb, (x, ground, z), *rest)
 
 
 def write_district(d):
@@ -342,6 +406,7 @@ def write_district(d):
     d.terrain.recess_mesh(d.collide, ("planks",), clearance=0.10, min_ny=0.5)
     materials, layers = d.terrain.export(map_dir, "terrain", d.ground_material, d.terrain_holes)
     settle_props(d)
+    finish_foundations(d)
     palette = Mesh()
     for k, name in enumerate(materials):
         palette.quad(name, (k, 0, 0), (k + 1, 0, 0), (k + 1, 0, 1), (k, 0, 1), facing=(0, 1, 0))
@@ -378,7 +443,10 @@ def write_district(d):
     groves = {}
     for inst in d.instances:
         glb, pos, yaw, layer, scale, owner = inst[:6]
-        if owner is None and is_tree(glb):
+        if owner is not None:
+            c = centres[owner]
+            shell_roof_piece(d.buildings[owner], os.path.splitext(os.path.basename(glb))[0], pos, yaw, shells[chunk_key(c[0], c[2])])
+        elif is_tree(glb):
             tree_shell(glb, pos, scale, groves.setdefault(chunk_key(pos[0], pos[2]), Mesh()))
     chunk_anchor = {}
     for prefix, group, compact in (("shell", shells, False), ("trees", groves, True)):

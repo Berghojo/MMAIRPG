@@ -80,7 +80,7 @@
       ]
     },
     {
-      "id": "gurkendieb",
+      "id": "gurkendieb", "theme": "diebe",
       "name": "Der Gurkendieb",
       "map": "aussenbezirk",
       "announce": "Haltet den Gurkendieb!",
@@ -97,7 +97,7 @@
       ]
     },
     {
-      "id": "moor_kommt",
+      "id": "moor_kommt", "theme": "sporen",
       "name": "Das Moor kommt naeher",
       "map": "aussenbezirk",
       "announce": "Ueber Nacht ist das Moor bis an die Felder gekrochen!",
@@ -138,7 +138,7 @@
       ]
     },
     {
-      "id": "wurzelbrunnen",
+      "id": "wurzelbrunnen", "theme": "sporen",
       "name": "Wurzeln im Brunnen",
       "map": "aussenbezirk",
       "announce": "Das Brunnenwasser schmeckt nach Moor. Reisst die Wurzeln heraus!",
@@ -197,7 +197,7 @@
       ]
     },
     {
-      "id": "wucherung",
+      "id": "wucherung", "theme": "sporen",
       "name": "Wucherung",
       "map": "aussenbezirk",
       "announce": "Die Hecke war gestern noch kniehoch!",
@@ -258,7 +258,7 @@
       ]
     },
     {
-      "id": "pilze_eindaemmen",
+      "id": "pilze_eindaemmen", "theme": "sporen",
       "name": "Es laeuft auf Stielen",
       "map": "aussenbezirk",
       "announce": "Aus dem Wald kommen Pilze. Zu Fuss!",
@@ -278,7 +278,7 @@
       ]
     },
     {
-      "id": "ranken_roden",
+      "id": "ranken_roden", "theme": "sporen",
       "name": "Ranken roden",
       "map": "aussenbezirk",
       "announce": "Die Strasse gehoert jetzt den Wurzeln!",
@@ -750,7 +750,7 @@
       ]
     },
     {
-      "id": "pilzbefall",
+      "id": "pilzbefall", "theme": "sporen",
       "name": "Pilzbefall",
       "map": "aussenbezirk",
       "announce": "Pilzwesen schiessen aus dem Acker!",

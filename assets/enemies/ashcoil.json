@@ -127,8 +127,9 @@
         {"id": "hochofenatem", "name": "Hochofenatem", "kind": "area", "shape": "cone", "anim": "furnace_breath", "signature": true,
          "windup": 1.60, "cooldown": 17, "range": [0, 9.0], "radius": 10.5, "angle": 0.55, "damage": 2.5, "heat": 0.45,
          "pool": {"seconds": 7, "radius": 3.4, "damage": 0.40}},
-        {"id": "dampframme", "name": "Dampframme", "kind": "charge", "anim": "steam_charge", "opener": true,
-         "windup": 1.15, "travel": 0.60, "cooldown": 16, "range": [6.0, 14.0], "distance": 12, "radius": 2.2, "damage": 1.8, "knockback": 3.5, "heat": 0.25}
+        {"id": "glutschneise", "name": "Glutschneise", "kind": "charge", "anim": "steam_charge", "opener": true,
+         "windup": 1.15, "travel": 0.6, "cooldown": 16, "range": [6.0, 14.0], "distance": 12, "radius": 2.2, "damage": 1.4, "knockback": 1.5, "heat": 0.25,
+         "pool": {"seconds": 4, "radius": 2.4, "damage": 0.25}}
       ]
     },
     {

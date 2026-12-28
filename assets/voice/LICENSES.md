@@ -5,7 +5,7 @@ Das ist die einzige Ausnahme von der CC0-Regel in `assets/audio/LICENSES.md`.
 
 | Teil | Quelle | Lizenz |
 |---|---|---|
-| Stimmen entworfen (`tools/voice/references/*.wav`) | [Qwen3-TTS-12Hz-1.7B-VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign), nur aus der Beschreibung `voice` in `lines.json` | Apache 2.0 (Modell) |
+| Stimmen entworfen (`tools/voice/references/*.wav`) | [Qwen3-TTS-12Hz-1.7B-VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign), nur aus der Beschreibung `voice` in `lines.json`; `*_shout.wav` ist dieselbe Beschreibung, gerufen | Apache 2.0 (Modell) |
 | Zeilen gesprochen (`<stimme>/<zeile>_<n>.wav`) | [Qwen3-TTS-12Hz-1.7B-Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) mit der entworfenen Stimme als Vorlage | Apache 2.0 (Modell) |
 | Aussprache geprueft (nichts davon liegt im Spiel) | [whisper-small](https://huggingface.co/openai/whisper-small) | Apache 2.0 (Modell) |
 | Texte (`lines.json`) | fuer dieses Spiel geschrieben | wie das Projekt |

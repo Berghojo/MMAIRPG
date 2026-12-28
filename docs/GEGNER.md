@@ -45,7 +45,7 @@ Alle sechs Fraktionen (24 Gegner) sind fertig. **Rostbuben (Rustjack Scavengers)
 |---|---|---|---|
 | Schrottdieb | `junk_snatcher` | Gewoehnlich | lauert im Schrotthaufen, springt, wirft Schrott |
 | Spaeher | `lookout` | Spezialist | haelt Abstand, wirft Signalkristalle, legt Fallen, alarmiert |
-| Kesselbrecher | `boiler_bruiser` | Elite | Kesselschlag, Dampframme, Abdampf; Signatur Ueberdruckgebruell |
+| Kesselbrecher | `boiler_bruiser` | Elite | Kesselschlag, Kesselramme (danach sofort Abdampf: seitlich weg, dann in den Ruecken), Abdampf; Signatur Ueberdruckgebruell |
 | Schrottbaron | `scrap_baron` | Boss | Kanone, Schrottmagnet in Kesselbruch; Signatur Ueberdruck; Phasen bei 66 % und 33 % |
 
 **Moorzirkel (Mirebound Circle)**, Verlangsamung und Nachwachsen:
@@ -54,8 +54,8 @@ Alle sechs Fraktionen (24 Gegner) sind fertig. **Rostbuben (Rustjack Scavengers)
 |---|---|---|---|
 | Mooskappling | `mossling` | Gewoehnlich | lauert als Moospolster, springt, Sporenstoss hinterlaesst einen Pfuhl |
 | Schilfgaenger | `reedwalker` | Spezialist | haelt Abstand, Irrlichter und Schlickwuerfe, Wurzelschlingen, segnet verletzte Verbuendete |
-| Moorwaechter | `bog_guardian` | Elite | Moorstampfer, Sumpfatem, Schlammwalze; Signatur Wurzelschlaf (heilt sich gepanzert) |
-| Moorhueter | `mire_warden` | Boss | Laternenregen, Wurzelgriff in Moorfaust, ruft Kapplinge; Signaturen Wurzelflut und Herz des Moores; Phasen bei 70 % und 35 % |
+| Moorwaechter | `bog_guardian` | Elite | Moorstampfer, Sumpfatem, Schlammwelle (Ring, zieht heran: dicht dran oder ganz weg); Signatur Wurzelschlaf (heilt sich gepanzert) |
+| Moorhueter | `mire_warden` | Boss | Irrlichtfaecher (sieben langsame Lichter, durch die Luecken), Wurzelgriff in Moorfaust, ruft Kapplinge; Signaturen Wurzelflut und Herz des Moores; Phasen bei 70 % und 35 % |
 
 Alle vier wachsen nach, wenn sie einige Sekunden nicht getroffen werden, und heilen in ihren eigenen Pfuehlen: Gegner
 herauslocken und dranbleiben.
@@ -66,7 +66,7 @@ herauslocken und dranbleiben.
 |---|---|---|---|
 | Aschenkriecher | `ash_crawler` | Gewoehnlich | vierbeiniger Kessel: Rammstoss, Glutstoss mit Glutlache, Kesselsprung |
 | Patrouillenautomat | `patrol_automaton` | Spezialist | haelt Abstand, Glutbolzen und Salven, Kohleminen, Werksalarm |
-| Hochofenkoloss | `furnace_colossus` | Elite | Schlackenstampfer, Dampframme; Signatur Hochofenatem |
+| Hochofenkoloss | `furnace_colossus` | Elite | Schlackenstampfer, Glutschneise (die Bahn brennt nach); Signatur Hochofenatem |
 | Schmiedeherr | `forge_overlord` | Boss | Ambosshieb, Glutregen, Herzfeuer, Ring des Schmiedefeuers, ruft Kriecher; Signatur Kernentladung; Phasen bei 66 % und 33 % |
 
 Ihre Panzerung schluckt Schaden von vorn: in den Ruecken gehen oder warten. Jeder Angriff heizt den Kessel auf (oranger
@@ -79,7 +79,7 @@ Schmiedeherr entlaedt danach seinen Kern: rechtzeitig weglaufen.
 |---|---|---|---|
 | Akolyth | `covenant_acolyte` | Gewoehnlich | haelt Abstand, Seelenpfeile, Trauerlaterne mit Fluchlache, Schutzgebet |
 | Schattenritter | `shadow_knight` | Spezialist | Schattenklinge, Schattensprung, Fluchsiegel (Fallen), Seelenernte |
-| Bundwaechter | `covenant_sentinel` | Elite | Kolben, Schildstoss, Schutzwall, Sternsturm; Signatur Bannkreis |
+| Bundwaechter | `covenant_sentinel` | Elite | Kolben, Schildstoss, Schutzwall, Sternsturm (fuenf Sterne fallen); Signatur Bannkreis |
 | Erzbischof des Bundes | `covenant_archon` | Boss | Laternenstrahl und -regen, Fluchwelle, Bundessegen, ruft Akolythen; Signatur Letztes Urteil; Phasen bei 68 % und 35 % |
 
 Ihre Angriffe legen **Fluchmale** auf (violette Rauten ueber dem Lebensbalken): jedes Mal zehrt am Leben und laesst mehr
@@ -95,7 +95,7 @@ aus: Barriere brechen oder weglaufen.
 |---|---|---|---|
 | Deckmatrose | `sky_deckhand` | Gewoehnlich | Tauhieb, Enterhaken zieht heran, setzt mit einem Sprung ueber den Helden in seinen Ruecken |
 | Gleiterspaeher | `glider_scout` | Spezialist | hebt ab, Blendkugeln, Bombenteppich und Sturzflug aus der Luft, springt am Boden zurueck |
-| Entergardist | `boarding_guard` | Elite | Kolbenfaust, Dampframme, ruft Matrosen in Frachtkapseln; Signatur Deckbrecher |
+| Entergardist | `boarding_guard` | Elite | Kolbenfaust, Entersprung (landet und schlaegt nach), ruft Matrosen in Frachtkapseln; Signatur Deckbrecher |
 | Korsarenadmiral | `corsair_admiral` | Boss | Sphaerenhieb, Windschritt, Luftlandung, Fliegerstaffel; Signaturen Breitseite und Sturmanker; Phasen bei 66 % und 33 % |
 
 Der **Gleiter** schwebt gut zwei Meter hoch: Geschosse und Flaechen treffen ihn, Nahkampf nur im Sprung. Genug Schaden im
@@ -109,13 +109,49 @@ je Rufer).
 |---|---|---|---|
 | Zeitirrlicht | `time_wisp` | Gewoehnlich | schwebender Ringkoerper: Zeitsplitter, Nachhall (schlaegt zweimal ein), flackert auf Abstand |
 | Leerenwaechter | `void_sentinel` | Spezialist | Barriere, Phasenschritt hinter den Helden mit Leerenstoss, Sekundenfaecher, Zeitblase |
-| Zeitgolem | `time_golem` | Elite | Barriere, Stundenfaust, Zeitstrom, Rueckspulung; Signatur Echoschlag (dreimal dieselbe Stelle) |
+| Zeitgolem | `time_golem` | Elite | Barriere, Stundenfaust, Zeitstrom (die Bahn schlaegt zweimal), Rueckspulung; Signatur Echoschlag (dreimal dieselbe Stelle) |
 | Monarch der Chronophagen | `chronophage_monarch` | Boss | Zeigerhieb, Teleport, Glockenschlag, Stillstand, ruft Irrlichter; Signaturen Zeigersturz und Ungeschehen; Phasen bei 66 % und 33 % |
 
 **Teleporte** zeigen ihren Ankunftsort als violetten Kreis. **Echos** schlagen an derselben Stelle noch einmal ein, der
 dunklere Kreis bleibt so lange stehen. In einem **Zeitfeld** laufen eigene Abklingzeiten langsamer (Anzeige ZEIT STOCKT) und
 die des Dominiums schneller. Beim **Zurueckspulen** kehrt der Gegner an den Ort und zu dem Leben von vor vier Sekunden zurueck:
 seinen Schild rechtzeitig brechen verhindert es.
+
+## Themen: Angreifer passen zum Ereignis
+
+`assets/enemies/themes.json` legt Themen fest. Ein Ereignis, eine Stufe oder eine Welle nennt mit `"theme": "<id>"` eines davon
+(siehe [Weltereignisse](WELTEREIGNISSE.md)); die Angreifer dieser Welle und die von ihnen gerufenen Helfer tauschen dann ein
+bis zwei Faehigkeiten. Streifen und Ereignisse ohne Thema bleiben unveraendert. Leben, Werte, Grundangriff, Beute und
+Zusammensetzung des Trupps aendern sich nie.
+
+| Feld | Bedeutung |
+|---|---|
+| `id`, `name` | Kennung und Name |
+| `colour` | Farbe der Pfuehle und Schwaden dieses Themas |
+| `share` | Faktor auf den Schaden aller getauschten Faehigkeiten des Themas (0.3 bis 3) |
+| `motes` | `rise`, `size`, `rate`, `glow`: Schwaden um die Angreifer und ueber ihren Pfuehlen |
+| `overlays` | `enemy`, `replaces` (id der ersetzten Faehigkeit, nie der Grundangriff), `ability` (wie eine Faehigkeit), `share` (gemessener Ausgleich, 0.3 bis 3) |
+
+Die neue Faehigkeit erbt `cooldown`, `heat`, `minPhase`, `signature`, `opener`, `stance` und, wenn sie nichts eigenes nennt,
+`range`, `curse` und `ward`; `damage` darf sie nicht nennen. Der Lader rechnet den Schaden aus der ersetzten Faehigkeit
+(Treffer je Einsatz, Nachhall, Pfuhl), verlangt ein sichtbares Ausholen und lehnt zu starke Pfuehle ab. Weil Rechnung und
+Gefecht auseinanderliegen (Geschosse verfehlen, Fluchmale stapeln), stellen zwei Faktoren nach: `share` am Thema (an ganzen
+Wellen gemessen) und `share` am einzelnen Tausch. `MM_THEME_PROBE=1 mm_tests "Messprotokoll Themen"` laesst je ein Ereignis
+pro Thema an allen Orten mit und ohne Thema gegen einen laufenden Helden antreten (Ziel: 10 % Abweichung, dauert Minuten).
+Der Test `Gegner: kein Gegner mit Thema ...` ist nur eine weite Schranke fuer den einzelnen Gegner (0.4 bis 1.6), denn
+allein kaempft ein Gegner anders als im Trupp.
+`"fleeing": true` erlaubt eine Faehigkeit auch einem fliehenden Dieb.
+
+| Thema | Gegner: ersetzt -> neu |
+|---|---|
+| `sporen` | Mooskappling: Sporenstoss -> Sporenwolke; Schilfgaenger: Schlickwurf -> Wurzelschneise; Moorwaechter: Moorstampfer -> Wurzelkranz, Sumpfatem -> Sporenatem; Schrottdieb: Schrottwurf -> Sporensack |
+| `dampf` | Aschenkriecher: Glutstoss -> Dampfstoss; Patrouillenautomat: Glutsalve -> Bruehstrahl; Hochofenkoloss: Schlackenstampfer -> Ventilstoss; Schrottdieb: Schrottwurf -> Ventilwurf; Spaeher: Signalladung -> Leitungsbruch; Kesselbrecher: Abdampf -> Bruehwelle, Kesselschlag -> Ventilbruch |
+| `glut` | Aschenkriecher: Kesselsprung -> Glutsprung; Patrouillenautomat: Glutsalve -> Funkenregen; Hochofenkoloss: Schlackenstampfer -> Schlackenguss, Hochofenatem -> Funkensturm |
+| `kult` | Akolyth: Trauerlaterne -> Kerzenkreis; Schattenritter: Seelenernte -> Siegelschnitt; Bundwaechter: Bannkreis -> Grosses Siegel |
+| `maskerade` | Akolyth: Trauerlaterne -> Demaskierung; Schattenritter: Schattensprung -> Tanzschritt, Seelenernte -> Maskenwirbel; Bundwaechter: Bannkreis -> Maskenreigen |
+| `zeit` | Zeitirrlicht: Nachhall -> Echokette, Flackern -> Sekundensprung; Leerenwaechter: Sekundenfaecher -> Nachbildschnitt; Zeitgolem: Zeitstrom -> Uhrenschlag |
+| `entern` | Deckmatrose: Enterhaken -> Hakenschwarm; Gleiterspaeher: Bombenteppich -> Brandbomben; Entergardist: Deckbrecher -> Ankerwurf |
+| `diebe` | Schrottdieb: Schrottwurf -> Rauchbombe; Spaeher: Signalladung -> Blendrauch, Schnappfalle -> Stolperdraht; Deckmatrose: Enterhaken -> Schlingentopf |
 
 ## Streifen statt Lager
 

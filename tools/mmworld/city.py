@@ -580,9 +580,14 @@ def skybridge(d, p0, p1, y, style="baroque", covered=True):
     return n0, n1
 
 
+TREE_ROOT_DEPTH = 0.25
+
+
 def tree(d, x, z, size=1.0, y=None, kind="tree_a", yaw=0.0):
-    y = d.terrain.height(x, z) if y is None else y
-    d.instance(d.kit_glb("any", "prop_" + kind), (x, y - 0.25, z), yaw, "deco", (size, size, size))
+    if y is None:
+        y = d.terrain.height(x, z)
+        d.grounded.append((len(d.instances), TREE_ROOT_DEPTH))
+    d.instance(d.kit_glb("any", "prop_" + kind), (x, y - TREE_ROOT_DEPTH, z), yaw, "deco", (size, size, size))
     d.collider_cylinder(x, y, z, 0.24 * size, 2.6 * size)
 
 

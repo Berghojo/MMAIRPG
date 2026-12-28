@@ -10,6 +10,7 @@ MeshHandle MeshPool::add(const MeshData& m) {
     h.indexCount = uint32_t(m.indices.size());
     h.baseVertex = int32_t(vertices_.size());
     m.bounds(h.center, h.radius);
+    h.half = m.halfExtent(h.center);
     vertices_.insert(vertices_.end(), m.vertices.begin(), m.vertices.end());
     if (m.skin.size() == m.vertices.size()) skin_.insert(skin_.end(), m.skin.begin(), m.skin.end());
     else skin_.resize(vertices_.size());

@@ -25,6 +25,10 @@ constexpr float CHIMNEY_METRES = 170.0f;
 constexpr int PUFFS = 7, MOST_CHIMNEYS = 26;
 constexpr float PUFF_SECONDS = 7.5f;
 constexpr float CHIMNEY_TOP_SHARE = 0.85f;
+constexpr Vec3 STEAM_WORKS_STACKS[] = {{-25.0f, 96.0f, -14.0f}, {-9.0f, 84.0f, -16.0f}, {9.0f, 90.0f, -16.0f}, {25.0f, 74.0f, -14.0f}};
+constexpr int STACK_PUFFS = 14;
+constexpr float STACK_PUFF_SECONDS = 26.0f, STACK_RISE = 34.0f, STACK_DRIFT = 46.0f, STACK_PUFF_START = 2.2f, STACK_PUFF_GROWTH = 11.0f;
+constexpr float STACK_METRES = 1300.0f, STACK_THICKNESS = 0.55f;
 
 constexpr float WINDOW_METRES = 85.0f, WINDOW_REFRESH_METRES = 6.0f;
 constexpr float WINDOW_WALL_LEAST = 5.0f, WINDOW_WALL_EACH = 9.0f;
@@ -127,8 +131,11 @@ void Game::collectChimneys() {
     if (chimneysKnown_ == map_.id) return;
     chimneysKnown_ = map_.id;
     chimneys_.clear();
+    stacks_.clear();
     if (!authoredMap_.loaded) return;
     for (const AuthoredProp& p : authoredMap_.scene.props) {
+        if (p.visible && p.glb.ends_with("/prop_steam_works.glb"))
+            for (const Vec3& mouth : STEAM_WORKS_STACKS) stacks_.push_back(p.pos + Quat::axisAngle({0, 1, 0}, p.rotEuler.y).rotate(mouth));
         if (!p.visible || p.lod == LOD_SHELL || p.lod == LOD_INTERIOR || p.glb.find("/chimney.glb") == std::string::npos) continue;
         const UploadedGlb* model = pbrBank_.find(p.glb);
         if (!model || model->parts.empty()) continue;
@@ -163,6 +170,25 @@ void Game::addChimneySmoke() {
             const Vec3 at = mouth + Vec3{env_.windDir.x * t * t * 5.5f + curl, 0.3f + t * 6.5f, env_.windDir.y * t * t * 5.5f - curl};
             const float grey = 0.30f + 0.30f * t;
             ambientParticles_.push_back({at, 0.35f + 1.5f * t, Vec3{1.0f, 0.97f, 0.94f} * (grey * day), 0.42f * fade * std::min(1.0f, t * 8.0f) * (1.0f - t), false});
+        }
+    }
+}
+
+void Game::addStackSmoke() {
+    const float time = float(window_.time());
+    const float day = std::clamp(env_.sunDir.y * 3.0f + 0.25f, 0.10f, 1.0f) * env_.sunlight;
+    for (size_t s = 0; s < stacks_.size(); ++s) {
+        const float distance = length(stacks_[s] - camera_.eye);
+        const float reach = STACK_RISE + STACK_DRIFT;
+        if (distance > STACK_METRES || !camera_.frustum.sphereVisible(stacks_[s], reach)) continue;
+        const float fade = 1.0f - smoothstep(STACK_METRES * 0.7f, STACK_METRES, distance);
+        for (int i = 0; i < STACK_PUFFS; ++i) {
+            const float t = std::fmod(time / STACK_PUFF_SECONDS + (float(i) + unitHash(93, int(s), i) * 0.6f) / float(STACK_PUFFS), 1.0f);
+            const float curl = std::sin(float(i) * 2.3f + float(s) * 1.7f) * 3.0f * t;
+            const Vec3 at = stacks_[s] + Vec3{env_.windDir.x * t * STACK_DRIFT + curl, 1.0f + std::sqrt(t) * STACK_RISE, env_.windDir.y * t * STACK_DRIFT - curl};
+            const float grey = 0.34f + 0.30f * t;
+            ambientParticles_.push_back({at, STACK_PUFF_START + STACK_PUFF_GROWTH * t, Vec3{1.0f, 0.95f, 0.90f} * (grey * day),
+                                         STACK_THICKNESS * fade * std::min(1.0f, t * 12.0f) * (1.0f - t), false});
         }
     }
 }
@@ -323,6 +349,7 @@ void Game::addTownLife(float dt) {
     addBirds(dt);
     if (sim_->run().active) return;
     addChimneySmoke();
+    addStackSmoke();
     addWindowLight();
     addSpores();
 }

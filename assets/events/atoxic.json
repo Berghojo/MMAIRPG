@@ -1,7 +1,7 @@
 {
   "events": [
     {
-      "id": "kuehlkreislauf",
+      "id": "kuehlkreislauf", "theme": "dampf",
       "name": "Der Reaktor kocht",
       "map": "atoxic",
       "announce": "Reaktoralarm! Der Kuehlkreislauf steht!",
@@ -21,7 +21,7 @@
       ]
     },
     {
-      "id": "sporenbruch",
+      "id": "sporenbruch", "theme": "sporen",
       "name": "Sporenbruch",
       "map": "atoxic",
       "announce": "Die Zuchtbecken sind geborsten! Das Moor waechst in die Stadt!",
@@ -62,7 +62,7 @@
       ]
     },
     {
-      "id": "bohrkern",
+      "id": "bohrkern", "theme": "sporen",
       "name": "Der Bohrkern",
       "map": "atoxic",
       "announce": "Ein Bohrkern aus der Tiefe muss ins Labor!",
@@ -82,7 +82,7 @@
       ]
     },
     {
-      "id": "gegengift",
+      "id": "gegengift", "theme": "sporen",
       "name": "Gegengift",
       "map": "atoxic",
       "announce": "Das Gegengift muss ziehen. Lasst nichts hinein, was Wurzeln hat!",
@@ -162,7 +162,7 @@
       ]
     },
     {
-      "id": "kuehlpumpen",
+      "id": "kuehlpumpen", "theme": "dampf",
       "name": "Die Kuehlpumpen stehen",
       "map": "atoxic",
       "announce": "Ohne Kuehlung haelt der Kern keine Stunde!",
@@ -278,7 +278,7 @@
       ]
     },
     {
-      "id": "bauteile_sichern",
+      "id": "bauteile_sichern", "theme": "glut",
       "name": "Heisse Bauteile",
       "map": "atoxic",
       "announce": "Die Bauteile gluehen nach. Kuehlt sie!",
@@ -776,7 +776,7 @@
       ]
     },
     {
-      "id": "ueberlastung",
+      "id": "ueberlastung", "theme": "dampf",
       "name": "Kritische Ueberlast",
       "map": "atoxic",
       "announce": "Die Verteilerkammer haelt nicht mehr lange!",

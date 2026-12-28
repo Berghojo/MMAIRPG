@@ -38,6 +38,7 @@ add_library(mm_core STATIC
   engine/gfx/font_atlas.cpp
   engine/terrain/heightfield.cpp
   engine/world/mesh_collision.cpp
+  engine/world/bounce_bake.cpp
   engine/world/terrain_grid.cpp
   engine/world/navmesh.cpp
   engine/world/authored_scene.cpp
@@ -248,10 +249,12 @@ if(MM_BUILD_CLIENT)
     engine/render/texture_stream.cpp
     engine/render/atmosphere.cpp
     engine/render/gaslight.cpp
+    engine/render/bounce_field.cpp
     engine/render/vegetation.cpp
     engine/render/static_props.cpp
     engine/render/grass.cpp
     engine/render/renderer.cpp
+    engine/render/renderer_pbr.cpp
     engine/terrain/terrain_renderer.cpp
     engine/platform/window.cpp
     engine/platform/failure_report.cpp

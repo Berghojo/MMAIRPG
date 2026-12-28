@@ -5,6 +5,7 @@
 #include <exception>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #include "engine/core/rng.hpp"
 #include "engine/render/art_style.hpp"
@@ -469,6 +470,14 @@ Args parse(int argc, char** argv) {
     return a;
 }
 
+double steadyFrameMs(std::vector<double> frameMs) {
+    frameMs.erase(frameMs.begin(), frameMs.begin() + std::ptrdiff_t(frameMs.size() / 2));
+    if (frameMs.empty()) return 0;
+    const auto middle = frameMs.begin() + std::ptrdiff_t(frameMs.size() / 2);
+    std::nth_element(frameMs.begin(), middle, frameMs.end());
+    return *middle;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -549,6 +558,9 @@ int main(int argc, char** argv) {
         if (args.visitPatrol && !game.visitPatrol()) std::fprintf(stderr, "Keine ziehende Streife in der Naehe; laengeren --vorlauf versuchen\n");
         if (headless) {
             double cpuMs = 0;
+            std::vector<double> frameMs;
+            frameMs.reserve(size_t(std::max(args.frames, 0)));
+            auto lastFrame = std::chrono::steady_clock::now();
             const std::string stem = args.screenshot.size() > 4 ? args.screenshot.substr(0, args.screenshot.size() - 4) : args.screenshot;
             for (int f = 0; f < args.frames; ++f) {
                 window.pollEvents();
@@ -557,6 +569,8 @@ int main(int argc, char** argv) {
                 if (f + 1 == args.frames) game.finishTextureStreaming();  // the screenshot shows final texture resolution
                 game.update(STEP);
                 const auto t0 = std::chrono::steady_clock::now();
+                frameMs.push_back(std::chrono::duration<double, std::milli>(t0 - lastFrame).count());
+                lastFrame = t0;
                 game.render(STEP);
                 cpuMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
                 if (const int k = f - (args.frames - args.sequence); k >= 0 && f + 1 < args.frames) {
@@ -572,7 +586,7 @@ int main(int argc, char** argv) {
             const auto px = window.readPixels(w, h);
             if (!mm::writePng(args.screenshot, w, h, px)) throw std::runtime_error("PNG konnte nicht geschrieben werden");
             std::printf("Screenshot %s (%dx%d), %.1f ms/Frame (Software-GL)\n", args.screenshot.c_str(), w, h, cpuMs / args.frames);
-            if (args.profiler) std::printf("%s", game.profileReport().c_str());
+            if (args.profiler) std::printf("Bildabstand %.2f ms (Median der letzten Haelfte)\n%s", steadyFrameMs(frameMs), game.profileReport().c_str());
             return 0;
         }
 

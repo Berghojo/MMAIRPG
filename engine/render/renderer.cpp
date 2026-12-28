@@ -9,6 +9,7 @@
 
 #include "engine/render/shaders_mesh.hpp"
 #include "engine/render/shaders_city.hpp"
+#include "engine/render/shaders_cull.hpp"
 #include "engine/render/shaders_pbr.hpp"
 #include "engine/render/shaders_effects.hpp"
 #include "engine/render/shaders_post.hpp"
@@ -34,22 +35,8 @@ float halton(uint32_t idx, uint32_t base) {
     return r;
 }
 
-Mat4 normalMatrixFromAffine(const Mat4& m) {
-    const Vec3 c0{m(0, 0), m(1, 0), m(2, 0)};
-    const Vec3 c1{m(0, 1), m(1, 1), m(2, 1)};
-    const Vec3 c2{m(0, 2), m(1, 2), m(2, 2)};
-    const Vec3 n0 = cross(c1, c2);
-    const Vec3 n1 = cross(c2, c0);
-    const Vec3 n2 = cross(c0, c1);
-    const float det = dot(c0, n0);
-    const float invDet = std::abs(det) > 1e-12f ? 1.0f / det : 0.0f;
-    return Mat4{n0.x * invDet, n0.y * invDet, n0.z * invDet, 0.0f,
-                n1.x * invDet, n1.y * invDet, n1.z * invDet, 0.0f,
-                n2.x * invDet, n2.y * invDet, n2.z * invDet, 0.0f,
-                0.0f,          0.0f,          0.0f,          1.0f};
-}
-
 constexpr float OVERCAST_CLOUDS = 0.55f;
+constexpr float DUSK_CALM = 0.35f, DUSK_BEGINS = 0.24f, DUSK_FULL = 0.04f;
 
 Environment styledEnvironment(Environment env, const ArtStyle& style) {
     env.fogDensity *= styledFogDensity(style, env.sunDir.y);
@@ -226,6 +213,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     ibl_ = std::make_unique<IblEnvironment>();
     pbrMaterials_ = std::make_unique<PbrMaterialLibrary>();
     gaslight_ = std::make_unique<Gaslight>();
+    bounce_ = std::make_unique<BounceField>(jobs);
     ring_ = std::make_unique<RingBuffer>(192u << 20, 3);
     setReflectionProbes({});
 
@@ -261,6 +249,9 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     dynShadow_ = std::make_unique<Shader>(dynamicVS(true), EMPTY_FS, "dynamic-shadow");
     pbrMain_ = std::make_unique<Shader>(pbrVS(false), PBR_FS, "pbr");
     pbrShadow_ = std::make_unique<Shader>(pbrVS(true), PBR_SHADOW_FS, "pbr-shadow");
+    pbrShadowSolid_ = std::make_unique<Shader>(pbrVS(true), EMPTY_FS, "pbr-shadow-solid");
+    farthestDepth_s_ = std::make_unique<Shader>(ComputeSource{FARTHEST_DEPTH_CS}, "farthest-depth");
+    occlusionCull_ = std::make_unique<Shader>(ComputeSource{OCCLUSION_CULL_CS}, "occlusion-cull");
     pbrGlass_ = std::make_unique<Shader>(pbrVS(false), PBR_GLASS_FS, "pbr-glass");
 
     gl::CreateVertexArrays(1, &emptyVao_);
@@ -299,6 +290,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     gl::EnableVertexArrayAttrib(pbrVao_, 7);
     gl::VertexArrayAttribFormat(pbrVao_, 7, 4, gl::UNSIGNED_BYTE, gl::TRUE_, 4);
     gl::VertexArrayAttribBinding(pbrVao_, 7, 2);
+    createPbrBuffers();
 
     quad_ = createUnitQuad();
     gl::CreateVertexArrays(1, &particleVao_);
@@ -403,9 +395,12 @@ void Renderer::createShadowMap(int size) {
     forceCascades_ = true;
 }
 
-void Renderer::createTargets(int w, int h) {
+void Renderer::createTargets(int w, int h, int postW, int postH) {
     width_ = w;
     height_ = h;
+    postWidth_ = postW;
+    postHeight_ = postH;
+    createFarthestDepth(w, h);
     aoCleared_ = false;
     direct_ = makeTarget(w, h, gl::RGBA16F);
     ambient_ = makeTarget(w, h, gl::R11F_G11F_B10F);
@@ -431,18 +426,19 @@ void Renderer::createTargets(int w, int h) {
     resolved_ = makeTarget(w, h, gl::RGBA16F);
     sceneCopy_ = makeTarget(w, h, gl::RGBA16F);
     for (int i = 0; i < 2; ++i) {
-        taaHistory_[size_t(i)] = makeTarget(w, h, gl::RGBA16F);
+        taaHistory_[size_t(i)] = makeTarget(postW, postH, gl::RGBA16F);
         taaFbo_[size_t(i)] = std::make_unique<FrameTarget>();
         taaFbo_[size_t(i)]->attachColor(0, taaHistory_[size_t(i)]);
         taaFbo_[size_t(i)]->setDrawBuffer(true);
     }
     taaValid_ = false;
     lum_ = makeTarget(LUM_SIZE, LUM_SIZE, gl::R16F, gl::LINEAR, 9);
-    ldr_ = makeTarget(w, h, gl::RGBA16F);  // quantised to 8 bit (dithered) only at output resolution
+    ldr_ = makeTarget(postW, postH, gl::RGBA16F);
+    lens_ = makeTarget(postW, postH, gl::RGBA16F);
     bloom_.clear();
     bloomFbo_.clear();
     for (int i = 0; i < BLOOM_LEVELS; ++i) {
-        bloom_.push_back(makeTarget(std::max(1, w >> (i + 1)), std::max(1, h >> (i + 1)), gl::R11F_G11F_B10F));
+        bloom_.push_back(makeTarget(std::max(1, postW >> (i + 1)), std::max(1, postH >> (i + 1)), gl::R11F_G11F_B10F));
         auto f = std::make_unique<FrameTarget>();
         f->attachColor(0, bloom_.back());
         f->setDrawBuffer(true);
@@ -480,6 +476,9 @@ void Renderer::createTargets(int w, int h) {
     lumFbo_ = std::make_unique<FrameTarget>();
     lumFbo_->attachColor(0, lum_);
     lumFbo_->setDrawBuffer(true);
+    lensFbo_ = std::make_unique<FrameTarget>();
+    lensFbo_->attachColor(0, lens_);
+    lensFbo_->setDrawBuffer(true);
     ldrFbo_ = std::make_unique<FrameTarget>();
     ldrFbo_->attachColor(0, ldr_);
     ldrFbo_->setDrawBuffer(true);
@@ -560,9 +559,16 @@ int Renderer::internalExtent(int outputExtent) const {
     return std::max(16, int(std::lround(float(outputExtent) * scale)));
 }
 
+uint32_t Renderer::jitterPhases(const FrameState& f) {
+    constexpr uint32_t NATIVE_PHASES = 8, MOST_PHASES = 64;
+    const float outputPixelsPerSample = float(f.postW) * float(f.postH) / (float(f.w) * float(f.h));
+    return std::clamp(uint32_t(std::lround(float(NATIVE_PHASES) * outputPixelsPerSample)), NATIVE_PHASES, MOST_PHASES);
+}
+
+float Renderer::textureMipBias() const { return std::log2(float(width_) / float(postWidth_)); }
+
 void Renderer::render(Camera& cam, const Environment& unstyledEnv, float dt, const std::vector<DynamicInstance>& dynamic,
                       const std::vector<Particle>& particles, int outW, int outH) {
-    cpu_.beginFrame();
     gpuStats.reset();
     timers_.beginFrame();
     ++frame_;
@@ -571,13 +577,18 @@ void Renderer::render(Camera& cam, const Environment& unstyledEnv, float dt, con
     f.outW = outW, f.outH = outH, f.dt = dt;
     f.w = internalExtent(outW);
     f.h = internalExtent(outH);
-    if (f.w != width_ || f.h != height_) {
-        createTargets(f.w, f.h);
+    f.postW = settings.taaOn() ? outW : f.w;
+    f.postH = settings.taaOn() ? outH : f.h;
+    if (f.w != width_ || f.h != height_ || f.postW != postWidth_ || f.postH != postHeight_) {
+        createTargets(f.w, f.h, f.postW, f.postH);
         forceCascades_ = true;
     }
-    ring_->beginFrame();
+    {
+        CpuScope s(cpu_, "Warten auf GPU");
+        ring_->beginFrame();
+    }
     if (settings.taaOn()) {
-        const uint32_t k = uint32_t(frame_ % 8u) + 1u;
+        const uint32_t k = uint32_t(frame_ % jitterPhases(f)) + 1u;
         cam.jitter = {(halton(k, 2u) - 0.5f) * 2.0f / float(f.w), (halton(k, 3u) - 0.5f) * 2.0f / float(f.h)};
     } else {
         cam.jitter = {0.0f, 0.0f};
@@ -621,6 +632,7 @@ void Renderer::render(Camera& cam, const Environment& unstyledEnv, float dt, con
     stats_.vegetationInstances = vegetation_->instanceCount();
     stats_.vegetationCells = vegetation_->cellCount();
     cpu_.endFrame();
+    cpu_.beginFrame();
 }
 
 void Renderer::applySettings() {
@@ -646,6 +658,7 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
         lightColor = Vec3{0.085f, 0.135f, 0.255f} * f.night;
     }
     lightColor = lightColor * env.sunlight;
+    f.dusk = settings.studio ? 0.0f : std::clamp((DUSK_BEGINS - env.sunDir.y) / (DUSK_BEGINS - DUSK_FULL), 0.0f, 1.0f);
     computeCascades(cam, lightDir);
     // double: a float accumulator loses the frame step after hours (ULP 8 ms at 18 h) and the wind stutters
     time_ += double(f.dt);
@@ -653,6 +666,7 @@ void Renderer::uploadFrameUniforms(const Camera& cam, const Environment& env, Fr
 
     const bool volumetricSun = settings.shadowsOn() && settings.shadowPcfTaps >= 8 && !settings.studio && !settings.playtestLighting;
     gaslight_->configure(settings.gaslight, env.haze, volumetricSun);
+    f.lampLevel = env.lampLevel;
     f.gasLights = !settings.studio && !settings.playtestLighting && gaslight_->lightsActive(dynamicLights.size(), env.lampLevel);
     f.gasHaze = !settings.studio && !settings.playtestLighting && gaslight_->hazeActive() && (f.gasLights || volumetricSun);
     f.city = city_ && settings.city && !settings.studio && !settings.authoredScene;
@@ -826,6 +840,13 @@ void Renderer::setReflectionProbes(const std::vector<ReflectionProbe>& probes) {
     probeSsbo_ = Buffer(buf.size() * sizeof(Vec4), buf.data(), gl::DYNAMIC_STORAGE_BIT);
 }
 
+void Renderer::setBounceUniforms(Shader& shader, float lampLevel) const {
+    const bool on = settings.bounceLight && bounce_->active() && !settings.studio && !settings.playtestLighting;
+    bounce_->bind();
+    const Vec3 centre = bounce_->centre();
+    shader.setVec4("u_bounceCentre", centre.x, centre.z, bounceSlice, on ? 1.0f : 0.0f).setFloat("u_bounceLamps", lampLevel);
+}
+
 void Renderer::setIblConfig(Vec3 groundBounce, float intensity) {
     iblBounce_ = groundBounce;
     iblIntensity_ = intensity;
@@ -862,207 +883,6 @@ void Renderer::rebindMeshPool() {
     }
     if (city_) city_->rebindPool(meshes_);
     if (vegetation_) vegetation_->rebindPool();
-}
-
-void Renderer::preparePbr() {
-    pbrMaterials_->uploadMaterialBuffer();
-    auto shadowBounds = [](const PbrDrawItem& d, const MeshHandle& m, Vec3& center, float& radius) {
-        if (d.boundsRadius > 0.0f) {
-            center = d.boundsCenter;
-            radius = d.boundsRadius;
-            return;
-        }
-        if (d.boneBase >= 0 || m.radius <= 0.0f) {
-            radius = -1.0f;
-            return;
-        }
-        center = d.model.transformPoint(m.center);
-        const float sx = d.model.m[0] * d.model.m[0] + d.model.m[1] * d.model.m[1] + d.model.m[2] * d.model.m[2];
-        const float sy = d.model.m[4] * d.model.m[4] + d.model.m[5] * d.model.m[5] + d.model.m[6] * d.model.m[6];
-        const float sz = d.model.m[8] * d.model.m[8] + d.model.m[9] * d.model.m[9] + d.model.m[10] * d.model.m[10];
-        radius = m.radius * std::sqrt(std::max({sx, sy, sz}));
-    };
-    auto buildList = [&](PbrPass pass, const Frustum* shadowFrustum, std::vector<PbrInstanceGpu>& instOut, std::vector<PbrBatch>& batchesOut,
-                         size_t& offsetOut) {
-        const bool shadow = pass == PbrPass::Shadow;
-        auto& sorted = pbrSortedScratch_;
-        sorted.clear();
-        sorted.reserve(pbrItems.size() + staticPbrScene.size());
-        auto meshOf = [shadow](const PbrDrawItem* d) -> const MeshHandle& {
-            return (shadow && d->shadowMesh.indexCount > 0) ? d->shadowMesh : d->mesh;
-        };
-        auto pushList = [&](const std::vector<PbrDrawItem>& items) {
-            for (const PbrDrawItem& d : items) {
-                if (d.mesh.indexCount == 0) continue;
-                if (shadow) {
-                    if (!d.castsShadow) continue;
-                } else if (d.shadowOnly) {
-                    continue;
-                }
-                const bool blended = pbrMaterials_->material(d.materialId).gpu.alphaMode == 2u;
-                if (blended != (pass == PbrPass::Glass)) continue;
-                if (shadowFrustum) {
-                    Vec3 c;
-                    float r = -1.0f;
-                    shadowBounds(d, meshOf(&d), c, r);
-                    if (r > 0.0f && !shadowFrustum->sphereVisible(c, r)) continue;
-                }
-                sorted.push_back(&d);
-            }
-        };
-        if (!settings.studio) pushList(staticPbrScene);
-        pushList(pbrItems);
-
-        std::sort(sorted.begin(), sorted.end(), [&](const PbrDrawItem* a, const PbrDrawItem* b) {
-            const PbrMaterialBinding& ma = pbrMaterials_->material(a->materialId);
-            const PbrMaterialBinding& mb = pbrMaterials_->material(b->materialId);
-            if (shadow) {
-                const uint32_t ka = (ma.gpu.alphaMode << 24) | (ma.gpu.alphaMode == 1u ? (a->materialId & 0xffffffu) : 0u);
-                const uint32_t kb = (mb.gpu.alphaMode << 24) | (mb.gpu.alphaMode == 1u ? (b->materialId & 0xffffffu) : 0u);
-                if (ka != kb) return ka < kb;
-                return meshOf(a).firstIndex < meshOf(b).firstIndex;
-            }
-            const uint32_t ka = (ma.gpu.alphaMode << 24) | (uint32_t(a->isCharacter) << 23) | (a->materialId & 0x7fffffu);
-            const uint32_t kb = (mb.gpu.alphaMode << 24) | (uint32_t(b->isCharacter) << 23) | (b->materialId & 0x7fffffu);
-            if (ka != kb) return ka < kb;
-            return meshOf(a).firstIndex < meshOf(b).firstIndex;
-        });
-
-        instOut.clear();
-        instOut.reserve(sorted.size());
-        batchesOut.clear();
-        const size_t matCount = pbrMaterials_->materialCount();
-        for (size_t i = 0; i < sorted.size();) {
-            const PbrDrawItem* first = sorted[i];
-            const MeshHandle& mh = meshOf(first);
-            const PbrMaterialBinding& matB = pbrMaterials_->material(first->materialId);
-            const uint8_t alphaMode = uint8_t(matB.gpu.alphaMode);
-            const bool mergeOpaqueShadow = shadow && alphaMode == 0u;
-            const uint32_t firstInst = uint32_t(instOut.size());
-            size_t j = i;
-            while (j < sorted.size()) {
-                const PbrDrawItem* cur = sorted[j];
-                const MeshHandle& cm = meshOf(cur);
-                if (cm.firstIndex != mh.firstIndex || cm.baseVertex != mh.baseVertex) break;
-                if (mergeOpaqueShadow) {
-                    if (pbrMaterials_->material(cur->materialId).gpu.alphaMode != 0u) break;
-                } else if (cur->materialId != first->materialId || (!shadow && cur->isCharacter != first->isCharacter)) {
-                    break;
-                }
-                PbrInstanceGpu gpu{};
-                gpu.model = cur->model;
-                if (!shadow && cur->boneBase < 0) gpu.normalMat = normalMatrixFromAffine(cur->model);
-                if (!shadow) {
-                    gpu.dye0 = v4(cur->dyeColors[0], 1.0f);
-                    gpu.dye1 = v4(cur->dyeColors[1], 1.0f);
-                    gpu.dye2 = v4(cur->dyeColors[2], 1.0f);
-                    gpu.dye3 = v4(cur->dyeColors[3], 1.0f);
-                    gpu.dyeMaskBits = int32_t(cur->dyeMask);
-                }
-                gpu.boneBase = int32_t(cur->boneBase);
-                gpu.materialIdx = int32_t(cur->materialId < matCount ? cur->materialId : 0u);
-                gpu.flags = int32_t(cur->flags | (uint32_t(cur->ruin) << 8));
-                instOut.push_back(gpu);
-                ++j;
-            }
-            batchesOut.push_back({mh, first->materialId, firstInst, uint32_t(j - i), matB.gpu.doubleSided != 0, first->isCharacter, alphaMode});
-            i = j;
-        }
-        offsetOut = instOut.empty() ? 0 : ring_->push(instOut);
-    };
-    buildList(PbrPass::Main, nullptr, pbrMainInst_, pbrMainBatches_, pbrMainOffset_);
-    buildList(PbrPass::Glass, nullptr, pbrGlassInst_, pbrGlassBatches_, pbrGlassOffset_);
-    for (int c = 0; c < CASCADES; ++c) {
-        const size_t ci = size_t(c);
-        if (settings.shadowsOn() && (stats_.cascadesUpdated & (1 << c))) {
-            buildList(PbrPass::Shadow, &cascadeFrustum_[ci], pbrShadowInst_[ci], pbrShadowBatches_[ci], pbrShadowOffset_[ci]);
-        } else {
-            pbrShadowInst_[ci].clear();
-            pbrShadowBatches_[ci].clear();
-            pbrShadowOffset_[ci] = 0;
-        }
-    }
-}
-
-void Renderer::applyRuins(Shader& shader) const {
-    const int count = std::min(int(ruins.size()), MAX_RUINS);
-    shader.setInt("u_ruinCount", count);
-    if (count == 0) return;
-    std::array<Vec4, MAX_RUINS> area, cut, turn;
-    for (int i = 0; i < count; ++i) {
-        const RuinCut& r = ruins[size_t(i)];
-        area[size_t(i)] = {r.at.x, r.at.y, r.half.x, r.half.y};
-        cut[size_t(i)] = {r.level, r.roughness, r.corners, r.base};
-        turn[size_t(i)] = {std::sin(r.yaw), std::cos(r.yaw), r.lean.x, r.lean.y};
-    }
-    shader.setVec4Array("u_ruinArea", &area[0].x, count);
-    shader.setVec4Array("u_ruinCut", &cut[0].x, count);
-    shader.setVec4Array("u_ruinTurn", &turn[0].x, count);
-}
-
-void Renderer::drawPbrBatches(const std::vector<PbrBatch>& batches, const std::vector<PbrInstanceGpu>& instVec, size_t instanceBufferOffset,
-                              PbrPass pass) {
-    if (batches.empty() || instVec.empty()) return;
-    const bool shadow = pass == PbrPass::Shadow;
-    const bool glass = pass == PbrPass::Glass;
-    gl::BindBufferRange(gl::SHADER_STORAGE_BUFFER, 12, ring_->id(), gl::GLintptr(instanceBufferOffset),
-                        gl::GLsizeiptr(instVec.size() * sizeof(PbrInstanceGpu)));
-    pbrMaterials_->gpuBuffer().bindBase(gl::SHADER_STORAGE_BUFFER, 13);
-    if (pass == PbrPass::Main) probeSsbo_.bindBase(gl::SHADER_STORAGE_BUFFER, 14);
-    gl::BindVertexArray(pbrVao_);
-
-    Shader& sh = shadow ? *pbrShadow_ : glass ? *pbrGlass_ : *pbrMain_;
-    applyRuins(sh);
-    uint32_t boundMat = UINT32_MAX;
-    uint32_t boundShadowBase = UINT32_MAX;
-    std::array<uint32_t, 5> boundTex{UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX};
-    bool curDouble = false;
-    int curChar = -1;
-    for (const PbrBatch& b : batches) {
-        if (shadow) {
-            if (b.alphaMode == 1u && b.materialId != boundMat) {
-                boundMat = b.materialId;
-                pbrMaterials_->bindBaseColorCached(boundMat, boundShadowBase);
-            }
-        } else if (b.materialId != boundMat) {
-            boundMat = b.materialId;
-            pbrMaterials_->bindMaterialTexturesCached(boundMat, boundTex, glass);
-        }
-        if (pass == PbrPass::Main && b.doubleSided != curDouble) {
-            curDouble = b.doubleSided;
-            if (curDouble) gl::Disable(gl::CULL_FACE);
-            else gl::Enable(gl::CULL_FACE);
-        }
-        if (pass == PbrPass::Main && int(b.isCharacter) != curChar) {
-            curChar = int(b.isCharacter);
-            sh.setInt("u_isCharacterPass", curChar);
-        }
-        sh.setInt("u_instanceIndex", int(b.firstInstance));
-        gl::DrawElementsInstancedBaseVertexBaseInstance(gl::TRIANGLES, gl::GLsizei(b.mesh.indexCount), gl::UNSIGNED_INT,
-                                                        reinterpret_cast<const void*>(size_t(b.mesh.firstIndex) * sizeof(uint32_t)),
-                                                        gl::GLsizei(b.instanceCount), b.mesh.baseVertex, 0);
-        gpuStats.drawCalls++;
-        gpuStats.triangles += int64_t(b.mesh.indexCount / 3) * int64_t(b.instanceCount);
-    }
-    if (pass == PbrPass::Main && curDouble) gl::Enable(gl::CULL_FACE);
-}
-
-void Renderer::drawGlass(const FrameState& f) {
-    if (pbrGlassBatches_.empty()) return;
-    gl::DepthMask(gl::FALSE_);
-    gl::Disable(gl::CULL_FACE);
-    gl::Enable(gl::BLEND);
-    gl::BlendFunc(gl::ONE, gl::SRC1_COLOR);
-    ibl_->irradiance().bind(5);
-    ibl_->prefilter().bind(8);
-    pbrGlass_->use()
-        .setFloat("u_glassInterior", settings.glassInteriorDistance)
-        .setFloat("u_authoredSky", usesCustomSky() ? customSkyGain_ * (1.0f - 0.78f * f.night) : 0.0f);
-    drawPbrBatches(pbrGlassBatches_, pbrGlassInst_, pbrGlassOffset_, PbrPass::Glass);
-    if (skinLayers_ > 0) skinDetail_.bind(5);
-    terrain_->materials().aux.bind(8);
-    depthCopy_.bind(3);
-    sceneCopy_.bind(4);
 }
 
 void Renderer::runCompute(const Camera& cam, const Environment& env, const FrameState& f) {
@@ -1145,11 +965,7 @@ void Renderer::renderShadows(const FrameState& f) {
             dynShadow_->use().setMat4("u_lightViewProj", lm);
             drawDynamic(sh, 0, sh.cmds.size(), sh.tris);
         }
-        const size_t ci = size_t(i);
-        if (!pbrShadowBatches_[ci].empty()) {
-            pbrShadow_->use().setMat4("u_lightViewProj", lm);
-            drawPbrBatches(pbrShadowBatches_[ci], pbrShadowInst_[ci], pbrShadowOffset_[ci], PbrPass::Shadow);
-        }
+        drawPbrShadow(pbrShadowList_[size_t(i)], lm);
     }
     gl::Disable(gl::POLYGON_OFFSET_FILL);
     gl::Disable(gl::DEPTH_CLAMP);
@@ -1198,6 +1014,8 @@ void Renderer::renderScene(const Camera& cam, const FrameState& f) {
         }
         const int hasPrevBones = (taaValid_ && prevBones_.size() == bones.size() && !bones.empty()) ? 1 : 0;
         dynMain_->use().setInt("u_underwearLayers", skinUnderwearLayers_);
+        setBounceUniforms(*dynMain_, f.lampLevel);
+        dynMain_->setFloat("u_figureFill", settings.studio ? 0.0f : f.dusk);
         dynMain_->setInt("u_facePaintLayers", facePaintLayers_);
         dynMain_->setInt("u_faceReliefLayers", faceReliefLayers_);
         dynMain_->setInt("u_headPaintLayers", headPaintLayers_);
@@ -1208,20 +1026,10 @@ void Renderer::renderScene(const Camera& cam, const FrameState& f) {
         gl::Disable(gl::CULL_FACE);
         drawDynamic(dynMainList_, dynMainList_.firstTwoSided, dynMainList_.cmds.size(), 0);
         gl::Enable(gl::CULL_FACE);
-        if (!pbrMainBatches_.empty()) {
-            ibl_->irradiance().bind(5);
-            ibl_->prefilter().bind(8);
-            ibl_->brdfLut().bind(9);
-            pbrMain_->use()
-                .setVec4("u_cameraCutaway", cameraCutaway.x, cameraCutaway.y, cameraCutaway.z, cameraCutaway.w)
-                .setMat4("u_currUnjitVP", cam.unjitteredViewProj.data())
-                .setMat4("u_prevUnjitVP", prevViewProj_.data())
-                .setInt("u_hasPrevBones", hasPrevBones);
-            drawPbrBatches(pbrMainBatches_, pbrMainInst_, pbrMainOffset_, PbrPass::Main);
-            if (skinLayers_ > 0) skinDetail_.bind(5);
-            terrain_->materials().aux.bind(8);
-            vegMaterials_.aux.bind(9);
-        }
+        drawPbrMain(cam, hasPrevBones, f);
+        if (skinLayers_ > 0) skinDetail_.bind(5);
+        terrain_->materials().aux.bind(8);
+        vegMaterials_.aux.bind(9);
         if (f.city) {
             cityMaterials_.albedo.bind(16);
             cityMaterials_.normal.bind(17);
@@ -1401,7 +1209,7 @@ void Renderer::drawSpirits() {
 
 void Renderer::renderForward(const Camera& cam, const std::vector<Particle>& particles, const FrameState& f) {
     const bool hasWater = !settings.studio && !settings.authoredScene;
-    const bool hasGlass = !pbrGlassBatches_.empty();
+    const bool hasGlass = !pbrGlassList_.commands.empty();
     const bool anyForward = hasWater || hasGlass || !markers.empty() || !effects.empty() || !particles.empty() || !spiritList_.cmds.empty();
     if (anyForward) {
         GpuScope g(timers_, "Wasser/Partikel");
@@ -1479,7 +1287,7 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
     if (settings.taaOn()) {
         const bool valid = taaValid_ && length(cam.eye - prevCamEye_) < 6.0f;
         const int dst = taaIndex_, src = 1 - taaIndex_;
-        taaFbo_[size_t(dst)]->bind(f.w, f.h);
+        taaFbo_[size_t(dst)]->bind(f.postW, f.postH);
         resolved_.bind(0);
         taaHistory_[size_t(src)].bind(1);
         velocity_.bind(2);
@@ -1488,6 +1296,8 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
             .setMat4("u_currInvViewProj", cam.invViewProj.data())
             .setMat4("u_currUnjitVP", cam.unjitteredViewProj.data())
             .setMat4("u_prevUnjitVP", prevViewProj_.data())
+            .setVec2("u_jitterPixels", 0.5f * cam.jitter.x * float(f.w), 0.5f * cam.jitter.y * float(f.h))
+            .setInt("u_upscale", f.postW != f.w || f.postH != f.h ? 1 : 0)
             .setInt("u_valid", valid ? 1 : 0);
         drawFullscreen();
         taaIndex_ = src;
@@ -1503,7 +1313,7 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
         const float farSpan = settings.studio ? 16.0f : 180.0f;
         const float dofStrength = settings.studio ? 2.6f : 1.45f;
         const float motionBlur = settings.taaOn() ? 0.50f : 0.0f;
-        sceneCopyFbo_->bind(f.w, f.h);
+        lensFbo_->bind(f.postW, f.postH);
         hdrSrc->bind(0);
         velocity_.bind(2);
         depthCopy_.bind(3);
@@ -1511,7 +1321,7 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
             .setFloat("u_near", cam.zNear)
             .setVec4("u_dofParams", farStart, farSpan, dofStrength, motionBlur);
         drawFullscreen();
-        hdrSrc = &sceneCopy_;
+        hdrSrc = &lens_;
     }
 
     lumFbo_->bind(LUM_SIZE, LUM_SIZE);
@@ -1524,7 +1334,7 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
     const float styleExposure = activeStyle().exposure;
     exposureCs_->use().setFloat("u_dt", std::min(f.dt, 0.1f)).setFloat("u_lod", 8.0f).setFloat("u_bias", settings.exposureBias * styleExposure)
         .setFloat("u_fixed", settings.fixedExposure * styleExposure)
-        .setFloat("u_key", 0.14f * (1.0f - 0.68f * f.night));
+        .setFloat("u_key", 0.14f * (1.0f - 0.68f * f.night) * (1.0f - DUSK_CALM * f.dusk * (1.0f - f.night)));
     exposureCs_->dispatch(1);
     gl::MemoryBarrier(gl::TEXTURE_FETCH_BARRIER_BIT | gl::SHADER_IMAGE_ACCESS_BARRIER_BIT);
 
@@ -1551,7 +1361,7 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
         }
         setBlend(BlendMode::None);
     }
-    ldrFbo_->bind(f.w, f.h);
+    ldrFbo_->bind(f.postW, f.postH);
     hdrSrc->bind(0);
     bloom_[0].bind(1);
     exposure_.bind(2);
@@ -1602,9 +1412,9 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.skinScatter = false;
             s.ssao = false;
             s.ssr = false;
-            s.taa = false;
-            s.sharpen = false;
             s.bloom = false;
+            s.worldDetail = 0.9f, s.smallestPixels = 1.0f;
+            s.bounceLight = false;
             s.terrainDetail = false;
             s.grassRadius = 16.0f, s.grassNearRadius = 6.0f, s.grassCell = 0.24f;
             s.vegetationLod = 0.35f, s.vegetationDistance = 0.6f, s.vegetationShadowLod1 = true;
@@ -1620,7 +1430,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.skinScatter = false;
             s.ssao = false;
             s.ssr = false;
-            s.sharpen = false;
+            s.worldDetail = 0.95f, s.smallestPixels = 0.9f;
             s.terrainDetail = false;
             s.grassRadius = 24.0f, s.grassNearRadius = 8.0f, s.grassCell = 0.2f;
             s.vegetationLod = 0.55f, s.vegetationDistance = 0.75f, s.vegetationShadowLod1 = true;
@@ -1628,6 +1438,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             break;
         case Quality::Medium:
             s.renderScale = 0.85f;
+            s.worldDetail = 1.0f, s.smallestPixels = 0.8f;
             s.shadowSize = 1536;
             s.shadowPcfTaps = 12;
             s.vegetationShadowCascades = 3;
@@ -1640,6 +1451,7 @@ RenderSettings RenderSettings::preset(Quality q) {
         case Quality::Ultra:
             s.shadowSize = 4096;
             s.shadowDistance = 400.0f;
+            s.worldDetail = 1.25f, s.smallestPixels = 0.5f;
             s.glassInteriorDistance = 220.0f;
             s.gaslight = {40, 480.0f, 384, 12, 4, 32768, false};
             break;

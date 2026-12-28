@@ -19,6 +19,7 @@ struct WaveMember {
 struct EventWave {
     float delay = 0;
     float progress = 0;
+    int theme = -1;
     std::vector<WaveMember> members;
 };
 
@@ -65,6 +66,7 @@ struct EventFollowUp {
 
 struct EventDef {
     std::string id, name, map, announce, prop;
+    int theme = -1;
     float patience = 240;
     float integrity = 100;
     float weight = 1;

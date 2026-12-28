@@ -71,6 +71,10 @@ Vec2 structurePoint(const StructureDef& def, Vec2 local) {
     return def.at + Vec2{local.x * c + local.y * s, local.y * c - local.x * s};
 }
 
+bool SectorCollision::outdated(const DistrictWorld& world, MapId map) const {
+    return map != map_ || (world.def(map) && world.status(map).structureRevision != revision_);
+}
+
 bool SectorCollision::refresh(MeshCollisionBvh& ground, const AuthoredScene& scene, const DistrictWorld& world, MapId map, float referenceHeight) {
     const DistrictDef* def = world.def(map);
     if (!def) {

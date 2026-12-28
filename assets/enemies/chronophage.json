@@ -115,8 +115,8 @@
       "abilities": [
         {"id": "echoschlag", "name": "Echoschlag", "kind": "area", "shape": "circle", "anim": "boiler_slam", "signature": true,
          "windup": 1.55, "cooldown": 14, "range": [0, 5.5], "radius": 5.5, "damage": 2.0, "knockback": 2.0, "echoes": 2, "echoGap": 1.2},
-        {"id": "zeitstrom", "name": "Zeitstrom", "kind": "charge", "anim": "steam_charge",
-         "windup": 1.10, "travel": 0.55, "cooldown": 17, "range": [6.0, 13.0], "distance": 12, "radius": 2.2, "damage": 1.7, "knockback": 3.0},
+        {"id": "zeitstrom", "name": "Zeitstrom", "kind": "charge", "anim": "steam_charge", "echoes": 1, "echoGap": 1.2,
+         "windup": 1.1, "travel": 0.55, "cooldown": 17, "range": [6.0, 13.0], "distance": 12, "radius": 2.2, "damage": 1.15, "knockback": 2.0},
         {"id": "rueckspulung", "name": "Rueckspulung", "kind": "rewind", "anim": "rewind", "ward": 0.08, "mend": 0.14,
          "windup": 2.40, "cooldown": 26, "range": [0, 40.0], "radius": 3.0, "damage": 1.4, "knockback": 3.0}
       ]

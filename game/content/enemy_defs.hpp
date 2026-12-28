@@ -77,6 +77,7 @@ struct EnemyAbility {
     int then = -1;
     bool signature = false;
     bool opener = false;
+    bool whileFleeing = false;
 };
 
 struct EnemyPhase {
@@ -259,6 +260,18 @@ struct QuestDef {
     float power = 0;
 };
 
+struct ThemeMotes {
+    float rise = 0.6f, size = 0.06f, rate = 0.25f;
+    bool glow = false;
+};
+
+struct EnemyTheme {
+    std::string id, name;
+    mm::Vec3 colour{1, 1, 1};
+    ThemeMotes motes;
+    std::vector<int> variantOf;
+};
+
 struct EnemyCatalog {
     std::vector<EnemyFaction> factions;
     std::vector<EnemyPropDef> props;
@@ -267,6 +280,8 @@ struct EnemyCatalog {
     std::vector<EnemyDef> enemies;
     std::vector<RoamingGroup> groups;
     std::vector<QuestDef> quests;
+    std::vector<EnemyTheme> themes;
+    std::vector<EnemyDef> variants;
 
     int enemyIndex(const std::string& id) const;
     int propIndex(const std::string& id) const;
@@ -274,10 +289,19 @@ struct EnemyCatalog {
     int lootIndex(const std::string& id) const;
     int groupIndex(const std::string& id) const;
     int questIndex(const std::string& id) const;
+    int themeIndex(const std::string& id) const;
     const EnemyDef* enemy(int index) const { return index >= 0 && index < int(enemies.size()) ? &enemies[size_t(index)] : nullptr; }
+    const EnemyTheme* theme(int index) const { return index >= 0 && index < int(themes.size()) ? &themes[size_t(index)] : nullptr; }
+    bool overlaid(int enemy, int themeId) const;
+    const EnemyDef* enemy(int index, int themeId) const { return overlaid(index, themeId) ? &variants[size_t(themes[size_t(themeId)].variantOf[size_t(index)])] : enemy(index); }
 };
 
+constexpr float THEME_STRENGTH_TOLERANCE = 0.1f;
+
+float abilityUseValue(const EnemyAbility& ability);
+
 bool addEnemyDefinitions(const std::string& json, EnemyCatalog& catalog, std::vector<std::string>& problems);
+bool addEnemyThemes(const std::string& json, EnemyCatalog& catalog, std::vector<std::string>& problems);
 EnemyCatalog loadEnemyCatalog(const std::string& directory, std::vector<std::string>& problems);
 const EnemyCatalog& enemyCatalog();
 

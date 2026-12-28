@@ -315,6 +315,7 @@ vec3 styleRim(vec3 N, vec3 wp) {
 
 const int STANDING_CALM = 1, STANDING_HERO = 2, STANDING_FOE = 3;
 const vec3 HERO_RIM = vec3(1.0, 0.84, 0.58), FOE_RIM = vec3(1.0, 0.36, 0.20);
+const float DUSK_RIM = 0.16;
 const float CALM_GREY_SHARE = 0.30, CALM_LEVEL = 0.86;
 vec3 figureRim(int standing, vec3 N, vec3 wp) {
   if (standing < STANDING_HERO || playtestLighting() || u_weather.w > 0.5) return vec3(0.0);
@@ -322,7 +323,7 @@ vec3 figureRim(int standing, vec3 N, vec3 wp) {
   float distance = length(toCamera);
   float grazing = 1.0 - clamp(dot(N, toCamera / distance), 0.0, 1.0);
   float band = smoothstep(0.52, 0.90, grazing) * (0.45 + 0.55 * smoothstep(-0.4, 0.6, N.y));
-  float level = 0.10 + dot(skyRadiance(vec3(0.0, 1.0, 0.0), 5.0), vec3(0.2126, 0.7152, 0.0722)) * u_fog.w * 0.55 + dot(u_sunColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.05;
+  float level = 0.10 + DUSK_RIM * u_misc.y + dot(skyRadiance(vec3(0.0, 1.0, 0.0), 5.0), vec3(0.2126, 0.7152, 0.0722)) * u_fog.w * 0.55 + dot(u_sunColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.05;
   return (standing == STANDING_HERO ? HERO_RIM : FOE_RIM) * (band * level * mix(0.55, 1.0, smoothstep(5.0, 22.0, distance)));
 }
 vec3 calmed(int standing, vec3 albedo) {
@@ -556,6 +557,49 @@ vec3 gaslightHaze(vec2 uv, float viewDepth) {
 /** Vertex helper: view depth for cascade selection etc. */
 /** Alpha of the direct light target on bare skin: a mark plus the skin's brightness, so that SKIN_SCATTER_FS softens the
  * light on the skin while brows, pores and stubble stay sharp. */
+inline const std::string BOUNCE = R"(
+layout(binding = 28) uniform sampler2D u_bounceGround;
+layout(binding = 29) uniform sampler3D u_bounceSky;
+layout(binding = 30) uniform sampler3D u_bounceSuns;
+layout(binding = 31) uniform sampler3D u_bounceLampField;
+uniform vec4 u_bounceCentre;
+uniform float u_bounceLamps;
+const float BOUNCE_EXTENT = 256.0, BOUNCE_HEIGHT = 40.0, BOUNCE_LAYERS = 6.0, BOUNCE_SUNS = 10.0;
+const float BOUNCE_OFFSET = 1.2, UNKNOWN_HEIGHT = 1000.0;
+const vec4 UNTRACED_SKY = vec4(0.0, 0.18, 0.0, 0.72);
+const vec3 MASONRY_TINT = vec3(1.10, 0.98, 0.84);
+struct Bounce {
+  vec4 sky;
+  vec3 light;
+  float height;
+};
+float skyShare(vec4 field, vec3 n) { return clamp(field.w + dot(field.xyz, n), 0.0, 1.1); }
+Bounce bounceAt(vec3 wp, vec3 n) {
+  Bounce b = Bounce(vec4(0.0, 0.0, 0.0, 1.0), vec3(0.0), UNKNOWN_HEIGHT);
+  if (u_bounceCentre.w < 0.5) return b;
+  b.sky = UNTRACED_SKY;
+  vec3 at = wp + n * BOUNCE_OFFSET;
+  vec2 far = abs(at.xz - u_bounceCentre.xy);
+  float inside = 1.0 - smoothstep(0.38, 0.46, max(far.x, far.y) / BOUNCE_EXTENT);
+  if (inside <= 0.0) return b;
+  vec2 uv = at.xz / BOUNCE_EXTENT;
+  vec2 ground = texture(u_bounceGround, uv).rg;
+  if (ground.g < 0.02) return b;
+  b.height = mix(UNKNOWN_HEIGHT, max(wp.y - ground.r / ground.g, 0.0), step(0.9, ground.g));
+  float layer = clamp(sqrt(clamp((at.y - ground.r / ground.g) / BOUNCE_HEIGHT, 0.0, 1.0)) * BOUNCE_LAYERS, 0.5, BOUNCE_LAYERS - 0.5);
+  float traced = inside * ground.g * ground.g;
+  vec3 coord = vec3(uv, layer / BOUNCE_LAYERS);
+  b.sky = mix(b.sky, texture(u_bounceSky, coord), traced);
+  float first = floor(u_bounceCentre.z);
+  float stack = BOUNCE_LAYERS * BOUNCE_SUNS;
+  vec4 sun = mix(texture(u_bounceSuns, vec3(uv, (first * BOUNCE_LAYERS + layer) / stack)),
+                 texture(u_bounceSuns, vec3(uv, (min(first + 1.0, BOUNCE_SUNS - 1.0) * BOUNCE_LAYERS + layer) / stack)), u_bounceCentre.z - first);
+  b.light = u_sunColor.rgb * MASONRY_TINT * (max(sun.w + dot(sun.xyz, n), 0.0) * PI * u_sunDir.w * traced);
+  b.light += texture(u_bounceLampField, coord).rgb * (PI * u_bounceLamps * traced);
+  return b;
+}
+)";
+
 inline const std::string SKIN_MARK = R"(
 const float SKIN_MARK = 2.0;
 const float SKIN_MARK_THRESHOLD = 1.5;

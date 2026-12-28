@@ -1,7 +1,7 @@
 {
   "events": [
     {
-      "id": "kesselueberdruck",
+      "id": "kesselueberdruck", "theme": "dampf",
       "name": "Kessel unter Druck",
       "map": "industriebezirk",
       "announce": "Ein Kessel droht zu platzen! Oeffnet die Ventile!",
@@ -21,7 +21,7 @@
       ]
     },
     {
-      "id": "schlackenwagen",
+      "id": "schlackenwagen", "theme": "glut",
       "name": "Fluessige Fracht",
       "map": "industriebezirk",
       "announce": "Ein Pfannenwagen voll Schmelze muss zum Hochofen!",
@@ -41,7 +41,7 @@
       ]
     },
     {
-      "id": "kohlendieb",
+      "id": "kohlendieb", "theme": "diebe",
       "name": "Der Kohlendieb",
       "map": "industriebezirk",
       "announce": "Jemand stiehlt den Heizern die letzte Kohle!",
@@ -59,7 +59,7 @@
       ]
     },
     {
-      "id": "funkenflug",
+      "id": "funkenflug", "theme": "glut",
       "name": "Funkenflug",
       "map": "industriebezirk",
       "announce": "Gluehende Schlacke rollt durch die Gassen!",
@@ -160,7 +160,7 @@
       ]
     },
     {
-      "id": "ofen_stabilisieren",
+      "id": "ofen_stabilisieren", "theme": "glut",
       "name": "Der Ofen bebt",
       "map": "industriebezirk",
       "announce": "Ein Hochofen laeuft aus dem Ruder!",
@@ -180,7 +180,7 @@
       ]
     },
     {
-      "id": "dampfventile",
+      "id": "dampfventile", "theme": "dampf",
       "name": "Dampf auf den Gassen",
       "map": "industriebezirk",
       "announce": "Ueberall zischt es aus den Rohren!",
@@ -393,7 +393,7 @@
       ]
     },
     {
-      "id": "schrottdiebe",
+      "id": "schrottdiebe", "theme": "diebe",
       "name": "Finger weg vom Eisen",
       "map": "industriebezirk",
       "announce": "Schrottdiebe raeumen die Baustelle leer!",
@@ -558,7 +558,7 @@
       "partial": {"pressure": -0.015, "text": "Immerhin einen Teil haben wir geschafft."},
       "followUps": [{"event": "barrikade_industriebezirk", "after": ["success"], "weight": 4}],
       "sites": [
-        {"at": [-237, -131], "entries": [[6, 24], [-24, 6], [18, -18]], "path": [[0, 0], [-38, -10], [-60, -4]], "node": "gleisfeld"},
+        {"at": [-237, -131], "entries": [[6, 24], [-24, 6], [15.0, -18.0]], "path": [[0, 0], [-38, -10], [-60, -4]], "node": "gleisfeld"},
         {"at": [-224, 4], "entries": [[25, 0], [-22, 12], [-18, -18]], "path": [[0, 0], [48, 0], [90, 24]], "node": "fabrikstrasse"},
         {"at": [-290, 214], "entries": [[-25, 0], [-6, -24]], "path": [[0, 0], [-12, -46], [-16, -74]], "node": "lager"},
         {"at": [-98, 175], "entries": [[0, 25], [0, -25]], "path": [[0, 0], [-6, 48], [-8, 67]], "node": "kohlenhof"},
@@ -647,7 +647,7 @@
         {"at": [-226, -101], "entries": [[6, 24], [-22, 12], [-12, -22]], "objectives": [[-3, 13], [4, 8], [-13, 3]], "node": "gleisfeld"},
         {"at": [-239, 19], "entries": [[6, 24], [-24, -6], [0, -25]], "objectives": [[-11, -7], [9, -9], [6, 11]], "node": "fabrikstrasse"},
         {"at": [-308, 214], "entries": [[-12, -22], [16, -16]], "objectives": [[13, 0], [-8, -5], [9, -9]], "node": "lager"},
-        {"at": [-122, 136], "entries": [[25, 0], [-24, -6], [0, -17]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "kohlenhof"}
+        {"at": [-122, 136], "entries": [[25, 0], [-24, -6], [0.0, -12.0]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "kohlenhof"}
       ],
       "stages": [
         {"id": "s_work", "text": "Grabe die Verschuetteten aus", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "VERSCHUETTET", "counter": "Erledigt", "amount": 9}
@@ -673,7 +673,7 @@
       "sites": [
         {"at": [-176, 41], "entries": [[24, 6], [-6, 24], [-25, 0]], "objectives": [[-3, 13], [-11, -7], [9, -9]], "node": "giesserei"},
         {"at": [-282, -103], "entries": [[6, 24], [-12, -22]], "objectives": [[6, 11], [0, -13], [-4, -4]], "node": "gleisfeld"},
-        {"at": [-283, -7], "entries": [[25, 0], [-24, -6]], "objectives": [[13, 0], [-8, -5], [0, -6]], "node": "fabrikstrasse"},
+        {"at": [-283, -7], "entries": [[25, 0], [-24, -6]], "objectives": [[13, 0], [-8, -5], [0.0, -3.0]], "node": "fabrikstrasse"},
         {"at": [-316, 173], "entries": [[22, 13], [-6, 23], [17, -17]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "lager"},
         {"at": [-102, 97], "entries": [[0, 25], [0, -25], [22, 0]], "objectives": [[13, 0], [-2, 9], [-9, 2]], "node": "kohlenhof"}
       ],
@@ -704,7 +704,7 @@
         {"at": [-232, -2], "entries": [[25, 0], [-6, 24], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "fabrikstrasse"},
         {"at": [-270, 196], "entries": [[25, 0], [6, 24], [-6, -24]], "objectives": [[13, 0], [6, -6], [6, 11]], "node": "lager"},
         {"at": [-77, 142], "entries": [[24, 6], [-24, -6], [6, -22]], "objectives": [[13, 0], [-11, -7], [6, -6]], "node": "kohlenhof"},
-        {"at": [-408, 157], "entries": [[25, 0], [-9, -16], [0, 17]], "objectives": [[13, 0], [-2, 9], [6, 11]], "node": "dampfzentrale"}
+        {"at": [-408, 157], "entries": [[26.7, 1.0], [-9, -16], [0, 17]], "objectives": [[13, 0], [-2, 9], [12.0, 11.0]], "node": "dampfzentrale"}
       ],
       "stages": [
         {"id": "s_work", "text": "Oeffne die Kuehlung", "goal": "work", "time": 255, "waves": [{"delay": 25, "enemies": [{"enemy": "ash_crawler", "count": 2}]}], "marker": "KUEHLSTATION", "counter": "Geoeffnet", "amount": 9}
@@ -767,7 +767,7 @@
       ]
     },
     {
-      "id": "ueberdruck",
+      "id": "ueberdruck", "theme": "dampf",
       "name": "Ueberdruck",
       "map": "industriebezirk",
       "announce": "Die Leitungen stehen vor dem Bersten!",
@@ -818,7 +818,7 @@
       ]
     },
     {
-      "id": "ofensturz",
+      "id": "ofensturz", "theme": "glut",
       "name": "Ofensturz",
       "map": "industriebezirk",
       "announce": "Die Dampfzentrale ueberhitzt! Stabilisiert die Kuehlkreise!",

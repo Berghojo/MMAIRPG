@@ -376,6 +376,7 @@ constexpr int MOST_RAIDERS_AT_ONCE = 24, MOST_RAIDERS_ON_MAP = 48;
 
 struct EnemyState {
     int def = -1;
+    int theme = -1;
     float mass = 1;  // how much of a full raider this body counts for
     int group = 0;
     int rank = 0;
@@ -464,6 +465,7 @@ struct EnemyPool {
     float stall = 0, haste = 0;
     float tick = 0;
     AllyPoolRelief eased;
+    int theme = -1;
 
     float bite() const { return eased.seconds > 0 ? 1.0f - eased.damage : 1.0f; }
     float grip() const { return eased.seconds > 0 ? 1.0f - eased.slow : 1.0f; }
@@ -483,6 +485,7 @@ inline constexpr float EVENT_ENGAGE_RANGE = 110.0f, EVENT_LEAVE_RANGE = 150.0f;
 struct RaidReserve {
     int enemy = 0;
     float mass = 1;
+    int theme = -1;
 };
 
 constexpr std::array<int, 4> HORDE_SIZES{10, 20, 40, 80};
@@ -1109,7 +1112,8 @@ public:
     int callAlliesTo(mm::Vec2 at, const AllyRoster& roster);
     void setEnemies(const EnemyCatalog* catalog);
     const EnemyCatalog* enemies() const { return enemies_; }
-    const EnemyDef* enemyDef(const Actor& a) const { return enemies_ ? enemies_->enemy(a.enemy.def) : nullptr; }
+    const EnemyDef* enemyDef(const Actor& a) const { return enemies_ ? enemies_->enemy(a.enemy.def, a.enemy.theme) : nullptr; }
+    int themeOf(int actorId) const;
     const EnemyAbility* enemyAbility(const Actor& a) const;
     int spawnEnemy(int def, mm::Vec2 at, bool hidden = false, float floor = NO_HEIGHT);
     const std::vector<EnemyGroup>& enemyGroups() const { return enemyGroups_; }
@@ -1648,6 +1652,7 @@ private:
     void creditHeroes(ContributionKind kind, float points, float range);
     void cheerJump(const Actor& a);
     void runAway(Actor& a, const EnemyDef& def, float dt);
+    bool strikeWhileFleeing(Actor& a, const EnemyDef& def);
     const Actor* nearestPartyMember(mm::Vec2 at) const;
     void spawnWaves(WorldEvent& e);
     void sendRaider(WorldEvent& e, const RaidReserve& raider);
@@ -1823,6 +1828,7 @@ private:
         mm::Vec2 at;
         int target = 0;
         bool fromPod = false;
+        int theme = -1;
     };
     const AllyCatalog* allies_ = nullptr;
     std::vector<AllySquad> squads_;

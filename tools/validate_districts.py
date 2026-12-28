@@ -20,6 +20,10 @@ import numpy as np
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon, box
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from mmworld.surface import WalkSurface, WallFeet  # noqa: E402
+
 DISTRICTS = ("innenstadt", "industriebezirk", "hafenviertel", "dietiefe", "wissenschaftsbezirk", "aussenbezirk", "atoxic")
 PROP_RECORD = struct.Struct("<HBB10fib3x")
 STREET_NODE = 0
@@ -34,6 +38,10 @@ AFLOAT = {"ship", "breakwater_bastion", "lighthouse_harbor", "drydock_arch", "ha
 OVERHEAD = {"lantern_arch", "overhead_garland"}
 BIG_HEIGHT = 12.0
 GROUND_TOLERANCE = 0.6
+WALL_SAMPLE, WALL_OUTSIDE = 1.0, 0.45
+FOUNDATION_GAP = 0.15
+DOOR_DROP = 0.45
+DOOR_WAY = tuple(0.3 * k for k in range(24))
 BASE_SLAB_HEIGHT = 3.0
 STREET_CLEARANCE = 0.5
 DECK_REACH = 5.0
@@ -47,6 +55,8 @@ MAX_GRADE = 0.30
 SPAWN_TOLERANCE = 0.6
 STATION_HALL = "bahnhof_"
 SKYBRIDGE_HEIGHT = 6.0
+TRAM_NODE = 4
+HOUSE_MOVED = 1.0
 PLATFORM_REACH = 26.0
 TREES = ("tree_", "conifer", "cypress", "mushroom_giant")
 
@@ -151,6 +161,12 @@ def water_surfaces(assets, name):
     return polys, heights
 
 
+def structure_triangles(assets, name):
+    folder = os.path.join(assets, "models", "env", "districts", name)
+    files = [f for f in sorted(os.listdir(folder)) if f.startswith(("s_", "x"))]
+    return np.concatenate([tris for f in files for tris in glb_positions(*read_glb(os.path.join(folder, f)))]).astype(np.float64)
+
+
 class District:
     def __init__(self, root, name):
         self.name, self.assets = name, os.path.join(root, "assets")
@@ -172,6 +188,8 @@ class District:
         self.house_tree = STRtree(self.houses)
         self.water, self.water_y = water_surfaces(self.assets, name)
         self.water_tree = STRtree(self.water)
+        shell = structure_triangles(self.assets, name)
+        self.paving, self.wall_feet = WalkSurface(shell), WallFeet(shell)
         self.findings = defaultdict(list)
         for p in self.props:
             lo, hi, low_lo, low_hi = self.shapes.get(p["glb"])
@@ -300,6 +318,80 @@ class District:
             if p["foot"] < self.ground.height(p["pos"][0], p["pos"][2]) + 10.0:
                 self.report("Luftschiff im Berg", p)
 
+    def walkable(self, x, z, ceiling):
+        paved = self.paving.level(x, z, ceiling)
+        ground = self.ground.height(x, z)
+        return ground if paved is None else max(paved, min(ground, ceiling))
+
+    def report_house(self, check, b, x, y, z, detail):
+        self.findings[check].append(f"{b['name']} bei ({x:.0f}, {y:.1f}, {z:.0f}) {detail}")
+
+    def check_district_houses(self):
+        """Every destructible house of the district plan must still be the building that stands there."""
+        path = os.path.join(self.assets, "districts", f"{self.name}.json")
+        if not os.path.exists(path):
+            return
+        with open(path, encoding="utf-8") as f:
+            structures = json.load(f)["structures"]
+        standing = {b["name"]: b["outline"] for b in self.scene["buildings"]}
+        for house in (s for s in structures if "building" in s and not s["building"].startswith("prop_")):
+            outline = standing.get(house["building"])
+            x, z = (sum(p[i] for p in outline) / len(outline) for i in (0, 1)) if outline else (math.inf, math.inf)
+            if math.hypot(x - house["at"][0], z - house["at"][1]) > HOUSE_MOVED:
+                self.findings["Zerstoerbares Haus steht woanders"].append(f"{house['id']} ({house['building']}), relink_district_houses.py hilft")
+
+    def check_foundations(self):
+        """Every outer wall must reach the ground below it, all the way round."""
+        for b in self.scene["buildings"]:
+            base, outline = b["baseY"], b["outline"]
+            cx, cz = sum(p[0] for p in outline) / 4, sum(p[1] for p in outline) / 4
+            worst = None
+            for (x0, z0), (x1, z1) in zip(outline, outline[1:] + outline[:1]):
+                length = math.hypot(x1 - x0, z1 - z0)
+                nx, nz = (z1 - z0) / length, -(x1 - x0) / length
+                if nx * ((x0 + x1) / 2 - cx) + nz * ((z0 + z1) / 2 - cz) < 0:
+                    nx, nz = -nx, -nz
+                count = max(2, int(length / WALL_SAMPLE))
+                for k in range(count):
+                    t = (k + 0.5) / count
+                    x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
+                    out_x, out_z = x + nx * WALL_OUTSIDE, z + nz * WALL_OUTSIDE
+                    earth = self.ground.height(out_x, out_z)
+                    if base - earth < FOUNDATION_GAP:
+                        continue
+                    foot = self.wall_feet.lowest(x, z)
+                    foot = base if foot is None else min(foot, base)
+                    if foot - earth < FOUNDATION_GAP:
+                        continue
+                    ground = self.walkable(out_x, out_z, base + 0.3)
+                    gap = foot - ground
+                    if gap > FOUNDATION_GAP and (worst is None or gap > worst[0]):
+                        worst = (gap, x, ground, z)
+            if worst:
+                self.report_house("Haus schwebt", b, *worst[1:], f"{worst[0]:.1f} m")
+
+    def check_doorsteps(self):
+        """Whoever leaves a house must find a step, not a drop, all the way from the threshold to the street."""
+        for b in self.scene["buildings"]:
+            for door in b["doors"]:
+                x, y, z = door[:3]
+                dx, dz = x - door[3], z - door[5]
+                length = math.hypot(dx, dz)
+                dx, dz = dx / length, dz / length
+                ways = [[(x + dx * s, z + dz * s) for s in DOOR_WAY]]
+                ways += [[(x - dx * 0.4 + side * dz * s, z - dz * 0.4 - side * dx * s) for s in (0.0, *DOOR_WAY)] for side in (-1, 1)]
+                drops = [self.steepest_drop(way, y) for way in ways]
+                if min(drops) > DOOR_DROP:
+                    self.report_house("Haustuer ohne Boden", b, x, y, z, f"{min(drops):.1f} m")
+
+    def steepest_drop(self, way, level):
+        worst = 0.0
+        for x, z in way:
+            below = self.walkable(x, z, level + DOOR_DROP)
+            worst = max(worst, level - below)
+            level = below
+        return worst
+
     def check_houses(self):
         for i, h in enumerate(self.houses):
             b = self.scene["buildings"][i]
@@ -385,15 +477,21 @@ class District:
                 i = parent[i]
             return i
 
+        on_platform = set()
         for a, b, *_ in self.scene["nav"]["edges"]:
             if a in outdoor and b in outdoor:
                 parent[root(a)] = root(b)
+            for here, there in ((a, b), (b, a)):
+                if self.nodes[there][3] == TRAM_NODE:
+                    on_platform.add(here)
         groups = defaultdict(list)
         for i in outdoor:
             groups[root(i)].append(i)
         ordered = sorted(groups.values(), key=len, reverse=True)
         for g in ordered[1:]:
             n = self.nodes[g[0]]
+            if on_platform.issuperset(g):
+                continue
             if len(g) == 2 and all(self.nodes[i][1] - self.ground.height(self.nodes[i][0], self.nodes[i][2]) > SKYBRIDGE_HEIGHT for i in g):
                 continue
             self.findings["Strassen ohne Anschluss"].append(f"{len(g)} Knoten bei ({n[0]:.0f}, {n[2]:.0f})")

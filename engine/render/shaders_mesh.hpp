@@ -289,7 +289,10 @@ void main() {
 }
 )";
 
-inline const std::string DYNAMIC_FS = glsl::HEADER + glsl::SKIN_MARK + Heightfield::glsl() + glsl::LIGHTING + glsl::MATERIAL + COTANGENT + SURFACE_FRAME_GLSL + R"(
+inline const std::string DYNAMIC_FS = glsl::HEADER + glsl::SKIN_MARK + Heightfield::glsl() + glsl::LIGHTING + glsl::BOUNCE + glsl::MATERIAL + COTANGENT + SURFACE_FRAME_GLSL + R"(
+uniform float u_figureFill;
+const vec3 FIGURE_FILL = vec3(0.50, 0.43, 0.38);
+const float SKIN_FILL = 0.35, MOST_FIGURE_BOUNCE = 0.8;
 layout(binding = 1) uniform sampler2DArray u_tAlbedo;
 layout(binding = 8) uniform sampler2DArray u_tAux;
 layout(binding = 5) uniform sampler2DArray u_skinDetail;
@@ -1343,6 +1346,14 @@ void main() {
     ambient *= vec3(0.5, 0.4, 0.3);
   }
   // ---- end undercity
+  if (v_material.w >= 0.0 && !playtestLighting()) {
+    Bounce bounce = bounceAt(v_world, s.N);
+    ambient += s.albedo * min(bounce.light, vec3(MOST_FIGURE_BOUNCE)) * (s.ao / PI);
+    vec3 toEye = normalize(u_camPos.xyz - v_world);
+    float lit = (standing >= STANDING_HERO ? 1.0 : 0.6) * (type == 4 ? SKIN_FILL : 1.0);
+    lit *= 1.0 - smoothstep(0.15, 0.60, dot(ambient + direct, LUMINANCE) / max(dot(s.albedo, LUMINANCE), 0.04));
+    ambient += s.albedo * FIGURE_FILL * (u_figureFill * lit * s.ao * (0.35 + 0.65 * max(dot(s.N, normalize(toEye + vec3(0.0, 0.6, 0.0))), 0.0)));
+  }
   direct += styleRim(s.N, v_world) * s.ao;
   direct += figureRim(standing, s.N, v_world);
   // GASLIGHT: lamps after the interior treatment, so gas and furnace lights reach characters underground

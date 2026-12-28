@@ -334,6 +334,7 @@ void WorldSim::sendRaider(WorldEvent& e, const RaidReserve& raider) {
     Actor* fresh = find(id);
     if (!fresh) return;
     fresh->enemy.mass = raider.mass;
+    fresh->enemy.theme = raider.theme;
     fresh->hp = fresh->maxHp *= fresh->enemy.health();
     restoreEnemy(*fresh);
     fresh->enemy.event = e.id;
@@ -376,15 +377,18 @@ void WorldSim::spawnWave(WorldEvent& e, const EventWave& wave) {
     const int extraMembers = std::max(0, partyMembersNear(eventFocus(e), SCALING_RANGE) - 1);
     EventWave scaled = wave;
     for (WaveMember& member : scaled.members) member.count += int(member.perExtraMember * float(extraMembers));
+    const auto reserve = [&](int enemy, float mass) {
+        return RaidReserve{enemy, mass, enemies_->overlaid(enemy, wave.theme) ? wave.theme : -1};
+    };
     int lesser = 0;
     for (const WaveMember& member : scaled.members) {
         const EnemyDef* def = enemies_->enemy(member.enemy);
         if (def && !def->towering() && fieldsWarband(stage)) lesser += member.count;
-        else e.reserves.insert(e.reserves.end(), size_t(member.count), RaidReserve{member.enemy, 1.0f});
+        else e.reserves.insert(e.reserves.end(), size_t(member.count), reserve(member.enemy, 1.0f));
     }
     if (lesser == 0) return;
     const std::vector<int> band = warbandOf(wave, lesser, e.wavesSpawned);
-    for (const int enemy : band) e.reserves.push_back({enemy, float(lesser) / float(band.size())});
+    for (const int enemy : band) e.reserves.push_back(reserve(enemy, float(lesser) / float(band.size())));
 }
 
 void WorldSim::pourIn(WorldEvent& e) {

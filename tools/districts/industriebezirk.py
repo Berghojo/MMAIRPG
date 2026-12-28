@@ -161,6 +161,7 @@ def build():
 
     squares = [
         showpiece_square(d, "rolling_mill", -420.0, 90.0, 0.5, material="cobble_dark", rim="ashlar_dark"),
+        showpiece_square(d, "steam_works", 430.0, -380.0, -0.85, material="cobble_dark", rim="ashlar_dark"),
     ]
 
     web_streets = []

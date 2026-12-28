@@ -49,6 +49,8 @@ void play(Actor& a, SkillAnim anim) {
     a.anim.skillAnim = anim;
     a.enemy.rate = 1;
 }
+constexpr float SHORE_PROBE = 0.8f, SHORE_DROP = 0.5f;
+
 }  // namespace
 
 void WorldSim::setEnemies(const EnemyCatalog* catalog) {
@@ -144,6 +146,8 @@ void WorldSim::spawnPending() {
         Actor* fresh = find(id);
         if (!fresh) continue;
         fresh->enemy.ambusher = p.fromPod;
+        fresh->enemy.theme = enemies_->overlaid(p.def, p.theme) ? p.theme : -1;
+        restoreEnemy(*fresh);
         fresh->enemy.trial = trial_.active;
         emerge(*fresh);
         fresh->threat.add(p.target, 1.0f);
@@ -264,7 +268,13 @@ void WorldSim::enemyPatrol(Actor& a, const EnemyDef& def, float dt) {
         a.ai = Actor::Ai::Idle;
         a.aiTimer = float(rng_.range(double(patrol.pause.min), double(patrol.pause.max) + 0.01));
     }
-    moveActor(a, steer(a, a.wanderTarget), def.walk, dt, true);
+    const Vec2 way = steer(a, a.wanderTarget);
+    if (map_ && map_->water.covers(here + way * SHORE_PROBE, s.pos.y - SHORE_DROP)) {
+        a.ai = Actor::Ai::Idle;
+        moveActor(a, {0, 0}, def.walk, dt, false);
+        return;
+    }
+    moveActor(a, way, def.walk, dt, true);
 }
 
 void WorldSim::regenerateEnemy(Actor& a, const EnemyDef& def, float dt) {
@@ -466,6 +476,7 @@ void WorldSim::runAway(Actor& a, const EnemyDef& def, float dt) {
         a.enemy.fleeing = false;
         return;
     }
+    if (strikeWhileFleeing(a, def)) return;
     const EventSite& site = eventSite(*event);
     const auto corner = [&] { return site.at + site.objectives[size_t(a.enemy.waypoint) % site.objectives.size()]; };
     if (length(corner() - flat(a.anim.pos)) < OBJECTIVE_REACH || a.stuckTime > CORNER_PATIENCE) {
@@ -476,6 +487,20 @@ void WorldSim::runAway(Actor& a, const EnemyDef& def, float dt) {
     a.home = a.enemy.objective;
     moveActor(a, steer(a, a.enemy.objective), def.run, dt, true);
     watchProgress(a, true, dt);
+}
+
+bool WorldSim::strikeWhileFleeing(Actor& a, const EnemyDef& def) {
+    const Actor* chaser = nearestPartyMember(flat(a.anim.pos));
+    if (!chaser || a.attackCooldown > 0) return false;
+    const float distance = length(flat(chaser->anim.pos) - flat(a.anim.pos));
+    for (size_t i = 0; i < def.abilities.size(); ++i) {
+        const EnemyAbility& ability = def.abilities[i];
+        if (!ability.whileFleeing || a.enemy.cooldown[i] > 0 || distance < ability.range.min || distance > ability.range.max) continue;
+        a.target = chaser->id;
+        beginEnemyAbility(a, def, int(i), flat(chaser->anim.pos));
+        return true;
+    }
+    return false;
 }
 
 bool WorldSim::enemyFlinches(Actor& target, float amount) {

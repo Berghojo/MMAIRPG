@@ -35,6 +35,16 @@ README.md (German) describes features and architecture; this file covers how to 
   `BLENDER_HERO_PROTECTED` (`tools/mmworld/scene.py`) and `LANDMARK_PROPS` (`tools/mmworld/export.py`), is placed with
   `d.prop("<name>", ...)` in `tools/districts/<district>.py`, and needs `keep_clear` around its footprint. Rebuild with
   `tools/author_districts.py --no-kit <district>` (about 3 min).
+- Skyline landmarks (`twin_minster`, `aether_clock_spire`, `steam_works`) stand on their own `showpiece_square`. The stack mouths of
+  `steam_works.py` are mirrored in `STEAM_WORKS_STACKS` (`game/atmosphere.cpp`). The far stand-ins of houses take their cornices, chimneys
+  and dormers from the placed roof pieces (`shell_roof_piece`, `tools/mmworld/export.py`): a changed piece needs its `SHELL_*` size adjusted.
+- House bases and door steps are built last, on the final terrain (`finish_foundations`, `tools/mmworld/foundations.py`, called by
+  `write_district` after `terrain.export`): never measure the ground for them while a district is still being laid out.
+  `tools/validate_districts.py` reports `Haus schwebt` and `Haustuer ohne Boden`.
+- A new street or square renumbers and moves lots, but `assets/districts/<id>.json` names its destructible houses by building. After such a change run
+  `python -I tools/relink_district_houses.py --write`; the validator reports `Zerstoerbares Haus steht woanders`.
+- Street edge decoration comes from `VIGNETTES` (`tools/districts/common.py`): small hand-arranged groups per theme, `SAME_PIECE_GAP` keeps a striking piece
+  rare. `tools/mmworld/stages.py` keeps it off event spots and titan fields: raiders must reach every objective (tests/test_events.cpp).
 - Town house fronts (Innenstadt) are hand-modelled in `tools/blender/houses/town_fronts.py [palace|residence|minster]` (`MM_PREVIEW=<dir>` renders)
   as whole-width pieces for 2 to 7 bays of 3 m in `assets/models/env/kit/<family>/`: `front_ground_{40,34}_<bays>` (door in bay `bays // 2`),
   `side_ground_*` (no door), `front_nobile_<bays>` (two storeys), `front_mid`, `front_attic`, `crest`, `parapetrun`, `crown_*`.
@@ -215,6 +225,14 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 2. **Frame UBO:** `Renderer::FrameUbo` in renderer.hpp mirrors `layout(std140) uniform Frame` in
    glsl.hpp: same order, vec4/mat4 granularity, std140 padding.
 3. **Binding points** (UBO/SSBO/texture units) are hard-coded in shaders and C++; grep both sides.
+   PBR draws (engine/render/renderer_pbr.cpp, shaders_pbr.hpp, shaders_cull.hpp): SSBO 12 instances (64 bytes,
+   `PbrInstanceGpu`), SSBO 11 extras (dyes + last frame's model rows for motion vectors), vertex attribute 8 =
+   instance number (divisor 1); occlusion compute scratch SSBO 0-3. LOD dithering: `lod_fade.hpp` mirrors
+   `fadedAway` in the shader.
+   Bounced light (engine/world/bounce_bake.*, engine/render/bounce_field.*, `glsl::BOUNCE`): texture units 28 ground,
+   29 sky, 30 sun slices, 31 lamps; extent, height, layer and slice counts are mirrored in GLSL. Background jobs read
+   `authoredMap_.collision`: call `bounceField().invalidate()` before changing it, `setWorld(nullptr, ...)` before replacing it.
+   Static world draws carry their building in `boneBase` as `-2 - building` (house tone in `weatherTown`).
    Gaslight (engine/render/gaslight.*, shaders_gaslight.hpp, `glsl::CLUSTERS`): SSBO 6 static lights,
    7 cluster lists, 8 visible lights, 9 steam particles; compute scratch SSBO 0 (dynamic lights) and
    image unit 0 (haze); texture unit 15 haze volume. `pointLights()` / `applyWetness()` call sites are
@@ -484,11 +502,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - The living world is a pure table in `game/sim/world_sounds.*` (tested): one-shots per district with pause, distance, hours and place (`Haunt`: sky, street, shore, a real workshop door), levels for
   the steady loops (townsfolk murmur by people nearby, waves by distance to `WaterMap`, birds by day, crickets by night) and the call at 0, 6, 12 and 18 o'clock. `game/world_sounds_view.cpp` plays them.
   Anything `madeByPeople` is silent while a titan is awake. Music follows district and night (`MusicDirector::moodOfDistrict`). Listen with `mix_bezirke.wav` from `mm_audiorender` (24 s per district, accents hurried).
-- Spoken lines: `assets/voice/lines.json` (speakers with a voice description, lines with `text` for the screen and `spoken` with umlauts; a hero line's id is the ability key, with `.flow`, `.ember` or `.oath` behind it for a path (`pathLine`), or a moment (`SWAP_LINE` ...); a townsfolk
+- Spoken lines: `assets/voice/lines.json` (speakers with a voice description, lines with `text` for the screen and `spoken` with umlauts; a hero line's id is the ability key, with `.flow`, `.ember` or `.oath` behind it for a path (`pathLine`), or a moment (`SWAP_LINE` ...), or a battle cry for the last blow of the basic combo (`strikeLine`); a townsfolk
   line's `text` must exist in `LINES` of `npc.cpp`, tested) -> `tools/voice/generate_lines.py` (Qwen3-TTS, runs on the CPU at about 20 s per line, picks the takes a speech recogniser understands)
   -> `assets/voice/<speaker>/<line>_<take>.wav`. `game/content/voice_lines.*` loads them behind the `Sfx` sounds, `game/sim/speech_floor.hpp` decides who may speak, `game/speech_view.cpp` plays them.
   A missing recording is silent. Changed a line: record it again with `--line <id> --again`. An invented voice can come out with a foreign accent that every line inherits: the script
-  rates how German a design sounds and keeps the best of `--designs`; replace a voice with `--redesign --again --speaker <id>` (the rating means nothing for single words like "Moin"). The voices are AI-made, the only exception to the CC0 rule (`assets/voice/LICENSES.md`).
+  rates how German a design sounds and keeps the best of `--designs`; replace a voice with `--redesign --again --speaker <id>` (the rating means nothing for single words like "Moin"). A speaker with a `shout` text is a hero: all their lines are cloned from `references/<speaker>_shout.wav`, a shouted design picked for vocal effort and likeness to the calm voice. The voices are AI-made, the only exception to the CC0 rule (`assets/voice/LICENSES.md`).
 - German game text: short everyday sentences as people say them. Barks react to the moment and keep contractions ("geht's"); townsfolk address heroes with Ihr/Euch. Ability texts use full
   verbs and "mit je X Schaden", never "zu X". Instructions tell the player with "du" what to do; announcements talk to everyone ("Haltet ...").
 

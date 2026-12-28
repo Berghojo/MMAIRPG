@@ -1,0 +1,128 @@
+{
+  "themes": [
+    {
+      "id": "sporen", "name": "Sporenflug", "share": 1.60, "colour": [0.55, 1.0, 0.18], "motes": {"rise": 0.35, "size": 0.07, "rate": 0.35, "glow": true},
+      "overlays": [
+        {"enemy": "mossling", "replaces": "sporenstoss", "share": 0.62, "ability":
+          {"id": "sporenwolke", "name": "Sporenwolke", "kind": "lob", "anim": "spore_puff", "missile": "spore_pod", "windup": 0.95, "travel": 0.6, "range": [0, 6.0], "radius": 2.8, "slow": 0.3, "slowTime": 1.5,
+           "pool": {"seconds": 6, "radius": 2.8, "damage": 0.18, "slow": 0.4}}},
+        {"enemy": "reedwalker", "replaces": "schlickwurf", "ability":
+          {"id": "wurzelschneise", "name": "Wurzelschneise", "kind": "area", "shape": "cone", "anim": "root_grasp", "windup": 1.2, "range": [0, 11.0], "radius": 12.0, "angle": 0.2, "slow": 0.8, "slowTime": 1.8}},
+        {"enemy": "bog_guardian", "replaces": "moorstampfer", "share": 1.21, "ability":
+          {"id": "wurzelkranz", "name": "Wurzelkranz", "kind": "area", "shape": "ring", "anim": "root_grasp", "windup": 1.4, "range": [0, 6.0], "radius": 7.0, "inner": 2.4, "slow": 0.75, "slowTime": 2.0}},
+        {"enemy": "bog_guardian", "replaces": "sumpfatem", "share": 1.21, "ability":
+          {"id": "sporenatem", "name": "Sporenatem", "kind": "area", "shape": "cone", "anim": "steam_vent", "windup": 1.15, "range": [0, 7.0], "radius": 8.0, "angle": 0.6, "slow": 0.4, "slowTime": 2.0,
+           "pool": {"seconds": 6, "radius": 3.0, "damage": 0.14, "slow": 0.35}}},
+        {"enemy": "junk_snatcher", "replaces": "schrottwurf", "ability":
+          {"id": "sporensack", "name": "Sporensack", "kind": "lob", "anim": "scrap_toss", "missile": "spore_pod", "windup": 0.7, "travel": 0.8, "radius": 2.2,
+           "pool": {"seconds": 4, "radius": 2.0, "damage": 0.15, "slow": 0.3}}}
+      ]
+    },
+    {
+      "id": "dampf", "name": "Ueberdruck", "share": 0.70, "colour": [0.85, 0.92, 1.0], "motes": {"rise": 1.6, "size": 0.14, "rate": 0.3},
+      "overlays": [
+        {"enemy": "ash_crawler", "replaces": "glutstoss", "ability":
+          {"id": "dampfstoss", "name": "Dampfstoss", "kind": "area", "shape": "cone", "anim": "furnace_breath", "windup": 0.95, "range": [0, 4.2], "radius": 5.0, "angle": 0.45, "echoes": 1, "echoGap": 0.9}},
+        {"enemy": "patrol_automaton", "replaces": "glutsalve", "share": 2.90, "ability":
+          {"id": "bruehstrahl", "name": "Bruehstrahl", "kind": "area", "shape": "cone", "anim": "eye_bolt", "windup": 0.9, "range": [3.0, 13.0], "radius": 14.0, "angle": 0.15, "echoes": 1, "echoGap": 0.8}},
+        {"enemy": "furnace_colossus", "replaces": "schlackenstampfer", "share": 0.86, "ability":
+          {"id": "ventilstoss", "name": "Ventilstoss", "kind": "area", "shape": "ring", "anim": "boiler_slam", "windup": 1.35, "range": [0, 6.0], "radius": 7.0, "inner": 2.6, "echoes": 1, "echoGap": 1.3, "knockback": 2.0}},
+        {"enemy": "junk_snatcher", "replaces": "schrottwurf", "ability":
+          {"id": "ventilwurf", "name": "Ventilwurf", "kind": "lob", "anim": "scrap_toss", "missile": "scrap", "windup": 0.7, "travel": 0.8, "radius": 2.2, "echoes": 1, "echoGap": 0.9}},
+        {"enemy": "lookout", "replaces": "signalladung", "share": 1.14, "ability":
+          {"id": "leitungsbruch", "name": "Leitungsbruch", "kind": "barrage", "anim": "signal_lob", "missile": "crystal", "windup": 0.8, "travel": 0.85, "radius": 2.0, "count": 3, "spread": 3.5,
+           "pool": {"seconds": 3, "radius": 1.6, "damage": 0.2}}},
+        {"enemy": "boiler_bruiser", "replaces": "abdampf", "share": 0.54, "ability":
+          {"id": "bruehwelle", "name": "Bruehwelle", "kind": "area", "shape": "cone", "anim": "steam_vent", "windup": 1.1, "range": [0, 7.0], "radius": 9.0, "angle": 0.38, "echoes": 1, "echoGap": 0.9}},
+        {"enemy": "boiler_bruiser", "replaces": "kesselschlag", "share": 0.54, "ability":
+          {"id": "ventilbruch", "name": "Ventilbruch", "kind": "area", "shape": "circle", "anim": "boiler_slam", "windup": 1.25, "radius": 4.6, "knockback": 2.0,
+           "pool": {"seconds": 4, "radius": 3.0, "damage": 0.15, "slow": 0.25}}}
+      ]
+    },
+    {
+      "id": "glut", "name": "Glutregen", "share": 0.35, "colour": [1.2, 0.36, 0.05], "motes": {"rise": 0.9, "size": 0.05, "rate": 0.4, "glow": true},
+      "overlays": [
+        {"enemy": "ash_crawler", "replaces": "kesselsprung", "ability":
+          {"id": "glutsprung", "name": "Glutsprung", "kind": "leap", "anim": "pounce", "windup": 0.75, "travel": 0.42, "radius": 2.0, "knockback": 1.0,
+           "pool": {"seconds": 5, "radius": 2.2, "damage": 0.3}}},
+        {"enemy": "patrol_automaton", "replaces": "glutsalve", "share": 2.41, "ability":
+          {"id": "funkenregen", "name": "Funkenregen", "kind": "barrage", "anim": "forge_rain", "missile": "ember_slug", "windup": 0.7, "travel": 0.35, "radius": 3.0, "count": 4, "spread": 1.2, "sky": 16,
+           "pool": {"seconds": 3, "radius": 1.6, "damage": 0.2}}},
+        {"enemy": "furnace_colossus", "replaces": "schlackenstampfer", "share": 1.59, "ability":
+          {"id": "schlackenpfuhl", "name": "Schlackenguss", "kind": "lob", "anim": "forge_rain", "missile": "slag_bomb", "windup": 1.2, "travel": 0.7, "range": [0, 12.0], "radius": 3.6,
+           "pool": {"seconds": 8, "radius": 3.6, "damage": 0.35}}},
+        {"enemy": "furnace_colossus", "replaces": "hochofenatem", "share": 1.59, "ability":
+          {"id": "funkensturm", "name": "Funkensturm", "kind": "area", "shape": "cone", "anim": "furnace_breath", "windup": 1.6, "range": [0, 9.0], "radius": 9.0, "angle": 0.9,
+           "pool": {"seconds": 6, "radius": 3.4, "damage": 0.35}}}
+      ]
+    },
+    {
+      "id": "kult", "name": "Schwarze Messe", "share": 1.40, "colour": [0.75, 0.2, 1.2], "motes": {"rise": 0.5, "size": 0.05, "rate": 0.3, "glow": true},
+      "overlays": [
+        {"enemy": "covenant_acolyte", "replaces": "trauerlaterne", "share": 0.35, "ability":
+          {"id": "kerzenkreis", "name": "Kerzenkreis", "kind": "lob", "anim": "signal_lob", "missile": "soul_lantern", "windup": 1.25, "travel": 0.9, "radius": 2.6,
+           "pool": {"seconds": 7, "radius": 2.2, "damage": 0.15, "slow": 0.35}}},
+        {"enemy": "shadow_knight", "replaces": "seelenernte", "share": 0.79, "ability":
+          {"id": "siegelschnitt", "name": "Siegelschnitt", "kind": "area", "shape": "ring", "anim": "heavy_swing", "windup": 1.2, "range": [0, 5.0], "radius": 6.0, "inner": 2.0, "knockback": 1.2}},
+        {"enemy": "covenant_sentinel", "replaces": "bannkreis", "share": 0.35, "ability":
+          {"id": "grosses_siegel", "name": "Grosses Siegel", "kind": "area", "shape": "ring", "anim": "staff_verdict", "windup": 1.9, "range": [0, 7.0], "curse": {"marks": 1, "seconds": 9, "drain": 0.03, "weaken": 0.03, "burst": 1.2}, "radius": 8.0, "inner": 3.4,
+           "pool": {"seconds": 6, "radius": 2.8, "damage": 0.14, "slow": 0.35}}}
+      ]
+    },
+    {
+      "id": "maskerade", "name": "Maskerade", "share": 0.64, "colour": [1.2, 0.85, 0.35], "motes": {"rise": -0.3, "size": 0.05, "rate": 0.25, "glow": true},
+      "overlays": [
+        {"enemy": "covenant_acolyte", "replaces": "trauerlaterne", "share": 0.35, "ability":
+          {"id": "demaskierung", "name": "Demaskierung", "kind": "blink", "anim": "blink", "windup": 1.1, "range": [3.0, 14.0], "distance": -5.0, "radius": 1.5}},
+        {"enemy": "shadow_knight", "replaces": "schattensprung", "share": 2.65, "ability":
+          {"id": "tanzschritt", "name": "Tanzschritt", "kind": "blink", "anim": "blink", "then": "schattenklinge", "windup": 0.8, "range": [3.0, 12.0], "distance": 2.0, "radius": 2.4}},
+        {"enemy": "shadow_knight", "replaces": "seelenernte", "share": 2.65, "ability":
+          {"id": "maskenwirbel", "name": "Maskenwirbel", "kind": "area", "shape": "circle", "anim": "heavy_swing", "windup": 1.05, "radius": 4.0, "echoes": 1, "echoGap": 0.8}},
+        {"enemy": "covenant_sentinel", "replaces": "bannkreis", "share": 1.48, "ability":
+          {"id": "maskenreigen", "name": "Maskenreigen", "kind": "barrage", "anim": "staff_verdict", "missile": "soul_lantern", "windup": 1.6, "travel": 0.9, "radius": 2.4, "count": 5, "spread": 5.5}}
+      ]
+    },
+    {
+      "id": "zeit", "name": "Zeitbruch", "share": 0.47, "colour": [0.25, 0.95, 1.2], "motes": {"rise": -0.8, "size": 0.05, "rate": 0.3, "glow": true},
+      "overlays": [
+        {"enemy": "time_wisp", "replaces": "nachhall", "share": 1.83, "ability":
+          {"id": "echokette", "name": "Echokette", "kind": "barrage", "anim": "signal_lob", "missile": "time_shard", "windup": 0.7, "travel": 0.5, "radius": 2.2, "count": 3, "spread": 2.4, "echoes": 1, "echoGap": 1.0}},
+        {"enemy": "time_wisp", "replaces": "flackern", "share": 1.83, "ability":
+          {"id": "sekundensprung", "name": "Sekundensprung", "kind": "blink", "anim": "blink", "windup": 0.55, "range": [0, 6.0], "distance": -7.0, "radius": 2.0, "echoes": 1, "echoGap": 0.9, "fleeing": true}},
+        {"enemy": "void_sentinel", "replaces": "sekundenfaecher", "share": 1.32, "ability":
+          {"id": "nachbildschnitt", "name": "Nachbildschnitt", "kind": "area", "shape": "cone", "anim": "hex_cast", "windup": 0.75, "range": [0, 10.0], "radius": 11.0, "angle": 0.45, "echoes": 2, "echoGap": 0.8, "slow": 0.3, "slowTime": 1.4}},
+        {"enemy": "time_golem", "replaces": "zeitstrom", "share": 1.92, "ability":
+          {"id": "uhrenschlag", "name": "Uhrenschlag", "kind": "barrage", "anim": "boiler_slam", "missile": "clock_hand", "windup": 1.3, "travel": 0.75, "range": [4.0, 15.0], "radius": 2.4, "count": 4, "spread": 5.5, "sky": 20, "echoes": 1, "echoGap": 1.4}}
+      ]
+    },
+    {
+      "id": "entern", "name": "Enterangriff", "share": 1.00, "colour": [0.2, 0.45, 1.2], "motes": {"rise": 0.6, "size": 0.09, "rate": 0.2},
+      "overlays": [
+        {"enemy": "sky_deckhand", "replaces": "enterhaken", "share": 0.35, "ability":
+          {"id": "doppelhaken", "name": "Hakenschwarm", "kind": "throw", "anim": "hook_throw", "missile": "boarding_hook", "windup": 0.95, "count": 3, "spread": 0.26, "speed": 22, "knockback": -7.0, "slow": 0.35, "slowTime": 1.4}},
+        {"enemy": "glider_scout", "replaces": "bombenteppich", "ability":
+          {"id": "brandbomben", "name": "Brandbomben", "kind": "barrage", "anim": "signal_lob", "missile": "flash_bomb", "windup": 1.0, "travel": 0.5, "radius": 2.6, "count": 3, "spread": 2.8,
+           "pool": {"seconds": 4, "radius": 1.8, "damage": 0.22}}},
+        {"enemy": "boarding_guard", "replaces": "deckbrecher", "share": 1.56, "ability":
+          {"id": "ankerwurf", "name": "Ankerwurf", "kind": "lob", "anim": "hook_throw", "missile": "sky_anchor", "windup": 1.5, "travel": 0.8, "range": [0, 14.0], "radius": 4.5, "knockback": -4.0,
+           "pool": {"seconds": 6, "radius": 3.5, "damage": 0.2, "slow": 0.4}}}
+      ]
+    },
+    {
+      "id": "diebe", "name": "Langfinger", "share": 0.35, "colour": [0.55, 0.55, 0.62], "motes": {"rise": 0.45, "size": 0.16, "rate": 0.2},
+      "overlays": [
+        {"enemy": "junk_snatcher", "replaces": "schrottwurf", "ability":
+          {"id": "rauchbombe", "name": "Rauchbombe", "kind": "lob", "anim": "scrap_toss", "missile": "scrap", "windup": 0.65, "travel": 0.7, "range": [3.0, 14.0], "radius": 2.6, "fleeing": true,
+           "pool": {"seconds": 5, "radius": 3.0, "damage": 0.0, "slow": 0.4}}},
+        {"enemy": "lookout", "replaces": "signalladung", "share": 1.48, "ability":
+          {"id": "blendrauch", "name": "Blendrauch", "kind": "lob", "anim": "signal_lob", "missile": "crystal", "windup": 0.75, "travel": 0.8, "range": [0, 18.0], "radius": 2.9, "fleeing": true,
+           "pool": {"seconds": 5, "radius": 3.0, "damage": 0.0, "slow": 0.35}}},
+        {"enemy": "lookout", "replaces": "schnappfalle", "share": 1.48, "ability":
+          {"id": "stolperdraht", "name": "Stolperdraht", "kind": "trap", "anim": "trap_plant", "missile": "snap_trap", "windup": 0.7, "range": [0, 16.0], "radius": 0.8, "count": 3, "slow": 0.85, "slowTime": 1.8, "duration": 20, "fleeing": true}},
+        {"enemy": "sky_deckhand", "replaces": "enterhaken", "share": 1.50, "ability":
+          {"id": "rauchtopf", "name": "Schlingentopf", "kind": "lob", "anim": "hook_throw", "missile": "flash_bomb", "windup": 0.65, "travel": 0.4, "range": [0, 15.0], "radius": 3.2, "knockback": -6.0, "fleeing": true,
+           "pool": {"seconds": 5, "radius": 3.0, "damage": 0.0, "slow": 0.4}}}
+      ]
+    }
+  ]
+}

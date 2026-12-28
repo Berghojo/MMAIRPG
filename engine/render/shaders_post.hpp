@@ -61,12 +61,22 @@ vec3 fogInscatter(vec3 dir) {
   if (style.paintedSky > 0.5) sky *= mix(PAINTED_DUSK_FOG, 1.0, smoothstep(0.05, 0.42, u_sunDir.y));
   return styleSky((sky + sunScatter) * u_fogTint.rgb, dir);  // GASLIGHT: soot tint
 }
+const float MIST_DENSITY = 0.0042, MIST_FALLOFF = 0.060, MIST_BEGINS = 70.0;
+/** Street mist: lies low over the town, thickest while the sun is low, so that towers and domes rise out of it. */
+float mistDepth(vec3 cam, vec3 dir, float dist) {
+  if (u_weather.w > 0.5 || dist <= MIST_BEGINS) return 0.0;
+  float rise = dir.y * MIST_FALLOFF;
+  float start = cam.y + dir.y * MIST_BEGINS - u_focus.y;
+  float reach = dist - MIST_BEGINS;
+  float base = MIST_DENSITY * mix(1.0, 0.35, smoothstep(0.10, 0.55, u_sunDir.w * u_sunDir.y)) * exp(-MIST_FALLOFF * clamp(start, 0.0, 400.0));
+  return min(max(abs(rise) > 1e-4 ? base * (1.0 - exp(clamp(-rise * reach, -8.0, 8.0))) / rise : base * reach, 0.0), 1.6);
+}
 float fogAmount(vec3 cam, vec3 dir, float dist) {
   float d0 = u_fog.x, k = u_fog.y;
   float dy = dir.y * k;
   float base = d0 * exp(-k * max(cam.y, 0.0));
   float integral = abs(dy) > 1e-4 ? base * (1.0 - exp(-dy * dist)) / dy : base * dist;
-  return 1.0 - exp(-max(integral, 0.0));
+  return 1.0 - exp(-max(integral, 0.0) - mistDepth(cam, dir, dist));
 }
 vec3 veilSky(vec3 color, vec3 dir) {
   if (style.paintedSky < 0.5) return color;
@@ -1034,6 +1044,8 @@ uniform mat4 u_currInvViewProj;
 uniform mat4 u_currUnjitVP;
 uniform mat4 u_prevUnjitVP;
 uniform int u_valid;
+uniform int u_upscale;
+uniform vec2 u_jitterPixels;
 in vec2 v_uv;
 out vec4 o_color;
 
@@ -1079,6 +1091,7 @@ vec3 sampleCatmullRom(sampler2D tex, vec2 uv, vec2 texSize) {
   float wSum = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
   return max(res / max(wSum, 1e-4), vec3(0.0));
 }
+const float RECONSTRUCTION_SHARPNESS = 2.2, SAMPLE_FALLOFF = 1.2, LEAST_TRUST = 0.12;
 vec3 clipAabb(vec3 aabbMin, vec3 aabbMax, vec3 p) {
   vec3 center = 0.5 * (aabbMax + aabbMin);
   vec3 ext = max(0.5 * (aabbMax - aabbMin), vec3(1e-5));
@@ -1091,9 +1104,12 @@ vec3 clipAabb(vec3 aabbMin, vec3 aabbMax, vec3 p) {
 void main() {
   ivec2 sz = textureSize(u_curr, 0);
   ivec2 hi = sz - 1;
-  ivec2 px = clamp(ivec2(gl_FragCoord.xy), ivec2(0), hi);
+  vec2 outputSize = vec2(textureSize(u_hist, 0));
+  bool upscale = u_upscale != 0;
+  vec2 samplePoint = v_uv * vec2(sz) + u_jitterPixels;
+  ivec2 px = clamp(upscale ? ivec2(floor(samplePoint)) : ivec2(gl_FragCoord.xy), ivec2(0), hi);
   vec3 curr = max(texelFetch(u_curr, px, 0).rgb, vec3(0.0));
-  if (u_valid == 0) {
+  if (u_valid == 0 && !upscale) {
     o_color = vec4(curr, 1.0);
     return;
   }
@@ -1102,18 +1118,32 @@ void main() {
   ivec2 bestPx = px;
   vec3 m1 = vec3(0.0);
   vec3 m2 = vec3(0.0);
+  vec4 rebuilt = vec4(0.0);
   for (int y = -1; y <= 1; y++) {
     for (int x = -1; x <= 1; x++) {
       ivec2 sp = clamp(px + ivec2(x, y), ivec2(0), hi);
       float d = texelFetch(u_depth, sp, 0).r;
       if (d > bestD) { bestD = d; bestPx = sp; }
-      vec3 sc = rgbToYCoCg(toneWeight(texelFetch(u_curr, sp, 0).rgb));
+      vec3 weighted = toneWeight(texelFetch(u_curr, sp, 0).rgb);
+      vec2 away = vec2(sp) + 0.5 - samplePoint;
+      rebuilt += vec4(weighted, 1.0) * exp(-RECONSTRUCTION_SHARPNESS * dot(away, away));
+      vec3 sc = rgbToYCoCg(weighted);
       m1 += sc;
       m2 += sc * sc;
     }
   }
   m1 /= 9.0;
   vec3 sigma = sqrt(max(m2 / 9.0 - m1 * m1, vec3(0.0)));
+  float trust = 1.0;
+  if (upscale) {
+    curr = toneUnweight(rebuilt.rgb / max(rebuilt.a, 1e-4));
+    vec2 outputPixelsAway = (vec2(px) + 0.5 - samplePoint) * outputSize / vec2(sz);
+    trust = max(exp(-SAMPLE_FALLOFF * dot(outputPixelsAway, outputPixelsAway)), LEAST_TRUST);
+    if (u_valid == 0) {
+      o_color = vec4(curr, 1.0);
+      return;
+    }
+  }
 
   vec2 objVel = texelFetch(u_vel, bestPx, 0).rg;
   vec2 vel;
@@ -1138,12 +1168,12 @@ void main() {
     return;
   }
 
-  float speed = length(vel * vec2(sz));
+  float speed = length(vel * outputSize);
   float gamma = mix(1.18, 0.90, clamp(speed * 0.25, 0.0, 1.0));
   vec3 aabbMin = m1 - gamma * sigma;
   vec3 aabbMax = m1 + gamma * sigma;
 
-  vec3 histRgb = sampleCatmullRom(u_hist, prevUv, vec2(sz));
+  vec3 histRgb = sampleCatmullRom(u_hist, prevUv, outputSize);
   vec3 histY = rgbToYCoCg(toneWeight(histRgb));
   vec3 clippedY = clipAabb(aabbMin, aabbMax, histY);
   float clipDist = length(histY - clippedY);
@@ -1151,6 +1181,7 @@ void main() {
 
   float alpha = mix(0.07, 0.24, clamp(speed * 0.15, 0.0, 1.0));
   alpha = clamp(alpha + clamp(clipDist * 1.4, 0.0, 0.22), 0.07, 0.45);
+  alpha *= mix(trust, 1.0, 0.5 * clamp(speed * 0.15, 0.0, 1.0));
   vec3 blended = toneUnweight(yCoCgToRgb(mix(clippedY, currY, alpha)));
   bvec3 bad = bvec3(isnan(blended.r) || isinf(blended.r), isnan(blended.g) || isinf(blended.g), isnan(blended.b) || isinf(blended.b));
   blended = mix(max(blended, vec3(0.0)), curr, bad);
@@ -1308,7 +1339,8 @@ vec3 toSrgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float luma(vec3 c) { return dot(c, LUMA); }
 
-float rawDepth(ivec2 p, ivec2 hi) { return texelFetch(u_depth, clamp(p, ivec2(0), hi), 0).r; }
+ivec2 scenePixel(ivec2 p, ivec2 hi) { return ivec2((vec2(clamp(p, ivec2(0), hi)) + 0.5) * vec2(textureSize(u_depth, 0)) / vec2(hi + 1)); }
+float rawDepth(ivec2 p, ivec2 hi) { return texelFetch(u_depth, scenePixel(p, hi), 0).r; }
 float viewDepth(float raw) { return raw > 0.0 ? u_misc.w / raw : 1e5; }
 
 vec3 kuwahara(ivec2 px, ivec2 hi, float exposure) {
@@ -1438,7 +1470,7 @@ vec3 impactDrawing(ivec2 px, ivec2 hi, float exposure) {
   }
   around /= 12.0;
   float light = smoothstep(-0.018, 0.018, softTone(px, hi, exposure) - mix(around, NEUTRAL, 0.6));
-  float ground = smoothstep(0.86, 0.95, texelFetch(u_normals, px, 0).y);
+  float ground = smoothstep(0.86, 0.95, texelFetch(u_normals, scenePixel(px, hi), 0).y);
   float figure = (1.0 - ground) * step(viewDepth(rawDepth(px, hi)), u_dramaFocus.w + 3.0);
   light = mix(light, smoothstep(-0.02, 0.02, softTone(px, hi, exposure) - 0.52), figure);
   light = max(light, ground);
@@ -1631,19 +1663,16 @@ void main() {
 }
 )";
 
-inline const std::string PBR_GLASS_FS = glsl::HEADER + glsl::LIGHTING + ATMOS + RUINS + R"(
+inline const std::string PBR_GLASS_FS = glsl::HEADER + glsl::LIGHTING + ATMOS + FADE + RUINS + R"(
 layout(binding = 0) uniform sampler2D u_pbrBaseColor;
 layout(binding = 2) uniform sampler2D u_pbrOrm;
 layout(binding = 5) uniform samplerCube u_iblIrradiance;
 layout(binding = 8) uniform samplerCube u_iblPrefilter;
 
 struct PbrInstance {
-  mat4 model;
-  mat4 normalMat;
-  vec4 dye0;
-  vec4 dye1;
-  vec4 dye2;
-  vec4 dye3;
+  vec4 row0;
+  vec4 row1;
+  vec4 row2;
   ivec4 meta;
 };
 struct PbrMaterial {
@@ -1738,6 +1767,7 @@ vec3 interiorRoom(vec3 wp, vec3 N, vec3 dir, vec3 irradiance) {
 
 void main() {
   PbrInstance inst = u_pbrInst[v_inst];
+  if (fadedAway(inst.meta.z)) discard;
   if (ruinEdge((inst.meta.z >> 8) & 255, v_world) < 0.0) discard;
   PbrMaterial mat = u_pbrMat[inst.meta.y];
   vec4 bc = texture(u_pbrBaseColor, v_uv) * mat.baseColor;
