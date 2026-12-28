@@ -23,6 +23,7 @@ struct Args {
     int width = 1600, height = 900;
     std::string screenshot;
     int frames = 60;
+    int sequenceStep = 1;
     int sequence = 0;    // also save the last n frames as <stem>_NN.png (frame-to-frame stability checks)
     float orbit = 0;     // camera yaw change per frame in degrees (with --camera)
     bool hasTeleport = false;
@@ -55,7 +56,7 @@ struct Args {
     std::string savePath;
     std::string districtPhase;
     float worldTempo = 1;
-    float ruin = -1;
+    float ruin = -1, smash = 0;
     bool noSave = false;
 };
 
@@ -100,7 +101,7 @@ void usage() {
         "Headless / Tests / Benchmarks:\n"
         "  --screenshot <datei>      unsichtbar rendern, PNG speichern, beenden\n"
         "  --frames <n>              Frames vor dem Screenshot\n"
-        "  --sequence <n>            zusaetzlich die letzten n Frames als <name>_NN.png speichern\n"
+        "  --sequence <n>[,<m>]      zusaetzlich die letzten n Bilder als <name>_NN.png speichern, nur jedes m-te\n"
         "  --orbit <grad>            Kamera dreht sich pro Frame um <grad> (mit --camera)\n"
         "  --teleport <x>,<z>        Spielerposition\n"
         "  --map <bezirk>            Startbezirk (innenstadt|industriebezirk|hafenviertel|dietiefe|wissenschaftsbezirk|aussenbezirk)\n"
@@ -128,6 +129,7 @@ void usage() {
         "  --ladebild <png>          Ladebildschirm bei halbem Balken speichern\n"
         "  --reise <bezirk>          Gleich nach dem Start in einen anderen Bezirk reisen\n"
         "  --weltzeit <x>            Zeitraffer fuer den Lauf der Bezirke (1 = Echtzeit)\n"
+        "  --zerschlagen <Meter>     Strasseninventar im Umkreis zerschlagen; Stadtbewohner flicken es\n"
         "  --zerstoerung <0..1>      Bauwerke des Bezirks so weit beschaedigen (Vorschau)\n"
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
         "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
@@ -261,7 +263,11 @@ Args parse(int argc, char** argv) {
         else if (k == "--size") std::sscanf(val().c_str(), "%dx%d", &a.width, &a.height);
         else if (k == "--screenshot") a.screenshot = val();
         else if (k == "--frames") a.frames = std::atoi(val().c_str());
-        else if (k == "--sequence") a.sequence = std::atoi(val().c_str());
+        else if (k == "--sequence") {
+            const std::string wanted = val();
+            a.sequence = std::atoi(wanted.c_str());
+            if (const size_t comma = wanted.find(','); comma != std::string::npos) a.sequenceStep = std::max(1, std::atoi(wanted.c_str() + comma + 1));
+        }
         else if (k == "--orbit") a.orbit = float(std::atof(val().c_str()));
         else if (k == "--walker") a.game.walkerStartSeconds = std::atof(val().c_str());
         else if (k == "--teleport") a.hasTeleport = std::sscanf(val().c_str(), "%f,%f", &a.tx, &a.tz) == 2;
@@ -307,6 +313,7 @@ Args parse(int argc, char** argv) {
             }
         }
         else if (k == "--weltzeit") a.worldTempo = float(std::atof(val().c_str()));
+        else if (k == "--zerschlagen") a.smash = float(std::atof(val().c_str()));
         else if (k == "--zerstoerung") a.ruin = float(std::atof(val().c_str()));
         else if (k == "--vorlauf") a.warmUpSeconds = float(std::atof(val().c_str()));
         else if (k == "--gegner-animation") {
@@ -532,6 +539,7 @@ int main(int argc, char** argv) {
         }
         if (enemyFight) game.autoplay(true);
         game.setWorldTempo(args.worldTempo);
+        if (args.smash > 0) game.smashGoodsAround(args.smash);
         if (args.ruin >= 0) game.setStructureDamage(args.ruin);
         if (!args.districtPhase.empty() && !game.showDistrictPhase(args.districtPhase)) {
             std::fprintf(stderr, "Unbekannte Bezirksphase '%s' (normal|escalation|encounter|aftermath|reconstruction|restored)\n", args.districtPhase.c_str());
@@ -573,7 +581,7 @@ int main(int argc, char** argv) {
                 lastFrame = t0;
                 game.render(STEP);
                 cpuMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-                if (const int k = f - (args.frames - args.sequence); k >= 0 && f + 1 < args.frames) {
+                if (const int k = f - (args.frames - args.sequence); k >= 0 && f + 1 < args.frames && k % args.sequenceStep == 0) {
                     int sw, sh;
                     const auto spx = window.readPixels(sw, sh);
                     char name[16];

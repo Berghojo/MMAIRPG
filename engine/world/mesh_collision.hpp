@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <memory>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -23,6 +24,7 @@ struct CollisionTri {
     Vec3 bmin, bmax;
     uint8_t flags = COL_WALKABLE | COL_SOLID;
     uint8_t material = UNKNOWN_MATERIAL;
+    int prop = -1;
 };
 
 struct CollisionNode {
@@ -43,6 +45,7 @@ struct CollisionInstance {
     float scaleXZ = 1.0f, scaleY = 1.0f;
     uint8_t flags = COL_WALKABLE | COL_SOLID;
     int building = -1;
+    int prop = -1;
 };
 
 struct RazedBuilding {
@@ -53,9 +56,11 @@ struct RazedBuilding {
 class MeshCollisionBvh {
 public:
     void clear();
-    void addMesh(const MeshData& mesh, const Mat4& xform, uint8_t flags = COL_WALKABLE | COL_SOLID, uint8_t material = UNKNOWN_MATERIAL);
+    void addMesh(const MeshData& mesh, const Mat4& xform, uint8_t flags = COL_WALKABLE | COL_SOLID, uint8_t material = UNKNOWN_MATERIAL, int prop = -1);
     /** Adds `shape` (built, kept alive by the caller) without copying its triangles; false if the transform is not supported. */
-    bool addInstance(const MeshCollisionBvh* shape, const Mat4& xform, uint8_t flags = COL_WALKABLE | COL_SOLID, int building = -1);
+    bool addInstance(const MeshCollisionBvh* shape, const Mat4& xform, uint8_t flags = COL_WALKABLE | COL_SOLID, int building = -1, int prop = -1);
+    /** Takes a placed prop out of the way or puts it back; nobody may read the tree meanwhile. */
+    void setPresent(int prop, bool present);
     void setTerrain(std::shared_ptr<const TerrainGrid> terrain) { terrain_ = std::move(terrain); }
     void setTerrainMaterials(std::vector<uint8_t> materials) { terrainMaterials_ = std::move(materials); }
     const TerrainGrid* terrain() const { return terrain_.get(); }
@@ -112,6 +117,12 @@ private:
     std::vector<CollisionNode> nodes_;
     std::vector<CollisionInstance> instances_;
     std::vector<int> instanceIndices_;
+    struct PlacedProp {
+        int instance = -1;
+        std::vector<int> looseTriangles;
+        uint8_t flags = 0;
+    };
+    std::unordered_map<int, PlacedProp> placedProps_;
     std::shared_ptr<const ColumnIndex> columns_;
     std::vector<CollisionNode> instanceNodes_;
     std::shared_ptr<const TerrainGrid> terrain_;

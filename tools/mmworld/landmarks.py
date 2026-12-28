@@ -1215,6 +1215,7 @@ HAND_MODELLED_ARCHITECTURE = (
     "cavern_drill_rig", "spore_cultivation_vat", "subterranean_relay_arch",
 )
 HAND_MODELLED_DECORATION = (
+    "wreck_wood", "wreck_stone", "wreck_metal", "shard_plank", "shard_stone", "shard_plate", "repair_hammer",
     "square_candelabra",
     "window_shutters_green", "window_shutters_blue", "window_shutters_red", "window_flowers_red", "window_flowers_white",
     "guild_sign_key", "guild_sign_boot", "guild_sign_tankard", "guild_sign_pretzel", "guild_sign_cogwheel",

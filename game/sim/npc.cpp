@@ -79,6 +79,11 @@ const Lines LINES[] = {
     {NpcTrigger::Work, -1, {"Dann mal an die Arbeit.", "Endlich Feierabend!", "Ich muss los, die Schicht faengt an."}},
     {NpcTrigger::StepAside, -1, {"Verzeihung.", "Pass doch auf!", "Oh, Entschuldigung!", "Hoppla!"}},
     {NpcTrigger::StepAside, int(NpcRole::Porter), {"KOLLISION VERMIEDEN.", "BITTE PLATZ MACHEN."}},
+    {NpcTrigger::Smashed, -1, {"He! Spinnt Ihr?!", "Das war fast neu!", "Und wer bezahlt mir das?", "Haende weg davon!", "Habt Ihr noch alle Zahnraeder beisammen?!"}},
+    {NpcTrigger::Mend, -1, {"Immer muss ich alles flicken!", "Schon wieder kaputt? Ich fass es nicht!", "Das darf doch nicht wahr sein!",
+                            "Helden! Nichts als Aerger mit denen!", "Andere hauen drauf, und ich darf schuften!", "Und das kurz vor Feierabend!"}},
+    {NpcTrigger::Mended, -1, {"So! Und jetzt Finger weg!", "Noch einmal, und ich hole die Wache!", "Wehe, das geht wieder kaputt!"}},
+    {NpcTrigger::InTheWay, -1, {"Aus dem Weg, ich arbeite hier!"}},
 };
 
 NpcPosture spotPosture(SpotKind k) {
@@ -155,7 +160,7 @@ const char* npcRoleName(NpcRole r) {
 
 const char* npcActivityName(NpcActivity a) {
     static constexpr const char* N[] = {"ZUHAUSE", "ARBEIT", "ESSEN", "BUMMELN", "SITZEN", "VERKAUFEN", "LATERNEN", "STREIFE", "POSTEN",
-                                        "BETTELN", "SPIELEN", "TRAGEN", "NACHSEHEN", "KAMPF", "FLUCHT", "AM BODEN"};
+                                        "BETTELN", "SPIELEN", "TRAGEN", "NACHSEHEN", "KAMPF", "FLUCHT", "AM BODEN", "REPARIEREN"};
     return a < NpcActivity::Count ? N[int(a)] : "?";
 }
 
@@ -885,6 +890,10 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
             n.idle = 1e9f;
             break;
         }
+        case A::Repair:
+            if (const Repair* job = repairOf(n)) n.goal = repairStand(n, job->site);
+            n.idle = 1e9f;
+            break;
         case A::Engage:
         case A::Down:
             n.wantPath = false;
@@ -894,7 +903,7 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
     }
     // a goal must be standable: node jitter, stand points and free points can land in a building's margin
     // or a sealed yard, and an NPC that can never come within arrival distance walks on the spot forever
-    if (n.wantPath && !inside(n.activity, n.role)) {
+    if (n.wantPath && n.activity != A::Repair && !inside(n.activity, n.role)) {
         const int anchor = n.poi >= 0 && pois[size_t(n.poi)].node >= 0 ? pois[size_t(n.poi)].node : nav_.nearestNode(n.goal);
         if (anchor >= 0) n.goal = clearGoal(n.goal, nav_.nodePos(anchor));
     }
@@ -959,6 +968,10 @@ void NpcSim::arrive(Npc& n, float hour) {
         case A::Stroll: n.posture = n.activity == A::Investigate || roll(n, 100) % 3 == 0 ? NpcPosture::Look : NpcPosture::Stand; break;
         case A::Carry: n.posture = NpcPosture::Stand; break;
         case A::Flee: n.posture = NpcPosture::Cower; break;
+        case A::Repair:
+            n.posture = NpcPosture::Hammer;
+            if (Repair* job = repairOf(n); job && job->scolds == 0) n.pending = NpcTrigger::Mend, job->scolds = 1;
+            break;
         default: n.posture = NpcPosture::Stand; break;
     }
     n.postureTime = 0;
@@ -1182,6 +1195,7 @@ void NpcSim::move(size_t i, float dt) {
         case A::Play: maxSpeed = 3.0f + 0.8f * hash01(n.seed >> 7); break;
         case A::Carry: maxSpeed = 1.05f; break;
         case A::Patrol: maxSpeed = 1.25f; break;
+        case A::Repair: maxSpeed = 2.1f; break;
         case A::Work:
         case A::Home: maxSpeed += 0.15f; break;
         default: break;
@@ -1477,6 +1491,7 @@ bool NpcSim::recyclable(const Npc& n) const {
         case NpcActivity::Investigate:
         case NpcActivity::Engage:
         case NpcActivity::Flee:
+        case NpcActivity::Repair:
         case NpcActivity::Down: return false;
         default: return true;
     }
@@ -1576,6 +1591,7 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
     tendUnattendedLamps(hour);
     freeTrapped();
     recycleAroundPlayers(dt, hour);
+    assignRepairs(dt, hour);
     // ---- AI LOD from the distance to the nearest player (things behind a player count as further away)
     const size_t count = npcs_.size();
     positions_.resize(count);
@@ -1688,6 +1704,7 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
         chooseDestination(n, hour);
         n.stuck = stuck, n.unstick = stage;  // the spell goes on: a wedged NPC still reaches the nudge
     }
+    tendRepairs(dt);
     int barkBudget = 3;  // a crowd should not all talk at once
     for (Npc& n : npcs_) {
         if (n.pending == NpcTrigger::Count) continue;
@@ -1695,7 +1712,8 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
         n.pending = NpcTrigger::Count;
         bool audience = false;
         for (const Observer& p : players_) audience = audience || length(p.pos - n.pos) < 30.0f;
-        const bool urgent = t == NpcTrigger::Flee || t == NpcTrigger::Engage || t == NpcTrigger::Greet;
+        const bool angry = t == NpcTrigger::Smashed || t == NpcTrigger::Mend || t == NpcTrigger::Mended;
+        const bool urgent = angry || t == NpcTrigger::Flee || t == NpcTrigger::Engage || t == NpcTrigger::Greet;
         if (!audience || (n.barkCooldown > 0 && !urgent) || barkBudget <= 0) continue;
         --barkBudget;
         emitBark(n, t, n.pendingOther, hour);

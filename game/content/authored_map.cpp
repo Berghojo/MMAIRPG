@@ -1,4 +1,5 @@
 #include "game/content/authored_map.hpp"
+#include "game/sim/street_goods.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -278,7 +279,8 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
         }
     }
     std::unordered_map<std::string, std::shared_ptr<const MeshCollisionBvh>> used;
-    for (const AuthoredProp& prop : sc.props) {
+    for (size_t index = 0; index < sc.props.size(); ++index) {
+        const AuthoredProp& prop = sc.props[index];
         if (!prop.collides && !prop.walkable) continue;
         if (prop.lod == LOD_SHELL) continue;
         const Mat4 xf = propTransform(prop);
@@ -286,10 +288,11 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
         auto it = used.find(prop.glb);
         if (it == used.end()) it = used.emplace(prop.glb, collisionShape(prop.glb)).first;
         if (!it->second) continue;
-        if (!outData.collision.addInstance(it->second.get(), xf, flags, prop.building)) {
+        const int breakable = prop.building < 0 && breakableKind(prop.glb) ? int(index) : -1;
+        if (!outData.collision.addInstance(it->second.get(), xf, flags, prop.building, breakable)) {
             const GlbAsset* asset = cachedEnvGlb(prop.glb);
             if (!asset) continue;
-            for (const GlbPrimitive& gp : asset->primitives) outData.collision.addMesh(gp.mesh, xf, flags, uint8_t(floorKindOf(gp.materialName)));
+            for (const GlbPrimitive& gp : asset->primitives) outData.collision.addMesh(gp.mesh, xf, flags, uint8_t(floorKindOf(gp.materialName)), breakable);
         }
     }
     for (auto& [path, shape] : used)

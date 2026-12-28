@@ -142,9 +142,10 @@ StructureDef readStructure(const JsonReader& r) {
     s.model = r.text("model");
     s.building = r.text("building");
     s.kind = r.text("kind", true);
-    s.struck = s.house() ? FloorKind::Stone : s.kind == FURNISHING ? FloorKind::Wood : FloorKind::Metal;
+    s.furnishing = s.kind == FURNISHING;
+    s.struck = s.house() ? FloorKind::Stone : s.furnishing ? FloorKind::Wood : FloorKind::Metal;
     r.choice("material", s.struck, STRUCK);
-    if (s.kind != FURNISHING) s.yard = readSite(r.child("yard"));
+    if (!s.furnishing) s.yard = readSite(r.child("yard"));
     if (s.model.empty() == s.building.empty()) r.complain("genau eines von 'model' und 'building' wird gebraucht");
     if (s.house()) readHouse(r, s);
     r.point("at", s.at, true);

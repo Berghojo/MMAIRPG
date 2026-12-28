@@ -34,6 +34,7 @@ VoiceSpeaker readSpeaker(const JsonReader& r) {
     r.choice("sex", speaker.sex, SEXES, true);
     r.text("voice", true);
     r.text("sample", true);
+    r.text("scold", speaker.townsfolk);
     return speaker;
 }
 
@@ -43,6 +44,7 @@ VoiceLine readLine(const JsonReader& r) {
     line.text = r.text("text", true);
     line.spoken = r.text("spoken", true);
     readBelonging(r, line);
+    r.flag("angry", line.angry);
     return line;
 }
 
@@ -118,7 +120,7 @@ void VoiceLibrary::load(const VoiceCast& cast, const std::string& directory, Sou
             if (!canSay(speaker, line)) continue;
             std::vector<SoundBuffer> takes = readTakes(directory + "/" + speaker.id + "/" + line.id);
             if (takes.empty()) continue;
-            recordings_.push_back({speaker, line, {int(bank.sounds.size()), longestSeconds(takes), line.text}});
+            recordings_.push_back({speaker, line, {int(bank.sounds.size()), longestSeconds(takes), line.text, line.angry}});
             bank.sounds.push_back(std::move(takes));
         }
 }

@@ -27,7 +27,7 @@ constexpr float COLLAPSE_METRES = 320.0f, COLLAPSE_SHAKE_METRES = 160.0f;
 constexpr float COLLAPSE_PUFFS_PER_SECOND = 150.0f;
 constexpr int PIECES_PER_COLLAPSE = 9;
 constexpr size_t MOST_FALLING_PIECES = 60, MOST_SPARKS = 2600;
-constexpr float PIECE_GRAVITY = 11.0f, PIECE_LIFE = 14.0f, PIECE_SINK = 2.0f;
+constexpr float PIECE_GRAVITY = 11.0f, PIECE_SINK = 2.0f;
 constexpr float LEAN_WHILE_STANDING = 3.6f, LEAN_AS_STUMP = 1.2f, STUMP = 0.7f;
 constexpr float REBUILT_ROUGHNESS = 0.12f, SCAFFOLD_STOREY = 3.6f, SCAFFOLD_AHEAD = 2.0f;
 constexpr float BREACH_MARGIN = 1.25f, FOOTPRINT_MARGIN = 1.1f;
@@ -60,6 +60,11 @@ Variant variantOf(const StructureStatus& s) {
         case StructureState::Rebuilding: return s.buildStage() == 0 ? Destroyed : s.buildStage() == 1 ? Scaffold : Frame;
         default: return Intact;
     }
+}
+
+Variant mendingVariant(float work) {
+    constexpr float SCAFFOLD_FROM = 0.3f, FRAME_FROM = 0.65f;
+    return work < SCAFFOLD_FROM ? Destroyed : work < FRAME_FROM ? Scaffold : Frame;
 }
 
 std::string structurePath(const std::string& model, Variant variant) {
@@ -283,16 +288,16 @@ void Game::updateFallingPieces(float dt) {
             if (p.pos.y <= p.floor && p.vel.y < 0) {
                 p.rests = true;
                 p.pos.y = p.floor;
-                shake_ = std::min(1.0f, shake_ + 0.12f * std::max(0.0f, 1.0f - length(p.pos - camera_.eye) / DUST_METRES));
-                for (int k = 0; k < 5 && sparks_.size() < MOST_SPARKS; ++k)
+                shake_ = std::min(1.0f, shake_ + 0.12f * p.heft * std::max(0.0f, 1.0f - length(p.pos - camera_.eye) / DUST_METRES));
+                for (int k = 0; k < 5 && p.heft >= 1 && sparks_.size() < MOST_SPARKS; ++k)
                     sparks_.push_back({p.pos + Vec3{float(fx_.range(-1, 1)), 0.4f, float(fx_.range(-1, 1))}, Vec3{float(fx_.range(-2, 2)), float(fx_.range(0.5, 1.6)), float(fx_.range(-2, 2))},
                                        float(fx_.range(1.2, 2.4)), 0, float(fx_.range(0.7, 1.4)), {0.44f, 0.40f, 0.35f}, false, 0.1f});
             }
         }
-        const float sunk = std::max(0.0f, p.age - (PIECE_LIFE - PIECE_SINK));
+        const float sunk = std::max(0.0f, p.age - (p.life - PIECE_SINK));
         submitModel(modelPath(p.model), Mat4::translate(p.pos - Vec3{0, sunk * p.scale, 0}) * Mat4::rotate(Quat::axisAngle(p.axis, p.turn)) * Mat4::scale({p.scale, p.scale, p.scale}), p.scale);
     }
-    std::erase_if(fallingPieces_, [](const FallingPiece& p) { return p.age > PIECE_LIFE; });
+    std::erase_if(fallingPieces_, [](const FallingPiece& p) { return p.age > p.life; });
 }
 
 void Game::collapse(const StructureDef& house, ShownHouse& shown, float target, float dt) {
@@ -408,7 +413,7 @@ void Game::submitDistrict(float dt) {
         }
         if (known && severity(now) > severity(shownStructures_[i])) crumble(s, sectors_.floors()[i], now);
         shownStructures_[i] = now;
-        submitModel(structurePath(s.model, variantOf(status.structures[i])), {s.at.x, sectors_.floors()[i], s.at.y}, s.yaw, 1.0f);
+        submitModel(structurePath(s.model, brokenMarketGood(i) ? mendingVariant(brokenMarketGood(i)->work) : variantOf(status.structures[i])), {s.at.x, sectors_.floors()[i], s.at.y}, s.yaw, 1.0f);
     }
     for (const PhaseDressing& d : def->phase(status.phase).dressing)
         for (size_t i = 0; i < d.at.size(); ++i) {

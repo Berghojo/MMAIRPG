@@ -13,6 +13,10 @@ namespace game {
  * animator plants the feet with the same value, so feet do not slide. */
 inline float npcStepLength(float speed) { return 0.6f + 0.14f * std::min(speed, 5.0f); }
 
+/** The hammer of a repair comes down once per beat, at this share of it. */
+constexpr float HAMMER_BEAT = 0.72f, HAMMER_LANDS = 0.62f;
+inline int hammerBlows(float postureTime) { return int(postureTime / HAMMER_BEAT + 1.0f - HAMMER_LANDS); }
+
 struct NpcPoseInput {
     mm::Vec3 pos;
     float yaw = 0, speed = 0, walkPhase = 0, headYaw = 0, time = 0, scale = 1;

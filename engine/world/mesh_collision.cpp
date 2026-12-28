@@ -220,6 +220,7 @@ std::vector<Entry> arranged(const std::vector<Entry>& entries, const std::vector
 
 void MeshCollisionBvh::clear() {
     tris_.clear();
+    placedProps_.clear();
     indices_.clear();
     nodes_.clear();
     instances_.clear();
@@ -231,7 +232,7 @@ void MeshCollisionBvh::clear() {
     bmin_ = bmax_ = Vec3{};
 }
 
-void MeshCollisionBvh::addMesh(const MeshData& mesh, const Mat4& xform, uint8_t flags, uint8_t material) {
+void MeshCollisionBvh::addMesh(const MeshData& mesh, const Mat4& xform, uint8_t flags, uint8_t material, int prop) {
     const size_t nIdx = mesh.indices.size();
     for (size_t i = 0; i + 2 < nIdx; i += 3) {
         const uint32_t i0 = mesh.indices[i];
@@ -253,11 +254,12 @@ void MeshCollisionBvh::addMesh(const MeshData& mesh, const Mat4& xform, uint8_t 
         t.bmax = vMax(t.a, vMax(t.b, t.c));
         t.flags = flags;
         t.material = material;
+        t.prop = prop;
         tris_.push_back(t);
     }
 }
 
-bool MeshCollisionBvh::addInstance(const MeshCollisionBvh* shape, const Mat4& xform, uint8_t flags, int building) {
+bool MeshCollisionBvh::addInstance(const MeshCollisionBvh* shape, const Mat4& xform, uint8_t flags, int building, int prop) {
     if (!shape || shape->nodes_.empty()) return false;
     const Vec3 c0{xform(0, 0), xform(1, 0), xform(2, 0)}, c1{xform(0, 1), xform(1, 1), xform(2, 1)}, c2{xform(0, 2), xform(1, 2), xform(2, 2)};
     const float sx = std::sqrt(dot(c0, c0)), sz = std::sqrt(dot(c2, c2));
@@ -271,6 +273,7 @@ bool MeshCollisionBvh::addInstance(const MeshCollisionBvh* shape, const Mat4& xf
     in.scaleY = c1.y;
     in.flags = flags;
     in.building = building;
+    in.prop = prop;
     const Vec3 lo = shape->nodes_[0].bmin, hi = shape->nodes_[0].bmax;
     in.bmin = Vec3{FLT_BIG, FLT_BIG, FLT_BIG};
     in.bmax = Vec3{-FLT_BIG, -FLT_BIG, -FLT_BIG};
@@ -281,6 +284,14 @@ bool MeshCollisionBvh::addInstance(const MeshCollisionBvh* shape, const Mat4& xf
     }
     instances_.push_back(in);
     return true;
+}
+
+void MeshCollisionBvh::setPresent(int prop, bool present) {
+    const auto placed = placedProps_.find(prop);
+    if (placed == placedProps_.end()) return;
+    const uint8_t flags = present ? placed->second.flags : uint8_t(0);
+    if (placed->second.instance >= 0) instances_[size_t(placed->second.instance)].flags = flags;
+    for (const int tri : placed->second.looseTriangles) tris_[size_t(tri)].flags = flags;
 }
 
 void MeshCollisionBvh::build() {
@@ -301,6 +312,15 @@ void MeshCollisionBvh::build() {
         instances_ = arranged(instances_, instanceIndices_);
     }
     columns_ = instances_.empty() ? nullptr : indexColumns(instances_, instanceVisitOrder());
+    placedProps_.clear();
+    for (size_t i = 0; i < instances_.size(); ++i)
+        if (instances_[i].prop >= 0) placedProps_[instances_[i].prop] = {int(i), {}, instances_[i].flags};
+    for (size_t i = 0; i < tris_.size(); ++i) {
+        if (tris_[i].prop < 0) continue;
+        PlacedProp& placed = placedProps_[tris_[i].prop];
+        placed.looseTriangles.push_back(int(i));
+        placed.flags = tris_[i].flags;
+    }
     indices_ = {};
     instanceIndices_ = {};
     Vec3 mn{FLT_BIG, FLT_BIG, FLT_BIG}, mx{-FLT_BIG, -FLT_BIG, -FLT_BIG};

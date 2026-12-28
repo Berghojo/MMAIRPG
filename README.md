@@ -552,6 +552,10 @@ schleppen Kisten. Wer einen Feind sieht, flieht und ruft um Hilfe; Wachen in Hö
 und kämpfen über die Kampfsimulation mit. Spieler werden angesehen, gegrüßt und umgangen; Sprüche
 (deutsch, mit Abklingzeit) erscheinen über den Köpfen.
 
+Angriffe zerschlagen Strasseninventar (Bänke, Fässer, Kisten, Kübel, Karren, Laternen, Marktstände). Nach ein paar
+Sekunden kommt jemand aus der Stadt, schimpft hörbar und hämmert alles Stück für Stück wieder zusammen; wer dabei im Weg
+steht, wird weggeschickt. Ansehen: `--zerschlagen 9 --sequence 1200,60`.
+
 - **Navigation** (`game/sim/nav.*`): Wegenetz aus `CityNav`, A* mit Routen-Cache, Funnel-Glättung
   innerhalb der Wegbreiten, ORCA-Ausweichen (gegeneinander, vor Spielern, vor Laternen, Bänken,
   Ständen), räumlicher Hash.

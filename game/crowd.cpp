@@ -14,6 +14,13 @@
 namespace game {
 using namespace mm;
 
+namespace {
+FaceMood townMood(const Npc& n, bool speaking) {
+    if (n.activity == NpcActivity::Repair) return FaceMood::Fighting;
+    return speaking ? FaceMood::Friendly : FaceMood::Calm;
+}
+}
+
 Crowd::Crowd(JobSystem& jobs, CivilianKit& civilians, const CharacterLodPolicy& policy) : policy_(policy), civilians_(civilians), jobs_(jobs) {
     cache_.setPolicy(policy);
 }
@@ -324,7 +331,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
                 for (size_t j = 0; j < mats.size(); ++j) v.local[j] = mats[j] * inverse[j];
                 if (rig.active()) {
                     const bool speaking = isSpeaking(d.npc);
-                    const FacePose face = livingFace(time_, n.seed, speaking ? FaceMood::Friendly : FaceMood::Calm, speaking);
+                    const FacePose face = livingFace(time_, n.seed, townMood(n, speaking), speaking);
                     appendFaceBones(rig, face, Mat4(v.local[size_t(rig.headBone)]), v.local);
                 }
                 v.evaluatedFrame = frame_;
@@ -335,6 +342,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
     if (draws_.size() > 48) jobs_.parallelFor(int(draws_.size()), 16, work);
     else work(0, int(draws_.size()));
 
+    hammerHands_.clear();
     for (const Draw& d : draws_) {
         const View& v = views_[size_t(d.npc)];
         const Npc& n = npcs[size_t(d.npc)];
@@ -346,6 +354,8 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
         } else {
             pushInstances(size_t(d.npc), models_[size_t(v.model)], d.boneBase, d.lod, d.root, v.bonesLocal.data(), true);
         }
+        if (n.posture == NpcPosture::Hammer && v.civilian)
+            if (const int hand = skeletonOf(v).find("hand_r"); hand >= 0) hammerHands_.push_back(d.root * v.bonesLocal[size_t(hand)]);
         if (n.loaded && n.posture == NpcPosture::Carry && crate.indexCount) {  // the porter's crate between the hands
             DynamicInstance c;
             c.mesh = crate;

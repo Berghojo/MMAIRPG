@@ -45,14 +45,15 @@ const char* npcRoleName(NpcRole r);  // German, upper case
 enum class NpcActivity : uint8_t {
     Home, Work, Eat, Stroll, Sit, Vend, LightLamps, Patrol, Post, Beg, Play, Carry,  // scheduled
     Investigate, Engage, Flee, Down,                                                 // reactions
+    Repair,
     Count
 };
 const char* npcActivityName(NpcActivity a);
 
 /** Body language the client animates (see npc_anim.hpp). */
-enum class NpcPosture : uint8_t { Stand, Sit, Vend, Carry, Cower, Wave, LampPole, Fight, Down, Look };
+enum class NpcPosture : uint8_t { Stand, Sit, Vend, Carry, Cower, Wave, LampPole, Fight, Down, Look, Hammer };
 
-enum class NpcTrigger : uint8_t { Greet, Talk, Vend, Flee, Engage, Investigate, Lamp, Beg, Play, Carry, Work, StepAside, Count };
+enum class NpcTrigger : uint8_t { Greet, Talk, Vend, Flee, Engage, Investigate, Lamp, Beg, Play, Carry, Work, StepAside, Smashed, Mend, Mended, InTheWay, Count };
 
 struct NpcNeeds {
     float hunger = 0.3f;  // 0 fed .. 1 starving
@@ -201,6 +202,14 @@ struct NpcWorld {
     const CityPlan* city = nullptr;
 };
 
+/** Something broken on the street; `obstructed` while somebody stands where it has to go. */
+struct RepairSite {
+    int id = 0;
+    mm::Vec2 at;
+    float radius = 0.7f;
+    bool obstructed = false;
+};
+
 struct NpcProfile {
     double totalMs = 0, thinkMs = 0, pathMs = 0, moveMs = 0, syncMs = 0;
     int near = 0, mid = 0, far = 0, hidden = 0, thinks = 0, paths = 0;
@@ -232,6 +241,13 @@ public:
     };
     void setMood(const TownMood& mood) { mood_ = mood; }
     void closeBuildings(std::vector<int> buildings);
+    static constexpr float REPAIR_SECONDS = 9.0f;
+    /** What waits for repair; handy townsfolk nearby take one site each, scold and hammer until it stands again. */
+    void setRepairs(const std::vector<RepairSite>& sites);
+    float repairShare(int site) const;
+    /** Sites finished during the last update. */
+    const std::vector<int>& repaired() const { return repaired_; }
+    void witnessSmash(mm::Vec2 at, float radius, float hour);
     int casualties() const { return casualties_; }
     int soldiersFighting() const;
 
@@ -276,6 +292,17 @@ private:
         float age;
         mm::Vec2 from;  // where the sound comes from (combat: the same; a cry for help: the fleeing civilian)
     };
+    struct Repair {
+        RepairSite site;
+        int worker = 0, gaveUp = 0, scolds = 0;
+        float worked = 0, waits = 0;
+    };
+    Repair* repairOf(const Npc& n);
+    bool canRepair(const Npc& n) const;
+    Npc* fetchRepairer(mm::Vec2 site);
+    void assignRepairs(float dt, float hour);
+    void tendRepairs(float dt);
+    mm::Vec2 repairStand(const Npc& n, const RepairSite& site) const;
     void perceive(Npc& n);
     void think(Npc& n, float hour);
     void decide(Npc& n, float hour);
@@ -338,6 +365,9 @@ private:
     SpatialHash hash_;
     std::vector<mm::Collider> movingObstacles_;
     TownMood mood_;
+    std::vector<Repair> repairs_;
+    std::vector<int> repaired_;
+    float repairClock_ = 0;
     std::vector<int> closed_;
     void pushOutOfMovingObstacles(Npc& n) const;
     std::vector<std::vector<mm::Collider>> statics_;  // per NPC, near tier only (refreshed serially)

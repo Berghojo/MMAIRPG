@@ -18,7 +18,7 @@ struct VoiceSpeaker {
 
 struct VoiceLine {
     std::string id, text, spoken;
-    bool townsfolk = false;
+    bool townsfolk = false, angry = false;
     ClassId cls = ClassId::Count;
 };
 
@@ -45,6 +45,7 @@ struct SpokenLine {
     int sound = -1;
     float seconds = 0;
     std::string text;
+    bool angry = false;
 };
 
 class VoiceLibrary {

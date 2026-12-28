@@ -114,6 +114,7 @@ public:
 
     bool strike(MapId map, int structure, float damage);
     bool repair(MapId map, int structure, float share);
+    void restore(MapId map, int structure);
 
     float influence(MapId map, InfluenceOn on) const;
     EncounterStatus& encounter(MapId map) { return status_[size_t(map)].encounter; }

@@ -58,6 +58,8 @@ public:
     /** Speech lines over the speakers' heads (call inside the HUD's sprite batch). */
     void drawBarks(const NpcSim& sim, const mm::Camera& cam, const hud::Kit& K) const;  // speech bubbles over the speakers
     const Stats& stats() const { return stats_; }
+    /** Right hands of the townsfolk who hammer something together, as drawn last. */
+    const std::vector<mm::Mat4>& hammerHands() const { return hammerHands_; }
     /** CPU time of the NPC sim tick (measured by the caller) and of draw(), smoothed like the profiler. */
     void noteSimMs(double ms) { simMs_ = simMs_ * 0.9 + ms * 0.1; }
     double simMs() const { return simMs_; }
@@ -132,6 +134,7 @@ private:
     std::vector<Model> models_;
     std::vector<View> views_;
     std::vector<Draw> draws_;
+    std::vector<mm::Mat4> hammerHands_;
     std::vector<mm::Mat4> guardBoneScratch_;
     std::vector<Shown> shown_;
     Stats stats_;

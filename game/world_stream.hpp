@@ -33,6 +33,8 @@ public:
     void update(const mm::Camera& cam, std::vector<mm::PbrSceneRef>& out, int focusBuilding = -1, int focusStorey = -1,
                 float maxShadowDist = 1e9f) const;
 
+    /** Props not drawn from here, by index in the scene, sorted. */
+    void setHidden(std::vector<int> props) { hidden_ = std::move(props); }
     void setRuins(std::vector<int> buildings) { ruins_ = std::move(buildings); }
 
     WorldStreamRanges ranges;
@@ -49,6 +51,7 @@ private:
         mm::Vec3 anchor;
         int16_t building = -1;
         int8_t storey = -1;
+        int prop = -1;
     };
     struct Bucket {
         mm::Vec3 bmin, bmax;
@@ -70,7 +73,7 @@ private:
 
     uint8_t ruinOf(int building, size_t tier) const;
 
-    std::vector<int> ruins_;
+    std::vector<int> ruins_, hidden_;
     bool marked_ = false;
     mm::MeshPool::Mark poolMark_;
     size_t bankMark_ = 0;

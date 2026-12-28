@@ -97,6 +97,7 @@ struct StructureDef {
     float integrity = 100;
     std::array<std::vector<SolidBox>, STRUCTURE_STATES> solid;
     float reach = 3;
+    bool furnishing = false;
 
     bool house() const { return !building.empty(); }
     float distanceToHouse(mm::Vec2 from) const;

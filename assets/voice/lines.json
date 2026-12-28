@@ -10,10 +10,10 @@
     {"id": "feldscher_m", "class": "feldscher", "sex": "male", "voice": "Adult man, gentle but firm tenor, field medic calling to comrades in battle, urgent but caring, native German speaker, dry close recording without music or echo.", "sample": "Ruhig atmen, ich bin bei euch! Die Laterne brennt noch! Keiner bleibt heute liegen!", "shout": "Haltet durch! Ich bin bei euch! Zurück mit euch! Keiner stirbt heute!"},
     {"id": "ronin_w", "class": "ronin", "sex": "female", "voice": "Adult woman from Hanover, calm, cool and controlled low voice, quiet menace that rises to a sharp battle cry, native German speaker with clear Standard German pronunciation, dry close recording without music or echo.", "sample": "Der Wind steht still. Ein Atemzug, ein Schritt, ein Schnitt! So endet dein Weg!", "shout": "Stell dich! Ein Schnitt genügt! Fall! Für die Ehre, zum Angriff!"},
     {"id": "ronin_m", "class": "ronin", "sex": "male", "voice": "Adult man, calm deep gravelly voice, wandering sword master, quiet menace that rises to a sharp battle cry, native German speaker, dry close recording without music or echo.", "sample": "Der Wind steht still. Ein Atemzug, ein Schritt, ein Schnitt! So endet dein Weg!", "shout": "Stell dich! Ein Schnitt genügt! Fall! Für die Ehre, zum Angriff!"},
-    {"id": "buergerin_1", "townsfolk": true, "sex": "female", "voice": "Young woman, friendly bright voice, lively townsperson in casual conversation, native German speaker, dry close recording without music or echo.", "sample": "Ach, da seid Ihr ja wieder! Gestern hat es geregnet, heute scheint die Sonne. So ist das eben bei uns in der Stadt."},
-    {"id": "buergerin_2", "townsfolk": true, "elder": true, "sex": "female", "voice": "Elderly woman, thin warm slightly shaky voice, good-natured townsperson in casual conversation, native German speaker, dry close recording without music or echo.", "sample": "Ach, da seid Ihr ja wieder! Gestern hat es geregnet, heute scheint die Sonne. So ist das eben bei uns in der Stadt."},
-    {"id": "buerger_1", "townsfolk": true, "sex": "male", "voice": "Adult man, relaxed ordinary medium voice, factory worker in casual conversation, native German speaker, dry close recording without music or echo.", "sample": "Ach, da seid Ihr ja wieder! Gestern hat es geregnet, heute scheint die Sonne. So ist das eben bei uns in der Stadt."},
-    {"id": "buerger_2", "townsfolk": true, "elder": true, "sex": "male", "voice": "Old man, rough smoky voice, grumpy but kind craftsman in casual conversation, native German speaker, dry close recording without music or echo.", "sample": "Ach, da seid Ihr ja wieder! Gestern hat es geregnet, heute scheint die Sonne. So ist das eben bei uns in der Stadt."}
+    {"id": "buergerin_1", "townsfolk": true, "sex": "female", "voice": "Young woman, friendly bright voice, lively townsperson in casual conversation, native German speaker, dry close recording without music or echo.", "sample": "Ach, da seid Ihr ja wieder! Gestern hat es geregnet, heute scheint die Sonne. So ist das eben bei uns in der Stadt.", "scold": "Seid Ihr noch zu retten? Schaut Euch das an! Alles kaputt! Und wer darf es wieder aufbauen? Ich natürlich!"},
+    {"id": "buergerin_2", "townsfolk": true, "elder": true, "sex": "female", "voice": "Elderly woman, thin warm slightly shaky voice, good-natured townsperson in casual conversation, native German speaker, dry close recording without music or echo.", "sample": "Ach, da seid Ihr ja wieder! Gestern hat es geregnet, heute scheint die Sonne. So ist das eben bei uns in der Stadt.", "scold": "Seid Ihr noch zu retten? Schaut Euch das an! Alles kaputt! Und wer darf es wieder aufbauen? Ich natürlich!"},
+    {"id": "buerger_1", "townsfolk": true, "sex": "male", "voice": "Adult man, relaxed ordinary medium voice, factory worker in casual conversation, native German speaker, dry close recording without music or echo.", "sample": "Ach, da seid Ihr ja wieder! Gestern hat es geregnet, heute scheint die Sonne. So ist das eben bei uns in der Stadt.", "scold": "Seid Ihr noch zu retten? Schaut Euch das an! Alles kaputt! Und wer darf es wieder aufbauen? Ich natürlich!"},
+    {"id": "buerger_2", "townsfolk": true, "elder": true, "sex": "male", "voice": "Old man, rough smoky voice, grumpy but kind craftsman in casual conversation, native German speaker, dry close recording without music or echo.", "sample": "Ach, da seid Ihr ja wieder! Gestern hat es geregnet, heute scheint die Sonne. So ist das eben bei uns in der Stadt.", "scold": "Seid Ihr noch zu retten? Schaut Euch das an! Alles kaputt! Und wer darf es wieder aufbauen? Ich natürlich!"}
   ],
   "lines": [
     {"id": "twin_arc", "class": "klinge", "text": "Doppelt haelt besser!", "spoken": "Doppelt hält besser!"},
@@ -148,6 +148,21 @@
     {"id": "platz_verzeihung", "townsfolk": true, "text": "Verzeihung.", "spoken": "Verzeihung."},
     {"id": "platz_aufpassen", "townsfolk": true, "text": "Pass doch auf!", "spoken": "Pass doch auf!"},
     {"id": "platz_entschuldigung", "townsfolk": true, "text": "Oh, Entschuldigung!", "spoken": "Oh, Entschuldigung!"},
-    {"id": "platz_hoppla", "townsfolk": true, "text": "Hoppla!", "spoken": "Hoppla!"}
+    {"id": "platz_hoppla", "townsfolk": true, "text": "Hoppla!", "spoken": "Hoppla!"},
+    {"id": "schimpf_spinnt", "townsfolk": true, "angry": true, "text": "He! Spinnt Ihr?!", "spoken": "He! Spinnt Ihr?!"},
+    {"id": "schimpf_neu", "townsfolk": true, "angry": true, "text": "Das war fast neu!", "spoken": "Das war fast neu!"},
+    {"id": "schimpf_zahlt", "townsfolk": true, "angry": true, "text": "Und wer bezahlt mir das?", "spoken": "Und wer bezahlt mir das?"},
+    {"id": "schimpf_haende", "townsfolk": true, "angry": true, "text": "Haende weg davon!", "spoken": "Hände weg davon!"},
+    {"id": "schimpf_tassen", "townsfolk": true, "angry": true, "text": "Habt Ihr noch alle Zahnraeder beisammen?!", "spoken": "Habt Ihr noch alle Zahnräder beisammen?!"},
+    {"id": "flick_immer", "townsfolk": true, "angry": true, "text": "Immer muss ich alles flicken!", "spoken": "Immer muss ich alles flicken!"},
+    {"id": "flick_wieder", "townsfolk": true, "angry": true, "text": "Schon wieder kaputt? Ich fass es nicht!", "spoken": "Schon wieder kaputt? Ich fass es nicht!"},
+    {"id": "flick_wahr", "townsfolk": true, "angry": true, "text": "Das darf doch nicht wahr sein!", "spoken": "Das darf doch nicht wahr sein!"},
+    {"id": "flick_helden", "townsfolk": true, "angry": true, "text": "Helden! Nichts als Aerger mit denen!", "spoken": "Helden! Nichts als Ärger mit denen!"},
+    {"id": "flick_schuften", "townsfolk": true, "angry": true, "text": "Andere hauen drauf, und ich darf schuften!", "spoken": "Andere hauen drauf, und ich darf schuften!"},
+    {"id": "flick_feierabend", "townsfolk": true, "angry": true, "text": "Und das kurz vor Feierabend!", "spoken": "Und das kurz vor Feierabend!"},
+    {"id": "fertig_finger", "townsfolk": true, "angry": true, "text": "So! Und jetzt Finger weg!", "spoken": "So! Und jetzt Finger weg!"},
+    {"id": "fertig_wache", "townsfolk": true, "angry": true, "text": "Noch einmal, und ich hole die Wache!", "spoken": "Noch einmal, und ich hole die Wache!"},
+    {"id": "fertig_wehe", "townsfolk": true, "angry": true, "text": "Wehe, das geht wieder kaputt!", "spoken": "Wehe, das geht wieder kaputt!"},
+    {"id": "platz_arbeit", "townsfolk": true, "angry": true, "text": "Aus dem Weg, ich arbeite hier!", "spoken": "Aus dem Weg, ich arbeite hier!"}
   ]
 }

@@ -140,6 +140,17 @@ void evaluateNpcPose(const NpcPoseInput& s, Pose& p, Mat4& root) {
         case NpcPosture::Down:
             lying = true;
             break;
+        case NpcPosture::Hammer: {
+            const float beat = s.postureTime / HAMMER_BEAT - std::floor(s.postureTime / HAMMER_BEAT);
+            const float raised = smooth(0.0f, 0.45f, beat) * (1.0f - smooth(0.5f, HAMMER_LANDS, beat));
+            rFwd = lerpf(0.75f, 2.35f, raised), rElbow = lerpf(0.45f, 1.5f, raised), rOut = -0.12f;
+            lFwd = 0.8f, lElbow = 0.7f, lOut = 0.18f;
+            spinePitch = lerpf(0.42f, 0.2f, raised) + st.hunch;
+            chestYaw = lerpf(0.12f, -0.18f, raised);
+            headPitch = 0.22f;
+            crouch = 0.1f;
+            break;
+        }
         case NpcPosture::Look:
             headYaw += std::sin(t * 0.55f) * 0.7f;
             break;

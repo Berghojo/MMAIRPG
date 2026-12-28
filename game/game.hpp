@@ -52,6 +52,7 @@
 #include "game/sim/objective_guide.hpp"
 #include "game/sim/save_game.hpp"
 #include "game/sim/sector_collision.hpp"
+#include "game/sim/street_goods.hpp"
 #include "game/sim/impact_show.hpp"
 #include "game/sim/music_director.hpp"
 #include "game/content/voice_lines.hpp"
@@ -172,6 +173,7 @@ public:
     bool showDistrictPhase(const std::string& phase);
     void setWorldTempo(float tempo) { if (districts_) districts_->tempo = tempo; }
     void setStructureDamage(float share);
+    void smashGoodsAround(float metres);
     bool travelTo(MapId map);
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
     void debugCombat(bool on) { debugCombat_ = on; }
@@ -498,6 +500,29 @@ private:
     void restoreEvents();
     void storeWorld(SaveGame& save) const;
     void updateDistricts(float dt);
+    void openStreetGoods();
+    void addMarketGoods(const DistrictDef& def);
+    void matchMarketGoods();
+    void updateStreetGoods(float dt);
+    void showGoodsHit(const StreetGoods::Hit& hit);
+    void puffGoods(const StreetGood& good, int puffs, float speed);
+    void throwShards(const StreetGood& good, mm::Vec2 away);
+    bool standsInTheWay(const StreetGood& good) const;
+    void mendStreetGoods();
+    void finishRepair(int index);
+    void soundHammers();
+    void applyGoodsChange();
+    void submitAssembled(const std::string& path, const mm::Mat4& place, float work);
+    void submitStreetGoods();
+    const StreetGood* brokenMarketGood(size_t structure) const;
+    StreetGoods goods_;
+    StreetBlows blows_;
+    std::vector<Blow> blowScratch_, orderedBlows_;
+    std::vector<RepairSite> repairSites_;
+    std::vector<int> goodOfStructure_, hammerBeats_;
+    std::vector<uint8_t> gasLightBroken_;
+    MapId goodsMap_ = MapId::Count;
+    int goodsRevision_ = 0;
     void tendTownMood();
     void applyDistrictMood(float dt);
     void advanceWeather(float dt);
@@ -535,6 +560,7 @@ private:
         const char* model = "";
         mm::Vec3 pos, vel, axis;
         float turn = 0, spin = 0, floor = 0, age = 0, scale = 1;
+        float life = 14.0f, heft = 1;
         bool rests = false;
     };
     std::vector<ShownHouse> shownHouses_;

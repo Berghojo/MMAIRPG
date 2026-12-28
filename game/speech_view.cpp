@@ -16,7 +16,7 @@ constexpr float SHOUT_CHANCE = 0.85f, COMPANION_SHOUT_CHANCE = 0.25f, COMPANION_
 constexpr float STRIKE_CHANCE = 0.45f, COMPANION_STRIKE_CHANCE = 0.08f;
 constexpr float PATH_LINE_SHARE = 0.65f, SWAP_SHOUT_CHANCE = 0.8f, SHATTER_SHOUT_CHANCE = 0.25f, PARRY_SHOUT_CHANCE = 0.4f;
 constexpr float SHOUT_GAIN = 0.95f, COMPANION_GAIN = 0.65f, SHOUT_METRES = 40.0f, SHOUT_PRIORITY = 5.0f, SHOUT_DUCK = 0.35f;
-constexpr float CHATTER_GAIN = 0.6f, CHATTER_METRES = 32.0f, CHATTER_PRIORITY = 1.5f;
+constexpr float SCOLDING_GAIN = 0.95f, CHATTER_GAIN = 0.6f, CHATTER_METRES = 32.0f, CHATTER_PRIORITY = 1.5f;
 constexpr float WORDS_LINGER = 1.0f, FADE_IN_RATE = 8.0f, FADE_OUT_RATE = 3.0f;
 
 float shoutChance(bool own, bool ultimate) {
@@ -101,9 +101,9 @@ void Game::speakInTown() {
         const std::optional<CrowdVoice> voice = crowd_->voiceOf(*npcs_, bark.npc);
         if (!voice) continue;
         const std::optional<SpokenLine> line = voices_.townLine(voice->sex, voice->elder, bark.text);
-        if (!line || !speechFloor_.claim(Urgency::Chatter, line->seconds)) continue;
+        if (!line || !speechFloor_.claim(line->angry ? Urgency::Scolding : Urgency::Chatter, line->seconds)) continue;
         PlayParams p;
-        p.gain = CHATTER_GAIN;
+        p.gain = line->angry ? SCOLDING_GAIN : CHATTER_GAIN;
         p.pitch = voicePitch(voice->species);
         p.maxDist = CHATTER_METRES;
         p.priority = CHATTER_PRIORITY;

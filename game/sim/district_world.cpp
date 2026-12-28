@@ -456,6 +456,13 @@ bool DistrictWorld::repair(MapId map, int structure, float share) {
     return true;
 }
 
+void DistrictWorld::restore(MapId map, int structure) {
+    DistrictStatus& s = status_[size_t(map)];
+    if (structure < 0 || structure >= int(s.structures.size())) return;
+    s.structures[size_t(structure)] = {};
+    ++s.structureRevision;
+}
+
 void DistrictWorld::changeReadiness(MapId map, int by) {
     int& readiness = status_[size_t(map)].readiness;
     readiness = std::clamp(readiness + by, LOWEST_READINESS, HIGHEST_READINESS);

@@ -4,7 +4,7 @@
 
 namespace game {
 
-enum class Urgency : uint8_t { Chatter, Strike, Shout, Ultimate };
+enum class Urgency : uint8_t { Chatter, Scolding, Strike, Shout, Ultimate };
 
 class SpeechFloor {
 public:
@@ -16,6 +16,11 @@ public:
     bool claim(Urgency urgency, float seconds) {
         if (urgency == Urgency::Chatter) {
             if (heroSpeaks_ > 0 || nextChatter_ > 0) return false;
+            nextChatter_ = seconds + CHATTER_PAUSE;
+            return true;
+        }
+        if (urgency == Urgency::Scolding) {
+            if (heroSpeaks_ > 0 || nextChatter_ > CHATTER_PAUSE) return false;
             nextChatter_ = seconds + CHATTER_PAUSE;
             return true;
         }

@@ -17,7 +17,7 @@ DESIGNER = 'Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign'
 SPEAKER = 'Qwen/Qwen3-TTS-12Hz-1.7B-Base'
 LISTENER = 'openai/whisper-small'
 GAME_RATE = 48000
-LOUDNESS = {'hero': -14.0, 'townsfolk': -18.0}
+LOUDNESS = {'hero': -14.0, 'townsfolk': -18.0, 'scolding': -15.0}
 PEAK = 0.89
 SECONDS_PER_LETTER = (0.03, 0.16)
 LONGEST_EXTRA = 0.6
@@ -30,6 +30,9 @@ LIKENESS_WEIGHT = 1.0
 CHEST_BAND, SHOUT_BAND = (100, 1000), (1000, 4000)
 SHOUTING = ('Shouting at the top of the lungs across a loud battlefield, a full-throated war cry with a strained, raised voice, '
             'explosive attack on every word, furious energy, never calm, never whispering. ')
+SCOLDING = ('Furious and outraged, scolding someone in the street with a loud raised voice, exasperated, sharp stress on single words, '
+            'never friendly, never calm. ')
+MOODS = {'shout': SHOUTING, 'scold': SCOLDING}
 
 
 def local_copy(name):
@@ -76,8 +79,8 @@ def effort(samples, rate):
     return 10 * np.log10((shout + 1e-12) / (chest + 1e-12))
 
 
-def shouted_reference(speaker):
-    return REFERENCES / f"{speaker['id']}_shout.wav"
+def raised_reference(speaker, mood):
+    return REFERENCES / f"{speaker['id']}_{mood}.wav"
 
 
 def likeness(model, samples, rate, original):
@@ -85,24 +88,24 @@ def likeness(model, samples, rate, original):
     return float(torch.nn.functional.cosine_similarity(heard.float().flatten(), original.float().flatten(), dim=0))
 
 
-def design_missing_shouts(speakers, model, listener, options):
-    missing = [s for s in speakers if 'shout' in s and (options.redesign or not shouted_reference(s).exists())]
+def design_missing_moods(speakers, model, listener, options):
+    missing = [(s, mood) for s in speakers for mood in MOODS if mood in s and (options.redesign or not raised_reference(s, mood).exists())]
     if not missing:
         return
     designer = load_model(DESIGNER, options.device)
-    for speaker in missing:
+    for speaker, mood in missing:
         calm, calm_rate = sf.read(REFERENCES / f"{speaker['id']}.wav")
         original = model.create_voice_clone_prompt(ref_audio=(calm.astype(np.float32), calm_rate), x_vector_only_mode=True)[0].ref_spk_embedding
         calm_effort, best, best_score = effort(calm, calm_rate), None, -np.inf
         for _ in range(options.designs):
-            waves, rate = designer.generate_voice_design(text=speaker['shout'], language='German', instruct=SHOUTING + speaker['voice'])
-            native, (share, _) = listener.sounds_german(waves[0], rate), listener.understood(waves[0], rate, speaker['shout'])
+            waves, rate = designer.generate_voice_design(text=speaker[mood], language='German', instruct=MOODS[mood] + speaker['voice'])
+            native, (share, _) = listener.sounds_german(waves[0], rate), listener.understood(waves[0], rate, speaker[mood])
             gained, alike = effort(waves[0], rate) - calm_effort, likeness(model, waves[0], rate, original)
             score = native * share + LIKENESS_WEIGHT * alike + EFFORT_WEIGHT * min(gained, MOST_EFFORT)
             print(f"{speaker['id']:14} Ruf: klingt deutsch {native:.2f}, verstanden {share:.2f}, aehnlich {alike:.2f}, Kraft {gained:+.1f} dB", flush=True)
             if score > best_score:
                 best, best_score = waves[0], score
-        sf.write(shouted_reference(speaker), best, rate, subtype='PCM_16')
+        sf.write(raised_reference(speaker, mood), best, rate, subtype='PCM_16')
     del designer
     if options.device != 'cpu':
         torch.cuda.empty_cache()
@@ -174,12 +177,27 @@ def can_say(speaker, line):
 
 
 def record(speaker, lines, model, listener, options):
-    shouts = 'shout' in speaker
-    reference = shouted_reference(speaker) if shouts else REFERENCES / f"{speaker['id']}.wav"
-    prompt = model.create_voice_clone_prompt(ref_audio=str(reference), ref_text=speaker['shout' if shouts else 'sample'])
+    weak = []
+    for mood in (None, *MOODS):
+        spoken_so = [line for line in lines if mood_of(speaker, line) == mood]
+        if spoken_so:
+            weak += record_in_mood(speaker, mood, spoken_so, model, listener, options)
+    return weak
+
+
+def mood_of(speaker, line):
+    if 'shout' in speaker:
+        return 'shout'
+    return 'scold' if line.get('angry') else None
+
+
+def record_in_mood(speaker, mood, lines, model, listener, options):
+    raised = mood is not None
+    reference = raised_reference(speaker, mood) if raised else REFERENCES / f"{speaker['id']}.wav"
+    prompt = model.create_voice_clone_prompt(ref_audio=str(reference), ref_text=speaker[mood or 'sample'])
     folder = VOICES / speaker['id']
     folder.mkdir(parents=True, exist_ok=True)
-    loudness = LOUDNESS['townsfolk' if speaker.get('townsfolk') else 'hero']
+    loudness = LOUDNESS['hero' if not speaker.get('townsfolk') else 'scolding' if raised else 'townsfolk']
     weak = []
     for line in lines:
         if (folder / f"{line['id']}_0.wav").exists() and not options.again:
@@ -193,7 +211,7 @@ def record(speaker, lines, model, listener, options):
                 continue
             share, heard = listener.understood(wave, rate, spoken)
             native = listener.sounds_german(wave, rate)
-            strength = min(effort(wave, rate), MOST_EFFORT) if shouts else 0.0
+            strength = min(effort(wave, rate), MOST_EFFORT) if raised else 0.0
             judged.append((share if paced(wave, rate, spoken) else share - 1, native, heard, wave, strength))
         judged.sort(key=lambda take: -(take[0] + ACCENT_WEIGHT * take[1] + EFFORT_WEIGHT * take[4]))
         kept = [take for take in judged if take[0] >= UNDERSTOOD][:options.takes]
@@ -229,7 +247,7 @@ def main():
     listener = Listener(options.device)
     design_missing_voices(speakers, listener, options)
     model = load_model(SPEAKER, options.device)
-    design_missing_shouts(speakers, model, listener, options)
+    design_missing_moods(speakers, model, listener, options)
     weak = []
     for speaker in speakers:
         weak += record(speaker, [line for line in lines if can_say(speaker, line)], model, listener, options)

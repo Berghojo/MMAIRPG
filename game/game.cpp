@@ -880,6 +880,7 @@ void Game::applyAuthoredMap() {
         return;
     }
     const AuthoredScene& sc = authoredMap_.scene;
+    goodsMap_ = MapId::Count;
     worldStream_.load(sc, authoredMap_.terrain.get(), *meshes_, pbrBank_, *renderer_);
     renderer_->grass().setGround(
         [cover = GroundCover(authoredMap_.terrain, sc.terrain.materials, authoredMap_.collision, map_.water, map_.id)](float x, float z) { return cover.at(x, z); },
@@ -1855,6 +1856,7 @@ void Game::update(float dt) {
     doors_.update(dt);
     updateDistricts(dt);
     sim_->update(dt, pin);
+    updateStreetGoods(dt);
     updateArena(dt);
     collectRewards(dt);
     saveTimer_ += dt;
@@ -1932,7 +1934,8 @@ void Game::updateNpcs(float dt) {
 void Game::syncLampLights() {
     bool changed = false;
     for (size_t i = 0; i < gasLightPoi_.size(); ++i) {
-        const uint8_t lit = gasLightPoi_[i] < 0 || npcs_->lampLit(gasLightPoi_[i]) ? 1 : 0;
+        const bool broken = i < gasLightBroken_.size() && gasLightBroken_[i];
+        const uint8_t lit = !broken && (gasLightPoi_[i] < 0 || npcs_->lampLit(gasLightPoi_[i])) ? 1 : 0;
         changed |= lit != gasLightLit_[i];
         gasLightLit_[i] = lit;
     }
@@ -3194,6 +3197,7 @@ void Game::render(float dt) {
         addGroundMarks();
         submitEventProps();
         submitDistrict(dt);
+        submitStreetGoods();
         addTownLife(dt);
     }
     if (!opts_.studio) {

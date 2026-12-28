@@ -200,7 +200,8 @@ void WorldStream::load(const AuthoredScene& scene, const TerrainGrid* terrain, M
     }
 
     std::map<std::pair<int, int>, size_t> bucketOf;
-    for (const AuthoredProp& prop : scene.props) {
+    for (size_t index = 0; index < scene.props.size(); ++index) {
+        const AuthoredProp& prop = scene.props[index];
         if (!prop.visible) continue;
         const UploadedGlb* g = bank.find(prop.glb);
         if (!g) continue;
@@ -233,6 +234,7 @@ void WorldStream::load(const AuthoredScene& scene, const TerrainGrid* terrain, M
             it.anchor = prop.anchor;
             it.building = prop.building;
             it.storey = prop.storey;
+            it.prop = int(index);
             const Vec3 r{it.radius, it.radius, it.radius};
             const Vec3 lo = it.center - r, hi = it.center + r;
             bucket.bmin = {std::min(bucket.bmin.x, lo.x), std::min(bucket.bmin.y, lo.y), std::min(bucket.bmin.z, lo.z)};
@@ -293,6 +295,7 @@ void WorldStream::update(const Camera& cam, std::vector<PbrSceneRef>& out, int f
             if (b.tiers[tier].empty() || d > reach[tier] + BUCKET * 2.0f) continue;
             for (const Item& it : b.tiers[tier]) {
                 if (focusBuilding >= 0 && it.building == focusBuilding && it.storey > focusStorey) continue;
+                if (!hidden_.empty() && std::binary_search(hidden_.begin(), hidden_.end(), it.prop)) continue;
                 const bool inFocus = focusBuilding >= 0 && it.building == focusBuilding;
                 const float a = length(it.anchor - eye);
                 uint8_t fade = FADE_SOLID;
