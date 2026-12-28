@@ -1556,7 +1556,7 @@ void Game::setCamera(float yawDeg, float pitchDeg, float distance) {
     camYaw_ = yawDeg * PI / 180;
     camPitch_ = pitchDeg * PI / 180;
     camDist_ = camDistSmooth_ = distance;
-    camDistMax_ = std::max(10.0f, distance);
+    camDistMax_ = std::max(FARTHEST_ZOOM, distance);
     camColState_ = {};
 }
 
@@ -1740,7 +1740,7 @@ void Game::update(float dt) {
         updateLockOn(in, dt);
         if (held(in, Control::TurnLeft)) camYaw_ += dt * 2;
         if (held(in, Control::TurnRight)) camYaw_ -= dt * 2;
-        camDist_ = std::clamp(camDist_ - float(in.consumeWheel()) * 0.5f, showcase_ >= 0 ? 0.4f : 2.2f, camDistMax_);
+        zoomBy(float(in.consumeWheel()));
     }
     // ---- /MENU
     if (menuOpen && held(in, Control::Attack)) attackSwallowed_ = true;
@@ -1776,7 +1776,8 @@ void Game::update(float dt) {
     pin.interact = pressed(in, Control::Interact);
     if (const int k = pressedIndex(in, Control::Skills); k >= 0 && k < SKILL_SLOTS) pin.skill = k;
     pin.heldSkill = pin.skill >= 0 ? pin.skill : heldSkillKey(in);
-    if (menuOpen) {
+    if (entranceShown() && (menuOpen || pin.jump)) endEntrance(), pin.jump = pin.jumpHeld = false;
+    if (menuOpen || entranceShown()) {
         const float facing = sim_->player().anim.yaw;
         pin = PlayerInput{};
         pin.aim = heroMenuActive ? Vec2{std::sin(facing), std::cos(facing)} : fwd;
@@ -1883,6 +1884,7 @@ void Game::update(float dt) {
 
 // ---- NPC: townsfolk
 namespace {
+constexpr float FARTHEST_TITAN_ZOOM = 45.0f, ZOOM_STEP = 0.5f, ZOOM_SHARE = 0.1f;
 constexpr float COLOSSUS_CAMERA_DISTANCE = 16.0f, COLOSSUS_LOOK_UP = 0.34f, COLOSSUS_WIDER = 11.0f, COLOSSUS_VIEW_RATE = 1.6f;
 }
 
@@ -2949,13 +2951,22 @@ bool cameraBlockedByBuilding(const CityPlan& city, const Vec3& player, const Vec
 }
 }  // namespace
 
+void Game::zoomBy(float notches) {
+    if (notches == 0) return;
+    const bool titan = colossusHudShown();
+    const float from = titan ? std::max(camDist_, COLOSSUS_CAMERA_DISTANCE) : camDist_;
+    const float farthest = titan ? std::max(camDistMax_, FARTHEST_TITAN_ZOOM) : camDistMax_;
+    camDist_ = std::clamp(from - notches * std::max(ZOOM_STEP, from * ZOOM_SHARE), showcase_ >= 0 ? 0.4f : 2.2f, farthest);
+}
+
 void Game::updateCamera(float dt) {
     activeIndoorBuilding_ = -1;
     activeIndoorStorey_ = -1;
     if (renderer_) renderer_->cameraCutaway = {0.0f, 0.0f, 0.0f, 0.0f};
     if (arena_) return aimPreviewCamera(dt);
     if (lookMenu_.isOpen()) return aimHeroPreview();
-    if (aimAtRehearsal()) return;
+    if (const DistrictDef* def = sim_->district()) followEntrance(def->colossus, sim_->colossus());
+    if (aimAtRehearsal() || aimAtEntrance()) return;
     if (flyCam_) {
         const Vec2 c = authoredMap_.loaded ? Vec2{authoredMap_.scene.playerSpawn.x, authoredMap_.scene.playerSpawn.z}
                                            : (city_.buildings.empty() ? map_.bounds.center() : city_.bounds.center());
@@ -2983,8 +2994,8 @@ void Game::updateCamera(float dt) {
     constexpr float CUT_BEYOND = 25.0f;
     if (p.anim.diving && length(target - camFocus_) > CUT_BEYOND) camFocus_ = target, camColState_ = {};
     camFocus_ = camFocus_ + (target - camFocus_) * k;
-    const float fightDist = colossusHudShown() ? std::max(camDist_, COLOSSUS_CAMERA_DISTANCE) : camDist_;
-    const float targetDist = flying ? std::min(fightDist + 1.4f, camDistMax_) : fightDist;
+    const float fightDist = colossusHudShown() ? std::max(camDist_, COLOSSUS_CAMERA_DISTANCE) : std::min(camDist_, camDistMax_);
+    const float targetDist = flying ? fightDist + 1.4f : fightDist;
     camDistSmooth_ += (targetDist - camDistSmooth_) * (1.0f - std::exp(-dt * (flying ? 6.0f : 8.0f)));
     titanView_ += ((colossusHudShown() ? 1.0f : 0.0f) - titanView_) * (1.0f - std::exp(-dt * COLOSSUS_VIEW_RATE));
     const float pitch = camPitch_ - titanView_ * COLOSSUS_LOOK_UP;
@@ -3246,6 +3257,9 @@ void Game::render(float dt) {
         const Vec3 fwd = normalize(camera_.target - camera_.eye);
         const float fx = camera_.eye.x + fwd.x * 75.0f, fz = camera_.eye.z + fwd.z * 75.0f;
         renderer_->focus = {fx, sim_->ground().height(fx, fz), fz};
+    } else if (entranceShown()) {
+        const ColossalFight& fight = sim_->colossus();
+        renderer_->focus = {fight.at.x, fight.footing, fight.at.y};
     } else {
         renderer_->focus = shown.player().anim.pos;
     }

@@ -1,0 +1,19 @@
+{
+  "steigt": [[0, 150], [3, 150], [3.35, 122, 1], [4.6, 122], [4.95, 92, 1], [6.2, 92], [6.55, 60, 1], [7.8, 60], [8.15, 30, 1], [9.2, 30], [9.6, 0, 1], [12, 0]],
+  "titel": [9.8, 12],
+  "kamera": [
+    {"zeit": [0, 3], "winkel": [8, -6], "abstand": [104, 90], "hoehe": [6, 8], "blick": [132, 150], "bild": [50, 44]},
+    {"zeit": [3, 6.2], "winkel": [58, 40], "abstand": [118, 110], "hoehe": [96, 88], "blick": [150, 122], "bild": [48, 48]},
+    {"zeit": [6.2, 9.4], "winkel": [-28, -16], "abstand": [120, 104], "hoehe": [5, 7], "blick": [92, 60], "bild": [56, 54]},
+    {"zeit": [9.4, 12], "winkel": [8, -8], "abstand": [60, 44], "hoehe": [80, 86], "blick": [0, 0], "bild": [44, 37], "auf": "kopf"}
+  ],
+  "ereignisse": [
+    {"zeit": 0.4, "weite": 26, "hub": 200, "schichten": [{"form": "zahnrad", "ort": "mitte", "groesse": [0.3, 2], "hoehe": 1, "zeit": [0, 4]}, {"form": "stern", "ort": "mitte", "groesse": [0.4, 2.4], "hoehe": 1, "zeit": [0, 2.6]}, {"form": "blitz", "ort": "kreis", "groesse": [0.06, 0.09], "hoehe": [22, 40], "zeit": [0, 2], "anzahl": 8, "weite": 0.6, "neigung": 0.9, "versatz": 0.1}], "wucht": 0.25, "klang": "rift_tear"},
+    {"zeit": 3.35, "weite": 24, "teil": "ring", "schichten": [{"form": "zahnrad", "ort": "mitte", "groesse": [0.6, 2.2], "hoehe": 1, "zeit": [0, 1.2]}, {"form": "welle", "ort": "mitte", "groesse": [0.8, 2.4], "hoehe": 1, "zeit": [0, 1]}, {"form": "stern", "ort": "mitte", "groesse": [0.4, 1.6], "hoehe": 1, "zeit": [0, 0.6]}], "wucht": 0.45, "klang": "tower_bell"},
+    {"zeit": 4.95, "weite": 24, "teil": "ring", "schichten": [{"form": "zahnrad", "ort": "mitte", "groesse": [0.6, 2.2], "hoehe": 1, "zeit": [0, 1.2]}, {"form": "welle", "ort": "mitte", "groesse": [0.8, 2.4], "hoehe": 1, "zeit": [0, 1]}, {"form": "stern", "ort": "mitte", "groesse": [0.4, 1.6], "hoehe": 1, "zeit": [0, 0.6]}], "wucht": 0.45, "klang": "tower_bell"},
+    {"zeit": 6.55, "weite": 24, "teil": "ring", "schichten": [{"form": "zahnrad", "ort": "mitte", "groesse": [0.6, 2.2], "hoehe": 1, "zeit": [0, 1.2]}, {"form": "welle", "ort": "mitte", "groesse": [0.8, 2.4], "hoehe": 1, "zeit": [0, 1]}, {"form": "stern", "ort": "mitte", "groesse": [0.4, 1.6], "hoehe": 1, "zeit": [0, 0.6]}], "wucht": 0.45, "klang": "tower_bell"},
+    {"zeit": 8.15, "weite": 24, "teil": "ring", "schichten": [{"form": "zahnrad", "ort": "mitte", "groesse": [0.6, 2.2], "hoehe": 1, "zeit": [0, 1.2]}, {"form": "welle", "ort": "mitte", "groesse": [0.8, 2.4], "hoehe": 1, "zeit": [0, 1]}, {"form": "stern", "ort": "mitte", "groesse": [0.4, 1.6], "hoehe": 1, "zeit": [0, 0.6]}], "wucht": 0.45, "klang": "tower_bell"},
+    {"zeit": 9.6, "weite": 40, "schichten": [{"form": "welle", "ort": "mitte", "groesse": [1, 3.2], "hoehe": 1, "zeit": [0, 1.6]}, {"form": "eis", "ort": "mitte", "groesse": [0.4, 1], "hoehe": 1, "zeit": [0, 5]}, {"form": "ausbruch", "ort": "mitte", "groesse": [0.4, 1.4], "hoehe": 1, "zeit": [0, 1.2], "hub": 5}, {"form": "saeule", "ort": "kreis", "groesse": [0.05, 0.07], "hoehe": [24, 46], "zeit": [0, 1.6], "anzahl": 14, "weite": 0.8}, {"form": "rauch", "ort": "kreis", "groesse": [0.25, 0.7], "hoehe": 1, "zeit": [0, 3.6], "anzahl": 12, "weite": 0.8, "steigt": 7, "deckung": 0.4, "farbe": "rauch", "versatz": 0.05}], "funken": {"glut": 110, "splitter": 70, "staub": 20, "tempo": 26}, "wucht": 1, "klang": "ice_shatter"},
+    {"zeit": 10.5, "weite": 20, "teil": "zifferblatt", "schichten": [{"form": "zahnrad", "ort": "mitte", "groesse": [1, 3.2], "hoehe": 1, "zeit": [0, 1.6]}, {"form": "strahlen", "ort": "mitte", "groesse": 1.4, "hoehe": 34, "zeit": [0, 1.8]}, {"form": "stern", "ort": "mitte", "groesse": [1, 3.6], "hoehe": 1, "zeit": [0, 1]}], "wucht": 0.6, "klang": "titan_roar"}
+  ]
+}

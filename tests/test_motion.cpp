@@ -65,6 +65,7 @@ TEST("Titanen: jeder Angriff hat eine eigene Bewegung, die im Augenblick des Sch
         for (const std::string& problem : problems) std::printf("        %s\n", problem.c_str());
         CHECK(problems.empty());
         needed(clips, game::TITAN_RITUAL);
+        needed(clips, game::TITAN_ENTRANCE);
         needed(clips, game::TITAN_STAGGER);
         for (size_t i = 0; i < titan.attacks.size(); ++i) {
             const game::ColossalAttackDef& attack = titan.attacks[i];

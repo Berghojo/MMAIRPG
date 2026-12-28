@@ -33,6 +33,11 @@ Alle Werte stehen in `assets/districts/<karte>.json` (`phases`), ein Fehler in d
   haengt sie aneinander (Gelenk = Ursprung), `titan_figure.*` bewegt sie, `titan_legs.*` beugt Ober- und Unterschenkel zum aufgesetzten Fuss.
 - Jeder Angriff eines Titanen hat eine eigene, langsame Bewegung in `assets/anims/titans/<titan>.json` (`game/content/titan_motion.*`): langes Ausholen,
   Schlag genau bei 0 Sekunden, schweres Ausschwingen. Folgeschlaege liegen `SLAM_GAP` Sekunden auseinander. Ansehen mit `--titanprobe <grad>[,<meter>[,<hoehe 0..1>]]`.
+- Jeder Angriff hat ein eigenes Bild in `assets/effects/titans/<titan>.json` (`game/content/titan_effects.*`): Kraft sammelt sich am schlagenden Teil, ein Geschoss fliegt oder faellt, der Einschlag und was liegen bleibt.
+  Die orangen Warnflaechen bleiben darueber sichtbar. Ansehen mit `--titanprobe 12,24,0.32 --titanschlag <angriff|alle>`.
+- Jeder Titan hat einen eigenen Auftritt von 12 Sekunden (`assets/entrances/<titan>.json`, Bewegung `auftritt`): Schmiedeherr, Hueter und Baron brechen aus dem Boden, der Erzbischof steigt aus einem Seelenlicht, Admiral und
+  Monarch kommen vom Himmel, die Kathedrale steht auf. In dieser Zeit greift er nicht an und ist unverwundbar. Wer lebend in der Naehe ist, sieht ihn als Zwischensequenz; Leertaste, ein Menue oder ein Treffer beenden sie.
+  Ansehen mit `--bezirksphase encounter` ohne `--vorlauf`.
 - Solange Schilde (`shield`) stehen, nimmt er kaum Schaden (`guarded`), Heiler (`mender`) heilen ihn an den Haltepunkten, Waffen (`weapon`)
   schalten Angriffe frei. Zerstoerte Teile kommen nach `reform` Sekunden wieder. Geraete senken den Druck. Nur am Ziel kann die Druckanzeige den
   Kampf verlieren.

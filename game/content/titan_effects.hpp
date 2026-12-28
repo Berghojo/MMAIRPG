@@ -1,0 +1,105 @@
+#pragma once
+#include <string>
+#include <vector>
+
+#include "engine/core/json.hpp"
+#include "engine/core/vecmath.hpp"
+#include "engine/render/effect_shape.hpp"
+#include "game/content/district_defs.hpp"
+
+namespace game {
+
+struct Span {
+    float from = 1, to = 1;
+    float at(float share) const { return from + (to - from) * share; }
+};
+
+enum class LayerPlace : uint8_t { Middle, Circle, Area, Beam, Rim };
+enum class LayerTone : uint8_t { Main, Ember, Smoke };
+
+struct EffectLayer {
+    mm::EffectKind kind = mm::EffectKind::Orb;
+    mm::Element element = mm::Element::Fire;
+    LayerPlace place = LayerPlace::Middle;
+    LayerTone tone = LayerTone::Main;
+    int count = 1;
+    float reach = 0.7f, gap = 0, lift = 0, climb = 0, lean = 0, delay = 0, period = 0, alpha = 1, turns = 1;
+    Span size, height, time{0, 1};
+};
+
+enum class CarrierWay : uint8_t { None, Falls, Thrown };
+
+struct StrikeCarrier {
+    CarrierWay way = CarrierWay::None;
+    std::string model;
+    float scale = 1, height = 60, lead = 1.2f, spin = 2;
+    bool glows = false, smokes = false;
+};
+
+struct StrikeSparks {
+    int glowing = 0, chips = 0, dust = 0;
+    float speed = 10;
+};
+
+struct StrikeLook {
+    std::string attack, source;
+    std::vector<EffectLayer> gather, impact, standing;
+    StrikeCarrier carrier;
+    StrikeSparks sparks;
+};
+
+struct TitanLook {
+    mm::Element element = mm::Element::Fire;
+    mm::Vec3 main{1, 1, 1}, ember{1, 1, 1}, smoke{0.4f, 0.4f, 0.4f};
+    std::vector<StrikeLook> strikes;
+    const StrikeLook* find(const std::string& attack) const;
+    const mm::Vec3& tone(LayerTone tone) const { return tone == LayerTone::Main ? main : tone == LayerTone::Ember ? ember : smoke; }
+};
+
+TitanLook readTitanLook(const mm::JsonVal& root, const std::string& where, const ColossalDef& titan, std::vector<std::string>& problems);
+TitanLook loadTitanLook(const std::string& directory, const ColossalDef& titan, std::vector<std::string>& problems);
+StrikeSparks readStrikeSparks(const JsonReader& r);
+bool readEffectLayers(const mm::JsonVal* list, mm::Element element, const std::string& where, std::vector<EffectLayer>& out, std::vector<std::string>& problems);
+
+struct StrikeArea {
+    enum Form : uint8_t { Disc, Ring, Beam } form = Disc;
+    int attack = -1, echo = 0;
+    mm::Vec2 centre;
+    float radius = 5, inner = 0, yaw = 0, width = 2;
+    float left = 0, whole = 1, arming = 0;
+
+    float unit() const;
+    float middle() const { return form == Ring ? 0.5f * (radius + inner) : radius; }
+    bool lasting() const { return arming > 0; }
+    bool stands() const { return lasting() && whole - left >= arming; }
+    bool sameAs(const StrikeArea& other) const;
+};
+
+struct StrikeSpot {
+    mm::Vec3 at;
+    mm::Vec2 out;
+};
+
+constexpr int MOST_LAYER_ITEMS = 40;
+int itemsOf(const EffectLayer& layer, const StrikeArea& area);
+float unitOf(const EffectLayer& layer, const StrikeArea& area);
+StrikeSpot spotOf(const EffectLayer& layer, const StrikeArea& area, int item, int items);
+struct LayerMoment {
+    float age = 0, seed = 0, strength = 1;
+    bool standing = false;
+};
+void appendLayer(const EffectLayer& layer, const TitanLook& look, const StrikeSpot* spots, int items, float unit, const LayerMoment& now, std::vector<mm::EffectShape>& out);
+float lastingSeconds(const std::vector<EffectLayer>& layers);
+mm::Vec3 carrierAt(const StrikeCarrier& carrier, mm::Vec3 from, mm::Vec3 to, float left);
+
+class StrikeWatch {
+public:
+    static constexpr float LATEST = 0.25f;
+    std::vector<StrikeArea> landed(const std::vector<StrikeArea>& now);
+    void forget() { before_.clear(); }
+
+private:
+    std::vector<StrikeArea> before_;
+};
+
+}

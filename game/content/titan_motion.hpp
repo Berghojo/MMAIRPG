@@ -38,6 +38,7 @@ struct TitanClips {
 constexpr const char* TITAN_BODY = "koerper";
 constexpr const char* TITAN_STAGGER = "taumeln";
 constexpr const char* TITAN_RITUAL = "ritual";
+constexpr const char* TITAN_ENTRANCE = "auftritt";
 
 TitanClips readTitanClips(const mm::JsonVal& root, const std::string& where, const ColossalDef& titan, std::vector<std::string>& problems);
 TitanClips loadTitanClips(const std::string& directory, const ColossalDef& titan, std::vector<std::string>& problems);

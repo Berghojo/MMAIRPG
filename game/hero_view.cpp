@@ -299,7 +299,7 @@ void Game::updateHeroCamera(Input& in, double mouseDx, double mouseDy, float dt)
         heroMenu_.wheel(int(std::lround(wheel)));
         return;
     }
-    camDist_ = std::clamp(camDist_ - float(wheel) * 0.5f, showcase_ >= 0 ? 0.4f : 2.2f, camDistMax_);
+    camDist_ = std::clamp(camDist_ - float(wheel) * 0.5f, showcase_ >= 0 ? 0.4f : 2.2f, FARTHEST_PREVIEW_ZOOM);
 }
 
 void Game::applyHeroEquip(const HeroEquip& change) {

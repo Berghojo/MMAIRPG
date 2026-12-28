@@ -506,6 +506,7 @@ void Game::submitTitanBody(const ColossalDef& c, const ColossalFight& fight, con
                       Mat4::scale({width, 1.0f + fight.faded * FADED_STRETCH, width});
     const std::vector<Mat4> placed = poseFigure(c.figure, root, titanPose(c, fight, boss), titanStage_.motion.shown());
     for (size_t i = 0; i < placed.size(); ++i) submitModel(modelPath(c.figure[i].model), placed[i], TITANIC_SCALE * 4.0f, PBR_LOOMING);
+    titanStage_.placed = placed;
     if (c.legs.glides) return;
     const Mat4 pelvis = Mat4::translate(base) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, boss.anim.yaw)) * leaning;
     std::vector<Vec3> hips;
@@ -542,7 +543,17 @@ void Game::submitColossus(const DistrictDef& def, float dt) {
     const ColossalDef& c = def.colossus;
     tendFootfalls(c, fight);
     moveTitan(c, fight, *boss, dt);
-    submitTitanBody(c, fight, *boss);
+    if (fight.rising > 0) {
+        Actor climbing = *boss;
+        ColossalFight raised = fight;
+        raised.sunk = -entranceHeight(fight);
+        climbing.anim.pos.y = fight.footing - raised.sunk;
+        submitTitanBody(c, raised, climbing);
+    } else {
+        submitTitanBody(c, fight, *boss);
+    }
+    showTitanStrikes(c, fight, dt);
+    showEntranceMoments(c, fight, dt);
     if (!sim_->colossusFights()) return;
     const EncounterStatus& e = districts_->status(map_.id).encounter;
     const Vec3 chest = boss->anim.pos + Vec3{0, c.legs.hip + CHEST_HEIGHT * c.scale, 0};

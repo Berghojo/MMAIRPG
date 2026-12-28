@@ -595,7 +595,7 @@ float heroLevelPower(int level);
 struct SaveGame;
 struct SiteChoice;
 
-constexpr float COLOSSAL_SHELL_SECONDS = 3.6f;
+constexpr float COLOSSAL_SHELL_SECONDS = 3.6f, COLOSSAL_RISE_SECONDS = 12.0f;
 constexpr int COLOSSAL_FOOT = -3, NOT_COLOSSAL = -2, COLOSSAL_BODY = -1;
 
 struct Actor {
@@ -905,6 +905,7 @@ struct Telegraph {
     mm::Vec2 drift;
     float spin = 0;
     float destruction = 0;
+    int attack = -1;
 
     bool contains(mm::Vec2 p) const;
     float progress() const { return time / windup; }
@@ -1098,6 +1099,7 @@ public:
     bool colossusGuarded() const;
     int nearbyDevice(mm::Vec3 at) const;
     bool colossusFights() const { return colossus_.body != 0 && colossus_.farewell <= 0; }
+    void rehearseColossalAttack(int attack);
     const std::optional<RewardSummary>& districtReward() const { return districtReward_; }
 
     void setAllies(const AllyCatalog* catalog);
@@ -1608,6 +1610,7 @@ private:
     mm::Vec2 steady(mm::Vec2 at) const;
     void faceHeroes(const DistrictDef& def, float dt);
     void trample(const DistrictDef& def);
+    float footFloor(mm::Vec2 at) const;
     void plantFeet(const DistrictDef& def);
     void tendFeet(const DistrictDef& def, float dt);
     void swingFoot(const DistrictDef& def, ColossalFoot& foot, float dt);

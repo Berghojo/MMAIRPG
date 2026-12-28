@@ -123,7 +123,7 @@ void Game::readLegendaryMouse(Input& in) {
 void Game::lookAroundHero(const Input& in, float mouseDx, float wheel) {
     constexpr float YAW_PER_PIXEL = 0.006f, METRES_PER_NOTCH = 0.5f, NEAREST = 2.2f;
     if (!window_.mouseCaptured() && in.mouseDown(key::MOUSE_RIGHT)) camYaw_ -= mouseDx * YAW_PER_PIXEL;
-    camDist_ = std::clamp(camDist_ - wheel * METRES_PER_NOTCH, NEAREST, camDistMax_);
+    camDist_ = std::clamp(camDist_ - wheel * METRES_PER_NOTCH, NEAREST, FARTHEST_PREVIEW_ZOOM);
 }
 
 /** Moves the view so that the hero stands in the space the window leaves free. */

@@ -1,0 +1,18 @@
+{
+  "steigt": [[0, -112], [2.6, -112], [5, -70], [8.4, 14], [10, 20], [11.4, 2], [12, 0]],
+  "titel": [9.4, 12],
+  "kamera": [
+    {"zeit": [0, 2.8], "winkel": [-14, 4], "abstand": [58, 50], "hoehe": [3, 4], "blick": [3, 9], "bild": [54, 48]},
+    {"zeit": [2.8, 5.8], "winkel": [26, 6], "abstand": [62, 72], "hoehe": [6, 10], "blick": [20, 50], "bild": [60, 56]},
+    {"zeit": [5.8, 9], "winkel": [-26, -52], "abstand": [124, 112], "hoehe": [78, 56], "blick": [70, 84], "bild": [48, 46]},
+    {"zeit": [9, 12], "winkel": [-10, 8], "abstand": [62, 46], "hoehe": [98, 103], "blick": [-5, -5], "bild": [44, 37], "auf": "kopf"}
+  ],
+  "ereignisse": [
+    {"zeit": 0.3, "weite": 24, "schichten": [{"form": "siegel", "ort": "mitte", "groesse": [0.7, 1.5], "hoehe": 1, "zeit": [0, 8]}, {"form": "mond", "ort": "mitte", "groesse": [0.4, 0.9], "hoehe": 1, "zeit": [0.4, 7]}], "wucht": 0.2, "klang": "tower_bell"},
+    {"zeit": 1.6, "weite": 24, "schichten": [{"form": "strom", "ort": "kreis", "groesse": [0.03, 0.05], "hoehe": [14, 28], "zeit": [0, 3], "anzahl": 14, "weite": 1, "versatz": 0.09}, {"form": "kugel", "ort": "kreis", "groesse": [0.02, 0.05], "hoehe": 1, "zeit": [0, 3], "anzahl": 10, "weite": 1, "steigt": 16}], "wucht": 0.3, "klang": "tower_bell"},
+    {"zeit": 3, "weite": 30, "schichten": [{"form": "saeule", "ort": "mitte", "groesse": [0.5, 0.4], "hoehe": [80, 130], "zeit": [0, 3.6]}, {"form": "strom", "ort": "kreis", "groesse": [0.05, 0.07], "hoehe": [22, 44], "zeit": [0, 3.4], "anzahl": 18, "weite": 0.8, "neigung": 0.12, "versatz": 0.05}, {"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.7], "hoehe": 1, "zeit": [0, 4], "anzahl": 10, "weite": 0.9, "steigt": 8, "deckung": 0.42, "farbe": "rauch"}], "funken": {"glut": 80, "splitter": 30, "staub": 14, "tempo": 16}, "wucht": 0.7, "klang": "rift_tear"},
+    {"zeit": 5.6, "weite": 34, "schichten": [{"form": "welle", "ort": "mitte", "groesse": [1, 2.6], "hoehe": 1, "zeit": [0, 1.6]}, {"form": "strom", "ort": "kreis", "groesse": [0.05, 0.07], "hoehe": [20, 38], "zeit": [0, 2.8], "anzahl": 18, "weite": 0.9, "neigung": 0.25}], "funken": {"glut": 70, "splitter": 40, "staub": 10, "tempo": 18}, "wucht": 0.6, "klang": "tower_bell"},
+    {"zeit": 9.2, "weite": 22, "teil": "halo", "schichten": [{"form": "strahlen", "ort": "mitte", "groesse": 1.3, "hoehe": 46, "zeit": [0, 2.8]}, {"form": "mond", "ort": "mitte", "groesse": [1, 2.6], "hoehe": 1, "zeit": [0, 2.8]}, {"form": "stern", "ort": "mitte", "groesse": [1, 3.6], "hoehe": 1, "zeit": [0, 1.6]}], "wucht": 0.4, "klang": "tower_bell"},
+    {"zeit": 10.2, "weite": 34, "schichten": [{"form": "welle", "ort": "mitte", "groesse": [1, 3], "hoehe": 1, "zeit": [0, 1.6]}, {"form": "ausbruch", "ort": "mitte", "groesse": [0.5, 1.5], "hoehe": 1, "zeit": [0, 1.2], "hub": 5}, {"form": "strom", "ort": "kreis", "groesse": [0.05, 0.08], "hoehe": [18, 34], "zeit": [0, 1.8], "anzahl": 20, "weite": 0.9, "neigung": 0.4}], "funken": {"glut": 100, "splitter": 30, "staub": 10, "tempo": 20}, "wucht": 0.9, "klang": "titan_roar"}
+  ]
+}

@@ -26,6 +26,8 @@
 #include "engine/world/camera_collision.hpp"
 #include "game/content/weather.hpp"
 #include "game/content/titan_figure.hpp"
+#include "game/content/titan_effects.hpp"
+#include "game/content/titan_entrance.hpp"
 #include "game/content/titan_motion.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
@@ -176,6 +178,7 @@ public:
     void setWorldTempo(float tempo) { if (districts_) districts_->tempo = tempo; }
     void setStructureDamage(float share);
     void rehearseTitan(float yawDegrees, float metres, float rise);
+    void rehearseStrikes(const std::string& attack);
     void smashGoodsAround(float metres);
     bool travelTo(MapId map);
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
@@ -253,6 +256,7 @@ private:
     static void addRigidPart(Model& model, const Appearance& look, const RigidPart& part, const std::array<mm::MeshHandle, CharacterModel::LODS>& lods);
     void addCharacter(const Actor& a, const Look& look);
     FacePose faceOf(const Actor& a) const;
+    void zoomBy(float notches);
     void updateCamera(float dt);
     void spawnEffects();
     void updateAudio(float dt);  // AUDIO: sim events, footsteps, listener -> mixer commands
@@ -587,13 +591,70 @@ private:
         float clock = 0, strikeIn = 0;
         int take = 0;
         size_t rehearsed = 0;
+        std::vector<mm::Mat4> placed;
     };
     TitanStage titanStage_;
     struct TitanRehearsal {
         bool on = false;
         float yaw = 0, metres = 200, rise = 0;
+        std::string strikes;
+        mm::Vec3 heroAt;
     };
+    static constexpr float REHEARSAL_GAP = 0.8f;
     TitanRehearsal rehearsal_;
+    struct StrikeStage {
+        struct Landed {
+            const StrikeLook* look = nullptr;
+            StrikeArea area;
+            std::vector<std::vector<StrikeSpot>> spots;
+            float age = 0, life = 1;
+        };
+        std::string titan;
+        TitanLook look;
+        StrikeWatch watch;
+        std::vector<StrikeArea> areas;
+        std::vector<StrikeSpot> spots;
+        std::vector<Landed> landed;
+    };
+    StrikeStage strikeStage_;
+    struct EntranceStage {
+        struct Begun {
+            const EntranceMoment* moment = nullptr;
+            std::vector<std::vector<StrikeSpot>> spots;
+            float age = 0;
+        };
+        std::string titan;
+        TitanEntrance scene;
+        int body = 0;
+        bool watching = false;
+        float seconds = 0, yaw = 0, health = 0;
+        size_t told = 0;
+        std::vector<std::optional<EntranceFraming>> framings;
+        std::vector<Begun> begun;
+    };
+    EntranceStage entrance_;
+    void prepareEntrance(const ColossalDef& c);
+    void followEntrance(const ColossalDef& c, const ColossalFight& fight);
+    bool entranceShown() const;
+    void endEntrance();
+    float entranceHeight(const ColossalFight& fight) const;
+    const EntranceFraming& entranceFraming(size_t shot, const ColossalDef& c, mm::Vec3 ground);
+    bool aimAtEntrance();
+    bool spoilsEntrance(mm::Vec3 at) const;
+    void showEntranceMoments(const ColossalDef& c, const ColossalFight& fight, float dt);
+    void beginMoment(const ColossalDef& c, const ColossalFight& fight, const EntranceMoment& moment);
+    void drawEntrance(const hud::Kit& K, int w, int h) const;
+    void prepareTitanLook(const ColossalDef& c);
+    void layOut(const EffectLayer& layer, const StrikeArea& area, std::vector<StrikeSpot>& spots) const;
+    void scatterStrikeSparks(const StrikeSparks& sparks, const TitanLook& look, const StrikeArea& area);
+    void landStrike(const ColossalDef& c, const StrikeArea& area);
+    void showCarrier(const StrikeCarrier& carrier, const StrikeArea& area, mm::Vec3 from, float dt);
+    void showGathering(const ColossalDef& c, const ColossalFight& fight);
+    void showStanding(const StrikeLook& strike, const StrikeArea& area);
+    void showTitanStrikes(const ColossalDef& c, const ColossalFight& fight, float dt);
+    bool continueStrikes(const ColossalDef& c, const ColossalFight& fight, float dt);
+    mm::Vec3 middleOf(const std::string& model) const;
+    mm::Vec3 titanPieceAt(const ColossalDef& c, const std::string& piece) const;
     void prepareTitanMotion(const ColossalDef& c);
     void moveTitan(const ColossalDef& c, const ColossalFight& fight, const Actor& boss, float dt);
     void continueRehearsal(float dt);
@@ -718,7 +779,8 @@ private:
     DoorSystem doors_;
     bool hasDungeon_ = false;
     std::vector<mm::VegetationType> vegTypes_;
-    float camDistMax_ = 10.0f;  // raised by --camera for overview shots
+    static constexpr float FARTHEST_ZOOM = 30.0f, FARTHEST_PREVIEW_ZOOM = 10.0f;
+    float camDistMax_ = FARTHEST_ZOOM;
     bool flyCam_ = false;
     float flyDx_ = 0.0f, flyAlt_ = 50.0f, flyDz_ = 0.0f, flyYaw_ = 0.0f, flyPitch_ = -10.0f, flyFov_ = 65.0f;
     mm::MeshHandle boxMesh_, cylMesh_, obeliskMesh_;

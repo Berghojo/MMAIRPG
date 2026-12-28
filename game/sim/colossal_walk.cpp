@@ -8,7 +8,7 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr float RISE_SECONDS = 3.0f, FAREWELL_SECONDS = 7.0f;
+constexpr float FAREWELL_SECONDS = 7.0f;
 constexpr float MARCH_WARNING = 2.4f, MARCH_ACCELERATION = 2.6f, CREEP = 1.4f, SLOWING_DISTANCE = 12.0f;
 constexpr float ROOTING_SECONDS = 1.2f, SAME_GROUND = 0.5f;
 constexpr float FORCED_PACE = 0.75f;
@@ -23,6 +23,7 @@ constexpr float FOOTING_RATE = 1.6f, FOOT_ON_GROUND = 4.0f, FOOT_ACTOR_SCALE = 3
 constexpr float STOMP_REACH = 17.0f, STOMP_RING_GAP = 0.6f;
 constexpr float PAUSE_AFTER_MARCH = 2.0f;
 constexpr float BOMBARD_NEAREST = 60.0f, BOMBARD_DAMAGE = 30.0f, BOMBARD_KNOCKBACK = 7.0f;
+constexpr float UNEVEN_AT_MOST = 16.0f;
 constexpr float BESIDE_FOOT = 3.5f;
 constexpr float FALLEN_BELOW = 25.0f, KEEP_BEHIND = 26.0f, FIGHTING_SHARE = 0.8f, CHASE_SLACK = 20.0f;
 
@@ -123,12 +124,17 @@ Vec2 WorldSim::clearOfFeet(Vec2 at) const {
     return at;
 }
 
+float WorldSim::footFloor(Vec2 at) const {
+    const float under = floorAt(colossus_.at), floor = floorAt(at);
+    return std::abs(floor - under) > UNEVEN_AT_MOST ? under : floor;
+}
+
 void WorldSim::plantFeet(const DistrictDef& def) {
     const ColossalLegsDef& legs = def.colossus.legs;
     for (size_t i = 0; i < legs.stance.size(); ++i) {
         ColossalFoot foot;
         foot.at = foot.from = foot.to = footRest(legs, i);
-        foot.floor = foot.floorFrom = foot.floorTo = floorAt(foot.at);
+        foot.floor = foot.floorFrom = foot.floorTo = footFloor(foot.at);
         Actor a;
         a.id = nextId_++;
         a.faction = Faction::Hostile;
@@ -189,7 +195,7 @@ void WorldSim::stepWith(const DistrictDef& def, ColossalFoot& foot, Vec2 to, flo
     foot.from = foot.at;
     foot.to = to;
     foot.floorFrom = foot.floor;
-    foot.floorTo = floorAt(to);
+    foot.floorTo = footFloor(to);
     foot.progress = 0;
     foot.seconds = seconds;
     if (!districts_->status(def.map).encounter.active) return;
@@ -244,7 +250,7 @@ void WorldSim::hoverFeet(const DistrictDef& def, float dt) {
         ColossalFoot& foot = colossus_.feet[i];
         foot.at = foot.at + (footRest(legs, i) - foot.at) * std::min(1.0f, THRUST_RATE * dt);
         foot.from = foot.to = foot.at;
-        foot.floor = floorAt(foot.at);
+        foot.floor = footFloor(foot.at);
         foot.seconds -= dt;
         if (!burning || foot.seconds > 0) continue;
         foot.seconds = legs.step * float(colossus_.feet.size());
@@ -415,7 +421,7 @@ void WorldSim::standColossus(const DistrictDef& def, float dt) {
     }
     tendFeet(def, dt);
     const float leaving = colossus_.farewell > 0 ? 1.0f - colossus_.farewell / FAREWELL_SECONDS : 0.0f;
-    const float under = std::max(colossus_.rising / RISE_SECONDS, boss->alive() ? leaving : 0.0f);
+    const float under = std::max(colossus_.rising / COLOSSAL_RISE_SECONDS, boss->alive() ? leaving : 0.0f);
     colossus_.sunk = under * under * (c.vessel.empty() ? c.height : c.legs.hip);
     boss->anim.pos = {colossus_.at.x, colossus_.footing - colossus_.sunk, colossus_.at.y};
     boss->anim.yaw = colossus_.yaw;

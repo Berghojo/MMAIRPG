@@ -78,7 +78,7 @@ TitanClips readTitanClips(const JsonVal& root, const std::string& where, const C
         r.number("weight", clip.weight, 0.0f, 1.0f);
         const int attack = indexOfId(titan.attacks, name);
         if (attack >= 0) clip.windup = titan.attacks[size_t(attack)].windup;
-        else if (name != TITAN_STAGGER && name != TITAN_RITUAL) r.complain("diesen Angriff gibt es nicht");
+        else if (name != TITAN_STAGGER && name != TITAN_RITUAL && name != TITAN_ENTRANCE) r.complain("diesen Angriff gibt es nicht");
         if (const JsonVal* blows = value.get("blows"))
             for (const JsonVal& blow : blows->arr) clip.blows.push_back(blow.asFloat());
         const JsonVal* tracks = value.get("tracks");

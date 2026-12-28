@@ -423,7 +423,14 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Every enemy and titan moves in its own way. `assets/anims/enemies/<enemy>.json` -> `game/sim/enemy_motion.*`: one hand-keyed clip per ability plus `ruhe`, `gang`, `treffer`, `alarm` (format in docs/GEGNER.md). The `SkillAnim` still sets the timing,
   the clip only the look; a new enemy or ability needs its clip (tested, as is that no two are alike). Look at all of them with `--gegner <enemy|faction> --gegner-animation streifen`. Spawn, stagger and death are shared.
   `assets/anims/titans/<titan>.json` -> `game/content/titan_motion.*`: key times in seconds around the blow at 0, later slams `SLAM_GAP` apart (district_defs.hpp). Slow and heavy: long wind-up, hard arrival, long settling. Look with `--titanprobe <degrees>[,<metres>[,<rise 0..1>]]`.
-  Both share `motion_curve.hpp` (monotone cubic, no overshoot, hard stop at a blow).
+  Every titan attack has its own picture: `assets/effects/titans/<titan>.json` -> `game/content/titan_effects.*` (pure, tested): layers that gather at the striking piece (`quelle`, `sammeln`), a carrier (`geschoss`: falls or is thrown,
+  lands exactly at the blow), `einschlag`, `dauer` for lasting areas, `funken`. `Telegraph::attack` names the attack, `StrikeWatch` notices the blow when its warning vanishes, `game/titan_strikes.cpp` draws. The orange warnings stay on top as the only
+  sign of danger. A new attack needs its entry (tested). Look with `--titanprobe 12,24,0.32 --titanschlag <attack|alle>`.
+- A titan's entrance: `assets/entrances/<titan>.json` -> `game/content/titan_entrance.*` (height over time, camera shots, moments with effects and sounds, title) plus the clip `auftritt` in its animation file. It fills the
+  `COLOSSAL_RISE_SECONDS` in which the titan neither attacks nor can be hurt, and is seen by everybody; the camera (`game/titan_entrance_view.cpp`) films it only for a living hero near it and lets go with Space, a menu or a hit.
+  `clearFraming` turns, lifts or shortens a shot until houses no longer hide the titan. Look with `--bezirksphase encounter` without `--vorlauf`.
+- Titan feet take the floor below the body when their own spot has none (`footFloor`): inside houses `floorAt` falls through to the bare heightfield.
+  Enemy and titan clips share `motion_curve.hpp` (monotone cubic, no overshoot, hard stop at a blow).
 - District defenders (docs/VERBUENDETE.md): `assets/allies/<map>.json` -> `game/content/ally_defs.*` (strict loader) -> `game/sim/ally_sim.cpp` (squads answer events and three
   titan checkpoints). They are actors with `Actor::ally.active()`, on the heroes' side but no players: they never block a hero, never land the last blow on a titan or part, stop when no
   hero stands, and pay for damage out of what heroes dealt (`AllyLedger`). A specialist's `AllyMark` is used up by any hero's ordinary hits. Bodies are townsfolk (`allyLook`), gear is

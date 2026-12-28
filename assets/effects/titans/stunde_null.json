@@ -1,0 +1,129 @@
+{
+  "element": "frost",
+  "haupt": [0.42, 0.95, 2.4],
+  "glut": [1.9, 2.6, 3.6],
+  "rauch": [0.62, 0.72, 0.88],
+  "angriffe": {
+    "stundenschlag": {
+      "quelle": "arm_rechts",
+      "sammeln": [
+        {"form": "zahnrad", "ort": "mitte", "groesse": [2.6, 1], "hoehe": 1, "zeit": [0, 1], "takt": 0.8},
+        {"form": "kugel", "ort": "mitte", "groesse": [0.2, 1], "hoehe": 1, "zeit": [0, 1]},
+        {"form": "stern", "ort": "mitte", "groesse": [0.6, 2.6], "hoehe": 1, "zeit": [0.5, 1], "takt": 0.4}
+      ],
+      "einschlag": [
+        {"form": "welle", "ort": "mitte", "groesse": [1.2, 2.4], "hoehe": 1, "zeit": [0, 1]},
+        {"form": "zahnrad", "ort": "mitte", "groesse": [0.7, 1.5], "hoehe": 1, "zeit": [0, 1.2], "hub": 5},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.6, 1.5], "hoehe": 1, "zeit": [0, 0.8], "hub": 1.5},
+        {"form": "eis", "ort": "mitte", "groesse": [0.7, 1.05], "hoehe": 1, "zeit": [0.02, 3.4]},
+        {"form": "blitz", "ort": "kreis", "groesse": [0.14, 0.2], "hoehe": [9.0, 18.0], "zeit": [0, 0.6], "anzahl": 9, "weite": 0.6, "neigung": 0.3},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.54, 1.215], "hoehe": 1, "zeit": [0.05, 2.4], "anzahl": 6, "weite": 0.7, "steigt": 5, "deckung": 0.54, "farbe": "rauch", "versatz": 0.04}
+      ],
+      "funken": {"glut": 44, "splitter": 30, "staub": 4, "tempo": 16}
+    },
+    "taktwellen": {
+      "quelle": "zifferblatt",
+      "sammeln": [
+        {"form": "zahnrad", "ort": "mitte", "groesse": [1, 2.6], "hoehe": 1, "zeit": [0, 1], "takt": 0.5},
+        {"form": "strahlen", "ort": "mitte", "groesse": [1.2, 2.2], "hoehe": 9, "zeit": [0, 1], "takt": 0.6}
+      ],
+      "einschlag": [
+        {"form": "band", "ort": "umfang", "groesse": 1, "hoehe": [1, 3], "zeit": [0, 1]},
+        {"form": "saeule", "ort": "kreis", "groesse": [0.22, 0.3], "hoehe": [4, 8], "zeit": [0, 0.9], "anzahl": 14, "abstand": 1.8, "weite": 0.2},
+        {"form": "ausbruch", "ort": "kreis", "groesse": [0.6, 1.1], "hoehe": 1, "zeit": [0, 0.7], "anzahl": 10, "abstand": 2.6, "weite": 0.4, "hub": 1}
+      ],
+      "funken": {"glut": 30, "splitter": 12, "staub": 0, "tempo": 8}
+    },
+    "zeitblasen": {
+      "quelle": "arm_links",
+      "sammeln": [
+        {"form": "kuppel", "ort": "mitte", "groesse": [0.4, 1.1], "hoehe": [3, 8], "zeit": [0, 1], "takt": 0.9},
+        {"form": "kugel", "ort": "kreis", "groesse": [0.1, 0.2], "hoehe": 1, "zeit": [0, 1], "anzahl": 5, "weite": 1, "takt": 0.8, "steigt": 5}
+      ],
+      "dauer": [
+        {"form": "kuppel", "ort": "mitte", "groesse": 0.98, "hoehe": 5.5, "zeit": [0, 1], "takt": 5, "deckung": 0.8},
+        {"form": "siegel", "ort": "mitte", "groesse": 0.95, "hoehe": 1, "zeit": [0, 1]},
+        {"form": "zahnrad", "ort": "mitte", "groesse": [0.5, 0.7], "hoehe": 1, "zeit": [0, 1], "takt": 2.2, "hub": 2.4, "deckung": 0.7},
+        {"form": "kugel", "ort": "flaeche", "groesse": [0.04, 0.09], "hoehe": 1, "zeit": [0, 1], "anzahl": 6, "weite": 0.75, "takt": 1.7, "steigt": 4}
+      ]
+    },
+    "uhrzeiger": {
+      "quelle": "zifferblatt",
+      "sammeln": [
+        {"form": "kugel", "ort": "mitte", "groesse": [0.3, 1.4], "hoehe": 1, "zeit": [0, 1]},
+        {"form": "zahnrad", "ort": "mitte", "groesse": [3, 1.2], "hoehe": 1, "zeit": [0, 1], "takt": 0.4}
+      ],
+      "dauer": [
+        {"form": "blitz", "ort": "strahl", "groesse": [0.45, 0.6], "hoehe": [4, 8], "zeit": [0, 1], "anzahl": 12, "abstand": 1, "weite": 0.6, "takt": 0.35},
+        {"form": "eis", "ort": "strahl", "groesse": [0.85, 0.95], "hoehe": 1, "zeit": [0, 1], "anzahl": 12, "abstand": 0.95, "weite": 0.05, "deckung": 0.9},
+        {"form": "ausbruch", "ort": "strahl", "groesse": [0.6, 1.1], "hoehe": 1, "zeit": [0, 1], "anzahl": 9, "abstand": 1.3, "weite": 0.5, "takt": 0.6, "hub": 1},
+        {"form": "saeule", "ort": "strahl", "groesse": [0.3, 0.4], "hoehe": [7, 11], "zeit": [0, 1], "anzahl": 6, "abstand": 2.2, "weite": 0.2, "takt": 1}
+      ]
+    },
+    "verlorene_sekunden": {
+      "quelle": "ring",
+      "sammeln": [
+        {"form": "zahnrad", "ort": "mitte", "groesse": [1, 3.4], "hoehe": 1, "zeit": [0, 1], "takt": 0.7},
+        {"form": "wirbel", "ort": "mitte", "groesse": [2.4, 1.2], "hoehe": [10, 18], "zeit": [0, 1], "takt": 0.9, "windungen": 3}
+      ]
+    },
+    "zerbrochene_stunde": {
+      "quelle": "zifferblatt",
+      "sammeln": [
+        {"form": "stern", "ort": "mitte", "groesse": [1, 4], "hoehe": 1, "zeit": [0.3, 1], "takt": 0.5},
+        {"form": "zahnrad", "ort": "mitte", "groesse": [2, 3], "hoehe": 1, "zeit": [0, 1], "takt": 0.6}
+      ],
+      "geschoss": {"art": "fall", "modell": "enemies/chronophage/time_shard", "groesse": 11, "hoehe": 85, "vorlauf": 1.5, "drehung": 6, "leuchtet": true},
+      "einschlag": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.6, 1.6], "hoehe": 1, "zeit": [0, 0.7], "hub": 1.2},
+        {"form": "welle", "ort": "mitte", "groesse": [1, 2.1], "hoehe": 1, "zeit": [0, 0.7]},
+        {"form": "eis", "ort": "mitte", "groesse": [0.8, 1.05], "hoehe": 1, "zeit": [0, 3]},
+        {"form": "strom", "ort": "kreis", "groesse": [0.1, 0.16], "hoehe": [6.0, 12.0], "zeit": [0, 0.8], "anzahl": 9, "weite": 0.5, "neigung": 0.6},
+        {"form": "saeule", "ort": "mitte", "groesse": [0.4, 0.25], "hoehe": [18, 28], "zeit": [0, 0.6]}
+      ],
+      "funken": {"glut": 40, "splitter": 24, "staub": 0, "tempo": 15}
+    },
+    "haeuserbrecher": {
+      "quelle": "arm_rechts",
+      "sammeln": [
+        {"form": "kugel", "ort": "mitte", "groesse": [0.3, 1.3], "hoehe": 1, "zeit": [0, 1]},
+        {"form": "wirbel", "ort": "mitte", "groesse": [2, 1], "hoehe": [8, 14], "zeit": [0, 1], "takt": 0.6, "windungen": 3}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.7, 1.5], "hoehe": 1, "zeit": [0, 0.8], "hub": 2},
+        {"form": "zahnrad", "ort": "mitte", "groesse": [0.8, 1.6], "hoehe": 1, "zeit": [0, 1.6], "hub": 8},
+        {"form": "welle", "ort": "mitte", "groesse": [1, 2], "hoehe": 1, "zeit": [0, 0.9]},
+        {"form": "eis", "ort": "mitte", "groesse": [0.8, 1], "hoehe": 1, "zeit": [0.03, 3.4]},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.675, 1.485], "hoehe": 1, "zeit": [0.03, 3.8], "anzahl": 9, "weite": 0.9, "steigt": 11, "deckung": 0.68, "farbe": "rauch", "versatz": 0.04}
+      ],
+      "funken": {"glut": 30, "splitter": 44, "staub": 8, "tempo": 16}
+    },
+    "zeitnarben": {
+      "dauer": [
+        {"form": "eis", "ort": "mitte", "groesse": 1, "hoehe": 1, "zeit": [0, 1]},
+        {"form": "siegel", "ort": "mitte", "groesse": 0.9, "hoehe": 1, "zeit": [0, 1], "deckung": 0.8},
+        {"form": "strom", "ort": "flaeche", "groesse": [0.08, 0.12], "hoehe": [3.12, 6.25], "zeit": [0, 1], "anzahl": 5, "weite": 0.8, "takt": 0.9},
+        {"form": "kugel", "ort": "flaeche", "groesse": [0.04, 0.09], "hoehe": 1, "zeit": [0, 1], "anzahl": 4, "weite": 0.7, "takt": 1.4, "steigt": 3}
+      ]
+    },
+    "stunde_null_schlag": {
+      "quelle": "ring",
+      "sammeln": [
+        {"form": "zahnrad", "ort": "mitte", "groesse": [1.4, 5], "hoehe": 1, "zeit": [0, 1], "takt": 0.7},
+        {"form": "strahlen", "ort": "mitte", "groesse": [1.4, 3], "hoehe": 26, "zeit": [0, 1], "takt": 0.7},
+        {"form": "stern", "ort": "mitte", "groesse": [1, 5], "hoehe": 1, "zeit": [0.5, 1], "takt": 0.35},
+        {"form": "kuppel", "ort": "mitte", "groesse": [3.4, 1.2], "hoehe": [18, 8], "zeit": [0, 1], "deckung": 0.6}
+      ],
+      "geschoss": {"art": "fall", "modell": "enemies/chronophage/time_shard", "groesse": 17, "hoehe": 120, "vorlauf": 1.8, "drehung": 7, "leuchtet": true},
+      "einschlag": [
+        {"form": "saeule", "ort": "mitte", "groesse": [0.6, 0.35], "hoehe": [40, 60], "zeit": [0, 0.8]},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.8, 2], "hoehe": 1, "zeit": [0, 0.9], "hub": 1.6},
+        {"form": "zahnrad", "ort": "mitte", "groesse": [0.8, 1.8], "hoehe": 1, "zeit": [0, 1.4], "hub": 4},
+        {"form": "welle", "ort": "mitte", "groesse": [1.4, 2.8], "hoehe": 1, "zeit": [0, 1]},
+        {"form": "eis", "ort": "mitte", "groesse": [0.9, 1.25], "hoehe": 1, "zeit": [0, 3.6]},
+        {"form": "blitz", "ort": "kreis", "groesse": [0.14, 0.2], "hoehe": [10.5, 21.0], "zeit": [0, 0.6], "anzahl": 10, "weite": 0.7, "neigung": 0.4}
+      ],
+      "funken": {"glut": 60, "splitter": 34, "staub": 0, "tempo": 19}
+    }
+  }
+}

@@ -10,8 +10,9 @@ using namespace mm;
 namespace {
 constexpr float MARCHING_FOOT_IN_REACH = 18.0f;
 constexpr float WATCH_RANGE = 26.0f, SCALING_MARGIN = 20.0f, CLOSER_BY = 5.0f;
-constexpr float RISE_SECONDS = 3.0f, FAREWELL_SECONDS = 7.0f;
-constexpr float FIRST_PAUSE = 5.0f, PAUSE_AFTER_MOVE = 2.4f, HINDERED_PACE = 0.45f, HINDERED_SECONDS = 9.0f;
+constexpr float FAREWELL_SECONDS = 7.0f;
+constexpr float REHEARSAL_PAUSE = 600.0f;
+constexpr float REFORM_PAUSE = 3.0f, FIRST_PAUSE = 2.0f, PAUSE_AFTER_MOVE = 2.4f, HINDERED_PACE = 0.45f, HINDERED_SECONDS = 9.0f;
 constexpr float DEVICE_REACH = 3.2f, SHARD_REACH = 1.9f, SHARD_SCATTER = 3.2f;
 constexpr float SHARD_BITE = 0.004f;
 constexpr float COLOSSAL_TICK = 0.5f, ZONE_ARMING = 1.6f, RING_GAP = 0.75f, RAIN_GAP = 0.3f, ECHO_GAP = 1.4f;
@@ -230,12 +231,12 @@ void WorldSim::summonColossus(const DistrictDef& def) {
     colossus_.yaw = controller.yaw();
     for (size_t i = 0; i < c.parts.size(); ++i) colossus_.partRoots.push_back({partGround(i)});
     colossus_.footing = floorAt(colossus_.at);
-    colossus_.bombardIn = c.bombardGap;
     colossus_.cooldown.assign(c.attacks.size(), 0.0f);
-    colossus_.rising = awakens ? RISE_SECONDS : 0.0f;
-    colossus_.wakeIn = c.wakeGap;
-    colossus_.pause = FIRST_PAUSE;
-    colossus_.ritualIn = c.ritual.gap;
+    colossus_.rising = awakens ? COLOSSAL_RISE_SECONDS : 0.0f;
+    colossus_.bombardIn = colossus_.rising + c.bombardGap;
+    colossus_.wakeIn = colossus_.rising + c.wakeGap;
+    colossus_.pause = colossus_.rising + FIRST_PAUSE;
+    colossus_.ritualIn = colossus_.rising + c.ritual.gap;
     Actor a;
     a.id = nextId_++;
     a.faction = Faction::Hostile;
@@ -336,10 +337,10 @@ void WorldSim::tendStage(const DistrictDef& def) {
     ++e.stage;
     const ColossalStageDef& stage = c.stages[size_t(e.stage)];
     if (!stage.announce.empty()) announce(stage.announce);
-    colossus_.pause = std::max(colossus_.pause, RISE_SECONDS);
+    colossus_.pause = std::max(colossus_.pause, REFORM_PAUSE);
     if (!stage.reform) return;
     for (PartStatus& p : e.parts)
-        if (p.health <= 0) p.reform = std::min(p.reform, RISE_SECONDS);
+        if (p.health <= 0) p.reform = std::min(p.reform, REFORM_PAUSE);
 }
 
 void WorldSim::breakRitual(const DistrictDef& def) {
@@ -417,6 +418,7 @@ Telegraph WorldSim::colossalTelegraph(const DistrictDef& def, const ColossalAtta
     t.knockback = attack.knockback;
     t.destruction = attack.destruction;
     t.animStarted = true;
+    t.attack = int(&attack - def.colossus.attacks.data());
     return t;
 }
 
@@ -546,6 +548,13 @@ void WorldSim::beginColossalAttack(const DistrictDef& def, int attack) {
             telegraphs_.push_back(again);
         }
     if (const Actor* boss = find(colossus_.body)) events_.push_back({CombatEvent::Telegraph, boss->id, 0, 0, boss->anim.pos});
+}
+
+void WorldSim::rehearseColossalAttack(int attack) {
+    const DistrictDef* def = district();
+    if (!def || !colossusFights() || colossus_.rising > 0) return;
+    beginColossalAttack(*def, attack);
+    colossus_.pause = REHEARSAL_PAUSE;
 }
 
 void WorldSim::chooseColossalAttack(const DistrictDef& def, float dt) {

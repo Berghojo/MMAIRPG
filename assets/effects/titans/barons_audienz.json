@@ -1,0 +1,132 @@
+{
+  "element": "dampf",
+  "haupt": [2.2, 0.7, 0.16],
+  "glut": [3.0, 1.5, 0.5],
+  "rauch": [0.36, 0.31, 0.26],
+  "angriffe": {
+    "greifarme": {
+      "quelle": "arm_rechts",
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.4, 1], "hoehe": 1, "zeit": [0, 1], "anzahl": 7, "weite": 0.8, "takt": 0.8, "steigt": 7, "deckung": 0.5},
+        {"form": "stern", "ort": "kreis", "groesse": [0.3, 0.9], "hoehe": 1, "zeit": [0, 1], "anzahl": 5, "weite": 0.7, "takt": 0.3}
+      ],
+      "einschlag": [
+        {"form": "welle", "ort": "mitte", "groesse": [1.2, 2.1], "hoehe": 1, "zeit": [0, 0.7]},
+        {"form": "riss", "ort": "mitte", "groesse": 1.3, "hoehe": 1, "zeit": [0, 3]},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.6, 1.2], "hoehe": 1, "zeit": [0, 0.6], "element": "beben", "hub": 1.2},
+        {"form": "stern", "ort": "kreis", "groesse": [0.2, 0.5], "hoehe": 1, "zeit": [0, 0.5], "anzahl": 7, "weite": 0.6, "hub": 1, "versatz": 0.02},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.608, 1.418], "hoehe": 1, "zeit": [0.02, 3], "anzahl": 9, "weite": 0.7, "steigt": 8, "deckung": 0.72, "farbe": "rauch", "versatz": 0.04}
+      ],
+      "funken": {"glut": 46, "splitter": 40, "staub": 10, "tempo": 18}
+    },
+    "kreisende_arme": {
+      "quelle": "arm_links",
+      "sammeln": [
+        {"form": "zahnrad", "ort": "mitte", "groesse": [1.4, 2.2], "hoehe": 1, "zeit": [0, 1], "takt": 0.4},
+        {"form": "stern", "ort": "kreis", "groesse": [0.3, 0.8], "hoehe": 1, "zeit": [0, 1], "anzahl": 6, "weite": 0.9, "takt": 0.25}
+      ],
+      "dauer": [
+        {"form": "stern", "ort": "strahl", "groesse": [0.4, 1], "hoehe": 1, "zeit": [0, 1], "anzahl": 14, "abstand": 1, "weite": 0.9, "takt": 0.3, "hub": 0.8},
+        {"form": "ausbruch", "ort": "strahl", "groesse": [0.5, 1], "hoehe": 1, "zeit": [0, 1], "anzahl": 10, "abstand": 1.4, "weite": 0.6, "takt": 0.55, "element": "beben", "hub": 0.8},
+        {"form": "rauch", "ort": "strahl", "groesse": [0.5, 1.1], "hoehe": 1, "zeit": [0, 1], "anzahl": 10, "abstand": 1.6, "weite": 1, "takt": 1.2, "steigt": 5, "deckung": 0.61, "farbe": "rauch"}
+      ]
+    },
+    "druckstoss": {
+      "quelle": "thron",
+      "sammeln": [
+        {"form": "band", "ort": "mitte", "groesse": [2.8, 0.8], "hoehe": [1.5, 4], "zeit": [0, 1], "takt": 0.6},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.5, 1.2], "hoehe": 1, "zeit": [0, 1], "anzahl": 10, "weite": 1.1, "takt": 0.7, "steigt": 9, "deckung": 0.5}
+      ],
+      "einschlag": [
+        {"form": "band", "ort": "umfang", "groesse": 1, "hoehe": [1.4, 3.4], "zeit": [0, 0.9]},
+        {"form": "ausbruch", "ort": "kreis", "groesse": [0.6, 1.2], "hoehe": 1, "zeit": [0, 0.8], "anzahl": 18, "abstand": 1.2, "weite": 0.4, "hub": 1.2},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.81, 1.755], "hoehe": 1, "zeit": [0.02, 1.6], "anzahl": 16, "abstand": 1.6, "weite": 0.6, "steigt": 6, "deckung": 0.57}
+      ],
+      "funken": {"glut": 14, "splitter": 16, "staub": 6, "tempo": 11}
+    },
+    "rollender_schrott": {
+      "quelle": "arm_links",
+      "sammeln": [
+        {"form": "stern", "ort": "kreis", "groesse": [0.3, 0.7], "hoehe": 1, "zeit": [0, 1], "anzahl": 5, "weite": 0.8, "takt": 0.35}
+      ],
+      "dauer": [
+        {"form": "riss", "ort": "mitte", "groesse": 1, "hoehe": 1, "zeit": [0, 1], "takt": 2.4},
+        {"form": "zahnrad", "ort": "flaeche", "groesse": [0.3, 0.5], "hoehe": 1, "zeit": [0, 1], "anzahl": 4, "weite": 0.7, "takt": 0.9, "hub": 1.6},
+        {"form": "stern", "ort": "flaeche", "groesse": [0.12, 0.35], "hoehe": 1, "zeit": [0, 1], "anzahl": 7, "weite": 0.8, "takt": 0.4, "hub": 0.6},
+        {"form": "rauch", "ort": "flaeche", "groesse": [0.4, 0.8], "hoehe": 1, "zeit": [0, 1], "anzahl": 7, "weite": 0.8, "takt": 1.5, "steigt": 4, "deckung": 0.68, "farbe": "rauch"}
+      ]
+    },
+    "schrottbrut": {
+      "quelle": "thron",
+      "sammeln": [
+        {"form": "flamme", "ort": "kreis", "groesse": [0.3, 0.5], "hoehe": [3, 6], "zeit": [0, 1], "anzahl": 7, "weite": 1.1, "takt": 0.4},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.5, 1.1], "hoehe": 1, "zeit": [0, 1], "anzahl": 8, "weite": 1.2, "takt": 0.9, "steigt": 8, "deckung": 0.5, "farbe": "rauch"}
+      ]
+    },
+    "schrottregen": {
+      "quelle": "arm_rechts",
+      "sammeln": [
+        {"form": "band", "ort": "mitte", "groesse": [2.4, 1], "hoehe": [1, 2.4], "zeit": [0, 1], "takt": 0.5, "element": "technik"},
+        {"form": "stern", "ort": "kreis", "groesse": [0.3, 0.9], "hoehe": 1, "zeit": [0, 1], "anzahl": 7, "weite": 1.1, "takt": 0.3}
+      ],
+      "geschoss": {"art": "fall", "modell": "enemies/rustjack/scrap_lump", "groesse": 7, "hoehe": 75, "vorlauf": 1.3, "drehung": 7, "raucht": true},
+      "einschlag": [
+        {"form": "welle", "ort": "mitte", "groesse": [1, 1.9], "hoehe": 1, "zeit": [0, 0.55]},
+        {"form": "riss", "ort": "mitte", "groesse": 1.1, "hoehe": 1, "zeit": [0, 2.4]},
+        {"form": "stern", "ort": "kreis", "groesse": [0.25, 0.6], "hoehe": 1, "zeit": [0, 0.45], "anzahl": 8, "weite": 0.5, "hub": 0.8},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.608, 1.35], "hoehe": 1, "zeit": [0.02, 2.6], "anzahl": 7, "weite": 0.7, "steigt": 7, "deckung": 0.72, "farbe": "rauch", "versatz": 0.04}
+      ],
+      "funken": {"glut": 34, "splitter": 46, "staub": 8, "tempo": 17}
+    },
+    "haeuserbrecher": {
+      "quelle": "arm_links",
+      "sammeln": [
+        {"form": "zahnrad", "ort": "mitte", "groesse": [1.6, 2.4], "hoehe": 1, "zeit": [0, 1], "takt": 0.4},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.5, 1.1], "hoehe": 1, "zeit": [0, 1], "anzahl": 7, "weite": 0.9, "takt": 0.8, "steigt": 8, "deckung": 0.5}
+      ],
+      "einschlag": [
+        {"form": "welle", "ort": "mitte", "groesse": [1, 2], "hoehe": 1, "zeit": [0, 0.8]},
+        {"form": "riss", "ort": "mitte", "groesse": 1.3, "hoehe": 1, "zeit": [0, 3.4]},
+        {"form": "stern", "ort": "flaeche", "groesse": [0.2, 0.5], "hoehe": 1, "zeit": [0, 0.7], "anzahl": 9, "weite": 0.9, "hub": 3, "versatz": 0.04},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.675, 1.62], "hoehe": 1, "zeit": [0.02, 4.2], "anzahl": 12, "weite": 0.9, "steigt": 12, "deckung": 0.72, "farbe": "rauch", "versatz": 0.04}
+      ],
+      "funken": {"glut": 40, "splitter": 60, "staub": 14, "tempo": 18}
+    },
+    "stampfer": {
+      "quelle": "thron",
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.5, 1], "hoehe": 1, "zeit": [0, 1], "anzahl": 7, "weite": 1.1, "takt": 0.8, "steigt": 6, "deckung": 0.45}
+      ],
+      "einschlag": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.81, 1.62], "hoehe": 1, "zeit": [0, 1.6], "anzahl": 18, "abstand": 1.4, "weite": 0.6, "steigt": 4, "deckung": 0.68, "farbe": "rauch"},
+        {"form": "stern", "ort": "kreis", "groesse": [0.2, 0.5], "hoehe": 1, "zeit": [0, 0.4], "anzahl": 14, "abstand": 1.8, "weite": 0.5, "hub": 0.5}
+      ],
+      "funken": {"glut": 20, "splitter": 24, "staub": 8, "tempo": 10}
+    },
+    "schrottspur": {
+      "dauer": [
+        {"form": "riss", "ort": "mitte", "groesse": 1, "hoehe": 1, "zeit": [0, 1], "takt": 2.6},
+        {"form": "flamme", "ort": "flaeche", "groesse": [0.14, 0.22], "hoehe": [1.75, 3.75], "zeit": [0, 1], "anzahl": 6, "weite": 0.8, "takt": 0.6},
+        {"form": "stern", "ort": "flaeche", "groesse": [0.12, 0.3], "hoehe": 1, "zeit": [0, 1], "anzahl": 4, "weite": 0.8, "takt": 0.5, "hub": 0.5},
+        {"form": "rauch", "ort": "flaeche", "groesse": [0.35, 0.75], "hoehe": 1, "zeit": [0, 1], "anzahl": 5, "weite": 0.75, "takt": 2, "steigt": 4, "deckung": 0.61, "farbe": "rauch"}
+      ]
+    },
+    "grosse_pfaendung": {
+      "quelle": "thron",
+      "sammeln": [
+        {"form": "band", "ort": "mitte", "groesse": [4.4, 1], "hoehe": [2, 5], "zeit": [0, 1], "takt": 0.6, "element": "technik"},
+        {"form": "zahnrad", "ort": "mitte", "groesse": [1.4, 3.6], "hoehe": 1, "zeit": [0, 1], "takt": 0.45},
+        {"form": "strom", "ort": "kreis", "groesse": [0.16, 0.24], "hoehe": [9, 18], "zeit": [0, 1], "anzahl": 10, "weite": 1.4, "takt": 0.5, "element": "technik"}
+      ],
+      "geschoss": {"art": "fall", "modell": "structures/fallen_wall", "groesse": 2.6, "hoehe": 95, "vorlauf": 1.5, "drehung": 4, "raucht": true},
+      "einschlag": [
+        {"form": "welle", "ort": "mitte", "groesse": [1.3, 2.4], "hoehe": 1, "zeit": [0, 0.8]},
+        {"form": "riss", "ort": "mitte", "groesse": 1.5, "hoehe": 1, "zeit": [0, 3.6]},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.7, 1.4], "hoehe": 1, "zeit": [0, 0.7], "element": "beben", "hub": 1.4},
+        {"form": "stern", "ort": "kreis", "groesse": [0.3, 0.7], "hoehe": 1, "zeit": [0, 0.55], "anzahl": 10, "weite": 0.6, "hub": 1.2},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.675, 1.688], "hoehe": 1, "zeit": [0.02, 3.6], "anzahl": 11, "weite": 0.7, "steigt": 11, "deckung": 0.72, "farbe": "rauch", "versatz": 0.04}
+      ],
+      "funken": {"glut": 50, "splitter": 66, "staub": 12, "tempo": 20}
+    }
+  }
+}

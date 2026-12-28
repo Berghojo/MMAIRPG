@@ -296,7 +296,7 @@ void Game::addAirships() {
         const float bob = std::sin(time * 0.21f + float(i) * 2.0f) * 1.4f;
         const Vec3 at{std::sin(round) * radius, AIRSHIP_HEIGHT + AIRSHIP_TIER * float(i) + bob, std::cos(round) * radius};
         const Mat4 place = Mat4::translate(at) * turned({0, 1, 0}, round + direction * PI / 2) * Mat4::scale({AIRSHIP_SCALE, AIRSHIP_SCALE, AIRSHIP_SCALE});
-        submitModel(AIRSHIP_MODEL, place, SEEN_FROM_AFAR);
+        if (!spoilsEntrance(at)) submitModel(AIRSHIP_MODEL, place, SEEN_FROM_AFAR);
     }
 }
 

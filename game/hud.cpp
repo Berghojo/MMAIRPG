@@ -141,6 +141,8 @@ void Game::drawHud(int w, int h) {
         ensureSkillIcons(hudScale());
         drawFloatingTexts(K);
         drawEvolution(w, h);
+    } else if (entranceShown() && !menu_.open()) {
+        drawEntrance(K, w, h);
     } else if (hudVisible_ && !lookMenu_.isOpen()) {
         ensureSkillIcons(hudScale());  // skill bar and group panel
         drawTargetHud(K, w, h);

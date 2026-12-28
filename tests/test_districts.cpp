@@ -109,7 +109,7 @@ struct Arena {
     void startEncounter() {
         world.enterPhase(plan.id, DistrictPhase::Encounter);
         stand(node(def().colossus.route.start).field);
-        run(4.0f);
+        run(game::COLOSSAL_RISE_SECONDS + 1.0f);
     }
     const game::BossRouteNode& node(int index) const { return def().colossus.route.nodes[size_t(index)]; }
     void placeColossus(int at, float halt) {
