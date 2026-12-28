@@ -476,8 +476,9 @@ void Game::submitTitanLegs(const ColossalDef& c, const ColossalFight& fight, con
 FigurePose Game::titanPose(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) const {
     FigurePose pose;
     pose.time = dressingClock_;
-    if (fight.strikeIn > 0) pose.windup = 1.0f - fight.strikeIn / std::max(0.1f, fight.strikeOf);
-    pose.raised = fight.channel > 0 ? 1.0f : 0.0f;
+    const bool acts = !titanStage_.clips.clips.empty();
+    if (fight.strikeIn > 0 && !acts) pose.windup = 1.0f - fight.strikeIn / std::max(0.1f, fight.strikeOf);
+    pose.raised = fight.channel > 0 && !acts ? 1.0f : 0.0f;
     pose.pace = std::min(1.0f, length(fight.pace) / std::max(1.0f, c.legs.speed));
     for (size_t i = 0; i < fight.feet.size(); ++i) {
         const ColossalFoot& foot = fight.feet[i];
@@ -488,7 +489,6 @@ FigurePose Game::titanPose(const ColossalDef& c, const ColossalFight& fight, con
 }
 
 void Game::submitTitanBody(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) {
-    const Vec2 ahead{std::sin(boss.anim.yaw), std::cos(boss.anim.yaw)}, aside{ahead.y, -ahead.x};
     Vec2 sway;
     float raised = 0;
     for (const ColossalFoot& foot : fight.feet) {
@@ -501,13 +501,15 @@ void Game::submitTitanBody(const ColossalDef& c, const ColossalFight& fight, con
     const float fall = boss.alive() ? 0.0f : std::min(1.0f, boss.anim.actionTime / TITAN_FALL_SECONDS);
     const Vec3 base = boss.anim.pos + Vec3{sway.x, hover + c.legs.hip * (1.0f - fall * fall), sway.y};
     const float width = 1.0f - fight.faded * FADED_WIDTH;
-    const Mat4 root = Mat4::translate(base) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, boss.anim.yaw + fight.faded * FADED_TURN)) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, TITAN_TOPPLE * fall * fall)) *
+    const Mat4 leaning = shifted(titanStage_.motion.body());
+    const Mat4 root = Mat4::translate(base) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, boss.anim.yaw + fight.faded * FADED_TURN)) * leaning * Mat4::rotate(Quat::axisAngle({1, 0, 0}, TITAN_TOPPLE * fall * fall)) *
                       Mat4::scale({width, 1.0f + fight.faded * FADED_STRETCH, width});
-    const std::vector<Mat4> placed = poseFigure(c.figure, root, titanPose(c, fight, boss));
+    const std::vector<Mat4> placed = poseFigure(c.figure, root, titanPose(c, fight, boss), titanStage_.motion.shown());
     for (size_t i = 0; i < placed.size(); ++i) submitModel(modelPath(c.figure[i].model), placed[i], TITANIC_SCALE * 4.0f, PBR_LOOMING);
     if (c.legs.glides) return;
+    const Mat4 pelvis = Mat4::translate(base) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, boss.anim.yaw)) * leaning;
     std::vector<Vec3> hips;
-    for (const Vec2 mount : c.legs.mounts) hips.push_back(base + Vec3{aside.x * mount.x + ahead.x * mount.y, 0, aside.y * mount.x + ahead.y * mount.y});
+    for (const Vec2 mount : c.legs.mounts) hips.push_back(pelvis.transformPoint({mount.x, 0, mount.y}));
     submitTitanLegs(c, fight, boss, hips);
 }
 
@@ -539,6 +541,7 @@ void Game::submitColossus(const DistrictDef& def, float dt) {
     if (!boss) return;
     const ColossalDef& c = def.colossus;
     tendFootfalls(c, fight);
+    moveTitan(c, fight, *boss, dt);
     submitTitanBody(c, fight, *boss);
     if (!sim_->colossusFights()) return;
     const EncounterStatus& e = districts_->status(map_.id).encounter;

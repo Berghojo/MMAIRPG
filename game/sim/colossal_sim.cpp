@@ -11,10 +11,10 @@ namespace {
 constexpr float MARCHING_FOOT_IN_REACH = 18.0f;
 constexpr float WATCH_RANGE = 26.0f, SCALING_MARGIN = 20.0f, CLOSER_BY = 5.0f;
 constexpr float RISE_SECONDS = 3.0f, FAREWELL_SECONDS = 7.0f;
-constexpr float FIRST_PAUSE = 5.0f, PAUSE_AFTER_MOVE = 1.6f, HINDERED_PACE = 0.45f, HINDERED_SECONDS = 9.0f;
+constexpr float FIRST_PAUSE = 5.0f, PAUSE_AFTER_MOVE = 2.4f, HINDERED_PACE = 0.45f, HINDERED_SECONDS = 9.0f;
 constexpr float DEVICE_REACH = 3.2f, SHARD_REACH = 1.9f, SHARD_SCATTER = 3.2f;
 constexpr float SHARD_BITE = 0.004f;
-constexpr float COLOSSAL_TICK = 0.5f, ZONE_ARMING = 1.6f, RING_GAP = 0.75f, RAIN_GAP = 0.3f, SLAM_GAP = 0.55f, ECHO_GAP = 1.4f;
+constexpr float COLOSSAL_TICK = 0.5f, ZONE_ARMING = 1.6f, RING_GAP = 0.75f, RAIN_GAP = 0.3f, ECHO_GAP = 1.4f;
 constexpr float PART_SCALE = 1.35f;
 constexpr float MOVE_NAME_SECONDS = 2.6f;
 constexpr float STRUCTURE_AIM_CHANCE = 0.45f;

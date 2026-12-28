@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -9,6 +10,7 @@
 #include "game/content/appearance.hpp"
 #include "game/sim/classes.hpp"
 #include "game/sim/enemy_anim.hpp"
+#include "game/sim/enemy_motion.hpp"
 
 namespace game {
 
@@ -50,6 +52,7 @@ struct EnemyAbility {
     EnemyAreaShape shape = EnemyAreaShape::Circle;
     int missile = -1;
     SkillAnim anim = SkillAnim::None;
+    const EnemyClip* clip = nullptr;
     float windup = 0.5f;
     float travel = 0;
     float cooldown = 3;
@@ -178,6 +181,7 @@ struct EnemyDef {
     EnemyLight light;
     std::vector<EnemyAbility> abilities;
     std::vector<EnemyPhase> phases;
+    std::shared_ptr<const EnemyMotions> motions;
 
     const EnemyAbility& attack() const { return abilities.front(); }
     bool rewinds() const;
@@ -305,6 +309,7 @@ float abilityUseValue(const EnemyAbility& ability);
 bool addEnemyDefinitions(const std::string& json, EnemyCatalog& catalog, std::vector<std::string>& problems);
 bool addEnemyThemes(const std::string& json, EnemyCatalog& catalog, std::vector<std::string>& problems);
 EnemyCatalog loadEnemyCatalog(const std::string& directory, std::vector<std::string>& problems);
+void attachEnemyMotions(const std::string& directory, EnemyCatalog& catalog, std::vector<std::string>& problems);
 const EnemyCatalog& enemyCatalog();
 
 bool parseEnemyAnim(const std::string& name, SkillAnim& out);

@@ -26,6 +26,7 @@
 #include "engine/world/camera_collision.hpp"
 #include "game/content/weather.hpp"
 #include "game/content/titan_figure.hpp"
+#include "game/content/titan_motion.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
@@ -174,6 +175,7 @@ public:
     bool showDistrictPhase(const std::string& phase);
     void setWorldTempo(float tempo) { if (districts_) districts_->tempo = tempo; }
     void setStructureDamage(float share);
+    void rehearseTitan(float yawDegrees, float metres, float rise);
     void smashGoodsAround(float metres);
     bool travelTo(MapId map);
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
@@ -458,6 +460,10 @@ private:
     };
     std::vector<EnemyPreview> enemyPreview_;
     float enemyPreviewClock_ = 0;
+    bool enemyStrips_ = false;
+    std::vector<EnemyPreview> enemyFilm_;
+    size_t enemyFrame_ = 0;
+    void cutEnemyStrip();
     void loadEnemies();
     void addEnemies();
     void addGroundMarks();
@@ -573,6 +579,25 @@ private:
     std::vector<Breach> breaches_;
     std::vector<uint8_t> feetPlanted_;
     int breachedBody_ = 0;
+    struct TitanStage {
+        std::string titan;
+        TitanClips clips;
+        TitanMotion motion;
+        const TitanClip* held = nullptr;
+        float clock = 0, strikeIn = 0;
+        int take = 0;
+        size_t rehearsed = 0;
+    };
+    TitanStage titanStage_;
+    struct TitanRehearsal {
+        bool on = false;
+        float yaw = 0, metres = 200, rise = 0;
+    };
+    TitanRehearsal rehearsal_;
+    void prepareTitanMotion(const ColossalDef& c);
+    void moveTitan(const ColossalDef& c, const ColossalFight& fight, const Actor& boss, float dt);
+    void continueRehearsal(float dt);
+    bool aimAtRehearsal();
     void updateRuins(float dt);
     void collapse(const StructureDef& house, ShownHouse& shown, float target, float dt);
     void throwPieces(const StructureDef& house, float level);

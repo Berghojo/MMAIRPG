@@ -215,6 +215,7 @@ void WorldSim::enemyNotices(Actor& a, const EnemyDef& def, const Actor& target) 
     if (a.threat.empty()) a.threat.add(target.id, 1.0f);
     face(a.anim, flat(target.anim.pos) - flat(a.anim.pos), 1.0f, 12.0f);
     play(a, SkillAnim::EnemyAlert);
+    if (def.motions) a.anim.clip = &def.motions->alarm;
     events_.push_back({CombatEvent::Telegraph, a.id, target.id, 0, a.anim.pos});
     if (def.assist > 0) callAllies(a, def.assist, target);
 }

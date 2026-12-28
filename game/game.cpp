@@ -2955,6 +2955,7 @@ void Game::updateCamera(float dt) {
     if (renderer_) renderer_->cameraCutaway = {0.0f, 0.0f, 0.0f, 0.0f};
     if (arena_) return aimPreviewCamera(dt);
     if (lookMenu_.isOpen()) return aimHeroPreview();
+    if (aimAtRehearsal()) return;
     if (flyCam_) {
         const Vec2 c = authoredMap_.loaded ? Vec2{authoredMap_.scene.playerSpawn.x, authoredMap_.scene.playerSpawn.z}
                                            : (city_.buildings.empty() ? map_.bounds.center() : city_.bounds.center());

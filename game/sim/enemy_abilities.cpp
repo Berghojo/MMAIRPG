@@ -176,6 +176,7 @@ void WorldSim::beginEnemyAbility(Actor& a, const EnemyDef& def, int index, Vec2 
     a.anim.action = Action::Skill;
     a.anim.actionTime = 0;
     a.anim.skillAnim = ability.anim;
+    a.anim.clip = ability.clip;
     e.rate = skillAnimTiming(ability.anim).release / windup;
     wardCaster(a, ability, windup);
     telegraphAbility(a, def, ability, windup);

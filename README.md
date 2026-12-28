@@ -597,7 +597,7 @@ Schilfgaenger, Moorwaechter, Moorhueter) mit verlangsamenden Pfuehlen und nachwa
 **Chronophagen-Dominium** (Zeitirrlicht, Leerenwaechter, Zeitgolem, Monarch der Chronophagen) mit Teleporten, Echos, Zeitfeldern und Zurueckspulen. Gegner haben keine Stufe: jede Fraktion ist gleich
 stark und gehoert zu einer Karte. Statt fester Lager
 ziehen zufaellige Gruppen durch die Gebiete, auch durch die Stadtbezirke. Felder, Werkzeuge und Vorschaubefehle: [docs/GEGNER.md](docs/GEGNER.md).
-`--gegner <id|fraktion|all>` zeigt die Modelle, `--gegner-animation <name|alle>` ihre Bewegungen, `--simulate gegner` einen Kampf.
+`--gegner <id|fraktion|all>` zeigt die Modelle, `--gegner-animation <name|alle|streifen>` ihre Bewegungen, `--simulate gegner` einen Kampf.
 
 ## Weltereignisse
 

@@ -102,6 +102,8 @@ struct AnimDynamics {
     float airClock = 0.0f, landClock = 10.0f, landFall = 0.0f;
 };
 
+struct EnemyClip;
+
 /** Everything the animator needs to know about a character this frame. */
 struct CharacterState {
     mm::Vec3 pos;
@@ -128,6 +130,7 @@ struct CharacterState {
     AbilityId ability = AbilityId::None;
     AbilityBuild build;      // SIM -> ANIM and other clients: the invested ranks shape pose and picture
     SkillAnim skillAnim = SkillAnim::None;
+    const EnemyClip* clip = nullptr;
     float abilitySide = 1;  // SIM -> ANIM: +1 the ability moves to the right, -1 to the left
     uint8_t attackStep = 0;  // SIM -> ANIM: step of that attack (0-based; Klinge 3 = finisher, Rifle 1 = vent), timing attackStepDuration
     mm::Vec3 lookAt;        // head look-at target (world), valid while lookW > 0

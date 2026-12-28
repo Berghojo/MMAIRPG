@@ -31,6 +31,8 @@ Alle Werte stehen in `assets/districts/<karte>.json` (`phases`), ein Fehler in d
 - Zielbilder: `docs/concept/titan_*.png` (fuer die Reaktorkathedrale gibt es keins). Modelle: `tools/blender/titans/<name>.py`, gebaut wird mit
   `python -I tools/blender/titans/<name>.py` nach `assets/models/titans/`. Jede Figur besteht aus starren Teilen; `figure` in der Bezirksdatei
   haengt sie aneinander (Gelenk = Ursprung), `titan_figure.*` bewegt sie, `titan_legs.*` beugt Ober- und Unterschenkel zum aufgesetzten Fuss.
+- Jeder Angriff eines Titanen hat eine eigene, langsame Bewegung in `assets/anims/titans/<titan>.json` (`game/content/titan_motion.*`): langes Ausholen,
+  Schlag genau bei 0 Sekunden, schweres Ausschwingen. Folgeschlaege liegen `SLAM_GAP` Sekunden auseinander. Ansehen mit `--titanprobe <grad>[,<meter>[,<hoehe 0..1>]]`.
 - Solange Schilde (`shield`) stehen, nimmt er kaum Schaden (`guarded`), Heiler (`mender`) heilen ihn an den Haltepunkten, Waffen (`weapon`)
   schalten Angriffe frei. Zerstoerte Teile kommen nach `reform` Sekunden wieder. Geraete senken den Druck. Nur am Ziel kann die Druckanzeige den
   Kampf verlieren.

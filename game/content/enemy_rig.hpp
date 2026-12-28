@@ -25,7 +25,7 @@ struct EnemyRig {
         int hip = -1, knee = -1, foot = -1;
         float beat = 0;
     };
-    std::array<int, 2> foot{-1, -1};
+    std::array<int, 2> foot{-1, -1}, knee{-1, -1};
     std::vector<Leg> legs;
     int core = -1;
 

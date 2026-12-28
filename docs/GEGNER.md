@@ -234,6 +234,18 @@ Aenderungen an einer Karte neu ausfuehren).
 Animationsnamen fuer `anim`: siehe `ANIMS` in `game/content/enemy_defs.cpp`; die Posen stehen in `game/sim/enemy_anim.cpp`.
 Das Ausholen wird auf `windup` gestreckt, der Treffer liegt also immer auf dem Animationsschlag.
 
+### Eigene Bewegungen
+
+Jeder Gegner hat eine Datei `assets/anims/enemies/<gegner>.json` mit einem Eintrag je Faehigkeit (deren `id`) sowie `ruhe`, `gang`, `treffer`
+und `alarm`. `anim` bestimmt weiter Dauer und Schlagzeitpunkt, die Datei das Aussehen (`game/sim/enemy_motion.*`).
+
+- Teile: `rumpf`, `kopf`, `arm_rechts`, `arm_links`, `stand`, `beine`, `koerper`, `vorderbeine`. Jeder Schluessel ist `[Zeit, Werte...]`.
+- Zeit einer Faehigkeit: -1 bis 0 = Anteil des Ausholens, 0 = Schlag, 0 bis 1 = Anteil des Ausklangs. `ruhe`, `gang` und `treffer`
+  laufen von 0 bis 1, `sekunden` ist die Dauer eines Durchlaufs. `"schlag": false` laesst den Schlag weich ankommen.
+- Winkel in Grad, Wege in Metern. `stand` = tief, vor, seite, hoch, kreisel, becken; ein Kreisel endet bei 0 oder ganzen Umdrehungen.
+- Alle Bewegungen als Bildstreifen: `--gegner <gegner|fraktion> --gegner-animation streifen`.
+- Erscheinen, Taumeln und Tod teilen sich alle Gegner (`enemy_anim.cpp`).
+
 ## Modelle
 
 Ein Blender-Skript je Gegner unter `tools/blender/enemies/<fraktion>/` (`enemy_kit.py`, `enemy_materials.py`), Vertrag wie in
@@ -293,4 +305,5 @@ Obergrenzen in Dreiecken. LOD0 baut `enemy_kit.py` fuenfmal so fein wie im Skrip
 1. Skripte unter `tools/blender/enemies/<fraktion>/`, Vorschau gegen das Konzeptblatt pruefen, backen.
 2. Fehlende Posen in `enemy_anim.cpp` (`SkillAnim` nach `Count`, Zeiten in `classes.cpp`, Name in `ANIMS`).
 3. `assets/enemies/<fraktion>.json` anlegen; der Lader nimmt jede Datei des Ordners.
-4. `mm_tests Gegner:` und die Vorschaubilder oben.
+4. Je Gegner `assets/anims/enemies/<gegner>.json` mit allen Bewegungen (siehe oben).
+5. `mm_tests Gegner:` und die Vorschaubilder oben.

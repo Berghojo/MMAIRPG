@@ -57,6 +57,8 @@ struct Args {
     std::string districtPhase;
     float worldTempo = 1;
     float ruin = -1, smash = 0;
+    bool rehearse = false;
+    float rehearseYaw = 35, rehearseMetres = 200, rehearseRise = 0.06f;
     bool noSave = false;
 };
 
@@ -118,7 +120,8 @@ void usage() {
         "                            gegner = Kampf gegen den mit --gegner genannten Gegner\n"
         "  --gegner <id|fraktion|all>  Gegner ansehen (assets/enemies/*.json, mit --camera), z. B. scrap_baron\n"
         "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, alert, spawn oder eine Faehigkeit des Gegners;\n"
-        "                            alle = jede Bewegung nebeneinander, ohne Sekunde laeuft sie ab\n"
+        "                            alle = jede Bewegung nebeneinander, ohne Sekunde laeuft sie ab;\n"
+        "                            streifen = jede Bewegung nacheinander, neun Augenblicke nebeneinander\n"
         "  --ereignis <id>           Ereignis (assets/events/*.json) am naechsten Ort starten und dorthin gehen\n"
         "  --verbuendete <0..3>      Verbuendete des Bezirks rufen, wie sie bei dieser Bereitschaft kaemen\n"
         "  --verbuendete-handeln     mit --showcase verbuendete: jede Figur zeigt ihre dritte Faehigkeit\n"
@@ -130,6 +133,7 @@ void usage() {
         "  --reise <bezirk>          Gleich nach dem Start in einen anderen Bezirk reisen\n"
         "  --weltzeit <x>            Zeitraffer fuer den Lauf der Bezirke (1 = Echtzeit)\n"
         "  --zerschlagen <Meter>     Strasseninventar im Umkreis zerschlagen; Stadtbewohner flicken es\n"
+        "  --titanprobe <grad>[,<meter>[,<hoehe 0..1>]]  Titan spielt alle Angriffe nacheinander, Kamera so weit um ihn gedreht (mit --bezirksphase encounter)\n"
         "  --zerstoerung <0..1>      Bauwerke des Bezirks so weit beschaedigen (Vorschau)\n"
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
         "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
@@ -314,6 +318,7 @@ Args parse(int argc, char** argv) {
         }
         else if (k == "--weltzeit") a.worldTempo = float(std::atof(val().c_str()));
         else if (k == "--zerschlagen") a.smash = float(std::atof(val().c_str()));
+        else if (k == "--titanprobe") a.rehearse = std::sscanf(val().c_str(), "%f,%f,%f", &a.rehearseYaw, &a.rehearseMetres, &a.rehearseRise) >= 1;
         else if (k == "--zerstoerung") a.ruin = float(std::atof(val().c_str()));
         else if (k == "--vorlauf") a.warmUpSeconds = float(std::atof(val().c_str()));
         else if (k == "--gegner-animation") {
@@ -541,6 +546,7 @@ int main(int argc, char** argv) {
         game.setWorldTempo(args.worldTempo);
         if (args.smash > 0) game.smashGoodsAround(args.smash);
         if (args.ruin >= 0) game.setStructureDamage(args.ruin);
+        if (args.rehearse) game.rehearseTitan(args.rehearseYaw, args.rehearseMetres, args.rehearseRise);
         if (!args.districtPhase.empty() && !game.showDistrictPhase(args.districtPhase)) {
             std::fprintf(stderr, "Unbekannte Bezirksphase '%s' (normal|escalation|encounter|aftermath|reconstruction|restored)\n", args.districtPhase.c_str());
             return 2;

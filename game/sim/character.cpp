@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "game/sim/clip_anim.hpp"
+#include "game/sim/enemy_motion.hpp"
 #include "game/sim/skill_anim.hpp"
 #include "game/content/hand_grip.hpp"
 
@@ -445,7 +446,7 @@ bool travellingInSkill(const CharacterState& s) {
 
 SkillPose currentSkillPose(const CharacterState& s) {
     if (s.action != Action::Skill) return {};
-    return s.skillAnim == SkillAnim::None ? skillPose(s.ability, s.actionTime, s.abilitySide, s.build) : enemySkillPose(s.skillAnim, s.actionTime);
+    return s.skillAnim == SkillAnim::None ? skillPose(s.ability, s.actionTime, s.abilitySide, s.build) : enemySkillPose(s);
 }
 
 /** Schuetze: how far the rifle is shouldered (springed in AnimDynamics; instant without dynamics). */

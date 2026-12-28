@@ -44,12 +44,14 @@ float strikeSwing(float windup) {
     return 1.0f + (FOLLOW_THROUGH - 1.0f) * smooth(std::min(1.0f, (windup - HELD_UNTIL) / (1.0f - HELD_UNTIL)));
 }
 
-std::vector<Mat4> poseFigure(const std::vector<FigurePiece>& figure, const Mat4& root, const FigurePose& pose) {
+std::vector<Mat4> poseFigure(const std::vector<FigurePiece>& figure, const Mat4& root, const FigurePose& pose, const std::vector<PieceShift>& shifts) {
     std::vector<Mat4> placed;
     placed.reserve(figure.size());
     for (const FigurePiece& piece : figure) {
+        // cppcheck-suppress containerOutOfBounds
         const Mat4& parent = piece.parent >= 0 ? placed[size_t(piece.parent)] : root;
-        placed.push_back(parent * Mat4::translate(piece.at) * turned(piece.turn) * motionOf(piece, pose) * Mat4::scale(Vec3{piece.scale, piece.scale, piece.scale}));
+        const Mat4 acting = placed.size() < shifts.size() ? shifted(shifts[placed.size()]) : Mat4{};
+        placed.push_back(parent * Mat4::translate(piece.at) * acting * turned(piece.turn) * motionOf(piece, pose) * Mat4::scale(Vec3{piece.scale, piece.scale, piece.scale}));
     }
     return placed;
 }

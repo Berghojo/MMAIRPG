@@ -14,6 +14,10 @@ constexpr size_t PATROL_TRAIL = 18;
 constexpr float EFFECT_METRES = 60.0f;
 constexpr float PREVIEW_SPACING = 1.35f;
 constexpr const char* EVERY_MOTION = "alle";
+constexpr const char* MOTION_STRIPS = "streifen";
+constexpr size_t STRIP_HOLD_FRAMES = 5;
+constexpr int STRIP_MOMENTS = 9;
+constexpr float STRIP_SPACING = 2.0f, STRIP_YAW = 0.7f;
 constexpr int PREVIEW_ID = -500;
 constexpr float POOL_FADE_SECONDS = 1.2f;
 constexpr float POOL_BUBBLES = 0.12f;
@@ -38,6 +42,7 @@ bool venting(SkillAnim anim) {
 struct PreviewMotion {
     Action action = Action::None;
     SkillAnim skill = SkillAnim::None;
+    const EnemyClip* clip = nullptr;
     float speed = 0;
     float wings = 0;
 };
@@ -50,10 +55,10 @@ bool previewMotion(const EnemyDef& def, const std::string& name, PreviewMotion& 
     if (name == "death") return out.action = Action::Death, true;
     if (name == "fly") return out.speed = 0.6f * def.run, out.wings = 1, def.flight.active();
     out.action = Action::Skill;
-    if (name == "alert") return out.skill = SkillAnim::EnemyAlert, true;
+    if (name == "alert") return out.skill = SkillAnim::EnemyAlert, out.clip = def.motions ? &def.motions->alarm : nullptr, true;
     if (name == "spawn") return out.skill = SkillAnim::EnemySpawn, true;
     for (const EnemyAbility& ability : def.abilities)
-        if (ability.id == name) return out.skill = ability.anim, out.wings = def.flight.active() && ability.stance == EnemyStance::Air ? 1.0f : 0.0f, true;
+        if (ability.id == name) return out.skill = ability.anim, out.clip = ability.clip, out.wings = def.flight.active() && ability.stance == EnemyStance::Air ? 1.0f : 0.0f, true;
     if (parseEnemyAnim(name, out.skill)) return true;
     out.action = Action::None;
     return false;
@@ -208,12 +213,14 @@ void Game::updateEnemyEffects() {
 
 bool Game::previewEnemies(const std::string& which, const std::string& motion, float seconds) {
     enemyPreview_.clear();
+    enemyStrips_ = motion == MOTION_STRIPS;
+    const bool every = enemyStrips_ || motion == EVERY_MOTION;
     const EnemyCatalog& catalog = enemyCatalog();
     for (size_t i = 0; i < catalog.enemies.size() + companionBodies().size(); ++i) {
         const EnemyDef& def = bodyDef(int(i));
         const bool foe = i < catalog.enemies.size();
         if (which != def.id && !(foe && (which == "all" || which == catalog.factions[size_t(def.faction)].id))) continue;
-        const std::vector<std::string> motions = motion == EVERY_MOTION ? motionNames(def) : std::vector<std::string>{motion};
+        const std::vector<std::string> motions = every ? motionNames(def) : std::vector<std::string>{motion};
         for (const std::string& name : motions) {
             PreviewMotion probe;
             if (!previewMotion(def, name, probe)) return false;
@@ -221,11 +228,25 @@ bool Game::previewEnemies(const std::string& which, const std::string& motion, f
         }
     }
     if (enemyPreview_.empty()) return false;
+    if (enemyStrips_) enemyFilm_ = enemyPreview_;
     showcase_ = SHOWCASE_ENEMIES;
     return true;
 }
 
+void Game::cutEnemyStrip() {
+    const EnemyPreview& shown = enemyFilm_[(enemyFrame_ / STRIP_HOLD_FRAMES) % enemyFilm_.size()];
+    const EnemyDef& def = bodyDef(shown.def);
+    if (enemyFrame_++ % STRIP_HOLD_FRAMES == 0) std::printf("Streifen: %s %s\n", def.id.c_str(), shown.motion.c_str());
+    PreviewMotion motion;
+    previewMotion(def, shown.motion, motion);
+    const bool resting = motion.action == Action::None && motion.speed == 0 && def.motions;
+    const float length = resting ? def.motions->idle.seconds : motionLength(motion);
+    enemyPreview_.clear();
+    for (int k = 0; k < STRIP_MOMENTS; ++k) enemyPreview_.push_back({shown.def, shown.motion, length * (float(k) + 0.5f) / float(STRIP_MOMENTS)});
+}
+
 void Game::addEnemyPreview() {
+    if (enemyStrips_) cutEnemyStrip();
     const Actor& p = sim_->player();
     const float middle = 0.5f * float(enemyPreview_.size() - 1);
     enemyPreviewClock_ += frameDt_;
@@ -242,12 +263,14 @@ void Game::addEnemyPreview() {
         a.faction = Faction::Hostile;
         a.hp = a.maxHp = def.health;
         a.enemy.def = preview.def;
-        a.anim.scale = def.scale;
+        a.anim.scale = enemyStrips_ ? 1.0f : def.scale;
         a.anim.species = def.species;
-        a.anim.seed = uint32_t(k + 1) * 2654435761u;
-        a.anim.pos = p.anim.pos + Vec3{(float(k) - middle) * spacing, 0, 0};
+        a.anim.seed = enemyStrips_ ? 0u : uint32_t(k + 1) * 2654435761u;
+        a.anim.pos = p.anim.pos + Vec3{(float(k) - middle) * (enemyStrips_ ? STRIP_SPACING : spacing), 0, 0};
+        if (enemyStrips_) a.anim.yaw = STRIP_YAW;
         a.anim.action = motion.action;
         a.anim.skillAnim = motion.skill;
+        a.anim.clip = motion.clip;
         a.anim.actionTime = a.anim.time = seconds;
         a.anim.velocity = {0, motion.speed};
         a.anim.wings = motion.wings;

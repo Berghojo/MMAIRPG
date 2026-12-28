@@ -420,6 +420,10 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   humanoid pose and grounds the feet; `leg_*` joints switch to `poseWalker`, four legs with IK, a `core` joint to `poseFloater`; `orbit_*` joints spin, `float_*` bob), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in
   `tools/blender/enemies/<faction>/`; one shared atlas per faction, its tiles are baked in place, so bake sequentially.
   Water that groups must avoid is `assets/maps/<map>/water.json` (`tools/extract_map_water.py`; rerun after map changes).
+- Every enemy and titan moves in its own way. `assets/anims/enemies/<enemy>.json` -> `game/sim/enemy_motion.*`: one hand-keyed clip per ability plus `ruhe`, `gang`, `treffer`, `alarm` (format in docs/GEGNER.md). The `SkillAnim` still sets the timing,
+  the clip only the look; a new enemy or ability needs its clip (tested, as is that no two are alike). Look at all of them with `--gegner <enemy|faction> --gegner-animation streifen`. Spawn, stagger and death are shared.
+  `assets/anims/titans/<titan>.json` -> `game/content/titan_motion.*`: key times in seconds around the blow at 0, later slams `SLAM_GAP` apart (district_defs.hpp). Slow and heavy: long wind-up, hard arrival, long settling. Look with `--titanprobe <degrees>[,<metres>[,<rise 0..1>]]`.
+  Both share `motion_curve.hpp` (monotone cubic, no overshoot, hard stop at a blow).
 - District defenders (docs/VERBUENDETE.md): `assets/allies/<map>.json` -> `game/content/ally_defs.*` (strict loader) -> `game/sim/ally_sim.cpp` (squads answer events and three
   titan checkpoints). They are actors with `Actor::ally.active()`, on the heroes' side but no players: they never block a hero, never land the last blow on a titan or part, stop when no
   hero stands, and pay for damage out of what heroes dealt (`AllyLedger`). A specialist's `AllyMark` is used up by any hero's ordinary hits. Bodies are townsfolk (`allyLook`), gear is

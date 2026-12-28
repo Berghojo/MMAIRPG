@@ -475,6 +475,11 @@ DefinitionFile readDefinitionFile(const std::filesystem::path& path) {
     return file;
 }
 
+void inheritMotions(const EnemyDef& origin, EnemyDef& variant) {
+    variant.motions = origin.motions;
+    for (size_t i = 0; i < variant.abilities.size() && i < origin.abilities.size(); ++i)
+        variant.abilities[i].clip = variant.abilities[i].anim == origin.abilities[i].anim ? origin.abilities[i].clip : nullptr;
+}
 }  // namespace
 
 float RoamingGroup::weightOn(const std::string& map) const {
@@ -608,10 +613,30 @@ EnemyCatalog loadEnemyCatalog(const std::string& directory, std::vector<std::str
     return catalog;
 }
 
+void attachEnemyMotions(const std::string& directory, EnemyCatalog& catalog, std::vector<std::string>& problems) {
+    for (EnemyDef& def : catalog.enemies) {
+        auto motions = std::make_shared<EnemyMotions>(loadEnemyMotions(directory, def.id, problems));
+        for (EnemyClip& clip : motions->abilities) {
+            const int ability = indexOfId(def.abilities, clip.name);
+            if (ability >= 0) clip.anim = def.abilities[size_t(ability)].anim;
+            else problems.push_back(def.id + "." + clip.name + ": diese Faehigkeit gibt es nicht");
+        }
+        for (EnemyAbility& ability : def.abilities) {
+            ability.clip = motions->find(ability.id);
+            if (!ability.clip) problems.push_back(def.id + "." + ability.id + ": Bewegung fehlt");
+        }
+        def.motions = std::move(motions);
+    }
+    for (const EnemyTheme& theme : catalog.themes)
+        for (size_t i = 0; i < theme.variantOf.size(); ++i)
+            if (theme.variantOf[i] >= 0) inheritMotions(catalog.enemies[i], catalog.variants[size_t(theme.variantOf[i])]);
+}
+
 const EnemyCatalog& enemyCatalog() {
     static const EnemyCatalog catalog = [] {
         std::vector<std::string> problems;
         EnemyCatalog loaded = loadEnemyCatalog(resolveAssetDir("enemies"), problems);
+        attachEnemyMotions(resolveAssetDir("anims/enemies"), loaded, problems);
         for (const std::string& p : problems) std::cerr << "[Gegner] " << p << "\n";
         return loaded;
     }();
