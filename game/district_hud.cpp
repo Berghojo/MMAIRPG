@@ -154,6 +154,13 @@ void Game::drawColossusParts(const hud::Kit& K, const DistrictDef& def, float x,
     }
 }
 
+std::string Game::colossusState(bool guarded, bool open) const {
+    if (sim_->colossusMarches()) return "ZIEHT WEITER";
+    if (sim_->colossusOnTrial()) return "NUR DAS EREIGNIS SCHADET IHM";
+    if (open) return fmt("ER KNIET  %.0f s", double(std::ceil(sim_->colossus().stagger)));
+    return guarded ? "GESCHUETZT" : "GLEICH OFFEN";
+}
+
 void Game::drawColossusHud(const hud::Kit& K, int w, int h) {
     drawRewardSummary(K, w, h);
     const DistrictDef* def = sim_->district();
@@ -180,12 +187,13 @@ void Game::drawColossusHud(const hud::Kit& K, int w, int h) {
     const EncounterStatus& e = s.encounter;
     const float width = 520 * u, x = cx - width / 2, y = 38 * u;
     K.panel(x - 14 * u, 6 * u, width + 28 * u, 86 * u, hud::BOSS, 0.7f);
-    const bool guarded = sim_->colossusGuarded(), open = fight.stagger > 0;
+    const bool guarded = sim_->colossusGuarded(), open = sim_->colossusOpen();
     K.text(c.name, cx, y - 8 * u, K.title(18, hud::TEXT).at(Align::Center, VAlign::Baseline));
     hud::BarStyle health{open ? packColor(255, 150, 60) : guarded ? packColor(126, 74, 84) : hud::BOSS};
     K.bar(x, y, width, 13 * u, e.health, health, hpTrail(fight.body, e.health));
     for (size_t k = 1; k < c.stages.size(); ++k) K.diamond(x + width * c.stages[k].below, y + 6.5f * u, 10 * u, hud::GOLD, packColor(0, 0, 0, 220));
-    const std::string state = sim_->colossusMarches() ? "ZIEHT WEITER" : open ? fmt("VERWUNDBAR  %.0f s", double(std::ceil(fight.stagger))) : guarded ? "GESCHUETZT" : "OFFEN";
+    if (e.floor > 0) K.diamond(x + width * (sim_->colossusOnTrial() ? std::max(LAST_STAND_SHARE, e.health - c.trialShare) : e.floor), y + 6.5f * u, 9 * u, hud::STEAM, packColor(0, 0, 0, 220));
+    const std::string state = colossusState(guarded, open);
     K.text(state, x + width - 6 * u, y + 6.5f * u, K.number(11, open ? hud::GOLD : hud::TEXT).at(Align::Right, VAlign::Middle));
     K.text(fmt("%.0f %%", double(std::ceil(100 * e.health))), x + 6 * u, y + 6.5f * u, K.number(11).at(Align::Left, VAlign::Middle));
     drawColossusParts(K, *def, x, y + 17 * u, width);
@@ -207,7 +215,7 @@ void Game::drawColossusHud(const hud::Kit& K, int w, int h) {
     }
     for (size_t i = 0; i < c.parts.size(); ++i) {
         const ColossalPartDef& p = c.parts[i];
-        if (e.parts[i].health <= 0 || (p.role == PartRole::Device && sim_->colossusMarches())) continue;
+        if (e.parts[i].health <= 0 || (p.role == PartRole::Device && (sim_->colossusMarches() || sim_->colossusOnTrial()))) continue;
         const Vec2 spot = sim_->colossalPartAt(i);
         const Vec3 at{spot.x, sim_->floorAt(spot) + p.height + 0.7f, spot.y};
         const bool device = p.role == PartRole::Device, attackable = titanPartAttackable(*sim_, i);

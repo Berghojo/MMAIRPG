@@ -296,6 +296,7 @@ void WorldStream::update(const Camera& cam, std::vector<PbrSceneRef>& out, int f
             for (const Item& it : b.tiers[tier]) {
                 if (focusBuilding >= 0 && it.building == focusBuilding && it.storey > focusStorey) continue;
                 if (!hidden_.empty() && std::binary_search(hidden_.begin(), hidden_.end(), it.prop)) continue;
+                if (!gone_.empty() && it.building >= 0 && std::binary_search(gone_.begin(), gone_.end(), it.building)) continue;
                 const bool inFocus = focusBuilding >= 0 && it.building == focusBuilding;
                 const float a = length(it.anchor - eye);
                 uint8_t fade = FADE_SOLID;

@@ -35,6 +35,7 @@ struct Blow {
     mm::Vec3 at;
     mm::Vec2 ahead{0, 1};
     float reach = 1, halfAngle = 4, power = 1;
+    float rise = 0;  // metres it reaches further up and down than a hand
 };
 
 class StreetGoods {

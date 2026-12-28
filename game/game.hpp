@@ -660,6 +660,7 @@ private:
     void continueRehearsal(float dt);
     bool aimAtRehearsal();
     void updateRuins(float dt);
+    float nearestRuins(const DistrictDef& def, mm::Vec2 eye) const;
     void collapse(const StructureDef& house, ShownHouse& shown, float target, float dt);
     void throwPieces(const StructureDef& house, float level);
     void updateFallingPieces(float dt);
@@ -677,6 +678,7 @@ private:
     void crumble(const StructureDef& def, float floor, StructureState now);
     bool colossusHudShown() const;
     float drawDistrictStatus(const hud::Kit& K, int w, float y);
+    std::string colossusState(bool guarded, bool open) const;
     void drawColossusHud(const hud::Kit& K, int w, int h);
     void drawColossusParts(const hud::Kit& K, const DistrictDef& def, float x, float y, float width);
     void drawRewardSummary(const hud::Kit& K, int w, int h);

@@ -45,6 +45,7 @@ constexpr float FRONT_FROM_COLOSSUS = 110.0f, EVENT_SPACING = 70.0f;
 constexpr float ZONE_RETRY = 6.0f, TRAVEL_TIME = 45.0f;
 constexpr std::array<float, size_t(EncounterZone::Count)> FIRST_ZONE_EVENTS{6.0f, 16.0f, 30.0f};
 constexpr float HERO_REST = 20.0f, NEAR_ENOUGH = 60.0f;
+constexpr float TRIAL_SECONDS = 160.0f;
 constexpr float DEED = 8.0f, KILL = 4.0f, STEADY = 1.0f, PARTIAL_REWARD = 0.5f;
 constexpr float REFORM_SOON = 2.0f;
 constexpr float OVERRUN_RANGE = 45.0f;
@@ -604,7 +605,8 @@ float WorldSim::stageAmount(const WorldEvent& e) const {
 float WorldSim::stageTimeLimit(const WorldEvent& e) const {
     const EventDef& def = eventDefs_->events[size_t(e.def)];
     const EventStage& stage = def.stages[size_t(e.stage)];
-    return EventScale{e.players}.time(def, stage.time) * (!stage.waves.empty() && fieldsWarband(stage) ? BATTLE_TIME : 1.0f);
+    const float limit = EventScale{e.players}.time(def, stage.time) * (!stage.waves.empty() && fieldsWarband(stage) ? BATTLE_TIME : 1.0f);
+    return e.id == colossus_.trialEvent ? std::min(limit, TRIAL_SECONDS) : limit;
 }
 
 float WorldSim::stageShare(const WorldEvent& e) const {
@@ -731,6 +733,7 @@ void WorldSim::settleEvent(const WorldEvent& e, EventOutcome outcome) {
     if (consequence.stagger > 0 && colossusFights()) colossus_.stagger = std::max(colossus_.stagger, consequence.stagger);
     if (consequence.reform && colossusFights()) restoreParts();
     if (consequence.raze > 0) razeAround(eventFocus(e), consequence.raze);
+    if (e.id == colossus_.trialEvent && colossusOnTrial()) concludeTrial(outcome == EventOutcome::Success || outcome == EventOutcome::Partial);
     if (!consequence.text.empty()) {
         aftermathText_ = consequence.text;
         aftermathDelay_ = DISTRICT_ANNOUNCE_SECONDS;

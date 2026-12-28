@@ -188,15 +188,18 @@ struct TitanGuideWriter {
     }
 
     ObjectiveGuide write() const {
+        if (const WorldEvent* trial = sim.titanTrial()) return guideThroughEvent(sim, *trial, hero);
+        if (sim.colossusOnTrial()) return {"Er ist hier unverwundbar: Halte Abstand, gleich gibt es einen anderen Weg", "TITAN", sim.colossalField()};
         const std::optional<size_t> device = nearestPart(PartRole::Device), shield = nearestPart(PartRole::Shield), mender = nearestPart(PartRole::Mender);
         const bool settled = !sim.colossusMarches();
         if (sim.colossus().channel > 0 && device) return useDevice(*device, "Unterbrich das Ritual");
         if (sim.colossus().channel > 0 && !shield) return strike("Unterbrich das Ritual: Schlag auf ihn ein", true);
-        if (sim.colossus().stagger > 0) return strike("Er ist verwundbar: Jetzt zuschlagen", true);
+        if (sim.colossusOpen()) return strike("Er kniet: Jetzt zuschlagen", true);
         if (settled && device && sim.colossusAtGoal() && encounter.pressure > PRESSURE_ALARM) return useDevice(*device, "Senke " + titan.meter);
         if (shield) return breakShield(*shield);
         if (settled && mender) return {"Zerstoere zuerst: " + titan.parts[*mender].name + ". Es heilt ihn", titan.parts[*mender].name, sim.colossalPartAt(*mender)};
-        return strike("Er ist ungeschuetzt: Greif ihn am Marker an");
+        if (!settled) return {"Folge ihm: " + sim.colossalStop().name, "TITAN", sim.colossalStop().field};
+        return strike("Gleich ist er offen: Bleib bei seinen Fuessen");
     }
 };
 }
@@ -215,7 +218,7 @@ bool titanPartAttackable(const WorldSim& sim, size_t part) {
 
 std::optional<Vec3> attackableTitanFoot(const WorldSim& sim, Vec2 from) {
     const ColossalFight& fight = sim.colossus();
-    if (!sim.colossusFights() || fight.rising > 0 || (sim.colossusGuarded() && fight.stagger <= 0)) return std::nullopt;
+    if (!sim.colossusFights() || fight.rising > 0 || !sim.colossusOpen()) return std::nullopt;
     std::optional<Vec3> best;
     float nearest = 1e9f;
     for (const ColossalFoot& foot : fight.feet) {

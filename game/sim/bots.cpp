@@ -177,7 +177,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
             if (o.id != a.id) partyCentre = partyCentre + flat(o.anim.pos), ++members;
             continue;
         }
-        if (o.colossal == COLOSSAL_FOOT && colossusGuarded()) continue;
+        if (o.colossal == COLOSSAL_FOOT && !colossusOpen()) continue;
         const bool fighting = o.engaged || o.target != 0 || !o.threat.empty();
         if (!fighting || dist2d(o, leader) > (o.colossal == NOT_COLOSSAL ? 24.0f : COLOSSAL_FIGHT_RANGE)) continue;
         ++enemies;
@@ -338,7 +338,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         in.sprint = true;
         return in;
     }
-    if (raidPositioning(a, in) || followColossus(a, in) || colossalErrand(a, in)) return in;
+    if (raidPositioning(a, in) || trialErrand(a, in) || followColossus(a, in) || colossalErrand(a, in)) return in;
 
     // ---- positioning
     const Vec2 leaderPos = flat(leader.anim.pos);

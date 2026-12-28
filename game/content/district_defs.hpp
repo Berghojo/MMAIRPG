@@ -177,12 +177,19 @@ struct FigurePiece {
     float amount = 0, rate = 1, phase = 0;
 };
 
+/** Out to `metres` from its middle a titan fills everything higher than `above` over its footing. */
+struct ColossalRing {
+    float metres = 0, above = 0;
+};
+
 struct ColossalDef {
     std::string id, name, title, announce, victory, defeat, meter, shardName, shardModel;
     int enemy = -1;
     std::string vessel;
     std::vector<FigurePiece> figure;
     float scale = 8, girth = 10, height = 80;
+    std::vector<ColossalRing> outline;  // what it sweeps away on its way, from the middle outwards
+    float reachAt(float height) const;
     std::string finale, objective;
     BossRouteGraph route;
     ColossalLegsDef legs;
@@ -192,7 +199,8 @@ struct ColossalDef {
     std::string riftModel;
     float arena = 34;
     float health = 6000, partyHealth = 0.55f;
-    float guarded = 0.12f, exposed = 1.4f;
+    float guarded = 0.12f, exposed = 3.0f;
+    float openSeconds = 14.0f, stationShare = 0.22f, trialShare = 0.17f;
     float pressurePerMinute = 0.03f, shardRelief = 0.02f, deviceRelief = 0.08f;
     int maxSummons = 12;
     std::vector<ColossalPartDef> parts;

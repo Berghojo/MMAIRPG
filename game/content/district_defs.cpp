@@ -133,6 +133,7 @@ void readHouse(const JsonReader& r, StructureDef& s) {
 }
 
 constexpr const char* FURNISHING = "inventar";
+constexpr const char* BYSTANDER = "nebenhaus";
 const NameTable<FloorKind> STRUCK{{"stone", FloorKind::Stone}, {"metal", FloorKind::Metal}, {"wood", FloorKind::Wood}, {"glass", FloorKind::Glass}};
 
 StructureDef readStructure(const JsonReader& r) {
@@ -145,7 +146,7 @@ StructureDef readStructure(const JsonReader& r) {
     s.furnishing = s.kind == FURNISHING;
     s.struck = s.house() ? FloorKind::Stone : s.furnishing ? FloorKind::Wood : FloorKind::Metal;
     r.choice("material", s.struck, STRUCK);
-    if (!s.furnishing) s.yard = readSite(r.child("yard"));
+    if (!s.furnishing && s.kind != BYSTANDER) s.yard = readSite(r.child("yard"));
     if (s.model.empty() == s.building.empty()) r.complain("genau eines von 'model' und 'building' wird gebraucht");
     if (s.house()) readHouse(r, s);
     r.point("at", s.at, true);
@@ -380,6 +381,7 @@ void checkColossus(const JsonReader& r, const ColossalDef& c) {
     for (size_t i = 1; i < c.stages.size(); ++i)
         if (c.stages[i].below >= c.stages[i - 1].below) r.complain("Stufen muessen nach 'below' absteigen");
     if (c.figure.empty()) r.complain("'figure' fehlt");
+    if (std::none_of(c.parts.begin(), c.parts.end(), [](const ColossalPartDef& p) { return p.role == PartRole::Shield; })) r.complain("ein Titan braucht mindestens ein Schild");
 }
 
 ColossalDef readColossus(const JsonReader& r, const EnemyCatalog& enemies, const std::vector<StructureDef>& structures) {
@@ -402,13 +404,17 @@ ColossalDef readColossus(const JsonReader& r, const EnemyCatalog& enemies, const
     r.number("height", c.height, 1.0f, 400.0f);
     c.girth = GIRTH_OF_SCALE * c.scale;
     r.number("girth", c.girth, 0.5f, 40.0f);
+    for (const Vec2 ring : readPoints(r, "outline")) c.outline.push_back({ring.x, ring.y});
     c.legs = readLegs(r.child("legs"));
     r.number("bombardGap", c.bombardGap, 0.0f, 600.0f);
     r.number("arena", c.arena, 10.0f, WIDEST_ARENA);
     r.number("health", c.health, 1.0f, 10000000.0f, true);
     r.number("partyHealth", c.partyHealth, 0.0f, 3.0f);
     r.number("guarded", c.guarded, 0.0f, 1.0f);
-    r.number("exposed", c.exposed, 1.0f, 5.0f);
+    r.number("exposed", c.exposed, 1.0f, 8.0f);
+    r.number("openSeconds", c.openSeconds, 5.0f, 40.0f);
+    r.number("stationShare", c.stationShare, 0.1f, 1.0f);
+    r.number("trialShare", c.trialShare, 0.05f, 0.5f);
     r.number("pressurePerMinute", c.pressurePerMinute, 0.0f, 1.0f);
     r.number("shardRelief", c.shardRelief, 0.0f, 1.0f);
     r.number("deviceRelief", c.deviceRelief, 0.0f, 1.0f);
@@ -477,6 +483,13 @@ DistrictDef readDistrict(const JsonReader& r, const EnemyCatalog& enemies) {
     return d;
 }
 
+}
+
+float ColossalDef::reachAt(float standing) const {
+    float reach = girth;
+    for (const ColossalRing& ring : outline)
+        if (standing > ring.above) reach = std::max(reach, ring.metres);
+    return reach;
 }
 
 float StructureDef::distanceToHouse(Vec2 from) const {

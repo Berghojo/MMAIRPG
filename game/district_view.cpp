@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <random>
 
 #include "game/content/titan_figure.hpp"
@@ -28,7 +29,7 @@ constexpr float COLLAPSE_PUFFS_PER_SECOND = 150.0f;
 constexpr int PIECES_PER_COLLAPSE = 9;
 constexpr size_t MOST_FALLING_PIECES = 60, MOST_SPARKS = 2600;
 constexpr float PIECE_GRAVITY = 11.0f, PIECE_SINK = 2.0f;
-constexpr float LEAN_WHILE_STANDING = 3.6f, LEAN_AS_STUMP = 1.2f, STUMP = 0.7f;
+constexpr float LEAN_WHILE_STANDING = 3.6f, LEAN_AS_STUMP = 1.2f, STUMP = 0.7f, RUIN_RESERVE_METRES = 0.01f;
 constexpr float REBUILT_ROUGHNESS = 0.12f, SCAFFOLD_STOREY = 3.6f, SCAFFOLD_AHEAD = 2.0f;
 constexpr float BREACH_MARGIN = 1.25f, FOOTPRINT_MARGIN = 1.1f;
 constexpr size_t MOST_BREACHES = 48;
@@ -327,16 +328,27 @@ void Game::collapse(const StructureDef& house, ShownHouse& shown, float target, 
     if (shown.level <= target) shown.speed = 0;
 }
 
+float Game::nearestRuins(const DistrictDef& def, Vec2 eye) const {
+    std::vector<float> distances;
+    for (size_t i = 0; i < def.structures.size() && i < shownHouses_.size(); ++i)
+        if (def.structures[i].house() && shownHouses_[i].known && shownHouses_[i].level < def.structures[i].roof) distances.push_back(length(def.structures[i].at - eye));
+    if (int(distances.size()) < MAX_RUINS) return std::numeric_limits<float>::max();
+    std::nth_element(distances.begin(), distances.begin() + MAX_RUINS - 1, distances.end());
+    return distances[size_t(MAX_RUINS - 1)] - RUIN_RESERVE_METRES;
+}
+
 void Game::updateRuins(float dt) {
     renderer_->ruins.clear();
-    std::vector<int> cut;
+    std::vector<int> cut, gone;
     const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr;
     if (!def || sim_->run().active || sectors_.buildings().size() != def->structures.size()) {
-        worldStream_.setRuins({});
+        worldStream_.setRuins({}, {});
         return;
     }
     const DistrictStatus& status = districts_->status(map_.id);
     if (shownHouses_.size() != def->structures.size()) shownHouses_.assign(def->structures.size(), {});
+    const Vec2 eye{camera_.eye.x, camera_.eye.z};
+    const float cutWithin = nearestRuins(*def, eye);
     for (size_t i = 0; i < def->structures.size(); ++i) {
         const StructureDef& house = def->structures[i];
         if (!house.house() || sectors_.buildings()[i] < 0) continue;
@@ -345,7 +357,11 @@ void Game::updateRuins(float dt) {
         if (!shown.known || house.id == def->colossus.vessel) shown = {target, 0, true};
         else if (target < shown.level) collapse(house, shown, target, dt);
         else shown = {std::min(target, shown.level + REBUILD_CLIMB * dt), 0, true};
-        if (shown.level >= house.roof || int(cut.size()) >= MAX_RUINS) continue;
+        if (shown.level >= house.roof) continue;
+        if (length(house.at - eye) > cutWithin || int(cut.size()) >= MAX_RUINS) {
+            gone.push_back(sectors_.buildings()[i]);
+            continue;
+        }
         const bool rebuilt = status.structures[i].rebuilding && status.structures[i].buildStage() > 0;
         const float standing = std::clamp((shown.level - house.base) / (house.roof - house.base), 0.0f, 1.0f);
         const float tilt = (rebuilt ? 0.0f : LEAN_AS_STUMP + (LEAN_WHILE_STANDING - LEAN_AS_STUMP) * standing), way = house.at.x * 1.7f + house.at.y * 2.3f;
@@ -358,7 +374,8 @@ void Game::updateRuins(float dt) {
         renderer_->ruins.push_back(r);
         cut.push_back(sectors_.buildings()[i]);
     }
-    worldStream_.setRuins(std::move(cut));
+    std::sort(gone.begin(), gone.end());
+    worldStream_.setRuins(std::move(cut), std::move(gone));
 }
 
 void Game::submitHouse(const StructureDef& house, const StructureStatus& status, float level) {

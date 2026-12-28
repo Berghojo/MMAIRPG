@@ -444,13 +444,108 @@ TEST("Koloss: gefallene Schilde oeffnen ein Zeitfenster und wachsen wieder nach"
     arena.holdGround(1.5f);
     CHECK(!arena.sim->colossusGuarded());
     CHECK(!arena.sim->colossus().shards.empty());
-    arena.holdGround(15.0f);
+    arena.holdGround(10.0f);
     CHECK(!arena.sim->colossusGuarded());
+    CHECK(arena.sim->colossusOpen());
     float reform = 0;
     for (const auto& p : arena.def().colossus.parts)
         if (p.role == game::PartRole::Shield) reform = std::max(reform, p.reform);
     for (int s = 0; s < int(reform) + 5 && !arena.sim->colossusGuarded(); ++s) arena.holdGround(1.0f);
     CHECK(arena.sim->colossusGuarded());
+}
+
+namespace {
+
+void breakShields(Arena& arena) {
+    for (const int id : std::vector<int>(arena.sim->colossus().parts))
+        if (id) arena.fell(id);
+    arena.holdGround(1.0f);
+}
+
+void hurtColossus(Arena& arena, float share) {
+    for (const game::ColossalFoot& foot : arena.sim->colossus().feet)
+        if (game::Actor* leg = arena.sim->find(foot.actor)) {
+            leg->hp -= leg->maxHp * share;
+            break;
+        }
+    arena.step();
+}
+
+/** Puts the titan at the second stop of its way, where an event has to wound it. */
+void bringToTrial(Arena& arena) {
+    arena.startEncounter();
+    game::EncounterStatus& e = arena.world.encounter(arena.plan.id);
+    e.joined = true;
+    e.route.halt = 0.1f;
+    for (int s = 0; s < 240 && !arena.sim->colossusOnTrial(); ++s) {
+        arena.stand(arena.sim->colossusMarches() ? arena.sim->colossus().at : arena.sim->colossalField());
+        arena.run(1.0f);
+    }
+    CHECK(arena.sim->colossusOnTrial());
+    arena.run(0.5f);
+}
+
+}  // namespace
+
+TEST("Koloss: an einem Halt verliert er nur einen Teil seines Lebens, dann zieht er weiter") {
+    Arena arena;
+    arena.startEncounter();
+    breakShields(arena);
+    CHECK(arena.sim->colossusOpen());
+    hurtColossus(arena, 0.9f);
+    CHECK_NEAR(arena.status().encounter.health, 1.0f - arena.def().colossus.stationShare, 0.01f);
+    arena.run(1.0f);
+    CHECK(arena.sim->colossusMarches());
+    CHECK(!arena.sim->colossusOpen());
+}
+
+TEST("Koloss: solange er kniet, bleibt er am Fleck und greift nicht an") {
+    Arena arena;
+    arena.startEncounter();
+    breakShields(arena);
+    const Vec2 at = arena.sim->colossus().at;
+    const float yaw = arena.sim->colossus().yaw;
+    const std::vector<game::ColossalFoot> feet = arena.sim->colossus().feet;
+    const int body = arena.sim->colossus().body;
+    for (float t = 0; t < arena.def().colossus.openSeconds - 3.0f; t += 0.5f) {
+        arena.holdGround(0.5f);
+        CHECK(arena.sim->colossusOpen());
+        CHECK(std::none_of(arena.sim->telegraphs().begin(), arena.sim->telegraphs().end(), [&](const game::Telegraph& w) { return w.owner == body && w.attack >= 0; }));
+    }
+    CHECK_NEAR(length(arena.sim->colossus().at - at), 0.0f, 1e-3f);
+    CHECK_NEAR(arena.sim->colossus().yaw, yaw, 1e-3f);
+    for (size_t i = 0; i < feet.size(); ++i) CHECK(length(arena.sim->colossus().feet[i].at - feet[i].to) < 0.1f);
+}
+
+TEST("Koloss: am zweiten Halt verwundet ihn nur das Ereignis, auf jeder Karte") {
+    for (const game::DistrictDef& def : shippedDistricts().districts) {
+        Arena arena(def.map);
+        bringToTrial(arena);
+        const game::WorldEvent* trial = arena.sim->titanTrial();
+        CHECK(trial != nullptr);
+        if (!trial) continue;
+        const float before = arena.status().encounter.health;
+        hurtColossus(arena, 0.0f);
+        CHECK(!arena.sim->colossusOpen());
+        CHECK(!game::attackableTitanFoot(*arena.sim, arena.post).has_value());
+        for (size_t i = 0; i < def.colossus.parts.size(); ++i) CHECK(!game::titanPartAttackable(*arena.sim, i));
+        arena.sim->concludeTrial(true);
+        arena.run(0.1f);
+        CHECK_NEAR(arena.status().encounter.health, before - def.colossus.trialShare, 0.02f);
+        for (int s = 0; s < 12 && !arena.sim->colossusMarches(); ++s) arena.run(1.0f);
+        CHECK(arena.sim->colossusMarches());
+    }
+}
+
+TEST("Koloss: ein gescheitertes Ereignis kostet ihn nichts, und er zieht staerker weiter") {
+    Arena arena;
+    bringToTrial(arena);
+    const float before = arena.status().encounter.health, pressure = arena.status().encounter.pressure;
+    arena.sim->concludeTrial(false);
+    arena.run(1.0f);
+    CHECK_NEAR(arena.status().encounter.health, before, 0.005f);
+    CHECK(arena.status().encounter.pressure > pressure);
+    CHECK(arena.sim->colossusMarches());
 }
 
 TEST("Koloss: ein Geraet unterbricht das Ritual und macht ihn verwundbar") {
@@ -703,6 +798,7 @@ struct Journey {
     bool arrived = false;
     float seconds = 0;
     std::vector<int> visited;
+    std::vector<bool> trials;
 
     Journey(const game::DistrictDef& district, uint32_t seed, const std::vector<std::pair<std::string, int>>& flags = {}) : world(shippedDistricts(), seed), def(district) {
         world.enterPhase(def.map, DistrictPhase::Encounter);
@@ -712,7 +808,10 @@ struct Journey {
         for (; seconds < 1800 && world.status(def.map).phase == DistrictPhase::Encounter && !arrived; seconds += 0.5f) {
             world.advance(0.5f);
             const game::RouteProgress& route = world.status(def.map).encounter.route;
-            if (route.visited.size() > visited.size()) visited = route.visited;
+            if (route.visited.size() > visited.size()) {
+                visited = route.visited;
+                trials.push_back(world.status(def.map).encounter.trial);
+            }
             arrived = world.atDestination(def.map);
         }
     }
@@ -726,6 +825,17 @@ int journeysThrough(const game::DistrictDef& def, int node, const std::vector<st
 }
 
 }  // namespace
+
+TEST("Koloss: Schaden und Ereignis wechseln sich ab, und der letzte Halt ist immer ein Kampf") {
+    for (const game::DistrictDef& def : shippedDistricts().districts) {
+        const Journey journey(def, 21);
+        CHECK(!journey.trials.empty());
+        CHECK(!journey.trials.front());
+        CHECK(!journey.trials.back());
+        for (size_t i = 1; i < journey.trials.size(); ++i) CHECK(!(journey.trials[i] && journey.trials[i - 1]));
+        CHECK(std::count(journey.trials.begin(), journey.trials.end(), true) >= 1);
+    }
+}
 
 TEST("Wegenetz: jeder Koloss erreicht sein Ziel ohne Umkehr und nimmt verschiedene Wege") {
     for (const game::DistrictDef& def : shippedDistricts().districts) {
@@ -775,6 +885,8 @@ TEST("Wegenetz: eine Barrikade kostet ihn Zeit") {
     CHECK(delayed > usual + 12 * 30.0f);
 }
 
+constexpr float SIDE_STEP = 6.0f;
+
 TEST("Wegenetz: zerstoert wird, was am tatsaechlichen Weg steht") {
     for (const game::DistrictDef& def : shippedDistricts().districts) {
         int ruins = 0, elsewhere = 0;
@@ -790,12 +902,12 @@ TEST("Wegenetz: zerstoert wird, was am tatsaechlichen Weg steht") {
             float nearest = 1e9f;
             for (const Vec2& p : walked) nearest = std::min(nearest, def.structures[i].house() ? def.structures[i].distanceToHouse(p) : length(def.structures[i].at - p));
             ++ruins;
-            elsewhere += nearest > 1.5f * def.colossus.girth ? 1 : 0;
+            elsewhere += nearest > def.colossus.reachAt(def.structures[i].house() ? def.structures[i].roof - def.structures[i].base : 0.0f) + SIDE_STEP ? 1 : 0;
         }
         std::cout << "        " << game::mapInfo(def.map).key << ": " << ruins << " Ruinen am Weg, " << elsewhere << " abseits\n";
         CHECK(ruins >= 8);
-        CHECK(elsewhere <= 2);
-        CHECK(ruins < int(def.structures.size()) * 3 / 4);
+        CHECK(elsewhere <= 4);
+        CHECK(ruins < int(def.structures.size()) * 9 / 10);
     }
 }
 
@@ -845,12 +957,32 @@ void marchThroughTown(MapId map) {
               << " s Angriffe im Gehen, laengster Halt " << int(longestStandstill) << " s\n";
     CHECK(arena.world.atDestination(map));
     CHECK(arena.status().encounter.route.forced || stops >= 2 + size_t(c.route.leastSectors));
-    CHECK(longestStandstill < 240.0f);
+    CHECK(longestStandstill < 300.0f);
     CHECK(fightingOnTheMove >= 10);
     CHECK(crushed >= 10);
 }
 
 }  // namespace
+
+TEST("Koloss: nichts, was er auf seinem Weg beruehrt, bleibt stehen") {
+    for (const game::DistrictDef& def : shippedDistricts().districts) {
+        CHECK(!def.colossus.outline.empty());
+        const Journey journey(def, 21);
+        int standing = 0;
+        for (size_t leg = 0; leg + 1 < journey.visited.size(); ++leg)
+            for (const int k : def.colossus.route.leaving(journey.visited[leg])) {
+                if (def.colossus.route.edges[size_t(k)].to != journey.visited[leg + 1] || def.colossus.route.edges[size_t(k)].via == game::Locomotion::Portal) continue;
+                for (float at = 0; at <= def.colossus.route.edges[size_t(k)].length; at += 2.0f) {
+                    const Vec2 there = game::alongPolyline(def.colossus.route.line(k), at);
+                    for (size_t i = 0; i < def.structures.size(); ++i) {
+                        const game::StructureDef& s = def.structures[i];
+                        if (s.house() && journey.world.status(def.map).structures[i].integrity > 0 && s.distanceToHouse(there) + SIDE_STEP < def.colossus.reachAt(s.roof - s.base - 4.0f)) ++standing;
+                    }
+                }
+            }
+        CHECK_EQ(standing, 0);
+    }
+}
 
 TEST("Koloss: Zug durch die Innenstadt") { marchThroughTown(MapId::Innenstadt); }
 TEST("Koloss: Zug durch den Industriebezirk") { marchThroughTown(MapId::Industriebezirk); }
@@ -932,7 +1064,7 @@ TEST("Koloss: der Hinweis nennt Schilde, dann den Titanen, beim Ritual das Gerae
     for (const int id : std::vector<int>(arena.sim->colossus().parts))
         if (id) arena.fell(id);
     arena.holdGround(1.0f);
-    CHECK(hint().find("Greif ihn am Marker an") != std::string::npos);
+    CHECK(hint().find("Er kniet") == 0);
     for (int s = 0; s < 90 && arena.sim->colossus().channel <= 0; ++s) {
         arena.world.encounter(HERE).route.halt = 60.0f;
         arena.holdGround(1.0f);
@@ -1226,12 +1358,20 @@ void partyFellsColossus(MapId map) {
     arena.startEncounter();
     float fought = 0;
     LostLeader leader;
+    float onTrial = 0;
+    std::string course;
     while (arena.sim->colossusFights() && fought < 30 * 60) {
+        const bool trial = arena.sim->titanTrial() != nullptr;
+        const size_t stops = arena.status().encounter.route.visited.size();
         arena.step(arena.sim->botIntent(arena.sim->player(), TICK));
         fought += TICK;
         leader.watch(arena, fought);
+        onTrial += trial ? TICK : 0.0f;
+        const bool moved = arena.status().encounter.route.visited.size() > stops, judged = trial && !arena.sim->colossusOnTrial();
+        if (!moved && !judged) continue;
+        course += (judged ? " Ereignis@" : " Halt@") + std::to_string(int(fought)) + ":" + std::to_string(int(100 * arena.status().encounter.health));
     }
-    std::cout << "        " << game::mapInfo(map).key << ": " << int(fought) << " s ueber " << routeOf(arena.def(), arena.status()) << "| Leben " << arena.status().encounter.health << ", " << arena.def().colossus.meter << " "
+    std::cout << "        " << game::mapInfo(map).key << ": " << int(fought) << " s (" << int(onTrial) << " s Ereignisse," << course << ") ueber " << routeOf(arena.def(), arena.status()) << "| Leben " << arena.status().encounter.health << ", " << arena.def().colossus.meter << " "
               << arena.status().encounter.pressure << ", " << leader.rescued << " mal verlaufen\n";
     CHECK(leader.rescued <= 4);
     CHECK(game::titanFell(arena.status().outcome));

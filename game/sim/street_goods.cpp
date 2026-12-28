@@ -10,6 +10,7 @@ using namespace mm;
 
 namespace {
 
+constexpr float ONLY_A_TITAN = 1000.0f;
 constexpr BreakableKind KINDS[] = {
     {"barrels", 2, 0.72f, 1.0f, FloorKind::Wood},
     {"crates", 2, 0.80f, 1.7f, FloorKind::Wood},
@@ -41,6 +42,34 @@ constexpr BreakableKind KINDS[] = {
     {"lamp_post", 4, 0.35f, 3.9f, FloorKind::Metal},
     {"aether_brazier", 4, 0.90f, 3.2f, FloorKind::Metal},
     {"steam_boiler_unit", 6, 1.40f, 5.9f, FloorKind::Metal},
+    {"bush_wild", ONLY_A_TITAN, 1.50f, 1.1f, FloorKind::Wood},
+    {"bush_coastal", ONLY_A_TITAN, 1.30f, 0.9f, FloorKind::Wood},
+    {"hedge_trimmed", ONLY_A_TITAN, 1.80f, 1.3f, FloorKind::Wood},
+    {"fungus_cluster", ONLY_A_TITAN, 1.20f, 1.7f, FloorKind::Wood},
+    {"mushroom_giant", ONLY_A_TITAN, 2.40f, 5.4f, FloorKind::Wood},
+    {"banner", ONLY_A_TITAN, 1.60f, 7.7f, FloorKind::Wood},
+    {"cypress", ONLY_A_TITAN, 1.00f, 9.0f, FloorKind::Wood},
+    {"conifer", ONLY_A_TITAN, 2.00f, 10.2f, FloorKind::Wood},
+    {"tree_a", ONLY_A_TITAN, 2.40f, 6.2f, FloorKind::Wood},
+    {"tree_b", ONLY_A_TITAN, 2.00f, 7.5f, FloorKind::Wood},
+    {"tree_c", ONLY_A_TITAN, 2.40f, 6.2f, FloorKind::Wood},
+    {"tree_autumn", ONLY_A_TITAN, 2.30f, 6.6f, FloorKind::Wood},
+    {"tree_soot", ONLY_A_TITAN, 2.30f, 5.5f, FloorKind::Wood},
+    {"hay_wagon", ONLY_A_TITAN, 2.60f, 4.4f, FloorKind::Wood},
+    {"rural_cart_well", ONLY_A_TITAN, 2.60f, 3.6f, FloorKind::Wood},
+    {"royal_carriage", ONLY_A_TITAN, 2.50f, 3.1f, FloorKind::Wood},
+    {"park_pergola", ONLY_A_TITAN, 2.60f, 4.0f, FloorKind::Wood},
+    {"overhead_garland", ONLY_A_TITAN, 2.60f, 6.1f, FloorKind::Wood},
+    {"lantern_arch", ONLY_A_TITAN, 2.60f, 7.3f, FloorKind::Metal},
+    {"square_candelabra", ONLY_A_TITAN, 1.10f, 5.2f, FloorKind::Metal},
+    {"crystal_lantern", ONLY_A_TITAN, 1.50f, 3.8f, FloorKind::Metal},
+    {"steam_grate_vent", ONLY_A_TITAN, 1.60f, 1.1f, FloorKind::Metal},
+    {"dock_bollard_cluster", ONLY_A_TITAN, 1.60f, 1.3f, FloorKind::Metal},
+    {"ladle_wagon", ONLY_A_TITAN, 2.60f, 3.2f, FloorKind::Metal},
+    {"scrap_heap_shrine", ONLY_A_TITAN, 1.40f, 1.8f, FloorKind::Metal},
+    {"water_pump_fountain", ONLY_A_TITAN, 1.80f, 3.0f, FloorKind::Stone},
+    {"street_shrine", ONLY_A_TITAN, 1.30f, 5.1f, FloorKind::Stone},
+    {"fountain", ONLY_A_TITAN, 2.60f, 4.1f, FloorKind::Stone},
 };
 
 constexpr const char* PROP_PREFIX = "prop_";
@@ -48,6 +77,7 @@ constexpr float CELL = 8.0f, WIDEST_GOOD = 2.6f;
 constexpr float BLOW_PAUSE = 0.12f, FORGIVES_AFTER = 12.0f;
 constexpr float REACHES_BELOW = 1.2f, REACHES_ABOVE = 1.6f, TOUCHING = 0.35f;
 constexpr float FULL_TURN = 3.2f;
+constexpr float TITAN_POWER = 2.0f * ONLY_A_TITAN, TITAN_RISE = 14.0f;
 constexpr float SWING_WAIT = 0.22f, SWING_REACH = 2.2f, SWING_ANGLE = 1.0f;
 constexpr float SHOT_REACH = 0.45f, SHOT_POWER = 1.0f, ABILITY_POWER = 2.0f, ULTIMATE_POWER = 4.0f, BLAST_POWER = 4.0f;
 constexpr float UNKNOWN_BLAST_REACH = 3.0f, WAVE_POWER = 1.0f;
@@ -58,7 +88,7 @@ Vec2 flat(Vec3 p) { return {p.x, p.z}; }
 Vec2 headingOf(float yaw) { return {std::sin(yaw), std::cos(yaw)}; }
 
 bool reaches(const Blow& blow, const StreetGood& good) {
-    if (blow.at.y < good.at.y - REACHES_BELOW || blow.at.y > good.at.y + good.height + REACHES_ABOVE) return false;
+    if (blow.at.y < good.at.y - REACHES_BELOW - blow.rise || blow.at.y > good.at.y + good.height + REACHES_ABOVE + blow.rise) return false;
     const Vec2 to = flat(good.at) - flat(blow.at);
     const float distance = length(to);
     if (distance > blow.reach + good.radius) return false;
@@ -211,6 +241,7 @@ void StreetBlows::read(const WorldSim& world, float dt, std::vector<Blow>& out) 
             default: break;
         }
     }
+    for (const WorldSim::Impact& hit : world.impacts()) out.push_back({{hit.at.x, world.floorAt(hit.at), hit.at.y}, {0, 1}, hit.radius, FULL_TURN, TITAN_POWER, TITAN_RISE});
     for (const Projectile& shot : world.projectiles())
         if (shot.blade()) out.push_back({shot.pos, shot.dir, shot.width, FULL_TURN, WAVE_POWER});
 }

@@ -564,6 +564,10 @@ struct ColossalFight {
     std::vector<int> summons;
     float pause = 0, ritualIn = 0, channel = 0, channelDamage = 0;
     float stagger = 0, rising = 0, hindered = 0, farewell = 0;
+    bool open = false;      // its shields are down and it kneels: `stagger` counts the seconds left
+    float recovering = 0;   // it stands up again, no new opening until then
+    int trialEvent = 0;     // the event that wounds it at this station
+    std::optional<bool> trialWon;  // how the last such event ended, until the next one begins
     int lastAttack = -1, heroes = 0;
     float wakeIn = 0, faded = 0;
     float strikeIn = 0, strikeOf = 1;
@@ -573,7 +577,7 @@ struct ColossalFight {
     mm::Vec2 at, pace;
     float yaw = 0;
     float footing = 0, wadeIn = 0, sunk = 0;
-    float bombardIn = 0;
+    float bombardIn = 0, sweepIn = 0;
     int bombarded = -1;
     float might = 1, presence = 0;
     std::string moveName;
@@ -1097,6 +1101,12 @@ public:
     float colossalPartGrown(size_t part) const;
     const BossRouteNode& colossalStop() const;
     bool colossusGuarded() const;
+    /** Only a titan that kneels can be hurt in earnest. */
+    bool colossusOpen() const;
+    /** At a station of trial only the event there harms the titan. */
+    bool colossusOnTrial() const;
+    const WorldEvent* titanTrial() const;
+    void concludeTrial(bool won);
     int nearbyDevice(mm::Vec3 at) const;
     bool colossusFights() const { return colossus_.body != 0 && colossus_.farewell <= 0; }
     void rehearseColossalAttack(int attack);
@@ -1609,13 +1619,22 @@ private:
     bool heroesAtColossus(const DistrictDef& def) const;
     mm::Vec2 steady(mm::Vec2 at) const;
     void faceHeroes(const DistrictDef& def, float dt);
-    void trample(const DistrictDef& def);
+    void trample(const DistrictDef& def, float dt);
     float footFloor(mm::Vec2 at) const;
     void plantFeet(const DistrictDef& def);
     void tendFeet(const DistrictDef& def, float dt);
     void swingFoot(const DistrictDef& def, ColossalFoot& foot, float dt);
     void stepWith(const DistrictDef& def, ColossalFoot& foot, mm::Vec2 to, float seconds);
     void stepAsNeeded(const DistrictDef& def);
+    void openColossus(const DistrictDef& def);
+    void closeColossus(const DistrictDef& def);
+    void tendOpening(const DistrictDef& def, float dt);
+    void breakAway(const DistrictDef& def);
+    std::vector<std::pair<int, int>> trialsAt(const std::string& station) const;
+    void beginTrial(const DistrictDef& def);
+    void tendTrial(const DistrictDef& def);
+    bool trialErrand(Actor& a, Intent& in);
+    float stationFloor(const Actor& boss) const;
     void woundThroughFeet();
     void stomp(const DistrictDef& def, const ColossalAttackDef& attack);
     void bombard(const DistrictDef& def, float dt);
