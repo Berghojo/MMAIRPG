@@ -88,6 +88,16 @@ public:
             }
         complain(std::string("'") + key + "': unbekannter Wert '" + name + "'");
     }
+    std::vector<std::string> texts(const char* key) const {
+        std::vector<std::string> out;
+        const mm::JsonVal* v = value_.get(key);
+        if (!v) return out;
+        for (const mm::JsonVal& entry : v->arr) {
+            if (entry.kind != mm::JsonVal::Str || entry.str.empty()) complain(std::string("'") + key + "' darf nur Texte enthalten");
+            else out.push_back(entry.str);
+        }
+        return out;
+    }
     std::vector<JsonReader> list(const char* key) const {
         std::vector<JsonReader> out;
         const mm::JsonVal* v = value_.get(key);

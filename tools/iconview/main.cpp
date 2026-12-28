@@ -1,4 +1,4 @@
-// mm_icons: writes the procedural skill icon atlas (game/content/skill_icons.*) as PNG for review, without a GPU.
+// mm_icons: writes the painted ability icons (assets/abilities/icons.png in the frame of game/content/skill_icons.*) as PNG for review, without a GPU.
 //
 //   mm_icons [--cell <px>] [--flat] --out <file.png>
 //

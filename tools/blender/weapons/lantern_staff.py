@@ -4,6 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+from mm_blade import MIDDLE_SECTION, forged
 from mm_kit import Model, arguments, box, frame, lathe, new_scene, preview, ring, rotate, save_and_export, sweep, tube
 from mm_steam import GRIP_Y, bolt_circle, gauge, grip_wrap, ribs, stack, steam_cylinder, valve_wheel
 
@@ -13,9 +14,9 @@ LODS = [
     {"round": 6, "fine": 4, "scroll": 9, "detail": False, "ridges": False},
 ]
 
-SHAFT_RADIUS = 0.017
+SHAFT_RADIUS = 0.018
 LANTERN_FLOOR = 0.94
-LANTERN_SCALE = 1.48
+LANTERN_SCALE = 1.14
 SHAFT_BOTTOM, SHAFT_TOP = -0.47, LANTERN_FLOOR + 0.01
 IRON_BANDS = (-0.42, -0.13, 0.12, 0.46, 0.72, 0.92)
 LANTERN_BASE = [(0, 0.0), (0.036, 0.0), (0.056, 0.022), (0.052, 0.040), (0, 0.040)]
@@ -61,15 +62,32 @@ def shaft(model, d):
     model.add("bands", "TRIM", trim)
 
 
+CROOK = [(0.70, 0.016), (0.80, 0.030), (0.90, 0.066), (1.02, 0.108), (1.16, 0.118), (1.28, 0.090), (1.345, 0.034)]
+
+
 def scrollwork(model, d):
-    n = d["scroll"]
-    shaft_edge = SHAFT_RADIUS * 0.6
-    brass = [sweep(0.0095, scroll(GRIP_Y - shaft_edge - 0.11, 0.91, 0.11, 0.028, 1.4, 1, n), max(4, d["fine"] - 2)),
-             sweep(0.0080, scroll(GRIP_Y + shaft_edge + 0.08, 0.78, 0.08, 0.020, 1.3, -1, max(5, n * 2 // 3)),
-                   max(4, d["fine"] - 2))]
-    if d["detail"]:
-        brass.append(sweep(0.0062, scroll(GRIP_Y - shaft_edge - 0.055, 0.64, 0.055, 0.015, 1.2, 1, n // 2), d["fine"] - 2))
+    """Two wrought arms that rise from the shaft, embrace the lantern and carry it from above."""
+    steps = d["scroll"] // 4
+    brass = []
+    for side, reach in ((1, 1.0), (-1, 1.0)):
+        path = [(0.0, GRIP_Y + side * y * reach, z) for z, y in smoothed_arm(CROOK, steps if d["detail"] else 1)]
+        brass.append(sweep(0.0085, path, max(4, d["fine"] - 3)))
+        if d["detail"]:
+            brass.append(sweep(0.0060, scroll(GRIP_Y + side * 0.050, 0.775, 0.034, 0.012, 0.9, -side, d["scroll"] // 2), max(4, d["fine"] - 4)))
     model.add("scrollwork", "TRIM", brass)
+    if d["detail"]:
+        model.add("arm_blades", "METAL", [forged([(1.00, -0.130 * side + GRIP_Y), (1.10, -0.150 * side + GRIP_Y), (1.24, -0.150 * side + GRIP_Y), (1.40, -0.118 * side + GRIP_Y)],
+                                                 [(1.00, -0.110 * side + GRIP_Y), (1.14, -0.114 * side + GRIP_Y), (1.27, -0.098 * side + GRIP_Y), (1.40, -0.118 * side + GRIP_Y)], 0.0075, MIDDLE_SECTION) for side in (1, -1)])
+
+
+def smoothed_arm(points, steps):
+    line = []
+    for k in range(len(points) - 1):
+        before, a, b, after = points[max(k - 1, 0)], points[k], points[k + 1], points[min(k + 2, len(points) - 1)]
+        for s in range(steps):
+            t = s / steps
+            line.append(tuple(0.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - w) * t * t + (3 * q - p - 3 * r + w) * t ** 3) for p, q, r, w in zip(before, a, b, after)))
+    return line + [points[-1]]
 
 
 def lantern(model, d):
@@ -96,10 +114,10 @@ def steam_drive(model, d):
     if not d["detail"]:
         return
     segments = 20 if d["ridges"] else 12
-    model.add("ring_level", "TRIM", sweep(0.005, ring_path(0.084, segments), 5, frame(LANTERN_CENTRE, (0, 0, 1)), closed=True),
+    model.add("ring_level", "TRIM", sweep(0.005, ring_path(0.078, segments), 5, frame(LANTERN_CENTRE, (0, 0, 1)), closed=True),
               motion="spin", pivot=LANTERN_CENTRE, axis=(0, 0, 1), amount=1.5)
     tilt = (0.0, -0.94, -0.33)
-    model.add("ring_tilted", "TRIM", sweep(0.0045, ring_path(0.098, segments), 5, frame(LANTERN_CENTRE, tilt), closed=True),
+    model.add("ring_tilted", "TRIM", sweep(0.0045, ring_path(0.090, segments), 5, frame(LANTERN_CENTRE, tilt), closed=True),
               motion="spin", pivot=LANTERN_CENTRE, axis=tilt, amount=1.0)
     steam_cylinder(model, "shaft_piston", 0.027, GRIP_Y, 0.56, 0.76, 0.0095, 0.04, d["fine"], d["ridges"])
     model.add("piston_clamps", "METAL", [box((0.018, GRIP_Y, z), (0.0045, 0.006, 0.006), 0.0, 1) for z in (0.6, 0.72)])

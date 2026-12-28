@@ -13,10 +13,11 @@ import bpy  # noqa: F401 (makes mathutils importable)
 import mathutils
 
 from mm_export import export
+from mm_blade import FAR_SECTION, MIDDLE_SECTION, NEAR_SECTION, forged
 from mm_kit import Model, blade, box, closed_volume_report, frame, lathe, new_scene, ring, shell, slab, sweep, tube
 from mm_steam import GRIP_Y, collar, gauge, gear, grip_wrap, pommel, rivet, valve_wheel
 from relic_badges import badge, facing, horn, leaf_plate
-from set_weapons import FACE_X, HEAD_Z, LANTERN_Z, LODS, OUT_DIR, SHIELD_Y, along, both_sides, circle, feather, gem, smooth_line
+from set_weapons import FACE_X, FORGED_HALF, HEAD_Z, LANTERN_Z, LODS, OUT_DIR, SHIELD_Y, along, both_sides, circle, feather, fuller_line, gem, smooth_line
 
 BORE = 0.018
 
@@ -520,10 +521,11 @@ def cleaver(model, theme, d):
     edge, spine = BLADES[theme]
     steps = 1 if theme in ANGULAR else 4 if d["near"] else 2 if d["mid"] else 1
     edge_line, spine_line = smooth_line(edge, steps), smooth_line(spine, steps)
-    near_edge = lambda z, y: min(math.hypot(z - ez, y - ey) for ez, ey in edge_line)
-    model.add("blade", "METAL", blade(edge_line + spine_line, (), lambda z, y: 0.0012 if near_edge(z, y) < 0.004 else 0.0078))
-    honed = edge_line[1:-1] + [(z, y + 0.018) for z, y in reversed(edge_line[1:-1])]
-    model.add("honed", "GLOW" if theme in GLOWING_EDGE else "TRIM", blade(honed, (), lambda z, y: 0.0024 if near_edge(z, y) < 0.004 else 0.0088))
+    section = NEAR_SECTION if d["near"] else MIDDLE_SECTION if d["mid"] else FAR_SECTION
+    back = [*reversed(spine_line)]
+    model.add("blade", "METAL", forged(edge_line, back, FORGED_HALF, section))
+    if theme in GLOWING_EDGE and d["mid"]:
+        model.add("fuller_light", "GLOW", fuller_line(edge_line, back))
     model.add("grip", "LEATHER", grip_wrap(-0.080, 0.050, 0.0165, d["fine"], d["near"]))
     trim = [pommel(-0.090, 0.020, d["fine"]), box((0, GRIP_Y, 0.060), (0.014, 0.036, 0.011), d["bevel"], 1)]
     HILTS[theme](model, trim, d)

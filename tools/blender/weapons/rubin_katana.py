@@ -20,11 +20,11 @@ def ruby_line(model, d):
     line = []
     for side in (1, -1):
         for k in range(pieces):
-            t = 0.05 + 0.78 * (k + 0.5) / pieces
-            y = sword.edge_y(t) + 0.72 * sword.width(t)
+            t = 0.05 + 0.62 * (k + 0.5) / pieces
+            y = sword.edge_y(t) + 0.59 * sword.width(t)
             slope = math.atan2(2 * sword.CURVE_RISE * t, sword.BLADE_LENGTH)
-            place = frame((side * (sword.half_thickness(sword.station(t), y) + 0.0006), y, sword.station(t)), (0, math.sin(slope), math.cos(slope)))
-            line.append(box((0, 0, 0), (0.0010, 0.0050, 0.41 * sword.BLADE_LENGTH / pieces), 0.0, 1, place))
+            place = frame((side * (sword.BLADE_HALF * 0.55 + 0.0002), y, sword.station(t)), (0, math.sin(slope), math.cos(slope)))
+            line.append(box((0, 0, 0), (0.0010, 0.0030, 0.33 * sword.BLADE_LENGTH / pieces), 0.0, 1, place))
     model.add("ruby_line", "GLOW", line)
 
 

@@ -1,7 +1,7 @@
 # MMAIRPG – notes for Claude
 
 Third-person action RPG on a custom C++20 / OpenGL 4.5 engine. External dependencies: GLFW, stb_truetype (vendored in
-`third_party/stb/`, reads the OFL UI fonts in `assets/fonts/`), and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are CC0 recordings in `assets/audio/` with procedural synthesis in `engine/audio/` as fallback (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis); music is CC0 Ogg Vorbis in `assets/music/`, decoded by stb_vorbis in `third_party/stb/`).
+`third_party/stb/`, reads the OFL UI fonts in `assets/fonts/`), and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are CC0 recordings in `assets/audio/` with procedural synthesis in `engine/audio/` as fallback (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis); music is CC0 Ogg Vorbis in `assets/music/` (the titans' themes `titan_*.ogg` are AI-composed), decoded by stb_vorbis in `third_party/stb/`).
 README.md (German) describes features and architecture; this file covers how to work on it.
 
 ## Art direction: hand-modelled, not procedural
@@ -25,6 +25,12 @@ README.md (German) describes features and architecture; this file covers how to 
   pommel, cylinder, gear, gauge, stack) live in `tools/blender/mm_steam.py`, grip axis at y = -0.06 along +Z, edge
   towards -Y, shields in the left forearm frame facing +X. A character's weapons together stay within
   2 x `weaponTriangles` + 32 per LOD (hammer + tower shield is the tightest pair).
+- Blades are forged, not extruded: `forged(edge, spine, half_thickness, section)` (`mm_blade.py`) runs one cross section with bevel, flat and spine along two outlines, one section per LOD.
+  Weapons must look usable: slim grips, one or two steam parts, short glowing vials, wear instead of polish. Compare them in the hand with `--studio --gezogen --showcase <n>`.
+- Hands close around what they hold (`game/content/hand_grip.hpp`: `gripOf` = how far each hand is closed, `gripInPalm` = how far the grip axis is moved from the hand bone into the palm). `closedFinger` (humanbody.cpp)
+  bends the fingers of the bind pose, `layInPalm` (sculpt_outfit.cpp) moves the weapon, the left hand of a two-handed grip is corrected in character.cpp: change them together. The rifle has its own hold.
+- Wear on armour and weapons is painted by the shader for every metal (`wearMetal`, `dentedNormal`, shaders_mesh.hpp: tarnish, verdigris on brass, scratches, rubbed edges, dents), so models stay clean.
+  `aetherInGlass` draws glowing vials as a liquid behind glass instead of a white neon tube.
 - Close-up detail (LOD0) has no tight triangle budget: the shared kits model it finer than the authored numbers, the farther levels exactly as authored. The numbers in
   the scripts stay the shape. `mm_detail.py` (`Level.near`, set by `new_scene` / `Model(lod)`: rounder turned parts, curves through the key points, small chamfers; under 7 segments counts as a
   meant facet unless `rounded=True`), `mm_blade.py` (flanks of a blade with varying thickness), `mm_curved.py` (garments and enemies: splits only edges whose surface bends more than
@@ -226,6 +232,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   the CPU budget (sim, networking) is the scarce one. Check the bench after renderer changes.
 - Materials: recipes in game/content/materials.cpp are baked by mm_texbake; inspect them with
   `build-check/mm_texbake --out <dir> --preview` (PNG previews) before judging them in-game.
+
+- Playable folder: `tools/package.ps1` builds `dist/Aetherhaven/Aetherhaven.exe` (`MM_PORTABLE`: static runtime, assets beside the exe, no `.blend`); not committed. A new path define must use `MM_ASSETS` in CMakeLists.txt.
 
 ## Layout and boundaries
 
@@ -520,6 +528,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   6 voices per one-shot and lets `PlayParams::duck` push music and ambience back. The audio thread must not lock or allocate.
 - Which sound an event makes is pure and tested in `game/sim/sound_cues.hpp`; voices, titan and music are triggered in `game/audio_view.cpp`, the rest in
   `Game::updateAudio`. `MusicDirector` (`game/sim/music_director.hpp`) picks the mood, `MusicPlayer` (`engine/audio/music.*`) crossfades.
+- Every titan has its own theme and a fiercer one for the finale (`titanTheme`, by map; `standInFor` = the shared track while a file is missing). They are composed by `tools/music/titan_themes.py <drafts>` (ACE-Step 1.5 XL, MIT, about 9 GB of
+  graphics memory; `THEMES` holds tempo, key and scene per district), which cuts the loop on the beat and keeps the draft it measures best; `--piece titan_innenstadt --pick titan_innenstadt=2` takes another draft.
 - A new sound: append to `Sfx` before the loops, add its name in `sfxName` and a stand-in in `synthesisOf`, a layered recipe in
   `tools/audio_prep/remaster.py` (at least 3 takes, CC0 only) and the table rows in `assets/audio/LICENSES.md`. Ability sounds are named in `assets/abilities/*.json`
   (`sounds`: cast and impact; every cast is unique, tested). Listen with `mm_audiorender --out <dir>` (`mix_gefecht.wav`: a skirmish with music; `mix_umgebung.wav`: floors, rain, enemy warnings, rewards). `remaster.py <downloads> <out> <rows.json> [names]` renders only the named sounds.
@@ -533,9 +543,15 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Anything `madeByPeople` is silent while a titan is awake. Music follows district and night (`MusicDirector::moodOfDistrict`). Listen with `mix_bezirke.wav` from `mm_audiorender` (24 s per district, accents hurried).
 - Spoken lines: `assets/voice/lines.json` (speakers with a voice description, lines with `text` for the screen and `spoken` with umlauts; a hero line's id is the ability key, with `.flow`, `.ember` or `.oath` behind it for a path (`pathLine`), or a moment (`SWAP_LINE` ...), or a battle cry for the last blow of the basic combo (`strikeLine`); a townsfolk
   line's `text` must exist in `LINES` of `npc.cpp`, tested) -> `tools/voice/generate_lines.py` (Qwen3-TTS, runs on the CPU at about 20 s per line, picks the takes a speech recogniser understands)
-  -> `assets/voice/<speaker>/<line>_<take>.wav`. `game/content/voice_lines.*` loads them behind the `Sfx` sounds, `game/sim/speech_floor.hpp` decides who may speak, `game/speech_view.cpp` plays them.
-  A missing recording is silent. Changed a line: record it again with `--line <id> --again`. An invented voice can come out with a foreign accent that every line inherits: the script
+  -> `assets/voice/<speaker>/<line>_<take>.ogg` (WAV is read too). `game/content/voice_lines.*` loads them behind the `Sfx` sounds, `game/sim/speech_floor.hpp` decides who may speak, `game/speech_view.cpp` plays them.
+  A missing recording is silent. Changed a line: record it again with `--line <id> --again`. A take only counts when the recogniser understands it (`CLEAR`) and a raised line keeps the force and pitch of the speaker's battle cry (`BattleCry`); the script repeats up to `--rounds` times and names what is still weak. `--improve` checks finished recordings and replaces only the weak ones. An invented voice can come out with a foreign accent that every line inherits: the script
   rates how German a design sounds and keeps the best of `--designs`; replace a voice with `--redesign --again --speaker <id>` (the rating means nothing for single words like "Moin"). A speaker with a `shout` text is a hero: all their lines are cloned from `references/<speaker>_shout.wav`, a shouted design picked for vocal effort and likeness to the calm voice. A townsfolk line with `"angry": true` is cloned from `references/<speaker>_scold.wav` (text `scold`) and may cut into the chatter pause (`Urgency::Scolding`). The voices are AI-made, the only exception to the CC0 rule (`assets/voice/LICENSES.md`).
+- Who speaks in a fight (`game/battle_speech.cpp`): heroes have three shouts per ability (`<key>`, `<key>_2`, `<key>_3`, `variantLine`), six battle cries and moments (`HeroMoment`: hurt, spree, dodge, fallen comrade, titan, victory).
+  Speakers marked `cast` in `lines.json` are enemies, defenders and titans; their line ids carry a dot: `<faction>.engage_1`, `<enemy>.<ability>`, `<unit>.bark_1` (text must equal the bark in `assets/allies/*.json`),
+  `<titan>.<moment>` and `<titan>.attack_<attack>`. Ordinary swings and a titan's footsteps and trail stay without words. A new enemy ability, bark, titan or titan attack needs its line; a test names every missing or unused one.
+  `effect` of a speaker bends the voice (`tools/voice/voice_effects.py`: brass machine, giant, echo ...) and is weakened until a recogniser still understands it.
+- What a titan says and when is pure and tested in `game/sim/titan_speech.*` (omen, waking, stages, ritual, lost part, fallen hero, taunt after 20 s of silence, death); its words stand large on screen (`drawTitanSpeech`).
+  `SpeechFloor` ranks all speakers (`Urgency`): a titan's decree cuts in on everybody, foes and allies pause between lines.
 - German game text: short everyday sentences as people say them. Barks react to the moment and keep contractions ("geht's"); townsfolk address heroes with Ihr/Euch. Ability texts use full
   verbs and "mit je X Schaden", never "zu X". Instructions tell the player with "du" what to do; announcements talk to everyone ("Haltet ...").
 
@@ -550,7 +566,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Look and primitives: `game/ui/hud_kit.*` (palette, text roles, panel, bar with damage trail, keycap, ornament);
   sizes are 1080p px times `Kit::u` (`hudScale()/2`, follows the framebuffer height). Screens: `game/hud.cpp`.
   Glyphs (role emblems, attack, dodge, skull): `game/ui/hud_icons.*`; the skills' painted icons are
-  `game/content/skill_icons.*` (baked at the HUD scale by `Game::ensureSkillIcons`).
+  one atlas, `assets/abilities/icons.png` (a row per class, a column per slot), scaled by `game/content/skill_icons.*` (`Game::ensureSkillIcons`; without the file it draws the old flat signs).
+  Each icon is a hand-arranged scene in `tools/blender/icons/ability_icons.py` with the game's own models (`icon_stage.py` lights and renders, `icon_paint.py` paints glow, slashes and strokes): strong diagonal, one subject,
+  dark corners, one colour per class. Repaint with `python -I tools/blender/icons/ability_icons.py --jobs 3` (about a minute; also after remodelling a weapon that is on one). `mm_icons` shows them at HUD size.
 - The bar at the bottom (`game/action_bar.cpp`: stats, class emblem with level and XP ring, skills, health and energy below them, purse) reads its stats from
   `game/sim/hero_stats.*`: green = raised by a buff, red = lowered. Buff maths live only in the `SkillEffects::*Factor()` functions, shared by combat and display.
   Armour, crit chance, crit damage and healing power are class values (`setCombatStats`, classes.cpp); equipment adds nothing. Scripted damage ignores armour and

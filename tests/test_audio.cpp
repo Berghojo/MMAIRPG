@@ -21,10 +21,15 @@
 #include "game/sim/sound_cues.hpp"
 #include "game/sim/world_sounds.hpp"
 #include "tests/shared_map.hpp"
+#include "game/content/ally_defs.hpp"
 #include "game/content/asset_paths.hpp"
+#include "game/content/district_defs.hpp"
+#include "game/content/enemy_defs.hpp"
 #include "game/content/voice_lines.hpp"
 #include "game/sim/npc.hpp"
 #include "game/sim/speech_floor.hpp"
+#include "game/sim/titan_speech.hpp"
+#include "engine/audio/ogg.hpp"
 #include "tests/test.hpp"
 
 using namespace mm;
@@ -1024,16 +1029,33 @@ TEST("Musik: Stimmung folgt der Lage, kurze Kaempfe und Pausen wechseln sie nich
     CHECK(run(calm, 4.0f) == MusicMood::Combat);
     CHECK(run(fight, 0.2f) == MusicMood::Combat);
     CHECK(run(boss, 0.1f) == MusicMood::Boss);
-    CHECK(run(titan, 0.1f) == MusicMood::Titan);
-    CHECK(run(calm, 6.0f) == MusicMood::Titan);
+    CHECK(run(titan, 0.1f) == MusicMood::ThemeInnenstadt);
+    titan.titanFinale = true;
+    CHECK(run(titan, 0.1f) == MusicMood::FinaleInnenstadt);
+    CHECK(run(calm, 6.0f) == MusicMood::FinaleInnenstadt);
     CHECK(run(calm, 2.0f) == MusicMood::City);
+}
+
+TEST("Musik: jeder Titan hat sein eigenes Thema und eins fuer den letzten Abschnitt, notfalls spielt das gemeinsame") {
+    using game::MusicMood;
+    std::set<std::string> themes;
+    for (int map = 0; map < game::MAP_COUNT; ++map) {
+        const MusicMood theme = game::titanTheme(game::MapId(map), false), finale = game::titanTheme(game::MapId(map), true);
+        themes.insert({game::musicFile(theme), game::musicFile(finale)});
+        CHECK_EQ(std::string(game::musicFile(finale)), std::string(game::musicFile(theme)) + "_finale");
+        CHECK(game::standInFor(finale) == theme);
+        CHECK(game::standInFor(theme) == MusicMood::Titan);
+    }
+    CHECK_EQ(int(themes.size()), 2 * game::MAP_COUNT);
+    CHECK(game::standInFor(MusicMood::Boss) == MusicMood::Boss);
 }
 
 TEST("Musik: jede Stimmung hat ein Stueck, das sich lueckenlos wiederholt") {
     for (int mood = 0; mood < int(game::MusicMood::Count); ++mood) {
         std::string error;
         const std::unique_ptr<MusicTrack> track = MusicTrack::load(std::string(MM_MUSIC_DIR) + "/" + game::musicFile(game::MusicMood(mood)) + ".ogg", error);
-        CHECK(track != nullptr);
+        const bool replaced = game::standInFor(game::MusicMood(mood)) != game::MusicMood(mood);
+        CHECK(track != nullptr || replaced);
         if (!track) continue;
         const size_t frames = size_t(track->lengthInFrames()), around = size_t(Mixer::RATE) / 10;
         CHECK(frames > size_t(60 * Mixer::RATE));
@@ -1182,4 +1204,141 @@ TEST("Stimmen: niemand redet dem Helden hinein, ein Ultimate darf frueher rufen"
     floor.update(1.1f);
     CHECK(!floor.claim(Urgency::Strike, 1.0f));
     CHECK(floor.claim(Urgency::Shout, 1.0f));
+}
+
+namespace {
+std::set<std::string> writtenIds(const std::vector<const char*>& endings, const std::string& stem) {
+    std::set<std::string> ids;
+    for (const char* ending : endings) ids.insert(stem + "." + ending);
+    return ids;
+}
+}
+
+TEST("Stimmen: Verteidiger, Gegner und Titanen haben fuer alles, was sie tun, Worte und nichts darueber hinaus") {
+    const game::VoiceCast& cast = game::voiceCast();
+    std::set<std::string> needed;
+    const auto line = [&](const std::string& id) {
+        const auto found = std::find_if(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.id == id; });
+        return found == cast.lines.end() ? nullptr : &*found;
+    };
+    for (const game::AllyUnit& unit : game::allyCatalog().units) {
+        for (size_t k = 0; k < unit.barks.size(); ++k) {
+            const std::string id = unit.id + ".bark_" + std::to_string(k + 1);
+            needed.insert(id);
+            CHECK(line(id) && line(id)->text == unit.barks[k]);
+        }
+        for (const game::AllyAbility& ability : unit.abilities) needed.insert(unit.id + "." + ability.id);
+    }
+    const game::EnemyCatalog& enemies = game::enemyCatalog();
+    for (const game::EnemyFaction& faction : enemies.factions)
+        needed.merge(writtenIds({"engage_1", "engage_2", "engage_3", "engage_4", "triumph_1", "triumph_2", "fear_1", "fear_2"}, faction.id));
+    for (const game::EnemyDef& enemy : enemies.enemies)
+        for (size_t k = 1; k < enemy.abilities.size(); ++k) needed.insert(enemy.id + "." + enemy.abilities[k].id);
+    std::vector<std::string> problems;
+    const game::DistrictCatalog districts = game::loadDistrictCatalog(game::resolveAssetDir("districts"), enemies, problems);
+    CHECK(!districts.districts.empty());
+    for (const game::DistrictDef& district : districts.districts) {
+        const std::string& titan = district.colossus.id;
+        needed.merge(writtenIds({"omen", "wake", "stage_2", "stage_3", "ritual", "ritual_broken", "part", "stagger", "march", "taunt_1", "taunt_2", "taunt_3", "hero_down_1", "hero_down_2", "finale", "dying", "triumph"}, titan));
+        for (size_t k = 0; k < district.colossus.attacks.size(); ++k) {
+            const game::ColossalAttackDef& attack = district.colossus.attacks[k];
+            const bool footstep = attack.pattern == game::ColossalPattern::Stomp || int(k) == district.colossus.wake;
+            if (!footstep) needed.insert(titan + ".attack_" + attack.id);
+        }
+    }
+    int missing = 0;
+    for (const std::string& id : needed)
+        if (!line(id)) std::printf("fehlt: %s\n", id.c_str()), ++missing;
+    CHECK_EQ(missing, 0);
+    for (const game::VoiceLine& l : cast.lines) {
+        if (l.speakers.empty()) continue;
+        if (!needed.count(l.id)) std::printf("wird nie gesagt: %s\n", l.id.c_str());
+        CHECK(needed.count(l.id) == 1);
+        for (const std::string& speaker : l.speakers) CHECK(std::any_of(cast.speakers.begin(), cast.speakers.end(), [&](const auto& s) { return s.cast && s.id == speaker; }));
+    }
+}
+
+TEST("Stimmen: Helden haben je Faehigkeit drei Ausrufe und Worte fuer jeden Augenblick") {
+    const game::VoiceCast& cast = game::voiceCast();
+    using game::HeroMoment;
+    for (int c = 0; c < int(game::ClassId::Count); ++c) {
+        const auto cls = game::ClassId(c);
+        const auto says = [&](const std::string& id) { return std::any_of(cast.lines.begin(), cast.lines.end(), [&](const auto& l) { return l.cls == cls && l.id == id; }); };
+        for (const game::SkillDef& skill : game::classDef(cls).skills)
+            for (int number = 0; number <= game::VARIANTS; ++number) CHECK(says(game::variantLine(skill.key, number)));
+        for (const HeroMoment moment : {HeroMoment::Hurt, HeroMoment::Spree, HeroMoment::Dodge, HeroMoment::Fallen, HeroMoment::Titan, HeroMoment::Victory})
+            for (int number = 0; number < game::momentLines(moment); ++number) CHECK(says(game::momentLine(cls, moment, number)));
+    }
+}
+
+TEST("Stimmen: ein Titan faellt jedem ins Wort, nur ein Ultimate ruft dazwischen") {
+    using game::Urgency;
+    game::SpeechFloor floor;
+    CHECK(floor.claim(Urgency::Foe, 1.0f));
+    CHECK(!floor.claim(Urgency::Foe, 1.0f));
+    CHECK(floor.claim(Urgency::Ally, 1.0f));
+    CHECK(floor.claim(Urgency::Titan, 2.0f));
+    CHECK(!floor.claim(Urgency::Shout, 1.0f));
+    CHECK(!floor.claim(Urgency::Chatter, 1.0f));
+    CHECK(floor.claim(Urgency::Ultimate, 1.0f));
+    CHECK(!floor.claim(Urgency::Titan, 1.0f));
+    CHECK(floor.claim(Urgency::TitanDecree, 3.0f));
+    floor.update(4.1f);
+    CHECK(floor.claim(Urgency::Shout, 1.0f));
+    floor.update(1.1f);
+    CHECK(!floor.claim(Urgency::Titan, 1.0f));
+    floor.update(game::SpeechFloor::TITAN_PAUSE);
+    CHECK(floor.claim(Urgency::Titan, 1.0f));
+    CHECK(!floor.claim(Urgency::Foe, 1.0f));
+}
+
+TEST("Titanrede: vom Vorzeichen bis zum Sturz sagt er zu jedem Wendepunkt das Passende, genau einmal") {
+    game::TitanSpeech speech;
+    game::TitanMoment now;
+    const auto hears = [&](float dt = 0.1f) {
+        const auto words = speech.hear(now, dt);
+        return words ? words->moment : std::string();
+    };
+    CHECK_EQ(hears(), std::string());
+    now.gathering = true;
+    CHECK_EQ(hears(), std::string("omen"));
+    CHECK_EQ(hears(), std::string());
+    now.gathering = false, now.body = 7;
+    CHECK_EQ(hears(), std::string("wake"));
+    now.attack = "entladung", now.attackShown = 3;
+    CHECK_EQ(hears(), std::string("attack_entladung"));
+    now.attackShown = 2;
+    CHECK_EQ(hears(), std::string());
+    now.stage = 1;
+    CHECK_EQ(hears(), std::string("stage_2"));
+    now.ritual = true;
+    CHECK_EQ(hears(), std::string("ritual"));
+    now.ritual = false, now.staggered = true;
+    CHECK_EQ(hears(), std::string("ritual_broken"));
+    now.fallenHeroes = 1;
+    CHECK_EQ(hears(), std::string("hero_down_1"));
+    CHECK_EQ(hears(game::TitanSpeech::TAUNT_AFTER), std::string("taunt_1"));
+    CHECK_EQ(hears(game::TitanSpeech::TAUNT_AFTER), std::string("taunt_2"));
+    now.finale = true;
+    CHECK_EQ(hears(), std::string("finale"));
+    now.dying = true;
+    CHECK_EQ(hears(), std::string("dying"));
+    CHECK_EQ(hears(game::TitanSpeech::TAUNT_AFTER), std::string());
+}
+
+TEST("Titanrede: wer mitten in den Kampf kommt, hoert keine alten Ansagen") {
+    game::TitanSpeech speech;
+    game::TitanMoment now;
+    now.body = 3, now.stage = 2, now.finale = true, now.brokenParts = 2;
+    CHECK(!speech.hear(now, 0.1f));
+    CHECK(!speech.hear(now, 0.1f));
+}
+
+TEST("Stimmen: Aufnahmen als Ogg werden gelesen, fehlende und kaputte Dateien nicht") {
+    SoundBuffer spoken;
+    CHECK(readOgg(game::resolveAssetPath("voice/klinge_w/shadowstep_3_0.ogg"), spoken));
+    CHECK(spoken.size() > size_t(Mixer::RATE) / 2);
+    CHECK(std::any_of(spoken.pcm.begin(), spoken.pcm.end(), [](int16_t sample) { return std::abs(int(sample)) > 3000; }));
+    CHECK(!readOgg("gibt_es_nicht.ogg", spoken));
+    CHECK(!readOgg(game::resolveAssetPath("voice/lines.json"), spoken));
 }

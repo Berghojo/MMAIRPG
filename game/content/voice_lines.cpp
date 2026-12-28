@@ -2,10 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <thread>
 
+#include "engine/audio/ogg.hpp"
 #include "engine/audio/wav.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/json_reader.hpp"
@@ -22,6 +25,7 @@ const NameTable<Sex> SEXES{{"female", Sex::Female}, {"male", Sex::Male}};
 template <typename Entry>
 void readBelonging(const JsonReader& r, Entry& entry) {
     r.flag("townsfolk", entry.townsfolk);
+    if (r.has("speakers") || r.has("cast")) return;
     r.choice("class", entry.cls, CLASSES, !entry.townsfolk);
     if (entry.townsfolk && r.has("class")) r.complain("entweder 'class' oder 'townsfolk'");
 }
@@ -30,6 +34,7 @@ VoiceSpeaker readSpeaker(const JsonReader& r) {
     VoiceSpeaker speaker;
     speaker.id = r.text("id", true);
     readBelonging(r, speaker);
+    r.flag("cast", speaker.cast);
     r.flag("elder", speaker.elder);
     r.choice("sex", speaker.sex, SEXES, true);
     r.text("voice", true);
@@ -44,6 +49,7 @@ VoiceLine readLine(const JsonReader& r) {
     line.text = r.text("text", true);
     line.spoken = r.text("spoken", true);
     readBelonging(r, line);
+    line.speakers = r.texts("speakers");
     r.flag("angry", line.angry);
     return line;
 }
@@ -57,11 +63,29 @@ void addUnique(const JsonReader& r, std::vector<Entry>& all, Entry entry) {
 std::vector<SoundBuffer> readTakes(const std::string& stem) {
     std::vector<SoundBuffer> takes;
     for (int take = 0; take < VoiceLibrary::MAX_TAKES; ++take) {
-        std::vector<float> samples;
-        std::string error;
-        if (!readWav(stem + "_" + std::to_string(take) + ".wav", samples, error)) break;
-        takes.push_back(SoundBuffer::fromFloat(samples));
+        const std::string name = stem + "_" + std::to_string(take);
+        SoundBuffer spoken;
+        if (!readOgg(name + ".ogg", spoken)) {
+            std::vector<float> samples;
+            std::string error;
+            if (!readWav(name + ".wav", samples, error)) break;
+            spoken = SoundBuffer::fromFloat(samples);
+        }
+        takes.push_back(std::move(spoken));
     }
+    return takes;
+}
+
+std::vector<std::vector<SoundBuffer>> readAll(const std::vector<std::string>& stems) {
+    constexpr unsigned MOST_READERS = 12;
+    std::vector<std::vector<SoundBuffer>> takes(stems.size());
+    std::atomic<size_t> next{0};
+    std::vector<std::thread> readers;
+    for (unsigned k = 0; k < std::clamp(std::thread::hardware_concurrency(), 1u, MOST_READERS); ++k)
+        readers.emplace_back([&] {
+            for (size_t i = next++; i < stems.size(); i = next++) takes[i] = readTakes(stems[i]);
+        });
+    for (std::thread& reader : readers) reader.join();
     return takes;
 }
 
@@ -82,9 +106,22 @@ std::string pathLine(const std::string& ability, int direction) {
     return ability + "." + (heals ? REMEDY_PATHS : PATHS)[size_t(direction)];
 }
 
-std::string strikeLine(ClassId cls, int number) {
+namespace {
+std::string classLine(ClassId cls, const char* occasion, int number) {
     static constexpr std::array<const char*, size_t(ClassId::Count)> SPOKEN_BY{"bollwerk", "feldscher", "klinge", "schuetze", "ronin"};
-    return cls >= ClassId::Count ? std::string{} : std::string(SPOKEN_BY[size_t(cls)]) + "_strike_" + std::to_string(number + 1);
+    return cls >= ClassId::Count ? std::string{} : std::string(SPOKEN_BY[size_t(cls)]) + "_" + occasion + "_" + std::to_string(number + 1);
+}
+}
+
+std::string strikeLine(ClassId cls, int number) { return classLine(cls, "strike", number); }
+
+std::string variantLine(const std::string& ability, int number) { return number <= 0 ? ability : ability + "_" + std::to_string(number + 1); }
+
+int momentLines(HeroMoment moment) { return moment == HeroMoment::Hurt || moment == HeroMoment::Spree ? 2 : 1; }
+
+std::string momentLine(ClassId cls, HeroMoment moment, int number) {
+    static constexpr std::array<const char*, 6> OCCASIONS{"hurt", "spree", "dodge", "fallen", "titan", "victory"};
+    return classLine(cls, OCCASIONS[size_t(moment)], number);
 }
 
 VoiceCast parseVoiceCast(const std::string& json, std::vector<std::string>& problems) {
@@ -114,20 +151,32 @@ const VoiceCast& voiceCast() {
 
 void VoiceLibrary::load(const VoiceCast& cast, const std::string& directory, SoundBank& bank) {
     recordings_.clear();
+    cast_.clear();
     if (directory.empty()) return;
+    std::vector<std::pair<const VoiceSpeaker*, const VoiceLine*>> parts;
+    std::vector<std::string> stems;
     for (const VoiceSpeaker& speaker : cast.speakers)
-        for (const VoiceLine& line : cast.lines) {
-            if (!canSay(speaker, line)) continue;
-            std::vector<SoundBuffer> takes = readTakes(directory + "/" + speaker.id + "/" + line.id);
-            if (takes.empty()) continue;
-            recordings_.push_back({speaker, line, {int(bank.sounds.size()), longestSeconds(takes), line.text, line.angry}});
-            bank.sounds.push_back(std::move(takes));
-        }
+        for (const VoiceLine& line : cast.lines)
+            if (canSay(speaker, line)) parts.emplace_back(&speaker, &line), stems.push_back(directory + "/" + speaker.id + "/" + line.id);
+    std::vector<std::vector<SoundBuffer>> recorded = readAll(stems);
+    for (size_t i = 0; i < parts.size(); ++i) {
+        const auto [speaker, line] = parts[i];
+        if (recorded[i].empty()) continue;
+        if (speaker->cast) cast_[line->id].push_back(int(recordings_.size()));
+        recordings_.push_back({*speaker, *line, {int(bank.sounds.size()), longestSeconds(recorded[i]), line->text, line->angry}});
+        bank.sounds.push_back(std::move(recorded[i]));
+    }
+}
+
+std::optional<SpokenLine> VoiceLibrary::castLine(const std::string& id, uint32_t seed) const {
+    const auto found = cast_.find(id);
+    if (found == cast_.end()) return std::nullopt;
+    return recordings_[size_t(found->second[seed % found->second.size()])].spoken;
 }
 
 std::optional<SpokenLine> VoiceLibrary::heroLine(ClassId cls, Sex sex, const std::string& ability) const {
     for (const Recording& r : recordings_)
-        if (!r.speaker.townsfolk && r.speaker.cls == cls && r.speaker.sex == sex && r.line.id == ability) return r.spoken;
+        if (!r.speaker.townsfolk && !r.speaker.cast && r.speaker.cls == cls && r.speaker.sex == sex && r.line.id == ability) return r.spoken;
     return std::nullopt;
 }
 

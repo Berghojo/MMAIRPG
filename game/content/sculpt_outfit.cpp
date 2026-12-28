@@ -12,6 +12,7 @@
 #include "engine/render/simplify.hpp"
 #include "engine/core/rng.hpp"
 #include "game/content/class_sets.hpp"
+#include "game/content/hand_grip.hpp"
 #include "game/content/items.hpp"
 #include "game/content/meshes.hpp"
 #include "game/content/relic_looks.hpp"
@@ -2633,7 +2634,7 @@ WeldedWeapon weld(const ModelParts& m) {
     }
     return w;
 }
-constexpr float WEAPON_CREASE_DEGREES = 40.0f;
+constexpr float WEAPON_CREASE_DEGREES = 24.0f;
 
 bool authoredAt(const WeldedChain& chain, int lod) { return lod > 0 && size_t(lod - 1) < chain.farther.size(); }
 
@@ -2669,6 +2670,10 @@ std::array<mm::MeshData, CHARACTER_LODS> weaponLods(const WeldedChain& part, dou
 }  // namespace
 
 namespace {
+void layInPalm(Sculptor& S, size_t first, int side) {
+    for (size_t i = first; i < S.rigid.size(); ++i) S.rigid[i].local = Mat4::translate(gripInPalm(side)) * S.rigid[i].local;
+}
+
 const ModelAsset* scabbardOf(const char* set) {
     static const std::string SCABBARD = "great_katana_scabbard.mmm";
     const auto cached = [](const std::string& path) {
@@ -2725,10 +2730,12 @@ void attachWeapons(Sculptor& S) {
     size_t first = S.rigid.size();
     attachModel(rh, mainHand, weldedMain, 1);
     if (size_t(S.look.weapon()) < std::size(WEAPON_STOW)) stow(S, first, WEAPON_STOW[size_t(S.look.weapon())]);
+    if (S.look.weapon() != Weapon::Rifle) layInPalm(S, first, 1);
     if (S.look.weapon() == Weapon::GreatKatana) attachScabbard(S, first, set);
     first = S.rigid.size();
     attachModel(off == Offhand::Cleaver ? lh : r.foreArm[0], offHand, weldedOff, 2);
     if (size_t(off) < std::size(OFFHAND_STOW)) stow(S, first, OFFHAND_STOW[size_t(off)]);
+    if (off == Offhand::Cleaver) layInPalm(S, first, 0);
     const auto attachOrnament = [&](EquipSlot slot, uint8_t hand, const char* piece, int embellishment) {
         const std::optional<RelicLook> shown = relicIn(S.look, slot);
         if (!shown || shown->embellishment < embellishment) return;

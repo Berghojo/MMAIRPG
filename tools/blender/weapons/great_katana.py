@@ -4,29 +4,28 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from mm_kit import Model, arguments, blade, box, frame, new_scene, preview, ring, save_and_export, \
+from mm_blade import FAR_SECTION, MIDDLE_SECTION, NEAR_SECTION, forged
+from mm_kit import Model, arguments, box, frame, new_scene, preview, ring, save_and_export, \
     sweep, translate, tube
 from mm_steam import GRIP_Y, gear, grip_wrap, pommel, rivet, steam_cylinder
 
 LODS = [
-    {"along": 30, "round": 18, "fine": 8, "detail": True, "rich": True},
-    {"along": 14, "round": 10, "fine": 5, "detail": True, "rich": False},
-    {"along": 6, "round": 6, "fine": 4, "detail": False, "rich": False},
+    {"along": 30, "round": 18, "fine": 8, "detail": True, "rich": True, "section": NEAR_SECTION},
+    {"along": 14, "round": 10, "fine": 5, "detail": True, "rich": False, "section": MIDDLE_SECTION},
+    {"along": 6, "round": 6, "fine": 4, "detail": False, "rich": False, "section": FAR_SECTION},
 ]
 
 BLADE_START = 0.1
 BLADE_LENGTH = 1.2
 CURVE_RISE = 0.2
-BASE_WIDTH = 0.058
-BELLY = 0.026
+BASE_WIDTH = 0.060
+BELLY = 0.016
 TIP_SHARE = 0.13
 EDGE_SHARE = 0.6
-SPINE_HALF = 0.0062
-EDGE_HALF = 0.0008
+BLADE_HALF = 0.0092
 GUARD_Z = 0.082
 GUARD_RADIUS = 0.062
 GRIP_BACK = -0.33
-BREATH_LAMPS = 3
 
 
 def smoothstep(a, b, x):
@@ -59,49 +58,30 @@ def outline(d):
     body = 1.0 - TIP_SHARE
     edge = [(station(body * k / n), edge_y(body * k / n)) for k in range(n + 1)]
     point = (station(1.0), spine_y(1.0) + 0.006)
-    tip = []
-    for k in range(1, 5 if d["detail"] else 2):
-        t = k / (5 if d["detail"] else 2)
-        z = edge[-1][0] + (point[0] - edge[-1][0]) * t
-        y = edge[-1][1] + (point[1] - edge[-1][1]) * t ** 1.7
-        tip.append((z, y))
-    spine = [(station(k / n), spine_y(k / n)) for k in range(n - 1, -1, -1)]
-    return edge + tip + [point] + spine
-
-
-def half_thickness(z, y):
-    t = min(1.0, max(0.0, (z - BLADE_START) / BLADE_LENGTH))
-    across = (y - edge_y(t)) / width(t)
-    taper = 1.0 - 0.45 * smoothstep(0.8, 1.0, t)
-    return EDGE_HALF + (SPINE_HALF - EDGE_HALF) * smoothstep(0.0, 0.7, across) * taper
+    rounds = 6 if d["detail"] else 2
+    for k in range(1, rounds):
+        t = k / rounds
+        edge.append((edge[n][0] + (point[0] - edge[n][0]) * t, edge[n][1] + (point[1] - edge[n][1]) * t ** 1.7))
+    return edge + [point], [(station(k / n), spine_y(k / n)) for k in range(n)]
 
 
 def blade_iron(model, d):
-    model.add("blade", "METAL", blade(outline(d), (), half_thickness))
+    edge, spine = outline(d)
+    model.add("blade", "METAL", forged(edge, spine, BLADE_HALF, d["section"]))
     collar = [box((0, GRIP_Y, BLADE_START + 0.018), (0.0098, 0.034, 0.024), 0.003 if d["detail"] else 0.0, 1)]
     model.add("habaki", "TRIM", collar)
 
 
 def inlay(model, d):
-    if not d["detail"]:
+    """Three brass studs in the fuller close to the guard; the rest of the blade is bare steel."""
+    if not d["rich"]:
         return
-    n = 22 if d["rich"] else 8
-    line, marks = [], []
+    marks = []
     for side in (1, -1):
-        for k in range(n):
-            t0, t1 = 0.05 + 0.76 * k / n, 0.05 + 0.76 * (k + 1) / n
-            tm = (t0 + t1) / 2
-            y = edge_y(tm) + 0.74 * width(tm)
-            slope = math.atan2(2 * CURVE_RISE * tm, BLADE_LENGTH)
-            x = side * (half_thickness(station(tm), y) + 0.0005)
-            place = frame((x, y, station(tm)), (0, math.sin(slope), math.cos(slope)))
-            line.append(box((0, 0, 0), (0.0009, 0.0055, 0.52 * BLADE_LENGTH * (t1 - t0)), 0.0, 1, place))
-            if d["rich"] and k % 2 == 0:
-                spot = (x + side * 0.0008, y, station(tm))
-                marks.append(rivet(spot, (side, 0, 0), 0.0042, 6))
-    model.add("blade_line", "TRIM", line)
-    if marks:
-        model.add("blade_marks", "METAL", marks)
+        for k in range(3):
+            t = 0.10 + 0.045 * k
+            marks.append(rivet((side * BLADE_HALF * 0.55, edge_y(t) + 0.59 * width(t), station(t)), (side, 0, 0), 0.0055, 6))
+    model.add("blade_marks", "TRIM", marks)
 
 
 def guard(model, d):
@@ -147,16 +127,10 @@ def grip(model, d):
 
 
 def aether(model, d):
-    glow = []
     y = GRIP_Y + 0.052
-    for k in range(BREATH_LAMPS):
-        t = 0.055 + 0.052 * k
-        for side in (1, -1):
-            spot = edge_y(t) + 0.42 * width(t)
-            glow.append(box((side * (half_thickness(station(t), spot) + 0.0012), spot, station(t)), (0.0014, 0.0065, 0.022), 0.0, 1))
-    glow.append(tube(0.0105, BLADE_START + 0.012, BLADE_START + 0.082, d["round"], 0.002 if d["detail"] else 0.0, translate(0, y, 0)))
+    glow = tube(0.0085, BLADE_START + 0.012, BLADE_START + 0.062, d["round"], 0.002 if d["detail"] else 0.0, translate(0, y, 0))
     model.add("aether", "GLOW", glow)
-    caps = [tube(0.0135, z - 0.006, z + 0.006, d["round"], 0.0, translate(0, y, 0)) for z in (BLADE_START + 0.01, BLADE_START + 0.084)]
+    caps = [tube(0.0135, z - 0.006, z + 0.006, d["round"], 0.0, translate(0, y, 0)) for z in (BLADE_START + 0.01, BLADE_START + 0.064)]
     caps.append(box((0, GRIP_Y + 0.034, BLADE_START + 0.012), (0.006, 0.014, 0.008), 0.0, 1))
     model.add("vial_caps", "TRIM", caps)
     if d["detail"]:

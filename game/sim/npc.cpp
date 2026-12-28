@@ -70,7 +70,7 @@ const Lines LINES[] = {
                             "Frisches Oel fuer Mensch und Maschine!", "Brillen! Okulare! Monokel!", "Heisser Russtee, frisch gebrueht!"}},
     {NpcTrigger::Flee, -1, {"Hilfe! Wachen!", "Lauft! Schnell!", "Sie sind in der Stadt!", "Bloss weg hier!", "Oh nein, nicht schon wieder!"}},
     {NpcTrigger::Flee, int(NpcRole::Porter), {"GEFAHR ERKANNT. RUECKZUG.", "ALARM! ALARM!"}},
-    {NpcTrigger::Engage, -1, {"Im Namen der Stadtwache!", "Halt! Keinen Schritt weiter!", "Fuer die Stadt!", "Raus aus meiner Stadt!"}},
+    {NpcTrigger::Engage, -1, {"Im Namen der Stadtwache!", "Halt! Keinen Schritt weiter!", "Fuer die Stadt!", "Raus aus meiner Stadt!", "Zu den Waffen!", "Nicht in meinem Viertel!", "Schilde hoch, Knueppel raus!", "Das ist Ruhestoerung!"}},
     {NpcTrigger::Investigate, -1, {"Was war das?", "Da wird gekaempft! Mir nach!", "Ich seh mal nach."}},
     {NpcTrigger::Lamp, -1, {"So, jetzt sieht man wieder was.", "Schon wieder Nacht...", "Brenn schoen, Kleine.", "Auf zur naechsten Laterne."}},
     {NpcTrigger::Beg, -1, {"Eine Muenze, bitte...", "Habt Ihr was uebrig?", "Vergelt's Gott."}},

@@ -54,11 +54,14 @@ void Game::updateMusic(float dt) {
     now.fighting = hero.combatTime < IN_COMBAT_SECONDS;
     now.boss = now.fighting && fightsBoss();
     now.titan = colossusHudShown();
+    now.titanFinale = sim_->colossus().finale;
     musicDirector_.update(now, dt);
     if (int(musicDirector_.mood()) == musicPlaying_) return;
     if (musicPlaying_ == MusicPlayer::SILENCE) mixer_.setBusVolume(Bus::Music, MUSIC_LEVEL);
     musicPlaying_ = int(musicDirector_.mood());
-    music_.play(musicPlaying_, musicDirector_.fadeSeconds());
+    MusicMood heard = musicDirector_.mood();
+    while (!music_.has(int(heard)) && standInFor(heard) != heard) heard = standInFor(heard);
+    music_.play(int(heard), musicDirector_.fadeSeconds());
 }
 
 void Game::playInterface(Sfx sound, float gain) {
@@ -107,7 +110,7 @@ void Game::voiceEvent(const CombatEvent& e) {
         case CombatEvent::Swing:
             if (!attacker) return;
             if (!shoutAtStrike(*attacker, e)) speakAs(*attacker, HeroVoice::Effort, SWING_VOICE_CHANCE);
-            cryAs(*attacker, FoeVoice::Attack, FOE_SWING_CHANCE);
+            if (!foeTaunts(*attacker)) cryAs(*attacker, FoeVoice::Attack, FOE_SWING_CHANCE);
             return;
         case CombatEvent::Skill:
             if (attacker && !shoutFor(*attacker, e.skill)) speakAs(*attacker, e.skill == ULTIMATE ? HeroVoice::Shout : HeroVoice::Effort, SKILL_VOICE_CHANCE);
@@ -117,6 +120,7 @@ void Game::voiceEvent(const CombatEvent& e) {
             return;
         case CombatEvent::Hit:
             if (!target) return;
+            heroHurt(*target);
             speakAs(*target, HeroVoice::Pain, PAIN_VOICE_CHANCE);
             cryAs(*target, FoeVoice::Pain, FOE_PAIN_CHANCE);
             return;
@@ -124,6 +128,10 @@ void Game::voiceEvent(const CombatEvent& e) {
             if (!target) return;
             speakAs(*target, HeroVoice::Death, 1.0f);
             cryAs(*target, FoeVoice::Death, 1.0f);
+            speakOfDeath(*target, attacker);
+            return;
+        case CombatEvent::PerfectDodge:
+            if (target) heroDodged(*target);
             return;
         default: return;
     }
@@ -254,6 +262,7 @@ void Game::warnOfAbility(const Actor& foe, int before) {
     const EnemyDef* def = sim_->enemyDef(foe);
     Sfx sound;
     if (!def || !foe.alive() || foe.enemy.ability < 0 || foe.enemy.ability == before) return;
+    foeCallsAbility(foe, *def, foe.enemy.ability);
     if (!enemyWarning(def->abilities[size_t(foe.enemy.ability)].kind, sound)) return;
     PlayParams p;
     p.gain = def->towering() ? 0.9f : 0.7f;

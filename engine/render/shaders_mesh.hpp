@@ -914,7 +914,6 @@ void paintTooling(inout Surface s) {
   float lit = clamp(relief.y - smoothNormal.y, -0.5, 0.5);
   s.albedo = mix(s.albedo, tooled.albedo * mix(0.45, 1.0, groove) * (1.0 + 0.9 * lit), PAINTED_TOOLING);
 }
-/** Large soft blotches, dirt that gathers towards creases, and edges worn unevenly down to a lighter tone. */
 /** Blood under painted skin: a warm edge where light turns to shade and a soft bloom towards the outline. */
 void livingSkin(Surface s, vec3 wp, inout vec3 direct, inout vec3 ambient) {
   float towards = dot(s.N, u_sunDir.xyz);
@@ -923,12 +922,42 @@ void livingSkin(Surface s, vec3 wp, inout vec3 direct, inout vec3 ambient) {
   direct += s.albedo * vec3(0.95, 0.30, 0.16) * u_sunColor.rgb * (turning * 0.045);
   ambient += s.albedo * vec3(1.0, 0.62, 0.50) * skyRadiance(s.N, 4.0) * (u_fog.w * rim * 0.30 * s.ao);
 }
+const vec3 TARNISH_WARM = vec3(0.34, 0.30, 0.22), TARNISH_COLD = vec3(0.42, 0.38, 0.36), VERDIGRIS = vec3(0.10, 0.19, 0.15);
+const float SCRATCH_LIGHT = 0.55, DENT_DEPTH = 0.055, WORN_METAL_ROUGH = 0.46, TARNISHED_ROUGH = 0.80, RUBBED_ROUGH = 0.30;
+/** Thin strokes along one direction, broken off here and there; they fade before they get finer than a pixel. */
+float scratches(vec2 p, float turn, float pixel) {
+  float c = cos(turn), sn = sin(turn);
+  vec2 q = vec2(c * p.x - sn * p.y, sn * p.x + c * p.y);
+  float line = smoothstep(0.42, 0.62, th_noised(vec2(q.x * 420.0, q.y * 11.0 + turn * 7.0)).x);
+  return line * smoothstep(0.05, 0.35, th_noised(q * 23.0 + turn * 31.0).x) * (1.0 - smoothstep(0.0010, 0.0035, pixel));
+}
+/** Metal that has been to war: tarnish in the hollows, rubbed bright edges, scratches and shallow dents. */
+void wearMetal(inout Surface s, float edge, float crease) {
+  vec3 side = abs(normalize(v_triN));
+  vec2 p = side.x > max(side.y, side.z) ? v_tri.zy : side.y > side.z ? v_tri.xz : v_tri.xy;
+  float pixel = length(fwidth(v_tri));
+  float broad = th_noised(p * 9.0 + v_tri.yz * 3.0).x, fine = th_noised(p * 41.0 + 5.0).x;
+  float tarnish = clamp(smoothstep(-0.35, 0.55, broad + 0.45 * fine + 0.7 * crease) - 0.8 * edge, 0.0, 1.0);
+  float warm = smoothstep(1.4, 2.2, s.albedo.r / max(s.albedo.b, 0.02));
+  s.albedo *= mix(vec3(1.0), mix(TARNISH_COLD, TARNISH_WARM, warm), 0.62 * tarnish);
+  s.albedo = mix(s.albedo, VERDIGRIS, warm * 0.55 * smoothstep(0.35, 0.85, crease + 0.35 * fine));
+  float cuts = max(scratches(p, 0.45, pixel), scratches(p, 2.05, pixel));
+  s.albedo = mix(s.albedo, s.albedo * 2.1 + 0.035, cuts * SCRATCH_LIGHT);
+  s.rough = clamp(mix(mix(WORN_METAL_ROUGH, TARNISHED_ROUGH, tarnish), RUBBED_ROUGH, clamp(edge, 0.0, 1.0)) + 0.10 * fine, 0.25, 0.95);
+}
+vec3 dentedNormal(vec3 N) {
+  vec2 broad = th_noised(v_tri.xy * 17.0 + v_tri.z * 13.0).yz, fine = th_noised(v_tri.zy * 47.0 + v_tri.x * 29.0).yz;
+  return normalize(N + DENT_DEPTH * (vec3(broad, broad.x - broad.y) + 0.5 * vec3(fine.y, fine.x, -fine.x)));
+}
+/** Large soft blotches, dirt that gathers towards creases, and edges worn unevenly down to a lighter tone. */
 void paintMaterial(inout Surface s, int type) {
   if (type >= 2 && v_surface.x >= 0.0) paintTooling(s);
   float blotch = th_noised(v_tri.xy * 11.0 + v_tri.z * 9.0).x;
   float worn = 0.5 + 0.5 * th_noised(v_tri.zy * 34.0 + v_tri.x * 27.0).x;
   float edge = smoothstep(0.30, 0.75, v_curv) * mix(0.45, 1.25, worn);
   float crease = clamp((1.0 - v_ao) * 1.5, 0.0, 1.0);
+  if (type == 2) wearMetal(s, edge, crease);
+  if (type == 3) s.rough = max(s.rough, mix(0.62, 0.85, worn));
   s.albedo *= brushTone(v_tri) * mix(type < 2 ? PAINTED_CLOTH_GRIME : PAINTED_GRIME, vec3(1.0), smoothstep(-0.75, 0.25, blotch - 0.35 * crease));
   s.albedo *= mix(PAINTED_LEG_SHADE, vec3(1.0), smoothstep(0.15, 1.25, v_tri.y));
   s.albedo = mix(s.albedo, min(s.albedo * 1.9 + vec3(0.030, 0.022, 0.014), vec3(0.92)), edge * PAINTED_EDGE_LIGHT);
@@ -984,6 +1013,19 @@ void paintAfterimage(vec3 N) {
   o_gbuf = vec4(N, 1.0);
   o_vel = vec2(0.0);
 }
+/** Aether behind glass: a deep coloured body with slow bright wisps, darker towards the rim, instead of an evenly lit tube. */
+vec3 aetherInGlass(vec3 N) {
+  vec3 colour = v_albedoRough.rgb;
+  float facing = clamp(dot(N, normalize(u_camPos.xyz - v_world)), 0.0, 1.0);
+  float drift = u_time * 0.35;
+  float cloud = th_noised(vec2(v_tri.z * 16.0 - drift, (v_tri.x + v_tri.y) * 22.0 + v_tri.z * 5.0)).x;
+  float wisp = 1.0 - abs(th_noised(vec2(v_tri.z * 27.0 - 2.2 * drift, (v_tri.y - v_tri.x) * 40.0 + 1.6 * cloud)).x);
+  float bright = pow(clamp(wisp, 0.0, 1.0), 5.0) * (0.55 + 0.45 * cloud) * facing;
+  float brightest = max(colour.r, max(colour.g, colour.b));
+  vec3 deep = colour * colour / max(brightest, 0.05);
+  vec3 hot = mix(colour, vec3(1.0), 0.45 * smoothstep(0.65, 0.9, brightest));
+  return v_material.y * mix(deep * (0.07 + 0.20 * facing + 0.09 * cloud), hot, 0.60 * bright);
+}
 const int ICE_BODY = 14;
 void paintIceBody(vec3 N) {
   vec3 toEye = normalize(u_camPos.xyz - v_world), sun = normalize(u_sunDir.xyz);
@@ -1026,13 +1068,7 @@ void main() {
     return;
   }
   s.emissive = v_albedoRough.rgb * v_material.y;
-  if (type == 0 && v_material.y > 0.5) {
-    float core = pow(clamp(dot(N, normalize(u_camPos.xyz - v_world)), 0.0, 1.0), 1.6);
-    float brightest = max(v_albedoRough.r, max(v_albedoRough.g, v_albedoRough.b));
-    float whiteCore = 0.72 * smoothstep(0.65, 0.9, brightest);
-    vec3 coreTint = mix(v_albedoRough.rgb, mix(v_albedoRough.rgb, vec3(1.0), whiteCore), core);
-    s.emissive = coreTint * v_material.y * (0.55 + 0.85 * core);
-  }
+  if (type == 0 && v_material.y > 0.5) s.emissive = aetherInGlass(N);
   float curv = surfaceCurvature(N);
   g_styleEdgeMask = type == 2 || type == 3 || type == 6 ? 1.0 : type == 1 ? 0.3 : type == 0 ? 0.5 : 0.0;
   g_styleRimMask = type == 5 || type == 7 ? 0.0 : 1.0;
@@ -1351,6 +1387,7 @@ void main() {
   if (type >= 1 && type <= 3 && !painted) conceptWear(s, type, curv, N);
   if (type <= 3 && painted) paintMaterial(s, type);
   s.N = !painted ? styleNormal(N) : (type == 4 || type == 11) && dot(paintedForm, paintedForm) > 0.0 ? normalize(paintedForm) : paintedNormal(type);
+  if (painted && type == 2) s.N = dentedNormal(s.N);
   if (painted && type == 9) g_styleRimMask = PAINTED_HAIR_RIM;
   if (painted && (type == 4 || type == 10 || type == 11)) g_styleRimMask = 0.0;
   s.albedo = calmed(standing, s.albedo);

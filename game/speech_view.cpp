@@ -14,10 +14,10 @@ namespace {
 constexpr float MOUTH_HEIGHT = 1.6f, BUBBLE_HEIGHT = 2.25f;
 constexpr float SHOUT_CHANCE = 0.85f, COMPANION_SHOUT_CHANCE = 0.25f, COMPANION_ULTIMATE_CHANCE = 0.6f;
 constexpr float STRIKE_CHANCE = 0.45f, COMPANION_STRIKE_CHANCE = 0.08f;
-constexpr float PATH_LINE_SHARE = 0.65f, SWAP_SHOUT_CHANCE = 0.8f, SHATTER_SHOUT_CHANCE = 0.25f, PARRY_SHOUT_CHANCE = 0.4f;
+constexpr float PATH_LINE_SHARE = 0.5f, SWAP_SHOUT_CHANCE = 0.8f, SHATTER_SHOUT_CHANCE = 0.25f, PARRY_SHOUT_CHANCE = 0.4f;
 constexpr float SHOUT_GAIN = 0.95f, COMPANION_GAIN = 0.65f, SHOUT_METRES = 40.0f, SHOUT_PRIORITY = 5.0f, SHOUT_DUCK = 0.35f;
 constexpr float SCOLDING_GAIN = 0.95f, CHATTER_GAIN = 0.6f, CHATTER_METRES = 32.0f, CHATTER_PRIORITY = 1.5f;
-constexpr float WORDS_LINGER = 1.0f, FADE_IN_RATE = 8.0f, FADE_OUT_RATE = 3.0f;
+constexpr float WORDS_LINGER = 1.0f, TITAN_WORDS_LINGER = 1.4f, FADE_IN_RATE = 8.0f, FADE_OUT_RATE = 3.0f;
 
 float shoutChance(bool own, bool ultimate) {
     if (own) return ultimate ? 1.0f : SHOUT_CHANCE;
@@ -36,7 +36,9 @@ bool Game::shoutFor(const Actor& hero, int skill) {
     const std::string onPath = pathLine(sk.key, strongestDirection(sk));
     const bool special = float(fx_.range(0, 1)) < PATH_LINE_SHARE && voices_.heroLine(hero.cls, lookSex(hero.look), onPath);
     const bool ultimate = skill == SKILL_SLOTS - 1;
-    return shout(hero, special ? onPath : sk.key, shoutChance(hero.id == sim_->player().id, ultimate), ultimate ? Urgency::Ultimate : Urgency::Shout);
+    const std::string plain = variantLine(sk.key, std::min(int(fx_.range(0, float(1 + VARIANTS))), VARIANTS));
+    const std::string& words = special ? onPath : voices_.heroLine(hero.cls, lookSex(hero.look), plain) ? plain : sk.key;
+    return shout(hero, words, shoutChance(hero.id == sim_->player().id, ultimate), ultimate ? Urgency::Ultimate : Urgency::Shout);
 }
 
 /** The last blow of a basic combo, or a rifle letting off steam after its last shot, earns a battle cry. */
@@ -74,24 +76,29 @@ bool Game::shout(const Actor& hero, const std::string& name, float chance, Urgen
     p.duck = own ? SHOUT_DUCK : 0.0f;
     voiceGate_.hush(hero.id);
     voiceGate_.speak(hero.id, line->seconds);
-    heroSpeech_ = {mixer_.play(line->sound, hero.anim.pos + Vec3{0, MOUTH_HEIGHT, 0}, p), hero.id, line->text, 0, line->seconds};
+    speech_[size_t(SpeechChannel::Hero)] = {mixer_.play(line->sound, hero.anim.pos + Vec3{0, MOUTH_HEIGHT, 0}, p), hero.id, line->text, 0, line->seconds};
     return true;
 }
 
 void Game::breakOffSpeech(int hero) {
-    if (heroSpeech_.hero != hero || heroSpeech_.words.empty()) return;
-    mixer_.stop(heroSpeech_.voice);
+    Speech& speech = speech_[size_t(SpeechChannel::Hero)];
+    if (speech.speaker != hero || speech.words.empty()) return;
+    mixer_.stop(speech.voice);
     speechFloor_.heroFallsSilent();
-    heroSpeech_ = {};
+    speech = {};
 }
 
 void Game::updateSpeech(float dt) {
     speechFloor_.update(dt);
-    if (heroSpeech_.words.empty()) return;
-    heroSpeech_.age += dt;
-    const Actor* hero = sim_->find(heroSpeech_.hero);
-    if (hero && heroSpeech_.age < heroSpeech_.seconds) mixer_.setPosition(heroSpeech_.voice, hero->anim.pos + Vec3{0, MOUTH_HEIGHT, 0});
-    if (!hero || heroSpeech_.age > heroSpeech_.seconds + WORDS_LINGER) heroSpeech_ = {};
+    for (size_t channel = 0; channel < speech_.size(); ++channel) {
+        Speech& speech = speech_[channel];
+        if (speech.words.empty()) continue;
+        speech.age += dt;
+        const bool titan = SpeechChannel(channel) == SpeechChannel::Titan;
+        const Actor* speaker = sim_->find(speech.speaker);
+        if (!titan && speaker && speech.age < speech.seconds) mixer_.setPosition(speech.voice, speaker->anim.pos + Vec3{0, MOUTH_HEIGHT * speaker->anim.scale, 0});
+        if ((!speaker && !titan) || speech.age > speech.seconds + (titan ? TITAN_WORDS_LINGER : WORDS_LINGER)) speech = {};
+    }
 }
 
 void Game::speakInTown() {
@@ -111,12 +118,15 @@ void Game::speakInTown() {
     }
 }
 
-void Game::drawHeroSpeech(const hud::Kit& K) const {
-    const Actor* hero = heroSpeech_.words.empty() ? nullptr : sim_->find(heroSpeech_.hero);
-    float x = 0, y = 0;
-    if (!hero || !camera_.worldToScreen(hero->anim.pos + Vec3{0, BUBBLE_HEIGHT * hero->anim.scale, 0}, x, y)) return;
-    const float left = heroSpeech_.seconds + WORDS_LINGER - heroSpeech_.age;
-    K.speechBubble(heroSpeech_.words, x, y, std::clamp(std::min(heroSpeech_.age * FADE_IN_RATE, left * FADE_OUT_RATE), 0.0f, 1.0f));
+void Game::drawSpeech(const hud::Kit& K) const {
+    for (const SpeechChannel channel : {SpeechChannel::Ally, SpeechChannel::Foe, SpeechChannel::Hero}) {
+        const Speech& speech = speech_[size_t(channel)];
+        const Actor* speaker = speech.words.empty() ? nullptr : sim_->find(speech.speaker);
+        float x = 0, y = 0;
+        if (!speaker || !camera_.worldToScreen(speaker->anim.pos + Vec3{0, BUBBLE_HEIGHT * speaker->anim.scale, 0}, x, y)) continue;
+        const float left = speech.seconds + WORDS_LINGER - speech.age;
+        K.speechBubble(speech.words, x, y, std::clamp(std::min(speech.age * FADE_IN_RATE, left * FADE_OUT_RATE), 0.0f, 1.0f));
+    }
 }
 
 }

@@ -57,6 +57,7 @@
 #include "game/sim/music_director.hpp"
 #include "game/content/voice_lines.hpp"
 #include "game/sim/speech_floor.hpp"
+#include "game/sim/titan_speech.hpp"
 #include "game/sim/world_sounds.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
@@ -992,12 +993,31 @@ private:
     void soundWall(const WallCue& cue, mm::Vec3 at, float gain);
     void soundImpact(const CombatEvent& shot, const Actor* shooter);
     void soundWallBlow(float dt);
-    struct HeroSpeech {
+    enum class SpeechChannel : uint8_t { Hero, Foe, Ally, Titan, Count };
+    struct Speech {
         mm::Mixer::Handle voice = 0;
-        int hero = 0;
+        int speaker = 0;
         std::string words;
         float age = 0, seconds = 0;
     };
+    struct BattleSpeech {
+        float engageRest = 0, hurtRest = 0, spreeRest = 0, sinceKill = 0, answerIn = 0;
+        HeroMoment answer = HeroMoment::Titan;
+        int kills = 0;
+    };
+    bool castSpeaks(SpeechChannel channel, const Actor& speaker, const std::string& id, float chance);
+    bool foeCallsAbility(const Actor& foe, const EnemyDef& def, int ability);
+    bool foeTaunts(const Actor& foe);
+    const Actor* comradeOf(const Actor& fallen) const;
+    void speakOfDeath(const Actor& fallen, const Actor* killer);
+    bool heroRemarks(const Actor& hero, HeroMoment moment, float chance);
+    void heroHurt(const Actor& hero);
+    void heroDodged(const Actor& hero);
+    void defendersSpeak();
+    TitanMoment titanMoment(const DistrictDef& def) const;
+    void titanSpeaks(const DistrictDef& def, const TitanWords& words);
+    void updateBattleSpeech(float dt);
+    void drawTitanSpeech(const hud::Kit& K, int w, int h) const;
     void loadVoices();
     bool shoutFor(const Actor& hero, int skill);
     bool shout(const Actor& hero, const std::string& line, float chance, Urgency urgency);
@@ -1007,10 +1027,12 @@ private:
     void breakOffSpeech(int hero);
     void updateSpeech(float dt);
     void speakInTown();
-    void drawHeroSpeech(const hud::Kit& K) const;
+    void drawSpeech(const hud::Kit& K) const;
     VoiceLibrary voices_;
     SpeechFloor speechFloor_;
-    HeroSpeech heroSpeech_;
+    std::array<Speech, size_t(SpeechChannel::Count)> speech_;
+    BattleSpeech battleSpeech_;
+    TitanSpeech titanSpeech_;
     mm::MusicPlayer music_;
     MusicDirector musicDirector_;
     int musicPlaying_ = mm::MusicPlayer::SILENCE;

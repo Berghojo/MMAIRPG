@@ -5,10 +5,13 @@ import re
 import unicodedata
 from pathlib import Path
 
+import librosa
 import numpy as np
 import soundfile as sf
 import torch
 from scipy.signal import butter, resample_poly, sosfiltfilt
+
+from voice_effects import weakened, with_effect
 
 ROOT = Path(__file__).resolve().parents[2]
 VOICES = ROOT / 'assets' / 'voice'
@@ -17,11 +20,16 @@ DESIGNER = 'Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign'
 SPEAKER = 'Qwen/Qwen3-TTS-12Hz-1.7B-Base'
 LISTENER = 'openai/whisper-small'
 GAME_RATE = 48000
-LOUDNESS = {'hero': -14.0, 'townsfolk': -18.0, 'scolding': -15.0}
+LOUDNESS = {'hero': -14.0, 'cast': -14.0, 'townsfolk': -18.0, 'scolding': -15.0}
+CAST_TRIES, CAST_TAKES = 4, 1
+EFFECT_STRENGTHS = (1.0, 0.75, 0.5, 0.3)
 PEAK = 0.89
 SECONDS_PER_LETTER = (0.03, 0.16)
 LONGEST_EXTRA = 0.6
-UNDERSTOOD = 0.8
+UNDERSTOOD, CLEAR = 0.8, 0.9
+FORCE_SLACK, PITCH_SHARE = 2.0, 0.8
+PITCH_WEIGHT = 0.3
+VOICE_RANGE, PITCH_RATE = (60, 700), 16000
 NATIVE = 0.95
 ACCENT_WEIGHT = 0.3
 EFFORT_WEIGHT = 0.03
@@ -77,6 +85,21 @@ def effort(samples, rate):
     pitch = np.fft.rfftfreq(len(samples), 1 / rate)
     chest, shout = (np.sum(spectrum[(pitch >= low) & (pitch < high)]) for low, high in (CHEST_BAND, SHOUT_BAND))
     return 10 * np.log10((shout + 1e-12) / (chest + 1e-12))
+
+
+def pitch_of(samples, rate):
+    heard = resample_poly(np.asarray(samples, dtype=np.float32), PITCH_RATE // 100, rate // 100)
+    pitch, voiced, _ = librosa.pyin(heard, fmin=VOICE_RANGE[0], fmax=VOICE_RANGE[1], sr=PITCH_RATE, frame_length=1024, hop_length=512)
+    return float(np.median(pitch[voiced])) if voiced.any() else 0.0
+
+
+class BattleCry:
+    def __init__(self, reference):
+        samples, rate = sf.read(reference)
+        self.effort, self.pitch = effort(samples, rate), pitch_of(samples, rate)
+
+    def matches(self, force, pitch):
+        return force >= self.effort - FORCE_SLACK and pitch >= PITCH_SHARE * self.pitch
 
 
 def raised_reference(speaker, mood):
@@ -173,7 +196,22 @@ def paced(samples, rate, text):
 
 
 def can_say(speaker, line):
+    if 'speakers' in line or speaker.get('cast'):
+        return speaker['id'] in line.get('speakers', ())
     return speaker.get('class') == line.get('class')
+
+
+def disguised(samples, rate, effect, spoken, listener):
+    for strength in EFFECT_STRENGTHS:
+        changed = with_effect(samples, rate, weakened(effect, strength))
+        share = listener.understood(changed, rate, spoken)[0]
+        if share >= CLEAR:
+            return changed, share
+    return samples, listener.understood(samples, rate, spoken)[0]
+
+
+def recorded(folder, line):
+    return [take for kind in ('wav', 'ogg') for take in folder.glob(f"{line['id']}_[0-9].{kind}")]
 
 
 def record(speaker, lines, model, listener, options):
@@ -197,32 +235,57 @@ def record_in_mood(speaker, mood, lines, model, listener, options):
     prompt = model.create_voice_clone_prompt(ref_audio=str(reference), ref_text=speaker[mood or 'sample'])
     folder = VOICES / speaker['id']
     folder.mkdir(parents=True, exist_ok=True)
-    loudness = LOUDNESS['hero' if not speaker.get('townsfolk') else 'scolding' if raised else 'townsfolk']
+    cast = speaker.get('cast', False)
+    loudness = LOUDNESS['cast' if cast else 'hero' if not speaker.get('townsfolk') else 'scolding' if raised else 'townsfolk']
+    tries, takes = (min(options.tries, CAST_TRIES), min(options.takes, CAST_TAKES)) if cast else (options.tries, options.takes)
+    cry = BattleCry(reference) if raised else None
     weak = []
     for line in lines:
-        if (folder / f"{line['id']}_0.wav").exists() and not options.again:
+        old = recorded(folder, line)
+        if old and not options.again and not (options.improve and not all(still_good(take, line, speaker, cry, listener) for take in old)):
             continue
-        spoken = line['spoken']
-        waves, rate = model.generate_voice_clone(text=[spoken] * options.tries, language=['German'] * options.tries,
-                                                 voice_clone_prompt=prompt * options.tries, max_new_tokens=options.longest * 13)
         judged = []
-        for wave in waves:
-            if len(wave) < rate // 10 or np.max(np.abs(wave)) < 0.01:
-                continue
-            share, heard = listener.understood(wave, rate, spoken)
-            native = listener.sounds_german(wave, rate)
-            strength = min(effort(wave, rate), MOST_EFFORT) if raised else 0.0
-            judged.append((share if paced(wave, rate, spoken) else share - 1, native, heard, wave, strength))
-        judged.sort(key=lambda take: -(take[0] + ACCENT_WEIGHT * take[1] + EFFORT_WEIGHT * take[4]))
-        kept = [take for take in judged if take[0] >= UNDERSTOOD][:options.takes]
-        for old in folder.glob(f"{line['id']}_[0-9].wav"):
-            old.unlink()
-        for number, (_, _, _, wave, _) in enumerate(kept):
-            sf.write(folder / f"{line['id']}_{number}.wav", finished(wave, rate, loudness), GAME_RATE, subtype='PCM_16')
-        print(f"{speaker['id']:14} {line['id']:22} {len(kept)} behalten, verstanden, klingt deutsch, Kraft: {[(round(s, 2), round(n, 2), round(float(e), 1), h) for s, n, h, _, e in judged]}", flush=True)
-        if not kept:
+        for _ in range(options.rounds):
+            waves, rate = model.generate_voice_clone(text=[line['spoken']] * tries, language=['German'] * tries,
+                                                     voice_clone_prompt=prompt * tries, max_new_tokens=options.longest * 13)
+            judged += [take for take in (judge(wave, rate, line['spoken'], speaker, cry, listener) for wave in waves) if take]
+            if sum(take['good'] for take in judged) >= takes:
+                break
+        judged.sort(key=lambda take: (-take['good'], -take['score']))
+        kept = [take for take in judged if take['share'] >= UNDERSTOOD][:takes]
+        good = [take for take in kept if take['good']]
+        kept = good or kept[:1]
+        for take in old:
+            take.unlink()
+        for number, take in enumerate(kept):
+            sf.write(folder / f"{line['id']}_{number}.ogg", finished(take['wave'], rate, loudness), GAME_RATE, format='OGG', subtype='VORBIS')
+        told = [(round(take['share'], 2), round(take['native'], 2), round(take['force'], 1), round(take['pitch']), take['heard']) for take in kept]
+        print(f"{speaker['id']:14} {line['id']:22} {len(good)} gut von {len(judged)}, verstanden, klingt deutsch, Kraft, Hoehe: {told}", flush=True)
+        if not good:
             weak.append(f"{speaker['id']}/{line['id']}")
     return weak
+
+
+def judge(wave, rate, spoken, speaker, cry, listener):
+    if len(wave) < rate // 10 or np.max(np.abs(wave)) < 0.01:
+        return None
+    share, heard = listener.understood(wave, rate, spoken)
+    native, force = listener.sounds_german(wave, rate), float(effort(wave, rate))
+    pitch = pitch_of(wave, rate) if cry else 0.0
+    if not paced(wave, rate, spoken):
+        share -= 1
+    elif 'effect' in speaker and share >= UNDERSTOOD:
+        wave, share = disguised(trimmed(wave, rate), rate, speaker['effect'], spoken, listener)
+    good = bool(share >= CLEAR and (cry is None or cry.matches(force, pitch)))
+    strain = EFFORT_WEIGHT * min(force, MOST_EFFORT) + PITCH_WEIGHT * min(pitch / cry.pitch, 1.0) if cry else 0.0
+    return dict(wave=wave, share=share, native=native, heard=heard, force=force, pitch=pitch, good=good, score=share + ACCENT_WEIGHT * native + strain)
+
+
+def still_good(take, line, speaker, cry, listener):
+    samples, rate = sf.read(take)
+    if listener.understood(samples, rate, line['spoken'])[0] < CLEAR:
+        return False
+    return cry is None or 'effect' in speaker or cry.matches(effort(samples, rate), pitch_of(samples, rate))
 
 
 def options_from_command_line():
@@ -235,6 +298,8 @@ def options_from_command_line():
     parser.add_argument('--longest', type=int, default=6, help='laengste Aufnahme in Sekunden')
     parser.add_argument('--designs', type=int, default=8, help='hoechstens so viele Entwuerfe je neuer Stimme')
     parser.add_argument('--redesign', action='store_true', help='Stimmen neu entwerfen, auch wenn es sie schon gibt')
+    parser.add_argument('--rounds', type=int, default=8, help='so oft neu sprechen, bis eine Aufnahme klar ist und nach Kampf klingt')
+    parser.add_argument('--improve', action='store_true', help='vorhandene Aufnahmen pruefen und nur die schwachen ersetzen')
     parser.add_argument('--again', action='store_true', help='vorhandene Aufnahmen ersetzen')
     return parser.parse_args()
 
@@ -251,7 +316,7 @@ def main():
     weak = []
     for speaker in speakers:
         weak += record(speaker, [line for line in lines if can_say(speaker, line)], model, listener, options)
-    print('Fertig.' if not weak else 'Keine verstaendliche Aufnahme, bitte Text oder Stimme aendern: ' + ', '.join(weak))
+    print('Fertig.' if not weak else 'Keine gute Aufnahme, bitte Text oder Stimme aendern: ' + ', '.join(weak))
 
 
 if __name__ == '__main__':

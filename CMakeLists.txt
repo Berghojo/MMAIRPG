@@ -12,6 +12,13 @@ endif()
 option(MM_BUILD_CLIENT "Build the graphical client (needs GLFW + OpenGL 4.5)" ON)
 option(MM_BUILD_TESTS "Build unit tests" ON)
 option(MM_NATIVE "Optimise for the build machine's CPU (-march=native)" OFF)
+option(MM_PORTABLE "Client that finds its assets beside itself and needs no installed runtime (tools/package.ps1)" OFF)
+
+set(MM_ASSETS ${CMAKE_CURRENT_SOURCE_DIR}/assets)
+if(MM_PORTABLE)
+  set(MM_ASSETS assets)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)
+endif()
 
 if(MSVC)
   set(MM_WARNINGS /W4 /permissive- /utf-8)
@@ -58,6 +65,7 @@ add_library(mm_core STATIC
   engine/net/interpolation.cpp
   engine/audio/mixer.cpp
   engine/audio/music.cpp
+  engine/audio/ogg.cpp
   engine/audio/sounds.cpp
   engine/audio/reverb.cpp
   engine/audio/wav.cpp
@@ -94,6 +102,7 @@ add_library(mm_game_logic STATIC
   game/content/civil_defs.cpp
   game/content/civil_clothing.cpp
   game/content/npc_appearance.cpp
+  game/sim/titan_speech.cpp
   game/sim/appearance_persistence.cpp
   game/sim/outfit_phase.cpp
   game/content/characters.cpp
@@ -200,8 +209,8 @@ add_custom_target(mm_character_stamp
 add_dependencies(mm_game_logic mm_character_stamp)
 target_include_directories(mm_game_logic PRIVATE "${CMAKE_BINARY_DIR}/generated")
 target_link_libraries(mm_game_logic PUBLIC mm_core mm_materials)
-target_compile_definitions(mm_game_logic PUBLIC MM_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets"
-                                             MM_SOURCE_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets")
+target_compile_definitions(mm_game_logic PUBLIC MM_SOURCE_ASSETS="${MM_ASSETS}"
+                                             MM_SOURCE_ASSET_DIR="${MM_ASSETS}")
 target_compile_options(mm_game_logic PRIVATE ${MM_WARNINGS})
 
 # GPU-free character inspection: build costs and CPU-rasterised orthographic views (PNG)
@@ -276,14 +285,14 @@ if(MM_BUILD_CLIENT)
     target_link_libraries(mm_miniaudio PUBLIC Threads::Threads)
   endif()
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/audio_view.cpp game/world_sounds_view.cpp game/impact_view.cpp game/speech_view.cpp game/atmosphere.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/action_bar.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/ui/loading_screen.cpp game/developer_view.cpp game/dungeon_view.cpp game/walker_view.cpp game/enemy_view.cpp game/enemy_hud.cpp game/enemy_scene.cpp game/event_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/appearance_view.cpp game/evolution_view.cpp game/crowd.cpp game/civilian_view.cpp game/ally_view.cpp game/battle_view.cpp game/battle_motes.cpp game/civilian_showcase.cpp game/minimap.cpp game/ui/brass_kit.cpp game/district_view.cpp game/street_goods_view.cpp game/district_hud.cpp game/legendary_view.cpp
+  add_executable(mmairpg game/main.cpp game/game.cpp game/audio_view.cpp game/world_sounds_view.cpp game/impact_view.cpp game/speech_view.cpp game/battle_speech.cpp game/atmosphere.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/action_bar.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/ui/loading_screen.cpp game/developer_view.cpp game/dungeon_view.cpp game/walker_view.cpp game/enemy_view.cpp game/enemy_hud.cpp game/enemy_scene.cpp game/event_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/appearance_view.cpp game/evolution_view.cpp game/crowd.cpp game/civilian_view.cpp game/ally_view.cpp game/battle_view.cpp game/battle_motes.cpp game/civilian_showcase.cpp game/minimap.cpp game/ui/brass_kit.cpp game/district_view.cpp game/street_goods_view.cpp game/district_hud.cpp game/legendary_view.cpp
                engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
-  target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio" MM_MUSIC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/music"
-                                            MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts")
+  target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${MM_ASSETS}/audio" MM_MUSIC_DIR="${MM_ASSETS}/music"
+                                            MM_FONT_DIR="${MM_ASSETS}/fonts")
   target_compile_options(mmairpg PRIVATE ${MM_WARNINGS})
 
-  set(MM_TEX_DIR ${CMAKE_CURRENT_SOURCE_DIR}/assets/textures/scans)
+  set(MM_TEX_DIR ${MM_ASSETS}/textures/scans)
   target_compile_definitions(mmairpg PRIVATE MM_ASSET_DIR="${MM_TEX_DIR}")
 
   option(MM_FETCH_TEXTURES "Add the fetch_textures target (downloads ~400 MB of CC0 scans, needs uv or Python with Pillow + NumPy)" OFF)

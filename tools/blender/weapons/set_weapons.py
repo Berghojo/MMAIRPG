@@ -10,6 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+from mm_blade import FAR_SECTION, MIDDLE_SECTION, NEAR_SECTION, forged, lengths, point_at
 from mm_kit import Model, blade, box, frame, lathe, new_scene, save_and_export, shell, slab, sweep, translate, tube
 from mm_steam import GRIP_Y, collar, gauge, gear, grip_wrap, pommel, rivet, valve_wheel
 
@@ -79,18 +80,18 @@ STOCKS = {
 def rifle(model, theme, d):
     model.add("stock", "METAL" if theme == "nacht" else "LEATHER", slab(STOCKS[theme], 0.020, d["bevel"], 1))
     model.add("receiver", "METAL", [box((0, -0.010, 0.09), (0.030, 0.038, 0.095), d["bevel"], 1), box((0, -0.040, 0.42), (0.018, 0.016, 0.13), d["bevel"], 1)])
-    glass = {"kupfer": [(0, 0.20), (0.044, 0.20), (0.048, 0.23), (0.048, 0.50), (0.044, 0.53), (0, 0.53)], "koenig": [(0, 0.20), (0.030, 0.20), (0.042, 0.30), (0.030, 0.40), (0.042, 0.50), (0.030, 0.58), (0, 0.58)],
-             "nacht": [(0, 0.19), (0.026, 0.20), (0.054, 0.34), (0.036, 0.58), (0, 0.60)], "rubin": [(0, 0.20), (0.022, 0.20), (0.046, 0.30), (0.050, 0.38), (0.040, 0.48), (0.022, 0.58), (0, 0.58)]}[theme]
+    glass = {"kupfer": [(0, 0.20), (0.044, 0.20), (0.048, 0.23), (0.048, 0.35), (0.044, 0.38), (0, 0.38)], "koenig": [(0, 0.20), (0.030, 0.20), (0.042, 0.30), (0.030, 0.40), (0, 0.40)],
+             "nacht": [(0, 0.19), (0.026, 0.20), (0.050, 0.28), (0.032, 0.42), (0, 0.43)], "rubin": [(0, 0.20), (0.022, 0.20), (0.044, 0.27), (0.046, 0.31), (0.036, 0.37), (0.022, 0.42), (0, 0.42)]}[theme]
     facets = 6 if theme == "nacht" else d["round"]
     model.add("glass", "GLOW", lathe(glass, facets, along(0, 0.018)))
-    model.add("barrel", "METAL", lathe([(0, 0.52), (0.022, 0.52), (0.022, 0.98), (0.017, 1.0), (0.017, 1.10), (0, 1.10)], d["fine"], along(0, 0.018)))
-    trim = [collar(0.052, z, 0.026, facets, 0.0, 0.018) for z in (0.20, 0.555)]
+    model.add("barrel", "METAL", lathe([(0, 0.36), (0.030, 0.36), (0.030, 0.60), (0.024, 0.62), (0.024, 0.98), (0.017, 1.0), (0.017, 1.10), (0, 1.10)], d["fine"], along(0, 0.018)))
+    trim = [collar(0.052, z, 0.026, facets, 0.0, 0.018) for z in (0.20, 0.405)]
     if d["mid"]:
         trim += [collar(0.0275, z, 0.018, d["fine"], 0.0, 0.018) for z in (0.68, 0.84, 0.98)]
         for k in range(4 if theme != "nacht" else 3):
             a = math.pi / 4 + k * (math.pi / 2 if theme != "nacht" else 2 * math.pi / 3)
             reach = 0.053 if theme != "nacht" else 0.050
-            trim.append(sweep(0.0045, [(reach * math.cos(a), 0.018 + reach * math.sin(a), 0.20), (1.05 * reach * math.cos(a), 0.018 + 1.05 * reach * math.sin(a), 0.37), (reach * math.cos(a), 0.018 + reach * math.sin(a), 0.55)], 5))
+            trim.append(sweep(0.0045, [(reach * math.cos(a), 0.018 + reach * math.sin(a), 0.20), (1.05 * reach * math.cos(a), 0.018 + 1.05 * reach * math.sin(a), 0.30), (reach * math.cos(a), 0.018 + reach * math.sin(a), 0.405)], 5))
         trim.append(sweep(0.004, [(0, -0.044 - 0.036 * math.sin(math.pi * k / 8), 0.005 + 0.085 * k / 8) for k in range(9)], 5))
     if theme == "kupfer":
         trim.append(lathe([(0.018, 1.06), (0.040, 1.08), (0.046, 1.16), (0.046, 1.185), (0.026, 1.185), (0.020, 1.10)], d["fine"], along(0, 0.018)))
@@ -351,14 +352,29 @@ def smooth_line(points, steps):
     return line + [points[-1]]
 
 
+FORGED_HALF = 0.0098
+
+
+def fuller_line(edge, back):
+    """A thin glowing inlay in the fuller of both flanks."""
+    shares, back_shares = lengths(edge), lengths(back)
+    line = []
+    for k in range(9):
+        t = 0.10 + 0.56 * k / 8
+        (ez, ey), (sz, sy) = point_at(edge, shares, t), point_at(back, back_shares, t)
+        line.append((ey + (sy - ey) * 0.59, ez + (sz - ez) * 0.59))
+    return both_sides(lambda s: sweep(0.0030, [(s * FORGED_HALF * 0.45, y, z) for y, z in line], 4))
+
+
 def cleaver(model, theme, d):
     edge, spine = BLADES[theme]
     steps = (4 if d["near"] else 2 if d["mid"] else 1) if theme != "nacht" else 1
     edge_line, spine_line = smooth_line(edge, steps), smooth_line(spine, steps)
-    near_edge = lambda z, y: min(math.hypot(z - ez, y - ey) for ez, ey in edge_line)
-    model.add("blade", "METAL", blade(edge_line + spine_line, (), lambda z, y: 0.0012 if near_edge(z, y) < 0.004 else 0.0078))
-    honed = edge_line[1:-1] + [(z, y + 0.024) for z, y in reversed(edge_line[1:-1])]
-    model.add("honed", "GLOW" if theme in ("koenig", "rubin") else "TRIM", blade(honed, (), lambda z, y: 0.0024 if near_edge(z, y) < 0.004 else 0.0088))
+    section = NEAR_SECTION if d["near"] else MIDDLE_SECTION if d["mid"] else FAR_SECTION
+    back = [*reversed(spine_line)]
+    model.add("blade", "METAL", forged(edge_line, back, FORGED_HALF, section))
+    if theme in ("koenig", "rubin") and d["mid"]:
+        model.add("fuller_light", "GLOW", fuller_line(edge_line, back))
     model.add("grip", "LEATHER", grip_wrap(-0.080, 0.050, 0.0165, d["fine"], d["near"]))
     trim = [pommel(-0.090, 0.020, d["fine"])]
     if theme == "kupfer":

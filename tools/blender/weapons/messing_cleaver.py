@@ -1,17 +1,19 @@
-"""The Klinge's curved dagger after docs/concept/rassen_klassen_uebersicht.png: a broad steel sabre blade that sweeps up to a
-long point, held by a brass collar and a stepped guard, leather grip with brass rings. Edge towards -Y, grip along +Z."""
+"""The Klinge's curved dagger after docs/concept/rassen_klassen_uebersicht.png: a broad, heavy steel blade with a ground
+bevel, a fuller and a notched back, held by a brass collar and a stepped guard, leather grip with brass rings. Edge towards -Y, grip along +Z."""
 import math
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from mm_kit import Model, arguments, blade, box, new_scene, preview, save_and_export, sweep, translate, tube
+from mm_blade import FAR_SECTION, MIDDLE_SECTION, NEAR_SECTION, forged
+from mm_kit import Model, arguments, box, new_scene, preview, save_and_export, sweep, translate, tube
 from mm_steam import GRIP_Y, grip_wrap, pommel, rivet
 
-LODS = [{"round": 16, "steps": 26, "detail": True}, {"round": 8, "steps": 12, "detail": True}, {"round": 5, "steps": 5, "detail": False}]
-HEEL_Z, LENGTH = 0.085, 0.56
-SWEEP = 0.150
+LODS = [{"round": 16, "steps": 30, "detail": True, "section": NEAR_SECTION}, {"round": 8, "steps": 12, "detail": True, "section": MIDDLE_SECTION}, {"round": 5, "steps": 6, "detail": False, "section": FAR_SECTION}]
+HEEL_Z, LENGTH = 0.085, 0.52
+SWEEP = 0.105
+HALF_THICKNESS = 0.0092
 MIDDLE = GRIP_Y - 0.004
 
 
@@ -20,7 +22,7 @@ def middle_y(t):
 
 
 def half_width(t):
-    return (0.026 + 0.020 * math.sin(math.pi * min(t / 0.86, 1.0)) ** 1.2) * (1.0 - t ** 3.2) + 0.0008
+    return (0.031 + 0.021 * math.sin(math.pi * min(t / 0.90, 1.0)) ** 1.3) * (1.0 - t ** 4.0) + 0.0008
 
 
 def point(t, side):
@@ -30,19 +32,11 @@ def point(t, side):
     return HEEL_Z + LENGTH * t - w * slope / length, middle_y(t) + w / length
 
 
-def thickness(z, y):
-    t = min(max((z - HEEL_Z) / LENGTH, 0.0), 1.0)
-    across = (y - middle_y(t)) / max(half_width(t), 0.004)
-    return 0.0010 + 0.0050 * max(0.0, min(1.0, 1.0 - max(-across - 0.1, 0.0) / 0.9)) * (1.0 - 0.6 * t)
-
-
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
     n = d["steps"]
-    edge = [point(k / n, -1.0) for k in range(n + 1)]
-    spine = [point(1.0 - k / n, 1.0) for k in range(1, n + 1)]
-    model.add("blade", "METAL", blade(edge + spine, (), thickness))
+    model.add("blade", "METAL", forged([point(k / n, -1.0) for k in range(n + 1)], [point(k / n, 1.0) for k in range(n + 1)], HALF_THICKNESS, d["section"]))
     brass = [box((0, GRIP_Y - 0.002, 0.074), (0.011, 0.050, 0.011), 0.003 if d["detail"] else 0.0, 1),
              box((0, GRIP_Y - 0.002, 0.092), (0.009, 0.034, 0.012), 0.003 if d["detail"] else 0.0, 1)]
     if d["detail"]:

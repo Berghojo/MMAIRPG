@@ -2,6 +2,8 @@
 runs evenly from edge to spine over an inner net of points instead of in long slivers."""
 import math
 
+import bpy  # noqa: F401 (makes bmesh and mathutils importable)
+import bmesh
 import mathutils
 import numpy as np
 
@@ -86,3 +88,56 @@ def flanks(loops, corners, thickness):
     directed = {(int(f[k]), int(f[(k + 1) % 3])) for f in faces for k in range(3)}
     rim = sorted((a, b) for a, b in directed if (b, a) not in directed)
     return points, settled(heights, fixed, faces), faces, rim
+
+
+FULLER_ENDS = 0.70
+FULL_THICKNESS_WIDTH = 0.050
+NEAR_SECTION = ((0.0, 0.06, 0.06), (0.22, 1.0, 1.0), (0.44, 1.0, 1.0), (0.49, 0.55, 1.0), (0.69, 0.55, 1.0), (0.74, 1.0, 1.0), (0.93, 1.0, 1.0), (1.0, 0.55, 0.55))
+MIDDLE_SECTION = ((0.0, 0.06, 0.06), (0.22, 1.0, 1.0), (0.93, 1.0, 1.0), (1.0, 0.55, 0.55))
+FAR_SECTION = ((0.0, 0.05, 0.05), (0.28, 1.0, 1.0), (1.0, 0.70, 0.70))
+
+
+def lengths(line):
+    way = [0.0]
+    for a, b in zip(line, line[1:]):
+        way.append(way[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    return [w / max(way[-1], 1e-9) for w in way]
+
+
+def point_at(line, shares, t):
+    for k in range(1, len(line)):
+        if t <= shares[k] or k == len(line) - 1:
+            u = (t - shares[k - 1]) / max(shares[k] - shares[k - 1], 1e-9)
+            return tuple(a + (b - a) * min(max(u, 0.0), 1.0) for a, b in zip(line[k - 1], line[k]))
+
+
+def forged(edge, spine, half_thickness, section=NEAR_SECTION):
+    """A forged blade: a wide ground bevel along the edge, a flat with a fuller that runs out before the tip, a chamfered back.
+    `edge` runs from the guard to the tip, `spine` from the guard to the tip, both as (z, y); the section is given across the
+    blade as (share from edge to back, thickness beside the fuller, thickness past its end)."""
+    if math.dist(edge[-1], spine[-1]) > 1e-6:
+        spine = [*spine, edge[-1]]
+    edge_shares, spine_shares = lengths(edge), lengths(spine)
+    bm = bmesh.new()
+    rows = []
+    for (ez, ey), t in zip(edge[:-1], edge_shares):
+        sz, sy = point_at(spine, spine_shares, t)
+        width = math.hypot(sz - ez, sy - ey)
+        half = half_thickness * min(1.0, width / FULL_THICKNESS_WIDTH)
+        past = min(1.0, max(0.0, (t - FULLER_ENDS) / 0.10))
+        rows.append([[bm.verts.new((side * half * (inside + (outside - inside) * past), ey + (sy - ey) * share, ez + (sz - ez) * share)) for share, inside, outside in section] for side in (1, -1)])
+    for low, high in zip(rows, rows[1:]):
+        for side in (0, 1):
+            for k in range(len(section) - 1):
+                bm.faces.new((low[side][k], low[side][k + 1], high[side][k + 1], high[side][k]))
+        for k in (0, -1):
+            bm.faces.new((low[0][k], high[0][k], high[1][k], low[1][k]))
+    bm.faces.new([*rows[0][0], *reversed(rows[0][1])])
+    tip = bm.verts.new((0.0, edge[-1][1], edge[-1][0]))
+    last = [*rows[-1][0], *reversed(rows[-1][1])]
+    for a, b in zip(last, last[1:] + last[:1]):
+        bm.faces.new((a, b, tip))
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    if bm.calc_volume(signed=True) < 0:
+        bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+    return bm

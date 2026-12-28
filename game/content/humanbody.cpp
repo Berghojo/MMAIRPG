@@ -19,6 +19,7 @@
 #include "game/content/humanface.hpp"
 #include "game/content/model_asset.hpp"
 #include "game/sim/character.hpp"
+#include "game/content/hand_grip.hpp"
 
 #ifndef MM_SOURCE_ASSETS
 #define MM_SOURCE_ASSETS "assets"
@@ -187,7 +188,49 @@ struct Segment {
         d = d + axis * (dot(axis, d) * (k - 1));
         return to + q.rotate(d);
     }
+    Segment turnedAbout(Vec3 joint, const Quat& turn) const {
+        Segment turned = *this;
+        turned.to = joint + turn.rotate(to - joint);
+        turned.q = turn * q;
+        return turned;
+    }
 };
+
+constexpr float DEGREE = PI / 180.0f;
+constexpr int FINGERS = 5, PHALANGES = 3;
+constexpr std::array<float, PHALANGES> FINGER_BENDS{47 * DEGREE, 78 * DEGREE, 52 * DEGREE}, THUMB_BENDS{0, 30 * DEGREE, 38 * DEGREE};
+constexpr float FAN_CLOSES = 0.85f, FINGER_FOLLOWS = 0.10f;
+constexpr Vec3 THUMB_OVER_GRIP{0.90f, -0.30f, 0.22f};
+
+using FingerJoints = std::array<Vec3, PHALANGES>;
+using FingerSegments = std::array<Segment, PHALANGES>;
+
+/** Bends one finger of a hand (palm towards `palm` * X of the hand's frame) around a grip along the hand's Z; finger 1 is the thumb. */
+FingerSegments closedFinger(const Segment& hand, const Quat& handFrame, float palm, int finger, float closed, FingerJoints joints) {
+    FingerSegments out;
+    out.fill(hand);
+    for (Vec3& joint : joints) joint = hand.apply(joint);
+    const auto turnFrom = [&](size_t first, const Quat& inHand) {
+        const Quat turn = handFrame * inHand * handFrame.conjugate();
+        const Vec3 pivot = joints[first];
+        for (size_t k = first; k < joints.size(); ++k) {
+            joints[k] = pivot + turn.rotate(joints[k] - pivot);
+            out[k] = out[k].turnedAbout(pivot, turn);
+        }
+    };
+    const bool thumb = finger == 1;
+    const Vec3 along = handFrame.conjugate().rotate(normalize(joints[1] - joints[0]));
+    if (thumb) {
+        const Vec3 across = normalize(Vec3{THUMB_OVER_GRIP.x * palm, THUMB_OVER_GRIP.y, THUMB_OVER_GRIP.z});
+        turnFrom(0, Quat::slerp(Quat{}, fromTo(along, across), closed));
+    } else {
+        turnFrom(0, Quat::axisAngle({1, 0, 0}, std::atan2(along.z, -along.y) * FAN_CLOSES * closed));
+    }
+    const std::array<float, PHALANGES>& bends = thumb ? THUMB_BENDS : FINGER_BENDS;
+    const float more = thumb ? 1.0f : 1.0f + FINGER_FOLLOWS * float(finger - 3);
+    for (size_t k = 0; k < joints.size(); ++k) turnFrom(k, Quat::axisAngle({0, 0, 1}, (thumb ? -palm : palm) * bends[k] * closed * more));
+    return out;
+}
 
 /** Closest point on triangle abc to p (Ericson, Real-Time Collision Detection 5.1.5), as barycentrics. */
 Vec3 closestBary(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
@@ -746,8 +789,12 @@ HumanBody buildHumanBody(const Appearance& look) {
             seg[std::string(chain[k][1]) + s] = sg;
             at = at + armDir * (length(t - h) * armLength);
         }
-        for (int f = 1; f <= 5; ++f)
-            for (int k = 1; k <= 3; ++k) seg["finger" + std::to_string(f) + "-" + std::to_string(k) + s] = seg[std::string("hand") + s];
+        const Segment hand = seg[std::string("hand") + s];
+        for (int f = 1; f <= FINGERS; ++f) {
+            const auto phalanx = [&](int k) { return "finger" + std::to_string(f) + "-" + std::to_string(k); };
+            const FingerSegments closed = closedFinger(hand, bindRot.rotation[size_t(rig.upperArm[si])], side == 0 ? -1.0f : 1.0f, f, gripOf(look)[si], {Jf(phalanx(1) + S), Jf(phalanx(2) + S), Jf(phalanx(3) + S)});
+            for (int k = 1; k <= PHALANGES; ++k) seg[phalanx(k) + s] = closed[size_t(k - 1)];
+        }
         // leg chain: the rig's segment lengths so that foot IK stays exact
         const Vec3 legDir = bindRot.rotation[size_t(rig.thigh[si])].rotate({0, -1, 0});
         q = {};

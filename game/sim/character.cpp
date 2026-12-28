@@ -6,6 +6,7 @@
 
 #include "game/sim/clip_anim.hpp"
 #include "game/sim/skill_anim.hpp"
+#include "game/content/hand_grip.hpp"
 
 namespace game {
 using namespace mm;
@@ -2181,7 +2182,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         Quat ua, fa, hd;
         const float offGrip = lerpf(twoGrip ? wp.offGrip : RIFLE_PROFILE.offGrip, RIFLE_PROFILE.offGrip, aim);
         const float rifleHand = twoGrip ? std::min(1.0f, rifleGrip) : (rifleGrip > 0 ? 1.0f : 0.0f);
-        if (rifleHand < 1.0f) armIK(r, 0, shL, hand + handRot.rotate({0, 0, offGrip}), handRot, ua, fa, hd);
+        if (rifleHand < 1.0f) armIK(r, 0, shL, hand + handRot.rotate(Vec3{0, 0, offGrip} + gripInPalm(1) - gripInPalm(0)), handRot, ua, fa, hd);
         if (rifleHand > 0.0f) {
             Quat uaR2, faR2, hdR2;
             armIK(r, 0, shL, hand + handRot.rotate(Vec3{0, 0, offGrip} + WRIST_UNDER_FORE_END), handRot * PALM_UNDER_FORE_END, uaR2, faR2, hdR2);

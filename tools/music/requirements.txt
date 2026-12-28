@@ -1,0 +1,8 @@
+accelerate
+diffusers>=0.43
+librosa
+numpy
+scipy
+soundfile
+torch
+transformers

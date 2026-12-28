@@ -1211,6 +1211,7 @@ void Game::updateAudio(float dt) {
     bool skillUsed = false;
     voiceGate_.update(dt);
     updateSpeech(dt);
+    updateBattleSpeech(dt);
     rewardGate_.update(dt);
     for (auto& g : healGate_) g.second -= dt;
     std::erase_if(healGate_, [](const auto& g) { return g.second <= 0; });
@@ -2490,7 +2491,7 @@ FacePose Game::faceOf(const Actor& a) const {
                           : a.anim.action == Action::Hit   ? FaceMood::Pain
                           : a.anim.weaponDrawn > 0.5f      ? FaceMood::Fighting
                                                            : FaceMood::Calm;
-    const bool speaking = heroSpeech_.hero == a.id && heroSpeech_.age < heroSpeech_.seconds;
+    const bool speaking = speech_[size_t(SpeechChannel::Hero)].speaker == a.id && speech_[size_t(SpeechChannel::Hero)].age < speech_[size_t(SpeechChannel::Hero)].seconds;
     return livingFace(a.anim.time, a.anim.seed ? a.anim.seed : uint32_t(a.id) + 1u, mood, speaking);
 }
 

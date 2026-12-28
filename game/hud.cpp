@@ -165,7 +165,7 @@ void Game::drawHud(int w, int h) {
         }
         if (!sim_->run().active && !arena_) allyView_.drawLabels(*sim_, camera_, K);
         if (crowd_ && npcsPopulated_ && crowd_->ready() && !sim_->run().active) crowd_->drawBarks(*npcs_, camera_, K);
-        if (!arena_) drawHeroSpeech(K);
+        if (!arena_) drawSpeech(K), drawTitanSpeech(K, w, h);
 
         // ---- AUDIO: mute / volume toast (bottom right)
         if (muted_ || volumeShown_ > 0) {

@@ -91,17 +91,17 @@ def scope(model, d):
         ])
 
 
+VIAL_LOW, VIAL_HIGH = 0.20, 0.33
+
+
 def chamber(model, d):
-    model.add("chamber_core", "GLOW", tube(0.025, 0.175, 0.80, d["round"], 0.0, along_z(0, 0)))
+    """A short aether vial in front of the breech; everything ahead of it is an iron barrel."""
+    model.add("chamber_core", "GLOW", tube(0.022, VIAL_LOW, VIAL_HIGH, d["round"], 0.0, along_z(0, 0)))
+    model.add("chamber_barrel", "METAL", lathe([(0, VIAL_HIGH), (0.030, VIAL_HIGH), (0.030, 0.56), (0.025, 0.58), (0.025, 0.80), (0, 0.80)], d["round"], along_z(0, 0)))
+    model.add("chamber_collars", "TRIM", [collar(0.034, z, 0.018, d["round"]) for z in ((0.19, 0.335, 0.57, 0.81) if d["small"] else (0.19, 0.335))])
     if d["small"]:
-        model.add("chamber_collars", "TRIM", [collar(0.035, z, 0.018, d["round"]) for z in (0.18, 0.34, 0.50, 0.66, 0.81)])
-    if d["rivets"]:
-        count = 6
-        bars = []
-        for k in range(count):
-            a = 2 * math.pi * (k + 0.5) / count
-            bars.append(box((0.030 * math.cos(a), 0.030 * math.sin(a), 0.49), (0.0042, 0.0042, 0.31), 0.0, 1))
-        model.add("chamber_cage", "METAL", bars)
+        bars = [(0.026 * math.cos(math.pi * k / 3), 0.026 * math.sin(math.pi * k / 3)) for k in range(6)]
+        model.add("chamber_cage", "METAL", [box((x, y, (VIAL_LOW + VIAL_HIGH) / 2), (0.0036, 0.0036, (VIAL_HIGH - VIAL_LOW) / 2), 0.0, 1) for x, y in bars])
 
 
 def barrel(model, d):
@@ -167,8 +167,8 @@ def ornament(model, d):
         bolts += stud_row((side * 0.0275, -0.03, 0.0), (side * 0.0275, -0.03, 0.15), (side, 0, 0), 4, 0.0042, True)
         bolts += stud_row((side * 0.011, -0.0245, -0.34), (side * 0.011, -0.0245, -0.1), (side, 0, 0), 4, 0.0038)
     model.add("receiver_bolts", "METAL", bolts)
-    fins = ribs(0.0, 0.0, 0.3, 0.72, 0.0275, 10, 0.006, d["fine"])
-    model.add("barrel_fins", "TRIM", fins)
+    fins = ribs(0.0, 0.0, 0.61, 0.77, 0.0290, 7, 0.007, d["fine"])
+    model.add("barrel_fins", "METAL", fins)
     model.add("scope_hoods", "METAL", [tube(0.0265, 0.178, 0.186, d["round"], 0.0, along_z(0, SCOPE_Y))]
               + [collar(0.0305, 0.215 + 0.012 * k, 0.004, d["round"], y=SCOPE_Y) for k in range(3)])
     path = [(0.0335, 0.012, 0.11), (0.05, 0.02, 0.2), (0.05, 0.02, 0.4), (0.036, 0.0, 0.48)]
