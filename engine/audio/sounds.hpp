@@ -64,6 +64,7 @@ enum class Sfx : int {
     HitWood, HitPlant, HitStone, HitSpirit, HitHull, HitGlass, HitEarth,
     SkyBolt, PoleClash, LiveRope, DroneLaunch, GolemSlam, BuckReturn,
     BloodDrain, BloodBurst, BloodPool, HolyBeam, HolyGround, HolyBless, HolySaved, TechArc, TechDrone, TechCharge,
+    TitanKneel, TitanRise, TrialSuccess, TrialFailure,
     // seamless ambience loops
     LoopWorld, LoopCity, LoopUndercity, LoopVent, LoopRain, LoopMurmur, LoopWaves, LoopBirds, LoopCrickets,
     Count

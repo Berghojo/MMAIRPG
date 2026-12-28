@@ -1399,6 +1399,20 @@ TEST("Titanrede: Knien, Aufstehen, Pruefung und Aufbruch haben eigene Worte, abw
     CHECK_EQ(hears(), std::string("leave_2"));
 }
 
+TEST("Audio: ein Titan geht hoerbar in die Knie, steht auf, und jede Pruefung klingt nach ihrem Ausgang") {
+    game::TitanMoment before;
+    before.body = 7;
+    game::TitanMoment now = before;
+    now.kneeling = true;
+    CHECK(game::titanEventSounds(before, now) == std::vector<Sfx>{Sfx::TitanKneel});
+    CHECK(game::titanEventSounds(now, before) == std::vector<Sfx>{Sfx::TitanRise});
+    now.trialResult = game::TitanTrial::HeroesPrevailed;
+    CHECK(game::titanEventSounds(before, now) == (std::vector<Sfx>{Sfx::TitanKneel, Sfx::TrialSuccess}));
+    now.kneeling = false, now.trialResult = game::TitanTrial::HeroesFailed;
+    CHECK(game::titanEventSounds(before, now) == std::vector<Sfx>{Sfx::TrialFailure});
+    CHECK(game::titanEventSounds(game::TitanMoment{}, now).empty());
+}
+
 TEST("Titanrede: wer mitten in den Kampf kommt, hoert keine alten Ansagen") {
     game::TitanSpeech speech;
     game::TitanMoment now;

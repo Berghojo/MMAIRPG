@@ -4,6 +4,7 @@
 #include "game/content/district_defs.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/game.hpp"
+#include "game/sim/sound_cues.hpp"
 
 using namespace mm;
 
@@ -163,11 +164,22 @@ void Game::updateBattleSpeech(float dt) {
     defendersSpeak();
     const DistrictDef* def = sim_->run().active || arena_ ? nullptr : sim_->district();
     if (!def || !districts_) return;
-    const std::optional<TitanWords> words = titanSpeech_.hear(titanMoment(*def), dt);
+    const TitanMoment moment = titanMoment(*def);
+    soundTitanEvents(moment);
+    const std::optional<TitanWords> words = titanSpeech_.hear(moment, dt);
     if (!words) return;
     titanSpeaks(*def, *words);
     if (words->moment == "wake") battleSpeech_.answer = HeroMoment::Titan, battleSpeech_.answerIn = ANSWER_AFTER_WAKING;
     if (words->moment == "dying") battleSpeech_.answer = HeroMoment::Victory, battleSpeech_.answerIn = CHEER_AFTER_FALL;
+}
+
+void Game::soundTitanEvents(const TitanMoment& now) {
+    constexpr float KNEE_HEIGHT = 4.0f, STINGER_GAIN = 0.8f;
+    const ColossalFight& fight = sim_->colossus();
+    for (const Sfx sound : titanEventSounds(battleSpeech_.titan, now))
+        if (sound == Sfx::TrialSuccess || sound == Sfx::TrialFailure) playInterface(sound, STINGER_GAIN);
+        else playTitan(sound, {fight.at.x, fight.footing + KNEE_HEIGHT, fight.at.y}, 1.0f, 1.0f);
+    battleSpeech_.titan = now;
 }
 
 /** The titan's words stand large across the lower middle of the screen, under its name. */
