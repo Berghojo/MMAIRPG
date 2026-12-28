@@ -1927,7 +1927,7 @@ void Game::updateNpcs(float dt) {
     npcs_->update(dt, hours_, sim_.get(), &jobs_);
     crowd_->setConditions(sim_->worldPhase(), civilEnvironment());
     crowd_->noteSimMs(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
-    crowd_->update(*npcs_, dt);
+    crowd_->update(dt);
     speakInTown();
     syncLampLights();
 }

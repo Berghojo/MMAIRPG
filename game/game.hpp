@@ -1114,7 +1114,6 @@ private:
     void breakOffSpeech(int hero);
     void updateSpeech(float dt);
     void speakInTown();
-    void drawSpeech(const hud::Kit& K) const;
     VoiceLibrary voices_;
     SpeechFloor speechFloor_;
     std::array<Speech, size_t(SpeechChannel::Count)> speech_;

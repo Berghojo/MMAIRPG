@@ -8,7 +8,7 @@ Schrift-Atlas, PNG-Encoder und Test-Framework sind selbst geschrieben.
 **Oberflaeche:** Distanzfeld-Schrift (Cinzel fuer Titel und Namen, Barlow Semi Condensed fuer Beschriftungen und
 Zahlen, OFL, `assets/fonts/`) in jeder Groesse mit Kontur und Schatten aus einem Atlas; schlichte flache Paneele, Leisten
 mit Schadensspur, gemalte Faehigkeitssymbole mit Abklingkreis, Zielrahmen, Bossleiste mit Phasenmarke,
-Gruppenrahmen, Instanz-Tracker, Sprechblasen und aufpoppende Kampfzahlen. Alles in einem Sprite-Batch (Text, Formen
+Gruppenrahmen, Instanz-Tracker und aufpoppende Kampfzahlen. Alles in einem Sprite-Batch (Text, Formen
 und Symbole teilen wenige Draw Calls); die Groesse skaliert mit der Aufloesung (720p bis 4K).
 
 | Wiese am Morgen | Wald |
@@ -668,7 +668,7 @@ leicht (Tonhoehe +-3 %, Helligkeit, Pegel), Schritte und Treffer haben 5 bis 6 V
 - **Rufe im Kampf:** Helden haben je Faehigkeit drei Ausrufe und Worte fuer Verletzung, Siegesserie, Ausweichen, gefallene Gefaehrten und Titanen. Gegner und Bezirksverteidiger rufen ihre Faehigkeiten,
   drohen, jubeln und fuerchten sich mit der Stimme ihrer Fraktion. Jeder der sieben Titanen droht mit eigener Stimme vom Vorzeichen bis zum Sturz; seine Worte stehen gross im Bild (`game/battle_speech.cpp`, `game/sim/titan_speech.*`).
 - **Gesprochene Zeilen:** die fuenf Klassen rufen beim Einsatz ihrer Faehigkeiten einen kurzen Satz (Frau und Mann mit eigener Stimme, die Ultimates immer,
-  die uebrigen gelegentlich; Ronin und Bollwerk haben je Pfad eigene Saetze, der Ronin dazu Rufe fuer Platztausch, Splitter und Parade), Bewohner sprechen Gruss, Flucht und Ausweichen, wenn sie nah sind. Dazu steht eine Sprechblase. Die Stimmen sind KI-erzeugt
+  die uebrigen gelegentlich; Ronin und Bollwerk haben je Pfad eigene Saetze, der Ronin dazu Rufe fuer Platztausch, Splitter und Parade), Bewohner sprechen Gruss, Flucht und Ausweichen, wenn sie nah sind. Sprechblasen gibt es nicht: was Leute sagen, ist nur zu hoeren, von dort, wo sie stehen (nur die Worte der Titanen stehen dazu gross im Bild). Die Stimmen sind KI-erzeugt
   (Qwen3-TTS, Apache 2.0, `assets/voice/LICENSES.md`), Texte und Sprecher stehen in `assets/voice/lines.json`, neu gesprochen wird mit `tools/voice/generate_lines.py`.
 - **Musik:** je ein Stueck fuer Stadt, Umland, Unterstadt, Kampf, Boss und Titan (`assets/music/`, CC0, Ogg Vorbis ueber stb_vorbis). Jeder der sieben Titanen hat dazu ein eigenes, KI-komponiertes Thema und ein wilderes fuer den letzten Abschnitt (`tools/music/titan_themes.py`). `MusicDirector`
   (`game/sim/music_director.hpp`) waehlt die Stimmung: Kampfmusik erst nach 1,5 s Gefecht, Ruhe erst nach 7 s. `MusicPlayer` (`engine/audio/music.*`) blendet

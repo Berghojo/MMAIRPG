@@ -17,14 +17,14 @@
 #include "game/pbr_assets.hpp"
 #include "game/sim/npc.hpp"
 #include "game/sim/world_sim.hpp"
+#include "game/content/voice_lines.hpp"
 #include "game/ui/hud_kit.hpp"
 
 namespace game {
 
 struct CrowdVoice {
-    Sex sex = Sex::Female;
+    TownVoice voice;
     Species species = Species::Human;
-    bool elder = false;
 };
 
 class Crowd {
@@ -42,8 +42,8 @@ public:
     void restart(MapId district);
     void setConditions(WorldPhase phase, CivilEnvironment environment);
     std::optional<CrowdVoice> voiceOf(const NpcSim& sim, int npc) const;
-    /** Collects the barks of the last sim update and ages the shown ones. */
-    void update(const NpcSim& sim, float dt);
+    void speaks(int npc, float seconds);
+    void update(float dt);
 
     struct Stats {
         int drawn = 0, evaluated = 0, frozen = 0, culled = 0, instances = 0;
@@ -55,8 +55,6 @@ public:
               std::vector<mm::DynamicInstance>& out, mm::MeshHandle crate);
     void drawPbr(const NpcSim& sim, WorldSim& world, const mm::Camera& cam, float pixelScale, std::vector<mm::Mat4>& bones,
                  std::vector<mm::PbrDrawItem>& out, const PbrAssetBank& bank);
-    /** Speech lines over the speakers' heads (call inside the HUD's sprite batch). */
-    void drawBarks(const NpcSim& sim, const mm::Camera& cam, const hud::Kit& K) const;  // speech bubbles over the speakers
     const Stats& stats() const { return stats_; }
     /** Right hands of the townsfolk who hammer something together, as drawn last. */
     const std::vector<mm::Mat4>& hammerHands() const { return hammerHands_; }
@@ -112,12 +110,10 @@ private:
         bool evaluate;
         int lod;
     };
-    static constexpr float SPEAKING_SHARE = 0.7f;
     bool isSpeaking(int npc) const;
-    struct Shown {
+    struct Speaking {
         int npc;
-        std::string text;
-        float age, duration;
+        float left;
     };
 
     CivilianLook civilianLook(const Npc& n) const;
@@ -136,7 +132,7 @@ private:
     std::vector<Draw> draws_;
     std::vector<mm::Mat4> hammerHands_;
     std::vector<mm::Mat4> guardBoneScratch_;
-    std::vector<Shown> shown_;
+    std::vector<Speaking> speaking_;
     Stats stats_;
     MapId district_ = MapId::Innenstadt;
     WorldPhase phase_ = WorldPhase::Normal;

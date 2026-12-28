@@ -105,7 +105,7 @@ void Game::defendersSpeak() {
         const AllyUnit* unit = ally ? sim_->allyUnit(*ally) : nullptr;
         if (!unit || cue.index < 0) continue;
         const bool bark = cue.kind == AllyCue::Bark;
-        if (bark && castSpeaks(SpeechChannel::Ally, *ally, unit->id + ".bark_" + std::to_string(cue.index + 1), 1.0f)) speech_[size_t(SpeechChannel::Ally)].words.clear();
+        if (bark) castSpeaks(SpeechChannel::Ally, *ally, unit->id + ".bark_" + std::to_string(cue.index + 1), 1.0f);
         if (!bark && size_t(cue.index) < unit->abilities.size()) castSpeaks(SpeechChannel::Ally, *ally, unit->id + "." + unit->abilities[size_t(cue.index)].id, ALLY_ABILITY_CHANCE);
     }
 }

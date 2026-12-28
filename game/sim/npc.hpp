@@ -126,7 +126,7 @@ struct Npc {
     uint32_t decisions = 0;
 };
 
-/** A spoken line for the HUD (speech bubble / subtitle). Emitted once; shown for `duration` seconds. */
+/** What a townsfolk NPC has just said. Emitted once; only heard, never written on screen. */
 struct NpcBark {
     int npc = 0;
     mm::Vec3 pos;  // head height when spoken
@@ -138,6 +138,7 @@ struct NpcBark {
 // ------------------------------------------------------------------ looks
 
 std::vector<std::string> npcBarkTexts();
+std::vector<std::string> npcBarkTexts(NpcRole role);
 
 /** Number of mesh variants per role (game/content/npc_wardrobe.hpp: NPC_MESH_BUDGET models in all). */
 int npcLookVariants(NpcRole r);

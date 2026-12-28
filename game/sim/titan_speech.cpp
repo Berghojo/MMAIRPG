@@ -2,7 +2,24 @@
 
 namespace game {
 
-std::optional<TitanWords> TitanSpeech::turningPoint(const TitanMoment& now) const {
+namespace {
+std::string inTurn(const char* moment, int& used) {
+    constexpr int WAYS = 2;
+    return std::string(moment) + "_" + std::to_string(used++ % WAYS + 1);
+}
+}
+
+std::optional<TitanWords> TitanSpeech::trialTurn(const TitanMoment& now) {
+    if (now.trialResult != before_.trialResult && now.trialResult == TitanTrial::HeroesPrevailed) return TitanWords{"trial_lost_1", true};
+    if (now.trialResult != before_.trialResult && now.trialResult == TitanTrial::HeroesFailed) return TitanWords{"trial_won_1", true};
+    if (now.kneeling && !before_.kneeling) return TitanWords{inTurn("kneel", kneels_), true};
+    if (before_.kneeling && !now.kneeling) return TitanWords{"rise_1", true};
+    if (now.departing && !before_.departing) return TitanWords{inTurn("leave", departures_), true};
+    if (now.trial && !before_.trial) return TitanWords{inTurn("trial", trials_), true};
+    return std::nullopt;
+}
+
+std::optional<TitanWords> TitanSpeech::turningPoint(const TitanMoment& now) {
     if (!now.body) {
         if (now.gathering && !before_.gathering && !before_.body) return TitanWords{"omen", true};
         return std::nullopt;
@@ -12,6 +29,7 @@ std::optional<TitanWords> TitanSpeech::turningPoint(const TitanMoment& now) cons
     if (now.dying || now.victorious) return std::nullopt;
     if (now.body != before_.body) return TitanWords{"wake", true};
     if (now.finale && !before_.finale) return TitanWords{"finale", true};
+    if (std::optional<TitanWords> words = trialTurn(now)) return words;
     if (now.stage > before_.stage && now.stage <= 2) return TitanWords{"stage_" + std::to_string(now.stage + 1), true};
     if (now.ritual && !before_.ritual) return TitanWords{"ritual", true};
     if (before_.ritual && !now.ritual && now.staggered) return TitanWords{"ritual_broken", true};
