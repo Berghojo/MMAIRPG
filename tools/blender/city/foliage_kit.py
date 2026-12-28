@@ -135,3 +135,15 @@ def cluster(piece, mat, center, radii, count, size, phase=0.0, lowest=-0.55):
         reach = Vector([unit[k] * max(radii[k] - size * 0.55, 0.1) * depth for k in range(3)])
         sprig(piece, mat, center + reach, unit + UP * 0.45, size * CLUSTER_SIZES[i % len(CLUSTER_SIZES)],
               CLUSTER_ROLLS[i % len(CLUSTER_ROLLS)] + angle)
+
+
+CORE_SHARE = 0.62
+
+
+def crown(piece, mat, center, radii, count, size, phase=0.0, lowest=-0.6):
+    """A leaf crown around a small dark core, so that sky shows at the rim but not through the middle."""
+    x, y, z = center
+    reach = min(radii[0], radii[1]) * CORE_SHARE
+    piece.dome(mat, (x, y, z), reach, radii[2] * CORE_SHARE, segs=6, rings=2)
+    piece.dome(mat, (x, y, z), reach, -radii[2] * CORE_SHARE * 0.6, segs=6, rings=1)
+    cluster(piece, mat, center, radii, count, size, phase, lowest)

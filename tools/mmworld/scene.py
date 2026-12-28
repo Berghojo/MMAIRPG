@@ -414,31 +414,10 @@ def kit_path(style, name):
 
 
 POLYHAVEN_PROTECTED = {
-    "models/env/kit/any/prop_lamp_post.glb",
-    "models/env/kit/any/prop_bench.glb",
-    "models/env/kit/any/prop_barrels.glb",
-    "models/env/kit/any/prop_crates.glb",
-    "models/env/kit/any/prop_statue.glb",
     "models/env/kit/any/prop_bush_wild.glb",
-    "models/env/kit/any/prop_bush_moss.glb",
-    "models/env/kit/any/prop_planter_iron.glb",
-    "models/env/kit/any/prop_planter_baroque.glb",
-    "models/env/kit/furniture/bench.glb",
-    "models/env/kit/furniture/barrel.glb",
-    "models/env/kit/furniture/crate.glb",
-    "models/env/kit/furniture/crate_stack.glb",
-    "models/env/kit/furniture/stove.glb",
     "models/env/kit/furniture/lamp.glb",
-    "models/env/kit/furniture/bookcase.glb",
-    "models/env/kit/furniture/shelf.glb",
-    "models/env/kit/furniture/table.glb",
-    "models/env/kit/furniture/counter.glb",
-    "models/env/kit/furniture/lab_bench.glb",
-    "models/env/kit/furniture/workbench.glb",
     "models/env/kit/furniture/bed.glb",
     "models/env/kit/furniture/chair.glb",
-    "models/env/kit/furniture/desk.glb",
-    "models/env/kit/furniture/sacks.glb",
 }
 
 BLENDER_HERO_PROTECTED = {
@@ -472,7 +451,8 @@ BLENDER_HERO_PROTECTED |= {
 }
 BLENDER_HERO_PROTECTED |= {
     f"models/env/kit/furniture/{name}.glb"
-    for name in ("piano", "anvil", "machine", "hearth", "vat", "pew", "altar", "loom", "rug", "desk", "sacks", "stove", "barrel")
+    for name in ("piano", "anvil", "machine", "hearth", "vat", "pew", "altar", "loom", "rug", "desk", "sacks", "stove", "barrel",
+                 "bench", "crate", "crate_stack", "shelf", "table", "counter", "workbench", "lab_bench", "bookcase")
 }
 BLENDER_HERO_PROTECTED |= {
     f"models/env/kit/any/{name}.glb"

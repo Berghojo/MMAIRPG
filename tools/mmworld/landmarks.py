@@ -1230,7 +1230,7 @@ HAND_MODELLED_DECORATION = (
     "crystal_sampler_station", "filter_mask_stand",
     "gully_grate", "manhole_cover", "litter_leaves", "litter_papers", "litter_straw", "crack_weeds",
     "fungus_cluster", "mushroom_giant", "bush_coastal", "tree_a", "tree_b", "tree_c", "tree_autumn", "tree_soot",
-    "tree_botanical", "tree_coastal", "cypress", "conifer",
+    "tree_botanical", "tree_coastal", "cypress", "conifer", "bench", "crates", "lamp_post", "statue",
 )
 
 LANDMARK_RADIUS = {

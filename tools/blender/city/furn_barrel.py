@@ -1,31 +1,17 @@
-"""Fass: coopered oak barrel with recessed top lid, iron hoops and brass bung spigot."""
+"""Fass: coopered oak barrel of single staves with riveted hoops, a boarded lid, a bung and a brass tap."""
 
 import math
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from city_kit import Piece  # noqa: E402
+from dressing_kit import Dressed  # noqa: E402
 
-p = Piece("furn_barrel")
-r, h = 0.39, 0.96
-prof = [
-    (0.0, 0.03),
-    (r * 0.78, 0.03),
-    (r * 0.80, 0.0),
-    (r * 0.85, 0.0),
-    (r * 0.96, h * 0.22),
-    (r, h * 0.50),
-    (r * 0.96, h * 0.78),
-    (r * 0.85, h),
-    (r * 0.80, h),
-    (r * 0.78, h - 0.035),
-    (0.0, h - 0.035),
-]
-p.lathe("planks_dark", (0.0, 0.0, 0.0), prof, segs=16, smooth=False)
-p.cyl("timber", (0.0, 0.0, h - 0.042), r * 0.77, r * 0.77, 0.012, segs=16, smooth=False)
-for frac, rf in ((0.10, 0.91), (0.32, 0.99), (0.68, 0.99), (0.90, 0.91)):
-    p.cyl("iron", (0.0, 0.0, h * frac - 0.022), r * rf, r * rf, 0.044, segs=16, smooth=False)
-p.cyl("brass", (0.0, -r * 0.98, h * 0.50), 0.026, 0.022, 0.04, segs=8, rot=(math.pi / 2, 0, 0))
-p.cyl("brass", (0.14, 0.06, h - 0.035), 0.030, 0.026, 0.025, segs=8)
+p = Dressed("furn_barrel")
+p.stave_barrel((0.0, 0.0, 0.0), 0.375, 0.96, staves=14)
+p.cyl("planks_dark", (0.0, 0.0, 0.02), 0.29, 0.29, 0.03, segs=6)
+p.turned("brass", (0.14, 0.06, 0.915), ((0.030, 0.0), (0.030, 0.018), (0.018, 0.026)), segs=8)
+p.tube("brass", [(0.0, -0.33, 0.16), (0.0, -0.40, 0.16)], 0.016, sides=7)
+p.tube("brass", [(0.0, -0.385, 0.19), (0.0, -0.385, 0.115)], 0.012, sides=6)
+p.box("brass", (0.0, -0.385, 0.200), (0.060, 0.014, 0.014))
 p.finish(glb_rel="furniture/barrel.glb")

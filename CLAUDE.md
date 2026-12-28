@@ -70,6 +70,9 @@ README.md (German) describes features and architecture; this file covers how to 
   (`tools/mmworld/landmarks.py`), place it with `monument()` / `arch_over_street()` (`tools/districts/common.py`, after the
   streets), rebuild with `tools/author_districts.py --no-kit <district>` (~4 min and ~4 GB each, at most 3 at once) and
   run `tools/validate_districts.py`: it must not report new findings.
+- Shared shapes for city pieces: `city/foliage_kit.py` (`crown`, `cluster`, `blade`: real leaves around a small core), `city/fungus_kit.py` (`mushroom`), `city/figure_kit.py` (`Figure`: cast statues with a face, `draped` cloth, hands),
+  `structures/carpentry.py` (`Frame` leans with its wall; `boards`, `corrugated`, `window`, `door`, `thatch`, `plinth`). Furniture that stands by the hundred thousand comes from `city/furn_tables.py` (`Furniture` skips the chamfer on
+  small blocks; keep a piece near 3000 triangles). Glass is opaque in the engine: leave panes out where one should look inside. A replaced piece keeps its origin and size, then the maps need no rebuild.
 - Armour assets (`assets/models/armour/<name>.mmm`) are authored in the local frame of their bone for the left side
   (+X outward, +Z forward), at nominal size; `emitArmourAsset` (game/content/armour_assets.cpp) mirrors them for the
   right, scales them and binds them to the bone as `Sculptor::Modelled` with authored LODs (not re-simplified). Materials

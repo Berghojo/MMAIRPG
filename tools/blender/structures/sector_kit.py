@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "city"))
 
 import bpy  # noqa: E402
 import city_kit  # noqa: E402
+from dressing_kit import Dressed  # noqa: E402
 from mathutils import Euler, Vector  # noqa: E402
 
 VARIANTS = ("intact", "damaged", "heavy", "destroyed", "scaffold", "frame")
@@ -23,7 +24,7 @@ WEAR = {"intact": 0, "damaged": 1, "heavy": 2, "destroyed": 3, "scaffold": 3, "f
 OUT_DIR = os.path.join(city_kit.ROOT, "assets", "models", "structures")
 
 
-class Sector(city_kit.Piece):
+class Sector(Dressed):
     def __init__(self, building, variant):
         super().__init__(f"{building}_{variant}")
         self.variant = variant
