@@ -340,7 +340,7 @@ vec3 probeEnvironmentTint(vec3 wp, vec3 R, out float localBoost) {
 
 const float PAINT_MIP_BIAS = 4.0;
 const int LOOMING = 2, FOE = 4;
-const uint CLOTH = 4u, LAMP = 8u;
+const uint CLOTH = 4u, LAMP = 8u, EARTH = 16u;
 const float TOWN_NORMAL_SHARE = 0.75;
 const float TOWN_ROUGHNESS_FLOOR = 0.62;
 
@@ -413,6 +413,24 @@ void weatherTown(inout vec3 albedo, inout float rough, vec3 N, float metal, floa
     albedo *= mix(vec3(1.0), vec3(0.58, 0.52, 0.46), mud * 0.85 * street * near);
     rough = mix(rough, rough * 0.72, polished * (1.0 - mud) * street * near);
   }
+}
+const vec3 LUSH = vec3(0.70, 0.86, 0.68), PARCHED = vec3(1.24, 1.10, 0.82);
+const float BUMP_REACH = 110.0, BUMP_STEP = 0.18;
+float clodHeight(vec2 at) { return gasNoise(at * 0.75) * 0.60 + gasNoise(at * 2.3 + 5.1) * 0.27 + gasNoise(at * 6.1 + 2.7) * 0.13; }
+/** Soil and turf seen from above: broad lush and parched patches, clods that catch the light and hollows that lie in shade. */
+void openGround(inout vec3 albedo, inout vec3 N, inout float ao) {
+  float level = smoothstep(0.70, 0.88, N.y);
+  if (level <= 0.0) return;
+  float broad = gasNoise(v_world.xz * 0.028 + 11.0) * 0.55 + gasNoise(v_world.xz * 0.13) * 0.45;
+  albedo *= mix(vec3(1.0), mix(LUSH, PARCHED, smoothstep(0.28, 0.72, broad)), level);
+  float near = 1.0 - smoothstep(BUMP_REACH * 0.4, BUMP_REACH, length(u_camPos.xyz - v_world));
+  if (near <= 0.0) return;
+  float here = clodHeight(v_world.xz);
+  vec2 slope = vec2(clodHeight(v_world.xz + vec2(BUMP_STEP, 0.0)), clodHeight(v_world.xz + vec2(0.0, BUMP_STEP))) - here;
+  N = normalize(N - vec3(slope.x, 0.0, slope.y) * (1.5 * near * level));
+  float hollow = 1.0 - smoothstep(0.30, 0.55, here);
+  albedo *= 1.0 - 0.30 * hollow * near * level;
+  ao *= 1.0 - 0.30 * hollow * near * level;
 }
 vec3 paintedStreet(vec3 albedo, vec3 N) {
   float street = smoothstep(0.80, 0.95, N.y);
@@ -498,6 +516,7 @@ void main() {
   if (paintedTown) ao = pow(ao, mix(1.0, STONE_CAVITY, u_stoneCalm));
   Bounce bounce = bounceAt(v_world, N);
   if (paintedTown && mat.alphaMode != 2u && mat.shadingModel == 0u) weatherTown(albedo, rough, N, metal, bounce.sky.w, bounce.height, -2 - inst.meta.x);
+  if (paintedTown && (mat.flags & EARTH) != 0u) openGround(albedo, Nw, ao);
   if (paintedTown && mat.alphaMode != 2u) rough = max(rough, mix(TOWN_ROUGHNESS_FLOOR, 0.34, metal));
 
   vec3 emissive = mat.emissiveCutoff.rgb;

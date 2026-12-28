@@ -125,6 +125,7 @@ add_library(mm_game_logic STATIC
   game/content/water_map.cpp
   game/content/authored_map.cpp
   game/content/floor_kind.cpp
+  game/content/ground_cover.cpp
   game/sim/world_sounds.cpp
   game/content/voice_lines.cpp
   game/content/buildings.cpp

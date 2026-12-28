@@ -22,6 +22,7 @@
 #include "game/content/buildings.hpp"
 #include "game/crowd.hpp"               // NPC
 #include "game/minimap.hpp"             // MINIMAP
+#include "game/content/ground_cover.hpp"
 #include "game/content/humanbody.hpp"
 #include "game/content/materials.hpp"
 #include "game/content/meshes.hpp"
@@ -872,6 +873,7 @@ void Game::applyAuthoredMap() {
     renderer_->settings.authoredScene = authoredMap_.loaded && !opts_.studio;
     if (!authoredMap_.loaded || opts_.studio) {
         worldStream_.clear();
+        renderer_->grass().setGround(nullptr, {});
         renderer_->clearCustomSkyTexture();
         renderer_->setReflectionProbes({});
         renderer_->groundHeightFn = nullptr;
@@ -879,6 +881,9 @@ void Game::applyAuthoredMap() {
     }
     const AuthoredScene& sc = authoredMap_.scene;
     worldStream_.load(sc, authoredMap_.terrain.get(), *meshes_, pbrBank_, *renderer_);
+    renderer_->grass().setGround(
+        [cover = GroundCover(authoredMap_.terrain, sc.terrain.materials, authoredMap_.collision, map_.water, map_.id)](float x, float z) { return cover.at(x, z); },
+        plantLooks());
     doors_.build(sc);
     if (sim_) sim_->setDoors(&doors_);
     applyWorldDetail();

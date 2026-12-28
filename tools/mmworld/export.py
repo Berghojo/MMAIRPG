@@ -4,7 +4,7 @@
 * models/env/districts/<id>/terrain_palette.glb - one primitive per ground material, in material-index order
 * models/env/districts/<id>/<kind>_<cx>_<cz>.glb - the district meshes cut into 128 m chunks
 * models/env/districts/<id>/shell_<cx>_<cz>.glb - every building of a chunk merged into a plain box with roof and lit windows
-* models/env/districts/<id>/trees_<cx>_<cz>.glb - every tree of a chunk as a welded crown (positions only), the chunk's far stand-in
+* models/env/districts/<id>/trees_<cx>_<cz>.glb - every tree of a chunk as a welded crown on a trunk (positions only), the chunk's far stand-in
 * assets/maps/<id>/props.bin + scene.json - all placed glbs with their draw tier and the point the tier is measured from
 
 Draw tiers: a building's walls, roofs and facade pieces are measured from the centre of its shell chunk, so a whole
@@ -20,6 +20,7 @@ import zlib
 
 import numpy as np
 
+from .rolling import roll_open_ground
 from .terraces import cut_terraces
 from . import ASSETS, ENV_DIR, TEX_DIR, kit
 from .buildings import town_front_pieces, town_front_storey
@@ -313,30 +314,38 @@ def is_tree(glb):
     return name.startswith("prop_tree") or name in ("prop_conifer", "prop_cypress", "prop_mushroom_giant")
 
 
+TREE_SHELLS = {
+    "prop_cypress": ("foliage_pine", 0.16, ((0.8, 0.6), (3.2, 1.15), (6.4, 0.75), (8.8, 0.0))),
+    "prop_conifer": ("foliage_pine", 0.22, ((1.6, 2.2), (4.6, 1.45), (9.8, 0.0))),
+    "prop_tree_autumn": ("foliage_autumn", 0.24, ((3.4, 1.0), (4.6, 2.4), (6.0, 2.1), (7.2, 0.7))),
+    "prop_tree_coastal": ("foliage_pine", 0.24, ((3.9, 1.3), (4.6, 2.6), (5.5, 1.9), (6.1, 0.6))),
+    "prop_tree_soot": ("foliage_soot", 0.22, ((2.9, 0.8), (4.0, 1.9), (5.1, 1.5), (5.9, 0.4))),
+    "prop_mushroom_giant": ("fungus_cap", 0.38, ((3.9, 2.0), (4.3, 2.2), (5.1, 1.4), (5.5, 0.4))),
+}
+COMMON_TREE_SHELL = ("foliage_lush", 0.26, ((3.2, 1.0), (4.4, 2.5), (6.1, 2.1), (7.3, 0.7)))
+SHELL_TRUNK = "bark"
+
+
 def tree_shell(glb, pos, scale, m):
+    """TREE_SHELLS: crown material, trunk radius, then (height, radius) of the crown from below."""
     s = scale[1]
-    name = os.path.splitext(os.path.basename(glb))[0]
-    if name == "prop_cypress":
-        mat, r, lo, mid, hi = "foliage_pine", 1.15 * s, pos[1] + 1.0 * s, pos[1] + 3.8 * s, pos[1] + 8.8 * s
-    elif name == "prop_conifer":
-        mat, r, lo, mid, hi = "foliage_pine", 2.1 * s, pos[1] + 1.2 * s, pos[1] + 3.2 * s, pos[1] + 9.8 * s
-    elif name == "prop_tree_autumn":
-        mat, r, lo, mid, hi = "foliage_autumn", 2.5 * s, pos[1] + 2.2 * s, pos[1] + 4.7 * s, pos[1] + 7.2 * s
-    elif name == "prop_tree_coastal":
-        mat, r, lo, mid, hi = "foliage_pine", 2.6 * s, pos[1] + 3.4 * s, pos[1] + 4.7 * s, pos[1] + 6.1 * s
-    elif name == "prop_tree_soot":
-        mat, r, lo, mid, hi = "foliage_soot", 1.9 * s, pos[1] + 2.4 * s, pos[1] + 4.0 * s, pos[1] + 5.9 * s
-    elif name == "prop_mushroom_giant":
-        mat, r, lo, mid, hi = "fungus_cap", 2.2 * s, pos[1] + 3.4 * s, pos[1] + 4.1 * s, pos[1] + 5.5 * s
-    else:
-        mat, r, lo, mid, hi = "foliage_lush", 2.5 * s, pos[1] + 2.0 * s, pos[1] + 4.7 * s, pos[1] + 7.3 * s
-    ring = [(pos[0] + math.cos(a) * r, mid, pos[2] + math.sin(a) * r) for a in np.linspace(0.0, 2 * math.pi, 6)[:-1]]
-    top, bottom = (pos[0], hi, pos[2]), (pos[0], lo, pos[2])
-    for i in range(5):
-        a, c = ring[i], ring[(i + 1) % 5]
-        out = ((a[0] + c[0]) / 2 - pos[0], 0.0, (a[2] + c[2]) / 2 - pos[2])
-        m.poly(mat, [a, top, c], facing=(out[0], r, out[2]))
-        m.poly(mat, [c, bottom, a], facing=(out[0], -r, out[2]))
+    mat, trunk, rows = TREE_SHELLS.get(os.path.splitext(os.path.basename(glb))[0], COMMON_TREE_SHELL)
+
+    def ring(height, radius, sides):
+        return [(pos[0] + math.cos(a) * radius * s, pos[1] + height * s, pos[2] + math.sin(a) * radius * s) for a in np.linspace(0.0, 2 * math.pi, sides + 1)[:-1]]
+
+    def band(material, low, high, rise):
+        for i in range(len(low)):
+            k = (i + 1) % len(low)
+            facing = (low[i][0] + low[k][0] - 2 * pos[0], rise, low[i][2] + low[k][2] - 2 * pos[2])
+            m.poly(material, [low[i], low[k], high[k], high[i]] if high[i] != high[k] else [low[i], low[k], high[i]], facing=facing)
+
+    band(SHELL_TRUNK, ring(0.0, trunk * 1.4, 3), ring(rows[0][0] + 0.2, trunk, 3), 0.0)
+    m.poly(mat, ring(*rows[0], 5), facing=(0, -1, 0))
+    for (low, wide), (high, narrow) in zip(rows, rows[1:]):
+        band(mat, ring(low, wide, 5), ring(high, narrow, 5), 2 * (wide - narrow) * s)
+    if rows[-1][1]:
+        m.poly(mat, ring(*rows[-1], 5), facing=(0, 1, 0))
 
 
 def _lift(c, y):
@@ -395,6 +404,7 @@ def settle_props(d):
 def write_district(d):
     tex = write_material_textures(TEX_DIR)
     cut_terraces(d)
+    roll_open_ground(d)
     rel_dir = f"models/env/districts/{d.id}"
     out = os.path.join(ASSETS, rel_dir)
     map_dir = os.path.join(ASSETS, "maps", d.id)

@@ -159,6 +159,10 @@ Rechnern.
   und Kompassrose. Vor Haustueren unter Strassenhoehe ist der Bordstein abgesenkt.
 - Steile Boeschungen aus Mauerwerk werden beim Schreiben der Karte zu Terrassen: 4 m hohe Stufen mit echten Mauern, Pfeilern, Abdeckung,
   Gehweg und Pflanzen. Zu Strassen, Haeusern und Ereignisplaetzen hin laufen die Mauern aus.
+- Offener Boden (Wiese, Acker, Erde, Schotter, dunkler Fels) ist nie eben: `tools/mmworld/rolling.py` legt beim Schreiben der Karte flache Huegel und Mulden an, die vor Strassen,
+  Haeusern, Ereignisorten, Wasser und Requisiten auslaufen. Darauf wachsen im Umkreis der Kamera Gras, Getreide, duerres Kraut oder leuchtende Triebe (`game/content/ground_cover.*`),
+  nie auf Pflaster, unter Dielen oder im Wasser. In der Ferne faerben und formen Flecken und Schollen den Boden (`openGround`, shaders_pbr.hpp).
+- Ferne Baeume (`trees_*.glb`) haben Stamm und runde Krone (`TREE_SHELLS`, export.py).
 - Kleine Dinge am Hang (Kisten, Baenke, Karren ...) neigen sich mit dem Boden, Laternen, Baeume und andere aufrechte Dinge bleiben senkrecht und
   sitzen an der Talseite im Boden (`tools/mmworld/leaning.py`).
 - Fugen richten sich nach den Kanten: Jede Mauerflaeche bekommt ganze Steinreihen, an Ecken laufen die Steine herum.

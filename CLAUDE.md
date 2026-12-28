@@ -49,6 +49,10 @@ README.md (German) describes features and architecture; this file covers how to 
 - Steep masonry ground inside a town is cut into terraces when the map is written (`tools/mmworld/terraces.py`, `cut_terraces`): 4 m steps along the contour lines with real walls, a paved walk and plants.
   Streets, squares, houses, event spots and `keep_clear` stay as they are, so an embankment needs about 2 m of free ground per step; `grade_polygon(..., narrowed=)` gives it a different width per side.
   The kerb is lowered in front of doors that lie below the street (`_before_sunken_door`, `paving.py`).
+- Open ground (grass, field, dirt, ballast, dark rock) is never flat: `roll_open_ground` (`tools/mmworld/rolling.py`, right after the terraces) lays low mounds that fade out before streets, houses, event spots, water,
+  props and anything modelled onto the ground. `GroundCover` (`game/content/ground_cover.*`, tested) says what grows where on an authored map (`plantOn`, by ground material and map; paving, floors, props and water stay bare);
+  `GrassSystem::setGround` / `followGround` keep a window of it around the camera (SSBO **2** of the grass compute) and `plantLooks()` holds height, density, rows and colours per kind (roots close to the ground colour).
+  Farther out `openGround` (shaders_pbr.hpp) tints and bumps the materials marked `PBR_EARTH`. A new ground material needs a row in `plantOn` and `isOpenGround` (pbr_material.cpp).
 - Props on slopes: `settle_on_slopes` (`tools/mmworld/leaning.py`, at the end of `write_district`) tilts the `LYING` kinds with the ground and sinks the `UPRIGHT` ones to their downhill edge. The lean travels as two bytes
   of the prop record (`REC` in export.py, `PROP_RECORD` in validate_districts.py, `PROP_LEAN_STEP` in authored_scene.cpp: keep in step). A new prop kind that lies flat needs a row in `LYING`.
 - Ashlar and brick are painted in a strict half bond (`bond=True`, `brushwork.Stones`) and every face is fitted to it, so joints meet the edges and stones turn the corners (`tools/mmworld/masonry.py`, `BONDS`

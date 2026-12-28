@@ -266,6 +266,7 @@ public:
     CpuProfiler& cpuProfiler() { return cpu_; }
     const RenderStats& stats() const { return stats_; }
     VegetationSystem& vegetation() { return *vegetation_; }
+    GrassSystem& grass() { return *grass_; }
     gl::GLuint uiQuad() const { return quad_; }
     /** Forces every shadow cascade to be re-rendered next frame (teleports, big sun jumps). */
     void invalidateShadows() { forceCascades_ = true; }
@@ -420,6 +421,7 @@ private:
         Mat4 model;
     };
     enum class PbrPass { Main, Shadow, Glass };
+    bool grassGrows() const;
     void createPbrBuffers();
     void createFarthestDepth(int w, int h);
     void buildFarthestDepth();

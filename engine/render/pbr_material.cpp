@@ -1,6 +1,7 @@
 #include "engine/render/pbr_material.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 
 #include "engine/gfx/image.hpp"
@@ -11,6 +12,11 @@ namespace {
 std::string lowerStr(std::string s) {
     for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
     return s;
+}
+
+bool isOpenGround(const std::string& material) {
+    static constexpr std::array<const char*, 5> KINDS = {"grass", "field", "dirt", "ballast", "rock_dark"};
+    return std::find(KINDS.begin(), KINDS.end(), material) != KINDS.end();
 }
 
 }  // namespace
@@ -97,7 +103,7 @@ uint32_t PbrMaterialLibrary::registerMaterial(const GlbMaterial& mat, const std:
     b.gpu.doubleSided = mat.doubleSided ? 1u : 0u;
     b.gpu.shadingModel = uint32_t(mat.shadingModel);
     b.gpu.flags = (mat.dyeMaskTex >= 0 ? 1u : 0u) | (mat.emissiveTex >= 0 ? 2u : 0u) | (mat.name.starts_with("fabric") ? PBR_CLOTH : 0u) |
-                  (mat.name.find("lamp") != std::string::npos ? PBR_LAMP : 0u);
+                  (mat.name.find("lamp") != std::string::npos ? PBR_LAMP : 0u) | (isOpenGround(mat.name) ? PBR_EARTH : 0u);
 
     static_assert(sizeof(PbrMaterialBinding) == 84);
     std::string key(reinterpret_cast<const char*>(&b), sizeof(b));

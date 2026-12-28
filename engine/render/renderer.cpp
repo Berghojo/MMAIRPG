@@ -686,6 +686,8 @@ void Renderer::render(Camera& cam, const Environment& unstyledEnv, float dt, con
     cpu_.beginFrame();
 }
 
+bool Renderer::grassGrows() const { return settings.grass && !settings.studio && settings.authoredScene == grass_->onAuthoredGround(); }
+
 void Renderer::applySettings() {
     if (settings.shadowSize != shadowSize_) createShadowMap(settings.shadowSize);
     grass_->radius = settings.grassRadius;
@@ -984,8 +986,9 @@ void Renderer::runCompute(const Camera& cam, const Environment& env, const Frame
         views.activeMask = 1u | vegShadowMask;
         vegetation_->cull(views, cam.eye);
     }
-    if (settings.grass && !settings.authoredScene) {
+    if (grassGrows()) {
         GpuScope g(timers_, "Gras (Compute)");
+        grass_->followGround(cam.eye);
         grass_->generate(cam);
     }
 }
@@ -1099,7 +1102,7 @@ void Renderer::renderScene(const Camera& cam, const FrameState& f) {
             vegMain_->use();
             vegetation_->draw(0);
         }
-        if (settings.grass && !settings.authoredScene) grass_->draw();
+        if (grassGrows()) grass_->draw();
     }
     gl::BlitNamedFramebuffer(mainFbo_->id(), depthCopyFbo_->id(), 0, 0, f.w, f.h, 0, 0, f.w, f.h, gl::DEPTH_BUFFER_BIT, gl::NEAREST);
     gl::Disable(gl::DEPTH_TEST);

@@ -13,6 +13,7 @@
 #include "engine/render/glb_loader.hpp"
 #include "engine/render/texcodec.hpp"
 #include "engine/world/authored_scene.hpp"
+#include "game/content/ground_cover.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/authored_map.hpp"
 #include "game/content/buildings.hpp"
@@ -1024,6 +1025,42 @@ TEST("Assets: CC0-Fotoscans und echte 3D-Kit-Modelle vollstaendig ladbar") {
         CHECK(!asset.primitives.empty());
         CHECK(!asset.images.empty());
     }
+}
+
+TEST("Bewuchs: Gras steht auf der Wiese, nie auf Pflaster, unter Dielen oder im Wasser") {
+    game::MapPlan plan;
+    game::AuthoredMapData data;
+    CHECK(mmtest::copyMap(game::MapId::Innenstadt, plan, data));
+    const game::GroundCover cover(data.terrain, data.scene.terrain.materials, data.collision, plan.water, game::MapId::Innenstadt);
+    int grown = 0, buried = 0, drowned = 0;
+    for (float x = -700.0f; x <= -420.0f; x += 1.7f)
+        for (float z = -520.0f; z <= -320.0f; z += 1.7f) {
+            const mm::PlantSpot spot = cover.at(x, z);
+            if (spot.plant < 0.5f) continue;
+            ++grown;
+            float ground = 0.0f, floor = 0.0f;
+            CHECK(data.terrain->height(x, z, ground));
+            CHECK_NEAR(spot.height, ground, 1e-3f);
+            buried += data.collision.groundHeight(x, z, ground, 0.8f, floor) && floor > ground + 0.1f;
+            drowned += plan.water.covers({x, z}, spot.height);
+        }
+    CHECK(grown > 4000);
+    CHECK_EQ(buried, 0);
+    CHECK_EQ(drowned, 0);
+    CHECK_EQ(cover.at(-43.0f, 112.0f).plant, 0.0f);
+}
+
+TEST("Bewuchs: jeder offene Boden hat seine Pflanzen, Fels und Pflaster bleiben kahl") {
+    using game::GroundPlant;
+    CHECK(game::plantOn("grass", game::MapId::Innenstadt) == GroundPlant::Lawn);
+    CHECK(game::plantOn("field", game::MapId::Aussenbezirk) == GroundPlant::Field);
+    CHECK(game::plantOn("rock_dark", game::MapId::Atoxic) == GroundPlant::Glow);
+    CHECK(game::plantOn("rock_dark", game::MapId::Innenstadt) == GroundPlant::None);
+    CHECK(game::plantOn("flagstone", game::MapId::Innenstadt) == GroundPlant::None);
+    const std::vector<mm::PlantLook> looks = game::plantLooks();
+    CHECK_EQ(int(looks.size()), int(GroundPlant::Count));
+    CHECK(int(looks.size()) <= mm::MOST_PLANT_LOOKS);
+    for (size_t k = 1; k < looks.size(); ++k) CHECK(looks[k].density > 0.0f && looks[k].density <= 1.0f && looks[k].height < 1.0f);
 }
 
 TEST("Karten: im Industriebezirk fuehrt ein begehbarer Lift in die Unterstadt und wieder zurueck") {
