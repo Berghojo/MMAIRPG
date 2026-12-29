@@ -108,11 +108,9 @@ def bustier(g, lods=LODS, slot="LEATHER"):
     cuts = [Edge(heart), Edge(hem, below=False)]
     shell = fitted(g.ref, {"spine": cuts, "chest": cuts}, lambda p, base: 0.007, snap=0.035)
     edge = corded_edge(shell, 0.0040)
-    straps = heroine.shoulder_straps(g.ref)
     chest = Trunk(g.ref, 1.25, ("spine", "chest"))
     for lod in lods:
         g.soft(lod, "bustier", slot, reduced(shell, DENSITY * 420), TORSO + ("shoulder",))
-        g.soft(lod, "bustier_straps", slot, straps, BODY)
         if lod < 2:
             g.soft(lod, "bustier_edge", "TRIM", edge, TORSO + ("shoulder",))
             g.soft(lod, "bustier_lacing", "TRIM", lacing(chest, np.linspace(1.200, 1.290, 5), 0.10, 0.012), TORSO)

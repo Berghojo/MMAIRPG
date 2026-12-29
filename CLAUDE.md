@@ -157,7 +157,7 @@ README.md (German) describes features and architecture; this file covers how to 
   `isModelledSetItem` makes their garment replace every sculpted part of the slot, shoulders included. LOD 1 and 2 are reduced from LOD 0.
   Every race can wear them.
   Women's class armour of every set has an open cut (`outfits/set_heroine.py`): an armoured top that ends below the bust (`armoured_top`, the `bodice` on it), a belt low on the hips over short trousers, bare midriff, upper arms and thighs,
-  long gloves, leggings that end above the knee. Skin shows directly beside the plate (no undershirt): two narrow `shoulder_straps`, the `lining` stays hidden behind the plate and closes it. Chest plates lie close to the body (`chest_trunk`: distances x `CLOSE_FIT`), standing off they
+  long gloves, leggings that end above the knee. Skin shows directly beside the plate (no undershirt, and no thin shoulder straps: the user does not want them, they look like a bra); the `lining` stays hidden behind the plate and closes it. Chest plates lie close to the body (`chest_trunk`: distances x `CLOSE_FIT`), standing off they
   make the bust look huge. Nothing that needs cloth below it may sit on belly, elbow or bare thigh (ask `wears_open_cut`). The painted underwear vanishes half by half under a worn top or trousers (`SlotMaterial::hideTop`, `hideShorts`; `underwearHidden`, shaders_mesh.hpp).
   Townsfolk keep their own patterns (`civil_kit.py`). Pauldrons carry an `inlay` field with a rim.
   Under a hood the flat `hair_combed_back` shows, under a hat `hair_cropped` replaces it and the curls (`hairUnderHeadwear`, carved_head.cpp).

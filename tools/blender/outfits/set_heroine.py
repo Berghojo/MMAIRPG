@@ -1,7 +1,6 @@
 """The open cut of the women's class armour, shared by all sets: an armoured top that ends below the bust, a belt low on the
 hips over short trousers, bare midriff, upper arms and thighs, long gloves and leggings that end above the knee.
-Skin shows directly beside the armour, there is no undershirt; the lining behind the chest plate and the shorts keep it closed."""
-import math
+Skin shows directly beside the armour: there is no undershirt and there are no thin shoulder straps, they look like underwear; the lining behind the chest plate and the shorts keep it closed."""
 import os
 import sys
 
@@ -10,14 +9,11 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from set_kit import DENSITY, Limb, Trunk, both, merge, reduced
-from mm_garment import across, fitted, keep_above, keep_below, panel
+from mm_garment import across, fitted, keep_above, keep_below
 
 TOP_HEM = 1.238
 TOP_HEM_BAND = 0.026
 TOP_NECKLINE = 1.356
-STRAP_INNER, STRAP_OUTER = 0.082, 0.108
-STRAP_CENTRE = (1.370, 0.095)
-STRAP_ENDS = (-0.05, 3.30)
 CHEST_BRIDGE = 0.020
 CLOSE_FIT = 0.45
 GLOVE_TOP = 0.14
@@ -53,39 +49,11 @@ def lining(ref):
     return fitted(ref, {"spine": band, "chest": band}, lambda p, base: 0.006, snap=0.035)
 
 
-def shoulder_ring(ref, x):
-    """The body's outline in the plane x, seen from a point inside the shoulder: angle 0 faces forward, pi/2 up, pi back."""
-    f = ref.faces[np.isin(ref.base[ref.faces], ("spine", "chest", "neck", "shoulder", "upperarm")).any(axis=1)]
-    a, b = (np.concatenate([f[:, k] for k in order]) for order in ((0, 1, 2), (1, 2, 0)))
-    pa, pb = ref.p[a], ref.p[b]
-    crossing = (pa[:, 0] - x) * (pb[:, 0] - x) < 0
-    pa, pb = pa[crossing], pb[crossing]
-    p = pa + (pb - pa) * ((x - pa[:, 0]) / (pb[:, 0] - pa[:, 0]))[:, None]
-    up, ahead = p[:, 1] - STRAP_CENTRE[0], p[:, 2] - STRAP_CENTRE[1]
-    around, reach = np.arctan2(up, ahead), np.hypot(up, ahead)
-    around = np.where(around < -math.pi / 2, around + 2 * math.pi, around)
-    order = np.argsort(around)
-    return around[order], reach[order]
-
-
-def shoulder_straps(ref):
-    """Two narrow straps from the plate over the shoulders to the back."""
-    angles = np.linspace(*STRAP_ENDS, 23)
-    columns = []
-    for x in np.linspace(STRAP_INNER, STRAP_OUTER, 4):
-        around, reach = shoulder_ring(ref, x)
-        r = np.interp(angles, around, reach) + 0.008
-        columns.append(np.stack([np.full(len(angles), x), STRAP_CENTRE[0] + r * np.sin(angles), STRAP_CENTRE[1] + r * np.cos(angles)], axis=1))
-    centre = np.array([(STRAP_INNER + STRAP_OUTER) / 2, *STRAP_CENTRE])
-    return both(panel(np.stack(columns, axis=1), 0.005, lambda p: (p - centre) * np.array([0.0, 1.0, 1.0])))
-
-
 def armoured_top(g, fit, trim="TRIM"):
-    top, straps = lining(g.ref), shoulder_straps(g.ref)
+    top = lining(g.ref)
     under_bust = Trunk(g.ref, 1.25, ("spine", "chest"))
     for lod in (0, 1, 2):
         g.soft(lod, "lining", "LEATHER", reduced(top, DENSITY * fit.coat), TOP_REGION)
-        g.soft(lod, "top_straps", "LEATHER", straps, TOP_REGION)
         g.soft(lod, "top_band", trim, under_bust.band(lambda a: TOP_HEM + TOP_HEM_BAND / 2 - 0.004, TOP_HEM_BAND, 0.009, 0.006), ("spine", "chest"))
 
 
