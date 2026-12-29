@@ -185,7 +185,7 @@ void usage() {
         "  --ellbogen <grad>         Turnaround-Pose: Ellbogen so weit gebeugt (Standard 0)\n"
         "  --neigung <grad>          Turnaround-Pose: ganze Figur um die Huefte nach vorn geneigt (Standard 0)\n"
         "  --schulter <grad>         Turnaround-Pose: Schultern so weit hochgezogen, Armwinkel bleibt (Standard 0)\n"
-        "  --set <name>              Klassenruestung: messing|kupfer|koenigsgold|nachtstahl|rubinglut\n"
+        "  --set <name>              Klassenruestung: messing|kupfer|koenigsgold|nachtstahl|rubinglut|herzbrecher\n"
         "  --atem <0-3>              Ronin beginnt mit so viel Atem, Bollwerk mit so viel Druck\n"
         "  --buffs <liste>           Werte neben der Leiste mit Buffs ansehen: kraft,dampf,tempo,heilung,schild,fluch oder alle\n"
         "  --beute <name>            Zum Ausprobieren: Start mit dem ganzen legendaeren Aussehen einer Boss-Sammlung\n"

@@ -901,6 +901,10 @@ const float PAINTED_SKIN_MIP_BIAS = 2.5;
 const vec3 SKIN_IN_SHADE = vec3(1.24, 0.98, 0.86);
 const float PAINTED_SKIN_SOFTNESS = 0.22;
 const float PAINTED_MUSCLE = 1.2, PAINTED_FEMININE_MUSCLE = 2.0;
+const float PAINTED_TRAINED_MUSCLE = 2.0, TRAINED_FROM = 0.92;
+float paintedMuscle(float muscle, bool feminine) {
+  return muscle * (feminine ? PAINTED_FEMININE_MUSCLE : mix(PAINTED_MUSCLE, PAINTED_TRAINED_MUSCLE, smoothstep(TRAINED_FROM, 1.0, muscle)));
+}
 const float PAINTED_GROOVE_POWER = 2.6;
 const vec3 PAINTED_GROOVE = vec3(0.72, 0.57, 0.52);
 const float SKIN_FACET_SHARE = 0.30;
@@ -1128,7 +1132,7 @@ void main() {
         vec3 smoothNormal = N;
         N = muscledNormal(N, v_axisX, v_axisY, normalize(v_triN), muscleRelief);
         s.albedo *= skinReliefShade(N, smoothNormal);
-        paintedForm = muscledNormal(smoothNormal, v_axisX, v_axisY, normalize(v_triN), unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, muscle * (v_detail.x < 0.5 ? PAINTED_FEMININE_MUSCLE : PAINTED_MUSCLE)));
+        paintedForm = muscledNormal(smoothNormal, v_axisX, v_axisY, normalize(v_triN), unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, paintedMuscle(muscle, v_detail.x < 0.5)));
         if (painted) s.albedo *= mix(PAINTED_GROOVE, vec3(1.0), pow(clamp(dot(normalize(paintedForm), smoothNormal), 0.0, 1.0), PAINTED_GROOVE_POWER));
       }
       if (v_surface.x >= 0.0) {

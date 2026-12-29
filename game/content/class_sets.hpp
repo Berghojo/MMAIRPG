@@ -8,7 +8,7 @@
 
 namespace game {
 
-enum class ClassSet : uint8_t { Messing, Kupfer, Koenigsgold, Nachtstahl, Rubinglut, Count };
+enum class ClassSet : uint8_t { Messing, Kupfer, Koenigsgold, Nachtstahl, Rubinglut, Herzbrecher, Count };
 
 const char* classSetName(ClassSet set);
 /** Prefix of the set's own weapon files; a weapon without such a file keeps the standard shape. */

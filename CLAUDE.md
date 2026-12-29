@@ -167,6 +167,9 @@ README.md (German) describes features and architecture; this file covers how to 
   Worn with a set top, weapons take the set's shape (`weapons/<prefix>_<name>.mmm`, `tools/blender/weapons/set_weapons.py`). Look at them with `--set kupfer|koenigsgold|nachtstahl|rubinglut`.
   The fourth set Rubinglut (`docs/concept/set_rubinglut.png`, `outfits/set_rubin.py`, `MM_PIECES=klinge.coat,trousers,...`, assets `rubin_*`, items `IT_RUBY_*`) is sleeveless and is the only one with a row of its
   own for the Ronin (`weapons/rubin_katana.py`); trousers and boots are shared by all classes. Item ids of the sets are not contiguous: go through `setPieceOf` / `itemOf` (class_sets.cpp).
+  The fifth set Herzbrecher (`outfits/set_herzbrecher.py`, `MM_PIECES=klinge.coat,trousers,...`, `MM_GENDERS=m|f`, assets and weapons `herz_*`, items `IT_HEART_*`, `--set herzbrecher`) wears its armour on bare skin, for the Ronin too: open coats and
+  harnesses over a bare chest for men, a shaped `bustier` and short trousers for women, each with a cut of their own. Its tools are in `outfits/skin_wear.py`: `Strap` (a band in any plane round the body), `Opening`, `Edge`, `ink` (tattoos), `fur`.
+  A man wearing it shows fully trained muscles whatever his sliders say (`shownMuscle`, appearance.cpp; `PAINTED_TRAINED_MUSCLE`, shaders_mesh.hpp). Straps need about 5 mm of lift or the skin of a moving body swallows them.
   Glow colours darker than 0.65 keep their hue in the core instead of burning out to white (`whiteCore`, shaders_mesh.hpp).
 - Beards (`tools/blender/hair/beard_styles.py`: short, groomed, full, goatee) are short strips rooted in the real face; export it first with
   `mm_charview --archetype 6 --naked --body-obj build/outfit_reference/face_m.obj` (archetype 4 for `face_f.obj`; the `.head` file holds the

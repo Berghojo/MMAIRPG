@@ -1548,7 +1548,7 @@ TEST("Klassen: jedes modellierte Set sitzt an Mann und Frau, voll ausgearbeitet 
     constexpr size_t FEWEST_NEAR_TRIANGLES = 1000;
     for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
         const game::HumanBody body = game::buildHumanBody(game::archetypeAppearance(archetype));
-        for (int item = game::IT_MARKSMAN_COAT; item <= game::IT_RUBY_RONIN_PAULDRONS; ++item) {
+        for (int item = game::IT_MARKSMAN_COAT; item <= game::IT_HEART_RONIN_PAULDRONS; ++item) {
             if (!game::isModelledSetItem(item)) continue;
             const game::GarmentAsset* garment = game::garmentFor(item, archetype == game::Archetype::Gunslinger, body);
             CHECK(garment != nullptr);
@@ -1579,7 +1579,7 @@ TEST("Klassen: ein Ruestungsset tauscht jedes Stueck und bringt eigene Farben un
                 CHECK(!game::pieceAlbedo(plain, slot, game::METAL, colour));
                 CHECK(game::pieceAlbedo(dressed, slot, game::METAL, colour));
             }
-            CHECK(dressed.item(game::EQ_HEAD) != game::ITEM_NONE);
+            CHECK(dressed.item(game::EQ_HEAD) != game::ITEM_NONE || set == ClassSet::Herzbrecher);
             CHECK_EQ(dressed.item(game::EQ_WEAPON), plain.item(game::EQ_WEAPON));
             game::Appearance sane = dressed;
             sane.sanitize();
@@ -1615,6 +1615,13 @@ TEST("Klassen: der Ronin traegt das Sichelkessel-Set, das auch dem Schuetzen pas
             CHECK_EQ(game::standardPieceOf(item), game::IT_MARKSMAN_COAT + piece);
         }
         CHECK_EQ(ruby.item(game::EQ_HEAD), int(game::IT_HALF_MASK));
+        game::Appearance heart = ruby;
+        game::wearClassSet(heart, game::ClassSet::Herzbrecher);
+        for (int piece = 0; piece < 4; ++piece) {
+            const int item = game::IT_HEART_RONIN_COAT + piece;
+            CHECK_EQ(heart.item(game::itemInfo(item).slot), item);
+            CHECK_EQ(game::standardPieceOf(item), game::IT_MARKSMAN_COAT + piece);
+        }
         game::wearClassSet(ruby, game::ClassSet::Messing);
         CHECK_EQ(ruby.item(game::EQ_TOP), int(game::IT_SICKLE_COAT));
         int scabbard = 0;

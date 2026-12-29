@@ -587,6 +587,13 @@ float muscleDefinition(const Appearance& a) {
     return muscle * lean;
 }
 
+constexpr float DEFINITION_OF_A_BARE_CHEST = 1.0f;
+
+float shownMuscle(const Appearance& a) {
+    const bool bareChested = !feminineSkin(a) && classSetOf(a.item(EQ_TOP)) == ClassSet::Herzbrecher;
+    return bareChested ? std::max(muscleDefinition(a), DEFINITION_OF_A_BARE_CHEST) : muscleDefinition(a);
+}
+
 }  // namespace
 
 
@@ -717,7 +724,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         m[SKIN].detailLayer = feminineSkin(a) ? 0 : 1;
         m[SKIN].hideTop = a.equipment[EQ_TOP] != 0;
         m[SKIN].hideShorts = a.equipment[EQ_TROUSERS] != 0;
-        m[SKIN].muscleRelief = muscleDefinition(a);
+        m[SKIN].muscleRelief = shownMuscle(a);
         m[FLESH] = {srgb({0.8f, 0.56f, 0.54f}), 0.55f, 0, 0, 4};   // ears, paws, tail
     } else {
         m[SKIN] = {colour(C_SKIN), 0.52f, 0, 0, 4};
@@ -725,7 +732,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
         m[SKIN].detailLayer = feminineSkin(a) ? 0 : 1;
         m[SKIN].hideTop = a.equipment[EQ_TOP] != 0;
         m[SKIN].hideShorts = a.equipment[EQ_TROUSERS] != 0;
-        m[SKIN].muscleRelief = muscleDefinition(a);
+        m[SKIN].muscleRelief = shownMuscle(a);
         m[SKIN].brows = 0.15f + 0.95f * a.s(SL_BROWS);
         const Vec3 visibleOnFairHair = colour(C_HAIR) * 0.33f + srgb({0.12f, 0.09f, 0.07f}) * 0.35f;
         m[SKIN].browColour = visibleOnFairHair + (colour(C_HAIR) - visibleOnFairHair) * std::max(a.c(SL_BROW_SOFTNESS), 0.0f) * BROW_SOFTNESS_TOWARDS_HAIR;
