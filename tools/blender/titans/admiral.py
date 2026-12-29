@@ -43,6 +43,31 @@ def barge(p):
             q = Vector(hull(u, k / 20))
             line.append(q + Vector((q.x * 0.03, 0, -0.5 * (1 - abs(k / 10 - 1)))))
         p.tube("bronze", line, 0.75, 6)
+    p.panelled = False
+    joints = (-37.5, -33, -28.5, -24, -18.5, -13, -7.5, -2, 3.5, 9, 14, 19, 23, 27, 31, 35)
+
+    def along(y):
+        i = next(i for i in range(len(ys) - 1) if ys[i] <= y <= ys[i + 1])
+        return (i + (y - ys[i]) / (ys[i + 1] - ys[i])) / (len(ys) - 1)
+
+    for m, (y0, y1) in enumerate(zip(joints[:-1], joints[1:])):
+        u0, u1 = along(y0 + 0.45), along(y1 - 0.45)
+        for k, (v0, v1) in enumerate(((0.045, 0.15), (0.19, 0.29), (0.305, 0.4), (0.415, 0.495))):
+            for flip in (False, True):
+                a0, a1 = (1 - v1, 1 - v0) if flip else (v0, v1)
+
+                def plating(u, v, u0=u0, u1=u1, a0=a0, a1=a1):
+                    q = Vector(hull(u0 + (u1 - u0) * u, a0 + (a1 - a0) * v))
+                    away = Vector((q.x, 0, q.z * 1.4 - 1.0)).normalized()
+                    return tuple(q + away * (1.15 if (m + k) % 2 else 1.4))
+
+                p.sheet("black_iron", plating, 3, 2, 0.5, None, None)
+                for c in (0.08, 0.92):
+                    for d in (0.12, 0.88):
+                        q = Vector(plating(c, d))
+                        out = Vector((q.x, 0, q.z * 1.4 - 1.0))
+                        p.bolt("bronze", tuple(q + out.normalized() * 0.12), tuple(out), 0.5)
+    p.panelled = True
     for level, thick in ((0.0, 1.15), (0.17, 0.6)):
         for s in (0, 1):
             v = level if s == 0 else 1 - level
@@ -60,8 +85,35 @@ def barge(p):
         tip, l, r = (c * long, s * long - 3, 0.66), (c * 2.6 - s * wide, s * 2.6 + c * wide - 3, 0.66), (c * 2.6 + s * wide, s * 2.6 - c * wide - 3, 0.66)
         p.loft("gold", [[(0, -3, 0.95), r, tip], [(0, -3, 0.6), (r[0], r[1], 0.5), (tip[0], tip[1], 0.5)]], smooth=False)
         p.loft("black_iron", [[(0, -3, 0.95), tip, l], [(0, -3, 0.6), (tip[0], tip[1], 0.5), (l[0], l[1], 0.5)]], smooth=False)
+    for k in range(26):
+        y = -36 + 2.75 * k
+        half = half_deck(y) - 1.4
+        p.beam("black_iron", (-half, -y, sheer(y) + 0.3), (half, -y, sheer(y) + 0.3), 0.16, 0.14)
+        for x in range(-3, 4):
+            if abs(x * 5.6 + (2.8 if k % 2 else 0)) < half - 1:
+                at = x * 5.6 + (2.8 if k % 2 else 0)
+                p.beam("black_iron", (at, -y, sheer(y) + 0.3), (at, -y - 2.75 if y < 33 else -y - 1.0, sheer(min(37, y + 2.75)) + 0.3), 0.14, 0.14)
+    for s in (-1, 1):
+        for k in range(15):
+            y = -34 + 4.2 * k
+            if y > 24:
+                continue
+            q = Vector((s * (half_deck(y) + 0.45), -y, sheer(y) - 1.4))
+            p.torus_ring("gold", tuple(q), 0.62, 0.17, segs=14, tube_segs=5, rot=(0, math.pi / 2, 0))
+            p.cyl("amber", (q.x - 0.25, q.y, q.z), 0.55, 0.55, 0.5, segs=10, rot=(0, math.pi / 2, 0))
+        for y in (-20.0, 22.0):
+            x = s * (half_deck(y) - 3.6)
+            p.lathe("leather_brown", (x, -y, sheer(y) + 0.4), [(1.5, 0), (1.6, 0.5), (1.6, 0.9), (0.7, 0.9), (0.7, 0.3)], segs=16)
+            p.torus_ring("bronze", (x, -y, sheer(y) + 1.5), 1.1, 0.24, segs=16, tube_segs=5)
+        for y, h in ((-23.5, 3.0), (-26.4, 2.4)):
+            p.lathe("planks_dark", (s * 14.0, -y, 0.4), [(0, 0), (1.1, 0), (1.45, h * 0.5), (1.1, h), (0, h)], segs=14)
+            for z in (0.4, h * 0.5, h - 0.4):
+                p.lathe("bronze", (s * 14.0, -y, 0.4 + z), [(1.1, -0.15), (1.52, -0.15), (1.52, 0.15), (1.1, 0.15)], segs=14, smooth=False)
+        p.box("planks_dark", (s * 11.0, 24.6, 1.6), (2.8, 2.6, 2.4), rot=(0, 0, s * 0.2), bevel=0.12)
+        for d in (-0.95, 0.95):
+            p.box("bronze", (s * 11.0 + d, 24.6, 1.6), (0.3, 2.8, 2.6), rot=(0, 0, s * 0.2), bevel=0.06)
+        p.ladder((s * 21.6, 4.0, -8.0), (s * 23.4, 4.0, 0.4), (0, 1, 0), 1.6)
     railing(p)
-    cannons(p)
     bow(p, hull)
     wheelhouse(p)
     for s in (-1, 1):
@@ -75,27 +127,6 @@ def barge(p):
             line = [(s * half_deck(y) * 0.62, -y + d, -9.4) for d in (-5, -3, -1, 1, 3, 5)]
             for a, b in zip(line[::2], line[1::2]):
                 p.tube("bronze", [a, b], 1.5, 10)
-
-
-def cannons(p):
-    """Broadside guns under the rail and the harpoon racks beside the wheelhouse."""
-    for s in (-1, 1):
-        for y in (-29, -12, 5, 21):
-            x = s * (half_deck(y) + 0.4)
-            with p.at((x, -y, sheer(y) - 2.2), (0, 0, s * math.pi / 2)):
-                p.box("black_iron", (0, 0.6, 0), (5.0, 1.6, 4.6), bevel=0.35)
-                p.torus_ring("gold", (0, -0.4, 0), 2.0, 0.4, segs=18, tube_segs=5, rot=(math.pi / 2, 0, 0))
-                p.tube("black_iron", [(0, 0.5, 0), (0, -3.0, 0.1), (0, -6.6, 0.3), (0, -8.0, 0.35)], [1.9, 1.7, 1.35, 1.75], 14)
-                p.cyl("ember", (0, -7.95, 0.35), 1.05, 1.05, 0.25, segs=14, rot=(math.pi / 2, 0, 0))
-                for d in (-1.6, -4.4):
-                    p.tube("bronze", [(0, d - 0.35, 0.1), (0, d + 0.35, 0.1)], 2.0, 14)
-        for k in range(3):
-            foot = Vector((s * (9.6 + 2.6 * k), 24.0 + 2.0 * k, 0.4))
-            tip = foot + Vector((s * (3.0 + 2.5 * k), 4.0, 46.0 - 6.0 * k))
-            p.tube("bronze", [foot, tip], 0.6, 8)
-            p.spike("steel", tuple(tip), tuple(tip + (tip - foot).normalized() * 8.0), 1.7, "gold")
-            for w in (-1, 1):
-                p.spike("steel", tuple(tip + Vector((0, 0, 2.0))), tuple(tip + Vector((w * 2.6, 0, -2.4))), 0.6, None)
 
 
 def railing(p):
@@ -120,11 +151,6 @@ def railing(p):
 
 def bow(p, hull):
     """The raised stem with the anchor medal and acanthus scrolls."""
-    p.spike("black_iron", (0, -36.0, -4.0), (0, -56.0, 1.0), 3.0, "gold")
-    for s in (-1, 1):
-        p.spike("black_iron", (s * 4.6, -33.0, -3.6), (s * 7.4, -47.0, -1.4), 1.9, "gold")
-        p.chain("rust", [(s * 7.6, -30.6, 1.0), (s * 10.0, -31.6, -5.0), (s * 10.0, -31.4, -11.0)], 2.2, 0.42)
-        p.anchor("rust", (s * 10.0, -31.4, -15.0), 9.0, 1.2, (0, 0, s * 0.5))
     p.curve("gold", [(0, -30, -8.6), (0, -36.5, -5.6), (0, -40.0, -0.4), (0, -41.8, 4.6), (0, -44.5, 8.6)], [1.4, 1.5, 1.5, 1.4, 0.4], 9)
     for s in (-1, 1):
         y = 29.5
@@ -164,6 +190,18 @@ def wheelhouse(p):
             p.beam("bronze", (x, -6.95, 2.2), (x, -6.95, 7.6 + math.sqrt(16 - x * x)), 0.35, 0.35)
         for z in (4.4, 6.8, 9.2):
             p.beam("bronze", (-3.8, -6.95, z), (3.8, -6.95, z), 0.35, 0.35)
+        for s in (-1, 1):
+            for z in (2.6, 5.4, 8.2, 11.0):
+                p.bolt("gold", (s * 6.2, -6.15, z), (0, -1, 0), 0.5)
+            p.hatch((s * 7.55, -3.6, 5.0), (0, 0, s * math.pi / 2), 2.0, 5.0)
+            p.gauge((s * 5.7, -6.5, 10.4), (0, 0, 0), 0.7)
+        p.railing([(-6.6, -5.6, 17.0), (-3.3, -5.6, 18.2), (0, -5.6, 18.6), (3.3, -5.6, 18.2), (6.6, -5.6, 17.0)], 1.6)
+        p.louvres((0, 7.6, 6.0), (0, 0, math.pi), 7.0, 6.0, 7)
+        p.ladder((5.2, 7.9, 1.0), (5.2, 7.9, 15.0), (1, 0, 0), 1.4)
+        for k in range(9):
+            a = math.pi * (k + 0.5) / 9
+            for y in (-3.1, 4.0):
+                p.box("black_iron", (math.cos(a) * 8.5, y, 12.0 + math.sin(a) * 6.5), (2.2, 5.4, 0.5), rot=(0, math.pi / 2 - a, 0), bevel=0.12)
         p.gear("gold", (0, -7.2, 14.6), 2.7, 10, 0.8, (0, 0, 0), 6)
         p.lathe("black_iron", (0, 1.5, 17.0), [(5.0, 0), (5.0, 2.6), (3.6, 3.6), (3.4, 6.4), (0, 6.4)], segs=18, smooth=False)
         p.lathe("bronze", (0, 1.5, 17.0), [(3.3, 6.0), (4.3, 6.1), (4.3, 7.2), (0, 7.4)], segs=18, smooth=False)
@@ -191,6 +229,11 @@ def engine(p):
         a = TAU * k / 10
         c, s = math.cos(a), math.sin(a)
         p.loft("black_iron", [[(c * r - s * w, s * r + c * w, z - 0.2), (c * r + s * w, s * r - c * w, z + d), (c * r + s * w, s * r - c * w, z + d + 0.5), (c * r - s * w, s * r + c * w, z + 0.3)] for r, w, z, d in ((2.4, 0.8, 0.8, 0.8), (7.7, 1.8, 0.4, 1.0))], smooth=False)
+    p.rivets("gold", 0.0, 9.35, 28, 0.42)
+    for k in range(16):
+        a = TAU * k / 16
+        p.beam("black_iron", (math.cos(a) * 8.3, math.sin(a) * 8.3, -1.6), (math.cos(a) * 5.5, math.sin(a) * 5.5, -5.5), 0.45, 0.45)
+    p.torus_ring("gold", (0, 0, 1.7), 8.4, 0.22, segs=40, tube_segs=5)
     for k in range(4):
         a = TAU * k / 4 + 0.4
         p.box("gold", (math.cos(a) * 9.3, math.sin(a) * 9.3, 0), (1.6, 1.6, 3.8), rot=(0, 0, a), bevel=0.25)
@@ -209,6 +252,11 @@ def outrigger(p):
     for q in ((-6.6, 0, 5.0), (-1.4, 0, 6.8)):
         with p.at(q, (0, 0.9 if q[0] < -3 else 1.6, 0)):
             p.lathe("gold", (0, 0, 0), [(2.0, -0.8), (2.8, -0.7), (2.8, 0.7), (2.0, 0.8)], segs=18, smooth=False)
+    for s in (-1, 1):
+        p.hose("copper_red", [(-9.0, s * 2.2, 0.0), (-5.6, s * 2.8, 3.4), (-2.6, s * 2.6, 3.8), (-1.0, s * 1.6, 1.8)], 0.42, 4)
+        for z in (-3.2, 0.4):
+            p.bolt("gold", (-7.8, s * 2.2, z), (1, 0, 0), 0.6)
+    p.gauge((-5.0, -2.0, 6.6), (-0.3, 0, 0), 0.9)
     p.box("bronze", (-9.6, 0, -1.4), (3.4, 6.0, 5.4), bevel=0.6)
 
 
@@ -239,6 +287,11 @@ def kilt(p):
         for k in range(12):
             a = TAU * (k + 0.5 * row) / 12
             p.plate("cloth_navy", "bronze", z, z - drop, r0, r1, 0.29, a, 0.3, 0.8, 4, 3, 0.6, 0.7, 0.8)
+            for t in (0.3, 0.55, 0.8):
+                r = r0 + (r1 - r0) * t + 1.05
+                p.tube("bronze", [(math.sin(a + d) * r, -math.cos(a + d) * r * 0.8, z - drop * t) for d in (-0.24, -0.12, 0.0, 0.12, 0.24)], 0.16, 5)
+            r = r1 + 0.9
+            p.bolt("gold", (math.sin(a) * r, -math.cos(a) * r * 0.8, z - drop * 0.93), (math.sin(a), -math.cos(a), 0), 0.9)
     for s in (-1, 1):
         p.sheet("cloth_navy", lambda u, v, s=s: (s * (1.4 + 4.4 * u + 2.0 * v), -8.6 - 3.4 * v - 0.6 * math.sin(math.pi * u), 38 - 19.0 * v - 1.6 * (1 - u) * v), 5, 8, -0.6 * s, None, "gold", 1.0)
     p.sheet("leather_brown", lambda u, v: ((u - 0.5) * 3.4, -9.8 - 3.6 * v, 38.0 - 11.5 * v), 3, 6, -0.6, None, "gold", 0.8)
@@ -257,6 +310,14 @@ def torso(p):
         for s in (-1, 1):
             p.sheet("cloth_navy", lambda u, v, s=s, z=z, w=w: (s * w * u, -9.0 - 0.25 * k - 1.0 * math.cos(u * 1.35), z + 2.6 - 3.6 * v + 1.2 * u), 6, 3, -0.6 * s, None, "bronze", 0.55)
     for s in (-1, 1):
+        for z in (41.2, 44.4, 47.6):
+            p.tube("gold", [(s * x, -9.7 - 1.0 * math.cos(x * 0.2), z + 0.12 * x) for x in (0.6, 2.4, 4.2, 6.0, 7.4)], 0.22, 5)
+        for x, z in ((4.8, 43.4), (5.4, 46.8), (6.0, 50.0)):
+            p.curve("gold", [(s * (x - 1.6), -10.7, z), (s * (x - 0.6), -10.8, z + 0.9), (s * (x + 0.8), -10.4, z + 0.5), (s * (x + 0.4), -10.5, z - 0.4), (s * (x - 0.3), -10.7, z)], 0.2, 5)
+        for x in (3.6, 5.4, 7.2):
+            p.box("bronze", (s * x, -9.0 + 0.12 * x, 38.2), (0.5, 1.2, 3.6), rot=(0, 0, s * 0.35), bevel=0.1)
+        p.box("leather_brown", (s * 8.2, -5.6, 34.6), (3.4, 2.4, 4.4), rot=(0.1, 0, s * 0.8), bevel=0.4)
+        p.box("gold", (s * 9.2, -6.6, 35.0), (1.0, 0.5, 1.2), rot=(0.1, 0, s * 0.8), bevel=0.1)
         for z in (42, 45, 48, 51):
             p.lathe("gold", (s * 2.6, -10.6 - (z - 42) * 0.02, z), [(0, 0.6), (0.6, 0.3), (0.6, -0.3), (0, -0.6)], segs=8)
 
@@ -267,15 +328,21 @@ def coat(p):
     def cape(u, v):
         a = 1.02 + (TAU - 2.04) * u
         side = abs(math.sin(a)) ** 1.4
-        r = lerp([(0, 8.8), (0.18, 12.4), (0.45, 16.4), (0.75, 24.0), (1, 33.0)], v)
-        wave = 1 + 0.085 * v * math.sin(a * 8 + 0.6) + 0.04 * v * math.sin(a * 17)
+        r = lerp([(0, 8.8), (0.18, 12.4), (0.45, 14.4), (0.75, 21.5), (1, 31.0)], v)
+        wave = 1 + 0.10 * v * math.sin(a * 8 + 0.6) + 0.04 * v * math.sin(a * 17)
         z = 55.5 - (49.0 - 7.0 * side) * v + 1.8 * math.sin(a * 6) * v ** 3
-        if v > 0.88:
-            z += (v - 0.88) / 0.12 * max(0.0, 2.0 * math.sin(a * 17) + 1.8 * math.sin(a * 37 + 2))
         return (math.sin(a) * r * wave * (0.92 + 0.08 * side), -math.cos(a) * r * wave * (0.72 + 0.12 * v) + 1.0, z)
 
-    p.sheet("cloth_navy", cape, 64, 16, 0.6, "cloth_plum", "gold", 1.2)
-    p.tube("gold", [Vector(cape(k / 60, 0.9)) * 1.012 for k in range(61)], 0.5, 5)
+    p.sheet("cloth_navy", cape, 84, 20, 0.6, "cloth_plum", "gold", 1.2)
+    for v, w in ((0.83, 0.34), (0.86, 0.18)):
+        p.trace("gold", cape, [(0.01 + 0.98 * k / 60, v) for k in range(61)], w)
+    for k in range(17):
+        u = 0.04 + 0.92 * k / 16
+        for d in (-1, 1):
+            p.trace("gold", cape, [(u, 0.93), (u + d * 0.012, 0.905), (u + d * 0.02, 0.925), (u + d * 0.012, 0.945), (u + d * 0.006, 0.93)], 0.2)
+    for k in range(8):
+        p.ornament(cape, 0.12 + 0.76 * k / 7, 0.5, 6.0)
+        p.ornament(cape, 0.12 + 0.76 * k / 7, 0.28, 4.0)
     for u, size in ((0.055, 8.4), (0.945, 8.4), (0.2, 7.4), (0.8, 7.4), (0.36, 7.4), (0.64, 7.4)):
         q, ahead, down = Vector(cape(u, 0.76)), Vector(cape(u + 0.01, 0.76)), Vector(cape(u, 0.79))
         n = (ahead - q).cross(down - q).normalized()
@@ -286,6 +353,8 @@ def coat(p):
             return (s * lerp([(0, 7.2), (0.4, 8.6), (1, 13.0)], v) + s * (u - 0.5) * (4.6 + 4.2 * v), -8.0 - 6.4 * v ** 1.1 + 1.6 * u, 54.0 - 38.0 * v - 3.0 * (1 - abs(2 * u - 1)) * v ** 5)
 
         p.sheet("cloth_navy", tail, 6, 14, 0.7 * s, "cloth_plum", "gold", 1.2)
+        for v0, high in ((0.16, 5.0), (0.62, 6.0)):
+            p.ornament(tail, 0.5, v0, high, lift=0.9)
         q = Vector(tail(0.5, 0.82))
         p.anchor("gold", (q.x, q.y - 0.7, q.z), 7.6, 0.7, (0.16, 0, s * 0.3))
         for v in (0.34, 0.5):
@@ -303,20 +372,15 @@ def coat(p):
 
 def head(p):
     """The bearded old captain with the bicorne; the origin is the neck."""
-    with p.at((0, -1.0, -0.6), (0.10, 0, 0), 1.18):
-        captain(p)
-
-
-def captain(p):
     p.tube("skin_old", [(0, 0.6, -2.5), (0, 0, 2.6)], [2.7, 2.5], 14)
     with p.at((0, -0.2, 5.0)):
         z = 9.6
         p.head_form("skin_old", z, [(0, -0.03, 0.045, 0.1, 0.10), (0, -0.085, 0.07, 0.035, 0.045), (0, 0.075, 0.24, 0.035, 0.035), (-0.12, 0.02, 0.06, 0.035, -0.055), (0.12, 0.02, 0.06, 0.035, -0.055),
                                     (-0.17, -0.07, 0.07, 0.06, 0.03), (0.17, -0.07, 0.07, 0.06, 0.03), (0, -0.2, 0.1, 0.03, 0.02), (0, 0.2, 0.28, 0.1, 0.02)], 44, 34)
         for s in (-1, 1):
-            p.lathe("amber", (s * 1.25, -3.62, 0.16), [(0, 0.42), (0.66, 0), (0, -0.42)], segs=10)
-            p.sheet("skin_old", lambda u, v, s=s: (s * (0.15 + 3.1 * u), -4.7 + 1.5 * u * u - 0.35 * v, 0.55 + 0.75 * u + 1.0 * (1 - v)), 5, 2, 0.5 * s)
-            p.curve("hair_white", [(s * 0.35, -5.1, 0.75), (s * 1.3, -5.0, 1.35), (s * 2.6, -4.1, 1.9), (s * 3.9, -3.0, 2.6)], [0.42, 0.62, 0.5, 0.08], 6)
+            p.lathe("porcelain", (s * 1.15, -3.3, 0.2), [(0, 0.32), (0.62, 0), (0, -0.32)], segs=10)
+            p.lathe("eye_dark", (s * 1.1, -3.62, 0.2), [(0, 0.26), (0.3, 0), (0, -0.26)], segs=8)
+            p.curve("hair_white", [(s * 0.45, -4.5, 0.75), (s * 1.3, -4.4, 1.25), (s * 2.5, -3.5, 1.05), (s * 3.0, -2.7, 0.5)], [0.3, 0.42, 0.34, 0.1], 6)
             p.curve("hair_white", [(s * 0.1, -5.0, -1.5), (s * 1.2, -4.9, -1.9), (s * 2.6, -4.3, -3.0), (s * 3.6, -4.2, -4.8)], [0.4, 0.62, 0.5, 0.12], 7)
             p.lathe("skin_old", (s * 3.5, 0.2, -0.2), [(0, 1.2), (0.6, 0.6), (0.6, -0.5), (0, -1.1)], segs=8)
         for row, (y0, z0, n, spread, long, thick) in enumerate(((-2.7, -2.4, 9, 3.4, 8.6, 1.15), (-3.6, -2.9, 7, 2.6, 10.6, 1.1), (-4.2, -3.2, 5, 1.7, 12.0, 0.95))):
@@ -348,6 +412,8 @@ def hat(p):
 
         p.sheet("cloth_navy", lambda u, v: brim(u, v, True), 22, 6, -0.5, None, "gold", 0.8, edges="b")
         p.sheet("cloth_navy", lambda u, v: brim(u, v, False), 22, 6, 0.5, None, "gold", 0.8, edges="b")
+        for t in (0.2, 0.35, 0.65, 0.8):
+            p.ornament(lambda u, v: brim(u, v, True), t, 0.45, -2.6, 3.4, lift=0.65)
         p.tube("bronze", [Vector(brim(k / 22, 0.72, True)) + Vector((0, -0.4, 0)) for k in range(23)], 0.28, 5)
         with p.at((0, -7.0, 3.3), (0.36, 0, 0)):
             p.cyl("bronze", (0, 0.4, 0), 1.9, 1.9, 0.8, segs=20, rot=(math.pi / 2, 0, 0))
@@ -365,11 +431,8 @@ def arm(p, s, elbow, wrist):
             return (s * (out - 2.0 + math.cos(a) * math.cos(b) * r), math.sin(a) * math.cos(b) * r * 1.02 * s, z - 3.2 + math.sin(b) * r * 0.92)
 
         p.sheet("cloth_navy", cap, 14, 6, -0.8, None, "gold", 1.0)
-        if k < 2:
-            for t in (0.22, 0.5, 0.78):
-                q = Vector(cap(t, 0.42))
-                n = (q - Vector((s * (out - 2.0), 0, z - 7.0))).normalized()
-                p.spike("black_iron", tuple(q - n * 0.3), tuple(q + n * (8.6 - 2.4 * k)), 1.5, "gold")
+        for t in (0.25, 0.5, 0.75):
+            p.ornament(cap, t, 0.72, 3.4, 3.8, centre=(s * (out - 2.0), 0), lift=0.95)
         if k == 0:
             for t in (0.3, 0.7):
                 q = Vector(cap(t, 0.55))
@@ -378,6 +441,9 @@ def arm(p, s, elbow, wrist):
         n = (w - e).length
         for t, r in ((0.42, 5.0), (0.6, 5.2), (0.78, 5.3)):
             p.lathe("bronze" if t == 0.6 else "gold", (0, 0, n * t), [(r - 1.4, -1.0), (r, -0.9), (r + 0.3, 0), (r, 0.9), (r - 1.4, 1.0)], segs=26, smooth=False)
+        p.rivets("gold", n * 0.6, 5.4, 16, 0.5)
+        for a in (0.4, 1.6, 2.8, 4.0, 5.2):
+            p.beam("leather_brown", (math.cos(a) * 5.4, math.sin(a) * 5.4, n * 0.36), (math.cos(a) * 5.6, math.sin(a) * 5.6, n * 0.84), 0.9, 0.3)
         p.lathe("leather_brown", (0, 0, n * 0.6), [(4.4, -3.4), (4.8, -3.2), (4.9, 3.2), (4.4, 3.4)], segs=24)
         p.lathe("leather_black", (0, 0, n), [(3.6, -2.0), (4.2, -1.0), (3.0, 0.8), (0, 1.2)], segs=20)
 
@@ -387,14 +453,14 @@ def arm_sphere(p):
     elbow, wrist = (-10.5, -3.0, -7.0), (-19.0, -9.0, -0.5)
     arm(p, -1, elbow, wrist)
     with p.at((-20.4, -10.0, 1.4), (0.35, 2.75, 0.2)):
-        p.hand("glove_plum", 9.8, [0.42, 0.34, 0.34, 0.42], 0.34, 0.2)
+        p.hand("glove_plum", 8.4, [0.42, 0.34, 0.34, 0.42], 0.34, 0.2)
 
 
 def arm_open(p):
     elbow, wrist = (9.5, -3.0, -9.0), (18.0, -10.5, -9.0)
     arm(p, 1, elbow, wrist)
     with p.at((19.6, -11.8, -8.4), (0.1, -1.95, 0.45), (1, -1, 1)):
-        p.hand("glove_plum", 10.2, [0.16, 0.14, 0.2, 0.3], 0.34, 0.1)
+        p.hand("glove_plum", 8.2, [0.16, 0.14, 0.2, 0.3], 0.34, 0.1)
 
 
 def armillary(p):
@@ -408,6 +474,11 @@ def armillary(p):
         for k in range(12):
             a = TAU * k / 12
             p.box("bronze", (math.cos(a) * 11.9, math.sin(a) * 11.9, 0), (0.6, 0.8, 1.6), rot=(0, 0, a))
+        for k in range(60):
+            a = TAU * (k + 0.5) / 60
+            p.box("bronze", (math.cos(a) * 11.85, math.sin(a) * 11.85, 0.3), (0.3, 0.2, 0.9), rot=(0, 0, a))
+    for a, r in ((0.6, 6.4), (2.5, 7.8), (4.4, 9.0)):
+        p.lathe("gold", (math.cos(a) * r, math.sin(a) * r, 0.8 * math.sin(a)), [(0, 0.7), (0.6, 0.35), (0.7, 0), (0.6, -0.35), (0, -0.7)], segs=10)
     for z, h in ((11.0, 1), (-11.0, -1)):
         p.lathe("gold", (0, 0, z), [(0, 4.2 * h), (0.5, 2.6 * h), (1.3, 1.8 * h), (0.8, 0.8 * h), (1.2, 0), (0, -0.6 * h)], segs=10, smooth=False)
 

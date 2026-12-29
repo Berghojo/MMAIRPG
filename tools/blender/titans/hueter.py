@@ -5,23 +5,76 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from titan_kit import TAU, Vector, build  # noqa: E402
+from titan_kit import TAU, Vector, build, lerp  # noqa: E402
 
 THIGH, SHIN, ANKLE = 24.0, 23.0, 6.0
 HULL = 15.5
 
 
 def tuft(p, at, size, lean=0.0, turn=0.0, hang=1.0):
-    """A cushion of moss with hanging fronds."""
+    """A shaggy cushion of moss: overlapping leafy strands combed over its edge."""
     x, y, z = at
     with p.at(at, (lean, 0, turn)):
-        p.lathe("moss", (0, 0, 0), [(0, size * 0.5), (size * 0.62, size * 0.36), (size, 0.02 * size), (size * 0.9, -size * 0.3), (0, -size * 0.45)], segs=11, smooth=False)
-        for k in range(7):
-            a = TAU * k / 7
-            c, s = math.cos(a), math.sin(a)
-            r = size * (0.72 + 0.14 * math.sin(k * 2.4))
-            long = size * (0.75 + 0.55 * abs(math.sin(k * 1.9 + x))) * hang
-            p.tube("moss" if k % 2 else "moss_dark", [(c * r, s * r, 0.12 * size), (c * r * 1.28, s * r * 1.28, -long * 0.45), (c * r * 1.26, s * r * 1.26, -long)], [size * 0.32, size * 0.25, 0.08], 5, smooth=False)
+        p.lathe("moss_dark", (0, 0, 0), [(0, size * 0.42), (size * 0.62, size * 0.28), (size * 0.94, 0.0), (size * 0.84, -size * 0.3), (0, -size * 0.45)], segs=14)
+        for tier, (inner, count, high, drop) in enumerate(((0.05, 7, 0.52, 0.10), (0.36, 11, 0.46, 0.34), (0.66, 15, 0.28, 0.72), (0.86, 17, 0.04, 1.05))):
+            for k in range(count):
+                a = TAU * (k + 0.5 * (tier % 2)) / count + 0.17 * math.sin(k * 2.7 + x)
+                long = size * (0.55 + 0.2 * math.sin(k * 1.9 + tier + x)) * (hang if tier > 1 else 1.0)
+                c, s = math.cos(a), math.sin(a)
+                root = Vector((c * size * inner, s * size * inner, size * high))
+                middle = root + Vector((c * long * 0.62, s * long * 0.62, -long * drop * 0.35))
+                tip = root + Vector((c * long * 0.86, s * long * 0.86, -long * drop * 1.5))
+                strand(p, "moss" if (k + tier) % 3 else "moss_dark", [root, middle, tip], size * 0.2)
+
+
+def strand(p, mat, line, wide):
+    """A tapering sprig with small leaves to both sides."""
+    root, middle, tip = line
+    way = (tip - root).normalized()
+    side = way.cross(Vector((0, 0, 1)))
+    side = side.normalized() if side.length > 1e-3 else Vector((1, 0, 0))
+    up = side.cross(way).normalized()
+    bm = p._bm(mat)
+    for foot, end, share in ((root, middle, 1.0), (middle, tip, 0.8)):
+        for s in (-1, 1):
+            for t in (0.25, 0.75):
+                q = foot + (end - foot) * t
+                peak = q + (end - foot) * 0.42 + side * (s * wide * 1.5 * share) - up * wide * 0.2
+                ring = [bm.verts.new(v) for v in (q, q + (end - foot) * 0.22 + side * (s * wide * 0.35) + up * wide * 0.3, peak, q + (end - foot) * 0.05 + side * (s * wide * 0.95 * share))]
+                bm.faces.new(ring[:3])
+                bm.faces.new((ring[0], ring[2], ring[3]))
+    ridge = [bm.verts.new(v) for v in (root + side * wide * 0.5, middle + up * wide * 0.35 + side * wide * 0.5, tip, middle + up * wide * 0.35 - side * wide * 0.5, root - side * wide * 0.5)]
+    bm.faces.new((ridge[0], ridge[1], ridge[3], ridge[4]))
+    bm.faces.new((ridge[1], ridge[2], ridge[3]))
+
+
+def vine(p, points, radii, segs=8):
+    """A thick root with two thinner ones winding around it and knots in the bark."""
+    p.curve("bark", points, radii, segs)
+    pts = [Vector(q) for q in points]
+    count = (len(pts) - 1) * 7
+    for turn, share in ((0.0, 0.42), (2.4, 0.32)):
+        line, sizes = [], []
+        for k in range(count + 1):
+            t = k / count * (len(pts) - 1)
+            i = min(int(t), len(pts) - 2)
+            f = t - i
+            p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+            q = 0.5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (3 * p1 - p0 - 3 * p2 + p3) * f ** 3)
+            way = (p2 - p1).normalized()
+            x = way.cross(Vector((0.3, 0.2, 1))).normalized()
+            y = way.cross(x)
+            r = radii[i] + (radii[i + 1] - radii[i]) * f
+            a = turn + k * 0.62
+            line.append(q + (x * math.cos(a) + y * math.sin(a)) * r * 0.86)
+            sizes.append(max(0.05, r * share))
+        p.tube("bark", line, sizes, 6)
+
+
+def clad(p, z0, z1, r0, r1, count, turn=0.0, mat="verdigris", bulge=0.2):
+    """Riveted plates all around a drum."""
+    for k in range(count):
+        p.plate(mat, "bronze", z0, z1, r0, r1, math.pi / count * 0.86, turn + TAU * k / count, bulge, 0.0, 5, 4, 0.6, 0.7)
 
 
 def fronds(p, at, length, leaves=6, size=1.0):
@@ -70,30 +123,32 @@ def body(p):
             if 0.6 < a < TAU - 0.6 and abs(a - math.pi / 2) > 0.5 and abs(a - 3 * math.pi / 2) > 0.5:
                 p.tube("bronze", [shell(a, -0.42 + 1.28 * j / 8, 0.5) for j in range(9)], 0.7, 6)
                 p.sheet("verdigris", lambda u, v, a=a: shell(a + (u - 0.5) * 0.42 + 0.3, 0.75 - 1.05 * v, 0.7), 4, 6, -0.6, None, "rust", 0.5)
+        for k in range(9):
+            a = TAU * (k + 0.5) / 9
+            p.sheet("verdigris", lambda u, v, a=a: shell(a + (u - 0.5) * 0.6, -0.52 - 0.42 * v, 0.8), 5, 5, -0.6, None, "bronze", 0.6)
+        for s in (-1, 1):
+            p.gauge(shell(s * 0.72, -0.62, 1.9), (0.62, 0, s * 0.72), 1.7)
+            p.hatch(shell(math.pi + s * 0.5, 0.1, 2.2), (0, 0, math.pi + s * 0.5), 2.8, 4.4, "verdigris")
+        p.ladder(shell(math.pi, -0.5, 2.6), shell(math.pi, 0.75, 2.6), (1, 0, 0), 1.6)
+        p.louvres(shell(math.pi, -0.72, 1.6), (-0.7, 0, math.pi), 5.0, 3.6, 4)
         eye(p, r)
-        maw(p, shell)
+        with p.at((0, -r * 0.92 - 0.2, -r * 0.56), (0.62, 0, 0)):
+            p.gear("gold", (0, 0, 0), 4.0, 9, 1.0, (0, 0, 0), 0)
+            p.cyl("rust", (0, 0.5, 0), 2.0, 2.0, 0.8, segs=18, rot=(math.pi / 2, 0, 0))
         for s in (-1, 1):
             rot = (0, math.pi / 2, 0)
             for x, rr, w in ((r - 2.5, 10.2, 6.0), (r + 2.0, 8.8, 3.6)):
                 p.cyl("verdigris", (s * x if s > 0 else -x - w, 0, 2.6), rr, rr, w, segs=28, rot=rot)
                 p.torus_ring("bronze", (s * (x + w), 0, 2.6), rr, 0.95, segs=32, tube_segs=6, rot=rot)
+            for k in range(9):
+                a = TAU * k / 9
+                c, d = math.cos(a), math.sin(a)
+                p.beam("bronze", (s * (r - 2.0), c * 10.3, 2.6 + d * 10.3), (s * (r + 3.4), c * 10.3, 2.6 + d * 10.3), 0.8, 0.5)
+                p.box("gold", (s * (r + 3.6), c * 9.6, 2.6 + d * 9.6), (0.6, 0.9, 0.9), bevel=0.2)
+                p.beam("rust", (s * (r + 5.8), c * 2.0, 2.6 + d * 2.0), (s * (r + 5.8), c * 8.2, 2.6 + d * 8.2), 1.0, 0.8)
             p.cyl("rust", (s * (r + 4) if s > 0 else -r - 8.4, 0, 2.6), 6.6, 6.0, 4.4, segs=22, rot=rot)
         crown(p, r)
         roots(p, r, shell)
-
-
-def maw(p, shell):
-    """The boiler has burst open below the eye: torn plate edges like teeth around an amber gullet."""
-    p.sheet("amber", lambda u, v: shell((u - 0.5) * 1.5, -0.44 - 0.42 * v * (1 - 0.7 * abs(2 * u - 1) ** 2) + 0.06, 0.35), 14, 5, -0.3)
-    for k in range(9):
-        a = (k - 4) * 0.185
-        away = (abs(k - 4) / 4) ** 2
-        for b, way, long in ((-0.36 - 0.02 * away, -1, 0.30 - 0.10 * away), (-0.90 + 0.26 * away, 1, 0.24 - 0.08 * away)):
-            root, tip = Vector(shell(a, b, 0.7)), Vector(shell(a * 0.96, b + way * long, 2.0))
-            p.spike("bone" if k % 3 else "rust", tuple(root), tuple(tip), 1.35 - 0.3 * away, None, 5)
-    for b, bend in ((-0.35, -0.03), (-0.93, 0.28)):
-        line = [shell((k / 14 - 0.5) * 1.62, b + bend * abs(2 * k / 14 - 1) ** 2, 1.1) for k in range(15)]
-        p.tube("bark", line, [1.3 + 0.3 * math.sin(k * 1.9) for k in range(15)], 8)
 
 
 def eye(p, r):
@@ -118,8 +173,6 @@ def eye(p, r):
             return (math.sin(a) * (9.4 + 0.5 * v), 1.6 - 8.0 * v, math.cos(a) * (9.4 + 0.5 * v) + 0.6 * v)
 
         p.sheet("verdigris", brow, 16, 5, 1.0, None, "bronze", 1.1)
-        for s in (-1, 1):
-            p.sheet("rust", lambda u, v, s=s: (s * (9.6 * u - 0.4), -6.6 + 3.0 * u * u - 1.4 * v, 2.2 + 5.6 * u + 4.4 * (1 - v) * (1 - 0.3 * u)), 7, 4, 1.0 * s, None, "bronze", 0.9)
 
 
 def crown(p, r):
@@ -132,6 +185,12 @@ def crown(p, r):
         a = TAU * k / 5
         p.beam("bronze", (0, 1, z), (math.cos(a) * 4.8, 1 + math.sin(a) * 4.8, z), 0.8, 0.6)
     p.lathe("gold", (0, 1, z), [(0, 0.9), (1.1, 0.7), (1.1, -0.7), (0, -0.9)], segs=12, smooth=False)
+    p.rivets("gold", r * 0.86 + 2.4, 7.8, 22, 0.55)
+    walk = [(math.cos(a) * 8.4, 1 + math.sin(a) * 8.4, r * 0.86 + 1.2) for a in [0.25 + (math.pi - 0.5) * k / 9 for k in range(10)]]
+    p.railing(walk, 2.2)
+    for x, y, h in ((-2.0, 6.0, 4.6), (2.4, 5.6, 3.6), (5.2, 3.0, 3.0)):
+        p.lathe("rust", (x, y, r * 0.86 + 1.6), [(1.0, 0), (1.0, h), (1.4, h + 0.2), (1.4, h + 1.0), (0.7, h + 1.0)], segs=12, smooth=False)
+        p.lathe("bronze", (x, y, r * 0.86 + 1.6 + h * 0.5), [(0.9, -0.3), (1.35, -0.25), (1.35, 0.25), (0.9, 0.3)], segs=12, smooth=False)
     for s, h, out in ((-1, 6.5, 6.5), (1, 9.0, 7.0)):
         x = s * 7.0
         p.curve("rust", [(x, 2, r * 0.78), (x, 2, r * 0.8 + h), (x + s * out * 0.55, 1.0, r * 0.8 + h + 2.4), (x + s * out, 0, r * 0.8 + h - 0.5), (x + s * out, -0.2, r * 0.42)], 1.7, 12)
@@ -154,12 +213,10 @@ def roots(p, r, shell):
 def branch(p, s):
     """A bough that grows out of the shoulder and carries a lantern; the origin is where it leaves the boiler."""
     with p.side(s):
-        p.curve("bark", [(0, 0, 0), (7, -1, 5.0), (15, -2, 9.5), (23, -3, 11.5), (30, -4, 11.0)], [3.0, 2.6, 2.2, 1.8, 1.4], 10)
-        p.curve("bark", [(17, -2.2, 10.2), (21, -3.0, 15.4), (27, -4.0, 17.4), (32.5, -4.6, 14.6), (34.0, -4.8, 9.6), (33.0, -4.8, 7.8)], [1.5, 1.4, 1.3, 1.2, 0.9, 0.3], 9)
-        p.curve("bark", [(2, 0, 3), (9, -2.6, 8.4), (17, -1.0, 11.6), (24, -3.6, 13.6)], [1.2, 1.1, 0.9, 0.3], 7)
-        for points, thick in (([(8, -1, 7), (6, -3, 13), (9, -4, 18), (7, -5, 23)], 1.5), ([(14, -2, 10), (15, -4, 16), (12.5, -6, 20)], 1.1), ([(22, -3, 12), (26, -5, 8), (27, -8, 4)], 1.1), ([(4, 0, 3), (8, 4, 9), (7, 8, 15)], 1.3), ([(27, -4, 17), (30, -4, 21), (28.6, -5, 25)], 0.9)):
-            p.horn("bark", points, thick, None)
-        for x, z, size in ((8, 7, 4.8), (4, 4, 5.2), (24, 13, 3.4), (13, 10, 3.4), (18.5, 12.4, 2.8), (26, 18.2, 2.0), (31, 11.8, 1.8)):
+        vine(p, [(0, 0, 0), (7, -1, 5.0), (15, -2, 9.5), (23, -3, 11.5), (30, -4, 11.0)], [3.0, 2.6, 2.2, 1.8, 1.4], 10)
+        vine(p, [(17, -2.2, 10.2), (21, -3.0, 15.4), (27, -4.0, 17.4), (32.5, -4.6, 14.6), (34.0, -4.8, 9.6), (33.0, -4.8, 7.8)], [1.5, 1.4, 1.3, 1.2, 0.9, 0.3], 9)
+        vine(p, [(2, 0, 3), (9, -2.6, 8.4), (17, -1.0, 11.6), (24, -3.6, 13.6)], [1.2, 1.1, 0.9, 0.3], 7)
+        for x, z, size in ((8, 7, 3.6), (13, 10, 3.4), (18.5, 12.4, 2.8), (26, 18.2, 2.0), (31, 11.8, 1.8)):
             tuft(p, (x, -1.6, z), size, 0.2, x, 1.2)
         for x, z, long in ((9, 5, 7), (14, 8, 6), (19, 9.5, 7.5), (28, 9.8, 6), (31.5, 16, 5)):
             fronds(p, (x, -3.4, z), long, int(long / 1.4), 0.95)
@@ -181,16 +238,16 @@ def upper_arm(p, s):
         with p.along((0, 0, 0), ELBOW):
             n = Vector(ELBOW).length
             p.lathe("verdigris", (0, 0, 0), [(0, -5.0), (5.4, -3.2), (6.6, 0), (6.8, 3.4), (6.0, 4.4), (0, 4.4)], segs=22)
-            ring(p, 3.4, 6.6, 1.9, 0.8, 10)
+            clad(p, -2.4, 2.4, 6.5, 7.1, 6, 0.3)
+            ring(p, 3.4, 6.6, 1.9, 0.8, 16)
+            p.hose("copper_red", [(-2.2, 2.6, 3), (-4.8, 3.4, n * 0.4), (-2.6, 3.0, n)], 0.5, 4)
             p.tube("steel", [(0, 0, 3), (0, 0, n)], 2.6, 14)
             for x, y in ((-3.2, -1.6), (3.2, -1.6), (0, 3.6)):
                 p.tube("rust", [(x, y, 3), (x, y, n)], 1.0, 9)
             ring(p, n * 0.62, 4.2, 2.0, 0.9, 8)
-        p.curve("bark", [(-3, -4, 5), (3.5, -6.5, -1), (7.5, -5.5, -8), (12, -6, -13), (13, -3, -18)], [1.4, 1.5, 1.3, 1.2, 0.8], 8)
-        p.curve("bark", [(0, 4, 6), (7.5, 2.5, 0), (13.5, 1.5, -7), (17.5, -2, -13)], [1.3, 1.3, 1.1, 0.7], 8)
-        for at, tip in (((3.0, -1.0, 5.6), (9.5, -3.0, 14.0)), ((-1.0, 3.0, 6.0), (2.0, 6.0, 15.0)), ((6.0, -3.0, 1.0), (15.0, -6.0, 5.0)), ((9.0, 0.0, -6.0), (18.0, 0.5, -2.0))):
-            p.horn("bark", [at, tuple((Vector(at) + Vector(tip)) / 2 + Vector((1.2, 0, -0.8))), tip], 1.7, None)
-        for at, size in (((8.0, 0.6, -2.4), 4.2), ((0, -1.5, 6.6), 6.0), ((4.5, -2.0, 4.0), 4.0), ((-3.4, -2.6, 5.0), 3.6), ((11.5, -1.5, -7.0), 3.0)):
+        vine(p, [(-3, -4, 5), (3.5, -6.5, -1), (7.5, -5.5, -8), (12, -6, -13), (13, -3, -18)], [1.4, 1.5, 1.3, 1.2, 0.8], 8)
+        vine(p, [(0, 4, 6), (7.5, 2.5, 0), (13.5, 1.5, -7), (17.5, -2, -13)], [1.3, 1.3, 1.1, 0.7], 8)
+        for at, size in (((0, -1.5, 6.6), 4.6), ((4.5, -2.0, 4.0), 4.0), ((-3.4, -2.6, 5.0), 3.6), ((11.5, -1.5, -7.0), 3.0)):
             tuft(p, at, size, 0.3, at[0], 1.3)
         for at, long in (((3.0, -6.5, 1.0), 8), ((7.5, -5.0, -3.0), 9), ((-2, -6, 2), 7)):
             fronds(p, at, long, 5)
@@ -200,7 +257,12 @@ def forearm(p, s):
     """Flared forearm with a three-fingered hand; the origin is the elbow."""
     with p.side(s):
         p.lathe("verdigris", (0, 0, 0), [(0, 3.4), (4.6, 2.6), (6.0, 0), (6.8, -5.0), (6.2, -7.4), (0, -7.4)], segs=24)
-        ring(p, -5.6, 6.6, 2.2, 0.9, 12)
+        clad(p, 1.6, -4.6, 5.6, 7.0, 6, 0.5)
+        clad(p, -15.4, -20.8, 6.5, 7.2, 6, 0.0)
+        p.gauge((0, -7.9, -18.2), (0, 0, 0), 1.3)
+        for x in (-4.4, 4.4):
+            p.piston((x, 0, -7.4), (x, 0, -14.0), 0.7, share=0.5)
+        ring(p, -5.6, 6.6, 2.2, 0.9, 18)
         ring(p, 1.0, 5.6, 1.4, 0.7, 0)
         p.tube("steel", [(0, 0, -7), (0, 0, -14.5)], 3.0, 14)
         for k in range(4):
@@ -218,8 +280,10 @@ def forearm(p, s):
                 p.axle("rust", tuple(q), 1.7, 3.6, "Y", "bronze")
                 p.beam("verdigris", tuple(q + d * 1.0), tuple(n - d * 0.5), wide, wide * 0.92)
                 p.beam("bronze", tuple(n - d * 1.4), tuple(n - d * 0.4), wide + 0.5, wide * 0.92 + 0.5)
+                p.beam("bronze", tuple(q + d * 1.1), tuple(q + d * 1.9), wide + 0.4, wide * 0.92 + 0.4)
+                out = Vector((math.cos(angle), 0, math.sin(angle)))
+                p.beam("rust", tuple(q + d * 2.2 + out * wide * 0.5), tuple(n - d * 1.7 + out * wide * 0.5), wide * 0.6, 0.5)
                 q, angle = n, angle - 0.55
-            p.spike("bone", tuple(q - d * 0.4), tuple(q + d * 4.4 + Vector((-1.0, 0, 0))), 1.45, "bronze", 5)
         q, angle = Vector((-2.4, -6.4, -23.0)), -0.35
         for long, wide in ((5.4, 3.6), (5.0, 3.3), (3.4, 2.7)):
             d = Vector((-0.2 + math.sin(angle) * 0.4, -0.45 - 0.3 * math.cos(angle * 2), -0.85)).normalized() if angle > -0.6 else Vector((-0.35, 0.05, -0.95)).normalized()
@@ -228,13 +292,10 @@ def forearm(p, s):
             p.beam("verdigris", tuple(q + d), tuple(n - d * 0.4), wide, wide)
             p.beam("bronze", tuple(n - d * 1.3), tuple(n - d * 0.3), wide + 0.5, wide + 0.5)
             q, angle = n, angle - 0.35
-        p.spike("bone", tuple(q - d * 0.4), tuple(q + d * 4.0), 1.3, "bronze", 5)
-        for at, tip in (((6.4, 0, -3), (14.0, -1, -0.5)), ((6.6, 1, -16), (14.5, 1, -12.5)), ((6.6, -2, -21), (13.5, -4, -19))):
-            p.horn("bark", [at, tuple((Vector(at) + Vector(tip)) / 2 + Vector((0, 0, -0.9))), tip], 1.5, None)
-        p.curve("bark", [(4, -3, 5), (8.6, -3, -2), (8.0, -2, -10), (9.2, 0, -17), (8.0, 1.5, -26)], [1.3, 1.5, 1.2, 1.2, 0.4], 8)
-        p.curve("bark", [(6, 3, 3), (10.0, 2, -5), (9.0, 3, -13), (8.8, 0, -21)], [1.1, 1.3, 1.0, 0.4], 8)
-        p.curve("bark", [(-1, -6, 2), (4, -8.2, -5), (8, -5.6, -11), (6, -7.4, -19)], [1.0, 1.1, 1.0, 0.3], 7)
-        for at, size in (((5.4, 1.0, -13.4), 4.2), ((2.0, 3.6, 2.4), 4.6), ((2.5, -2.4, 3.2), 5.4), ((6.5, -2.5, 0.4), 3.4), ((4.0, -6.0, -15.0), 2.6)):
+        vine(p, [(4, -3, 5), (8.6, -3, -2), (8.0, -2, -10), (9.2, 0, -17), (8.0, 1.5, -26)], [1.3, 1.5, 1.2, 1.2, 0.4], 8)
+        vine(p, [(6, 3, 3), (10.0, 2, -5), (9.0, 3, -13), (8.8, 0, -21)], [1.1, 1.3, 1.0, 0.4], 8)
+        vine(p, [(-1, -6, 2), (4, -8.2, -5), (8, -5.6, -11), (6, -7.4, -19)], [1.0, 1.1, 1.0, 0.3], 7)
+        for at, size in (((2.5, -2.4, 3.2), 4.4), ((6.5, -2.5, 0.4), 3.4), ((4.0, -6.0, -15.0), 2.6)):
             tuft(p, at, size, 0.4, at[0], 1.3)
         for at, long in (((9.6, -3.5, -3.0), 9), ((9.8, 0, -12), 8), ((5.5, -7.8, -4.0), 6)):
             fronds(p, at, long, 5)
@@ -243,17 +304,19 @@ def forearm(p, s):
 def thigh(p):
     p.axle("rust", (0, 0, 0), 4.6, 9.0, cap="bronze")
     p.lathe("verdigris", (0, 0, 0), [(0, 6.4), (5.4, 5.4), (7.6, 2.4), (7.8, -5.6), (6.6, -7.2), (0, -7.2)], segs=22)
-    ring(p, 3.4, 7.0, 2.0, 0.8, 12)
+    clad(p, 2.4, -4.4, 7.7, 7.9, 7, 0.0)
+    for s in (-1, 1):
+        p.piston((s * 2.2, -4.6, -6.8), (s * 2.2, -4.2, -THIGH + 3), 0.8, share=0.45)
+    for z in (-11.5, -16.5):
+        ring(p, z, 3.6, 0.9, 0.5, 0)
+    ring(p, 3.4, 7.0, 2.0, 0.8, 18)
     ring(p, -5.4, 7.4, 2.4, 0.9, 12)
     p.tube("steel", [(0, 0, -7), (0, 0, -THIGH)], 3.2, 16)
     for x, y in ((-4.6, -2.4), (4.6, -2.4), (-3.6, 4.0), (3.6, 4.0)):
         p.tube("rust", [(x, y, -6), (x * 0.9, y * 0.9, -THIGH + 1)], 1.35, 9)
-    p.curve("bark", [(-4, -5, 6), (-9.0, -4.4, 0), (-9.4, -3, -8), (-6.4, -5.4, -16), (-8.0, -2, -THIGH)], [1.4, 1.5, 1.3, 1.1, 0.6], 8)
-    p.curve("bark", [(-6, 1, 6), (-10.4, 0, -4), (-8.6, 2, -14), (-8.8, 1, -THIGH + 2)], [1.1, 1.2, 1.0, 0.5], 7)
-    for at, size in (((-4.6, -4.4, 4.6), 4.8), ((3.6, -5.4, 4.0), 4.4), ((-7.4, 1.0, 1.4), 4.2)):
-        tuft(p, at, size, 0.5, at[0], 1.4)
-    p.horn("bark", [(-6.8, -3.0, 2.0), (-11.0, -5.0, 4.6), (-13.0, -7.0, 10.0)], 1.5, None)
-    for at, long in (((3.4, -7.4, 2.0), 9), ((-9.4, -5, -2), 8), ((-10.2, -1, -7), 9)):
+    vine(p, [(-4, -5, 6), (-9.0, -4.4, 0), (-9.4, -3, -8), (-6.4, -5.4, -16), (-8.0, -2, -THIGH)], [1.4, 1.5, 1.3, 1.1, 0.6], 8)
+    vine(p, [(-6, 1, 6), (-10.4, 0, -4), (-8.6, 2, -14), (-8.8, 1, -THIGH + 2)], [1.1, 1.2, 1.0, 0.5], 7)
+    for at, long in (((-9.4, -5, -2), 8), ((-10.2, -1, -7), 9)):
         fronds(p, at, long, 5)
 
 
@@ -269,17 +332,27 @@ def shin(p):
     p.slab("verdigris", [(-3.5, 5.4, 5.0), (-6.5, 5.2, 4.8), (-12, 5.6, 5.6), (-18, 7.8, 8.0), (-20.6, 8.8, 9.2)], 0.62, 22)
     p.slab("bronze", [(-4.6, 6.0, 5.6), (-6.6, 6.0, 5.6)], 0.62, 22, False)
     p.slab("bronze", [(-18.4, 8.8, 9.2), (-21.0, 9.8, 10.2)], 0.62, 22, False)
+    def greave(u, v, turn, half):
+        a = turn + (u * 2 - 1) * half
+        r = lerp([(0, 5.9), (0.45, 6.0), (0.8, 8.0), (1, 9.0)], v)
+        return (math.sin(a) * r, -math.cos(a) * r, -7.0 - 11.0 * v)
+
+    for turn, half in ((0.0, 0.42), (1.05, 0.5), (-1.05, 0.5), (2.2, 0.5), (-2.2, 0.5), (math.pi, 0.36)):
+        p.sheet("verdigris", lambda u, v, turn=turn, half=half: greave(u, v, turn, half), 5, 7, -0.8, None, "bronze", 0.6)
+    for x in (-4.7, 0.0, 4.7):
+        for k in range(10):
+            a = TAU * k / 10
+            p.box("gold", (x, math.sin(a) * 5.7, math.cos(a) * 5.7), (0.6, 0.6, 0.6), rot=(-a, 0, 0), bevel=0.15)
+    p.gauge((0, -9.3, -12.6), (-0.12, 0, 0), 1.1)
     for x in (-3.4, 3.4):
         p.beam("bronze", (x, -5.2, -6), (x * 1.5, -8.4, -19), 0.8, 0.8)
     for k in range(6):
         p.box("gold", ((k - 2.5) * 2.8, -10.0 + 0.2 * abs(k - 2.5), -19.7), (0.8, 0.8, 0.8), bevel=0.2)
     p.tube("rust", [(0, 0, -20), (0, 0, -SHIN - 1)], 5.0, 16)
-    p.curve("bark", [(-7.6, -2, 2), (-6.6, -6.4, -6), (0.5, -8.0, -11), (6.6, -7.4, -9), (8.4, -3, -5)], [1.0, 1.4, 1.4, 1.1, 0.5], 8)
-    p.curve("bark", [(-8.4, 1, 0), (-8.6, -3, -9), (-6.8, -8.6, -15), (-9.6, -7.4, -22), (-12.0, -5, -26)], [1.2, 1.5, 1.4, 1.2, 0.5], 8)
-    p.curve("bark", [(7.6, 3, -3), (8.0, 0, -12), (9.8, -3, -18), (11.0, -1, -25)], [0.9, 1.2, 1.2, 0.5], 8)
-    p.horn("bark", [(-3.4, -6.4, 1.0), (-4.4, -10.4, 3.4), (-3.8, -12.6, 8.4)], 1.4, None)
-    p.horn("bark", [(3.4, -6.4, 0.0), (4.6, -10.0, 1.6), (4.4, -12.0, 5.8)], 1.2, None)
-    for at, size in (((3.4, -5.0, 4.6), 3.8), ((-4.0, 1.0, 5.6), 3.8), ((5.4, -6.2, -15.0), 3.2), ((-3.5, -7.4, -9.5), 3.0), ((-6.8, -7.6, -14.5), 2.2)):
+    vine(p, [(-7.6, -2, 2), (-6.6, -6.4, -6), (0.5, -8.0, -11), (6.6, -7.4, -9), (8.4, -3, -5)], [1.0, 1.4, 1.4, 1.1, 0.5], 8)
+    vine(p, [(-8.4, 1, 0), (-8.6, -3, -9), (-6.8, -8.6, -15), (-9.6, -7.4, -22), (-12.0, -5, -26)], [1.2, 1.5, 1.4, 1.2, 0.5], 8)
+    vine(p, [(7.6, 3, -3), (8.0, 0, -12), (9.8, -3, -18), (11.0, -1, -25)], [0.9, 1.2, 1.2, 0.5], 8)
+    for at, size in (((-3.5, -7.4, -9.5), 2.2), ((-6.8, -7.6, -14.5), 2.2)):
         tuft(p, at, size, 0.6, at[0], 1.1)
     for at, long in (((7.6, -5.4, -4), 7), ((-8.6, -4.8, -10), 6), ((2.4, -8.4, -11), 6)):
         fronds(p, at, long, 4)
@@ -288,29 +361,31 @@ def shin(p):
 def foot(p):
     p.tube("rust", [(0, 0, 1.5), (0, 0, -2.5)], 5.2, 18)
     ring(p, -1.6, 5.4, 1.6, 0.8, 0)
-    p.slab("verdigris", [(-1.8, 6.4, 6.2, -0.4), (-3.4, 7.8, 7.6, -0.8), (-ANKLE, 8.0, 7.8, -0.8)], 0.6, 22)
+    p.slab("verdigris", [(0.8, 6.0, 6.0, -0.4), (-1.6, 7.6, 7.4, -0.8), (-ANKLE, 8.0, 7.8, -0.8)], 0.6, 22)
 
     def instep(u, v):
         a = (u - 0.5) * 2.5
         r = 7.6 + 4.6 * v
-        return (math.sin(a) * r, -0.6 - math.cos(a) * r, -1.3 - 1.7 * v)
+        return (math.sin(a) * (r - 1.6), -0.6 - math.cos(a) * (r - 1.6), 1.5 - 1.0 * v - 0.9 * abs(2 * u - 1) ** 2)
 
     p.sheet("verdigris", instep, 12, 3, 1.0, None, "bronze", 1.1)
     for a, w, reach in ((-0.98, 5.0, 14.4), (-0.34, 5.6, 16.4), (0.34, 5.6, 16.4), (0.98, 5.0, 14.4)):
         with p.at((0, -0.6, 0), (0, 0, a)):
-            rings = [[(-w / 2, y, -ANKLE), (w / 2, y, -ANKLE), (w / 2, y, t - 1.0), (w / 2 - 1.1, y, t), (-w / 2 + 1.1, y, t), (-w / 2, y, t - 1.0)] for y, t in ((-8.4, -1.7), (-11.4, -1.9), (-reach + 1.4, -2.9), (-reach, -4.2))]
+            rings = [[(-w / 2, y, -ANKLE), (w / 2, y, -ANKLE), (w / 2, y, t - 1.0), (w / 2 - 1.1, y, t), (-w / 2 + 1.1, y, t), (-w / 2, y, t - 1.0)] for y, t in ((-7.6, 0.4), (-11.4, 0.1), (-reach + 1.6, -1.3), (-reach, -3.2))]
             p.loft("verdigris", rings, smooth=False)
-            for y, t in ((-9.6, -1.75), (-reach + 0.8, -3.3)):
+            for y, t in ((-9.6, 0.35), (-reach + 1.5, -1.2)):
                 p.beam("bronze", (-w / 2 - 0.2, y, t - 0.8), (w / 2 + 0.2, y, t - 0.8), 0.9, 1.6)
-            p.spike("bone", (0, -reach + 0.5, -4.2), (0, -reach - 4.2, -ANKLE + 0.1), 1.5, "bronze", 5)
+            for x in (-w * 0.27, w * 0.27):
+                p.bolt("gold", (x, -11.2, 0.15), (0, 0, 1), 0.6)
+            p.beam("rust", (0, -10.4, 0.2), (0, -reach + 2.4, -0.55), w * 0.42, 0.5)
             p.box("bronze", (0, (-reach - 8) / 2, -ANKLE + 0.7), (w + 0.6, reach - 7.4, 1.4), bevel=0.3)
     for s in (-1, 1):
         p.axle("rust", (s * 7.6, 3.2, -3.2), 2.8, 2.8, cap="bronze")
         p.box("verdigris", (s * 4.4, 8.4, -4.0), (5.4, 5.0, 4.0), rot=(0, 0, s * 0.35), bevel=0.9)
         p.box("bronze", (s * 4.4, 8.6, -ANKLE + 0.7), (5.9, 5.4, 1.4), rot=(0, 0, s * 0.35), bevel=0.3)
-    p.curve("bark", [(-6, -4, 1), (-9.2, -2, -2.4), (-11.4, 2.4, -4.6), (-14.0, 4.4, -5.8)], [1.4, 1.4, 1.0, 0.3], 8)
-    p.curve("bark", [(6, 2, 1), (9.0, 5, -2.4), (11.8, 7.4, -4.8), (13.4, 10, -5.8)], [1.2, 1.3, 0.9, 0.3], 8)
-    tuft(p, (-3.0, -6.6, -1.0), 2.0, 0.3, 0.4, 0.7)
+    vine(p, [(-6, -4, 1), (-9.2, -2, -2.4), (-11.4, 2.4, -4.6), (-14.0, 4.4, -5.8)], [1.4, 1.4, 1.0, 0.3], 8)
+    vine(p, [(6, 2, 1), (9.0, 5, -2.4), (11.8, 7.4, -4.8), (13.4, 10, -5.8)], [1.2, 1.3, 0.9, 0.3], 8)
+    tuft(p, (-3.0, -5.4, 1.4), 2.4, 0.3, 0.4, 0.7)
 
 
 if __name__ == "__main__":

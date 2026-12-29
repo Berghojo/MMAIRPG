@@ -8387,7 +8387,7 @@
     ],
     "height": 111,
     "girth": 11,
-    "outline": [[4.0, 2.0], [24.0, 11.8], [32.0, 16.6], [36.0, 20.8], [44.0, 31.8], [48.0, 37.9], [52.0, 53.8]],
+    "outline": [[4.0, 2.0], [24.0, 11.8], [28.0, 22.5], [32.0, 23.9], [36.0, 27.3], [40.0, 35.1], [44.0, 41.4], [48.0, 51.0], [52.0, 53.8]],
     "bombardGap": 24,
     "finale": "Der Monarch schwebt vor der Grossen Weltuhr. Sie laeuft rueckwaerts!",
     "objective": "Haltet die Weltuhr im Takt",

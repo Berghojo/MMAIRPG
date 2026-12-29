@@ -25,16 +25,17 @@ FINER = 2
 TAU = 2 * math.pi
 ARMOUR = ("black_iron", "rust", "red_plate", "verdigris")
 PANEL_FROM = 5.0
+FIELD = 7.5
 matte, glow = city_kit._matte, city_kit._glow
 
 city_kit.hero.MAT_SPECS.update({
-    "gold": matte((0.64, 0.43, 0.19), "brass", 0.36, 0.8),
-    "bronze": matte((0.38, 0.25, 0.13), "brass", 0.48, 0.7),
-    "black_iron": matte((0.19, 0.155, 0.145), "iron_scorched", 0.46, 0.75),
+    "gold": matte((0.74, 0.49, 0.19), "brass", 0.38, 0.45),
+    "bronze": matte((0.52, 0.345, 0.18), "brass", 0.5, 0.4),
+    "black_iron": matte((0.29, 0.24, 0.22), "iron_scorched", 0.5, 0.4),
     "steel": matte((0.62, 0.62, 0.64), None, 0.25, 0.9),
-    "rust": matte((0.36, 0.23, 0.17), "iron_worn", 0.6, 0.55),
-    "red_plate": matte((0.42, 0.13, 0.10), "iron_crimson", 0.5, 0.5),
-    "verdigris": matte((0.36, 0.42, 0.36), "patina", 0.5, 0.5),
+    "rust": matte((0.46, 0.345, 0.27), "iron_worn", 0.6, 0.35),
+    "red_plate": matte((0.48, 0.15, 0.115), "iron_crimson", 0.5, 0.35),
+    "verdigris": matte((0.50, 0.47, 0.38), "patina", 0.52, 0.35),
     "copper_red": matte((0.62, 0.32, 0.18), None, 0.36, 0.8),
     "leather_black": matte((0.032, 0.029, 0.034), None, 0.55),
     "leather_brown": matte((0.11, 0.052, 0.03), None, 0.6),
@@ -43,18 +44,19 @@ city_kit.hero.MAT_SPECS.update({
     "cloth_white": matte((0.58, 0.52, 0.44), None, 0.85, 0.0, True),
     "cloth_violet": matte((0.115, 0.045, 0.21), None, 0.86, 0.0, True),
     "cloth_dusk": matte((0.045, 0.032, 0.062), None, 0.9, 0.0, True),
-    "cloth_navy": matte((0.055, 0.085, 0.19), None, 0.86, 0.0, True),
+    "cloth_navy": matte((0.075, 0.115, 0.26), None, 0.86, 0.0, True),
     "cloth_plum": matte((0.085, 0.028, 0.05), None, 0.88, 0.0, True),
     "cloth_crimson": matte((0.22, 0.025, 0.045), None, 0.9, 0.0, True),
+    "cloth_rag": matte((0.17, 0.115, 0.085), None, 0.93, 0.0, True),
     "cloth_black": matte((0.028, 0.025, 0.032), None, 0.92, 0.0, True),
+    "silver": matte((0.60, 0.58, 0.60), None, 0.4, 0.45),
     "skin_old": matte((0.72, 0.47, 0.36), None, 0.6),
     "hair_white": matte((0.80, 0.80, 0.80), None, 0.7),
     "porcelain": matte((0.78, 0.74, 0.70), None, 0.3, 0.25),
     "eye_dark": matte((0.05, 0.05, 0.06), None, 0.3),
-    "bone": matte((0.46, 0.38, 0.27), None, 0.7),
     "bark": matte((0.24, 0.165, 0.12), "planks_dark", 0.9),
-    "moss": matte((0.29, 0.40, 0.10), "foliage_lush", 0.95),
-    "moss_dark": matte((0.18, 0.28, 0.08), "foliage_lush", 0.95),
+    "moss": matte((0.27, 0.34, 0.05), None, 0.95),
+    "moss_dark": matte((0.15, 0.21, 0.035), None, 0.95),
     "ember": glow((0.95, 0.24, 0.02), (1.0, 0.20, 0.012), 1.7),
     "amber": glow((1.0, 0.50, 0.10), (1.0, 0.44, 0.07), 1.6),
     "halo": glow((1.0, 0.62, 0.20), (1.0, 0.56, 0.14), 1.5),
@@ -161,6 +163,7 @@ class Titan(sector_kit.Sector):
                 f = outer.faces.new((a[j][i], a[j + 1][i], a[j + 1][k], a[j][k]))
                 g = inner.faces.new((b[j][i], b[j][k], b[j + 1][k], b[j + 1][i]))
                 f.smooth = g.smooth = smooth
+        side = self.outside(pts, normal)
         rim_lines = {"t": [(i, 0) for i in range(n)], "b": [(i, rows) for i in range(n)], "l": [(0, j) for j in range(rows + 1)], "r": [(n - 1, j) for j in range(rows + 1)]}
         for key, line in rim_lines.items():
             if closed and key in "lr":
@@ -171,11 +174,22 @@ class Titan(sector_kit.Sector):
             if trim and key in edges:
                 self.strip(self._bm(trim), welt, rim)
                 if mat in ARMOUR and rim >= 0.75:
-                    self.studs(trim, welt, rim)
+                    self.studs(trim, welt, rim, side)
         if mat in ARMOUR and trim and not closed and self.panelled:
-            self.panel(mat, pts, normal, thick)
+            face = [[q + normal(i, j) * (thick if side * thick > 0 else 0.0) for i, q in enumerate(row)] for j, row in enumerate(pts)]
+            self.panel(mat, face, lambda i, j: normal(i, j) * side)
+        if mat.startswith("cloth") and trim and self.panelled:
+            self.embroider(pts, normal, thick, trim, rim, closed, edges)
 
-    def studs(self, mat, welt, rim):
+    @staticmethod
+    def outside(pts, normal):
+        """1 when the normals of a plate point to its bulging side, -1 when they point into the body."""
+        rows, cols = len(pts) - 1, len(pts[0]) - 1
+        middle = pts[rows // 2][cols // 2]
+        bulge = middle - (pts[0][0] + pts[0][cols] + pts[rows][0] + pts[rows][cols]) / 4
+        return 1 if bulge.dot(normal(cols // 2, rows // 2)) > 0.02 * (pts[0][0] - pts[rows][cols]).length else -1
+
+    def studs(self, mat, welt, rim, side):
         """Bolt heads along the welt of an armour plate."""
         walked, gap = 0.0, rim * 2.6
         for (p, n, thick), (q, _, _) in zip(welt[:-1], welt[1:]):
@@ -183,23 +197,38 @@ class Titan(sector_kit.Sector):
             if walked < gap:
                 continue
             walked = 0.0
-            out = -n if thick > 0 else n
+            out = n * side
             middle = p + n * thick * 0.5 + out * (abs(thick) * 0.5 + rim * 0.26)
-            self.box(mat, tuple(middle), (rim * 0.42,) * 3, rot=tuple(out.to_track_quat("Z", "Y").to_euler()), bevel=rim * 0.13)
+            self.bolt(mat, middle, out, rim * 0.46)
 
-    def panel(self, mat, pts, normal, thick):
-        """A second, smaller plate riveted onto a large one, so that no surface of a giant stays empty."""
+    def bolt(self, mat, place, out, size):
+        """A flat bolt head whose top looks along out."""
+        self.box(mat, tuple(place), (size, size, size * 0.42), rot=tuple(Vector(out).to_track_quat("Z", "Y").to_euler()), bevel=size * 0.16)
+
+    def panel(self, mat, pts, out):
+        """Smaller plates riveted onto a large one, more of them the larger it is, so that no surface of a giant stays empty."""
         rows, cols = len(pts) - 1, len(pts[0]) - 1
         wide, high = (pts[rows // 2][cols] - pts[rows // 2][0]).length, (pts[rows][cols // 2] - pts[0][cols // 2]).length
         if min(wide, high) < PANEL_FROM or cols < 6 or rows < 6:
             return
-        i0, i1 = max(1, round(cols * 0.17)), cols - max(1, round(cols * 0.17))
-        j0, j1 = max(1, round(rows * 0.20)), rows - max(1, round(rows * 0.20))
-        lift, bm = 0.34, self._bm(mat)
+        i0, i1 = max(1, round(cols * 0.15)), cols - max(1, round(cols * 0.15))
+        j0, j1 = max(1, round(rows * 0.18)), rows - max(1, round(rows * 0.18))
+        across = [(a, b) for a, b in self.fields(i0, i1, wide)]
+        down = [(a, b) for a, b in self.fields(j0, j1, high)]
+        for m, (ia, ib) in enumerate(across):
+            for k, (ja, jb) in enumerate(down):
+                self.field(mat, pts, out, (ia, ib, ja, jb), 0.5 if (m + k) % 2 == 0 else 0.34)
 
-        def out(i, j):
-            return normal(i, j) * (-1 if thick > 0 else 1)
+    @staticmethod
+    def fields(first, last, size):
+        """Splits a run of grid lines into plates of about FIELD metres with a gap of one line between them."""
+        count = max(1, min(int(size / FIELD), (last - first + 1) // 4))
+        edges = [round(first + (last + 1 - first) * k / count) for k in range(count + 1)]
+        return [(a, b - 1) for a, b in zip(edges[:-1], edges[1:])]
 
+    def field(self, mat, pts, out, area, lift):
+        i0, i1, j0, j1 = area
+        bm = self._bm(mat)
         top = {(i, j): bm.verts.new(pts[j][i] + out(i, j) * lift) for j in range(j0, j1 + 1) for i in range(i0, i1 + 1)}
         for j in range(j0, j1):
             for i in range(i0, i1):
@@ -207,8 +236,8 @@ class Titan(sector_kit.Sector):
         ring = [(i, j0) for i in range(i0, i1)] + [(i1, j) for j in range(j0, j1)] + [(i, j1) for i in range(i1, i0, -1)] + [(i0, j) for j in range(j1, j0, -1)]
         foot = []
         for i, j in ring:
-            ii, jj = i + (-1 if i == i0 else 1 if i == i1 else 0) * 0.4, j + (-1 if j == j0 else 1 if j == j1 else 0) * 0.4
-            a, b = int(math.floor(ii)), int(math.floor(jj))
+            ii, jj = i + (-1 if i == i0 else 1 if i == i1 else 0) * 0.3, j + (-1 if j == j0 else 1 if j == j1 else 0) * 0.3
+            a, b = min(int(math.floor(ii)), len(pts[0]) - 2), min(int(math.floor(jj)), len(pts) - 2)
             s, t = ii - a, jj - b
             low = (pts[b][a] * (1 - s) + pts[b][a + 1] * s) * (1 - t) + (pts[b + 1][a] * (1 - s) + pts[b + 1][a + 1] * s) * t
             foot.append(bm.verts.new(low - out(i, j) * 0.05))
@@ -218,32 +247,143 @@ class Titan(sector_kit.Sector):
         for i, j in ((i0, j0), (i1, j0), (i0, j1), (i1, j1)):
             ii, jj = i + (1 if i == i0 else -1), j + (1 if j == j0 else -1)
             place = (pts[j][i] + pts[jj][ii]) * 0.5 + out(i, j) * (lift + 0.1)
-            self.box("bronze", tuple(place), (0.62,) * 3, rot=tuple(out(i, j).to_track_quat("Z", "Y").to_euler()), bevel=0.18)
+            self.bolt("bronze", place, out(i, j), 0.62)
 
-    def spike(self, mat, base, tip, radius, collar="bronze", sides=4):
-        """A forged thorn with a collar at its foot."""
-        base, tip = Vector(base), Vector(tip)
-        way = tip - base
-        with self.moved(Matrix.Translation(base) @ way.to_track_quat("Z", "Y").to_matrix().to_4x4()):
-            h = way.length
-            self.lathe(mat, (0, 0, 0), [(radius, -h * 0.12), (radius * 0.92, h * 0.12), (radius * 0.45, h * 0.62), (0, h)], segs=sides, smooth=False)
-            if collar:
-                self.lathe(collar, (0, 0, 0), [(radius * 0.9, -h * 0.06), (radius * 1.3, -h * 0.04), (radius * 1.3, h * 0.07), (radius * 0.9, h * 0.1)], segs=12, smooth=False)
+    def embroider(self, pts, normal, thick, trim, rim, closed, edges):
+        """A second, thinner braid inside the hem of a large cloth with stitched lozenges between the two."""
+        rows, cols = len(pts) - 1, len(pts[0]) - 1
+        wide, high = (pts[rows // 2][cols] - pts[rows // 2][0]).length, (pts[rows][cols // 2] - pts[0][cols // 2]).length
+        reach = rim * 3.2
+        if min(wide, high) < reach * 3.5:
+            return
 
-    def horn(self, mat, points, radius, collar="bronze"):
-        """A bent horn that runs out into a point."""
-        last = len(points) - 1
-        self.curve(mat, points, [radius * (1 - 0.94 * (k / last) ** 1.4) for k in range(last + 1)], 10, 5)
-        if collar:
-            a, b = Vector(points[0]), Vector(points[1])
-            self.tube(collar, [a, a + (b - a) * 0.22], radius * 1.22, 12)
+        def at(u, v):
+            i, j = min(int(u), cols - 1), min(int(v), rows - 1)
+            s, t = u - i, v - j
+            q = (pts[j][i] * (1 - s) + pts[j][i + 1] * s) * (1 - t) + (pts[j + 1][i] * (1 - s) + pts[j + 1][i + 1] * s) * t
+            return q, normal(min(cols, round(u)), min(rows, round(v))) * (-1 if thick > 0 else 1)
 
-    def fang(self, mat, place, size, turn=0.0, down=True):
-        """A flat tooth that faces -Y before it is turned: size = (width, depth, length)."""
-        w, d, h = size
-        way = -1 if down else 1
-        with self.at(place, (0, 0, turn)):
-            self.loft(mat, [[(-w / 2 * s, -d / 2 * s, z), (w / 2 * s, -d / 2 * s, z), (w / 2 * s, d / 2 * s, z), (-w / 2 * s, d / 2 * s, z)][::way] for s, z in ((1, 0), (0.86, way * h * 0.45), (0.12, way * h))], smooth=False)
+        du, dv = min(cols * 0.3, reach / wide * cols), min(rows * 0.3, reach / high * rows)
+        left, right = du if "l" in edges and not closed else 0, cols - (du if "r" in edges and not closed else 0)
+        upper, lower = dv if "t" in edges else 0, rows - (dv if "b" in edges else 0)
+        runs = []
+        if "b" in edges:
+            runs.append((((left, lower), (right, lower)), (0, dv * 0.5), cols, wide))
+        if "l" in edges and not closed:
+            runs.append((((left, upper), (left, lower)), (-du * 0.5, 0), rows, high))
+        if "r" in edges and not closed:
+            runs.append((((right, upper), (right, lower)), (du * 0.5, 0), rows, high))
+        for ((u0, v0), (u1, v1)), (su, sv), steps, length in runs:
+            line = []
+            for k in range(steps + 1):
+                q, n = at(u0 + (u1 - u0) * k / steps, v0 + (v1 - v0) * k / steps)
+                line.append(q + n * 0.10)
+            self.tube(trim, line, rim * 0.24, 5)
+            for k in range(int(length / (rim * 5.0))):
+                t = (k + 0.5) / int(length / (rim * 5.0))
+                q, n = at(u0 + (u1 - u0) * t + su, v0 + (v1 - v0) * t + sv)
+                ahead, _ = at(min(cols, u0 + (u1 - u0) * min(1, t + 0.02) + su), min(rows, v0 + (v1 - v0) * min(1, t + 0.02) + sv))
+                x = (ahead - q).normalized() if (ahead - q).length > 1e-5 else Vector((1, 0, 0))
+                y = n.cross(x).normalized()
+                bm, w = self._bm(trim), rim * 0.62
+                ring = [bm.verts.new(q + n * 0.06 + d) for d in (x * w * 1.5, y * w, -x * w * 1.5, -y * w)]
+                crown = bm.verts.new(q + n * (0.10 + rim * 0.3))
+                for m in range(4):
+                    bm.faces.new((ring[m], ring[(m + 1) % 4], crown))
+
+    def trace(self, mat, shape, line, radius, centre=(0.0, 0.0), lift=0.12):
+        """A braid sewn onto a cloth: a line of (u, v) on its surface, raised away from the axis through centre."""
+        step, out = 0.004, []
+        for (u0, v0), (u1, v1) in zip(line[:-1], line[1:]):
+            for k in range(4):
+                out.append((u0 + (u1 - u0) * k / 4, v0 + (v1 - v0) * k / 4))
+        out.append(line[-1])
+        raised = []
+        for u, v in out:
+            u, v = min(max(u, step), 1 - step), min(max(v, step), 1 - step)
+            q = Vector(shape(u, v))
+            n = (Vector(shape(u + step, v)) - Vector(shape(u - step, v))).cross(Vector(shape(u, v + step)) - Vector(shape(u, v - step))).normalized()
+            away = Vector((q.x - centre[0], q.y - centre[1], 0))
+            raised.append(q + n * (lift if n.dot(away) > 0 else -lift))
+        self.tube(mat, raised, radius, 6)
+
+    def ornament(self, shape, u, v, high, wide=None, mat="gold", centre=(0.0, 0.0), lift=0.12, radius=None):
+        """An embroidered cross with scrolls, laid onto a cloth so that it follows every fold; sizes in metres, a negative height where v runs upwards."""
+        step = 0.004
+        du = (Vector(shape(min(1, u + step), v)) - Vector(shape(max(0, u - step), v))).length / (2 * step)
+        dv = (Vector(shape(u, min(1, v + step))) - Vector(shape(u, max(0, v - step)))).length / (2 * step)
+        half_w, half_h, radius = (wide or high * 0.62) / 2 / max(du, 0.1), high / 2 / max(dv, 0.1), radius or abs(high) * 0.03
+        lines = [([(0, -1), (0, 1)], 1.5), ([(-0.62, 0.42), (0.62, 0.42)], 1.5)]
+        for s in (-1, 1):
+            lines += [([(0, -0.25), (0.34 * s, -0.12), (0.62 * s, 0.08), (0.66 * s, 0.24), (0.44 * s, 0.26), (0.36 * s, 0.12)], 1.0),
+                      ([(0, -0.95), (0.36 * s, -0.86), (0.68 * s, -0.6), (0.66 * s, -0.38), (0.42 * s, -0.36), (0.36 * s, -0.54)], 1.0),
+                      ([(0, 0.95), (0.2 * s, 0.8), (0.24 * s, 0.62), (0, 0.5)], 1.0), ([(0.62 * s, 0.32), (0.76 * s, 0.42), (0.62 * s, 0.52)], 1.0)]
+        for line, share in lines:
+            self.trace(mat, shape, [(u + x * half_w, v - y * half_h) for x, y in line], radius * share, centre, lift)
+
+    def hatch(self, place, turn, wide, high, mat="black_iron"):
+        """A service door for people: frame, hinges, wheel. Faces -Y before it is turned."""
+        with self.at(place, turn):
+            self.box(mat, (0, 0, 0), (wide, 0.7, high), bevel=0.18)
+            self.box("bronze", (0, 0.12, 0), (wide * 1.22, 0.6, high * 1.16), bevel=0.16)
+            self.torus_ring("gold", (0, -0.55, 0), wide * 0.2, wide * 0.045, segs=12, tube_segs=5, rot=(math.pi / 2, 0, 0))
+            self.beam("gold", (-wide * 0.2, -0.55, 0), (wide * 0.2, -0.55, 0), wide * 0.05, 0.1)
+            for z in (-high * 0.3, high * 0.3):
+                self.box("bronze", (-wide * 0.5, -0.32, z), (wide * 0.3, 0.3, high * 0.1), bevel=0.06)
+
+    def ladder(self, a, b, across, wide=1.5, mat="bronze"):
+        """Rungs a person could climb: their size shows how large the titan is."""
+        a, b, side = Vector(a), Vector(b), Vector(across).normalized() * wide / 2
+        for s in (-1, 1):
+            self.beam(mat, tuple(a + side * s), tuple(b + side * s), 0.2, 0.2)
+        for k in range(int((b - a).length / 0.95)):
+            q = a + (b - a).normalized() * (0.5 + 0.95 * k)
+            self.beam(mat, tuple(q - side), tuple(q + side), 0.15, 0.15)
+
+    def railing(self, points, high=2.4, mat="bronze", every=1):
+        """Posts with ball heads and two rails along the points, upright along Z."""
+        line = [Vector(q) for q in points]
+        for share in (0.55, 1.0):
+            self.tube(mat, [q + Vector((0, 0, high * share)) for q in line], 0.15, 5)
+        for q in line[::every]:
+            self.beam(mat, tuple(q), tuple(q + Vector((0, 0, high))), 0.24, 0.24)
+            self.lathe("gold", tuple(q + Vector((0, 0, high))), [(0, -0.1), (0.28, 0.1), (0.28, 0.35), (0, 0.55)], segs=8)
+
+    def gauge(self, place, turn, radius, light="amber"):
+        """A lit dial with ticks and a needle that faces -Y before it is turned."""
+        with self.at(place, turn):
+            self.cyl("bronze", (0, 0.5, 0), radius * 1.15, radius * 1.15, 0.8, segs=18, rot=(math.pi / 2, 0, 0))
+            self.cyl(light, (0, -0.28, 0), radius * 0.86, radius * 0.86, 0.12, segs=18, rot=(math.pi / 2, 0, 0))
+            self.torus_ring("gold", (0, -0.36, 0), radius, radius * 0.14, segs=20, tube_segs=6, rot=(math.pi / 2, 0, 0))
+            for k in range(7):
+                a = -0.6 + (math.pi + 1.2) * k / 6
+                c, s = math.cos(a), math.sin(a)
+                self.beam("black_iron", (c * radius * 0.62, -0.44, s * radius * 0.62), (c * radius * 0.8, -0.44, s * radius * 0.8), 0.1, 0.1)
+            self.beam("black_iron", (-radius * 0.12, -0.48, -radius * 0.1), (radius * 0.46, -0.48, radius * 0.38), radius * 0.09, 0.1)
+
+    def hose(self, mat, points, radius, clamps=4, clamp="bronze"):
+        """A bent pipe with flanges along its way."""
+        self.curve(mat, points, radius, 9, 6)
+        pts = [Vector(q) for q in points]
+        for k in range(clamps):
+            t = (k + 0.5) / clamps * (len(pts) - 1)
+            i = min(int(t), len(pts) - 2)
+            t -= i
+            p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+            q = 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)
+            d = 0.5 * ((p2 - p0) + 2 * (2 * p0 - 5 * p1 + 4 * p2 - p3) * t + 3 * (3 * p1 - p0 - 3 * p2 + p3) * t * t)
+            d.normalize()
+            self.tube(clamp, [q - d * radius * 0.4, q + d * radius * 0.4], radius * 1.3, 12, smooth=False)
+
+    def louvres(self, place, turn, wide, high, count=5, mat="black_iron", light=None):
+        """A framed vent with slanted blades that faces -Y before it is turned; light glows behind them."""
+        with self.at(place, turn):
+            self.box(light or "rust", (0, 0.15, 0), (wide, 0.3, high), bevel=0.05)
+            for s in (-1, 1):
+                self.beam("bronze", (s * wide / 2, -0.15, -high / 2), (s * wide / 2, -0.15, high / 2), 0.4, 0.7)
+                self.beam("bronze", (-wide / 2, -0.15, s * high / 2), (wide / 2, -0.15, s * high / 2), 0.4, 0.7)
+            for k in range(count):
+                self.box(mat, (0, -0.2, (k + 0.5 - count / 2) * high / count), (wide, 0.14, high / count * 0.8), rot=(0.7, 0, 0))
 
     @staticmethod
     def strip(bm, line, wide):

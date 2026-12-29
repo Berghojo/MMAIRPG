@@ -7955,7 +7955,7 @@
     "shardModel": "enemies/chronophage/time_shard",
     "scale": 30,
     "girth": 14,
-    "outline": [[44.0, 0.0], [56.0, 22.9], [60.0, 26.7]],
+    "outline": [[44.0, 0.0], [56.0, 22.9], [60.0, 28.3]],
     "arena": 50,
     "health": 17000,
     "partyHealth": 0.55,

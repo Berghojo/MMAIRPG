@@ -25,6 +25,25 @@ def altar(p):
     p.lathe("gold", (0, 0, 0), [(r - 2.6, 0.0), (r - 2.4, 0.7), (r - 0.6, 0.9), (r, 0.4), (r, -0.6), (r - 0.7, -1.1), (r - 1.2, -1.6)], segs=48, smooth=False)
     p.lathe("ashlar", (0, 0, 0), [(r - 1.3, -1.2), (r - 1.6, -4.6), (r - 2.8, -6.6), (r - 6.5, -8.4), (r - 11, -9.4), (r - 13.0, -10.6), (0, -10.8)], segs=48, smooth=False)
     p.lathe("gold", (0, 0, 0), [(r - 2.6, -6.2), (r - 2.2, -6.6), (r - 2.7, -7.3), (r - 3.4, -7.0)], segs=48, smooth=False)
+    for ring, count in ((r - 3.4, 48), (r - 8.0, 36), (11.6, 22)):
+        for k in range(count):
+            a = TAU * k / count
+            p.beam("black_iron", (math.sin(a) * (ring - 2.1), math.cos(a) * (ring - 2.1), 0.17), (math.sin(a) * (ring + 2.0), math.cos(a) * (ring + 2.0), 0.17), 0.16, 0.12)
+        p.torus_ring("black_iron", (0, 0, 0.17), ring - 2.1, 0.08, segs=48, tube_segs=4)
+    for k in range(64):
+        a = TAU * (k + 0.5) / 64
+        if min(k % 8, 7 - k % 8) == 0:
+            continue
+        x, y = math.sin(a) * (r - 1.5), -math.cos(a) * (r - 1.5)
+        p.lathe("gold", (x, y, 0.7), [(0.36, 0), (0.2, 0.3), (0.26, 0.9), (0.14, 1.5), (0.3, 1.9)], segs=6)
+        if k % 2:
+            p.cyl("cloth_white", (x, y, 2.9), 0.18, 0.18, 0.9, segs=6)
+            p.lathe("soul", (x, y, 3.8), [(0.12, 0), (0.16, 0.2), (0, 0.8)], segs=6)
+    p.torus_ring("gold", (0, 0, 2.6), r - 1.5, 0.22, segs=64, tube_segs=6)
+    for k in range(40):
+        a = TAU * k / 40
+        for z, radius, low in ((-4.6, r - 1.6, -1.6), (-8.4, r - 6.5, -6.8)):
+            p.beam("ashlar_dark", (math.sin(a) * (radius - 0.1), -math.cos(a) * (radius - 0.1), z), (math.sin(a) * (radius + (0.35 if low > -3 else 3.4)), -math.cos(a) * (radius + (0.35 if low > -3 else 3.4)), low), 0.16, 0.3)
     bays = 16
     for k in range(bays):
         a = TAU * (k + 0.5) / bays
@@ -38,6 +57,12 @@ def altar(p):
                 p.beam("gold", (s * half * 0.45, -r + 1.5, -6.3), (s * half * 0.45, -r + 1.5, -3.6), 0.3, 0.4)
             p.torus_ring("gold", (0, -r + 1.6, -3.4), 0.9, 0.18, segs=10, tube_segs=4, rot=(math.pi / 2, 0, 0))
             p.box("black_iron", (0, -r + 1.9, -4.2), (half * 1.3, 0.8, 3.6))
+            for x in (-half * 0.3, half * 0.3):
+                p.box("amber", (x, -r + 1.62, -5.0), (half * 0.42, 0.3, 1.9), bevel=0.1)
+                p.beam("gold", (x, -r + 1.42, -6.1), (x, -r + 1.42, -3.9), 0.16, 0.2)
+                p.beam("gold", (x - half * 0.24, -r + 1.42, -4.9), (x + half * 0.24, -r + 1.42, -4.9), 0.16, 0.2)
+            for s in (-1, 1):
+                p.lathe("gold", (s * half * 0.98, -math.sqrt((r - 1.0) ** 2 - half * half) - 0.1, -6.4), [(0.7, 0), (0.6, -0.8), (0.3, -1.3), (0.36, -1.7), (0, -2.6)], segs=6, smooth=False)
     for k in range(8):
         a = TAU * k / 8
         front = k == 0
@@ -53,6 +78,13 @@ def altar(p):
             for s in (-1, 1):
                 p.beam("gold", (s * 1.2, y - 0.8, 1.2), (s * 1.2, y - 0.8, 4.4), 0.4, 0.4)
                 p.beam("gold", (s * 1.2, y - 0.8, 4.2), (0, y - 0.8, 5.6), 0.4, 0.4)
+            p.cross("gold", (0, y - 0.95, -2.6), 3.8, 0.35)
+            for z in (-5.2, -4.4, 0.0):
+                p.beam("gold", (-1.4, y - 0.9, z), (1.4, y - 0.9, z), 0.22, 0.3)
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    p.cone("gold", (sx * 1.7, y + 0.2 + sy * 1.5, 1.3), 0.42, 1.9, segs=4, smooth=False)
+                    p.cone("gold", (sx * 1.35, y + 0.4 + sy * 1.35, 5.2), 0.3, 1.5, segs=4, smooth=False)
             p.box("gold", (0, y + 0.4, 5.0), (3.2, 3.2, 0.6), bevel=0.1)
             p.cone("gold", (0, y + 0.4, 5.2), 1.7, 4.4, segs=4, smooth=False)
             p.lathe("gold", (0, y + 0.4, 9.2), [(0, 0.9), (0.45, 0.35), (0, -0.5)], segs=8)
@@ -71,9 +103,6 @@ def altar(p):
 
 def heart(p):
     """What hangs below the altar and turns."""
-    for k in range(8):
-        a = TAU * (k + 0.5) / 8
-        p.horn("black_iron", [(math.cos(a) * 10.5, math.sin(a) * 10.5, 0), (math.cos(a) * 12.0, math.sin(a) * 12.0, -6.0), (math.cos(a) * 8.0, math.sin(a) * 8.0, -13.0)], 1.0, "gold")
     for z, r in ((0, 12.5), (-4.2, 8.6)):
         p.torus_ring("bronze", (0, 0, z), r, 0.55, segs=40, tube_segs=6)
         p.torus_ring("violet", (0, 0, z), r - 1.5, 0.42, segs=40, tube_segs=5)
@@ -93,28 +122,35 @@ def robe(p):
     """Under-robe, mantle, plates and stole; the origin is the floor of the altar."""
     top = 47.0
 
-    def torn(a, v):
-        """How far the hem is frayed at this angle."""
-        return 0.0 if v < 0.9 else (v - 0.9) * 10 * (2.2 + 2.0 * math.sin(a * 21) + 1.4 * math.sin(a * 47 + 1))
-
     def gown(u, v):
         a = TAU * u
         rx, ry = lerp(ROBE, v)
         r = 1 + folds(a, v, 13, 0.055)
-        return (math.sin(a) * rx * r, -math.cos(a) * ry * r, top * (1 - v) + 0.9 + 0.7 * math.sin(a * 9) * v ** 6 + 0.6 * max(0.0, torn(a, v)))
+        return (math.sin(a) * rx * r, -math.cos(a) * ry * r, top * (1 - v) + 0.9 + 0.7 * math.sin(a * 9) * v ** 6)
 
-    p.sheet("cloth_dusk", gown, 96, 16, 0.4, closed=True)
-    for a0, reach in ((-0.62, 0.9), (0.72, 0.86), (-1.25, 0.8), (1.5, 0.75), (2.4, 0.8), (-2.3, 0.85), (-0.3, 0.6), (0.36, 0.7), (1.1, 0.7), (-0.95, 0.65), (2.9, 0.7)):
+    p.sheet("cloth_dusk", gown, 110, 18, 0.4, closed=True)
+    for v in (0.9, 0.94):
+        p.tube("gold", [Vector(gown(k / 160 % 1.0, v)) * 1.006 for k in range(161)], 0.2, 5)
+    for a0, reach in ((-0.62, 0.9), (0.72, 0.86), (-1.25, 0.8), (1.5, 0.75), (2.4, 0.8), (-2.3, 0.85)):
         line = []
         for k, dv in enumerate((0.35, 0.44, 0.5, 0.6, 0.66, 0.78, 0.86, 0.96)):
             v = 1 - (1 - dv) * reach
             q = Vector(gown((a0 + 0.05 * (-1) ** k) / TAU % 1.0, v))
             line.append(q * 1.012 + Vector((q.x, q.y, 0)) * 0.022)
-        p.tube("violet", line, [0.14, 0.42, 0.5, 0.58, 0.52, 0.46, 0.34, 0.08], 5)
+        p.tube("violet", line, [0.12, 0.3, 0.34, 0.4, 0.36, 0.34, 0.26, 0.08], 5)
     for s in (-1, 1):
         for row, (z, reach, drop, half) in enumerate(((36.0, 9.6, 4.6, 0.36), (29.5, 11.6, 6.6, 0.36), (21.0, 14.2, 8.0, 0.36))):
             turn = s * (0.86 + 0.06 * row)
             p.plate("bronze", "gold", z, z - drop, reach, reach + 1.6, half, turn, 0.5, 0.0, 7, 4, 0.7, 0.9, 0.92)
+            for low in (0.16, 0.84):
+                line = [(math.sin(turn + half * t / 6) * (reach + 1.6 * low + 1.1), -math.cos(turn + half * t / 6) * (reach + 1.6 * low + 1.1) * 0.92, z - drop * low) for t in range(-5, 6)]
+                p.tube("gold", line, 0.2, 5)
+            for t in range(-4, 5):
+                b = turn + half * t / 5
+                p.bolt("gold", (math.sin(b) * (reach + 1.75), -math.cos(b) * (reach + 1.75) * 0.92, z - drop * 0.27), (math.sin(b), -math.cos(b), 0), 0.42)
+            for t in (-0.42, 0.42):
+                b = turn + half * t
+                p.beam("leather_brown", (math.sin(b) * (reach + 0.9), -math.cos(b) * (reach + 0.9) * 0.92, z + 1.4), (math.sin(b) * (reach + 2.4), -math.cos(b) * (reach + 2.4) * 0.92, z - drop - 0.6), 0.9, 0.35)
             for k in (-1, 1):
                 b = turn + k * half * 0.86
                 p.box("gold", (math.sin(b) * (reach + 1.2), -math.cos(b) * (reach + 1.2) * 0.92, z - drop * 0.55), (1.3, 1.1, 1.6), rot=(0, 0, b), bevel=0.25)
@@ -134,6 +170,9 @@ def robe(p):
     for z, w in ((44.5, 3.8), (41.6, 3.4), (38.8, 2.8)):
         p.beam("gold", (-w, -8.0 - (47 - z) * 0.24, z), (0, -9.4 - (47 - z) * 0.24, z - 1.0), 0.6, 0.5)
         p.beam("gold", (w, -8.0 - (47 - z) * 0.24, z), (0, -9.4 - (47 - z) * 0.24, z - 1.0), 0.6, 0.5)
+    p.ornament(lambda u, v: tuple(Vector(apron(0.12 + 0.76 * u, 0.74 + 0.235 * v)) + Vector((0, -0.35, 0))), 0.5, 0.45, 5.6, 4.4)
+    for t in (0.10, 0.17, 0.24):
+        p.ornament(apron, 0.5, t, 2.2, 3.4)
     p.cross("gold", (0, -10.8, 37.0), 6.4, 0.7, (0.2, 0, 0))
     p.chain("gold", [(-5.2, -7.4, 48.6), (-3.4, -9.2, 45.0), (0, -10.4, 42.2), (3.4, -9.2, 45.0), (5.2, -7.4, 48.6)], 1.3, 0.24)
 
@@ -147,53 +186,36 @@ def mantle_back(p):
     def mantle(u, v):
         a = 0.95 + (TAU - 1.9) * u
         side = abs(math.sin(a)) ** 1.5
-        rx = lerp([(0, 6.2), (0.14, 10.4), (0.4, 14.8), (0.7, 23.0), (1, 32.5)], v) * (0.84 + 0.16 * side)
-        ry = lerp([(0, 5.0), (0.14, 7.6), (0.4, 11.0), (0.7, 15.0), (1, 18.5)], v)
-        wave = 1 + folds(a, v, 9, 0.07)
-        z = 50 - (43 - 5.5 * side) * v + 2.2 * math.sin(a * 7 + 1) * v ** 3
-        if v > 0.86:
-            z += (v - 0.86) / 0.14 * max(0.0, 2.6 * math.sin(a * 19) + 2.2 * math.sin(a * 41 + 2))
+        rx = lerp([(0, 6.2), (0.14, 10.4), (0.4, 14.6), (0.7, 23.5), (1, 34.0)], v) * (0.84 + 0.16 * side)
+        ry = lerp([(0, 5.0), (0.14, 7.6), (0.4, 11.0), (0.7, 15.5), (1, 20.5)], v)
+        wave = 1 + folds(a, v, 11, 0.085)
+        z = 50 - (43 - 11.0 * side) * v + 2.8 * math.sin(a * 7 + 1) * v ** 3
         return (math.sin(a) * rx * wave, -math.cos(a) * ry * wave, z)
 
-    p.sheet("cloth_cream", mantle, 72, 16, 0.6, "cloth_violet", "gold", 0.9)
-    for u0, lean in ((0.05, 0.5), (0.11, -0.4), (0.18, 0.5), (0.27, -0.5), (0.38, 0.4), (0.5, -0.4), (0.62, 0.4), (0.73, -0.5), (0.82, 0.5), (0.89, -0.4), (0.95, 0.5)):
+    p.sheet("cloth_cream", mantle, 96, 20, 0.6, "cloth_violet", "gold", 0.9)
+    for k in range(11):
+        u = 0.045 + 0.91 * k / 10
+        p.ornament(mantle, u, 0.79 if k % 2 == 0 else 0.7, 8.6 if k % 2 == 0 else 6.4)
+        p.ornament(mantle, u, 0.42 if k % 2 == 0 else 0.36, 4.6)
+    for v in (0.2, 0.225):
+        p.trace("gold", mantle, [(0.02 + 0.96 * k / 40, v) for k in range(41)], 0.2)
+    for u0, lean in ((0.03, 0.5), (0.10, -0.4), (0.19, 0.5), (0.81, -0.5), (0.90, 0.4), (0.97, -0.5)):
         line = []
         for k in range(9):
-            v = 0.42 + 0.065 * k
-            q = Vector(mantle(min(0.995, max(0.005, u0 + 0.006 * lean * k + 0.008 * (-1) ** k)), v))
-            line.append(q + Vector((q.x, q.y, 0)).normalized() * 0.42)
-        p.tube("violet", line, [0.08, 0.3, 0.46, 0.5, 0.56, 0.5, 0.42, 0.28, 0.06], 5)
-    for k in range(9):
-        a = (k - 4) * 0.36
-        long = 30.0 - 2.6 * abs(k - 4)
-        c, s = math.sin(a), math.cos(a)
-        foot = Vector((c * 9.0, 11.0, 44.0 + s * 4.0))
-        blade(p, tuple(foot), tuple(foot + Vector((c * long, 3.0, s * long))), 2.0)
-    for s in (-1, 1):
-        for u, v, h in ((0.075, 0.84, 6.4), (0.13, 0.5, 5.0), (0.2, 0.86, 6.0), (0.3, 0.7, 6.0)):
-            u = u if s > 0 else 1 - u
-            q, ahead, down = Vector(mantle(u, v)), Vector(mantle(min(u + 0.01, 1), v)), Vector(mantle(u, v + 0.03))
-            n = (ahead - q).cross(down - q).normalized()
-            n = n if n.dot(Vector((q.x, q.y, 0))) > 0 else -n
-            p.cross("gold", tuple(q + n * 0.5), h, 0.6, (math.asin(max(-1, min(1, n.z))) * -1, 0, math.atan2(n.x, -n.y)))
-
-
-def blade(p, foot, tip, wide):
-    """An executioner's blade from the reliquary behind the shoulders."""
-    a, b = Vector(foot), Vector(tip)
-    d = (b - a).normalized()
-    across = d.cross(Vector((0, 1, 0))).normalized()
-    flat = Vector((0, 1, 0))
-    p.loft("black_iron", [[tuple(q - across * w), tuple(q - flat * t), tuple(q + across * w), tuple(q + flat * t)] for q, w, t in ((a, wide * 0.5, 0.5), (a + (b - a) * 0.16, wide * 0.62, 0.55), (a + (b - a) * 0.2, wide, 0.6), (a + (b - a) * 0.78, wide * 0.8, 0.45), (b, 0.05, 0.05))], smooth=False)
-    p.beam("gold", tuple(a + (b - a) * 0.17 - across * wide * 1.7), tuple(a + (b - a) * 0.17 + across * wide * 1.7), 0.8, 0.9)
-    p.tube("violet", [a + (b - a) * 0.24 - flat * 0.6, a + (b - a) * 0.7 - flat * 0.52], 0.22, 5)
-
+            v = 0.34 + 0.07 * k
+            q = Vector(mantle(min(0.99, max(0.01, u0 + 0.004 * lean * k + 0.006 * (-1) ** k)), v))
+            line.append(q - Vector((q.x, q.y, 0)).normalized() * 1.0)
+        p.tube("violet", line, [0.06, 0.2, 0.28, 0.32, 0.34, 0.32, 0.26, 0.18, 0.05], 5)
 
 def collar(p):
-    for s in (-1, 1):
-        for a, h in ((0.95, 9.0), (1.35, 11.0), (1.8, 9.0)):
-            foot = Vector((s * math.sin(a) * 11.6, -math.cos(a) * 9.8, 48.0))
-            p.horn("gold", [tuple(foot), tuple(foot + Vector((s * math.sin(a) * h * 0.55, -math.cos(a) * h * 0.4, h * 0.25))), tuple(foot + Vector((s * math.sin(a) * h * 0.8, -math.cos(a) * h * 0.5, h)))], 1.0, None)
+    def cape(u, v):
+        a = 1.0 + (TAU - 2.0) * u
+        r = 1 + 0.035 * v * math.sin(a * 10)
+        return (math.sin(a) * (6.2 + 8.6 * v ** 0.8) * r, -math.cos(a) * (5.4 + 6.4 * v ** 0.8) * r, 52.8 - 9.6 * v - 1.4 * abs(math.sin(a * 5)) * v)
+
+    p.sheet("cloth_cream", cape, 40, 8, 0.5, "cloth_violet", "gold", 0.8)
+    for k in range(9):
+        p.ornament(cape, 0.06 + 0.88 * k / 8, 0.56, 4.0)
     for turn in (-0.62, 0.62):
         p.plate("cloth_violet", "gold", 53.2, 47.4, 5.0, 9.4, 0.7, turn, 0.6, 1.8, 9, 6, 0.8, 0.8, 0.9)
     p.plate("cloth_violet", "gold", 54.0, 46.0, 5.2, 12.2, 1.55, math.pi, 0.8, 0.0, 18, 5, 0.8, 0.8, 0.8)
@@ -210,18 +232,6 @@ def collar(p):
 
 def head(p):
     """Black bone mask under the mitre; the origin is the neck."""
-    with p.at((0, -0.8, -0.4), (0.10, 0, 0), 1.16):
-        skull(p)
-
-
-def skull(p):
-    for s in (-1, 1):
-        p.horn("black_iron", [(s * 4.2, 0.4, 13.4), (s * 7.4, 0.2, 14.2), (s * 9.4, -1.0, 17.6), (s * 8.6, -2.2, 22.6)], 0.95, "gold")
-        p.horn("black_iron", [(s * 4.4, -1.0, 12.8), (s * 7.6, -2.6, 12.2), (s * 9.8, -4.2, 13.8), (s * 10.6, -5.0, 17.0)], 0.7, "gold")
-        p.sheet("porcelain", lambda u, v, s=s: (s * (0.2 + 3.4 * u), -5.3 + 1.9 * u * u - 0.3 * v, 6.6 + 1.0 * u + 1.0 * (1 - v)), 5, 2, 0.5 * s)
-    for k in range(7):
-        x = (k - 3) * 0.52
-        p.fang("porcelain", (x, -4.7 + 0.22 * x * x, 2.6), (0.42, 0.4, 1.5 - 0.12 * abs(k - 3)), x * 0.2)
     p.tube("glove_plum", [(0, 0.4, -2.5), (0, 0, 2.4)], [2.4, 2.1], 14)
     with p.at((0, 0, 5.4)):
         p.head_form("eye_dark", 9.4, [(0, -0.1, 0.05, 0.2, 0.05), (0, 0.13, 0.26, 0.05, 0.05), (-0.13, 0.04, 0.08, 0.05, -0.09), (0.13, 0.04, 0.08, 0.05, -0.09), (-0.2, -0.12, 0.07, 0.1, 0.03), (0.2, -0.12, 0.07, 0.1, 0.03)], 32, 24)
@@ -229,17 +239,21 @@ def skull(p):
         for s in (-1, 1):
             p.loft("porcelain", [[(s * a, -y, z), (s * b, -y + 0.5, z - 0.1), (s * b, -y + 0.6, z - 0.75), (s * a, -y + 0.1, z - 0.9)] for a, b, y, z in ((0.5, 0.6, 4.4, 1.7), (1.2, 1.3, 4.25, 1.85), (2.6, 2.7, 3.2, 2.2))], smooth=False)
             p.loft("porcelain", [[(s * (x - 0.35), -y, z), (s * (x + 0.35), -y + 0.3, z), (s * x, -y - 0.3, z)] for x, y, z in ((2.5, 3.3, -0.4), (2.0, 3.8, -1.8), (1.2, 3.9, -3.6))], smooth=False)
-            p.lathe("violet", (s * 1.45, -4.05, 0.62), [(0, 0.46), (0.92, 0), (0, -0.46)], segs=8)
-            p.sheet("cloth_cream", lambda u, v, s=s: (s * (3.3 + 0.8 * math.sin(3 * v) + 0.6 * v), -1.4 + 3.4 * u - 0.6 * v, 3.2 - 9.0 * v), 4, 7, 0.4, None, "gold", 0.4)
+            p.lathe("violet", (s * 1.35, -3.75, 0.55), [(0, 0.26), (0.55, 0), (0, -0.26)], segs=8)
+            p.sheet("cloth_cream", lambda u, v, s=s: (s * (3.4 + 1.0 * math.sin(3 * v) + 0.6 * v), -2.2 + 4.2 * u - 0.6 * v, 7.0 - 12.6 * v), 5, 9, 0.4, None, "gold", 0.4)
 
     def mitre(u, v):
         a = TAU * u
         lift = v ** 0.9
         peak = (abs(math.cos(a)) ** 1.6)
         r = lerp([(0, 3.9), (0.35, 4.6), (0.7, 3.4), (1, 0.5)], lift)
-        return (math.sin(a) * r, -math.cos(a) * r * (0.98 - 0.45 * lift), 8.0 + lift * (8.4 + 3.4 * peak))
+        return (math.sin(a) * r, -math.cos(a) * r * (0.98 - 0.45 * lift), 8.0 + lift * (10.4 + 4.4 * peak))
 
-    p.sheet("cloth_dusk", mitre, 32, 10, 0.4, closed=True)
+    p.sheet("silver", mitre, 36, 12, 0.4, closed=True)
+    for u in (0.0, 0.25, 0.5, 0.75):
+        p.ornament(mitre, max(0.01, u), 0.52, -4.6, 3.6, lift=0.5)
+        p.ornament(mitre, max(0.01, u), 0.22, -2.0, 2.6, lift=0.5)
+    p.rivets("gold", 8.0, 4.85, 20, 0.36)
     p.lathe("gold", (0, 0, 8.0), [(4.1, -0.9), (4.7, -0.6), (4.8, 0.8), (4.2, 1.1), (3.7, 0.2)], segs=28, smooth=False)
     for a0 in (0, math.pi):
         line = [Vector(mitre(a0 / TAU, k / 8)) * 1.0 + Vector((0, -0.25 if a0 == 0 else 0.25, 0)) for k in range(9)]
@@ -247,8 +261,7 @@ def skull(p):
         for s in (-1, 1):
             line = [Vector(mitre(((a0 + s * (0.95 * (1 - (k / 8) ** 2))) / TAU) % 1.0, 0.1 + 0.88 * k / 8)) for k in range(9)]
             p.tube("gold", [q * 1.0 + Vector((q.x, q.y, 0)).normalized() * 0.2 for q in line], 0.4, 6)
-    p.cross("gold", (0, -4.9, 12.0), 4.6, 0.5, (-0.1, 0, 0))
-    p.lathe("gold", (0, 0, 19.4), [(0, 2.2), (0.6, 0.6), (0.8, 0), (0, -0.8)], segs=8, smooth=False)
+    p.lathe("gold", (0, 0, 22.6), [(0, 2.2), (0.6, 0.6), (0.8, 0), (0, -0.8)], segs=8, smooth=False)
 
 
 def halo(p):
@@ -264,7 +277,7 @@ def halo(p):
     for k in range(16):
         a = TAU * k / 16
         c, s = math.cos(a), math.sin(a)
-        long = 25.0 if k % 4 == 0 else 19.0 if k % 2 == 0 else 15.6
+        long = 20.5 if k % 4 == 0 else 16.8 if k % 2 == 0 else 14.8
         p.loft("halo", [[(c * 12.4 - s * w, y, s * 12.4 + c * w) for w, y in ((-0.75, 0), (0, -0.4), (0.75, 0), (0, 0.4))], [(c * long - s * w, y, s * long + c * w) for w, y in ((-0.05, 0), (0, -0.05), (0.05, 0), (0, 0.05))]], smooth=False)
 
 
@@ -285,29 +298,30 @@ def sleeve(p, s, elbow, wrist, drop):
         return tuple(q + Vector((0, 0, -hang)) + d * 0.25 * hang * math.sin(a * 5) * 0.3)
 
     p.sheet("cloth_cream", cloth, 28, 14, -0.5, "cloth_violet", "gold", 0.9, closed=True, edges="b")
+    middle = (e.x * 0.9, e.y * 0.9)
+    for u in (0.32, 0.5, 0.68):
+        for v, h in ((0.36, 3.6), (0.62, 5.0), (0.86, 5.6)):
+            p.ornament(cloth, u, v, h, centre=middle)
     d = (w - e).normalized()
     p.tube("glove_plum", [e * 0.4, e, w - d * 2.4, w + d * 0.6], [2.6, 2.5, 1.9, 1.5], 14)
     with p.along(e, w):
         z = (w - e).length - 3.0
         p.lathe("gold", (0, 0, z), [(1.9, -1.4), (2.6, -1.6), (2.9, 0), (2.6, 1.6), (1.7, 1.4)], segs=18, smooth=False)
         p.lathe("bronze", (0, 0, z - 3.4), [(2.0, -1.0), (2.5, -1.0), (2.6, 1.0), (2.0, 1.0)], segs=18, smooth=False)
-    for t, h in ((0.55, 5.2), (0.95, 4.4)):
-        q = Vector(cloth(0.5 + 0.23 * -s, t))
-        p.cross("gold", (q.x, q.y - 0.5, q.z), h, 0.6, (0, 0.3 * s, 0.3 * s))
 
 
 def arm_blessing(p):
     """The right arm, held out with an open palm."""
     elbow, wrist = (-9.5, -4.5, -5.5), (-19.5, -8.5, 1.5)
-    sleeve(p, -1, elbow, wrist, 17.0)
+    sleeve(p, -1, elbow, wrist, 22.0)
     with p.at(wrist, (0.0, 1.95, 0.35)):
-        p.hand("glove_plum", 9.4, [0.10, 0.16, 0.2, 0.3], 0.3, 0.1)
+        p.hand("glove_plum", 7.6, [0.10, 0.16, 0.2, 0.3], 0.3, 0.1)
 
 
 def arm_staff(p):
     """The left arm with the staff of the soul lantern."""
     elbow, wrist = (7.5, -2.5, -7.5), (12.6, -8.6, -2.0)
-    sleeve(p, 1, elbow, wrist, 15.0)
+    sleeve(p, 1, elbow, wrist, 19.0)
     x, y = 16.0, -9.6
     with p.at((13.2, -9.6, 0.2), (0.0, -1.35, 0.0), (1, -1, 1)):
         p.hand("glove_plum", 6.8, 1.25, 0.03, 0.75)
