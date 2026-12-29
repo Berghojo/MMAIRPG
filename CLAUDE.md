@@ -147,6 +147,10 @@ README.md (German) describes features and architecture; this file covers how to 
   (`wallTintOf`, weather.cpp) and light edges (`paintedEdge`, shaders_post.hpp). Heroes and enemies carry `Standing` / `PBR_FOE` for their rim (`figureRim`), townsfolk are `Calm`. Do not lower the triangle budgets of the outfits, automatic reduction tears them. Class hair is `hair_lowpoly.py`
   (`hair_choppy`, `hair_bob`, `hair_tied`: solid faceted locks without strips; `hair_bob` is the layered cut of the body reference
   `docs/concept/koerper_gesicht_referenz.png`, which is the target for the female base body, face and hair; brows are solid shapes, `paintedBrow`); under hats the strip hair stays, drawn as solid locks (`chunkyLock`).
+- Close-up life of painted figures is in `engine/render/living_detail.hpp`: hair strands and their sheen, pores, skin gloss, lip creases, brows of single hairs, iris fibres. Everything fades by pixel size (`stillSeen`); the relief of clothes fades from `FINE_PIXEL` to
+  `COARSE_PIXEL` (shaders_mesh.hpp), which must lie beyond the usual camera distance (about 3 to 5 mm per pixel) or figures look plain in the game. Carved hair and beards carry their strands in the UVs (metres across and along):
+  after carving hair run `python3 -I tools/comb_carved_hair.py` (numpy, scipy, 5 s), or it stays without strands.
+- Heroes stand `HERO_GROWTH` taller than townsfolk of the same build (`Appearance::heroicScale`, class figures and the own hero; doors are 2.35 m high); the camera pivot grows along.
 - Class sets: the target for races and classes is `docs/concept/rassen_klassen_uebersicht.png`. The eight class figures wear the hand-modelled sets
   `IT_MARKSMAN_*`, `IT_BULWARK_*`, `IT_MEDIC_*`, `IT_SHADE_*` (coat, trousers, boots, pauldrons), exported for both bodies by
   `tools/blender/outfits/set_classes.py` (`MM_PIECES=klinge.coat,...`, about 10 s per piece; patterns in `set_schuetze.py`, parts in `set_kit.py`).

@@ -18,6 +18,8 @@ namespace game {
 enum CharSlot { SKIN = 0, CLOTH, CLOTH2, LEATHER, METAL, TRIM, EYES, GLOW, HAIR, FLESH, LIPS, LASH, SLOT_COUNT };
 
 enum class Species : uint8_t { Human, Automaton, Ratfolk, Elf, Dwarf, Count };
+/** How much taller than townsfolk of the same build heroes stand; they still fit through a door of 2.35 m. */
+constexpr float HERO_GROWTH = 1.12f;
 /** Species with human skin and hair. All species stand on the same body mesh and share its clothes. */
 constexpr bool hasHumanBody(Species s) { return s == Species::Human || s == Species::Elf || s == Species::Dwarf; }
 constexpr uint8_t HUMAN_BODIED = 1 << int(Species::Human) | 1 << int(Species::Elf) | 1 << int(Species::Dwarf);
@@ -167,6 +169,8 @@ struct Appearance {
 
     /** Body height multiplier for the animation rig (species base x height slider). */
     float heightScale() const;
+    /** Heroes stand taller than townsfolk of the same build. */
+    float heroicScale() const;
     /** Clamps every field into its valid range (after decoding or editing). */
     void sanitize();
 

@@ -243,6 +243,8 @@ float Appearance::heightScale() const {
     return STATURE_OF_SHORTER_TORSO * (1.0f + 0.07f * c(SL_HEIGHT)) * (1.0f - 0.07f * fem) * speciesFigure(species).stature;
 }
 
+float Appearance::heroicScale() const { return heightScale() * HERO_GROWTH; }
+
 void Appearance::sanitize() {
     if (uint8_t(species) >= uint8_t(Species::Count)) species = Species::Human;
     for (int c = 0; c < C_COUNT; ++c) colours[size_t(c)] = uint8_t(std::min(int(colours[size_t(c)]), paletteSize(ColourSlot(c), species) - 1));

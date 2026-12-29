@@ -75,14 +75,19 @@ def coat_shell(g, fit, slot, half_width, arm=0.07, cord=0.0045):
             g.soft(lod, "coat_edge", "TRIM", edge, BODY + ("upperarm",))
 
 
+LOW_AT_THE_NAPE = 0.80
+
+
 def high_collar(g, lod, fit, height, flare, gap=0.62, slot="CLOTH", lining="CLOTH2"):
-    """A popped collar that leans away from the neck and is lined in the second colour."""
+    """A popped collar that leans away from the neck and is lined in the second colour. Hers is low at the nape, where the tied hair falls."""
     hole = fit.neck
     angles = np.linspace(gap, math.pi, 19)
     rows = []
     for t in np.linspace(0.0, 1.0, 6):
         grow = 0.010 + flare * t ** 1.5
         tall = height * t * (1.0 - 0.10 * np.cos(angles)) + 0.022 * t * np.exp(-((angles - gap) / 0.35) ** 2)
+        if womans(g):
+            tall *= 1.0 - LOW_AT_THE_NAPE * np.clip((angles - 1.45) / 0.85, 0.0, 1.0)
         x = (hole.radii[0] + grow) * np.sin(angles)
         z = hole.centre[1] + (hole.radii[1] + grow) * np.cos(angles)
         x[-1] = 0.0

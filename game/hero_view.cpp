@@ -403,7 +403,7 @@ void Game::installHeroBuild(const HeroBuild& build) {
     model.face = source.face;
     heroModel_ = std::move(model);
     heroMaterials_ = slotMaterials(heroLook(build.look));
-    heroHeight_ = build.appearance.heightScale();
+    heroHeight_ = build.appearance.heroicScale();
     heroSpecies_ = build.appearance.species;
     heroBank_ = target;
     heroModelLook_ = build.look;

@@ -257,7 +257,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     for (int i = 0; i < int(Archetype::Count); ++i) {
         const Appearance look = appearanceOf(Archetype(i));
         looks_[size_t(i)] = slotMaterials(look);
-        heights_[size_t(i)] = look.heightScale();
+        heights_[size_t(i)] = i <= int(Archetype::Duellist) ? look.heroicScale() : look.heightScale();
         weapons_[size_t(i)] = uint8_t(look.weapon());
         species_[size_t(i)] = look.species;
         feminine_[size_t(i)] = feminineSkin(look);
@@ -3020,7 +3020,7 @@ void Game::updateCamera(float dt) {
     const float civilFocus = camDist_ < 2.1f ? 1.45f : 0.95f;
     const float focusH = portrait ? (camDist_ < 1.2f ? 1.61f : (camDist_ < 2.1f ? 1.38f : 0.96f))
                          : showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? civilFocus
-                         : (flying ? 1.72f : 1.55f);
+                         : (flying ? 1.72f : 1.55f) * HERO_GROWTH;
     const Vec3 target = p.anim.pos + Vec3{0, focusH * tall, 0};
     const float k = portrait || showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? 1.0f : (1.0f - std::exp(-dt * (flying ? 22.0f : 12.0f)));
     constexpr float CUT_BEYOND = 25.0f;
