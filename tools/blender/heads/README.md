@@ -1,11 +1,17 @@
 # Carved heads
 
 Target: `docs/concept/koepfe_frauen.png` and `koepfe_maenner.png`. Every head, hairstyle and beard is a fixed model, written in millimetres from the nose tip
-(x outward, y up, z forward).
+(x outward, y up, z forward). Brows of pale-haired women are painted in a fixed taupe (`FrontPaint.brow_tone`) instead of the hair colour.
 
 - `../mm_clay.py`: the clay (add, cut, soften, locks, braids) and its casting into a mesh
 - `carve_kit.py`: block, nose, eye, lips, ear; `front_paint.py`: the painted face as seen from the front
 - `carved.py` (human, elf), `carved_dwarves.py`, `carved_ratfolk.py`, `carved_automatons.py`, `carved_styles.py` (more hair and beards)
+- `borrowed_heads.py`: the six human, elf and dwarf heads, built from the two CC0 heads in `sources/`. Eyes, nose, mouth and chin stay where
+  their sculptor put them; a `Look` per head scales the face as a whole, widens it for dwarves, fits the skull under our hair and takes the ears
+  off the elves. Women get `soften_features` (slim nose, full lips, smooth brow, larger eyes) and `smoothed` rounds the creases at the nose wings,
+  under the eyes and the lower lip. `without_mouth_inside` drops the source's mouth cavity: the chin before it is too thin for the clay.
+- `elf_circlet_hair.py`: the elf woman's long waved hair with a silver circlet (METAL) and its stone (GLOW). The band is laid onto the hair and
+  the brow (`front_of`) and sinks into the hair at the sides.
 - `heads.py`: the list of all heads and hairstyles and the writer of the `.mmh` files
 - `carved_faces.py`: the 24 further faces `{human,elf,dwarf,rat}_{m,f}_{a,b,c}` (targets `docs/concept/gesichter_*.png`). Each is a base head plus a
   table of measurements (jaw, chin, cheekbones, nose, eyes, lips, ears, rat muzzle and ruff) that moves the finished points, and extra strokes on the
@@ -24,4 +30,4 @@ Paint layers of `head_paint.dds`: 0..7 the base heads (human, elf, dwarf, rat; f
 side per layer (256 x 1024 each, 8 px gutter) in the order of `FACES`; the vertex `uv.x` already points into its column. Adding a face at the end keeps
 the earlier ones where they are.
 
-`Proportion` in `heads.py` brings the human, elf and dwarf faces to the measurements of the sheets (`LONGER`: nose base, mouth, chin) and gives the hair its volume.
+`Proportion` in `heads.py` widens every head and gives the hair its volume.

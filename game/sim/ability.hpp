@@ -47,34 +47,27 @@ enum class MotionMode : uint8_t { Lunge, Strafe, Backstep, Dash, Leap, Teleport,
 
 constexpr int EVOLUTION_DIRECTIONS = 3;
 constexpr int EVOLUTION_RANKS = 3;
-constexpr int EVOLUTION_BRIDGES = EVOLUTION_DIRECTIONS;
-constexpr int BRIDGES_FOR_CROWN = 2;
 
-constexpr int SPOKES_PER_DIRECTION = 4;
+constexpr int SPOKES_PER_DIRECTION = 3;
+constexpr int RANK_SPOKE = 1;
 constexpr int EVOLUTION_SPOKES = EVOLUTION_DIRECTIONS * SPOKES_PER_DIRECTION;
 constexpr int EVOLUTION_RINGS = 9;
-constexpr int CROWN_NODE = EVOLUTION_SPOKES * EVOLUTION_RINGS;
-constexpr int EVOLUTION_NODES = CROWN_NODE + 1;
-constexpr int BRIDGE_SPOKE = 2;
-constexpr int BRIDGE_RING = 4;
+constexpr int EVOLUTION_NODES = EVOLUTION_SPOKES * EVOLUTION_RINGS;
+constexpr int NODES_PER_DIRECTION = SPOKES_PER_DIRECTION * EVOLUTION_RINGS;
 
 constexpr int webNode(int spoke, int ring) { return spoke * EVOLUTION_RINGS + ring; }
 constexpr int spokeOfNode(int node) { return node / EVOLUTION_RINGS; }
 constexpr int ringOfNode(int node) { return node % EVOLUTION_RINGS; }
+constexpr int directionOfSpoke(int spoke) { return spoke / SPOKES_PER_DIRECTION; }
+constexpr int directionOfNode(int node) { return directionOfSpoke(spokeOfNode(node)); }
+constexpr int rankSpoke(int direction) { return direction * SPOKES_PER_DIRECTION + RANK_SPOKE; }
+constexpr int entryNode(int direction) { return webNode(rankSpoke(direction), 0); }
 constexpr int ringOfRank(int rank) { return rank * EVOLUTION_RANKS - 2; }
-constexpr int rankNode(int direction, int rank) { return webNode(direction * SPOKES_PER_DIRECTION, ringOfRank(rank)); }
-constexpr int bridgeNode(int bridge) { return webNode(bridge * SPOKES_PER_DIRECTION + BRIDGE_SPOKE, BRIDGE_RING); }
-constexpr bool isRankNode(int node) {
-    return node >= 0 && node < CROWN_NODE && spokeOfNode(node) % SPOKES_PER_DIRECTION == 0 && ringOfNode(node) % EVOLUTION_RANKS == 1;
-}
-constexpr bool isBridgeNode(int node) {
-    return node >= 0 && node < CROWN_NODE && spokeOfNode(node) % SPOKES_PER_DIRECTION == BRIDGE_SPOKE && ringOfNode(node) == BRIDGE_RING;
-}
-constexpr bool isMajorNode(int node) { return node == CROWN_NODE || isRankNode(node) || isBridgeNode(node); }
-constexpr int directionOfNode(int node) { return spokeOfNode(node) / SPOKES_PER_DIRECTION; }
+constexpr int rankNode(int direction, int rank) { return webNode(rankSpoke(direction), ringOfRank(rank)); }
 constexpr int rankOfNode(int node) { return ringOfNode(node) / EVOLUTION_RANKS + 1; }
-constexpr int bridgeOfNode(int node) { return spokeOfNode(node) / SPOKES_PER_DIRECTION; }
-constexpr int secondDirectionOfBridge(int bridge) { return (bridge + 1) % EVOLUTION_DIRECTIONS; }
+constexpr bool isRankNode(int node) {
+    return node >= 0 && node < EVOLUTION_NODES && spokeOfNode(node) % SPOKES_PER_DIRECTION == RANK_SPOKE && ringOfNode(node) % EVOLUTION_RANKS == 1;
+}
 
 /** The nodes a hero owns of one ability. The only thing that is stored and sent: what the nodes do is
  *  looked up in the ability library on each side. */
@@ -99,20 +92,14 @@ struct AbilityBuild {
     }
     AbilityBuild with(int direction, int rank) const {
         AbilityBuild out = *this;
-        for (int ring = 0; rank > 0 && ring <= ringOfRank(rank); ++ring) out.nodes.set(size_t(webNode(direction * SPOKES_PER_DIRECTION, ring)));
+        for (int ring = 0; rank > 0 && ring <= ringOfRank(rank); ++ring) out.nodes.set(size_t(webNode(rankSpoke(direction), ring)));
         return out;
     }
-    int bridges() const {
-        int owned = 0;
-        for (int k = 0; k < EVOLUTION_BRIDGES; ++k) owned += has(bridgeNode(k));
-        return owned;
-    }
-    bool crowned() const { return has(CROWN_NODE); }
     int invested() const { return int(nodes.count()); }
     bool operator==(const AbilityBuild&) const = default;
 };
 constexpr int MASTERY_TIERS = 4;
-constexpr std::array<int, MASTERY_TIERS> NODES_FOR_TIER{6, 18, 35, 60};
+constexpr std::array<int, MASTERY_TIERS> NODES_FOR_TIER{6, 14, 27, 50};
 
 inline int masteryTier(AbilityBuild build) {
     int tier = 0;
@@ -407,7 +394,6 @@ struct EvolutionLook {
     std::array<mm::Vec3, EVOLUTION_DIRECTIONS> colour{};
     std::array<uint8_t, EVOLUTION_DIRECTIONS> rank{};
     std::array<float, EVOLUTION_DIRECTIONS> theme{};
-    uint8_t bridges = 0;
     mm::Vec3 blend{1, 1, 1};
     float strength = 0;
     float size = 1;

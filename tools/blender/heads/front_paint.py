@@ -16,6 +16,7 @@ class FrontPaint:
         self.size = (int(WIDTH * SCALE), int((HIGH - LOW) * SCALE))
         self.colour = np.ones((self.size[1], self.size[0], 3), np.float32)
         self.hair = np.zeros((self.size[1], self.size[0]), np.float32)
+        self.toned, self.brow_tone = np.zeros_like(self.hair), None
         rows, columns = np.mgrid[0:self.size[1], 0:self.size[0]]
         self.x, self.y = (columns + 0.5) / SCALE, HIGH - (rows + 0.5) / SCALE
 
@@ -59,7 +60,20 @@ class FrontPaint:
         self.colour += cover[..., None] * (np.array(factor, np.float32) - self.colour)
 
     def brow(self, outline, soft=0.25):
-        self.hair = np.maximum(self.hair, self.shape(outline, soft))
+        """Drawn in the hair colour, or in `brow_tone` where the hair is too pale for brows."""
+        cover = self.shape(outline, soft)
+        if self.brow_tone:
+            self.toned = np.maximum(self.toned, cover)
+        else:
+            self.hair = np.maximum(self.hair, cover)
+
+    def clear_brows(self):
+        self.hair[:] = 0
+        self.toned[:] = 0
+
+    def lay_toned_brows(self):
+        if self.brow_tone:
+            self.paint(self.toned * 0.9, self.brow_tone)
 
     def deepen(self, eye_height, chin, strong):
         """Light and shadow laid over the finished painting, so the face keeps its bones in flat light and from afar:
@@ -81,6 +95,11 @@ class FrontPaint:
         light(self.stroke([(0, 40), (0, 20), (0, 3)], [3.5, 4, 7], 1.6), 0.16)
         light(self.spot((44, eye_height - 24), (18, 10)), 0.13)
         light(self.spot((0, -chin + 11), (13, 9)), 0.10)
+
+    def clear_edge(self, width=6.0):
+        """The outer edge stays bare skin: the sides of the head are drawn with it."""
+        bare = np.clip((self.x - (WIDTH - 1.5 - width)) / width, 0, 1)[..., None]
+        self.colour += (1 - self.colour) * bare
 
     def uv(self, points):
         """Front projection; what lies behind the ears gets the blank corner of the canvas."""

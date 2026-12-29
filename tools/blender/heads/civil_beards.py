@@ -7,14 +7,16 @@ from civil_kit import cuffs, plait, wave_pair
 from mm_clay import Clay, lock
 
 BEHIND_CHIN = (0, -40, -90)
-FACE_OUTLINE = [(0, -18), (20, -20), (40, -14), (55, -3), (63, 10), (67, 26), (100, 34), (100, -140), (0, -140)]
+FACE_OUTLINE = [(0, -18), (20, -20), (40, -15), (55, -6), (63, 6), (68, 18), (100, 24), (100, -140), (0, -140)]
+BROAD_JAW = [(0, -18), (20, -20), (40, -18), (55, -15), (66, -8), (72, 10), (76, 24), (100, 26), (100, -140), (0, -140)]
+"""The dwarf's broad cheeks only carry the shell low down: higher up it would stand off the man's face as a slab."""
 LIPS_BARE = [[(0, -30), (13, -30), (23, -36), (14, -43), (0, -44)]]
 
 
 def shell(thickness, low=(-106, 0.40), back=-112):
     clay = Clay((-125, -270, -170), (125, 60, 70), 1.4)
-    for head in (human_man(), dwarf_man()):
-        beard_shell(clay, head, thickness, FACE_OUTLINE, LIPS_BARE, low, back)
+    for head, outline in ((human_man(), FACE_OUTLINE), (dwarf_man(), BROAD_JAW)):
+        beard_shell(clay, head, thickness, outline, LIPS_BARE, low, back)
     clay.soften(1.4)
     return clay
 

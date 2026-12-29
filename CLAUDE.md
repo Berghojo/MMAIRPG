@@ -94,7 +94,7 @@ README.md (German) describes features and architecture; this file covers how to 
   authored around a cylinder of radius `NOMINAL_LIMB_RADIUS` (0.05) on the bone's Y axis (`mm_kit.limb_point`);
   `emitWrappedArmourAsset` keeps each vertex's angle and height and moves it onto the real limb (`wrapAroundLimb`).
 - Body shapes of all races and both sexes follow `docs/concept/koerper_ruestungsbasis.png`: broad, strong men with thick arms and a narrow waist, athletic women with slim waist and round hips, very broad dwarves, slender elves, ratfolk with large paws. The figures
-  keep the game's underwear instead of the clothes in the picture, so armour sits close to the body. Heads are small, legs long: `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
+  keep the game's underwear instead of the clothes in the picture, so armour sits close to the body. Legs are long, heads a little larger than life (the user found small ones wrong): `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
   sculpt (`FigureProportions`, humanbody.cpp; also `LONGER_NECK_*`, and `speciesFigure`: stature, girth, head, torso length, thickness of the limbs, size of the feet); `heightScale()` makes up for the shorter torso.
   `SpeciesFigure` also holds arm length and thickness (`ArmFigure`: arms move rigidly with the shoulder, never widen their joints sideways), hand size, trunk depth,
   waist (men only) and foot length; `footSizeOf(Species)` must be asked by everything that wraps a foot (`emitFootArmourAsset`). Empty hands hang half closed (`RELAXED`, hand_grip.hpp). Judge outlines by measuring:
@@ -122,7 +122,10 @@ README.md (German) describes features and architecture; this file covers how to 
   from the reference heads, rerun it after reshaping the head; `HAIRLINE` (`hair_strands.py`) is the edge as key points over the azimuth.
   `combedNormal` (characters.cpp) lights the hairstyle as one volume. `mm_charview` shows strips solid; judge them in the client. Outside the studio
   `skinShoulderScale` (glsl_material.hpp) keeps skin below the bloom threshold: judge faces in the world too, not only with `--licht voll`.
-- Heads, hair and beards are carved from scratch after `docs/concept/koepfe_{frauen,maenner}.png` (human, elf, dwarf, ratfolk, automaton, both sexes):
+- Human, elf and dwarf heads stand on two CC0 heads (`heads/borrowed_heads.py`, `heads/sources/README.md`): a `Look` per race and sex places the source evenly (its features stay where they are), then `soften_features` gives women an upright brow, slim nose,
+  small chin and narrow jaw, `harden_features` gives men a square jaw, broad chin and cheekbones. The painting is looked up through the look (`on_painting`); keep the seam below the jaw (`seam_chin`). After a change rebuild the head, its `_a` to `_c` variants, the beards and `paint`.
+  Eyes: pale vivid colours (`ICE_BLUE_EYES` ... `GOLDEN_EYES`, appearance.hpp). Cast shadows on skin stay warm and faint (`LIGHT_THROUGH_SKIN`, glsl.hpp), hard grey patches in a face look like dirt. The elf woman's circlet is part of her hair (`elf_circlet_hair.py`).
+- The other heads, hair and beards are carved from scratch after `docs/concept/koepfe_{frauen,maenner}.png` (human, elf, dwarf, ratfolk, automaton, both sexes):
   `tools/blender/heads/` on the digital clay `tools/blender/mm_clay.py`, written as `assets/models/heads/<name>.mmh` plus the painted faces
   `head_paint.dds` (texture unit **26**; `v_uv.x >= 2` marks a carved head and names its layer). `game/content/carved_head.*` puts them on the body
   (`hasCarvedHead`), welds the neck to the skin, cuts hair under hats and binds the living face: eyelids are own shells, the lips are cut open, each vertex
@@ -149,8 +152,11 @@ README.md (German) describes features and architecture; this file covers how to 
   `tools/blender/outfits/set_classes.py` (`MM_PIECES=klinge.coat,...`, about 10 s per piece; patterns in `set_schuetze.py`, parts in `set_kit.py`).
   `isModelledSetItem` makes their garment replace every sculpted part of the slot, shoulders included. LOD 1 and 2 are reduced from LOD 0.
   Every race can wear them.
-  Women's coats close with a leather `bodice` (brass edge and seams, `set_schuetze.py`) instead of the chest strap; pauldrons carry an `inlay` field with a rim.
-  Under a hood the flat `hair_combed_back` shows, under a hat `hair_cropped` replaces it (`hairUnderHeadwear`, carved_head.cpp).
+  Women's class armour of every set has an open cut (`outfits/set_heroine.py`): an armoured top that ends below the bust (`armoured_top`, the `bodice` on it), a belt low on the hips over short trousers, bare midriff, upper arms and thighs,
+  long gloves, leggings that end above the knee. Skin shows directly beside the plate (no undershirt): two narrow `shoulder_straps`, the `lining` stays hidden behind the plate and closes it. Chest plates lie close to the body (`chest_trunk`: distances x `CLOSE_FIT`), standing off they
+  make the bust look huge. Nothing that needs cloth below it may sit on belly, elbow or bare thigh (ask `wears_open_cut`). The painted underwear vanishes half by half under a worn top or trousers (`SlotMaterial::hideTop`, `hideShorts`; `underwearHidden`, shaders_mesh.hpp).
+  Townsfolk keep their own patterns (`civil_kit.py`). Pauldrons carry an `inlay` field with a rim.
+  Under a hood the flat `hair_combed_back` shows, under a hat `hair_cropped` replaces it and the curls (`hairUnderHeadwear`, carved_head.cpp).
   The underwear is baked on the looks `mensch-w` / `mensch-m` (`bake_underwear.py`); its edge band is only simplified in the farthest LOD, or the edges turn wavy.
   Ratfolk and automatons wear only the shaft of a boot (`leaveFeetBare`, characters.cpp), headgear grows with the ratfolk's head (`RAT_HEADGEAR`). Painted gear gets
   its tooled relief, grime, worn edges and darker legs in `paintMaterial` / `paintTooling` (shaders_mesh.hpp). The relief of the photo-scanned cloth, leather and metal (`assets/textures/manifest.json`, CC0) also bends the light on painted gear (`paintTooling`, fades out with distance). Compare with the sheet from a distance
@@ -192,7 +198,7 @@ README.md (German) describes features and architecture; this file covers how to 
   shoulder inset and arm length per gender; preferred over `assets/human/concept_fit.mhc`, `MM_HUMAN_BODY_SHAPE`
   overrides, `humanBodyShapePath`) and `human_{female,male}.blend` (reference and concept shape keys). The anatomy comes from two CC0 bodies
   (`bodies/sources/README.md`): `borrow_form` (`borrowed_form.py`) lays our skin onto their surface, head, hands and feet stay ours; then the strokes in
-  `human.py` add muscle and an hourglass. The seat is laid onto a measured side outline (`WOMANS_SEAT`, `MANS_SEAT`: height, depth): one curve out of the
+  `human.py` add muscle and an hourglass. Men get flat chest plates (`flat_chest`, `pectoral_plates`), women one round form that faces forward (`round_bust`). The seat is laid onto a measured side outline (`WOMANS_SEAT`, `MANS_SEAT`: height, depth): one curve out of the
   small of the back, fullest low down, round into the thigh; never just inflate it, that makes a shelf. After any change of the bodies refit every garment
   (`outfits/civil_reference.py <mm_charview>`, then all `outfits/set_*.py`, `relic_sets.py`, `civil_*.py`; about 10 min on 6 cores), or thighs poke through the coats. The trapezius
   and deltoid strokes in `shoulders()` set the shoulder line for both genders. The muscle relief is hand-laid too: `tools/blender/bodies/muscles.py` places strokes on
@@ -401,10 +407,10 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Bollwerk fire, Feldscher nature, Klinge shadow flame, Ronin frost; also as aura, and as one burst per hit, `EffectKind::Element`). `heat` colours them from dark over the main colour to white-hot. No floating symbols such as leaves or crystals, the user found them trashy. Call it wherever ability shapes are appended. Warnings, target ring, heal circles, scorch and shade are
   patterns in `MARKER_FS` (`GroundMarker`; `Blessing` = friendly circles). Ability effects belong to the player's own hero only: `Game::showsMagic` hides those of bots and other
   players, who are seen by their body animation, placed models and shots. Warnings of enemies are always drawn. New ability pictures must ask `showsMagic`.
-- Ability evolution (docs/FAEHIGKEITEN.md): a 109-node web per ability (12 spokes x 9 rings + crown; 3 rank majors per direction,
-  3 bridges, small `facets` elsewhere, laid out in `web`) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
-  neighbour (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.
-  Every node also adds to `Actor::boosts` (laid out in `stats`, the crown in `crownStats`; major nodes give a multiple, `rankBoost` and friends; `StatBoost`, stat_boost.hpp; values in `boosts` of `balance.json`, shared by all webs), which counts into
+- Ability evolution (docs/FAEHIGKEITEN.md): three standalone paths per ability, skilled in parallel and never linked (the user's decision: no bridges, crown or mixed nodes); each has 27 nodes (3 spokes x 9 rings,
+  3 ranks on the middle spoke, small `facets` elsewhere, laid out in `web`) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
+  neighbour of its own path (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.
+  Every node also adds to `Actor::boosts` (laid out in `stats`; ranks give a multiple, `rankBoost`; `StatBoost`, stat_boost.hpp; values in `boosts` of `balance.json`, shared by all webs), which counts into
   the base of `heroStats`. Read stats through `armorOf`, `critChanceOf`, `critDamageOf`, `healingPowerOf`, `outgoing`. Every node must still change the ability in the full web. `masteryTier` (node count) scales the show: standing layers and bursts in
   `ability_effects.cpp`, accent and shake in the composer.
   `ability_library` (strict loader) -> `ability_composer` (pure: base + `AbilityBuild` -> `SkillDef`, every rank must leave a trace) -> `ability_run` /
@@ -413,7 +419,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   (`WorldSim::requestEvolution`, `CombatClient::request`). `TrainingArena` runs an ability on its own `WorldSim` for tests, `mm_abilities` and the
   evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
   Pictures on a body: lasting ones in `bodyCondition` / `appendCondition` (wound motes, frost, daze stars, shell, dodge veil), short ones as `CombatEvent::Flourish`
-  (`BodyFlourish`: life steal, knockback dust, finisher, revival). Names, numbers and pictures of the major nodes follow the user's animation catalogues.
+  (`BodyFlourish`: life steal, knockback dust, finisher, revival). Names, numbers and pictures of the ranks follow the user's animation catalogues.
   After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung`.
 - Legendary looks (docs/LEGENDAERE_AUSRUESTUNG.md): `assets/legendary/<boss>.json` + `balance.json` -> `game/sim/legendary_defs.*` (strict loader) ->
   `equipment.*` (`EquipmentManager` answers every `EquipmentRequest`: show, take off, exchange), `legendary_rewards.*` (loot). They are **skins only**: no stats, bonuses
@@ -651,6 +657,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Opponents on call: hordes (`horde_trial.cpp`, Ctrl+H, bodies marked `EnemyState::trial`), rival heroes (`WorldSim::callRivals`, `Actor::rival`: hostile, but with the abilities of their class; `heroic` = either side, `duels`, `DUEL_DAMAGE`)
   and every titan (Ctrl+B). `FightRules` limits how many enemies wind up at once (menu "GEGNER GREIFEN AN", `--abwechselnd`), the city runs without. Headless `--simulate arena|arena-held|arena-titan --selbstkampf`.
   `FightMeter` measures how crowded a fight is: `MM_FIGHT_PROBE=horde|titan|duell mm_tests "Messprotokoll der Probe"`.
+  `MM_SKILL_PROBE=<class 0..4>,<path -1..2> mm_tests "Messprotokoll was jede"` lets a level 60 bot fight a horde, bosses and a horde in a group, once whole and once without each ability: what an ability is worth, and which the bots never use.
 - User-facing HUD strings stay German with ASCII transliteration; `--ui menu|steuerung|klassen|gruppe` opens a
   menu/panel for headless screenshots.
 

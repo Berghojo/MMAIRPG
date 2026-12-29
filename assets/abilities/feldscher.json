@@ -149,56 +149,6 @@
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "lantern_pulse.bridge.1",
-          "name": "Roter Morgen",
-          "text": "Die Gruppe im Umkreis von {trigger.radius} m heilt sich {trigger.seconds} s lang um {trigger.amount%} % ihres Schadens.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 400,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "pact", "amount": 0.1, "seconds": 4, "radius": 8}],
-          "visual": {"embers": 1}
-        },
-        {
-          "id": "lantern_pulse.bridge.2",
-          "name": "Lichtleiter",
-          "text": "Bei jedem Geheilten laden die Faehigkeiten {trigger.seconds} s lang {trigger.amount%} % schneller.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 410,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "heal", "effect": "overclock", "amount": 0.25, "seconds": 3}],
-          "visual": {"embers": 1}
-        },
-        {
-          "id": "lantern_pulse.bridge.3",
-          "name": "Blutpumpe",
-          "text": "Faellt ein Gegner, ist der Puls {trigger.seconds} s frueher bereit. Der Schritt folgt deiner Eingabe in jede Richtung.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "seconds": 1}, {"op": "enable", "flag": "any_direction"}],
-          "visual": {"arcs": 1}
-        }
-      ],
-      "crown": {
-        "id": "lantern_pulse.crown",
-        "name": "Herz der Laterne",
-        "text": "Die Laterne lodert auf: {trigger.heal} Heilung und 15 Schild fuer alle.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [
-          {"op": "trigger", "on": "finale", "effect": "mend", "heal": 25, "radius": 10},
-          {"op": "trigger", "on": "finale", "effect": "shield", "amount": 15, "seconds": 4, "radius": 10}
-        ],
-        "animation": {"reach": 0.25},
-        "visual": {"embers": 1, "arcs": 1, "size": 0.12}
-      },
       "facets": [
         {"id": "distance", "name": "Laternen-Siebenmeile", "text": "+0,01 m Weg.", "add": {"distance": 0.012}},
         {"id": "cooldown", "name": "Laternen-Taktfeder", "text": "-0,05 s Abklingzeit.", "add": {"cooldown": -0.05}},
@@ -208,48 +158,38 @@
         {"id": "damage", "name": "Laternen-Wucht", "text": "+0,4 Schaden.", "add": {"damage": 0.4}},
         {"id": "radius", "name": "Laternen-Schnittweite", "text": "+0,1 m Wirkungsradius.", "add": {"radius": 0.1}},
         {"id": "slow", "name": "Laternen-Aderpresse", "text": "+2 % Verlangsamung.", "add": {"slow": 0.02}},
-        {"id": "grenze0", "name": "Grenzgang: Technik und Blut", "text": "+0,02 m Weg, +0,8 Schaden.", "add": {"distance": 0.024, "damage": 0.8}},
         {"id": "kniff1", "name": "Laternenkniff: Blut", "text": "+4 % Verlangsamung, +0,4 Schaden.", "add": {"slow": 0.04, "damage": 0.4}},
         {"id": "meister1", "name": "Meisterschaft: Blut", "text": "+0,8 Schaden, +0,2 m Wirkungsradius.", "add": {"damage": 0.8, "radius": 0.2}},
         {"id": "wagnis1", "name": "Rostige Klinge", "text": "+1,6 Schaden, -0,72 m Reichweite.", "add": {"damage": 1.6, "range": -0.72}},
         {"id": "heal", "name": "Laternen-Lebenssaft", "text": "+0,73 Heilung.", "add": {"heal": 0.73}},
         {"id": "slowTime", "name": "Laternen-Schimmer", "text": "+0,2 s laenger verlangsamt.", "add": {"slowTime": 0.2}},
-        {"id": "grenze1", "name": "Grenzgang: Blut und Licht", "text": "+0,8 Schaden, +1,47 Heilung.", "add": {"damage": 0.8, "heal": 1.47}},
         {"id": "kniff2", "name": "Laternenkniff: Licht", "text": "+0,32 m Radius fuer Verbuendete, +0,73 Heilung.", "add": {"allyRadius": 0.32, "heal": 0.73}},
         {"id": "meister2", "name": "Meisterschaft: Licht", "text": "+1,47 Heilung, +0,4 s laenger verlangsamt.", "add": {"heal": 1.47, "slowTime": 0.4}},
         {"id": "wagnis2", "name": "Sparflamme", "text": "+2,93 Heilung, -0,96 Schaden.", "add": {"heal": 2.93, "damage": -0.96}},
-        {"id": "grenze2", "name": "Grenzgang: Licht und Technik", "text": "+1,47 Heilung, +0,02 m Weg.", "add": {"heal": 1.47, "distance": 0.024}},
         {"id": "kniff0", "name": "Laternenkniff: Technik", "text": "+0,32 m Radius fuer Verbuendete, +0,01 m Weg.", "add": {"allyRadius": 0.32, "distance": 0.012}}
       ],
       "web": [
+        "slow radius damage slow radius damage slow radius kniff1",
         "damage * damage radius * radius slow * meister1",
         "radius damage slow radius damage slow radius damage wagnis1",
-        "damage heal radius slowTime * slow allyRadius damage grenze1",
         "allyRadius slowTime heal allyRadius slowTime heal allyRadius slowTime kniff2",
         "heal * heal slowTime * slowTime allyRadius * meister2",
         "slowTime heal allyRadius slowTime heal allyRadius slowTime heal wagnis2",
-        "heal distance slowTime cooldown * allyRadius allyRadius heal grenze2",
         "allyRadius cooldown distance allyRadius cooldown distance allyRadius cooldown kniff0",
         "distance * distance cooldown * cooldown allyRadius * meister0",
-        "cooldown distance allyRadius cooldown distance allyRadius cooldown distance wagnis0",
-        "distance damage cooldown radius * allyRadius slow distance grenze0",
-        "slow radius damage slow radius damage slow radius kniff1"
+        "cooldown distance allyRadius cooldown distance allyRadius cooldown distance wagnis0"
       ],
       "stats": [
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healingPower critChance healing critDamage armor attack healingPower critChance",
         "healing armor healingPower healing armor healingPower healing armor healingPower",
         "armor armor healing armor healing healing armor healingPower healing",
         "healingPower healing armor healingPower healing armor healingPower healing armor",
-        "healingPower speed healing recovery healingPower speed healingPower recovery healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
-        "attack critChance critDamage attack critChance critDamage attack critChance critDamage"
-      ],
-      "crownStats": "attack recovery healingPower"
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ]
     },
     {
       "id": "aether_infusion",
@@ -400,56 +340,6 @@
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "aether_infusion.bridge.1",
-          "name": "Gesegnetes Blut",
-          "text": "Heilt um 10 mehr. {overflow%} % der ueberschuessigen Heilung werden zu Schild.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 400,
-          "compatibility": {"overlap": "stack"},
-          "operations": [{"op": "add", "stat": "heal", "value": 10}, {"op": "add", "stat": "overflow", "value": 0.4}],
-          "visual": {"embers": 1}
-        },
-        {
-          "id": "aether_infusion.bridge.2",
-          "name": "Lichtspeicher",
-          "text": "Das Ziel erhaelt {trigger.amount} Schild.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 410,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "heal", "effect": "shield", "amount": 16}],
-          "visual": {"embers": 1}
-        },
-        {
-          "id": "aether_infusion.bridge.3",
-          "name": "Herzschrittmacher",
-          "text": "Das Ziel richtet {trigger.seconds} s lang {trigger.amount%} % mehr Schaden an. Dein Seitschritt folgt der Eingabe in jede Richtung.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "heal", "effect": "empower", "amount": 0.15, "seconds": 6}, {"op": "enable", "flag": "any_direction"}],
-          "visual": {"arcs": 1}
-        }
-      ],
-      "crown": {
-        "id": "aether_infusion.crown",
-        "name": "Lebensquell",
-        "text": "Zum Schluss wird der Boden um dich {ground.life} s geweiht: {ground.heal} Heilung je Takt, Gegner richten {ground.dazzle%} % weniger Schaden an.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [
-          {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "sanctum", "life": 5, "radius": 5, "tick": 0.5, "heal": 5, "dazzle": 0.2}},
-          {"op": "add", "stat": "heal", "value": 10}
-        ],
-        "animation": {"reach": 0.25},
-        "visual": {"embers": 1, "arcs": 1, "size": 0.12}
-      },
       "facets": [
         {"id": "distance", "name": "Infusions-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
         {"id": "cooldown", "name": "Infusions-Schmierung", "text": "-0,11 s Abklingzeit.", "add": {"cooldown": -0.11}},
@@ -458,47 +348,37 @@
         {"id": "wagnis0", "name": "Ueberdosis", "text": "+0,07 m Weg, -4 Heilung.", "add": {"distance": 0.071, "heal": -4.0}},
         {"id": "heal", "name": "Infusions-Lebenssaft", "text": "+0,88 Heilung.", "add": {"heal": 0.88}},
         {"id": "regen", "name": "Infusions-Nachquellen", "text": "+0,35 Erholung je s.", "add": {"regen": 0.35}},
-        {"id": "grenze0", "name": "Grenzgang: Technik und Blut", "text": "+0,04 m Weg, +1,75 Heilung.", "add": {"distance": 0.036, "heal": 1.75}},
         {"id": "kniff1", "name": "Infusionskniff: Blut", "text": "+0,77 m Reichweite, +0,88 Heilung.", "add": {"range": 0.77, "heal": 0.88}},
         {"id": "meister1", "name": "Meisterschaft: Blut", "text": "+1,75 Heilung, +0,7 Erholung je s.", "add": {"heal": 1.75, "regen": 0.7}},
         {"id": "wagnis1", "name": "Kurze Kanuele", "text": "+3,5 Heilung, -0,12 m Weg.", "add": {"heal": 3.5, "distance": -0.12}},
         {"id": "regenTime", "name": "Infusions-Langmut", "text": "+0,21 s laengere Erholung.", "add": {"regenTime": 0.21}},
-        {"id": "grenze1", "name": "Grenzgang: Blut und Licht", "text": "+1,75 Heilung, +0,43 s laengere Erholung.", "add": {"heal": 1.75, "regenTime": 0.43}},
         {"id": "kniff2", "name": "Infusionskniff: Licht", "text": "-0,22 s Abklingzeit, +0,88 Heilung.", "add": {"cooldown": -0.22, "heal": 0.88}},
         {"id": "meister2", "name": "Meisterschaft: Licht", "text": "+1,75 Heilung, +0,43 s laengere Erholung.", "add": {"heal": 1.75, "regenTime": 0.43}},
         {"id": "wagnis2", "name": "Langsamer Tropf", "text": "+3,5 Heilung, -1,76 m Reichweite.", "add": {"heal": 3.5, "range": -1.76}},
-        {"id": "grenze2", "name": "Grenzgang: Licht und Technik", "text": "+1,75 Heilung, +0,04 m Weg.", "add": {"heal": 1.75, "distance": 0.036}},
         {"id": "kniff0", "name": "Infusionskniff: Technik", "text": "+0,77 m Reichweite, +0,02 m Weg.", "add": {"range": 0.77, "distance": 0.018}}
       ],
       "web": [
+        "range regen heal range regen heal range regen kniff1",
         "heal * heal regen * regen range * meister1",
         "regen heal range regen heal range regen heal wagnis1",
-        "heal heal regen regenTime * range cooldown heal grenze1",
         "cooldown regenTime heal cooldown regenTime heal cooldown regenTime kniff2",
         "heal * heal regenTime * regenTime cooldown * meister2",
         "regenTime heal cooldown regenTime heal cooldown regenTime heal wagnis2",
-        "heal distance regenTime cooldown * cooldown range heal grenze2",
         "range cooldown distance range cooldown distance range cooldown kniff0",
         "distance * distance cooldown * cooldown range * meister0",
-        "cooldown distance range cooldown distance range cooldown distance wagnis0",
-        "distance heal cooldown regen * range range distance grenze0",
-        "range regen heal range regen heal range regen kniff1"
+        "cooldown distance range cooldown distance range cooldown distance wagnis0"
       ],
       "stats": [
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healingPower critChance healing critDamage armor attack healingPower critChance",
         "healing armor healingPower healing armor healingPower healing armor healingPower",
         "armor armor healing armor healing healing armor healingPower healing",
         "healingPower healing armor healingPower healing armor healingPower healing armor",
-        "healingPower speed healing recovery healingPower speed healingPower recovery healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
-        "attack critChance critDamage attack critChance critDamage attack critChance critDamage"
-      ],
-      "crownStats": "attack recovery healingPower"
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ]
     },
     {
       "id": "restoration_beacon",
@@ -656,53 +536,6 @@
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "restoration_beacon.bridge.1",
-          "name": "Roter Segen",
-          "text": "An der Bake heilt sich jeder um {trigger.amount%} % seines Schadens.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 400,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "zone_tick", "effect": "pact", "amount": 0.1, "seconds": 1.3, "radius": 7}],
-          "visual": {"embers": 1}
-        },
-        {
-          "id": "restoration_beacon.bridge.2",
-          "name": "Schildlaterne",
-          "text": "Jeder Takt gibt im Umkreis von {trigger.radius} m {trigger.amount} Schild.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 410,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "zone_tick", "effect": "shield", "amount": 4, "radius": 7}],
-          "visual": {"embers": 1}
-        },
-        {
-          "id": "restoration_beacon.bridge.3",
-          "name": "Wanderndes Werk",
-          "text": "Die Bake begleitet dich.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 420,
-          "compatibility": {"overlap": "stack"},
-          "operations": [{"op": "enable", "flag": "zone_follows"}],
-          "visual": {"arcs": 1}
-        }
-      ],
-      "crown": {
-        "id": "restoration_beacon.crown",
-        "name": "Leuchtturm",
-        "text": "Die Bake leuchtet 5 s laenger und heilt beim Aufstellen alle um {trigger.heal}.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "heal": 30, "radius": 9}, {"op": "add", "stat": "zone.life", "value": 5}],
-        "animation": {"reach": 0.25},
-        "visual": {"embers": 1, "arcs": 1, "size": 0.12}
-      },
       "facets": [
         {"id": "distance", "name": "Baken-Federbein", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
         {"id": "cooldown", "name": "Baken-Schmierung", "text": "-0,5 s Abklingzeit.", "add": {"cooldown": -0.5}},
@@ -712,48 +545,38 @@
         {"id": "zone_radius", "name": "Baken-Bannweite", "text": "+0,12 m groessere Zone.", "add": {"zone.radius": 0.12}},
         {"id": "zone_life", "name": "Baken-Uhrwerkherz", "text": "+0,42 s laengere Dauer.", "add": {"zone.life": 0.42}},
         {"id": "allyRadius", "name": "Baken-Rufweite", "text": "+0,12 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.12}},
-        {"id": "grenze0", "name": "Grenzgang: Technik und Blut", "text": "+0,05 m Weg, +0,23 m groessere Zone.", "add": {"distance": 0.048, "zone.radius": 0.23}},
         {"id": "kniff1", "name": "Bakenkniff: Blut", "text": "+0,24 m Radius fuer Verbuendete, +0,12 m groessere Zone.", "add": {"allyRadius": 0.24, "zone.radius": 0.12}},
         {"id": "meister1", "name": "Meisterschaft: Blut", "text": "+0,23 m groessere Zone, +0,83 s laengere Dauer.", "add": {"zone.radius": 0.23, "zone.life": 0.83}},
         {"id": "wagnis1", "name": "Kleine Flamme", "text": "+0,47 m groessere Zone, -1,12 m Reichweite.", "add": {"zone.radius": 0.47, "range": -1.12}},
         {"id": "zone_heal", "name": "Baken-Tauregen", "text": "+0,26 Heilung der Zone.", "add": {"zone.heal": 0.26}},
         {"id": "heal", "name": "Baken-Balsam", "text": "+0,7 Heilung.", "add": {"heal": 0.7}},
-        {"id": "grenze1", "name": "Grenzgang: Blut und Licht", "text": "+0,23 m groessere Zone, +0,51 Heilung der Zone.", "add": {"zone.radius": 0.23, "zone.heal": 0.51}},
         {"id": "kniff2", "name": "Bakenkniff: Licht", "text": "+0,24 m Radius fuer Verbuendete, +0,26 Heilung der Zone.", "add": {"allyRadius": 0.24, "zone.heal": 0.26}},
         {"id": "meister2", "name": "Meisterschaft: Licht", "text": "+0,51 Heilung der Zone, +1,4 Heilung.", "add": {"zone.heal": 0.51, "heal": 1.4}},
         {"id": "wagnis2", "name": "Schwerer Sockel", "text": "+1,03 Heilung der Zone, -1,12 m Reichweite.", "add": {"zone.heal": 1.03, "range": -1.12}},
-        {"id": "grenze2", "name": "Grenzgang: Licht und Technik", "text": "+0,51 Heilung der Zone, +0,05 m Weg.", "add": {"zone.heal": 0.51, "distance": 0.048}},
         {"id": "kniff0", "name": "Bakenkniff: Technik", "text": "+0,98 m Reichweite, +0,02 m Weg.", "add": {"range": 0.98, "distance": 0.024}}
       ],
       "web": [
+        "allyRadius zone_life zone_radius allyRadius zone_life zone_radius allyRadius zone_life kniff1",
         "zone_radius * zone_radius zone_life * zone_life allyRadius * meister1",
         "zone_life zone_radius allyRadius zone_life zone_radius allyRadius zone_life zone_radius wagnis1",
-        "zone_radius zone_heal zone_life heal * allyRadius allyRadius zone_radius grenze1",
         "allyRadius heal zone_heal allyRadius heal zone_heal allyRadius heal kniff2",
         "zone_heal * zone_heal heal * heal allyRadius * meister2",
         "heal zone_heal allyRadius heal zone_heal allyRadius heal zone_heal wagnis2",
-        "zone_heal distance heal cooldown * allyRadius range zone_heal grenze2",
         "range cooldown distance range cooldown distance range cooldown kniff0",
         "distance * distance cooldown * cooldown range * meister0",
-        "cooldown distance range cooldown distance range cooldown distance wagnis0",
-        "distance zone_radius cooldown zone_life * range allyRadius distance grenze0",
-        "allyRadius zone_life zone_radius allyRadius zone_life zone_radius allyRadius zone_life kniff1"
+        "cooldown distance range cooldown distance range cooldown distance wagnis0"
       ],
       "stats": [
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healingPower critChance healing critDamage armor attack healingPower critChance",
         "healing armor healingPower healing armor healingPower healing armor healingPower",
         "armor armor healing armor healing healing armor healingPower healing",
         "healingPower healing armor healingPower healing armor healingPower healing armor",
-        "healingPower speed healing recovery healingPower speed healingPower recovery healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
-        "attack critChance critDamage attack critChance critDamage attack critChance critDamage"
-      ],
-      "crownStats": "attack recovery healingPower"
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ]
     },
     {
       "id": "emergency_ward",
@@ -913,60 +736,6 @@
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "emergency_ward.bridge.1",
-          "name": "Warmes Blut",
-          "text": "Jeder Takt der Barriere heilt im Umkreis von {trigger.radius} m um {trigger.heal}.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 400,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "zone_tick", "effect": "mend", "heal": 3, "radius": 5}],
-          "visual": {"embers": 1}
-        },
-        {
-          "id": "emergency_ward.bridge.2",
-          "name": "Lichtnetz",
-          "text": "Die Faehigkeiten aller im Umkreis laden {trigger.seconds} s lang {trigger.amount%} % schneller.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 410,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "effect", "effect": "overclock", "amount": 0.3, "seconds": 5, "radius": 6}],
-          "visual": {"embers": 1}
-        },
-        {
-          "id": "emergency_ward.bridge.3",
-          "name": "Ausstoss",
-          "text": "Jede Ankunft schleudert Gegner weg: {trigger.damage} Schaden. Der Satz folgt deiner Eingabe in jede Richtung.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [
-            {"op": "trigger", "on": "stage_end", "effect": "burst", "damage": 10, "radius": 3, "knockback": 3},
-            {"op": "enable", "flag": "any_direction"}
-          ],
-          "visual": {"arcs": 1}
-        }
-      ],
-      "crown": {
-        "id": "emergency_ward.crown",
-        "name": "Unantastbar",
-        "text": "Die Barriere haelt 3 s laenger und heilt zum Schluss alle um {trigger.heal}.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [
-          {"op": "trigger", "on": "finale", "effect": "mend", "heal": 30, "radius": 7},
-          {"op": "add", "stat": "zone.life", "value": 3},
-          {"op": "add", "stat": "guardTime", "value": 2}
-        ],
-        "animation": {"reach": 0.25},
-        "visual": {"embers": 1, "arcs": 1, "size": 0.12}
-      },
       "facets": [
         {"id": "distance", "name": "Barrieren-Sprungfeder", "text": "+0,03 m Weg.", "add": {"distance": 0.03}},
         {"id": "cooldown", "name": "Barrieren-Schwungrad", "text": "-0,38 s Abklingzeit.", "add": {"cooldown": -0.38}},
@@ -976,49 +745,39 @@
         {"id": "damage", "name": "Barrieren-Biss", "text": "+0,13 Schaden.", "add": {"damage": 0.13}},
         {"id": "knockback", "name": "Barrieren-Dornen", "text": "+0,1 m Rueckstoss.", "add": {"knockback": 0.1}},
         {"id": "radius", "name": "Barrieren-Ausladung", "text": "+0,17 m Wirkungsradius.", "add": {"radius": 0.17}},
-        {"id": "grenze0", "name": "Grenzgang: Technik und Blut", "text": "+0,06 m Weg, +0,27 Schaden.", "add": {"distance": 0.06, "damage": 0.27}},
         {"id": "kniff1", "name": "Barrierenkniff: Blut", "text": "+0,35 m Wirkungsradius, +0,13 Schaden.", "add": {"radius": 0.35, "damage": 0.13}},
         {"id": "meister1", "name": "Meisterschaft: Blut", "text": "+0,27 Schaden, +0,2 m Rueckstoss.", "add": {"damage": 0.27, "knockback": 0.2}},
         {"id": "wagnis1", "name": "Duenne Wand", "text": "+0,53 Schaden, -0,8 m Reichweite.", "add": {"damage": 0.53, "range": -0.8}},
         {"id": "shield", "name": "Barrieren-Nietenblech", "text": "+1,5 Schild.", "add": {"shield": 1.5}},
         {"id": "zone_life", "name": "Barrieren-Uhrwerkherz", "text": "+0,21 s laengere Dauer.", "add": {"zone.life": 0.21}},
         {"id": "allyRadius", "name": "Barrieren-Rufweite", "text": "+0,17 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.17}},
-        {"id": "grenze1", "name": "Grenzgang: Blut und Licht", "text": "+0,27 Schaden, +3 Schild.", "add": {"damage": 0.27, "shield": 3.0}},
         {"id": "kniff2", "name": "Barrierenkniff: Licht", "text": "+0,35 m Radius fuer Verbuendete, +1,5 Schild.", "add": {"allyRadius": 0.35, "shield": 1.5}},
         {"id": "meister2", "name": "Meisterschaft: Licht", "text": "+3 Schild, +0,42 s laengere Dauer.", "add": {"shield": 3.0, "zone.life": 0.42}},
         {"id": "wagnis2", "name": "Letzte Reserve", "text": "+6 Schild, -0,32 Schaden.", "add": {"shield": 6.0, "damage": -0.32}},
-        {"id": "grenze2", "name": "Grenzgang: Licht und Technik", "text": "+3 Schild, +0,06 m Weg.", "add": {"shield": 3.0, "distance": 0.06}},
         {"id": "kniff0", "name": "Barrierenkniff: Technik", "text": "+0,02 s laenger unverwundbar, +0,03 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.03}}
       ],
       "web": [
+        "radius knockback damage radius knockback damage radius knockback kniff1",
         "damage * damage knockback * knockback radius * meister1",
         "knockback damage radius knockback damage radius knockback damage wagnis1",
-        "damage shield knockback zone_life * radius allyRadius damage grenze1",
         "allyRadius zone_life shield allyRadius zone_life shield allyRadius zone_life kniff2",
         "shield * shield zone_life * zone_life allyRadius * meister2",
         "zone_life shield allyRadius zone_life shield allyRadius zone_life shield wagnis2",
-        "shield distance zone_life cooldown * allyRadius evadeTo shield grenze2",
         "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0",
         "distance * distance cooldown * cooldown evadeTo * meister0",
-        "cooldown distance evadeTo cooldown distance evadeTo cooldown distance wagnis0",
-        "distance damage cooldown knockback * evadeTo radius distance grenze0",
-        "radius knockback damage radius knockback damage radius knockback kniff1"
+        "cooldown distance evadeTo cooldown distance evadeTo cooldown distance wagnis0"
       ],
       "stats": [
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healingPower critChance healing critDamage armor attack healingPower critChance",
         "healing armor healingPower healing armor healingPower healing armor healingPower",
         "armor armor healing armor healing healing armor healingPower healing",
         "healingPower healing armor healingPower healing armor healingPower healing armor",
-        "healingPower speed healing recovery healingPower speed healingPower recovery healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
-        "attack critChance critDamage attack critChance critDamage attack critChance critDamage"
-      ],
-      "crownStats": "attack recovery healingPower"
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ]
     },
     {
       "id": "lifeline_protocol",
@@ -1186,59 +945,6 @@
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "lifeline_protocol.bridge.1",
-          "name": "Blutopfer",
-          "text": "Du gibst {price%} % deines Lebens, jeder Puls heilt um 8 mehr.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 400,
-          "compatibility": {"overlap": "stack"},
-          "operations": [{"op": "add", "stat": "price", "value": 0.15}, {"op": "add", "stat": "heal", "value": 8}],
-          "visual": {"embers": 1}
-        },
-        {
-          "id": "lifeline_protocol.bridge.2",
-          "name": "Schutznetz",
-          "text": "Die ganze Gruppe erhaelt {trigger.amount} Schild.",
-          "category": "secondary",
-          "phase": "cast",
-          "priority": 410,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "shield", "amount": 25, "seconds": 5, "radius": 12}],
-          "visual": {"embers": 1}
-        },
-        {
-          "id": "lifeline_protocol.bridge.3",
-          "name": "Blutspule",
-          "text": "Zum Schluss steht {ground.life} s eine Spule: {ground.damage} Schaden je Schlag.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [
-            {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "coil", "life": 8, "radius": 9, "tick": 0.8, "damage": 12, "slow": 0.3}}
-          ],
-          "visual": {"arcs": 1}
-        }
-      ],
-      "crown": {
-        "id": "lifeline_protocol.crown",
-        "name": "Ewige Wache",
-        "text": "Der Kreis bleibt 4 s laenger, Gefallene stehen mit mehr Leben auf, und zum Schluss heilt er alle um {trigger.heal}.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [
-          {"op": "trigger", "on": "finale", "effect": "mend", "heal": 40, "radius": 12},
-          {"op": "add", "stat": "revive", "value": 0.1},
-          {"op": "add", "stat": "zone.life", "value": 4}
-        ],
-        "animation": {"reach": 0.25},
-        "visual": {"embers": 1, "arcs": 1, "size": 0.12}
-      },
       "facets": [
         {"id": "distance", "name": "Lebens-Siebenmeile", "text": "+0,05 m Weg.", "add": {"distance": 0.048}},
         {"id": "cooldown", "name": "Lebens-Schwungrad", "text": "-2,25 s Abklingzeit.", "add": {"cooldown": -2.25}},
@@ -1247,49 +953,39 @@
         {"id": "wagnis0", "name": "Alles fuer die Gruppe", "text": "+0,19 m Weg, -0,96 m Reichweite.", "add": {"distance": 0.19, "range": -0.96}},
         {"id": "guardTime", "name": "Lebens-Ausdauer", "text": "+0,06 s laengerer Schutz.", "add": {"guardTime": 0.057}},
         {"id": "zone_radius", "name": "Lebens-Bannweite", "text": "+0,23 m groessere Zone.", "add": {"zone.radius": 0.23}},
-        {"id": "grenze0", "name": "Grenzgang: Technik und Blut", "text": "+0,1 m Weg, +0,11 s laengerer Schutz.", "add": {"distance": 0.095, "guardTime": 0.11}},
         {"id": "kniff1", "name": "Lebenskniff: Blut", "text": "+0,42 m Radius fuer Verbuendete, +0,06 s laengerer Schutz.", "add": {"allyRadius": 0.42, "guardTime": 0.057}},
         {"id": "meister1", "name": "Meisterschaft: Blut", "text": "+0,11 s laengerer Schutz, +0,47 m groessere Zone.", "add": {"guardTime": 0.11, "zone.radius": 0.47}},
         {"id": "wagnis1", "name": "Strenger Spruch", "text": "+0,23 s laengerer Schutz, -0,96 m Reichweite.", "add": {"guardTime": 0.23, "range": -0.96}},
         {"id": "heal", "name": "Lebens-Lebenssaft", "text": "+0,67 Heilung.", "add": {"heal": 0.67}},
         {"id": "zone_heal", "name": "Lebens-Tauregen", "text": "+0,4 Heilung der Zone.", "add": {"zone.heal": 0.4}},
         {"id": "zone_life", "name": "Lebens-Bestand", "text": "+0,25 s laengere Dauer.", "add": {"zone.life": 0.25}},
-        {"id": "grenze1", "name": "Grenzgang: Blut und Licht", "text": "+0,11 s laengerer Schutz, +1,33 Heilung.", "add": {"guardTime": 0.11, "heal": 1.33}},
         {"id": "kniff2", "name": "Lebenskniff: Licht", "text": "+0,5 s laengere Dauer, +0,67 Heilung.", "add": {"zone.life": 0.5, "heal": 0.67}},
         {"id": "meister2", "name": "Meisterschaft: Licht", "text": "+1,33 Heilung, +0,8 Heilung der Zone.", "add": {"heal": 1.33, "zone.heal": 0.8}},
         {"id": "wagnis2", "name": "Schmaler Pfad", "text": "+2,67 Heilung, -0,96 m Reichweite.", "add": {"heal": 2.67, "range": -0.96}},
-        {"id": "grenze2", "name": "Grenzgang: Licht und Technik", "text": "+1,33 Heilung, +0,1 m Weg.", "add": {"heal": 1.33, "distance": 0.095}},
         {"id": "kniff0", "name": "Lebenskniff: Technik", "text": "+0,42 m Radius fuer Verbuendete, +0,05 m Weg.", "add": {"allyRadius": 0.42, "distance": 0.048}}
       ],
       "web": [
+        "allyRadius zone_radius guardTime allyRadius zone_radius guardTime allyRadius zone_radius kniff1",
         "guardTime * guardTime zone_radius * zone_radius allyRadius * meister1",
         "zone_radius guardTime allyRadius zone_radius guardTime allyRadius zone_radius guardTime wagnis1",
-        "guardTime heal zone_radius zone_heal * allyRadius zone_life guardTime grenze1",
         "zone_life zone_heal heal zone_life zone_heal heal zone_life zone_heal kniff2",
         "heal * heal zone_heal * zone_heal zone_life * meister2",
         "zone_heal heal zone_life zone_heal heal zone_life zone_heal heal wagnis2",
-        "heal distance zone_heal cooldown * zone_life allyRadius heal grenze2",
         "allyRadius cooldown distance allyRadius cooldown distance allyRadius cooldown kniff0",
         "distance * distance cooldown * cooldown allyRadius * meister0",
-        "cooldown distance allyRadius cooldown distance allyRadius cooldown distance wagnis0",
-        "distance guardTime cooldown zone_radius * allyRadius allyRadius distance grenze0",
-        "allyRadius zone_radius guardTime allyRadius zone_radius guardTime allyRadius zone_radius kniff1"
+        "cooldown distance allyRadius cooldown distance allyRadius cooldown distance wagnis0"
       ],
       "stats": [
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healingPower critChance healing critDamage armor attack healingPower critChance",
         "healing armor healingPower healing armor healingPower healing armor healingPower",
         "armor armor healing armor healing healing armor healingPower healing",
         "healingPower healing armor healingPower healing armor healingPower healing armor",
-        "healingPower speed healing recovery healingPower speed healingPower recovery healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
-        "attack critChance critDamage attack critChance critDamage attack critChance critDamage"
-      ],
-      "crownStats": "attack recovery healingPower"
+        "recovery speed recovery speed recovery speed recovery speed recovery"
+      ]
     }
   ]
 }

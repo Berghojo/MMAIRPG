@@ -77,6 +77,7 @@ const char* sliderGroupName(SliderGroup g);
 const char* speciesName(Species s);
 
 /** Colour choices; each indexes a palette (see paletteSize/paletteColour). */
+constexpr int ICE_BLUE_EYES = 11, VIOLET_EYES = 12, EMERALD_EYES = 13, TURQUOISE_EYES = 14, GOLDEN_EYES = 15;
 enum ColourSlot : uint8_t { C_SKIN, C_EYES, C_HAIR, C_CLOTH, C_CLOTH2, C_LEATHER, C_METAL, C_TRIM, C_GLOW, C_LIPS, C_COUNT };
 const char* colourSlotName(ColourSlot c, Species s);
 int paletteSize(ColourSlot c, Species s);
@@ -201,7 +202,7 @@ struct SlotMaterial {
     int type = 0;
     /** MakeHuman skin: layer of the skin detail texture (0 female, 1 male), eyebrows painted into it. */
     int detailLayer = -1;
-    bool hideUnderwear = false;
+    bool hideTop = false, hideShorts = false;
     float muscleRelief = 0;
     float brows = 0;
     mm::Vec3 browColour;

@@ -1,6 +1,10 @@
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
+#include <memory>
+#include <set>
 
 #include "engine/terrain/heightfield.hpp"
 #include "game/content/asset_paths.hpp"
@@ -51,9 +55,9 @@ EvolutionProgress spentPoints(ClassId cls, int direction, int level) {
     };
     for (int rank = 1; rank <= EVOLUTION_RANKS; ++rank)
         for (int slot = 0; slot < SKILL_SLOTS; ++slot) take(slot, rankNode(direction, rank));
-    for (int n = 0; n < EVOLUTION_NODES; ++n)
+    for (int k = 0; k < EVOLUTION_NODES; ++k)
         for (int slot = 0; slot < SKILL_SLOTS; ++slot)
-            skillPoints().apply(progress, {EvolutionRequest::Kind::Invest, cls, uint8_t(slot), uint8_t(n)}, level, coins);
+            skillPoints().apply(progress, {EvolutionRequest::Kind::Invest, cls, uint8_t(slot), uint8_t((direction * NODES_PER_DIRECTION + k) % EVOLUTION_NODES)}, level, coins);
     return progress;
 }
 
@@ -100,6 +104,86 @@ Bout clearHorde(ClassId cls, int level, int direction) {
         sum.health += pit.sim.trial().damage / 2;
     }
     return sum;
+}
+
+constexpr int WHOLE_KIT = -1;
+constexpr uint32_t SHOWING_SEEDS = 8;
+
+struct Showing {
+    float seconds = 0, suffered = 0, lowest = 0;
+    int bouts = 0, falls = 0, unfinished = 0;
+    std::array<int, SKILL_SLOTS> casts{};
+};
+
+void lockSkill(Actor& hero, int slot) {
+    constexpr float FOR_THE_WHOLE_BOUT = 999;
+    if (slot == WHOLE_KIT) return;
+    hero.cooldown[size_t(slot)] = FOR_THE_WHOLE_BOUT;
+    hero.drained[size_t(slot)] = 99;
+}
+
+void watchBout(Pit& pit, int locked, bool alone, float limit, Showing& sum, const std::function<bool()>& over) {
+    std::set<int> fallen;
+    float t = 0, lowest = 1;
+    for (; t < limit && !over(); t += TICK) {
+        lockSkill(pit.sim.player(), locked);
+        const float before = pit.sim.player().hp;
+        pit.step();
+        Actor& hero = pit.sim.player();
+        sum.suffered += std::max(0.0f, before - hero.hp) / hero.maxHp;
+        if (alone) hero.hp = hero.maxHp;
+        for (const Actor& a : pit.sim.actors()) {
+            if (a.slot < 0 || a.faction != Faction::Player) continue;
+            lowest = std::min(lowest, a.hp / a.maxHp);
+            if (!a.alive()) fallen.insert(a.id);
+        }
+        for (const CombatEvent& e : pit.sim.events())
+            if (e.type == CombatEvent::Skill && e.attacker == hero.id && e.skill >= 0 && e.skill < SKILL_SLOTS) ++sum.casts[size_t(e.skill)];
+    }
+    sum.seconds += t, sum.lowest += lowest, sum.falls += int(fallen.size()), ++sum.bouts;
+    sum.unfinished += over() ? 0 : 1;
+}
+
+std::unique_ptr<Pit> pitFor(ClassId cls, int direction, uint32_t seed, int party) {
+    constexpr int LEVEL = 60;
+    auto pit = std::make_unique<Pit>(cls, seed);
+    pit->sim.keepHeroUnharmed(false);
+    pit->sim.followServer(direction < 0 ? EvolutionProgress{} : spentPoints(cls, direction, LEVEL), LEVEL, 0);
+    if (party > 1) pit->sim.fillParty(party);
+    pit->step();
+    return pit;
+}
+
+Showing againstHorde(ClassId cls, int direction, int locked, int party) {
+    Showing sum;
+    for (uint32_t seed = 3; seed < 3 + SHOWING_SEEDS; ++seed) {
+        const auto pit = pitFor(cls, direction, seed, party);
+        pit->sim.setTrialRules({.faction = -1, .size = party > 1 ? 2 : 1, .waves = false});
+        pit->sim.enterTrial();
+        pit->sim.callHorde();
+        watchBout(*pit, locked, party == 1, 150, sum, [&] { return pit->sim.trial().left() <= 0; });
+    }
+    return sum;
+}
+
+Showing againstBoss(ClassId cls, int direction, int locked) {
+    Showing sum;
+    for (uint32_t seed = 3; seed < 3 + SHOWING_SEEDS; ++seed) {
+        const int def = foes().enemyIndex(seed % 2 ? "scrap_baron" : "mire_warden");
+        const auto pit = pitFor(cls, direction, seed, 1);
+        const int id = pit->sim.spawnEnemy(def, {8, 0});
+        watchBout(*pit, locked, true, 150, sum, [&] { const Actor* foe = pit->sim.find(id); return !foe || !foe->alive(); });
+    }
+    return sum;
+}
+
+void reportShowing(const char* scene, ClassId cls, int direction, int locked, const Showing& s) {
+    const float bouts = float(std::max(1, s.bouts)), minutes = std::max(s.seconds, 0.1f) / 60;
+    std::printf("PROBE %s %s Pfad %d ohne %d: %.1f s, offen %d, verloren %.2f Leben/min, tiefster Stand %.2f, gefallen %d, Einsaetze/min", scene, classDef(cls).name, direction, locked, double(s.seconds / bouts), s.unfinished,
+                double(s.suffered / minutes), double(s.lowest / bouts), s.falls);
+    for (const int casts : s.casts) std::printf(" %.1f", double(float(casts) / minutes));
+    std::printf("\n");
+    std::fflush(stdout);
 }
 
 }  // namespace
@@ -208,4 +292,16 @@ TEST("Testarena: Messprotokoll Zeit je Horde (nur mit MM_HORDE_PROBE=<Klasse 0..
             const Bout b = clearHorde(cls, level, direction);
             std::printf("MESSUNG %s Stufe %d Pfad %d: %.1f s, %.0f Schaden, %.0f je s, Macht %.2f, Angriff %.2f\n", classDef(cls).name, level, direction, b.seconds, b.health, b.health / b.seconds, b.might, b.stats);
         }
+}
+
+TEST("Testarena: Messprotokoll was jede Faehigkeit beitraegt (nur mit MM_SKILL_PROBE=<Klasse 0..4>,<Pfad -1..2>)") {
+    const char* wanted = std::getenv("MM_SKILL_PROBE");
+    int classIndex = 0, direction = -1;
+    if (!wanted || std::sscanf(wanted, "%d,%d", &classIndex, &direction) != 2) return;
+    const ClassId cls = ClassId(classIndex);
+    for (int locked = WHOLE_KIT; locked < SKILL_SLOTS; ++locked) {
+        reportShowing("Horde", cls, direction, locked, againstHorde(cls, direction, locked, 1));
+        reportShowing("Boss", cls, direction, locked, againstBoss(cls, direction, locked));
+        reportShowing("Gruppe", cls, direction, locked, againstHorde(cls, direction, locked, PARTY_SIZE));
+    }
 }

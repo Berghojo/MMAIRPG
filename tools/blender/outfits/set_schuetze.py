@@ -13,11 +13,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from set_kit import DENSITY, OUT, UP, FRONT, SCROLL, Limb, SetGarment, Trunk, border, both, box, buckle, cog, studs, embroidery, gem_plate, loft, merge, reduced, refined, rim, unit
 from mm_garment import Hole, across, fitted, keep_above, keep_below, panel
+import set_heroine as heroine
 
 FITS = {
     "m": SimpleNamespace(waist=1.03, neck=Hole((0.0, 0.062), (0.080, 0.078), 1.500, 0.34), collar_top=0.105, open_chest=None,
                          hem=0.36, pauldron=1.0, belt_drop=0.045, flare=1.0, slant=0.03, coat=560),
-    "f": SimpleNamespace(waist=1.05, neck=Hole((0.0, 0.066), (0.070, 0.074), 1.512, 0.45), collar_top=0.085, open_chest=0.10,
+    "f": SimpleNamespace(waist=1.02, neck=Hole((0.0, 0.066), (0.070, 0.074), 1.512, 0.45), collar_top=0.085, open_chest=0.10,
                          hem=0.40, pauldron=0.80, belt_drop=0.040, flare=1.75, slant=0.03, coat=600),
 }
 LODS = range(3)
@@ -25,6 +26,50 @@ SLEEVE_SPLIT = 0.62
 
 
 def coat(g, fit):
+    (open_coat if heroine.wears_open_cut(g) else closed_coat)(g, fit)
+
+
+def open_coat(g, fit):
+    """The women's cut: an armoured top and long gloves; the coat itself hangs from the low belt."""
+    heroine.armoured_top(g, fit)
+    heroine.long_gloves(g)
+    hips, chest = Trunk(g.ref, 1.0), heroine.chest_trunk(g)
+    fore = Limb(g.ref, "forearm_l", "hand_l")
+    for lod in LODS:
+        tails(g, lod, fit, hips, heroine.SKIRT_OPENING)
+        bodice(g, lod, fit, chest)
+        g.soft(lod, "belt", "CLOTH2", hips.band(lambda a: fit.waist, 0.058, 0.026), ("pelvis", "spine"))
+        if lod == 2:
+            continue
+        heroine.arm_rings(g, lod)
+        forearm_armour(g, lod, fore, (BRACER,))
+        collar(g, lod, fit)
+        g.soft(lod, "belt_buckle", "TRIM", buckle(hips.frame(fit.waist, 0.0, 0.040), 0.044, 0.038), ("pelvis", "spine"))
+        if lod == 0:
+            hip_cog(g, lod, fit, hips)
+        slung_belt(g, lod, fit, hips)
+
+
+def forearm_armour(g, lod, fore, plates):
+    g.soft(lod, "cuff", "TRIM", both(fore.band(0.90, 0.030, 0.017)), ("forearm",))
+    g.soft(lod, "gauntlet", "LEATHER", both(fore.tube([(0.30, 0.016), (0.34, 0.026), (0.84, 0.020), (0.87, 0.012)])), ("forearm",))
+    g.rigid(lod, "bracer", "TRIM", bracer(fore, plates), "forearm")
+    g.rigid(lod, "bracer_rim", "TRIM", bracer_rims(fore, plates), "forearm")
+
+
+def slung_belt(g, lod, fit, hips):
+    g.soft(lod, "low_belt", "CLOTH2", hips.band(lambda a: fit.waist - 0.072 - fit.belt_drop * math.sin(a), 0.052, 0.038), ("pelvis", "spine", "thigh"),
+           region_y=(0.86, 1.1), anchor="pelvis", anchor_curve=[(0.0, 0.8), (2.0, 0.8)])
+    pouches(g, lod, fit, hips)
+
+
+def hip_cog(g, lod, fit, hips):
+    g.rigid(lod, "hip_cog", "TRIM", cog(hips.frame(fit.waist - 0.085, 0.62, 0.066), 0.050, 11), "pelvis", ("pelvis", "spine"), mirrored=False)
+    hub = hips.frame(fit.waist - 0.085, 0.62, 0.060)
+    g.rigid(lod, "hip_cog_hub", "TRIM", gem_plate(ring_round(*seat(hub), 0.017), hub[1][2], 0.012, 0.5), "pelvis", ("pelvis", "spine"), mirrored=False)
+
+
+def closed_coat(g, fit):
     ref = g.ref
     wrist = across(ref, "forearm_l", "hand_l", 0.95)
     elbow_up = across(ref, "upperarm_l", "forearm_l", SLEEVE_SPLIT)
@@ -48,25 +93,19 @@ def coat(g, fit):
             continue
         for t in (SLEEVE_SPLIT, 0.80):
             g.soft(lod, "sleeve_band_" + ("low" if t > 0.7 else "high"), "CLOTH", both(upper.band(t, 0.050, 0.019)), ("upperarm",))
-        g.soft(lod, "cuff", "TRIM", both(fore.band(0.90, 0.030, 0.017)), ("forearm",))
-        g.soft(lod, "gauntlet", "LEATHER", both(fore.tube([(0.30, 0.016), (0.34, 0.026), (0.84, 0.020), (0.87, 0.012)])), ("forearm",))
-        g.rigid(lod, "bracer", "TRIM", bracer(fore), "forearm")
-        g.rigid(lod, "bracer_rim", "TRIM", bracer_rims(fore), "forearm")
+        forearm_armour(g, lod, fore, (BRACER, ELBOW_GUARD))
         collar(g, lod, fit)
         front(g, lod, fit, hips, chest)
-        g.soft(lod, "low_belt", "CLOTH2", hips.band(lambda a: fit.waist - 0.072 - fit.belt_drop * math.sin(a), 0.052, 0.038), ("pelvis", "spine", "thigh"),
-               region_y=(0.86, 1.1), anchor="pelvis", anchor_curve=[(0.0, 0.8), (2.0, 0.8)])
-        pouches(g, lod, fit, hips)
-        if g.gender == "f":
-            laced_waist(g, lod, fit, chest)
+        slung_belt(g, lod, fit, hips)
 
 
-def tails(g, lod, fit, hips):
+def tails(g, lod, fit, hips, opening=0.0):
+    """`opening` moves the front edges towards the sides."""
     top, hem = fit.waist - 0.01, fit.hem
     knee = (top + hem) / 2
     cols = 5
-    rows = [(top, top, 0.42, 3.02, 0.022), (0.86, 0.86, 0.52, 2.96, 0.040), (knee, knee, 0.66, 2.88, 0.060 * fit.flare),
-            (hem - fit.slant, hem + 0.02 + fit.slant, 0.80, 2.76, 0.095 * fit.flare)]
+    rows = [(top, top, 0.42 + opening, 3.02, 0.022), (0.86, 0.86, 0.52 + opening, 2.96, 0.040), (knee, knee, 0.66 + opening, 2.88, 0.060 * fit.flare),
+            (hem - fit.slant, hem + 0.02 + fit.slant, 0.80 + opening, 2.76, 0.095 * fit.flare)]
     grid, cloth = hips.tail(rows, cols)
     binding = dict(region=("pelvis", "spine", "thigh"), region_y=(0.62, 1.2), anchor="pelvis", anchor_curve=[(top, 0.0), (0.8, 0.35), (hem, 0.6)])
     g.soft(lod, "tail", "CLOTH", both(cloth), **binding)
@@ -112,16 +151,10 @@ def front(g, lod, fit, hips, chest):
     edge = [[chest.point(y, a + d, 0.032) for d in (0.0, 0.16)] for y, a in seam]
     g.soft(lod, "lapel", "LEATHER", both(panel(edge, 0.008, chest.outward)), region)
     g.soft(lod, "lapel_trim", "TRIM", both(border(edge, "first", 0.010, chest.outward)), region)
-    if lod == 0 and g.gender == "f":
-        g.rigid(lod, "hip_cog", "TRIM", cog(hips.frame(fit.waist - 0.085, 0.62, 0.066), 0.050, 11), "pelvis", ("pelvis", "spine"), mirrored=False)
-        g.rigid(lod, "hip_cog_hub", "TRIM", gem_plate(ring_round(*seat(hips.frame(fit.waist - 0.085, 0.62, 0.060)), 0.017), hips.frame(fit.waist - 0.085, 0.62, 0.060)[1][2], 0.012, 0.5), "pelvis", ("pelvis", "spine"), mirrored=False)
     if lod == 0:
-        clasps = [box(chest.frame(y, 0.0, 0.033), (0.040, 0.0085, 0.004), 0.3) for y in np.linspace(fit.waist + 0.065, 1.36 if g.gender == "m" else 1.17, 4 if g.gender == "m" else 3)]
+        clasps = [box(chest.frame(y, 0.0, 0.033), (0.040, 0.0085, 0.004), 0.3) for y in np.linspace(fit.waist + 0.065, 1.36, 4)]
         g.rigid(lod, "clasps", "TRIM", merge(*clasps), "spine", region, mirrored=False)
     g.soft(lod, "belt_buckle", "TRIM", buckle(hips.frame(fit.waist, 0.0, 0.040), 0.044, 0.038), ("pelvis", "spine"))
-    if g.gender == "f":
-        bodice(g, lod, fit, chest)
-        return
     strap = sash(chest, fit, top, 16)
     g.soft(lod, "sash", "CLOTH2", strap, ("spine", "chest", "shoulder"))
     bandolier(g, lod, chest)
@@ -131,16 +164,17 @@ def front(g, lod, fit, hips, chest):
 
 
 def bodice(g, lod, fit, chest):
-    """The women's fitted leather breastplate over the coat: a brass edge that dips in the middle, brass seams down to the waist
-    and a stone between them."""
+    """The women's fitted leather breastplate on the armoured top: a brass edge that dips in the middle, brass seams, a stone
+    between them and a lower edge that ends in a short point below the bust."""
     region = ("pelvis", "spine", "chest")
     shares = np.linspace(-1.0, 1.0, 25)
-    stops = refined([(1.385, 0.98, 0.044), (1.31, 1.16, 0.045), (1.23, 1.14, 0.043), (fit.waist + 0.125, 1.02, 0.036)], 5)
+    stops = refined([(1.398, 0.98, 0.030), (1.340, 1.16, 0.036), (1.290, 1.14, 0.035), (heroine.TOP_HEM, 1.04, 0.028)], 5)
     grid = []
     for k, (y, half, ease) in enumerate(stops):
         high = (1.0 - k / (len(stops) - 1)) ** 2
-        dip = 0.040 * np.maximum(1.0 - np.abs(shares) / 0.45, 0.0) + 0.030 * np.maximum((np.abs(shares) - 0.6) / 0.4, 0.0)
-        grid.append([chest.point(y - high * d, s * half, ease + 0.007 * max(1.0 - abs(s) / 0.12, 0.0)) for s, d in zip(shares, dip)])
+        low = (k / (len(stops) - 1)) ** 2
+        dip = 0.026 * np.maximum(1.0 - np.abs(shares) / 0.45, 0.0) + 0.030 * np.maximum((np.abs(shares) - 0.6) / 0.4, 0.0)
+        grid.append([chest.point(y - high * d - low * 0.030 * max(1.0 - abs(s) / 0.35, 0.0), s * half, ease + 0.007 * max(1.0 - abs(s) / 0.12, 0.0)) for s, d in zip(shares, dip)])
     g.soft(lod, "bodice", "LEATHER", panel(grid, 0.009, chest.outward), region)
     if lod == 2:
         return
@@ -148,7 +182,7 @@ def bodice(g, lod, fit, chest):
     g.soft(lod, "bodice_seams", "TRIM", merge(*[embroidery(grid, [line], 0.006, chest.outward, 0.008) for u in (0.0, 1.0)
                                                 for line in ([(abs(u - 0.20), 0.05), (abs(u - 0.27), 0.45), (abs(u - 0.36), 1.0)], [(abs(u - 0.50), 0.42), (abs(u - 0.33), 0.60), (abs(u - 0.12), 0.52)])]), region)
     if lod == 0:
-        point, axes = chest.frame(1.275, 0.0, 0.063)
+        point, axes = chest.frame(1.290, 0.0, 0.055)
         g.rigid(lod, "bodice_mark", "TRIM", gem_plate([point + axes[0] * x + axes[1] * y for x, y in ((0, 0.042), (0.020, 0.012), (0.012, -0.022), (0, -0.040), (-0.012, -0.022), (-0.020, 0.012))], axes[2], 0.010, 0.5),
                 "chest", ("spine", "chest"), mirrored=False)
 
@@ -168,16 +202,6 @@ def bandolier(g, lod, chest):
     g.rigid(lod, "bandolier", "CLOTH2", merge(*pouches), "chest", ("spine", "chest"), mirrored=False)
     if lod == 0:
         g.rigid(lod, "bandolier_studs", "TRIM", merge(*lids), "chest", ("spine", "chest"), mirrored=False)
-
-
-def laced_waist(g, lod, fit, chest):
-    """The women's fitted waist: a boned leather cincher with brass edges, laced in front."""
-    region = ("pelvis", "spine", "chest")
-    top, low = fit.waist + 0.135, fit.waist + 0.030
-    side = [[chest.point(low + (top - low) * t + 0.020 * t * math.cos(a) ** 2, a, 0.036 + 0.004 * math.cos(6.0 * a)) for a in np.linspace(0.20, math.pi, 26)]
-            for t in (1.0, 0.66, 0.33, 0.0)]
-    g.soft(lod, "cincher", "LEATHER", both(panel(side, 0.007, chest.outward)), region)
-    g.soft(lod, "cincher_rim", "TRIM", both(rim(side, 0.008, chest.outward, ("top", "bottom", "first"))), region)
 
 
 def resampled(stops, count):
@@ -204,12 +228,12 @@ BRACER = ([(0.24, 0.036, 0.7, 2.5), (0.42, 0.028, 0.75, 2.4), (0.80, 0.024, 1.05
 ELBOW_GUARD = ([(0.02, 0.060, 1.35, 1.9), (0.12, 0.050, 1.0, 2.2), (0.27, 0.042, 0.80, 2.40)], 0.016)
 
 
-def bracer(fore):
-    return merge(*[fore.plate(stations, 0.008, ridge) for stations, ridge in (BRACER, ELBOW_GUARD)])
+def bracer(fore, plates):
+    return merge(*[fore.plate(stations, 0.008, ridge) for stations, ridge in plates])
 
 
-def bracer_rims(fore):
-    return merge(*[rim(fore.plate_grid(stations, ridge), 0.009, fore.outward) for stations, ridge in (BRACER, ELBOW_GUARD)])
+def bracer_rims(fore, plates):
+    return merge(*[rim(fore.plate_grid(stations, ridge), 0.009, fore.outward) for stations, ridge in plates])
 
 
 def pouches(g, lod, fit, hips):
@@ -231,17 +255,24 @@ def pouches(g, lod, fit, hips):
     g.soft(lod, "low_buckle", "TRIM", buckle(hips.frame(fit.waist - 0.072 - fit.belt_drop * math.sin(-0.42), -0.42, 0.052), 0.038, 0.034), region)
 
 
-def trousers(g, fit):
-    ref = g.ref
-    ankle = across(ref, "shin_l", "foot_l", 0.72)
-    legs = fitted(ref, {"spine": [keep_below(fit.waist + 0.01)], "pelvis": [keep_below(fit.waist + 0.01)], "thigh": [], "shin": [ankle]},
+def long_legs(g, fit, density=620):
+    ankle = across(g.ref, "shin_l", "foot_l", 0.72)
+    legs = fitted(g.ref, {"spine": [keep_below(fit.waist + 0.01)], "pelvis": [keep_below(fit.waist + 0.01)], "thigh": [], "shin": [ankle]},
                   lambda p, base: 0.010)
-    thigh, shin = Limb(ref, "thigh_l", "shin_l"), Limb(ref, "shin_l", "foot_l")
     for lod in LODS:
-        g.soft(lod, "legs", "LEATHER", reduced(legs, DENSITY * 620), ("pelvis", "spine", "thigh", "shin"))
-        if lod == 2:
-            continue
-        g.soft(lod, "thigh_strap", "CLOTH2", merge(*[thigh.band(t, 0.036, 0.014) for t in (0.40, 0.54, 0.68)]), ("thigh",))
+        g.soft(lod, "legs", "LEATHER", reduced(legs, DENSITY * density), ("pelvis", "spine", "thigh", "shin"))
+
+
+def trousers(g, fit, legging_top=heroine.LEGGING_TOP):
+    ref = g.ref
+    if heroine.wears_open_cut(g):
+        heroine.shorts_and_leggings(g, fit, legging_top)
+    else:
+        long_legs(g, fit)
+    thigh, shin = Limb(ref, "thigh_l", "shin_l"), Limb(ref, "shin_l", "foot_l")
+    straps = (0.40, 0.54) if heroine.wears_open_cut(g) else (0.40, 0.54, 0.68)
+    for lod in (0, 1):
+        g.soft(lod, "thigh_strap", "CLOTH2", merge(*[thigh.band(t, 0.036, 0.014) for t in straps]), ("thigh",))
         g.soft(lod, "thigh_buckle", "TRIM", merge(*[buckle(thigh.frame(t, 0.35, 0.024), 0.022, 0.022) for t in (0.40, 0.54)]), ("thigh",))
         g.soft(lod, "knee_strap", "CLOTH2", both(shin.band(0.12, 0.030, 0.012)), ("shin", "thigh"))
         g.rigid(lod, "knee", "TRIM", knee_plate(thigh, shin), "shin", ("shin", "thigh"))

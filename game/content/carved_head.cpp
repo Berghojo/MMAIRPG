@@ -472,8 +472,7 @@ std::string hairUnderHeadwear(const Sculptor& S) {
     if (S.openHood) return hasHumanBody(S.look.species) ? "hair_combed_back" : "";
     if (S.look.item(EQ_HEAD) == IT_SICKLE_HELM) return {};
     const bool underBrim = S.headwearRim < sculpt::NO_HEADWEAR_RIM;
-    if (underBrim && own == "hair_tousled") return "hair_tousled_hat";
-    return underBrim && own == "hair_combed_back" ? "hair_cropped" : own;
+    return underBrim && (own == "hair_combed_back" || own == "hair_tousled") ? "hair_cropped" : own;
 }
 
 std::string carvedBeardName(const Appearance& look) {

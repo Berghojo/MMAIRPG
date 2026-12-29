@@ -164,12 +164,6 @@ int secondaryTheme(const SkillDef& def, int primary) {
     return second >= 0 ? second : primary;
 }
 
-EffectPalette bridgePalette(const SkillDef& def, int bridge) {
-    const EffectPalette a = AbilityVisualController::palette(def, bridge);
-    const EffectPalette b = AbilityVisualController::palette(def, secondDirectionOfBridge(bridge));
-    return {mixed(a.tone, b.tone, 0.5f), mixed(a.accent, b.accent, 0.5f), mixed(a.ember, b.ember, 0.5f)};
-}
-
 float stableSeed(int index, int cycle = 0);
 void flameRing(Brush& b, int count, float radius, float height, float age, float alpha, float seconds);
 constexpr float MAELSTROM_HEIGHT = 5.2f;
@@ -590,44 +584,6 @@ void appendThemeStanding(const SkillDef& def, int themeIdx, float weight, float 
             }
             return;
         case ClassId::Count: return;
-    }
-}
-
-void appendBridgeHarmonic(const SkillDef& def, float time, float shown, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
-    if (def.evolution.bridges == 0) return;
-    const ClassId cls = classOfAbility(def.look);
-    const float tall = anchor.scale;
-    int drawn = 0;
-    for (int k = 0; k < EVOLUTION_BRIDGES && drawn < 2; ++k) {
-        if ((def.evolution.bridges & uint8_t(1u << k)) == 0) continue;
-        ++drawn;
-        Brush b{bridgePalette(def, k), anchor, out, sealOfClass(classOfAbility(def.look))};
-        const float own = std::fmod(time * 1.15f + 0.37f * float(k), 1.0f);
-        const float angle = time * (k % 2 == 0 ? 2.6f : -2.6f) + float(k) * 2.1f;
-        switch (cls) {
-            case ClassId::Bollwerk:
-                b.add(EffectKind::Star, around(angle, 0.74f, (0.65f + 0.85f * own) * tall), 0.24f, own).alpha = 0.48f * shown;
-                break;
-            case ClassId::Feldscher:
-                b.add(EffectKind::Cross, around(angle * 0.6f, 0.78f, (0.5f + 1.15f * own) * tall), 0.13f, own).alpha = 0.52f * shown;
-                break;
-            case ClassId::Klinge: {
-                EffectShape& slash = b.add(EffectKind::Slash, {0, (0.96f + 0.16f * float(k)) * tall, 0}, 1.04f, 0.28f);
-                slash.yaw = angle * 1.8f, slash.span = 0.85f, slash.height = 0.28f * (k == 0 ? 1.0f : -1.0f), slash.alpha = 0.45f * shown;
-                break;
-            }
-            case ClassId::Schuetze: {
-                EffectShape& line = b.add(EffectKind::Streak, around(angle, 0.44f, (0.85f + 0.25f * float(k)) * tall), 0.036f, 0.18f);
-                line.height = 0.9f, line.alpha = 0.46f * shown;
-                break;
-            }
-            case ClassId::Ronin: {
-                EffectShape& moon = b.add(EffectKind::Slash, {0, (1.02f + 0.14f * float(k)) * tall, 0}, 1.18f, 0.32f);
-                moon.yaw = angle, moon.span = 1.0f, moon.height = 0.12f * (k == 0 ? 1.0f : -1.0f), moon.alpha = 0.42f * shown;
-                break;
-            }
-            case ClassId::Count: break;
-        }
     }
 }
 
@@ -1209,7 +1165,6 @@ void AbilityVisualController::appendLayers(const SkillDef& def, float time, cons
     appendClassMastery(def, time, shown, anchor, out);
     for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d)
         if (look.theme[size_t(d)] >= THEME_VISIBLE) appendThemeStanding(def, d, look.theme[size_t(d)], time, shown, anchor, direction, out);
-    appendBridgeHarmonic(def, time, shown, anchor, out);
 }
 
 void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, AbilityVfx vfx, const EffectAnchor& anchor, Vec3 from, float age, std::vector<EffectShape>& out) {

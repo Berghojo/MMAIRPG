@@ -13,7 +13,7 @@ namespace game {
 enum class EvolutionKey : uint8_t { Up, Down, Left, Right, Next, Previous, Confirm, Apply, Undo, Reset };
 
 struct EvolutionNode {
-    int index = 0;
+    int index = entryNode(0);
     bool operator==(const EvolutionNode&) const = default;
 };
 
@@ -111,7 +111,7 @@ struct EvolutionLayout {
     HeroBox tree, web, preview, details;
     std::array<HeroBox, SKILL_SLOTS> tabs{};
     std::array<EvolutionButton, 3> buttons{};
-    float centreX = 0, centreY = 0, scale = 1, coreSize = 0, nodeSize = 0;
+    float centreX = 0, centreY = 0, coreY = 0, scale = 1, coreSize = 0, nodeSize = 0;
     std::array<HeroBox, EVOLUTION_NODES> nodes{};
 
     std::optional<EvolutionNode> nodeAt(float x, float y) const;
@@ -119,9 +119,6 @@ struct EvolutionLayout {
     const EvolutionButton* buttonAt(float x, float y) const;
 };
 
-/** Angle in which a direction leaves the core, clockwise from straight up. */
-float evolutionBranchAngle(int direction);
-float evolutionSpokeAngle(int spoke);
 EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view = {});
 
 }  // namespace game

@@ -74,10 +74,7 @@ AbilityBuild randomWalk(const AbilityDefinition& a, Rng& rng, int nodes) {
 std::vector<AbilityBuild> sampleBuilds(const AbilityDefinition& a) {
     std::vector<AbilityBuild> builds{everyNode()};
     for (int code = 0; code < RANK_BUILDS; code += 3) {
-        AbilityBuild build = ranksOf(code);
-        builds.push_back(build);
-        for (int k = 0; k <= code % EVOLUTION_BRIDGES; ++k) build = withBridge(build, k);
-        builds.push_back(build.bridges() >= BRIDGES_FOR_CROWN ? build.withNode(CROWN_NODE) : build);
+        builds.push_back(ranksOf(code));
     }
     Rng rng(uint32_t(a.classIndex * SKILL_SLOTS + a.slot + 1));
     for (int size = 3; size < EVOLUTION_NODES; size += 5) builds.push_back(randomWalk(a, rng, size));
@@ -105,7 +102,7 @@ EvolutionRequest invest(ClassId cls, int slot, int direction, int rank) {
 }
 }  // namespace
 
-TEST("Entwicklung: jede Faehigkeit hat ueber hundert Knoten, alles eindeutig und erreichbar") {
+TEST("Entwicklung: jede Faehigkeit hat drei Pfade zu je 27 Knoten, alles eindeutig und erreichbar") {
     std::set<std::string> ids;
     int abilities = 0;
     forEachDefinition([&](const AbilityDefinition& a) {
@@ -117,13 +114,13 @@ TEST("Entwicklung: jede Faehigkeit hat ueber hundert Knoten, alles eindeutig und
             report(names.insert(rank.name).second, a.id + ": Name doppelt " + rank.name);
             CHECK(!rank.text.empty());
             report(!rank.modifier.operations.empty(), rank.modifier.id + ": aendert die Faehigkeit nicht");
-            report(rank.boosts.size() == (n == CROWN_NODE ? 3u : 1u) && std::all_of(rank.boosts.begin(), rank.boosts.end(), [](const StatBoost& b) { return b.active() && b.amount > 0; }), rank.modifier.id + ": gibt keinen Heldenwert");
+            report(rank.boosts.size() == 1u && std::all_of(rank.boosts.begin(), rank.boosts.end(), [](const StatBoost& b) { return b.active() && b.amount > 0; }), rank.modifier.id + ": gibt keinen Heldenwert");
             if (isRankNode(n)) CHECK_EQ(rank.previous, rankOfNode(n) == 1 ? std::string() : a.node(rankNode(directionOfNode(n), rankOfNode(n) - 1)).modifier.id);
         }
         CHECK(a.reachable(everyNode()));
     });
     CHECK_EQ(abilities, 25);
-    CHECK(EVOLUTION_NODES >= 100);
+    CHECK_EQ(EVOLUTION_NODES, 81);
     CHECK_EQ(int(ids.size()), 25 * EVOLUTION_NODES);
     for (const std::string& problem : compositionProblems(abilityLibrary())) report(false, problem);
 }
@@ -376,7 +373,7 @@ TEST("Entwicklung: Aetherpuls 1/1/3 vereint alle fuenf Raenge in einem Schuss") 
 
 EvolutionRequest buyEntry(ClassId cls, int slot, int direction) {
     EvolutionRequest q = invest(cls, slot, direction, 1);
-    q.node = uint8_t(webNode(direction * SPOKES_PER_DIRECTION, 0));
+    q.node = uint8_t(entryNode(direction));
     return q;
 }
 
@@ -397,10 +394,10 @@ TEST("Entwicklung: Punkte, Reihenfolge und Klasse entscheidet nur der Server") {
     int granted = 0;
     for (int slot = 0; slot < SKILL_SLOTS; ++slot)
         for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) granted += sim.requestEvolution(buyEntry(ClassId::Schuetze, slot, d)) == EvolutionAnswer::Granted ? 1 : 0;
-    CHECK_EQ(granted, budget / points.nodeCost(webNode(0, 0)));
+    CHECK_EQ(granted, budget / points.nodeCost(entryNode(0)));
     CHECK_EQ(int(sim.requestEvolution(buyEntry(ClassId::Schuetze, 0, 0))), int(EvolutionAnswer::AlreadyOwned));
     CHECK_EQ(int(sim.requestEvolution(buyEntry(ClassId::Schuetze, 3, 2))), int(EvolutionAnswer::NoPoints));
-    CHECK(skillOf(sim.player(), 0).build.has(webNode(0, 0)));
+    CHECK(skillOf(sim.player(), 0).build.has(entryNode(0)));
     EvolutionRequest reset;
     reset.kind = EvolutionRequest::Kind::ResetClass, reset.cls = ClassId::Schuetze;
     CHECK_EQ(int(sim.requestEvolution(reset)), int(EvolutionAnswer::Granted));
@@ -409,38 +406,59 @@ TEST("Entwicklung: Punkte, Reihenfolge und Klasse entscheidet nur der Server") {
     CHECK_EQ(skillOf(sim.player(), 0).build.invested(), 0);
 }
 
-TEST("Entwicklung: viele Wege fuehren zum selben Knoten, die Krone braucht zwei Bruecken") {
+TEST("Entwicklung: die drei Pfade sind getrennt und lassen sich nebeneinander ausbauen") {
     const SkillPointManager& points = skillPoints();
+    forEachDefinition([&](const AbilityDefinition& a) {
+        for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) {
+            AbilityBuild whole;
+            for (int n = 0; n < EVOLUTION_NODES; ++n)
+                if (directionOfNode(n) == d) whole = whole.withNode(n);
+            report(a.reachable(whole), a.id + ": Pfad braucht einen anderen");
+            for (int n = 0; n < EVOLUTION_NODES; ++n) {
+                if (directionOfNode(n) == d) CHECK_EQ(a.node(n).modifier.direction, d);
+                else report(a.opens(whole, n) == AbilityDefinition::isEntry(n), a.id + ": Uebergang zwischen Pfaden bei " + a.node(n).modifier.id);
+            }
+        }
+        for (int node = 0; node < EVOLUTION_NODES; ++node) {
+            const AbilityBuild way = points.route(a, {}, node);
+            report(way.has(node) && a.reachable(way), "kein Weg zu " + a.node(node).modifier.id);
+            for (int n = 0; n < EVOLUTION_NODES; ++n)
+                if (way.has(n)) CHECK_EQ(directionOfNode(n), directionOfNode(node));
+        }
+    });
     const AbilityDefinition& a = *abilityLibrary().find("piston_strike");
-    constexpr int LEVEL = MAX_HERO_LEVEL;
     int coins = 0;
     EvolutionProgress progress;
     const auto buy = [&](int node) {
         EvolutionRequest q;
         q.cls = ClassId(a.classIndex), q.slot = uint8_t(a.slot), q.node = uint8_t(node);
-        return points.apply(progress, q, LEVEL, coins);
+        return points.apply(progress, q, MAX_HERO_LEVEL, coins);
     };
-    CHECK_EQ(int(buy(bridgeNode(0))), int(EvolutionAnswer::MissingRank));
-    CHECK_EQ(int(buy(webNode(1, 0))), int(EvolutionAnswer::MissingRank));
-    CHECK_EQ(int(buy(webNode(0, 0))), int(EvolutionAnswer::Granted));
-    CHECK_EQ(int(buy(webNode(1, 0))), int(EvolutionAnswer::Granted));
-    CHECK_EQ(int(buy(webNode(1, 1))), int(EvolutionAnswer::Granted));
-    const AbilityBuild flank = progress.of(a);
-    CHECK(a.opens(flank, webNode(1, 2)) && a.opens(flank, webNode(2, 1)) && a.opens(flank, rankNode(0, 1)));
-    CHECK(!a.opens(flank, rankNode(0, 3)));
-    CHECK_EQ(int(buy(CROWN_NODE)), int(EvolutionAnswer::MissingRank));
-    for (const int bridge : {0, 1}) {
-        const AbilityBuild way = points.route(a, progress.of(a), bridgeNode(bridge));
-        CHECK(a.reachable(way) && way.has(bridgeNode(bridge)));
-        progress.builds[a.id] = way;
-    }
-    CHECK_EQ(int(buy(CROWN_NODE)), int(EvolutionAnswer::Granted));
+    const int entry = entryNode(0), beside = entry + EVOLUTION_RINGS;
+    CHECK_EQ(int(buy(beside)), int(EvolutionAnswer::MissingRank));
+    CHECK_EQ(int(buy(entry)), int(EvolutionAnswer::Granted));
+    CHECK_EQ(int(buy(beside)), int(EvolutionAnswer::Granted));
+    CHECK_EQ(int(buy(beside + EVOLUTION_RINGS)), int(EvolutionAnswer::MissingRank));
+    CHECK_EQ(int(buy(beside + 1)), int(EvolutionAnswer::Granted));
+    CHECK(a.opens(progress.of(a), rankNode(0, 1)) && !a.opens(progress.of(a), rankNode(0, 3)));
+    for (int d = 1; d < EVOLUTION_DIRECTIONS; ++d) CHECK_EQ(int(buy(entryNode(d))), int(EvolutionAnswer::Granted));
     CHECK(a.reachable(progress.of(a)));
-    CHECK(!a.reachable(AbilityBuild{}.withNode(CROWN_NODE)));
-    for (int node = 0; node < EVOLUTION_NODES; ++node) {
-        const AbilityBuild way = points.route(a, {}, node);
-        report(way.has(node) && a.reachable(way), "kein Weg zu " + a.node(node).modifier.id);
-    }
+}
+
+TEST("Entwicklung: alte Spielstaende behalten ihre Pfade, Bruecken und Krone kommen als Punkte zurueck") {
+    SaveGame old;
+    std::vector<std::string> problems;
+    CHECK(readSave(R"({"version": 1, "level": 60, "abilities": [{"id": "aether_pulse", "nodes": [0, 1, 9, 10, 19, 22, 28, 36, 37, 99, 108]}]})", old, problems));
+    AbilityBuild moved = AbilityBuild{}.with(0, 1).with(1, 1);
+    moved = moved.withNode(webNode(2, 0)).withNode(webNode(2, 1)).withNode(webNode(3, 1)).withNode(webNode(0, 0));
+    CHECK(old.abilities["aether_pulse"] == moved);
+    CHECK(!readSave(R"({"version": 1, "level": 60, "abilities": [{"id": "aether_pulse", "nodes": [109]}]})", old, problems));
+    CHECK(!readSave(R"({"version": 2, "level": 60, "abilities": [{"id": "aether_pulse", "nodes": [81]}]})", old, problems));
+
+    EvolutionProgress progress;
+    progress.builds["aether_pulse"] = moved.withNode(webNode(7, 8));
+    CHECK_EQ(skillPoints().repair(progress, MAX_HERO_LEVEL), 1);
+    CHECK(progress.builds["aether_pulse"] == moved);
 }
 
 TEST("Entwicklung: jede Kombination laesst sich in jeder Reihenfolge erreichen, Raenge kosten nie doppelt") {
@@ -454,7 +472,7 @@ TEST("Entwicklung: jede Kombination laesst sich in jeder Reihenfolge erreichen, 
                 const int d = backwards ? EVOLUTION_DIRECTIONS - 1 - k : k;
                 for (int r = 1; r <= goal.rank(d); ++r) for (int ring = r == 1 ? 0 : ringOfRank(r - 1) + 1; ring <= ringOfRank(r); ++ring) {
                     EvolutionRequest q = invest(ClassId::Klinge, 0, d, r);
-                    q.node = uint8_t(webNode(d * SPOKES_PER_DIRECTION, ring));
+                    q.node = uint8_t(webNode(rankSpoke(d), ring));
                     CHECK_EQ(int(points.apply(progress, q, MAX_HERO_LEVEL, coins)), int(EvolutionAnswer::Granted));
                 }
             }
@@ -593,9 +611,9 @@ TEST("Entwicklung: Werkstatt plant Wege und bittet erst beim Einbauen darum") {
     menu.open(ClassId::Schuetze);
     int coins = 0;
     const int budget = skillPoints().budget(LEVEL);
-    CHECK(menu.state({webNode(0, 0)}, progress, LEVEL) == NodeState::Open);
+    CHECK(menu.state({entryNode(0)}, progress, LEVEL) == NodeState::Open);
     CHECK(menu.state({rankNode(0, 1)}, progress, LEVEL) == NodeState::Locked);
-    menu.toggle({CROWN_NODE}, progress, 1);
+    menu.toggle({rankNode(0, HIGHEST_RANK)}, progress, 1);
     CHECK(!menu.hasPlan(progress));
     CHECK(menu.notice() == evolutionAnswerText(EvolutionAnswer::NoPoints));
     menu.toggle({rankNode(0, 2)}, progress, LEVEL);
@@ -867,17 +885,12 @@ TEST("Entwicklung: Themen praegen jede Klasse und mischen sich bei Mehrfachentwi
         for (const EffectKind k : k1) report(kmix.contains(k), std::string(mix01.key) + ": Mischung verliert Thema 1");
         CHECK(themeSummary(mix01).find(" + ") != std::string::npos);
 
-        const SkillDef bridged = abilityDef(id, withBridge(buildOf(2, 2, 0), 0));
-        CHECK((bridged.evolution.bridges & 1u) != 0);
-        CHECK(themeSummary(bridged).find(" x ") != std::string::npos);
-
         const SkillDef full = abilityDef(id, everyNode());
-        CHECK(themeSummary(full).find("(Krone)") != std::string::npos);
         for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) CHECK(full.evolution.theme[size_t(d)] > 0.9f);
     }
 }
 
-TEST("Entwicklung: jeder Knoten staerkt den Helden, Raenge, Bruecken und Krone am meisten") {
+TEST("Entwicklung: jeder Knoten staerkt den Helden, Raenge am meisten") {
     for (int c = 0; c < int(ClassId::Count); ++c) {
         EvolutionProgress progress;
         StatBoosts byHand;
@@ -895,16 +908,16 @@ TEST("Entwicklung: jeder Knoten staerkt den Helden, Raenge, Bruecken und Krone a
         std::printf("    (%s voll: %s)\n", classDef(ClassId(c)).name, boostSummary(summed).c_str());
         CHECK(progress.boosts(ClassId((c + 1) % int(ClassId::Count))) == StatBoosts{});
     }
-    std::array<float, HERO_STATS> largestSmall{}, smallestMajor{};
-    smallestMajor.fill(1000);
+    std::array<float, HERO_STATS> largestSmall{}, smallestRank{};
+    smallestRank.fill(1000);
     forEachDefinition([&](const AbilityDefinition& a) {
         for (int n = 0; n < EVOLUTION_NODES; ++n)
             for (const StatBoost& b : a.node(n).boosts) {
-                float& bound = isMajorNode(n) ? smallestMajor[size_t(b.stat)] : largestSmall[size_t(b.stat)];
-                bound = isMajorNode(n) ? std::min(bound, b.amount) : std::max(bound, b.amount);
+                float& bound = isRankNode(n) ? smallestRank[size_t(b.stat)] : largestSmall[size_t(b.stat)];
+                bound = isRankNode(n) ? std::min(bound, b.amount) : std::max(bound, b.amount);
             }
     });
-    for (size_t i = 0; i < HERO_STATS; ++i) CHECK(smallestMajor[i] >= largestSmall[i] * 0.999f);
+    for (size_t i = 0; i < HERO_STATS; ++i) CHECK(smallestRank[i] >= largestSmall[i] * 0.999f);
     CHECK_EQ(boostText({HeroStat::Attack, 0.5f}), std::string("+0,5 % Angriff"));
     CHECK_EQ(boostText({HeroStat::Armor, 3}), std::string("+3 Ruestung"));
     CHECK_EQ(boostText({HeroStat::Healing, 0.05f}), std::string("+0,05 Heilung/s"));

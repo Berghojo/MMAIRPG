@@ -749,7 +749,7 @@ float critChanceOf(const Actor& a);
 float critDamageOf(const Actor& a);
 constexpr float EVOLVED_RANK_POWER = 0.03f;
 /** How much harder a hero hits than a fresh one of the class: level and equipment, the ability web's attack and crits, and its evolved
- *  abilities (`EVOLVED_RANK_POWER` per rank, bridge or crown). 1 = a fresh hero. Enemies, titans and defenders size themselves by it. */
+ *  abilities (`EVOLVED_RANK_POWER` per rank). 1 = a fresh hero. Enemies, titans and defenders size themselves by it. */
 float heroMight(const Actor& a);
 float healingPowerOf(const Actor& a);
 

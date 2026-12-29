@@ -490,7 +490,7 @@ die Abklingzeiten der Gruppe. Ansehen mit `--studio --bildfolge --showcase 2 --c
 **Ruestung nach Gewicht:** leicht = Klinge und Feldscher, mittel = Schuetze und Ronin, schwer = Bollwerk. Klassen eines Gewichts koennen dieselben
 Teile tragen; Waffen bleiben bei ihrer Klasse.
 
-**Entwicklung:** Jede Faehigkeit hat ein Netz aus 109 Knoten (drei Richtungen, Bruecken, Krone) mit vielen Wegen zu jedem Knoten; je weiter
+**Entwicklung:** Jede Faehigkeit hat drei eigenstaendige Pfade zu je 27 Knoten, die sich nebeneinander ausbauen lassen; je weiter
 ausgebaut, desto praechtiger ihre Animationen.
 Punkte gibt es je Stufe. **K** oeffnet die Werkstatt mit Vorschau an einer Uebungspuppe im leeren Vorfuehrraum. Die Werte stehen in
 `assets/abilities/*.json`, Aufbau und Werkzeuge in `docs/FAEHIGKEITEN.md`.

@@ -36,9 +36,7 @@ constexpr std::array<std::pair<Control, EvolutionKey>, 9> EVOLUTION_KEYS{{{Contr
                                                                           {Control::EvolutionNext, EvolutionKey::Next}}};
 
 std::string buildText(AbilityBuild build) {
-    std::string text = std::to_string(build.rank(0)) + " / " + std::to_string(build.rank(1)) + " / " + std::to_string(build.rank(2));
-    if (build.bridges() > 0) text += "  +" + std::to_string(build.bridges()) + (build.bridges() == 1 ? " Bruecke" : " Bruecken");
-    if (build.crowned()) text += "  +Krone";
+    const std::string text = std::to_string(build.rank(0)) + " / " + std::to_string(build.rank(1)) + " / " + std::to_string(build.rank(2));
     return text + "  (" + std::to_string(build.invested()) + " Knoten)";
 }
 
@@ -108,24 +106,13 @@ void drawNode(const hud::Kit& K, const HeroBox& box, const char* label, int cost
 }
 
 std::string titleOfNode(const AbilityDefinition& ability, int node) {
-    if (node == CROWN_NODE) return "KRONE";
-    if (!isMajorNode(node)) {
-        const int spoke = spokeOfNode(node);
-        const std::string where = spoke % SPOKES_PER_DIRECTION == BRIDGE_SPOKE ? "GRENZLAND" : ability.directions[size_t(((spoke + 1) / SPOKES_PER_DIRECTION) % EVOLUTION_DIRECTIONS)].name;
-        return where + "  \xC2\xB7  RING " + std::to_string(ringOfNode(node) + 1);
-    }
-    if (isBridgeNode(node)) {
-        const int k = bridgeOfNode(node);
-        return "BRUECKE  \xC2\xB7  " + ability.directions[size_t(k)].name + " + " + ability.directions[size_t(secondDirectionOfBridge(k))].name;
-    }
-    return ability.directions[size_t(directionOfNode(node))].name + "  \xC2\xB7  RANG " + NUMERALS[size_t(rankOfNode(node) - 1)];
+    const std::string path = ability.directions[size_t(directionOfNode(node))].name + "  \xC2\xB7  ";
+    return isRankNode(node) ? path + "RANG " + NUMERALS[size_t(rankOfNode(node) - 1)] : path + "RING " + std::to_string(ringOfNode(node) + 1);
 }
 
 std::string aboutNode(const AbilityDefinition& ability, int node) {
-    if (node == CROWN_NODE) return "Das Meisterstueck dieser Faehigkeit. Zwei beliebige Bruecken fuehren dich hierher.";
-    if (isBridgeNode(node)) return "Verbindet zwei Richtungen und oeffnet die Krone.";
     if (isRankNode(node)) return ability.directions[size_t(directionOfNode(node))].text;
-    return "Jeder Nachbarknoten fuehrt hierher.";
+    return "Jeder Nachbarknoten dieses Pfads fuehrt hierher.";
 }
 
 std::string requirementText(const AbilityDefinition& ability, EvolutionNode node, NodeState state, int price, int pointsLeft, int routeNodes) {
@@ -326,15 +313,13 @@ void Game::drawEvolutionPaths(const hud::Kit& K, const EvolutionLayout& L) {
             drawLink(K, a, b, hud::withAlpha(BRASS, 0.35f), 1.5f * u);
         }
     };
-    for (int node = 0; node < CROWN_NODE; ++node) {
-        join(node, webNode((spokeOfNode(node) + 1) % EVOLUTION_SPOKES, ringOfNode(node)));
+    for (int node = 0; node < EVOLUTION_NODES; ++node) {
+        if (AbilityDefinition::adjacent(node, node + EVOLUTION_RINGS)) join(node, node + EVOLUTION_RINGS);
         if (ringOfNode(node) + 1 < EVOLUTION_RINGS) join(node, node + 1);
     }
     for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) {
-        const int entry = webNode(d * SPOKES_PER_DIRECTION, 0);
-        const float angle = evolutionBranchAngle(d);
-        const PipeEnd core{L.centreX + std::sin(angle) * L.coreSize * 0.5f, L.centreY - std::cos(angle) * L.coreSize * 0.5f};
-        drawLink(K, core, middle(entry), build.has(entry) ? packed(ability.directions[size_t(d)].colour) : hud::withAlpha(BRASS, 0.6f), 4 * u);
+        const int entry = entryNode(d);
+        drawLink(K, {L.centreX, L.coreY}, middle(entry), build.has(entry) ? packed(ability.directions[size_t(d)].colour) : hud::withAlpha(BRASS, 0.6f), 4 * u);
     }
 }
 
@@ -350,9 +335,8 @@ void Game::drawEvolutionNodes(const hud::Kit& K, const EvolutionLayout& L) {
         const uint32_t energy = packed(ability.nodeColour(n));
         const bool focused = n == evolutionMenu_.focus().index;
         const bool owned = evolutionMenu_.owned(progress).has(n), planned = !owned && build.has(n);
-        if (isMajorNode(n)) {
-            const char* label = isRankNode(n) ? NUMERALS[size_t(rankOfNode(n) - 1)] : n == CROWN_NODE ? "K" : "+";
-            drawNode(K, box, label, skillPoints().nodeCost(n), energy, evolutionMenu_.state({n}, progress, level), focused, time);
+        if (isRankNode(n)) {
+            drawNode(K, box, NUMERALS[size_t(rankOfNode(n) - 1)], skillPoints().nodeCost(n), energy, evolutionMenu_.state({n}, progress, level), focused, time);
             continue;
         }
         if (focused) drawGlow(K, x, y, box.w * 2.0f, hud::withAlpha(hud::GOLD, 0.8f), 8 * u);
@@ -365,19 +349,6 @@ void Game::drawEvolutionNodes(const hud::Kit& K, const EvolutionLayout& L) {
         else drawDisc(K, x, y, box.w * 0.82f, fill, rim, std::max(1.0f, 1.3f * u));
         K.icon(statIcon(ability.node(n).boosts.front().stat), x, y, box.w * 0.55f, owned || planned ? packColor(255, 252, 240) : open ? hud::TEXT : hud::DIM);
     }
-}
-
-void Game::drawCrownSockets(const hud::Kit& K, const EvolutionLayout& L) {
-    const float u = K.u;
-    const AbilityDefinition& ability = evolutionMenu_.ability();
-    const AbilityBuild build = evolutionMenu_.planned(sim_->progress().evolution);
-    const HeroBox& crown = L.nodes[CROWN_NODE];
-    const float socket = 13 * u, spacing = 19 * u, x = crown.x + crown.w / 2, y = crown.y + crown.h + 14 * u;
-    for (int k = 0; k < EVOLUTION_BRIDGES; ++k) {
-        const bool lit = build.has(bridgeNode(k));
-        drawDisc(K, x + float(k - 1) * spacing, y, socket, lit ? packed(ability.nodeColour(bridgeNode(k))) : WELL, lit ? BRASS_LIGHT : BRASS_DARK, std::max(1.0f, u));
-    }
-    K.text(std::to_string(std::min(build.bridges(), BRIDGES_FOR_CROWN)) + " VON " + std::to_string(BRIDGES_FOR_CROWN) + " BRUECKEN", x, y + 17 * u, K.label(10, hud::DIM).at(Align::Center, VAlign::Middle));
 }
 
 void Game::drawEvolutionTree(const hud::Kit& K, const EvolutionLayout& L) {
@@ -406,25 +377,24 @@ void Game::drawEvolutionTree(const hud::Kit& K, const EvolutionLayout& L) {
     }
 
     K.b.clip(L.web.x, L.web.y, L.web.w, L.web.h);
-    drawGear(K, L.centreX, L.centreY, L.coreSize * 1.8f, 30, -time * GEAR_SPEED * 0.5f, packColor(48, 38, 27));
-    drawDisc(K, L.centreX, L.centreY, L.coreSize * 1.5f, WINDOW, BRASS_DARK, 2 * u);
+    drawGear(K, L.centreX, L.coreY, L.coreSize * 1.8f, 30, -time * GEAR_SPEED * 0.5f, packColor(48, 38, 27));
+    drawDisc(K, L.centreX, L.coreY, L.coreSize * 1.5f, WINDOW, BRASS_DARK, 2 * u);
     drawEvolutionPaths(K, L);
     drawEvolutionNodes(K, L);
     for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) {
         const EvolutionDefinition& direction = ability.directions[size_t(d)];
-        const HeroBox& last = L.nodes[size_t(webNode(d * SPOKES_PER_DIRECTION, EVOLUTION_RINGS - 1))];
-        const float labelY = d == 0 ? last.y - 22 * u : last.y + last.h + 15 * u;
+        const HeroBox& last = L.nodes[size_t(webNode(rankSpoke(d), EVOLUTION_RINGS - 1))];
+        const float labelY = last.y - 24 * u;
         const uint32_t tint = hud::mix(packed(direction.colour), hud::TEXT, 0.35f);
         K.text(direction.name, last.x + last.w / 2, labelY, K.title(18, tint).at(Align::Center, VAlign::Middle));
-        K.text(classThemeName(ability.classIndex, d), last.x + last.w / 2, labelY + (d == 0 ? 15 * u : 14 * u), K.label(10, hud::mix(tint, hud::DIM, 0.45f)).at(Align::Center, VAlign::Middle));
+        if (direction.name != classThemeName(ability.classIndex, d)) K.text(classThemeName(ability.classIndex, d), last.x + last.w / 2, labelY + 15 * u, K.label(10, hud::mix(tint, hud::DIM, 0.45f)).at(Align::Center, VAlign::Middle));
     }
-    drawCrownSockets(K, L);
-    drawGlow(K, L.centreX, L.centreY, L.coreSize * 1.2f, hud::withAlpha(hud::GOLD, 0.25f + 0.1f * std::sin(time * BREATH_SPEED)), 22 * u);
-    drawGear(K, L.centreX, L.centreY, L.coreSize * 1.12f, 18, time * GEAR_SPEED, BRASS);
+    drawGlow(K, L.centreX, L.coreY, L.coreSize * 1.2f, hud::withAlpha(hud::GOLD, 0.25f + 0.1f * std::sin(time * BREATH_SPEED)), 22 * u);
+    drawGear(K, L.centreX, L.coreY, L.coreSize * 1.12f, 18, time * GEAR_SPEED, BRASS);
     const float icon = L.coreSize * 0.86f;
-    K.b.shape(L.centreX - icon / 2 - 4 * u, L.centreY - icon / 2 - 4 * u, icon + 8 * u, icon + 8 * u, ShapeStyle{WELL, BRASS_LIGHT, 10 * u, 2 * u});
-    K.b.draw(*icons_, double(L.centreX), double(L.centreY), icon, icon, iconAtlas_.uv(skillIconIndex(evolutionMenu_.cls(), evolutionMenu_.slot())));
-    if (evolutionMenu_.view() == WebView{}) K.text("ZIEHEN VERSCHIEBT, MAUSRAD ZOOMT", L.web.x + 18 * u, L.web.y + 12 * u, K.label(10, hud::FAINT).at(Align::Left, VAlign::Middle));
+    K.b.shape(L.centreX - icon / 2 - 4 * u, L.coreY - icon / 2 - 4 * u, icon + 8 * u, icon + 8 * u, ShapeStyle{WELL, BRASS_LIGHT, 10 * u, 2 * u});
+    K.b.draw(*icons_, double(L.centreX), double(L.coreY), icon, icon, iconAtlas_.uv(skillIconIndex(evolutionMenu_.cls(), evolutionMenu_.slot())));
+    if (evolutionMenu_.view() == WebView{}) K.text("ZIEHEN VERSCHIEBT, MAUSRAD ZOOMT", L.web.x + 18 * u, L.web.y + L.web.h - 12 * u, K.label(10, hud::FAINT).at(Align::Left, VAlign::Middle));
     K.b.unclip();
 
     const bool planned = evolutionMenu_.hasPlan(progress);
@@ -502,7 +472,7 @@ void Game::drawEvolutionDetails(const hud::Kit& K, const EvolutionLayout& L) {
     const int price = state == NodeState::Locked ? evolutionMenu_.routeCost(node, progress) : cost;
     tip.line(requirementText(ability, node, state, price, evolutionMenu_.pointsLeft(progress, level), route.invested() - evolutionMenu_.planned(progress).invested()), hud::DIM, 14);
     tip.gap(8);
-    tip.heading(isRankNode(node.index) ? "RICHTUNG" : "WEGE");
+    tip.heading(isRankNode(node.index) ? "PFAD" : "WEGE");
     tip.line(aboutNode(ability, node.index), hud::DIM, 14);
 
     EvolutionProgress wished = progress;
@@ -511,7 +481,7 @@ void Game::drawEvolutionDetails(const hud::Kit& K, const EvolutionLayout& L) {
     const std::string gains = boostSummary(planned);
     if (!gains.empty()) {
         tip.gap(8);
-        tip.heading("HELDENWERTE AUS ALLEN NETZEN");
+        tip.heading("HELDENWERTE AUS ALLEN PFADEN");
         tip.line(gains, owned == planned ? hud::TEXT : hud::GOOD, 14);
     }
 
@@ -554,10 +524,10 @@ void Game::evolutionPips(const hud::Kit& K, const SkillDef& ability, float centr
     const float u = K.u, pip = 5 * u, step = 5 * u;
     const AbilityDefinition& definition = *abilityLibrary().find(ability.id);
     int majors = 0;
-    for (int n = 0; n < EVOLUTION_NODES; ++n) majors += isMajorNode(n) && ability.build.has(n);
+    for (int n = 0; n < EVOLUTION_NODES; ++n) majors += isRankNode(n) && ability.build.has(n);
     float x = centreX - (float(majors - 1) * step + pip) / 2;
     for (int n = 0; n < EVOLUTION_NODES; ++n) {
-        if (!isMajorNode(n) || !ability.build.has(n)) continue;
+        if (!isRankNode(n) || !ability.build.has(n)) continue;
         K.b.shape(x, y - pip / 2, pip, pip, ShapeStyle{packed(definition.nodeColour(n)), hud::INK, pip / 2, std::max(1.0f, u * 0.7f)});
         x += step;
     }

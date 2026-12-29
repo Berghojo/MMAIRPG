@@ -34,6 +34,7 @@ class Shape:
         self.ratfolk, self.elf = base.startswith("rat"), base.startswith("elf")
         self.ear_middle = EAR_MIDDLES["dwarf" if base.startswith("dwarf") else "human"]
         self.chin = head["chin"]
+        self.nose_tip = head["look"].features[3] if "look" in head else 0.0
         self.mouth_y, self.mouth_half = head["mouth"]
         (self.eye_x, self.eye_y, self.eye_z), _ = head["eye"]
 
@@ -103,9 +104,9 @@ class Shape:
         on_nose = step(-30, -18, z)
         wide = (1 - step(11, 25, x)) * step(-24, -14, y) * (1 - 0.6 * step(10, 46, y)) * (1 - step(46, 58, y))
         p[:, 0] *= 1 + (m["nose_width"] - 1) * wide * on_nose
-        tip = bump(x / 13, y / 11) * step(-28, -14, z)
+        tip = bump(x / 13, (y - self.nose_tip) / 11) * step(-28, -14, z)
         p[:, 1] += (m["tip_up"] - m["nose_length"]) * tip
-        p[:, 2] += m["nose_out"] * bump(x / 12, (y - 3) / 16) * step(-32, -16, z)
+        p[:, 2] += m["nose_out"] * bump(x / 12, (y - self.nose_tip) / 16) * step(-32, -16, z)
         p[:, 2] += m["bridge"] * bump(x / 9, (y - 25) / 11) * step(-38, -22, z)
 
     def shape_lips(self, p):
@@ -160,11 +161,11 @@ def rat_skin(female, ruff, crown):
 
 
 BROWS = {
-    "human_f": [(13, 50.6), (13.4, 56.8), (30, 61.4), (45, 64.6), (60, 57.4), (45, 60.0), (29, 55.6)],
+    "human_f": [(13, 59.0), (14.5, 63.4), (29, 65.8), (43, 66.4), (57, 60.6), (43, 62.8), (29, 61.4)],
     "human_m": [(11, 49.0), (12, 56.6), (30, 61.0), (45, 64.0), (60, 56.0), (44, 57.6), (28, 53.4)],
-    "elf_f": [(13, 52.6), (13.4, 58.0), (30, 63.2), (45, 67.0), (60, 60.2), (45, 62.8), (29, 57.8)],
+    "elf_f": [(13, 60.0), (14.5, 64.4), (29, 66.8), (43, 67.6), (58, 61.8), (43, 63.8), (29, 62.4)],
     "elf_m": [(11, 52.0), (12, 59.0), (30, 65.0), (45, 69.0), (60, 62.0), (44, 62.6), (28, 57.4)],
-    "dwarf_f": [(12, 46.0), (12, 55.5), (30, 61.0), (45, 64.0), (62, 54.0), (45, 55.6), (29, 51.0)],
+    "dwarf_f": [(12, 55.4), (13.5, 60.6), (29, 63.2), (43, 63.6), (59, 57.2), (43, 59.6), (29, 58.2)],
     "dwarf_m": [(8, 45.0), (8, 57.0), (28, 64.0), (44, 66.5), (66, 52.0), (56, 48.5), (42, 53.0), (26, 49.5)],
 }
 
@@ -174,13 +175,14 @@ def brows(p, base, thick=1.0, arch=0.0, inner=0.0, lift=0.0):
     raises or (negative) pulls down the end by the nose."""
     outline = BROWS[base]
     middle = np.interp([x for x, _ in outline], *zip(*sorted(((11, 53.5), (30, 58.5), (45, 61.5), (62, 55.5)))))
+    middle += np.mean([y for _, y in outline]) - middle.mean()
     shaped = []
     for (x, y), centre in zip(outline, middle):
         y = centre + (y - centre) * thick + lift
         y += arch * math.exp(-((x - 42) / 16) ** 2) + inner * max(0.0, 1 - (x - 10) / 22)
         shaped.append((x, y))
-    p.hair[:] = 0
-    p.brow(shaped, 0.35 if base.startswith("dwarf") else 0.25)
+    p.clear_brows()
+    p.brow(shaped, 0.35 if base == "dwarf_m" else 0.7)
 
 
 def freckles(p, strength=1.0):
