@@ -32,6 +32,7 @@ double msSince(std::chrono::steady_clock::time_point t0) {  // profiling only, n
 constexpr float RADIUS = 0.32f;
 constexpr float SHORTEST_WALK = 0.35f;
 constexpr int NODE_TRIES = 12;
+constexpr int NODES_SEARCHED_PER_TICK = 8000;
 constexpr float LEAVES_UNSEEN = 60.0f;
 constexpr float SHORT_REST = 20.0f;
 constexpr float CLOSE_BY = 12.0f;
@@ -1695,7 +1696,8 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
     // ---- paths (serial, budgeted per tick: the rest waits for the next tick) + static obstacle cache
     const auto t2 = std::chrono::steady_clock::now();
     int budget = maxPathsPerTick;
-    for (size_t i = 0; i < count && budget > 0; ++i) {
+    const auto searchedBefore = nav_.stats.expanded;
+    for (size_t i = 0; i < count && budget > 0 && nav_.stats.expanded - searchedBefore < NODES_SEARCHED_PER_TICK; ++i) {
         Npc& n = npcs_[i];
         if (!n.wantPath || n.hidden || n.indoors) continue;
         n.wantPath = false;

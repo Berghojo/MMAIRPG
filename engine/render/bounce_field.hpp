@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <mutex>
 #include <vector>
@@ -25,8 +26,12 @@ public:
     void setWorld(const MeshCollisionBvh* world, std::vector<PointLight> lamps, const std::array<Vec3, BOUNCE_SUNS>& suns, float fallbackGround);
     /** Waits for running jobs; call before the world changes. */
     void pause();
-    /** Forgets all columns, e.g. after a building fell. */
+    /** Asks running jobs to end without waiting for them; true = the world may be changed right now. */
+    bool release();
+    /** Forgets all columns. */
     void invalidate();
+    /** Forgets the columns around a place, e.g. after a building fell there. Only while no job runs. */
+    void forgetAround(Vec2 place, float radius);
     void follow(Vec3 centre);
     /** Blocks until the whole window is traced (screenshots). */
     void complete();
@@ -56,6 +61,7 @@ private:
 
     JobSystem& jobs_;
     JobSystem::Counter running_;
+    std::atomic<bool> released_{false};
     const MeshCollisionBvh* world_ = nullptr;
     LampGrid lamps_;
     std::array<Vec3, BOUNCE_SUNS> suns_{};

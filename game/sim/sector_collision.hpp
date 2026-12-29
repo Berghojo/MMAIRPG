@@ -16,11 +16,17 @@ public:
     const std::vector<mm::Collider>& obstacles() const { return obstacles_; }
 
     const std::vector<int>& buildings() const { return buildings_; }
+    /** Where the last refresh found a building in another state; market goods are too small to count. */
+    const std::vector<mm::Vec2>& changed() const { return changed_; }
 
 private:
+    void noteChanges(const DistrictDef& def, const DistrictStatus& status);
+
     std::vector<float> floors_;
     std::vector<mm::Collider> obstacles_;
     std::vector<int> buildings_;
+    std::vector<StructureState> states_;
+    std::vector<mm::Vec2> changed_;
     MapId map_ = MapId::Count;
     int revision_ = -1;
 };

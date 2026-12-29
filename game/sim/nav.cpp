@@ -9,6 +9,8 @@ namespace game {
 using namespace mm;
 
 namespace {
+/** Townsfolk walk the shortest way in their neighbourhood; across the city a good way found quickly will do. */
+constexpr float EXACT_WITHIN = 150.0f, FAR_EAGERNESS = 4.0f;
 float det(Vec2 a, Vec2 b) { return a.x * b.y - a.y * b.x; }
 Vec2 perp(Vec2 v) { return {-v.y, v.x}; }  // left of v (x right, y = z forward)
 float absSq(Vec2 v) { return dot(v, v); }
@@ -180,12 +182,12 @@ bool NavGraph::route(int from, int to, std::vector<int>& nodes) {
         nodes = it->second;
         return !nodes.empty();
     }
-    // A*: Euclidean heuristic is admissible (every cost multiplier >= 1); ties broken by node index
     ++stampId_;
     using Item = std::pair<float, int>;
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
     const Vec2 goal = nav_.nodes[size_t(to)].pos;
-    auto h = [&](int i) { return length(nav_.nodes[size_t(i)].pos - goal); };
+    const float eagerness = length(nav_.nodes[size_t(from)].pos - goal) > EXACT_WITHIN ? FAR_EAGERNESS : 1.0f;
+    auto h = [&](int i) { return eagerness * length(nav_.nodes[size_t(i)].pos - goal); };
     g_[size_t(from)] = 0, parent_[size_t(from)] = -1, stamp_[size_t(from)] = stampId_;
     open.push({h(from), from});
     bool found = false;

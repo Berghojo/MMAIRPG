@@ -84,6 +84,8 @@ float levelOf(const StructureDef& house, const StructureStatus& status) {
 
 int severity(StructureState s) { return s == StructureState::Damaged ? 1 : s == StructureState::Heavy ? 2 : s == StructureState::Destroyed ? 3 : 0; }
 
+constexpr float LIGHT_CHANGES_WITHIN = 24;
+
 Vec3 blend(Vec3 a, Vec3 b, float k) { return a + (b - a) * k; }
 }
 
@@ -117,9 +119,9 @@ void Game::restoreEvents() {
 void Game::updateDistricts(float dt) {
     if (!districts_) return;
     districts_->advance(dt);
-    if (authoredMap_.loaded && sectors_.outdated(*districts_, map_.id)) {
-        renderer_->bounceField().invalidate();
+    if (authoredMap_.loaded && sectors_.outdated(*districts_, map_.id) && renderer_->bounceField().release()) {
         sectors_.refresh(authoredMap_.collision, authoredMap_.scene, *districts_, map_.id, map_.spawnY);
+        for (const Vec2 place : sectors_.changed()) renderer_->bounceField().forgetAround(place, LIGHT_CHANGES_WITHIN);
     }
     if (sim_->districtReward() && (!rewardShown_ || rewardAge_ < 0)) {
         rewardShown_ = sim_->districtReward();

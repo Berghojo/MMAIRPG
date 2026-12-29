@@ -423,8 +423,11 @@ struct EnemyState {
 
 constexpr float NO_LEDGE = -1e8f;
 
+class OpenWaySearch;
+
 struct BotCourse {
     std::vector<mm::Vec2> way;
+    std::shared_ptr<OpenWaySearch> search;
     size_t next = 0;
     mm::Vec2 goal;
     float nearest = 1e9f, since = 0, replan = 0, ledge = NO_LEDGE;
@@ -1543,6 +1546,7 @@ private:
     bool targetOnOtherLevel(const Actor& a) const;
     bool edgeAhead(const Actor& a, mm::Vec2 course) const;
     void planWay(Actor& a, mm::Vec2 goal) const;
+    void lookForWay(BotCourse& c) const;
     bool catchUp(Actor& a);
     int siteRoom(mm::Vec2 p) const;
 

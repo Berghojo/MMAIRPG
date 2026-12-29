@@ -46,7 +46,26 @@ BounceField::~BounceField() {
 
 size_t BounceField::slotOf(int x, int z) { return size_t(wrapped(z, COLUMNS)) * COLUMNS + size_t(wrapped(x, COLUMNS)); }
 
-void BounceField::pause() { jobs_.wait(running_); }
+void BounceField::pause() {
+    released_ = true;
+    jobs_.wait(running_);
+    released_ = false;
+}
+
+bool BounceField::release() {
+    released_ = !running_.done();
+    return !released_;
+}
+
+void BounceField::forgetAround(Vec2 place, float radius) {
+    for (size_t k = 0; k < slots_.size(); ++k) {
+        Slot& s = slots_[k];
+        const Vec2 middle{(float(s.x) + 0.5f) * CELL, (float(s.z) + 0.5f) * CELL};
+        if (!s.valid || length(middle - place) > radius) continue;
+        s.valid = false;
+        missing_ = true;
+    }
+}
 
 void BounceField::invalidate() {
     pause();
@@ -84,7 +103,7 @@ void BounceField::moveWindow() {
 }
 
 void BounceField::requestMissing() {
-    if (!missing_ || !running_.done()) return;
+    if (!missing_ || released_ || !running_.done()) return;
     requests_.clear();
     for (int z = cellZ_ - COLUMNS / 2; z < cellZ_ + COLUMNS / 2; ++z)
         for (int x = cellX_ - COLUMNS / 2; x < cellX_ + COLUMNS / 2; ++x)
@@ -100,6 +119,7 @@ void BounceField::requestMissing() {
                       [](const Request& a, const Request& b) { return a.distance2 < b.distance2; });
     for (size_t k = 0; k < count; ++k)
         jobs_.runBackground(running_, [this, r = requests_[k]] {
+            if (released_) return;
             const float x = (float(r.x) + 0.5f) * CELL, z = (float(r.z) + 0.5f) * CELL;
             const BounceColumn column = bakeBounceColumn(*world_, lamps_, suns_, x, z, fallbackGround_);
             const std::lock_guard<std::mutex> lock(mutex_);
@@ -138,10 +158,12 @@ void BounceField::follow(Vec3 centre) {
 
 void BounceField::complete() {
     if (!world_) return;
+    jobs_.hurryBackground(true);
     do {
-        pause();
+        jobs_.wait(running_);
         follow(centre_);
     } while (missing_);
+    jobs_.hurryBackground(false);
 }
 
 void BounceField::bind() const {

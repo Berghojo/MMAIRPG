@@ -906,7 +906,7 @@ TEST("Wegenetz: zerstoert wird, was am tatsaechlichen Weg steht") {
         }
         std::cout << "        " << game::mapInfo(def.map).key << ": " << ruins << " Ruinen am Weg, " << elsewhere << " abseits\n";
         CHECK(ruins >= 8);
-        CHECK(elsewhere <= 4);
+        CHECK(elsewhere * 10 <= ruins);
         CHECK(ruins < int(def.structures.size()) * 9 / 10);
     }
 }
@@ -1414,6 +1414,21 @@ TEST("Bezirke: wer unter das Wasser des Kanals geraet, wird ans Ufer gespuelt") 
     CHECK(hero().anim.pos.y < -2.0f);
     arena.run(2.0f);
     CHECK_NEAR(hero().anim.pos.y, quay, 1.0f);
+}
+
+TEST("Wegsuche: in Haeppchen gesucht kommt derselbe Weg heraus wie am Stueck") {
+    Arena arena(MapId::Innenstadt);
+    arena.step();
+    const Vec3 from{54.93f, 6.38f, 486.155f};
+    const Vec2 to{59.4f, 472.0f};
+    const std::vector<Vec2> whole = game::findOpenWay(arena.data.collision, from, to);
+    game::OpenWaySearch search(from, to, {});
+    int ticks = 1;
+    while (!search.advance(arena.data.collision, 10)) ++ticks;
+    CHECK(ticks > 1);
+    CHECK(!whole.empty());
+    CHECK_EQ(search.way().size(), whole.size());
+    CHECK(length(search.way().back() - whole.back()) < 0.01f);
 }
 
 TEST("Bezirke: ein Weg findet sich auch, wenn der Held an einer Wand klebt") {

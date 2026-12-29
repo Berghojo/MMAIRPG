@@ -525,6 +525,7 @@ private:
     void finishRepair(int index);
     void soundHammers();
     void applyGoodsChange();
+    void settleGoodsCollision();
     void submitAssembled(const std::string& path, const mm::Mat4& place, float work);
     void submitStreetGoods();
     const StreetGood* brokenMarketGood(size_t structure) const;
@@ -536,6 +537,7 @@ private:
     std::vector<uint8_t> gasLightBroken_;
     MapId goodsMap_ = MapId::Count;
     int goodsRevision_ = 0;
+    std::vector<int> unsettledGoods_;
     void tendTownMood();
     void applyDistrictMood(float dt);
     void advanceWeather(float dt);

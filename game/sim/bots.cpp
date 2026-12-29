@@ -23,7 +23,7 @@ constexpr float LEAP_PATIENCE = 1.2f, LEAP_STEAM = 30.0f, LEAP_CLEARANCE = 0.6f;
 constexpr float TRAPPED_AFTER = 5.0f, TRAPPED_WITHIN = 2.5f, ESCAPE_ATTEMPT = 1.2f;
 constexpr float ESCAPE_TURNS[] = {0.0f, 0.785f, -0.785f, 1.571f, -1.571f, 2.356f, -2.356f, 3.142f};
 constexpr float EDGE_LOOK = 1.6f, EDGE_DROP = 4.0f;
-constexpr int COMPANION_WAY_CELLS = 9000;
+constexpr int COMPANION_WAY_CELLS = 9000, WAY_CELLS_PER_TICK = 300;
 constexpr float COLOSSAL_FIGHT_RANGE = 60.0f, COLOSSAL_SELF_DEFENCE = 5.0f;
 float dist2d(const Actor& a, const Actor& b) { return length(flat(a.anim.pos) - flat(b.anim.pos)); }
 Vec2 norm(Vec2 v) {
@@ -53,10 +53,16 @@ void WorldSim::planWay(Actor& a, Vec2 goal) const {
     if (!authoredCol_ || authoredCol_->empty()) return;
     OpenWayLimits limits;
     if (a.id != actors_[0].id) limits.mostCells = COMPANION_WAY_CELLS;
-    a.course.way = findOpenWay(*authoredCol_, a.anim.pos, goal, limits);
-    a.course.next = 0;
+    a.course.search = std::make_shared<OpenWaySearch>(a.anim.pos, goal, limits);
     a.course.replan = a.anim.time + COURSE_REPLAN;
     a.course.since = a.anim.time;
+}
+
+void WorldSim::lookForWay(BotCourse& c) const {
+    if (!c.search || !c.search->advance(*authoredCol_, WAY_CELLS_PER_TICK)) return;
+    c.way = c.search->way();
+    c.next = 0;
+    c.search.reset();
 }
 
 bool WorldSim::targetOnOtherLevel(const Actor& a) const {
@@ -75,6 +81,7 @@ bool WorldSim::edgeAhead(const Actor& a, Vec2 course) const {
 Vec2 WorldSim::botCourse(Actor& a, Vec2 goal) {
     BotCourse& c = a.course;
     if (stalled(a, goal) || (c.way.empty() && targetOnOtherLevel(a))) planWay(a, goal);
+    lookForWay(c);
     const Vec2 me = flat(a.anim.pos);
     while (c.next < c.way.size() && length(c.way[c.next] - me) < WAY_POINT_REACH) ++c.next;
     if (c.next < c.way.size()) return norm(c.way[c.next] - me);
@@ -84,6 +91,7 @@ Vec2 WorldSim::botCourse(Actor& a, Vec2 goal) {
     if (!edgeAhead(a, course)) return course;
     if (a.anim.time < c.replan) return {0, 0};
     planWay(a, goal);
+    lookForWay(c);
     return c.way.empty() ? Vec2{0, 0} : norm(c.way.front() - me);
 }
 
