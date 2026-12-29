@@ -61,6 +61,8 @@ private:
     void resetDummy();
     void carryHurled(float dt);
     void prepareConditions(SkillEffects& fx);
+    void stretchThreadBefore(SkillEffects& dummy);
+    void ripen(SkillEffects& dummy);
     void actInArmor(PlayerInput& in);
     bool answers(TriggerEvent event) const;
     bool awaitsRescue();

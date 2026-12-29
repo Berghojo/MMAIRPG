@@ -1476,6 +1476,18 @@ void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, Ab
             if (vfx == AbilityVfx::GroundCrack && cls == ClassId::Bollwerk) b.add(EffectKind::GroundCrack, {}, reach * 0.78f, progress).alpha = 0.72f;
             else b.add(EffectKind::Star, {0, 0.55f, 0}, std::min(0.65f + 0.12f * reach, 1.15f), progress).alpha = 0.68f;
             return;
+        case TriggerEffect::Shade:
+            b.burst(Element::Shadow, {0, CHEST * anchor.scale, 0}, 1.1f, progress).alpha = 0.85f;
+            return;
+        case TriggerEffect::Thread:
+            b.burst(Element::Frost, {0, 0.6f, 0}, 0.6f, progress).alpha = 0.8f;
+            return;
+        case TriggerEffect::Tighten:
+            for (const float lean : {1.3f, -1.3f}) b.slash(2.2f, 2.8f, lean, CHEST, progress).alpha = 0.85f;
+            return;
+        case TriggerEffect::Kindle:
+            b.burst(Element::Fire, {0, CHEST * anchor.scale, 0}, 0.9f, progress).alpha = 0.85f;
+            return;
     }
 }
 
@@ -2014,6 +2026,7 @@ BodyCondition bodyCondition(const Actor& a) {
     c.nanites = a.fx.nanites.active();
     c.venom = a.fx.venom, c.notches = a.fx.notches, c.pressure = a.fx.pressure;
     c.gusts = a.fx.gusts, c.cuts = a.fx.cuts, c.petals = a.fx.petals;
+    c.kindled = a.fx.kindle > 0 && a.fx.bleedTime > 0, c.ripe = a.fx.ripe;
     c.shielded = a.slot >= 0 && a.fx.armorTime <= 0 && (a.fx.shield > 0 || a.fx.guardTime > 0 || a.fx.parryBy != 0);
     c.untouchable = a.ability.active() && evading(a);
     if (c.shielded) c.shell = effectPalette(classDef(a.cls).skills[0].id);
@@ -2064,10 +2077,28 @@ void appendElementalCondition(const BodyCondition& condition, float time, const 
     }
 }
 
+void appendBladeElementCondition(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
+    if (!condition.kindled) return;
+    constexpr int TONGUES = 4;
+    const float tall = anchor.scale, hot = condition.ripe ? 1.6f : 1.0f;
+    Brush b{elementPalette(Element::Fire), anchor, out};
+    for (int k = 0; k < TONGUES; ++k) {
+        const float turn = TURN * float(k) / TONGUES + time * 0.9f;
+        EffectShape& tongue = b.add(EffectKind::Flame, around(turn, 0.36f * tall, (0.35f + 0.3f * float(k % 2)) * tall), 0.16f * tall * hot, 0.3f);
+        tongue.height = 0.55f * tall * hot, tongue.alpha = 0.75f, tongue.seed = 0.31f * float(k);
+    }
+    if (!condition.ripe) return;
+    const float beat = std::fmod(time * 1.8f, 1.0f);
+    b.add(EffectKind::Shockwave, {}, 0.95f * tall, beat).alpha = 0.9f;
+    EffectShape& ring = b.add(EffectKind::Orbit, {0, FLOURISH_CHEST * tall, 0}, 0.7f * tall, 0.3f);
+    ring.span = float(Element::Fire) + CLOSED_RIBBON, ring.height = 0.16f * tall, ring.alpha = 0.95f, ring.yaw = time * 3.0f;
+}
+
 void appendCondition(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
     constexpr float SHELL_AGE = 0.6f;
     const float tall = anchor.scale;
     appendElementalCondition(condition, time, anchor, out);
+    appendBladeElementCondition(condition, time, anchor, out);
     if (condition.wound != AbilityId::None) {
         Brush b{woundPalette(condition.wound), anchor, out};
         for (int k = 0; k < 4; ++k) {
@@ -2225,6 +2256,9 @@ float flourishLife(BodyFlourish kind) {
         case BodyFlourish::Ruptured: return 0.45f;
         case BodyFlourish::CutsOpen: return 0.5f;
         case BodyFlourish::PetalGone: return 0.4f;
+        case BodyFlourish::ShadeStrikes: return 0.45f;
+        case BodyFlourish::ThreadSnaps: return 0.3f;
+        case BodyFlourish::BurntOut: return 0.6f;
         case BodyFlourish::Collapsed: return 0.7f;
         case BodyFlourish::Flashed: return 0.32f;
     }
@@ -2348,6 +2382,26 @@ void appendFlourish(BodyFlourish kind, const EffectAnchor& anchor, Vec3 by, floa
         case BodyFlourish::PetalGone: {
             Brush b{elementPalette(Element::Nature), anchor, out};
             b.burst(Element::Nature, {0, CHEST * anchor.scale, 0}, 0.8f * anchor.scale, t).alpha = 0.8f;
+            return;
+        }
+        case BodyFlourish::ShadeStrikes: {
+            Brush b{elementPalette(Element::Shadow), anchor, out};
+            b.slash(1.8f * anchor.scale, 2.8f, 0.5f, CHEST, t).alpha = 0.9f;
+            b.slash(1.8f * anchor.scale, -2.8f, -0.5f, CHEST, t).yaw = anchor.yaw + PI;
+            b.add(EffectKind::Shockwave, {}, 2.2f, t).alpha = 0.7f;
+            return;
+        }
+        case BodyFlourish::ThreadSnaps: {
+            Brush b{elementPalette(Element::Frost), anchor, out};
+            b.burst(Element::Frost, {0, 0.8f * anchor.scale, 0}, 0.8f * anchor.scale, t);
+            b.add(EffectKind::Shockwave, {}, 0.7f, t).alpha = 0.6f;
+            return;
+        }
+        case BodyFlourish::BurntOut: {
+            Brush b{elementPalette(Element::Fire), anchor, out};
+            b.burst(Element::Fire, {0, CHEST * anchor.scale, 0}, 2.2f, t);
+            b.add(EffectKind::Shockwave, {}, 3.0f, t).alpha = 0.9f;
+            b.smoke(0.8f, t, elementColours(Element::Fire).tone, 4, 0.5f);
             return;
         }
         case BodyFlourish::Ruptured: {

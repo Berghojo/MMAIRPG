@@ -76,7 +76,8 @@ const NameTable<TriggerEvent> TRIGGER_EVENTS{
     {"heal", TriggerEvent::Heal}, {"zone_tick", TriggerEvent::ZoneTick}, {"zone_end", TriggerEvent::ZoneEnd}, {"warded", TriggerEvent::Warded}, {"saved", TriggerEvent::Saved}, {"pulse", TriggerEvent::Pulse},
     {"deployed", TriggerEvent::Deployed}, {"hooked", TriggerEvent::Hooked}, {"tether_beat", TriggerEvent::TetherBeat}, {"tether_end", TriggerEvent::TetherEnd}, {"ride_end", TriggerEvent::RideEnd}, {"spotted", TriggerEvent::Spotted}, {"laid", TriggerEvent::Laid}, {"passive", TriggerEvent::Passive}, {"riddled", TriggerEvent::Riddled}, {"crashed", TriggerEvent::Crashed}, {"blast_jump", TriggerEvent::BlastJump}, {"zone_strike", TriggerEvent::ZoneStrike}, {"field_collapsed", TriggerEvent::FieldCollapsed},
     {"ruptured", TriggerEvent::Ruptured}, {"collapsed", TriggerEvent::Collapsed}, {"poison_death", TriggerEvent::PoisonDeath}, {"slammed", TriggerEvent::Slammed},
-    {"gale", TriggerEvent::Gale}, {"severed", TriggerEvent::Severed}, {"petal_lost", TriggerEvent::PetalLost}};
+    {"gale", TriggerEvent::Gale}, {"severed", TriggerEvent::Severed}, {"petal_lost", TriggerEvent::PetalLost},
+    {"shade_struck", TriggerEvent::ShadeStruck}, {"thread_cut", TriggerEvent::ThreadCut}, {"burnt_out", TriggerEvent::BurntOut}};
 const NameTable<ImpactWeight> WEIGHTS{{"quick", ImpactWeight::Quick}, {"finisher", ImpactWeight::Finisher}, {"ultimate", ImpactWeight::Ultimate}};
 const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"burst", TriggerEffect::Burst}, {"volley", TriggerEffect::Volley}, {"chain", TriggerEffect::Chain}, {"mend", TriggerEffect::Mend}, {"shield", TriggerEffect::Shield},
@@ -88,7 +89,8 @@ const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"overclock", TriggerEffect::Overclock}, {"nanites", TriggerEffect::Nanites}, {"blood_bond", TriggerEffect::BloodBond},
     {"melt", TriggerEffect::Melt}, {"weaken", TriggerEffect::Weaken}, {"bond", TriggerEffect::Bond}, {"undying", TriggerEffect::Undying},
     {"notch", TriggerEffect::Notch}, {"venom", TriggerEffect::Venom}, {"erupt", TriggerEffect::Erupt}, {"pressure", TriggerEffect::Pressure}, {"vent", TriggerEffect::Vent}, {"flash", TriggerEffect::Flash},
-    {"gust", TriggerEffect::Gust}, {"sever", TriggerEffect::Sever}, {"petal", TriggerEffect::Petal}, {"scatter", TriggerEffect::Scatter}};
+    {"gust", TriggerEffect::Gust}, {"sever", TriggerEffect::Sever}, {"petal", TriggerEffect::Petal}, {"scatter", TriggerEffect::Scatter},
+    {"shade", TriggerEffect::Shade}, {"thread", TriggerEffect::Thread}, {"tighten", TriggerEffect::Tighten}, {"kindle", TriggerEffect::Kindle}};
 const NameTable<ModifierCategory> CATEGORIES{
     {"movement", ModifierCategory::Movement}, {"targeting", ModifierCategory::Targeting}, {"projectile", ModifierCategory::Projectile}, {"geometry", ModifierCategory::Geometry},
     {"damage", ModifierCategory::Damage}, {"status", ModifierCategory::Status}, {"deployable", ModifierCategory::Deployable}, {"secondary", ModifierCategory::Secondary},
@@ -325,6 +327,12 @@ AbilityTrigger readTrigger(const JsonReader& in) {
     if ((t.effect == TriggerEffect::Sever || t.effect == TriggerEffect::Scatter) && t.damage <= 0) in.complain("braucht 'damage'");
     if (t.effect == TriggerEffect::Scatter && t.seconds <= 0) in.complain("braucht 'seconds'");
     if (t.on == TriggerEvent::Severed && t.effect == TriggerEffect::Sever) in.complain("verborgene Schnitte duerfen keine neuen legen");
+    if (t.effect == TriggerEffect::Shade && (t.amount <= 0 || t.amount > 1 || t.radius <= 0 || t.seconds <= 0)) in.complain("braucht 'radius', 'seconds' und 'amount' als Anteil bis 1");
+    if (t.effect == TriggerEffect::Thread && (t.damage <= 0 || t.seconds <= 0 || t.radius > 7)) in.complain("braucht 'damage' und 'seconds', 'radius' bis 7");
+    if (t.effect == TriggerEffect::Tighten && t.damage <= 0) in.complain("braucht 'damage'");
+    if (t.effect == TriggerEffect::Kindle && (t.damage <= 0 || t.seconds <= 0 || t.amount <= 0 || t.amount > 3)) in.complain("braucht 'damage', 'seconds' und 'amount' bis 3");
+    if (t.on == TriggerEvent::ShadeStruck && (t.effect == TriggerEffect::Shade || t.effect == TriggerEffect::Strike)) in.complain("der Schatten darf sich nicht selbst rufen");
+    if (t.on == TriggerEvent::ThreadCut && (t.effect == TriggerEffect::Thread || t.effect == TriggerEffect::Tighten)) in.complain("ein Fadenschnitt darf keine neuen Faeden ziehen oder reissen");
     if ((t.effect == TriggerEffect::Zone) != in.has("zone")) in.complain("'zone' gehoert genau zur Wirkung 'zone'");
     return t;
 }

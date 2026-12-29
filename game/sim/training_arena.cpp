@@ -105,6 +105,33 @@ void TrainingArena::prepareConditions(SkillEffects& fx) {
     own.petals = scatters || answers(TriggerEvent::PetalLost) ? MAX_PETALS : 0;
     own.petalTime = LONG_ENOUGH, own.petalSlot = slot_, own.petalFrom = sk.id, own.petalBuild = sk.build;
     performer().fx.gusts = sk.gale > 0 || answers(TriggerEvent::Gale) ? MAX_GUSTS : 0;
+    if (answers(TriggerEvent::ThreadCut)) stretchThreadBefore(fx);
+    if (answers(TriggerEvent::BurntOut) && report_.casts % 2 == 0) ripen(fx);
+}
+
+void TrainingArena::stretchThreadBefore(SkillEffects& dummy) {
+    constexpr float BEFORE_THE_DUMMY = 0.7f, COMES_FROM = 1.4f, HALF_WIDTH = 2.5f;
+    constexpr float LONG_ENOUGH = 8.0f, BITE = 1.0f;
+    if (&dummy != &sim_->find(targets_[0])->fx) return;
+    const SkillDef& sk = ability();
+    SkillEffects& own = performer().fx;
+    own.threadCount = 2;
+    for (int k = 0; k < own.threadCount; ++k) {
+        const Vec2 at = onGround(DUMMY_AHEAD + BEFORE_THE_DUMMY, k == 0 ? -HALF_WIDTH : HALF_WIDTH);
+        own.threads[size_t(k)] = {{at.x, sim_->ground().height(at.x, at.y, height_), at.y}, LONG_ENOUGH, BITE, ++own.threadSerial, k > 0, slot_, sk.id, sk.build};
+    }
+    dummy.threadSeen = onGround(DUMMY_AHEAD + COMES_FROM, 0);
+    dummy.threadSeenValid = true;
+}
+
+void TrainingArena::ripen(SkillEffects& dummy) {
+    constexpr float LONG_ENOUGH = 8.0f;
+    Actor& victim = *sim_->find(targets_[0]);
+    if (&dummy != &victim.fx) return;
+    victim.hp = FRAIL;
+    dummy.bleedTime = dummy.bleedTick = LONG_ENOUGH, dummy.bleed = 0, dummy.bleedFrom = ability().id, dummy.bleedBy = performer().id;
+    dummy.kindle = 1, dummy.kindleBy = performer().id, dummy.kindleSlot = slot_, dummy.kindleFrom = ability().id, dummy.kindleBuild = ability().build;
+    dummy.ripe = true;
 }
 
 void TrainingArena::resetDummy() {
