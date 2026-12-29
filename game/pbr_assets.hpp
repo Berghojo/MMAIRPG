@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "engine/anim/skeleton.hpp"
+#include "engine/core/jobs.hpp"
 #include "engine/core/vecmath.hpp"
 #include "engine/render/glb_loader.hpp"
 #include "engine/render/mesh.hpp"
@@ -39,6 +40,12 @@ enum class GlbJoints : uint8_t { Humanoid, Own };
 
 class PbrAssetBank {
 public:
+    /** Reads models and decodes pictures on these workers from now on. */
+    void workWith(mm::JobSystem& jobs) { jobs_ = &jobs; }
+    /** Many models at once, in the same order and with the same result as one by one. */
+    void preloadGlbs(const std::vector<std::string>& relPaths, mm::MeshPool& pool, GlbJoints joints = GlbJoints::Humanoid, const std::function<void(float)>& progress = {});
+    /** Loads whatever is still missing and makes it ready to be drawn. */
+    void stock(const std::vector<std::string>& relPaths, mm::MeshPool& pool, mm::PbrMaterialLibrary& lib);
     const UploadedGlb* preloadGlb(const std::string& relPath, mm::MeshPool& pool, GlbJoints joints = GlbJoints::Humanoid);
     /** heroes = false: only the walker and raid boss glbs; bodies, hair, armour and weapons stay on the sculpt path. */
     void preloadAllCharacterAssets(mm::MeshPool& pool, bool heroes);
@@ -61,10 +68,14 @@ public:
     void appendPropPbr(const std::string& relPath, const mm::Mat4& model, bool castsShadow, std::vector<mm::PbrDrawItem>& out) const;
 
 private:
+    const UploadedGlb* adopt(const std::string& relPath, mm::GlbAsset& asset, mm::MeshPool& pool, GlbJoints joints);
+    void uploadNewTextures(mm::PbrMaterialLibrary& lib);
+    void inParallel(int count, const std::function<void(int)>& work) const;
+
+    mm::JobSystem* jobs_ = nullptr;
     std::unordered_map<std::string, UploadedGlb> glbs_;
     std::vector<std::string> order_;
     size_t registered_ = 0;
-    std::unordered_set<std::string> sharedImagesLoaded_;
     std::unordered_set<std::string> missing_;
 };
 

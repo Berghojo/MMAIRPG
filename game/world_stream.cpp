@@ -173,7 +173,7 @@ void WorldStream::load(const AuthoredScene& scene, const TerrainGrid* terrain, M
         for (const AuthoredProp& p : scene.props)
             if (p.visible && seen.emplace(p.glb, true).second) glbs.push_back(p.glb);
     }
-    for (const std::string& g : glbs) bank.preloadGlb(g, pool);
+    bank.preloadGlbs(glbs, pool);
     const UploadedGlb* palette = scene.terrain.palette.empty() ? nullptr : bank.preloadGlb(scene.terrain.palette, pool);
     std::vector<PendingTerrain> pending;
     if (terrain && !terrain->empty() && palette) buildTerrain(*terrain, scene.terrain, palette, pool, pending);

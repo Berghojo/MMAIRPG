@@ -65,8 +65,9 @@ void EnemyView::load(const EnemyCatalog& catalog, std::span<const EnemyDef> comp
     std::vector<std::string> paths;
     for (const EnemyDef& def : catalog.enemies) paths.push_back(def.model);
     for (const EnemyDef& def : companions) paths.push_back(def.model);
-    for (const std::string& path : paths) bank.preloadGlb(path, pool, GlbJoints::Own);
-    for (const EnemyPropDef& prop : catalog.props) bank.preloadGlb(prop.model, pool, GlbJoints::Own);
+    std::vector<std::string> models = paths;
+    for (const EnemyPropDef& prop : catalog.props) models.push_back(prop.model);
+    bank.preloadGlbs(models, pool, GlbJoints::Own);
     for (const std::string& path : paths) {
         const UploadedGlb* glb = bank.find(path);
         Model model = collect(glb);

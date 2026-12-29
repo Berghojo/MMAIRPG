@@ -276,7 +276,7 @@ void TextureStreamer::update(size_t byteBudget) {
         s.uploaded = false;
         s.ok.store(false, std::memory_order_relaxed);
         ++slotCount_;
-        jobs_.run(s.counter, [this, &s] { readChunk(s); });
+        jobs_.runBackground(s.counter, [this, &s] { readChunk(s); });
     }
 }
 

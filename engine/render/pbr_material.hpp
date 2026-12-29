@@ -41,6 +41,7 @@ public:
     PbrMaterialLibrary();
 
     uint32_t uploadTextureRgba(const std::string& cacheKey, int width, int height, const uint8_t* rgba, bool srgb, bool repeat = true);
+    bool hasTexture(const std::string& cacheKey) const { return textureCache_.count(cacheKey) != 0; }
     uint32_t uploadTextureFromMemory(const std::string& cacheKey, const std::vector<uint8_t>& pngBytes, bool srgb, bool repeat = true);
     uint32_t registerMaterial(const GlbMaterial& mat, const std::vector<uint32_t>& imageTextureIds);
     uint32_t registerGlbAssetMaterials(const std::string& assetKey, const GlbAsset& asset, std::vector<uint32_t>& outMaterialIds);

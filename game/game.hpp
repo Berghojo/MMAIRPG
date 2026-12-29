@@ -552,6 +552,8 @@ private:
     void showEvents(float dt);
     void loadEventLooks();
     void preloadEventModels();
+    /** Everything the first picture of a district would otherwise have to wait for. */
+    void stockStage();
     void showEventThing(const WorldEvent& e, const EventPropLook& look, const EventThing& thing, int key, float dt);
     void showEventCrew(const EventPropLook& look, const EventThing& thing, uint32_t seed, bool threatened, bool moving);
     void showHelpingHand(const WorldEvent& e, const EventPropLook* look);

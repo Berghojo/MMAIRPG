@@ -1,6 +1,7 @@
 #include "engine/gfx/gl.hpp"
 
 #include <cstdio>
+#include <initializer_list>
 
 namespace mm::gl {
 
@@ -15,6 +16,17 @@ const char* load(ProcLoader loader) {
     MM_GL_FUNCTIONS(MM_GL_LOAD)
 #undef MM_GL_LOAD
     return nullptr;
+}
+
+void compileShadersInParallel(ProcLoader loader) {
+    using MaxShaderCompilerThreads = void(MM_APIENTRY*)(GLuint count);
+    constexpr GLuint AS_MANY_AS_POSSIBLE = 0xFFFFFFFFu;
+    for (const char* name : {"glMaxShaderCompilerThreadsKHR", "glMaxShaderCompilerThreadsARB"}) {
+        const auto setThreads = reinterpret_cast<MaxShaderCompilerThreads>(loader(name));
+        if (!setThreads) continue;
+        setThreads(AS_MANY_AS_POSSIBLE);
+        return;
+    }
 }
 
 void enableDebugOutput() {

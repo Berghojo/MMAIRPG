@@ -305,6 +305,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Tests: `tests/test.hpp` mini framework – `TEST("…") { CHECK(…); CHECK_EQ(a,b); CHECK_NEAR(a,b,eps); }`,
   registered automatically; put them in test_core / test_engine / test_game by layer.
 - No single frame may stall: long searches run over several ticks (`OpenWaySearch`, `NODES_SEARCHED_PER_TICK` in npc.cpp), long work goes to `JobSystem::runBackground` (half of the workers, low priority) and nobody waits for it.
+  `parallelFor` waits behind everything queued with `JobSystem::run`, so file reads and other work without a deadline in the running game belong into `runBackground`. Many models at once go through `PbrAssetBank::preloadGlbs` / `stock` (read in parallel), never one by one.
+  Shaders compile in the background: `Shader` reports errors on first use or in `Shader::proveAll()` (end of loading), so create them early and use them late.
   `--bildzeiten <csv>` writes the time of every frame and pass: look for spikes there, not at the average.
   Models a fight may need are loaded with the map (`preloadEventModels`, `openStreetGoods`, `prepareDistrictModels`), never on first sight; `MeshPool` keeps spare room so a late piece does not upload everything again.
 - Hot paths: no per-frame heap allocations in the renderer; prefer GPU-driven paths (compute

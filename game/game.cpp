@@ -8,6 +8,7 @@
 #include <cmath>
 #include <optional>
 #include <cstdio>
+#include <future>
 #include <random>
 #include <cstdlib>
 #include <filesystem>
@@ -129,9 +130,15 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     using clock = std::chrono::steady_clock;
     const auto t0 = clock::now();
     startTime_ = t0;
+    pbrBank_.workWith(jobs_);
     font_ = std::make_unique<Font>(fontDirectory(), &jobs_);
     LoadingScreen loading(window_, *font_, opts_.startMap, opts_.loadingPicture);
     loading.step("Stadtplan", 0.03f);
+    auto undercity = std::async(std::launch::async, [seed = opts_.seed] {
+        MapPlan above = planMap(MapId::Industriebezirk, seed);
+        DungeonLayout below = planUndercity(above, seed);
+        return std::pair{std::move(above), std::move(below)};
+    });
     if (!loadAuthoredMap(opts_.startMap, opts_.seed, map_, authoredMap_))
         throw std::runtime_error(fmt("Bearbeitete Bezirkskarte fehlt fuer %s", mapInfo(opts_.startMap).name));
     city_ = map_.city;
@@ -181,9 +188,9 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     buildRaidBossMeshes();
     if (!useCustomPbrCharacters_) reserveHeroBanks();
     {
-        const MapPlan indPlan = planMap(MapId::Industriebezirk, opts_.seed);
-        hf_ = indPlan.hf;
-        dungeon_ = planUndercity(indPlan, opts_.seed);
+        auto [above, below] = undercity.get();
+        hf_ = above.hf;
+        dungeon_ = std::move(below);
         buildDungeonView();
         hf_ = map_.hf;
         anchorDungeon();
@@ -238,6 +245,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     camFocus_ = sim_->player().anim.pos;
     rebuildNpcsForMap();
     installMapLighting();
+    stockStage();
+    Shader::proveAll();
     std::printf("Bezirk: %s (%zu Objekte, %zu Aufzuege)\n", map_.info().name,
                 authoredMap_.scene.props.size(), map_.elevators.size());
 
@@ -1014,6 +1023,7 @@ void Game::switchMap(MapId target, int arrivalElevator) {
     sim_->changeMap(&map_, hasDungeon_ ? &dungeon_ : nullptr, arrival, yaw, arrivalY);
     rebuildNpcsForMap();
     installMapLighting();
+    stockStage();
     minimap_ = std::make_unique<Minimap>(jobs_, hf_, city_, dungeon_, renderer_->uiQuad(), &authoredMap_.collision, districtExtent());
     camFocus_ = sim_->player().anim.pos + Vec3{0, 1.55f, 0};
     camYaw_ = yaw + PI;
