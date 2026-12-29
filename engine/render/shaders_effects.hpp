@@ -346,7 +346,6 @@ vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed
 R"(
 vec2 burstEnergy(int element, vec2 c, float age, float seed) {
   if (element == WIND) element = STEAM;
-  if (element == WATER) element = BLOOD;
   float r = length(c), angle = atan(c.x, c.y), spread = 1.0 - pow(1.0 - age, 3.0), left = 1.0 - smoothstep(0.35, 1.0, age);
   float flash = exp(-r * r * 26.0) * (1.0 - smoothstep(0.0, 0.35, age)) * 1.3, rim = 1.0 - smoothstep(0.75, 1.0, r);
   if (element == STORM) {
@@ -375,6 +374,16 @@ vec2 burstEnergy(int element, vec2 c, float age, float seed) {
     float wisps = smoothstep(0.32, 0.84, warped(c * 3.8 + vec2(seed * 13.0, age * 2.2), 1.4)) * smoothstep(0.08, 0.45, r) * smoothstep(spread, spread * 0.2, r);
     float billow = smoothstep(0.28, 0.82, warp + 0.35 - r * 0.92) * 0.52;
     return vec2((ring * 0.72 + wisps * 0.42 + billow) * left + flash * 0.55, (billow * 0.65 + ring * 0.2) * left) * rim;
+  }
+  if (element == WATER) {
+    float swell = warped(c * 2.1 + vec2(seed * 9.0, -age * 0.8), 1.5) - 0.5;
+    float front = spread * (0.76 + 0.34 * swell), behind = front - r;
+    float wave = exp(-pow(behind * (behind < 0.0 ? 22.0 : 5.5), 2.0));
+    float second = exp(-pow((r - front * 0.55) * 9.0, 2.0)) * 0.45;
+    float froth = fxNoise(vec2(angle * 9.0 + seed * 7.0, r * 16.0 - age * 6.0)) * 0.6 + fxNoise(c * 24.0 + seed * 5.0) * 0.4;
+    float crest = exp(-pow(behind * 15.0, 2.0)) * smoothstep(0.35, 0.7, froth);
+    float web = pow(1.0 - abs(2.0 * warped(c * 4.2 + vec2(age * 0.9, seed * 11.0), 1.1) - 1.0), 7.0) * smoothstep(0.0, 0.18, behind);
+    return vec2((wave * 0.42 + second * 0.4 + crest * 0.85 + web * 0.3) * left + flash * 0.35, (wave * 0.6 + crest * 0.6 + web * 0.2) * left) * rim;
   }
   if (element == QUAKE) {
     const float CHUNKS = 19.0;
