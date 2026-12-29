@@ -80,6 +80,13 @@ struct Quat {
             b = {-b.x, -b.y, -b.z, -b.w};
             d = -d;
         }
+        return towards(a, b, d, t);
+    }
+
+    static Quat slerpAsGiven(Quat a, Quat b, float t) { return towards(a, b, a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w, t); }
+
+private:
+    static Quat towards(Quat a, Quat b, float d, float t) {
         if (d > 0.9995f) {  // nlerp
             Quat r{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t};
             const float l = std::sqrt(r.x * r.x + r.y * r.y + r.z * r.z + r.w * r.w);

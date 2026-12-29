@@ -93,10 +93,14 @@ README.md (German) describes features and architecture; this file covers how to 
   (replaces `lightPauldron` for that style). Pieces that wrap a limb (`knee_cop`, `knee_cop_gear`, `bracer_lamed`) are
   authored around a cylinder of radius `NOMINAL_LIMB_RADIUS` (0.05) on the bone's Y axis (`mm_kit.limb_point`);
   `emitWrappedArmourAsset` keeps each vertex's angle and height and moves it onto the real limb (`wrapAroundLimb`).
-- Figure proportions are idealised (about 8 heads: small head, long legs, V-shaped lean torso, after Aion 2, not the stockier concept
-  sheet): `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
-  sculpt (`FigureProportions`, humanbody.cpp; also `LONGER_NECK_*`, and `girth` of `speciesFigure` = how slender); `heightScale()` makes up for the shorter torso.
-  Tall, slender figures with a visible neck are wanted, stocky ones look like dwarves. After a change refit the grab poses (`MM_TUNE_GRAB=1`, `MM_TUNE_OFFHAND=1` with mm_tests "Werkzeug"). Garments are authored on bodies
+- Body shapes of all races and both sexes follow `docs/concept/koerper_ruestungsbasis.png`: broad, strong men with thick arms and a narrow waist, athletic women with slim waist and round hips, very broad dwarves, slender elves, ratfolk with large paws. The figures
+  keep the game's underwear instead of the clothes in the picture, so armour sits close to the body. Heads are small, legs long: `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
+  sculpt (`FigureProportions`, humanbody.cpp; also `LONGER_NECK_*`, and `speciesFigure`: stature, girth, head, torso length, thickness of the limbs, size of the feet); `heightScale()` makes up for the shorter torso.
+  `SpeciesFigure` also holds arm length and thickness (`ArmFigure`: arms move rigidly with the shoulder, never widen their joints sideways), hand size, trunk depth,
+  waist (men only) and foot length; `footSizeOf(Species)` must be asked by everything that wraps a foot (`emitFootArmourAsset`). Empty hands hang half closed (`RELAXED`, hand_grip.hpp). Judge outlines by measuring:
+  the reference and our figure at the same height side by side, front and side view.
+  With `MM_HUMAN_BODY_SHAPE` set, bodies are exported neutral (no race shape) for the sculpt.
+  After a change refit the grab poses (`MM_TUNE_GRAB=1`, `MM_TUNE_OFFHAND=1` with mm_tests "Werkzeug"). Garments are authored on bodies
   exported with `<dir>/authoring.mhc` (same sculpt, unscaled), so their heights do not move with the proportions. Class faces are the
   slider sets `SCHUETZE_FACE` / `SCHUETZIN_FACE` (characters.cpp) plus per-class `*_TRAITS`, on top of `sculpt_face_*`, whose strokes (`FaceBrush`) are placed in
   millimetres from the nose tip (lips about -31/-34, chin -60, brows +50); judge them with
@@ -122,14 +126,17 @@ README.md (German) describes features and architecture; this file covers how to 
   `tools/blender/heads/` on the digital clay `tools/blender/mm_clay.py`, written as `assets/models/heads/<name>.mmh` plus the painted faces
   `head_paint.dds` (texture unit **26**; `v_uv.x >= 2` marks a carved head and names its layer). `game/content/carved_head.*` puts them on the body
   (`hasCarvedHead`), welds the neck to the skin, cuts hair under hats and binds the living face: eyelids are own shells, the lips are cut open, each vertex
-  carries its share of the jaw. The older MakeHuman/sculpted heads, face sliders, `face_paint.dds` and strip hair below are only the fallback when an `.mmh` is missing.
+  carries its share of the jaw. The heads are carved after frontal pictures, so `HeadDepth` (carved_head.cpp) moves the face forward and the skull back at load; what sits on the head goes along through `deepenHeadgear`.
+  `head_paint.dds` holds one mirrored half per face and must be clamped at its edge (`GpuTexture::clampToEdge`): repeating it draws a dark line down the middle of distant faces.
+  `hair_tousled` is a CC0 model by another author (`heads/sources/README.md`, `imported_hair.py`): up close its own surface is drawn, farther levels are cast from clay. Take only files whose own header and source page both say CC0.
+  The older MakeHuman/sculpted heads, face sliders, `face_paint.dds` and strip hair below are only the fallback when an `.mmh` is missing.
   Judge faces next to the sheet in frontal view: `--studio --nackt --turnaround --showcase 15 --look elf-w --camera 0,4,0.8` (names `{mensch,elf,zwerg}-{w,m}`,
   `ratte[-w]`, `automat[-w]`, plus `/BOB` for a hairstyle or beard). Elves and dwarves share the human body (`hasHumanBody`, `speciesFigure`).
-- All five races stand on the same MakeHuman body (`speciesFigure`: stature, girth, head), so clothes and class sets fit everyone. Ratfolk are drawn as fur
+- All five races stand on the same MakeHuman body (`speciesFigure`), so clothes and class sets fit everyone. Ratfolk are drawn as fur
   (`paintFur`, shaders_mesh.hpp; bare hands and feet in vertex byte r) and get tail and claws, automatons get rigid brass plates over the drawn-in rubber body:
   `assets/models/bodies/{ratfolk,automaton}_{m,f}.mmh` from `tools/blender/bodies/races.py` (panels in `plates.py`), placed by `game/content/carved_body.*`, which
   moves every vertex with the nearest skin of its bone. Rebuild them after every change of `human.mhc` (steps in races.py), or the plates stand off the arms. Any race in any class outfit:
-  `--volk ratte|automat-w|zwerg-m|... --showcase <0..9> [--set ...]`. The women's base underwear is a sports top and shorts (`tools/bake_underwear.py`).
+  `--volk ratte|automat-w|zwerg-m|... --showcase <0..9> [--set ...]`. The base underwear is a sports top and shorts for women, plain short trunks for men (`tools/bake_underwear.py`). Automatons have smooth dome heads with narrow glowing eyes.
 - Default look is art style H "Handgemalt" (`handPaintedStyle`, art_style.cpp): bodies, armour, clothes, weapons and plants are painted alike: smooth
   rounded forms, soft light steps, painted metal, light edges and dark creases instead of photo detail. `handPainted()`, `shadePainted`, `brushTone`
   and `paintedSky` live in glsl.hpp, `paintMaterial` (materials 0 to 3) in shaders_mesh.hpp; `shade()` switches on its own, so vegetation
@@ -146,7 +153,7 @@ README.md (German) describes features and architecture; this file covers how to 
   Under a hood the flat `hair_combed_back` shows, under a hat `hair_cropped` replaces it (`hairUnderHeadwear`, carved_head.cpp).
   The underwear is baked on the looks `mensch-w` / `mensch-m` (`bake_underwear.py`); its edge band is only simplified in the farthest LOD, or the edges turn wavy.
   Ratfolk and automatons wear only the shaft of a boot (`leaveFeetBare`, characters.cpp), headgear grows with the ratfolk's head (`RAT_HEADGEAR`). Painted gear gets
-  its tooled relief, grime, worn edges and darker legs in `paintMaterial` / `paintTooling` (shaders_mesh.hpp). Compare with the sheet from a distance
+  its tooled relief, grime, worn edges and darker legs in `paintMaterial` / `paintTooling` (shaders_mesh.hpp). The relief of the photo-scanned cloth, leather and metal (`assets/textures/manifest.json`, CC0) also bends the light on painted gear (`paintTooling`, fades out with distance). Compare with the sheet from a distance
   (`--camera 8,4,5`, `--gezogen` puts the weapons in the hands); close cameras distort. `messing_cleaver` is the Klinge's curved dagger (weapons keep the `messing_` prefix like the other sets).
 - Three more sets per class follow `docs/concept/set_{kupfer,koenigsgold,nachtstahl}.png` (`outfits/set_themes.py`, `MM_PIECES=nacht.klinge.coat,...`; assets
   `{kupfer,koenig,nacht}_<class>_<piece>_{m,f}`, items `IT_{COPPER,ROYAL,NIGHT}_*`). `game/content/class_sets.*` holds their palette, headgear and
@@ -183,10 +190,11 @@ README.md (German) describes features and architecture; this file covers how to 
   cross-section scaling, relax; authored for the left side, mirrored) to reference bodies exported with only the
   skeleton proportions (`--proportions`), and writes `assets/models/bodies/human.mhc` (offsets per render vertex plus
   shoulder inset and arm length per gender; preferred over `assets/human/concept_fit.mhc`, `MM_HUMAN_BODY_SHAPE`
-  overrides, `humanBodyShapePath`) and `human_{female,male}.blend` (reference and concept shape keys). The female bust
-  is modelled on a flat-chested reference (`f_flat`, slider 5 = 0): the mound is pressed onto a fitted ribcage and
-  each breast rises from it as a height field along the smoothed normal (`breast_height`: base from the 2nd to the 6th
-  rib, nipple about 17 cm below the sternal notch, flatter upper pole, fuller lower pole, little hang). The trapezius
+  overrides, `humanBodyShapePath`) and `human_{female,male}.blend` (reference and concept shape keys). The anatomy comes from two CC0 bodies
+  (`bodies/sources/README.md`): `borrow_form` (`borrowed_form.py`) lays our skin onto their surface, head, hands and feet stay ours; then the strokes in
+  `human.py` add muscle and an hourglass. The seat is laid onto a measured side outline (`WOMANS_SEAT`, `MANS_SEAT`: height, depth): one curve out of the
+  small of the back, fullest low down, round into the thigh; never just inflate it, that makes a shelf. After any change of the bodies refit every garment
+  (`outfits/civil_reference.py <mm_charview>`, then all `outfits/set_*.py`, `relic_sets.py`, `civil_*.py`; about 10 min on 6 cores), or thighs poke through the coats. The trapezius
   and deltoid strokes in `shoulders()` set the shoulder line for both genders. The muscle relief is hand-laid too: `tools/blender/bodies/muscles.py` places strokes on
   the bind skin and writes `assets/models/bodies/human_muscles.json` (`tools/blender/mm_relief.py`). Judge against
   the concept sheet and the masks, then rebake underwear and muscle relief (assets/human/README.md). Body tests only
@@ -432,7 +440,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Water that groups must avoid is `assets/maps/<map>/water.json` (`tools/extract_map_water.py`; rerun after map changes).
 - Every enemy and titan moves in its own way. `assets/anims/enemies/<enemy>.json` -> `game/sim/enemy_motion.*`: one hand-keyed clip per ability plus `ruhe`, `gang`, `treffer`, `alarm` (format in docs/GEGNER.md). The `SkillAnim` still sets the timing,
   the clip only the look; a new enemy or ability needs its clip (tested, as is that no two are alike). Look at all of them with `--gegner <enemy|faction> --gegner-animation streifen`. Spawn and stagger are shared.
-  `assets/anims/titans/<titan>.json` -> `game/content/titan_motion.*`: key times in seconds around the blow at 0, later slams `SLAM_GAP` apart (district_defs.hpp). Slow and heavy: long wind-up, hard arrival, long settling. Look with `--titanprobe <degrees>[,<metres>[,<rise 0..1>]]`.
+  `assets/anims/titans/<titan>.json` -> `game/content/titan_motion.*`: key times in seconds around the blow at 0, later slams `SLAM_GAP` apart (district_defs.hpp). Slow and heavy: long wind-up, hard arrival, long settling. Look with `--titanprobe <degrees>[,<metres>[,<rise 0..1>]]`; `--titanbild` shows the titan alone on a plain background.
   Every titan attack has its own picture: `assets/effects/titans/<titan>.json` -> `game/content/titan_effects.*` (pure, tested): layers that gather at the striking piece (`quelle`, `sammeln`), a carrier (`geschoss`: falls or is thrown,
   lands exactly at the blow), `einschlag`, `dauer` for lasting areas, `funken`. `Telegraph::attack` names the attack, `StrikeWatch` notices the blow when its warning vanishes, `game/titan_strikes.cpp` draws. The orange warnings stay on top as the only
   sign of danger. A new attack needs its entry (tested). Look with `--titanprobe 12,24,0.32 --titanschlag <attack|alle>`.
@@ -447,7 +455,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Look with `--studio --gegner all --gegner-animation todesstreifen` and `--titanprobe 25,230,0.12 --titanbewegung tod`. A new enemy or titan needs all of it (tested).
 - Nothing moves as one block. `game/sim/loose_body.*` lies on top of every pose of heroes and enemies: the hips lead the chest, wrists trail and whip through, collarbones go along with the arm (`FollowThrough`, stepped in `stepAnimation`), who stands ready breathes,
   shifts weight and makes small gestures (`readyLife`), and no held pose stands still (`heldPoseLife`). Arms and head of an enemy clip come a little late (`lateBy`), pieces of a titan too, with a shudder after the blow (`looseShiftAt`); at the blow itself all are on time.
-  Townsfolk postures bring their own life (`npc_anim.cpp`). Measure with `MM_STEIF=1 mm_tests "der Steifheit"` (share of time frozen, how alike all joints move, joints that never move) before keying more by hand.
+  Townsfolk postures bring their own life (`npc_anim.cpp`). An arm raised overhead blends into a clip along the way it is raised (`armWithClip`), never by the shortest turn, which would flip it. Measure with `MM_STEIF=1 mm_tests "der Steifheit"` (share of time frozen, how alike all joints move, joints that never move) before keying more by hand.
 - Smoke burns: a `rauch` layer with `hitze` 0..1 is a fireball that cools to smoke (`EffectShape::span` negative, `smokeFire` in EFFECT_FS), `treibt` carries a layer outwards in units (negative = drawn in), `farbe: staub` is street dust. Build blows from
   fire, smoke, dust and cracks; bright bands, stars and gears in the air look cheap (only the clock titan keeps its gears).
 - What ordinary enemies strike down has pictures too: `assets/effects/enemies/<faction>.json` (`loadFoeLook`: `kreis`, `ring`, `kegel`, each `sammeln` at the enemy, `einschlag`, `funken`), drawn by `game/foe_strikes.cpp` when a warning runs out. A new faction needs its file (tested).
@@ -456,6 +464,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `gang` follows the steps of two-legged titans (`TitanScene::stride`). Look with `--titanprobe 25,150,0.12 --titanbewegung haltung|<clip>`. The staff of the archbishop and the sphere of the admiral are rigid with the arm: turn those arms little.
 - Titan models: `sheet()` in `titan_kit.py` puts bolts and riveted panels on large armour plates and embroidered hems on large cloth by itself. They follow `docs/concept/titan_*.png` closely: no horns, fangs, spikes or glares, the user called that cartoonish.
   Their surfaces are painted by `titan_textures.py` (`titan_<surface>_*`), faces are shaped in `titan_faces.py`, garments hang through `titan_cloth.py` (`_HANG` = how freely a vertex swings, `letCoatsHang` in glb_loader.cpp).
+  A script that calls `build(..., worn=True)` (so far the warden) also bakes masks into the vertex colour (`titans/worn_masks.py`: edges, hollows, streaks); models with a `COLOR_0` get worn bronze and iron from `wearColossus` (shaders_pbr.hpp, `PBR_WORN`), all others keep `wearFigure`. The byte `wind` holds `_HANG` and `ao` holds `_AO`, so masks travel in `v_masks`.
   What makes them look huge is fine, sensible detail at human size (`ladder`, `railing`, `hatch`, `gauge`, `hose`, `louvres`, `ornament` on a cloth). Metals stay below 0.5 metallic, or they turn black in the game. Remeasure the outlines afterwards.
 - A titan's fight (`district_world.*`, `colossal_sim.cpp`, `titan_trial.cpp`): it can lose only `stationShare` of its health at one stop (`EncounterStatus::floor`), then it marches on. Stops alternate between fights and event stops
   (`trialsAt`, `beginTrial`): there nothing hurts it directly, the event at the stop does (`trialShare`), won or not after at most `TRIAL_SECONDS`. The last stop (`LAST_STAND_SHARE`) is always a fight. When its guards are down it kneels in place for `openSeconds`.
@@ -527,7 +536,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `shellT` >= the layer cell (Layer::finish enforces it) or surface nets folds them into holes.
   Judge changes with `--showcase all --camera 0,6,4.2` (lineup) and `--showcase <n> --camera 15,-2,0.5` (face); the Potato bench's dungeon/boss scenes show their cost.
 - Fighter locomotion and idles are hand-keyed clips (`tools/blender/anims/action/*.py` -> `assets/anims/action_*.mmc`,
-  loaded in `clip_anim.cpp`, Quaternius clips as fallback). Playback follows `walkPhase`; the cadence table in
+  loaded in `clip_anim.cpp`, Quaternius clips as fallback). Women have standing and walking clips of their own (`action_*_w`, `CharacterState::feminine`,
+  `humanoidClips(feminine)`; both in the same script): men stand and swing wide, women carry the weight on one hip, sway and set their feet closer to the middle line (`tracked`). Playback follows `walkPhase`; the cadence table in
   `anim_layers.cpp` sets the stride, so keep a gait clip's `Doppelschritt` (test 'Laufzyklen analysiert', `MM_ANIM_PROBE=1`)
   close to speed / cadence. Judge motion without a GPU: `mm_charview --archetype N --motion <m/s>,<drawn>,<yaw>,<from>,<step>[,<speed before>]
   --out x.png` shows four moments with the in-game animator.

@@ -410,4 +410,4 @@ def foot(p):
 if __name__ == "__main__":
     build({"warden_body": body, "warden_bough_left": lambda p: branch(p, 1), "warden_bough_right": lambda p: branch(p, -1), "warden_lantern": lantern,
            "warden_arm_left": lambda p: upper_arm(p, 1), "warden_arm_right": lambda p: upper_arm(p, -1), "warden_hand_left": lambda p: forearm(p, 1), "warden_hand_right": lambda p: forearm(p, -1),
-           "warden_leg_thigh": thigh, "warden_leg_shin": shin, "warden_leg_foot": foot})
+           "warden_leg_thigh": thigh, "warden_leg_shin": shin, "warden_leg_foot": foot}, worn=True)

@@ -28,6 +28,7 @@ struct GlbMaterial {
     GlbAlphaMode alphaMode = GlbAlphaMode::Opaque;
     float alphaCutoff = 0.5f;
     bool doubleSided = false;
+    bool vertexMasks = false;
     GlbShadingModel shadingModel = GlbShadingModel::Standard;
     uint32_t hideBodyMask = 0;
     int baseColorTex = -1;

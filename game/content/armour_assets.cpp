@@ -56,6 +56,12 @@ bool emitArmourAsset(Sculptor& S, const std::string& name, int bone, int side, c
     return emitPlaced(S, name, bone, side, roles, [&](mm::Vec3 p) { return bind.transformPoint(p * scale); });
 }
 
+bool emitFootArmourAsset(Sculptor& S, const std::string& name, int bone, int side, const MaterialRoles& roles) {
+    const mm::Mat4& bind = S.B[size_t(bone)];
+    const FootSize size = S.mh ? footSizeOf(S.look.species) : FootSize{};
+    return emitPlaced(S, name, bone, side, roles, [&](mm::Vec3 p) { return bind.transformPoint({p.x * size.across, p.y, p.z * size.along}); });
+}
+
 bool emitWrappedArmourAsset(Sculptor& S, const std::string& name, int bone, int side, const MaterialRoles& roles, const Loft& limb) {
     const mm::Mat4& bind = S.B[size_t(bone)];
     return emitPlaced(S, name, bone, side, roles, [&](mm::Vec3 p) { return wrapAroundLimb(limb, bind.transformPoint(p)); });

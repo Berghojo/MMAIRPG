@@ -61,7 +61,7 @@ struct Args {
     std::string districtPhase;
     float worldTempo = 1;
     float ruin = -1, smash = 0;
-    bool rehearse = false;
+    bool rehearse = false, titanAlone = false;
     float rehearseYaw = 35, rehearseMetres = 200, rehearseRise = 0.06f;
     std::string rehearseStrike, rehearseMovement;
     bool noSave = false;
@@ -141,6 +141,7 @@ void usage() {
         "  --zerschlagen <Meter>     Strasseninventar im Umkreis zerschlagen; Stadtbewohner flicken es\n"
         "  --titanprobe <grad>[,<meter>[,<hoehe 0..1>]]  Titan spielt alle Angriffe nacheinander, Kamera so weit um ihn gedreht (mit --bezirksphase encounter)\n"
         "  --titanbewegung <name>  mit --titanprobe: nur diese Bewegung (ruhe, gang, wut, tod, sieg ...) oder haltung = alle ausser den Angriffen\n"
+        "  --titanbild               mit --titanprobe: der Titan allein vor einfarbigem Hintergrund\n"
         "  --titanschlag <angriff|alle>  mit --titanprobe: echte Angriffe mit Effekten und Warnflaechen statt der Bewegungen allein\n"
         "  --zerstoerung <0..1>      Bauwerke des Bezirks so weit beschaedigen (Vorschau)\n"
         "  --titan <bezirk>          mit --simulate arena-titan: der Titan dieses Bezirks statt des eigenen\n"
@@ -334,6 +335,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--weltzeit") a.worldTempo = float(std::atof(val().c_str()));
         else if (k == "--zerschlagen") a.smash = float(std::atof(val().c_str()));
         else if (k == "--titanprobe") a.rehearse = std::sscanf(val().c_str(), "%f,%f,%f", &a.rehearseYaw, &a.rehearseMetres, &a.rehearseRise) >= 1;
+        else if (k == "--titanbild") a.titanAlone = true;
         else if (k == "--titanschlag") a.rehearseStrike = val();
         else if (k == "--titanbewegung") a.rehearseMovement = val();
         else if (k == "--zerstoerung") a.ruin = float(std::atof(val().c_str()));
@@ -582,6 +584,7 @@ int main(int argc, char** argv) {
         if (args.ruin >= 0) game.setStructureDamage(args.ruin);
         if (!args.rehearseStrike.empty()) game.sim().keepHeroUnharmed(true), game.rehearseStrikes(args.rehearseStrike);
         if (args.rehearse) game.rehearseTitan(args.rehearseYaw, args.rehearseMetres, args.rehearseRise), game.rehearseMovement(args.rehearseMovement);
+        if (args.titanAlone) game.portrayTitan();
         if (!args.districtPhase.empty() && !game.showDistrictPhase(args.districtPhase)) {
             std::fprintf(stderr, "Unbekannte Bezirksphase '%s' (normal|escalation|encounter|aftermath|reconstruction|restored)\n", args.districtPhase.c_str());
             return 2;

@@ -103,6 +103,7 @@ public:
 
     void upload(int level, int layer, gl::GLenum format, gl::GLenum type, const void* data, int w = 0, int h = 0) const;
     void generateMips() const { gl::GenerateTextureMipmap(id_); }
+    void clampToEdge() const;
     void bind(unsigned unit) const { gl::BindTextureUnit(unit, id_); }
     void bindImage(unsigned unit, gl::GLenum access, int level = 0) const;
     gl::GLuint id() const { return id_; }

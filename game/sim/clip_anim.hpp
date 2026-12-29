@@ -42,8 +42,9 @@ struct HumanoidClips {
     bool hasLocomotion() const;
 };
 
-const HumanoidClips& humanoidClips();
-HumanoidClips analyseHumanoidClips(mm::ClipSet set);
+/** Men and women stand, walk and run with clips of their own; everything else and the clip numbers are the same in both sets. */
+const HumanoidClips& humanoidClips(bool feminine = false);
+HumanoidClips analyseHumanoidClips(mm::ClipSet set, bool feminine = false);
 bool clipAnimationEnabled();
 void setClipAnimationEnabled(bool enabled);
 

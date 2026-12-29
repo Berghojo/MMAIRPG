@@ -113,6 +113,11 @@ GpuTexture& GpuTexture::operator=(GpuTexture&& o) noexcept {
     return *this;
 }
 
+void GpuTexture::clampToEdge() const {
+    gl::TextureParameteri(id_, gl::TEXTURE_WRAP_S, gl::GLint(gl::CLAMP_TO_EDGE));
+    gl::TextureParameteri(id_, gl::TEXTURE_WRAP_T, gl::GLint(gl::CLAMP_TO_EDGE));
+}
+
 void GpuTexture::upload(int level, int layer, gl::GLenum format, gl::GLenum type, const void* data, int w, int h) const {
     if (!w) w = std::max(1, d_.width >> level);
     if (!h) h = std::max(1, d_.height >> level);

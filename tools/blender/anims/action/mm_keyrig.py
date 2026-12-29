@@ -94,6 +94,12 @@ def gait(pelvis_keys, torso_keys, head_keys, left_arm, left_foot, planted):
     }
 
 
+def tracked(foot_keys, beside):
+    """The same step with the planted foot `beside` metres from the middle line."""
+    shift = beside - foot_keys[0][1][0]
+    return [(phase, (x + shift, *rest)) for phase, (x, *rest) in foot_keys]
+
+
 def fcurves_of(obj):
     action, slot = obj.animation_data.action, obj.animation_data.action_slot
     return action.layers[0].strips[0].channelbag(slot).fcurves

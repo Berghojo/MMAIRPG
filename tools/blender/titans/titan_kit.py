@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "structures"))
 
 import bpy  # noqa: E402
 import sector_kit  # noqa: E402
+import worn_masks  # noqa: E402
 from mathutils import Euler, Matrix, Vector  # noqa: E402
 from sector_kit import city_kit  # noqa: E402
 import titan_plates  # noqa: E402
@@ -146,6 +147,7 @@ class Titan(sector_kit.Sector):
         super().__init__(name, "intact")
         self.name = name
         self.panelled = True
+        self.worn = False
         self.hanging = Hanging()
 
     @contextlib.contextmanager
@@ -852,12 +854,23 @@ class Titan(sector_kit.Sector):
                         dark += 1 - distance / DARKENS_WITHIN
                 vert[layer] = 1 - (1 - LEAST_LIGHT) * min(1.0, dark / len(around) * 1.35)
 
+    @property
+    def EXPORT_EXTRAS(self):
+        return {"export_vertex_color": "ACTIVE", "export_all_vertex_colors": False} if self.worn else {}
+
+    def painted(self, objects):
+        if self.worn:
+            worn_masks.paint(objects)
+
     def save(self):
         import bmesh
 
         for bm in self.parts.values():
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.004)
             bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.001)
+            if self.worn:
+                bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+                worn_masks.refine(bm)
         self.hanging.weigh(self.parts)
         self.shade()
         city_kit.hero.OUT_DIR = OUT_DIR
@@ -897,9 +910,10 @@ def glide(table, v):
     return y0 * (1 + 2 * t) * (1 - t) ** 2 + slope(k) * span * t * (1 - t) ** 2 + y1 * t * t * (3 - 2 * t) + slope(k + 1) * span * t * t * (t - 1)
 
 
-def build(pieces):
+def build(pieces, worn=False):
     wanted = [a for a in sys.argv[1:] if a in pieces] or list(pieces)
     for name in wanted:
         piece = Titan(name)
+        piece.worn = worn
         pieces[name](piece)
         piece.save()

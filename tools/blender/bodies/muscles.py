@@ -16,7 +16,7 @@ from mm_relief import Relief, Surface, write_strokes
 
 MALE, FEMALE = 0, 1
 GAIN = (1.15, 0.9)
-GROOVE_WIDER, GROOVE_SHALLOWER = 1.9, 0.62
+GROOVE_WIDER, GROOVE_SHALLOWER = 2.6, 0.52
 
 
 class Sculptor:
@@ -60,7 +60,7 @@ class Sculptor:
 
 def chest(s):
     t = s.torso
-    s.belly(t(28, 0.67), t(62, 0.72), (0.07, 0.085, 0.075, 0.055), (10.0, 0.0), sharpness=2.5)
+    s.belly(t(28, 0.67), t(62, 0.72), (0.07, 0.085, 0.075, 0.055), (9.0, 0.0), sharpness=2.0)
     s.belly(t(28, 0.8), t(65, 0.82), (0.05, 0.07, 0.03, 0.035), (4.0, 0.0))
     s.groove([t(3, 0.6), t(18, 0.592), t(34, 0.598), t(50, 0.635), t(62, 0.7)], 0.01, (6.0, 0.0))
     s.groove([t(0, 0.56), t(0, 0.72), t(0, 0.87)], 0.008, (3.0, 1.0), mirrored=False)
@@ -73,10 +73,10 @@ def chest(s):
 def abdomen(s):
     t = s.torso
     for centre in (0.53, 0.42, 0.31):
-        s.belly(t(21, centre), t(21, centre + 0.1), (0.03, 0.03, 0.03, 0.036), (5.0, 0.0), sharpness=2.6)
+        s.belly(t(21, centre), t(21, centre + 0.1), (0.042, 0.042, 0.034, 0.040), (2.6, 0.0), sharpness=1.8)
     s.belly(t(18, 0.1), t(18, 0.2), (0.1, 0.07, 0.03, 0.036), (3.0, 1.0), sharpness=2.2)
     s.groove([t(0, -0.05), t(0, 0.2), t(0, 0.4), t(0, 0.58)], 0.006, (2.5, 1.4), mirrored=False)
-    for line, depths in ((0.475, (3.2, 0.6)), (0.365, (3.2, 0.0)), (0.255, (2.6, 0.0))):
+    for line, depths in ((0.475, (2.0, 0.5)), (0.365, (1.8, 0.0)), (0.255, (1.2, 0.0))):
         s.groove([t(1, line), t(14, line - 0.008), t(30, line), t(38, line + 0.015)], 0.007, depths, taper=0.12)
     s.groove([t(38, 0.58), t(40, 0.42), t(37, 0.27), t(28, 0.1), t(12, -0.06)], 0.009, (3.5, 0.8))
     s.groove([t(0, 0.215), t(0, 0.19)], 0.006, (4.5, 3.5), mirrored=False, taper=0.45)

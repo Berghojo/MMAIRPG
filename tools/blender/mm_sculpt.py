@@ -161,6 +161,18 @@ def relax(body, mask, iterations, strength=0.5):
         body.p += (average - body.p) * (strength * mask)[:, None]
 
 
+def evened_out(body, values, passes):
+    i, j = body.edges[:, 0], body.edges[:, 1]
+    count = np.bincount(np.concatenate([i, j]), minlength=len(values)) + 1.0
+    count = count.reshape((-1,) + (1,) * (values.ndim - 1))
+    for _ in range(passes):
+        total = values.copy()
+        np.add.at(total, i, values[j])
+        np.add.at(total, j, values[i])
+        values = total / count
+    return values
+
+
 def landmark_front(body, x_range, y_range):
     """The most forward skin point with |x| and y in the given ranges (the bust apex, the kneecap)."""
     p = body.p

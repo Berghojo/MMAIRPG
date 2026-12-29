@@ -449,6 +449,7 @@ void Game::submitDistrict(float dt) {
     if (!proving_) submitSetPieces(*def, dt);
     const DistrictStatus& status = districts_->status(def->map);
     if (status.phase != DistrictPhase::Encounter && status.phase != DistrictPhase::Aftermath) breaches_.clear(), breachedBody_ = 0;
+    if (portraysTitan()) breaches_.clear();
     for (const Breach& b : breaches_) submitModel(modelPath(b.model), {b.at.x, sim_->floorAt(b.at), b.at.y}, b.at.x, b.size);
     updateFallingPieces(dt);
     submitColossus(*def, dt);
@@ -604,6 +605,7 @@ void Game::submitColossus(const DistrictDef& def, float dt) {
     } else {
         submitTitanBody(c, fight, *boss, dt);
     }
+    if (portraysTitan()) return;
     showTitanStrikes(c, fight, dt);
     showTitanDeath(c, fight);
     showEntranceMoments(c, fight, dt);

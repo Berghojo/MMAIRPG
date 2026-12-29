@@ -186,6 +186,7 @@ public:
     void setWorldTempo(float tempo) { if (districts_) districts_->tempo = tempo; }
     void setStructureDamage(float share);
     void rehearseTitan(float yawDegrees, float metres, float rise);
+    void portrayTitan() { rehearsal_.alone = true; }
     void rehearseStrikes(const std::string& attack);
     void rehearseMovement(const std::string& clip) { rehearsal_.clip = clip; }
     void smashGoodsAround(float metres);
@@ -369,6 +370,7 @@ private:
     bool needsOwnModel(int look) const;
     float heightOf(const Actor& a) const;
     Species speciesOf(const Actor& a) const;
+    bool movesLikeAWoman(const Actor& a) const;
     void restyleHeroes();
     void settleHeroModel();
     LookSubject lookSubject() const;
@@ -669,6 +671,7 @@ private:
         std::optional<mm::Vec3> heroAt;
         std::string clip;
         int frame = 0;
+        bool alone = false;
     };
     static constexpr float REHEARSAL_GAP = 0.8f;
     TitanRehearsal rehearsal_;
@@ -868,7 +871,9 @@ private:
     WorldStream worldStream_;
     bool useCustomPbrCharacters_ = false;
     void applyRenderSettings(const mm::RenderSettings& preset);
-    void applyStudioEnvironment();
+    void applyStudioEnvironment(float cameraYaw);
+    bool portraysTitan() const { return rehearsal_.on && rehearsal_.alone; }
+    void setTitanStudio();
     void cycleArtStyle();
     void applyWorldDetail();
     void applyLightingMode(mm::RenderSettings& rs) const;
@@ -912,6 +917,7 @@ private:
     std::array<Look, size_t(Archetype::Count)> looks_;
     std::array<float, size_t(Archetype::Count)> heights_;  // Appearance::heightScale() per archetype
     std::array<uint8_t, size_t(Archetype::Count)> weapons_{};  // main-hand Weapon per archetype (animation profile)
+    std::array<bool, size_t(Archetype::Count)> feminine_{};
     std::array<Species, size_t(Archetype::Count)> species_{};  // movement style per archetype
     std::array<uint8_t, size_t(Archetype::Count)> offhands_{};  // off-hand item per archetype (shield / second blade)
     DungeonLayout dungeon_;

@@ -425,10 +425,10 @@ void main() {
     float vig = smoothstep(0.05, 0.92, rad);
     vec3 bg = u_studio.rgb * mix(1.32, 0.62, vig) * mix(0.88, 1.08, smoothstep(0.0, 0.85, v_uv.y));
     if (dir.y < -0.002) {
-      float tFloor = (u_focus.y - u_camPos.y) / dir.y;
+      float tFloor = (u_focus.y - u_camPos.y) / dir.y / u_studio.w;
       if (tFloor > 0.1 && tFloor < 45.0) {
-        vec3 fp = u_camPos.xyz + dir * tFloor;
-        vec2 off = fp.xz - u_focus.xz;
+        vec3 fp = u_camPos.xyz + dir * tFloor * u_studio.w;
+        vec2 off = (fp.xz - u_focus.xz) / u_studio.w;
         float distF = length(off);
         float floorMask = smoothstep(26.0, 2.0, distF) * smoothstep(-0.002, -0.06, dir.y);
         vec3 floorCol = u_studio.rgb * mix(1.20, 0.72, smoothstep(0.4, 6.5, distF));

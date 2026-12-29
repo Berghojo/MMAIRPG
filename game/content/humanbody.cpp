@@ -199,7 +199,7 @@ struct Segment {
 constexpr float DEGREE = PI / 180.0f;
 constexpr int FINGERS = 5, PHALANGES = 3;
 constexpr std::array<float, PHALANGES> FINGER_BENDS{47 * DEGREE, 78 * DEGREE, 52 * DEGREE}, THUMB_BENDS{0, 30 * DEGREE, 38 * DEGREE};
-constexpr float FAN_CLOSES = 0.85f, FINGER_FOLLOWS = 0.10f;
+constexpr float FAN_CLOSES = 0.85f, FAN_CLOSED_AT = 0.25f, FINGER_FOLLOWS = 0.10f;
 constexpr Vec3 THUMB_OVER_GRIP{0.90f, -0.30f, 0.22f};
 
 using FingerJoints = std::array<Vec3, PHALANGES>;
@@ -224,7 +224,7 @@ FingerSegments closedFinger(const Segment& hand, const Quat& handFrame, float pa
         const Vec3 across = normalize(Vec3{THUMB_OVER_GRIP.x * palm, THUMB_OVER_GRIP.y, THUMB_OVER_GRIP.z});
         turnFrom(0, Quat::slerp(Quat{}, fromTo(along, across), closed));
     } else {
-        turnFrom(0, Quat::axisAngle({1, 0, 0}, std::atan2(along.z, -along.y) * FAN_CLOSES * closed));
+        turnFrom(0, Quat::axisAngle({1, 0, 0}, std::atan2(along.z, -along.y) * FAN_CLOSES * std::min(1.0f, closed / FAN_CLOSED_AT)));
     }
     const std::array<float, PHALANGES>& bends = thumb ? THUMB_BENDS : FINGER_BENDS;
     const float more = thumb ? 1.0f : 1.0f + FINGER_FOLLOWS * float(finger - 3);
@@ -526,8 +526,13 @@ std::array<float, PART_COUNT> bodyPartShares(const SkinInfluence& skin) {
     return share;
 }
 
+const char* sculptorsBodyShape() {
+    const char* chosen = std::getenv("MM_HUMAN_BODY_SHAPE");
+    return chosen && *chosen ? chosen : nullptr;
+}
+
 std::string humanBodyShapePath() {
-    if (const char* chosen = std::getenv("MM_HUMAN_BODY_SHAPE"); chosen && *chosen) return chosen;
+    if (const char* chosen = sculptorsBodyShape()) return chosen;
     const std::string handMade = modelAssetDir() + "/bodies/human.mhc";
     std::error_code ec;
     if (std::filesystem::exists(handMade, ec)) return handMade;
@@ -579,10 +584,39 @@ void applyConceptFit(std::vector<Vec3>& posed, const std::vector<uint32_t>& body
         if (!moved[v]) posed[v] += head;
 }
 
-constexpr float LONGER_NECK_WOMAN = 0.01f, LONGER_NECK_MAN = 0.028f;
+constexpr float LONGER_NECK_WOMAN = 0.004f, LONGER_NECK_MAN = 0.012f;
+
+struct LimbSegment {
+    Vec3 from, to;
+    int bone = 0;
+    float share = 1;
+    bool growsFromRoot = false;
+};
+
+constexpr float UPPER_ARM_THICKNESS = 1.05f, FOREARM_THICKNESS = 1.15f;
+constexpr float THIGH_THICKNESS = 0.6f, SHIN_THICKNESS = 0.35f, FOOT_THICKNESS = 0.8f;
+constexpr float STRONG_HANDS = 1.25f, ARMS_FOLLOW_GIRTH = 0.68f, HAND_SWELLS_OVER = 0.045f;
+
+struct ArmFigure {
+    Vec3 shoulder, elbow, wrist;
+    float length = 1, thickness = 1;
+
+    Vec3 apply(Vec3 p, Vec3 movedShoulder) const {
+        const Vec3 axis = normalize(wrist - shoulder), rel = p - shoulder;
+        const Vec3 along = axis * dot(rel, axis);
+        return movedShoulder + along * length + (rel - along) * thickness;
+    }
+};
+
+Vec3 thickened(Vec3 p, const LimbSegment& limb, float amount) {
+    constexpr float FULL_BELOW_ROOT = 0.6f;
+    const Vec3 along = limb.to - limb.from, axis = normalize(along), rel = p - limb.from;
+    const float reached = limb.growsFromRoot ? float(mm::smoothstep(0.0f, FULL_BELOW_ROOT * length(along), dot(rel, axis))) : 1.0f;
+    return p + (rel - axis * dot(rel, axis)) * (amount * reached);
+}
 
 struct FigureProportions {
-    float headScale = 1, torsoLength = 1, girth = 1;
+    float headScale = 1, torsoLength = 1, girth = 1, depth = 1, waist = 1, waistDepth = 1;
     float hipY = 0, neckY = 0, neckLonger = 0;
     Vec3 headJoint;
 
@@ -591,15 +625,32 @@ struct FigureProportions {
 
     Vec3 widened(Vec3 p, float bodyShare) const {
         const float across = 1.0f + (girth - 1.0f) * bodyShare;
-        return {p.x * across, p.y, headJoint.z + (p.z - headJoint.z) * across};
+        return {p.x * across, p.y, headJoint.z + (p.z - headJoint.z) * (1.0f + (girth * depth - 1.0f) * bodyShare)};
+    }
+
+    Vec3 shallowerSeat(Vec3 p) const {
+        constexpr float THIGH_LINE = 0.11f, LOWEST = -0.24f, FULL_FROM = -0.13f, FULL_TO = 0.02f, HIGHEST = 0.16f;
+        const float at = p.y - hipY, broader = std::max(0.0f, 1.0f - 1.0f / (girth * depth));
+        const float seat = float(mm::smoothstep(LOWEST, FULL_FROM, at)) * (1.0f - float(mm::smoothstep(FULL_TO, HIGHEST, at)));
+        return {p.x, p.y, p.z + std::max(0.0f, headJoint.z - p.z - THIGH_LINE) * broader * seat};
+    }
+
+    Vec3 filledWaist(Vec3 p, float torsoShare) const {
+        constexpr float LOWEST = -0.10f, FULLEST = 0.35f, HIGHEST = 0.85f;
+        const float at = (p.y - hipY) / std::max(neckY - hipY, 1e-3f);
+        const float fullness = float(mm::smoothstep(LOWEST, FULLEST, at)) * (1.0f - float(mm::smoothstep(FULLEST, HIGHEST, at)));
+        const float across = 1.0f + (waist - 1.0f) * fullness * torsoShare, through = 1.0f + (waistDepth - 1.0f) * fullness * torsoShare;
+        return {p.x * across, p.y, headJoint.z + (p.z - headJoint.z) * through};
     }
 
     Vec3 apply(Vec3 p, float headShare, float legShare, float armShare, float shoulderY) const {
-        const Vec3 onHead = headJoint + (p - headJoint) * headScale;
-        const Vec3 scaled = p + (onHead - p) * headShare;
         const float torsoShare = std::max(0.0f, 1.0f - legShare - armShare);
+        const Vec3 onHead = headJoint + (p - headJoint) * headScale, filled = filledWaist(shallowerSeat(p), torsoShare);
+        const Vec3 scaled = filled + (onHead - filled) * headShare;
         return widened(scaled + Vec3{0, torsoShift(p.y) * torsoShare + torsoShift(shoulderY) * armShare + std::max(neckRise(p.y) * torsoShare, neckLonger * headShare), 0}, 1.0f - headShare);
     }
+
+    Vec3 shoulderMoved(Vec3 shoulder) const { return widened(shoulder + Vec3{0, torsoShift(shoulder.y), 0}, 1.0f); }
 };
 
 float weightOf(const SkinInfluence& skin, std::initializer_list<int> bones) {
@@ -795,7 +846,7 @@ HumanBody buildHumanBody(const Appearance& look) {
         const Segment hand = seg[std::string("hand") + s];
         for (int f = 1; f <= FINGERS; ++f) {
             const auto phalanx = [&](int k) { return "finger" + std::to_string(f) + "-" + std::to_string(k); };
-            const FingerSegments closed = closedFinger(hand, bindRot.rotation[size_t(rig.upperArm[si])], side == 0 ? -1.0f : 1.0f, f, gripOf(look)[si], {Jf(phalanx(1) + S), Jf(phalanx(2) + S), Jf(phalanx(3) + S)});
+            const FingerSegments closed = closedFinger(hand, bindRot.rotation[size_t(rig.upperArm[si])], side == 0 ? -1.0f : 1.0f, f, sculptorsBodyShape() ? 0.0f : gripOf(look)[si], {Jf(phalanx(1) + S), Jf(phalanx(2) + S), Jf(phalanx(3) + S)});
             for (int k = 1; k <= PHALANGES; ++k) seg[phalanx(k) + s] = closed[size_t(k - 1)];
         }
         // leg chain: the rig's segment lengths so that foot IK stays exact
@@ -867,26 +918,71 @@ HumanBody buildHumanBody(const Appearance& look) {
         refineFace(posed, skin, rig.head, faceAnchors(A, posed), corrective);
 
     FigureProportions figure;
-    const SpeciesFigure species = speciesFigure(look.species);
+    const SpeciesFigure species = sculptorsBodyShape() ? SpeciesFigure{} : speciesFigure(look.species);
     figure.girth = species.girth;
+    figure.depth = species.depth;
+    figure.waist = 1.0f + (species.waist - 1.0f) * gw[1];
+    figure.waistDepth = species.waist;
     figure.headScale = (fit[0].headScale * gw[0] + fit[1].headScale * gw[1]) * species.head;
-    figure.torsoLength = fit[0].torsoLength * gw[0] + fit[1].torsoLength * gw[1];
-    figure.neckLonger = LONGER_NECK_WOMAN * gw[0] + LONGER_NECK_MAN * gw[1];
+    figure.torsoLength = (fit[0].torsoLength * gw[0] + fit[1].torsoLength * gw[1]) * species.torso;
+    figure.neckLonger = sculptorsBodyShape() ? 0.0f : LONGER_NECK_WOMAN * gw[0] + LONGER_NECK_MAN * gw[1];
     figure.hipY = 0.5f * (target[size_t(rig.thigh[0])].y + target[size_t(rig.thigh[1])].y);
     figure.neckY = target[size_t(rig.neck)].y;
     figure.headJoint = target[size_t(rig.head)];
     const float shoulderY = 0.5f * (target[size_t(rig.upperArm[0])].y + target[size_t(rig.upperArm[1])].y);
+    std::array<ArmFigure, 2> armFigures;
+    for (size_t side = 0; side < 2; ++side)
+        armFigures[side] = {target[size_t(rig.upperArm[side])], target[size_t(rig.foreArm[side])], target[size_t(rig.hand[side])], species.arms, 1.0f + (species.girth - 1.0f) * ARMS_FOLLOW_GIRTH};
     for (size_t v = 0; v < posed.size(); ++v) {
         const float legs = weightOf(skin[v], {rig.thigh[0], rig.thigh[1], rig.shin[0], rig.shin[1], rig.foot[0], rig.foot[1]});
         const float arms = weightOf(skin[v], {rig.upperArm[0], rig.upperArm[1], rig.foreArm[0], rig.foreArm[1], rig.hand[0], rig.hand[1]});
-        posed[v] = figure.apply(posed[v], weightOf(skin[v], {rig.head}), legs, arms, shoulderY);
+        const Vec3 onTrunk = figure.apply(posed[v], weightOf(skin[v], {rig.head}), legs, arms, shoulderY);
+        const ArmFigure& arm = armFigures[posed[v].x > 0 ? 0 : 1];
+        posed[v] = arms > 0 ? onTrunk + (arm.apply(posed[v], figure.shoulderMoved(arm.shoulder)) - onTrunk) * arms : onTrunk;
     }
     const Vec3 mouthOnHead = figure.apply((Jf("oris05") + Jf("oris01")) * 0.5f, 1.0f, 0.0f, 0.0f, shoulderY);
     for (int bone : {rig.spine, rig.chest, rig.neck, rig.head, rig.shoulder[0], rig.shoulder[1]})
         target[size_t(bone)].y += figure.torsoShift(target[size_t(bone)].y) + (bone == rig.head ? figure.neckLonger : 0.0f);
-    for (const auto& chain : {rig.upperArm, rig.foreArm, rig.hand})
-        for (int bone : chain) target[size_t(bone)].y += figure.torsoShift(shoulderY);
     for (Vec3& joint : target) joint = figure.widened(joint, 1.0f);
+    for (size_t side = 0; side < 2; ++side) {
+        const ArmFigure& arm = armFigures[side];
+        const Vec3 shoulder = figure.shoulderMoved(arm.shoulder);
+        target[size_t(rig.upperArm[side])] = shoulder;
+        target[size_t(rig.foreArm[side])] = arm.apply(arm.elbow, shoulder);
+        target[size_t(rig.hand[side])] = arm.apply(arm.wrist, shoulder);
+    }
+    if (!sculptorsBodyShape())
+        for (size_t side = 0; side < 2; ++side) {
+            const int foot = rig.foot[side], hand = rig.hand[side];
+            const Vec3 ankle = target[size_t(foot)];
+            const Quat& along = bindRot.rotation[size_t(rig.upperArm[side])];
+            const Vec3 wrist = target[size_t(hand)], down = along.rotate({0, -1, 0}), grip = wrist + along.rotate(gripInPalm(int(side)));
+            for (size_t v = 0; v < posed.size(); ++v) {
+                posed[v] = thickened(posed[v], {ankle, ankle - Vec3{0, 1, 0}, foot}, weightOf(skin[v], {foot}) * (species.feet * STRONG_FEET - 1.0f));
+                const float pastWrist = float(mm::smoothstep(-HAND_SWELLS_OVER, HAND_SWELLS_OVER, dot(posed[v] - wrist, down)));
+                posed[v] += (posed[v] - grip) * (weightOf(skin[v], {hand}) * pastWrist * (species.hands * STRONG_HANDS - 1.0f));
+            }
+        }
+    if (species.limbs != 1.0f) {
+        std::vector<LimbSegment> limbs;
+        const auto between = [&](int upper, int lower, float share, bool growsFromRoot) {
+            limbs.push_back({target[size_t(upper)], target[size_t(lower)], upper, share, growsFromRoot});
+        };
+        for (size_t side = 0; side < 2; ++side) {
+            between(rig.upperArm[side], rig.foreArm[side], UPPER_ARM_THICKNESS, true);
+            between(rig.foreArm[side], rig.hand[side], FOREARM_THICKNESS, false);
+            between(rig.thigh[side], rig.shin[side], THIGH_THICKNESS, true);
+            between(rig.shin[side], rig.foot[side], SHIN_THICKNESS, false);
+            const Vec3 ankle = target[size_t(rig.foot[side])];
+            limbs.push_back({ankle, ankle - Vec3{0, 1, 0}, rig.foot[side], FOOT_THICKNESS});
+        }
+        for (size_t v = 0; v < posed.size(); ++v)
+            for (const LimbSegment& limb : limbs)
+                if (const float share = weightOf(skin[v], {limb.bone}); share > 0) posed[v] = thickened(posed[v], limb, share * limb.share * (species.limbs - 1.0f));
+    }
+    if (species.footLength != 1.0f)
+        for (const int foot : rig.foot)
+            for (size_t v = 0; v < posed.size(); ++v) posed[v].z += (posed[v].z - target[size_t(foot)].z) * (weightOf(skin[v], {foot}) * (species.footLength - 1.0f));
 
     {
         const auto& bones = rig.skel.bones();

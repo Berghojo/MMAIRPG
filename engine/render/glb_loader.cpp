@@ -401,7 +401,7 @@ bool parsePrimitive(const JsonVal& root, const JsonVal& prim, const uint8_t* bin
             const float tl = length(wt);
             mv.tangent = packTangent(tl > 1e-6f ? (wt / tl) : Vec3{1.0f, 0.0f, 0.0f}, sign);
         }
-        Vec4 col = dst.baseColor;
+        Vec4 col{1.0f, 1.0f, 1.0f, dst.baseColor.w};
         if (hasColor) {
             const Vec4 vc = readColorAttr(colAcc, i);
             col = {col.x * vc.x, col.y * vc.y, col.z * vc.z, col.w * vc.w};
@@ -581,6 +581,8 @@ bool parseGlbAsset(const uint8_t* data, size_t size, GlbAsset& out, const std::s
             GlbPrimitive gp;
             if (!parsePrimitive(root, prim, binPtr, binLen, inst.worldXf, out.materials, inst.nodeName, inst.skinIdx, inst.bodyRegion, gp, err, content))
                 return false;
+            if (prim.get("attributes")->get("COLOR_0") && gp.materialIndex >= 0 && size_t(gp.materialIndex) < out.materials.size())
+                out.materials[size_t(gp.materialIndex)].vertexMasks = true;
             if (gp.skinIndex >= 0 && size_t(gp.skinIndex) < out.skins.size()) letCoatsHang(gp, out.skins[size_t(gp.skinIndex)]);
             out.primitives.push_back(std::move(gp));
         }

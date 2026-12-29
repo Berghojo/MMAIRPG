@@ -16,6 +16,7 @@ from civil_kit import cuffs, under_hat
 TRIM, HAIR = 5, 8
 FIXED, BEARD, TAIL = 0, 2, 4
 RACES = (("hair_h_", civil_hair_h.STYLES, c.HUMAN_SKULL), ("hair_e_", civil_hair_e.STYLES, c.ELF_SKULL), ("hair_d_", civil_hair_d.STYLES, d.SKULL), ("mane_r_", civil_manes.STYLES, r.SKULL))
+SOFTENED = {"hair_tousled_hat"}
 SMOOTH = {"hair_h_bun", "hair_h_curls", "hair_e_half_up", "hair_e_swept_braids", "hair_e_crown_bun",
           "hair_d_crest_braid", "hair_d_twin_braids", "hair_d_crown"}
 
@@ -41,7 +42,7 @@ def skull_of(name):
 
 
 def blurs(name):
-    listed = name.startswith(("beard_c_", "auto_")) or skull_of(name) is not None
+    listed = name.startswith(("beard_c_", "auto_")) or name in SOFTENED or skull_of(name) is not None
     return (0, 3, 6, 9) if listed else (0,)
 
 

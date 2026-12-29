@@ -71,6 +71,8 @@ bool hasCarvedHead(const Appearance& look);
  * that marks the painted head. */
 void cutOwnHead(const sculpt::Sculptor& S, mm::MeshData& skin);
 void appendCarvedHead(const sculpt::Sculptor& S, CharacterModel& model, int firstLod, int lastLod);
+/** Hats, hoods and masks follow the depth of the carved head (as far as they hang on the head bone; without skin entirely). */
+void deepenHeadgear(const sculpt::Sculptor& S, mm::MeshData& gear);
 FaceRig carvedFaceRig(const sculpt::Sculptor& S);
 
 enum class CarvedRole { Head, Hair, Beard };

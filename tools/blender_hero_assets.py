@@ -431,6 +431,11 @@ class Builder:
     def uv_scale(self, mat_name):
         return 0.08 if mat_name in ("waterfall", "lava") else 0.22
 
+    EXPORT_EXTRAS = {}
+
+    def painted(self, objects):
+        """A kit may add colours per corner here, right before the export."""
+
     def export(self, filename):
         import json
         import struct
@@ -452,6 +457,7 @@ class Builder:
             bpy.context.scene.collection.objects.link(obj)
             obj.data.materials.append(get_mat(mat_name))
             objs.append(obj)
+        self.painted(objs)
         os.makedirs(OUT_DIR, exist_ok=True)
         out_path = os.path.join(OUT_DIR, filename)
         bpy.ops.export_scene.gltf(
@@ -465,6 +471,7 @@ class Builder:
             export_attributes=True,
             export_materials="EXPORT",
             export_image_format="AUTO",
+            **self.EXPORT_EXTRAS,
         )
         _link_external_textures(out_path)
         fit_masonry.refit(out_path)

@@ -224,6 +224,7 @@ CivilLods garmentPiece(const Sculptor& S, const ClothingDefinition& g, const Reg
         for (auto& [slot, mesh] : fitted) {
             if (shaftOnly) leaveFeetBare(S, mesh);
             if (g.layer == CivilLayer::Head && (S.rat() || S.automaton())) fitHeadgear(S, mesh);
+            if (g.layer == CivilLayer::Head) deepenHeadgear(S, mesh);
             for (MeshVertex& v : mesh.vertices) v.g = roleTag(slot);
             dropUnusedVertices(mesh);
             append(bySurface[size_t(roleSurface(slot, g))], mesh);

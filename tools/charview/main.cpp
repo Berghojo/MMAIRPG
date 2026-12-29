@@ -252,6 +252,7 @@ game::CharacterState motionStart(const game::Appearance& look, const MotionView&
     s.weapon = uint8_t(look.weapon());
     s.offhand = uint8_t(look.offhand());
     s.species = look.species;
+    s.feminine = game::feminineSkin(look);
     s.weaponDrawn = view.drawn;
     s.seed = 11;
     s.velocity = {0, view.speedBefore >= 0 ? view.speedBefore : view.speed};
@@ -400,7 +401,7 @@ int main(int argc, char** argv) {
     if (moving) frames = motionFrames(look, m.skel, motion);
     auto setPose = [&](const std::vector<Mat4>& bones) {
         world = bones;
-        for (size_t b = 0; b < skinning.size(); ++b) skinning[b] = world[b] * m.inverseBind[b];
+        for (size_t b = 0; b < m.inverseBind.size(); ++b) skinning[b] = world[b] * m.inverseBind[b];
         restFace();
         posed = true;
         tris.clear();

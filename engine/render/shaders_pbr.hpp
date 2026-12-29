@@ -139,6 +139,7 @@ out vec3 v_tangent;
 out float v_bitangentSign;
 out vec2 v_uv;
 out vec4 v_color;
+out vec3 v_masks;
 out vec3 v_bindAt;
 out vec3 v_bindNormal;
 out vec3 v_axisX;
@@ -203,6 +204,7 @@ void main() {
   v_bitangentSign = a_tangent.w < 0.0 ? -1.0 : 1.0;
   v_uv = a_uv;
   v_color = a_color;
+  v_masks = vec3(a_color.zw, a_misc.z / 255.0);
   v_bindAt = a_pos;
   v_bindNormal = a_normal.xyz;
   v_axisX = normalize(nm[0]);
@@ -343,6 +345,7 @@ in vec3 v_tangent;
 in float v_bitangentSign;
 in vec2 v_uv;
 in vec4 v_color;
+in vec3 v_masks;
 in vec3 v_bindAt;
 in vec3 v_bindNormal;
 in vec3 v_axisX;
@@ -409,9 +412,26 @@ void wearFigure(inout Surface s) {
   s.rough = mix(s.rough, worn.rough, metal);
   s.N = dentedNormal(s.N, v_bindAt, v_bindNormal, v_axisX, v_axisY, mix(FOE_DENTS, mix(STEEL_IS_SMOOTHER, 1.0, isBrass(s.albedo)), metal));
 }
+const float COLOSSUS_GRAIN = 0.055;
+const vec3 HOLLOW_DIRT = vec3(0.20, 0.155, 0.125), RUBBED_WARM = vec3(1.95, 1.72, 1.42), RUBBED_COLD = vec3(1.75, 1.70, 1.62);
+/** Paints a titan from the masks baked into its model (worn_masks.py): x = unrubbed, y = open to the sky, z = clean. */
+void wearColossus(inout Surface s, vec3 masks) {
+  vec3 at = v_bindAt * COLOSSUS_GRAIN;
+  vec2 p = flattenedPlace(at, v_bindNormal);
+  float broad = wearNoise(p * 5.0 + at.yz * 3.0).x, fine = wearNoise(p * 31.0 + 5.0).x, chips = wearNoise(p * 90.0 + 11.0).x;
+  float metal = smoothstep(0.15, 0.32, s.metal), dull = 1.0 - smoothstep(0.02, 0.20, dot(s.emissive, LUMINANCE));
+  float warm = isBrass(s.albedo);
+  float rubbed = metal * smoothstep(0.30, 0.95, (1.0 - masks.x) + 0.30 * fine + 0.22 * chips) * smoothstep(0.10, 0.55, masks.z);
+  float dirt = dull * smoothstep(0.18, 0.80, 1.0 - masks.z + 0.14 * broad + 0.10 * fine);
+  s.albedo *= 1.0 + metal * (0.16 * broad + 0.08 * fine);
+  s.albedo = mix(s.albedo, s.albedo * mix(RUBBED_COLD, RUBBED_WARM, warm) + 0.012, rubbed);
+  s.albedo *= mix(vec3(1.0), HOLLOW_DIRT, 0.85 * dirt);
+  s.albedo *= mix(1.0, mix(0.55, 1.08, smoothstep(0.15, 0.85, masks.y)), dull);
+  s.rough = clamp(mix(s.rough, mix(0.72, 0.46, rubbed), metal) + 0.12 * dirt, 0.35, 0.95);
+}
 const float PAINT_MIP_BIAS = 4.0;
 const int LOOMING = 2, FOE = 4;
-const uint CLOTH = 4u, LAMP = 8u, EARTH = 16u;
+const uint CLOTH = 4u, LAMP = 8u, EARTH = 16u, WORN = 32u;
 const float TOWN_NORMAL_SHARE = 0.75;
 const float TOWN_ROUGHNESS_FLOOR = 0.62;
 
@@ -661,7 +681,8 @@ void main() {
 
   if (painted && mat.shadingModel != 3u) {
     s.N = facetNormal(N, v_world, style.facet);
-    wearFigure(s);
+    if ((inst.meta.z & LOOMING) != 0 && (mat.flags & WORN) != 0u) wearColossus(s, v_masks);
+    else wearFigure(s);
     vec3 paintedLight, paintedFill;
     shadePainted(s, v_world, 0.0, paintedLight, paintedFill);
     float struck = float((inst.meta.z >> 16) & 255) / 255.0;

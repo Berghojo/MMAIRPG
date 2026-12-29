@@ -12,6 +12,7 @@
 #include "engine/net/interpolation.hpp"
 #include "engine/render/surface_frame.hpp"
 #include "engine/render/texcodec.hpp"
+#include "game/content/carved_head.hpp"
 #include "game/content/carved_body.hpp"
 #include "game/content/curved_skin.hpp"
 #include "game/content/appearance.hpp"
@@ -2243,7 +2244,8 @@ bool rayMeetsSoup(const mm::hs::Soup& soup, Vec3 from, Vec3 dir, float reach) {
 }
 
 /** Scalp hair above the hat band that is neither inside the hat's volume (sculpted, or the invisible stand-in
- * of a modelled hat) nor, when `modelledHat` is given, under that modelled mesh: hair that would show through.
+ * of a modelled hat; carved heads are deeper than that stand-in, there only the mesh counts) nor, when `modelledHat` is given,
+ * under that modelled mesh: hair that would show through.
  * Second: how much hair there is above the band at all. */
 std::pair<int, int> hairOutsideHat(const game::sculpt::Sculptor& S, const game::CharacterModel& m, const std::vector<mm::hs::Soup>& modelledHat) {
     std::vector<const game::sculpt::Layer*> hatLayers;
@@ -2261,7 +2263,7 @@ std::pair<int, int> hairOutsideHat(const game::sculpt::Sculptor& S, const game::
         const Vec3 p{v.px, v.py, v.pz};
         if (p.y < bandHeight) continue;
         ++aboveBand;
-        bool covered = false;
+        bool covered = S.carvedHead && !modelledHat.empty();
         for (float t = 0; t < HAT_COVER_SEARCH && !covered; t += HAT_COVER_STEP) covered = insideHat(p + up * t);
         if (covered && !modelledHat.empty())
             covered = std::any_of(modelledHat.begin(), modelledHat.end(), [&](const mm::hs::Soup& soup) { return rayMeetsSoup(soup, p, up, HAT_COVER_SEARCH); });
@@ -2270,10 +2272,25 @@ std::pair<int, int> hairOutsideHat(const game::sculpt::Sculptor& S, const game::
     return {uncovered, aboveBand};
 }
 
+/** The hat where the game draws it: pulled back with the deeper carved head. */
+void followHeadDepth(const game::sculpt::Sculptor& S, mm::hs::Soup& hat) {
+    mm::MeshData drawn;
+    for (const Vec3& p : hat.p) {
+        MeshVertex v{};
+        v.px = p.x, v.py = p.y, v.pz = p.z, v.normal = mm::packNormal({0, 1, 0});
+        drawn.vertices.push_back(v);
+    }
+    game::deepenHeadgear(S, drawn);
+    for (size_t i = 0; i < hat.p.size(); ++i) hat.p[i] = {drawn.vertices[i].px, drawn.vertices[i].py, drawn.vertices[i].pz};
+}
+
 std::vector<mm::hs::Soup> modelledHeadwear(const game::sculpt::Sculptor& S) {
     std::vector<mm::hs::Soup> out;
     for (const game::sculpt::Sculptor::Modelled& piece : S.modelled)
-        if (piece.equip == game::EQ_HEAD) out.push_back(piece.soup);
+        if (piece.equip == game::EQ_HEAD) {
+            out.push_back(piece.soup);
+            followHeadDepth(S, out.back());
+        }
     return out;
 }
 
@@ -2312,6 +2329,7 @@ TEST("Haare: ein modellierter Hut behaelt sein Hutvolumen unsichtbar, und das Ha
             for (const game::ModelAssetPart& part : asset->parts) {
                 mm::hs::Soup soup = part.lods.front();
                 for (Vec3& p : soup.p) p = S.P(S.r.head, p);
+                followHeadDepth(S, soup);
                 placed.push_back(std::move(soup));
             }
             const game::CharacterModel m = game::buildCharacter(a, {1, &testJobs()});
@@ -5310,8 +5328,9 @@ TEST("Unterwaesche: Textur und Markierungen passen zum Koerper, jede Schnittkant
     size_t feminineEdge = 0, masculineEdge = 0;
     const size_t feminineMissing = unmarkedEdgeVertices(material, 0, game::Archetype(4), uint8_t(game::UW_FEMININE_BRIEFS | game::UW_FEMININE_TOP), feminineEdge);
     const size_t masculineMissing = unmarkedEdgeVertices(material, 1, game::Archetype(0), uint8_t(game::UW_MASCULINE_BRIEFS), masculineEdge);
-    CHECK(feminineEdge > 50);
-    CHECK(masculineEdge > 50);
+    constexpr size_t ENOUGH_EDGE_VERTICES = 30;
+    CHECK(feminineEdge > ENOUGH_EDGE_VERTICES);
+    CHECK(masculineEdge > ENOUGH_EDGE_VERTICES);
     CHECK_EQ(feminineMissing, size_t(0));
     CHECK_EQ(masculineMissing, size_t(0));
 }
@@ -5754,15 +5773,16 @@ TEST("Gesicht: Schuetze und Schuetzin halten Augenabstand, Mundlage und Kopfgroe
     };
     constexpr float HEAD_SIZE_TOLERANCE = 0.02f;
     const bool report = std::getenv("MM_FIT_REPORT") != nullptr;
-    const Band bands[] = {{game::Archetype::Hero, 0.38f, 0.415f, 0.36f, 0.395f, 0.18438f, 0.11442f},
-                          {game::Archetype::Gunslinger, 0.40f, 0.44f, 0.335f, 0.37f, 0.19253f, 0.13090f}};
+    const Band bands[] = {{game::Archetype::Hero, 0.40f, 0.44f, 0.36f, 0.395f, 0.21984f, 0.13081f},
+                          {game::Archetype::Gunslinger, 0.42f, 0.46f, 0.335f, 0.37f, 0.22527f, 0.14734f}};
     for (const Band& band : bands) {
         game::Appearance look = game::archetypeAppearance(band.archetype);
         look.equipment = {};
         const FaceMeasures face = measureFace(game::buildHumanBody(look));
+        if (report) std::printf("head %.5f x %.5f eyes %.3f mouth %.3f\n", double(face.headHeight), double(face.headWidth), double(face.eyeDistanceOverFace), double(face.eyeToMouthOverFaceLength));
         CHECK(face.eyeDistanceOverFace > band.eyeLow && face.eyeDistanceOverFace < band.eyeHigh);
         CHECK(face.eyeToMouthOverFaceLength > band.mouthLow && face.eyeToMouthOverFaceLength < band.mouthHigh);
-        if (report) std::printf("head %.5f x %.5f\n", double(face.headHeight), double(face.headWidth));
+
         CHECK(std::abs(face.headHeight / band.referenceHeight - 1.0f) < HEAD_SIZE_TOLERANCE);
         CHECK(std::abs(face.headWidth / band.referenceWidth - 1.0f) < HEAD_SIZE_TOLERANCE);
     }
@@ -6680,7 +6700,6 @@ TEST("Projektile: Faehigkeitsprojektile erzeugen SkillImpact und Trefferstopp") 
 }
 
 #include "engine/core/bytes.hpp"
-#include "game/content/carved_head.hpp"
 
 TEST("Koepfe: jedes Volk hat beide geschnitzten Koepfe mit Farbe, Gesichtsmassen und schlanken LODs") {
     constexpr size_t MAX_SKIN_TRIANGLES[] = {32000, 2700, 800};

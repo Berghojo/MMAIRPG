@@ -1,10 +1,10 @@
-"""The human body shapes, sculpted by hand on the MakeHuman base body to match docs/concept/schuetze_body_slots.png.
+"""The human body shapes, on the MakeHuman base mesh: the anatomy of the CC0 bodies in
+sources/ (borrowed_form.py), made stronger and curvier by hand.
 
 Reference bodies (bind pose, MakeHuman with only the skeleton proportions below):
     python -I tools/blender/bodies/human.py --proportions <dir>/proportions.mhc
     MM_HUMAN_BODY_SHAPE=<dir>/proportions.mhc build-check/mm_charview --archetype 0 --naked --body-obj <dir>/m/body.obj
     MM_HUMAN_BODY_SHAPE=<dir>/proportions.mhc build-check/mm_charview --archetype 4 --naked --body-obj <dir>/f/body.obj
-    MM_HUMAN_BODY_SHAPE=<dir>/proportions.mhc build-check/mm_charview --archetype 4 --naked --slider 5,0 --body-obj <dir>/f_flat/body.obj
 Run:  python -I tools/blender/bodies/human.py <dir>
 Writes assets/models/bodies/human.mhc (the engine's body shape) and human_{female,male}.blend (reference body as the
 basis shape key, the sculpt as the "concept" key), plus <dir>/authoring.mhc: the same sculpt without HEAD_SCALE and
@@ -13,35 +13,30 @@ import os
 import sys
 
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, "..")]
 
+from borrowed_form import borrow_form
 from mm_sculpt import Body, grab, inflate, landmark_front, limb, relax, smoothstep, torso, torso_centre, write_shape_table
 
 HUMAN_RENDER_VERTICES = 14517
 TORSO = ("pelvis", "spine", "chest")
 TORSO_AND_GIRDLE = TORSO + ("shoulder_l", "shoulder_r", "neck")
-SHOULDER_INSET = {"female": 0.016, "male": 0.054}
+SHOULDER_INSET = {"female": 0.026, "male": 0.020}
 ARM_LENGTH = {"female": 0.93, "male": 0.91}
-HEAD_SCALE = {"female": 0.89, "male": 0.845}
-TORSO_LENGTH = {"female": 0.835, "male": 0.815}
+HEAD_SCALE = {"female": 1.0, "male": 0.97}
+TORSO_LENGTH = {"female": 0.86, "male": 0.87}
 ARMS = ("upperarm_l", "upperarm_r", "forearm_l", "forearm_r")
-NIPPLE_LIFT = 0.028
-NIPPLE_LIFT_REACH = (0.1, 0.1, 0.2)
-BUST_PROJECTION = 0.044
-BUST_UPPER, BUST_LOWER, BUST_MEDIAL, BUST_LATERAL = 0.125, 0.064, 0.086, 0.066
-BUST_PROFILE_EXPONENTS = np.array([[1.50, 1.48], [2.1, 0.72], [1.85, 1.55], [1.8, 1.6]])
-BUST_HANG = 0.042
-BUST_HANG_FROM_TO = (0.4, -0.6)
-BUST_MEDIAL_SHIFT = 0.018
-NORMAL_SMOOTHING_PASSES = 6
-TISSUE_FRONT = (0.1, 0.5)
-FRONT_SMOOTHING_PASSES = 4
-CHEST_TOP_ABOVE_NECK = (-0.01, 0.03)
-MOUND_REACH_ACROSS, MOUND_REACH_DOWN, MOUND_REACH_UP = 0.1, 0.1, 0.12
-MOUND_CORE = 0.6
-RIBCAGE_FIT_HALF_WIDTH = 0.17
-RIBCAGE_FIT_HEIGHTS = (-0.03, 0.3)
+BUST_CENTRE, BUST_RADII = np.array((-0.004, 0.004, -0.045)), np.array((0.105, 0.105, 0.100))
+ELBOW_ABOVE = 0.5
+SEAT_PASSES = 8
+SEAT_ACROSS = ((0.0, 0.02, 0.05, 0.10, 0.14, 0.19), (0.45, 0.75, 1.0, 1.0, 0.6, 0.0))
+WOMANS_SEAT = ((0.74, 0.012), (0.78, 0.006), (0.80, -0.014), (0.82, -0.044), (0.84, -0.065), (0.87, -0.082), (0.90, -0.087), (0.93, -0.080), (0.96, -0.062),
+               (1.00, -0.034), (1.04, 0.000), (1.08, 0.031), (1.11, 0.040))
+MANS_SEAT = ((0.74, -0.016), (0.78, -0.020), (0.80, -0.032), (0.82, -0.050), (0.84, -0.063), (0.87, -0.076), (0.90, -0.079), (0.93, -0.073), (0.96, -0.058),
+             (1.00, -0.034), (1.04, -0.012), (1.08, -0.002), (1.11, -0.003))
 
 
 def not_head(body):
@@ -61,19 +56,6 @@ def throat(body, depth):
     grab(body, (0.0, neck[1] - 0.017, front[2]), (0.04, 0.03, 0.035), (0.0, 0.0, -depth), not_head(body), symmetric=False)
 
 
-def clavicles(body, depth):
-    """Subtle suprasternal notch and infraclavicular hollows so the collarbones catch directional light naturally."""
-    neck, arm = body.joint("neck"), body.joint("upperarm_l")
-    mask = body.weight(TORSO_AND_GIRDLE) * (1.0 - body.weight(ARMS)) * not_head(body)
-    notch_y = neck[1] - 0.055
-    front = landmark_front(body, (0.0, 0.025), (notch_y - 0.02, notch_y + 0.02))
-    grab(body, (0.0, notch_y, front[2]), (0.032, 0.022, 0.035), (0.0, 0.0, -depth * 1.15), mask, symmetric=False)
-    cx = arm[0] * 0.48
-    cfront = landmark_front(body, (cx - 0.02, cx + 0.02), (notch_y - 0.025, notch_y + 0.015))
-    grab(body, (cx, notch_y - 0.015, cfront[2]), (0.052, 0.018, 0.032), (0.0, 0.0, -depth * 0.85), mask)
-    grab(body, (cx, notch_y + 0.012, cfront[2]), (0.058, 0.014, 0.028), (0.0, 0.0, depth * 0.45), mask)
-
-
 def shoulders(body, trapezius_lift, deltoid, neck_slimming):
     """The trapezius rises from the shoulder towards the neck but stays below the jaw, so a neck column shows."""
     neck, arm = body.joint("neck"), body.joint("upperarm_l")
@@ -86,19 +68,10 @@ def shoulders(body, trapezius_lift, deltoid, neck_slimming):
     inflate(body, arm + (0.026, -0.008, 0.0), (0.075, 0.090, 0.075), deltoid, body.weight(ARMS + ("shoulder_l", "shoulder_r", "chest")))
 
 
-def calves(body, back, out, inward):
-    limb(body, "shin_l", "foot_l", [(0.02, 1, 1, 1, 1), (0.22, 1.02, out, back, inward), (0.4, 1.01, out * 0.98, back * 0.97, inward),
-                                    (0.62, 1, 1.01, 1.02, 1.0), (0.85, 1, 1, 1, 1)], ("shin_l",))
-
-
-def arms(body, biceps, triceps, forearm, wrist=1.0):
-    limb(body, "upperarm_l", "forearm_l", [(0.1, 1.0, 1.0, 1.0, 1.0), (0.35, biceps, (biceps + triceps) / 2, triceps, 1.0),
-                                           (0.6, biceps, (biceps + triceps) / 2, triceps, 1.0), (0.85, 1.0, 1.0, 1.0, 1.0)],
-         ("upperarm_l",))
-    limb(body, "forearm_l", "hand_l", [(0.05, 1.0, 1.0, 1.0, 1.0), (0.25, forearm, forearm, forearm, forearm),
-                                       (0.6, (forearm + wrist) / 2, (forearm + wrist) / 2, (forearm + wrist) / 2, (forearm + wrist) / 2),
-                                       (0.9, wrist, wrist, wrist, wrist)],
-         ("forearm_l",))
+def lats(body, amount):
+    """The broad back muscle that spreads from the waist up to the armpit and gives the trunk its V."""
+    arm = body.joint("upperarm_l")
+    inflate(body, (arm[0] - 0.005, arm[1] - 0.150, arm[2] - 0.045), (0.060, 0.130, 0.080), amount, body.weight(("chest", "spine", "shoulder_l", "shoulder_r")))
 
 
 def pectorals(body, amount):
@@ -192,187 +165,97 @@ def abdominals(body, relief):
 
 
 def sculpt_male(body):
-    throat(body, 0.007)
-    shoulders(body, trapezius_lift=0.024, deltoid=0.020, neck_slimming=-0.008)
-    shoulder_line(body, lift=0.050, upper_chest=0.024)
-    clavicles(body, 0.0065)
-    arms(body, biceps=1.24, triceps=1.20, forearm=1.17, wrist=1.02)
+    borrow_form(body, "male")
+    throat(body, 0.004)
+    shoulders(body, trapezius_lift=0.034, deltoid=0.040, neck_slimming=-0.014)
+    shoulder_line(body, lift=0.016, upper_chest=0.012)
+    limb(body, "upperarm_l", "forearm_l", [(0.08, 1.12, 1.20, 1.12, 1.10), (0.32, 1.48, 1.54, 1.46, 1.38), (0.55, 1.52, 1.52, 1.52, 1.40), (0.85, 1.18, 1.22, 1.18, 1.20)],
+         ("upperarm_l",))
+    limb(body, "forearm_l", "hand_l", [(0.05, 1.22, 1.26, 1.22, 1.24), (0.25, 1.44, 1.52, 1.40, 1.46), (0.6, 1.26, 1.28, 1.26, 1.26), (0.9, 1.16, 1.14, 1.16, 1.14)],
+         ("forearm_l",))
     pectorals(body, 0.026)
-    centre = torso_centre(body, TORSO)
-    torso(body, [(0.84, 0.99, 1.02, 0.98), (0.90, 1.00, 1.03, 0.97), (0.96, 0.97, 1.01, 0.95), (1.02, 0.94, 0.96, 0.93), (1.08, 0.94, 0.95, 0.91),
-                 (1.13, 0.98, 0.98, 0.86), (1.18, 1.03, 0.94, 0.80), (1.23, 1.07, 0.85, 0.75), (1.28, 1.09, 0.81, 0.73), (1.33, 1.09, 0.83, 0.76),
-                 (1.38, 1.06, 0.92, 0.84), (1.43, 1.02, 1.0, 0.96)], TORSO, centre)
-    ribs = smoothstep(1.16, 1.24, body.p[:, 1]) * (1.0 - smoothstep(1.40, 1.46, body.p[:, 1]))
-    relax(body, 0.8 * ribs * body.weight(("chest", "spine", "shoulder_l", "shoulder_r")), 9)
-    abdominals(body, 0.005)
-    hip = body.joint("thigh_l")
-    inflate(body, hip + (-0.035, -0.06, -0.12), (0.09, 0.08, 0.07), 0.010, body.weight(TORSO + ("thigh_l", "thigh_r")))
-    limb(body, "thigh_l", "shin_l", [(0.0, 1.01, 0.99, 0.98, 0.93), (0.20, 1.02, 0.96, 0.95, 0.85), (0.38, 1.02, 0.96, 0.94, 0.84), (0.55, 0.99, 0.94, 0.92, 0.82),
-                                     (0.72, 0.95, 0.93, 0.89, 0.81), (0.88, 0.94, 0.97, 0.91, 0.88), (1.0, 0.94, 0.95, 0.93, 0.93)],
-         ("thigh_l",))
-    limb(body, "shin_l", "foot_l", [(0.02, 0.96, 0.96, 0.94, 0.95), (0.20, 1.00, 1.03, 1.08, 1.05), (0.38, 1.00, 0.97, 1.05, 0.97), (0.55, 0.97, 0.90, 0.93, 0.87),
-                                    (0.72, 0.95, 0.91, 0.91, 0.89), (0.90, 0.97, 0.97, 0.97, 0.97)], ("shin_l",))
+    torso(body, [(0.84, 1.08, 1.00, 1.10), (0.92, 1.08, 0.99, 1.12), (1.00, 1.08, 1.00, 1.12), (1.08, 1.08, 0.97, 1.13), (1.14, 1.08, 0.98, 1.14),
+                 (1.22, 1.10, 1.05, 1.15), (1.30, 1.11, 1.08, 1.14), (1.38, 1.08, 1.06, 1.10), (1.43, 1.04, 1.04, 1.06)], TORSO, torso_centre(body, TORSO))
+    lats(body, 0.010)
+    abdominals(body, 0.0016)
+    limb(body, "thigh_l", "shin_l", [(0.0, 1.10, 1.03, 1.12, 1.0), (0.20, 1.28, 1.30, 1.24, 1.10), (0.38, 1.33, 1.45, 1.28, 1.16), (0.55, 1.26, 1.34, 1.22, 1.20),
+                                     (0.74, 1.20, 1.24, 1.16, 1.26), (0.88, 1.12, 1.14, 1.12, 1.18), (1.0, 1.12, 1.14, 1.12, 1.14)], ("thigh_l",))
+    limb(body, "shin_l", "foot_l", [(0.02, 1.12, 1.16, 1.14, 1.16), (0.20, 1.12, 1.40, 1.32, 1.42), (0.38, 1.14, 1.42, 1.34, 1.44), (0.55, 1.16, 1.36, 1.28, 1.36),
+                                    (0.72, 1.20, 1.32, 1.24, 1.32), (0.90, 1.20, 1.30, 1.20, 1.30)], ("shin_l",))
     sculpt_face_male(body)
-    relax(body, junction(body, ("thigh_l", "thigh_r"), body.joint("thigh_l")[1] - 0.15), 10)
+    smooth_junctions(body)
+    glutes(body, MANS_SEAT)
+    hip_front(body, 0.018)
 
 
-def sculpt_female(body, flat_chest):
-    throat(body, 0.0065)
-    shoulders(body, trapezius_lift=0.010, deltoid=0.014, neck_slimming=0.008)
-    clavicles(body, 0.0085)
-    arms(body, biceps=1.12, triceps=1.13, forearm=1.12, wrist=1.03)
-    centre = torso_centre(body, TORSO)
-    torso(body, [(0.86, 1.0, 1.07, 1.03), (0.92, 0.96, 1.10, 1.03), (0.98, 0.95, 1.00, 0.98), (1.04, 0.94, 0.92, 0.95), (1.10, 0.95, 0.92, 0.95),
-                 (1.17, 1.0, 1.04, 1.0), (1.25, 1.0, 1.0, 1.0)], TORSO, centre)
-    glutes(body)
-    limb(body, "thigh_l", "shin_l", [(0.0, 1.0, 1.08, 1.03, 0.98), (0.20, 1.01, 1.09, 1.02, 0.97), (0.44, 0.99, 1.04, 0.99, 0.96),
-                                     (0.68, 0.94, 0.97, 0.94, 0.92), (0.88, 0.94, 0.94, 0.95, 0.92), (1.0, 0.96, 0.95, 0.98, 0.95)],
-         ("thigh_l",))
-    limb(body, "shin_l", "foot_l", [(0.0, 0.95, 0.92, 0.97, 0.92), (0.12, 1.0, 1.0, 1.0, 1.0)], ("shin_l",), fade=0.08)
-    calves(body, back=1.18, out=1.08, inward=1.06)
-    bust(body, flat_chest)
+def smooth_junctions(body):
+    relax(body, junction(body, ("thigh_l", "thigh_r"), body.joint("thigh_l")[1] - 0.15), 8)
+    for elbow in (("forearm_l",), ("forearm_r",)):
+        relax(body, junction(body, elbow, ELBOW_ABOVE), 6)
+
+
+def sculpt_female(body):
+    """An athletic hourglass: full bust, narrow waist, round wide hips and strong thighs."""
+    borrow_form(body, "female")
+    throat(body, 0.004)
+    shoulders(body, trapezius_lift=0.010, deltoid=0.012, neck_slimming=0.004)
+    limb(body, "upperarm_l", "forearm_l", [(0.08, 1.04, 1.08, 1.04, 1.02), (0.32, 1.16, 1.20, 1.14, 1.10), (0.55, 1.18, 1.18, 1.18, 1.10), (0.85, 1.04, 1.04, 1.04, 1.04)],
+         ("upperarm_l",))
+    limb(body, "forearm_l", "hand_l", [(0.05, 1.05, 1.06, 1.05, 1.05), (0.25, 1.12, 1.18, 1.12, 1.14), (0.6, 1.05, 1.06, 1.05, 1.05), (0.9, 1.0, 1.0, 1.0, 1.0)],
+         ("forearm_l",))
+    torso(body, [(0.84, 1.04, 1.26, 1.14), (0.90, 1.05, 1.30, 1.22), (0.96, 1.00, 1.22, 1.20), (1.02, 0.94, 0.98, 1.04), (1.08, 0.86, 0.76, 0.90), (1.14, 0.86, 0.74, 0.88),
+                 (1.20, 0.93, 0.85, 0.94), (1.27, 1.0, 0.98, 1.0), (1.33, 1.0, 1.0, 1.0)], TORSO, torso_centre(body, TORSO))
+    limb(body, "thigh_l", "shin_l", [(0.0, 1.10, 1.32, 1.28, 1.0), (0.18, 1.18, 1.36, 1.34, 1.08), (0.40, 1.20, 1.26, 1.24, 1.14), (0.65, 1.14, 1.14, 1.12, 1.14),
+                                     (0.85, 1.05, 1.05, 1.05, 1.06), (1.0, 1.02, 1.02, 1.02, 1.02)], ("thigh_l",))
+    limb(body, "shin_l", "foot_l", [(0.02, 1.02, 1.02, 1.02, 1.02), (0.20, 1.03, 1.18, 1.20, 1.18), (0.38, 1.03, 1.18, 1.20, 1.18), (0.62, 1.04, 1.10, 1.10, 1.10), (0.88, 1.04, 1.06, 1.05, 1.06)],
+         ("shin_l",))
+    bust(body, 0.048)
     sculpt_face_female(body)
-    relax(body, junction(body, ("thigh_l", "thigh_r"), body.joint("thigh_l")[1] - 0.15), 10)
+    smooth_junctions(body)
+    glutes(body, WOMANS_SEAT)
+    hip_front(body, 0.008)
 
 
-def glutes(body):
-    hip = body.joint("thigh_l")
-    mask = body.weight(TORSO + ("thigh_l", "thigh_r"))
-    grab(body, hip + (-0.04, -0.11, -0.12), (0.085, 0.065, 0.075), (0.0, 0.026, -0.006), mask)
-    inflate(body, hip + (-0.04, -0.03, -0.13), (0.085, 0.075, 0.065), 0.009, mask)
-    inflate(body, hip + (-0.03, -0.15, -0.1), (0.08, 0.05, 0.06), -0.009, mask)
+def hip_front(body, fullness):
+    """Bridges the hollow between the belly and the front of the thigh."""
+    skin = body.weight(TORSO + ("thigh_l", "thigh_r")) * smoothstep(0.0, 0.5, body.normals()[:, 2])
+    grab(body, body.joint("thigh_l") + (0.0, -0.045, 0.09), (0.10, 0.085, 0.09), (0.0, 0.0, fullness), skin)
 
 
-def bust(body, flat_chest):
-    """The bust is modelled on the flat-chested base body (`flat_chest`: its render vertex positions), whose nipple sits
-    where anatomy puts it (about 19 cm below the sternal notch, the nipples about as far apart). Its small mound is
-    pressed onto the ribcage, and each breast is raised from there as a height over the chest wall."""
-    nipple = int(np.argmax(np.where(breast_region(body), body.rest[:, 2], -np.inf)))
-    to_flat_chest(body, flat_chest)
-    ribcage = Ribcage(body, body.p[nipple].copy())
-    level_mounds(body, ribcage, body.p[nipple].copy())
-    lift_nipples(body, ribcage, body.p[nipple].copy())
-    raise_breasts(body, body.p[nipple].copy())
+def back_line(body, heights):
+    """How far back each cheek reaches at each height."""
+    side = np.abs(body.p[:, 0])
+    cheek = (side > 0.035) & (side < 0.125) & (body.weight(ARMS) < 0.05)
+    reach = [body.p[cheek & (np.abs(body.p[:, 1] - y) < 0.014), 2].min() for y in heights]
+    return np.convolve(np.pad(reach, 1, mode="edge"), (0.25, 0.5, 0.25), mode="valid")
 
 
-def lift_nipples(body, ribcage, nipple):
-    """Moves the skin around each nipple up the ribcage to the height of a young, firm breast; the skin above gathers
-    over a long reach so it does not fold."""
-    front = front_of_chest(body)
-    before = body.p[:, :2].copy()
-    for side in (1.0, -1.0):
-        across, rise = body.p[:, 0] - nipple[0] * side, body.p[:, 1] - nipple[1]
-        reach = np.where(rise > 0.0, NIPPLE_LIFT_REACH[2], NIPPLE_LIFT_REACH[1])
-        distance = np.hypot(across / NIPPLE_LIFT_REACH[0], rise / reach)
-        body.p[:, 1] += NIPPLE_LIFT * smoothstep(1.0, 0.0, distance) ** 2 * front
-    body.p[:, 2] += ribcage.depth(body.p[:, :2]) - ribcage.depth(before)
+def glutes(body, outline):
+    """Lays the seat onto a side outline (height, depth): it leaves the small of the back in one curve, is fullest low down
+    and rounds under into the thigh. The two cheeks fall away towards the cleft and the hip."""
+    heights, depths = np.array(sorted(outline)).T
+    fine = np.arange(heights[0], heights[-1], 0.01)
+    wanted = PchipInterpolator(heights, depths)(fine)
+    skin = body.weight(TORSO + ("thigh_l", "thigh_r"))
+    for _ in range(SEAT_PASSES):
+        missing = np.interp(body.p[:, 1], fine, wanted - back_line(body, fine), left=0.0, right=0.0)
+        side = np.abs(body.p[:, 0])
+        across = np.interp(side, SEAT_ACROSS[0], SEAT_ACROSS[1])
+        behind = smoothstep(0.05, 0.6, -body.normals()[:, 2])
+        height = smoothstep(fine[0], fine[0] + 0.04, body.p[:, 1]) * smoothstep(fine[-1], fine[-1] - 0.04, body.p[:, 1])
+        body.p[:, 2] += missing * across * behind * skin * height
+        relax(body, skin * height * smoothstep(0.0, 0.3, -body.normals()[:, 2]), 2)
 
 
-def raise_breasts(body, nipple):
-    """Lifts the skin off the chest wall along its smoothed normal and lets the lower pole hang a little."""
-    front = front_of_chest(body)
-    normal = evened_out(body, body.normals(), NORMAL_SMOOTHING_PASSES)
-    normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-9)[:, None]
-    apex = np.array([max(nipple[0] - BUST_MEDIAL_SHIFT, 0.072), nipple[1], nipple[2]])
-    for side in (1.0, -1.0):
-        height, up = breast_height(body.p, apex * (side, 1.0, 1.0), side)
-        height *= front
-        hang = BUST_HANG * height * smoothstep(*BUST_HANG_FROM_TO, up)
-        body.p += normal * height[:, None] - np.array([0.0, 1.0, 0.0]) * hang[:, None]
-
-
-def breast_height(points, nipple, side):
-    """The breast seen as a height over its base on the chest wall, measured from the nipple. The base reaches from the
-    2nd rib down to the fold at the 6th, and from the edge of the sternum out to the front of the armpit. Along each
-    direction the profile is (1 - r^a)^b: towards the 2nd rib a long, almost straight upper pole that sets in softly;
-    towards the fold the full, round lower pole that turns back into the fold; medially and laterally in between.
-    Returns the height and the relative height above the nipple (negative below it)."""
-    outward = (points[:, 0] - nipple[0]) * side
-    rise = points[:, 1] - nipple[1]
-    across = outward / np.where(outward > 0.0, BUST_LATERAL, BUST_MEDIAL)
-    up = rise / np.where(rise > 0.0, BUST_UPPER, BUST_LOWER)
-    radius2 = np.maximum(across * across + up * up, 1e-12)
-    shares = np.stack([np.maximum(up, 0.0) ** 2, np.minimum(up, 0.0) ** 2, np.minimum(across, 0.0) ** 2,
-                       np.maximum(across, 0.0) ** 2], 1) / radius2[:, None]
-    exponents = shares @ BUST_PROFILE_EXPONENTS
-    radius = np.minimum(np.sqrt(radius2), 1.0)
-    height = BUST_PROJECTION * (1.0 - radius ** exponents[:, 0]) ** exponents[:, 1]
-    return height, up
-
-
-class Ribcage:
-    """The chest wall without breasts: a smooth surface z(x, y) fitted to the front of the chest around the mounds."""
-
-    def __init__(self, body, nipple):
-        self.chest = body.joint("chest")[1]
-        front = front_of_chest(body)
-        x, y = self.relative(body.p[:, :2])
-        around = (front > 0.5) & (mound_share(body.p, nipple) < 0.01) & (x < RIBCAGE_FIT_HALF_WIDTH) & \
-                 (y > RIBCAGE_FIT_HEIGHTS[0]) & (y < RIBCAGE_FIT_HEIGHTS[1])
-        self.coefficients = np.linalg.lstsq(ribcage_basis(x[around], y[around]), body.p[around, 2], rcond=None)[0]
-
-    def relative(self, points):
-        return np.abs(points[:, 0]), points[:, 1] - self.chest
-
-    def depth(self, points):
-        return ribcage_basis(*self.relative(points)) @ self.coefficients
-
-
-def level_mounds(body, ribcage, nipple):
-    """The flat-chested base body still has a small mound per side with its own fold: it is pressed onto the ribcage."""
-    share = mound_share(body.p, nipple) * front_of_chest(body)
-    body.p[:, 2] += share * (ribcage.depth(body.p[:, :2]) - body.p[:, 2])
-
-
-def mound_share(points, nipple):
-    distance = np.min([mound_distance(points, nipple * (side, 1.0, 1.0)) for side in (1.0, -1.0)], axis=0)
-    return smoothstep(1.0, MOUND_CORE, distance)
-
-
-def mound_distance(points, nipple):
-    across, up = points[:, 0] - nipple[0], points[:, 1] - nipple[1]
-    return np.hypot(across / MOUND_REACH_ACROSS, up / np.where(up > 0.0, MOUND_REACH_UP, MOUND_REACH_DOWN))
-
-
-def ribcage_basis(x, y):
-    return np.stack([np.ones_like(x), x * x, x ** 4, y, y * y, y ** 3, x * x * y], 1)
-
-
-def breast_region(body):
+def bust(body, fullness):
+    """Fills the breasts of the borrowed body evenly, so they keep their natural slope above and their fold below."""
     chest = body.joint("chest")
-    x, y = body.rest[:, 0], body.rest[:, 1]
-    return (x > 0.04) & (y > chest[1]) & (y < chest[1] + 0.2)
-
-
-def to_flat_chest(body, flat_chest):
-    flat = np.zeros_like(body.rest)
-    flat[body.welded] = flat_chest
-    body.p += flat - body.rest
-
-
-def front_of_chest(body):
-    """Skin of the chest that faces forward, below the throat and off the arms: where the wall is a height field. Evened
-    out over the neighbours, so a small bump such as the nipple moves along with the skin around it."""
-    below_throat = smoothstep(body.joint("neck")[1] - CHEST_TOP_ABOVE_NECK[0], body.joint("neck")[1] - CHEST_TOP_ABOVE_NECK[1],
-                              body.p[:, 1])
-    torso = body.weight(TORSO_AND_GIRDLE) * (1.0 - body.weight(ARMS))
-    return evened_out(body, smoothstep(*TISSUE_FRONT, body.normals()[:, 2]) * below_throat * torso, FRONT_SMOOTHING_PASSES)
-
-
-def evened_out(body, values, passes):
-    i, j = body.edges[:, 0], body.edges[:, 1]
-    count = np.bincount(np.concatenate([i, j]), minlength=len(values)) + 1.0
-    count = count.reshape((-1,) + (1,) * (values.ndim - 1))
-    for _ in range(passes):
-        total = values.copy()
-        np.add.at(total, i, values[j])
-        np.add.at(total, j, values[i])
-        values = total / count
-    return values
-
-
-def read_positions(obj_path):
-    return np.array([[float(x) for x in line.split()[1:4]] for line in open(obj_path) if line.startswith("v ")])
+    region = (body.p[:, 0] > 0.04) & (body.rest[:, 1] > chest[1]) & (body.rest[:, 1] < chest[1] + 0.2) & (body.weight(ARMS) < 0.1)
+    apex = body.p[np.argmax(np.where(region, body.p[:, 2], -np.inf))]
+    trunk = body.weight(("spine", "chest", "shoulder_l", "shoulder_r"))
+    inflate(body, apex + BUST_CENTRE, BUST_RADII, fullness, trunk)
+    grab(body, apex + BUST_CENTRE, BUST_RADII, (-0.004, 0.012, fullness * 0.35), trunk)
+    relax(body, trunk * smoothstep(1.0, 0.6, np.linalg.norm((np.abs(body.p) * (1, 0, 0) + body.p * (0, 1, 1) - apex) / BUST_RADII, axis=1)), 3)
 
 
 def save_blend(path, body):
@@ -408,7 +291,7 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     female = Body(os.path.join(reference, "f", "body.obj"))
     male = Body(os.path.join(reference, "m", "body.obj"))
-    sculpt_female(female, read_positions(os.path.join(reference, "f_flat", "body.obj")))
+    sculpt_female(female)
     sculpt_male(male)
     write_shape_table(os.path.join(out_dir, "human.mhc"), [(SHOULDER_INSET[name], ARM_LENGTH[name], HEAD_SCALE[name], TORSO_LENGTH[name], body.offsets())
                                                            for name, body in (("female", female), ("male", male))])
