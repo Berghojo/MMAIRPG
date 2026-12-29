@@ -345,6 +345,7 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     a.anim.abilitySide = a.ability.side;
     events_.push_back({CombatEvent::Skill, a.id, a.ability.target, 0, a.anim.pos + Vec3{0, 1.3f, 0}, slot});
     spendWind(a, sk, slot);
+    catchBreeze(a, sk, slot);
     return true;
 }
 
@@ -839,6 +840,11 @@ void WorldSim::updateZones(float dt) {
         if (z.kind == ZoneKind::Judgement) {
             z.sinceTick = 0;
             if (!z.blasted && z.time >= def.fuse) judge(z, *owner, sk);
+            continue;
+        }
+        if (z.kind == ZoneKind::Mushroom) {
+            z.sinceTick = 0;
+            tendMushroom(z, *owner, sk, def);
             continue;
         }
         if (z.kind == ZoneKind::Medic) flyMedic(z, *owner, def, dt);

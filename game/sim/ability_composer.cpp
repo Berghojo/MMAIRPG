@@ -92,6 +92,8 @@ AbilityVfx pictureOf(const AbilityTrigger& t) {
         case TriggerEffect::Sever: return AbilityVfx::CounterArc;
         case TriggerEffect::Petal:
         case TriggerEffect::Scatter: return AbilityVfx::Sparks;
+        case TriggerEffect::Tide: return AbilityVfx::HealRing;
+        case TriggerEffect::Spore: return AbilityVfx::Smoke;
         case TriggerEffect::Erupt:
         case TriggerEffect::Consume:
         case TriggerEffect::Overheat:
@@ -210,7 +212,7 @@ void AbilityComposer::applyStructure(ComposedAbility& out, ModifierTrace& trace,
             t.damage *= balance_.evolvedDamage;
             t.heal *= balance_.evolvedHealing;
             t.vfx = pictureOf(t);
-            if (t.effect == TriggerEffect::Zone) {
+            if (t.effect == TriggerEffect::Zone || t.effect == TriggerEffect::Spore) {
                 if (def.zoneCount >= MAX_EXTRA_ZONES) throw std::length_error(trace.modifier->id + ": zu viele Zonen");
                 ZoneDef zone = o.zone;
                 zone.damage *= balance_.evolvedDamage;
@@ -670,6 +672,10 @@ const char* eventWords(TriggerEvent on) {
         case TriggerEvent::Gale: return "Entladen sich deine Boeen";
         case TriggerEvent::Severed: return "Oeffnen sich verborgene Schnitte";
         case TriggerEvent::PetalLost: return "Faengt eine Bluete einen Treffer ab";
+        case TriggerEvent::Flooded: return "Bringt die Flut viel Leben auf einmal zurueck";
+        case TriggerEvent::Sprouted: return "Sprosst ein Heilpilz";
+        case TriggerEvent::MushroomEaten: return "Isst jemand einen Heilpilz";
+        case TriggerEvent::Zephyr: return "Bei einem Heilsturm";
     }
     return "";
 }
@@ -719,6 +725,7 @@ std::string zoneWords(const ZoneDef& z, bool burns) {
             return "Lichtstrahl " + number(z.radius) + " m, faellt nach " + number(z.fuse) + " s: " + number(z.damage) + " Schaden an Gegnern, " + number(z.heal) + " Heilung fuer Verbuendete";
         case ZoneKind::Medic: name = "Sanitaetsdrohne, fliegt zum am schwersten Verletzten,"; break;
         case ZoneKind::Coil: name = "Teslaspule, zwischen zwei Spulen springen Blitze,"; break;
+        case ZoneKind::Mushroom: return "Heilpilz mit " + number(z.heal) + " Heilung fuer den Ersten, der ihn braucht";
         case ZoneKind::None: break;
     }
     std::string words = std::string(name) + " " + number(z.radius) + " m, " + number(z.life) + " s";
@@ -794,6 +801,13 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
         case TriggerEffect::Sever: words += "verborgener Schnitt mit " + number(t.damage) + " Schaden" + within(); break;
         case TriggerEffect::Petal: words += number(float(t.count)) + (t.count > 1 ? " Blueten" : " Bluete"); break;
         case TriggerEffect::Scatter: words += "alle Blueten fliegen auf Gegner, " + number(t.damage) + " Schaden je Treffer"; break;
+        case TriggerEffect::Tide:
+            words += percent(t.amount) + " % des eben verlorenen Lebens kehren zurueck" + within();
+            if (t.damage > 0) words += ", Gegner erleiden " + number(t.damage) + " Schaden";
+            break;
+        case TriggerEffect::Spore:
+            words += "Spore mit " + number(t.damage) + " Schaden je s fuer " + number(t.seconds) + " s, springt " + number(float(t.count)) + "-mal, dann " + zoneWords(def.zones[size_t(t.zone)], def.burns);
+            break;
         case TriggerEffect::Flash: words += "du blitzt hinter den Gegner"; break;
         case TriggerEffect::Mark: words += (classOfAbility(def.look) == ClassId::Ronin ? "Dampfmal fuer " : "Mal fuer ") + number(t.seconds) + " s, der naechste Treffer zuendet es"; break;
     }
@@ -843,6 +857,7 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
         strikes += cue == AbilityCue::Strike || cue == AbilityCue::Burst || cue == AbilityCue::Hunt || cue == AbilityCue::Reap;
     }
     const auto times = [](int n) { return n > 1 ? number(float(n)) + " x " : std::string(); };
+    if (def.breeze > 0) lines.push_back("Windpfad: als dritte verschiedene Faehigkeit in Folge ruft sie den Heilsturm");
     if (shots > 0) {
         std::string line = times(shots) + number(1 + def.volley) + (def.volley > 0 ? " Geschosse zu " : " Geschoss zu ") + number(def.damage) + " Schaden";
         if (def.pierce || def.pierceBodies > 0) line += ", durchschlagend";

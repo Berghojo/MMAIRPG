@@ -233,6 +233,7 @@ enum class ZoneKind : uint8_t {
     Judgement,  // a pillar of light that falls after `fuse` seconds, burns enemies and heals friends
     Medic,      // a hovering drone that flies to the most wounded friend, and zaps enemies when nobody needs it
     Coil,       // a tesla coil: strikes the nearest enemy and everyone between two coils of its owner
+    Mushroom,
 };
 
 struct ZoneDef {
@@ -275,6 +276,8 @@ struct ZoneDef {
 constexpr int MOST_RIFT_FUEL = 8;
 /** Share of the blast radius in which a mine notices a body. */
 constexpr float MINE_NOTICES = 0.45f;
+constexpr int MOST_MUSHROOMS = 6;
+constexpr int BREEZE_LINKS = 3;
 constexpr int MAX_EXTRA_ZONES = 9;
 
 /** Moments of an ability that evolved behaviour listens to. */
@@ -326,6 +329,10 @@ enum class TriggerEvent : uint8_t {
     Gale,       // the ability spends the gusts its hero has gathered; the more there were, the stronger the answer
     Severed,    // the hidden cuts on a body open
     PetalLost,  // a petal has softened a blow
+    Flooded,
+    Sprouted,
+    MushroomEaten,
+    Zephyr,
 };
 
 enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower, Strike, Advance, Quicken, Mark,
@@ -362,6 +369,8 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     Sever,    // a hidden cut on the subject or on everyone in `radius`; all open together once their hero pauses
     Petal,    // `count` petals circle the hero
     Scatter,  // every petal flies at an enemy for `damage`, for `seconds`
+    Tide,
+    Spore,
 };
 
 /** One evolved behaviour: what happens (`effect`) when (`on`). `depth` is how many generations of evolved effects it still
@@ -387,7 +396,7 @@ struct AbilityTrigger {
     int zone = -1;       // index into SkillDef::zones
     int source = -1;     // evolution direction that brought it
 };
-constexpr int MAX_TRIGGERS = 20;
+constexpr int MAX_TRIGGERS = 32;
 constexpr int DEEPEST_GENERATION = 2;
 
 /** Body language the evolution adds on top of the ability's own clip. */
@@ -502,6 +511,7 @@ struct SkillDef {
     StoreRule store;
     float slam = 0;
     float gale = 0;                      // share of further damage for every gust it spends; whoever owns such an ability gathers them
+    float breeze = 0;
     bool burns = false;                  // its damage over time is fire, not a wound
     float stanceWalk = 0;                // share of the running speed the player keeps while holding still otherwise
 

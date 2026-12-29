@@ -105,6 +105,20 @@ struct Hurl {
 constexpr int MAX_GUSTS = 5, MAX_CUTS = 12, MAX_PETALS = 8;
 constexpr float GUST_HASTE = 0.03f, CALM_OPENS_CUTS = 0.9f, PETAL_SOFTENS = 0.35f;
 
+struct Spore {
+    float damage = 0, seconds = 0, left = 0, tick = 0, settle = 0, reach = 0;
+    int jumps = 0, by = 0, slot = 0, part = 0;
+    AbilityId from = AbilityId::None;
+    AbilityBuild build;
+    bool active() const { return by != 0; }
+};
+
+struct LooseSpore {
+    Spore spore;
+    mm::Vec3 at;
+    int host = 0;
+};
+
 struct SkillEffects {
     float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
     float shield = 0, shieldTime = 0;   // absorbs damage before health
@@ -224,6 +238,13 @@ struct SkillEffects {
     int petalSlot = 0;
     AbilityId petalFrom = AbilityId::None;
     AbilityBuild petalBuild;
+    float ebb = 0, ebbFade = 0;
+    float tideWatch = 0;
+    Spore spore;
+    std::array<int, BREEZE_LINKS> breezeSlot{};
+    std::array<float, BREEZE_LINKS> breezePower{};
+    int breezeLinks = 0;
+    float breezeTime = 0;
 
     float ice() const { return frozenTime > 0 || stillTime > 0 ? 1.0f : 0.22f * float(frost); }
     float weakness() const { return venom >= VENOM_WEAKENS ? 1.0f - VENOM_WEAKNESS : 1.0f; }
@@ -827,6 +848,10 @@ enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Froze
     NaniteHop,  // the menders fly on from `from`
     CutsOpen,
     PetalGone,
+    TideReturned,
+    SporeJump,
+    MushroomEaten,
+    Zephyr,
 };
 
 struct CombatEvent {
@@ -1483,6 +1508,19 @@ private:
     static void growPetals(Actor& a, const EvolvedMoment& m, int count);
     void scatterPetals(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     float softenedByPetal(Actor& target, int attacker, float amount);
+    void tickRemedyElements(Actor& a, float dt);
+    void noteLoss(Actor& target, float lost);
+    void endRemedyElements(Actor& target);
+    void returnTide(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void sowSpore(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    Actor* freeHost(const Actor& owner, mm::Vec3 at, float reach, int except);
+    void tickSpore(Actor& a, float dt);
+    void shakeSpore(const Actor& by, Actor& host);
+    void loosenSpore(Actor& host, bool mayJump);
+    void updateSpores();
+    void sproutMushroom(Actor& owner, const Spore& spore, mm::Vec3 at);
+    void tendMushroom(AbilityZone& z, Actor& owner, const SkillDef& sk, const ZoneDef& def);
+    void catchBreeze(Actor& a, const SkillDef& sk, int slot);
     void ventPressure(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     bool hopBehind(Actor& a, const Actor& o, mm::Vec3 comingFrom);
     void huntNext(Actor& a, const SkillDef& sk);
@@ -1992,6 +2030,7 @@ private:
         float fuse;
     };
     std::vector<FallenMark> fallenMarks_, burstingMarks_;
+    std::vector<LooseSpore> looseSpores_, settlingSpores_;
     struct Splinter {
         int victim, by;
         mm::Vec3 at;

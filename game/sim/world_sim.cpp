@@ -578,6 +578,7 @@ void WorldSim::harm(int attackerId, Vec3 from, Actor& target, float amount, bool
     target.regenDelay = 6.0f;
     target.enemy.unharmed = 0;
     stealLife(attackerId, target, before - std::max(target.hp, 0.0f));
+    noteLoss(target, before - std::max(target.hp, 0.0f));
     if (target.hp <= 0) {
         target.hp = 0;
         target.fx.curse = {};
@@ -586,6 +587,7 @@ void WorldSim::harm(int attackerId, Vec3 from, Actor& target, float amount, bool
         queueBlast(target, MARK_FUSE);
         shatter(attackerId, target);
         loseVenom(target);
+        endRemedyElements(target);
         startAction(target, Action::Death);
         target.deadTime = 0;
         abandonSkill(target);
@@ -1426,6 +1428,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     updateBladeMoments(dt);
     updateDecoys(dt);
     updateSavedBodies();
+    updateSpores();
     updateProjectiles(dt);
     updateStances(dt);
     updateTrial(dt);
