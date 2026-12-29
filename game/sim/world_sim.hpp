@@ -412,6 +412,8 @@ struct EnemyState {
     float dry = 0, dryTime = 0;
     float arrived = 0, rewound = 0;
     float joltRest = 0;
+    float presenting = 0;
+    bool presented = false;
     bool trial = false;  // belongs to the test arena
 
     bool lesser() const { return mass < 1; }
@@ -421,6 +423,7 @@ struct EnemyState {
     bool hidden() const { return mode == EnemyMode::Hidden; }
 };
 
+constexpr float BOSS_INTRO_SECONDS = 4.2f;
 constexpr float NO_LEDGE = -1e8f;
 
 class OpenWaySearch;
@@ -904,7 +907,7 @@ constexpr float PROJECTILE_HIT_MARGIN = 0.3f;
  * heal mist).
  */
 struct Telegraph {
-    enum Shape { Circle, Ring, Cone } shape = Circle;
+    enum Shape { Circle, Ring, Cone, Lane } shape = Circle;
     Faction from = Faction::Hostile;
     bool heal = false;
     int owner = 0;
@@ -932,6 +935,8 @@ struct Telegraph {
     float arming = 0;
     mm::Vec2 drift;
     float spin = 0;
+    float swing = 0, swung = 0;  // a swinging cone turns back once it is `swing` away from its first direction
+    float width = 2, bend = 0;   // lanes: half width, how far they wind
     float destruction = 0;
     int attack = -1;
 
@@ -1682,6 +1687,8 @@ private:
     void removeParts();
     int houseToRaze(const DistrictDef& def, float reach);
     void raze(const DistrictDef& def, const ColossalAttackDef& attack);
+    void spokes(const DistrictDef& def, const ColossalAttackDef& attack);
+    float towardsHeroes(const DistrictDef& def) const;
     int spawnPart(const DistrictDef& def, int part);
     void tendParts(const DistrictDef& def, float dt);
     void partFell(const DistrictDef& def, int part);

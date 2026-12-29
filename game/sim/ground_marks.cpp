@@ -17,6 +17,19 @@ constexpr float TITAN_SHADE_STRENGTH = 0.65f;
 constexpr float TARGET_RADIUS = 0.75f;
 constexpr float PART_RADIUS_PER_SCALE = 0.5f, BESIDE_PART = 0.9f;
 
+constexpr float BOUNDARY_SEEN_FROM = 70.0f, FAINT_BOUNDARY = 0.35f, STRAIN_METRES = 8.0f;
+
+const EnemyDef* fightingBoss(const WorldSim& sim, const Actor& a) {
+    const EnemyDef* def = sim.enemyDef(a);
+    const bool fights = def && def->rank == EnemyRank::Boss && a.alive() && !a.enemy.event && (a.enemy.mode == EnemyMode::Alert || a.enemy.mode == EnemyMode::Fight);
+    return fights ? def : nullptr;
+}
+
+float metresFromHome(const WorldSim& sim, const Actor& boss) {
+    const Vec3 hero = sim.player().anim.pos;
+    return length(Vec2{hero.x, hero.z} - boss.home);
+}
+
 Vec3 groundBelow(const Actor& a) {
     return a.enemy.lift > 0 ? a.enemy.footing : a.anim.pos;
 }
@@ -52,6 +65,23 @@ void appendFlightShades(const WorldSim& sim, std::vector<GroundMark>& marks) {
     for (const Actor& a : sim.actors())
         if (a.enemy.active() && a.alive() && !a.enemy.hidden() && a.enemy.lift > 0) marks.push_back(hoverShade(a.enemy.footing, a.anim.scale, a.enemy.lift));
     appendTitanShade(sim, marks);
+}
+
+void appendBossBoundaries(const WorldSim& sim, std::vector<GroundMark>& marks) {
+    for (const Actor& a : sim.actors()) {
+        const EnemyDef* def = fightingBoss(sim, a);
+        if (!def || metresFromHome(sim, a) > BOUNDARY_SEEN_FROM) continue;
+        const float nearness = std::clamp(metresFromHome(sim, a) / def->leash, 0.0f, 1.0f);
+        marks.push_back({GroundMark::Boundary, {a.home.x, sim.floorAt(a.home), a.home.y}, def->leash, FAINT_BOUNDARY + (1.0f - FAINT_BOUNDARY) * nearness * nearness});
+    }
+}
+
+float boundaryStrain(const WorldSim& sim) {
+    float strain = 0;
+    for (const Actor& a : sim.actors())
+        if (const EnemyDef* def = fightingBoss(sim, a); def && metresFromHome(sim, a) < BOUNDARY_SEEN_FROM)
+            strain = std::max(strain, std::clamp((metresFromHome(sim, a) - def->leash + STRAIN_METRES) / STRAIN_METRES, 0.0f, 1.0f));
+    return strain;
 }
 
 void appendTargetRings(const WorldSim& sim, const Actor* focus, std::vector<GroundMark>& marks) {

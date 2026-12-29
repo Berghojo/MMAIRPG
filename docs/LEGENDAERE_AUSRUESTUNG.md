@@ -21,7 +21,7 @@ Sieben Weltbosse, je eine Sammlung: vier Klassensets aus fünf Rüstungsteilen u
 
 Die Kennungen in den Daten folgen dem englischen Auftrag, angezeigt werden die deutschen Namen.
 
-### Vesper-Kollektion – Erzbischof der Schwarzen Messe
+### Vesper-Kollektion – Malachar, Erzbischof der Schwarzen Messe
 
 Material: Vesperglas.
 
@@ -32,7 +32,7 @@ Material: Vesperglas.
 | Feldscher | Schleier der Gnade (Veil Of Mercy) | Laterne des Erloesers (Lantern Of The Redeemer) |
 | Klinge | Stumme Litanei (Silent Litany) | Zwillingsklingen der Busse (Twin Blades Of Penance) |
 
-### Hochofen-Kollektion – Der Schmiedeherr
+### Hochofen-Kollektion – Ferrum, der Schmiedeherr
 
 Material: Ofenherzglut.
 
@@ -43,7 +43,7 @@ Material: Ofenherzglut.
 | Feldscher | Dampfchirurg (Steam Surgeon) | Kuehlstab der Erneuerung (Cooling Rod Of Renewal) |
 | Klinge | Schlackenraeuber (Slag Reaver) | Zwillings-Tiegelklingen (Twin Crucible Blades) |
 
-### Gezeiten-Kollektion – Der Himmelsadmiral
+### Gezeiten-Kollektion – Aetherion, der Himmelsadmiral
 
 Material: Sturmmessing.
 
@@ -54,7 +54,7 @@ Material: Sturmmessing.
 | Feldscher | Flottenarzt (Fleet Physician) | Kompass der Genesung (Compass Of Restoration) |
 | Klinge | Sturmenterer (Stormboarder) | Zwillings-Sturmsaebel (Twin Tempest Cutlasses) |
 
-### Bergungs-Kollektion – Der Schrottbaron
+### Bergungs-Kollektion – Gildrax, der Schrottbaron
 
 Material: Zahnkernschrott.
 
@@ -65,7 +65,7 @@ Material: Zahnkernschrott.
 | Feldscher | Oedlandingenieur (Wasteland Engineer) | Geborgener Lebensmotor (Reclaimed Life Engine) |
 | Klinge | Schrottspringer (Scrapjack) | Zwillings-Zahnhauer (Twin Cogfang Cleavers) |
 
-### Chronometer-Kollektion – Der Chronophagen-Monarch
+### Chronometer-Kollektion – Aeon, der Chronophagen-Monarch
 
 Material: Stundensplitter.
 
@@ -76,7 +76,7 @@ Material: Stundensplitter.
 | Feldscher | Hueter der Augenblicke (Keeper Of Moments) | Stab der wiederkehrenden Stunde (Staff Of The Returning Hour) |
 | Klinge | Zeitphantom (Temporal Phantom) | Zwillings-Meridianklingen (Twin Meridian Blades) |
 
-### Kupferwurzel-Kollektion – Der Hueter des Moores
+### Kupferwurzel-Kollektion – Mossgrave, Hueter des Moores
 
 Material: Kupferwurzel.
 
@@ -87,7 +87,7 @@ Material: Kupferwurzel.
 | Feldscher | Laternenpfleger (Lantern Tender) | Stab des Immerwuchses (Staff Of Evergrowth) |
 | Klinge | Dornenlaeufer (Thornwalker) | Zwillings-Dornklingen (Twin Briar Blades) |
 
-### Reaktor-Kollektion – Die Reaktorkathedrale
+### Reaktor-Kollektion – Sanctum-09, die Reaktorkathedrale
 
 Material: Gedaempfter Spaltkern.
 

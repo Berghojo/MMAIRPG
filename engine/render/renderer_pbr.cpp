@@ -11,7 +11,7 @@ constexpr uint32_t ALPHA_MASKED = 1, ALPHA_BLENDED = 2;
 constexpr int STATE_SHIFT = 32;
 constexpr uint64_t CHARACTER_BIT = 1ull << 62, MASKED_BIT = 1ull << 61, DOUBLE_SIDED_BIT = 1ull << 60;
 constexpr uint64_t SHADOW_CUT_BIT = 1ull << 60, SHADOW_MASKED_BIT = 1ull << 61;
-constexpr int DYE_COLOURS = 4, EXTRA_MOVED = 16, EXTRA_INDEX_SHIFT = 8;
+constexpr int DYE_COLOURS = 4, EXTRA_MOVED = 16, EXTRA_DRIFTS = 32, EXTRA_INDEX_SHIFT = 8;
 constexpr float LARGEST_STEP_METRES = 3.0f, SMALLEST_CASTER_TEXELS = 1.0f, SMALLEST_LAMP_CASTER = 0.06f, CLOTH_MARGIN = 0.25f;
 constexpr int OCCLUSION_LEVELS = 7;
 constexpr size_t FEWEST_CULLED_INSTANCES = 512;
@@ -107,12 +107,13 @@ void Renderer::rememberPbrModels() {
 
 int32_t Renderer::pushPbrExtra(const PbrDrawItem& d, bool ownItem) {
     const Mat4* previous = ownItem ? previousModel(d) : nullptr;
-    if (!previous && d.dyeMask == 0) return 0;
+    const bool drifts = dot(d.drift, d.drift) > 0.0f;
+    if (!previous && !drifts && d.dyeMask == 0) return 0;
     const int32_t index = int32_t(pbrExtras_.size());
     for (int k = 0; k < DYE_COLOURS; ++k) pbrExtras_.push_back(withAlpha(d.dyeColors[size_t(k)]));
-    if (previous)
-        for (int r = 0; r < 3; ++r) pbrExtras_.push_back(row(*previous, r));
-    return index << EXTRA_INDEX_SHIFT | (previous ? EXTRA_MOVED : 0) | int32_t(d.dyeMask & 15);
+    for (int r = 0; r < 3 && (previous || drifts); ++r) pbrExtras_.push_back(row(previous ? *previous : d.model, r));
+    if (drifts) pbrExtras_.push_back(withAlpha(d.drift));
+    return index << EXTRA_INDEX_SHIFT | (previous ? EXTRA_MOVED : 0) | (drifts ? EXTRA_DRIFTS : 0) | int32_t(d.dyeMask & 15);
 }
 
 uint64_t Renderer::pbrSortKey(const PbrDrawItem& d, uint8_t ruin, PbrPass pass) const {
@@ -186,7 +187,7 @@ void Renderer::buildPbrList(PbrList& list, PbrPass pass, int cascade) {
         gpu.materialIdx = int32_t(d.materialId < materials ? d.materialId : 0u);
         gpu.flags = int32_t(d.flags | uint32_t(e.ruin) << 8);
         if (e.fade != FADE_SOLID) gpu.flags |= int32_t(PBR_FADING | uint32_t(e.fade) << PBR_FLASH_SHIFT);
-        gpu.extra = pass == PbrPass::Main ? pushPbrExtra(d, e.ownItem) : 0;
+        gpu.extra = pass != PbrPass::Glass ? pushPbrExtra(d, e.ownItem && !shadow) : 0;
         list.instances.push_back(gpu);
     }
     ensureInstanceNumbers(list.instances.size());

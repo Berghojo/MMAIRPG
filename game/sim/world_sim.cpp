@@ -565,6 +565,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
 }
 
 void WorldSim::harm(int attackerId, Vec3 from, Actor& target, float amount, bool stagger, bool critical) {
+    if (target.enemy.presenting > 0) return;
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     const bool cannotFall = target.decoy.active() || target.fx.undyingTime > 0;
     const bool mayNeedGrace = !cannotFall || target.fx.hallowTime > 0;

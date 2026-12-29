@@ -4025,12 +4025,12 @@
   ],
   "colossus": {
     "id": "hueter_erhebt_sich",
-    "name": "Der Hueter des Moores",
+    "name": "Mossgrave, Hueter des Moores",
     "title": "Der Hueter erhebt sich",
     "enemy": "mire_warden",
     "announce": "Das Feld reisst auf. Der Hueter erhebt sich!",
-    "victory": "Der Hueter sinkt zurueck ins Moor. Das Wasser faellt!",
-    "defeat": "Der Hueter hat sich die Felder geholt. Nur noch die Schornsteine schauen heraus.",
+    "victory": "Mossgrave sinkt zurueck ins Moor. Das Wasser faellt!",
+    "defeat": "Mossgrave hat sich die Felder geholt. Nur noch die Schornsteine schauen heraus.",
     "meter": "Ueberwucherung",
     "shardName": "Kupferwurzel",
     "shardModel": "enemies/mirebound/root_snare",
@@ -4135,19 +4135,19 @@
       {
         "id": "wurzelfurchen",
         "name": "Wurzelfurchen",
-        "pattern": "beams",
+        "pattern": "lanes",
         "anim": "root_grasp",
         "windup": 2.6,
         "cooldown": 30,
-        "radius": 2.8,
+        "radius": 4.4,
         "reach": 50,
         "count": 4,
-        "speed": 0.22,
-        "seconds": 9,
-        "damage": 20,
-        "destruction": 3,
-        "slow": 0.35,
-        "slowTime": 1.5
+        "damage": 30,
+        "destruction": 20,
+        "slow": 0.55,
+        "slowTime": 2.5,
+        "rounds": 2,
+        "bend": 6.0
       },
       {
         "id": "moosvolk",
@@ -4220,7 +4220,7 @@
       }
     ],
     "stages": [
-      {"below": 1, "attacks": ["laternenhieb", "wurzelringe", "moosvolk", "haeuserbrecher", "stampfer"]},
+      {"below": 1, "attacks": ["laternenhieb", "wurzelringe", "wurzelfurchen", "moosvolk", "haeuserbrecher", "stampfer"]},
       {
         "below": 0.66,
         "announce": "Das Moor frisst sich ueber das Schlachtfeld!",
@@ -4230,7 +4230,7 @@
       },
       {
         "below": 0.3,
-        "announce": "Der Hueter reisst alles mit sich!",
+        "announce": "Mossgrave reisst alles mit sich!",
         "tempo": 1.3,
         "reform": true,
         "attacks": ["laternenhieb", "wurzelringe", "sporenwolken", "wurzelfurchen", "moosvolk", "laternenregen", "haeuserbrecher", "stampfer"]
@@ -4246,9 +4246,9 @@
     ],
     "height": 95,
     "girth": 13,
-    "outline": [[28.0, 0.0], [36.0, 3.9], [40.0, 4.6], [44.0, 7.7], [48.0, 18.0], [52.0, 18.6]],
+    "outline": [[28.0, 0.0], [36.0, 3.9], [40.0, 4.5], [44.0, 7.7], [48.0, 18.0], [52.0, 18.6]],
     "bombardGap": 24,
-    "finale": "Der Hueter erreicht den Dorfanger und schlaegt Wurzeln!",
+    "finale": "Mossgrave erreicht den Dorfanger und schlaegt Wurzeln!",
     "objective": "Lasst ihn nicht anwurzeln",
     "blastRadius": 110,
     "legs": {

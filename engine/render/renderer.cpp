@@ -1,3 +1,5 @@
+#include "engine/render/ground_figures.hpp"
+#include "engine/render/ground_lane.hpp"
 #include "engine/render/renderer.hpp"
 
 #include <string>
@@ -76,6 +78,7 @@ layout(binding = 3) uniform sampler2D u_depth;
 uniform vec4 u_m0;  // centre xyz, outer radius
 uniform vec4 u_m1;  // shape, inner radius, half angle, yaw
 uniform vec4 u_m2;  // colour rgb, progress
+uniform vec4 u_m3;  // figure, lane half width, lane bend, backdrop
 uniform float u_pattern;
 layout(location = 0) out vec4 o_color;
 const float LOWEST_FACING_UP = 0.45;
@@ -188,6 +191,7 @@ vec4 plainly(float k, float inside, float edge) {
   float front = smoothstep(0.03, 0.0, abs(u_m2.w - k)) * inside * (1.0 - step(0.999, u_m2.w));
   return vec4(u_m2.rgb * (0.9 * edge + 0.03 * inside + 0.11 * filled + 0.45 * front), 0.25 * edge + 0.05 * inside);
 }
+)" + std::string(LANE_SWAY_GLSL) + GROUND_FIGURES_GLSL + FIGURED_GLSL + R"(
 void main() {
   vec3 ground = groundUnderPixel();
   vec3 facing = cross(dFdx(ground), dFdy(ground));
@@ -214,12 +218,28 @@ void main() {
     return;
   }
   float d = r - R;
-  if (shape == 1) d = max(d, u_m1.y - r);
-  if (shape == 2) d = max(d, (ang - u_m1.z) * max(r, 0.5));
+  float across = 0.0, along = r;
+  if (shape == 1 || shape == 2) d = max(d, u_m1.y - r);
+  if (shape == 2) {
+    d = max(d, (ang - u_m1.z) * max(r, 0.5));
+    across = (mod(atan(v_local.x, v_local.y) - u_m1.w + 3.14159265, 6.2831853) - 3.14159265) / u_m1.z;
+  }
+  if (shape == 3) {
+    vec2 axis = vec2(sin(u_m1.w), cos(u_m1.w));
+    along = dot(v_local, axis);
+    float beside = dot(v_local, vec2(axis.y, -axis.x)) - laneSway(along, u_m1.y, u_m3.z);
+    d = max(max(along - R, u_m1.y - along), abs(beside) - u_m3.y);
+    across = beside / u_m3.y;
+    px = min(px, 0.15);
+  }
   if (d > px) discard;
   float inside = smoothstep(px, -px, d);
   float edge = smoothstep(0.18, 0.0, abs(d)) * inside + smoothstep(px, 0.0, abs(d));
-  float k = shape == 1 ? (R - r) / max(R - u_m1.y, 0.01) : r / R;
+  float k = shape == 1 ? (R - r) / max(R - u_m1.y, 0.01) : (shape == 3 ? along : r) / R;
+  if (u_m3.x > 0.5) {
+    o_color = figured(int(u_m3.x + 0.5), shape, v_local, r, R, across, along, k, inside, edge, -d, u_m3.w);
+    return;
+  }
   float run = shape == 2 && (ang - u_m1.z) * max(r, 0.5) > r - R ? r : atan(v_local.x, v_local.y) * R;
   o_color = u_pattern > 8.5 ? plainly(k, inside, edge) : u_pattern > 6.5 ? blessed(v_local, r, R, inside, edge, -d) : threatening(v_local, r, R, k, inside, edge, -d, run);
 }
@@ -1320,6 +1340,7 @@ void Renderer::renderForward(const Camera& cam, const std::vector<Particle>& par
                 marker_->setVec4("u_m0", m.center.x, m.center.y, m.center.z, m.radius)
                     .setVec4("u_m1", float(m.shape), m.inner, m.halfAngle, m.yaw)
                     .setVec4("u_m2", m.color.x, m.color.y, m.color.z, std::clamp(m.progress, 0.0f, 1.0f))
+                    .setVec4("u_m3", float(m.figure), m.width, m.bend, m.backdrop ? 1.0f : 0.0f)
                     .setFloat("u_pattern", float(m.pattern));
                 gl::DrawArrays(gl::TRIANGLE_STRIP, 0, MARKER_BOX_VERTICES);
                 gpuStats.drawCalls++;

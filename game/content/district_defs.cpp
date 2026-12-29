@@ -24,7 +24,8 @@ const NameTable<StructureState> STATES{{"intact", StructureState::Intact},      
 const NameTable<PartRole> ROLES{{"shield", PartRole::Shield}, {"mender", PartRole::Mender}, {"weapon", PartRole::Weapon}, {"device", PartRole::Device}};
 const NameTable<ColossalPattern> PATTERNS{{"slam", ColossalPattern::Slam},   {"rings", ColossalPattern::Rings}, {"zones", ColossalPattern::Zones},
                                           {"beams", ColossalPattern::Beams}, {"rain", ColossalPattern::Rain},   {"summon", ColossalPattern::Summon},
-                                          {"raze", ColossalPattern::Raze},   {"stomp", ColossalPattern::Stomp}};
+                                          {"raze", ColossalPattern::Raze},   {"stomp", ColossalPattern::Stomp},
+                                          {"lanes", ColossalPattern::Lanes}, {"wheel", ColossalPattern::Wheel}, {"quake", ColossalPattern::Quake}};
 const NameTable<Locomotion> LOCOMOTION{{"walk", Locomotion::Walk}, {"hover", Locomotion::Hover}, {"portal", Locomotion::Portal}};
 const NameTable<FigureMotion> MOTIONS{{"still", FigureMotion::Still}, {"sway", FigureMotion::Sway},     {"swing", FigureMotion::Swing}, {"strike", FigureMotion::Strike}, {"raise", FigureMotion::Raise},
                                       {"spin", FigureMotion::Spin},   {"dangle", FigureMotion::Dangle}, {"bob", FigureMotion::Bob},     {"breathe", FigureMotion::Breathe}};
@@ -193,6 +194,10 @@ ColossalAttackDef readAttack(const JsonReader& r, const EnemyCatalog& enemies, c
     r.number("slowTime", a.slowTime, 0.0f, 20.0f);
     r.number("knockback", a.knockback, 0.0f, 20.0f);
     r.whole("echoes", a.echoes, 0, 3);
+    r.whole("rounds", a.rounds, 1, 4);
+    r.number("bend", a.bend, 0.0f, 12.0f);
+    r.number("swing", a.swing, 0.0f, 1.6f);
+    r.number("uneven", a.uneven, 0.0f, 0.6f);
     r.number("destruction", a.destruction, 0.0f, 1000.0f);
     a.part = r.reference("part", parts);
     for (const JsonReader& s : r.list("summons")) {

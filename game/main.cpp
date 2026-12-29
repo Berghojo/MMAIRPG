@@ -25,6 +25,8 @@ struct Args {
     std::string screenshot, frameLog;
     int frames = 60;
     int sequenceStep = 1;
+    int stepsPerFrame = 1;
+    game::MapId titanOf = game::MapId::Count;
     int sequence = 0;    // also save the last n frames as <stem>_NN.png (frame-to-frame stability checks)
     float orbit = 0;     // camera yaw change per frame in degrees (with --camera)
     bool hasTeleport = false;
@@ -141,6 +143,8 @@ void usage() {
         "  --titanbewegung <name>  mit --titanprobe: nur diese Bewegung (ruhe, gang, wut, tod, sieg ...) oder haltung = alle ausser den Angriffen\n"
         "  --titanschlag <angriff|alle>  mit --titanprobe: echte Angriffe mit Effekten und Warnflaechen statt der Bewegungen allein\n"
         "  --zerstoerung <0..1>      Bauwerke des Bezirks so weit beschaedigen (Vorschau)\n"
+        "  --titan <bezirk>          mit --simulate arena-titan: der Titan dieses Bezirks statt des eigenen\n"
+        "  --zeitraffer <n>          mit --screenshot: n Schritte der Simulation je Bild\n"
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
         "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
         "  --abwechselnd             Testarena: nur wenige Gegner greifen gleichzeitig an\n"
@@ -333,6 +337,13 @@ Args parse(int argc, char** argv) {
         else if (k == "--titanschlag") a.rehearseStrike = val();
         else if (k == "--titanbewegung") a.rehearseMovement = val();
         else if (k == "--zerstoerung") a.ruin = float(std::atof(val().c_str()));
+        else if (k == "--zeitraffer") a.stepsPerFrame = std::max(1, std::atoi(val().c_str()));
+        else if (k == "--titan") {
+            if (!game::parseMapId(val(), a.titanOf)) {
+                std::fprintf(stderr, "Unbekannter Bezirk fuer --titan\n");
+                std::exit(2);
+            }
+        }
         else if (k == "--vorlauf") a.warmUpSeconds = float(std::atof(val().c_str()));
         else if (k == "--gegner-animation") {
             const std::string v = val();
@@ -557,6 +568,7 @@ int main(int argc, char** argv) {
         if (args.simulate.starts_with("arena")) game.adoptGivenPath(), game.letFoesTakeTurns(args.takeTurns);
         if (args.simulate == "arena") game.summonHorde();
         if (args.simulate == "arena-held") game.summonRivals();
+        if (args.titanOf != game::MapId::Count) game.chooseArenaTitan(args.titanOf);
         if (args.simulate == "arena-titan") game.summonTitan();
         game.showcase(args.showcase);
         const bool enemyFight = args.simulate == "gegner";
@@ -607,7 +619,7 @@ int main(int argc, char** argv) {
                 if (args.hasFlyCam && args.orbit != 0) game.setFlyCamera(args.flyDx, args.flyAlt, args.flyDz, args.flyYaw + args.orbit * float(f), args.flyPitch, args.flyFov);
                 if (f + 1 == args.frames) game.finishTextureStreaming();  // the screenshot shows final texture resolution
                 const auto simStart = std::chrono::steady_clock::now();
-                game.update(STEP);
+                for (int step = 0; step < args.stepsPerFrame; ++step) game.update(STEP);
                 const auto t0 = std::chrono::steady_clock::now();
                 frameMs.push_back(std::chrono::duration<double, std::milli>(t0 - lastFrame).count());
                 lastFrame = t0;

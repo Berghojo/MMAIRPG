@@ -20,13 +20,13 @@ Alle Werte stehen in `assets/districts/<karte>.json` (`phases`), ein Fehler in d
 
 | Bezirk | Titan | Hoehe | Fortbewegung | Start | Ziel |
 | --- | --- | --- | --- | --- | --- |
-| Innenstadt | Erzbischof der Schwarzen Messe | 112 m | schwebender Prunkaltar | Domhoehe | Senatsplatz |
-| Industriebezirk | Der Schmiedeherr | 104 m | zwei Kolbenbeine | Grosse Giesserei | Dampfzentrale |
-| Hafenviertel | Der Himmelsadmiral | 108 m | schwebende Kommandobarke | Luftschiffmole | Zollturm |
-| Die Tiefe | Der Schrottbaron | 87 m | sechsbeiniger Laufthron | Schrottthronhalle | Zentrale Siedlung |
-| Wissenschaftsbezirk | Der Chronophagen-Monarch | 111 m | schwebt im Ringwerk und springt durch Portale | Sternwarte | Grosse Weltuhr |
-| Aussenbezirk | Der Hueter des Moores | 95 m | zwei Wurzelbeine | Altes Moor | Dorfanger |
-| Atoxic | Die Reaktorkathedrale | 114 m | Kriecher auf vier Beinen | Reaktorkathedrale | Hauptverteilerkammer |
+| Innenstadt | Malachar, Erzbischof der Schwarzen Messe | 112 m | schwebender Prunkaltar | Domhoehe | Senatsplatz |
+| Industriebezirk | Ferrum, der Schmiedeherr | 104 m | zwei Kolbenbeine | Grosse Giesserei | Dampfzentrale |
+| Hafenviertel | Aetherion, der Himmelsadmiral | 108 m | schwebende Kommandobarke | Luftschiffmole | Zollturm |
+| Die Tiefe | Gildrax, der Schrottbaron | 87 m | vierbeiniger Laufthron | Schrottthronhalle | Zentrale Siedlung |
+| Wissenschaftsbezirk | Aeon, der Chronophagen-Monarch | 111 m | schwebt im Ringwerk und springt durch Portale | Sternwarte | Grosse Weltuhr |
+| Aussenbezirk | Mossgrave, Hueter des Moores | 95 m | zwei Wurzelbeine | Altes Moor | Dorfanger |
+| Atoxic | Sanctum-09, die Reaktorkathedrale | 114 m | Kriecher auf vier Beinen | Reaktorkathedrale | Hauptverteilerkammer |
 
 - Zielbilder: `docs/concept/titan_*.png` (fuer die Reaktorkathedrale gibt es keins). Modelle: `tools/blender/titans/<name>.py`, gebaut wird mit
   `python -I tools/blender/titans/<name>.py` nach `assets/models/titans/`. Jede Figur besteht aus starren Teilen; `figure` in der Bezirksdatei

@@ -209,7 +209,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         if (t.heal || t.soak || t.segment >= 0 || t.from == a.faction || !t.contains(me)) continue;
         Vec2 dir;
         if (t.shape == Telegraph::Ring) dir = t.center - me;  // the safe spot is inside the ring
-        else if (t.shape == Telegraph::Cone) {
+        else if (t.shape == Telegraph::Cone || t.shape == Telegraph::Lane) {
             const Vec2 axis{std::sin(t.yaw), std::cos(t.yaw)}, side{-axis.y, axis.x};
             dir = dot(me - t.center, side) >= 0 ? side : side * -1.0f;
         } else {

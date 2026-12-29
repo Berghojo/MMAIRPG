@@ -119,6 +119,8 @@ void WorldSim::restoreEnemy(Actor& a) {
     e.aloft = e.jarred = e.crashed = 0;
     e.rest = 0;
     e.past = {};
+    e.presenting = 0;
+    e.presented = false;
     a.damageMul = e.damage();
     for (size_t i = 0; i < def.abilities.size(); ++i) e.cooldown[i] = i == 0 || def.abilities[i].opener ? 0.0f : def.abilities[i].cooldown * FIRST_COOLDOWN_SHARE;
 }
@@ -216,6 +218,7 @@ void WorldSim::enemyNotices(Actor& a, const EnemyDef& def, const Actor& target) 
     face(a.anim, flat(target.anim.pos) - flat(a.anim.pos), 1.0f, 12.0f);
     play(a, SkillAnim::EnemyAlert);
     if (def.motions) a.anim.clip = &def.motions->alarm;
+    if (def.rank == EnemyRank::Boss && !a.enemy.presented && !a.enemy.event && !a.enemy.trial) a.enemy.presenting = BOSS_INTRO_SECONDS, a.enemy.presented = true;
     events_.push_back({CombatEvent::Telegraph, a.id, target.id, 0, a.anim.pos});
     if (def.assist > 0) callAllies(a, def.assist, target);
 }
@@ -381,6 +384,11 @@ void WorldSim::thinkRoamingEnemy(Actor& a, float dt) {
     rememberMoment(a, def, dt);
     if (a.fx.stunTime > 0) {
         cancelEnemyAbility(a);
+        holdStill(a, dt);
+        return;
+    }
+    if (e.presenting > 0) {
+        e.presenting = std::max(0.0f, e.presenting - dt);
         holdStill(a, dt);
         return;
     }

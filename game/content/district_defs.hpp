@@ -104,7 +104,7 @@ struct StructureDef {
 };
 
 enum class PartRole : uint8_t { Shield, Mender, Weapon, Device };
-enum class ColossalPattern : uint8_t { Slam, Rings, Zones, Beams, Rain, Summon, Raze, Stomp };
+enum class ColossalPattern : uint8_t { Slam, Rings, Zones, Beams, Rain, Summon, Raze, Stomp, Lanes, Wheel, Quake };
 constexpr float COLOSSAL_DEATH_SECONDS = 12.0f;
 constexpr float SLAM_GAP = 0.85f;
 enum class InfluenceOn : uint8_t { Health, Parts, Damage, Pressure, Summons, Destruction };
@@ -134,6 +134,8 @@ struct ColossalAttackDef {
     float speed = 0, seconds = 0;
     float damage = 20, slow = 0, slowTime = 0, knockback = 0;
     int echoes = 0;
+    int rounds = 1;
+    float bend = 0, swing = 0, uneven = 0;
     float destruction = 0;
     int part = -1;
     std::vector<ColossalSummon> summons;

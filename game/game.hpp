@@ -221,6 +221,7 @@ public:
     void summonRivals();
     void summonTitan();
     void showClearly(bool on) { clearView_ = on; }
+    void chooseArenaTitan(MapId home) { arenaChoice_.titan = home; }
     void letFoesTakeTurns(bool on) { arenaChoice_.turns = on; }
     void fightInFlight(bool on) { flyingAutoplay_ = on; }
     /** Headless UI shots: "menu", "steuerung" (controls), "klassen" (class swap) or "gruppe" (group panel). */
@@ -623,7 +624,7 @@ private:
     void splashOf(HitMatter matter, mm::Vec3 at, mm::Vec3 blow, bool kill);
     HitMatter matterOf(const Actor& a) const;
     void submitModel(const std::string& path, mm::Vec3 at, float yaw, float scale, uint32_t flags = 0);
-    void submitModel(const std::string& path, const mm::Mat4& place, float scale, uint32_t flags = 0);
+    void submitModel(const std::string& path, const mm::Mat4& place, float scale, uint32_t flags = 0, mm::Vec3 drift = {});
     struct ShownHouse {
         float level = 0, speed = 0;
         bool known = false;
@@ -653,7 +654,9 @@ private:
         TitanDeath death;
         size_t deathTold = 0;
         size_t rehearsed = 0;
+        mm::Mat4 root;
         std::vector<mm::Mat4> placed;
+        std::vector<HemTrail> hems;
     };
     TitanStage titanStage_;
     struct TitanRehearsal {
@@ -666,7 +669,12 @@ private:
     };
     static constexpr float REHEARSAL_GAP = 0.8f;
     TitanRehearsal rehearsal_;
+    struct TitanDisc {
+        mm::GroundFigure figure = mm::GroundFigure::None;
+        float radius = 0, shown = 0;
+    };
     struct StrikeStage {
+        TitanDisc disc;
         struct Landed {
             const StrikeLook* look = nullptr;
             StrikeArea area;
@@ -737,6 +745,19 @@ private:
         std::vector<Begun> begun;
     };
     EntranceStage entrance_;
+    struct BossIntroStage {
+        int body = 0;
+        bool watching = false;
+        float health = 0;
+    };
+    BossIntroStage bossIntro_;
+    bool filmShown() const;
+    void endFilm();
+    void followBossIntro();
+    bool aimAtBossIntro();
+    void drawBossTitle(const hud::Kit& K, const std::string& fullName, float y, float width, float shown) const;
+    void drawBossIntro(const hud::Kit& K, int w, int h) const;
+    void drawBoundaryWarning(const hud::Kit& K, int w, int h) const;
     void prepareEntrance(const ColossalDef& c);
     void followEntrance(const ColossalDef& c, const ColossalFight& fight);
     bool entranceShown() const;
@@ -752,6 +773,13 @@ private:
     void layOut(const EffectLayer& layer, const StrikeArea& area, std::vector<StrikeSpot>& spots) const;
     void scatterStrikeSparks(const StrikeSparks& sparks, const TitanLook& look, const StrikeArea& area);
     void landStrike(const ColossalDef& c, const StrikeArea& area);
+    void showGrowth(const StrikeGrowth& growth, const StrikeArea& area, float age);
+    mm::GroundMarker paintedArea(mm::GroundMarker m, const Telegraph& t) const;
+    void layTitanDisc(float dt);
+    void submitGhost(const std::string& path, const mm::Mat4& place, float scale, float share);
+    void showDouble(const ColossalDef& c, const StrikeLook& strike, mm::Vec3 at, float share);
+    void showPassing(const StrikeCarrier& carrier, mm::Vec3 to, float left);
+    void showLingering(const ColossalDef& c, const StrikeLook& strike, const StrikeArea& area, float left);
     void showCarrier(const StrikeCarrier& carrier, const StrikeArea& area, mm::Vec3 from, float dt);
     void showGathering(const ColossalDef& c, const ColossalFight& fight);
     void showStanding(const StrikeLook& strike, const StrikeArea& area);
@@ -775,7 +803,7 @@ private:
     void submitDistrict(float dt);
     void submitSetPieces(const DistrictDef& def, float dt);
     void submitColossus(const DistrictDef& def, float dt);
-    void submitTitanBody(const ColossalDef& c, const ColossalFight& fight, const Actor& boss);
+    void submitTitanBody(const ColossalDef& c, const ColossalFight& fight, const Actor& boss, float dt);
     FigurePose titanPose(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) const;
     void submitRifts(const ColossalDef& c);
     void drawRoute(const hud::Kit& K, const DistrictDef& def, float cx, float y);

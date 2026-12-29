@@ -1781,8 +1781,8 @@ void Game::update(float dt) {
     pin.interact = pressed(in, Control::Interact);
     if (const int k = pressedIndex(in, Control::Skills); k >= 0 && k < SKILL_SLOTS) pin.skill = k;
     pin.heldSkill = pin.skill >= 0 ? pin.skill : heldSkillKey(in);
-    if (entranceShown() && (menuOpen || pin.jump)) endEntrance(), pin.jump = pin.jumpHeld = false;
-    if (menuOpen || entranceShown()) {
+    if (filmShown() && (menuOpen || pin.jump)) endFilm(), pin.jump = pin.jumpHeld = false;
+    if (menuOpen || filmShown()) {
         const float facing = sim_->player().anim.yaw;
         pin = PlayerInput{};
         pin.aim = heroMenuActive ? Vec2{std::sin(facing), std::cos(facing)} : fwd;
@@ -2465,7 +2465,7 @@ constexpr float ECHO_MARKER_SHARE = 0.45f;
 }
 
 void Game::markDanger(GroundMarker m) {
-    if (clearView_) {
+    if (clearView_ && m.figure == GroundFigure::None) {
         const Vec3 hero = sim_->player().anim.pos;
         m.pattern = GroundMarker::Plainly;
         m.color = m.color * warningShare(length(Vec2{hero.x - m.center.x, hero.z - m.center.z}) - m.radius);
@@ -2476,6 +2476,7 @@ void Game::markDanger(GroundMarker m) {
 void Game::addTelegraphMarkers() {
     renderer_->markers.clear();
     addScorches(frameDt_);
+    layTitanDisc(frameDt_);
     const float playerY = sim_->player().anim.pos.y;
     for (const Telegraph& t : sim_->telegraphs()) {
         const Actor* owner = sim_->find(t.owner);
@@ -2487,7 +2488,8 @@ void Game::addTelegraphMarkers() {
         m.inner = t.inner;
         m.halfAngle = t.halfAngle;
         m.yaw = t.yaw;
-        m.shape = t.shape == Telegraph::Ring ? GroundMarker::Ring : t.shape == Telegraph::Cone ? GroundMarker::Cone : GroundMarker::Circle;
+        m.width = t.width, m.bend = t.bend;
+        m.shape = t.shape == Telegraph::Ring ? GroundMarker::Ring : t.shape == Telegraph::Lane ? GroundMarker::Lane : t.shape == Telegraph::Cone ? GroundMarker::Cone : GroundMarker::Circle;
         m.color = t.heal ? Vec3{0.25f, 1.6f, 0.5f} : t.from == Faction::Player ? Vec3{0.35f, 0.9f, 2.2f} : t.arrival ? Vec3{0.9f, 0.45f, 2.4f} : Vec3{2.2f, 0.55f, 0.12f};
         if (t.heal || t.from == Faction::Player) m.pattern = GroundMarker::Blessing;
         if (t.echo > 0) m.color = m.color * ECHO_MARKER_SHARE;
@@ -2496,6 +2498,7 @@ void Game::addTelegraphMarkers() {
         if (lasting && t.time < t.arming) m.progress = t.time / t.arming;
         else if (lasting) m.progress = 1.0f;
         if (owner && owner->colossal != NOT_COLOSSAL) m.pattern = lasting ? GroundMarker::Stripes : t.shape == Telegraph::Ring ? GroundMarker::Arcs : GroundMarker::Spokes;
+        m = paintedArea(m, t);
         if (!t.heal && t.from != Faction::Player) markDanger(m);
         else renderer_->markers.push_back(m);
     }
@@ -2990,7 +2993,8 @@ void Game::updateCamera(float dt) {
     if (arena_) return aimPreviewCamera(dt);
     if (lookMenu_.isOpen()) return aimHeroPreview();
     if (const DistrictDef* def = sim_->district()) followEntrance(def->colossus, sim_->colossus());
-    if (aimAtRehearsal() || aimAtEntrance()) return;
+    followBossIntro();
+    if (aimAtRehearsal() || aimAtEntrance() || aimAtBossIntro()) return;
     if (flyCam_) {
         const Vec2 c = authoredMap_.loaded ? Vec2{authoredMap_.scene.playerSpawn.x, authoredMap_.scene.playerSpawn.z}
                                            : (city_.buildings.empty() ? map_.bounds.center() : city_.bounds.center());

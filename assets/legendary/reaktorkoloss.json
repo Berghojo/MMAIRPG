@@ -1,7 +1,7 @@
 {
   "id": "reaktorkoloss",
   "name": "Reaktor-Kollektion",
-  "boss": "Die Reaktorkathedrale",
+  "boss": "Sanctum-09, die Reaktorkathedrale",
   "map": "atoxic",
   "colour": [0.55, 1.0, 0.22],
   "metal": [0.48, 0.5, 0.46],

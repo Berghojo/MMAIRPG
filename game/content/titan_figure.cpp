@@ -56,4 +56,26 @@ std::vector<Mat4> poseFigure(const std::vector<FigurePiece>& figure, const Mat4&
     return placed;
 }
 
+bool hangsOn(const std::vector<FigurePiece>& figure, size_t piece, const std::string& root) {
+    for (int at = int(piece); at >= 0; at = figure[size_t(at)].parent)
+        if (figure[size_t(at)].id == root) return true;
+    return false;
+}
+
+void HemTrail::follow(mm::Vec3 at, float dt) {
+    constexpr float TRAIL_PER_SPEED = 0.03f, FARTHEST_TRAIL = 0.3f, SWING_RATE = 2.2f, SWING_DAMPING = 0.32f, LONGEST_STEP = 1.0f / 60.0f, JUMP_METRES_PER_SECOND = 220.0f;
+    if (dt <= 0) return;
+    const mm::Vec3 pace = known_ ? (at - at_) / dt : mm::Vec3{};
+    at_ = at, known_ = true;
+    if (length(pace) > JUMP_METRES_PER_SECOND) return;
+    mm::Vec3 wanted = pace * -TRAIL_PER_SPEED;
+    const float far = length(wanted);
+    if (far > FARTHEST_TRAIL) wanted = wanted * (FARTHEST_TRAIL / far);
+    for (float left = std::min(dt, 0.25f); left > 0; left -= LONGEST_STEP) {
+        const float step = std::min(left, LONGEST_STEP);
+        speed_ = speed_ + ((wanted - drift_) * (SWING_RATE * SWING_RATE) - speed_ * (2.0f * SWING_DAMPING * SWING_RATE)) * step;
+        drift_ = drift_ + speed_ * step;
+    }
+}
+
 }

@@ -7945,9 +7945,9 @@
   ],
   "colossus": {
     "id": "kernschmelze",
-    "name": "Die Reaktorkathedrale",
+    "name": "Sanctum-09, die Reaktorkathedrale",
     "title": "Kernschmelze",
-    "announce": "Die Kathedrale reisst auf. Der Kern glueht orange!",
+    "announce": "Sanctum-09 reisst auf. Der Kern glueht orange!",
     "victory": "Der Kern kuehlt ab. Das Licht wird wieder tuerkis!",
     "defeat": "Der Kern hat das Viertel verbrannt. Nur verbogenes Metall ist uebrig.",
     "meter": "Kernhitze",
@@ -8131,6 +8131,22 @@
         "spacing": 9,
         "damage": 33,
         "destruction": 65
+      },
+      {
+        "id": "fensterlicht",
+        "name": "Licht der Fensterrose",
+        "pattern": "beams",
+        "anim": "signal_call",
+        "windup": 3.0,
+        "cooldown": 28,
+        "radius": 19,
+        "reach": 52,
+        "count": 1,
+        "seconds": 8,
+        "speed": 0.34,
+        "swing": 0.95,
+        "damage": 14,
+        "destruction": 3
       }
     ],
     "stages": [
@@ -8140,14 +8156,14 @@
         "announce": "Pumpenausfall! Ganze Sektoren ueberhitzen!",
         "tempo": 1.1,
         "reform": true,
-        "attacks": ["entladung", "druckbruch", "ueberhitzte_sektoren", "kernstrahlen", "wachautomaten", "haeuserbrecher", "stampfer"]
+        "attacks": ["entladung", "druckbruch", "fensterlicht", "ueberhitzte_sektoren", "kernstrahlen", "wachautomaten", "haeuserbrecher", "stampfer"]
       },
       {
         "below": 0.3,
         "announce": "Kernschmelze in wenigen Minuten!",
         "tempo": 1.3,
         "reform": true,
-        "attacks": ["entladung", "druckbruch", "ueberhitzte_sektoren", "kernstrahlen", "wachautomaten", "splitterregen", "haeuserbrecher", "stampfer"]
+        "attacks": ["entladung", "druckbruch", "fensterlicht", "ueberhitzte_sektoren", "kernstrahlen", "wachautomaten", "splitterregen", "haeuserbrecher", "stampfer"]
       }
     ],
     "ritual": {"name": "Ueberladung", "gap": 40, "seconds": 11, "pressure": 0.15, "mend": 0.03, "stagger": 9, "breakShare": 0.02, "destruction": 9},

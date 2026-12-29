@@ -16,7 +16,7 @@ constexpr float REHEARSAL_PAUSE = 600.0f;
 constexpr float REFORM_PAUSE = 3.0f, FIRST_PAUSE = 2.0f, PAUSE_AFTER_MOVE = 2.4f, HINDERED_PACE = 0.45f, TRIAL_PACE = 0.6f, HINDERED_SECONDS = 9.0f;
 constexpr float DEVICE_REACH = 3.2f, SHARD_REACH = 1.9f, SHARD_SCATTER = 3.2f;
 constexpr float SHARD_BITE = 0.004f;
-constexpr float COLOSSAL_TICK = 0.5f, ZONE_ARMING = 1.6f, RING_GAP = 0.75f, RAIN_GAP = 0.3f, ECHO_GAP = 1.4f;
+constexpr float COLOSSAL_TICK = 0.5f, ZONE_ARMING = 1.6f, RING_GAP = 0.75f, RAIN_GAP = 0.3f, ECHO_GAP = 1.4f, ROUND_GAP = 1.7f, BESIDE_BODY = 0.55f;
 constexpr float PART_SCALE = 1.35f;
 constexpr float MOVE_NAME_SECONDS = 2.6f;
 constexpr float STRUCTURE_AIM_CHANCE = 0.45f;
@@ -34,10 +34,10 @@ float yawTo(Vec2 from, Vec2 to) { return std::atan2(to.x - from.x, to.y - from.y
 
 bool holdsShield(const ColossalPartDef& p) { return p.role == PartRole::Shield; }
 
-bool onTheMove(ColossalPattern p) { return p != ColossalPattern::Rings && p != ColossalPattern::Beams && p != ColossalPattern::Stomp; }
+bool onTheMove(ColossalPattern p) { return p != ColossalPattern::Rings && p != ColossalPattern::Beams && p != ColossalPattern::Stomp && p != ColossalPattern::Lanes && p != ColossalPattern::Wheel; }
 
 bool struck(const StructureDef& s, const Telegraph& t) {
-    if (t.shape == Telegraph::Cone) return t.contains(s.at);
+    if (t.shape == Telegraph::Cone || t.shape == Telegraph::Lane) return t.contains(s.at);
     if (s.house()) return s.distanceToHouse(t.center) < std::max(0.5f, t.radius - HOUSE_GRAZE) && (t.shape != Telegraph::Ring || length(s.at - t.center) > t.inner);
     const float distance = length(s.at - t.center);
     return distance < t.radius + s.reach && (t.shape != Telegraph::Ring || distance > t.inner - s.reach);
@@ -487,6 +487,35 @@ void WorldSim::colossalSummons(const DistrictDef& def, const ColossalAttackDef& 
         }
 }
 
+float WorldSim::towardsHeroes(const DistrictDef& def) const {
+    const std::vector<Vec2> heroes = heroesNear(colossus_.at, def.colossus.arena + SCALING_MARGIN);
+    return yawTo(colossus_.at, heroes.empty() ? colossalField() : heroes.front());
+}
+
+void WorldSim::spokes(const DistrictDef& def, const ColossalAttackDef& a) {
+    const float first = towardsHeroes(def), step = 2 * PI / float(a.count);
+    const bool wheel = a.pattern == ColossalPattern::Wheel;
+    for (int round = 0; round < a.rounds; ++round)
+        for (int k = 0; k < a.count; ++k) {
+            Telegraph t = colossalTelegraph(def, a);
+            t.shape = wheel ? Telegraph::Cone : Telegraph::Lane;
+            t.radius = a.reach;
+            t.inner = def.colossus.girth * BESIDE_BODY;
+            t.halfAngle = 0.25f * step;
+            t.width = a.radius;
+            t.bend = k % 2 ? -a.bend : a.bend;
+            t.yaw = first + step * (float(k) + 0.5f * float(round % 2));
+            t.windup += ROUND_GAP * float(round);
+            if (a.seconds > 0) {
+                t.arming = t.windup;
+                t.windup += a.seconds;
+                t.tick = COLOSSAL_TICK;
+                t.spin = a.speed;
+            }
+            telegraphs_.push_back(t);
+        }
+}
+
 void WorldSim::beginColossalAttack(const DistrictDef& def, int attack) {
     const ColossalAttackDef& a = def.colossus.attacks[size_t(attack)];
     const Vec2 home = colossus_.at;
@@ -496,7 +525,8 @@ void WorldSim::beginColossalAttack(const DistrictDef& def, int attack) {
     colossus_.strikeIn = colossus_.strikeOf = a.windup;
     nameMove(a.name);
     const size_t first = telegraphs_.size();
-    const bool own = a.pattern == ColossalPattern::Summon || a.pattern == ColossalPattern::Raze || a.pattern == ColossalPattern::Stomp;
+    const bool own = a.pattern == ColossalPattern::Summon || a.pattern == ColossalPattern::Raze || a.pattern == ColossalPattern::Stomp ||
+                     a.pattern == ColossalPattern::Lanes || a.pattern == ColossalPattern::Wheel;
     for (int k = 0; k < a.count && !own; ++k) {
         Telegraph t = colossalTelegraph(def, a);
         switch (a.pattern) {
@@ -521,7 +551,9 @@ void WorldSim::beginColossalAttack(const DistrictDef& def, int attack) {
                 t.shape = Telegraph::Cone;
                 t.radius = a.reach;
                 t.halfAngle = std::atan2(a.radius, a.reach);
-                t.yaw = colossus_.yaw + 2 * PI * float(k) / float(a.count) + time_;
+                t.radius = a.reach * (k % 2 ? 1.0f - a.uneven : 1.0f);
+                t.yaw = a.swing > 0 ? towardsHeroes(def) - 0.5f * a.swing : colossus_.yaw + 2 * PI * float(k) / float(a.count) + time_;
+                t.swing = a.swing;
                 t.spin = a.speed;
                 t.arming = a.windup;
                 t.windup = a.windup + a.seconds;
@@ -532,6 +564,17 @@ void WorldSim::beginColossalAttack(const DistrictDef& def, int attack) {
                 t.windup += RAIN_GAP * float(k);
                 if (!a.summons.empty() && int(colossus_.summons.size()) < def.colossus.maxSummons) t.summon = a.summons[size_t(k) % a.summons.size()].enemy;
                 break;
+            case ColossalPattern::Quake:
+                t.center = k == 0 ? colossalAim(def, a, 0) : telegraphs_.back().center;
+                if (k == 0) break;
+                t.shape = Telegraph::Ring;
+                t.inner = telegraphs_.back().radius;
+                t.radius = t.inner + a.spacing;
+                t.windup += RING_GAP * float(k);
+                t.destruction = 0;
+                break;
+            case ColossalPattern::Lanes:
+            case ColossalPattern::Wheel:
             case ColossalPattern::Raze:
             case ColossalPattern::Stomp:
             case ColossalPattern::Summon: break;
@@ -541,6 +584,7 @@ void WorldSim::beginColossalAttack(const DistrictDef& def, int attack) {
     if (a.pattern == ColossalPattern::Summon) colossalSummons(def, a);
     if (a.pattern == ColossalPattern::Raze) raze(def, a);
     if (a.pattern == ColossalPattern::Stomp) stomp(def, a);
+    if (a.pattern == ColossalPattern::Lanes || a.pattern == ColossalPattern::Wheel) spokes(def, a);
     const size_t fresh = telegraphs_.size();
     for (int echo = 1; echo <= a.echoes; ++echo)
         for (size_t i = first; i < fresh; ++i) {

@@ -123,7 +123,7 @@
     },
     {
       "id": "chronophage_monarch",
-      "name": "Monarch der Chronophagen",
+      "name": "Eonaris, Monarch der Chronophagen",
       "rank": "boss",
       "archetype": "magic",
       "model": "models/enemies/chronophage/chronophage_monarch.glb",
@@ -158,7 +158,7 @@
          "windup": 3.20, "cooldown": 38, "range": [0, 60.0], "radius": 5.0, "damage": 2.2, "knockback": 4.0}
       ],
       "phases": [
-        {"below": 0.66, "speed": 1.10, "damage": 1.10, "haste": 1.12, "cast": "irrlichter", "banner": "Der Monarch oeffnet die Zeit!"},
+        {"below": 0.66, "speed": 1.10, "damage": 1.10, "haste": 1.12, "cast": "irrlichter", "banner": "Eonaris oeffnet die Zeit!"},
         {"below": 0.33, "speed": 1.18, "damage": 1.22, "haste": 1.30, "cast": "zeigersturz", "banner": "Die letzte Stunde schlaegt!"}
       ]
     }
