@@ -765,6 +765,7 @@ void Game::addAbilityEffects(float dt) {
     addElementBursts(dt);
     addFlourishes(dt);
     addCurrents(dt);
+    addThreads();
     for (const Actor& a : shown.actors()) {
         if (!showsMagic(a)) continue;
         if (length(a.anim.pos - camera_.eye) < EFFECT_DISTANCE) addBodyConditions(a);
@@ -1358,6 +1359,9 @@ void Game::updateAudio(float dt) {
                 if (BodyFlourish(e.step) == BodyFlourish::ToxinSpent) play(Sfx::NatureBurst, e.where, 0.4f, 0.9f, 35, 2);
                 if (BodyFlourish(e.step) == BodyFlourish::Quaked) play(Sfx::ImpactQuake, e.where, 0.85f, 1.0f, 45, 3);
                 if (BodyFlourish(e.step) == BodyFlourish::Flashed) play(Sfx::PerfectDodge, e.where, 0.35f, 1.35f, 35, 2);
+                if (BodyFlourish(e.step) == BodyFlourish::ShadeStrikes) play(Sfx::ShadowBurst, e.where, 0.35f, 1.35f, 30, 2);
+                if (BodyFlourish(e.step) == BodyFlourish::ThreadSnaps) play(Sfx::IceShatter, e.where, 0.3f, 1.6f, 30, 2);
+                if (BodyFlourish(e.step) == BodyFlourish::BurntOut) play(Sfx::FireIgnite, e.where, 0.9f, 0.8f, 40, 3);
                 break;
         }
     }
@@ -2279,7 +2283,8 @@ void Game::spawnEffects() {
                 const bool visible = (t && t->id == playerId) || !cause || showsMagic(*cause);
                 const bool bursts = kind == BodyFlourish::Shattered;
                 const bool freeArc = kind == BodyFlourish::CoilArc && e.target == 0;
-                if (!visible || shownAlready || (!t && !bursts && !freeArc) || flourishes_.size() >= MOST_FLOURISHES) break;
+                const bool onBareGround = e.target == 0 && (kind == BodyFlourish::ShadeStrikes || kind == BodyFlourish::ThreadSnaps || kind == BodyFlourish::BurntOut);
+                if (!visible || shownAlready || (!t && !bursts && !freeArc && !onBareGround) || flourishes_.size() >= MOST_FLOURISHES) break;
                 EffectAnchor anchor;
                 if (t) anchor = effectAnchor(*t);
                 else anchor.pos = freeArc ? e.where - Vec3{0, FLOURISH_CHEST, 0} : e.where;
@@ -3219,6 +3224,7 @@ void Game::render(float dt) {
         }
     }
     for (const AbilityZone& z : shown.zones()) addAirClones(z), addGolem(z);
+    for (const Actor& a : shown.actors()) addShade(a);
     addAfterimages(dt);
     advanceDrama(dt);
     renderer_->effects.clear();

@@ -415,6 +415,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Their shouts are not recorded yet (`pathLine` falls back to the plain line). Look at a path with `--entwicklung 0/0/0/3/0/0`.
 - Elemental paths of the Schuetze (`game/sim/marksman_elements.cpp`, tested in `tests/test_marksman_elements.cpp`): wind (`fx.preySteps` / `preyBody` on the hero, stat `prey`, event `prey_full`, effect `prey`, hooked into `damageFrom` as `huntPrey`), poison
   (`fx.toxin*` on the body, effect `toxin`, event `toxin_spent`; never mix it up with the Klinge's `venom`), earth (`fx.quake*`, effect `shake`, event `quaked`). Earth only bursts where a blow knows its ability slot: a new kind of ability hit needs a `setOffShaken` beside it.
+- Elemental paths of the Klinge (`game/sim/blade_elements.cpp`, state in `SkillEffects`): shadow (`fx.shadeTime`, effect `shade`; `shadeFollows` / `shadeRemembers` queue echoes, event `shade_struck`, drawn by `Game::addShade`), ice (`fx.threads`, effects `thread`,
+  `tighten`, event `thread_cut`, drawn by `Game::addThreads`), fire (`fx.kindle`, `fx.ripe`, effect `kindle`, stoked in the bleed tick by `fireStoked`; a ripe body felled by anything but that tick raises `burnt_out`). `shade_struck` may not call `shade` or `strike`,
+  `thread_cut` not `thread` or `tighten`.
 - Ability evolution (docs/FAEHIGKEITEN.md): three (with elemental paths six) standalone paths per ability, skilled in parallel and never linked (the user's decision: no bridges, crown or mixed nodes); each has 27 nodes (3 spokes x 9 rings,
   3 ranks on the middle spoke, small `facets` elsewhere, laid out in `web`) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
   neighbour of its own path (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.

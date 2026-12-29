@@ -329,6 +329,9 @@ enum class TriggerEvent : uint8_t {
     PreyFull,
     ToxinSpent,
     Quaked,
+    ShadeStruck,
+    ThreadCut,
+    BurntOut,
 };
 
 enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower, Strike, Advance, Quicken, Mark,
@@ -368,6 +371,10 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     Prey,
     Toxin,
     Shake,
+    Shade,
+    Thread,
+    Tighten,
+    Kindle,
 };
 
 /** One evolved behaviour: what happens (`effect`) when (`on`). `depth` is how many generations of evolved effects it still

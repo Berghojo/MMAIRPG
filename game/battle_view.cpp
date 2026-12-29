@@ -4,6 +4,7 @@
 
 #include "game/content/companion_bodies.hpp"
 #include "game/content/current_effects.hpp"
+#include "game/content/element_effects.hpp"
 #include "game/content/relic_looks.hpp"
 #include "game/game.hpp"
 
@@ -31,6 +32,8 @@ bool Game::dramatic(const Actor& a) const { return !opts_.studio && showcase_ < 
 bool Game::showsMagic(const Actor& a) const { return opts_.studio || showcase_ >= 0 || a.faction != Faction::Player || a.id == shownSim().player().id; }
 
 float Game::heatShown(const Actor& a) const {
+    constexpr float RIPE_GLOW = 0.7f;
+    if (const Actor* kindler = a.fx.ripe && a.alive() ? shownSim().find(a.fx.kindleBy) : nullptr; kindler && showsMagic(*kindler)) return std::max(RIPE_GLOW, a.fx.glow());
     const Actor* by = a.fx.blastBy ? shownSim().find(a.fx.blastBy) : nullptr;
     return !by || showsMagic(*by) ? a.fx.glow() : 0.0f;
 }
@@ -55,6 +58,66 @@ void Game::addAirClones(const AbilityZone& zone) {
         body.anim.airborne = true, body.anim.velocity = {};
         body.anim.actionTime = from + std::fmod(zone.time + OFFSET_EACH * float(k), span);
         addCharacter(body, lookOf(body));
+    }
+}
+
+void Game::addShade(const Actor& hero) {
+    constexpr int FIRST_SHADE_ID = -7200, IDS = 64;
+    constexpr float BLOW_SECONDS = 0.55f, SOLID = 0.92f, FADES_WITHIN = 0.6f, RING = 0.9f;
+    constexpr Vec3 SHADE_INK{0.2f, 0.05f, 0.34f};
+    if (hero.fx.shadeTime <= 0 || !hero.alive() || !showsMagic(hero) || length(hero.fx.shadePos - camera_.eye) > 70.0f) return;
+    static Actor body;
+    body = hero;
+    body.id = FIRST_SHADE_ID - hero.id % IDS;
+    body.fx = {}, body.breath = 0, body.ability = {}, body.decoy.owner = 0, body.dashTime = 0, body.hitStop = 0;
+    body.anim.pos = hero.fx.shadePos, body.anim.yaw = hero.fx.shadeYaw;
+    body.anim.velocity = {}, body.anim.airborne = false, body.anim.diving = false, body.anim.weaponDrawn = 1;
+    body.anim.action = Action::None, body.anim.actionTime = 0;
+    float next = 0;
+    for (const ShadeEcho& echo : hero.fx.echoes)
+        if (echo.left > 0 && (next <= 0 || echo.left < next)) next = echo.left;
+    if (next > 0) body.anim.action = Action::Attack1, body.anim.attackStyle = hero.anim.attackStyle, body.anim.attackStep = 0, body.anim.actionTime = std::max(0.0f, BLOW_SECONDS - next);
+    const size_t first = dynamic_.size();
+    addCharacter(body, lookOf(body));
+    for (size_t i = first; i < dynamic_.size(); ++i) {
+        DynamicInstance& piece = dynamic_[i];
+        if (piece.shadowMesh.indexCount > 0) piece.mesh = piece.shadowMesh;
+        piece.castsShadow = false;
+        piece.flowing = false;
+        piece.material = AFTERIMAGE_MATERIAL;
+        piece.albedo = SHADE_INK;
+        piece.emissive = SOLID * std::min(1.0f, hero.fx.shadeTime / FADES_WITHIN);
+        piece.detailLayer = piece.surfaceLayer = -1;
+        piece.pieceMask = 0;
+        piece.standing = Standing::Neutral;
+    }
+    EffectShape pool;
+    pool.kind = EffectKind::Orbit, pool.pos = hero.fx.shadePos + Vec3{0, 0.2f, 0}, pool.size = RING;
+    pool.color = elementColours(Element::Shadow).tone, pool.accent = elementColours(Element::Shadow).light;
+    pool.span = float(Element::Shadow) + CLOSED_RIBBON, pool.height = 0.2f, pool.age = 0.3f, pool.alpha = 0.85f, pool.yaw = float(window_.time()) * 1.6f;
+    renderer_->effects.push_back(pool);
+}
+
+void Game::addThreads() {
+    constexpr float SEEN = 70.0f, ANCHOR_HIGH = 1.25f, WIDTH = 0.09f, FADES_WITHIN = 1.0f;
+    constexpr float HEIGHTS[] = {0.3f, 1.15f};
+    const ElementColours frost = elementColours(Element::Frost);
+    const float now = float(window_.time());
+    std::vector<EffectShape>& out = renderer_->effects;
+    const auto line = [&](Vec3 from, Vec3 to, float width, float alpha) {
+        EffectShape& thread = appendBolt(out, from, to, width, 0.3f, alpha, 0.37f);
+        thread.span = 0, thread.color = frost.tone, thread.accent = frost.light;
+    };
+    for (const Actor& a : shownSim().actors()) {
+        if (a.fx.threadCount == 0 || !a.alive() || !showsMagic(a) || length(a.anim.pos - camera_.eye) > SEEN) continue;
+        for (int k = 0; k < a.fx.threadCount; ++k) {
+            const ThreadAnchor& anchor = a.fx.threads[size_t(k)];
+            const float shown = std::min(1.0f, anchor.left / FADES_WITHIN), gleam = 0.85f + 0.15f * std::sin(now * 5.0f + float(k));
+            line(anchor.at, anchor.at + Vec3{0, ANCHOR_HIGH, 0}, WIDTH, 0.8f * shown);
+            if (!anchor.tied || k == 0) continue;
+            for (const float height : HEIGHTS)
+                line(a.fx.threads[size_t(k) - 1].at + Vec3{0, height, 0}, anchor.at + Vec3{0, height, 0}, WIDTH, gleam * shown);
+        }
     }
 }
 

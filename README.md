@@ -455,6 +455,10 @@ Ansehen mit `--entwicklung 0/0/0/3/0/0` (Wind), `0/0/0/0/3/0` (Schatten), `0/0/0
 **Elementpfade des Schuetzen:** *Wind*: Ein Gegner wird zur Beute; jeder weitere Treffer auf sie macht dich staerker gegen sie (10 Stufen), bei 10 entlaedt sich der Pfad.
 *Gift*: Vergiftete leiden im Stehen wenig und mit jedem Meter Weg mehr; man jagt, stoesst und zieht sie. *Erde*: Eine Faehigkeit erschuettert Gegner, eine andere laesst sie bersten.
 Ansehen mit `--entwicklung 0/0/0/3/0/0` (Wind), `0/0/0/0/3/0` (Gift), `0/0/0/0/0/3` (Erde).
+**Elementpfade der Klinge:** Neben Blitz, Gift und Dampf gibt es drei weitere Pfade. *Schattenklinge*: Der eigene Schatten bleibt stehen und schlaegt jeden Treffer kurz darauf nach; man stellt ihn ins Rudel und kaempft woanders.
+*Eisklinge*: Zwischen bis zu 5 Ankern spannen sich Faeden aus Eis; wer sie kreuzt, wird geschnitten und friert an, manche Raenge ziehen das Netz auf einen Schlag straff.
+*Feuerklinge*: Feuer brennt heisser, je weniger Leben bleibt; unter 30 % glueht der Gegner als reif, und der letzte Hieb laesst das Feuer ueberspringen oder die Faehigkeit frueher zurueckkommen.
+Ansehen mit `--entwicklung 0/0/0/3/0/0` (Schatten), `0/0/0/0/3/0` (Eis), `0/0/0/0/0/3` (Feuer).
 
 **Pfade des Ronin:** Die Grundformen stossen niemanden zurueck, das bringt erst das Netz. *Dampfpfad*: Rueckstoss, mehr Schub und Tempo, Richtungswechsel.
 *Hitzepfad*: Verbrennung, Flammenauren, brennender Boden, Explosionen. *Kaeltepfad*: Eisflaechen, eingefrorene Gegner und Hilfe fuer die Verbuendeten.

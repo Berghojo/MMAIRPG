@@ -1072,6 +1072,8 @@ private:
     float stillness_ = 0;
     bool sheatheHeard_ = false;
     void addAirClones(const AbilityZone& zone);
+    void addShade(const Actor& hero);
+    void addThreads();
     void addGolem(const AbilityZone& zone);
     /** Bolts, charged bodies and live ropes of the gunner. */
     void addCurrents(float dt);

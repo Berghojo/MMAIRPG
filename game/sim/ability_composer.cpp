@@ -95,6 +95,10 @@ AbilityVfx pictureOf(const AbilityTrigger& t) {
         case TriggerEffect::Prey:
         case TriggerEffect::Toxin: return AbilityVfx::Sparks;
         case TriggerEffect::Shake: return AbilityVfx::Shockwave;
+        case TriggerEffect::Shade: return AbilityVfx::Smoke;
+        case TriggerEffect::Thread: return AbilityVfx::Sparks;
+        case TriggerEffect::Tighten: return AbilityVfx::CounterArc;
+        case TriggerEffect::Kindle: return AbilityVfx::Sparks;
         case TriggerEffect::Erupt:
         case TriggerEffect::Consume:
         case TriggerEffect::Overheat:
@@ -676,6 +680,9 @@ const char* eventWords(TriggerEvent on) {
         case TriggerEvent::PreyFull: return "Erreicht deine Beute 10 Stufen";
         case TriggerEvent::ToxinSpent: return "Legt ein Vergifteter 12 m zurueck";
         case TriggerEvent::Quaked: return "Birst ein Erschuetterter";
+        case TriggerEvent::ShadeStruck: return "Trifft dein Schatten";
+        case TriggerEvent::ThreadCut: return "Schneidet ein Faden";
+        case TriggerEvent::BurntOut: return "Faellt ein reifer Gegner durch einen Hieb";
     }
     return "";
 }
@@ -803,6 +810,10 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
         case TriggerEffect::Prey: words += number(float(t.count)) + (t.count > 1 ? " Beutestufen" : " Beutestufe"); break;
         case TriggerEffect::Toxin: words += "vergiftet fuer " + number(t.seconds) + " s mit je " + number(t.amount) + " Schaden je s und " + number(t.damage) + " Schaden je Meter Weg" + within(); break;
         case TriggerEffect::Shake: words += "erschuettert" + (t.amount > 0 ? " alle im Umkreis " + number(t.amount) + " m" : std::string()) + " fuer " + number(t.seconds) + " s, eine andere Faehigkeit laesst mit " + number(t.damage) + " Schaden im Umkreis " + number(t.radius) + " m bersten"; break;
+        case TriggerEffect::Shade: words += "dein Schatten bleibt " + number(t.seconds) + " s stehen und schlaegt jeden deiner Treffer mit " + percent(t.amount) + " % Schaden nach" + within(); break;
+        case TriggerEffect::Thread: words += (t.radius > 0 ? "ein Faden quer vor dir fuer " : "ein Anker fuer ") + number(t.seconds) + " s, der Faden schneidet mit " + number(t.damage) + " Schaden"; break;
+        case TriggerEffect::Tighten: words += "alle Faeden schnappen zu: " + number(t.damage) + " Schaden fuer jeden nah am Faden"; break;
+        case TriggerEffect::Kindle: words += "setzt " + number(t.seconds) + " s in Brand" + within() + ": " + number(t.damage) + " Schaden je s, mit wenig Leben bis zu " + percent(t.amount) + " % mehr"; break;
         case TriggerEffect::Flash: words += "du blitzt hinter den Gegner"; break;
         case TriggerEffect::Mark: words += (classOfAbility(def.look) == ClassId::Ronin ? "Dampfmal fuer " : "Mal fuer ") + number(t.seconds) + " s, der naechste Treffer zuendet es"; break;
     }

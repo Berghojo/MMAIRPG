@@ -427,6 +427,7 @@ void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Ve
         heal(a, a, dealt * sk.leech);
         flourish(BodyFlourish::LifeSteal, a, o);
     }
+    shadeFollows(a, sk, moment, amount);
     raise(a, TriggerEvent::Hit, moment);
     if (constexpr float MOST_OF_IT = 0.6f; sk.falloff < 1 && amount >= MOST_OF_IT * sk.damage * outgoing(a)) raise(a, TriggerEvent::Riddled, moment);
     if (splinters) raise(a, TriggerEvent::Shattered, moment);
@@ -536,6 +537,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
     tickBlade(a, dt);
     tickElements(a, dt);
     tickMarksman(a, dt);
+    tickBladeElements(a, dt);
     f.parried = false;
     if (f.heatTime > 0 && (f.heatTime -= dt) <= 0) f.heatTime = 0, queueBlast(a, 0);
     f.markTime = std::max(0.0f, f.markTime - dt);
@@ -563,7 +565,9 @@ void WorldSim::tickSkills(Actor& a, float dt) {
         if ((f.bleedTick -= dt) <= 0) {
             f.bleedTick += 1.0f;
             const Vec3 from = a.anim.pos;
-            damageFrom(f.bleedBy, from, a, f.bleed, 1.0f, false, true);
+            f.smouldering = true;
+            damageFrom(f.bleedBy, from, a, f.bleed * fireStoked(a), 1.0f, false, true);
+            f.smouldering = false;
         }
     }
 }

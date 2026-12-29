@@ -588,6 +588,7 @@ void WorldSim::harm(int attackerId, Vec3 from, Actor& target, float amount, bool
         shatter(attackerId, target);
         loseVenom(target);
         loseMarksmanStates(target);
+        loseBladeElements(target);
         startAction(target, Action::Death);
         target.deadTime = 0;
         abandonSkill(target);
@@ -733,6 +734,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         raiseArmored(a, TriggerEvent::ArmorHit, o);
         chargedStrike(a, a.anim.pos, o);
         damageFrom(a.id, s.pos, o, dmg, st.threat, st.stagger);
+        if (a.hitThisSwing.size() == 1) shadeRemembers(a, dmg);
         addNotches(a, o, st.notches, nullptr, -1);
         if (st.knockback > 0 && o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0)
             shove(o, d, st.knockback, 0.2f);  // shield bash: shoved back
@@ -1426,6 +1428,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     updateSplinters(dt);
     updateHurled(dt);
     updateBladeMoments(dt);
+    updateBurntOut(dt);
     updateDecoys(dt);
     updateSavedBodies();
     updateProjectiles(dt);
@@ -1511,6 +1514,7 @@ void WorldSim::clearField() {
     pendingDecoys_.clear();
     splinters_.clear();
     bladeMoments_.clear();
+    burntBodies_.clear();
     std::erase_if(actors_, [](const Actor& a) { return a.decoy.active(); });
 }
 
