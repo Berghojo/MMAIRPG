@@ -36,6 +36,7 @@ struct PartStatus {
 
 /** A fight that heroes have joined is lost once none of them has been near the titan for this long. */
 constexpr float DESERTION_SECONDS = 90.0f;
+constexpr float LAST_STAND_SHARE = 0.2f;  // health a titan always brings to its goal
 
 struct EncounterStatus {
     bool active = false;
@@ -43,6 +44,7 @@ struct EncounterStatus {
     float deserted = 0;   // seconds since a living hero was last near
     float health = 1, pressure = 0;
     float floor = 0;      // the titan leaves its station rather than fall below this health
+    bool trial = false;   // at this station an event wounds it, not weapons
     int stage = 0;
     std::vector<PartStatus> parts;
     RouteProgress route;
@@ -129,10 +131,12 @@ public:
     DynamicRouteEvaluator evaluator(MapId map) const;
     RouteChoice decideRoute(MapId map) const;
     void depart(MapId map, RouteChoice choice);
+    void skipTrial(MapId map);
     void arrive(MapId map);
     void attend(MapId map) { attended_[size_t(map)] = ATTENDANCE_SECONDS; }
     void beginStation(const DistrictDef& def, DistrictStatus& s) const;
-    int trample(MapId map, mm::Vec2 at, float radius);
+    /** Everything the titan touches at `at` falls; without its `footing` each house is taken to stand level with it. */
+    int trample(MapId map, mm::Vec2 at, std::optional<float> footing = std::nullopt);
 
     void credit(MapId map, const std::string& hero, ContributionKind kind, float points);
     std::optional<RewardSummary> claim(MapId map, const std::string& hero);

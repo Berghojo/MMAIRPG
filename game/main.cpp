@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -21,9 +22,11 @@ namespace {
 struct Args {
     game::GameOptions game;
     int width = 1600, height = 900;
-    std::string screenshot;
+    std::string screenshot, frameLog;
     int frames = 60;
     int sequenceStep = 1;
+    int stepsPerFrame = 1;
+    game::MapId titanOf = game::MapId::Count;
     int sequence = 0;    // also save the last n frames as <stem>_NN.png (frame-to-frame stability checks)
     float orbit = 0;     // camera yaw change per frame in degrees (with --camera)
     bool hasTeleport = false;
@@ -35,6 +38,7 @@ struct Args {
     float flyDx = 0, flyAlt = 50, flyDz = 0, flyYaw = 0, flyPitch = -10, flyFov = 65;
     bool noHud = false, vsync = true, debugGl = false, profiler = false, fullscreen = false;
     std::string simulate;
+    bool takeTurns = false, clearView = true;
     std::string enemy;
     std::string enemyMotion;
     std::string event;
@@ -57,9 +61,9 @@ struct Args {
     std::string districtPhase;
     float worldTempo = 1;
     float ruin = -1, smash = 0;
-    bool rehearse = false;
+    bool rehearse = false, titanAlone = false;
     float rehearseYaw = 35, rehearseMetres = 200, rehearseRise = 0.06f;
-    std::string rehearseStrike;
+    std::string rehearseStrike, rehearseMovement;
     bool noSave = false;
 };
 
@@ -116,11 +120,12 @@ void usage() {
         "  --flycam <dx>,<h>,<dz>,<yaw>,<pitch>[,<fov>]  Freie Flugkamera relativ zur Bezirksmitte\n"
         "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
-        "  --simulate <combat|dungeon|boss|town|gegner|abwurf|arena>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
+        "  --bildzeiten <datei>      zu jedem Bild Zeiten und laufende Faehigkeit mitschreiben (mit --screenshot)\n"
+        "  --simulate <combat|dungeon|boss|town|gegner|abwurf|arena|arena-held|arena-titan>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
         "                            abwurf = der Held faellt ueber dem naechsten Abwurfpunkt vom Himmel\n"
         "                            gegner = Kampf gegen den mit --gegner genannten Gegner\n"
         "  --gegner <id|fraktion|all>  Gegner ansehen (assets/enemies/*.json, mit --camera), z. B. scrap_baron\n"
-        "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, alert, spawn oder eine Faehigkeit des Gegners;\n"
+        "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, streifen, todesstreifen, alert, spawn oder eine Faehigkeit des Gegners;\n"
         "                            alle = jede Bewegung nebeneinander, ohne Sekunde laeuft sie ab;\n"
         "                            streifen = jede Bewegung nacheinander, neun Augenblicke nebeneinander\n"
         "  --ereignis <id>           Ereignis (assets/events/*.json) am naechsten Ort starten und dorthin gehen\n"
@@ -135,15 +140,21 @@ void usage() {
         "  --weltzeit <x>            Zeitraffer fuer den Lauf der Bezirke (1 = Echtzeit)\n"
         "  --zerschlagen <Meter>     Strasseninventar im Umkreis zerschlagen; Stadtbewohner flicken es\n"
         "  --titanprobe <grad>[,<meter>[,<hoehe 0..1>]]  Titan spielt alle Angriffe nacheinander, Kamera so weit um ihn gedreht (mit --bezirksphase encounter)\n"
+        "  --titanbewegung <name>  mit --titanprobe: nur diese Bewegung (ruhe, gang, wut, tod, sieg ...) oder haltung = alle ausser den Angriffen\n"
+        "  --titanbild               mit --titanprobe: der Titan allein vor einfarbigem Hintergrund\n"
         "  --titanschlag <angriff|alle>  mit --titanprobe: echte Angriffe mit Effekten und Warnflaechen statt der Bewegungen allein\n"
         "  --zerstoerung <0..1>      Bauwerke des Bezirks so weit beschaedigen (Vorschau)\n"
+        "  --titan <bezirk>          mit --simulate arena-titan: der Titan dieses Bezirks statt des eigenen\n"
+        "  --zeitraffer <n>          mit --screenshot: n Schritte der Simulation je Bild\n"
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
         "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
+        "  --abwechselnd             Testarena: nur wenige Gegner greifen gleichzeitig an\n"
+        "  --alle-effekte            Kaempfe mit allen Zahlen, Namen und vollen Effekten zeigen statt uebersichtlich\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
-        "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|aussehen[,...]|entwicklung[,<1-5>[,<x>,<y>[,<zoom>]]]|legenden[,<0-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|aussehen[,...]|entwicklung[,<1-5>[,<x>,<y>[,<zoom>[,<Knoten>]]]]|legenden[,<0-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "                            aussehen: dahinter Rasse (human|elf|dwarf|ratfolk|automaton), Ids aus assets/appearance,\n"
         "                            kopf (Nahansicht), hut (Kopfbedeckung zeigen), feld<n> (Zeile n oeffnen), wahl<n> (Wert n waehlen), z. B. aussehen,ratfolk,kopf\n"
-        "  --entwicklung <a>/<b>/<c>[+123K]  Raenge je Richtung (0-3), Bruecken 1-3, K = Krone; fuer --faehigkeit, --bildfolge, --ui entwicklung, --simulate arena\n"
+        "  --entwicklung <a>/<b>/<c>  Raenge je Pfad (0-3) oder voll; fuer --faehigkeit, --bildfolge, --ui entwicklung, --simulate arena\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 500, 0 = keine)\n"
         "  --showcase <all|klassen|zivil|verbuendete|0..15>  Figurentypen ansehen (mit --camera; 0-9 die zehn Klassenfiguren, 10 Schrotthund,\n"
@@ -289,7 +300,10 @@ Args parse(int argc, char** argv) {
         else if (k == "--fullscreen") a.fullscreen = true;
         else if (k == "--gl-debug") a.debugGl = true;
         else if (k == "--profile") a.profiler = true;
+        else if (k == "--bildzeiten") a.frameLog = val();
         else if (k == "--simulate") a.simulate = val();
+        else if (k == "--alle-effekte") a.clearView = false;
+        else if (k == "--abwechselnd") a.takeTurns = true;
         else if (k == "--raid-boss") a.raidBoss = std::atoi(val().c_str());
         else if (k == "--ui") a.ui = val();
         else if (k == "--anlegen") {
@@ -321,8 +335,17 @@ Args parse(int argc, char** argv) {
         else if (k == "--weltzeit") a.worldTempo = float(std::atof(val().c_str()));
         else if (k == "--zerschlagen") a.smash = float(std::atof(val().c_str()));
         else if (k == "--titanprobe") a.rehearse = std::sscanf(val().c_str(), "%f,%f,%f", &a.rehearseYaw, &a.rehearseMetres, &a.rehearseRise) >= 1;
+        else if (k == "--titanbild") a.titanAlone = true;
         else if (k == "--titanschlag") a.rehearseStrike = val();
+        else if (k == "--titanbewegung") a.rehearseMovement = val();
         else if (k == "--zerstoerung") a.ruin = float(std::atof(val().c_str()));
+        else if (k == "--zeitraffer") a.stepsPerFrame = std::max(1, std::atoi(val().c_str()));
+        else if (k == "--titan") {
+            if (!game::parseMapId(val(), a.titanOf)) {
+                std::fprintf(stderr, "Unbekannter Bezirk fuer --titan\n");
+                std::exit(2);
+            }
+        }
         else if (k == "--vorlauf") a.warmUpSeconds = float(std::atof(val().c_str()));
         else if (k == "--gegner-animation") {
             const std::string v = val();
@@ -485,6 +508,11 @@ Args parse(int argc, char** argv) {
     return a;
 }
 
+void logFrame(std::ofstream& out, int frame, std::chrono::steady_clock::time_point simStart, std::chrono::steady_clock::time_point renderStart, double frameMs, const game::Game& client) {
+    const auto milliseconds = [](auto from, auto to) { return std::chrono::duration<double, std::milli>(to - from).count(); };
+    out << frame << ';' << frameMs << ';' << milliseconds(simStart, renderStart) << ';' << milliseconds(renderStart, std::chrono::steady_clock::now()) << ';' << client.frameTrace() << '\n';
+}
+
 double steadyFrameMs(std::vector<double> frameMs) {
     frameMs.erase(frameMs.begin(), frameMs.begin() + std::ptrdiff_t(frameMs.size() / 2));
     if (frameMs.empty()) return 0;
@@ -538,7 +566,12 @@ int main(int argc, char** argv) {
         if (args.simulate == "flight") game.debugFlight(true);
         if (args.simulate == "town") game.townFight();
         if (args.simulate == "abwurf") game.dropFromSky();
-        if (args.simulate == "arena") game.adoptGivenPath(), game.summonHorde();
+        game.showClearly(args.clearView);
+        if (args.simulate.starts_with("arena")) game.adoptGivenPath(), game.letFoesTakeTurns(args.takeTurns);
+        if (args.simulate == "arena") game.summonHorde();
+        if (args.simulate == "arena-held") game.summonRivals();
+        if (args.titanOf != game::MapId::Count) game.chooseArenaTitan(args.titanOf);
+        if (args.simulate == "arena-titan") game.summonTitan();
         game.showcase(args.showcase);
         const bool enemyFight = args.simulate == "gegner";
         if (!args.enemy.empty() && !(enemyFight ? game.startEnemyFight(args.enemy) : game.previewEnemies(args.enemy, args.enemyMotion, args.enemySeconds))) {
@@ -550,7 +583,8 @@ int main(int argc, char** argv) {
         if (args.smash > 0) game.smashGoodsAround(args.smash);
         if (args.ruin >= 0) game.setStructureDamage(args.ruin);
         if (!args.rehearseStrike.empty()) game.sim().keepHeroUnharmed(true), game.rehearseStrikes(args.rehearseStrike);
-        if (args.rehearse) game.rehearseTitan(args.rehearseYaw, args.rehearseMetres, args.rehearseRise);
+        if (args.rehearse) game.rehearseTitan(args.rehearseYaw, args.rehearseMetres, args.rehearseRise), game.rehearseMovement(args.rehearseMovement);
+        if (args.titanAlone) game.portrayTitan();
         if (!args.districtPhase.empty() && !game.showDistrictPhase(args.districtPhase)) {
             std::fprintf(stderr, "Unbekannte Bezirksphase '%s' (normal|escalation|encounter|aftermath|reconstruction|restored)\n", args.districtPhase.c_str());
             return 2;
@@ -579,17 +613,20 @@ int main(int argc, char** argv) {
             std::vector<double> frameMs;
             frameMs.reserve(size_t(std::max(args.frames, 0)));
             auto lastFrame = std::chrono::steady_clock::now();
+            std::ofstream frameLog;
+            if (!args.frameLog.empty()) frameLog.open(args.frameLog);
             const std::string stem = args.screenshot.size() > 4 ? args.screenshot.substr(0, args.screenshot.size() - 4) : args.screenshot;
             for (int f = 0; f < args.frames; ++f) {
                 window.pollEvents();
                 if (args.hasCamera && args.orbit != 0) game.setCamera(args.yaw + args.orbit * float(f), args.pitch, args.dist);
                 if (args.hasFlyCam && args.orbit != 0) game.setFlyCamera(args.flyDx, args.flyAlt, args.flyDz, args.flyYaw + args.orbit * float(f), args.flyPitch, args.flyFov);
                 if (f + 1 == args.frames) game.finishTextureStreaming();  // the screenshot shows final texture resolution
-                game.update(STEP);
+                const auto simStart = std::chrono::steady_clock::now();
+                for (int step = 0; step < args.stepsPerFrame; ++step) game.update(STEP);
                 const auto t0 = std::chrono::steady_clock::now();
                 frameMs.push_back(std::chrono::duration<double, std::milli>(t0 - lastFrame).count());
                 lastFrame = t0;
-                game.render(STEP);
+                game.render(STEP * float(args.stepsPerFrame));
                 cpuMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
                 if (const int k = f - (args.frames - args.sequence); k >= 0 && f + 1 < args.frames && k % args.sequenceStep == 0) {
                     int sw, sh;
@@ -598,6 +635,7 @@ int main(int argc, char** argv) {
                     std::snprintf(name, sizeof name, "_%02d.png", k);
                     if (!mm::writePng(stem + name, sw, sh, spx)) throw std::runtime_error("PNG konnte nicht geschrieben werden");
                 }
+                if (frameLog) logFrame(frameLog, f, simStart, t0, frameMs.back(), game);
                 if (f + 1 < args.frames) window.swap();
             }
             int w, h;

@@ -8,7 +8,7 @@ Schrift-Atlas, PNG-Encoder und Test-Framework sind selbst geschrieben.
 **Oberflaeche:** Distanzfeld-Schrift (Cinzel fuer Titel und Namen, Barlow Semi Condensed fuer Beschriftungen und
 Zahlen, OFL, `assets/fonts/`) in jeder Groesse mit Kontur und Schatten aus einem Atlas; schlichte flache Paneele, Leisten
 mit Schadensspur, gemalte Faehigkeitssymbole mit Abklingkreis, Zielrahmen, Bossleiste mit Phasenmarke,
-Gruppenrahmen, Instanz-Tracker, Sprechblasen und aufpoppende Kampfzahlen. Alles in einem Sprite-Batch (Text, Formen
+Gruppenrahmen, Instanz-Tracker und aufpoppende Kampfzahlen. Alles in einem Sprite-Batch (Text, Formen
 und Symbole teilen wenige Draw Calls); die Groesse skaliert mit der Aufloesung (720p bis 4K).
 
 | Wiese am Morgen | Wald |
@@ -83,7 +83,7 @@ P Gruppenfenster (F Bots auffüllen, X Bot entfernen) · E Lift/Lohnkiste · **M
 +/- Lautstärke · F3 Profiler · F11 Vollbild · F1 HUD · F2 Qualitätsstufe · F4 Bildstil (A-F) ·
 F5–F10 Schatten/SSAO/Bloom/FXAA/Gras/Vegetation an/aus · T Zeitraffer · **Esc Menü** ·
 für Entwickler: Strg+B weckt den Titanen des Bezirks, Strg+Umschalt+B springt in die nächste Phase,
-Strg+H ruft in der Testarena die nächste Horde (Esc, Entwickler, Testarena: Größe, Fraktion, Wellen von selbst)
+Strg+H ruft in der Testarena die nächste Horde (Esc, Entwickler, Testarena: ein leeres Feld für Kämpfe gegen Horden, Helden und jeden Titanen)
 
 **Zielhilfe:** großzügig, aber nur am Fadenkreuz: ein Gegner zählt als anvisiert, wenn er höchstens 1 m + 10 % der
 Entfernung neben der Ziellinie steht (nie mehr als 26° daneben, nie hinter dir). Dann biegen Schüsse, Würfe und Sprünge
@@ -363,7 +363,7 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 | Klinge | 1 Zwillingsbogen | Diagonal 2 m: zwei Schnitte mit je 15 Schaden und je 1 Kerbe, Blutung 3 s | 3 s |
 | Klinge | 2 Schattenschritt | Sprung durch die Schatten hinter das Ziel: 18 Schaden, 1 Kerbe, bremst 40 % | 8 s |
 | Klinge | 3 Wirbelsturm | 1,2 s Wirbel im freien Lauf: fuenf Treffer rundum mit je 8 Schaden (der letzte 12) und je 1 Kerbe | 10 s |
-| Klinge | 4 Phantomwacht | Ausweichschritt, dann 1,2 s Parade im Gehen: haelt einen Angriff ganz auf, der Held erscheint hinter dem Angreifer (bis 14 m) und schlaegt mit 26 Schaden, 0,8 s Betaeubung und 2 Kerben zu | 8 s |
+| Klinge | 4 Phantomwacht | Ausweichschritt, dann 0,85 s Parade im Gehen: haelt einen Angriff ganz auf, der Held erscheint hinter dem Angreifer (bis 14 m) und schlaegt mit 44 Schaden, 0,8 s Betaeubung und 2 Kerben zu | 8 s |
 | Klinge | 5 Finsternistanz | Unverwundbar acht Spruenge von Gegner zu Gegner (10 m weit) mit je 9 Schaden, das Finale erntet alle Kerben; stark unter 35 % Leben | 24 s |
 | Schuetze | 1 Aetherpuls | Halten laedt 1,1 s lang auf: 24 bis 72 Schaden, 30 m, das Geschoss waechst und stoppt beim ersten Gegner | 2,5 s |
 | Schuetze | 2 Springmine | wird nach 0,6 s scharf und geht unter dem ersten Gegner hoch: 48 Schaden, 3,5 m; 3 Aufladungen | 8 s je Mine |
@@ -397,8 +397,8 @@ Segen, Schilde, ein Wall aus Licht und Schaden, den er fuer andere traegt.
 
 | Hitze | Rang I | Rang II | Rang III |
 |---|---|---|---|
-| Kolbenschlag | setzt in Brand | Getroffene nehmen 15 % mehr Schaden von allen | der Boden reisst auf und explodiert |
-| Eiserne Bastion | wer den Schild trifft, brennt | speichert doppelt so viel, Druckwelle setzt in Brand | wachsende Lava |
+| Kolbenschlag | haerter, setzt in Brand | Getroffene nehmen 20 % mehr Schaden von allen | der Boden reisst auf und explodiert |
+| Eiserne Bastion | staerkere Druckwelle, wer den Schild trifft, brennt | speichert doppelt so viel, Druckwelle setzt in Brand | wachsende Lava |
 | Dampfansturm | Glutspur | Gerammte brennen und nehmen mehr Schaden | Glutwoge nach vorn |
 | Bebenhammer | wachsender Lavakrater | wer daran stirbt, explodiert | Vulkan mit 7 m Umkreis |
 | Festungsprotokoll | die Aura brennt | jeder Schlag gegen ihn loest eine Explosion aus | am Ende platzen alle Brennenden |
@@ -406,10 +406,10 @@ Segen, Schilde, ein Wall aus Licht und Schaden, den er fuer andere traegt.
 | Heilig | Rang I | Rang II | Rang III |
 |---|---|---|---|
 | Kolbenschlag | jeder Schlagtreffer schildet die Gruppe | Ketten aus Licht ziehen Gegner heran | Treffer verkuerzen die anderen Abklingzeiten |
-| Eiserne Bastion | schuetzt Verbuendete schon beim Heben | traegt 40 % ihres Schadens und speichert ihn | Lichtwall haelt Geschosse und Gegner auf |
+| Eiserne Bastion | schuetzt Verbuendete schon beim Heben | geblockter Schaden kommt zu 60 % als Licht zurueck, traegt 40 % des Schadens der Verbuendeten | Lichtwall haelt Geschosse und Gegner auf |
 | Dampfansturm | befreit und schildet Verbuendete am Weg | geweihter Boden am Ziel | Fesseln aus Licht ziehen Gegner mit |
 | Bebenhammer | zieht vor dem Sprung heran | Schutzfeld, das heilt | Gegner schlagen 30 % schwaecher zu |
-| Festungsprotokoll | die Aura heilt | traegt 35 % des Schadens aller | 4 s lang kann niemand fallen |
+| Festungsprotokoll | die Aura heilt, geblockter Schaden kommt zu 60 % als Licht zurueck | traegt 35 % des Schadens aller | 4 s lang kann niemand fallen |
 
 **Kerben der Klinge:** Jeder Treffer ihrer Faehigkeiten und der letzte Schlag der Grundkette hinterlaesst eine Kerbe (haelt 8 s). Die fuenfte reisst den Gegner auf:
 30 Schaden, und die Klinge heilt sich etwas. Rote Rauten unter dem Lebensbalken zeigen die Kerben, daneben steht das Gift.
@@ -448,11 +448,15 @@ Segen, Schilde, ein Wall aus Licht und Schaden, den er fuer andere traegt.
 **Atem des Ronin:** Jede vollendete Faehigkeit 1 bis 4 gibt einen Punkt, eine Abwehr in der Eisenruhe einen weiteren (hoechstens drei). Das Himmelsiegel
 verbraucht alle Punkte, jeder staerkt seine Hiebe um 12 %. Drei Lampen an der Klinge und drei Felder in der Leiste zeigen den Vorrat.
 
+**Elementpfade des Ronin:** Neben Dampf, Hitze und Kaelte gibt es drei weitere Pfade. *Windpfad*: Laufen sammelt Boeen (hoechstens 5), der naechste Angriff verbraucht sie fuer mehr Schaden und Sturm; wer stehen bleibt, verliert sie.
+*Schattenpfad*: Treffer hinterlassen verborgene Schnitte, die sich alle zusammen oeffnen, sobald man eine Sekunde innehaelt. *Naturpfad*: Blueten umkreisen den Helden (hoechstens 8), jede schwaecht einen Treffer ab, oder man schickt alle auf Gegner.
+Ansehen mit `--entwicklung 0/0/0/3/0/0` (Wind), `0/0/0/0/3/0` (Schatten), `0/0/0/0/0/3` (Natur).
+
 **Pfade des Ronin:** Die Grundformen stossen niemanden zurueck, das bringt erst das Netz. *Dampfpfad*: Rueckstoss, mehr Schub und Tempo, Richtungswechsel.
 *Hitzepfad*: Verbrennung, Flammenauren, brennender Boden, Explosionen. *Kaeltepfad*: Eisflaechen, eingefrorene Gegner und Hilfe fuer die Verbuendeten.
 
 **Frost und Eis:** 3 Frost frieren einen Gegner 2,5 s ein. Der naechste Hieb einer Faehigkeit (kein Grundangriff) zersplittert ihn: 30 Schaden, bei Nachbarn in 3,5 m
-10 Schaden und 1 Frost, dazu 6 Schild fuer Verbuendete in 8 m. Danach ist er 4 s gegen Frost gefeit. Bosse und Kolosse bleiben beweglich und werden nur langsamer.
+10 Schaden und 1 Frost, dazu 6 Schild fuer Verbuendete in 8 m. Danach ist er 4 s gegen Frost gefeit. Bosse und Kolosse kann das Eis nicht halten: an ihnen birst es beim dritten Frost sofort mit 110 Schaden.
 Auf eigenem Eis laufen Verbuendete 20 % schneller und laden Energie 60 % schneller. Eiswaende halten Geschosse und gewoehnliche Gegner auf.
 
 | Kaeltepfad | Rang I | Rang II | Rang III |
@@ -460,7 +464,7 @@ Auf eigenem Eis laufen Verbuendete 20 % schneller und laden Energie 60 % schnell
 | Sichelschlag | Treffer geben Frost, Verbuendete heilen 8 bis 32 je nach Ladung | die Klinge zieht eine Eisbahn | Eiswall, der beim Zerfallen einfriert |
 | Susanoo | wer einen Traeger schlaegt, bekommt Frost | eine Eisflaeche folgt dem Helden | der Geist geht auf alle Verbuendeten ueber |
 | Eisenruhe | die Parade friert den Angreifer ein | jeder Verbuendete in 6 m pariert ebenfalls | Absoluter Nullpunkt: Gegner und Geschosse in 12 m erstarren 2 s, der gesammelte Schaden bricht danach auf einmal aus |
-| Wolkenpfad | Eisklon am Start verspottet und zerspringt | Eisspur, beruehrte Verbuendete werden frei und geschildet | zweiter Druck tauscht den Platz mit dem Klon |
+| Wolkenpfad | 11 m weiter, lenkbar, 50 Schaden mehr; Eisklon am Start verspottet und zerspringt | Eisspur, beruehrte Verbuendete werden frei und geschildet | 45 Schaden mehr, zweiter Druck tauscht den Platz mit dem Klon |
 | Himmelsiegel | friert beim Absprung alle Nahen ein | Eisboden, jeder Hieb schildet Verbuendete | drei Eisklone in der Luft greifen selbst an |
 
 | Dampfpfad | Rang I | Rang II | Rang III |
@@ -468,7 +472,7 @@ Auf eigenem Eis laufen Verbuendete 20 % schneller und laden Energie 60 % schnell
 | Sichelschlag | Rueckstoss waechst mit der Ladung | Rundumhieb, Umkreis waechst mit der Ladung | Dampfmal: platzt beim Tod des Gegners |
 | Susanoo | Ausweichen stoesst Gegner weg | regelmaessige Dampfwellen | Angriffe setzen das Dampfmal oder zuenden es |
 | Eisenruhe | staerkere Druckwelle mit Rueckstoss | Block halten und die Druckwelle aufladen | Dampfwolke haelt Geschosse auf und draengt Gegner weg |
-| Wolkenpfad | 4 m weiter, lenkbar | Rueckstoss und Dampfmal | 3 Aufladungen, je 5 s |
+| Wolkenpfad | 4 m weiter, lenkbar, 12 Schaden mehr | Rueckstoss und Dampfmal | 3 Aufladungen, je 5 s |
 | Himmelsiegel | 40 % schneller | je 2 getroffene Gegner ein Hieb mehr, hoechstens 6 | erster Druck Sog, zweiter Druck der Sturm |
 
 | Hitzepfad | Rang I | Rang II | Rang III |
@@ -482,7 +486,7 @@ Auf eigenem Eis laufen Verbuendete 20 % schneller und laden Energie 60 % schnell
 **Feuer:** Brennen ist Schaden je Sekunde, den weitere Hitze schuert (hoechstens 12 je s). Fressen loest den Rest sofort und doppelt aus. Ueberhitzte
 Gegner gluehen immer roeter und platzen dann, auch wenn sie vorher sterben.
 
-**Pfade des Feldschers:** *Blutpfad*: heilt durch Schaden. Entzogenes Leben fliesst zum am schwersten Verletzten, offene Wunden reissen auf einmal auf, eigenes Blut
+**Pfade des Feldschers:** *Blutpfad*: der Schadenspfad, jede Faehigkeit greift an und heilt dadurch. Entzogenes Leben fliesst zum am schwersten Verletzten, offene Wunden reissen auf einmal auf, eigenes Blut
 staerkt die Heilung, die Gruppe teilt ihre Treffer. *Lichtpfad*: beugt vor. Ein Engel faengt den toedlichen Treffer ab, Lichtstrahlen treffen Gegner und heilen Freunde, geweihter Boden loest Verlangsamungen,
 Geblendete schlagen schwaecher zu. *Technikpfad*: arbeitet von allein. Naniten springen zum naechsten Verletzten, Blitzspulen verbinden sich zu einem Bogen, Drohnen suchen Verletzte, Uebertaktung verkuerzt
 die Abklingzeiten der Gruppe. Ansehen mit `--studio --bildfolge --showcase 2 --camera 0,10,20 --entwicklung 3/0/0` (Licht `0/3/0`, Technik `0/0/3`).
@@ -490,7 +494,7 @@ die Abklingzeiten der Gruppe. Ansehen mit `--studio --bildfolge --showcase 2 --c
 **Ruestung nach Gewicht:** leicht = Klinge und Feldscher, mittel = Schuetze und Ronin, schwer = Bollwerk. Klassen eines Gewichts koennen dieselben
 Teile tragen; Waffen bleiben bei ihrer Klasse.
 
-**Entwicklung:** Jede Faehigkeit hat ein Netz aus 109 Knoten (drei Richtungen, Bruecken, Krone) mit vielen Wegen zu jedem Knoten; je weiter
+**Entwicklung:** Jede Faehigkeit hat drei eigenstaendige Pfade (der Ronin sechs) zu je 27 Knoten, die sich nebeneinander ausbauen lassen; je weiter
 ausgebaut, desto praechtiger ihre Animationen.
 Punkte gibt es je Stufe. **K** oeffnet die Werkstatt mit Vorschau an einer Uebungspuppe im leeren Vorfuehrraum. Die Werte stehen in
 `assets/abilities/*.json`, Aufbau und Werkzeuge in `docs/FAEHIGKEITEN.md`.
@@ -608,13 +612,13 @@ Der Zustand der Welt wird gespeichert. **O** oeffnet die Weltlage.
 
 | Karte | Titan |
 | --- | --- |
-| Innenstadt | Erzbischof der Schwarzen Messe |
-| Industriebezirk | Der Schmiedeherr |
-| Hafenviertel | Der Himmelsadmiral |
-| Die Tiefe | Der Schrottbaron |
-| Wissenschaftsbezirk | Der Chronophagen-Monarch |
-| Aussenbezirk | Der Hueter des Moores |
-| Atoxic | Die Reaktorkathedrale |
+| Innenstadt | Malachar, Erzbischof der Schwarzen Messe |
+| Industriebezirk | Ferrum, der Schmiedeherr |
+| Hafenviertel | Aetherion, der Himmelsadmiral |
+| Die Tiefe | Gildrax, der Schrottbaron |
+| Wissenschaftsbezirk | Aeon, der Chronophagen-Monarch |
+| Aussenbezirk | Mossgrave, Hueter des Moores |
+| Atoxic | Sanctum-09, die Reaktorkathedrale |
 
 Dazwischen startet ein Direktor laufend kleinere Ereignisse an handgesetzten Orten, passend zur Phase und zur Fraktion der Karte.
 Mal wird verteidigt oder bewacht, mal mit **E** etwas geoeffnet, geloescht oder verschlossen, ein Wagen begleitet, ein Dieb verfolgt oder
@@ -668,7 +672,7 @@ leicht (Tonhoehe +-3 %, Helligkeit, Pegel), Schritte und Treffer haben 5 bis 6 V
 - **Rufe im Kampf:** Helden haben je Faehigkeit drei Ausrufe und Worte fuer Verletzung, Siegesserie, Ausweichen, gefallene Gefaehrten und Titanen. Gegner und Bezirksverteidiger rufen ihre Faehigkeiten,
   drohen, jubeln und fuerchten sich mit der Stimme ihrer Fraktion. Jeder der sieben Titanen droht mit eigener Stimme vom Vorzeichen bis zum Sturz; seine Worte stehen gross im Bild (`game/battle_speech.cpp`, `game/sim/titan_speech.*`).
 - **Gesprochene Zeilen:** die fuenf Klassen rufen beim Einsatz ihrer Faehigkeiten einen kurzen Satz (Frau und Mann mit eigener Stimme, die Ultimates immer,
-  die uebrigen gelegentlich; Ronin und Bollwerk haben je Pfad eigene Saetze, der Ronin dazu Rufe fuer Platztausch, Splitter und Parade), Bewohner sprechen Gruss, Flucht und Ausweichen, wenn sie nah sind. Dazu steht eine Sprechblase. Die Stimmen sind KI-erzeugt
+  die uebrigen gelegentlich; Ronin und Bollwerk haben je Pfad eigene Saetze, der Ronin dazu Rufe fuer Platztausch, Splitter und Parade), Bewohner sprechen Gruss, Flucht und Ausweichen, wenn sie nah sind. Sprechblasen gibt es nicht: was Leute sagen, ist nur zu hoeren, von dort, wo sie stehen (nur die Worte der Titanen stehen dazu gross im Bild). Die Stimmen sind KI-erzeugt
   (Qwen3-TTS, Apache 2.0, `assets/voice/LICENSES.md`), Texte und Sprecher stehen in `assets/voice/lines.json`, neu gesprochen wird mit `tools/voice/generate_lines.py`.
 - **Musik:** je ein Stueck fuer Stadt, Umland, Unterstadt, Kampf, Boss und Titan (`assets/music/`, CC0, Ogg Vorbis ueber stb_vorbis). Jeder der sieben Titanen hat dazu ein eigenes, KI-komponiertes Thema und ein wilderes fuer den letzten Abschnitt (`tools/music/titan_themes.py`). `MusicDirector`
   (`game/sim/music_director.hpp`) waehlt die Stimmung: Kampfmusik erst nach 1,5 s Gefecht, Ruhe erst nach 7 s. `MusicPlayer` (`engine/audio/music.*`) blendet

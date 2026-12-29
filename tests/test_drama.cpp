@@ -2,6 +2,9 @@
 #include <cmath>
 
 #include "game/content/battle_drama.hpp"
+#include "game/content/clear_view.hpp"
+#include "game/content/blink_view.hpp"
+#include "game/content/shoulder_view.hpp"
 #include "game/content/element_effects.hpp"
 #include "game/sim/save_game.hpp"
 #include "tests/test.hpp"
@@ -188,4 +191,44 @@ TEST("Kampfwucht: die Einstellung uebersteht das Speichern") {
     std::vector<std::string> problems;
     CHECK(readSave(writeSave(save), loaded, problems));
     CHECK(loaded.drama == DramaLevel::Calm);
+}
+
+TEST("Klares Bild: nahe Gefahr leuchtet, ferne verblasst, Gefaehrten weichen aus der Sicht") {
+    CHECK_NEAR(warningShare(-2), 1.0f, 1e-6f);
+    CHECK(warningShare(3) < 1.0f);
+    CHECK_NEAR(warningShare(100), FAINTEST_WARNING, 1e-6f);
+    const Vec3 eye{0, 2, 0}, hero{0, 0, 6};
+    CHECK(blocksView({0.3f, 0, 3}, eye, hero));
+    CHECK(blocksView({1, 0, -1}, eye, hero));
+    CHECK(!blocksView({3, 0, 4}, eye, hero));
+    CHECK(!blocksView({0.3f, 0, 5.8f}, eye, hero));
+    CHECK(!blocksView({0, 0, 9}, eye, hero));
+    CHECK(showsPlate(true, false, false, 30) && showsPlate(false, false, true, 5));
+    CHECK(!showsPlate(false, false, false, 5) && !showsPlate(false, false, true, 30));
+}
+
+TEST("Schulterkamera: nah steht der Held weiter seitlich, fern rueckt er zur Mitte") {
+    CHECK_NEAR(shoulderAside(SHOULDER_DISTANCE), SHOULDER_ASIDE_NEAR, 1e-6f);
+    CHECK_NEAR(shoulderAside(20), SHOULDER_ASIDE_FAR, 1e-6f);
+    CHECK(shoulderAside(5) < SHOULDER_ASIDE_NEAR && shoulderAside(5) > SHOULDER_ASIDE_FAR);
+}
+
+TEST("Kamera: bei vielen Spruengen bleibt sie stehen und gleitet erst nach dem letzten hinterher") {
+    const game::SkillDef& dance = game::abilityDef(game::AbilityId::EclipseDance);
+    const game::BlinkSpan span = game::blinkSpan(dance);
+    CHECK(span.active());
+    CHECK(!game::blinkSpan(game::abilityDef(game::AbilityId::Shadowstep)).active());
+    CHECK(!game::blinkSpan(game::abilityDef(game::AbilityId::TwinArc)).active());
+    constexpr float DT = 1.0f / 60, USUAL = 12.0f;
+    const mm::Vec3 start{1, 0, 2}, end{9, 0, -5};
+    game::BlinkView view;
+    CHECK_NEAR(length(view.focus(&dance, 0, start, DT) - start), 0, 1e-4);
+    CHECK_NEAR(view.rate(USUAL), USUAL, 1e-4);
+    CHECK_NEAR(length(view.focus(&dance, 0.5f * (span.from + span.to), end, DT) - start), 0, 1e-4);
+    CHECK(view.further() > 0);
+    CHECK_NEAR(length(view.focus(&dance, span.to, end, DT) - end), 0, 1e-4);
+    CHECK_EQ(view.further(), 0.0f);
+    CHECK(view.rate(USUAL) < 0.6f * USUAL);
+    for (int k = 0; k < 60; ++k) view.focus(nullptr, 0, end, DT);
+    CHECK_NEAR(view.rate(USUAL), USUAL, 1e-4);
 }

@@ -11,7 +11,8 @@ import blacksteam_common as plated  # noqa: E402
 from blacksteam_common import (Matrix, Prop, SIDES, TURN, UPRIGHT, Vector, along, ball, banner, body_path, curve, dome, ellipsoid, finish, gear, iron_hand, limb, loft, mk, on, outline_of, oval, plate_on, rivets, seam, smooth, solved, tapered)  # noqa: E402,F401
 
 IVORY, GILT, FRAME, INK = "relic_ivory", "gilt", "relic_frame", "rune_ink"
-RECAST = {"black_plate": IVORY, "steel_trim": GILT, "robe_dark": FRAME, "gunmetal": IVORY, "bronze": GILT, "iron_pale": IVORY, "arcane_pane": "time_crystal", "arcane": "time_crystal"}
+INLAID_FROM = 0.05
+RECAST = {"black_plate": IVORY, "steel_trim": GILT, "robe_dark": FRAME, "gunmetal": IVORY, "bronze": GILT, "arcane_pane": "time_crystal", "arcane": "time_crystal"}
 
 
 class Relic(plated.Figure):
@@ -108,6 +109,45 @@ CLOCK_SIGN = [ring_stroke(0, 0, 1.0), ring_stroke(0, 0, 0.62), [(0, -2.4), (0, 2
 HAND_SIGN = [ring_stroke(0, 0, 0.8, 12, 0.4, 5.4), [(0, 0), (0.1, 1.9)], [(0, 0), (0.75, -0.6)], [(-0.4, 1.4), (0.1, 1.9), (0.5, 1.35)]]
 
 
+def inlay(fig, surface, bone=None, weights=None, mirror=False, thick=0.012, inset=(0.13, 0.09), radius=0.0026, pins=0):
+    """A second, finer gilt line inside a plate's rim and a row of pins along its sides."""
+    u0, v0 = inset
+    stations = [(u0 + (1 - 2 * u0) * k / 6, v0) for k in range(6)] + [(1 - u0, v0 + (1 - 2 * v0) * k / 12) for k in range(12)] + \
+               [(1 - u0 - (1 - 2 * u0) * k / 6, 1 - v0) for k in range(6)] + [(u0, 1 - v0 - (1 - 2 * v0) * k / 12) for k in range(12)]
+
+    def lifted(u, v, h):
+        p, n = surface(u, v)
+        return Vector(p) + Vector(n) * (h + 0.001), n
+
+    fig.add(mk.sweep(radius, [lifted(u, v, thick)[0] for u, v in stations], 5, closed=True), GILT, bone, weights=weights, mirror=mirror, max_lod=0)
+    if pins:
+        fig.add(rivets([lifted(u, v0 + (1 - 2 * v0) * (k + 0.5) / pins, thick) for k in range(pins) for u in (u0 * 0.55, 1 - u0 * 0.55)], radius * 1.5), GILT, bone, weights=weights, mirror=mirror, max_lod=0)
+
+
+def dial(fig, m, radius, bone, hours=12):
+    """An open clock movement: dark bed, gilt bezel, hour marks, two meshing wheels and a pair of hands."""
+    fig.add(mk.tube(radius * 0.96, -0.050, 0.0, 32, 0.002, m), FRAME, bone)
+    fig.add([mk.ring(radius * 1.10, radius * 0.94, -0.050, 0.016, 36, m), mk.ring(radius * 0.70, radius * 0.67, 0.0, 0.006, 32, m)], GILT, bone)
+    for k in range(hours):
+        turn = m @ Matrix.Rotation(TURN * k / hours, 4, "Z")
+        fig.add(mk.box((radius * 0.82, 0, 0.003), (radius * (0.10 if k % 3 else 0.12), radius * (0.012 if k % 3 else 0.028), 0.003), 0, 0, turn), IVORY, bone, max_lod=0)
+    for x, y, size, teeth, height in ((-0.20, 0.14, 0.40, 22, 0.006), (0.30, -0.18, 0.26, 14, 0.010)):
+        fig.add(gear(radius * size, teeth, 0.003, m @ Matrix.Translation((x * radius, y * radius, height)), 0.55, 0.14), GILT, bone, max_lod=1)
+    for angle, length in ((0.9, 0.62), (2.6, 0.42)):
+        turn = m @ Matrix.Rotation(angle, 4, "Z")
+        fig.add(tapered([turn @ Vector((-radius * 0.12, 0, 0.016)), turn @ Vector((0, 0, 0.016)), turn @ Vector((radius * length, 0, 0.016))], [0.0045, 0.0060, 0.0015], 8, 0.5), INK, bone, max_lod=1)
+    fig.add(dome(radius * 0.09, 0.010, 12, 3, m @ Matrix.Translation((0, 0, 0.014))), GILT, bone, max_lod=1)
+
+
+def ram(fig, a, b, radius, bone, mirror=True, max_lod=1):
+    """A polished piston: gilt cylinder, bright rod, eyes at both ends."""
+    a, b = Vector(a), Vector(b)
+    m, length = mk.frame(a, b - a), (b - a).length
+    fig.add(mk.lathe([(0, 0), (radius * 0.75, 0), (radius, radius * 0.6), (radius, length * 0.55), (radius * 1.2, length * 0.56), (radius * 1.2, length * 0.62), (radius * 0.6, length * 0.63), (0, length * 0.63)], 14, m), GILT, bone, mirror=mirror, max_lod=max_lod)
+    fig.add(mk.tube(radius * 0.48, length * 0.60, length, 12, 0.001, m), "iron_pale", bone, mirror=mirror, max_lod=max_lod)
+    fig.add([ellipsoid(p, (radius * 1.05,) * 3, 12, 8) for p in (a, b)], FRAME, bone, mirror=mirror, max_lod=max_lod)
+
+
 def blade_plate(fig, bone, child, t0, t1, angle, half, lift, widths, bone_name=None, bend=0.012, ridge=0.012, trim=0.0075, mirror=True, flare=0.0, sign=False, thick=0.012, max_lod=2):
     """Long ridged plate over a limb: from fraction t0 to t1 of the bone, facing `angle` (0 = front, + = out); `widths` are
     relative half widths from top to bottom, so pointed ends are widths near zero."""
@@ -131,6 +171,8 @@ def blade_plate(fig, bone, child, t0, t1, angle, half, lift, widths, bone_name=N
     s = solved(point, a.lerp(b, (t0 + t1) / 2) - normal * 0.05)
     owner = bone_name or bone
     plate_on(fig, s, owner, nu=8, nv=10, thick=thick, rim=trim, mirror=mirror, max_lod=max_lod)
+    if half > INLAID_FROM:
+        inlay(fig, s, owner, mirror=mirror, thick=thick, pins=5)
     if sign:
         middle, scale = 0.5, half * 0.32
         length = (b - a).length * (t1 - t0)
@@ -169,6 +211,8 @@ def petal(fig, path, widths, outward, material=IVORY, bone=None, weights=None, t
 
     s = solved(point, sum(spine, Vector()) / len(spine) - outward * 0.6)
     plate_on(fig, s, bone, material, trim, thick, 10, nv, rim, mirror=mirror, weights=weights, max_lod=max_lod)
+    if max(widths) > INLAID_FROM and material == IVORY:
+        inlay(fig, s, bone, weights, mirror, thick, (0.16, 0.05))
     if sign:
         length = sum((b - a).length for a, b in zip(spine, spine[1:]))
         scale = width(sign_at) * sign_size

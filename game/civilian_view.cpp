@@ -120,8 +120,8 @@ CivilianOutfit CivilianKit::dress(const CivilianLook& look) const {
     out.look = look;
     const Appearance appearance = civilianAppearance(look, catalog);
     out.slots = slotMaterials(appearance);
-    const bool covered = (look.clothing.hiddenRegions & (REGION_TORSO | REGION_HIPS)) == (REGION_TORSO | REGION_HIPS);
-    out.slots[SKIN].hideUnderwear = covered;
+    out.slots[SKIN].hideTop = (look.clothing.hiddenRegions & REGION_TORSO) != 0;
+    out.slots[SKIN].hideShorts = (look.clothing.hiddenRegions & REGION_HIPS) != 0;
     for (int lod = 0; lod < CHARACTER_LODS; ++lod) out.assembly[size_t(lod)] = assembleCivilian(catalog, look, lod);
     for (size_t layer = 0; layer < CIVIL_LAYERS; ++layer) {
         const CivilGarment& piece = look.clothing.drawn[layer];
@@ -177,7 +177,7 @@ int64_t CivilianKit::append(const CivilianOutfit& outfit, const CivilianDraw& dr
             if (part.surface == CivilSurface::Character) {
                 const SlotMaterial& s = outfit.slots[size_t(part.slot)];
                 d.albedo = s.albedo, d.roughness = s.rough, d.metallic = s.metal, d.emissive = s.emissive, d.material = s.type;
-                d.detailLayer = s.detailLayer, d.hideUnderwear = s.hideUnderwear, d.muscleRelief = s.muscleRelief;
+                d.detailLayer = s.detailLayer, d.hideTop = s.hideTop, d.hideShorts = s.hideShorts, d.muscleRelief = s.muscleRelief;
                 d.brows = s.brows, d.browColour = s.browColour, d.lips = s.lips, d.lipColour = s.lipColour;
                 d.surfaceLayer = s.relief, d.surfaceScale = s.reliefScale, d.surfaceDepth = s.reliefDepth;
                 d.pieceColours = s.piece, d.pieceMask = s.pieceMask;

@@ -75,6 +75,16 @@ bool SectorCollision::outdated(const DistrictWorld& world, MapId map) const {
     return map != map_ || (world.def(map) && world.status(map).structureRevision != revision_);
 }
 
+void SectorCollision::noteChanges(const DistrictDef& def, const DistrictStatus& status) {
+    changed_.clear();
+    states_.resize(def.structures.size(), StructureState::Intact);
+    for (size_t i = 0; i < states_.size(); ++i) {
+        const StructureState state = status.structures[i].state();
+        if (state != states_[i] && !def.structures[i].furnishing) changed_.push_back(def.structures[i].at);
+        states_[i] = state;
+    }
+}
+
 bool SectorCollision::refresh(MeshCollisionBvh& ground, const AuthoredScene& scene, const DistrictWorld& world, MapId map, float referenceHeight) {
     const DistrictDef* def = world.def(map);
     if (!def) {
@@ -89,6 +99,7 @@ bool SectorCollision::refresh(MeshCollisionBvh& ground, const AuthoredScene& sce
     const DistrictStatus& status = world.status(map);
     if (map == map_ && status.structureRevision == revision_) return false;
     if (map != map_) {
+        states_.clear();
         ground.setOverlay(nullptr);
         buildings_.clear();
         for (const StructureDef& s : def->structures) buildings_.push_back(s.house() ? buildingIndex(scene, s.building) : -1);
@@ -102,6 +113,7 @@ bool SectorCollision::refresh(MeshCollisionBvh& ground, const AuthoredScene& sce
     }
     map_ = map;
     revision_ = status.structureRevision;
+    noteChanges(*def, status);
     obstacles_.clear();
     static const MeshData BOX = unitBox();
     auto overlay = std::make_shared<MeshCollisionBvh>();

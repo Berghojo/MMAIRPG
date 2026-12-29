@@ -12,8 +12,8 @@ constexpr float SPARK_FADE_BAND = 0.15f, BOLDEST_SPARK = 1.45f;
 constexpr float SMOKE_CORRIDOR = 2.4f, SMOKE_BEFORE_HERO = 0.25f;
 
 /** Share of the living sparks that stay visible, so that a crowded fight remains readable. */
-inline float sparkShare(size_t living) {
-    return living == 0 ? 1.0f : std::clamp(COMFORTABLE_SPARKS / float(living), FEWEST_SPARK_SHARE, 1.0f);
+inline float sparkShare(size_t living, float comfortable = COMFORTABLE_SPARKS) {
+    return living == 0 ? 1.0f : std::clamp(comfortable / float(living), FEWEST_SPARK_SHARE, 1.0f);
 }
 
 /** Visibility of a spark with a fixed `rank` in [0, 1): it fades instead of popping when the share changes. */

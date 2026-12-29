@@ -45,36 +45,31 @@ enum class MotionMode : uint8_t { Lunge, Strafe, Backstep, Dash, Leap, Teleport,
     Grapple,  // a hook on a rope: pulls the body to whatever it bites into, up onto a roof if there is one
 };
 
-constexpr int EVOLUTION_DIRECTIONS = 3;
+constexpr int EVOLUTION_DIRECTIONS = 6;
+/** Every ability has at least these paths; the elemental ones behind them come class by class. */
+constexpr int FIRST_DIRECTIONS = 3;
 constexpr int EVOLUTION_RANKS = 3;
-constexpr int EVOLUTION_BRIDGES = EVOLUTION_DIRECTIONS;
-constexpr int BRIDGES_FOR_CROWN = 2;
 
-constexpr int SPOKES_PER_DIRECTION = 4;
+constexpr int SPOKES_PER_DIRECTION = 3;
+constexpr int RANK_SPOKE = 1;
 constexpr int EVOLUTION_SPOKES = EVOLUTION_DIRECTIONS * SPOKES_PER_DIRECTION;
 constexpr int EVOLUTION_RINGS = 9;
-constexpr int CROWN_NODE = EVOLUTION_SPOKES * EVOLUTION_RINGS;
-constexpr int EVOLUTION_NODES = CROWN_NODE + 1;
-constexpr int BRIDGE_SPOKE = 2;
-constexpr int BRIDGE_RING = 4;
+constexpr int EVOLUTION_NODES = EVOLUTION_SPOKES * EVOLUTION_RINGS;
+constexpr int NODES_PER_DIRECTION = SPOKES_PER_DIRECTION * EVOLUTION_RINGS;
 
 constexpr int webNode(int spoke, int ring) { return spoke * EVOLUTION_RINGS + ring; }
 constexpr int spokeOfNode(int node) { return node / EVOLUTION_RINGS; }
 constexpr int ringOfNode(int node) { return node % EVOLUTION_RINGS; }
+constexpr int directionOfSpoke(int spoke) { return spoke / SPOKES_PER_DIRECTION; }
+constexpr int directionOfNode(int node) { return directionOfSpoke(spokeOfNode(node)); }
+constexpr int rankSpoke(int direction) { return direction * SPOKES_PER_DIRECTION + RANK_SPOKE; }
+constexpr int entryNode(int direction) { return webNode(rankSpoke(direction), 0); }
 constexpr int ringOfRank(int rank) { return rank * EVOLUTION_RANKS - 2; }
-constexpr int rankNode(int direction, int rank) { return webNode(direction * SPOKES_PER_DIRECTION, ringOfRank(rank)); }
-constexpr int bridgeNode(int bridge) { return webNode(bridge * SPOKES_PER_DIRECTION + BRIDGE_SPOKE, BRIDGE_RING); }
-constexpr bool isRankNode(int node) {
-    return node >= 0 && node < CROWN_NODE && spokeOfNode(node) % SPOKES_PER_DIRECTION == 0 && ringOfNode(node) % EVOLUTION_RANKS == 1;
-}
-constexpr bool isBridgeNode(int node) {
-    return node >= 0 && node < CROWN_NODE && spokeOfNode(node) % SPOKES_PER_DIRECTION == BRIDGE_SPOKE && ringOfNode(node) == BRIDGE_RING;
-}
-constexpr bool isMajorNode(int node) { return node == CROWN_NODE || isRankNode(node) || isBridgeNode(node); }
-constexpr int directionOfNode(int node) { return spokeOfNode(node) / SPOKES_PER_DIRECTION; }
+constexpr int rankNode(int direction, int rank) { return webNode(rankSpoke(direction), ringOfRank(rank)); }
 constexpr int rankOfNode(int node) { return ringOfNode(node) / EVOLUTION_RANKS + 1; }
-constexpr int bridgeOfNode(int node) { return spokeOfNode(node) / SPOKES_PER_DIRECTION; }
-constexpr int secondDirectionOfBridge(int bridge) { return (bridge + 1) % EVOLUTION_DIRECTIONS; }
+constexpr bool isRankNode(int node) {
+    return node >= 0 && node < EVOLUTION_NODES && spokeOfNode(node) % SPOKES_PER_DIRECTION == RANK_SPOKE && ringOfNode(node) % EVOLUTION_RANKS == 1;
+}
 
 /** The nodes a hero owns of one ability. The only thing that is stored and sent: what the nodes do is
  *  looked up in the ability library on each side. */
@@ -99,20 +94,14 @@ struct AbilityBuild {
     }
     AbilityBuild with(int direction, int rank) const {
         AbilityBuild out = *this;
-        for (int ring = 0; rank > 0 && ring <= ringOfRank(rank); ++ring) out.nodes.set(size_t(webNode(direction * SPOKES_PER_DIRECTION, ring)));
+        for (int ring = 0; rank > 0 && ring <= ringOfRank(rank); ++ring) out.nodes.set(size_t(webNode(rankSpoke(direction), ring)));
         return out;
     }
-    int bridges() const {
-        int owned = 0;
-        for (int k = 0; k < EVOLUTION_BRIDGES; ++k) owned += has(bridgeNode(k));
-        return owned;
-    }
-    bool crowned() const { return has(CROWN_NODE); }
     int invested() const { return int(nodes.count()); }
     bool operator==(const AbilityBuild&) const = default;
 };
 constexpr int MASTERY_TIERS = 4;
-constexpr std::array<int, MASTERY_TIERS> NODES_FOR_TIER{6, 18, 35, 60};
+constexpr std::array<int, MASTERY_TIERS> NODES_FOR_TIER{6, 14, 27, 50};
 
 inline int masteryTier(AbilityBuild build) {
     int tier = 0;
@@ -334,6 +323,9 @@ enum class TriggerEvent : uint8_t {
     Saved,     // the ability's grace kept somebody alive
     Pulse,
     Slammed,
+    Gale,       // the ability spends the gusts its hero has gathered; the more there were, the stronger the answer
+    Severed,    // the hidden cuts on a body open
+    PetalLost,  // a petal has softened a blow
 };
 
 enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower, Strike, Advance, Quicken, Mark,
@@ -366,6 +358,10 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     Weaken,
     Bond,
     Undying,
+    Gust,     // `count` gusts of wind
+    Sever,    // a hidden cut on the subject or on everyone in `radius`; all open together once their hero pauses
+    Petal,    // `count` petals circle the hero
+    Scatter,  // every petal flies at an enemy for `damage`, for `seconds`
 };
 
 /** One evolved behaviour: what happens (`effect`) when (`on`). `depth` is how many generations of evolved effects it still
@@ -407,7 +403,6 @@ struct EvolutionLook {
     std::array<mm::Vec3, EVOLUTION_DIRECTIONS> colour{};
     std::array<uint8_t, EVOLUTION_DIRECTIONS> rank{};
     std::array<float, EVOLUTION_DIRECTIONS> theme{};
-    uint8_t bridges = 0;
     mm::Vec3 blend{1, 1, 1};
     float strength = 0;
     float size = 1;
@@ -479,6 +474,7 @@ struct SkillDef {
     float damage = 0, heal = 0, shield = 0;
     float dot = 0, dotTime = 0;
     float tempo = 1;                     // how fast the whole timeline runs
+    float travelTime = 0;                // further seconds the way takes, so that a long one can be steered
     float prelude = 0;                   // seconds the second press may wait after the first one, see TriggerEvent::Prelude
     float surge = 0;                     // most further cuts a flurry adds, one for every two bodies it has cut
     float charges = 1;                   // uses in store; each comes back after one cooldown
@@ -505,6 +501,7 @@ struct SkillDef {
     ArmorRule armor;
     StoreRule store;
     float slam = 0;
+    float gale = 0;                      // share of further damage for every gust it spends; whoever owns such an ability gathers them
     bool burns = false;                  // its damage over time is fire, not a wound
     float stanceWalk = 0;                // share of the running speed the player keeps while holding still otherwise
 
@@ -568,6 +565,8 @@ const MotionDef* movingStage(const SkillDef& def, float time);
 const MotionDef& motionStage(const SkillDef& def, int index);
 float lastMovement(const SkillDef& def);
 float totalDistance(const SkillDef& def);
+/** How far from its caster the zones and answers of an evolved ability hurt enemies, 0 = its ranks add no such harm. */
+float evolvedHarmReach(const SkillDef& def);
 /** Share of the damage that bodies in the way take: all of it when the way is the blow, half when ranks added it to a strike. */
 float brushShare(const SkillDef& def);
 

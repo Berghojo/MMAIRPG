@@ -51,7 +51,6 @@ public:
     int repair(EvolutionProgress& progress, int level) const;
 
 private:
-    AbilityBuild routeToCrown(const AbilityDefinition& ability, AbilityBuild owned) const;
     const AbilityDefinition* ability(ClassId cls, int slot) const;
     const AbilityLibrary& library_;
 };

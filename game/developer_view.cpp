@@ -82,33 +82,15 @@ void Game::obeyMenu(const MenuCommand& cmd) {
         case Kind::NextHordeSize:
         case Kind::NextHordeFaction:
         case Kind::ToggleHordeWaves:
+        case Kind::CallRivals:
+        case Kind::NextRival:
+        case Kind::NextRivalCount:
+        case Kind::CallTitan:
+        case Kind::NextTitan:
+        case Kind::ToggleTurns:
+        case Kind::TogglePicture:
         case Kind::LeaveArena: return obeyArena(cmd.kind);
     }
-}
-
-std::string Game::arenaEntryText(ArenaEntry entry) const {
-    const TrialRules& rules = sim_->trial().rules;
-    switch (entry) {
-        case ArenaEntry::Horde: return "HORDE RUFEN  (STRG+H)";
-        case ArenaEntry::Size: return "GROESSE: " + std::to_string(HORDE_SIZES[size_t(rules.size)]) + " GEGNER";
-        case ArenaEntry::Faction: return "GEGNER: " + (rules.faction < 0 ? std::string("ALLE GEMISCHT") : enemyCatalog().factions[size_t(rules.faction)].name);
-        case ArenaEntry::Waves: return rules.waves ? "WEITERE WELLEN: VON SELBST" : "WEITERE WELLEN: AUF ZURUF";
-        case ArenaEntry::Leave: return sim_->trial().active ? "ARENA VERLASSEN" : "ARENA IST LEER";
-        case ArenaEntry::Count: break;
-    }
-    return "";
-}
-
-void Game::obeyArena(MenuCommand::Kind kind) {
-    TrialRules rules = sim_->trial().rules;
-    switch (kind) {
-        case MenuCommand::Kind::CallHorde: return summonHorde();
-        case MenuCommand::Kind::NextHordeSize: rules.size = (rules.size + 1) % int(HORDE_SIZES.size()); break;
-        case MenuCommand::Kind::NextHordeFaction: rules.faction = rules.faction + 1 < int(enemyCatalog().factions.size()) ? rules.faction + 1 : -1; break;
-        case MenuCommand::Kind::ToggleHordeWaves: rules.waves = !rules.waves; break;
-        default: return sim_->leaveTrial();
-    }
-    sim_->setTrialRules(rules);
 }
 
 void Game::adoptGivenPath() {
@@ -116,11 +98,6 @@ void Game::adoptGivenPath() {
     EvolutionProgress ranks;
     for (const SkillDef& skill : classDef(sim_->player().cls).skills) ranks.builds[abilityLibrary().find(skill.id)->id] = opts_.evolution;
     sim_->adoptEvolution(ranks);
-}
-
-void Game::summonHorde() {
-    if (!sim_->trial().active && !sim_->enterTrial()) return sayDeveloper("die Arena oeffnet nicht im Dungeon und nicht beim Titanen");
-    sayDeveloper(std::to_string(sim_->callHorde()) + " Gegner kommen");
 }
 
 void Game::chooseNextLevel() {
@@ -159,12 +136,14 @@ void Game::callDefenders() {
 }
 
 bool Game::travelTo(MapId target) {
+    leaveArena();
     if (target == map_.id || sim_->run().active) return false;
     return travel_.start(map_.id, -1, target, -1, TransitMode::Train);
 }
 
 void Game::steerTitan(DistrictPhase phase) {
-    const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr;
+    const DistrictDef* def = districts_ && !proving_ ? districts_->def(map_.id) : nullptr;
+    if (proving_ && phase == DistrictPhase::Encounter) return summonTitan();
     if (!def || sim_->run().active || travel_.active()) return sayDeveloper("hier gibt es gerade keinen Titanen");
     if (phase == DistrictPhase::Encounter) return steerDistrictByHand(false);
     showDistrictPhase(phaseKey(phase));

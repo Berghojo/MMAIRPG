@@ -61,20 +61,21 @@ EntranceShot readShot(const JsonReader& r, const ColossalDef& titan) {
     return shot;
 }
 
-EntranceMoment readMoment(const JsonReader& r, Element element, const ColossalDef& titan, const std::string& where, std::vector<std::string>& problems) {
+}
+
+EntranceMoment readShowMoment(const JsonReader& r, Element element, const PieceTest& known, const std::string& where, std::vector<std::string>& problems) {
     EntranceMoment m;
     r.number("zeit", m.at, 0, 60, true);
     r.number("weite", m.reach, 1, 80);
     r.number("hub", m.lift, -100, 300);
     r.number("wucht", m.force, 0, 1);
     m.piece = r.text("teil");
-    if (!pieceOf(titan, m.piece)) r.complain("unbekanntes Teil '" + m.piece + "'");
+    if (!m.piece.empty() && !known(m.piece)) r.complain("unbekanntes Teil '" + m.piece + "'");
     readEffectLayers(r.json().get("schichten"), element, where, m.layers, problems);
     if (const JsonVal* sparks = r.json().get("funken")) m.sparks = readStrikeSparks(JsonReader(*sparks, where + ".funken", problems));
     const std::string sound = r.text("klang");
     if (!sound.empty() && !(m.sound = soundNamed(sound))) r.complain("unbekannter Klang '" + sound + "'");
     return m;
-}
 }
 
 float TitanEntrance::heightAt(float seconds) const {
@@ -143,7 +144,7 @@ TitanEntrance readTitanEntrance(const JsonVal& root, const std::string& where, c
         for (size_t i = 0; i < list->arr.size(); ++i) read(list->arr[i], where + "." + key + "[" + std::to_string(i) + "]");
     };
     each("kamera", [&](const JsonVal& value, const std::string& here) { entrance.shots.push_back(readShot(JsonReader(value, here, problems), titan)); });
-    each("ereignisse", [&](const JsonVal& value, const std::string& here) { entrance.moments.push_back(readMoment(JsonReader(value, here, problems), element, titan, here, problems)); });
+    each("ereignisse", [&](const JsonVal& value, const std::string& here) { entrance.moments.push_back(readShowMoment(JsonReader(value, here, problems), element, [&](const std::string& piece) { return pieceOf(titan, piece); }, here, problems)); });
     for (size_t i = 1; i < entrance.shots.size(); ++i)
         if (std::abs(entrance.shots[i].time.from - entrance.shots[i - 1].time.to) > 1e-3f) top.complain("'kamera' hat eine Luecke");
     return entrance;

@@ -27,7 +27,10 @@ public:
     JobSystem& operator=(const JobSystem&) = delete;
 
     void run(Counter& counter, Job job);
+    /** Long work nobody waits for: at low priority and never on more than half of the workers. */
     void runBackground(Counter& counter, Job job);
+    /** Gives background work every worker, for as long as somebody does wait for it. */
+    void hurryBackground(bool hurry);
     /** Blocks until the counter reaches zero; the caller executes queued jobs meanwhile. */
     void wait(Counter& counter);
     /** Splits [0, count) into chunks of `grain` and runs fn(begin, end) in parallel; blocks. */
@@ -37,6 +40,7 @@ public:
 private:
     bool runOne();
     void workerLoop();
+    bool mayStartBackground() const { return !background_.empty() && backgroundRunning_ < backgroundLimit_; }
 
     struct Item {
         Job job;
@@ -47,7 +51,8 @@ private:
     std::deque<Item> background_;
     std::mutex mutex_;
     std::condition_variable cv_;
-    bool stop_ = false;
+    unsigned backgroundRunning_ = 0, backgroundLimit_ = 1;
+    bool stop_ = false, hurried_ = false;
 };
 
 }  // namespace mm

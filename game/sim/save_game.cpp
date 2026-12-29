@@ -13,7 +13,8 @@
 namespace game {
 namespace {
 
-constexpr int SAVE_VERSION = 1;
+constexpr int SAVE_VERSION = 2;
+constexpr int FIRST_VERSION_WITH_SEPARATE_PATHS = 2;
 constexpr int MAX_COUNT = 1000000000;
 constexpr int MAX_KEY_LEVEL = 1000;
 constexpr float MAX_GEAR = 1000.0f;
@@ -175,22 +176,38 @@ double absence(const SaveGame& save, double now) {
 }
 
 namespace {
-AbilityBuild readNodes(const JsonReader& entry) {
+constexpr int BRIDGED_WEB_NODES = 109, BRIDGED_SPOKES_PER_DIRECTION = 4, BRIDGED_BORDER_SPOKE = 3;
+constexpr int NO_LONGER_THERE = -1;
+
+int nodeOfBridgedWeb(int node) {
+    if (node >= BRIDGED_WEB_NODES - 1) return NO_LONGER_THERE;
+    const int turned = spokeOfNode(node) + 1, place = turned % BRIDGED_SPOKES_PER_DIRECTION;
+    if (place == BRIDGED_BORDER_SPOKE) return NO_LONGER_THERE;
+    const int direction = turned / BRIDGED_SPOKES_PER_DIRECTION % FIRST_DIRECTIONS;
+    return webNode(direction * SPOKES_PER_DIRECTION + place, ringOfNode(node));
+}
+
+AbilityBuild readNodes(const JsonReader& entry, int version) {
     AbilityBuild build;
     if (const mm::JsonVal* nodes = entry.json().get("nodes")) {
         for (const mm::JsonVal& value : nodes->arr) {
-            const int node = value.asInt(-1);
-            if (node < 0 || node >= EVOLUTION_NODES) entry.complain("'nodes' nennt einen Knoten, den es nicht gibt");
-            else build = build.withNode(node);
+            const bool bridged = version < FIRST_VERSION_WITH_SEPARATE_PATHS;
+            const int stored = value.asInt(-1);
+            if (stored < 0 || stored >= (bridged ? BRIDGED_WEB_NODES : EVOLUTION_NODES)) {
+                entry.complain("'nodes' nennt einen Knoten, den es nicht gibt");
+                continue;
+            }
+            const int node = bridged ? nodeOfBridgedWeb(stored) : stored;
+            if (node != NO_LONGER_THERE) build = build.withNode(node);
         }
         return build;
     }
     const mm::JsonVal* stored = entry.json().get("ranks");
-    if (!stored || stored->arr.size() != size_t(EVOLUTION_DIRECTIONS)) {
+    if (!stored || stored->arr.size() != size_t(FIRST_DIRECTIONS)) {
         entry.complain("'nodes' oder 'ranks' fehlt");
         return build;
     }
-    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) {
+    for (int d = 0; d < FIRST_DIRECTIONS; ++d) {
         const int rank = stored->arr[size_t(d)].asInt(-1);
         if (rank < 0 || rank > EVOLUTION_RANKS) entry.complain("'ranks' muss zwischen 0 und 3 liegen");
         else build = build.with(d, rank);
@@ -241,7 +258,7 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
         entry.whole("count", quest.count, 0, MAX_COUNT);
         save.quests[entry.text("id", true)] = quest;
     }
-    for (const JsonReader& entry : r.list("abilities")) save.abilities[entry.text("id", true)] = readNodes(entry);
+    for (const JsonReader& entry : r.list("abilities")) save.abilities[entry.text("id", true)] = readNodes(entry, version);
     readLegendary(r, save);
     if (r.has("world")) {
         const mm::JsonVal* written = root.get("worldTime");

@@ -23,8 +23,7 @@ namespace {
 constexpr float CREASE_DEGREES = 40.0f;
 constexpr float SNUG_BLEND = 0.05f, HANGING_BLEND = 0.24f, OVER_SKIRT_BLEND = 0.07f;
 constexpr float DRAW_METRES = 120.0f;
-constexpr float LABEL_METRES = 32.0f, BARK_METRES = 40.0f, MARK_METRES = 60.0f;
-constexpr float BARK_SECONDS = 3.2f;
+constexpr float LABEL_METRES = 32.0f, MARK_METRES = 60.0f;
 constexpr float HEAD_METRES = 2.05f;
 constexpr float FOLLOW_PER_SECOND = 7.0f, CARRY_LIFT = 0.12f;
 constexpr float GLOW_STRENGTH = 3.4f;
@@ -153,15 +152,6 @@ void AllyView::load(const AllyCatalog& catalog, CivilianKit* civilians, MeshPool
 
 void AllyView::hear(const WorldSim& sim, float dt) {
     dt_ = dt;
-    for (Bark& b : barks_) b.age += dt;
-    std::erase_if(barks_, [](const Bark& b) { return b.age > BARK_SECONDS; });
-    for (const AllyCue& cue : sim.allyCues()) {
-        const Actor* a = cue.kind == AllyCue::Bark ? sim.find(cue.ally) : nullptr;
-        const AllyUnit* unit = a ? sim.allyUnit(*a) : nullptr;
-        if (!unit) continue;
-        std::erase_if(barks_, [&](const Bark& b) { return b.ally == cue.ally; });
-        barks_.push_back({cue.ally, unit->barks[size_t(cue.index)], 0});
-    }
     std::erase_if(figures_, [&](const auto& kv) { return kv.first >= 0 && !sim.find(kv.first); });
 }
 
@@ -391,17 +381,6 @@ void AllyView::drawLabels(const WorldSim& sim, const Camera& camera, const hud::
             bar.radius = 1;
             K.bar(x - width / 2, y, width, 4 * u, share, bar, -1, a.fx.shield / a.maxHp);
         }
-    }
-    for (const Bark& b : barks_) {
-        const Actor* a = sim.find(b.ally);
-        if (!a || !onScreen(a->anim.pos + Vec3{0, (HEAD_METRES + 0.15f) * a->anim.scale, 0}, BARK_METRES, x, y)) continue;
-        const float fade = std::clamp(std::min(b.age * 6.0f, (BARK_SECONDS - b.age) * 2.0f), 0.0f, 1.0f);
-        TextStyle style = K.body(14, hud::withAlpha(IVORY, fade));
-        style.shadow = 0;
-        const float wide = K.measure(b.text, style) + 22 * u, high = 26 * u, left = x - wide / 2, top = y - high - 14 * u;
-        K.diamond(x, top + high, 10 * u, hud::withAlpha(packColor(16, 17, 21, 225), fade));
-        K.b.shape(left, top, wide, high, ShapeStyle{hud::withAlpha(packColor(16, 17, 21, 225), fade), hud::withAlpha(hud::PANEL_EDGE, fade), high / 2, std::max(1.0f, u), 1, 0.8f});
-        K.text(b.text, x, top + high / 2, style.at(Align::Center, VAlign::Middle));
     }
 }
 

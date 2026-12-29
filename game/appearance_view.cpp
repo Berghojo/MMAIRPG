@@ -27,6 +27,8 @@ float Game::heightOf(const Actor& a) const { return wearsHeroModel(a) ? heroHeig
 
 Species Game::speciesOf(const Actor& a) const { return wearsHeroModel(a) ? heroSpecies_ : species_[size_t(archetypeOf(a))]; }
 
+bool Game::movesLikeAWoman(const Actor& a) const { return wearsHeroModel(a) ? lookSex(a.look) == Sex::Female : feminine_[size_t(archetypeOf(a))]; }
+
 void Game::restyleHeroes() {
     for (int look = 0; look < CLASS_LOOKS; ++look) heroLoadouts_.rebase(look, styledBase(look));
     refreshHeroModel(playerLook());

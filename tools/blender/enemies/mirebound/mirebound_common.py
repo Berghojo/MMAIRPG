@@ -5,10 +5,11 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from enemy_kit import (Figure, Matrix, Prop, Vector, body_path, dome, ellipsoid, finish, gear, loft, mk, on, oval, rivets, smooth, tapered)  # noqa: E402,F401
+from enemy_kit import (Figure, Matrix, Prop, Vector, body_path, dome, ellipsoid, finish, gear, loft, mk, near, on, oval, rivets, smooth, tapered)  # noqa: E402,F401
 
 SIDES = (("l", 1), ("r", -1))
 LENGTHS = (0.9, 0.45, 1.0, 0.6, 0.3, 0.8, 0.5, 1.1, 0.4, 0.7, 0.95, 0.35)
+STRAND_SIDES = 6
 LEANS = (0.3, -0.5, 0.1, 0.6, -0.2, -0.6, 0.4, 0.0, -0.35, 0.5)
 
 
@@ -30,7 +31,10 @@ def curve(points, count):
 
 
 def gnarled(points, r0, r1, count=14, segments=9, ridges=3, depth=0.16, twist=0.45, flare=0.0):
-    """A ridged, twisting root or branch from radius r0 to r1; `flare` widens the last quarter (a foot)."""
+    """A ridged, twisting root or branch from radius r0 to r1; `flare` widens the last quarter (a foot). Close up the bark
+    splits into finer cords and carries a few knots."""
+    finer = 2 if near() else 1
+    count, segments = (count - 1) * finer + 1, segments * (3 if near() else 1)
     path = curve(points, count)
     loops, side = [], None
     for i, p in enumerate(path):
@@ -38,13 +42,17 @@ def gnarled(points, r0, r1, count=14, segments=9, ridges=3, depth=0.16, twist=0.
         side = side or ahead.cross(Vector((0, 0, 1)) if abs(ahead.z) < 0.9 else Vector((0, 1, 0)))
         side = (side - ahead * side.dot(ahead)).normalized()
         up = ahead.cross(side)
-        t = i / (count - 1)
+        t, step = i / (count - 1), i / finer
         r = r0 + (r1 - r0) * t + flare * max(0.0, t - 0.75) * 4
-        r *= 1 + 0.10 * math.sin(i * 2.1)
+        r *= 1 + 0.10 * math.sin(step * 2.1)
         loop = []
         for k in range(segments):
             a = 2 * math.pi * k / segments
-            rr = r * (1 + depth * math.sin(ridges * a + twist * i))
+            rr = r * (1 + depth * math.sin(ridges * a + twist * step))
+            if near():
+                cords = math.sin((2 * ridges + 3) * a + 1.4 * twist * step + 0.8 * math.sin(step * 0.9))
+                knot = max(0.0, math.sin(step * 0.83 + 1.0)) ** 8 * max(0.0, math.cos(a - step * 1.7)) ** 4
+                rr *= 1 + 0.30 * depth * cords + 0.28 * knot
             loop.append(p + side * (rr * math.cos(a)) + up * (rr * math.sin(a)))
         loops.append(loop)
     return loft(loops)
@@ -58,7 +66,7 @@ def strand(root, out, length, width=0.016, lean=0.0):
     root = Vector(root)
     path = [root, root + out * 0.03 + Vector((0, -0.18 * length, 0)) + side * lean * 0.02,
             root + out * 0.035 + Vector((0, -0.60 * length, 0)) + side * lean * 0.05, root + out * 0.022 + Vector((0, -length, 0)) + side * lean * 0.04]
-    return tapered(path, [width * 0.9, width, width * 0.62, width * 0.10], 5, 0.55)
+    return tapered(path, [width * 0.9, width, width * 0.62, width * 0.10], STRAND_SIDES if near() else 5, 0.55)
 
 
 def fringe(rim, length, width=0.018, start=0):
@@ -72,9 +80,35 @@ def mat(surface, nu, nv, thick=0.022, bumps=0.012):
         p, n = surface(u, v)
         n = Vector(n).normalized()
         swell = bumps * (math.sin(17 * u + 4 * v) + math.sin(23 * v - 9 * u + 1.7))
+        if near():
+            swell += 0.35 * bumps * (math.sin(61 * u + 19 * v) + math.sin(47 * v - 53 * u + 0.6))
         return Vector(p) + n * swell * smooth(0.0, 0.15, min(u, 1 - u, v, 1 - v) + 0.03), n
 
     return mk.shell(lumpy, nu, nv, thick)
+
+
+def tufts(surface, columns, rows, length=0.030, width=0.0055, lift=0.022):
+    """Short sprigs standing out of a moss cushion in offset rows, so it reads as grown instead of folded."""
+    out = []
+    for j in range(rows):
+        for i in range(columns):
+            k = i + 3 * j
+            u, v = (i + 0.5 + 0.35 * pick(LEANS, k)) / columns, (j + 0.5 + 0.35 * pick(LEANS, 2 * k + 1)) / rows
+            p, n = surface(min(max(u, 0.02), 0.98), min(max(v, 0.03), 0.97))
+            p, n = Vector(p), Vector(n).normalized()
+            side = n.cross(Vector((0, 1, 0)) if abs(n.y) < 0.9 else Vector((0, 0, 1))).normalized()
+            tip = n * 0.75 + side * pick(LEANS, k + 4) + n.cross(side) * pick(LEANS, k + 7) - Vector((0, 0.35, 0))
+            size = length * (0.6 + 0.6 * pick(LENGTHS, k))
+            root = p + n * lift
+            out.append(tapered([root, root + (n + tip) * size * 0.35, root + (n * 0.6 + tip) * size * 0.75], [width, width * 0.85, width * 0.12], 5, 0.6))
+    return out
+
+
+def moss(fig, surface, nu, nv, thick, bumps, bone, dark="moss_dark"):
+    """Cushion and sprigs."""
+    fig.add(mat(surface, nu, nv, thick, bumps), "moss", bone)
+    fig.add(tufts(surface, nu, nv, lift=thick * 0.8), "moss", bone, max_lod=0)
+    fig.add(tufts(lambda u, v: surface(1 - u, v), max(nu // 2, 3), max(nv // 2, 2), 0.036, lift=thick * 0.8), dark, bone, max_lod=0)
 
 
 def clump(point, normal, size, strands=5, hang=0.0):
@@ -144,8 +178,10 @@ def hand(fig, size=1.0, fingers=4, reach=1.0, curl=0.55, thick=0.019, flesh="bar
     wrist, r = Vector(fig.joints["hand_l"]), fig.rot["hand_l"]
     down, inward, front = r @ Vector((0, -1, 0)), r @ Vector((-1, 0, 0)), Vector((0, 0, 1))
     palm = on(wrist + down * 0.055 * size, -inward, -down)
-    fig.add(mk.box((0, 0, 0), (0.048 * size, 0.052 * size, 0.021 * size), 0.012 * size, 2, palm), flesh, "hand_l", mirror=True)
-    fig.add(mk.box((0, 0.004, 0.018 * size), (0.038 * size, 0.036 * size, 0.008 * size), 0.005 * size, 1, palm), tip, "hand_l", mirror=True, max_lod=1)
+    fig.add(loft([[palm @ Vector((w * size * math.copysign(abs(math.cos(a)) ** 0.7, math.cos(a)), y * size, d * size * math.copysign(abs(math.sin(a)) ** 0.8, math.sin(a)))) for a in (2 * math.pi * k / 20 for k in range(20))]
+                  for y, w, d in ((-0.060, 0.030, 0.012), (-0.050, 0.044, 0.020), (-0.015, 0.050, 0.024), (0.025, 0.043, 0.024), (0.055, 0.033, 0.021), (0.066, 0.022, 0.013))]), flesh, "hand_l", mirror=True)
+    fig.add([tapered([palm @ Vector((x * size, -0.050 * size, 0.017 * size)), palm @ Vector((x * 0.8 * size, 0.0, 0.026 * size)), palm @ Vector((x * 0.45 * size, 0.050 * size, 0.021 * size))], [0.0075 * size, 0.0060 * size, 0.0035 * size], 8)
+             for x in ((k / (fingers - 1) - 0.5) * 0.074 for k in range(fingers))], tip, "hand_l", mirror=True, max_lod=1)
     roots = [(wrist + down * 0.105 * size + front * ((k / (fingers - 1) - 0.5) * 0.082 * size), down, 1.0 - 0.10 * abs(k - 1.2)) for k in range(fingers)]
     roots.append((wrist + down * 0.045 * size + front * 0.052 * size, (down + front * 0.9).normalized(), 0.8))
     for start, direction, scale in roots:
@@ -156,7 +192,8 @@ def hand(fig, size=1.0, fingers=4, reach=1.0, curl=0.55, thick=0.019, flesh="bar
             r0 = thick * size * (1 - 0.16 * link)
             last = link == 2
             end = q + d * claw * size if last and claw else q
-            fig.add(tapered([p - d * r0 * 0.2, p.lerp(q, 0.5), q, end + d * 0.001], [r0 * 0.92, r0 * 0.86, r0 * (0.72 if last else 0.9), r0 * (0.12 if last and claw else 0.6)], 7),
+            fig.add(tapered([p - d * r0 * 0.45, p - d * r0 * 0.1, p.lerp(q, 0.25), p.lerp(q, 0.6), q, end + d * r0 * 0.35],
+                            [r0 * 0.60, r0 * 1.02, r0 * 0.90, r0 * 0.82, r0 * (0.78 if last else 0.92), r0 * (0.12 if last and claw else 0.42)], 8),
                     tip if last or link == 0 else flesh, "hand_l", mirror=True, max_lod=2 if link < 2 or claw else 1)
             p = q
             d = (d * math.cos(curl) + inward * math.sin(curl)).normalized()
@@ -190,7 +227,8 @@ def toes(fig, count, length, thick, material, tip=None, width=0.075, height=0.05
         s = k / (count - 1) - 0.5
         a = Vector((foot.x + s * width * 1.5, thick * 0.9, heel + 0.14))
         d = Vector((math.sin(s * 0.8), 0, math.cos(s * 0.8)))
-        fig.add(tapered([a, a + d * length * 0.5 + Vector((0, thick * 0.35, 0)), a + d * length], [thick, thick * 0.95, thick * 0.55], 8), material, "foot_l", mirror=True)
+        fig.add(tapered([a - d * thick * 0.5, a, a + d * length * 0.35 + Vector((0, thick * 0.15, 0)), a + d * length * 0.6 + Vector((0, thick * 0.30, 0)), a + d * length * 0.9, a + d * length * 1.04 - Vector((0, thick * 0.15, 0))],
+                        [thick * 0.7, thick, thick * 0.88, thick * 0.97, thick * 0.72, thick * 0.35], 9), material, "foot_l", mirror=True)
         if tip:
             e = a + d * length * 0.9
             fig.add(tapered([e, e + d * length * 0.2, e + d * length * 0.42 - Vector((0, thick * 0.6, 0))], [thick * 0.62, thick * 0.4, thick * 0.08], 6), tip, "foot_l", mirror=True, max_lod=1)

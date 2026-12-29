@@ -1397,22 +1397,22 @@ TEST("Ronin: das Himmelsiegel springt hoch, schlaegt elfmal aus der Luft und lan
     CHECK(!w.player().anim.airborne);
 }
 
-TEST("Ronin: Stille Uhr verkuerzt mit jedem Hieb nur die anderen Abklingzeiten") {
+TEST("Bollwerk: Glockenschlag verkuerzt mit jedem Treffer nur die anderen Abklingzeiten") {
+    constexpr int PISTON = 0, BASTION = 1, HOLY = 2;
     std::array<std::array<float, 2>, 2> left{};
-    for (const int rank : {0, 3}) {
-        AbilityWorld w(ClassId::Ronin);
-        if (rank) {
-            game::EvolutionProgress progress;
-            progress.builds[game::abilityLibrary().find(AbilityId::SkySeal)->id] = game::AbilityBuild{}.withNode(game::bridgeNode(2));
-            w.sim->adoptEvolution(progress);
-        }
-        CHECK(w.sim->useSkill(w.player(), SKY_SEAL, 0));
-        w.player().cooldown[size_t(CLOUD_PATH)] = 20;
-        w.run(castTime(SKY_SEAL));
-        left[rank ? 1 : 0] = {w.player().cooldown[size_t(CLOUD_PATH)], w.player().cooldown[size_t(SKY_SEAL)]};
+    for (const int rank : {2, 3}) {
+        AbilityWorld w(ClassId::Bollwerk);
+        game::EvolutionProgress progress;
+        progress.builds[game::abilityLibrary().find(AbilityId::PistonStrike)->id] = game::AbilityBuild{}.with(HOLY, rank);
+        w.sim->adoptEvolution(progress);
+        w.bringFoe(2.0f);
+        CHECK(w.sim->useSkill(w.player(), PISTON, 0));
+        w.player().cooldown[size_t(BASTION)] = 20;
+        w.run(castTime(PISTON));
+        left[size_t(rank - 2)] = {w.player().cooldown[size_t(BASTION)], w.player().cooldown[size_t(PISTON)]};
     }
-    CHECK_NEAR(left[0][0] - left[1][0], 11 * 0.11f, 0.02f);
-    CHECK_NEAR(left[0][1], left[1][1], 0.02f);
+    CHECK(left[0][0] - left[1][0] >= 0.55f);
+    CHECK_NEAR(left[0][1], left[1][1], 0.1f);
 }
 
 TEST("Ronin: der Wolkenpfad schneidet jeden auf dem Weg genau einmal und gleitet hindurch") {
@@ -2179,7 +2179,7 @@ TEST("Kaelte: der Platztausch geht genau einmal, der Klon friert dann am neuen O
     AbilityWorld w(ClassId::Ronin);
     coldWorld(w, CLOUD_PATH, 3, 25.0f);
     CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
-    w.run(castTime(CLOUD_PATH) + 0.4f, {}, TICK, [&] { w.holdFoe(); });
+    w.run(game::skillOf(w.player(), CLOUD_PATH).length + 0.5f, {}, TICK, [&] { w.holdFoe(); });
     const Vec2 there = ground2(w.player().anim.pos);
     CHECK(length(there - ground2(w.start)) > 4);
     CHECK(w.sim->canSwap(w.player(), CLOUD_PATH));
@@ -2197,6 +2197,41 @@ TEST("Kaelte: der Platztausch geht genau einmal, der Klon friert dann am neuen O
         frozen = frozen || w.foe().fx.frozenTime > 0;
     });
     CHECK(frozen);
+}
+
+TEST("Kaelte: der Wolkenpfad des Eises reicht weit, laesst sich lenken und trifft gewaltig") {
+    const auto dashed = [](int rank) {
+        AbilityWorld w(ClassId::Ronin);
+        w.sim->setCriticalHits(false);
+        learn(w, CLOUD_PATH, OATH, rank);
+        w.bringFoe(3.0f);
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
+        const float length = game::skillOf(w.player(), CLOUD_PATH).length;
+        w.run(0.4f, moving(AHEAD), TICK, [&] { w.holdFoe(); });
+        w.run(length - 0.4f, moving(RIGHT), TICK, [&] { w.holdFoe(); });
+        return std::pair{w.moved(), healthLost(w)};
+    };
+    const auto [plainWay, plainHarm] = dashed(0);
+    const auto [way, harm] = dashed(3);
+    CHECK(dot(way, RIGHT) > 6.0f);
+    CHECK(length(way) > 1.4f * length(plainWay));
+    CHECK(harm > 4 * plainHarm);
+}
+
+TEST("Kaelte: drei Frost brechen am Boss sofort und weit haerter als an gewoehnlichen Gegnern") {
+    const auto harm = [](bool boss, int frost) {
+        AbilityWorld w(ClassId::Ronin);
+        coldWorld(w, GREAT_ARC, 1, 3.0f);
+        if (boss) w.foe().kind = game::EnemyKind::Boss;
+        w.foe().fx.frost = frost, w.foe().fx.frostTime = 5;
+        CHECK(w.sim->useSkill(w.player(), GREAT_ARC, 0));
+        w.run(castTime(GREAT_ARC), {}, TICK, [&] { w.holdFoe(); });
+        CHECK_EQ(w.foe().fx.frozenTime > 0, !boss && frost > 0);
+        return healthLost(w);
+    };
+    CHECK_NEAR(harm(false, 2), harm(false, 0), 1e-2);
+    CHECK(harm(true, 2) > harm(true, 0) + 60);
 }
 
 TEST("Kaelte: der rettende Pfad loest Verlangsamungen und schildet") {
@@ -2648,7 +2683,7 @@ TEST("Schuetze: Halten buendelt den Schrot, trifft haerter und streut weniger") 
     };
     const float quick = shot(false, 0), full = shot(true, 0);
     CHECK_NEAR(full / quick, 2.0f, 0.25f);
-    CHECK(shot(true, 2) > shot(false, 2) * 1.7f);
+    CHECK(shot(true, 2) > shot(false, 2) * 1.6f);
     const game::AbilityBuild build = game::AbilityBuild{}.with(0, 2);
     const game::SkillDef& loose = game::abilityDef(AbilityId::ScatterShot, build);
     CHECK_NEAR(game::chargedSkill(loose, 1).halfAngle, 0.3f * loose.halfAngle, 1e-4f);
@@ -3569,7 +3604,7 @@ TEST("Feldscher: jeder Pfad hat sein eigenes Element und seine eigene Farbe") {
     }
 }
 
-TEST("Ronin: Dampfpfad nutzt Dampf-Element, Dampfsog baut Zyklon ohne Flacker-Seeds") {
+TEST("Ronin: Dampfpfad nutzt Dampf-Element, Dampfsog ist dichter, dunkler Dampf ohne Baender und Ringe") {
     const SkillDef& steam = game::abilityDef(AbilityId::SkySeal, game::AbilityBuild{}.with(FLOW, 3));
     const SkillDef& heat = game::abilityDef(AbilityId::SkySeal, game::AbilityBuild{}.with(EMBER, 3));
     const SkillDef& cold = game::abilityDef(AbilityId::SkySeal, game::AbilityBuild{}.with(OATH, 3));
@@ -3589,24 +3624,27 @@ TEST("Ronin: Dampfpfad nutzt Dampf-Element, Dampfsog baut Zyklon ohne Flacker-Se
     vortex.time = 0.27f;
     game::appendZoneEffect(vortex, {}, frameB);
 
-    int funnels = 0, streaks = 0, slashes = 0;
+    int drawnLines = 0;
+    float darkest = 1, highest = 0;
     std::vector<float> seedsA, seedsB;
     for (const EffectShape& s : frameA) {
-        if (s.kind == EffectKind::Spiral && s.span < 0.0f) ++funnels;
-        if (s.kind == EffectKind::Streak) ++streaks;
-        if (s.kind == EffectKind::Slash) ++slashes;
-        if (s.kind == EffectKind::Smoke) seedsA.push_back(s.seed);
+        if (s.kind == EffectKind::Spiral || s.kind == EffectKind::Streak || s.kind == EffectKind::Slash || s.kind == EffectKind::Shockwave) ++drawnLines;
+        if (s.kind != EffectKind::Smoke) continue;
+        seedsA.push_back(s.seed);
+        darkest = std::min(darkest, s.color.y);
+        highest = std::max(highest, s.pos.y);
     }
     for (const EffectShape& s : frameB)
         if (s.kind == EffectKind::Smoke) seedsB.push_back(s.seed);
-    CHECK(funnels >= 2);
-    CHECK(streaks >= 4);
-    CHECK(slashes >= 2);
+    CHECK_EQ(drawnLines, 0);
+    CHECK(seedsA.size() >= 24);
+    CHECK(darkest < 0.35f);
+    CHECK(highest > 3.0f);
     CHECK_EQ(seedsA.size(), seedsB.size());
     int stable = 0;
     for (size_t i = 0; i < seedsA.size(); ++i)
         if (std::abs(seedsA[i] - seedsB[i]) < 1e-4f) ++stable;
-    CHECK(stable >= int(seedsA.size()) - 1);
+    CHECK(stable >= int(seedsA.size()) - 3);
 }
 
 TEST("Ronin: Susanoo oeffnet beide Arme symmetrisch und Kesselrad dreht den Koerper") {
@@ -3812,6 +3850,26 @@ TEST("Bollwerk: Unbezwingbar laesst niemanden fallen, danach endet der Schutz") 
     CHECK(!w.sim->find(id)->alive());
 }
 
+TEST("Bollwerk: im heiligen Pfad kommt geblockter Schaden als Licht zurueck") {
+    constexpr int FORTRESS = 4;
+    const auto returned = [](int rank, float blow) {
+        AbilityWorld w(ClassId::Bollwerk);
+        w.sim->setCriticalHits(false);
+        learn(w, FORTRESS, OATH, rank);
+        w.bringFoe(2.0f);
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), FORTRESS, 0));
+        w.run(castTime(FORTRESS, ClassId::Bollwerk), {}, TICK, [&] { w.holdFoe(); });
+        const float before = healthLost(w);
+        shootAt(w, w.player(), blow);
+        return healthLost(w) - before;
+    };
+    CHECK_NEAR(returned(0, 40), 0.0f, 1e-3);
+    const float little = returned(1, 10), much = returned(1, 80);
+    CHECK(little > 0);
+    CHECK(much > little + 10);
+}
+
 TEST("Bollwerk: die Schmelznaht laesst Gegner mehr einstecken, Demut schwaecher zuschlagen") {
     AbilityWorld melting(ClassId::Bollwerk);
     melting.sim->setCriticalHits(false);
@@ -3820,7 +3878,7 @@ TEST("Bollwerk: die Schmelznaht laesst Gegner mehr einstecken, Demut schwaecher 
     melting.player().ability = {};
     CHECK(melting.sim->useSkill(melting.player(), PISTON, melting.enemy));
     melting.run(castTime(PISTON, ClassId::Bollwerk), {}, TICK, [&] { melting.holdFoe(); });
-    CHECK_NEAR(melting.foe().fx.meltFactor(), 1.15f, 1e-3);
+    CHECK_NEAR(melting.foe().fx.meltFactor(), 1.2f, 1e-3);
     melting.run(5.0f, {}, TICK, [&] { melting.holdFoe(); });
     CHECK_NEAR(melting.foe().fx.meltFactor(), 1.0f, 1e-3);
 

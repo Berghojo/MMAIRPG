@@ -76,14 +76,42 @@ bool readMesh(mm::ByteReader& r, CarvedMesh& mesh) {
 
 constexpr float EAR_BELOW_NOSE = 20.0f, JAW_LENGTH = 106.0f, CHIN_DEPTH = 22.0f;
 
+float smooth(float from, float to, float x) {
+    const float t = std::clamp((x - from) / (to - from), 0.0f, 1.0f);
+    return t * t * (3 - 2 * t);
+}
+
+/** The heads are carved after frontal pictures and came out shallow: seen from the side the face has to stand farther before the ear. */
+struct HeadDepth {
+    float faceForward = 0, noseStretch = 0, skullBack = 0;
+
+    static constexpr float FACE_FROM = -112.0f, FACE_TO = -68.0f, NOSE_FROM = -30.0f, SKULL_FROM = -112.0f, SKULL_TO = -178.0f;
+    float at(float z) const {
+        return faceForward * smooth(FACE_FROM, FACE_TO, z) + noseStretch * std::max(z - NOSE_FROM, 0.0f) - skullBack * smooth(SKULL_FROM, SKULL_TO, z);
+    }
+    float slope(float z) const { return at(z + 0.5f) - at(z - 0.5f); }
+};
+constexpr HeadDepth CARVED_DEPTH{21.0f, 0.22f, 15.0f}, RAT_DEPTH{14.0f, 0.32f, 4.0f};
+constexpr float DEPTH_SETS_IN = -28.0f, DEPTH_REACHED = 2.0f;
+
 struct HeadPlacement {
     Vec3 tip;
+    HeadDepth depth;
     float scale = 1;
     float chin = 80.0f;
     float mouth = -34.0f;
     /** Height over the line from chin to ear (mm): negative on the neck. */
     float aboveJawLine(Vec3 carved) const { return carved.y + chin - (chin - EAR_BELOW_NOSE) / JAW_LENGTH * (-carved.z - CHIN_DEPTH); }
-    Vec3 world(Vec3 millimetres) const { return tip + millimetres * (scale * MILLIMETRE); }
+    float shareAboveJaw(Vec3 carved) const { return smooth(DEPTH_SETS_IN, DEPTH_REACHED, aboveJawLine(carved)); }
+    Vec3 world(Vec3 millimetres, float share = 1.0f) const {
+        return tip + Vec3{millimetres.x, millimetres.y, millimetres.z + share * depth.at(millimetres.z)} * (scale * MILLIMETRE);
+    }
+    Vec3 deepenedNormal(Vec3 normal, float z, float share) const { return mm::normalize(Vec3{normal.x, normal.y, normal.z / (1.0f + share * depth.slope(z))}); }
+    /** Both halves of a face meet in the middle: a sideways lean there would show as a line. */
+    Vec3 deepenedNormal(Vec3 normal, Vec3 carved, float share) const {
+        constexpr float MIDDLE = 0.6f;
+        return deepenedNormal(std::abs(carved.x) < MIDDLE && std::abs(normal.x) < 0.9f ? Vec3{0, normal.y, normal.z} : normal, carved.z, share);
+    }
     Vec3 carved(Vec3 position) const { return (position - tip) * (1.0f / (scale * MILLIMETRE)); }
 };
 
@@ -94,6 +122,7 @@ constexpr Vec3 EYE_LINE{0, 44.0f, -48.0f};
 
 HeadPlacement placementOf(const Sculptor& S) {
     HeadPlacement place;
+    place.depth = S.rat() ? RAT_DEPTH : CARVED_DEPTH;
     if (const CarvedAsset* head = cachedCarvedAsset(carvedHeadName(S.look))) place.chin = head->face.chin, place.mouth = head->face.mouth.y;
     if (S.mh) {
         const auto& fit = humanConceptFit();
@@ -107,11 +136,6 @@ HeadPlacement placementOf(const Sculptor& S) {
     place.scale = (S.look.species == Species::Ratfolk ? RAT_HEAD_SIZE : MACHINE_HEAD_SIZE) * S.headScale;
     place.tip = S.P(S.r.head, {0, S.face.eye.y, S.face.eye.z}) - EYE_LINE * (place.scale * MILLIMETRE);
     return place;
-}
-
-float smooth(float from, float to, float x) {
-    const float t = std::clamp((x - from) / (to - from), 0.0f, 1.0f);
-    return t * t * (3 - 2 * t);
 }
 
 constexpr float SEAM_STARTS = -5.0f, SEAM_ENDS = -30.0f, CARVED_ENDS = -38.0f, BODY_BEGINS = -33.0f;
@@ -255,7 +279,8 @@ MeshData faceMesh(const Sculptor& S, const HeadPlacement& place, const CarvedPar
     for (size_t i = 0; i < mesh.vertices.size(); ++i) {
         const CarvedVertex& v = mesh.vertices[i];
         const float jawHeight = place.aboveJawLine(v.pos);
-        Vec3 position = place.world(v.pos), normal = v.normal;
+        const float share = place.shareAboveJaw(v.pos);
+        Vec3 position = place.world(v.pos, share), normal = place.deepenedNormal(v.normal, v.pos, share);
         if (S.mh && !S.automaton()) {
             position = settledOnNeck(S, position, jawHeight);
             const float onto = 1.0f - smooth(SEAM_ENDS, SEAM_STARTS, jawHeight);
@@ -298,10 +323,11 @@ MeshData attachedMesh(const Sculptor& S, const HeadPlacement& place, const Carve
     std::vector<uint8_t> dropped(mesh.vertices.size(), 0);
     for (size_t i = 0; i < mesh.vertices.size(); ++i) {
         const CarvedVertex& v = mesh.vertices[i];
-        Vec3 position = place.world(v.pos);
+        const float share = part.purpose == CarvedPurpose::Fixed && part.slot != HAIR ? place.shareAboveJaw(v.pos) : 1.0f;
+        Vec3 position = place.world(v.pos, share);
         const float over = cut.over(position, middle.z);
         if (over > 0) dropped[i] = 1, position.y -= over;
-        MeshVertex vertex = rendered(v, position, v.normal);
+        MeshVertex vertex = rendered(v, position, place.deepenedNormal(v.normal, v.pos, share));
         if (part.slot == HAIR) flowUv(vertex, position - middle);
         if (part.purpose == CarvedPurpose::Mouth) vertex.ao = MOUTH_INTERIOR_AO;
         out.vertices.push_back(vertex);
@@ -433,6 +459,7 @@ std::string carvedHairName(const Appearance& look) {
         case Hair::Braid: return feminine ? "hair_parted_braids" : "hair_slicked_mane";
         case Hair::Ponytail:
         case Hair::Tied: return "hair_high_tail";
+        case Hair::Choppy: return feminine ? "hair_bob" : "hair_tousled";
         default: return "hair_combed_back";
     }
 }
@@ -445,7 +472,7 @@ std::string hairUnderHeadwear(const Sculptor& S) {
     if (S.openHood) return hasHumanBody(S.look.species) ? "hair_combed_back" : "";
     if (S.look.item(EQ_HEAD) == IT_SICKLE_HELM) return {};
     const bool underBrim = S.headwearRim < sculpt::NO_HEADWEAR_RIM;
-    return underBrim && own == "hair_combed_back" ? "hair_cropped" : own;
+    return underBrim && (own == "hair_combed_back" || own == "hair_tousled") ? "hair_cropped" : own;
 }
 
 std::string carvedBeardName(const Appearance& look) {
@@ -482,6 +509,23 @@ void cutOwnHead(const Sculptor& S, MeshData& skin) {
         above[i] = ofHead > 0 && place.aboveJawLine(place.carved({v.px, v.py, v.pz})) > BODY_BEGINS;
     }
     keepTriangles(skin, above);
+}
+
+void deepenHeadgear(const Sculptor& S, MeshData& gear) {
+    if (!S.carvedHead) return;
+    const HeadPlacement place = placementOf(S);
+    for (size_t i = 0; i < gear.vertices.size(); ++i) {
+        MeshVertex& v = gear.vertices[i];
+        float ofHead = gear.skin.empty() ? 1.0f : 0.0f;
+        if (!gear.skin.empty())
+            for (int k = 0; k < 4; ++k)
+                if (gear.skin[i].bone[k] == S.r.head) ofHead += float(gear.skin[i].weight[k]) / 255.0f;
+        if (ofHead <= 0) continue;
+        const Vec3 carved = place.carved({v.px, v.py, v.pz});
+        const float share = ofHead * place.shareAboveJaw(carved);
+        v.pz = place.world(carved, share).z;
+        v.normal = mm::packNormal(place.deepenedNormal(mm::unpackNormal10(v.normal), carved.z, share));
+    }
 }
 
 void appendCarvedHead(const Sculptor& S, CharacterModel& model, int firstLod, int lastLod) {

@@ -104,7 +104,9 @@ struct StructureDef {
 };
 
 enum class PartRole : uint8_t { Shield, Mender, Weapon, Device };
-enum class ColossalPattern : uint8_t { Slam, Rings, Zones, Beams, Rain, Summon, Raze, Stomp };
+enum class ColossalPattern : uint8_t { Slam, Rings, Zones, Beams, Rain, Summon, Raze, Stomp, Lanes, Wheel, Quake };
+constexpr float COLOSSAL_DEATH_SECONDS = 12.0f;
+constexpr float ROUND_GAP = 1.7f;
 constexpr float SLAM_GAP = 0.85f;
 enum class InfluenceOn : uint8_t { Health, Parts, Damage, Pressure, Summons, Destruction };
 
@@ -133,7 +135,9 @@ struct ColossalAttackDef {
     float speed = 0, seconds = 0;
     float damage = 20, slow = 0, slowTime = 0, knockback = 0;
     int echoes = 0;
-    float destruction = 0;
+    int rounds = 1;
+    float bend = 0, swing = 0, uneven = 0;
+    float destruction = 0, wake = 0;
     int part = -1;
     std::vector<ColossalSummon> summons;
 };
@@ -177,12 +181,19 @@ struct FigurePiece {
     float amount = 0, rate = 1, phase = 0;
 };
 
+/** Out to `metres` from its middle a titan fills everything higher than `above` over its footing. */
+struct ColossalRing {
+    float metres = 0, above = 0;
+};
+
 struct ColossalDef {
     std::string id, name, title, announce, victory, defeat, meter, shardName, shardModel;
     int enemy = -1;
     std::string vessel;
     std::vector<FigurePiece> figure;
     float scale = 8, girth = 10, height = 80;
+    std::vector<ColossalRing> outline;  // what it sweeps away on its way, from the middle outwards
+    float reachAt(float height) const;
     std::string finale, objective;
     BossRouteGraph route;
     ColossalLegsDef legs;
@@ -193,7 +204,7 @@ struct ColossalDef {
     float arena = 34;
     float health = 6000, partyHealth = 0.55f;
     float guarded = 0.12f, exposed = 3.0f;
-    float openSeconds = 14.0f, stationShare = 0.26f;
+    float openSeconds = 14.0f, stationShare = 0.22f, trialShare = 0.17f;
     float pressurePerMinute = 0.03f, shardRelief = 0.02f, deviceRelief = 0.08f;
     int maxSummons = 12;
     std::vector<ColossalPartDef> parts;

@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <thread>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
@@ -86,6 +88,22 @@ TEST("MeshData::append: Normalen bleiben bei ungleicher Skalierung senkrecht") {
         CHECK(dot(got, want) > 0.998f);
         CHECK_NEAR(length(got), 1.0, 0.01);
     }
+}
+
+TEST("Jobs: Hintergrundarbeit laesst dem Spiel die Haelfte der Arbeiter") {
+    JobSystem jobs(4);
+    JobSystem::Counter counter;
+    std::atomic<int> running{0}, most{0};
+    for (int k = 0; k < 24; ++k)
+        jobs.runBackground(counter, [&] {
+            const int now = ++running;
+            for (int seen = most; seen < now && !most.compare_exchange_weak(seen, now);) {}
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            --running;
+        });
+    jobs.wait(counter);
+    CHECK(most >= 1);
+    CHECK(most <= 2);
 }
 
 TEST("Job-System: parallelFor deckt jeden Index genau einmal ab") {

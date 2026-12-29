@@ -747,8 +747,8 @@ void shadeCarving(inout Surface s, float edgeLight) {
   s.albedo *= mix(vec3(1.0), vec3(0.46, 0.36, 0.36), crease * CARVED_CREASE);
 }
 
-const float IRIS_SATURATION = 0.80;
-const float IRIS_BRIGHTNESS = 0.64;
+const float IRIS_SATURATION = 1.0;
+const float IRIS_BRIGHTNESS = 0.80;
 const float STUBBLE_CELLS_PER_UV = 2300.0;
 const float MOUTH_INTERIOR_SHADE = 0.05;
 const float MOUTH_INTERIOR_OCCLUSION = 0.17;
@@ -780,6 +780,13 @@ float underwearPiping(float edgeField, float metal) {
   float footprint = max(fwidth(inset), 1e-5);
   float resolved = 1.0 - smoothstep(0.6, 1.4, footprint / UNDERWEAR_PIPING_WIDTH);
   return (1.0 - smoothstep(UNDERWEAR_PIPING_WIDTH - footprint, UNDERWEAR_PIPING_WIDTH + footprint, inset)) * resolved * (1.0 - metal);
+}
+
+const float UNDERWEAR_TOP_FROM = 1.08;
+
+bool underwearHidden() {
+  bool top = mod(floor(v_surface.w / 512.0), 2.0) >= 0.5, shorts = v_surface.w >= 1024.0;
+  return v_tri.y > UNDERWEAR_TOP_FROM ? top : shorts;
 }
 
 float paintUnderwear(inout Surface s, inout vec3 N, inout vec3 skinNormal) {
@@ -891,22 +898,26 @@ HairStrand strandAt(vec2 uv, float pixel) {
 }
 
 const float PAINTED_SKIN_MIP_BIAS = 2.5;
+const vec3 SKIN_IN_SHADE = vec3(1.24, 0.98, 0.86);
 const float PAINTED_SKIN_SOFTNESS = 0.22;
-const float PAINTED_MUSCLE = 1.15, PAINTED_FEMININE_MUSCLE = 2.0;
+const float PAINTED_MUSCLE = 1.2, PAINTED_FEMININE_MUSCLE = 2.0;
 const float PAINTED_GROOVE_POWER = 2.6;
 const vec3 PAINTED_GROOVE = vec3(0.72, 0.57, 0.52);
 const float SKIN_FACET_SHARE = 0.30;
 const float HAIR_FACET_SHARE = 0.80;
 const float PAINTED_EDGE_LIGHT = 0.70;
 const float PAINTED_CREASE = 0.85;
-const float PAINTED_TOOLING = 0.65;
+const float PAINTED_TOOLING = 0.85, WOVEN_RELIEF = 0.55, TOOLED_RELIEF = 0.75;
+const float FINE_PIXEL = 0.003, COARSE_PIXEL = 0.009;
 const float PAINTED_SMALL_FORM = 1.6;
 const vec3 PAINTED_GRIME = vec3(0.50, 0.40, 0.36);
 const vec3 PAINTED_CLOTH_GRIME = vec3(0.86, 0.81, 0.77);
 const vec3 PAINTED_LEG_SHADE = vec3(0.84, 0.80, 0.80);
 const float PAINTED_HAIR_RIM = 0.15;
 /** Tooled leather and engraved metal: the material's relief drawn as painted light and dark lines. */
-void paintTooling(inout Surface s) {
+vec3 paintTooling(inout Surface s, bool woven) {
+  float seen = 1.0 - smoothstep(FINE_PIXEL, COARSE_PIXEL, length(fwidth(v_tri)));
+  if (seen <= 0.0) return vec3(0.0);
   vec3 flatNormal = normalize(v_triN) * (gl_FrontFacing ? 1.0 : -1.0);
   Surface tooled = s;
   vec3 relief = normalize(v_normal);
@@ -914,7 +925,9 @@ void paintTooling(inout Surface s) {
   surfaceRelief(tooled, relief, flatNormal, v_surface.z * PAINTED_SMALL_FORM);
   float groove = pow(clamp(dot(relief, smoothNormal), 0.0, 1.0), 3.0);
   float lit = clamp(relief.y - smoothNormal.y, -0.5, 0.5);
-  s.albedo = mix(s.albedo, tooled.albedo * mix(0.45, 1.0, groove) * (1.0 + 0.9 * lit), PAINTED_TOOLING);
+  s.albedo = mix(s.albedo, tooled.albedo * mix(0.45, 1.0, groove) * (1.0 + 0.9 * lit), PAINTED_TOOLING * seen);
+  s.rough = mix(s.rough, tooled.rough, seen);
+  return (relief - smoothNormal) * (seen * (woven ? WOVEN_RELIEF : TOOLED_RELIEF));
 }
 /** Blood under painted skin: a warm edge where light turns to shade and a soft bloom towards the outline. */
 void livingSkin(Surface s, vec3 wp, inout vec3 direct, inout vec3 ambient) {
@@ -926,8 +939,8 @@ void livingSkin(Surface s, vec3 wp, inout vec3 direct, inout vec3 ambient) {
 }
 )" + R"(
 /** Large soft blotches, dirt that gathers towards creases, and edges worn unevenly down to a lighter tone. */
-void paintMaterial(inout Surface s, int type) {
-  if (type >= 2 && v_surface.x >= 0.0) paintTooling(s);
+vec3 paintMaterial(inout Surface s, int type) {
+  vec3 relief = v_surface.x >= 0.0 ? paintTooling(s, type < 2) : vec3(0.0);
   float blotch = th_noised(v_tri.xy * 11.0 + v_tri.z * 9.0).x;
   float worn = 0.5 + 0.5 * th_noised(v_tri.zy * 34.0 + v_tri.x * 27.0).x;
   float edge = smoothstep(0.30, 0.75, v_curv) * mix(0.45, 1.25, worn);
@@ -938,6 +951,7 @@ void paintMaterial(inout Surface s, int type) {
   s.albedo *= mix(PAINTED_LEG_SHADE, vec3(1.0), smoothstep(0.15, 1.25, v_tri.y));
   s.albedo = mix(s.albedo, min(s.albedo * 1.9 + vec3(0.030, 0.022, 0.014), vec3(0.92)), edge * PAINTED_EDGE_LIGHT);
   s.albedo *= mix(vec3(1.0), vec3(0.30, 0.22, 0.24), crease * PAINTED_CREASE);
+  return relief;
 }
 vec3 paintedNormal(int type) {
   vec3 smoothNormal = normalize(v_normal) * (gl_FrontFacing || type == 9 ? 1.0 : -1.0);
@@ -949,8 +963,8 @@ vec3 paintedNormal(int type) {
 
 const vec3 BARE_PAW = vec3(0.50, 0.235, 0.205);
 const vec3 FUR_TINT = vec3(0.72, 0.74, 0.80);
-const float FUR_MUSCLE = 1.0;
-const float FUR_FEMININE_MUSCLE = 1.7;
+const float FUR_MUSCLE = 0.8;
+const float FUR_FEMININE_MUSCLE = 1.7, FABRIC_OVER_FUR = 0.42;
 /** Short fur over the muscles: strokes along the limbs, a paler chest and belly, bare hands and feet. */
 void paintFur(inout Surface s, inout vec3 N, inout vec3 paintedForm) {
   float muscle = mod(floor(v_surface.w * 0.5), 256.0) / 255.0;
@@ -1140,7 +1154,7 @@ void main() {
       float flush = clamp(smoothstep(2.0, 14.0, curv) * 0.5 + 0.5 * (0.5 + 0.5 * derm), 0.0, 1.0);
       s.albedo *= mix(vec3(0.992, 0.996, 1.002), vec3(1.016, 0.992, 0.986), flush);
       s.translucency = clamp(0.18 + 0.12 * smoothstep(2.5, 16.0, curv), 0.14, 0.34);
-      if (v_surface.w < 512.0) underwear = paintUnderwear(s, N, skinNb);
+      if (!underwearHidden()) underwear = paintUnderwear(s, N, skinNb);
     } else {
       s.albedo *= 0.95 + 0.05 * th_noised(q.xy * 2.0).x;
     }
@@ -1174,7 +1188,8 @@ void main() {
   } else if (type == 11 && v_detail.x >= 0.0) {
     paintFur(s, N, paintedForm);
     s.translucency = 0.1;
-    if (v_surface.w < 512.0) underwear = paintUnderwear(s, N, skinNb);
+    if (!underwearHidden()) underwear = paintUnderwear(s, N, skinNb);
+    s.albedo *= mix(1.0, FABRIC_OVER_FUR, underwear);
   } else if (type == 11) {
     if (painted) {
       s.albedo *= brushTone(v_tri);
@@ -1198,9 +1213,9 @@ void main() {
     float fibers = 0.5 + 0.28 * sin(ang * 24.0 + r * 8.0) + 0.22 * sin(ang * 41.0 - r * 14.0);
     float collarette = exp(-pow((r - 0.27) / 0.06, 2.0));
     float caustic = smoothstep(0.18, -0.34, v_uv.y) * smoothstep(0.16, 0.44, r) * (1.0 - limbal * 0.68);
-    vec3 irisColour = mix(vec3(dot(v_albedoRough.rgb, vec3(0.2126, 0.7152, 0.0722))), v_albedoRough.rgb, IRIS_SATURATION) * IRIS_BRIGHTNESS;
-    vec3 irisBase = irisColour * (0.56 + 0.30 * fibers) * (1.0 - 0.78 * limbal);
-    vec3 irisCol = mix(irisBase, irisBase * vec3(1.22, 0.98, 0.74) + vec3(0.08, 0.05, 0.02), collarette * 0.48);
+    vec3 irisColour = max(mix(vec3(dot(v_albedoRough.rgb, vec3(0.2126, 0.7152, 0.0722))), v_albedoRough.rgb, IRIS_SATURATION), vec3(0.0)) * IRIS_BRIGHTNESS;
+    vec3 irisBase = irisColour * (0.34 + 0.62 * fibers) * (1.0 - 0.88 * limbal);
+    vec3 irisCol = mix(irisBase, irisBase * 1.45 + vec3(0.04), collarette * 0.48);
     irisCol *= 1.0 + 0.50 * caustic;
     float lidShadow = mix(0.34, 1.0, smoothstep(0.46, -0.04, v_uv.y));
     vec3 sclera = mix(vec3(0.62, 0.58, 0.55), vec3(0.38, 0.30, 0.28), smoothstep(0.52, 0.90, r));
@@ -1361,10 +1376,11 @@ void main() {
     s.N = N;
   }
   if (type >= 1 && type <= 3 && !painted) conceptWear(s, type, curv, N);
-  if (type <= 3 && painted) paintMaterial(s, type);
+  vec3 gearRelief = type <= 3 && painted ? paintMaterial(s, type) : vec3(0.0);
   s.N = !painted ? styleNormal(N) : (type == 4 || type == 11) && dot(paintedForm, paintedForm) > 0.0 ? normalize(paintedForm) : paintedNormal(type);
   if (painted && type == 2) s.N = dentedNormal(s.N, v_tri, v_triN, v_axisX, v_axisY, mix(STEEL_IS_SMOOTHER, 1.0, isBrass(v_albedoRough.rgb)));
   if (painted && type == 3) s.N = dentedNormal(s.N, v_tri, v_triN, v_axisX, v_axisY, LEATHER_DENTS);
+  s.N = normalize(s.N + gearRelief);
   if (painted && type == 9) g_styleRimMask = PAINTED_HAIR_RIM;
   if (painted && (type == 4 || type == 10 || type == 11)) g_styleRimMask = 0.0;
   s.albedo = calmed(standing, s.albedo);
@@ -1376,6 +1392,7 @@ void main() {
   if (painted) {
     s.rough = max(s.rough, type == 4 ? 0.8 : 0.0);
     shadePainted(s, v_world, type == 4 ? PAINTED_SKIN_SOFTNESS : 0.0, direct, ambient);
+    if (type == 4 && underwear < 0.5) ambient *= SKIN_IN_SHADE;
     if (type == 4) livingSkin(s, v_world, direct, ambient);
   } else if (type == 4) shadeBody(s, skinNb, underwear, v_world, direct, ambient);
   else if (flowHair) shadeHair(s, hairTangent, hairShiftJitter, v_world, direct, ambient);

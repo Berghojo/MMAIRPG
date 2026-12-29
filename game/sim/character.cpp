@@ -220,6 +220,9 @@ constexpr float LEAN_BANK_MAX = 0.42f;
 constexpr float GAIT_EASE_RATE = 16.0f;
 constexpr float SCOPE_OMEGA = 34.0f;
 constexpr float STRIDE_OMEGA = 20.0f;
+constexpr float CALM_FOLLOW = 0.4f;
+constexpr float AIMING_LIFE = 0.5f;
+constexpr float BARREL_SWAY = 0.035f;
 constexpr float IDLE_FADE_IN_RATE = 6.0f;
 constexpr float IDLE_FADE_OUT_RATE = 12.0f;
 constexpr float BRAKE_STEP = 0.32f;
@@ -1150,6 +1153,7 @@ constexpr float START_SPEED = 0.3f;
 constexpr float SWING_RAMP_TIME = 0.34f;
 constexpr float START_FOOT_FLOOR = 0.55f;
 constexpr float FREE_HAND_FOLLOW = 0.45f;
+constexpr float RIFLE_SHIFT_RATE = 1.55f, RIFLE_BARREL_LATE = 0.7f;
 
 bool clipsActive() { return clipAnimationEnabled() && humanoidClips().hasLocomotion(); }
 
@@ -1175,7 +1179,7 @@ ClipRegions clipRegionTargets(const CharacterState& s) {
     if (!clipsActive()) return r;
     if (s.action == Action::Dodge || s.action == Action::Death || s.action == Action::Skill || s.stunned || flightPose(s) || divePose(s) || dualCleaverSwing(s)) return r;
     r.torso = 1.0f - holsterReach(s.weaponDrawn);
-    const ActionClip a = actionClipOf(humanoidClips(), s);
+    const ActionClip a = actionClipOf(humanoidClips(s.feminine), s);
     const bool posed = a.valid() && !a.additive;
     const float drawnK = smooth(0.0f, CLIP_DRAW_HANDOVER, s.weaponDrawn);
     if (weaponAnimProfile(s.weapon).rest == WeaponRest::Shouldered) r.torso = std::min(r.torso, 1.0f - drawnK);
@@ -1315,7 +1319,7 @@ void sampleSlot(const HumanoidClips& c, int clip, float time, bool mirror, Pose&
 }
 
 float actionPoseWeight(const CharacterState& s, ClipScratch& sc) {
-    const HumanoidClips& c = humanoidClips();
+    const HumanoidClips& c = humanoidClips(s.feminine);
     const AnimDynamics& d = s.dyn;
     const ActionClip cur = actionClipOf(c, s);
     const bool curPosed = cur.valid() && !cur.additive;
@@ -1339,7 +1343,7 @@ std::array<int, 4> leftArmBones(const HumanoidRig& r) { return {r.shoulder[0], r
 
 bool swingClipPlaying(const CharacterState& s) {
     const AnimDynamics& d = s.dyn;
-    const AnimClip* outgoing = d.init ? clipAt(humanoidClips(), d.clipPrev.clip) : nullptr;
+    const AnimClip* outgoing = d.init ? clipAt(humanoidClips(s.feminine), d.clipPrev.clip) : nullptr;
     return isSwing(s.action) || (outgoing && !outgoing->events.empty());
 }
 
@@ -1395,7 +1399,7 @@ void layerAir(const HumanoidClips& c, const CharacterState& s, float airW, ClipS
 ClipLayer clipLayerOf(const CharacterState& s, const Gait& g, float heavy, float airW) {
     ClipLayer layer;
     if (!clipsActive()) return layer;
-    const HumanoidClips& c = humanoidClips();
+    const HumanoidClips& c = humanoidClips(s.feminine);
     ClipScratch& sc = clipScratch();
     layer.active = true;
     layer.feet = composeLocomotion(c, s, g, heavy, sc);
@@ -1412,7 +1416,7 @@ ClipLayer clipLayerOf(const CharacterState& s, const Gait& g, float heavy, float
 
 void applyHitClip(const CharacterState& s, Pose& p) {
     if (!clipsActive()) return;
-    const HumanoidClips& c = humanoidClips();
+    const HumanoidClips& c = humanoidClips(s.feminine);
     const ActionClip hit = actionClipOf(c, s);
     if (!hit.valid() || !hit.additive) return;
     ClipScratch& sc = clipScratch();
@@ -1437,7 +1441,7 @@ void beginTransition(AnimDynamics& d, const HumanoidClips& c, const AnimClip* cl
 
 void stepTransition(CharacterState& s, float dt) {
     AnimDynamics& d = s.dyn;
-    const HumanoidClips& c = humanoidClips();
+    const HumanoidClips& c = humanoidClips(s.feminine);
     const AnimClip* active = clipAt(c, d.transClip);
     d.transTime += dt;
     if (active && d.transTime >= active->duration()) d.transClip = -1;
@@ -1454,7 +1458,7 @@ void stepTransition(CharacterState& s, float dt) {
 
 void stepClipState(CharacterState& s, float dt, bool actionChanged) {
     AnimDynamics& d = s.dyn;
-    const HumanoidClips& c = humanoidClips();
+    const HumanoidClips& c = humanoidClips(s.feminine);
     const ActionClip cur = actionClipOf(c, s);
     if (actionChanged) {
         d.clipPrev = d.clipCur;
@@ -1482,7 +1486,7 @@ void stepClipState(CharacterState& s, float dt, bool actionChanged) {
 
 void initClipState(CharacterState& s) {
     AnimDynamics& d = s.dyn;
-    const HumanoidClips& c = humanoidClips();
+    const HumanoidClips& c = humanoidClips(s.feminine);
     const ActionClip cur = actionClipOf(c, s);
     d.clipCur = {clipIndexOf(c, cur.clip), cur.time, cur.rate, cur.mirror, cur.additive};
     d.clipPrev = {};
@@ -1494,6 +1498,13 @@ void initClipState(CharacterState& s) {
 }
 
 Quat withClip(const Quat& procedural, const Quat& clip, float w) { return w > 0 ? Quat::slerp(procedural, clip, w) : procedural; }
+
+Quat armWithClip(const Quat& procedural, const Quat& clip, float w) {
+    if (w <= 0) return procedural;
+    const Quat raised = fwd(0.5f * PI);
+    const bool otherWayRound = clip.x * raised.x + clip.w * raised.w < 0;
+    return Quat::slerpAsGiven(procedural, otherWayRound ? Quat{-clip.x, -clip.y, -clip.z, -clip.w} : clip, w);
+}
 }  // namespace
 
 void applyHitImpulse(CharacterState& s, float hitDir, float force) {
@@ -1592,13 +1603,16 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
         const bool arm = i == R_FWD || i == R_OUT || i == R_ELBOW || i == R_TWIST || i == CHEST_YAW;
         spring(d.pose[i], d.poseVel[i], target[i], swing && arm ? omega * 1.45f : omega, zeta, dt);
     }
+    const bool striking = swing || s.action == Action::Hit || s.action == Action::Cast;
+    const auto& v = d.poseVel;
+    stepFollowThrough(d.follow, {v[CHEST_YAW], v[SPINE_PITCH], {v[L_FWD], v[R_FWD]}, {v[L_OUT], v[R_OUT]}, {v[L_ELBOW], v[R_ELBOW]}}, striking ? 1.0f : CALM_FOLLOW, dt);
     const float speedNow = length(s.velocity);
     d.peakSpeed = std::max(speedNow, d.peakSpeed * std::exp(-dt * 2.5f));
     if (!s.airborne && s.action == Action::None && d.peakSpeed > 2.6f && speedNow < 0.9f && d.stopTime >= d.stopDur) {
         d.stopTime = 0.0f;
         d.stopLead = s.walkPhase < 0.5f ? 0 : 1;
         d.stopDir = d.gaitDir;
-        beginTransition(d, humanoidClips(), humanoidClips().stopRun);
+        beginTransition(d, humanoidClips(s.feminine), humanoidClips(s.feminine).stopRun);
         d.landVel -= BRAKE_DIP_SPEED;
         d.peakSpeed = 0.0f;
     }
@@ -1853,8 +1867,16 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             const float breath = std::sin(s.time * 1.9f + phase0);
             id.chestYaw -= 0.14f * readyIdle;
             id.spinePitch += 0.03f * readyIdle;
-            id.rFwd += 0.025f * breath * readyIdle;
-            id.lFwd += 0.025f * breath * readyIdle;
+            const float shift = std::sin(s.time * RIFLE_SHIFT_RATE + phase0), follow = std::sin(s.time * RIFLE_SHIFT_RATE + phase0 - RIFLE_BARREL_LATE);
+            const float spring = std::sin(2.0f * (s.time * RIFLE_SHIFT_RATE + phase0));
+            const float hips = s.feminine ? 1.4f : 1.0f;
+            id.hipShift += 0.030f * hips * shift * readyIdle;
+            id.hipRoll += 0.040f * hips * shift * readyIdle;
+            id.crouch += (0.022f + 0.014f * spring) * readyIdle;
+            id.spinePitch += 0.022f * follow * readyIdle;
+            id.chestYaw += 0.060f * follow * readyIdle;
+            id.rFwd += (0.025f * breath + 0.045f * follow) * readyIdle;
+            id.lFwd += (0.025f * breath + 0.045f * follow) * readyIdle;
             id.footFwd[0] += 0.06f * readyIdle;
             id.footFwd[1] -= 0.05f * readyIdle;
         } else if (offhandAnimProfile(s.offhand).dual) {
@@ -1879,6 +1901,13 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             id.footSide[1] -= 0.045f * readyIdle;
         }
     }
+
+    const float steadyAim = std::max(rifleScope(s), rifleAim(s)), armsFree = 1.0f - steadyAim;
+    const BodyLife life = readyLife(s.seed, s.time, readyIdle * lerpf(1.0f, AIMING_LIFE, steadyAim), armsFree) + heldPoseLife(s.seed, s.time, skill.weight, armsFree);
+    id.lFwd += life.armFwd[0], id.lOut += life.armOut[0], id.lElbow += life.elbow[0];
+    id.rFwd += life.armFwd[1], id.rOut += life.armOut[1], id.rElbow += life.elbow[1];
+    id.headYaw += life.headYaw, id.headPitch += life.headPitch;
+    const FollowThrough trailing = d.init ? d.follow : FollowThrough{};
 
     // ---- draw / stow: reach to the holster (grip at weaponDrawn 0.5, where the weapon changes socket), pull
     // through an arc and settle into the ready grip; reverse to stow. Upper body only, over any locomotion.
@@ -1980,6 +2009,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             pitch = lerpf(pitch, df.w, dashLegW);
             support[side] = lerpf(support[side], dfeet.support[side], dashLegW);
         }
+        lx += life.footSide[size_t(side)], up += life.footLift[size_t(side)];
         const float skillAdd = skill.weight * stand;
         lx += skill.footSide[side] * skillAdd, lz += skill.footFwd[side] * skillAdd, up += skill.footLift[side] * skillAdd;
         if (skillLegW > 0) {
@@ -2009,7 +2039,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float breath = d.init ? std::sin(d.breathPhase) : 0.0f;
     const float breathW = (1.0f - deathW) * (1.0f - 0.5f * runK);
     const float gaitHeight = clip.active ? clip.body->rootOffset.y : bob - 0.02f * moveK - 0.05f * runK - 0.04f * g.sprintK + u[CROUCH] - id.crouch;
-    float pelvisDrop = gaitHeight - 0.025f * runDrive - 0.035f * heavyHeld * moveK - 0.07f * heave + (d.init ? d.land : 0.0f);
+    float pelvisDrop = gaitHeight - 0.025f * runDrive - 0.035f * heavyHeld * moveK - 0.07f * heave + (d.init ? d.land : 0.0f) - life.crouch;
     pelvisDrop += skill.weight * (skill.hop - skill.drop * (1.0f - 0.6f * moveK));
     if (clip.active) pelvisDrop -= HEAVY_SWING_DROP * heavyHeld * stepK;
     const float reachR = 0.97f * (r.thighLen + r.shinLen);  // keep a little knee bend: IK is steep near straight
@@ -2037,6 +2067,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         rootShift.z = lerpf(rootShift.z, clip.body->rootOffset.z, clip.torsoW);
     }
 
+    rootShift.x += life.hipShift;
+
     // ---- torso and pelvis rotation (needed by the reach constraint below)
     const float leanX = d.init ? d.lean.x : 0.0f, leanY = d.init ? d.lean.y : 0.0f;
     const float hitP = d.init ? d.hitPitch : 0.0f, hitR = d.init ? d.hitRoll : 0.0f, hitY = d.init ? d.hitYaw : 0.0f;
@@ -2063,7 +2095,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float diveW = d.init && s.action != Action::Death ? d.diveW : 0.0f;
     rootPitch += diveW * (DIVE_PITCH + DIVE_TRACK_PITCH * flightSpeedK(s));
     const Quat leanQ = ry(pelvisTwist) * rx(leanY * 0.25f) * rz(-leanX * 0.5f);
-    const Quat pelvisQ = withClip(ry(pelvisYaw) * rx(rootPitch) * rz(rootRoll), clip.active ? leanQ * clip.body->rotation[size_t(r.pelvis)] : Quat{}, clip.torsoW);
+    const Quat drivenQ = withClip(ry(pelvisYaw) * rx(rootPitch) * rz(rootRoll), clip.active ? leanQ * clip.body->rotation[size_t(r.pelvis)] : Quat{}, clip.torsoW);
+    const Quat pelvisQ = ry(trailing.hipLead * (1.0f - deathW)) * drivenQ * rz(life.hipRoll);
     const Quat standQ = s.action == Action::Death ? ry(pelvisYaw) : pelvisQ;  // reach test without the fall
 
     // ---- sink the pelvis until the planted ankles are within reach of the (rotated) hips; soft minimum: no kinks
@@ -2128,13 +2161,21 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
             p.rotation[size_t(bone)] = withClip(p.rotation[size_t(bone)], clip.body->rotation[size_t(bone)] * add, clip.torsoW);
     }
 
+    p.rotation[size_t(r.spine)] = pelvisQ.conjugate() * drivenQ * p.rotation[size_t(r.spine)];
+    const Quat liveTrunk = ry(0.5f * life.chestYaw) * rx(0.5f * life.spinePitch) * rz(0.5f * life.spineRoll);
+    for (const int bone : {r.spine, r.chest}) p.rotation[size_t(bone)] = p.rotation[size_t(bone)] * liveTrunk;
+    p.rotation[size_t(r.neck)] = p.rotation[size_t(r.neck)] * rx(0.4f * trailing.nod - 0.6f * life.spinePitch) * ry(-0.5f * life.chestYaw);
+    p.rotation[size_t(r.head)] = p.rotation[size_t(r.head)] * rx(0.6f * trailing.nod) * rz(-0.5f * life.spineRoll);
+
     const float drop = 0.1f * heavyHeld + id.shoulderDrop - (d.init ? d.land : 0.0f) * 0.4f - 0.045f * runDrive - 0.018f * breath * breathW;
-    const Quat shL = rz(-drop), shR = rz(drop);
+    const float reaching = std::max(sw, skill.weight) * (1.0f - rifleScope(s)) * (1.0f - deathW);
+    const Quat collarL = collarboneWith(0, u[L_FWD], u[L_OUT], reaching), collarR = collarboneWith(1, u[R_FWD], u[R_OUT], reaching);
+    const Quat shL = rz(life.shoulderUp[0] - drop) * collarL, shR = rz(drop - life.shoulderUp[1]) * collarR;
     p.rotation[size_t(r.shoulder[0])] = shL;
     p.rotation[size_t(r.shoulder[1])] = shR;
-    Quat uaR = rz(u[R_OUT] + id.rOut - drop) * fwd(u[R_FWD] + id.rFwd) * ry(u[R_TWIST]);
+    Quat uaR = collarR.conjugate() * rz(u[R_OUT] + id.rOut - drop) * fwd(u[R_FWD] + id.rFwd) * ry(u[R_TWIST]);
     Quat faR = fwd(u[R_ELBOW] + id.rElbow);
-    Quat hdR = fwd(-0.35f);
+    Quat hdR = trailingWrist(trailing, 1) * fwd(-0.35f + life.wrist[1]) * rz(life.wristSide[1]);
     const float aim = rifleAim(s), vent = isSwing(s.action) && strike == Strike::RifleVent ? ventHold(t) : 0.0f;
     const float rifleOrient = wp.rest == WeaponRest::Shouldered ? smooth(0.55f, 0.95f, drawn) * (1.0f - deathW) * (1.0f - dashLegW) : 0.0f;
     if (rifleOrient > 0.001f) {
@@ -2144,7 +2185,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         const Vec3 levelAim{0.0f, 0.0f, 1.0f};
         Vec3 aimDir = normalize(lowReady + (levelAim - lowReady) * aim);
         const float sweepYaw = skill.weight * skill.chestYaw + 0.25f * vent;
-        aimDir = ry(sweepYaw).rotate(aimDir);
+        const float lowered = BARREL_SWAY * (1.0f - aim) * (1.0f - skill.weight);
+        aimDir = ry(sweepYaw + lowered * std::sin(s.time * 0.9f + phase0)).rotate(rx(lowered * std::sin(s.time * 1.9f + phase0)).rotate(aimDir));
         const float yaw = std::atan2(aimDir.x, aimDir.z);
         const float steadyPitch = std::asin(std::clamp(aimDir.y, -0.95f, 0.95f)) + skill.weight * skill.riflePitch - 0.35f * vent;
         const float pitch = std::clamp(steadyPitch + 0.22f * kick, -1.2f, 1.2f);
@@ -2167,8 +2209,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         const float bashW = isSwing(s.action) && strike == Strike::ShieldBash ? bump(0.0f, keys.hit, keys.follow, 1.0f, t) * sw : 0.0f;
         shieldTwist = lerpf(-0.68f, -1.18f, bashW) * smooth(0.55f, 0.95f, drawn) * (1.0f - deathW);
     }
-    Quat uaL = rz(u[L_OUT] + id.lOut + drop) * fwd(u[L_FWD] + id.lFwd) * ry(shieldTwist);
-    Quat faL = fwd(u[L_ELBOW] + id.lElbow), hdL{};
+    Quat uaL = collarL.conjugate() * rz(u[L_OUT] + id.lOut + drop) * fwd(u[L_FWD] + id.lFwd) * ry(shieldTwist);
+    Quat faL = fwd(u[L_ELBOW] + id.lElbow), hdL = trailingWrist(trailing, 0) * fwd(life.wrist[0]) * rz(life.wristSide[0]);
     const float castFree = s.action == Action::Cast ? 1.0f - bump(0.0f, 0.12f, 0.85f, 1.0f, t) : 1.0f;
     const float skillGrip = s.action == Action::Skill && !skill.rifleGrip ? 0.0f : 1.0f;
     const float readyRifleGrip = wp.rest == WeaponRest::Shouldered ? smooth(0.55f, 0.98f, drawn) * (1.0f - vent) * skillGrip * (1.0f - dashLegW) : 0.0f;
@@ -2207,8 +2249,11 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         const std::pair<int, Quat> arm[] = {{r.shoulder[side], clip.body->rotation[size_t(r.shoulder[side])]},
                                             {r.upperArm[side], gestureSpread * clip.body->rotation[size_t(r.upperArm[side])] * gestureSwing},
                                             {r.foreArm[side], clip.body->rotation[size_t(r.foreArm[side])] * gestureElbow},
-                                            {r.hand[side], clip.body->rotation[size_t(r.hand[side])]}};
-        for (const auto& [bone, target] : arm) p.rotation[size_t(bone)] = withClip(p.rotation[size_t(bone)], target, w);
+                                            {r.hand[side], clip.body->rotation[size_t(r.hand[side])] * trailingWrist(trailing, side) * fwd(life.wrist[side])}};
+        for (const auto& [bone, target] : arm) {
+            const Quat driven = p.rotation[size_t(bone)];
+            p.rotation[size_t(bone)] = bone == r.upperArm[side] ? armWithClip(driven, target, w) : withClip(driven, target, w);
+        }
     }
     applyHitClip(s, p);
 

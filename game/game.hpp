@@ -24,11 +24,16 @@
 #include "engine/render/texture_stream.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "engine/world/camera_collision.hpp"
+#include "game/content/blink_view.hpp"
+#include "game/content/shoulder_view.hpp"
 #include "game/content/weather.hpp"
 #include "game/content/titan_figure.hpp"
+#include "game/content/event_props.hpp"
+#include "game/content/npc_appearance.hpp"
 #include "game/content/titan_effects.hpp"
+#include "game/content/death_show.hpp"
 #include "game/content/titan_entrance.hpp"
-#include "game/content/titan_motion.hpp"
+#include "game/content/titan_acting.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
@@ -66,6 +71,7 @@
 #include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/ui/hud_kit.hpp"     // HUD look
+#include "game/sim/proving_ground.hpp"
 #include "game/sim/training_arena.hpp"
 #include "game/ui/evolution_menu.hpp"
 #include "game/ui/appearance_menu.hpp"
@@ -158,6 +164,9 @@ struct GameOptions {
 class Crowd;  // NPC
 class Minimap;  // MINIMAP
 
+StrikeArea strikeAreaOf(const Telegraph& telegraph);
+float strikeSeed(const StrikeArea& area);
+
 /** Client: input -> simulation -> animation -> renderer -> HUD. */
 class Game {
 public:
@@ -178,7 +187,9 @@ public:
     void setWorldTempo(float tempo) { if (districts_) districts_->tempo = tempo; }
     void setStructureDamage(float share);
     void rehearseTitan(float yawDegrees, float metres, float rise);
+    void portrayTitan() { rehearsal_.alone = true; }
     void rehearseStrikes(const std::string& attack);
+    void rehearseMovement(const std::string& clip) { rehearsal_.clip = clip; }
     void smashGoodsAround(float metres);
     bool travelTo(MapId map);
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
@@ -209,6 +220,11 @@ public:
     void adoptGivenPath();
     /** The test arena: opens it when it is closed and sends for the next horde. */
     void summonHorde();
+    void summonRivals();
+    void summonTitan();
+    void showClearly(bool on) { clearView_ = on; }
+    void chooseArenaTitan(MapId home) { arenaChoice_.titan = home; }
+    void letFoesTakeTurns(bool on) { arenaChoice_.turns = on; }
     void fightInFlight(bool on) { flyingAutoplay_ = on; }
     /** Headless UI shots: "menu", "steuerung" (controls), "klassen" (class swap) or "gruppe" (group panel). */
     void showUi(const std::string& which);
@@ -216,6 +232,8 @@ public:
     mm::Renderer& renderer() { return *renderer_; }
     WorldSim& sim() { return *sim_; }
     std::string profileReport() const;
+    /** One line of a frame log: ability of the hero, then every GPU pass and CPU section in milliseconds. */
+    std::string frameTrace() const;
     // ---- NPC: townsfolk
     NpcSim* npcs() { return npcs_.get(); }
     /** Headless demo: a hostile appears on the plaza; guards engage, civilians flee. */
@@ -306,6 +324,26 @@ private:
     void sayDeveloper(const std::string& text);
     std::string arenaEntryText(ArenaEntry entry) const;
     void obeyArena(MenuCommand::Kind kind);
+    std::string titanEntryText() const;
+    MapId arenaTitan() const;
+    FightRules arenaFightRules() const;
+    /** Puts the hero on a fresh, empty field; the city stands still meanwhile. */
+    bool enterArena(MapId home, int partySize);
+    void leaveArena();
+    void forgetStage();
+    void addArenaFloor();
+    std::string arenaReport() const;
+    /** The district whose titan is fought: that of the arena while the hero is in there. */
+    MapId stageMap() const { return proving_ ? proving_->plan().id : map_.id; }
+    struct ArenaChoice {
+        TrialRules horde;
+        ClassId rival = ClassId::Klinge;
+        int rivals = 1;
+        MapId titan = MapId::Count;
+        bool turns = false;
+    };
+    ArenaChoice arenaChoice_;
+    std::unique_ptr<ProvingGround> proving_;  // while the hero is in the arena it keeps the city's world
     PauseMenu menu_;
     void updateMouseLook(mm::Input& in, double mouseDx, double mouseDy);
     /** Holding RMB locks onto the enemy nearest the crosshair and the camera keeps it in view; releasing frees it. */
@@ -333,6 +371,7 @@ private:
     bool needsOwnModel(int look) const;
     float heightOf(const Actor& a) const;
     Species speciesOf(const Actor& a) const;
+    bool movesLikeAWoman(const Actor& a) const;
     void restyleHeroes();
     void settleHeroModel();
     LookSubject lookSubject() const;
@@ -375,6 +414,7 @@ private:
     MapPins& pins() { return mapPins_[size_t(map_.id)]; }
     Rect districtExtent() const;
     void readEvolutionMouse(mm::Input& in);
+    void pointAtNode(EvolutionNode node);
     void askForEvolution(const std::vector<EvolutionRequest>& requests);
     void showPlannedAbility();
     void updateArena(float dt);
@@ -383,10 +423,10 @@ private:
     void drawEvolution(int w, int h);
     void drawEvolutionPaths(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionNodes(const hud::Kit& K, const EvolutionLayout& L);
-    void drawCrownSockets(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionTree(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionPreview(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionDetails(const hud::Kit& K, const EvolutionLayout& L);
+    void drawPointedNode(const hud::Kit& K, const EvolutionLayout& L);
     void evolutionPips(const hud::Kit& K, const SkillDef& ability, float centreX, float y) const;
     void drawFloatingTexts(const hud::Kit& K);
     EvolutionMenu evolutionMenu_;
@@ -398,7 +438,7 @@ private:
     float previewDistance_ = 12.5f;
     float previewRoom_ = 0;  // metres the workshop camera stands back at least, for abilities that fill a wide field
     float evolutionTime_ = 0, evolutionHp_ = 0;
-    float evolutionMouseX_ = 0, evolutionMouseY_ = 0;
+    float evolutionMouseX_ = 0, evolutionMouseY_ = 0, lastPointerX_ = 0, lastPointerY_ = 0;
     void openLegendary();
     bool updateLegendary(mm::Input& in);
     void readLegendaryMouse(mm::Input& in);
@@ -473,6 +513,10 @@ private:
     void addGroundMarks();
     void addEnemyPreview();
     void updateEnemyEffects();
+    void loadFoeLooks();
+    void showFoeStrikes(float dt);
+    void landFoeStrike(const StrikeArea& area);
+    void showFoeGathering(const StrikeLook& strike, const TitanLook& look, const Actor& foe, float share);
     void curseEffects();
     void collectRewards(float dt);
     const Actor* focusedTarget() const;
@@ -492,8 +536,28 @@ private:
     void drawGuidance(const hud::Kit& K, int w, int h);
     void drawInstruction(const hud::Kit& K, const Guidance& g, int w, int h);
     void drawWaypoint(const hud::Kit& K, const Guidance& g);
-    void drawGroundRing(const hud::Kit& K, mm::Vec2 at, float radius, uint32_t colour);
-    void submitEventProps();
+    std::string handOffer() const;
+    mm::Vec2 viewingSpot(mm::Vec2 at) const;
+    struct EventThing {
+        mm::Vec2 at;
+        float yaw = 0, progress = 0;
+        bool done = false;
+        float lift = 0;
+    };
+    struct EventMemory {
+        float known = 0, shown = 0;
+        bool done = false;
+    };
+    std::vector<EventThing> eventThings(const WorldEvent& e) const;
+    void showEvents(float dt);
+    void loadEventLooks();
+    void preloadEventModels();
+    void showEventThing(const WorldEvent& e, const EventPropLook& look, const EventThing& thing, int key, float dt);
+    void showEventCrew(const EventPropLook& look, const EventThing& thing, uint32_t seed, bool threatened, bool moving);
+    void showHelpingHand(const WorldEvent& e, const EventPropLook* look);
+    void leaveWorkTrace(WorkTrace trace, mm::Vec3 at, int count);
+    void addEventCircles(const WorldEvent& e, const std::vector<EventThing>& things);
+    void addEventCircle(mm::Vec2 at, float radius, float progress, bool contested);
     std::unique_ptr<DistrictWorld> districts_;
     SectorCollision sectors_;
     MapId dressedMap_ = MapId::Count;
@@ -523,6 +587,7 @@ private:
     void finishRepair(int index);
     void soundHammers();
     void applyGoodsChange();
+    void settleGoodsCollision();
     void submitAssembled(const std::string& path, const mm::Mat4& place, float work);
     void submitStreetGoods();
     const StreetGood* brokenMarketGood(size_t structure) const;
@@ -534,6 +599,7 @@ private:
     std::vector<uint8_t> gasLightBroken_;
     MapId goodsMap_ = MapId::Count;
     int goodsRevision_ = 0;
+    std::vector<int> unsettledGoods_;
     void tendTownMood();
     void applyDistrictMood(float dt);
     void advanceWeather(float dt);
@@ -562,10 +628,11 @@ private:
     void splashOf(HitMatter matter, mm::Vec3 at, mm::Vec3 blow, bool kill);
     HitMatter matterOf(const Actor& a) const;
     void submitModel(const std::string& path, mm::Vec3 at, float yaw, float scale, uint32_t flags = 0);
-    void submitModel(const std::string& path, const mm::Mat4& place, float scale, uint32_t flags = 0);
+    void submitModel(const std::string& path, const mm::Mat4& place, float scale, uint32_t flags = 0, mm::Vec3 drift = {});
     struct ShownHouse {
         float level = 0, speed = 0;
         bool known = false;
+        float due = -1;
     };
     struct FallingPiece {
         const char* model = "";
@@ -579,7 +646,9 @@ private:
     struct Breach {
         mm::Vec2 at;
         float size = 1;
+        const char* model = "structures/titan_breach";
     };
+    static constexpr size_t MOST_BREACHES = 240;
     std::vector<Breach> breaches_;
     std::vector<uint8_t> feetPlanted_;
     int breachedBody_ = 0;
@@ -587,22 +656,33 @@ private:
         std::string titan;
         TitanClips clips;
         TitanMotion motion;
-        const TitanClip* held = nullptr;
-        float clock = 0, strikeIn = 0;
-        int take = 0;
+        TitanActing acting;
+        float clock = 0, sinceBlow = 0, stride = 0, dying = 0, crashedAt = 0;
+        TitanDeath death;
+        size_t deathTold = 0;
         size_t rehearsed = 0;
+        mm::Mat4 root;
         std::vector<mm::Mat4> placed;
+        std::vector<HemTrail> hems;
     };
     TitanStage titanStage_;
     struct TitanRehearsal {
         bool on = false;
         float yaw = 0, metres = 200, rise = 0;
         std::string strikes;
-        mm::Vec3 heroAt;
+        std::optional<mm::Vec3> heroAt;
+        std::string clip;
+        int frame = 0;
+        bool alone = false;
     };
     static constexpr float REHEARSAL_GAP = 0.8f;
     TitanRehearsal rehearsal_;
+    struct TitanDisc {
+        mm::GroundFigure figure = mm::GroundFigure::None;
+        float radius = 0, shown = 0;
+    };
     struct StrikeStage {
+        TitanDisc disc;
         struct Landed {
             const StrikeLook* look = nullptr;
             StrikeArea area;
@@ -617,6 +697,46 @@ private:
         std::vector<Landed> landed;
     };
     StrikeStage strikeStage_;
+    struct EventShow {
+        EventPropBook book;
+        bool loaded = false;
+        std::optional<MapId> stockedMap;
+        float clock = 0;
+        std::map<int, EventMemory> things;
+        std::map<int, int> handled;
+        std::map<int, float> travelled;
+        std::map<uint32_t, CivilianLook> crew;
+    } eventShow_;
+    struct FoeStage {
+        struct Landed {
+            size_t faction = 0;
+            const StrikeLook* look = nullptr;
+            StrikeArea area;
+            std::vector<std::vector<StrikeSpot>> spots;
+            float age = 0;
+        };
+        std::vector<TitanLook> looks;
+        StrikeWatch watch;
+        std::vector<StrikeArea> areas;
+        std::vector<StrikeSpot> spots;
+        std::vector<Landed> landed;
+    };
+    FoeStage foeStage_;
+    struct DeathStage {
+        struct Begun {
+            const EntranceMoment* moment = nullptr;
+            size_t faction = 0;
+            float unit = 1, age = 0;
+            std::vector<std::vector<StrikeSpot>> spots;
+        };
+        std::vector<DeathShow> shows;
+        std::vector<Begun> begun;
+    };
+    DeathStage deathStage_;
+    void loadFoeDeaths();
+    void beginFoeDeath(const Actor& a, const EnemyDef& def, float scale, const EntranceMoment& moment);
+    void showFoeDeaths(float dt);
+    void showTitanDeath(const ColossalDef& c, const ColossalFight& fight);
     struct EntranceStage {
         struct Begun {
             const EntranceMoment* moment = nullptr;
@@ -633,6 +753,19 @@ private:
         std::vector<Begun> begun;
     };
     EntranceStage entrance_;
+    struct BossIntroStage {
+        int body = 0;
+        bool watching = false;
+        float health = 0;
+    };
+    BossIntroStage bossIntro_;
+    bool filmShown() const;
+    void endFilm();
+    void followBossIntro();
+    bool aimAtBossIntro();
+    void drawBossTitle(const hud::Kit& K, const std::string& fullName, float y, float width, float shown) const;
+    void drawBossIntro(const hud::Kit& K, int w, int h) const;
+    void drawBoundaryWarning(const hud::Kit& K, int w, int h) const;
     void prepareEntrance(const ColossalDef& c);
     void followEntrance(const ColossalDef& c, const ColossalFight& fight);
     bool entranceShown() const;
@@ -648,6 +781,16 @@ private:
     void layOut(const EffectLayer& layer, const StrikeArea& area, std::vector<StrikeSpot>& spots) const;
     void scatterStrikeSparks(const StrikeSparks& sparks, const TitanLook& look, const StrikeArea& area);
     void landStrike(const ColossalDef& c, const StrikeArea& area);
+    void showGrowth(const StrikeGrowth& growth, const StrikeArea& area, float age);
+    mm::GroundMarker paintedArea(mm::GroundMarker m, const Telegraph& t) const;
+    void layTitanDisc(float dt);
+    void tearGround(const Breach& breach);
+    void ploughGround(const StrikeArea& lane, bool dusty);
+    void breakGround(const ColossalAttackDef& attack, const StrikeArea& area);
+    void submitGhost(const std::string& path, const mm::Mat4& place, float scale, float share);
+    void showDouble(const ColossalDef& c, const StrikeLook& strike, mm::Vec3 at, float share);
+    void showPassing(const StrikeCarrier& carrier, mm::Vec3 to, float left);
+    void showLingering(const ColossalDef& c, const StrikeLook& strike, const StrikeArea& area, float left);
     void showCarrier(const StrikeCarrier& carrier, const StrikeArea& area, mm::Vec3 from, float dt);
     void showGathering(const ColossalDef& c, const ColossalFight& fight);
     void showStanding(const StrikeLook& strike, const StrikeArea& area);
@@ -656,18 +799,22 @@ private:
     mm::Vec3 middleOf(const std::string& model) const;
     mm::Vec3 titanPieceAt(const ColossalDef& c, const std::string& piece) const;
     void prepareTitanMotion(const ColossalDef& c);
+    TitanScene titanScene(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) const;
+    void titanCrashes(const ColossalDef& c, const Actor& boss);
     void moveTitan(const ColossalDef& c, const ColossalFight& fight, const Actor& boss, float dt);
     void continueRehearsal(float dt);
     bool aimAtRehearsal();
     void updateRuins(float dt);
+    float nearestRuins(const DistrictDef& def, mm::Vec2 eye) const;
     void collapse(const StructureDef& house, ShownHouse& shown, float target, float dt);
     void throwPieces(const StructureDef& house, float level);
     void updateFallingPieces(float dt);
     void submitHouse(const StructureDef& house, const StructureStatus& status, float level);
     void prepareDistrictModels(const DistrictDef& def);
     void submitDistrict(float dt);
+    void submitSetPieces(const DistrictDef& def, float dt);
     void submitColossus(const DistrictDef& def, float dt);
-    void submitTitanBody(const ColossalDef& c, const ColossalFight& fight, const Actor& boss);
+    void submitTitanBody(const ColossalDef& c, const ColossalFight& fight, const Actor& boss, float dt);
     FigurePose titanPose(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) const;
     void submitRifts(const ColossalDef& c);
     void drawRoute(const hud::Kit& K, const DistrictDef& def, float cx, float y);
@@ -677,6 +824,7 @@ private:
     void crumble(const StructureDef& def, float floor, StructureState now);
     bool colossusHudShown() const;
     float drawDistrictStatus(const hud::Kit& K, int w, float y);
+    std::string colossusState(bool guarded, bool open) const;
     void drawColossusHud(const hud::Kit& K, int w, int h);
     void drawColossusParts(const hud::Kit& K, const DistrictDef& def, float x, float y, float width);
     void drawRewardSummary(const hud::Kit& K, int w, int h);
@@ -725,7 +873,9 @@ private:
     WorldStream worldStream_;
     bool useCustomPbrCharacters_ = false;
     void applyRenderSettings(const mm::RenderSettings& preset);
-    void applyStudioEnvironment();
+    void applyStudioEnvironment(float cameraYaw);
+    bool portraysTitan() const { return rehearsal_.on && rehearsal_.alone; }
+    void setTitanStudio();
     void cycleArtStyle();
     void applyWorldDetail();
     void applyLightingMode(mm::RenderSettings& rs) const;
@@ -769,6 +919,7 @@ private:
     std::array<Look, size_t(Archetype::Count)> looks_;
     std::array<float, size_t(Archetype::Count)> heights_;  // Appearance::heightScale() per archetype
     std::array<uint8_t, size_t(Archetype::Count)> weapons_{};  // main-hand Weapon per archetype (animation profile)
+    std::array<bool, size_t(Archetype::Count)> feminine_{};
     std::array<Species, size_t(Archetype::Count)> species_{};  // movement style per archetype
     std::array<uint8_t, size_t(Archetype::Count)> offhands_{};  // off-hand item per archetype (shield / second blade)
     DungeonLayout dungeon_;
@@ -943,12 +1094,15 @@ private:
         float drift = 0;
     };
     std::vector<FloatText> texts_;
+    bool clearView_ = true;  // a calmer picture of fights, see clear_view.hpp
+    void markDanger(mm::GroundMarker m);
     mm::Rng fx_{4242};
-    float camYaw_ = 0, camPitch_ = 0.25f, camDist_ = 4.6f, camDistSmooth_ = 4.6f;
+    float camYaw_ = 0, camPitch_ = SHOULDER_PITCH, camDist_ = SHOULDER_DISTANCE, camDistSmooth_ = SHOULDER_DISTANCE;
     bool attackSwallowed_ = false;
     int lockTarget_ = 0;
     std::vector<GroundMark> groundMarks_;
     mm::Vec3 camFocus_;
+    BlinkView blinkView_;
     mm::CameraCollisionState camColState_;
     int activeIndoorBuilding_ = -1;
     int activeIndoorStorey_ = -1;
@@ -966,8 +1120,11 @@ private:
         int lod = -1;
         mm::Vec2 throwWay;
         float throwMetres = 0;
+        size_t deathTold = 0;
+        mm::Pose lastAlive;
         mm::Vec3 hem, hemVelocity;
     };
+    void watchFoeDeath(const Actor& a, const EnemyDef& def, float scale, float since, ActorFx& fx);
     void swingHem(const Actor& a, ActorFx& fx) const;
     mm::Vec3 thrownOffset(const Actor& a, const ActorFx& fx) const;
     /** Characters drawn this frame (party, enemies, showcase; the crowd counts its own): per LOD and triangles. */
@@ -1091,7 +1248,9 @@ private:
         float engageRest = 0, hurtRest = 0, spreeRest = 0, sinceKill = 0, answerIn = 0;
         HeroMoment answer = HeroMoment::Titan;
         int kills = 0;
+        TitanMoment titan;
     };
+    void soundTitanEvents(const TitanMoment& now);
     bool castSpeaks(SpeechChannel channel, const Actor& speaker, const std::string& id, float chance);
     bool foeCallsAbility(const Actor& foe, const EnemyDef& def, int ability);
     bool foeTaunts(const Actor& foe);
@@ -1114,7 +1273,6 @@ private:
     void breakOffSpeech(int hero);
     void updateSpeech(float dt);
     void speakInTown();
-    void drawSpeech(const hud::Kit& K) const;
     VoiceLibrary voices_;
     SpeechFloor speechFloor_;
     std::array<Speech, size_t(SpeechChannel::Count)> speech_;

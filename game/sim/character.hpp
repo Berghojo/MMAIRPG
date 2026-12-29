@@ -8,6 +8,7 @@
 #include "game/sim/enemy_anim.hpp"
 #include "game/sim/classes.hpp"  // AttackStyle (SIM -> ANIM)
 #include "game/sim/dungeon.hpp"
+#include "game/sim/loose_body.hpp"
 
 namespace game {
 
@@ -100,6 +101,7 @@ struct AnimDynamics {
     float clipTorsoW = 0.0f, clipTorsoWVel = 0.0f;
     std::array<float, 2> clipArmW{}, clipArmWVel{};
     float airClock = 0.0f, landClock = 10.0f, landFall = 0.0f;
+    FollowThrough follow;
 };
 
 struct EnemyClip;
@@ -122,6 +124,7 @@ struct CharacterState {
     uint8_t weapon = 0;     // game::Weapon of the main hand (WeaponAnimProfile); visual only, set by the client
     uint8_t offhand = 0;    // game::Offhand (OffhandAnimProfile: shield, second blade); visual only, set by the client
     Species species = Species::Human;  // movement style; visual only, set by the client
+    bool feminine = false;
     uint32_t seed = 0;      // per-actor variation (idle schedule, breathing phase); WorldSim sets it from the id
     bool stunned = false;   // SIM -> ANIM: stunned (dazed stagger pose while no action runs)
     float hitDir = 0;       // direction of the last blow relative to the facing (+ = from the left)

@@ -151,7 +151,7 @@
     },
     {
       "id": "mire_warden",
-      "name": "Moorhueter",
+      "name": "Thorne, Moorhueter",
       "rank": "boss",
       "archetype": "magic",
       "model": "models/enemies/mirebound/mire_warden.glb",
@@ -188,7 +188,7 @@
          "windup": 2.40, "cooldown": 40, "range": [0, 30.0], "radius": 18, "duration": 8, "mend": 0.10, "guard": 0.25}
       ],
       "phases": [
-        {"below": 0.70, "banner": "Der Moorhueter ruft die Wurzeln!", "speed": 1.08, "damage": 1.10, "haste": 1.12, "cast": "wurzelflut"},
+        {"below": 0.70, "banner": "Thorne ruft die Wurzeln!", "speed": 1.08, "damage": 1.10, "haste": 1.12, "cast": "wurzelflut"},
         {"below": 0.35, "banner": "Das Herz des Moores schlaegt schneller!", "speed": 1.18, "damage": 1.25, "haste": 1.30, "cast": "herz_des_moores"}
       ]
     }

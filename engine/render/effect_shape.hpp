@@ -41,7 +41,7 @@ enum class EffectKind : uint8_t {
 enum class SealMotif : uint8_t { Gears, Petals, Blades, Reticle };
 
 /** What a class fights with: the form of `EffectKind::Element` and what breaks out of an `Orbit` (`elementForm`, EFFECT_FS). */
-enum class Element : uint8_t { Storm, Fire, Nature, Shadow, Frost, Steam, Quake, Holy, Blood, Radiant, Tech };
+enum class Element : uint8_t { Storm, Fire, Nature, Shadow, Frost, Steam, Quake, Holy, Blood, Radiant, Tech, Wind, Water };
 
 /** One glowing form of an ability, a pure function of its values: no history, no texture. */
 struct EffectShape {
@@ -55,7 +55,7 @@ struct EffectShape {
     Vec3 accent{1, 1, 1};
     float age = 0;     // 0 appears .. 1 gone
     float height = 1;  // Dome, Pillar, Spiral, Ghost: metres; Streak: length; Slash: tilt in radians; Brush: angle of the middle
-    float span = 2;    // Slash, Brush: radians swept (sign = direction); Spiral: turns (negative = flaring cyclone funnel); GroundRune: SealMotif; Orbit, Element: Element, + CLOSED_RIBBON for a whole ring
+    float span = 2;    // Slash, Brush: radians swept (sign = direction); Spiral: turns (negative = flaring cyclone funnel); GroundRune: SealMotif; Orbit, Element: Element, + CLOSED_RIBBON for a whole ring; Smoke: negative = burning inside, -1 = a fireball that cools to smoke
     float seed = 0;
 };
 constexpr float CLOSED_RIBBON = 16;

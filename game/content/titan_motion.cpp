@@ -16,8 +16,13 @@ namespace {
 constexpr float DEGREES = 3.14159265f / 180.0f;
 constexpr float SAME_MOMENT = 1e-3f, LONGEST_CLIP = 14.0f, WIDEST_TURN = 200.0f, WIDEST_MOVE = 30.0f;
 constexpr size_t KEY_NUMBERS = 7;
+constexpr float CALM_AFTER = 0.8f, FIRST_LATE = 0.12f, NEXT_LATE = 0.09f, SHUDDER = 0.028f, SHUDDER_DECAY = 3.2f, SHUDDER_RATE = 11.0f;
+constexpr int LATE_STEPS = 4;
 
-float smooth(float x) { return x * x * (3.0f - 2.0f * x); }
+float smooth(float x) {
+    x = std::clamp(x, 0.0f, 1.0f);
+    return x * x * (3.0f - 2.0f * x);
+}
 
 PieceShift mixed(const PieceShift& a, const PieceShift& b, float share) {
     return {a.turn + (b.turn - a.turn) * share, a.move + (b.move - a.move) * share};
@@ -78,7 +83,7 @@ TitanClips readTitanClips(const JsonVal& root, const std::string& where, const C
         r.number("weight", clip.weight, 0.0f, 1.0f);
         const int attack = indexOfId(titan.attacks, name);
         if (attack >= 0) clip.windup = titan.attacks[size_t(attack)].windup;
-        else if (name != TITAN_STAGGER && name != TITAN_RITUAL && name != TITAN_ENTRANCE) r.complain("diesen Angriff gibt es nicht");
+        else if (std::find(std::begin(TITAN_BEARING), std::end(TITAN_BEARING), name) == std::end(TITAN_BEARING)) r.complain("diesen Angriff gibt es nicht");
         if (const JsonVal* blows = value.get("blows"))
             for (const JsonVal& blow : blows->arr) clip.blows.push_back(blow.asFloat());
         const JsonVal* tracks = value.get("tracks");
@@ -118,6 +123,21 @@ PieceShift shiftAt(const MotionTrack& track, float at) {
     return {along(&PieceShift::turn), along(&PieceShift::move)};
 }
 
+PieceShift looseShiftAt(const TitanClip& clip, const MotionTrack& track, bool body, float at) {
+    if (body) return shiftAt(track, at);
+    float nearest = CALM_AFTER, since = -1;
+    for (const float blow : clip.blows) {
+        nearest = std::min(nearest, std::abs(at - blow));
+        if (at >= blow) since = at - blow;
+    }
+    const float late = (FIRST_LATE + NEXT_LATE * float(track.piece % LATE_STEPS)) * smooth(nearest / CALM_AFTER) * smooth((clip.ends - at) / CALM_AFTER);
+    PieceShift shift = shiftAt(track, at - late);
+    if (since < 0) return shift;
+    const float ring = clip.weight * SHUDDER * std::exp(-since * SHUDDER_DECAY) * std::sin(since * (SHUDDER_RATE + float(track.piece % LATE_STEPS)));
+    shift.turn = shift.turn + Vec3{ring, 0, 0.5f * ring};
+    return shift;
+}
+
 Mat4 shifted(const PieceShift& shift) {
     return Mat4::translate(shift.move) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, shift.turn.y)) * Mat4::rotate(Quat::axisAngle({1, 0, 0}, shift.turn.x)) * Mat4::rotate(Quat::axisAngle({0, 0, 1}, shift.turn.z));
 }
@@ -131,8 +151,18 @@ void TitanMotion::show(const TitanClip* clip, int take, float at, float dt) {
     blended_ = std::min(BLEND_SECONDS, blended_ + dt);
     const float fresh = smooth(blended_ / BLEND_SECONDS);
     for (size_t i = 0; i < shown_.size(); ++i) shown_[i] = mixed(left_[i], {}, fresh);
+    if (clip)
+        for (const MotionTrack& track : clip->tracks) shown_[size_t(track.piece)] = mixed(left_[size_t(track.piece)], looseShiftAt(*clip, track, size_t(track.piece) + 1 == shown_.size(), at), fresh);
+    drawn_ = shown_;
+}
+
+void TitanMotion::jolt(const TitanClip* clip, float at) {
     if (!clip) return;
-    for (const MotionTrack& track : clip->tracks) shown_[size_t(track.piece)] = mixed(left_[size_t(track.piece)], shiftAt(track, at), fresh);
+    for (const MotionTrack& track : clip->tracks) {
+        const PieceShift jolted = shiftAt(track, at);
+        PieceShift& piece = drawn_[size_t(track.piece)];
+        piece = {piece.turn + jolted.turn, piece.move + jolted.move};
+    }
 }
 
 }

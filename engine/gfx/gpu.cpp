@@ -113,6 +113,11 @@ GpuTexture& GpuTexture::operator=(GpuTexture&& o) noexcept {
     return *this;
 }
 
+void GpuTexture::clampToEdge() const {
+    gl::TextureParameteri(id_, gl::TEXTURE_WRAP_S, gl::GLint(gl::CLAMP_TO_EDGE));
+    gl::TextureParameteri(id_, gl::TEXTURE_WRAP_T, gl::GLint(gl::CLAMP_TO_EDGE));
+}
+
 void GpuTexture::upload(int level, int layer, gl::GLenum format, gl::GLenum type, const void* data, int w, int h) const {
     if (!w) w = std::max(1, d_.width >> level);
     if (!h) h = std::max(1, d_.height >> level);
@@ -180,10 +185,12 @@ void GpuTimers::beginFrame() {
         gl::GetQueryObjectiv(s.queries[size_t(s.count - 1)], gl::QUERY_RESULT_AVAILABLE, &available);
         if (available) {
             if (results_.size() != size_t(s.count)) results_.assign(size_t(s.count), {"", 0.f});
+            latest_.assign(size_t(s.count), 0.0f);
             for (int i = 0; i < s.count; ++i) {
                 gl::GLuint64 ns = 0;
                 gl::GetQueryObjectui64v(s.queries[size_t(i)], gl::QUERY_RESULT, &ns);
                 auto& r = results_[size_t(i)];
+                latest_[size_t(i)] = float(double(ns) / 1e6);
                 if (r.first != s.names[size_t(i)]) r = {s.names[size_t(i)], 0.f};
                 r.second = r.second * 0.9f + float(double(ns) / 1e6) * 0.1f;
             }

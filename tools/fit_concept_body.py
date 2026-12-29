@@ -284,7 +284,7 @@ def fitted_score(raw, clean):
 
 
 def private_build(build, workdir):
-    shutil.copy2(os.path.join(build, "mm_charview"), workdir)
+    shutil.copy2(shutil.which("mm_charview", path=os.path.abspath(build)), workdir)
     return workdir
 
 

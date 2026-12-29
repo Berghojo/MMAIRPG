@@ -44,6 +44,7 @@ constexpr uint32_t EXPERIENCE = packColor(150, 118, 224);
 constexpr uint32_t BREATH = packColor(72, 236, 224);
 constexpr uint32_t BULWARK_PRESSURE = packColor(255, 152, 48);
 constexpr uint32_t PRESSURE = packColor(255, 206, 140);
+constexpr uint32_t GUSTS = packColor(166, 240, 226), PETALS = packColor(122, 226, 118);
 constexpr float BREATH_WIDTH = 7.0f;
 constexpr float BREATH_HEIGHT = 12.0f;
 
@@ -60,6 +61,12 @@ bool usesPressure(const Actor& hero) {
         for (int k = 0; k < skill.triggerCount; ++k)
             if (skill.triggers[size_t(k)].effect == TriggerEffect::Pressure) return true;
     }
+    return false;
+}
+
+bool ridesTheWind(const Actor& hero) {
+    for (int slot = 0; slot < SKILL_SLOTS; ++slot)
+        if (skillOf(hero, slot).gale > 0) return true;
     return false;
 }
 
@@ -181,6 +188,10 @@ void Game::drawSkillRow(const hud::Kit& K, const Actor& hero, float x, float y) 
     const float pipsX = x + smallSize + (SIDE_GAP - BREATH_WIDTH) * u / 2;
     if (usesBreath(hero)) drawPips(K, hero.breath, MAX_BREATH, hero.cls == ClassId::Bollwerk ? BULWARK_PRESSURE : BREATH, pipsX, smallY, smallSize);
     else if (usesPressure(hero)) drawPips(K, hero.fx.pressure, MAX_PRESSURE, PRESSURE, pipsX, smallY, smallSize);
+    constexpr float FURTHER_PIPS = 6.0f;
+    float further = x - (BREATH_WIDTH + FURTHER_PIPS) * u;
+    if (ridesTheWind(hero)) drawPips(K, hero.fx.gusts, MAX_GUSTS, GUSTS, further, smallY, smallSize), further -= (BREATH_WIDTH + FURTHER_PIPS) * u;
+    if (hero.fx.petals > 0) drawPips(K, hero.fx.petals, MAX_PETALS, PETALS, further, smallY, smallSize);
     x += smallSize + SIDE_GAP * u;
     for (int s = 0; s < SKILL_SLOTS; ++s) {
         const size_t i = size_t(s);

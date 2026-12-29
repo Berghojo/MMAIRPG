@@ -98,7 +98,7 @@ void Game::noteScorch(Vec3 at, float radius) {
 void Game::addScorches(float dt) {
     for (const Telegraph& t : sim_->telegraphs()) {
         if (t.heal || t.arrival || t.arming > 0 || t.from == Faction::Player || t.progress() < 0.93f) continue;
-        const bool cone = t.shape == Telegraph::Cone;
+        const bool cone = t.shape == Telegraph::Cone || t.shape == Telegraph::Lane;
         const Vec2 centre = cone ? t.center + Vec2{std::sin(t.yaw), std::cos(t.yaw)} * (t.radius * 0.55f) : t.center;
         const Actor* owner = sim_->find(t.owner);
         const float level = owner && owner->colossal == NOT_COLOSSAL ? owner->anim.pos.y : sim_->player().anim.pos.y;
@@ -408,7 +408,7 @@ void Game::addBirds(float dt) {
 }
 
 void Game::addTownLife(float dt) {
-    if (arena_ || opts_.studio) return;
+    if (arena_ || proving_ || opts_.studio) return;
     stirGround(dt);
     addBirds(dt);
     if (sim_->run().active) return;

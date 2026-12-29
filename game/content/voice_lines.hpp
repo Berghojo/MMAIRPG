@@ -11,9 +11,18 @@
 
 namespace game {
 
+enum class Townsfolk : uint8_t { Adult, Child, Porter };
+
+struct TownVoice {
+    Townsfolk kind = Townsfolk::Adult;
+    Sex sex = Sex::Female;
+    bool elder = false;
+};
+
 struct VoiceSpeaker {
     std::string id;
     bool townsfolk = false, elder = false;
+    Townsfolk kind = Townsfolk::Adult;
     bool cast = false;  // a defender, foe or titan: says only the lines that name them
     ClassId cls = ClassId::Count;
     Sex sex = Sex::Female;
@@ -34,6 +43,12 @@ struct VoiceCast {
 inline bool canSay(const VoiceSpeaker& speaker, const VoiceLine& line) {
     if (speaker.cast || !line.speakers.empty()) return std::find(line.speakers.begin(), line.speakers.end(), speaker.id) != line.speakers.end();
     return speaker.townsfolk == line.townsfolk && speaker.cls == line.cls;
+}
+
+inline bool soundsLike(const VoiceSpeaker& speaker, const TownVoice& voice) {
+    if (!speaker.townsfolk || speaker.kind != voice.kind) return false;
+    if (voice.kind == Townsfolk::Porter) return true;
+    return speaker.sex == voice.sex && (voice.kind == Townsfolk::Child || speaker.elder == voice.elder);
 }
 
 /** The shout for the way an ability was evolved: "flow", "ember" or "oath" (the healer: "blood", "holy" or "tech") behind its key. */
@@ -66,7 +81,7 @@ public:
 
     void load(const VoiceCast& cast, const std::string& directory, mm::SoundBank& bank);
     std::optional<SpokenLine> heroLine(ClassId cls, Sex sex, const std::string& ability) const;
-    std::optional<SpokenLine> townLine(Sex sex, bool elder, const std::string& text) const;
+    std::optional<SpokenLine> townLine(const TownVoice& voice, const std::string& text) const;
     /** A line of the cast (defenders, foes, titans); one of several voices by `seed`, so that a body keeps its voice. */
     std::optional<SpokenLine> castLine(const std::string& id, uint32_t seed) const;
     int recordedLines() const { return int(recordings_.size()); }

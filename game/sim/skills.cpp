@@ -193,7 +193,7 @@ bool WorldSim::swapPlayerClass(ClassId cls, Sex sex) {
 // ---------------------------------------------------------------------------------------------- skills
 
 float WorldSim::outgoing(const Actor& a) const {
-    if (a.faction != Faction::Player) return a.damageMul * a.fx.weakness();
+    if (!heroic(a)) return a.damageMul * a.fx.weakness();
     return classDef(a.cls).damage * a.damageMul * a.boosts.factor(HeroStat::Attack) * a.fx.damageFactor();
 }
 
@@ -205,7 +205,7 @@ float heroMight(const Actor& a) {
     const float critical = (1.0f + critChanceOf(a) * (critDamageOf(a) - 1.0f)) / (1.0f + cls.critChance * (cls.critDamage - 1.0f));
     int majors = 0;
     for (const AbilityBuild& build : a.evolution)
-        for (int node = 0; node < EVOLUTION_NODES; ++node) majors += isMajorNode(node) && build.nodes[size_t(node)] ? 1 : 0;
+        for (int node = 0; node < EVOLUTION_NODES; ++node) majors += isRankNode(node) && build.nodes[size_t(node)] ? 1 : 0;
     return a.damageMul * a.boosts.factor(HeroStat::Attack) * critical * (1.0f + EVOLVED_RANK_POWER * float(majors));
 }
 float healingPowerOf(const Actor& a) { return classDef(a.cls).healingPower + a.boosts.share(HeroStat::HealingPower); }
@@ -476,7 +476,7 @@ void WorldSim::flourish(BodyFlourish kind, const Actor& by, const Actor& at) {
 
 bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float slowTime, float knockback, Vec2 push) {
     if (predicting_) return false;
-    if (!o.alive() || o.kind == EnemyKind::Boss || o.faction == Faction::Player) return false;
+    if (!o.alive() || o.kind == EnemyKind::Boss || heroic(o)) return false;
     bool interrupted = false;
     o.lastAttacker = byId;
     if (o.instance && !o.engaged) engagePack(o);
@@ -517,7 +517,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
         if (left <= 0 && a.drained[size_t(slot)] > 0) --a.drained[size_t(slot)], left = skillOf(a, slot).cooldown;
     }
     SkillEffects& f = a.fx;
-    if (f.guardTime > 0 && (f.guardTime -= dt) <= 0) f.guardTime = 0, f.wardSlot = -1, f.wardBreath = 0;
+    if (f.guardTime > 0 && (f.guardTime -= dt) <= 0) f.guardTime = 0, f.wardSlot = -1, f.wardBreath = 0, f.blocked = 0;
     f.tauntTime = std::max(0.0f, f.tauntTime - dt);
     f.stunTime = std::max(0.0f, f.stunTime - dt);
     f.hasteTime = std::max(0.0f, f.hasteTime - dt);
@@ -533,6 +533,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
     tickRemedies(a, dt);
     tickBulwark(a, dt);
     tickBlade(a, dt);
+    tickElements(a, dt);
     f.parried = false;
     if (f.heatTime > 0 && (f.heatTime -= dt) <= 0) f.heatTime = 0, queueBlast(a, 0);
     f.markTime = std::max(0.0f, f.markTime - dt);

@@ -40,10 +40,11 @@ private:
     void applyNumbers(ComposedAbility& out, ModifierTrace& trace, const ModifierOperation& o) const;
     void layOutStages(SkillDef& def, const std::vector<ModifierOperation>& stages) const;
     void hasten(SkillDef& def) const;
+    float prolongTravel(SkillDef& def, float baseEffect) const;
     void placeTriggers(SkillDef& def, float baseEffect) const;
     void settleTimeline(SkillDef& def) const;
     void present(ComposedAbility& out) const;
-    void crownWithMastery(SkillDef& def) const;
+    void growWithMastery(SkillDef& def) const;
 
     const AbilityDefinition& definition_;
     const EvolutionBalance& balance_;

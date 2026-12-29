@@ -10,11 +10,10 @@ namespace {
 constexpr float MARGIN = 28, COLUMN_GAP = 18, PADDING = 22;
 constexpr float TREE_SHARE = 0.47f, PREVIEW_SHARE = 0.46f;
 constexpr float HEADER_HEIGHT = 66, TAB_SIZE = 62, TAB_GAP = 14, FOOTER_HEIGHT = 56;
-constexpr float CORE_SIZE = 68, MINOR_SIZE = 23, NOTABLE_SIZE = 25, MAJOR_SIZE = 35, CROWN_SIZE = 56;
-constexpr float FIRST_RING = 82, RING_STEP = 35.0f;
-constexpr float NEEDED_ABOVE = 402, NEEDED_BELOW = 376, NEEDED_BESIDE = 378;
+constexpr float CORE_SIZE = 76, MINOR_SIZE = 30, NOTABLE_SIZE = 33, RANK_SIZE = 46;
+constexpr float FIRST_RING_BELOW = 156, RING_STEP = 62, LANE_WIDTH = 62, PATH_WIDTH = 262, CROWDED_LANE_WIDTH = 42, CROWDED_PATH_WIDTH = 140, CORE_BELOW = 290;
+constexpr float NEEDED_ABOVE = 402, NEEDED_BELOW = 376, NEEDED_BESIDE = 378, CROWDED_BESIDE = 414;
 constexpr float BUTTON_HEIGHT = 34, BUTTON_GAP = 10;
-constexpr float CROWN_OFFSET = 326;
 constexpr float FARTHEST_SHIFT = 300, LARGEST_ZOOM = 2.5f, ZOOM_PER_NOTCH = 1.15f, DRAG_THRESHOLD = 5, FOCUS_MARGIN = 6, WEB_INSET = 8, TAB_COUNT_HEIGHT = 21;
 
 float pushInside(float low, float high, float from, float to) { return low < from ? from - low : high > to ? to - high : 0; }
@@ -157,18 +156,11 @@ std::vector<EvolutionRequest> EvolutionMenu::reset(const EvolutionProgress& prog
 }
 
 void EvolutionMenu::step(EvolutionKey key) {
-    const int node = focus_.index;
-    if (node == CROWN_NODE) {
-        if (key == EvolutionKey::Down || key == EvolutionKey::Left) focus_.index = webNode(BRIDGE_SPOKE, EVOLUTION_RINGS - 1);
-        return;
-    }
-    const int spoke = spokeOfNode(node), ring = ringOfNode(node);
-    if (key == EvolutionKey::Left) focus_.index = webNode((spoke + EVOLUTION_SPOKES - 1) % EVOLUTION_SPOKES, ring);
-    if (key == EvolutionKey::Right) focus_.index = webNode((spoke + 1) % EVOLUTION_SPOKES, ring);
+    const int spokes = ability().paths * SPOKES_PER_DIRECTION, spoke = spokeOfNode(focus_.index), ring = ringOfNode(focus_.index);
+    if (key == EvolutionKey::Left) focus_.index = webNode((spoke + spokes - 1) % spokes, ring);
+    if (key == EvolutionKey::Right) focus_.index = webNode((spoke + 1) % spokes, ring);
     if (key == EvolutionKey::Down && ring > 0) focus_.index = webNode(spoke, ring - 1);
-    if (key != EvolutionKey::Up) return;
-    if (ring + 1 < EVOLUTION_RINGS) focus_.index = webNode(spoke, ring + 1);
-    else if (spoke % SPOKES_PER_DIRECTION == BRIDGE_SPOKE) focus_.index = CROWN_NODE;
+    if (key == EvolutionKey::Up && ring + 1 < EVOLUTION_RINGS) focus_.index = webNode(spoke, ring + 1);
 }
 
 std::vector<EvolutionRequest> EvolutionMenu::press(EvolutionKey key, const EvolutionProgress& progress, int level) {
@@ -206,13 +198,6 @@ const EvolutionButton* EvolutionLayout::buttonAt(float x, float y) const {
     return nullptr;
 }
 
-float evolutionBranchAngle(int direction) {
-    constexpr float THIRD_OF_A_TURN = 2 * mm::PI / float(EVOLUTION_DIRECTIONS);
-    return float(direction) * THIRD_OF_A_TURN;
-}
-
-float evolutionSpokeAngle(int spoke) { return 2 * mm::PI * float(spoke) / float(EVOLUTION_SPOKES); }
-
 void EvolutionMenu::plan(AbilityBuild wanted, const EvolutionProgress& progress, int level) {
     for (bool grew = true; grew;) {
         grew = false;
@@ -221,7 +206,8 @@ void EvolutionMenu::plan(AbilityBuild wanted, const EvolutionProgress& progress,
     }
 }
 
-EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view) {
+EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view, int paths) {
+    const bool crowded = paths > FIRST_DIRECTIONS;
     const float w = float(width), h = float(height), margin = MARGIN * unit, gap = COLUMN_GAP * unit, pad = PADDING * unit;
     const float innerW = w - 2 * margin, innerH = h - 2 * margin;
     EvolutionLayout L;
@@ -236,7 +222,7 @@ EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view)
     for (int k = 0; k < SKILL_SLOTS; ++k) L.tabs[size_t(k)] = {L.tree.x + (L.tree.w - tabsW) / 2 + float(k) * (tab + tabGap), tabY, tab, tab};
 
     const float top = tabY + tab + pad, bottom = L.tree.y + L.tree.h - FOOTER_HEIGHT * unit - pad;
-    const float fit = std::min({unit, (bottom - top) / (NEEDED_ABOVE + NEEDED_BELOW), L.tree.w / (2 * NEEDED_BESIDE)});
+    const float fit = std::min({unit, (bottom - top) / (NEEDED_ABOVE + NEEDED_BELOW), L.tree.w / (2 * (crowded ? CROWDED_BESIDE : NEEDED_BESIDE))});
     const float inset = WEB_INSET * unit, webTop = tabY + tab + TAB_COUNT_HEIGHT * unit;
     L.web = {L.tree.x + inset, webTop, L.tree.w - 2 * inset, bottom - webTop};
     L.scale = fit;
@@ -244,14 +230,16 @@ EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view)
     L.centreY = top + (bottom - top) * NEEDED_ABOVE / (NEEDED_ABOVE + NEEDED_BELOW) + view.y * fit;
     const float drawn = fit * view.zoom;
     L.coreSize = CORE_SIZE * drawn;
+    L.coreY = L.centreY + CORE_BELOW * drawn;
     L.nodeSize = MINOR_SIZE * drawn;
     const auto place = [&](int node, float dx, float dy, float size) { L.nodes[size_t(node)] = {L.centreX + dx - size * drawn / 2, L.centreY + dy - size * drawn / 2, size * drawn, size * drawn}; };
-    for (int node = 0; node < CROWN_NODE; ++node) {
-        const float angle = evolutionSpokeAngle(spokeOfNode(node)), reach = (FIRST_RING + RING_STEP * float(ringOfNode(node))) * drawn;
-        const float size = isMajorNode(node) ? MAJOR_SIZE : ringOfNode(node) == EVOLUTION_RINGS - 1 ? NOTABLE_SIZE : MINOR_SIZE;
-        place(node, std::sin(angle) * reach, -std::cos(angle) * reach, size);
+    for (int node = 0; node < paths * NODES_PER_DIRECTION; ++node) {
+        const float path = (float(directionOfNode(node)) - float(paths - 1) / 2) * (crowded ? CROWDED_PATH_WIDTH : PATH_WIDTH);
+        const float lane = float(spokeOfNode(node) % SPOKES_PER_DIRECTION - RANK_SPOKE) * (crowded ? CROWDED_LANE_WIDTH : LANE_WIDTH);
+        const float below = FIRST_RING_BELOW - RING_STEP * float(ringOfNode(node));
+        const float size = isRankNode(node) ? RANK_SIZE : ringOfNode(node) == EVOLUTION_RINGS - 1 ? NOTABLE_SIZE : MINOR_SIZE;
+        place(node, (path + lane) * drawn, below * drawn, size);
     }
-    place(CROWN_NODE, CROWN_OFFSET * drawn, -CROWN_OFFSET * drawn, CROWN_SIZE);
 
     constexpr std::array<EvolutionButton, 3> BUTTONS{{{{}, EvolutionKey::Apply, "R", "Einbauen"}, {{}, EvolutionKey::Undo, "Q", "Plan verwerfen"}, {{}, EvolutionKey::Reset, "X", "Zuruecksetzen"}}};
     const float buttonGap = BUTTON_GAP * unit, buttonW = (L.tree.w - 2 * pad - 2 * buttonGap) / 3;

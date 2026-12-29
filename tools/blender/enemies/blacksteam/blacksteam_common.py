@@ -81,7 +81,7 @@ def sigil(fig, m, size, material, bone=None, weights=None, max_lod=1):
 # ---- cloth ------------------------------------------------------------------------------------------------------------
 
 
-def gown(fig, cloth, trim, top, hem_at, angles, flare=0.12, lift=0.016, folds=9, fold_depth=0.020, jag=None, nu=28, nv=9, thick=0.009, rim=0.007, stiff=0.0, max_lod=2):
+def gown(fig, cloth, trim, top, hem_at, angles, flare=0.12, lift=0.016, folds=9, fold_depth=0.020, jag=None, nu=28, nv=9, thick=0.009, rim=0.007, stiff=0.0, max_lod=2, settled=False):
     """A robe panel from the waist down to hem_at(angle), trimmed on both edges and along the hem."""
     axis = fig.torso()
     columns = []
@@ -95,13 +95,17 @@ def gown(fig, cloth, trim, top, hem_at, angles, flare=0.12, lift=0.016, folds=9,
             centre = Vector((0, y, axis[0].z))
             radius = (hit - centre).length if y > fig.joints["shin_l"].y - 0.05 else 0.0
             reach = max(reach, min(radius, 0.40) + lift)
-            column.append((centre + d * (reach + flare * v ** 1.35 + fold_depth * v * math.cos(folds * a)), d))
+            column.append((centre + d * (reach + flare * v ** 1.35 + (0.0 if settled else fold_depth * v * math.cos(folds * a))), d))
         columns.append(column)
+    if settled:
+        from true_form import hung_between
+        surface, nu, nv = hung_between([[p for p, _ in c] for c in columns], 1.5 * fold_depth, Vector((0, (top + hem_at(angles[0])) / 2, axis[0].z)), nu, nv)
+        columns = [[surface(i / nu, j / nv) for j in range(nv + 1)] for i in range(nu + 1)]
 
     def weights(p):
         return fig.coat_weights(p, top, stiff)
 
-    fig.add(mk.shell(lambda u, v: columns[round(u * nu)][round(v * nv)], nu, nv, thick), cloth, weights=weights, max_lod=max_lod)
+    fig.add(mk.shell(surface if settled else lambda u, v: columns[round(u * nu)][round(v * nv)], nu, nv, thick), cloth, weights=weights, max_lod=max_lod)
     if trim:
         whole = abs(angles[1] - angles[0]) > TURN - 0.02
         edges = [] if whole else [[c[0] + c[1] * 0.004 for c in columns[k]] for k in (0, nu)]
@@ -216,8 +220,8 @@ def face_centre(fig):
     return Vector(fig.joints["head"]) + Vector((0, 0.045, 0.004))
 
 
-def bone_mask(fig, size=1.0, trim=None):
-    """Smooth plague mask: high brow, slanted dark eyes, the nose running into a downward beak."""
+def bone_mask(fig, size=1.0, trim=None, face=0.0):
+    """Smooth plague mask: high brow, slanted dark eyes, the nose running into a downward beak. `face` presses brow, sockets and cheekbones of a real face into it."""
     c = face_centre(fig)
     widths = ((0.0, 0.052), (0.18, 0.076), (0.42, 0.079), (0.68, 0.058), (0.88, 0.032), (1.0, 0.008))
 
@@ -233,6 +237,9 @@ def bone_mask(fig, size=1.0, trim=None):
         socket = 0.013 * math.exp(-((abs(a) - 0.46) / 0.20) ** 2 - ((v - 0.40) / 0.10) ** 2)
         x = width(v) * math.sin(a * 1.35) / math.sin(1.35)
         z = 0.066 + 0.052 * math.cos(a * 1.35) + 0.052 * nose - socket - 0.018 * smooth(0.3, 0.0, v)
+        if face:
+            from true_form import face_relief
+            z += face * face_relief(a * 1.35, v) * smooth(1.0, 0.72, abs(a)) * smooth(0.95, 0.6, v)
         return c + Vector((x, 0.088 - 0.245 * v, z)) * size
 
     s = solved(point, c - Vector((0, 0, 0.05)))

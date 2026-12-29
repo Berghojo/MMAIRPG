@@ -175,14 +175,39 @@ def bracers(fig, leather, trim, bulge=0.004, t0=0.42, t1=0.94):
             trim, "forearm_l", mirror=True, max_lod=0)
 
 
-def coat_tails(fig, material, top, hem, gap=0.4, ragged=0.05, nu=44, flare=0.11, lining=None, folds=9, panels=None):
+SEAM = 0.012
+
+
+def waist_down(fig, top, hem_at, angles, nu, nv, flare, jag, lift=0.012):
+    """Columns of a smooth cut from the waist to the hem that clears hips and thighs."""
+    axis, columns = fig.torso(), []
+    for i in range(nu + 1):
+        a = angles[0] + (angles[1] - angles[0]) * i / nu
+        low, reach, column = hem_at(a) + jag(i), 0.0, []
+        for j in range(nv + 1):
+            v = j / nv
+            y = top + (low - top) * v
+            hit, d = fig.surface(axis, y, a, 0.0)
+            centre = Vector((0, y, axis[0].z))
+            reach = max(reach, min((hit - centre).length if y > fig.joints["shin_l"].y - 0.12 else 0.0, 0.42) + lift)
+            column.append(centre + d * (reach + flare * v ** 1.4))
+        columns.append(column)
+    return columns
+
+
+def coat_tails(fig, material, top, hem, gap=0.4, ragged=0.05, nu=44, flare=0.11, lining=None, folds=9, panels=None, settled=False):
     """The long back and sides of a coat, open at the front by `gap` radians either side of the middle."""
     def hem_at(angle):
         return hem + 0.10 * max(0.0, math.cos(angle)) - 0.03 * max(0.0, -math.cos(angle))
     panels = panels or [(gap, 2 * math.pi - gap, material)]
-    for a, b, cloth in panels:
+    if settled:
+        from true_form import hung_between, part_of
+        whole = hung_between(waist_down(fig, top, hem_at, (gap, 2 * math.pi - gap), nu, 9, flare, torn(ragged)), 0.032, Vector((0, (top + hem) / 2, fig.torso()[0].z)), nu, 9)[0]
+    for k, (a, b, cloth) in enumerate(panels):
+        if settled:
+            piece = part_of(whole, max(0.0, (a - gap) / (2 * math.pi - 2 * gap) - SEAM), min(1.0, (b - gap) / (2 * math.pi - 2 * gap) + SEAM), k % 2 == 1)
         fig.skirt(cloth, top, hem_at, (a, b), nu=max(3, round(nu * (b - a) / (2 * math.pi - 2 * gap))), nv=8, flare=flare, jag=torn(ragged),
-                  folds=folds, fold_depth=0.02, thickness=0.008)
+                  folds=folds, fold_depth=0.02, thickness=0.008, settled=piece if settled else False)
     axis = fig.torso()
     fig.add(mk.shell(lambda u, v: fig.surface(axis, top + 0.035 - 0.07 * v, gap - 0.05 + (2 * math.pi - 2 * gap + 0.1) * u, 0.017), 28, 1, 0.007),
             lining or material, max_lod=1)
@@ -360,10 +385,10 @@ def scrap_patch(fig, y, angle, half, material, thread="leather_dark", turn=0.0):
     fig.add(stitches, thread, max_lod=0)
 
 
-def tabard(fig, material, top, hem, half_angle, ragged=0.05, lift=0.030):
+def tabard(fig, material, top, hem, half_angle, ragged=0.05, lift=0.030, settled=False):
     """A torn cloth hanging from the belt at the front."""
     fig.skirt(material, top, hem, (-half_angle, half_angle), nu=9, nv=7, lift=lift, flare=0.05, folds=11, fold_depth=0.012, thickness=0.006,
-              jag=torn(ragged))
+              jag=torn(ragged), settled=settled)
 
 
 def lapels(fig, waist, neck, cloth, border, inner=0.52, spread=0.78, lift=0.030):

@@ -1,0 +1,7 @@
+{
+  "ereignisse": [
+    {"zeit": 0.41, "weite": 1, "schichten": [{"form": "zahnrad", "ort": "mitte", "groesse": [0.5, 1], "hoehe": 1, "zeit": [0, 2]}], "klang": "clockwork"},
+    {"zeit": 1.36, "weite": 1, "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.25, 0.7], "hoehe": 1, "zeit": [0, 1.3], "anzahl": 10, "weite": 0.7, "farbe": "staub", "treibt": 0.6, "steigt": 0.2, "deckung": 0.7}], "funken": {"glut": 6, "splitter": 20, "staub": 0, "tempo": 5, "groesse": 0.35}, "klang": "hit_stone"},
+    {"zeit": 2.72, "weite": 1, "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.25, 0.7], "hoehe": 1, "zeit": [0, 1.3], "anzahl": 16, "weite": 0.7, "farbe": "staub", "treibt": 0.6, "steigt": 0.2, "deckung": 0.7}, {"form": "riss", "ort": "mitte", "groesse": 1.4, "hoehe": 1, "zeit": [0, 5]}], "funken": {"glut": 12, "splitter": 30, "staub": 0, "tempo": 6, "groesse": 0.35}, "klang": "golem_slam"}
+  ]
+}

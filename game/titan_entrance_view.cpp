@@ -139,7 +139,7 @@ void Game::beginMoment(const ColossalDef& c, const ColossalFight& fight, const E
     }
     scatterStrikeSparks(moment.sparks, strikeStage_.look, area);
     entrance_.begun.push_back(std::move(begun));
-    if (entranceShown()) shake_ = std::min(1.0f, shake_ + ENTRANCE_SHAKE * moment.force);
+    if (entranceShown() || titanStage_.dying > 0) shake_ = std::min(1.0f, shake_ + ENTRANCE_SHAKE * moment.force);
     if (moment.sound) playTitan(*moment.sound, at, 1.0f, 0.8f);
 }
 
@@ -153,11 +153,7 @@ void Game::drawEntrance(const hud::Kit& K, int w, int h) const {
     K.b.shape(0, height - bar, width, bar, black);
     drawTitanSpeech(K, w, h);
     if (const float shown = entrance_.scene.titleShown(t); shown > 0) {
-        const float y = height * TITLE_AT;
-        K.band(y - 62 * u, 118 * u, width, 0.8f * shown);
-        K.text(def->colossus.name, width / 2, y - 12 * u, K.title(62, hud::withAlpha(hud::GOLD, shown)).at(Align::Center, VAlign::Middle));
-        K.ornament(width / 2, y + 28 * u, 520 * u, hud::withAlpha(hud::GOLD, 0.8f * shown));
-        K.text(def->colossus.title, width / 2, y + 45 * u, K.label(17, hud::withAlpha(hud::TEXT, shown)).at(Align::Center, VAlign::Middle));
+        drawBossTitle(K, def->colossus.name, height * TITLE_AT, width, shown);
     }
     if (t < HINT_SECONDS) K.text("LEERTASTE: UEBERSPRINGEN", width - 28 * u, height - bar / 2, K.label(13, hud::DIM).at(Align::Right, VAlign::Middle));
 }

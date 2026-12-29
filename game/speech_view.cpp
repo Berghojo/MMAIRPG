@@ -11,13 +11,13 @@ using namespace mm;
 namespace game {
 
 namespace {
-constexpr float MOUTH_HEIGHT = 1.6f, BUBBLE_HEIGHT = 2.25f;
+constexpr float MOUTH_HEIGHT = 1.6f;
 constexpr float SHOUT_CHANCE = 0.85f, COMPANION_SHOUT_CHANCE = 0.25f, COMPANION_ULTIMATE_CHANCE = 0.6f;
 constexpr float STRIKE_CHANCE = 0.45f, COMPANION_STRIKE_CHANCE = 0.08f;
 constexpr float PATH_LINE_SHARE = 0.5f, SWAP_SHOUT_CHANCE = 0.8f, SHATTER_SHOUT_CHANCE = 0.25f, PARRY_SHOUT_CHANCE = 0.4f;
 constexpr float SHOUT_GAIN = 0.95f, COMPANION_GAIN = 0.65f, SHOUT_METRES = 40.0f, SHOUT_PRIORITY = 5.0f, SHOUT_DUCK = 0.35f;
 constexpr float SCOLDING_GAIN = 0.95f, CHATTER_GAIN = 0.6f, CHATTER_METRES = 32.0f, CHATTER_PRIORITY = 1.5f;
-constexpr float WORDS_LINGER = 1.0f, TITAN_WORDS_LINGER = 1.4f, FADE_IN_RATE = 8.0f, FADE_OUT_RATE = 3.0f;
+constexpr float TITAN_WORDS_LINGER = 1.4f;
 
 float shoutChance(bool own, bool ultimate) {
     if (own) return ultimate ? 1.0f : SHOUT_CHANCE;
@@ -97,7 +97,7 @@ void Game::updateSpeech(float dt) {
         const bool titan = SpeechChannel(channel) == SpeechChannel::Titan;
         const Actor* speaker = sim_->find(speech.speaker);
         if (!titan && speaker && speech.age < speech.seconds) mixer_.setPosition(speech.voice, speaker->anim.pos + Vec3{0, MOUTH_HEIGHT * speaker->anim.scale, 0});
-        if ((!speaker && !titan) || speech.age > speech.seconds + (titan ? TITAN_WORDS_LINGER : WORDS_LINGER)) speech = {};
+        if ((!speaker && !titan) || speech.age > speech.seconds + (titan ? TITAN_WORDS_LINGER : 0.0f)) speech = {};
     }
 }
 
@@ -107,25 +107,16 @@ void Game::speakInTown() {
         if (length(bark.pos - ear) > CHATTER_METRES) continue;
         const std::optional<CrowdVoice> voice = crowd_->voiceOf(*npcs_, bark.npc);
         if (!voice) continue;
-        const std::optional<SpokenLine> line = voices_.townLine(voice->sex, voice->elder, bark.text);
-        if (!line || !speechFloor_.claim(line->angry ? Urgency::Scolding : Urgency::Chatter, line->seconds)) continue;
+        const std::optional<SpokenLine> line = voices_.townLine(voice->voice, bark.text);
+        const bool pressing = line && (line->angry || bark.trigger == NpcTrigger::Talk);
+        if (!line || !speechFloor_.claim(pressing ? Urgency::Scolding : Urgency::Chatter, line->seconds)) continue;
         PlayParams p;
         p.gain = line->angry ? SCOLDING_GAIN : CHATTER_GAIN;
         p.pitch = voicePitch(voice->species);
         p.maxDist = CHATTER_METRES;
         p.priority = CHATTER_PRIORITY;
         mixer_.play(line->sound, bark.pos, p);
-    }
-}
-
-void Game::drawSpeech(const hud::Kit& K) const {
-    for (const SpeechChannel channel : {SpeechChannel::Ally, SpeechChannel::Foe, SpeechChannel::Hero}) {
-        const Speech& speech = speech_[size_t(channel)];
-        const Actor* speaker = speech.words.empty() ? nullptr : sim_->find(speech.speaker);
-        float x = 0, y = 0;
-        if (!speaker || !camera_.worldToScreen(speaker->anim.pos + Vec3{0, BUBBLE_HEIGHT * speaker->anim.scale, 0}, x, y)) continue;
-        const float left = speech.seconds + WORDS_LINGER - speech.age;
-        K.speechBubble(speech.words, x, y, std::clamp(std::min(speech.age * FADE_IN_RATE, left * FADE_OUT_RATE), 0.0f, 1.0f));
+        crowd_->speaks(bark.npc, line->seconds);
     }
 }
 

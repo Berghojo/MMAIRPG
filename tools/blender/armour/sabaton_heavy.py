@@ -20,7 +20,7 @@ PLATE = 0.0032
 
 
 def lame_surface(index):
-    z0 = 0.004 + 0.034 * index
+    z0 = 0.026 + 0.029 * index
 
     def surface(u, v):
         a = (u - 0.5) * 2.6

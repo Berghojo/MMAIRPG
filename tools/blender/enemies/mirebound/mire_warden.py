@@ -2,6 +2,7 @@
 a hooded bark mask, the bog heart in a brass ring on its chest, shield-like gauntlets, lanterns on two branches and a
 gown of walking roots."""
 from mirebound_common import *  # noqa: F403
+from true_form import LEFT, RIGHT, bare_hand
 
 WARDEN = {"pelvis": (1, 1, 1), "spine": (1, 1.1, 1), "chest": (1, 1.0, 1), "neck": (1, 0.7, 1)}
 for arm in ("l", "r"):
@@ -53,8 +54,8 @@ def mask(fig):
                   for y, w, d, z in ((-0.19, 0.020, 0.025, 0.045), (-0.10, 0.062, 0.070, 0.02), (0.0, 0.086, 0.092, 0.0), (0.09, 0.080, 0.088, -0.01), (0.16, 0.040, 0.045, -0.02))]), "bark_pale", "head")
     for s in (1, -1):
         eye = c + Vector((s * 0.036, 0.008, 0.079))
-        fig.add(tapered([eye + Vector((-s * 0.017, -0.009, 0.006)), eye + Vector((0, 0, 0.008)), eye + Vector((s * 0.026, 0.014, -0.010))], [0.004, 0.0115, 0.003], 7, 0.7), "bog_glow", "head")
-        fig.add(tapered([c + Vector((s * 0.008, 0.018, 0.098)), c + Vector((s * 0.045, 0.036, 0.088)), c + Vector((s * 0.090, 0.060, 0.045))], [0.011, 0.014, 0.006], 7), "bark", "head")
+        fig.add(tapered([eye + Vector((-s * 0.017, -0.009, 0.006)), eye + Vector((0, 0, 0.008)), eye + Vector((s * 0.026, -0.004, -0.010))], [0.004, 0.0115, 0.003], 7, 0.7), "bog_glow", "head")
+        fig.add(tapered([c + Vector((s * 0.008, 0.018, 0.098)), c + Vector((s * 0.045, 0.034, 0.088)), c + Vector((s * 0.090, 0.022, 0.045))], [0.011, 0.014, 0.006], 7), "bark", "head")
         fig.add(gnarled([c + Vector((s * 0.03, -0.09, 0.085)), c + Vector((s * 0.045, -0.17, 0.09)), c + Vector((s * 0.02, -0.25, 0.10))], 0.013, 0.003, 8, 6), "bark", "head", max_lod=1)
     fig.add(tapered([c + Vector((0, 0.03, 0.090)), c + Vector((0, -0.03, 0.108)), c + Vector((0, -0.055, 0.098))], [0.010, 0.016, 0.008], 7), "bark_pale", "head")
     fig.add([gnarled([c + Vector((x, -0.10, 0.082)), c + Vector((x * 1.3, -0.20, 0.10)), c + Vector((x * 0.8, -0.25 + abs(x), 0.115))], 0.014, 0.003, 9, 6) for x in (-0.012, 0.018)], "bark", "head", max_lod=1)
@@ -182,7 +183,8 @@ def arms(fig):
     rim = [(elbow + down * 0.02 + out * 0.09 + front * (-0.13 + 0.026 * k), out) for k in range(11)]
     fig.add(fringe(rim, 0.30, 0.018, 3), "moss", "forearm_l", mirror=True, max_lod=1)
     fig.add(clump(elbow + out * 0.095, out + Vector((0, 0.9, 0)), 0.080, 4, 0.0), "moss", "forearm_l", mirror=True, max_lod=1)
-    hand(fig, 1.50, 4, 1.25, 0.36, 0.0155, "bark", "bark_pale", 0.050)
+    for side in (LEFT, RIGHT):
+        bare_hand(fig, 0.35, [0.22, 0.28, 0.36, 0.46], "bark", side, 0.12, 0.15, 0.9)
 
 
 def root_gown(fig):

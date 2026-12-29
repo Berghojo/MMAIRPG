@@ -195,8 +195,8 @@ def gauntlet(fig, bone, child, r0, r1, t0, t1, mirror=True, bands=(0.10, 0.90), 
     return m, length
 
 
-def tabard(fig, rows, material, weights, trim="bronze", ragged=0.0, thick=0.010, max_lod=2):
-    """Hanging cloth: rows of (y, half width, z) from top to hem, the hem cut into tatters."""
+def tabard(fig, rows, material, weights, trim="bronze", ragged=0.0, thick=0.010, max_lod=2, settled=0.0):
+    """Hanging cloth: rows of (y, half width, z) from top to hem, the hem cut into tatters; `settled` = depth of the folds it falls into."""
     rows = [(Vector((0, y, z)), w) for y, w, z in rows]
 
     def surface(u, v):
@@ -209,6 +209,9 @@ def tabard(fig, rows, material, weights, trim="bronze", ragged=0.0, thick=0.010,
         drop = ragged * v ** 3 * (abs(math.sin(u * 13.0)) * 0.6 + abs(s) * 0.8 - 0.7)
         return c + Vector((s * w, drop, fold - 0.02 * s * s * (w / 0.1))), Vector((s * 0.15, 0, 1)).normalized()
 
+    if settled:
+        from true_form import hung_between
+        surface = hung_between([[surface(i / 16, j / 12)[0] for j in range(13)] for i in range(17)], settled, Vector((0, rows[-1][0].y, 0)), 16, 12)[0]
     fig.add(mk.shell(surface, 16, 12, thick), material, weights=weights, max_lod=max_lod)
     if trim:
         for s in (0.0, 1.0):

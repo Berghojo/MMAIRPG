@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iterator>
 
+#include "game/sim/ability_movement.hpp"
 #include "game/sim/formation.hpp"
 #include "game/sim/open_way.hpp"
 #include "game/sim/world_sim.hpp"
@@ -23,7 +24,8 @@ constexpr float LEAP_PATIENCE = 1.2f, LEAP_STEAM = 30.0f, LEAP_CLEARANCE = 0.6f;
 constexpr float TRAPPED_AFTER = 5.0f, TRAPPED_WITHIN = 2.5f, ESCAPE_ATTEMPT = 1.2f;
 constexpr float ESCAPE_TURNS[] = {0.0f, 0.785f, -0.785f, 1.571f, -1.571f, 2.356f, -2.356f, 3.142f};
 constexpr float EDGE_LOOK = 1.6f, EDGE_DROP = 4.0f;
-constexpr int COMPANION_WAY_CELLS = 9000;
+constexpr int COMPANION_WAY_CELLS = 9000, WAY_CELLS_PER_TICK = 300, LEAP_CELLS_PER_TICK = 100;
+constexpr float LEAP_WAY_MARGIN = 90.0f, LEAP_WAY_DROP = 30.0f, LANDED_WITHIN = 0.35f, LEAP_SECONDS = 4.0f, LEAP_REACH = 9.0f, STRIDE_PATIENCE = 1.0f, REPLAN_SOON = 0.5f, LEAP_WORTH = 4.0f;
 constexpr float COLOSSAL_FIGHT_RANGE = 60.0f, COLOSSAL_SELF_DEFENCE = 5.0f;
 float dist2d(const Actor& a, const Actor& b) { return length(flat(a.anim.pos) - flat(b.anim.pos)); }
 Vec2 norm(Vec2 v) {
@@ -50,13 +52,32 @@ bool WorldSim::stalled(Actor& a, Vec2 goal) const {
 }
 
 void WorldSim::planWay(Actor& a, Vec2 goal) const {
-    if (!authoredCol_ || authoredCol_->empty()) return;
+    if (!authoredCol_ || authoredCol_->empty() || a.anim.airborne) return;
     OpenWayLimits limits;
     if (a.id != actors_[0].id) limits.mostCells = COMPANION_WAY_CELLS;
-    a.course.way = findOpenWay(*authoredCol_, a.anim.pos, goal, limits);
-    a.course.next = 0;
+    a.course.search = std::make_shared<OpenWaySearch>(a.anim.pos, goal, limits);
     a.course.replan = a.anim.time + COURSE_REPLAN;
     a.course.since = a.anim.time;
+}
+
+void WorldSim::lookForWay(Actor& a) const {
+    BotCourse& c = a.course;
+    if (!c.search || !c.search->advance(*authoredCol_, c.search->leaps() ? LEAP_CELLS_PER_TICK : WAY_CELLS_PER_TICK)) return;
+    const bool onFoot = !c.search->leaps();
+    const bool deadEnd = !c.search->arrived();
+    c.way = c.search->way();
+    c.next = 0;
+    c.strode = a.anim.time;
+    c.search.reset();
+    if (!onFoot || !deadEnd || a.anim.airborne || a.maxSteam < LEAP_STEAM) return;
+    if (length(c.goal - flat(a.anim.pos)) < LEAP_WORTH) return;
+    OpenWayLimits limits;
+    limits.highestLeap = LEDGE_HIGHEST;
+    limits.margin = LEAP_WAY_MARGIN;
+    limits.deepestDrop = LEAP_WAY_DROP;
+    if (a.id != actors_[0].id) limits.mostCells = COMPANION_WAY_CELLS;
+    c.way.clear();
+    c.search = std::make_shared<OpenWaySearch>(a.anim.pos, c.goal, limits);
 }
 
 bool WorldSim::targetOnOtherLevel(const Actor& a) const {
@@ -75,21 +96,28 @@ bool WorldSim::edgeAhead(const Actor& a, Vec2 course) const {
 Vec2 WorldSim::botCourse(Actor& a, Vec2 goal) {
     BotCourse& c = a.course;
     if (stalled(a, goal) || (c.way.empty() && targetOnOtherLevel(a))) planWay(a, goal);
+    lookForWay(a);
     const Vec2 me = flat(a.anim.pos);
-    while (c.next < c.way.size() && length(c.way[c.next] - me) < WAY_POINT_REACH) ++c.next;
-    if (c.next < c.way.size()) return norm(c.way[c.next] - me);
+    if (c.crossing) return norm(flat(c.landing) - me);
+    if (c.search && c.search->leaps()) return {0, 0};
+    while (c.next < c.way.size() && length(c.way[c.next].at - me) < WAY_POINT_REACH) {
+        ++c.next;
+        c.strode = a.anim.time;
+    }
+    if (c.next < c.way.size()) return norm(c.way[c.next].at - me);
     c.way.clear();
     c.next = 0;
     const Vec2 course = steer(a, goal);
     if (!edgeAhead(a, course)) return course;
     if (a.anim.time < c.replan) return {0, 0};
     planWay(a, goal);
-    return c.way.empty() ? Vec2{0, 0} : norm(c.way.front() - me);
+    lookForWay(a);
+    return c.way.empty() ? Vec2{0, 0} : norm(c.way.front().at - me);
 }
 
 bool WorldSim::catchUp(Actor& a) {
     const Actor& leader = actors_[0];
-    if (a.id == leader.id || !leader.alive() || leader.anim.diving || a.instance != leader.instance || dist2d(a, leader) < LOST_DISTANCE) return false;
+    if (a.rival || a.id == leader.id || !leader.alive() || leader.anim.diving || a.instance != leader.instance || dist2d(a, leader) < LOST_DISTANCE) return false;
     const Vec2 behind = flat(leader.anim.pos) - Vec2{std::sin(leader.anim.yaw), std::cos(leader.anim.yaw)} * CATCH_UP_BEHIND;
     const Vec2 spot = walkable(leader, behind.x, behind.y) ? behind : flat(leader.anim.pos);
     a.anim.pos = {spot.x, leader.anim.pos.y, spot.y};
@@ -123,9 +151,51 @@ Vec2 WorldSim::escapeCourse(const Actor& a, Vec2 course) const {
     return turned(course, ESCAPE_TURNS[attempt % std::size(ESCAPE_TURNS)]);
 }
 
+bool WorldSim::crossGap(Actor& a, Intent& in) const {
+    BotCourse& c = a.course;
+    if (c.crossing) {
+        const bool landed = !a.anim.airborne && a.anim.time > c.leapt;
+        const bool missed = a.anim.time - c.leapt > LEAP_SECONDS || length(flat(c.landing) - flat(a.anim.pos)) > LEAP_REACH;
+        c.crossing = !landed && !missed;
+        if (missed) {
+            c.way.clear();
+            c.next = 0;
+        }
+        if (!c.crossing) {
+            c.strode = a.anim.time;
+            return false;
+        }
+    }
+    if (!c.crossing) {
+        if (c.next >= c.way.size() || length(in.move) < 0.01f || a.anim.airborne || in.attack || a.anim.action != Action::None) {
+            c.strode = a.anim.time;
+            return false;
+        }
+        const bool balks = a.anim.time - c.strode > STRIDE_PATIENCE;
+        if (!c.way[c.next].leap && !balks) return false;
+        in.attack = false;
+        in.skill = -1;
+        if (a.steam < LEAP_STEAM) {
+            in.move = {0, 0};
+            return true;
+        }
+        c.landing = {c.way[c.next].at.x, c.way[c.next].height, c.way[c.next].at.y};
+        c.crossing = in.jump = true;
+        c.leapt = c.since = a.anim.time;
+    }
+    const Vec2 left = flat(c.landing) - flat(a.anim.pos);
+    const float distance = length(left);
+    in.move = distance < LANDED_WITHIN ? Vec2{0, 0} : norm(left) * std::min(1.0f, distance);
+    in.jumpHeld = a.anim.pos.y < c.landing.y + LEAP_CLEARANCE;
+    in.gentleThrust = true;
+    in.attack = in.dodge = false;
+    in.skill = -1;
+    return true;
+}
+
 void WorldSim::leapLedge(Actor& a, Intent& in) const {
     BotCourse& c = a.course;
-    if (!authoredCol_ || authoredCol_->empty() || a.instance) return;
+    if (!authoredCol_ || authoredCol_->empty() || a.instance || crossGap(a, in)) return;
     const auto target = std::find_if(actors_.begin(), actors_.end(), [&](const Actor& o) { return o.id == a.target; });
     const bool targetAbove = target != actors_.end() && target->anim.pos.y > a.anim.pos.y + LEVEL_STEP && dist2d(a, *target) < LEVEL_LOOK;
     const Vec2 course = norm((targetAbove ? flat(target->anim.pos) : c.goal) - flat(a.anim.pos));
@@ -143,6 +213,7 @@ void WorldSim::leapLedge(Actor& a, Intent& in) const {
     in.gentleThrust = true;
     in.attack = false;
     in.skill = -1;
+    c.replan = std::min(c.replan, a.anim.time + REPLAN_SOON);
     c.way.clear();
     c.next = 0;
 }
@@ -158,7 +229,7 @@ Intent WorldSim::botIntent(Actor& a, float dt) {
 Intent WorldSim::decide(Actor& a, float /*dt*/) {
     Intent in;
     const ClassDef& cd = classDef(a.cls);
-    const Actor& leader = actors_[0];
+    const Actor& leader = a.rival ? a : actors_[0];
     const Vec2 me = flat(a.anim.pos);
     auto ready = [&](int slot) { return skillReady(a, slot); };
 
@@ -178,7 +249,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
             continue;
         }
         if (o.colossal == COLOSSAL_FOOT && !colossusOpen()) continue;
-        const bool fighting = o.engaged || o.target != 0 || !o.threat.empty();
+        const bool fighting = a.rival || o.engaged || o.target != 0 || !o.threat.empty();
         if (!fighting || dist2d(o, leader) > (o.colossal == NOT_COLOSSAL ? 24.0f : COLOSSAL_FIGHT_RANGE)) continue;
         ++enemies;
         enemyCentre = enemyCentre + flat(o.anim.pos);
@@ -201,7 +272,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         if (t.heal || t.soak || t.segment >= 0 || t.from == a.faction || !t.contains(me)) continue;
         Vec2 dir;
         if (t.shape == Telegraph::Ring) dir = t.center - me;  // the safe spot is inside the ring
-        else if (t.shape == Telegraph::Cone) {
+        else if (t.shape == Telegraph::Cone || t.shape == Telegraph::Lane) {
             const Vec2 axis{std::sin(t.yaw), std::cos(t.yaw)}, side{-axis.y, axis.x};
             dir = dot(me - t.center, side) >= 0 ? side : side * -1.0f;
         } else {
@@ -236,7 +307,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
     // at what the skill is for, `target` names it (an ally for heals and the rescue, else the enemy)
     auto interruptible = [](const Actor* e) { return e && e->casting > 0 && e->kind != EnemyKind::Boss; };
     auto inReach = [&](int slot) {
-        const SkillDef& sk = cd.skills[size_t(slot)];
+        const SkillDef& sk = skillOf(a, slot);
         return fd < sk.motion.distance + std::max(sk.radius, sk.pathWidth) * 0.85f;
     };
     constexpr float BOT_CHARGE = 0.7f, HURRIED_CHARGE = 0.25f, FOE_TOO_CLOSE = 3.5f;
@@ -252,6 +323,11 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         in.target = at->id;
         in.aim = norm(flat(at->anim.pos) - me);
     };
+    auto attacksWith = [&](int slot) {
+        constexpr float WELL_INSIDE = 0.8f;
+        return ready(slot) && fd < WELL_INSIDE * evolvedHarmReach(skillOf(a, slot));
+    };
+    const bool worthy = focus && (focus->kind == EnemyKind::Boss || focus->kind == EnemyKind::Brute || near >= 3);
     bool staffTime = false;  // healer: nobody needs healing, so the lantern staff joins the melee (its sparks heal)
     if (cd.role == PartyRole::Healer) {
         Actor* low = nullptr;
@@ -279,6 +355,10 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         else if (low && hurt >= 2 && distance < cd.skills[2].allyRadius && ready(2)) cast(2, low);
         else if (low && k < 0.7f && ready(1)) cast(1, low);
         else if (((low && k < 0.92f && distance < cd.skills[0].allyRadius) || own < 0.9f) && ready(0)) cast(0, nullptr);
+        else if (focus && worthy && attacksWith(4)) cast(4, nullptr);
+        else if (focus && attacksWith(2)) cast(2, focus);
+        else if (focus && attacksWith(1)) cast(1, &a);
+        else if (focus && attacksWith(3)) cast(3, focus);
         else if (focus && fd < cd.skills[0].radius && ready(0)) cast(0, nullptr);
         staffTime = focus && (!low || k >= 0.85f);
     } else if (focus) {
@@ -290,10 +370,10 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
                 const bool unheld = focus->target != a.id && focus->target != 0;
                 if (interruptible(focus) && inReach(3) && ready(3)) cast(3, focus);
                 else if (interruptible(focus) && fd < cd.skills[2].range && ready(2)) cast(2, focus);
-                else if ((endangered >= 2 || a.hp < a.maxHp * 0.3f || (near >= 3 && a.breath >= MAX_BREATH)) && ready(4)) cast(4, focus);
+                else if ((endangered >= 2 || a.hp < a.maxHp * 0.3f || (near >= 3 && a.breath >= MAX_BREATH) || (worthy && attacksWith(4))) && ready(4)) cast(4, focus);
                 else if (fd > 3.5f && fd < cd.skills[2].range && ready(2)) cast(2, focus);
-                else if (((unheld && fd < cd.skills[1].radius) || (near >= 1 && a.hp < a.maxHp * 0.75f)) && ready(1)) cast(1, focus);
-                else if (near >= 2 && inReach(3) && ready(3)) cast(3, focus);
+                else if (((unheld && fd < cd.skills[1].radius) || (near >= 1 && a.hp < a.maxHp * 0.75f) || (near >= 2 && attacksWith(1))) && ready(1)) cast(1, focus);
+                else if ((near >= 2 || (worthy && attacksWith(3))) && inReach(3) && ready(3)) cast(3, focus);
                 else if (inReach(0) && ready(0)) cast(0, focus);
                 break;
             }
@@ -310,12 +390,13 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
             case ClassId::Ronin: {
                 const bool strong = focus->kind == EnemyKind::Boss || focus->kind == EnemyKind::Brute || near >= 3;
                 const bool pressed = focus->target == a.id && fd < 3.2f;
+                const float dash = skillOf(a, 3).motion.distance;
                 if (pressed && ready(2)) cast(2, focus);
-                else if (fd > cd.skills[0].waveRange && fd < cd.skills[0].waveRange + cd.skills[3].motion.distance && ready(3)) cast(3, focus);
+                else if (fd > cd.skills[0].waveRange && fd < cd.skills[0].waveRange + dash && ready(3)) cast(3, focus);
                 else if (strong && fd < cd.skills[4].waveRange * 0.7f && ready(4)) cast(4, focus);
                 else if ((near >= 2 || strong || focus->target == a.id) && fd < cd.skills[0].waveRange && a.fx.shield <= 0 && ready(1)) cast(1, focus);
-                else if (near >= 1 && fd < cd.skills[3].motion.distance - 1.5f && ready(3)) cast(3, focus);
                 else if (fd < cd.skills[0].waveRange - 2.0f && ready(0)) cast(0, focus);
+                else if (near >= 1 && fd < cd.skills[3].motion.distance - 1.5f && ready(3)) cast(3, focus);
                 break;
             }
             case ClassId::Schuetze: {
@@ -338,7 +419,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         in.sprint = true;
         return in;
     }
-    if (raidPositioning(a, in) || followColossus(a, in) || colossalErrand(a, in)) return in;
+    if (raidPositioning(a, in) || trialErrand(a, in) || followColossus(a, in) || colossalErrand(a, in)) return in;
 
     // ---- positioning
     const Vec2 leaderPos = flat(leader.anim.pos);
@@ -369,6 +450,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
             goal = fp + (length(side) > 0 ? side : Vec2{1, 0}) * reach;
         }
         in.move = botMove(a, goal, 0.5f);
+        if (const SkillDef* running = runningAbility(a); running && AbilityMovementController::steerable(running->motion)) in.move = norm(fp - me);
         if (length(in.move) < 0.05f && cd.role != PartyRole::Healer && !shooter && fd > 0.5f)
             in.move = norm(fp - me) * 0.05f;
         const bool closeFighter = a.cls == ClassId::Klinge;
@@ -388,6 +470,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         return in;
     }
     // ---- no fight: follow the leader in formation (healer and gunner a little further back)
+    if (a.rival) return in;
     if (a.id == leader.id) {
         in.move = leaderObjectiveMove(a);
         in.sprint = length(in.move) > 0.9f;

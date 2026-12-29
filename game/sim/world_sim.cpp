@@ -457,7 +457,8 @@ void WorldSim::startAction(Actor& a, Action act) {
 }
 
 bool WorldSim::rollsCritical(const Actor* attacker, const Actor& target) {
-    if (!criticalHits_ || !attacker || !partyMember(*attacker) || target.faction != Faction::Hostile) return false;
+    if (!criticalHits_ || !attacker) return false;
+    if (!duels(*attacker, target) && (!partyMember(*attacker) || target.faction != Faction::Hostile)) return false;
     return critRng_.chance(critChanceOf(*attacker));
 }
 
@@ -519,7 +520,8 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     if (!scripted && !seeping) answerFromArmor(target, attackerId);
     const bool critical = !scripted && rollsCritical(attacker, target);
     if (critical) amount *= critDamageOf(*attacker);
-    if (!scripted && partyMember(target)) amount *= armorFactor(armorOf(target));
+    if (attacker && duels(*attacker, target)) amount *= DUEL_DAMAGE;
+    if (!scripted && (target.rival || partyMember(target))) amount *= armorFactor(armorOf(target));
     if (target.kind == EnemyKind::Boss) amount *= raidDamageTaken(target);
     if (target.enemy.active()) amount *= enemyDamageTaken(target, {from.x, from.z});
     if (!scripted && stagger && attacker && target.mark.active()) amount *= useMark(*attacker, target, {from.x, from.z});
@@ -541,10 +543,13 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         if (const Actor* by = find(attackerId); by && by->faction == Faction::Player)
             target.threat.add(attackerId, amount * classDef(by->cls).threat * threatMul);
     if (target.fx.guardTime > 0) {
-        holdPressure(target, amount * (1.0f - target.fx.guardFactor()));
+        const float blocked = amount * (1.0f - target.fx.guardFactor());
+        holdPressure(target, blocked);
+        target.fx.blocked += blocked;
         amount *= target.fx.guardFactor();
         if (target.fx.parryTime <= 0) raiseWarded(target, attackerId);
     }
+    if (!scripted && !seeping) amount = softenedByPetal(target, attackerId, amount);
     if (target.enemy.barrier > 0 && (amount = barrierAbsorbs(target, amount, attackerId, mid)) <= 0) return;
     if (target.fx.shield > 0) {
         const float absorbed = std::min(target.fx.shield, amount);
@@ -563,6 +568,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
 }
 
 void WorldSim::harm(int attackerId, Vec3 from, Actor& target, float amount, bool stagger, bool critical) {
+    if (target.enemy.presenting > 0) return;
     const Vec3 mid = (from + target.anim.pos) * 0.5f + Vec3{0, 1.2f, 0};
     const bool cannotFall = target.decoy.active() || target.fx.undyingTime > 0;
     const bool mayNeedGrace = !cannotFall || target.fx.hallowTime > 0;
@@ -626,6 +632,7 @@ void WorldSim::harm(int attackerId, Vec3 from, Actor& target, float amount, bool
 void WorldSim::heal(Actor& healer, Actor& target, float amount, float shield, float shieldTime) {
     if (!target.alive() || predicting_) return;
     const float before = target.hp;
+    if (rivalsStanding() > 0) amount *= DUEL_DAMAGE, shield *= DUEL_DAMAGE;
     target.hp = std::min(target.maxHp, target.hp + amount);
     if (shield > 0) {
         target.fx.shield = std::max(target.fx.shield, shield);
@@ -644,7 +651,7 @@ void WorldSim::heal(Actor& healer, Actor& target, float amount, float shield, fl
 // ---- class basic attacks (party members); enemies and guards keep the sword combo below
 
 const BasicAttack* WorldSim::classAttack(const Actor& a) const {
-    if (a.faction != Faction::Player || a.slot < 0 || a.external) return nullptr;
+    if (!heroic(a) || a.slot < 0 || a.external) return nullptr;
     const AttackStyle st = classDef(a.cls).attackStyle;
     return st == AttackStyle::Sword ? nullptr : &basicAttack(st);
 }
@@ -1359,7 +1366,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         } else if (run_.active) {
             tryPurge(p);
         } else {
-            if (!turnValve(p)) useDevice(p);
+            if (!handleEvent(p)) useDevice(p);
         }
     }
     if (in.jump && !run_.active && p.alive() && !p.anim.airborne && !ropeInReach(p)) cheerJump(p);
@@ -1374,6 +1381,10 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         // ---- bots follow the player and fight with the same intents a player would send; enemies
         for (size_t i = 1; i < actors_.size(); ++i) {
             Actor& e = actors_[i];
+            if (e.rival) {
+                if (e.alive()) applyIntent(e, botIntent(e, dt), dt);
+                continue;
+            }
             if (e.slot >= 0 && e.faction == Faction::Player && !e.external) {
                 if (e.alive()) {
                     const Intent bi = botIntent(e, dt);
@@ -1418,6 +1429,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     updateProjectiles(dt);
     updateStances(dt);
     updateTrial(dt);
+    sinceWindup_ += dt;
     separateActors();
     keepOutOfWalls();
     // remove long-dead or far-away enemies, keep the open-world population up

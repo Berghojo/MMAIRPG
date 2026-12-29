@@ -26,7 +26,7 @@ def head(fig):
         d = Vector((math.sin(polar) * math.sin(a), math.cos(polar), math.sin(polar) * math.cos(a)))
         return c + Vector((0, 0.022, -0.025)) + Vector((d.x * 0.122, d.y * 0.132, d.z * 0.132)), d
 
-    fig.add(mat(lambda u, v: cowl((u * 5.10 + 0.0) / 5.10, v), 26, 9, 0.022, 0.009), "moss", "head")
+    moss(fig, cowl, 26, 9, 0.022, 0.009, "head")
     for u0, u1, v, count, length, dark in ((0.02, 0.98, 0.98, 30, 0.17, False), (0.05, 0.95, 0.80, 22, 0.12, True), (0.30, 0.70, 0.97, 9, 0.05, False), (0.10, 0.90, 0.55, 15, 0.10, False)):
         rim = [cowl(u0 + (u1 - u0) * k / (count - 1), v) for k in range(count)]
         rim = [(p + n * 0.016, n) for p, n in rim if not (v < 0.99 and abs(p.x) < 0.075 and p.z > c.z + 0.05 and length > 0.06)]

@@ -2,7 +2,8 @@
 
 Run: python -I tools/titan_outline.py [--write] [district ...]
 Writes `colossus.outline` ([[metres from its middle, lowest height it occupies from there outwards], ...]) and adds the missing houses to `structures`.
-Run it again after a titan model, a route or a map has changed."""
+Houses within reach of an attack from any stop of the route are listed too: whatever an attack crosses falls.
+Run it again after a titan model, a route, the reach of an attack or a map has changed."""
 
 import argparse
 import json
@@ -10,6 +11,7 @@ import math
 import os
 import re
 import struct
+import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DISTRICTS = ("innenstadt", "industriebezirk", "hafenviertel", "dietiefe", "wissenschaftsbezirk", "aussenbezirk", "atoxic")
@@ -21,6 +23,9 @@ LEAST_HEIGHT = 5.0
 CELL = 9.4
 SCAFFOLD_BAY = 6.0
 WRECK_TURN = 3.7
+PROP_RECORD = struct.Struct("<HBB10fi3bx")
+MONUMENT_HEIGHT = 12.0
+NO_MONUMENTS = ("airship", "tree", "cypress", "conifer")
 
 
 def positions(model):
@@ -78,6 +83,29 @@ def distance(point, polygon):
     return 0.0 if inside else best
 
 
+def monuments(district, scene):
+    """Landmarks placed as single props, in the shape of `buildings`: they fall like houses."""
+    with open(os.path.join(ROOT, "assets", "maps", district, "props.bin"), "rb") as f:
+        records = zlib.decompress(f.read()[8:])
+    boxes, found = {}, {}
+    for r in PROP_RECORD.iter_unpack(records):
+        piece = scene["propTable"][r[0]]
+        name = os.path.splitext(os.path.basename(piece))[0]
+        if "/kit/any/prop_" not in piece or r[13] >= 0 or name[5:].startswith(NO_MONUMENTS):
+            continue
+        if piece not in boxes:
+            points = list(positions(piece[len("models/"):-len(".glb")]))
+            boxes[piece] = [(min(p[i] for p in points), max(p[i] for p in points)) for i in range(3)]
+        (x0, x1), (y0, y1), (z0, z1) = boxes[piece]
+        (x, y, z), yaw, (sx, sy, sz) = r[3:6], r[6], r[7:10]
+        if y1 * sy < MONUMENT_HEIGHT:
+            continue
+        c, s = math.cos(yaw), math.sin(yaw)
+        corners = [(x + px * sx * c + pz * sz * s, z - px * sx * s + pz * sz * c) for px, pz in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
+        found.setdefault(name, []).append({"name": name, "outline": corners, "baseY": y, "roofY": y + y1 * sy})
+    return [standing[0] for standing in found.values() if len(standing) == 1]
+
+
 def stations(route):
     nodes = {n["id"]: n["at"] for n in route["nodes"]}
     points = [tuple(at) for at in nodes.values()]
@@ -97,13 +125,15 @@ def touches(rings, away, height):
 
 def touched(titan, rings, buildings):
     points, widest = stations(titan["route"]), max(reach for reach, _ in rings)
+    stops, far = [n["at"] for n in titan["route"]["nodes"]], max(a.get("reach", 0.0) for a in titan["attacks"])
     for b in buildings:
         polygon = [tuple(p) for p in b["outline"]]
         x, z = polygon[0]
         size = max(math.dist(polygon[0], p) for p in polygon)
         near = [p for p in points if math.hypot(p[0] - x, p[1] - z) < widest + size]
+        shot = any(distance(p, polygon) < far for p in stops if math.hypot(p[0] - x, p[1] - z) < far + size)
         height = b["roofY"] - b["baseY"]
-        if height >= LEAST_HEIGHT and any(touches(rings, distance(p, polygon), height) for p in near):
+        if height >= LEAST_HEIGHT and (shot or any(touches(rings, distance(p, polygon), height) for p in near)):
             yield b
 
 
@@ -129,8 +159,15 @@ def house_entry(name, building):
               for k, (x, z) in enumerate(spots)]
     bays = [max(1, math.ceil(2 * h / SCAFFOLD_BAY)) for h in half]
     scaffold = [{"model": "structures/house_scaffold", "at": [r2(x), r2(side * (half[1] + 1.88))], "yaw": 0, "scale": 1.25} for side in (1, -1) for x in spread(half[0], bays[0])]
-    return {"id": name, "name": "Wohnhaus", "building": building["name"], "at": [r2(v) for v in at], "half": [r2(h) for h in half], "yaw": r2(yaw), "base": r2(building["baseY"]),
-            "roof": r2(building["roofY"] + 3.5), "integrity": 100, "reach": r2(max(half)), "ruin": ruin, "rubble": rubble, "scaffold": scaffold, "kind": "haus"}
+    return {"id": name, "name": "Wahrzeichen" if building["name"].startswith("prop_") else "Wohnhaus", "building": building["name"], "at": [r2(v) for v in at], "half": [r2(h) for h in half], "yaw": r2(yaw), "base": r2(building["baseY"]),
+            "roof": r2(building["roofY"] + 3.5), "integrity": 100, "reach": r2(max(half)), "ruin": ruin, "rubble": rubble, "scaffold": scaffold, "kind": "nebenhaus"}
+
+
+def list_end(text, key):
+    """Where the last entry of the top-level list `key` ends."""
+    start = re.search(rf'^  "{key}": (?=\[)', text, re.M).end()
+    _, end = json.JSONDecoder().raw_decode(text, start)
+    return len(text[:end - 1].rstrip())
 
 
 def update(district, write):
@@ -139,7 +176,8 @@ def update(district, write):
         text = f.read()
     plan = json.loads(text)
     with open(os.path.join(ROOT, "assets", "maps", district, "scene.json"), encoding="utf-8") as f:
-        buildings = json.load(f)["buildings"]
+        scene = json.load(f)
+    buildings = scene["buildings"] + monuments(district, scene)
     titan, known = plan["colossus"], {s["building"] for s in plan["structures"] if "building" in s}
     rings = outline(titan)
     hit = list(touched(titan, rings, buildings))
@@ -154,8 +192,9 @@ def update(district, write):
         text = re.sub(r'("girth": [\d.]+)', lambda m: f"{m[1]},\n    {line}", text, count=1)
     if fresh:
         number = sum(s["id"].startswith("gasse_") for s in plan["structures"])
-        added = "".join(f"    {json.dumps(house_entry(f'gasse_{number + k:03}', b), ensure_ascii=False)},\n" for k, b in enumerate(fresh))
-        text = re.sub(r'("structures": \[\r?\n)', lambda m: m[1] + added, text, count=1)
+        added = "".join(f",\n    {json.dumps(house_entry(f'gasse_{number + k:03}', b), ensure_ascii=False)}" for k, b in enumerate(fresh))
+        end = list_end(text, "structures")
+        text = text[:end] + added + text[end:]
     json.loads(text)
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(text)

@@ -3,7 +3,8 @@
 Hand-modelled skinned garments: `<name>.mmm` (mesh with LODs and material roles), `<name>.mmb` (binding to the body) and
 the `.blend` scene. All of them are authored in this repository by the scripts under `tools/blender/outfits/`; no
 third-party meshes are included. The reference body they are fitted to is MakeHuman-based (assets CC0, see
-`assets/human/README.md`).
+`assets/human/README.md`). After a change of the bodies all garments are exported again; the `.blend` scenes are only refreshed
+together with a change of their own shape, the scripts are the source.
 
 ## Civilian garments (`civil_<id>_{m,f}`)
 

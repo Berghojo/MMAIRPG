@@ -68,6 +68,13 @@ MenuCommand PauseMenu::activateArena(ArenaEntry entry) {
         case ArenaEntry::Size: return {MenuCommand::Kind::NextHordeSize};
         case ArenaEntry::Faction: return {MenuCommand::Kind::NextHordeFaction};
         case ArenaEntry::Waves: return {MenuCommand::Kind::ToggleHordeWaves};
+        case ArenaEntry::Duel: close(); return {MenuCommand::Kind::CallRivals};
+        case ArenaEntry::Rival: return {MenuCommand::Kind::NextRival};
+        case ArenaEntry::Rivals: return {MenuCommand::Kind::NextRivalCount};
+        case ArenaEntry::Titan: close(); return {MenuCommand::Kind::CallTitan};
+        case ArenaEntry::TitanKind: return {MenuCommand::Kind::NextTitan};
+        case ArenaEntry::Picture: return {MenuCommand::Kind::TogglePicture};
+        case ArenaEntry::Turns: return {MenuCommand::Kind::ToggleTurns};
         case ArenaEntry::Leave: close(); return {MenuCommand::Kind::LeaveArena};
         case ArenaEntry::Count: break;
     }

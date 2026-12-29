@@ -21,7 +21,7 @@ constexpr const char* RANK_NAMES[] = {"-", "Bronze", "Silber", "Gold"};
 constexpr const char* OUTCOME_KEYS[] = {"none", "won", "lost", "abandoned", "repelled", "expired"};
 constexpr float MAX_POINTS = 1.0e6f;
 constexpr const char* ALL_STRUCTURES = "*";
-constexpr float ROAMING_STEP = 6.0f;
+constexpr float ROAMING_STEP = 6.0f, SET_PIECE_HEIGHT = 6.0f, ROOF_MARGIN = 3.5f;
 constexpr float PREPARED_REPAIR = 0.35f;
 
 float hash01(uint32_t h) { return float(h >> 8) * (1.0f / 16777216.0f); }
@@ -47,6 +47,11 @@ std::string quoted(const std::string& text) {
         if (static_cast<unsigned char>(c) >= 0x20) out += c;
     }
     return out + "\"";
+}
+
+bool touches(const ColossalDef& titan, const StructureDef& s, Vec2 at, std::optional<float> footing) {
+    if (!s.house()) return length(s.at - at) < titan.reachAt(SET_PIECE_HEIGHT);
+    return s.distanceToHouse(at) < titan.reachAt(s.roof - ROOF_MARGIN - footing.value_or(s.base));
 }
 
 float numberOf(const JsonVal& v, const char* key, float fallback) {
@@ -124,7 +129,7 @@ void writeStatus(std::ostream& out, const DistrictDef& def, const DistrictStatus
             << ", \"rebuilding\": " << (b.rebuilding ? "true" : "false") << ", \"restored\": " << (b.restored ? "true" : "false")
             << ", \"ruined\": " << (b.ruined ? "true" : "false") << ", \"warded\": " << (b.warded ? "true" : "false") << "}";
     }
-    out << "], \"encounter\": {\"active\": " << (s.encounter.active ? "true" : "false") << ", \"health\": " << s.encounter.health << ", \"floor\": " << s.encounter.floor
+    out << "], \"encounter\": {\"active\": " << (s.encounter.active ? "true" : "false") << ", \"health\": " << s.encounter.health << ", \"trial\": " << (s.encounter.trial ? "true" : "false") << ", \"floor\": " << s.encounter.floor
         << ", \"joined\": " << (s.encounter.joined ? "true" : "false") << ", \"deserted\": " << s.encounter.deserted
         << ", \"pressure\": " << s.encounter.pressure << ", \"stage\": " << s.encounter.stage << ", \"parts\": [";
     for (size_t i = 0; i < s.encounter.parts.size(); ++i)
@@ -217,8 +222,12 @@ void DistrictWorld::startEncounter(const DistrictDef& def, DistrictStatus& s) co
 
 void DistrictWorld::beginStation(const DistrictDef& def, DistrictStatus& s) const {
     const bool lastStand = s.encounter.route.node() == def.colossus.route.goal;
-    s.encounter.floor = lastStand ? 0.0f : std::max(0.0f, s.encounter.health - def.colossus.stationShare);
+    const bool everySecond = s.encounter.route.visited.size() % 2 == 0;
+    s.encounter.trial = !lastStand && everySecond && s.encounter.health - def.colossus.trialShare >= LAST_STAND_SHARE;
+    s.encounter.floor = lastStand ? 0.0f : std::max(LAST_STAND_SHARE, s.encounter.health - def.colossus.stationShare);
 }
+
+void DistrictWorld::skipTrial(MapId map) { encounter(map).trial = false; }
 
 void DistrictWorld::startRebuilding(DistrictStatus& s) {
     for (StructureStatus& b : s.structures) {
@@ -322,11 +331,11 @@ void DistrictWorld::arrive(MapId map) {
     beginStation(*d, status_[size_t(map)]);
 }
 
-int DistrictWorld::trample(MapId map, Vec2 at, float radius) {
+int DistrictWorld::trample(MapId map, Vec2 at, std::optional<float> footing) {
     const DistrictDef* d = def(map);
     int fallen = 0;
     for (size_t i = 0; d && i < d->structures.size(); ++i)
-        if (const StructureDef& s = d->structures[i]; (s.house() ? s.distanceToHouse(at) : length(s.at - at)) < radius) fallen += strike(map, int(i), s.integrity) ? 1 : 0;
+        if (const StructureDef& s = d->structures[i]; status(map).structures[i].integrity > 0 && touches(d->colossus, s, at, footing)) fallen += strike(map, int(i), s.integrity) ? 1 : 0;
     return fallen;
 }
 
@@ -347,7 +356,7 @@ void DistrictWorld::roam(const DistrictDef& def, DistrictStatus& s, float second
     const BossRouteEdge& edge = c.route.edges[size_t(route.edge)];
     for (float left = seconds * edge.length / edge.seconds; left > 0 && route.along < edge.length; left -= ROAMING_STEP) {
         route.along = std::min(edge.length, route.along + std::min(left, ROAMING_STEP));
-        trample(def.map, controller.position(), c.girth);
+        trample(def.map, controller.position());
     }
     if (route.along >= edge.length) arrive(def.map);
 }
@@ -561,6 +570,7 @@ bool DistrictWorld::readStatus(const JsonVal& v, const DistrictDef& def, Distric
         s.encounter.deserted = std::clamp(numberOf(*e, "deserted", 0), 0.0f, DESERTION_SECONDS);
         s.encounter.health = clamped(numberOf(*e, "health", 1));
         s.encounter.floor = clamped(numberOf(*e, "floor", 0));
+        s.encounter.trial = flagOf(*e, "trial");
         s.encounter.pressure = clamped(numberOf(*e, "pressure", 0));
         s.encounter.stage = std::clamp(int(numberOf(*e, "stage", 0)), 0, int(def.colossus.stages.size()) - 1);
         if (const JsonVal* route = e->get("route")) s.encounter.route = readRoute(*route, def.colossus.route);

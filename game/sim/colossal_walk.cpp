@@ -25,6 +25,7 @@ constexpr float PAUSE_AFTER_MARCH = 2.0f;
 constexpr float BOMBARD_NEAREST = 60.0f, BOMBARD_DAMAGE = 30.0f, BOMBARD_KNOCKBACK = 7.0f;
 constexpr float UNEVEN_AT_MOST = 16.0f;
 constexpr float BESIDE_FOOT = 3.5f;
+constexpr float SWEEP_GAP = 0.4f, STREET_HEIGHT = 6.0f;
 constexpr float FALLEN_BELOW = 25.0f, KEEP_BEHIND = 26.0f, FIGHTING_SHARE = 0.8f, CHASE_SLACK = 20.0f;
 
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
@@ -99,7 +100,7 @@ Vec2 WorldSim::partGround(size_t part) const { return colossalStop().parts[part]
 void WorldSim::rootPart(size_t part, float dt) {
     RootedPart& root = colossus_.partRoots[part];
     const Vec2 ground = partGround(part);
-    const bool stays = length(ground - root.at) < SAME_GROUND;
+    const bool stays = length(ground - root.at) < SAME_GROUND && !colossusOnTrial();
     root.grown = std::clamp(root.grown + (stays ? dt : -dt) / ROOTING_SECONDS, 0.0f, 1.0f);
     if (!stays && root.grown <= 0) root.at = ground;
 }
@@ -351,7 +352,7 @@ void WorldSim::rest(const DistrictDef& def, float dt) {
         colossus_.finale = true;
         return;
     }
-    if (colossus_.channel > 0 || colossus_.stagger > 0 || colossus_.rising > 0) return;
+    if (colossus_.channel > 0 || colossus_.stagger > 0 || colossus_.rising > 0 || titanTrial()) return;
     RouteProgress& route = districts_->encounter(def.map).route;
     route.halt -= dt;
     if (route.halt <= 0) setOut(def);
@@ -399,9 +400,13 @@ void WorldSim::faceHeroes(const DistrictDef& def, float dt) {
     if (std::abs(std::remainder(want - colossus_.yaw, 2 * PI)) > TURN_DEADBAND) colossus_.yaw = turnTowards(colossus_.yaw, want, STANDING_TURN_RATE * dt);
 }
 
-void WorldSim::trample(const DistrictDef& def) {
+void WorldSim::trample(const DistrictDef& def, float dt) {
     if (!districts_->status(def.map).encounter.active || colossus_.farewell > 0) return;
-    if (districts_->trample(def.map, colossus_.at, def.colossus.girth) > 0) strikeGround(colossus_.at, def.colossus.girth);
+    districts_->trample(def.map, colossus_.at, colossus_.footing);
+    colossus_.sweepIn -= dt;
+    if (colossus_.sweepIn > 0) return;
+    colossus_.sweepIn = SWEEP_GAP;
+    strikeGround(colossus_.at, def.colossus.reachAt(STREET_HEIGHT));
 }
 
 void WorldSim::standColossus(const DistrictDef& def, float dt) {
@@ -417,7 +422,7 @@ void WorldSim::standColossus(const DistrictDef& def, float dt) {
             faceHeroes(def, dt);
             rest(def, dt);
         }
-        trample(def);
+        trample(def, dt);
         useRifts();
     }
     tendFeet(def, dt);

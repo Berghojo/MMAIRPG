@@ -35,7 +35,8 @@ public:
 
     /** Props not drawn from here, by index in the scene, sorted. */
     void setHidden(std::vector<int> props) { hidden_ = std::move(props); }
-    void setRuins(std::vector<int> buildings) { ruins_ = std::move(buildings); }
+    /** `gone` are ruins too far away to be cut: they are not drawn at all (sorted). */
+    void setRuins(std::vector<int> buildings, std::vector<int> gone) { ruins_ = std::move(buildings), gone_ = std::move(gone); }
 
     WorldStreamRanges ranges;
     size_t propItems() const { return propItems_; }
@@ -73,7 +74,7 @@ private:
 
     uint8_t ruinOf(int building, size_t tier) const;
 
-    std::vector<int> ruins_, hidden_;
+    std::vector<int> ruins_, gone_, hidden_;
     bool marked_ = false;
     mm::MeshPool::Mark poolMark_;
     size_t bankMark_ = 0;

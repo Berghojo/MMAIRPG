@@ -124,7 +124,7 @@ void Game::updateWorldSounds(float dt) {
     const bool night = env_.sunDir.y < 0;
     around_.night = night;
     around_.rain = weather_.rain;
-    around_.undercity = sim_->run().active;
+    around_.undercity = sim_->run().active || proving_;
     if ((listenPause_ -= dt) <= 0) listenPause_ = LISTEN_EVERY, listenAround();
     const NatureLevels levels = natureLevels(around_);
     followLoop(murmur_, Sfx::LoopMurmur, levels.murmur, dt);

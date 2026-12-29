@@ -21,7 +21,7 @@ Anfang an spielbar und hat ihre eigene Bedrohung:
 
 Gegner halten mit der Kraft des Helden nur teilweise Schritt: beim Auftauchen und beim Bemerken waechst ihr Leben mit Macht hoch 0,65
 (`HERO_MIGHT_SHARE`, enemy_sim.cpp). Man wird also spuerbar staerker, ohne dass Kaempfe bedeutungslos werden. Die Macht (`heroMight`,
-skills.cpp) zaehlt Heldenstufe, Ausruestung, Angriff und kritische Treffer aus dem Faehigkeitsnetz und 3 % je Rang, Bruecke und Krone. Ein
+skills.cpp) zaehlt Heldenstufe, Ausruestung, Angriff und kritische Treffer aus dem Faehigkeitsnetz und 3 % je Rang. Ein
 frischer Held hat 1, Stufe 60 ohne Netz 3,4, Stufe 60 mit einem ausgebauten Pfad 7 bis 11. Titanen und Verbuendete rechnen mit derselben Macht, aber mit der Wurzel.
 
 | Bot gegen 20 Gegner | Stufe 1 | Stufe 60 ohne Netz | Stufe 60 mit Pfad |
@@ -33,9 +33,11 @@ frischer Held hat 1, Stufe 60 ohne Netz 3,4, Stufe 60 mit einem ausgebauten Pfad
 
 Neu messen: `MM_HORDE_PROBE=<Klasse 0..4> mm_tests "Messprotokoll Zeit"`. Der Feldscher-Bot heilt fast nur und taugt nicht zum Vergleich.
 
-**Testarena** (Esc, Entwickler, Testarena, oder Strg+H): raeumt die Strasse, stellt die Gruppe auf den naechsten freien Platz und ruft Horden
-von 10 bis 80 Gegnern, aus einer Fraktion oder gemischt, auf Zuruf oder als wachsende Wellen (jede fuenfte mit Boss). Es gibt dort weder
-Beute noch Erfahrung noch Ereignisse. Wer faellt, steht in der Arena wieder auf. Ohne Fenster: `--simulate arena --selbstkampf`.
+**Testarena** (Esc, Entwickler, Testarena, oder Strg+H): ein leeres, ebenes Feld weit weg von der Stadt, die solange stillsteht. Auf Zuruf kommen
+Horden von 10 bis 80 Gegnern (eine Fraktion oder gemischt, auch als wachsende Wellen, jede fuenfte mit Boss), bis zu fuenf gegnerische Helden
+oder einer der Titanen. Beute, Erfahrung und Stufe bleiben in der Arena, gespeichert wird dort nichts. Wer gegen eine Horde faellt, steht wieder auf.
+"Gegner greifen an: abwechselnd" laesst hoechstens drei Gegner zugleich angreifen und gibt Titanen laengere Pausen.
+Ohne Fenster: `--simulate arena|arena-held|arena-titan --selbstkampf`, dazu `--abwechselnd`.
 Jede Fraktion hat eine eigene Auftragskette auf ihrer Heimatkarte, die beim ersten Besuch beginnt. Was auf den Karten passiert,
 bestimmen vor allem die [Weltereignisse](WELTEREIGNISSE.md).
 
@@ -46,7 +48,7 @@ Alle sechs Fraktionen (24 Gegner) sind fertig. **Rostbuben (Rustjack Scavengers)
 | Schrottdieb | `junk_snatcher` | Gewoehnlich | lauert im Schrotthaufen, springt, wirft Schrott |
 | Spaeher | `lookout` | Spezialist | haelt Abstand, wirft Signalkristalle, legt Fallen, alarmiert |
 | Kesselbrecher | `boiler_bruiser` | Elite | Kesselschlag, Kesselramme (danach sofort Abdampf: seitlich weg, dann in den Ruecken), Abdampf; Signatur Ueberdruckgebruell |
-| Schrottbaron | `scrap_baron` | Boss | Kanone, Schrottmagnet in Kesselbruch; Signatur Ueberdruck; Phasen bei 66 % und 33 % |
+| Viktor Brasshand, Schrottbaron | `scrap_baron` | Boss | Kanone, Schrottmagnet in Kesselbruch; Signatur Ueberdruck; Phasen bei 66 % und 33 % |
 
 **Moorzirkel (Mirebound Circle)**, Verlangsamung und Nachwachsen:
 
@@ -55,7 +57,7 @@ Alle sechs Fraktionen (24 Gegner) sind fertig. **Rostbuben (Rustjack Scavengers)
 | Mooskappling | `mossling` | Gewoehnlich | lauert als Moospolster, springt, Sporenstoss hinterlaesst einen Pfuhl |
 | Schilfgaenger | `reedwalker` | Spezialist | haelt Abstand, Irrlichter und Schlickwuerfe, Wurzelschlingen, segnet verletzte Verbuendete |
 | Moorwaechter | `bog_guardian` | Elite | Moorstampfer, Sumpfatem, Schlammwelle (Ring, zieht heran: dicht dran oder ganz weg); Signatur Wurzelschlaf (heilt sich gepanzert) |
-| Moorhueter | `mire_warden` | Boss | Irrlichtfaecher (sieben langsame Lichter, durch die Luecken), Wurzelgriff in Moorfaust, ruft Kapplinge; Signaturen Wurzelflut und Herz des Moores; Phasen bei 70 % und 35 % |
+| Thorne, Moorhueter | `mire_warden` | Boss | Irrlichtfaecher (sieben langsame Lichter, durch die Luecken), Wurzelgriff in Moorfaust, ruft Kapplinge; Signaturen Wurzelflut und Herz des Moores; Phasen bei 70 % und 35 % |
 
 Alle vier wachsen nach, wenn sie einige Sekunden nicht getroffen werden, und heilen in ihren eigenen Pfuehlen: Gegner
 herauslocken und dranbleiben.
@@ -67,7 +69,7 @@ herauslocken und dranbleiben.
 | Aschenkriecher | `ash_crawler` | Gewoehnlich | vierbeiniger Kessel: Rammstoss, Glutstoss mit Glutlache, Kesselsprung |
 | Patrouillenautomat | `patrol_automaton` | Spezialist | haelt Abstand, Glutbolzen und Salven, Kohleminen, Werksalarm |
 | Hochofenkoloss | `furnace_colossus` | Elite | Schlackenstampfer, Glutschneise (die Bahn brennt nach); Signatur Hochofenatem |
-| Schmiedeherr | `forge_overlord` | Boss | Ambosshieb, Glutregen, Herzfeuer, Ring des Schmiedefeuers, ruft Kriecher; Signatur Kernentladung; Phasen bei 66 % und 33 % |
+| Ignivar, Schmiedeherr | `forge_overlord` | Boss | Ambosshieb, Glutregen, Herzfeuer, Ring des Schmiedefeuers, ruft Kriecher; Signatur Kernentladung; Phasen bei 66 % und 33 % |
 
 Ihre Panzerung schluckt Schaden von vorn: in den Ruecken gehen oder warten. Jeder Angriff heizt den Kessel auf (oranger
 Balken). Ist er voll, steht der Gegner einige Sekunden still, die Panzerung offen, und nimmt deutlich mehr Schaden. Der
@@ -80,7 +82,7 @@ Schmiedeherr entlaedt danach seinen Kern: rechtzeitig weglaufen.
 | Akolyth | `covenant_acolyte` | Gewoehnlich | haelt Abstand, Seelenpfeile, Trauerlaterne mit Fluchlache, Schutzgebet |
 | Schattenritter | `shadow_knight` | Spezialist | Schattenklinge, Schattensprung, Fluchsiegel (Fallen), Seelenernte |
 | Bundwaechter | `covenant_sentinel` | Elite | Kolben, Schildstoss, Schutzwall, Sternsturm (fuenf Sterne fallen); Signatur Bannkreis |
-| Erzbischof des Bundes | `covenant_archon` | Boss | Laternenstrahl und -regen, Fluchwelle, Bundessegen, ruft Akolythen; Signatur Letztes Urteil; Phasen bei 68 % und 35 % |
+| Vesper, Erzbischof des Bundes | `covenant_archon` | Boss | Laternenstrahl und -regen, Fluchwelle, Bundessegen, ruft Akolythen; Signatur Letztes Urteil; Phasen bei 68 % und 35 % |
 
 Ihre Angriffe legen **Fluchmale** auf (violette Rauten ueber dem Lebensbalken): jedes Mal zehrt am Leben und laesst mehr
 Schaden durch, das fuenfte entlaedt sich mit einem Schlag. Male vergehen, wenn eine Weile keines dazukommt, wenn ihr
@@ -96,7 +98,7 @@ aus: Barriere brechen oder weglaufen.
 | Deckmatrose | `sky_deckhand` | Gewoehnlich | Tauhieb, Enterhaken zieht heran, setzt mit einem Sprung ueber den Helden in seinen Ruecken |
 | Gleiterspaeher | `glider_scout` | Spezialist | hebt ab, Blendkugeln, Bombenteppich und Sturzflug aus der Luft, springt am Boden zurueck |
 | Entergardist | `boarding_guard` | Elite | Kolbenfaust, Entersprung (landet und schlaegt nach), ruft Matrosen in Frachtkapseln; Signatur Deckbrecher |
-| Korsarenadmiral | `corsair_admiral` | Boss | Sphaerenhieb, Windschritt, Luftlandung, Fliegerstaffel; Signaturen Breitseite und Sturmanker; Phasen bei 66 % und 33 % |
+| Valcrest, Korsarenadmiral | `corsair_admiral` | Boss | Sphaerenhieb, Windschritt, Luftlandung, Fliegerstaffel; Signaturen Breitseite und Sturmanker; Phasen bei 66 % und 33 % |
 
 Der **Gleiter** schwebt gut zwei Meter hoch: Geschosse und Flaechen treffen ihn, Nahkampf nur im Sprung. Genug Schaden im
 Flug oder eine Betaeubung laesst ihn abstuerzen, dann liegt er einige Sekunden offen und nimmt mehr Schaden. **Kapseln** und
@@ -110,7 +112,7 @@ je Rufer).
 | Zeitirrlicht | `time_wisp` | Gewoehnlich | schwebender Ringkoerper: Zeitsplitter, Nachhall (schlaegt zweimal ein), flackert auf Abstand |
 | Leerenwaechter | `void_sentinel` | Spezialist | Barriere, Phasenschritt hinter den Helden mit Leerenstoss, Sekundenfaecher, Zeitblase |
 | Zeitgolem | `time_golem` | Elite | Barriere, Stundenfaust, Zeitstrom (die Bahn schlaegt zweimal), Rueckspulung; Signatur Echoschlag (dreimal dieselbe Stelle) |
-| Monarch der Chronophagen | `chronophage_monarch` | Boss | Zeigerhieb, Teleport, Glockenschlag, Stillstand, ruft Irrlichter; Signaturen Zeigersturz und Ungeschehen; Phasen bei 66 % und 33 % |
+| Eonaris, Monarch der Chronophagen | `chronophage_monarch` | Boss | Zeigerhieb, Teleport, Glockenschlag, Stillstand, ruft Irrlichter; Signaturen Zeigersturz und Ungeschehen; Phasen bei 66 % und 33 % |
 
 **Teleporte** zeigen ihren Ankunftsort als violetten Kreis. **Echos** schlagen an derselben Stelle noch einmal ein, der
 dunklere Kreis bleibt so lange stehen. In einem **Zeitfeld** laufen eigene Abklingzeiten langsamer (Anzeige ZEIT STOCKT) und
@@ -244,7 +246,10 @@ und `alarm`. `anim` bestimmt weiter Dauer und Schlagzeitpunkt, die Datei das Aus
   laufen von 0 bis 1, `sekunden` ist die Dauer eines Durchlaufs. `"schlag": false` laesst den Schlag weich ankommen.
 - Winkel in Grad, Wege in Metern. `stand` = tief, vor, seite, hoch, kreisel, becken; ein Kreisel endet bei 0 oder ganzen Umdrehungen.
 - Alle Bewegungen als Bildstreifen: `--gegner <gegner|fraktion> --gegner-animation streifen`.
-- Erscheinen, Taumeln und Tod teilen sich alle Gegner (`enemy_anim.cpp`).
+- Erscheinen und Taumeln teilen sich alle Gegner (`enemy_anim.cpp`).
+- Jeder Gegner stirbt auf seine Weise: `tod` mit `sekunden`, `aufschlag` (Zeiten harter Landungen), `umfang` (wie dick der Rumpf liegt) und den Spuren von oben, dazu
+  `knie` (Schenkel links, rechts, Knie links, rechts, gespreizt) und `gestalt` (breiter, hoeher, Glut oder negativ Frost, zerfallen, versunken in m). Die letzte Haltung bleibt.
+  Bild und Klang dazu: `assets/effects/deaths/<gegner>.json`. Ansehen: `--gegner all --gegner-animation todesstreifen`.
 
 ## Modelle
 
@@ -256,6 +261,10 @@ Alle Gegner stehen auf dem Koerper in `tools/blender/enemies/reference_body` (St
 wurde danach schlanker und kleiner; ein frischer Export aus `mm_charview` wuerde die Gegner schmaler machen. Der Sturmgolem ist auf dem
 neueren Koerper gebaut: `MM_REFERENCE_BODY=<verz>/b0.obj` (aus `mm_charview --archetype 0 --naked --body-obj <verz>/b0.obj`).
 
+Platz im Atlas (`unwrap`, `enemy_kit.py`): Gespiegelte Teile liegen auf demselben Feld, verdeckte Innenseiten bekommen ein Viertel der Schaerfe, der Kopf
+mehr als der Rest. Das Skript meldet, wie viel der Kachel genutzt ist. Feines Moos kommt aus `moss` (`mirebound_common.py`), Zierlinien, Zifferblatt und Kolben aus
+`inlay`, `dial` und `ram` (`chronophage_common.py`).
+
 Obergrenzen in Dreiecken. LOD0 baut `enemy_kit.py` fuenfmal so fein wie im Skript angegeben (`NEAR_DETAIL`), die fernen Stufen genau nach Skript:
 
 | | LOD0 | LOD1 | LOD2 |
@@ -263,27 +272,27 @@ Obergrenzen in Dreiecken. LOD0 baut `enemy_kit.py` fuenfmal so fein wie im Skrip
 | Schrottdieb | 90 000 | 6 500 | 1 800 |
 | Spaeher | 110 000 | 8 000 | 2 200 |
 | Kesselbrecher | 120 000 | 8 500 | 2 400 |
-| Schrottbaron | 140 000 | 9 500 | 2 800 |
+| Viktor Brasshand, Schrottbaron | 140 000 | 9 500 | 2 800 |
 | Mooskappling | 90 000 | 6 500 | 1 800 |
 | Schilfgaenger | 110 000 | 8 000 | 2 200 |
 | Moorwaechter | 125 000 | 8 800 | 2 500 |
-| Moorhueter | 150 000 | 10 000 | 3 000 |
+| Thorne, Moorhueter | 150 000 | 10 000 | 3 000 |
 | Aschenkriecher | 65 000 | 4 800 | 1 500 |
 | Patrouillenautomat | 90 000 | 6 500 | 2 000 |
 | Hochofenkoloss | 120 000 | 8 600 | 2 500 |
-| Schmiedeherr | 150 000 | 10 500 | 3 000 |
+| Ignivar, Schmiedeherr | 150 000 | 10 500 | 3 000 |
 | Akolyth | 90 000 | 6 500 | 1 800 |
 | Schattenritter | 110 000 | 8 000 | 2 200 |
 | Bundwaechter | 125 000 | 8 800 | 2 500 |
-| Erzbischof des Bundes | 150 000 | 10 500 | 3 000 |
+| Vesper, Erzbischof des Bundes | 150 000 | 10 500 | 3 000 |
 | Deckmatrose | 90 000 | 6 500 | 1 800 |
 | Gleiterspaeher | 110 000 | 8 000 | 2 200 |
 | Entergardist | 125 000 | 8 800 | 2 500 |
-| Korsarenadmiral | 150 000 | 10 500 | 3 000 |
+| Valcrest, Korsarenadmiral | 150 000 | 10 500 | 3 000 |
 | Zeitirrlicht | 39 500 | 3 600 | 1 200 |
 | Leerenwaechter | 110 000 | 8 000 | 2 200 |
 | Zeitgolem | 125 000 | 8 800 | 2 500 |
-| Monarch der Chronophagen | 150 000 | 10 500 | 3 000 |
+| Eonaris, Monarch der Chronophagen | 150 000 | 10 500 | 3 000 |
 
     python tools/blender/enemies/rustjack/scrap_baron.py
     MM_PREVIEW=<verz> ...   # nur Vorschau rendern, vor dem Backen ansehen

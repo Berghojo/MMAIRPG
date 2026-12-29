@@ -15,7 +15,7 @@ constexpr float PAUSE_BETWEEN_ROUNDS = 0.9f;
 constexpr float LONGEST_ROUND = 5.0f;
 constexpr float NEVER_REGENERATE = 1000.0f;
 constexpr float SWAY = 0.7f, SWAY_SPEED = 2.4f;
-constexpr int ATTACKER = 3;
+constexpr int ATTACKER = 3, FRAIL_IN_THE_LANE = 0;
 constexpr int DIFFERENT_LEADS = 5;
 constexpr float ATTACKER_LEAD = 0.09f;
 constexpr float DEADLY_BLOW_AFTER = 1.5f;
@@ -69,7 +69,7 @@ void TrainingArena::placeBody(int id, Vec2 at, float hp, float maxHp) {
 void TrainingArena::resetBodies() {
     const float further = ability().motion.mode == MotionMode::Grapple ? DUMMY_FOR_HOOK - DUMMY_AHEAD : 0.0f;
     for (size_t k = 0; k < targetCount_; ++k) {
-        placeBody(targets_[k], onGround(MARKS[k].ahead + (MARKS[k].ahead > 0 ? further : 0.0f), MARKS[k].aside), MARKS[k].hp, STURDY);
+        placeBody(targets_[k], onGround(MARKS[k].ahead + (MARKS[k].ahead > 0 ? further : 0.0f), MARKS[k].aside), int(k) == FRAIL_IN_THE_LANE && answers(TriggerEvent::MarkBurst) ? FRAIL : MARKS[k].hp, STURDY);
         sim_->find(targets_[k])->anim.yaw = yaw_ + (MARKS[k].ahead > 0 ? PI : 0.0f);
     }
     placeBody(ally_, onGround(ALLY_AHEAD, ALLY_ASIDE), ALLY_HEALTH * WOUNDED_SHARE, ALLY_HEALTH);
@@ -99,6 +99,12 @@ void TrainingArena::prepareConditions(SkillEffects& fx) {
     const bool vents = std::any_of(sk.triggers.begin(), sk.triggers.begin() + sk.triggerCount, [](const AbilityTrigger& t) { return t.effect == TriggerEffect::Vent; });
     performer().fx.pressure = vents ? MAX_PRESSURE : 0;
     performer().fx.pressureTime = LONG_ENOUGH;
+    if (answers(TriggerEvent::Severed)) fx.cuts = 1, fx.cutHarm = 1, fx.cutTime = LONG_ENOUGH, fx.cutBy = performer().id, fx.cutSlot = slot_, fx.cutFrom = sk.id, fx.cutBuild = sk.build;
+    const bool scatters = std::any_of(sk.triggers.begin(), sk.triggers.begin() + sk.triggerCount, [](const AbilityTrigger& t) { return t.effect == TriggerEffect::Scatter; });
+    SkillEffects& own = performer().fx;
+    own.petals = scatters || answers(TriggerEvent::PetalLost) ? MAX_PETALS : 0;
+    own.petalTime = LONG_ENOUGH, own.petalSlot = slot_, own.petalFrom = sk.id, own.petalBuild = sk.build;
+    performer().fx.gusts = sk.gale > 0 || answers(TriggerEvent::Gale) ? MAX_GUSTS : 0;
 }
 
 void TrainingArena::resetDummy() {
@@ -237,7 +243,8 @@ void TrainingArena::update(float dt) {
     carryHurled(dt);
     watch();
     roundTime_ += dt;
-    const bool busy = heating || endangered || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || performer().ride.active() || !sim_->projectiles().empty() || (std::any_of(sim_->zones().begin(), sim_->zones().end(), [](const AbilityZone& z) { return z.kind != ZoneKind::Wingman; }) && (waitForZones_ || roundTime_ < (answers(TriggerEvent::FieldCollapsed) ? 2 * LONGEST_ROUND : LONGEST_ROUND)));
+    const bool bleedsInSecret = sim_->find(targets_[0])->fx.cuts > 0;
+    const bool busy = heating || bleedsInSecret || endangered || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || performer().ride.active() || !sim_->projectiles().empty() || (std::any_of(sim_->zones().begin(), sim_->zones().end(), [](const AbilityZone& z) { return z.kind != ZoneKind::Wingman; }) && (waitForZones_ || roundTime_ < (answers(TriggerEvent::FieldCollapsed) ? 2 * LONGEST_ROUND : LONGEST_ROUND)));
     if (busy) return;
     rest_ += dt;
     if (rest_ >= PAUSE_BETWEEN_ROUNDS) beginRound();

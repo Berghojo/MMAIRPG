@@ -19,7 +19,7 @@ from mathutils.kdtree import KDTree
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import mm_kit as mk  # noqa: E402
 from mm_curved import curved_bmesh  # noqa: E402
-from mm_detail import SHELL_FACTOR, near  # noqa: E402
+from mm_detail import SHELL_FACTOR, near, round_segments  # noqa: E402
 
 from enemy_materials import MATERIALS, build_material  # noqa: E402
 
@@ -39,6 +39,11 @@ CLOTH = 0.012
 DRAPE_CLEARANCE = 0.5
 SHARP_DEGREES = 38.0
 BAKE_MARGIN = 6
+PATCH_GAP = 2.0
+PATCH_BEND = 70.0
+OPEN_VIEW = 0.25
+HIDDEN_SCALE = 0.25
+HEAD_SCALE = 1.35
 FAR = 2.0
 
 
@@ -62,6 +67,7 @@ class Figure:
         self.reshape(shape or {})
         self.parents = dict(PARENTS)
         self.pieces = []
+        self.far = set()
         for bone, (x, z) in COAT_BONES.items():
             self.joint(bone, "pelvis", self.joints["pelvis"] + Vector((x, -0.02, z)))
 
@@ -214,8 +220,11 @@ class Figure:
             out[i] /= total
         return out
 
-    def add(self, bm, material, bone=None, mirror=False, max_lod=2, weights=None):
-        """bone: rigid on that bone; None: weights of the nearest body; weights: callable(point) -> {bone: w}."""
+    def add(self, bm, material, bone=None, mirror=False, max_lod=2, weights=None, far=False):
+        """bone: rigid on that bone; None: weights of the nearest body; weights: callable(point) -> {bone: w}.
+        `far`: a plain stand-in that only the cheaper levels show."""
+        if far:
+            self.far.add(len(self.pieces))
         pieces = bm if isinstance(bm, list) else [bm]
         bm = mk.merge(pieces)
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
@@ -301,8 +310,9 @@ class Figure:
         self.add(mk.shell(at, nu, nv, thickness), material, bone, mirror, max_lod, weights)
 
     def skirt(self, material, top, hem, angles, nu=40, nv=7, lift=0.012, flare=0.10, folds=9, fold_depth=0.018,
-              thickness=0.006, jag=None, max_lod=2, stiff=0.0):
-        """Cloth hanging from the waist to `hem` (height, or a function of the angle): over hips and thighs, with folds."""
+              thickness=0.006, jag=None, max_lod=2, stiff=0.0, settled=False):
+        """Cloth hanging from the waist to `hem` (height, or a function of the angle): over hips and thighs, with folds.
+        `settled` lets it fall in the cloth solver instead of cutting the folds in; a surface(u, v) takes the place of the cut."""
         axis = self.torso()
         hem_at = hem if callable(hem) else (lambda a: hem)
         cache = {}
@@ -325,12 +335,18 @@ class Figure:
                 centre = Vector((0, y, axis[0].z))
                 radius = (hit - centre).length if y > self.joints["shin_l"].y - 0.12 else 0.0
                 reach = max(reach, min(radius, 0.42) + lift)
-                wave = fold_depth * v * math.cos(folds * angle)
+                wave = 0.0 if settled else fold_depth * v * math.cos(folds * angle)
                 points.append((centre + direction * (reach + flare * v ** 1.4 + wave), direction))
             cache[i] = points
             return points
 
-        self.add(mk.shell(lambda u, v: column(round(u * columns))[round(v * rows)], nu, nv, thickness), material,
+        surface = lambda u, v: column(round(u * columns))[round(v * rows)]  # noqa: E731
+        if callable(settled):
+            surface, nu, nv = settled, max(3, round(nu * 1.5)), 20
+        elif settled:
+            from true_form import hung_between
+            surface, nu, nv = hung_between([[p for p, _ in column(i)] for i in range(columns + 1)], 1.6 * fold_depth, Vector((0, (top + hem_at(angles[0])) / 2, axis[0].z)), nu, nv)
+        self.add(mk.shell(surface, nu, nv, thickness), material,
                  weights=lambda p: self.coat_weights(p, top, stiff), max_lod=max_lod)
 
     def coat_weights(self, p, top, stiff=0.0):
@@ -349,6 +365,7 @@ class Prop(Figure):
     def __init__(self, name):
         self.name = name
         self.pieces = []
+        self.far = set()
         self.parents, self.joints, self.rot = {"root": None}, {"root": Vector()}, {"root": Matrix.Identity(3)}
 
     def put(self, bm, material, max_lod=2):
@@ -391,6 +408,7 @@ def ellipsoid(centre, radii, segments=14, rings=8, matrix=None):
 
 def tapered(path, radii, segments, squash=1.0):
     """A tube along `path` whose radius changes per point (tail, claw, horn, finger)."""
+    segments = round_segments(segments, max(radii))
     bm = bmesh.new()
     pts = [Vector(p) for p in path]
     loops = []
@@ -463,11 +481,11 @@ def valve_wheel(radius, matrix, spokes=5, thick=0.011):
 # ---- assembly, LODs, bake, export --------------------------------------------------------------------------------------
 
 
-def assemble(fig, lod):
+def assemble(fig, lod, stand_ins=True):
     verts, faces, mats, infl, uvs = [], [], [], [], []
     names = []
-    for points, piece_faces, material, influence, max_lod, uv in fig.pieces:
-        if lod > max_lod:
+    for number, (points, piece_faces, material, influence, max_lod, uv) in enumerate(fig.pieces):
+        if lod > max_lod or (number in fig.far and not stand_ins):
             continue
         if material not in names:
             names.append(material)
@@ -504,20 +522,149 @@ def activate(obj):
     bpy.context.view_layer.objects.active = obj
 
 
-def unwrap(obj, tile):
+def twin_pieces(fig):
+    """Index of every piece that is the mirror image of the one before it: both sides share one patch of the atlas."""
+    return {i + 1 for i, (one, other) in enumerate(zip(fig.pieces, fig.pieces[1:]))
+            if len(one[0]) == len(other[0]) and np.array_equal(other[0], one[0] * np.array([-1, 1, 1])) and np.abs(one[0][:, 0]).max() > 1e-6}
+
+
+def openness(obj, chosen):
+    """How far a face can look before it meets another surface, 0 (inside of a plate) to 1 (outer skin)."""
+    mesh = obj.data
+    tree = BVHTree.FromPolygons([v.co for v in mesh.vertices], [tuple(p.vertices) for p in mesh.polygons])
+    out = np.ones(len(mesh.polygons))
+    for i in chosen:
+        polygon = mesh.polygons[i]
+        normal = polygon.normal
+        if normal.length < 0.5:
+            continue
+        side = normal.orthogonal().normalized()
+        other = normal.cross(side)
+        seen = 0.0
+        for lean in (Vector(), side, -side, other, -other):
+            hit = tree.ray_cast(polygon.center + normal * 0.0015, (normal + lean * 0.9).normalized(), OPEN_VIEW)
+            seen += 1.0 if hit[0] is None else hit[3] / OPEN_VIEW
+        out[i] = seen / 5
+    return out
+
+
+def corner_uv(mesh):
+    uv = np.empty(len(mesh.loops) * 2)
+    mesh.uv_layers["atlas"].data.foreach_get("uv", uv)
+    return uv.reshape(-1, 2)
+
+
+def patches(owner, vertex, uv):
+    """Patch number of every polygon: polygons sharing a vertex at the same place of the atlas belong together."""
+    _, spot = np.unique(np.column_stack([vertex, np.round(uv * 1e6)]).astype(np.int64), axis=0, return_inverse=True)
+    spot = spot.reshape(-1)
+    label = np.arange(owner.max() + 1)
+    while True:
+        lowest = np.full(spot.max() + 1, len(label))
+        np.minimum.at(lowest, spot, label[owner])
+        smaller = label.copy()
+        np.minimum.at(smaller, owner, lowest[spot])
+        smaller = smaller[smaller]
+        if np.array_equal(smaller, label):
+            return label
+        label = smaller
+
+
+def scale_islands(fig, obj, chosen):
+    """Hidden faces get few texels, the head gets more than the rest."""
+    mesh = obj.data
+    count = len(mesh.polygons)
+    seen, area, sides = openness(obj, chosen), np.empty(count), np.empty(count, dtype=np.int32)
+    mesh.polygons.foreach_get("area", area)
+    mesh.polygons.foreach_get("loop_total", sides)
+    vertex = np.empty(len(mesh.loops), dtype=np.int32)
+    mesh.loops.foreach_get("vertex_index", vertex)
+    owner, uv = np.repeat(np.arange(count), sides), corner_uv(mesh)
+    patch = patches(owner, vertex, uv)
+    view = np.bincount(patch, area * seen, count) / np.maximum(np.bincount(patch, area, count), 1e-12)
+    scale = np.array([HIDDEN_SCALE + (1 - HIDDEN_SCALE) * smooth(0.10, 0.50, v) for v in view])[patch]
+    on_head = np.concatenate([np.full(len(faces), influence[0].get("head", 0.0) > 0.5) for _, faces, _, influence, _, _ in fig.pieces])
+    scale[on_head] *= HEAD_SCALE
+    mesh.uv_layers["atlas"].data.foreach_set("uv", (uv * scale[owner][:, None]).ravel())
+
+
+def unwrap(fig, obj, tile, tile_pixels):
+    """One patch per outer surface, sized by what can be seen of it; mirrored pieces lie on the same patch."""
+    twins, chosen, copies, stand_ins, at = twin_pieces(fig), [], [], [], 0
+    for i, piece in enumerate(fig.pieces):
+        count = len(piece[1])
+        if i in fig.far:
+            stand_ins.append((at, count))
+        elif i in twins:
+            copies.append((at, count))
+        else:
+            chosen.extend(range(at, at + count))
+        at += count
     activate(obj)
-    obj.data.uv_layers.active = obj.data.uv_layers["atlas"]
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.0035, area_weight=0.2, correct_aspect=False)
+    mesh = obj.data
+    mesh.uv_layers.active = mesh.uv_layers["atlas"]
+    pick = np.zeros(len(mesh.polygons), dtype=bool)
+    pick[chosen] = True
+
+    def select():
+        mesh.vertices.foreach_set("select", np.zeros(len(mesh.vertices), dtype=bool))
+        mesh.edges.foreach_set("select", np.zeros(len(mesh.edges), dtype=bool))
+        mesh.polygons.foreach_set("select", pick)
+        mesh.update()
+        bpy.context.scene.tool_settings.use_uv_select_sync = False
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_mode(type="FACE")
+
+    select()
+    bpy.ops.uv.smart_project(angle_limit=math.radians(PATCH_BEND), island_margin=0.0, area_weight=0.2, correct_aspect=False, scale_to_bounds=False)
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.object.mode_set(mode="OBJECT")
+    scale_islands(fig, obj, chosen)
+    select()
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, rotate_method="CARDINAL", margin_method="ADD", margin=PATCH_GAP / tile_pixels, shape_method="CONCAVE")
     bpy.ops.object.mode_set(mode="OBJECT")
     size = 1.0 / ATLAS_TILES
     ox, oy = (tile % ATLAS_TILES) * size, (tile // ATLAS_TILES) * size
-    layer = obj.data.uv_layers["atlas"].data
-    uv = np.empty(len(layer) * 2)
-    layer.foreach_get("uv", uv)
-    uv = uv.reshape(-1, 2) * (size * 0.99) + np.array([ox + size * 0.005, oy + size * 0.005])
+    layer = mesh.uv_layers["atlas"].data
+    uv = corner_uv(mesh) * (size * 0.996) + np.array([ox + size * 0.002, oy + size * 0.002])
+    for start, count in copies:
+        for i in range(start, start + count):
+            theirs, ours = mesh.polygons[i - count].loop_indices, mesh.polygons[i].loop_indices
+            uv[list(ours)] = uv[list(reversed(theirs))]
+    for start, count in stand_ins:
+        borrow_patch(mesh, uv, pick, start, count)
     layer.foreach_set("uv", uv.ravel())
+    print(f"atlas: {atlas_use(uv, mesh, pick):.0%} of the tile used")
+
+
+def borrow_patch(mesh, uv, pick, start, count):
+    """Lays the faces of a stand-in small onto the largest painted face of the same material: nothing is baked for them."""
+    material = mesh.polygons[start].material_index
+
+    def spread(polygon):
+        ring = uv[list(polygon.loop_indices)]
+        after = np.roll(ring, -1, axis=0)
+        return abs((ring[:, 0] * after[:, 1] - ring[:, 1] * after[:, 0]).sum()) / 2
+
+    largest = max((p for p in mesh.polygons if pick[p.index] and p.material_index == material), key=spread)
+    centre, reach = uv[list(largest.loop_indices)].mean(axis=0), 0.2 * math.sqrt(spread(largest))
+    faces = [mesh.polygons[i] for i in range(start, start + count)]
+    points = np.array([mesh.vertices[v].co for f in faces for v in f.vertices])
+    points = (points - points.mean(axis=0)) / np.abs(points - points.mean(axis=0)).max()
+    flat = points @ np.array([[0.8, 0.1], [0.3, 0.7], [-0.5, 0.6]])
+    uv[[loop for f in faces for loop in f.loop_indices]] = centre + flat * reach
+
+
+def atlas_use(uv, mesh, pick):
+    total = 0.0
+    for polygon in mesh.polygons:
+        if pick[polygon.index]:
+            ring = uv[list(polygon.loop_indices)]
+            after = np.roll(ring, -1, axis=0)
+            total += abs((ring[:, 0] * after[:, 1] - ring[:, 1] * after[:, 0]).sum()) / 2
+    return total * ATLAS_TILES ** 2
 
 
 def reduced(source, fig, lod, target):
@@ -526,9 +673,9 @@ def reduced(source, fig, lod, target):
     obj.data = source.data.copy()
     obj.name = obj.data.name = f"{fig.name}@{lod}"
     bpy.context.scene.collection.objects.link(obj)
-    keep, at = [], 0
-    for _, piece_faces, _, _, max_lod, _ in fig.pieces:
-        keep.extend([max_lod >= lod] * len(piece_faces))
+    keep = []
+    for number, (_, piece_faces, _, _, max_lod, _) in enumerate(fig.pieces):
+        keep.extend([max_lod >= lod and (lod > 0 or number not in fig.far)] * len(piece_faces))
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bm.faces.ensure_lookup_table()
@@ -743,7 +890,7 @@ def preview(obj, path, height, yaws=(0, 35, 180), pixels=560):
 
 def finish(fig, tile, budgets, prefix="rustjack", tile_pixels=1024, folder_name="rustjack", kind="enemies"):
     """MM_PREVIEW=<dir>: only render the turntable. Otherwise bake, cut LODs and write .glb and .blend."""
-    source = assemble(fig, 0)
+    source = assemble(fig, 0, stand_ins=not os.environ.get("MM_PREVIEW"))
     height = max(v.co.y for v in source.data.vertices)
     print(f"{fig.name}: {sum(len(p.vertices) - 2 for p in source.data.polygons)} triangles, {height:.2f} m")
     if os.environ.get("MM_PREVIEW"):
@@ -752,7 +899,7 @@ def finish(fig, tile, budgets, prefix="rustjack", tile_pixels=1024, folder_name=
     root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
     folder = os.path.join(root, "assets", "models", kind, folder_name)
     os.makedirs(folder, exist_ok=True)
-    unwrap(source, tile)
+    unwrap(fig, source, tile, tile_pixels)
     budgets = (budgets[0] * NEAR_DETAIL, *budgets[1:])
     lods = [reduced(source, fig, lod, budgets[lod]) for lod in range(LODS)]
     bpy.data.objects.remove(source)

@@ -43,6 +43,7 @@ void WorldSim::beginTrial(const DistrictDef& def) {
         return;
     }
     const auto [event, site] = open[size_t(rng_.intRange(0, int(open.size()) - 1))];
+    colossus_.trialWon.reset();
     colossus_.trialEvent = beginEvent(event, site, -1, EncounterZone::Active);
     colossus_.pause = std::max(colossus_.pause, TRIAL_WARNING);
 }
@@ -59,6 +60,7 @@ void WorldSim::concludeTrial(bool won) {
     Actor* boss = find(colossus_.body);
     if (!boss) return;
     colossus_.trialEvent = 0;
+    colossus_.trialWon = won;
     e.trial = false;
     e.route.halt = 0;
     const int body = colossus_.body;
@@ -81,7 +83,7 @@ bool WorldSim::trialErrand(Actor& a, Intent& in) {
     const ObjectiveGuide guide = guideThroughEvent(*this, *trial, a);
     if (guide.urgent) return false;
     const float reach = guide.ring > 0 ? guide.ring * AT_TASK : ON_THE_SPOT;
-    in.interact = nearbyValve(a.anim.pos) != 0;
+    in.interact = nearbyHandle(a.anim.pos).has_value();
     const float away = length(flat(a.anim.pos) - guide.at);
     if (away > reach) in.move = botMove(a, guide.at, ON_THE_SPOT);
     in.sprint = away > 2.0f * reach + 4.0f;

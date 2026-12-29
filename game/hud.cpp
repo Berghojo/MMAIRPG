@@ -75,12 +75,13 @@ void Game::showUi(const std::string& which) {
     }
     if (which.rfind("entwicklung", 0) == 0) {
         openEvolution();
-        int slot = 1;
+        int slot = 1, pointed = -1;
         WebView view;
-        std::sscanf(which.c_str(), "entwicklung,%d,%f,%f,%f", &slot, &view.x, &view.y, &view.zoom);
+        std::sscanf(which.c_str(), "entwicklung,%d,%f,%f,%f,%d", &slot, &view.x, &view.y, &view.zoom, &pointed);
         evolutionMenu_.selectSlot(slot - 1);
         evolutionMenu_.moveWeb(view);
         evolutionMenu_.plan(opts_.evolution, sim_->progress().evolution, sim_->progress().level);
+        if (pointed >= 0 && pointed < EVOLUTION_NODES) pointAtNode({pointed});
         showPlannedAbility();
         return;
     }
@@ -143,8 +144,11 @@ void Game::drawHud(int w, int h) {
         drawEvolution(w, h);
     } else if (entranceShown() && !menu_.open()) {
         drawEntrance(K, w, h);
+    } else if (bossIntro_.watching && !menu_.open()) {
+        drawBossIntro(K, w, h);
     } else if (hudVisible_ && !lookMenu_.isOpen()) {
         ensureSkillIcons(hudScale());  // skill bar and group panel
+        drawBoundaryWarning(K, w, h);
         drawTargetHud(K, w, h);
         drawCrosshair(K, w, h);
         drawInstanceHud(K, w, h);
@@ -160,14 +164,13 @@ void Game::drawHud(int w, int h) {
         if (!windowOpen) {
             minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get(), pins());
             const MinimapLayout L = minimapLayout(hudScale(), w);
-            const std::string zone = sim_->run().active ? dungeon_.name : std::string(map_.info().name);
+            const std::string zone = proving_ ? "Testarena" : sim_->run().active ? dungeon_.name : std::string(map_.info().name);
             K.text(zone, L.cx, L.bottom + 9 * u, K.title(15, hud::TEXT).at(Align::Center));
             const int mins = int(hours_ * 60) % (24 * 60);
             K.text(fmt("%02d:%02d", mins / 60, mins % 60), L.cx, L.bottom + 31 * u, K.body(13, hud::DIM).at(Align::Center));
         }
         if (!sim_->run().active && !arena_) allyView_.drawLabels(*sim_, camera_, K);
-        if (crowd_ && npcsPopulated_ && crowd_->ready() && !sim_->run().active) crowd_->drawBarks(*npcs_, camera_, K);
-        if (!arena_) drawSpeech(K), drawTitanSpeech(K, w, h);
+        if (!arena_) drawTitanSpeech(K, w, h);
 
         // ---- AUDIO: mute / volume toast (bottom right)
         if (muted_ || volumeShown_ > 0) {

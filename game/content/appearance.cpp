@@ -48,10 +48,12 @@ constexpr Swatch SKIN_HUMAN[] = {{0.925f, 0.812f, 0.745f}, {0.878f, 0.742f, 0.65
                                  {0.299f, 0.196f, 0.156f}, {0.218f, 0.144f, 0.118f}, {0.7f, 0.68f, 0.63f},     {0.55f, 0.58f, 0.55f}};
 constexpr Swatch FUR[] = {{0.4f, 0.36f, 0.32f}, {0.13f, 0.12f, 0.11f}, {0.86f, 0.84f, 0.79f}, {0.66f, 0.55f, 0.4f}, {0.5f, 0.3f, 0.18f},
                           {0.36f, 0.38f, 0.4f}, {0.78f, 0.7f, 0.56f},  {0.25f, 0.18f, 0.13f}};
-constexpr Swatch PLATING[] = {{0.52f, 0.39f, 0.23f}, {0.56f, 0.34f, 0.24f}, {0.2f, 0.2f, 0.21f},  {0.38f, 0.4f, 0.43f},
+constexpr Swatch PLATING[] = {{0.74f, 0.58f, 0.40f}, {0.56f, 0.34f, 0.24f}, {0.2f, 0.2f, 0.21f},  {0.38f, 0.4f, 0.43f},
                               {0.62f, 0.63f, 0.65f}, {0.35f, 0.55f, 0.48f}, {0.5f, 0.12f, 0.1f}, {0.8f, 0.76f, 0.66f}};
 constexpr Swatch SW_EYES[] = {{0.42f, 0.5f, 0.58f}, {0.24f, 0.4f, 0.62f}, {0.3f, 0.5f, 0.3f}, {0.45f, 0.4f, 0.22f}, {0.50f, 0.34f, 0.20f},
-                           {0.16f, 0.1f, 0.07f}, {0.75f, 0.5f, 0.15f}, {0.45f, 0.3f, 0.6f}, {0.7f, 0.82f, 0.88f}, {0.65f, 0.12f, 0.1f}};
+                           {0.16f, 0.1f, 0.07f}, {0.75f, 0.5f, 0.15f}, {0.45f, 0.3f, 0.6f}, {0.7f, 0.82f, 0.88f}, {0.65f, 0.12f, 0.1f}, {0.45f, 0.52f, 0.42f},
+                           {0.52f, 0.72f, 0.86f}, {0.55f, 0.44f, 0.76f}, {0.36f, 0.60f, 0.45f}, {0.36f, 0.64f, 0.65f}, {0.78f, 0.60f, 0.32f}};
+constexpr int SILVER_HAIR = 11, SILVER_METAL = 2, GREEN_GLOW = 2;
 constexpr float HAIR_ROUGHNESS = 0.34f;
 constexpr float BROW_SOFTNESS_TOWARDS_HAIR = 1.4f;
 constexpr float HAIR_RELIEF_DEPTH = 0.8f;
@@ -234,7 +236,7 @@ Weapon Appearance::weapon() const { return item(EQ_WEAPON) ? Weapon(itemInfo(ite
 Offhand Appearance::offhand() const { return item(EQ_OFFHAND) ? Offhand(itemInfo(item(EQ_OFFHAND)).piece) : Offhand::None; }
 
 float Appearance::heightScale() const {
-    constexpr float STATURE_OF_SHORTER_TORSO = 1.045f;
+    constexpr float STATURE_OF_SHORTER_TORSO = 1.10f;
     // MakeHuman bodies are fitted to the rig's hip height, which makes the feminine base mesh (shorter legs
     // relative to its stature) about 1.82 m against 1.76 m for the masculine one: scale it back to ~1.69 m
     const float fem = std::clamp((s(SL_BUILD) - 0.2f) / 0.6f, 0.0f, 1.0f);
@@ -604,18 +606,19 @@ Appearance nakedAppearance(Species s, bool feminine) {
     switch (s) {
         case Species::Elf:
             styled(Hair::Long, FacialHair::None);
-            coloured(2, 2, 17);
+            if (feminine) coloured(1, VIOLET_EYES, SILVER_HAIR), a.colours[C_METAL] = SILVER_METAL, a.colours[C_GLOW] = GREEN_GLOW;
+            else coloured(2, EMERALD_EYES, 17);
             break;
         case Species::Dwarf:
             styled(Hair::Braid, FacialHair::BraidedBeard);
-            coloured(3, 4, 6);
+            coloured(3, feminine ? EMERALD_EYES : GOLDEN_EYES, 6);
             a.set(SL_MUSCLE, feminine ? 0.72f : 0.95f), a.set(SL_WEIGHT, 0.45f);
             break;
         case Species::Ratfolk: coloured(0, 6, 2); break;
         case Species::Automaton: a.colours[C_EYES] = AMBER_EYES; break;
         case Species::Human:
-            styled(feminine ? Hair::Tied : Hair::SweptBack, FacialHair::ShortBeard);
-            coloured(4, 4, 2);
+            styled(feminine ? Hair::Long : Hair::SweptBack, FacialHair::ShortBeard);
+            coloured(4, ICE_BLUE_EYES, 2);
             break;
         default: break;
     }
@@ -707,19 +710,21 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     if (sp == Species::Automaton) {
         const int k = a.colours[C_SKIN];
         const bool enamel = k >= 6, patina = k == 5;
-        m[SKIN] = {colour(C_SKIN), enamel ? 0.32f : patina ? 0.7f : 0.42f, enamel ? 0.0f : patina ? 0.35f : 1.0f, 0, 2};
+        m[SKIN] = {colour(C_SKIN), enamel ? 0.32f : patina ? 0.7f : 0.34f, enamel ? 0.0f : patina ? 0.35f : 1.0f, 0, 2};
         m[FLESH] = {srgb({0.20f, 0.175f, 0.16f}), 0.7f, 0, 0, 3};  // rubber hoses, joint boots
     } else if (sp == Species::Ratfolk) {
         m[SKIN] = {colour(C_SKIN), 0.8f, 0, 0, 11};
         m[SKIN].detailLayer = feminineSkin(a) ? 0 : 1;
-        m[SKIN].hideUnderwear = a.equipment[EQ_TOP] != 0 && a.equipment[EQ_TROUSERS] != 0;
+        m[SKIN].hideTop = a.equipment[EQ_TOP] != 0;
+        m[SKIN].hideShorts = a.equipment[EQ_TROUSERS] != 0;
         m[SKIN].muscleRelief = muscleDefinition(a);
         m[FLESH] = {srgb({0.8f, 0.56f, 0.54f}), 0.55f, 0, 0, 4};   // ears, paws, tail
     } else {
         m[SKIN] = {colour(C_SKIN), 0.52f, 0, 0, 4};
         m[FLESH] = m[SKIN];
         m[SKIN].detailLayer = feminineSkin(a) ? 0 : 1;
-        m[SKIN].hideUnderwear = a.equipment[EQ_TOP] != 0 && a.equipment[EQ_TROUSERS] != 0;
+        m[SKIN].hideTop = a.equipment[EQ_TOP] != 0;
+        m[SKIN].hideShorts = a.equipment[EQ_TROUSERS] != 0;
         m[SKIN].muscleRelief = muscleDefinition(a);
         m[SKIN].brows = 0.15f + 0.95f * a.s(SL_BROWS);
         const Vec3 visibleOnFairHair = colour(C_HAIR) * 0.33f + srgb({0.12f, 0.09f, 0.07f}) * 0.35f;

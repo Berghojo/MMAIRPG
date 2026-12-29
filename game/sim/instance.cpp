@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "game/sim/radiation.hpp"
+#include "engine/render/ground_lane.hpp"
 #include "game/sim/world_sim.hpp"
 
 namespace game {
@@ -45,7 +46,12 @@ bool Telegraph::contains(Vec2 p) const {
     switch (shape) {
         case Circle: return r <= radius;
         case Ring: return r <= radius && r >= inner;
-        case Cone: return r <= radius && std::abs(angleDiff(yaw, std::atan2(d.x, d.y))) <= halfAngle;
+        case Cone: return r <= radius && std::abs(angleDiff(yaw, std::atan2(d.x, d.y))) <= halfAngle && r >= inner;
+        case Lane: {
+            const Vec2 axis{std::sin(yaw), std::cos(yaw)};
+            const float along = dot(d, axis);
+            return along >= inner && along <= radius && std::abs(dot(d, Vec2{axis.y, -axis.x}) - laneSway(along, inner, bend)) <= width;
+        }
     }
     return false;
 }
@@ -367,6 +373,8 @@ void WorldSim::updateTelegraphs(float dt) {
         t.time += dt;
         t.center = t.center + t.drift * dt;
         t.yaw += t.spin * dt;
+        t.swung += t.spin * dt;
+        if (t.swing > 0 && t.swung * t.spin > 0 && std::abs(t.swung) >= t.swing) t.spin = -t.spin;
         if (t.soak) continue;
         if (!t.animStarted && !t.heal && t.windup - t.time <= impact) {
             if (Actor* o = find(t.owner); o && o->alive()) {

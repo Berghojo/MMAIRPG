@@ -22,6 +22,6 @@ schon vom Autor nahtlos.
 
 ## Titanenthemen (KI-komponiert)
 
-`titan_<bezirk>.ogg` und `titan_<bezirk>_finale.ogg` hat [ACE-Step 1.5 XL Turbo](https://huggingface.co/ACE-Music/acestep-v15-xl-turbo-diffusers) komponiert
+`titan_<bezirk>.ogg` und `titan_<bezirk>_finale.ogg` hat [ACE-Step 1.5 XL SFT](https://huggingface.co/ACE-Music/acestep-v15-xl-sft-diffusers) komponiert
 (Modell MIT, die Musik darf laut Hersteller kommerziell genutzt werden), nur aus den Beschreibungen in `tools/music/titan_themes.py`, ohne fremde Vorlage.
 Verlangt ein Laden eine Angabe zu KI-Inhalten, gehoeren diese Stuecke hinein.

@@ -15,13 +15,8 @@ constexpr int TRACKER_MAX = 3;
 constexpr float VIEWING_DISTANCE = 16.0f;
 constexpr float MARKER_METRES = 60.0f;
 constexpr float MARKER_HEIGHT = 2.6f, PANEL_COLUMN = 340.0f, EDGE_MARKER_HEIGHT = 0.42f;
-constexpr float STACKED_REACH = 1.7f;
 constexpr float WAYPOINT_MARGIN = 95.0f, AT_EVENT_METRES = 30.0f;
-constexpr float RING_METRES = 45.0f, RING_LIFT = 0.15f;
-constexpr int RING_DOTS = 40;
 constexpr float INSTRUCTION_Y = 104.0f, INSTRUCTION_BELOW_ANNOUNCEMENT = 60.0f;
-constexpr const char* PROP_DIRECTORY = "models/env/kit/any/";
-constexpr const char* MODEL_DIRECTORY = "models/";
 
 struct Nearby {
     const WorldEvent* event;
@@ -36,11 +31,6 @@ std::vector<Nearby> nearestFirst(const WorldSim& sim, Vec2 hero) {
 }
 
 const char* labelOr(const std::string& label, const char* usual) { return label.empty() ? usual : label.c_str(); }
-
-std::string propPath(const std::string& prop) {
-    const bool elsewhere = prop.find('/') != std::string::npos;
-    return (elsewhere ? MODEL_DIRECTORY : PROP_DIRECTORY) + prop + ".glb";
-}
 
 std::string progressText(const WorldEvent& e, const EventStage& stage) {
     char text[96];
@@ -73,6 +63,29 @@ Vec2 warningSpot(const Camera& camera, Vec3 at, float margin, float panels) {
 bool losable(EventGoal goal) { return goal == EventGoal::Defend || goal == EventGoal::Escort; }
 }
 
+/** On the same level as the event, not on the roof next to it. */
+Vec2 Game::viewingSpot(Vec2 at) const {
+    constexpr int DIRECTIONS = 8;
+    constexpr float STEP = 1.0f, HIGHEST_STEP = 0.6f;
+    auto openTo = [&](Vec2 spot) {
+        const int steps = std::max(1, int(length(spot - at) / STEP));
+        float floor = sim_->floorAt(at);
+        for (int i = 1; i <= steps; ++i) {
+            const float next = sim_->floorAt(at + (spot - at) * (float(i) / float(steps)));
+            if (std::abs(next - floor) > HIGHEST_STEP) return false;
+            floor = next;
+        }
+        return true;
+    };
+    for (const float distance : {VIEWING_DISTANCE, VIEWING_DISTANCE * 0.6f})
+        for (int k = 0; k < DIRECTIONS; ++k) {
+            const float angle = PI + 2 * PI * float(k) / float(DIRECTIONS);
+            const Vec2 spot = sim_->findSpawn(at.x + std::sin(angle) * distance, at.y + std::cos(angle) * distance);
+            if (openTo(spot) && length(spot - at) < VIEWING_DISTANCE * 1.3f) return spot;
+        }
+    return at;
+}
+
 bool Game::startEventNearby(const std::string& id) {
     const EventCatalog* catalog = sim_->eventDefs();
     const int def = catalog ? catalog->index(id) : -1;
@@ -83,39 +96,12 @@ bool Game::startEventNearby(const std::string& id) {
     const EventDef& event = catalog->events[size_t(def)];
     if (event.sites.empty() && !district) return false;
     const Vec2 at = event.sites.empty() ? district->structures[size_t(site)].yard.at : event.sites[size_t(site)].at;
-    const Vec2 spot = sim_->findSpawn(at.x, at.y - VIEWING_DISTANCE);
+    const Vec2 spot = viewingSpot(at);
     p.anim.pos = {spot.x, sim_->floorAt(spot), spot.y};
-    p.anim.yaw = 0;
+    p.anim.yaw = std::atan2(at.x - spot.x, at.y - spot.y);
     camFocus_ = p.anim.pos;
     camYaw_ = p.anim.yaw + PI;
     return sim_->startEvent(def, site) != 0;
-}
-
-void Game::submitEventProps() {
-    const EventCatalog* catalog = sim_->eventDefs();
-    if (!catalog || sim_->run().active) return;
-    for (const WorldEvent& e : sim_->worldEvents()) {
-        const EventDef& def = catalog->events[size_t(e.def)];
-        if (def.prop.empty()) continue;
-        const EventSite& site = sim_->eventSite(e);
-        const std::string path = propPath(def.prop);
-        auto place = [&](Vec2 at, float yaw) { submitModel(path, {at.x, sim_->floorAt(at), at.y}, yaw, 1.0f); };
-        const EventGoal goal = def.stages[size_t(e.stage)].goal;
-        if (goal == EventGoal::Chase || goal == EventGoal::Hunt) continue;
-        if (goal == EventGoal::Collect || goal == EventGoal::Work || goal == EventGoal::Deliver) {
-            for (size_t i = 0; i < e.items.size(); ++i)
-                if (!e.turned[i]) place(e.items[i], float(i));
-                else if (goal == EventGoal::Deliver) place(sim_->eventFocus(e) + Vec2{std::sin(float(i) * 2.1f), std::cos(float(i) * 2.1f)} * STACKED_REACH, float(i));
-        } else if (goal == EventGoal::Hold || goal == EventGoal::Jump) {
-            place(sim_->eventFocus(e), 0);
-        } else if (!site.path.empty()) {
-            const Vec2 at = sim_->eventFocus(e);
-            const Vec2 heading = site.at + site.path.back() - at;
-            place(at, std::atan2(heading.x, heading.y));
-        } else {
-            for (size_t i = 0; i < site.objectives.size(); ++i) place(sim_->eventObjective(e, i), 0);
-        }
-    }
 }
 
 void Game::drawEventMarkers(const hud::Kit& K) {
@@ -163,23 +149,28 @@ void Game::drawEventMarkers(const hud::Kit& K) {
                 if (const Actor* thief = sim_->find(id); thief && thief->alive()) mark({thief->anim.pos.x, thief->anim.pos.z}, labelOr(stage.marker, "DIEB"), hud::HOSTILE);
         }
     }
-    if (const int valve = sim_->nearbyValve(hero)) {
-        const auto event = std::find_if(sim_->worldEvents().begin(), sim_->worldEvents().end(), [&](const WorldEvent& e) { return e.id == valve; });
-        const EventStage& stage = catalog->events[size_t(event->def)].stages[size_t(event->stage)];
-        float sx, sy;
-        if (camera_.worldToScreen(hero + Vec3{0, 1.2f, 0}, sx, sy))
-            K.text(std::string("E  ") + labelOr(stage.action, "Ventil schliessen"), sx + 60 * u, sy, K.label(14, hud::STEAM).at(Align::Left, VAlign::Middle));
-    }
+    float sx, sy;
+    if (const std::string offer = handOffer(); !offer.empty() && camera_.worldToScreen(hero + Vec3{0, 1.2f, 0}, sx, sy))
+        K.text("E  " + offer, sx + 60 * u, sy, K.label(14, hud::STEAM).at(Align::Left, VAlign::Middle));
 }
 
-static std::string trialReport(const HordeTrial& trial) {
-    const std::string fallen = trial.falls > 0 ? "   " + std::to_string(trial.falls) + "x gefallen" : "";
-    if (trial.wave == 0 || trial.left() == 0) return std::to_string(trial.slain) + " besiegt in " + std::to_string(int(trial.time)) + " s" + fallen + "   Strg+H: naechste Horde";
-    return std::to_string(trial.left()) + " uebrig   " + std::to_string(trial.slain) + " besiegt   " + std::to_string(int(std::lround(trial.rate))) + " Schaden/s" + fallen;
+std::string Game::handOffer() const {
+    const std::optional<EventHandle> handle = sim_->nearbyHandle(sim_->player().anim.pos);
+    if (!handle) return {};
+    const auto event = std::find_if(sim_->worldEvents().begin(), sim_->worldEvents().end(), [&](const WorldEvent& e) { return e.id == handle->event; });
+    const EventStage& stage = sim_->eventDefs()->events[size_t(event->def)].stages[size_t(event->stage)];
+    switch (handle->kind) {
+        case HandWork::Turn: return labelOr(stage.action, "Ventil schliessen");
+        case HandWork::Help: return labelOr(stage.action, "Anpacken");
+        case HandWork::Gather: return labelOr(stage.action, "Mitnehmen");
+        case HandWork::Lift: return "Aufheben";
+        case HandWork::Mend: return "Flicken";
+    }
+    return {};
 }
 
 std::optional<Game::Guidance> Game::guidance() const {
-    if (const HordeTrial& trial = sim_->trial(); trial.active) return Guidance{"Testarena, Horde " + std::to_string(trial.wave), {trialReport(trial), "", trial.at}, hud::GOLD, 0};
+    if (proving_ && !colossusHudShown()) return Guidance{"Testarena", {arenaReport(), "", ProvingGround::CENTRE}, hud::GOLD, 0};
     const EventCatalog* catalog = sim_->eventDefs();
     const Actor& hero = sim_->player();
     if (!catalog || sim_->run().active || !hero.alive() || hero.anim.diving) return std::nullopt;
@@ -199,7 +190,6 @@ void Game::drawGuidance(const hud::Kit& K, int w, int h) {
     if (showcase_ >= 0 || heroMenu_.isOpen() || legendaryMenu_.isOpen()) return;
     const std::optional<Guidance> g = guidance();
     if (!g) return;
-    if (g->guide.ring > 0) drawGroundRing(K, g->guide.at, g->guide.ring, g->guide.urgent ? hud::HOSTILE : hud::STEAM);
     if (!g->guide.target.empty()) drawWaypoint(K, *g);
     if (!g->guide.instruction.empty()) drawInstruction(K, *g, w, h);
 }
@@ -225,17 +215,6 @@ void Game::drawWaypoint(const hud::Kit& K, const Guidance& g) {
     K.diamond(spot.x, spot.y, 18 * u, g.colour, packColor(0, 0, 0, 210));
     K.text(g.guide.target, spot.x, spot.y - 17 * u, K.label(13, g.colour).at(Align::Center, VAlign::Baseline));
     K.text(std::to_string(int(std::lround(distance))) + " m", spot.x, spot.y + 20 * u, K.label(12, hud::TEXT).at(Align::Center, VAlign::Middle));
-}
-
-void Game::drawGroundRing(const hud::Kit& K, Vec2 at, float radius, uint32_t colour) {
-    const Vec3 hero = sim_->player().anim.pos;
-    if (length(at - Vec2{hero.x, hero.z}) > RING_METRES) return;
-    const float floor = sim_->floorAt(at);
-    for (int k = 0; k < RING_DOTS; ++k) {
-        const float angle = 2 * PI * float(k) / float(RING_DOTS);
-        float sx, sy;
-        if (camera_.worldToScreen({at.x + radius * std::sin(angle), floor + RING_LIFT, at.y + radius * std::cos(angle)}, sx, sy)) K.diamond(sx, sy, 10 * K.u, colour, packColor(0, 0, 0, 160));
-    }
 }
 
 float Game::drawEventTracker(const hud::Kit& K, int w, float y) {

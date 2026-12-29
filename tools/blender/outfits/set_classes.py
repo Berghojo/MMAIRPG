@@ -15,6 +15,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import set_heroine as heroine
 import set_schuetze as pattern
 from set_kit import DENSITY, OUT, UP, FRONT, Limb, SetGarment, Trunk, border, both, box, buckle, cog, crystal, pointed, studs, torn, unit, reduced, gem_plate, loft, merge, refined, rim
 from mm_garment import across, fitted, keep_above, panel
@@ -50,22 +51,27 @@ def cloth_strip(g, lod, name, slot, trim, hips, rows, point=0.06, ragged=False):
 
 def breastplate(g, lod, fit, chest):
     """A keeled plate in front and a flat one behind, both with a brass edge."""
+    open_cut = heroine.wears_open_cut(g)
     front = [(1.445, 0.52, 0.030), (1.36, 0.92, 0.036), (1.24, 1.08, 0.040), (1.13, 0.92, 0.032), (fit.waist + 0.035, 0.80, 0.026)]
     back = [(1.44, 0.62, 0.030), (1.30, 0.96, 0.034), (1.15, 0.90, 0.030), (fit.waist + 0.035, 0.82, 0.026)]
+    if open_cut:
+        front = [(1.405, 0.80, 0.030), (1.350, 1.04, 0.034), (1.290, 1.10, 0.034), (heroine.TOP_HEM - 0.004, 0.96, 0.026)]
+        back = [(1.44, 0.62, 0.028), (1.34, 0.96, 0.030), (heroine.TOP_HEM - 0.004, 0.94, 0.026)]
     for name, rows, middle, keel in (("breast", front, 0.0, 0.020), ("backplate", back, math.pi, 0.006)):
         shares = np.linspace(-1.0, 1.0, 21)
         grid = [[chest.point(y, middle + s * half, ease + keel * (1.0 - abs(s)) ** 1.6) for s in shares] for y, half, ease in refined(rows, 4)]
         g.soft(lod, name, "METAL", panel(grid, 0.010, chest.outward), TORSO)
         if lod < 2:
             g.soft(lod, name + "_trim", "TRIM", merge(*[border(grid, edge, 0.016, chest.outward) for edge in ("first", "last", "top", "bottom")]), TORSO)
-    if lod < 2:
+    if lod < 2 and not open_cut:
         strap = crossing(chest, 1.0)
         both_ways = [strap, [[p * np.array([-1.0, 1.0, 1.0]) for p in row][::-1] for row in strap]]
         g.soft(lod, "cross_strap", "LEATHER", merge(*[panel(s, 0.008, chest.outward) for s in both_ways]), TORSO)
         g.soft(lod, "cross_strap_trim", "TRIM", merge(*[border(s, edge, 0.007, chest.outward) for s in both_ways for edge in ("first", "last")]), TORSO)
     if lod == 0:
-        g.rigid(lod, "crest", "TRIM", hexagon(chest.frame(1.27, 0.0, 0.074), 0.034, 0.048, 0.010), "chest", TORSO, mirrored=False)
-        g.rigid(lod, "crest_stone", "GLOW", hexagon(chest.frame(1.27, 0.0, 0.086), 0.012, 0.020, 0.006), "chest", TORSO, mirrored=False)
+        crest_y, crest_ease = (1.31, 0.050) if open_cut else (1.27, 0.074)
+        g.rigid(lod, "crest", "TRIM", hexagon(chest.frame(crest_y, 0.0, crest_ease), 0.034, 0.048, 0.010), "chest", TORSO, mirrored=False)
+        g.rigid(lod, "crest_stone", "GLOW", hexagon(chest.frame(crest_y, 0.0, crest_ease + 0.012), 0.012, 0.020, 0.006), "chest", TORSO, mirrored=False)
 
 
 def crossing(chest, side):
@@ -81,17 +87,34 @@ def crossing(chest, side):
 ARM_PLATE = [(0.36, 0.030, -0.5, 3.5), (0.62, 0.032, -0.6, 3.6), (0.90, 0.026, -0.3, 3.3)]
 
 
-def bollwerk_plate(g, fit):
+def mail_shirt(g, fit):
     ref = g.ref
     wrist = across(ref, "forearm_l", "hand_l", 0.95)
     mail = fitted(ref, {"pelvis": [keep_above(0.90)], "spine": [fit.neck], "chest": [fit.neck], "neck": [fit.neck], "shoulder": [fit.neck],
                         "upperarm": [], "forearm": [wrist], "hand": [wrist]}, lambda p, base: 0.014)
     glove = fitted(ref, {"forearm": [across(ref, "forearm_l", "hand_l", 0.88, False)], "hand": []}, lambda p, base: 0.006, smooth=6)
-    hips, chest = Trunk(ref, 1.0), Trunk(ref, 1.25, TORSO, 0.06)
-    upper, fore = Limb(ref, "upperarm_l", "forearm_l"), Limb(ref, "forearm_l", "hand_l")
     for lod in LODS:
         g.soft(lod, "mail", "LEATHER", reduced(mail, DENSITY * 760), TORSO + ("neck", "shoulder", "upperarm", "forearm"))
         g.soft(lod, "glove", "LEATHER", reduced(glove, DENSITY * 760), ("forearm", "hand"))
+
+
+def upper_arm_plates(g, lod, upper, fore):
+    g.rigid(lod, "arm_plate", "METAL", upper.plate(ARM_PLATE, 0.009, 0.010), "upperarm")
+    g.rigid(lod, "arm_plate_rim", "TRIM", rim(upper.plate_grid(ARM_PLATE, 0.010), 0.011, upper.outward), "upperarm")
+    g.rigid(lod, "elbow", "TRIM", hexagon(fore.frame(0.02, 1.75, 0.022), 0.034, 0.048, 0.022), "forearm", ("forearm", "upperarm"))
+
+
+def bollwerk_plate(g, fit):
+    ref = g.ref
+    open_cut = heroine.wears_open_cut(g)
+    if open_cut:
+        heroine.armoured_top(g, fit)
+        heroine.long_gloves(g)
+    else:
+        mail_shirt(g, fit)
+    hips, chest = Trunk(ref, 1.0), heroine.chest_trunk(g)
+    upper, fore = Limb(ref, "upperarm_l", "forearm_l"), Limb(ref, "forearm_l", "hand_l")
+    for lod in LODS:
         breastplate(g, lod, fit, chest)
         g.soft(lod, "belt", "LEATHER", hips.band(lambda a: fit.waist, 0.070, 0.030), ("pelvis", "spine"))
         g.rigid(lod, "gauntlet", "METAL", fore.tube([(0.20, 0.014), (0.22, 0.040), (0.50, 0.030), (0.90, 0.020), (0.92, 0.010)]), "forearm")
@@ -99,9 +122,10 @@ def bollwerk_plate(g, fit):
         cape(g, lod, chest)
         if lod == 2:
             continue
-        g.rigid(lod, "arm_plate", "METAL", upper.plate(ARM_PLATE, 0.009, 0.010), "upperarm")
-        g.rigid(lod, "arm_plate_rim", "TRIM", rim(upper.plate_grid(ARM_PLATE, 0.010), 0.011, upper.outward), "upperarm")
-        g.rigid(lod, "elbow", "TRIM", hexagon(fore.frame(0.02, 1.75, 0.022), 0.034, 0.048, 0.022), "forearm", ("forearm", "upperarm"))
+        if open_cut:
+            heroine.arm_rings(g, lod)
+        else:
+            upper_arm_plates(g, lod, upper, fore)
         g.rigid(lod, "gauntlet_trim", "TRIM", merge(fore.band(0.22, 0.026, 0.040), fore.band(0.89, 0.024, 0.021)), "forearm")
         g.rigid(lod, "bracer", "TRIM", fore.plate([(0.30, 0.046, 1.0, 2.1), (0.52, 0.040, 1.0, 2.1), (0.80, 0.032, 1.3, 1.8)], 0.008, 0.012), "forearm")
         pattern.collar(g, lod, fit)
@@ -142,12 +166,20 @@ def cape(g, lod, chest):
         g.rigid(lod, "cape_trim", "TRIM", merge(*[border(grid, edge, 0.020, chest.outward) for edge in ("first", "last", "bottom")]), "chest", TORSO + ("thigh",), mirrored=False)
 
 
+def cuisse_stations(g, ease):
+    if heroine.wears_open_cut(g):
+        return heroine.cuisse_stations(ease)
+    return [(0.42, ease, -0.9, 1.7), (0.62, ease + 0.004, -1.0, 1.8), (0.86, ease, -0.9, 1.6)]
+
+
 def bollwerk_greaves(g, fit):
-    pattern.trousers(g, fit)
-    thigh, shin = Limb(g.ref, "thigh_l", "shin_l"), Limb(g.ref, "shin_l", "foot_l")
+    pattern.trousers(g, fit, heroine.PLATED_LEGGING_TOP)
+    thigh = Limb(g.ref, "thigh_l", "shin_l")
+    stations = cuisse_stations(g, 0.022)
+    edge = stations[0][0]
     for lod in (0, 1):
-        g.rigid(lod, "cuisse", "METAL", thigh.plate([(0.42, 0.022, -0.9, 1.7), (0.62, 0.026, -1.0, 1.8), (0.86, 0.022, -0.9, 1.6)], 0.010, 0.012), "thigh")
-        g.rigid(lod, "cuisse_trim", "TRIM", thigh.plate([(0.40, 0.030, -0.9, 1.7), (0.45, 0.031, -0.9, 1.7)], 0.006, 0.012), "thigh")
+        g.rigid(lod, "cuisse", "METAL", thigh.plate(stations, 0.010, 0.012), "thigh")
+        g.rigid(lod, "cuisse_trim", "TRIM", thigh.plate([(edge - 0.02, 0.030, -0.9, 1.7), (edge + 0.03, 0.031, -0.9, 1.7)], 0.006, 0.012), "thigh")
 
 
 def plated_boots(g, fit):
@@ -213,7 +245,7 @@ def klinge_jacket(g, fit):
         g.look = {**g.look, "tail": "CLOTH2", "tail_trim": "TRIM", "embroidery": "TRIM", "tail_studs": "TRIM"}
     pattern.coat(g, fit)
     ref = g.ref
-    hips, chest = Trunk(ref, 1.0), Trunk(ref, 1.25, TORSO, 0.06)
+    hips, chest = Trunk(ref, 1.0), heroine.chest_trunk(g)
     top = fit.waist - 0.03
     for lod in LODS:
         scarf(g, lod, fit)

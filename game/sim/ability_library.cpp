@@ -19,7 +19,6 @@ using mm::JsonVal;
 
 namespace {
 constexpr const char* CLASS_FILES[] = {"bollwerk", "feldscher", "klinge", "schuetze", "ronin"};
-constexpr const char* DIRECTION_WORDS = "drei";
 constexpr float LARGEST = 1000;
 constexpr float LONGEST_ABILITY = 6;
 
@@ -76,7 +75,8 @@ const NameTable<TriggerEvent> TRIGGER_EVENTS{
     {"prelude", TriggerEvent::Prelude}, {"armor_dodge", TriggerEvent::ArmorDodge}, {"armor_beat", TriggerEvent::ArmorBeat}, {"armor_hit", TriggerEvent::ArmorHit}, {"armor_end", TriggerEvent::ArmorEnd}, {"armor_struck", TriggerEvent::ArmorStruck}, {"shattered", TriggerEvent::Shattered}, {"decoy_end", TriggerEvent::DecoyEnd}, {"overheated", TriggerEvent::Overheated}, {"flight", TriggerEvent::Flight},
     {"heal", TriggerEvent::Heal}, {"zone_tick", TriggerEvent::ZoneTick}, {"zone_end", TriggerEvent::ZoneEnd}, {"warded", TriggerEvent::Warded}, {"saved", TriggerEvent::Saved}, {"pulse", TriggerEvent::Pulse},
     {"deployed", TriggerEvent::Deployed}, {"hooked", TriggerEvent::Hooked}, {"tether_beat", TriggerEvent::TetherBeat}, {"tether_end", TriggerEvent::TetherEnd}, {"ride_end", TriggerEvent::RideEnd}, {"spotted", TriggerEvent::Spotted}, {"laid", TriggerEvent::Laid}, {"passive", TriggerEvent::Passive}, {"riddled", TriggerEvent::Riddled}, {"crashed", TriggerEvent::Crashed}, {"blast_jump", TriggerEvent::BlastJump}, {"zone_strike", TriggerEvent::ZoneStrike}, {"field_collapsed", TriggerEvent::FieldCollapsed},
-    {"ruptured", TriggerEvent::Ruptured}, {"collapsed", TriggerEvent::Collapsed}, {"poison_death", TriggerEvent::PoisonDeath}, {"slammed", TriggerEvent::Slammed}};
+    {"ruptured", TriggerEvent::Ruptured}, {"collapsed", TriggerEvent::Collapsed}, {"poison_death", TriggerEvent::PoisonDeath}, {"slammed", TriggerEvent::Slammed},
+    {"gale", TriggerEvent::Gale}, {"severed", TriggerEvent::Severed}, {"petal_lost", TriggerEvent::PetalLost}};
 const NameTable<ImpactWeight> WEIGHTS{{"quick", ImpactWeight::Quick}, {"finisher", ImpactWeight::Finisher}, {"ultimate", ImpactWeight::Ultimate}};
 const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"burst", TriggerEffect::Burst}, {"volley", TriggerEffect::Volley}, {"chain", TriggerEffect::Chain}, {"mend", TriggerEffect::Mend}, {"shield", TriggerEffect::Shield},
@@ -87,7 +87,8 @@ const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"drain", TriggerEffect::Drain}, {"harvest", TriggerEffect::Harvest}, {"pact", TriggerEffect::Pact}, {"grace", TriggerEffect::Grace}, {"dazzle", TriggerEffect::Dazzle},
     {"overclock", TriggerEffect::Overclock}, {"nanites", TriggerEffect::Nanites}, {"blood_bond", TriggerEffect::BloodBond},
     {"melt", TriggerEffect::Melt}, {"weaken", TriggerEffect::Weaken}, {"bond", TriggerEffect::Bond}, {"undying", TriggerEffect::Undying},
-    {"notch", TriggerEffect::Notch}, {"venom", TriggerEffect::Venom}, {"erupt", TriggerEffect::Erupt}, {"pressure", TriggerEffect::Pressure}, {"vent", TriggerEffect::Vent}, {"flash", TriggerEffect::Flash}};
+    {"notch", TriggerEffect::Notch}, {"venom", TriggerEffect::Venom}, {"erupt", TriggerEffect::Erupt}, {"pressure", TriggerEffect::Pressure}, {"vent", TriggerEffect::Vent}, {"flash", TriggerEffect::Flash},
+    {"gust", TriggerEffect::Gust}, {"sever", TriggerEffect::Sever}, {"petal", TriggerEffect::Petal}, {"scatter", TriggerEffect::Scatter}};
 const NameTable<ModifierCategory> CATEGORIES{
     {"movement", ModifierCategory::Movement}, {"targeting", ModifierCategory::Targeting}, {"projectile", ModifierCategory::Projectile}, {"geometry", ModifierCategory::Geometry},
     {"damage", ModifierCategory::Damage}, {"status", ModifierCategory::Status}, {"deployable", ModifierCategory::Deployable}, {"secondary", ModifierCategory::Secondary},
@@ -321,6 +322,9 @@ AbilityTrigger readTrigger(const JsonReader& in) {
     const bool lessens = t.effect == TriggerEffect::Melt || t.effect == TriggerEffect::Weaken || t.effect == TriggerEffect::Bond;
     if (lessens && (t.amount <= 0 || t.amount > MOST_SHIFTED || t.seconds <= 0)) in.complain("braucht 'seconds' und 'amount' als Anteil");
     if ((t.effect == TriggerEffect::Bond || t.effect == TriggerEffect::Undying) && (t.radius <= 0 || t.seconds <= 0)) in.complain("braucht 'radius' und 'seconds'");
+    if ((t.effect == TriggerEffect::Sever || t.effect == TriggerEffect::Scatter) && t.damage <= 0) in.complain("braucht 'damage'");
+    if (t.effect == TriggerEffect::Scatter && t.seconds <= 0) in.complain("braucht 'seconds'");
+    if (t.on == TriggerEvent::Severed && t.effect == TriggerEffect::Sever) in.complain("verborgene Schnitte duerfen keine neuen legen");
     if ((t.effect == TriggerEffect::Zone) != in.has("zone")) in.complain("'zone' gehoert genau zur Wirkung 'zone'");
     return t;
 }
@@ -436,20 +440,6 @@ EvolutionRank readRank(const JsonReader& in, const std::string& ability, const s
     return r;
 }
 
-EvolutionRank readLink(const JsonReader& in, const std::string& id, int directionIndex) {
-    EvolutionRank r = readNode(in, directionIndex, 1);
-    if (r.modifier.id != id) in.complain("'id' muss '" + id + "' heissen");
-    if (in.has("requires") || in.has("bound")) in.complain("Bruecken und Krone haben feste Wege");
-    return r;
-}
-
-void readLinks(const JsonReader& in, AbilityDefinition& a) {
-    const std::vector<JsonReader> bridges = in.list("bridges");
-    if (bridges.size() != size_t(EVOLUTION_BRIDGES)) in.complain("braucht genau drei Bruecken");
-    for (size_t k = 0; k < std::min(bridges.size(), size_t(EVOLUTION_BRIDGES)); ++k) a.bridges[k] = readLink(bridges[k], a.id + ".bridge." + std::to_string(k + 1), int(k));
-    a.crown = readLink(in.child("crown"), a.id + ".crown", -1);
-}
-
 EvolutionDefinition readDirection(const JsonReader& in, const std::string& ability, int index) {
     refuseUnknownKeys(in, {"id", "name", "text", "colour", "ranks"});
     EvolutionDefinition d;
@@ -530,18 +520,17 @@ EvolutionRank facetRank(const JsonReader& in) {
     return r;
 }
 
-std::vector<std::string> spokesOf(const JsonReader& in, const char* key) {
+std::vector<std::string> spokesOf(const JsonReader& in, const char* key, int count) {
     std::vector<std::string> spokes;
     if (const JsonVal* rows = in.json().get(key))
         for (const JsonVal& row : rows->arr) spokes.push_back(row.asStr());
-    if (spokes.size() != size_t(EVOLUTION_SPOKES)) in.complain(std::string("'") + key + "' braucht zwoelf Speichen");
-    spokes.resize(size_t(EVOLUTION_SPOKES));
+    if (spokes.size() != size_t(count)) in.complain(std::string("'") + key + "' braucht drei Speichen je Pfad");
+    spokes.resize(size_t(count));
     return spokes;
 }
 
 float boostWeight(const EvolutionBalance& balance, int node) {
-    if (isRankNode(node)) return balance.rankBoost[size_t(rankOfNode(node) - 1)];
-    return isBridgeNode(node) ? balance.bridgeBoost : 1.0f;
+    return isRankNode(node) ? balance.rankBoost[size_t(rankOfNode(node) - 1)] : 1.0f;
 }
 
 void giveBoost(const JsonReader& in, const BoostKinds& kinds, const std::string& value, float weight, bool large, EvolutionRank& r) {
@@ -552,25 +541,25 @@ void giveBoost(const JsonReader& in, const BoostKinds& kinds, const std::string&
     r.boosts.push_back(boost);
 }
 
-EvolutionRank& majorNode(AbilityDefinition& a, int node) {
-    return isBridgeNode(node) ? a.bridges[size_t(bridgeOfNode(node))] : a.directions[size_t(directionOfNode(node))].ranks[size_t(rankOfNode(node) - 1)];
+EvolutionRank& rankAt(AbilityDefinition& a, int node) {
+    return a.directions[size_t(directionOfNode(node))].ranks[size_t(rankOfNode(node) - 1)];
 }
 
 void readWeb(const JsonReader& in, const BoostKinds& boosts, const EvolutionBalance& balance, AbilityDefinition& a) {
     std::map<std::string, EvolutionRank> facets;
     for (const JsonReader& f : in.list("facets")) facets[f.text("id", true)] = facetRank(f);
     a.web.assign(size_t(EVOLUTION_NODES), {});
-    const std::vector<std::string> improvements = spokesOf(in, "web"), stats = spokesOf(in, "stats");
+    const std::vector<std::string> improvements = spokesOf(in, "web", a.paths * SPOKES_PER_DIRECTION), stats = spokesOf(in, "stats", a.paths * SPOKES_PER_DIRECTION);
     std::map<std::string, int> used;
-    for (int spoke = 0; spoke < EVOLUTION_SPOKES; ++spoke) {
+    for (int spoke = 0; spoke < a.paths * SPOKES_PER_DIRECTION; ++spoke) {
         const std::vector<std::string> words = wordsOf(improvements[size_t(spoke)]), values = wordsOf(stats[size_t(spoke)]);
         if (words.size() != size_t(EVOLUTION_RINGS) || values.size() != size_t(EVOLUTION_RINGS)) return in.complain("jede Speiche braucht neun Eintraege");
         for (int ring = 0; ring < EVOLUTION_RINGS; ++ring) {
             const int node = webNode(spoke, ring);
             const std::string &word = words[size_t(ring)], &value = values[size_t(ring)];
-            if (isMajorNode(node) != (word == "*")) return in.complain("'*' gehoert genau an die Raenge und Bruecken");
+            if (isRankNode(node) != (word == "*")) return in.complain("'*' gehoert genau an die Raenge");
             if (word == "*") {
-                giveBoost(in, boosts, value, boostWeight(balance, node), false, majorNode(a, node));
+                giveBoost(in, boosts, value, boostWeight(balance, node), false, rankAt(a, node));
                 continue;
             }
             const auto facet = facets.find(word);
@@ -581,16 +570,15 @@ void readWeb(const JsonReader& in, const BoostKinds& boosts, const EvolutionBala
             giveBoost(in, boosts, value, 1, ring == EVOLUTION_RINGS - 1, r);
             r.modifier.id = a.id + ".web." + std::to_string(spoke) + "." + std::to_string(ring);
             r.modifier.priority = 600 + node;
-            r.modifier.direction = spoke % SPOKES_PER_DIRECTION == BRIDGE_SPOKE ? -1 : ((spoke + 1) / SPOKES_PER_DIRECTION) % EVOLUTION_DIRECTIONS;
+            r.modifier.direction = directionOfSpoke(spoke);
         }
     }
-    for (const std::string& value : wordsOf(in.text("crownStats", true))) giveBoost(in, boosts, value, balance.crownBoost, false, a.crown);
 }
 
 void refuseClashingReplacements(const JsonReader& in, const AbilityDefinition& a) {
     std::map<std::string, float> replaced;
     size_t triggers = size_t(a.base.triggerCount), stages = 0, zones = 0;
-    for (int node = 0; node < EVOLUTION_NODES; ++node)
+    for (int node = 0; node < a.nodeCount(); ++node)
         for (const ModifierOperation& o : a.node(node).modifier.operations) {
             std::string property;
             if (o.op == ModifierOp::Set && o.stat >= 0) property = abilityStats()[size_t(o.stat)].name;
@@ -612,7 +600,7 @@ AbilityId abilityIdOf(const std::string& name, int& newcomers) {
 }
 
 std::unique_ptr<AbilityDefinition> readAbility(const JsonReader& in, int classIndex, int slot, const BoostKinds& boosts, const EvolutionBalance& balance, int& newcomers) {
-    refuseUnknownKeys(in, {"id", "name", "hint", "look", "motion", "phases", "cancel", "targeting", "markers", "values", "charge", "armor", "pierce", "parries", "burns", "zone", "triggers", "breath", "sounds", "directions", "bridges", "crown", "facets", "web", "stats", "crownStats"});
+    refuseUnknownKeys(in, {"id", "name", "hint", "look", "motion", "phases", "cancel", "targeting", "markers", "values", "charge", "armor", "pierce", "parries", "burns", "zone", "triggers", "breath", "sounds", "directions", "facets", "web", "stats"});
     auto a = std::make_unique<AbilityDefinition>();
     a->id = in.text("id", true);
     a->name = in.text("name", true);
@@ -631,9 +619,9 @@ std::unique_ptr<AbilityDefinition> readAbility(const JsonReader& in, int classIn
     a->base.name = a->name.c_str();
     a->base.hint = a->hint.c_str();
     const std::vector<JsonReader> directions = in.list("directions");
-    if (directions.size() != size_t(EVOLUTION_DIRECTIONS)) in.complain(std::string("braucht genau ") + DIRECTION_WORDS + " Entwicklungsrichtungen");
-    for (size_t d = 0; d < std::min(directions.size(), size_t(EVOLUTION_DIRECTIONS)); ++d) a->directions[d] = readDirection(directions[d], a->id, int(d));
-    readLinks(in, *a);
+    if (directions.size() != size_t(FIRST_DIRECTIONS) && directions.size() != size_t(EVOLUTION_DIRECTIONS)) in.complain("braucht drei oder sechs Entwicklungsrichtungen");
+    a->paths = directions.size() == size_t(EVOLUTION_DIRECTIONS) ? EVOLUTION_DIRECTIONS : FIRST_DIRECTIONS;
+    for (size_t d = 0; d < std::min(directions.size(), size_t(a->paths)); ++d) a->directions[d] = readDirection(directions[d], a->id, int(d));
     readWeb(in, boosts, balance, *a);
     refuseClashingReplacements(in, *a);
     return a;
@@ -661,17 +649,13 @@ bool parseFile(const std::string& path, AbilityLibrary& library, JsonVal& out, s
 }
 
 void readBalance(const JsonReader& in, EvolutionBalance& b) {
-    refuseUnknownKeys(in, {"startPoints", "pointsPerLevel", "rankCost", "bridgeCost", "crownCost", "minorCost", "notableCost", "resetCost", "evolvedDamage", "evolvedHealing", "boosts", "rankBoost", "bridgeBoost", "crownBoost"});
-    in.number("bridgeBoost", b.bridgeBoost, 1, 50, true);
-    in.number("crownBoost", b.crownBoost, 1, 50, true);
+    refuseUnknownKeys(in, {"startPoints", "pointsPerLevel", "rankCost", "minorCost", "notableCost", "resetCost", "evolvedDamage", "evolvedHealing", "boosts", "rankBoost"});
     if (const JsonVal* weights = in.json().get("rankBoost"); weights && weights->arr.size() == size_t(EVOLUTION_RANKS))
         for (size_t r = 0; r < weights->arr.size(); ++r) b.rankBoost[r] = std::clamp(weights->arr[r].asFloat(), 1.0f, 50.0f);
     else in.complain("'rankBoost' braucht drei Zahlen");
     in.whole("startPoints", b.startPoints, 0, 200, true);
     in.number("pointsPerLevel", b.pointsPerLevel, 0, 10, true);
     in.whole("resetCost", b.resetCost, 0, 1000000);
-    in.whole("bridgeCost", b.bridgeCost, 1, 100, true);
-    in.whole("crownCost", b.crownCost, 1, 100, true);
     in.whole("minorCost", b.minorCost, 1, 100, true);
     in.whole("notableCost", b.notableCost, 1, 100, true);
     in.number("evolvedDamage", b.evolvedDamage, 0.01f, 10);
@@ -688,7 +672,7 @@ void refuseDuplicates(const AbilityLibrary& library, std::vector<std::string>& p
     std::set<std::string> ids;
     for (const auto& a : library.abilities) {
         if (!ids.insert(a->id).second) problems.push_back(a->id + ": Faehigkeit doppelt vergeben");
-        for (int node = 0; node < EVOLUTION_NODES; ++node) {
+        for (int node = 0; node < a->nodeCount(); ++node) {
             const std::string& id = a->node(node).modifier.id;
             if (!id.empty() && !ids.insert(id).second) problems.push_back(id + ": Rang doppelt vergeben");
         }
@@ -707,7 +691,7 @@ const std::vector<AbilityStat>& abilityStats() {
         STAT(cooldown), STAT(range), STAT(radius), STAT(halfAngle), STAT(falloff), STAT(behind), STAT(pathWidth), STAT(allyRadius), STAT(projectileSpeed), STAT(waveRange),
         STAT(evadeFrom), STAT(evadeTo), STAT(damage), STAT(heal), STAT(shield), STAT(dot), STAT(dotTime), STAT(markTime), STAT(regen), STAT(regenTime), STAT(guard), STAT(guardTime),
         STAT(allyGuard), STAT(threat), STAT(stun), STAT(slow), STAT(slowTime), STAT(knockback), STAT(taunt), STAT(leech), STAT(execute), STAT(threshold), STAT(revive),
-        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STORE_STAT(share), STORE_STAT(most),
+        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(travelTime), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STAT(gale), STORE_STAT(share), STORE_STAT(most),
         STAT(bounces), STAT(prism), STAT(chainPull), STAT(conducts), STAT(surgeTime), STAT(surgeReach), STAT(surgeCrit), STAT(surgeCritDamage), STAT(surgeTempo), STAT(surgeHaste), STAT(rideSpeed), STAT(rideRest), STAT(blastJump), STAT(fenceStun), STAT(fenceDamage), STAT(collapses), STAT(crash), STAT(reels), STAT(skewers), STAT(anchors), STAT(dangles), STAT(legacy),
         CHARGE_STAT(at), CHARGE_STAT(seconds), CHARGE_STAT(walk), CHARGE_STAT(damage), CHARGE_STAT(size), CHARGE_STAT(knockback), CHARGE_STAT(pierce), CHARGE_STAT(spread),
         MOTION_STAT(distance), MOTION_STAT(turnRate), MOTION_STAT(skew), MOTION_STAT(bend), MOTION_STAT(height),
@@ -778,35 +762,33 @@ const AbilityLibrary& abilityLibrary() {
 }
 
 const EvolutionRank& AbilityDefinition::node(int index) const {
-    if (index == CROWN_NODE) return crown;
     if (isRankNode(index)) return directions[size_t(directionOfNode(index))].ranks[size_t(rankOfNode(index) - 1)];
-    return isBridgeNode(index) ? bridges[size_t(bridgeOfNode(index))] : web[size_t(index)];
+    return web[size_t(index)];
+}
+
+AbilityBuild AbilityDefinition::everyNode() const {
+    AbilityBuild all;
+    for (int n = 0; n < nodeCount(); ++n) all.nodes.set(size_t(n));
+    return all;
 }
 
 StatBoosts AbilityDefinition::boosts(AbilityBuild build) const {
     StatBoosts sum;
-    for (int n = 0; n < EVOLUTION_NODES; ++n) {
+    for (int n = 0; n < nodeCount(); ++n) {
         if (!build.has(n)) continue;
         for (const StatBoost& boost : node(n).boosts) sum.add(boost);
     }
     return sum;
 }
 
-mm::Vec3 AbilityDefinition::nodeColour(int index) const {
-    if (index == CROWN_NODE) return (directions[0].colour + directions[1].colour + directions[2].colour) * (1.0f / EVOLUTION_DIRECTIONS);
-    const int spoke = spokeOfNode(index);
-    if (spoke % SPOKES_PER_DIRECTION != BRIDGE_SPOKE) return directions[size_t(((spoke + 1) / SPOKES_PER_DIRECTION) % EVOLUTION_DIRECTIONS)].colour;
-    const int k = spoke / SPOKES_PER_DIRECTION;
-    return (directions[size_t(k)].colour + directions[size_t(secondDirectionOfBridge(k))].colour) * 0.5f;
-}
+mm::Vec3 AbilityDefinition::nodeColour(int index) const { return directions[size_t(directionOfNode(index))].colour; }
 
 bool AbilityDefinition::adjacent(int node, int other) {
-    if (node == CROWN_NODE || other == CROWN_NODE) return false;
-    const int spokes = std::abs(spokeOfNode(node) - spokeOfNode(other)), rings = std::abs(ringOfNode(node) - ringOfNode(other));
-    return (rings == 0 && (spokes == 1 || spokes == EVOLUTION_SPOKES - 1)) || (spokes == 0 && rings == 1);
+    if (directionOfNode(node) != directionOfNode(other)) return false;
+    return std::abs(spokeOfNode(node) - spokeOfNode(other)) + std::abs(ringOfNode(node) - ringOfNode(other)) == 1;
 }
 
-bool AbilityDefinition::isEntry(int node) { return node < CROWN_NODE && ringOfNode(node) == 0 && spokeOfNode(node) % SPOKES_PER_DIRECTION == 0; }
+bool AbilityDefinition::isEntry(int node) { return node >= 0 && node < EVOLUTION_NODES && node == entryNode(directionOfNode(node)); }
 
 int AbilityDefinition::requiredRank(int index) const {
     if (!isRankNode(index) || rankOfNode(index) == 1) return -1;
@@ -814,62 +796,54 @@ int AbilityDefinition::requiredRank(int index) const {
 }
 
 bool AbilityDefinition::opens(AbilityBuild owned, int index) const {
-    if (index < 0 || index >= EVOLUTION_NODES) return false;
-    if (index == CROWN_NODE) return owned.bridges() >= BRIDGES_FOR_CROWN;
+    if (index < 0 || index >= nodeCount()) return false;
     if (const int needed = requiredRank(index); needed >= 0 && !owned.has(needed)) return false;
     if (isEntry(index)) return true;
-    const int spoke = spokeOfNode(index), ring = ringOfNode(index);
-    const int left = (spoke + EVOLUTION_SPOKES - 1) % EVOLUTION_SPOKES, right = (spoke + 1) % EVOLUTION_SPOKES;
-    return owned.has(webNode(left, ring)) || owned.has(webNode(right, ring)) || (ring > 0 && owned.has(webNode(spoke, ring - 1))) ||
-           (ring + 1 < EVOLUTION_RINGS && owned.has(webNode(spoke, ring + 1)));
+    const int first = directionOfNode(index) * NODES_PER_DIRECTION;
+    for (int n = first; n < first + NODES_PER_DIRECTION; ++n)
+        if (owned.has(n) && adjacent(index, n)) return true;
+    return false;
 }
 
-bool AbilityDefinition::reachable(AbilityBuild build) const {
+AbilityBuild AbilityDefinition::reachablePart(AbilityBuild build) const {
     AbilityBuild reached;
     for (bool grew = true; grew;) {
         grew = false;
         for (int n = 0; n < EVOLUTION_NODES; ++n)
             if (build.has(n) && !reached.has(n) && opens(reached, n)) reached = reached.withNode(n), grew = true;
     }
-    return reached == build;
+    return reached;
 }
+
+bool AbilityDefinition::reachable(AbilityBuild build) const { return reachablePart(build) == build; }
 
 bool parseBuild(const std::string& text, AbilityBuild& out) {
     if (text == "voll") {
         out.nodes.set();
         return true;
     }
-    int a = 0, b = 0, c = 0, used = 0;
-    if (std::sscanf(text.c_str(), "%d/%d/%d%n", &a, &b, &c, &used) != 3) return false;
-    for (const int rank : {a, b, c})
-        if (rank < 0 || rank > EVOLUTION_RANKS) return false;
-    AbilityBuild build = buildOf(a, b, c);
-    const std::string links = text.substr(size_t(used));
-    if (!links.empty() && links.front() != '+') return false;
-    for (size_t k = 1; k < links.size(); ++k) {
-        if (links[k] >= '1' && links[k] < '1' + EVOLUTION_BRIDGES) build = withBridge(build, links[k] - '1');
-        else if (links[k] == 'K') build = build.withNode(CROWN_NODE);
-        else return false;
+    std::istringstream in(text);
+    std::vector<int> ranks;
+    for (std::string word; std::getline(in, word, '/');) {
+        if (word.size() != 1 || word[0] < '0' || word[0] > '0' + EVOLUTION_RANKS) return false;
+        ranks.push_back(word[0] - '0');
     }
-    out = build;
+    if (ranks.size() != size_t(FIRST_DIRECTIONS) && ranks.size() != size_t(EVOLUTION_DIRECTIONS)) return false;
+    out = {};
+    for (size_t d = 0; d < ranks.size(); ++d) out = out.with(int(d), ranks[d]);
     return true;
 }
 
-AbilityBuild withBridge(AbilityBuild build, int bridge) {
-    const int spoke = bridge * SPOKES_PER_DIRECTION;
-    for (int ring = 0; ring <= BRIDGE_RING; ++ring) build = build.withNode(webNode(spoke, ring));
-    return build.withNode(webNode(spoke + 1, BRIDGE_RING)).withNode(bridgeNode(bridge));
+std::string ranksText(AbilityBuild build, const char* between) {
+    int shown = FIRST_DIRECTIONS;
+    for (int d = FIRST_DIRECTIONS; d < EVOLUTION_DIRECTIONS; ++d)
+        if (build.rank(d) > 0) shown = EVOLUTION_DIRECTIONS;
+    std::string out;
+    for (int d = 0; d < shown; ++d) out += (d > 0 ? between : "") + std::to_string(build.rank(d));
+    return out;
 }
 
-std::string buildName(AbilityBuild build) {
-    std::string name = std::to_string(build.rank(0)) + "/" + std::to_string(build.rank(1)) + "/" + std::to_string(build.rank(2));
-    std::string links;
-    for (int k = 0; k < EVOLUTION_BRIDGES; ++k)
-        if (build.has(bridgeNode(k))) links += char('1' + k);
-    if (build.crowned()) links += 'K';
-    if (!links.empty()) name += "+" + links;
-    return name + " (" + std::to_string(build.invested()) + " Knoten)";
-}
+std::string buildName(AbilityBuild build) { return ranksText(build, "/") + " (" + std::to_string(build.invested()) + " Knoten)"; }
 
 const char* phaseName(ExecutionPhase phase) { return nameIn(PHASES, phase); }
 const char* overlapName(OverlapRule rule) { return nameIn(OVERLAPS, rule); }

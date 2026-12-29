@@ -73,18 +73,19 @@ void Crowd::upload(MeshPool& meshes) {
 }
 
 bool Crowd::isSpeaking(int npc) const {
-    return std::any_of(shown_.begin(), shown_.end(), [&](const Shown& s) { return s.npc == npc && s.age < s.duration * SPEAKING_SHARE; });
+    return std::any_of(speaking_.begin(), speaking_.end(), [&](const Speaking& s) { return s.npc == npc; });
 }
 
 std::optional<CrowdVoice> Crowd::voiceOf(const NpcSim& sim, int npc) const {
     const std::vector<Npc>& npcs = sim.npcs();
     const auto at = std::find_if(npcs.begin(), npcs.end(), [&](const Npc& n) { return n.id == npc; });
     const size_t place = size_t(at - npcs.begin());
-    if (at == npcs.end() || at->hidden || at->role == NpcRole::Urchin || place >= views_.size()) return std::nullopt;
+    if (at == npcs.end() || at->hidden || place >= views_.size()) return std::nullopt;
     const View& view = views_[place];
-    if (view.species == Species::Automaton) return std::nullopt;
     constexpr int ELDER_FROM = 176;
-    return CrowdVoice{view.sex, view.species, view.civilian && view.outfit.look.identity.age >= ELDER_FROM};
+    const Townsfolk kind = at->role == NpcRole::Porter ? Townsfolk::Porter : at->role == NpcRole::Urchin ? Townsfolk::Child : Townsfolk::Adult;
+    const bool elder = kind == Townsfolk::Adult && view.civilian && view.outfit.look.identity.age >= ELDER_FROM;
+    return CrowdVoice{{kind, view.sex, elder}, view.species};
 }
 
 CivilianLook Crowd::civilianLook(const Npc& n) const {
@@ -145,17 +146,18 @@ void Crowd::setConditions(WorldPhase phase, CivilEnvironment environment) {
 void Crowd::restart(MapId district) {
     district_ = district;
     views_.clear();
-    shown_.clear();
+    speaking_.clear();
 }
 
-void Crowd::update(const NpcSim& sim, float dt) {
+void Crowd::speaks(int npc, float seconds) {
+    std::erase_if(speaking_, [&](const Speaking& s) { return s.npc == npc; });
+    speaking_.push_back({npc, seconds});
+}
+
+void Crowd::update(float dt) {
     time_ += dt;
-    for (Shown& s : shown_) s.age += dt;
-    std::erase_if(shown_, [](const Shown& s) { return s.age > s.duration; });
-    for (const NpcBark& b : sim.barks()) {
-        std::erase_if(shown_, [&](const Shown& s) { return s.npc == b.npc; });  // one line per speaker
-        shown_.push_back({b.npc, b.text, 0, b.duration});
-    }
+    for (Speaking& s : speaking_) s.left -= dt;
+    std::erase_if(speaking_, [](const Speaking& s) { return s.left <= 0; });
 }
 
 const Skeleton& Crowd::skeletonOf(const View& v) const { return v.civilian ? civilians_.skeleton(v.outfit.look) : models_[size_t(v.model)].skel; }
@@ -198,7 +200,8 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
             d.standing = Standing::Calm;
             d.seed = float(npcs[i].seed % 17);
             d.detailLayer = s.detailLayer;
-            d.hideUnderwear = s.hideUnderwear;
+            d.hideTop = s.hideTop;
+            d.hideShorts = s.hideShorts;
             d.muscleRelief = s.muscleRelief;
             d.brows = s.brows;
             d.browColour = s.browColour;
@@ -244,6 +247,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
             const Model& m = models_[size_t(v.model)];
             a->anim.weapon = v.weapon;  // visual only: the guard's weapon profile and species style in the springs
             a->anim.species = v.species;
+            a->anim.feminine = v.sex == Sex::Female;
             a->anim.offhand = v.offhand;
             const float dist = length(a->anim.pos - cam.eye);
             if (dist > maxDistance || !cam.frustum.sphereVisible(a->anim.pos + Vec3{0, 1, 0}, 1.6f)) {
@@ -399,6 +403,7 @@ void Crowd::drawPbr(const NpcSim& sim, WorldSim& world, const Camera& cam, float
         if (Actor* a = n.actorId ? world.find(n.actorId) : nullptr) {
             a->anim.weapon = v.weapon;
             a->anim.species = v.species;
+            a->anim.feminine = v.sex == Sex::Female;
             a->anim.offhand = v.offhand;
             const float dist = length(a->anim.pos - cam.eye);
             if (dist > maxDistance || !cam.frustum.sphereVisible(a->anim.pos + Vec3{0, 1, 0}, 1.6f)) {
@@ -500,29 +505,6 @@ void Crowd::drawPbr(const NpcSim& sim, WorldSim& world, const Camera& cam, float
     }
     stats_.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     drawMs_ = drawMs_ * 0.9 + stats_.ms * 0.1;
-}
-
-void Crowd::drawBarks(const NpcSim& sim, const Camera& cam, const hud::Kit& K) const {
-    const auto& npcs = sim.npcs();
-    for (const Shown& s : shown_) {
-        const Npc* n = nullptr;
-        for (const Npc& c : npcs)  // ids are indices + 1 in spawn order; fall back to a search
-            if (c.id == s.npc) {
-                n = &c;
-                break;
-            }
-        if (!n || n->hidden) continue;
-        const size_t i = size_t(n - npcs.data());
-        const float h = 2.15f * (i < views_.size() ? views_[i].scale : 1.0f);
-        const Vec3 head{n->pos.x, n->y + h, n->pos.y};
-        const float dist = length(head - cam.eye);
-        if (dist > 30) continue;
-        float sx, sy;
-        if (!cam.worldToScreen(head, sx, sy)) continue;
-        const float a = std::clamp(std::min(s.age * 6.0f, (s.duration - s.age) * 2.0f), 0.0f, 1.0f);
-        const float k = std::clamp(1.25f - dist / 30.0f, 0.75f, 1.0f);
-        K.speechBubble(s.text, sx, sy - 8 * K.u * k, a, k);
-    }
 }
 
 }  // namespace game

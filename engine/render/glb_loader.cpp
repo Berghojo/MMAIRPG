@@ -1,12 +1,14 @@
 #include "engine/render/glb_loader.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <string_view>
 #include <vector>
 
 #include "engine/core/json.hpp"
@@ -316,7 +318,10 @@ Vec4 readColorAttr(const AccessorRef& acc, size_t idx) {
     return {std::clamp(c[0], 0.0f, 1.0f), std::clamp(c[1], 0.0f, 1.0f), std::clamp(c[2], 0.0f, 1.0f), std::clamp(c[3], 0.0f, 1.0f)};
 }
 
+constexpr float LONGEST_HANG = 64.0f;
+
 uint8_t floatToByte(float v) { return uint8_t(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f)); }
+uint8_t hangToByte(float freeMetres) { return floatToByte(std::sqrt(std::max(0.0f, freeMetres) / LONGEST_HANG)); }
 
 bool parsePrimitive(const JsonVal& root, const JsonVal& prim, const uint8_t* binPtr, size_t binLen, const Mat4& worldXf,
                     const std::vector<GlbMaterial>& materials, const std::string& nodeName, int skinIndex, uint32_t nodeBodyRegion,
@@ -329,7 +334,7 @@ bool parsePrimitive(const JsonVal& root, const JsonVal& prim, const uint8_t* bin
     if (!resolveAccessor(root, posId->asInt(-1), binPtr, binLen, posAcc) || posAcc.componentType != 5126 || posAcc.type != "VEC3")
         return fail(err, "Ungueltiger POSITION-Accessor");
 
-    AccessorRef normAcc{}, tanAcc{}, uvAcc{}, colAcc{}, jointAcc{}, weightAcc{};
+    AccessorRef normAcc{}, tanAcc{}, uvAcc{}, colAcc{}, jointAcc{}, weightAcc{}, hangAcc{}, shadeAcc{};
     const bool hasNorm = attrs->get("NORMAL") &&
                          resolveAccessor(root, attrs->get("NORMAL")->asInt(-1), binPtr, binLen, normAcc) &&
                          normAcc.componentType == 5126 && normAcc.type == "VEC3" && normAcc.count == posAcc.count;
@@ -350,6 +355,12 @@ bool parsePrimitive(const JsonVal& root, const JsonVal& prim, const uint8_t* bin
     const bool hasWeights = attrs->get("WEIGHTS_0") &&
                             resolveAccessor(root, attrs->get("WEIGHTS_0")->asInt(-1), binPtr, binLen, weightAcc) &&
                             weightAcc.componentType == 5126 && weightAcc.type == "VEC4" && weightAcc.count == posAcc.count;
+
+    const bool hangs = attrs->get("_HANG") && resolveAccessor(root, attrs->get("_HANG")->asInt(-1), binPtr, binLen, hangAcc) &&
+                       hangAcc.componentType == 5126 && hangAcc.type == "SCALAR" && hangAcc.count == posAcc.count;
+
+    const bool shaded = attrs->get("_AO") && resolveAccessor(root, attrs->get("_AO")->asInt(-1), binPtr, binLen, shadeAcc) &&
+                        shadeAcc.componentType == 5126 && shadeAcc.type == "SCALAR" && shadeAcc.count == posAcc.count;
 
     const int matIdx = prim.get("material") ? prim.get("material")->asInt(-1) : -1;
     dst.materialIndex = matIdx;
@@ -390,7 +401,7 @@ bool parsePrimitive(const JsonVal& root, const JsonVal& prim, const uint8_t* bin
             const float tl = length(wt);
             mv.tangent = packTangent(tl > 1e-6f ? (wt / tl) : Vec3{1.0f, 0.0f, 0.0f}, sign);
         }
-        Vec4 col = dst.baseColor;
+        Vec4 col{1.0f, 1.0f, 1.0f, dst.baseColor.w};
         if (hasColor) {
             const Vec4 vc = readColorAttr(colAcc, i);
             col = {col.x * vc.x, col.y * vc.y, col.z * vc.z, col.w * vc.w};
@@ -399,6 +410,8 @@ bool parsePrimitive(const JsonVal& root, const JsonVal& prim, const uint8_t* bin
         mv.g = floatToByte(col.y);
         mv.b = floatToByte(col.z);
         mv.a = floatToByte(col.w);
+        if (shaded) mv.ao = floatToByte(readF32(shadeAcc.base + i * shadeAcc.stride));
+        if (hangs) mv.wind = hangToByte(readF32(hangAcc.base + i * hangAcc.stride));
     }
 
     if (hasJoints && hasWeights) {
@@ -445,6 +458,26 @@ bool parsePrimitive(const JsonVal& root, const JsonVal& prim, const uint8_t* bin
     if (!hasNorm && !dst.mesh.indices.empty()) dst.mesh.computeNormals();
     if (content == GlbContent::Everything && !hasTan && !dst.mesh.indices.empty()) dst.mesh.computeTangents();
     return !dst.mesh.indices.empty();
+}
+
+/** Coats of skinned figures hang from joints named `coat_*`: whatever they carry below their pivot is free to flutter. */
+void letCoatsHang(GlbPrimitive& figure, const GlbSkin& skin) {
+    constexpr std::string_view COAT_JOINT = "coat_";
+    std::array<float, 256> pivot{};
+    std::array<bool, 256> coat{};
+    for (size_t j = 0; j < std::min({skin.jointNames.size(), skin.inverseBindMatrices.size(), pivot.size()}); ++j) {
+        coat[j] = skin.jointNames[j].starts_with(COAT_JOINT);
+        if (coat[j]) pivot[j] = skin.inverseBindMatrices[j].inverse().transformPoint({}).y;
+    }
+    for (size_t i = 0; i < figure.mesh.skin.size(); ++i) {
+        MeshVertex& vertex = figure.mesh.vertices[i];
+        float free = 0;
+        for (int k = 0; k < 4; ++k) {
+            const uint8_t joint = figure.mesh.skin[i].bone[k];
+            if (coat[joint]) free += std::max(0.0f, pivot[joint] - vertex.py) * float(figure.mesh.skin[i].weight[k]) / 255.0f;
+        }
+        if (free > 0) vertex.wind = hangToByte(free);
+    }
 }
 
 struct NodeMeshInstance {
@@ -548,6 +581,9 @@ bool parseGlbAsset(const uint8_t* data, size_t size, GlbAsset& out, const std::s
             GlbPrimitive gp;
             if (!parsePrimitive(root, prim, binPtr, binLen, inst.worldXf, out.materials, inst.nodeName, inst.skinIdx, inst.bodyRegion, gp, err, content))
                 return false;
+            if (prim.get("attributes")->get("COLOR_0") && gp.materialIndex >= 0 && size_t(gp.materialIndex) < out.materials.size())
+                out.materials[size_t(gp.materialIndex)].vertexMasks = true;
+            if (gp.skinIndex >= 0 && size_t(gp.skinIndex) < out.skins.size()) letCoatsHang(gp, out.skins[size_t(gp.skinIndex)]);
             out.primitives.push_back(std::move(gp));
         }
     }

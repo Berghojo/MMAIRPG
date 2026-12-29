@@ -103,6 +103,7 @@ public:
 
     void upload(int level, int layer, gl::GLenum format, gl::GLenum type, const void* data, int w = 0, int h = 0) const;
     void generateMips() const { gl::GenerateTextureMipmap(id_); }
+    void clampToEdge() const;
     void bind(unsigned unit) const { gl::BindTextureUnit(unit, id_); }
     void bindImage(unsigned unit, gl::GLenum access, int level = 0) const;
     gl::GLuint id() const { return id_; }
@@ -152,6 +153,8 @@ public:
     /** Smoothed milliseconds per pass, in submission order. */
     const std::vector<std::pair<std::string, float>>& results() const { return results_; }
     float totalMs() const;
+    /** Unsmoothed time of every pass of the newest frame that came back. */
+    const std::vector<float>& latest() const { return latest_; }
 
 private:
     struct Slot {
@@ -164,6 +167,7 @@ private:
     int frame_ = 0;
     bool open_ = false;
     std::vector<std::pair<std::string, float>> results_;
+    std::vector<float> latest_;
 };
 
 /** RAII scope for a GPU timer pass. */

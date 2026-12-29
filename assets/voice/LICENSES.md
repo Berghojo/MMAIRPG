@@ -18,4 +18,4 @@ Verlangt ein Laden eine Angabe zu KI-Inhalten, gehoeren diese Stimmen hinein.
 - Neue Stimmen nur aus einer Beschreibung entwerfen, nie nach der Aufnahme eines Menschen ohne dessen schriftliche Erlaubnis.
 - Format: Ogg Vorbis, mono, 48 kHz (WAV mit 16 bit geht auch), hoechstens vier Aufnahmen je Zeile (`_0` bis `_3`, ohne Luecke).
 - Erzeugen: `python tools/voice/generate_lines.py` (Abhaengigkeiten in `tools/voice/requirements.txt`), einzelne Zeilen mit
-  `--speaker klinge_w --line eclipse_dance --again`. Eine fehlende Datei ist kein Fehler, die Zeile bleibt dann stumm.
+  `--speaker klinge_w --line eclipse_dance --again`. Eine fehlende Datei ist kein Fehler, die Zeile bleibt dann stumm; Sprechblasen gibt es nicht, ein Test verlangt deshalb jede Buergerzeile als Aufnahme.

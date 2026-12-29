@@ -135,7 +135,7 @@ float ponytailRadius(float t) {
 constexpr float HAIR_UNCOVERED = 1.0f;
 constexpr float HAIR_HIDDEN = -1.0f;
 constexpr float IRON_HELM_RIM = 0.1f;
-constexpr float BRIMMED_HAT_HAIR_TOP = 0.157f;
+constexpr float BRIMMED_HAT_HAIR_TOP = 0.166f;
 constexpr float HOOD_HAIR_TOP = 0.182f;
 constexpr float BRIMMED_HAT_CUT_SOFTNESS = 0.006f;
 constexpr float BRIMMED_HAT_CUT_TILT = -0.14f;
@@ -2488,7 +2488,7 @@ void dressOutfit(Sculptor& S) {
             if (!asym) lightPauldron(S, 1, pMat, TRIM, size, lames, style);
             break;
         }
-        case Shoulders::Mantle: o.mantle(shoulders.material, outer + std::max(0.014f, LAYER_GAP), 0.004f); break;
+        case Shoulders::Mantle: o.mantle(shoulders.material, outer + std::max(0.021f, LAYER_GAP), 0.004f); break;
         case Shoulders::Coils: aetherCoils(S, shoulders.material, TRIM, outer); break;
         default: break;
     }

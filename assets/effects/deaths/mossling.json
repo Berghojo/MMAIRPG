@@ -1,0 +1,7 @@
+{
+  "ereignisse": [
+    {"zeit": 0.1, "weite": 1, "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.6], "hoehe": 1, "zeit": [0, 2.4], "anzahl": 5, "weite": 0.5, "farbe": "rauch", "treibt": 0.35, "steigt": 0.8, "deckung": 0.6, "hitze": 0.8}], "klang": "hit_plant"},
+    {"zeit": 0.6, "weite": 1, "teil": "head", "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.6], "hoehe": 1, "zeit": [0, 2.4], "anzahl": 8, "weite": 0.5, "farbe": "rauch", "treibt": 0.35, "steigt": 0.8, "deckung": 0.6, "hitze": 0.8}], "funken": {"glut": 20, "splitter": 0, "staub": 0, "tempo": 5, "groesse": 0.35}, "klang": "nature_burst"},
+    {"zeit": 1.2, "weite": 1, "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.6], "hoehe": 1, "zeit": [0, 2.4], "anzahl": 12, "weite": 0.5, "farbe": "rauch", "treibt": 0.35, "steigt": 1.2, "deckung": 0.6, "hitze": 0.8}, {"form": "strom", "ort": "kreis", "groesse": [0.05, 0.08], "hoehe": [0.5, 1], "zeit": [0, 1], "anzahl": 6, "weite": 0.7, "neigung": 0.4}], "funken": {"glut": 14, "splitter": 4, "staub": 0, "tempo": 5, "groesse": 0.35}, "klang": "toxic_bubbles"}
+  ]
+}

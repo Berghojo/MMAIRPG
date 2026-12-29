@@ -1,3 +1,5 @@
+#include "engine/render/ground_figures.hpp"
+#include "engine/render/ground_lane.hpp"
 #include "engine/render/renderer.hpp"
 
 #include <string>
@@ -76,6 +78,7 @@ layout(binding = 3) uniform sampler2D u_depth;
 uniform vec4 u_m0;  // centre xyz, outer radius
 uniform vec4 u_m1;  // shape, inner radius, half angle, yaw
 uniform vec4 u_m2;  // colour rgb, progress
+uniform vec4 u_m3;  // figure, lane half width, lane bend, backdrop
 uniform float u_pattern;
 layout(location = 0) out vec4 o_color;
 const float LOWEST_FACING_UP = 0.45;
@@ -151,6 +154,21 @@ vec4 blessed(vec2 at, float r, float R, float inside, float edge, float depthIn)
   float light = 0.95 * edge + inside * (0.45 * petals + 0.3 * ripple + 0.16 * mist + 0.1 * fill + 0.35 * smoothstep(0.03, 0.0, abs(depthIn - 0.18)));
   return vec4(u_m2.rgb * light, inside * (0.12 + 0.2 * edge));
 }
+vec4 workplace(vec2 at, float r, float R) {
+  const float BAND = 0.62, LINE = 0.055, TICKS = 72.0;
+  float soft = clamp(fwidth(r), 0.01, 0.25), inward = R - r;
+  float outer = smoothstep(LINE + soft, LINE, abs(inward - LINE)), inner = smoothstep(LINE * 0.6 + soft, LINE * 0.6, abs(inward - BAND));
+  float share = fract(atan(at.x, at.y) / 6.2831853 + 1.0);
+  float between = smoothstep(-soft, soft, inward) * smoothstep(BAND + soft, BAND - soft, inward);
+  float tick = smoothstep(0.62, 0.5, abs(fract(share * TICKS) - 0.5) * 2.0);
+  float filled = step(share, u_m2.w) * between;
+  float head = smoothstep(0.012, 0.0, abs(share - u_m2.w)) * between * step(0.001, u_m2.w);
+  float quarter = smoothstep(0.985, 1.0, abs(cos(share * 12.5663706))) * smoothstep(1.5 + soft, 1.5, inward) * step(BAND, inward);
+  float sheen = 0.10 * smoothstep(0.45 * R, 0.0, inward) * step(0.0, inward) * (0.8 + 0.2 * sin(u_time * 1.6));
+  float light = 0.85 * outer + 0.5 * inner + between * 0.10 * tick + filled * (0.55 + 0.35 * tick) + 1.2 * head + 0.6 * quarter + sheen;
+  float dark = max(max(0.55 * outer, 0.45 * inner), max(0.42 * between, 0.4 * quarter));
+  return vec4(u_m2.rgb * light * 1.6, dark);
+}
 vec4 threatening(vec2 at, float r, float R, float k, float inside, float edge, float depthIn, float run) {
   float ragged = (paintNoise(at * 2.3) - 0.5) * 0.05;
   float ahead = u_m2.w - (k + ragged * step(k, 0.97));
@@ -168,6 +186,12 @@ vec4 threatening(vec2 at, float r, float R, float k, float inside, float edge, f
   float dark = inside * (0.16 + 0.24 * burnt * (1.0 - cracks) + 0.3 * smoothstep(0.34, 0.0, depthIn));
   return vec4(u_m2.rgb * light + vec3(0.5, 0.42, 0.3) * front, dark);
 }
+vec4 plainly(float k, float inside, float edge) {
+  float filled = smoothstep(0.0, 0.03, u_m2.w - k) * inside;
+  float front = smoothstep(0.03, 0.0, abs(u_m2.w - k)) * inside * (1.0 - step(0.999, u_m2.w));
+  return vec4(u_m2.rgb * (0.9 * edge + 0.03 * inside + 0.11 * filled + 0.45 * front), 0.25 * edge + 0.05 * inside);
+}
+)" + std::string(LANE_SWAY_GLSL) + GROUND_FIGURES_GLSL + FIGURED_GLSL + R"(
 void main() {
   vec3 ground = groundUnderPixel();
   vec3 facing = cross(dFdx(ground), dFdy(ground));
@@ -177,6 +201,10 @@ void main() {
   float ang = abs(mod(atan(v_local.x, v_local.y) - u_m1.w + 3.14159265, 6.2831853) - 3.14159265);
   float px = min(fwidth(r) * 1.5, 0.3);
   if (ground.y < u_m0.y - markerHalfHeight(R) || ground.y > u_m0.y + 0.5 * markerHalfHeight(R) || abs(facing.y) < LOWEST_FACING_UP * length(facing)) discard;
+  if (u_pattern > 7.5 && u_pattern < 8.5) {
+    o_color = workplace(v_local, r, R);
+    return;
+  }
   if (u_pattern > 5.5 && u_pattern < 6.5) {
     o_color = outlined(v_local, r, R);
     return;
@@ -190,14 +218,30 @@ void main() {
     return;
   }
   float d = r - R;
-  if (shape == 1) d = max(d, u_m1.y - r);
-  if (shape == 2) d = max(d, (ang - u_m1.z) * max(r, 0.5));
+  float across = 0.0, along = r;
+  if (shape == 1 || shape == 2) d = max(d, u_m1.y - r);
+  if (shape == 2) {
+    d = max(d, (ang - u_m1.z) * max(r, 0.5));
+    across = (mod(atan(v_local.x, v_local.y) - u_m1.w + 3.14159265, 6.2831853) - 3.14159265) / u_m1.z;
+  }
+  if (shape == 3) {
+    vec2 axis = vec2(sin(u_m1.w), cos(u_m1.w));
+    along = dot(v_local, axis);
+    float beside = dot(v_local, vec2(axis.y, -axis.x)) - laneSway(along, u_m1.y, u_m3.z);
+    d = max(max(along - R, u_m1.y - along), abs(beside) - u_m3.y);
+    across = beside / u_m3.y;
+    px = min(px, 0.15);
+  }
   if (d > px) discard;
   float inside = smoothstep(px, -px, d);
   float edge = smoothstep(0.18, 0.0, abs(d)) * inside + smoothstep(px, 0.0, abs(d));
-  float k = shape == 1 ? (R - r) / max(R - u_m1.y, 0.01) : r / R;
+  float k = shape == 1 ? (R - r) / max(R - u_m1.y, 0.01) : (shape == 3 ? along : r) / R;
+  if (u_m3.x > 0.5) {
+    o_color = figured(int(u_m3.x + 0.5), shape, v_local, r, R, across, along, k, inside, edge, -d, u_m3.w);
+    return;
+  }
   float run = shape == 2 && (ang - u_m1.z) * max(r, 0.5) > r - R ? r : atan(v_local.x, v_local.y) * R;
-  o_color = u_pattern > 6.5 ? blessed(v_local, r, R, inside, edge, -d) : threatening(v_local, r, R, k, inside, edge, -d, run);
+  o_color = u_pattern > 8.5 ? plainly(k, inside, edge) : u_pattern > 6.5 ? blessed(v_local, r, R, inside, edge, -d) : threatening(v_local, r, R, k, inside, edge, -d, run);
 }
 )";
 }  // namespace
@@ -835,7 +879,7 @@ void Renderer::buildDynamicList(DynamicList& list, DynamicPass pass) {
         const bool bodyRelief = detail && d->detailLayer < skinNormalLayers_;
         const bool muscle = detail && d->detailLayer < skinMuscleLayers_;
         const float bodyFlags = (bodyRelief ? 1.0f : 0.0f) + (muscle ? 2.0f * std::round(std::clamp(d->muscleRelief, 0.0f, 1.0f) * 255.0f) : 0.0f) +
-                                (d->hideUnderwear ? 512.0f : 0.0f);
+                                (d->hideTop ? 512.0f : 0.0f) + (d->hideShorts ? 1024.0f : 0.0f);
         list.data.push_back({d->model, v4(d->albedo, d->roughness), {d->metallic, d->emissive, float(d->material + STANDING_STRIDE * int(d->standing)), d->seed},
                              {paletteStart(*d), detail ? float(d->detailLayer) : -1.0f, d->brows, float(brow)},
                              v4(d->lipColour, d->lips),
@@ -1171,7 +1215,7 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
         gbuf_.bind(4);
         const Vec3 background = settings.studioBackground * (1.0f / std::max(settings.fixedExposure, 1e-3f));
         resolve_->use()
-            .setVec4("u_studio", background.x, background.y, background.z, settings.studio ? 1.0f : 0.0f)
+            .setVec4("u_studio", background.x, background.y, background.z, settings.studio ? settings.studioScale : 0.0f)
             .setFloat("u_authoredSky", usesCustomSky() ? customSkyGain_ * (1.0f - 0.78f * f.night) : 0.0f);
         drawFullscreen();
     }
@@ -1296,6 +1340,7 @@ void Renderer::renderForward(const Camera& cam, const std::vector<Particle>& par
                 marker_->setVec4("u_m0", m.center.x, m.center.y, m.center.z, m.radius)
                     .setVec4("u_m1", float(m.shape), m.inner, m.halfAngle, m.yaw)
                     .setVec4("u_m2", m.color.x, m.color.y, m.color.z, std::clamp(m.progress, 0.0f, 1.0f))
+                    .setVec4("u_m3", float(m.figure), m.width, m.bend, m.backdrop ? 1.0f : 0.0f)
                     .setFloat("u_pattern", float(m.pattern));
                 gl::DrawArrays(gl::TRIANGLE_STRIP, 0, MARKER_BOX_VERTICES);
                 gpuStats.drawCalls++;
@@ -1368,8 +1413,8 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
 
     if ((settings.ssrOn() || settings.studio) && !settings.playtestLighting) {
         const float focusDist = std::max(dot(focus + Vec3{0.0f, 1.1f, 0.0f} - cam.eye, cam.forward), 0.5f);
-        const float farStart = focusDist + (settings.studio ? 3.5f : 72.0f);
-        const float farSpan = settings.studio ? 16.0f : 180.0f;
+        const float farStart = focusDist + (settings.studio ? 3.5f * settings.studioScale : 72.0f);
+        const float farSpan = settings.studio ? 16.0f * settings.studioScale : 180.0f;
         const float dofStrength = settings.studio ? 2.6f : 1.45f;
         const float motionBlur = settings.taaOn() ? 0.50f : 0.0f;
         lensFbo_->bind(f.postW, f.postH);

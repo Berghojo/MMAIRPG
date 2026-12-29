@@ -93,9 +93,14 @@ README.md (German) describes features and architecture; this file covers how to 
   (replaces `lightPauldron` for that style). Pieces that wrap a limb (`knee_cop`, `knee_cop_gear`, `bracer_lamed`) are
   authored around a cylinder of radius `NOMINAL_LIMB_RADIUS` (0.05) on the bone's Y axis (`mm_kit.limb_point`);
   `emitWrappedArmourAsset` keeps each vertex's angle and height and moves it onto the real limb (`wrapAroundLimb`).
-- Figure proportions are idealised (about 8 heads: small head, long legs, V-shaped lean torso, after Aion 2, not the stockier concept
-  sheet): `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
-  sculpt (`FigureProportions`, humanbody.cpp); `heightScale()` makes up for the shorter torso. Garments are authored on bodies
+- Body shapes of all races and both sexes follow `docs/concept/koerper_ruestungsbasis.png`: broad, strong men with thick arms and a narrow waist, athletic women with slim waist and round hips, very broad dwarves, slender elves, ratfolk with large paws. The figures
+  keep the game's underwear instead of the clothes in the picture, so armour sits close to the body. Legs are long, heads a little larger than life (the user found small ones wrong): `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
+  sculpt (`FigureProportions`, humanbody.cpp; also `LONGER_NECK_*`, and `speciesFigure`: stature, girth, head, torso length, thickness of the limbs, size of the feet); `heightScale()` makes up for the shorter torso.
+  `SpeciesFigure` also holds arm length and thickness (`ArmFigure`: arms move rigidly with the shoulder, never widen their joints sideways), hand size, trunk depth,
+  waist (men only) and foot length; `footSizeOf(Species)` must be asked by everything that wraps a foot (`emitFootArmourAsset`). Empty hands hang half closed (`RELAXED`, hand_grip.hpp). Judge outlines by measuring:
+  the reference and our figure at the same height side by side, front and side view.
+  With `MM_HUMAN_BODY_SHAPE` set, bodies are exported neutral (no race shape) for the sculpt.
+  After a change refit the grab poses (`MM_TUNE_GRAB=1`, `MM_TUNE_OFFHAND=1` with mm_tests "Werkzeug"). Garments are authored on bodies
   exported with `<dir>/authoring.mhc` (same sculpt, unscaled), so their heights do not move with the proportions. Class faces are the
   slider sets `SCHUETZE_FACE` / `SCHUETZIN_FACE` (characters.cpp) plus per-class `*_TRAITS`, on top of `sculpt_face_*`, whose strokes (`FaceBrush`) are placed in
   millimetres from the nose tip (lips about -31/-34, chin -60, brows +50); judge them with
@@ -117,18 +122,24 @@ README.md (German) describes features and architecture; this file covers how to 
   from the reference heads, rerun it after reshaping the head; `HAIRLINE` (`hair_strands.py`) is the edge as key points over the azimuth.
   `combedNormal` (characters.cpp) lights the hairstyle as one volume. `mm_charview` shows strips solid; judge them in the client. Outside the studio
   `skinShoulderScale` (glsl_material.hpp) keeps skin below the bloom threshold: judge faces in the world too, not only with `--licht voll`.
-- Heads, hair and beards are carved from scratch after `docs/concept/koepfe_{frauen,maenner}.png` (human, elf, dwarf, ratfolk, automaton, both sexes):
+- Human, elf and dwarf heads stand on two CC0 heads (`heads/borrowed_heads.py`, `heads/sources/README.md`): a `Look` per race and sex places the source evenly (its features stay where they are), then `soften_features` gives women an upright brow, slim nose,
+  small chin and narrow jaw, `harden_features` gives men a square jaw, broad chin and cheekbones. The painting is looked up through the look (`on_painting`); keep the seam below the jaw (`seam_chin`). After a change rebuild the head, its `_a` to `_c` variants, the beards and `paint`.
+  Eyes: pale vivid colours (`ICE_BLUE_EYES` ... `GOLDEN_EYES`, appearance.hpp). Cast shadows on skin stay warm and faint (`LIGHT_THROUGH_SKIN`, glsl.hpp), hard grey patches in a face look like dirt. The elf woman's circlet is part of her hair (`elf_circlet_hair.py`).
+- The other heads, hair and beards are carved from scratch after `docs/concept/koepfe_{frauen,maenner}.png` (human, elf, dwarf, ratfolk, automaton, both sexes):
   `tools/blender/heads/` on the digital clay `tools/blender/mm_clay.py`, written as `assets/models/heads/<name>.mmh` plus the painted faces
   `head_paint.dds` (texture unit **26**; `v_uv.x >= 2` marks a carved head and names its layer). `game/content/carved_head.*` puts them on the body
   (`hasCarvedHead`), welds the neck to the skin, cuts hair under hats and binds the living face: eyelids are own shells, the lips are cut open, each vertex
-  carries its share of the jaw. The older MakeHuman/sculpted heads, face sliders, `face_paint.dds` and strip hair below are only the fallback when an `.mmh` is missing.
+  carries its share of the jaw. The heads are carved after frontal pictures, so `HeadDepth` (carved_head.cpp) moves the face forward and the skull back at load; what sits on the head goes along through `deepenHeadgear`.
+  `head_paint.dds` holds one mirrored half per face and must be clamped at its edge (`GpuTexture::clampToEdge`): repeating it draws a dark line down the middle of distant faces.
+  `hair_tousled` is a CC0 model by another author (`heads/sources/README.md`, `imported_hair.py`): up close its own surface is drawn, farther levels are cast from clay. Take only files whose own header and source page both say CC0.
+  The older MakeHuman/sculpted heads, face sliders, `face_paint.dds` and strip hair below are only the fallback when an `.mmh` is missing.
   Judge faces next to the sheet in frontal view: `--studio --nackt --turnaround --showcase 15 --look elf-w --camera 0,4,0.8` (names `{mensch,elf,zwerg}-{w,m}`,
   `ratte[-w]`, `automat[-w]`, plus `/BOB` for a hairstyle or beard). Elves and dwarves share the human body (`hasHumanBody`, `speciesFigure`).
-- All five races stand on the same MakeHuman body (`speciesFigure`: stature, girth, head), so clothes and class sets fit everyone. Ratfolk are drawn as fur
+- All five races stand on the same MakeHuman body (`speciesFigure`), so clothes and class sets fit everyone. Ratfolk are drawn as fur
   (`paintFur`, shaders_mesh.hpp; bare hands and feet in vertex byte r) and get tail and claws, automatons get rigid brass plates over the drawn-in rubber body:
   `assets/models/bodies/{ratfolk,automaton}_{m,f}.mmh` from `tools/blender/bodies/races.py` (panels in `plates.py`), placed by `game/content/carved_body.*`, which
-  moves every vertex with the nearest skin of its bone. Rebuild them after reshaping the body (steps in races.py). Any race in any class outfit:
-  `--volk ratte|automat-w|zwerg-m|... --showcase <0..9> [--set ...]`. The women's base underwear is a sports top and shorts (`tools/bake_underwear.py`).
+  moves every vertex with the nearest skin of its bone. Rebuild them after every change of `human.mhc` (steps in races.py), or the plates stand off the arms. Any race in any class outfit:
+  `--volk ratte|automat-w|zwerg-m|... --showcase <0..9> [--set ...]`. The base underwear is a sports top and shorts for women, plain short trunks for men (`tools/bake_underwear.py`). Automatons have smooth dome heads with narrow glowing eyes.
 - Default look is art style H "Handgemalt" (`handPaintedStyle`, art_style.cpp): bodies, armour, clothes, weapons and plants are painted alike: smooth
   rounded forms, soft light steps, painted metal, light edges and dark creases instead of photo detail. `handPainted()`, `shadePainted`, `brushTone`
   and `paintedSky` live in glsl.hpp, `paintMaterial` (materials 0 to 3) in shaders_mesh.hpp; `shade()` switches on its own, so vegetation
@@ -141,11 +152,14 @@ README.md (German) describes features and architecture; this file covers how to 
   `tools/blender/outfits/set_classes.py` (`MM_PIECES=klinge.coat,...`, about 10 s per piece; patterns in `set_schuetze.py`, parts in `set_kit.py`).
   `isModelledSetItem` makes their garment replace every sculpted part of the slot, shoulders included. LOD 1 and 2 are reduced from LOD 0.
   Every race can wear them.
-  Women's coats close with a leather `bodice` (brass edge and seams, `set_schuetze.py`) instead of the chest strap; pauldrons carry an `inlay` field with a rim.
-  Under a hood the flat `hair_combed_back` shows, under a hat `hair_cropped` replaces it (`hairUnderHeadwear`, carved_head.cpp).
+  Women's class armour of every set has an open cut (`outfits/set_heroine.py`): an armoured top that ends below the bust (`armoured_top`, the `bodice` on it), a belt low on the hips over short trousers, bare midriff, upper arms and thighs,
+  long gloves, leggings that end above the knee. Skin shows directly beside the plate (no undershirt): two narrow `shoulder_straps`, the `lining` stays hidden behind the plate and closes it. Chest plates lie close to the body (`chest_trunk`: distances x `CLOSE_FIT`), standing off they
+  make the bust look huge. Nothing that needs cloth below it may sit on belly, elbow or bare thigh (ask `wears_open_cut`). The painted underwear vanishes half by half under a worn top or trousers (`SlotMaterial::hideTop`, `hideShorts`; `underwearHidden`, shaders_mesh.hpp).
+  Townsfolk keep their own patterns (`civil_kit.py`). Pauldrons carry an `inlay` field with a rim.
+  Under a hood the flat `hair_combed_back` shows, under a hat `hair_cropped` replaces it and the curls (`hairUnderHeadwear`, carved_head.cpp).
   The underwear is baked on the looks `mensch-w` / `mensch-m` (`bake_underwear.py`); its edge band is only simplified in the farthest LOD, or the edges turn wavy.
   Ratfolk and automatons wear only the shaft of a boot (`leaveFeetBare`, characters.cpp), headgear grows with the ratfolk's head (`RAT_HEADGEAR`). Painted gear gets
-  its tooled relief, grime, worn edges and darker legs in `paintMaterial` / `paintTooling` (shaders_mesh.hpp). Compare with the sheet from a distance
+  its tooled relief, grime, worn edges and darker legs in `paintMaterial` / `paintTooling` (shaders_mesh.hpp). The relief of the photo-scanned cloth, leather and metal (`assets/textures/manifest.json`, CC0) also bends the light on painted gear (`paintTooling`, fades out with distance). Compare with the sheet from a distance
   (`--camera 8,4,5`, `--gezogen` puts the weapons in the hands); close cameras distort. `messing_cleaver` is the Klinge's curved dagger (weapons keep the `messing_` prefix like the other sets).
 - Three more sets per class follow `docs/concept/set_{kupfer,koenigsgold,nachtstahl}.png` (`outfits/set_themes.py`, `MM_PIECES=nacht.klinge.coat,...`; assets
   `{kupfer,koenig,nacht}_<class>_<piece>_{m,f}`, items `IT_{COPPER,ROYAL,NIGHT}_*`). `game/content/class_sets.*` holds their palette, headgear and
@@ -182,10 +196,11 @@ README.md (German) describes features and architecture; this file covers how to 
   cross-section scaling, relax; authored for the left side, mirrored) to reference bodies exported with only the
   skeleton proportions (`--proportions`), and writes `assets/models/bodies/human.mhc` (offsets per render vertex plus
   shoulder inset and arm length per gender; preferred over `assets/human/concept_fit.mhc`, `MM_HUMAN_BODY_SHAPE`
-  overrides, `humanBodyShapePath`) and `human_{female,male}.blend` (reference and concept shape keys). The female bust
-  is modelled on a flat-chested reference (`f_flat`, slider 5 = 0): the mound is pressed onto a fitted ribcage and
-  each breast rises from it as a height field along the smoothed normal (`breast_height`: base from the 2nd to the 6th
-  rib, nipple about 17 cm below the sternal notch, flatter upper pole, fuller lower pole, little hang). The trapezius
+  overrides, `humanBodyShapePath`) and `human_{female,male}.blend` (reference and concept shape keys). The anatomy comes from two CC0 bodies
+  (`bodies/sources/README.md`): `borrow_form` (`borrowed_form.py`) lays our skin onto their surface, head, hands and feet stay ours; then the strokes in
+  `human.py` add muscle and an hourglass. Men get flat chest plates (`flat_chest`, `pectoral_plates`), women one round form that faces forward (`round_bust`). The seat is laid onto a measured side outline (`WOMANS_SEAT`, `MANS_SEAT`: height, depth): one curve out of the
+  small of the back, fullest low down, round into the thigh; never just inflate it, that makes a shelf. After any change of the bodies refit every garment
+  (`outfits/civil_reference.py <mm_charview>`, then all `outfits/set_*.py`, `relic_sets.py`, `civil_*.py`; about 10 min on 6 cores), or thighs poke through the coats. The trapezius
   and deltoid strokes in `shoulders()` set the shoulder line for both genders. The muscle relief is hand-laid too: `tools/blender/bodies/muscles.py` places strokes on
   the bind skin and writes `assets/models/bodies/human_muscles.json` (`tools/blender/mm_relief.py`). Judge against
   the concept sheet and the masks, then rebake underwear and muscle relief (assets/human/README.md). Body tests only
@@ -259,7 +274,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
    `fadedAway` in the shader.
    Bounced light (engine/world/bounce_bake.*, engine/render/bounce_field.*, `glsl::BOUNCE`): texture units 28 ground,
    29 sky, 30 sun slices, 31 lamps; extent, height, layer and slice counts are mirrored in GLSL. Background jobs read
-   `authoredMap_.collision`: call `bounceField().invalidate()` before changing it, `setWorld(nullptr, ...)` before replacing it.
+   `authoredMap_.collision`: change it only while `bounceField().release()` returns true (it never waits; ask again next frame), then `forgetAround` the place; `setWorld(nullptr, ...)` before replacing it.
    Static world draws carry their building in `boneBase` as `-2 - building` (house tone in `weatherTown`).
    Lamp shadows (engine/render/lamp_shadow.hpp, `lampShadow` in glsl.hpp): texture unit **32**, the nearest lamps cast (`RenderSettings::lampShadows`), the slot travels in `g_lights[..].w`.
    Swinging hems: `DynamicInstance::flowing` puts one hem matrix in front of the bone palette, `paletteStart` marks it with a quarter; `hangsFree` in shaders_mesh.hpp picks the cloth.
@@ -289,6 +304,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   in German (ASCII transliteration: "ae/oe/ue", as in the existing tests).
 - Tests: `tests/test.hpp` mini framework – `TEST("…") { CHECK(…); CHECK_EQ(a,b); CHECK_NEAR(a,b,eps); }`,
   registered automatically; put them in test_core / test_engine / test_game by layer.
+- No single frame may stall: long searches run over several ticks (`OpenWaySearch`, `NODES_SEARCHED_PER_TICK` in npc.cpp), long work goes to `JobSystem::runBackground` (half of the workers, low priority) and nobody waits for it.
+  `--bildzeiten <csv>` writes the time of every frame and pass: look for spikes there, not at the average.
+  Models a fight may need are loaded with the map (`preloadEventModels`, `openStreetGoods`, `prepareDistrictModels`), never on first sight; `MeshPool` keeps spare room so a late piece does not upload everything again.
 - Hot paths: no per-frame heap allocations in the renderer; prefer GPU-driven paths (compute
   culling, MDI) over more CPU draw calls. When changing performance-relevant code, state the expected
   effect, and measure with `--profile` where a GPU is available.
@@ -342,12 +360,12 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Steam mark (Dampfmal): `markTime` on an ability or the trigger effect `mark` marks a body (`fx.markTime`, `layMark`); it goes off (`mark_burst`) when the body dies or a blow in the armour
   detonates it (`markOrDetonate`, after 0.45 s). Bursts wait in `fallenMarks_`. `armor_dodge`, `armor_beat` (`every` seconds) and `armor_hit` fire while the spirit armour stands; the flag `full_circle` turns the flying blade into a ring.
   Further steam pieces: a `parries` ability with `charge` is held as a guard and answers when let go (`letGuardGo`); the zone `steam` stops hostile shots and pushes back who touches it; `charges` stores several uses
-  (`skillCharges`, `spendSkill`, `Actor::drained`; never write `Actor::cooldown` for a use yourself); `tempo` runs the whole timeline faster (`hasten`); `prelude` splits an ability in two presses (`openPrelude`, event `prelude`, the cooldown starts
+  (`skillCharges`, `spendSkill`, `Actor::drained`; never write `Actor::cooldown` for a use yourself); `tempo` runs the whole timeline faster (`hasten`), `travelTime` makes only the way last longer so that it can be steered (`prolongTravel`); `prelude` splits an ability in two presses (`openPrelude`, event `prelude`, the cooldown starts
   with the second press or when the window closes); `surge` adds cuts to a flurry, one per two bodies hit, by running the timeline back (`surgeOn`).
   Heat pieces: `setAlight` stokes a fire that already burns (`stokes`; zones only refresh it); effect `consume` eats the rest at once, doubled; `overheat` reddens a body (`fx.heatTime`, `SkillEffects::glow`, `PBR_HEAT_SHIFT`) and
   blows it up afterwards, dead or alive (`queueBlast`, `updateFallenBlasts`, event `overheated`). Zones grow with `growth` (`ZoneDef::reachAt`, never read `radius` alone); `rift` waits for `fuse` seconds and blasts once, stronger per
   burning body (`fuel`). `flight` fires along the way of a blade wave, `armor_end` when the spirit armour ends. Burning ground is `EffectKind::Magma` (glowing cracks between plates).
-  Cold pieces (`game/sim/frost_sim.cpp`): `addFrost` counts points (`FROST_TO_FREEZE`), `freeze` holds the body (`heldInIce`; `steadfast` ones only slow down), the next blow of an ability breaks the ice (`breaksIce`, `shatter`; an ability never breaks ice it
+  Cold pieces (`game/sim/frost_sim.cpp`): `addFrost` counts points (`FROST_TO_FREEZE`), `freeze` holds the body (`heldInIce`; `steadfast` ones only slow down, a third point of frost bursts on them at once with `STEADFAST_SPLINTER_DAMAGE`), the next blow of an ability breaks the ice (`breaksIce`, `shatter`; an ability never breaks ice it
   made itself), splinters fly a tick later (`updateSplinters`). `stoodBy` = party and district defenders. Effects `frost`, `freeze`, `share_armor` (`fx.armorBy` = whose spirit), `relieve`, `decoy` (`Actor::decoy`, taunts, `decoy_end`; stat `swaps` = second press trades places);
   stat `shelter` lends parries (`fx.parryBy`); zones `stillness` (`holdStill` until `fuse`: enemies and hostile shots stand, `gathersInCracks` keeps every harm per attacker, `breakStillness` lets it out at once; the hero sheathes via `fx.sheatheTime`, picture and hush in `Game::watchStillness`) and `clones` (each clone sends blade waves of its own, drawn by `Game::addAirClones`), zone fields `frost`, `freeze` (at its end), `shatters`; trigger fields `charged` (heal grows with the charge) and `iced`.
   Frozen bodies and clones wear `ICE_MATERIAL` (DYNAMIC_FS) or `PBR_ICE`, frozen ground is `EffectKind::IceSheet`; all take their brightness from `iceLight()` (glsl.hpp, eye exposure on texture unit **27**).
@@ -360,6 +378,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Lightning between two points is `EffectKind::Bolt` (`appendBolt`, `game/content/current_effects.*`), drawn per frame by `Game::addCurrents`; the golem has its own body (`Companion::StormGolem`, `game/content/companion_bodies.*`, drawn by `Game::addGolem` through `EnemyView`; model `tools/blender/allies/storm_golem.py`, run with `MM_REFERENCE_BODY` like the enemies, own atlas in `assets/models/allies/golem/`; look at it with `--studio --gegner storm_golem`).
 - Rifle aim: `SkillPose::scope` and every basic shot bring the scope to the aiming eye by arm IK (`gripBehindScope`, character.cpp; springed in `AnimDynamics::scope`), the left hand cups the fore-end
   (`PALM_UNDER_FORE_END`). `chestYaw` swings the barrel too, so it has to be about 0 at the moment of a shot: wind up before it, follow through after it. A chargeable pose keeps the legs free until `charge.at`.
+- Damage paths on purpose (the user's decision): the Feldscher's blood and the Bollwerk's heat keep up with the damage classes; bots use what a rank adds through `evolvedHarmReach`. Compare all paths with `MM_SKILL_PROBE` after changing numbers.
 - The Feldscher's paths are blood (0), holy (1) and technology (2), all in `game/sim/remedy_sim.cpp`. Blood: `drain`, `harvest` (`tearWound`: the rest of a bleed, doubled), `pact`, `blood_bond` (`carriedAlone`, never kills), `price` (`payPrice`, never below `LIFE_KEPT`), zone `blood`;
   life runs through `pourLife` to the most wounded (`mostWounded`). Holy: `grace` (`savedByGrace` inside `harm`; the trigger event `saved` answers a tick later, `updateSavedBodies`), `dazzle`, `overflow`, zones `sanctum` and `judgement` (`fuse`, `seeks`). Technology: `nanites`, `overclock`,
   zones `medic` (`flyMedic`, one patient per drone) and `coil` (`tickCoil`), `repels` on a ward. All healing of an ability goes through `mend` or `heal`, never write `hp` for a heal yourself.
@@ -369,6 +388,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Eiserne Bastion. His own pieces live in `game/sim/bulwark_sim.cpp`: stat `slam` = a body thrown by the ability (`hurl`, `fx.hurl`) crashes once into a wall or another body (`updateHurled`, event `slammed`,
   `BodyFlourish::Slammed`; pulls never crash); `store.share` / `store.most` = damage blocked while the shield is held (`holdPressure`) comes back in the first blow (`releasedPressure`); effects `melt` (takes more), `weaken` (deals
   less, both halved on `steadfast` ones), `bond` (`shareBurden`: the guardian takes a share behind his own guard, which fills his store) and `undying` (nobody falls below 1 health).
+  A `burst` with `amount` gives back that share of what the guard has blocked since its last answer (`fx.blocked`, `withBlocked`; his holy path).
   His paths are seismic (`flow`, `Element::Quake`: dust, cracks that stay on the floor), heat (`ember`) and holy (`oath`, `Element::Holy`: pale gold light). A `wall` of his is `props/brass_wall.mmm`, lit from its seams. Look at a path with `--studio --bildfolge --showcase 1 --camera 0,10,20 --entwicklung 3/0/0`.
 - The Klinge (`assets/abilities/klinge.json`, `game/sim/blade_sim.cpp`): notches (`fx.notches`, stat `notches`, `AttackStep::notches`; the 5th ruptures via `bladeMoments_`, event `ruptured`), cue `hunt` hops behind the next
   enemy (`huntNext`, stat `huntRange`), cue `reap` harvests notches. Paths of every web: `storm` (chains, charges, `flash`), `venom` (`fx.venom`: slow from `VENOM_LAMES`, weaker from `VENOM_WEAKENS`, breakdown at `VENOM_COLLAPSE`,
@@ -379,25 +399,33 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `AFTERIMAGE` in DYNAMIC_FS). Impact frame, speed lines and edge blur are drawn in `TONEMAP_FS` from `Renderer::drama`. The Escape menu entry "KAMPFEFFEKTE" (voll, ruhig = no flashes, aus) is saved.
   `game/battle_motes.cpp` scatters the hero's particles (circles, slashes, blade waves, dashes, wind-ups, hits; capped by `MOST_MOTES`, fewer at "ruhig", none at "aus"); a `Spark` can be a streak (`stretch`) or a `glint`.
   The sim never reads any of it. Look at it with `--wuchtbild papier|tusche|tempo`, `--effekte`, or a fight: `--simulate gegner --gegner junk_snatcher --selbstkampf --party-size 1 --sequence 90`.
+- An ability that blinks from body to body (more than one `hunt` cue) holds the camera where it began, a few metres farther back, until the last blink; then it glides there (`BlinkView`, `game/content/blink_view.hpp`, pure, tested).
+- The camera looks over the hero's right shoulder (`game/content/shoulder_view.hpp`): 2.9 m back, farther aside the closer it is; the wheel zooms out, a titan fight pulls it back by itself.
+- Clear picture of a fight (`game/content/clear_view.hpp`, `Game::clearView_`; on by default; arena menu "BILD" or `--alle-effekte` switch it off): danger areas as a plain edge with a flat fill (`GroundMarker::Plainly`), fainter the farther they are
+  from the hero; no damage or healing numbers; bars over hurt enemies, names only for signature attacks; effects, sparks and smoke turned down; companions in front of the camera are left out. Every
+  danger area on the floor goes through `Game::markDanger`.
 - Pictures on the ground: seals, waves, cracks, slashes and flame walls are painted in `EFFECT_FS` (`shaders_effects.hpp`); every class has its own seal figure (`SealMotif`, chosen in
   `sealOfClass`, carried in `span`), but `embodyCircles` (`game/content/element_effects.*`, pure, tested) replaces every flat
   circle of an ability with ribbons of energy streaming around the body (`EffectKind::Orbit`) plus a closed ribbon at the true reach (`CLOSED_RIBBON`), in the class element (`elementOf`: Schuetze lightning,
   Bollwerk fire, Feldscher nature, Klinge shadow flame, Ronin frost; also as aura, and as one burst per hit, `EffectKind::Element`). `heat` colours them from dark over the main colour to white-hot. No floating symbols such as leaves or crystals, the user found them trashy. Call it wherever ability shapes are appended. Warnings, target ring, heal circles, scorch and shade are
   patterns in `MARKER_FS` (`GroundMarker`; `Blessing` = friendly circles). Ability effects belong to the player's own hero only: `Game::showsMagic` hides those of bots and other
   players, who are seen by their body animation, placed models and shots. Warnings of enemies are always drawn. New ability pictures must ask `showsMagic`.
-- Ability evolution (docs/FAEHIGKEITEN.md): a 109-node web per ability (12 spokes x 9 rings + crown; 3 rank majors per direction,
-  3 bridges, small `facets` elsewhere, laid out in `web`) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
-  neighbour (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.
-  Every node also adds to `Actor::boosts` (laid out in `stats`, the crown in `crownStats`; major nodes give a multiple, `rankBoost` and friends; `StatBoost`, stat_boost.hpp; values in `boosts` of `balance.json`, shared by all webs), which counts into
+- Elemental paths (so far the Ronin): paths 4 to 6 of a class are elements, each with a way of playing of its own, not just numbers. `AbilityDefinition::paths` is 3 or 6: loop over `paths` / `nodeCount()`, never over `EVOLUTION_DIRECTIONS`. The element comes from
+  `elementalPath(cls, direction)`, colours from the JSON. Mechanics live in `game/sim/element_sim.cpp`: wind (`fx.gusts`, stat `gale`), shadow (`fx.cuts`, effect `sever`, opened by a pause: `fx.calm`), nature (`fx.petals`, effects `petal`, `scatter`). Pips in `action_bar.cpp`, pictures in `appendElementalCondition`.
+  Their shouts are not recorded yet (`pathLine` falls back to the plain line). Look at a path with `--entwicklung 0/0/0/3/0/0`.
+- Ability evolution (docs/FAEHIGKEITEN.md): three (with elemental paths six) standalone paths per ability, skilled in parallel and never linked (the user's decision: no bridges, crown or mixed nodes); each has 27 nodes (3 spokes x 9 rings,
+  3 ranks on the middle spoke, small `facets` elsewhere, laid out in `web`) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
+  neighbour of its own path (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.
+  Every node also adds to `Actor::boosts` (laid out in `stats`; ranks give a multiple, `rankBoost`; `StatBoost`, stat_boost.hpp; values in `boosts` of `balance.json`, shared by all webs), which counts into
   the base of `heroStats`. Read stats through `armorOf`, `critChanceOf`, `critDamageOf`, `healingPowerOf`, `outgoing`. Every node must still change the ability in the full web. `masteryTier` (node count) scales the show: standing layers and bursts in
   `ability_effects.cpp`, accent and shake in the composer.
   `ability_library` (strict loader) -> `ability_composer` (pure: base + `AbilityBuild` -> `SkillDef`, every rank must leave a trace) -> `ability_run` /
   `ability_triggers`. Always go through `skillOf(actor, slot)` or `abilityDef(id, build)`, never the base definition, wherever a build is known.
   Never branch on a rank or ability in the executor: add an operation, trigger event or effect. `skill_points` is the only judge of requests
   (`WorldSim::requestEvolution`, `CombatClient::request`). `TrainingArena` runs an ability on its own `WorldSim` for tests, `mm_abilities` and the
-  evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
+  evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`; `drawPointedNode` tells what the node under the pointer does, headless with `--ui entwicklung,<1-5>,0,0,1,<node>`); while it is open the client draws `shownSim()`, not `sim_`.
   Pictures on a body: lasting ones in `bodyCondition` / `appendCondition` (wound motes, frost, daze stars, shell, dodge veil), short ones as `CombatEvent::Flourish`
-  (`BodyFlourish`: life steal, knockback dust, finisher, revival). Names, numbers and pictures of the major nodes follow the user's animation catalogues.
+  (`BodyFlourish`: life steal, knockback dust, finisher, revival). Names, numbers and pictures of the ranks follow the user's animation catalogues.
   After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung`.
 - Legendary looks (docs/LEGENDAERE_AUSRUESTUNG.md): `assets/legendary/<boss>.json` + `balance.json` -> `game/sim/legendary_defs.*` (strict loader) ->
   `equipment.*` (`EquipmentManager` answers every `EquipmentRequest`: show, take off, exchange), `legendary_rewards.*` (loot). They are **skins only**: no stats, bonuses
@@ -420,13 +448,46 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   pose's release falls on the end of `windup`. Client: `enemy_view.*` (GLB models with their own joints, `enemy_rig.*` retargets the
   humanoid pose and grounds the feet; `leg_*` joints switch to `poseWalker`, four legs with IK, a `core` joint to `poseFloater`; `orbit_*` joints spin, `float_*` bob), `enemy_hud.cpp`, `enemy_scene.cpp` (preview, effects). One script per enemy in
   `tools/blender/enemies/<faction>/`; one shared atlas per faction, its tiles are baked in place, so bake sequentially.
+  `unwrap` (enemy_kit.py) gives visible surfaces the texels: mirrored pieces share a patch, hidden faces get a quarter. No glares, claws or horns on them either, same reason as for the titans.
   Water that groups must avoid is `assets/maps/<map>/water.json` (`tools/extract_map_water.py`; rerun after map changes).
 - Every enemy and titan moves in its own way. `assets/anims/enemies/<enemy>.json` -> `game/sim/enemy_motion.*`: one hand-keyed clip per ability plus `ruhe`, `gang`, `treffer`, `alarm` (format in docs/GEGNER.md). The `SkillAnim` still sets the timing,
-  the clip only the look; a new enemy or ability needs its clip (tested, as is that no two are alike). Look at all of them with `--gegner <enemy|faction> --gegner-animation streifen`. Spawn, stagger and death are shared.
-  `assets/anims/titans/<titan>.json` -> `game/content/titan_motion.*`: key times in seconds around the blow at 0, later slams `SLAM_GAP` apart (district_defs.hpp). Slow and heavy: long wind-up, hard arrival, long settling. Look with `--titanprobe <degrees>[,<metres>[,<rise 0..1>]]`.
+  the clip only the look; a new enemy or ability needs its clip (tested, as is that no two are alike). Look at all of them with `--gegner <enemy|faction> --gegner-animation streifen`. Spawn and stagger are shared.
+  `assets/anims/titans/<titan>.json` -> `game/content/titan_motion.*`: key times in seconds around the blow at 0, later slams `SLAM_GAP` apart (district_defs.hpp). Slow and heavy: long wind-up, hard arrival, long settling. Look with `--titanprobe <degrees>[,<metres>[,<rise 0..1>]]`; `--titanbild` shows the titan alone on a plain background.
   Every titan attack has its own picture: `assets/effects/titans/<titan>.json` -> `game/content/titan_effects.*` (pure, tested): layers that gather at the striking piece (`quelle`, `sammeln`), a carrier (`geschoss`: falls or is thrown,
   lands exactly at the blow), `einschlag`, `dauer` for lasting areas, `funken`. `Telegraph::attack` names the attack, `StrikeWatch` notices the blow when its warning vanishes, `game/titan_strikes.cpp` draws. The orange warnings stay on top as the only
   sign of danger. A new attack needs its entry (tested). Look with `--titanprobe 12,24,0.32 --titanschlag <attack|alle>`.
+  Struck ground is painted per titan (`boden` in the same file: arkan, druckwelle, zahnrad, wind, wurzel, uhr, fenster, siegel = `GroundFigure`, `engine/render/ground_lane.hpp`, drawn by `figured` in
+  `ground_figures.hpp`) in the titan's own colours; `scheibe` lays the same picture faintly under the whole attack and is harmless. Targets: `docs/concept/titan_angriffe_*.png`. Patterns `lanes` (straight or winding paths, `bend`,
+  lasting with `seconds`), `wheel` (cards of a wheel) and `quake` (a blow, then rings outwards) take `rounds` (the next round strikes the gaps of the last); `swing` swings a beam back and forth, `uneven` shortens every second one.
+  `laneSway` exists in C++ (who is hit) and GLSL (what is seen) and must stay the same. `wuchs` lets a model grow out of a lane. Carriers may fly past (`ueberflug`) or be copies of the titan (`abbild`).
+  Any titan alone on the empty field, light on memory: `--map aussenbezirk --simulate arena-titan --titan <map> --titanprobe 20,70,0.55 --titanschlag <attack> --vorlauf 13 --zeitraffer 12`.
+- Everybody dies in their own way. Enemies: clip `tod` in the same file (played once, last pose stays; times 0..1 of `sekunden`, `aufschlag` = hard landings, `umfang` = how bulky the trunk lies; `koerper` turns the whole body, which is always laid onto the floor,
+  `knie` bends the legs, `gestalt` widens, flattens, heats (negative = freezes), scatters loose rings and sinks it), posed by `poseEnemy` over a standing body (`bodyBeneath`). Titans: clip `tod` plus `sinkt`, `aufprall` and `schwindet` of its death file, all within
+  `COLOSSAL_DEATH_SECONDS`, by then it must be under the ground or faded (tested). Pictures and sounds of both: `assets/effects/deaths/<enemy>.json` and `deaths/titans/<titan>.json` (`game/content/death_show.*`, moments as in the entrances, drawn by `game/death_view.cpp`).
+  Look with `--studio --gegner all --gegner-animation todesstreifen` and `--titanprobe 25,230,0.12 --titanbewegung tod`. A new enemy or titan needs all of it (tested).
+- Nothing moves as one block. `game/sim/loose_body.*` lies on top of every pose of heroes and enemies: the hips lead the chest, wrists trail and whip through, collarbones go along with the arm (`FollowThrough`, stepped in `stepAnimation`), who stands ready breathes,
+  shifts weight and makes small gestures (`readyLife`), and no held pose stands still (`heldPoseLife`). Arms and head of an enemy clip come a little late (`lateBy`), pieces of a titan too, with a shudder after the blow (`looseShiftAt`); at the blow itself all are on time.
+  Townsfolk postures bring their own life (`npc_anim.cpp`). An arm raised overhead blends into a clip along the way it is raised (`armWithClip`), never by the shortest turn, which would flip it. Measure with `MM_STEIF=1 mm_tests "der Steifheit"` (share of time frozen, how alike all joints move, joints that never move) before keying more by hand.
+- Smoke burns: a `rauch` layer with `hitze` 0..1 is a fireball that cools to smoke (`EffectShape::span` negative, `smokeFire` in EFFECT_FS), `treibt` carries a layer outwards in units (negative = drawn in), `farbe: staub` is street dust. Build blows from
+  fire, smoke, dust and cracks; bright bands, stars and gears in the air look cheap (only the clock titan keeps its gears).
+- What ordinary enemies strike down has pictures too: `assets/effects/enemies/<faction>.json` (`loadFoeLook`: `kreis`, `ring`, `kegel`, each `sammeln` at the enemy, `einschlag`, `funken`), drawn by `game/foe_strikes.cpp` when a warning runs out. A new faction needs its file (tested).
+- What a titan shows between its attacks is chosen by `game/content/titan_acting.*` (pure, tested) from a `TitanScene`: death, entrance, victory, kneeling (`taumeln`), ritual, the wind-up of an attack, then turning points
+  (`wut`, `teilverlust`, `aufstehen`, `aufbruch`, `ankunft`), the rest of an attack and finally `gang` or `ruhe`, which loop. `treffer` lies on top of everything (`TitanMotion::jolt`). Every titan needs every clip of `TITAN_BEARING`.
+  `gang` follows the steps of two-legged titans (`TitanScene::stride`). Look with `--titanprobe 25,150,0.12 --titanbewegung haltung|<clip>`. The staff of the archbishop and the sphere of the admiral are rigid with the arm: turn those arms little.
+- Titan models: `sheet()` in `titan_kit.py` puts bolts and riveted panels on large armour plates and embroidered hems on large cloth by itself. They follow `docs/concept/titan_*.png` closely: no horns, fangs, spikes or glares, the user called that cartoonish.
+  Their surfaces are painted by `titan_textures.py` (`titan_<surface>_*`), faces are shaped in `titan_faces.py`, garments hang through `titan_cloth.py` (`_HANG` = how freely a vertex swings, `letCoatsHang` in glb_loader.cpp).
+  Bosses borrow real forms: large garments fall in Blender's cloth solver (`hang` / `settle`, `titan_settle.py`; `drape` only cuts folds in and stays for small pieces), bare or gloved hands are the CC0 sculpt posed at its joints
+  (`Titan.sculpted_hand`, `gripping` around a shaft, `glove_cuff`), armoured hands are plates on the same finger bones (`iron_hand`, `titan_gauntlet.py`), masks are pressed over the real head (`face_reach`, `sculpted_face.py`), saints in niches come from `sculpted_saint.py`.
+  Import these modules after `titan_kit`. The faction bosses use the same tools at human size through `enemies/true_form.py` (`settled=` of gowns, coats and tabards, `fallen`, `iron_gauntlet`, `bare_hand`); check capes from behind for creases that tear. Hands of many small plates cannot be thinned out and starve the far levels: they are
+  `max_lod=0` and a plain stand-in takes over (`Figure.add(..., far=True)`). Compare the far levels with `--quality potato --camera 20,4,7`.
+  A script that calls `build(..., worn=True)` (so far the warden) also bakes masks into the vertex colour (`titans/worn_masks.py`: edges, hollows, streaks); models with a `COLOR_0` get worn bronze and iron from `wearColossus` (shaders_pbr.hpp, `PBR_WORN`), all others keep `wearFigure`. The byte `wind` holds `_HANG` and `ao` holds `_AO`, so masks travel in `v_masks`.
+  What makes them look huge is fine, sensible detail at human size (`ladder`, `railing`, `hatch`, `gauge`, `hose`, `louvres`, `ornament` on a cloth). Metals stay below 0.5 metallic, or they turn black in the game. Remeasure the outlines afterwards.
+- A titan's fight (`district_world.*`, `colossal_sim.cpp`, `titan_trial.cpp`): it can lose only `stationShare` of its health at one stop (`EncounterStatus::floor`), then it marches on. Stops alternate between fights and event stops
+  (`trialsAt`, `beginTrial`): there nothing hurts it directly, the event at the stop does (`trialShare`), won or not after at most `TRIAL_SECONDS`. The last stop (`LAST_STAND_SHARE`) is always a fight. When its guards are down it kneels in place for `openSeconds`.
+- What the titan touches falls: `outline` in `assets/districts/*.json` (`ColossalDef::reachAt(height)`) is measured from its models by `python tools/titan_outline.py --write`, which also appends every house and monument on its way to the END of `structures`
+  (`gasse_NNN`, tests rely on the order). Rerun it after changing a titan's models, its route or a map. Only the 160 nearest ruins are cut by the shader, farther ones are not drawn (`nearestRuins`).
+- Titan attacks are huge (reach 85 to 95 m) and wreck what they cross: `destruction` hits every structure whose footprint the area touches (`sweeps`, `wreck`), `wake` ploughs a trench beyond the hit (`wakeBeyond`, shared by sim and picture; harmless to heroes).
+  `titan_outline.py --write` lists every house within the longest `reach` of a stop: rerun it after raising a reach. Heroes run 6.6 m/s, so a warned radius needs its windup.
 - A titan's entrance: `assets/entrances/<titan>.json` -> `game/content/titan_entrance.*` (height over time, camera shots, moments with effects and sounds, title) plus the clip `auftritt` in its animation file. It fills the
   `COLOSSAL_RISE_SECONDS` in which the titan neither attacks nor can be hurt, and is seen by everybody; the camera (`game/titan_entrance_view.cpp`) films it only for a living hero near it and lets go with Space, a menu or a hit.
   `clearFraming` turns, lifts or shortens a shot until houses no longer hide the titan. Look with `--bezirksphase encounter` without `--vorlauf`.
@@ -437,17 +498,21 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   hero stands, and pay for damage out of what heroes dealt (`AllyLedger`). A specialist's `AllyMark` is used up by any hero's ordinary hits. Bodies are townsfolk (`allyLook`), gear is
   modelled on the dressed body (`tools/blender/allies/`, bodies from `mm_charview --verbuendete <dir>`); `held: fitted` pieces take their skinning from the clothes below at load
   (`GearFitting`), so `AllyView::load` runs before `CivilianKit::upload`. Look at them with `--studio --showcase verbuendete --map <map>`, live with `--verbuendete 0..3`.
+- A faction boss introduces itself once (`EnemyState::presenting`, `BOSS_INTRO_SECONDS`: it neither acts nor can be hurt; `boss_intro.*` pure and tested, camera and title in `boss_intro_view.cpp`) and shows the edge of its ground
+  as a thin ring (`GroundMark::Boundary`) that warns whoever is about to leave.
 - Open world events: `assets/events/<map>.json` -> `game/content/event_defs.*` (strict loader, shares `json_reader.hpp` with the
   enemy files) -> `game/sim/event_sim.cpp` (director, stages, waves; raiders walk to their objective via `raidObjective`,
   enemy_sim.cpp). Cities have no calm zones and events have no cap. Sites must be free ground at or below the map's spawn
   height (`findSpawn` / `floorAt` measure from it); tests 'Angreifer erreichen ihre Ziele an jedem Ort' and 'jedes laesst sich gewinnen' check
   every site and play every event. Each map has its own themed set around its home faction, tied to district phases (`phases`, `needs`, `success`/`failure`); the finale is the titan of `assets/districts/<map>.json`. `prop` is a kit prop or, with a
   slash, a path under `assets/models/`; `marker`, `action`, `counter` are the on-screen words of a stage.
+- Things of an event: `assets/effects/event_props.json` -> `game/content/event_props.*` (marker word -> model with stages, moving parts, crew), drawn by `game/event_scene.cpp`, models from `tools/blender/city/event_pieces.py`. Every stage must show
+  something (tested). Circles are large on purpose (`event_reach.hpp`): heroes fight inside, raiders in it only halve the pace. Whatever can be touched answers to E through `WorldSim::nearbyHandle` / `handleEvent`; bots pick loads up by themselves.
 - Event waves are warbands of different enemies, not hordes (`warbandOf`, event_sim.cpp): 8 to 16 lighter bodies (`EnemyState::mass` < 1, `lesser()`), half of them the kinds of the wave,
   half other common and specialist enemies of the factions on that map, an elite from the second wave on. They emerge at the site's `entries`. Thieves and gentle loads keep the authored few.
   Raiders of an event are never removed by distance.
 - What to do on screen comes from `game/sim/objective_guide.*` (GPU-free, tested): one instruction and its target. `event_view.cpp` draws the
-  instruction, the waypoint and the ground ring. Keep markers sparse: the red mark (`Kit::attackMark`) means "can be damaged right now" and sits only on titan parts and the nearest open foot, never on ordinary enemies. A new `EventGoal` or titan state needs its sentence there.
+  instruction and the waypoint, `event_scene.cpp` the circle. Keep markers sparse: the red mark (`Kit::attackMark`) means "can be damaged right now" and sits only on titan parts and the nearest open foot, never on ordinary enemies. A new `EventGoal` or titan state needs its sentence there.
   On the ground (`game/sim/ground_marks.*`, drawn by `Game::addGroundMarks`): the current target, open titan parts and the open foot stand in a thin red ring
   (`GroundMarker::Outline`, like Guild Wars 2; orange filled shapes stay reserved for attacks), everything airborne casts a soft shade (`GroundMarker::Shade`) on the floor below it.
 - During `encounter` no district events run (`"events": 0` in `assets/districts/*.json`), running ones fail when it rises (`yieldToColossus`). The zone events stay in the files:
@@ -472,6 +537,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Titan figures: one script per boss in `tools/blender/titans/` (`titan_kit.py`; Z up, front -Y, each rigid piece modelled around its joint) written to `assets/models/titans/`,
   assembled by `figure` and `legs` in the district JSON, posed by `titan_figure.*` / `titan_legs.*`. Targets: `docs/concept/titan_*.png`.
 - Bots find their way with `open_way.*` (A* on the collision mesh, only when a hero stalls or its target is on another level) and leap ledges with the steam jump (`leapLedge`, bots.cpp).
+  When no walkable way leads out (trenches between houses, roofs), a second search counts leaps too (`OpenWayLimits::highestLeap`, `WayPoint::leap`) and `crossGap` jumps them; a leap must always end (landed, missed or timed out) or the hero hovers in place.
   Floors of razed houses stay walkable (`MeshCollisionBvh::floorLimit`).
 - Saved progress: `game/sim/save_game.*` (JSON, ids not indices; ids the game no longer knows are kept). Anything a hero earns
   goes into `SaveGame`, `writeSave`, `readSave` and `WorldSim::saveProgress` / `restoreProgress`. A file that cannot be read is
@@ -487,7 +553,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `shellT` >= the layer cell (Layer::finish enforces it) or surface nets folds them into holes.
   Judge changes with `--showcase all --camera 0,6,4.2` (lineup) and `--showcase <n> --camera 15,-2,0.5` (face); the Potato bench's dungeon/boss scenes show their cost.
 - Fighter locomotion and idles are hand-keyed clips (`tools/blender/anims/action/*.py` -> `assets/anims/action_*.mmc`,
-  loaded in `clip_anim.cpp`, Quaternius clips as fallback). Playback follows `walkPhase`; the cadence table in
+  loaded in `clip_anim.cpp`, Quaternius clips as fallback). Women have standing and walking clips of their own (`action_*_w`, `CharacterState::feminine`,
+  `humanoidClips(feminine)`; both in the same script): men stand and swing wide, women carry the weight on one hip, sway and set their feet closer to the middle line (`tracked`). Playback follows `walkPhase`; the cadence table in
   `anim_layers.cpp` sets the stride, so keep a gait clip's `Doppelschritt` (test 'Laufzyklen analysiert', `MM_ANIM_PROBE=1`)
   close to speed / cadence. Judge motion without a GPU: `mm_charview --archetype N --motion <m/s>,<drawn>,<yaw>,<from>,<step>[,<speed before>]
   --out x.png` shows four moments with the in-game animator.
@@ -541,7 +608,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Which sound an event makes is pure and tested in `game/sim/sound_cues.hpp`; voices, titan and music are triggered in `game/audio_view.cpp`, the rest in
   `Game::updateAudio`. `MusicDirector` (`game/sim/music_director.hpp`) picks the mood, `MusicPlayer` (`engine/audio/music.*`) crossfades.
 - Every titan has its own theme and a fiercer one for the finale (`titanTheme`, by map; `standInFor` = the shared track while a file is missing). They are composed by `tools/music/titan_themes.py <drafts>` (ACE-Step 1.5 XL, MIT, about 9 GB of
-  graphics memory; `THEMES` holds tempo, key and scene per district), which cuts the loop on the beat and keeps the draft it measures best; `--piece titan_innenstadt --pick titan_innenstadt=2` takes another draft.
+  graphics memory; the slow SFT model, the fast one sounds like a synthesizer; `THEMES` holds key and scene per district, written as film score, never as game music). An orchestral piece does not repeat itself, so the script has a bridge from its end back to its
+  beginning composed (`bridged`) and keeps the draft and bridge it measures best; `--piece titan_innenstadt --pick titan_innenstadt=2` takes another draft.
 - A new sound: append to `Sfx` before the loops, add its name in `sfxName` and a stand-in in `synthesisOf`, a layered recipe in
   `tools/audio_prep/remaster.py` (at least 3 takes, CC0 only) and the table rows in `assets/audio/LICENSES.md`. Ability sounds are named in `assets/abilities/*.json`
   (`sounds`: cast and impact; every cast is unique, tested). Listen with `mm_audiorender --out <dir>` (`mix_gefecht.wav`: a skirmish with music; `mix_umgebung.wav`: floors, rain, enemy warnings, rewards). `remaster.py <downloads> <out> <rows.json> [names]` renders only the named sounds.
@@ -554,15 +622,15 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   the steady loops (townsfolk murmur by people nearby, waves by distance to `WaterMap`, birds by day, crickets by night) and the call at 0, 6, 12 and 18 o'clock. `game/world_sounds_view.cpp` plays them.
   Anything `madeByPeople` is silent while a titan is awake. Music follows district and night (`MusicDirector::moodOfDistrict`). Listen with `mix_bezirke.wav` from `mm_audiorender` (24 s per district, accents hurried).
 - Spoken lines: `assets/voice/lines.json` (speakers with a voice description, lines with `text` for the screen and `spoken` with umlauts; a hero line's id is the ability key, with `.flow`, `.ember` or `.oath` behind it for a path (`pathLine`), or a moment (`SWAP_LINE` ...), or a battle cry for the last blow of the basic combo (`strikeLine`); a townsfolk
-  line's `text` must exist in `LINES` of `npc.cpp`, tested) -> `tools/voice/generate_lines.py` (Qwen3-TTS, runs on the CPU at about 20 s per line, picks the takes a speech recogniser understands)
+  line's `text` must exist in `LINES` or `INDOOR_LINES` of `npc.cpp` and names its `speakers`: adults, `child` urchins or the `automaton` porter; every text a role can say (`npcBarkTexts(role)`) needs a recording for each of them, tested) -> `tools/voice/generate_lines.py` (Qwen3-TTS, runs on the CPU at about 20 s per line, picks the takes a speech recogniser understands)
   -> `assets/voice/<speaker>/<line>_<take>.ogg` (WAV is read too). `game/content/voice_lines.*` loads them behind the `Sfx` sounds, `game/sim/speech_floor.hpp` decides who may speak, `game/speech_view.cpp` plays them.
-  A missing recording is silent. Changed a line: record it again with `--line <id> --again`. A take only counts when the recogniser understands it (`CLEAR`) and a raised line keeps the force and pitch of the speaker's battle cry (`BattleCry`); the script repeats up to `--rounds` times and names what is still weak. `--improve` checks finished recordings and replaces only the weak ones. An invented voice can come out with a foreign accent that every line inherits: the script
+  There are no speech bubbles: what people say is only heard, from where they stand, and a missing recording is silent. Changed a line: record it again with `--line <id> --again`. A take only counts when the recogniser understands it (`CLEAR`) and a raised line keeps the force and pitch of the speaker's battle cry (`BattleCry`); the script repeats up to `--rounds` times and names what is still weak. `--improve` checks finished recordings and replaces only the weak ones. An invented voice can come out with a foreign accent that every line inherits: the script
   rates how German a design sounds and keeps the best of `--designs`; replace a voice with `--redesign --again --speaker <id>` (the rating means nothing for single words like "Moin"). A speaker with a `shout` text is a hero: all their lines are cloned from `references/<speaker>_shout.wav`, a shouted design picked for vocal effort and likeness to the calm voice. A townsfolk line with `"angry": true` is cloned from `references/<speaker>_scold.wav` (text `scold`) and may cut into the chatter pause (`Urgency::Scolding`). The voices are AI-made, the only exception to the CC0 rule (`assets/voice/LICENSES.md`).
 - Who speaks in a fight (`game/battle_speech.cpp`): heroes have three shouts per ability (`<key>`, `<key>_2`, `<key>_3`, `variantLine`), six battle cries and moments (`HeroMoment`: hurt, spree, dodge, fallen comrade, titan, victory).
   Speakers marked `cast` in `lines.json` are enemies, defenders and titans; their line ids carry a dot: `<faction>.engage_1`, `<enemy>.<ability>`, `<unit>.bark_1` (text must equal the bark in `assets/allies/*.json`),
   `<titan>.<moment>` and `<titan>.attack_<attack>`. Ordinary swings and a titan's footsteps and trail stay without words. A new enemy ability, bark, titan or titan attack needs its line; a test names every missing or unused one.
   `effect` of a speaker bends the voice (`tools/voice/voice_effects.py`: brass machine, giant, echo ...) and is weakened until a recogniser still understands it.
-- What a titan says and when is pure and tested in `game/sim/titan_speech.*` (omen, waking, stages, ritual, lost part, fallen hero, taunt after 20 s of silence, death); its words stand large on screen (`drawTitanSpeech`).
+- What a titan says and when is pure and tested in `game/sim/titan_speech.*` (omen, waking, stages, ritual, lost part, fallen hero, taunt after 20 s of silence, death, and the events that damage it: `kneeling`, `trial`, `trialResult`, `departing` of `TitanMoment`); its words stand large on screen (`drawTitanSpeech`).
   `SpeechFloor` ranks all speakers (`Urgency`): a titan's decree cuts in on everybody, foes and allies pause between lines.
 - German game text: short everyday sentences as people say them. Barks react to the moment and keep contractions ("geht's"); townsfolk address heroes with Ihr/Euch. Ability texts use full
   verbs and "mit je X Schaden", never "zu X". Instructions tell the player with "du" what to do; announcements talk to everyone ("Haltet ...").
@@ -590,7 +658,12 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   The log line `Ladezeiten:` gives the real times for the bar positions. Look at it with `--ladebild <png>`, on a journey with `--reise <bezirk>`.
 - Developer page of the Escape menu (`game/developer_view.cpp`, `DeveloperEntry` in pause_menu.hpp): look and race, level, all skins, unharmed hero, weather, district, titan phases.
   Open it headless with `--ui entwickler|bezirke|titan|arena`.
-  Test arena: `game/sim/horde_trial.cpp` (`HordeTrial`, bodies marked `EnemyState::trial`: no loot, no events meanwhile), Ctrl+H calls a horde, headless `--simulate arena --selbstkampf`.
+  Test arena: `ProvingGround` (`game/sim/proving_ground.*`) is an empty, level field 4 km away from every district with a `WorldSim` and `DistrictWorld` of its own. `Game::enterArena` (`game/proving_view.cpp`) swaps them for the city's,
+  which stand still inside `proving_` until `leaveArena`; nothing is saved meanwhile. Client code that asks for the titan's district uses `stageMap()`, not `map_.id`; whatever belongs to the city's picture or people asks `proving_` first.
+  Opponents on call: hordes (`horde_trial.cpp`, Ctrl+H, bodies marked `EnemyState::trial`), rival heroes (`WorldSim::callRivals`, `Actor::rival`: hostile, but with the abilities of their class; `heroic` = either side, `duels`, `DUEL_DAMAGE`)
+  and every titan (Ctrl+B). `FightRules` limits how many enemies wind up at once (menu "GEGNER GREIFEN AN", `--abwechselnd`), the city runs without. Headless `--simulate arena|arena-held|arena-titan --selbstkampf`.
+  `FightMeter` measures how crowded a fight is: `MM_FIGHT_PROBE=horde|titan|duell mm_tests "Messprotokoll der Probe"`.
+  `MM_SKILL_PROBE=<class 0..4>,<path -1..2> mm_tests "Messprotokoll was jede"` lets a level 60 bot fight a horde, bosses and a horde in a group, once whole and once without each ability: what an ability is worth, and which the bots never use.
 - User-facing HUD strings stay German with ASCII transliteration; `--ui menu|steuerung|klassen|gruppe` opens a
   menu/panel for headless screenshots.
 

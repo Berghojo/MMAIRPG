@@ -11,6 +11,7 @@
 #include "engine/render/vegetation.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/event_defs.hpp"
+#include "game/sim/open_way.hpp"
 #include "game/sim/ally_roster.hpp"
 #include "game/sim/outfit_phase.hpp"
 #include "game/sim/district_world.hpp"
@@ -101,6 +102,9 @@ struct Hurl {
     bool active() const { return by != 0; }
 };
 
+constexpr int MAX_GUSTS = 5, MAX_CUTS = 12, MAX_PETALS = 8;
+constexpr float GUST_HASTE = 0.03f, CALM_OPENS_CUTS = 0.9f, PETAL_SOFTENS = 0.35f;
+
 struct SkillEffects {
     float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
     float shield = 0, shieldTime = 0;   // absorbs damage before health
@@ -138,6 +142,7 @@ struct SkillEffects {
     AbilityBuild wardBuild;
     int wardBreath = 0;
     float wardPause = 0;
+    float blocked = 0;                  // damage the own guard has taken since its last answer
     float parryTime = 0;                // the next attack does nothing and is answered
     bool parried = false;               // just now: the attack brings no slow, push or curse either
     std::array<AllyRelief, RELIEFS> relief{};
@@ -204,13 +209,28 @@ struct SkillEffects {
     float bondTime = 0, bond = 0;
     int bondTo = 0;
     float undyingTime = 0;
+    int gusts = 0;                      // gathered while running, spent by the next ability with SkillDef::gale
+    float gustWay = 0, gustRest = 0;
+    mm::Vec2 gustFrom;
+    float galeTime = 0, galePower = 0;
+    int cuts = 0;                       // hidden cuts on the body and the harm they hold
+    float cutHarm = 0, cutTime = 0;
+    int cutBy = 0, cutSlot = 0;
+    AbilityId cutFrom = AbilityId::None;
+    AbilityBuild cutBuild;
+    float calm = 0;                     // seconds since the last blow of the hero's own
+    int petals = 0;
+    float petalTime = 0;
+    int petalSlot = 0;
+    AbilityId petalFrom = AbilityId::None;
+    AbilityBuild petalBuild;
 
     float ice() const { return frozenTime > 0 || stillTime > 0 ? 1.0f : 0.22f * float(frost); }
     float weakness() const { return venom >= VENOM_WEAKENS ? 1.0f - VENOM_WEAKNESS : 1.0f; }
     float tempoFactor() const { return surgeTime > 0 ? 1.0f + surgeTempo : 1.0f; }
-    float damageFactor() const { return (powerTime > 0 ? 1.0f + power : 1.0f) + PRESSURE_POWER * float(pressure); }
+    float damageFactor() const { return (powerTime > 0 ? 1.0f + power : 1.0f) + PRESSURE_POWER * float(pressure) + (galeTime > 0 ? galePower : 0.0f); }
     float dodgeFactor() const { return 1.0f + (armorTime > 0 ? armorDodge : 0.0f) + (glideTime > 0 ? GLIDE_DODGE : 0.0f); }
-    float hasteFactor() const { return 1.0f + std::max(hasteTime > 0 ? haste : 0.0f, glideTime > 0 ? GLIDE_HASTE : 0.0f) + PRESSURE_HASTE * float(pressure); }
+    float hasteFactor() const { return 1.0f + std::max(hasteTime > 0 ? haste : 0.0f, glideTime > 0 ? GLIDE_HASTE : 0.0f) + PRESSURE_HASTE * float(pressure) + GUST_HASTE * float(gusts); }
     float meltFactor() const { return meltTime > 0 ? 1.0f + melt : 1.0f; }
     float weakFactor() const { return weakTime > 0 ? 1.0f - weak : 1.0f; }
     float slowFactor() const { return slowTime > 0 ? 1.0f - slow : 1.0f; }
@@ -412,6 +432,8 @@ struct EnemyState {
     float dry = 0, dryTime = 0;
     float arrived = 0, rewound = 0;
     float joltRest = 0;
+    float presenting = 0;
+    bool presented = false;
     bool trial = false;  // belongs to the test arena
 
     bool lesser() const { return mass < 1; }
@@ -421,15 +443,21 @@ struct EnemyState {
     bool hidden() const { return mode == EnemyMode::Hidden; }
 };
 
+constexpr float BOSS_INTRO_SECONDS = 4.2f;
 constexpr float NO_LEDGE = -1e8f;
 
+
 struct BotCourse {
-    std::vector<mm::Vec2> way;
+    std::vector<WayPoint> way;
+    std::shared_ptr<OpenWaySearch> search;
     size_t next = 0;
     mm::Vec2 goal;
     float nearest = 1e9f, since = 0, replan = 0, ledge = NO_LEDGE;
     mm::Vec2 leap, anchor;
     float anchored = 0;
+    mm::Vec3 landing;
+    float leapt = 0, strode = 0;
+    bool crossing = false;
 };
 
 struct EnemyGroup {
@@ -490,6 +518,13 @@ struct RaidReserve {
 
 constexpr std::array<int, 4> HORDE_SIZES{10, 20, 40, 80};
 constexpr int MOST_IN_TRIAL = 48;
+constexpr float DUEL_DAMAGE = 0.35f;  // of what a hero does to an enemy; healing shrinks alike
+/** How enemies take turns against the heroes. The city runs without limits so far, the test arena can try them. */
+struct FightRules {
+    int attackers = 0;       // so many wind up at once, the others circle; 0 = everybody whenever ready
+    float gap = 0;           // seconds between two wind-ups
+    float titanRest = 0;     // further seconds a titan rests after each attack
+};
 struct TrialRules {
     int faction = -1;    // -1 = all of them mixed
     int size = 1;        // of HORDE_SIZES
@@ -508,6 +543,16 @@ struct HordeTrial {
     int left() const { return alive + int(reserves.size()); }
 };
 
+enum class HandWork : uint8_t { Turn, Help, Lift, Gather, Mend };
+
+/** Something of an event within arm's reach that answers to the interaction key. */
+struct EventHandle {
+    int event = 0;
+    HandWork kind = HandWork::Turn;
+    size_t item = 0;
+    mm::Vec2 at;
+};
+
 struct WorldEvent {
     int id = 0;
     int def = -1, site = 0, stage = 0, structure = -1;
@@ -523,6 +568,9 @@ struct WorldEvent {
     std::vector<float> work;
     std::vector<int> carriers;
     float hazardTimer = 0;
+    float handPause = 0;
+    int handled = 0;  // how often somebody lent a hand, and where the last time
+    mm::Vec2 handledAt;
 
     /** Heroes have been at it: leaving no longer stops its clock. */
     bool begun() const { return presence > 0; }
@@ -566,6 +614,8 @@ struct ColossalFight {
     float stagger = 0, rising = 0, hindered = 0, farewell = 0;
     bool open = false;      // its shields are down and it kneels: `stagger` counts the seconds left
     float recovering = 0;   // it stands up again, no new opening until then
+    int trialEvent = 0;     // the event that wounds it at this station
+    std::optional<bool> trialWon;  // how the last such event ended, until the next one begins
     int lastAttack = -1, heroes = 0;
     float wakeIn = 0, faded = 0;
     float strikeIn = 0, strikeOf = 1;
@@ -575,7 +625,7 @@ struct ColossalFight {
     mm::Vec2 at, pace;
     float yaw = 0;
     float footing = 0, wadeIn = 0, sunk = 0;
-    float bombardIn = 0;
+    float bombardIn = 0, sweepIn = 0;
     int bombarded = -1;
     float might = 1, presence = 0;
     std::string moveName;
@@ -610,6 +660,7 @@ struct Actor {
     ClassId cls = ClassId::Klinge;  // party members only
     int slot = -1;                // party slot (>= 0 = party member)
     bool bot = false;             // the slot is driven by a bot brain (same intent path as a player)
+    bool rival = false;           // a hero on the other side, in the test arena
     std::array<float, SKILL_SLOTS> cooldown{};    // to the next use that comes back, 0 = all in store
     std::array<float, SKILL_SLOTS> prelude{};     // seconds left for the second press of an ability in two parts
     std::array<float, SKILL_SLOTS> pause{};      // until the next use in store may follow
@@ -717,7 +768,7 @@ float critChanceOf(const Actor& a);
 float critDamageOf(const Actor& a);
 constexpr float EVOLVED_RANK_POWER = 0.03f;
 /** How much harder a hero hits than a fresh one of the class: level and equipment, the ability web's attack and crits, and its evolved
- *  abilities (`EVOLVED_RANK_POWER` per rank, bridge or crown). 1 = a fresh hero. Enemies, titans and defenders size themselves by it. */
+ *  abilities (`EVOLVED_RANK_POWER` per rank). 1 = a fresh hero. Enemies, titans and defenders size themselves by it. */
 float heroMight(const Actor& a);
 float healingPowerOf(const Actor& a);
 
@@ -774,6 +825,8 @@ enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Froze
     MendBeam,   // a medic drone at `from` mends the body
     CoilArc,    // lightning from `from`
     NaniteHop,  // the menders fly on from `from`
+    CutsOpen,
+    PetalGone,
 };
 
 struct CombatEvent {
@@ -819,6 +872,7 @@ struct Projectile {
     float tilt = 0;
     float flown = 0;
     float charge = 0;         // of the ability that sent it
+    bool petal = false;
     float hunts = 0;          // seconds it still looks for its own way from enemy to enemy, 0 = an ordinary shot
     bool drone = false;       // a pellet that has unfolded into a small drone
     int bounces = 0;          // enemies it still flies on to
@@ -878,7 +932,7 @@ constexpr float PROJECTILE_HIT_MARGIN = 0.3f;
  * heal mist).
  */
 struct Telegraph {
-    enum Shape { Circle, Ring, Cone } shape = Circle;
+    enum Shape { Circle, Ring, Cone, Lane } shape = Circle;
     Faction from = Faction::Hostile;
     bool heal = false;
     int owner = 0;
@@ -906,12 +960,17 @@ struct Telegraph {
     float arming = 0;
     mm::Vec2 drift;
     float spin = 0;
+    float swing = 0, swung = 0;  // a swinging cone turns back once it is `swing` away from its first direction
+    float width = 2, bend = 0;   // lanes: half width, how far they wind
     float destruction = 0;
     int attack = -1;
 
     bool contains(mm::Vec2 p) const;
     float progress() const { return time / windup; }
 };
+
+/** The trench a blow tears through the town beyond the spot it hits, away from the titan; it only wrecks buildings and street, `radius` 0 = none. */
+Telegraph wakeBeyond(const ColossalAttackDef& attack, mm::Vec2 titan, mm::Vec2 hit, float hitRadius);
 
 /** State of the current keystone run (timer, trash, boss, loot). */
 struct InstanceRun {
@@ -1073,7 +1132,8 @@ public:
     mm::Vec2 eventFocus(const WorldEvent& e) const;
     mm::Vec2 eventObjective(const WorldEvent& e, size_t index) const;
     mm::Vec2 clearOfFeet(mm::Vec2 at) const;
-    int nearbyValve(mm::Vec3 at) const;
+    float stageShare(const WorldEvent& e) const;
+    std::optional<EventHandle> nearbyHandle(mm::Vec3 at) const;
     bool raidersWithin(const WorldEvent& e, mm::Vec2 at, float range) const;
     WorldPhase worldPhase() const;
     void forceWorldPhase(std::optional<WorldPhase> phase) { outfitState_.force(phase); }
@@ -1100,7 +1160,11 @@ public:
     const BossRouteNode& colossalStop() const;
     bool colossusGuarded() const;
     /** Only a titan that kneels can be hurt in earnest. */
-    bool colossusOpen() const { return colossusFights() && colossus_.stagger > 0 && !colossusMarches(); }
+    bool colossusOpen() const;
+    /** At a station of trial only the event there harms the titan. */
+    bool colossusOnTrial() const;
+    const WorldEvent* titanTrial() const;
+    void concludeTrial(bool won);
     int nearbyDevice(mm::Vec3 at) const;
     bool colossusFights() const { return colossus_.body != 0 && colossus_.farewell <= 0; }
     void rehearseColossalAttack(int attack);
@@ -1163,6 +1227,12 @@ public:
     int callHorde();
     void setTrialRules(const TrialRules& rules) { trial_.rules = rules; }
     const HordeTrial& trial() const { return trial_; }
+    void setFightRules(const FightRules& rules) { fightRules_ = rules; }
+    const FightRules& fightRules() const { return fightRules_; }
+    /** Puts `count` heroes of the other side in front of the player: the first one of class `cls`, then the next classes. */
+    int callRivals(ClassId cls, int count);
+    int rivalsStanding() const;
+    void dismissRivals();
     void keepHeroUnharmed(bool unharmed) { heroUnharmed_ = unharmed; }
     bool heroUnharmed() const { return heroUnharmed_; }
     const std::vector<RewardNotice>& notices() const { return notices_; }
@@ -1325,6 +1395,7 @@ private:
     void raise(Actor& owner, TriggerEvent on, const EvolvedMoment& moment);
     void raiseTravel(Actor& owner, const SkillDef& sk, mm::Vec3 from, float before, float after);
     void raiseWarded(Actor& target, int attacker);
+    AbilityTrigger withBlocked(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t) const;
     void runTrigger(Actor& owner, const EvolvedMoment& moment, int trigger, bool announce, bool due = false);
     void evolvedVolley(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t);
     void evolvedChain(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t, int trigger);
@@ -1404,6 +1475,14 @@ private:
     void spreadOver(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     void eruptVenom(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     static void buildPressure(Actor& a, int points);
+    void tickElements(Actor& a, float dt);
+    static void gatherWind(Actor& a, float dt);
+    void spendWind(Actor& a, const SkillDef& sk, int slot);
+    void sever(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void openCuts(Actor& owner, Actor& victim);
+    static void growPetals(Actor& a, const EvolvedMoment& m, int count);
+    void scatterPetals(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    float softenedByPetal(Actor& target, int attacker, float amount);
     void ventPressure(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     bool hopBehind(Actor& a, const Actor& o, mm::Vec3 comingFrom);
     void huntNext(Actor& a, const SkillDef& sk);
@@ -1470,6 +1549,9 @@ private:
     bool applyControl(int byId, Actor& o, float stun, float slow, float slowTime, float knockback, mm::Vec2 push);
     void spawnBot(int slot);
     bool partyMember(const Actor& a) const { return a.faction == Faction::Player && a.slot >= 0; }
+    static bool heroic(const Actor& a) { return a.rival || a.faction == Faction::Player; }
+    /** Hero against hero: equal rights on both sides, no stuns or pushes, and less damage, or it is over in two blows. */
+    static bool duels(const Actor& a, const Actor& b) { return a.rival != b.rival && heroic(a) && heroic(b); }
     void engagePack(Actor& a);
     bool busyMove(Actor& a, mm::Vec2& desired, float& maxSpeed, bool& turn) const;
     static void recoverPools(Actor& a, float dt);
@@ -1537,6 +1619,8 @@ private:
     bool targetOnOtherLevel(const Actor& a) const;
     bool edgeAhead(const Actor& a, mm::Vec2 course) const;
     void planWay(Actor& a, mm::Vec2 goal) const;
+    void lookForWay(Actor& a) const;
+    bool crossGap(Actor& a, Intent& in) const;
     bool catchUp(Actor& a);
     int siteRoom(mm::Vec2 p) const;
 
@@ -1566,6 +1650,9 @@ private:
     void updateEscort(WorldEvent& e, float dt);
     void updateCollect(WorldEvent& e, float dt);
     void updateHold(WorldEvent& e, float dt);
+    float paceWithin(const WorldEvent& e, mm::Vec2 at, float radius) const;
+    std::optional<size_t> workPlaceOf(const WorldEvent& e, const Actor& a) const;
+    void advanceWork(WorldEvent& e, size_t item, float seconds);
     void updateWork(WorldEvent& e, float dt);
     void updateDeliver(WorldEvent& e);
     void updateHazard(WorldEvent& e, float dt);
@@ -1588,7 +1675,6 @@ private:
     bool startOne(std::vector<SiteChoice> open, bool quiet);
     float secondsUntilBoss(int node) const;
     int activeHeroes() const;
-    float stageShare(const WorldEvent& e) const;
     float stageAmount(const WorldEvent& e) const;
     float stageTimeLimit(const WorldEvent& e) const;
     std::string eventPlace(const WorldEvent& e) const;
@@ -1613,7 +1699,7 @@ private:
     bool heroesAtColossus(const DistrictDef& def) const;
     mm::Vec2 steady(mm::Vec2 at) const;
     void faceHeroes(const DistrictDef& def, float dt);
-    void trample(const DistrictDef& def);
+    void trample(const DistrictDef& def, float dt);
     float footFloor(mm::Vec2 at) const;
     void plantFeet(const DistrictDef& def);
     void tendFeet(const DistrictDef& def, float dt);
@@ -1624,6 +1710,10 @@ private:
     void closeColossus(const DistrictDef& def);
     void tendOpening(const DistrictDef& def, float dt);
     void breakAway(const DistrictDef& def);
+    std::vector<std::pair<int, int>> trialsAt(const std::string& station) const;
+    void beginTrial(const DistrictDef& def);
+    void tendTrial(const DistrictDef& def);
+    bool trialErrand(Actor& a, Intent& in);
     float stationFloor(const Actor& boss) const;
     void woundThroughFeet();
     void stomp(const DistrictDef& def, const ColossalAttackDef& attack);
@@ -1634,7 +1724,11 @@ private:
     void removeColossus();
     void removeParts();
     int houseToRaze(const DistrictDef& def, float reach);
+    void strikeGroundUnder(const Telegraph& t);
+    void wreck(const DistrictDef& def, const Telegraph& t);
     void raze(const DistrictDef& def, const ColossalAttackDef& attack);
+    void spokes(const DistrictDef& def, const ColossalAttackDef& attack);
+    float towardsHeroes(const DistrictDef& def) const;
     int spawnPart(const DistrictDef& def, int part);
     void tendParts(const DistrictDef& def, float dt);
     void partFell(const DistrictDef& def, int part);
@@ -1679,7 +1773,9 @@ private:
     void advanceEvent(WorldEvent& e, EventOutcome outcome);
     bool stageWon(const WorldEvent& e) const;
     bool stageLost(const WorldEvent& e) const;
-    bool turnValve(const Actor& a);
+    std::optional<EventHandle> handleOf(const WorldEvent& e, mm::Vec2 at) const;
+    bool carriesFor(const WorldEvent& e, int actor) const;
+    bool handleEvent(Actor& a);
     void razeAround(mm::Vec2 at, float radius);
     void creditRaider(const Actor& raider);
     bool siteBusy(mm::Vec2 at) const;
@@ -1755,7 +1851,6 @@ private:
     bool ambushSprung(const Actor& a, const EnemyDef& def);
     void emerge(Actor& a);
     void clearRoamers();
-    std::optional<mm::Vec2> nearestEventGround(mm::Vec2 from) const;
     std::optional<mm::Vec2> arrivalNear(mm::Vec2 hero);
     void returnToTrial(Actor& a);
     std::vector<int> hordeKinds(bool elite) const;
@@ -1856,6 +1951,9 @@ private:
     const EventCatalog* eventDefs_ = nullptr;
     std::vector<WorldEvent> worldEvents_;
     HordeTrial trial_;
+    FightRules fightRules_;
+    float sinceWindup_ = 1e3f;
+    bool mayWindUp() const;
     WorldStateOutfitController outfitState_;
     std::map<std::pair<int, int>, float> siteRestUntil_;
     std::vector<float> eventRestUntil_;

@@ -1,7 +1,7 @@
 {
   "id": "admiral",
   "name": "Gezeiten-Kollektion",
-  "boss": "Der Himmelsadmiral",
+  "boss": "Aetherion, der Himmelsadmiral",
   "map": "hafenviertel",
   "colour": [0.2, 0.72, 1.0],
   "metal": [0.8, 0.66, 0.34],

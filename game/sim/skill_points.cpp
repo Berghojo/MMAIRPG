@@ -46,8 +46,6 @@ int SkillPointManager::budget(int level) const { return library_.balance.startPo
 int SkillPointManager::nodeCost(int node) const {
     const EvolutionBalance& b = library_.balance;
     if (isRankNode(node)) return b.rankCost[size_t(rankOfNode(node) - 1)];
-    if (isBridgeNode(node)) return b.bridgeCost;
-    if (node == CROWN_NODE) return b.crownCost;
     if (node < 0 || node >= EVOLUTION_NODES) return 0;
     const bool notable = ringOfNode(node) == EVOLUTION_RINGS - 1;
     return notable ? b.notableCost : b.minorCost;
@@ -62,7 +60,6 @@ int SkillPointManager::cost(AbilityBuild build) const {
 
 AbilityBuild SkillPointManager::route(const AbilityDefinition& ability, AbilityBuild owned, int node) const {
     if (owned.has(node)) return owned;
-    if (node == CROWN_NODE) return routeToCrown(ability, owned);
     if (const int needed = ability.requiredRank(node); needed >= 0) owned = route(ability, owned, needed);
     constexpr int UNREACHED = 1 << 20;
     std::array<int, EVOLUTION_NODES> price{}, from{};
@@ -75,13 +72,13 @@ AbilityBuild SkillPointManager::route(const AbilityDefinition& ability, AbilityB
         price[size_t(next)] = total, from[size_t(next)] = via;
         frontier.insert({total, next});
     };
-    for (int n = 0; n < CROWN_NODE; ++n)
+    for (int n = 0; n < EVOLUTION_NODES; ++n)
         if (!owned.has(n) && ability.opens(owned, n)) offer(n, nodeCost(n), -1);
     while (!frontier.empty()) {
         const auto [total, at] = *frontier.begin();
         frontier.erase(frontier.begin());
         if (at == node) break;
-        for (int next = 0; next < CROWN_NODE; ++next) {
+        for (int next = 0; next < EVOLUTION_NODES; ++next) {
             const int needed = ability.requiredRank(next);
             if (!AbilityDefinition::adjacent(at, next) || owned.has(next) || (needed >= 0 && !owned.has(needed))) continue;
             offer(next, total + nodeCost(next), at);
@@ -89,20 +86,6 @@ AbilityBuild SkillPointManager::route(const AbilityDefinition& ability, AbilityB
     }
     for (int n = price[size_t(node)] < UNREACHED ? node : -1; n >= 0; n = from[size_t(n)]) owned = owned.withNode(n);
     return owned;
-}
-
-AbilityBuild SkillPointManager::routeToCrown(const AbilityDefinition& ability, AbilityBuild owned) const {
-    while (owned.bridges() < BRIDGES_FOR_CROWN) {
-        AbilityBuild cheapest = owned;
-        int price = 0;
-        for (int k = 0; k < EVOLUTION_BRIDGES; ++k) {
-            if (owned.has(bridgeNode(k))) continue;
-            const AbilityBuild way = route(ability, owned, bridgeNode(k));
-            if (price == 0 || cost(way) < price) cheapest = way, price = cost(way);
-        }
-        owned = cheapest;
-    }
-    return owned.withNode(CROWN_NODE);
 }
 
 int SkillPointManager::spent(const EvolutionProgress& progress, ClassId cls) const {
@@ -131,7 +114,7 @@ EvolutionAnswer SkillPointManager::check(const EvolutionProgress& progress, cons
         if (build.invested() == 0) return EvolutionAnswer::NothingToReset;
         return coins >= resetCost() ? EvolutionAnswer::Granted : EvolutionAnswer::NoMoney;
     }
-    if (q.kind != EvolutionRequest::Kind::Invest || q.node >= EVOLUTION_NODES) return EvolutionAnswer::UnknownNode;
+    if (q.kind != EvolutionRequest::Kind::Invest || q.node >= a->nodeCount()) return EvolutionAnswer::UnknownNode;
     if (build.has(q.node)) return EvolutionAnswer::AlreadyOwned;
     if (!a->opens(build, q.node)) return EvolutionAnswer::MissingRank;
     return available(progress, q.cls, level) >= nodeCost(q.node) ? EvolutionAnswer::Granted : EvolutionAnswer::NoPoints;
@@ -159,9 +142,12 @@ int SkillPointManager::repair(EvolutionProgress& progress, int level) const {
         const auto stored = progress.builds.find(a->id);
         if (stored == progress.builds.end()) continue;
         int& points = left[size_t(a->classIndex)];
-        const int price = cost(stored->second);
-        if (a->reachable(stored->second) && price <= points) {
+        const AbilityBuild kept = a->reachablePart(stored->second);
+        const int price = cost(kept);
+        if (kept.invested() > 0 && price <= points) {
             points -= price;
+            returned += kept == stored->second ? 0 : 1;
+            stored->second = kept;
             continue;
         }
         progress.builds.erase(stored);

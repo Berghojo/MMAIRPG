@@ -28,9 +28,9 @@ struct Matter {
 
 Matter remainsOf(FloorKind kind) {
     switch (kind) {
-        case FloorKind::Stone: return {"models/env/kit/any/prop_wreck_stone.glb", "shard_stone", {0.55f, 0.51f, 0.45f}};
-        case FloorKind::Metal: return {"models/env/kit/any/prop_wreck_metal.glb", "shard_plate", {0.36f, 0.31f, 0.27f}};
-        default: return {"models/env/kit/any/prop_wreck_wood.glb", "shard_plank", {0.47f, 0.39f, 0.29f}};
+        case FloorKind::Stone: return {"models/env/kit/any/prop_wreck_stone.glb", "prop_shard_stone", {0.55f, 0.51f, 0.45f}};
+        case FloorKind::Metal: return {"models/env/kit/any/prop_wreck_metal.glb", "prop_shard_plate", {0.36f, 0.31f, 0.27f}};
+        default: return {"models/env/kit/any/prop_wreck_wood.glb", "prop_shard_plank", {0.47f, 0.39f, 0.29f}};
     }
 }
 
@@ -48,6 +48,7 @@ void Game::openStreetGoods() {
     goodOfStructure_.clear();
     hammerBeats_.clear();
     goodsRevision_ = 0;
+    unsettledGoods_.clear();
     worldStream_.setHidden({});
     std::fill(gasLightBroken_.begin(), gasLightBroken_.end(), uint8_t(0));
     goodsMap_ = map_.id;
@@ -58,7 +59,7 @@ void Game::openStreetGoods() {
     for (const FloorKind kind : {FloorKind::Wood, FloorKind::Stone, FloorKind::Metal}) {
         const Matter matter = remainsOf(kind);
         pbrBank_.findOrLoad(matter.wreck, *meshes_, renderer_->pbrMaterials());
-        pbrBank_.findOrLoad(std::string("models/env/kit/any/prop_") + matter.shard + ".glb", *meshes_, renderer_->pbrMaterials());
+        pbrBank_.findOrLoad(std::string("models/env/kit/any/") + matter.shard + ".glb", *meshes_, renderer_->pbrMaterials());
     }
     pbrBank_.findOrLoad(HAMMER_MODEL, *meshes_, renderer_->pbrMaterials());
     if (meshes_->generation() != generation) renderer_->rebindMeshPool();
@@ -97,8 +98,20 @@ void Game::matchMarketGoods() {
     goods_.forgetNews();
 }
 
+/** The light jobs read the collision, so a smashed prop leaves it as soon as they have let go; nobody waits for them. */
+void Game::settleGoodsCollision() {
+    if (unsettledGoods_.empty() || !renderer_->bounceField().release()) return;
+    for (const int index : unsettledGoods_) {
+        const StreetGood& good = goods_.all()[size_t(index)];
+        authoredMap_.collision.setPresent(good.prop, good.whole());
+    }
+    unsettledGoods_.clear();
+}
+
 void Game::updateStreetGoods(float dt) {
+    if (proving_) return;
     if (goodsMap_ != map_.id) openStreetGoods();
+    settleGoodsCollision();
     if (goods_.all().empty() || sim_->run().active) return;
     matchMarketGoods();
     blowScratch_ = std::move(orderedBlows_);
@@ -212,21 +225,18 @@ void Game::soundHammers() {
 /** Collision, picture, shadows and lamps follow what is broken and what stands. */
 void Game::applyGoodsChange() {
     goodsRevision_ = goods_.revision();
-    renderer_->bounceField().pause();
-    const DistrictStatus* status = goodOfStructure_.empty() ? nullptr : &districts_->status(map_.id);
-    const bool settled = status && !sectors_.outdated(*districts_, map_.id);
     for (const StreetGoods::Hit& hit : goods_.hits()) {
         const StreetGood& good = goods_.all()[size_t(hit.good)];
         if (!hit.smashed) continue;
-        if (good.prop >= 0) authoredMap_.collision.setPresent(good.prop, false);
+        if (good.prop >= 0) unsettledGoods_.push_back(hit.good);
         else districts_->strike(map_.id, good.structure, districts_->def(map_.id)->structures[size_t(good.structure)].integrity);
     }
     for (const int index : goods_.mended()) {
         const StreetGood& good = goods_.all()[size_t(index)];
-        if (good.prop >= 0) authoredMap_.collision.setPresent(good.prop, true);
+        if (good.prop >= 0) unsettledGoods_.push_back(index);
         else districts_->restore(map_.id, good.structure);
     }
-    if (settled) sectors_.refresh(authoredMap_.collision, authoredMap_.scene, *districts_, map_.id, map_.spawnY);
+    settleGoodsCollision();
     std::vector<int> hidden;
     for (const int index : goods_.broken())
         if (goods_.all()[size_t(index)].prop >= 0) hidden.push_back(goods_.all()[size_t(index)].prop);

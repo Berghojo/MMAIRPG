@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <random>
 
 #include "game/content/titan_figure.hpp"
@@ -23,20 +24,21 @@ constexpr double TETHER_WISPS = 0.55;
 constexpr float ALARM_MARGIN = 34.0f;
 constexpr int SOLDIERS_IN_BATTLE = 26;
 constexpr float FALL_ACCELERATION = 7.0f, REBUILD_CLIMB = 1.2f;
+constexpr float COLLAPSE_WAVE_SPEED = 75.0f, LATEST_COLLAPSE = 1.5f;
 constexpr float COLLAPSE_METRES = 320.0f, COLLAPSE_SHAKE_METRES = 160.0f;
 constexpr float COLLAPSE_PUFFS_PER_SECOND = 150.0f;
 constexpr int PIECES_PER_COLLAPSE = 9;
-constexpr size_t MOST_FALLING_PIECES = 60, MOST_SPARKS = 2600;
+constexpr size_t MOST_FALLING_PIECES = 180, MOST_SPARKS = 2600;
 constexpr float PIECE_GRAVITY = 11.0f, PIECE_SINK = 2.0f;
-constexpr float LEAN_WHILE_STANDING = 3.6f, LEAN_AS_STUMP = 1.2f, STUMP = 0.7f;
+constexpr float LEAN_WHILE_STANDING = 3.6f, LEAN_AS_STUMP = 1.2f, STUMP = 0.7f, RUIN_RESERVE_METRES = 0.01f;
 constexpr float REBUILT_ROUGHNESS = 0.12f, SCAFFOLD_STOREY = 3.6f, SCAFFOLD_AHEAD = 2.0f;
 constexpr float BREACH_MARGIN = 1.25f, FOOTPRINT_MARGIN = 1.1f;
-constexpr size_t MOST_BREACHES = 48;
 constexpr float FOOTFALL_METRES = 170.0f, FOOTFALL_DUST_METRES = 200.0f, FOOTFALL_SHAKE = 0.55f;
 constexpr int FOOTFALL_PUFFS = 34;
 constexpr float LEG_SPHERE = 3.0f, SWAY = 0.13f, STEP_BOB = 1.1f, TOE_DROP = 0.45f;
 constexpr float CHEST_HEIGHT = 0.75f;
-constexpr float TITAN_FALL_SECONDS = 4.2f, TITAN_TOPPLE = 0.62f;
+constexpr float FADED_HEIGHT = 0.9f;
+constexpr int CRASH_PUFFS = 90;
 constexpr float HOVER_BOB = 1.3f, HOVER_RATE = 0.7f;
 constexpr float FADED_WIDTH = 0.96f, FADED_STRETCH = 0.35f, FADED_TURN = 2.4f;
 constexpr float RIFT_SCALE = 2.6f, RIFT_LIFT = 44.0f, RIFT_TURN = 0.5f;
@@ -45,7 +47,6 @@ constexpr int SHELL_SMOKE = 3;
 const char* const SHELL_MODEL = "structures/fallen_wall";
 const char* const LEG_PIECES[] = {"_thigh", "_shin", "_foot"};
 const char* const FALLING_MODELS[] = {"structures/fallen_wall", "structures/fallen_roof", "structures/fallen_beams"};
-const char* const BREACH_MODEL = "structures/titan_breach";
 const char* const KIT_DIRECTORY = "models/env/kit/any/";
 const char* const STRUCTURE_DIRECTORY = "models/structures/";
 const char* const STRUCTURE_VARIANTS[] = {"intact", "damaged", "heavy", "destroyed", "scaffold", "frame"};
@@ -78,10 +79,12 @@ std::string modelPath(const std::string& model) {
 double wallClock() { return double(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count()); }
 
 float levelOf(const StructureDef& house, const StructureStatus& status) {
-    return house.base + std::max(STUMP, status.standingShare() * (house.roof - house.base));
+    return status.standingShare() >= 1.0f ? house.roof : house.base + std::max(STUMP, status.standingShare() * (house.roof - house.base));
 }
 
 int severity(StructureState s) { return s == StructureState::Damaged ? 1 : s == StructureState::Heavy ? 2 : s == StructureState::Destroyed ? 3 : 0; }
+
+constexpr float LIGHT_CHANGES_WITHIN = 24;
 
 Vec3 blend(Vec3 a, Vec3 b, float k) { return a + (b - a) * k; }
 }
@@ -116,9 +119,9 @@ void Game::restoreEvents() {
 void Game::updateDistricts(float dt) {
     if (!districts_) return;
     districts_->advance(dt);
-    if (authoredMap_.loaded && sectors_.outdated(*districts_, map_.id)) {
-        renderer_->bounceField().invalidate();
+    if (!proving_ && authoredMap_.loaded && sectors_.outdated(*districts_, map_.id) && renderer_->bounceField().release()) {
         sectors_.refresh(authoredMap_.collision, authoredMap_.scene, *districts_, map_.id, map_.spawnY);
+        for (const Vec2 place : sectors_.changed()) renderer_->bounceField().forgetAround(place, LIGHT_CHANGES_WITHIN);
     }
     if (sim_->districtReward() && (!rewardShown_ || rewardAge_ < 0)) {
         rewardShown_ = sim_->districtReward();
@@ -149,6 +152,7 @@ void Game::viewFrom(Vec2 place, Vec2 subject) {
 }
 
 void Game::steerDistrictByHand(bool nextPhase) {
+    if (proving_) return summonTitan();
     const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr;
     if (!def || sim_->run().active) return;
     if (nextPhase) {
@@ -193,7 +197,7 @@ void Game::tendTownMood() {
 }
 
 void Game::applyDistrictMood(float dt) {
-    const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr;
+    const DistrictDef* def = districts_ && !proving_ ? districts_->def(map_.id) : nullptr;
     if (!def || sim_->run().active) return;
     const DistrictMood& want = def->phase(districts_->status(map_.id).phase).mood;
     const float k = moodKnown_ ? 1.0f - std::exp(-dt * 3.0f / MOOD_SECONDS) : 1.0f;
@@ -213,7 +217,7 @@ void Game::submitModel(const std::string& path, Vec3 at, float yaw, float scale,
     submitModel(path, Mat4::translate(at) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, yaw)) * Mat4::scale({scale, scale, scale}), scale, flags);
 }
 
-void Game::submitModel(const std::string& path, const Mat4& xf, float scale, uint32_t flags) {
+void Game::submitModel(const std::string& path, const Mat4& xf, float scale, uint32_t flags, Vec3 drift) {
     const Vec3 at = xf.transformPoint({0, 0, 0});
     if (length(at - camera_.eye) > (scale >= TITANIC_SCALE ? TITANIC_DRAW_METRES : MODEL_DRAW_METRES) || !camera_.frustum.sphereVisible(at, MODEL_RADIUS * std::max(1.0f, scale))) return;
     const uint32_t generation = meshes_->generation();
@@ -229,6 +233,7 @@ void Game::submitModel(const std::string& path, const Mat4& xf, float scale, uin
         item.model = xf;
         item.castsShadow = true;
         item.flags |= flags;
+        item.drift = drift;
         renderer_->pbrItems.push_back(item);
     }
 }
@@ -240,11 +245,10 @@ void Game::prepareDistrictModels(const DistrictDef& def) {
     const uint32_t generation = meshes_->generation();
     auto load = [&](const std::string& path) { pbrBank_.findOrLoad(path, *meshes_, renderer_->pbrMaterials()); };
     shownHouses_.clear();
-    fallingPieces_.clear();
     breaches_.clear();
     breachedBody_ = 0;
     for (const char* piece : FALLING_MODELS) load(modelPath(piece));
-    load(modelPath(BREACH_MODEL));
+    for (const char* torn : {"structures/titan_breach", "structures/house_rubble_wall", "structures/house_rubble_roof"}) load(modelPath(torn));
     for (const StructureDef& s : def.structures) {
         for (int v = Intact; v <= Frame && !s.house(); ++v) load(structurePath(s.model, Variant(v)));
         for (const auto* pieces : {&s.rubble, &s.scaffold})
@@ -304,6 +308,9 @@ void Game::collapse(const StructureDef& house, ShownHouse& shown, float target, 
     const Vec3 middle{house.at.x, shown.level, house.at.y};
     const float distance = length(middle - camera_.eye);
     if (shown.speed <= 0) {
+        if (shown.due < 0) shown.due = sim_->colossusFights() ? std::min(LATEST_COLLAPSE, length(house.at - sim_->colossus().at) / COLLAPSE_WAVE_SPEED) : 0.0f;
+        shown.due -= dt;
+        if (shown.due > 0) return;
         throwPieces(house, shown.level);
         if (mixer_.enabled()) {
             PlayParams rumble;
@@ -322,21 +329,32 @@ void Game::collapse(const StructureDef& house, ShownHouse& shown, float target, 
         const float y = low < 0.55f ? house.base + float(fx_.range(0.3, 2.5)) : shown.level + float(fx_.range(-1.5, 1.0));
         const Vec3 away = normalize(rim + Vec3{0.01f, 0, 0});
         sparks_.push_back({Vec3{house.at.x, y, house.at.y} + rim, away * float(fx_.range(1.5, 6.0)) + Vec3{0, float(fx_.range(0.2, 2.2)), 0}, float(fx_.range(2.2, 4.8)), 0,
-                           float(fx_.range(1.2, 2.8)), {0.47f, 0.42f, 0.36f}, false, 0.05f});
+                           float(fx_.range(2.0, 5.5)), {0.47f, 0.42f, 0.36f}, false, 0.05f});
     }
-    if (shown.level <= target) shown.speed = 0;
+    if (shown.level <= target) shown.speed = 0, shown.due = -1;
+}
+
+float Game::nearestRuins(const DistrictDef& def, Vec2 eye) const {
+    std::vector<float> distances;
+    for (size_t i = 0; i < def.structures.size() && i < shownHouses_.size(); ++i)
+        if (def.structures[i].house() && shownHouses_[i].known && shownHouses_[i].level < def.structures[i].roof) distances.push_back(length(def.structures[i].at - eye));
+    if (int(distances.size()) < MAX_RUINS) return std::numeric_limits<float>::max();
+    std::nth_element(distances.begin(), distances.begin() + MAX_RUINS - 1, distances.end());
+    return distances[size_t(MAX_RUINS - 1)] - RUIN_RESERVE_METRES;
 }
 
 void Game::updateRuins(float dt) {
     renderer_->ruins.clear();
-    std::vector<int> cut;
-    const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr;
+    std::vector<int> cut, gone;
+    const DistrictDef* def = districts_ && !proving_ ? districts_->def(map_.id) : nullptr;
     if (!def || sim_->run().active || sectors_.buildings().size() != def->structures.size()) {
-        worldStream_.setRuins({});
+        worldStream_.setRuins({}, {});
         return;
     }
     const DistrictStatus& status = districts_->status(map_.id);
     if (shownHouses_.size() != def->structures.size()) shownHouses_.assign(def->structures.size(), {});
+    const Vec2 eye{camera_.eye.x, camera_.eye.z};
+    const float cutWithin = nearestRuins(*def, eye);
     for (size_t i = 0; i < def->structures.size(); ++i) {
         const StructureDef& house = def->structures[i];
         if (!house.house() || sectors_.buildings()[i] < 0) continue;
@@ -345,7 +363,11 @@ void Game::updateRuins(float dt) {
         if (!shown.known || house.id == def->colossus.vessel) shown = {target, 0, true};
         else if (target < shown.level) collapse(house, shown, target, dt);
         else shown = {std::min(target, shown.level + REBUILD_CLIMB * dt), 0, true};
-        if (shown.level >= house.roof || int(cut.size()) >= MAX_RUINS) continue;
+        if (shown.level >= house.roof) continue;
+        if (length(house.at - eye) > cutWithin || int(cut.size()) >= MAX_RUINS) {
+            gone.push_back(sectors_.buildings()[i]);
+            continue;
+        }
         const bool rebuilt = status.structures[i].rebuilding && status.structures[i].buildStage() > 0;
         const float standing = std::clamp((shown.level - house.base) / (house.roof - house.base), 0.0f, 1.0f);
         const float tilt = (rebuilt ? 0.0f : LEAN_AS_STUMP + (LEAN_WHILE_STANDING - LEAN_AS_STUMP) * standing), way = house.at.x * 1.7f + house.at.y * 2.3f;
@@ -358,7 +380,8 @@ void Game::updateRuins(float dt) {
         renderer_->ruins.push_back(r);
         cut.push_back(sectors_.buildings()[i]);
     }
-    worldStream_.setRuins(std::move(cut));
+    std::sort(gone.begin(), gone.end());
+    worldStream_.setRuins(std::move(cut), std::move(gone));
 }
 
 void Game::submitHouse(const StructureDef& house, const StructureStatus& status, float level) {
@@ -395,16 +418,13 @@ void Game::crumble(const StructureDef& def, float floor, StructureState now) {
     shake_ = std::min(1.0f, shake_ + 0.7f * force * (1.0f - distance / DUST_METRES));
 }
 
-void Game::submitDistrict(float dt) {
-    const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr;
-    if (!def || sim_->run().active || sectors_.floors().size() != def->structures.size()) return;
-    prepareDistrictModels(*def);
+void Game::submitSetPieces(const DistrictDef& def, float dt) {
     dressingClock_ += dt;
-    const DistrictStatus& status = districts_->status(map_.id);
-    const bool known = shownStructures_.size() == def->structures.size();
-    shownStructures_.resize(def->structures.size(), StructureState::Intact);
-    for (size_t i = 0; i < def->structures.size(); ++i) {
-        const StructureDef& s = def->structures[i];
+    const DistrictStatus& status = districts_->status(def.map);
+    const bool known = shownStructures_.size() == def.structures.size();
+    shownStructures_.resize(def.structures.size(), StructureState::Intact);
+    for (size_t i = 0; i < def.structures.size(); ++i) {
+        const StructureDef& s = def.structures[i];
         const StructureState now = status.structures[i].state();
         if (s.house()) {
             shownStructures_[i] = now;
@@ -415,13 +435,22 @@ void Game::submitDistrict(float dt) {
         shownStructures_[i] = now;
         submitModel(structurePath(s.model, brokenMarketGood(i) ? mendingVariant(brokenMarketGood(i)->work) : variantOf(status.structures[i])), {s.at.x, sectors_.floors()[i], s.at.y}, s.yaw, 1.0f);
     }
-    for (const PhaseDressing& d : def->phase(status.phase).dressing)
+    for (const PhaseDressing& d : def.phase(status.phase).dressing)
         for (size_t i = 0; i < d.at.size(); ++i) {
             const float drift = d.sway * std::sin(dressingClock_ * 0.8f + float(i) * 1.9f);
             submitModel(modelPath(d.model), {d.at[i].x, sim_->floorAt(d.at[i]) + d.lift + drift, d.at[i].y}, d.yaw + float(i) * 1.3f + d.spin * dressingClock_, d.scale, PBR_LOOMING);
         }
+}
+
+void Game::submitDistrict(float dt) {
+    const DistrictDef* def = districts_ ? districts_->def(stageMap()) : nullptr;
+    if (!def || sim_->run().active || (!proving_ && sectors_.floors().size() != def->structures.size())) return;
+    prepareDistrictModels(*def);
+    if (!proving_) submitSetPieces(*def, dt);
+    const DistrictStatus& status = districts_->status(def->map);
     if (status.phase != DistrictPhase::Encounter && status.phase != DistrictPhase::Aftermath) breaches_.clear(), breachedBody_ = 0;
-    for (const Breach& b : breaches_) submitModel(modelPath(BREACH_MODEL), {b.at.x, sim_->floorAt(b.at), b.at.y}, b.at.x, b.size);
+    if (portraysTitan()) breaches_.clear();
+    for (const Breach& b : breaches_) submitModel(modelPath(b.model), {b.at.x, sim_->floorAt(b.at), b.at.y}, b.at.x, b.size);
     updateFallingPieces(dt);
     submitColossus(*def, dt);
 }
@@ -488,7 +517,23 @@ FigurePose Game::titanPose(const ColossalDef& c, const ColossalFight& fight, con
     return pose;
 }
 
-void Game::submitTitanBody(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) {
+/** The moment the dead titan hits the ground: the city shakes and dust rolls out from under it. */
+void Game::titanCrashes(const ColossalDef& c, const Actor& boss) {
+    const float crash = titanStage_.death.crash, before = titanStage_.crashedAt;
+    titanStage_.crashedAt = titanStage_.dying;
+    if (before >= crash || titanStage_.dying < crash) return;
+    const Vec3 at = boss.anim.pos;
+    shake_ = 1.0f;
+    playTitan(Sfx::TitanStep, at, 1.0f, 0.6f);
+    for (int k = 0; k < CRASH_PUFFS && sparks_.size() < MOST_SPARKS; ++k) {
+        const float angle = 2 * PI * (float(k) + float(fx_.range(0, 1))) / float(CRASH_PUFFS);
+        const Vec3 out{std::sin(angle), 0, std::cos(angle)};
+        sparks_.push_back({at + out * (c.girth * float(fx_.range(0.4, 1.3))) + Vec3{0, 1.0f, 0}, out * float(fx_.range(8.0, 24.0)) + Vec3{0, float(fx_.range(1.0, 7.0)), 0},
+                           float(fx_.range(2.6, 5.2)), 0, float(fx_.range(2.4, 6.0)), {0.47f, 0.42f, 0.36f}, false, 0.12f});
+    }
+}
+
+void Game::submitTitanBody(const ColossalDef& c, const ColossalFight& fight, const Actor& boss, float dt) {
     Vec2 sway;
     float raised = 0;
     for (const ColossalFoot& foot : fight.feet) {
@@ -498,20 +543,28 @@ void Game::submitTitanBody(const ColossalDef& c, const ColossalFight& fight, con
         raised = std::max(raised, share);
     }
     const float hover = c.legs.glides ? HOVER_BOB * std::sin(dressingClock_ * HOVER_RATE) : STEP_BOB * (raised - 0.5f);
-    const float fall = boss.alive() ? 0.0f : std::min(1.0f, boss.anim.actionTime / TITAN_FALL_SECONDS);
-    const Vec3 base = boss.anim.pos + Vec3{sway.x, hover + c.legs.hip * (1.0f - fall * fall), sway.y};
-    const float width = 1.0f - fight.faded * FADED_WIDTH;
+    const float dying = titanStage_.dying, fallen = titanStage_.death.heightAt(dying), dissolved = titanStage_.death.fadedAt(dying);
+    titanCrashes(c, boss);
+    const Vec3 base = boss.anim.pos + Vec3{sway.x, hover + c.legs.hip + fallen, sway.y};
+    const float width = 1.0f - std::max(fight.faded, dissolved) * FADED_WIDTH;
     const Mat4 leaning = shifted(titanStage_.motion.body());
-    const Mat4 root = Mat4::translate(base) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, boss.anim.yaw + fight.faded * FADED_TURN)) * leaning * Mat4::rotate(Quat::axisAngle({1, 0, 0}, TITAN_TOPPLE * fall * fall)) *
-                      Mat4::scale({width, 1.0f + fight.faded * FADED_STRETCH, width});
+    const Mat4 root = Mat4::translate(base) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, boss.anim.yaw + fight.faded * FADED_TURN)) * leaning *
+                      Mat4::scale({width, (1.0f + fight.faded * FADED_STRETCH) * (1.0f - dissolved * FADED_HEIGHT), width});
     const std::vector<Mat4> placed = poseFigure(c.figure, root, titanPose(c, fight, boss), titanStage_.motion.shown());
-    for (size_t i = 0; i < placed.size(); ++i) submitModel(modelPath(c.figure[i].model), placed[i], TITANIC_SCALE * 4.0f, PBR_LOOMING);
+    titanStage_.hems.resize(placed.size());
+    for (size_t i = 0; i < placed.size(); ++i) {
+        titanStage_.hems[i].follow(placed[i].transformPoint(middleOf(c.figure[i].model)), dt);
+        submitModel(modelPath(c.figure[i].model), placed[i], TITANIC_SCALE * 4.0f, PBR_LOOMING, titanStage_.hems[i].drift());
+    }
+    titanStage_.root = root;
     titanStage_.placed = placed;
     if (c.legs.glides) return;
     const Mat4 pelvis = Mat4::translate(base) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, boss.anim.yaw)) * leaning;
     std::vector<Vec3> hips;
     for (const Vec2 mount : c.legs.mounts) hips.push_back(pelvis.transformPoint({mount.x, 0, mount.y}));
-    submitTitanLegs(c, fight, boss, hips);
+    ColossalFight standing = fight;
+    standing.sunk += std::max(0.0f, -fallen - c.legs.hip);
+    submitTitanLegs(c, standing, boss, hips);
 }
 
 void Game::submitRifts(const ColossalDef& c) {
@@ -548,14 +601,16 @@ void Game::submitColossus(const DistrictDef& def, float dt) {
         ColossalFight raised = fight;
         raised.sunk = -entranceHeight(fight);
         climbing.anim.pos.y = fight.footing - raised.sunk;
-        submitTitanBody(c, raised, climbing);
+        submitTitanBody(c, raised, climbing, dt);
     } else {
-        submitTitanBody(c, fight, *boss);
+        submitTitanBody(c, fight, *boss, dt);
     }
+    if (portraysTitan()) return;
     showTitanStrikes(c, fight, dt);
+    showTitanDeath(c, fight);
     showEntranceMoments(c, fight, dt);
     if (!sim_->colossusFights()) return;
-    const EncounterStatus& e = districts_->status(map_.id).encounter;
+    const EncounterStatus& e = districts_->status(stageMap()).encounter;
     const Vec3 chest = boss->anim.pos + Vec3{0, c.legs.hip + CHEST_HEIGHT * c.scale, 0};
     submitShell(def, fight, chest);
     submitRifts(c);

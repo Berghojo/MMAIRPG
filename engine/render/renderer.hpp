@@ -17,6 +17,7 @@
 #include "engine/render/bounce_field.hpp"
 #include "engine/render/gaslight.hpp"
 #include "engine/render/grass.hpp"
+#include "engine/render/ground_lane.hpp"
 #include "engine/render/ibl.hpp"
 #include "engine/render/material_arrays.hpp"
 #include "engine/render/lod_fade.hpp"
@@ -60,6 +61,8 @@ constexpr int AFTERIMAGE_MATERIAL = 12;
 constexpr int SPIRIT_MATERIAL = 13;
 /** A body frozen solid or a likeness of ice: no colour of its own is left (`ICE_BODY`, DYNAMIC_FS); emissive = flash of a hit. */
 constexpr int ICE_MATERIAL = 14;
+/** An even colour without cloth, wear or any other pattern of its own: floors and walls of the training rooms. */
+constexpr int PLAIN_MATERIAL = 15;
 
 struct DynamicInstance {
     MeshHandle mesh;
@@ -79,7 +82,7 @@ struct DynamicInstance {
     /** The matrix in front of the palette holds the drift of hanging cloth (its translation, metres at the hem). */
     bool flowing = false;
     int detailLayer = -1;
-    bool hideUnderwear = false;
+    bool hideTop = false, hideShorts = false;
     float muscleRelief = 0;
     float brows = 0;        // eyebrow opacity (detail alpha)
     Vec3 browColour{0.05f, 0.04f, 0.035f};  // linear
@@ -118,6 +121,7 @@ struct PbrDrawItem {
     uint8_t dyeMask = 0;
     uint32_t flags = 0;
     uint8_t ruin = 0;
+    Vec3 drift;
 };
 
 constexpr uint32_t PBR_LOOMING = 2;
@@ -152,14 +156,17 @@ struct ReflectionProbe {
 };
 
 struct GroundMarker {
-    enum Shape { Circle = 0, Ring = 1, Cone = 2 };
-    enum Pattern { Plain = 0, Spokes = 1, Stripes = 2, Arcs = 3, Scorch = 4, Shade = 5, Outline = 6, Blessing = 7 };
+    enum Shape { Circle = 0, Ring = 1, Cone = 2, Lane = 3 };
+    enum Pattern { Plain = 0, Spokes = 1, Stripes = 2, Arcs = 3, Scorch = 4, Shade = 5, Outline = 6, Blessing = 7, Workplace = 8, Plainly = 9 };
     Vec3 center;
     float radius = 3, inner = 0, halfAngle = 0.5f, yaw = 0;
     int shape = Circle;
     Vec3 color{1.0f, 0.35f, 0.08f};
     float progress = 0;
     int pattern = Plain;
+    GroundFigure figure = GroundFigure::None;
+    float width = 2, bend = 0;
+    bool backdrop = false;
 };
 
 struct Particle {
@@ -185,6 +192,7 @@ struct RenderSettings {
     float exposureBias = 1.0f;
     float fixedExposure = 0.0f;
     bool studio = false;
+    float studioScale = 1.0f;
     Vec3 studioBackground{0.074f, 0.077f, 0.082f};
     ArtStyle style;
     float renderScale = 1.0f;
@@ -313,6 +321,7 @@ public:
     }
     void setHeadPaint(GpuTexture paint, int layers) {
         headPaint_ = std::move(paint);
+        headPaint_.clampToEdge();
         headPaintLayers_ = layers;
     }
     void setFaceRelief(GpuTexture relief, int layers) {

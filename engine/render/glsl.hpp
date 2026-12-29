@@ -366,6 +366,7 @@ vec3 paintedMetal(Surface s, vec3 V, float level) {
   vec3 hot = min(s.albedo * 1.5 + vec3(0.09, 0.075, 0.055) * paleness, vec3(1.0));
   return mix(mix(dark, bright, upper), hot, streak * mix(0.20, 0.85, gloss)) * level;
 }
+const vec3 LIGHT_THROUGH_SKIN = vec3(0.74, 0.58, 0.50);
 void shadePainted(Surface s, vec3 wp, float softness, out vec3 direct, out vec3 ambient) {
   if (playtestLighting()) {
     direct = s.emissive;
@@ -377,10 +378,10 @@ void shadePainted(Surface s, vec3 wp, float softness, out vec3 direct, out vec3 
   float NoL = dot(s.N, u_sunDir.xyz);
   float wrap = PAINT_WRAP + softness;
   float lit = clamp((NoL + wrap) / (1.0 + wrap), 0.0, 1.0);
-  float shadow = lit > 0.0 ? smoothstep(0.25, 0.75, shadowFactor(wp, s.N, viewDepth)) : 0.0;
+  float shadow = lit > 0.0 ? smoothstep(softness > 0.0 ? 0.0 : 0.25, softness > 0.0 ? 1.0 : 0.75, shadowFactor(wp, s.N, viewDepth)) : 0.0;
   vec3 albedo = s.albedo * (style.facet > 0.0 ? facetTone(s.N) : 1.0);
   vec3 sun = u_sunColor.rgb / PI;
-  direct = albedo * (1.0 - 0.75 * s.metal) * sun * paintedStep(lit) * shadow;
+  direct = albedo * (1.0 - 0.75 * s.metal) * sun * paintedStep(lit) * (softness > 0.0 ? mix(LIGHT_THROUGH_SKIN, vec3(1.0), shadow) : vec3(shadow));
   direct += albedo * PAINT_TERMINATOR * softness * sun * exp(-NoL * NoL * 14.0) * shadow;
   float glint = smoothstep(0.93, 0.95, dot(s.N, normalize(V + u_sunDir.xyz))) * (1.0 - smoothstep(0.35, 0.60, s.rough));
   direct += sun * glint * s.albedo * s.metal * shadow * step(0.0, NoL);

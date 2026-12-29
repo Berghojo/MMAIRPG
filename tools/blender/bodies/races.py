@@ -92,6 +92,14 @@ class Shifted:
         return self.form.on(angle, y + self.offset[1], lift) - self.offset * (1, 1, -1)
 
 
+def shoulder_guard(kit, r, feminine):
+    """A broad, rounded cap over the ball of the shoulder with a brass-edged lame below it."""
+    wide, top = (r + 2.3, 5.2) if feminine else (r + 3.4, 6.2)
+    kit.lathe(SKIN, "upperarm_l", (1.1, -6.6 if feminine else -7.4, 0), (0.42, 1, 0),
+              [(0, wide * 0.97), (0.6, wide * 1.03), (2.6, wide), (5.0, wide * 0.88), (7.4, wide * 0.68), (9.2 + 0.2 * top, wide * 0.40), (10.0 + 0.3 * top, wide * 0.12)], 14, squash=1.10)
+    kit.lathe(TRIM, "upperarm_l", (0.9, -7.2 if feminine else -8.0, 0), (0.42, 1, 0), [(0, wide * 0.98), (0.3, wide * 1.06), (1.0, wide * 1.06), (1.3, wide * 0.98)], 14, squash=1.10)
+
+
 def arms(kit, body, feminine):
     upper = body.around("upperarm_l", ("forearm_l",), 0.7)
     lower = body.around("forearm_l", ("hand_l", "upperarm_l"), 0.7)
@@ -101,6 +109,7 @@ def arms(kit, body, feminine):
     kit.lathe(SKIN, "upperarm_l", (0.4, -7.2 if feminine else -8.4, 0), (0.24, 1, 0), [(0, r * 0.86), (0.5, r * 0.98), (1.6, r), (4.4, r * 0.97), (7.0, r * 0.80), (9.0, r * 0.50), (9.9, r * 0.14)], 12,
               squash=1.04)
     kit.lathe(TRIM, "upperarm_l", (0.2, -8.0 if feminine else -9.2, 0), (0.24, 1, 0), [(0, r * 0.98), (0.3, r * 1.06), (1.1, r * 1.06), (1.4, r * 0.98)], 12, squash=1.04)
+    shoulder_guard(kit, r, feminine)
     for start in (-86, 94):
         angles = np.linspace(start, start + 172, 6)
         kit.plate(SKIN, "upperarm_l", upper, angles, (-length * 0.44,) * 6, np.array((-0.80, -0.83, -0.86, -0.86, -0.83, -0.80)) * length, lift=0.5, rows=2)
@@ -121,9 +130,9 @@ def legs(kit, body, feminine):
     shin = body.around("shin_l", ("foot_l", "thigh_l"), 0.7)
     length = -body.local("thigh_l", body.frames["shin_l"][1][None])[0, 1]
     calf = -body.local("shin_l", body.frames["foot_l"][1][None])[0, 1]
-    kit.plate(SKIN, "thigh_l", thigh, (-52, -22, 8, 38, 68, 98, 126), np.array((-0.36, -0.28, -0.24, -0.20, -0.16, -0.15, -0.18)) * length,
+    kit.plate(SKIN, "thigh_l", thigh, (-52, -22, 8, 38, 68, 98, 126), np.array((-0.30, -0.22, -0.17, -0.12, -0.07, -0.06, -0.10)) * length,
               np.array((-0.74, -0.78, -0.81, -0.80, -0.76, -0.72, -0.68)) * length, lift=0.65, rows=3, bow=0.2)
-    kit.plate(SKIN, "thigh_l", thigh, (138, 162, 188, 214, 238), np.array((-0.30, -0.28, -0.30, -0.34, -0.38)) * length, np.array((-0.72, -0.76, -0.78, -0.76, -0.72)) * length, lift=0.5, rows=2)
+    kit.plate(SKIN, "thigh_l", thigh, (138, 162, 188, 214, 238), np.array((-0.22, -0.21, -0.23, -0.27, -0.31)) * length, np.array((-0.72, -0.76, -0.78, -0.76, -0.72)) * length, lift=0.5, rows=2)
     kit.plate(TRIM, "thigh_l", thigh, (-60, -30, 0, 30, 60, 90, 120), (-length * 0.845,) * 7, (-length * 0.89,) * 7, lift=0.6, rows=1)
     knee = body.around("shin_l", ("thigh_l",), 0.7, (2.4, 0.3))
     kit.plate(SKIN, "shin_l", knee, (-64, -32, 0, 32, 64), (3.0, 5.8, 7.6, 5.8, 3.0), (-3.0, -4.6, -6.2, -4.6, -3.0), lift=1.0, rows=3, keel=0.9, bow=0.5)

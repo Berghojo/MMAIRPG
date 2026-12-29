@@ -164,14 +164,10 @@ int secondaryTheme(const SkillDef& def, int primary) {
     return second >= 0 ? second : primary;
 }
 
-EffectPalette bridgePalette(const SkillDef& def, int bridge) {
-    const EffectPalette a = AbilityVisualController::palette(def, bridge);
-    const EffectPalette b = AbilityVisualController::palette(def, secondDirectionOfBridge(bridge));
-    return {mixed(a.tone, b.tone, 0.5f), mixed(a.accent, b.accent, 0.5f), mixed(a.ember, b.ember, 0.5f)};
-}
-
 float stableSeed(int index, int cycle = 0);
 void flameRing(Brush& b, int count, float radius, float height, float age, float alpha, float seconds);
+constexpr float MAELSTROM_HEIGHT = 5.2f;
+constexpr Vec3 MAELSTROM_DIRT{0.27f, 0.24f, 0.21f}, MAELSTROM_GREY{0.42f, 0.42f, 0.43f}, MAELSTROM_STEAM{0.70f, 0.74f, 0.78f};
 void steamPuff(Brush& b, Vec3 at, float size, float age, float alpha, float seed);
 
 void appendSingleThemeExtension(const SkillDef& def, int themeIdx, float weight, const EffectAnchor& anchor, float progress, std::vector<EffectShape>& out) {
@@ -180,6 +176,10 @@ void appendSingleThemeExtension(const SkillDef& def, int themeIdx, float weight,
     const float strength = 0.42f + 0.35f * weight;
     const Vec3 front = ahead(anchor.yaw);
     Brush b{AbilityVisualController::palette(def, themeIdx), anchor, out, sealOfClass(classOfAbility(def.look))};
+    if (themeIdx >= FIRST_DIRECTIONS) {
+        b.burst(elementalPath(cls, themeIdx), {0, CHEST * anchor.scale, 0}, 1.1f + 0.5f * weight, progress).alpha = strength;
+        return;
+    }
     switch (cls) {
         case ClassId::Bollwerk:
             if (themeIdx == 0) {
@@ -240,9 +240,15 @@ void appendSingleThemeExtension(const SkillDef& def, int themeIdx, float weight,
 
 void appendThemeMarkerExtension(const SkillDef& def, const EffectAnchor& anchor, float progress, std::vector<EffectShape>& out) {
     if (def.build.invested() == 0) return;
+    const auto elements = def.evolution.theme.begin() + FIRST_DIRECTIONS;
+    const int strongestElement = int(std::max_element(elements, def.evolution.theme.end()) - def.evolution.theme.begin());
+    constexpr int MOST_THEMES_SHOWN = 3;
+    int shown = 0;
     for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) {
         const float weight = def.evolution.theme[size_t(d)];
-        if (weight >= THEME_MARKER_MIN) appendSingleThemeExtension(def, d, weight, anchor, progress, out);
+        if (weight < THEME_MARKER_MIN || shown == MOST_THEMES_SHOWN || (d >= FIRST_DIRECTIONS && d != strongestElement)) continue;
+        appendSingleThemeExtension(def, d, weight, anchor, progress, out);
+        ++shown;
     }
     const int tier = masteryTier(def.build);
     if (tier < 3) return;
@@ -430,6 +436,40 @@ void steamPuff(Brush& b, Vec3 at, float size, float age, float alpha, float seed
     puff.seed = std::fmod(std::abs(seed), 1.0f);
 }
 
+struct MaelstromPuff {
+    float turn = 0, away = 0, lift = 0, size = 0;
+    Vec3 tone;
+};
+
+/** Dirt and steam dragged along the floor towards the eye. */
+MaelstromPuff draggedAlongFloor(float reach, float own, float start, float time) {
+    const float left = 1.0f - own;
+    return {start - 3.6f * own * own - time * 0.7f, reach * (0.2f + 0.85f * left), 0.25f + 0.5f * own, reach * (0.13f + 0.09f * left), mixed(MAELSTROM_DIRT, MAELSTROM_GREY, own)};
+}
+
+/** The leaning column that carries everything up and opens at the top. */
+MaelstromPuff carriedUpwards(float reach, float own, float start, float time) {
+    const float open = 0.1f + 0.3f * own * own;
+    return {start - 5.0f * own - time * 1.9f, reach * open, MAELSTROM_HEIGHT * own, reach * (0.11f + 0.13f * own), mixed(MAELSTROM_GREY, MAELSTROM_STEAM, own)};
+}
+
+void appendSteamMaelstrom(Brush& b, float reach, float time, float shown) {
+    constexpr int ON_FLOOR = 16, IN_COLUMN = 18;
+    constexpr float FLOOR_PACE = 0.62f, COLUMN_PACE = 0.8f;
+    const auto layer = [&](int puffs, float pace, float strength, int family, auto&& place) {
+        for (int k = 0; k < puffs; ++k) {
+            const float phase = time * pace + float(k) * 0.618034f, own = std::fmod(phase, 1.0f);
+            const MaelstromPuff puff = place(reach, own, TURN * float(k) / float(puffs), time);
+            EffectShape& s = b.add(EffectKind::Smoke, around(puff.turn, puff.away, puff.lift), puff.size, 0.1f + 0.5f * own);
+            s.color = puff.tone;
+            s.alpha = std::clamp(strength * shown * std::sin(PI * std::clamp(own, 0.02f, 0.98f)), 0.0f, 1.0f);
+            s.seed = stableSeed(k + family, int(std::floor(phase)));
+        }
+    };
+    layer(ON_FLOOR, FLOOR_PACE, 0.8f, 29, draggedAlongFloor);
+    layer(IN_COLUMN, COLUMN_PACE, 0.9f, 61, carriedUpwards);
+}
+
 /** A push of the steam path: billowing volumetric steam rolling outwards, plus wind-shear ring and exhaust jets on standalone bursts. */
 void steamWreath(Brush& b, float reach, float progress, int puffs, bool burstJets = false) {
     const float clamped = std::clamp(progress, 0.0f, 1.0f);
@@ -467,6 +507,11 @@ void appendThemeStanding(const SkillDef& def, int themeIdx, float weight, float 
     const float alpha = (0.28f + 0.26f * weight) * shown;
     const Vec3 front = ahead(anchor.yaw), right = rightSide(anchor.yaw);
     Brush b{AbilityVisualController::palette(def, themeIdx), anchor, out, sealOfClass(classOfAbility(def.look))};
+    if (themeIdx >= FIRST_DIRECTIONS) {
+        EffectShape& ribbon = b.add(EffectKind::Orbit, {0, (0.55f + 0.3f * float(themeIdx - FIRST_DIRECTIONS)) * tall, 0}, 0.7f * tall, STEADY_RUNE_AGE);
+        ribbon.span = float(elementalPath(cls, themeIdx)), ribbon.height = 0.15f * tall, ribbon.alpha = alpha, ribbon.yaw = time * 5.0f + float(themeIdx);
+        return;
+    }
     const MotionDef* stage = movingStage(def, time);
     const bool trailGhost = stage && stage->mode != MotionMode::Teleport && !hasBuiltInGhosts(def.look) && stage->distance * travelFraction(*stage, time) >= 0.45f;
     switch (cls) {
@@ -554,44 +599,6 @@ void appendThemeStanding(const SkillDef& def, int themeIdx, float weight, float 
             }
             return;
         case ClassId::Count: return;
-    }
-}
-
-void appendBridgeHarmonic(const SkillDef& def, float time, float shown, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
-    if (def.evolution.bridges == 0) return;
-    const ClassId cls = classOfAbility(def.look);
-    const float tall = anchor.scale;
-    int drawn = 0;
-    for (int k = 0; k < EVOLUTION_BRIDGES && drawn < 2; ++k) {
-        if ((def.evolution.bridges & uint8_t(1u << k)) == 0) continue;
-        ++drawn;
-        Brush b{bridgePalette(def, k), anchor, out, sealOfClass(classOfAbility(def.look))};
-        const float own = std::fmod(time * 1.15f + 0.37f * float(k), 1.0f);
-        const float angle = time * (k % 2 == 0 ? 2.6f : -2.6f) + float(k) * 2.1f;
-        switch (cls) {
-            case ClassId::Bollwerk:
-                b.add(EffectKind::Star, around(angle, 0.74f, (0.65f + 0.85f * own) * tall), 0.24f, own).alpha = 0.48f * shown;
-                break;
-            case ClassId::Feldscher:
-                b.add(EffectKind::Cross, around(angle * 0.6f, 0.78f, (0.5f + 1.15f * own) * tall), 0.13f, own).alpha = 0.52f * shown;
-                break;
-            case ClassId::Klinge: {
-                EffectShape& slash = b.add(EffectKind::Slash, {0, (0.96f + 0.16f * float(k)) * tall, 0}, 1.04f, 0.28f);
-                slash.yaw = angle * 1.8f, slash.span = 0.85f, slash.height = 0.28f * (k == 0 ? 1.0f : -1.0f), slash.alpha = 0.45f * shown;
-                break;
-            }
-            case ClassId::Schuetze: {
-                EffectShape& line = b.add(EffectKind::Streak, around(angle, 0.44f, (0.85f + 0.25f * float(k)) * tall), 0.036f, 0.18f);
-                line.height = 0.9f, line.alpha = 0.46f * shown;
-                break;
-            }
-            case ClassId::Ronin: {
-                EffectShape& moon = b.add(EffectKind::Slash, {0, (1.02f + 0.14f * float(k)) * tall, 0}, 1.18f, 0.32f);
-                moon.yaw = angle, moon.span = 1.0f, moon.height = 0.12f * (k == 0 ? 1.0f : -1.0f), moon.alpha = 0.42f * shown;
-                break;
-            }
-            case ClassId::Count: break;
-        }
     }
 }
 
@@ -781,6 +788,12 @@ float markerEffectLife(AbilityVfx vfx) {
     return 0;
 }
 
+/** Of a steered way only the last metres lie straight behind the body. */
+float straightEnd(const MotionDef& motion) {
+    constexpr float STRAIGHT = 6.0f;
+    return motion.turnRate > 0 ? std::min(motion.distance, STRAIGHT) : motion.distance;
+}
+
 /** The cut hangs in the air along the whole way the dash took, then thins out with trailing steam eddies. */
 void appendDashCut(Brush& b, float metres, float width, float t) {
     constexpr int BLADES = 3;
@@ -841,7 +854,7 @@ void appendMarkerEffect(const SkillDef& def, int marker, const EffectAnchor& anc
     if (cls == ClassId::Klinge && dominantTheme(def) == STEAM_PATH && def.knockback > 0 && (m.cue == AbilityCue::Strike || m.cue == AbilityCue::Burst))
         steamPuff(b, front * (0.5f * reach) + Vec3{0, 0.6f + 0.6f * t, 0}, 0.6f + 0.8f * t, t, 0.7f * (1.0f - t), stableSeed(marker, 19));
     if (cls == ClassId::Ronin && def.knockback > 0 && m.cue == AbilityCue::Strike && hardest) steamWreath(b, def.halfAngle >= FULL_CIRCLE_CONE ? reach : std::min(reach, STEAM_REACH), t, 4);
-    if (def.look == AbilityId::CloudPath && m.vfx == AbilityVfx::SlashRight) appendDashCut(b, def.motion.distance, def.pathWidth, t);
+    if (def.look == AbilityId::CloudPath && m.vfx == AbilityVfx::SlashRight) appendDashCut(b, straightEnd(def.motion), def.pathWidth, t);
     if (def.look == AbilityId::SkySeal && m.cue == AbilityCue::Strike) return appendFlurryCut(b, marker, reach, m.scale > 1, t);
     switch (m.vfx) {
         case AbilityVfx::None: break;
@@ -1158,6 +1171,10 @@ EffectPalette AbilityVisualController::palette(const SkillDef& def) {
 EffectPalette AbilityVisualController::palette(const SkillDef& def, int direction) {
     EffectPalette base = palette(def);
     if (direction < 0 || def.build.invested() == 0) return base;
+    if (direction >= FIRST_DIRECTIONS) {
+        const Vec3 pure = def.evolution.colour[size_t(direction)];
+        return {pure * 0.82f, mixed(pure, {1, 1, 1}, 0.45f), pure};
+    }
     if (classOfAbility(def.look) == ClassId::Feldscher) return remedyPalette(direction % EVOLUTION_DIRECTIONS);
     const Vec3 colour = def.evolution.colour[size_t(direction % EVOLUTION_DIRECTIONS)];
     const ClassId cls = classOfAbility(def.look);
@@ -1173,7 +1190,6 @@ void AbilityVisualController::appendLayers(const SkillDef& def, float time, cons
     appendClassMastery(def, time, shown, anchor, out);
     for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d)
         if (look.theme[size_t(d)] >= THEME_VISIBLE) appendThemeStanding(def, d, look.theme[size_t(d)], time, shown, anchor, direction, out);
-    appendBridgeHarmonic(def, time, shown, anchor, out);
 }
 
 void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, AbilityVfx vfx, const EffectAnchor& anchor, Vec3 from, float age, std::vector<EffectShape>& out) {
@@ -1345,6 +1361,16 @@ void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, Ab
             b.add(EffectKind::GroundCrack, {}, reach * 0.85f, progress).alpha = 1.0f - progress;
             b.add(EffectKind::Star, {0, 1.0f, 0}, 1.6f, progress).alpha = 0.9f;
             return;
+        case TriggerEffect::Gust:
+            b.burst(Element::Wind, {0, CHEST * anchor.scale, 0}, 0.9f, progress).alpha = 0.75f;
+            return;
+        case TriggerEffect::Sever:
+            for (const float lean : {0.9f, -0.9f}) b.slash(std::max(t.radius, 1.3f), 2.8f, lean, CHEST, progress).alpha = 0.85f;
+            return;
+        case TriggerEffect::Petal:
+        case TriggerEffect::Scatter:
+            b.burst(Element::Nature, {0, CHEST * anchor.scale, 0}, t.effect == TriggerEffect::Scatter ? 1.8f : 0.7f, progress).alpha = 0.85f;
+            return;
         case TriggerEffect::Flash:
             b.palette = LIGHTNING;
             b.add(EffectKind::Star, {0, CHEST * anchor.scale, 0}, 1.0f, progress).alpha = 0.8f;
@@ -1459,7 +1485,7 @@ void appendGreatBlast(std::vector<EffectShape>& out, Vec3 at, float reach, float
     if (age < 0 || age >= GREAT_BLAST_SECONDS) return;
     EffectAnchor anchor;
     anchor.pos = at;
-    Brush b{LAVA, anchor, out, EffectKind::Shockwave};
+    Brush b{LAVA, anchor, out, {EffectKind::Shockwave}};
     const float whole = age / GREAT_BLAST_SECONDS, fire = age / FIRE_SECONDS, wave = age / WAVE_SECONDS;
     const auto opened = [](float t) { return 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t); };
     if (fire < 1) {
@@ -1947,53 +1973,7 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
         }
         case ZoneKind::Vortex: {
             if (cls == ClassId::Ronin || cls == ClassId::Klinge) {
-                constexpr int PUFFS = 10, STREAKS = 6;
-                const float reach = std::max(def.radius, 2.0f);
-                const float tPos = std::max(zone.time, 0.0f);
-                const Vec3 steamTone{0.76f, 0.86f, 0.94f}, steamHot{0.96f, 0.99f, 1.0f};
-                // Twin staggered slow inward-collapsing suction rings (never strobing at tick rate)
-                for (int k = 0; k < 2; ++k) {
-                    const float inward = 1.0f - std::fmod(tPos * 0.92f + 0.5f * float(k), 1.0f);
-                    b.add(EffectKind::Shockwave, {}, reach, inward).alpha = std::clamp(0.62f * shown, 0.0f, 1.0f);
-                }
-                // Nested flaring cyclone funnels: roaring inner eye + sweeping outer suction skirt
-                EffectShape& coreFunnel = steady(EffectKind::Spiral, 1.15f, 0.88f);
-                coreFunnel.height = 3.4f, coreFunnel.span = -2.6f, coreFunnel.color = steamTone, coreFunnel.accent = steamHot;
-                EffectShape& outerFunnel = steady(EffectKind::Spiral, std::clamp(reach * 0.42f, 1.4f, 3.4f), 0.52f);
-                outerFunnel.height = 2.6f, outerFunnel.span = -1.7f, outerFunnel.color = steamTone, outerFunnel.accent = steamHot, outerFunnel.seed = 0.43f;
-                // Three sweeping wind-shear crescents orbiting the cyclone eye at staggered heights
-                for (int k = 0; k < 3; ++k) {
-                    const float rad = std::clamp(reach * (0.26f + 0.24f * float(k)), 0.8f, 24.0f);
-                    EffectShape& blade = b.slash(rad, 2.3f, 0.14f * float(k - 1), 0.62f + 0.62f * float(k), 0.34f);
-                    blade.yaw = tPos * (5.2f - 1.1f * float(k)) + TURN * float(k) / 3.0f;
-                    blade.color = steamTone, blade.accent = steamHot;
-                    blade.alpha = std::clamp((0.68f - 0.12f * float(k)) * shown, 0.0f, 1.0f);
-                }
-                // Six high-speed inward-spiraling suction air-streams racing from perimeter into the eye
-                for (int k = 0; k < STREAKS; ++k) {
-                    const float phase = tPos * 1.15f + float(k) / float(STREAKS);
-                    const float own = std::fmod(phase, 1.0f), left = 1.0f - own;
-                    const float r = reach * (0.16f + 0.82f * left * left);
-                    const float angle = TURN * float(k) / float(STREAKS) + 3.4f * own + tPos * 1.2f;
-                    const float lift = 0.22f + 1.65f * own * own;
-                    EffectShape& stream = b.add(EffectKind::Streak, around(angle, r, lift), 0.075f * (0.55f + 0.45f * left), std::clamp(0.15f + 0.7f * own, 0.0f, 1.0f));
-                    stream.yaw = angle + PI * 0.68f;  // spiral-inward tangent pointing toward the eye
-                    stream.height = std::clamp(1.2f + 1.8f * left, 0.6f, 4.0f);
-                    stream.color = steamTone, stream.accent = steamHot;
-                    stream.alpha = std::clamp(0.75f * shown * std::sin(PI * std::clamp(own, 0.02f, 0.98f)), 0.0f, 1.0f);
-                }
-                // Ten sunlit 3D volumetric steam billows spiraling faster as they tighten into the funnel
-                for (int k = 0; k < PUFFS; ++k) {
-                    const float phase = tPos * 0.72f + float(k) * 0.618f;
-                    const float own = std::fmod(phase, 1.0f), left = 1.0f - own;
-                    const int cycle = int(std::floor(phase));
-                    const float swirl = TURN * float(k) / float(PUFFS) + 4.4f * own * (0.45f + 0.55f * own) + tPos * 0.85f;
-                    const float r = reach * (0.12f + 0.84f * left);
-                    const float lift = 0.25f + 2.35f * own * own;
-                    const float puffSize = 0.58f + 0.78f * left;
-                    const float puffAlpha = 0.84f * shown * std::sin(PI * std::clamp(own, 0.02f, 0.98f));
-                    steamPuff(b, around(swirl, r, lift), puffSize, own, puffAlpha, stableSeed(k + 29, cycle));
-                }
+                appendSteamMaelstrom(b, std::max(def.radius, 2.0f), std::max(zone.time, 0.0f), shown);
                 break;
             }
             steady(b.seal, def.radius * 0.58f, 0.48f);
@@ -2033,15 +2013,61 @@ BodyCondition bodyCondition(const Actor& a) {
     c.bound = a.fx.bloodBondTime > 0;
     c.nanites = a.fx.nanites.active();
     c.venom = a.fx.venom, c.notches = a.fx.notches, c.pressure = a.fx.pressure;
+    c.gusts = a.fx.gusts, c.cuts = a.fx.cuts, c.petals = a.fx.petals;
     c.shielded = a.slot >= 0 && a.fx.armorTime <= 0 && (a.fx.shield > 0 || a.fx.guardTime > 0 || a.fx.parryBy != 0);
     c.untouchable = a.ability.active() && evading(a);
     if (c.shielded) c.shell = effectPalette(classDef(a.cls).skills[0].id);
     return c;
 }
 
+namespace {
+EffectPalette elementPalette(Element element) {
+    const ElementColours colours = elementColours(element);
+    return {colours.tone, colours.light, colours.tone};
+}
+}
+
+void appendPetal(Vec3 pos, float yaw, float flown, std::vector<EffectShape>& out) {
+    const EffectAnchor anchor{.pos = pos, .yaw = yaw};
+    Brush b{elementPalette(Element::Nature), anchor, out};
+    for (const float side : {1.0f, -1.0f}) {
+        EffectShape& leaf = b.slash(0.34f, 1.7f, 0.9f * side + 0.6f * std::sin(flown * 2.0f), 0, 0.3f);
+        leaf.yaw = yaw + 0.5f * PI * side, leaf.alpha = 0.95f;
+    }
+    b.stream(Element::Nature, ahead(yaw) * -0.9f, {}, 0.12f, STEADY_RUNE_AGE, 0.8f);
+}
+
+void appendElementalCondition(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
+    const float tall = anchor.scale;
+    if (condition.gusts > 0) {
+        Brush b{elementPalette(Element::Wind), anchor, out};
+        for (int k = 0; k < condition.gusts; ++k) {
+            EffectShape& gust = b.add(EffectKind::Orbit, {0, (0.3f + 0.28f * float(k)) * tall, 0}, (0.62f + 0.06f * float(k)) * tall, 0.4f);
+            gust.span = float(Element::Wind), gust.height = 0.12f * tall, gust.alpha = 0.7f, gust.yaw = time * (4.0f + 0.7f * float(k)) + 1.9f * float(k), gust.seed = 0.23f * float(k);
+        }
+    }
+    if (condition.cuts > 0) {
+        constexpr int MOST_SHOWN = 6;
+        Brush b{elementPalette(Element::Shadow), anchor, out};
+        for (int k = 0; k < std::min(condition.cuts, MOST_SHOWN); ++k) {
+            const float pulse = 0.5f + 0.5f * std::sin(time * 7.0f + 1.1f * float(k));
+            EffectShape& cut = b.slash(0.6f * tall, 1.9f, k % 2 ? 1.0f : -1.0f, 0.6f + 0.17f * float(k), 0.26f + 0.08f * pulse);
+            cut.yaw = 2.1f * float(k), cut.alpha = 0.45f + 0.3f * pulse;
+        }
+    }
+    for (int k = 0; k < condition.petals; ++k) {
+        const float turn = time * 1.9f + TURN * float(k) / float(condition.petals);
+        Brush b{elementPalette(Element::Nature), anchor, out};
+        EffectShape& petal = b.slash(0.3f * tall, 1.7f, 0.8f + 0.4f * std::sin(time * 2.0f + float(k)), 0, 0.3f);
+        petal.pos = anchor.pos + around(turn, 0.85f * tall, (1.05f + 0.22f * std::sin(time * 1.6f + 1.7f * float(k))) * tall);
+        petal.yaw = turn + 0.5f * PI, petal.alpha = 0.9f;
+    }
+}
+
 void appendCondition(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
     constexpr float SHELL_AGE = 0.6f;
     const float tall = anchor.scale;
+    appendElementalCondition(condition, time, anchor, out);
     if (condition.wound != AbilityId::None) {
         Brush b{woundPalette(condition.wound), anchor, out};
         for (int k = 0; k < 4; ++k) {
@@ -2197,6 +2223,8 @@ float flourishLife(BodyFlourish kind) {
         case BodyFlourish::NaniteHop: return 0.45f;
         case BodyFlourish::Slammed: return 0.5f;
         case BodyFlourish::Ruptured: return 0.45f;
+        case BodyFlourish::CutsOpen: return 0.5f;
+        case BodyFlourish::PetalGone: return 0.4f;
         case BodyFlourish::Collapsed: return 0.7f;
         case BodyFlourish::Flashed: return 0.32f;
     }
@@ -2308,6 +2336,18 @@ void appendFlourish(BodyFlourish kind, const EffectAnchor& anchor, Vec3 by, floa
                 const float own = std::clamp(t * 1.3f - 0.06f * float(k), 0.0f, 1.0f);
                 b.add(EffectKind::Star, from + (to - from) * own + Vec3{0, 0.5f * std::sin(PI * own), 0} + around(2.4f * float(k), 0.12f, 0), 0.16f, 0.25f).alpha = 0.9f;
             }
+            return;
+        }
+        case BodyFlourish::CutsOpen: {
+            constexpr int CUTS = 6;
+            Brush b{elementPalette(Element::Shadow), anchor, out};
+            for (int k = 0; k < CUTS; ++k) b.slash(1.7f * anchor.scale, 2.4f, -1.2f + 0.48f * float(k), CHEST, t).yaw = 1.05f * float(k);
+            b.burst(Element::Shadow, {0, CHEST * anchor.scale, 0}, 1.3f * anchor.scale, t);
+            return;
+        }
+        case BodyFlourish::PetalGone: {
+            Brush b{elementPalette(Element::Nature), anchor, out};
+            b.burst(Element::Nature, {0, CHEST * anchor.scale, 0}, 0.8f * anchor.scale, t).alpha = 0.8f;
             return;
         }
         case BodyFlourish::Ruptured: {
@@ -2470,9 +2510,10 @@ int strongestDirection(const SkillDef& def) { return dominantTheme(def); }
 
 Element abilityElement(const SkillDef& def, int direction) {
     constexpr int RONIN_STEAM = 0, RONIN_HEAT = 1;
-    constexpr std::array<Element, EVOLUTION_DIRECTIONS> KLINGE_PATHS{Element::Storm, Element::Nature, Element::Steam};
+    constexpr std::array<Element, FIRST_DIRECTIONS> KLINGE_PATHS{Element::Storm, Element::Nature, Element::Steam};
     const ClassId cls = classOfAbility(def.look);
     const int path = direction >= 0 ? direction : dominantTheme(def);
+    if (path >= FIRST_DIRECTIONS) return elementalPath(cls, path);
     if (cls == ClassId::Bollwerk) return path == 0 ? Element::Quake : path == 2 ? Element::Holy : Element::Fire;
     if (cls == ClassId::Ronin && path == RONIN_STEAM) return Element::Steam;
     if (cls == ClassId::Ronin && path == RONIN_HEAT) return Element::Fire;

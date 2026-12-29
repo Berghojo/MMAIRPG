@@ -131,12 +131,12 @@
               "id": "twin_arc.steam.2",
               "requires": "twin_arc.steam.1",
               "name": "Kolbenhieb",
-              "text": "Dampf treibt die Klingen: 5 Schaden mehr je Schnitt und 1,2 m Rueckstoss.",
+              "text": "Dampf treibt die Klingen: 8 Schaden mehr je Schnitt und 1,2 m Rueckstoss.",
               "category": "damage",
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
-              "operations": [{"op": "add", "stat": "damage", "value": 5}, {"op": "add", "stat": "knockback", "value": 1.2}],
+              "operations": [{"op": "add", "stat": "damage", "value": 8}, {"op": "add", "stat": "knockback", "value": 1.2}],
               "animation": {"lean": 0.15},
               "visual": {"embers": 1}
             },
@@ -149,59 +149,12 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 5, "damage": 7, "radius": 4, "knockback": 0.7}],
+              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 5, "damage": 11, "radius": 4, "knockback": 0.7}],
               "visual": {"embers": 1}
             }
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "twin_arc.bridge.1",
-          "name": "Giftblitz",
-          "text": "Zum Schluss springt ein Blitz auf {trigger.count} Gegner: {trigger.damage} Schaden und 1 Gift.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 400,
-          "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "chain", "count": 2, "damage": 6, "radius": 6, "venom": 1}],
-          "visual": {"arcs": 1}
-        },
-        {
-          "id": "twin_arc.bridge.2",
-          "name": "Giftdampf",
-          "text": "Der letzte Schnitt laesst eine giftige Dampfwolke zurueck: 3 s lang, {ground.radius} m im Umkreis.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 410,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "miasma", "life": 3, "radius": 2.6, "tick": 0.5, "damage": 2, "venom": 1}}],
-          "visual": {"arcs": 1}
-        },
-        {
-          "id": "twin_arc.bridge.3",
-          "name": "Treibdampf",
-          "text": "Danach laeufst du 3 s lang 20 % schneller.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.2, "seconds": 3}],
-          "visual": {"arcs": 1}
-        }
-      ],
-      "crown": {
-        "id": "twin_arc.crown",
-        "name": "Meisterschnitt",
-        "text": "Zum Schluss reisst ein Ring aus Klingen auf: {trigger.damage} Schaden und 2 Gift im Umkreis von {trigger.radius} m, 2 m Rueckstoss.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "damage": 12, "radius": 4, "venom": 2, "knockback": 2, "vfx": "spin_ring"}],
-        "animation": {"crouch": 0.06, "twist": 0.25, "reach": 0.2},
-        "visual": {"arcs": 1, "embers": 1, "size": 0.12}
-      },
       "facets": [
         {"id": "distance", "name": "Klingen-Sprungfeder", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
         {"id": "halfAngle", "name": "Klingen-Armschwung", "text": "+0,04 breiterer Bogen.", "add": {"halfAngle": 0.037}},
@@ -211,14 +164,12 @@
         {"id": "dot", "name": "Klingen-Wundbrand", "text": "+0,13 Blutung je s.", "add": {"dot": 0.13}},
         {"id": "dotTime", "name": "Klingen-Narbengift", "text": "+0,15 s laengere Blutung.", "add": {"dotTime": 0.15}},
         {"id": "toxin", "name": "Klingen-Schlangenzahn", "text": "+3 % staerkeres Gift.", "add": {"toxin": 0.03}},
-        {"id": "grenze0", "name": "Grenzgang: Blitz und Gift", "text": "+0,05 m Weg, +0,27 Blutung je s.", "add": {"distance": 0.048, "dot": 0.27}},
         {"id": "kniff1", "name": "Klingenkniff: Gift", "text": "+6 % staerkeres Gift, +0,13 Blutung je s.", "add": {"toxin": 0.06, "dot": 0.13}},
         {"id": "meister1", "name": "Meisterschaft: Gift", "text": "+0,27 Blutung je s, +0,3 s laengere Blutung.", "add": {"dot": 0.27, "dotTime": 0.3}},
         {"id": "wagnis1", "name": "Offene Ampulle", "text": "+0,53 Blutung je s, -0,96 Schaden.", "add": {"dot": 0.53, "damage": -0.96}},
         {"id": "damage", "name": "Klingen-Biss", "text": "+0,4 Schaden.", "add": {"damage": 0.4}},
         {"id": "radius", "name": "Klingen-Ausladung", "text": "+0,08 m Wirkungsradius.", "add": {"radius": 0.079}},
         {"id": "slow_slowTime", "name": "Klingen-Bleigewicht", "text": "+2 % Verlangsamung, +0,15 s laenger verlangsamt.", "add": {"slow": 0.02, "slowTime": 0.15}},
-        {"id": "grenze1", "name": "Grenzgang: Gift und Dampf", "text": "+0,27 Blutung je s, +0,8 Schaden.", "add": {"dot": 0.27, "damage": 0.8}},
         {
           "id": "kniff2",
           "name": "Klingenkniff: Dampf",
@@ -227,38 +178,30 @@
         },
         {"id": "meister2", "name": "Meisterschaft: Dampf", "text": "+0,8 Schaden, +0,16 m Wirkungsradius.", "add": {"damage": 0.8, "radius": 0.16}},
         {"id": "wagnis2", "name": "Ueberhitzte Schneide", "text": "+1,6 Schaden, -0,48 m Reichweite.", "add": {"damage": 1.6, "range": -0.48}},
-        {"id": "grenze2", "name": "Grenzgang: Dampf und Blitz", "text": "+0,8 Schaden, +0,05 m Weg.", "add": {"damage": 0.8, "distance": 0.048}},
         {"id": "kniff0", "name": "Klingenkniff: Blitz", "text": "-0,12 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -0.12, "distance": 0.024}}
       ],
       "web": [
+        "cooldown halfAngle distance cooldown halfAngle distance cooldown halfAngle kniff0",
         "distance * distance halfAngle * halfAngle cooldown * meister0",
         "halfAngle distance cooldown halfAngle distance cooldown halfAngle distance wagnis0",
-        "distance dot halfAngle dotTime * cooldown toxin distance grenze0",
         "toxin dotTime dot toxin dotTime dot toxin dotTime kniff1",
         "dot * dot dotTime * dotTime toxin * meister1",
         "dotTime dot toxin dotTime dot toxin dotTime dot wagnis1",
-        "dot damage dotTime radius * toxin slow_slowTime dot grenze1",
         "slow_slowTime radius damage slow_slowTime radius damage slow_slowTime radius kniff2",
         "damage * damage radius * radius slow_slowTime * meister2",
-        "radius damage slow_slowTime radius damage slow_slowTime radius damage wagnis2",
-        "damage distance radius halfAngle * slow_slowTime cooldown damage grenze2",
-        "cooldown halfAngle distance cooldown halfAngle distance cooldown halfAngle kniff0"
+        "radius damage slow_slowTime radius damage slow_slowTime radius damage wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healing critChance armor critDamage healing attack healing critChance",
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
-        "healing armor healing healing armor healing healing armor healing",
-        "healing speed armor recovery speed speed healing recovery armor",
-        "recovery speed recovery speed recovery speed recovery speed recovery"
-      ],
-      "crownStats": "attack recovery critDamage"
+        "healing armor healing healing armor healing healing armor healing"
+      ]
     },
     {
       "id": "shadowstep",
@@ -394,19 +337,19 @@
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "damage": 10, "radius": 3.4, "knockback": 2.5}],
+              "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "damage": 18, "radius": 3.4, "knockback": 2.5}],
               "visual": {"embers": 1}
             },
             {
               "id": "shadowstep.steam.2",
               "requires": "shadowstep.steam.1",
               "name": "Nachdruck",
-              "text": "Der Schritt baut {trigger.count} Druck auf und trifft um 4 Schaden haerter.",
+              "text": "Der Schritt baut {trigger.count} Druck auf und trifft um 8 Schaden haerter.",
               "category": "status",
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "pressure", "count": 2}, {"op": "add", "stat": "damage", "value": 4}],
+              "operations": [{"op": "trigger", "on": "effect", "effect": "pressure", "count": 2}, {"op": "add", "stat": "damage", "value": 8}],
               "animation": {"lean": 0.12},
               "visual": {"embers": 1}
             },
@@ -419,59 +362,12 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 7, "radius": 3.6, "knockback": 0.4, "stun": 0.8}],
+              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 11, "radius": 3.6, "knockback": 0.4, "stun": 0.8}],
               "visual": {"embers": 1}
             }
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "shadowstep.bridge.1",
-          "name": "Giftfunke",
-          "text": "Bei der Ankunft springt ein Blitz auf {trigger.count} Gegner: {trigger.damage} Schaden und 1 Gift.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 400,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "effect", "effect": "chain", "count": 3, "damage": 7, "radius": 6, "venom": 1}],
-          "visual": {"arcs": 1}
-        },
-        {
-          "id": "shadowstep.bridge.2",
-          "name": "Kesselgift",
-          "text": "Wer {trigger.radius} m um deine Ankunft steht, bekommt {trigger.count} Gift.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 410,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "effect", "effect": "venom", "count": 2, "radius": 4}],
-          "visual": {"arcs": 1}
-        },
-        {
-          "id": "shadowstep.bridge.3",
-          "name": "Funkenkessel",
-          "text": "Danach machst du {trigger.seconds} s lang 15 % mehr Schaden.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "empower", "amount": 0.15, "seconds": 4}],
-          "visual": {"arcs": 1}
-        }
-      ],
-      "crown": {
-        "id": "shadowstep.crown",
-        "name": "Lautloser Meister",
-        "text": "Zum Schluss bricht die Luft auf: {trigger.damage} Schaden, 2 Gift und 0,5 s Betaeubung im Umkreis von {trigger.radius} m.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "damage": 16, "radius": 4, "venom": 2, "stun": 0.5}],
-        "animation": {"crouch": 0.06, "twist": 0.25, "reach": 0.2},
-        "visual": {"arcs": 1, "embers": 1, "size": 0.12}
-      },
       "facets": [
         {"id": "distance", "name": "Schatten-Sprungfeder", "text": "+0,06 m Weg.", "add": {"distance": 0.06}},
         {"id": "cooldown", "name": "Schatten-Taktfeder", "text": "-0,18 s Abklingzeit.", "add": {"cooldown": -0.18}},
@@ -481,49 +377,39 @@
         {"id": "damage", "name": "Schatten-Wucht", "text": "+0,53 Schaden.", "add": {"damage": 0.53}},
         {"id": "toxin", "name": "Schatten-Schlangenzahn", "text": "+3 % staerkeres Gift.", "add": {"toxin": 0.03}},
         {"id": "slow", "name": "Schatten-Bleigewicht", "text": "+2 % Verlangsamung.", "add": {"slow": 0.02}},
-        {"id": "grenze0", "name": "Grenzgang: Blitz und Gift", "text": "+0,12 m Weg, +1,07 Schaden.", "add": {"distance": 0.12, "damage": 1.07}},
         {"id": "kniff1", "name": "Schattenkniff: Gift", "text": "+4 % Verlangsamung, +0,53 Schaden.", "add": {"slow": 0.04, "damage": 0.53}},
         {"id": "meister1", "name": "Meisterschaft: Gift", "text": "+1,07 Schaden, +6 % staerkeres Gift.", "add": {"damage": 1.07, "toxin": 0.06}},
         {"id": "wagnis1", "name": "Schwarze Phiole", "text": "+2,13 Schaden, -0,18 m Wirkungsradius.", "add": {"damage": 2.13, "radius": -0.18}},
         {"id": "knockback", "name": "Schatten-Prellkraft", "text": "+0,1 m Rueckstoss.", "add": {"knockback": 0.1}},
         {"id": "radius", "name": "Schatten-Umkreis", "text": "+0,06 m Wirkungsradius.", "add": {"radius": 0.064}},
         {"id": "pathWidth", "name": "Schatten-Breitseite", "text": "+0,06 m Breite im Weg.", "add": {"pathWidth": 0.06}},
-        {"id": "grenze1", "name": "Grenzgang: Gift und Dampf", "text": "+1,07 Schaden, +0,2 m Rueckstoss.", "add": {"damage": 1.07, "knockback": 0.2}},
         {"id": "kniff2", "name": "Schattenkniff: Dampf", "text": "+0,12 m Breite im Weg, +0,1 m Rueckstoss.", "add": {"pathWidth": 0.12, "knockback": 0.1}},
         {"id": "meister2", "name": "Meisterschaft: Dampf", "text": "+0,2 m Rueckstoss, +0,13 m Wirkungsradius.", "add": {"knockback": 0.2, "radius": 0.13}},
         {"id": "wagnis2", "name": "Lautes Ventil", "text": "+0,4 m Rueckstoss, -1,28 Schaden.", "add": {"knockback": 0.4, "damage": -1.28}},
-        {"id": "grenze2", "name": "Grenzgang: Dampf und Blitz", "text": "+0,2 m Rueckstoss, +0,12 m Weg.", "add": {"knockback": 0.2, "distance": 0.12}},
         {"id": "kniff0", "name": "Schattenkniff: Blitz", "text": "+0,02 s laenger unverwundbar, +0,06 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.06}}
       ],
       "web": [
+        "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0",
         "distance * distance cooldown * cooldown evadeTo * meister0",
         "cooldown distance evadeTo cooldown distance evadeTo cooldown distance wagnis0",
-        "distance damage cooldown toxin * evadeTo slow distance grenze0",
         "slow toxin damage slow toxin damage slow toxin kniff1",
         "damage * damage toxin * toxin slow * meister1",
         "toxin damage slow toxin damage slow toxin damage wagnis1",
-        "damage knockback toxin radius * slow pathWidth damage grenze1",
         "pathWidth radius knockback pathWidth radius knockback pathWidth radius kniff2",
         "knockback * knockback radius * radius pathWidth * meister2",
-        "radius knockback pathWidth radius knockback pathWidth radius knockback wagnis2",
-        "knockback distance radius cooldown * pathWidth evadeTo knockback grenze2",
-        "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0"
+        "radius knockback pathWidth radius knockback pathWidth radius knockback wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healing critChance armor critDamage healing attack healing critChance",
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
-        "healing armor healing healing armor healing healing armor healing",
-        "healing speed armor recovery speed speed healing recovery armor",
-        "recovery speed recovery speed recovery speed recovery speed recovery"
-      ],
-      "crownStats": "attack recovery critDamage"
+        "healing armor healing healing armor healing healing armor healing"
+      ]
     },
     {
       "id": "whirlwind",
@@ -674,59 +560,12 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 8, "radius": 5, "knockback": 0.7}],
+              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 13, "radius": 5, "knockback": 0.7}],
               "visual": {"embers": 1}
             }
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "whirlwind.bridge.1",
-          "name": "Gewittergas",
-          "text": "Bricht ein Vergifteter zusammen, entzuendet ein Blitz sein Gift: {trigger.damage} Schaden an {trigger.count} Gegnern.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 400,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "collapsed", "effect": "chain", "count": 4, "damage": 12, "radius": 7}],
-          "visual": {"arcs": 1}
-        },
-        {
-          "id": "whirlwind.bridge.2",
-          "name": "Aetzdampf",
-          "text": "Reisst ein Gegner auf, zischt giftiger Dampf heraus: {trigger.damage} Schaden und 2 Gift im Umkreis von {trigger.radius} m.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 410,
-          "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-          "operations": [{"op": "trigger", "on": "ruptured", "effect": "burst", "damage": 6, "radius": 2.6, "venom": 2}],
-          "visual": {"arcs": 1}
-        },
-        {
-          "id": "whirlwind.bridge.3",
-          "name": "Rueckenwind",
-          "text": "Danach laeufst du 3 s lang 25 % schneller.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "amount": 0.25, "seconds": 3}],
-          "visual": {"arcs": 1}
-        }
-      ],
-      "crown": {
-        "id": "whirlwind.crown",
-        "name": "Klingenkranz",
-        "text": "Am Ende fliegen {trigger.count} Klingen in alle Richtungen: je {trigger.damage} Schaden.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 8, "angle": 0.785, "damage": 7, "radius": 8}],
-        "animation": {"crouch": 0.06, "twist": 0.25, "reach": 0.2},
-        "visual": {"arcs": 1, "embers": 1, "size": 0.12}
-      },
       "facets": [
         {"id": "stanceWalk", "name": "Sturm-Siebenmeile", "text": "+1,2 % schneller im Wirbel.", "add": {"stanceWalk": 0.012}},
         {"id": "cooldown", "name": "Sturm-Schmierung", "text": "-0,25 s Abklingzeit.", "add": {"cooldown": -0.25}},
@@ -736,14 +575,12 @@
         {"id": "damage", "name": "Sturm-Schliff", "text": "+0,3 Schaden.", "add": {"damage": 0.3}},
         {"id": "toxin", "name": "Sturm-Schlangenzahn", "text": "+3 % staerkeres Gift.", "add": {"toxin": 0.03}},
         {"id": "dot", "name": "Sturm-Aderriss", "text": "+0,35 Blutung je s.", "add": {"dot": 0.35}},
-        {"id": "grenze0", "name": "Grenzgang: Blitz und Gift", "text": "+2,4 % schneller im Wirbel, +0,6 Schaden.", "add": {"stanceWalk": 0.024, "damage": 0.6}},
         {"id": "kniff1", "name": "Sturmkniff: Gift", "text": "+0,7 Blutung je s, +0,3 Schaden.", "add": {"dot": 0.7, "damage": 0.3}},
         {"id": "meister1", "name": "Meisterschaft: Gift", "text": "+0,6 Schaden, +6 % staerkeres Gift.", "add": {"damage": 0.6, "toxin": 0.06}},
         {"id": "wagnis1", "name": "Bitterer Trunk", "text": "+1,2 Schaden, -0,23 m Wirkungsradius.", "add": {"damage": 1.2, "radius": -0.23}},
         {"id": "knockback", "name": "Sturm-Prellkraft", "text": "+0,06 m Rueckstoss.", "add": {"knockback": 0.06}},
         {"id": "dotTime", "name": "Sturm-Narbengift", "text": "+0,2 s laengere Blutung.", "add": {"dotTime": 0.2}},
         {"id": "slow_slowTime", "name": "Sturm-Frostoel", "text": "+2 % Verlangsamung, +0,15 s laenger verlangsamt.", "add": {"slow": 0.02, "slowTime": 0.15}},
-        {"id": "grenze1", "name": "Grenzgang: Gift und Dampf", "text": "+0,6 Schaden, +0,12 m Rueckstoss.", "add": {"damage": 0.6, "knockback": 0.12}},
         {
           "id": "kniff2",
           "name": "Sturmkniff: Dampf",
@@ -752,57 +589,44 @@
         },
         {"id": "meister2", "name": "Meisterschaft: Dampf", "text": "+0,12 m Rueckstoss, +0,4 s laengere Blutung.", "add": {"knockback": 0.12, "dotTime": 0.4}},
         {"id": "wagnis2", "name": "Enges Auge", "text": "+0,24 m Rueckstoss, -0,72 Schaden.", "add": {"knockback": 0.24, "damage": -0.72}},
-        {
-          "id": "grenze2",
-          "name": "Grenzgang: Dampf und Blitz",
-          "text": "+0,12 m Rueckstoss, +2,4 % schneller im Wirbel.",
-          "add": {"knockback": 0.12, "stanceWalk": 0.024}
-        },
         {"id": "kniff0", "name": "Sturmkniff: Blitz", "text": "+0,2 m Wirkungsradius, +1,2 % schneller im Wirbel.", "add": {"radius": 0.2, "stanceWalk": 0.012}}
       ],
       "web": [
+        "radius cooldown stanceWalk radius cooldown stanceWalk radius cooldown kniff0",
         "stanceWalk * stanceWalk cooldown * cooldown radius * meister0",
         "cooldown stanceWalk radius cooldown stanceWalk radius cooldown stanceWalk wagnis0",
-        "stanceWalk damage cooldown toxin * radius dot stanceWalk grenze0",
         "dot toxin damage dot toxin damage dot toxin kniff1",
         "damage * damage toxin * toxin dot * meister1",
         "toxin damage dot toxin damage dot toxin damage wagnis1",
-        "damage knockback toxin dotTime * dot slow_slowTime damage grenze1",
         "slow_slowTime dotTime knockback slow_slowTime dotTime knockback slow_slowTime dotTime kniff2",
         "knockback * knockback dotTime * dotTime slow_slowTime * meister2",
-        "dotTime knockback slow_slowTime dotTime knockback slow_slowTime dotTime knockback wagnis2",
-        "knockback stanceWalk dotTime cooldown * slow_slowTime radius knockback grenze2",
-        "radius cooldown stanceWalk radius cooldown stanceWalk radius cooldown kniff0"
+        "dotTime knockback slow_slowTime dotTime knockback slow_slowTime dotTime knockback wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healing critChance armor critDamage healing attack healing critChance",
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
-        "healing armor healing healing armor healing healing armor healing",
-        "healing speed armor recovery speed speed healing recovery armor",
-        "recovery speed recovery speed recovery speed recovery speed recovery"
-      ],
-      "crownStats": "attack recovery critDamage"
+        "healing armor healing healing armor healing healing armor healing"
+      ]
     },
     {
       "id": "phantom_guard",
       "name": "Phantomwacht",
-      "hint": "1,2 s Parade: hinter den Angreifer, 26 Schaden",
+      "hint": "0,85 s Parade: hinter den Angreifer, 44 Schaden",
       "motion": {"mode": "strafe", "distance": 1.5, "start": 0.06, "end": 0.26, "accelerate": 0.1, "decelerate": 0.4},
-      "phases": {"impact": 0.3, "recovery": 1.24, "length": 1.48},
-      "cancel": {"chainFrom": 1.26, "moveFrom": 1.24},
+      "phases": {"impact": 0.3, "recovery": 0.88, "length": 1.1},
+      "cancel": {"chainFrom": 0.89, "moveFrom": 0.88},
       "targeting": "soft_enemy",
       "markers": [
         {"time": 0.02, "cue": "guard", "vfx": "counter_arc"},
         {"time": 0.05, "cue": "infuse", "vfx": "none"},
         {"time": 0.24, "cue": "step", "vfx": "dust"},
-        {"time": 1.2, "cue": "step", "vfx": "dust"}
+        {"time": 0.85, "cue": "step", "vfx": "dust"}
       ],
       "parries": true,
       "values": {
@@ -812,9 +636,9 @@
         "halfAngle": 1.4,
         "evadeFrom": 0.04,
         "evadeTo": 0.26,
-        "damage": 26,
+        "damage": 44,
         "notches": 2,
-        "guardTime": 1.2,
+        "guardTime": 0.85,
         "stun": 0.8,
         "stanceWalk": 0.6
       },
@@ -960,59 +784,12 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "vent", "amount": 1, "damage": 9, "radius": 4.5, "knockback": 0.9}],
+              "operations": [{"op": "trigger", "on": "warded", "effect": "vent", "amount": 1, "damage": 15, "radius": 4.5, "knockback": 0.9}],
               "visual": {"embers": 1}
             }
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "phantom_guard.bridge.1",
-          "name": "Blitzkerben",
-          "text": "Die Parade ritzt {trigger.count} Kerben in alle im Umkreis von {trigger.radius} m.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 400,
-          "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-          "operations": [{"op": "trigger", "on": "warded", "effect": "notch", "count": 2, "radius": 4}],
-          "visual": {"arcs": 1}
-        },
-        {
-          "id": "phantom_guard.bridge.2",
-          "name": "Druckpanzer",
-          "text": "Eine Parade gibt dir einen Schild ueber 15 Leben fuer {trigger.seconds} s.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 410,
-          "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-          "operations": [{"op": "trigger", "on": "warded", "effect": "shield", "amount": 15, "seconds": 5}],
-          "visual": {"arcs": 1}
-        },
-        {
-          "id": "phantom_guard.bridge.3",
-          "name": "Unter Dampf",
-          "text": "Schon beim Ausweichen steigt der Druck um {trigger.count}.",
-          "category": "secondary",
-          "phase": "cast",
-          "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "start", "effect": "pressure", "count": 1}],
-          "visual": {"arcs": 1}
-        }
-      ],
-      "crown": {
-        "id": "phantom_guard.crown",
-        "name": "Meisterriposte",
-        "text": "Die Parade reisst alle im Umkreis von {trigger.radius} m mit: {trigger.damage} Schaden und 2 Gift.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 16, "radius": 4.5, "venom": 2}],
-        "animation": {"crouch": 0.06, "twist": 0.25, "reach": 0.2},
-        "visual": {"arcs": 1, "embers": 1, "size": 0.12}
-      },
       "facets": [
         {"id": "distance", "name": "Phantom-Siebenmeile", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
         {"id": "cooldown", "name": "Phantom-Taktfeder", "text": "-0,2 s Abklingzeit.", "add": {"cooldown": -0.2}},
@@ -1022,49 +799,39 @@
         {"id": "damage", "name": "Phantom-Wucht", "text": "+0,6 Schaden.", "add": {"damage": 0.6}},
         {"id": "toxin", "name": "Phantom-Schlangenzahn", "text": "+3 % staerkeres Gift.", "add": {"toxin": 0.03}},
         {"id": "stun", "name": "Phantom-Taumel", "text": "+0,05 s Betaeubung.", "add": {"stun": 0.05}},
-        {"id": "grenze0", "name": "Grenzgang: Blitz und Gift", "text": "+0,04 m Weg, +1,2 Schaden.", "add": {"distance": 0.036, "damage": 1.2}},
         {"id": "kniff1", "name": "Phantomkniff: Gift", "text": "+0,1 s Betaeubung, +0,6 Schaden.", "add": {"stun": 0.1, "damage": 0.6}},
         {"id": "meister1", "name": "Meisterschaft: Gift", "text": "+1,2 Schaden, +6 % staerkeres Gift.", "add": {"damage": 1.2, "toxin": 0.06}},
         {"id": "wagnis1", "name": "Glasklinge", "text": "+2,4 Schaden, -0,22 m Wirkungsradius.", "add": {"damage": 2.4, "radius": -0.22}},
         {"id": "knockback", "name": "Phantom-Prellkraft", "text": "+0,1 m Rueckstoss.", "add": {"knockback": 0.1}},
         {"id": "guardTime", "name": "Phantom-Ausdauer", "text": "+0,05 s laengerer Schutz.", "add": {"guardTime": 0.05}},
         {"id": "halfAngle", "name": "Phantom-Armschwung", "text": "+0,04 breiterer Bogen.", "add": {"halfAngle": 0.045}},
-        {"id": "grenze1", "name": "Grenzgang: Gift und Dampf", "text": "+1,2 Schaden, +0,2 m Rueckstoss.", "add": {"damage": 1.2, "knockback": 0.2}},
         {"id": "kniff2", "name": "Phantomkniff: Dampf", "text": "+0,09 breiterer Bogen, +0,1 m Rueckstoss.", "add": {"halfAngle": 0.09, "knockback": 0.1}},
         {"id": "meister2", "name": "Meisterschaft: Dampf", "text": "+0,2 m Rueckstoss, +0,1 s laengerer Schutz.", "add": {"knockback": 0.2, "guardTime": 0.1}},
         {"id": "wagnis2", "name": "Zaudernde Wacht", "text": "+0,4 m Rueckstoss, -1,44 Schaden.", "add": {"knockback": 0.4, "damage": -1.44}},
-        {"id": "grenze2", "name": "Grenzgang: Dampf und Blitz", "text": "+0,2 m Rueckstoss, +0,04 m Weg.", "add": {"knockback": 0.2, "distance": 0.036}},
         {"id": "kniff0", "name": "Phantomkniff: Blitz", "text": "+0,02 s laenger unverwundbar, +0,02 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.018}}
       ],
       "web": [
+        "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0",
         "distance * distance cooldown * cooldown evadeTo * meister0",
         "cooldown distance evadeTo cooldown distance evadeTo cooldown distance wagnis0",
-        "distance damage cooldown toxin * evadeTo stun distance grenze0",
         "stun toxin damage stun toxin damage stun toxin kniff1",
         "damage * damage toxin * toxin stun * meister1",
         "toxin damage stun toxin damage stun toxin damage wagnis1",
-        "damage knockback toxin guardTime * stun halfAngle damage grenze1",
         "halfAngle guardTime knockback halfAngle guardTime knockback halfAngle guardTime kniff2",
         "knockback * knockback guardTime * guardTime halfAngle * meister2",
-        "guardTime knockback halfAngle guardTime knockback halfAngle guardTime knockback wagnis2",
-        "knockback distance guardTime cooldown * halfAngle evadeTo knockback grenze2",
-        "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0"
+        "guardTime knockback halfAngle guardTime knockback halfAngle guardTime knockback wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healing critChance armor critDamage healing attack healing critChance",
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
-        "healing armor healing healing armor healing healing armor healing",
-        "healing speed armor recovery speed speed healing recovery armor",
-        "recovery speed recovery speed recovery speed recovery speed recovery"
-      ],
-      "crownStats": "attack recovery critDamage"
+        "healing armor healing healing armor healing healing armor healing"
+      ]
     },
     {
       "id": "eclipse_dance",
@@ -1212,12 +979,12 @@
               "id": "eclipse_dance.steam.2",
               "requires": "eclipse_dance.steam.1",
               "name": "Volldampf",
-              "text": "Der Tanz laeuft 30 % schneller, und jeder Hieb macht 3 Schaden mehr.",
+              "text": "Der Tanz laeuft 30 % schneller, und jeder Hieb macht 4 Schaden mehr.",
               "category": "damage",
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
-              "operations": [{"op": "add", "stat": "tempo", "value": 0.3}, {"op": "add", "stat": "damage", "value": 3}],
+              "operations": [{"op": "add", "stat": "tempo", "value": 0.3}, {"op": "add", "stat": "damage", "value": 4}],
               "animation": {"lean": 0.12},
               "visual": {"embers": 1}
             },
@@ -1230,59 +997,12 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 12, "radius": 6, "knockback": 0.9}],
+              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 18, "radius": 6, "knockback": 0.9}],
               "visual": {"embers": 1}
             }
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "eclipse_dance.bridge.1",
-          "name": "Giftgewitter",
-          "text": "Bricht ein Vergifteter zusammen, springt ein Blitz auf {trigger.count} Gegner: je {trigger.damage} Schaden.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 400,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "collapsed", "effect": "chain", "count": 4, "damage": 12, "radius": 8}],
-          "visual": {"arcs": 1}
-        },
-        {
-          "id": "eclipse_dance.bridge.2",
-          "name": "Siedendes Gift",
-          "text": "Reisst ein Gegner auf, spritzt siedendes Gift: {trigger.damage} Schaden und 1 Gift im Umkreis von {trigger.radius} m.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 410,
-          "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-          "operations": [{"op": "trigger", "on": "ruptured", "effect": "burst", "damage": 8, "radius": 3, "venom": 1}],
-          "visual": {"arcs": 1}
-        },
-        {
-          "id": "eclipse_dance.bridge.3",
-          "name": "Unter Strom",
-          "text": "Danach machst du {trigger.seconds} s lang 20 % mehr Schaden.",
-          "category": "secondary",
-          "phase": "aftermath",
-          "priority": 420,
-          "compatibility": {"overlap": "sequence"},
-          "operations": [{"op": "trigger", "on": "finale", "effect": "empower", "amount": 0.2, "seconds": 6}],
-          "visual": {"arcs": 1}
-        }
-      ],
-      "crown": {
-        "id": "eclipse_dance.crown",
-        "name": "Totale Finsternis",
-        "text": "Zum Schluss fliegen {trigger.count} Klingen aus der Dunkelheit: je {trigger.damage} Schaden.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {"overlap": "sequence"},
-        "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "count": 12, "angle": 0.5236, "damage": 8, "radius": 10}],
-        "animation": {"crouch": 0.06, "twist": 0.25, "reach": 0.2},
-        "visual": {"arcs": 1, "embers": 1, "size": 0.12}
-      },
       "facets": [
         {"id": "huntRange", "name": "Mond-Siebenmeile", "text": "+0,15 m Sprungweite.", "add": {"huntRange": 0.15}},
         {"id": "cooldown", "name": "Mond-Taktfeder", "text": "-0,6 s Abklingzeit.", "add": {"cooldown": -0.6}},
@@ -1292,14 +1012,12 @@
         {"id": "damage", "name": "Mond-Wucht", "text": "+0,53 Schaden.", "add": {"damage": 0.53}},
         {"id": "toxin", "name": "Mond-Schlangenzahn", "text": "+3 % staerkeres Gift.", "add": {"toxin": 0.03}},
         {"id": "radius", "name": "Mond-Umkreis", "text": "+0,12 m Wirkungsradius.", "add": {"radius": 0.12}},
-        {"id": "grenze0", "name": "Grenzgang: Blitz und Gift", "text": "+0,3 m Sprungweite, +1,07 Schaden.", "add": {"huntRange": 0.3, "damage": 1.07}},
         {"id": "kniff1", "name": "Mondkniff: Gift", "text": "+0,24 m Wirkungsradius, +0,53 Schaden.", "add": {"radius": 0.24, "damage": 0.53}},
         {"id": "meister1", "name": "Meisterschaft: Gift", "text": "+1,07 Schaden, +6 % staerkeres Gift.", "add": {"damage": 1.07, "toxin": 0.06}},
         {"id": "wagnis1", "name": "Giftiger Zehnt", "text": "+2,13 Schaden, -0,64 m Reichweite.", "add": {"damage": 2.13, "range": -0.64}},
         {"id": "reap", "name": "Mond-Sichel", "text": "+0,25 Schaden je geernteter Kerbe.", "add": {"reap": 0.25}},
         {"id": "knockback", "name": "Mond-Prellkraft", "text": "+0,1 m Rueckstoss.", "add": {"knockback": 0.1}},
         {"id": "slow_slowTime", "name": "Mond-Frostoel", "text": "+2 % Verlangsamung, +0,15 s laenger verlangsamt.", "add": {"slow": 0.02, "slowTime": 0.15}},
-        {"id": "grenze1", "name": "Grenzgang: Gift und Dampf", "text": "+1,07 Schaden, +0,5 Schaden je geernteter Kerbe.", "add": {"damage": 1.07, "reap": 0.5}},
         {
           "id": "kniff2",
           "name": "Mondkniff: Dampf",
@@ -1308,38 +1026,30 @@
         },
         {"id": "meister2", "name": "Meisterschaft: Dampf", "text": "+0,5 Schaden je geernteter Kerbe, +0,2 m Rueckstoss.", "add": {"reap": 0.5, "knockback": 0.2}},
         {"id": "wagnis2", "name": "Kurze Nacht", "text": "+1 Schaden je geernteter Kerbe, -1,28 Schaden.", "add": {"reap": 1.0, "damage": -1.28}},
-        {"id": "grenze2", "name": "Grenzgang: Dampf und Blitz", "text": "+0,5 Schaden je geernteter Kerbe, +0,3 m Sprungweite.", "add": {"reap": 0.5, "huntRange": 0.3}},
         {"id": "kniff0", "name": "Mondkniff: Blitz", "text": "+0,02 s laenger unverwundbar, +0,15 m Sprungweite.", "add": {"evadeTo": 0.024, "huntRange": 0.15}}
       ],
       "web": [
+        "evadeTo cooldown huntRange evadeTo cooldown huntRange evadeTo cooldown kniff0",
         "huntRange * huntRange cooldown * cooldown evadeTo * meister0",
         "cooldown huntRange evadeTo cooldown huntRange evadeTo cooldown huntRange wagnis0",
-        "huntRange damage cooldown toxin * evadeTo radius huntRange grenze0",
         "radius toxin damage radius toxin damage radius toxin kniff1",
         "damage * damage toxin * toxin radius * meister1",
         "toxin damage radius toxin damage radius toxin damage wagnis1",
-        "damage reap toxin knockback * radius slow_slowTime damage grenze1",
         "slow_slowTime knockback reap slow_slowTime knockback reap slow_slowTime knockback kniff2",
         "reap * reap knockback * knockback slow_slowTime * meister2",
-        "knockback reap slow_slowTime knockback reap slow_slowTime knockback reap wagnis2",
-        "reap huntRange knockback cooldown * slow_slowTime evadeTo reap grenze2",
-        "evadeTo cooldown huntRange evadeTo cooldown huntRange evadeTo cooldown kniff0"
+        "knockback reap slow_slowTime knockback reap slow_slowTime knockback reap wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healing critChance armor critDamage healing attack healing critChance",
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
-        "healing armor healing healing armor healing healing armor healing",
-        "healing speed armor recovery speed speed healing recovery armor",
-        "recovery speed recovery speed recovery speed recovery speed recovery"
-      ],
-      "crownStats": "attack recovery critDamage"
+        "healing armor healing healing armor healing healing armor healing"
+      ]
     }
   ]
 }

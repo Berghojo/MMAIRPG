@@ -54,9 +54,9 @@ void leaveFeetBare(const Sculptor& S, MeshData& boot) {
     const float hem = S.P(S.r.foot[0], {0, 0, 0}).y + SHAFT_ENDS_ABOVE_ANKLE;
     std::vector<uint32_t> kept;
     for (size_t t = 0; t + 2 < boot.indices.size(); t += 3) {
-        const uint32_t corners[3] = {boot.indices[t], boot.indices[t + 1], boot.indices[t + 2]};
-        const bool reachesShaft = std::any_of(corners, corners + 3, [&](uint32_t i) { return boot.vertices[i].py > hem; });
-        if (reachesShaft) kept.insert(kept.end(), corners, corners + 3);
+        const std::array<uint32_t, 3> corners{boot.indices[t], boot.indices[t + 1], boot.indices[t + 2]};
+        const bool reachesShaft = std::any_of(corners.begin(), corners.end(), [&](uint32_t i) { return boot.vertices[i].py > hem; });
+        if (reachesShaft) kept.insert(kept.end(), corners.begin(), corners.end());
     }
     boot.indices = std::move(kept);
     for (MeshVertex& v : boot.vertices) v.py = std::max(v.py, hem);
@@ -875,17 +875,6 @@ const std::vector<mm::GlbPrimitive>& cachedHeroGlb(const char* relPath) {
     return cache.emplace(relPath, std::move(prims)).first->second;
 }
 
-Vec3 unpackNormal10(uint32_t pk) {
-    auto s10 = [](uint32_t u) {
-        int32_t v = int32_t(u & 0x3ffu);
-        if (v & 0x200) v -= 1024;
-        return float(v) / 511.0f;
-    };
-    const Vec3 n{s10(pk), s10(pk >> 10), s10(pk >> 20)};
-    const float ln = length(n);
-    return ln > 1e-5f ? n / ln : Vec3{0.0f, 1.0f, 0.0f};
-}
-
 constexpr uint8_t HAIR_STRIP_MARK = 255;
 constexpr float STRIP_VOLUME_SHARE = 0.90f;
 constexpr float HAIR_VOLUME_SHARE = 0.35f, HAIR_LOCK_OCCLUSION = 0.7f;
@@ -1380,7 +1369,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Choppy));
             st(SC::FacialHair, int(FacialHair::Stubble));
             wear({IT_GUNNER_HAT, IT_MARKSMAN_COAT, IT_MARKSMAN_TROUSERS, IT_MARKSMAN_BOOTS, IT_MARKSMAN_PAULDRONS, IT_RIFLE});
-            col(C_SKIN, 4), col(C_HAIR, UMBER_HAIR), col(C_EYES, 4), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, STRAP_BROWN), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 4), col(C_HAIR, UMBER_HAIR), col(C_EYES, ICE_BLUE_EYES), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, STRAP_BROWN), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Gunslinger:
@@ -1392,7 +1381,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, 0);
             st(SC::Hair, int(Hair::Bob));
             wear({IT_GUNNER_HAT, IT_MARKSMAN_COAT, IT_MARKSMAN_TROUSERS, IT_MARKSMAN_BOOTS, IT_MARKSMAN_PAULDRONS, IT_RIFLE});
-            col(C_SKIN, 4), col(C_HAIR, UMBER_HAIR), col(C_EYES, 4), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, STRAP_BROWN), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 4), col(C_HAIR, UMBER_HAIR), col(C_EYES, VIOLET_EYES), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, STRAP_BROWN), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Vanguard:
@@ -1403,7 +1392,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Choppy));
             st(SC::FacialHair, int(FacialHair::ShortBeard));
             wear({IT_VALKYRIE_CIRCLET, IT_BULWARK_COAT, IT_BULWARK_TROUSERS, IT_BULWARK_BOOTS, IT_BULWARK_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, RAGGED_GREY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, ICE_BLUE_EYES), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, RAGGED_GREY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Shieldmaiden:
@@ -1415,7 +1404,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Tied));
             wear({IT_VALKYRIE_CIRCLET, IT_BULWARK_COAT, IT_BULWARK_TROUSERS, IT_BULWARK_BOOTS, IT_BULWARK_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, VIOLET_EYES), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Mender:
@@ -1427,7 +1416,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Tied));
             wear({IT_GOGGLES, IT_MEDIC_COAT, IT_MEDIC_TROUSERS, IT_MEDIC_BOOTS, IT_MEDIC_PAULDRONS, IT_LANTERN_STAFF});
-            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 2), col(C_CLOTH, CREAM_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, EMERALD_EYES), col(C_CLOTH, CREAM_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Surgeon:
@@ -1438,7 +1427,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Choppy));
             st(SC::FacialHair, int(FacialHair::ShortBeard));
             wear({IT_GOGGLES, IT_MEDIC_COAT, IT_MEDIC_TROUSERS, IT_MEDIC_BOOTS, IT_MEDIC_PAULDRONS, IT_LANTERN_STAFF});
-            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, CREAM_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, TURQUOISE_EYES), col(C_CLOTH, CREAM_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Striker:
@@ -1450,7 +1439,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Tied));
             wear({IT_HOOD, IT_SHADE_COAT, IT_SHADE_TROUSERS, IT_SHADE_BOOTS, IT_SHADE_PAULDRONS, IT_CLEAVER, IT_OFF_CLEAVER});
-            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, BRIGHT_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, ICE_BLUE_EYES), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, BRIGHT_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Reaver:
@@ -1461,7 +1450,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Choppy));
             st(SC::FacialHair, int(FacialHair::Stubble));
             wear({IT_ASSASSIN_HOOD, IT_SHADE_COAT, IT_SHADE_TROUSERS, IT_SHADE_BOOTS, IT_SHADE_PAULDRONS, IT_CLEAVER, IT_OFF_CLEAVER});
-            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, BRIGHT_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, GOLDEN_EYES), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, BRIGHT_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Wanderer:
@@ -1472,7 +1461,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Tied));
             st(SC::FacialHair, int(FacialHair::Stubble));
             wear({IT_SICKLE_HELM, IT_SICKLE_COAT, IT_SICKLE_TROUSERS, IT_SICKLE_BOOTS, IT_SICKLE_PAULDRONS, IT_GREAT_KATANA});
-            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, ROBE_CLOTH), col(C_LEATHER, PLUM_LEATHER), col(C_METAL, INDIGO_LACQUER), col(C_TRIM, 0),
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, VIOLET_EYES), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, ROBE_CLOTH), col(C_LEATHER, PLUM_LEATHER), col(C_METAL, INDIGO_LACQUER), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Duellist:
@@ -1484,7 +1473,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Tied));
             wear({IT_SICKLE_HELM, IT_SICKLE_COAT, IT_SICKLE_TROUSERS, IT_SICKLE_BOOTS, IT_SICKLE_PAULDRONS, IT_GREAT_KATANA});
-            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, ROBE_CLOTH), col(C_LEATHER, PLUM_LEATHER), col(C_METAL, INDIGO_LACQUER), col(C_TRIM, 0),
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, ICE_BLUE_EYES), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, ROBE_CLOTH), col(C_LEATHER, PLUM_LEATHER), col(C_METAL, INDIGO_LACQUER), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Scrapper:  // starved scavenger: rags, a crude piston arm, gas mask, glowing oculars
@@ -1561,6 +1550,8 @@ float projectedPixels(float height, float distance, float fovY, float viewportHe
 }
 
 namespace {
+bool staysOnTheHead(const Sculptor& S, const Sculptor::Modelled& part) { return S.carvedHead && part.handMade() && part.bone == S.r.head; }
+
 const mm::hs::Soup& authoredModelledLod(const Sculptor::Modelled& part, int lod) {
     if (lod == 0 || !part.handMade()) return part.soup;
     return part.fartherLods[std::min(size_t(lod - 1), part.fartherLods.size() - 1)];
@@ -1793,7 +1784,9 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     else work(0, n);
     for (size_t i = 0; i < parts.size(); ++i)
         for (int lod = 0; lod < m.lodCount; ++lod) appendMesh(m.lods[size_t(lod)].slots[size_t(S.layers[i].slot)], std::move(parts[i][size_t(lod)]));
-    const GarmentLods garments = fitGarments(S, m.lodCount);
+    GarmentLods garments = fitGarments(S, m.lodCount);
+    for (auto& level : garments)
+        for (auto& piece : level) deepenHeadgear(S, piece.second);
     if (S.mh) {
         const MeshData* parts3[3] = {&S.mh->body, &S.mh->eyes, &S.mh->lashes};
         const int slots[3] = {SKIN, EYES, LASH};
@@ -1841,9 +1834,11 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     }
     for (int lod = 0; lod < std::min(m.lodCount, PROXY_LOD); ++lod) appendGarments(garments[size_t(lod)], m.lods[size_t(lod)]);
     static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.0008f, 0.004f, 0.009f};
+    std::array<MeshData, SLOT_COUNT> farHeadgear;
     for (const Sculptor::Modelled& part : S.modelled)
         for (int lod = 0; lod < m.lodCount; ++lod) {
-            if (lod == CHARACTER_LODS - 1 && proxyCovers(part.slot)) continue;
+            const bool besideProxy = lod == CHARACTER_LODS - 1 && proxyCovers(part.slot);
+            if (besideProxy && !staysOnTheHead(S, part)) continue;
             static constexpr float MODELLED_MIN_PART[CharacterModel::LODS] = {0.004f, 0.015f, 0.045f};
             mm::hs::Soup soup = authoredModelledLod(part, lod);
             if (!part.handMade()) {
@@ -1869,6 +1864,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                     s.weight[0] = uint8_t(255 - w2);
                 }
             }
+            deepenHeadgear(S, md);
             const Vec3 headC = S.P(S.r.head, {0.0f, 0.123f, -0.016f});
             for (MeshVertex& v : md.vertices) {
                 v.g = pieceTag(part.equip);
@@ -1886,7 +1882,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                 const float ground = 0.82f + 0.18f * std::clamp((v.py - 0.12f) / 1.35f, 0.0f, 1.0f);
                 v.ao = uint8_t(std::clamp(std::lround(float(v.ao) * ground), 48l, 255l));
             }
-            appendMesh(m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
+            appendMesh(besideProxy ? farHeadgear[size_t(part.slot)] : m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
         }
     m.rigid = std::move(S.rigid);
     if (S.carvedBody && !glbLoaded) appendCarvedBody(S, garments, m);
@@ -1907,6 +1903,8 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     if (S.carvedHead && m.lodCount > PROXY_LOD) {
         cutOwnHead(S, m.lods[PROXY_LOD].slots[SKIN]);
         appendCarvedHead(S, m, PROXY_LOD, PROXY_LOD);
+        for (size_t slot = 0; slot < farHeadgear.size(); ++slot)
+            if (!farHeadgear[slot].indices.empty()) appendMesh(m.lods[PROXY_LOD].slots[slot], std::move(farHeadgear[slot]));
     }
     if (m.lodCount > PROXY_LOD) appendGarments(garments[PROXY_LOD], m.lods[PROXY_LOD]);
     static constexpr float BUDGET_ERROR[CharacterModel::LODS] = {0.002f, 0.008f, 0.016f};

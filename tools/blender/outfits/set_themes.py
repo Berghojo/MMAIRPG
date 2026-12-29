@@ -14,6 +14,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import set_classes as classes
+import set_heroine as heroine
 import set_schuetze as pattern
 from set_classes import LODS, TORSO, breastplate, cloth_strip, hexagon, skirt_binding, varied
 from mm_garment import panel
@@ -229,7 +230,7 @@ def spiked_pauldrons(g, fit):
 
 
 def trunks(g):
-    return Trunk(g.ref, 1.0), Trunk(g.ref, 1.25, TORSO, 0.06)
+    return Trunk(g.ref, 1.0), heroine.chest_trunk(g)
 
 
 def kupfer_schuetze(g, fit):

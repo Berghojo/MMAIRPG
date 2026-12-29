@@ -1,6 +1,7 @@
 """Monarch der Chronophagen (Chronophage Monarch, level 60, boss): a footless floating sovereign; crowned prow helm before a
 great clock halo, engraved ivory blades sweeping from the shoulders into violet crystal, pendulum crescents at both sides."""
 from chronophage_common import *  # noqa: F403
+from true_form import LEFT, RIGHT, iron_gauntlet
 
 REGAL = {"chest": (0.96, 1.05, 0.92), "spine": (0.82, 1.06, 0.84), "pelvis": (0.88, 1, 0.9), "neck": (0.9, 1.2, 0.9)}
 for arm, s in SIDES:
@@ -112,7 +113,8 @@ def build():
     blade_plate(fig, "upperarm_l", "forearm_l", 0.30, 0.88, 1.3, 0.038, 0.046, (0.5, 1.0, 0.8, 0.3))
     blade_plate(fig, "forearm_l", "hand_l", -0.18, 0.95, 1.35, 0.052, 0.052, (0.04, 0.60, 1.0, 0.85, 0.62), flare=0.040)
     blade_plate(fig, "forearm_l", "hand_l", 0.20, 0.95, 0.0, 0.036, 0.046, (0.2, 1.0, 0.85, 0.7))
-    iron_hand(fig, 0.95, 4, 0.26, 0.030)
+    for side in (LEFT, RIGHT):
+        iron_gauntlet(fig, 0.205, [0.20, 0.24, 0.32, 0.42], IVORY, GILT, FRAME, side, 0.06, 0.15, 1.0)
     sweeping_blades(fig)
     skirt_of_blades(fig)
     pendulums(fig)

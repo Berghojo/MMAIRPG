@@ -1,3 +1,4 @@
+#include <array>
 #include "game/content/element_effects.hpp"
 
 #include <algorithm>
@@ -102,6 +103,17 @@ Element elementOf(ClassId cls) {
     return Element::Frost;
 }
 
+Element elementalPath(ClassId cls, int direction) {
+    static constexpr std::array<std::array<Element, EVOLUTION_DIRECTIONS - FIRST_DIRECTIONS>, size_t(ClassId::Count)> PATHS{{
+        {Element::Storm, Element::Water, Element::Nature},
+        {Element::Water, Element::Nature, Element::Wind},
+        {Element::Shadow, Element::Frost, Element::Fire},
+        {Element::Wind, Element::Nature, Element::Quake},
+        {Element::Wind, Element::Shadow, Element::Nature},
+    }};
+    return PATHS[size_t(cls)][size_t(direction - FIRST_DIRECTIONS)];
+}
+
 ElementColours elementColours(Element element) {
     switch (element) {
         case Element::Storm: return {{0.08f, 0.34f, 1.0f}, {0.62f, 0.88f, 1.0f}};
@@ -114,6 +126,8 @@ ElementColours elementColours(Element element) {
         case Element::Tech: return {{0.05f, 0.5f, 0.72f}, {0.55f, 0.98f, 1.0f}};
         case Element::Quake: return {{0.5f, 0.3f, 0.15f}, {0.86f, 0.58f, 0.34f}};
         case Element::Holy: return {{1.0f, 0.8f, 0.38f}, {1.0f, 0.97f, 0.84f}};
+        case Element::Wind: return {{0.34f, 0.74f, 0.7f}, {0.86f, 1.0f, 0.97f}};
+        case Element::Water: return {{0.02f, 0.3f, 0.82f}, {0.5f, 0.86f, 1.0f}};
         case Element::Frost: break;
     }
     return {{0.08f, 0.4f, 0.95f}, {0.74f, 0.94f, 1.0f}};

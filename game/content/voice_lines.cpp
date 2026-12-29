@@ -22,6 +22,14 @@ namespace {
 const NameTable<ClassId> CLASSES{{"bollwerk", ClassId::Bollwerk}, {"feldscher", ClassId::Feldscher}, {"klinge", ClassId::Klinge}, {"schuetze", ClassId::Schuetze}, {"ronin", ClassId::Ronin}};
 const NameTable<Sex> SEXES{{"female", Sex::Female}, {"male", Sex::Male}};
 
+Townsfolk readTownsfolkKind(const JsonReader& r) {
+    bool child = false, automaton = false;
+    r.flag("child", child);
+    r.flag("automaton", automaton);
+    if (automaton) return Townsfolk::Porter;
+    return child ? Townsfolk::Child : Townsfolk::Adult;
+}
+
 template <typename Entry>
 void readBelonging(const JsonReader& r, Entry& entry) {
     r.flag("townsfolk", entry.townsfolk);
@@ -39,7 +47,8 @@ VoiceSpeaker readSpeaker(const JsonReader& r) {
     r.choice("sex", speaker.sex, SEXES, true);
     r.text("voice", true);
     r.text("sample", true);
-    r.text("scold", speaker.townsfolk);
+    speaker.kind = readTownsfolkKind(r);
+    r.text("scold", speaker.townsfolk && speaker.kind == Townsfolk::Adult);
     return speaker;
 }
 
@@ -98,9 +107,9 @@ float longestSeconds(const std::vector<SoundBuffer>& takes) {
 }
 
 std::string pathLine(const std::string& ability, int direction) {
-    using Paths = std::array<const char*, EVOLUTION_DIRECTIONS>;
+    using Paths = std::array<const char*, FIRST_DIRECTIONS>;
     static constexpr Paths PATHS{"flow", "ember", "oath"}, REMEDY_PATHS{"blood", "holy", "tech"};
-    if (direction < 0 || direction >= EVOLUTION_DIRECTIONS) return ability;
+    if (direction < 0 || direction >= FIRST_DIRECTIONS) return ability;
     const auto& remedies = classDef(ClassId::Feldscher).skills;
     const bool heals = std::any_of(remedies.begin(), remedies.end(), [&](const SkillDef& skill) { return ability == skill.key; });
     return ability + "." + (heals ? REMEDY_PATHS : PATHS)[size_t(direction)];
@@ -180,9 +189,9 @@ std::optional<SpokenLine> VoiceLibrary::heroLine(ClassId cls, Sex sex, const std
     return std::nullopt;
 }
 
-std::optional<SpokenLine> VoiceLibrary::townLine(Sex sex, bool elder, const std::string& text) const {
+std::optional<SpokenLine> VoiceLibrary::townLine(const TownVoice& voice, const std::string& text) const {
     for (const Recording& r : recordings_)
-        if (r.speaker.townsfolk && r.speaker.sex == sex && r.speaker.elder == elder && r.line.text == text) return r.spoken;
+        if (soundsLike(r.speaker, voice) && r.line.text == text) return r.spoken;
     return std::nullopt;
 }
 

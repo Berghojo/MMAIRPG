@@ -1,0 +1,15 @@
+{
+  "sinkt": [[0, 0], [1.1, 0], [1.4, -5, 1], [2.2, -5], [2.5, -11, 1], [3.3, -12], [4.1, -23, 1], [8, -24], [12, -105]],
+  "aufprall": 4.1,
+  "ereignisse": [
+    {"zeit": 0.3, "weite": 16, "wucht": 0.3, "klang": "titan_roar"},
+    {"zeit": 1.4, "weite": 22, "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.9], "hoehe": 1, "zeit": [0, 4], "anzahl": 10, "weite": 0.8, "farbe": "staub", "treibt": 0.8, "steigt": 3, "deckung": 0.75}], "funken": {"glut": 30, "splitter": 60, "staub": 10, "tempo": 20, "groesse": 1}, "wucht": 0.6, "klang": "titan_break"},
+    {"zeit": 2.5, "weite": 24, "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.9], "hoehe": 1, "zeit": [0, 4], "anzahl": 12, "weite": 0.8, "farbe": "staub", "treibt": 0.8, "steigt": 3, "deckung": 0.75}, {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.7], "hoehe": 1, "zeit": [0, 2.4], "anzahl": 6, "weite": 0.4, "farbe": "rauch", "treibt": 0.35, "steigt": 9, "deckung": 0.9, "hitze": 1}], "funken": {"glut": 40, "splitter": 70, "staub": 10, "tempo": 20, "groesse": 1}, "wucht": 0.7, "klang": "titan_break"},
+    {"zeit": 4.1, "weite": 32, "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.9], "hoehe": 1, "zeit": [0, 4], "anzahl": 24, "weite": 0.8, "farbe": "staub", "treibt": 0.8, "steigt": 3, "deckung": 0.75}, {"form": "riss", "ort": "mitte", "groesse": 1.5, "hoehe": 1, "zeit": [0, 8]}, {"form": "welle", "ort": "mitte", "groesse": [0.5, 2.2], "hoehe": 1, "zeit": [0, 1.2]}], "funken": {"glut": 140, "splitter": 120, "staub": 30, "tempo": 26, "groesse": 1}, "wucht": 1, "klang": "golem_slam"},
+    {"zeit": 4.5, "weite": 26, "funken": {"glut": 160, "splitter": 20, "staub": 0, "tempo": 30, "groesse": 1}, "klang": "coins"},
+    {"zeit": 5.4, "weite": 20, "teil": "thron", "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.7], "hoehe": 1, "zeit": [0, 2.4], "anzahl": 12, "weite": 0.4, "farbe": "rauch", "treibt": 0.35, "steigt": 9, "deckung": 0.9, "hitze": 1}, {"form": "rauch", "ort": "kreis", "groesse": [0.25, 0.8], "hoehe": 1, "zeit": [0, 3.4], "anzahl": 14, "weite": 0.6, "farbe": "rauch", "treibt": 0.5, "steigt": 6, "deckung": 0.7}], "funken": {"glut": 80, "splitter": 60, "staub": 0, "tempo": 26, "groesse": 1}, "wucht": 0.7, "klang": "grenade_blast"},
+    {"zeit": 6.6, "weite": 18, "teil": "thron", "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.25, 0.8], "hoehe": 1, "zeit": [0, 3.4], "anzahl": 10, "weite": 0.6, "farbe": "rauch", "treibt": 0.5, "steigt": 14, "deckung": 0.7}], "klang": "steam_burst"},
+    {"zeit": 6.9, "weite": 24, "funken": {"glut": 60, "splitter": 20, "staub": 0, "tempo": 16, "groesse": 1}, "klang": "coins"},
+    {"zeit": 8.6, "weite": 30, "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.9], "hoehe": 1, "zeit": [0, 4], "anzahl": 20, "weite": 0.8, "farbe": "staub", "treibt": 0.8, "steigt": 3, "deckung": 0.75}], "funken": {"glut": 20, "splitter": 60, "staub": 20, "tempo": 20, "groesse": 1}, "wucht": 0.5, "klang": "foe_slam"}
+  ]
+}

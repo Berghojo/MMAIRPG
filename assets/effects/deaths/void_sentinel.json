@@ -1,0 +1,7 @@
+{
+  "ereignisse": [
+    {"zeit": 0.4, "weite": 1, "schichten": [{"form": "eis", "ort": "mitte", "groesse": [0.5, 1], "hoehe": 1, "zeit": [0, 1.6], "element": "frost"}], "klang": "ice_still"},
+    {"zeit": 1.21, "weite": 1, "schichten": [{"form": "kuppel", "ort": "mitte", "groesse": [1.2, 0.3], "hoehe": 1, "zeit": [0, 0.5]}], "klang": "suction"},
+    {"zeit": 1.8, "weite": 1, "hub": 1, "schichten": [{"form": "stern", "ort": "mitte", "groesse": [0.3, 1.4], "hoehe": 1, "zeit": [0, 0.5]}, {"form": "welle", "ort": "mitte", "groesse": [0.3, 1.6], "hoehe": 1, "zeit": [0, 0.6]}], "funken": {"glut": 24, "splitter": 8, "staub": 0, "tempo": 5, "groesse": 0.35}, "klang": "rift_blast"}
+  ]
+}

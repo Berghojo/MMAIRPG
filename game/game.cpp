@@ -1,4 +1,5 @@
 #include "game/game.hpp"
+#include "game/sim/enemy_motion.hpp"
 #include "game/ui/loading_screen.hpp"
 #include "game/ui/control_input.hpp"
 
@@ -14,6 +15,7 @@
 
 #include "engine/audio/sounds.hpp"  // AUDIO
 #include "engine/core/math.hpp"
+#include "game/content/clear_view.hpp"
 #include "game/content/spark_budget.hpp"
 #include "game/content/companion_bodies.hpp"
 #include "game/content/current_effects.hpp"
@@ -258,6 +260,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         heights_[size_t(i)] = look.heightScale();
         weapons_[size_t(i)] = uint8_t(look.weapon());
         species_[size_t(i)] = look.species;
+        feminine_[size_t(i)] = feminineSkin(look);
         offhands_[size_t(i)] = uint8_t(look.offhand());
     }
     for (int i = 0; i < CLASS_LOOKS; ++i) heroLoadouts_.setBase(i, styledBase(i));
@@ -420,7 +423,7 @@ const SkillDef& evolvedFrom(const CombatEvent& e, const Actor& by) { return abil
 
 Archetype Game::archetypeOf(const Actor& a) {
     if (isShowcaseFigure(a)) return Archetype(SHOWCASE_ID - a.id);
-    if (a.faction == Faction::Player && (a.slot >= 0 || a.decoy.active())) return Archetype(std::clamp(a.look, 0, CLASS_LOOKS - 1));
+    if (a.rival || (a.faction == Faction::Player && (a.slot >= 0 || a.decoy.active()))) return Archetype(std::clamp(a.look, 0, CLASS_LOOKS - 1));
     if (a.kind == EnemyKind::Boss) return Archetype::Boss;
     if (a.kind == EnemyKind::Brute) return Archetype::Brute;
     // Undercity trash looks (Actor::look); open-world street gangs keep the scavenger look
@@ -430,7 +433,7 @@ Archetype Game::archetypeOf(const Actor& a) {
 namespace {
 constexpr float STEEPLY_DOWN = 0.75f;
 constexpr float MOUSE_YAW_SPEED = 0.0032f, MOUSE_PITCH_SPEED = 0.0028f, CAMERA_PITCH_MIN = -1.05f, CAMERA_PITCH_MAX = 1.25f;
-constexpr float CAMERA_FOV = 1.0f, SHOULDER_OFFSET = 0.55f;
+constexpr float CAMERA_FOV = 1.0f;
 constexpr float LOCK_RANGE = 40.0f, LOCK_RELEASE_MARGIN = 8.0f, LOCK_MAX_ANGLE = 0.6f, LOCK_TURN_RATE = 10.0f;
 constexpr float CROSSHAIR_REACH = 90.0f, CROSSHAIR_STEP = 0.4f, CROSSHAIR_FAR_AIM = 40.0f, CROSSHAIR_MIN_AIM = 1.5f;
 int heldSkillKey(const mm::Input& in) {
@@ -529,8 +532,8 @@ void Game::cycleArtStyle() {
     std::printf("Bildstil %s: %s\n", style.key, style.name);
 }
 
-void Game::applyStudioEnvironment() {
-    const Vec3 towardsCamera{std::sin(camYaw_), 0, std::cos(camYaw_)};
+void Game::applyStudioEnvironment(float cameraYaw) {
+    const Vec3 towardsCamera{std::sin(cameraYaw), 0, std::cos(cameraYaw)};
     const Vec3 cameraLeft{-towardsCamera.z, 0, towardsCamera.x};
     env_.sunDir = normalize(towardsCamera * STUDIO_KEY_FRONT + cameraLeft * STUDIO_KEY_SIDE + Vec3{0, STUDIO_KEY_HEIGHT, 0});
     env_.cloudCoverage = 0;
@@ -542,7 +545,7 @@ void Game::applyStudioEnvironment() {
 
 Appearance Game::actorAppearance(const Actor& a, ClassId& outCls, Sex& outSex) const {
     const Archetype arch = archetypeOf(a);
-    outCls = a.faction == Faction::Player ? (a.slot >= 0 ? a.cls : classOfLook(a.look)) : ClassId::Klinge;
+    outCls = a.rival ? a.cls : a.faction == Faction::Player ? (a.slot >= 0 ? a.cls : classOfLook(a.look)) : ClassId::Klinge;
     outSex = Sex::Male;
     switch (arch) {
         case Archetype::Hero: outCls = ClassId::Schuetze; outSex = Sex::Male; break;
@@ -615,6 +618,7 @@ void Game::addShowcase() {
         a.anim.dyn.init = false;
         a.anim.weapon = weapons_[size_t(i)];
         a.anim.species = species_[size_t(i)];
+        a.anim.feminine = feminine_[size_t(i)];
         a.anim.offhand = offhands_[size_t(i)];
         a.anim.seed = uint32_t(a.id) * 2654435761u;
         if (party && opts_.showcaseSkill >= 0) freezeInSkill(a, opts_.showcaseSkill, opts_.showcaseSkillTime, opts_.evolution);
@@ -634,6 +638,7 @@ void Game::dressForAnimation(WorldSim& stage) const {
         const size_t arch = size_t(archetypeOf(a));
         a.anim.weapon = weapons_[arch];
         a.anim.species = speciesOf(a);
+        a.anim.feminine = movesLikeAWoman(a);
         a.anim.offhand = offhands_[arch];
         a.anim.stunned = a.fx.stunTime > 0 && !heldInIce(a);
         a.anim.stowReach = useCustomPbrCharacters_ ? int(pbrBank_.characterStowReach(appearanceOf(Archetype(arch)))) : int(modelOf(a).reach);
@@ -804,6 +809,10 @@ void Game::addAbilityEffects(float dt) {
         if (pr.blade() && length(pr.pos - camera_.eye) <= EFFECT_DISTANCE) appendBladeWave(waveLook(pr), pr.pos, std::atan2(pr.dir.x, pr.dir.y), pr.width, pr.tilt, pr.left, out);
         if (pr.blade() && owner && dramatic(*owner)) scatterWaveMotes(pr, dt);
         if (pr.blade() || !owner || owner->slot < 0 || pr.skill < 0 || pr.skill >= SKILL_SLOTS || length(pr.pos - camera_.eye) > EFFECT_DISTANCE) continue;
+        if (pr.petal) {
+            appendPetal(pr.pos, std::atan2(pr.dir.x, pr.dir.y), pr.flown, out);
+            continue;
+        }
         appendProjectileEffect(abilityDef(pr.ability, pr.build), pr.generation, pr.pos, std::atan2(pr.dir.x, pr.dir.y), out, shotThickness(pr));
         if (opts_.abilityDebug) appendProjectileDebug(pr, out);
     }
@@ -881,6 +890,8 @@ void Game::applyAuthoredMap() {
     }
     const AuthoredScene& sc = authoredMap_.scene;
     goodsMap_ = MapId::Count;
+    fallingPieces_.clear();
+    eventShow_.stockedMap.reset();
     worldStream_.load(sc, authoredMap_.terrain.get(), *meshes_, pbrBank_, *renderer_);
     renderer_->grass().setGround(
         [cover = GroundCover(authoredMap_.terrain, sc.terrain.materials, authoredMap_.collision, map_.water, map_.id)](float x, float z) { return cover.at(x, z); },
@@ -1116,6 +1127,7 @@ bool Game::teleportUpstairs(int index) {
 }
 
 Game::~Game() {
+    leaveArena();
     storeSave();
     if (renderer_) renderer_->bounceField().setWorld(nullptr, {}, {}, 0.0f);
 }
@@ -1153,7 +1165,7 @@ void Game::applySavedOutfit() {
 }
 
 void Game::storeSave() {
-    if (!save_.active() || !sim_) return;
+    if (!save_.active() || !sim_ || proving_) return;
     SaveGame& save = save_.data();
     sim_->saveProgress(save);
     storeWorld(save);
@@ -1340,6 +1352,8 @@ void Game::updateAudio(float dt) {
                 if (Sfx healer; remedySound(BodyFlourish(e.step), healer)) play(healer, e.where, BodyFlourish(e.step) == BodyFlourish::Saved ? 0.9f : 0.4f, 1.0f, 40, 1);
                 if (BodyFlourish(e.step) == BodyFlourish::Ruptured) play(Sfx::CleaverFinisher, e.where, 0.8f, 1.2f, 40, 3);
                 if (BodyFlourish(e.step) == BodyFlourish::Collapsed) play(Sfx::NatureBurst, e.where, 0.8f, 0.8f, 40, 3);
+                if (BodyFlourish(e.step) == BodyFlourish::CutsOpen) play(Sfx::ShadowBurst, e.where, 0.85f, 1.1f, 45, 3);
+                if (BodyFlourish(e.step) == BodyFlourish::PetalGone) play(Sfx::NatureBurst, e.where, 0.3f, 1.4f, 30, 2);
                 if (BodyFlourish(e.step) == BodyFlourish::Flashed) play(Sfx::PerfectDodge, e.where, 0.35f, 1.35f, 35, 2);
                 break;
         }
@@ -1776,8 +1790,8 @@ void Game::update(float dt) {
     pin.interact = pressed(in, Control::Interact);
     if (const int k = pressedIndex(in, Control::Skills); k >= 0 && k < SKILL_SLOTS) pin.skill = k;
     pin.heldSkill = pin.skill >= 0 ? pin.skill : heldSkillKey(in);
-    if (entranceShown() && (menuOpen || pin.jump)) endEntrance(), pin.jump = pin.jumpHeld = false;
-    if (menuOpen || entranceShown()) {
+    if (filmShown() && (menuOpen || pin.jump)) endFilm(), pin.jump = pin.jumpHeld = false;
+    if (menuOpen || filmShown()) {
         const float facing = sim_->player().anim.yaw;
         pin = PlayerInput{};
         pin.aim = heroMenuActive ? Vec2{std::sin(facing), std::cos(facing)} : fwd;
@@ -1889,7 +1903,7 @@ constexpr float COLOSSUS_CAMERA_DISTANCE = 16.0f, COLOSSUS_LOOK_UP = 0.34f, COLO
 }
 
 void Game::updateNpcs(float dt) {
-    if (!npcs_ || !crowd_) return;
+    if (!npcs_ || !crowd_ || proving_) return;
     if (!npcsPopulated_) {
         const int count = std::max(1, int(std::lround(float(opts_.npcs) * map_.info().townsfolk)));
         npcs_->populate(count, hours_, districtRoleMix(map_.id));
@@ -1927,7 +1941,7 @@ void Game::updateNpcs(float dt) {
     npcs_->update(dt, hours_, sim_.get(), &jobs_);
     crowd_->setConditions(sim_->worldPhase(), civilEnvironment());
     crowd_->noteSimMs(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
-    crowd_->update(*npcs_, dt);
+    crowd_->update(dt);
     speakInTown();
     syncLampLights();
 }
@@ -2086,7 +2100,7 @@ void Game::spawnEffects() {
                 const uint32_t col = isKill ? packColor(255, 120, 80) : friendHurt ? packColor(255, 110, 100) : packColor(255, 230, 160);
                 constexpr float SMALLEST_SHOWN_DAMAGE = 0.5f;
                 constexpr uint32_t CRITICAL_COLOUR = packColor(255, 150, 40);
-                if (e.damage < SMALLEST_SHOWN_DAMAGE) break;
+                if (e.damage < SMALLEST_SHOWN_DAMAGE || clearView_) break;
                 const bool big = isKill || e.critical || e.damage >= 20;
                 texts_.push_back({e.where + Vec3{0, e.critical ? 0.75f : 0.5f, 0}, fmt(e.critical ? "%.0f!" : "%.0f", e.damage), e.critical ? CRITICAL_COLOUR : col, 0, big ? FloatText::Big : FloatText::Damage,
                                   float(fx_.range(-1, 1))});
@@ -2119,22 +2133,22 @@ void Game::spawnEffects() {
                     addTrauma(0.22f);
                     fovKick_ += 3.2f;
                 }
-                texts_.push_back({e.where + Vec3{0, 0.9f, 0}, "Ausgewichen!", packColor(150, 240, 255), 0, FloatText::Big, 0});
+                if (!clearView_ || e.target == playerId) texts_.push_back({e.where + Vec3{0, 0.9f, 0}, "Ausgewichen!", packColor(150, 240, 255), 0, FloatText::Big, 0});
                 break;
             }
             case CombatEvent::Heal:
                 burst(e.where - Vec3{0, 0.6f, 0}, 12, {0.28f, 1.0f, 0.45f}, true, 1.5f, 0.048f, -1.8f, 2.0f, 0.35f, 0.75f);
                 flash(e.where - Vec3{0, 0.4f, 0}, 4.0f, {0.8f, 3.2f, 1.2f}, 0.12f);
-                if (e.damage >= SMALLEST_SHOWN_HEAL) texts_.push_back({e.where + Vec3{0, 0.3f, 0}, fmt("+%.0f", e.damage), packColor(120, 240, 130), 0, FloatText::Heal, float(fx_.range(-1, 1))});
+                if (e.damage >= SMALLEST_SHOWN_HEAL && !clearView_) texts_.push_back({e.where + Vec3{0, 0.3f, 0}, fmt("+%.0f", e.damage), packColor(120, 240, 130), 0, FloatText::Heal, float(fx_.range(-1, 1))});
                 break;
             case CombatEvent::Absorb:
                 ring(e.where, 10, {0.65f, 0.82f, 1.0f}, true, 2.4f, 0.045f, -0.5f, 0.28f);
                 burst(e.where, 8, {0.75f, 0.78f, 0.8f}, false, 1.6f, 0.18f, -0.4f);
-                texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), packColor(176, 206, 255), 0, FloatText::Absorb, float(fx_.range(-1, 1))});
+                if (!clearView_) texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), packColor(176, 206, 255), 0, FloatText::Absorb, float(fx_.range(-1, 1))});
                 break;
             case CombatEvent::Skill: {
                 const Actor* a = shown.find(e.attacker);
-                if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS || (a->id != playerId && !a->bot)) break;
+                if (clearView_ || !a || e.skill < 0 || e.skill >= SKILL_SLOTS || (a->id != playerId && !a->bot)) break;
                 texts_.push_back({a->anim.pos + Vec3{0, 2.2f, 0}, classDef(a->cls).skills[size_t(e.skill)].name,
                                   a->id == playerId ? packColor(240, 200, 110) : packColor(200, 190, 170), 0.3f, FloatText::SkillName, 0});
                 break;
@@ -2459,9 +2473,19 @@ namespace {
 constexpr float ECHO_MARKER_SHARE = 0.45f;
 }
 
+void Game::markDanger(GroundMarker m) {
+    if (clearView_ && m.figure == GroundFigure::None) {
+        const Vec3 hero = sim_->player().anim.pos;
+        m.pattern = GroundMarker::Plainly;
+        m.color = m.color * warningShare(length(Vec2{hero.x - m.center.x, hero.z - m.center.z}) - m.radius);
+    }
+    renderer_->markers.push_back(m);
+}
+
 void Game::addTelegraphMarkers() {
     renderer_->markers.clear();
     addScorches(frameDt_);
+    layTitanDisc(frameDt_);
     const float playerY = sim_->player().anim.pos.y;
     for (const Telegraph& t : sim_->telegraphs()) {
         const Actor* owner = sim_->find(t.owner);
@@ -2473,7 +2497,8 @@ void Game::addTelegraphMarkers() {
         m.inner = t.inner;
         m.halfAngle = t.halfAngle;
         m.yaw = t.yaw;
-        m.shape = t.shape == Telegraph::Ring ? GroundMarker::Ring : t.shape == Telegraph::Cone ? GroundMarker::Cone : GroundMarker::Circle;
+        m.width = t.width, m.bend = t.bend;
+        m.shape = t.shape == Telegraph::Ring ? GroundMarker::Ring : t.shape == Telegraph::Lane ? GroundMarker::Lane : t.shape == Telegraph::Cone ? GroundMarker::Cone : GroundMarker::Circle;
         m.color = t.heal ? Vec3{0.25f, 1.6f, 0.5f} : t.from == Faction::Player ? Vec3{0.35f, 0.9f, 2.2f} : t.arrival ? Vec3{0.9f, 0.45f, 2.4f} : Vec3{2.2f, 0.55f, 0.12f};
         if (t.heal || t.from == Faction::Player) m.pattern = GroundMarker::Blessing;
         if (t.echo > 0) m.color = m.color * ECHO_MARKER_SHARE;
@@ -2482,7 +2507,9 @@ void Game::addTelegraphMarkers() {
         if (lasting && t.time < t.arming) m.progress = t.time / t.arming;
         else if (lasting) m.progress = 1.0f;
         if (owner && owner->colossal != NOT_COLOSSAL) m.pattern = lasting ? GroundMarker::Stripes : t.shape == Telegraph::Ring ? GroundMarker::Arcs : GroundMarker::Spokes;
-        renderer_->markers.push_back(m);
+        m = paintedArea(m, t);
+        if (!t.heal && t.from != Faction::Player) markDanger(m);
+        else renderer_->markers.push_back(m);
     }
 }
 
@@ -2498,6 +2525,7 @@ FacePose Game::faceOf(const Actor& a) const {
 }
 
 void Game::addCharacter(const Actor& a, const Look& look) {
+    constexpr float CORPSE_DISSOLVED = -0.5f, DEATH_TAKES_OVER = 0.22f;
     static const HumanoidAnimator animator;
     thread_local Pose pose;
     Mat4 root;
@@ -2515,7 +2543,11 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     fx.hitFlash = std::max(0.0f, fx.hitFlash - frameDt_);
     anim.actionTime = std::max(0.0f, anim.actionTime - fx.lag);
     const float camDist0 = length(a.anim.pos - camera_.eye);
-    if (a.anim.action == Action::Death) {
+    const EnemyMotions* motions = modelledEnemy ? bodyDef(a.enemy.def).motions.get() : nullptr;
+    const bool ownDeath = deathOf(motions, anim) != nullptr;
+    if (ownDeath) anim.actionTime = std::max(anim.actionTime, a.deadTime - fx.lag);
+    if (fx.action != Action::Death) fx.deathTold = 0;
+    if (a.anim.action == Action::Death && !ownDeath) {
         const float impact = DEATH_IMPACT * actionDuration(Action::Death);
         if (fx.action == Action::Death && fx.lastTime < impact && anim.actionTime >= impact && camDist0 < 60) {
             const Vec3 at = a.anim.pos + Vec3{0, 0.1f, 0};
@@ -2536,7 +2568,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     if (corpseGoes && a.deadTime > CORPSE_TIME - CORPSE_SINK) {
         const float k = std::clamp((a.deadTime - (CORPSE_TIME - CORPSE_SINK)) / CORPSE_SINK, 0.0f, 1.0f);
         anim.pos.y -= 1.1f * k * k * anim.scale;
-        if (camDist0 < 50 && fx_.range(0, 1) < frameDt_ * 9.0)
+        if (camDist0 < 50 && fx_.range(0, 1) < frameDt_ * 9.0 && shapeInDeath(motions, anim)[SHAPE_WIDTH] > CORPSE_DISSOLVED)
             sparks_.push_back({a.anim.pos + Vec3{float(fx_.range(-0.5, 0.5)), 0.15f, float(fx_.range(-0.5, 0.5))}, Vec3{0, float(fx_.range(0.3, 0.8)), 0},
                                float(fx_.range(0.8, 1.6)), 0, float(fx_.range(0.25, 0.5)), {0.72f, 0.71f, 0.68f}, false, -0.3f});
     }
@@ -2554,7 +2586,10 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     }
     anim.pos = anim.pos + thrownOffset(a, fx);
     if (a.fx.tossTime > 0 && a.alive()) anim.airborne = true;
-    animator.evaluate(anim, shownSim().ground(), pose, root);
+    animator.evaluate(bodyBeneath(motions, anim), shownSim().ground(), pose, root);
+    if (motions && a.alive() && anim.action != Action::Death) fx.lastAlive = pose;
+    if (ownDeath && anim.actionTime < DEATH_TAKES_OVER && fx.lastAlive.rotation.size() == pose.rotation.size())
+        for (size_t i = 0; i < pose.rotation.size(); ++i) pose.rotation[i] = Quat::slerp(fx.lastAlive.rotation[i], pose.rotation[i], anim.actionTime / DEATH_TAKES_OVER);
     if (fx.hitFlash > 0.0f && a.alive()) {
         const float amp = 0.055f * std::min(1.0f, fx.hitFlash / 0.11f);
         const float phase = a.anim.time * 135.0f + float(a.id) * 1.7f;
@@ -2573,6 +2608,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         ++charStats_.perLod[size_t(fx.lod)];
         charStats_.nearestPixels = std::max(charStats_.nearestPixels, pixels);
         charStats_.triangles += enemyView_.draw(a, bodyDef(a.enemy.def), anim, pose, root, fx.lod, fx.hitFlash, heatShown(a), iceShown(a), *renderer_);
+        if (ownDeath) watchFoeDeath(a, bodyDef(a.enemy.def), anim.scale, anim.actionTime, fx);
         return;
     }
     if (useCustomPbrCharacters_) {
@@ -2634,7 +2670,8 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.standing = a.faction == Faction::Hostile ? Standing::Foe : a.faction == Faction::Player ? Standing::Hero : Standing::Neutral;
         d.seed = float(std::abs(a.id) % 17);
         d.detailLayer = s.detailLayer;
-        d.hideUnderwear = s.hideUnderwear;
+        d.hideTop = s.hideTop;
+        d.hideShorts = s.hideShorts;
         d.muscleRelief = s.muscleRelief;
         d.brows = s.brows;
         d.browColour = s.browColour;
@@ -2956,7 +2993,7 @@ void Game::zoomBy(float notches) {
     const bool titan = colossusHudShown();
     const float from = titan ? std::max(camDist_, COLOSSUS_CAMERA_DISTANCE) : camDist_;
     const float farthest = titan ? std::max(camDistMax_, FARTHEST_TITAN_ZOOM) : camDistMax_;
-    camDist_ = std::clamp(from - notches * std::max(ZOOM_STEP, from * ZOOM_SHARE), showcase_ >= 0 ? 0.4f : 2.2f, farthest);
+    camDist_ = std::clamp(from - notches * std::max(ZOOM_STEP, from * ZOOM_SHARE), showcase_ >= 0 ? 0.4f : NEAREST_SHOULDER_ZOOM, farthest);
 }
 
 void Game::updateCamera(float dt) {
@@ -2966,7 +3003,8 @@ void Game::updateCamera(float dt) {
     if (arena_) return aimPreviewCamera(dt);
     if (lookMenu_.isOpen()) return aimHeroPreview();
     if (const DistrictDef* def = sim_->district()) followEntrance(def->colossus, sim_->colossus());
-    if (aimAtRehearsal() || aimAtEntrance()) return;
+    followBossIntro();
+    if (aimAtRehearsal() || aimAtEntrance() || aimAtBossIntro()) return;
     if (flyCam_) {
         const Vec2 c = authoredMap_.loaded ? Vec2{authoredMap_.scene.playerSpawn.x, authoredMap_.scene.playerSpawn.z}
                                            : (city_.buildings.empty() ? map_.bounds.center() : city_.bounds.center());
@@ -2989,25 +3027,25 @@ void Game::updateCamera(float dt) {
     const float focusH = portrait ? (camDist_ < 1.2f ? 1.61f : (camDist_ < 2.1f ? 1.38f : 0.96f))
                          : showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? civilFocus
                          : (flying ? 1.72f : 1.55f);
-    const Vec3 target = p.anim.pos + Vec3{0, focusH * tall, 0};
-    const float k = portrait || showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? 1.0f : (1.0f - std::exp(-dt * (flying ? 22.0f : 12.0f)));
+    const Vec3 target = blinkView_.focus(portrait ? nullptr : runningAbility(p), p.ability.time, p.anim.pos + Vec3{0, focusH * tall, 0}, dt);
+    const float k = portrait || showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? 1.0f : (1.0f - std::exp(-dt * blinkView_.rate(flying ? 22.0f : 12.0f)));
     constexpr float CUT_BEYOND = 25.0f;
     if (p.anim.diving && length(target - camFocus_) > CUT_BEYOND) camFocus_ = target, camColState_ = {};
     camFocus_ = camFocus_ + (target - camFocus_) * k;
     const float fightDist = colossusHudShown() ? std::max(camDist_, COLOSSUS_CAMERA_DISTANCE) : std::min(camDist_, camDistMax_);
-    const float targetDist = flying ? fightDist + 1.4f : fightDist;
+    const float targetDist = (flying ? fightDist + 1.4f : fightDist) + blinkView_.further();
     camDistSmooth_ += (targetDist - camDistSmooth_) * (1.0f - std::exp(-dt * (flying ? 6.0f : 8.0f)));
     titanView_ += ((colossusHudShown() ? 1.0f : 0.0f) - titanView_) * (1.0f - std::exp(-dt * COLOSSUS_VIEW_RATE));
     const float pitch = camPitch_ - titanView_ * COLOSSUS_LOOK_UP;
     const Vec3 back{std::sin(camYaw_) * std::cos(pitch), std::sin(pitch), std::cos(camYaw_) * std::cos(pitch)};
     const Vec3 right = normalize(cross(back * -1.0f, {0, 1, 0}));
-    const float wantedShoulder = portrait || showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? 0.0f : SHOULDER_OFFSET;
+    const float wantedShoulder = portrait || showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? 0.0f : shoulderAside(camDistSmooth_);
     const bool inside = sim_->run().active;
     Vec3 pivot = camFocus_ + right * wantedShoulder;
     Vec3 eye = pivot + back * camDistSmooth_;
     if (opts_.studio) {
         camColState_ = {};
-    } else if (!inside && !portrait && authoredMap_.loaded && !authoredMap_.collision.empty()) {
+    } else if (!inside && !portrait && authoredMap_.loaded && !proving_ && !authoredMap_.collision.empty()) {
         int storey = -1;
         float floorY = p.anim.pos.y, ceilY = p.anim.pos.y + 4.0f;
         activeIndoorBuilding_ = authoredMap_.scene.buildingContaining(p.anim.pos + Vec3{0, 0.5f, 0}, storey, floorY, ceilY);
@@ -3137,7 +3175,7 @@ void Game::render(float dt) {
     applyDistrictMood(dt);
     advanceWeather(dt);
     applyWeather();
-    if (arena_) {  // the showcase room has its own steady daylight
+    if (arena_ || proving_) {  // the showcase room and the test arena have their own steady daylight
         env_.sunDir = normalize(Vec3{-0.75f, 0.75f, -0.1f});
         env_.wetness = env_.haze = env_.rain = env_.overcast = 0;
         env_.sunlight = 1;
@@ -3146,7 +3184,7 @@ void Game::render(float dt) {
 
     updateCamera(dt);
     camera_.update(renderer_->internalExtent(w), renderer_->internalExtent(h));
-    if (opts_.studio) applyStudioEnvironment();
+    if (opts_.studio) applyStudioEnvironment(camYaw_);
     updateBounceLight();
 
     frameDt_ = dt;
@@ -3156,7 +3194,7 @@ void Game::render(float dt) {
     renderer_->pbrItems.clear();
     renderer_->blow = blowPicture();
     updateRuins(dt);
-    if (sim_->run().active || arena_) renderer_->staticPbrScene.clear();
+    if (sim_->run().active || arena_ || proving_) renderer_->staticPbrScene.clear();
     else if (authoredMap_.loaded && !opts_.studio) {
         CpuScope s(renderer_->cpuProfiler(), "Weltausschnitt");
         worldStream_.update(camera_, renderer_->staticPbrScene, activeIndoorBuilding_, activeIndoorStorey_,
@@ -3166,12 +3204,13 @@ void Game::render(float dt) {
     charStats_ = {};
     const Vec3 cam = camera_.eye;
     const WorldSim& shown = shownSim();
-    if (!(opts_.studio && showcase_ >= 0)) {
+    if (!(opts_.studio && showcase_ >= 0) && !portraysTitan()) {
         for (const Actor& a : shown.actors()) {
             if (a.external && !arena_ && !a.decoy.active()) continue;
             if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.id == shown.player().id)) continue;
             if (lookMenu_.isOpen() && a.faction == Faction::Player && a.id != shown.player().id) continue;
             if (a.enemy.active() && (a.enemy.hidden() || !EnemyView::visible(a, camera_))) continue;
+            if (clearView_ && a.faction == Faction::Player && a.id != shown.player().id && blocksView(a.anim.pos, cam, shown.player().anim.pos)) continue;
             if (isRaidBossActor(a)) addRaidBoss(a);
             else addCharacter(a, lookOf(a));
         }
@@ -3182,11 +3221,13 @@ void Game::render(float dt) {
     renderer_->effects.clear();
     addShowcase();
     if (!opts_.studio) addAbilityEffects(dt);
-    if (civilians_ && !arena_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active) {
+    if (clearView_)
+        for (EffectShape& shape : renderer_->effects) shape.alpha *= HERO_EFFECT_SHARE;
+    if (civilians_ && !arena_ && !portraysTitan() && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active) {
         allyView_.draw(*sim_, *civilians_, camera_, opts_.characterLod, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_);
         charStats_.triangles += allyView_.triangles();
     }
-    if (crowd_ && npcsPopulated_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active && !arena_ &&
+    if (crowd_ && npcsPopulated_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active && !arena_ && !proving_ && !portraysTitan() &&
         (renderer_->settings.city || renderer_->settings.authoredScene)) {
         if (useCustomPbrCharacters_)
             crowd_->drawPbr(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones,
@@ -3198,6 +3239,8 @@ void Game::render(float dt) {
     if (arena_) {
         addShowcaseRoom();
         projectileModels_.append(shown, cam, dynamic_);
+    } else if (portraysTitan()) {
+        submitDistrict(dt);
     } else if (!opts_.studio) {
         addDungeon(cam);
         addMapElevators(cam);
@@ -3207,10 +3250,13 @@ void Game::render(float dt) {
         addLightsDemo(cam);
         if (!sim_->run().active) addTelegraphMarkers();
         addEnemies();
+        showFoeStrikes(dt);
+        showFoeDeaths(dt);
         addGroundMarks();
-        submitEventProps();
+        showEvents(dt);
         submitDistrict(dt);
-        submitStreetGoods();
+        if (proving_) addArenaFloor();
+        else submitStreetGoods();
         addTownLife(dt);
     }
     if (!opts_.studio) {
@@ -3243,11 +3289,11 @@ void Game::render(float dt) {
     particles_.reserve(sparks_.size() + ambientParticles_.size());
     particles_.insert(particles_.end(), ambientParticles_.begin(), ambientParticles_.end());
     ambientParticles_.clear();
-    const float share = sparkShare(sparks_.size()), bold = sparkBoldness(share);
+    const float share = sparkShare(sparks_.size(), clearView_ ? CLEAR_COMFORTABLE_SPARKS : COMFORTABLE_SPARKS), bold = sparkBoldness(share);
     const Vec3 heroChest = shown.player().anim.pos + Vec3{0, 1.1f, 0};
     for (const Spark& s : sparks_) {
         const float t = s.age / s.life;
-        const float seen = sparkVisibility(s.rank, share) * (s.additive ? 1.0f : smokeVisibility(s.pos, camera_.eye, heroChest));
+        const float seen = sparkVisibility(s.rank, share) * (s.additive ? 1.0f : smokeVisibility(s.pos, camera_.eye, heroChest) * (clearView_ ? CLEAR_SMOKE_SHARE : 1.0f));
         if (seen <= 0) continue;
         particles_.push_back({s.pos, s.size * bold * (s.additive ? 1.3f - 0.6f * t : 1.0f + t * 2.0f), s.additive ? s.color * (9.5f * (1.0f - t) * seen) : s.color,
                               s.additive ? 1.0f : 0.7f * (1.0f - t) * seen, s.additive, s.vel * s.stretch, s.glint});
@@ -3266,11 +3312,12 @@ void Game::render(float dt) {
     // ---- undercity: below ground nothing of the open-world grass and foliage can be seen, and every
     // instance (characters, chest, fx) is lit like the works: a negative seed tells DYNAMIC_FS "buried"
     const RenderSettings outside = renderer_->settings;
-    if (arena_) renderer_->settings.grass = renderer_->settings.vegetation = renderer_->settings.city = false;
+    if (arena_ || proving_) renderer_->settings.grass = renderer_->settings.vegetation = renderer_->settings.city = false;
     if (sim_->run().active) {
         renderer_->settings.grass = renderer_->settings.vegetation = renderer_->settings.city = false;  // nothing above shows
         for (DynamicInstance& d : dynamic_) d.seed = d.seed > 0 ? -d.seed : d.seed < 0 ? d.seed : -1e-3f;
     }
+    if (portraysTitan()) setTitanStudio(), particles_.clear();
     renderer_->render(camera_, env_, dt, dynamic_, particles_, w, h);
     camera_.update(w, h);
     renderer_->settings = outside;
@@ -3323,6 +3370,16 @@ void Game::swapPlayerClass(ClassId c, Sex sex) {
 }
 
 // ---- /MENU
+
+std::string Game::frameTrace() const {
+    const Actor& hero = sim_->player();
+    std::string line = hero.ability.slot >= 0 ? skillOf(hero, hero.ability.slot).key : "-";
+    const std::vector<float>& gpu = renderer_->gpuTimers().latest();
+    const auto& names = renderer_->gpuTimers().results();
+    for (size_t i = 0; i < gpu.size() && i < names.size(); ++i) line += fmt(";G %s=%.2f", names[i].first.c_str(), double(gpu[i]));
+    for (const auto& c : renderer_->cpuProfiler().sections()) line += fmt(";C %s=%.2f", c.name.c_str(), c.frameMs);
+    return line + fmt(";N projektile=%zu;N funken=%zu;N zonen=%zu", sim_->projectiles().size(), sparks_.size(), sim_->zones().size());
+}
 
 std::string Game::profileReport() const {
     std::string r = fmt("GPU gesamt %.2f ms\n", renderer_->gpuTimers().totalMs());
