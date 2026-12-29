@@ -450,6 +450,9 @@ verbraucht alle Punkte, jeder staerkt seine Hiebe um 12 %. Drei Lampen an der Kl
 
 **Elementpfade des Ronin:** Neben Dampf, Hitze und Kaelte gibt es drei weitere Pfade. *Windpfad*: Laufen sammelt Boeen (hoechstens 5), der naechste Angriff verbraucht sie fuer mehr Schaden und Sturm; wer stehen bleibt, verliert sie.
 *Schattenpfad*: Treffer hinterlassen verborgene Schnitte, die sich alle zusammen oeffnen, sobald man eine Sekunde innehaelt. *Naturpfad*: Blueten umkreisen den Helden (hoechstens 8), jede schwaecht einen Treffer ab, oder man schickt alle auf Gegner.
+
+**Elementpfade des Feldschers:** Neben Blut, Licht und Technik gibt es drei weitere Pfade. *Wasserpfad*: Die Flut bringt zurueck, was die Gruppe in den letzten 4 s verloren hat; man wartet den grossen Treffer ab und antwortet sofort. Die Lebensleiste zeigt blau, was zurueckkommen kann.
+*Naturpfad*: Sporen springen zwischen Gegnern und wachsen zu Heilpilzen, die Verwundete beim Hineinlaufen essen. *Windpfad*: Drei verschiedene Faehigkeiten hintereinander entfesseln einen Heilsturm.
 Ansehen mit `--entwicklung 0/0/0/3/0/0` (Wind), `0/0/0/0/3/0` (Schatten), `0/0/0/0/0/3` (Natur).
 
 **Pfade des Ronin:** Die Grundformen stossen niemanden zurueck, das bringt erst das Netz. *Dampfpfad*: Rueckstoss, mehr Schub und Tempo, Richtungswechsel.
@@ -494,7 +497,7 @@ die Abklingzeiten der Gruppe. Ansehen mit `--studio --bildfolge --showcase 2 --c
 **Ruestung nach Gewicht:** leicht = Klinge und Feldscher, mittel = Schuetze und Ronin, schwer = Bollwerk. Klassen eines Gewichts koennen dieselben
 Teile tragen; Waffen bleiben bei ihrer Klasse.
 
-**Entwicklung:** Jede Faehigkeit hat drei eigenstaendige Pfade (der Ronin sechs) zu je 27 Knoten, die sich nebeneinander ausbauen lassen; je weiter
+**Entwicklung:** Jede Faehigkeit hat drei eigenstaendige Pfade (Ronin und Feldscher sechs) zu je 27 Knoten, die sich nebeneinander ausbauen lassen; je weiter
 ausgebaut, desto praechtiger ihre Animationen.
 Punkte gibt es je Stufe. **K** oeffnet die Werkstatt mit Vorschau an einer Uebungspuppe im leeren Vorfuehrraum. Die Werte stehen in
 `assets/abilities/*.json`, Aufbau und Werkzeuge in `docs/FAEHIGKEITEN.md`.

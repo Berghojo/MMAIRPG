@@ -1,7 +1,7 @@
 # Entwicklung der Faehigkeiten
 
 Jede der 25 Klassenfaehigkeiten hat **drei eigenstaendige Pfade** zu je 27 Knoten: drei Speichen zu je neun Ringen.
-Klassen mit **Elementpfaden** (bisher der Ronin) haben sechs: die ersten drei bleiben, dahinter kommen drei Elemente, jedes mit einer eigenen Spielweise.
+Klassen mit **Elementpfaden** (Ronin und Feldscher) haben sechs: die ersten drei bleiben, dahinter kommen drei Elemente, jedes mit einer eigenen Spielweise.
 Eine Datei nennt entweder drei oder sechs `directions` (`AbilityDefinition::paths`), `web` und `stats` haben je Pfad drei Zeilen; das Element legt `elementalPath` (element_effects.cpp) fest.
 Kein Knoten verbindet zwei Pfade und keiner setzt einen anderen Pfad voraus. Punkte lassen sich frei verteilen, auch auf mehrere Pfade nebeneinander; keine Kombination steht als eigene Faehigkeit im Code, jede wird aus der Grundfaehigkeit
 und den gewaehlten Knoten zusammengesetzt.
@@ -109,6 +109,13 @@ Elementpfade (`element_sim.cpp`), fuer alle Klassen nutzbar:
 Wind: Wert `gale` (Anteil mehr Schaden je Boee). Wer ihn besitzt, sammelt alle 5 m eine Boee (hoechstens 5), im Stehen verfliegen sie; die naechste Faehigkeit mit `gale` verbraucht alle. Ausloeser `gale` (mit `full` nur bei 5 Boeen), Wirkung `gust` (`count`).
 Schatten: Wirkung `sever` (`damage`, `radius`; ohne Umkreis nur der Getroffene) legt verborgene Schnitte. Sie oeffnen sich alle zusammen, wenn ihr Held 0,9 s lang nicht angreift, spaetestens nach 8 s, und werden je weiterem Schnitt 8 % staerker. Ausloeser `severed` (darf kein `sever` ausloesen).
 Natur: Wirkung `petal` (`count`, hoechstens 8 Blueten): jede schwaecht einen Treffer um 35 % ab, Ausloeser `petal_lost`. Wirkung `scatter` (`damage`, `seconds`) schickt alle Blueten auf Gegner.
+Feldscher (`remedy_elements.cpp`), Pfade 4 bis 6:
+Wasser: Wirkung `tide` (`radius`, `amount` = Anteil, `damage`): Verbuendete bekommen zurueck, was sie in den letzten 4 s verloren haben (`fx.ebb`, verrinnt gleichmaessig; gemerkt wird nur, solange ein Held mit dieser Wirkung in der Naehe der Gruppe ist).
+Gegner im Umkreis erleiden `damage` und zusaetzlich die Haelfte des Zurueckgeflossenen (hoechstens 80). Die Erinnerung ist danach leer. Ab 45 Leben in einer Flut feuert `flooded` (darf keine `tide` ausloesen). Die Lebensleiste zeigt blau, was zurueckkommen kann.
+Natur: Wirkung `spore` (`damage` je s, `seconds`, `count` = Spruenge, `radius`, `zone` vom Typ `mushroom`): sitzt auf einem Gegner und springt, wenn er stirbt oder von einer Faehigkeit desselben Feldschers getroffen wird (fruehestens nach 0,8 s).
+Ohne Sprung oder ohne freien Gegner sprosst ein Heilpilz: der erste Verbuendete mit mindestens 10 % fehlendem Leben, der hineinlaeuft, isst ihn (`heal`); verwelkt er ungegessen, heilt er 30 % davon im Umkreis von 5 m. Hoechstens 6 je Held. Ausloeser `sprouted`, `mushroom_eaten` (duerfen kein `spore` ausloesen).
+Wind: Wert `breeze` (Staerke). Drei verschiedene Faehigkeiten mit `breeze`, jede hoechstens 8 s nach der vorigen, loesen an der dritten `zephyr` aus; Schaden und Heilung zaehlen mit (Summe der Staerken)/3. Eine Wiederholung beginnt die Kette neu bei dieser Faehigkeit. Drei Punkte neben der Leiste zeigen die Kette.
+
 Klinge: Werte `notches` (Kerben je Treffer), `reap` (Schaden je Kerbe, die eine Marke `reap` erntet), `toxin` (staerkeres Gift), `huntRange` (Reichweite einer Marke `hunt`, die zum naechsten Gegner springt);
 Ausloeser `ruptured`, `collapsed`, `poison_death`; Wirkungen `notch`, `venom` (`count`, `radius`), `erupt` (`damage` je Gift), `pressure` (`count`), `vent` (`damage` und `knockback` je Druck, erst ab `amount`),
 `flash` (hinter den Gegner, hoechstens `radius` weit); Zone `miasma`, Feld `venom` an Zonen und an `burst`/`chain`.
