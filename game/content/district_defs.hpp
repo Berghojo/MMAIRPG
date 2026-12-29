@@ -137,7 +137,7 @@ struct ColossalAttackDef {
     int echoes = 0;
     int rounds = 1;
     float bend = 0, swing = 0, uneven = 0;
-    float destruction = 0;
+    float destruction = 0, wake = 0;
     int part = -1;
     std::vector<ColossalSummon> summons;
 };

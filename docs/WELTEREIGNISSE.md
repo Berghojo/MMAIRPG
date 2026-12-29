@@ -166,6 +166,10 @@ Eine Botgruppe aus fuenf unverwundbaren Helden braucht fuer einen ganzen Zug je 
 
 `material` (`stone`, `metal`, `wood`, `glass`) nennt, wie ein gesetztes Bauwerk klingt, wenn man es trifft; ohne Angabe Metall, bei `inventar` Holz, bei Haeusern Stein.
 
+Angriffe der Titanen reichen 85 bis 95 m weit und reissen ein, was sie ueberstreichen: `destruction` wirkt auf jedes Haus, dessen Grundriss die Flaeche beruehrt (100 = ganz). `wake` (halbe Breite in Metern) pfluegt zusaetzlich eine Schneise
+vom Einschlag weiter vom Titanen weg bis an `reach` (`wakeBeyond`) und laesst den Schlag 1,6-mal so weit auf Haeuser wirken wie auf Helden; Helden trifft nur die angezeigte Flaeche. Haeuser fallen der Reihe nach, die naechsten zuerst.
+Einreissbar ist nur, was in `structures` steht: nach einer groesseren `reach` oder einem neuen Halt `python tools/titan_outline.py --write` laufen lassen.
+
 Die Truemmermodelle baut `tools/blender/structures/titan_parts.py`. Hoechstens 160 Haeuser sind gleichzeitig angeschnitten (`MAX_RUINS`).
 
 ## Themen der Angreifer

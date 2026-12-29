@@ -623,7 +623,7 @@ int main(int argc, char** argv) {
                 const auto t0 = std::chrono::steady_clock::now();
                 frameMs.push_back(std::chrono::duration<double, std::milli>(t0 - lastFrame).count());
                 lastFrame = t0;
-                game.render(STEP);
+                game.render(STEP * float(args.stepsPerFrame));
                 cpuMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
                 if (const int k = f - (args.frames - args.sequence); k >= 0 && f + 1 < args.frames && k % args.sequenceStep == 0) {
                     int sw, sh;

@@ -34,7 +34,7 @@ const NameTable<InfluenceOn> INFLUENCES{{"health", InfluenceOn::Health},     {"p
 constexpr const char* STATE_NAMES[STRUCTURE_STATES] = {"unversehrt", "beschaedigt", "schwer beschaedigt", "zerstoert", "im Wiederaufbau", "wiederhergestellt"};
 constexpr float LONGEST_PHASE_MINUTES = 24.0f * 60.0f;
 constexpr float GIRTH_OF_SCALE = 0.32f;
-constexpr float WIDEST_ARENA = 90.0f;
+constexpr float WIDEST_ARENA = 130.0f;
 
 template <typename Enum>
 const char* keyOf(Enum value, const NameTable<Enum>& table) {
@@ -199,6 +199,7 @@ ColossalAttackDef readAttack(const JsonReader& r, const EnemyCatalog& enemies, c
     r.number("swing", a.swing, 0.0f, 1.6f);
     r.number("uneven", a.uneven, 0.0f, 0.6f);
     r.number("destruction", a.destruction, 0.0f, 1000.0f);
+    r.number("wake", a.wake, 0.0f, 30.0f);
     a.part = r.reference("part", parts);
     for (const JsonReader& s : r.list("summons")) {
         ColossalSummon summon;

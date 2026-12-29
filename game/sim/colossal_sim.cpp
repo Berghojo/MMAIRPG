@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "engine/render/ground_lane.hpp"
 #include "game/content/maps.hpp"
 #include "game/sim/world_sim.hpp"
 
@@ -19,7 +20,7 @@ constexpr float SHARD_BITE = 0.004f;
 constexpr float COLOSSAL_TICK = 0.5f, ZONE_ARMING = 1.6f, RING_GAP = 0.75f, RAIN_GAP = 0.3f, ECHO_GAP = 1.4f, BESIDE_BODY = 0.55f;
 constexpr float PART_SCALE = 1.35f;
 constexpr float MOVE_NAME_SECONDS = 2.6f;
-constexpr float STRUCTURE_AIM_CHANCE = 0.45f;
+constexpr float STRUCTURE_AIM_CHANCE = 0.45f, FOOTPRINT_STEP = 4.0f, SHOCK_REACH = 1.6f;
 constexpr float BODY_POINTS = 220.0f, PART_POINTS = 14.0f, DEVICE_POINTS = 12.0f, SHARD_POINTS = 3.0f, PRESENCE_POINTS = 1.0f, PRESENCE_GAP = 10.0f;
 constexpr float CREDIT_RANGE = 90.0f;
 constexpr float MIGHT_SHARE = 0.5f;
@@ -36,12 +37,33 @@ bool holdsShield(const ColossalPartDef& p) { return p.role == PartRole::Shield; 
 
 bool onTheMove(ColossalPattern p) { return p != ColossalPattern::Rings && p != ColossalPattern::Beams && p != ColossalPattern::Stomp && p != ColossalPattern::Lanes && p != ColossalPattern::Wheel; }
 
+bool sweeps(const Telegraph& t, const StructureDef& s) {
+    const Vec2 half = s.house() ? s.half : Vec2{s.reach, s.reach}, along{std::sin(s.yaw), std::cos(s.yaw)}, across{along.y, -along.x};
+    const int wide = 1 + int(std::ceil(2 * half.x / FOOTPRINT_STEP)), deep = 1 + int(std::ceil(2 * half.y / FOOTPRINT_STEP));
+    for (int i = 0; i <= wide; ++i)
+        for (int k = 0; k <= deep; ++k)
+            if (t.contains(s.at + across * (half.x * (2 * float(i) / float(wide) - 1)) + along * (half.y * (2 * float(k) / float(deep) - 1)))) return true;
+    return false;
+}
+
 bool struck(const StructureDef& s, const Telegraph& t) {
-    if (t.shape == Telegraph::Cone || t.shape == Telegraph::Lane) return t.contains(s.at);
+    if (t.shape == Telegraph::Cone || t.shape == Telegraph::Lane) return sweeps(t, s);
     if (s.house()) return s.distanceToHouse(t.center) < std::max(0.5f, t.radius - HOUSE_GRAZE) && (t.shape != Telegraph::Ring || length(s.at - t.center) > t.inner);
     const float distance = length(s.at - t.center);
     return distance < t.radius + s.reach && (t.shape != Telegraph::Ring || distance > t.inner - s.reach);
 }
+}
+
+Telegraph wakeBeyond(const ColossalAttackDef& attack, Vec2 titan, Vec2 hit, float hitRadius) {
+    Telegraph wake;
+    wake.radius = 0;
+    const float away = length(hit - titan);
+    if (attack.wake <= 0 || away < 1.0f || away + hitRadius >= attack.reach) return wake;
+    wake.shape = Telegraph::Lane;
+    wake.center = titan, wake.yaw = yawTo(titan, hit);
+    wake.inner = away, wake.radius = attack.reach, wake.width = attack.wake;
+    wake.destruction = attack.destruction;
+    return wake;
 }
 
 void WorldSim::setDistricts(DistrictWorld* world) {
@@ -432,7 +454,7 @@ Vec2 WorldSim::colossalAim(const DistrictDef& def, const ColossalAttackDef& atta
         std::vector<Vec2> standing;
         const DistrictStatus& s = districts_->status(def.map);
         for (size_t i = 0; i < def.structures.size(); ++i)
-            if (s.structures[i].integrity > 0 && length(def.structures[i].at - home) < attack.reach + SCALING_MARGIN) standing.push_back(def.structures[i].at);
+            if (s.structures[i].integrity > 0 && length(def.structures[i].at - home) < attack.reach) standing.push_back(def.structures[i].at);
         if (!standing.empty()) return standing[size_t(rng_.intRange(0, int(standing.size()) - 1))];
     }
     const Vec2 base = heroes.empty() ? colossalField() : heroes[size_t(index + colossus_.lastAttack + 1) % heroes.size()];
@@ -571,7 +593,6 @@ void WorldSim::beginColossalAttack(const DistrictDef& def, int attack) {
                 t.inner = telegraphs_.back().radius;
                 t.radius = t.inner + a.spacing;
                 t.windup += RING_GAP * float(k);
-                t.destruction = 0;
                 break;
             case ColossalPattern::Lanes:
             case ColossalPattern::Wheel:
@@ -760,14 +781,40 @@ void WorldSim::breakAway(const DistrictDef& def) {
     if (const Actor* boss = find(colossus_.body)) events_.push_back({CombatEvent::Interrupt, actors_[0].id, boss->id, 0, boss->anim.pos + Vec3{0, 1.4f * boss->anim.scale, 0}});
 }
 
+void WorldSim::strikeGroundUnder(const Telegraph& t) {
+    if (t.shape == Telegraph::Circle) return strikeGround(t.center, t.radius);
+    if (t.shape == Telegraph::Ring) {
+        const float middle = 0.5f * (t.radius + t.inner), half = std::max(1.0f, 0.5f * (t.radius - t.inner));
+        const int spots = std::max(6, int(2 * PI * middle / (1.4f * half)));
+        for (int k = 0; k < spots; ++k) strikeGround(t.center + heading(2 * PI * float(k) / float(spots)) * middle, half);
+        return;
+    }
+    const Vec2 way = heading(t.yaw), aside{way.y, -way.x};
+    for (float along = std::max(t.inner, 2.0f); along < t.radius;) {
+        const float half = t.shape == Telegraph::Lane ? t.width : std::max(1.5f, std::sin(std::min(t.halfAngle, 0.5f * PI)) * along);
+        const float sway = t.shape == Telegraph::Lane ? laneSway(along, t.inner, t.bend) : 0.0f;
+        strikeGround(t.center + way * along + aside * sway, half);
+        along += half;
+    }
+}
+
+void WorldSim::wreck(const DistrictDef& def, const Telegraph& t) {
+    strikeGroundUnder(t);
+    const float force = t.destruction * districts_->influence(def.map, InfluenceOn::Destruction);
+    for (size_t i = 0; i < def.structures.size(); ++i)
+        if (struck(def.structures[i], t)) districts_->strike(def.map, int(i), force);
+}
+
 void WorldSim::strikeStructures(const Telegraph& t) {
     const DistrictDef* def = district();
     if (!def) return;
-    strikeGround(t.center, t.radius);
-    const float force = t.destruction * districts_->influence(def->map, InfluenceOn::Destruction);
-    for (size_t i = 0; i < def->structures.size(); ++i) {
-        if (struck(def->structures[i], t)) districts_->strike(def->map, int(i), force);
-    }
+    const ColossalAttackDef* attack = t.attack >= 0 && t.shape == Telegraph::Circle && t.tick <= 0 ? &def->colossus.attacks[size_t(t.attack)] : nullptr;
+    if (!attack || attack->wake <= 0) return wreck(*def, t);
+    Telegraph shock = t;
+    shock.radius *= SHOCK_REACH;
+    wreck(*def, shock);
+    const Telegraph wake = wakeBeyond(*attack, colossus_.at, t.center, t.radius);
+    if (wake.radius > 0) wreck(*def, wake);
 }
 
 int WorldSim::nearbyDevice(Vec3 at) const {

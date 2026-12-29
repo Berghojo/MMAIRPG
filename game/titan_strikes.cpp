@@ -12,9 +12,11 @@ namespace game {
 namespace {
 constexpr float SEEN_METRES = 220.0f, GATHER_UNIT = 13.0f, GATHER_TALLER = 1.8f, STANDING_FADE = 0.5f;
 constexpr size_t MOST_SPARKS = 2600, MOST_TITAN_SHAPES = 900;
-constexpr float FLASH_METRES = 26.0f, FLASH_LIFE = 0.55f, FLASH_FORCE = 5.0f, STRIKE_SHAKE = 0.6f, SHAKE_METRES = 60.0f;
+constexpr float FLASH_METRES = 26.0f, FLASH_LIFE = 0.55f, FLASH_FORCE = 5.0f, STRIKE_SHAKE = 1.0f, SHAKE_METRES = 150.0f;
 constexpr float CARRIER_LIGHT_METRES = 9.0f, TRAIL_PER_SECOND = 45.0f;
 constexpr float GHOST_COVER = 0.62f, GHOST_REACH = 60.0f;
+constexpr float CRATER_SHARE = 0.62f, WIDEST_FURROW = 22.0f, FURROW_STEP = 7.0f;
+constexpr int FURROW_PUFFS = 16;
 constexpr float LANE_UNIT = 1.4f, GROWN_ROOTS_DEPTH = 5.0f, DISC_GLOW = 0.8f, ROOTS_FADE_SECONDS = 0.8f, WAITING_ROUND_SHARE = 0.16f, DISC_FADE_PER_SECOND = 1.6f;
 constexpr float CHIP_FALL = 13.0f, GLOW_FALL = 8.0f, DUST_FALL = 0.12f;
 
@@ -95,7 +97,43 @@ void Game::landStrike(const ColossalDef& c, const StrikeArea& area) {
     const Vec3 at{area.centre.x, sim_->floorAt(area.centre) + 2.5f, area.centre.y};
     const float distance = std::max(0.0f, length(at - camera_.eye) - (area.form == StrikeArea::Ring ? area.middle() : 0.0f));
     shake_ = std::min(1.0f, shake_ + STRIKE_SHAKE * std::max(0.0f, 1.0f - distance / SHAKE_METRES));
+    if (c.attacks[size_t(area.attack)].destruction > 0 && !area.lasting() && area.echo == 0) breakGround(c.attacks[size_t(area.attack)], area);
     if (area.form == StrikeArea::Disc) flashLights_.push_back({at, FLASH_METRES, strikeStage_.look.ember * FLASH_FORCE, 0, FLASH_LIFE});
+}
+
+void Game::tearGround(const Breach& breach) {
+    if (breaches_.size() >= MOST_BREACHES) breaches_.erase(breaches_.begin());
+    breaches_.push_back(breach);
+}
+
+void Game::ploughGround(const StrikeArea& lane, bool dusty) {
+    const Vec2 way = heading(lane.yaw), aside{way.y, -way.x};
+    const float half = std::min(lane.width, WIDEST_FURROW) * CRATER_SHARE;
+    int heap = 0;
+    for (float along = lane.inner + half; along < lane.radius; along += FURROW_STEP, ++heap) {
+        const Vec2 middle = lane.centre + way * along + aside * laneSway(along, lane.inner, lane.bend);
+        const float beside = (heap % 2 ? 1.0f : -1.0f) * half * float(fx_.range(0.15, 1.0));
+        tearGround({middle + aside * beside, float(fx_.range(0.7, 1.5)), heap % 3 ? "structures/house_rubble_wall" : "structures/house_rubble_roof"});
+        const float floor = sim_->floorAt(middle);
+        for (int k = 0; dusty && k < FURROW_PUFFS && sparks_.size() < MOST_SPARKS; ++k) {
+            const float side = float(fx_.range(-1.0, 1.0)), thrown = float(fx_.range(0.3, 1.0));
+            const bool chip = k % 3 == 0;
+            sparks_.push_back({Vec3{middle.x, floor + 0.4f, middle.y} + Vec3{aside.x, 0, aside.y} * (side * half), Vec3{aside.x * side, 0, aside.y * side} * (9.0f * thrown) + Vec3{way.x, 0, way.y} * 5.0f + Vec3{0, thrown * (chip ? 13.0f : 5.0f), 0},
+                               float(fx_.range(2.2, 5.0)), 0, chip ? float(fx_.range(0.2, 0.6)) : float(fx_.range(4.0, 9.0)), Vec3{0.46f, 0.42f, 0.36f} * (chip ? 0.6f : 1.0f), false, chip ? CHIP_FALL : DUST_FALL});
+        }
+    }
+}
+
+void Game::breakGround(const ColossalAttackDef& attack, const StrikeArea& area) {
+    if (area.form == StrikeArea::Beam) return ploughGround(area, false);
+    if (area.form == StrikeArea::Ring) return;
+    tearGround({area.centre, area.radius * CRATER_SHARE});
+    const Telegraph wake = wakeBeyond(attack, sim_->colossus().at, area.centre, area.radius);
+    if (wake.radius <= 0) return;
+    StrikeArea furrow;
+    furrow.form = StrikeArea::Beam;
+    furrow.centre = wake.center, furrow.yaw = wake.yaw, furrow.inner = wake.inner, furrow.radius = wake.radius, furrow.width = wake.width;
+    ploughGround(furrow, drama_.level() != DramaLevel::Off);
 }
 
 void Game::submitGhost(const std::string& path, const Mat4& place, float scale, float share) {
@@ -142,7 +180,7 @@ void Game::showGrowth(const StrikeGrowth& growth, const StrikeArea& area, float 
         const Vec2 at = middleAt(along), onward = middleAt(along + 1.0f) - middleAt(along - 1.0f);
         const float share = std::clamp(grown * 2.0f - (along - area.inner) / (area.radius - area.inner), 0.0f, 1.0f);
         if (share <= 0) continue;
-        submitModel(carrierPath(growth.model), {at.x, sim_->floorAt(at) - (1.0f - share) * GROWN_ROOTS_DEPTH, at.y}, std::atan2(onward.x, onward.y), growth.scale, PBR_LOOMING);
+        submitModel(carrierPath(growth.model), {at.x, sim_->floorAt(at) - (1.0f - share) * GROWN_ROOTS_DEPTH * growth.scale, at.y}, std::atan2(onward.x, onward.y), growth.scale, PBR_LOOMING);
     }
 }
 

@@ -73,7 +73,7 @@
     "wurzelfurchen": {
       "quelle": "hand_links",
       "boden": "wurzel",
-      "wuchs": {"modell": "titans/root_tangle", "abstand": 6, "groesse": 1.25, "dauer": 5.0},
+      "wuchs": {"modell": "titans/root_tangle", "abstand": 6.0, "groesse": 2.4, "dauer": 5.0},
       "sammeln": [
         {"form": "strom", "ort": "strahl", "anzahl": 6, "zeit": [0, 1], "groesse": [0.05, 0.08], "hoehe": [2, 5], "weite": 1.0, "takt": 0.8},
         {"form": "rauch", "ort": "strahl", "anzahl": 5, "zeit": [0, 1], "groesse": [0.3, 0.6], "hoehe": 1, "weite": 1, "takt": 1.1, "steigt": 2, "farbe": "rauch", "deckung": 0.4}

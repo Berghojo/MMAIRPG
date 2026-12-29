@@ -12,7 +12,7 @@ using namespace mm;
 
 namespace {
 constexpr float TURN = 6.2831853f, GOLDEN = 2.3999632f;
-constexpr float LARGEST_UNIT = 10.0f, SAME_PLACE = 0.35f, LONGEST = 20.0f, STEADY_AGE = 0.4f;
+constexpr float LARGEST_UNIT = 18.0f, SAME_PLACE = 0.35f, LONGEST = 20.0f, STEADY_AGE = 0.4f;
 
 const NameTable<EffectKind> FORMS{{"riss", EffectKind::GroundCrack}, {"welle", EffectKind::Shockwave},   {"kuppel", EffectKind::Dome},     {"saeule", EffectKind::Pillar},
                                   {"kugel", EffectKind::Orb},        {"zahnrad", EffectKind::GearRing}, {"wirbel", EffectKind::Spiral},   {"rauch", EffectKind::Smoke},

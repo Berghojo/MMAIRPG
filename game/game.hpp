@@ -628,6 +628,7 @@ private:
     struct ShownHouse {
         float level = 0, speed = 0;
         bool known = false;
+        float due = -1;
     };
     struct FallingPiece {
         const char* model = "";
@@ -641,7 +642,9 @@ private:
     struct Breach {
         mm::Vec2 at;
         float size = 1;
+        const char* model = "structures/titan_breach";
     };
+    static constexpr size_t MOST_BREACHES = 240;
     std::vector<Breach> breaches_;
     std::vector<uint8_t> feetPlanted_;
     int breachedBody_ = 0;
@@ -776,6 +779,9 @@ private:
     void showGrowth(const StrikeGrowth& growth, const StrikeArea& area, float age);
     mm::GroundMarker paintedArea(mm::GroundMarker m, const Telegraph& t) const;
     void layTitanDisc(float dt);
+    void tearGround(const Breach& breach);
+    void ploughGround(const StrikeArea& lane, bool dusty);
+    void breakGround(const ColossalAttackDef& attack, const StrikeArea& area);
     void submitGhost(const std::string& path, const mm::Mat4& place, float scale, float share);
     void showDouble(const ColossalDef& c, const StrikeLook& strike, mm::Vec3 at, float share);
     void showPassing(const StrikeCarrier& carrier, mm::Vec3 to, float left);

@@ -24,15 +24,15 @@ constexpr double TETHER_WISPS = 0.55;
 constexpr float ALARM_MARGIN = 34.0f;
 constexpr int SOLDIERS_IN_BATTLE = 26;
 constexpr float FALL_ACCELERATION = 7.0f, REBUILD_CLIMB = 1.2f;
+constexpr float COLLAPSE_WAVE_SPEED = 75.0f, LATEST_COLLAPSE = 1.5f;
 constexpr float COLLAPSE_METRES = 320.0f, COLLAPSE_SHAKE_METRES = 160.0f;
 constexpr float COLLAPSE_PUFFS_PER_SECOND = 150.0f;
 constexpr int PIECES_PER_COLLAPSE = 9;
-constexpr size_t MOST_FALLING_PIECES = 60, MOST_SPARKS = 2600;
+constexpr size_t MOST_FALLING_PIECES = 180, MOST_SPARKS = 2600;
 constexpr float PIECE_GRAVITY = 11.0f, PIECE_SINK = 2.0f;
 constexpr float LEAN_WHILE_STANDING = 3.6f, LEAN_AS_STUMP = 1.2f, STUMP = 0.7f, RUIN_RESERVE_METRES = 0.01f;
 constexpr float REBUILT_ROUGHNESS = 0.12f, SCAFFOLD_STOREY = 3.6f, SCAFFOLD_AHEAD = 2.0f;
 constexpr float BREACH_MARGIN = 1.25f, FOOTPRINT_MARGIN = 1.1f;
-constexpr size_t MOST_BREACHES = 48;
 constexpr float FOOTFALL_METRES = 170.0f, FOOTFALL_DUST_METRES = 200.0f, FOOTFALL_SHAKE = 0.55f;
 constexpr int FOOTFALL_PUFFS = 34;
 constexpr float LEG_SPHERE = 3.0f, SWAY = 0.13f, STEP_BOB = 1.1f, TOE_DROP = 0.45f;
@@ -47,7 +47,6 @@ constexpr int SHELL_SMOKE = 3;
 const char* const SHELL_MODEL = "structures/fallen_wall";
 const char* const LEG_PIECES[] = {"_thigh", "_shin", "_foot"};
 const char* const FALLING_MODELS[] = {"structures/fallen_wall", "structures/fallen_roof", "structures/fallen_beams"};
-const char* const BREACH_MODEL = "structures/titan_breach";
 const char* const KIT_DIRECTORY = "models/env/kit/any/";
 const char* const STRUCTURE_DIRECTORY = "models/structures/";
 const char* const STRUCTURE_VARIANTS[] = {"intact", "damaged", "heavy", "destroyed", "scaffold", "frame"};
@@ -80,7 +79,7 @@ std::string modelPath(const std::string& model) {
 double wallClock() { return double(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count()); }
 
 float levelOf(const StructureDef& house, const StructureStatus& status) {
-    return house.base + std::max(STUMP, status.standingShare() * (house.roof - house.base));
+    return status.standingShare() >= 1.0f ? house.roof : house.base + std::max(STUMP, status.standingShare() * (house.roof - house.base));
 }
 
 int severity(StructureState s) { return s == StructureState::Damaged ? 1 : s == StructureState::Heavy ? 2 : s == StructureState::Destroyed ? 3 : 0; }
@@ -249,7 +248,7 @@ void Game::prepareDistrictModels(const DistrictDef& def) {
     breaches_.clear();
     breachedBody_ = 0;
     for (const char* piece : FALLING_MODELS) load(modelPath(piece));
-    load(modelPath(BREACH_MODEL));
+    for (const char* torn : {"structures/titan_breach", "structures/house_rubble_wall", "structures/house_rubble_roof"}) load(modelPath(torn));
     for (const StructureDef& s : def.structures) {
         for (int v = Intact; v <= Frame && !s.house(); ++v) load(structurePath(s.model, Variant(v)));
         for (const auto* pieces : {&s.rubble, &s.scaffold})
@@ -309,6 +308,9 @@ void Game::collapse(const StructureDef& house, ShownHouse& shown, float target, 
     const Vec3 middle{house.at.x, shown.level, house.at.y};
     const float distance = length(middle - camera_.eye);
     if (shown.speed <= 0) {
+        if (shown.due < 0) shown.due = sim_->colossusFights() ? std::min(LATEST_COLLAPSE, length(house.at - sim_->colossus().at) / COLLAPSE_WAVE_SPEED) : 0.0f;
+        shown.due -= dt;
+        if (shown.due > 0) return;
         throwPieces(house, shown.level);
         if (mixer_.enabled()) {
             PlayParams rumble;
@@ -327,9 +329,9 @@ void Game::collapse(const StructureDef& house, ShownHouse& shown, float target, 
         const float y = low < 0.55f ? house.base + float(fx_.range(0.3, 2.5)) : shown.level + float(fx_.range(-1.5, 1.0));
         const Vec3 away = normalize(rim + Vec3{0.01f, 0, 0});
         sparks_.push_back({Vec3{house.at.x, y, house.at.y} + rim, away * float(fx_.range(1.5, 6.0)) + Vec3{0, float(fx_.range(0.2, 2.2)), 0}, float(fx_.range(2.2, 4.8)), 0,
-                           float(fx_.range(1.2, 2.8)), {0.47f, 0.42f, 0.36f}, false, 0.05f});
+                           float(fx_.range(2.0, 5.5)), {0.47f, 0.42f, 0.36f}, false, 0.05f});
     }
-    if (shown.level <= target) shown.speed = 0;
+    if (shown.level <= target) shown.speed = 0, shown.due = -1;
 }
 
 float Game::nearestRuins(const DistrictDef& def, Vec2 eye) const {
@@ -447,7 +449,7 @@ void Game::submitDistrict(float dt) {
     if (!proving_) submitSetPieces(*def, dt);
     const DistrictStatus& status = districts_->status(def->map);
     if (status.phase != DistrictPhase::Encounter && status.phase != DistrictPhase::Aftermath) breaches_.clear(), breachedBody_ = 0;
-    for (const Breach& b : breaches_) submitModel(modelPath(BREACH_MODEL), {b.at.x, sim_->floorAt(b.at), b.at.y}, b.at.x, b.size);
+    for (const Breach& b : breaches_) submitModel(modelPath(b.model), {b.at.x, sim_->floorAt(b.at), b.at.y}, b.at.x, b.size);
     updateFallingPieces(dt);
     submitColossus(*def, dt);
 }

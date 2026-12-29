@@ -944,6 +944,9 @@ struct Telegraph {
     float progress() const { return time / windup; }
 };
 
+/** The trench a blow tears through the town beyond the spot it hits, away from the titan; it only wrecks buildings and street, `radius` 0 = none. */
+Telegraph wakeBeyond(const ColossalAttackDef& attack, mm::Vec2 titan, mm::Vec2 hit, float hitRadius);
+
 /** State of the current keystone run (timer, trash, boss, loot). */
 struct InstanceRun {
     bool active = false;
@@ -1686,6 +1689,8 @@ private:
     void removeColossus();
     void removeParts();
     int houseToRaze(const DistrictDef& def, float reach);
+    void strikeGroundUnder(const Telegraph& t);
+    void wreck(const DistrictDef& def, const Telegraph& t);
     void raze(const DistrictDef& def, const ColossalAttackDef& attack);
     void spokes(const DistrictDef& def, const ColossalAttackDef& attack);
     float towardsHeroes(const DistrictDef& def) const;
