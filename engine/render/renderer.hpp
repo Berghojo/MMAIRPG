@@ -60,6 +60,8 @@ constexpr int AFTERIMAGE_MATERIAL = 12;
 constexpr int SPIRIT_MATERIAL = 13;
 /** A body frozen solid or a likeness of ice: no colour of its own is left (`ICE_BODY`, DYNAMIC_FS); emissive = flash of a hit. */
 constexpr int ICE_MATERIAL = 14;
+/** An even colour without cloth, wear or any other pattern of its own: floors and walls of the training rooms. */
+constexpr int PLAIN_MATERIAL = 15;
 
 struct DynamicInstance {
     MeshHandle mesh;

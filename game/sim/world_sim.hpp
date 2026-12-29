@@ -493,6 +493,13 @@ struct RaidReserve {
 
 constexpr std::array<int, 4> HORDE_SIZES{10, 20, 40, 80};
 constexpr int MOST_IN_TRIAL = 48;
+constexpr float DUEL_DAMAGE = 0.35f;  // of what a hero does to an enemy; healing shrinks alike
+/** How enemies take turns against the heroes. The city runs without limits so far, the test arena can try them. */
+struct FightRules {
+    int attackers = 0;       // so many wind up at once, the others circle; 0 = everybody whenever ready
+    float gap = 0;           // seconds between two wind-ups
+    float titanRest = 0;     // further seconds a titan rests after each attack
+};
 struct TrialRules {
     int faction = -1;    // -1 = all of them mixed
     int size = 1;        // of HORDE_SIZES
@@ -628,6 +635,7 @@ struct Actor {
     ClassId cls = ClassId::Klinge;  // party members only
     int slot = -1;                // party slot (>= 0 = party member)
     bool bot = false;             // the slot is driven by a bot brain (same intent path as a player)
+    bool rival = false;           // a hero on the other side, in the test arena
     std::array<float, SKILL_SLOTS> cooldown{};    // to the next use that comes back, 0 = all in store
     std::array<float, SKILL_SLOTS> prelude{};     // seconds left for the second press of an ability in two parts
     std::array<float, SKILL_SLOTS> pause{};      // until the next use in store may follow
@@ -1186,6 +1194,12 @@ public:
     int callHorde();
     void setTrialRules(const TrialRules& rules) { trial_.rules = rules; }
     const HordeTrial& trial() const { return trial_; }
+    void setFightRules(const FightRules& rules) { fightRules_ = rules; }
+    const FightRules& fightRules() const { return fightRules_; }
+    /** Puts `count` heroes of the other side in front of the player: the first one of class `cls`, then the next classes. */
+    int callRivals(ClassId cls, int count);
+    int rivalsStanding() const;
+    void dismissRivals();
     void keepHeroUnharmed(bool unharmed) { heroUnharmed_ = unharmed; }
     bool heroUnharmed() const { return heroUnharmed_; }
     const std::vector<RewardNotice>& notices() const { return notices_; }
@@ -1493,6 +1507,9 @@ private:
     bool applyControl(int byId, Actor& o, float stun, float slow, float slowTime, float knockback, mm::Vec2 push);
     void spawnBot(int slot);
     bool partyMember(const Actor& a) const { return a.faction == Faction::Player && a.slot >= 0; }
+    static bool heroic(const Actor& a) { return a.rival || a.faction == Faction::Player; }
+    /** Hero against hero: equal rights on both sides, no stuns or pushes, and less damage, or it is over in two blows. */
+    static bool duels(const Actor& a, const Actor& b) { return a.rival != b.rival && heroic(a) && heroic(b); }
     void engagePack(Actor& a);
     bool busyMove(Actor& a, mm::Vec2& desired, float& maxSpeed, bool& turn) const;
     static void recoverPools(Actor& a, float dt);
@@ -1787,7 +1804,6 @@ private:
     bool ambushSprung(const Actor& a, const EnemyDef& def);
     void emerge(Actor& a);
     void clearRoamers();
-    std::optional<mm::Vec2> nearestEventGround(mm::Vec2 from) const;
     std::optional<mm::Vec2> arrivalNear(mm::Vec2 hero);
     void returnToTrial(Actor& a);
     std::vector<int> hordeKinds(bool elite) const;
@@ -1888,6 +1904,9 @@ private:
     const EventCatalog* eventDefs_ = nullptr;
     std::vector<WorldEvent> worldEvents_;
     HordeTrial trial_;
+    FightRules fightRules_;
+    float sinceWindup_ = 1e3f;
+    bool mayWindUp() const;
     WorldStateOutfitController outfitState_;
     std::map<std::pair<int, int>, float> siteRestUntil_;
     std::vector<float> eventRestUntil_;

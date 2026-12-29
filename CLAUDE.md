@@ -560,7 +560,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Which sound an event makes is pure and tested in `game/sim/sound_cues.hpp`; voices, titan and music are triggered in `game/audio_view.cpp`, the rest in
   `Game::updateAudio`. `MusicDirector` (`game/sim/music_director.hpp`) picks the mood, `MusicPlayer` (`engine/audio/music.*`) crossfades.
 - Every titan has its own theme and a fiercer one for the finale (`titanTheme`, by map; `standInFor` = the shared track while a file is missing). They are composed by `tools/music/titan_themes.py <drafts>` (ACE-Step 1.5 XL, MIT, about 9 GB of
-  graphics memory; `THEMES` holds tempo, key and scene per district), which cuts the loop on the beat and keeps the draft it measures best; `--piece titan_innenstadt --pick titan_innenstadt=2` takes another draft.
+  graphics memory; the slow SFT model, the fast one sounds like a synthesizer; `THEMES` holds key and scene per district, written as film score, never as game music). An orchestral piece does not repeat itself, so the script has a bridge from its end back to its
+  beginning composed (`bridged`) and keeps the draft and bridge it measures best; `--piece titan_innenstadt --pick titan_innenstadt=2` takes another draft.
 - A new sound: append to `Sfx` before the loops, add its name in `sfxName` and a stand-in in `synthesisOf`, a layered recipe in
   `tools/audio_prep/remaster.py` (at least 3 takes, CC0 only) and the table rows in `assets/audio/LICENSES.md`. Ability sounds are named in `assets/abilities/*.json`
   (`sounds`: cast and impact; every cast is unique, tested). Listen with `mm_audiorender --out <dir>` (`mix_gefecht.wav`: a skirmish with music; `mix_umgebung.wav`: floors, rain, enemy warnings, rewards). `remaster.py <downloads> <out> <rows.json> [names]` renders only the named sounds.
@@ -609,7 +610,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   The log line `Ladezeiten:` gives the real times for the bar positions. Look at it with `--ladebild <png>`, on a journey with `--reise <bezirk>`.
 - Developer page of the Escape menu (`game/developer_view.cpp`, `DeveloperEntry` in pause_menu.hpp): look and race, level, all skins, unharmed hero, weather, district, titan phases.
   Open it headless with `--ui entwickler|bezirke|titan|arena`.
-  Test arena: `game/sim/horde_trial.cpp` (`HordeTrial`, bodies marked `EnemyState::trial`: no loot, no events meanwhile), Ctrl+H calls a horde, headless `--simulate arena --selbstkampf`.
+  Test arena: `ProvingGround` (`game/sim/proving_ground.*`) is an empty, level field 4 km away from every district with a `WorldSim` and `DistrictWorld` of its own. `Game::enterArena` (`game/proving_view.cpp`) swaps them for the city's,
+  which stand still inside `proving_` until `leaveArena`; nothing is saved meanwhile. Client code that asks for the titan's district uses `stageMap()`, not `map_.id`; whatever belongs to the city's picture or people asks `proving_` first.
+  Opponents on call: hordes (`horde_trial.cpp`, Ctrl+H, bodies marked `EnemyState::trial`), rival heroes (`WorldSim::callRivals`, `Actor::rival`: hostile, but with the abilities of their class; `heroic` = either side, `duels`, `DUEL_DAMAGE`)
+  and every titan (Ctrl+B). `FightRules` limits how many enemies wind up at once (menu "GEGNER GREIFEN AN", `--abwechselnd`), the city runs without. Headless `--simulate arena|arena-held|arena-titan --selbstkampf`.
+  `FightMeter` measures how crowded a fight is: `MM_FIGHT_PROBE=horde|titan|duell mm_tests "Messprotokoll der Probe"`.
 - User-facing HUD strings stay German with ASCII transliteration; `--ui menu|steuerung|klassen|gruppe` opens a
   menu/panel for headless screenshots.
 

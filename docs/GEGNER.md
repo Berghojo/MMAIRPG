@@ -33,9 +33,11 @@ frischer Held hat 1, Stufe 60 ohne Netz 3,4, Stufe 60 mit einem ausgebauten Pfad
 
 Neu messen: `MM_HORDE_PROBE=<Klasse 0..4> mm_tests "Messprotokoll Zeit"`. Der Feldscher-Bot heilt fast nur und taugt nicht zum Vergleich.
 
-**Testarena** (Esc, Entwickler, Testarena, oder Strg+H): raeumt die Strasse, stellt die Gruppe auf den naechsten freien Platz und ruft Horden
-von 10 bis 80 Gegnern, aus einer Fraktion oder gemischt, auf Zuruf oder als wachsende Wellen (jede fuenfte mit Boss). Es gibt dort weder
-Beute noch Erfahrung noch Ereignisse. Wer faellt, steht in der Arena wieder auf. Ohne Fenster: `--simulate arena --selbstkampf`.
+**Testarena** (Esc, Entwickler, Testarena, oder Strg+H): ein leeres, ebenes Feld weit weg von der Stadt, die solange stillsteht. Auf Zuruf kommen
+Horden von 10 bis 80 Gegnern (eine Fraktion oder gemischt, auch als wachsende Wellen, jede fuenfte mit Boss), bis zu fuenf gegnerische Helden
+oder einer der Titanen. Beute, Erfahrung und Stufe bleiben in der Arena, gespeichert wird dort nichts. Wer gegen eine Horde faellt, steht wieder auf.
+"Gegner greifen an: abwechselnd" laesst hoechstens drei Gegner zugleich angreifen und gibt Titanen laengere Pausen.
+Ohne Fenster: `--simulate arena|arena-held|arena-titan --selbstkampf`, dazu `--abwechselnd`.
 Jede Fraktion hat eine eigene Auftragskette auf ihrer Heimatkarte, die beim ersten Besuch beginnt. Was auf den Karten passiert,
 bestimmen vor allem die [Weltereignisse](WELTEREIGNISSE.md).
 

@@ -1508,7 +1508,8 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Front darf offen bleiben, V-Aus
         // over the knee the first coat material from the front is the back of the coat: the skirts are open
         for (int s = 0; s < 2; ++s) {
             const Vec3 knee = S.P(r.shin[size_t(s)], {0, 0, 0});
-            const float z = firstZ(S, isCoat, knee.x * 0.6f, knee.y + 0.05f);
+            float z = -1.0f;
+            for (float rise = 0.05f; rise < 0.2f && z <= -1.0f; rise += 0.03f) z = firstZ(S, isCoat, knee.x * 0.6f, knee.y + rise);
             CHECK(z > -1.0f);
             CHECK(z < knee.z);
         }

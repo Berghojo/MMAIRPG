@@ -108,7 +108,7 @@ uint32_t rankColour(ContributionRank rank) {
 bool Game::colossusHudShown() const {
     const DistrictDef* def = sim_->district();
     if (!def || !sim_->colossusFights()) return false;
-    if (districts_->status(map_.id).encounter.forsaken()) return true;
+    if (districts_->status(stageMap()).encounter.forsaken()) return true;
     const Vec3 hero = sim_->player().anim.pos;
     const float range = def->colossus.arena + COLOSSUS_HUD_METRES;
     return length(Vec2{hero.x, hero.z} - sim_->colossus().at) < range || length(Vec2{hero.x, hero.z} - sim_->colossalStop().field) < range;
@@ -118,7 +118,7 @@ float Game::drawDistrictStatus(const hud::Kit& K, int w, float y) {
     const DistrictDef* def = sim_->district();
     if (!def || sim_->run().active) return y;
     const float u = K.u, right = float(w) - 24 * u, width = 250 * u, left = right - width, height = 74 * u;
-    const DistrictStatus& s = districts_->status(map_.id);
+    const DistrictStatus& s = districts_->status(stageMap());
     const DistrictPhaseDef& phase = def->phase(s.phase);
     const uint32_t colour = phaseColour(s.phase);
     K.panel(left, y, width, height, colour, 0.85f);
@@ -135,7 +135,7 @@ float Game::drawDistrictStatus(const hud::Kit& K, int w, float y) {
 
 void Game::drawColossusParts(const hud::Kit& K, const DistrictDef& def, float x, float y, float width) {
     const float u = K.u;
-    const EncounterStatus& e = districts_->status(map_.id).encounter;
+    const EncounterStatus& e = districts_->status(stageMap()).encounter;
     std::vector<size_t> shown;
     for (size_t i = 0; i < def.colossus.parts.size(); ++i)
         if (def.colossus.parts[i].role != PartRole::Device) shown.push_back(i);
@@ -167,7 +167,7 @@ void Game::drawColossusHud(const hud::Kit& K, int w, int h) {
     if (!def || sim_->run().active) return;
     const float u = K.u, cx = float(w) / 2;
     const Vec3 hero = sim_->player().anim.pos;
-    const DistrictStatus& s = districts_->status(map_.id);
+    const DistrictStatus& s = districts_->status(stageMap());
     auto label = [&](Vec3 at, const std::string& text, uint32_t colour, float range, bool attackable = false) {
         float sx, sy;
         if (length(at - hero) > range || !camera_.worldToScreen(at, sx, sy)) return;
@@ -281,7 +281,7 @@ void Game::drawWorldPanel(const hud::Kit& K, int w, int h) {
     for (const DistrictDef& def : all) {
         const DistrictStatus& s = districts_->status(def.map);
         const uint32_t colour = phaseColour(s.phase);
-        const bool here = def.map == map_.id;
+        const bool here = def.map == stageMap();
         const float mid = y + 14 * u, barX = x + pad + 390 * u, barWidth = width - 2 * pad - 390 * u - 90 * u;
         K.diamond(x + pad + 6 * u, mid, (here ? 13 : 9) * u, colour, packColor(0, 0, 0, 200));
         K.text(mapInfo(def.map).name, x + pad + 22 * u, mid, K.label(14, here ? hud::GOLD : hud::TEXT).at(Align::Left, VAlign::Middle));

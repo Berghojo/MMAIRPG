@@ -49,7 +49,7 @@ void Game::updateMusic(float dt) {
     const Actor& hero = sim_->player();
     MusicSituation now;
     now.undercity = sim_->run().active;
-    now.map = map_.id;
+    now.map = stageMap();
     now.night = env_.sunDir.y < 0;
     now.fighting = hero.combatTime < IN_COMBAT_SECONDS;
     now.boss = now.fighting && fightsBoss();
@@ -150,7 +150,7 @@ void Game::playTitan(Sfx sound, Vec3 at, float gain, float pitch) {
 
 void Game::soundBrokenParts(bool sameTitan) {
     constexpr float PART_HEIGHT = 3.0f;
-    const std::vector<PartStatus>& parts = sim_->districts()->encounter(map_.id).parts;
+    const std::vector<PartStatus>& parts = sim_->districts()->encounter(stageMap()).parts;
     uint32_t broken = 0;
     for (size_t i = 0; i < parts.size(); ++i) broken |= parts[i].health > 0 ? 0u : 1u << i;
     const uint32_t fresh = sameTitan ? broken & ~brokenParts_ : 0u;
@@ -191,7 +191,7 @@ StruckBody Game::struckBody(const Actor& body) const {
     const WorldSim& shown = shownSim();
     const bool guarded = body.fx.guard > 0;
     if (body.colossal != NOT_COLOSSAL) {
-        const DistrictDef* district = districts_->def(map_.id);
+        const DistrictDef* district = districts_->def(stageMap());
         const EnemyDef* titan = district ? enemyCatalog().enemy(district->colossus.enemy) : nullptr;
         const bool grown = titan && titan->body == BodyMaterial::Wood;
         return {grown ? BodyMaterial::Wood : BodyMaterial::Hull, false, body.anim.scale};

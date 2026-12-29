@@ -120,7 +120,7 @@ void Game::restoreEvents() {
 void Game::updateDistricts(float dt) {
     if (!districts_) return;
     districts_->advance(dt);
-    if (authoredMap_.loaded && sectors_.outdated(*districts_, map_.id) && renderer_->bounceField().release()) {
+    if (!proving_ && authoredMap_.loaded && sectors_.outdated(*districts_, map_.id) && renderer_->bounceField().release()) {
         sectors_.refresh(authoredMap_.collision, authoredMap_.scene, *districts_, map_.id, map_.spawnY);
         for (const Vec2 place : sectors_.changed()) renderer_->bounceField().forgetAround(place, LIGHT_CHANGES_WITHIN);
     }
@@ -153,6 +153,7 @@ void Game::viewFrom(Vec2 place, Vec2 subject) {
 }
 
 void Game::steerDistrictByHand(bool nextPhase) {
+    if (proving_) return summonTitan();
     const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr;
     if (!def || sim_->run().active) return;
     if (nextPhase) {
@@ -197,7 +198,7 @@ void Game::tendTownMood() {
 }
 
 void Game::applyDistrictMood(float dt) {
-    const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr;
+    const DistrictDef* def = districts_ && !proving_ ? districts_->def(map_.id) : nullptr;
     if (!def || sim_->run().active) return;
     const DistrictMood& want = def->phase(districts_->status(map_.id).phase).mood;
     const float k = moodKnown_ ? 1.0f - std::exp(-dt * 3.0f / MOOD_SECONDS) : 1.0f;
@@ -342,7 +343,7 @@ float Game::nearestRuins(const DistrictDef& def, Vec2 eye) const {
 void Game::updateRuins(float dt) {
     renderer_->ruins.clear();
     std::vector<int> cut, gone;
-    const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr;
+    const DistrictDef* def = districts_ && !proving_ ? districts_->def(map_.id) : nullptr;
     if (!def || sim_->run().active || sectors_.buildings().size() != def->structures.size()) {
         worldStream_.setRuins({}, {});
         return;
@@ -414,16 +415,13 @@ void Game::crumble(const StructureDef& def, float floor, StructureState now) {
     shake_ = std::min(1.0f, shake_ + 0.7f * force * (1.0f - distance / DUST_METRES));
 }
 
-void Game::submitDistrict(float dt) {
-    const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr;
-    if (!def || sim_->run().active || sectors_.floors().size() != def->structures.size()) return;
-    prepareDistrictModels(*def);
+void Game::submitSetPieces(const DistrictDef& def, float dt) {
     dressingClock_ += dt;
-    const DistrictStatus& status = districts_->status(map_.id);
-    const bool known = shownStructures_.size() == def->structures.size();
-    shownStructures_.resize(def->structures.size(), StructureState::Intact);
-    for (size_t i = 0; i < def->structures.size(); ++i) {
-        const StructureDef& s = def->structures[i];
+    const DistrictStatus& status = districts_->status(def.map);
+    const bool known = shownStructures_.size() == def.structures.size();
+    shownStructures_.resize(def.structures.size(), StructureState::Intact);
+    for (size_t i = 0; i < def.structures.size(); ++i) {
+        const StructureDef& s = def.structures[i];
         const StructureState now = status.structures[i].state();
         if (s.house()) {
             shownStructures_[i] = now;
@@ -434,11 +432,19 @@ void Game::submitDistrict(float dt) {
         shownStructures_[i] = now;
         submitModel(structurePath(s.model, brokenMarketGood(i) ? mendingVariant(brokenMarketGood(i)->work) : variantOf(status.structures[i])), {s.at.x, sectors_.floors()[i], s.at.y}, s.yaw, 1.0f);
     }
-    for (const PhaseDressing& d : def->phase(status.phase).dressing)
+    for (const PhaseDressing& d : def.phase(status.phase).dressing)
         for (size_t i = 0; i < d.at.size(); ++i) {
             const float drift = d.sway * std::sin(dressingClock_ * 0.8f + float(i) * 1.9f);
             submitModel(modelPath(d.model), {d.at[i].x, sim_->floorAt(d.at[i]) + d.lift + drift, d.at[i].y}, d.yaw + float(i) * 1.3f + d.spin * dressingClock_, d.scale, PBR_LOOMING);
         }
+}
+
+void Game::submitDistrict(float dt) {
+    const DistrictDef* def = districts_ ? districts_->def(stageMap()) : nullptr;
+    if (!def || sim_->run().active || (!proving_ && sectors_.floors().size() != def->structures.size())) return;
+    prepareDistrictModels(*def);
+    if (!proving_) submitSetPieces(*def, dt);
+    const DistrictStatus& status = districts_->status(def->map);
     if (status.phase != DistrictPhase::Encounter && status.phase != DistrictPhase::Aftermath) breaches_.clear(), breachedBody_ = 0;
     for (const Breach& b : breaches_) submitModel(modelPath(BREACH_MODEL), {b.at.x, sim_->floorAt(b.at), b.at.y}, b.at.x, b.size);
     updateFallingPieces(dt);
@@ -591,7 +597,7 @@ void Game::submitColossus(const DistrictDef& def, float dt) {
     showTitanStrikes(c, fight, dt);
     showEntranceMoments(c, fight, dt);
     if (!sim_->colossusFights()) return;
-    const EncounterStatus& e = districts_->status(map_.id).encounter;
+    const EncounterStatus& e = districts_->status(stageMap()).encounter;
     const Vec3 chest = boss->anim.pos + Vec3{0, c.legs.hip + CHEST_HEIGHT * c.scale, 0};
     submitShell(def, fight, chest);
     submitRifts(c);

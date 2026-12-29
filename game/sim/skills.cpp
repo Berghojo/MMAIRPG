@@ -193,7 +193,7 @@ bool WorldSim::swapPlayerClass(ClassId cls, Sex sex) {
 // ---------------------------------------------------------------------------------------------- skills
 
 float WorldSim::outgoing(const Actor& a) const {
-    if (a.faction != Faction::Player) return a.damageMul * a.fx.weakness();
+    if (!heroic(a)) return a.damageMul * a.fx.weakness();
     return classDef(a.cls).damage * a.damageMul * a.boosts.factor(HeroStat::Attack) * a.fx.damageFactor();
 }
 
@@ -476,7 +476,7 @@ void WorldSim::flourish(BodyFlourish kind, const Actor& by, const Actor& at) {
 
 bool WorldSim::applyControl(int byId, Actor& o, float stun, float slow, float slowTime, float knockback, Vec2 push) {
     if (predicting_) return false;
-    if (!o.alive() || o.kind == EnemyKind::Boss || o.faction == Faction::Player) return false;
+    if (!o.alive() || o.kind == EnemyKind::Boss || heroic(o)) return false;
     bool interrupted = false;
     o.lastAttacker = byId;
     if (o.instance && !o.engaged) engagePack(o);

@@ -97,7 +97,7 @@ Vec2 WorldSim::botCourse(Actor& a, Vec2 goal) {
 
 bool WorldSim::catchUp(Actor& a) {
     const Actor& leader = actors_[0];
-    if (a.id == leader.id || !leader.alive() || leader.anim.diving || a.instance != leader.instance || dist2d(a, leader) < LOST_DISTANCE) return false;
+    if (a.rival || a.id == leader.id || !leader.alive() || leader.anim.diving || a.instance != leader.instance || dist2d(a, leader) < LOST_DISTANCE) return false;
     const Vec2 behind = flat(leader.anim.pos) - Vec2{std::sin(leader.anim.yaw), std::cos(leader.anim.yaw)} * CATCH_UP_BEHIND;
     const Vec2 spot = walkable(leader, behind.x, behind.y) ? behind : flat(leader.anim.pos);
     a.anim.pos = {spot.x, leader.anim.pos.y, spot.y};
@@ -166,7 +166,7 @@ Intent WorldSim::botIntent(Actor& a, float dt) {
 Intent WorldSim::decide(Actor& a, float /*dt*/) {
     Intent in;
     const ClassDef& cd = classDef(a.cls);
-    const Actor& leader = actors_[0];
+    const Actor& leader = a.rival ? a : actors_[0];
     const Vec2 me = flat(a.anim.pos);
     auto ready = [&](int slot) { return skillReady(a, slot); };
 
@@ -186,7 +186,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
             continue;
         }
         if (o.colossal == COLOSSAL_FOOT && !colossusOpen()) continue;
-        const bool fighting = o.engaged || o.target != 0 || !o.threat.empty();
+        const bool fighting = a.rival || o.engaged || o.target != 0 || !o.threat.empty();
         if (!fighting || dist2d(o, leader) > (o.colossal == NOT_COLOSSAL ? 24.0f : COLOSSAL_FIGHT_RANGE)) continue;
         ++enemies;
         enemyCentre = enemyCentre + flat(o.anim.pos);
@@ -396,6 +396,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         return in;
     }
     // ---- no fight: follow the leader in formation (healer and gunner a little further back)
+    if (a.rival) return in;
     if (a.id == leader.id) {
         in.move = leaderObjectiveMove(a);
         in.sprint = length(in.move) > 0.9f;

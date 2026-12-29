@@ -36,6 +36,7 @@ struct Args {
     float flyDx = 0, flyAlt = 50, flyDz = 0, flyYaw = 0, flyPitch = -10, flyFov = 65;
     bool noHud = false, vsync = true, debugGl = false, profiler = false, fullscreen = false;
     std::string simulate;
+    bool takeTurns = false;
     std::string enemy;
     std::string enemyMotion;
     std::string event;
@@ -118,7 +119,7 @@ void usage() {
         "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
         "  --bildzeiten <datei>      zu jedem Bild Zeiten und laufende Faehigkeit mitschreiben (mit --screenshot)\n"
-        "  --simulate <combat|dungeon|boss|town|gegner|abwurf|arena>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
+        "  --simulate <combat|dungeon|boss|town|gegner|abwurf|arena|arena-held|arena-titan>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
         "                            abwurf = der Held faellt ueber dem naechsten Abwurfpunkt vom Himmel\n"
         "                            gegner = Kampf gegen den mit --gegner genannten Gegner\n"
         "  --gegner <id|fraktion|all>  Gegner ansehen (assets/enemies/*.json, mit --camera), z. B. scrap_baron\n"
@@ -142,6 +143,7 @@ void usage() {
         "  --zerstoerung <0..1>      Bauwerke des Bezirks so weit beschaedigen (Vorschau)\n"
         "  --vorlauf <sekunden>      vor dem ersten Bild so lange nur simulieren\n"
         "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
+        "  --abwechselnd             Testarena: nur wenige Gegner greifen gleichzeitig an\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
         "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|aussehen[,...]|entwicklung[,<1-5>[,<x>,<y>[,<zoom>]]]|legenden[,<0-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "                            aussehen: dahinter Rasse (human|elf|dwarf|ratfolk|automaton), Ids aus assets/appearance,\n"
@@ -294,6 +296,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--profile") a.profiler = true;
         else if (k == "--bildzeiten") a.frameLog = val();
         else if (k == "--simulate") a.simulate = val();
+        else if (k == "--abwechselnd") a.takeTurns = true;
         else if (k == "--raid-boss") a.raidBoss = std::atoi(val().c_str());
         else if (k == "--ui") a.ui = val();
         else if (k == "--anlegen") {
@@ -548,7 +551,10 @@ int main(int argc, char** argv) {
         if (args.simulate == "flight") game.debugFlight(true);
         if (args.simulate == "town") game.townFight();
         if (args.simulate == "abwurf") game.dropFromSky();
-        if (args.simulate == "arena") game.adoptGivenPath(), game.summonHorde();
+        if (args.simulate.starts_with("arena")) game.adoptGivenPath(), game.letFoesTakeTurns(args.takeTurns);
+        if (args.simulate == "arena") game.summonHorde();
+        if (args.simulate == "arena-held") game.summonRivals();
+        if (args.simulate == "arena-titan") game.summonTitan();
         game.showcase(args.showcase);
         const bool enemyFight = args.simulate == "gegner";
         if (!args.enemy.empty() && !(enemyFight ? game.startEnemyFight(args.enemy) : game.previewEnemies(args.enemy, args.enemyMotion, args.enemySeconds))) {

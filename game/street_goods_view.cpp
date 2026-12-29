@@ -109,6 +109,7 @@ void Game::settleGoodsCollision() {
 }
 
 void Game::updateStreetGoods(float dt) {
+    if (proving_) return;
     if (goodsMap_ != map_.id) openStreetGoods();
     settleGoodsCollision();
     if (goods_.all().empty() || sim_->run().active) return;

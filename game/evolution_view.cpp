@@ -170,18 +170,17 @@ void Game::addShowcaseRoom() {
     const Vec3 middle{arenaPlace_.at.x, arena_->floor(), arenaPlace_.at.y};
     const Vec3 stone = srgb(0.36f, 0.35f, 0.34f), wall = srgb(0.29f, 0.30f, 0.33f), line = srgb(0.24f, 0.23f, 0.22f), brass = srgb(0.62f, 0.46f, 0.24f);
     constexpr float SLAB = 0.5f, LINE = 0.05f, LINE_HEIGHT = 0.008f, STRIP = 0.35f;
-    constexpr int PLAIN = 12;  // no material of its own in DYNAMIC_FS: even colour, no cloth or wear pattern
     const float side = 2 * ROOM_HALF;
-    addProp(boxMesh_, middle - Vec3{0, SLAB, 0}, {side, SLAB, side}, 0, stone, PLAIN, 0, 1, 0.85f, 0);
+    addProp(boxMesh_, middle - Vec3{0, SLAB, 0}, {side, SLAB, side}, 0, stone, PLAIN_MATERIAL, 0, 1, 0.85f, 0);
     for (float at = -ROOM_HALF + ROOM_GRID; at < ROOM_HALF; at += ROOM_GRID) {
-        addProp(boxMesh_, middle + Vec3{at, 0, 0}, {LINE, LINE_HEIGHT, side}, 0, line, PLAIN, 0, 1, 0.9f, 0);
-        addProp(boxMesh_, middle + Vec3{0, 0, at}, {side, LINE_HEIGHT, LINE}, 0, line, PLAIN, 0, 1, 0.9f, 0);
+        addProp(boxMesh_, middle + Vec3{at, 0, 0}, {LINE, LINE_HEIGHT, side}, 0, line, PLAIN_MATERIAL, 0, 1, 0.9f, 0);
+        addProp(boxMesh_, middle + Vec3{0, 0, at}, {side, LINE_HEIGHT, LINE}, 0, line, PLAIN_MATERIAL, 0, 1, 0.9f, 0);
     }
     for (int k = 0; k < 4; ++k) {
         const float yaw = float(k) * PI / 2;
         const Vec3 out{std::sin(yaw), 0, std::cos(yaw)};
-        addProp(boxMesh_, middle + out * (ROOM_HALF + SLAB / 2), {side, ROOM_HEIGHT, SLAB}, yaw, wall, PLAIN, 0, 2, 0.9f, 0);
-        addProp(boxMesh_, middle + out * (ROOM_HALF - 0.04f), {side, STRIP, 0.08f}, yaw, brass, PLAIN, 0, 3, 0.6f, 0);
+        addProp(boxMesh_, middle + out * (ROOM_HALF + SLAB / 2), {side, ROOM_HEIGHT, SLAB}, yaw, wall, PLAIN_MATERIAL, 0, 2, 0.9f, 0);
+        addProp(boxMesh_, middle + out * (ROOM_HALF - 0.04f), {side, STRIP, 0.08f}, yaw, brass, PLAIN_MATERIAL, 0, 3, 0.6f, 0);
     }
 }
 

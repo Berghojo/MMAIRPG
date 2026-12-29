@@ -420,7 +420,7 @@ const SkillDef& evolvedFrom(const CombatEvent& e, const Actor& by) { return abil
 
 Archetype Game::archetypeOf(const Actor& a) {
     if (isShowcaseFigure(a)) return Archetype(SHOWCASE_ID - a.id);
-    if (a.faction == Faction::Player && (a.slot >= 0 || a.decoy.active())) return Archetype(std::clamp(a.look, 0, CLASS_LOOKS - 1));
+    if (a.rival || (a.faction == Faction::Player && (a.slot >= 0 || a.decoy.active()))) return Archetype(std::clamp(a.look, 0, CLASS_LOOKS - 1));
     if (a.kind == EnemyKind::Boss) return Archetype::Boss;
     if (a.kind == EnemyKind::Brute) return Archetype::Brute;
     // Undercity trash looks (Actor::look); open-world street gangs keep the scavenger look
@@ -542,7 +542,7 @@ void Game::applyStudioEnvironment() {
 
 Appearance Game::actorAppearance(const Actor& a, ClassId& outCls, Sex& outSex) const {
     const Archetype arch = archetypeOf(a);
-    outCls = a.faction == Faction::Player ? (a.slot >= 0 ? a.cls : classOfLook(a.look)) : ClassId::Klinge;
+    outCls = a.rival ? a.cls : a.faction == Faction::Player ? (a.slot >= 0 ? a.cls : classOfLook(a.look)) : ClassId::Klinge;
     outSex = Sex::Male;
     switch (arch) {
         case Archetype::Hero: outCls = ClassId::Schuetze; outSex = Sex::Male; break;
@@ -1118,6 +1118,7 @@ bool Game::teleportUpstairs(int index) {
 }
 
 Game::~Game() {
+    leaveArena();
     storeSave();
     if (renderer_) renderer_->bounceField().setWorld(nullptr, {}, {}, 0.0f);
 }
@@ -1155,7 +1156,7 @@ void Game::applySavedOutfit() {
 }
 
 void Game::storeSave() {
-    if (!save_.active() || !sim_) return;
+    if (!save_.active() || !sim_ || proving_) return;
     SaveGame& save = save_.data();
     sim_->saveProgress(save);
     storeWorld(save);
@@ -1891,7 +1892,7 @@ constexpr float COLOSSUS_CAMERA_DISTANCE = 16.0f, COLOSSUS_LOOK_UP = 0.34f, COLO
 }
 
 void Game::updateNpcs(float dt) {
-    if (!npcs_ || !crowd_) return;
+    if (!npcs_ || !crowd_ || proving_) return;
     if (!npcsPopulated_) {
         const int count = std::max(1, int(std::lround(float(opts_.npcs) * map_.info().townsfolk)));
         npcs_->populate(count, hours_, districtRoleMix(map_.id));
@@ -3009,7 +3010,7 @@ void Game::updateCamera(float dt) {
     Vec3 eye = pivot + back * camDistSmooth_;
     if (opts_.studio) {
         camColState_ = {};
-    } else if (!inside && !portrait && authoredMap_.loaded && !authoredMap_.collision.empty()) {
+    } else if (!inside && !portrait && authoredMap_.loaded && !proving_ && !authoredMap_.collision.empty()) {
         int storey = -1;
         float floorY = p.anim.pos.y, ceilY = p.anim.pos.y + 4.0f;
         activeIndoorBuilding_ = authoredMap_.scene.buildingContaining(p.anim.pos + Vec3{0, 0.5f, 0}, storey, floorY, ceilY);
@@ -3139,7 +3140,7 @@ void Game::render(float dt) {
     applyDistrictMood(dt);
     advanceWeather(dt);
     applyWeather();
-    if (arena_) {  // the showcase room has its own steady daylight
+    if (arena_ || proving_) {  // the showcase room and the test arena have their own steady daylight
         env_.sunDir = normalize(Vec3{-0.75f, 0.75f, -0.1f});
         env_.wetness = env_.haze = env_.rain = env_.overcast = 0;
         env_.sunlight = 1;
@@ -3158,7 +3159,7 @@ void Game::render(float dt) {
     renderer_->pbrItems.clear();
     renderer_->blow = blowPicture();
     updateRuins(dt);
-    if (sim_->run().active || arena_) renderer_->staticPbrScene.clear();
+    if (sim_->run().active || arena_ || proving_) renderer_->staticPbrScene.clear();
     else if (authoredMap_.loaded && !opts_.studio) {
         CpuScope s(renderer_->cpuProfiler(), "Weltausschnitt");
         worldStream_.update(camera_, renderer_->staticPbrScene, activeIndoorBuilding_, activeIndoorStorey_,
@@ -3188,7 +3189,7 @@ void Game::render(float dt) {
         allyView_.draw(*sim_, *civilians_, camera_, opts_.characterLod, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_);
         charStats_.triangles += allyView_.triangles();
     }
-    if (crowd_ && npcsPopulated_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active && !arena_ &&
+    if (crowd_ && npcsPopulated_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active && !arena_ && !proving_ &&
         (renderer_->settings.city || renderer_->settings.authoredScene)) {
         if (useCustomPbrCharacters_)
             crowd_->drawPbr(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones,
@@ -3213,7 +3214,8 @@ void Game::render(float dt) {
         addGroundMarks();
         showEvents(dt);
         submitDistrict(dt);
-        submitStreetGoods();
+        if (proving_) addArenaFloor();
+        else submitStreetGoods();
         addTownLife(dt);
     }
     if (!opts_.studio) {
@@ -3269,7 +3271,7 @@ void Game::render(float dt) {
     // ---- undercity: below ground nothing of the open-world grass and foliage can be seen, and every
     // instance (characters, chest, fx) is lit like the works: a negative seed tells DYNAMIC_FS "buried"
     const RenderSettings outside = renderer_->settings;
-    if (arena_) renderer_->settings.grass = renderer_->settings.vegetation = renderer_->settings.city = false;
+    if (arena_ || proving_) renderer_->settings.grass = renderer_->settings.vegetation = renderer_->settings.city = false;
     if (sim_->run().active) {
         renderer_->settings.grass = renderer_->settings.vegetation = renderer_->settings.city = false;  // nothing above shows
         for (DynamicInstance& d : dynamic_) d.seed = d.seed > 0 ? -d.seed : d.seed < 0 ? d.seed : -1e-3f;

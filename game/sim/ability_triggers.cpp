@@ -71,7 +71,7 @@ void WorldSim::raiseTravel(Actor& owner, const SkillDef& sk, Vec3 from, float be
 }
 
 void WorldSim::raiseWarded(Actor& target, int attacker) {
-    if (target.faction != Faction::Player || target.slot < 0 || target.fx.wardPause > 0) return;
+    if (!heroic(target) || target.slot < 0 || target.fx.wardPause > 0) return;
     const bool evaded = target.ability.active() && evading(target);
     const int slot = evaded ? target.ability.slot : target.fx.wardSlot;
     if (slot < 0) return;

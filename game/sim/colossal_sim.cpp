@@ -584,7 +584,7 @@ void WorldSim::chooseColossalAttack(const DistrictDef& def, float dt) {
     if (ready.empty()) return;
     const int attack = ready[size_t(rng_.intRange(0, int(ready.size()) - 1))];
     beginColossalAttack(def, attack);
-    colossus_.pause = c.attacks[size_t(attack)].windup + PAUSE_AFTER_MOVE;
+    colossus_.pause = c.attacks[size_t(attack)].windup + PAUSE_AFTER_MOVE + fightRules_.titanRest;
 }
 
 bool WorldSim::heroesAtColossus(const DistrictDef& def) const {

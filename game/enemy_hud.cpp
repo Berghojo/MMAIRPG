@@ -146,7 +146,7 @@ void Game::drawRewardToasts(const hud::Kit& K, int h) {
 
 void Game::drawQuestTracker(const hud::Kit& K, int w) {
     const EnemyCatalog* catalog = sim_->enemies();
-    if (!catalog || sim_->run().active) return;
+    if (!catalog || sim_->run().active || proving_) return;
     const float u = K.u, right = float(w) - 24 * u, width = 250 * u;
     float y = drawDistrictStatus(K, w, minimapLayout(hudScale(), w).bottom + 62 * u);
     y = drawEventTracker(K, w, y);

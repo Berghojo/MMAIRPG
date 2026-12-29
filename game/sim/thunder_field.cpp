@@ -28,7 +28,7 @@ float chargedReach(const AbilityZone& zone) {
 
 /** Any blow by a party member that stands in a charged field, struck at `at`; a flurry leaps on a few times a second, not with every cut. */
 void WorldSim::chargedStrike(Actor& attacker, Vec3 stands, const Actor& struck) {
-    if (predicting_ || attacker.faction != Faction::Player || attacker.slot < 0 || attacker.fx.sparkPause > 0) return;
+    if (predicting_ || !heroic(attacker) || attacker.slot < 0 || attacker.fx.sparkPause > 0) return;
     for (const AbilityZone& z : zones_) {
         if (z.kind != ZoneKind::Charged || z.collapse >= 0 || z.instance != attacker.instance || length(flat(stands) - flat(z.pos)) > chargedReach(z)) continue;
         Actor* owner = find(z.owner);

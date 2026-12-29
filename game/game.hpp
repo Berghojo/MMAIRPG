@@ -68,6 +68,7 @@
 #include "game/sim/travel.hpp"
 #include "game/sim/world_sim.hpp"
 #include "game/ui/hud_kit.hpp"     // HUD look
+#include "game/sim/proving_ground.hpp"
 #include "game/sim/training_arena.hpp"
 #include "game/ui/evolution_menu.hpp"
 #include "game/ui/appearance_menu.hpp"
@@ -215,6 +216,9 @@ public:
     void adoptGivenPath();
     /** The test arena: opens it when it is closed and sends for the next horde. */
     void summonHorde();
+    void summonRivals();
+    void summonTitan();
+    void letFoesTakeTurns(bool on) { arenaChoice_.turns = on; }
     void fightInFlight(bool on) { flyingAutoplay_ = on; }
     /** Headless UI shots: "menu", "steuerung" (controls), "klassen" (class swap) or "gruppe" (group panel). */
     void showUi(const std::string& which);
@@ -314,6 +318,26 @@ private:
     void sayDeveloper(const std::string& text);
     std::string arenaEntryText(ArenaEntry entry) const;
     void obeyArena(MenuCommand::Kind kind);
+    std::string titanEntryText() const;
+    MapId arenaTitan() const;
+    FightRules arenaFightRules() const;
+    /** Puts the hero on a fresh, empty field; the city stands still meanwhile. */
+    bool enterArena(MapId home, int partySize);
+    void leaveArena();
+    void forgetStage();
+    void addArenaFloor();
+    std::string arenaReport() const;
+    /** The district whose titan is fought: that of the arena while the hero is in there. */
+    MapId stageMap() const { return proving_ ? proving_->plan().id : map_.id; }
+    struct ArenaChoice {
+        TrialRules horde;
+        ClassId rival = ClassId::Klinge;
+        int rivals = 1;
+        MapId titan = MapId::Count;
+        bool turns = false;
+    };
+    ArenaChoice arenaChoice_;
+    std::unique_ptr<ProvingGround> proving_;  // while the hero is in the arena it keeps the city's world
     PauseMenu menu_;
     void updateMouseLook(mm::Input& in, double mouseDx, double mouseDy);
     /** Holding RMB locks onto the enemy nearest the crosshair and the camera keeps it in view; releasing frees it. */
@@ -729,6 +753,7 @@ private:
     void submitHouse(const StructureDef& house, const StructureStatus& status, float level);
     void prepareDistrictModels(const DistrictDef& def);
     void submitDistrict(float dt);
+    void submitSetPieces(const DistrictDef& def, float dt);
     void submitColossus(const DistrictDef& def, float dt);
     void submitTitanBody(const ColossalDef& c, const ColossalFight& fight, const Actor& boss);
     FigurePose titanPose(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) const;

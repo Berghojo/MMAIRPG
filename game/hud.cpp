@@ -160,7 +160,7 @@ void Game::drawHud(int w, int h) {
         if (!windowOpen) {
             minimap_->draw(K, w, h, camYaw_, *sim_, npcs_.get(), pins());
             const MinimapLayout L = minimapLayout(hudScale(), w);
-            const std::string zone = sim_->run().active ? dungeon_.name : std::string(map_.info().name);
+            const std::string zone = proving_ ? "Testarena" : sim_->run().active ? dungeon_.name : std::string(map_.info().name);
             K.text(zone, L.cx, L.bottom + 9 * u, K.title(15, hud::TEXT).at(Align::Center));
             const int mins = int(hours_ * 60) % (24 * 60);
             K.text(fmt("%02d:%02d", mins / 60, mins % 60), L.cx, L.bottom + 31 * u, K.body(13, hud::DIM).at(Align::Center));

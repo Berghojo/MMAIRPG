@@ -20,7 +20,6 @@ bool WorldSim::enterTrial() {
     if (!enemies_ || actors_.empty() || run_.active || colossus_.body != 0 || trial_.active) return false;
     trial_ = {.active = true, .rules = trial_.rules, .at = flat(actors_[0].anim.pos)};
     clearRoamers();
-    if (const std::optional<Vec2> ground = nearestEventGround(trial_.at)) trial_.at = *ground;
     for (Actor& a : actors_)
         if (a.slot >= 0 && a.faction == Faction::Player) returnToTrial(a);
     return true;
@@ -39,15 +38,6 @@ void WorldSim::clearRoamers() {
     worldEvents_.clear();
     pendingSpawns_.clear();
     std::erase_if(telegraphs_, [](const Telegraph& t) { return t.from != Faction::Player; });
-}
-
-std::optional<Vec2> WorldSim::nearestEventGround(Vec2 from) const {
-    std::optional<Vec2> best;
-    if (!eventDefs_ || !map_) return best;
-    for (const EventDef& event : eventDefs_->events)
-        for (const EventSite& site : event.sites)
-            if (site.path.empty() && !site.entries.empty() && (!best || length(site.at - from) < length(*best - from))) best = site.at;
-    return best;
 }
 
 void WorldSim::returnToTrial(Actor& a) {

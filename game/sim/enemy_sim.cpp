@@ -314,13 +314,19 @@ void WorldSim::announce(const std::string& text) {
     announcementTime_ = ANNOUNCEMENT_SECONDS;
 }
 
+bool WorldSim::mayWindUp() const {
+    if (sinceWindup_ < fightRules_.gap) return false;
+    return fightRules_.attackers <= 0 || std::count_if(actors_.begin(), actors_.end(), [](const Actor& a) { return a.alive() && a.enemy.ability >= 0; }) < fightRules_.attackers;
+}
+
 void WorldSim::enemyFight(Actor& a, const EnemyDef& def, Actor& target, float dt) {
     CharacterState& s = a.anim;
     const Vec2 toTarget = flat(target.anim.pos) - flat(s.pos);
     const float distance = length(toTarget);
     a.ai = distance > def.preferred.max ? Actor::Ai::Chase : Actor::Ai::Strafe;
     const int next = chooseEnemyAbility(a, def, distance);
-    if (next >= 0) {
+    if (next >= 0 && mayWindUp()) {
+        sinceWindup_ = 0;
         beginEnemyAbility(a, def, next, flat(target.anim.pos));
         holdStill(a, dt);
         return;

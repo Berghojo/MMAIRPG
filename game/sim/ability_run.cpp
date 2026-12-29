@@ -311,7 +311,7 @@ bool WorldSim::openPrelude(Actor& a, int slot, int targetId) {
 
 bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     constexpr float PRELUDE_SETTLES = 0.3f;
-    if (slot < 0 || slot >= SKILL_SLOTS || !a.alive() || a.faction != Faction::Player) return false;
+    if (slot < 0 || slot >= SKILL_SLOTS || !a.alive() || !heroic(a)) return false;
     if (a.dashTime <= 0 && !a.anim.diving && canSwap(a, slot)) return swapWithDecoy(a, slot), true;
     if (!a.anim.diving && collapseField(a, slot)) return true;
     if ((a.ride.active() && !castsOnRope(a)) || !skillReady(a, slot) || a.dashTime > 0 || a.anim.diving) return false;

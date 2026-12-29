@@ -408,7 +408,7 @@ void Game::addBirds(float dt) {
 }
 
 void Game::addTownLife(float dt) {
-    if (arena_ || opts_.studio) return;
+    if (arena_ || proving_ || opts_.studio) return;
     stirGround(dt);
     addBirds(dt);
     if (sim_->run().active) return;
