@@ -327,6 +327,267 @@
               }
             }
           ]
+        },
+        {
+          "id": "wind",
+          "name": "Wind",
+          "text": "Dein Ziel ist deine Beute: Bleib dran, jeder weitere Treffer auf sie macht den naechsten staerker.",
+          "colour": [
+            0.62,
+            0.92,
+            0.86
+          ],
+          "ranks": [
+            {
+              "id": "aether_pulse.wind.1",
+              "name": "Beutejagd",
+              "text": "Dein Ziel wird deine Beute: Jeder weitere Treffer auf sie bringt eine Stufe, je Stufe {prey%} % mehr Schaden gegen sie. Triffst du lange nur andere, verfliegen die Stufen.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "prey",
+                  "value": 0.04
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "aether_pulse.wind.2",
+              "requires": "aether_pulse.wind.1",
+              "name": "Fallwind",
+              "text": "Bei 10 Stufen faehrt der Wind in die Beute: {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.knockback} m Rueckstoss.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "prey_full",
+                  "effect": "burst",
+                  "damage": 30,
+                  "radius": 3.5,
+                  "knockback": 2
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "aether_pulse.wind.3",
+              "requires": "aether_pulse.wind.2",
+              "name": "Windschneise",
+              "text": "Bei 10 Stufen jagen {trigger.count} Aetherpulse von der Beute aus in alle Richtungen: je {trigger.damage} Schaden.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "prey_full",
+                  "effect": "volley",
+                  "count": 10,
+                  "damage": 16,
+                  "radius": 10
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "poison",
+          "name": "Gift",
+          "text": "Vergiftete leiden mehr, je weiter sie sich bewegen. Treibe sie, stosse sie und zieh sie hinter dir her.",
+          "colour": [
+            0.56,
+            0.86,
+            0.22
+          ],
+          "ranks": [
+            {
+              "id": "aether_pulse.poison.1",
+              "name": "Giftpuls",
+              "text": "Der Puls vergiftet {trigger.seconds} s lang: je {trigger.amount} Schaden je s und {trigger.damage} Schaden je Meter Weg, bis zu dreifach. Bring Vergiftete zum Laufen.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 510,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "hit",
+                  "effect": "toxin",
+                  "damage": 1.5,
+                  "amount": 1.5,
+                  "seconds": 6
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "aether_pulse.poison.2",
+              "requires": "aether_pulse.poison.1",
+              "name": "Aufwallen",
+              "text": "Legt ein Vergifteter 12 m zurueck, bricht das Gift aus ihm heraus: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 520,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "toxin_spent",
+                  "effect": "burst",
+                  "damage": 20,
+                  "radius": 3
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "aether_pulse.poison.3",
+              "requires": "aether_pulse.poison.2",
+              "name": "Giftsog",
+              "text": "Wo du einen Gegner triffst, zieht {ground.life} s lang ein Sog alle aus {ground.radius} m zusammen. Jeder gezogene Meter schadet den Vergifteten.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 530,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "impact",
+                  "effect": "zone",
+                  "limit": 1,
+                  "zone": {
+                    "kind": "vortex",
+                    "life": 1.5,
+                    "radius": 5,
+                    "tick": 0.25,
+                    "pull": 1.0,
+                    "damage": 1,
+                    "maxAlive": 3
+                  }
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "earth",
+          "name": "Erde",
+          "text": "Erschuettere Gegner mit einer Faehigkeit und triff sie mit einer anderen: Dann bersten sie.",
+          "colour": [
+            0.86,
+            0.6,
+            0.34
+          ],
+          "ranks": [
+            {
+              "id": "aether_pulse.earth.1",
+              "name": "Erschuetterung",
+              "text": "Der Puls erschuettert {trigger.seconds} s lang. Triff Erschuetterte mit einer anderen Faehigkeit, dann bersten sie mit {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 610,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "hit",
+                  "effect": "shake",
+                  "seconds": 6,
+                  "damage": 22,
+                  "radius": 2.8
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            },
+            {
+              "id": "aether_pulse.earth.2",
+              "requires": "aether_pulse.earth.1",
+              "name": "Steinschlag",
+              "text": "Birst ein von dir erschuetterter Gegner, springt die Wucht auf {trigger.count} weitere: je {trigger.damage} Schaden.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 620,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "quaked",
+                  "effect": "chain",
+                  "count": 3,
+                  "damage": 14,
+                  "radius": 7
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            },
+            {
+              "id": "aether_pulse.earth.3",
+              "requires": "aether_pulse.earth.2",
+              "name": "Verwerfung",
+              "text": "Beim Bersten bricht der Boden auf: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, alle sind {trigger.stun} s betaeubt.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 630,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "quaked",
+                  "effect": "burst",
+                  "damage": 20,
+                  "radius": 4.5,
+                  "stun": 1.2
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            }
+          ]
         }
       ],
       "facets": [
@@ -469,6 +730,159 @@
             "projectileSpeed": 3.68,
             "distance": 0.014
           }
+        },
+        {
+          "id": "wind_projectileSpeed",
+          "name": "Puls-Rueckenluft",
+          "text": "+1,84 m/s Geschosstempo.",
+          "add": {
+            "projectileSpeed": 1.84
+          }
+        },
+        {
+          "id": "wind_cooldown",
+          "name": "Puls-Zugwind",
+          "text": "-0,014 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.014
+          }
+        },
+        {
+          "id": "wind_range",
+          "name": "Puls-Weitblick",
+          "text": "+0,6 m Reichweite.",
+          "add": {
+            "range": 0.6
+          }
+        },
+        {
+          "id": "wind_kniff",
+          "name": "Puls-Windkniff",
+          "text": "+2,76 m/s Geschosstempo, -0,014 s Abklingzeit.",
+          "add": {
+            "projectileSpeed": 2.76,
+            "cooldown": -0.014
+          }
+        },
+        {
+          "id": "wind_meister",
+          "name": "Puls-Windmeister",
+          "text": "-0,028 s Abklingzeit, +1,2 m Reichweite.",
+          "add": {
+            "cooldown": -0.028,
+            "range": 1.2
+          }
+        },
+        {
+          "id": "wind_wagnis",
+          "name": "Puls-Sturmlauf",
+          "text": "+7,36 m/s Geschosstempo, -1,2 m Reichweite.",
+          "add": {
+            "projectileSpeed": 7.36,
+            "range": -1.2
+          }
+        },
+        {
+          "id": "poison_damage",
+          "name": "Puls-Giftbiss",
+          "text": "+0,8 Schaden.",
+          "add": {
+            "damage": 0.8
+          }
+        },
+        {
+          "id": "poison_knockback",
+          "name": "Puls-Giftdorn",
+          "text": "+0,086 m Rueckstoss.",
+          "add": {
+            "knockback": 0.086
+          }
+        },
+        {
+          "id": "poison_projectileSpeed",
+          "name": "Puls-Giftnebel",
+          "text": "+1,84 m/s Geschosstempo.",
+          "add": {
+            "projectileSpeed": 1.84
+          }
+        },
+        {
+          "id": "poison_kniff",
+          "name": "Puls-Giftkniff",
+          "text": "+1,2 Schaden, +0,086 m Rueckstoss.",
+          "add": {
+            "damage": 1.2,
+            "knockback": 0.086
+          }
+        },
+        {
+          "id": "poison_meister",
+          "name": "Puls-Giftmeister",
+          "text": "+0,172 m Rueckstoss, +3,68 m/s Geschosstempo.",
+          "add": {
+            "knockback": 0.172,
+            "projectileSpeed": 3.68
+          }
+        },
+        {
+          "id": "poison_wagnis",
+          "name": "Bitteres Los",
+          "text": "+3,2 Schaden, -3,68 m/s Geschosstempo.",
+          "add": {
+            "damage": 3.2,
+            "projectileSpeed": -3.68
+          }
+        },
+        {
+          "id": "earth_damage",
+          "name": "Puls-Gesteinskern",
+          "text": "+0,8 Schaden.",
+          "add": {
+            "damage": 0.8
+          }
+        },
+        {
+          "id": "earth_cooldown",
+          "name": "Puls-Erdader",
+          "text": "-0,014 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.014
+          }
+        },
+        {
+          "id": "earth_distance",
+          "name": "Puls-Bergruhe",
+          "text": "+0,014 m Weg.",
+          "add": {
+            "distance": 0.014
+          }
+        },
+        {
+          "id": "earth_kniff",
+          "name": "Puls-Erdkniff",
+          "text": "+1,2 Schaden, -0,014 s Abklingzeit.",
+          "add": {
+            "damage": 1.2,
+            "cooldown": -0.014
+          }
+        },
+        {
+          "id": "earth_meister",
+          "name": "Puls-Erdmeister",
+          "text": "-0,028 s Abklingzeit, +0,028 m Weg.",
+          "add": {
+            "cooldown": -0.028,
+            "distance": 0.028
+          }
+        },
+        {
+          "id": "earth_wagnis",
+          "name": "Schwerer Grund",
+          "text": "+3,2 Schaden, -0,028 m Weg.",
+          "add": {
+            "damage": 3.2,
+            "distance": -0.028
+          }
         }
       ],
       "web": [
@@ -480,9 +894,27 @@
         "knockback damage range knockback damage range knockback damage wagnis1",
         "cooldown slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime cooldown slow_slowTime kniff2",
         "slow_slowTime * slow_slowTime slow_slowTime * slow_slowTime cooldown * meister2",
-        "slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime wagnis2"
+        "slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime wagnis2",
+        "wind_projectileSpeed wind_cooldown wind_range wind_projectileSpeed wind_cooldown wind_range wind_projectileSpeed wind_cooldown wind_kniff",
+        "wind_projectileSpeed * wind_projectileSpeed wind_cooldown * wind_cooldown wind_range * wind_meister",
+        "wind_cooldown wind_range wind_projectileSpeed wind_cooldown wind_range wind_projectileSpeed wind_cooldown wind_range wind_wagnis",
+        "poison_damage poison_knockback poison_projectileSpeed poison_damage poison_knockback poison_projectileSpeed poison_damage poison_knockback poison_kniff",
+        "poison_damage * poison_damage poison_knockback * poison_knockback poison_projectileSpeed * poison_meister",
+        "poison_knockback poison_projectileSpeed poison_damage poison_knockback poison_projectileSpeed poison_damage poison_knockback poison_projectileSpeed poison_wagnis",
+        "earth_damage earth_cooldown earth_distance earth_damage earth_cooldown earth_distance earth_damage earth_cooldown earth_kniff",
+        "earth_damage * earth_damage earth_cooldown * earth_cooldown earth_distance * earth_meister",
+        "earth_cooldown earth_distance earth_damage earth_cooldown earth_distance earth_damage earth_cooldown earth_distance earth_wagnis"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -880,6 +1312,294 @@
               }
             }
           ]
+        },
+        {
+          "id": "wind",
+          "name": "Wind",
+          "text": "Dein Ziel ist deine Beute: Bleib dran, jeder weitere Treffer auf sie macht den naechsten staerker.",
+          "colour": [
+            0.62,
+            0.92,
+            0.86
+          ],
+          "ranks": [
+            {
+              "id": "powder_mine.wind.1",
+              "name": "Witterung",
+              "text": "Jede Mine, die hochgeht, bringt dir {trigger.count} Stufen auf deine Beute. Je Stufe machst du {prey%} % mehr Schaden gegen sie.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "zone_end",
+                  "effect": "prey",
+                  "count": 2
+                },
+                {
+                  "op": "add",
+                  "stat": "prey",
+                  "value": 0.035
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "powder_mine.wind.2",
+              "requires": "powder_mine.wind.1",
+              "name": "Treibmine",
+              "text": "Bei 10 Stufen faellt deiner Beute eine Mine vor die Fuesse: {ground.damage} Schaden.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "prey_full",
+                  "effect": "zone",
+                  "zone": {
+                    "kind": "mine",
+                    "life": 8,
+                    "radius": 3,
+                    "damage": 30,
+                    "fuse": 0.3,
+                    "maxAlive": 3,
+                    "heir": true
+                  }
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "powder_mine.wind.3",
+              "requires": "powder_mine.wind.2",
+              "name": "Sturmfalle",
+              "text": "Bei 10 Stufen reisst ein Wirbel an der Beute alle Gegner aus {ground.radius} m {ground.life} s lang zusammen.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "prey_full",
+                  "effect": "zone",
+                  "zone": {
+                    "kind": "vortex",
+                    "life": 2.0,
+                    "radius": 6,
+                    "tick": 0.25,
+                    "pull": 1.2,
+                    "damage": 3,
+                    "maxAlive": 3
+                  }
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "poison",
+          "name": "Gift",
+          "text": "Vergiftete leiden mehr, je weiter sie sich bewegen. Treibe sie, stosse sie und zieh sie hinter dir her.",
+          "colour": [
+            0.56,
+            0.86,
+            0.22
+          ],
+          "ranks": [
+            {
+              "id": "powder_mine.poison.1",
+              "name": "Giftmine",
+              "text": "Der Knall vergiftet alle im Umkreis von {trigger.radius} m {trigger.seconds} s lang: je {trigger.amount} Schaden je s und {trigger.damage} Schaden je Meter Weg.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 510,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "zone_end",
+                  "effect": "toxin",
+                  "damage": 1.5,
+                  "amount": 1.5,
+                  "radius": 3.8,
+                  "seconds": 7
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "powder_mine.poison.2",
+              "requires": "powder_mine.poison.1",
+              "name": "Scheuchwolke",
+              "text": "Legt ein Vergifteter 12 m zurueck, platzt das Gift: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, alle werden langsamer.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 520,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "toxin_spent",
+                  "effect": "burst",
+                  "damage": 18,
+                  "radius": 2.8,
+                  "slow": 0.3,
+                  "slowTime": 2
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "powder_mine.poison.3",
+              "requires": "powder_mine.poison.2",
+              "name": "Aufscheuchen",
+              "text": "Der Knall reicht weiter und schleudert alle {zone.knockback} m weit. Vergiftete leiden unter jedem Meter.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 530,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "zone.knockback",
+                  "value": 3
+                },
+                {
+                  "op": "add",
+                  "stat": "zone.radius",
+                  "value": 0.6
+                },
+                {
+                  "op": "add",
+                  "stat": "zone.toss",
+                  "value": 0.8
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "earth",
+          "name": "Erde",
+          "text": "Erschuettere Gegner mit einer Faehigkeit und triff sie mit einer anderen: Dann bersten sie.",
+          "colour": [
+            0.86,
+            0.6,
+            0.34
+          ],
+          "ranks": [
+            {
+              "id": "powder_mine.earth.1",
+              "name": "Bebenmine",
+              "text": "Der Knall erschuettert alle im Umkreis von {trigger.amount} m {trigger.seconds} s lang. Eine andere Faehigkeit laesst sie bersten: {trigger.damage} Schaden.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 610,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "zone_end",
+                  "effect": "shake",
+                  "amount": 3.8,
+                  "seconds": 9,
+                  "damage": 26,
+                  "radius": 2.8
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            },
+            {
+              "id": "powder_mine.earth.2",
+              "requires": "powder_mine.earth.1",
+              "name": "Erdspalte",
+              "text": "Birst ein von der Mine Erschuetterter, bleibt dort eine kleine Mine mit {ground.damage} Schaden liegen.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 620,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "quaked",
+                  "effect": "zone",
+                  "zone": {
+                    "kind": "mine",
+                    "life": 8,
+                    "radius": 2.2,
+                    "damage": 20,
+                    "fuse": 0.4,
+                    "maxAlive": 6,
+                    "heir": true
+                  }
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            },
+            {
+              "id": "powder_mine.earth.3",
+              "requires": "powder_mine.earth.2",
+              "name": "Einsturz",
+              "text": "Beim Bersten sackt der Boden ein und zieht Gegner aus {trigger.radius} m {trigger.amount} m weit hinein.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 630,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "quaked",
+                  "effect": "pull",
+                  "amount": 3,
+                  "radius": 6
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            }
+          ]
         }
       ],
       "facets": [
@@ -1009,6 +1729,159 @@
             "cooldown": -0.22,
             "distance": 0.018
           }
+        },
+        {
+          "id": "wind_cooldown",
+          "name": "Minen-Rueckenluft",
+          "text": "-0,11 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.11
+          }
+        },
+        {
+          "id": "wind_zone_life",
+          "name": "Minen-Zugwind",
+          "text": "+0,72 s laengere Dauer.",
+          "add": {
+            "zone.life": 0.72
+          }
+        },
+        {
+          "id": "wind_zone_radius",
+          "name": "Minen-Weitblick",
+          "text": "+0,035 m groessere Zone.",
+          "add": {
+            "zone.radius": 0.035
+          }
+        },
+        {
+          "id": "wind_kniff",
+          "name": "Minen-Windkniff",
+          "text": "-0,165 s Abklingzeit, +0,72 s laengere Dauer.",
+          "add": {
+            "cooldown": -0.165,
+            "zone.life": 0.72
+          }
+        },
+        {
+          "id": "wind_meister",
+          "name": "Minen-Windmeister",
+          "text": "+1,44 s laengere Dauer, +0,07 m groessere Zone.",
+          "add": {
+            "zone.life": 1.44,
+            "zone.radius": 0.07
+          }
+        },
+        {
+          "id": "wind_wagnis",
+          "name": "Minen-Sturmlauf",
+          "text": "+2,88 s laengere Dauer, -0,07 m groessere Zone.",
+          "add": {
+            "zone.life": 2.88,
+            "zone.radius": -0.07
+          }
+        },
+        {
+          "id": "poison_zone_damage",
+          "name": "Minen-Giftbiss",
+          "text": "+0,66 Schaden der Zone.",
+          "add": {
+            "zone.damage": 0.66
+          }
+        },
+        {
+          "id": "poison_zone_radius",
+          "name": "Minen-Giftdorn",
+          "text": "+0,035 m groessere Zone.",
+          "add": {
+            "zone.radius": 0.035
+          }
+        },
+        {
+          "id": "poison_cooldown",
+          "name": "Minen-Giftnebel",
+          "text": "-0,11 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.11
+          }
+        },
+        {
+          "id": "poison_kniff",
+          "name": "Minen-Giftkniff",
+          "text": "+0,99 Schaden der Zone, +0,035 m groessere Zone.",
+          "add": {
+            "zone.damage": 0.99,
+            "zone.radius": 0.035
+          }
+        },
+        {
+          "id": "poison_meister",
+          "name": "Minen-Giftmeister",
+          "text": "+0,07 m groessere Zone, -0,22 s Abklingzeit.",
+          "add": {
+            "zone.radius": 0.07,
+            "cooldown": -0.22
+          }
+        },
+        {
+          "id": "poison_wagnis",
+          "name": "Bitteres Los",
+          "text": "+2,64 Schaden der Zone, -0,07 m groessere Zone.",
+          "add": {
+            "zone.damage": 2.64,
+            "zone.radius": -0.07
+          }
+        },
+        {
+          "id": "earth_zone_damage",
+          "name": "Minen-Gesteinskern",
+          "text": "+0,66 Schaden der Zone.",
+          "add": {
+            "zone.damage": 0.66
+          }
+        },
+        {
+          "id": "earth_cooldown",
+          "name": "Minen-Erdader",
+          "text": "-0,11 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.11
+          }
+        },
+        {
+          "id": "earth_zone_life",
+          "name": "Minen-Bergruhe",
+          "text": "+0,72 s laengere Dauer.",
+          "add": {
+            "zone.life": 0.72
+          }
+        },
+        {
+          "id": "earth_kniff",
+          "name": "Minen-Erdkniff",
+          "text": "+0,99 Schaden der Zone, -0,11 s Abklingzeit.",
+          "add": {
+            "zone.damage": 0.99,
+            "cooldown": -0.11
+          }
+        },
+        {
+          "id": "earth_meister",
+          "name": "Minen-Erdmeister",
+          "text": "-0,22 s Abklingzeit, +1,44 s laengere Dauer.",
+          "add": {
+            "cooldown": -0.22,
+            "zone.life": 1.44
+          }
+        },
+        {
+          "id": "earth_wagnis",
+          "name": "Schwerer Grund",
+          "text": "+2,64 Schaden der Zone, -1,44 s laengere Dauer.",
+          "add": {
+            "zone.damage": 2.64,
+            "zone.life": -1.44
+          }
         }
       ],
       "web": [
@@ -1020,9 +1893,27 @@
         "zone_radius zone_damage zone_damage_b zone_radius zone_damage zone_damage_b zone_radius zone_damage wagnis1",
         "zone_radius cooldown zone_life zone_radius cooldown zone_life zone_radius cooldown kniff2",
         "zone_life * zone_life cooldown * cooldown zone_radius * meister2",
-        "cooldown zone_life zone_radius cooldown zone_life zone_radius cooldown zone_life wagnis2"
+        "cooldown zone_life zone_radius cooldown zone_life zone_radius cooldown zone_life wagnis2",
+        "wind_cooldown wind_zone_life wind_zone_radius wind_cooldown wind_zone_life wind_zone_radius wind_cooldown wind_zone_life wind_kniff",
+        "wind_cooldown * wind_cooldown wind_zone_life * wind_zone_life wind_zone_radius * wind_meister",
+        "wind_zone_life wind_zone_radius wind_cooldown wind_zone_life wind_zone_radius wind_cooldown wind_zone_life wind_zone_radius wind_wagnis",
+        "poison_zone_damage poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_kniff",
+        "poison_zone_damage * poison_zone_damage poison_zone_radius * poison_zone_radius poison_cooldown * poison_meister",
+        "poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_cooldown poison_wagnis",
+        "earth_zone_damage earth_cooldown earth_zone_life earth_zone_damage earth_cooldown earth_zone_life earth_zone_damage earth_cooldown earth_kniff",
+        "earth_zone_damage * earth_zone_damage earth_cooldown * earth_cooldown earth_zone_life * earth_meister",
+        "earth_cooldown earth_zone_life earth_zone_damage earth_cooldown earth_zone_life earth_zone_damage earth_cooldown earth_zone_life earth_wagnis"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -1409,6 +2300,275 @@
               }
             }
           ]
+        },
+        {
+          "id": "wind",
+          "name": "Wind",
+          "text": "Dein Ziel ist deine Beute: Bleib dran, jeder weitere Treffer auf sie macht den naechsten staerker.",
+          "colour": [
+            0.62,
+            0.92,
+            0.86
+          ],
+          "ranks": [
+            {
+              "id": "scatter_shot.wind.1",
+              "name": "Hetzjagd",
+              "text": "Steckt das meiste Schrot in einem Gegner, bekommst du sofort {trigger.count} Stufen. Je Stufe machst du {prey%} % mehr Schaden gegen deine Beute.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "riddled",
+                  "effect": "prey",
+                  "count": 2
+                },
+                {
+                  "op": "add",
+                  "stat": "prey",
+                  "value": 0.035
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "scatter_shot.wind.2",
+              "requires": "scatter_shot.wind.1",
+              "name": "Sturmlader",
+              "text": "Bei 10 Stufen laedt die Donnerbuechse {trigger.seconds} s schneller, und du laeufst kurz schneller.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "prey_full",
+                  "effect": "refund",
+                  "seconds": 5
+                },
+                {
+                  "op": "trigger",
+                  "on": "prey_full",
+                  "effect": "haste",
+                  "amount": 0.3,
+                  "seconds": 3
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "scatter_shot.wind.3",
+              "requires": "scatter_shot.wind.2",
+              "name": "Orkanschlag",
+              "text": "Bei 10 Stufen entlaedt sich ein Sturm auf der Beute: {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.knockback} m Rueckstoss.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "prey_full",
+                  "effect": "burst",
+                  "damage": 55,
+                  "radius": 5,
+                  "knockback": 4
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "poison",
+          "name": "Gift",
+          "text": "Vergiftete leiden mehr, je weiter sie sich bewegen. Treibe sie, stosse sie und zieh sie hinter dir her.",
+          "colour": [
+            0.56,
+            0.86,
+            0.22
+          ],
+          "ranks": [
+            {
+              "id": "scatter_shot.poison.1",
+              "name": "Giftschrot",
+              "text": "Das Schrot vergiftet {trigger.seconds} s lang: je {trigger.amount} Schaden je s und {trigger.damage} Schaden je Meter Weg, bis zu dreifach.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 510,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "hit",
+                  "effect": "toxin",
+                  "damage": 1.5,
+                  "amount": 1.5,
+                  "seconds": 6
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "scatter_shot.poison.2",
+              "requires": "scatter_shot.poison.1",
+              "name": "Ansteckung",
+              "text": "Legt ein Vergifteter 12 m zurueck, springt das Gift auf {trigger.count} weitere ueber: je {trigger.damage} Schaden.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 520,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "toxin_spent",
+                  "effect": "chain",
+                  "count": 3,
+                  "damage": 14,
+                  "radius": 6
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "scatter_shot.poison.3",
+              "requires": "scatter_shot.poison.2",
+              "name": "Scheuchschuss",
+              "text": "Der Schuss schleudert Getroffene {knockback} m zurueck und ineinander. Vergiftete leiden unter jedem Meter.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 530,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "add",
+                  "stat": "knockback",
+                  "value": 4
+                },
+                {
+                  "op": "add",
+                  "stat": "crash",
+                  "value": 10
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "earth",
+          "name": "Erde",
+          "text": "Erschuettere Gegner mit einer Faehigkeit und triff sie mit einer anderen: Dann bersten sie.",
+          "colour": [
+            0.86,
+            0.6,
+            0.34
+          ],
+          "ranks": [
+            {
+              "id": "scatter_shot.earth.1",
+              "name": "Bebenschrot",
+              "text": "Das Schrot erschuettert {trigger.seconds} s lang. Eine andere Faehigkeit laesst Erschuetterte bersten: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 610,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "hit",
+                  "effect": "shake",
+                  "seconds": 6,
+                  "damage": 22,
+                  "radius": 2.8
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            },
+            {
+              "id": "scatter_shot.earth.2",
+              "requires": "scatter_shot.earth.1",
+              "name": "Splittergestein",
+              "text": "Birst ein Erschuetterter, fliegen {trigger.count} Splitter in alle Richtungen: je {trigger.damage} Schaden.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 620,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "quaked",
+                  "effect": "volley",
+                  "count": 8,
+                  "damage": 9,
+                  "radius": 8
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            },
+            {
+              "id": "scatter_shot.earth.3",
+              "requires": "scatter_shot.earth.2",
+              "name": "Erdstoss",
+              "text": "Beim Bersten stoesst der Boden alle im Umkreis von {trigger.radius} m {trigger.knockback} m weg: {trigger.damage} Schaden.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 630,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "quaked",
+                  "effect": "burst",
+                  "damage": 30,
+                  "radius": 4,
+                  "knockback": 3,
+                  "stun": 0.5
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            }
+          ]
         }
       ],
       "facets": [
@@ -1528,6 +2688,159 @@
             "falloff": 0.01,
             "distance": 0.023
           }
+        },
+        {
+          "id": "wind_distance",
+          "name": "Schrot-Rueckenluft",
+          "text": "+0,023 m Weg.",
+          "add": {
+            "distance": 0.023
+          }
+        },
+        {
+          "id": "wind_cooldown",
+          "name": "Schrot-Zugwind",
+          "text": "-0,072 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.072
+          }
+        },
+        {
+          "id": "wind_radius",
+          "name": "Schrot-Weitblick",
+          "text": "+0,036 m Wirkungsradius.",
+          "add": {
+            "radius": 0.036
+          }
+        },
+        {
+          "id": "wind_kniff",
+          "name": "Schrot-Windkniff",
+          "text": "+0,035 m Weg, -0,072 s Abklingzeit.",
+          "add": {
+            "distance": 0.0345,
+            "cooldown": -0.072
+          }
+        },
+        {
+          "id": "wind_meister",
+          "name": "Schrot-Windmeister",
+          "text": "-0,144 s Abklingzeit, +0,072 m Wirkungsradius.",
+          "add": {
+            "cooldown": -0.144,
+            "radius": 0.072
+          }
+        },
+        {
+          "id": "wind_wagnis",
+          "name": "Schrot-Sturmlauf",
+          "text": "+0,092 m Weg, -0,072 m Wirkungsradius.",
+          "add": {
+            "distance": 0.092,
+            "radius": -0.072
+          }
+        },
+        {
+          "id": "poison_damage",
+          "name": "Schrot-Giftbiss",
+          "text": "+0,81 Schaden.",
+          "add": {
+            "damage": 0.81
+          }
+        },
+        {
+          "id": "poison_knockback",
+          "name": "Schrot-Giftdorn",
+          "text": "+0,05 m Rueckstoss.",
+          "add": {
+            "knockback": 0.05
+          }
+        },
+        {
+          "id": "poison_distance",
+          "name": "Schrot-Giftnebel",
+          "text": "+0,023 m Weg.",
+          "add": {
+            "distance": 0.023
+          }
+        },
+        {
+          "id": "poison_kniff",
+          "name": "Schrot-Giftkniff",
+          "text": "+1,22 Schaden, +0,05 m Rueckstoss.",
+          "add": {
+            "damage": 1.215,
+            "knockback": 0.05
+          }
+        },
+        {
+          "id": "poison_meister",
+          "name": "Schrot-Giftmeister",
+          "text": "+0,1 m Rueckstoss, +0,046 m Weg.",
+          "add": {
+            "knockback": 0.1,
+            "distance": 0.046
+          }
+        },
+        {
+          "id": "poison_wagnis",
+          "name": "Bitteres Los",
+          "text": "+3,24 Schaden, -0,046 m Weg.",
+          "add": {
+            "damage": 3.24,
+            "distance": -0.046
+          }
+        },
+        {
+          "id": "earth_damage",
+          "name": "Schrot-Gesteinskern",
+          "text": "+0,81 Schaden.",
+          "add": {
+            "damage": 0.81
+          }
+        },
+        {
+          "id": "earth_cooldown",
+          "name": "Schrot-Erdader",
+          "text": "-0,072 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.072
+          }
+        },
+        {
+          "id": "earth_falloff",
+          "name": "Schrot-Bergruhe",
+          "text": "+0,5 % Wucht auf Abstand.",
+          "add": {
+            "falloff": 0.005
+          }
+        },
+        {
+          "id": "earth_kniff",
+          "name": "Schrot-Erdkniff",
+          "text": "+1,22 Schaden, -0,072 s Abklingzeit.",
+          "add": {
+            "damage": 1.215,
+            "cooldown": -0.072
+          }
+        },
+        {
+          "id": "earth_meister",
+          "name": "Schrot-Erdmeister",
+          "text": "-0,144 s Abklingzeit, +1 % Wucht auf Abstand.",
+          "add": {
+            "cooldown": -0.144,
+            "falloff": 0.01
+          }
+        },
+        {
+          "id": "earth_wagnis",
+          "name": "Schwerer Grund",
+          "text": "+3,24 Schaden, -1 % Wucht auf Abstand.",
+          "add": {
+            "damage": 3.24,
+            "falloff": -0.01
+          }
         }
       ],
       "web": [
@@ -1539,9 +2852,27 @@
         "damage_radius damage_radius distance damage_radius damage_radius distance damage_radius damage_radius wagnis1",
         "distance damage_radius cooldown distance damage_radius cooldown distance damage_radius kniff2",
         "cooldown * cooldown damage_radius * damage_radius distance * meister2",
-        "damage_radius cooldown distance damage_radius cooldown distance damage_radius cooldown wagnis2"
+        "damage_radius cooldown distance damage_radius cooldown distance damage_radius cooldown wagnis2",
+        "wind_distance wind_cooldown wind_radius wind_distance wind_cooldown wind_radius wind_distance wind_cooldown wind_kniff",
+        "wind_distance * wind_distance wind_cooldown * wind_cooldown wind_radius * wind_meister",
+        "wind_cooldown wind_radius wind_distance wind_cooldown wind_radius wind_distance wind_cooldown wind_radius wind_wagnis",
+        "poison_damage poison_knockback poison_distance poison_damage poison_knockback poison_distance poison_damage poison_knockback poison_kniff",
+        "poison_damage * poison_damage poison_knockback * poison_knockback poison_distance * poison_meister",
+        "poison_knockback poison_distance poison_damage poison_knockback poison_distance poison_damage poison_knockback poison_distance poison_wagnis",
+        "earth_damage earth_cooldown earth_falloff earth_damage earth_cooldown earth_falloff earth_damage earth_cooldown earth_kniff",
+        "earth_damage * earth_damage earth_cooldown * earth_cooldown earth_falloff * earth_meister",
+        "earth_cooldown earth_falloff earth_damage earth_cooldown earth_falloff earth_damage earth_cooldown earth_falloff earth_wagnis"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -1914,6 +3245,280 @@
               }
             }
           ]
+        },
+        {
+          "id": "wind",
+          "name": "Wind",
+          "text": "Dein Ziel ist deine Beute: Bleib dran, jeder weitere Treffer auf sie macht den naechsten staerker.",
+          "colour": [
+            0.62,
+            0.92,
+            0.86
+          ],
+          "ranks": [
+            {
+              "id": "grapple_hook.wind.1",
+              "name": "Faehrte",
+              "text": "Triffst du bei der Ankunft, bekommst du {trigger.count} Stufen auf deine Beute. Je Stufe machst du {prey%} % mehr Schaden gegen sie.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "hit",
+                  "effect": "prey",
+                  "count": 2,
+                  "limit": 1
+                },
+                {
+                  "op": "add",
+                  "stat": "prey",
+                  "value": 0.03
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "grapple_hook.wind.2",
+              "requires": "grapple_hook.wind.1",
+              "name": "Jagdfieber",
+              "text": "Bei 10 Stufen bekommst du {trigger.seconds} s lang mehr Tempo und einen Schild.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "prey_full",
+                  "effect": "haste",
+                  "amount": 0.35,
+                  "seconds": 5
+                },
+                {
+                  "op": "trigger",
+                  "on": "prey_full",
+                  "effect": "shield",
+                  "amount": 40,
+                  "seconds": 5
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "grapple_hook.wind.3",
+              "requires": "grapple_hook.wind.2",
+              "name": "Auge der Jagd",
+              "text": "Bei 10 Stufen erstarrt das Rudel um die Beute: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, {trigger.stun} s betaeubt.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "prey_full",
+                  "effect": "burst",
+                  "damage": 40,
+                  "radius": 5,
+                  "stun": 1.2
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "poison",
+          "name": "Gift",
+          "text": "Vergiftete leiden mehr, je weiter sie sich bewegen. Treibe sie, stosse sie und zieh sie hinter dir her.",
+          "colour": [
+            0.56,
+            0.86,
+            0.22
+          ],
+          "ranks": [
+            {
+              "id": "grapple_hook.poison.1",
+              "name": "Giftklaue",
+              "text": "Wen du bei der Ankunft triffst, ist {trigger.seconds} s vergiftet: je {trigger.amount} Schaden je s und {trigger.damage} Schaden je Meter Weg.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 510,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "hit",
+                  "effect": "toxin",
+                  "damage": 1.5,
+                  "amount": 1.5,
+                  "seconds": 7
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "grapple_hook.poison.2",
+              "requires": "grapple_hook.poison.1",
+              "name": "Hatz",
+              "text": "Legt ein Vergifteter 12 m zurueck, laedt der Haken {trigger.seconds} s schneller.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 520,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "toxin_spent",
+                  "effect": "refund",
+                  "seconds": 1.5
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "grapple_hook.poison.3",
+              "requires": "grapple_hook.poison.2",
+              "name": "Giftschleppe",
+              "text": "Bei der Ankunft reisst du Gegner aus {trigger.radius} m {trigger.amount} m zu dir und vergiftest sie.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 530,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "stage_end",
+                  "effect": "pull",
+                  "amount": 6,
+                  "radius": 9
+                },
+                {
+                  "op": "trigger",
+                  "on": "stage_end",
+                  "effect": "toxin",
+                  "damage": 1.5,
+                  "amount": 1.5,
+                  "radius": 4,
+                  "seconds": 7
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "earth",
+          "name": "Erde",
+          "text": "Erschuettere Gegner mit einer Faehigkeit und triff sie mit einer anderen: Dann bersten sie.",
+          "colour": [
+            0.86,
+            0.6,
+            0.34
+          ],
+          "ranks": [
+            {
+              "id": "grapple_hook.earth.1",
+              "name": "Stampfer",
+              "text": "Wen du bei der Ankunft triffst, ist {trigger.seconds} s erschuettert. Eine andere Faehigkeit laesst ihn bersten: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 610,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "hit",
+                  "effect": "shake",
+                  "seconds": 7,
+                  "damage": 24,
+                  "radius": 2.8
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            },
+            {
+              "id": "grapple_hook.earth.2",
+              "requires": "grapple_hook.earth.1",
+              "name": "Fels in der Brandung",
+              "text": "Birst ein von dir erschuetterter Gegner, bekommst du {trigger.amount} Schild.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 620,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "quaked",
+                  "effect": "shield",
+                  "amount": 45,
+                  "seconds": 5
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            },
+            {
+              "id": "grapple_hook.earth.3",
+              "requires": "grapple_hook.earth.2",
+              "name": "Grabenbruch",
+              "text": "Deine Ankunft erschuettert alle im Umkreis von {trigger.amount} m. Danach setzt du sie mit einer anderen Faehigkeit alle auf einmal frei.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 630,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "stage_end",
+                  "effect": "shake",
+                  "amount": 8,
+                  "seconds": 7,
+                  "damage": 26,
+                  "radius": 2.8
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            }
+          ]
         }
       ],
       "facets": [
@@ -2068,6 +3673,159 @@
             "radius": 0.072,
             "distance": 0.042
           }
+        },
+        {
+          "id": "wind_cooldown",
+          "name": "Haken-Rueckenluft",
+          "text": "-0,21 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.21
+          }
+        },
+        {
+          "id": "wind_range",
+          "name": "Haken-Zugwind",
+          "text": "+0,25 m Reichweite.",
+          "add": {
+            "range": 0.25
+          }
+        },
+        {
+          "id": "wind_distance",
+          "name": "Haken-Weitblick",
+          "text": "+0,042 m Weg.",
+          "add": {
+            "distance": 0.042
+          }
+        },
+        {
+          "id": "wind_kniff",
+          "name": "Haken-Windkniff",
+          "text": "-0,315 s Abklingzeit, +0,25 m Reichweite.",
+          "add": {
+            "cooldown": -0.315,
+            "range": 0.25
+          }
+        },
+        {
+          "id": "wind_meister",
+          "name": "Haken-Windmeister",
+          "text": "+0,5 m Reichweite, +0,084 m Weg.",
+          "add": {
+            "range": 0.5,
+            "distance": 0.084
+          }
+        },
+        {
+          "id": "wind_wagnis",
+          "name": "Haken-Sturmlauf",
+          "text": "+1 m Reichweite, -0,084 m Weg.",
+          "add": {
+            "range": 1.0,
+            "distance": -0.084
+          }
+        },
+        {
+          "id": "poison_damage",
+          "name": "Haken-Giftbiss",
+          "text": "+0,66 Schaden.",
+          "add": {
+            "damage": 0.66
+          }
+        },
+        {
+          "id": "poison_radius",
+          "name": "Haken-Giftdorn",
+          "text": "+0,036 m Wirkungsradius.",
+          "add": {
+            "radius": 0.036
+          }
+        },
+        {
+          "id": "poison_cooldown",
+          "name": "Haken-Giftnebel",
+          "text": "-0,21 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.21
+          }
+        },
+        {
+          "id": "poison_kniff",
+          "name": "Haken-Giftkniff",
+          "text": "+0,99 Schaden, +0,036 m Wirkungsradius.",
+          "add": {
+            "damage": 0.99,
+            "radius": 0.036
+          }
+        },
+        {
+          "id": "poison_meister",
+          "name": "Haken-Giftmeister",
+          "text": "+0,072 m Wirkungsradius, -0,42 s Abklingzeit.",
+          "add": {
+            "radius": 0.072,
+            "cooldown": -0.42
+          }
+        },
+        {
+          "id": "poison_wagnis",
+          "name": "Bitteres Los",
+          "text": "+2,64 Schaden, -0,072 m Wirkungsradius.",
+          "add": {
+            "damage": 2.64,
+            "radius": -0.072
+          }
+        },
+        {
+          "id": "earth_radius",
+          "name": "Haken-Gesteinskern",
+          "text": "+0,036 m Wirkungsradius.",
+          "add": {
+            "radius": 0.036
+          }
+        },
+        {
+          "id": "earth_damage",
+          "name": "Haken-Erdader",
+          "text": "+0,66 Schaden.",
+          "add": {
+            "damage": 0.66
+          }
+        },
+        {
+          "id": "earth_cooldown",
+          "name": "Haken-Bergruhe",
+          "text": "-0,21 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.21
+          }
+        },
+        {
+          "id": "earth_kniff",
+          "name": "Haken-Erdkniff",
+          "text": "+0,054 m Wirkungsradius, +0,66 Schaden.",
+          "add": {
+            "radius": 0.054,
+            "damage": 0.66
+          }
+        },
+        {
+          "id": "earth_meister",
+          "name": "Haken-Erdmeister",
+          "text": "+1,32 Schaden, -0,42 s Abklingzeit.",
+          "add": {
+            "damage": 1.32,
+            "cooldown": -0.42
+          }
+        },
+        {
+          "id": "earth_wagnis",
+          "name": "Schwerer Grund",
+          "text": "+0,144 m Wirkungsradius, -1,32 Schaden.",
+          "add": {
+            "radius": 0.144,
+            "damage": -1.32
+          }
         }
       ],
       "web": [
@@ -2079,9 +3837,27 @@
         "radius_b damage range radius_b damage range radius_b damage wagnis1",
         "distance_b radius_b_b damage_b distance_b radius_b_b damage_b distance_b radius_b_b kniff2",
         "damage_b * damage_b radius_b_b * radius_b_b distance_b * meister2",
-        "radius_b_b damage_b distance_b radius_b_b damage_b distance_b radius_b_b damage_b wagnis2"
+        "radius_b_b damage_b distance_b radius_b_b damage_b distance_b radius_b_b damage_b wagnis2",
+        "wind_cooldown wind_range wind_distance wind_cooldown wind_range wind_distance wind_cooldown wind_range wind_kniff",
+        "wind_cooldown * wind_cooldown wind_range * wind_range wind_distance * wind_meister",
+        "wind_range wind_distance wind_cooldown wind_range wind_distance wind_cooldown wind_range wind_distance wind_wagnis",
+        "poison_damage poison_radius poison_cooldown poison_damage poison_radius poison_cooldown poison_damage poison_radius poison_kniff",
+        "poison_damage * poison_damage poison_radius * poison_radius poison_cooldown * poison_meister",
+        "poison_radius poison_cooldown poison_damage poison_radius poison_cooldown poison_damage poison_radius poison_cooldown poison_wagnis",
+        "earth_radius earth_damage earth_cooldown earth_radius earth_damage earth_cooldown earth_radius earth_damage earth_kniff",
+        "earth_radius * earth_radius earth_damage * earth_damage earth_cooldown * earth_meister",
+        "earth_damage earth_cooldown earth_radius earth_damage earth_cooldown earth_radius earth_damage earth_cooldown earth_wagnis"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -2482,6 +4258,295 @@
               }
             }
           ]
+        },
+        {
+          "id": "wind",
+          "name": "Wind",
+          "text": "Dein Ziel ist deine Beute: Bleib dran, jeder weitere Treffer auf sie macht den naechsten staerker.",
+          "colour": [
+            0.62,
+            0.92,
+            0.86
+          ],
+          "ranks": [
+            {
+              "id": "air_strike.wind.1",
+              "name": "Jagdgebiet",
+              "text": "Rufst du den Luftschlag, bekommst du {trigger.count} Stufen auf deine Beute. Je Stufe machst du {prey%} % mehr Schaden gegen sie.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "deployed",
+                  "effect": "prey",
+                  "count": 3
+                },
+                {
+                  "op": "add",
+                  "stat": "prey",
+                  "value": 0.05
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "air_strike.wind.2",
+              "requires": "air_strike.wind.1",
+              "name": "Sturmfront",
+              "text": "Bei 10 Stufen schlaegt eine Boe auf die Beute: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "prey_full",
+                  "effect": "burst",
+                  "damage": 45,
+                  "radius": 4,
+                  "knockback": 2
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "air_strike.wind.3",
+              "requires": "air_strike.wind.2",
+              "name": "Himmelssturm",
+              "text": "Bei 10 Stufen faellt von selbst ein kurzer Luftschlag auf die Beute: je Bombe {ground.damage} Schaden.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "prey_full",
+                  "effect": "zone",
+                  "zone": {
+                    "kind": "airstrike",
+                    "life": 1.0,
+                    "radius": 2.5,
+                    "tick": 0.15,
+                    "damage": 22,
+                    "fuse": 0.3,
+                    "spacing": 0.8,
+                    "atTarget": true,
+                    "maxAlive": 2,
+                    "heir": true
+                  }
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "poison",
+          "name": "Gift",
+          "text": "Vergiftete leiden mehr, je weiter sie sich bewegen. Treibe sie, stosse sie und zieh sie hinter dir her.",
+          "colour": [
+            0.56,
+            0.86,
+            0.22
+          ],
+          "ranks": [
+            {
+              "id": "air_strike.poison.1",
+              "name": "Giftregen",
+              "text": "Jede Bombe vergiftet im Umkreis von {trigger.radius} m: je {trigger.amount} Schaden je s und {trigger.damage} Schaden je Meter Weg.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 510,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "zone_tick",
+                  "effect": "toxin",
+                  "damage": 1.5,
+                  "amount": 1.5,
+                  "radius": 3.4,
+                  "seconds": 8
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "air_strike.poison.2",
+              "requires": "air_strike.poison.1",
+              "name": "Panik",
+              "text": "Legt ein Vergifteter 12 m zurueck, platzt das Gift: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 520,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "toxin_spent",
+                  "effect": "burst",
+                  "damage": 28,
+                  "radius": 3
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            },
+            {
+              "id": "air_strike.poison.3",
+              "requires": "air_strike.poison.2",
+              "name": "Giftwirbel",
+              "text": "Die Bomben schleudern weiter. Am Ende zieht ein Sog {ground.life} s lang alle aus {ground.radius} m zusammen.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 530,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "zone_end",
+                  "effect": "zone",
+                  "zone": {
+                    "kind": "vortex",
+                    "life": 2.0,
+                    "radius": 8,
+                    "tick": 0.25,
+                    "pull": 1.3,
+                    "damage": 2,
+                    "maxAlive": 3
+                  }
+                },
+                {
+                  "op": "add",
+                  "stat": "zone.knockback",
+                  "value": 2.5
+                }
+              ],
+              "visual": {
+                "arcs": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "earth",
+          "name": "Erde",
+          "text": "Erschuettere Gegner mit einer Faehigkeit und triff sie mit einer anderen: Dann bersten sie.",
+          "colour": [
+            0.86,
+            0.6,
+            0.34
+          ],
+          "ranks": [
+            {
+              "id": "air_strike.earth.1",
+              "name": "Bebenbomben",
+              "text": "Jede Bombe erschuettert im Umkreis von {trigger.amount} m. Eine andere Faehigkeit laesst Erschuetterte bersten: {trigger.damage} Schaden.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 610,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "zone_tick",
+                  "effect": "shake",
+                  "amount": 3.4,
+                  "seconds": 8,
+                  "damage": 30,
+                  "radius": 3
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            },
+            {
+              "id": "air_strike.earth.2",
+              "requires": "air_strike.earth.1",
+              "name": "Nachschub",
+              "text": "Birst ein von den Bomben Erschuetterter, laedt der Luftschlag {trigger.seconds} s schneller.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 620,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "quaked",
+                  "effect": "refund",
+                  "seconds": 2
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            },
+            {
+              "id": "air_strike.earth.3",
+              "requires": "air_strike.earth.2",
+              "name": "Weltenbeben",
+              "text": "Am Ende bebt die Erde: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, und alle dort sind erschuettert.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 630,
+              "compatibility": {
+                "overlap": "stack"
+              },
+              "operations": [
+                {
+                  "op": "trigger",
+                  "on": "zone_end",
+                  "effect": "burst",
+                  "damage": 30,
+                  "radius": 9,
+                  "stun": 0.6
+                },
+                {
+                  "op": "trigger",
+                  "on": "zone_end",
+                  "effect": "shake",
+                  "amount": 9,
+                  "seconds": 9,
+                  "damage": 45,
+                  "radius": 3
+                }
+              ],
+              "visual": {
+                "embers": 1
+              }
+            }
+          ]
         }
       ],
       "facets": [
@@ -2621,6 +4686,159 @@
             "range": 2.2,
             "zone.radius": 0.025
           }
+        },
+        {
+          "id": "wind_cooldown",
+          "name": "Bomben-Rueckenluft",
+          "text": "-0,62 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.62
+          }
+        },
+        {
+          "id": "wind_range",
+          "name": "Bomben-Zugwind",
+          "text": "+1,1 m Reichweite.",
+          "add": {
+            "range": 1.1
+          }
+        },
+        {
+          "id": "wind_zone_radius",
+          "name": "Bomben-Weitblick",
+          "text": "+0,025 m groessere Zone.",
+          "add": {
+            "zone.radius": 0.025
+          }
+        },
+        {
+          "id": "wind_kniff",
+          "name": "Bomben-Windkniff",
+          "text": "-0,93 s Abklingzeit, +1,1 m Reichweite.",
+          "add": {
+            "cooldown": -0.93,
+            "range": 1.1
+          }
+        },
+        {
+          "id": "wind_meister",
+          "name": "Bomben-Windmeister",
+          "text": "+2,2 m Reichweite, +0,05 m groessere Zone.",
+          "add": {
+            "range": 2.2,
+            "zone.radius": 0.05
+          }
+        },
+        {
+          "id": "wind_wagnis",
+          "name": "Bomben-Sturmlauf",
+          "text": "+4,4 m Reichweite, -0,05 m groessere Zone.",
+          "add": {
+            "range": 4.4,
+            "zone.radius": -0.05
+          }
+        },
+        {
+          "id": "poison_zone_damage",
+          "name": "Bomben-Giftbiss",
+          "text": "+0,68 Schaden der Zone.",
+          "add": {
+            "zone.damage": 0.68
+          }
+        },
+        {
+          "id": "poison_zone_radius",
+          "name": "Bomben-Giftdorn",
+          "text": "+0,033 m groessere Zone.",
+          "add": {
+            "zone.radius": 0.033
+          }
+        },
+        {
+          "id": "poison_cooldown",
+          "name": "Bomben-Giftnebel",
+          "text": "-0,62 s Abklingzeit.",
+          "add": {
+            "cooldown": -0.62
+          }
+        },
+        {
+          "id": "poison_kniff",
+          "name": "Bomben-Giftkniff",
+          "text": "+1,02 Schaden der Zone, +0,033 m groessere Zone.",
+          "add": {
+            "zone.damage": 1.02,
+            "zone.radius": 0.033
+          }
+        },
+        {
+          "id": "poison_meister",
+          "name": "Bomben-Giftmeister",
+          "text": "+0,066 m groessere Zone, -1,24 s Abklingzeit.",
+          "add": {
+            "zone.radius": 0.066,
+            "cooldown": -1.24
+          }
+        },
+        {
+          "id": "poison_wagnis",
+          "name": "Bitteres Los",
+          "text": "+2,72 Schaden der Zone, -0,066 m groessere Zone.",
+          "add": {
+            "zone.damage": 2.72,
+            "zone.radius": -0.066
+          }
+        },
+        {
+          "id": "earth_zone_damage",
+          "name": "Bomben-Gesteinskern",
+          "text": "+0,68 Schaden der Zone.",
+          "add": {
+            "zone.damage": 0.68
+          }
+        },
+        {
+          "id": "earth_zone_radius",
+          "name": "Bomben-Erdader",
+          "text": "+0,033 m groessere Zone.",
+          "add": {
+            "zone.radius": 0.033
+          }
+        },
+        {
+          "id": "earth_range",
+          "name": "Bomben-Bergruhe",
+          "text": "+0,93 m Reichweite.",
+          "add": {
+            "range": 0.93
+          }
+        },
+        {
+          "id": "earth_kniff",
+          "name": "Bomben-Erdkniff",
+          "text": "+1,02 Schaden der Zone, +0,033 m groessere Zone.",
+          "add": {
+            "zone.damage": 1.02,
+            "zone.radius": 0.033
+          }
+        },
+        {
+          "id": "earth_meister",
+          "name": "Bomben-Erdmeister",
+          "text": "+0,066 m groessere Zone, +1,86 m Reichweite.",
+          "add": {
+            "zone.radius": 0.066,
+            "range": 1.86
+          }
+        },
+        {
+          "id": "earth_wagnis",
+          "name": "Schwerer Grund",
+          "text": "+2,72 Schaden der Zone, -1,86 m Reichweite.",
+          "add": {
+            "zone.damage": 2.72,
+            "range": -1.86
+          }
         }
       ],
       "web": [
@@ -2632,9 +4850,27 @@
         "zone_radius_b zone_damage range_b zone_radius_b zone_damage range_b zone_radius_b zone_damage wagnis1",
         "zone_damage_b zone_damage cooldown zone_damage_b zone_damage cooldown zone_damage_b zone_damage kniff2",
         "cooldown * cooldown zone_damage * zone_damage zone_damage_b * meister2",
-        "zone_damage cooldown zone_damage_b zone_damage cooldown zone_damage_b zone_damage cooldown wagnis2"
+        "zone_damage cooldown zone_damage_b zone_damage cooldown zone_damage_b zone_damage cooldown wagnis2",
+        "wind_cooldown wind_range wind_zone_radius wind_cooldown wind_range wind_zone_radius wind_cooldown wind_range wind_kniff",
+        "wind_cooldown * wind_cooldown wind_range * wind_range wind_zone_radius * wind_meister",
+        "wind_range wind_zone_radius wind_cooldown wind_range wind_zone_radius wind_cooldown wind_range wind_zone_radius wind_wagnis",
+        "poison_zone_damage poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_kniff",
+        "poison_zone_damage * poison_zone_damage poison_zone_radius * poison_zone_radius poison_cooldown * poison_meister",
+        "poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_cooldown poison_wagnis",
+        "earth_zone_damage earth_zone_radius earth_range earth_zone_damage earth_zone_radius earth_range earth_zone_damage earth_zone_radius earth_kniff",
+        "earth_zone_damage * earth_zone_damage earth_zone_radius * earth_zone_radius earth_range * earth_meister",
+        "earth_zone_radius earth_range earth_zone_damage earth_zone_radius earth_range earth_zone_damage earth_zone_radius earth_range earth_wagnis"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",

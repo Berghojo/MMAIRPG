@@ -92,6 +92,9 @@ AbilityVfx pictureOf(const AbilityTrigger& t) {
         case TriggerEffect::Sever: return AbilityVfx::CounterArc;
         case TriggerEffect::Petal:
         case TriggerEffect::Scatter: return AbilityVfx::Sparks;
+        case TriggerEffect::Prey:
+        case TriggerEffect::Toxin: return AbilityVfx::Sparks;
+        case TriggerEffect::Shake: return AbilityVfx::Shockwave;
         case TriggerEffect::Erupt:
         case TriggerEffect::Consume:
         case TriggerEffect::Overheat:
@@ -670,6 +673,9 @@ const char* eventWords(TriggerEvent on) {
         case TriggerEvent::Gale: return "Entladen sich deine Boeen";
         case TriggerEvent::Severed: return "Oeffnen sich verborgene Schnitte";
         case TriggerEvent::PetalLost: return "Faengt eine Bluete einen Treffer ab";
+        case TriggerEvent::PreyFull: return "Erreicht deine Beute 10 Stufen";
+        case TriggerEvent::ToxinSpent: return "Legt ein Vergifteter 12 m zurueck";
+        case TriggerEvent::Quaked: return "Birst ein Erschuetterter";
     }
     return "";
 }
@@ -794,6 +800,9 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
         case TriggerEffect::Sever: words += "verborgener Schnitt mit " + number(t.damage) + " Schaden" + within(); break;
         case TriggerEffect::Petal: words += number(float(t.count)) + (t.count > 1 ? " Blueten" : " Bluete"); break;
         case TriggerEffect::Scatter: words += "alle Blueten fliegen auf Gegner, " + number(t.damage) + " Schaden je Treffer"; break;
+        case TriggerEffect::Prey: words += number(float(t.count)) + (t.count > 1 ? " Beutestufen" : " Beutestufe"); break;
+        case TriggerEffect::Toxin: words += "vergiftet fuer " + number(t.seconds) + " s mit je " + number(t.amount) + " Schaden je s und " + number(t.damage) + " Schaden je Meter Weg" + within(); break;
+        case TriggerEffect::Shake: words += "erschuettert" + (t.amount > 0 ? " alle im Umkreis " + number(t.amount) + " m" : std::string()) + " fuer " + number(t.seconds) + " s, eine andere Faehigkeit laesst mit " + number(t.damage) + " Schaden im Umkreis " + number(t.radius) + " m bersten"; break;
         case TriggerEffect::Flash: words += "du blitzt hinter den Gegner"; break;
         case TriggerEffect::Mark: words += (classOfAbility(def.look) == ClassId::Ronin ? "Dampfmal fuer " : "Mal fuer ") + number(t.seconds) + " s, der naechste Treffer zuendet es"; break;
     }
@@ -872,6 +881,7 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
     if (def.parries) lines.push_back("Pariert einen Angriff vollstaendig, " + number(def.guardTime) + " s bereit");
     if (def.store.active()) lines.push_back("Speichert " + percent(def.store.share) + " % des abgewehrten Schadens, hoechstens " + number(def.store.most) + ", und entlaedt ihn beim Loslassen");
     if (def.slam > 0 && def.knockback > 0) lines.push_back("Geworfene Gegner nehmen beim Aufprall " + number(def.slam) + " Schaden");
+    if (def.prey > 0) lines.push_back("Gegen deine Beute je Stufe " + percent(def.prey) + " % mehr Schaden, hoechstens 10 Stufen");
     if (def.shelter > 0) lines.push_back("Jeder Verbuendete im Umkreis " + number(def.shelter) + " m pariert ebenfalls einen Angriff");
     if (def.swaps > 0) lines.push_back("Zweiter Druck tauscht den Platz mit dem Eisklon");
     if (def.guard > 0) lines.push_back(percent(def.guard) + " % Schutz fuer " + number(def.guardTime) + " s");

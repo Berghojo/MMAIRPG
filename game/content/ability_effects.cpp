@@ -1371,6 +1371,16 @@ void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, Ab
         case TriggerEffect::Scatter:
             b.burst(Element::Nature, {0, CHEST * anchor.scale, 0}, t.effect == TriggerEffect::Scatter ? 1.8f : 0.7f, progress).alpha = 0.85f;
             return;
+        case TriggerEffect::Prey:
+            b.burst(Element::Wind, {0, CHEST * anchor.scale, 0}, 0.8f, progress).alpha = 0.7f;
+            return;
+        case TriggerEffect::Toxin:
+            b.burst(Element::Nature, {0, 0.6f * anchor.scale, 0}, t.radius > 0 ? reach * 0.7f : 0.9f, progress).alpha = 0.75f;
+            return;
+        case TriggerEffect::Shake:
+            b.add(EffectKind::Shockwave, {}, t.amount > 0 ? std::min(t.amount, 6.0f) : 1.2f, progress).alpha = 0.7f * (1.0f - progress);
+            b.burst(Element::Quake, {0, 0.3f * anchor.scale, 0}, 0.9f, progress).alpha = 0.8f;
+            return;
         case TriggerEffect::Flash:
             b.palette = LIGHTNING;
             b.add(EffectKind::Star, {0, CHEST * anchor.scale, 0}, 1.0f, progress).alpha = 0.8f;
@@ -2014,6 +2024,9 @@ BodyCondition bodyCondition(const Actor& a) {
     c.nanites = a.fx.nanites.active();
     c.venom = a.fx.venom, c.notches = a.fx.notches, c.pressure = a.fx.pressure;
     c.gusts = a.fx.gusts, c.cuts = a.fx.cuts, c.petals = a.fx.petals;
+    c.hunted = a.fx.huntedTime > 0, c.huntedSteps = a.fx.huntedSteps;
+    c.toxin = a.fx.toxinTime > 0 ? a.fx.toxinDoses : 0;
+    c.shaken = a.fx.quakeTime > 0;
     c.shielded = a.slot >= 0 && a.fx.armorTime <= 0 && (a.fx.shield > 0 || a.fx.guardTime > 0 || a.fx.parryBy != 0);
     c.untouchable = a.ability.active() && evading(a);
     if (c.shielded) c.shell = effectPalette(classDef(a.cls).skills[0].id);
@@ -2064,10 +2077,35 @@ void appendElementalCondition(const BodyCondition& condition, float time, const 
     }
 }
 
+void appendMarksmanCondition(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
+    const float tall = anchor.scale;
+    if (condition.hunted) {
+        const float share = float(condition.huntedSteps) / float(MAX_PREY);
+        Brush b{elementPalette(Element::Wind), anchor, out};
+        for (int k = 0; k < 1 + condition.huntedSteps / 4; ++k) {
+            EffectShape& ribbon = b.add(EffectKind::Orbit, {0, (1.25f - 0.4f * float(k)) * tall, 0}, (0.55f + 0.12f * float(k)) * tall, 0.4f);
+            ribbon.span = float(Element::Wind), ribbon.height = (0.07f + 0.08f * share) * tall, ribbon.alpha = 0.5f + 0.4f * share;
+            ribbon.yaw = -time * (3.0f + 4.0f * share) + 2.1f * float(k), ribbon.seed = 0.31f * float(k);
+        }
+    }
+    if (condition.toxin > 0) {
+        Brush b{elementPalette(Element::Nature), anchor, out};
+        for (int k = 0; k < condition.toxin; ++k) {
+            EffectShape& coil = b.add(EffectKind::Orbit, {0, (0.18f + 0.24f * float(k)) * tall, 0}, (0.46f - 0.04f * float(k)) * tall, 0.4f);
+            coil.span = float(Element::Nature), coil.height = 0.09f * tall, coil.alpha = 0.75f, coil.yaw = time * 2.2f + 2.0f * float(k), coil.seed = 0.19f * float(k);
+        }
+    }
+    if (condition.shaken) {
+        Brush b{elementPalette(Element::Quake), anchor, out};
+        b.add(EffectKind::GroundCrack, {}, 0.95f * tall, 0.3f).alpha = 0.7f + 0.2f * std::sin(time * 9.0f);
+    }
+}
+
 void appendCondition(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
     constexpr float SHELL_AGE = 0.6f;
     const float tall = anchor.scale;
     appendElementalCondition(condition, time, anchor, out);
+    appendMarksmanCondition(condition, time, anchor, out);
     if (condition.wound != AbilityId::None) {
         Brush b{woundPalette(condition.wound), anchor, out};
         for (int k = 0; k < 4; ++k) {
@@ -2225,6 +2263,9 @@ float flourishLife(BodyFlourish kind) {
         case BodyFlourish::Ruptured: return 0.45f;
         case BodyFlourish::CutsOpen: return 0.5f;
         case BodyFlourish::PetalGone: return 0.4f;
+        case BodyFlourish::PreyFull: return 0.6f;
+        case BodyFlourish::ToxinSpent: return 0.4f;
+        case BodyFlourish::Quaked: return 0.6f;
         case BodyFlourish::Collapsed: return 0.7f;
         case BodyFlourish::Flashed: return 0.32f;
     }
@@ -2348,6 +2389,25 @@ void appendFlourish(BodyFlourish kind, const EffectAnchor& anchor, Vec3 by, floa
         case BodyFlourish::PetalGone: {
             Brush b{elementPalette(Element::Nature), anchor, out};
             b.burst(Element::Nature, {0, CHEST * anchor.scale, 0}, 0.8f * anchor.scale, t).alpha = 0.8f;
+            return;
+        }
+        case BodyFlourish::PreyFull: {
+            Brush b{elementPalette(Element::Wind), anchor, out};
+            for (int k = 0; k < 4; ++k) b.slash(1.5f * anchor.scale, 2.6f, k % 2 ? 0.5f : -0.5f, CHEST * (0.5f + 0.3f * float(k)), t).yaw = 1.57f * float(k);
+            b.burst(Element::Wind, {0, CHEST * anchor.scale, 0}, 1.7f * anchor.scale, t);
+            b.add(EffectKind::Shockwave, {}, 2.2f * anchor.scale, t).alpha = 0.6f * (1.0f - t);
+            return;
+        }
+        case BodyFlourish::ToxinSpent: {
+            Brush b{elementPalette(Element::Nature), anchor, out};
+            b.burst(Element::Nature, {0, 0.6f * anchor.scale, 0}, 1.1f * anchor.scale, t).alpha = 0.85f;
+            return;
+        }
+        case BodyFlourish::Quaked: {
+            Brush b{elementPalette(Element::Quake), anchor, out};
+            b.add(EffectKind::GroundCrack, {}, 2.8f, t).alpha = 1.0f - t;
+            b.add(EffectKind::Shockwave, {}, 2.8f, t).alpha = 0.7f * (1.0f - t);
+            b.burst(Element::Quake, {0, CHEST * anchor.scale, 0}, 1.6f * anchor.scale, t);
             return;
         }
         case BodyFlourish::Ruptured: {

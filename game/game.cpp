@@ -1354,6 +1354,9 @@ void Game::updateAudio(float dt) {
                 if (BodyFlourish(e.step) == BodyFlourish::Collapsed) play(Sfx::NatureBurst, e.where, 0.8f, 0.8f, 40, 3);
                 if (BodyFlourish(e.step) == BodyFlourish::CutsOpen) play(Sfx::ShadowBurst, e.where, 0.85f, 1.1f, 45, 3);
                 if (BodyFlourish(e.step) == BodyFlourish::PetalGone) play(Sfx::NatureBurst, e.where, 0.3f, 1.4f, 30, 2);
+                if (BodyFlourish(e.step) == BodyFlourish::PreyFull) play(Sfx::StormCut, e.where, 0.8f, 1.1f, 45, 3);
+                if (BodyFlourish(e.step) == BodyFlourish::ToxinSpent) play(Sfx::NatureBurst, e.where, 0.4f, 0.9f, 35, 2);
+                if (BodyFlourish(e.step) == BodyFlourish::Quaked) play(Sfx::ImpactQuake, e.where, 0.85f, 1.0f, 45, 3);
                 if (BodyFlourish(e.step) == BodyFlourish::Flashed) play(Sfx::PerfectDodge, e.where, 0.35f, 1.35f, 35, 2);
                 break;
         }

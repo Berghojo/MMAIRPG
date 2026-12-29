@@ -326,6 +326,9 @@ enum class TriggerEvent : uint8_t {
     Gale,       // the ability spends the gusts its hero has gathered; the more there were, the stronger the answer
     Severed,    // the hidden cuts on a body open
     PetalLost,  // a petal has softened a blow
+    PreyFull,
+    ToxinSpent,
+    Quaked,
 };
 
 enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower, Strike, Advance, Quicken, Mark,
@@ -362,6 +365,9 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     Sever,    // a hidden cut on the subject or on everyone in `radius`; all open together once their hero pauses
     Petal,    // `count` petals circle the hero
     Scatter,  // every petal flies at an enemy for `damage`, for `seconds`
+    Prey,
+    Toxin,
+    Shake,
 };
 
 /** One evolved behaviour: what happens (`effect`) when (`on`). `depth` is how many generations of evolved effects it still
@@ -541,6 +547,7 @@ struct SkillDef {
 
     mm::Sfx castSound = mm::Sfx::SkSpin;
     mm::Sfx impactSound = mm::Sfx::Land;
+    float prey = 0;
 
     float reapReach() const { return std::max(radius, REAP_SHARE * huntRange); }
     float firstEffect() const;

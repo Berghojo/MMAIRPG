@@ -389,7 +389,7 @@ TEST("Entwicklung: Punkte, Reihenfolge und Klasse entscheidet nur der Server") {
     CHECK_EQ(int(sim.requestEvolution(invest(ClassId::Schuetze, 0, 0, 2))), int(EvolutionAnswer::MissingRank));
     CHECK_EQ(int(sim.requestEvolution(invest(ClassId::Klinge, 0, 0, 1))), int(EvolutionAnswer::WrongClass));
     CHECK_EQ(int(sim.requestEvolution(invest(ClassId::Schuetze, 9, 0, 1))), int(EvolutionAnswer::UnknownNode));
-    CHECK_EQ(int(sim.requestEvolution(invest(ClassId::Schuetze, 0, 3, 1))), int(EvolutionAnswer::UnknownNode));
+    CHECK_EQ(int(sim.requestEvolution(invest(ClassId::Schuetze, 0, EVOLUTION_DIRECTIONS, 1))), int(EvolutionAnswer::UnknownNode));
     EvolutionRequest beyond = invest(ClassId::Schuetze, 0, 0, 1);
     beyond.node = EVOLUTION_NODES;
     CHECK_EQ(int(sim.requestEvolution(beyond)), int(EvolutionAnswer::UnknownNode));
@@ -936,7 +936,7 @@ TEST("Entwicklung: Zustaende und Treffer am Koerper zeichnen gueltige Bilder") {
         shapes.clear();
     };
     for (const float time : {0.0f, 0.37f, 12.6f}) {
-        for (int k = 0; k < 22; ++k) {
+        for (int k = 0; k < 25; ++k) {
             BodyCondition c;
             CHECK(!c.any());
             if (k == 0) c.wound = AbilityId::Shadowstep;
@@ -949,13 +949,16 @@ TEST("Entwicklung: Zustaende und Treffer am Koerper zeichnen gueltige Bilder") {
             if (k == 19) c.gusts = MAX_GUSTS;
             if (k == 20) c.cuts = MAX_CUTS;
             if (k == 21) c.petals = MAX_PETALS;
+            if (k == 22) c.hunted = true, c.huntedSteps = MAX_PREY;
+            if (k == 23) c.toxin = MAX_TOXIN_DOSES;
+            if (k == 24) c.shaken = true;
             CHECK(c.any());
             appendCondition(c, time, {}, shapes);
             sound("Zustand");
         }
     }
     for (const BodyFlourish kind : {BodyFlourish::LifeSteal, BodyFlourish::Knocked, BodyFlourish::Finisher, BodyFlourish::Revival, BodyFlourish::Frozen, BodyFlourish::Shattered, BodyFlourish::Swapped,
-                                    BodyFlourish::Ruptured, BodyFlourish::Collapsed, BodyFlourish::Flashed, BodyFlourish::Slammed, BodyFlourish::LifeFlow, BodyFlourish::WoundTorn, BodyFlourish::BloodPaid, BodyFlourish::Saved, BodyFlourish::MendBeam, BodyFlourish::CoilArc, BodyFlourish::NaniteHop, BodyFlourish::CutsOpen, BodyFlourish::PetalGone}) {
+                                    BodyFlourish::Ruptured, BodyFlourish::Collapsed, BodyFlourish::Flashed, BodyFlourish::Slammed, BodyFlourish::LifeFlow, BodyFlourish::WoundTorn, BodyFlourish::BloodPaid, BodyFlourish::Saved, BodyFlourish::MendBeam, BodyFlourish::CoilArc, BodyFlourish::NaniteHop, BodyFlourish::CutsOpen, BodyFlourish::PetalGone, BodyFlourish::PreyFull, BodyFlourish::ToxinSpent, BodyFlourish::Quaked}) {
         for (const float t : {0.2f, 0.5f, 0.8f}) {
             appendFlourish(kind, {}, {2, 0, 1}, t * flourishLife(kind), shapes);
             sound("Treffer");

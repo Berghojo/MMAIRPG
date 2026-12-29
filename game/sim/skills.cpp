@@ -419,6 +419,7 @@ void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Ve
     if (sk.markTime > 0) layMark(a, o, sk, moment.slot, sk.markTime);
     const bool splinters = breaksIce(a, o, sk);
     if (splinters) shatter(a.id, o);
+    setOffShaken(a.id, o, moment.slot);
     damage(a, o, dmg, sk.threat);
     const float hitHold = std::clamp(0.035f + dmg * 0.0007f + (sk.stun > 0 ? 0.025f : 0.0f) + (executed ? 0.03f : 0.0f), 0.035f, 0.09f);
     o.hitStop = std::max(o.hitStop, hitHold);
@@ -534,6 +535,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
     tickBulwark(a, dt);
     tickBlade(a, dt);
     tickElements(a, dt);
+    tickMarksman(a, dt);
     f.parried = false;
     if (f.heatTime > 0 && (f.heatTime -= dt) <= 0) f.heatTime = 0, queueBlast(a, 0);
     f.markTime = std::max(0.0f, f.markTime - dt);

@@ -160,6 +160,9 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
         case TriggerEffect::Sever: out = mm::Sfx::ShadowBurst, gain = 0.35f; return t.radius > 0;
         case TriggerEffect::Petal: out = mm::Sfx::NatureBurst, gain = 0.25f; return t.on != TriggerEvent::Pulse && t.on != TriggerEvent::Travel;
         case TriggerEffect::Scatter: out = mm::Sfx::NatureBurst, gain = 0.8f; return true;
+        case TriggerEffect::Prey: out = mm::Sfx::StormCut, gain = 0.25f; return t.on != TriggerEvent::Hit && t.on != TriggerEvent::ZoneTick;
+        case TriggerEffect::Toxin: out = mm::Sfx::NatureBurst, gain = 0.3f; return t.radius > 0;
+        case TriggerEffect::Shake: out = mm::Sfx::ImpactQuake, gain = 0.35f; return t.amount > 0;
         case TriggerEffect::Vent: out = mm::Sfx::SteamMarkBurst, gain = 0.95f; return true;
         case TriggerEffect::Chain:
             if (classOfAbility(def.look) == ClassId::Klinge) out = mm::Sfx::StormBurst, gain = 0.35f;

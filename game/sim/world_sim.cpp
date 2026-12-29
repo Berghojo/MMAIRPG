@@ -550,6 +550,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         if (target.fx.parryTime <= 0) raiseWarded(target, attackerId);
     }
     if (!scripted && !seeping) amount = softenedByPetal(target, attackerId, amount);
+    if (!scripted && !seeping) amount = huntPrey(attackerId, target, amount);
     if (target.enemy.barrier > 0 && (amount = barrierAbsorbs(target, amount, attackerId, mid)) <= 0) return;
     if (target.fx.shield > 0) {
         const float absorbed = std::min(target.fx.shield, amount);
@@ -586,6 +587,7 @@ void WorldSim::harm(int attackerId, Vec3 from, Actor& target, float amount, bool
         queueBlast(target, MARK_FUSE);
         shatter(attackerId, target);
         loseVenom(target);
+        loseMarksmanStates(target);
         startAction(target, Action::Death);
         target.deadTime = 0;
         abandonSkill(target);
