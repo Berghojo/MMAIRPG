@@ -5192,7 +5192,7 @@
     ],
     "height": 112,
     "girth": 16,
-    "outline": [[36.0, 0.0], [40.0, 70.3], [44.0, 72.0]],
+    "outline": [[36.0, 0.0], [40.0, 31.3], [44.0, 70.2]],
     "bombardGap": 22,
     "finale": "Der Altar schwebt ueber dem Senatsplatz. Die letzte Messe beginnt!",
     "objective": "Verhindert die letzte Messe",

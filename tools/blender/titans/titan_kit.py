@@ -23,11 +23,13 @@ from fine_shapes import SMOOTH_TURN, mm_detail, round_segments, smooth_line  # n
 OUT_DIR = os.path.join(city_kit.ROOT, "assets", "models", "titans")
 FINER = 2
 TAU = 2 * math.pi
+ARMOUR = ("black_iron", "rust", "red_plate", "verdigris")
+PANEL_FROM = 5.0
 matte, glow = city_kit._matte, city_kit._glow
 
 city_kit.hero.MAT_SPECS.update({
-    "gold": matte((0.80, 0.56, 0.24), "brass", 0.32, 0.8),
-    "bronze": matte((0.50, 0.34, 0.17), "brass", 0.45, 0.7),
+    "gold": matte((0.64, 0.43, 0.19), "brass", 0.36, 0.8),
+    "bronze": matte((0.38, 0.25, 0.13), "brass", 0.48, 0.7),
     "black_iron": matte((0.19, 0.155, 0.145), "iron_scorched", 0.46, 0.75),
     "steel": matte((0.62, 0.62, 0.64), None, 0.25, 0.9),
     "rust": matte((0.36, 0.23, 0.17), "iron_worn", 0.6, 0.55),
@@ -37,11 +39,11 @@ city_kit.hero.MAT_SPECS.update({
     "leather_black": matte((0.032, 0.029, 0.034), None, 0.55),
     "leather_brown": matte((0.11, 0.052, 0.03), None, 0.6),
     "glove_plum": matte((0.05, 0.032, 0.062), None, 0.5),
-    "cloth_cream": matte((0.62, 0.54, 0.45), None, 0.88, 0.0, True),
-    "cloth_white": matte((0.82, 0.77, 0.69), None, 0.85, 0.0, True),
+    "cloth_cream": matte((0.43, 0.36, 0.28), None, 0.88, 0.0, True),
+    "cloth_white": matte((0.58, 0.52, 0.44), None, 0.85, 0.0, True),
     "cloth_violet": matte((0.115, 0.045, 0.21), None, 0.86, 0.0, True),
     "cloth_dusk": matte((0.045, 0.032, 0.062), None, 0.9, 0.0, True),
-    "cloth_navy": matte((0.030, 0.042, 0.088), None, 0.86, 0.0, True),
+    "cloth_navy": matte((0.055, 0.085, 0.19), None, 0.86, 0.0, True),
     "cloth_plum": matte((0.085, 0.028, 0.05), None, 0.88, 0.0, True),
     "cloth_crimson": matte((0.22, 0.025, 0.045), None, 0.9, 0.0, True),
     "cloth_black": matte((0.028, 0.025, 0.032), None, 0.92, 0.0, True),
@@ -49,14 +51,16 @@ city_kit.hero.MAT_SPECS.update({
     "hair_white": matte((0.80, 0.80, 0.80), None, 0.7),
     "porcelain": matte((0.78, 0.74, 0.70), None, 0.3, 0.25),
     "eye_dark": matte((0.05, 0.05, 0.06), None, 0.3),
+    "bone": matte((0.46, 0.38, 0.27), None, 0.7),
     "bark": matte((0.24, 0.165, 0.12), "planks_dark", 0.9),
     "moss": matte((0.29, 0.40, 0.10), "foliage_lush", 0.95),
     "moss_dark": matte((0.18, 0.28, 0.08), "foliage_lush", 0.95),
-    "ember": glow((1.0, 0.42, 0.06), (1.0, 0.36, 0.04), 2.2),
-    "amber": glow((1.0, 0.68, 0.24), (1.0, 0.60, 0.18), 2.0),
-    "halo": glow((1.0, 0.80, 0.38), (1.0, 0.72, 0.28), 2.0),
-    "violet": glow((0.62, 0.26, 1.0), (0.56, 0.18, 1.0), 2.4),
-    "soul": glow((0.16, 0.86, 0.80), (0.14, 0.88, 0.80), 2.2),
+    "ember": glow((0.95, 0.24, 0.02), (1.0, 0.20, 0.012), 1.7),
+    "amber": glow((1.0, 0.50, 0.10), (1.0, 0.44, 0.07), 1.6),
+    "halo": glow((1.0, 0.62, 0.20), (1.0, 0.56, 0.14), 1.5),
+    "violet": glow((0.50, 0.14, 1.0), (0.46, 0.09, 1.0), 2.2),
+    "soul": glow((0.07, 0.72, 0.62), (0.05, 0.74, 0.62), 1.6),
+    "reactor": glow((0.24, 0.80, 0.16), (0.20, 0.84, 0.12), 1.5),
 })
 
 
@@ -105,6 +109,7 @@ class Titan(sector_kit.Sector):
     def __init__(self, name):
         super().__init__(name, "intact")
         self.name = name
+        self.panelled = True
 
     @contextlib.contextmanager
     def moved(self, matrix):
@@ -165,6 +170,80 @@ class Titan(sector_kit.Sector):
             self.strip(outer, welt, 0.0)
             if trim and key in edges:
                 self.strip(self._bm(trim), welt, rim)
+                if mat in ARMOUR and rim >= 0.75:
+                    self.studs(trim, welt, rim)
+        if mat in ARMOUR and trim and not closed and self.panelled:
+            self.panel(mat, pts, normal, thick)
+
+    def studs(self, mat, welt, rim):
+        """Bolt heads along the welt of an armour plate."""
+        walked, gap = 0.0, rim * 2.6
+        for (p, n, thick), (q, _, _) in zip(welt[:-1], welt[1:]):
+            walked += (q - p).length
+            if walked < gap:
+                continue
+            walked = 0.0
+            out = -n if thick > 0 else n
+            middle = p + n * thick * 0.5 + out * (abs(thick) * 0.5 + rim * 0.26)
+            self.box(mat, tuple(middle), (rim * 0.42,) * 3, rot=tuple(out.to_track_quat("Z", "Y").to_euler()), bevel=rim * 0.13)
+
+    def panel(self, mat, pts, normal, thick):
+        """A second, smaller plate riveted onto a large one, so that no surface of a giant stays empty."""
+        rows, cols = len(pts) - 1, len(pts[0]) - 1
+        wide, high = (pts[rows // 2][cols] - pts[rows // 2][0]).length, (pts[rows][cols // 2] - pts[0][cols // 2]).length
+        if min(wide, high) < PANEL_FROM or cols < 6 or rows < 6:
+            return
+        i0, i1 = max(1, round(cols * 0.17)), cols - max(1, round(cols * 0.17))
+        j0, j1 = max(1, round(rows * 0.20)), rows - max(1, round(rows * 0.20))
+        lift, bm = 0.34, self._bm(mat)
+
+        def out(i, j):
+            return normal(i, j) * (-1 if thick > 0 else 1)
+
+        top = {(i, j): bm.verts.new(pts[j][i] + out(i, j) * lift) for j in range(j0, j1 + 1) for i in range(i0, i1 + 1)}
+        for j in range(j0, j1):
+            for i in range(i0, i1):
+                bm.faces.new((top[i, j], top[i, j + 1], top[i + 1, j + 1], top[i + 1, j])).smooth = True
+        ring = [(i, j0) for i in range(i0, i1)] + [(i1, j) for j in range(j0, j1)] + [(i, j1) for i in range(i1, i0, -1)] + [(i0, j) for j in range(j1, j0, -1)]
+        foot = []
+        for i, j in ring:
+            ii, jj = i + (-1 if i == i0 else 1 if i == i1 else 0) * 0.4, j + (-1 if j == j0 else 1 if j == j1 else 0) * 0.4
+            a, b = int(math.floor(ii)), int(math.floor(jj))
+            s, t = ii - a, jj - b
+            low = (pts[b][a] * (1 - s) + pts[b][a + 1] * s) * (1 - t) + (pts[b + 1][a] * (1 - s) + pts[b + 1][a + 1] * s) * t
+            foot.append(bm.verts.new(low - out(i, j) * 0.05))
+        for k in range(len(ring)):
+            m = (k + 1) % len(ring)
+            bm.faces.new((top[ring[k]], top[ring[m]], foot[m], foot[k]))
+        for i, j in ((i0, j0), (i1, j0), (i0, j1), (i1, j1)):
+            ii, jj = i + (1 if i == i0 else -1), j + (1 if j == j0 else -1)
+            place = (pts[j][i] + pts[jj][ii]) * 0.5 + out(i, j) * (lift + 0.1)
+            self.box("bronze", tuple(place), (0.62,) * 3, rot=tuple(out(i, j).to_track_quat("Z", "Y").to_euler()), bevel=0.18)
+
+    def spike(self, mat, base, tip, radius, collar="bronze", sides=4):
+        """A forged thorn with a collar at its foot."""
+        base, tip = Vector(base), Vector(tip)
+        way = tip - base
+        with self.moved(Matrix.Translation(base) @ way.to_track_quat("Z", "Y").to_matrix().to_4x4()):
+            h = way.length
+            self.lathe(mat, (0, 0, 0), [(radius, -h * 0.12), (radius * 0.92, h * 0.12), (radius * 0.45, h * 0.62), (0, h)], segs=sides, smooth=False)
+            if collar:
+                self.lathe(collar, (0, 0, 0), [(radius * 0.9, -h * 0.06), (radius * 1.3, -h * 0.04), (radius * 1.3, h * 0.07), (radius * 0.9, h * 0.1)], segs=12, smooth=False)
+
+    def horn(self, mat, points, radius, collar="bronze"):
+        """A bent horn that runs out into a point."""
+        last = len(points) - 1
+        self.curve(mat, points, [radius * (1 - 0.94 * (k / last) ** 1.4) for k in range(last + 1)], 10, 5)
+        if collar:
+            a, b = Vector(points[0]), Vector(points[1])
+            self.tube(collar, [a, a + (b - a) * 0.22], radius * 1.22, 12)
+
+    def fang(self, mat, place, size, turn=0.0, down=True):
+        """A flat tooth that faces -Y before it is turned: size = (width, depth, length)."""
+        w, d, h = size
+        way = -1 if down else 1
+        with self.at(place, (0, 0, turn)):
+            self.loft(mat, [[(-w / 2 * s, -d / 2 * s, z), (w / 2 * s, -d / 2 * s, z), (w / 2 * s, d / 2 * s, z), (-w / 2 * s, d / 2 * s, z)][::way] for s, z in ((1, 0), (0.86, way * h * 0.45), (0.12, way * h))], smooth=False)
 
     @staticmethod
     def strip(bm, line, wide):

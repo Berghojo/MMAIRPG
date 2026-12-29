@@ -59,6 +59,12 @@ def great_ring(p):
         p.box("gold", (0, 0, -0.4), (12.0, 3.4, 2.2), bevel=0.5)
         p.lathe("gold", (0, 0, 5.4), [(1.6, 0), (1.6, 1.2), (0.8, 1.8), (1.2, 2.6), (0, 6.0)], segs=8, smooth=False)
         p.cyl("gold", (0, 0, -13.0), 0.6, 0.6, 12.0, segs=8)
+    for k in range(28):
+        a = TAU * k / 28
+        if min(abs(math.cos(a)), abs(math.sin(a))) < 0.24 or k % 2:
+            continue
+        c, s = math.cos(a), math.sin(a)
+        p.spike("gold", (c * (RING + 1.2), 0, s * (RING + 1.2)), (c * (RING + 8.4) - s * 3.4, 0, s * (RING + 8.4) + c * 3.4), 1.3, "bronze")
     with p.at((0, 1.0, 19.6)):
         p.torus_ring("gold", (0, 0, 0), 17.4, 0.85, segs=52, tube_segs=6, rot=(math.pi / 2, 0, 0))
         p.torus_ring("rust", (0, 0, 0), 16.4, 0.6, segs=52, tube_segs=6, rot=(math.pi / 2, 0, 0))
@@ -109,6 +115,16 @@ def body(p):
         return (math.sin(a) * rx * r, -math.cos(a) * ry * r, top * (1 - v) + 3.4 * math.sin(a * 5 + 1) * v ** 5)
 
     p.sheet("cloth_violet", gown, 80, 18, 0.4, closed=True)
+    for layer, (reach, low, mat) in enumerate(((25.0, 6.0, "cloth_dusk"), (20.0, 14.0, "cloth_violet"))):
+        def cape(u, v, reach=reach, low=low, layer=layer):
+            a = 0.9 + (TAU - 1.8) * u
+            r = lerp([(0, 7.4), (0.2, 10.4), (0.6, 13.6 + reach * 0.12), (1, reach)], v) + 1.5 * v * math.sin(a * 9 + layer * 2)
+            z = 45.0 - (45.0 - low) * v
+            if v > 0.84:
+                z += (v - 0.84) / 0.16 * max(0.0, 3.4 * math.sin(a * 13 + layer) + 2.6 * math.sin(a * 31))
+            return (math.sin(a) * r, -math.cos(a) * r * 0.8 + 1.4 - layer * 0.8, z)
+
+        p.sheet(mat, cape, 60, 14, 0.5, "cloth_violet", "gold", 0.7)
     p.slab("cloth_black", [(27, 5.4, 4.6), (31, 5.0, 4.2), (36, 6.6, 5.0), (41, 7.4, 5.2), (44, 4.8, 4.0), (46, 2.8, 2.8)], 0.85, 24)
     strips = [(0.55, 9.0, 40), (1.05, 12.5, 39), (1.6, 14.5, 36), (2.2, 14.0, 38), (2.85, 13.0, 40)]
     for s in (-1, 1):
@@ -131,8 +147,20 @@ def body(p):
     chest(p)
 
 
+def clock_hand(p, foot, tip, wide, mat="gold"):
+    """A clock hand forged into a blade."""
+    a, b = Vector(foot), Vector(tip)
+    d = (b - a).normalized()
+    across, flat = d.cross(Vector((0, 1, 0))).normalized(), Vector((0, 1, 0))
+    p.loft(mat, [[tuple(q - across * w), tuple(q - flat * t), tuple(q + across * w), tuple(q + flat * t)] for q, w, t in ((a, wide * 0.35, 0.4), (a + (b - a) * 0.45, wide * 0.4, 0.4), (a + (b - a) * 0.56, wide, 0.5), (b, 0.05, 0.05))], smooth=False)
+    p.torus_ring(mat, tuple(a + (b - a) * 0.36), wide * 0.8, 0.3, segs=16, tube_segs=5, rot=(math.pi / 2, 0, 0))
+
+
 def chest(p):
     """Golden harness, belt and the winged shoulder collar."""
+    for s in (-1, 1):
+        for tip, wide in (((21.0, 5.0, 55.0), 1.5), ((24.0, 5.0, 47.0), 1.6), ((17.0, 6.0, 62.0), 1.4)):
+            clock_hand(p, (s * 7.0, 3.4, 43.0), (s * tip[0], tip[1], tip[2]), wide)
     for s in (-1, 1):
         p.sheet("cloth_white", lambda u, v, s=s: (s * (3.0 + 13.5 * u), -5.2 + 8.6 * v + 1.4 * math.sin(u * 3) - 1.4 * u, 43.0 + 1.5 * math.sin(math.pi * v) + 3.6 * u ** 2.2 - 0.6 * v + 1.2 * (1 - u)), 9, 7, 0.7 * -s, None, "gold", 0.9)
         p.sheet("cloth_white", lambda u, v, s=s: (s * (4.6 + 9.6 * u), -6.0 - 0.7 * u + 1.6 * v + 1.0 * math.sin(math.pi * u), 43.6 - 6.4 * v * (1 - 0.35 * u) - 1.0 * u), 7, 5, 0.6 * s, "cloth_violet", "gold", 0.8)
@@ -152,6 +180,20 @@ def chest(p):
 
 def head(p):
     """Porcelain face with golden seams and a bare clockwork neck; the origin is the neck."""
+    with p.at((0, -0.6, 0), (0.08, 0, 0), 1.15):
+        mask(p)
+
+
+def mask(p):
+    for k in range(9):
+        a = (k - 4) * 0.34
+        long = 8.4 - 0.9 * abs(k - 4) if k % 2 == 0 else 5.0
+        foot = Vector((math.sin(a) * 3.3, 0.2, 5.2 + math.cos(a) * 3.0))
+        clock_hand(p, tuple(foot), tuple(foot + Vector((math.sin(a) * long, 0.4, math.cos(a) * long))), 0.75)
+    for s in (-1, 1):
+        p.sheet("porcelain", lambda u, v, s=s: (s * (0.15 + 2.6 * u), -4.7 + 1.7 * u * u - 0.25 * v, 5.0 + 0.9 * u + 0.8 * (1 - v)), 5, 2, 0.4 * s)
+    for line in ([(-0.6, -4.3, 7.4), (-1.3, -4.1, 6.2), (-1.0, -4.2, 5.4)], [(-1.4, -4.2, 4.0), (-2.0, -3.7, 2.8), (-1.6, -3.7, 1.8), (-2.0, -3.2, 0.9)], [(1.9, -3.8, 7.2), (2.3, -3.5, 6.0)]):
+        p.tube("violet", line, 0.13, 5)
     p.tube("bronze", [(0, 0.5, -3.0), (0, 0.2, 1.8)], [1.7, 1.5], 14)
     for k in range(5):
         p.torus_ring("gold", (0, 0.3, -2.4 + 0.9 * k), 1.8, 0.24, segs=16, tube_segs=5)
@@ -161,7 +203,7 @@ def head(p):
         p.head_form("porcelain", 8.6, [(0, -0.01, 0.036, 0.11, 0.085), (0, -0.075, 0.052, 0.03, 0.05), (0, 0.08, 0.22, 0.03, 0.024), (-0.115, 0.03, 0.058, 0.034, -0.05), (0.115, 0.03, 0.058, 0.034, -0.05), (-0.17, -0.06, 0.06, 0.05, 0.03),
                                        (0.17, -0.06, 0.06, 0.05, 0.03), (0, -0.165, 0.075, 0.018, 0.035), (0, -0.2, 0.08, 0.02, 0.034), (0, -0.182, 0.09, 0.006, -0.02), (0, -0.31, 0.07, 0.05, 0.035)], 48, 40)
         for s in (-1, 1):
-            p.lathe("violet", (s * 1.0, -3.12, 0.28), [(0, 0.24), (0.52, 0), (0, -0.24)], segs=10)
+            p.lathe("violet", (s * 1.12, -3.42, 0.24), [(0, 0.40), (0.72, 0), (0, -0.40)], segs=10)
             p.tube("gold", [(s * 2.9, -1.6, 2.4), (s * 3.0, -1.7, 0.4), (s * 2.6, -2.2, -1.6), (s * 1.6, -2.8, -3.2)], 0.14, 5)
             p.gear("gold", (s * 3.1, 0.2, 0.0), 1.5, 9, 0.6, (0, 0, s * math.pi / 2), 0)
             p.cyl("bronze", (s * 3.0 if s > 0 else -4.1, 0.2, 0), 0.7, 0.7, 1.1, segs=12, rot=(0, math.pi / 2, 0))
@@ -210,7 +252,7 @@ def arm(p, s):
         for t, r in ((0.72, 1.9), (0.8, 2.0), (0.94, 1.8)):
             p.lathe("gold", (0, 0, n * t), [(r - 0.6, -0.4), (r + 0.3, -0.3), (r + 0.3, 0.3), (r - 0.6, 0.4)], segs=18, smooth=False)
     with p.at((w.x + s * 0.4, w.y - 0.2, w.z + 0.1), (0.05, 1.72 * -1 if s > 0 else 1.72, 0.42 * s), (1, 1, 1) if s < 0 else (1, -1, 1)):
-        p.hand("bronze", 6.6, [0.12, 0.14, 0.2, 0.32], 0.3, 0.1)
+        p.hand("bronze", 9.0, [0.12, 0.14, 0.2, 0.32], 0.3, 0.1)
 
 
 def rift(p):

@@ -53,6 +53,11 @@ def nave(p):
     p.box("ashlar", (0, 1, 4.6), (2 * WIDTH + 1.4, 2 * LENGTH - 4.6, 1.6), bevel=0.3)
     p.box("bronze", (0, 1, 24.6), (2 * WIDTH + 1.6, 2 * LENGTH - 4.4, 1.0), bevel=0.2)
     p.gable("slate", (0, 1, 25.0), (2 * WIDTH, 2 * LENGTH - 6), 14.0, "Y", 0.8, "ashlar_dark")
+    for y in range(-16, 20, 4):
+        p.spike("black_iron", (0, y, 38.6), (0, y + 2.4, 47.0 if y % 8 == 0 else 43.6), 1.2)
+    for s in (-1, 1):
+        for y in (-9.0, -1.0, 7.0, 15.0):
+            p.spike("black_iron", (s * (WIDTH + 4.6), y, 15.0), (s * (WIDTH + 13.0), y - 2.0, 19.5), 1.4)
     for y in range(-14, 18, 8):
         for s in (-1, 1):
             p.beam("bronze", (s * (WIDTH + 0.6), y, 25.2), (0, y, 39.4), 0.8, 0.7)
@@ -95,7 +100,36 @@ def facade(p):
             p.torus_ring("bronze", (math.sin(b) * 7.2, -3.6, math.cos(b) * 7.2), 1.3, 0.26, segs=12, tube_segs=4, rot=rot)
         p.torus_ring("bronze", (0, -4.9, 0), 2.4, 0.5, segs=20, tube_segs=6, rot=rot)
         p.torus_ring("bronze", (0, -4.0, 0), 5.4, 0.45, segs=32, tube_segs=5, rot=rot)
-    p.cross("gold", (0, -1.8, 48.4), 8.0, 1.0)
+    p.cross("black_iron", (0, -1.8, 49.4), 10.0, 1.2)
+    maw(p)
+    lids(p)
+
+
+def maw(p):
+    """The portal has become a mouth: a glowing gullet behind iron fangs."""
+    p.box("reactor", (0, -2.7, 7.8), (13.0, 0.6, 7.6))
+    for k in range(8):
+        x = (k - 3.5) * 1.8
+        away = abs(k - 3.5) / 3.5
+        p.fang("black_iron", (x, -4.2 + 0.5 * away, 12.2), (1.9, 1.5, 6.0 - 2.2 * away), 0.12 * x / 3)
+        p.fang("black_iron", (x * 0.94, -4.4 + 0.5 * away, 3.8), (1.8, 1.5, 4.2 - 1.6 * away), 0.12 * x / 3, down=False)
+    p.curve("black_iron", [(-8.4, -3.4, 4.2), (-8.6, -3.8, 9.0), (-6.0, -4.6, 12.6), (0, -5.2, 13.2), (6.0, -4.6, 12.6), (8.6, -3.8, 9.0), (8.4, -3.4, 4.2)], 1.3, 10)
+    p.beam("black_iron", (-8.8, -4.2, 3.6), (8.8, -4.2, 3.6), 2.0, 2.4)
+
+
+def lids(p):
+    """Iron lids over the rose turn it into a glaring eye; horns grow from the gable."""
+    for s in (-1, 1):
+        def lid(u, v, s=s):
+            x = 10.6 * u
+            return (s * (x - 0.3), -7.6 + 4.6 * u * u - 1.0 * v, 22.6 + 5.8 * u + (9.6 * math.sqrt(max(0.0, 1.0 - u * u * 0.96)) - 3.0) * (1 - v))
+
+        p.sheet("black_iron", lid, 9, 5, 1.1 * s, None, "bronze", 1.0)
+        p.horn("black_iron", [(s * 8.0, -1.0, 33.0), (s * 14.0, -3.4, 36.0), (s * 18.0, -7.0, 43.0), (s * 16.4, -10.0, 52.0)], 2.4)
+        for z in (12.0, 20.0, 28.0):
+            p.spike("black_iron", (s * 12.0, -1.6, z), (s * 15.4, -8.4, z + 3.0), 1.4)
+        p.chain("rust", [(s * 10.4, -3.4, 8.0), (s * 11.6, -4.6, 1.0), (s * 11.0, -4.4, -6.0)], 2.4, 0.45)
+        p.horn("steel", [(s * 11.0, -4.4, -6.0), (s * 11.2, -4.6, -9.6), (s * 11.4, -7.4, -10.4), (s * 11.2, -8.4, -8.0)], 0.9, "rust")
 
 
 def tower(p, s):
@@ -172,7 +206,7 @@ def claw(p, s):
             for k in range(3):
                 a = TAU * k / 3
                 c, d = math.cos(a), math.sin(a)
-                p.curve("black_iron", [(c * 2.0, d * 2.0, -1.0), (c * 5.2, d * 5.2, -4.0), (c * 5.0, d * 5.0, -8.4), (c * 1.8, d * 1.8, -12.0)], [1.1, 1.2, 1.0, 0.2], 7)
+                p.curve("black_iron", [(c * 2.0, d * 2.0, -1.0), (c * 5.2, d * 5.2, -4.0), (c * 5.0, d * 5.0, -8.4), (c * 1.8, d * 1.8, -12.0)], [1.7, 1.8, 1.3, 0.1], 9)
             p.lathe("reactor", (0, 0, -5.4), [(0, 3.0), (1.6, 1.8), (1.6, -1.8), (0, -3.0)], segs=10)
 
 
@@ -199,7 +233,11 @@ def thigh(p):
 def shin(p):
     p.lathe("ashlar_dark", (0, 0, 0), [(0, 3.4), (2.8, 2.6), (3.7, 0), (2.8, -2.6), (0, -3.4)], segs=16)
     p.torus_ring("brass", (0, 0, 0), 3.8, 0.5, segs=22, tube_segs=6, rot=(0, math.pi / 2, 0))
-    p.cone("copper", (0, 0, 2.6), 1.6, 7.5, segs=8, smooth=False)
+    p.spike("black_iron", (0, 0, 2.0), (0, -3.0, 17.0), 2.4)
+    for z in (-7.0, -14.0, -21.0):
+        p.spike("black_iron", (0, -2.8, z), (0, -9.4 - 0.1 * z, z + 4.6), 1.3)
+    for s in (-1, 1):
+        p.plate("black_iron", "bronze", 1.6, -17.0, 4.4, 3.4, 0.62, s * 1.2, 0.5, 1.6, 7, 6, 0.8, 0.8)
     corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
     for sx, sy in corners:
         p.beam("iron", (sx * 2.3, sy * 2.3, -1), (sx * 1.2, sy * 1.2, -SHIN), 1.0, 1.0)
@@ -219,7 +257,7 @@ def foot(p):
     for k in range(4):
         a = math.pi * k / 2
         x, y = math.sin(a), -math.cos(a)
-        p.tube("iron", [(x * 2.0, y * 2.0, -1.4), (x * 5.2, y * 5.2, -1.6), (x * 8.0, y * 8.0, -ANKLE)], [1.0, 1.1, 0.25], 7)
+        p.tube("iron", [(x * 2.0, y * 2.0, -0.6), (x * 6.0, y * 6.0, 0.8), (x * 10.4, y * 10.4, -ANKLE)], [1.7, 1.5, 0.15], 9)
         p.torus_ring("copper", (x * 4.6, y * 4.6, -1.5), 1.25, 0.3, segs=10, tube_segs=4, rot=(math.pi / 2, 0, a))
     p.torus_ring("reactor", (0, 0, -2.4), 3.7, 0.35, segs=22, tube_segs=5)
 

@@ -60,6 +60,12 @@ def body(p):
             p.tube("black_iron", line, 0.72, 6)
         rim_low = [shell((k / 16 - 0.5) * 2.1, -0.36 + 0.10 * (abs(k - 8) / 8) ** 2, 1.7) for k in range(17)]
         rim_high = [shell((k / 16 - 0.5) * 2.1, 0.56 - 0.34 * (abs(k - 8) / 8) ** 2.2, 1.7) for k in range(17)]
+        for k in range(8):
+            a = ((k + 0.5) / 8 - 0.5) * 1.9
+            away = (abs(k - 3.5) / 4) ** 2
+            for b, way in ((-0.36 + 0.10 * away + 0.02, 1), (0.56 - 0.34 * away - 0.02, -1)):
+                foot, tip = Vector(shell(a, b, 2.3)), Vector(shell(a, b + way * (0.25 - 0.07 * away), 2.5))
+                p.spike("black_iron", tuple(foot), tuple(tip), 1.5, None)
         p.tube("bronze", rim_low, 1.15, 8)
         p.tube("bronze", rim_high, 1.0, 8)
         for q in rim_low[1::2] + rim_high[1::2]:
@@ -85,6 +91,13 @@ def yoke(p):
         p.plate("black_iron", "bronze", 40.6, 33.0, 9.0, 16.0, 0.55, math.pi - s * 0.75, 1.2, 1.0, 8, 5, 0.95, 1.1)
         p.rivets("gold", 39.4, 9.6, 3, 0.7, s * 0.95 - 0.3, 0.9)
         p.slab("black_iron", [(39, 2.0, 2.0, 5), (44, 1.9, 1.9, 5), (45.4, 1.2, 1.2, 5)], 0.9, 14)
+    for s in (-1, 1):
+        for a, h in ((0.62, 5.4), (1.18, 6.4)):
+            foot = Vector((s * math.sin(a) * 13.2, 1.5 - math.cos(a) * 13.2, 38.0))
+            p.spike("black_iron", tuple(foot), tuple(foot + Vector((s * math.sin(a) * h * 0.8, -math.cos(a) * h * 0.8, h * 0.75))), 1.35)
+        p.chain("rust", [(s * 13.0, -7.6, 35.0), (s * 10.6, -13.2, 32.0), (s * 6.0, -15.2, 30.6), (s * 1.2, -15.4, 30.4)], 2.3, 0.42)
+    p.spike("black_iron", (0, 14.0, 34.0), (0, 23.0, 39.0), 2.2)
+    p.spike("black_iron", (0, 16.0, 26.0), (0, 25.0, 29.0), 2.2)
     chimney(p, (-15.5, 6.5, 32), 2.9, 18.5)
     chimney(p, (15.5, 6.5, 32), 2.9, 17.0)
     chimney(p, (0, 8.5, 38), 3.5, 20.0)
@@ -105,7 +118,21 @@ def chimney(p, base, r, h):
 
 
 def head(p):
-    """Riveted helmet with one burning slit; the origin is the neck ring."""
+    """Riveted helmet with burning eyes under a heavy brow; the origin is the neck ring."""
+    with p.at((0, -1.6, -0.4), (0.10, 0, 0), 1.24):
+        helmet(p)
+
+
+def helmet(p):
+    for s in (-1, 1):
+        p.horn("black_iron", [(s * 4.6, -0.4, 5.6), (s * 8.4, -0.8, 6.6), (s * 11.0, -2.4, 9.4), (s * 11.0, -4.4, 13.6)], 1.55)
+        p.sheet("black_iron", lambda u, v, s=s: (s * (0.3 + 5.6 * u), -6.9 + 3.0 * u ** 2 - 1.0 * v, 4.9 + 2.0 * u + 1.5 * (1 - v)), 5, 2, 0.8 * s, None, "bronze", 0.5)
+    for k in range(7):
+        a = (k - 3) * 0.27
+        p.fang("steel", (math.sin(a) * 6.6, -math.cos(a) * 6.6 - 0.35, 2.9), (1.25, 0.9, 2.2 - 0.12 * abs(k - 3)), a)
+    for k in range(6):
+        a = (k - 2.5) * 0.27
+        p.fang("steel", (math.sin(a) * 6.9, -math.cos(a) * 6.9 - 0.35, -0.9), (1.25, 0.9, 2.0), a, down=False)
     p.lathe("black_iron", (0, 0, 0), [(5.4, -1.0), (5.6, 1.6), (5.6, 3.6), (5.2, 5.6), (3.9, 7.8), (1.8, 9.1), (0, 9.4)], segs=28)
     p.lathe("bronze", (0, 0, 0), [(5.4, 5.5), (6.1, 5.4), (6.1, 6.4), (5.0, 6.6)], segs=28, smooth=False)
     p.plate("ember", None, 5.0, 3.4, 5.75, 5.85, 0.95, 0, 0, 0, 10, 2, 0, 0.3)
@@ -115,7 +142,8 @@ def head(p):
         p.beam("black_iron", (math.sin(a) * 6.5, -math.cos(a) * 6.5, 2.4), (math.sin(a) * 6.8, -math.cos(a) * 6.8, -1.2), 1.2, 0.8)
     p.box("black_iron", (0, -6.0, 4.2), (0.9, 0.7, 2.0))
     p.tube("bronze", [(0, -math.cos(a) * 5.7, 3.6 + math.sin(a) * 5.9) for a in [0.45 + 2.4 * k / 10 for k in range(11)]], 0.6, 6)
-    p.lathe("bronze", (0, -0.6, 9.2), [(0, 4.6), (0.5, 2.6), (1.1, 1.8), (0.7, 0.8), (0.9, 0), (0, -0.4)], segs=4, smooth=False)
+    for y, h in ((-3.0, 4.2), (0.2, 5.0), (3.2, 4.0)):
+        p.spike("black_iron", (0, y, 8.6 - 0.09 * y * y), (0, y * 1.35, 8.6 + h), 0.95)
     p.rivets("gold", 6.0, 6.2, 14, 0.5)
     for s in (-1, 1):
         p.axle("black_iron", (s * 5.8, 0.4, 2.8), 1.7, 1.6)
@@ -138,6 +166,11 @@ def shoulder_arm(p, s):
             q = Vector(dome((k + 0.5) / 9, 0.93))
             p.box("gold", tuple(q + (q - Vector((5, 0, -1))).normalized() * 0.5), (0.9, 0.9, 0.9), bevel=0.25)
         p.tube("bronze", [Vector(dome(0.56, k / 10)) * 1.02 for k in range(1, 10)], 0.9, 6)
+        for u, v, h in ((0.36, 0.30, 7.6), (0.56, 0.22, 8.8), (0.76, 0.30, 7.2)):
+            q = Vector(dome(u, v))
+            n = (q - Vector((5, 0, -6.0))).normalized()
+            p.spike("black_iron", tuple(q - n * 0.2), tuple(q + n * h), 1.9)
+        p.chain("rust", [(9.0, -10.4, -3.0), (13.0, -8.6, -7.6), (16.4, -3.0, -8.8), (16.6, 3.0, -4.0)], 2.2, 0.4)
         q = Vector(dome(0.22, 0.62))
         p.gear("gold", tuple(q + Vector((0.2, -1.2, 0.3))), 3.3, 10, 1.0, (-0.35, 0, 0.35))
         for k in range(3):
@@ -173,16 +206,30 @@ def forearm(p, s):
             slits(p, 3, 1.3, 5.2, 2.5, -0.18)
         with p.at((8.0, 0, -9.7), (0, 0, math.pi / 2)):
             slits(p, 3, 1.3, 5.2, 2.5, 0.18)
-        p.slab("black_iron", [(-18.5, 5.2, 6.2), (-21, 5.4, 6.8), (-26, 5.0, 7.0), (-28, 4.4, 6.4)], 0.55, 16)
-        p.beam("bronze", (5.4, -6.0, -21.5), (5.4, 6.0, -21.5), 1.0, 1.2)
-        p.beam("bronze", (-5.4, -6.0, -21.5), (-5.4, 6.0, -21.5), 1.0, 1.2)
-        for k in range(4):
-            y = -5.0 + 3.35 * k
-            p.box("black_iron", (3.4, y, -28.4), (4.0, 3.0, 4.6), rot=(0, -0.3, 0), bevel=0.6)
-            p.box("rust", (0.0, y, -31.2), (4.6, 3.0, 3.8), rot=(0, 0.2, 0), bevel=0.6)
-            p.box("black_iron", (-3.4, y, -29.0), (3.2, 2.9, 4.0), rot=(0, 0.25, 0), bevel=0.6)
-        for q, size, turn in (((-3.6, -7.6, -23.6), (3.8, 3.6, 5.2), (0.35, 0.2, 0)), ((-4.0, -8.2, -28.0), (3.6, 3.4, 4.8), (-0.15, 0.1, 0)), ((-1.6, -7.8, -31.0), (4.6, 3.2, 3.2), (-0.2, 0.4, 0))):
-            p.box("black_iron", q, size, rot=turn, bevel=0.6)
+        for k in range(5):
+            a = -1.0 + 0.5 * k
+            p.spike("black_iron", (math.cos(a) * 8.0, math.sin(a) * 8.0, -9.8), (math.cos(a) * 12.4, math.sin(a) * 12.4, -8.6), 1.25)
+        p.chain("rust", [(-3.4, -8.6, -15.2), (-6.0, -9.6, -20.0), (-6.4, -8.8, -26.0)], 2.2, 0.4)
+        with p.at((0, 0, -18.0), (0, 0, 0), 1.28):
+            with p.at((0, 0, 18.0)):
+                clenched(p)
+
+
+def clenched(p):
+    """The fist below the wrist: hand block, four fingers of three links, thumb and knuckle spikes."""
+    p.slab("black_iron", [(-18.5, 5.0, 6.2), (-20, 5.4, 6.8), (-24.4, 5.2, 7.0), (-25.4, 4.6, 6.6)], 0.42, 16, smooth=False)
+    p.sheet("black_iron", lambda u, v: (5.7 + 0.5 * math.sin(math.pi * v), -5.6 + 11.2 * u, -19.4 - 5.4 * v), 5, 4, -0.8, None, "bronze", 0.8)
+    for k in range(4):
+        y = -5.2 + 3.47 * k
+        drop = 0.4 * abs(k - 1.4)
+        for q, size, tilt in (((4.0, y, -26.6 + drop), (4.6, 3.15, 4.4), -0.30), ((1.0, y, -30.0 + drop), (5.4, 3.05, 3.4), 0.22), ((-3.2, y, -28.2 + drop), (3.4, 2.95, 5.0), 0.12)):
+            p.box("black_iron", q, size, rot=(0, tilt, 0), bevel=0.55)
+        p.axle("rust", (4.4, y, -29.0 + drop), 1.15, 3.0, axis="Y", cap="bronze")
+        p.axle("rust", (-2.6, y, -30.6 + drop), 1.05, 3.0, axis="Y", cap="bronze")
+        p.spike("steel", (5.8, y, -25.6 + drop), (9.4, y, -27.0 + drop), 1.15)
+    for q, size, turn in (((-3.4, -7.8, -22.6), (4.4, 3.9, 5.6), (0.35, 0.2, 0)), ((-4.0, -8.9, -27.0), (3.9, 3.6, 5.0), (-0.15, 0.1, 0)), ((-1.2, -8.6, -30.4), (5.0, 3.4, 3.4), (-0.2, 0.4, 0))):
+        p.box("black_iron", q, size, rot=turn, bevel=0.55)
+    p.axle("rust", (-3.8, -8.6, -25.0), 1.5, 4.2, cap="bronze")
 
 
 def thigh(p):
@@ -204,8 +251,11 @@ def shin(p):
     p.axle("black_iron", (0, 0, 0), 4.2, 9.6)
     p.slab("black_iron", [(1, 3.2, 3.2), (-4, 4.6, 4.6), (-10, 5.4, 5.0), (-17, 5.0, 4.6), (-20, 3.6, 3.6), (-SHIN, 3.0, 3.0)], 0.6, 20)
     rim_plate(p, 5.4, -7.5, 5.8, 7.8, 1.0, 0, 2.0, 2.2, 5)
-    with p.at((0, -9.2, -0.6), (-0.06, 0, 0)):
+    with p.at((0, -9.9, -0.6), (-0.06, 0, 0)):
         slits(p, 4, 1.05, 4.6, 2.0)
+    p.spike("black_iron", (0, -7.6, 4.6), (0, -12.6, 10.4), 1.8)
+    for s in (-1, 1):
+        p.spike("black_iron", (s * 4.6, -6.4, 3.6), (s * 7.8, -9.6, 7.4), 1.3)
     p.plate("black_iron", "bronze", -8.5, -20.5, 6.4, 5.8, 0.8, 0, 0.5, 0.0, 8, 5, 0.9, 1.0)
     p.beam("bronze", (0, -7.2, -9), (0, -6.6, -20), 0.8, 0.8)
     for s in (-1, 1):
@@ -231,6 +281,7 @@ def foot(p):
             deep = reach - 7.0
             rings = [[(-w / 2, y, -ANKLE), (w / 2, y, -ANKLE), (w / 2, y, top), (w / 2 - 0.7, y, top + 0.7), (-w / 2 + 0.7, y, top + 0.7), (-w / 2, y, top)] for y, top in ((0, -2.9), (-deep * 0.45, -2.9), (-deep * 0.85, -3.8), (-deep, -4.7))]
             p.loft("black_iron", rings, smooth=False)
+            p.spike("steel", (0, -deep + 0.3, -4.9), (0, -deep - 3.4, -ANKLE + 0.1), 1.15)
             p.box("rust", (0, -deep / 2 - 0.1, -ANKLE + 0.5), (w + 0.3, deep + 0.4, 1.0), bevel=0.2)
     for s in (-1, 1):
         p.box("black_iron", (s * 4.0, 7.2, -4.2), (4.6, 4.4, 3.6), rot=(0, 0, s * 0.2), bevel=0.6)

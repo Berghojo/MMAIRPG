@@ -133,11 +133,31 @@ def lumber(p):
         p.gear("bronze", (x, 5.4, z), r, 12, 1.6, (0, 0, 0), 6)
         p.cyl("black_iron", (x, 9.0, z), 1.6, 1.6, 6.0, segs=14, rot=(math.pi / 2, 0, 0))
         p.box("black_iron", (x * 0.97, 8.4, z - 7), (2.6, 2.6, 12.0), bevel=0.4)
+    for x, y, z, r, turn in ((-19.6, 4.6, 43.0, 7.4, 0.25), (20.6, 4.4, 37.0, 8.4, -0.3), (27.0, 6.0, 31.0, 5.2, -0.5), (-28.0, 6.4, 34.4, 5.4, 0.5)):
+        saw(p, (x, y, z), r, turn)
+    for x, z, tip in ((-8.0, 41.0, (-13.0, 2.0, 66.0)), (8.0, 41.0, (12.4, 2.0, 68.0)), (-22.0, 30.0, (-36.0, 0.0, 48.0)), (22.0, 30.0, (36.5, 0.0, 50.0)), (-24.0, 22.0, (-38.0, -4.0, 31.0)), (24.0, 22.0, (38.0, -4.0, 32.0))):
+        p.spike("black_iron", (x, 10.0, z), tip, 1.9, "bronze", 4)
     p.chain("rust", [(-21.8, 7.6, 37), (-18.0, 7.0, 33.4), (-14.4, 7.2, 37.6)], 2.4, 0.45)
     p.chain("rust", [(16.0, 7.0, 42.0), (20.4, 6.4, 37.0), (24.6, 7.0, 39.4)], 2.4, 0.45)
     p.chain("rust", [(13.6, 7.6, 47.0), (16.4, 7.0, 42.6), (19.6, 7.0, 44.0)], 2.0, 0.4)
     patch(p, "red_plate", [(-22.0, 6.6, 20.0), (-13.0, 6.6, 20.0), (-13.6, 6.6, 29.0), (-21.0, 6.6, 27.0)], 0.9, "bronze")
     patch(p, "rust", [(13.0, 6.6, 20.0), (22.0, 6.6, 20.0), (21.0, 6.6, 28.0), (13.6, 6.6, 30.0)], 0.9, "bronze")
+
+
+def saw(p, at, r, turn):
+    """A torn circular saw blade, teeth raked one way."""
+    with p.at(at, (0, 0, turn)):
+        rim, teeth = [], 15
+        for k in range(teeth):
+            a = TAU * k / teeth
+            for da, rr in ((0.0, 0.84), (0.30, 1.0), (0.36, 0.86)):
+                rim.append((math.cos(a + da * TAU / teeth * 2.2) * r * rr, math.sin(a + da * TAU / teeth * 2.2) * r * rr))
+        p.loft("steel", [[(x * 0.99, y, z * 0.99) for x, z in rim] for y in (-0.35, 0.35)], smooth=False)
+        p.cyl("rust", (0, 0.9, 0), r * 0.5, r * 0.5, 1.8, segs=24, rot=(math.pi / 2, 0, 0))
+        p.cyl("bronze", (0, 1.4, 0), r * 0.2, r * 0.2, 2.8, segs=16, rot=(math.pi / 2, 0, 0))
+        for k in range(6):
+            a = TAU * k / 6
+            p.box("gold", (math.cos(a) * r * 0.36, -1.0, math.sin(a) * r * 0.36), (0.7, 0.5, 0.7), bevel=0.15)
 
 
 def body(p):
@@ -176,6 +196,9 @@ def leg(p, s):
     with p.at(tuple(knee), (0, 0, s * 0.12)):
         p.plate("rust", "bronze", 3.6, -11.5, 5.4, 4.6, 1.2, 0, 1.0, 1.6, 9, 6, 0.8, 0.8)
         p.plate("bronze", "gold", 5.6, -1.6, 4.6, 6.2, 0.75, 0, 0.8, 1.6, 7, 4, 0.7, 0.8)
+        p.spike("black_iron", (0, -5.2, 2.6), (0, -11.8, 7.6), 1.8)
+        for k in range(3):
+            p.spike("steel", ((k - 1) * 3.2, -13.4, -13.2), ((k - 1) * 3.8, -17.2, -14.4), 1.0)
         p.slab("rust", [(2, 4.6, 4.6), (-6, 4.6, 4.8), (-12, 4.0, 4.2)], 0.9, 18)
         for z, r in ((-8.6, 5.0), (-11.6, 4.8)):
             p.lathe("bronze", (0, 0, z), [(r - 0.6, -0.8), (r + 0.6, -0.6), (r + 0.6, 0.6), (r - 0.6, 0.8)], segs=20, smooth=False)
@@ -232,6 +255,19 @@ def feathers(p):
 
 def head(p):
     """Dented helmet over the goggle mask; the origin is the neck."""
+    with p.at((0, -1.4, -0.6), (0.12, 0, 0), 1.22):
+        mask(p)
+
+
+def mask(p):
+    for s in (-1, 1):
+        p.sheet("black_iron", lambda u, v, s=s: (s * (0.1 + 4.9 * u), -6.9 + 2.4 * u * u - 0.7 * v, 5.35 + 1.75 * u + 1.9 * (1 - v)), 5, 3, 0.6 * s, None, "bronze", 0.45)
+        p.horn("bone", [(s * 3.0, -4.0, 0.2), (s * 4.6, -6.4, -0.8), (s * 5.2, -8.6, 1.0), (s * 4.4, -9.4, 4.4)], 0.95)
+        p.horn("black_iron", [(s * 4.4, 0.4, 8.6), (s * 8.0, 0.4, 9.2), (s * 10.4, -1.0, 12.4), (s * 9.6, -2.2, 17.0)], 1.35)
+    for k in range(6):
+        x = (k - 2.5) * 0.86
+        p.fang("bone", (x, -5.7 + 0.12 * x * x, 2.4), (0.72, 0.5, 1.7), x * 0.12)
+        p.fang("bone", (x * 0.92, -5.7 + 0.12 * x * x, -0.5), (0.68, 0.5, 1.6), x * 0.12, down=False)
     p.slab("black_iron", [(-1.5, 3.4, 3.4), (1.2, 3.8, 3.9), (4.4, 4.2, 4.4), (7.4, 3.9, 4.2), (8.6, 2.6, 3.0)], 0.85, 22)
     with p.at((0, -3.0, 2.0)):
         p.slab("rust", [(-2.4, 1.7, 1.6), (-1.2, 2.7, 2.2), (1.2, 3.0, 2.2), (2.2, 2.4, 1.6)], 0.7, 16)
@@ -269,6 +305,11 @@ def arm(p, s):
             for z, r in ((-1.0, 6.2), (3.6, 7.0), (n * 0.86, 7.0)):
                 p.lathe("bronze", (0, 0, z), [(r - 0.5, -0.9), (r + 0.7, -0.7), (r + 0.7, 0.7), (r - 0.5, 0.9)], segs=24, smooth=False)
                 p.rivets("gold", z, r + 0.7, 12, 0.7)
+            for k in range(4):
+                a = -1.2 + 0.8 * k
+                p.spike("black_iron", (math.sin(a) * 6.6, -math.cos(a) * 6.6, n * 0.55), (math.sin(a) * 12.0, -math.cos(a) * 12.0, n * 0.42), 1.3)
+        for q, tip in (((3.0, -2.0, 3.6), (7.0, -4.0, 13.0)), ((6.0, 0.0, 0.6), (14.0, -0.6, 7.6)), ((1.0, 3.0, 4.0), (4.0, 6.4, 13.0))):
+            p.spike("black_iron", q, tip, 1.7)
         gauntlet(p, w)
 
 
@@ -286,6 +327,8 @@ def gauntlet(p, w):
                 p.beam("rust", tuple(q + d * 0.2), tuple(n), wide, wide)
                 p.axle("bronze", tuple(q), 1.1, 2.4)
                 q = n
+            p.spike("steel", tuple(q - d * 0.3), tuple(q + d * 2.8 + Vector((0, 0.9, 0))), 1.0)
+            p.spike("steel", (x, -5.4, 3.0), (x, -8.4, 5.4), 0.9)
         q = Vector((-5.4, -1.6, -0.4))
         for d, long, wide in ((Vector((-0.35, -0.9, -0.1)).normalized(), 4.6, 2.7), (Vector((0.1, -0.86, -0.5)).normalized(), 3.8, 2.4)):
             p.beam("rust", tuple(q), tuple(q + d * long), wide, wide)
@@ -317,6 +360,9 @@ def shin(p):
     for s in (-1, 1):
         patch(p, "red_plate", [(s * 3.9, -3.4, -1.0), (s * 3.9, 1.2, -0.6), (s * 3.5, 0.6, -10.4), (s * 3.7, -3.6, -9.0)][:: -s], 0.6, "bronze", 0.45)
     p.piston((0, 3.0, -7.0), (0, 2.6, -SHIN + 4.6), 1.6, share=0.6)
+    p.spike("black_iron", (0, -3.4, 3.4), (0, -9.4, 12.0), 1.9)
+    for z, y in ((-4.0, -6.0), (-11.0, -5.6)):
+        p.spike("black_iron", (0, y, z), (0, y - 5.4, z + 3.2), 1.3)
     p.axle("black_iron", (0, 2.4, -SHIN + 4.4), 1.9, 3.4)
     p.axle("black_iron", (0, 3.0, -6.6), 1.9, 3.8)
     p.lathe("rust", (0, 0, 0), [(1.4, -SHIN + 3.4), (2.2, -SHIN + 2.8), (2.2, -SHIN + 0.6), (1.4, -SHIN)], segs=12, smooth=False)
@@ -331,6 +377,7 @@ def foot(p):
             rings = [[(-w, y, -ANKLE), (w, y, -ANKLE), (w * 0.86, y, t), (-w * 0.86, y, t)] for y, w, t in ((-3.4, 1.7, -0.6), (-5.6, 1.8, -0.7), (-7.8, 1.9, -1.9), (-8.6, 1.6, -2.6))]
             p.loft("rust", rings, smooth=False)
             p.box("bronze", (0, -5.0, -0.7), (3.4, 0.7, 0.6), bevel=0.1)
+            p.spike("steel", (0, -8.0, -2.2), (0, -11.4, -ANKLE + 0.1), 0.95)
 
 
 if __name__ == "__main__":

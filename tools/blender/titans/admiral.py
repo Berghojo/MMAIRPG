@@ -61,6 +61,7 @@ def barge(p):
         p.loft("gold", [[(0, -3, 0.95), r, tip], [(0, -3, 0.6), (r[0], r[1], 0.5), (tip[0], tip[1], 0.5)]], smooth=False)
         p.loft("black_iron", [[(0, -3, 0.95), tip, l], [(0, -3, 0.6), (tip[0], tip[1], 0.5), (l[0], l[1], 0.5)]], smooth=False)
     railing(p)
+    cannons(p)
     bow(p, hull)
     wheelhouse(p)
     for s in (-1, 1):
@@ -74,6 +75,27 @@ def barge(p):
             line = [(s * half_deck(y) * 0.62, -y + d, -9.4) for d in (-5, -3, -1, 1, 3, 5)]
             for a, b in zip(line[::2], line[1::2]):
                 p.tube("bronze", [a, b], 1.5, 10)
+
+
+def cannons(p):
+    """Broadside guns under the rail and the harpoon racks beside the wheelhouse."""
+    for s in (-1, 1):
+        for y in (-29, -12, 5, 21):
+            x = s * (half_deck(y) + 0.4)
+            with p.at((x, -y, sheer(y) - 2.2), (0, 0, s * math.pi / 2)):
+                p.box("black_iron", (0, 0.6, 0), (5.0, 1.6, 4.6), bevel=0.35)
+                p.torus_ring("gold", (0, -0.4, 0), 2.0, 0.4, segs=18, tube_segs=5, rot=(math.pi / 2, 0, 0))
+                p.tube("black_iron", [(0, 0.5, 0), (0, -3.0, 0.1), (0, -6.6, 0.3), (0, -8.0, 0.35)], [1.9, 1.7, 1.35, 1.75], 14)
+                p.cyl("ember", (0, -7.95, 0.35), 1.05, 1.05, 0.25, segs=14, rot=(math.pi / 2, 0, 0))
+                for d in (-1.6, -4.4):
+                    p.tube("bronze", [(0, d - 0.35, 0.1), (0, d + 0.35, 0.1)], 2.0, 14)
+        for k in range(3):
+            foot = Vector((s * (9.6 + 2.6 * k), 24.0 + 2.0 * k, 0.4))
+            tip = foot + Vector((s * (3.0 + 2.5 * k), 4.0, 46.0 - 6.0 * k))
+            p.tube("bronze", [foot, tip], 0.6, 8)
+            p.spike("steel", tuple(tip), tuple(tip + (tip - foot).normalized() * 8.0), 1.7, "gold")
+            for w in (-1, 1):
+                p.spike("steel", tuple(tip + Vector((0, 0, 2.0))), tuple(tip + Vector((w * 2.6, 0, -2.4))), 0.6, None)
 
 
 def railing(p):
@@ -98,6 +120,11 @@ def railing(p):
 
 def bow(p, hull):
     """The raised stem with the anchor medal and acanthus scrolls."""
+    p.spike("black_iron", (0, -36.0, -4.0), (0, -56.0, 1.0), 3.0, "gold")
+    for s in (-1, 1):
+        p.spike("black_iron", (s * 4.6, -33.0, -3.6), (s * 7.4, -47.0, -1.4), 1.9, "gold")
+        p.chain("rust", [(s * 7.6, -30.6, 1.0), (s * 10.0, -31.6, -5.0), (s * 10.0, -31.4, -11.0)], 2.2, 0.42)
+        p.anchor("rust", (s * 10.0, -31.4, -15.0), 9.0, 1.2, (0, 0, s * 0.5))
     p.curve("gold", [(0, -30, -8.6), (0, -36.5, -5.6), (0, -40.0, -0.4), (0, -41.8, 4.6), (0, -44.5, 8.6)], [1.4, 1.5, 1.5, 1.4, 0.4], 9)
     for s in (-1, 1):
         y = 29.5
@@ -240,9 +267,11 @@ def coat(p):
     def cape(u, v):
         a = 1.02 + (TAU - 2.04) * u
         side = abs(math.sin(a)) ** 1.4
-        r = lerp([(0, 8.8), (0.18, 12.4), (0.45, 14.4), (0.75, 20.0), (1, 26.5)], v)
+        r = lerp([(0, 8.8), (0.18, 12.4), (0.45, 16.4), (0.75, 24.0), (1, 33.0)], v)
         wave = 1 + 0.085 * v * math.sin(a * 8 + 0.6) + 0.04 * v * math.sin(a * 17)
         z = 55.5 - (49.0 - 7.0 * side) * v + 1.8 * math.sin(a * 6) * v ** 3
+        if v > 0.88:
+            z += (v - 0.88) / 0.12 * max(0.0, 2.0 * math.sin(a * 17) + 1.8 * math.sin(a * 37 + 2))
         return (math.sin(a) * r * wave * (0.92 + 0.08 * side), -math.cos(a) * r * wave * (0.72 + 0.12 * v) + 1.0, z)
 
     p.sheet("cloth_navy", cape, 64, 16, 0.6, "cloth_plum", "gold", 1.2)
@@ -274,15 +303,20 @@ def coat(p):
 
 def head(p):
     """The bearded old captain with the bicorne; the origin is the neck."""
+    with p.at((0, -1.0, -0.6), (0.10, 0, 0), 1.18):
+        captain(p)
+
+
+def captain(p):
     p.tube("skin_old", [(0, 0.6, -2.5), (0, 0, 2.6)], [2.7, 2.5], 14)
     with p.at((0, -0.2, 5.0)):
         z = 9.6
         p.head_form("skin_old", z, [(0, -0.03, 0.045, 0.1, 0.10), (0, -0.085, 0.07, 0.035, 0.045), (0, 0.075, 0.24, 0.035, 0.035), (-0.12, 0.02, 0.06, 0.035, -0.055), (0.12, 0.02, 0.06, 0.035, -0.055),
                                     (-0.17, -0.07, 0.07, 0.06, 0.03), (0.17, -0.07, 0.07, 0.06, 0.03), (0, -0.2, 0.1, 0.03, 0.02), (0, 0.2, 0.28, 0.1, 0.02)], 44, 34)
         for s in (-1, 1):
-            p.lathe("porcelain", (s * 1.15, -3.3, 0.2), [(0, 0.32), (0.62, 0), (0, -0.32)], segs=10)
-            p.lathe("eye_dark", (s * 1.1, -3.62, 0.2), [(0, 0.26), (0.3, 0), (0, -0.26)], segs=8)
-            p.curve("hair_white", [(s * 0.45, -4.5, 0.75), (s * 1.3, -4.4, 1.25), (s * 2.5, -3.5, 1.05), (s * 3.0, -2.7, 0.5)], [0.3, 0.42, 0.34, 0.1], 6)
+            p.lathe("amber", (s * 1.25, -3.62, 0.16), [(0, 0.42), (0.66, 0), (0, -0.42)], segs=10)
+            p.sheet("skin_old", lambda u, v, s=s: (s * (0.15 + 3.1 * u), -4.7 + 1.5 * u * u - 0.35 * v, 0.55 + 0.75 * u + 1.0 * (1 - v)), 5, 2, 0.5 * s)
+            p.curve("hair_white", [(s * 0.35, -5.1, 0.75), (s * 1.3, -5.0, 1.35), (s * 2.6, -4.1, 1.9), (s * 3.9, -3.0, 2.6)], [0.42, 0.62, 0.5, 0.08], 6)
             p.curve("hair_white", [(s * 0.1, -5.0, -1.5), (s * 1.2, -4.9, -1.9), (s * 2.6, -4.3, -3.0), (s * 3.6, -4.2, -4.8)], [0.4, 0.62, 0.5, 0.12], 7)
             p.lathe("skin_old", (s * 3.5, 0.2, -0.2), [(0, 1.2), (0.6, 0.6), (0.6, -0.5), (0, -1.1)], segs=8)
         for row, (y0, z0, n, spread, long, thick) in enumerate(((-2.7, -2.4, 9, 3.4, 8.6, 1.15), (-3.6, -2.9, 7, 2.6, 10.6, 1.1), (-4.2, -3.2, 5, 1.7, 12.0, 0.95))):
@@ -331,6 +365,11 @@ def arm(p, s, elbow, wrist):
             return (s * (out - 2.0 + math.cos(a) * math.cos(b) * r), math.sin(a) * math.cos(b) * r * 1.02 * s, z - 3.2 + math.sin(b) * r * 0.92)
 
         p.sheet("cloth_navy", cap, 14, 6, -0.8, None, "gold", 1.0)
+        if k < 2:
+            for t in (0.22, 0.5, 0.78):
+                q = Vector(cap(t, 0.42))
+                n = (q - Vector((s * (out - 2.0), 0, z - 7.0))).normalized()
+                p.spike("black_iron", tuple(q - n * 0.3), tuple(q + n * (8.6 - 2.4 * k)), 1.5, "gold")
         if k == 0:
             for t in (0.3, 0.7):
                 q = Vector(cap(t, 0.55))
@@ -348,14 +387,14 @@ def arm_sphere(p):
     elbow, wrist = (-10.5, -3.0, -7.0), (-19.0, -9.0, -0.5)
     arm(p, -1, elbow, wrist)
     with p.at((-20.4, -10.0, 1.4), (0.35, 2.75, 0.2)):
-        p.hand("glove_plum", 8.4, [0.42, 0.34, 0.34, 0.42], 0.34, 0.2)
+        p.hand("glove_plum", 9.8, [0.42, 0.34, 0.34, 0.42], 0.34, 0.2)
 
 
 def arm_open(p):
     elbow, wrist = (9.5, -3.0, -9.0), (18.0, -10.5, -9.0)
     arm(p, 1, elbow, wrist)
     with p.at((19.6, -11.8, -8.4), (0.1, -1.95, 0.45), (1, -1, 1)):
-        p.hand("glove_plum", 8.2, [0.16, 0.14, 0.2, 0.3], 0.34, 0.1)
+        p.hand("glove_plum", 10.2, [0.16, 0.14, 0.2, 0.3], 0.34, 0.1)
 
 
 def armillary(p):
