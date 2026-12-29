@@ -288,7 +288,7 @@ TEST("Testarena: Messprotokoll Zeit je Horde (nur mit MM_HORDE_PROBE=<Klasse 0..
     if (!wanted) return;
     const ClassId cls = ClassId(std::atoi(wanted));
     for (const int level : {1, 60})
-        for (int direction = -1; direction < EVOLUTION_DIRECTIONS; ++direction) {
+        for (int direction = -1; direction < abilityLibrary().find(classDef(cls).skills[0].id)->paths; ++direction) {
             const Bout b = clearHorde(cls, level, direction);
             std::printf("MESSUNG %s Stufe %d Pfad %d: %.1f s, %.0f Schaden, %.0f je s, Macht %.2f, Angriff %.2f\n", classDef(cls).name, level, direction, b.seconds, b.health, b.health / b.seconds, b.might, b.stats);
         }

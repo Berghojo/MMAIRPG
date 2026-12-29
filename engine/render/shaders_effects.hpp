@@ -10,7 +10,7 @@ constexpr int EFFECT_VERTICES = EFFECT_GRID_U * EFFECT_GRID_V * 6;
 
 inline const std::string EFFECT_KINDS = R"(
 const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14, MOON = 15, BRUSH = 16, FLARE = 17, ORBIT = 18, ELEMENT = 19, MAGMA = 20, FLAME = 21, ICE_SHEET = 22, STREAM = 23, BLOOD_POOL = 24, HOLY_GROUND = 25, BOLT = 26;
-const int STORM = 0, FIRE = 1, NATURE = 2, SHADOW = 3, FROST = 4, STEAM = 5, QUAKE = 6, HOLY = 7, BLOOD = 8, RADIANT = 9, TECH = 10, CLOSED_RIBBON = 16;
+const int STORM = 0, FIRE = 1, NATURE = 2, SHADOW = 3, FROST = 4, STEAM = 5, QUAKE = 6, HOLY = 7, BLOOD = 8, RADIANT = 9, TECH = 10, WIND = 11, WATER = 12, CLOSED_RIBBON = 16;
 const float PI2 = 6.2831853;
 )";
 
@@ -258,10 +258,14 @@ vec3 heat(int element, float t) {
   if (element == RADIANT) deep = vec3(0.32, 0.16, 0.03), mid = vec3(1.38, 1.0, 0.36), hot = vec3(2.45, 2.1, 1.35);
   if (element == TECH) deep = vec3(0.0, 0.1, 0.22), mid = vec3(0.08, 1.18, 1.65), hot = vec3(2.0, 3.0, 3.4);
   if (element == QUAKE) deep = vec3(0.14, 0.08, 0.035), mid = vec3(0.78, 0.44, 0.18), hot = vec3(2.15, 1.38, 0.65);
+  if (element == WIND) deep = vec3(0.10, 0.26, 0.26), mid = vec3(0.55, 1.12, 1.05), hot = vec3(1.9, 2.8, 2.7);
+  if (element == WATER) deep = vec3(0.0, 0.07, 0.24), mid = vec3(0.04, 0.52, 1.25), hot = vec3(1.2, 2.5, 3.0);
   if (element == HOLY) deep = vec3(0.28, 0.16, 0.04), mid = vec3(1.45, 1.12, 0.48), hot = vec3(2.55, 2.25, 1.55);
   return t < 0.5 ? mix(deep, mid, t * 2.0) : mix(mid, hot, t * 2.0 - 1.0);
 }
 vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed) {
+  if (element == WIND) element = STEAM;
+  if (element == WATER) element = BLOOD;
   float window = 1.0 - y * y;
   window *= window;
   float flow = metres * 1.3 + u_time * 5.0 + seed * 19.0;
@@ -341,6 +345,8 @@ vec2 ribbonEnergy(int element, float metres, float y, float strength, float seed
 )"
 R"(
 vec2 burstEnergy(int element, vec2 c, float age, float seed) {
+  if (element == WIND) element = STEAM;
+  if (element == WATER) element = BLOOD;
   float r = length(c), angle = atan(c.x, c.y), spread = 1.0 - pow(1.0 - age, 3.0), left = 1.0 - smoothstep(0.35, 1.0, age);
   float flash = exp(-r * r * 26.0) * (1.0 - smoothstep(0.0, 0.35, age)) * 1.3, rim = 1.0 - smoothstep(0.75, 1.0, r);
   if (element == STORM) {

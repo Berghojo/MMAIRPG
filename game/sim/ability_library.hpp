@@ -78,6 +78,10 @@ struct AbilityDefinition {
     SkillDef base;
     std::array<EvolutionDefinition, EVOLUTION_DIRECTIONS> directions;
     std::vector<EvolutionRank> web;
+    int paths = FIRST_DIRECTIONS;
+
+    int nodeCount() const { return paths * NODES_PER_DIRECTION; }
+    AbilityBuild everyNode() const;
 
     const EvolutionRank& node(int index) const;
     mm::Vec3 nodeColour(int index) const;
@@ -117,6 +121,8 @@ const AbilityLibrary& abilityLibrary();
 
 bool parseBuild(const std::string& text, AbilityBuild& out);
 std::string buildName(AbilityBuild build);
+/** Ranks per path; the elemental paths are only named once one of them is begun. */
+std::string ranksText(AbilityBuild build, const char* between);
 
 const char* categoryName(ModifierCategory category);
 const char* phaseName(ExecutionPhase phase);

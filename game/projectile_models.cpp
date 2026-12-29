@@ -72,7 +72,7 @@ constexpr float HAULER_HEIGHT = 2.6f, ANCHOR_SIZE = 1.15f, ANCHOR_ABOVE = 0.25f,
 void ProjectileModels::append(const WorldSim& sim, const mm::Vec3& camera, std::vector<mm::DynamicInstance>& out) const {
     using namespace mm;
     for (const Projectile& pr : sim.projectiles()) {
-        if (pr.blade()) continue;
+        if (pr.blade() || pr.petal) continue;
         const float distance = length(pr.pos - camera);
         if (pr.drone && distance <= DRAW_METRES) {
             constexpr float SIZE = 0.42f, BUZZ = 34.0f, NOSE = 0.22f;

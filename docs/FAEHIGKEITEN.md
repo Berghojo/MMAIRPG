@@ -1,6 +1,8 @@
 # Entwicklung der Faehigkeiten
 
 Jede der 25 Klassenfaehigkeiten hat **drei eigenstaendige Pfade** zu je 27 Knoten: drei Speichen zu je neun Ringen.
+Klassen mit **Elementpfaden** (bisher der Ronin) haben sechs: die ersten drei bleiben, dahinter kommen drei Elemente, jedes mit einer eigenen Spielweise.
+Eine Datei nennt entweder drei oder sechs `directions` (`AbilityDefinition::paths`), `web` und `stats` haben je Pfad drei Zeilen; das Element legt `elementalPath` (element_effects.cpp) fest.
 Kein Knoten verbindet zwei Pfade und keiner setzt einen anderen Pfad voraus. Punkte lassen sich frei verteilen, auch auf mehrere Pfade nebeneinander; keine Kombination steht als eigene Faehigkeit im Code, jede wird aus der Grundfaehigkeit
 und den gewaehlten Knoten zusammengesetzt.
 
@@ -103,6 +105,10 @@ Hitze: Ausloeser `flight` (entlang der fliegenden Klinge), `armor_end`, `overhea
 Ein `burst` mit `amount` gibt diesen Anteil des Schadens zurueck, den die eigene Abwehr seit der letzten Antwort geblockt hat (sinnvoll bei `on: warded`).
 Zonen `fire` und `rift` mit `growth`/`growSeconds` (Wachstum), `fuse` (Zuendzeit), `fuel` (Schaden je Brennendem). Den Klang waehlt `evolvedSound` nach der Wirkung.
 Zone `mine`: nach `fuse` scharf, geht unter dem ersten Gegner hoch, `maxAlive` zugleich. Zone `airstrike`: ab `fuse` alle `tick` s eine Bombe, `spacing` m auseinander; `atTarget` legt sie auf das Ziel, sonst `ahead` m voraus. Bewegung `grapple`: Haken zum Ziel, zur ersten Wand oder auf das Dach darueber. Wert `falloff`: Anteil des Schadens am Rand der Reichweite. `charge.pierce`: Gegner, die ein voll geladener Schuss durchschlaegt.
+Elementpfade (`element_sim.cpp`), fuer alle Klassen nutzbar:
+Wind: Wert `gale` (Anteil mehr Schaden je Boee). Wer ihn besitzt, sammelt alle 5 m eine Boee (hoechstens 5), im Stehen verfliegen sie; die naechste Faehigkeit mit `gale` verbraucht alle. Ausloeser `gale` (mit `full` nur bei 5 Boeen), Wirkung `gust` (`count`).
+Schatten: Wirkung `sever` (`damage`, `radius`; ohne Umkreis nur der Getroffene) legt verborgene Schnitte. Sie oeffnen sich alle zusammen, wenn ihr Held 0,9 s lang nicht angreift, spaetestens nach 8 s, und werden je weiterem Schnitt 8 % staerker. Ausloeser `severed` (darf kein `sever` ausloesen).
+Natur: Wirkung `petal` (`count`, hoechstens 8 Blueten): jede schwaecht einen Treffer um 35 % ab, Ausloeser `petal_lost`. Wirkung `scatter` (`damage`, `seconds`) schickt alle Blueten auf Gegner.
 Klinge: Werte `notches` (Kerben je Treffer), `reap` (Schaden je Kerbe, die eine Marke `reap` erntet), `toxin` (staerkeres Gift), `huntRange` (Reichweite einer Marke `hunt`, die zum naechsten Gegner springt);
 Ausloeser `ruptured`, `collapsed`, `poison_death`; Wirkungen `notch`, `venom` (`count`, `radius`), `erupt` (`damage` je Gift), `pressure` (`count`), `vent` (`damage` und `knockback` je Druck, erst ab `amount`),
 `flash` (hinter den Gegner, hoechstens `radius` weit); Zone `miasma`, Feld `venom` an Zonen und an `burst`/`chain`.

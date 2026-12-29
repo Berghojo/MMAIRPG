@@ -107,9 +107,9 @@ float longestSeconds(const std::vector<SoundBuffer>& takes) {
 }
 
 std::string pathLine(const std::string& ability, int direction) {
-    using Paths = std::array<const char*, EVOLUTION_DIRECTIONS>;
+    using Paths = std::array<const char*, FIRST_DIRECTIONS>;
     static constexpr Paths PATHS{"flow", "ember", "oath"}, REMEDY_PATHS{"blood", "holy", "tech"};
-    if (direction < 0 || direction >= EVOLUTION_DIRECTIONS) return ability;
+    if (direction < 0 || direction >= FIRST_DIRECTIONS) return ability;
     const auto& remedies = classDef(ClassId::Feldscher).skills;
     const bool heals = std::any_of(remedies.begin(), remedies.end(), [&](const SkillDef& skill) { return ability == skill.key; });
     return ability + "." + (heals ? REMEDY_PATHS : PATHS)[size_t(direction)];

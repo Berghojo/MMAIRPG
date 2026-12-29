@@ -809,6 +809,10 @@ void Game::addAbilityEffects(float dt) {
         if (pr.blade() && length(pr.pos - camera_.eye) <= EFFECT_DISTANCE) appendBladeWave(waveLook(pr), pr.pos, std::atan2(pr.dir.x, pr.dir.y), pr.width, pr.tilt, pr.left, out);
         if (pr.blade() && owner && dramatic(*owner)) scatterWaveMotes(pr, dt);
         if (pr.blade() || !owner || owner->slot < 0 || pr.skill < 0 || pr.skill >= SKILL_SLOTS || length(pr.pos - camera_.eye) > EFFECT_DISTANCE) continue;
+        if (pr.petal) {
+            appendPetal(pr.pos, std::atan2(pr.dir.x, pr.dir.y), pr.flown, out);
+            continue;
+        }
         appendProjectileEffect(abilityDef(pr.ability, pr.build), pr.generation, pr.pos, std::atan2(pr.dir.x, pr.dir.y), out, shotThickness(pr));
         if (opts_.abilityDebug) appendProjectileDebug(pr, out);
     }
@@ -1348,6 +1352,8 @@ void Game::updateAudio(float dt) {
                 if (Sfx healer; remedySound(BodyFlourish(e.step), healer)) play(healer, e.where, BodyFlourish(e.step) == BodyFlourish::Saved ? 0.9f : 0.4f, 1.0f, 40, 1);
                 if (BodyFlourish(e.step) == BodyFlourish::Ruptured) play(Sfx::CleaverFinisher, e.where, 0.8f, 1.2f, 40, 3);
                 if (BodyFlourish(e.step) == BodyFlourish::Collapsed) play(Sfx::NatureBurst, e.where, 0.8f, 0.8f, 40, 3);
+                if (BodyFlourish(e.step) == BodyFlourish::CutsOpen) play(Sfx::ShadowBurst, e.where, 0.85f, 1.1f, 45, 3);
+                if (BodyFlourish(e.step) == BodyFlourish::PetalGone) play(Sfx::NatureBurst, e.where, 0.3f, 1.4f, 30, 2);
                 if (BodyFlourish(e.step) == BodyFlourish::Flashed) play(Sfx::PerfectDodge, e.where, 0.35f, 1.35f, 35, 2);
                 break;
         }

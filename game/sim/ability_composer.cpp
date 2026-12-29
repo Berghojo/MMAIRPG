@@ -88,6 +88,10 @@ AbilityVfx pictureOf(const AbilityTrigger& t) {
         case TriggerEffect::Pressure:
         case TriggerEffect::Vent: return AbilityVfx::SteamBlast;
         case TriggerEffect::Flash: return AbilityVfx::Sparks;
+        case TriggerEffect::Gust: return AbilityVfx::SteamBlast;
+        case TriggerEffect::Sever: return AbilityVfx::CounterArc;
+        case TriggerEffect::Petal:
+        case TriggerEffect::Scatter: return AbilityVfx::Sparks;
         case TriggerEffect::Erupt:
         case TriggerEffect::Consume:
         case TriggerEffect::Overheat:
@@ -124,7 +128,7 @@ std::string statName(int stat) { return abilityStats()[size_t(stat)].name; }
 
 std::vector<const EvolutionRank*> AbilityComposer::activeRanks(const AbilityDefinition& definition, AbilityBuild build) {
     std::vector<const EvolutionRank*> active;
-    for (int n = 0; n < EVOLUTION_NODES; ++n)
+    for (int n = 0; n < definition.nodeCount(); ++n)
         if (build.has(n)) active.push_back(&definition.node(n));
     return active;
 }
@@ -374,7 +378,7 @@ void AbilityComposer::present(ComposedAbility& out) const {
     constexpr float RANK_WEIGHT = 0.28f, FACET_WEIGHT = 0.06f;
     EvolutionLook& look = out.def.evolution;
     for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) look.colour[size_t(d)] = definition_.directions[size_t(d)].colour;
-    for (int node = 0; node < EVOLUTION_NODES; ++node) {
+    for (int node = 0; node < definition_.nodeCount(); ++node) {
         if (!out.def.build.has(node)) continue;
         const size_t direction = size_t(directionOfNode(node));
         look.rank[direction] += isRankNode(node) ? 1 : 0;
@@ -466,18 +470,13 @@ AbilityBuild bareBuild(const AbilityDefinition& a, int node) {
     return build;
 }
 
-AbilityBuild everyNode() {
-    AbilityBuild all;
-    all.nodes.set();
-    return all;
-}
 }
 
 std::vector<std::string> compositionProblems(const AbilityLibrary& library) {
     std::vector<std::string> problems;
     for (const auto& a : library.abilities) {
         const AbilityComposer composer(*a, library.balance);
-        for (int node = 0; node < EVOLUTION_NODES; ++node) {
+        for (int node = 0; node < a->nodeCount(); ++node) {
             const AbilityModifier& m = a->node(node).modifier;
             try {
                 const SkillDef def = composer.compose(bareBuild(*a, node)).def;
@@ -488,7 +487,7 @@ std::vector<std::string> compositionProblems(const AbilityLibrary& library) {
             }
         }
         try {
-            composer.compose(everyNode());
+            composer.compose(a->everyNode());
         } catch (const std::length_error& e) {
             problems.push_back(a->id + ": " + e.what());
         }
@@ -668,6 +667,9 @@ const char* eventWords(TriggerEvent on) {
         case TriggerEvent::Saved: return "Rettet der Schutzengel jemanden";
         case TriggerEvent::Pulse: return "Bei jedem Puls";
         case TriggerEvent::Slammed: return "Prallt ein Geworfener auf";
+        case TriggerEvent::Gale: return "Entladen sich deine Boeen";
+        case TriggerEvent::Severed: return "Oeffnen sich verborgene Schnitte";
+        case TriggerEvent::PetalLost: return "Faengt eine Bluete einen Treffer ab";
     }
     return "";
 }
@@ -788,6 +790,10 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
         case TriggerEffect::Erupt: words += "das Gift platzt" + within() + ", je Gift " + number(t.damage) + " Schaden"; break;
         case TriggerEffect::Pressure: words += number(float(t.count)) + " Druck"; break;
         case TriggerEffect::Vent: words += (t.amount > 1 ? "ab " + number(t.amount) + " Druck " : std::string()) + "aller Druck entlaedt sich, je Druck " + number(t.damage) + " Schaden" + within(); break;
+        case TriggerEffect::Gust: words += number(float(t.count)) + (t.count > 1 ? " Boeen" : " Boee"); break;
+        case TriggerEffect::Sever: words += "verborgener Schnitt mit " + number(t.damage) + " Schaden" + within(); break;
+        case TriggerEffect::Petal: words += number(float(t.count)) + (t.count > 1 ? " Blueten" : " Bluete"); break;
+        case TriggerEffect::Scatter: words += "alle Blueten fliegen auf Gegner, " + number(t.damage) + " Schaden je Treffer"; break;
         case TriggerEffect::Flash: words += "du blitzt hinter den Gegner"; break;
         case TriggerEffect::Mark: words += (classOfAbility(def.look) == ClassId::Ronin ? "Dampfmal fuer " : "Mal fuer ") + number(t.seconds) + " s, der naechste Treffer zuendet es"; break;
     }
@@ -903,11 +909,11 @@ const char* classIdentityName(int classIndex) {
 
 const char* classThemeName(int classIndex, int direction) {
     static constexpr std::array<std::array<const char*, EVOLUTION_DIRECTIONS>, size_t(ClassId::Count)> THEMES{{
-        {"Seismisch", "Hitze", "Heilig"},
-        {"Blutpfad", "Lichtpfad", "Technikpfad"},
-        {"Blitzklinge", "Giftklinge", "Dampfklinge"},
-        {"Elektrizitaet", "Schwarzpulver", "Technologie"},
-        {"Dampfpfad", "Hitzepfad", "Kaeltepfad"},
+        {"Seismisch", "Hitze", "Heilig", "Blitz", "Wasser", "Natur"},
+        {"Blutpfad", "Lichtpfad", "Technikpfad", "Wasserpfad", "Naturpfad", "Windpfad"},
+        {"Blitzklinge", "Giftklinge", "Dampfklinge", "Schattenklinge", "Eisklinge", "Feuerklinge"},
+        {"Elektrizitaet", "Schwarzpulver", "Technologie", "Wind", "Gift", "Erde"},
+        {"Dampfpfad", "Hitzepfad", "Kaeltepfad", "Windpfad", "Schattenpfad", "Naturpfad"},
     }};
     const size_t cls = size_t(std::clamp(classIndex, 0, int(ClassId::Count) - 1));
     const size_t dir = size_t(std::clamp(direction, 0, EVOLUTION_DIRECTIONS - 1));

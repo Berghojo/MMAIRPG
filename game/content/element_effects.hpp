@@ -10,6 +10,8 @@ using mm::Element;
 
 /** The element a class fights with. */
 Element elementOf(ClassId cls);
+/** The element of one of the paths behind the first three. */
+Element elementalPath(ClassId cls, int direction);
 struct ElementColours {
     mm::Vec3 tone, light;
 };

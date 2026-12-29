@@ -172,6 +172,153 @@
               "visual": {"embers": 1}
             }
           ]
+        },
+        {
+          "id": "wind",
+          "name": "Windpfad",
+          "text": "Bleib in Bewegung: Alle 5 m sammelst du eine Boee, hoechstens 5. Dein naechster Angriff verbraucht sie alle.",
+          "colour": [0.5, 0.95, 0.88],
+          "ranks": [
+            {
+              "id": "ronin_great_arc.wind.1",
+              "name": "Windklinge",
+              "text": "Jede Boee macht den Hieb 10 % staerker. Boeen sammelst du im Laufen, im Stehen verfliegen sie.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "add", "stat": "gale", "value": 0.1}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_great_arc.wind.2",
+              "requires": "ronin_great_arc.wind.1",
+              "name": "Aufwind",
+              "text": "Beim Ausholen entladen sich deine Boeen: mit 5 Boeen {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.knockback} m Rueckstoss.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "gale", "effect": "burst", "damage": 40, "radius": 4.5, "knockback": 3}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_great_arc.wind.3",
+              "requires": "ronin_great_arc.wind.2",
+              "name": "Auge des Sturms",
+              "text": "Mit 5 Boeen reisst der Hieb einen Wirbel auf, der Gegner aus {ground.radius} m {ground.life} s lang zusammenzieht.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "gale", "effect": "zone", "full": true, "zone": {"kind": "vortex", "life": 2.5, "radius": 6, "tick": 0.25, "pull": 1.2, "damage": 3}}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "shade",
+          "name": "Schattenpfad",
+          "text": "Verborgene Schnitte oeffnen sich zusammen, sobald du kurz innehaeltst. Je mehr, desto staerker.",
+          "colour": [0.62, 0.3, 0.95],
+          "ranks": [
+            {
+              "id": "ronin_great_arc.shade.1",
+              "name": "Schattenschnitt",
+              "text": "Jeder Getroffene traegt einen verborgenen Schnitt mit {trigger.damage} Schaden. Haeltst du eine Sekunde inne, oeffnen sich alle auf einmal.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "sever", "damage": 16}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_great_arc.shade.2",
+              "requires": "ronin_great_arc.shade.1",
+              "name": "Nachklang",
+              "text": "Oeffnen sich Schnitte, trifft es auch die Umgebung: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 450,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "severed", "effect": "burst", "damage": 12, "radius": 3}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_great_arc.shade.3",
+              "requires": "ronin_great_arc.shade.2",
+              "name": "Zweite Klinge",
+              "text": "Dein Schatten schlaegt nach: Alle in {trigger.radius} m bekommen einen weiteren Schnitt mit {trigger.damage} Schaden.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 460,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "sever", "damage": 24, "radius": 7}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "bloom",
+          "name": "Naturpfad",
+          "text": "Blueten umkreisen dich, hoechstens 8. Jede schwaecht einen Treffer ab, oder du schickst sie auf Gegner.",
+          "colour": [0.45, 0.92, 0.42],
+          "ranks": [
+            {
+              "id": "ronin_great_arc.bloom.1",
+              "name": "Erste Bluete",
+              "text": "Die ersten drei Getroffenen lassen je eine Bluete um dich wachsen. Jede schwaecht einen Treffer um 35 % ab.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "petal", "count": 1, "limit": 3}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_great_arc.bloom.2",
+              "requires": "ronin_great_arc.bloom.1",
+              "name": "Bluetensturm",
+              "text": "Der Hieb schickt alle Blueten auf Gegner: {trigger.damage} Schaden je Treffer.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 480,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "effect", "effect": "scatter", "damage": 11, "seconds": 3}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_great_arc.bloom.3",
+              "requires": "ronin_great_arc.bloom.2",
+              "name": "Wurzelschlag",
+              "text": "Wurzeln brechen aus dem Boden: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, und Gegner kommen {trigger.slowTime} s kaum voran.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 490,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "burst", "damage": 22, "radius": 5, "slow": 0.6, "slowTime": 2.5}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
         }
       ],
       "facets": [
@@ -192,7 +339,25 @@
         {"id": "wagnis1", "name": "Weissglut", "text": "+1,6 Schaden, +0,16 s Abklingzeit.", "add": {"damage": 1.6, "cooldown": 0.16}},
         {"id": "kniff2", "name": "Kniff: Kaelte", "text": "+0,04 m breiterer Weg, +0,8 % Lebensraub.", "add": {"pathWidth": 0.04, "leech": 0.008}},
         {"id": "meister2", "name": "Meisterschaft: Kaelte", "text": "+1,6 % Lebensraub, +3 % Verlangsamung, +0,2 s laenger verlangsamt.", "add": {"leech": 0.016, "slow": 0.03, "slowTime": 0.2}},
-        {"id": "wagnis2", "name": "Tiefer Frost", "text": "+3,2 % Lebensraub, -1 Schaden.", "add": {"leech": 0.032, "damage": -1.0}}
+        {"id": "wagnis2", "name": "Tiefer Frost", "text": "+3,2 % Lebensraub, -1 Schaden.", "add": {"leech": 0.032, "damage": -1.0}},
+        {"id": "wind_knockback", "name": "Sichel-Boee", "text": "+0,05 m Rueckstoss.", "add": {"knockback": 0.05}},
+        {"id": "wind_cooldown", "name": "Sichel-Sog", "text": "-0,08 s Abklingzeit.", "add": {"cooldown": -0.08}},
+        {"id": "wind_distance", "name": "Sichel-Brise", "text": "+0,036 m Weg.", "add": {"distance": 0.036}},
+        {"id": "wind_kniff0", "name": "Kniff: Wind", "text": "+0,1 m Rueckstoss, +0,036 m Weg.", "add": {"knockback": 0.1, "distance": 0.036}},
+        {"id": "wind_meister0", "name": "Meisterschaft: Wind", "text": "+0,072 m Weg, -0,16 s Abklingzeit.", "add": {"distance": 0.072, "cooldown": -0.16}},
+        {"id": "wind_wagnis0", "name": "Sturmbote", "text": "+0,144 m Weg, -1 Schaden.", "add": {"distance": 0.144, "damage": -1.0}},
+        {"id": "shade_dot_dotTime", "name": "Sichel-Schatten", "text": "+0,2 Verbrennung je s, +0,3 s laengere Verbrennung.", "add": {"dot": 0.2, "dotTime": 0.3}},
+        {"id": "shade_radius", "name": "Sichel-Dunkel", "text": "+0,04 m Umkreis.", "add": {"radius": 0.04}},
+        {"id": "shade_damage", "name": "Sichel-Nacht", "text": "+0,4 Schaden.", "add": {"damage": 0.4}},
+        {"id": "shade_kniff1", "name": "Kniff: Schatten", "text": "+0,4 Verbrennung je s, +0,6 s laengere Verbrennung, +0,4 Schaden.", "add": {"dot": 0.4, "dotTime": 0.6, "damage": 0.4}},
+        {"id": "shade_meister1", "name": "Meisterschaft: Schatten", "text": "+0,8 Schaden, +0,08 m Umkreis.", "add": {"damage": 0.8, "radius": 0.08}},
+        {"id": "shade_wagnis1", "name": "Finsternis", "text": "+1,6 Schaden, +0,16 s Abklingzeit.", "add": {"damage": 1.6, "cooldown": 0.16}},
+        {"id": "bloom_pathWidth", "name": "Sichel-Knospe", "text": "+0,02 m breiterer Weg.", "add": {"pathWidth": 0.02}},
+        {"id": "bloom_slow_slowTime", "name": "Sichel-Ranke", "text": "+1,5 % Verlangsamung, +0,1 s laenger verlangsamt.", "add": {"slow": 0.015, "slowTime": 0.1}},
+        {"id": "bloom_leech", "name": "Sichel-Dorn", "text": "+0,8 % Lebensraub.", "add": {"leech": 0.008}},
+        {"id": "bloom_kniff2", "name": "Kniff: Natur", "text": "+0,04 m breiterer Weg, +0,8 % Lebensraub.", "add": {"pathWidth": 0.04, "leech": 0.008}},
+        {"id": "bloom_meister2", "name": "Meisterschaft: Natur", "text": "+1,6 % Lebensraub, +3 % Verlangsamung, +0,2 s laenger verlangsamt.", "add": {"leech": 0.016, "slow": 0.03, "slowTime": 0.2}},
+        {"id": "bloom_wagnis2", "name": "Wildwuchs", "text": "+3,2 % Lebensraub, -1 Schaden.", "add": {"leech": 0.032, "damage": -1.0}}
       ],
       "web": [
         "knockback cooldown distance knockback cooldown distance knockback cooldown kniff0",
@@ -203,9 +368,27 @@
         "radius damage dot_dotTime radius damage dot_dotTime radius damage wagnis1",
         "pathWidth slow_slowTime leech pathWidth slow_slowTime leech pathWidth slow_slowTime kniff2",
         "leech * leech slow_slowTime * slow_slowTime pathWidth * meister2",
-        "slow_slowTime leech pathWidth slow_slowTime leech pathWidth slow_slowTime leech wagnis2"
+        "slow_slowTime leech pathWidth slow_slowTime leech pathWidth slow_slowTime leech wagnis2",
+        "wind_knockback wind_cooldown wind_distance wind_knockback wind_cooldown wind_distance wind_knockback wind_cooldown wind_kniff0",
+        "wind_distance * wind_distance wind_cooldown * wind_cooldown wind_knockback * wind_meister0",
+        "wind_cooldown wind_distance wind_knockback wind_cooldown wind_distance wind_knockback wind_cooldown wind_distance wind_wagnis0",
+        "shade_dot_dotTime shade_radius shade_damage shade_dot_dotTime shade_radius shade_damage shade_dot_dotTime shade_radius shade_kniff1",
+        "shade_damage * shade_damage shade_radius * shade_radius shade_dot_dotTime * shade_meister1",
+        "shade_radius shade_damage shade_dot_dotTime shade_radius shade_damage shade_dot_dotTime shade_radius shade_damage shade_wagnis1",
+        "bloom_pathWidth bloom_slow_slowTime bloom_leech bloom_pathWidth bloom_slow_slowTime bloom_leech bloom_pathWidth bloom_slow_slowTime bloom_kniff2",
+        "bloom_leech * bloom_leech bloom_slow_slowTime * bloom_slow_slowTime bloom_pathWidth * bloom_meister2",
+        "bloom_slow_slowTime bloom_leech bloom_pathWidth bloom_slow_slowTime bloom_leech bloom_pathWidth bloom_slow_slowTime bloom_leech bloom_wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -384,6 +567,153 @@
               "visual": {"embers": 1}
             }
           ]
+        },
+        {
+          "id": "wind",
+          "name": "Windpfad",
+          "text": "Bleib in Bewegung: Alle 5 m sammelst du eine Boee, hoechstens 5. Dein naechster Angriff verbraucht sie alle.",
+          "colour": [0.5, 0.95, 0.88],
+          "ranks": [
+            {
+              "id": "ronin_steam_moon.wind.1",
+              "name": "Windgeist",
+              "text": "Die Ruestung bringt {trigger.count} Boeen mit.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "effect", "effect": "gust", "count": 3}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_steam_moon.wind.2",
+              "requires": "ronin_steam_moon.wind.1",
+              "name": "Ewiger Wind",
+              "text": "In der Ruestung waechst jede Sekunde eine Boee nach, auch im Stehen.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "armor_beat", "effect": "gust", "count": 1, "every": 1}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_steam_moon.wind.3",
+              "requires": "ronin_steam_moon.wind.2",
+              "name": "Windschnitte",
+              "text": "Weichst du in der Ruestung aus, fliegen {trigger.count} Windklingen in alle Richtungen, je {trigger.damage} Schaden.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "armor_dodge", "effect": "volley", "count": 6, "damage": 14, "radius": 9}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "shade",
+          "name": "Schattenpfad",
+          "text": "Verborgene Schnitte oeffnen sich zusammen, sobald du kurz innehaeltst. Je mehr, desto staerker.",
+          "colour": [0.62, 0.3, 0.95],
+          "ranks": [
+            {
+              "id": "ronin_steam_moon.shade.1",
+              "name": "Schattengeist",
+              "text": "In der Ruestung legt jeder deiner Treffer einen verborgenen Schnitt mit {trigger.damage} Schaden.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "armor_hit", "effect": "sever", "damage": 6}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_steam_moon.shade.2",
+              "requires": "ronin_steam_moon.shade.1",
+              "name": "Durch die Schatten",
+              "text": "Weichst du in der Ruestung aus, schneidest du alle in {trigger.radius} m: {trigger.damage} Schaden, verborgen.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 450,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "armor_dodge", "effect": "sever", "damage": 16, "radius": 5}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_steam_moon.shade.3",
+              "requires": "ronin_steam_moon.shade.2",
+              "name": "Abschied des Geistes",
+              "text": "Endet die Ruestung, zieht der Geist eine letzte Klinge: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 460,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "armor_end", "effect": "burst", "damage": 45, "radius": 7}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "bloom",
+          "name": "Naturpfad",
+          "text": "Blueten umkreisen dich, hoechstens 8. Jede schwaecht einen Treffer ab, oder du schickst sie auf Gegner.",
+          "colour": [0.45, 0.92, 0.42],
+          "ranks": [
+            {
+              "id": "ronin_steam_moon.bloom.1",
+              "name": "Bluetenkleid",
+              "text": "Die Ruestung bringt {trigger.count} Blueten mit, die Treffer abschwaechen.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "effect", "effect": "petal", "count": 4}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_steam_moon.bloom.2",
+              "requires": "ronin_steam_moon.bloom.1",
+              "name": "Dornige Bluete",
+              "text": "Wer dich in der Ruestung aus der Naehe schlaegt, laesst eine neue Bluete wachsen.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 480,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "armor_struck", "effect": "petal", "count": 1}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_steam_moon.bloom.3",
+              "requires": "ronin_steam_moon.bloom.2",
+              "name": "Letzter Fruehling",
+              "text": "Endet die Ruestung, fliegen alle Blueten auf Gegner: {trigger.damage} Schaden je Treffer.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 490,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "armor_end", "effect": "scatter", "damage": 14, "seconds": 3.5}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
         }
       ],
       "facets": [
@@ -404,7 +734,25 @@
         {"id": "walk", "name": "Geist-Firn", "text": "+0,8 % Tempo beim Beschwoeren.", "add": {"stanceWalk": 0.008}},
         {"id": "kniff2", "name": "Kniff: Kaelte", "text": "+1 Schild.", "add": {"armor.shield": 1}},
         {"id": "meister2", "name": "Meisterschaft: Kaelte", "text": "+1 Schild, +0,05 s Dauer.", "add": {"armor.shield": 1, "armor.seconds": 0.05}},
-        {"id": "wagnis2", "name": "Tiefer Frost", "text": "+2 Schild, -0,3 % Tempo.", "add": {"armor.shield": 2, "armor.haste": -0.003}}
+        {"id": "wagnis2", "name": "Tiefer Frost", "text": "+2 Schild, -0,3 % Tempo.", "add": {"armor.shield": 2, "armor.haste": -0.003}},
+        {"id": "wind_dodge", "name": "Geist-Boee", "text": "+3 % schnelleres Ausweichen.", "add": {"armor.dodge": 0.03}},
+        {"id": "wind_cooldown", "name": "Geist-Sog", "text": "-0,1 s Abklingzeit.", "add": {"cooldown": -0.1}},
+        {"id": "wind_haste", "name": "Geist-Brise", "text": "+0,3 % Tempo.", "add": {"armor.haste": 0.003}},
+        {"id": "wind_kniff0", "name": "Kniff: Wind", "text": "+0,3 % Tempo, +6 % schnelleres Ausweichen.", "add": {"armor.haste": 0.003, "armor.dodge": 0.06}},
+        {"id": "wind_meister0", "name": "Meisterschaft: Wind", "text": "+0,6 % Tempo, -0,2 s Abklingzeit.", "add": {"armor.haste": 0.006, "cooldown": -0.2}},
+        {"id": "wind_wagnis0", "name": "Sturmbote", "text": "+1,2 % Tempo, -1 Schild.", "add": {"armor.haste": 0.012, "armor.shield": -1}},
+        {"id": "shade_seconds", "name": "Geist-Schatten", "text": "+0,04 s Dauer.", "add": {"armor.seconds": 0.04}},
+        {"id": "shade_haste_dodge", "name": "Geist-Dunkel", "text": "+0,2 % Tempo, +2 % schnelleres Ausweichen.", "add": {"armor.haste": 0.002, "armor.dodge": 0.02}},
+        {"id": "shade_shield", "name": "Geist-Nacht", "text": "+0,5 Schild.", "add": {"armor.shield": 0.5}},
+        {"id": "shade_kniff1", "name": "Kniff: Schatten", "text": "+0,08 s Dauer, +0,5 Schild.", "add": {"armor.seconds": 0.08, "armor.shield": 0.5}},
+        {"id": "shade_meister1", "name": "Meisterschaft: Schatten", "text": "+0,1 s Dauer, +4 % schnelleres Ausweichen.", "add": {"armor.seconds": 0.1, "armor.dodge": 0.04}},
+        {"id": "shade_wagnis1", "name": "Finsternis", "text": "+0,25 s Dauer, +0,2 s Abklingzeit.", "add": {"armor.seconds": 0.25, "cooldown": 0.2}},
+        {"id": "bloom_walk", "name": "Geist-Knospe", "text": "+0,8 % Tempo beim Beschwoeren.", "add": {"stanceWalk": 0.008}},
+        {"id": "bloom_shield_dodge", "name": "Geist-Ranke", "text": "+0,4 Schild, +2 % schnelleres Ausweichen.", "add": {"armor.shield": 0.4, "armor.dodge": 0.02}},
+        {"id": "bloom_shield_seconds", "name": "Geist-Dorn", "text": "+0,4 Schild, +0,02 s Dauer.", "add": {"armor.shield": 0.4, "armor.seconds": 0.02}},
+        {"id": "bloom_kniff2", "name": "Kniff: Natur", "text": "+1 Schild.", "add": {"armor.shield": 1}},
+        {"id": "bloom_meister2", "name": "Meisterschaft: Natur", "text": "+1 Schild, +0,05 s Dauer.", "add": {"armor.shield": 1, "armor.seconds": 0.05}},
+        {"id": "bloom_wagnis2", "name": "Wildwuchs", "text": "+2 Schild, -0,3 % Tempo.", "add": {"armor.shield": 2, "armor.haste": -0.003}}
       ],
       "web": [
         "dodge cooldown haste dodge cooldown haste dodge cooldown kniff0",
@@ -415,9 +763,27 @@
         "haste_dodge shield seconds haste_dodge shield seconds haste_dodge shield wagnis1",
         "walk shield_dodge shield_seconds walk shield_dodge shield_seconds walk shield_dodge kniff2",
         "shield_seconds * shield_seconds shield_dodge * shield_dodge walk * meister2",
-        "shield_dodge shield_seconds walk shield_dodge shield_seconds walk shield_dodge shield_seconds wagnis2"
+        "shield_dodge shield_seconds walk shield_dodge shield_seconds walk shield_dodge shield_seconds wagnis2",
+        "wind_dodge wind_cooldown wind_haste wind_dodge wind_cooldown wind_haste wind_dodge wind_cooldown wind_kniff0",
+        "wind_haste * wind_haste wind_cooldown * wind_cooldown wind_dodge * wind_meister0",
+        "wind_cooldown wind_haste wind_dodge wind_cooldown wind_haste wind_dodge wind_cooldown wind_haste wind_wagnis0",
+        "shade_seconds shade_haste_dodge shade_shield shade_seconds shade_haste_dodge shade_shield shade_seconds shade_haste_dodge shade_kniff1",
+        "shade_shield * shade_shield shade_haste_dodge * shade_haste_dodge shade_seconds * shade_meister1",
+        "shade_haste_dodge shade_shield shade_seconds shade_haste_dodge shade_shield shade_seconds shade_haste_dodge shade_shield shade_wagnis1",
+        "bloom_walk bloom_shield_dodge bloom_shield_seconds bloom_walk bloom_shield_dodge bloom_shield_seconds bloom_walk bloom_shield_dodge bloom_kniff2",
+        "bloom_shield_seconds * bloom_shield_seconds bloom_shield_dodge * bloom_shield_dodge bloom_walk * bloom_meister2",
+        "bloom_shield_dodge bloom_shield_seconds bloom_walk bloom_shield_dodge bloom_shield_seconds bloom_walk bloom_shield_dodge bloom_shield_seconds bloom_wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -608,6 +974,154 @@
               "visual": {"embers": 1}
             }
           ]
+        },
+        {
+          "id": "wind",
+          "name": "Windpfad",
+          "text": "Bleib in Bewegung: Alle 5 m sammelst du eine Boee, hoechstens 5. Dein naechster Angriff verbraucht sie alle.",
+          "colour": [0.5, 0.95, 0.88],
+          "ranks": [
+            {
+              "id": "ronin_iron_stance.wind.1",
+              "name": "Gegenwind",
+              "text": "Eine Parade fuellt deine Boeen auf.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "warded", "effect": "gust", "count": 5}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_iron_stance.wind.2",
+              "requires": "ronin_iron_stance.wind.1",
+              "name": "Ruhe vor dem Sturm",
+              "text": "Gesammelte Boeen staerken die Druckwelle: 8 % mehr Schaden je Boee.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "add", "stat": "gale", "value": 0.08}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_iron_stance.wind.3",
+              "requires": "ronin_iron_stance.wind.2",
+              "name": "Rueckenwind",
+              "text": "Nach einer Parade laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller, und die uebrigen Faehigkeiten sind 1,5 s frueher bereit.",
+              "category": "movement",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "warded", "effect": "haste", "amount": 0.35, "seconds": 4},
+                {"op": "trigger", "on": "warded", "effect": "quicken", "seconds": 1.5}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "shade",
+          "name": "Schattenpfad",
+          "text": "Verborgene Schnitte oeffnen sich zusammen, sobald du kurz innehaeltst. Je mehr, desto staerker.",
+          "colour": [0.62, 0.3, 0.95],
+          "ranks": [
+            {
+              "id": "ronin_iron_stance.shade.1",
+              "name": "Gegenschatten",
+              "text": "Eine Parade schneidet alle in {trigger.radius} m: {trigger.damage} Schaden, verborgen, bis du innehaeltst.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "warded", "effect": "sever", "damage": 30, "radius": 6}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_iron_stance.shade.2",
+              "requires": "ronin_iron_stance.shade.1",
+              "name": "Stille Klinge",
+              "text": "Jeder Gegner, dessen Schnitte sich oeffnen, verkuerzt die Abklingzeit um {trigger.seconds} s.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 450,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "severed", "effect": "refund", "seconds": 0.6}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_iron_stance.shade.3",
+              "requires": "ronin_iron_stance.shade.2",
+              "name": "Aus dem Schatten",
+              "text": "Nach einer Parade machst du {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 460,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "warded", "effect": "empower", "amount": 0.25, "seconds": 5}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "bloom",
+          "name": "Naturpfad",
+          "text": "Blueten umkreisen dich, hoechstens 8. Jede schwaecht einen Treffer ab, oder du schickst sie auf Gegner.",
+          "colour": [0.45, 0.92, 0.42],
+          "ranks": [
+            {
+              "id": "ronin_iron_stance.bloom.1",
+              "name": "Bluetenwacht",
+              "text": "Eine Parade laesst {trigger.count} Blueten wachsen.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "warded", "effect": "petal", "count": 4}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_iron_stance.bloom.2",
+              "requires": "ronin_iron_stance.bloom.1",
+              "name": "Duft des Lebens",
+              "text": "Faengt eine Bluete einen Treffer ab, heilt sie alle in {trigger.radius} m um {trigger.heal}.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 480,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "petal_lost", "effect": "mend", "heal": 5, "radius": 8}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_iron_stance.bloom.3",
+              "requires": "ronin_iron_stance.bloom.2",
+              "name": "Rosensturm",
+              "text": "Die Parade schickt alle Blueten auf Gegner: {trigger.damage} Schaden je Treffer.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 490,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "warded", "effect": "scatter", "damage": 14, "seconds": 3.5}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
         }
       ],
       "facets": [
@@ -628,7 +1142,25 @@
         {"id": "wagnis1", "name": "Weissglut", "text": "+1,2 Schaden, +0,24 s Abklingzeit.", "add": {"damage": 1.2, "cooldown": 0.24}},
         {"id": "kniff2", "name": "Kniff: Kaelte", "text": "+0,04 s laengere Haltung, +0,5 Schild.", "add": {"guardTime": 0.04, "shield": 0.5}},
         {"id": "meister2", "name": "Meisterschaft: Kaelte", "text": "+1 Schild, +3 % Verlangsamung, +0,2 s laenger verlangsamt.", "add": {"shield": 1.0, "slow": 0.03, "slowTime": 0.2}},
-        {"id": "wagnis2", "name": "Tiefer Frost", "text": "+2 Schild, -0,75 Schaden.", "add": {"shield": 2.0, "damage": -0.75}}
+        {"id": "wagnis2", "name": "Tiefer Frost", "text": "+2 Schild, -0,75 Schaden.", "add": {"shield": 2.0, "damage": -0.75}},
+        {"id": "wind_stanceWalk", "name": "Ruhe-Boee", "text": "+1 % Tempo in der Haltung.", "add": {"stanceWalk": 0.01}},
+        {"id": "wind_knockback", "name": "Ruhe-Sog", "text": "+0,06 m Rueckstoss.", "add": {"knockback": 0.06}},
+        {"id": "wind_cooldown", "name": "Ruhe-Brise", "text": "-0,12 s Abklingzeit.", "add": {"cooldown": -0.12}},
+        {"id": "wind_kniff0", "name": "Kniff: Wind", "text": "+2 % Tempo in der Haltung, -0,12 s Abklingzeit.", "add": {"stanceWalk": 0.02, "cooldown": -0.12}},
+        {"id": "wind_meister0", "name": "Meisterschaft: Wind", "text": "-0,24 s Abklingzeit, +0,12 m Rueckstoss.", "add": {"cooldown": -0.24, "knockback": 0.12}},
+        {"id": "wind_wagnis0", "name": "Sturmbote", "text": "-0,48 s Abklingzeit, -0,75 Schaden.", "add": {"cooldown": -0.48, "damage": -0.75}},
+        {"id": "shade_dot_dotTime", "name": "Ruhe-Schatten", "text": "+0,2 Verbrennung je s, +0,3 s laengere Verbrennung.", "add": {"dot": 0.2, "dotTime": 0.3}},
+        {"id": "shade_radius", "name": "Ruhe-Dunkel", "text": "+0,03 m Umkreis.", "add": {"radius": 0.03}},
+        {"id": "shade_damage", "name": "Ruhe-Nacht", "text": "+0,3 Schaden.", "add": {"damage": 0.3}},
+        {"id": "shade_kniff1", "name": "Kniff: Schatten", "text": "+0,4 Verbrennung je s, +0,6 s laengere Verbrennung, +0,3 Schaden.", "add": {"dot": 0.4, "dotTime": 0.6, "damage": 0.3}},
+        {"id": "shade_meister1", "name": "Meisterschaft: Schatten", "text": "+0,6 Schaden, +0,06 m Umkreis.", "add": {"damage": 0.6, "radius": 0.06}},
+        {"id": "shade_wagnis1", "name": "Finsternis", "text": "+1,2 Schaden, +0,24 s Abklingzeit.", "add": {"damage": 1.2, "cooldown": 0.24}},
+        {"id": "bloom_guardTime", "name": "Ruhe-Knospe", "text": "+0,02 s laengere Haltung.", "add": {"guardTime": 0.02}},
+        {"id": "bloom_slow_slowTime", "name": "Ruhe-Ranke", "text": "+1,5 % Verlangsamung, +0,1 s laenger verlangsamt.", "add": {"slow": 0.015, "slowTime": 0.1}},
+        {"id": "bloom_shield", "name": "Ruhe-Dorn", "text": "+0,5 Schild.", "add": {"shield": 0.5}},
+        {"id": "bloom_kniff2", "name": "Kniff: Natur", "text": "+0,04 s laengere Haltung, +0,5 Schild.", "add": {"guardTime": 0.04, "shield": 0.5}},
+        {"id": "bloom_meister2", "name": "Meisterschaft: Natur", "text": "+1 Schild, +3 % Verlangsamung, +0,2 s laenger verlangsamt.", "add": {"shield": 1.0, "slow": 0.03, "slowTime": 0.2}},
+        {"id": "bloom_wagnis2", "name": "Wildwuchs", "text": "+2 Schild, -0,75 Schaden.", "add": {"shield": 2.0, "damage": -0.75}}
       ],
       "web": [
         "stanceWalk knockback cooldown stanceWalk knockback cooldown stanceWalk knockback kniff0",
@@ -639,9 +1171,27 @@
         "radius damage dot_dotTime radius damage dot_dotTime radius damage wagnis1",
         "guardTime slow_slowTime shield guardTime slow_slowTime shield guardTime slow_slowTime kniff2",
         "shield * shield slow_slowTime * slow_slowTime guardTime * meister2",
-        "slow_slowTime shield guardTime slow_slowTime shield guardTime slow_slowTime shield wagnis2"
+        "slow_slowTime shield guardTime slow_slowTime shield guardTime slow_slowTime shield wagnis2",
+        "wind_stanceWalk wind_knockback wind_cooldown wind_stanceWalk wind_knockback wind_cooldown wind_stanceWalk wind_knockback wind_kniff0",
+        "wind_cooldown * wind_cooldown wind_knockback * wind_knockback wind_stanceWalk * wind_meister0",
+        "wind_knockback wind_cooldown wind_stanceWalk wind_knockback wind_cooldown wind_stanceWalk wind_knockback wind_cooldown wind_wagnis0",
+        "shade_dot_dotTime shade_radius shade_damage shade_dot_dotTime shade_radius shade_damage shade_dot_dotTime shade_radius shade_kniff1",
+        "shade_damage * shade_damage shade_radius * shade_radius shade_dot_dotTime * shade_meister1",
+        "shade_radius shade_damage shade_dot_dotTime shade_radius shade_damage shade_dot_dotTime shade_radius shade_damage shade_wagnis1",
+        "bloom_guardTime bloom_slow_slowTime bloom_shield bloom_guardTime bloom_slow_slowTime bloom_shield bloom_guardTime bloom_slow_slowTime bloom_kniff2",
+        "bloom_shield * bloom_shield bloom_slow_slowTime * bloom_slow_slowTime bloom_guardTime * bloom_meister2",
+        "bloom_slow_slowTime bloom_shield bloom_guardTime bloom_slow_slowTime bloom_shield bloom_guardTime bloom_slow_slowTime bloom_shield bloom_wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -831,6 +1381,153 @@
               "visual": {"embers": 1}
             }
           ]
+        },
+        {
+          "id": "wind",
+          "name": "Windpfad",
+          "text": "Bleib in Bewegung: Alle 5 m sammelst du eine Boee, hoechstens 5. Dein naechster Angriff verbraucht sie alle.",
+          "colour": [0.5, 0.95, 0.88],
+          "ranks": [
+            {
+              "id": "ronin_cloud_path.wind.1",
+              "name": "Boeenschnitt",
+              "text": "Jede Boee macht den Sturmschnitt 12 % staerker.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "add", "stat": "gale", "value": 0.12}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_cloud_path.wind.2",
+              "requires": "ronin_cloud_path.wind.1",
+              "name": "Im Wind reiten",
+              "text": "Jeder Gegner im Weg gibt dir eine Boee zurueck, hoechstens 5.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "gust", "count": 1, "limit": 5}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_cloud_path.wind.3",
+              "requires": "ronin_cloud_path.wind.2",
+              "name": "Orkan",
+              "text": "Mit 5 Boeen ist der Sturmschnitt {trigger.seconds} s frueher wieder bereit.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "gale", "effect": "refund", "full": true, "seconds": 4}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "shade",
+          "name": "Schattenpfad",
+          "text": "Verborgene Schnitte oeffnen sich zusammen, sobald du kurz innehaeltst. Je mehr, desto staerker.",
+          "colour": [0.62, 0.3, 0.95],
+          "ranks": [
+            {
+              "id": "ronin_cloud_path.shade.1",
+              "name": "Verborgener Weg",
+              "text": "Jeder Durchschnittene traegt einen verborgenen Schnitt mit {trigger.damage} Schaden.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "sever", "damage": 20}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_cloud_path.shade.2",
+              "requires": "ronin_cloud_path.shade.1",
+              "name": "Schattenspur",
+              "text": "Am Ziel schneidest du alle in {trigger.radius} m: {trigger.damage} Schaden, verborgen.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 450,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "sever", "damage": 16, "radius": 5}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_cloud_path.shade.3",
+              "requires": "ronin_cloud_path.shade.2",
+              "name": "Atem der Nacht",
+              "text": "Jeder Gegner, dessen Schnitte sich oeffnen, macht die uebrigen Faehigkeiten {trigger.seconds} s frueher bereit.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 460,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "severed", "effect": "quicken", "seconds": 0.4}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "bloom",
+          "name": "Naturpfad",
+          "text": "Blueten umkreisen dich, hoechstens 8. Jede schwaecht einen Treffer ab, oder du schickst sie auf Gegner.",
+          "colour": [0.45, 0.92, 0.42],
+          "ranks": [
+            {
+              "id": "ronin_cloud_path.bloom.1",
+              "name": "Bluetenweg",
+              "text": "Alle {trigger.every} m waechst eine Bluete um dich.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "travel", "effect": "petal", "count": 1, "every": 3}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_cloud_path.bloom.2",
+              "requires": "ronin_cloud_path.bloom.1",
+              "name": "Fallende Blueten",
+              "text": "Am Ziel fliegen alle Blueten auf Gegner: {trigger.damage} Schaden je Treffer.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 480,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "scatter", "damage": 12, "seconds": 3}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_cloud_path.bloom.3",
+              "requires": "ronin_cloud_path.bloom.2",
+              "name": "Gruener Pfad",
+              "text": "Am Ziel heilst du alle in {trigger.radius} m um {trigger.heal}.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 490,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "mend", "heal": 14, "radius": 8}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
         }
       ],
       "facets": [
@@ -851,7 +1548,25 @@
         {"id": "wagnis1", "name": "Weissglut", "text": "+0,8 Schaden, +0,16 s Abklingzeit.", "add": {"damage": 0.8, "cooldown": 0.16}},
         {"id": "kniff2", "name": "Kniff: Kaelte", "text": "+10 % Bedrohung, +1 % Lebensraub.", "add": {"threat": 0.1, "leech": 0.01}},
         {"id": "meister2", "name": "Meisterschaft: Kaelte", "text": "+2 % Lebensraub, +3 % Verlangsamung, +0,2 s laenger verlangsamt.", "add": {"leech": 0.02, "slow": 0.03, "slowTime": 0.2}},
-        {"id": "wagnis2", "name": "Tiefer Frost", "text": "+4 % Lebensraub, -0,5 Schaden.", "add": {"leech": 0.04, "damage": -0.5}}
+        {"id": "wagnis2", "name": "Tiefer Frost", "text": "+4 % Lebensraub, -0,5 Schaden.", "add": {"leech": 0.04, "damage": -0.5}},
+        {"id": "wind_knockback", "name": "Pfad-Boee", "text": "+0,05 m Rueckstoss.", "add": {"knockback": 0.05}},
+        {"id": "wind_cooldown", "name": "Pfad-Sog", "text": "-0,08 s Abklingzeit.", "add": {"cooldown": -0.08}},
+        {"id": "wind_distance", "name": "Pfad-Brise", "text": "+0,3 Schaden.", "add": {"damage": 0.3}},
+        {"id": "wind_kniff0", "name": "Kniff: Wind", "text": "+0,3 Schaden, +0,1 m Rueckstoss.", "add": {"damage": 0.3, "knockback": 0.1}},
+        {"id": "wind_meister0", "name": "Meisterschaft: Wind", "text": "+0,3 Schaden, -0,16 s Abklingzeit.", "add": {"damage": 0.3, "cooldown": -0.16}},
+        {"id": "wind_wagnis0", "name": "Sturmbote", "text": "+0,3 Schaden.", "add": {"damage": 0.3}},
+        {"id": "shade_dot_dotTime", "name": "Pfad-Schatten", "text": "+0,2 Verbrennung je s, +0,3 s laengere Verbrennung.", "add": {"dot": 0.2, "dotTime": 0.3}},
+        {"id": "shade_pathWidth", "name": "Pfad-Dunkel", "text": "+0,02 m breiterer Weg.", "add": {"pathWidth": 0.02}},
+        {"id": "shade_damage", "name": "Pfad-Nacht", "text": "+0,2 Schaden.", "add": {"damage": 0.2}},
+        {"id": "shade_kniff1", "name": "Kniff: Schatten", "text": "+0,4 Verbrennung je s, +0,6 s laengere Verbrennung, +0,2 Schaden.", "add": {"dot": 0.4, "dotTime": 0.6, "damage": 0.2}},
+        {"id": "shade_meister1", "name": "Meisterschaft: Schatten", "text": "+0,4 Schaden, +0,04 m breiterer Weg.", "add": {"damage": 0.4, "pathWidth": 0.04}},
+        {"id": "shade_wagnis1", "name": "Finsternis", "text": "+0,8 Schaden, +0,16 s Abklingzeit.", "add": {"damage": 0.8, "cooldown": 0.16}},
+        {"id": "bloom_threat", "name": "Pfad-Knospe", "text": "+5 % Bedrohung.", "add": {"threat": 0.05}},
+        {"id": "bloom_slow_slowTime", "name": "Pfad-Ranke", "text": "+1,5 % Verlangsamung, +0,1 s laenger verlangsamt.", "add": {"slow": 0.015, "slowTime": 0.1}},
+        {"id": "bloom_leech", "name": "Pfad-Dorn", "text": "+1 % Lebensraub.", "add": {"leech": 0.01}},
+        {"id": "bloom_kniff2", "name": "Kniff: Natur", "text": "+10 % Bedrohung, +1 % Lebensraub.", "add": {"threat": 0.1, "leech": 0.01}},
+        {"id": "bloom_meister2", "name": "Meisterschaft: Natur", "text": "+2 % Lebensraub, +3 % Verlangsamung, +0,2 s laenger verlangsamt.", "add": {"leech": 0.02, "slow": 0.03, "slowTime": 0.2}},
+        {"id": "bloom_wagnis2", "name": "Wildwuchs", "text": "+4 % Lebensraub, -0,5 Schaden.", "add": {"leech": 0.04, "damage": -0.5}}
       ],
       "web": [
         "knockback cooldown distance knockback cooldown distance knockback cooldown kniff0",
@@ -862,9 +1577,27 @@
         "pathWidth damage dot_dotTime pathWidth damage dot_dotTime pathWidth damage wagnis1",
         "threat slow_slowTime leech threat slow_slowTime leech threat slow_slowTime kniff2",
         "leech * leech slow_slowTime * slow_slowTime threat * meister2",
-        "slow_slowTime leech threat slow_slowTime leech threat slow_slowTime leech wagnis2"
+        "slow_slowTime leech threat slow_slowTime leech threat slow_slowTime leech wagnis2",
+        "wind_knockback wind_cooldown wind_distance wind_knockback wind_cooldown wind_distance wind_knockback wind_cooldown wind_kniff0",
+        "wind_distance * wind_distance wind_cooldown * wind_cooldown wind_knockback * wind_meister0",
+        "wind_cooldown wind_distance wind_knockback wind_cooldown wind_distance wind_knockback wind_cooldown wind_distance wind_wagnis0",
+        "shade_dot_dotTime shade_pathWidth shade_damage shade_dot_dotTime shade_pathWidth shade_damage shade_dot_dotTime shade_pathWidth shade_kniff1",
+        "shade_damage * shade_damage shade_pathWidth * shade_pathWidth shade_dot_dotTime * shade_meister1",
+        "shade_pathWidth shade_damage shade_dot_dotTime shade_pathWidth shade_damage shade_dot_dotTime shade_pathWidth shade_damage shade_wagnis1",
+        "bloom_threat bloom_slow_slowTime bloom_leech bloom_threat bloom_slow_slowTime bloom_leech bloom_threat bloom_slow_slowTime bloom_kniff2",
+        "bloom_leech * bloom_leech bloom_slow_slowTime * bloom_slow_slowTime bloom_threat * bloom_meister2",
+        "bloom_slow_slowTime bloom_leech bloom_threat bloom_slow_slowTime bloom_leech bloom_threat bloom_slow_slowTime bloom_leech bloom_wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -1053,6 +1786,153 @@
               "visual": {"embers": 1}
             }
           ]
+        },
+        {
+          "id": "wind",
+          "name": "Windpfad",
+          "text": "Bleib in Bewegung: Alle 5 m sammelst du eine Boee, hoechstens 5. Dein naechster Angriff verbraucht sie alle.",
+          "colour": [0.5, 0.95, 0.88],
+          "ranks": [
+            {
+              "id": "ronin_sky_seal.wind.1",
+              "name": "Himmelswind",
+              "text": "Jede Boee macht alle Hiebe 12 % staerker.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "add", "stat": "gale", "value": 0.12}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_sky_seal.wind.2",
+              "requires": "ronin_sky_seal.wind.1",
+              "name": "Sog der Hoehe",
+              "text": "Beim Absprung ziehen deine Boeen Gegner aus {trigger.radius} m unter dich.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "gale", "effect": "pull", "amount": 5, "radius": 9}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_sky_seal.wind.3",
+              "requires": "ronin_sky_seal.wind.2",
+              "name": "Tausend Klingen",
+              "text": "Mit 5 Boeen fliegen am Ende {trigger.count} Windklingen in alle Richtungen, je {trigger.damage} Schaden.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "gale", "effect": "volley", "full": true, "count": 12, "damage": 24, "radius": 12, "later": 2}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "shade",
+          "name": "Schattenpfad",
+          "text": "Verborgene Schnitte oeffnen sich zusammen, sobald du kurz innehaeltst. Je mehr, desto staerker.",
+          "colour": [0.62, 0.3, 0.95],
+          "ranks": [
+            {
+              "id": "ronin_sky_seal.shade.1",
+              "name": "Zehn Schatten",
+              "text": "Jeder Hieb legt einen verborgenen Schnitt mit {trigger.damage} Schaden.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "sever", "damage": 3.5}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_sky_seal.shade.2",
+              "requires": "ronin_sky_seal.shade.1",
+              "name": "Schwarzer Himmel",
+              "text": "Oeffnen sich Schnitte, trifft es auch die Umgebung: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 450,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "severed", "effect": "burst", "damage": 16, "radius": 3.5}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "ronin_sky_seal.shade.3",
+              "requires": "ronin_sky_seal.shade.2",
+              "name": "Letztes Schweigen",
+              "text": "Der Schluss schneidet alle in {trigger.radius} m: {trigger.damage} Schaden. Steck die Klinge weg, dann bricht er auf.",
+              "category": "damage",
+              "phase": "effect",
+              "priority": 460,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "sever", "damage": 60, "radius": 9}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "bloom",
+          "name": "Naturpfad",
+          "text": "Blueten umkreisen dich, hoechstens 8. Jede schwaecht einen Treffer ab, oder du schickst sie auf Gegner.",
+          "colour": [0.45, 0.92, 0.42],
+          "ranks": [
+            {
+              "id": "ronin_sky_seal.bloom.1",
+              "name": "Bluetenregen",
+              "text": "Jeder Hieb laesst eine Bluete wachsen, hoechstens 8.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "pulse", "effect": "petal", "count": 1}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_sky_seal.bloom.2",
+              "requires": "ronin_sky_seal.bloom.1",
+              "name": "Tausend Blueten",
+              "text": "Am Ende fliegen alle Blueten auf Gegner: {trigger.damage} Schaden je Treffer.",
+              "category": "projectile",
+              "phase": "effect",
+              "priority": 480,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "scatter", "damage": 20, "seconds": 4}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "ronin_sky_seal.bloom.3",
+              "requires": "ronin_sky_seal.bloom.2",
+              "name": "Bluehende Wiese",
+              "text": "Wo du landest, blueht {ground.life} s lang der Boden und heilt {ground.heal} je Takt.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 490,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "aura", "life": 6, "radius": 5, "tick": 1, "heal": 6}}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
         }
       ],
       "facets": [
@@ -1073,7 +1953,25 @@
         {"id": "wagnis1", "name": "Weissglut", "text": "+0,2 Schaden, +0,5 s Abklingzeit.", "add": {"damage": 0.2, "cooldown": 0.5}},
         {"id": "kniff2", "name": "Kniff: Kaelte", "text": "+3 % Verlangsamung, +0,2 s laenger verlangsamt, +5 % Bedrohung.", "add": {"slow": 0.03, "slowTime": 0.2, "threat": 0.05}},
         {"id": "meister2", "name": "Meisterschaft: Kaelte", "text": "+10 % Bedrohung, +1,2 % Lebensraub.", "add": {"threat": 0.1, "leech": 0.012}},
-        {"id": "wagnis2", "name": "Tiefer Frost", "text": "+20 % Bedrohung, -0,125 Schaden.", "add": {"threat": 0.2, "damage": -0.125}}
+        {"id": "wagnis2", "name": "Tiefer Frost", "text": "+20 % Bedrohung, -0,125 Schaden.", "add": {"threat": 0.2, "damage": -0.125}},
+        {"id": "wind_knockback", "name": "Siegel-Boee", "text": "+0,01 m Rueckstoss.", "add": {"knockback": 0.01}},
+        {"id": "wind_radius", "name": "Siegel-Sog", "text": "+0,04 m Umkreis.", "add": {"radius": 0.04}},
+        {"id": "wind_cooldown", "name": "Siegel-Brise", "text": "-0,25 s Abklingzeit.", "add": {"cooldown": -0.25}},
+        {"id": "wind_kniff0", "name": "Kniff: Wind", "text": "+0,02 m Rueckstoss, -0,25 s Abklingzeit.", "add": {"knockback": 0.02, "cooldown": -0.25}},
+        {"id": "wind_meister0", "name": "Meisterschaft: Wind", "text": "-0,5 s Abklingzeit, +0,08 m Umkreis.", "add": {"cooldown": -0.5, "radius": 0.08}},
+        {"id": "wind_wagnis0", "name": "Sturmbote", "text": "-1 s Abklingzeit, -0,125 Schaden.", "add": {"cooldown": -1.0, "damage": -0.125}},
+        {"id": "shade_dot_dotTime", "name": "Siegel-Schatten", "text": "+0,2 Verbrennung je s, +0,3 s laengere Verbrennung.", "add": {"dot": 0.2, "dotTime": 0.3}},
+        {"id": "shade_execute_threshold", "name": "Siegel-Dunkel", "text": "+2 % Gnadenstoss-Schaden, +1,5 % hoehere Gnadenstoss-Schwelle.", "add": {"execute": 0.02, "threshold": 0.015}},
+        {"id": "shade_damage", "name": "Siegel-Nacht", "text": "+0,05 Schaden.", "add": {"damage": 0.05}},
+        {"id": "shade_kniff1", "name": "Kniff: Schatten", "text": "+0,4 Verbrennung je s, +0,6 s laengere Verbrennung, +0,05 Schaden.", "add": {"dot": 0.4, "dotTime": 0.6, "damage": 0.05}},
+        {"id": "shade_meister1", "name": "Meisterschaft: Schatten", "text": "+0,1 Schaden, +4 % Gnadenstoss-Schaden, +3 % hoehere Gnadenstoss-Schwelle.", "add": {"damage": 0.1, "execute": 0.04, "threshold": 0.03}},
+        {"id": "shade_wagnis1", "name": "Finsternis", "text": "+0,2 Schaden, +0,5 s Abklingzeit.", "add": {"damage": 0.2, "cooldown": 0.5}},
+        {"id": "bloom_slow_slowTime", "name": "Siegel-Knospe", "text": "+1,5 % Verlangsamung, +0,1 s laenger verlangsamt.", "add": {"slow": 0.015, "slowTime": 0.1}},
+        {"id": "bloom_leech", "name": "Siegel-Ranke", "text": "+0,6 % Lebensraub.", "add": {"leech": 0.006}},
+        {"id": "bloom_threat", "name": "Siegel-Dorn", "text": "+5 % Bedrohung.", "add": {"threat": 0.05}},
+        {"id": "bloom_kniff2", "name": "Kniff: Natur", "text": "+3 % Verlangsamung, +0,2 s laenger verlangsamt, +5 % Bedrohung.", "add": {"slow": 0.03, "slowTime": 0.2, "threat": 0.05}},
+        {"id": "bloom_meister2", "name": "Meisterschaft: Natur", "text": "+10 % Bedrohung, +1,2 % Lebensraub.", "add": {"threat": 0.1, "leech": 0.012}},
+        {"id": "bloom_wagnis2", "name": "Wildwuchs", "text": "+20 % Bedrohung, -0,125 Schaden.", "add": {"threat": 0.2, "damage": -0.125}}
       ],
       "web": [
         "knockback radius cooldown knockback radius cooldown knockback radius kniff0",
@@ -1084,9 +1982,27 @@
         "execute_threshold damage dot_dotTime execute_threshold damage dot_dotTime execute_threshold damage wagnis1",
         "slow_slowTime leech threat slow_slowTime leech threat slow_slowTime leech kniff2",
         "threat * threat leech * leech slow_slowTime * meister2",
-        "leech threat slow_slowTime leech threat slow_slowTime leech threat wagnis2"
+        "leech threat slow_slowTime leech threat slow_slowTime leech threat wagnis2",
+        "wind_knockback wind_radius wind_cooldown wind_knockback wind_radius wind_cooldown wind_knockback wind_radius wind_kniff0",
+        "wind_cooldown * wind_cooldown wind_radius * wind_radius wind_knockback * wind_meister0",
+        "wind_radius wind_cooldown wind_knockback wind_radius wind_cooldown wind_knockback wind_radius wind_cooldown wind_wagnis0",
+        "shade_dot_dotTime shade_execute_threshold shade_damage shade_dot_dotTime shade_execute_threshold shade_damage shade_dot_dotTime shade_execute_threshold shade_kniff1",
+        "shade_damage * shade_damage shade_execute_threshold * shade_execute_threshold shade_dot_dotTime * shade_meister1",
+        "shade_execute_threshold shade_damage shade_dot_dotTime shade_execute_threshold shade_damage shade_dot_dotTime shade_execute_threshold shade_damage shade_wagnis1",
+        "bloom_slow_slowTime bloom_leech bloom_threat bloom_slow_slowTime bloom_leech bloom_threat bloom_slow_slowTime bloom_leech bloom_kniff2",
+        "bloom_threat * bloom_threat bloom_leech * bloom_leech bloom_slow_slowTime * bloom_meister2",
+        "bloom_leech bloom_threat bloom_slow_slowTime bloom_leech bloom_threat bloom_slow_slowTime bloom_leech bloom_threat bloom_wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",

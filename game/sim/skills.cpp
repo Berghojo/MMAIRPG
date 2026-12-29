@@ -533,6 +533,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
     tickRemedies(a, dt);
     tickBulwark(a, dt);
     tickBlade(a, dt);
+    tickElements(a, dt);
     f.parried = false;
     if (f.heatTime > 0 && (f.heatTime -= dt) <= 0) f.heatTime = 0, queueBlast(a, 0);
     f.markTime = std::max(0.0f, f.markTime - dt);

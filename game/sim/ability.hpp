@@ -45,7 +45,9 @@ enum class MotionMode : uint8_t { Lunge, Strafe, Backstep, Dash, Leap, Teleport,
     Grapple,  // a hook on a rope: pulls the body to whatever it bites into, up onto a roof if there is one
 };
 
-constexpr int EVOLUTION_DIRECTIONS = 3;
+constexpr int EVOLUTION_DIRECTIONS = 6;
+/** Every ability has at least these paths; the elemental ones behind them come class by class. */
+constexpr int FIRST_DIRECTIONS = 3;
 constexpr int EVOLUTION_RANKS = 3;
 
 constexpr int SPOKES_PER_DIRECTION = 3;
@@ -321,6 +323,9 @@ enum class TriggerEvent : uint8_t {
     Saved,     // the ability's grace kept somebody alive
     Pulse,
     Slammed,
+    Gale,       // the ability spends the gusts its hero has gathered; the more there were, the stronger the answer
+    Severed,    // the hidden cuts on a body open
+    PetalLost,  // a petal has softened a blow
 };
 
 enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower, Strike, Advance, Quicken, Mark,
@@ -353,6 +358,10 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     Weaken,
     Bond,
     Undying,
+    Gust,     // `count` gusts of wind
+    Sever,    // a hidden cut on the subject or on everyone in `radius`; all open together once their hero pauses
+    Petal,    // `count` petals circle the hero
+    Scatter,  // every petal flies at an enemy for `damage`, for `seconds`
 };
 
 /** One evolved behaviour: what happens (`effect`) when (`on`). `depth` is how many generations of evolved effects it still
@@ -492,6 +501,7 @@ struct SkillDef {
     ArmorRule armor;
     StoreRule store;
     float slam = 0;
+    float gale = 0;                      // share of further damage for every gust it spends; whoever owns such an ability gathers them
     bool burns = false;                  // its damage over time is fire, not a wound
     float stanceWalk = 0;                // share of the running speed the player keeps while holding still otherwise
 

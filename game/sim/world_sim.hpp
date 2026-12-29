@@ -102,6 +102,9 @@ struct Hurl {
     bool active() const { return by != 0; }
 };
 
+constexpr int MAX_GUSTS = 5, MAX_CUTS = 12, MAX_PETALS = 8;
+constexpr float GUST_HASTE = 0.03f, CALM_OPENS_CUTS = 0.9f, PETAL_SOFTENS = 0.35f;
+
 struct SkillEffects {
     float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
     float shield = 0, shieldTime = 0;   // absorbs damage before health
@@ -206,13 +209,28 @@ struct SkillEffects {
     float bondTime = 0, bond = 0;
     int bondTo = 0;
     float undyingTime = 0;
+    int gusts = 0;                      // gathered while running, spent by the next ability with SkillDef::gale
+    float gustWay = 0, gustRest = 0;
+    mm::Vec2 gustFrom;
+    float galeTime = 0, galePower = 0;
+    int cuts = 0;                       // hidden cuts on the body and the harm they hold
+    float cutHarm = 0, cutTime = 0;
+    int cutBy = 0, cutSlot = 0;
+    AbilityId cutFrom = AbilityId::None;
+    AbilityBuild cutBuild;
+    float calm = 0;                     // seconds since the last blow of the hero's own
+    int petals = 0;
+    float petalTime = 0;
+    int petalSlot = 0;
+    AbilityId petalFrom = AbilityId::None;
+    AbilityBuild petalBuild;
 
     float ice() const { return frozenTime > 0 || stillTime > 0 ? 1.0f : 0.22f * float(frost); }
     float weakness() const { return venom >= VENOM_WEAKENS ? 1.0f - VENOM_WEAKNESS : 1.0f; }
     float tempoFactor() const { return surgeTime > 0 ? 1.0f + surgeTempo : 1.0f; }
-    float damageFactor() const { return (powerTime > 0 ? 1.0f + power : 1.0f) + PRESSURE_POWER * float(pressure); }
+    float damageFactor() const { return (powerTime > 0 ? 1.0f + power : 1.0f) + PRESSURE_POWER * float(pressure) + (galeTime > 0 ? galePower : 0.0f); }
     float dodgeFactor() const { return 1.0f + (armorTime > 0 ? armorDodge : 0.0f) + (glideTime > 0 ? GLIDE_DODGE : 0.0f); }
-    float hasteFactor() const { return 1.0f + std::max(hasteTime > 0 ? haste : 0.0f, glideTime > 0 ? GLIDE_HASTE : 0.0f) + PRESSURE_HASTE * float(pressure); }
+    float hasteFactor() const { return 1.0f + std::max(hasteTime > 0 ? haste : 0.0f, glideTime > 0 ? GLIDE_HASTE : 0.0f) + PRESSURE_HASTE * float(pressure) + GUST_HASTE * float(gusts); }
     float meltFactor() const { return meltTime > 0 ? 1.0f + melt : 1.0f; }
     float weakFactor() const { return weakTime > 0 ? 1.0f - weak : 1.0f; }
     float slowFactor() const { return slowTime > 0 ? 1.0f - slow : 1.0f; }
@@ -807,6 +825,8 @@ enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Froze
     MendBeam,   // a medic drone at `from` mends the body
     CoilArc,    // lightning from `from`
     NaniteHop,  // the menders fly on from `from`
+    CutsOpen,
+    PetalGone,
 };
 
 struct CombatEvent {
@@ -852,6 +872,7 @@ struct Projectile {
     float tilt = 0;
     float flown = 0;
     float charge = 0;         // of the ability that sent it
+    bool petal = false;
     float hunts = 0;          // seconds it still looks for its own way from enemy to enemy, 0 = an ordinary shot
     bool drone = false;       // a pellet that has unfolded into a small drone
     int bounces = 0;          // enemies it still flies on to
@@ -1454,6 +1475,14 @@ private:
     void spreadOver(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     void eruptVenom(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     static void buildPressure(Actor& a, int points);
+    void tickElements(Actor& a, float dt);
+    static void gatherWind(Actor& a, float dt);
+    void spendWind(Actor& a, const SkillDef& sk, int slot);
+    void sever(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void openCuts(Actor& owner, Actor& victim);
+    static void growPetals(Actor& a, const EvolvedMoment& m, int count);
+    void scatterPetals(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    float softenedByPetal(Actor& target, int attacker, float amount);
     void ventPressure(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     bool hopBehind(Actor& a, const Actor& o, mm::Vec3 comingFrom);
     void huntNext(Actor& a, const SkillDef& sk);

@@ -119,6 +119,6 @@ struct EvolutionLayout {
     const EvolutionButton* buttonAt(float x, float y) const;
 };
 
-EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view = {});
+EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view = {}, int paths = FIRST_DIRECTIONS);
 
 }  // namespace game

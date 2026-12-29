@@ -38,8 +38,7 @@ constexpr std::array<std::pair<Control, EvolutionKey>, 9> EVOLUTION_KEYS{{{Contr
                                                                           {Control::EvolutionNext, EvolutionKey::Next}}};
 
 std::string buildText(AbilityBuild build) {
-    const std::string text = std::to_string(build.rank(0)) + " / " + std::to_string(build.rank(1)) + " / " + std::to_string(build.rank(2));
-    return text + "  (" + std::to_string(build.invested()) + " Knoten)";
+    return ranksText(build, " / ") + "  (" + std::to_string(build.invested()) + " Knoten)";
 }
 
 std::string decimal(float value) {
@@ -244,7 +243,7 @@ bool Game::updateEvolution(Input& in) {
 }
 
 EvolutionLayout Game::shownEvolutionLayout() const {
-    return evolutionLayout(window_.framebufferWidth(), window_.framebufferHeight(), hudScale() / 2, evolutionMenu_.view());
+    return evolutionLayout(window_.framebufferWidth(), window_.framebufferHeight(), hudScale() / 2, evolutionMenu_.view(), evolutionMenu_.ability().paths);
 }
 
 void Game::readEvolutionMouse(Input& in) {
@@ -322,11 +321,11 @@ void Game::drawEvolutionPaths(const hud::Kit& K, const EvolutionLayout& L) {
             drawLink(K, a, b, hud::withAlpha(BRASS, 0.35f), 1.5f * u);
         }
     };
-    for (int node = 0; node < EVOLUTION_NODES; ++node) {
+    for (int node = 0; node < ability.nodeCount(); ++node) {
         if (AbilityDefinition::adjacent(node, node + EVOLUTION_RINGS)) join(node, node + EVOLUTION_RINGS);
         if (ringOfNode(node) + 1 < EVOLUTION_RINGS) join(node, node + 1);
     }
-    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) {
+    for (int d = 0; d < ability.paths; ++d) {
         const int entry = entryNode(d);
         drawLink(K, {L.centreX, L.coreY}, middle(entry), build.has(entry) ? packed(ability.directions[size_t(d)].colour) : hud::withAlpha(BRASS, 0.6f), 4 * u);
     }
@@ -338,7 +337,7 @@ void Game::drawEvolutionNodes(const hud::Kit& K, const EvolutionLayout& L) {
     const int level = sim_->progress().level;
     const AbilityDefinition& ability = evolutionMenu_.ability();
     const AbilityBuild build = evolutionMenu_.planned(progress);
-    for (int n = 0; n < EVOLUTION_NODES; ++n) {
+    for (int n = 0; n < ability.nodeCount(); ++n) {
         const HeroBox& box = L.nodes[size_t(n)];
         const float x = box.x + box.w / 2, y = box.y + box.h / 2;
         const uint32_t energy = packed(ability.nodeColour(n));
@@ -390,7 +389,7 @@ void Game::drawEvolutionTree(const hud::Kit& K, const EvolutionLayout& L) {
     drawDisc(K, L.centreX, L.coreY, L.coreSize * 1.5f, WINDOW, BRASS_DARK, 2 * u);
     drawEvolutionPaths(K, L);
     drawEvolutionNodes(K, L);
-    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) {
+    for (int d = 0; d < ability.paths; ++d) {
         const EvolutionDefinition& direction = ability.directions[size_t(d)];
         const HeroBox& last = L.nodes[size_t(webNode(rankSpoke(d), EVOLUTION_RINGS - 1))];
         const float labelY = last.y - 24 * u;
@@ -548,7 +547,7 @@ void Game::drawPointedNode(const hud::Kit& K, const EvolutionLayout& L) {
 
 void Game::drawEvolution(int w, int h) {
     const hud::Kit K = hudKit();
-    const EvolutionLayout L = evolutionLayout(w, h, K.u, evolutionMenu_.view());
+    const EvolutionLayout L = evolutionLayout(w, h, K.u, evolutionMenu_.view(), evolutionMenu_.ability().paths);
     evolutionTime_ += hudDt_;
     const HeroBox& hole = L.preview;
     const uint32_t shade = packColor(6, 6, 8, 215);

@@ -183,7 +183,7 @@ int nodeOfBridgedWeb(int node) {
     if (node >= BRIDGED_WEB_NODES - 1) return NO_LONGER_THERE;
     const int turned = spokeOfNode(node) + 1, place = turned % BRIDGED_SPOKES_PER_DIRECTION;
     if (place == BRIDGED_BORDER_SPOKE) return NO_LONGER_THERE;
-    const int direction = turned / BRIDGED_SPOKES_PER_DIRECTION % EVOLUTION_DIRECTIONS;
+    const int direction = turned / BRIDGED_SPOKES_PER_DIRECTION % FIRST_DIRECTIONS;
     return webNode(direction * SPOKES_PER_DIRECTION + place, ringOfNode(node));
 }
 
@@ -203,11 +203,11 @@ AbilityBuild readNodes(const JsonReader& entry, int version) {
         return build;
     }
     const mm::JsonVal* stored = entry.json().get("ranks");
-    if (!stored || stored->arr.size() != size_t(EVOLUTION_DIRECTIONS)) {
+    if (!stored || stored->arr.size() != size_t(FIRST_DIRECTIONS)) {
         entry.complain("'nodes' oder 'ranks' fehlt");
         return build;
     }
-    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) {
+    for (int d = 0; d < FIRST_DIRECTIONS; ++d) {
         const int rank = stored->arr[size_t(d)].asInt(-1);
         if (rank < 0 || rank > EVOLUTION_RANKS) entry.complain("'ranks' muss zwischen 0 und 3 liegen");
         else build = build.with(d, rank);

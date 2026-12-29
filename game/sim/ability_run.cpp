@@ -344,6 +344,7 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     a.anim.build = sk.build;
     a.anim.abilitySide = a.ability.side;
     events_.push_back({CombatEvent::Skill, a.id, a.ability.target, 0, a.anim.pos + Vec3{0, 1.3f, 0}, slot});
+    spendWind(a, sk, slot);
     return true;
 }
 

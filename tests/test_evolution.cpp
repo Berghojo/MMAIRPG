@@ -59,11 +59,13 @@ AbilityBuild everyNode() {
     return all;
 }
 
+AbilityBuild oneOfTheElements(int code) { return ranksOf(code).with(FIRST_DIRECTIONS + code % 3, 1 + code % EVOLUTION_RANKS); }
+
 AbilityBuild randomWalk(const AbilityDefinition& a, Rng& rng, int nodes) {
     AbilityBuild build;
     for (int k = 0; k < nodes; ++k) {
         std::vector<int> open;
-        for (int n = 0; n < EVOLUTION_NODES; ++n)
+        for (int n = 0; n < a.nodeCount(); ++n)
             if (!build.has(n) && a.opens(build, n)) open.push_back(n);
         if (open.empty()) break;
         build = build.withNode(open[size_t(rng.intRange(0, int(open.size()) - 1))]);
@@ -72,12 +74,13 @@ AbilityBuild randomWalk(const AbilityDefinition& a, Rng& rng, int nodes) {
 }
 
 std::vector<AbilityBuild> sampleBuilds(const AbilityDefinition& a) {
-    std::vector<AbilityBuild> builds{everyNode()};
+    std::vector<AbilityBuild> builds{a.everyNode()};
     for (int code = 0; code < RANK_BUILDS; code += 3) {
         builds.push_back(ranksOf(code));
+        if (a.paths > FIRST_DIRECTIONS) builds.push_back(oneOfTheElements(code));
     }
     Rng rng(uint32_t(a.classIndex * SKILL_SLOTS + a.slot + 1));
-    for (int size = 3; size < EVOLUTION_NODES; size += 5) builds.push_back(randomWalk(a, rng, size));
+    for (int size = 3; size < a.nodeCount(); size += 5) builds.push_back(randomWalk(a, rng, size));
     return builds;
 }
 
@@ -102,13 +105,13 @@ EvolutionRequest invest(ClassId cls, int slot, int direction, int rank) {
 }
 }  // namespace
 
-TEST("Entwicklung: jede Faehigkeit hat drei Pfade zu je 27 Knoten, alles eindeutig und erreichbar") {
+TEST("Entwicklung: jede Faehigkeit hat drei oder sechs Pfade zu je 27 Knoten, alles eindeutig und erreichbar") {
     std::set<std::string> ids;
-    int abilities = 0;
+    int abilities = 0, nodes = 0;
     forEachDefinition([&](const AbilityDefinition& a) {
-        ++abilities;
+        ++abilities, nodes += a.nodeCount();
         std::set<std::string> names;
-        for (int n = 0; n < EVOLUTION_NODES; ++n) {
+        for (int n = 0; n < a.nodeCount(); ++n) {
             const EvolutionRank& rank = a.node(n);
             CHECK(ids.insert(rank.modifier.id).second);
             report(names.insert(rank.name).second, a.id + ": Name doppelt " + rank.name);
@@ -117,11 +120,11 @@ TEST("Entwicklung: jede Faehigkeit hat drei Pfade zu je 27 Knoten, alles eindeut
             report(rank.boosts.size() == 1u && std::all_of(rank.boosts.begin(), rank.boosts.end(), [](const StatBoost& b) { return b.active() && b.amount > 0; }), rank.modifier.id + ": gibt keinen Heldenwert");
             if (isRankNode(n)) CHECK_EQ(rank.previous, rankOfNode(n) == 1 ? std::string() : a.node(rankNode(directionOfNode(n), rankOfNode(n) - 1)).modifier.id);
         }
-        CHECK(a.reachable(everyNode()));
+        CHECK(a.reachable(a.everyNode()));
     });
     CHECK_EQ(abilities, 25);
-    CHECK_EQ(EVOLUTION_NODES, 81);
-    CHECK_EQ(int(ids.size()), 25 * EVOLUTION_NODES);
+    CHECK_EQ(NODES_PER_DIRECTION, 27);
+    CHECK_EQ(int(ids.size()), nodes);
     for (const std::string& problem : compositionProblems(abilityLibrary())) report(false, problem);
 }
 
@@ -185,7 +188,7 @@ TEST("Entwicklung: jeder Ausloeser feuert auf dem Uebungsplatz, allein und mit a
     forEachDefinition([](const AbilityDefinition& a) {
         TrainingArena arena = arenaFor(a);
         std::vector<AbilityBuild> builds{buildOf(HIGHEST_RANK, HIGHEST_RANK, HIGHEST_RANK), everyNode()};
-        for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) builds.push_back(AbilityBuild{}.with(d, HIGHEST_RANK));
+        for (int d = 0; d < a.paths; ++d) builds.push_back(AbilityBuild{}.with(d, HIGHEST_RANK));
         for (const AbilityBuild build : builds) {
             arena.start(a.slot, build);
             arena.rehearse(5, 90, FRAME);
@@ -386,14 +389,14 @@ TEST("Entwicklung: Punkte, Reihenfolge und Klasse entscheidet nur der Server") {
     CHECK_EQ(int(sim.requestEvolution(invest(ClassId::Schuetze, 0, 0, 2))), int(EvolutionAnswer::MissingRank));
     CHECK_EQ(int(sim.requestEvolution(invest(ClassId::Klinge, 0, 0, 1))), int(EvolutionAnswer::WrongClass));
     CHECK_EQ(int(sim.requestEvolution(invest(ClassId::Schuetze, 9, 0, 1))), int(EvolutionAnswer::UnknownNode));
-    CHECK_EQ(int(sim.requestEvolution(invest(ClassId::Schuetze, 0, 7, 1))), int(EvolutionAnswer::UnknownNode));
+    CHECK_EQ(int(sim.requestEvolution(invest(ClassId::Schuetze, 0, 3, 1))), int(EvolutionAnswer::UnknownNode));
     EvolutionRequest beyond = invest(ClassId::Schuetze, 0, 0, 1);
     beyond.node = EVOLUTION_NODES;
     CHECK_EQ(int(sim.requestEvolution(beyond)), int(EvolutionAnswer::UnknownNode));
     CHECK(sim.progress().evolution.builds.empty());
     int granted = 0;
     for (int slot = 0; slot < SKILL_SLOTS; ++slot)
-        for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) granted += sim.requestEvolution(buyEntry(ClassId::Schuetze, slot, d)) == EvolutionAnswer::Granted ? 1 : 0;
+        for (int d = 0; d < FIRST_DIRECTIONS; ++d) granted += sim.requestEvolution(buyEntry(ClassId::Schuetze, slot, d)) == EvolutionAnswer::Granted ? 1 : 0;
     CHECK_EQ(granted, budget / points.nodeCost(entryNode(0)));
     CHECK_EQ(int(sim.requestEvolution(buyEntry(ClassId::Schuetze, 0, 0))), int(EvolutionAnswer::AlreadyOwned));
     CHECK_EQ(int(sim.requestEvolution(buyEntry(ClassId::Schuetze, 3, 2))), int(EvolutionAnswer::NoPoints));
@@ -409,20 +412,20 @@ TEST("Entwicklung: Punkte, Reihenfolge und Klasse entscheidet nur der Server") {
 TEST("Entwicklung: die drei Pfade sind getrennt und lassen sich nebeneinander ausbauen") {
     const SkillPointManager& points = skillPoints();
     forEachDefinition([&](const AbilityDefinition& a) {
-        for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) {
+        for (int d = 0; d < a.paths; ++d) {
             AbilityBuild whole;
-            for (int n = 0; n < EVOLUTION_NODES; ++n)
+            for (int n = 0; n < a.nodeCount(); ++n)
                 if (directionOfNode(n) == d) whole = whole.withNode(n);
             report(a.reachable(whole), a.id + ": Pfad braucht einen anderen");
-            for (int n = 0; n < EVOLUTION_NODES; ++n) {
+            for (int n = 0; n < a.nodeCount(); ++n) {
                 if (directionOfNode(n) == d) CHECK_EQ(a.node(n).modifier.direction, d);
                 else report(a.opens(whole, n) == AbilityDefinition::isEntry(n), a.id + ": Uebergang zwischen Pfaden bei " + a.node(n).modifier.id);
             }
         }
-        for (int node = 0; node < EVOLUTION_NODES; ++node) {
+        for (int node = 0; node < a.nodeCount(); ++node) {
             const AbilityBuild way = points.route(a, {}, node);
             report(way.has(node) && a.reachable(way), "kein Weg zu " + a.node(node).modifier.id);
-            for (int n = 0; n < EVOLUTION_NODES; ++n)
+            for (int n = 0; n < a.nodeCount(); ++n)
                 if (way.has(n)) CHECK_EQ(directionOfNode(n), directionOfNode(node));
         }
     });
@@ -441,7 +444,7 @@ TEST("Entwicklung: die drei Pfade sind getrennt und lassen sich nebeneinander au
     CHECK_EQ(int(buy(beside + EVOLUTION_RINGS)), int(EvolutionAnswer::MissingRank));
     CHECK_EQ(int(buy(beside + 1)), int(EvolutionAnswer::Granted));
     CHECK(a.opens(progress.of(a), rankNode(0, 1)) && !a.opens(progress.of(a), rankNode(0, 3)));
-    for (int d = 1; d < EVOLUTION_DIRECTIONS; ++d) CHECK_EQ(int(buy(entryNode(d))), int(EvolutionAnswer::Granted));
+    for (int d = 1; d < a.paths; ++d) CHECK_EQ(int(buy(entryNode(d))), int(EvolutionAnswer::Granted));
     CHECK(a.reachable(progress.of(a)));
 }
 
@@ -453,7 +456,7 @@ TEST("Entwicklung: alte Spielstaende behalten ihre Pfade, Bruecken und Krone kom
     moved = moved.withNode(webNode(2, 0)).withNode(webNode(2, 1)).withNode(webNode(3, 1)).withNode(webNode(0, 0));
     CHECK(old.abilities["aether_pulse"] == moved);
     CHECK(!readSave(R"({"version": 1, "level": 60, "abilities": [{"id": "aether_pulse", "nodes": [109]}]})", old, problems));
-    CHECK(!readSave(R"({"version": 2, "level": 60, "abilities": [{"id": "aether_pulse", "nodes": [81]}]})", old, problems));
+    CHECK(!readSave(R"({"version": 2, "level": 60, "abilities": [{"id": "aether_pulse", "nodes": [162]}]})", old, problems));
 
     EvolutionProgress progress;
     progress.builds["aether_pulse"] = moved.withNode(webNode(7, 8));
@@ -468,8 +471,8 @@ TEST("Entwicklung: jede Kombination laesst sich in jeder Reihenfolge erreichen, 
         for (const bool backwards : {false, true}) {
             EvolutionProgress progress;
             int coins = 0;
-            for (int k = 0; k < EVOLUTION_DIRECTIONS; ++k) {
-                const int d = backwards ? EVOLUTION_DIRECTIONS - 1 - k : k;
+            for (int k = 0; k < FIRST_DIRECTIONS; ++k) {
+                const int d = backwards ? FIRST_DIRECTIONS - 1 - k : k;
                 for (int r = 1; r <= goal.rank(d); ++r) for (int ring = r == 1 ? 0 : ringOfRank(r - 1) + 1; ring <= ringOfRank(r); ++ring) {
                     EvolutionRequest q = invest(ClassId::Klinge, 0, d, r);
                     q.node = uint8_t(webNode(rankSpoke(d), ring));
@@ -657,24 +660,26 @@ TEST("Entwicklung: Werkstatt plant nie mehr als die Punkte hergeben") {
 
 TEST("Entwicklung: Werkstatt passt auf jeden Schirm und jeder Knoten ist einzeln zu treffen") {
     for (const auto& [w, h] : {std::pair{1280, 720}, std::pair{1920, 1080}, std::pair{2560, 1080}, std::pair{1600, 1200}, std::pair{3840, 2160}}) {
-        const EvolutionLayout L = evolutionLayout(w, h, float(h) / 1080);
+        for (const int paths : {FIRST_DIRECTIONS, EVOLUTION_DIRECTIONS}) {
+        const EvolutionLayout L = evolutionLayout(w, h, float(h) / 1080, {}, paths);
         const auto inside = [](const HeroBox& in, const HeroBox& out) { return in.x >= out.x && in.y >= out.y && in.x + in.w <= out.x + out.w && in.y + in.h <= out.y + out.h; };
         const HeroBox screen{0, 0, float(w), float(h)};
         for (const HeroBox& panel : {L.tree, L.preview, L.details}) CHECK(inside(panel, screen));
         CHECK(L.details.y >= L.preview.y + L.preview.h);
         CHECK(L.preview.x >= L.tree.x + L.tree.w);
-        for (int n = 0; n < EVOLUTION_NODES; ++n) {
+        for (int n = 0; n < paths * NODES_PER_DIRECTION; ++n) {
             const HeroBox& node = L.nodes[size_t(n)];
             CHECK(inside(node, L.tree));
             CHECK(L.nodeAt(node.x + node.w / 2, node.y + node.h / 2) == (EvolutionNode{n}));
             CHECK(node.y > L.tabs[0].y + L.tabs[0].h && node.y + node.h < L.buttons[0].box.y);
-            for (int m = n + 1; m < EVOLUTION_NODES; ++m) {
+            for (int m = n + 1; m < paths * NODES_PER_DIRECTION; ++m) {
                 const HeroBox& other = L.nodes[size_t(m)];
                 CHECK(node.x + node.w <= other.x || other.x + other.w <= node.x || node.y + node.h <= other.y || other.y + other.h <= node.y);
             }
         }
         for (int k = 0; k < SKILL_SLOTS; ++k) CHECK_EQ(L.tabAt(L.tabs[size_t(k)].x + 2, L.tabs[size_t(k)].y + 2), k);
         for (const EvolutionButton& b : L.buttons) CHECK(L.buttonAt(b.box.x + 2, b.box.y + 2)->action == b.action);
+        }
     }
 }
 
@@ -710,11 +715,11 @@ TEST("Entwicklung: das Netz laesst sich ziehen, ein Klick ohne Ziehen trifft wei
     menu.releaseWeb();
     const EvolutionLayout farthest = layout();
     CHECK(farthest.web.contains(farthest.centreX, farthest.centreY));
-    for (int n = 0; n < EVOLUTION_NODES; ++n) {
+    for (int n = 0; n < FIRST_DIRECTIONS * NODES_PER_DIRECTION; ++n) {
         const HeroBox& node = farthest.nodes[size_t(n)];
         if (!farthest.web.contains(node.x + node.w / 2, node.y + node.h / 2)) CHECK(!farthest.nodeAt(node.x + node.w / 2, node.y + node.h / 2));
     }
-    for (int n = 0; n < EVOLUTION_NODES; ++n) {
+    for (int n = 0; n < FIRST_DIRECTIONS * NODES_PER_DIRECTION; ++n) {
         menu.moveWeb({300, 300});
         menu.focusOn({n});
         menu.showFocus(layout());
@@ -749,7 +754,7 @@ TEST("Entwicklung: das Mausrad vergroessert das Netz um den Mauszeiger") {
 
     menu.zoomWeb(100, pointer.x, pointer.y, layout());
     CHECK_NEAR(menu.view().zoom, 2.5f, 1e-4f);
-    for (int n = 0; n < EVOLUTION_NODES; ++n) {
+    for (int n = 0; n < FIRST_DIRECTIONS * NODES_PER_DIRECTION; ++n) {
         menu.focusOn({n});
         menu.showFocus(layout());
         CHECK(layout().nodeAt(middle(n).x, middle(n).y) == (EvolutionNode{n}));
@@ -771,7 +776,7 @@ TEST("Entwicklung: Meisterschaft laesst jede Faehigkeit sichtbar wachsen und am 
         for (int target : NODES_FOR_TIER) {
             for (bool grew = true; grew && growing.invested() < target;) {
                 grew = false;
-                for (int n = 0; n < EVOLUTION_NODES && growing.invested() < target; ++n)
+                for (int n = 0; n < a.nodeCount() && growing.invested() < target; ++n)
                     if (!growing.has(n) && a.opens(growing, n)) growing = growing.withNode(n), grew = true;
             }
             std::vector<EffectShape> out;
@@ -886,7 +891,7 @@ TEST("Entwicklung: Themen praegen jede Klasse und mischen sich bei Mehrfachentwi
         CHECK(themeSummary(mix01).find(" + ") != std::string::npos);
 
         const SkillDef full = abilityDef(id, everyNode());
-        for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) CHECK(full.evolution.theme[size_t(d)] > 0.9f);
+        for (int d = 0; d < abilityLibrary().find(id)->paths; ++d) CHECK(full.evolution.theme[size_t(d)] > 0.9f);
     }
 }
 
@@ -897,7 +902,7 @@ TEST("Entwicklung: jeder Knoten staerkt den Helden, Raenge am meisten") {
         for (const auto& a : abilityLibrary().abilities) {
             if (a->classIndex != c) continue;
             progress.builds[a->id] = everyNode();
-            for (int n = 0; n < EVOLUTION_NODES; ++n)
+            for (int n = 0; n < a->nodeCount(); ++n)
                 for (const StatBoost& boost : a->node(n).boosts) byHand.add(boost);
             const StatBoosts own = a->boosts(everyNode());
             for (const HeroStat stat : {HeroStat::Attack, HeroStat::Armor, HeroStat::CritChance, HeroStat::CritDamage, HeroStat::Healing, HeroStat::Speed, HeroStat::Recovery})
@@ -911,7 +916,7 @@ TEST("Entwicklung: jeder Knoten staerkt den Helden, Raenge am meisten") {
     std::array<float, HERO_STATS> largestSmall{}, smallestRank{};
     smallestRank.fill(1000);
     forEachDefinition([&](const AbilityDefinition& a) {
-        for (int n = 0; n < EVOLUTION_NODES; ++n)
+        for (int n = 0; n < a.nodeCount(); ++n)
             for (const StatBoost& b : a.node(n).boosts) {
                 float& bound = isRankNode(n) ? smallestRank[size_t(b.stat)] : largestSmall[size_t(b.stat)];
                 bound = isRankNode(n) ? std::min(bound, b.amount) : std::max(bound, b.amount);
@@ -931,7 +936,7 @@ TEST("Entwicklung: Zustaende und Treffer am Koerper zeichnen gueltige Bilder") {
         shapes.clear();
     };
     for (const float time : {0.0f, 0.37f, 12.6f}) {
-        for (int k = 0; k < 19; ++k) {
+        for (int k = 0; k < 22; ++k) {
             BodyCondition c;
             CHECK(!c.any());
             if (k == 0) c.wound = AbilityId::Shadowstep;
@@ -941,13 +946,16 @@ TEST("Entwicklung: Zustaende und Treffer am Koerper zeichnen gueltige Bilder") {
             if (k == 12) c.venom = 9;
             if (k == 13) c.notches = 4;
             if (k == 14) c.pressure = MAX_PRESSURE;
+            if (k == 19) c.gusts = MAX_GUSTS;
+            if (k == 20) c.cuts = MAX_CUTS;
+            if (k == 21) c.petals = MAX_PETALS;
             CHECK(c.any());
             appendCondition(c, time, {}, shapes);
             sound("Zustand");
         }
     }
     for (const BodyFlourish kind : {BodyFlourish::LifeSteal, BodyFlourish::Knocked, BodyFlourish::Finisher, BodyFlourish::Revival, BodyFlourish::Frozen, BodyFlourish::Shattered, BodyFlourish::Swapped,
-                                    BodyFlourish::Ruptured, BodyFlourish::Collapsed, BodyFlourish::Flashed, BodyFlourish::Slammed, BodyFlourish::LifeFlow, BodyFlourish::WoundTorn, BodyFlourish::BloodPaid, BodyFlourish::Saved, BodyFlourish::MendBeam, BodyFlourish::CoilArc, BodyFlourish::NaniteHop}) {
+                                    BodyFlourish::Ruptured, BodyFlourish::Collapsed, BodyFlourish::Flashed, BodyFlourish::Slammed, BodyFlourish::LifeFlow, BodyFlourish::WoundTorn, BodyFlourish::BloodPaid, BodyFlourish::Saved, BodyFlourish::MendBeam, BodyFlourish::CoilArc, BodyFlourish::NaniteHop, BodyFlourish::CutsOpen, BodyFlourish::PetalGone}) {
         for (const float t : {0.2f, 0.5f, 0.8f}) {
             appendFlourish(kind, {}, {2, 0, 1}, t * flourishLife(kind), shapes);
             sound("Treffer");
