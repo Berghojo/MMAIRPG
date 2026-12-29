@@ -124,7 +124,7 @@ void writeStatus(std::ostream& out, const DistrictDef& def, const DistrictStatus
             << ", \"rebuilding\": " << (b.rebuilding ? "true" : "false") << ", \"restored\": " << (b.restored ? "true" : "false")
             << ", \"ruined\": " << (b.ruined ? "true" : "false") << ", \"warded\": " << (b.warded ? "true" : "false") << "}";
     }
-    out << "], \"encounter\": {\"active\": " << (s.encounter.active ? "true" : "false") << ", \"health\": " << s.encounter.health
+    out << "], \"encounter\": {\"active\": " << (s.encounter.active ? "true" : "false") << ", \"health\": " << s.encounter.health << ", \"floor\": " << s.encounter.floor
         << ", \"joined\": " << (s.encounter.joined ? "true" : "false") << ", \"deserted\": " << s.encounter.deserted
         << ", \"pressure\": " << s.encounter.pressure << ", \"stage\": " << s.encounter.stage << ", \"parts\": [";
     for (size_t i = 0; i < s.encounter.parts.size(); ++i)
@@ -212,6 +212,12 @@ void DistrictWorld::startEncounter(const DistrictDef& def, DistrictStatus& s) co
     s.encounter.parts.assign(def.colossus.parts.size(), {});
     s.outcome = EncounterOutcome::None;
     BossNavigationController(def.colossus.route, s.encounter.route).begin();
+    beginStation(def, s);
+}
+
+void DistrictWorld::beginStation(const DistrictDef& def, DistrictStatus& s) const {
+    const bool lastStand = s.encounter.route.node() == def.colossus.route.goal;
+    s.encounter.floor = lastStand ? 0.0f : std::max(0.0f, s.encounter.health - def.colossus.stationShare);
 }
 
 void DistrictWorld::startRebuilding(DistrictStatus& s) {
@@ -313,6 +319,7 @@ void DistrictWorld::arrive(MapId map) {
     float held = 0;
     for (const FlagWeight& delay : d->colossus.route.nodes[size_t(controller.heading())].delays) held += delay.per * float(status(map).flag(delay.flag));
     controller.arrive(held);
+    beginStation(*d, status_[size_t(map)]);
 }
 
 int DistrictWorld::trample(MapId map, Vec2 at, float radius) {
@@ -553,6 +560,7 @@ bool DistrictWorld::readStatus(const JsonVal& v, const DistrictDef& def, Distric
         s.encounter.joined = flagOf(*e, "joined");
         s.encounter.deserted = std::clamp(numberOf(*e, "deserted", 0), 0.0f, DESERTION_SECONDS);
         s.encounter.health = clamped(numberOf(*e, "health", 1));
+        s.encounter.floor = clamped(numberOf(*e, "floor", 0));
         s.encounter.pressure = clamped(numberOf(*e, "pressure", 0));
         s.encounter.stage = std::clamp(int(numberOf(*e, "stage", 0)), 0, int(def.colossus.stages.size()) - 1);
         if (const JsonVal* route = e->get("route")) s.encounter.route = readRoute(*route, def.colossus.route);

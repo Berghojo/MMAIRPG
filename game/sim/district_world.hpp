@@ -42,6 +42,7 @@ struct EncounterStatus {
     bool joined = false;  // a hero has struck the titan
     float deserted = 0;   // seconds since a living hero was last near
     float health = 1, pressure = 0;
+    float floor = 0;      // the titan leaves its station rather than fall below this health
     int stage = 0;
     std::vector<PartStatus> parts;
     RouteProgress route;
@@ -130,6 +131,7 @@ public:
     void depart(MapId map, RouteChoice choice);
     void arrive(MapId map);
     void attend(MapId map) { attended_[size_t(map)] = ATTENDANCE_SECONDS; }
+    void beginStation(const DistrictDef& def, DistrictStatus& s) const;
     int trample(MapId map, mm::Vec2 at, float radius);
 
     void credit(MapId map, const std::string& hero, ContributionKind kind, float points);

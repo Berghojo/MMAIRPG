@@ -3842,7 +3842,7 @@
     "health": 14500,
     "partyHealth": 0.55,
     "guarded": 0.15,
-    "exposed": 1.5,
+    "exposed": 3,
     "pressurePerMinute": 0.1,
     "shardRelief": 0.015,
     "deviceRelief": 0.06,
@@ -3854,23 +3854,21 @@
         "id": "wurzelknoten_west",
         "name": "Wurzelknoten",
         "model": "structures/growth_node",
-        "role": "mender",
+        "role": "shield",
         "health": 400,
         "height": 2.6,
         "reform": 55,
-        "shards": 3,
-        "mend": 0.0015
+        "shards": 3
       },
       {
         "id": "wurzelknoten_ost",
         "name": "Wurzelknoten",
         "model": "structures/growth_node",
-        "role": "mender",
+        "role": "shield",
         "health": 400,
         "height": 2.6,
         "reform": 55,
-        "shards": 3,
-        "mend": 0.0015
+        "shards": 3
       },
       {"id": "sporenherz", "name": "Sporenherz", "model": "structures/spore_heart", "role": "weapon", "health": 520, "height": 2.6, "reform": 90, "shards": 2},
       {"id": "schieber_west", "name": "Entwaesserungsschieber", "model": "structures/sluice_gate", "role": "device", "action": "Schieber oeffnen", "reform": 40},

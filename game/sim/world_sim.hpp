@@ -564,6 +564,8 @@ struct ColossalFight {
     std::vector<int> summons;
     float pause = 0, ritualIn = 0, channel = 0, channelDamage = 0;
     float stagger = 0, rising = 0, hindered = 0, farewell = 0;
+    bool open = false;      // its shields are down and it kneels: `stagger` counts the seconds left
+    float recovering = 0;   // it stands up again, no new opening until then
     int lastAttack = -1, heroes = 0;
     float wakeIn = 0, faded = 0;
     float strikeIn = 0, strikeOf = 1;
@@ -1097,6 +1099,8 @@ public:
     float colossalPartGrown(size_t part) const;
     const BossRouteNode& colossalStop() const;
     bool colossusGuarded() const;
+    /** Only a titan that kneels can be hurt in earnest. */
+    bool colossusOpen() const { return colossusFights() && colossus_.stagger > 0 && !colossusMarches(); }
     int nearbyDevice(mm::Vec3 at) const;
     bool colossusFights() const { return colossus_.body != 0 && colossus_.farewell <= 0; }
     void rehearseColossalAttack(int attack);
@@ -1616,6 +1620,11 @@ private:
     void swingFoot(const DistrictDef& def, ColossalFoot& foot, float dt);
     void stepWith(const DistrictDef& def, ColossalFoot& foot, mm::Vec2 to, float seconds);
     void stepAsNeeded(const DistrictDef& def);
+    void openColossus(const DistrictDef& def);
+    void closeColossus(const DistrictDef& def);
+    void tendOpening(const DistrictDef& def, float dt);
+    void breakAway(const DistrictDef& def);
+    float stationFloor(const Actor& boss) const;
     void woundThroughFeet();
     void stomp(const DistrictDef& def, const ColossalAttackDef& attack);
     void bombard(const DistrictDef& def, float dt);

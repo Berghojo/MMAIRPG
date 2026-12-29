@@ -8,7 +8,8 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr float MARCHING_FOOT_IN_REACH = 18.0f;
+constexpr float PART_IN_REACH = 40.0f;
+constexpr float RECOVERY_SECONDS = 3.0f, SHIELDS_BACK = 2.4f;
 constexpr float WATCH_RANGE = 26.0f, SCALING_MARGIN = 20.0f, CLOSER_BY = 5.0f;
 constexpr float FAREWELL_SECONDS = 7.0f;
 constexpr float REHEARSAL_PAUSE = 600.0f;
@@ -23,7 +24,7 @@ constexpr float BODY_POINTS = 220.0f, PART_POINTS = 14.0f, DEVICE_POINTS = 12.0f
 constexpr float CREDIT_RANGE = 90.0f;
 constexpr float MIGHT_SHARE = 0.5f;
 constexpr float SUMMON_RING = 8.0f, SUMMON_FAN = 2.6f, FIRST_RING = 1.6f;
-constexpr float SHARD_ERRAND = 14.0f;
+constexpr float SHARD_ERRAND = 14.0f, FLOOR_REACHED = 1e-3f;
 constexpr float ROUTE_PRESSURE = 0.6f;
 constexpr float HOUSE_GRAZE = 2.5f, RAZE_DEBRIS_DELAY = 0.45f, WIDEST_RAZE = 10.0f;
 
@@ -82,19 +83,20 @@ Actor* WorldSim::colossalPrey(const Actor& a) {
     const DistrictDef* def = district();
     if (!def || !colossusFights() || colossus_.rising > 0) return nullptr;
     if (length(colossus_.at - flat(actors_[0].anim.pos)) > def->colossus.arena + WATCH_RANGE) return nullptr;
-    const bool guarded = colossusGuarded() && !colossusMarches();
+    const bool open = colossusOpen();
     Actor* prey = nullptr;
-    float best = colossusMarches() ? MARCHING_FOOT_IN_REACH : 1e9f;
+    float best = 1e9f;
     for (const ColossalFoot& foot : colossus_.feet) {
-        Actor* leg = guarded || !foot.planted() ? nullptr : find(foot.actor);
+        Actor* leg = !open || !foot.planted() ? nullptr : find(foot.actor);
         const float d = length(foot.at - flat(a.anim.pos));
         if (leg && d < best) best = d, prey = leg;
     }
-    if (prey) best = 1e9f;
+    if (prey) return prey;
+    if (colossusMarches()) best = PART_IN_REACH;
     for (size_t i = 0; i < colossus_.parts.size(); ++i) {
         const PartRole role = def->colossus.parts[i].role;
         Actor* part = colossus_.parts[i] ? find(colossus_.parts[i]) : nullptr;
-        if (!part || !part->alive() || role != (guarded ? PartRole::Shield : PartRole::Mender)) continue;
+        if (!part || !part->alive() || role != (colossusGuarded() ? PartRole::Shield : PartRole::Mender)) continue;
         const float d = length(flat(part->anim.pos) - flat(a.anim.pos));
         if (d < best) best = d, prey = part;
     }
@@ -183,8 +185,8 @@ float WorldSim::colossalDamageTaken(const Actor& target) const {
     const DistrictDef* def = district();
     if (!def || !colossusFights() || colossus_.rising > 0) return 0;
     if (target.colossal >= 0) return 1;
-    if (colossus_.stagger > 0) return def->colossus.exposed;
-    return colossusGuarded() ? def->colossus.guarded : 1.0f;
+    if (colossusMarches()) return 0;
+    return colossusOpen() ? def->colossus.exposed : def->colossus.guarded;
 }
 
 void WorldSim::creditColossalDamage(int attacker, const Actor& target, float amount) {
@@ -391,7 +393,7 @@ void WorldSim::tendShards(const DistrictDef& def) {
         const Actor* finder = nearestPartyMember(shard);
         if (!finder || length(flat(finder->anim.pos) - shard) > SHARD_REACH) return false;
         e.pressure = std::max(0.0f, e.pressure - def.colossus.shardRelief);
-        if (Actor* boss = find(colossus_.body)) boss->hp = std::max(1.0f, boss->hp - boss->maxHp * SHARD_BITE);
+        if (Actor* boss = find(colossus_.body)) boss->hp = std::max({1.0f, stationFloor(*boss), boss->hp - boss->maxHp * SHARD_BITE});
         if (!finder->bot) districts_->credit(def.map, finder->name, ContributionKind::Objective, SHARD_POINTS);
         return true;
     });
@@ -662,7 +664,48 @@ void WorldSim::updateColossus(const DistrictDef& def, float dt) {
         return;
     }
     tendStage(def);
+    tendOpening(def, dt);
     chooseColossalAttack(def, dt);
+}
+
+float WorldSim::stationFloor(const Actor& boss) const { return boss.maxHp * districts_->status(map_->id).encounter.floor; }
+
+void WorldSim::openColossus(const DistrictDef& def) {
+    colossus_.open = true;
+    colossus_.stagger = def.colossus.openSeconds;
+    colossus_.pause = std::max(colossus_.pause, def.colossus.openSeconds);
+    const int body = colossus_.body;
+    std::erase_if(telegraphs_, [body](const Telegraph& t) { return t.owner == body; });
+    announce(def.colossus.name + " geht in die Knie: jetzt zuschlagen!");
+}
+
+void WorldSim::closeColossus(const DistrictDef& def) {
+    colossus_.open = false;
+    colossus_.stagger = 0;
+    colossus_.recovering = RECOVERY_SECONDS;
+    colossus_.pause = std::max(colossus_.pause, RECOVERY_SECONDS);
+    EncounterStatus& e = districts_->encounter(def.map);
+    for (size_t i = 0; i < e.parts.size(); ++i)
+        if (holdsShield(def.colossus.parts[i]) && e.parts[i].health <= 0) e.parts[i].reform = SHIELDS_BACK;
+}
+
+void WorldSim::tendOpening(const DistrictDef& def, float dt) {
+    if (colossusMarches() || colossus_.rising > 0) return;
+    const EncounterStatus& e = districts_->status(def.map).encounter;
+    if (e.floor > 0 && e.health <= e.floor + FLOOR_REACHED) return breakAway(def);
+    if (colossus_.open && colossus_.stagger <= 0) return closeColossus(def);
+    colossus_.recovering = std::max(0.0f, colossus_.recovering - dt);
+    if (colossus_.stagger <= 0 && colossus_.recovering <= 0 && !colossusGuarded()) openColossus(def);
+}
+
+void WorldSim::breakAway(const DistrictDef& def) {
+    if (districts_->encounter(def.map).route.halt <= 0) return;
+    colossus_.open = false;
+    colossus_.stagger = 0;
+    colossus_.channel = 0;
+    colossus_.recovering = 0;
+    districts_->encounter(def.map).route.halt = 0;
+    if (const Actor* boss = find(colossus_.body)) events_.push_back({CombatEvent::Interrupt, actors_[0].id, boss->id, 0, boss->anim.pos + Vec3{0, 1.4f * boss->anim.scale, 0}});
 }
 
 void WorldSim::strikeStructures(const Telegraph& t) {

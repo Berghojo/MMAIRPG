@@ -175,7 +175,7 @@ void WorldSim::woundThroughFeet() {
     for (const ColossalFoot& foot : colossus_.feet)
         if (const Actor* leg = find(foot.actor)) lost += std::max(0.0f, foot.health - leg->hp);
     if (lost > 0 && boss->alive()) {
-        boss->hp = std::max(0.0f, boss->hp - lost);
+        boss->hp = std::max(stationFloor(*boss), boss->hp - lost);
         if (!boss->alive()) {
             boss->anim.action = Action::Death;
             boss->anim.actionTime = 0;
@@ -273,7 +273,7 @@ void WorldSim::tendFeet(const DistrictDef& def, float dt) {
         hoverFeet(def, dt);
     } else {
         for (ColossalFoot& foot : colossus_.feet) swingFoot(def, foot, dt);
-        if (boss && boss->alive() && colossus_.farewell <= 0 && colossus_.rising <= 0) stepAsNeeded(def);
+        if (boss && boss->alive() && colossus_.farewell <= 0 && colossus_.rising <= 0 && colossus_.stagger <= 0) stepAsNeeded(def);
     }
     float ground = 0;
     for (const ColossalFoot& foot : colossus_.feet) {
@@ -299,6 +299,7 @@ void WorldSim::setOut(const DistrictDef& def) {
 
 void WorldSim::arrive(const DistrictDef& def) {
     districts_->arrive(def.map);
+    restoreParts();
     colossus_.pace = {0, 0};
     colossus_.faded = 0;
     colossus_.pause = std::max(colossus_.pause, PAUSE_AFTER_MARCH);
@@ -391,7 +392,7 @@ void WorldSim::useRifts() {
 void WorldSim::faceHeroes(const DistrictDef& def, float dt) {
     colossus_.pace = {0, 0};
     const std::vector<Vec2> heroes = heroesNear(colossus_.at, def.colossus.arena);
-    if (heroes.empty() || colossus_.rising > 0) return;
+    if (heroes.empty() || colossus_.rising > 0 || colossus_.stagger > 0) return;
     Vec2 middle;
     for (const Vec2 h : heroes) middle = middle + h * (1.0f / float(heroes.size()));
     const float want = yawTo(colossus_.at, middle);

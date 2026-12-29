@@ -192,7 +192,8 @@ struct ColossalDef {
     std::string riftModel;
     float arena = 34;
     float health = 6000, partyHealth = 0.55f;
-    float guarded = 0.12f, exposed = 1.4f;
+    float guarded = 0.12f, exposed = 3.0f;
+    float openSeconds = 14.0f, stationShare = 0.26f;
     float pressurePerMinute = 0.03f, shardRelief = 0.02f, deviceRelief = 0.08f;
     int maxSummons = 12;
     std::vector<ColossalPartDef> parts;

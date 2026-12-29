@@ -380,6 +380,7 @@ void checkColossus(const JsonReader& r, const ColossalDef& c) {
     for (size_t i = 1; i < c.stages.size(); ++i)
         if (c.stages[i].below >= c.stages[i - 1].below) r.complain("Stufen muessen nach 'below' absteigen");
     if (c.figure.empty()) r.complain("'figure' fehlt");
+    if (std::none_of(c.parts.begin(), c.parts.end(), [](const ColossalPartDef& p) { return p.role == PartRole::Shield; })) r.complain("ein Titan braucht mindestens ein Schild");
 }
 
 ColossalDef readColossus(const JsonReader& r, const EnemyCatalog& enemies, const std::vector<StructureDef>& structures) {
@@ -408,7 +409,9 @@ ColossalDef readColossus(const JsonReader& r, const EnemyCatalog& enemies, const
     r.number("health", c.health, 1.0f, 10000000.0f, true);
     r.number("partyHealth", c.partyHealth, 0.0f, 3.0f);
     r.number("guarded", c.guarded, 0.0f, 1.0f);
-    r.number("exposed", c.exposed, 1.0f, 5.0f);
+    r.number("exposed", c.exposed, 1.0f, 8.0f);
+    r.number("openSeconds", c.openSeconds, 5.0f, 40.0f);
+    r.number("stationShare", c.stationShare, 0.1f, 1.0f);
     r.number("pressurePerMinute", c.pressurePerMinute, 0.0f, 1.0f);
     r.number("shardRelief", c.shardRelief, 0.0f, 1.0f);
     r.number("deviceRelief", c.deviceRelief, 0.0f, 1.0f);

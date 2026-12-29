@@ -4920,7 +4920,7 @@
     "health": 18000,
     "partyHealth": 0.55,
     "guarded": 0.12,
-    "exposed": 1.5,
+    "exposed": 3,
     "pressurePerMinute": 0.1,
     "shardRelief": 0.015,
     "deviceRelief": 0.06,
