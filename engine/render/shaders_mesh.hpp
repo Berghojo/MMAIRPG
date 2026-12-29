@@ -950,7 +950,7 @@ vec3 paintedNormal(int type) {
 const vec3 BARE_PAW = vec3(0.50, 0.235, 0.205);
 const vec3 FUR_TINT = vec3(0.72, 0.74, 0.80);
 const float FUR_MUSCLE = 1.0;
-const float FUR_FEMININE_MUSCLE = 1.7;
+const float FUR_FEMININE_MUSCLE = 1.7, FABRIC_OVER_FUR = 0.42;
 /** Short fur over the muscles: strokes along the limbs, a paler chest and belly, bare hands and feet. */
 void paintFur(inout Surface s, inout vec3 N, inout vec3 paintedForm) {
   float muscle = mod(floor(v_surface.w * 0.5), 256.0) / 255.0;
@@ -1175,6 +1175,7 @@ void main() {
     paintFur(s, N, paintedForm);
     s.translucency = 0.1;
     if (v_surface.w < 512.0) underwear = paintUnderwear(s, N, skinNb);
+    s.albedo *= mix(1.0, FABRIC_OVER_FUR, underwear);
   } else if (type == 11) {
     if (painted) {
       s.albedo *= brushTone(v_tri);

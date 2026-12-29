@@ -531,8 +531,8 @@ void Game::cycleArtStyle() {
     std::printf("Bildstil %s: %s\n", style.key, style.name);
 }
 
-void Game::applyStudioEnvironment() {
-    const Vec3 towardsCamera{std::sin(camYaw_), 0, std::cos(camYaw_)};
+void Game::applyStudioEnvironment(float cameraYaw) {
+    const Vec3 towardsCamera{std::sin(cameraYaw), 0, std::cos(cameraYaw)};
     const Vec3 cameraLeft{-towardsCamera.z, 0, towardsCamera.x};
     env_.sunDir = normalize(towardsCamera * STUDIO_KEY_FRONT + cameraLeft * STUDIO_KEY_SIDE + Vec3{0, STUDIO_KEY_HEIGHT, 0});
     env_.cloudCoverage = 0;
@@ -3170,7 +3170,7 @@ void Game::render(float dt) {
 
     updateCamera(dt);
     camera_.update(renderer_->internalExtent(w), renderer_->internalExtent(h));
-    if (opts_.studio) applyStudioEnvironment();
+    if (opts_.studio) applyStudioEnvironment(camYaw_);
     updateBounceLight();
 
     frameDt_ = dt;
@@ -3190,7 +3190,7 @@ void Game::render(float dt) {
     charStats_ = {};
     const Vec3 cam = camera_.eye;
     const WorldSim& shown = shownSim();
-    if (!(opts_.studio && showcase_ >= 0)) {
+    if (!(opts_.studio && showcase_ >= 0) && !portraysTitan()) {
         for (const Actor& a : shown.actors()) {
             if (a.external && !arena_ && !a.decoy.active()) continue;
             if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.id == shown.player().id)) continue;
@@ -3209,11 +3209,11 @@ void Game::render(float dt) {
     if (!opts_.studio) addAbilityEffects(dt);
     if (clearView_)
         for (EffectShape& shape : renderer_->effects) shape.alpha *= HERO_EFFECT_SHARE;
-    if (civilians_ && !arena_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active) {
+    if (civilians_ && !arena_ && !portraysTitan() && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active) {
         allyView_.draw(*sim_, *civilians_, camera_, opts_.characterLod, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_);
         charStats_.triangles += allyView_.triangles();
     }
-    if (crowd_ && npcsPopulated_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active && !arena_ && !proving_ &&
+    if (crowd_ && npcsPopulated_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active && !arena_ && !proving_ && !portraysTitan() &&
         (renderer_->settings.city || renderer_->settings.authoredScene)) {
         if (useCustomPbrCharacters_)
             crowd_->drawPbr(*npcs_, *sim_, camera_, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones,
@@ -3225,6 +3225,8 @@ void Game::render(float dt) {
     if (arena_) {
         addShowcaseRoom();
         projectileModels_.append(shown, cam, dynamic_);
+    } else if (portraysTitan()) {
+        submitDistrict(dt);
     } else if (!opts_.studio) {
         addDungeon(cam);
         addMapElevators(cam);
@@ -3301,6 +3303,7 @@ void Game::render(float dt) {
         renderer_->settings.grass = renderer_->settings.vegetation = renderer_->settings.city = false;  // nothing above shows
         for (DynamicInstance& d : dynamic_) d.seed = d.seed > 0 ? -d.seed : d.seed < 0 ? d.seed : -1e-3f;
     }
+    if (portraysTitan()) setTitanStudio(), particles_.clear();
     renderer_->render(camera_, env_, dt, dynamic_, particles_, w, h);
     camera_.update(w, h);
     renderer_->settings = outside;

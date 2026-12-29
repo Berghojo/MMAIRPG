@@ -11,6 +11,7 @@ namespace game {
 
 namespace {
 constexpr float BLOW_SHAKE = 0.9f, BLOW_METRES = 260.0f, REHEARSAL_REST = 0.6f, REHEARSAL_TEMPO = 4.0f;
+constexpr float PORTRAIT_SCALE = 45.0f, PORTRAIT_EXPOSURE = 0.25f;
 constexpr float REHEARSAL_RISE = 0.42f, REHEARSAL_FOV = 40.0f;
 constexpr float HERO_EYE = 1.8f, LOOK_UP = 0.22f, STRIKE_FOV = 68.0f;
 constexpr const char* BEARING_ONLY = "haltung";
@@ -36,6 +37,16 @@ void Game::prepareTitanMotion(const ColossalDef& c) {
 void Game::rehearseTitan(float yawDegrees, float metres, float rise) {
     rehearsal_.on = true;
     rehearsal_.yaw = yawDegrees * PI / 180.0f, rehearsal_.metres = metres, rehearsal_.rise = rise;
+}
+
+void Game::setTitanStudio() {
+    const ColossalFight& fight = sim_->colossus();
+    RenderSettings& rs = renderer_->settings;
+    rs.studio = true, rs.authoredScene = rs.grass = rs.vegetation = rs.city = false;
+    rs.studioScale = PORTRAIT_SCALE, rs.fixedExposure = PORTRAIT_EXPOSURE;
+    renderer_->focus = {fight.at.x, fight.footing, fight.at.y};
+    const Vec3 off = camera_.eye - camera_.target;
+    applyStudioEnvironment(std::atan2(off.x, off.z));
 }
 
 void Game::continueRehearsal(float dt) {

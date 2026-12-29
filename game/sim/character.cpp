@@ -1497,6 +1497,13 @@ void initClipState(CharacterState& s) {
 }
 
 Quat withClip(const Quat& procedural, const Quat& clip, float w) { return w > 0 ? Quat::slerp(procedural, clip, w) : procedural; }
+
+Quat armWithClip(const Quat& procedural, const Quat& clip, float w) {
+    if (w <= 0) return procedural;
+    const Quat raised = fwd(0.5f * PI);
+    const bool otherWayRound = clip.x * raised.x + clip.w * raised.w < 0;
+    return Quat::slerpAsGiven(procedural, otherWayRound ? Quat{-clip.x, -clip.y, -clip.z, -clip.w} : clip, w);
+}
 }  // namespace
 
 void applyHitImpulse(CharacterState& s, float hitDir, float force) {
@@ -2234,7 +2241,10 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
                                             {r.upperArm[side], gestureSpread * clip.body->rotation[size_t(r.upperArm[side])] * gestureSwing},
                                             {r.foreArm[side], clip.body->rotation[size_t(r.foreArm[side])] * gestureElbow},
                                             {r.hand[side], clip.body->rotation[size_t(r.hand[side])] * trailingWrist(trailing, side) * fwd(life.wrist[side])}};
-        for (const auto& [bone, target] : arm) p.rotation[size_t(bone)] = withClip(p.rotation[size_t(bone)], target, w);
+        for (const auto& [bone, target] : arm) {
+            const Quat driven = p.rotation[size_t(bone)];
+            p.rotation[size_t(bone)] = bone == r.upperArm[side] ? armWithClip(driven, target, w) : withClip(driven, target, w);
+        }
     }
     applyHitClip(s, p);
 

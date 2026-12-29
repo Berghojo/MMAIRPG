@@ -186,6 +186,7 @@ public:
     void setWorldTempo(float tempo) { if (districts_) districts_->tempo = tempo; }
     void setStructureDamage(float share);
     void rehearseTitan(float yawDegrees, float metres, float rise);
+    void portrayTitan() { rehearsal_.alone = true; }
     void rehearseStrikes(const std::string& attack);
     void rehearseMovement(const std::string& clip) { rehearsal_.clip = clip; }
     void smashGoodsAround(float metres);
@@ -663,6 +664,7 @@ private:
         mm::Vec3 heroAt;
         std::string clip;
         int frame = 0;
+        bool alone = false;
     };
     static constexpr float REHEARSAL_GAP = 0.8f;
     TitanRehearsal rehearsal_;
@@ -834,7 +836,9 @@ private:
     WorldStream worldStream_;
     bool useCustomPbrCharacters_ = false;
     void applyRenderSettings(const mm::RenderSettings& preset);
-    void applyStudioEnvironment();
+    void applyStudioEnvironment(float cameraYaw);
+    bool portraysTitan() const { return rehearsal_.on && rehearsal_.alone; }
+    void setTitanStudio();
     void cycleArtStyle();
     void applyWorldDetail();
     void applyLightingMode(mm::RenderSettings& rs) const;

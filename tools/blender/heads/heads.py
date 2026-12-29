@@ -45,8 +45,8 @@ HEADS = {
                   parts=[(FLESH, FIXED, r.pink_parts), (FLESH, FIXED, r.nose_tip), (LIPS, FIXED, r.teeth), (LIPS, FIXED, r.whiskers)]),
     "rat_m": dict(chin=36, skin=r.rat_man, paint=r.paint_rat_man, eye=r.EYE, lids=r.MAN_LIDS, mouth=(-19, 26), iris=RAT_IRIS, on_body=False,
                   parts=[(FLESH, FIXED, r.pink_parts), (FLESH, FIXED, r.nose_tip), (LIPS, FIXED, r.teeth), (LIPS, FIXED, r.whiskers)]),
-    "automaton_f": dict(chin=87, skin=a.mask_head, parts=[(METAL, FIXED, a.neck_works), (EYES, FIXED, a.eyes_almond)]),
-    "automaton_m": dict(chin=76, skin=a.plated_head, parts=[(METAL, FIXED, a.neck_works), (EYES, FIXED, a.eyes_round)]),
+    "automaton_f": dict(chin=76, skin=a.mask_head, parts=[(METAL, FIXED, a.neck_works), (EYES, FIXED, a.eyes_almond)]),
+    "automaton_m": dict(chin=76, skin=a.plated_head, parts=[(METAL, FIXED, a.neck_works), (EYES, FIXED, a.eyes_almond)]),
 }
 HAIRSTYLES = {
     "hair_high_tail": [(HAIR, TAIL, c.hair_ponytail_high)],

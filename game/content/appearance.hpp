@@ -24,15 +24,15 @@ constexpr uint8_t HUMAN_BODIED = 1 << int(Species::Human) | 1 << int(Species::El
 
 /** How a species departs from the human figure: stature, girth across the body, size of the head. */
 struct SpeciesFigure {
-    float stature = 1, girth = 1, head = 1;
+    float stature = 1, girth = 1, head = 1, torso = 1, limbs = 1, feet = 1;
 };
 constexpr SpeciesFigure speciesFigure(Species s) {
     switch (s) {
-        case Species::Elf: return {1.14f, 0.78f, 0.93f};
-        case Species::Dwarf: return {0.84f, 1.22f, 1.20f};
-        case Species::Ratfolk: return {1.02f, 0.90f, 1.03f};
-        case Species::Automaton: return {1.11f, 0.95f, 1.03f};
-        default: return {1.08f, 0.87f, 0.93f};
+        case Species::Elf: return {1.12f, 0.84f, 0.93f, 1.0f, 0.97f};
+        case Species::Dwarf: return {0.84f, 1.50f, 1.32f, 1.30f, 1.36f};
+        case Species::Ratfolk: return {1.02f, 0.94f, 1.03f, 1.0f, 1.0f, 1.28f};
+        case Species::Automaton: return {1.09f, 1.0f, 1.10f};
+        default: return {1.07f, 0.98f, 0.96f};
     }
 }
 

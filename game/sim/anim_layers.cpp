@@ -68,17 +68,17 @@ std::array<WeaponAnimProfile, size_t(Weapon::Count)> PROFILES = {{  // mutable o
     // grab poses fitted to the sculpted holster sockets (test "Waffe ziehen: Hand am Holster beim Griffwechsel")
     {"unbewaffnet", 0.0f, false, 0, 0.0f, 0.3f, WeaponRest::Guard, 0.3f, -0.15f, 1.3f, {}, {}},
     {"Saebel", 0.0f, false, HIP, 1.2f, 0.4f, WeaponRest::Guard, 0.35f, -0.15f, 1.15f,
-     {0.84f, 0.26f, 0.06f, 1.7f, 0.7f}, {0.5f, -0.3f, -0.2f, -0.3f, 0.0f}},      // cross-draw from the left hip, sweep out
+     {0.91f, 0.60f, 0.01f, 1.7f, 0.7f}, {0.5f, -0.3f, -0.2f, -0.3f, 0.0f}},      // cross-draw from the left hip, sweep out
     {"Hackmesser", 0.5f, false, LOWBACK, 0.85f, 0.45f, WeaponRest::LowHang, 0.15f, -0.42f, 0.45f,
-     {-1.6f, -0.1f, 1.94f, -0.09f, 0.16f}, {0.2f, -0.6f, 0.3f, 0.15f, 0.0f}},     // behind the back, round the hip to the side
+     {-1.6f, 0.24f, 2.05f, -0.32f, 0.05f}, {0.2f, -0.6f, 0.3f, 0.15f, 0.0f}},     // behind the back, round the hip to the side
     {"Dampfhammer", 1.0f, true, BACK, 1.55f, 0.75f, WeaponRest::TwoHandLow, 0.5f, 0.12f, 0.85f,
-     {-0.86f, -0.28f, 0.57f, 0.0f, 0.0f}, {1.2f, -0.4f, 0.3f, -0.3f, 0.1f}},   // haft low behind the back, heaved up and over
+     {-0.97f, -0.04f, 0.73f, 0.0f, 0.0f}, {1.2f, -0.4f, 0.3f, -0.3f, 0.1f}},   // haft low behind the back, heaved up and over
     {"Laternenstab", 0.65f, false, BACK, 1.65f, 0.6f, WeaponRest::Upright, 0.35f, -0.44f, 0.95f,
-     {-0.19f, 0.01f, 0.0f, 0.0f, 0.0f}, {0.6f, -0.5f, 0.4f, 0.0f, 0.0f}},
+     {-0.21f, 0.16f, 0.0f, 0.0f, 0.0f}, {0.6f, -0.5f, 0.4f, 0.0f, 0.0f}},
     {"Dampfgewehr", 0.45f, true, BACK, 1.3f, 0.6f, WeaponRest::Shouldered, 0.20f, -0.14f, 1.44f,
-     {-0.29f, 0.38f, 0.04f, 0.0f, 0.0f}, {0.9f, -0.3f, 0.3f, -0.2f, 0.05f}, 0.30f},
+     {-0.28f, 0.53f, 0.02f, 0.0f, 0.0f}, {0.9f, -0.3f, 0.3f, -0.2f, 0.05f}, 0.30f},
     {"Grosskatana", 0.7f, true, BACK, 1.75f, 0.65f, WeaponRest::TwoHandLow, 0.5f, 0.12f, 0.85f,
-     {2.7f, 0.06f, 2.24f, 0.0f, 0.0f}, {0.2f, 0.25f, 0.2f, -0.1f, 0.05f}, -0.28f},
+     {2.7f, -0.49f, 2.17f, 0.0f, 0.0f}, {0.2f, 0.25f, 0.2f, -0.1f, 0.05f}, -0.28f},
 }};
 static_assert(PROFILES.size() == size_t(Weapon::Count), "one WeaponAnimProfile row per game::Weapon");
 }
@@ -93,9 +93,9 @@ const WeaponAnimProfile& RIFLE_PROFILE = PROFILES[size_t(Weapon::Rifle)];
 namespace {
 std::array<OffhandAnimProfile, size_t(Offhand::Count)> OFFHANDS = {{
     {"keine", 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false, false, {}},
-    {"Schutzschild", 0.45f, 0.45f, 0.10f, 0.95f, 1.0f, false, true, {-0.7f, -0.58f, 0.0f, 0.0f, 0.0f}},
-    {"Hackmesser", 0.0f, 0.15f, 0.42f, 0.45f, 0.0f, true, false, {-1.62f, -0.08f, 1.8f, 0.0f, 0.0f}},
-    {"Turmschild", 0.65f, 0.25f, 0.16f, 0.35f, 0.8f, false, true, {-0.8f, -0.7f, 0.0f, 0.0f, 0.0f}},
+    {"Schutzschild", 0.45f, 0.45f, 0.10f, 0.95f, 1.0f, false, true, {-0.64f, -0.84f, 0.0f, 0.0f, 0.0f}},
+    {"Hackmesser", 0.0f, 0.15f, 0.42f, 0.45f, 0.0f, true, false, {-1.56f, -0.35f, 1.8f, 0.0f, 0.01f}},
+    {"Turmschild", 0.65f, 0.25f, 0.16f, 0.35f, 0.8f, false, true, {-0.56f, -0.96f, 0.0f, 0.0f, 0.0f}},
 }};
 static_assert(OFFHANDS.size() == size_t(Offhand::Count), "one OffhandAnimProfile row per game::Offhand");
 }

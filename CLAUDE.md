@@ -93,10 +93,11 @@ README.md (German) describes features and architecture; this file covers how to 
   (replaces `lightPauldron` for that style). Pieces that wrap a limb (`knee_cop`, `knee_cop_gear`, `bracer_lamed`) are
   authored around a cylinder of radius `NOMINAL_LIMB_RADIUS` (0.05) on the bone's Y axis (`mm_kit.limb_point`);
   `emitWrappedArmourAsset` keeps each vertex's angle and height and moves it onto the real limb (`wrapAroundLimb`).
-- Figure proportions are idealised (about 8 heads: small head, long legs, V-shaped lean torso, after Aion 2, not the stockier concept
-  sheet): `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
-  sculpt (`FigureProportions`, humanbody.cpp; also `LONGER_NECK_*`, and `girth` of `speciesFigure` = how slender); `heightScale()` makes up for the shorter torso.
-  Tall, slender figures with a visible neck are wanted, stocky ones look like dwarves. After a change refit the grab poses (`MM_TUNE_GRAB=1`, `MM_TUNE_OFFHAND=1` with mm_tests "Werkzeug"). Garments are authored on bodies
+- Body shapes of all races and both sexes follow `docs/concept/koerper_ruestungsbasis.png`: broad, strong men with thick arms and a narrow waist, athletic women with slim waist and round hips, very broad dwarves, slender elves, ratfolk with large paws. The figures
+  keep the game's underwear instead of the clothes in the picture, so armour sits close to the body. Heads are small, legs long: `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
+  sculpt (`FigureProportions`, humanbody.cpp; also `LONGER_NECK_*`, and `speciesFigure`: stature, girth, head, torso length, thickness of the limbs, size of the feet); `heightScale()` makes up for the shorter torso.
+  With `MM_HUMAN_BODY_SHAPE` set, bodies are exported neutral (no race shape) for the sculpt.
+  After a change refit the grab poses (`MM_TUNE_GRAB=1`, `MM_TUNE_OFFHAND=1` with mm_tests "Werkzeug"). Garments are authored on bodies
   exported with `<dir>/authoring.mhc` (same sculpt, unscaled), so their heights do not move with the proportions. Class faces are the
   slider sets `SCHUETZE_FACE` / `SCHUETZIN_FACE` (characters.cpp) plus per-class `*_TRAITS`, on top of `sculpt_face_*`, whose strokes (`FaceBrush`) are placed in
   millimetres from the nose tip (lips about -31/-34, chin -60, brows +50); judge them with
@@ -125,11 +126,11 @@ README.md (German) describes features and architecture; this file covers how to 
   carries its share of the jaw. The older MakeHuman/sculpted heads, face sliders, `face_paint.dds` and strip hair below are only the fallback when an `.mmh` is missing.
   Judge faces next to the sheet in frontal view: `--studio --nackt --turnaround --showcase 15 --look elf-w --camera 0,4,0.8` (names `{mensch,elf,zwerg}-{w,m}`,
   `ratte[-w]`, `automat[-w]`, plus `/BOB` for a hairstyle or beard). Elves and dwarves share the human body (`hasHumanBody`, `speciesFigure`).
-- All five races stand on the same MakeHuman body (`speciesFigure`: stature, girth, head), so clothes and class sets fit everyone. Ratfolk are drawn as fur
+- All five races stand on the same MakeHuman body (`speciesFigure`), so clothes and class sets fit everyone. Ratfolk are drawn as fur
   (`paintFur`, shaders_mesh.hpp; bare hands and feet in vertex byte r) and get tail and claws, automatons get rigid brass plates over the drawn-in rubber body:
   `assets/models/bodies/{ratfolk,automaton}_{m,f}.mmh` from `tools/blender/bodies/races.py` (panels in `plates.py`), placed by `game/content/carved_body.*`, which
   moves every vertex with the nearest skin of its bone. Rebuild them after every change of `human.mhc` (steps in races.py), or the plates stand off the arms. Any race in any class outfit:
-  `--volk ratte|automat-w|zwerg-m|... --showcase <0..9> [--set ...]`. The women's base underwear is a sports top and shorts (`tools/bake_underwear.py`).
+  `--volk ratte|automat-w|zwerg-m|... --showcase <0..9> [--set ...]`. The base underwear is a sports top and shorts for women, plain short trunks for men (`tools/bake_underwear.py`). Automatons have smooth dome heads with narrow glowing eyes.
 - Default look is art style H "Handgemalt" (`handPaintedStyle`, art_style.cpp): bodies, armour, clothes, weapons and plants are painted alike: smooth
   rounded forms, soft light steps, painted metal, light edges and dark creases instead of photo detail. `handPainted()`, `shadePainted`, `brushTone`
   and `paintedSky` live in glsl.hpp, `paintMaterial` (materials 0 to 3) in shaders_mesh.hpp; `shade()` switches on its own, so vegetation
@@ -432,7 +433,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Water that groups must avoid is `assets/maps/<map>/water.json` (`tools/extract_map_water.py`; rerun after map changes).
 - Every enemy and titan moves in its own way. `assets/anims/enemies/<enemy>.json` -> `game/sim/enemy_motion.*`: one hand-keyed clip per ability plus `ruhe`, `gang`, `treffer`, `alarm` (format in docs/GEGNER.md). The `SkillAnim` still sets the timing,
   the clip only the look; a new enemy or ability needs its clip (tested, as is that no two are alike). Look at all of them with `--gegner <enemy|faction> --gegner-animation streifen`. Spawn and stagger are shared.
-  `assets/anims/titans/<titan>.json` -> `game/content/titan_motion.*`: key times in seconds around the blow at 0, later slams `SLAM_GAP` apart (district_defs.hpp). Slow and heavy: long wind-up, hard arrival, long settling. Look with `--titanprobe <degrees>[,<metres>[,<rise 0..1>]]`.
+  `assets/anims/titans/<titan>.json` -> `game/content/titan_motion.*`: key times in seconds around the blow at 0, later slams `SLAM_GAP` apart (district_defs.hpp). Slow and heavy: long wind-up, hard arrival, long settling. Look with `--titanprobe <degrees>[,<metres>[,<rise 0..1>]]`; `--titanbild` shows the titan alone on a plain background.
   Every titan attack has its own picture: `assets/effects/titans/<titan>.json` -> `game/content/titan_effects.*` (pure, tested): layers that gather at the striking piece (`quelle`, `sammeln`), a carrier (`geschoss`: falls or is thrown,
   lands exactly at the blow), `einschlag`, `dauer` for lasting areas, `funken`. `Telegraph::attack` names the attack, `StrikeWatch` notices the blow when its warning vanishes, `game/titan_strikes.cpp` draws. The orange warnings stay on top as the only
   sign of danger. A new attack needs its entry (tested). Look with `--titanprobe 12,24,0.32 --titanschlag <attack|alle>`.
@@ -442,7 +443,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Look with `--studio --gegner all --gegner-animation todesstreifen` and `--titanprobe 25,230,0.12 --titanbewegung tod`. A new enemy or titan needs all of it (tested).
 - Nothing moves as one block. `game/sim/loose_body.*` lies on top of every pose of heroes and enemies: the hips lead the chest, wrists trail and whip through, collarbones go along with the arm (`FollowThrough`, stepped in `stepAnimation`), who stands ready breathes,
   shifts weight and makes small gestures (`readyLife`), and no held pose stands still (`heldPoseLife`). Arms and head of an enemy clip come a little late (`lateBy`), pieces of a titan too, with a shudder after the blow (`looseShiftAt`); at the blow itself all are on time.
-  Townsfolk postures bring their own life (`npc_anim.cpp`). Measure with `MM_STEIF=1 mm_tests "der Steifheit"` (share of time frozen, how alike all joints move, joints that never move) before keying more by hand.
+  Townsfolk postures bring their own life (`npc_anim.cpp`). An arm raised overhead blends into a clip along the way it is raised (`armWithClip`), never by the shortest turn, which would flip it. Measure with `MM_STEIF=1 mm_tests "der Steifheit"` (share of time frozen, how alike all joints move, joints that never move) before keying more by hand.
 - Smoke burns: a `rauch` layer with `hitze` 0..1 is a fireball that cools to smoke (`EffectShape::span` negative, `smokeFire` in EFFECT_FS), `treibt` carries a layer outwards in units (negative = drawn in), `farbe: staub` is street dust. Build blows from
   fire, smoke, dust and cracks; bright bands, stars and gears in the air look cheap (only the clock titan keeps its gears).
 - What ordinary enemies strike down has pictures too: `assets/effects/enemies/<faction>.json` (`loadFoeLook`: `kreis`, `ring`, `kegel`, each `sammeln` at the enemy, `einschlag`, `funken`), drawn by `game/foe_strikes.cpp` when a warning runs out. A new faction needs its file (tested).

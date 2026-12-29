@@ -28,7 +28,6 @@ from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image
-from scipy.interpolate import CubicSpline, PchipInterpolator
 from scipy.ndimage import gaussian_filter1d, median_filter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -78,44 +77,24 @@ SIDE_BLEND = 0.55
 FABRIC_ALBEDO = 0.062
 FABRIC_SHADE_SCALE = 4.0
 METAL_SHADE = 0.6
-DARK_METAL_ALBEDO = 0.3
-STITCH_RAISE = 0.00025
 SEAM_ALBEDO = 0.03
 SEAM_WIDTH = 0.0011
 SEAM_DEPTH = 0.0005
-STITCH_PERIOD = 0.0085
-STITCH_ALBEDO = 0.085
-STITCH_HALF_WIDTH = 0.0011
 BAND_ALBEDO = 0.05
-METAL_ALBEDO = 0.62
-RIB_PERIOD = 0.0078
-RIB_DEPTH = 0.0005
-RIB_ALBEDO_SWING = 0.45
 RELIEF_SLOPE_LIMIT = 0.9
 
-TRUNKS_TOP = 0.7
-TRUNKS_BAND = 0.028
-TRUNKS_BELT = 0.0105
-TRUNKS_BAND_RAISE = 0.0007
-BELT_ALBEDO = 0.041
-BELT_RAISE = 0.0004
-TRUNKS_HEM_FRONT = ((0.0, -0.012), (0.08, -0.012), (0.26, 0.004), (0.55, 0.032), (0.82, 0.05), (1.05, 0.054), (1.6, 0.054))
-TRUNKS_HEM_BACK = ((0.0, -0.016), (0.1, -0.018), (0.34, -0.012), (0.62, 0.012), (0.86, 0.04), (1.05, 0.054), (1.6, 0.054))
-TRUNKS_RIB_START = (0.34, 0.7)
-TRUNKS_RIB_FADE = 0.12
-TRUNKS_PANEL_SEAM = 0.35
-TRUNKS_HEM_BINDING = 0.0058
-BUCKLE_RADIUS = 0.0095
-BUCKLE_RING = 0.0027
-BELT_STUD_RADIUS = 0.0029
-BELT_STUD_ARCS = (0.3, 0.52)
+WAISTBAND = 0.028
+WAISTBAND_RAISE = 0.0007
+HEM_BINDING = 0.0058
 
+TRUNKS_TOP = 0.65
+TRUNKS_HEM = -0.05
 SHORTS_TOP = 0.72
 SHORTS_HEM = -0.055
-SHORTS_REACH = 0.22
+SHORTS_REACH = 0.26
 SPORTS_BELOW_BUST = 0.085
 SPORTS_BAND = 0.024
-SPORTS_NECK_FRONT, SPORTS_NECK_BACK = 0.085, 0.115
+SPORTS_NECK_FRONT, SPORTS_NECK_BACK = 0.070, 0.100
 SPORTS_NECK_HALF_WIDTH = 0.072
 SPORTS_NECK_ROUNDING = 0.03
 SPORTS_ARMPIT = 0.02
@@ -268,44 +247,8 @@ def unroll_pelvis(p, marks):
     return Unrolled(arc / quarter, p[:, 1] - marks.crotch, backness, forward >= 0, quarter)
 
 
-class CutLine:
-    def __init__(self, knots):
-        at, value = np.array(knots).T
-        self.curve = PchipInterpolator(at, value, extrapolate=True)
-        self.slope = self.curve.derivative()
-
-    def __call__(self, at):
-        return self.curve(at)
-
-
-def blended_cut(front, back, unrolled, scale):
-    at = unrolled.arc
-    value = ((1 - unrolled.backness) * front(at) + unrolled.backness * back(at)) * scale
-    slope = ((1 - unrolled.backness) * front.slope(at) + unrolled.backness * back.slope(at)) * scale / unrolled.quarter
-    return value, np.sqrt(1 + slope * slope)
-
-
-def between_cuts(rise, low, low_stretch, high, high_stretch):
-    return np.maximum((low - rise) / low_stretch, (rise - high) / high_stretch)
-
-
-def only_on_torso(distance, p, marks):
-    return np.maximum(distance, np.abs(p[:, 0]) - marks.torso_limit(p[:, 1]))
-
-
-TRUNKS_HEM = (CutLine(TRUNKS_HEM_FRONT), CutLine(TRUNKS_HEM_BACK))
-
-
-def trunks_cut(p, marks):
-    unrolled = unroll_pelvis(p, marks)
-    hem, hem_stretch = blended_cut(*TRUNKS_HEM, unrolled, 1.0)
-    top = np.full(len(p), TRUNKS_TOP * marks.pelvis_height)
-    distance = between_cuts(unrolled.rise, hem, hem_stretch, top, 1.0)
-    return only_on_torso(distance, p, marks), unrolled, hem, top
-
-
 def masculine_briefs(p, marks):
-    return trunks_cut(p, marks)[0]
+    return shorts_cut(p, marks, TRUNKS_TOP, TRUNKS_HEM)[0]
 
 
 def feminine_briefs(p, marks):
@@ -334,99 +277,30 @@ def add_seam(garment, offset, weight=1.0):
     blend_in(garment, seam, SEAM_ALBEDO, -SEAM_DEPTH)
 
 
-def add_stitches(garment, offset, along, weight=1.0):
-    dash = smoothstep(-0.2, 0.2, np.sin(2 * np.pi * along / STITCH_PERIOD))
-    stitch = line_mask(offset, STITCH_HALF_WIDTH) * dash * weight
-    blend_in(garment, stitch, STITCH_ALBEDO, STITCH_RAISE)
+def add_waistband(garment, below_top):
+    band = smoothstep(WAISTBAND + 0.0006, WAISTBAND - 0.0006, below_top) * (below_top > -0.003)
+    blend_in(garment, band, BAND_ALBEDO, WAISTBAND_RAISE)
+    add_seam(garment, below_top - WAISTBAND)
 
 
-def add_disc(garment, px, py, centre, radius, selected, albedo=METAL_ALBEDO):
-    reach = np.hypot(px - centre[0], py - centre[1])
-    disc = (1 - smoothstep(radius - 0.0007, radius + 0.0007, reach)) * selected
-    dome = np.sqrt(np.clip(1 - (reach / radius) ** 2, 0, 1)) * radius * 0.16
-    blend_metal(garment, disc, dome, reach - radius, selected, albedo)
-
-
-def add_ring(garment, px, py, centre, radius, width, selected):
-    reach = np.hypot(px - centre[0], py - centre[1])
-    offset = np.abs(reach - radius) - width * 0.5
-    ring = (1 - smoothstep(-0.0005, 0.0005, offset)) * selected
-    dome = np.sqrt(np.clip(1 - ((reach - radius) / (width * 0.5)) ** 2, 0, 1)) * width * 0.2
-    blend_metal(garment, ring, dome, offset, selected)
-
-
-def blend_metal(garment, weight, raised, offset, selected, albedo=METAL_ALBEDO):
-    garment.albedo += (albedo - garment.albedo) * weight
-    garment.metal = np.maximum(garment.metal, weight)
-    garment.height = garment.height * (1 - weight) + (garment.height + raised) * weight
-    garment.distance = np.where(selected > 0, np.minimum(garment.distance, offset), garment.distance)
-
-
-def trunks(p, marks):
-    distance, unrolled, hem, top = trunks_cut(p, marks)
-    garment = plain_garment(distance)
-    arc_metres = unrolled.arc * unrolled.quarter
-    add_trunks_ribs(garment, unrolled, hem, top)
-    add_trunks_band(garment, unrolled, top, arc_metres)
-    add_trunks_hem(garment, unrolled, hem)
-    add_trunks_hardware(garment, p, unrolled, top)
-    return garment
-
-
-def add_trunks_ribs(garment, unrolled, hem, top):
-    panel_edge = TRUNKS_RIB_START[0] + (TRUNKS_RIB_START[1] - TRUNKS_RIB_START[0]) * unrolled.backness
-    side = smoothstep(panel_edge, panel_edge + TRUNKS_RIB_FADE, unrolled.arc)
-    below_band = 1 - smoothstep(top - TRUNKS_BAND - 0.012, top - TRUNKS_BAND - 0.004, unrolled.rise)
-    above_hem = smoothstep(hem + TRUNKS_HEM_BINDING, hem + TRUNKS_HEM_BINDING + 0.006, unrolled.rise)
-    weight = side * below_band * above_hem
-    phase = 2 * np.pi * (unrolled.rise - hem) / RIB_PERIOD
-    wave = 0.5 + 0.5 * np.cos(phase)
-    garment.height += RIB_DEPTH * wave * weight
-    garment.albedo *= 1 + RIB_ALBEDO_SWING * (wave - 0.5) * weight
-    add_seam(garment, (unrolled.arc - panel_edge) * unrolled.quarter, TRUNKS_PANEL_SEAM * below_band * above_hem)
-
-
-def add_trunks_band(garment, unrolled, top, arc_metres):
-    below_top = top - unrolled.rise
-    band = smoothstep(TRUNKS_BAND + 0.0006, TRUNKS_BAND - 0.0006, below_top) * (below_top > -0.003)
-    blend_in(garment, band, BAND_ALBEDO, TRUNKS_BAND_RAISE)
-    add_seam(garment, below_top - TRUNKS_BAND)
-    belt_offset = below_top - TRUNKS_BAND * 0.5
-    belt = line_mask(belt_offset, TRUNKS_BELT * 0.5)
-    blend_in(garment, belt, BELT_ALBEDO, BELT_RAISE)
-    add_stitches(garment, belt_offset - TRUNKS_BELT * 0.5 - 0.002, arc_metres)
-    add_stitches(garment, belt_offset + TRUNKS_BELT * 0.5 + 0.002, arc_metres)
-
-
-def add_trunks_hem(garment, unrolled, hem):
-    above_hem = unrolled.rise - hem
-    add_seam(garment, above_hem - TRUNKS_HEM_BINDING)
-
-
-def add_trunks_hardware(garment, p, unrolled, top):
-    arc_metres = unrolled.arc * unrolled.quarter
-    band_centre = top - TRUNKS_BAND * 0.5
-    x = p[:, 0]
-    front = unrolled.is_front.astype(float)
-    add_ring(garment, x, unrolled.rise, (0.0, band_centre[0]), BUCKLE_RADIUS, BUCKLE_RING, front)
-    for stud_arc in BELT_STUD_ARCS:
-        add_disc(garment, arc_metres, unrolled.rise, (stud_arc * unrolled.quarter, band_centre[0]), BELT_STUD_RADIUS, front)
-
-
-def shorts_cut(p, marks):
+def shorts_cut(p, marks, waist=SHORTS_TOP, leg=SHORTS_HEM):
     unrolled = unroll_pelvis(p, marks)
-    hem = np.full(len(p), SHORTS_HEM)
-    top = np.full(len(p), SHORTS_TOP * marks.pelvis_height)
-    distance = between_cuts(unrolled.rise, hem, 1.0, top, 1.0)
+    hem = np.full(len(p), leg)
+    top = np.full(len(p), waist * marks.pelvis_height)
+    distance = np.maximum(hem - unrolled.rise, unrolled.rise - top)
     return np.maximum(distance, np.abs(p[:, 0]) - SHORTS_REACH), unrolled, hem, top
 
 
-def shorts(p, marks):
-    distance, unrolled, hem, top = shorts_cut(p, marks)
+def shorts(p, marks, waist=SHORTS_TOP, leg=SHORTS_HEM):
+    distance, unrolled, hem, top = shorts_cut(p, marks, waist, leg)
     garment = plain_garment(distance)
-    add_trunks_band(garment, unrolled, top, unrolled.arc * unrolled.quarter)
-    add_trunks_hem(garment, unrolled, hem)
+    add_waistband(garment, top - unrolled.rise)
+    add_seam(garment, unrolled.rise - hem - HEM_BINDING)
     return garment
+
+
+def trunks(p, marks):
+    return shorts(p, marks, TRUNKS_TOP, TRUNKS_HEM)
 
 
 def sports_top_cut(p, marks):
@@ -446,7 +320,7 @@ def sports_top(p, marks):
     garment = plain_garment(sports_top_cut(p, marks))
     above_hem = p[:, 1] - (marks.tip[1] - SPORTS_BELOW_BUST)
     band = 1 - smoothstep(SPORTS_BAND - 0.0006, SPORTS_BAND + 0.0006, above_hem)
-    blend_in(garment, band, BAND_ALBEDO, TRUNKS_BAND_RAISE)
+    blend_in(garment, band, BAND_ALBEDO, WAISTBAND_RAISE)
     add_seam(garment, above_hem - SPORTS_BAND)
     return garment
 

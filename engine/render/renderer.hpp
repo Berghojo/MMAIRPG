@@ -187,6 +187,7 @@ struct RenderSettings {
     float exposureBias = 1.0f;
     float fixedExposure = 0.0f;
     bool studio = false;
+    float studioScale = 1.0f;
     Vec3 studioBackground{0.074f, 0.077f, 0.082f};
     ArtStyle style;
     float renderScale = 1.0f;

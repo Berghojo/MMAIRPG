@@ -526,8 +526,13 @@ std::array<float, PART_COUNT> bodyPartShares(const SkinInfluence& skin) {
     return share;
 }
 
+const char* sculptorsBodyShape() {
+    const char* chosen = std::getenv("MM_HUMAN_BODY_SHAPE");
+    return chosen && *chosen ? chosen : nullptr;
+}
+
 std::string humanBodyShapePath() {
-    if (const char* chosen = std::getenv("MM_HUMAN_BODY_SHAPE"); chosen && *chosen) return chosen;
+    if (const char* chosen = sculptorsBodyShape()) return chosen;
     const std::string handMade = modelAssetDir() + "/bodies/human.mhc";
     std::error_code ec;
     if (std::filesystem::exists(handMade, ec)) return handMade;
@@ -579,7 +584,24 @@ void applyConceptFit(std::vector<Vec3>& posed, const std::vector<uint32_t>& body
         if (!moved[v]) posed[v] += head;
 }
 
-constexpr float LONGER_NECK_WOMAN = 0.01f, LONGER_NECK_MAN = 0.028f;
+constexpr float LONGER_NECK_WOMAN = 0.004f, LONGER_NECK_MAN = 0.012f;
+
+struct LimbSegment {
+    Vec3 from, to;
+    int bone = 0;
+    float share = 1;
+    bool growsFromRoot = false;
+};
+
+constexpr float UPPER_ARM_THICKNESS = 0.85f, FOREARM_THICKNESS = 1.45f, HAND_THICKNESS = 0.9f;
+constexpr float THIGH_THICKNESS = 0.2f, SHIN_THICKNESS = 0.7f, FOOT_THICKNESS = 0.8f;
+
+Vec3 thickened(Vec3 p, const LimbSegment& limb, float amount) {
+    constexpr float FULL_BELOW_ROOT = 0.35f;
+    const Vec3 along = limb.to - limb.from, axis = normalize(along), rel = p - limb.from;
+    const float reached = limb.growsFromRoot ? float(mm::smoothstep(0.0f, FULL_BELOW_ROOT * length(along), dot(rel, axis))) : 1.0f;
+    return p + (rel - axis * dot(rel, axis)) * (amount * reached);
+}
 
 struct FigureProportions {
     float headScale = 1, torsoLength = 1, girth = 1;
@@ -867,11 +889,11 @@ HumanBody buildHumanBody(const Appearance& look) {
         refineFace(posed, skin, rig.head, faceAnchors(A, posed), corrective);
 
     FigureProportions figure;
-    const SpeciesFigure species = speciesFigure(look.species);
+    const SpeciesFigure species = sculptorsBodyShape() ? SpeciesFigure{} : speciesFigure(look.species);
     figure.girth = species.girth;
     figure.headScale = (fit[0].headScale * gw[0] + fit[1].headScale * gw[1]) * species.head;
-    figure.torsoLength = fit[0].torsoLength * gw[0] + fit[1].torsoLength * gw[1];
-    figure.neckLonger = LONGER_NECK_WOMAN * gw[0] + LONGER_NECK_MAN * gw[1];
+    figure.torsoLength = (fit[0].torsoLength * gw[0] + fit[1].torsoLength * gw[1]) * species.torso;
+    figure.neckLonger = sculptorsBodyShape() ? 0.0f : LONGER_NECK_WOMAN * gw[0] + LONGER_NECK_MAN * gw[1];
     figure.hipY = 0.5f * (target[size_t(rig.thigh[0])].y + target[size_t(rig.thigh[1])].y);
     figure.neckY = target[size_t(rig.neck)].y;
     figure.headJoint = target[size_t(rig.head)];
@@ -887,6 +909,30 @@ HumanBody buildHumanBody(const Appearance& look) {
     for (const auto& chain : {rig.upperArm, rig.foreArm, rig.hand})
         for (int bone : chain) target[size_t(bone)].y += figure.torsoShift(shoulderY);
     for (Vec3& joint : target) joint = figure.widened(joint, 1.0f);
+    if (species.feet != 1.0f)
+        for (const int foot : rig.foot) {
+            const Vec3 ankle = target[size_t(foot)];
+            for (size_t v = 0; v < posed.size(); ++v)
+                posed[v] = thickened(posed[v], {ankle, ankle - Vec3{0, 1, 0}, foot}, weightOf(skin[v], {foot}) * (species.feet - 1.0f));
+        }
+    if (species.limbs != 1.0f) {
+        std::vector<LimbSegment> limbs;
+        const auto between = [&](int upper, int lower, float share, bool growsFromRoot) {
+            limbs.push_back({target[size_t(upper)], target[size_t(lower)], upper, share, growsFromRoot});
+        };
+        for (size_t side = 0; side < 2; ++side) {
+            between(rig.upperArm[side], rig.foreArm[side], UPPER_ARM_THICKNESS, true);
+            between(rig.foreArm[side], rig.hand[side], FOREARM_THICKNESS, false);
+            between(rig.thigh[side], rig.shin[side], THIGH_THICKNESS, true);
+            between(rig.shin[side], rig.foot[side], SHIN_THICKNESS, false);
+            const Vec3 wrist = target[size_t(rig.hand[side])], ankle = target[size_t(rig.foot[side])];
+            limbs.push_back({wrist, wrist * 2.0f - target[size_t(rig.foreArm[side])], rig.hand[side], HAND_THICKNESS});
+            limbs.push_back({ankle, ankle - Vec3{0, 1, 0}, rig.foot[side], FOOT_THICKNESS});
+        }
+        for (size_t v = 0; v < posed.size(); ++v)
+            for (const LimbSegment& limb : limbs)
+                if (const float share = weightOf(skin[v], {limb.bone}); share > 0) posed[v] = thickened(posed[v], limb, share * limb.share * (species.limbs - 1.0f));
+    }
 
     {
         const auto& bones = rig.skel.bones();

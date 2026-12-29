@@ -9,7 +9,7 @@ from mm_clay import Clay, lock
 SKULL = Skull(((0, 44, -122), (62, 54, 68)),)
 EYE = ((35, 36, -72), 14.0)
 WOMAN_LIDS = ([(22, 33), (27, 41), (34, 45.5), (43, 44), (50, 38)], [(22, 33), (28, 29.6), (35, 28.2), (43, 30.5), (50, 38)])
-MAN_LIDS = ([(22, 31), (27, 36.4), (34, 40.6), (43, 42), (50, 38)], [(22, 31), (28, 28.4), (35, 27.4), (43, 29.8), (50, 38)])
+MAN_LIDS = ([(22, 32), (27, 39.4), (34, 44), (43, 43.4), (50, 38)], [(22, 32), (28, 28.8), (35, 27.6), (43, 30), (50, 38)])
 EAR_MIDDLE, EAR_FACING = np.array([78.0, 80.0, -136.0]), np.array([0.60, 0.02, 0.80])
 
 
@@ -58,11 +58,11 @@ CROWN_FUR = [([(0, 74, -72), (0, 100, -84), (0, 118, -110)], 10, 6), ([(12, 72, 
 
 
 def rat_woman():
-    return muzzle([((12, 46, -50), (32, 54, -62)), ((32, 54, -62), (50, 48, -84))], WOMAN_LIDS, CHEEK_FUR)
+    return muzzle([((13, 52, -56), (32, 55, -64)), ((32, 55, -64), (50, 46, -86))], WOMAN_LIDS, CHEEK_FUR)
 
 
 def rat_man():
-    return muzzle([((10, 40, -42), (30, 50, -56)), ((30, 50, -56), (52, 52, -82))], MAN_LIDS, CHEEK_FUR + CROWN_FUR)
+    return muzzle([((12, 49, -52), (30, 54, -61)), ((30, 54, -61), (52, 47, -84))], MAN_LIDS, CHEEK_FUR + CROWN_FUR)
 
 
 def fur_shading(p):
@@ -86,7 +86,7 @@ def paint_rat_man():
     p = FrontPaint()
     fur_shading(p)
     lid_lines(p, *MAN_LIDS, 2.2, 1.0)
-    p.tint(p.shape([(12, 40), (30, 47), (52, 50), (52, 56), (28, 55), (10, 47)], 1.0), (0.55, 0.52, 0.55))
+    p.tint(p.shape([(13, 50), (30, 54), (52, 50), (52, 55), (28, 59), (12, 55)], 1.6), (0.72, 0.69, 0.72))
     return p
 
 
@@ -107,7 +107,7 @@ def nose_tip():
 
 def teeth():
     clay = Clay((-7, -48, -30), (14, -8, 6), 0.75)
-    clay.carve(lambda x, y, z: np.maximum(np.maximum(np.abs(x - 4.4) - 3.7 - 0.02 * (y + 40), np.abs(z + 9 + 0.18 * (y + 20)) - 2.2), np.abs(y + 23) - 9), how="add", k=0)
+    clay.carve(lambda x, y, z: np.maximum(np.maximum(np.abs(x - 4.4) - 3.7 - 0.02 * (y + 40), np.abs(z + 9 + 0.18 * (y + 20)) - 2.2), np.abs(y + 20.5) - 5.5), how="add", k=0)
     clay.soften(0.7)
     return clay
 

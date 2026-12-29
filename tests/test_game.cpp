@@ -5754,15 +5754,16 @@ TEST("Gesicht: Schuetze und Schuetzin halten Augenabstand, Mundlage und Kopfgroe
     };
     constexpr float HEAD_SIZE_TOLERANCE = 0.02f;
     const bool report = std::getenv("MM_FIT_REPORT") != nullptr;
-    const Band bands[] = {{game::Archetype::Hero, 0.38f, 0.415f, 0.36f, 0.395f, 0.18438f, 0.11442f},
-                          {game::Archetype::Gunslinger, 0.40f, 0.44f, 0.335f, 0.37f, 0.19253f, 0.13090f}};
+    const Band bands[] = {{game::Archetype::Hero, 0.40f, 0.44f, 0.36f, 0.395f, 0.20639f, 0.12456f},
+                          {game::Archetype::Gunslinger, 0.42f, 0.46f, 0.335f, 0.37f, 0.21401f, 0.13997f}};
     for (const Band& band : bands) {
         game::Appearance look = game::archetypeAppearance(band.archetype);
         look.equipment = {};
         const FaceMeasures face = measureFace(game::buildHumanBody(look));
+        if (report) std::printf("head %.5f x %.5f eyes %.3f mouth %.3f\n", double(face.headHeight), double(face.headWidth), double(face.eyeDistanceOverFace), double(face.eyeToMouthOverFaceLength));
         CHECK(face.eyeDistanceOverFace > band.eyeLow && face.eyeDistanceOverFace < band.eyeHigh);
         CHECK(face.eyeToMouthOverFaceLength > band.mouthLow && face.eyeToMouthOverFaceLength < band.mouthHigh);
-        if (report) std::printf("head %.5f x %.5f\n", double(face.headHeight), double(face.headWidth));
+
         CHECK(std::abs(face.headHeight / band.referenceHeight - 1.0f) < HEAD_SIZE_TOLERANCE);
         CHECK(std::abs(face.headWidth / band.referenceWidth - 1.0f) < HEAD_SIZE_TOLERANCE);
     }

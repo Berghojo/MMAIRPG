@@ -1,4 +1,4 @@
-"""The human body shapes, sculpted by hand on the MakeHuman base body to match docs/concept/schuetze_body_slots.png.
+"""The human body shapes, sculpted by hand on the MakeHuman base body to match docs/concept/koerper_ruestungsbasis.png.
 
 Reference bodies (bind pose, MakeHuman with only the skeleton proportions below):
     python -I tools/blender/bodies/human.py --proportions <dir>/proportions.mhc
@@ -21,15 +21,15 @@ from mm_sculpt import Body, grab, inflate, landmark_front, limb, relax, smoothst
 HUMAN_RENDER_VERTICES = 14517
 TORSO = ("pelvis", "spine", "chest")
 TORSO_AND_GIRDLE = TORSO + ("shoulder_l", "shoulder_r", "neck")
-SHOULDER_INSET = {"female": 0.016, "male": 0.054}
+SHOULDER_INSET = {"female": 0.012, "male": 0.018}
 ARM_LENGTH = {"female": 0.93, "male": 0.91}
-HEAD_SCALE = {"female": 0.89, "male": 0.845}
+HEAD_SCALE = {"female": 0.95, "male": 0.91}
 TORSO_LENGTH = {"female": 0.835, "male": 0.815}
 ARMS = ("upperarm_l", "upperarm_r", "forearm_l", "forearm_r")
 NIPPLE_LIFT = 0.028
 NIPPLE_LIFT_REACH = (0.1, 0.1, 0.2)
-BUST_PROJECTION = 0.044
-BUST_UPPER, BUST_LOWER, BUST_MEDIAL, BUST_LATERAL = 0.125, 0.064, 0.086, 0.066
+BUST_PROJECTION = 0.072
+BUST_UPPER, BUST_LOWER, BUST_MEDIAL, BUST_LATERAL = 0.125, 0.074, 0.086, 0.078
 BUST_PROFILE_EXPONENTS = np.array([[1.50, 1.48], [2.1, 0.72], [1.85, 1.55], [1.8, 1.6]])
 BUST_HANG = 0.042
 BUST_HANG_FROM_TO = (0.4, -0.6)
@@ -99,6 +99,12 @@ def arms(body, biceps, triceps, forearm, wrist=1.0):
                                        (0.6, (forearm + wrist) / 2, (forearm + wrist) / 2, (forearm + wrist) / 2, (forearm + wrist) / 2),
                                        (0.9, wrist, wrist, wrist, wrist)],
          ("forearm_l",))
+
+
+def lats(body, amount):
+    """The broad back muscle that spreads from the waist up to the armpit and gives the trunk its V."""
+    arm = body.joint("upperarm_l")
+    inflate(body, (arm[0] - 0.005, arm[1] - 0.150, arm[2] - 0.045), (0.060, 0.130, 0.080), amount, body.weight(("chest", "spine", "shoulder_l", "shoulder_r")))
 
 
 def pectorals(body, amount):
@@ -193,43 +199,44 @@ def abdominals(body, relief):
 
 def sculpt_male(body):
     throat(body, 0.007)
-    shoulders(body, trapezius_lift=0.024, deltoid=0.020, neck_slimming=-0.008)
+    shoulders(body, trapezius_lift=0.036, deltoid=0.040, neck_slimming=-0.012)
     shoulder_line(body, lift=0.050, upper_chest=0.024)
     clavicles(body, 0.0065)
-    arms(body, biceps=1.24, triceps=1.20, forearm=1.17, wrist=1.02)
-    pectorals(body, 0.026)
+    arms(body, biceps=1.56, triceps=1.54, forearm=1.42, wrist=1.12)
+    pectorals(body, 0.032)
     centre = torso_centre(body, TORSO)
-    torso(body, [(0.84, 0.99, 1.02, 0.98), (0.90, 1.00, 1.03, 0.97), (0.96, 0.97, 1.01, 0.95), (1.02, 0.94, 0.96, 0.93), (1.08, 0.94, 0.95, 0.91),
-                 (1.13, 0.98, 0.98, 0.86), (1.18, 1.03, 0.94, 0.80), (1.23, 1.07, 0.85, 0.75), (1.28, 1.09, 0.81, 0.73), (1.33, 1.09, 0.83, 0.76),
-                 (1.38, 1.06, 0.92, 0.84), (1.43, 1.02, 1.0, 0.96)], TORSO, centre)
+    torso(body, [(0.84, 1.02, 1.08, 1.04), (0.90, 1.04, 1.10, 1.06), (0.96, 1.02, 1.08, 1.04), (1.02, 1.00, 1.05, 1.02), (1.08, 1.00, 0.99, 1.00),
+                 (1.13, 1.03, 1.02, 1.00), (1.18, 1.07, 1.09, 1.00), (1.23, 1.11, 1.10, 0.98), (1.28, 1.13, 1.08, 0.98), (1.33, 1.13, 1.06, 1.00),
+                 (1.38, 1.10, 1.06, 1.02), (1.43, 1.04, 1.04, 1.02)], TORSO, centre)
+    lats(body, 0.030)
     ribs = smoothstep(1.16, 1.24, body.p[:, 1]) * (1.0 - smoothstep(1.40, 1.46, body.p[:, 1]))
     relax(body, 0.8 * ribs * body.weight(("chest", "spine", "shoulder_l", "shoulder_r")), 9)
     abdominals(body, 0.005)
     hip = body.joint("thigh_l")
-    inflate(body, hip + (-0.035, -0.06, -0.12), (0.09, 0.08, 0.07), 0.010, body.weight(TORSO + ("thigh_l", "thigh_r")))
-    limb(body, "thigh_l", "shin_l", [(0.0, 1.01, 0.99, 0.98, 0.93), (0.20, 1.02, 0.96, 0.95, 0.85), (0.38, 1.02, 0.96, 0.94, 0.84), (0.55, 0.99, 0.94, 0.92, 0.82),
-                                     (0.72, 0.95, 0.93, 0.89, 0.81), (0.88, 0.94, 0.97, 0.91, 0.88), (1.0, 0.94, 0.95, 0.93, 0.93)],
+    inflate(body, hip + (-0.035, -0.06, -0.12), (0.09, 0.08, 0.07), 0.020, body.weight(TORSO + ("thigh_l", "thigh_r")))
+    limb(body, "thigh_l", "shin_l", [(0.0, 1.06, 1.10, 1.06, 1.00), (0.20, 1.14, 1.18, 1.12, 1.03), (0.38, 1.18, 1.22, 1.14, 1.05), (0.55, 1.16, 1.20, 1.12, 1.05),
+                                     (0.72, 1.12, 1.14, 1.06, 1.08), (0.88, 1.04, 1.06, 1.02, 1.04), (1.0, 1.02, 1.03, 1.02, 1.02)],
          ("thigh_l",))
-    limb(body, "shin_l", "foot_l", [(0.02, 0.96, 0.96, 0.94, 0.95), (0.20, 1.00, 1.03, 1.08, 1.05), (0.38, 1.00, 0.97, 1.05, 0.97), (0.55, 0.97, 0.90, 0.93, 0.87),
-                                    (0.72, 0.95, 0.91, 0.91, 0.89), (0.90, 0.97, 0.97, 0.97, 0.97)], ("shin_l",))
+    limb(body, "shin_l", "foot_l", [(0.02, 1.02, 1.03, 1.02, 1.03), (0.20, 1.06, 1.10, 1.22, 1.16), (0.38, 1.06, 1.08, 1.20, 1.12), (0.55, 1.04, 1.06, 1.08, 1.04),
+                                    (0.72, 1.02, 1.02, 1.02, 1.01), (0.90, 1.02, 1.02, 1.02, 1.02)], ("shin_l",))
     sculpt_face_male(body)
     relax(body, junction(body, ("thigh_l", "thigh_r"), body.joint("thigh_l")[1] - 0.15), 10)
 
 
 def sculpt_female(body, flat_chest):
     throat(body, 0.0065)
-    shoulders(body, trapezius_lift=0.010, deltoid=0.014, neck_slimming=0.008)
+    shoulders(body, trapezius_lift=0.014, deltoid=0.020, neck_slimming=0.006)
     clavicles(body, 0.0085)
-    arms(body, biceps=1.12, triceps=1.13, forearm=1.12, wrist=1.03)
+    arms(body, biceps=1.26, triceps=1.26, forearm=1.22, wrist=1.05)
     centre = torso_centre(body, TORSO)
-    torso(body, [(0.86, 1.0, 1.07, 1.03), (0.92, 0.96, 1.10, 1.03), (0.98, 0.95, 1.00, 0.98), (1.04, 0.94, 0.92, 0.95), (1.10, 0.95, 0.92, 0.95),
-                 (1.17, 1.0, 1.04, 1.0), (1.25, 1.0, 1.0, 1.0)], TORSO, centre)
+    torso(body, [(0.86, 1.02, 1.18, 1.10), (0.92, 1.0, 1.23, 1.12), (0.98, 0.98, 1.10, 1.04), (1.04, 0.95, 0.90, 0.97), (1.10, 0.95, 0.86, 0.95),
+                 (1.17, 1.0, 0.98, 1.0), (1.25, 1.0, 1.0, 1.0)], TORSO, centre)
     glutes(body)
-    limb(body, "thigh_l", "shin_l", [(0.0, 1.0, 1.08, 1.03, 0.98), (0.20, 1.01, 1.09, 1.02, 0.97), (0.44, 0.99, 1.04, 0.99, 0.96),
-                                     (0.68, 0.94, 0.97, 0.94, 0.92), (0.88, 0.94, 0.94, 0.95, 0.92), (1.0, 0.96, 0.95, 0.98, 0.95)],
+    limb(body, "thigh_l", "shin_l", [(0.0, 1.06, 1.18, 1.10, 1.02), (0.20, 1.14, 1.24, 1.14, 1.08), (0.44, 1.14, 1.20, 1.12, 1.10),
+                                     (0.68, 1.08, 1.12, 1.06, 1.06), (0.88, 1.02, 1.03, 1.03, 1.02), (1.0, 1.0, 1.0, 1.02, 1.0)],
          ("thigh_l",))
     limb(body, "shin_l", "foot_l", [(0.0, 0.95, 0.92, 0.97, 0.92), (0.12, 1.0, 1.0, 1.0, 1.0)], ("shin_l",), fade=0.08)
-    calves(body, back=1.18, out=1.08, inward=1.06)
+    calves(body, back=1.30, out=1.20, inward=1.18)
     bust(body, flat_chest)
     sculpt_face_female(body)
     relax(body, junction(body, ("thigh_l", "thigh_r"), body.joint("thigh_l")[1] - 0.15), 10)
@@ -238,8 +245,8 @@ def sculpt_female(body, flat_chest):
 def glutes(body):
     hip = body.joint("thigh_l")
     mask = body.weight(TORSO + ("thigh_l", "thigh_r"))
-    grab(body, hip + (-0.04, -0.11, -0.12), (0.085, 0.065, 0.075), (0.0, 0.026, -0.006), mask)
-    inflate(body, hip + (-0.04, -0.03, -0.13), (0.085, 0.075, 0.065), 0.009, mask)
+    grab(body, hip + (-0.04, -0.11, -0.12), (0.085, 0.065, 0.075), (0.0, 0.026, -0.012), mask)
+    inflate(body, hip + (-0.04, -0.04, -0.13), (0.105, 0.095, 0.080), 0.026, mask)
     inflate(body, hip + (-0.03, -0.15, -0.1), (0.08, 0.05, 0.06), -0.009, mask)
 
 

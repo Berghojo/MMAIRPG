@@ -48,7 +48,7 @@ constexpr Swatch SKIN_HUMAN[] = {{0.925f, 0.812f, 0.745f}, {0.878f, 0.742f, 0.65
                                  {0.299f, 0.196f, 0.156f}, {0.218f, 0.144f, 0.118f}, {0.7f, 0.68f, 0.63f},     {0.55f, 0.58f, 0.55f}};
 constexpr Swatch FUR[] = {{0.4f, 0.36f, 0.32f}, {0.13f, 0.12f, 0.11f}, {0.86f, 0.84f, 0.79f}, {0.66f, 0.55f, 0.4f}, {0.5f, 0.3f, 0.18f},
                           {0.36f, 0.38f, 0.4f}, {0.78f, 0.7f, 0.56f},  {0.25f, 0.18f, 0.13f}};
-constexpr Swatch PLATING[] = {{0.52f, 0.39f, 0.23f}, {0.56f, 0.34f, 0.24f}, {0.2f, 0.2f, 0.21f},  {0.38f, 0.4f, 0.43f},
+constexpr Swatch PLATING[] = {{0.74f, 0.58f, 0.40f}, {0.56f, 0.34f, 0.24f}, {0.2f, 0.2f, 0.21f},  {0.38f, 0.4f, 0.43f},
                               {0.62f, 0.63f, 0.65f}, {0.35f, 0.55f, 0.48f}, {0.5f, 0.12f, 0.1f}, {0.8f, 0.76f, 0.66f}};
 constexpr Swatch SW_EYES[] = {{0.42f, 0.5f, 0.58f}, {0.24f, 0.4f, 0.62f}, {0.3f, 0.5f, 0.3f}, {0.45f, 0.4f, 0.22f}, {0.50f, 0.34f, 0.20f},
                            {0.16f, 0.1f, 0.07f}, {0.75f, 0.5f, 0.15f}, {0.45f, 0.3f, 0.6f}, {0.7f, 0.82f, 0.88f}, {0.65f, 0.12f, 0.1f}};
@@ -707,7 +707,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     if (sp == Species::Automaton) {
         const int k = a.colours[C_SKIN];
         const bool enamel = k >= 6, patina = k == 5;
-        m[SKIN] = {colour(C_SKIN), enamel ? 0.32f : patina ? 0.7f : 0.42f, enamel ? 0.0f : patina ? 0.35f : 1.0f, 0, 2};
+        m[SKIN] = {colour(C_SKIN), enamel ? 0.32f : patina ? 0.7f : 0.34f, enamel ? 0.0f : patina ? 0.35f : 1.0f, 0, 2};
         m[FLESH] = {srgb({0.20f, 0.175f, 0.16f}), 0.7f, 0, 0, 3};  // rubber hoses, joint boots
     } else if (sp == Species::Ratfolk) {
         m[SKIN] = {colour(C_SKIN), 0.8f, 0, 0, 11};

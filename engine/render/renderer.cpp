@@ -1195,7 +1195,7 @@ void Renderer::renderLighting(const Camera& cam, const FrameState& f) {
         gbuf_.bind(4);
         const Vec3 background = settings.studioBackground * (1.0f / std::max(settings.fixedExposure, 1e-3f));
         resolve_->use()
-            .setVec4("u_studio", background.x, background.y, background.z, settings.studio ? 1.0f : 0.0f)
+            .setVec4("u_studio", background.x, background.y, background.z, settings.studio ? settings.studioScale : 0.0f)
             .setFloat("u_authoredSky", usesCustomSky() ? customSkyGain_ * (1.0f - 0.78f * f.night) : 0.0f);
         drawFullscreen();
     }
@@ -1392,8 +1392,8 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
 
     if ((settings.ssrOn() || settings.studio) && !settings.playtestLighting) {
         const float focusDist = std::max(dot(focus + Vec3{0.0f, 1.1f, 0.0f} - cam.eye, cam.forward), 0.5f);
-        const float farStart = focusDist + (settings.studio ? 3.5f : 72.0f);
-        const float farSpan = settings.studio ? 16.0f : 180.0f;
+        const float farStart = focusDist + (settings.studio ? 3.5f * settings.studioScale : 72.0f);
+        const float farSpan = settings.studio ? 16.0f * settings.studioScale : 180.0f;
         const float dofStrength = settings.studio ? 2.6f : 1.45f;
         const float motionBlur = settings.taaOn() ? 0.50f : 0.0f;
         lensFbo_->bind(f.postW, f.postH);
