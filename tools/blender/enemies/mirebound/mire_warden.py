@@ -53,8 +53,8 @@ def mask(fig):
                   for y, w, d, z in ((-0.19, 0.020, 0.025, 0.045), (-0.10, 0.062, 0.070, 0.02), (0.0, 0.086, 0.092, 0.0), (0.09, 0.080, 0.088, -0.01), (0.16, 0.040, 0.045, -0.02))]), "bark_pale", "head")
     for s in (1, -1):
         eye = c + Vector((s * 0.036, 0.008, 0.079))
-        fig.add(tapered([eye + Vector((-s * 0.017, -0.009, 0.006)), eye + Vector((0, 0, 0.008)), eye + Vector((s * 0.026, 0.014, -0.010))], [0.004, 0.0115, 0.003], 7, 0.7), "bog_glow", "head")
-        fig.add(tapered([c + Vector((s * 0.008, 0.018, 0.098)), c + Vector((s * 0.045, 0.036, 0.088)), c + Vector((s * 0.090, 0.060, 0.045))], [0.011, 0.014, 0.006], 7), "bark", "head")
+        fig.add(tapered([eye + Vector((-s * 0.017, -0.009, 0.006)), eye + Vector((0, 0, 0.008)), eye + Vector((s * 0.026, -0.004, -0.010))], [0.004, 0.0115, 0.003], 7, 0.7), "bog_glow", "head")
+        fig.add(tapered([c + Vector((s * 0.008, 0.018, 0.098)), c + Vector((s * 0.045, 0.034, 0.088)), c + Vector((s * 0.090, 0.022, 0.045))], [0.011, 0.014, 0.006], 7), "bark", "head")
         fig.add(gnarled([c + Vector((s * 0.03, -0.09, 0.085)), c + Vector((s * 0.045, -0.17, 0.09)), c + Vector((s * 0.02, -0.25, 0.10))], 0.013, 0.003, 8, 6), "bark", "head", max_lod=1)
     fig.add(tapered([c + Vector((0, 0.03, 0.090)), c + Vector((0, -0.03, 0.108)), c + Vector((0, -0.055, 0.098))], [0.010, 0.016, 0.008], 7), "bark_pale", "head")
     fig.add([gnarled([c + Vector((x, -0.10, 0.082)), c + Vector((x * 1.3, -0.20, 0.10)), c + Vector((x * 0.8, -0.25 + abs(x), 0.115))], 0.014, 0.003, 9, 6) for x in (-0.012, 0.018)], "bark", "head", max_lod=1)

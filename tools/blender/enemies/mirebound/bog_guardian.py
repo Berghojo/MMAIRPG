@@ -70,7 +70,7 @@ def overgrowth(fig, hull, hips):
         low = 0.40 + 0.16 * abs(math.sin(5 * u + 0.4)) + 0.10 * smooth(0.75, 1.0, u)
         return hull(a, hips + 0.752 - (0.752 - low) * v, 0.020)
 
-    fig.add(mat(carpet, 26, 9, 0.030, 0.016), "moss", "chest")
+    moss(fig, carpet, 26, 9, 0.030, 0.016, "chest")
     for v, length, dark in ((1.0, 0.25, False), (0.72, 0.17, True)):
         rim = [carpet(k / 33, v) for k in range(34)]
         rim = [(p + Vector(n) * 0.022, n) for p, n in rim if abs(math.atan2(p.x, p.z)) > 0.42 or p.y > hips + 0.56]
@@ -90,7 +90,7 @@ def overgrowth(fig, hull, hips):
         d = Vector((math.sin(polar) * math.sin(a), math.cos(polar), math.sin(polar) * math.cos(a)))
         return shoulder + Vector((-0.035, -0.035, 0)) + Vector((d.x * 0.185, d.y * 0.165, d.z * 0.190)), d
 
-    fig.add(mat(pad, 24, 7, 0.030, 0.015), "moss", "shoulder_r")
+    moss(fig, pad, 24, 7, 0.030, 0.015, "shoulder_r")
     for v, length, count in ((1.0, 0.28, 30), (0.80, 0.24, 24)):
         rim = [pad(k / count, v) for k in range(count)]
         fig.add(fringe([(p + n * 0.024, n) for p, n in rim if p.x < shoulder.x + 0.09], length, 0.023, count), "moss" if v == 1.0 else "moss_dark", "shoulder_r", max_lod=1 if v < 1 else 2)
@@ -144,7 +144,7 @@ def arms(fig):
         r = 0.128 + 0.012 * math.sin(3 * a)
         return m @ Vector((r * math.cos(a), r * math.sin(a), length * (0.08 + (0.40 + 0.14 * math.sin(2 * a + 1)) * v))), m.to_3x3() @ Vector((math.cos(a), math.sin(a), 0))
 
-    fig.add(mat(sleeve, 20, 5, 0.024, 0.012), "moss", "forearm_l")
+    moss(fig, sleeve, 20, 5, 0.024, 0.012, "forearm_l")
     fig.add(fringe([(sleeve(k / 20, 0.95)[0] + sleeve(k / 20, 0.95)[1] * 0.02, sleeve(k / 20, 0.95)[1]) for k in range(20)], 0.20, 0.019, 6), "moss_dark", "forearm_l", max_lod=1)
     mushroom(fig, m @ Vector((0.08, 0.02, 0.0)), (0.7, 1, 0.1), 0.08, 0.075, "forearm_l", max_lod=1)
     hand(fig, 1.75, 4, 0.95, 0.42, 0.021, "iron", "copper_aged")

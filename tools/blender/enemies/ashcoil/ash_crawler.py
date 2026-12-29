@@ -91,9 +91,50 @@ def leg(fig, points, bones, s):
     fig.add(mk.box((0.030, 0, length * 0.36), (0.026, 0.052, length * 0.21), 0.010, 1, turn), "gunmetal", bones[1])
     fig.add([mk.box((0.031, 0, length * t), (0.032, 0.058, 0.014), 0.005, 1, turn) for t in (0.16, 0.56)], "bronze", bones[1], max_lod=1)
     fig.add([mk.box((0.026, 0, length * 0.72), (0.020, 0.038, length * 0.10), 0.007, 1, turn)], "bronze", bones[1])
+    ram(fig, thigh, up, (knee - hip).length, bones[0])
+    hose = curve([knee + axle * 0.040 + Vector((0, 0.050, 0)), knee + out * 0.095 + axle * 0.045, knee.lerp(foot, 0.30) + out * 0.085 + axle * 0.035, knee.lerp(foot, 0.55) + out * 0.040 + axle * 0.020], 9)
+    fig.add(tapered(hose, [0.0105] * 9, 9), "leather_dark", bones[1], max_lod=1)
+    fig.add([mk.ring(0.016, 0.008, -0.008, 0.008, 12, mk.frame(hose[k], hose[min(k + 1, 8)] - hose[max(k - 1, 0)])) for k in (0, 4, 8)], "bronze", bones[1], max_lod=1)
+    fig.add(rivets([(turn @ Vector((0.057, x, length * t)), turn.to_3x3() @ Vector((1, 0, 0))) for x in (-0.038, 0.038) for t in (0.22, 0.36, 0.50)], 0.0075), "bronze", bones[1], max_lod=0)
+    fig.add([mk.box((0.058, 0, length * t), (0.004, 0.026, 0.006), 0.002, 1, turn) for t in (0.29, 0.34, 0.39, 0.44)], "iron_pale", bones[1], max_lod=0)
     m = Matrix.Translation((foot.x, 0, foot.z)) @ Matrix.Rotation(math.atan2(out.x, out.z), 4, "Y")
     fig.add(loft([[m @ Vector((x * w, y, z * w)) for x, z in ((0.05, 0.05), (-0.05, 0.05), (-0.05, -0.05), (0.05, -0.05))] for y, w in ((0.0, 1.10), (0.018, 1.18), (0.075, 0.86), (0.115, 0.72))]), "iron_pale", bones[2])
     fig.add(loft([[m @ Vector((x * w, y, z * w)) for x, z in ((0.05, 0.05), (-0.05, 0.05), (-0.05, -0.05), (0.05, -0.05))] for y, w in ((0.098, 0.92), (0.128, 0.92))]), "bronze", bones[2], max_lod=1)
+
+
+def ram(fig, thigh, up, length, bone):
+    """The piston on top of the thigh that lifts the knee."""
+    side = Vector((up.x, up.y, 0)).normalized() * 0.078
+    m = thigh @ Matrix.Translation(side)
+    fig.add(mk.lathe([(0, length * 0.10), (0.016, length * 0.10), (0.020, length * 0.14), (0.020, length * 0.52), (0.024, length * 0.53), (0.024, length * 0.58), (0.012, length * 0.59), (0, length * 0.59)], 14, m), "bronze", bone, max_lod=1)
+    fig.add(mk.tube(0.0095, length * 0.56, length * 0.92, 12, 0.001, m), "iron_pale", bone, max_lod=1)
+    for t in (0.12, 0.90):
+        fig.add(tapered([thigh @ Vector((0, 0, length * t)), m @ Vector((0, 0, length * t))], [0.017, 0.013], 10), "gunmetal", bone, max_lod=1)
+
+
+def fittings(fig):
+    """What a boiler needs: a gauge, a water glass, a feed pipe with flanges, a maker's plate and a rake on its hooks."""
+    gauge = mk.frame((-0.150, AXLE + 0.235, 0.035), (-0.5, 1, 0.75))
+    fig.add(mk.lathe([(0, -0.03), (0.014, -0.03), (0.014, 0.0), (0.040, 0.004), (0.043, 0.020), (0.036, 0.024), (0.034, 0.016), (0, 0.016)], 20, gauge), "bronze", BODY, max_lod=1)
+    fig.add(mk.tube(0.033, 0.014, 0.018, 20, 0, gauge), "sail_white", BODY, max_lod=1)
+    fig.add(tapered([gauge @ Vector((-0.006, -0.004, 0.020)), gauge @ Vector((0.024, 0.014, 0.020))], [0.0025, 0.0010], 6), "gunmetal", BODY, max_lod=0)
+    for s in (1, -1):
+        pipe = curve([(s * 0.268, AXLE - 0.05, -0.30), (s * 0.292, AXLE - 0.06, -0.20), (s * 0.292, AXLE - 0.065, 0.02), (s * 0.285, AXLE - 0.06, 0.14), (s * 0.240, AXLE - 0.05, 0.20)], 13)
+        fig.add(tapered(pipe, [0.015] * 13, 12), "bronze", BODY, max_lod=1)
+        fig.add([mk.ring(0.024, 0.012, -0.007, 0.007, 14, mk.frame(pipe[k], pipe[k + 1] - pipe[k - 1])) for k in (2, 6, 10)], "gunmetal", BODY, max_lod=1)
+    glass = Vector((0.262, AXLE + 0.075, 0.150))
+    fig.add([mk.tube(0.013, z - 0.010, z + 0.010, 12, 0.002, mk.frame(glass, (0.25, 1, 0))) for z in (-0.045, 0.045)], "bronze", BODY, max_lod=1)
+    fig.add(mk.tube(0.0075, -0.040, 0.040, 12, 0, mk.frame(glass, (0.25, 1, 0))), "furnace", BODY, max_lod=1)
+    door = Matrix.Translation((0.02, AXLE - 0.045, -0.404)) @ Matrix.Rotation(math.pi, 4, "Y")
+    fig.add([mk.tube(0.092, -0.02, 0.010, 28, 0.004, door), mk.box((-0.098, 0, 0.004), (0.014, 0.034, 0.010), 0.003, 1, door)], "iron_pale", BODY)
+    fig.add(mk.ring(0.104, 0.086, -0.02, 0.018, 28, door), "bronze", BODY)
+    studs(fig, door, 0.095, 0.018, 12, 0.007, BODY, "gunmetal")
+    fig.add(valve_wheel(0.045, door @ Matrix.Translation((0, 0, 0.034)), 5, 0.0055), "bronze_red", BODY, max_lod=1)
+    fig.add(mk.tube(0.009, 0.0, 0.036, 10, 0.001, door), "gunmetal", BODY, max_lod=1)
+    rake = [Vector((-0.292, AXLE + 0.055, z)) for z in (-0.34, 0.17)]
+    fig.add(tapered(rake, [0.0085, 0.0085], 10), "spar", BODY, max_lod=1)
+    fig.add(mk.box((-0.292, AXLE + 0.030, -0.35), (0.006, 0.045, 0.010), 0.003, 1), "iron_pale", BODY, max_lod=1)
+    fig.add([mk.box((-0.278, AXLE + 0.045, z), (0.018, 0.006, 0.008), 0.002, 1) for z in (-0.24, 0.08)], "bronze", BODY, max_lod=1)
 
 
 def build():
@@ -104,6 +145,7 @@ def build():
     barrel(fig)
     snout(fig)
     stack(fig)
+    fittings(fig)
     legs(fig)
     return fig
 

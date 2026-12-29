@@ -32,11 +32,16 @@ def torso(fig):
         plate_on(fig, solved(flank, middle), "chest", nu=10, nv=4, thick=0.014, rim=0.0090)
         plate_on(fig, solved(rear, middle), "chest", nu=12, nv=7, thick=0.016, rim=0.0105)
         face = solved(breast, middle)
+        inlay(fig, face, "chest", thick=0.018, inset=(0.07, 0.08), radius=0.0034, pins=7)
+        inlay(fig, solved(rear, middle), "chest", thick=0.016, inset=(0.07, 0.08), radius=0.0034, pins=7)
         seam(fig, face, [(0.96, 0.30), (0.62, 0.40), (0.42, 0.72)], 0.0070, GILT, "chest", lift=0.012)
         sign = lambda x, y, f=face: Vector(f(0.66 + 0.10 * x, 0.20 - 0.055 * y)[0]) + Vector(f(0.66 + 0.10 * x, 0.20 - 0.055 * y)[1]) * 0.018
         rune(fig, sign, HAND_SIGN, "chest")
     p, n = hull.at(0.0, chest + 0.175, 0.044)
     star_mount(fig, p, n + Vector((0, 0.02, 0)), (0.100, 0.152), "chest")
+
+    p, n = hull.at(math.pi, chest + 0.190, 0.072)
+    dial(fig, on(p, n), 0.118, "chest")
 
     for k, (wide, deep, low, high, lean) in enumerate(((0.205, 0.165, -0.050, 0.070, 0.045), (0.160, 0.130, 0.010, 0.050, 0.020))):
         def collar(u, v, wide=wide, deep=deep, low=low, high=high, lean=lean):
@@ -72,6 +77,7 @@ def arms(fig):
         s = solved(cap, at + Vector((-0.05, -0.06, 0)))
         bone = "shoulder_l" if k == 0 else "upperarm_l"
         plate_on(fig, s, bone, nu=12, nv=9, thick=0.020, rim=0.0120, mirror=True)
+        inlay(fig, s, bone, mirror=True, thick=0.020, inset=(0.06, 0.07), radius=0.0034, pins=8)
         if k == 0:
             seam(fig, s, [(0.5, 0.0), (0.5, 1.0)], 0.0085, GILT, bone, mirror=True, lift=0.018)
             for d in (-1, 1):
@@ -81,7 +87,10 @@ def arms(fig):
         blade_plate(fig, "forearm_l", "hand_l", 0.02, 1.00, angle, 0.086, 0.078, (0.30, 0.9, 1.0, 0.92), bend=0.018, ridge=0.020, trim=0.0105, thick=0.018)
     m, length = along(fig, "forearm_l", "hand_l")
     fig.add([mk.ring(0.106, 0.060, 0.86 * length, 0.95 * length, 16, m), mk.ring(0.092, 0.060, 0.30 * length, 0.36 * length, 16, m)], GILT, "forearm_l", mirror=True)
-    iron_hand(fig, 1.95, 3, 0.36, 0.030, spread=0.35)
+    iron_hand(fig, 1.95, 3, 0.36, spread=0.35)
+    elbow, wrist = Vector(fig.joints["forearm_l"]), Vector(fig.joints["hand_l"])
+    for z in (-0.050, 0.050):
+        ram(fig, elbow + Vector((-0.050, 0.030, z)), elbow.lerp(wrist, 0.80) + Vector((-0.062, 0, z)), 0.015, "forearm_l")
 
 
 def hips_and_legs(fig):
@@ -106,6 +115,10 @@ def hips_and_legs(fig):
     limb(fig, "thigh_l", "shin_l", [(0, 0.02), (0.080, 0.05), (0.078, 0.40), (0.058, 0.94), (0, 0.98)], FRAME, 14)
     limb(fig, "shin_l", "foot_l", [(0, 0.02), (0.058, 0.04), (0.062, 0.30), (0.052, 0.95), (0, 1.0)], FRAME, 14)
     ball(fig, "shin_l", 0.072, FRAME)
+    knee, ankle = Vector(fig.joints["shin_l"]), Vector(fig.joints["foot_l"])
+    for x in (-0.048, 0.048):
+        ram(fig, knee + Vector((x, 0.010, -0.075)), knee.lerp(ankle, 0.75) + Vector((x, 0, -0.095)), 0.016, "shin_l")
+    fig.add([mk.ring(0.078, 0.050, z - 0.010, z + 0.010, 20, mk.frame(knee, (1, 0, 0))) for z in (-0.066, 0.066)], GILT, "shin_l", mirror=True, max_lod=1)
     blade_plate(fig, "thigh_l", "shin_l", -0.06, 0.62, 1.30, 0.100, 0.118, (0.70, 1.0, 0.78, 0.04), flare=0.050, ridge=0.022, trim=0.0105, thick=0.017, sign=True)
     for angle, half in ((0.05, 0.080), (1.45, 0.066), (math.pi, 0.074)):
         blade_plate(fig, "thigh_l", "shin_l", 0.20, 0.90, angle, half, 0.086, (0.72, 1.0, 0.92, 0.55), ridge=0.018, trim=0.0095, thick=0.016, max_lod=2 if angle < 3 else 1)

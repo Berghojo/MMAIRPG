@@ -256,6 +256,10 @@ Alle Gegner stehen auf dem Koerper in `tools/blender/enemies/reference_body` (St
 wurde danach schlanker und kleiner; ein frischer Export aus `mm_charview` wuerde die Gegner schmaler machen. Der Sturmgolem ist auf dem
 neueren Koerper gebaut: `MM_REFERENCE_BODY=<verz>/b0.obj` (aus `mm_charview --archetype 0 --naked --body-obj <verz>/b0.obj`).
 
+Platz im Atlas (`unwrap`, `enemy_kit.py`): Gespiegelte Teile liegen auf demselben Feld, verdeckte Innenseiten bekommen ein Viertel der Schaerfe, der Kopf
+mehr als der Rest. Das Skript meldet, wie viel der Kachel genutzt ist. Feines Moos kommt aus `moss` (`mirebound_common.py`), Zierlinien, Zifferblatt und Kolben aus
+`inlay`, `dial` und `ram` (`chronophage_common.py`).
+
 Obergrenzen in Dreiecken. LOD0 baut `enemy_kit.py` fuenfmal so fein wie im Skript angegeben (`NEAR_DETAIL`), die fernen Stufen genau nach Skript:
 
 | | LOD0 | LOD1 | LOD2 |

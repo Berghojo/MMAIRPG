@@ -69,8 +69,9 @@ def tower(fig):
     fig.add([mk.ring(0.160, 0.11, 0.074, 0.096, 20, up), mk.ring(0.164, 0.10, 0.178, 0.206, 20, up)], "bronze", "head")
     face = Matrix.Translation(c + Vector((0, 0.137, 0.138)))
     for s in (1, -1):
-        fig.add(tapered([face @ Vector((s * 0.018, -0.008, 0.004)), face @ Vector((s * 0.045, 0.004, -0.004)), face @ Vector((s * 0.078, 0.020, -0.022))], [0.006, 0.013, 0.004], 6), "furnace", "head")
-        fig.add(tapered([face @ Vector((s * 0.008, 0.014, 0.020)), face @ Vector((s * 0.050, 0.028, 0.012)), face @ Vector((s * 0.095, 0.050, -0.020))], [0.010, 0.012, 0.005], 6), "bronze", "head")
+        slot = [face @ Vector((s * x, y, z)) for x, y, z in ((0.016, 0.002, 0.002), (0.046, 0.002, -0.006), (0.080, -0.002, -0.026))]
+        fig.add(tapered(slot, [0.010, 0.012, 0.008], 8), "furnace", "head")
+        fig.add([tapered([p + Vector((0, h, 0.007)) for p in slot], [0.0055, 0.0065, 0.0045], 8) for h in (0.017, -0.015)], "bronze", "head")
     fig.add(tapered([face @ Vector((0, 0.055, 0.010)), face @ Vector((0, 0.0, 0.026)), face @ Vector((0, -0.060, 0.012))], [0.010, 0.013, 0.004], 6), "bronze", "head")
     fig.add([mk.box((s * 0.034, -0.044, 0.004), (0.006, 0.020, 0.008), 0.002, 1, face) for s in (1, 0, -1)], "bronze", "head", max_lod=0)
     for k in range(8):
@@ -133,7 +134,7 @@ def arms(fig):
     normal = shield.to_3x3() @ Vector((1, 0, 0))
     fig.add(rivets([(shield @ Vector((0.016, y * 0.80, length * 0.45 + z * 0.84)), normal) for z, y in outline if abs(y) > 0.07], 0.011), "bronze", "forearm_l", mirror=True, max_lod=0)
     ball(fig, "hand_l", 0.056, "iron_pale", max_lod=1)
-    iron_hand(fig, 1.65, 4, 0.30, 0.050, spread=0.30)
+    iron_hand(fig, 1.65, 4, 0.30, spread=0.30)
 
 
 def hips_and_legs(fig, hips):
