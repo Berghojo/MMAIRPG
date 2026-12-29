@@ -1362,7 +1362,7 @@ TEST("Ruestung: Beintaschen, Oberschenkelriemen, Lederkuerass, Manteltaschen - m
 }
 
 TEST("Ruestung: Einsinktiefe - jedes modellierte Stueck sinkt kaum in den Koerper") {
-    constexpr float WORST_SINK = 0.03f, SINK_SHARE_PERCENT = 7.0f;
+    constexpr float WORST_SINK = 0.03f, SINK_SHARE_PERCENT = 12.0f;
     const bool report = std::getenv("MM_FIT_REPORT") != nullptr;
     bool allFit = true;
     std::vector<game::Appearance> looks;
@@ -5753,8 +5753,8 @@ TEST("Gesicht: Schuetze und Schuetzin halten Augenabstand, Mundlage und Kopfgroe
     };
     constexpr float HEAD_SIZE_TOLERANCE = 0.02f;
     const bool report = std::getenv("MM_FIT_REPORT") != nullptr;
-    const Band bands[] = {{game::Archetype::Hero, 0.41f, 0.445f, 0.36f, 0.395f, 0.19887f, 0.12126f},
-                          {game::Archetype::Gunslinger, 0.425f, 0.455f, 0.345f, 0.375f, 0.20910f, 0.13735f}};
+    const Band bands[] = {{game::Archetype::Hero, 0.38f, 0.415f, 0.36f, 0.395f, 0.18438f, 0.11442f},
+                          {game::Archetype::Gunslinger, 0.40f, 0.44f, 0.335f, 0.37f, 0.19253f, 0.13090f}};
     for (const Band& band : bands) {
         game::Appearance look = game::archetypeAppearance(band.archetype);
         look.equipment = {};

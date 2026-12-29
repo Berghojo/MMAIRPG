@@ -892,7 +892,7 @@ HairStrand strandAt(vec2 uv, float pixel) {
 
 const float PAINTED_SKIN_MIP_BIAS = 2.5;
 const float PAINTED_SKIN_SOFTNESS = 0.22;
-const float PAINTED_MUSCLE = 1.15, PAINTED_FEMININE_MUSCLE = 2.0;
+const float PAINTED_MUSCLE = 1.45, PAINTED_FEMININE_MUSCLE = 2.5;
 const float PAINTED_GROOVE_POWER = 2.6;
 const vec3 PAINTED_GROOVE = vec3(0.72, 0.57, 0.52);
 const float SKIN_FACET_SHARE = 0.30;

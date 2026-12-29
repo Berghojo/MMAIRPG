@@ -579,12 +579,15 @@ void applyConceptFit(std::vector<Vec3>& posed, const std::vector<uint32_t>& body
         if (!moved[v]) posed[v] += head;
 }
 
+constexpr float LONGER_NECK_WOMAN = 0.01f, LONGER_NECK_MAN = 0.028f;
+
 struct FigureProportions {
     float headScale = 1, torsoLength = 1, girth = 1;
-    float hipY = 0, neckY = 0;
+    float hipY = 0, neckY = 0, neckLonger = 0;
     Vec3 headJoint;
 
     float torsoShift(float y) const { return (std::clamp(y, hipY, neckY) - hipY) * (torsoLength - 1.0f); }
+    float neckRise(float y) const { return neckLonger * float(mm::smoothstep(neckY, headJoint.y, y)); }
 
     Vec3 widened(Vec3 p, float bodyShare) const {
         const float across = 1.0f + (girth - 1.0f) * bodyShare;
@@ -595,7 +598,7 @@ struct FigureProportions {
         const Vec3 onHead = headJoint + (p - headJoint) * headScale;
         const Vec3 scaled = p + (onHead - p) * headShare;
         const float torsoShare = std::max(0.0f, 1.0f - legShare - armShare);
-        return widened(scaled + Vec3{0, torsoShift(p.y) * torsoShare + torsoShift(shoulderY) * armShare, 0}, 1.0f - headShare);
+        return widened(scaled + Vec3{0, torsoShift(p.y) * torsoShare + torsoShift(shoulderY) * armShare + std::max(neckRise(p.y) * torsoShare, neckLonger * headShare), 0}, 1.0f - headShare);
     }
 };
 
@@ -868,6 +871,7 @@ HumanBody buildHumanBody(const Appearance& look) {
     figure.girth = species.girth;
     figure.headScale = (fit[0].headScale * gw[0] + fit[1].headScale * gw[1]) * species.head;
     figure.torsoLength = fit[0].torsoLength * gw[0] + fit[1].torsoLength * gw[1];
+    figure.neckLonger = LONGER_NECK_WOMAN * gw[0] + LONGER_NECK_MAN * gw[1];
     figure.hipY = 0.5f * (target[size_t(rig.thigh[0])].y + target[size_t(rig.thigh[1])].y);
     figure.neckY = target[size_t(rig.neck)].y;
     figure.headJoint = target[size_t(rig.head)];
@@ -879,7 +883,7 @@ HumanBody buildHumanBody(const Appearance& look) {
     }
     const Vec3 mouthOnHead = figure.apply((Jf("oris05") + Jf("oris01")) * 0.5f, 1.0f, 0.0f, 0.0f, shoulderY);
     for (int bone : {rig.spine, rig.chest, rig.neck, rig.head, rig.shoulder[0], rig.shoulder[1]})
-        target[size_t(bone)].y += figure.torsoShift(target[size_t(bone)].y);
+        target[size_t(bone)].y += figure.torsoShift(target[size_t(bone)].y) + (bone == rig.head ? figure.neckLonger : 0.0f);
     for (const auto& chain : {rig.upperArm, rig.foreArm, rig.hand})
         for (int bone : chain) target[size_t(bone)].y += figure.torsoShift(shoulderY);
     for (Vec3& joint : target) joint = figure.widened(joint, 1.0f);

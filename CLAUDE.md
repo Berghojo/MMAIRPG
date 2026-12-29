@@ -95,7 +95,8 @@ README.md (German) describes features and architecture; this file covers how to 
   `emitWrappedArmourAsset` keeps each vertex's angle and height and moves it onto the real limb (`wrapAroundLimb`).
 - Figure proportions are idealised (about 8 heads: small head, long legs, V-shaped lean torso, after Aion 2, not the stockier concept
   sheet): `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
-  sculpt (`FigureProportions`, humanbody.cpp); `heightScale()` makes up for the shorter torso. Garments are authored on bodies
+  sculpt (`FigureProportions`, humanbody.cpp; also `LONGER_NECK_*`, and `girth` of `speciesFigure` = how slender); `heightScale()` makes up for the shorter torso.
+  Tall, slender figures with a visible neck are wanted, stocky ones look like dwarves. After a change refit the grab poses (`MM_TUNE_GRAB=1`, `MM_TUNE_OFFHAND=1` with mm_tests "Werkzeug"). Garments are authored on bodies
   exported with `<dir>/authoring.mhc` (same sculpt, unscaled), so their heights do not move with the proportions. Class faces are the
   slider sets `SCHUETZE_FACE` / `SCHUETZIN_FACE` (characters.cpp) plus per-class `*_TRAITS`, on top of `sculpt_face_*`, whose strokes (`FaceBrush`) are placed in
   millimetres from the nose tip (lips about -31/-34, chin -60, brows +50); judge them with

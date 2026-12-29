@@ -476,6 +476,9 @@ def painted_canvas(name, size):
     """rgb: skin multiplier x 0.5 (sRGB coded), a: brows."""
     from PIL import Image
     canvas = HEADS[name]["paint"]()
+    if not name.startswith("rat"):
+        man = "_m" in name
+        canvas.deepen(HEADS[name]["eye"][0][1], HEADS[name]["chin"], 1.75 if man else 1.25)
     canvas.tint(canvas.shape([(66, 122), (76, 122), (76, 131), (66, 131)], 0.3), (0.74, 0.60, 0.56))
     colour = np.clip(canvas.colour * 0.5, 0, 1) ** (1 / 2.2)
     layer = np.dstack([colour, np.clip(canvas.hair, 0, 1)])

@@ -61,6 +61,27 @@ class FrontPaint:
     def brow(self, outline, soft=0.25):
         self.hair = np.maximum(self.hair, self.shape(outline, soft))
 
+    def deepen(self, eye_height, chin, strong):
+        """Light and shadow laid over the finished painting, so the face keeps its bones in flat light and from afar:
+        eye sockets, cheek hollows, temples, sides of the nose, under nose, lip and jaw dark; brow, nose, cheekbones and chin light."""
+        mouth = -0.42 * chin
+        shade = np.array((0.70, 0.56, 0.52))
+        dark = lambda cover, share: self.tint(cover * share * strong, shade)
+        light = lambda cover, share: self.tint(cover, tuple(1 + share * v for v in (1.0, 0.86, 0.72)))
+        dark(self.spot((31, eye_height + 7), (27, 15)), 0.62)
+        dark(self.spot((13, eye_height + 1), (10, 17)), 0.60)
+        dark(self.stroke([(66, 4), (56, -16), (44, -34), (36, -48)], [16, 17, 12, 4], 5.0), 0.62)
+        dark(self.spot((72, eye_height + 24), (18, 34)), 0.55)
+        dark(self.stroke([(9.5, 34), (9, 12), (13, -2)], [3, 5, 5], 2.2), 0.42)
+        dark(self.spot((0, -13.5), (15, 6.5)), 0.70)
+        dark(self.spot((0, mouth - 15), (17, 6)), 0.62)
+        dark(self.stroke([(17, -8), (24, -20), (29, -32)], [1.5, 3.5, 1.5], 1.6), 0.36)
+        dark(self.stroke([(0, -chin - 7), (26, -chin - 1), (50, -chin + 24), (66, -chin + 52)], [11, 11, 10, 7], 4.0), 0.60)
+        light(self.spot((0, eye_height + 40), (34, 24)), 0.10)
+        light(self.stroke([(0, 40), (0, 20), (0, 3)], [3.5, 4, 7], 1.6), 0.16)
+        light(self.spot((44, eye_height - 24), (18, 10)), 0.13)
+        light(self.spot((0, -chin + 11), (13, 9)), 0.10)
+
     def uv(self, points):
         """Front projection; what lies behind the ears gets the blank corner of the canvas."""
         across = np.clip(np.abs(points[:, 0]) / WIDTH, 0, 1)
