@@ -369,6 +369,7 @@ private:
     bool needsOwnModel(int look) const;
     float heightOf(const Actor& a) const;
     Species speciesOf(const Actor& a) const;
+    bool movesLikeAWoman(const Actor& a) const;
     void restyleHeroes();
     void settleHeroModel();
     LookSubject lookSubject() const;
@@ -882,6 +883,7 @@ private:
     std::array<Look, size_t(Archetype::Count)> looks_;
     std::array<float, size_t(Archetype::Count)> heights_;  // Appearance::heightScale() per archetype
     std::array<uint8_t, size_t(Archetype::Count)> weapons_{};  // main-hand Weapon per archetype (animation profile)
+    std::array<bool, size_t(Archetype::Count)> feminine_{};
     std::array<Species, size_t(Archetype::Count)> species_{};  // movement style per archetype
     std::array<uint8_t, size_t(Archetype::Count)> offhands_{};  // off-hand item per archetype (shield / second blade)
     DungeonLayout dungeon_;

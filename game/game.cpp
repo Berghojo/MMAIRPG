@@ -260,6 +260,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         heights_[size_t(i)] = look.heightScale();
         weapons_[size_t(i)] = uint8_t(look.weapon());
         species_[size_t(i)] = look.species;
+        feminine_[size_t(i)] = feminineSkin(look);
         offhands_[size_t(i)] = uint8_t(look.offhand());
     }
     for (int i = 0; i < CLASS_LOOKS; ++i) heroLoadouts_.setBase(i, styledBase(i));
@@ -617,6 +618,7 @@ void Game::addShowcase() {
         a.anim.dyn.init = false;
         a.anim.weapon = weapons_[size_t(i)];
         a.anim.species = species_[size_t(i)];
+        a.anim.feminine = feminine_[size_t(i)];
         a.anim.offhand = offhands_[size_t(i)];
         a.anim.seed = uint32_t(a.id) * 2654435761u;
         if (party && opts_.showcaseSkill >= 0) freezeInSkill(a, opts_.showcaseSkill, opts_.showcaseSkillTime, opts_.evolution);
@@ -636,6 +638,7 @@ void Game::dressForAnimation(WorldSim& stage) const {
         const size_t arch = size_t(archetypeOf(a));
         a.anim.weapon = weapons_[arch];
         a.anim.species = speciesOf(a);
+        a.anim.feminine = movesLikeAWoman(a);
         a.anim.offhand = offhands_[arch];
         a.anim.stunned = a.fx.stunTime > 0 && !heldInIce(a);
         a.anim.stowReach = useCustomPbrCharacters_ ? int(pbrBank_.characterStowReach(appearanceOf(Archetype(arch)))) : int(modelOf(a).reach);

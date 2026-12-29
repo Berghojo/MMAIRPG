@@ -190,10 +190,11 @@ README.md (German) describes features and architecture; this file covers how to 
   cross-section scaling, relax; authored for the left side, mirrored) to reference bodies exported with only the
   skeleton proportions (`--proportions`), and writes `assets/models/bodies/human.mhc` (offsets per render vertex plus
   shoulder inset and arm length per gender; preferred over `assets/human/concept_fit.mhc`, `MM_HUMAN_BODY_SHAPE`
-  overrides, `humanBodyShapePath`) and `human_{female,male}.blend` (reference and concept shape keys). The female bust
-  is modelled on a flat-chested reference (`f_flat`, slider 5 = 0): the mound is pressed onto a fitted ribcage and
-  each breast rises from it as a height field along the smoothed normal (`breast_height`: base from the 2nd to the 6th
-  rib, nipple about 17 cm below the sternal notch, flatter upper pole, fuller lower pole, little hang). The trapezius
+  overrides, `humanBodyShapePath`) and `human_{female,male}.blend` (reference and concept shape keys). The anatomy comes from two CC0 bodies
+  (`bodies/sources/README.md`): `borrow_form` (`borrowed_form.py`) lays our skin onto their surface, head, hands and feet stay ours; then the strokes in
+  `human.py` add muscle and an hourglass. The seat is laid onto a measured side outline (`WOMANS_SEAT`, `MANS_SEAT`: height, depth): one curve out of the
+  small of the back, fullest low down, round into the thigh; never just inflate it, that makes a shelf. After any change of the bodies refit every garment
+  (`outfits/civil_reference.py <mm_charview>`, then all `outfits/set_*.py`, `relic_sets.py`, `civil_*.py`; about 10 min on 6 cores), or thighs poke through the coats. The trapezius
   and deltoid strokes in `shoulders()` set the shoulder line for both genders. The muscle relief is hand-laid too: `tools/blender/bodies/muscles.py` places strokes on
   the bind skin and writes `assets/models/bodies/human_muscles.json` (`tools/blender/mm_relief.py`). Judge against
   the concept sheet and the masks, then rebake underwear and muscle relief (assets/human/README.md). Body tests only
@@ -525,7 +526,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `shellT` >= the layer cell (Layer::finish enforces it) or surface nets folds them into holes.
   Judge changes with `--showcase all --camera 0,6,4.2` (lineup) and `--showcase <n> --camera 15,-2,0.5` (face); the Potato bench's dungeon/boss scenes show their cost.
 - Fighter locomotion and idles are hand-keyed clips (`tools/blender/anims/action/*.py` -> `assets/anims/action_*.mmc`,
-  loaded in `clip_anim.cpp`, Quaternius clips as fallback). Playback follows `walkPhase`; the cadence table in
+  loaded in `clip_anim.cpp`, Quaternius clips as fallback). Women have standing and walking clips of their own (`action_*_w`, `CharacterState::feminine`,
+  `humanoidClips(feminine)`; both in the same script): men stand and swing wide, women carry the weight on one hip, sway and set their feet closer to the middle line (`tracked`). Playback follows `walkPhase`; the cadence table in
   `anim_layers.cpp` sets the stride, so keep a gait clip's `Doppelschritt` (test 'Laufzyklen analysiert', `MM_ANIM_PROBE=1`)
   close to speed / cadence. Judge motion without a GPU: `mm_charview --archetype N --motion <m/s>,<drawn>,<yaw>,<from>,<step>[,<speed before>]
   --out x.png` shows four moments with the in-game animator.

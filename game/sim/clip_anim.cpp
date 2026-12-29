@@ -15,7 +15,10 @@ using namespace mm;
 namespace {
 constexpr const char* CLIP_FILES[] = {"quaternius_ual1.mmc", "quaternius_ual2.mmc", "transition_start_run.mmc", "transition_stop_run.mmc",
                                       "action_walk.mmc", "action_run.mmc", "action_sprint.mmc",
-                                      "action_idle.mmc", "action_idle_combat.mmc", "action_idle_guard.mmc"};
+                                      "action_idle.mmc", "action_idle_combat.mmc", "action_idle_guard.mmc",
+                                      "action_walk_w.mmc", "action_run_w.mmc", "action_sprint_w.mmc",
+                                      "action_idle_w.mmc", "action_idle_combat_w.mmc", "action_idle_guard_w.mmc"};
+constexpr const char* WOMANS_CLIP = "_w";
 struct ClipChoice {
     const char* action;
     const char* fallback;
@@ -57,8 +60,9 @@ ClipSet loadAllClips() {
     return all;
 }
 
-const AnimClip* findClip(const ClipSet& set, const ClipChoice& choice) {
-    const AnimClip* action = set.find(choice.action);
+const AnimClip* findClip(const ClipSet& set, const ClipChoice& choice, bool feminine) {
+    const AnimClip* own = feminine ? set.find(std::string(choice.action) + WOMANS_CLIP) : nullptr;
+    const AnimClip* action = own ? own : set.find(choice.action);
     return action ? action : set.find(choice.fallback);
 }
 
@@ -220,12 +224,12 @@ bool HumanoidClips::hasLocomotion() const {
     return std::all_of(loco.begin(), loco.end(), [](const LocoClip& l) { return l.clip != nullptr; });
 }
 
-HumanoidClips analyseHumanoidClips(ClipSet set) {
+HumanoidClips analyseHumanoidClips(ClipSet set, bool feminine) {
     HumanoidClips c;
     c.set = std::move(set);
-    for (size_t g = 0; g < LOCO_GAITS; ++g) c.loco[g] = analyseLoco(findClip(c.set, LOCO_CLIPS[g]), g != size_t(LocoGait::Idle));
-    c.idleArmed = findClip(c.set, IDLE_ARMED_CLIP);
-    c.idleShield = findClip(c.set, IDLE_SHIELD_CLIP);
+    for (size_t g = 0; g < LOCO_GAITS; ++g) c.loco[g] = analyseLoco(findClip(c.set, LOCO_CLIPS[g], feminine), g != size_t(LocoGait::Idle));
+    c.idleArmed = findClip(c.set, IDLE_ARMED_CLIP, feminine);
+    c.idleShield = findClip(c.set, IDLE_SHIELD_CLIP, feminine);
     c.jumpAir = c.set.find("jump_air");
     c.jumpLand = c.set.find("jump_land");
     c.hitFront = c.set.find("hit_front");
@@ -236,9 +240,9 @@ HumanoidClips analyseHumanoidClips(ClipSet set) {
     return c;
 }
 
-const HumanoidClips& humanoidClips() {
-    static const HumanoidClips clips = analyseHumanoidClips(loadAllClips());
-    return clips;
+const HumanoidClips& humanoidClips(bool feminine) {
+    static const HumanoidClips mens = analyseHumanoidClips(loadAllClips(), false), womens = analyseHumanoidClips(loadAllClips(), true);
+    return feminine ? womens : mens;
 }
 
 bool clipAnimationEnabled() {

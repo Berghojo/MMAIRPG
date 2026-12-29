@@ -124,6 +124,7 @@ struct CharacterState {
     uint8_t weapon = 0;     // game::Weapon of the main hand (WeaponAnimProfile); visual only, set by the client
     uint8_t offhand = 0;    // game::Offhand (OffhandAnimProfile: shield, second blade); visual only, set by the client
     Species species = Species::Human;  // movement style; visual only, set by the client
+    bool feminine = false;
     uint32_t seed = 0;      // per-actor variation (idle schedule, breathing phase); WorldSim sets it from the id
     bool stunned = false;   // SIM -> ANIM: stunned (dazed stagger pose while no action runs)
     float hitDir = 0;       // direction of the last blow relative to the facing (+ = from the left)

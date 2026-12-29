@@ -2488,7 +2488,7 @@ void dressOutfit(Sculptor& S) {
             if (!asym) lightPauldron(S, 1, pMat, TRIM, size, lames, style);
             break;
         }
-        case Shoulders::Mantle: o.mantle(shoulders.material, outer + std::max(0.014f, LAYER_GAP), 0.004f); break;
+        case Shoulders::Mantle: o.mantle(shoulders.material, outer + std::max(0.021f, LAYER_GAP), 0.004f); break;
         case Shoulders::Coils: aetherCoils(S, shoulders.material, TRIM, outer); break;
         default: break;
     }

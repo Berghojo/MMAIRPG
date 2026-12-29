@@ -246,6 +246,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
             const Model& m = models_[size_t(v.model)];
             a->anim.weapon = v.weapon;  // visual only: the guard's weapon profile and species style in the springs
             a->anim.species = v.species;
+            a->anim.feminine = v.sex == Sex::Female;
             a->anim.offhand = v.offhand;
             const float dist = length(a->anim.pos - cam.eye);
             if (dist > maxDistance || !cam.frustum.sphereVisible(a->anim.pos + Vec3{0, 1, 0}, 1.6f)) {
@@ -401,6 +402,7 @@ void Crowd::drawPbr(const NpcSim& sim, WorldSim& world, const Camera& cam, float
         if (Actor* a = n.actorId ? world.find(n.actorId) : nullptr) {
             a->anim.weapon = v.weapon;
             a->anim.species = v.species;
+            a->anim.feminine = v.sex == Sex::Female;
             a->anim.offhand = v.offhand;
             const float dist = length(a->anim.pos - cam.eye);
             if (dist > maxDistance || !cam.frustum.sphereVisible(a->anim.pos + Vec3{0, 1, 0}, 1.6f)) {

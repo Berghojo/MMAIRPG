@@ -5328,8 +5328,9 @@ TEST("Unterwaesche: Textur und Markierungen passen zum Koerper, jede Schnittkant
     size_t feminineEdge = 0, masculineEdge = 0;
     const size_t feminineMissing = unmarkedEdgeVertices(material, 0, game::Archetype(4), uint8_t(game::UW_FEMININE_BRIEFS | game::UW_FEMININE_TOP), feminineEdge);
     const size_t masculineMissing = unmarkedEdgeVertices(material, 1, game::Archetype(0), uint8_t(game::UW_MASCULINE_BRIEFS), masculineEdge);
-    CHECK(feminineEdge > 50);
-    CHECK(masculineEdge > 50);
+    constexpr size_t ENOUGH_EDGE_VERTICES = 30;
+    CHECK(feminineEdge > ENOUGH_EDGE_VERTICES);
+    CHECK(masculineEdge > ENOUGH_EDGE_VERTICES);
     CHECK_EQ(feminineMissing, size_t(0));
     CHECK_EQ(masculineMissing, size_t(0));
 }

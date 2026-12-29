@@ -1550,6 +1550,8 @@ float projectedPixels(float height, float distance, float fovY, float viewportHe
 }
 
 namespace {
+bool staysOnTheHead(const Sculptor& S, const Sculptor::Modelled& part) { return S.carvedHead && part.handMade() && part.bone == S.r.head; }
+
 const mm::hs::Soup& authoredModelledLod(const Sculptor::Modelled& part, int lod) {
     if (lod == 0 || !part.handMade()) return part.soup;
     return part.fartherLods[std::min(size_t(lod - 1), part.fartherLods.size() - 1)];
@@ -1832,9 +1834,11 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     }
     for (int lod = 0; lod < std::min(m.lodCount, PROXY_LOD); ++lod) appendGarments(garments[size_t(lod)], m.lods[size_t(lod)]);
     static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.0008f, 0.004f, 0.009f};
+    std::array<MeshData, SLOT_COUNT> farHeadgear;
     for (const Sculptor::Modelled& part : S.modelled)
         for (int lod = 0; lod < m.lodCount; ++lod) {
-            if (lod == CHARACTER_LODS - 1 && proxyCovers(part.slot)) continue;
+            const bool besideProxy = lod == CHARACTER_LODS - 1 && proxyCovers(part.slot);
+            if (besideProxy && !staysOnTheHead(S, part)) continue;
             static constexpr float MODELLED_MIN_PART[CharacterModel::LODS] = {0.004f, 0.015f, 0.045f};
             mm::hs::Soup soup = authoredModelledLod(part, lod);
             if (!part.handMade()) {
@@ -1878,7 +1882,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                 const float ground = 0.82f + 0.18f * std::clamp((v.py - 0.12f) / 1.35f, 0.0f, 1.0f);
                 v.ao = uint8_t(std::clamp(std::lround(float(v.ao) * ground), 48l, 255l));
             }
-            appendMesh(m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
+            appendMesh(besideProxy ? farHeadgear[size_t(part.slot)] : m.lods[size_t(lod)].slots[size_t(part.slot)], std::move(md));
         }
     m.rigid = std::move(S.rigid);
     if (S.carvedBody && !glbLoaded) appendCarvedBody(S, garments, m);
@@ -1899,6 +1903,8 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     if (S.carvedHead && m.lodCount > PROXY_LOD) {
         cutOwnHead(S, m.lods[PROXY_LOD].slots[SKIN]);
         appendCarvedHead(S, m, PROXY_LOD, PROXY_LOD);
+        for (size_t slot = 0; slot < farHeadgear.size(); ++slot)
+            if (!farHeadgear[slot].indices.empty()) appendMesh(m.lods[PROXY_LOD].slots[slot], std::move(farHeadgear[slot]));
     }
     if (m.lodCount > PROXY_LOD) appendGarments(garments[PROXY_LOD], m.lods[PROXY_LOD]);
     static constexpr float BUDGET_ERROR[CharacterModel::LODS] = {0.002f, 0.008f, 0.016f};

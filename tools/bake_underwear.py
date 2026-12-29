@@ -99,6 +99,8 @@ SPORTS_NECK_HALF_WIDTH = 0.072
 SPORTS_NECK_ROUNDING = 0.03
 SPORTS_ARMPIT = 0.02
 SPORTS_STRAP_OUTER = 0.122
+SPORTS_BESIDE_BUST = 0.066
+ARMHOLE_RADIUS, ARMHOLE_FROM = 0.068, 0.16
 NECK_CENTRE_DROP = 0.02
 CHEST_BELOW_TIP = 0.066
 
@@ -161,6 +163,11 @@ def load_obj(path):
 def smoothstep(low, high, value):
     t = np.clip((value - low) / (high - low), 0, 1)
     return t * t * (3 - 2 * t)
+
+
+def upper_arm(path):
+    joints = {name: np.array([float(v) for v in at]) for name, _, *at in (line.split() for line in open(path + ".bones"))}
+    return joints["upperarm_l"], joints["forearm_l"]
 
 
 def slice_half_width(p, y):
@@ -255,8 +262,8 @@ def feminine_briefs(p, marks):
     return shorts_cut(p, marks)[0]
 
 
-def feminine_top(p, marks):
-    return sports_top_cut(p, marks)
+def feminine_top(p, marks, arm):
+    return sports_top_cut(p, marks, arm)
 
 
 def plain_garment(distance):
@@ -303,7 +310,16 @@ def trunks(p, marks):
     return shorts(p, marks, TRUNKS_TOP, TRUNKS_HEM)
 
 
-def sports_top_cut(p, marks):
+def beyond_armhole(p, arm):
+    """How deep a point lies inside the sleeveless part round the upper arm (shoulder, elbow)."""
+    shoulder, elbow = arm
+    along = elbow - shoulder
+    point = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], axis=1) - shoulder
+    share = np.clip(point @ along / (along @ along), ARMHOLE_FROM, 1)
+    return ARMHOLE_RADIUS - np.linalg.norm(point - share[:, None] * along, axis=1)
+
+
+def sports_top_cut(p, marks, arm):
     """A closed top from below the bust to a high round neckline with broad straps over the shoulders."""
     x, y = np.abs(p[:, 0]), p[:, 1]
     front = smoothstep(-0.02, 0.02, p[:, 2] - marks.chest_z)
@@ -311,13 +327,14 @@ def sports_top_cut(p, marks):
     neckline = neckline + SPORTS_NECK_ROUNDING * np.minimum(x / SPORTS_NECK_HALF_WIDTH, 1) ** 2
     open_neck = np.minimum(SPORTS_NECK_HALF_WIDTH - x, y - neckline)
     above_armpit = smoothstep(SPORTS_ARMPIT, SPORTS_ARMPIT + 0.05, y - marks.tip[1])
-    side = np.minimum(marks.torso_limit(y), marks.torso_limit(marks.tip[1] - SPORTS_BELOW_BUST)) * (1 - above_armpit) + SPORTS_STRAP_OUTER * above_armpit
+    trunk = np.minimum(marks.torso_limit(y), marks.torso_limit(marks.tip[1] - SPORTS_BELOW_BUST))
+    side = np.minimum(trunk, marks.tip[0] + SPORTS_BESIDE_BUST) * (1 - above_armpit) + SPORTS_STRAP_OUTER * above_armpit
     below = marks.tip[1] - SPORTS_BELOW_BUST - y
-    return np.maximum(np.maximum(open_neck, x - side), below)
+    return np.maximum(np.maximum(np.maximum(open_neck, x - side), below), beyond_armhole(p, arm))
 
 
-def sports_top(p, marks):
-    garment = plain_garment(sports_top_cut(p, marks))
+def sports_top(p, marks, arm):
+    garment = plain_garment(sports_top_cut(p, marks, arm))
     above_hem = p[:, 1] - (marks.tip[1] - SPORTS_BELOW_BUST)
     band = 1 - smoothstep(SPORTS_BAND - 0.0006, SPORTS_BAND + 0.0006, above_hem)
     blend_in(garment, band, BAND_ALBEDO, WAISTBAND_RAISE)
@@ -331,8 +348,8 @@ def merge(first, second):
                      for name in ("distance", "albedo", "metal", "height")))
 
 
-def feminine_set(p, marks):
-    return merge(shorts(p, marks), sports_top(p, marks))
+def feminine_set(arm):
+    return lambda p, marks: merge(shorts(p, marks), sports_top(p, marks, arm))
 
 
 def texel_positions(vertices, uvs, faces, size):
@@ -452,17 +469,17 @@ def grow_into_gutter(value, hit):
     return grown[..., 0]
 
 
-def fallback_masks(feminine, masculine, size):
+def fallback_masks(feminine, masculine, arm, size):
     fv, fuv, ff = feminine
     mv, muv, mf = masculine
     fl, ml = landmarks(fv), landmarks(mv)
     tanga, fhit = fallback_coverage(fv, fuv, ff, fl, feminine_briefs, size)
-    top, _ = fallback_coverage(fv, fuv, ff, fl, feminine_top, size)
+    top, _ = fallback_coverage(fv, fuv, ff, fl, lambda p, marks: feminine_top(p, marks, arm), size)
     shorts, mhit = fallback_coverage(mv, muv, mf, ml, masculine_briefs, size)
     return grow_into_gutter(np.maximum(tanga, 0.5 * shorts), fhit | mhit), grow_into_gutter(top, fhit)
 
 
-def write_missing_fallback_masks(feminine, masculine, texbake, workdir):
+def write_missing_fallback_masks(feminine, masculine, arm, texbake, workdir):
     dds = open(SKIN_DDS, "rb").read()
     height, width = struct.unpack("<II", dds[12:20])
     mips = struct.unpack("<I", dds[28:32])[0]
@@ -473,7 +490,7 @@ def write_missing_fallback_masks(feminine, masculine, texbake, workdir):
     last = read_layer(dds, layers - 1, chain, mip_chain_bytes(width, height, 1))
     if last[..., 1:3].max() > FALLBACK_PRESENT:
         return
-    briefs_mask, top_mask = fallback_masks(feminine, masculine, width)
+    briefs_mask, top_mask = fallback_masks(feminine, masculine, arm, width)
     last[..., 1] = np.round(to_srgb(briefs_mask[::-1]) * 255)
     last[..., 2] = np.round(to_srgb(top_mask[::-1]) * 255)
     raw, baked = os.path.join(workdir, "underwear_layer.rgba"), os.path.join(workdir, "underwear_layer.dds")
@@ -484,11 +501,11 @@ def write_missing_fallback_masks(feminine, masculine, texbake, workdir):
     open(SKIN_DDS, "wb").write(dds[:DDS_HEADER + (layers - 1) * chain] + layer[DDS_HEADER:])
 
 
-def write_marks(feminine_vertices, masculine_vertices):
+def write_marks(feminine_vertices, masculine_vertices, arm):
     fl, ml = landmarks(feminine_vertices), landmarks(masculine_vertices)
     marks = np.zeros(len(feminine_vertices), dtype=np.uint8)
     marks |= np.where(np.abs(feminine_briefs(feminine_vertices, fl)) < MARK_REACH, FEMININE_BRIEFS, 0).astype(np.uint8)
-    marks |= np.where(np.abs(feminine_top(feminine_vertices, fl)) < MARK_REACH, FEMININE_TOP, 0).astype(np.uint8)
+    marks |= np.where(np.abs(feminine_top(feminine_vertices, fl, arm)) < MARK_REACH, FEMININE_TOP, 0).astype(np.uint8)
     marks |= np.where(np.abs(masculine_briefs(masculine_vertices, ml)) < MARK_REACH, MASCULINE_BRIEFS, 0).astype(np.uint8)
     open(MARKS, "wb").write(b"MMUW" + struct.pack("<I", len(marks)) + marks.tobytes())
     return marks
@@ -505,16 +522,18 @@ def main():
     texbake = os.path.join(build, "mm_texbake")
     with tempfile.TemporaryDirectory() as workdir:
         feminine = export_body(build, FEMININE_LOOK, os.path.join(workdir, "feminine.obj"))
+        arm = upper_arm(os.path.join(workdir, "feminine.obj"))
+        womans_set = feminine_set(arm)
         masculine = export_body(build, MASCULINE_LOOK, os.path.join(workdir, "masculine.obj"))
         assert len(feminine[0]) == len(masculine[0])
         material_raw, normal_raw = os.path.join(workdir, "material.rgba"), os.path.join(workdir, "normal.rgba")
-        write_raw_layers(material_raw, [bake_material(*feminine, feminine_set), bake_material(*masculine, trunks)])
-        write_raw_layers(normal_raw, [bake_relief(*feminine, feminine_set), bake_relief(*masculine, trunks)])
+        write_raw_layers(material_raw, [bake_material(*feminine, womans_set), bake_material(*masculine, trunks)])
+        write_raw_layers(normal_raw, [bake_relief(*feminine, womans_set), bake_relief(*masculine, trunks)])
         subprocess.run([texbake, "--rgba-masks", material_raw, "--dds", MATERIAL_DDS], check=True)
         subprocess.run([texbake, "--rgba-normal", normal_raw, "--dds", NORMAL_DDS], check=True)
         if WRITE_SKIN_FALLBACK in sys.argv[2:]:
-            write_missing_fallback_masks(feminine, masculine, texbake, workdir)
-        marks = write_marks(feminine[0], masculine[0])
+            write_missing_fallback_masks(feminine, masculine, arm, texbake, workdir)
+        marks = write_marks(feminine[0], masculine[0], arm)
     print(f"Unterwaesche: {(marks > 0).sum()} von {len(marks)} Vertices an Schnittkanten markiert")
 
 

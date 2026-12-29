@@ -628,6 +628,13 @@ struct FigureProportions {
         return {p.x * across, p.y, headJoint.z + (p.z - headJoint.z) * (1.0f + (girth * depth - 1.0f) * bodyShare)};
     }
 
+    Vec3 shallowerSeat(Vec3 p) const {
+        constexpr float THIGH_LINE = 0.11f, LOWEST = -0.24f, FULL_FROM = -0.13f, FULL_TO = 0.02f, HIGHEST = 0.16f;
+        const float at = p.y - hipY, broader = std::max(0.0f, 1.0f - 1.0f / (girth * depth));
+        const float seat = float(mm::smoothstep(LOWEST, FULL_FROM, at)) * (1.0f - float(mm::smoothstep(FULL_TO, HIGHEST, at)));
+        return {p.x, p.y, p.z + std::max(0.0f, headJoint.z - p.z - THIGH_LINE) * broader * seat};
+    }
+
     Vec3 filledWaist(Vec3 p, float torsoShare) const {
         constexpr float LOWEST = -0.10f, FULLEST = 0.35f, HIGHEST = 0.85f;
         const float at = (p.y - hipY) / std::max(neckY - hipY, 1e-3f);
@@ -638,7 +645,7 @@ struct FigureProportions {
 
     Vec3 apply(Vec3 p, float headShare, float legShare, float armShare, float shoulderY) const {
         const float torsoShare = std::max(0.0f, 1.0f - legShare - armShare);
-        const Vec3 onHead = headJoint + (p - headJoint) * headScale, filled = filledWaist(p, torsoShare);
+        const Vec3 onHead = headJoint + (p - headJoint) * headScale, filled = filledWaist(shallowerSeat(p), torsoShare);
         const Vec3 scaled = filled + (onHead - filled) * headShare;
         return widened(scaled + Vec3{0, torsoShift(p.y) * torsoShare + torsoShift(shoulderY) * armShare + std::max(neckRise(p.y) * torsoShare, neckLonger * headShare), 0}, 1.0f - headShare);
     }
