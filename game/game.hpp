@@ -216,6 +216,8 @@ public:
     mm::Renderer& renderer() { return *renderer_; }
     WorldSim& sim() { return *sim_; }
     std::string profileReport() const;
+    /** One line of a frame log: ability of the hero, then every GPU pass and CPU section in milliseconds. */
+    std::string frameTrace() const;
     // ---- NPC: townsfolk
     NpcSim* npcs() { return npcs_.get(); }
     /** Headless demo: a hostile appears on the plaza; guards engage, civilians flee. */

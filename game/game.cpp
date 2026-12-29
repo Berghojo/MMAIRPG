@@ -3324,6 +3324,16 @@ void Game::swapPlayerClass(ClassId c, Sex sex) {
 
 // ---- /MENU
 
+std::string Game::frameTrace() const {
+    const Actor& hero = sim_->player();
+    std::string line = hero.ability.slot >= 0 ? skillOf(hero, hero.ability.slot).key : "-";
+    const std::vector<float>& gpu = renderer_->gpuTimers().latest();
+    const auto& names = renderer_->gpuTimers().results();
+    for (size_t i = 0; i < gpu.size() && i < names.size(); ++i) line += fmt(";G %s=%.2f", names[i].first.c_str(), double(gpu[i]));
+    for (const auto& c : renderer_->cpuProfiler().sections()) line += fmt(";C %s=%.2f", c.name.c_str(), c.frameMs);
+    return line + fmt(";N projektile=%zu;N funken=%zu;N zonen=%zu", sim_->projectiles().size(), sparks_.size(), sim_->zones().size());
+}
+
 std::string Game::profileReport() const {
     std::string r = fmt("GPU gesamt %.2f ms\n", renderer_->gpuTimers().totalMs());
     for (const auto& p : renderer_->gpuTimers().results()) r += fmt("  GPU %-26s %7.2f ms\n", p.first.c_str(), p.second);

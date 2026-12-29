@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -21,7 +22,7 @@ namespace {
 struct Args {
     game::GameOptions game;
     int width = 1600, height = 900;
-    std::string screenshot;
+    std::string screenshot, frameLog;
     int frames = 60;
     int sequenceStep = 1;
     int sequence = 0;    // also save the last n frames as <stem>_NN.png (frame-to-frame stability checks)
@@ -116,6 +117,7 @@ void usage() {
         "  --flycam <dx>,<h>,<dz>,<yaw>,<pitch>[,<fov>]  Freie Flugkamera relativ zur Bezirksmitte\n"
         "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
+        "  --bildzeiten <datei>      zu jedem Bild Zeiten und laufende Faehigkeit mitschreiben (mit --screenshot)\n"
         "  --simulate <combat|dungeon|boss|town|gegner|abwurf|arena>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
         "                            abwurf = der Held faellt ueber dem naechsten Abwurfpunkt vom Himmel\n"
         "                            gegner = Kampf gegen den mit --gegner genannten Gegner\n"
@@ -289,6 +291,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--fullscreen") a.fullscreen = true;
         else if (k == "--gl-debug") a.debugGl = true;
         else if (k == "--profile") a.profiler = true;
+        else if (k == "--bildzeiten") a.frameLog = val();
         else if (k == "--simulate") a.simulate = val();
         else if (k == "--raid-boss") a.raidBoss = std::atoi(val().c_str());
         else if (k == "--ui") a.ui = val();
@@ -485,6 +488,11 @@ Args parse(int argc, char** argv) {
     return a;
 }
 
+void logFrame(std::ofstream& out, int frame, std::chrono::steady_clock::time_point simStart, std::chrono::steady_clock::time_point renderStart, double frameMs, const game::Game& client) {
+    const auto milliseconds = [](auto from, auto to) { return std::chrono::duration<double, std::milli>(to - from).count(); };
+    out << frame << ';' << frameMs << ';' << milliseconds(simStart, renderStart) << ';' << milliseconds(renderStart, std::chrono::steady_clock::now()) << ';' << client.frameTrace() << '\n';
+}
+
 double steadyFrameMs(std::vector<double> frameMs) {
     frameMs.erase(frameMs.begin(), frameMs.begin() + std::ptrdiff_t(frameMs.size() / 2));
     if (frameMs.empty()) return 0;
@@ -579,12 +587,15 @@ int main(int argc, char** argv) {
             std::vector<double> frameMs;
             frameMs.reserve(size_t(std::max(args.frames, 0)));
             auto lastFrame = std::chrono::steady_clock::now();
+            std::ofstream frameLog;
+            if (!args.frameLog.empty()) frameLog.open(args.frameLog);
             const std::string stem = args.screenshot.size() > 4 ? args.screenshot.substr(0, args.screenshot.size() - 4) : args.screenshot;
             for (int f = 0; f < args.frames; ++f) {
                 window.pollEvents();
                 if (args.hasCamera && args.orbit != 0) game.setCamera(args.yaw + args.orbit * float(f), args.pitch, args.dist);
                 if (args.hasFlyCam && args.orbit != 0) game.setFlyCamera(args.flyDx, args.flyAlt, args.flyDz, args.flyYaw + args.orbit * float(f), args.flyPitch, args.flyFov);
                 if (f + 1 == args.frames) game.finishTextureStreaming();  // the screenshot shows final texture resolution
+                const auto simStart = std::chrono::steady_clock::now();
                 game.update(STEP);
                 const auto t0 = std::chrono::steady_clock::now();
                 frameMs.push_back(std::chrono::duration<double, std::milli>(t0 - lastFrame).count());
@@ -598,6 +609,7 @@ int main(int argc, char** argv) {
                     std::snprintf(name, sizeof name, "_%02d.png", k);
                     if (!mm::writePng(stem + name, sw, sh, spx)) throw std::runtime_error("PNG konnte nicht geschrieben werden");
                 }
+                if (frameLog) logFrame(frameLog, f, simStart, t0, frameMs.back(), game);
                 if (f + 1 < args.frames) window.swap();
             }
             int w, h;
