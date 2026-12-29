@@ -881,6 +881,8 @@ void Game::applyAuthoredMap() {
     }
     const AuthoredScene& sc = authoredMap_.scene;
     goodsMap_ = MapId::Count;
+    fallingPieces_.clear();
+    eventShow_.stockedMap.reset();
     worldStream_.load(sc, authoredMap_.terrain.get(), *meshes_, pbrBank_, *renderer_);
     renderer_->grass().setGround(
         [cover = GroundCover(authoredMap_.terrain, sc.terrain.materials, authoredMap_.collision, map_.water, map_.id)](float x, float z) { return cover.at(x, z); },

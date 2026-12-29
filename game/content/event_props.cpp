@@ -94,6 +94,14 @@ int EventPropLook::stageAt(float progress, bool done) const {
 
 std::string EventPropLook::modelAt(float progress, bool done) const { return stages > 1 ? model + "_" + std::to_string(stageAt(progress, done)) : model; }
 
+std::vector<std::string> EventPropLook::models() const {
+    std::vector<std::string> out;
+    if (model.empty()) return out;
+    if (stages <= 1) return {model};
+    for (int stage = 0; stage < stages; ++stage) out.push_back(model + "_" + std::to_string(stage));
+    return out;
+}
+
 const EventPropLook* EventPropBook::named(const std::string& id) const {
     const int index = indexOfId(looks, id);
     return index < 0 ? nullptr : &looks[size_t(index)];

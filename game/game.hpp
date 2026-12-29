@@ -519,6 +519,7 @@ private:
     std::vector<EventThing> eventThings(const WorldEvent& e) const;
     void showEvents(float dt);
     void loadEventLooks();
+    void preloadEventModels();
     void showEventThing(const WorldEvent& e, const EventPropLook& look, const EventThing& thing, int key, float dt);
     void showEventCrew(const EventPropLook& look, const EventThing& thing, uint32_t seed, bool threatened, bool moving);
     void showHelpingHand(const WorldEvent& e, const EventPropLook* look);
@@ -654,6 +655,7 @@ private:
     struct EventShow {
         EventPropBook book;
         bool loaded = false;
+        std::optional<MapId> stockedMap;
         float clock = 0;
         std::map<int, EventMemory> things;
         std::map<int, int> handled;

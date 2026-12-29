@@ -28,9 +28,9 @@ struct Matter {
 
 Matter remainsOf(FloorKind kind) {
     switch (kind) {
-        case FloorKind::Stone: return {"models/env/kit/any/prop_wreck_stone.glb", "shard_stone", {0.55f, 0.51f, 0.45f}};
-        case FloorKind::Metal: return {"models/env/kit/any/prop_wreck_metal.glb", "shard_plate", {0.36f, 0.31f, 0.27f}};
-        default: return {"models/env/kit/any/prop_wreck_wood.glb", "shard_plank", {0.47f, 0.39f, 0.29f}};
+        case FloorKind::Stone: return {"models/env/kit/any/prop_wreck_stone.glb", "prop_shard_stone", {0.55f, 0.51f, 0.45f}};
+        case FloorKind::Metal: return {"models/env/kit/any/prop_wreck_metal.glb", "prop_shard_plate", {0.36f, 0.31f, 0.27f}};
+        default: return {"models/env/kit/any/prop_wreck_wood.glb", "prop_shard_plank", {0.47f, 0.39f, 0.29f}};
     }
 }
 
@@ -59,7 +59,7 @@ void Game::openStreetGoods() {
     for (const FloorKind kind : {FloorKind::Wood, FloorKind::Stone, FloorKind::Metal}) {
         const Matter matter = remainsOf(kind);
         pbrBank_.findOrLoad(matter.wreck, *meshes_, renderer_->pbrMaterials());
-        pbrBank_.findOrLoad(std::string("models/env/kit/any/prop_") + matter.shard + ".glb", *meshes_, renderer_->pbrMaterials());
+        pbrBank_.findOrLoad(std::string("models/env/kit/any/") + matter.shard + ".glb", *meshes_, renderer_->pbrMaterials());
     }
     pbrBank_.findOrLoad(HAMMER_MODEL, *meshes_, renderer_->pbrMaterials());
     if (meshes_->generation() != generation) renderer_->rebindMeshPool();

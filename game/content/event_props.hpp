@@ -40,6 +40,7 @@ struct EventPropLook {
     EventPropCrew crew;
     int stageAt(float progress, bool done) const;
     std::string modelAt(float progress, bool done) const;
+    std::vector<std::string> models() const;
 };
 
 struct EventPropBook {

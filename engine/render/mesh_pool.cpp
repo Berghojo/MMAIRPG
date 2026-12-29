@@ -4,6 +4,10 @@
 
 namespace mm {
 
+namespace {
+constexpr size_t SPARE_VERTICES = 400'000, SPARE_INDICES = 1'600'000;
+}
+
 MeshHandle MeshPool::add(const MeshData& m) {
     MeshHandle h;
     h.firstIndex = uint32_t(indices_.size());
@@ -46,6 +50,7 @@ void MeshPool::truncate(Mark m) {
     if (m.vertices < vertices_.size()) vertices_.resize(m.vertices);
     if (m.vertices < skin_.size()) skin_.resize(m.vertices);
     if (m.indices < indices_.size()) indices_.resize(m.indices);
+    uploaded_ = {std::min(uploaded_.vertices, vertices_.size()), std::min(uploaded_.indices, indices_.size())};
 }
 
 void setupMeshVertexFormat(gl::GLuint vao) {
@@ -75,11 +80,33 @@ void setupPbrVertexFormat(gl::GLuint vao) {
     attr(5, 4, gl::UNSIGNED_BYTE, false, 32);
 }
 
+Buffer MeshPool::withSpare(const void* data, size_t bytes, size_t spareBytes) {
+    const Buffer staging(bytes, data, 0);
+    Buffer roomy(bytes + spareBytes, nullptr, 0);
+    if (bytes > 0) roomy.copyFrom(staging, 0, 0, bytes);
+    return roomy;
+}
+
+bool MeshPool::append() {
+    const size_t vertices = vertices_.size() - uploaded_.vertices, indices = indices_.size() - uploaded_.indices;
+    if (vao_ == 0 || vertices_.size() > room_.vertices || indices_.size() > room_.indices) return false;
+    auto copy = [](const Buffer& to, const void* data, size_t at, size_t bytes) {
+        if (bytes > 0) to.copyFrom(Buffer(bytes, data, 0), 0, at, bytes);
+    };
+    copy(vbo_, vertices_.data() + uploaded_.vertices, uploaded_.vertices * sizeof(MeshVertex), vertices * sizeof(MeshVertex));
+    copy(skinVbo_, skin_.data() + uploaded_.vertices, uploaded_.vertices * sizeof(SkinInfluence), vertices * sizeof(SkinInfluence));
+    copy(ibo_, indices_.data() + uploaded_.indices, uploaded_.indices * sizeof(uint32_t), indices * sizeof(uint32_t));
+    uploaded_ = mark();
+    return true;
+}
+
 void MeshPool::upload() {
-    vbo_ = Buffer(vertices_.size() * sizeof(MeshVertex), vertices_.data(), 0);
-    ibo_ = Buffer(indices_.size() * 4, indices_.data(), 0);
-    if (skin_.empty()) skin_.resize(1);
-    skinVbo_ = Buffer(skin_.size() * sizeof(SkinInfluence), skin_.data(), 0);
+    if (append()) return;
+    vbo_ = withSpare(vertices_.data(), vertices_.size() * sizeof(MeshVertex), SPARE_VERTICES * sizeof(MeshVertex));
+    ibo_ = withSpare(indices_.data(), indices_.size() * sizeof(uint32_t), SPARE_INDICES * sizeof(uint32_t));
+    skinVbo_ = withSpare(skin_.data(), skin_.size() * sizeof(SkinInfluence), SPARE_VERTICES * sizeof(SkinInfluence));
+    uploaded_ = mark();
+    room_ = {vertices_.size() + SPARE_VERTICES, indices_.size() + SPARE_INDICES};
     const bool fresh = vao_ == 0;
     if (fresh) gl::CreateVertexArrays(1, &vao_);
     gl::VertexArrayVertexBuffer(vao_, 0, vbo_.id(), 0, sizeof(MeshVertex));

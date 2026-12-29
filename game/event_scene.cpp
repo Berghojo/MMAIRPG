@@ -216,10 +216,27 @@ void Game::loadEventLooks() {
     for (const std::string& problem : problems) std::fprintf(stderr, "Ereignisdinge: %s\n", problem.c_str());
 }
 
+/** All of them at once: a model that is only read when it comes into view would halt the fight. */
+void Game::preloadEventModels() {
+    eventShow_.stockedMap = map_.id;
+    const uint32_t generation = meshes_->generation();
+    auto load = [&](const std::string& path) { pbrBank_.findOrLoad(path, *meshes_, renderer_->pbrMaterials()); };
+    for (const EventPropLook& look : eventShow_.book.looks) {
+        for (const std::string& model : look.models()) load(pathOf(model));
+        for (const EventPropPart& part : look.parts) load(pathOf(part.model));
+    }
+    load(pathOf(eventShow_.book.destination));
+    load(std::string(KIT_DIRECTORY) + HAMMER + ".glb");
+    for (const EventDef& def : sim_->eventDefs()->events)
+        if (!def.prop.empty() && !eventShow_.book.named(def.prop)) load(ownPropPath(def.prop));
+    if (meshes_->generation() != generation) renderer_->rebindMeshPool();
+}
+
 void Game::showEvents(float dt) {
     const EventCatalog* catalog = sim_->eventDefs();
     if (!catalog || sim_->run().active) return;
     if (!eventShow_.loaded) loadEventLooks();
+    if (eventShow_.stockedMap != map_.id) preloadEventModels();
     eventShow_.clock += dt;
     for (const WorldEvent& e : sim_->worldEvents()) {
         const EventDef& def = catalog->events[size_t(e.def)];

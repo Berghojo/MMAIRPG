@@ -244,7 +244,6 @@ void Game::prepareDistrictModels(const DistrictDef& def) {
     const uint32_t generation = meshes_->generation();
     auto load = [&](const std::string& path) { pbrBank_.findOrLoad(path, *meshes_, renderer_->pbrMaterials()); };
     shownHouses_.clear();
-    fallingPieces_.clear();
     breaches_.clear();
     breachedBody_ = 0;
     for (const char* piece : FALLING_MODELS) load(modelPath(piece));

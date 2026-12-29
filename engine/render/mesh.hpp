@@ -114,7 +114,8 @@ public:
     /** Everything added after mark() can be dropped with truncate() and replaced, e.g. per map. */
     Mark mark() const { return {vertices_.size(), indices_.size()}; }
     void truncate(Mark m);
-    /** Uploads everything added so far; may be called again after truncate()/add() (VAOs that bind the pool must rebind). */
+    /** Uploads everything added so far; may be called again after truncate()/add(). Late pieces go into spare room, so a single
+        model costs next to nothing; only when generation() changes must VAOs that bind the pool rebind. */
     void upload();
     uint32_t generation() const { return generation_; }
     gl::GLuint vao() const { return vao_; }
@@ -130,7 +131,11 @@ private:
     std::vector<MeshVertex> vertices_;
     std::vector<uint32_t> indices_;
     std::vector<SkinInfluence> skin_;  // parallel to vertices_ (zero for rigid meshes)
+    static Buffer withSpare(const void* data, size_t bytes, size_t spareBytes);
+    bool append();
+
     Buffer vbo_, ibo_, skinVbo_;
+    Mark uploaded_, room_;
     gl::GLuint vao_ = 0;
     uint32_t generation_ = 0;
 };
