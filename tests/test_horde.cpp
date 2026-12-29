@@ -39,7 +39,7 @@ Heightfield flatGround() {
 }
 
 /** The points of `level` spent the way a player would: one path of all five abilities first, then whatever opens next. */
-EvolutionProgress spentPoints(ClassId cls, int direction, int level) {
+EvolutionProgress spentPoints(ClassId cls, int direction, int level, int nodes = EVOLUTION_NODES) {
     EvolutionProgress progress;
     int coins = 0;
     const auto take = [&](int slot, int node) {
@@ -55,7 +55,7 @@ EvolutionProgress spentPoints(ClassId cls, int direction, int level) {
     };
     for (int rank = 1; rank <= EVOLUTION_RANKS; ++rank)
         for (int slot = 0; slot < SKILL_SLOTS; ++slot) take(slot, rankNode(direction, rank));
-    for (int k = 0; k < EVOLUTION_NODES; ++k)
+    for (int k = 0; k < nodes; ++k)
         for (int slot = 0; slot < SKILL_SLOTS; ++slot)
             skillPoints().apply(progress, {EvolutionRequest::Kind::Invest, cls, uint8_t(slot), uint8_t((direction * NODES_PER_DIRECTION + k) % EVOLUTION_NODES)}, level, coins);
     return progress;
@@ -148,7 +148,7 @@ std::unique_ptr<Pit> pitFor(ClassId cls, int direction, uint32_t seed, int party
     constexpr int LEVEL = 60;
     auto pit = std::make_unique<Pit>(cls, seed);
     pit->sim.keepHeroUnharmed(false);
-    pit->sim.followServer(direction < 0 ? EvolutionProgress{} : spentPoints(cls, direction, LEVEL), LEVEL, 0);
+    pit->sim.followServer(direction < 0 ? EvolutionProgress{} : spentPoints(cls, direction, LEVEL, NODES_PER_DIRECTION), LEVEL, 0);
     if (party > 1) pit->sim.fillParty(party);
     pit->step();
     return pit;
