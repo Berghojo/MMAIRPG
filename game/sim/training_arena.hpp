@@ -61,6 +61,7 @@ private:
     void resetDummy();
     void carryHurled(float dt);
     void prepareConditions(SkillEffects& fx);
+    void prepareMarksmanConditions(SkillEffects& fx);
     void actInArmor(PlayerInput& in);
     bool answers(TriggerEvent event) const;
     bool awaitsRescue();

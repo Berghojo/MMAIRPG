@@ -491,6 +491,7 @@ void WorldSim::stormStrike(AbilityZone& z, Actor& owner, const SkillDef& sk) {
     for (Actor& o : actors_) {
         if (!hostileTo(owner, o) || length(flat(o.anim.pos) - flat(at)) > SPLASH + girthOf(o)) continue;
         if (def.stun > 0) applyControl(owner.id, o, def.stun, 0, 0, 0, {});
+        setOffShaken(owner.id, o, z.slot);
         damageFrom(owner.id, at + Vec3{0, 6, 0}, o, def.damage * outgoing(owner), 1.0f, false);
     }
 }

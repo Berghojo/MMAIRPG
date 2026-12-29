@@ -104,6 +104,8 @@ struct Hurl {
 
 constexpr int MAX_GUSTS = 5, MAX_CUTS = 12, MAX_PETALS = 8;
 constexpr float GUST_HASTE = 0.03f, CALM_OPENS_CUTS = 0.9f, PETAL_SOFTENS = 0.35f;
+constexpr int MAX_PREY = 10, MAX_TOXIN_DOSES = 3;
+constexpr float TOXIN_SPENT_METRES = 12.0f;
 
 struct SkillEffects {
     float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
@@ -224,6 +226,24 @@ struct SkillEffects {
     int petalSlot = 0;
     AbilityId petalFrom = AbilityId::None;
     AbilityBuild petalBuild;
+    int preySteps = 0, preyBody = 0;
+    float preyGap = 0, preyIdle = 0, preyStray = -1;
+    bool preyDue = false;
+    int preyDueBody = 0;
+    mm::Vec3 preyDueAt;
+    float huntedTime = 0;
+    int huntedSteps = 0;
+    float toxinTime = 0, toxinPerMetre = 0, toxinStanding = 0, toxinDue = 0, toxinSpent = 0, toxinPulse = 0, toxinDosePause = 0;
+    mm::Vec2 toxinLast;
+    int toxinDoses = 0, toxinBy = 0, toxinSlot = 0;
+    AbilityId toxinFrom = AbilityId::None;
+    AbilityBuild toxinBuild;
+    float quakeTime = 0, quakeDamage = 0, quakeRadius = 0, quakeSpentTime = 0;
+    bool quakeDue = false;
+    int quakeBy = 0, quakeSlot = 0, quakeSetOffBy = 0, quakeSpentSlot = 0;
+    AbilityId quakeFrom = AbilityId::None;
+    AbilityBuild quakeBuild;
+    std::array<int, SKILL_SLOTS> quakeChain{};
 
     float ice() const { return frozenTime > 0 || stillTime > 0 ? 1.0f : 0.22f * float(frost); }
     float weakness() const { return venom >= VENOM_WEAKENS ? 1.0f - VENOM_WEAKNESS : 1.0f; }
@@ -827,6 +847,9 @@ enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Froze
     NaniteHop,  // the menders fly on from `from`
     CutsOpen,
     PetalGone,
+    PreyFull,
+    ToxinSpent,
+    Quaked,
 };
 
 struct CombatEvent {
@@ -1483,6 +1506,17 @@ private:
     static void growPetals(Actor& a, const EvolvedMoment& m, int count);
     void scatterPetals(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     float softenedByPetal(Actor& target, int attacker, float amount);
+    void tickMarksman(Actor& a, float dt);
+    void tickPrey(Actor& a, float dt);
+    void gatherPrey(Actor& a, int count);
+    float huntPrey(int attackerId, const Actor& target, float amount);
+    void tickToxin(Actor& a, float dt);
+    void poison(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void tickQuakes(Actor& a);
+    void shake(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void setOffShaken(int attackerId, Actor& victim, int slot);
+    void burstShaken(Actor& owner, int victim);
+    static void loseMarksmanStates(Actor& a);
     void ventPressure(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     bool hopBehind(Actor& a, const Actor& o, mm::Vec3 comingFrom);
     void huntNext(Actor& a, const SkillDef& sk);

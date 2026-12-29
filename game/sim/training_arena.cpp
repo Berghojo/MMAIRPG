@@ -105,6 +105,25 @@ void TrainingArena::prepareConditions(SkillEffects& fx) {
     own.petals = scatters || answers(TriggerEvent::PetalLost) ? MAX_PETALS : 0;
     own.petalTime = LONG_ENOUGH, own.petalSlot = slot_, own.petalFrom = sk.id, own.petalBuild = sk.build;
     performer().fx.gusts = sk.gale > 0 || answers(TriggerEvent::Gale) ? MAX_GUSTS : 0;
+    prepareMarksmanConditions(fx);
+}
+
+void TrainingArena::prepareMarksmanConditions(SkillEffects& fx) {
+    constexpr float LONG_ENOUGH = 8.0f;
+    const SkillDef& sk = ability();
+    SkillEffects& own = performer().fx;
+    const bool hunts = answers(TriggerEvent::PreyFull);
+    own.preySteps = hunts ? MAX_PREY - 1 : 0;
+    own.preyBody = hunts ? targets_[0] : 0;
+    own.preyIdle = own.preyGap = 0, own.preyStray = -1, own.preyDue = false;
+    if (answers(TriggerEvent::ToxinSpent)) {
+        fx.toxinTime = LONG_ENOUGH, fx.toxinDoses = 1, fx.toxinStanding = 1, fx.toxinSpent = TOXIN_SPENT_METRES, fx.toxinPulse = LONG_ENOUGH;
+        fx.toxinBy = performer().id, fx.toxinSlot = slot_, fx.toxinFrom = sk.id, fx.toxinBuild = sk.build;
+    }
+    if (answers(TriggerEvent::Quaked)) {
+        fx.quakeTime = LONG_ENOUGH, fx.quakeDamage = 1, fx.quakeRadius = 3, fx.quakeSpentTime = 0;
+        fx.quakeBy = performer().id, fx.quakeSlot = (slot_ + 1) % SKILL_SLOTS, fx.quakeFrom = sk.id, fx.quakeBuild = sk.build;
+    }
 }
 
 void TrainingArena::resetDummy() {

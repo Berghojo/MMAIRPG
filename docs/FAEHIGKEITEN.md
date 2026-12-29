@@ -1,7 +1,7 @@
 # Entwicklung der Faehigkeiten
 
 Jede der 25 Klassenfaehigkeiten hat **drei eigenstaendige Pfade** zu je 27 Knoten: drei Speichen zu je neun Ringen.
-Klassen mit **Elementpfaden** (bisher der Ronin) haben sechs: die ersten drei bleiben, dahinter kommen drei Elemente, jedes mit einer eigenen Spielweise.
+Klassen mit **Elementpfaden** (Ronin, Schuetze) haben sechs: die ersten drei bleiben, dahinter kommen drei Elemente, jedes mit einer eigenen Spielweise.
 Eine Datei nennt entweder drei oder sechs `directions` (`AbilityDefinition::paths`), `web` und `stats` haben je Pfad drei Zeilen; das Element legt `elementalPath` (element_effects.cpp) fest.
 Kein Knoten verbindet zwei Pfade und keiner setzt einen anderen Pfad voraus. Punkte lassen sich frei verteilen, auch auf mehrere Pfade nebeneinander; keine Kombination steht als eigene Faehigkeit im Code, jede wird aus der Grundfaehigkeit
 und den gewaehlten Knoten zusammengesetzt.
@@ -109,6 +109,10 @@ Elementpfade (`element_sim.cpp`), fuer alle Klassen nutzbar:
 Wind: Wert `gale` (Anteil mehr Schaden je Boee). Wer ihn besitzt, sammelt alle 5 m eine Boee (hoechstens 5), im Stehen verfliegen sie; die naechste Faehigkeit mit `gale` verbraucht alle. Ausloeser `gale` (mit `full` nur bei 5 Boeen), Wirkung `gust` (`count`).
 Schatten: Wirkung `sever` (`damage`, `radius`; ohne Umkreis nur der Getroffene) legt verborgene Schnitte. Sie oeffnen sich alle zusammen, wenn ihr Held 0,9 s lang nicht angreift, spaetestens nach 8 s, und werden je weiterem Schnitt 8 % staerker. Ausloeser `severed` (darf kein `sever` ausloesen).
 Natur: Wirkung `petal` (`count`, hoechstens 8 Blueten): jede schwaecht einen Treffer um 35 % ab, Ausloeser `petal_lost`. Wirkung `scatter` (`damage`, `seconds`) schickt alle Blueten auf Gegner.
+Elementpfade des Schuetzen (`marksman_elements.cpp`):
+Wind: Wert `prey` (Anteil mehr Schaden je Stufe). Der zuletzt gejagte Gegner ist die Beute, jeder weitere Treffer auf sie bringt eine Stufe (hoechstens 10, hoechstens eine je 0,15 s). Wer 3 s lang nur andere trifft oder die Beute 6 s nicht trifft, verliert die Stufen; stirbt sie, geht die Haelfte auf den naechsten ueber. Bei 10 Stufen Ausloeser `prey_full`, danach 5 Stufen. Wirkung `prey` (`count` Stufen).
+Gift: Wirkung `toxin` (`damage` je Meter Weg, `amount` je Sekunde, `seconds`; `radius` = alle im Umkreis). Je Sekunde zaehlen hoechstens 8 m, ein Sprung zaehlt 3 m, bis zu drei Dosen. Ausloeser `toxin_spent` nach je 12 m.
+Erde: Ein erschuetterter Koerper behaelt seinen ersten Platz, bis er berstet oder die Zeit ablaeuft. Wirkung `shake` (`seconds`, `damage`, `radius` des Berstens; `amount` = erschuettert alle in diesem Umkreis, sonst nur den Getroffenen). Der erste Treffer eines anderen Faehigkeitsplatzes laesst den Koerper bersten (Ausloeser `quaked`); jedes weitere Bersten derselben Aktivierung ist 15 % staerker, bis zu fuenfmal.
 Klinge: Werte `notches` (Kerben je Treffer), `reap` (Schaden je Kerbe, die eine Marke `reap` erntet), `toxin` (staerkeres Gift), `huntRange` (Reichweite einer Marke `hunt`, die zum naechsten Gegner springt);
 Ausloeser `ruptured`, `collapsed`, `poison_death`; Wirkungen `notch`, `venom` (`count`, `radius`), `erupt` (`damage` je Gift), `pressure` (`count`), `vent` (`damage` und `knockback` je Druck, erst ab `amount`),
 `flash` (hinter den Gegner, hoechstens `radius` weit); Zone `miasma`, Feld `venom` an Zonen und an `burst`/`chain`.
