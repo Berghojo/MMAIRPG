@@ -1,0 +1,7 @@
+{
+  "ereignisse": [
+    {"zeit": 0.29, "weite": 1, "schichten": [{"form": "strom", "ort": "kreis", "groesse": [0.05, 0.08], "hoehe": [1, 2], "zeit": [0, 1.1], "anzahl": 7, "weite": 0.5, "neigung": -0.2}, {"form": "siegel", "ort": "mitte", "groesse": [0.5, 1], "hoehe": 1, "zeit": [0, 2]}], "klang": "shadow_burst"},
+    {"zeit": 1.32, "weite": 1, "schichten": [{"form": "wirbel", "ort": "mitte", "groesse": [0.5, 0.9], "hoehe": 1, "zeit": [0, 1]}, {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.6], "hoehe": 1, "zeit": [0, 1.4], "anzahl": 6, "weite": 0.5, "farbe": "rauch", "treibt": 0.35, "steigt": 1.4, "deckung": 0.7}], "klang": "storm_cut"},
+    {"zeit": 2.28, "weite": 1, "teil": "chest", "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.8], "hoehe": 1, "zeit": [0, 1.4], "anzahl": 8, "weite": 0.2, "farbe": "rauch", "treibt": 0.35, "steigt": 0.6, "deckung": 0.7}], "funken": {"glut": 16, "splitter": 0, "staub": 0, "tempo": 5, "groesse": 0.35}, "klang": "shadow_burst"}
+  ]
+}

@@ -270,7 +270,7 @@ void WorldSim::dismissColossus(bool defeated) {
     colossus_.channel = 0;
     const int body = colossus_.body;
     std::erase_if(telegraphs_, [body](const Telegraph& t) { return t.owner == body; });
-    colossus_.farewell = FAREWELL_SECONDS;
+    colossus_.farewell = defeated ? COLOSSAL_DEATH_SECONDS : FAREWELL_SECONDS;
     if (Actor* boss = find(body); boss && !defeated) boss->hp = std::max(boss->hp, 1.0f);
 }
 

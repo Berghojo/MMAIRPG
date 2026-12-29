@@ -1,4 +1,5 @@
 #include "game/game.hpp"
+#include "game/sim/enemy_motion.hpp"
 #include "game/ui/loading_screen.hpp"
 #include "game/ui/control_input.hpp"
 
@@ -2512,6 +2513,7 @@ FacePose Game::faceOf(const Actor& a) const {
 }
 
 void Game::addCharacter(const Actor& a, const Look& look) {
+    constexpr float CORPSE_DISSOLVED = -0.5f, DEATH_TAKES_OVER = 0.22f;
     static const HumanoidAnimator animator;
     thread_local Pose pose;
     Mat4 root;
@@ -2529,7 +2531,11 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     fx.hitFlash = std::max(0.0f, fx.hitFlash - frameDt_);
     anim.actionTime = std::max(0.0f, anim.actionTime - fx.lag);
     const float camDist0 = length(a.anim.pos - camera_.eye);
-    if (a.anim.action == Action::Death) {
+    const EnemyMotions* motions = modelledEnemy ? bodyDef(a.enemy.def).motions.get() : nullptr;
+    const bool ownDeath = deathOf(motions, anim) != nullptr;
+    if (ownDeath) anim.actionTime = std::max(anim.actionTime, a.deadTime - fx.lag);
+    if (fx.action != Action::Death) fx.deathTold = 0;
+    if (a.anim.action == Action::Death && !ownDeath) {
         const float impact = DEATH_IMPACT * actionDuration(Action::Death);
         if (fx.action == Action::Death && fx.lastTime < impact && anim.actionTime >= impact && camDist0 < 60) {
             const Vec3 at = a.anim.pos + Vec3{0, 0.1f, 0};
@@ -2550,7 +2556,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     if (corpseGoes && a.deadTime > CORPSE_TIME - CORPSE_SINK) {
         const float k = std::clamp((a.deadTime - (CORPSE_TIME - CORPSE_SINK)) / CORPSE_SINK, 0.0f, 1.0f);
         anim.pos.y -= 1.1f * k * k * anim.scale;
-        if (camDist0 < 50 && fx_.range(0, 1) < frameDt_ * 9.0)
+        if (camDist0 < 50 && fx_.range(0, 1) < frameDt_ * 9.0 && shapeInDeath(motions, anim)[SHAPE_WIDTH] > CORPSE_DISSOLVED)
             sparks_.push_back({a.anim.pos + Vec3{float(fx_.range(-0.5, 0.5)), 0.15f, float(fx_.range(-0.5, 0.5))}, Vec3{0, float(fx_.range(0.3, 0.8)), 0},
                                float(fx_.range(0.8, 1.6)), 0, float(fx_.range(0.25, 0.5)), {0.72f, 0.71f, 0.68f}, false, -0.3f});
     }
@@ -2568,7 +2574,10 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     }
     anim.pos = anim.pos + thrownOffset(a, fx);
     if (a.fx.tossTime > 0 && a.alive()) anim.airborne = true;
-    animator.evaluate(anim, shownSim().ground(), pose, root);
+    animator.evaluate(bodyBeneath(motions, anim), shownSim().ground(), pose, root);
+    if (motions && a.alive() && anim.action != Action::Death) fx.lastAlive = pose;
+    if (ownDeath && anim.actionTime < DEATH_TAKES_OVER && fx.lastAlive.rotation.size() == pose.rotation.size())
+        for (size_t i = 0; i < pose.rotation.size(); ++i) pose.rotation[i] = Quat::slerp(fx.lastAlive.rotation[i], pose.rotation[i], anim.actionTime / DEATH_TAKES_OVER);
     if (fx.hitFlash > 0.0f && a.alive()) {
         const float amp = 0.055f * std::min(1.0f, fx.hitFlash / 0.11f);
         const float phase = a.anim.time * 135.0f + float(a.id) * 1.7f;
@@ -2587,6 +2596,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         ++charStats_.perLod[size_t(fx.lod)];
         charStats_.nearestPixels = std::max(charStats_.nearestPixels, pixels);
         charStats_.triangles += enemyView_.draw(a, bodyDef(a.enemy.def), anim, pose, root, fx.lod, fx.hitFlash, heatShown(a), iceShown(a), *renderer_);
+        if (ownDeath) watchFoeDeath(a, bodyDef(a.enemy.def), anim.scale, anim.actionTime, fx);
         return;
     }
     if (useCustomPbrCharacters_) {
@@ -3225,6 +3235,7 @@ void Game::render(float dt) {
         if (!sim_->run().active) addTelegraphMarkers();
         addEnemies();
         showFoeStrikes(dt);
+        showFoeDeaths(dt);
         addGroundMarks();
         showEvents(dt);
         submitDistrict(dt);

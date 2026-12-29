@@ -25,6 +25,7 @@ constexpr float WING_FOLD_DOWN = 1.05f, WING_FOLD_BACK = 0.45f, WING_RAISED = 0.
 constexpr float WING_BEAT = 0.16f, WING_BEAT_RATE = 5.5f;
 constexpr std::pair<const char*, float> WALKING_LEGS[] = {{"leg_fl_", 0.0f}, {"leg_br_", 0.0f}, {"leg_fr_", 0.5f}, {"leg_bl_", 0.5f}};
 constexpr float LEG_LIFT = 0.16f;
+constexpr float CURLED_IN = 0.35f, CURLED_UNDER = 0.75f;
 constexpr float LEG_REACH = 0.985f;
 constexpr float REAR_LEGS_BACK = 0.45f;
 
@@ -33,6 +34,7 @@ constexpr std::string_view ORBIT = "orbit_", FLOAT = "float_";
 constexpr size_t ORBIT_PARENT = 8;
 constexpr float ORBIT_RATE = 0.55f, ORBIT_RATE_STEP = 0.16f, FLOURISH_TURNS = 1.0f;
 constexpr float FLOAT_SWING = 0.026f, FLOAT_RATE = 1.7f;
+constexpr float LOOSE_METRES = 0.75f, LOOSE_HOP = 0.35f, LOOSE_TIPPED = 1.35f, LOOSE_SPREAD = 2.4f, LOOSE_RADIUS = 0.07f, THINNEST = 0.004f, HOVER_FALLS_BY = 0.3f;
 constexpr float HOVER_SWING = 0.035f, HOVER_RATE = 1.4f;
 constexpr float CORE_SWING = 0.055f, CORE_LEAN = 0.22f, CORE_FALLEN_HEIGHT = 0.36f, CORE_TIPPED = 0.95f;
 
@@ -156,8 +158,8 @@ Quat clothRotation(const EnemyRig::Joint& joint, const Stride& s) {
 
 float fallProgress(const CharacterState& state) { return std::clamp(state.actionTime / (DEATH_IMPACT * actionDuration(Action::Death)), 0.0f, 1.0f); }
 
-float postureWeight(const CharacterState& state) {
-    if (state.action == Action::Death) return 1.0f - std::min(1.0f, state.actionTime * 4.0f);
+float postureWeight(const CharacterState& state, bool ownDeath) {
+    if (state.action == Action::Death) return ownDeath ? 1.0f : 1.0f - std::min(1.0f, state.actionTime * 4.0f);
     if (state.action != Action::Skill) return 1.0f;
     const SkillPose p = enemySkillPose(state);
     return 1.0f - 0.75f * p.weight * std::max(p.rightWeight, p.leftWeight);
@@ -197,9 +199,9 @@ void applyMotion(const RestingShift& shift, Pose& pose) {
     pose.rootOffset.x += shift.of(MotionPart::Stand, 2);
 }
 
-void applyPosture(const EnemyPosture& posture, const CharacterState& state, Pose& pose) {
+void applyPosture(const EnemyPosture& posture, const CharacterState& state, bool ownDeath, Pose& pose) {
     const HumanoidRig& r = humanoidRig();
-    const float w = postureWeight(state);
+    const float w = postureWeight(state, ownDeath);
     auto turn = [&](int bone, const Quat& q) { pose.rotation[size_t(bone)] = q * pose.rotation[size_t(bone)]; };
     turn(r.spine, rx(posture.spine * 0.5f * w));
     turn(r.chest, rx(posture.spine * 0.5f * w));
@@ -214,7 +216,7 @@ void applyPosture(const EnemyPosture& posture, const CharacterState& state, Pose
         turn(r.shin[size_t(side)], rx(2.0f * bend));
         turn(r.foot[size_t(side)], rx(-bend));
     }
-    if (state.action == Action::Death) {
+    if (state.action == Action::Death && !ownDeath) {
         const float limp = fallProgress(state);
         for (int side = 0; side < 2; ++side) {
             const float outward = side == 0 ? 1.0f : -1.0f;
@@ -236,7 +238,7 @@ struct WalkerPose {
     Vec3 shift;
     float pitch = 0, roll = 0, yaw = 0;
     float frontLift = 0;
-    float splay = 0;
+    float splay = 0, curl = 0;
 };
 
 WalkerPose walkerAttack(SkillAnim anim, float t) {
@@ -289,10 +291,10 @@ WalkerPose walkerAttack(SkillAnim anim, float t) {
 void addShift(WalkerPose& p, const PartShift& body, const PartShift& front) {
     p.pitch += body[0], p.yaw += body[1], p.roll += body[2];
     p.shift = p.shift + Vec3{body[3], body[4], body[5]};
-    p.frontLift += front[0], p.splay += front[1];
+    p.frontLift += front[0], p.splay += front[1], p.curl += front[2];
 }
 
-WalkerPose walkerPose(const CharacterState& state, const RestingShift& moved) {
+WalkerPose walkerPose(const CharacterState& state, const RestingShift& moved, bool ownDeath) {
     WalkerPose p;
     if (const EnemyClip* clip = clipOf(state)) addShift(p, shiftDuring(*clip, MotionPart::Body, state.actionTime), shiftDuring(*clip, MotionPart::Front, state.actionTime));
     else if (state.action == Action::Skill) p = walkerAttack(state.skillAnim, state.actionTime);
@@ -302,7 +304,7 @@ WalkerPose walkerPose(const CharacterState& state, const RestingShift& moved) {
         p.shift = {0, -0.06f * jolt, -0.12f * jolt};
         p.pitch = -0.20f * jolt, p.roll = 0.14f * jolt * std::sin(state.actionTime * 30.0f);
     }
-    if (state.action == Action::Death) {
+    if (state.action == Action::Death && !ownDeath) {
         const float fall = eased(0.10f, DEATH_IMPACT * actionDuration(Action::Death), state.actionTime);
         p.shift = {0, -0.33f * fall, 0};
         p.roll = 0.30f * fall, p.pitch = 0.12f * fall;
@@ -328,7 +330,7 @@ void poseWalker(const EnemyRig& rig, const EnemyDef& def, const CharacterState& 
     const float travel = actorStepLength(speed) * def.stride * moving;
     const Vec2 course = speed > 0.05f ? state.velocity * (1.0f / speed) : Vec2{0, 1};
     const float ahead = state.yaw, forward = course.x * std::sin(ahead) + course.y * std::cos(ahead), sideways = course.x * std::cos(ahead) - course.y * std::sin(ahead);
-    WalkerPose p = walkerPose(state, moved);
+    WalkerPose p = walkerPose(state, moved, deathOf(def.motions.get(), state));
     const float gait = state.walkPhase * 2 * PI;
     p.shift.y += 0.018f * moving * std::sin(gait * 2.0f) + 0.006f * std::sin(state.time * 2.2f) * (state.action == Action::Death ? 0.0f : 1.0f);
     p.roll += 0.030f * moving * std::sin(gait);
@@ -348,6 +350,8 @@ void poseWalker(const EnemyRig& rig, const EnemyDef& def, const CharacterState& 
         if (front) foot = foot + Vec3{0, p.frontLift, 0.6f * p.frontLift};
         if (state.action == Action::Skill && p.shift.y > 0.1f) foot.y += p.shift.y * (front ? 1.0f : 1.0f - REAR_LEGS_BACK * 0.5f);
         const Vec3 newHip = body.transformPoint(hip);
+        const Vec3 curled = body.transformPoint(hip + Vec3{(rest.x - hip.x) * CURLED_IN, (rest.y - hip.y) * CURLED_UNDER, (rest.z - hip.z) * CURLED_IN});
+        foot = foot + (curled - foot) * std::clamp(p.curl, 0.0f, 1.0f);
         const float upper = length(knee - hip), lower = length(rest - knee), reach = (upper + lower) * LEG_REACH;
         Vec3 span = foot - newHip;
         if (length(span) > reach) span = normalize(span) * reach, foot = newHip + span;
@@ -367,15 +371,15 @@ void poseWalker(const EnemyRig& rig, const EnemyDef& def, const CharacterState& 
     }
 }
 
-void poseFloater(const EnemyRig& rig, const CharacterState& state, const RestingShift& moved, const Pose& pose, const Mat4& root, std::vector<Mat4>& world) {
+void poseFloater(const EnemyRig& rig, bool ownDeath, const CharacterState& state, const RestingShift& moved, const Pose& pose, const Mat4& root, std::vector<Mat4>& world) {
     const Stride stride = strideOf(state, pose);
-    WalkerPose p = walkerPose(state, moved);
+    WalkerPose p = walkerPose(state, moved, ownDeath);
     const Vec3 pivot = position(rig.joints[size_t(rig.core)].bind);
-    if (state.action == Action::Death) {
+    if (state.action == Action::Death && !ownDeath) {
         const float fall = fallProgress(state) * fallProgress(state);
         p.shift = {0, (CORE_FALLEN_HEIGHT - pivot.y) * fall, 0};
         p.roll = CORE_TIPPED * fall, p.pitch = 0.3f * fall;
-    } else {
+    } else if (!ownDeath) {
         p.shift.y += CORE_SWING * std::sin(state.time * HOVER_RATE + float(state.seed % 7));
         p.pitch += CORE_LEAN * stride.speed;
     }
@@ -394,6 +398,71 @@ void hangLegs(Pose& pose) {
         pose.rotation[size_t(r.thigh[side])] = rx(0.06f);
         pose.rotation[size_t(r.shin[side])] = rx(0.12f);
         pose.rotation[size_t(r.foot[side])] = rx(0.40f);
+    }
+}
+
+float restRadius(const std::string& bone, float bulk) {
+    constexpr std::pair<std::string_view, float> TRUNK[] = {{"chest", 0.15f}, {"spine", 0.13f}, {"pelvis", 0.14f}, {"shoulder", 0.10f}};
+    constexpr std::pair<std::string_view, float> LIMBS[] = {{"head", 0.12f}, {"neck", 0.07f}, {"upper", 0.07f}, {"fore", 0.06f}, {"hand", 0.05f}, {"thigh", 0.09f}, {"shin", 0.07f}};
+    for (const auto& [name, radius] : TRUNK)
+        if (bone.starts_with(name)) return radius * bulk;
+    for (const auto& [name, radius] : LIMBS)
+        if (bone.starts_with(name)) return radius;
+    return -1;
+}
+
+float liftOntoFloor(const EnemyRig& rig, const std::vector<Mat4>& world, float floor, float scale, float bulk) {
+    float lift = -1e9f;
+    for (size_t i = 0; i < world.size(); ++i) {
+        const EnemyRig::Joint& joint = rig.joints[i];
+        const bool foot = int(i) == rig.foot[0] || int(i) == rig.foot[1];
+        const float radius = foot ? joint.bind.m[13] : joint.cloth == EnemyRig::Cloth::None ? restRadius(joint.name, bulk) : -1.0f;
+        if (radius >= 0) lift = std::max(lift, floor + radius * scale - world[i].m[13]);
+    }
+    return lift;
+}
+
+void keepAboveFloor(const EnemyRig& rig, const CharacterState& state, std::vector<Mat4>& world) {
+    for (size_t i = 0; i < world.size(); ++i) {
+        const EnemyRig::Cloth cloth = rig.joints[i].cloth;
+        const float radius = cloth == EnemyRig::Cloth::Tail ? TAIL_RADIUS : staysUpright(cloth) || cloth == EnemyRig::Cloth::Dangle ? LAMP_RADIUS : 0.0f;
+        if (radius > 0) world[i].m[13] = std::max(world[i].m[13], state.pos.y + radius * state.scale);
+    }
+}
+
+bool comesLoose(EnemyRig::Cloth cloth) { return cloth >= EnemyRig::Cloth::OrbitX; }
+
+void dropLoosePieces(const EnemyRig& rig, const CharacterState& state, float apart, std::vector<Mat4>& world) {
+    if (apart <= 0) return;
+    const float share = std::min(apart, 1.0f), floor = state.pos.y + LOOSE_RADIUS * state.scale;
+    for (size_t i = 0; i < world.size(); ++i) {
+        if (!comesLoose(rig.joints[i].cloth)) continue;
+        const float angle = state.yaw + float(i) * LOOSE_SPREAD, out = LOOSE_METRES * share * state.scale;
+        const Vec3 from = position(world[i]);
+        const float y = from.y + (floor - from.y) * share * share + LOOSE_HOP * state.scale * std::sin(PI * share);
+        const Vec3 to{from.x + std::sin(angle) * out, std::max(floor, y), from.z + std::cos(angle) * out};
+        world[i] = Mat4::translate(to) * Mat4::rotate(Quat::axisAngle({std::cos(angle), 0, -std::sin(angle)}, LOOSE_TIPPED * share)) * Mat4::translate(from * -1.0f) * world[i];
+    }
+}
+
+void reshape(const EnemyRig& rig, const CharacterState& state, const PartShift& shape, std::vector<Mat4>& world) {
+    dropLoosePieces(rig, state, shape[SHAPE_APART], world);
+    const float width = std::max(THINNEST, 1.0f + shape[SHAPE_WIDTH]), height = std::max(THINNEST, 1.0f + shape[SHAPE_HEIGHT]);
+    const Mat4 bent = Mat4::translate(state.pos - Vec3{0, shape[SHAPE_SUNK] * state.scale, 0}) * Mat4::scale({width, height, width}) * Mat4::translate(state.pos * -1.0f);
+    for (Mat4& m : world) m = bent * m;
+}
+
+Mat4 thrownBody(const EnemyRig& rig, const PartShift& body) {
+    const Vec3 pivot = position(rig.joints[size_t(rig.find("pelvis"))].bind);
+    return Mat4::translate(pivot + Vec3{body[3], body[4], body[5]}) * Mat4::rotate(ry(body[1]) * rx(body[0]) * rz(body[2])) * Mat4::translate(pivot * -1.0f);
+}
+
+void bendKnees(const PartShift& knees, Pose& pose) {
+    const HumanoidRig& r = humanoidRig();
+    for (size_t side = 0; side < 2; ++side) {
+        Quat &thigh = pose.rotation[size_t(r.thigh[side])], &shin = pose.rotation[size_t(r.shin[side])];
+        thigh = rz((side == 0 ? 1.0f : -1.0f) * knees[4]) * rx(-knees[side]) * thigh;
+        shin = rx(knees[2 + side]) * shin;
     }
 }
 
@@ -438,10 +507,12 @@ void poseEnemy(const EnemyRig& rig, const EnemyDef& def, const CharacterState& s
     const RestingShift moved = def.motions ? restingShift(*def.motions, state) : RestingShift{};
     if (!rig.legs.empty()) {
         poseWalker(rig, def, state, moved, root, world);
+        reshape(rig, state, moved.parts[size_t(MotionPart::Shape)], world);
         return;
     }
     if (rig.core >= 0) {
-        poseFloater(rig, state, moved, source, root, world);
+        poseFloater(rig, deathOf(def.motions.get(), state), state, moved, source, root, world);
+        reshape(rig, state, moved.parts[size_t(MotionPart::Shape)], world);
         return;
     }
     const HumanoidRig& human = humanoidRig();
@@ -450,8 +521,11 @@ void poseEnemy(const EnemyRig& rig, const EnemyDef& def, const CharacterState& s
     computeWorld(human.skel, source, root, reference);
     pose = source;
     const Stride stride = strideOf(state, pose);
-    applyPosture(def.posture, state, pose);
+    const EnemyClip* death = deathOf(def.motions.get(), state);
+    applyPosture(def.posture, state, death != nullptr, pose);
     if (def.motions) applyMotion(moved, pose);
+    if (death) bendKnees(moved.parts[size_t(MotionPart::Knees)], pose);
+    const Mat4 base = death ? root * thrownBody(rig, moved.parts[size_t(MotionPart::Body)]) : root;
     const float hover = state.action == Action::Death ? 1.0f - fallProgress(state) : 1.0f;
     if (def.posture.hover > 0 && state.action != Action::Death) hangLegs(pose);
     world.resize(rig.joints.size());
@@ -460,8 +534,16 @@ void poseEnemy(const EnemyRig& rig, const EnemyDef& def, const CharacterState& s
         const Quat turn = joint.animated >= 0 ? pose.rotation[size_t(joint.animated)] : clothRotation(joint, stride);
         const Vec3 at = joint.parent < 0 ? joint.offset + pose.rootOffset : joint.offset + floating(joint, stride);
         const Mat4 local = Mat4::translate(at) * Mat4::rotate(turn);
-        world[i] = joint.parent < 0 ? root * local : world[size_t(joint.parent)] * local;
+        world[i] = joint.parent < 0 ? base * local : world[size_t(joint.parent)] * local;
         if (staysUpright(joint.cloth)) world[i] = hangUpright(root, world[i], turn * rx(state.action == Action::Death ? LAMP_TIPPED * fallProgress(state) : 0.0f));
+    }
+    if (death) {
+        const float raised = std::max(0.0f, moved.of(MotionPart::Body, 4)), floating = def.posture.hover * (1.0f - eased(0.0f, HOVER_FALLS_BY, state.actionTime / death->seconds));
+        const float up = liftOntoFloor(rig, world, state.pos.y, state.scale, death->bulk) + state.scale * (raised + floating);
+        for (Mat4& m : world) m.m[13] += up;
+        keepAboveFloor(rig, state, world);
+        reshape(rig, state, moved.parts[size_t(MotionPart::Shape)], world);
+        return;
     }
     const float ankle = lowestFoot(reference, human.foot[0], human.foot[1]);
     float lift = ankle - lowestFoot(world, rig.foot[0], rig.foot[1]);
@@ -474,11 +556,7 @@ void poseEnemy(const EnemyRig& rig, const EnemyDef& def, const CharacterState& s
     if (def.posture.hover > 0) lift += hover * state.scale * (def.posture.hover + HOVER_SWING * std::sin(state.time * HOVER_RATE));
     for (Mat4& m : world) m.m[13] += lift;
     if (state.action != Action::Death) return;
-    for (size_t i = 0; i < world.size(); ++i) {
-        const EnemyRig::Cloth cloth = rig.joints[i].cloth;
-        const float radius = cloth == EnemyRig::Cloth::Tail ? TAIL_RADIUS : staysUpright(cloth) ? LAMP_RADIUS : 0.0f;
-        if (radius > 0) world[i].m[13] = std::max(world[i].m[13], state.pos.y + radius * state.scale);
-    }
+    keepAboveFloor(rig, state, world);
 }
 
 }  // namespace game

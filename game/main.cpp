@@ -123,7 +123,7 @@ void usage() {
         "                            abwurf = der Held faellt ueber dem naechsten Abwurfpunkt vom Himmel\n"
         "                            gegner = Kampf gegen den mit --gegner genannten Gegner\n"
         "  --gegner <id|fraktion|all>  Gegner ansehen (assets/enemies/*.json, mit --camera), z. B. scrap_baron\n"
-        "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, alert, spawn oder eine Faehigkeit des Gegners;\n"
+        "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, streifen, todesstreifen, alert, spawn oder eine Faehigkeit des Gegners;\n"
         "                            alle = jede Bewegung nebeneinander, ohne Sekunde laeuft sie ab;\n"
         "                            streifen = jede Bewegung nacheinander, neun Augenblicke nebeneinander\n"
         "  --ereignis <id>           Ereignis (assets/events/*.json) am naechsten Ort starten und dorthin gehen\n"

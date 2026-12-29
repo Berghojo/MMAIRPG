@@ -15,6 +15,7 @@ constexpr float EFFECT_METRES = 60.0f;
 constexpr float PREVIEW_SPACING = 1.35f;
 constexpr const char* EVERY_MOTION = "alle";
 constexpr const char* MOTION_STRIPS = "streifen";
+constexpr const char* DEATH_STRIPS = "todesstreifen";
 constexpr size_t STRIP_HOLD_FRAMES = 5;
 constexpr int STRIP_MOMENTS = 9;
 constexpr float STRIP_SPACING = 2.0f, STRIP_YAW = 0.7f;
@@ -52,7 +53,7 @@ bool previewMotion(const EnemyDef& def, const std::string& name, PreviewMotion& 
     if (name == "walk") return out.speed = def.walk, true;
     if (name == "run") return out.speed = def.run, true;
     if (name == "hit") return out.action = Action::Hit, true;
-    if (name == "death") return out.action = Action::Death, true;
+    if (name == "death") return out.action = Action::Death, out.clip = def.motions && !def.motions->death.empty() ? &def.motions->death : nullptr, true;
     if (name == "fly") return out.speed = 0.6f * def.run, out.wings = 1, def.flight.active();
     out.action = Action::Skill;
     if (name == "alert") return out.skill = SkillAnim::EnemyAlert, out.clip = def.motions ? &def.motions->alarm : nullptr, true;
@@ -73,6 +74,7 @@ std::vector<std::string> motionNames(const EnemyDef& def) {
 
 float motionLength(const PreviewMotion& motion) {
     if (motion.action == Action::None) return 1.0f;
+    if (motion.action == Action::Death && motion.clip) return motion.clip->seconds;
     return motion.action == Action::Skill ? skillAnimTiming(motion.skill).length : actionDuration(motion.action);
 }
 
@@ -213,14 +215,14 @@ void Game::updateEnemyEffects() {
 
 bool Game::previewEnemies(const std::string& which, const std::string& motion, float seconds) {
     enemyPreview_.clear();
-    enemyStrips_ = motion == MOTION_STRIPS;
-    const bool every = enemyStrips_ || motion == EVERY_MOTION;
+    enemyStrips_ = motion == MOTION_STRIPS || motion == DEATH_STRIPS;
+    const bool every = motion == MOTION_STRIPS || motion == EVERY_MOTION;
     const EnemyCatalog& catalog = enemyCatalog();
     for (size_t i = 0; i < catalog.enemies.size() + companionBodies().size(); ++i) {
         const EnemyDef& def = bodyDef(int(i));
         const bool foe = i < catalog.enemies.size();
         if (which != def.id && !(foe && (which == "all" || which == catalog.factions[size_t(def.faction)].id))) continue;
-        const std::vector<std::string> motions = every ? motionNames(def) : std::vector<std::string>{motion};
+        const std::vector<std::string> motions = every ? motionNames(def) : std::vector<std::string>{motion == DEATH_STRIPS ? "death" : motion};
         for (const std::string& name : motions) {
             PreviewMotion probe;
             if (!previewMotion(def, name, probe)) return false;
@@ -242,7 +244,7 @@ void Game::cutEnemyStrip() {
     const bool resting = motion.action == Action::None && motion.speed == 0 && def.motions;
     const float length = resting ? def.motions->idle.seconds : motionLength(motion);
     enemyPreview_.clear();
-    for (int k = 0; k < STRIP_MOMENTS; ++k) enemyPreview_.push_back({shown.def, shown.motion, length * (float(k) + 0.5f) / float(STRIP_MOMENTS)});
+    for (int k = 0; k < STRIP_MOMENTS; ++k) enemyPreview_.push_back({shown.def, shown.motion, length * (float(k) + (motion.action == Action::Death ? 1.0f : 0.5f)) / float(STRIP_MOMENTS)});
 }
 
 void Game::addEnemyPreview() {

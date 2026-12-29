@@ -7,6 +7,7 @@
 #include "engine/audio/sounds.hpp"
 #include "engine/core/vecmath.hpp"
 #include "game/content/district_defs.hpp"
+#include "game/content/json_reader.hpp"
 #include "game/content/motion_curve.hpp"
 #include "game/content/titan_effects.hpp"
 
@@ -51,6 +52,8 @@ EntranceView viewOf(const EntranceShot& shot, float seconds, mm::Vec3 ground, fl
 using SightTest = std::function<bool(mm::Vec3 eye, mm::Vec3 point)>;
 EntranceFraming clearFraming(const EntranceShot& shot, mm::Vec3 ground, float yaw, const mm::Vec3* piece, float girth, const SightTest& blocked);
 
+using PieceTest = std::function<bool(const std::string& piece)>;
+EntranceMoment readShowMoment(const JsonReader& r, mm::Element element, const PieceTest& known, const std::string& where, std::vector<std::string>& problems);
 TitanEntrance readTitanEntrance(const mm::JsonVal& root, const std::string& where, const ColossalDef& titan, mm::Element element, std::vector<std::string>& problems);
 TitanEntrance loadTitanEntrance(const std::string& directory, const ColossalDef& titan, mm::Element element, std::vector<std::string>& problems);
 

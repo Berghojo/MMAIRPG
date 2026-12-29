@@ -246,7 +246,10 @@ und `alarm`. `anim` bestimmt weiter Dauer und Schlagzeitpunkt, die Datei das Aus
   laufen von 0 bis 1, `sekunden` ist die Dauer eines Durchlaufs. `"schlag": false` laesst den Schlag weich ankommen.
 - Winkel in Grad, Wege in Metern. `stand` = tief, vor, seite, hoch, kreisel, becken; ein Kreisel endet bei 0 oder ganzen Umdrehungen.
 - Alle Bewegungen als Bildstreifen: `--gegner <gegner|fraktion> --gegner-animation streifen`.
-- Erscheinen, Taumeln und Tod teilen sich alle Gegner (`enemy_anim.cpp`).
+- Erscheinen und Taumeln teilen sich alle Gegner (`enemy_anim.cpp`).
+- Jeder Gegner stirbt auf seine Weise: `tod` mit `sekunden`, `aufschlag` (Zeiten harter Landungen), `umfang` (wie dick der Rumpf liegt) und den Spuren von oben, dazu
+  `knie` (Schenkel links, rechts, Knie links, rechts, gespreizt) und `gestalt` (breiter, hoeher, Glut oder negativ Frost, zerfallen, versunken in m). Die letzte Haltung bleibt.
+  Bild und Klang dazu: `assets/effects/deaths/<gegner>.json`. Ansehen: `--gegner all --gegner-animation todesstreifen`.
 
 ## Modelle
 

@@ -105,6 +105,7 @@ struct StructureDef {
 
 enum class PartRole : uint8_t { Shield, Mender, Weapon, Device };
 enum class ColossalPattern : uint8_t { Slam, Rings, Zones, Beams, Rain, Summon, Raze, Stomp };
+constexpr float COLOSSAL_DEATH_SECONDS = 12.0f;
 constexpr float SLAM_GAP = 0.85f;
 enum class InfluenceOn : uint8_t { Health, Parts, Damage, Pressure, Summons, Destruction };
 

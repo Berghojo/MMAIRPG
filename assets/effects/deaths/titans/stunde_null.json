@@ -1,0 +1,15 @@
+{
+  "sinkt": [[0, 0], [1.6, -13, 1], [2, -13], [2.7, 0], [3.1, 0], [4.1, -13, 1], [4.4, -13], [4.9, -3], [5.8, -10], [7.4, -10], [9, 6], [10.6, 14], [12, 14]],
+  "aufprall": 1.6,
+  "schwindet": [8.2, 10.6],
+  "ereignisse": [
+    {"zeit": 0.2, "weite": 28, "schichten": [{"form": "zahnrad", "ort": "mitte", "groesse": [0.6, 1.4], "hoehe": 1, "zeit": [0, 2]}], "wucht": 0.3, "klang": "clockwork"},
+    {"zeit": 1.6, "weite": 26, "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.9], "hoehe": 1, "zeit": [0, 4], "anzahl": 12, "weite": 0.8, "farbe": "staub", "treibt": 0.8, "steigt": 3, "deckung": 0.75}, {"form": "welle", "ort": "mitte", "groesse": [0.5, 2], "hoehe": 1, "zeit": [0, 1]}], "funken": {"glut": 30, "splitter": 50, "staub": 10, "tempo": 20, "groesse": 1}, "wucht": 0.7, "klang": "foe_slam"},
+    {"zeit": 2.1, "weite": 26, "schichten": [{"form": "zahnrad", "ort": "mitte", "groesse": [1.8, 0.6], "hoehe": 1, "zeit": [0, 1]}, {"form": "band", "ort": "mitte", "groesse": [1.6, 0.6], "hoehe": 16, "zeit": [0, 0.9]}], "wucht": 0.3, "klang": "ice_swap"},
+    {"zeit": 4.1, "weite": 26, "schichten": [{"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.9], "hoehe": 1, "zeit": [0, 4], "anzahl": 12, "weite": 0.8, "farbe": "staub", "treibt": 0.8, "steigt": 3, "deckung": 0.75}, {"form": "welle", "ort": "mitte", "groesse": [0.5, 2], "hoehe": 1, "zeit": [0, 1]}], "funken": {"glut": 30, "splitter": 50, "staub": 10, "tempo": 20, "groesse": 1}, "wucht": 0.7, "klang": "foe_slam"},
+    {"zeit": 4.45, "weite": 26, "schichten": [{"form": "zahnrad", "ort": "mitte", "groesse": [1.8, 0.6], "hoehe": 1, "zeit": [0, 0.8]}], "wucht": 0.3, "klang": "ice_swap"},
+    {"zeit": 5.8, "weite": 28, "schichten": [{"form": "eis", "ort": "mitte", "groesse": [0.5, 1.6], "hoehe": 1, "zeit": [0, 4], "element": "frost"}, {"form": "kuppel", "ort": "mitte", "groesse": [2, 2], "hoehe": 1, "zeit": [0, 2.2], "deckung": 0.45}], "wucht": 0.5, "klang": "ice_still"},
+    {"zeit": 7.6, "weite": 28, "schichten": [{"form": "zahnrad", "ort": "mitte", "groesse": [2.2, 0.4], "hoehe": 1, "zeit": [0, 2.8]}, {"form": "band", "ort": "mitte", "groesse": [1.8, 0.5], "hoehe": 24, "zeit": [0, 2.6]}], "wucht": 0.4, "klang": "tower_bell"},
+    {"zeit": 10.4, "weite": 26, "hub": 45, "schichten": [{"form": "stern", "ort": "mitte", "groesse": [0.3, 3], "hoehe": 1, "zeit": [0, 1]}, {"form": "welle", "ort": "mitte", "groesse": [0.4, 3], "hoehe": 1, "zeit": [0, 1.4]}, {"form": "strahlen", "ort": "mitte", "groesse": [0.5, 1.6], "hoehe": 40, "zeit": [0, 1.2]}], "funken": {"glut": 160, "splitter": 60, "staub": 0, "tempo": 30, "groesse": 1}, "wucht": 0.9, "klang": "rift_blast"}
+  ]
+}

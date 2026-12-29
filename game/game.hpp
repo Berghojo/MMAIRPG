@@ -30,6 +30,7 @@
 #include "game/content/event_props.hpp"
 #include "game/content/npc_appearance.hpp"
 #include "game/content/titan_effects.hpp"
+#include "game/content/death_show.hpp"
 #include "game/content/titan_entrance.hpp"
 #include "game/content/titan_acting.hpp"
 #include "game/content/characters.hpp"
@@ -648,7 +649,9 @@ private:
         TitanClips clips;
         TitanMotion motion;
         TitanActing acting;
-        float clock = 0, sinceBlow = 0, stride = 0, fall = 0;
+        float clock = 0, sinceBlow = 0, stride = 0, dying = 0, crashedAt = 0;
+        TitanDeath death;
+        size_t deathTold = 0;
         size_t rehearsed = 0;
         std::vector<mm::Mat4> placed;
     };
@@ -703,6 +706,21 @@ private:
         std::vector<Landed> landed;
     };
     FoeStage foeStage_;
+    struct DeathStage {
+        struct Begun {
+            const EntranceMoment* moment = nullptr;
+            size_t faction = 0;
+            float unit = 1, age = 0;
+            std::vector<std::vector<StrikeSpot>> spots;
+        };
+        std::vector<DeathShow> shows;
+        std::vector<Begun> begun;
+    };
+    DeathStage deathStage_;
+    void loadFoeDeaths();
+    void beginFoeDeath(const Actor& a, const EnemyDef& def, float scale, const EntranceMoment& moment);
+    void showFoeDeaths(float dt);
+    void showTitanDeath(const ColossalDef& c, const ColossalFight& fight);
     struct EntranceStage {
         struct Begun {
             const EntranceMoment* moment = nullptr;
@@ -743,7 +761,7 @@ private:
     mm::Vec3 titanPieceAt(const ColossalDef& c, const std::string& piece) const;
     void prepareTitanMotion(const ColossalDef& c);
     TitanScene titanScene(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) const;
-    void titanCrashes(const ColossalDef& c, const Actor& boss, float fall);
+    void titanCrashes(const ColossalDef& c, const Actor& boss);
     void moveTitan(const ColossalDef& c, const ColossalFight& fight, const Actor& boss, float dt);
     void continueRehearsal(float dt);
     bool aimAtRehearsal();
@@ -1059,8 +1077,11 @@ private:
         int lod = -1;
         mm::Vec2 throwWay;
         float throwMetres = 0;
+        size_t deathTold = 0;
+        mm::Pose lastAlive;
         mm::Vec3 hem, hemVelocity;
     };
+    void watchFoeDeath(const Actor& a, const EnemyDef& def, float scale, float since, ActorFx& fx);
     void swingHem(const Actor& a, ActorFx& fx) const;
     mm::Vec3 thrownOffset(const Actor& a, const ActorFx& fx) const;
     /** Characters drawn this frame (party, enemies, showcase; the crowd counts its own): per LOD and triangles. */

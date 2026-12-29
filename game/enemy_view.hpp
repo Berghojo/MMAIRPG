@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -26,6 +27,8 @@ public:
     void drawHideouts(const WorldSim& sim, const mm::Camera& camera, mm::Renderer& renderer) const;
     void drawHazards(const WorldSim& sim, const mm::Camera& camera, mm::Renderer& renderer) const;
     void drawBarriers(const WorldSim& sim, const mm::Camera& camera, float seconds, mm::Renderer& renderer) const;
+    /** Where a bone of the body drawn last is right now. */
+    std::optional<mm::Vec3> jointDrawnLast(const Actor& a, const std::string& bone) const;
     static bool visible(const Actor& a, const mm::Camera& camera);
 
 private:

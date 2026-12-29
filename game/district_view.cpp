@@ -37,7 +37,7 @@ constexpr float FOOTFALL_METRES = 170.0f, FOOTFALL_DUST_METRES = 200.0f, FOOTFAL
 constexpr int FOOTFALL_PUFFS = 34;
 constexpr float LEG_SPHERE = 3.0f, SWAY = 0.13f, STEP_BOB = 1.1f, TOE_DROP = 0.45f;
 constexpr float CHEST_HEIGHT = 0.75f;
-constexpr float TITAN_THROES = 2.6f, TITAN_FALL_SECONDS = 2.2f, TITAN_TOPPLE = 0.62f;
+constexpr float FADED_HEIGHT = 0.9f;
 constexpr int CRASH_PUFFS = 90;
 constexpr float HOVER_BOB = 1.3f, HOVER_RATE = 0.7f;
 constexpr float FADED_WIDTH = 0.96f, FADED_STRETCH = 0.35f, FADED_TURN = 2.4f;
@@ -514,10 +514,10 @@ FigurePose Game::titanPose(const ColossalDef& c, const ColossalFight& fight, con
 }
 
 /** The moment the dead titan hits the ground: the city shakes and dust rolls out from under it. */
-void Game::titanCrashes(const ColossalDef& c, const Actor& boss, float fall) {
-    const bool lands = fall >= 1.0f && titanStage_.fall < 1.0f && titanStage_.fall > 0.0f;
-    titanStage_.fall = fall;
-    if (!lands) return;
+void Game::titanCrashes(const ColossalDef& c, const Actor& boss) {
+    const float crash = titanStage_.death.crash, before = titanStage_.crashedAt;
+    titanStage_.crashedAt = titanStage_.dying;
+    if (before >= crash || titanStage_.dying < crash) return;
     const Vec3 at = boss.anim.pos;
     shake_ = 1.0f;
     playTitan(Sfx::TitanStep, at, 1.0f, 0.6f);
@@ -539,13 +539,13 @@ void Game::submitTitanBody(const ColossalDef& c, const ColossalFight& fight, con
         raised = std::max(raised, share);
     }
     const float hover = c.legs.glides ? HOVER_BOB * std::sin(dressingClock_ * HOVER_RATE) : STEP_BOB * (raised - 0.5f);
-    const float fall = boss.alive() ? 0.0f : std::clamp((boss.anim.actionTime - TITAN_THROES) / TITAN_FALL_SECONDS, 0.0f, 1.0f);
-    titanCrashes(c, boss, fall);
-    const Vec3 base = boss.anim.pos + Vec3{sway.x, hover + c.legs.hip * (1.0f - fall * fall), sway.y};
-    const float width = 1.0f - fight.faded * FADED_WIDTH;
+    const float dying = titanStage_.dying, fallen = titanStage_.death.heightAt(dying), dissolved = titanStage_.death.fadedAt(dying);
+    titanCrashes(c, boss);
+    const Vec3 base = boss.anim.pos + Vec3{sway.x, hover + c.legs.hip + fallen, sway.y};
+    const float width = 1.0f - std::max(fight.faded, dissolved) * FADED_WIDTH;
     const Mat4 leaning = shifted(titanStage_.motion.body());
-    const Mat4 root = Mat4::translate(base) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, boss.anim.yaw + fight.faded * FADED_TURN)) * leaning * Mat4::rotate(Quat::axisAngle({1, 0, 0}, TITAN_TOPPLE * fall * fall)) *
-                      Mat4::scale({width, 1.0f + fight.faded * FADED_STRETCH, width});
+    const Mat4 root = Mat4::translate(base) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, boss.anim.yaw + fight.faded * FADED_TURN)) * leaning *
+                      Mat4::scale({width, (1.0f + fight.faded * FADED_STRETCH) * (1.0f - dissolved * FADED_HEIGHT), width});
     const std::vector<Mat4> placed = poseFigure(c.figure, root, titanPose(c, fight, boss), titanStage_.motion.shown());
     for (size_t i = 0; i < placed.size(); ++i) submitModel(modelPath(c.figure[i].model), placed[i], TITANIC_SCALE * 4.0f, PBR_LOOMING);
     titanStage_.placed = placed;
@@ -553,7 +553,9 @@ void Game::submitTitanBody(const ColossalDef& c, const ColossalFight& fight, con
     const Mat4 pelvis = Mat4::translate(base) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, boss.anim.yaw)) * leaning;
     std::vector<Vec3> hips;
     for (const Vec2 mount : c.legs.mounts) hips.push_back(pelvis.transformPoint({mount.x, 0, mount.y}));
-    submitTitanLegs(c, fight, boss, hips);
+    ColossalFight standing = fight;
+    standing.sunk += std::max(0.0f, -fallen - c.legs.hip);
+    submitTitanLegs(c, standing, boss, hips);
 }
 
 void Game::submitRifts(const ColossalDef& c) {
@@ -595,6 +597,7 @@ void Game::submitColossus(const DistrictDef& def, float dt) {
         submitTitanBody(c, fight, *boss);
     }
     showTitanStrikes(c, fight, dt);
+    showTitanDeath(c, fight);
     showEntranceMoments(c, fight, dt);
     if (!sim_->colossusFights()) return;
     const EncounterStatus& e = districts_->status(stageMap()).encounter;

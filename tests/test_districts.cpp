@@ -584,7 +584,7 @@ TEST("Koloss: Sieg fuehrt in die Nachwehen, zahlt aus und laesst den Bezirk weit
     CHECK(arena.noticed(game::RewardNotice::DistrictWon));
     CHECK(arena.sim->progress().coins >= coins + arena.def().victory.coins);
     CHECK(arena.sim->districtReward().has_value());
-    arena.run(9.0f);
+    arena.run(game::COLOSSAL_DEATH_SECONDS + 1.0f);
     CHECK(arena.sim->colossus().body == 0);
     for (const game::Actor& a : arena.sim->actors()) CHECK(a.colossal == game::NOT_COLOSSAL);
 }

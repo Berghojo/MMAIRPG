@@ -139,7 +139,7 @@ void Game::beginMoment(const ColossalDef& c, const ColossalFight& fight, const E
     }
     scatterStrikeSparks(moment.sparks, strikeStage_.look, area);
     entrance_.begun.push_back(std::move(begun));
-    if (entranceShown()) shake_ = std::min(1.0f, shake_ + ENTRANCE_SHAKE * moment.force);
+    if (entranceShown() || titanStage_.dying > 0) shake_ = std::min(1.0f, shake_ + ENTRANCE_SHAKE * moment.force);
     if (moment.sound) playTitan(*moment.sound, at, 1.0f, 0.8f);
 }
 

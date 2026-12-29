@@ -27,6 +27,9 @@ void Game::prepareTitanMotion(const ColossalDef& c) {
     titanStage_.titan = c.id;
     titanStage_.clips = loadTitanClips(resolveAssetDir("anims/titans"), c, problems);
     titanStage_.motion = TitanMotion(c.figure.size());
+    prepareTitanLook(c);
+    entrance_.begun.clear();
+    titanStage_.death = loadTitanDeath(resolveAssetDir("effects/deaths/titans"), c, strikeStage_.look.element, problems);
     for (const std::string& problem : problems) std::printf("Titanbewegung: %s\n", problem.c_str());
 }
 
@@ -45,6 +48,7 @@ void Game::continueRehearsal(float dt) {
     const TitanClip& clip = wished ? *wished : clips[stage.rehearsed % clips.size()];
     if (stage.clock == 0) std::printf("Titanprobe: %s %.2f %.2f Bild %d\n", clip.name.c_str(), double(clip.windup), double(clip.ends), rehearsal_.frame);
     ++rehearsal_.frame;
+    stage.dying = clip.name == TITAN_DEATH ? stage.clock : 0.0f;
     stage.motion.show(&clip, int(stage.rehearsed), stage.clock - clip.windup, dt * REHEARSAL_TEMPO);
     stage.clock += dt * REHEARSAL_TEMPO;
     if (stage.clock < clip.windup + clip.ends + REHEARSAL_REST) return;
@@ -76,9 +80,10 @@ TitanScene Game::titanScene(const ColossalDef& c, const ColossalFight& fight, co
 
 void Game::moveTitan(const ColossalDef& c, const ColossalFight& fight, const Actor& boss, float dt) {
     prepareTitanMotion(c);
-    if (rehearsal_.on && !continueStrikes(c, fight, dt)) return continueRehearsal(dt);
+    if (rehearsal_.on && boss.alive() && !continueStrikes(c, fight, dt)) return continueRehearsal(dt);
     TitanStage& stage = titanStage_;
     const TitanScene now = titanScene(c, fight, boss);
+    stage.dying = now.alive ? 0.0f : stage.dying + dt;
     if (now.stride) stage.stride = *now.stride;
     const TitanAct act = stage.acting.choose(stage.clips, now, dt);
     stage.motion.show(act.clip, act.take, act.at, dt);

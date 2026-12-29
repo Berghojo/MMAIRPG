@@ -13,6 +13,7 @@
 #include "game/content/companion_bodies.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/enemy_rig.hpp"
+#include "game/sim/enemy_motion.hpp"
 #include "game/content/minimap_map.hpp"
 #include "game/content/water_map.hpp"
 #include "game/sim/anim_layers.hpp"
@@ -88,7 +89,7 @@ void slay(Arena& arena, int id) {
 }
 
 std::vector<game::EnemyDef> modelledBodies() {
-    std::vector<game::EnemyDef> bodies = definitions().enemies;
+    std::vector<game::EnemyDef> bodies = game::enemyCatalog().enemies;
     bodies.insert(bodies.end(), game::companionBodies().begin(), game::companionBodies().end());
     return bodies;
 }
@@ -369,11 +370,14 @@ TEST("Gegner: Modell folgt der Animation mit den Fuessen am Boden, auch gefallen
             CHECK_NEAR(lowest, std::min(reference[size_t(human.foot[0])].m[13], reference[size_t(human.foot[1])].m[13]), 0.01f);
             CHECK(world[size_t(rig.find("head"))].m[13] > 10.0f + 0.7f * e.scale);
             s.action = game::Action::Death;
-            s.actionTime = game::actionDuration(game::Action::Death);
-            animator.evaluate(s, ground, pose, root);
+            s.actionTime = e.motions ? e.motions->death.seconds : game::actionDuration(game::Action::Death);
+            animator.evaluate(game::bodyBeneath(e.motions.get(), s), ground, pose, root);
             game::poseEnemy(rig, e, s, pose, root, world);
-            CHECK(world[size_t(rig.find("head"))].m[13] < 10.0f + 0.6f * e.scale);
-            for (const Mat4& m : world) CHECK(std::isfinite(m.m[13]) && m.m[13] > 9.7f);
+            const game::PartShift shape = game::shapeInDeath(e.motions.get(), s);
+            const float sunk = shape[game::SHAPE_SUNK] * e.scale;
+            const bool dissolved = shape[game::SHAPE_WIDTH] <= -1.0f;
+            CHECK(dissolved || world[size_t(rig.find("head"))].m[13] < 10.0f + 1.25f * e.scale);
+            for (const Mat4& m : world) CHECK(std::isfinite(m.m[13]) && m.m[13] > 9.6f - sunk);
         }
     }
 }
@@ -569,7 +573,7 @@ TEST("Gegner: Aschenspul ueberhitzt im Kampf, haelt still und kuehlt wieder ab")
 }
 
 TEST("Gegner: Aschenkriecher setzt vier Beine, ohne sie zu dehnen oder zu rutschen") {
-    const game::EnemyDef& e = *definitions().enemy(definitions().enemyIndex("ash_crawler"));
+    const game::EnemyDef& e = *game::enemyCatalog().enemy(game::enemyCatalog().enemyIndex("ash_crawler"));
     GlbAsset asset;
     CHECK(loadGlbAsset(game::resolveAssetPath(e.model), asset));
     const game::EnemyRig rig = game::buildEnemyRig(asset.skins.front());
@@ -610,7 +614,7 @@ TEST("Gegner: Aschenkriecher setzt vier Beine, ohne sie zu dehnen oder zu rutsch
     game::CharacterState fallen;
     const Vec3 standing = place(pose(fallen)[size_t(rig.find("pelvis"))]);
     fallen.action = game::Action::Death;
-    fallen.actionTime = game::actionDuration(game::Action::Death);
+    fallen.actionTime = e.motions->death.seconds;
     CHECK(place(pose(fallen)[size_t(rig.find("pelvis"))]).y < standing.y - 0.2f);
 }
 
@@ -1100,7 +1104,7 @@ TEST("Gegner: Ringe kreisen, das Irrlicht schwebt und sinkt gefallen zu Boden") 
     game::Ground ground;
     ground.hf = &hf;
     for (const char* name : {"time_wisp", "void_sentinel", "time_golem", "chronophage_monarch"}) {
-        const game::EnemyDef& e = enemyNamed(name);
+        const game::EnemyDef& e = *game::enemyCatalog().enemy(game::enemyCatalog().enemyIndex(name));
         GlbAsset asset;
         CHECK(loadGlbAsset(game::resolveAssetPath(e.model), asset));
         const game::EnemyRig rig = game::buildEnemyRig(asset.skins.front());
@@ -1109,11 +1113,11 @@ TEST("Gegner: Ringe kreisen, das Irrlicht schwebt und sinkt gefallen zu Boden") 
             s.pos = {0, 10, 0};
             s.scale = e.scale;
             s.time = time;
-            if (fallen) s.action = game::Action::Death, s.actionTime = game::actionDuration(game::Action::Death);
+            if (fallen) s.action = game::Action::Death, s.actionTime = e.motions->death.seconds;
             Pose pose;
             Mat4 root;
             std::vector<Mat4> world;
-            animator.evaluate(s, ground, pose, root);
+            animator.evaluate(game::bodyBeneath(e.motions.get(), s), ground, pose, root);
             game::poseEnemy(rig, e, s, pose, root, world);
             for (const Mat4& m : world) CHECK(std::isfinite(m.m[13]));
             return world;
@@ -1130,7 +1134,10 @@ TEST("Gegner: Ringe kreisen, das Irrlicht schwebt und sinkt gefallen zu Boden") 
         CHECK(rings >= 1);
         const size_t body = size_t(rig.core >= 0 ? rig.core : rig.find("chest"));
         CHECK(early[body].m[13] > 10.0f + 0.8f * e.scale);
-        CHECK(posed(5.0f, true)[body].m[13] < 10.0f + 0.6f * e.scale);
+        game::CharacterState fallen;
+        fallen.action = game::Action::Death, fallen.actionTime = e.motions->death.seconds;
+        const bool dissolved = game::shapeInDeath(e.motions.get(), fallen)[game::SHAPE_WIDTH] <= -1.0f;
+        CHECK(dissolved || posed(5.0f, true)[body].m[13] < 10.0f + 0.6f * e.scale);
         if (e.posture.hover > 0) CHECK(std::min(early[size_t(rig.foot[0])].m[13], early[size_t(rig.foot[1])].m[13]) > 10.0f + 0.1f * e.scale);
     }
 }

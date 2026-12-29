@@ -6,6 +6,7 @@
 
 #include "engine/render/beaten_metal.hpp"
 #include "game/content/asset_paths.hpp"
+#include "game/content/death_show.hpp"
 #include "game/content/district_defs.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/titan_acting.hpp"
@@ -267,4 +268,55 @@ TEST("Gegner: fehlerhafte Bewegungen werden mit Fundstelle abgelehnt") {
     CHECK_EQ(int(complaints(R"({"hieb": {"kopf": [[0, 1, 2, 3, 4]]}})").size()), 1);
     CHECK_EQ(int(complaints(R"({"ruhe": {"rumpf": [[-0.2, 5]]}})").size()), 1);
     CHECK(complaints(R"({"hieb": {"schwanz": [[0, 1]]}})").front().find("dieb.hieb") != std::string::npos);
+}
+
+TEST("Gegner: jeder stirbt auf seine Weise, ohne Sprung und mit eigenem Bild") {
+    constexpr int MOMENTS = 20;
+    std::vector<std::string> problems;
+    const std::vector<game::EnemyDef>& all = game::enemyCatalog().enemies;
+    const auto shifted = [](const game::EnemyDef& def, float share, size_t part) { return game::shiftOnce(def.motions->death, game::MotionPart(part), share); };
+    for (const game::EnemyDef& def : all) {
+        CHECK(def.motions && !def.motions->death.empty());
+        if (!def.motions) continue;
+        const game::DeathShow show = game::loadFoeDeath(game::resolveAssetDir("effects/deaths"), def.id, Element::Fire, problems);
+        CHECK(show.loaded());
+        for (const game::EntranceMoment& moment : show.moments) CHECK(moment.at <= def.motions->death.seconds);
+        for (size_t part = 0; part < game::MOTION_PARTS; ++part)
+            for (const float number : shifted(def, 0, part)) CHECK_NEAR(number, 0.0f, 1e-3f);
+    }
+    for (const std::string& problem : problems) std::printf("        %s\n", problem.c_str());
+    CHECK(problems.empty());
+    for (size_t a = 0; a < all.size(); ++a)
+        for (size_t b = a + 1; b < all.size(); ++b) {
+            float most = 0;
+            for (int k = 0; k <= MOMENTS; ++k)
+                for (size_t part = 0; part < game::MOTION_PARTS; ++part) {
+                    const game::PartShift x = shifted(all[a], float(k) / MOMENTS, part), y = shifted(all[b], float(k) / MOMENTS, part);
+                    for (size_t i = 0; i < game::MOTION_NUMBERS; ++i) most = std::max(most, std::abs(x[i] - y[i]));
+                }
+            CHECK(most > 0.5f);
+        }
+}
+
+TEST("Titanen: jeder hat sein eigenes Ende und ist fort, bevor sein Koerper verschwindet") {
+    for (const game::DistrictDef& district : game::districtCatalog().districts) {
+        const game::ColossalDef& titan = district.colossus;
+        std::vector<std::string> problems;
+        const game::TitanDeath death = game::loadTitanDeath(game::resolveAssetDir("effects/deaths/titans"), titan, Element::Fire, problems);
+        for (const std::string& problem : problems) std::printf("        %s\n", problem.c_str());
+        CHECK(problems.empty());
+        CHECK(death.loaded() && death.crash > 0);
+        CHECK_NEAR(death.heightAt(0), 0.0f, 1e-4f);
+        const float end = game::COLOSSAL_DEATH_SECONDS;
+        CHECK(death.fadedAt(end) >= 1.0f || death.heightAt(end) < -(titan.height - 10.0f));
+        for (const game::EntranceMoment& moment : death.moments) CHECK(moment.at < end);
+    }
+}
+
+TEST("Titanen: ein fehlerhaftes Ende wird mit Fundstelle abgelehnt") {
+    JsonVal root;
+    CHECK(parseJson(R"({"sinkt": [[1, 0], [0, -5]], "ereignisse": [{"zeit": 2, "teil": "schwanz"}, {"zeit": 1}]})", root));
+    std::vector<std::string> problems;
+    game::readTitanDeath(root, "probe", game::districtCatalog().districts.front().colossus, Element::Fire, problems);
+    CHECK_EQ(int(problems.size()), 3);
 }
