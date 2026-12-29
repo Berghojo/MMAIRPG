@@ -154,7 +154,7 @@ void usage() {
         "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|aussehen[,...]|entwicklung[,<1-5>[,<x>,<y>[,<zoom>]]]|legenden[,<0-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "                            aussehen: dahinter Rasse (human|elf|dwarf|ratfolk|automaton), Ids aus assets/appearance,\n"
         "                            kopf (Nahansicht), hut (Kopfbedeckung zeigen), feld<n> (Zeile n oeffnen), wahl<n> (Wert n waehlen), z. B. aussehen,ratfolk,kopf\n"
-        "  --entwicklung <a>/<b>/<c>[+123K]  Raenge je Richtung (0-3), Bruecken 1-3, K = Krone; fuer --faehigkeit, --bildfolge, --ui entwicklung, --simulate arena\n"
+        "  --entwicklung <a>/<b>/<c>  Raenge je Pfad (0-3) oder voll; fuer --faehigkeit, --bildfolge, --ui entwicklung, --simulate arena\n"
         "  --anlegen <platz>:<item>[:<kanal>:<farbe>]  Ruestung des Spielers tauschen (Platz 0-5 oder Name, Item 0 = leer, Kanal 0-3, Farbe 0 = Standard; mehrfach)\n"
         "  --npcs <n>                Stadtbewohner (Standard 500, 0 = keine)\n"
         "  --showcase <all|klassen|zivil|verbuendete|0..15>  Figurentypen ansehen (mit --camera; 0-9 die zehn Klassenfiguren, 10 Schrotthund,\n"

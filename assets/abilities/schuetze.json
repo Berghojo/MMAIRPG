@@ -329,119 +329,6 @@
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "aether_pulse.bridge.1",
-          "name": "Zuendschritt",
-          "text": "Jeder Schritt endet mit einer Aetherwelle: {trigger.damage} Schaden.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 400,
-          "compatibility": {
-            "overlap": "sequence"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "stage_end",
-              "effect": "burst",
-              "damage": 6,
-              "radius": 2.6
-            }
-          ],
-          "visual": {
-            "embers": 1
-          }
-        },
-        {
-          "id": "aether_pulse.bridge.2",
-          "name": "Drohnenfeuer",
-          "text": "Beim Start steigt fuer {ground.life} s eine Waechterdrohne auf, die selbst schiesst.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 410,
-          "compatibility": {
-            "overlap": "sequence"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "start",
-              "effect": "zone",
-              "zone": {
-                "kind": "drone",
-                "life": 6,
-                "radius": 12,
-                "tick": 0.9,
-                "damage": 5,
-                "ahead": 0
-              }
-            }
-          ],
-          "visual": {
-            "gears": 1
-          }
-        },
-        {
-          "id": "aether_pulse.bridge.3",
-          "name": "Rueckenwind aus Messing",
-          "text": "Nach dem Schuss {trigger.amount%} % schneller fuer {trigger.seconds} s.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 420,
-          "compatibility": {
-            "overlap": "sequence"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "finale",
-              "effect": "haste",
-              "amount": 0.25,
-              "seconds": 2.5
-            }
-          ],
-          "visual": {
-            "gears": 1
-          }
-        }
-      ],
-      "crown": {
-        "id": "aether_pulse.crown",
-        "name": "Perpetuum Mobile",
-        "text": "Der Puls laedt sich selbst nach: {trigger.count} Splitter im Ring mit je {trigger.damage} Schaden.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {
-          "overlap": "sequence"
-        },
-        "operations": [
-          {
-            "op": "trigger",
-            "on": "finale",
-            "effect": "volley",
-            "count": 8,
-            "damage": 6,
-            "radius": 9
-          },
-          {
-            "op": "add",
-            "stat": "damage",
-            "value": 6
-          }
-        ],
-        "animation": {
-          "crouch": 0.05,
-          "lean": 0.08,
-          "reach": 0.2
-        },
-        "visual": {
-          "gears": 1,
-          "embers": 1,
-          "size": 0.12
-        }
-      },
       "facets": [
         {
           "id": "distance",
@@ -510,15 +397,6 @@
           }
         },
         {
-          "id": "grenze0",
-          "name": "Grenzgang: Elektrizitaet und Schwarzpulver",
-          "text": "+0,03 m Weg, +1,6 Schaden.",
-          "add": {
-            "distance": 0.029,
-            "damage": 1.6
-          }
-        },
-        {
           "id": "kniff1",
           "name": "Aetherkniff: Schwarzpulver",
           "text": "+2,1 m Reichweite, +0,8 Schaden.",
@@ -555,16 +433,6 @@
           }
         },
         {
-          "id": "grenze1",
-          "name": "Grenzgang: Schwarzpulver und Technologie",
-          "text": "+1,6 Schaden, +1,2 % Verlangsamung, +0,09 s laenger verlangsamt.",
-          "add": {
-            "damage": 1.6,
-            "slow": 0.012,
-            "slowTime": 0.091
-          }
-        },
-        {
           "id": "kniff2",
           "name": "Aetherkniff: Technologie",
           "text": "-0,03 s Abklingzeit, +0,6 % Verlangsamung, +0,04 s laenger verlangsamt.",
@@ -594,16 +462,6 @@
           }
         },
         {
-          "id": "grenze2",
-          "name": "Grenzgang: Technologie und Elektrizitaet",
-          "text": "+1,2 % Verlangsamung, +0,09 s laenger verlangsamt, +0,03 m Weg.",
-          "add": {
-            "slow": 0.012,
-            "slowTime": 0.091,
-            "distance": 0.029
-          }
-        },
-        {
           "id": "kniff0",
           "name": "Aetherkniff: Elektrizitaet",
           "text": "+3,68 m/s Geschosstempo, +0,01 m Weg.",
@@ -614,34 +472,27 @@
         }
       ],
       "web": [
+        "projectileSpeed cooldown distance projectileSpeed cooldown distance projectileSpeed cooldown kniff0",
         "distance * distance cooldown * cooldown projectileSpeed * meister0",
         "cooldown distance projectileSpeed cooldown distance projectileSpeed cooldown distance wagnis0",
-        "distance damage cooldown knockback * projectileSpeed range distance grenze0",
         "range knockback damage range knockback damage range knockback kniff1",
         "damage * damage knockback * knockback range * meister1",
         "knockback damage range knockback damage range knockback damage wagnis1",
-        "damage slow_slowTime knockback slow_slowTime * range cooldown damage grenze1",
         "cooldown slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime cooldown slow_slowTime kniff2",
         "slow_slowTime * slow_slowTime slow_slowTime * slow_slowTime cooldown * meister2",
-        "slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime wagnis2",
-        "slow_slowTime distance slow_slowTime cooldown * cooldown projectileSpeed slow_slowTime grenze2",
-        "projectileSpeed cooldown distance projectileSpeed cooldown distance projectileSpeed cooldown kniff0"
+        "slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healing critChance armor critDamage healing attack healing critChance",
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
-        "healing armor healing healing armor healing healing armor healing",
-        "healing speed armor recovery speed speed healing recovery armor",
-        "recovery speed recovery speed recovery speed recovery speed recovery"
-      ],
-      "crownStats": "attack recovery critDamage"
+        "healing armor healing healing armor healing healing armor healing"
+      ]
     },
     {
       "id": "powder_mine",
@@ -1031,125 +882,6 @@
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "powder_mine.bridge.1",
-          "name": "Funkenschlag",
-          "text": "Die Mine wirft beim Setzen {trigger.count} Funken mit je {trigger.damage} Schaden.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 400,
-          "compatibility": {
-            "overlap": "stack"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "effect",
-              "effect": "volley",
-              "count": 6,
-              "damage": 7,
-              "radius": 11
-            }
-          ],
-          "visual": {
-            "embers": 1
-          }
-        },
-        {
-          "id": "powder_mine.bridge.2",
-          "name": "Oelpfuetze",
-          "text": "Am Startpunkt bleibt {ground.life} s lang eine Oelpfuetze, die Gegner bremst.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 410,
-          "compatibility": {
-            "overlap": "stack"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "start",
-              "effect": "zone",
-              "zone": {
-                "kind": "trail",
-                "life": 5,
-                "radius": 3,
-                "tick": 0.5,
-                "slow": 0.45,
-                "atStart": true
-              }
-            }
-          ],
-          "visual": {
-            "gears": 1
-          }
-        },
-        {
-          "id": "powder_mine.bridge.3",
-          "name": "Aufziehfeder",
-          "text": "Nach dem Setzen {trigger.amount%} % schneller fuer {trigger.seconds} s.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 420,
-          "compatibility": {
-            "overlap": "stack"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "finale",
-              "effect": "haste",
-              "amount": 0.25,
-              "seconds": 2.5
-            }
-          ],
-          "visual": {
-            "gears": 1
-          }
-        }
-      ],
-      "crown": {
-        "id": "powder_mine.crown",
-        "name": "Minenleger",
-        "text": "Der Knall richtet mehr Schaden an und hinterlaesst einen Sog.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {
-          "overlap": "stack"
-        },
-        "operations": [
-          {
-            "op": "add",
-            "stat": "zone.damage",
-            "value": 12
-          },
-          {
-            "op": "trigger",
-            "on": "zone_end",
-            "effect": "zone",
-            "zone": {
-              "kind": "vortex",
-              "life": 2.5,
-              "radius": 5,
-              "tick": 0.4,
-              "damage": 4,
-              "pull": 1.1
-            }
-          }
-        ],
-        "animation": {
-          "crouch": 0.05,
-          "lean": 0.08,
-          "reach": 0.2
-        },
-        "visual": {
-          "gears": 1,
-          "embers": 1,
-          "size": 0.12
-        }
-      },
       "facets": [
         {
           "id": "distance",
@@ -1218,15 +950,6 @@
           }
         },
         {
-          "id": "grenze0",
-          "name": "Grenzgang: Elektrizitaet und Schwarzpulver",
-          "text": "+0,04 m Weg, +1,3 Schaden der Zone.",
-          "add": {
-            "distance": 0.036,
-            "zone.damage": 1.3
-          }
-        },
-        {
           "id": "kniff1",
           "name": "Uhrwerkkniff: Schwarzpulver",
           "text": "+1,6 Schaden der Zone.",
@@ -1250,15 +973,6 @@
           "add": {
             "zone.damage": 2.6,
             "zone.life": -2.3
-          }
-        },
-        {
-          "id": "grenze1",
-          "name": "Grenzgang: Schwarzpulver und Technologie",
-          "text": "+1,3 Schaden der Zone, +1,4 s laengere Dauer.",
-          "add": {
-            "zone.damage": 1.3,
-            "zone.life": 1.4
           }
         },
         {
@@ -1288,15 +1002,6 @@
           }
         },
         {
-          "id": "grenze2",
-          "name": "Grenzgang: Technologie und Elektrizitaet",
-          "text": "+1,4 s laengere Dauer, +0,04 m Weg.",
-          "add": {
-            "zone.life": 1.4,
-            "distance": 0.036
-          }
-        },
-        {
           "id": "kniff0",
           "name": "Uhrwerkkniff: Elektrizitaet",
           "text": "-0,22 s Abklingzeit, +0,02 m Weg.",
@@ -1307,34 +1012,27 @@
         }
       ],
       "web": [
+        "cooldown zone_life distance cooldown zone_life distance cooldown zone_life kniff0",
         "distance * distance zone_life * zone_life cooldown * meister0",
         "zone_life distance cooldown zone_life distance cooldown zone_life distance wagnis0",
-        "distance zone_damage zone_life zone_radius * cooldown zone_damage_b distance grenze0",
         "zone_damage_b zone_radius zone_damage zone_damage_b zone_radius zone_damage zone_damage_b zone_radius kniff1",
         "zone_damage * zone_damage zone_radius * zone_radius zone_damage_b * meister1",
         "zone_radius zone_damage zone_damage_b zone_radius zone_damage zone_damage_b zone_radius zone_damage wagnis1",
-        "zone_damage zone_life zone_radius cooldown * zone_damage_b zone_radius zone_damage grenze1",
         "zone_radius cooldown zone_life zone_radius cooldown zone_life zone_radius cooldown kniff2",
         "zone_life * zone_life cooldown * cooldown zone_radius * meister2",
-        "cooldown zone_life zone_radius cooldown zone_life zone_radius cooldown zone_life wagnis2",
-        "zone_life distance cooldown zone_life * zone_radius cooldown zone_life grenze2",
-        "cooldown zone_life distance cooldown zone_life distance cooldown zone_life kniff0"
+        "cooldown zone_life zone_radius cooldown zone_life zone_radius cooldown zone_life wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healing critChance armor critDamage healing attack healing critChance",
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
-        "healing armor healing healing armor healing healing armor healing",
-        "healing speed armor recovery speed speed healing recovery armor",
-        "recovery speed recovery speed recovery speed recovery speed recovery"
-      ],
-      "crownStats": "attack recovery critDamage"
+        "healing armor healing healing armor healing healing armor healing"
+      ]
     },
     {
       "id": "scatter_shot",
@@ -1713,119 +1411,6 @@
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "scatter_shot.bridge.1",
-          "name": "Zuendfunke",
-          "text": "Die Landung zuendet: {trigger.damage} Schaden.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 400,
-          "compatibility": {
-            "overlap": "stack"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "stage_end",
-              "effect": "burst",
-              "damage": 9,
-              "radius": 3
-            }
-          ],
-          "visual": {
-            "embers": 1
-          }
-        },
-        {
-          "id": "scatter_shot.bridge.2",
-          "name": "Heisse Huelsen",
-          "text": "Auf dem Rueckweg fallen {ground.life} s lang glimmende Huelsen.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 410,
-          "compatibility": {
-            "overlap": "stack"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "travel",
-              "effect": "zone",
-              "every": 1.3,
-              "zone": {
-                "kind": "trail",
-                "life": 3,
-                "radius": 1.3,
-                "tick": 0.5,
-                "damage": 4,
-                "maxAlive": 8
-              }
-            }
-          ],
-          "visual": {
-            "gears": 1
-          }
-        },
-        {
-          "id": "scatter_shot.bridge.3",
-          "name": "Ladestreifen",
-          "text": "Verkuerzt die Abklingzeit um {trigger.seconds} s.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 420,
-          "compatibility": {
-            "overlap": "stack"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "finale",
-              "effect": "refund",
-              "seconds": 1.2
-            }
-          ],
-          "visual": {
-            "gears": 1
-          }
-        }
-      ],
-      "crown": {
-        "id": "scatter_shot.crown",
-        "name": "Doppellauf",
-        "text": "Du fliegst weiter zurueck und schlaegst ein: {trigger.damage} Schaden.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {
-          "overlap": "stack"
-        },
-        "operations": [
-          {
-            "op": "trigger",
-            "on": "finale",
-            "effect": "burst",
-            "damage": 24,
-            "radius": 4,
-            "knockback": 2
-          },
-          {
-            "op": "multiply",
-            "stat": "distance",
-            "value": 1.15
-          }
-        ],
-        "animation": {
-          "crouch": 0.05,
-          "lean": 0.08,
-          "reach": 0.2
-        },
-        "visual": {
-          "gears": 1,
-          "embers": 1,
-          "size": 0.12
-        }
-      },
       "facets": [
         {
           "id": "distance",
@@ -1879,16 +1464,6 @@
           }
         },
         {
-          "id": "grenze0",
-          "name": "Grenzgang: Elektrizitaet und Schwarzpulver",
-          "text": "+0,05 m Weg, +1,7 Schaden, +0,07 m Wirkungsradius.",
-          "add": {
-            "distance": 0.046,
-            "damage": 1.7,
-            "radius": 0.07
-          }
-        },
-        {
           "id": "kniff1",
           "name": "Schrotkniff: Schwarzpulver",
           "text": "+0,05 m Weg, +0,81 Schaden, +0,04 m Wirkungsradius.",
@@ -1914,16 +1489,6 @@
           "add": {
             "damage": 4.9,
             "radius": 0.21
-          }
-        },
-        {
-          "id": "grenze1",
-          "name": "Grenzgang: Schwarzpulver und Technologie",
-          "text": "+1,7 Schaden, +0,07 m Wirkungsradius, -0,14 s Abklingzeit.",
-          "add": {
-            "damage": 1.7,
-            "radius": 0.07,
-            "cooldown": -0.14
           }
         },
         {
@@ -1956,15 +1521,6 @@
           }
         },
         {
-          "id": "grenze2",
-          "name": "Grenzgang: Technologie und Elektrizitaet",
-          "text": "-0,14 s Abklingzeit, +0,05 m Weg.",
-          "add": {
-            "cooldown": -0.14,
-            "distance": 0.046
-          }
-        },
-        {
           "id": "kniff0",
           "name": "Schrotkniff: Elektrizitaet",
           "text": "+1 % Wucht auf Abstand, +0,02 m Weg.",
@@ -1975,34 +1531,27 @@
         }
       ],
       "web": [
+        "falloff cooldown distance falloff cooldown distance falloff cooldown kniff0",
         "distance * distance cooldown * cooldown falloff * meister0",
         "cooldown distance falloff cooldown distance falloff cooldown distance wagnis0",
-        "distance damage_radius cooldown damage_radius * falloff distance distance grenze0",
         "distance damage_radius damage_radius distance damage_radius damage_radius distance damage_radius kniff1",
         "damage_radius * damage_radius damage_radius * damage_radius distance * meister1",
         "damage_radius damage_radius distance damage_radius damage_radius distance damage_radius damage_radius wagnis1",
-        "damage_radius cooldown damage_radius damage_radius * distance distance damage_radius grenze1",
         "distance damage_radius cooldown distance damage_radius cooldown distance damage_radius kniff2",
         "cooldown * cooldown damage_radius * damage_radius distance * meister2",
-        "damage_radius cooldown distance damage_radius cooldown distance damage_radius cooldown wagnis2",
-        "cooldown distance damage_radius cooldown * distance falloff cooldown grenze2",
-        "falloff cooldown distance falloff cooldown distance falloff cooldown kniff0"
+        "damage_radius cooldown distance damage_radius cooldown distance damage_radius cooldown wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healing critChance armor critDamage healing attack healing critChance",
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
-        "healing armor healing healing armor healing healing armor healing",
-        "healing speed armor recovery speed speed healing recovery armor",
-        "recovery speed recovery speed recovery speed recovery speed recovery"
-      ],
-      "crownStats": "attack recovery critDamage"
+        "healing armor healing healing armor healing healing armor healing"
+      ]
     },
     {
       "id": "grapple_hook",
@@ -2367,114 +1916,6 @@
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "grapple_hook.bridge.1",
-          "name": "Gefechtsseil",
-          "text": "Jede Ankunft zieht Gegner {trigger.amount} m heran.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 400,
-          "compatibility": {
-            "overlap": "stack"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "stage_end",
-              "effect": "pull",
-              "radius": 5,
-              "amount": 1.5
-            }
-          ],
-          "visual": {
-            "embers": 1
-          }
-        },
-        {
-          "id": "grapple_hook.bridge.2",
-          "name": "Verankerung",
-          "text": "Beim Start erhaeltst du {trigger.amount} Schild.",
-          "category": "damage",
-          "phase": "effect",
-          "priority": 410,
-          "compatibility": {
-            "overlap": "stack"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "start",
-              "effect": "shield",
-              "amount": 20,
-              "seconds": 4
-            }
-          ],
-          "visual": {
-            "gears": 1,
-            "size": 0.12
-          }
-        },
-        {
-          "id": "grapple_hook.bridge.3",
-          "name": "Rueckenwind",
-          "text": "Danach {trigger.seconds} s lang {trigger.amount%} % schneller.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 420,
-          "compatibility": {
-            "overlap": "stack"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "finale",
-              "effect": "haste",
-              "amount": 0.3,
-              "seconds": 3
-            }
-          ],
-          "visual": {
-            "gears": 1
-          }
-        }
-      ],
-      "crown": {
-        "id": "grapple_hook.crown",
-        "name": "Enterkommando",
-        "text": "Am Ende saugt ein Wirbel alles {ground.life} s lang zusammen.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {
-          "overlap": "stack"
-        },
-        "operations": [
-          {
-            "op": "trigger",
-            "on": "finale",
-            "effect": "zone",
-            "zone": {
-              "kind": "vortex",
-              "life": 3,
-              "radius": 5,
-              "tick": 0.4,
-              "damage": 5,
-              "pull": 1.2
-            }
-          }
-        ],
-        "animation": {
-          "crouch": 0.05,
-          "lean": 0.08,
-          "reach": 0.2
-        },
-        "visual": {
-          "gears": 1,
-          "embers": 1,
-          "size": 0.12
-        }
-      },
       "facets": [
         {
           "id": "distance",
@@ -2543,15 +1984,6 @@
           }
         },
         {
-          "id": "grenze0",
-          "name": "Grenzgang: Elektrizitaet und Schwarzpulver",
-          "text": "+0,09 m Weg, +1,3 Schaden.",
-          "add": {
-            "distance": 0.087,
-            "damage": 1.3
-          }
-        },
-        {
           "id": "kniff1",
           "name": "Hakenkniff: Schwarzpulver",
           "text": "+0,5 m Reichweite, +0,66 Schaden.",
@@ -2603,14 +2035,6 @@
           }
         },
         {
-          "id": "grenze1",
-          "name": "Grenzgang: Schwarzpulver und Technologie",
-          "text": "+2 Schaden.",
-          "add": {
-            "damage": 2.0
-          }
-        },
-        {
           "id": "kniff2",
           "name": "Hakenkniff: Technologie",
           "text": "+0,12 m Weg, +0,36 Schaden.",
@@ -2637,15 +2061,6 @@
           }
         },
         {
-          "id": "grenze2",
-          "name": "Grenzgang: Technologie und Elektrizitaet",
-          "text": "+0,72 Schaden, +0,09 m Weg.",
-          "add": {
-            "damage": 0.72,
-            "distance": 0.087
-          }
-        },
-        {
           "id": "kniff0",
           "name": "Hakenkniff: Elektrizitaet",
           "text": "+0,07 m Wirkungsradius, +0,04 m Weg.",
@@ -2656,34 +2071,27 @@
         }
       ],
       "web": [
+        "radius cooldown distance radius cooldown distance radius cooldown kniff0",
         "distance * distance cooldown * cooldown radius * meister0",
         "cooldown distance radius cooldown distance radius cooldown distance wagnis0",
-        "distance damage cooldown radius_b * radius range distance grenze0",
         "range radius_b damage range radius_b damage range radius_b kniff1",
         "damage * damage radius_b * radius_b range * meister1",
         "radius_b damage range radius_b damage range radius_b damage wagnis1",
-        "damage damage_b radius_b radius_b_b * range distance_b damage grenze1",
         "distance_b radius_b_b damage_b distance_b radius_b_b damage_b distance_b radius_b_b kniff2",
         "damage_b * damage_b radius_b_b * radius_b_b distance_b * meister2",
-        "radius_b_b damage_b distance_b radius_b_b damage_b distance_b radius_b_b damage_b wagnis2",
-        "damage_b distance radius_b_b cooldown * distance_b radius damage_b grenze2",
-        "radius cooldown distance radius cooldown distance radius cooldown kniff0"
+        "radius_b_b damage_b distance_b radius_b_b damage_b distance_b radius_b_b damage_b wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healing critChance armor critDamage healing attack healing critChance",
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
-        "healing armor healing healing armor healing healing armor healing",
-        "healing speed armor recovery speed speed healing recovery armor",
-        "recovery speed recovery speed recovery speed recovery speed recovery"
-      ],
-      "crownStats": "attack recovery critDamage"
+        "healing armor healing healing armor healing healing armor healing"
+      ]
     },
     {
       "id": "air_strike",
@@ -3076,120 +2484,6 @@
           ]
         }
       ],
-      "bridges": [
-        {
-          "id": "air_strike.bridge.1",
-          "name": "Gluehende Krater",
-          "text": "Danach brennt das Ziel {ground.life} s lang.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 400,
-          "compatibility": {
-            "overlap": "stack"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "zone_end",
-              "effect": "zone",
-              "zone": {
-                "kind": "trail",
-                "life": 4,
-                "radius": 6,
-                "tick": 0.5,
-                "damage": 6
-              },
-              "depth": 1
-            }
-          ],
-          "visual": {
-            "embers": 1
-          }
-        },
-        {
-          "id": "air_strike.bridge.2",
-          "name": "Zweiter Schacht",
-          "text": "Jede Bombe trifft haerter, und das Luftschiff kommt frueher wieder.",
-          "category": "damage",
-          "phase": "effect",
-          "priority": 410,
-          "compatibility": {
-            "overlap": "stack"
-          },
-          "operations": [
-            {
-              "op": "add",
-              "stat": "zone.damage",
-              "value": 5
-            },
-            {
-              "op": "add",
-              "stat": "cooldown",
-              "value": -6
-            }
-          ],
-          "visual": {
-            "gears": 1,
-            "size": 0.12
-          }
-        },
-        {
-          "id": "air_strike.bridge.3",
-          "name": "Deckungsfeuer",
-          "text": "Beim Start {trigger.amount%} % Schutz fuer {trigger.seconds} s.",
-          "category": "secondary",
-          "phase": "effect",
-          "priority": 420,
-          "compatibility": {
-            "overlap": "stack"
-          },
-          "operations": [
-            {
-              "op": "trigger",
-              "on": "start",
-              "effect": "guard",
-              "amount": 0.25,
-              "seconds": 3
-            }
-          ],
-          "visual": {
-            "gears": 1
-          }
-        }
-      ],
-      "crown": {
-        "id": "air_strike.crown",
-        "name": "Voller Schacht",
-        "text": "Drei weitere Bomben fallen, jede richtet {zone.damage} Schaden an.",
-        "category": "secondary",
-        "phase": "aftermath",
-        "priority": 500,
-        "compatibility": {
-          "overlap": "stack"
-        },
-        "operations": [
-          {
-            "op": "add",
-            "stat": "zone.life",
-            "value": 0.39
-          },
-          {
-            "op": "add",
-            "stat": "zone.damage",
-            "value": 4
-          }
-        ],
-        "animation": {
-          "crouch": 0.05,
-          "lean": 0.08,
-          "reach": 0.2
-        },
-        "visual": {
-          "gears": 1,
-          "embers": 1,
-          "size": 0.12
-        }
-      },
       "facets": [
         {
           "id": "zone_radius",
@@ -3258,15 +2552,6 @@
           }
         },
         {
-          "id": "grenze0",
-          "name": "Grenzgang: Elektrizitaet und Schwarzpulver",
-          "text": "+0,05 m groessere Zone, +1,4 Schaden der Zone.",
-          "add": {
-            "zone.radius": 0.05,
-            "zone.damage": 1.4
-          }
-        },
-        {
           "id": "kniff1",
           "name": "Bombenkniff: Schwarzpulver",
           "text": "+1,9 m Reichweite, +0,68 Schaden der Zone.",
@@ -3302,15 +2587,6 @@
           }
         },
         {
-          "id": "grenze1",
-          "name": "Grenzgang: Schwarzpulver und Technologie",
-          "text": "+1,4 Schaden der Zone, -1,2 s Abklingzeit.",
-          "add": {
-            "zone.damage": 1.4,
-            "cooldown": -1.2
-          }
-        },
-        {
           "id": "kniff2",
           "name": "Bombenkniff: Technologie",
           "text": "+1,2 Schaden der Zone, -0,62 s Abklingzeit.",
@@ -3338,15 +2614,6 @@
           }
         },
         {
-          "id": "grenze2",
-          "name": "Grenzgang: Technologie und Elektrizitaet",
-          "text": "-1,2 s Abklingzeit, +0,05 m groessere Zone.",
-          "add": {
-            "cooldown": -1.2,
-            "zone.radius": 0.05
-          }
-        },
-        {
           "id": "kniff0",
           "name": "Bombenkniff: Elektrizitaet",
           "text": "+2,2 m Reichweite, +0,03 m groessere Zone.",
@@ -3357,34 +2624,27 @@
         }
       ],
       "web": [
+        "range cooldown zone_radius range cooldown zone_radius range cooldown kniff0",
         "zone_radius * zone_radius cooldown * cooldown range * meister0",
         "cooldown zone_radius range cooldown zone_radius range cooldown zone_radius wagnis0",
-        "zone_radius zone_damage cooldown zone_radius_b * range range_b zone_radius grenze0",
         "range_b zone_radius_b zone_damage range_b zone_radius_b zone_damage range_b zone_radius_b kniff1",
         "zone_damage * zone_damage zone_radius_b * zone_radius_b range_b * meister1",
         "zone_radius_b zone_damage range_b zone_radius_b zone_damage range_b zone_radius_b zone_damage wagnis1",
-        "zone_damage cooldown zone_radius_b zone_damage * range_b zone_damage_b zone_damage grenze1",
         "zone_damage_b zone_damage cooldown zone_damage_b zone_damage cooldown zone_damage_b zone_damage kniff2",
         "cooldown * cooldown zone_damage * zone_damage zone_damage_b * meister2",
-        "zone_damage cooldown zone_damage_b zone_damage cooldown zone_damage_b zone_damage cooldown wagnis2",
-        "cooldown zone_radius zone_damage cooldown * zone_damage_b range cooldown grenze2",
-        "range cooldown zone_radius range cooldown zone_radius range cooldown kniff0"
+        "zone_damage cooldown zone_damage_b zone_damage cooldown zone_damage_b zone_damage cooldown wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
-        "speed attack recovery critChance attack critDamage recovery attack speed",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
-        "attack healing critChance armor critDamage healing attack healing critChance",
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
-        "healing armor healing healing armor healing healing armor healing",
-        "healing speed armor recovery speed speed healing recovery armor",
-        "recovery speed recovery speed recovery speed recovery speed recovery"
-      ],
-      "crownStats": "attack recovery critDamage"
+        "healing armor healing healing armor healing healing armor healing"
+      ]
     }
   ]
 }

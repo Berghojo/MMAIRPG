@@ -21,7 +21,7 @@ Anfang an spielbar und hat ihre eigene Bedrohung:
 
 Gegner halten mit der Kraft des Helden nur teilweise Schritt: beim Auftauchen und beim Bemerken waechst ihr Leben mit Macht hoch 0,65
 (`HERO_MIGHT_SHARE`, enemy_sim.cpp). Man wird also spuerbar staerker, ohne dass Kaempfe bedeutungslos werden. Die Macht (`heroMight`,
-skills.cpp) zaehlt Heldenstufe, Ausruestung, Angriff und kritische Treffer aus dem Faehigkeitsnetz und 3 % je Rang, Bruecke und Krone. Ein
+skills.cpp) zaehlt Heldenstufe, Ausruestung, Angriff und kritische Treffer aus dem Faehigkeitsnetz und 3 % je Rang. Ein
 frischer Held hat 1, Stufe 60 ohne Netz 3,4, Stufe 60 mit einem ausgebauten Pfad 7 bis 11. Titanen und Verbuendete rechnen mit derselben Macht, aber mit der Wurzel.
 
 | Bot gegen 20 Gegner | Stufe 1 | Stufe 60 ohne Netz | Stufe 60 mit Pfad |

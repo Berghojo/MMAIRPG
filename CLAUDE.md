@@ -407,10 +407,10 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Bollwerk fire, Feldscher nature, Klinge shadow flame, Ronin frost; also as aura, and as one burst per hit, `EffectKind::Element`). `heat` colours them from dark over the main colour to white-hot. No floating symbols such as leaves or crystals, the user found them trashy. Call it wherever ability shapes are appended. Warnings, target ring, heal circles, scorch and shade are
   patterns in `MARKER_FS` (`GroundMarker`; `Blessing` = friendly circles). Ability effects belong to the player's own hero only: `Game::showsMagic` hides those of bots and other
   players, who are seen by their body animation, placed models and shots. Warnings of enemies are always drawn. New ability pictures must ask `showsMagic`.
-- Ability evolution (docs/FAEHIGKEITEN.md): a 109-node web per ability (12 spokes x 9 rings + crown; 3 rank majors per direction,
-  3 bridges, small `facets` elsewhere, laid out in `web`) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
-  neighbour (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.
-  Every node also adds to `Actor::boosts` (laid out in `stats`, the crown in `crownStats`; major nodes give a multiple, `rankBoost` and friends; `StatBoost`, stat_boost.hpp; values in `boosts` of `balance.json`, shared by all webs), which counts into
+- Ability evolution (docs/FAEHIGKEITEN.md): three standalone paths per ability, skilled in parallel and never linked (the user's decision: no bridges, crown or mixed nodes); each has 27 nodes (3 spokes x 9 rings,
+  3 ranks on the middle spoke, small `facets` elsewhere, laid out in `web`) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
+  neighbour of its own path (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.
+  Every node also adds to `Actor::boosts` (laid out in `stats`; ranks give a multiple, `rankBoost`; `StatBoost`, stat_boost.hpp; values in `boosts` of `balance.json`, shared by all webs), which counts into
   the base of `heroStats`. Read stats through `armorOf`, `critChanceOf`, `critDamageOf`, `healingPowerOf`, `outgoing`. Every node must still change the ability in the full web. `masteryTier` (node count) scales the show: standing layers and bursts in
   `ability_effects.cpp`, accent and shake in the composer.
   `ability_library` (strict loader) -> `ability_composer` (pure: base + `AbilityBuild` -> `SkillDef`, every rank must leave a trace) -> `ability_run` /
@@ -419,7 +419,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   (`WorldSim::requestEvolution`, `CombatClient::request`). `TrainingArena` runs an ability on its own `WorldSim` for tests, `mm_abilities` and the
   evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
   Pictures on a body: lasting ones in `bodyCondition` / `appendCondition` (wound motes, frost, daze stars, shell, dodge veil), short ones as `CombatEvent::Flourish`
-  (`BodyFlourish`: life steal, knockback dust, finisher, revival). Names, numbers and pictures of the major nodes follow the user's animation catalogues.
+  (`BodyFlourish`: life steal, knockback dust, finisher, revival). Names, numbers and pictures of the ranks follow the user's animation catalogues.
   After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung`.
 - Legendary looks (docs/LEGENDAERE_AUSRUESTUNG.md): `assets/legendary/<boss>.json` + `balance.json` -> `game/sim/legendary_defs.*` (strict loader) ->
   `equipment.*` (`EquipmentManager` answers every `EquipmentRequest`: show, take off, exchange), `legendary_rewards.*` (loot). They are **skins only**: no stats, bonuses
@@ -652,6 +652,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Opponents on call: hordes (`horde_trial.cpp`, Ctrl+H, bodies marked `EnemyState::trial`), rival heroes (`WorldSim::callRivals`, `Actor::rival`: hostile, but with the abilities of their class; `heroic` = either side, `duels`, `DUEL_DAMAGE`)
   and every titan (Ctrl+B). `FightRules` limits how many enemies wind up at once (menu "GEGNER GREIFEN AN", `--abwechselnd`), the city runs without. Headless `--simulate arena|arena-held|arena-titan --selbstkampf`.
   `FightMeter` measures how crowded a fight is: `MM_FIGHT_PROBE=horde|titan|duell mm_tests "Messprotokoll der Probe"`.
+  `MM_SKILL_PROBE=<class 0..4>,<path -1..2> mm_tests "Messprotokoll was jede"` lets a level 60 bot fight a horde, bosses and a horde in a group, once whole and once without each ability: what an ability is worth, and which the bots never use.
 - User-facing HUD strings stay German with ASCII transliteration; `--ui menu|steuerung|klassen|gruppe` opens a
   menu/panel for headless screenshots.
 

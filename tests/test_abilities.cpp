@@ -1397,22 +1397,22 @@ TEST("Ronin: das Himmelsiegel springt hoch, schlaegt elfmal aus der Luft und lan
     CHECK(!w.player().anim.airborne);
 }
 
-TEST("Ronin: Stille Uhr verkuerzt mit jedem Hieb nur die anderen Abklingzeiten") {
+TEST("Bollwerk: Glockenschlag verkuerzt mit jedem Treffer nur die anderen Abklingzeiten") {
+    constexpr int PISTON = 0, BASTION = 1, HOLY = 2;
     std::array<std::array<float, 2>, 2> left{};
-    for (const int rank : {0, 3}) {
-        AbilityWorld w(ClassId::Ronin);
-        if (rank) {
-            game::EvolutionProgress progress;
-            progress.builds[game::abilityLibrary().find(AbilityId::SkySeal)->id] = game::AbilityBuild{}.withNode(game::bridgeNode(2));
-            w.sim->adoptEvolution(progress);
-        }
-        CHECK(w.sim->useSkill(w.player(), SKY_SEAL, 0));
-        w.player().cooldown[size_t(CLOUD_PATH)] = 20;
-        w.run(castTime(SKY_SEAL));
-        left[rank ? 1 : 0] = {w.player().cooldown[size_t(CLOUD_PATH)], w.player().cooldown[size_t(SKY_SEAL)]};
+    for (const int rank : {2, 3}) {
+        AbilityWorld w(ClassId::Bollwerk);
+        game::EvolutionProgress progress;
+        progress.builds[game::abilityLibrary().find(AbilityId::PistonStrike)->id] = game::AbilityBuild{}.with(HOLY, rank);
+        w.sim->adoptEvolution(progress);
+        w.bringFoe(2.0f);
+        CHECK(w.sim->useSkill(w.player(), PISTON, 0));
+        w.player().cooldown[size_t(BASTION)] = 20;
+        w.run(castTime(PISTON));
+        left[size_t(rank - 2)] = {w.player().cooldown[size_t(BASTION)], w.player().cooldown[size_t(PISTON)]};
     }
-    CHECK_NEAR(left[0][0] - left[1][0], 11 * 0.11f, 0.02f);
-    CHECK_NEAR(left[0][1], left[1][1], 0.02f);
+    CHECK(left[0][0] - left[1][0] >= 0.55f);
+    CHECK_NEAR(left[0][1], left[1][1], 0.1f);
 }
 
 TEST("Ronin: der Wolkenpfad schneidet jeden auf dem Weg genau einmal und gleitet hindurch") {

@@ -205,7 +205,7 @@ float heroMight(const Actor& a) {
     const float critical = (1.0f + critChanceOf(a) * (critDamageOf(a) - 1.0f)) / (1.0f + cls.critChance * (cls.critDamage - 1.0f));
     int majors = 0;
     for (const AbilityBuild& build : a.evolution)
-        for (int node = 0; node < EVOLUTION_NODES; ++node) majors += isMajorNode(node) && build.nodes[size_t(node)] ? 1 : 0;
+        for (int node = 0; node < EVOLUTION_NODES; ++node) majors += isRankNode(node) && build.nodes[size_t(node)] ? 1 : 0;
     return a.damageMul * a.boosts.factor(HeroStat::Attack) * critical * (1.0f + EVOLVED_RANK_POWER * float(majors));
 }
 float healingPowerOf(const Actor& a) { return classDef(a.cls).healingPower + a.boosts.share(HeroStat::HealingPower); }

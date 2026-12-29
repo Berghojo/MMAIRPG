@@ -1,11 +1,10 @@
 # Entwicklung der Faehigkeiten
 
-Jede der 25 Klassenfaehigkeiten hat ein Netz aus **109 Knoten**: zwoelf Speichen zu je neun Ringen und eine **Krone**.
-Punkte lassen sich frei verteilen; keine Kombination steht als eigene Faehigkeit im Code, jede wird aus der Grundfaehigkeit
+Jede der 25 Klassenfaehigkeiten hat **drei eigenstaendige Pfade** zu je 27 Knoten: drei Speichen zu je neun Ringen.
+Kein Knoten verbindet zwei Pfade und keiner setzt einen anderen Pfad voraus. Punkte lassen sich frei verteilen, auch auf mehrere Pfade nebeneinander; keine Kombination steht als eigene Faehigkeit im Code, jede wird aus der Grundfaehigkeit
 und den gewaehlten Knoten zusammengesetzt.
 
-- Je Richtung vier Speichen. Auf der ersten liegen Rang I, II und III (Ring 1, 4, 7).
-- Auf der dritten Speiche jeder Richtung liegt auf Ring 4 eine **Bruecke** zur naechsten Richtung.
+- Auf der mittleren Speiche jedes Pfads liegen Rang I, II und III (Ring 1, 4, 7).
 - Alle uebrigen Knoten sind kleine Verbesserungen (`facets`); die aeussersten sind staerker.
 - Jeder Knoten, ob klein oder gross, gibt dem ganzen Helden ausserdem dauerhaft einen **Heldenwert** (`stats`).
 
@@ -19,15 +18,13 @@ Alle Netze teilen sich dieselben acht Werte, dieselben, die links in der Leiste 
 | zweite (Angriff) | Angriff 0,5 % (1,5), Krit-Chance 0,3 % (0,9), Krit-Schaden 1 % (3) |
 | dritte (Halt) | Ruestung 1 (3), Heilung/s 0,05 (0,15), Heilkraft 0,5 % (1,5; nur Bollwerk und Feldscher) |
 
-Raenge, Bruecken und Krone geben ein Vielfaches davon (`rankBoost`, `bridgeBoost`, `crownBoost`): Rang I dreifach, II fuenffach,
-III achtfach, eine Bruecke fuenffach, die Krone sechsfach und gleich drei Werte (`crownStats`). Die Speichen der Bruecken mischen
-beide Nachbarn. Raenge, Bruecken und Krone aendern weiter die Faehigkeit selbst; ihre Zahlen und Bilder folgen den vier
-Animationskatalogen.
+Raenge geben ein Vielfaches davon (`rankBoost`): Rang I dreifach, II fuenffach, III achtfach. Sie aendern ausserdem die
+Faehigkeit selbst; ihre Zahlen und Bilder folgen den vier Animationskatalogen.
 
 ## Wege
 
-Ein Knoten ist offen, sobald ein Nachbar gekauft ist: davor oder dahinter auf der Speiche, links oder rechts auf dem Ring
-(der Ring ist geschlossen, auch ueber Richtungsgrenzen). Fuer fast jeden Knoten gibt es so viele Wege.
+Ein Knoten ist offen, sobald ein Nachbar desselben Pfads gekauft ist: davor oder dahinter auf der Speiche, links oder rechts
+auf dem Ring. In einen anderen Pfad fuehrt nur dessen eigener Einstieg.
 
 | Knoten | Bedingung zusaetzlich zum Nachbarn | Kosten |
 |---|---|---|
@@ -35,12 +32,10 @@ Ein Knoten ist offen, sobald ein Nachbar gekauft ist: davor oder dahinter auf de
 | Verbesserung | keine | 1, auf dem aeussersten Ring 2 |
 | Rang I | keine | 2 |
 | Rang II | Rang I, wenn der Rang `bound` ist | 3 |
-| Rang III | Rang II derselben Richtung | 4 |
-| Bruecke | keine | 3 |
-| Krone | zwei beliebige Bruecken (kein Nachbar noetig) | 5 |
+| Rang III | Rang II desselben Pfads | 4 |
 
 Ein Klick auf einen entfernten Knoten plant den billigsten Weg dorthin. Ein Zuruecknehmen im Plan nimmt alles mit, was
-danach keinen Weg mehr hat. Punkte: 8 zu Beginn und 4 je Stufe; ein volles Netz kostet rund 150.
+danach keinen Weg mehr hat. Punkte: 8 zu Beginn und 4 je Stufe; ein voller Pfad kostet 36, alle drei 108.
 
 ## Meisterschaft
 
@@ -50,9 +45,9 @@ Je mehr Knoten eine Faehigkeit hat, desto deutlicher praegt sie das Bild und die
 | Stufe | ab Knoten | Klassengerechte Zeichen |
 |---|---|---|
 | 1 | 6 | dezenter Bodenkreis, Mondsiegel mit Mondphasen (Ronin) oder Schattenschleier (Klinge) |
-| 2 | 18 | klasseneigener Akzent (Messingring, Heilkreuze, Klingenblitze, Visierring oder Mondbogen) |
-| 3 | 35 | Dampf, Lichtband, Schattenfunken oder Windfaeden; zusaetzlicher Hoehepunkt-Ausbruch am Haupttreffer |
-| 4 | 60 | gekroenter Klassenabschluss (zweiter Rand, Zwillingsklingen, Heilkrone oder Doppelmond); volle Drehung nur fuer Klingen-Wirbel |
+| 2 | 14 | klasseneigener Akzent (Messingring, Heilkreuze, Klingenblitze, Visierring oder Mondbogen) |
+| 3 | 27 (ein voller Pfad) | Dampf, Lichtband, Schattenfunken oder Windfaeden; zusaetzlicher Hoehepunkt-Ausbruch am Haupttreffer |
+| 4 | 50 | gekroenter Klassenabschluss (zweiter Rand, Zwillingsklingen, Heilkrone oder Doppelmond); volle Drehung nur fuer Klingen-Wirbel |
 
 Mit jeder Stufe gewinnt die klasseneigene Haltung an Nachdruck (tiefere Deckung beim Bollwerk, erhobener Laternenstab beim
 Feldscher, schaerferer Schnitt bei Klinge und Ronin, ruhigerer Anschlag beim Schuetzen).
@@ -60,8 +55,8 @@ Feldscher, schaerferer Schnitt bei Klinge und Ronin, ruhigerer Anschlag beim Sch
 ### Klassenthemen und Mischung
 
 Jede Klasse hat eine eigene Grundidentitaet und drei Entwicklungs-Themen (Richtung 1, 2 und 3), die das Grundbild jeder
-Faehigkeit in drei getrennten Raumzonen erweitern (Spur/Bewegung, Wirkung/Kante, Stand/Anker). Mehrere gewaehlte Richtungen
-und Bruecken mischen diese Themen ohne Ueberladung (`EvolutionLook::theme`, `EvolutionLook::bridges`, `themeSummary`):
+Faehigkeit in drei getrennten Raumzonen erweitern (Spur/Bewegung, Wirkung/Kante, Stand/Anker). Mehrere gewaehlte Pfade
+stehen nebeneinander, ohne das Bild zu ueberladen (`EvolutionLook::theme`, `themeSummary`):
 
 | Klasse | Identitaet | Richtung 1 (Spur) | Richtung 2 (Wirkung) | Richtung 3 (Anker) |
 |---|---|---|---|---|
@@ -82,16 +77,16 @@ Farbige Punkte am Symbol zeigen eingebaute Raenge. Jede Klasse hat ihr eigenes P
 
 | Datei | Inhalt |
 |---|---|
-| `assets/abilities/<klasse>.json` | Grundfaehigkeit (Bewegung, Zeiten, Marken, Werte), ihre Richtungen, `bridges` (Richtung 1-2, 2-3, 3-1), `crown`, `facets`, `web` und `stats` |
-| `assets/abilities/balance.json` | Startpunkte, Punkte je Stufe, Kosten je Rang, je Bruecke, je Verbesserung und fuer die Krone, Preis des Zuruecksetzens, Faktoren fuer Schaden und Heilung |
+| `assets/abilities/<klasse>.json` | Grundfaehigkeit (Bewegung, Zeiten, Marken, Werte), ihre Richtungen (Pfade), `facets`, `web` und `stats` |
+| `assets/abilities/balance.json` | Startpunkte, Punkte je Stufe, Kosten je Rang und je Verbesserung, Preis des Zuruecksetzens, Faktoren fuer Schaden und Heilung |
 
 Ein Rang nennt `id`, `requires` (Rang davor), `name`, `text` mit Platzhaltern (`{stage.distance}`), `category`, `phase`
 (`cast`, `travel`, `effect`, `aftermath`), `priority`, `compatibility` (`overlap`: `stack`, `sequence`, `replace`;
 `needs`: was die Faehigkeit haben muss), `operations`, dazu `animation` und `visual`.
 
 `facets` sind kleine benannte Verbesserungen (`id`, `name`, `text`, `add`: Werte je `stat`), `boosts` in `balance.json` nennt je
-Heldenwert `id`, `small` und `large`. `web` (Verbesserung) und `stats` (Heldenwert) haben je zwoelf Zeilen
-(Speichen) zu je neun Eintraegen von innen nach aussen: die id, in `web` steht `*` fuer Rang und Bruecke. Jeder
+Heldenwert `id`, `small` und `large`. `web` (Verbesserung) und `stats` (Heldenwert) haben je neun Zeilen
+(Speichen, drei je Pfad, die mittlere mit den Raengen) zu je neun Eintraegen von innen nach aussen: die id, in `web` steht `*` fuer einen Rang. Jeder
 Knoten muss die Faehigkeit auch im vollen Netz noch aendern (Test).
 
 | Operation | Wirkung |
@@ -136,14 +131,15 @@ Eintrag in `AbilityId` (Netz, Haltung und Symbol haengen daran).
 Der Server entscheidet: ein Client schickt nur `EvolutionRequest` (Faehigkeit, Knoten). `SkillPointManager` prueft
 Punkte und Weg. Der Schnappschuss traegt die Raenge der anderen Figuren und eine Pruefsumme der Regeln.
 Gespeichert werden die Raenge im Spielstand; was nicht mehr erlaubt ist, wird beim Laden zurueckgegeben.
-Aeltere Spielstaende mit `ranks` je Richtung werden weiter gelesen.
+Aeltere Spielstaende mit `ranks` je Richtung werden weiter gelesen. Staende der Version 1 mit Bruecken und Krone werden umgerechnet (`nodeOfBridgedWeb`):
+was noch erreichbar ist, bleibt, der Rest kommt als Punkte zurueck.
 
 ## Werkzeuge
 
-- `mm_abilities` (Ziel im Build): `mm_abilities aether_pulse 2/1/3+12K --probe` (oder `voll`) zeigt Reihenfolge, Zeitplan, Weg und Ausloeser
-  (`+12K` = Bruecken 1 und 2 und die Krone), `--alle` eine Tabelle der Rangkombinationen ohne und mit allen Bruecken, `--pruefen` prueft die Dateien.
+- `mm_abilities` (Ziel im Build): `mm_abilities aether_pulse 2/1/3 --probe` (oder `voll`) zeigt Reihenfolge, Zeitplan, Weg und Ausloeser,
+  `--alle` eine Tabelle der Rangkombinationen, `--pruefen` prueft die Dateien.
 - `mmairpg --faehigkeiten-debug`: Wege, Trefferflaechen, Zonen und Geschosse im Spiel.
-- `mmairpg --ui entwicklung,1[,<x>,<y>[,<zoom>]] --entwicklung 2/1/3+1`: Werkstatt mit geplanter Kombination, das Netz um x und y verschoben und vergroessert (1 bis 2,5);
+- `mmairpg --ui entwicklung,1[,<x>,<y>[,<zoom>]] --entwicklung 2/1/3`: Werkstatt mit geplanter Kombination, das Netz um x und y verschoben und vergroessert (1 bis 2,5);
   `--studio --bildfolge --entwicklung 2/1/3` zeigt die Phasen.
 - `mm_tests Entwicklung`: jede erreichbare Kombination setzt sich gueltig zusammen; eine Auswahl wird gespielt (Wirkung
   jedes Knotens, Zeitplan, Kollision, Grenzen, Bilder). Dazu Wege, Punkte,
