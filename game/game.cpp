@@ -1961,18 +1961,6 @@ void Game::dropFromSky() {
 }
 // ---- /NPC
 
-bool Game::joinNumber(const CombatEvent& e) {
-    for (FloatText& t : texts_) {
-        if (t.target != e.target || t.age > NUMBERS_JOIN_WITHIN) continue;
-        t.amount += e.damage;
-        t.text = fmt("%.0f", t.amount);
-        t.age = 0;
-        if (e.critical || e.type == CombatEvent::Kill) t.kind = FloatText::Big;
-        return true;
-    }
-    return false;
-}
-
 void Game::spawnEffects() {
     const WorldSim& shown = shownSim();
     auto burst = [&](Vec3 at, int n, Vec3 color, bool additive, float speed, float size, float gravity, float up = 1.0f, float lifeMin = 0.35f,
@@ -2102,10 +2090,10 @@ void Game::spawnEffects() {
                 const uint32_t col = isKill ? packColor(255, 120, 80) : friendHurt ? packColor(255, 110, 100) : packColor(255, 230, 160);
                 constexpr float SMALLEST_SHOWN_DAMAGE = 0.5f;
                 constexpr uint32_t CRITICAL_COLOUR = packColor(255, 150, 40);
-                if (e.damage < SMALLEST_SHOWN_DAMAGE || (clearView_ && ((e.attacker != playerId && e.target != playerId) || joinNumber(e)))) break;
+                if (e.damage < SMALLEST_SHOWN_DAMAGE || clearView_) break;
                 const bool big = isKill || e.critical || e.damage >= 20;
                 texts_.push_back({e.where + Vec3{0, e.critical ? 0.75f : 0.5f, 0}, fmt(e.critical ? "%.0f!" : "%.0f", e.damage), e.critical ? CRITICAL_COLOUR : col, 0, big ? FloatText::Big : FloatText::Damage,
-                                  float(fx_.range(-1, 1)), e.target, e.damage});
+                                  float(fx_.range(-1, 1))});
                 break;
             }
             case CombatEvent::Shot: {
@@ -2141,7 +2129,7 @@ void Game::spawnEffects() {
             case CombatEvent::Heal:
                 burst(e.where - Vec3{0, 0.6f, 0}, 12, {0.28f, 1.0f, 0.45f}, true, 1.5f, 0.048f, -1.8f, 2.0f, 0.35f, 0.75f);
                 flash(e.where - Vec3{0, 0.4f, 0}, 4.0f, {0.8f, 3.2f, 1.2f}, 0.12f);
-                if (e.damage >= SMALLEST_SHOWN_HEAL && (!clearView_ || e.target == playerId)) texts_.push_back({e.where + Vec3{0, 0.3f, 0}, fmt("+%.0f", e.damage), packColor(120, 240, 130), 0, FloatText::Heal, float(fx_.range(-1, 1))});
+                if (e.damage >= SMALLEST_SHOWN_HEAL && !clearView_) texts_.push_back({e.where + Vec3{0, 0.3f, 0}, fmt("+%.0f", e.damage), packColor(120, 240, 130), 0, FloatText::Heal, float(fx_.range(-1, 1))});
                 break;
             case CombatEvent::Absorb:
                 ring(e.where, 10, {0.65f, 0.82f, 1.0f}, true, 2.4f, 0.045f, -0.5f, 0.28f);

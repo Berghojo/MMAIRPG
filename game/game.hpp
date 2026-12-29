@@ -1032,12 +1032,9 @@ private:
         float age;
         Kind kind = Damage;
         float drift = 0;
-        int target = 0;
-        float amount = 0;
     };
     std::vector<FloatText> texts_;
     bool clearView_ = true;  // a calmer picture of fights, see clear_view.hpp
-    bool joinNumber(const CombatEvent& e);
     void markDanger(mm::GroundMarker m);
     mm::Rng fx_{4242};
     float camYaw_ = 0, camPitch_ = SHOULDER_PITCH, camDist_ = SHOULDER_DISTANCE, camDistSmooth_ = SHOULDER_DISTANCE;
