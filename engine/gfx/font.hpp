@@ -54,6 +54,7 @@ public:
     /** Word-wrapped paragraph from (x, y) (top of the first line); returns the height used. */
     float drawWrapped(SpriteBatch& batch, std::string_view utf8, float x, float y, float maxWidth, const TextStyle& st,
                       float lineSpacing = 1.15f) const;
+    float wrappedHeight(std::string_view utf8, float maxWidth, const TextStyle& st, float lineSpacing = 1.15f) const;
 
     const FontAtlas& atlas() const { return atlas_; }
     const Texture& texture() const { return *texture_; }

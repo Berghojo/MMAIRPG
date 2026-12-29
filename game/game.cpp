@@ -3021,13 +3021,13 @@ void Game::updateCamera(float dt) {
     const float focusH = portrait ? (camDist_ < 1.2f ? 1.61f : (camDist_ < 2.1f ? 1.38f : 0.96f))
                          : showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? civilFocus
                          : (flying ? 1.72f : 1.55f);
-    const Vec3 target = p.anim.pos + Vec3{0, focusH * tall, 0};
-    const float k = portrait || showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? 1.0f : (1.0f - std::exp(-dt * (flying ? 22.0f : 12.0f)));
+    const Vec3 target = blinkView_.focus(portrait ? nullptr : runningAbility(p), p.ability.time, p.anim.pos + Vec3{0, focusH * tall, 0}, dt);
+    const float k = portrait || showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? 1.0f : (1.0f - std::exp(-dt * blinkView_.rate(flying ? 22.0f : 12.0f)));
     constexpr float CUT_BEYOND = 25.0f;
     if (p.anim.diving && length(target - camFocus_) > CUT_BEYOND) camFocus_ = target, camColState_ = {};
     camFocus_ = camFocus_ + (target - camFocus_) * k;
     const float fightDist = colossusHudShown() ? std::max(camDist_, COLOSSUS_CAMERA_DISTANCE) : std::min(camDist_, camDistMax_);
-    const float targetDist = flying ? fightDist + 1.4f : fightDist;
+    const float targetDist = (flying ? fightDist + 1.4f : fightDist) + blinkView_.further();
     camDistSmooth_ += (targetDist - camDistSmooth_) * (1.0f - std::exp(-dt * (flying ? 6.0f : 8.0f)));
     titanView_ += ((colossusHudShown() ? 1.0f : 0.0f) - titanView_) * (1.0f - std::exp(-dt * COLOSSUS_VIEW_RATE));
     const float pitch = camPitch_ - titanView_ * COLOSSUS_LOOK_UP;

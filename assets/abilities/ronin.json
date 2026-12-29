@@ -27,12 +27,12 @@
             {
               "id": "ronin_great_arc.flow.1",
               "name": "Druckklinge",
-              "text": "Der Hieb stoesst Gegner zurueck, je laenger geladen, desto weiter: 1,2 m bis 4,8 m.",
+              "text": "Der Hieb trifft mit 10 Schaden mehr und stoesst Gegner zurueck, je laenger geladen, desto weiter: 1,2 m bis 4,8 m.",
               "category": "status",
               "phase": "effect",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [
+              "operations": [{"op": "add", "stat": "damage", "value": 10}, 
                 {"op": "add", "stat": "knockback", "value": 1.2}
               ],
               "animation": {"lean": 0.15},
@@ -64,7 +64,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
                 {"op": "add", "stat": "markTime", "value": 6},
-                {"op": "trigger", "on": "mark_burst", "effect": "burst", "damage": 18, "radius": 4, "knockback": 3.5}
+                {"op": "trigger", "on": "mark_burst", "effect": "burst", "damage": 34, "radius": 4, "knockback": 3.5}
               ],
               "visual": {"ghosts": 1}
             }
@@ -131,12 +131,12 @@
             {
               "id": "ronin_great_arc.oath.1",
               "name": "Reifklinge",
-              "text": "Getroffene bekommen Frost, voll aufgeladen doppelt: 3 Frost frieren ein. Verbuendete in 10 m heilen {trigger.heal}, je laenger geladen, desto mehr: bis {trigger.full}.",
+              "text": "Der Hieb trifft mit 10 Schaden mehr. Getroffene bekommen Frost, voll aufgeladen doppelt: 3 Frost frieren ein. Verbuendete in 10 m heilen {trigger.heal}, je laenger geladen, desto mehr: bis {trigger.full}.",
               "category": "status",
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [
+              "operations": [{"op": "add", "stat": "damage", "value": 10}, 
                 {"op": "trigger", "on": "effect", "effect": "mend", "heal": 8, "charged": 4, "radius": 10, "count": 1, "limit": 1},
                 {"op": "trigger", "on": "hit", "effect": "frost", "count": 1, "amount": 1}
               ],
@@ -250,7 +250,7 @@
               "priority": 110,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "armor_dodge", "effect": "burst", "damage": 8, "radius": 3.5, "knockback": 3}
+                {"op": "trigger", "on": "armor_dodge", "effect": "burst", "damage": 22, "radius": 3.5, "knockback": 3}
               ],
               "animation": {"lean": 0.12},
               "visual": {"ghosts": 1}
@@ -265,7 +265,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "armor_beat", "effect": "burst", "every": 1.5, "damage": 5, "radius": 4.5, "knockback": 2}
+                {"op": "trigger", "on": "armor_beat", "effect": "burst", "every": 1.5, "damage": 16, "radius": 4.5, "knockback": 2}
               ],
               "visual": {"ghosts": 1}
             },
@@ -273,14 +273,14 @@
               "id": "ronin_steam_moon.flow.3",
               "requires": "ronin_steam_moon.flow.2",
               "name": "Dampfmal",
-              "text": "In der Ruestung zeichnen Treffer mit einem Dampfmal, der naechste zuendet es: 18 Schaden in 4 m, 3,5 m Rueckstoss.",
+              "text": "In der Ruestung zeichnen Treffer mit einem Dampfmal, der naechste zuendet es: 34 Schaden in 4 m, 3,5 m Rueckstoss.",
               "category": "status",
               "phase": "aftermath",
               "priority": 130,
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "armor_hit", "effect": "mark", "seconds": 6},
-                {"op": "trigger", "on": "mark_burst", "effect": "burst", "damage": 18, "radius": 4, "knockback": 3.5}
+                {"op": "trigger", "on": "mark_burst", "effect": "burst", "damage": 34, "radius": 4, "knockback": 3.5}
               ],
               "visual": {"ghosts": 1}
             }
@@ -458,14 +458,14 @@
             {
               "id": "ronin_iron_stance.flow.1",
               "name": "Druckstoss",
-              "text": "Die Druckwelle der Parade trifft um 8 Schaden haerter und stoesst Gegner 4,5 m weit weg.",
+              "text": "Die Druckwelle der Parade trifft um 16 Schaden haerter und stoesst Gegner 4,5 m weit weg.",
               "category": "geometry",
               "phase": "effect",
               "priority": 110,
               "compatibility": {"overlap": "stack", "needs": ["guard"]},
               "operations": [
                 {"op": "add", "stat": "knockback", "value": 4.5},
-                {"op": "add", "stat": "damage", "value": 8}
+                {"op": "add", "stat": "damage", "value": 16}
               ],
               "visual": {"ghosts": 1}
             },
@@ -679,12 +679,12 @@
             {
               "id": "ronin_cloud_path.flow.1",
               "name": "Lenkbarer Strahl",
-              "text": "Der Sturmschnitt reicht 4 m weiter und laesst sich unterwegs lenken.",
+              "text": "Der Sturmschnitt reicht 4 m weiter laesst sich unterwegs lenken und trifft mit 12 Schaden mehr.",
               "category": "movement",
               "phase": "travel",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [
+              "operations": [{"op": "add", "stat": "damage", "value": 12}, 
                 {"op": "add", "stat": "distance", "value": 4},
                 {"op": "add", "stat": "turnRate", "value": 7}
               ],
@@ -703,7 +703,7 @@
               "operations": [
                 {"op": "add", "stat": "knockback", "value": 2.5},
                 {"op": "add", "stat": "markTime", "value": 6},
-                {"op": "trigger", "on": "mark_burst", "effect": "burst", "damage": 18, "radius": 4, "knockback": 3.5}
+                {"op": "trigger", "on": "mark_burst", "effect": "burst", "damage": 34, "radius": 4, "knockback": 3.5}
               ],
               "visual": {"ghosts": 1}
             },
@@ -913,12 +913,12 @@
             {
               "id": "ronin_sky_seal.flow.1",
               "name": "Dampfhast",
-              "text": "Dampf treibt den Sturm an: Sprung und Hiebe laufen 40 % schneller ab.",
+              "text": "Dampf treibt den Sturm an: Sprung und Hiebe laufen 40 % schneller ab, und jeder Hieb macht 3 Schaden mehr.",
               "category": "movement",
               "phase": "travel",
               "priority": 110,
               "compatibility": {"overlap": "stack"},
-              "operations": [
+              "operations": [{"op": "add", "stat": "damage", "value": 3}, 
                 {"op": "add", "stat": "tempo", "value": 0.4}
               ],
               "visual": {"ghosts": 1}

@@ -24,6 +24,7 @@
 #include "engine/render/texture_stream.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "engine/world/camera_collision.hpp"
+#include "game/content/blink_view.hpp"
 #include "game/content/shoulder_view.hpp"
 #include "game/content/weather.hpp"
 #include "game/content/titan_figure.hpp"
@@ -413,6 +414,7 @@ private:
     MapPins& pins() { return mapPins_[size_t(map_.id)]; }
     Rect districtExtent() const;
     void readEvolutionMouse(mm::Input& in);
+    void pointAtNode(EvolutionNode node);
     void askForEvolution(const std::vector<EvolutionRequest>& requests);
     void showPlannedAbility();
     void updateArena(float dt);
@@ -424,6 +426,7 @@ private:
     void drawEvolutionTree(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionPreview(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionDetails(const hud::Kit& K, const EvolutionLayout& L);
+    void drawPointedNode(const hud::Kit& K, const EvolutionLayout& L);
     void evolutionPips(const hud::Kit& K, const SkillDef& ability, float centreX, float y) const;
     void drawFloatingTexts(const hud::Kit& K);
     EvolutionMenu evolutionMenu_;
@@ -435,7 +438,7 @@ private:
     float previewDistance_ = 12.5f;
     float previewRoom_ = 0;  // metres the workshop camera stands back at least, for abilities that fill a wide field
     float evolutionTime_ = 0, evolutionHp_ = 0;
-    float evolutionMouseX_ = 0, evolutionMouseY_ = 0;
+    float evolutionMouseX_ = 0, evolutionMouseY_ = 0, lastPointerX_ = 0, lastPointerY_ = 0;
     void openLegendary();
     bool updateLegendary(mm::Input& in);
     void readLegendaryMouse(mm::Input& in);
@@ -1099,6 +1102,7 @@ private:
     int lockTarget_ = 0;
     std::vector<GroundMark> groundMarks_;
     mm::Vec3 camFocus_;
+    BlinkView blinkView_;
     mm::CameraCollisionState camColState_;
     int activeIndoorBuilding_ = -1;
     int activeIndoorStorey_ = -1;

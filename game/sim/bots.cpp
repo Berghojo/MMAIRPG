@@ -395,8 +395,8 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
                 else if (fd > cd.skills[0].waveRange && fd < cd.skills[0].waveRange + dash && ready(3)) cast(3, focus);
                 else if (strong && fd < cd.skills[4].waveRange * 0.7f && ready(4)) cast(4, focus);
                 else if ((near >= 2 || strong || focus->target == a.id) && fd < cd.skills[0].waveRange && a.fx.shield <= 0 && ready(1)) cast(1, focus);
-                else if (near >= 1 && fd < cd.skills[3].motion.distance - 1.5f && ready(3)) cast(3, focus);
                 else if (fd < cd.skills[0].waveRange - 2.0f && ready(0)) cast(0, focus);
+                else if (near >= 1 && fd < cd.skills[3].motion.distance - 1.5f && ready(3)) cast(3, focus);
                 break;
             }
             case ClassId::Schuetze: {

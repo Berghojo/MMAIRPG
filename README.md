@@ -363,7 +363,7 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 | Klinge | 1 Zwillingsbogen | Diagonal 2 m: zwei Schnitte mit je 15 Schaden und je 1 Kerbe, Blutung 3 s | 3 s |
 | Klinge | 2 Schattenschritt | Sprung durch die Schatten hinter das Ziel: 18 Schaden, 1 Kerbe, bremst 40 % | 8 s |
 | Klinge | 3 Wirbelsturm | 1,2 s Wirbel im freien Lauf: fuenf Treffer rundum mit je 8 Schaden (der letzte 12) und je 1 Kerbe | 10 s |
-| Klinge | 4 Phantomwacht | Ausweichschritt, dann 0,85 s Parade im Gehen: haelt einen Angriff ganz auf, der Held erscheint hinter dem Angreifer (bis 14 m) und schlaegt mit 26 Schaden, 0,8 s Betaeubung und 2 Kerben zu | 8 s |
+| Klinge | 4 Phantomwacht | Ausweichschritt, dann 0,85 s Parade im Gehen: haelt einen Angriff ganz auf, der Held erscheint hinter dem Angreifer (bis 14 m) und schlaegt mit 44 Schaden, 0,8 s Betaeubung und 2 Kerben zu | 8 s |
 | Klinge | 5 Finsternistanz | Unverwundbar acht Spruenge von Gegner zu Gegner (10 m weit) mit je 9 Schaden, das Finale erntet alle Kerben; stark unter 35 % Leben | 24 s |
 | Schuetze | 1 Aetherpuls | Halten laedt 1,1 s lang auf: 24 bis 72 Schaden, 30 m, das Geschoss waechst und stoppt beim ersten Gegner | 2,5 s |
 | Schuetze | 2 Springmine | wird nach 0,6 s scharf und geht unter dem ersten Gegner hoch: 48 Schaden, 3,5 m; 3 Aufladungen | 8 s je Mine |
@@ -452,7 +452,7 @@ verbraucht alle Punkte, jeder staerkt seine Hiebe um 12 %. Drei Lampen an der Kl
 *Hitzepfad*: Verbrennung, Flammenauren, brennender Boden, Explosionen. *Kaeltepfad*: Eisflaechen, eingefrorene Gegner und Hilfe fuer die Verbuendeten.
 
 **Frost und Eis:** 3 Frost frieren einen Gegner 2,5 s ein. Der naechste Hieb einer Faehigkeit (kein Grundangriff) zersplittert ihn: 30 Schaden, bei Nachbarn in 3,5 m
-10 Schaden und 1 Frost, dazu 6 Schild fuer Verbuendete in 8 m. Danach ist er 4 s gegen Frost gefeit. Bosse und Kolosse kann das Eis nicht halten: an ihnen birst es beim dritten Frost sofort mit 80 Schaden.
+10 Schaden und 1 Frost, dazu 6 Schild fuer Verbuendete in 8 m. Danach ist er 4 s gegen Frost gefeit. Bosse und Kolosse kann das Eis nicht halten: an ihnen birst es beim dritten Frost sofort mit 110 Schaden.
 Auf eigenem Eis laufen Verbuendete 20 % schneller und laden Energie 60 % schneller. Eiswaende halten Geschosse und gewoehnliche Gegner auf.
 
 | Kaeltepfad | Rang I | Rang II | Rang III |
@@ -468,7 +468,7 @@ Auf eigenem Eis laufen Verbuendete 20 % schneller und laden Energie 60 % schnell
 | Sichelschlag | Rueckstoss waechst mit der Ladung | Rundumhieb, Umkreis waechst mit der Ladung | Dampfmal: platzt beim Tod des Gegners |
 | Susanoo | Ausweichen stoesst Gegner weg | regelmaessige Dampfwellen | Angriffe setzen das Dampfmal oder zuenden es |
 | Eisenruhe | staerkere Druckwelle mit Rueckstoss | Block halten und die Druckwelle aufladen | Dampfwolke haelt Geschosse auf und draengt Gegner weg |
-| Wolkenpfad | 4 m weiter, lenkbar | Rueckstoss und Dampfmal | 3 Aufladungen, je 5 s |
+| Wolkenpfad | 4 m weiter, lenkbar, 12 Schaden mehr | Rueckstoss und Dampfmal | 3 Aufladungen, je 5 s |
 | Himmelsiegel | 40 % schneller | je 2 getroffene Gegner ein Hieb mehr, hoechstens 6 | erster Druck Sog, zweiter Druck der Sturm |
 
 | Hitzepfad | Rang I | Rang II | Rang III |

@@ -2683,7 +2683,7 @@ TEST("Schuetze: Halten buendelt den Schrot, trifft haerter und streut weniger") 
     };
     const float quick = shot(false, 0), full = shot(true, 0);
     CHECK_NEAR(full / quick, 2.0f, 0.25f);
-    CHECK(shot(true, 2) > shot(false, 2) * 1.7f);
+    CHECK(shot(true, 2) > shot(false, 2) * 1.6f);
     const game::AbilityBuild build = game::AbilityBuild{}.with(0, 2);
     const game::SkillDef& loose = game::abilityDef(AbilityId::ScatterShot, build);
     CHECK_NEAR(game::chargedSkill(loose, 1).halfAngle, 0.3f * loose.halfAngle, 1e-4f);

@@ -399,6 +399,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `AFTERIMAGE` in DYNAMIC_FS). Impact frame, speed lines and edge blur are drawn in `TONEMAP_FS` from `Renderer::drama`. The Escape menu entry "KAMPFEFFEKTE" (voll, ruhig = no flashes, aus) is saved.
   `game/battle_motes.cpp` scatters the hero's particles (circles, slashes, blade waves, dashes, wind-ups, hits; capped by `MOST_MOTES`, fewer at "ruhig", none at "aus"); a `Spark` can be a streak (`stretch`) or a `glint`.
   The sim never reads any of it. Look at it with `--wuchtbild papier|tusche|tempo`, `--effekte`, or a fight: `--simulate gegner --gegner junk_snatcher --selbstkampf --party-size 1 --sequence 90`.
+- An ability that blinks from body to body (more than one `hunt` cue) holds the camera where it began, a few metres farther back, until the last blink; then it glides there (`BlinkView`, `game/content/blink_view.hpp`, pure, tested).
 - The camera looks over the hero's right shoulder (`game/content/shoulder_view.hpp`): 2.9 m back, farther aside the closer it is; the wheel zooms out, a titan fight pulls it back by itself.
 - Clear picture of a fight (`game/content/clear_view.hpp`, `Game::clearView_`; on by default; arena menu "BILD" or `--alle-effekte` switch it off): danger areas as a plain edge with a flat fill (`GroundMarker::Plainly`), fainter the farther they are
   from the hero; no damage or healing numbers; bars over hurt enemies, names only for signature attacks; effects, sparks and smoke turned down; companions in front of the camera are left out. Every
@@ -419,7 +420,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `ability_triggers`. Always go through `skillOf(actor, slot)` or `abilityDef(id, build)`, never the base definition, wherever a build is known.
   Never branch on a rank or ability in the executor: add an operation, trigger event or effect. `skill_points` is the only judge of requests
   (`WorldSim::requestEvolution`, `CombatClient::request`). `TrainingArena` runs an ability on its own `WorldSim` for tests, `mm_abilities` and the
-  evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
+  evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`; `drawPointedNode` tells what the node under the pointer does, headless with `--ui entwicklung,<1-5>,0,0,1,<node>`); while it is open the client draws `shownSim()`, not `sim_`.
   Pictures on a body: lasting ones in `bodyCondition` / `appendCondition` (wound motes, frost, daze stars, shell, dodge veil), short ones as `CombatEvent::Flourish`
   (`BodyFlourish`: life steal, knockback dust, finisher, revival). Names, numbers and pictures of the ranks follow the user's animation catalogues.
   After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung`.

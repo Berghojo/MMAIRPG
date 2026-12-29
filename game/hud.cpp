@@ -75,12 +75,13 @@ void Game::showUi(const std::string& which) {
     }
     if (which.rfind("entwicklung", 0) == 0) {
         openEvolution();
-        int slot = 1;
+        int slot = 1, pointed = -1;
         WebView view;
-        std::sscanf(which.c_str(), "entwicklung,%d,%f,%f,%f", &slot, &view.x, &view.y, &view.zoom);
+        std::sscanf(which.c_str(), "entwicklung,%d,%f,%f,%f,%d", &slot, &view.x, &view.y, &view.zoom, &pointed);
         evolutionMenu_.selectSlot(slot - 1);
         evolutionMenu_.moveWeb(view);
         evolutionMenu_.plan(opts_.evolution, sim_->progress().evolution, sim_->progress().level);
+        if (pointed >= 0 && pointed < EVOLUTION_NODES) pointAtNode({pointed});
         showPlannedAbility();
         return;
     }

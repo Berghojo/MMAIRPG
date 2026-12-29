@@ -57,4 +57,9 @@ float Font::drawWrapped(SpriteBatch& batch, std::string_view s, float x, float y
     return lines.empty() ? 0 : float(lines.size() - 1) * step + capHeight(st);
 }
 
+float Font::wrappedHeight(std::string_view s, float maxWidth, const TextStyle& st, float lineSpacing) const {
+    const size_t lines = atlas_.wrap(st.face, s, st.size, maxWidth, st.tracking).size();
+    return lines == 0 ? 0 : float(lines - 1) * st.size * lineSpacing + capHeight(st);
+}
+
 }  // namespace mm

@@ -131,12 +131,12 @@
               "id": "twin_arc.steam.2",
               "requires": "twin_arc.steam.1",
               "name": "Kolbenhieb",
-              "text": "Dampf treibt die Klingen: 5 Schaden mehr je Schnitt und 1,2 m Rueckstoss.",
+              "text": "Dampf treibt die Klingen: 8 Schaden mehr je Schnitt und 1,2 m Rueckstoss.",
               "category": "damage",
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
-              "operations": [{"op": "add", "stat": "damage", "value": 5}, {"op": "add", "stat": "knockback", "value": 1.2}],
+              "operations": [{"op": "add", "stat": "damage", "value": 8}, {"op": "add", "stat": "knockback", "value": 1.2}],
               "animation": {"lean": 0.15},
               "visual": {"embers": 1}
             },
@@ -149,7 +149,7 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 5, "damage": 7, "radius": 4, "knockback": 0.7}],
+              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 5, "damage": 11, "radius": 4, "knockback": 0.7}],
               "visual": {"embers": 1}
             }
           ]
@@ -337,19 +337,19 @@
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "damage": 10, "radius": 3.4, "knockback": 2.5}],
+              "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "damage": 18, "radius": 3.4, "knockback": 2.5}],
               "visual": {"embers": 1}
             },
             {
               "id": "shadowstep.steam.2",
               "requires": "shadowstep.steam.1",
               "name": "Nachdruck",
-              "text": "Der Schritt baut {trigger.count} Druck auf und trifft um 4 Schaden haerter.",
+              "text": "Der Schritt baut {trigger.count} Druck auf und trifft um 8 Schaden haerter.",
               "category": "status",
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "pressure", "count": 2}, {"op": "add", "stat": "damage", "value": 4}],
+              "operations": [{"op": "trigger", "on": "effect", "effect": "pressure", "count": 2}, {"op": "add", "stat": "damage", "value": 8}],
               "animation": {"lean": 0.12},
               "visual": {"embers": 1}
             },
@@ -362,7 +362,7 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 7, "radius": 3.6, "knockback": 0.4, "stun": 0.8}],
+              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 11, "radius": 3.6, "knockback": 0.4, "stun": 0.8}],
               "visual": {"embers": 1}
             }
           ]
@@ -560,7 +560,7 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 8, "radius": 5, "knockback": 0.7}],
+              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 13, "radius": 5, "knockback": 0.7}],
               "visual": {"embers": 1}
             }
           ]
@@ -617,7 +617,7 @@
     {
       "id": "phantom_guard",
       "name": "Phantomwacht",
-      "hint": "0,85 s Parade: hinter den Angreifer, 26 Schaden",
+      "hint": "0,85 s Parade: hinter den Angreifer, 44 Schaden",
       "motion": {"mode": "strafe", "distance": 1.5, "start": 0.06, "end": 0.26, "accelerate": 0.1, "decelerate": 0.4},
       "phases": {"impact": 0.3, "recovery": 0.88, "length": 1.1},
       "cancel": {"chainFrom": 0.89, "moveFrom": 0.88},
@@ -636,7 +636,7 @@
         "halfAngle": 1.4,
         "evadeFrom": 0.04,
         "evadeTo": 0.26,
-        "damage": 26,
+        "damage": 44,
         "notches": 2,
         "guardTime": 0.85,
         "stun": 0.8,
@@ -784,7 +784,7 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "vent", "amount": 1, "damage": 9, "radius": 4.5, "knockback": 0.9}],
+              "operations": [{"op": "trigger", "on": "warded", "effect": "vent", "amount": 1, "damage": 15, "radius": 4.5, "knockback": 0.9}],
               "visual": {"embers": 1}
             }
           ]
@@ -979,12 +979,12 @@
               "id": "eclipse_dance.steam.2",
               "requires": "eclipse_dance.steam.1",
               "name": "Volldampf",
-              "text": "Der Tanz laeuft 30 % schneller, und jeder Hieb macht 3 Schaden mehr.",
+              "text": "Der Tanz laeuft 30 % schneller, und jeder Hieb macht 4 Schaden mehr.",
               "category": "damage",
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
-              "operations": [{"op": "add", "stat": "tempo", "value": 0.3}, {"op": "add", "stat": "damage", "value": 3}],
+              "operations": [{"op": "add", "stat": "tempo", "value": 0.3}, {"op": "add", "stat": "damage", "value": 4}],
               "animation": {"lean": 0.12},
               "visual": {"embers": 1}
             },
@@ -997,7 +997,7 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 12, "radius": 6, "knockback": 0.9}],
+              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 18, "radius": 6, "knockback": 0.9}],
               "visual": {"embers": 1}
             }
           ]

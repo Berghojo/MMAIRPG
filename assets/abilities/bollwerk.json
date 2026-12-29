@@ -48,7 +48,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 18, "radius": 8, "angle": 0.6, "slow": 0.35, "slowTime": 3}
+                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 28, "radius": 8, "angle": 0.6, "slow": 0.35, "slowTime": 3}
               ],
               "visual": {"ghosts": 1}
             },
@@ -83,14 +83,14 @@
             {
               "id": "piston_strike.ember.1",
               "name": "Gluehender Hammer",
-              "text": "Der Hammer trifft mit 14 Schaden mehr. Getroffene brennen {dotTime} s lang mit {dot} Schaden je s. Weitere Hitze schuert das Feuer.",
+              "text": "Der Hammer trifft mit 11 Schaden mehr. Getroffene brennen {dotTime} s lang mit {dot} Schaden je s. Weitere Hitze schuert das Feuer.",
               "category": "status",
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
               "operations": [
-                {"op": "add", "stat": "damage", "value": 14},
-                {"op": "add", "stat": "dot", "value": 11},
+                {"op": "add", "stat": "damage", "value": 11},
+                {"op": "add", "stat": "dot", "value": 9},
                 {"op": "add", "stat": "dotTime", "value": 4}
               ],
               "visual": {"embers": 1}
@@ -119,7 +119,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "rift", "life": 2.6, "radius": 3.5, "ahead": 1.8, "tick": 0.6, "damage": 54, "fuse": 1.0, "fuel": 12, "burn": 9, "burnTime": 4}}
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "rift", "life": 2.6, "radius": 3.5, "ahead": 1.8, "tick": 0.6, "damage": 43, "fuse": 1.0, "fuel": 9, "burn": 9, "burnTime": 4}}
               ],
               "animation": {"crouch": 0.06},
               "visual": {"embers": 1}
@@ -265,7 +265,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
                 {"op": "add", "stat": "charge.walk", "value": 0.35},
-                {"op": "trigger", "on": "warded", "effect": "burst", "vfx": "ground_crack", "damage": 8, "radius": 3.5, "slow": 0.3, "slowTime": 2}
+                {"op": "trigger", "on": "warded", "effect": "burst", "vfx": "ground_crack", "damage": 14, "radius": 3.5, "slow": 0.3, "slowTime": 2}
               ],
               "visual": {"ghosts": 1}
             },
@@ -294,7 +294,7 @@
               "priority": 130,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "echo", "life": 1.2, "radius": 6.5, "damage": 34, "stun": 1.0, "knockback": 1.5}}
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "echo", "life": 1.2, "radius": 6.5, "damage": 48, "stun": 1.0, "knockback": 1.5}}
               ],
               "animation": {"crouch": 0.06},
               "visual": {"ghosts": 1}
@@ -310,13 +310,13 @@
             {
               "id": "iron_bastion.ember.1",
               "name": "Gluthaut",
-              "text": "Wer deinen Schild trifft, brennt {trigger.burnTime} s lang mit {trigger.burn} Schaden je s. Die Druckwelle trifft mit 30 Schaden mehr.",
+              "text": "Wer deinen Schild trifft, brennt {trigger.burnTime} s lang mit {trigger.burn} Schaden je s. Die Druckwelle trifft mit 24 Schaden mehr.",
               "category": "status",
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
-                {"op": "add", "stat": "damage", "value": 30},
+                {"op": "add", "stat": "damage", "value": 24},
                 {"op": "trigger", "on": "warded", "effect": "ignite", "burn": 9, "burnTime": 4}
               ],
               "visual": {"embers": 1}
@@ -332,7 +332,7 @@
               "compatibility": {"overlap": "stack", "needs": ["guard"]},
               "operations": [
                 {"op": "add", "stat": "store.most", "value": 60},
-                {"op": "add", "stat": "dot", "value": 11},
+                {"op": "add", "stat": "dot", "value": 9},
                 {"op": "add", "stat": "dotTime", "value": 4}
               ],
               "visual": {"embers": 1}
@@ -347,7 +347,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "fire", "life": 5, "radius": 2.5, "tick": 0.5, "damage": 11, "burn": 9, "burnTime": 4, "growth": 2.5}}
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "fire", "life": 5, "radius": 2.5, "tick": 0.5, "damage": 8, "burn": 9, "burnTime": 4, "growth": 2.5}}
               ],
               "animation": {"crouch": 0.06},
               "visual": {"embers": 1}
@@ -381,7 +381,7 @@
               "priority": 320,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
-                {"op": "trigger", "on": "warded", "effect": "burst", "damage": 16, "amount": 0.6, "radius": 4.5},
+                {"op": "trigger", "on": "warded", "effect": "burst", "damage": 24, "amount": 0.6, "radius": 4.5},
                 {"op": "trigger", "on": "start", "effect": "bond", "amount": 0.4, "seconds": 6, "radius": 9}
               ],
               "visual": {"arcs": 1}
@@ -478,7 +478,7 @@
               "priority": 110,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {"op": "trigger", "on": "travel", "effect": "burst", "vfx": "ground_crack", "every": 2, "damage": 6, "radius": 3, "slow": 0.3, "slowTime": 2}
+                {"op": "trigger", "on": "travel", "effect": "burst", "vfx": "ground_crack", "every": 2, "damage": 9, "radius": 3, "slow": 0.3, "slowTime": 2}
               ],
               "visual": {"ghosts": 1}
             },
@@ -492,7 +492,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 20, "radius": 7, "angle": 0.8, "knockback": 2.5}
+                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 32, "radius": 7, "angle": 0.8, "knockback": 2.5}
               ],
               "animation": {"reach": 0.2},
               "visual": {"ghosts": 1}
@@ -507,7 +507,7 @@
               "priority": 130,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {"op": "trigger", "on": "slammed", "effect": "burst", "damage": 16, "radius": 3, "stun": 0.5},
+                {"op": "trigger", "on": "slammed", "effect": "burst", "damage": 24, "radius": 3, "stun": 0.5},
                 {"op": "trigger", "on": "slammed", "effect": "refund", "seconds": 1, "limit": 4}
               ],
               "visual": {"ghosts": 1}
@@ -529,7 +529,7 @@
               "priority": 210,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "travel", "effect": "zone", "every": 1.6, "zone": {"kind": "fire", "life": 4, "radius": 1.5, "tick": 0.6, "damage": 8, "burn": 9, "burnTime": 4, "maxAlive": 10}}
+                {"op": "trigger", "on": "travel", "effect": "zone", "every": 1.6, "zone": {"kind": "fire", "life": 4, "radius": 1.5, "tick": 0.6, "damage": 6, "burn": 9, "burnTime": 4, "maxAlive": 10}}
               ],
               "visual": {"embers": 1}
             },
@@ -543,7 +543,7 @@
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {"op": "add", "stat": "dot", "value": 11},
+                {"op": "add", "stat": "dot", "value": 9},
                 {"op": "add", "stat": "dotTime", "value": 4},
                 {"op": "trigger", "on": "hit", "effect": "melt", "amount": 0.2, "seconds": 5}
               ],
@@ -559,7 +559,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 60, "radius": 7, "angle": 0.8, "burn": 9, "burnTime": 4}
+                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 48, "radius": 7, "angle": 0.8, "burn": 9, "burnTime": 4}
               ],
               "animation": {"reach": 0.2},
               "visual": {"embers": 1}
@@ -741,7 +741,7 @@
               "priority": 210,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "fire", "life": 5, "radius": 3, "tick": 0.5, "damage": 11, "burn": 9, "burnTime": 4, "growth": 1.5}}
+                {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "fire", "life": 5, "radius": 3, "tick": 0.5, "damage": 8, "burn": 9, "burnTime": 4, "growth": 1.5}}
               ],
               "visual": {"embers": 1}
             },
@@ -755,7 +755,7 @@
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {"op": "trigger", "on": "kill", "effect": "burst", "vfx": "ground_crack", "depth": 1, "damage": 48, "radius": 3.5, "burn": 9, "burnTime": 4}
+                {"op": "trigger", "on": "kill", "effect": "burst", "vfx": "ground_crack", "depth": 1, "damage": 38, "radius": 3.5, "burn": 9, "burnTime": 4}
               ],
               "visual": {"embers": 1}
             },
@@ -769,7 +769,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "rift", "life": 4, "radius": 7, "tick": 0.6, "damage": 102, "fuse": 1.6, "fuel": 14, "burn": 9, "burnTime": 4}}
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "rift", "life": 4, "radius": 7, "tick": 0.6, "damage": 80, "fuse": 1.6, "fuel": 11, "burn": 9, "burnTime": 4}}
               ],
               "animation": {"crouch": 0.08},
               "visual": {"embers": 1}
@@ -903,7 +903,7 @@
               "phase": "aftermath",
               "priority": 110,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "burst", "damage": 4, "radius": 6, "slow": 0.3, "slowTime": 1}],
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "burst", "damage": 8, "radius": 6, "slow": 0.3, "slowTime": 1}],
               "visual": {"ghosts": 1}
             },
             {
@@ -917,7 +917,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
                 {"op": "add", "stat": "slam", "value": 16},
-                {"op": "trigger", "on": "warded", "effect": "burst", "vfx": "ground_crack", "damage": 8, "radius": 3, "knockback": 3}
+                {"op": "trigger", "on": "warded", "effect": "burst", "vfx": "ground_crack", "damage": 14, "radius": 3, "knockback": 3}
               ],
               "visual": {"ghosts": 1}
             },
@@ -931,7 +931,7 @@
               "priority": 130,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [
-                {"op": "trigger", "on": "zone_end", "effect": "burst", "vfx": "ground_crack", "damage": 60, "radius": 9, "stun": 1.5, "knockback": 2}
+                {"op": "trigger", "on": "zone_end", "effect": "burst", "vfx": "ground_crack", "damage": 80, "radius": 9, "stun": 1.5, "knockback": 2}
               ],
               "visual": {"ghosts": 1}
             }
@@ -952,8 +952,8 @@
               "priority": 210,
               "compatibility": {"overlap": "stack", "needs": ["zone"]},
               "operations": [
-                {"op": "add", "stat": "zone.damage", "value": 10},
-                {"op": "add", "stat": "zone.burn", "value": 11},
+                {"op": "add", "stat": "zone.damage", "value": 7},
+                {"op": "add", "stat": "zone.burn", "value": 9},
                 {"op": "add", "stat": "zone.burnTime", "value": 4}
               ],
               "visual": {"embers": 1}
@@ -968,7 +968,7 @@
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
-                {"op": "trigger", "on": "warded", "effect": "burst", "damage": 34, "radius": 3.5, "burn": 9, "burnTime": 4}
+                {"op": "trigger", "on": "warded", "effect": "burst", "damage": 26, "radius": 3.5, "burn": 9, "burnTime": 4}
               ],
               "visual": {"embers": 1}
             },
@@ -982,8 +982,8 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [
-                {"op": "trigger", "on": "zone_end", "effect": "overheat", "damage": 84, "seconds": 1.5, "radius": 9},
-                {"op": "trigger", "on": "overheated", "effect": "burst", "damage": 36, "radius": 3, "burn": 9, "burnTime": 4}
+                {"op": "trigger", "on": "zone_end", "effect": "overheat", "damage": 66, "seconds": 1.5, "radius": 9},
+                {"op": "trigger", "on": "overheated", "effect": "burst", "damage": 28, "radius": 3, "burn": 9, "burnTime": 4}
               ],
               "visual": {"embers": 1}
             }
@@ -1004,7 +1004,7 @@
               "priority": 310,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [
-                {"op": "trigger", "on": "warded", "effect": "burst", "damage": 16, "amount": 0.6, "radius": 5},
+                {"op": "trigger", "on": "warded", "effect": "burst", "damage": 24, "amount": 0.6, "radius": 5},
                 {"op": "trigger", "on": "zone_tick", "effect": "mend", "heal": 2.5, "radius": 7}
               ],
               "visual": {"arcs": 1}
