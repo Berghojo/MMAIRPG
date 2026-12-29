@@ -272,7 +272,7 @@
     {"id": "feldscher_fallen_1", "class": "feldscher", "text": "Halte durch, ich komme!", "spoken": "Halte durch, ich komme!"},
     {"id": "feldscher_titan_1", "class": "feldscher", "text": "Bleibt dicht bei mir, das wird schlimm!", "spoken": "Bleibt dicht bei mir, das wird schlimm!"},
     {"id": "feldscher_victory_1", "class": "feldscher", "text": "Es ist vorbei! Zaehlt eure Leute!", "spoken": "Es ist vorbei! Zählt eure Leute!"},
-    {"id": "ronin_great_arc_2", "class": "ronin", "text": "Weich, oder fall!", "spoken": "Weich, oder fall!"},
+    {"id": "ronin_great_arc_2", "class": "ronin", "text": "Geh zur Seite, oder du faellst!", "spoken": "Geh zur Seite, oder du fällst!"},
     {"id": "ronin_great_arc_3", "class": "ronin", "text": "Die Sichel fragt nicht!", "spoken": "Die Sichel fragt nicht!"},
     {"id": "ronin_steam_moon_2", "class": "ronin", "text": "Erwache, Susanoo!", "spoken": "Erwache, Susanoo!"},
     {"id": "ronin_steam_moon_3", "class": "ronin", "text": "Sieh, was in mir wohnt!", "spoken": "Sieh, was in mir wohnt!"},
