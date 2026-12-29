@@ -26,10 +26,21 @@ TORSO = ("pelvis", "spine", "chest")
 TORSO_AND_GIRDLE = TORSO + ("shoulder_l", "shoulder_r", "neck")
 SHOULDER_INSET = {"female": 0.026, "male": 0.020}
 ARM_LENGTH = {"female": 0.93, "male": 0.91}
-HEAD_SCALE = {"female": 1.0, "male": 0.97}
+HEAD_SCALE = {"female": 1.11, "male": 1.06}
 TORSO_LENGTH = {"female": 0.86, "male": 0.87}
 ARMS = ("upperarm_l", "upperarm_r", "forearm_l", "forearm_r")
-BUST_CENTRE, BUST_RADII = np.array((-0.004, 0.004, -0.045)), np.array((0.105, 0.105, 0.100))
+PEC_LOWER_LINE = ((0.0, 0.02, 0.06, 0.10, 0.135, 0.17), (0.116, 0.108, 0.104, 0.116, 0.146, 0.182))
+PEC_FULLNESS = ((0.0, 0.05, 0.11, 0.15), (0.72, 0.85, 1.0, 0.9))
+BUST_APEX = (0.090, 0.112)
+BUST_ROUNDNESS = 0.9
+BUST_SPAN = (0.022, 0.222)
+BUST_WALL_CURVE = (3.0, 1.0)
+BUST_SMOOTHING = 12
+PEC_WALL_ARCH = 0.35
+PEC_FOLD = 0.10
+FRONT_LAYER = 0.07
+TIP_PASSES = 400
+BUST_REACH_INWARD, BUST_REACH_OUTWARD, BUST_REACH_BELOW, BUST_REACH_ABOVE = 0.088, 0.078, 0.072, 0.140
 ELBOW_ABOVE = 0.5
 SEAT_PASSES = 8
 SEAT_ACROSS = ((0.0, 0.02, 0.05, 0.10, 0.14, 0.19), (0.45, 0.75, 1.0, 1.0, 0.6, 0.0))
@@ -74,13 +85,128 @@ def lats(body, amount):
     inflate(body, (arm[0] - 0.005, arm[1] - 0.150, arm[2] - 0.045), (0.060, 0.130, 0.080), amount, body.weight(("chest", "spine", "shoulder_l", "shoulder_r")))
 
 
-def pectorals(body, amount):
-    chest = body.joint("chest")
-    arm = body.joint("upperarm_l")
-    centre = np.array([arm[0] * 0.45, chest[1] + 0.18, 0.0])
-    centre[2] = landmark_front(body, (centre[0] - 0.02, centre[0] + 0.02), (centre[1] - 0.02, centre[1] + 0.02))[2] - 0.03
-    inflate(body, centre, (0.095, 0.078, 0.072), amount, body.weight(("chest", "shoulder_l", "shoulder_r")))
-    inflate(body, centre + (0.0, -0.095, 0.0), (0.085, 0.025, 0.062), -amount * 0.40, body.weight(("chest", "spine")))
+def front_skin(body):
+    trunk = body.weight(("chest", "spine", "shoulder_l", "shoulder_r"))
+    return trunk * smoothstep(0.02, 0.30, body.normals()[:, 2])
+
+
+def front_depth(body, skin, columns, heights):
+    """How far forward the skin reaches at every point of a front-view grid."""
+    side = np.abs(body.p[:, 0])
+    depth = np.zeros((len(columns), len(heights)))
+    for k, x in enumerate(columns):
+        near = (skin > 0.3) & (np.abs(side - x) < 0.016)
+        reach = np.array([np.max(body.p[near & (np.abs(body.p[:, 1] - y) < 0.011), 2], initial=-1.0) for y in heights])
+        known = reach > 0
+        depth[k] = np.interp(heights, heights[known], reach[known]) if known.any() else depth[k - 1]
+    return depth
+
+
+def grid_at(grid, columns, heights, body):
+    """The front-view grid read bilinearly at every vertex."""
+    rise, run = heights[1] - heights[0], columns[1] - columns[0]
+    along = np.clip((body.p[:, 1] - heights[0]) / rise, 0, len(heights) - 1.001)
+    across = np.clip((np.abs(body.p[:, 0]) - columns[0]) / run, 0, len(columns) - 1.001)
+    i, j = across.astype(int), along.astype(int)
+    u, v = across - i, along - j
+    return grid[i, j] * (1 - u) * (1 - v) + grid[i + 1, j] * u * (1 - v) + grid[i, j + 1] * (1 - u) * v + grid[i + 1, j + 1] * u * v
+
+
+def iron_tips(body, radius):
+    """Irons out the two small knots of dense skin the borrowed body has on the front of the chest."""
+    chest = body.joint("chest")[1]
+    band = (body.p[:, 0] > 0.04) & (body.p[:, 1] > chest) & (body.p[:, 1] < chest + 0.2) & (body.weight(ARMS) < 0.1)
+    tip = body.p[np.argmax(np.where(band, body.p[:, 2], -np.inf))]
+    reach = np.linalg.norm(np.abs(body.p[:, :1]) - tip[:1], axis=1)
+    reach = np.hypot(reach, body.p[:, 1] - tip[1])
+    relax(body, smoothstep(radius, radius * 0.6, reach) * (body.p[:, 2] > tip[2] - radius * 1.5), TIP_PASSES)
+
+
+def lay_front(body, surface, region, passes):
+    """Lays the front of the trunk inside `region` onto the depth `surface(body)`, evens out the skin on it and lays it on again,
+    so it ends exactly on the shape."""
+    target = surface(body)
+    front = smoothstep(target - FRONT_LAYER, target - FRONT_LAYER * 0.5, body.p[:, 2])
+    trunk = smoothstep(0.3, 0.8, body.weight(("spine", "chest", "shoulder_l", "shoulder_r")))
+    weight = region * front * trunk
+    body.p[:, 2] += (surface(body) - body.p[:, 2]) * weight
+    relax(body, weight, passes)
+    body.p[:, 2] += (surface(body) - body.p[:, 2]) * weight
+
+
+def straight_wall(heights, depth):
+    """Per column the straight line from the lowest to the highest point."""
+    share = (heights - heights[0]) / (heights[-1] - heights[0])
+    return depth[:, :1] * (1 - share) + depth[:, -1:] * share
+
+
+def chest_wall(heights, depth, fullness):
+    """The straight wall plus `fullness` of the arch the ribs and muscles make over it."""
+    straight = straight_wall(heights, depth)
+    arched = np.zeros_like(depth)
+    for k in range(len(depth)):
+        hull = [0]
+        for i in range(1, len(heights)):
+            while len(hull) > 1 and ((depth[k, hull[-1]] - depth[k, hull[-2]]) * (i - hull[-1])
+                                     <= (depth[k, i] - depth[k, hull[-1]]) * (hull[-1] - hull[-2])):
+                hull.pop()
+            hull.append(i)
+        arched[k] = np.interp(heights, heights[hull], depth[k, hull])
+    return straight + (arched - straight) * fullness
+
+
+def pectoral_plates(body, thickness):
+    """A man's chest: two flat, broad plates on the chest wall with a clean lower line that climbs to the armpit and a groove
+    down the middle, widest and fullest high up towards the shoulder."""
+    chest = body.joint("chest")[1]
+    heights = np.arange(chest - 0.02, chest + 0.271, 0.0125)
+    columns = np.arange(0.005, 0.206, 0.02)
+    depth = front_depth(body, front_skin(body), columns, heights)
+    wall = chest_wall(heights, depth, PEC_WALL_ARCH)
+
+    def surface(body):
+        x, y = np.abs(body.p[:, 0]), body.p[:, 1] - chest
+        lower_line = np.interp(x, *PEC_LOWER_LINE)
+        plate = (smoothstep(-0.014, 0.016, y - lower_line) * smoothstep(0.275, 0.185, y) * smoothstep(0.002, 0.030, x)
+                 * smoothstep(0.195, 0.140, x) * np.interp(x, *PEC_FULLNESS))
+        fold = np.exp(-((y - lower_line + 0.016) / 0.013) ** 2) * smoothstep(0.17, 0.11, x)
+        return grid_at(wall, columns, heights, body) + (plate - fold * PEC_FOLD) * thickness
+
+    y = body.p[:, 1] - chest
+    region = smoothstep(0.02, 0.06, y) * smoothstep(0.27, 0.22, y) * smoothstep(0.185, 0.135, np.abs(body.p[:, 0]))
+    iron_tips(body, 0.030)
+    lay_front(body, surface, region, 4)
+
+
+def round_bust(body, height):
+    """An even, rounded bust that faces forward: a dome on the straight chest wall, full and round below the fullest point,
+    a long gentle slope from the collarbone down to it, running softly into the ribs at the side."""
+    chest = body.joint("chest")[1]
+    bottom, top = chest + BUST_SPAN[0], chest + BUST_SPAN[1]
+    ends = [landmark_front(body, (0.0, 0.02), (y - 0.012, y + 0.012))[2] for y in (bottom, top)]
+
+    def wall(body):
+        share = np.clip((body.p[:, 1] - bottom) / (top - bottom), 0.0, 1.0)
+        curve = BUST_WALL_CURVE[0] + (BUST_WALL_CURVE[1] - BUST_WALL_CURVE[0]) * share
+        return ends[0] + (ends[1] - ends[0]) * share - curve * body.p[:, 0] ** 2
+
+    def reach(body):
+        across = np.abs(body.p[:, 0]) - BUST_APEX[0]
+        up = body.p[:, 1] - chest - BUST_APEX[1]
+        sideways = np.abs(across) / np.where(across < 0, BUST_REACH_INWARD, BUST_REACH_OUTWARD)
+        lengthways = np.abs(up) / np.where(up < 0, BUST_REACH_BELOW, BUST_REACH_ABOVE)
+        return sideways, lengthways, up
+
+    def surface(body):
+        sideways, lengthways, up = reach(body)
+        dome = np.clip(1.0 - sideways ** 2 - lengthways ** 2, 0.0, 1.0) ** BUST_ROUNDNESS
+        return wall(body) + height * dome
+
+    iron_tips(body, 0.045)
+    sideways, lengthways, _ = reach(body)
+    region = (smoothstep(1.5, 1.0, np.hypot(sideways, lengthways)) * smoothstep(0.0, 0.05, np.abs(body.p[:, 0]))
+              * smoothstep(bottom, bottom + 0.02, body.p[:, 1]) * smoothstep(top, top - 0.02, body.p[:, 1]))
+    lay_front(body, surface, region, BUST_SMOOTHING)
 
 
 def nose_tip(body):
@@ -173,9 +299,9 @@ def sculpt_male(body):
          ("upperarm_l",))
     limb(body, "forearm_l", "hand_l", [(0.05, 1.22, 1.26, 1.22, 1.24), (0.25, 1.44, 1.52, 1.40, 1.46), (0.6, 1.26, 1.28, 1.26, 1.26), (0.9, 1.16, 1.14, 1.16, 1.14)],
          ("forearm_l",))
-    pectorals(body, 0.026)
     torso(body, [(0.84, 1.08, 1.00, 1.10), (0.92, 1.08, 0.99, 1.12), (1.00, 1.08, 1.00, 1.12), (1.08, 1.08, 0.97, 1.13), (1.14, 1.08, 0.98, 1.14),
                  (1.22, 1.10, 1.05, 1.15), (1.30, 1.11, 1.08, 1.14), (1.38, 1.08, 1.06, 1.10), (1.43, 1.04, 1.04, 1.06)], TORSO, torso_centre(body, TORSO))
+    pectoral_plates(body, 0.014)
     lats(body, 0.010)
     abdominals(body, 0.0016)
     limb(body, "thigh_l", "shin_l", [(0.0, 1.10, 1.03, 1.12, 1.0), (0.20, 1.28, 1.30, 1.24, 1.10), (0.38, 1.33, 1.45, 1.28, 1.16), (0.55, 1.26, 1.34, 1.22, 1.20),
@@ -209,7 +335,7 @@ def sculpt_female(body):
                                      (0.85, 1.05, 1.05, 1.05, 1.06), (1.0, 1.02, 1.02, 1.02, 1.02)], ("thigh_l",))
     limb(body, "shin_l", "foot_l", [(0.02, 1.02, 1.02, 1.02, 1.02), (0.20, 1.03, 1.18, 1.20, 1.18), (0.38, 1.03, 1.18, 1.20, 1.18), (0.62, 1.04, 1.10, 1.10, 1.10), (0.88, 1.04, 1.06, 1.05, 1.06)],
          ("shin_l",))
-    bust(body, 0.048)
+    round_bust(body, 0.049)
     sculpt_face_female(body)
     smooth_junctions(body)
     glutes(body, WOMANS_SEAT)
@@ -245,17 +371,6 @@ def glutes(body, outline):
         height = smoothstep(fine[0], fine[0] + 0.04, body.p[:, 1]) * smoothstep(fine[-1], fine[-1] - 0.04, body.p[:, 1])
         body.p[:, 2] += missing * across * behind * skin * height
         relax(body, skin * height * smoothstep(0.0, 0.3, -body.normals()[:, 2]), 2)
-
-
-def bust(body, fullness):
-    """Fills the breasts of the borrowed body evenly, so they keep their natural slope above and their fold below."""
-    chest = body.joint("chest")
-    region = (body.p[:, 0] > 0.04) & (body.rest[:, 1] > chest[1]) & (body.rest[:, 1] < chest[1] + 0.2) & (body.weight(ARMS) < 0.1)
-    apex = body.p[np.argmax(np.where(region, body.p[:, 2], -np.inf))]
-    trunk = body.weight(("spine", "chest", "shoulder_l", "shoulder_r"))
-    inflate(body, apex + BUST_CENTRE, BUST_RADII, fullness, trunk)
-    grab(body, apex + BUST_CENTRE, BUST_RADII, (-0.004, 0.012, fullness * 0.35), trunk)
-    relax(body, trunk * smoothstep(1.0, 0.6, np.linalg.norm((np.abs(body.p) * (1, 0, 0) + body.p * (0, 1, 1) - apex) / BUST_RADII, axis=1)), 3)
 
 
 def save_blend(path, body):

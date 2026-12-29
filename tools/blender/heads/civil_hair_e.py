@@ -11,7 +11,7 @@ SKULL = ELF_SKULL
 
 def ears_free(clay):
     for side in (1, -1):
-        clay.rod((side * 72, 20, -121), (side * 164, 98, -159), 19, 9, "cut", 1.0)
+        clay.rod((side * 72, 20, -121), (side * 136, 97, -157), 19, 9, "cut", 1.0)
 
 
 def parted_crown(clay, reach):

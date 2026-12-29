@@ -2661,7 +2661,8 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.standing = a.faction == Faction::Hostile ? Standing::Foe : a.faction == Faction::Player ? Standing::Hero : Standing::Neutral;
         d.seed = float(std::abs(a.id) % 17);
         d.detailLayer = s.detailLayer;
-        d.hideUnderwear = s.hideUnderwear;
+        d.hideTop = s.hideTop;
+        d.hideShorts = s.hideShorts;
         d.muscleRelief = s.muscleRelief;
         d.brows = s.brows;
         d.browColour = s.browColour;

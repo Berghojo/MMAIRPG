@@ -81,7 +81,7 @@ struct DynamicInstance {
     /** The matrix in front of the palette holds the drift of hanging cloth (its translation, metres at the hem). */
     bool flowing = false;
     int detailLayer = -1;
-    bool hideUnderwear = false;
+    bool hideTop = false, hideShorts = false;
     float muscleRelief = 0;
     float brows = 0;        // eyebrow opacity (detail alpha)
     Vec3 browColour{0.05f, 0.04f, 0.035f};  // linear

@@ -21,6 +21,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import set_classes as classes
+import set_heroine as heroine
 import set_schuetze as pattern
 import set_themes as themes
 from mm_garment import panel
@@ -110,11 +111,17 @@ def gold_chain(g, lod, fit, hips, chest, from_chest=False):
             g.rigid(lod, "hip_chain", "TRIM", line, "pelvis", ("pelvis",), mirrored=False)
 
 
+def belly_grate(g, lod, place, half_w, half_h):
+    if not heroine.wears_open_cut(g):
+        grate(g, lod, "belly_grate", place, half_w, half_h, 2, "spine", TORSO, False)
+
+
 def coolant_tube(g, lod, chest):
     """A glowing hose from the breastplate over the left shoulder, held by copper clamps."""
     if lod == 2:
         return
-    points = [chest.point(1.20, 0.55, 0.050), chest.point(1.32, 0.68, 0.070), chest.point(1.42, 0.78, 0.075), chest.point(1.46, 1.20, 0.060) + UP * 0.050]
+    start = heroine.TOP_HEM + 0.02 if heroine.wears_open_cut(g) else 1.20
+    points = [chest.point(start, 0.55, 0.050), chest.point(1.32, 0.68, 0.070), chest.point(1.42, 0.78, 0.075), chest.point(1.46, 1.20, 0.060) + UP * 0.050]
     path = themes.smooth_path(points, 13 if lod == 0 else 7)
     g.rigid(lod, "coolant", "GLOW", tube_along(path, 0.0115), "chest", TORSO + ("shoulder",), mirrored=False)
     if lod == 0:
@@ -219,7 +226,7 @@ def vesper_bollwerk(g, fit):
         tabard(g, lod, fit, hips, "erzbischof", "CLOTH", 0.52, half=0.30, ease=0.036, size=0.085)
         belt_emblem(g, lod, fit, hips, "erzbischof", 0.055)
         if lod < 2:
-            ribs = [pointed_plate(p + a[1] * 0.018, p - a[1] * 0.030 + a[0] * s * 0.050, 0.013, a[2], 0.010) for y in (1.345, 1.300, 1.255, 1.210) for s in (-1, 1) for p, a in [chest.frame(y, s * 0.16, 0.070)]]
+            ribs = [pointed_plate(p + a[1] * 0.018, p - a[1] * 0.030 + a[0] * s * 0.050, 0.013, a[2], 0.010) for y in ((1.345, 1.300, 1.262) if heroine.wears_open_cut(g) else (1.345, 1.300, 1.255, 1.210)) for s in (-1, 1) for p, a in [chest.frame(y, s * 0.16, 0.070)]]
             g.rigid(lod, "ribs", "TRIM", merge(*ribs), "chest", TORSO, mirrored=False)
 
 
@@ -266,7 +273,7 @@ def furnace_bollwerk(g, fit):
         bracer_window(g, lod, (0.034, 0.052))
         if lod < 2:
             grate(g, lod, "chest_grate", chest.frame(1.315, 0.0, 0.072), 0.105, 0.066, 6, "chest", TORSO, False)
-            grate(g, lod, "belly_grate", chest.frame(1.165, 0.0, 0.066), 0.040, 0.034, 2, "spine", TORSO, False)
+            belly_grate(g, lod, chest.frame(1.165, 0.0, 0.066), 0.040, 0.034)
 
 
 def furnace_feldscher(g, fit):
@@ -541,7 +548,7 @@ def reactor_bollwerk(g, fit):
         coolant_tube(g, lod, chest)
         chest_emblem(g, lod, chest, "reaktorkoloss", 1.345, 0.0, 0.074, 0.050)
         if lod < 2:
-            grate(g, lod, "belly_grate", chest.frame(1.175, 0.0, 0.066), 0.044, 0.056, 2, "spine", TORSO, False)
+            belly_grate(g, lod, chest.frame(1.175, 0.0, 0.066), 0.044, 0.056)
             themes.hoses(g, lod, chest)
 
 
@@ -566,7 +573,7 @@ def reactor_klinge(g, fit):
         tabard(g, lod, fit, hips, "reaktorkoloss", "LEATHER", 0.70, half=0.20, ease=0.050, size=0)
         chest_emblem(g, lod, chest, "reaktorkoloss", 1.335, 0.0, 0.068, 0.040)
         if lod < 2:
-            grate(g, lod, "belly_grate", chest.frame(1.180, 0.0, 0.056), 0.030, 0.040, 2, "spine", TORSO, False)
+            belly_grate(g, lod, chest.frame(1.180, 0.0, 0.056), 0.030, 0.040)
             line = [hips.point(fit.waist - 0.030, -0.35, 0.070), hips.point(fit.waist - 0.075, -0.80, 0.080), hips.point(fit.waist - 0.095, -1.35, 0.078)]
             g.rigid(lod, "hip_coolant", "GLOW", tube_along(themes.smooth_path(line, 9), 0.011), "pelvis", ("pelvis",), mirrored=False)
 
@@ -597,7 +604,7 @@ def legs_for(theme, heavy):
                 plates, rivets = patches(shin.frame(0.0, 0.0, 0.044), [(0.0, 0.030, 0.050, 0.044, 0.10, 0.0), (0.004, -0.042, 0.044, 0.040, -0.12, 0.005)])
                 g.rigid(lod, "knee_scrap", "METAL", plates, "shin", region)
                 g.rigid(lod, "knee_scrap_rivets", "TRIM", rivets, "shin", region)
-                strips, bolts = patches(thigh.frame(0.55, 1.2, 0.030), [(0.0, 0.0, 0.050, 0.060, 0.08, 0.0)])
+                strips, bolts = patches(thigh.frame(0.82 if heroine.wears_open_cut(g) else 0.55, 1.2, 0.030), [(0.0, 0.0, 0.050, 0.060, 0.08, 0.0)])
                 g.rigid(lod, "thigh_scrap", "METAL", strips, "thigh")
                 g.rigid(lod, "thigh_scrap_rivets", "TRIM", bolts, "thigh")
             elif theme in ("erzbischof", "uhrwerkmonarch", "admiral"):
@@ -608,7 +615,7 @@ def legs_for(theme, heavy):
             else:
                 g.rigid(lod, "knee_dome", "METAL", shin.plate([(-0.15, 0.026, -1.1, 1.1), (0.0, 0.048, -1.35, 1.35), (0.13, 0.030, -1.1, 1.1)], 0.010, 0.016), "shin", region)
                 g.rigid(lod, "knee_ribs", "TRIM", merge(*[shin.plate([(t - 0.018, 0.052 - abs(t) * 0.10, -1.2, 1.2), (t + 0.018, 0.052 - abs(t) * 0.10, -1.2, 1.2)], 0.006, 0.016) for t in (-0.11, 0.0, 0.11)]), "shin", region)
-                g.rigid(lod, "thigh_vine", "LEATHER", vine([thigh.frame(t, a, 0.024)[0] for t, a in ((0.30, 0.6), (0.45, 1.6), (0.60, 2.6), (0.75, 3.7), (0.88, 4.9))], 0.010, 3), "thigh")
+                g.rigid(lod, "thigh_vine", "LEATHER", vine([thigh.frame(t, a, 0.014 if heroine.wears_open_cut(g) else 0.024)[0] for t, a in ((0.30, 0.6), (0.45, 1.6), (0.60, 2.6), (0.75, 3.7), (0.88, 4.9))], 0.010, 3), "thigh")
         on_knee(g, knee)
     return build
 

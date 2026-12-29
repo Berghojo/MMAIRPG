@@ -99,7 +99,7 @@ SPORTS_NECK_HALF_WIDTH = 0.072
 SPORTS_NECK_ROUNDING = 0.03
 SPORTS_ARMPIT = 0.02
 SPORTS_STRAP_OUTER = 0.122
-SPORTS_BESIDE_BUST = 0.066
+SPORTS_FLANK = 0.185
 ARMHOLE_RADIUS, ARMHOLE_FROM = 0.068, 0.16
 NECK_CENTRE_DROP = 0.02
 CHEST_BELOW_TIP = 0.066
@@ -327,8 +327,7 @@ def sports_top_cut(p, marks, arm):
     neckline = neckline + SPORTS_NECK_ROUNDING * np.minimum(x / SPORTS_NECK_HALF_WIDTH, 1) ** 2
     open_neck = np.minimum(SPORTS_NECK_HALF_WIDTH - x, y - neckline)
     above_armpit = smoothstep(SPORTS_ARMPIT, SPORTS_ARMPIT + 0.05, y - marks.tip[1])
-    trunk = np.minimum(marks.torso_limit(y), marks.torso_limit(marks.tip[1] - SPORTS_BELOW_BUST))
-    side = np.minimum(trunk, marks.tip[0] + SPORTS_BESIDE_BUST) * (1 - above_armpit) + SPORTS_STRAP_OUTER * above_armpit
+    side = SPORTS_FLANK * (1 - above_armpit) + SPORTS_STRAP_OUTER * above_armpit
     below = marks.tip[1] - SPORTS_BELOW_BUST - y
     return np.maximum(np.maximum(np.maximum(open_neck, x - side), below), beyond_armhole(p, arm))
 

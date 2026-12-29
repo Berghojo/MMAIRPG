@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 
-from carve_kit import block, ear, eye, lips, nose
+import borrowed_heads
 from front_paint import FrontPaint
 from mm_clay import Clay, braid, curve_points, lock, mirrored, polygon_distance
 
@@ -11,28 +11,16 @@ HEAD_MIDDLE = np.array([0.0, 55.0, -105.0])
 
 
 def human_woman():
-    outline = [(0, 112), (38, 108), (60, 94), (67, 70), (70, 28), (69, 4), (65, -24), (55, -47), (34, -71), (19, -81.5), (0, -82)]
-    side = [(-60, 118), (-30, 104), (-14, 80), (-10, 60), (-6, -60), (-13, -82), (-30, -83), (-108, -56), (-128, -20), (-150, 60), (-110, 118)]
-    relief = [(112, (-34, -35, -39, -47, -61, -80, -110)), (84, (-22, -23, -26, -33, -47, -66, -96)),
-              (64, (-15, -14, -14, -19, -34, -56, -88)), (57, (-16, -17, -21, -27, -39, -58, -88)),
-              (44, (-21, -29, -39, -41, -47, -61, -86)), (30, (-21, -26, -33, -34, -39, -55, -82)),
-              (20, (-21, -23, -26, -28, -35, -50, -80)), (0, (-21, -22, -25, -32, -45, -62, -88)),
-              (-14, (-20, -21, -25, -35, -50, -69, -94)), (-28, (-17, -19, -26, -38, -56, -76, -100)),
-              (-46, (-22, -23, -30, -43, -62, -84, -108)), (-60, (-17, -20, -30, -46, -66, -88, -112)),
-              (-78, (-18, -22, -34, -52, -72, -94, -118)), (-84, (-22, -26, -38, -56, -76, -98, -120))]
-    clay = block(outline, side, relief, HUMAN_SKULL.eggs, [((0, -40, -128), (0, -170, -150), 47, 52)])
-    nose(clay, [(58, -18), (47, -20), (38, -16.5), (22, -10), (7, -3.6), (1, -3), (-3, -5)], [(58, 5), (47, 2.6), (22, 2.2), (6, 3.2), (-3, 3.0)], 0.44, (-10, -19),
-         ((8.8, -5, -17), (4.6, 5, 7.4)), ((4.4, -11.5, -14), (6, -7.5, -15), 1.8))
-    eye(clay, (35, 44, -50), 17.5, *WOMAN_LIDS)
-    lips(clay, [(0, -28.6, -16.8, 3.2), (6, -27.8, -17.0, 3.5), (24, -32.4, -30, 1.2)], [(0, -37.2, -17.2, 4.7), (10, -36.8, -19.4, 4.2), (22, -33.6, -29, 1.4)],
-         [(0, -32.6, -13.2), (10, -32.4, -15.6), (27, -33.6, -30)])
-    ear(clay, [(-118, 0), (-128, -6), (-136, 0), (-148, 28), (-150, 46), (-140, 54), (-126, 50), (-118, 34)],
-        [(-124, 12), (-130, 6), (-141, 28), (-143, 44), (-135, 47), (-127, 40)], 70, (0.40, 0.04))
-    return clay
+    return borrowed_heads.human_woman(HUMAN_SKULL)
 
 
-def common_shading(p, eye, nose_width=1.0):
-    """Large soft masses every face shares: warm cheeks and nose, cool jaw, darker sides."""
+SHADING = 0.5
+
+
+def common_shading(p, eye, nose_width=1.0, soft=False):
+    """Large soft masses every face shares: warm cheeks and nose, cool jaw, darker sides. The heads bring
+    their own forms along, so only `SHADING` of it is laid on. `soft`: a young woman's even skin."""
+    lined = lambda colour: tuple(1 + (c - 1) * (0.4 if soft else 1.0) for c in colour)
     p.tint(p.spot((38, 6), (28, 22)), (1.03, 0.95, 0.93))
     p.tint(p.spot((0, 0), (11 * nose_width, 11)), (1.04, 0.92, 0.90))
     p.tint(p.spot((14, eye + 6), (12, 13)), (0.80, 0.68, 0.66))
@@ -42,15 +30,16 @@ def common_shading(p, eye, nose_width=1.0):
     p.tint(p.spot((0, -64), (18, 11)), (1.07, 1.05, 1.04))
     shadow = (0.74, 0.58, 0.52)
     flank = [(4.5, eye - 5), (5, 14), (7, -2), (9, -9), (14, -7), (12, 6), (9, eye - 10)]
-    p.tint(p.shape([(x * nose_width, y) for x, y in flank], 2.0), (0.82, 0.69, 0.64))
+    p.tint(p.shape([(x * nose_width, y) for x, y in flank], 2.0), lined((0.82, 0.69, 0.64)))
     underside = [(0, -5.5), (5, -7), (10, -9.5), (9, -16), (4, -20), (0, -20)]
-    p.tint(p.shape([(x * nose_width, y) for x, y in underside], 0.9), (0.86, 0.74, 0.69))
+    p.tint(p.shape([(x * nose_width, y) for x, y in underside], 0.9), lined((0.86, 0.74, 0.69)))
     nostril = [(2.6, -9.6), (5.0, -9.0), (7.4, -9.8)]
-    p.tint(p.stroke([(x * nose_width, y) for x, y in nostril], [0.6, 1.2, 0.4], 0.6), (0.62, 0.46, 0.43))
-    p.tint(p.shape([(0, -43), (15, -42), (18, -46), (8, -49), (0, -49)], 1.6), (0.80, 0.66, 0.61))
+    p.tint(p.stroke([(x * nose_width, y) for x, y in nostril], [0.6, 1.2, 0.4], 0.6), lined((0.62, 0.46, 0.43)))
+    p.tint(p.shape([(0, -43), (15, -42), (18, -46), (8, -49), (0, -49)], 1.6), (0.94, 0.89, 0.87) if soft else (0.80, 0.66, 0.61))
     p.tint(p.shape([(62, 40), (58, 14), (40, -16), (36, -44), (50, -56), (80, -30), (80, 44)], 8.0), (0.91, 0.82, 0.78))
     p.tint(p.shape([(48, 112), (54, 82), (60, 58), (80, 52), (80, 118)], 6.0), (0.82, 0.70, 0.65))
     p.tint(p.shape([(0, -96), (36, -84), (56, -62), (80, -40), (80, -105), (0, -105)], 4.0), (0.72, 0.57, 0.52))
+    p.colour = 1 + (p.colour - 1) * SHADING
 
 
 def lid_lines(p, upper, lower, weight, wing):
@@ -63,6 +52,30 @@ def lid_lines(p, upper, lower, weight, wing):
     p.tint(p.stroke([(x, y - 0.4) for x, y in lower], [0.5, 0.9, 1.0, 1.1, 0.8], 0.3), (0.50, 0.34, 0.32))
 
 
+def lashes(p, upper):
+    """Dense dark lashes along the upper lid, longest at the outer corner, over a soft shadow."""
+    p.tint(p.stroke([(x, y + 2.6) for x, y in upper] + [(upper[-1][0] + 5, upper[-1][1] + 3)], [1.0, 3.0, 4.2, 4.8, 4.6, 1.0], 1.3), (0.62, 0.46, 0.42))
+    for (x, y), out, up in zip(upper_edge(upper, 19), np.linspace(-0.6, 5.6, 19), np.linspace(3.2, 4.4, 19)):
+        p.paint(p.stroke([(x, y), (x + out * 0.4, y + up * 0.65), (x + out, y + up)], [0.95, 0.6, 0.1], 0.12), (0.10, 0.05, 0.04))
+
+
+def upper_edge(upper, count):
+    xs, ys = zip(*upper)
+    across = np.linspace(xs[1], xs[-1], count)
+    return list(zip(across, np.interp(across, xs, ys)))
+
+
+TAUPE = (0.20, 0.20, 0.21)
+
+
+def gentle_brow(p, eye, soft=1.1, taupe=False):
+    """A natural brow above the socket: level at its root, a low arch, a thin end; `taupe` darkens the brows of silver hair."""
+    outline = [(x, eye + y) for x, y in ((13, 15.0), (14, 19.8), (29, 22.4), (45, 23.4), (62, 15.6), (46, 19.4), (29, 17.2))]
+    if taupe:
+        p.brow_tone = TAUPE
+    p.brow(outline, soft)
+
+
 def socket(p, eye):
     """The hollow between brow and eyeball and beside the root of the nose."""
     p.tint(p.spot((17, eye + 6), (8, 11)), (0.82, 0.72, 0.68))
@@ -70,24 +83,38 @@ def socket(p, eye):
     p.tint(p.stroke([(7, eye + 6), (6.5, eye - 6), (7, eye - 18)], [2.2, 1.8, 0.6], 1.6), (0.86, 0.75, 0.70))
 
 
-def lip_colour(p, upper, lower, corner, colour, line=1.3):
+def lip_colour(p, upper, lower, corner, colour, line=1.3, ink=(0.22, 0.11, 0.10), upper_shade=0.86):
     middle = -32.6 if corner is None else corner[1] + 0.8
-    p.paint(p.shape([(0, upper[0]), (6, upper[1]), corner, (0, middle)], 0.4), [c * 0.86 for c in colour])
-    p.paint(p.shape([(0, middle), corner, (11, lower + 1.2), (0, lower)], 0.5), colour)
+    p.paint(p.shape([(0, upper[0]), (3, upper[0] + 0.5), (7, upper[1]), (15, (upper[1] + corner[1]) / 2 + 0.9), corner, (0, middle)], 0.7), [c * upper_shade for c in colour])
+    p.paint(p.shape([(0, middle), corner, (19, (lower + corner[1]) / 2 - 0.6), (12, lower + 1.3), (6, lower + 0.2), (0, lower)], 0.9), colour)
     p.tint(p.spot((0, lower + 3.2), (10, 2.6)), (1.16, 1.15, 1.13))
-    p.paint(p.stroke([(0, middle), (10, middle + 0.3), corner, (corner[0] + 1.6, corner[1] - 0.6)], [line, line, line * 0.8, 0.2], 0.2), (0.22, 0.11, 0.10))
+    p.paint(p.stroke([(0, middle), (10, middle + 0.3), corner, (corner[0] + 1.6, corner[1] - 0.6)], [line, line, line * 0.8, 0.2], 0.2), ink)
 
 
-WOMAN_LIDS = ([(19.5, 40), (25.5, 45.6), (33.5, 47.8), (43, 47.6), (52, 43.4)], [(19.5, 40), (27, 37.0), (35.5, 36.0), (44.5, 37.4), (52, 43.4)])
+ROSY = (0.88, 0.53, 0.56)
+
+
+def womans_lips(p, colour=ROSY):
+    """Full soft lips that stay full out to the corners; the mouth line lies where the lips of these heads are cut."""
+    corner, middle = (24.5, -32.6), -31.8
+    p.paint(p.shape([(0, -24.6), (3, -24.0), (7, -22.8), (13, -24.0), (19, -27.2), (23, -30.8), corner, (0, middle)], 1.1), [c * 0.93 for c in colour])
+    p.paint(p.shape([(0, middle), corner, (22, -36.4), (17, -40.4), (11, -42.9), (5, -43.6), (0, -43.6)], 1.2), colour)
+    p.tint(p.spot((7, -38.4), (11, 4.0)), (1.14, 1.16, 1.16))
+    p.tint(p.spot((0, -47.0), (12, 2.8)), (0.88, 0.80, 0.78))
+    p.paint(p.stroke([(0, middle), (10, middle + 0.3), corner], [0.7, 0.8, 0.3], 0.3), (0.46, 0.19, 0.21))
+
+
+WOMAN_LIDS = borrowed_heads.HUMAN_WOMAN.lids()
 
 
 def paint_human_woman():
     p = FrontPaint()
-    common_shading(p, 44)
-    lid_lines(p, *WOMAN_LIDS, 4.4, 2.6)
+    common_shading(p, 44, 0.8, soft=True)
+    lid_lines(p, *WOMAN_LIDS, 3.4, 2.0)
+    lashes(p, WOMAN_LIDS[0])
     socket(p, 44)
-    lip_colour(p, (-25.2, -24.0), -42.8, (24.5, -33.0), (0.80, 0.50, 0.46))
-    p.brow([(13, 50.6), (13.4, 56.8), (30, 61.4), (45, 64.6), (60, 57.4), (45, 60.0), (29, 55.6)])
+    womans_lips(p)
+    gentle_brow(p, 44)
     return p
 
 
@@ -168,28 +195,10 @@ def hair_ponytail_high():
 
 
 def human_man():
-    outline = [(0, 114), (40, 110), (62, 96), (69, 70), (72, 28), (72, 2), (70, -30), (63, -54), (43, -80), (27, -93), (0, -94)]
-    side = [(-60, 120), (-32, 108), (-15, 84), (-9, 62), (-5, -60), (-10, -92), (-30, -95), (-112, -64), (-132, -20), (-152, 60), (-110, 120)]
-    relief = [(112, (-34, -35, -39, -47, -61, -80, -110)), (84, (-22, -23, -26, -33, -47, -66, -96)),
-              (64, (-12, -11, -12, -17, -31, -54, -88)), (54, (-16, -17, -21, -27, -39, -57, -88)),
-              (42, (-20, -29, -40, -42, -47, -61, -86)), (28, (-20, -26, -32, -34, -39, -54, -80)),
-              (18, (-20, -23, -26, -28, -35, -50, -79)), (0, (-20, -22, -26, -32, -44, -61, -87)),
-              (-14, (-19, -21, -27, -38, -52, -69, -92)), (-28, (-16, -19, -27, -41, -59, -76, -98)),
-              (-46, (-21, -23, -31, -45, -62, -80, -102)), (-62, (-15, -18, -28, -45, -64, -84, -106)),
-              (-86, (-14, -17, -30, -50, -70, -92, -114)), (-95, (-19, -23, -36, -56, -76, -98, -118))]
-    clay = block(outline, side, relief, HUMAN_SKULL.eggs, [((0, -40, -128), (0, -170, -148), 60, 66)], softness=3.0)
-    nose(clay, [(58, -15), (46, -18), (36, -14), (22, -8.5), (9, -2.6), (1, -2.4), (-5, -5)], [(58, 7), (46, 4), (22, 3.6), (8, 4.6), (-5, 4.4)], 0.50, (-12.5, -19),
-         ((10.8, -6, -17), (5.4, 5.8, 8.4)), ((5.6, -14, -14), (7.4, -9, -16), 2.2))
-    eye(clay, (35, 42, -50), 17.0, MAN_LIDS[0], MAN_LIDS[1], 2.6)
-    lips(clay, [(0, -31.4, -16.4, 2.0), (6, -31, -16.8, 2.2), (27, -34.6, -31, 1.0)], [(0, -38, -17.4, 3.4), (10, -37.6, -19.4, 3.0), (25, -35.4, -30, 1.2)],
-         [(0, -34.4, -13.4), (10, -34.4, -15.8), (29, -35.6, -31)])
-    ear(clay, EAR, EAR_HOLLOW, 72, (0.42, 0.04), 8.0)
-    return clay
+    return borrowed_heads.human_man(HUMAN_SKULL)
 
 
-EAR = [(-118, 0), (-128, -8), (-137, 0), (-150, 28), (-152, 47), (-141, 56), (-126, 51), (-118, 34)]
-EAR_HOLLOW = [(-124, 12), (-130, 6), (-142, 28), (-145, 45), (-136, 49), (-127, 41)]
-MAN_LIDS = ([(20, 38.5), (26, 42.8), (34, 44.2), (43, 43.8), (51.5, 40.4)], [(20, 38.5), (27, 36.0), (35.5, 35.2), (44.5, 36.2), (51.5, 40.4)])
+MAN_LIDS = borrowed_heads.HUMAN_MAN.lids()
 
 
 def paint_human_man():
@@ -198,7 +207,7 @@ def paint_human_man():
     lid_lines(p, *MAN_LIDS, 3.2, 0.2)
     socket(p, 42)
     lip_colour(p, (-29.6, -29.0), -41, (28, -35.2), (0.86, 0.56, 0.50), 1.2)
-    p.brow([(11, 49.0), (12, 56.6), (30, 61.0), (45, 64.0), (60, 56.0), (44, 57.6), (28, 53.4)])
+    p.brow([(11, 47.6), (12, 56.6), (30, 60.0), (46, 62.6), (62, 54.0), (45, 54.8), (28, 51.2)], 0.7)
     p.tint(p.stroke([(5, 52), (7, 60)], [0.4, 1.4], 0.5), (0.66, 0.54, 0.52))
     return p
 
@@ -239,17 +248,23 @@ def hair_combed_back():
     return clay
 
 
+SIDEBURN_RUNS_OUT = 26.0
+
+
 def beard_shell(clay, head, thickness, outline, holes, low, back):
     """A layer over the skin inside the front outline, without the holes; `low`: height of its lower edge under the chin and how
     much it climbs per mm backwards, `back`: how far it reaches towards the ear."""
     w, x, y, z = clay.everywhere()
     points = np.stack([c.ravel() for c in np.broadcast_arrays(x, y, z)], 1)
     away = head.sample(np.stack([np.abs(points[:, 0]), points[:, 1], points[:, 2]], 1)).reshape(clay.d.shape)
-    shape = np.maximum(np.maximum(away - thickness, -away - 6), polygon_distance(mirrored(outline), x, y))
+    thinning = np.clip((points[:, 2].reshape(clay.d.shape) - back) / SIDEBURN_RUNS_OUT, 0, 1)
+    shape = np.maximum(np.maximum(away - thickness * thinning ** 0.6, -away - 6), polygon_distance(mirrored(outline), x, y))
     for hole in holes:
         shape = np.maximum(shape, -polygon_distance(mirrored(hole) if hole[0][0] == 0 else hole, x, y))
     shape = np.maximum(shape, back - z)
     shape = np.maximum(shape, -(y - low[0] + low[1] * (z + 20)))
+    slant = back + 14 + 0.30 * (y + 20)
+    shape = np.maximum(shape, (slant - z) * 0.9)
     clay.apply(w, shape, "add", 0)
 
 
@@ -272,9 +287,8 @@ def beard_trimmed():
 
 
 ELF_SKULL = Skull(((0, 64, -110), (66, 82, 85)), ((0, 74, -86), (60, 70, 69)))
-EAR_ROOM = (168, 175, 45)
-ELF_WOMAN_LIDS = ([(19.5, 41), (25, 46.4), (33, 48.8), (42.5, 48.8), (52, 45.0)], [(19.5, 41), (26, 37.8), (34.5, 36.6), (44, 38.6), (52, 45.0)])
-ELF_MAN_LIDS = ([(20, 40), (25.5, 44.4), (33, 46.0), (42, 45.8), (51, 42.6)], [(20, 40), (26, 37.2), (34.5, 36.0), (44, 37.8), (51, 42.6)])
+ELF_WOMAN_LIDS = borrowed_heads.ELF_WOMAN.lids()
+ELF_MAN_LIDS = borrowed_heads.ELF_MAN.lids()
 
 
 def long_ear(clay, tip, x=66):
@@ -289,53 +303,30 @@ def long_ear(clay, tip, x=66):
         clay.rod(a, b, ra, rb, "cut", 1.2)
 
 
+ELF_WOMAN_EAR, ELF_MAN_EAR = (118, 90, -154), (130, 94, -158)
+
+
 def elf_woman():
-    outline = [(0, 116), (36, 112), (58, 96), (64, 70), (66, 28), (64, 2), (58, -28), (46, -53), (27, -77), (14, -86.5), (0, -87)]
-    side = [(-60, 122), (-30, 108), (-14, 82), (-10, 60), (-6, -60), (-12, -87), (-30, -88), (-106, -56), (-126, -18), (-150, 60), (-110, 122)]
-    relief = [(112, (-34, -35, -39, -47, -61, -80, -110)), (84, (-21, -22, -25, -32, -46, -66, -96)),
-              (66, (-15, -14, -15, -21, -35, -56, -88)), (57, (-16, -17, -21, -27, -39, -58, -88)),
-              (44, (-21, -29, -39, -41, -45, -60, -86)), (30, (-21, -25, -30, -32, -38, -54, -82)),
-              (20, (-21, -23, -25, -27, -34, -50, -80)), (0, (-21, -22, -25, -32, -44, -61, -88)),
-              (-14, (-20, -21, -27, -39, -54, -72, -96)), (-28, (-17, -19, -28, -43, -60, -78, -100)),
-              (-46, (-22, -23, -32, -48, -66, -86, -108)), (-62, (-17, -21, -33, -52, -70, -90, -112)),
-              (-82, (-17, -23, -38, -58, -76, -96, -118)), (-90, (-22, -28, -42, -62, -80, -100, -120))]
-    clay = block(outline, side, relief, ELF_SKULL.eggs, [((0, -40, -126), (0, -170, -148), 45, 50)], high=EAR_ROOM)
-    nose(clay, [(58, -18), (47, -20), (38, -16.5), (22, -10), (7, -4), (1, -3.4), (-3, -5.4)], [(56, 4.4), (47, 2.2), (22, 1.8), (6, 2.6), (-3, 2.4)], 0.42, (-10, -19),
-         ((7.8, -5, -17), (4.2, 4.8, 7.2)), ((3.9, -11.5, -14), (5.3, -7.5, -15), 1.6))
-    eye(clay, (35, 45, -50), 17.5, *ELF_WOMAN_LIDS)
-    lips(clay, [(0, -28.8, -16.8, 3.2), (5.5, -27.8, -17.0, 3.5), (22, -32.4, -29, 1.2)], [(0, -37.2, -17.2, 4.8), (9, -36.8, -19.4, 4.3), (20, -33.4, -28, 1.2)],
-         [(0, -32.6, -13.0), (9, -32.4, -15.4), (24, -33.4, -29)])
-    long_ear(clay, (160, 94, -160))
+    clay = borrowed_heads.elf_woman(ELF_SKULL)
+    long_ear(clay, ELF_WOMAN_EAR, 62)
     return clay
 
 
 def elf_man():
-    outline = [(0, 116), (38, 112), (60, 96), (66, 70), (69, 28), (68, 2), (65, -30), (57, -57), (38, -83), (23, -97), (0, -98)]
-    side = [(-60, 122), (-30, 108), (-14, 82), (-9, 62), (-5, -60), (-10, -96), (-30, -98), (-108, -64), (-130, -20), (-150, 60), (-110, 122)]
-    relief = [(112, (-34, -35, -39, -47, -61, -80, -110)), (84, (-22, -23, -26, -33, -47, -66, -96)),
-              (66, (-14, -13, -14, -19, -33, -55, -88)), (56, (-17, -18, -22, -28, -39, -57, -88)),
-              (44, (-20, -29, -40, -42, -47, -61, -86)), (28, (-20, -26, -31, -33, -39, -54, -80)),
-              (19, (-20, -23, -25, -27, -34, -50, -79)), (0, (-20, -22, -27, -34, -46, -62, -87)),
-              (-14, (-19, -21, -28, -40, -54, -70, -93)), (-28, (-16, -19, -28, -44, -61, -78, -99)),
-              (-46, (-21, -23, -32, -48, -65, -83, -104)), (-64, (-15, -19, -30, -48, -67, -87, -108)),
-              (-90, (-14, -19, -34, -54, -73, -94, -116)), (-100, (-19, -25, -40, -60, -79, -100, -120))]
-    clay = block(outline, side, relief, ELF_SKULL.eggs, [((0, -40, -128), (0, -170, -148), 54, 60)], softness=3.2, high=EAR_ROOM)
-    nose(clay, [(58, -16), (46, -18.5), (36, -14.5), (22, -9), (9, -3), (1, -2.8), (-4, -5)], [(58, 5.6), (46, 3), (22, 2.7), (8, 3.5), (-4, 3.3)], 0.46, (-11.5, -19),
-         ((9.2, -6, -17), (4.8, 5.3, 8)), ((4.8, -13, -14), (6.4, -8.5, -15.5), 1.9))
-    eye(clay, (35, 44, -50), 17.0, *ELF_MAN_LIDS)
-    lips(clay, [(0, -31.4, -16.4, 2.2), (6, -30.8, -16.8, 2.4), (25, -34.4, -31, 1.0)], [(0, -38, -17.0, 3.7), (10, -37.6, -19.2, 3.2), (23, -35.2, -30, 1.2)],
-         [(0, -34.4, -13.2), (10, -34.4, -15.6), (27, -35.4, -31)])
-    long_ear(clay, (156, 96, -162))
+    clay = borrowed_heads.elf_man(ELF_SKULL)
+    long_ear(clay, ELF_MAN_EAR, 62)
     return clay
 
 
 def paint_elf_woman():
     p = FrontPaint()
-    common_shading(p, 45)
-    lid_lines(p, *ELF_WOMAN_LIDS, 4.2, 3.0)
+    common_shading(p, 45, 0.8, soft=True)
+    lid_lines(p, *ELF_WOMAN_LIDS, 3.6, 2.6)
+    lashes(p, ELF_WOMAN_LIDS[0])
     socket(p, 45)
-    lip_colour(p, (-25.4, -24.0), -43.0, (22.5, -33.0), (0.82, 0.55, 0.52))
-    p.brow([(13, 52.6), (13.4, 58.0), (30, 63.2), (45, 67.0), (60, 60.2), (45, 62.8), (29, 57.8)])
+    womans_lips(p, (0.86, 0.48, 0.50))
+    p.tint(p.stroke([(19, 53), (32, 57.5), (50, 54.5)], [3.0, 6.0, 3.5], 2.2), (0.72, 0.58, 0.54))
+    gentle_brow(p, 45, taupe=True)
     return p
 
 
@@ -345,7 +336,7 @@ def paint_elf_man():
     lid_lines(p, *ELF_MAN_LIDS, 3.2, 0.8)
     socket(p, 44)
     lip_colour(p, (-29.2, -28.6), -41.6, (26, -35.0), (0.86, 0.60, 0.56), 1.2)
-    p.brow([(11, 52.0), (12, 59.0), (30, 65.0), (45, 69.0), (60, 62.0), (44, 62.6), (28, 57.4)])
+    p.brow([(11, 50.0), (12, 58.0), (30, 62.6), (46, 66.0), (61, 58.6), (45, 58.6), (28, 54.4)], 0.8)
     return p
 
 
@@ -361,28 +352,6 @@ def elf_crown(clay, skull, tie):
             laid(clay, skull, [*side, (side[0][0] * 0.05, *tie)], [5, 12, 13, 12, 3], [4, 8, 8, 7, 4], 1.5)
 
 
-def hair_half_up():
-    """Long hair to the chest, parted in the middle, the upper part drawn into a knot, two strands before the ears."""
-    skull = ELF_SKULL
-    clay = Clay((-125, -190, -275), (125, 190, 30), 1.5)
-    skull.cap(clay, 5.0, ELF_FACE, ELF_NAPE)
-    clay.ball((0, -30, -176), (52, 120, 24), "add", 8)
-    elf_crown(clay, skull, (92, -204))
-    clay.rod((0, 98, -194), (0, 102, -214), 13, 15, "add", 0.5)
-    for points, widths in (([(0, 102, -210), (0, 116, -232), (0, 90, -246), (3, 20, -244), (4, -60, -232), (0, -130, -222)], [8, 14, 17, 17, 13, 2]),
-                           ([(4, 100, -206), (16, 106, -226), (22, 74, -234), (24, 4, -230), (20, -80, -220), (14, -150, -214)], [7, 12, 15, 16, 13, 2]),
-                           ([(-4, 100, -206), (-16, 106, -226), (-22, 72, -234), (-24, 0, -230), (-22, -70, -222), (-16, -136, -214)], [7, 12, 15, 16, 13, 2])):
-        lock(clay, [(*p, w, w * 0.6) for p, w in zip(points, widths)], (0, 40, -190))
-    for points in ([(60, 66, -150), (68, 20, -164), (62, -40, -168), (56, -100, -160), (50, -156, -152)], [(46, 60, -184), (50, 0, -192), (46, -60, -188), (40, -120, -180), (34, -172, -174)],
-                   [(22, 60, -200), (26, -4, -206), (24, -70, -202), (20, -130, -194), (16, -182, -188)]):
-        for side in both_sides(points):
-            lock(clay, rows(side, [10, 17, 17, 14, 2], [6, 10, 10, 8, 2]), (0, -20, -140))
-    for side in (1, -1):
-        lock(clay, [(side * x, *rest) for x, *rest in ((8, 116, -34, 5, 4), (42, 108, -36, 11, 7), (64, 74, -62, 12, 8), (71, 20, -80, 11, 7), (70, -40, -80, 10, 6.5), (66, -100, -74, 8, 5), (60, -160, -70, 1, 1))], HEAD_MIDDLE)
-        lock(clay, [(side * x, *rest) for x, *rest in ((30, 112, -44, 5, 4), (60, 92, -62, 10, 6), (72, 40, -92, 9, 6), (74, -10, -98, 8, 5), (72, -70, -92, 6, 4), (68, -120, -86, 1, 1))], HEAD_MIDDLE)
-    return clay
-
-
 def hair_long_swept():
     """Long hair swept back from a high parting, falling behind the shoulders."""
     skull = ELF_SKULL
@@ -395,13 +364,14 @@ def hair_long_swept():
             ([(4, 124, -46), (14, 150, -70), (24, 146, -126), (26, 110, -184)], [6, 14, 16, 8], [5, 9, 9, 6]),
             ([(-4, 124, -46), (-14, 150, -70), (-24, 146, -126), (-26, 110, -184)], [6, 14, 16, 8], [5, 9, 9, 6])):
         lock(clay, rows(points, widths, heights), HEAD_MIDDLE)
-    for points in ([(64, 72, -74), (73, 58, -104), (70, 20, -152), (64, -40, -164), (58, -100, -158), (52, -150, -152)],
+    for points in ([(64, 74, -74), (73, 68, -106), (70, 42, -154), (64, -40, -164), (58, -100, -158), (52, -150, -152)],
                    [(58, 96, -130), (64, 50, -170), (54, -10, -188), (48, -70, -184), (42, -124, -178), (38, -176, -172)],
                    [(34, 112, -178), (38, 50, -204), (32, -14, -206), (28, -76, -200), (24, -134, -192), (20, -184, -186)],
                    [(10, 116, -190), (12, 50, -214), (12, -14, -214), (8, -80, -208), (6, -140, -200), (2, -188, -192)]):
         for side in both_sides(points):
             lock(clay, rows(side, [8, 15, 17, 17, 13, 2], [6, 10, 10, 9, 7, 2]), (0, -10, -130))
     for side in (1, -1):
+        clay.rod((side * 70, 21, -122), tuple(np.array(ELF_MAN_EAR) * (side * 1.08, 1.03, 1.0)), 17, 8, "cut", 1.0)
         lock(clay, [(side * x, *rest) for x, *rest in ((40, 112, -46, 5, 4), (64, 88, -66, 10, 7), (72, 40, -86, 10, 6), (74, -14, -92, 9, 6), (72, -74, -86, 7, 5), (66, -130, -80, 1, 1))], HEAD_MIDDLE)
     return clay
 

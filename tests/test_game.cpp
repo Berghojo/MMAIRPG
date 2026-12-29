@@ -5773,8 +5773,8 @@ TEST("Gesicht: Schuetze und Schuetzin halten Augenabstand, Mundlage und Kopfgroe
     };
     constexpr float HEAD_SIZE_TOLERANCE = 0.02f;
     const bool report = std::getenv("MM_FIT_REPORT") != nullptr;
-    const Band bands[] = {{game::Archetype::Hero, 0.40f, 0.44f, 0.36f, 0.395f, 0.21984f, 0.13081f},
-                          {game::Archetype::Gunslinger, 0.42f, 0.46f, 0.335f, 0.37f, 0.22527f, 0.14734f}};
+    const Band bands[] = {{game::Archetype::Hero, 0.40f, 0.44f, 0.36f, 0.395f, 0.24001f, 0.14131f},
+                          {game::Archetype::Gunslinger, 0.42f, 0.47f, 0.335f, 0.37f, 0.24970f, 0.15804f}};
     for (const Band& band : bands) {
         game::Appearance look = game::archetypeAppearance(band.archetype);
         look.equipment = {};

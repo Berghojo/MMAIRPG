@@ -10,12 +10,15 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import set_heroine as heroine
 import set_schuetze as pattern
 from set_classes import SKIRT, TORSO, cloth_strip, hexagon, skirt_binding, varied
 from set_kit import DENSITY, Limb, SetGarment, Trunk, border, both, box, loft, merge, reduced, refined
 from mm_garment import Hole, across, fitted, keep_above, keep_below, panel
 
 LODS = pattern.LODS
+OPEN_BREAST_ROWS = [(1.415, 1.350, 0.84, 1.02), (1.350, 1.290, 1.12, 1.24), (1.290, heroine.TOP_HEM - 0.018, 1.58, 1.58)]
+TASSETS_SHORTER = 0.09
 LAME_OVERLAP = 0.012
 BREAST_ROWS = [(1.425, 1.365, 0.80, 0.92), (1.365, 1.300, 1.02, 1.20), (1.300, 1.235, 1.58, 1.58)]
 WAIST_ROWS = 3
@@ -38,19 +41,21 @@ def lacquer(g, lod, name, grids, trunk, region, mirrored=False, **binding):
 
 def cuirass(g, lod, fit, chest):
     front, back = [], []
-    for top, bottom, half_top, half_bottom in BREAST_ROWS:
+    open_cut = heroine.wears_open_cut(g)
+    for top, bottom, half_top, half_bottom in OPEN_BREAST_ROWS if open_cut else BREAST_ROWS:
         half = (half_top + half_bottom) / 2
         front.append(lame(chest, top, bottom - LAME_OVERLAP, -half, half, 0.026))
         back.append(lame(chest, top, bottom - LAME_OVERLAP, math.pi - half, math.pi + half, 0.024))
     lacquer(g, lod, "breast", front, chest, TORSO)
     lacquer(g, lod, "backplate", back, chest, TORSO)
-    low = fit.waist + 0.030
-    heights = np.linspace(BREAST_ROWS[-1][1], low, WAIST_ROWS + 1)
-    waist = [lame(chest, a, b - LAME_OVERLAP, -math.pi, math.pi, 0.022, 36) for a, b in zip(heights, heights[1:])]
-    lacquer(g, lod, "waist_lames", waist, chest, TORSO)
+    if not open_cut:
+        heights = np.linspace(BREAST_ROWS[-1][1], fit.waist + 0.030, WAIST_ROWS + 1)
+        waist = [lame(chest, a, b - LAME_OVERLAP, -math.pi, math.pi, 0.022, 36) for a, b in zip(heights, heights[1:])]
+        lacquer(g, lod, "waist_lames", waist, chest, TORSO)
     if lod == 2:
         return
-    frame = lame(chest, 1.447, 1.418, -0.60, 0.60, 0.034, lean=0.0)
+    collarbone = 1.430 if open_cut else 1.447
+    frame = lame(chest, collarbone, collarbone - 0.029, -0.60, 0.60, 0.034, lean=0.0)
     behind = lame(chest, 1.447, 1.418, math.pi - 0.62, math.pi + 0.62, 0.032, lean=0.0)
     g.soft(lod, "breast_frame", "TRIM", merge(panel(frame, 0.009, chest.outward), panel(behind, 0.009, chest.outward)), TORSO)
     straps = [[[chest.point(y, a + s * 0.10, 0.044) for s in (-1, 0, 1)] for y in np.linspace(1.462, 1.350, 5)] for a in (0.46, math.pi - 0.46)]
@@ -65,7 +70,8 @@ def cuirass(g, lod, fit, chest):
 def robe_skirt(g, lod, fit, hips):
     """The cream robe's short split skirt under the lamellae."""
     top = fit.waist - 0.02
-    rows = [(top, top, 0.30, 2.98, 0.020), (0.84, 0.84, 0.34, 2.96, 0.036), (0.60, 0.60, 0.42, 2.90, 0.052)]
+    opening = heroine.SKIRT_OPENING if heroine.wears_open_cut(g) else 0.0
+    rows = [(top, top, 0.30 + opening, 2.98, 0.020), (0.84, 0.84, 0.34 + opening, 2.96, 0.036), (0.60, 0.60, 0.42 + opening, 2.90, 0.052)]
     _, skirt = hips.tail(rows, 5)
     g.soft(lod, "robe_skirt", "CLOTH2", both(skirt), **skirt_binding(top, 0.60))
 
@@ -86,6 +92,7 @@ def hanging_lame(hips, waist, top, bottom, a0, a1, ease, cols=8):
 def tassets(g, lod, fit, hips):
     top = fit.waist - 0.045
     for k, (a0, a1, hem) in enumerate(TASSETS):
+        hem += TASSETS_SHORTER if heroine.wears_open_cut(g) else 0.0
         heights = np.linspace(top, hem, TASSET_ROWS + 1)
         grids = [hanging_lame(hips, top, y0, y1 - LAME_OVERLAP, a0 - 0.01 * j, a1 + 0.01 * j, 0.050 + 0.007 * j) for j, (y0, y1) in enumerate(zip(heights, heights[1:]))]
         lacquer(g, lod, f"tasset{k}", grids, hips, mirrored=k > 0, **skirt_binding(top, hem))
@@ -138,6 +145,34 @@ def forearm_guard(g, lod, fore):
 
 
 def coat(g, fit):
+    (open_robe if heroine.wears_open_cut(g) else robe)(g, fit)
+
+
+def open_robe(g, fit):
+    """The women's cut: lacquered breast rows on a short top, the robe's skirt under the tassets."""
+    heroine.armoured_top(g, fit)
+    heroine.long_gloves(g)
+    hips, chest = Trunk(g.ref, 1.0), heroine.chest_trunk(g)
+    fore = Limb(g.ref, "forearm_l", "hand_l")
+    for lod in LODS:
+        skirt_armour(g, lod, fit, hips, chest, fore)
+        if lod < 2:
+            heroine.arm_rings(g, lod)
+
+
+def skirt_armour(g, lod, fit, hips, chest, fore):
+    robe_skirt(g, lod, fit, hips)
+    cuirass(g, lod, fit, chest)
+    tassets(g, lod, fit, hips)
+    sash(g, lod, fit, hips)
+    aether_tank(g, lod, chest)
+    forearm_guard(g, lod, fore)
+    if lod < 2:
+        pattern.collar(g, lod, varied(fit, collar_top=0.040))
+        g.soft(lod, "wrist_band", "TRIM", both(fore.band(0.90, 0.026, 0.017)), ("forearm",))
+
+
+def robe(g, fit):
     ref = g.ref
     wrist = across(ref, "forearm_l", "hand_l", 0.95)
     under = fitted(ref, {"pelvis": [keep_above(0.93)], "spine": [fit.neck], "chest": [fit.neck], "neck": [fit.neck], "shoulder": [fit.neck],
@@ -154,19 +189,15 @@ def coat(g, fit):
         g.soft(lod, "yoke", "METAL", reduced(yoke, DENSITY * 300), TORSO + ("neck", "shoulder", "upperarm"))
         sleeve = upper.tube([(0.30, 0.016), (0.44, 0.026), (0.62, 0.034), (0.80, 0.034), (0.94, 0.018)], tilt=0.006)
         g.soft(lod, "wide_sleeve", "CLOTH2", both(sleeve), ("upperarm",))
-        robe_skirt(g, lod, fit, hips)
-        cuirass(g, lod, fit, chest)
-        tassets(g, lod, fit, hips)
-        sash(g, lod, fit, hips)
-        aether_tank(g, lod, chest)
-        forearm_guard(g, lod, fore)
+        skirt_armour(g, lod, fit, hips, chest, fore)
         if lod < 2:
-            pattern.collar(g, lod, varied(fit, collar_top=0.040))
             g.soft(lod, "sleeve_tie", "CLOTH", both(upper.band(0.95, 0.022, 0.018)), ("upperarm",))
-            g.soft(lod, "wrist_band", "TRIM", both(fore.band(0.90, 0.026, 0.017)), ("forearm",))
 
 
 def trousers(g, fit):
+    if heroine.wears_open_cut(g):
+        heroine.shorts_and_leggings(g, fit)
+        return
     ref = g.ref
     ankle = across(ref, "shin_l", "foot_l", 0.72)
     legs = fitted(ref, {"spine": [keep_below(fit.waist + 0.01)], "pelvis": [keep_below(fit.waist + 0.01)], "thigh": [], "shin": [ankle]},

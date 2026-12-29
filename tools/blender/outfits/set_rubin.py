@@ -16,6 +16,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import set_classes as classes
+import set_heroine as heroine
 import set_ronin as ronin
 import set_schuetze as pattern
 from mm_garment import across, fitted, keep_above, panel
@@ -45,7 +46,7 @@ SEAM_CHEVRON = mirrored_strokes([[(0.10, 0.30), (0.35, 0.55), (0.50, 0.85)]])
 
 
 def trunks(g):
-    return Trunk(g.ref, 1.0), Trunk(g.ref, 1.25, TORSO, 0.06)
+    return Trunk(g.ref, 1.0), heroine.chest_trunk(g)
 
 
 def plate(g, lod, name, chest, stops, dip=0.0, point=0.0, middle=0.0, keel=0.010, art=None):
@@ -80,7 +81,14 @@ def ruby(g, lod, chest, y, ease):
 def harness(g, lod, fit, chest, dip=0.03, point=0.05, half=1.10):
     """Engraved chest plate, two overlapping waist plates with glowing seams and a plate over the back."""
     waist = fit.waist
-    plate(g, lod, "spineplate", chest, [(1.420, 0.62, 0.032), (1.30, 0.95, 0.036), (waist + 0.05, 0.85, 0.030)], 0.02, middle=math.pi, keel=0.004)
+    open_cut = heroine.wears_open_cut(g)
+    back_low = heroine.TOP_HEM if open_cut else waist + 0.05
+    ribs = 1.32 if open_cut else 1.30
+    plate(g, lod, "spineplate", chest, [(1.420, 0.62, 0.032), (ribs, 0.95, 0.036), (back_low, 0.85, 0.030)], 0.02, middle=math.pi, keel=0.004)
+    if open_cut:
+        plate(g, lod, "chestplate", chest, [(1.410, 0.70, 0.032), (1.355, half * 0.95, 0.036), (1.300, half, 0.036), (heroine.TOP_HEM, half * 0.88, 0.030)], min(dip, 0.030), min(point, 0.040), art=FILIGREE)
+        ruby(g, lod, chest, 1.300, 0.052)
+        return
     for k, (high, low) in enumerate(((waist + 0.150, waist + 0.092), (waist + 0.100, waist + 0.030))):
         ease = 0.034 - 0.004 * k
         grid = plate(g, lod, f"waistplate{k}", chest, [(high, 1.30, ease), ((high + low) / 2, 1.34, ease + 0.002), (low, 1.36, ease + 0.004)], 0.022, 0.022, keel=0.006)
@@ -92,14 +100,19 @@ def harness(g, lod, fit, chest, dip=0.03, point=0.05, half=1.10):
 def vest(g, fit, armoured=False):
     """The sleeveless leather under the plates, long gloves with bracers, belts, a standing collar and rings on the bare arms."""
     ref = g.ref
-    under = fitted(ref, {"pelvis": [keep_above(0.93)], "spine": [fit.neck], "chest": [fit.neck], "neck": [fit.neck], "shoulder": [fit.neck],
+    open_cut = heroine.wears_open_cut(g)
+    if open_cut:
+        heroine.armoured_top(g, fit)
+        heroine.long_gloves(g)
+    under = None if open_cut else fitted(ref, {"pelvis": [keep_above(0.93)], "spine": [fit.neck], "chest": [fit.neck], "neck": [fit.neck], "shoulder": [fit.neck],
                          "upperarm": [across(ref, "upperarm_l", "forearm_l", ARM_OPENING)]}, lambda p, base: 0.014, snap=0.035)
     glove = fitted(ref, {"forearm": [across(ref, "forearm_l", "hand_l", 0.88, False)], "hand": []}, lambda p, base: 0.006, smooth=6)
     hips, _ = trunks(g)
     fore = Limb(ref, "forearm_l", "hand_l")
     for lod in LODS:
-        g.soft(lod, "vest", "LEATHER", reduced(under, DENSITY * fit.coat), TORSO + ("neck", "shoulder", "upperarm"))
-        g.soft(lod, "glove", "LEATHER", reduced(glove, DENSITY * 760), ("forearm", "hand"))
+        if not open_cut:
+            g.soft(lod, "vest", "LEATHER", reduced(under, DENSITY * fit.coat), TORSO + ("neck", "shoulder", "upperarm"))
+            g.soft(lod, "glove", "LEATHER", reduced(glove, DENSITY * 760), ("forearm", "hand"))
         g.soft(lod, "belt", "LEATHER", hips.band(lambda a: fit.waist, 0.060, 0.028), ("pelvis", "spine"))
         if armoured:
             g.rigid(lod, "gauntlet_plate", "METAL", fore.tube([(0.20, 0.014), (0.22, 0.040), (0.50, 0.030), (0.90, 0.020), (0.92, 0.010)]), "forearm")
@@ -107,7 +120,7 @@ def vest(g, fit, armoured=False):
             g.soft(lod, "gauntlet", "LEATHER", both(fore.tube([(0.30, 0.016), (0.34, 0.026), (0.84, 0.020), (0.87, 0.012)])), ("forearm",))
         if lod == 2:
             continue
-        arm_rings(g, lod)
+        heroine.arm_rings(g, lod)
         g.soft(lod, "cuff", "TRIM", both(fore.band(0.90, 0.030, 0.019)), ("forearm",))
         if armoured:
             g.rigid(lod, "gauntlet_edge", "TRIM", fore.band(0.22, 0.026, 0.040), "forearm")
@@ -116,12 +129,6 @@ def vest(g, fit, armoured=False):
         g.rigid(lod, "bracer_rim", "TRIM", rim(bracer, 0.009, fore.outward), "forearm")
         g.rigid(lod, "bracer_seam", "GLOW", embroidery(bracer, [[(0.5, 0.18), (0.5, 0.5), (0.5, 0.84)]], 0.008, fore.outward, ART_LIFT), "forearm")
         pattern.collar(g, lod, fit)
-
-
-def arm_rings(g, lod):
-    upper = Limb(g.ref, "upperarm_l", "forearm_l")
-    g.soft(lod, "arm_ring", "TRIM", both(merge(upper.band(0.50, 0.012, 0.008), upper.band(0.60, 0.012, 0.008))), ("upperarm",))
-    g.soft(lod, "arm_wrap", "LEATHER", both(upper.band(0.55, 0.030, 0.005)), ("upperarm",))
 
 
 def slung_belt(g, lod, fit, hips):
@@ -177,12 +184,19 @@ def bollwerk_coat(g, fit):
     vest(g, fit, armoured=True)
     hips, chest = trunks(g)
     waist = fit.waist
+    open_cut = heroine.wears_open_cut(g)
+    back_low = heroine.TOP_HEM if open_cut else waist + 0.035
+    ribs = 1.32 if open_cut else 1.30
     for lod in LODS:
-        plate(g, lod, "spineplate", chest, [(1.430, 0.62, 0.034), (1.30, 0.98, 0.040), (waist + 0.035, 0.90, 0.034)], 0.02, middle=math.pi, keel=0.006)
-        belly = plate(g, lod, "bellyplate", chest, [(1.150, 1.10, 0.044), (1.100, 1.08, 0.044), (waist + 0.035, 1.05, 0.040)], 0.0, 0.012)
-        seam(g, lod, "bellyseam", belly, SEAM_CHEVRON, chest, 0.010)
-        plate(g, lod, "warplate", chest, [(1.430, 0.62, 0.046), (1.350, 1.02, 0.056), (1.250, 1.16, 0.060), (1.150, 1.00, 0.052)], 0.02, 0.06, keel=0.020, art=FILIGREE)
-        ruby(g, lod, chest, 1.262, 0.084)
+        plate(g, lod, "spineplate", chest, [(1.430, 0.62, 0.034), (ribs, 0.98, 0.040), (back_low, 0.90, 0.034)], 0.02, middle=math.pi, keel=0.006)
+        if open_cut:
+            plate(g, lod, "warplate", chest, [(1.415, 0.70, 0.036), (1.355, 1.06, 0.042), (1.300, 1.14, 0.042), (heroine.TOP_HEM, 1.00, 0.034)], 0.03, 0.045, keel=0.014, art=FILIGREE)
+            ruby(g, lod, chest, 1.300, 0.062)
+        else:
+            belly = plate(g, lod, "bellyplate", chest, [(1.150, 1.10, 0.044), (1.100, 1.08, 0.044), (waist + 0.035, 1.05, 0.040)], 0.0, 0.012)
+            seam(g, lod, "bellyseam", belly, SEAM_CHEVRON, chest, 0.010)
+            plate(g, lod, "warplate", chest, [(1.430, 0.62, 0.046), (1.350, 1.02, 0.056), (1.250, 1.16, 0.060), (1.150, 1.00, 0.052)], 0.02, 0.06, keel=0.020, art=FILIGREE)
+            ruby(g, lod, chest, 1.262, 0.084)
         classes.hip_plates(g, lod, fit, hips)
         classes.cape(g, lod, chest)
         torn_strips(g, lod, "long_cloth", "CLOTH", hips, waist - 0.02, [(0.30, 0.95, 0.52, 0.36, -0.022), (-0.95, -0.30, 0.36, 0.52, -0.022)], "TRIM")
@@ -287,7 +301,7 @@ def greaves(g, fit):
     """Trousers under engraved thigh plates."""
     classes.bollwerk_greaves(g, fit)
     thigh = Limb(g.ref, "thigh_l", "shin_l")
-    cuisse = thigh.plate_grid([(0.42, 0.034, -0.9, 1.7), (0.62, 0.038, -1.0, 1.8), (0.86, 0.034, -0.9, 1.6)], 0.012)
+    cuisse = thigh.plate_grid(classes.cuisse_stations(g, 0.034), 0.012)
     for lod in (0, 1):
         g.rigid(lod, "cuisse_rim", "TRIM", rim(cuisse, 0.010, thigh.outward), "thigh")
         g.rigid(lod, "cuisse_seam", "GLOW", embroidery(cuisse, [[(0.5, 0.20), (0.5, 0.50), (0.5, 0.82)]], 0.008, thigh.outward, 0.004), "thigh")

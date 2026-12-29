@@ -51,6 +51,7 @@ class Body:
         self.vertices, self.uvs, self.faces = uw.load_obj(path)
         weld, inverse = fit.welded(self.vertices)
         welded_faces = inverse[self.faces]
+        self.arm = uw.upper_arm(path)
         self.normals = fit.vertex_normals(self.vertices[weld], welded_faces)[inverse]
 
 
@@ -75,15 +76,16 @@ def bust_fade(vertices, gender):
     return fade
 
 
-def garment_fade(vertices, patterns):
+def garment_fade(vertices, patterns, arm):
     marks = uw.landmarks(vertices)
-    distance = np.min([getattr(uw, name)(vertices, marks) for name in patterns], axis=0)
+    shapes = {**{name: getattr(uw, name) for name in patterns}, "feminine_top": lambda p, m: uw.feminine_top(p, m, arm)}
+    distance = np.min([shapes[name](vertices, marks) for name in patterns], axis=0)
     covered = 1 - np.clip(distance / GARMENT_FADE, 0, 1)
     return 1 - (1 - GARMENT_RELIEF) * covered
 
 
 def texel_attributes(body, gender, garments):
-    fade = bust_fade(body.vertices, gender) * garment_fade(body.vertices, garments)
+    fade = bust_fade(body.vertices, gender) * garment_fade(body.vertices, garments, body.arm)
     attributes = np.concatenate([body.vertices, body.normals, fade[:, None]], 1)
     texel = np.zeros((SIZE, SIZE, attributes.shape[1]))
     island = np.zeros((SIZE, SIZE), dtype=bool)

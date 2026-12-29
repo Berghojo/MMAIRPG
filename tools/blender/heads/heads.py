@@ -14,6 +14,7 @@ sys.path[:0] = [HERE, os.path.dirname(HERE)]
 
 import numpy as np  # noqa: E402
 
+import borrowed_heads as b  # noqa: E402
 import carved as c  # noqa: E402
 import carved_automatons as a  # noqa: E402
 import carved_dwarves as d  # noqa: E402
@@ -21,10 +22,11 @@ import carved_faces as f  # noqa: E402
 import carved_ratfolk as r  # noqa: E402
 import carved_styles as s  # noqa: E402
 import civil  # noqa: E402
+import elf_circlet_hair  # noqa: E402
 import imported_hair as i  # noqa: E402
 
 OUTPUT = os.path.join(HERE, "..", "..", "..", "assets", "models", "heads")
-SKIN, TRIM, METAL, EYES, HAIR, FLESH, LIPS = 0, 5, 4, 6, 8, 9, 10
+SKIN, TRIM, METAL, EYES, GLOW, HAIR, FLESH, LIPS = 0, 5, 4, 6, 7, 8, 9, 10
 FIXED, FACE, BEARD, EYE, TAIL, UPPER_LID, LOWER_LID, MOUTH = range(8)
 BODY_SEAM = -38.0
 SKIN_TRIANGLES = (32000, 2600, 420)
@@ -39,12 +41,12 @@ LID_SHADE = (71.0, 127.0)
 HUMAN_IRIS, RAT_IRIS = 0.80, 0.74
 
 HEADS = {
-    "human_f": dict(chin=82, skin=c.human_woman, paint=c.paint_human_woman, eye=((35, 44, -50), 17.5), lids=c.WOMAN_LIDS, mouth=(-33, 26)),
-    "human_m": dict(chin=94, skin=c.human_man, paint=c.paint_human_man, eye=((35, 42, -50), 17.0), lids=c.MAN_LIDS, mouth=(-35, 28)),
-    "elf_f": dict(chin=87, skin=c.elf_woman, paint=c.paint_elf_woman, eye=((35, 45, -50), 17.5), lids=c.ELF_WOMAN_LIDS, mouth=(-33, 23)),
-    "elf_m": dict(chin=98, skin=c.elf_man, paint=c.paint_elf_man, eye=((35, 44, -50), 17.0), lids=c.ELF_MAN_LIDS, mouth=(-35, 26)),
-    "dwarf_f": dict(chin=79, skin=d.dwarf_woman, paint=d.paint_dwarf_woman, eye=d.WOMAN_EYE, lids=d.WOMAN_LIDS, mouth=(-33.5, 27)),
-    "dwarf_m": dict(chin=87, skin=d.dwarf_man, paint=d.paint_dwarf_man, eye=d.MAN_EYE, lids=d.MAN_LIDS, mouth=(-36, 27), parts=[(HAIR, FACE, d.bushy_brows)]),
+    "human_f": dict(chin=b.HUMAN_WOMAN.chin(), look=b.HUMAN_WOMAN, skin=c.human_woman, paint=c.paint_human_woman, eye=b.HUMAN_WOMAN.ball(), lids=c.WOMAN_LIDS, mouth=b.HUMAN_WOMAN.mouth()),
+    "human_m": dict(chin=b.HUMAN_MAN.chin(), look=b.HUMAN_MAN, skin=c.human_man, paint=c.paint_human_man, eye=b.HUMAN_MAN.ball(), lids=c.MAN_LIDS, mouth=b.HUMAN_MAN.mouth()),
+    "elf_f": dict(chin=b.ELF_WOMAN.chin(), look=b.ELF_WOMAN, skin=c.elf_woman, paint=c.paint_elf_woman, eye=b.ELF_WOMAN.ball(), lids=c.ELF_WOMAN_LIDS, mouth=b.ELF_WOMAN.mouth()),
+    "elf_m": dict(chin=b.ELF_MAN.chin(), look=b.ELF_MAN, skin=c.elf_man, paint=c.paint_elf_man, eye=b.ELF_MAN.ball(), lids=c.ELF_MAN_LIDS, mouth=b.ELF_MAN.mouth()),
+    "dwarf_f": dict(chin=b.DWARF_WOMAN.chin(), look=b.DWARF_WOMAN, skin=d.dwarf_woman, paint=d.paint_dwarf_woman, eye=b.DWARF_WOMAN.ball(), lids=d.WOMAN_LIDS, mouth=b.DWARF_WOMAN.mouth()),
+    "dwarf_m": dict(chin=b.DWARF_MAN.chin(), look=b.DWARF_MAN, skin=d.dwarf_man, paint=d.paint_dwarf_man, eye=b.DWARF_MAN.ball(), lids=d.MAN_LIDS, mouth=b.DWARF_MAN.mouth(), parts=[(HAIR, FACE, d.bushy_brows)]),
     "rat_f": dict(chin=36, skin=r.rat_woman, paint=r.paint_rat_woman, eye=r.EYE, lids=r.WOMAN_LIDS, mouth=(-19, 26), iris=RAT_IRIS, on_body=False,
                   parts=[(FLESH, FIXED, r.pink_parts), (FLESH, FIXED, r.nose_tip), (LIPS, FIXED, r.teeth), (LIPS, FIXED, r.whiskers)]),
     "rat_m": dict(chin=36, skin=r.rat_man, paint=r.paint_rat_man, eye=r.EYE, lids=r.MAN_LIDS, mouth=(-19, 26), iris=RAT_IRIS, on_body=False,
@@ -55,7 +57,7 @@ HEADS = {
 HAIRSTYLES = {
     "hair_high_tail": [(HAIR, TAIL, c.hair_ponytail_high)],
     "hair_combed_back": [(HAIR, FIXED, c.hair_combed_back)],
-    "hair_half_up": [(HAIR, TAIL, c.hair_half_up)],
+    "hair_half_up": [(HAIR, TAIL, elf_circlet_hair.hair), (METAL, FIXED, elf_circlet_hair.circlet), (GLOW, FIXED, elf_circlet_hair.stone)],
     "hair_long_swept": [(HAIR, TAIL, c.hair_long_swept)],
     "hair_parted_braids": [(HAIR, TAIL, d.hair_parted_braids), (TRIM, TAIL, d.rings_woman)],
     "hair_slicked_mane": [(HAIR, TAIL, d.hair_slicked_mane)],
@@ -64,7 +66,7 @@ HAIRSTYLES = {
     "hair_bob": [(HAIR, FIXED, s.hair_bob)],
     "hair_bun": [(HAIR, FIXED, s.hair_bun)],
     "hair_crest": [(HAIR, FIXED, s.hair_crest)],
-    "hair_loose": [(HAIR, TAIL, s.hair_loose)],
+    "hair_loose": [(HAIR, TAIL, elf_circlet_hair.hair)],
     "hair_tousled": [(HAIR, FIXED, i.tousled)],
     "hair_tousled_hat": [(HAIR, FIXED, i.tousled_under_hat)],
     "beard_goatee": [(HAIR, BEARD, s.beard_goatee)],
@@ -156,10 +158,6 @@ def surface(clay, points):
 
 
 WIDER = 1.10
-"""How far nose base, mouth and chin of the sheets lie below the carved ones (mm), with the nose base's height."""
-LONGER = {"human_f": (-12, -3, 1.5, 0), "human_m": (-14, 0, 3.5, -2), "elf_f": (-12, -2, 3.5, 0), "elf_m": (-13, 0, 4, -6),
-          "dwarf_f": (-13, -3, 0, 1), "dwarf_m": (-17, -3, 1, 0)}
-LONGER.update({name: LONGER[head["base"]] for name, head in FACES.items() if head["base"] in LONGER})
 VOLUME, SMOOTH_VOLUME = 0.7, 0.25
 FULLEST = 20.0
 
@@ -170,15 +168,14 @@ class Proportion:
     def __init__(self, name):
         self.skull = None
         if name.startswith("hair"):
-            self.skull = civil.skull_of(name) or (d.SKULL if name in ("hair_parted_braids", "hair_slicked_mane") else c.ELF_SKULL if name in ("hair_half_up", "hair_long_swept") else c.HUMAN_SKULL)
+            self.skull = civil.skull_of(name) or (d.SKULL if name in ("hair_parted_braids", "hair_slicked_mane") else c.ELF_SKULL if name in ("hair_half_up", "hair_loose", "hair_long_swept") else c.HUMAN_SKULL)
             self.rows = ((0, 0), (1, 0))
             self.volume = 0.0 if name in IMPORTED else SMOOTH_VOLUME if name in ("hair_combed_back", "hair_long_swept", "hair_slicked_mane") or name.removesuffix("_hat") in civil.SMOOTH else VOLUME
             return
         name = {"beard_braided": "dwarf_m"}.get(name, name)
         name = "human_m" if name.startswith("beard") else name
         self.head = f.measured(HEADS[name])
-        nose, *drop = LONGER[name]
-        self.rows = ((-self.head["chin"], -drop[2]), (self.head["mouth"][0], -drop[1]), (nose, -drop[0]), (14, 0), (15, 0))
+        self.rows = ((0, 0), (1, 0))
 
     def __call__(self, points):
         if self.skull is not None:
@@ -236,9 +233,16 @@ def lip_line(head, x):
     return np.interp(np.abs(x), (0, 10, corner_x), (middle, middle, corner_y))
 
 
+def seam_chin(head):
+    """Where the line of the neck seam starts below the face (HeadPlacement::chin)."""
+    if "look" not in head:
+        return head["chin"]
+    return head["chin"] + b.SEAM_BELOW_CHIN + (b.SHORTER_CHIN if head["look"].gentle else 0.0)
+
+
 def above_jaw_line(head, points):
     """Height over the line from chin to ear, as HeadPlacement::aboveJawLine."""
-    return points[:, 1] + head["chin"] - (head["chin"] - 20) / 106 * (-points[:, 2] - 22)
+    return points[:, 1] + seam_chin(head) - (seam_chin(head) - 20) / 106 * (-points[:, 2] - 22)
 
 
 def jaw_share(head, points):
@@ -263,9 +267,9 @@ def cut_open(head, points, faces, mouth):
     edit = bmesh.new()
     edit.from_mesh(mesh)
     everything = lambda: [*edit.verts, *edit.edges, *edit.faces]
-    slope = (head["chin"] - 20) / 106
+    slope = (seam_chin(head) - 20) / 106
     if head.get("on_body", True):
-        bmesh.ops.bisect_plane(edit, geom=everything(), plane_co=(0, BODY_SEAM - head["chin"] - 22 * slope, 0), plane_no=(0, -1, -slope), clear_outer=True)
+        bmesh.ops.bisect_plane(edit, geom=everything(), plane_co=(0, BODY_SEAM - seam_chin(head) - 22 * slope, 0), plane_no=(0, -1, -slope), clear_outer=True)
     if mouth:
         half = head["mouth"][1]
         near = lambda v: abs(v.co.x) < half + 6 and v.co.z > -44 and abs(v.co.y - head["mouth"][0]) < 14
@@ -351,7 +355,7 @@ def mouth_part(head):
         for ring in range(rings - 1):
             for k in range(spokes):
                 faces += [(at(ring, k), at(ring + 1, k), at(ring + 1, k + 1)), (at(ring, k), at(ring + 1, k + 1), at(ring, k + 1))]
-        points = way * (half * 0.86, 13, 15) + (0, y - 6, -38)
+        points = way * (half * 0.86, 10, 12) + (0, y - 4, -41)
         part += packed(points, way, np.full((len(points), 2), (2.995, 0.5)), np.zeros(len(points)), np.array(faces), warp=skin_warp(head))
     return part
 
@@ -417,14 +421,10 @@ def eye_part(eye, iris, warp=None):
     return out
 
 
-def chin_depth(head):
-    return -SHEET_PROPORTIONS(np.array([(0.0, -head["chin"], -22.0)]))[0, 1] if SHEET_PROPORTIONS else head["chin"]
-
-
 def face_measures(head):
     """Eye opening as angles seen from the eyeball, jaw, mouth and brow: what the living face moves around."""
     if "lids" not in head:
-        return [0.0] * 17 + [chin_depth(head)]
+        return [0.0] * 17 + [seam_chin(head)]
     (x, y, z), radius = head["eye"]
     upper, lower = head["lids"]
     angle = lambda v: math.asin(max(-0.97, min(0.97, v / radius)))
@@ -434,7 +434,7 @@ def face_measures(head):
     if SHEET_PROPORTIONS:
         x, mouth_half = x * WIDER, mouth_half * WIDER
         mouth_y = SHEET_PROPORTIONS(np.array([(0.0, mouth_y, -22.0)]))[0, 1]
-    return [1.0, x, y, z, radius, (inner + outer) / 2, (outer - inner) / 2, top, bottom, 4.0, -112.0, mouth_y, -14.0, mouth_half, 34.0, y + 17.0, -20.0, chin_depth(head)]
+    return [1.0, x, y, z, radius, (inner + outer) / 2, (outer - inner) / 2, top, bottom, 4.0, -112.0, mouth_y, -14.0, mouth_half, 34.0, y + 17.0, -20.0, seam_chin(head)]
 
 
 def write(name, measures, parts):
@@ -465,7 +465,7 @@ def export_head(name):
     canvas = FrontPaint() if painted else None
 
     def on_canvas(points):
-        uv = canvas.uv(points)
+        uv = head["look"].canvas_place(canvas, points) if "look" in head else canvas.uv(points)
         if "shape" in head and head["shape"].ratfolk:
             uv[:, 1] = np.where(points[:, 2] < BACK, np.clip((points[:, 1] - LOW) / (HIGH - LOW), 0, 1), uv[:, 1])
         return np.stack([2 + 2 * layer + left + width * uv[:, 0], 1 - uv[:, 1]], axis=1)
@@ -497,9 +497,11 @@ def painted_canvas(name, size):
     """rgb: skin multiplier x 0.5 (sRGB coded), a: brows."""
     from PIL import Image
     canvas = HEADS[name]["paint"]()
+    canvas.lay_toned_brows()
     if not name.startswith("rat"):
         man = "_m" in name
-        canvas.deepen(HEADS[name]["eye"][0][1], HEADS[name]["chin"], 1.75 if man else 1.25)
+        canvas.deepen(HEADS[name]["eye"][0][1], -HEADS[name]["look"].painted[0], 0.8 if man else 0.30)
+        canvas.clear_edge()
     canvas.tint(canvas.shape([(66, 122), (76, 122), (76, 131), (66, 131)], 0.3), (0.74, 0.60, 0.56))
     colour = np.clip(canvas.colour * 0.5, 0, 1) ** (1 / 2.2)
     layer = np.dstack([colour, np.clip(canvas.hair, 0, 1)])

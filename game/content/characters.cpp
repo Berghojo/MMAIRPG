@@ -1369,7 +1369,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Choppy));
             st(SC::FacialHair, int(FacialHair::Stubble));
             wear({IT_GUNNER_HAT, IT_MARKSMAN_COAT, IT_MARKSMAN_TROUSERS, IT_MARKSMAN_BOOTS, IT_MARKSMAN_PAULDRONS, IT_RIFLE});
-            col(C_SKIN, 4), col(C_HAIR, UMBER_HAIR), col(C_EYES, 4), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, STRAP_BROWN), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 4), col(C_HAIR, UMBER_HAIR), col(C_EYES, ICE_BLUE_EYES), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, STRAP_BROWN), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Gunslinger:
@@ -1381,7 +1381,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, 0);
             st(SC::Hair, int(Hair::Bob));
             wear({IT_GUNNER_HAT, IT_MARKSMAN_COAT, IT_MARKSMAN_TROUSERS, IT_MARKSMAN_BOOTS, IT_MARKSMAN_PAULDRONS, IT_RIFLE});
-            col(C_SKIN, 4), col(C_HAIR, UMBER_HAIR), col(C_EYES, 4), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, STRAP_BROWN), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 4), col(C_HAIR, UMBER_HAIR), col(C_EYES, VIOLET_EYES), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, STRAP_BROWN), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Vanguard:
@@ -1392,7 +1392,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Choppy));
             st(SC::FacialHair, int(FacialHair::ShortBeard));
             wear({IT_VALKYRIE_CIRCLET, IT_BULWARK_COAT, IT_BULWARK_TROUSERS, IT_BULWARK_BOOTS, IT_BULWARK_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, RAGGED_GREY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, ICE_BLUE_EYES), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, RAGGED_GREY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Shieldmaiden:
@@ -1404,7 +1404,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Tied));
             wear({IT_VALKYRIE_CIRCLET, IT_BULWARK_COAT, IT_BULWARK_TROUSERS, IT_BULWARK_BOOTS, IT_BULWARK_PAULDRONS, IT_HAMMER, IT_TOWER_SHIELD});
-            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 1), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, VIOLET_EYES), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, DARK_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Mender:
@@ -1416,7 +1416,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Tied));
             wear({IT_GOGGLES, IT_MEDIC_COAT, IT_MEDIC_TROUSERS, IT_MEDIC_BOOTS, IT_MEDIC_PAULDRONS, IT_LANTERN_STAFF});
-            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, 2), col(C_CLOTH, CREAM_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 1), col(C_HAIR, 2), col(C_EYES, EMERALD_EYES), col(C_CLOTH, CREAM_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Surgeon:
@@ -1427,7 +1427,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Choppy));
             st(SC::FacialHair, int(FacialHair::ShortBeard));
             wear({IT_GOGGLES, IT_MEDIC_COAT, IT_MEDIC_TROUSERS, IT_MEDIC_BOOTS, IT_MEDIC_PAULDRONS, IT_LANTERN_STAFF});
-            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, CREAM_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, TURQUOISE_EYES), col(C_CLOTH, CREAM_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, WORN_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Striker:
@@ -1439,7 +1439,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Tied));
             wear({IT_HOOD, IT_SHADE_COAT, IT_SHADE_TROUSERS, IT_SHADE_BOOTS, IT_SHADE_PAULDRONS, IT_CLEAVER, IT_OFF_CLEAVER});
-            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, BRIGHT_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, ICE_BLUE_EYES), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, BRIGHT_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Reaver:
@@ -1450,7 +1450,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Choppy));
             st(SC::FacialHair, int(FacialHair::Stubble));
             wear({IT_ASSASSIN_HOOD, IT_SHADE_COAT, IT_SHADE_TROUSERS, IT_SHADE_BOOTS, IT_SHADE_PAULDRONS, IT_CLEAVER, IT_OFF_CLEAVER});
-            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 1), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, BRIGHT_STEEL), col(C_TRIM, 0),
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, GOLDEN_EYES), col(C_CLOTH, CHARCOAL_CLOTH), col(C_CLOTH2, BURGUNDY_CLOTH), col(C_LEATHER, DARK_LEATHER), col(C_METAL, BRIGHT_STEEL), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AMBER);
             break;
         case Archetype::Wanderer:
@@ -1461,7 +1461,7 @@ Appearance archetypeAppearance(Archetype a) {
             st(SC::Hair, int(Hair::Tied));
             st(SC::FacialHair, int(FacialHair::Stubble));
             wear({IT_SICKLE_HELM, IT_SICKLE_COAT, IT_SICKLE_TROUSERS, IT_SICKLE_BOOTS, IT_SICKLE_PAULDRONS, IT_GREAT_KATANA});
-            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, 4), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, ROBE_CLOTH), col(C_LEATHER, PLUM_LEATHER), col(C_METAL, INDIGO_LACQUER), col(C_TRIM, 0),
+            col(C_SKIN, 3), col(C_HAIR, 0), col(C_EYES, VIOLET_EYES), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, ROBE_CLOTH), col(C_LEATHER, PLUM_LEATHER), col(C_METAL, INDIGO_LACQUER), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Duellist:
@@ -1473,7 +1473,7 @@ Appearance archetypeAppearance(Archetype a) {
             col(C_LIPS, NATURAL_ROSE_LIPS);
             st(SC::Hair, int(Hair::Tied));
             wear({IT_SICKLE_HELM, IT_SICKLE_COAT, IT_SICKLE_TROUSERS, IT_SICKLE_BOOTS, IT_SICKLE_PAULDRONS, IT_GREAT_KATANA});
-            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, 2), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, ROBE_CLOTH), col(C_LEATHER, PLUM_LEATHER), col(C_METAL, INDIGO_LACQUER), col(C_TRIM, 0),
+            col(C_SKIN, 2), col(C_HAIR, 0), col(C_EYES, ICE_BLUE_EYES), col(C_CLOTH, BURGUNDY_CLOTH), col(C_CLOTH2, ROBE_CLOTH), col(C_LEATHER, PLUM_LEATHER), col(C_METAL, INDIGO_LACQUER), col(C_TRIM, 0),
                 col(C_GLOW, GLOW_AETHER);
             break;
         case Archetype::Scrapper:  // starved scavenger: rags, a crude piston arm, gas mask, glowing oculars
