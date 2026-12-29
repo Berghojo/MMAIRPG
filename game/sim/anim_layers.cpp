@@ -95,7 +95,7 @@ std::array<OffhandAnimProfile, size_t(Offhand::Count)> OFFHANDS = {{
     {"keine", 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false, false, {}},
     {"Schutzschild", 0.45f, 0.45f, 0.10f, 0.95f, 1.0f, false, true, {-0.7f, -0.58f, 0.0f, 0.0f, 0.0f}},
     {"Hackmesser", 0.0f, 0.15f, 0.42f, 0.45f, 0.0f, true, false, {-1.62f, -0.08f, 1.8f, 0.0f, 0.0f}},
-    {"Turmschild", 0.65f, 0.25f, 0.16f, 0.35f, 1.0f, false, true, {-0.8f, -0.7f, 0.0f, 0.0f, 0.0f}},
+    {"Turmschild", 0.65f, 0.25f, 0.16f, 0.35f, 0.8f, false, true, {-0.8f, -0.7f, 0.0f, 0.0f, 0.0f}},
 }};
 static_assert(OFFHANDS.size() == size_t(Offhand::Count), "one OffhandAnimProfile row per game::Offhand");
 }

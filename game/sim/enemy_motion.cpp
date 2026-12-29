@@ -18,7 +18,7 @@ using namespace mm;
 namespace {
 constexpr float RADIANS = PI / 180.0f, WIDEST_DEGREES = 360.0f, WIDEST_METRES = 1.5f, SHORTEST_LOOP = 0.5f, LONGEST_LOOP = 20.0f;
 constexpr float FADE_IN = 0.16f, FADE_OUT = 0.34f, LEGS_FREE_DROP = 0.30f, LANDING_SECONDS = 0.12f;
-constexpr float STANDING_SPEED = 0.1f, WALKING_SPEED = 0.9f, LAYER_FADE = 0.2f, SAME_MOMENT = 1e-3f, GOLDEN = 0.618034f;
+constexpr float STANDING_SPEED = 0.1f, WALKING_SPEED = 0.9f, LAYER_FADE = 0.2f, SAME_MOMENT = 1e-3f, BLOW_GATHERS = 0.35f, CALM_LATENESS = 2.0f, GOLDEN = 0.618034f;
 
 enum class Unit : uint8_t { Unused, Degrees, Metres, Share };
 
@@ -120,6 +120,22 @@ float wholeRounds(float rounds) { return rounds - std::floor(rounds); }
 
 void add(RestingShift& sum, const PartShift& shift, size_t part, float weight) {
     for (size_t i = 0; i < MOTION_NUMBERS; ++i) sum.parts[part][i] += weight * shift[i];
+}
+
+float lateSeconds(MotionPart part) {
+    switch (part) {
+        case MotionPart::Head: return 0.08f;
+        case MotionPart::RightArm: return 0.06f;
+        case MotionPart::LeftArm: return 0.13f;
+        case MotionPart::Front: return 0.07f;
+        default: return 0.0f;
+    }
+}
+
+float lateBy(const EnemyClip& clip, MotionPart part, float seconds) {
+    const SkillAnimTiming& timing = skillAnimTiming(clip.anim);
+    const float awayFromBlow = clip.blow ? smoothRange(0.0f, BLOW_GATHERS, std::abs(seconds - timing.release)) : 1.0f;
+    return lateSeconds(part) * awayFromBlow * smoothRange(0.0f, BLOW_GATHERS, std::min(seconds, timing.length - seconds));
 }
 
 float legsFree(const SkillPose& pose, const EnemyClip& clip, const SkillAnimTiming& timing, float seconds) {
@@ -235,8 +251,8 @@ SkillPose clipPose(const EnemyClip& clip, float seconds) {
     SkillPose pose;
     const SkillAnimTiming& timing = skillAnimTiming(clip.anim);
     if (seconds < 0 || seconds > timing.length) return pose;
-    const PartShift torso = shiftDuring(clip, MotionPart::Torso, seconds), head = shiftDuring(clip, MotionPart::Head, seconds);
-    const PartShift right = shiftDuring(clip, MotionPart::RightArm, seconds), left = shiftDuring(clip, MotionPart::LeftArm, seconds);
+    const auto loose = [&](MotionPart part) { return shiftDuring(clip, part, seconds - lateBy(clip, part, seconds)); };
+    const PartShift torso = loose(MotionPart::Torso), head = loose(MotionPart::Head), right = loose(MotionPart::RightArm), left = loose(MotionPart::LeftArm);
     const PartShift stand = shiftDuring(clip, MotionPart::Stand, seconds), legs = shiftDuring(clip, MotionPart::Legs, seconds);
     const float held = bump(0.0f, FADE_IN, timing.length - std::min(FADE_OUT, 0.5f * (timing.length - timing.release)), timing.length, seconds);
     pose.weight = held;
@@ -267,12 +283,14 @@ RestingShift restingShift(const EnemyMotions& motions, const CharacterState& sta
     const EnemyClip* clip = clipOf(state);
     const EnemyClip* death = deathOf(&motions, state);
     const float hitTime = state.action == Action::Hit ? state.actionTime / animActionLength(state) : 1.0f;
+    const PartShift headShift = clip ? shiftDuring(*clip, MotionPart::Head, state.actionTime - lateBy(*clip, MotionPart::Head, state.actionTime)) : PartShift{};
     for (size_t part = 0; part < MOTION_PARTS; ++part) {
-        add(sum, shiftInLoop(motions.idle, MotionPart(part), round), part, still * free);
+        const float late = CALM_LATENESS * lateSeconds(MotionPart(part));
+        add(sum, shiftInLoop(motions.idle, MotionPart(part), round - late / motions.idle.seconds), part, still * free);
         add(sum, shiftInLoop(motions.walk, MotionPart(part), step), part, (1.0f - still) * free);
         if (death) add(sum, shiftOnce(*death, MotionPart(part), state.actionTime / death->seconds), part, 1.0f);
         if (hitTime < 1.0f) add(sum, shiftInLoop(motions.hit, MotionPart(part), hitTime), part, bump(0.0f, 0.08f, 0.6f, 1.0f, hitTime));
-        if (clip && MotionPart(part) == MotionPart::Head) add(sum, {0, shiftDuring(*clip, MotionPart::Head, state.actionTime)[1], shiftDuring(*clip, MotionPart::Head, state.actionTime)[2]}, part, 1.0f);
+        if (clip && MotionPart(part) == MotionPart::Head) add(sum, {0, headShift[1], headShift[2]}, part, 1.0f);
     }
     return sum;
 }

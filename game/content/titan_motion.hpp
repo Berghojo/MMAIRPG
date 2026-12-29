@@ -57,6 +57,8 @@ TitanClips readTitanClips(const mm::JsonVal& root, const std::string& where, con
 TitanClips loadTitanClips(const std::string& directory, const ColossalDef& titan, std::vector<std::string>& problems);
 
 PieceShift shiftAt(const MotionTrack& track, float at);
+/** The same track inside its clip: outer pieces come a little after the body, catch up at every blow and shudder after it. */
+PieceShift looseShiftAt(const TitanClip& clip, const MotionTrack& track, bool body, float at);
 mm::Mat4 shifted(const PieceShift& shift);
 
 class TitanMotion {

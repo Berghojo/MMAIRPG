@@ -8,6 +8,7 @@
 #include "game/sim/enemy_anim.hpp"
 #include "game/sim/classes.hpp"  // AttackStyle (SIM -> ANIM)
 #include "game/sim/dungeon.hpp"
+#include "game/sim/loose_body.hpp"
 
 namespace game {
 
@@ -100,6 +101,7 @@ struct AnimDynamics {
     float clipTorsoW = 0.0f, clipTorsoWVel = 0.0f;
     std::array<float, 2> clipArmW{}, clipArmWVel{};
     float airClock = 0.0f, landClock = 10.0f, landFall = 0.0f;
+    FollowThrough follow;
 };
 
 struct EnemyClip;

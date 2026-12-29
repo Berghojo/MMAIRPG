@@ -36,6 +36,7 @@ constexpr float ORBIT_RATE = 0.55f, ORBIT_RATE_STEP = 0.16f, FLOURISH_TURNS = 1.
 constexpr float FLOAT_SWING = 0.026f, FLOAT_RATE = 1.7f;
 constexpr float LOOSE_METRES = 0.75f, LOOSE_HOP = 0.35f, LOOSE_TIPPED = 1.35f, LOOSE_SPREAD = 2.4f, LOOSE_RADIUS = 0.07f, THINNEST = 0.004f, HOVER_FALLS_BY = 0.3f;
 constexpr float HOVER_SWING = 0.035f, HOVER_RATE = 1.4f;
+constexpr float ARMLESS_LIFE = 4.0f, ARMLESS_BREATH = 0.012f, ARMLESS_BREATH_RATE = 2.4f;
 constexpr float CORE_SWING = 0.055f, CORE_LEAN = 0.22f, CORE_FALLEN_HEIGHT = 0.36f, CORE_TIPPED = 0.95f;
 
 Quat rx(float a) { return Quat::axisAngle({1, 0, 0}, a); }
@@ -309,6 +310,11 @@ WalkerPose walkerPose(const CharacterState& state, const RestingShift& moved, bo
         p.shift = {0, -0.33f * fall, 0};
         p.roll = 0.30f * fall, p.pitch = 0.12f * fall;
         p.splay = 0.32f * fall;
+    }
+    if (state.action != Action::Death) {
+        const BodyLife life = heldPoseLife(state.seed, state.time, ARMLESS_LIFE, 0.0f);
+        p.pitch += life.spinePitch, p.roll += life.spineRoll, p.yaw += life.chestYaw;
+        p.shift.y += ARMLESS_BREATH * std::sin(state.time * ARMLESS_BREATH_RATE + float(state.seed % 7));
     }
     return p;
 }
