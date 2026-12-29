@@ -549,6 +549,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         amount *= target.fx.guardFactor();
         if (target.fx.parryTime <= 0) raiseWarded(target, attackerId);
     }
+    if (!scripted && !seeping) prickBack(target, attackerId);
     if (!scripted && !seeping) amount = softenedByPetal(target, attackerId, amount);
     if (target.enemy.barrier > 0 && (amount = barrierAbsorbs(target, amount, attackerId, mid)) <= 0) return;
     if (target.fx.shield > 0) {
@@ -564,6 +565,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     amount = booked;
     if (!scripted && gathersInCracks(target, attackerId, amount, mid)) return;
     amount = carriedAlone(target, amount);
+    if (!scripted && !seeping) feedCurrent(attackerId, target, amount);
     harm(attackerId, from, target, amount, stagger, critical);
 }
 
@@ -1423,6 +1425,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     updateFallenBlasts(dt);
     updateSplinters(dt);
     updateHurled(dt);
+    updateBulwarkElements(dt);
     updateBladeMoments(dt);
     updateDecoys(dt);
     updateSavedBodies();

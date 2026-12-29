@@ -92,6 +92,10 @@ AbilityVfx pictureOf(const AbilityTrigger& t) {
         case TriggerEffect::Sever: return AbilityVfx::CounterArc;
         case TriggerEffect::Petal:
         case TriggerEffect::Scatter: return AbilityVfx::Sparks;
+        case TriggerEffect::Polarize:
+        case TriggerEffect::Thorns: return AbilityVfx::Sparks;
+        case TriggerEffect::Current:
+        case TriggerEffect::Bristle: return AbilityVfx::Shockwave;
         case TriggerEffect::Erupt:
         case TriggerEffect::Consume:
         case TriggerEffect::Overheat:
@@ -670,6 +674,9 @@ const char* eventWords(TriggerEvent on) {
         case TriggerEvent::Gale: return "Entladen sich deine Boeen";
         case TriggerEvent::Severed: return "Oeffnen sich verborgene Schnitte";
         case TriggerEvent::PetalLost: return "Faengt eine Bluete einen Treffer ab";
+        case TriggerEvent::Clashed: return "Krachen Geladene zusammen";
+        case TriggerEvent::Undertow: return "Endet der Strom";
+        case TriggerEvent::ThornStruck: return "Sticht eine Dorne zurueck";
     }
     return "";
 }
@@ -795,6 +802,10 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
         case TriggerEffect::Petal: words += number(float(t.count)) + (t.count > 1 ? " Blueten" : " Bluete"); break;
         case TriggerEffect::Scatter: words += "alle Blueten fliegen auf Gegner, " + number(t.damage) + " Schaden je Treffer"; break;
         case TriggerEffect::Flash: words += "du blitzt hinter den Gegner"; break;
+        case TriggerEffect::Polarize: words += "laedt " + (t.count > 1 ? "bis zu " + number(float(t.count)) + " Gegner" : std::string("einen Gegner")) + " " + number(t.seconds) + " s auf, Zusammenprall mit je " + number(t.damage) + " Schaden bis " + number(t.radius) + " m Abstand"; break;
+        case TriggerEffect::Current: words += "ein Strom verbindet Gegner" + within() + " fuer " + number(t.seconds) + " s und reicht " + percent(t.amount) + " % jedes Treffers weiter"; break;
+        case TriggerEffect::Thorns: words += number(float(t.count)) + (t.count > 1 ? " Dornen" : " Dorne"); break;
+        case TriggerEffect::Bristle: words += "alle Dornen schiessen hinaus, mit je Dorne " + number(t.damage) + " Schaden" + within(); break;
         case TriggerEffect::Mark: words += (classOfAbility(def.look) == ClassId::Ronin ? "Dampfmal fuer " : "Mal fuer ") + number(t.seconds) + " s, der naechste Treffer zuendet es"; break;
     }
     if (t.stun > 0) words += ", betaeubt " + number(t.stun) + " s";

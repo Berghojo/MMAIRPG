@@ -104,6 +104,7 @@ struct Hurl {
 
 constexpr int MAX_GUSTS = 5, MAX_CUTS = 12, MAX_PETALS = 8;
 constexpr float GUST_HASTE = 0.03f, CALM_OPENS_CUTS = 0.9f, PETAL_SOFTENS = 0.35f;
+constexpr int MAX_THORNS = 10;
 
 struct SkillEffects {
     float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
@@ -224,6 +225,14 @@ struct SkillEffects {
     int petalSlot = 0;
     AbilityId petalFrom = AbilityId::None;
     AbilityBuild petalBuild;
+    float polarTime = 0, polarDamage = 0, polarRadius = 0;
+    int polarBy = 0, polarSlot = 0;
+    float currentTime = 0, currentShare = 0;
+    int currentBy = 0;
+    float undertowTime = 0, undertowCarried = 0, undertowShare = 0;
+    uint8_t undertowSlots = 0;
+    int thorns = 0, thornSlot = 0;
+    float thornTime = 0, thornGrow = 0;
 
     float ice() const { return frozenTime > 0 || stillTime > 0 ? 1.0f : 0.22f * float(frost); }
     float weakness() const { return venom >= VENOM_WEAKENS ? 1.0f - VENOM_WEAKNESS : 1.0f; }
@@ -827,6 +836,10 @@ enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Froze
     NaniteHop,  // the menders fly on from `from`
     CutsOpen,
     PetalGone,
+    Clash,
+    Ripple,
+    Undertow,
+    ThornStrike,
 };
 
 struct CombatEvent {
@@ -1483,6 +1496,37 @@ private:
     static void growPetals(Actor& a, const EvolvedMoment& m, int count);
     void scatterPetals(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     float softenedByPetal(Actor& target, int attacker, float amount);
+    struct Clash {
+        int first, second, by;
+        float damage;
+        int slot, otherSlot;
+        mm::Vec3 at;
+        float fuse;
+    };
+    struct Ripple {
+        int owner, attacker, victim;
+        float amount;
+        mm::Vec3 from;
+    };
+    struct Prick {
+        int hero, attacker;
+    };
+    bool wouldCharge(const Actor& owner, const EvolvedMoment& m) const;
+    void polarize(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void drawTogether(Actor& a, Actor& b);
+    void pairCharged();
+    void resolveClash(const Clash& c);
+    void answerClash(const Clash& c, int slot);
+    void layCurrent(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void feedCurrent(int attackerId, const Actor& target, float amount);
+    void updateRipples();
+    void endCurrent(int ownerId);
+    static void thornsGrow(Actor& a, const EvolvedMoment& m, int count);
+    void bristle(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void prickBack(Actor& target, int attackerId);
+    void updatePricks();
+    void tickBulwarkElements(Actor& a, float dt);
+    void updateBulwarkElements(float dt);
     void ventPressure(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     bool hopBehind(Actor& a, const Actor& o, mm::Vec3 comingFrom);
     void huntNext(Actor& a, const SkillDef& sk);
@@ -1999,6 +2043,10 @@ private:
     };
     std::vector<Splinter> splinters_, flyingSplinters_;
     std::vector<Crash> crashes_;
+    std::vector<Clash> clashes_, ringingClashes_;
+    std::vector<Ripple> ripples_, flowingRipples_;
+    std::vector<Prick> pricks_, stinging_;
+    std::vector<int> undertows_;
     std::vector<PendingDecoy> pendingDecoys_;
     struct SavedBody {
         int body, by, slot;

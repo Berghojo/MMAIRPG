@@ -76,7 +76,8 @@ const NameTable<TriggerEvent> TRIGGER_EVENTS{
     {"heal", TriggerEvent::Heal}, {"zone_tick", TriggerEvent::ZoneTick}, {"zone_end", TriggerEvent::ZoneEnd}, {"warded", TriggerEvent::Warded}, {"saved", TriggerEvent::Saved}, {"pulse", TriggerEvent::Pulse},
     {"deployed", TriggerEvent::Deployed}, {"hooked", TriggerEvent::Hooked}, {"tether_beat", TriggerEvent::TetherBeat}, {"tether_end", TriggerEvent::TetherEnd}, {"ride_end", TriggerEvent::RideEnd}, {"spotted", TriggerEvent::Spotted}, {"laid", TriggerEvent::Laid}, {"passive", TriggerEvent::Passive}, {"riddled", TriggerEvent::Riddled}, {"crashed", TriggerEvent::Crashed}, {"blast_jump", TriggerEvent::BlastJump}, {"zone_strike", TriggerEvent::ZoneStrike}, {"field_collapsed", TriggerEvent::FieldCollapsed},
     {"ruptured", TriggerEvent::Ruptured}, {"collapsed", TriggerEvent::Collapsed}, {"poison_death", TriggerEvent::PoisonDeath}, {"slammed", TriggerEvent::Slammed},
-    {"gale", TriggerEvent::Gale}, {"severed", TriggerEvent::Severed}, {"petal_lost", TriggerEvent::PetalLost}};
+    {"gale", TriggerEvent::Gale}, {"severed", TriggerEvent::Severed}, {"petal_lost", TriggerEvent::PetalLost},
+    {"clashed", TriggerEvent::Clashed}, {"undertow", TriggerEvent::Undertow}, {"thorn_struck", TriggerEvent::ThornStruck}};
 const NameTable<ImpactWeight> WEIGHTS{{"quick", ImpactWeight::Quick}, {"finisher", ImpactWeight::Finisher}, {"ultimate", ImpactWeight::Ultimate}};
 const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"burst", TriggerEffect::Burst}, {"volley", TriggerEffect::Volley}, {"chain", TriggerEffect::Chain}, {"mend", TriggerEffect::Mend}, {"shield", TriggerEffect::Shield},
@@ -88,7 +89,8 @@ const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"overclock", TriggerEffect::Overclock}, {"nanites", TriggerEffect::Nanites}, {"blood_bond", TriggerEffect::BloodBond},
     {"melt", TriggerEffect::Melt}, {"weaken", TriggerEffect::Weaken}, {"bond", TriggerEffect::Bond}, {"undying", TriggerEffect::Undying},
     {"notch", TriggerEffect::Notch}, {"venom", TriggerEffect::Venom}, {"erupt", TriggerEffect::Erupt}, {"pressure", TriggerEffect::Pressure}, {"vent", TriggerEffect::Vent}, {"flash", TriggerEffect::Flash},
-    {"gust", TriggerEffect::Gust}, {"sever", TriggerEffect::Sever}, {"petal", TriggerEffect::Petal}, {"scatter", TriggerEffect::Scatter}};
+    {"gust", TriggerEffect::Gust}, {"sever", TriggerEffect::Sever}, {"petal", TriggerEffect::Petal}, {"scatter", TriggerEffect::Scatter},
+    {"polarize", TriggerEffect::Polarize}, {"current", TriggerEffect::Current}, {"thorns", TriggerEffect::Thorns}, {"bristle", TriggerEffect::Bristle}};
 const NameTable<ModifierCategory> CATEGORIES{
     {"movement", ModifierCategory::Movement}, {"targeting", ModifierCategory::Targeting}, {"projectile", ModifierCategory::Projectile}, {"geometry", ModifierCategory::Geometry},
     {"damage", ModifierCategory::Damage}, {"status", ModifierCategory::Status}, {"deployable", ModifierCategory::Deployable}, {"secondary", ModifierCategory::Secondary},
@@ -325,6 +327,12 @@ AbilityTrigger readTrigger(const JsonReader& in) {
     if ((t.effect == TriggerEffect::Sever || t.effect == TriggerEffect::Scatter) && t.damage <= 0) in.complain("braucht 'damage'");
     if (t.effect == TriggerEffect::Scatter && t.seconds <= 0) in.complain("braucht 'seconds'");
     if (t.on == TriggerEvent::Severed && t.effect == TriggerEffect::Sever) in.complain("verborgene Schnitte duerfen keine neuen legen");
+    if ((t.effect == TriggerEffect::Polarize || t.effect == TriggerEffect::Bristle) && (t.damage <= 0 || t.radius <= 0)) in.complain("braucht 'damage' und 'radius'");
+    if (t.effect == TriggerEffect::Polarize && t.seconds <= 0) in.complain("braucht 'seconds'");
+    if (t.effect == TriggerEffect::Current && (t.radius <= 0 || t.seconds <= 0 || t.amount <= 0 || t.amount > 0.5f)) in.complain("braucht 'radius', 'seconds' und 'amount' als Anteil bis 0,5");
+    if (t.on == TriggerEvent::Clashed && t.effect == TriggerEffect::Polarize) in.complain("ein Zusammenprall darf nicht neu aufladen");
+    if (t.on == TriggerEvent::Undertow && t.effect == TriggerEffect::Current) in.complain("ein Sog darf keinen neuen Strom legen");
+    if (t.on == TriggerEvent::ThornStruck && t.effect == TriggerEffect::Thorns) in.complain("stechende Dornen duerfen nicht nachwachsen");
     if ((t.effect == TriggerEffect::Zone) != in.has("zone")) in.complain("'zone' gehoert genau zur Wirkung 'zone'");
     return t;
 }
@@ -691,7 +699,7 @@ const std::vector<AbilityStat>& abilityStats() {
         STAT(cooldown), STAT(range), STAT(radius), STAT(halfAngle), STAT(falloff), STAT(behind), STAT(pathWidth), STAT(allyRadius), STAT(projectileSpeed), STAT(waveRange),
         STAT(evadeFrom), STAT(evadeTo), STAT(damage), STAT(heal), STAT(shield), STAT(dot), STAT(dotTime), STAT(markTime), STAT(regen), STAT(regenTime), STAT(guard), STAT(guardTime),
         STAT(allyGuard), STAT(threat), STAT(stun), STAT(slow), STAT(slowTime), STAT(knockback), STAT(taunt), STAT(leech), STAT(execute), STAT(threshold), STAT(revive),
-        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(travelTime), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STAT(gale), STORE_STAT(share), STORE_STAT(most),
+        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(travelTime), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STAT(gale), STAT(thorn), STORE_STAT(share), STORE_STAT(most),
         STAT(bounces), STAT(prism), STAT(chainPull), STAT(conducts), STAT(surgeTime), STAT(surgeReach), STAT(surgeCrit), STAT(surgeCritDamage), STAT(surgeTempo), STAT(surgeHaste), STAT(rideSpeed), STAT(rideRest), STAT(blastJump), STAT(fenceStun), STAT(fenceDamage), STAT(collapses), STAT(crash), STAT(reels), STAT(skewers), STAT(anchors), STAT(dangles), STAT(legacy),
         CHARGE_STAT(at), CHARGE_STAT(seconds), CHARGE_STAT(walk), CHARGE_STAT(damage), CHARGE_STAT(size), CHARGE_STAT(knockback), CHARGE_STAT(pierce), CHARGE_STAT(spread),
         MOTION_STAT(distance), MOTION_STAT(turnRate), MOTION_STAT(skew), MOTION_STAT(bend), MOTION_STAT(height),

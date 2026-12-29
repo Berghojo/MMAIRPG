@@ -735,7 +735,7 @@ void Game::addFlourishes(float dt) {
     for (LiveFlourish& f : flourishes_) f.age += dt;
     std::erase_if(flourishes_, [](const LiveFlourish& f) { return f.age >= flourishLife(f.kind); });
     for (LiveFlourish& f : flourishes_) {
-        if (const Actor* by = shownSim().find(f.by); by && f.kind != BodyFlourish::Flashed) f.from = by->anim.pos;
+        if (const Actor* by = shownSim().find(f.by); by && f.kind != BodyFlourish::Flashed && f.kind != BodyFlourish::Clash && f.kind != BodyFlourish::Ripple) f.from = by->anim.pos;
         if (const Actor* target = shownSim().find(f.target); target && f.kind != BodyFlourish::Finisher && f.kind != BodyFlourish::Flashed) f.anchor.pos = target->anim.pos;
         appendFlourish(f.kind, f.anchor, f.from, f.age, renderer_->effects);
     }
@@ -1354,6 +1354,10 @@ void Game::updateAudio(float dt) {
                 if (BodyFlourish(e.step) == BodyFlourish::Collapsed) play(Sfx::NatureBurst, e.where, 0.8f, 0.8f, 40, 3);
                 if (BodyFlourish(e.step) == BodyFlourish::CutsOpen) play(Sfx::ShadowBurst, e.where, 0.85f, 1.1f, 45, 3);
                 if (BodyFlourish(e.step) == BodyFlourish::PetalGone) play(Sfx::NatureBurst, e.where, 0.3f, 1.4f, 30, 2);
+                if (BodyFlourish(e.step) == BodyFlourish::Clash) play(Sfx::StormBurst, e.where, 0.8f, 1.0f, 45, 3);
+                if (BodyFlourish(e.step) == BodyFlourish::Ripple) play(Sfx::Suction, e.where, 0.25f, 1.5f, 30, 2);
+                if (BodyFlourish(e.step) == BodyFlourish::Undertow) play(Sfx::Suction, e.where, 0.9f, 0.8f, 45, 3);
+                if (BodyFlourish(e.step) == BodyFlourish::ThornStrike) play(Sfx::HitBlade, e.where, 0.45f, 1.3f, 30, 2);
                 if (BodyFlourish(e.step) == BodyFlourish::Flashed) play(Sfx::PerfectDodge, e.where, 0.35f, 1.35f, 35, 2);
                 break;
         }
