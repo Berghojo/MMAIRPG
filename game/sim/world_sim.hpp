@@ -11,6 +11,7 @@
 #include "engine/render/vegetation.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/event_defs.hpp"
+#include "game/sim/open_way.hpp"
 #include "game/sim/ally_roster.hpp"
 #include "game/sim/outfit_phase.hpp"
 #include "game/sim/district_world.hpp"
@@ -426,16 +427,18 @@ struct EnemyState {
 constexpr float BOSS_INTRO_SECONDS = 4.2f;
 constexpr float NO_LEDGE = -1e8f;
 
-class OpenWaySearch;
 
 struct BotCourse {
-    std::vector<mm::Vec2> way;
+    std::vector<WayPoint> way;
     std::shared_ptr<OpenWaySearch> search;
     size_t next = 0;
     mm::Vec2 goal;
     float nearest = 1e9f, since = 0, replan = 0, ledge = NO_LEDGE;
     mm::Vec2 leap, anchor;
     float anchored = 0;
+    mm::Vec3 landing;
+    float leapt = 0, strode = 0;
+    bool crossing = false;
 };
 
 struct EnemyGroup {
@@ -1585,7 +1588,8 @@ private:
     bool targetOnOtherLevel(const Actor& a) const;
     bool edgeAhead(const Actor& a, mm::Vec2 course) const;
     void planWay(Actor& a, mm::Vec2 goal) const;
-    void lookForWay(BotCourse& c) const;
+    void lookForWay(Actor& a) const;
+    bool crossGap(Actor& a, Intent& in) const;
     bool catchUp(Actor& a);
     int siteRoom(mm::Vec2 p) const;
 

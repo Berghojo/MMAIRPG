@@ -23,7 +23,8 @@ constexpr float LEAP_PATIENCE = 1.2f, LEAP_STEAM = 30.0f, LEAP_CLEARANCE = 0.6f;
 constexpr float TRAPPED_AFTER = 5.0f, TRAPPED_WITHIN = 2.5f, ESCAPE_ATTEMPT = 1.2f;
 constexpr float ESCAPE_TURNS[] = {0.0f, 0.785f, -0.785f, 1.571f, -1.571f, 2.356f, -2.356f, 3.142f};
 constexpr float EDGE_LOOK = 1.6f, EDGE_DROP = 4.0f;
-constexpr int COMPANION_WAY_CELLS = 9000, WAY_CELLS_PER_TICK = 300;
+constexpr int COMPANION_WAY_CELLS = 9000, WAY_CELLS_PER_TICK = 300, LEAP_CELLS_PER_TICK = 100;
+constexpr float LEAP_WAY_MARGIN = 90.0f, LEAP_WAY_DROP = 30.0f, LANDED_WITHIN = 0.35f, LEAP_SECONDS = 4.0f, LEAP_REACH = 9.0f, STRIDE_PATIENCE = 1.0f, REPLAN_SOON = 0.5f, LEAP_WORTH = 4.0f;
 constexpr float COLOSSAL_FIGHT_RANGE = 60.0f, COLOSSAL_SELF_DEFENCE = 5.0f;
 float dist2d(const Actor& a, const Actor& b) { return length(flat(a.anim.pos) - flat(b.anim.pos)); }
 Vec2 norm(Vec2 v) {
@@ -50,7 +51,7 @@ bool WorldSim::stalled(Actor& a, Vec2 goal) const {
 }
 
 void WorldSim::planWay(Actor& a, Vec2 goal) const {
-    if (!authoredCol_ || authoredCol_->empty()) return;
+    if (!authoredCol_ || authoredCol_->empty() || a.anim.airborne) return;
     OpenWayLimits limits;
     if (a.id != actors_[0].id) limits.mostCells = COMPANION_WAY_CELLS;
     a.course.search = std::make_shared<OpenWaySearch>(a.anim.pos, goal, limits);
@@ -58,11 +59,24 @@ void WorldSim::planWay(Actor& a, Vec2 goal) const {
     a.course.since = a.anim.time;
 }
 
-void WorldSim::lookForWay(BotCourse& c) const {
-    if (!c.search || !c.search->advance(*authoredCol_, WAY_CELLS_PER_TICK)) return;
+void WorldSim::lookForWay(Actor& a) const {
+    BotCourse& c = a.course;
+    if (!c.search || !c.search->advance(*authoredCol_, c.search->leaps() ? LEAP_CELLS_PER_TICK : WAY_CELLS_PER_TICK)) return;
+    const bool onFoot = !c.search->leaps();
+    const bool deadEnd = !c.search->arrived();
     c.way = c.search->way();
     c.next = 0;
+    c.strode = a.anim.time;
     c.search.reset();
+    if (!onFoot || !deadEnd || a.anim.airborne || a.maxSteam < LEAP_STEAM) return;
+    if (length(c.goal - flat(a.anim.pos)) < LEAP_WORTH) return;
+    OpenWayLimits limits;
+    limits.highestLeap = LEDGE_HIGHEST;
+    limits.margin = LEAP_WAY_MARGIN;
+    limits.deepestDrop = LEAP_WAY_DROP;
+    if (a.id != actors_[0].id) limits.mostCells = COMPANION_WAY_CELLS;
+    c.way.clear();
+    c.search = std::make_shared<OpenWaySearch>(a.anim.pos, c.goal, limits);
 }
 
 bool WorldSim::targetOnOtherLevel(const Actor& a) const {
@@ -81,18 +95,23 @@ bool WorldSim::edgeAhead(const Actor& a, Vec2 course) const {
 Vec2 WorldSim::botCourse(Actor& a, Vec2 goal) {
     BotCourse& c = a.course;
     if (stalled(a, goal) || (c.way.empty() && targetOnOtherLevel(a))) planWay(a, goal);
-    lookForWay(c);
+    lookForWay(a);
     const Vec2 me = flat(a.anim.pos);
-    while (c.next < c.way.size() && length(c.way[c.next] - me) < WAY_POINT_REACH) ++c.next;
-    if (c.next < c.way.size()) return norm(c.way[c.next] - me);
+    if (c.crossing) return norm(flat(c.landing) - me);
+    if (c.search && c.search->leaps()) return {0, 0};
+    while (c.next < c.way.size() && length(c.way[c.next].at - me) < WAY_POINT_REACH) {
+        ++c.next;
+        c.strode = a.anim.time;
+    }
+    if (c.next < c.way.size()) return norm(c.way[c.next].at - me);
     c.way.clear();
     c.next = 0;
     const Vec2 course = steer(a, goal);
     if (!edgeAhead(a, course)) return course;
     if (a.anim.time < c.replan) return {0, 0};
     planWay(a, goal);
-    lookForWay(c);
-    return c.way.empty() ? Vec2{0, 0} : norm(c.way.front() - me);
+    lookForWay(a);
+    return c.way.empty() ? Vec2{0, 0} : norm(c.way.front().at - me);
 }
 
 bool WorldSim::catchUp(Actor& a) {
@@ -131,9 +150,51 @@ Vec2 WorldSim::escapeCourse(const Actor& a, Vec2 course) const {
     return turned(course, ESCAPE_TURNS[attempt % std::size(ESCAPE_TURNS)]);
 }
 
+bool WorldSim::crossGap(Actor& a, Intent& in) const {
+    BotCourse& c = a.course;
+    if (c.crossing) {
+        const bool landed = !a.anim.airborne && a.anim.time > c.leapt;
+        const bool missed = a.anim.time - c.leapt > LEAP_SECONDS || length(flat(c.landing) - flat(a.anim.pos)) > LEAP_REACH;
+        c.crossing = !landed && !missed;
+        if (missed) {
+            c.way.clear();
+            c.next = 0;
+        }
+        if (!c.crossing) {
+            c.strode = a.anim.time;
+            return false;
+        }
+    }
+    if (!c.crossing) {
+        if (c.next >= c.way.size() || length(in.move) < 0.01f || a.anim.airborne || in.attack || a.anim.action != Action::None) {
+            c.strode = a.anim.time;
+            return false;
+        }
+        const bool balks = a.anim.time - c.strode > STRIDE_PATIENCE;
+        if (!c.way[c.next].leap && !balks) return false;
+        in.attack = false;
+        in.skill = -1;
+        if (a.steam < LEAP_STEAM) {
+            in.move = {0, 0};
+            return true;
+        }
+        c.landing = {c.way[c.next].at.x, c.way[c.next].height, c.way[c.next].at.y};
+        c.crossing = in.jump = true;
+        c.leapt = c.since = a.anim.time;
+    }
+    const Vec2 left = flat(c.landing) - flat(a.anim.pos);
+    const float distance = length(left);
+    in.move = distance < LANDED_WITHIN ? Vec2{0, 0} : norm(left) * std::min(1.0f, distance);
+    in.jumpHeld = a.anim.pos.y < c.landing.y + LEAP_CLEARANCE;
+    in.gentleThrust = true;
+    in.attack = in.dodge = false;
+    in.skill = -1;
+    return true;
+}
+
 void WorldSim::leapLedge(Actor& a, Intent& in) const {
     BotCourse& c = a.course;
-    if (!authoredCol_ || authoredCol_->empty() || a.instance) return;
+    if (!authoredCol_ || authoredCol_->empty() || a.instance || crossGap(a, in)) return;
     const auto target = std::find_if(actors_.begin(), actors_.end(), [&](const Actor& o) { return o.id == a.target; });
     const bool targetAbove = target != actors_.end() && target->anim.pos.y > a.anim.pos.y + LEVEL_STEP && dist2d(a, *target) < LEVEL_LOOK;
     const Vec2 course = norm((targetAbove ? flat(target->anim.pos) : c.goal) - flat(a.anim.pos));
@@ -151,6 +212,7 @@ void WorldSim::leapLedge(Actor& a, Intent& in) const {
     in.gentleThrust = true;
     in.attack = false;
     in.skill = -1;
+    c.replan = std::min(c.replan, a.anim.time + REPLAN_SOON);
     c.way.clear();
     c.next = 0;
 }

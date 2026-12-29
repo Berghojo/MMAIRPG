@@ -1456,7 +1456,7 @@ TEST("Wegsuche: in Haeppchen gesucht kommt derselbe Weg heraus wie am Stueck") {
     CHECK(ticks > 1);
     CHECK(!whole.empty());
     CHECK_EQ(search.way().size(), whole.size());
-    CHECK(length(search.way().back() - whole.back()) < 0.01f);
+    CHECK(length(search.way().back().at - whole.back()) < 0.01f);
 }
 
 TEST("Bezirke: ein Weg findet sich auch, wenn der Held an einer Wand klebt") {
@@ -1465,6 +1465,26 @@ TEST("Bezirke: ein Weg findet sich auch, wenn der Held an einer Wand klebt") {
     const std::vector<Vec2> way = game::findOpenWay(arena.data.collision, {54.93f, 6.38f, 486.155f}, {59.4f, 472.0f});
     CHECK(way.size() > 8);
     CHECK(!way.empty() && length(way.back() - Vec2{59.4f, 472.0f}) < 3.0f);
+}
+
+TEST("Wegsuche: aus dem Graben hinter den Haeusern der Tiefe hilft nur der Dampfsprung") {
+    Arena arena(MapId::DieTiefe);
+    arena.step();
+    const Vec2 field{-120, -138};
+    for (const Vec3 trap : {Vec3{-222.7f, 35.1f, -100.8f}, Vec3{-23.7f, 13.7f, -197}, Vec3{-63.7f, 0.4f, -199.5f}}) {
+        game::OpenWayLimits limits;
+        game::OpenWaySearch onFoot(trap, field, limits);
+        onFoot.advance(arena.data.collision, limits.mostCells);
+        CHECK(!onFoot.arrived());
+        limits.highestLeap = 4.6f;
+        limits.deepestDrop = 30.0f;
+        limits.margin = 90.0f;
+        game::OpenWaySearch leaping(trap, field, limits);
+        leaping.advance(arena.data.collision, limits.mostCells);
+        CHECK(leaping.arrived());
+        const std::vector<game::WayPoint> way = leaping.way();
+        CHECK(std::any_of(way.begin(), way.end(), [](const game::WayPoint& p) { return p.leap; }));
+    }
 }
 
 TEST("Bezirke: Risse und Pfade weisen den Verfolgern den Weg") {
