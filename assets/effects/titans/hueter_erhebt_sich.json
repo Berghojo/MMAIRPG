@@ -73,7 +73,7 @@
     "wurzelfurchen": {
       "quelle": "hand_links",
       "boden": "wurzel",
-      "wuchs": {"modell": "titans/root_tangle", "abstand": 7, "groesse": 1.0, "dauer": 4.5},
+      "wuchs": {"modell": "titans/root_tangle", "abstand": 6, "groesse": 1.25, "dauer": 5.0},
       "sammeln": [
         {"form": "strom", "ort": "strahl", "anzahl": 6, "zeit": [0, 1], "groesse": [0.05, 0.08], "hoehe": [2, 5], "weite": 1.0, "takt": 0.8},
         {"form": "rauch", "ort": "strahl", "anzahl": 5, "zeit": [0, 1], "groesse": [0.3, 0.6], "hoehe": 1, "weite": 1, "takt": 1.1, "steigt": 2, "farbe": "rauch", "deckung": 0.4}
@@ -81,8 +81,7 @@
       "einschlag": [
         {"form": "rauch", "ort": "strahl", "anzahl": 13, "zeit": [0.02, 2.6], "groesse": [0.4, 1.1], "hoehe": 1, "weite": 1.2, "steigt": 4, "farbe": "staub", "deckung": 0.85},
         {"form": "riss", "ort": "strahl", "anzahl": 7, "zeit": [0, 4.2], "groesse": [0.9, 1.1], "hoehe": 1, "weite": 0.2},
-        {"form": "strom", "ort": "strahl", "anzahl": 12, "zeit": [0, 1.4], "groesse": [0.07, 0.12], "hoehe": [6, 13], "weite": 1.1, "neigung": 0.3},
-        {"form": "ausbruch", "ort": "strahl", "anzahl": 8, "zeit": [0, 0.7], "groesse": [0.5, 1.0], "hoehe": 1, "weite": 0.6, "hub": 1}
+        {"form": "strom", "ort": "strahl", "anzahl": 5, "zeit": [0, 0.8], "groesse": [0.02, 0.035], "hoehe": [5, 10], "weite": 1.0}
       ],
       "funken": {"glut": 16, "splitter": 30, "staub": 12, "tempo": 13}
     },

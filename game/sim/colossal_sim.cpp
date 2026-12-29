@@ -16,7 +16,7 @@ constexpr float REHEARSAL_PAUSE = 600.0f;
 constexpr float REFORM_PAUSE = 3.0f, FIRST_PAUSE = 2.0f, PAUSE_AFTER_MOVE = 2.4f, HINDERED_PACE = 0.45f, TRIAL_PACE = 0.6f, HINDERED_SECONDS = 9.0f;
 constexpr float DEVICE_REACH = 3.2f, SHARD_REACH = 1.9f, SHARD_SCATTER = 3.2f;
 constexpr float SHARD_BITE = 0.004f;
-constexpr float COLOSSAL_TICK = 0.5f, ZONE_ARMING = 1.6f, RING_GAP = 0.75f, RAIN_GAP = 0.3f, ECHO_GAP = 1.4f, ROUND_GAP = 1.7f, BESIDE_BODY = 0.55f;
+constexpr float COLOSSAL_TICK = 0.5f, ZONE_ARMING = 1.6f, RING_GAP = 0.75f, RAIN_GAP = 0.3f, ECHO_GAP = 1.4f, BESIDE_BODY = 0.55f;
 constexpr float PART_SCALE = 1.35f;
 constexpr float MOVE_NAME_SECONDS = 2.6f;
 constexpr float STRUCTURE_AIM_CHANCE = 0.45f;

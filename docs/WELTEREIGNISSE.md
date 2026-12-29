@@ -34,7 +34,18 @@ Alle Werte stehen in `assets/districts/<karte>.json` (`phases`), ein Fehler in d
 - Jeder Angriff eines Titanen hat eine eigene, langsame Bewegung in `assets/anims/titans/<titan>.json` (`game/content/titan_motion.*`): langes Ausholen,
   Schlag genau bei 0 Sekunden, schweres Ausschwingen. Folgeschlaege liegen `SLAM_GAP` Sekunden auseinander. Ansehen mit `--titanprobe <grad>[,<meter>[,<hoehe 0..1>]]`.
 - Jeder Angriff hat ein eigenes Bild in `assets/effects/titans/<titan>.json` (`game/content/titan_effects.*`): Kraft sammelt sich am schlagenden Teil, ein Geschoss fliegt oder faellt, der Einschlag und was liegen bleibt.
-  Die orangen Warnflaechen bleiben darueber sichtbar. Ansehen mit `--titanprobe 12,24,0.32 --titanschlag <angriff|alle>`.
+  Ansehen mit `--titanprobe 12,24,0.32 --titanschlag <angriff|alle>`, jeden Titanen allein auf leerem Feld mit `--simulate arena-titan --titan <bezirk>`.
+- Die getroffene Flaeche traegt das Zeichen des Titanen in seiner Farbe (`boden`), Vorlagen sind `docs/concept/titan_angriffe_*.png`. Was hell gefuellt ist, ist gefaehrlich; die blasse Scheibe darunter (`scheibe`) schadet nicht.
+
+  | Titan | Leitangriff | So weicht man aus |
+  |---|---|---|
+  | Malachar | Rad der Schwarzen Messe: acht Karten, dann die Luecken | in eine Luecke stellen, nach dem Schlag auf eine getroffene Karte wechseln |
+  | Ferrum | Ambossfaust: Schlag und drei Druckwellen nach aussen | nach der ersten Welle nach innen laufen |
+  | Gildrax | Bahnen der Pfaendung: vier Bahnen im Kreuz, dann schraeg dazwischen | neben der Bahn stehen und einmal wechseln |
+  | Aetherion | Sturmbahnen: vier drehende Windbahnen, die nach aussen stossen | mit der Drehung laufen |
+  | Mossgrave | Wurzelfurchen: gewundene Bahnen, aus denen Wurzeln brechen | der Kruemmung nach aussen ausweichen |
+  | Aeon | Die Uhrzeiger: ein langer und ein kurzer Zeiger | hinter dem kurzen Zeiger bleiben |
+  | Sanctum-09 | Licht der Fensterrose: ein Kegel, der hin und her schwingt | auf die Seite wechseln, die er gerade verlaesst |
 - Jeder Titan hat einen eigenen Auftritt von 12 Sekunden (`assets/entrances/<titan>.json`, Bewegung `auftritt`): Schmiedeherr, Hueter und Baron brechen aus dem Boden, der Erzbischof steigt aus einem Seelenlicht, Admiral und
   Monarch kommen vom Himmel, die Kathedrale steht auf. In dieser Zeit greift er nicht an und ist unverwundbar. Wer lebend in der Naehe ist, sieht ihn als Zwischensequenz; Leertaste, ein Menue oder ein Treffer beenden sie.
   Ansehen mit `--bezirksphase encounter` ohne `--vorlauf`.

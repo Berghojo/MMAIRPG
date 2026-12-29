@@ -663,7 +663,7 @@ private:
         bool on = false;
         float yaw = 0, metres = 200, rise = 0;
         std::string strikes;
-        mm::Vec3 heroAt;
+        std::optional<mm::Vec3> heroAt;
         std::string clip;
         int frame = 0;
     };

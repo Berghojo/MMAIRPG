@@ -15,7 +15,7 @@ constexpr size_t MOST_SPARKS = 2600, MOST_TITAN_SHAPES = 900;
 constexpr float FLASH_METRES = 26.0f, FLASH_LIFE = 0.55f, FLASH_FORCE = 5.0f, STRIKE_SHAKE = 0.6f, SHAKE_METRES = 60.0f;
 constexpr float CARRIER_LIGHT_METRES = 9.0f, TRAIL_PER_SECOND = 45.0f;
 constexpr float GHOST_COVER = 0.62f, GHOST_REACH = 60.0f;
-constexpr float LANE_UNIT = 1.4f, GROWN_ROOTS_DEPTH = 5.0f, DISC_GLOW = 0.55f, DISC_FADE_PER_SECOND = 1.6f;
+constexpr float LANE_UNIT = 1.4f, GROWN_ROOTS_DEPTH = 5.0f, DISC_GLOW = 0.8f, ROOTS_FADE_SECONDS = 0.8f, WAITING_ROUND_SHARE = 0.16f, DISC_FADE_PER_SECOND = 1.6f;
 constexpr float CHIP_FALL = 13.0f, GLOW_FALL = 8.0f, DUST_FALL = 0.12f;
 
 Vec2 heading(float yaw) { return {std::sin(yaw), std::cos(yaw)}; }
@@ -131,6 +131,12 @@ void Game::showGrowth(const StrikeGrowth& growth, const StrikeArea& area, float 
     if (growth.model.empty() || age >= growth.seconds) return;
     const float grown = grownShare(age, growth.seconds), step = growth.gap * growth.scale;
     const Vec2 way = heading(area.yaw), aside{way.y, -way.x};
+    GroundMarker path;
+    path.shape = GroundMarker::Lane, path.figure = GroundFigure::Roots, path.backdrop = true;
+    path.center = {area.centre.x, sim_->floorAt(area.centre), area.centre.y};
+    path.radius = area.radius, path.inner = area.inner, path.yaw = area.yaw, path.width = area.width, path.bend = area.bend;
+    path.color = strikeStage_.look.main * std::min(1.0f, (growth.seconds - age) / ROOTS_FADE_SECONDS), path.progress = 1;
+    renderer_->markers.push_back(path);
     const auto middleAt = [&](float along) { return area.centre + way * along + aside * laneSway(along, area.inner, area.bend); };
     for (float along = area.inner + 0.5f * step; along < area.radius; along += step) {
         const Vec2 at = middleAt(along), onward = middleAt(along + 1.0f) - middleAt(along - 1.0f);
@@ -145,10 +151,15 @@ GroundMarker Game::paintedArea(GroundMarker m, const Telegraph& t) const {
     const DistrictDef* def = sim_->district();
     const Actor* owner = sim_->find(t.owner);
     if (!def || !owner || owner->colossal == NOT_COLOSSAL) return m;
-    const StrikeLook* strike = strikeStage_.look.find(def->colossus.attacks[size_t(t.attack)].id);
+    const ColossalAttackDef& attack = def->colossus.attacks[size_t(t.attack)];
+    const StrikeLook* strike = strikeStage_.look.find(attack.id);
     if (!strike || strike->floor == GroundFigure::None) return m;
     m.figure = strike->floor;
     m.color = strikeStage_.look.main * (t.echo > 0 ? DISC_GLOW : 1.0f);
+    const float reached = t.arming > 0 ? t.arming : t.windup, begins = reached - ROUND_GAP;
+    if (attack.rounds < 2 || reached <= attack.windup + 0.5f * ROUND_GAP) return m;
+    if (t.time < begins) m.color = m.color * WAITING_ROUND_SHARE, m.progress = 0;
+    else if (t.time < reached) m.progress = (t.time - begins) / ROUND_GAP;
     return m;
 }
 
@@ -284,8 +295,8 @@ bool Game::continueStrikes(const ColossalDef& c, const ColossalFight& fight, flo
         const size_t next = stage.rehearsed++ % c.attacks.size();
         if (rehearsal_.strikes != "alle" && rehearsal_.strikes != c.attacks[next].id) continue;
         const TitanClip* clip = stage.clips.find(c.attacks[next].id);
-        if (stage.rehearsed == 1) rehearsal_.heroAt = sim_->player().anim.pos;
-        sim_->player().anim.pos = rehearsal_.heroAt;
+        if (!rehearsal_.heroAt) rehearsal_.heroAt = sim_->player().anim.pos;
+        sim_->player().anim.pos = *rehearsal_.heroAt;
         sim_->rehearseColossalAttack(int(next));
         stage.clock = (clip ? clip->windup + clip->ends : c.attacks[next].windup + 3.0f) + REHEARSAL_GAP;
         std::printf("Titanschlag: %s %.2f\n", c.attacks[next].id.c_str(), double(stage.clock));

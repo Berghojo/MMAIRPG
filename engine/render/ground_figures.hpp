@@ -9,7 +9,11 @@ float figNoise(vec2 p) { return scorchNoise(p) * 0.62 + scorchNoise(p * 2.7 + 9.
 float lineAt(float d, float w) { float s = max(fwidth(d), 0.004) * 1.2; return smoothstep(w + s, w, abs(d)); }
 float solidAt(float d) { float s = max(fwidth(d), 0.004) * 1.2; return smoothstep(s, -s, d); }
 vec2 turned2(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
-float starShape(vec2 p, float size) { p = abs(p) / size; return (sqrt(p.x + 1e-4) + sqrt(p.y + 1e-4) - 1.0) * size * 0.5; }
+float starShape(vec2 p, float size) {
+  p = abs(p);
+  if (p.y > p.x) p = p.yx;
+  return dot(p - vec2(size, 0.0), vec2(0.2144, 0.9767));
+}
 float crescentShape(vec2 p, float size) { return max(length(p) - size, size * 0.86 - length(p - vec2(0.0, size * 0.42))); }
 float gearShape(vec2 p, float size, float teeth) {
   float a = atan(p.x, p.y), r = length(p);
@@ -124,9 +128,8 @@ float cardFigure(float a, float r, float inner, float R, float odd) {
   float edgeIn = min((1.0 - abs(a)) * u_m1.z * r, min(r - inner, R - r));
   float light = lineAt(edgeIn - 0.55, 0.07) + 0.6 * lineAt(edgeIn - 0.95, 0.035);
   vec2 q = vec2(a * u_m1.z * r, r - mid);
-  float size = min(wide * 0.62, half_ * 0.42);
+  float size = min(wide * 0.86, half_ * 0.5);
   light += odd > 0.5 ? 1.2 * solidAt(crescentShape(q, size * 0.62)) + 0.8 * solidAt(starShape(q - vec2(0.0, size * 0.18), size * 0.32)) : 1.2 * solidAt(starShape(q, size)) + 0.8 * solidAt(starShape(turned2(q, FIG_TURN / 8.0), size * 0.55));
-  light += 0.7 * lineAt(length(q) - size * 1.12, 0.05);
   vec2 corner = vec2(abs(q.x) - (u_m1.z * r - 1.3), abs(q.y) - (half_ - 1.7));
   return light + 0.7 * lineAt(length(corner) - 0.9, 0.05) + 0.5 * lineAt(length(corner) - 1.5, 0.04) * step(corner.x, 0.3);
 }
@@ -166,9 +169,10 @@ vec4 rootLane(float a, float along, float halfWidth, float grown) {
 }
 float handFigure(float a, float r, float inner, float R) {
   float across = abs(a) * u_m1.z * r, share = r / R;
-  float needle = mix(0.55, 0.10, share) + 0.9 * exp(-pow((share - 0.74) * 16.0, 2.0)) + 0.5 * exp(-pow((share - 0.40) * 22.0, 2.0));
-  float hole = 0.55 * exp(-pow((share - 0.74) * 20.0, 2.0));
-  return solidAt(across - needle) * (1.0 - solidAt(across - hole)) ;
+  float diamond = max(0.0, 1.0 - abs(share - 0.72) / 0.13), knot = max(0.0, 1.0 - abs(share - 0.38) / 0.06);
+  float needle = R * (0.019 * smoothstep(1.0, 0.86, share) + 0.036 * diamond + 0.014 * knot);
+  float hole = R * 0.030 * max(0.0, diamond - 0.28);
+  return solidAt(across - needle) * (1.0 - solidAt(across - hole));
 }
 float glassFan(float a, float r, float inner, float R, out float tint) {
   float across = a * u_m1.z;
@@ -214,9 +218,10 @@ vec4 figured(int figure, int shape, vec2 at, float r, float R, float a, float al
   float inner = u_m1.y;
   if (backdrop > 0.5) {
     float shown = smoothstep(0.0, 0.25, u_m2.w) * inside;
+    if (shape == 3) return vec4(u_m2.rgb * (1.5 * edge + 0.22 * smoothstep(1.6, 0.0, depthIn)), 0.12 + 0.3 * edge) * shown;
     float face = discFigure(figure, at, r, R);
     float haze = 0.05 * figNoise(at * 0.25 + u_time * 0.1);
-    return vec4(u_m2.rgb * (0.55 * face + haze), 0.30 + 0.25 * min(face, 1.0)) * shown;
+    return vec4(u_m2.rgb * (1.05 * face + haze), 0.38 + 0.25 * min(face, 1.0)) * shown;
   }
   float lasting = step(0.999, u_m2.w), tint = 1.0, pictured = 0.0;
   vec4 solid_ = vec4(0.0);
@@ -227,7 +232,7 @@ vec4 figured(int figure, int shape, vec2 at, float r, float R, float a, float al
     else if (figure == FIG_CLOCK) pictured = 0.35 * windStreaks(a * 3.0, r);
     else if (figure == FIG_ARCANE) pictured = cardFigure(a, r, inner, R, step(0.5, fract(floor(u_m1.w / u_m1.z * 0.25 + 0.5) * 0.5)));
     else pictured = shockFloor(at, r, R) * 0.8;
-    if (figure == FIG_CLOCK) { float hand = handFigure(a, r, inner, R); solid_ = vec4(vec3(1.9, 1.15, 0.35) * hand, hand); }
+    if (figure == FIG_CLOCK) { float hand = handFigure(a, r, inner, R); solid_ = vec4(vec3(3.0, 1.75, 0.5) * hand, hand); }
   } else {
     float halfWidth = u_m3.y;
     if (figure == FIG_WIND) pictured = laneChevrons(a, along, halfWidth) + 0.8 * windStreaks(a * halfWidth, along);
@@ -241,6 +246,7 @@ vec4 figured(int figure, int shape, vec2 at, float r, float R, float a, float al
   float urgent = smoothstep(0.7, 1.0, u_m2.w) * (1.0 - lasting) * (0.5 + 0.5 * sin(u_m2.w * 60.0));
   float smoulder = smoothstep(0.5, 0.85, figNoise(at * 0.8 + vec2(0.0, -u_time * 0.8))) * smoothstep(1.6, 0.0, depthIn);
   float glow = smoothstep(1.3, 0.0, depthIn) * inside;
+  if (figure == FIG_SEAL) smoulder *= 0.15, tint = 0.35;
   float light = 1.35 * edge * (1.0 + 0.6 * urgent) + 0.40 * glow + 0.7 * smoulder * inside + inside * tint * (0.07 + 0.17 * filled + 0.18 * urgent) + inside * pictured * mix(0.42, 0.85, filled);
   vec3 colour = u_m2.rgb * light + vec3(2.6, 1.2, 0.35) * 0.55 * front;
   float dark = inside * (0.30 + 0.18 * filled + 0.25 * min(pictured, 1.0));
