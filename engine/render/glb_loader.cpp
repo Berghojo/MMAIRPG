@@ -166,7 +166,7 @@ int readTextureInfoIndex(const JsonVal& root, const JsonVal* parent, const char*
     return idx ? resolveTextureSource(root, idx->asInt(-1)) : -1;
 }
 
-void parseImages(const JsonVal& root, const uint8_t* binPtr, size_t binLen, const std::string& baseDir, std::vector<GlbImageData>& out) {
+void parseImages(const JsonVal& root, const uint8_t* binPtr, size_t binLen, const std::string& baseDir, bool readFiles, std::vector<GlbImageData>& out) {
     const JsonVal* imgs = root.get("images");
     const JsonVal* views = root.get("bufferViews");
     if (!imgs || imgs->kind != JsonVal::Arr) return;
@@ -185,6 +185,10 @@ void parseImages(const JsonVal& root, const uint8_t* binPtr, size_t binLen, cons
             }
         } else if (!dst.uri.empty() && !baseDir.empty() && dst.uri.rfind("data:", 0) != 0) {
             const std::filesystem::path p = std::filesystem::path(baseDir) / dst.uri;
+            if (!readFiles) {
+                dst.uri = p.lexically_normal().generic_string();
+                continue;
+            }
             std::ifstream f(p, std::ios::binary | std::ios::ate);
             if (f) {
                 const std::streamsize sz = f.tellg();
@@ -456,7 +460,7 @@ bool parsePrimitive(const JsonVal& root, const JsonVal& prim, const uint8_t* bin
         for (uint32_t i = 0; i < uint32_t(dst.mesh.vertices.size()); ++i) dst.mesh.indices.push_back(i);
     }
     if (!hasNorm && !dst.mesh.indices.empty()) dst.mesh.computeNormals();
-    if (content == GlbContent::Everything && !hasTan && !dst.mesh.indices.empty()) dst.mesh.computeTangents();
+    if (content != GlbContent::ShapeOnly && !hasTan && !dst.mesh.indices.empty()) dst.mesh.computeTangents();
     return !dst.mesh.indices.empty();
 }
 
@@ -545,7 +549,7 @@ bool parseGlbAsset(const uint8_t* data, size_t size, GlbAsset& out, const std::s
     const JsonVal* meshes = root.get("meshes");
     if (!meshes || meshes->kind != JsonVal::Arr || meshes->arr.empty()) return fail(err, "Keine Meshes im GLB");
 
-    if (content == GlbContent::Everything) parseImages(root, binPtr, binLen, baseDir, out.images);
+    if (content != GlbContent::ShapeOnly) parseImages(root, binPtr, binLen, baseDir, content == GlbContent::Everything, out.images);
     parseMaterials(root, out.materials);
     parseSkins(root, binPtr, binLen, out.skins);
 

@@ -243,7 +243,8 @@ void Game::prepareDistrictModels(const DistrictDef& def) {
     dressedMap_ = def.map;
     shownStructures_.clear();
     const uint32_t generation = meshes_->generation();
-    auto load = [&](const std::string& path) { pbrBank_.findOrLoad(path, *meshes_, renderer_->pbrMaterials()); };
+    std::vector<std::string> models;
+    auto load = [&](const std::string& path) { models.push_back(path); };
     shownHouses_.clear();
     breaches_.clear();
     breachedBody_ = 0;
@@ -262,6 +263,7 @@ void Game::prepareDistrictModels(const DistrictDef& def) {
         if (!def.colossus.legs.glides) load(modelPath(def.colossus.legs.model + piece));
     for (const DistrictPhaseDef& phase : def.phases)
         for (const PhaseDressing& d : phase.dressing) load(modelPath(d.model));
+    pbrBank_.stock(models, *meshes_, renderer_->pbrMaterials());
     if (meshes_->generation() != generation) renderer_->rebindMeshPool();
 }
 

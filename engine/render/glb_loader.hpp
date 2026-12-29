@@ -60,7 +60,8 @@ struct GlbAsset {
     std::vector<GlbSkin> skins;
 };
 
-enum class GlbContent { Everything, ShapeOnly };
+/** LinkedImages leaves image files unread: `uri` then names the file. */
+enum class GlbContent { Everything, LinkedImages, ShapeOnly };
 
 bool parseGlbAsset(const uint8_t* data, size_t size, GlbAsset& out, const std::string& baseDir = {}, std::string* err = nullptr,
                    GlbContent content = GlbContent::Everything);

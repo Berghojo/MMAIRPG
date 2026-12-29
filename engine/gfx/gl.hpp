@@ -241,6 +241,8 @@ MM_GL_FUNCTIONS(MM_GL_DECLARE)
 using ProcLoader = void* (*)(const char* name);
 /** Resolves all functions; returns the name of the first missing one, or nullptr. */
 const char* load(ProcLoader loader);
+/** Lets the driver compile shaders on as many threads as it likes, where it knows the extension. */
+void compileShadersInParallel(ProcLoader loader);
 /** Routes GL debug messages (errors, perf warnings) to stderr. */
 void enableDebugOutput();
 

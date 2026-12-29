@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <unordered_map>
 
+#include "engine/core/jobs.hpp"
 #include "engine/core/math.hpp"
 #include "engine/render/glb_loader.hpp"
 #include "game/content/asset_paths.hpp"
@@ -43,10 +44,7 @@ std::vector<uint8_t> terrainFloors(const AuthoredTerrain& terrain) {
     return floors;
 }
 
-std::shared_ptr<const MeshCollisionBvh> collisionShape(const std::string& relPath) {
-    static std::unordered_map<std::string, std::weak_ptr<const MeshCollisionBvh>> cache;
-    if (auto it = cache.find(relPath); it != cache.end())
-        if (auto live = it->second.lock()) return live;
+std::shared_ptr<const MeshCollisionBvh> readCollisionShape(const std::string& relPath) {
     const std::string full = resolveAssetPath(relPath);
     if (full.empty()) return nullptr;
     GlbAsset asset;
@@ -56,9 +54,34 @@ std::shared_ptr<const MeshCollisionBvh> collisionShape(const std::string& relPat
     for (const GlbPrimitive& gp : asset.primitives)
         shape->addMesh(gp.mesh, Mat4{}, COL_WALKABLE | COL_SOLID, drawn ? uint8_t(floorKindOf(gp.materialName)) : UNKNOWN_MATERIAL);
     shape->build();
-    if (shape->triangles().empty()) return nullptr;
-    cache[relPath] = shape;
-    return shape;
+    return shape->triangles().empty() ? nullptr : shape;
+}
+
+using CollisionShapes = std::unordered_map<std::string, std::shared_ptr<const MeshCollisionBvh>>;
+
+bool blocksOrCarries(const AuthoredProp& prop) { return (prop.collides || prop.walkable) && prop.lod != LOD_SHELL; }
+
+CollisionShapes collisionShapes(const std::vector<AuthoredProp>& props) {
+    static std::unordered_map<std::string, std::weak_ptr<const MeshCollisionBvh>> cache;
+    CollisionShapes shapes;
+    std::vector<std::string> unread;
+    for (const AuthoredProp& prop : props) {
+        if (!blocksOrCarries(prop)) continue;
+        const auto [entry, isNew] = shapes.try_emplace(prop.glb);
+        if (!isNew) continue;
+        if (const auto known = cache.find(prop.glb); known != cache.end()) entry->second = known->second.lock();
+        if (!entry->second) unread.push_back(prop.glb);
+    }
+    std::vector<std::shared_ptr<const MeshCollisionBvh>> read(unread.size());
+    JobSystem jobs;
+    jobs.parallelFor(int(unread.size()), 1, [&](int begin, int end) {
+        for (int i = begin; i < end; ++i) read[size_t(i)] = readCollisionShape(unread[size_t(i)]);
+    });
+    for (size_t i = 0; i < unread.size(); ++i) {
+        shapes[unread[i]] = read[i];
+        if (read[i]) cache[unread[i]] = read[i];
+    }
+    return shapes;
 }
 
 CityNav::PoiKind parsePoiKind(const std::string& k);
@@ -278,15 +301,13 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
             outData.collision.setTerrainMaterials(terrainFloors(sc.terrain));
         }
     }
-    std::unordered_map<std::string, std::shared_ptr<const MeshCollisionBvh>> used;
+    const CollisionShapes used = collisionShapes(sc.props);
     for (size_t index = 0; index < sc.props.size(); ++index) {
         const AuthoredProp& prop = sc.props[index];
-        if (!prop.collides && !prop.walkable) continue;
-        if (prop.lod == LOD_SHELL) continue;
+        if (!blocksOrCarries(prop)) continue;
         const Mat4 xf = propTransform(prop);
         const uint8_t flags = uint8_t((prop.walkable ? COL_WALKABLE : 0) | (prop.collides ? COL_SOLID : 0));
-        auto it = used.find(prop.glb);
-        if (it == used.end()) it = used.emplace(prop.glb, collisionShape(prop.glb)).first;
+        const auto it = used.find(prop.glb);
         if (!it->second) continue;
         const int breakable = prop.building < 0 && breakableKind(prop.glb) ? int(index) : -1;
         if (!outData.collision.addInstance(it->second.get(), xf, flags, prop.building, breakable)) {
