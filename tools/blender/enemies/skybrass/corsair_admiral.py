@@ -1,6 +1,7 @@
 """Korsarenadmiral (Skybrass Corsair Admiral, level 50, boss): tricorne with a white plume, flowing white beard, navy
 long coat with ivory facings and gold braid, fringed epaulettes, wine-red cape and a staff crowned by an armillary sphere."""
 from skybrass_common import *  # noqa: F403
+from true_form import fallen
 
 LORDLY = {"chest": (1.14, 1.02, 1.14), "spine": (1.14, 1.0, 1.16), "pelvis": (1.08, 1.0, 1.08), "upperarm_l.shift": (0.022, 0.004, 0), "upperarm_r.shift": (-0.022, 0.004, 0)}
 for arm, _ in SIDES:
@@ -73,9 +74,9 @@ def epaulettes(fig):
 def coat(fig, hips):
     axis, neck = fig.torso(), fig.joints["neck"].y
     hem = lambda a: 0.30 - 0.06 * max(0.0, -math.cos(a))  # noqa: E731
-    gown(fig, "navy", GOLD, hips + 0.06, hem, (0.62, TURN - 0.62), 0.20, 0.026, 8, 0.024, None, 46, 9, 0.011, 0.0105)
+    gown(fig, "navy", GOLD, hips + 0.06, hem, (0.62, TURN - 0.62), 0.20, 0.026, 8, 0.024, None, 46, 9, 0.011, 0.0105, settled=True)
     for a, b in ((0.30, 0.86), (TURN - 0.86, TURN - 0.30)):
-        gown(fig, "sail_white", GOLD, hips + 0.07, lambda t: 0.36, (a, b), 0.15, 0.040, 6, 0.010, None, 10, 9, 0.011, 0.0095)
+        gown(fig, "sail_white", GOLD, hips + 0.07, lambda t: 0.36, (a, b), 0.15, 0.040, 6, 0.010, None, 10, 9, 0.011, 0.0095, settled=True)
     for s in (1, -1):
         def facing(u, v, s=s):
             y = hips + 0.06 + (neck - 0.055 - hips - 0.06) * v
@@ -99,7 +100,7 @@ def cape(fig):
     def surface(u, v):
         s = 2 * u - 1
         wide = 0.225 + 0.260 * v ** 0.8
-        ripple = 0.030 * math.cos(s * 11.0) * (0.25 + v)
+        ripple = 0.010 * math.cos(s * 11.0) * (0.25 + v)
         y = n.y - 0.035 - 0.055 * abs(s) ** 1.5 - (n.y - 0.035 - floor) * v + ragged(round(u * 30)) * v ** 8
         z = n.z - 0.150 - 0.260 * v ** 0.8 - 0.075 * math.sin(math.pi * min(v * 2.4, 1.0)) + 0.150 * abs(s) ** 2.6 * (1 - 0.30 * v) + ripple * 0.6
         return Vector((s * wide, y, z))
@@ -112,8 +113,8 @@ def cape(fig):
         out = 0.55 * smooth(0.12, 0.36, abs(p.x))
         return {"chest": 1 - low, "coat_back": low * (1 - out), side: low * out}
 
-    s = solved(surface, n + Vector((0, -0.6, 0.6)))
-    fig.add(mk.shell(s, 30, 14, 0.011), "wine", weights=weights)
+    s = solved(fallen(surface, 0.060, inside=n + Vector((0, -0.6, 0.6)), held=0.06, holds=0.07), n + Vector((0, -0.6, 0.6)))
+    fig.add(mk.shell(s, 44, 26, 0.006), "wine", weights=weights)
     fig.add([mk.sweep(0.0085, [Vector(s(u, k / 14)[0]) for k in range(15)], 5) for u in (0.0, 1.0)], GOLD, weights=weights, max_lod=1)
     fig.add([mk.sweep(0.011, [Vector(s(k / 20, 0.0)[0]) for k in range(21)], 6)], GOLD, "chest", max_lod=1)
 

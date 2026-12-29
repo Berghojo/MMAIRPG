@@ -1,11 +1,13 @@
 """Erzbischof des Bundes (Covenant Archon, level 40, boss): masked high priest in black and violet vestments under a gilded
 clockwork halo, candle pylons on the pauldrons, and a lantern staff in the raised left hand."""
 from blacksteam_common import *  # noqa: F403
+from true_form import LEFT, RIGHT, fallen, iron_gauntlet, grip_in_palm
 
 REGAL = {"chest": (1.08, 1.02, 1.04), "neck": (1, 1.0, 1)}
 for arm, s in SIDES:
     REGAL.update({f"upperarm_{arm}.shift": (0.040 * s, 0.005, 0), f"thigh_{arm}": (1, 1.04, 1), f"shin_{arm}": (1, 1.04, 1)})
 GOLD = "gilt"
+HAND = 0.205
 
 
 def halo(fig):
@@ -49,9 +51,9 @@ def pylon(fig):
 def vestments(fig):
     hips = fig.joints["pelvis"].y
     top = hips + 0.060
-    gown(fig, "robe_dark", GOLD, top, lambda a: 0.10, (0.26, 1.50), 0.24, 0.022, 6, 0.018, None, 18, 10, 0.012, 0.012)
-    gown(fig, "robe_dark", GOLD, top, lambda a: 0.10, (TURN - 1.50, TURN - 0.26), 0.24, 0.022, 6, 0.018, None, 18, 10, 0.012, 0.012)
-    gown(fig, "robe_dark", GOLD, top, lambda a: 0.09, (1.56, TURN - 1.56), 0.24, 0.018, 7, 0.024, None, 26, 10, 0.012, 0.010)
+    gown(fig, "robe_dark", GOLD, top, lambda a: 0.10, (0.26, 1.50), 0.24, 0.022, 6, 0.018, None, 18, 10, 0.012, 0.012, settled=True)
+    gown(fig, "robe_dark", GOLD, top, lambda a: 0.10, (TURN - 1.50, TURN - 0.26), 0.24, 0.022, 6, 0.018, None, 18, 10, 0.012, 0.012, settled=True)
+    gown(fig, "robe_dark", GOLD, top, lambda a: 0.09, (1.56, TURN - 1.56), 0.24, 0.018, 7, 0.024, None, 26, 10, 0.012, 0.010, settled=True)
     for a, b in ((0.95, 1.50), (TURN - 1.50, TURN - 0.95)):
         gown(fig, "robe_black", GOLD, top + 0.01, lambda t: 0.46, (a, b), 0.20, 0.044, 6, 0.008, torn(0.06), 8, 7, 0.011, 0.007, max_lod=1)
     weights = lambda p: fig.coat_weights(p, top)  # noqa: E731
@@ -67,7 +69,7 @@ def vestments(fig):
 
 
 def cape(fig):
-    """Violet mantle down the back, its two halves swinging with the coat bones."""
+    """Violet mantle down the back, swinging with the coat bones."""
     neck, hips = fig.joints["neck"].y, fig.joints["pelvis"].y
     centre = Vector((0, 0, 0.05))
 
@@ -77,22 +79,22 @@ def cape(fig):
         out["chest"] = max(0.0, 1.0 - sum(out.values()))
         return out
 
-    for a0, a1 in ((1.42, math.pi - 0.06), (math.pi + 0.06, TURN - 1.42)):
+    for a0, a1 in ((1.42, TURN - 1.42),):
         def surface(u, v, a0=a0, a1=a1):
             a = a0 + (a1 - a0) * u
-            r = 0.200 + 0.30 * v ** 1.2 + 0.024 * math.cos(9 * a) * v
+            r = 0.200 + 0.30 * v ** 1.2
             y = neck - 0.06 + (0.06 + 0.16 * abs(math.sin(7 * a)) ** 2 - neck + 0.06) * v
             return centre + Vector((r * 1.18 * math.sin(a), y, r * 0.86 * math.cos(a)))
+        surface = fallen(surface, 0.045, inside=(0, 0.8, 0.05), held=0.06, holds=0.07)
         s = solved(surface, (0, 0.8, 0.05))
-        fig.add(mk.shell(s, 16, 14, 0.012), "violet", weights=weights)
-        edge = [Vector(surface(u, v)) for u, v in [(0, k / 14) for k in range(14)] + [(k / 16, 1) for k in range(16)] + [(1, 1 - k / 14) for k in range(15)]]
+        fig.add(mk.shell(s, 48, 26, 0.006), "violet", weights=weights)
+        edge = [Vector(surface(u, v)) for u, v in [(0, k / 26) for k in range(26)] + [(k / 48, 1) for k in range(48)] + [(1, 1 - k / 26) for k in range(27)]]
         fig.add(mk.sweep(0.0095, edge, 5), GOLD, weights=weights, max_lod=1)
 
 
 def staff(fig):
     """Held in the left hand by a bone of its own that stays upright whatever the arm does."""
-    down = (fig.rot["hand_l"] @ Vector((0, -1, 0))).normalized()
-    grip = Vector(fig.joints["hand_l"]) + down * 0.085
+    grip = grip_in_palm(fig, HAND)
     fig.joint("hold_hand_l", "hand_l", grip)
     m = Matrix.Translation(grip) @ UPRIGHT
     fig.add(mk.lathe([(0, -0.86), (0.013, -0.84), (0.013, 0.44), (0, 0.45)], 10, m), "leather_dark", "hold_hand_l")
@@ -126,14 +128,15 @@ def build():
     limb(fig, "forearm_l", "hand_l", [(0, 0.10), (0.046, 0.12), (0.052, 0.60), (0.050, 0.98), (0, 1.0)], "black_plate", 14)
     m, length = along(fig, "forearm_l", "hand_l")
     fig.add([mk.ring(0.060, 0.042, z * length, z * length + 0.016, 14, m) for z in (0.66, 0.93)], GOLD, "forearm_l", mirror=True, max_lod=1)
-    iron_hand(fig, 1.02, 4, 0.55, knuckle="black_plate")
+    iron_gauntlet(fig, HAND, 1.0, "black_plate", GOLD, "iron_pale", LEFT, 0.0, 0.8)
+    iron_gauntlet(fig, HAND, [0.35, 0.42, 0.5, 0.6], "black_plate", GOLD, "iron_pale", RIGHT)
     sabaton(fig, 1.0, GOLD)
     limb(fig, "shin_l", "foot_l", [(0, 0.40), (0.056, 0.42), (0.050, 0.96), (0, 1.0)], "black_plate", 12, 1)
     pauldron(fig, 1.06, 0.180, 0.080, 0.070, 2, GOLD, guard=0.110, droop=0.085)
     halo(fig)
     pylon(fig)
     cowl(fig, "robe_dark", 0.05, 0.98, GOLD)
-    bone_mask(fig, 1.02)
+    bone_mask(fig, 1.02, face=1.0)
     hood(fig, "robe_dark", 0.96, 0.012, "violet", 0.92)
     staff(fig)
     return fig

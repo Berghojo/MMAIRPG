@@ -144,8 +144,8 @@ def build():
     turn = 2 * math.pi
     coat_tails(fig, "coat_cream", top=waist + 0.03, hem=0.22, gap=0.50, ragged=0.07, nu=52, flare=0.17, folds=8,
                panels=[(0.50, 0.95, "coat_cream"), (0.95, 1.45, "coat_brown"), (1.45, 2.75, "coat_cream"), (2.75, 3.35, "canvas"), (3.35, 4.6, "coat_cream"),
-                       (4.6, 5.1, "canvas"), (5.1, turn - 0.50, "coat_cream")])
-    tabard(fig, "cloth_red", waist - 0.03, 0.50, 0.30, 0.08, lift=0.022)
+                       (4.6, 5.1, "canvas"), (5.1, turn - 0.50, "coat_cream")], settled=True)
+    tabard(fig, "cloth_red", waist - 0.03, 0.50, 0.30, 0.08, lift=0.022, settled=True)
     belt(fig, waist, "leather_dark", width=0.07, big=1.6, lift=0.036)
     torso_strap(fig, [(waist, -0.6), (waist + 0.16, -0.18), (waist + 0.30, 0.30)], "leather_brown", 0.045, 0.018)
     pouch(fig, 0.85, waist - 0.03, "leather_brown", size=1.35)

@@ -67,6 +67,7 @@ class Figure:
         self.reshape(shape or {})
         self.parents = dict(PARENTS)
         self.pieces = []
+        self.far = set()
         for bone, (x, z) in COAT_BONES.items():
             self.joint(bone, "pelvis", self.joints["pelvis"] + Vector((x, -0.02, z)))
 
@@ -219,8 +220,11 @@ class Figure:
             out[i] /= total
         return out
 
-    def add(self, bm, material, bone=None, mirror=False, max_lod=2, weights=None):
-        """bone: rigid on that bone; None: weights of the nearest body; weights: callable(point) -> {bone: w}."""
+    def add(self, bm, material, bone=None, mirror=False, max_lod=2, weights=None, far=False):
+        """bone: rigid on that bone; None: weights of the nearest body; weights: callable(point) -> {bone: w}.
+        `far`: a plain stand-in that only the cheaper levels show."""
+        if far:
+            self.far.add(len(self.pieces))
         pieces = bm if isinstance(bm, list) else [bm]
         bm = mk.merge(pieces)
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
@@ -306,8 +310,9 @@ class Figure:
         self.add(mk.shell(at, nu, nv, thickness), material, bone, mirror, max_lod, weights)
 
     def skirt(self, material, top, hem, angles, nu=40, nv=7, lift=0.012, flare=0.10, folds=9, fold_depth=0.018,
-              thickness=0.006, jag=None, max_lod=2, stiff=0.0):
-        """Cloth hanging from the waist to `hem` (height, or a function of the angle): over hips and thighs, with folds."""
+              thickness=0.006, jag=None, max_lod=2, stiff=0.0, settled=False):
+        """Cloth hanging from the waist to `hem` (height, or a function of the angle): over hips and thighs, with folds.
+        `settled` lets it fall in the cloth solver instead of cutting the folds in; a surface(u, v) takes the place of the cut."""
         axis = self.torso()
         hem_at = hem if callable(hem) else (lambda a: hem)
         cache = {}
@@ -330,12 +335,18 @@ class Figure:
                 centre = Vector((0, y, axis[0].z))
                 radius = (hit - centre).length if y > self.joints["shin_l"].y - 0.12 else 0.0
                 reach = max(reach, min(radius, 0.42) + lift)
-                wave = fold_depth * v * math.cos(folds * angle)
+                wave = 0.0 if settled else fold_depth * v * math.cos(folds * angle)
                 points.append((centre + direction * (reach + flare * v ** 1.4 + wave), direction))
             cache[i] = points
             return points
 
-        self.add(mk.shell(lambda u, v: column(round(u * columns))[round(v * rows)], nu, nv, thickness), material,
+        surface = lambda u, v: column(round(u * columns))[round(v * rows)]  # noqa: E731
+        if callable(settled):
+            surface, nu, nv = settled, max(3, round(nu * 1.5)), 20
+        elif settled:
+            from true_form import hung_between
+            surface, nu, nv = hung_between([[p for p, _ in column(i)] for i in range(columns + 1)], 1.6 * fold_depth, Vector((0, (top + hem_at(angles[0])) / 2, axis[0].z)), nu, nv)
+        self.add(mk.shell(surface, nu, nv, thickness), material,
                  weights=lambda p: self.coat_weights(p, top, stiff), max_lod=max_lod)
 
     def coat_weights(self, p, top, stiff=0.0):
@@ -354,6 +365,7 @@ class Prop(Figure):
     def __init__(self, name):
         self.name = name
         self.pieces = []
+        self.far = set()
         self.parents, self.joints, self.rot = {"root": None}, {"root": Vector()}, {"root": Matrix.Identity(3)}
 
     def put(self, bm, material, max_lod=2):
@@ -469,11 +481,11 @@ def valve_wheel(radius, matrix, spokes=5, thick=0.011):
 # ---- assembly, LODs, bake, export --------------------------------------------------------------------------------------
 
 
-def assemble(fig, lod):
+def assemble(fig, lod, stand_ins=True):
     verts, faces, mats, infl, uvs = [], [], [], [], []
     names = []
-    for points, piece_faces, material, influence, max_lod, uv in fig.pieces:
-        if lod > max_lod:
+    for number, (points, piece_faces, material, influence, max_lod, uv) in enumerate(fig.pieces):
+        if lod > max_lod or (number in fig.far and not stand_ins):
             continue
         if material not in names:
             names.append(material)
@@ -578,10 +590,12 @@ def scale_islands(fig, obj, chosen):
 
 def unwrap(fig, obj, tile, tile_pixels):
     """One patch per outer surface, sized by what can be seen of it; mirrored pieces lie on the same patch."""
-    twins, chosen, copies, at = twin_pieces(fig), [], [], 0
+    twins, chosen, copies, stand_ins, at = twin_pieces(fig), [], [], [], 0
     for i, piece in enumerate(fig.pieces):
         count = len(piece[1])
-        if i in twins:
+        if i in fig.far:
+            stand_ins.append((at, count))
+        elif i in twins:
             copies.append((at, count))
         else:
             chosen.extend(range(at, at + count))
@@ -619,8 +633,28 @@ def unwrap(fig, obj, tile, tile_pixels):
         for i in range(start, start + count):
             theirs, ours = mesh.polygons[i - count].loop_indices, mesh.polygons[i].loop_indices
             uv[list(ours)] = uv[list(reversed(theirs))]
+    for start, count in stand_ins:
+        borrow_patch(mesh, uv, pick, start, count)
     layer.foreach_set("uv", uv.ravel())
     print(f"atlas: {atlas_use(uv, mesh, pick):.0%} of the tile used")
+
+
+def borrow_patch(mesh, uv, pick, start, count):
+    """Lays the faces of a stand-in small onto the largest painted face of the same material: nothing is baked for them."""
+    material = mesh.polygons[start].material_index
+
+    def spread(polygon):
+        ring = uv[list(polygon.loop_indices)]
+        after = np.roll(ring, -1, axis=0)
+        return abs((ring[:, 0] * after[:, 1] - ring[:, 1] * after[:, 0]).sum()) / 2
+
+    largest = max((p for p in mesh.polygons if pick[p.index] and p.material_index == material), key=spread)
+    centre, reach = uv[list(largest.loop_indices)].mean(axis=0), 0.2 * math.sqrt(spread(largest))
+    faces = [mesh.polygons[i] for i in range(start, start + count)]
+    points = np.array([mesh.vertices[v].co for f in faces for v in f.vertices])
+    points = (points - points.mean(axis=0)) / np.abs(points - points.mean(axis=0)).max()
+    flat = points @ np.array([[0.8, 0.1], [0.3, 0.7], [-0.5, 0.6]])
+    uv[[loop for f in faces for loop in f.loop_indices]] = centre + flat * reach
 
 
 def atlas_use(uv, mesh, pick):
@@ -639,9 +673,9 @@ def reduced(source, fig, lod, target):
     obj.data = source.data.copy()
     obj.name = obj.data.name = f"{fig.name}@{lod}"
     bpy.context.scene.collection.objects.link(obj)
-    keep, at = [], 0
-    for _, piece_faces, _, _, max_lod, _ in fig.pieces:
-        keep.extend([max_lod >= lod] * len(piece_faces))
+    keep = []
+    for number, (_, piece_faces, _, _, max_lod, _) in enumerate(fig.pieces):
+        keep.extend([max_lod >= lod and (lod > 0 or number not in fig.far)] * len(piece_faces))
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bm.faces.ensure_lookup_table()
@@ -856,7 +890,7 @@ def preview(obj, path, height, yaws=(0, 35, 180), pixels=560):
 
 def finish(fig, tile, budgets, prefix="rustjack", tile_pixels=1024, folder_name="rustjack", kind="enemies"):
     """MM_PREVIEW=<dir>: only render the turntable. Otherwise bake, cut LODs and write .glb and .blend."""
-    source = assemble(fig, 0)
+    source = assemble(fig, 0, stand_ins=not os.environ.get("MM_PREVIEW"))
     height = max(v.co.y for v in source.data.vertices)
     print(f"{fig.name}: {sum(len(p.vertices) - 2 for p in source.data.polygons)} triangles, {height:.2f} m")
     if os.environ.get("MM_PREVIEW"):

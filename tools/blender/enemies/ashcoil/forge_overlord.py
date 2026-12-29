@@ -2,6 +2,7 @@
 gorget over the sun-shaped furnace heart, boiler drums on the shoulders, bladed gauntlet shields, claws and red banners."""
 from ashcoil_common import *  # noqa: F403
 from furnace_colossus import Figure_back
+from true_form import LEFT, RIGHT, iron_gauntlet
 
 LORD = {"chest": (1, 0.98, 1), "neck": (1, 0.6, 1)}
 for arm, s in SIDES:
@@ -134,7 +135,8 @@ def arms(fig):
     normal = shield.to_3x3() @ Vector((1, 0, 0))
     fig.add(rivets([(shield @ Vector((0.016, y * 0.80, length * 0.45 + z * 0.84)), normal) for z, y in outline if abs(y) > 0.07], 0.011), "bronze", "forearm_l", mirror=True, max_lod=0)
     ball(fig, "hand_l", 0.056, "iron_pale", max_lod=1)
-    iron_hand(fig, 1.65, 4, 0.30, spread=0.30)
+    for side in (LEFT, RIGHT):
+        iron_gauntlet(fig, 0.36, [0.30, 0.36, 0.42, 0.5], "gunmetal", "bronze", "iron_pale", side, 0.08, 0.25, 1.3)
 
 
 def hips_and_legs(fig, hips):
@@ -143,11 +145,11 @@ def hips_and_legs(fig, hips):
     fig.add(mk.sweep(0.022, [Vector((0.243 * math.sin(a), hips + 0.030, 0.02 + 0.184 * math.cos(a))) for a in (TURN * k / 26 for k in range(26))], 7, closed=True), "bronze", "pelvis")
     weights = lambda p: fig.coat_weights(p, hips + 0.03)  # noqa: E731
     front = [(hips + 0.12, 0.092, 0.225), (hips - 0.10, 0.104, 0.252), (hips - 0.32, 0.112, 0.262), (hips - 0.52, 0.108, 0.262), (hips - 0.68, 0.020, 0.255)]
-    tabard(fig, front, "banner_red", weights, "bronze", 0.05, 0.012)
-    crest = Matrix.Translation((0, hips - 0.27, 0.283)) @ Matrix.Rotation(-0.03, 4, "X")
+    tabard(fig, front, "banner_red", weights, "bronze", 0.05, 0.012, settled=0.009)
+    crest = Matrix.Translation((0, hips - 0.27, 0.296)) @ Matrix.Rotation(-0.03, 4, "X")
     fig.add(gear(0.066, 10, 0.006, crest, 0.62, 0.20), "bronze", weights=weights, max_lod=1)
     fig.add([mk.box((0, -0.005, 0), (0.008, 0.095, 0.005), 0.002, 1, crest), mk.box((0, 0.012, 0), (0.044, 0.007, 0.005), 0.002, 1, crest)], "bronze", weights=weights, max_lod=1)
-    tabard(Figure_back(fig), [(hips + 0.06, 0.120, 0.170), (hips - 0.16, 0.130, 0.200), (hips - 0.46, 0.105, 0.205)], "banner_red", weights, "bronze", 0.10)
+    tabard(Figure_back(fig), [(hips + 0.06, 0.120, 0.170), (hips - 0.16, 0.130, 0.200), (hips - 0.46, 0.105, 0.205)], "banner_red", weights, "bronze", 0.10, settled=0.012)
     for s in (1, -1):
         side = Matrix.Translation((s * 0.205, 0, 0.03)) @ Matrix.Rotation(s * 0.62, 4, "Y")
         turned = Turned(fig, side)

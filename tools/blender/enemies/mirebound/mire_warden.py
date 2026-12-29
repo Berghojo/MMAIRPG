@@ -2,6 +2,7 @@
 a hooded bark mask, the bog heart in a brass ring on its chest, shield-like gauntlets, lanterns on two branches and a
 gown of walking roots."""
 from mirebound_common import *  # noqa: F403
+from true_form import LEFT, RIGHT, bare_hand
 
 WARDEN = {"pelvis": (1, 1, 1), "spine": (1, 1.1, 1), "chest": (1, 1.0, 1), "neck": (1, 0.7, 1)}
 for arm in ("l", "r"):
@@ -182,7 +183,8 @@ def arms(fig):
     rim = [(elbow + down * 0.02 + out * 0.09 + front * (-0.13 + 0.026 * k), out) for k in range(11)]
     fig.add(fringe(rim, 0.30, 0.018, 3), "moss", "forearm_l", mirror=True, max_lod=1)
     fig.add(clump(elbow + out * 0.095, out + Vector((0, 0.9, 0)), 0.080, 4, 0.0), "moss", "forearm_l", mirror=True, max_lod=1)
-    hand(fig, 1.50, 4, 1.25, 0.36, 0.0155, "bark", "bark_pale", 0.050)
+    for side in (LEFT, RIGHT):
+        bare_hand(fig, 0.35, [0.22, 0.28, 0.36, 0.46], "bark", side, 0.12, 0.15, 0.9)
 
 
 def root_gown(fig):
