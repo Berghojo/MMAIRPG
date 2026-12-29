@@ -28,7 +28,7 @@
 #include "game/content/titan_figure.hpp"
 #include "game/content/titan_effects.hpp"
 #include "game/content/titan_entrance.hpp"
-#include "game/content/titan_motion.hpp"
+#include "game/content/titan_acting.hpp"
 #include "game/content/characters.hpp"
 #include "game/content/hero_model.hpp"
 #include "game/content/city.hpp"
@@ -179,6 +179,7 @@ public:
     void setStructureDamage(float share);
     void rehearseTitan(float yawDegrees, float metres, float rise);
     void rehearseStrikes(const std::string& attack);
+    void rehearseMovement(const std::string& clip) { rehearsal_.clip = clip; }
     void smashGoodsAround(float metres);
     bool travelTo(MapId map);
     /** Headless demo: an enemy is placed in front of the player and attacks are triggered. */
@@ -591,9 +592,8 @@ private:
         std::string titan;
         TitanClips clips;
         TitanMotion motion;
-        const TitanClip* held = nullptr;
-        float clock = 0, strikeIn = 0;
-        int take = 0;
+        TitanActing acting;
+        float clock = 0, sinceBlow = 0, stride = 0, fall = 0;
         size_t rehearsed = 0;
         std::vector<mm::Mat4> placed;
     };
@@ -603,6 +603,8 @@ private:
         float yaw = 0, metres = 200, rise = 0;
         std::string strikes;
         mm::Vec3 heroAt;
+        std::string clip;
+        int frame = 0;
     };
     static constexpr float REHEARSAL_GAP = 0.8f;
     TitanRehearsal rehearsal_;
@@ -660,6 +662,8 @@ private:
     mm::Vec3 middleOf(const std::string& model) const;
     mm::Vec3 titanPieceAt(const ColossalDef& c, const std::string& piece) const;
     void prepareTitanMotion(const ColossalDef& c);
+    TitanScene titanScene(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) const;
+    void titanCrashes(const ColossalDef& c, const Actor& boss, float fall);
     void moveTitan(const ColossalDef& c, const ColossalFight& fight, const Actor& boss, float dt);
     void continueRehearsal(float dt);
     bool aimAtRehearsal();

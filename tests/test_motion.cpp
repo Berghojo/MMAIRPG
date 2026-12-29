@@ -8,6 +8,7 @@
 #include "game/content/asset_paths.hpp"
 #include "game/content/district_defs.hpp"
 #include "game/content/enemy_defs.hpp"
+#include "game/content/titan_acting.hpp"
 #include "game/content/titan_motion.hpp"
 #include "game/sim/character.hpp"
 #include "game/sim/skill_anim.hpp"
@@ -65,9 +66,7 @@ TEST("Titanen: jeder Angriff hat eine eigene Bewegung, die im Augenblick des Sch
         const game::TitanClips clips = game::loadTitanClips(game::resolveAssetDir("anims/titans"), titan, problems);
         for (const std::string& problem : problems) std::printf("        %s\n", problem.c_str());
         CHECK(problems.empty());
-        needed(clips, game::TITAN_RITUAL);
-        needed(clips, game::TITAN_ENTRANCE);
-        needed(clips, game::TITAN_STAGGER);
+        for (const char* bearing : game::TITAN_BEARING) needed(clips, bearing);
         for (size_t i = 0; i < titan.attacks.size(); ++i) {
             const game::ColossalAttackDef& attack = titan.attacks[i];
             if (int(i) == titan.wake) continue;
@@ -134,6 +133,47 @@ TEST("Titanen: ein neuer Angriff uebernimmt weich aus der laufenden Bewegung") {
     const std::vector<game::PieceShift> before = motion.shown();
     motion.show(&clips.clips[1], 1, -clips.clips[1].windup, STEP);
     for (size_t i = 0; i < before.size(); ++i) CHECK(distanceOf(before[i], motion.shown()[i]) < 0.02f);
+}
+
+TEST("Titanen: jede Lage zeigt ihre eigene Bewegung, Angriffe gehen vor") {
+    const game::ColossalDef& titan = game::districtCatalog().districts.front().colossus;
+    std::vector<std::string> problems;
+    const game::TitanClips clips = game::loadTitanClips(game::resolveAssetDir("anims/titans"), titan, problems);
+    game::TitanActing acting;
+    game::TitanScene scene;
+    scene.body = 7;
+    const auto shown = [&](float seconds = STEP) {
+        std::string name;
+        for (float t = 0; t < seconds; t += STEP) name = acting.choose(clips, scene, STEP).clip->name;
+        return name;
+    };
+    CHECK_EQ(shown(), std::string(game::TITAN_IDLE));
+    scene.marching = true;
+    CHECK_EQ(shown(), std::string(game::TITAN_SETS_OUT));
+    CHECK_EQ(shown(6), std::string(game::TITAN_WALK));
+    scene.marching = false;
+    CHECK_EQ(shown(), std::string(game::TITAN_ARRIVES));
+    scene.attack = titan.attacks.front().id;
+    scene.sinceBlow = -1;
+    CHECK_EQ(shown(), scene.attack);
+    scene.sinceBlow = 60;
+    CHECK_EQ(shown(7), std::string(game::TITAN_IDLE));
+    scene.staggered = true;
+    CHECK_EQ(shown(2), std::string(game::TITAN_STAGGER));
+    scene.staggered = false;
+    CHECK_EQ(shown(), std::string(game::TITAN_RISES));
+    scene.brokenParts = 1;
+    CHECK_EQ(shown(), std::string(game::TITAN_LOSES_PART));
+    scene.stage = 1;
+    CHECK_EQ(shown(), std::string(game::TITAN_RAGE));
+    CHECK(acting.sinceHit() > 10);
+    scene.health = 0.95f;
+    shown();
+    CHECK(acting.sinceHit() < 0.1f);
+    scene.leaving = true;
+    CHECK_EQ(shown(), std::string(game::TITAN_VICTORY));
+    scene.alive = false;
+    CHECK_EQ(shown(), std::string(game::TITAN_DEATH));
 }
 
 TEST("Ruestung: was Haende und Kopf tragen, bleibt gerade, denn der Shader kennt ihre Knochen") {

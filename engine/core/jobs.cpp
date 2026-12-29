@@ -53,6 +53,7 @@ void JobSystem::runBackground(Counter& counter, Job job) {
 void JobSystem::hurryBackground(bool hurry) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        hurried_ = hurry;
         backgroundLimit_ = hurry ? workerCount() : std::max(1u, workerCount() / 2);
     }
     cv_.notify_all();
@@ -79,21 +80,22 @@ void JobSystem::wait(Counter& counter) {
 void JobSystem::workerLoop() {
     for (;;) {
         Item item;
-        bool background = false;
+        bool background = false, behind = false;
         {
             std::unique_lock<std::mutex> lock(mutex_);
             cv_.wait(lock, [this] { return stop_ || !queue_.empty() || mayStartBackground(); });
             background = queue_.empty();
             if (background && !mayStartBackground()) return;
             std::deque<Item>& source = background ? background_ : queue_;
+            behind = background && !hurried_;
             backgroundRunning_ += background ? 1 : 0;
             item = std::move(source.front());
             source.pop_front();
         }
-        if (background) stepBehindTheGame(true);
+        if (behind) stepBehindTheGame(true);
         item.job();
         if (background) {
-            stepBehindTheGame(false);
+            if (behind) stepBehindTheGame(false);
             std::lock_guard<std::mutex> lock(mutex_);
             --backgroundRunning_;
         }

@@ -192,6 +192,7 @@ add_library(mm_game_logic STATIC
   game/content/enemy_rig.cpp
   game/content/titan_legs.cpp game/content/titan_figure.cpp
   game/content/titan_motion.cpp
+  game/content/titan_acting.cpp
   game/content/titan_effects.cpp
   game/content/titan_entrance.cpp
   game/sim/bots.cpp game/sim/footing.cpp

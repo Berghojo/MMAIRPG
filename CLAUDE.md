@@ -259,7 +259,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
    `fadedAway` in the shader.
    Bounced light (engine/world/bounce_bake.*, engine/render/bounce_field.*, `glsl::BOUNCE`): texture units 28 ground,
    29 sky, 30 sun slices, 31 lamps; extent, height, layer and slice counts are mirrored in GLSL. Background jobs read
-   `authoredMap_.collision`: call `bounceField().invalidate()` before changing it, `setWorld(nullptr, ...)` before replacing it.
+   `authoredMap_.collision`: change it only while `bounceField().release()` returns true (it never waits; ask again next frame), then `forgetAround` the place; `setWorld(nullptr, ...)` before replacing it.
    Static world draws carry their building in `boneBase` as `-2 - building` (house tone in `weatherTown`).
    Lamp shadows (engine/render/lamp_shadow.hpp, `lampShadow` in glsl.hpp): texture unit **32**, the nearest lamps cast (`RenderSettings::lampShadows`), the slot travels in `g_lights[..].w`.
    Swinging hems: `DynamicInstance::flowing` puts one hem matrix in front of the bone palette, `paletteStart` marks it with a quarter; `hangsFree` in shaders_mesh.hpp picks the cloth.
@@ -289,6 +289,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   in German (ASCII transliteration: "ae/oe/ue", as in the existing tests).
 - Tests: `tests/test.hpp` mini framework – `TEST("…") { CHECK(…); CHECK_EQ(a,b); CHECK_NEAR(a,b,eps); }`,
   registered automatically; put them in test_core / test_engine / test_game by layer.
+- No single frame may stall: long searches run over several ticks (`OpenWaySearch`, `NODES_SEARCHED_PER_TICK` in npc.cpp), long work goes to `JobSystem::runBackground` (half of the workers, low priority) and nobody waits for it.
+  `--bildzeiten <csv>` writes the time of every frame and pass: look for spikes there, not at the average.
 - Hot paths: no per-frame heap allocations in the renderer; prefer GPU-driven paths (compute
   culling, MDI) over more CPU draw calls. When changing performance-relevant code, state the expected
   effect, and measure with `--profile` where a GPU is available.
@@ -427,6 +429,13 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   Every titan attack has its own picture: `assets/effects/titans/<titan>.json` -> `game/content/titan_effects.*` (pure, tested): layers that gather at the striking piece (`quelle`, `sammeln`), a carrier (`geschoss`: falls or is thrown,
   lands exactly at the blow), `einschlag`, `dauer` for lasting areas, `funken`. `Telegraph::attack` names the attack, `StrikeWatch` notices the blow when its warning vanishes, `game/titan_strikes.cpp` draws. The orange warnings stay on top as the only
   sign of danger. A new attack needs its entry (tested). Look with `--titanprobe 12,24,0.32 --titanschlag <attack|alle>`.
+- What a titan shows between its attacks is chosen by `game/content/titan_acting.*` (pure, tested) from a `TitanScene`: death, entrance, victory, kneeling (`taumeln`), ritual, the wind-up of an attack, then turning points
+  (`wut`, `teilverlust`, `aufstehen`, `aufbruch`, `ankunft`), the rest of an attack and finally `gang` or `ruhe`, which loop. `treffer` lies on top of everything (`TitanMotion::jolt`). Every titan needs every clip of `TITAN_BEARING`.
+  `gang` follows the steps of two-legged titans (`TitanScene::stride`). Look with `--titanprobe 25,150,0.12 --titanbewegung haltung|<clip>`. The staff of the archbishop and the sphere of the admiral are rigid with the arm: turn those arms little.
+- A titan's fight (`district_world.*`, `colossal_sim.cpp`, `titan_trial.cpp`): it can lose only `stationShare` of its health at one stop (`EncounterStatus::floor`), then it marches on. Stops alternate between fights and event stops
+  (`trialsAt`, `beginTrial`): there nothing hurts it directly, the event at the stop does (`trialShare`), won or not after at most `TRIAL_SECONDS`. The last stop (`LAST_STAND_SHARE`) is always a fight. When its guards are down it kneels in place for `openSeconds`.
+- What the titan touches falls: `outline` in `assets/districts/*.json` (`ColossalDef::reachAt(height)`) is measured from its models by `python tools/titan_outline.py --write`, which also appends every house and monument on its way to the END of `structures`
+  (`gasse_NNN`, tests rely on the order). Rerun it after changing a titan's models, its route or a map. Only the 160 nearest ruins are cut by the shader, farther ones are not drawn (`nearestRuins`).
 - A titan's entrance: `assets/entrances/<titan>.json` -> `game/content/titan_entrance.*` (height over time, camera shots, moments with effects and sounds, title) plus the clip `auftritt` in its animation file. It fills the
   `COLOSSAL_RISE_SECONDS` in which the titan neither attacks nor can be hurt, and is seen by everybody; the camera (`game/titan_entrance_view.cpp`) films it only for a living hero near it and lets go with Space, a menu or a hit.
   `clearFraming` turns, lifts or shortens a shot until houses no longer hide the titan. Look with `--bezirksphase encounter` without `--vorlauf`.

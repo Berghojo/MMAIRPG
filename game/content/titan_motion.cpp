@@ -78,7 +78,7 @@ TitanClips readTitanClips(const JsonVal& root, const std::string& where, const C
         r.number("weight", clip.weight, 0.0f, 1.0f);
         const int attack = indexOfId(titan.attacks, name);
         if (attack >= 0) clip.windup = titan.attacks[size_t(attack)].windup;
-        else if (name != TITAN_STAGGER && name != TITAN_RITUAL && name != TITAN_ENTRANCE) r.complain("diesen Angriff gibt es nicht");
+        else if (std::find(std::begin(TITAN_BEARING), std::end(TITAN_BEARING), name) == std::end(TITAN_BEARING)) r.complain("diesen Angriff gibt es nicht");
         if (const JsonVal* blows = value.get("blows"))
             for (const JsonVal& blow : blows->arr) clip.blows.push_back(blow.asFloat());
         const JsonVal* tracks = value.get("tracks");
@@ -131,8 +131,18 @@ void TitanMotion::show(const TitanClip* clip, int take, float at, float dt) {
     blended_ = std::min(BLEND_SECONDS, blended_ + dt);
     const float fresh = smooth(blended_ / BLEND_SECONDS);
     for (size_t i = 0; i < shown_.size(); ++i) shown_[i] = mixed(left_[i], {}, fresh);
+    if (clip)
+        for (const MotionTrack& track : clip->tracks) shown_[size_t(track.piece)] = mixed(left_[size_t(track.piece)], shiftAt(track, at), fresh);
+    drawn_ = shown_;
+}
+
+void TitanMotion::jolt(const TitanClip* clip, float at) {
     if (!clip) return;
-    for (const MotionTrack& track : clip->tracks) shown_[size_t(track.piece)] = mixed(left_[size_t(track.piece)], shiftAt(track, at), fresh);
+    for (const MotionTrack& track : clip->tracks) {
+        const PieceShift jolted = shiftAt(track, at);
+        PieceShift& piece = drawn_[size_t(track.piece)];
+        piece = {piece.turn + jolted.turn, piece.move + jolted.move};
+    }
 }
 
 }

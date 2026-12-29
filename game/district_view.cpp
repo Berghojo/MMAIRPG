@@ -37,7 +37,8 @@ constexpr float FOOTFALL_METRES = 170.0f, FOOTFALL_DUST_METRES = 200.0f, FOOTFAL
 constexpr int FOOTFALL_PUFFS = 34;
 constexpr float LEG_SPHERE = 3.0f, SWAY = 0.13f, STEP_BOB = 1.1f, TOE_DROP = 0.45f;
 constexpr float CHEST_HEIGHT = 0.75f;
-constexpr float TITAN_FALL_SECONDS = 4.2f, TITAN_TOPPLE = 0.62f;
+constexpr float TITAN_THROES = 2.6f, TITAN_FALL_SECONDS = 2.2f, TITAN_TOPPLE = 0.62f;
+constexpr int CRASH_PUFFS = 90;
 constexpr float HOVER_BOB = 1.3f, HOVER_RATE = 0.7f;
 constexpr float FADED_WIDTH = 0.96f, FADED_STRETCH = 0.35f, FADED_TURN = 2.4f;
 constexpr float RIFT_SCALE = 2.6f, RIFT_LIFT = 44.0f, RIFT_TURN = 0.5f;
@@ -507,6 +508,22 @@ FigurePose Game::titanPose(const ColossalDef& c, const ColossalFight& fight, con
     return pose;
 }
 
+/** The moment the dead titan hits the ground: the city shakes and dust rolls out from under it. */
+void Game::titanCrashes(const ColossalDef& c, const Actor& boss, float fall) {
+    const bool lands = fall >= 1.0f && titanStage_.fall < 1.0f && titanStage_.fall > 0.0f;
+    titanStage_.fall = fall;
+    if (!lands) return;
+    const Vec3 at = boss.anim.pos;
+    shake_ = 1.0f;
+    playTitan(Sfx::TitanStep, at, 1.0f, 0.6f);
+    for (int k = 0; k < CRASH_PUFFS && sparks_.size() < MOST_SPARKS; ++k) {
+        const float angle = 2 * PI * (float(k) + float(fx_.range(0, 1))) / float(CRASH_PUFFS);
+        const Vec3 out{std::sin(angle), 0, std::cos(angle)};
+        sparks_.push_back({at + out * (c.girth * float(fx_.range(0.4, 1.3))) + Vec3{0, 1.0f, 0}, out * float(fx_.range(8.0, 24.0)) + Vec3{0, float(fx_.range(1.0, 7.0)), 0},
+                           float(fx_.range(2.6, 5.2)), 0, float(fx_.range(2.4, 6.0)), {0.47f, 0.42f, 0.36f}, false, 0.12f});
+    }
+}
+
 void Game::submitTitanBody(const ColossalDef& c, const ColossalFight& fight, const Actor& boss) {
     Vec2 sway;
     float raised = 0;
@@ -517,7 +534,8 @@ void Game::submitTitanBody(const ColossalDef& c, const ColossalFight& fight, con
         raised = std::max(raised, share);
     }
     const float hover = c.legs.glides ? HOVER_BOB * std::sin(dressingClock_ * HOVER_RATE) : STEP_BOB * (raised - 0.5f);
-    const float fall = boss.alive() ? 0.0f : std::min(1.0f, boss.anim.actionTime / TITAN_FALL_SECONDS);
+    const float fall = boss.alive() ? 0.0f : std::clamp((boss.anim.actionTime - TITAN_THROES) / TITAN_FALL_SECONDS, 0.0f, 1.0f);
+    titanCrashes(c, boss, fall);
     const Vec3 base = boss.anim.pos + Vec3{sway.x, hover + c.legs.hip * (1.0f - fall * fall), sway.y};
     const float width = 1.0f - fight.faded * FADED_WIDTH;
     const Mat4 leaning = shifted(titanStage_.motion.body());

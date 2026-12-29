@@ -52,7 +52,7 @@ private:
     std::mutex mutex_;
     std::condition_variable cv_;
     unsigned backgroundRunning_ = 0, backgroundLimit_ = 1;
-    bool stop_ = false;
+    bool stop_ = false, hurried_ = false;
 };
 
 }  // namespace mm
