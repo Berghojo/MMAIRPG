@@ -183,6 +183,11 @@ vec4 threatening(vec2 at, float r, float R, float k, float inside, float edge, f
   float dark = inside * (0.16 + 0.24 * burnt * (1.0 - cracks) + 0.3 * smoothstep(0.34, 0.0, depthIn));
   return vec4(u_m2.rgb * light + vec3(0.5, 0.42, 0.3) * front, dark);
 }
+vec4 plainly(float k, float inside, float edge) {
+  float filled = smoothstep(0.0, 0.03, u_m2.w - k) * inside;
+  float front = smoothstep(0.03, 0.0, abs(u_m2.w - k)) * inside * (1.0 - step(0.999, u_m2.w));
+  return vec4(u_m2.rgb * (0.9 * edge + 0.03 * inside + 0.11 * filled + 0.45 * front), 0.25 * edge + 0.05 * inside);
+}
 void main() {
   vec3 ground = groundUnderPixel();
   vec3 facing = cross(dFdx(ground), dFdy(ground));
@@ -192,7 +197,7 @@ void main() {
   float ang = abs(mod(atan(v_local.x, v_local.y) - u_m1.w + 3.14159265, 6.2831853) - 3.14159265);
   float px = min(fwidth(r) * 1.5, 0.3);
   if (ground.y < u_m0.y - markerHalfHeight(R) || ground.y > u_m0.y + 0.5 * markerHalfHeight(R) || abs(facing.y) < LOWEST_FACING_UP * length(facing)) discard;
-  if (u_pattern > 7.5) {
+  if (u_pattern > 7.5 && u_pattern < 8.5) {
     o_color = workplace(v_local, r, R);
     return;
   }
@@ -216,7 +221,7 @@ void main() {
   float edge = smoothstep(0.18, 0.0, abs(d)) * inside + smoothstep(px, 0.0, abs(d));
   float k = shape == 1 ? (R - r) / max(R - u_m1.y, 0.01) : r / R;
   float run = shape == 2 && (ang - u_m1.z) * max(r, 0.5) > r - R ? r : atan(v_local.x, v_local.y) * R;
-  o_color = u_pattern > 6.5 ? blessed(v_local, r, R, inside, edge, -d) : threatening(v_local, r, R, k, inside, edge, -d, run);
+  o_color = u_pattern > 8.5 ? plainly(k, inside, edge) : u_pattern > 6.5 ? blessed(v_local, r, R, inside, edge, -d) : threatening(v_local, r, R, k, inside, edge, -d, run);
 }
 )";
 }  // namespace

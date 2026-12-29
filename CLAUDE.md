@@ -383,6 +383,10 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `AFTERIMAGE` in DYNAMIC_FS). Impact frame, speed lines and edge blur are drawn in `TONEMAP_FS` from `Renderer::drama`. The Escape menu entry "KAMPFEFFEKTE" (voll, ruhig = no flashes, aus) is saved.
   `game/battle_motes.cpp` scatters the hero's particles (circles, slashes, blade waves, dashes, wind-ups, hits; capped by `MOST_MOTES`, fewer at "ruhig", none at "aus"); a `Spark` can be a streak (`stretch`) or a `glint`.
   The sim never reads any of it. Look at it with `--wuchtbild papier|tusche|tempo`, `--effekte`, or a fight: `--simulate gegner --gegner junk_snatcher --selbstkampf --party-size 1 --sequence 90`.
+- The camera looks over the hero's right shoulder (`game/content/shoulder_view.hpp`): 2.9 m back, farther aside the closer it is; the wheel zooms out, a titan fight pulls it back by itself.
+- Clear picture of a fight (`game/content/clear_view.hpp`, `Game::clearView_`; on by default; arena menu "BILD" or `--alle-effekte` switch it off): danger areas as a plain edge with a flat fill (`GroundMarker::Plainly`), fainter the farther they are
+  from the hero; only the hero's own numbers, blows on one body added up; bars over hurt enemies, names only for signature attacks; effects, sparks and smoke turned down; companions in front of the camera are left out. Every
+  danger area on the floor goes through `Game::markDanger`.
 - Pictures on the ground: seals, waves, cracks, slashes and flame walls are painted in `EFFECT_FS` (`shaders_effects.hpp`); every class has its own seal figure (`SealMotif`, chosen in
   `sealOfClass`, carried in `span`), but `embodyCircles` (`game/content/element_effects.*`, pure, tested) replaces every flat
   circle of an ability with ribbons of energy streaming around the body (`EffectKind::Orbit`) plus a closed ribbon at the true reach (`CLOSED_RIBBON`), in the class element (`elementOf`: Schuetze lightning,

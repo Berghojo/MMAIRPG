@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "game/content/asset_paths.hpp"
+#include "game/content/clear_view.hpp"
 #include "game/game.hpp"
 
 using namespace mm;
@@ -76,6 +77,8 @@ void Game::showFoeStrikes(float dt) {
         for (size_t k = 0; k < landed.look->impact.size() && !crowded(); ++k)
             appendLayer(landed.look->impact[k], foeStage_.looks[landed.faction], landed.spots[k].data(), int(landed.spots[k].size()), unitOf(landed.look->impact[k], landed.area), now, renderer_->effects);
     }
+    if (clearView_)
+        for (size_t i = before; i < renderer_->effects.size(); ++i) renderer_->effects[i].alpha *= FOE_EFFECT_SHARE;
     std::erase_if(foeStage_.landed, [](const FoeStage::Landed& landed) { return landed.age > lastingSeconds(landed.look->impact); });
 }
 

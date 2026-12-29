@@ -88,6 +88,7 @@ void Game::obeyMenu(const MenuCommand& cmd) {
         case Kind::CallTitan:
         case Kind::NextTitan:
         case Kind::ToggleTurns:
+        case Kind::TogglePicture:
         case Kind::LeaveArena: return obeyArena(cmd.kind);
     }
 }

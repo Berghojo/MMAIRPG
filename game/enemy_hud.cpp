@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "game/content/clear_view.hpp"
 #include "game/game.hpp"
 #include "game/minimap.hpp"
 #include "game/ui/hud_kit.hpp"
@@ -110,6 +111,7 @@ void Game::drawEnemyPlates(const hud::Kit& K, const Actor* focus) {
         float sx, sy;
         if (distance > PLATE_METRES || !camera_.worldToScreen(a.anim.pos + Vec3{0, PLATE_ABOVE_HEAD * a.anim.scale, 0}, sx, sy)) continue;
         const bool isFocus = &a == focus;
+        if (clearView_ && !showsPlate(isFocus, def->towering(), a.hp < a.maxHp, distance)) continue;
         const float width = (def->towering() ? 104 : 72) * u, height = (isFocus ? 7 : 5) * u, k = a.hp / a.maxHp;
         const uint32_t rank = rankColour(def->rank);
         hud::BarStyle bar{hud::HP};
@@ -124,7 +126,7 @@ void Game::drawEnemyPlates(const hud::Kit& K, const Actor* focus) {
         if (warded) drawBarrier(K, a, sx - width / 2, sy - 4 * u, width);
         drawWounds(K, a, sx - width / 2, sy + height + 7 * u + (a.casting > 0 ? 20 * u : 0.0f));
         const EnemyAbility* cast = sim_->enemyAbility(a);
-        if (!cast || a.casting <= 0 || a.enemy.ability == 0) continue;
+        if (!cast || a.casting <= 0 || a.enemy.ability == 0 || (clearView_ && !isFocus && !cast->signature)) continue;
         const float castK = std::clamp(1.0f - a.casting * a.enemy.haste / std::max(cast->windup, 0.05f), 0.0f, 1.0f), castY = sy + height + 4 * u;
         hud::BarStyle castBar{cast->signature ? hud::HOSTILE : hud::GOLD};
         castBar.radius = 2;

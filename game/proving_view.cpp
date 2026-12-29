@@ -105,6 +105,7 @@ std::string Game::arenaEntryText(ArenaEntry entry) const {
         case ArenaEntry::Titan: return "GEGEN TITAN KAEMPFEN";
         case ArenaEntry::TitanKind: return titanEntryText();
         case ArenaEntry::Turns: return arenaChoice_.turns ? "GEGNER GREIFEN AN: ABWECHSELND" : "GEGNER GREIFEN AN: ALLE ZUGLEICH";
+        case ArenaEntry::Picture: return clearView_ ? "BILD: UEBERSICHTLICH" : "BILD: ALLE EFFEKTE";
         case ArenaEntry::Leave: return proving_ ? "ARENA VERLASSEN" : "ARENA IST LEER";
         case ArenaEntry::Count: break;
     }
@@ -130,6 +131,7 @@ void Game::obeyArena(MenuCommand::Kind kind) {
             break;
         }
         case Kind::ToggleTurns: arenaChoice_.turns = !arenaChoice_.turns; break;
+        case Kind::TogglePicture: clearView_ = !clearView_; break;
         default: return leaveArena();
     }
     if (!proving_) return;

@@ -98,7 +98,7 @@ void Game::addEnemies() {
         m.radius = trap.radius;
         m.color = {1.6f, 0.75f, 0.12f};
         m.progress = trap.arming > 0 ? 0.2f : 1.0f;
-        renderer_->markers.push_back(m);
+        markDanger(m);
     }
     for (const EnemyPool& pool : sim_->pools()) {
         const float fade = std::min({1.0f, pool.left / POOL_FADE_SECONDS, (pool.total - pool.left) / (0.3f * POOL_FADE_SECONDS)});
@@ -107,7 +107,7 @@ void Game::addEnemies() {
         m.radius = pool.radius * (0.7f + 0.3f * fade);
         m.color = poolColour(pool) * std::max(fade, 0.0f);
         m.progress = 1.0f;
-        renderer_->markers.push_back(m);
+        markDanger(m);
     }
 }
 

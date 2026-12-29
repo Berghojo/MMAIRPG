@@ -24,6 +24,7 @@
 #include "engine/render/texture_stream.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "engine/world/camera_collision.hpp"
+#include "game/content/shoulder_view.hpp"
 #include "game/content/weather.hpp"
 #include "game/content/titan_figure.hpp"
 #include "game/content/event_props.hpp"
@@ -218,6 +219,7 @@ public:
     void summonHorde();
     void summonRivals();
     void summonTitan();
+    void showClearly(bool on) { clearView_ = on; }
     void letFoesTakeTurns(bool on) { arenaChoice_.turns = on; }
     void fightInFlight(bool on) { flyingAutoplay_ = on; }
     /** Headless UI shots: "menu", "steuerung" (controls), "klassen" (class swap) or "gruppe" (group panel). */
@@ -1030,10 +1032,15 @@ private:
         float age;
         Kind kind = Damage;
         float drift = 0;
+        int target = 0;
+        float amount = 0;
     };
     std::vector<FloatText> texts_;
+    bool clearView_ = true;  // a calmer picture of fights, see clear_view.hpp
+    bool joinNumber(const CombatEvent& e);
+    void markDanger(mm::GroundMarker m);
     mm::Rng fx_{4242};
-    float camYaw_ = 0, camPitch_ = 0.25f, camDist_ = 4.6f, camDistSmooth_ = 4.6f;
+    float camYaw_ = 0, camPitch_ = SHOULDER_PITCH, camDist_ = SHOULDER_DISTANCE, camDistSmooth_ = SHOULDER_DISTANCE;
     bool attackSwallowed_ = false;
     int lockTarget_ = 0;
     std::vector<GroundMark> groundMarks_;

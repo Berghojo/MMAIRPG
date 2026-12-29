@@ -2,6 +2,8 @@
 #include <cmath>
 
 #include "game/content/battle_drama.hpp"
+#include "game/content/clear_view.hpp"
+#include "game/content/shoulder_view.hpp"
 #include "game/content/element_effects.hpp"
 #include "game/sim/save_game.hpp"
 #include "tests/test.hpp"
@@ -188,4 +190,24 @@ TEST("Kampfwucht: die Einstellung uebersteht das Speichern") {
     std::vector<std::string> problems;
     CHECK(readSave(writeSave(save), loaded, problems));
     CHECK(loaded.drama == DramaLevel::Calm);
+}
+
+TEST("Klares Bild: nahe Gefahr leuchtet, ferne verblasst, Gefaehrten weichen aus der Sicht") {
+    CHECK_NEAR(warningShare(-2), 1.0f, 1e-6f);
+    CHECK(warningShare(3) < 1.0f);
+    CHECK_NEAR(warningShare(100), FAINTEST_WARNING, 1e-6f);
+    const Vec3 eye{0, 2, 0}, hero{0, 0, 6};
+    CHECK(blocksView({0.3f, 0, 3}, eye, hero));
+    CHECK(blocksView({1, 0, -1}, eye, hero));
+    CHECK(!blocksView({3, 0, 4}, eye, hero));
+    CHECK(!blocksView({0.3f, 0, 5.8f}, eye, hero));
+    CHECK(!blocksView({0, 0, 9}, eye, hero));
+    CHECK(showsPlate(true, false, false, 30) && showsPlate(false, false, true, 5));
+    CHECK(!showsPlate(false, false, false, 5) && !showsPlate(false, false, true, 30));
+}
+
+TEST("Schulterkamera: nah steht der Held weiter seitlich, fern rueckt er zur Mitte") {
+    CHECK_NEAR(shoulderAside(SHOULDER_DISTANCE), SHOULDER_ASIDE_NEAR, 1e-6f);
+    CHECK_NEAR(shoulderAside(20), SHOULDER_ASIDE_FAR, 1e-6f);
+    CHECK(shoulderAside(5) < SHOULDER_ASIDE_NEAR && shoulderAside(5) > SHOULDER_ASIDE_FAR);
 }

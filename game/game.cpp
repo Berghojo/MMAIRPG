@@ -14,6 +14,7 @@
 
 #include "engine/audio/sounds.hpp"  // AUDIO
 #include "engine/core/math.hpp"
+#include "game/content/clear_view.hpp"
 #include "game/content/spark_budget.hpp"
 #include "game/content/companion_bodies.hpp"
 #include "game/content/current_effects.hpp"
@@ -430,7 +431,7 @@ Archetype Game::archetypeOf(const Actor& a) {
 namespace {
 constexpr float STEEPLY_DOWN = 0.75f;
 constexpr float MOUSE_YAW_SPEED = 0.0032f, MOUSE_PITCH_SPEED = 0.0028f, CAMERA_PITCH_MIN = -1.05f, CAMERA_PITCH_MAX = 1.25f;
-constexpr float CAMERA_FOV = 1.0f, SHOULDER_OFFSET = 0.55f;
+constexpr float CAMERA_FOV = 1.0f;
 constexpr float LOCK_RANGE = 40.0f, LOCK_RELEASE_MARGIN = 8.0f, LOCK_MAX_ANGLE = 0.6f, LOCK_TURN_RATE = 10.0f;
 constexpr float CROSSHAIR_REACH = 90.0f, CROSSHAIR_STEP = 0.4f, CROSSHAIR_FAR_AIM = 40.0f, CROSSHAIR_MIN_AIM = 1.5f;
 int heldSkillKey(const mm::Input& in) {
@@ -1960,6 +1961,18 @@ void Game::dropFromSky() {
 }
 // ---- /NPC
 
+bool Game::joinNumber(const CombatEvent& e) {
+    for (FloatText& t : texts_) {
+        if (t.target != e.target || t.age > NUMBERS_JOIN_WITHIN) continue;
+        t.amount += e.damage;
+        t.text = fmt("%.0f", t.amount);
+        t.age = 0;
+        if (e.critical || e.type == CombatEvent::Kill) t.kind = FloatText::Big;
+        return true;
+    }
+    return false;
+}
+
 void Game::spawnEffects() {
     const WorldSim& shown = shownSim();
     auto burst = [&](Vec3 at, int n, Vec3 color, bool additive, float speed, float size, float gravity, float up = 1.0f, float lifeMin = 0.35f,
@@ -2089,10 +2102,10 @@ void Game::spawnEffects() {
                 const uint32_t col = isKill ? packColor(255, 120, 80) : friendHurt ? packColor(255, 110, 100) : packColor(255, 230, 160);
                 constexpr float SMALLEST_SHOWN_DAMAGE = 0.5f;
                 constexpr uint32_t CRITICAL_COLOUR = packColor(255, 150, 40);
-                if (e.damage < SMALLEST_SHOWN_DAMAGE) break;
+                if (e.damage < SMALLEST_SHOWN_DAMAGE || (clearView_ && ((e.attacker != playerId && e.target != playerId) || joinNumber(e)))) break;
                 const bool big = isKill || e.critical || e.damage >= 20;
                 texts_.push_back({e.where + Vec3{0, e.critical ? 0.75f : 0.5f, 0}, fmt(e.critical ? "%.0f!" : "%.0f", e.damage), e.critical ? CRITICAL_COLOUR : col, 0, big ? FloatText::Big : FloatText::Damage,
-                                  float(fx_.range(-1, 1))});
+                                  float(fx_.range(-1, 1)), e.target, e.damage});
                 break;
             }
             case CombatEvent::Shot: {
@@ -2122,22 +2135,22 @@ void Game::spawnEffects() {
                     addTrauma(0.22f);
                     fovKick_ += 3.2f;
                 }
-                texts_.push_back({e.where + Vec3{0, 0.9f, 0}, "Ausgewichen!", packColor(150, 240, 255), 0, FloatText::Big, 0});
+                if (!clearView_ || e.target == playerId) texts_.push_back({e.where + Vec3{0, 0.9f, 0}, "Ausgewichen!", packColor(150, 240, 255), 0, FloatText::Big, 0});
                 break;
             }
             case CombatEvent::Heal:
                 burst(e.where - Vec3{0, 0.6f, 0}, 12, {0.28f, 1.0f, 0.45f}, true, 1.5f, 0.048f, -1.8f, 2.0f, 0.35f, 0.75f);
                 flash(e.where - Vec3{0, 0.4f, 0}, 4.0f, {0.8f, 3.2f, 1.2f}, 0.12f);
-                if (e.damage >= SMALLEST_SHOWN_HEAL) texts_.push_back({e.where + Vec3{0, 0.3f, 0}, fmt("+%.0f", e.damage), packColor(120, 240, 130), 0, FloatText::Heal, float(fx_.range(-1, 1))});
+                if (e.damage >= SMALLEST_SHOWN_HEAL && (!clearView_ || e.target == playerId)) texts_.push_back({e.where + Vec3{0, 0.3f, 0}, fmt("+%.0f", e.damage), packColor(120, 240, 130), 0, FloatText::Heal, float(fx_.range(-1, 1))});
                 break;
             case CombatEvent::Absorb:
                 ring(e.where, 10, {0.65f, 0.82f, 1.0f}, true, 2.4f, 0.045f, -0.5f, 0.28f);
                 burst(e.where, 8, {0.75f, 0.78f, 0.8f}, false, 1.6f, 0.18f, -0.4f);
-                texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), packColor(176, 206, 255), 0, FloatText::Absorb, float(fx_.range(-1, 1))});
+                if (!clearView_) texts_.push_back({e.where + Vec3{0, 0.5f, 0}, fmt("%.0f", e.damage), packColor(176, 206, 255), 0, FloatText::Absorb, float(fx_.range(-1, 1))});
                 break;
             case CombatEvent::Skill: {
                 const Actor* a = shown.find(e.attacker);
-                if (!a || e.skill < 0 || e.skill >= SKILL_SLOTS || (a->id != playerId && !a->bot)) break;
+                if (clearView_ || !a || e.skill < 0 || e.skill >= SKILL_SLOTS || (a->id != playerId && !a->bot)) break;
                 texts_.push_back({a->anim.pos + Vec3{0, 2.2f, 0}, classDef(a->cls).skills[size_t(e.skill)].name,
                                   a->id == playerId ? packColor(240, 200, 110) : packColor(200, 190, 170), 0.3f, FloatText::SkillName, 0});
                 break;
@@ -2462,6 +2475,15 @@ namespace {
 constexpr float ECHO_MARKER_SHARE = 0.45f;
 }
 
+void Game::markDanger(GroundMarker m) {
+    if (clearView_) {
+        const Vec3 hero = sim_->player().anim.pos;
+        m.pattern = GroundMarker::Plainly;
+        m.color = m.color * warningShare(length(Vec2{hero.x - m.center.x, hero.z - m.center.z}) - m.radius);
+    }
+    renderer_->markers.push_back(m);
+}
+
 void Game::addTelegraphMarkers() {
     renderer_->markers.clear();
     addScorches(frameDt_);
@@ -2485,7 +2507,8 @@ void Game::addTelegraphMarkers() {
         if (lasting && t.time < t.arming) m.progress = t.time / t.arming;
         else if (lasting) m.progress = 1.0f;
         if (owner && owner->colossal != NOT_COLOSSAL) m.pattern = lasting ? GroundMarker::Stripes : t.shape == Telegraph::Ring ? GroundMarker::Arcs : GroundMarker::Spokes;
-        renderer_->markers.push_back(m);
+        if (!t.heal && t.from != Faction::Player) markDanger(m);
+        else renderer_->markers.push_back(m);
     }
 }
 
@@ -2959,7 +2982,7 @@ void Game::zoomBy(float notches) {
     const bool titan = colossusHudShown();
     const float from = titan ? std::max(camDist_, COLOSSUS_CAMERA_DISTANCE) : camDist_;
     const float farthest = titan ? std::max(camDistMax_, FARTHEST_TITAN_ZOOM) : camDistMax_;
-    camDist_ = std::clamp(from - notches * std::max(ZOOM_STEP, from * ZOOM_SHARE), showcase_ >= 0 ? 0.4f : 2.2f, farthest);
+    camDist_ = std::clamp(from - notches * std::max(ZOOM_STEP, from * ZOOM_SHARE), showcase_ >= 0 ? 0.4f : NEAREST_SHOULDER_ZOOM, farthest);
 }
 
 void Game::updateCamera(float dt) {
@@ -3004,7 +3027,7 @@ void Game::updateCamera(float dt) {
     const float pitch = camPitch_ - titanView_ * COLOSSUS_LOOK_UP;
     const Vec3 back{std::sin(camYaw_) * std::cos(pitch), std::sin(pitch), std::cos(camYaw_) * std::cos(pitch)};
     const Vec3 right = normalize(cross(back * -1.0f, {0, 1, 0}));
-    const float wantedShoulder = portrait || showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? 0.0f : SHOULDER_OFFSET;
+    const float wantedShoulder = portrait || showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? 0.0f : shoulderAside(camDistSmooth_);
     const bool inside = sim_->run().active;
     Vec3 pivot = camFocus_ + right * wantedShoulder;
     Vec3 eye = pivot + back * camDistSmooth_;
@@ -3175,6 +3198,7 @@ void Game::render(float dt) {
             if (length(a.anim.pos - cam) > 120 || (showcase_ >= 0 && a.id == shown.player().id)) continue;
             if (lookMenu_.isOpen() && a.faction == Faction::Player && a.id != shown.player().id) continue;
             if (a.enemy.active() && (a.enemy.hidden() || !EnemyView::visible(a, camera_))) continue;
+            if (clearView_ && a.faction == Faction::Player && a.id != shown.player().id && blocksView(a.anim.pos, cam, shown.player().anim.pos)) continue;
             if (isRaidBossActor(a)) addRaidBoss(a);
             else addCharacter(a, lookOf(a));
         }
@@ -3185,6 +3209,8 @@ void Game::render(float dt) {
     renderer_->effects.clear();
     addShowcase();
     if (!opts_.studio) addAbilityEffects(dt);
+    if (clearView_)
+        for (EffectShape& shape : renderer_->effects) shape.alpha *= HERO_EFFECT_SHARE;
     if (civilians_ && !arena_ && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active) {
         allyView_.draw(*sim_, *civilians_, camera_, opts_.characterLod, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_);
         charStats_.triangles += allyView_.triangles();
@@ -3248,11 +3274,11 @@ void Game::render(float dt) {
     particles_.reserve(sparks_.size() + ambientParticles_.size());
     particles_.insert(particles_.end(), ambientParticles_.begin(), ambientParticles_.end());
     ambientParticles_.clear();
-    const float share = sparkShare(sparks_.size()), bold = sparkBoldness(share);
+    const float share = sparkShare(sparks_.size(), clearView_ ? CLEAR_COMFORTABLE_SPARKS : COMFORTABLE_SPARKS), bold = sparkBoldness(share);
     const Vec3 heroChest = shown.player().anim.pos + Vec3{0, 1.1f, 0};
     for (const Spark& s : sparks_) {
         const float t = s.age / s.life;
-        const float seen = sparkVisibility(s.rank, share) * (s.additive ? 1.0f : smokeVisibility(s.pos, camera_.eye, heroChest));
+        const float seen = sparkVisibility(s.rank, share) * (s.additive ? 1.0f : smokeVisibility(s.pos, camera_.eye, heroChest) * (clearView_ ? CLEAR_SMOKE_SHARE : 1.0f));
         if (seen <= 0) continue;
         particles_.push_back({s.pos, s.size * bold * (s.additive ? 1.3f - 0.6f * t : 1.0f + t * 2.0f), s.additive ? s.color * (9.5f * (1.0f - t) * seen) : s.color,
                               s.additive ? 1.0f : 0.7f * (1.0f - t) * seen, s.additive, s.vel * s.stretch, s.glint});

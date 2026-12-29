@@ -132,6 +132,7 @@ TEST("Menue: Entwicklerseite fuehrt zu Bezirken und Titan und wieder zurueck") {
     CHECK(m.activate(int(game::ArenaEntry::Size), cls, sex).kind == MenuCommand::Kind::NextHordeSize);
     CHECK(m.activate(int(game::ArenaEntry::Rival), cls, sex).kind == MenuCommand::Kind::NextRival);
     CHECK(m.activate(int(game::ArenaEntry::TitanKind), cls, sex).kind == MenuCommand::Kind::NextTitan);
+    CHECK(m.activate(int(game::ArenaEntry::Picture), cls, sex).kind == MenuCommand::Kind::TogglePicture);
     CHECK(m.activate(int(game::ArenaEntry::Turns), cls, sex).kind == MenuCommand::Kind::ToggleTurns);
     CHECK(m.page() == MenuPage::Arena);
     m.press(MenuKey::Escape, cls, sex);
