@@ -452,6 +452,11 @@ verbraucht alle Punkte, jeder staerkt seine Hiebe um 12 %. Drei Lampen an der Kl
 *Schattenpfad*: Treffer hinterlassen verborgene Schnitte, die sich alle zusammen oeffnen, sobald man eine Sekunde innehaelt. *Naturpfad*: Blueten umkreisen den Helden (hoechstens 8), jede schwaecht einen Treffer ab, oder man schickt alle auf Gegner.
 Ansehen mit `--entwicklung 0/0/0/3/0/0` (Wind), `0/0/0/0/3/0` (Schatten), `0/0/0/0/0/3` (Natur).
 
+**Elementpfade der Klinge:** Neben Blitz, Gift und Dampf gibt es drei weitere Pfade. *Schattenklinge*: Der eigene Schatten bleibt stehen und schlaegt jeden Treffer kurz darauf nach; man stellt ihn ins Rudel und kaempft woanders.
+*Eisklinge*: Zwischen bis zu 5 Ankern spannen sich Faeden aus Eis; wer sie kreuzt, wird geschnitten und friert an, manche Raenge ziehen das Netz auf einen Schlag straff.
+*Feuerklinge*: Feuer brennt heisser, je weniger Leben bleibt; unter 30 % glueht der Gegner als reif, und der letzte Hieb laesst das Feuer ueberspringen oder die Faehigkeit frueher zurueckkommen.
+Ansehen mit `--entwicklung 0/0/0/3/0/0` (Schatten), `0/0/0/0/3/0` (Eis), `0/0/0/0/0/3` (Feuer).
+
 **Pfade des Ronin:** Die Grundformen stossen niemanden zurueck, das bringt erst das Netz. *Dampfpfad*: Rueckstoss, mehr Schub und Tempo, Richtungswechsel.
 *Hitzepfad*: Verbrennung, Flammenauren, brennender Boden, Explosionen. *Kaeltepfad*: Eisflaechen, eingefrorene Gegner und Hilfe fuer die Verbuendeten.
 

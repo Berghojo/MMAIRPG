@@ -109,6 +109,13 @@ Elementpfade (`element_sim.cpp`), fuer alle Klassen nutzbar:
 Wind: Wert `gale` (Anteil mehr Schaden je Boee). Wer ihn besitzt, sammelt alle 5 m eine Boee (hoechstens 5), im Stehen verfliegen sie; die naechste Faehigkeit mit `gale` verbraucht alle. Ausloeser `gale` (mit `full` nur bei 5 Boeen), Wirkung `gust` (`count`).
 Schatten: Wirkung `sever` (`damage`, `radius`; ohne Umkreis nur der Getroffene) legt verborgene Schnitte. Sie oeffnen sich alle zusammen, wenn ihr Held 0,9 s lang nicht angreift, spaetestens nach 8 s, und werden je weiterem Schnitt 8 % staerker. Ausloeser `severed` (darf kein `sever` ausloesen).
 Natur: Wirkung `petal` (`count`, hoechstens 8 Blueten): jede schwaecht einen Treffer um 35 % ab, Ausloeser `petal_lost`. Wirkung `scatter` (`damage`, `seconds`) schickt alle Blueten auf Gegner.
+Elementpfade der Klinge (`blade_elements.cpp`):
+Schattenklinge: Wirkung `shade` (`seconds`, `amount` = Anteil des Schadens, `radius`) laesst den Schatten stehen, einer je Held, ein neuer ersetzt den alten. Jeder Grundangriff, der trifft, und jeder Hieb einer Faehigkeit wird 0,4 s spaeter
+vom Schatten aus nachgeschlagen. Ausloeser `shade_struck` (darf weder `shade` noch `strike` ausloesen); der Schatten selbst gibt keine Kerben und kein Gift.
+Eisklinge: Wirkung `thread` (`damage`, `seconds`) setzt einen Anker (hoechstens 5). Aufeinander folgende Anker bis 14 m Abstand verbindet ein Faden. Wer ihn kreuzt, nimmt Schaden und einen Punkt Frost, hoechstens einmal je Sekunde und Faden;
+Geschleuderte, Gezogene und Stuermende doppelt, Bosse auch im Stehen. Wirkung `tighten` (`damage`) trifft alle bis 1,5 m an einem Faden und zerreisst das Netz. Ausloeser `thread_cut` (darf weder `thread` noch `tighten` ausloesen).
+Feuerklinge: Wirkung `kindle` (`damage` je s, `seconds`, `amount`, mit `radius` auf alle) setzt in Brand; das Feuer wird mit fehlendem Leben bis um `amount` staerker. Unter 30 % Leben ist ein Brennender reif und glueht.
+Faellt er durch einen Hieb (nicht durch das Feuer allein), kommt der Ausloeser `burnt_out`.
 Klinge: Werte `notches` (Kerben je Treffer), `reap` (Schaden je Kerbe, die eine Marke `reap` erntet), `toxin` (staerkeres Gift), `huntRange` (Reichweite einer Marke `hunt`, die zum naechsten Gegner springt);
 Ausloeser `ruptured`, `collapsed`, `poison_death`; Wirkungen `notch`, `venom` (`count`, `radius`), `erupt` (`damage` je Gift), `pressure` (`count`), `vent` (`damage` und `knockback` je Druck, erst ab `amount`),
 `flash` (hinter den Gegner, hoechstens `radius` weit); Zone `miasma`, Feld `venom` an Zonen und an `burst`/`chain`.

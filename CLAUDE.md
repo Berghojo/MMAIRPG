@@ -413,6 +413,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Elemental paths (so far the Ronin): paths 4 to 6 of a class are elements, each with a way of playing of its own, not just numbers. `AbilityDefinition::paths` is 3 or 6: loop over `paths` / `nodeCount()`, never over `EVOLUTION_DIRECTIONS`. The element comes from
   `elementalPath(cls, direction)`, colours from the JSON. Mechanics live in `game/sim/element_sim.cpp`: wind (`fx.gusts`, stat `gale`), shadow (`fx.cuts`, effect `sever`, opened by a pause: `fx.calm`), nature (`fx.petals`, effects `petal`, `scatter`). Pips in `action_bar.cpp`, pictures in `appendElementalCondition`.
   Their shouts are not recorded yet (`pathLine` falls back to the plain line). Look at a path with `--entwicklung 0/0/0/3/0/0`.
+- Elemental paths of the Klinge (`game/sim/blade_elements.cpp`, state in `SkillEffects`): shadow (`fx.shadeTime`, effect `shade`; `shadeFollows` / `shadeRemembers` queue echoes, event `shade_struck`, drawn by `Game::addShade`), ice (`fx.threads`, effects `thread`,
+  `tighten`, event `thread_cut`, drawn by `Game::addThreads`), fire (`fx.kindle`, `fx.ripe`, effect `kindle`, stoked in the bleed tick by `fireStoked`; a ripe body felled by anything but that tick raises `burnt_out`). `shade_struck` may not call `shade` or `strike`,
+  `thread_cut` not `thread` or `tighten`.
 - Ability evolution (docs/FAEHIGKEITEN.md): three (with elemental paths six) standalone paths per ability, skilled in parallel and never linked (the user's decision: no bridges, crown or mixed nodes); each has 27 nodes (3 spokes x 9 rings,
   3 ranks on the middle spoke, small `facets` elsewhere, laid out in `web`) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
   neighbour of its own path (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.
