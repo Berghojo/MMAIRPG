@@ -105,6 +105,8 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
     if (t.effect == TriggerEffect::Scatter && owner.fx.petals == 0) return;
     if (t.effect == TriggerEffect::Vent && owner.fx.pressure < std::max(1, int(t.amount))) return;
     if (t.effect == TriggerEffect::Tighten && owner.fx.threadCount < 2) return;
+    if (t.effect == TriggerEffect::Bristle && owner.fx.thorns == 0) return;
+    if (t.effect == TriggerEffect::Polarize && !wouldCharge(owner, m)) return;
     if (fired < UINT8_MAX && !lent && !due) ++fired;
     if (t.later > 0 && !due) return postpone(owner, m, index, t.later);
     const Actor* burning = t.effect == TriggerEffect::Consume ? find(m.subject) : nullptr;
@@ -207,6 +209,10 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
         case TriggerEffect::Thread: layThread(owner, m, t); break;
         case TriggerEffect::Tighten: tightenThreads(owner, m, t); break;
         case TriggerEffect::Kindle: kindle(owner, m, t); break;
+        case TriggerEffect::Polarize: polarize(owner, m, t); break;
+        case TriggerEffect::Current: layCurrent(owner, m, t); break;
+        case TriggerEffect::Thorns: thornsGrow(owner, m, t.count); break;
+        case TriggerEffect::Bristle: bristle(owner, m, t); break;
         case TriggerEffect::Flash:
             if (const Actor* o = find(m.subject); o && hostileTo(owner, *o) && length(flat(o->anim.pos) - flat(owner.anim.pos)) <= t.radius) hopBehind(owner, *o, owner.anim.pos);
             break;

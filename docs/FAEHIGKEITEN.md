@@ -2,6 +2,7 @@
 
 Jede der 25 Klassenfaehigkeiten hat **drei eigenstaendige Pfade** zu je 27 Knoten: drei Speichen zu je neun Ringen.
 Klassen mit **Elementpfaden** (Ronin, Schuetze) haben sechs: die ersten drei bleiben, dahinter kommen drei Elemente, jedes mit einer eigenen Spielweise.
+Klassen mit **Elementpfaden** (Ronin, Bollwerk) haben sechs: die ersten drei bleiben, dahinter kommen drei Elemente, jedes mit einer eigenen Spielweise.
 Eine Datei nennt entweder drei oder sechs `directions` (`AbilityDefinition::paths`), `web` und `stats` haben je Pfad drei Zeilen; das Element legt `elementalPath` (element_effects.cpp) fest.
 Kein Knoten verbindet zwei Pfade und keiner setzt einen anderen Pfad voraus. Punkte lassen sich frei verteilen, auch auf mehrere Pfade nebeneinander; keine Kombination steht als eigene Faehigkeit im Code, jede wird aus der Grundfaehigkeit
 und den gewaehlten Knoten zusammengesetzt.
@@ -120,6 +121,11 @@ Eisklinge: Wirkung `thread` (`damage`, `seconds`) setzt einen Anker (hoechstens 
 Geschleuderte, Gezogene und Stuermende doppelt, Bosse auch im Stehen. Wirkung `tighten` (`damage`) trifft alle bis 1,5 m an einem Faden und zerreisst das Netz. Ausloeser `thread_cut` (darf weder `thread` noch `tighten` ausloesen).
 Feuerklinge: Wirkung `kindle` (`damage` je s, `seconds`, `amount`, mit `radius` auf alle) setzt in Brand; das Feuer wird mit fehlendem Leben bis um `amount` staerker. Unter 30 % Leben ist ein Brennender reif und glueht.
 Faellt er durch einen Hieb (nicht durch das Feuer allein), kommt der Ausloeser `burnt_out`.
+
+Elementpfade des Bollwerks (`bulwark_elements.cpp`), ebenfalls fuer alle Klassen nutzbar:
+Blitz: Wirkung `polarize` (`damage`, `radius`, `seconds`, `count`) laedt den Betroffenen auf, ohne Betroffenen die bis zu `count` naechsten Gegner im Umkreis. Zwei vom selben Helden Geladene in `radius` Abstand werden zusammengezogen und krachen einmal zusammen (`damage` fuer beide, kurz betaeubt, beide Ladungen weg). Feste Gegner (Bosse, Titanen) bleiben stehen; ein allein geladener entlaedt sich, wenn die Ladung endet. Ausloeser `clashed` (darf nicht wieder laden).
+Wasser: Wirkung `current` (`radius`, `seconds`, `amount` = Anteil bis 0,5) verbindet bis zu 6 Gegner. Ein Anteil jedes direkten Treffers auf einen trifft die anderen und wandert nicht weiter; von allem, was im selben Augenblick trifft, nur der haerteste. Ein neuer `current` nimmt weitere auf, verlaengert aber nicht. Am Ende Ausloeser `undertow` am Verbundenen, der dem Helden am naechsten steht, mit 40 bis 100 % Kraft, je nachdem wie viel der Strom getragen hat (voll bei 150 Schaden).
+Natur: Wert `thorn` (Schaden je Dorne), Wirkung `thorns` (`count`, hoechstens 10 Dornen, 20 s). Jeder direkte Treffer gegen den Helden verbraucht eine und verletzt den Angreifer, Ausloeser `thorn_struck` (darf keine neuen Dornen geben). Mit erhobenem Schild waechst alle 0,4 s eine weitere. Wirkung `bristle` (`damage` je Dorne, `radius`) schiesst alle auf einmal ab.
 Klinge: Werte `notches` (Kerben je Treffer), `reap` (Schaden je Kerbe, die eine Marke `reap` erntet), `toxin` (staerkeres Gift), `huntRange` (Reichweite einer Marke `hunt`, die zum naechsten Gegner springt);
 Ausloeser `ruptured`, `collapsed`, `poison_death`; Wirkungen `notch`, `venom` (`count`, `radius`), `erupt` (`damage` je Gift), `pressure` (`count`), `vent` (`damage` und `knockback` je Druck, erst ab `amount`),
 `flash` (hinter den Gegner, hoechstens `radius` weit); Zone `miasma`, Feld `venom` an Zonen und an `burst`/`chain`.

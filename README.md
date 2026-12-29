@@ -387,6 +387,10 @@ Festungsprotokoll verbraucht alle Punkte, jeder staerkt Schild und Schaden um 25
 **Pfade des Bollwerks:** *Seismisch*: Beben, Bodenwellen, Wucht und Aufprall. *Hitze*: Feuer, aufgeweichte Panzer, Lava und Ausbrueche. *Heilig*:
 Segen, Schilde, ein Wall aus Licht und Schaden, den er fuer andere traegt.
 
+**Elementpfade des Bollwerks:** *Blitz*: Man laedt Gegner auf und waehlt dabei, welche zwei; sind beide in Reichweite, krachen sie zusammen. *Wasser*: Ein Strom verbindet Gegner, jeder Treffer auf einen trifft auch die anderen,
+und am Ende bricht ein Sog. *Natur*: Dornen wachsen am Helden (hoechstens 10, auch mit erhobenem Schild) und stechen jeden Angreifer; man stellt sich absichtlich in den Ansturm oder spart sie fuer den grossen Ausbruch.
+Ansehen mit `--entwicklung 0/0/0/3/0/0` (Blitz), `0/0/0/0/3/0` (Wasser), `0/0/0/0/0/3` (Natur).
+
 | Seismisch | Rang I | Rang II | Rang III |
 |---|---|---|---|
 | Kolbenschlag | wirft weiter, mit Aufprall | Bodenwelle 8 m nach vorn | halten laedt den Hammer auf |
@@ -502,7 +506,7 @@ die Abklingzeiten der Gruppe. Ansehen mit `--studio --bildfolge --showcase 2 --c
 **Ruestung nach Gewicht:** leicht = Klinge und Feldscher, mittel = Schuetze und Ronin, schwer = Bollwerk. Klassen eines Gewichts koennen dieselben
 Teile tragen; Waffen bleiben bei ihrer Klasse.
 
-**Entwicklung:** Jede Faehigkeit hat drei eigenstaendige Pfade (der Ronin sechs) zu je 27 Knoten, die sich nebeneinander ausbauen lassen; je weiter
+**Entwicklung:** Jede Faehigkeit hat drei eigenstaendige Pfade (Ronin und Bollwerk sechs) zu je 27 Knoten, die sich nebeneinander ausbauen lassen; je weiter
 ausgebaut, desto praechtiger ihre Animationen.
 Punkte gibt es je Stufe. **K** oeffnet die Werkstatt mit Vorschau an einer Uebungspuppe im leeren Vorfuehrraum. Die Werte stehen in
 `assets/abilities/*.json`, Aufbau und Werkzeuge in `docs/FAEHIGKEITEN.md`.

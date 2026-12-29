@@ -47,6 +47,7 @@ constexpr uint32_t PRESSURE = packColor(255, 206, 140);
 constexpr uint32_t GUSTS = packColor(166, 240, 226), PETALS = packColor(122, 226, 118);
 constexpr uint32_t PREY_STEPS = packColor(214, 250, 236);
 constexpr uint32_t THREADS = packColor(180, 228, 255);
+constexpr uint32_t THORNS = packColor(150, 204, 84);
 constexpr float BREATH_WIDTH = 7.0f;
 constexpr float BREATH_HEIGHT = 12.0f;
 
@@ -195,7 +196,9 @@ void Game::drawSkillRow(const hud::Kit& K, const Actor& hero, float x, float y) 
     if (ridesTheWind(hero)) drawPips(K, hero.fx.gusts, MAX_GUSTS, GUSTS, further, smallY, smallSize), further -= (BREATH_WIDTH + FURTHER_PIPS) * u;
     if (hero.fx.petals > 0) drawPips(K, hero.fx.petals, MAX_PETALS, PETALS, further, smallY, smallSize), further -= (BREATH_WIDTH + FURTHER_PIPS) * u;
     if (hero.fx.preySteps > 0) drawPips(K, hero.fx.preySteps, MAX_PREY, PREY_STEPS, further, smallY, smallSize), further -= (BREATH_WIDTH + FURTHER_PIPS) * u;
-    if (hero.fx.threadCount > 0) drawPips(K, hero.fx.threadCount, MAX_THREAD_ANCHORS, THREADS, further, smallY, smallSize);
+    if (hero.fx.threadCount > 0) drawPips(K, hero.fx.threadCount, MAX_THREAD_ANCHORS, THREADS, further, smallY, smallSize), further -= (BREATH_WIDTH + FURTHER_PIPS) * u;
+    if (hero.fx.petals > 0) drawPips(K, hero.fx.petals, MAX_PETALS, PETALS, further, smallY, smallSize);
+    if (hero.fx.thorns > 0) drawPips(K, hero.fx.thorns, MAX_THORNS, THORNS, further, smallY, smallSize);
     x += smallSize + SIDE_GAP * u;
     for (int s = 0; s < SKILL_SLOTS; ++s) {
         const size_t i = size_t(s);

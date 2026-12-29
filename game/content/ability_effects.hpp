@@ -52,7 +52,10 @@ struct BodyCondition {
     EffectPalette shell;
     bool hunted = false, shaken = false;
     int huntedSteps = 0, toxin = 0;
-    bool any() const { return hunted || shaken || toxin > 0 || wound != AbilityId::None || chilled || dazed || shielded || untouchable || marked || frozen || molten || cowed || bonded || undying || pact || graced || hallowed || dazzled || overclocked || bound || nanites || heat > 0 || venom > 0 || notches > 0 || pressure > 0 || gusts > 0 || cuts > 0 || petals > 0 || kindled || ripe; }
+    int thorns = 0;
+    bool polarised = false, eddied = false;
+    EffectPalette shell;
+    bool any() const { return hunted || shaken || toxin > 0 || wound != AbilityId::None || chilled || dazed || shielded || untouchable || marked || frozen || molten || cowed || bonded || undying || pact || graced || hallowed || dazzled || overclocked || bound || nanites || heat > 0 || venom > 0 || notches > 0 || pressure > 0 || gusts > 0 || cuts > 0 || petals > 0 || kindled || ripe || thorns > 0 || polarised || eddied; }
 };
 BodyCondition bodyCondition(const Actor& a);
 /** One petal of energy in flight. */

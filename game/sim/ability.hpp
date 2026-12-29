@@ -332,6 +332,9 @@ enum class TriggerEvent : uint8_t {
     ShadeStruck,
     ThreadCut,
     BurntOut,
+    Clashed,
+    Undertow,
+    ThornStruck,
 };
 
 enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower, Strike, Advance, Quicken, Mark,
@@ -375,6 +378,10 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     Thread,
     Tighten,
     Kindle,
+    Polarize,
+    Current,
+    Thorns,
+    Bristle,
 };
 
 /** One evolved behaviour: what happens (`effect`) when (`on`). `depth` is how many generations of evolved effects it still
@@ -515,6 +522,7 @@ struct SkillDef {
     StoreRule store;
     float slam = 0;
     float gale = 0;                      // share of further damage for every gust it spends; whoever owns such an ability gathers them
+    float thorn = 0;
     bool burns = false;                  // its damage over time is fire, not a wound
     float stanceWalk = 0;                // share of the running speed the player keeps while holding still otherwise
 

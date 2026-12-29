@@ -78,7 +78,8 @@ const NameTable<TriggerEvent> TRIGGER_EVENTS{
     {"ruptured", TriggerEvent::Ruptured}, {"collapsed", TriggerEvent::Collapsed}, {"poison_death", TriggerEvent::PoisonDeath}, {"slammed", TriggerEvent::Slammed},
     {"gale", TriggerEvent::Gale}, {"severed", TriggerEvent::Severed}, {"petal_lost", TriggerEvent::PetalLost},
     {"prey_full", TriggerEvent::PreyFull}, {"toxin_spent", TriggerEvent::ToxinSpent}, {"quaked", TriggerEvent::Quaked},
-    {"shade_struck", TriggerEvent::ShadeStruck}, {"thread_cut", TriggerEvent::ThreadCut}, {"burnt_out", TriggerEvent::BurntOut}};
+    {"shade_struck", TriggerEvent::ShadeStruck}, {"thread_cut", TriggerEvent::ThreadCut}, {"burnt_out", TriggerEvent::BurntOut},
+    {"clashed", TriggerEvent::Clashed}, {"undertow", TriggerEvent::Undertow}, {"thorn_struck", TriggerEvent::ThornStruck}};
 const NameTable<ImpactWeight> WEIGHTS{{"quick", ImpactWeight::Quick}, {"finisher", ImpactWeight::Finisher}, {"ultimate", ImpactWeight::Ultimate}};
 const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"burst", TriggerEffect::Burst}, {"volley", TriggerEffect::Volley}, {"chain", TriggerEffect::Chain}, {"mend", TriggerEffect::Mend}, {"shield", TriggerEffect::Shield},
@@ -92,7 +93,8 @@ const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"notch", TriggerEffect::Notch}, {"venom", TriggerEffect::Venom}, {"erupt", TriggerEffect::Erupt}, {"pressure", TriggerEffect::Pressure}, {"vent", TriggerEffect::Vent}, {"flash", TriggerEffect::Flash},
     {"gust", TriggerEffect::Gust}, {"sever", TriggerEffect::Sever}, {"petal", TriggerEffect::Petal}, {"scatter", TriggerEffect::Scatter},
     {"prey", TriggerEffect::Prey}, {"toxin", TriggerEffect::Toxin}, {"shake", TriggerEffect::Shake},
-    {"shade", TriggerEffect::Shade}, {"thread", TriggerEffect::Thread}, {"tighten", TriggerEffect::Tighten}, {"kindle", TriggerEffect::Kindle}};
+    {"shade", TriggerEffect::Shade}, {"thread", TriggerEffect::Thread}, {"tighten", TriggerEffect::Tighten}, {"kindle", TriggerEffect::Kindle},
+    {"polarize", TriggerEffect::Polarize}, {"current", TriggerEffect::Current}, {"thorns", TriggerEffect::Thorns}, {"bristle", TriggerEffect::Bristle}};
 const NameTable<ModifierCategory> CATEGORIES{
     {"movement", ModifierCategory::Movement}, {"targeting", ModifierCategory::Targeting}, {"projectile", ModifierCategory::Projectile}, {"geometry", ModifierCategory::Geometry},
     {"damage", ModifierCategory::Damage}, {"status", ModifierCategory::Status}, {"deployable", ModifierCategory::Deployable}, {"secondary", ModifierCategory::Secondary},
@@ -340,6 +342,12 @@ AbilityTrigger readTrigger(const JsonReader& in) {
     if (t.effect == TriggerEffect::Kindle && (t.damage <= 0 || t.seconds <= 0 || t.amount <= 0 || t.amount > 3)) in.complain("braucht 'damage', 'seconds' und 'amount' bis 3");
     if (t.on == TriggerEvent::ShadeStruck && (t.effect == TriggerEffect::Shade || t.effect == TriggerEffect::Strike)) in.complain("der Schatten darf sich nicht selbst rufen");
     if (t.on == TriggerEvent::ThreadCut && (t.effect == TriggerEffect::Thread || t.effect == TriggerEffect::Tighten)) in.complain("ein Fadenschnitt darf keine neuen Faeden ziehen oder reissen");
+    if ((t.effect == TriggerEffect::Polarize || t.effect == TriggerEffect::Bristle) && (t.damage <= 0 || t.radius <= 0)) in.complain("braucht 'damage' und 'radius'");
+    if (t.effect == TriggerEffect::Polarize && t.seconds <= 0) in.complain("braucht 'seconds'");
+    if (t.effect == TriggerEffect::Current && (t.radius <= 0 || t.seconds <= 0 || t.amount <= 0 || t.amount > 0.5f)) in.complain("braucht 'radius', 'seconds' und 'amount' als Anteil bis 0,5");
+    if (t.on == TriggerEvent::Clashed && t.effect == TriggerEffect::Polarize) in.complain("ein Zusammenprall darf nicht neu aufladen");
+    if (t.on == TriggerEvent::Undertow && t.effect == TriggerEffect::Current) in.complain("ein Sog darf keinen neuen Strom legen");
+    if (t.on == TriggerEvent::ThornStruck && t.effect == TriggerEffect::Thorns) in.complain("stechende Dornen duerfen nicht nachwachsen");
     if ((t.effect == TriggerEffect::Zone) != in.has("zone")) in.complain("'zone' gehoert genau zur Wirkung 'zone'");
     return t;
 }
@@ -707,6 +715,7 @@ const std::vector<AbilityStat>& abilityStats() {
         STAT(evadeFrom), STAT(evadeTo), STAT(damage), STAT(heal), STAT(shield), STAT(dot), STAT(dotTime), STAT(markTime), STAT(regen), STAT(regenTime), STAT(guard), STAT(guardTime),
         STAT(allyGuard), STAT(threat), STAT(stun), STAT(slow), STAT(slowTime), STAT(knockback), STAT(taunt), STAT(leech), STAT(execute), STAT(threshold), STAT(revive),
         STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(travelTime), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STAT(gale), STAT(prey), STORE_STAT(share), STORE_STAT(most),
+        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(travelTime), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STAT(gale), STAT(thorn), STORE_STAT(share), STORE_STAT(most),
         STAT(bounces), STAT(prism), STAT(chainPull), STAT(conducts), STAT(surgeTime), STAT(surgeReach), STAT(surgeCrit), STAT(surgeCritDamage), STAT(surgeTempo), STAT(surgeHaste), STAT(rideSpeed), STAT(rideRest), STAT(blastJump), STAT(fenceStun), STAT(fenceDamage), STAT(collapses), STAT(crash), STAT(reels), STAT(skewers), STAT(anchors), STAT(dangles), STAT(legacy),
         CHARGE_STAT(at), CHARGE_STAT(seconds), CHARGE_STAT(walk), CHARGE_STAT(damage), CHARGE_STAT(size), CHARGE_STAT(knockback), CHARGE_STAT(pierce), CHARGE_STAT(spread),
         MOTION_STAT(distance), MOTION_STAT(turnRate), MOTION_STAT(skew), MOTION_STAT(bend), MOTION_STAT(height),

@@ -105,6 +105,10 @@ void TrainingArena::prepareConditions(SkillEffects& fx) {
     own.petals = scatters || answers(TriggerEvent::PetalLost) ? MAX_PETALS : 0;
     own.petalTime = LONG_ENOUGH, own.petalSlot = slot_, own.petalFrom = sk.id, own.petalBuild = sk.build;
     performer().fx.gusts = sk.gale > 0 || answers(TriggerEvent::Gale) ? MAX_GUSTS : 0;
+    const bool bristles = std::any_of(sk.triggers.begin(), sk.triggers.begin() + sk.triggerCount, [](const AbilityTrigger& t) { return t.effect == TriggerEffect::Bristle; });
+    own.thorns = bristles || answers(TriggerEvent::ThornStruck) ? MAX_THORNS : 0;
+    own.thornTime = LONG_ENOUGH, own.thornSlot = slot_;
+    if (answers(TriggerEvent::Clashed) && targetCount_ > 2 && &fx == &sim_->find(targets_[2])->fx) fx.polarTime = LONG_ENOUGH, fx.polarBy = performer().id, fx.polarSlot = slot_, fx.polarRadius = LONG_ENOUGH, fx.polarDamage = 1;
     prepareMarksmanConditions(fx);
     if (answers(TriggerEvent::ThreadCut)) stretchThreadBefore(fx);
     if (answers(TriggerEvent::BurntOut) && report_.casts % 2 == 0) ripen(fx);
@@ -127,7 +131,6 @@ void TrainingArena::prepareMarksmanConditions(SkillEffects& fx) {
         fx.quakeBy = performer().id, fx.quakeSlot = (slot_ + 1) % SKILL_SLOTS, fx.quakeFrom = sk.id, fx.quakeBuild = sk.build;
     }
 }
-
 
 void TrainingArena::stretchThreadBefore(SkillEffects& dummy) {
     constexpr float BEFORE_THE_DUMMY = 0.7f, COMES_FROM = 1.4f, HALF_WIDTH = 2.5f;
@@ -291,7 +294,7 @@ void TrainingArena::update(float dt) {
     watch();
     roundTime_ += dt;
     const bool bleedsInSecret = sim_->find(targets_[0])->fx.cuts > 0;
-    const bool busy = heating || bleedsInSecret || endangered || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || performer().ride.active() || !sim_->projectiles().empty() || (std::any_of(sim_->zones().begin(), sim_->zones().end(), [](const AbilityZone& z) { return z.kind != ZoneKind::Wingman; }) && (waitForZones_ || roundTime_ < (answers(TriggerEvent::FieldCollapsed) ? 2 * LONGEST_ROUND : LONGEST_ROUND)));
+    const bool busy = heating || bleedsInSecret || performer().fx.undertowTime > 0 || endangered || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || performer().ride.active() || !sim_->projectiles().empty() || (std::any_of(sim_->zones().begin(), sim_->zones().end(), [](const AbilityZone& z) { return z.kind != ZoneKind::Wingman; }) && (waitForZones_ || roundTime_ < (answers(TriggerEvent::FieldCollapsed) ? 2 * LONGEST_ROUND : LONGEST_ROUND)));
     if (busy) return;
     rest_ += dt;
     if (rest_ >= PAUSE_BETWEEN_ROUNDS) beginRound();

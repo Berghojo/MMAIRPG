@@ -184,6 +184,7 @@ add_library(mm_game_logic STATIC
   game/sim/element_sim.cpp
   game/sim/marksman_elements.cpp
   game/sim/blade_elements.cpp
+  game/sim/bulwark_elements.cpp
   game/sim/event_sim.cpp game/sim/ally_sim.cpp game/sim/objective_guide.cpp game/sim/ground_marks.cpp
   game/sim/save_game.cpp
   game/content/enemy_defs.cpp
@@ -330,7 +331,7 @@ endif()
 
 if(MM_BUILD_TESTS)
   enable_testing()
-  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_hero_stats.cpp tests/test_evolution.cpp tests/test_blade_elements.cpp tests/test_enemies.cpp tests/test_motion.cpp tests/test_titan_shows.cpp tests/test_horde.cpp tests/test_proving_ground.cpp tests/test_events.cpp tests/test_allies.cpp tests/test_drama.cpp tests/test_street_goods.cpp tests/test_save.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_stiffness.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp tests/test_appearance.cpp tests/test_civil.cpp tests/test_districts.cpp tests/test_legendary.cpp tests/test_relics.cpp tests/test_legendary_menu.cpp tests/test_weather.cpp tests/test_marksman_elements.cpp)
+  add_executable(mm_tests tests/test_main.cpp tests/test_core.cpp tests/test_engine.cpp tests/test_game.cpp tests/test_abilities.cpp tests/test_hero_stats.cpp tests/test_evolution.cpp tests/test_bulwark_elements.cpp tests/test_blade_elements.cpp tests/test_enemies.cpp tests/test_motion.cpp tests/test_titan_shows.cpp tests/test_horde.cpp tests/test_proving_ground.cpp tests/test_events.cpp tests/test_allies.cpp tests/test_drama.cpp tests/test_street_goods.cpp tests/test_save.cpp tests/test_npc.cpp tests/test_audio.cpp tests/test_anim.cpp tests/test_anim_probe.cpp tests/test_stiffness.cpp tests/test_menu.cpp tests/test_hero_menu.cpp tests/test_hardsurface.cpp tests/test_maps.cpp tests/test_appearance.cpp tests/test_civil.cpp tests/test_districts.cpp tests/test_legendary.cpp tests/test_relics.cpp tests/test_legendary_menu.cpp tests/test_weather.cpp tests/test_marksman_elements.cpp)
   target_link_libraries(mm_tests PRIVATE mm_game_logic)
   target_compile_definitions(mm_tests PRIVATE MM_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts"
                                               MM_AUDIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/audio" MM_MUSIC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets/music"
