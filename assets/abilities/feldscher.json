@@ -21,24 +21,30 @@
             {
               "id": "lantern_pulse.blood.1",
               "name": "Aderlass",
-              "text": "Getroffene bluten: {dot} Schaden je s fuer {dotTime} s.",
+              "text": "Der Puls trifft mit 14 Schaden mehr. Getroffene bluten: {dot} Schaden je s fuer {dotTime} s.",
               "category": "status",
               "phase": "effect",
               "priority": 110,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
-              "operations": [{"op": "add", "stat": "dot", "value": 4}, {"op": "add", "stat": "dotTime", "value": 5}],
+              "operations": [
+                {"op": "add", "stat": "damage", "value": 14},
+                {"op": "add", "stat": "dot", "value": 14},
+                {"op": "add", "stat": "dotTime", "value": 5}
+              ],
               "visual": {"embers": 1}
             },
             {
               "id": "lantern_pulse.blood.2",
               "requires": "lantern_pulse.blood.1",
               "name": "Blutdurst",
-              "text": "Jeder getroffene Gegner verliert {trigger.damage} Leben mehr. Es fliesst sofort zum am schwersten Verletzten.",
+              "text": "Jeder getroffene Gegner verliert {trigger.damage} Leben mehr. {trigger.amount%} % davon heilen den am schwersten Verletzten.",
               "category": "secondary",
               "phase": "effect",
               "priority": 120,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "hit", "effect": "drain", "damage": 6, "amount": 1.0}],
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "drain", "damage": 24, "amount": 0.4}
+              ],
               "visual": {"embers": 1}
             },
             {
@@ -52,7 +58,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
                 {"op": "add", "stat": "markTime", "value": 8},
-                {"op": "trigger", "on": "mark_burst", "effect": "drain", "damage": 22, "amount": 0.8, "radius": 4.5}
+                {"op": "trigger", "on": "mark_burst", "effect": "drain", "damage": 61, "amount": 0.4, "radius": 4.5}
               ],
               "visual": {"embers": 1, "size": 0.12}
             }
@@ -212,24 +218,31 @@
             {
               "id": "aether_infusion.blood.1",
               "name": "Eigenblut",
-              "text": "Du gibst {price%} % deines Lebens. Dafuer heilt die Infusion 40 % mehr.",
+              "text": "Du gibst {price%} % deines Lebens. Dafuer heilt die Infusion 40 % mehr und entreisst jedem Gegner im Umkreis von {trigger.radius} m um das Ziel {trigger.damage} Leben.",
               "category": "resource",
               "phase": "effect",
               "priority": 110,
               "compatibility": {"overlap": "stack", "needs": ["ally"]},
-              "operations": [{"op": "add", "stat": "price", "value": 0.1}, {"op": "multiply", "stat": "heal", "value": 1.4}],
+              "operations": [
+                {"op": "add", "stat": "price", "value": 0.1},
+                {"op": "multiply", "stat": "heal", "value": 1.4},
+                {"op": "trigger", "on": "heal", "effect": "drain", "damage": 54, "amount": 0.3, "radius": 6}
+              ],
               "visual": {"embers": 1}
             },
             {
               "id": "aether_infusion.blood.2",
               "requires": "aether_infusion.blood.1",
               "name": "Blutpakt",
-              "text": "Das Ziel heilt sich {trigger.seconds} s lang um {trigger.amount%} % seines Schadens.",
+              "text": "Das Ziel heilt sich {trigger.seconds} s lang um {trigger.amount%} % seines Schadens und richtet 20 % mehr Schaden an.",
               "category": "status",
               "phase": "effect",
               "priority": 120,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "pact", "amount": 0.15, "seconds": 8}],
+              "operations": [
+                {"op": "trigger", "on": "heal", "effect": "pact", "amount": 0.15, "seconds": 8},
+                {"op": "trigger", "on": "heal", "effect": "empower", "amount": 0.2, "seconds": 8}
+              ],
               "visual": {"embers": 1}
             },
             {
@@ -241,7 +254,9 @@
               "phase": "effect",
               "priority": 130,
               "compatibility": {"overlap": "sequence", "needs": ["ally"]},
-              "operations": [{"op": "trigger", "on": "heal", "effect": "harvest", "damage": 18, "amount": 0.6, "radius": 7}],
+              "operations": [
+                {"op": "trigger", "on": "heal", "effect": "harvest", "damage": 61, "amount": 0.4, "radius": 7}
+              ],
               "visual": {"embers": 1, "size": 0.12}
             }
           ]
@@ -412,7 +427,10 @@
               "phase": "effect",
               "priority": 110,
               "compatibility": {"overlap": "stack", "needs": ["zone"]},
-              "operations": [{"op": "add", "stat": "zone.damage", "value": 5}, {"op": "add", "stat": "zone.drain", "value": 0.6}],
+              "operations": [
+                {"op": "add", "stat": "zone.damage", "value": 19},
+                {"op": "add", "stat": "zone.drain", "value": 0.4}
+              ],
               "visual": {"embers": 1}
             },
             {
@@ -424,7 +442,10 @@
               "phase": "effect",
               "priority": 120,
               "compatibility": {"overlap": "stack", "needs": ["zone"]},
-              "operations": [{"op": "add", "stat": "zone.burn", "value": 3}, {"op": "add", "stat": "zone.burnTime", "value": 3}],
+              "operations": [
+                {"op": "add", "stat": "zone.burn", "value": 11},
+                {"op": "add", "stat": "zone.burnTime", "value": 3}
+              ],
               "visual": {"embers": 1}
             },
             {
@@ -436,7 +457,9 @@
               "phase": "aftermath",
               "priority": 130,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_end", "effect": "harvest", "damage": 30, "amount": 0.7, "radius": 9}],
+              "operations": [
+                {"op": "trigger", "on": "zone_end", "effect": "harvest", "damage": 108, "amount": 0.5, "radius": 9}
+              ],
               "visual": {"embers": 1, "size": 0.12}
             }
           ]
@@ -606,12 +629,15 @@
             {
               "id": "emergency_ward.blood.1",
               "name": "Dornenblut",
-              "text": "Wer deine Barriere angreift, verliert {trigger.damage} Leben und blutet. {trigger.amount%} % davon heilen die Gruppe.",
+              "text": "Dein Stoss trifft mit 40 Schaden mehr. Wer deine Barriere angreift, verliert {trigger.damage} Leben und blutet. {trigger.amount%} % davon heilen die Gruppe.",
               "category": "secondary",
               "phase": "aftermath",
               "priority": 110,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "drain", "damage": 10, "amount": 0.6, "radius": 3.5, "burn": 4, "burnTime": 4}],
+              "operations": [
+                {"op": "add", "stat": "damage", "value": 40},
+                {"op": "trigger", "on": "warded", "effect": "drain", "damage": 32, "amount": 0.4, "radius": 3.5, "burn": 8, "burnTime": 4}
+              ],
               "visual": {"embers": 1}
             },
             {
@@ -624,7 +650,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "blood", "life": 6, "radius": 3.5, "tick": 0.5, "damage": 4, "drain": 0.7, "slow": 0.45}}
+                {"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "blood", "life": 6, "radius": 3.5, "tick": 0.5, "damage": 12, "drain": 0.4, "slow": 0.45}}
               ],
               "visual": {"embers": 1}
             },
@@ -640,7 +666,7 @@
               "operations": [
                 {"op": "add", "stat": "price", "value": 0.1},
                 {"op": "multiply", "stat": "shield", "value": 1.7},
-                {"op": "trigger", "on": "zone_end", "effect": "harvest", "damage": 24, "amount": 0.6, "radius": 6}
+                {"op": "trigger", "on": "zone_end", "effect": "harvest", "damage": 81, "amount": 0.5, "radius": 6}
               ],
               "visual": {"embers": 1, "size": 0.12}
             }
@@ -808,26 +834,30 @@
             {
               "id": "lifeline_protocol.blood.1",
               "name": "Blutsbande",
-              "text": "{trigger.seconds} s lang teilt die Gruppe ihre Wunden: {trigger.amount%} % jedes Treffers tragen die anderen. Daran stirbt niemand.",
+              "text": "{trigger.seconds} s lang teilt die Gruppe ihre Wunden: {trigger.amount%} % jedes Treffers tragen die anderen. Daran stirbt niemand. Gegner in der Aura verlieren {zone.damage} Leben je s.",
               "category": "status",
               "phase": "effect",
               "priority": 110,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "blood_bond", "amount": 0.4, "seconds": 8, "radius": 12}],
+              "operations": [
+                {"op": "trigger", "on": "effect", "effect": "blood_bond", "amount": 0.4, "seconds": 8, "radius": 12},
+                {"op": "add", "stat": "zone.damage", "value": 22}
+              ],
               "visual": {"embers": 1}
             },
             {
               "id": "lifeline_protocol.blood.2",
               "requires": "lifeline_protocol.blood.1",
               "name": "Blutrausch",
-              "text": "Alle heilen sich {trigger.seconds} s lang um {trigger.amount%} % ihres Schadens und richten 15 % mehr an.",
+              "text": "Alle heilen sich {trigger.seconds} s lang um {trigger.amount%} % ihres Schadens und richten 25 % mehr an. Das Protokoll ist 30 s frueher wieder bereit.",
               "category": "status",
               "phase": "effect",
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "effect", "effect": "pact", "amount": 0.2, "seconds": 8, "radius": 12},
-                {"op": "trigger", "on": "effect", "effect": "empower", "amount": 0.15, "seconds": 8, "radius": 12}
+                {"op": "trigger", "on": "effect", "effect": "empower", "amount": 0.25, "seconds": 8, "radius": 12},
+                {"op": "add", "stat": "cooldown", "value": -30}
               ],
               "visual": {"embers": 1}
             },
@@ -835,15 +865,15 @@
               "id": "lifeline_protocol.blood.3",
               "requires": "lifeline_protocol.blood.2",
               "name": "Roter Regen",
-              "text": "Gegner in der Aura bluten. Vergeht sie, reissen alle Wunden auf: {trigger.damage} Schaden und das Doppelte der Restblutung. Alles fliesst zur Gruppe.",
+              "text": "Gegner in der Aura bluten. Vergeht sie, reissen alle Wunden auf: {trigger.damage} Schaden und das Doppelte der Restblutung. {trigger.amount%} % davon heilen die Gruppe.",
               "category": "secondary",
               "phase": "aftermath",
               "priority": 130,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [
-                {"op": "add", "stat": "zone.burn", "value": 4},
+                {"op": "add", "stat": "zone.burn", "value": 14},
                 {"op": "add", "stat": "zone.burnTime", "value": 3},
-                {"op": "trigger", "on": "zone_end", "effect": "harvest", "damage": 40, "amount": 1.0, "radius": 12}
+                {"op": "trigger", "on": "zone_end", "effect": "harvest", "damage": 162, "amount": 0.6, "radius": 12}
               ],
               "visual": {"embers": 1, "size": 0.12}
             }

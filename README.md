@@ -363,7 +363,7 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 | Klinge | 1 Zwillingsbogen | Diagonal 2 m: zwei Schnitte mit je 15 Schaden und je 1 Kerbe, Blutung 3 s | 3 s |
 | Klinge | 2 Schattenschritt | Sprung durch die Schatten hinter das Ziel: 18 Schaden, 1 Kerbe, bremst 40 % | 8 s |
 | Klinge | 3 Wirbelsturm | 1,2 s Wirbel im freien Lauf: fuenf Treffer rundum mit je 8 Schaden (der letzte 12) und je 1 Kerbe | 10 s |
-| Klinge | 4 Phantomwacht | Ausweichschritt, dann 1,2 s Parade im Gehen: haelt einen Angriff ganz auf, der Held erscheint hinter dem Angreifer (bis 14 m) und schlaegt mit 26 Schaden, 0,8 s Betaeubung und 2 Kerben zu | 8 s |
+| Klinge | 4 Phantomwacht | Ausweichschritt, dann 0,85 s Parade im Gehen: haelt einen Angriff ganz auf, der Held erscheint hinter dem Angreifer (bis 14 m) und schlaegt mit 26 Schaden, 0,8 s Betaeubung und 2 Kerben zu | 8 s |
 | Klinge | 5 Finsternistanz | Unverwundbar acht Spruenge von Gegner zu Gegner (10 m weit) mit je 9 Schaden, das Finale erntet alle Kerben; stark unter 35 % Leben | 24 s |
 | Schuetze | 1 Aetherpuls | Halten laedt 1,1 s lang auf: 24 bis 72 Schaden, 30 m, das Geschoss waechst und stoppt beim ersten Gegner | 2,5 s |
 | Schuetze | 2 Springmine | wird nach 0,6 s scharf und geht unter dem ersten Gegner hoch: 48 Schaden, 3,5 m; 3 Aufladungen | 8 s je Mine |
@@ -397,8 +397,8 @@ Segen, Schilde, ein Wall aus Licht und Schaden, den er fuer andere traegt.
 
 | Hitze | Rang I | Rang II | Rang III |
 |---|---|---|---|
-| Kolbenschlag | setzt in Brand | Getroffene nehmen 15 % mehr Schaden von allen | der Boden reisst auf und explodiert |
-| Eiserne Bastion | wer den Schild trifft, brennt | speichert doppelt so viel, Druckwelle setzt in Brand | wachsende Lava |
+| Kolbenschlag | haerter, setzt in Brand | Getroffene nehmen 20 % mehr Schaden von allen | der Boden reisst auf und explodiert |
+| Eiserne Bastion | staerkere Druckwelle, wer den Schild trifft, brennt | speichert doppelt so viel, Druckwelle setzt in Brand | wachsende Lava |
 | Dampfansturm | Glutspur | Gerammte brennen und nehmen mehr Schaden | Glutwoge nach vorn |
 | Bebenhammer | wachsender Lavakrater | wer daran stirbt, explodiert | Vulkan mit 7 m Umkreis |
 | Festungsprotokoll | die Aura brennt | jeder Schlag gegen ihn loest eine Explosion aus | am Ende platzen alle Brennenden |
@@ -406,10 +406,10 @@ Segen, Schilde, ein Wall aus Licht und Schaden, den er fuer andere traegt.
 | Heilig | Rang I | Rang II | Rang III |
 |---|---|---|---|
 | Kolbenschlag | jeder Schlagtreffer schildet die Gruppe | Ketten aus Licht ziehen Gegner heran | Treffer verkuerzen die anderen Abklingzeiten |
-| Eiserne Bastion | schuetzt Verbuendete schon beim Heben | traegt 40 % ihres Schadens und speichert ihn | Lichtwall haelt Geschosse und Gegner auf |
+| Eiserne Bastion | schuetzt Verbuendete schon beim Heben | geblockter Schaden kommt zu 60 % als Licht zurueck, traegt 40 % des Schadens der Verbuendeten | Lichtwall haelt Geschosse und Gegner auf |
 | Dampfansturm | befreit und schildet Verbuendete am Weg | geweihter Boden am Ziel | Fesseln aus Licht ziehen Gegner mit |
 | Bebenhammer | zieht vor dem Sprung heran | Schutzfeld, das heilt | Gegner schlagen 30 % schwaecher zu |
-| Festungsprotokoll | die Aura heilt | traegt 35 % des Schadens aller | 4 s lang kann niemand fallen |
+| Festungsprotokoll | die Aura heilt, geblockter Schaden kommt zu 60 % als Licht zurueck | traegt 35 % des Schadens aller | 4 s lang kann niemand fallen |
 
 **Kerben der Klinge:** Jeder Treffer ihrer Faehigkeiten und der letzte Schlag der Grundkette hinterlaesst eine Kerbe (haelt 8 s). Die fuenfte reisst den Gegner auf:
 30 Schaden, und die Klinge heilt sich etwas. Rote Rauten unter dem Lebensbalken zeigen die Kerben, daneben steht das Gift.
@@ -452,7 +452,7 @@ verbraucht alle Punkte, jeder staerkt seine Hiebe um 12 %. Drei Lampen an der Kl
 *Hitzepfad*: Verbrennung, Flammenauren, brennender Boden, Explosionen. *Kaeltepfad*: Eisflaechen, eingefrorene Gegner und Hilfe fuer die Verbuendeten.
 
 **Frost und Eis:** 3 Frost frieren einen Gegner 2,5 s ein. Der naechste Hieb einer Faehigkeit (kein Grundangriff) zersplittert ihn: 30 Schaden, bei Nachbarn in 3,5 m
-10 Schaden und 1 Frost, dazu 6 Schild fuer Verbuendete in 8 m. Danach ist er 4 s gegen Frost gefeit. Bosse und Kolosse bleiben beweglich und werden nur langsamer.
+10 Schaden und 1 Frost, dazu 6 Schild fuer Verbuendete in 8 m. Danach ist er 4 s gegen Frost gefeit. Bosse und Kolosse kann das Eis nicht halten: an ihnen birst es beim dritten Frost sofort mit 80 Schaden.
 Auf eigenem Eis laufen Verbuendete 20 % schneller und laden Energie 60 % schneller. Eiswaende halten Geschosse und gewoehnliche Gegner auf.
 
 | Kaeltepfad | Rang I | Rang II | Rang III |
@@ -460,7 +460,7 @@ Auf eigenem Eis laufen Verbuendete 20 % schneller und laden Energie 60 % schnell
 | Sichelschlag | Treffer geben Frost, Verbuendete heilen 8 bis 32 je nach Ladung | die Klinge zieht eine Eisbahn | Eiswall, der beim Zerfallen einfriert |
 | Susanoo | wer einen Traeger schlaegt, bekommt Frost | eine Eisflaeche folgt dem Helden | der Geist geht auf alle Verbuendeten ueber |
 | Eisenruhe | die Parade friert den Angreifer ein | jeder Verbuendete in 6 m pariert ebenfalls | Absoluter Nullpunkt: Gegner und Geschosse in 12 m erstarren 2 s, der gesammelte Schaden bricht danach auf einmal aus |
-| Wolkenpfad | Eisklon am Start verspottet und zerspringt | Eisspur, beruehrte Verbuendete werden frei und geschildet | zweiter Druck tauscht den Platz mit dem Klon |
+| Wolkenpfad | 11 m weiter, lenkbar, 50 Schaden mehr; Eisklon am Start verspottet und zerspringt | Eisspur, beruehrte Verbuendete werden frei und geschildet | 45 Schaden mehr, zweiter Druck tauscht den Platz mit dem Klon |
 | Himmelsiegel | friert beim Absprung alle Nahen ein | Eisboden, jeder Hieb schildet Verbuendete | drei Eisklone in der Luft greifen selbst an |
 
 | Dampfpfad | Rang I | Rang II | Rang III |
@@ -482,7 +482,7 @@ Auf eigenem Eis laufen Verbuendete 20 % schneller und laden Energie 60 % schnell
 **Feuer:** Brennen ist Schaden je Sekunde, den weitere Hitze schuert (hoechstens 12 je s). Fressen loest den Rest sofort und doppelt aus. Ueberhitzte
 Gegner gluehen immer roeter und platzen dann, auch wenn sie vorher sterben.
 
-**Pfade des Feldschers:** *Blutpfad*: heilt durch Schaden. Entzogenes Leben fliesst zum am schwersten Verletzten, offene Wunden reissen auf einmal auf, eigenes Blut
+**Pfade des Feldschers:** *Blutpfad*: der Schadenspfad, jede Faehigkeit greift an und heilt dadurch. Entzogenes Leben fliesst zum am schwersten Verletzten, offene Wunden reissen auf einmal auf, eigenes Blut
 staerkt die Heilung, die Gruppe teilt ihre Treffer. *Lichtpfad*: beugt vor. Ein Engel faengt den toedlichen Treffer ab, Lichtstrahlen treffen Gegner und heilen Freunde, geweihter Boden loest Verlangsamungen,
 Geblendete schlagen schwaecher zu. *Technikpfad*: arbeitet von allein. Naniten springen zum naechsten Verletzten, Blitzspulen verbinden sich zu einem Bogen, Drohnen suchen Verletzte, Uebertaktung verkuerzt
 die Abklingzeiten der Gruppe. Ansehen mit `--studio --bildfolge --showcase 2 --camera 0,10,20 --entwicklung 3/0/0` (Licht `0/3/0`, Technik `0/0/3`).

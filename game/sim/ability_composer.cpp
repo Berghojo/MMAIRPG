@@ -148,7 +148,7 @@ ComposedAbility AbilityComposer::compose(AbilityBuild build, std::vector<const E
         out.trace.push_back({&r->modifier, r, -1, -1, {}});
         for (const StatBoost& boost : r->boosts) out.trace.back().steps.push_back(boostText(boost));
     }
-    const float baseEffect = out.def.firstEffect();
+    const float plainEffect = out.def.firstEffect();
     std::vector<ModifierOperation> stages;
     for (ModifierTrace& t : out.trace)
         for (const ModifierOperation& o : t.modifier->operations) {
@@ -160,6 +160,7 @@ ComposedAbility AbilityComposer::compose(AbilityBuild build, std::vector<const E
         for (ModifierTrace& t : out.trace)
             for (const ModifierOperation& o : t.modifier->operations)
                 if (o.op == op) applyNumbers(out, t, o);
+    const float baseEffect = prolongTravel(out.def, plainEffect);
     hasten(out.def);
     placeTriggers(out.def, baseEffect / out.def.tempo);
     settleTimeline(out.def);
@@ -259,6 +260,19 @@ void AbilityComposer::layOutStages(SkillDef& def, const std::vector<ModifierOper
             }
         cursor = stage.end;
     }
+}
+
+float AbilityComposer::prolongTravel(SkillDef& def, float baseEffect) const {
+    if (def.travelTime <= 0) return baseEffect;
+    const float start = def.motion.start, end = def.motion.end, stretch = (end - start + def.travelTime) / std::max(end - start, FIRST_MOMENT);
+    const auto later = [&](float& moment) {
+        if (moment >= end) moment += def.travelTime;
+        else if (moment > start) moment = start + (moment - start) * stretch;
+    };
+    for (float* moment : {&def.impact, &def.recovery, &def.length, &def.cancel.chainFrom, &def.cancel.moveFrom, &def.motion.end, &baseEffect}) later(*moment);
+    for (int k = 0; k < def.stageCount; ++k) later(def.stages[size_t(k)].start), later(def.stages[size_t(k)].end);
+    for (int i = 0; i < def.markerCount; ++i) later(def.markers[size_t(i)].time);
+    return baseEffect;
 }
 
 void AbilityComposer::hasten(SkillDef& def) const {
@@ -729,7 +743,7 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
     const auto within = [&] { return t.radius > 0 ? " im Umkreis " + number(t.radius) + " m" : std::string(); };
     std::string words = std::string(eventWords(t.on)) + (t.full ? " mit voller Ladung: " : ": ");
     switch (t.effect) {
-        case TriggerEffect::Burst: words += "Explosion " + number(t.damage) + within(); break;
+        case TriggerEffect::Burst: words += "Explosion " + number(t.damage) + (t.amount > 0 ? " und " + percent(t.amount) + " % des geblockten Schadens" : std::string()) + within(); break;
         case TriggerEffect::Volley: words += number(float(t.count)) + " Geschosse zu " + number(t.damage); break;
         case TriggerEffect::Chain: words += "Blitz auf " + number(float(t.count)) + " Gegner zu " + number(t.damage); break;
         case TriggerEffect::Mend: words += number(t.heal) + " Heilung" + within() + (t.charged > 1 ? ", voll geladen " + number(t.heal * t.charged) : std::string()); break;

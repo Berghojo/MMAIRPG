@@ -97,9 +97,10 @@ Knoten muss die Faehigkeit auch im vollen Netz noch aendern (Test).
 | `stage` | haengt eine weitere Bewegung an, `recast` macht sie erneut ausloesbar |
 | `trigger` | bei `on` (z. B. `impact`, `hit`, `kill`, `travel`, `zone_end`) geschieht `effect` (z. B. `burst`, `volley`, `chain`, `zone`, `echo`) |
 
-Besondere Zahlen: `charges` (Aufladungen, jede kommt einzeln nach einer Abklingzeit zurueck), `tempo` (schnellerer Ablauf, 1 = normal), `prelude` (zwei Teile: Sekunden,
+Besondere Zahlen: `charges` (Aufladungen, jede kommt einzeln nach einer Abklingzeit zurueck), `tempo` (schnellerer Ablauf, 1 = normal), `travelTime` (Sekunden, die der Weg laenger dauert, damit man einen weiten Weg mit `turnRate` lenken kann), `prelude` (zwei Teile: Sekunden,
 die der zweite Druck warten darf; der erste loest `on: prelude` am Ziel aus), `surge` (hoechstens so viele weitere Hiebe, einer je zwei getroffene Gegner), `markTime` (Dampfmal).
 Hitze: Ausloeser `flight` (entlang der fliegenden Klinge), `armor_end`, `overheated`; Wirkungen `ignite` (`burn`, `burnTime`), `consume` (`seconds` kuerzere Abklingzeit), `overheat` (`damage`, `seconds`);
+Ein `burst` mit `amount` gibt diesen Anteil des Schadens zurueck, den die eigene Abwehr seit der letzten Antwort geblockt hat (sinnvoll bei `on: warded`).
 Zonen `fire` und `rift` mit `growth`/`growSeconds` (Wachstum), `fuse` (Zuendzeit), `fuel` (Schaden je Brennendem). Den Klang waehlt `evolvedSound` nach der Wirkung.
 Zone `mine`: nach `fuse` scharf, geht unter dem ersten Gegner hoch, `maxAlive` zugleich. Zone `airstrike`: ab `fuse` alle `tick` s eine Bombe, `spacing` m auseinander; `atTarget` legt sie auf das Ziel, sonst `ahead` m voraus. Bewegung `grapple`: Haken zum Ziel, zur ersten Wand oder auf das Dach darueber. Wert `falloff`: Anteil des Schadens am Rand der Reichweite. `charge.pierce`: Gegner, die ein voll geladener Schuss durchschlaegt.
 Klinge: Werte `notches` (Kerben je Treffer), `reap` (Schaden je Kerbe, die eine Marke `reap` erntet), `toxin` (staerkeres Gift), `huntRange` (Reichweite einer Marke `hunt`, die zum naechsten Gegner springt);

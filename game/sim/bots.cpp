@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iterator>
 
+#include "game/sim/ability_movement.hpp"
 #include "game/sim/formation.hpp"
 #include "game/sim/open_way.hpp"
 #include "game/sim/world_sim.hpp"
@@ -306,7 +307,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
     // at what the skill is for, `target` names it (an ally for heals and the rescue, else the enemy)
     auto interruptible = [](const Actor* e) { return e && e->casting > 0 && e->kind != EnemyKind::Boss; };
     auto inReach = [&](int slot) {
-        const SkillDef& sk = cd.skills[size_t(slot)];
+        const SkillDef& sk = skillOf(a, slot);
         return fd < sk.motion.distance + std::max(sk.radius, sk.pathWidth) * 0.85f;
     };
     constexpr float BOT_CHARGE = 0.7f, HURRIED_CHARGE = 0.25f, FOE_TOO_CLOSE = 3.5f;
@@ -322,6 +323,11 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         in.target = at->id;
         in.aim = norm(flat(at->anim.pos) - me);
     };
+    auto attacksWith = [&](int slot) {
+        constexpr float WELL_INSIDE = 0.8f;
+        return ready(slot) && fd < WELL_INSIDE * evolvedHarmReach(skillOf(a, slot));
+    };
+    const bool worthy = focus && (focus->kind == EnemyKind::Boss || focus->kind == EnemyKind::Brute || near >= 3);
     bool staffTime = false;  // healer: nobody needs healing, so the lantern staff joins the melee (its sparks heal)
     if (cd.role == PartyRole::Healer) {
         Actor* low = nullptr;
@@ -349,6 +355,10 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
         else if (low && hurt >= 2 && distance < cd.skills[2].allyRadius && ready(2)) cast(2, low);
         else if (low && k < 0.7f && ready(1)) cast(1, low);
         else if (((low && k < 0.92f && distance < cd.skills[0].allyRadius) || own < 0.9f) && ready(0)) cast(0, nullptr);
+        else if (focus && worthy && attacksWith(4)) cast(4, nullptr);
+        else if (focus && attacksWith(2)) cast(2, focus);
+        else if (focus && attacksWith(1)) cast(1, &a);
+        else if (focus && attacksWith(3)) cast(3, focus);
         else if (focus && fd < cd.skills[0].radius && ready(0)) cast(0, nullptr);
         staffTime = focus && (!low || k >= 0.85f);
     } else if (focus) {
@@ -360,10 +370,10 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
                 const bool unheld = focus->target != a.id && focus->target != 0;
                 if (interruptible(focus) && inReach(3) && ready(3)) cast(3, focus);
                 else if (interruptible(focus) && fd < cd.skills[2].range && ready(2)) cast(2, focus);
-                else if ((endangered >= 2 || a.hp < a.maxHp * 0.3f || (near >= 3 && a.breath >= MAX_BREATH)) && ready(4)) cast(4, focus);
+                else if ((endangered >= 2 || a.hp < a.maxHp * 0.3f || (near >= 3 && a.breath >= MAX_BREATH) || (worthy && attacksWith(4))) && ready(4)) cast(4, focus);
                 else if (fd > 3.5f && fd < cd.skills[2].range && ready(2)) cast(2, focus);
-                else if (((unheld && fd < cd.skills[1].radius) || (near >= 1 && a.hp < a.maxHp * 0.75f)) && ready(1)) cast(1, focus);
-                else if (near >= 2 && inReach(3) && ready(3)) cast(3, focus);
+                else if (((unheld && fd < cd.skills[1].radius) || (near >= 1 && a.hp < a.maxHp * 0.75f) || (near >= 2 && attacksWith(1))) && ready(1)) cast(1, focus);
+                else if ((near >= 2 || (worthy && attacksWith(3))) && inReach(3) && ready(3)) cast(3, focus);
                 else if (inReach(0) && ready(0)) cast(0, focus);
                 break;
             }
@@ -380,8 +390,9 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
             case ClassId::Ronin: {
                 const bool strong = focus->kind == EnemyKind::Boss || focus->kind == EnemyKind::Brute || near >= 3;
                 const bool pressed = focus->target == a.id && fd < 3.2f;
+                const float dash = skillOf(a, 3).motion.distance;
                 if (pressed && ready(2)) cast(2, focus);
-                else if (fd > cd.skills[0].waveRange && fd < cd.skills[0].waveRange + cd.skills[3].motion.distance && ready(3)) cast(3, focus);
+                else if (fd > cd.skills[0].waveRange && fd < cd.skills[0].waveRange + dash && ready(3)) cast(3, focus);
                 else if (strong && fd < cd.skills[4].waveRange * 0.7f && ready(4)) cast(4, focus);
                 else if ((near >= 2 || strong || focus->target == a.id) && fd < cd.skills[0].waveRange && a.fx.shield <= 0 && ready(1)) cast(1, focus);
                 else if (near >= 1 && fd < cd.skills[3].motion.distance - 1.5f && ready(3)) cast(3, focus);
@@ -439,6 +450,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
             goal = fp + (length(side) > 0 ? side : Vec2{1, 0}) * reach;
         }
         in.move = botMove(a, goal, 0.5f);
+        if (const SkillDef* running = runningAbility(a); running && AbilityMovementController::steerable(running->motion)) in.move = norm(fp - me);
         if (length(in.move) < 0.05f && cd.role != PartyRole::Healer && !shooter && fd > 0.5f)
             in.move = norm(fp - me) * 0.05f;
         const bool closeFighter = a.cls == ClassId::Klinge;

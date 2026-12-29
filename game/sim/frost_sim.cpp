@@ -11,7 +11,7 @@ using namespace mm;
 
 namespace {
 constexpr float FROST_LASTS = 6.0f, SLOW_PER_FROST = 0.15f, FROST_SLOW_SECONDS = 3.0f, FROZEN_SECONDS = 2.5f, THAWED_SECONDS = 4.0f, ICE_SETTLES = 0.35f;
-constexpr float RIMED_SLOW = 0.3f, SPLINTER_FUSE = 0.05f, SPLINTER_DAMAGE = 30.0f, SPLINTER_AROUND = 10.0f, SPLINTER_RADIUS = 3.5f, SPLINTER_SHIELD = 6.0f, SPLINTER_SHIELD_RADIUS = 8.0f;
+constexpr float RIMED_SLOW = 0.3f, SPLINTER_FUSE = 0.05f, SPLINTER_DAMAGE = 30.0f, STEADFAST_SPLINTER_DAMAGE = 80.0f, SPLINTER_AROUND = 10.0f, SPLINTER_RADIUS = 3.5f, SPLINTER_SHIELD = 6.0f, SPLINTER_SHIELD_RADIUS = 8.0f;
 constexpr float SHIELD_LASTS = 5.0f, TAUNT_BEAT = 0.5f, DECOY_TOUGHNESS = 2.0f, STRUCK_UP_CLOSE = 4.5f, SWAP_SETTLES = 0.3f;
 constexpr float STILL_GRIP = 0.12f, STILL_BOSS_SLOW = 0.7f, SHEATHE_SECONDS = 0.45f;
 
@@ -32,11 +32,15 @@ void WorldSim::addFrost(const Actor& by, Actor& o, int points) {
     if (predicting_ || points <= 0 || !hostileTo(by, o) || fx.frozenTime > 0 || fx.thawTime > 0) return;
     fx.frost += points;
     fx.frostTime = FROST_LASTS;
-    if (fx.frost >= FROST_TO_FREEZE) return freeze(by, o, FROZEN_SECONDS, AbilityId::None);
+    if (fx.frost >= FROST_TO_FREEZE) {
+        freeze(by, o, FROZEN_SECONDS, AbilityId::None);
+        if (steadfast(o)) shatter(by.id, o);
+        return;
+    }
     if (!steadfast(o)) applyControl(by.id, o, 0, SLOW_PER_FROST * float(fx.frost), FROST_SLOW_SECONDS, 0, {});
 }
 
-/** Bosses and titans keep moving under the ice, but it bursts on them just the same. */
+/** Bosses and titans keep moving under the ice. Three points of frost burst on them at once and far harder, since they cannot be held. */
 void WorldSim::freeze(const Actor& by, Actor& o, float seconds, AbilityId from) {
     SkillEffects& fx = o.fx;
     if (predicting_ || !hostileTo(by, o) || fx.thawTime > 0) return;
@@ -76,7 +80,7 @@ void WorldSim::updateSplinters(float dt) {
         const Actor* by = find(s.by);
         if (!by) continue;
         const float power = outgoing(*by);
-        if (Actor* victim = find(s.victim); victim && victim->alive()) damageFrom(s.by, s.at, *victim, SPLINTER_DAMAGE * power, 1.0f, false);
+        if (Actor* victim = find(s.victim); victim && victim->alive()) damageFrom(s.by, s.at, *victim, (steadfast(*victim) ? STEADFAST_SPLINTER_DAMAGE : SPLINTER_DAMAGE) * power, 1.0f, false);
         for (Actor& o : actors_) {
             if (stoodBy(*by, o) && length(flat(o.anim.pos) - flat(s.at)) <= SPLINTER_SHIELD_RADIUS) grantShield(o, SPLINTER_SHIELD, SHIELD_LASTS);
             if (o.id == s.victim || !hostileTo(*by, o) || gapBetween(s.at, o) > SPLINTER_RADIUS) continue;

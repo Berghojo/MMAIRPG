@@ -107,6 +107,18 @@ float totalDistance(const SkillDef& def) {
     return metres;
 }
 
+float evolvedHarmReach(const SkillDef& def) {
+    float reach = def.zone.damage > 0 || def.zone.burn > 0 ? def.zone.radius : 0.0f;
+    for (int k = 0; k < def.triggerCount; ++k) {
+        const AbilityTrigger& t = def.triggers[size_t(k)];
+        if (t.effect == TriggerEffect::Zone) {
+            const ZoneDef& zone = def.zones[size_t(t.zone)];
+            if (zone.damage > 0 || zone.burn > 0) reach = std::max(reach, zone.radius);
+        } else if (t.damage > 0) reach = std::max(reach, t.radius);
+    }
+    return reach;
+}
+
 const ZoneDef& zoneDef(const SkillDef& def, int part) { return part <= 0 ? def.zone : def.zones[size_t(std::min(part, MAX_EXTRA_ZONES) - 1)]; }
 
 const SkillDef& abilityDef(AbilityId id) { return abilityDef(id, {}); }

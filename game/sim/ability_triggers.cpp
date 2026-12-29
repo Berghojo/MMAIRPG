@@ -86,6 +86,15 @@ void WorldSim::raiseWarded(Actor& target, int attacker) {
     raise(target, TriggerEvent::Warded, {sk, slot, target.anim.pos, from ? unitOr(flat(from->anim.pos) - flat(target.anim.pos), facing) : facing, attacker, 0, 1});
 }
 
+/** A blast with an `amount` throws that share of what the guard has taken back on top of its own damage. */
+AbilityTrigger WorldSim::withBlocked(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t) const {
+    AbilityTrigger blast = t;
+    if (t.amount <= 0) return blast;
+    const float returned = t.amount * std::exchange(owner.fx.blocked, 0.0f), strength = outgoing(owner) * m.share;
+    if (strength > 0) blast.damage += returned / strength;
+    return blast;
+}
+
 void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool announce, bool due) {
     if (predicting_ || index < 0) return;
     const AbilityTrigger& t = m.def.triggers[size_t(index)];
@@ -105,15 +114,17 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
         events_.push_back(e);
     }
     switch (t.effect) {
-        case TriggerEffect::Burst:
+        case TriggerEffect::Burst: {
+            const AbilityTrigger blast = withBlocked(owner, m, t);
             igniteDuds(owner.instance, m.where, t.radius);
             for (Actor& o : actors_) {
                 const Vec2 way = flat(o.anim.pos) - flat(m.where);
                 if (!hostileTo(owner, o) || length(way) > t.radius + std::max(ACTOR_RADIUS * o.anim.scale, colossalGirth(o))) continue;
                 if (t.angle > 0 && length(way) > POINT_BLANK && std::acos(std::clamp(dot(way, m.direction) / length(way), -1.0f, 1.0f)) > t.angle) continue;
-                evolvedHit(owner, o, m, t);
+                evolvedHit(owner, o, m, blast);
             }
             break;
+        }
         case TriggerEffect::Volley: evolvedVolley(owner, m, t); break;
         case TriggerEffect::Chain: evolvedChain(owner, m, t, index); break;
         case TriggerEffect::Mend:

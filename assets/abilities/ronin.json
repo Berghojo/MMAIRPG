@@ -657,13 +657,13 @@
       "id": "ronin_cloud_path",
       "name": "Wolkenpfad",
       "hint": "8 m Sturmschnitt: 24 Schaden an allen im Weg",
-      "motion": {"mode": "dash", "distance": 8, "start": 0.14, "end": 0.44, "accelerate": 0.1, "decelerate": 0.25, "throughBodies": true},
-      "phases": {"impact": 0.48, "recovery": 0.58, "length": 0.84},
-      "cancel": {"chainFrom": 0.6, "moveFrom": 0.56},
+      "motion": {"mode": "dash", "distance": 8, "start": 0.09, "end": 0.33, "accelerate": 0.1, "decelerate": 0.25, "throughBodies": true},
+      "phases": {"impact": 0.36, "recovery": 0.42, "length": 0.64},
+      "cancel": {"chainFrom": 0.42, "moveFrom": 0.4},
       "targeting": "free_aim",
       "markers": [
-        {"time": 0.14, "cue": "step", "vfx": "steam_blast", "shake": 0.15},
-        {"time": 0.46, "cue": "step", "vfx": "slash_right", "shake": 0.35}
+        {"time": 0.09, "cue": "step", "vfx": "steam_blast", "shake": 0.15},
+        {"time": 0.35, "cue": "step", "vfx": "slash_right", "shake": 0.35}
       ],
       "values": {"cooldown": 8, "range": 12, "pathWidth": 1.7, "damage": 24},
       "burns": true,
@@ -783,12 +783,16 @@
             {
               "id": "ronin_cloud_path.oath.1",
               "name": "Eisklon",
-              "text": "Am Start bleibt ein Klon aus Eis. Er verspottet {trigger.seconds} s lang alle in {trigger.radius} m, zerspringt dann und verteilt Schaden und Frost.",
+              "text": "Der Sturmschnitt reicht 11 m weiter, laesst sich unterwegs lenken und trifft mit 50 Schaden mehr. Am Start bleibt ein Klon aus Eis: er verspottet {trigger.seconds} s lang alle in {trigger.radius} m und zerspringt dann.",
               "category": "deployable",
               "phase": "cast",
               "priority": 310,
               "compatibility": {"overlap": "sequence"},
               "operations": [
+                {"op": "add", "stat": "distance", "value": 11},
+                {"op": "add", "stat": "travelTime", "value": 0.55},
+                {"op": "add", "stat": "turnRate", "value": 6},
+                {"op": "add", "stat": "damage", "value": 50},
                 {"op": "trigger", "on": "start", "effect": "decoy", "seconds": 5, "radius": 9},
                 {"op": "trigger", "on": "decoy_end", "effect": "burst", "damage": 20, "radius": 4},
                 {"op": "trigger", "on": "decoy_end", "effect": "frost", "radius": 4, "count": 1}
@@ -806,7 +810,7 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [
                 {"op": "trigger", "on": "travel", "effect": "relieve", "amount": 12, "radius": 1.8},
-                {"op": "trigger", "on": "travel", "effect": "zone", "zone": {"kind": "ice", "life": 4, "radius": 1.4, "tick": 0.3, "slow": 0.35, "frost": 1, "maxAlive": 7}}
+                {"op": "trigger", "on": "travel", "effect": "zone", "every": 1.6, "zone": {"kind": "ice", "life": 4, "radius": 1.6, "tick": 0.3, "slow": 0.35, "frost": 1, "maxAlive": 12}}
               ],
               "visual": {"embers": 1}
             },
@@ -814,12 +818,13 @@
               "id": "ronin_cloud_path.oath.3",
               "requires": "ronin_cloud_path.oath.2",
               "name": "Platztausch",
-              "text": "Druecke noch einmal und tausche den Platz mit dem Eisklon. Zerspringt er, friert er alle in {trigger.radius} m {trigger.seconds} s ein.",
+              "text": "Der Schnitt trifft mit 45 Schaden mehr. Druecke noch einmal und tausche den Platz mit dem Eisklon. Zerspringt er, friert er alle in {trigger.radius} m {trigger.seconds} s ein.",
               "category": "movement",
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
               "operations": [
+                {"op": "add", "stat": "damage", "value": 45},
                 {"op": "set", "stat": "swaps", "value": 1},
                 {"op": "trigger", "on": "decoy_end", "effect": "freeze", "radius": 4, "seconds": 2}
               ],

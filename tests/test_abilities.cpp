@@ -2179,7 +2179,7 @@ TEST("Kaelte: der Platztausch geht genau einmal, der Klon friert dann am neuen O
     AbilityWorld w(ClassId::Ronin);
     coldWorld(w, CLOUD_PATH, 3, 25.0f);
     CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
-    w.run(castTime(CLOUD_PATH) + 0.4f, {}, TICK, [&] { w.holdFoe(); });
+    w.run(game::skillOf(w.player(), CLOUD_PATH).length + 0.5f, {}, TICK, [&] { w.holdFoe(); });
     const Vec2 there = ground2(w.player().anim.pos);
     CHECK(length(there - ground2(w.start)) > 4);
     CHECK(w.sim->canSwap(w.player(), CLOUD_PATH));
@@ -2197,6 +2197,41 @@ TEST("Kaelte: der Platztausch geht genau einmal, der Klon friert dann am neuen O
         frozen = frozen || w.foe().fx.frozenTime > 0;
     });
     CHECK(frozen);
+}
+
+TEST("Kaelte: der Wolkenpfad des Eises reicht weit, laesst sich lenken und trifft gewaltig") {
+    const auto dashed = [](int rank) {
+        AbilityWorld w(ClassId::Ronin);
+        w.sim->setCriticalHits(false);
+        learn(w, CLOUD_PATH, OATH, rank);
+        w.bringFoe(3.0f);
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), CLOUD_PATH, 0));
+        const float length = game::skillOf(w.player(), CLOUD_PATH).length;
+        w.run(0.4f, moving(AHEAD), TICK, [&] { w.holdFoe(); });
+        w.run(length - 0.4f, moving(RIGHT), TICK, [&] { w.holdFoe(); });
+        return std::pair{w.moved(), healthLost(w)};
+    };
+    const auto [plainWay, plainHarm] = dashed(0);
+    const auto [way, harm] = dashed(3);
+    CHECK(dot(way, RIGHT) > 6.0f);
+    CHECK(length(way) > 1.4f * length(plainWay));
+    CHECK(harm > 4 * plainHarm);
+}
+
+TEST("Kaelte: drei Frost brechen am Boss sofort und weit haerter als an gewoehnlichen Gegnern") {
+    const auto harm = [](bool boss, int frost) {
+        AbilityWorld w(ClassId::Ronin);
+        coldWorld(w, GREAT_ARC, 1, 3.0f);
+        if (boss) w.foe().kind = game::EnemyKind::Boss;
+        w.foe().fx.frost = frost, w.foe().fx.frostTime = 5;
+        CHECK(w.sim->useSkill(w.player(), GREAT_ARC, 0));
+        w.run(castTime(GREAT_ARC), {}, TICK, [&] { w.holdFoe(); });
+        CHECK_EQ(w.foe().fx.frozenTime > 0, !boss && frost > 0);
+        return healthLost(w);
+    };
+    CHECK_NEAR(harm(false, 2), harm(false, 0), 1e-2);
+    CHECK(harm(true, 2) > harm(true, 0) + 60);
 }
 
 TEST("Kaelte: der rettende Pfad loest Verlangsamungen und schildet") {
@@ -3815,6 +3850,26 @@ TEST("Bollwerk: Unbezwingbar laesst niemanden fallen, danach endet der Schutz") 
     CHECK(!w.sim->find(id)->alive());
 }
 
+TEST("Bollwerk: im heiligen Pfad kommt geblockter Schaden als Licht zurueck") {
+    constexpr int FORTRESS = 4;
+    const auto returned = [](int rank, float blow) {
+        AbilityWorld w(ClassId::Bollwerk);
+        w.sim->setCriticalHits(false);
+        learn(w, FORTRESS, OATH, rank);
+        w.bringFoe(2.0f);
+        w.player().ability = {};
+        CHECK(w.sim->useSkill(w.player(), FORTRESS, 0));
+        w.run(castTime(FORTRESS, ClassId::Bollwerk), {}, TICK, [&] { w.holdFoe(); });
+        const float before = healthLost(w);
+        shootAt(w, w.player(), blow);
+        return healthLost(w) - before;
+    };
+    CHECK_NEAR(returned(0, 40), 0.0f, 1e-3);
+    const float little = returned(1, 10), much = returned(1, 80);
+    CHECK(little > 0);
+    CHECK(much > little + 10);
+}
+
 TEST("Bollwerk: die Schmelznaht laesst Gegner mehr einstecken, Demut schwaecher zuschlagen") {
     AbilityWorld melting(ClassId::Bollwerk);
     melting.sim->setCriticalHits(false);
@@ -3823,7 +3878,7 @@ TEST("Bollwerk: die Schmelznaht laesst Gegner mehr einstecken, Demut schwaecher 
     melting.player().ability = {};
     CHECK(melting.sim->useSkill(melting.player(), PISTON, melting.enemy));
     melting.run(castTime(PISTON, ClassId::Bollwerk), {}, TICK, [&] { melting.holdFoe(); });
-    CHECK_NEAR(melting.foe().fx.meltFactor(), 1.15f, 1e-3);
+    CHECK_NEAR(melting.foe().fx.meltFactor(), 1.2f, 1e-3);
     melting.run(5.0f, {}, TICK, [&] { melting.holdFoe(); });
     CHECK_NEAR(melting.foe().fx.meltFactor(), 1.0f, 1e-3);
 

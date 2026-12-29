@@ -543,7 +543,9 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         if (const Actor* by = find(attackerId); by && by->faction == Faction::Player)
             target.threat.add(attackerId, amount * classDef(by->cls).threat * threatMul);
     if (target.fx.guardTime > 0) {
-        holdPressure(target, amount * (1.0f - target.fx.guardFactor()));
+        const float blocked = amount * (1.0f - target.fx.guardFactor());
+        holdPressure(target, blocked);
+        target.fx.blocked += blocked;
         amount *= target.fx.guardFactor();
         if (target.fx.parryTime <= 0) raiseWarded(target, attackerId);
     }

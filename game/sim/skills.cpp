@@ -517,7 +517,7 @@ void WorldSim::tickSkills(Actor& a, float dt) {
         if (left <= 0 && a.drained[size_t(slot)] > 0) --a.drained[size_t(slot)], left = skillOf(a, slot).cooldown;
     }
     SkillEffects& f = a.fx;
-    if (f.guardTime > 0 && (f.guardTime -= dt) <= 0) f.guardTime = 0, f.wardSlot = -1, f.wardBreath = 0;
+    if (f.guardTime > 0 && (f.guardTime -= dt) <= 0) f.guardTime = 0, f.wardSlot = -1, f.wardBreath = 0, f.blocked = 0;
     f.tauntTime = std::max(0.0f, f.tauntTime - dt);
     f.stunTime = std::max(0.0f, f.stunTime - dt);
     f.hasteTime = std::max(0.0f, f.hasteTime - dt);

@@ -15,7 +15,7 @@ constexpr float PAUSE_BETWEEN_ROUNDS = 0.9f;
 constexpr float LONGEST_ROUND = 5.0f;
 constexpr float NEVER_REGENERATE = 1000.0f;
 constexpr float SWAY = 0.7f, SWAY_SPEED = 2.4f;
-constexpr int ATTACKER = 3;
+constexpr int ATTACKER = 3, FRAIL_IN_THE_LANE = 0;
 constexpr int DIFFERENT_LEADS = 5;
 constexpr float ATTACKER_LEAD = 0.09f;
 constexpr float DEADLY_BLOW_AFTER = 1.5f;
@@ -69,7 +69,7 @@ void TrainingArena::placeBody(int id, Vec2 at, float hp, float maxHp) {
 void TrainingArena::resetBodies() {
     const float further = ability().motion.mode == MotionMode::Grapple ? DUMMY_FOR_HOOK - DUMMY_AHEAD : 0.0f;
     for (size_t k = 0; k < targetCount_; ++k) {
-        placeBody(targets_[k], onGround(MARKS[k].ahead + (MARKS[k].ahead > 0 ? further : 0.0f), MARKS[k].aside), MARKS[k].hp, STURDY);
+        placeBody(targets_[k], onGround(MARKS[k].ahead + (MARKS[k].ahead > 0 ? further : 0.0f), MARKS[k].aside), int(k) == FRAIL_IN_THE_LANE && answers(TriggerEvent::MarkBurst) ? FRAIL : MARKS[k].hp, STURDY);
         sim_->find(targets_[k])->anim.yaw = yaw_ + (MARKS[k].ahead > 0 ? PI : 0.0f);
     }
     placeBody(ally_, onGround(ALLY_AHEAD, ALLY_ASIDE), ALLY_HEALTH * WOUNDED_SHARE, ALLY_HEALTH);

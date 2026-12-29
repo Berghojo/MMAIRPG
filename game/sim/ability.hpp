@@ -465,6 +465,7 @@ struct SkillDef {
     float damage = 0, heal = 0, shield = 0;
     float dot = 0, dotTime = 0;
     float tempo = 1;                     // how fast the whole timeline runs
+    float travelTime = 0;                // further seconds the way takes, so that a long one can be steered
     float prelude = 0;                   // seconds the second press may wait after the first one, see TriggerEvent::Prelude
     float surge = 0;                     // most further cuts a flurry adds, one for every two bodies it has cut
     float charges = 1;                   // uses in store; each comes back after one cooldown
@@ -554,6 +555,8 @@ const MotionDef* movingStage(const SkillDef& def, float time);
 const MotionDef& motionStage(const SkillDef& def, int index);
 float lastMovement(const SkillDef& def);
 float totalDistance(const SkillDef& def);
+/** How far from its caster the zones and answers of an evolved ability hurt enemies, 0 = its ranks add no such harm. */
+float evolvedHarmReach(const SkillDef& def);
 /** Share of the damage that bodies in the way take: all of it when the way is the blow, half when ranks added it to a strike. */
 float brushShare(const SkillDef& def);
 

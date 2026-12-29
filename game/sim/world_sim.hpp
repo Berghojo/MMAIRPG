@@ -139,6 +139,7 @@ struct SkillEffects {
     AbilityBuild wardBuild;
     int wardBreath = 0;
     float wardPause = 0;
+    float blocked = 0;                  // damage the own guard has taken since its last answer
     float parryTime = 0;                // the next attack does nothing and is answered
     bool parried = false;               // just now: the attack brings no slow, push or curse either
     std::array<AllyRelief, RELIEFS> relief{};
@@ -1373,6 +1374,7 @@ private:
     void raise(Actor& owner, TriggerEvent on, const EvolvedMoment& moment);
     void raiseTravel(Actor& owner, const SkillDef& sk, mm::Vec3 from, float before, float after);
     void raiseWarded(Actor& target, int attacker);
+    AbilityTrigger withBlocked(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t) const;
     void runTrigger(Actor& owner, const EvolvedMoment& moment, int trigger, bool announce, bool due = false);
     void evolvedVolley(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t);
     void evolvedChain(Actor& owner, const EvolvedMoment& moment, const AbilityTrigger& t, int trigger);

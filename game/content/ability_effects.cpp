@@ -773,6 +773,12 @@ float markerEffectLife(AbilityVfx vfx) {
     return 0;
 }
 
+/** Of a steered way only the last metres lie straight behind the body. */
+float straightEnd(const MotionDef& motion) {
+    constexpr float STRAIGHT = 6.0f;
+    return motion.turnRate > 0 ? std::min(motion.distance, STRAIGHT) : motion.distance;
+}
+
 /** The cut hangs in the air along the whole way the dash took, then thins out with trailing steam eddies. */
 void appendDashCut(Brush& b, float metres, float width, float t) {
     constexpr int BLADES = 3;
@@ -833,7 +839,7 @@ void appendMarkerEffect(const SkillDef& def, int marker, const EffectAnchor& anc
     if (cls == ClassId::Klinge && dominantTheme(def) == STEAM_PATH && def.knockback > 0 && (m.cue == AbilityCue::Strike || m.cue == AbilityCue::Burst))
         steamPuff(b, front * (0.5f * reach) + Vec3{0, 0.6f + 0.6f * t, 0}, 0.6f + 0.8f * t, t, 0.7f * (1.0f - t), stableSeed(marker, 19));
     if (cls == ClassId::Ronin && def.knockback > 0 && m.cue == AbilityCue::Strike && hardest) steamWreath(b, def.halfAngle >= FULL_CIRCLE_CONE ? reach : std::min(reach, STEAM_REACH), t, 4);
-    if (def.look == AbilityId::CloudPath && m.vfx == AbilityVfx::SlashRight) appendDashCut(b, def.motion.distance, def.pathWidth, t);
+    if (def.look == AbilityId::CloudPath && m.vfx == AbilityVfx::SlashRight) appendDashCut(b, straightEnd(def.motion), def.pathWidth, t);
     if (def.look == AbilityId::SkySeal && m.cue == AbilityCue::Strike) return appendFlurryCut(b, marker, reach, m.scale > 1, t);
     switch (m.vfx) {
         case AbilityVfx::None: break;

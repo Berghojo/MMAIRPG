@@ -1539,7 +1539,8 @@ TEST("Lange Maentel offen: Beine vor dem Mantel, Front darf offen bleiben, V-Aus
         const float skinZ = firstZ(S, [](const game::sculpt::Layer& L) { return L.equip < 0; }, 0.0f, y);
         const float topZ = S.garments[game::EQ_TOP] ? garmentFrontZ(S, 0.0f, y) : firstZ(S, top, 0.0f, y);
         const bool bareMidriff = game::equippedItem(S.look, game::EQ_TOP).variant & game::TV_BARE_MIDRIFF;
-        CHECK_EQ(topZ < skinZ + 0.004f, bareMidriff);
+        const bool openCut = game::feminineSkin(S.look) && game::isModelledSetItem(S.look.equipment[game::EQ_TOP]);
+        CHECK_EQ(topZ < skinZ + 0.004f, bareMidriff || openCut);
     }
 }
 

@@ -617,16 +617,16 @@
     {
       "id": "phantom_guard",
       "name": "Phantomwacht",
-      "hint": "1,2 s Parade: hinter den Angreifer, 26 Schaden",
+      "hint": "0,85 s Parade: hinter den Angreifer, 26 Schaden",
       "motion": {"mode": "strafe", "distance": 1.5, "start": 0.06, "end": 0.26, "accelerate": 0.1, "decelerate": 0.4},
-      "phases": {"impact": 0.3, "recovery": 1.24, "length": 1.48},
-      "cancel": {"chainFrom": 1.26, "moveFrom": 1.24},
+      "phases": {"impact": 0.3, "recovery": 0.88, "length": 1.1},
+      "cancel": {"chainFrom": 0.89, "moveFrom": 0.88},
       "targeting": "soft_enemy",
       "markers": [
         {"time": 0.02, "cue": "guard", "vfx": "counter_arc"},
         {"time": 0.05, "cue": "infuse", "vfx": "none"},
         {"time": 0.24, "cue": "step", "vfx": "dust"},
-        {"time": 1.2, "cue": "step", "vfx": "dust"}
+        {"time": 0.85, "cue": "step", "vfx": "dust"}
       ],
       "parries": true,
       "values": {
@@ -638,7 +638,7 @@
         "evadeTo": 0.26,
         "damage": 26,
         "notches": 2,
-        "guardTime": 1.2,
+        "guardTime": 0.85,
         "stun": 0.8,
         "stanceWalk": 0.6
       },
