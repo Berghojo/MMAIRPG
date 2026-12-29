@@ -3,7 +3,8 @@
 
 import numpy as np
 
-from carved import Skull
+from carve_kit import block, lips, nose
+from carved import HUMAN_SKULL, Skull
 from mm_clay import Clay, curve_points, polygon_distance
 
 SKULL = Skull(((0, 66, -106), (66, 80, 80)), ((0, 76, -84), (60, 68, 66)))
@@ -50,42 +51,54 @@ def rivet(clay, x, y, r=2.4, view="front"):
             clay.ball((grid[0][i[-1]], y, x), r, "add", 0.5)
 
 
-DOME = ((0, 50, -92), (67, 72, 82))
-EYE_SLIT = [(17, 34), (22, 40), (33, 44.5), (46, 46), (51, 42), (44, 35), (30, 31)]
+DOME = ((0, 62, -114), (70, 84, 92))
+EYE_BALL = ((35, 42, -51), 18.5)
+EYE_SLIT = [(18, 38), (25, 44.5), (35, 47.5), (46, 47), (54, 42), (46, 36), (35, 33), (25, 34)]
 
 
-def smooth_head(cheek, jaw, chin_height):
-    """A polished dome over a fitted lower mask: no ornament, only the seams where the plates meet."""
-    clay = Clay((-7, -150, -240), (125, 175, 45), 1.0)
-    clay.ball(*DOME, "add", 0)
-    clay.rod((0, 12, -78), (0, chin_height, -50), cheek, jaw, "add", 16)
-    clay.soften(3.0)
-    clay.rod((0, 46, -17), (0, 6, -9), 4.5, 7.0, "add", 7)
-    clay.carve(lambda x, y, z: np.maximum(polygon_distance(EYE_SLIT, x, y), -70 - z), (6, 20, -72), (66, 58, 20), "cut", 1.0)
-    face = front(-112)
-    clay.ridge([(9, 40), (20, 50), (38, 57), (56, 58), (66, 50)], 5.0, 1.8, where=face)
-    clay.groove([(9, 28), (22, 20), (42, 22), (64, 30)], 2.4, 2.8, where=face)
-    clay.groove([(22, 20), (16, -8), (22, -34), (16, -62)], 2.0, 1.8, where=face)
-    clay.groove([(0, -34), (11, -35)], 2.4, 3.0, where=face)
-    clay.groove([(-88, 124), (-84, 84), (-92, 52)], 2.4, 2.6, "side", outside)
-    clay.groove([(-150, 40), (-120, 46), (-92, 52)], 2.4, 2.6, "side", outside)
-    ear_disc(clay, 66, 22)
+def cast_face(jaw):
+    """A bronze likeness of a face: brow, straight nose, closed lips and a firm chin on a smooth skull; `jaw` widens the lower half."""
+    outline = [(0, 114), (40, 110), (62, 96), (69, 70), (70, 28), (67 * jaw, 2), (59 * jaw, -26), (47 * jaw, -50), (33 * jaw, -68), (20 * jaw, -76), (0, -77)]
+    side = [(-60, 124), (-34, 110), (-17, 86), (-9, 62), (-5, -58), (-10, -74), (-28, -79), (-92, -44), (-122, -6), (-152, 60), (-110, 124)]
+    relief = [(112, (-38, -39, -43, -51, -64, -82, -110)), (84, (-24, -25, -28, -35, -49, -68, -96)),
+              (64, (-13, -12, -13, -18, -32, -54, -88)), (54, (-15, -15, -17, -22, -36, -56, -88)),
+              (42, (-20, -29, -39, -42, -47, -60, -86)), (28, (-20, -26, -31, -32, -37, -53, -80)),
+              (18, (-20, -23, -25, -26, -33, -49, -79)), (0, (-20, -22, -26, -32, -45, -62, -87)),
+              (-14, (-19, -21, -29, -42, -58, -75, -94)), (-28, (-16, -19, -30, -47, -66, -82, -100)),
+              (-46, (-20, -23, -33, -50, -69, -86, -104)), (-60, (-13, -17, -30, -51, -71, -89, -108)),
+              (-74, (-13, -18, -34, -56, -76, -95, -114)), (-80, (-19, -24, -40, -60, -80, -99, -118))]
+    clay = block(outline, side, relief, (*HUMAN_SKULL.eggs, DOME), [((0, -10, -128), (0, -40, -132), 40, 34)], softness=4.0, cell=1.0)
+    nose(clay, [(58, -14), (46, -17), (36, -13), (22, -7.5), (9, -2.2), (1, -2.4), (-5, -5)], [(58, 7), (46, 4.4), (22, 4.0), (8, 5.0), (-5, 4.8)], 0.50, (-12.5, -19),
+         ((10.4, -6, -17), (4.6, 5.0, 7.6)), ((5.4, -14, -14), (7.0, -10, -16), 1.6))
+    lips(clay, [(0, -31.4, -16.0, 2.2), (6, -31, -16.4, 2.4), (25, -34.4, -29.4, 1.1)], [(0, -38, -16.6, 3.6), (10, -37.6, -18.8, 3.2), (23, -35.4, -28.6, 1.3)],
+         [(0, -34.4, -13.0), (10, -34.4, -15.4), (27, -35.4, -29.6)], 1.3)
+    return clay
+
+
+def smooth_head(jaw):
+    """A polished skull over a cast face: no ornament, only the seams where the plates meet."""
+    clay = cast_face(jaw)
+    clay.carve(lambda x, y, z: np.maximum(polygon_distance(EYE_SLIT, x, y), -74 - z), (6, 20, -76), (66, 60, 20), "cut", 1.4)
+    clay.groove([(-22, 22), (-60, 18), (-104, 20)], 2.0, 1.8, "side", outside)
+    clay.groove([(-40, 104), (-78, 112), (-126, 110), (-176, 84), (-198, 54)], 2.2, 2.0, "side", outside)
+    clay.groove([(-44, 62), (-84, 74), (-126, 74), (-168, 56), (-188, 26)], 2.2, 2.0, "side", outside)
+    ear_disc(clay, 66, 24)
     return clay
 
 
 def mask_head():
-    return smooth_head(cheek=49, jaw=23, chin_height=-52)
+    return smooth_head(jaw=0.92)
 
 
 def plated_head():
-    return smooth_head(cheek=54, jaw=31, chin_height=-46)
+    return smooth_head(jaw=1.0)
 
 
 def eyes_almond():
-    clay = Clay((6, 22, -76), (66, 56, -10), 1.0)
-    clay.ball(DOME[0], [r - 5.5 for r in DOME[1]], "add", 0)
+    clay = Clay((6, 22, -80), (66, 60, -10), 1.0)
+    clay.ball(*EYE_BALL, "add", 0)
     clay.carve(lambda x, y, z: polygon_distance(EYE_SLIT, x, y) - 2.5, how="keep", k=0)
-    clay.carve(lambda x, y, z: -70 - z, how="keep", k=0)
+    clay.carve(lambda x, y, z: -73 - z, how="keep", k=0)
     return clay
 
 

@@ -316,6 +316,7 @@ public:
     }
     void setHeadPaint(GpuTexture paint, int layers) {
         headPaint_ = std::move(paint);
+        headPaint_.clampToEdge();
         headPaintLayers_ = layers;
     }
     void setFaceRelief(GpuTexture relief, int layers) {

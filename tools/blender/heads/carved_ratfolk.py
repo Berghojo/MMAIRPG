@@ -24,32 +24,30 @@ def muzzle(brow, lids, tufts):
     clay = Clay((-7, -150, -240), (135, 145, 30), 1.5)
     clay.ball(*SKULL.eggs[0], "add", 4)
     clay.rod((0, 24, -98), (0, 0, -22), 48, 17, "add", 10)
-    clay.rod((0, 32, -70), (0, 5, -10), 15, 7, "add", 8)
-    clay.ball((36, 8, -98), (30, 32, 40), "add", 14)
+    clay.rod((0, 44, -88), (0, 6, -12), 27, 8, "add", 10)
+    clay.ball((34, 8, -102), (30, 30, 42), "add", 16)
     clay.ball((11, -8, -24), (13, 11, 18), "add", 6)
-    clay.rod((0, -22, -96), (0, -25, -30), 26, 9, "add", 8)
-    clay.rod((0, -14, -130), (0, -170, -146), 50, 54, "add", 16)
+    clay.rod((0, -20, -96), (0, -20, -20), 26, 9.5, "add", 8)
+    clay.rod((0, -14, -130), (0, -170, -146), 42, 52, "add", 18)
     clay.ball((0, 1, -5), (9.5, 7, 8), "add", 1.5)
     clay.soften(1.5)
     for a, b in brow:
-        clay.rod(a, b, 6.0, 5.0, "add", 6)
-    for a, b in (((0, -17, -8), (13, -20, -18)), ((13, -20, -18), (26, -17, -42)), ((26, -17, -42), (38, -10, -64))):
+        clay.rod(a, b, 4.2, 3.4, "add", 8)
+    for a, b in (((0, -13, -6), (12, -16, -16)), ((12, -16, -16), (24, -14, -42)), ((24, -14, -42), (36, -8, -64))):
         clay.rod(a, b, 1.4, 1.1, "cut", 1.0)
     clay.rod((0, -5, 2), (0, -17, -4), 1.0, 1.0, "cut", 0.8)
     clay.rod((6, 1, 3), (9, 3, -4), 2.0, 1.2, "cut", 0.8)
     eye(clay, *EYE, *lids, 2.2)
     axes = ear_frame()
     clay.rod((48, 58, -140), EAR_MIDDLE - axes[2] * 4, 17, 14, "add", 8)
-    clay.ball(EAR_MIDDLE, (41, 41, 8), "add", 3, turn=axes)
-    clay.ball(EAR_MIDDLE + axes[2] * 8, (36, 36, 9.5), "cut", 1.5, turn=axes)
+    clay.ball(EAR_MIDDLE, (46, 47, 8), "add", 3, turn=axes)
+    clay.ball(EAR_MIDDLE + axes[2] * 8, (41, 42, 9.5), "cut", 1.5, turn=axes)
     for points, wide, high in tufts:
-        lock(clay, rows(points, [wide * 0.4, wide, 0.8], [high * 0.5, high, 0.8]), (0, points[0][1] * 0.4, -120), k=1.2)
+        lock(clay, rows(points, [wide * 0.4, wide, 0.8], [high * 0.5, high, min(high, 0.8)]), (0, points[0][1] * 0.4, -120), k=1.2)
     return clay
 
 
-CHEEK_FUR = [([(48, 26, -88), (62, 14, -104), (74, 0, -126)], 9, 5), ([(48, 8, -84), (62, -8, -102), (72, -26, -122)], 10, 5),
-             ([(44, -8, -84), (54, -26, -100), (60, -46, -118)], 10, 5), ([(32, -20, -82), (38, -38, -98), (40, -58, -114)], 10, 5),
-             ([(14, -28, -82), (16, -46, -92), (15, -66, -104)], 9, 4)]
+CHEEK_FUR = []
 CROWN_FUR = [([(0, 74, -72), (0, 100, -84), (0, 118, -110)], 10, 6), ([(12, 72, -72), (19, 98, -92), (24, 112, -120)], 10, 6),
              ([(28, 66, -78), (38, 88, -100), (44, 100, -128)], 10, 6), ([(6, 90, -98), (9, 112, -120), (10, 118, -150)], 12, 6),
              ([(24, 84, -110), (31, 100, -138), (34, 98, -168)], 12, 6), ([(0, 92, -132), (0, 104, -162), (0, 92, -196)], 12, 6),
@@ -93,7 +91,7 @@ def paint_rat_man():
 def pink_parts():
     clay = Clay((-7, 20, -190), (135, 130, 20), 1.5)
     axes = ear_frame()
-    clay.ball(EAR_MIDDLE + axes[2] * 1.2, (36.5, 36.5, 3.0), "add", 0, turn=axes)
+    clay.ball(EAR_MIDDLE + axes[2] * 1.2, (41.5, 42.5, 3.0), "add", 0, turn=axes)
     return clay
 
 
@@ -107,7 +105,7 @@ def nose_tip():
 
 def teeth():
     clay = Clay((-7, -48, -30), (14, -8, 6), 0.75)
-    clay.carve(lambda x, y, z: np.maximum(np.maximum(np.abs(x - 4.4) - 3.7 - 0.02 * (y + 40), np.abs(z + 9 + 0.18 * (y + 20)) - 2.2), np.abs(y + 20.5) - 5.5), how="add", k=0)
+    clay.carve(lambda x, y, z: np.maximum(np.maximum(np.abs(x - 4.4) - 3.7 - 0.02 * (y + 40), np.abs(z + 13 + 0.18 * (y + 20)) - 2.2), np.abs(y + 14.5) - 4.0), how="add", k=0)
     clay.soften(0.7)
     return clay
 

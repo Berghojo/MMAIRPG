@@ -28,6 +28,16 @@ inline uint32_t packNormal(Vec3 n) {
     auto c = [](float v) { return uint32_t(int32_t(std::lround(std::clamp(v, -1.0f, 1.0f) * 511.0f)) & 0x3ff); };
     return c(n.x) | (c(n.y) << 10) | (c(n.z) << 20);
 }
+inline Vec3 unpackNormal10(uint32_t pk) {
+    auto s10 = [](uint32_t u) {
+        int32_t v = int32_t(u & 0x3ffu);
+        if (v & 0x200) v -= 1024;
+        return float(v) / 511.0f;
+    };
+    const Vec3 n{s10(pk), s10(pk >> 10), s10(pk >> 20)};
+    const float ln = length(n);
+    return ln > 1e-5f ? n / ln : Vec3{0.0f, 1.0f, 0.0f};
+}
 
 inline uint32_t packTangent(Vec3 t, float sign = 1.0f) {
     auto c = [](float v) { return uint32_t(int32_t(std::lround(std::clamp(v, -1.0f, 1.0f) * 511.0f)) & 0x3ff); };

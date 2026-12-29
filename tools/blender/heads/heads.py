@@ -21,6 +21,7 @@ import carved_faces as f  # noqa: E402
 import carved_ratfolk as r  # noqa: E402
 import carved_styles as s  # noqa: E402
 import civil  # noqa: E402
+import imported_hair as i  # noqa: E402
 
 OUTPUT = os.path.join(HERE, "..", "..", "..", "assets", "models", "heads")
 SKIN, TRIM, METAL, EYES, HAIR, FLESH, LIPS = 0, 5, 4, 6, 8, 9, 10
@@ -29,6 +30,9 @@ BODY_SEAM = -38.0
 SKIN_TRIANGLES = (32000, 2600, 420)
 HAIR_TRIANGLES = (28000, 2400, 380)
 PART_TRIANGLES = (5000, 360, 60)
+SCALP_TRIANGLES = 2000
+CLOSE_UP_CREASES = 0.45
+IMPORTED = ("hair_tousled",)
 CAST_STEPS = (1, 3, 6)
 EDGE_REACH = 2.5
 LID_SHADE = (71.0, 127.0)
@@ -45,8 +49,8 @@ HEADS = {
                   parts=[(FLESH, FIXED, r.pink_parts), (FLESH, FIXED, r.nose_tip), (LIPS, FIXED, r.teeth), (LIPS, FIXED, r.whiskers)]),
     "rat_m": dict(chin=36, skin=r.rat_man, paint=r.paint_rat_man, eye=r.EYE, lids=r.MAN_LIDS, mouth=(-19, 26), iris=RAT_IRIS, on_body=False,
                   parts=[(FLESH, FIXED, r.pink_parts), (FLESH, FIXED, r.nose_tip), (LIPS, FIXED, r.teeth), (LIPS, FIXED, r.whiskers)]),
-    "automaton_f": dict(chin=76, skin=a.mask_head, parts=[(METAL, FIXED, a.neck_works), (EYES, FIXED, a.eyes_almond)]),
-    "automaton_m": dict(chin=76, skin=a.plated_head, parts=[(METAL, FIXED, a.neck_works), (EYES, FIXED, a.eyes_almond)]),
+    "automaton_f": dict(chin=77, skin=a.mask_head, parts=[(METAL, FIXED, a.neck_works), (EYES, FIXED, a.eyes_almond)]),
+    "automaton_m": dict(chin=77, skin=a.plated_head, parts=[(METAL, FIXED, a.neck_works), (EYES, FIXED, a.eyes_almond)]),
 }
 HAIRSTYLES = {
     "hair_high_tail": [(HAIR, TAIL, c.hair_ponytail_high)],
@@ -61,6 +65,8 @@ HAIRSTYLES = {
     "hair_bun": [(HAIR, FIXED, s.hair_bun)],
     "hair_crest": [(HAIR, FIXED, s.hair_crest)],
     "hair_loose": [(HAIR, TAIL, s.hair_loose)],
+    "hair_tousled": [(HAIR, FIXED, i.tousled)],
+    "hair_tousled_hat": [(HAIR, FIXED, i.tousled_under_hat)],
     "beard_goatee": [(HAIR, BEARD, s.beard_goatee)],
     "beard_moustache": [(HAIR, BEARD, s.beard_moustache)],
     "beard_trimmed": [(HAIR, BEARD, c.beard_trimmed)],
@@ -91,7 +97,9 @@ def whole(clay):
     other = points[points[:, 0] > 1e-6] * (-1, 1, 1)
     faces = np.concatenate([faces, twin[faces][:, ::-1]])
     distinct = (faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])
-    return np.concatenate([points, other]), faces[distinct]
+    points = np.concatenate([points, other])
+    inside_the_seam = (np.abs(points[faces][:, :, 0]) < 1e-6).all(1)
+    return points, faces[distinct & ~inside_the_seam]
 
 
 def thinned(points, faces, triangles):
@@ -164,7 +172,7 @@ class Proportion:
         if name.startswith("hair"):
             self.skull = civil.skull_of(name) or (d.SKULL if name in ("hair_parted_braids", "hair_slicked_mane") else c.ELF_SKULL if name in ("hair_half_up", "hair_long_swept") else c.HUMAN_SKULL)
             self.rows = ((0, 0), (1, 0))
-            self.volume = SMOOTH_VOLUME if name in ("hair_combed_back", "hair_long_swept", "hair_slicked_mane") or name.removesuffix("_hat") in civil.SMOOTH else VOLUME
+            self.volume = 0.0 if name in IMPORTED else SMOOTH_VOLUME if name in ("hair_combed_back", "hair_long_swept", "hair_slicked_mane") or name.removesuffix("_hat") in civil.SMOOTH else VOLUME
             return
         name = {"beard_braided": "dwarf_m"}.get(name, name)
         name = "human_m" if name.startswith("beard") else name
@@ -360,10 +368,23 @@ def cast_within(clay, lod, budget, blurs):
     return points, faces
 
 
+def close_up(clay, budget):
+    """An imported hairstyle as its maker modelled it, on a thin scalp cap."""
+    cap, cap_faces = thinned(*whole(clay.scalp), SCALP_TRIANGLES)
+    locks, lock_faces = thinned(*clay.locks_close_up, budget - len(cap_faces))
+    return (np.concatenate([cap, locks]), np.concatenate([cap_faces, lock_faces + len(cap)]),
+            np.concatenate([surface(clay.scalp, cap)[0], i.smooth_normals(locks, lock_faces)]))
+
+
 def modelled_part(slot, purpose, clay, budgets, uv_of=None, head=None, blurs=(0,)):
     out = struct.pack("<II", slot, purpose)
     report = []
     for lod, budget in enumerate(budgets):
+        if lod == 0 and hasattr(clay, "locks_close_up"):
+            p, f, normals = close_up(clay, budget)
+            out += packed(p, normals, np.zeros((len(p), 2)), CLOSE_UP_CREASES * surface(clay, p)[1], f)
+            report.append(len(f))
+            continue
         p, f = cast_within(clay, lod, budget, blurs)
         p, f = without_crumbs(p, f) if slot == HAIR else (p, f)
         for_jaw = p

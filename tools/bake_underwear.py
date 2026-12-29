@@ -91,7 +91,7 @@ TRUNKS_TOP = 0.65
 TRUNKS_HEM = -0.05
 SHORTS_TOP = 0.72
 SHORTS_HEM = -0.055
-SHORTS_REACH = 0.26
+SHORTS_BESIDE_HIPS = 0.022
 SPORTS_BELOW_BUST = 0.085
 SPORTS_BAND = 0.024
 SPORTS_NECK_FRONT, SPORTS_NECK_BACK = 0.070, 0.100
@@ -288,7 +288,7 @@ def shorts_cut(p, marks, waist=SHORTS_TOP, leg=SHORTS_HEM):
     hem = np.full(len(p), leg)
     top = np.full(len(p), waist * marks.pelvis_height)
     distance = np.maximum(hem - unrolled.rise, unrolled.rise - top)
-    return np.maximum(distance, np.abs(p[:, 0]) - SHORTS_REACH), unrolled, hem, top
+    return np.maximum(distance, np.abs(p[:, 0]) - marks.hip_half_width - SHORTS_BESIDE_HIPS), unrolled, hem, top
 
 
 def shorts(p, marks, waist=SHORTS_TOP, leg=SHORTS_HEM):

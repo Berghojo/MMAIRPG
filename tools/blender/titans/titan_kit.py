@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "structures"))
 
 import bpy  # noqa: E402
 import sector_kit  # noqa: E402
+import worn_masks  # noqa: E402
 from mathutils import Euler, Matrix, Vector  # noqa: E402
 from sector_kit import city_kit  # noqa: E402
 from fine_shapes import SMOOTH_TURN, mm_detail, round_segments, smooth_line  # noqa: E402
@@ -29,13 +30,13 @@ FIELD = 7.5
 matte, glow = city_kit._matte, city_kit._glow
 
 city_kit.hero.MAT_SPECS.update({
-    "gold": matte((0.74, 0.49, 0.19), "brass", 0.38, 0.45),
-    "bronze": matte((0.52, 0.345, 0.18), "brass", 0.5, 0.4),
-    "black_iron": matte((0.29, 0.24, 0.22), "iron_scorched", 0.5, 0.4),
+    "gold": matte((0.48, 0.24, 0.08), "bronze_rubbed", 0.45, 0.45),
+    "bronze": matte((0.32, 0.155, 0.055), "bronze_old", 0.5, 0.4),
+    "black_iron": matte((0.29, 0.24, 0.22), "iron_dark", 0.5, 0.4),
     "steel": matte((0.62, 0.62, 0.64), None, 0.25, 0.9),
-    "rust": matte((0.46, 0.345, 0.27), "iron_worn", 0.6, 0.35),
-    "red_plate": matte((0.48, 0.15, 0.115), "iron_crimson", 0.5, 0.35),
-    "verdigris": matte((0.50, 0.47, 0.38), "patina", 0.52, 0.35),
+    "rust": matte((0.46, 0.345, 0.27), "iron_brown", 0.6, 0.35),
+    "red_plate": matte((0.48, 0.15, 0.115), "plate_red", 0.5, 0.35),
+    "verdigris": matte((0.50, 0.47, 0.38), "plate_green", 0.52, 0.35),
     "copper_red": matte((0.62, 0.32, 0.18), None, 0.36, 0.8),
     "leather_black": matte((0.032, 0.029, 0.034), None, 0.55),
     "leather_brown": matte((0.11, 0.052, 0.03), None, 0.6),
@@ -657,12 +658,19 @@ class Titan(sector_kit.Sector):
                 f = bm.faces.new((r0[i], r1[i], r1[(i + 1) % cols], r0[(i + 1) % cols]))
                 f.smooth = True
 
+    EXPORT_EXTRAS = {"export_vertex_color": "ACTIVE", "export_all_vertex_colors": False}
+
+    def painted(self, objects):
+        worn_masks.paint(objects)
+
     def save(self):
         import bmesh
 
         for bm in self.parts.values():
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.004)
             bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.001)
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            worn_masks.refine(bm)
         city_kit.hero.OUT_DIR = OUT_DIR
         self.export(f"{self.name}.glb")
         count = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == "MESH")

@@ -390,7 +390,7 @@ bool parsePrimitive(const JsonVal& root, const JsonVal& prim, const uint8_t* bin
             const float tl = length(wt);
             mv.tangent = packTangent(tl > 1e-6f ? (wt / tl) : Vec3{1.0f, 0.0f, 0.0f}, sign);
         }
-        Vec4 col = dst.baseColor;
+        Vec4 col{1.0f, 1.0f, 1.0f, dst.baseColor.w};
         if (hasColor) {
             const Vec4 vc = readColorAttr(colAcc, i);
             col = {col.x * vc.x, col.y * vc.y, col.z * vc.z, col.w * vc.w};

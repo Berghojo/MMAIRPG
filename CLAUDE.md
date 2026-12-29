@@ -96,6 +96,9 @@ README.md (German) describes features and architecture; this file covers how to 
 - Body shapes of all races and both sexes follow `docs/concept/koerper_ruestungsbasis.png`: broad, strong men with thick arms and a narrow waist, athletic women with slim waist and round hips, very broad dwarves, slender elves, ratfolk with large paws. The figures
   keep the game's underwear instead of the clothes in the picture, so armour sits close to the body. Heads are small, legs long: `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
   sculpt (`FigureProportions`, humanbody.cpp; also `LONGER_NECK_*`, and `speciesFigure`: stature, girth, head, torso length, thickness of the limbs, size of the feet); `heightScale()` makes up for the shorter torso.
+  `SpeciesFigure` also holds arm length and thickness (`ArmFigure`: arms move rigidly with the shoulder, never widen their joints sideways), hand size, trunk depth,
+  waist (men only) and foot length; `footSizeOf(Species)` must be asked by everything that wraps a foot (`emitFootArmourAsset`). Empty hands hang half closed (`RELAXED`, hand_grip.hpp). Judge outlines by measuring:
+  the reference and our figure at the same height side by side, front and side view.
   With `MM_HUMAN_BODY_SHAPE` set, bodies are exported neutral (no race shape) for the sculpt.
   After a change refit the grab poses (`MM_TUNE_GRAB=1`, `MM_TUNE_OFFHAND=1` with mm_tests "Werkzeug"). Garments are authored on bodies
   exported with `<dir>/authoring.mhc` (same sculpt, unscaled), so their heights do not move with the proportions. Class faces are the
@@ -123,7 +126,10 @@ README.md (German) describes features and architecture; this file covers how to 
   `tools/blender/heads/` on the digital clay `tools/blender/mm_clay.py`, written as `assets/models/heads/<name>.mmh` plus the painted faces
   `head_paint.dds` (texture unit **26**; `v_uv.x >= 2` marks a carved head and names its layer). `game/content/carved_head.*` puts them on the body
   (`hasCarvedHead`), welds the neck to the skin, cuts hair under hats and binds the living face: eyelids are own shells, the lips are cut open, each vertex
-  carries its share of the jaw. The older MakeHuman/sculpted heads, face sliders, `face_paint.dds` and strip hair below are only the fallback when an `.mmh` is missing.
+  carries its share of the jaw. The heads are carved after frontal pictures, so `HeadDepth` (carved_head.cpp) moves the face forward and the skull back at load; what sits on the head goes along through `deepenHeadgear`.
+  `head_paint.dds` holds one mirrored half per face and must be clamped at its edge (`GpuTexture::clampToEdge`): repeating it draws a dark line down the middle of distant faces.
+  `hair_tousled` is a CC0 model by another author (`heads/sources/README.md`, `imported_hair.py`): up close its own surface is drawn, farther levels are cast from clay. Take only files whose own header and source page both say CC0.
+  The older MakeHuman/sculpted heads, face sliders, `face_paint.dds` and strip hair below are only the fallback when an `.mmh` is missing.
   Judge faces next to the sheet in frontal view: `--studio --nackt --turnaround --showcase 15 --look elf-w --camera 0,4,0.8` (names `{mensch,elf,zwerg}-{w,m}`,
   `ratte[-w]`, `automat[-w]`, plus `/BOB` for a hairstyle or beard). Elves and dwarves share the human body (`hasHumanBody`, `speciesFigure`).
 - All five races stand on the same MakeHuman body (`speciesFigure`), so clothes and class sets fit everyone. Ratfolk are drawn as fur
@@ -147,7 +153,7 @@ README.md (German) describes features and architecture; this file covers how to 
   Under a hood the flat `hair_combed_back` shows, under a hat `hair_cropped` replaces it (`hairUnderHeadwear`, carved_head.cpp).
   The underwear is baked on the looks `mensch-w` / `mensch-m` (`bake_underwear.py`); its edge band is only simplified in the farthest LOD, or the edges turn wavy.
   Ratfolk and automatons wear only the shaft of a boot (`leaveFeetBare`, characters.cpp), headgear grows with the ratfolk's head (`RAT_HEADGEAR`). Painted gear gets
-  its tooled relief, grime, worn edges and darker legs in `paintMaterial` / `paintTooling` (shaders_mesh.hpp). Compare with the sheet from a distance
+  its tooled relief, grime, worn edges and darker legs in `paintMaterial` / `paintTooling` (shaders_mesh.hpp). The relief of the photo-scanned cloth, leather and metal (`assets/textures/manifest.json`, CC0) also bends the light on painted gear (`paintTooling`, fades out with distance). Compare with the sheet from a distance
   (`--camera 8,4,5`, `--gezogen` puts the weapons in the hands); close cameras distort. `messing_cleaver` is the Klinge's curved dagger (weapons keep the `messing_` prefix like the other sets).
 - Three more sets per class follow `docs/concept/set_{kupfer,koenigsgold,nachtstahl}.png` (`outfits/set_themes.py`, `MM_PIECES=nacht.klinge.coat,...`; assets
   `{kupfer,koenig,nacht}_<class>_<piece>_{m,f}`, items `IT_{COPPER,ROYAL,NIGHT}_*`). `game/content/class_sets.*` holds their palette, headgear and
@@ -451,6 +457,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   (`wut`, `teilverlust`, `aufstehen`, `aufbruch`, `ankunft`), the rest of an attack and finally `gang` or `ruhe`, which loop. `treffer` lies on top of everything (`TitanMotion::jolt`). Every titan needs every clip of `TITAN_BEARING`.
   `gang` follows the steps of two-legged titans (`TitanScene::stride`). Look with `--titanprobe 25,150,0.12 --titanbewegung haltung|<clip>`. The staff of the archbishop and the sphere of the admiral are rigid with the arm: turn those arms little.
 - Titan models: `sheet()` in `titan_kit.py` puts bolts and riveted panels on large armour plates and embroidered hems on large cloth by itself. They follow `docs/concept/titan_*.png` closely: no horns, fangs, spikes or glares, the user called that cartoonish.
+  Worn bronze and iron come from masks in the vertex colour (`titans/worn_masks.py`: edges, hollows, streaks; drawn by `wearColossus`, shaders_pbr.hpp) over the metals of `titans/paint_metal.py`; so far only the warden is rebuilt with them.
   What makes them look huge is fine, sensible detail at human size (`ladder`, `railing`, `hatch`, `gauge`, `hose`, `louvres`, `ornament` on a cloth). Metals stay below 0.5 metallic, or they turn black in the game. Remeasure the outlines afterwards.
 - A titan's fight (`district_world.*`, `colossal_sim.cpp`, `titan_trial.cpp`): it can lose only `stationShare` of its health at one stop (`EncounterStatus::floor`), then it marches on. Stops alternate between fights and event stops
   (`trialsAt`, `beginTrial`): there nothing hurts it directly, the event at the stop does (`trialShare`), won or not after at most `TRIAL_SECONDS`. The last stop (`LAST_STAND_SHARE`) is always a fight. When its guards are down it kneels in place for `openSeconds`.

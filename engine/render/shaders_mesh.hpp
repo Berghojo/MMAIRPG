@@ -892,21 +892,24 @@ HairStrand strandAt(vec2 uv, float pixel) {
 
 const float PAINTED_SKIN_MIP_BIAS = 2.5;
 const float PAINTED_SKIN_SOFTNESS = 0.22;
-const float PAINTED_MUSCLE = 1.45, PAINTED_FEMININE_MUSCLE = 2.5;
+const float PAINTED_MUSCLE = 1.2, PAINTED_FEMININE_MUSCLE = 2.0;
 const float PAINTED_GROOVE_POWER = 2.6;
 const vec3 PAINTED_GROOVE = vec3(0.72, 0.57, 0.52);
 const float SKIN_FACET_SHARE = 0.30;
 const float HAIR_FACET_SHARE = 0.80;
 const float PAINTED_EDGE_LIGHT = 0.70;
 const float PAINTED_CREASE = 0.85;
-const float PAINTED_TOOLING = 0.65;
+const float PAINTED_TOOLING = 0.85, WOVEN_RELIEF = 0.55, TOOLED_RELIEF = 0.75;
+const float FINE_PIXEL = 0.003, COARSE_PIXEL = 0.009;
 const float PAINTED_SMALL_FORM = 1.6;
 const vec3 PAINTED_GRIME = vec3(0.50, 0.40, 0.36);
 const vec3 PAINTED_CLOTH_GRIME = vec3(0.86, 0.81, 0.77);
 const vec3 PAINTED_LEG_SHADE = vec3(0.84, 0.80, 0.80);
 const float PAINTED_HAIR_RIM = 0.15;
 /** Tooled leather and engraved metal: the material's relief drawn as painted light and dark lines. */
-void paintTooling(inout Surface s) {
+vec3 paintTooling(inout Surface s, bool woven) {
+  float seen = 1.0 - smoothstep(FINE_PIXEL, COARSE_PIXEL, length(fwidth(v_tri)));
+  if (seen <= 0.0) return vec3(0.0);
   vec3 flatNormal = normalize(v_triN) * (gl_FrontFacing ? 1.0 : -1.0);
   Surface tooled = s;
   vec3 relief = normalize(v_normal);
@@ -914,7 +917,9 @@ void paintTooling(inout Surface s) {
   surfaceRelief(tooled, relief, flatNormal, v_surface.z * PAINTED_SMALL_FORM);
   float groove = pow(clamp(dot(relief, smoothNormal), 0.0, 1.0), 3.0);
   float lit = clamp(relief.y - smoothNormal.y, -0.5, 0.5);
-  s.albedo = mix(s.albedo, tooled.albedo * mix(0.45, 1.0, groove) * (1.0 + 0.9 * lit), PAINTED_TOOLING);
+  s.albedo = mix(s.albedo, tooled.albedo * mix(0.45, 1.0, groove) * (1.0 + 0.9 * lit), PAINTED_TOOLING * seen);
+  s.rough = mix(s.rough, tooled.rough, seen);
+  return (relief - smoothNormal) * (seen * (woven ? WOVEN_RELIEF : TOOLED_RELIEF));
 }
 /** Blood under painted skin: a warm edge where light turns to shade and a soft bloom towards the outline. */
 void livingSkin(Surface s, vec3 wp, inout vec3 direct, inout vec3 ambient) {
@@ -926,8 +931,8 @@ void livingSkin(Surface s, vec3 wp, inout vec3 direct, inout vec3 ambient) {
 }
 )" + R"(
 /** Large soft blotches, dirt that gathers towards creases, and edges worn unevenly down to a lighter tone. */
-void paintMaterial(inout Surface s, int type) {
-  if (type >= 2 && v_surface.x >= 0.0) paintTooling(s);
+vec3 paintMaterial(inout Surface s, int type) {
+  vec3 relief = v_surface.x >= 0.0 ? paintTooling(s, type < 2) : vec3(0.0);
   float blotch = th_noised(v_tri.xy * 11.0 + v_tri.z * 9.0).x;
   float worn = 0.5 + 0.5 * th_noised(v_tri.zy * 34.0 + v_tri.x * 27.0).x;
   float edge = smoothstep(0.30, 0.75, v_curv) * mix(0.45, 1.25, worn);
@@ -938,6 +943,7 @@ void paintMaterial(inout Surface s, int type) {
   s.albedo *= mix(PAINTED_LEG_SHADE, vec3(1.0), smoothstep(0.15, 1.25, v_tri.y));
   s.albedo = mix(s.albedo, min(s.albedo * 1.9 + vec3(0.030, 0.022, 0.014), vec3(0.92)), edge * PAINTED_EDGE_LIGHT);
   s.albedo *= mix(vec3(1.0), vec3(0.30, 0.22, 0.24), crease * PAINTED_CREASE);
+  return relief;
 }
 vec3 paintedNormal(int type) {
   vec3 smoothNormal = normalize(v_normal) * (gl_FrontFacing || type == 9 ? 1.0 : -1.0);
@@ -949,7 +955,7 @@ vec3 paintedNormal(int type) {
 
 const vec3 BARE_PAW = vec3(0.50, 0.235, 0.205);
 const vec3 FUR_TINT = vec3(0.72, 0.74, 0.80);
-const float FUR_MUSCLE = 1.0;
+const float FUR_MUSCLE = 0.8;
 const float FUR_FEMININE_MUSCLE = 1.7, FABRIC_OVER_FUR = 0.42;
 /** Short fur over the muscles: strokes along the limbs, a paler chest and belly, bare hands and feet. */
 void paintFur(inout Surface s, inout vec3 N, inout vec3 paintedForm) {
@@ -1362,10 +1368,11 @@ void main() {
     s.N = N;
   }
   if (type >= 1 && type <= 3 && !painted) conceptWear(s, type, curv, N);
-  if (type <= 3 && painted) paintMaterial(s, type);
+  vec3 gearRelief = type <= 3 && painted ? paintMaterial(s, type) : vec3(0.0);
   s.N = !painted ? styleNormal(N) : (type == 4 || type == 11) && dot(paintedForm, paintedForm) > 0.0 ? normalize(paintedForm) : paintedNormal(type);
   if (painted && type == 2) s.N = dentedNormal(s.N, v_tri, v_triN, v_axisX, v_axisY, mix(STEEL_IS_SMOOTHER, 1.0, isBrass(v_albedoRough.rgb)));
   if (painted && type == 3) s.N = dentedNormal(s.N, v_tri, v_triN, v_axisX, v_axisY, LEATHER_DENTS);
+  s.N = normalize(s.N + gearRelief);
   if (painted && type == 9) g_styleRimMask = PAINTED_HAIR_RIM;
   if (painted && (type == 4 || type == 10 || type == 11)) g_styleRimMask = 0.0;
   s.albedo = calmed(standing, s.albedo);

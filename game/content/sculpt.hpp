@@ -358,6 +358,7 @@ Vec3 wrapAroundLimb(const Loft& limb, Vec3 nominal);
  * bone's Y axis and moved onto the limb's real surface (`limb`, from Sculptor::limbLoft) with wrapAroundLimb, so the
  * piece hugs thin and heavy bodies alike.
  */
+bool emitFootArmourAsset(Sculptor& S, const std::string& name, int bone, int side, const MaterialRoles& roles);
 bool emitWrappedArmourAsset(Sculptor& S, const std::string& name, int bone, int side, const MaterialRoles& roles, const Loft& limb);
 
 /** Light modelled armour of the Klinge, Schuetze and Feldscherin (armour_light.cpp), into Sculptor::modelled. */

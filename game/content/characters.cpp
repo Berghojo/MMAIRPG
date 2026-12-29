@@ -54,9 +54,9 @@ void leaveFeetBare(const Sculptor& S, MeshData& boot) {
     const float hem = S.P(S.r.foot[0], {0, 0, 0}).y + SHAFT_ENDS_ABOVE_ANKLE;
     std::vector<uint32_t> kept;
     for (size_t t = 0; t + 2 < boot.indices.size(); t += 3) {
-        const uint32_t corners[3] = {boot.indices[t], boot.indices[t + 1], boot.indices[t + 2]};
-        const bool reachesShaft = std::any_of(corners, corners + 3, [&](uint32_t i) { return boot.vertices[i].py > hem; });
-        if (reachesShaft) kept.insert(kept.end(), corners, corners + 3);
+        const std::array<uint32_t, 3> corners{boot.indices[t], boot.indices[t + 1], boot.indices[t + 2]};
+        const bool reachesShaft = std::any_of(corners.begin(), corners.end(), [&](uint32_t i) { return boot.vertices[i].py > hem; });
+        if (reachesShaft) kept.insert(kept.end(), corners.begin(), corners.end());
     }
     boot.indices = std::move(kept);
     for (MeshVertex& v : boot.vertices) v.py = std::max(v.py, hem);
@@ -873,17 +873,6 @@ const std::vector<mm::GlbPrimitive>& cachedHeroGlb(const char* relPath) {
     const std::string full = resolveAssetPath(relPath);
     if (!full.empty()) mm::loadGlbPrimitives(full, prims);
     return cache.emplace(relPath, std::move(prims)).first->second;
-}
-
-Vec3 unpackNormal10(uint32_t pk) {
-    auto s10 = [](uint32_t u) {
-        int32_t v = int32_t(u & 0x3ffu);
-        if (v & 0x200) v -= 1024;
-        return float(v) / 511.0f;
-    };
-    const Vec3 n{s10(pk), s10(pk >> 10), s10(pk >> 20)};
-    const float ln = length(n);
-    return ln > 1e-5f ? n / ln : Vec3{0.0f, 1.0f, 0.0f};
 }
 
 constexpr uint8_t HAIR_STRIP_MARK = 255;
@@ -1793,7 +1782,9 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     else work(0, n);
     for (size_t i = 0; i < parts.size(); ++i)
         for (int lod = 0; lod < m.lodCount; ++lod) appendMesh(m.lods[size_t(lod)].slots[size_t(S.layers[i].slot)], std::move(parts[i][size_t(lod)]));
-    const GarmentLods garments = fitGarments(S, m.lodCount);
+    GarmentLods garments = fitGarments(S, m.lodCount);
+    for (auto& level : garments)
+        for (auto& piece : level) deepenHeadgear(S, piece.second);
     if (S.mh) {
         const MeshData* parts3[3] = {&S.mh->body, &S.mh->eyes, &S.mh->lashes};
         const int slots[3] = {SKIN, EYES, LASH};
@@ -1869,6 +1860,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                     s.weight[0] = uint8_t(255 - w2);
                 }
             }
+            deepenHeadgear(S, md);
             const Vec3 headC = S.P(S.r.head, {0.0f, 0.123f, -0.016f});
             for (MeshVertex& v : md.vertices) {
                 v.g = pieceTag(part.equip);

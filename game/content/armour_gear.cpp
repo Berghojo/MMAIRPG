@@ -115,7 +115,7 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
             sole.append(local, S.B[size_t(ft)]);
         }
 
-        if (d.toeCap && !emitArmourAsset(S, "boot_toecap", ft, s, {plateSlot, trimSlot, trimSlot}, 1.0f)) {
+        if (d.toeCap && !emitFootArmourAsset(S, "boot_toecap", ft, s, {plateSlot, trimSlot, trimSlot})) {
             const Vec3 c = W(S, ft, {0, -0.046f, 0.095f}), fw = Wd(S, ft, {0, 0, 1}), up = Wd(S, ft, {0, 1, 0}), side = Wd(S, ft, {1, 0, 0});
             auto dir = [&](float u, float v) {
                 const float th = 0.08f + 1.32f * v, ph = PI * u;
@@ -133,7 +133,7 @@ void bootDetail(Sculptor& S, const bool covered[2], int slot, int strapSlot, int
             }
         }
 
-        if (d.sabaton && !emitArmourAsset(S, "sabaton_heavy", ft, s, {plateSlot, trimSlot, trimSlot}, 1.0f)) {
+        if (d.sabaton && !emitFootArmourAsset(S, "sabaton_heavy", ft, s, {plateSlot, trimSlot, trimSlot})) {
             const Vec3 up = Wd(S, ft, {0, 1, 0});
             for (int i = 0; i < 3; ++i) {
                 const float z0 = -0.005f + 0.036f * float(i), z1 = z0 + 0.046f, out = 0.002f + 0.0035f * float(i);

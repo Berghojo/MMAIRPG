@@ -22,18 +22,28 @@ enum class Species : uint8_t { Human, Automaton, Ratfolk, Elf, Dwarf, Count };
 constexpr bool hasHumanBody(Species s) { return s == Species::Human || s == Species::Elf || s == Species::Dwarf; }
 constexpr uint8_t HUMAN_BODIED = 1 << int(Species::Human) | 1 << int(Species::Elf) | 1 << int(Species::Dwarf);
 
-/** How a species departs from the human figure: stature, girth across the body, size of the head. */
+/** How a species departs from the human figure: stature, girth across the body, size of the head, length of the torso, thickness of the limbs, size of the feet, length of the arms, size of the hands, depth of the trunk, fullness of the waist, length of the feet. */
 struct SpeciesFigure {
-    float stature = 1, girth = 1, head = 1, torso = 1, limbs = 1, feet = 1;
+    float stature = 1, girth = 1, head = 1, torso = 1, limbs = 1, feet = 1, arms = 1, hands = 1, depth = 1, waist = 1, footLength = 1;
 };
 constexpr SpeciesFigure speciesFigure(Species s) {
     switch (s) {
-        case Species::Elf: return {1.12f, 0.84f, 0.93f, 1.0f, 0.97f};
-        case Species::Dwarf: return {0.84f, 1.50f, 1.32f, 1.30f, 1.36f};
-        case Species::Ratfolk: return {1.02f, 0.94f, 1.03f, 1.0f, 1.0f, 1.28f};
-        case Species::Automaton: return {1.09f, 1.0f, 1.10f};
+        case Species::Elf: return {1.12f, 0.86f, 0.93f, 1.0f, 0.95f, 0.95f, 1.03f, 0.95f, 1.0f};
+        case Species::Dwarf: return {0.84f, 1.62f, 1.44f, 1.45f, 1.30f, 1.18f, 1.27f, 1.42f, 1.02f, 1.24f, 0.62f};
+        case Species::Ratfolk: return {1.02f, 0.94f, 1.15f, 1.0f, 1.0f, 1.28f};
+        case Species::Automaton: return {1.09f, 0.94f, 1.22f};
         default: return {1.07f, 0.98f, 0.96f};
     }
+}
+
+constexpr float STRONG_FEET = 1.14f;
+/** How much wider and longer the feet of a species are than those of the unshaped base body. */
+struct FootSize {
+    float across = 1, along = 1;
+};
+constexpr FootSize footSizeOf(Species s) {
+    const SpeciesFigure figure = speciesFigure(s);
+    return {figure.feet * STRONG_FEET, figure.feet * STRONG_FEET * figure.footLength};
 }
 
 /** Shape sliders, stored 0..255 with 128 = average. */
