@@ -126,6 +126,10 @@ TitanMoment Game::titanMoment(const DistrictDef& def) const {
     now.ritual = fight.channel > 0;
     now.finale = fight.finale;
     now.marching = sim_->colossusMarches();
+    now.kneeling = sim_->colossusOpen() && !leaving;
+    now.departing = now.marching;
+    now.trial = sim_->titanTrial() != nullptr;
+    if (fight.trialWon) now.trialResult = *fight.trialWon ? TitanTrial::HeroesPrevailed : TitanTrial::HeroesFailed;
     now.stage = status.encounter.stage;
     now.brokenParts = int(std::count_if(status.encounter.parts.begin(), status.encounter.parts.end(), [](const PartStatus& part) { return part.health <= 0; }));
     now.fallenHeroes = int(std::count_if(sim_->actors().begin(), sim_->actors().end(), [](const Actor& a) { return a.faction == Faction::Player && a.slot >= 0 && !a.alive(); }));
