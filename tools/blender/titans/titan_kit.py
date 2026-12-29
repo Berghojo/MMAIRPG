@@ -19,6 +19,7 @@ import sector_kit  # noqa: E402
 import worn_masks  # noqa: E402
 from mathutils import Euler, Matrix, Vector  # noqa: E402
 from sector_kit import city_kit  # noqa: E402
+import sculpted_hand  # noqa: E402
 import titan_plates  # noqa: E402
 from titan_cloth import Hanging, drape  # noqa: E402, F401
 from fine_shapes import SMOOTH_TURN, mm_detail, round_segments, smooth_line  # noqa: E402
@@ -775,6 +776,64 @@ class Titan(sector_kit.Sector):
         self.finger(mat, [base, base + d0 * s * 0.26, base + d0 * s * 0.26 + d1 * s * 0.2, base + d0 * s * 0.26 + d1 * s * 0.36], s * 0.1, joints)
         if cuff:
             self.lathe(cuff, (0, 0, 0), [(s * 0.2, s * 0.1), (s * 0.32, s * 0.08), (s * 0.3, -s * 0.05), (s * 0.18, -s * 0.06)], segs=16)
+
+    def sculpted_hand(self, mat, size, curl, spread=0.0, thumb=0.3, rings=None):
+        """The hand of the CC0 sculpt in the frame of `hand`, with a fitted band at every joint of the fingers."""
+        points, faces, finger, place, chains = sculpted_hand.posed(curl, spread, thumb)
+        bm = self._bm(mat)
+        made = [bm.verts.new(tuple(q)) for q in points * size]
+        for a, b, c in faces:
+            bm.faces.new((made[a], made[b], made[c])).smooth = True
+        for k, chain in enumerate(chains if rings else ()):
+            for at in (0.62, 1.0, 2.0) if k else (1.0, 2.0):
+                self._band(rings, points[finger == k], place[finger == k], chain, at, size)
+
+    def glove_cuff(self, mat, trim, size, long=1.0):
+        """Flared cuff in the frame of a sculpted hand: hides where the wrist enters the arm."""
+        ring = [(0.15, -0.10), (0.185, 0.02), (0.20, 0.16), (0.27, 0.36), (0.36, 0.56), (0.33, 0.56), (0.17, 0.2)]
+        self.lathe(mat, (0, 0, 0), [(r * size, z * size * long) for r, z in ring], segs=36)
+        for r, z, w in ((0.355, 0.56, 0.022), (0.195, 0.10, 0.018)):
+            self.torus_ring(trim, (0, 0, z * size * long), r * size, w * size, segs=40, tube_segs=8)
+
+    @contextlib.contextmanager
+    def gripping(self, shaft, reach, size, side):
+        """Places a hand (side 1 = left) around an upright shaft at `shaft`; fingers reach along the level direction `reach`, the thumb is up."""
+        reach = Vector((reach[0], reach[1], 0)).normalized()
+        turn, scale = self.grip_frame(reach, side)
+        with self.at(tuple(self.grip_wrist(shaft, reach, size, side)), tuple(turn.to_euler()), scale):
+            yield
+
+    @staticmethod
+    def grip_frame(reach, side):
+        up = Vector((0, 0, side))
+        return Matrix((up.cross(-reach), up, -reach)).transposed(), (1, -side, 1)
+
+    @staticmethod
+    def grip_wrist(shaft, reach, size, side):
+        reach = Vector((reach[0], reach[1], 0)).normalized()
+        return Vector(shaft) - reach * size * 0.54 - Vector((0, 0, side)).cross(-reach) * size * 0.175
+
+    def _band(self, mat, points, place, chain, at, size, cuts=20):
+        bone = min(2, int(at))
+        middle = chain[bone] + (chain[bone + 1] - chain[bone]) * (at - bone)
+        way = chain[bone + 1] - chain[bone]
+        if at == bone:
+            back = chain[bone] - chain[bone - 1]
+            way = way / math.hypot(*way) + back / math.hypot(*back)
+        way = Vector(way).normalized()
+        x = way.orthogonal().normalized()
+        y = way.cross(x)
+        around = points[abs(place - at) < 0.16] - middle
+        if len(around) < 8:
+            return
+        reach = []
+        for c in range(cuts):
+            d = x * math.cos(TAU * c / cuts) + y * math.sin(TAU * c / cuts)
+            reach.append(max(float(q[0] * d.x + q[1] * d.y + q[2] * d.z) for q in around))
+        half = 0.017 if at < 1 else 0.02
+        profile = ((-half, -0.004), (-half, 0.006), (-half * 0.5, 0.012), (half * 0.5, 0.012), (half, 0.006), (half, -0.004))
+        rows = [[(Vector(middle) + way * z + (x * math.cos(TAU * c / cuts) + y * math.sin(TAU * c / cuts)) * (reach[c] + out)) * size for c in range(cuts)] for z, out in profile]
+        self.loft(mat, rows, smooth=False)
 
     def finger(self, mat, pts, r, joints):
         if isinstance(joints, tuple):

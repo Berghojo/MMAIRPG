@@ -6,9 +6,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from titan_kit import TAU, Vector, build, drape, lerp  # noqa: E402
+from sculpted_face import face_reach  # noqa: E402
+from titan_settle import petticoat, settle  # noqa: E402
 
 ALTAR = 28.0
-RINGS = ("gold",)
+OPENING = 0.46
+FACE_SHARE = 0.9
 ROBE = [(0.0, 5.2, 4.4), (0.12, 7.6, 6.2), (0.3, 8.6, 7.2), (0.5, 10.8, 9.6), (0.75, 14.6, 13.0), (1.0, 18.5, 16.0)]
 
 
@@ -159,10 +162,10 @@ def robe(p):
     def gown(u, v):
         a = TAU * u
         rx, ry = lerp(ROBE, v)
-        return (math.sin(a) * rx, -math.cos(a) * ry, top * (1 - v) + 0.9 + 0.7 * math.sin(a * 9) * v ** 6)
+        return (math.sin(a) * rx, -math.cos(a) * ry, top * (1 - v) + 0.9)
 
-    gown = drape(gown, 21, 2.3, closed=True, start=0.06)
-    p.sheet("cloth_royal", gown, 140, 18, 0.4, closed=True)
+    gown = settle(gown, 150, 60, [(petticoat(gown, 1.0, 3.6, True), True)], closed=True, folds=5.0, held=0.02)
+    p.sheet("cloth_royal", gown, 84, 30, 0.4, closed=True)
     for v in (0.9, 0.94):
         p.tube("gold", [Vector(gown(k / 160 % 1.0, v)) * 1.006 for k in range(161)], 0.2, 5)
     for k in range(17):
@@ -223,11 +226,11 @@ def mantle_back(p):
         side = abs(math.sin(a)) ** 1.5
         rx = lerp([(0, 6.2), (0.14, 10.4), (0.4, 14.6), (0.7, 23.5), (1, 34.0)], v) * (0.84 + 0.16 * side)
         ry = lerp([(0, 5.0), (0.14, 7.6), (0.4, 11.0), (0.7, 15.5), (1, 20.5)], v)
-        z = 50 - (43 - 11.0 * side) * v + 2.8 * math.sin(a * 7 + 1) * v ** 3
+        z = 50 - (43 - 11.0 * side) * v
         return (math.sin(a) * rx, -math.cos(a) * ry, z)
 
-    mantle = drape(mantle, 19, 3.6, start=0.08, phase=1.4)
-    p.sheet("cloth_ivory", mantle, 130, 22, 0.6, "cloth_royal", "gold", 0.9)
+    mantle = settle(mantle, 150, 60, [(petticoat(mantle, 0.9, 4.2), False)], folds=6.5, held=0.03, holds=0.02, held_edges=0.25)
+    p.sheet("cloth_ivory", mantle, 86, 32, 0.18, "cloth_royal", "gold", 0.9)
     for k in range(11):
         u = 0.045 + 0.91 * k / 10
         p.ornament(mantle, u, 0.79 if k % 2 == 0 else 0.7, 8.6 if k % 2 == 0 else 6.4)
@@ -264,11 +267,10 @@ def halo_mount(p):
 def collar(p):
     def cape(u, v):
         a = 1.0 + (TAU - 2.0) * u
-        return (math.sin(a) * (6.2 + 8.6 * v ** 0.8), -math.cos(a) * (5.4 + 6.4 * v ** 0.8), 52.8 - 9.6 * v - 0.7 * abs(math.sin(a * 5)) * v)
+        return (math.sin(a) * (6.2 + 8.6 * v ** 0.8), -math.cos(a) * (5.4 + 6.4 * v ** 0.8), 52.8 - 9.6 * v)
 
-    cape = drape(cape, 13, 1.0, start=0.15, phase=2.2)
-
-    p.sheet("cloth_ivory", cape, 78, 9, 0.5, "cloth_royal", "gold", 0.8)
+    cape = settle(cape, 110, 26, [(petticoat(cape, 0.4, 1.4), False)], folds=2.2, held=0.12, held_edges=0.4, frames=35)
+    p.sheet("cloth_ivory", cape, 62, 14, 0.5, "cloth_royal", "gold", 0.8)
     for k in range(9):
         p.ornament(cape, 0.06 + 0.88 * k / 8, 0.56, 4.0)
     for turn in (-0.62, 0.62):
@@ -298,8 +300,12 @@ def head(p):
     def mask(a, z, out=0.0):
         wide = lerp([(-2.0, 0.9), (-0.6, 1.7), (1.2, 2.45), (3.6, 3.0), (6.2, 3.3), (9.0, 3.1), (11.4, 2.3), (13.0, 1.0)], z)
         deep = lerp([(-2.0, 3.5), (-0.6, 4.1), (1.2, 4.6), (3.6, 4.9), (6.2, 5.05), (9.0, 4.9), (11.4, 4.0), (13.0, 2.2)], z)
-        keel = 0.35 * max(0.0, 1 - abs(a) / 0.5)
-        return (math.sin(a) * (wide + out), -math.cos(a) * (deep + out) - keel, z)
+        keel = 0.3 * max(0.0, 1 - abs(a) / 0.4)
+        x, y = math.sin(a) * (wide + out), -math.cos(a) * (deep + out) - keel
+        share = (z + 2.0) / 15.0
+        real = max(0.0, face_reach(a, share, relief=1.7) * 15.0 * 0.72 + out) if abs(a) < 1.7 and share < 0.86 else 0.0
+        part = FACE_SHARE * min(1.0, max(0.0, (1.7 - abs(a)) / 0.5)) * min(1.0, max(0.0, (0.86 - share) / 0.2)) if real else 0.0
+        return (x + (math.sin(a) * real - x) * part, y + (-math.cos(a) * real - y) * part, z)
 
     radius = 3.6
     p.sheet("eye_dark", lambda u, v: mask((u - 0.5) * TAU, 12.8 - 14.6 * v, -0.25), 24, 14, -0.2, closed=False)
@@ -378,28 +384,34 @@ def sleeve(p, s, elbow, wrist, drop):
     e, w = Vector(elbow), Vector(wrist)
 
     def cloth(u, v):
-        t = v * 2
+        t = v * (1 + OPENING)
         axis = e * t if t < 1 else e + (w - e) * (t - 1)
         a = TAU * u
         d = (w * 0.5 + e * 0.5).normalized()
         x = d.cross(Vector((0, 0, 1))).normalized()
         z = x.cross(d)
         r = lerp([(0, 4.6), (0.4, 4.4), (0.8, 4.6), (1, 5.0)], v)
-        hang = max(0.0, -math.cos(a)) ** 1.3 * drop * v ** 1.6
+        hang = max(0.0, -math.cos(a)) ** 1.3 * 0.66 * drop * v ** 1.6
         q = axis + x * math.sin(a) * r * (1 - 0.35 * v * max(0.0, -math.cos(a))) + z * math.cos(a) * r
         return tuple(q + Vector((0, 0, -hang)))
 
-    cloth = drape(cloth, 9, 1.5, closed=True, start=0.12, phase=s)
-    p.sheet("cloth_ivory", cloth, 60, 18, -0.5, "cloth_royal", "gold", 0.9, closed=True, edges="b")
+    def arm(u, v):
+        t = 0.24 + 1.76 * v
+        axis, d = (e * t, e) if t < 1 else (e + (w - e) * (t - 1), w - e)
+        x = d.cross(Vector((0, 0, 1))).normalized()
+        return tuple(axis + (x * math.sin(TAU * u) + x.cross(d.normalized()) * math.cos(TAU * u)) * 2.6)
+
+    cloth = settle(cloth, 72, 54, [(petticoat(cloth, 0.5, 1.6, True), True), (arm, True)], closed=True, folds=2.4, held=0.05, holds=0.03, frames=35, grips=lambda u, v: 0.5 * max(0.0, math.cos(TAU * u)))
+    p.sheet("cloth_ivory", cloth, 46, 30, -0.1, "cloth_royal", "gold", 0.9, closed=True, edges="b")
     middle = (e.x * 0.9, e.y * 0.9)
     turned = lambda u, v: cloth(0.5 + (0.5 - v) * 0.8, 0.5 + (u - 0.5) * 0.9)
     for u, v, high in ((0.62, 0.66, 10.0), (0.30, 0.62, 6.0), (0.62, 0.34, -10.0), (0.30, 0.38, -6.0)):
         p.ornament(turned, u, v, high, centre=middle, radius=0.26)
     d = (w - e).normalized()
-    p.tube("glove_plum", [e * 0.4, e, w - d * 2.4, w + d * 0.6], [2.6, 2.5, 1.9, 1.5], 14)
+    p.tube("glove_plum", [e * 0.4, e, w - d * 2.4, w - d * 0.9, w + d * 0.3], [2.6, 2.5, 1.9, 1.55, 1.2], 20)
     with p.along(e, w):
-        z = (w - e).length - 3.0
-        wrist_joint(p, z)
+        with p.at((0, 0, (w - e).length - 1.0), scale=0.72):
+            wrist_joint(p, 0.0)
 
 
 def wrist_joint(p, z):
@@ -419,16 +431,17 @@ def arm_blessing(p):
     elbow, wrist = (-9.5, -4.5, -5.5), (-19.5, -8.5, 1.5)
     sleeve(p, -1, elbow, wrist, 22.0)
     with p.at(wrist, (0.0, 1.95, 0.35)):
-        p.hand("glove_plum", 7.6, [0.10, 0.16, 0.2, 0.3], 0.3, 0.1, joints=RINGS)
+        p.sculpted_hand("glove_plum", 10.0, [0.10, 0.16, 0.2, 0.3], 0.1, 0.05, rings="gold")
 
 
 def arm_staff(p):
     """The left arm with the staff of the soul lantern."""
-    elbow, wrist = (7.5, -2.5, -7.5), (12.6, -8.6, -2.0)
-    sleeve(p, 1, elbow, wrist, 19.0)
+    elbow = (7.5, -2.5, -7.5)
     x, y = 16.0, -9.6
-    with p.at((13.2, -9.6, 0.2), (0.0, -1.35, 0.0), (1, -1, 1)):
-        p.hand("glove_plum", 6.8, 1.25, 0.03, 0.75, joints=RINGS)
+    size, reach = 9.5, (0.8, -0.6)
+    sleeve(p, 1, elbow, p.grip_wrist((x, y, 0), reach, size, 1), 19.0)
+    with p.gripping((x, y, 0), reach, size, 1):
+        p.sculpted_hand("glove_plum", size, 1.0, 0.0, 0.9, rings="gold")
     low = -49.0
     p.lathe("gold", (x, y, 0), [(0, low), (1.9, low + 0.2), (1.9, low + 2.6), (1.3, low + 3.0), (1.3, low + 5.0), (1.8, low + 5.6), (1.8, low + 6.6), (0.95, low + 7.4), (0.95, -16), (1.5, -15.6), (1.5, -14.4), (0.95, -14)], segs=14, smooth=False)
     for foot, high in ((-14.2, 5.4), (-33.0, 9.0)):

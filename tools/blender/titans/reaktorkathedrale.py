@@ -6,6 +6,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from titan_kit import TAU, Vector, build  # noqa: E402
+from sculpted_saint import saint  # noqa: E402
 
 LENGTH = 23.0
 WIDTH = 11.5
@@ -185,7 +186,7 @@ def statue(p, x, y, z):
     """A robed saint on a console under a small canopy."""
     with p.at((x, y, z)):
         p.lathe("ashlar", (0, 0, 0), [(0, -1.6), (0.5, -1.0), (1.1, -0.2), (1.1, 0.2), (0, 0.2)], segs=8, smooth=False)
-        p.lathe("ashlar_dark", (0, 0, 0), [(0.85, 0.2), (0.7, 1.4), (0.6, 2.5), (0.72, 3.2), (0.3, 3.7), (0.26, 3.9), (0.4, 4.2), (0.36, 4.7), (0, 5.0)], segs=12)
+        saint(p, "ashlar", 4.8, (0, 0, 0.2), "male" if (x + z) % 2 < 1 else "female")
         p.beam("gold", (0.55, -0.55, 0.3), (0.55, -0.55, 4.6), 0.14, 0.14)
         p.torus_ring("gold", (0, 0.25, 4.5), 0.75, 0.08, segs=16, tube_segs=4, rot=(math.pi / 2, 0, 0))
         p.cone("copper", (0, 0.2, 5.6), 1.2, 2.4, segs=6, smooth=False)

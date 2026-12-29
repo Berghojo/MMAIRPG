@@ -5,7 +5,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from titan_kit import TAU, Vector, build, drape, lerp  # noqa: E402
+from titan_kit import TAU, Matrix, Vector, build, lerp  # noqa: E402
+from titan_gauntlet import iron_hand  # noqa: E402
+from titan_settle import hang  # noqa: E402
 
 THIGH, SHIN, ANKLE = 20.0, 27.0, 3.0
 HIPS = ((-11, 10), (11, 10), (-11, -10), (11, -10))
@@ -175,7 +177,7 @@ def boiler(p):
     def banner(u, v):
         return ((0.5 - u) * 7.0, 21.6 + 0.4 * math.sin(math.pi * v), 34.0 - 14.4 * v - 2.0 * (1 - abs(2 * u - 1)) * v ** 3)
 
-    banner = drape(banner, 3, 0.7, start=0.05, phase=0.6)
+    banner = hang(banner, 0.8, held=0.04, holds=0.06, centre=(0, 0, 26))
     p.sheet("cloth_crimson", banner, 20, 16, -0.4, None, "gold", 0.6)
     cog_emblem(p, lambda u, v: tuple(Vector(banner(u, v)) + Vector((0, 0.3, 0))), (0.5, 0.45), 0.3, 0.14)
     for s in (-1, 1):
@@ -266,8 +268,8 @@ def drapery(p):
         point = 2.6 * (1 - abs(2 * u - 1)) * max(0.0, v - 0.6) ** 2 * 6.25
         return (x, y - 0.4 * math.cos(math.pi * (u - 0.5)), z - point - 0.9 * abs(2 * u - 1) ** 2 * (0.2 < v < 0.5))
 
-    state = drape(state, 5, 1.1, start=0.36, phase=0.3)
-    p.sheet("cloth_crimson", state, 36, 34, -0.5, None, "gold", 0.9, held=0.54)
+    state = hang(state, 1.2, held=0.5, holds=0.06, centre=(0, -8, -6))
+    p.sheet("cloth_crimson", state, 24, 28, -0.3, None, "gold", 0.9, held=0.54)
     p.trace("gold", state, [(0.09, 0.14 + 0.8 * k / 24) for k in range(25)], 0.2, lift=0.25)
     p.trace("gold", state, [(0.91, 0.14 + 0.8 * k / 24) for k in range(25)], 0.2, lift=0.25)
     cog_emblem(p, state, (0.5, 0.745), 0.3, 0.115)
@@ -275,8 +277,8 @@ def drapery(p):
         def fall(u, v, s=s):
             return (s * (11.0 + 4.6 * min(1.0, v * 2.2)), -2.0 - 13.0 * u, 10.4 - 1.2 * u - 2.0 * v - 9.0 * max(0.0, v - 0.3) - 1.2 * (1 - abs(2 * u - 1)) * v)
 
-        fall = drape(fall, 6, 1.1, start=0.3, phase=s, centre=(0, -8.0, 4.0))
-        p.sheet("cloth_crimson", fall, 40, 14, 0.5 * s, None, "gold", 0.8, held=0.35)
+        fall = hang(fall, 1.2, held=0.3, holds=0.05, centre=(0, -8.0, 0.0))
+        p.sheet("cloth_crimson", fall, 26, 18, 0.25 * s, None, "gold", 0.8, held=0.35)
 
 
 def mantle(p):
@@ -285,10 +287,10 @@ def mantle(p):
     def cape(u, v):
         a = 1.25 + (TAU - 2.5) * u
         r = lerp([(0, 6.4), (0.25, 13.6), (0.6, 16.6), (1, 18.6)], v)
-        return (math.sin(a) * r, -math.cos(a) * r * 0.52 + 0.8, lerp([(0, 23.0), (0.25, 21.4), (0.6, 13.0), (1, 2.0)], v))
+        return (math.sin(a) * r, -math.cos(a) * r * lerp([(0, 0.6), (0.2, 0.8), (0.6, 0.76), (1, 0.7)], v) + 0.8, lerp([(0, 23.0), (0.25, 21.4), (0.6, 13.0), (1, 2.0)], v))
 
-    cape = drape(cape, 13, 1.9, start=0.2, phase=1.1)
-    p.sheet("cloth_crimson", cape, 88, 20, 0.5, "cloth_black", "gold", 0.9)
+    cape = hang(cape, 2.1, held=0.2, held_edges=0.4)
+    p.sheet("cloth_crimson", cape, 68, 20, 0.22, "cloth_black", "gold", 0.9)
     p.trace("gold", cape, [(0.02 + 0.96 * k / 60, 0.9) for k in range(61)], 0.22, lift=0.3)
     for row, (z, r) in enumerate(((21.8, 8.0), (20.2, 10.0))):
         for k in range(9):
@@ -407,34 +409,16 @@ def arm(p, s):
         def sleeve(u, v):
             return (2.0 + 5.4 * u + 0.4 * math.sin(v * 7), 5.2 + 1.4 * v, 2.0 - 16.0 * v - 1.4 * math.sin(u * 3.1) * v)
 
-        sleeve = drape(sleeve, 4, 1.0, start=0.1, phase=0.7, centre=(4.6, 0.0, -6.0))
-        p.sheet("cloth_crimson", sleeve, 24, 14, 0.45, None, "gold", 0.7)
+        sleeve = hang(sleeve, 1.1, held=0.08, holds=0.05, centre=(4.6, 0.0, -6.0))
+        p.sheet("cloth_crimson", sleeve, 18, 18, 0.25, None, "gold", 0.7)
         gauntlet(p, w)
 
 
 def gauntlet(p, w):
     """The hand lies on the arm rest, fingers bent over its edge."""
-    with p.at((w.x, w.y - 0.6, w.z + 0.9), scale=1.14):
-        p.loft("royal_steel", [[(-5.4, y, z0), (5.4, y, z0), (5.0, y, z1 - 1.2), (3.2, y, z1), (-3.2, y, z1), (-5.0, y, z1 - 1.2)] for y, z0, z1 in ((1.0, -3.4, 4.2), (-3.4, -3.6, 4.4), (-6.8, -3.8, 3.4))], smooth=False)
-        p.box("bronze", (0, -1.2, 4.3), (6.0, 3.0, 0.5), bevel=0.15)
-        for dx in (-2.4, 2.4):
-            p.bolt("gold", (dx, -1.2, 4.6), (0, 0, 1), 0.7)
-        p.beam("bronze", (-5.0, -3.4, 3.8), (5.0, -3.4, 3.8), 1.2, 1.2)
-        for k in range(4):
-            x = -4.05 + 2.7 * k
-            q = Vector((x, -6.2, 1.6))
-            for angle, long, wide in ((-0.12, 4.6, 2.5), (-0.95, 3.8, 2.35), (-1.55, 3.4, 2.1)):
-                d = Vector((0, -math.cos(angle), math.sin(angle)))
-                n = q + d * long
-                p.beam("royal_steel", tuple(q + d * 0.2), tuple(n), wide, wide)
-                p.axle("bronze", tuple(q), 1.1, 2.4)
-                up = Vector((0, d.z, -d.y))
-                p.beam("black_iron", tuple(q + d * 0.9 + up * wide * 0.5), tuple(n - d * 0.5 + up * wide * 0.5), wide * 0.7, 0.4)
-                q = n
-        q = Vector((-5.4, -1.6, -0.4))
-        for d, long, wide in ((Vector((-0.35, -0.9, -0.1)).normalized(), 4.6, 2.7), (Vector((0.1, -0.86, -0.5)).normalized(), 3.8, 2.4)):
-            p.beam("royal_steel", tuple(q), tuple(q + d * long), wide, wide)
-            q = q + d * long
+    lying = Matrix(((0, 1, 0, w.x), (0, 0, 1, w.y + 0.6), (-1, 0, 0, w.z + 2.4), (0, 0, 0, 1)))
+    with p.moved(lying):
+        iron_hand(p, "royal_steel", "bronze", "black_iron", 17.5, [0.5, 0.55, 0.55, 0.6], 0.04, 0.1, 1.3)
 
 
 # Spider legs: a short thigh that climbs away from the hull and a long armoured shin.
@@ -477,7 +461,7 @@ def knee_shell(p):
     def banner(u, v):
         return ((u - 0.5) * (6.4 - 0.8 * v), -7.8 - 0.8 * math.sin(math.pi * v), -1.4 - 14.0 * v - 2.0 * (1 - abs(2 * u - 1)) * v ** 3)
 
-    banner = drape(banner, 3, 0.7, start=0.05, phase=1.5)
+    banner = hang(banner, 0.8, held=0.04, holds=0.06, centre=(0, 0, -8))
     p.sheet("cloth_crimson", banner, 20, 14, -0.4, None, "gold", 0.6)
     cog_emblem(p, banner, (0.5, 0.5), 0.3, 0.13)
 

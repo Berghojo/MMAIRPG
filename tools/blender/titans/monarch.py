@@ -5,7 +5,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from titan_kit import TAU, Vector, build, drape, glide, lerp  # noqa: E402
+from titan_kit import TAU, Vector, build, glide, lerp  # noqa: E402
+from titan_settle import hang  # noqa: E402
 
 RING = 38.0
 
@@ -187,8 +188,8 @@ def body(p):
         rx, ry = lerp(GOWN, v)
         return (math.sin(a) * rx, -math.cos(a) * ry, top * (1 - v) + 3.4 * math.sin(a * 5 + 1) * v ** 5)
 
-    gown = drape(gown, 17, 1.7, closed=True, start=0.3)
-    p.sheet("cloth_royal", gown, 110, 20, 0.4, closed=True)
+    gown = hang(gown, 1.9, closed=True, held=0.28)
+    p.sheet("cloth_royal", gown, 76, 28, 0.4, closed=True)
     p.slab("cloth_black", [(27, 5.4, 4.6), (31, 5.0, 4.2), (36, 6.6, 5.0), (41, 7.4, 5.2), (44, 4.8, 4.0), (46, 2.8, 2.8)], 0.85, 24)
     strips = [(0.64, 13.0, 40), (1.0, 18.0, 38), (1.5, 21.0, 35), (2.05, 20.0, 37), (2.7, 17.0, 40)]
     under = [(0.78, 10.0, 43), (1.25, 13.5, 42), (1.8, 14.0, 41), (2.4, 13.0, 42), (2.95, 11.0, 43)]
@@ -199,8 +200,8 @@ def body(p):
                 r = lerp([(0, 6.2), (0.12, 8.2), (0.45, 9.0), (0.75, 12.0), (1, 8.0 + swing)], v) - 0.9
                 return (math.sin(a) * r, -math.cos(a) * r * 0.86, 43.0 - long * v - 3.4 * (1 - abs(2 * u - 1)) * v ** 5)
 
-            lining = drape(lining, 4, 1.35, start=0.14, phase=k * 1.3 + s)
-            p.sheet("cloth_royal", lining, 22, 16, 0.4 * s, "cloth_dusk", "gold", 0.55)
+            lining = hang(lining, 1.4, held=0.12, holds=0.04, centre=(0, 0, 22))
+            p.sheet("cloth_royal", lining, 14, 20, 0.18 * s, "cloth_dusk", "gold", 0.55)
     for s in (-1, 1):
         for k, (turn, swing, long) in enumerate(strips):
             def strip(u, v, s=s, turn=turn, swing=swing, long=long, k=k):
@@ -210,15 +211,15 @@ def body(p):
                 z = 43.6 - long * v - 6.0 * (1 - abs(2 * u - 1)) * v ** 5 + 3.0 * v ** 4 * math.sin(k * 2.1)
                 return (math.sin(a) * r, -math.cos(a) * r * 0.86, z)
 
-            strip = drape(strip, 3, 1.5, start=0.12, phase=k * 1.7 + s)
-            p.sheet("cloth_ivory", strip, 20, 18, 0.6 * s, "cloth_royal", "gold", 0.8)
+            strip = hang(strip, 1.7, held=0.12, holds=0.04, centre=(0, 0, 22))
+            p.sheet("cloth_ivory", strip, 16, 22, 0.2 * s, "cloth_royal", "gold", 0.8)
             for v0, high in ((0.3, 4.6), (0.55, 6.4), (0.8, 8.0)):
                 p.ornament(strip, 0.5, v0, high, high * 0.5, lift=0.75)
     def tabard(u, v):
         return ((u - 0.5) * (4.8 + 3.8 * v), -5.6 - 6.4 * v ** 1.3 - 0.7 * (1 - (2 * u - 1) ** 2), 29.0 - 30.0 * v - 4.4 * (1 - abs(2 * u - 1)) * v ** 6)
 
-    tabard = drape(tabard, 3, 0.8, start=0.15, phase=0.4)
-    p.sheet("cloth_ivory", tabard, 18, 16, -0.6, None, "gold", 0.8)
+    tabard = hang(tabard, 0.9, held=0.1, holds=0.08, centre=(0, 0, 14))
+    p.sheet("cloth_ivory", tabard, 14, 20, -0.3, None, "gold", 0.8)
     for v0 in (0.24, 0.42, 0.84):
         p.ornament(tabard, 0.5, v0, 4.2, 3.4, lift=0.75)
     for side in (-1, 1):
@@ -345,8 +346,14 @@ def arm(p, s):
         q = axis + x * math.sin(a) * r * (1 - 0.3 * v * low) + z * math.cos(a) * r
         return tuple(q + Vector((0, 0, -low ** 1.4 * 10.5 * v ** 1.8)))
 
-    sleeve = drape(sleeve, 9, 1.1, closed=True, start=0.12, phase=s)
-    p.sheet("cloth_ivory", sleeve, 58, 16, -0.5, "cloth_royal", "gold", 0.7, closed=True, edges="b")
+    def inner(u, v):
+        t = 0.3 + 1.7 * v
+        axis, d = (e * t, e) if t < 1 else (e + (w - e) * (t - 1), w - e)
+        x = d.cross(Vector((0, 0, 1))).normalized()
+        return tuple(axis + (x * math.sin(TAU * u) + x.cross(d.normalized()) * math.cos(TAU * u)) * 2.5)
+
+    sleeve = hang(sleeve, 1.2, closed=True, held=0.06, holds=0.04, over=[(inner, True)], grips=lambda u, v: 0.5 * max(0.0, math.cos(TAU * u)))
+    p.sheet("cloth_ivory", sleeve, 44, 20, -0.12, "cloth_royal", "gold", 0.7, closed=True, edges="b")
     for u in (0.35, 0.5, 0.65):
         p.ornament(sleeve, u, 0.8, 4.4, centre=(e.x, e.y), lift=0.6)
     p.tube("bronze", [tuple(e * 0.5), tuple(e), tuple(e + (w - e) * 0.5), tuple(w)], [1.9, 1.8, 1.6, 1.3], 14)
@@ -355,7 +362,8 @@ def arm(p, s):
         for t, r in ((0.72, 1.9), (0.8, 2.0), (0.94, 1.8)):
             p.lathe("gold", (0, 0, n * t), [(r - 0.6, -0.4), (r + 0.3, -0.3), (r + 0.3, 0.3), (r - 0.6, 0.4)], segs=18, smooth=False)
     with p.at((w.x + s * 0.4, w.y - 0.2, w.z + 0.1), (0.05, 1.72 * -1 if s > 0 else 1.72, 0.42 * s), (1, 1, 1) if s < 0 else (1, -1, 1)):
-        p.hand("helm_silver", 6.6, [0.12, 0.14, 0.2, 0.32], 0.3, 0.1, joints=("gold",))
+        p.sculpted_hand("helm_silver", 10.5, [0.12, 0.14, 0.2, 0.32], 0.1, 0.05, rings="gold")
+        p.glove_cuff("helm_silver", "gold", 10.5)
 
 
 def rift(p):

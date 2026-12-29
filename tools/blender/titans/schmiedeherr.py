@@ -6,6 +6,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from titan_kit import TAU, Vector, build, lerp  # noqa: E402
+from titan_gauntlet import iron_hand  # noqa: E402
 
 THIGH, SHIN, ANKLE = 27.0, 25.0, 6.0
 BELLY = 15.0
@@ -267,7 +268,7 @@ def forearm(p, s):
         p.gauge((-7.9, 0.0, -9.8), (0, 0, -math.pi / 2), 1.5, "ember")
         p.hatch((math.sin(2.3) * 8.0, -math.cos(2.3) * 8.0, -9.8), (0, 0, 2.3), 2.0, 3.0)
         for a in (0.9, -0.9, 2.5, -2.5):
-            p.piston((math.sin(a) * 6.2, -math.cos(a) * 6.2, -15.6), (math.sin(a) * 5.4, -math.cos(a) * 5.8, -21.4), 0.7, share=0.5)
+            p.piston((math.sin(a) * 6.2, -math.cos(a) * 6.2, -15.6), (math.sin(a) * 5.4, -math.cos(a) * 5.8, -18.6), 0.7, share=0.5)
         p.rivets("gold", -17.0, 6.8, 18, 0.45)
         p.slab("royal_steel", [(1.5, 3.6, 3.6), (-1.5, 5.6, 5.6), (-4, 7.0, 7.0), (-15, 7.8, 7.8), (-17.5, 6.4, 6.4), (-20, 5.2, 5.6)], 0.85, 24)
         for z, r in ((-4.6, 7.2), (-14.8, 8.0)):
@@ -279,19 +280,8 @@ def forearm(p, s):
             slits(p, 3, 1.3, 5.2, 2.5, -0.18)
         with p.at((8.0, 0, -9.7), (0, 0, math.pi / 2)):
             slits(p, 3, 1.3, 5.2, 2.5, 0.18)
-        p.slab("royal_steel", [(-18.5, 5.0, 6.0), (-20, 5.5, 6.7), (-24.6, 5.3, 6.9), (-26, 4.4, 6.4)], 0.42, 16, smooth=False)
-        p.sheet("royal_steel", lambda u, v: (5.6 + 0.4 * math.sin(math.pi * v), -5.8 + 11.6 * u, -18.8 - 5.6 * v), 5, 4, -0.7, None, "bronze", 0.8)
-        for k in range(4):
-            y = -5.1 + 3.4 * k
-            drop = 0.35 * abs(k - 1.4)
-            for q, size, tilt in (((4.3, y, -26.4 + drop), (4.4, 3.15, 4.2), -0.30), ((1.4, y, -29.6 + drop), (5.2, 3.05, 3.3), 0.24), ((-2.9, y, -28.4 + drop), (3.3, 2.95, 4.6), 0.12)):
-                p.box("royal_steel", q, size, rot=(0, tilt, 0), bevel=0.6)
-                p.box("royal_steel", tuple(Vector(q) + Vector((0.45 if q[0] > 0 else -0.45, 0, -0.35))), tuple(x * 0.72 for x in size), rot=(0, tilt, 0), bevel=0.3)
-            p.axle("royal_steel", (4.5, y, -28.7 + drop), 1.05, 2.9, axis="Y", cap="bronze")
-            p.axle("royal_steel", (-1.5, y, -30.4 + drop), 0.95, 2.9, axis="Y", cap="bronze")
-        for q, size, turn in (((-3.0, -7.4, -22.4), (4.2, 3.6, 5.2), (0.35, 0.2, 0)), ((-3.4, -8.4, -26.4), (3.8, 3.5, 4.6), (-0.15, 0.1, 0)), ((-0.8, -8.0, -29.4), (4.8, 3.3, 3.3), (-0.2, 0.4, 0))):
-            p.box("royal_steel", q, size, rot=turn, bevel=0.6)
-        p.axle("royal_steel", (-3.2, -8.0, -24.6), 1.4, 4.0, cap="bronze")
+    with p.side(s), p.at((0.6, 0, -22.4), (0, 0, 0), (-1, 1, 1)):
+        iron_hand(p, "royal_steel", "bronze", "black_iron", 36.0, 1.0, 0.0, 0.9, 1.4)
 
 
 def thigh(p):

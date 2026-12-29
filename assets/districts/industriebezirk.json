@@ -7314,7 +7314,7 @@
     ],
     "height": 104,
     "girth": 13,
-    "outline": [[28.0, 0.0], [40.0, 15.7], [44.0, 18.0], [48.0, 33.2], [52.0, 63.5]],
+    "outline": [[28.0, 0.0], [32.0, 3.6], [36.0, 4.8], [40.0, 9.5], [44.0, 30.0], [48.0, 33.2], [52.0, 63.5]],
     "bombardGap": 20,
     "finale": "Ferrum greift nach der Dampfzentrale!",
     "objective": "Haltet ihn von der Dampfzentrale fern",

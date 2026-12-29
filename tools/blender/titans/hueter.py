@@ -6,6 +6,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from titan_kit import TAU, Vector, build, lerp  # noqa: E402
+from titan_gauntlet import iron_hand  # noqa: E402
 
 THIGH, SHIN, ANKLE = 24.0, 23.0, 6.0
 HULL = 15.5
@@ -290,27 +291,8 @@ def forearm(p, s):
         p.lathe("royal_steel", (0, 0, 0), [(0, -13), (5.2, -13.2), (6.4, -16), (7.0, -22), (6.0, -23.4), (0, -23.4)], segs=24)
         ring(p, -14.4, 5.6, 2.0, 0.9, 10)
         ring(p, -21.8, 6.8, 1.6, 0.6, 10)
-        p.slab("black_iron", [(-22, 4.6, 5.6), (-26, 4.4, 6.0), (-29, 3.4, 5.0)], 0.6, 14)
-        for y, turn in ((-4.2, 0.18), (0.2, 0.0), (4.4, -0.18)):
-            q, angle = Vector((1.2, y, -28.0)), -0.25
-            for k, (long, wide) in enumerate(((6.4, 4.0), (5.2, 3.7), (3.8, 3.2))):
-                d = Vector((math.sin(angle), turn, -math.cos(angle)))
-                n = q + d * long
-                p.axle("black_iron", tuple(q), 1.7, 3.6, "Y", "bronze")
-                p.beam("royal_steel", tuple(q + d * 1.0), tuple(n - d * 0.5), wide, wide * 0.92)
-                p.beam("bronze", tuple(n - d * 1.4), tuple(n - d * 0.4), wide + 0.5, wide * 0.92 + 0.5)
-                p.beam("bronze", tuple(q + d * 1.1), tuple(q + d * 1.9), wide + 0.4, wide * 0.92 + 0.4)
-                out = Vector((math.cos(angle), 0, math.sin(angle)))
-                p.beam("black_iron", tuple(q + d * 2.2 + out * wide * 0.5), tuple(n - d * 1.7 + out * wide * 0.5), wide * 0.6, 0.5)
-                q, angle = n, angle - 0.55
-        q, angle = Vector((-2.4, -6.4, -23.0)), -0.35
-        for long, wide in ((5.4, 3.6), (5.0, 3.3), (3.4, 2.7)):
-            d = Vector((-0.2 + math.sin(angle) * 0.4, -0.45 - 0.3 * math.cos(angle * 2), -0.85)).normalized() if angle > -0.6 else Vector((-0.35, 0.05, -0.95)).normalized()
-            n = q + d * long
-            p.axle("black_iron", tuple(q), 1.6, 3.2, "Y", "bronze")
-            p.beam("royal_steel", tuple(q + d), tuple(n - d * 0.4), wide, wide)
-            p.beam("bronze", tuple(n - d * 1.3), tuple(n - d * 0.3), wide + 0.5, wide + 0.5)
-            q, angle = n, angle - 0.35
+        with p.at((0.4, 0, -23.6), (0, 0.1, 0), (-1, 1, 1)):
+            iron_hand(p, "royal_steel", "bronze", "black_iron", 21.0, [0.36, 0.42, 0.5, 0.58], 0.07, 0.25, 1.22)
         vine(p, [(4, -3, 5), (8.6, -3, -2), (8.0, -2, -10), (9.2, 0, -17), (8.0, 1.5, -26)], [1.3, 1.5, 1.2, 1.2, 0.4], 8)
         vine(p, [(6, 3, 3), (10.0, 2, -5), (9.0, 3, -13), (8.8, 0, -21)], [1.1, 1.3, 1.0, 0.4], 8)
         vine(p, [(-1, -6, 2), (4, -8.2, -5), (8, -5.6, -11), (6, -7.4, -19)], [1.0, 1.1, 1.0, 0.3], 7)

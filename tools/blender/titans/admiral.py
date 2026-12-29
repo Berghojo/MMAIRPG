@@ -5,7 +5,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from titan_kit import TAU, Vector, build, drape, lerp  # noqa: E402
+from titan_kit import TAU, Vector, build, lerp  # noqa: E402
+from titan_settle import hang  # noqa: E402
 import titan_faces  # noqa: E402
 import heads  # noqa: E402
 
@@ -167,8 +168,8 @@ def coat(p):
         z = 55.5 - (49.0 - 7.0 * side) * v + 1.8 * math.sin(a * 6) * v ** 3
         return (math.sin(a) * r * (0.92 + 0.08 * side), -math.cos(a) * r * (0.72 + 0.12 * v) + 1.0, z)
 
-    cape = drape(cape, 17, 3.4, start=0.12, phase=0.9)
-    p.sheet("cloth_navy", cape, 120, 22, 0.6, "cloth_navy", "gold", 1.2)
+    cape = hang(cape, 3.8, held=0.1, held_edges=0.3)
+    p.sheet("cloth_navy", cape, 88, 30, 0.25, "cloth_navy", "gold", 1.2)
     for v, w in ((0.83, 0.34), (0.86, 0.18)):
         p.trace("gold", cape, [(0.01 + 0.98 * k / 60, v) for k in range(61)], w)
     for k in range(17):
@@ -196,8 +197,8 @@ def coat(p):
         def tail(u, v, s=s):
             return (s * lerp([(0, 7.2), (0.4, 8.6), (1, 13.0)], v) + s * (u - 0.5) * (4.6 + 4.2 * v), -8.0 - 6.4 * v ** 1.1 + 1.6 * u, 54.0 - 38.0 * v - 3.0 * (1 - abs(2 * u - 1)) * v ** 5)
 
-        tail = drape(tail, 3, 1.1, start=0.15, phase=s)
-        p.sheet("cloth_ivory" if s > 0 else "cloth_navy", tail, 18, 16, 0.7 * s, "cloth_navy", "gold", 1.2)
+        tail = hang(tail, 1.2, held=0.12, holds=0.06, centre=(0, 0, 30))
+        p.sheet("cloth_ivory" if s > 0 else "cloth_navy", tail, 14, 22, 0.3 * s, "cloth_navy", "gold", 1.2)
         for v0, high in ((0.16, 5.0), (0.62, 6.0)):
             p.ornament(tail, 0.5, v0, high, lift=0.9)
         q = Vector(tail(0.5, 0.82))
@@ -326,11 +327,12 @@ def epaulette(p, s, cap):
 
 def arm_sphere(p):
     """The right arm holds the celestial staff; the armillary sphere turns on its tip."""
-    elbow, wrist = (-10.5, -3.0, -8.0), (-17.4, -9.6, -3.4)
-    arm(p, -1, elbow, wrist)
     x, y = -21.0, -11.0
-    with p.at((x + 2.9, y + 0.2, -1.4), (0.0, 1.35, 0.0)):
-        p.hand("glove_plum", 7.0, 1.25, 0.03, 0.75)
+    size, reach = 11.0, (-0.75, -0.66)
+    arm(p, -1, (-10.5, -3.0, -8.0), tuple(p.grip_wrist((x, y, -1.4), reach, size, -1)))
+    with p.gripping((x, y, -1.4), reach, size, -1):
+        p.sculpted_hand("glove_plum", size, 1.0, 0.0, 0.9)
+        p.glove_cuff("glove_plum", "gold", size)
     p.lathe("gold", (x, y, 0), [(0, -45.0), (1.4, -44.4), (1.4, -41.0), (2.0, -40.4), (2.0, -39.4), (1.0, -38.6), (0.95, -22.0), (1.6, -21.6), (1.6, -20.4), (0.95, -20.0), (0.95, -7.0), (1.5, -6.6), (1.5, -5.6), (0.95, -5.2),
                                  (0.95, 1.8), (1.6, 2.2), (1.6, 3.2), (1.0, 3.8), (1.4, 5.0), (2.3, 6.0), (1.2, 7.0), (0, 7.4)], segs=18, smooth=False)
     for start in (0.0, math.pi):
@@ -341,7 +343,8 @@ def arm_open(p):
     elbow, wrist = (9.5, -3.0, -9.0), (18.0, -10.5, -9.0)
     arm(p, 1, elbow, wrist)
     with p.at((19.6, -11.8, -8.4), (0.1, -1.95, 0.45), (1, -1, 1)):
-        p.hand("glove_plum", 8.2, [0.16, 0.14, 0.2, 0.3], 0.34, 0.1)
+        p.sculpted_hand("glove_plum", 12.5, [0.16, 0.14, 0.2, 0.3], 0.1, 0.05)
+        p.glove_cuff("glove_plum", "gold", 12.5, 0.5)
 
 
 def armillary(p):
