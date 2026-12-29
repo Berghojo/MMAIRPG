@@ -12,7 +12,7 @@ using namespace mm;
 
 namespace {
 constexpr float TURN = 6.2831853f, GOLDEN = 2.3999632f;
-constexpr float LARGEST_UNIT = 10.0f, SAME_PLACE = 0.35f, LONGEST = 20.0f, STEADY_AGE = 0.4f;
+constexpr float LARGEST_UNIT = 18.0f, SAME_PLACE = 0.35f, LONGEST = 20.0f, STEADY_AGE = 0.4f;
 
 const NameTable<EffectKind> FORMS{{"riss", EffectKind::GroundCrack}, {"welle", EffectKind::Shockwave},   {"kuppel", EffectKind::Dome},     {"saeule", EffectKind::Pillar},
                                   {"kugel", EffectKind::Orb},        {"zahnrad", EffectKind::GearRing}, {"wirbel", EffectKind::Spiral},   {"rauch", EffectKind::Smoke},
@@ -24,7 +24,10 @@ const NameTable<Element> ELEMENTS{{"sturm", Element::Storm}, {"feuer", Element::
                                   {"beben", Element::Quake}, {"heilig", Element::Holy}, {"blut", Element::Blood},   {"licht", Element::Radiant},   {"technik", Element::Tech}};
 const NameTable<LayerPlace> PLACES{{"mitte", LayerPlace::Middle}, {"kreis", LayerPlace::Circle}, {"flaeche", LayerPlace::Area}, {"strahl", LayerPlace::Beam}, {"umfang", LayerPlace::Rim}};
 const NameTable<LayerTone> TONES{{"haupt", LayerTone::Main}, {"glut", LayerTone::Ember}, {"rauch", LayerTone::Smoke}, {"staub", LayerTone::Dust}};
-const NameTable<CarrierWay> WAYS{{"fall", CarrierWay::Falls}, {"wurf", CarrierWay::Thrown}};
+const NameTable<GroundFigure> FIGURES{{"arkan", GroundFigure::Arcane}, {"druckwelle", GroundFigure::Shock}, {"zahnrad", GroundFigure::Gears}, {"wind", GroundFigure::Wind},
+                                      {"wurzel", GroundFigure::Roots}, {"uhr", GroundFigure::Clock},       {"fenster", GroundFigure::Glass}, {"siegel", GroundFigure::Seal}};
+constexpr float CARRIER_FADE = 0.7f;
+const NameTable<CarrierWay> WAYS{{"fall", CarrierWay::Falls}, {"wurf", CarrierWay::Thrown}, {"ueberflug", CarrierWay::Passes}, {"abbild", CarrierWay::Doubles}};
 
 float shareOf(float value) { return value - std::floor(value); }
 float scatter(int item, float seed) { return shareOf(std::sin(float(item) * 12.9898f + seed * 78.233f) * 43758.547f); }
@@ -75,11 +78,12 @@ EffectLayer readLayer(const JsonReader& r, Element element) {
 StrikeCarrier readCarrier(const JsonReader& r) {
     StrikeCarrier c;
     r.choice("art", c.way, WAYS, true);
-    c.model = r.text("modell", true);
+    c.model = r.text("modell", c.way != CarrierWay::Doubles);
     r.number("groesse", c.scale, 0.1f, 20);
     r.number("hoehe", c.height, 1, 200);
     r.number("vorlauf", c.lead, 0.1f, 4);
     r.number("drehung", c.spin, -20, 20);
+    r.number("tempo", c.speed, 1, 80);
     r.flag("leuchtet", c.glows);
     r.flag("raucht", c.smokes);
     return c;
@@ -94,6 +98,15 @@ void readTones(const JsonReader& r, TitanLook& look) {
     r.colour("haupt", look.main);
     r.colour("glut", look.ember);
     r.colour("rauch", look.smoke);
+}
+
+StrikeGrowth readGrowth(const JsonReader& r) {
+    StrikeGrowth g;
+    g.model = r.text("modell", true);
+    r.number("abstand", g.gap, 1, 40);
+    r.number("groesse", g.scale, 0.1f, 10);
+    r.number("dauer", g.seconds, 1, 20);
+    return g;
 }
 
 StrikeLook readStrikeLayers(const JsonVal& value, const std::string& name, Element element, const std::string& where, std::vector<std::string>& problems) {
@@ -146,6 +159,9 @@ TitanLook readTitanLook(const JsonVal& root, const std::string& where, const Col
         strike.source = r.text("quelle");
         if (std::none_of(titan.attacks.begin(), titan.attacks.end(), [&](const ColossalAttackDef& a) { return a.id == name; })) r.complain("diesen Angriff gibt es nicht");
         if (!strike.source.empty() && !pieceOf(titan, strike.source)) r.complain("unbekannte Quelle '" + strike.source + "'");
+        r.choice("boden", strike.floor, FIGURES);
+        r.choice("scheibe", strike.disc, FIGURES);
+        if (const JsonVal* growth = value.get("wuchs")) strike.growth = readGrowth(JsonReader(*growth, here + ".wuchs", problems));
         if (const JsonVal* carrier = value.get("geschoss")) strike.carrier = readCarrier(JsonReader(*carrier, here + ".geschoss", problems));
         look.strikes.push_back(std::move(strike));
     }
@@ -194,7 +210,8 @@ StrikeSpot spotOf(const EffectLayer& layer, const StrikeArea& area, int item, in
     const float share = (float(item) + 0.5f) / float(std::max(1, items));
     if (area.form == StrikeArea::Beam && layer.place != LayerPlace::Middle) {
         const Vec2 way = heading(area.yaw), aside{way.y, -way.x};
-        const Vec2 at = area.centre + way * (area.inner + (area.radius - area.inner) * share) + aside * ((scatter(item, 3.1f) - 0.5f) * area.width * layer.reach);
+        const float along = area.inner + (area.radius - area.inner) * share;
+        const Vec2 at = area.centre + way * along + aside * (laneSway(along, area.inner, area.bend) + (scatter(item, 3.1f) - 0.5f) * area.width * layer.reach);
         return {{at.x, 0, at.y}, way};
     }
     const Vec2 out = heading(layer.place == LayerPlace::Area ? float(item) * GOLDEN : (share + 0.03f * scatter(item, 1.7f)) * TURN);
@@ -242,7 +259,31 @@ float lastingSeconds(const std::vector<EffectLayer>& layers) {
     return last;
 }
 
+float grownShare(float age, float seconds) {
+    const float rising = std::clamp(age / GROWTH_RISES, 0.0f, 1.0f), sinking = std::clamp((seconds - age) / GROWTH_SINKS, 0.0f, 1.0f);
+    return std::min(1.0f - (1.0f - rising) * (1.0f - rising) * (1.0f - rising), sinking * sinking * (3.0f - 2.0f * sinking));
+}
+
+float lingersFor(const StrikeCarrier& carrier) { return carrier.way == CarrierWay::Passes ? carrier.lead : carrier.way == CarrierWay::Doubles ? DOUBLE_LINGERS : 0.0f; }
+
+float shownShare(const StrikeCarrier& carrier, float left) {
+    const float after = lingersFor(carrier);
+    if (after <= 0) return left > 0 ? 1.0f : 0.0f;
+    const float arrival = std::clamp((carrier.lead - left) / CARRIER_FADE, 0.0f, 1.0f), farewell = std::clamp((after + left) / CARRIER_FADE, 0.0f, 1.0f);
+    return std::min(arrival, farewell);
+}
+
+Vec2 passingWay(Vec3 to) {
+    const float turn = to.x * 0.137f + to.z * 0.071f;
+    return {std::sin(turn), std::cos(turn)};
+}
+
 Vec3 carrierAt(const StrikeCarrier& carrier, Vec3 from, Vec3 to, float left) {
+    if (carrier.way == CarrierWay::Doubles) return to;
+    if (carrier.way == CarrierWay::Passes) {
+        const Vec2 ahead = passingWay(to) * (-left * carrier.speed);
+        return to + Vec3{ahead.x, carrier.height, ahead.y};
+    }
     const float way = std::clamp(1.0f - left / carrier.lead, 0.0f, 1.0f);
     if (carrier.way == CarrierWay::Falls) return to + Vec3{0.25f, 1, 0.12f} * (carrier.height * (1.0f - way * (0.55f + 0.45f * way)));
     return from + (to - from) * way + Vec3{0, 4.0f * carrier.height * way * (1.0f - way), 0};

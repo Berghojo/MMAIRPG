@@ -143,8 +143,11 @@ void Game::drawHud(int w, int h) {
         drawEvolution(w, h);
     } else if (entranceShown() && !menu_.open()) {
         drawEntrance(K, w, h);
+    } else if (bossIntro_.watching && !menu_.open()) {
+        drawBossIntro(K, w, h);
     } else if (hudVisible_ && !lookMenu_.isOpen()) {
         ensureSkillIcons(hudScale());  // skill bar and group panel
+        drawBoundaryWarning(K, w, h);
         drawTargetHud(K, w, h);
         drawCrosshair(K, w, h);
         drawInstanceHud(K, w, h);

@@ -20,13 +20,13 @@ Alle Werte stehen in `assets/districts/<karte>.json` (`phases`), ein Fehler in d
 
 | Bezirk | Titan | Hoehe | Fortbewegung | Start | Ziel |
 | --- | --- | --- | --- | --- | --- |
-| Innenstadt | Erzbischof der Schwarzen Messe | 112 m | schwebender Prunkaltar | Domhoehe | Senatsplatz |
-| Industriebezirk | Der Schmiedeherr | 104 m | zwei Kolbenbeine | Grosse Giesserei | Dampfzentrale |
-| Hafenviertel | Der Himmelsadmiral | 108 m | schwebende Kommandobarke | Luftschiffmole | Zollturm |
-| Die Tiefe | Der Schrottbaron | 87 m | sechsbeiniger Laufthron | Schrottthronhalle | Zentrale Siedlung |
-| Wissenschaftsbezirk | Der Chronophagen-Monarch | 111 m | schwebt im Ringwerk und springt durch Portale | Sternwarte | Grosse Weltuhr |
-| Aussenbezirk | Der Hueter des Moores | 95 m | zwei Wurzelbeine | Altes Moor | Dorfanger |
-| Atoxic | Die Reaktorkathedrale | 114 m | Kriecher auf vier Beinen | Reaktorkathedrale | Hauptverteilerkammer |
+| Innenstadt | Malachar, Erzbischof der Schwarzen Messe | 112 m | schwebender Prunkaltar | Domhoehe | Senatsplatz |
+| Industriebezirk | Ferrum, der Schmiedeherr | 104 m | zwei Kolbenbeine | Grosse Giesserei | Dampfzentrale |
+| Hafenviertel | Aetherion, der Himmelsadmiral | 108 m | schwebende Kommandobarke | Luftschiffmole | Zollturm |
+| Die Tiefe | Gildrax, der Schrottbaron | 87 m | vierbeiniger Laufthron | Schrottthronhalle | Zentrale Siedlung |
+| Wissenschaftsbezirk | Aeon, der Chronophagen-Monarch | 111 m | schwebt im Ringwerk und springt durch Portale | Sternwarte | Grosse Weltuhr |
+| Aussenbezirk | Mossgrave, Hueter des Moores | 95 m | zwei Wurzelbeine | Altes Moor | Dorfanger |
+| Atoxic | Sanctum-09, die Reaktorkathedrale | 114 m | Kriecher auf vier Beinen | Reaktorkathedrale | Hauptverteilerkammer |
 
 - Zielbilder: `docs/concept/titan_*.png` (fuer die Reaktorkathedrale gibt es keins). Modelle: `tools/blender/titans/<name>.py`, gebaut wird mit
   `python -I tools/blender/titans/<name>.py` nach `assets/models/titans/`. Jede Figur besteht aus starren Teilen; `figure` in der Bezirksdatei
@@ -34,7 +34,18 @@ Alle Werte stehen in `assets/districts/<karte>.json` (`phases`), ein Fehler in d
 - Jeder Angriff eines Titanen hat eine eigene, langsame Bewegung in `assets/anims/titans/<titan>.json` (`game/content/titan_motion.*`): langes Ausholen,
   Schlag genau bei 0 Sekunden, schweres Ausschwingen. Folgeschlaege liegen `SLAM_GAP` Sekunden auseinander. Ansehen mit `--titanprobe <grad>[,<meter>[,<hoehe 0..1>]]`.
 - Jeder Angriff hat ein eigenes Bild in `assets/effects/titans/<titan>.json` (`game/content/titan_effects.*`): Kraft sammelt sich am schlagenden Teil, ein Geschoss fliegt oder faellt, der Einschlag und was liegen bleibt.
-  Die orangen Warnflaechen bleiben darueber sichtbar. Ansehen mit `--titanprobe 12,24,0.32 --titanschlag <angriff|alle>`.
+  Ansehen mit `--titanprobe 12,24,0.32 --titanschlag <angriff|alle>`, jeden Titanen allein auf leerem Feld mit `--simulate arena-titan --titan <bezirk>`.
+- Die getroffene Flaeche traegt das Zeichen des Titanen in seiner Farbe (`boden`), Vorlagen sind `docs/concept/titan_angriffe_*.png`. Was hell gefuellt ist, ist gefaehrlich; die blasse Scheibe darunter (`scheibe`) schadet nicht.
+
+  | Titan | Leitangriff | So weicht man aus |
+  |---|---|---|
+  | Malachar | Rad der Schwarzen Messe: acht Karten, dann die Luecken | in eine Luecke stellen, nach dem Schlag auf eine getroffene Karte wechseln |
+  | Ferrum | Ambossfaust: Schlag und drei Druckwellen nach aussen | nach der ersten Welle nach innen laufen |
+  | Gildrax | Bahnen der Pfaendung: vier Bahnen im Kreuz, dann schraeg dazwischen | neben der Bahn stehen und einmal wechseln |
+  | Aetherion | Sturmbahnen: vier drehende Windbahnen, die nach aussen stossen | mit der Drehung laufen |
+  | Mossgrave | Wurzelfurchen: gewundene Bahnen, aus denen Wurzeln brechen | der Kruemmung nach aussen ausweichen |
+  | Aeon | Die Uhrzeiger: ein langer und ein kurzer Zeiger | hinter dem kurzen Zeiger bleiben |
+  | Sanctum-09 | Licht der Fensterrose: ein Kegel, der hin und her schwingt | auf die Seite wechseln, die er gerade verlaesst |
 - Jeder Titan hat einen eigenen Auftritt von 12 Sekunden (`assets/entrances/<titan>.json`, Bewegung `auftritt`): Schmiedeherr, Hueter und Baron brechen aus dem Boden, der Erzbischof steigt aus einem Seelenlicht, Admiral und
   Monarch kommen vom Himmel, die Kathedrale steht auf. In dieser Zeit greift er nicht an und ist unverwundbar. Wer lebend in der Naehe ist, sieht ihn als Zwischensequenz; Leertaste, ein Menue oder ein Treffer beenden sie.
   Ansehen mit `--bezirksphase encounter` ohne `--vorlauf`.
@@ -154,6 +165,10 @@ Eine Botgruppe aus fuenf unverwundbaren Helden braucht fuer einen ganzen Zug je 
    `rubble` sind die Schutthaufen, `scaffold` die Gerueste, `ruin` die Kollision der Ruine.
 
 `material` (`stone`, `metal`, `wood`, `glass`) nennt, wie ein gesetztes Bauwerk klingt, wenn man es trifft; ohne Angabe Metall, bei `inventar` Holz, bei Haeusern Stein.
+
+Angriffe der Titanen reichen 85 bis 95 m weit und reissen ein, was sie ueberstreichen: `destruction` wirkt auf jedes Haus, dessen Grundriss die Flaeche beruehrt (100 = ganz). `wake` (halbe Breite in Metern) pfluegt zusaetzlich eine Schneise
+vom Einschlag weiter vom Titanen weg bis an `reach` (`wakeBeyond`) und laesst den Schlag 1,6-mal so weit auf Haeuser wirken wie auf Helden; Helden trifft nur die angezeigte Flaeche. Haeuser fallen der Reihe nach, die naechsten zuerst.
+Einreissbar ist nur, was in `structures` steht: nach einer groesseren `reach` oder einem neuen Halt `python tools/titan_outline.py --write` laufen lassen.
 
 Die Truemmermodelle baut `tools/blender/structures/titan_parts.py`. Hoechstens 160 Haeuser sind gleichzeitig angeschnitten (`MAX_RUINS`).
 

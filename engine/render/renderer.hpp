@@ -17,6 +17,7 @@
 #include "engine/render/bounce_field.hpp"
 #include "engine/render/gaslight.hpp"
 #include "engine/render/grass.hpp"
+#include "engine/render/ground_lane.hpp"
 #include "engine/render/ibl.hpp"
 #include "engine/render/material_arrays.hpp"
 #include "engine/render/lod_fade.hpp"
@@ -120,6 +121,7 @@ struct PbrDrawItem {
     uint8_t dyeMask = 0;
     uint32_t flags = 0;
     uint8_t ruin = 0;
+    Vec3 drift;
 };
 
 constexpr uint32_t PBR_LOOMING = 2;
@@ -154,7 +156,7 @@ struct ReflectionProbe {
 };
 
 struct GroundMarker {
-    enum Shape { Circle = 0, Ring = 1, Cone = 2 };
+    enum Shape { Circle = 0, Ring = 1, Cone = 2, Lane = 3 };
     enum Pattern { Plain = 0, Spokes = 1, Stripes = 2, Arcs = 3, Scorch = 4, Shade = 5, Outline = 6, Blessing = 7, Workplace = 8, Plainly = 9 };
     Vec3 center;
     float radius = 3, inner = 0, halfAngle = 0.5f, yaw = 0;
@@ -162,6 +164,9 @@ struct GroundMarker {
     Vec3 color{1.0f, 0.35f, 0.08f};
     float progress = 0;
     int pattern = Plain;
+    GroundFigure figure = GroundFigure::None;
+    float width = 2, bend = 0;
+    bool backdrop = false;
 };
 
 struct Particle {

@@ -23,7 +23,8 @@
         {"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.95], "hoehe": 1, "zeit": [0.02, 2.6], "anzahl": 16, "farbe": "staub", "weite": 0.7, "treibt": 1.5, "steigt": 1.2, "deckung": 0.75},
         {"form": "rauch", "ort": "kreis", "groesse": [0.45, 1.1], "hoehe": 1, "zeit": [0.15, 3.4], "anzahl": 4, "farbe": "rauch", "hitze": 0.75, "weite": 0.1, "treibt": 0.12, "steigt": 18, "versatz": 0.08, "deckung": 0.8}
       ],
-      "funken": {"glut": 60, "splitter": 26, "staub": 12, "tempo": 17}
+      "funken": {"glut": 60, "splitter": 26, "staub": 12, "tempo": 17},
+      "boden": "druckwelle"
     },
     "druckwelle": {
       "quelle": "rumpf",
@@ -36,7 +37,8 @@
         {"form": "band", "ort": "umfang", "groesse": 1, "hoehe": [1, 2.6], "zeit": [0, 0.8], "element": "dampf"},
         {"form": "rauch", "ort": "kreis", "groesse": [0.675, 1.485], "hoehe": 1, "zeit": [0.05, 1.8], "anzahl": 14, "abstand": 1.9, "weite": 0.6, "steigt": 4, "deckung": 0.43, "farbe": "rauch", "treibt": 0.35, "hitze": 0.3}
       ],
-      "funken": {"glut": 26, "splitter": 6, "staub": 6, "tempo": 9}
+      "funken": {"glut": 26, "splitter": 6, "staub": 6, "tempo": 9},
+      "boden": "druckwelle"
     },
     "glutlachen": {
       "quelle": "kopf",
@@ -49,7 +51,8 @@
         {"form": "flamme", "ort": "flaeche", "groesse": [0.14, 0.22], "hoehe": [2.75, 5.5], "zeit": [0, 1], "anzahl": 9, "weite": 0.85, "takt": 0.8},
         {"form": "rauch", "ort": "flaeche", "groesse": [0.3, 0.6], "hoehe": 1, "zeit": [0, 1], "anzahl": 4, "weite": 0.7, "takt": 2.6, "steigt": 6, "deckung": 0.38, "farbe": "rauch"},
         {"form": "kugel", "ort": "flaeche", "groesse": [0.03, 0.1], "hoehe": 1, "zeit": [0, 1], "anzahl": 4, "weite": 0.7, "takt": 1.1, "steigt": 2.4}
-      ]
+      ],
+      "boden": "druckwelle"
     },
     "feueratem": {
       "quelle": "kopf",
@@ -63,7 +66,8 @@
         {"form": "flamme", "ort": "strahl", "groesse": [0.34, 0.6], "hoehe": [5.0, 11.25], "zeit": [0, 1], "anzahl": 30, "abstand": 0.3, "weite": 1.5, "takt": 0.55, "neigung": 0.5},
         {"form": "ausbruch", "ort": "strahl", "groesse": [0.5, 1], "hoehe": 1, "zeit": [0, 1], "anzahl": 10, "abstand": 1, "weite": 0.9, "takt": 0.7, "hub": 1.5, "deckung": 0.8},
         {"form": "rauch", "ort": "strahl", "groesse": [0.5, 1.1], "hoehe": 1, "zeit": [0, 1], "anzahl": 9, "abstand": 1.1, "weite": 1.2, "takt": 1.7, "hub": 4, "steigt": 8, "deckung": 0.45, "farbe": "rauch"}
-      ]
+      ],
+      "boden": "druckwelle"
     },
     "schlackenbrut": {
       "quelle": "rumpf",
@@ -89,7 +93,8 @@
         {"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.95], "hoehe": 1, "zeit": [0.02, 2.6], "anzahl": 16, "farbe": "staub", "weite": 0.7, "treibt": 1.5, "steigt": 1.2, "deckung": 0.75},
         {"form": "rauch", "ort": "kreis", "groesse": [0.45, 1.1], "hoehe": 1, "zeit": [0.15, 3.4], "anzahl": 4, "farbe": "rauch", "hitze": 0.75, "weite": 0.1, "treibt": 0.12, "steigt": 18, "versatz": 0.08, "deckung": 0.8}
       ],
-      "funken": {"glut": 40, "splitter": 10, "staub": 5, "tempo": 14}
+      "funken": {"glut": 40, "splitter": 10, "staub": 5, "tempo": 14},
+      "boden": "druckwelle"
     },
     "haeuserbrecher": {
       "quelle": "faust_links",
@@ -117,7 +122,8 @@
         {"form": "flamme", "ort": "kreis", "groesse": [0.35, 0.55], "hoehe": [3.0, 6.6], "zeit": [0, 0.6], "anzahl": 22, "abstand": 0.8, "weite": 0.5, "neigung": 0.6},
         {"form": "rauch", "ort": "kreis", "groesse": [0.81, 1.62], "hoehe": 1, "zeit": [0, 1.6], "anzahl": 16, "abstand": 1.6, "weite": 0.6, "steigt": 3, "deckung": 0.57, "farbe": "rauch", "treibt": 0.35, "hitze": 0.3}
       ],
-      "funken": {"glut": 10, "splitter": 16, "staub": 8, "tempo": 9}
+      "funken": {"glut": 10, "splitter": 16, "staub": 8, "tempo": 9},
+      "boden": "druckwelle"
     },
     "schlackenspur": {
       "dauer": [
@@ -146,7 +152,8 @@
         {"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.95], "hoehe": 1, "zeit": [0.02, 2.6], "anzahl": 16, "farbe": "staub", "weite": 0.7, "treibt": 1.5, "steigt": 1.2, "deckung": 0.75},
         {"form": "rauch", "ort": "kreis", "groesse": [0.45, 1.1], "hoehe": 1, "zeit": [0.15, 3.4], "anzahl": 4, "farbe": "rauch", "hitze": 0.75, "weite": 0.1, "treibt": 0.12, "steigt": 18, "versatz": 0.08, "deckung": 0.8}
       ],
-      "funken": {"glut": 60, "splitter": 20, "staub": 8, "tempo": 18}
+      "funken": {"glut": 60, "splitter": 20, "staub": 8, "tempo": 18},
+      "boden": "druckwelle"
     }
   }
 }

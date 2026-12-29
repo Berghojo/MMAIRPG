@@ -17,6 +17,7 @@
 #include "game/content/minimap_map.hpp"
 #include "game/content/water_map.hpp"
 #include "game/sim/anim_layers.hpp"
+#include "game/content/boss_intro.hpp"
 #include "game/sim/ground_marks.hpp"
 #include "game/sim/skill_anim.hpp"
 #include "game/sim/world_sim.hpp"
@@ -329,6 +330,41 @@ TEST("Gegner: Schrottbaron wechselt bei 66 und 33 Prozent die Phase und ruft Hel
     const auto helpers = std::count_if(arena.sim.actors().begin(), arena.sim.actors().end(), [&](const auto& a) { return a.enemy.def == snatcher; });
     CHECK(helpers >= 2);
     CHECK(arena.sim.find(id)->damageMul > 1.1f);
+}
+
+TEST("Gegner: ein Boss stellt sich einmal vor und ist dabei nicht zu verletzen") {
+    Arena arena(5, game::ClassId::Bollwerk);
+    const int id = arena.spawn("corsair_admiral", {6, 0});
+    for (int i = 0; i < 120 && arena.sim.find(id)->enemy.presenting <= 0; ++i) arena.sim.update(TICK, {});
+    CHECK(arena.sim.find(id)->enemy.presenting > game::BOSS_INTRO_SECONDS * 0.9f);
+    std::vector<game::GroundMark> marks;
+    game::appendBossBoundaries(arena.sim, marks);
+    CHECK_EQ(marks.size(), size_t(1));
+    CHECK_NEAR(marks[0].radius, arena.sim.enemyDef(*arena.sim.find(id))->leash, 0.01f);
+    const Vec3 at = arena.sim.find(id)->anim.pos;
+    for (int i = 0; i < int(2.0f / TICK); ++i) arena.sim.update(TICK, {});
+    CHECK(length(arena.sim.find(id)->anim.pos - at) < 0.5f);
+    CHECK_NEAR(arena.sim.find(id)->hp, arena.sim.find(id)->maxHp, 0.5f);
+    for (int i = 0; i < int(4.0f / TICK); ++i) arena.sim.player().hp = arena.sim.player().maxHp, arena.sim.update(TICK, {});
+    CHECK_EQ(arena.sim.find(id)->enemy.presenting, 0.0f);
+    CHECK(arena.sim.find(id)->enemy.presented);
+}
+
+TEST("Bossauftritt: Name und Titel stehen getrennt, die Kamera bleibt vor dem Boss") {
+    const game::BossTitle title = game::bossTitleOf("Ferrum, der Schmiedeherr");
+    CHECK_EQ(title.name, std::string("Ferrum"));
+    CHECK_EQ(title.rank, std::string("Der Schmiedeherr"));
+    CHECK_EQ(game::bossTitleOf("Namenlos").rank, std::string());
+    for (int k = 0; k <= 20; ++k) {
+        const float share = float(k) / 20.0f;
+        const game::EntranceView view = game::bossIntroView(share, {3, 1, 5}, 0.7f, 3.0f);
+        const Vec3 way = view.eye - Vec3{3, 1, 5};
+        CHECK(way.x * std::sin(0.7f) + way.z * std::cos(0.7f) > 1.5f);
+        CHECK(way.y > 0.2f);
+    }
+    CHECK_EQ(game::bossTitleShown(0.0f), 0.0f);
+    CHECK_NEAR(game::bossTitleShown(0.6f), 1.0f, 1e-4f);
+    CHECK_EQ(game::letterboxShare(4.2f, 0.0f), 0.0f);
 }
 
 TEST("Gegner: Leben waechst mit der Gruppe in der Naehe") {

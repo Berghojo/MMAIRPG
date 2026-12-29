@@ -1495,7 +1495,7 @@ void appendGreatBlast(std::vector<EffectShape>& out, Vec3 at, float reach, float
     if (age < 0 || age >= GREAT_BLAST_SECONDS) return;
     EffectAnchor anchor;
     anchor.pos = at;
-    Brush b{LAVA, anchor, out, EffectKind::Shockwave};
+    Brush b{LAVA, anchor, out, {EffectKind::Shockwave}};
     const float whole = age / GREAT_BLAST_SECONDS, fire = age / FIRE_SECONDS, wave = age / WAVE_SECONDS;
     const auto opened = [](float t) { return 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t); };
     if (fire < 1) {

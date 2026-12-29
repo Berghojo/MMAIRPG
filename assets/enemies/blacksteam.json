@@ -139,7 +139,7 @@
     },
     {
       "id": "covenant_archon",
-      "name": "Erzbischof des Bundes",
+      "name": "Vesper, Erzbischof des Bundes",
       "rank": "boss",
       "archetype": "magic",
       "model": "models/enemies/blacksteam/covenant_archon.glb",
@@ -177,7 +177,7 @@
          "curse": {"marks": 3, "seconds": 12, "drain": 0.03, "weaken": 0.04, "burst": 1.6}}
       ],
       "phases": [
-        {"below": 0.68, "speed": 1.08, "damage": 1.1, "haste": 1.15, "banner": "Der Erzbischof ruft zur Andacht!", "cast": "ruf_zur_andacht"},
+        {"below": 0.68, "speed": 1.08, "damage": 1.1, "haste": 1.15, "banner": "Vesper ruft zur Andacht!", "cast": "ruf_zur_andacht"},
         {"below": 0.35, "speed": 1.15, "damage": 1.2, "haste": 1.25, "banner": "Brecht die Barriere, bevor das Urteil faellt!", "cast": "letztes_urteil"}
       ]
     }

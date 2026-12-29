@@ -134,7 +134,7 @@
     },
     {
       "id": "forge_overlord",
-      "name": "Schmiedeherr",
+      "name": "Ignivar, Schmiedeherr",
       "rank": "boss",
       "archetype": "melee",
       "model": "models/enemies/ashcoil/forge_overlord.glb",
@@ -172,7 +172,7 @@
          "windup": 2.60, "cooldown": 60, "range": [0, 14.0], "radius": 9.5, "damage": 3.4, "knockback": 5.0, "minPhase": 9}
       ],
       "phases": [
-        {"below": 0.66, "speed": 1.1, "damage": 1.1, "haste": 1.15, "banner": "Der Schmiedeherr oeffnet die Esse!", "cast": "schichtwechsel"},
+        {"below": 0.66, "speed": 1.1, "damage": 1.1, "haste": 1.15, "banner": "Ignivar oeffnet die Esse!", "cast": "schichtwechsel"},
         {"below": 0.33, "speed": 1.2, "damage": 1.25, "haste": 1.35, "banner": "Das Herz der Schmiede glueht weiss!", "cast": "schmiedefeuer"}
       ]
     }

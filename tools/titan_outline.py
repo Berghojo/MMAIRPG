@@ -2,7 +2,8 @@
 
 Run: python -I tools/titan_outline.py [--write] [district ...]
 Writes `colossus.outline` ([[metres from its middle, lowest height it occupies from there outwards], ...]) and adds the missing houses to `structures`.
-Run it again after a titan model, a route or a map has changed."""
+Houses within reach of an attack from any stop of the route are listed too: whatever an attack crosses falls.
+Run it again after a titan model, a route, the reach of an attack or a map has changed."""
 
 import argparse
 import json
@@ -124,13 +125,15 @@ def touches(rings, away, height):
 
 def touched(titan, rings, buildings):
     points, widest = stations(titan["route"]), max(reach for reach, _ in rings)
+    stops, far = [n["at"] for n in titan["route"]["nodes"]], max(a.get("reach", 0.0) for a in titan["attacks"])
     for b in buildings:
         polygon = [tuple(p) for p in b["outline"]]
         x, z = polygon[0]
         size = max(math.dist(polygon[0], p) for p in polygon)
         near = [p for p in points if math.hypot(p[0] - x, p[1] - z) < widest + size]
+        shot = any(distance(p, polygon) < far for p in stops if math.hypot(p[0] - x, p[1] - z) < far + size)
         height = b["roofY"] - b["baseY"]
-        if height >= LEAST_HEIGHT and any(touches(rings, distance(p, polygon), height) for p in near):
+        if height >= LEAST_HEIGHT and (shot or any(touches(rings, distance(p, polygon), height) for p in near)):
             yield b
 
 

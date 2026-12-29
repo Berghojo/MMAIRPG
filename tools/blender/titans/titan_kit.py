@@ -19,52 +19,86 @@ import sector_kit  # noqa: E402
 import worn_masks  # noqa: E402
 from mathutils import Euler, Matrix, Vector  # noqa: E402
 from sector_kit import city_kit  # noqa: E402
+import titan_plates  # noqa: E402
+from titan_cloth import Hanging, drape  # noqa: E402, F401
 from fine_shapes import SMOOTH_TURN, mm_detail, round_segments, smooth_line  # noqa: E402
 
 OUT_DIR = os.path.join(city_kit.ROOT, "assets", "models", "titans")
 FINER = 2
+TITAN_UV = 0.09
+MOULDED = ("gold", "bronze", "sun_gold", "black_iron", "royal_steel", "mask_steel", "steel", "silver")
+DARKENS_WITHIN = 7.0
+LEAST_LIGHT = 0.42
+PAINTED = ("face_aetherion",)
+GROWS_ALONG = ("bark",)
+BARK_METRES = 5.0
 TAU = 2 * math.pi
-ARMOUR = ("black_iron", "rust", "red_plate", "verdigris")
+ARMOUR = ("black_iron", "rust", "red_plate", "verdigris", "royal_steel")
 PANEL_FROM = 5.0
 FIELD = 7.5
 matte, glow = city_kit._matte, city_kit._glow
 
 city_kit.hero.MAT_SPECS.update({
-    "gold": matte((0.48, 0.24, 0.08), "bronze_rubbed", 0.45, 0.45),
-    "bronze": matte((0.32, 0.155, 0.055), "bronze_old", 0.5, 0.4),
-    "black_iron": matte((0.29, 0.24, 0.22), "iron_dark", 0.5, 0.4),
-    "steel": matte((0.62, 0.62, 0.64), None, 0.25, 0.9),
-    "rust": matte((0.46, 0.345, 0.27), "iron_brown", 0.6, 0.35),
-    "red_plate": matte((0.48, 0.15, 0.115), "plate_red", 0.5, 0.35),
-    "verdigris": matte((0.50, 0.47, 0.38), "plate_green", 0.52, 0.35),
-    "copper_red": matte((0.62, 0.32, 0.18), None, 0.36, 0.8),
-    "leather_black": matte((0.032, 0.029, 0.034), None, 0.55),
-    "leather_brown": matte((0.11, 0.052, 0.03), None, 0.6),
-    "glove_plum": matte((0.05, 0.032, 0.062), None, 0.5),
-    "cloth_cream": matte((0.43, 0.36, 0.28), None, 0.88, 0.0, True),
-    "cloth_white": matte((0.58, 0.52, 0.44), None, 0.85, 0.0, True),
-    "cloth_violet": matte((0.115, 0.045, 0.21), None, 0.86, 0.0, True),
-    "cloth_dusk": matte((0.045, 0.032, 0.062), None, 0.9, 0.0, True),
-    "cloth_navy": matte((0.075, 0.115, 0.26), None, 0.86, 0.0, True),
-    "cloth_plum": matte((0.085, 0.028, 0.05), None, 0.88, 0.0, True),
-    "cloth_crimson": matte((0.22, 0.025, 0.045), None, 0.9, 0.0, True),
-    "cloth_rag": matte((0.17, 0.115, 0.085), None, 0.93, 0.0, True),
-    "cloth_black": matte((0.028, 0.025, 0.032), None, 0.92, 0.0, True),
-    "silver": matte((0.60, 0.58, 0.60), None, 0.4, 0.45),
-    "skin_old": matte((0.72, 0.47, 0.36), None, 0.6),
-    "hair_white": matte((0.80, 0.80, 0.80), None, 0.7),
+    "gold": matte((0.74, 0.49, 0.19), "titan_gold", 0.38, 0.45),
+    "bronze": matte((0.52, 0.345, 0.18), "titan_bronze", 0.5, 0.4),
+    "black_iron": matte((0.29, 0.24, 0.22), "titan_iron", 0.5, 0.4),
+    "steel": matte((0.62, 0.62, 0.64), "titan_silver", 0.25, 0.9),
+    "rust": matte((0.46, 0.345, 0.27), "titan_rusted", 0.6, 0.35),
+    "red_plate": matte((0.48, 0.15, 0.115), "titan_red_plate", 0.5, 0.35),
+    "verdigris": matte((0.50, 0.47, 0.38), "titan_verdigris", 0.52, 0.35),
+    "copper_red": matte((0.62, 0.32, 0.18), "titan_bronze", 0.36, 0.8),
+    "leather_black": matte((0.032, 0.029, 0.034), "titan_leather", 0.55),
+    "leather_brown": matte((0.11, 0.052, 0.03), "titan_leather_brown", 0.6),
+    "glove_plum": matte((0.05, 0.032, 0.062), "titan_leather_plum", 0.5),
+    "cloth_cream": matte((0.43, 0.36, 0.28), "titan_cloth_ivory", 0.88, 0.0, True),
+    "cloth_white": matte((0.58, 0.52, 0.44), "titan_cloth_ivory", 0.85, 0.0, True),
+    "cloth_violet": matte((0.115, 0.045, 0.21), "titan_cloth_royal", 0.86, 0.0, True),
+    "cloth_dusk": matte((0.045, 0.032, 0.062), "titan_cloth_dark", 0.9, 0.0, True),
+    "cloth_navy": matte((0.075, 0.115, 0.26), "titan_cloth_navy", 0.86, 0.0, True),
+    "cloth_plum": matte((0.085, 0.028, 0.05), "titan_cloth_dark", 0.88, 0.0, True),
+    "cloth_crimson": matte((0.22, 0.025, 0.045), "titan_cloth_crimson", 0.9, 0.0, True),
+    "cloth_rag": matte((0.17, 0.115, 0.085), "titan_leather_brown", 0.93, 0.0, True),
+    "cloth_black": matte((0.028, 0.025, 0.032), "titan_cloth_dark", 0.92, 0.0, True),
+    "royal_steel": matte((0.082, 0.098, 0.135), "titan_steel", 0.38, 0.42),
+    "ivory_plate": matte((0.50, 0.44, 0.35), "titan_ivory_plate", 0.34, 0.25),
+    "helm_silver": matte((0.42, 0.42, 0.47), "titan_silver", 0.26, 0.48),
+    "dial_ivory": matte((0.60, 0.53, 0.42), None, 0.5),
+    "leather_red": matte((0.17, 0.028, 0.03), "titan_leather_red", 0.5),
+    "blossom": matte((0.40, 0.17, 0.62), None, 0.8),
+    "blossom_light": matte((0.62, 0.40, 0.80), None, 0.8),
+    "azure": glow((0.12, 0.42, 0.95), (0.05, 0.32, 1.0), 1.5),
+    "cloth_ivory": matte((0.56, 0.485, 0.37), "titan_cloth_ivory", 0.86, 0.0, True),
+    "cloth_royal": matte((0.082, 0.020, 0.135), "titan_cloth_royal", 0.84, 0.0, True),
+    "mask_steel": matte((0.085, 0.078, 0.092), "titan_black", 0.36, 0.45),
+    "deck_plate": matte((0.15, 0.135, 0.15), "titan_iron", 0.5, 0.4),
+    "enamel_violet": matte((0.20, 0.05, 0.32), None, 0.22, 0.2),
+    "sun_gold": matte((0.90, 0.60, 0.21), "titan_gold", 0.3, 0.48),
+    "silver": matte((0.60, 0.58, 0.60), "titan_silver", 0.4, 0.45),
+    "skin_old": matte((0.72, 0.47, 0.36), "titan_skin", 0.6),
+    "hair_white": matte((0.80, 0.80, 0.80), "titan_hair", 0.7),
     "porcelain": matte((0.78, 0.74, 0.70), None, 0.3, 0.25),
     "eye_dark": matte((0.05, 0.05, 0.06), None, 0.3),
-    "bark": matte((0.24, 0.165, 0.12), "planks_dark", 0.9),
+    "face_aetherion": matte((0.74, 0.52, 0.42), "titan_aetherion_face", 0.62),
+    "felt_navy": matte((0.24, 0.31, 0.52), "titan_felt_navy", 0.95),
+    "eye_white": matte((0.62, 0.58, 0.54), None, 0.25),
+    "iris_storm": matte((0.12, 0.22, 0.30), None, 0.2),
+    "bark": matte((0.80, 0.80, 0.80), "titan_bark", 0.9),
     "moss": matte((0.27, 0.34, 0.05), None, 0.95),
     "moss_dark": matte((0.15, 0.21, 0.035), None, 0.95),
     "ember": glow((0.95, 0.24, 0.02), (1.0, 0.20, 0.012), 1.7),
     "amber": glow((1.0, 0.50, 0.10), (1.0, 0.44, 0.07), 1.6),
     "halo": glow((1.0, 0.62, 0.20), (1.0, 0.56, 0.14), 1.5),
     "violet": glow((0.50, 0.14, 1.0), (0.46, 0.09, 1.0), 2.2),
+    "gem_violet": glow((0.30, 0.06, 0.62), (0.32, 0.05, 0.72), 0.32),
+    "window_azure": glow((0.10, 0.46, 0.66), (0.05, 0.42, 0.68), 1.1),
     "soul": glow((0.07, 0.72, 0.62), (0.05, 0.74, 0.62), 1.6),
     "reactor": glow((0.24, 0.80, 0.16), (0.20, 0.84, 0.12), 1.5),
 })
+
+
+MOULDING = ((-1, 0.45), (-0.80, 1.0), (-0.52, 1.0), (-0.40, 0.66), (0.40, 0.66), (0.52, 1.0), (0.80, 1.0), (1, 0.45), (1, -0.45), (0.72, -0.85), (-0.72, -0.85), (-1, -0.45))
+RING = ((1, -0.6), (1, -0.34), (0.82, -0.26), (0.82, 0.26), (1, 0.34), (1, 0.6), (0.7, 0.95), (-0.7, 0.95), (-1, 0.6), (-1, -0.6), (-0.7, -0.95), (0.7, -0.95))
+BRAID = ((-1.7, -0.3), (-1.25, 0.55), (-0.35, 0.62), (0, 0.95), (0.35, 0.62), (1.25, 0.55), (1.7, -0.3))
 
 
 def smooth_tube(points, radii):
@@ -113,12 +147,15 @@ class Titan(sector_kit.Sector):
         super().__init__(name, "intact")
         self.name = name
         self.panelled = True
+        self.worn = False
+        self.hanging = Hanging()
 
     @contextlib.contextmanager
     def moved(self, matrix):
-        around, self.parts = self.parts, {}
+        around, self.parts, first = self.parts, {}, len(self.hanging.points)
         yield
         inside, self.parts = self.parts, around
+        self.hanging.transform(first, matrix)
         for mat, bm in inside.items():
             bm.transform(matrix)
             mesh = bpy.data.meshes.new("part")
@@ -143,8 +180,8 @@ class Titan(sector_kit.Sector):
         m = Matrix((x, y, d)).transposed().to_4x4()
         return self.moved(Matrix.Translation(a) @ m)
 
-    def sheet(self, mat, shape, cols, rows, thick=0.4, lining=None, trim=None, rim=0.5, closed=False, smooth=True, edges="tblr"):
-        """A curved plate or cloth: shape(u, v) -> point, u and v in 0..1, the outside is where du x dv points away from the viewer."""
+    def sheet(self, mat, shape, cols, rows, thick=0.4, lining=None, trim=None, rim=0.5, closed=False, smooth=True, edges="tblr", held=0.0):
+        """A curved plate or cloth: shape(u, v) -> point, u and v in 0..1, the outside is where du x dv points away from the viewer. Cloth hangs free below v = held."""
         cols, rows = cols * FINER, rows * FINER
         pts = [[Vector(shape(i / cols, j / rows)) for i in range(cols + (0 if closed else 1))] for j in range(rows + 1)]
         n = len(pts[0])
@@ -158,6 +195,8 @@ class Titan(sector_kit.Sector):
         outer, inner = self._bm(mat), self._bm(lining or mat)
         a = [[outer.verts.new(pts[j][i]) for i in range(n)] for j in range(rows + 1)]
         b = [[inner.verts.new(pts[j][i] + normal(i, j) * thick) for i in range(n)] for j in range(rows + 1)]
+        if mat.startswith("cloth"):
+            self.hanging.add([pts, [[q + normal(i, j) * thick for i, q in enumerate(row)] for j, row in enumerate(pts)]], held)
         for j in range(rows):
             for i in range(cols):
                 k = (i + 1) % n
@@ -305,8 +344,89 @@ class Titan(sector_kit.Sector):
             q = Vector(shape(u, v))
             n = (Vector(shape(u + step, v)) - Vector(shape(u - step, v))).cross(Vector(shape(u, v + step)) - Vector(shape(u, v - step))).normalized()
             away = Vector((q.x - centre[0], q.y - centre[1], 0))
-            raised.append(q + n * (lift if n.dot(away) > 0 else -lift))
-        self.tube(mat, raised, radius, 6)
+            up = n if n.dot(away) > 0 else -n
+            raised.append((q + up * lift, up))
+        self.braid(mat, raised, radius)
+
+    def braid(self, mat, line, radius):
+        """A flat stitched cord with a raised spine; `line` holds points and the direction away from the cloth."""
+        bm, rings = self._bm(mat), []
+        for k, (q, up) in enumerate(line):
+            along = line[min(k + 1, len(line) - 1)][0] - line[max(k - 1, 0)][0]
+            aside = along.cross(up)
+            aside = aside.normalized() if aside.length > 1e-7 else Vector((1, 0, 0))
+            rings.append([bm.verts.new(q + (aside * x + up * y) * radius) for x, y in BRAID])
+        for r0, r1 in zip(rings[:-1], rings[1:]):
+            for k in range(len(BRAID)):
+                m = (k + 1) % len(BRAID)
+                bm.faces.new((r0[k], r0[m], r1[m], r1[k])).smooth = True
+                bm.edges.get((r0[k], r1[k])).smooth = False
+        bm.faces.new(rings[0])
+        bm.faces.new(rings[-1])
+
+    def cutout(self, mat, surface, radius, outline, thick, **more):
+        """A plate with any outline on a curved body, see titan_plates.py; pairs are made with `halves`."""
+        titan_plates.cutout(self, mat, surface, radius, outline, thick, **more)
+
+    def halves(self, mat, surface, radius, outline, thick, **more):
+        for s in (-1, 1):
+            self.cutout(mat, surface, radius, [(s * a, z) for a, z in outline], thick, **more)
+
+    def solid(self, mat, points, faces, uv=None):
+        """A finished mesh; with `uv` it brings its own painting along (materials in PAINTED)."""
+        bm = self._bm(mat)
+        verts = [bm.verts.new(q) for q in points]
+        layer = bm.loops.layers.uv.verify() if uv is not None else None
+        for face in {tuple(sorted(face)): face for face in faces}.values():
+            made = bm.faces.new([verts[k] for k in face])
+            made.smooth = True
+            if layer is not None:
+                for loop, k in zip(made.loops, face):
+                    loop[layer].uv = uv[k]
+
+    def _assign_cubic_uvs(self, bm, scale=0.25):
+        if scale is not None:
+            super()._assign_cubic_uvs(bm, scale)
+
+    def uv_scale(self, mat_name):
+        if mat_name in PAINTED + GROWS_ALONG:
+            return None
+        return TITAN_UV if (city_kit.hero.MAT_SPECS[mat_name][5] or "").startswith("titan_") else super().uv_scale(mat_name)
+
+    def torus_ring(self, mat, center, major_r, minor_r, segs=36, tube_segs=10, rot=(0.0, 0.0, 0.0)):
+        """Metal rings are moulded: two raised lips around a groove, held by riveted collars. Everything that glows stays round."""
+        if mat not in MOULDED or minor_r < 0.24 or major_r < minor_r * 3:
+            return super().torus_ring(mat, center, major_r, minor_r, segs, tube_segs, rot)
+        turn = Euler(rot, "XYZ").to_matrix()
+        steps = round_segments(segs, major_r)
+
+        def section(a, size):
+            out = Vector((math.cos(a), math.sin(a), 0))
+            return [Vector(center) + turn @ (out * (major_r + minor_r * size * x) + Vector((0, 0, minor_r * size * y))) for x, y in RING]
+
+        self.moulded(mat, [section(TAU * k / steps, 1.0) for k in range(steps)], True)
+        collars = max(4, min(18, round(TAU * major_r / (minor_r * 15))))
+        half = min(0.12, minor_r * 0.9 / major_r)
+        for k in range(collars):
+            a = TAU * (k + 0.5) / collars
+            self.moulded(mat, [section(a - half, 1.12), section(a - half * 0.8, 1.26), section(a + half * 0.8, 1.26), section(a + half, 1.12)], False)
+            if minor_r > 0.4:
+                out = turn @ Vector((math.cos(a), math.sin(a), 0))
+                self.bolt(mat, Vector(center) + out * (major_r + minor_r * 1.2), out, minor_r * 0.62)
+
+    def moulded(self, mat, rings, closed):
+        """Skins equal cross sections with crisp edges along the run."""
+        bm, count = self._bm(mat), len(rings[0])
+        made = [[bm.verts.new(q) for q in ring] for ring in rings]
+        for i in range(len(made) if closed else len(made) - 1):
+            r0, r1 = made[i], made[(i + 1) % len(made)]
+            for j in range(count):
+                m = (j + 1) % count
+                bm.faces.new((r0[j], r1[j], r1[m], r0[m])).smooth = closed
+                bm.edges.get((r0[j], r1[j])).smooth = False
+        if not closed:
+            bm.faces.new(made[0])
+            bm.faces.new(made[-1])
 
     def ornament(self, shape, u, v, high, wide=None, mat="gold", centre=(0.0, 0.0), lift=0.12, radius=None):
         """An embroidered cross with scrolls, laid onto a cloth so that it follows every fold; sizes in metres, a negative height where v runs upwards."""
@@ -398,13 +518,16 @@ class Titan(sector_kit.Sector):
                 continue
             middle = p + n * thick * 0.5
             depth = thick * 0.5 + wide * 0.28
-            rings.append([bm.verts.new(middle + across * wide * x * 0.5 + n * depth * y) for x, y in ((-1, 0.55), (0, 1), (1, 0.55), (1, -0.55), (0, -1), (-1, -0.55))])
+            rings.append([bm.verts.new(middle + across * wide * x * 0.5 + n * depth * y) for x, y in MOULDING])
         size = len(rings[0])
         for r0, r1 in zip(rings[:-1], rings[1:]):
             for k in range(size if size > 2 else 1):
                 f = bm.faces.new((r0[k], r0[(k + 1) % size], r1[(k + 1) % size], r1[k]))
                 f.smooth = size > 2
         if size > 2:
+            for r0, r1 in zip(rings[:-1], rings[1:]):
+                for a, b in zip(r0, r1):
+                    bm.edges.get((a, b)).smooth = False
             bm.faces.new(rings[0])
             bm.faces.new(rings[-1])
 
@@ -422,10 +545,17 @@ class Titan(sector_kit.Sector):
             side = (side - along * side.dot(along)).normalized()
             up = along.cross(side)
             rings.append([bm.verts.new(q + (side * math.cos(TAU * k / segs) + up * math.sin(TAU * k / segs)) * radii[i]) for k in range(segs)])
-        for r0, r1 in zip(rings[:-1], rings[1:]):
+        layer = bm.loops.layers.uv.verify() if mat in GROWS_ALONG else None
+        around, run = max(1, round(TAU * max(radii) / BARK_METRES)), 0.0
+        for i, (r0, r1) in enumerate(zip(rings[:-1], rings[1:])):
+            onward = run + (pts[i + 1] - pts[i]).length / BARK_METRES
             for k in range(segs):
                 f = bm.faces.new((r0[k], r0[(k + 1) % segs], r1[(k + 1) % segs], r1[k]))
                 f.smooth = smooth
+                if layer:
+                    for loop, u, v in zip(f.loops, (k, k + 1, k + 1, k), (run, run, onward, onward)):
+                        loop[layer].uv = (u / segs * around, v)
+            run = onward
         bm.faces.new(rings[0])
         bm.faces.new(rings[-1])
 
@@ -480,6 +610,35 @@ class Titan(sector_kit.Sector):
             return (math.sin(a) * r, -math.cos(a) * r * squash, top + (bottom - top) * v - point * (1 - abs(u)) * v)
 
         self.sheet(mat, shape, cols, rows, -thick, None, trim, rim)
+        high, wide = abs(top - bottom), half * (r_top + r_bottom)
+        if mat == "royal_steel" and trim and min(high, wide) > 5.5:
+            self.filigree(shape, 0.5, 0.5, min(high * 0.62, wide * 0.8), lift=thick + 0.7)
+
+    def filigree(self, shape, u, v, high, mat="gold", centre=(0.0, 0.0), lift=0.12):
+        """Engraved foliage inlaid with gold: a stem with three pairs of curled leaves, laid onto a plate."""
+        step = 0.004
+        du = (Vector(shape(min(1, u + step), v)) - Vector(shape(max(0, u - step), v))).length / (2 * step)
+        dv = (Vector(shape(u, min(1, v + step))) - Vector(shape(u, max(0, v - step)))).length / (2 * step)
+        half_w, half_h, radius = abs(high) * 0.32 / max(du, 0.1), high / 2 / max(dv, 0.1), abs(high) * 0.02
+        lines = [([(0, -1.0), (0, 0.55)], 1.3), ([(0, 0.55), (0.16, 0.74), (0, 1.0), (-0.16, 0.74), (0, 0.55)], 1.1)]
+        for s in (-1, 1):
+            lines += [([(0, -0.9), (0.5 * s, -0.86), (0.9 * s, -0.6), (0.86 * s, -0.36), (0.6 * s, -0.36), (0.58 * s, -0.54)], 1.0),
+                      ([(0, -0.45), (0.4 * s, -0.36), (0.72 * s, -0.08), (0.62 * s, 0.14), (0.4 * s, 0.1), (0.42 * s, -0.06)], 1.0),
+                      ([(0, 0.05), (0.3 * s, 0.14), (0.48 * s, 0.38), (0.36 * s, 0.56), (0.2 * s, 0.46)], 0.9)]
+        for line, share in lines:
+            self.trace(mat, shape, [(u + x * half_w, v - y * half_h) for x, y in line], radius * share, centre, lift)
+
+    def compass(self, place, size, thick=0.4, rot=(0.0, 0.0, 0.0), mat="gold"):
+        """The eight-pointed star of the sky fleet; faces -Y before it is turned."""
+        with self.at(place, rot):
+            self.torus_ring(mat, (0, 0, 0), size * 0.27, thick * 0.35, segs=28, tube_segs=6, rot=(math.pi / 2, 0, 0))
+            for k in range(8):
+                a = TAU * k / 8
+                c, s = math.cos(a), math.sin(a)
+                reach, wide = (size * 0.5, size * 0.075) if k % 2 == 0 else (size * 0.33, size * 0.055)
+                near = size * 0.1
+                self.loft(mat, [[(c * near - s * w, y, s * near + c * w) for w, y in ((-wide, 0), (0, -thick), (wide, 0), (0, thick * 0.4))], [(c * reach, y, s * reach) for y in (0, -0.02, 0, 0.02)]], smooth=False)
+            self.lathe(mat, (0, -thick * 0.5, 0), [(0, size * 0.1), (size * 0.09, 0), (0, -size * 0.1)], segs=10)
 
     def band(self, mat, z, radius, thick=0.5, height=1.0, segs=24):
         self.lathe(mat, (0, 0, z), [(radius - 0.3, height / 2), (radius + thick, height / 2 - height * 0.12), (radius + thick, -height / 2 + height * 0.12), (radius - 0.3, -height / 2)], segs=segs, smooth=False)
@@ -618,6 +777,12 @@ class Titan(sector_kit.Sector):
             self.lathe(cuff, (0, 0, 0), [(s * 0.2, s * 0.1), (s * 0.32, s * 0.08), (s * 0.3, -s * 0.05), (s * 0.18, -s * 0.06)], segs=16)
 
     def finger(self, mat, pts, r, joints):
+        if isinstance(joints, tuple):
+            self.finger(mat, pts, r, None)
+            for k, q in enumerate(pts[:-1]):
+                d = (pts[k + 1] - q).normalized() * r * 0.24
+                self.tube(joints[0], [q - d, q + d], r * (1.3 - 0.12 * k), 12, smooth=False)
+            return
         if joints:
             for k, (a, b) in enumerate(zip(pts[:-1], pts[1:])):
                 w = r * (2.3 - 0.25 * k)
@@ -658,10 +823,44 @@ class Titan(sector_kit.Sector):
                 f = bm.faces.new((r0[i], r1[i], r1[(i + 1) % cols], r0[(i + 1) % cols]))
                 f.smooth = True
 
-    EXPORT_EXTRAS = {"export_vertex_color": "ACTIVE", "export_all_vertex_colors": False}
+    def shade(self):
+        """Darkens corners and hollows: how much of the sky each point sees within a few metres of its own piece."""
+        import bmesh
+        from mathutils.bvhtree import BVHTree
+
+        points, faces = [], []
+        for bm in self.parts.values():
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            bm.normal_update()
+            bm.verts.index_update()
+            first = len(points)
+            points += [v.co.copy() for v in bm.verts]
+            faces += [[first + v.index for v in f.verts] for f in bm.faces]
+        if not faces:
+            return
+        tree = BVHTree.FromPolygons(points, faces)
+        around = [Vector((0, 0, 1))]
+        for k in range(9):
+            lean, turn = 0.62 if k % 2 else 1.08, TAU * k / 9
+            around.append(Vector((math.sin(lean) * math.cos(turn), math.sin(lean) * math.sin(turn), math.cos(lean))))
+        for bm in self.parts.values():
+            layer = bm.verts.layers.float.new("_AO")
+            for vert in bm.verts:
+                turned = vert.normal.to_track_quat("Z", "Y")
+                start, dark = vert.co + vert.normal * 0.06, 0.0
+                for ray in around:
+                    _, _, _, distance = tree.ray_cast(start, turned @ ray, DARKENS_WITHIN)
+                    if distance is not None:
+                        dark += 1 - distance / DARKENS_WITHIN
+                vert[layer] = 1 - (1 - LEAST_LIGHT) * min(1.0, dark / len(around) * 1.35)
+
+    @property
+    def EXPORT_EXTRAS(self):
+        return {"export_vertex_color": "ACTIVE", "export_all_vertex_colors": False} if self.worn else {}
 
     def painted(self, objects):
-        worn_masks.paint(objects)
+        if self.worn:
+            worn_masks.paint(objects)
 
     def save(self):
         import bmesh
@@ -669,8 +868,11 @@ class Titan(sector_kit.Sector):
         for bm in self.parts.values():
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.004)
             bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.001)
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-            worn_masks.refine(bm)
+            if self.worn:
+                bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+                worn_masks.refine(bm)
+        self.hanging.weigh(self.parts)
+        self.shade()
         city_kit.hero.OUT_DIR = OUT_DIR
         self.export(f"{self.name}.glb")
         count = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == "MESH")
@@ -697,9 +899,21 @@ def lerp(table, v):
     return table[-1][1] if len(table[-1]) == 2 else list(table[-1][1:])
 
 
-def build(pieces):
+def glide(table, v):
+    """Like lerp, but without corners at the key points."""
+    v = max(table[0][0], min(table[-1][0], v))
+    k = next(i for i in range(len(table) - 1) if v <= table[i + 1][0])
+    slope = lambda i: (table[min(i + 1, len(table) - 1)][1] - table[max(i - 1, 0)][1]) / (table[min(i + 1, len(table) - 1)][0] - table[max(i - 1, 0)][0])
+    (x0, y0), (x1, y1) = table[k], table[k + 1]
+    span = x1 - x0
+    t = (v - x0) / span
+    return y0 * (1 + 2 * t) * (1 - t) ** 2 + slope(k) * span * t * (1 - t) ** 2 + y1 * t * t * (3 - 2 * t) + slope(k + 1) * span * t * t * (t - 1)
+
+
+def build(pieces, worn=False):
     wanted = [a for a in sys.argv[1:] if a in pieces] or list(pieces)
     for name in wanted:
         piece = Titan(name)
+        piece.worn = worn
         pieces[name](piece)
         piece.save()

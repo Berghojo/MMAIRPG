@@ -8,6 +8,7 @@
 #include "game/content/asset_paths.hpp"
 #include "game/content/district_defs.hpp"
 #include "game/content/enemy_defs.hpp"
+#include "game/content/titan_figure.hpp"
 #include "game/content/titan_effects.hpp"
 #include "game/content/titan_entrance.hpp"
 #include "game/sim/district_world.hpp"
@@ -44,7 +45,7 @@ void expectNone(const std::vector<std::string>& problems) {
     CHECK(problems.empty());
 }
 
-bool lasts(ColossalPattern pattern) { return pattern == ColossalPattern::Zones || pattern == ColossalPattern::Beams; }
+bool lasts(const game::ColossalAttackDef& attack) { return attack.pattern == ColossalPattern::Zones || attack.pattern == ColossalPattern::Beams || (attack.pattern == ColossalPattern::Lanes && attack.seconds > 0); }
 
 std::vector<EffectShape> shapesOf(const std::vector<game::EffectLayer>& layers, const game::TitanLook& look, const game::StrikeArea& area, float age) {
     std::vector<EffectShape> shapes;
@@ -77,9 +78,9 @@ TEST("Titaneffekte: jeder Angriff jedes Titanen hat ein eigenes Bild, das zu sei
             CHECK(strike != nullptr);
             if (!strike) continue;
             if (attack.pattern == ColossalPattern::Summon) CHECK(!strike->gather.empty());
-            else if (lasts(attack.pattern)) CHECK(!strike->standing.empty());
+            else if (lasts(attack)) CHECK(!strike->standing.empty());
             else CHECK(!strike->impact.empty());
-            if (strike->carrier.way != game::CarrierWay::None) CHECK(std::filesystem::exists(game::resolveAssetDir("models") + "/" + strike->carrier.model + ".glb"));
+            if (!strike->carrier.model.empty()) CHECK(std::filesystem::exists(game::resolveAssetDir("models") + "/" + strike->carrier.model + ".glb"));
         }
     });
 }
@@ -146,6 +147,88 @@ TEST("Titaneffekte: ein Geschoss kommt genau im Augenblick des Einschlags an") {
         CHECK(length(game::carrierAt(carrier, from, to, 0.0f) - to) < 0.01f);
         CHECK(length(game::carrierAt(carrier, from, to, carrier.lead) - to) > 30.0f);
     }
+}
+
+TEST("Titaneffekte: ein Luftschiff steht beim Einschlag ueber dem Ziel und fliegt weiter") {
+    const Vec3 to{-14, 2, 31};
+    game::StrikeCarrier ship;
+    ship.way = game::CarrierWay::Passes, ship.height = 44, ship.lead = 3, ship.speed = 30;
+    CHECK(length(game::carrierAt(ship, {}, to, 0.0f) - (to + Vec3{0, 44, 0})) < 0.01f);
+    CHECK_NEAR(length(game::carrierAt(ship, {}, to, 2.0f) - game::carrierAt(ship, {}, to, -2.0f)), 120.0f, 0.1f);
+    CHECK_NEAR(game::shownShare(ship, 0.0f), 1.0f, 1e-4f);
+    CHECK_NEAR(game::shownShare(ship, ship.lead), 0.0f, 1e-4f);
+    CHECK_NEAR(game::shownShare(ship, -game::lingersFor(ship)), 0.0f, 1e-4f);
+}
+
+TEST("Titaneffekte: ein Doppelgaenger steht am Ziel und verblasst nach seinem Schlag") {
+    const Vec3 to{5, 1, 9};
+    game::StrikeCarrier twin;
+    twin.way = game::CarrierWay::Doubles, twin.lead = 2;
+    CHECK(length(game::carrierAt(twin, {90, 90, 90}, to, 1.0f) - to) < 0.01f);
+    CHECK(game::shownShare(twin, 1.0f) > 0.9f);
+    CHECK(game::shownShare(twin, -0.6f) > game::shownShare(twin, -1.0f));
+    CHECK_NEAR(game::shownShare(twin, -game::DOUBLE_LINGERS), 0.0f, 1e-4f);
+}
+
+TEST("Titanflaechen: eine gewundene Bahn trifft genau auf ihrem Lauf") {
+    game::Telegraph lane;
+    lane.shape = game::Telegraph::Lane;
+    lane.radius = 50, lane.inner = 6, lane.width = 4, lane.bend = 6, lane.yaw = 0.6f;
+    const Vec2 axis{std::sin(lane.yaw), std::cos(lane.yaw)}, side{axis.y, -axis.x};
+    const auto at = [&](float along, float beside) { return axis * along + side * (laneSway(along, lane.inner, lane.bend) + beside); };
+    for (float along = 7; along < 49; along += 3) {
+        CHECK(lane.contains(at(along, 0)));
+        CHECK(lane.contains(at(along, 3.9f)));
+        CHECK(!lane.contains(at(along, 4.1f)));
+        CHECK(!lane.contains(at(along, -4.1f)));
+    }
+    CHECK(!lane.contains(at(5.5f, 0)));
+    CHECK(!lane.contains(at(50.5f, 0)));
+}
+
+TEST("Titanflaechen: das Rad laesst in jeder Runde Luecken, die zweite Runde trifft genau sie") {
+    const auto card = [](int round, int k) {
+        game::Telegraph t;
+        t.shape = game::Telegraph::Cone;
+        t.radius = 46, t.inner = 8, t.halfAngle = 0.25f * 2 * PI / 8;
+        t.yaw = 2 * PI / 8 * (float(k) + 0.5f * float(round));
+        return t;
+    };
+    for (int step = 0; step < 64; ++step) {
+        const float angle = (float(step) + 0.5f) / 64.0f * 2 * PI;
+        const Vec2 at{std::sin(angle) * 25, std::cos(angle) * 25};
+        int hits[2] = {0, 0};
+        for (int round = 0; round < 2; ++round)
+            for (int k = 0; k < 8; ++k) hits[round] += card(round, k).contains(at) ? 1 : 0;
+        CHECK_EQ(hits[0] + hits[1], 1);
+    }
+}
+
+TEST("Titaneffekte: Wurzeln brechen schnell hervor und sinken wieder ein") {
+    CHECK_NEAR(game::grownShare(0.0f, 4.0f), 0.0f, 1e-4f);
+    CHECK_NEAR(game::grownShare(1.0f, 4.0f), 1.0f, 1e-4f);
+    CHECK_NEAR(game::grownShare(4.0f, 4.0f), 0.0f, 1e-4f);
+}
+
+TEST("Titanfigur: ein Doppelgaenger zeigt nur, was an seinem Koerperteil haengt") {
+    std::vector<game::FigurePiece> figure(4);
+    figure[0].id = "sockel", figure[1].id = "leib", figure[2].id = "kopf", figure[3].id = "ring";
+    figure[1].parent = 0, figure[2].parent = 1, figure[3].parent = 0;
+    CHECK(game::hangsOn(figure, 1, "leib"));
+    CHECK(game::hangsOn(figure, 2, "leib"));
+    CHECK(!game::hangsOn(figure, 0, "leib"));
+    CHECK(!game::hangsOn(figure, 3, "leib"));
+}
+
+TEST("Titanfigur: freie Saeume bleiben hinter der Bewegung zurueck und kommen wieder zur Ruhe") {
+    game::HemTrail hem;
+    Vec3 at;
+    for (int k = 0; k < 30; ++k) hem.follow(at, 1.0f / 60.0f);
+    CHECK(length(hem.drift()) < 1e-3f);
+    for (int k = 0; k < 40; ++k) at.x += 0.25f, hem.follow(at, 1.0f / 60.0f);
+    CHECK(hem.drift().x < -0.02f);
+    for (int k = 0; k < 600; ++k) hem.follow(at, 1.0f / 60.0f);
+    CHECK(length(hem.drift()) < 1e-2f);
 }
 
 TEST("Titaneffekte: jeder Einschlag wird einmal gemeldet, abgebrochene und bleibende Flaechen nie") {

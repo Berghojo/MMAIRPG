@@ -608,13 +608,13 @@ Der Zustand der Welt wird gespeichert. **O** oeffnet die Weltlage.
 
 | Karte | Titan |
 | --- | --- |
-| Innenstadt | Erzbischof der Schwarzen Messe |
-| Industriebezirk | Der Schmiedeherr |
-| Hafenviertel | Der Himmelsadmiral |
-| Die Tiefe | Der Schrottbaron |
-| Wissenschaftsbezirk | Der Chronophagen-Monarch |
-| Aussenbezirk | Der Hueter des Moores |
-| Atoxic | Die Reaktorkathedrale |
+| Innenstadt | Malachar, Erzbischof der Schwarzen Messe |
+| Industriebezirk | Ferrum, der Schmiedeherr |
+| Hafenviertel | Aetherion, der Himmelsadmiral |
+| Die Tiefe | Gildrax, der Schrottbaron |
+| Wissenschaftsbezirk | Aeon, der Chronophagen-Monarch |
+| Aussenbezirk | Mossgrave, Hueter des Moores |
+| Atoxic | Sanctum-09, die Reaktorkathedrale |
 
 Dazwischen startet ein Direktor laufend kleinere Ereignisse an handgesetzten Orten, passend zur Phase und zur Fraktion der Karte.
 Mal wird verteidigt oder bewacht, mal mit **E** etwas geoeffnet, geloescht oder verschlossen, ein Wagen begleitet, ein Dieb verfolgt oder

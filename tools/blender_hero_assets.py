@@ -112,6 +112,15 @@ def get_mat(name):
             nmap.inputs["Strength"].default_value = 0.75
             nt.links.new(t_nm.outputs["Color"], nmap.inputs["Color"])
             nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+        orm_img = _load_image(os.path.join(TEX_DIR, f"{tex}_orm.png")) if tex.startswith("titan_") else None
+        if orm_img is not None:
+            orm_img.colorspace_settings.name = "Non-Color"
+            t_orm = nt.nodes.new("ShaderNodeTexImage")
+            t_orm.image = orm_img
+            parts = nt.nodes.new("ShaderNodeSeparateColor")
+            nt.links.new(t_orm.outputs["Color"], parts.inputs["Color"])
+            nt.links.new(parts.outputs["Green"], bsdf.inputs["Roughness"])
+            nt.links.new(parts.outputs["Blue"], bsdf.inputs["Metallic"])
 
     _MAT_CACHE[name] = mat
     return mat
@@ -419,6 +428,9 @@ class Builder:
                     u, v = co.x * scale, co.z * scale
                 l[uv_layer].uv = (u, v)
 
+    def uv_scale(self, mat_name):
+        return 0.08 if mat_name in ("waterfall", "lava") else 0.22
+
     EXPORT_EXTRAS = {}
 
     def painted(self, objects):
@@ -436,7 +448,7 @@ class Builder:
                 continue
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
             bmesh.ops.triangulate(bm, faces=bm.faces[:])
-            uv_scale = 0.08 if mat_name in ("waterfall", "lava") else 0.22
+            uv_scale = self.uv_scale(mat_name)
             self._assign_cubic_uvs(bm, scale=uv_scale)
             mesh = bpy.data.meshes.new(f"{self.name}_{mat_name}")
             bm.to_mesh(mesh)
@@ -456,6 +468,7 @@ class Builder:
             export_texcoords=True,
             export_normals=True,
             export_tangents=False,
+            export_attributes=True,
             export_materials="EXPORT",
             export_image_format="AUTO",
             **self.EXPORT_EXTRAS,

@@ -119,7 +119,7 @@
     },
     {
       "id": "corsair_admiral",
-      "name": "Korsarenadmiral",
+      "name": "Valcrest, Korsarenadmiral",
       "rank": "boss",
       "archetype": "melee",
       "model": "models/enemies/skybrass/corsair_admiral.glb",
@@ -151,7 +151,7 @@
          "windup": 1.20, "travel": 1.30, "cooldown": 55, "range": [0, 26.0], "radius": 2.6, "spread": 9.0, "count": 2, "sky": 28, "damage": 1.3, "knockback": 1.5}
       ],
       "phases": [
-        {"below": 0.66, "speed": 1.10, "damage": 1.10, "haste": 1.12, "cast": "fliegerstaffel", "banner": "Der Korsarenadmiral ruft die Fliegerstaffel!"},
+        {"below": 0.66, "speed": 1.10, "damage": 1.10, "haste": 1.12, "cast": "fliegerstaffel", "banner": "Valcrest ruft die Fliegerstaffel!"},
         {"below": 0.33, "speed": 1.20, "damage": 1.22, "haste": 1.30, "cast": "breitseite", "banner": "Alle Rohre! Das Luftschiff feuert Breitseiten!"}
       ]
     }

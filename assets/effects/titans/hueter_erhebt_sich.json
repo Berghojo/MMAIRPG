@@ -1,7 +1,7 @@
 {
   "element": "natur",
-  "haupt": [0.35, 1.35, 0.42],
-  "glut": [2.6, 2.0, 0.7],
+  "haupt": [0.72, 1.9, 0.2],
+  "glut": [2.4, 2.2, 0.7],
   "rauch": [0.3, 0.33, 0.2],
   "angriffe": {
     "laternenhieb": {
@@ -20,7 +20,8 @@
         {"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.95], "hoehe": 1, "zeit": [0.02, 2.6], "anzahl": 16, "farbe": "staub", "weite": 0.7, "treibt": 1.5, "steigt": 1.2, "deckung": 0.75},
         {"form": "rauch", "ort": "kreis", "groesse": [0.45, 1.1], "hoehe": 1, "zeit": [0.15, 3.4], "anzahl": 4, "farbe": "rauch", "hitze": 0.75, "weite": 0.1, "treibt": 0.12, "steigt": 18, "versatz": 0.08, "deckung": 0.8}
       ],
-      "funken": {"glut": 20, "splitter": 46, "staub": 14, "tempo": 15}
+      "funken": {"glut": 20, "splitter": 46, "staub": 14, "tempo": 15},
+      "boden": "wurzel"
     },
     "wurzelringe": {
       "quelle": "rumpf",
@@ -33,7 +34,8 @@
         {"form": "riss", "ort": "kreis", "groesse": [0.9, 1.1], "hoehe": 1, "zeit": [0, 2.4], "anzahl": 10, "abstand": 1.8, "weite": 0.2},
         {"form": "rauch", "ort": "kreis", "groesse": [0.675, 1.485], "hoehe": 1, "zeit": [0, 1.8], "anzahl": 14, "abstand": 1.8, "weite": 0.6, "steigt": 3, "deckung": 0.61, "farbe": "rauch", "treibt": 0.35, "hitze": 0.3}
       ],
-      "funken": {"glut": 12, "splitter": 26, "staub": 8, "tempo": 8}
+      "funken": {"glut": 12, "splitter": 26, "staub": 8, "tempo": 8},
+      "boden": "wurzel"
     },
     "sporenwolken": {
       "quelle": "ast_links",
@@ -45,7 +47,8 @@
         {"form": "rauch", "ort": "flaeche", "groesse": [0.4, 0.8], "hoehe": 1, "zeit": [0, 1], "anzahl": 11, "weite": 0.8, "takt": 2.8, "hub": 0.6, "steigt": 2.4, "deckung": 0.51},
         {"form": "kugel", "ort": "flaeche", "groesse": [0.025, 0.06], "hoehe": 1, "zeit": [0, 1], "anzahl": 10, "weite": 0.9, "takt": 2, "steigt": 4.5, "farbe": "glut"},
         {"form": "strom", "ort": "flaeche", "groesse": [0.08, 0.12], "hoehe": [2.5, 5.0], "zeit": [0, 1], "anzahl": 4, "weite": 0.8, "takt": 1.4}
-      ]
+      ],
+      "boden": "wurzel"
     },
     "laternenregen": {
       "quelle": "laterne_links",
@@ -64,19 +67,23 @@
         {"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.95], "hoehe": 1, "zeit": [0.02, 2.6], "anzahl": 16, "farbe": "staub", "weite": 0.7, "treibt": 1.5, "steigt": 1.2, "deckung": 0.75},
         {"form": "rauch", "ort": "kreis", "groesse": [0.45, 1.1], "hoehe": 1, "zeit": [0.15, 3.4], "anzahl": 4, "farbe": "rauch", "hitze": 0.75, "weite": 0.1, "treibt": 0.12, "steigt": 18, "versatz": 0.08, "deckung": 0.8}
       ],
-      "funken": {"glut": 46, "splitter": 14, "staub": 4, "tempo": 13}
+      "funken": {"glut": 46, "splitter": 14, "staub": 4, "tempo": 13},
+      "boden": "wurzel"
     },
     "wurzelfurchen": {
       "quelle": "hand_links",
+      "boden": "wurzel",
+      "wuchs": {"modell": "titans/root_tangle", "abstand": 6.0, "groesse": 2.4, "dauer": 5.0},
       "sammeln": [
-        {"form": "strom", "ort": "kreis", "groesse": [0.16, 0.24], "hoehe": [5, 10], "zeit": [0, 1], "anzahl": 8, "weite": 0.8, "takt": 0.6},
-        {"form": "rauch", "ort": "kreis", "groesse": [0.5, 1], "hoehe": 1, "zeit": [0, 1], "anzahl": 5, "weite": 0.8, "takt": 1, "steigt": -5, "deckung": 0.4, "farbe": "rauch", "treibt": -0.35, "hitze": 0.35}
+        {"form": "strom", "ort": "strahl", "anzahl": 6, "zeit": [0, 1], "groesse": [0.05, 0.08], "hoehe": [2, 5], "weite": 1.0, "takt": 0.8},
+        {"form": "rauch", "ort": "strahl", "anzahl": 5, "zeit": [0, 1], "groesse": [0.3, 0.6], "hoehe": 1, "weite": 1, "takt": 1.1, "steigt": 2, "farbe": "rauch", "deckung": 0.4}
       ],
-      "dauer": [
-        {"form": "riss", "ort": "strahl", "groesse": [1, 1.15], "hoehe": 1, "zeit": [0, 1], "anzahl": 14, "abstand": 1.2, "weite": 0.1, "takt": 1.6},
-        {"form": "strom", "ort": "strahl", "groesse": [0.22, 0.34], "hoehe": [3.75, 8.12], "zeit": [0, 1], "anzahl": 24, "abstand": 0.6, "weite": 1, "takt": 0.9, "neigung": 0.4},
-        {"form": "rauch", "ort": "strahl", "groesse": [0.5, 1], "hoehe": 1, "zeit": [0, 1], "anzahl": 9, "abstand": 1.7, "weite": 1, "takt": 1.5, "steigt": 3, "deckung": 0.57, "farbe": "rauch"}
-      ]
+      "einschlag": [
+        {"form": "rauch", "ort": "strahl", "anzahl": 13, "zeit": [0.02, 2.6], "groesse": [0.4, 1.1], "hoehe": 1, "weite": 1.2, "steigt": 4, "farbe": "staub", "deckung": 0.85},
+        {"form": "riss", "ort": "strahl", "anzahl": 7, "zeit": [0, 4.2], "groesse": [0.9, 1.1], "hoehe": 1, "weite": 0.2},
+        {"form": "strom", "ort": "strahl", "anzahl": 5, "zeit": [0, 0.8], "groesse": [0.02, 0.035], "hoehe": [5, 10], "weite": 1.0}
+      ],
+      "funken": {"glut": 16, "splitter": 30, "staub": 12, "tempo": 13}
     },
     "moosvolk": {
       "quelle": "rumpf",
@@ -110,7 +117,8 @@
         {"form": "rauch", "ort": "kreis", "groesse": [0.81, 1.62], "hoehe": 1, "zeit": [0, 1.8], "anzahl": 20, "abstand": 1.3, "weite": 0.6, "steigt": 3, "deckung": 0.7, "farbe": "rauch", "treibt": 0.35, "hitze": 0.3},
         {"form": "strom", "ort": "kreis", "groesse": [0.18, 0.26], "hoehe": [3.0, 6.75], "zeit": [0, 0.8], "anzahl": 14, "abstand": 1.7, "weite": 0.5, "neigung": 0.5}
       ],
-      "funken": {"glut": 0, "splitter": 30, "staub": 10, "tempo": 9}
+      "funken": {"glut": 0, "splitter": 30, "staub": 10, "tempo": 9},
+      "boden": "wurzel"
     },
     "wurzelfurche": {
       "dauer": [
@@ -118,7 +126,8 @@
         {"form": "strom", "ort": "flaeche", "groesse": [0.1, 0.16], "hoehe": [3.12, 6.88], "zeit": [0, 1], "anzahl": 10, "weite": 0.9, "takt": 1.1, "neigung": 0.2},
         {"form": "kugel", "ort": "flaeche", "groesse": [0.03, 0.07], "hoehe": 1, "zeit": [0, 1], "anzahl": 5, "weite": 0.8, "takt": 1.6, "steigt": 3, "farbe": "glut"},
         {"form": "rauch", "ort": "flaeche", "groesse": [0.35, 0.7], "hoehe": 1, "zeit": [0, 1], "anzahl": 4, "weite": 0.7, "takt": 2.4, "steigt": 2, "deckung": 0.46, "farbe": "rauch"}
-      ]
+      ],
+      "boden": "wurzel"
     },
     "grosses_anwurzeln": {
       "quelle": "rumpf",
@@ -138,7 +147,8 @@
         {"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.95], "hoehe": 1, "zeit": [0.02, 2.6], "anzahl": 16, "farbe": "staub", "weite": 0.7, "treibt": 1.5, "steigt": 1.2, "deckung": 0.75},
         {"form": "rauch", "ort": "kreis", "groesse": [0.45, 1.1], "hoehe": 1, "zeit": [0.15, 3.4], "anzahl": 4, "farbe": "rauch", "hitze": 0.75, "weite": 0.1, "treibt": 0.12, "steigt": 18, "versatz": 0.08, "deckung": 0.8}
       ],
-      "funken": {"glut": 18, "splitter": 54, "staub": 12, "tempo": 17}
+      "funken": {"glut": 18, "splitter": 54, "staub": 12, "tempo": 17},
+      "boden": "wurzel"
     }
   }
 }

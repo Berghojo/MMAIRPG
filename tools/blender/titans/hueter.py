@@ -25,6 +25,8 @@ def tuft(p, at, size, lean=0.0, turn=0.0, hang=1.0):
                 middle = root + Vector((c * long * 0.62, s * long * 0.62, -long * drop * 0.35))
                 tip = root + Vector((c * long * 0.86, s * long * 0.86, -long * drop * 1.5))
                 strand(p, "moss" if (k + tier) % 3 else "moss_dark", [root, middle, tip], size * 0.2)
+        if size >= 3.6:
+            blossoms(p, (size * 0.15, -size * 0.5, size * 0.55), size * 1.0, 4)
 
 
 def strand(p, mat, line, wide):
@@ -46,6 +48,23 @@ def strand(p, mat, line, wide):
     ridge = [bm.verts.new(v) for v in (root + side * wide * 0.5, middle + up * wide * 0.35 + side * wide * 0.5, tip, middle + up * wide * 0.35 - side * wide * 0.5, root - side * wide * 0.5)]
     bm.faces.new((ridge[0], ridge[1], ridge[3], ridge[4]))
     bm.faces.new((ridge[1], ridge[2], ridge[3]))
+
+
+def blossoms(p, at, size, count=3):
+    """A small group of violet moor flowers that rises out of the moss."""
+    x, y, z = at
+    for k in range(count):
+        a = 2.4 * k + x
+        foot = Vector((x + math.cos(a) * size * 0.45 * (k > 0), y + math.sin(a) * size * 0.45 * (k > 0), z))
+        head = foot + Vector((math.cos(a) * size * 0.2, math.sin(a) * size * 0.2 - size * 0.12, size * (0.55 - 0.1 * k)))
+        p.tube("moss_dark", [tuple(foot), tuple(head)], size * 0.035, 5)
+        with p.at(tuple(head), (0.5, 0.2 * math.sin(a), a)):
+            for j in range(5):
+                b = TAU * j / 5
+                c, s = math.cos(b), math.sin(b)
+                rows = [[(c * r - s * w, s * r + c * w, h), (c * r, s * r, h + 0.05 * size), (c * r + s * w, s * r - c * w, h), (c * r, s * r, h - 0.03 * size)] for r, w, h in ((size * 0.04, size * 0.03, 0), (size * 0.2, size * 0.12, size * 0.08), (size * 0.34, size * 0.02, size * 0.02))]
+                p.loft("blossom" if j % 2 else "blossom_light", rows)
+            p.lathe("gold", (0, 0, 0), [(0, size * 0.12), (size * 0.07, size * 0.05), (0, 0)], segs=8)
 
 
 def vine(p, points, radii, segs=8):
@@ -71,7 +90,7 @@ def vine(p, points, radii, segs=8):
         p.tube("bark", line, sizes, 6)
 
 
-def clad(p, z0, z1, r0, r1, count, turn=0.0, mat="verdigris", bulge=0.2):
+def clad(p, z0, z1, r0, r1, count, turn=0.0, mat="royal_steel", bulge=0.2):
     """Riveted plates all around a drum."""
     for k in range(count):
         p.plate(mat, "bronze", z0, z1, r0, r1, math.pi / count * 0.86, turn + TAU * k / count, bulge, 0.0, 5, 4, 0.6, 0.7)
@@ -102,14 +121,14 @@ def ring(p, z, r, height=1.8, thick=1.0, studs=14, mat="bronze"):
 
 def body(p):
     """Round boiler with the great amber eye; the origin is between the hip joints."""
-    p.axle("rust", (0, 0, 0), 4.0, 21.0, cap="bronze")
-    p.slab("rust", [(-5.5, 3.6, 3.6), (-4, 5.4, 5.2), (3, 7.0, 6.6), (9, 9.0, 8.4)], 0.8, 20)
+    p.axle("black_iron", (0, 0, 0), 4.0, 21.0, cap="bronze")
+    p.slab("black_iron", [(-5.5, 3.6, 3.6), (-4, 5.4, 5.2), (3, 7.0, 6.6), (9, 9.0, 8.4)], 0.8, 20)
     for s in (-1, 1):
-        p.curve("rust", [(s * 5.0, -5.0, 6), (s * 5.4, -7.2, 1), (s * 8.4, -5.6, -1.6), (s * 11.5, -3.0, -0.4)], 1.4, 10)
-        p.curve("rust", [(s * 2.2, -5.8, 6), (s * 2.4, -7.0, -3), (s * 1.2, -5.2, -8.5), (s * 0.2, -3.4, -4)], 0.9, 8)
+        p.curve("black_iron", [(s * 5.0, -5.0, 6), (s * 5.4, -7.2, 1), (s * 8.4, -5.6, -1.6), (s * 11.5, -3.0, -0.4)], 1.4, 10)
+        p.curve("black_iron", [(s * 2.2, -5.8, 6), (s * 2.4, -7.0, -3), (s * 1.2, -5.2, -8.5), (s * 0.2, -3.4, -4)], 0.9, 8)
     with p.at((0, 0, 22.0)):
         r = HULL
-        p.lathe("verdigris", (0, 0, 0), [(0, -r * 0.98), (r * 0.48, -r * 0.9), (r * 0.8, -r * 0.62), (r * 0.99, -r * 0.2), (r * 1.02, r * 0.12), (r * 0.94, r * 0.46), (r * 0.72, r * 0.76), (r * 0.5, r * 0.9), (0, r * 0.92)], segs=36)
+        p.lathe("royal_steel", (0, 0, 0), [(0, -r * 0.98), (r * 0.48, -r * 0.9), (r * 0.8, -r * 0.62), (r * 0.99, -r * 0.2), (r * 1.02, r * 0.12), (r * 0.94, r * 0.46), (r * 0.72, r * 0.76), (r * 0.5, r * 0.9), (0, r * 0.92)], segs=36)
 
         def shell(a, b, out):
             return (math.sin(a) * math.cos(b) * (r + out), -math.cos(a) * math.cos(b) * (r + out), math.sin(b) * (r + out))
@@ -122,31 +141,31 @@ def body(p):
             a = TAU * (k + 0.5) / 10
             if 0.6 < a < TAU - 0.6 and abs(a - math.pi / 2) > 0.5 and abs(a - 3 * math.pi / 2) > 0.5:
                 p.tube("bronze", [shell(a, -0.42 + 1.28 * j / 8, 0.5) for j in range(9)], 0.7, 6)
-                p.sheet("verdigris", lambda u, v, a=a: shell(a + (u - 0.5) * 0.42 + 0.3, 0.75 - 1.05 * v, 0.7), 4, 6, -0.6, None, "rust", 0.5)
+                p.sheet("royal_steel", lambda u, v, a=a: shell(a + (u - 0.5) * 0.42 + 0.3, 0.75 - 1.05 * v, 0.7), 4, 6, -0.6, None, "black_iron", 0.5)
         for k in range(9):
             a = TAU * (k + 0.5) / 9
-            p.sheet("verdigris", lambda u, v, a=a: shell(a + (u - 0.5) * 0.6, -0.52 - 0.42 * v, 0.8), 5, 5, -0.6, None, "bronze", 0.6)
+            p.sheet("royal_steel", lambda u, v, a=a: shell(a + (u - 0.5) * 0.6, -0.52 - 0.42 * v, 0.8), 5, 5, -0.6, None, "bronze", 0.6)
         for s in (-1, 1):
             p.gauge(shell(s * 0.72, -0.62, 1.9), (0.62, 0, s * 0.72), 1.7)
-            p.hatch(shell(math.pi + s * 0.5, 0.1, 2.2), (0, 0, math.pi + s * 0.5), 2.8, 4.4, "verdigris")
+            p.hatch(shell(math.pi + s * 0.5, 0.1, 2.2), (0, 0, math.pi + s * 0.5), 2.8, 4.4, "royal_steel")
         p.ladder(shell(math.pi, -0.5, 2.6), shell(math.pi, 0.75, 2.6), (1, 0, 0), 1.6)
         p.louvres(shell(math.pi, -0.72, 1.6), (-0.7, 0, math.pi), 5.0, 3.6, 4)
         eye(p, r)
         with p.at((0, -r * 0.92 - 0.2, -r * 0.56), (0.62, 0, 0)):
             p.gear("gold", (0, 0, 0), 4.0, 9, 1.0, (0, 0, 0), 0)
-            p.cyl("rust", (0, 0.5, 0), 2.0, 2.0, 0.8, segs=18, rot=(math.pi / 2, 0, 0))
+            p.cyl("black_iron", (0, 0.5, 0), 2.0, 2.0, 0.8, segs=18, rot=(math.pi / 2, 0, 0))
         for s in (-1, 1):
             rot = (0, math.pi / 2, 0)
             for x, rr, w in ((r - 2.5, 10.2, 6.0), (r + 2.0, 8.8, 3.6)):
-                p.cyl("verdigris", (s * x if s > 0 else -x - w, 0, 2.6), rr, rr, w, segs=28, rot=rot)
+                p.cyl("royal_steel", (s * x if s > 0 else -x - w, 0, 2.6), rr, rr, w, segs=28, rot=rot)
                 p.torus_ring("bronze", (s * (x + w), 0, 2.6), rr, 0.95, segs=32, tube_segs=6, rot=rot)
             for k in range(9):
                 a = TAU * k / 9
                 c, d = math.cos(a), math.sin(a)
                 p.beam("bronze", (s * (r - 2.0), c * 10.3, 2.6 + d * 10.3), (s * (r + 3.4), c * 10.3, 2.6 + d * 10.3), 0.8, 0.5)
                 p.box("gold", (s * (r + 3.6), c * 9.6, 2.6 + d * 9.6), (0.6, 0.9, 0.9), bevel=0.2)
-                p.beam("rust", (s * (r + 5.8), c * 2.0, 2.6 + d * 2.0), (s * (r + 5.8), c * 8.2, 2.6 + d * 8.2), 1.0, 0.8)
-            p.cyl("rust", (s * (r + 4) if s > 0 else -r - 8.4, 0, 2.6), 6.6, 6.0, 4.4, segs=22, rot=rot)
+                p.beam("black_iron", (s * (r + 5.8), c * 2.0, 2.6 + d * 2.0), (s * (r + 5.8), c * 8.2, 2.6 + d * 8.2), 1.0, 0.8)
+            p.cyl("black_iron", (s * (r + 4) if s > 0 else -r - 8.4, 0, 2.6), 6.6, 6.0, 4.4, segs=22, rot=rot)
         crown(p, r)
         roots(p, r, shell)
 
@@ -155,7 +174,7 @@ def eye(p, r):
     """The lamp eye with its grating and heavy brow."""
     with p.at((0, -r * 0.86, 3.2), (-0.08, 0, 0)):
         rot = (math.pi / 2, 0, 0)
-        p.cyl("verdigris", (0, 1.0, 0), 9.4, 8.6, 4.6, segs=32, rot=rot)
+        p.cyl("royal_steel", (0, 1.0, 0), 9.4, 8.6, 4.6, segs=32, rot=rot)
         p.torus_ring("bronze", (0, -3.4, 0), 8.0, 1.25, segs=36, tube_segs=8, rot=rot)
         p.sheet("amber", lambda u, v: (math.sin(TAU * u) * 6.9 * math.sin(v * math.pi / 2), -3.4 - 2.4 * math.cos(v * math.pi / 2), math.cos(TAU * u) * 6.9 * math.sin(v * math.pi / 2)), 28, 6, 0.3, closed=True)
         for k in range(5):
@@ -172,13 +191,13 @@ def eye(p, r):
             a = (u - 0.5) * 3.3
             return (math.sin(a) * (9.4 + 0.5 * v), 1.6 - 8.0 * v, math.cos(a) * (9.4 + 0.5 * v) + 0.6 * v)
 
-        p.sheet("verdigris", brow, 16, 5, 1.0, None, "bronze", 1.1)
+        p.sheet("royal_steel", brow, 16, 5, 1.0, None, "bronze", 1.1)
 
 
 def crown(p, r):
     """Lid, hand wheel and steam pipes on top of the boiler."""
     p.lathe("bronze", (0, 1, r * 0.86), [(8.6, 0), (8.8, 1.4), (7.8, 1.8), (7.6, 3.0), (0, 3.4)], segs=28, smooth=False)
-    p.lathe("rust", (0, 1, r * 0.86 + 3), [(3.4, 0), (3.4, 2.8), (4.0, 3.0), (4.0, 4.0), (1.2, 4.4), (1.0, 8.4), (0, 8.4)], segs=18, smooth=False)
+    p.lathe("black_iron", (0, 1, r * 0.86 + 3), [(3.4, 0), (3.4, 2.8), (4.0, 3.0), (4.0, 4.0), (1.2, 4.4), (1.0, 8.4), (0, 8.4)], segs=18, smooth=False)
     z = r * 0.86 + 11
     p.torus_ring("bronze", (0, 1, z), 5.0, 0.75, segs=30, tube_segs=7)
     for k in range(5):
@@ -189,11 +208,11 @@ def crown(p, r):
     walk = [(math.cos(a) * 8.4, 1 + math.sin(a) * 8.4, r * 0.86 + 1.2) for a in [0.25 + (math.pi - 0.5) * k / 9 for k in range(10)]]
     p.railing(walk, 2.2)
     for x, y, h in ((-2.0, 6.0, 4.6), (2.4, 5.6, 3.6), (5.2, 3.0, 3.0)):
-        p.lathe("rust", (x, y, r * 0.86 + 1.6), [(1.0, 0), (1.0, h), (1.4, h + 0.2), (1.4, h + 1.0), (0.7, h + 1.0)], segs=12, smooth=False)
+        p.lathe("black_iron", (x, y, r * 0.86 + 1.6), [(1.0, 0), (1.0, h), (1.4, h + 0.2), (1.4, h + 1.0), (0.7, h + 1.0)], segs=12, smooth=False)
         p.lathe("bronze", (x, y, r * 0.86 + 1.6 + h * 0.5), [(0.9, -0.3), (1.35, -0.25), (1.35, 0.25), (0.9, 0.3)], segs=12, smooth=False)
     for s, h, out in ((-1, 6.5, 6.5), (1, 9.0, 7.0)):
         x = s * 7.0
-        p.curve("rust", [(x, 2, r * 0.78), (x, 2, r * 0.8 + h), (x + s * out * 0.55, 1.0, r * 0.8 + h + 2.4), (x + s * out, 0, r * 0.8 + h - 0.5), (x + s * out, -0.2, r * 0.42)], 1.7, 12)
+        p.curve("black_iron", [(x, 2, r * 0.78), (x, 2, r * 0.8 + h), (x + s * out * 0.55, 1.0, r * 0.8 + h + 2.4), (x + s * out, 0, r * 0.8 + h - 0.5), (x + s * out, -0.2, r * 0.42)], 1.7, 12)
         p.lathe("bronze", (x, 2, r * 0.8 + h * 0.6), [(1.6, -0.7), (2.4, -0.6), (2.4, 0.6), (1.6, 0.7)], segs=16, smooth=False)
         p.cyl("bronze", (s * 3.6, -3.4, r * 0.86 + 1.4), 0.9, 0.9, 3.6, segs=12)
 
@@ -234,16 +253,16 @@ ELBOW = (12.5, -2.5, -15.5)
 def upper_arm(p, s):
     """Shoulder drum and piston arm; the origin is the shoulder joint."""
     with p.side(s):
-        p.axle("rust", (0, 0, 0), 5.0, 8.0, cap="bronze")
+        p.axle("black_iron", (0, 0, 0), 5.0, 8.0, cap="bronze")
         with p.along((0, 0, 0), ELBOW):
             n = Vector(ELBOW).length
-            p.lathe("verdigris", (0, 0, 0), [(0, -5.0), (5.4, -3.2), (6.6, 0), (6.8, 3.4), (6.0, 4.4), (0, 4.4)], segs=22)
+            p.lathe("royal_steel", (0, 0, 0), [(0, -5.0), (5.4, -3.2), (6.6, 0), (6.8, 3.4), (6.0, 4.4), (0, 4.4)], segs=22)
             clad(p, -2.4, 2.4, 6.5, 7.1, 6, 0.3)
             ring(p, 3.4, 6.6, 1.9, 0.8, 16)
             p.hose("copper_red", [(-2.2, 2.6, 3), (-4.8, 3.4, n * 0.4), (-2.6, 3.0, n)], 0.5, 4)
             p.tube("steel", [(0, 0, 3), (0, 0, n)], 2.6, 14)
             for x, y in ((-3.2, -1.6), (3.2, -1.6), (0, 3.6)):
-                p.tube("rust", [(x, y, 3), (x, y, n)], 1.0, 9)
+                p.tube("black_iron", [(x, y, 3), (x, y, n)], 1.0, 9)
             ring(p, n * 0.62, 4.2, 2.0, 0.9, 8)
         vine(p, [(-3, -4, 5), (3.5, -6.5, -1), (7.5, -5.5, -8), (12, -6, -13), (13, -3, -18)], [1.4, 1.5, 1.3, 1.2, 0.8], 8)
         vine(p, [(0, 4, 6), (7.5, 2.5, 0), (13.5, 1.5, -7), (17.5, -2, -13)], [1.3, 1.3, 1.1, 0.7], 8)
@@ -256,7 +275,7 @@ def upper_arm(p, s):
 def forearm(p, s):
     """Flared forearm with a three-fingered hand; the origin is the elbow."""
     with p.side(s):
-        p.lathe("verdigris", (0, 0, 0), [(0, 3.4), (4.6, 2.6), (6.0, 0), (6.8, -5.0), (6.2, -7.4), (0, -7.4)], segs=24)
+        p.lathe("royal_steel", (0, 0, 0), [(0, 3.4), (4.6, 2.6), (6.0, 0), (6.8, -5.0), (6.2, -7.4), (0, -7.4)], segs=24)
         clad(p, 1.6, -4.6, 5.6, 7.0, 6, 0.5)
         clad(p, -15.4, -20.8, 6.5, 7.2, 6, 0.0)
         p.gauge((0, -7.9, -18.2), (0, 0, 0), 1.3)
@@ -267,29 +286,29 @@ def forearm(p, s):
         p.tube("steel", [(0, 0, -7), (0, 0, -14.5)], 3.0, 14)
         for k in range(4):
             a = TAU * (k + 0.5) / 4
-            p.tube("rust", [(math.cos(a) * 4.0, math.sin(a) * 4.0, -7), (math.cos(a) * 4.0, math.sin(a) * 4.0, -14.5)], 1.0, 8)
-        p.lathe("verdigris", (0, 0, 0), [(0, -13), (5.2, -13.2), (6.4, -16), (7.0, -22), (6.0, -23.4), (0, -23.4)], segs=24)
+            p.tube("black_iron", [(math.cos(a) * 4.0, math.sin(a) * 4.0, -7), (math.cos(a) * 4.0, math.sin(a) * 4.0, -14.5)], 1.0, 8)
+        p.lathe("royal_steel", (0, 0, 0), [(0, -13), (5.2, -13.2), (6.4, -16), (7.0, -22), (6.0, -23.4), (0, -23.4)], segs=24)
         ring(p, -14.4, 5.6, 2.0, 0.9, 10)
         ring(p, -21.8, 6.8, 1.6, 0.6, 10)
-        p.slab("rust", [(-22, 4.6, 5.6), (-26, 4.4, 6.0), (-29, 3.4, 5.0)], 0.6, 14)
+        p.slab("black_iron", [(-22, 4.6, 5.6), (-26, 4.4, 6.0), (-29, 3.4, 5.0)], 0.6, 14)
         for y, turn in ((-4.2, 0.18), (0.2, 0.0), (4.4, -0.18)):
             q, angle = Vector((1.2, y, -28.0)), -0.25
             for k, (long, wide) in enumerate(((6.4, 4.0), (5.2, 3.7), (3.8, 3.2))):
                 d = Vector((math.sin(angle), turn, -math.cos(angle)))
                 n = q + d * long
-                p.axle("rust", tuple(q), 1.7, 3.6, "Y", "bronze")
-                p.beam("verdigris", tuple(q + d * 1.0), tuple(n - d * 0.5), wide, wide * 0.92)
+                p.axle("black_iron", tuple(q), 1.7, 3.6, "Y", "bronze")
+                p.beam("royal_steel", tuple(q + d * 1.0), tuple(n - d * 0.5), wide, wide * 0.92)
                 p.beam("bronze", tuple(n - d * 1.4), tuple(n - d * 0.4), wide + 0.5, wide * 0.92 + 0.5)
                 p.beam("bronze", tuple(q + d * 1.1), tuple(q + d * 1.9), wide + 0.4, wide * 0.92 + 0.4)
                 out = Vector((math.cos(angle), 0, math.sin(angle)))
-                p.beam("rust", tuple(q + d * 2.2 + out * wide * 0.5), tuple(n - d * 1.7 + out * wide * 0.5), wide * 0.6, 0.5)
+                p.beam("black_iron", tuple(q + d * 2.2 + out * wide * 0.5), tuple(n - d * 1.7 + out * wide * 0.5), wide * 0.6, 0.5)
                 q, angle = n, angle - 0.55
         q, angle = Vector((-2.4, -6.4, -23.0)), -0.35
         for long, wide in ((5.4, 3.6), (5.0, 3.3), (3.4, 2.7)):
             d = Vector((-0.2 + math.sin(angle) * 0.4, -0.45 - 0.3 * math.cos(angle * 2), -0.85)).normalized() if angle > -0.6 else Vector((-0.35, 0.05, -0.95)).normalized()
             n = q + d * long
-            p.axle("rust", tuple(q), 1.6, 3.2, "Y", "bronze")
-            p.beam("verdigris", tuple(q + d), tuple(n - d * 0.4), wide, wide)
+            p.axle("black_iron", tuple(q), 1.6, 3.2, "Y", "bronze")
+            p.beam("royal_steel", tuple(q + d), tuple(n - d * 0.4), wide, wide)
             p.beam("bronze", tuple(n - d * 1.3), tuple(n - d * 0.3), wide + 0.5, wide + 0.5)
             q, angle = n, angle - 0.35
         vine(p, [(4, -3, 5), (8.6, -3, -2), (8.0, -2, -10), (9.2, 0, -17), (8.0, 1.5, -26)], [1.3, 1.5, 1.2, 1.2, 0.4], 8)
@@ -302,8 +321,8 @@ def forearm(p, s):
 
 
 def thigh(p):
-    p.axle("rust", (0, 0, 0), 4.6, 9.0, cap="bronze")
-    p.lathe("verdigris", (0, 0, 0), [(0, 6.4), (5.4, 5.4), (7.6, 2.4), (7.8, -5.6), (6.6, -7.2), (0, -7.2)], segs=22)
+    p.axle("black_iron", (0, 0, 0), 4.6, 9.0, cap="bronze")
+    p.lathe("royal_steel", (0, 0, 0), [(0, 6.4), (5.4, 5.4), (7.6, 2.4), (7.8, -5.6), (6.6, -7.2), (0, -7.2)], segs=22)
     clad(p, 2.4, -4.4, 7.7, 7.9, 7, 0.0)
     for s in (-1, 1):
         p.piston((s * 2.2, -4.6, -6.8), (s * 2.2, -4.2, -THIGH + 3), 0.8, share=0.45)
@@ -313,7 +332,7 @@ def thigh(p):
     ring(p, -5.4, 7.4, 2.4, 0.9, 12)
     p.tube("steel", [(0, 0, -7), (0, 0, -THIGH)], 3.2, 16)
     for x, y in ((-4.6, -2.4), (4.6, -2.4), (-3.6, 4.0), (3.6, 4.0)):
-        p.tube("rust", [(x, y, -6), (x * 0.9, y * 0.9, -THIGH + 1)], 1.35, 9)
+        p.tube("black_iron", [(x, y, -6), (x * 0.9, y * 0.9, -THIGH + 1)], 1.35, 9)
     vine(p, [(-4, -5, 6), (-9.0, -4.4, 0), (-9.4, -3, -8), (-6.4, -5.4, -16), (-8.0, -2, -THIGH)], [1.4, 1.5, 1.3, 1.1, 0.6], 8)
     vine(p, [(-6, 1, 6), (-10.4, 0, -4), (-8.6, 2, -14), (-8.8, 1, -THIGH + 2)], [1.1, 1.2, 1.0, 0.5], 7)
     for at, long in (((-9.4, -5, -2), 8), ((-10.2, -1, -7), 9)):
@@ -322,14 +341,14 @@ def thigh(p):
 
 def shin(p):
     rot = (0, math.pi / 2, 0)
-    p.cyl("verdigris", (-6.6, 0, 0), 5.6, 5.6, 13.2, segs=26, rot=rot)
+    p.cyl("royal_steel", (-6.6, 0, 0), 5.6, 5.6, 13.2, segs=26, rot=rot)
     for x in (-6.8, -2.6, 2.6, 6.8):
         p.torus_ring("bronze", (x, 0, 0), 5.5, 0.75, segs=28, tube_segs=6, rot=rot)
     for s in (-1, 1):
         p.cyl("bronze", (6.6 if s > 0 else -8.0, 0, 0), 3.2, 3.2, 1.4, segs=20, rot=rot)
-        p.cyl("rust", (8.0 if s > 0 else -9.0, 0, 0), 1.7, 1.7, 1.0, segs=14, rot=rot)
+        p.cyl("black_iron", (8.0 if s > 0 else -9.0, 0, 0), 1.7, 1.7, 1.0, segs=14, rot=rot)
     p.box("bronze", (0, -5.6, -0.4), (5.6, 1.4, 6.4), bevel=0.4)
-    p.slab("verdigris", [(-3.5, 5.4, 5.0), (-6.5, 5.2, 4.8), (-12, 5.6, 5.6), (-18, 7.8, 8.0), (-20.6, 8.8, 9.2)], 0.62, 22)
+    p.slab("royal_steel", [(-3.5, 5.4, 5.0), (-6.5, 5.2, 4.8), (-12, 5.6, 5.6), (-18, 7.8, 8.0), (-20.6, 8.8, 9.2)], 0.62, 22)
     p.slab("bronze", [(-4.6, 6.0, 5.6), (-6.6, 6.0, 5.6)], 0.62, 22, False)
     p.slab("bronze", [(-18.4, 8.8, 9.2), (-21.0, 9.8, 10.2)], 0.62, 22, False)
     def greave(u, v, turn, half):
@@ -338,7 +357,7 @@ def shin(p):
         return (math.sin(a) * r, -math.cos(a) * r, -7.0 - 11.0 * v)
 
     for turn, half in ((0.0, 0.42), (1.05, 0.5), (-1.05, 0.5), (2.2, 0.5), (-2.2, 0.5), (math.pi, 0.36)):
-        p.sheet("verdigris", lambda u, v, turn=turn, half=half: greave(u, v, turn, half), 5, 7, -0.8, None, "bronze", 0.6)
+        p.sheet("royal_steel", lambda u, v, turn=turn, half=half: greave(u, v, turn, half), 5, 7, -0.8, None, "bronze", 0.6)
     for x in (-4.7, 0.0, 4.7):
         for k in range(10):
             a = TAU * k / 10
@@ -348,7 +367,7 @@ def shin(p):
         p.beam("bronze", (x, -5.2, -6), (x * 1.5, -8.4, -19), 0.8, 0.8)
     for k in range(6):
         p.box("gold", ((k - 2.5) * 2.8, -10.0 + 0.2 * abs(k - 2.5), -19.7), (0.8, 0.8, 0.8), bevel=0.2)
-    p.tube("rust", [(0, 0, -20), (0, 0, -SHIN - 1)], 5.0, 16)
+    p.tube("black_iron", [(0, 0, -20), (0, 0, -SHIN - 1)], 5.0, 16)
     vine(p, [(-7.6, -2, 2), (-6.6, -6.4, -6), (0.5, -8.0, -11), (6.6, -7.4, -9), (8.4, -3, -5)], [1.0, 1.4, 1.4, 1.1, 0.5], 8)
     vine(p, [(-8.4, 1, 0), (-8.6, -3, -9), (-6.8, -8.6, -15), (-9.6, -7.4, -22), (-12.0, -5, -26)], [1.2, 1.5, 1.4, 1.2, 0.5], 8)
     vine(p, [(7.6, 3, -3), (8.0, 0, -12), (9.8, -3, -18), (11.0, -1, -25)], [0.9, 1.2, 1.2, 0.5], 8)
@@ -359,29 +378,29 @@ def shin(p):
 
 
 def foot(p):
-    p.tube("rust", [(0, 0, 1.5), (0, 0, -2.5)], 5.2, 18)
+    p.tube("black_iron", [(0, 0, 1.5), (0, 0, -2.5)], 5.2, 18)
     ring(p, -1.6, 5.4, 1.6, 0.8, 0)
-    p.slab("verdigris", [(0.8, 6.0, 6.0, -0.4), (-1.6, 7.6, 7.4, -0.8), (-ANKLE, 8.0, 7.8, -0.8)], 0.6, 22)
+    p.slab("royal_steel", [(0.8, 6.0, 6.0, -0.4), (-1.6, 7.6, 7.4, -0.8), (-ANKLE, 8.0, 7.8, -0.8)], 0.6, 22)
 
     def instep(u, v):
         a = (u - 0.5) * 2.5
         r = 7.6 + 4.6 * v
         return (math.sin(a) * (r - 1.6), -0.6 - math.cos(a) * (r - 1.6), 1.5 - 1.0 * v - 0.9 * abs(2 * u - 1) ** 2)
 
-    p.sheet("verdigris", instep, 12, 3, 1.0, None, "bronze", 1.1)
+    p.sheet("royal_steel", instep, 12, 3, 1.0, None, "bronze", 1.1)
     for a, w, reach in ((-0.98, 5.0, 14.4), (-0.34, 5.6, 16.4), (0.34, 5.6, 16.4), (0.98, 5.0, 14.4)):
         with p.at((0, -0.6, 0), (0, 0, a)):
             rings = [[(-w / 2, y, -ANKLE), (w / 2, y, -ANKLE), (w / 2, y, t - 1.0), (w / 2 - 1.1, y, t), (-w / 2 + 1.1, y, t), (-w / 2, y, t - 1.0)] for y, t in ((-7.6, 0.4), (-11.4, 0.1), (-reach + 1.6, -1.3), (-reach, -3.2))]
-            p.loft("verdigris", rings, smooth=False)
+            p.loft("royal_steel", rings, smooth=False)
             for y, t in ((-9.6, 0.35), (-reach + 1.5, -1.2)):
                 p.beam("bronze", (-w / 2 - 0.2, y, t - 0.8), (w / 2 + 0.2, y, t - 0.8), 0.9, 1.6)
             for x in (-w * 0.27, w * 0.27):
                 p.bolt("gold", (x, -11.2, 0.15), (0, 0, 1), 0.6)
-            p.beam("rust", (0, -10.4, 0.2), (0, -reach + 2.4, -0.55), w * 0.42, 0.5)
+            p.beam("black_iron", (0, -10.4, 0.2), (0, -reach + 2.4, -0.55), w * 0.42, 0.5)
             p.box("bronze", (0, (-reach - 8) / 2, -ANKLE + 0.7), (w + 0.6, reach - 7.4, 1.4), bevel=0.3)
     for s in (-1, 1):
-        p.axle("rust", (s * 7.6, 3.2, -3.2), 2.8, 2.8, cap="bronze")
-        p.box("verdigris", (s * 4.4, 8.4, -4.0), (5.4, 5.0, 4.0), rot=(0, 0, s * 0.35), bevel=0.9)
+        p.axle("black_iron", (s * 7.6, 3.2, -3.2), 2.8, 2.8, cap="bronze")
+        p.box("royal_steel", (s * 4.4, 8.4, -4.0), (5.4, 5.0, 4.0), rot=(0, 0, s * 0.35), bevel=0.9)
         p.box("bronze", (s * 4.4, 8.6, -ANKLE + 0.7), (5.9, 5.4, 1.4), rot=(0, 0, s * 0.35), bevel=0.3)
     vine(p, [(-6, -4, 1), (-9.2, -2, -2.4), (-11.4, 2.4, -4.6), (-14.0, 4.4, -5.8)], [1.4, 1.4, 1.0, 0.3], 8)
     vine(p, [(6, 2, 1), (9.0, 5, -2.4), (11.8, 7.4, -4.8), (13.4, 10, -5.8)], [1.2, 1.3, 0.9, 0.3], 8)
@@ -391,4 +410,4 @@ def foot(p):
 if __name__ == "__main__":
     build({"warden_body": body, "warden_bough_left": lambda p: branch(p, 1), "warden_bough_right": lambda p: branch(p, -1), "warden_lantern": lantern,
            "warden_arm_left": lambda p: upper_arm(p, 1), "warden_arm_right": lambda p: upper_arm(p, -1), "warden_hand_left": lambda p: forearm(p, 1), "warden_hand_right": lambda p: forearm(p, -1),
-           "warden_leg_thigh": thigh, "warden_leg_shin": shin, "warden_leg_foot": foot})
+           "warden_leg_thigh": thigh, "warden_leg_shin": shin, "warden_leg_foot": foot}, worn=True)

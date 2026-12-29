@@ -1,7 +1,7 @@
 {
   "id": "schrottbaron",
   "name": "Bergungs-Kollektion",
-  "boss": "Der Schrottbaron",
+  "boss": "Gildrax, der Schrottbaron",
   "map": "dietiefe",
   "colour": [1.0, 0.72, 0.16],
   "metal": [0.55, 0.38, 0.22],

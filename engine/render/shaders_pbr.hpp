@@ -7,6 +7,26 @@
 
 namespace mm::shaders {
 
+inline const std::string HANGING_CLOTH = R"(
+const float LONGEST_HANG = 64.0, LIVELIEST_WIND = 1.5;
+const int LOOMING_BODY = 2, DRIFTS = 32, DRIFT_ROW = 7;
+float freeLength(float hang, vec3 modelRow) { return hang * hang * LONGEST_HANG * length(modelRow); }
+vec3 clothSway(vec3 at, float free, float ripple, vec3 drift) {
+  if (free <= 0.0) return vec3(0.0);
+  vec3 ahead = vec3(u_wind.x, 0.0, u_wind.y), aside = vec3(-u_wind.y, 0.0, u_wind.x);
+  float strength = 0.45 + 0.55 * min(u_wind.z, LIVELIEST_WIND);
+  float gust = 0.65 + 0.35 * sin(u_time * 0.55 + dot(at.xz, vec2(0.050, 0.041)));
+  float down = 5.0 * sqrt(free + 0.05);
+  float broad = sin(down + dot(at, aside) * ripple - u_time * 1.9);
+  float quick = sin(down * 1.9 + dot(at, ahead + aside * 0.6) * ripple * 1.7 - u_time * 3.3);
+  float slow = sin(u_time * 0.83 + dot(at, aside) * ripple * 0.3);
+  vec3 bent = (ahead * (0.026 + 0.030 * broad + 0.010 * quick) + aside * (0.022 * quick + 0.018 * slow)) * strength * gust + drift;
+  vec3 moved = bent * (free * (ripple > 1.0 ? 1.8 : 1.0));
+  moved.y += 0.5 * dot(moved.xz, moved.xz) / free;
+  return moved;
+}
+)";
+
 inline std::string pbrVS(bool shadow) {
     if (shadow) {
         return glsl::HEADER + R"(
@@ -29,6 +49,8 @@ vec4 placed(vec4 row0, vec4 row1, vec4 row2, vec3 p) {
   vec4 at = vec4(p, 1.0);
   return vec4(dot(row0, at), dot(row1, at), dot(row2, at), 1.0);
 }
+)" + HANGING_CLOTH + R"(
+layout(std430, binding = 11) readonly buffer PbrExtras { vec4 u_pbrExtra[]; };
 uniform mat4 u_lightViewProj;
 
 out vec3 v_world;
@@ -46,6 +68,11 @@ void main() {
           u_bones[b + int(a_bones.y)] * a_weights.y +
           u_bones[b + int(a_bones.z)] * a_weights.z +
           u_bones[b + int(a_bones.w)] * a_weights.w) * vec4(a_pos, 1.0);
+  }
+  if (a_color.x > 0.0) {
+    vec3 upright = inst.meta.x >= 0 ? u_bones[inst.meta.x + int(a_bones.x)][1].xyz : inst.row1.xyz;
+    vec3 drift = (inst.meta.w & DRIFTS) != 0 ? u_pbrExtra[(inst.meta.w >> 8) + DRIFT_ROW].xyz : vec3(0.0);
+    wp.xyz += clothSway(wp.xyz, freeLength(a_color.x, upright), (inst.meta.z & LOOMING_BODY) != 0 ? 0.35 : 3.0, drift);
   }
   v_world = wp.xyz;
   v_uv = a_uv;
@@ -98,6 +125,7 @@ struct PbrMaterial {
   uint flags;
 };
 layout(std430, binding = 13) readonly buffer PbrMaterials { PbrMaterial u_pbrMat[]; };
+)" + HANGING_CLOTH + R"(
 const uint CLOTH = 4u;
 vec3 flutter(vec3 at, vec3 normal) {
   float along = dot(at, vec3(1.9, 0.7, 1.6));
@@ -111,6 +139,7 @@ out vec3 v_tangent;
 out float v_bitangentSign;
 out vec2 v_uv;
 out vec4 v_color;
+out vec3 v_masks;
 out vec3 v_bindAt;
 out vec3 v_bindNormal;
 out vec3 v_axisX;
@@ -150,8 +179,22 @@ void main() {
     }
   }
   if ((u_pbrMat[inst.meta.y].flags & CLOTH) != 0u) wp.xyz += flutter(wp.xyz, normalize(nm * a_normal.xyz));
+  vec3 facing = normalize(nm * a_normal.xyz);
+  if (a_color.x > 0.0) {
+    vec3 upright = inst.meta.x >= 0 ? u_bones[inst.meta.x + int(a_bones.x)][1].xyz : inst.row1.xyz;
+    vec3 drift = (inst.meta.w & DRIFTS) != 0 ? u_pbrExtra[(inst.meta.w >> 8) + DRIFT_ROW].xyz : vec3(0.0);
+    bool giant = (inst.meta.z & LOOMING_BODY) != 0;
+    float free = freeLength(a_color.x, upright), ripple = giant ? 0.35 : 3.0, step = giant ? 0.5 : 0.04;
+    vec3 moved = clothSway(wp.xyz, free, ripple, drift);
+    vec3 alongX = clothSway(wp.xyz + vec3(step, 0.0, 0.0), free, ripple, drift) - moved;
+    vec3 alongY = clothSway(wp.xyz - vec3(0.0, step, 0.0), free + step, ripple, drift) - moved;
+    vec3 alongZ = clothSway(wp.xyz + vec3(0.0, 0.0, step), free, ripple, drift) - moved;
+    facing = normalize(facing - vec3(dot(alongX, facing), -dot(alongY, facing), dot(alongZ, facing)) / step);
+    wp.xyz += moved;
+    prevWp.xyz += moved;
+  }
   v_world = wp.xyz;
-  v_normal = normalize(nm * a_normal.xyz);
+  v_normal = facing;
   vec3 tanDir = a_tangent.xyz;
   if (dot(tanDir, tanDir) < 1e-4) {
     vec3 up = abs(a_normal.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
@@ -161,6 +204,7 @@ void main() {
   v_bitangentSign = a_tangent.w < 0.0 ? -1.0 : 1.0;
   v_uv = a_uv;
   v_color = a_color;
+  v_masks = vec3(a_color.zw, a_misc.z / 255.0);
   v_bindAt = a_pos;
   v_bindNormal = a_normal.xyz;
   v_axisX = normalize(nm[0]);
@@ -301,6 +345,7 @@ in vec3 v_tangent;
 in float v_bitangentSign;
 in vec2 v_uv;
 in vec4 v_color;
+in vec3 v_masks;
 in vec3 v_bindAt;
 in vec3 v_bindNormal;
 in vec3 v_axisX;
@@ -386,7 +431,7 @@ void wearColossus(inout Surface s, vec3 masks) {
 }
 const float PAINT_MIP_BIAS = 4.0;
 const int LOOMING = 2, FOE = 4;
-const uint CLOTH = 4u, LAMP = 8u, EARTH = 16u;
+const uint CLOTH = 4u, LAMP = 8u, EARTH = 16u, WORN = 32u;
 const float TOWN_NORMAL_SHARE = 0.75;
 const float TOWN_ROUGHNESS_FLOOR = 0.62;
 
@@ -636,7 +681,7 @@ void main() {
 
   if (painted && mat.shadingModel != 3u) {
     s.N = facetNormal(N, v_world, style.facet);
-    if ((inst.meta.z & LOOMING) != 0) wearColossus(s, v_color.rgb);
+    if ((inst.meta.z & LOOMING) != 0 && (mat.flags & WORN) != 0u) wearColossus(s, v_masks);
     else wearFigure(s);
     vec3 paintedLight, paintedFill;
     shadePainted(s, v_world, 0.0, paintedLight, paintedFill);

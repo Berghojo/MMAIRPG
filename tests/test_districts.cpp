@@ -739,6 +739,34 @@ TEST("Koloss: seine Schlaege beschaedigen Bauwerke") {
     CHECK(arena.status().structureRevision > before);
 }
 
+TEST("Koloss: die Schneise eines Schlags laeuft vom Einschlag vom Titanen weg bis an die Reichweite") {
+    game::ColossalAttackDef attack;
+    attack.reach = 85, attack.wake = 22, attack.destruction = 130;
+    const game::Telegraph wake = game::wakeBeyond(attack, {0, 0}, {0, 30}, 18);
+    CHECK(wake.contains({0, 80}));
+    CHECK(wake.contains({20, 60}));
+    CHECK(!wake.contains({0, 10}));
+    CHECK(!wake.contains({30, 60}));
+    CHECK(!wake.contains({0, 90}));
+    attack.wake = 0;
+    CHECK_EQ(game::wakeBeyond(attack, {0, 0}, {0, 30}, 18).radius, 0.0f);
+}
+
+TEST("Koloss: jeder Titan kann alles einreissen, was seine Angriffe erreichen") {
+    for (const game::DistrictDef& def : shippedDistricts().districts) {
+        float farthest = 0;
+        bool ploughs = false, levels = false;
+        for (const game::ColossalAttackDef& a : def.colossus.attacks) {
+            if (a.pattern != game::ColossalPattern::Summon) CHECK(a.destruction > 0);
+            farthest = std::max(farthest, a.reach);
+            ploughs |= a.wake > 0, levels |= a.destruction >= 100;
+        }
+        CHECK(farthest >= 85.0f);
+        CHECK(ploughs);
+        CHECK(levels);
+    }
+}
+
 TEST("Koloss: der Zustand bleibt beim Verlassen und Wiederkommen erhalten") {
     Arena arena;
     arena.startEncounter();
