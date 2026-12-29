@@ -106,6 +106,38 @@ TEST("Titaneffekte: Einschlaege zeichnen etwas, bleiben endlich und vergehen") {
     });
 }
 
+TEST("Gegnereffekte: jede Fraktion hat Bilder fuer Kreis, Ring und Kegel, die vergehen") {
+    const std::vector<std::string> factions{"ashcoil", "blacksteam", "chronophage", "mirebound", "rustjack", "skybrass"};
+    for (const std::string& faction : factions) {
+        std::vector<std::string> problems;
+        const game::TitanLook look = game::loadFoeLook(game::resolveAssetDir("effects/enemies"), faction, problems);
+        expectNone(problems);
+        for (const char* shape : game::FOE_STRIKES) {
+            const game::StrikeLook* strike = look.find(shape);
+            CHECK(strike != nullptr);
+            if (!strike) continue;
+            CHECK(!strike->gather.empty());
+            game::StrikeArea area;
+            area.radius = 3;
+            CHECK(!shapesOf(strike->impact, look, area, 0.2f).empty());
+            CHECK(shapesOf(strike->impact, look, area, game::lastingSeconds(strike->impact) + 0.1f).empty());
+        }
+    }
+}
+
+TEST("Titaneffekte: brennender Rauch treibt nach aussen") {
+    game::EffectLayer cloud;
+    cloud.kind = EffectKind::Smoke, cloud.place = game::LayerPlace::Circle, cloud.count = 6, cloud.heat = 0.8f, cloud.drift = 0.5f;
+    cloud.size = {0.3f, 0.6f};
+    game::StrikeArea area;
+    const std::vector<EffectShape> early = shapesOf({cloud}, {}, area, 0.1f), late = shapesOf({cloud}, {}, area, 0.9f);
+    CHECK_EQ(early.size(), late.size());
+    for (size_t k = 0; k < std::min(early.size(), late.size()); ++k) {
+        CHECK_NEAR(early[k].span, -0.8f, 1e-4f);
+        CHECK(length(Vec2{late[k].pos.x, late[k].pos.z}) > length(Vec2{early[k].pos.x, early[k].pos.z}) + 0.5f);
+    }
+}
+
 TEST("Titaneffekte: ein Geschoss kommt genau im Augenblick des Einschlags an") {
     const Vec3 from{10, 60, -20}, to{-14, 2, 31};
     for (const game::CarrierWay way : {game::CarrierWay::Falls, game::CarrierWay::Thrown}) {

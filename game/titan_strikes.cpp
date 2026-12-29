@@ -17,8 +17,10 @@ constexpr float CARRIER_LIGHT_METRES = 9.0f, TRAIL_PER_SECOND = 45.0f;
 constexpr float CHIP_FALL = 13.0f, GLOW_FALL = 8.0f, DUST_FALL = 0.12f;
 
 Vec2 heading(float yaw) { return {std::sin(yaw), std::cos(yaw)}; }
+std::string carrierPath(const std::string& model) { return "models/" + model + ".glb"; }
+}
 
-StrikeArea areaOf(const Telegraph& t) {
+StrikeArea strikeAreaOf(const Telegraph& t) {
     StrikeArea a;
     a.form = t.shape == Telegraph::Ring ? StrikeArea::Ring : t.shape == Telegraph::Cone ? StrikeArea::Beam : StrikeArea::Disc;
     a.attack = t.attack, a.echo = t.echo;
@@ -29,9 +31,7 @@ StrikeArea areaOf(const Telegraph& t) {
     return a;
 }
 
-std::string carrierPath(const std::string& model) { return "models/" + model + ".glb"; }
-float seedOf(const StrikeArea& a) { return a.centre.x * 0.137f + a.centre.y * 0.071f + a.inner * 0.31f; }
-}
+float strikeSeed(const StrikeArea& a) { return a.centre.x * 0.137f + a.centre.y * 0.071f + a.inner * 0.31f; }
 
 void Game::prepareTitanLook(const ColossalDef& c) {
     if (strikeStage_.titan == c.id) return;
@@ -62,19 +62,19 @@ void Game::scatterStrikeSparks(const StrikeSparks& sparks, const TitanLook& look
         const float away = area.form == StrikeArea::Ring ? area.middle() : unit * float(fx_.range(0, 0.7));
         const Vec2 at = area.centre + out * away;
         const float force = sparks.speed * float(fx_.range(0.4, 1.0));
-        return std::pair{Vec3{at.x, sim_->floorAt(at) + 0.5f, at.y}, Vec3{out.x * force * spread, force * rise, out.y * force * spread}};
+        return std::pair{Vec3{at.x, sim_->floorAt(at) + 0.5f * sparks.size, at.y}, Vec3{out.x * force * spread, force * rise, out.y * force * spread}};
     };
     for (int k = 0; k < sparks.glowing && sparks_.size() < MOST_SPARKS; ++k) {
         const auto [at, way] = throwOne(1.0f, 0.7f);
-        sparks_.push_back({at, way, float(fx_.range(0.7, 1.6)), 0, float(fx_.range(0.07, 0.2)), look.ember * 0.35f, true, GLOW_FALL, 0.05f});
+        sparks_.push_back({at, way, float(fx_.range(0.7, 1.6)), 0, sparks.size * float(fx_.range(0.07, 0.2)), look.ember * 0.35f, true, GLOW_FALL, 0.05f});
     }
     for (int k = 0; k < sparks.chips && sparks_.size() < MOST_SPARKS; ++k) {
         const auto [at, way] = throwOne(1.1f, 0.6f);
-        sparks_.push_back({at, way, float(fx_.range(0.9, 1.8)), 0, float(fx_.range(0.12, 0.38)), Vec3{0.20f, 0.18f, 0.16f} * float(fx_.range(0.6, 1.3)), false, CHIP_FALL});
+        sparks_.push_back({at, way, float(fx_.range(0.9, 1.8)), 0, sparks.size * float(fx_.range(0.12, 0.38)), Vec3{0.20f, 0.18f, 0.16f} * float(fx_.range(0.6, 1.3)), false, CHIP_FALL});
     }
     for (int k = 0; k < sparks.dust && sparks_.size() < MOST_SPARKS; ++k) {
         const auto [at, way] = throwOne(0.18f, 0.55f);
-        sparks_.push_back({at, way, float(fx_.range(1.6, 3.4)), 0, float(fx_.range(0.9, 2.2)), (look.smoke + Vec3{0.42f, 0.38f, 0.33f}) * 0.5f, false, DUST_FALL});
+        sparks_.push_back({at, way, float(fx_.range(1.6, 3.4)), 0, sparks.size * float(fx_.range(0.9, 2.2)), (look.smoke + Vec3{0.42f, 0.38f, 0.33f}) * 0.5f, false, DUST_FALL});
     }
 }
 
@@ -98,7 +98,7 @@ void Game::showCarrier(const StrikeCarrier& carrier, const StrikeArea& area, Vec
     if (carrier.way == CarrierWay::None || area.lasting() || area.left > carrier.lead || area.echo > 0) return;
     const Vec3 to{area.centre.x, sim_->floorAt(area.centre), area.centre.y}, at = carrierAt(carrier, from, to, area.left);
     submitModel(carrierPath(carrier.model),
-                Mat4::translate(at) * Mat4::rotate(Quat::axisAngle(normalize(Vec3{1, 0.5f, 0.3f}), (carrier.lead - area.left) * carrier.spin + seedOf(area))) * Mat4::scale({carrier.scale, carrier.scale, carrier.scale}), carrier.scale,
+                Mat4::translate(at) * Mat4::rotate(Quat::axisAngle(normalize(Vec3{1, 0.5f, 0.3f}), (carrier.lead - area.left) * carrier.spin + strikeSeed(area))) * Mat4::scale({carrier.scale, carrier.scale, carrier.scale}), carrier.scale,
                 PBR_LOOMING);
     const TitanLook& look = strikeStage_.look;
     if (carrier.glows) renderer_->dynamicLights.push_back({at, CARRIER_LIGHT_METRES, look.ember * 1.6f, 0.0f});
@@ -151,7 +151,7 @@ void Game::showStanding(const StrikeLook& strike, const StrikeArea& area) {
     if (!area.stands()) return;
     LayerMoment now;
     now.age = area.whole - area.left - area.arming;
-    now.seed = area.form == StrikeArea::Beam ? float(area.attack) : seedOf(area);
+    now.seed = area.form == StrikeArea::Beam ? float(area.attack) : strikeSeed(area);
     now.strength = std::clamp(std::min(now.age, area.left) / STANDING_FADE, 0.0f, 1.0f);
     now.standing = true;
     for (const EffectLayer& layer : strike.standing) {
@@ -165,7 +165,7 @@ void Game::showTitanStrikes(const ColossalDef& c, const ColossalFight& fight, fl
     StrikeStage& stage = strikeStage_;
     stage.areas.clear();
     for (const Telegraph& t : sim_->telegraphs())
-        if (t.owner == fight.body && t.attack >= 0) stage.areas.push_back(areaOf(t));
+        if (t.owner == fight.body && t.attack >= 0) stage.areas.push_back(strikeAreaOf(t));
     for (const StrikeArea& area : stage.watch.landed(stage.areas)) landStrike(c, area);
     if (drama_.level() != DramaLevel::Off) showGathering(c, fight);
     const auto near = [&](const StrikeArea& area) { return length(area.centre - Vec2{camera_.eye.x, camera_.eye.z}) < SEEN_METRES + area.radius; };
@@ -179,7 +179,7 @@ void Game::showTitanStrikes(const ColossalDef& c, const ColossalFight& fight, fl
         landed.age += dt;
         if (!near(landed.area) || renderer_->effects.size() > MOST_TITAN_SHAPES) continue;
         LayerMoment now;
-        now.age = landed.age, now.seed = seedOf(landed.area), now.strength = landed.area.echo > 0 ? 0.6f : 1.0f;
+        now.age = landed.age, now.seed = strikeSeed(landed.area), now.strength = landed.area.echo > 0 ? 0.6f : 1.0f;
         for (size_t k = 0; k < landed.look->impact.size(); ++k)
             appendLayer(landed.look->impact[k], stage.look, landed.spots[k].data(), int(landed.spots[k].size()), unitOf(landed.look->impact[k], landed.area), now, renderer_->effects);
     }

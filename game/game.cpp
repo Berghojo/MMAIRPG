@@ -3207,6 +3207,7 @@ void Game::render(float dt) {
         addLightsDemo(cam);
         if (!sim_->run().active) addTelegraphMarkers();
         addEnemies();
+        showFoeStrikes(dt);
         addGroundMarks();
         submitEventProps();
         submitDistrict(dt);

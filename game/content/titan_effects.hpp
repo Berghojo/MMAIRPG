@@ -15,7 +15,8 @@ struct Span {
 };
 
 enum class LayerPlace : uint8_t { Middle, Circle, Area, Beam, Rim };
-enum class LayerTone : uint8_t { Main, Ember, Smoke };
+enum class LayerTone : uint8_t { Main, Ember, Smoke, Dust };
+constexpr mm::Vec3 STREET_DUST{0.46f, 0.41f, 0.35f};
 
 struct EffectLayer {
     mm::EffectKind kind = mm::EffectKind::Orb;
@@ -23,7 +24,7 @@ struct EffectLayer {
     LayerPlace place = LayerPlace::Middle;
     LayerTone tone = LayerTone::Main;
     int count = 1;
-    float reach = 0.7f, gap = 0, lift = 0, climb = 0, lean = 0, delay = 0, period = 0, alpha = 1, turns = 1;
+    float reach = 0.7f, gap = 0, lift = 0, climb = 0, lean = 0, delay = 0, period = 0, alpha = 1, turns = 1, drift = 0, heat = 0;
     Span size, height, time{0, 1};
 };
 
@@ -38,7 +39,7 @@ struct StrikeCarrier {
 
 struct StrikeSparks {
     int glowing = 0, chips = 0, dust = 0;
-    float speed = 10;
+    float speed = 10, size = 1;
 };
 
 struct StrikeLook {
@@ -53,11 +54,13 @@ struct TitanLook {
     mm::Vec3 main{1, 1, 1}, ember{1, 1, 1}, smoke{0.4f, 0.4f, 0.4f};
     std::vector<StrikeLook> strikes;
     const StrikeLook* find(const std::string& attack) const;
-    const mm::Vec3& tone(LayerTone tone) const { return tone == LayerTone::Main ? main : tone == LayerTone::Ember ? ember : smoke; }
+    const mm::Vec3& tone(LayerTone tone) const { return tone == LayerTone::Main ? main : tone == LayerTone::Ember ? ember : tone == LayerTone::Dust ? STREET_DUST : smoke; }
 };
 
 TitanLook readTitanLook(const mm::JsonVal& root, const std::string& where, const ColossalDef& titan, std::vector<std::string>& problems);
 TitanLook loadTitanLook(const std::string& directory, const ColossalDef& titan, std::vector<std::string>& problems);
+TitanLook loadFoeLook(const std::string& directory, const std::string& faction, std::vector<std::string>& problems);
+constexpr const char* FOE_STRIKES[] = {"kreis", "ring", "kegel"};
 StrikeSparks readStrikeSparks(const JsonReader& r);
 bool readEffectLayers(const mm::JsonVal* list, mm::Element element, const std::string& where, std::vector<EffectLayer>& out, std::vector<std::string>& problems);
 

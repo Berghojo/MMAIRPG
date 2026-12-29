@@ -123,18 +123,17 @@ void Game::scatterZoneMotes(const AbilityZone& z, float dt) {
     const SkillDef& sk = abilityDef(z.ability, z.build);
     const ZoneDef& def = zoneDef(sk, z.part);
     const float reach = def.reachAt(z.time);
-    const Vec3 mistTint{0.82f, 0.90f, 0.96f};
+    const Vec3 mistTint{0.82f, 0.90f, 0.96f}, GRIT{0.22f, 0.19f, 0.16f};
     if (z.kind == ZoneKind::Vortex) {
-        // High-speed wind-shear streaks + fine mist pulled along a logarithmic inward spiral into the vortex eye
-        for (int k = motesDue(110.0f, dt); k > 0; --k) {
+        for (int k = motesDue(70.0f, dt); k > 0; --k) {
             const float angle = float(fx_.range(0, 2 * PI)), r = reach * float(fx_.range(0.32, 1.02));
             const Vec3 radial{std::sin(angle), 0.0f, std::cos(angle)}, tangent{radial.z, 0.0f, -radial.x};
             const Vec3 pos = z.pos + radial * r + Vec3{0, float(fx_.range(0.15, 1.15)), 0};
             const float pull = float(fx_.range(6.5, 11.5)), swirl = float(fx_.range(4.5, 8.5));
             const Vec3 vel = radial * (-pull) + tangent * swirl + Vec3{0, float(fx_.range(0.8, 2.4)), 0};
-            addMote({pos, vel, float(fx_.range(0.24, 0.48)), 0, float(fx_.range(0.014, 0.032)), mistTint * float(fx_.range(0.9, 1.5)), true, -1.6f, 0.09f, false});
+            addMote({pos, vel, float(fx_.range(0.24, 0.48)), 0, float(fx_.range(0.02, 0.05)), GRIT * float(fx_.range(0.6, 1.4)), false, -1.6f, 0.05f, false});
         }
-        for (int k = motesDue(26.0f, dt); k > 0; --k) {
+        for (int k = motesDue(12.0f, dt); k > 0; --k) {
             const float angle = float(fx_.range(0, 2 * PI)), r = reach * float(fx_.range(0.12, 0.55));
             const Vec3 radial{std::sin(angle), 0.0f, std::cos(angle)}, tangent{radial.z, 0.0f, -radial.x};
             const Vec3 pos = z.pos + radial * r + Vec3{0, float(fx_.range(0.2, 1.6)), 0};

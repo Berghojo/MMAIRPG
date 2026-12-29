@@ -172,6 +172,8 @@ EffectPalette bridgePalette(const SkillDef& def, int bridge) {
 
 float stableSeed(int index, int cycle = 0);
 void flameRing(Brush& b, int count, float radius, float height, float age, float alpha, float seconds);
+constexpr float MAELSTROM_HEIGHT = 5.2f;
+constexpr Vec3 MAELSTROM_DIRT{0.27f, 0.24f, 0.21f}, MAELSTROM_GREY{0.42f, 0.42f, 0.43f}, MAELSTROM_STEAM{0.70f, 0.74f, 0.78f};
 void steamPuff(Brush& b, Vec3 at, float size, float age, float alpha, float seed);
 
 void appendSingleThemeExtension(const SkillDef& def, int themeIdx, float weight, const EffectAnchor& anchor, float progress, std::vector<EffectShape>& out) {
@@ -428,6 +430,40 @@ void steamPuff(Brush& b, Vec3 at, float size, float age, float alpha, float seed
     puff.color = mixed(b.palette.tone, {0.92f, 0.96f, 1.0f}, 0.8f);
     puff.alpha = std::clamp(alpha, 0.0f, 1.0f);
     puff.seed = std::fmod(std::abs(seed), 1.0f);
+}
+
+struct MaelstromPuff {
+    float turn = 0, away = 0, lift = 0, size = 0;
+    Vec3 tone;
+};
+
+/** Dirt and steam dragged along the floor towards the eye. */
+MaelstromPuff draggedAlongFloor(float reach, float own, float start, float time) {
+    const float left = 1.0f - own;
+    return {start - 3.6f * own * own - time * 0.7f, reach * (0.2f + 0.85f * left), 0.25f + 0.5f * own, reach * (0.13f + 0.09f * left), mixed(MAELSTROM_DIRT, MAELSTROM_GREY, own)};
+}
+
+/** The leaning column that carries everything up and opens at the top. */
+MaelstromPuff carriedUpwards(float reach, float own, float start, float time) {
+    const float open = 0.1f + 0.3f * own * own;
+    return {start - 5.0f * own - time * 1.9f, reach * open, MAELSTROM_HEIGHT * own, reach * (0.11f + 0.13f * own), mixed(MAELSTROM_GREY, MAELSTROM_STEAM, own)};
+}
+
+void appendSteamMaelstrom(Brush& b, float reach, float time, float shown) {
+    constexpr int ON_FLOOR = 16, IN_COLUMN = 18;
+    constexpr float FLOOR_PACE = 0.62f, COLUMN_PACE = 0.8f;
+    const auto layer = [&](int puffs, float pace, float strength, int family, auto&& place) {
+        for (int k = 0; k < puffs; ++k) {
+            const float phase = time * pace + float(k) * 0.618034f, own = std::fmod(phase, 1.0f);
+            const MaelstromPuff puff = place(reach, own, TURN * float(k) / float(puffs), time);
+            EffectShape& s = b.add(EffectKind::Smoke, around(puff.turn, puff.away, puff.lift), puff.size, 0.1f + 0.5f * own);
+            s.color = puff.tone;
+            s.alpha = std::clamp(strength * shown * std::sin(PI * std::clamp(own, 0.02f, 0.98f)), 0.0f, 1.0f);
+            s.seed = stableSeed(k + family, int(std::floor(phase)));
+        }
+    };
+    layer(ON_FLOOR, FLOOR_PACE, 0.8f, 29, draggedAlongFloor);
+    layer(IN_COLUMN, COLUMN_PACE, 0.9f, 61, carriedUpwards);
 }
 
 /** A push of the steam path: billowing volumetric steam rolling outwards, plus wind-shear ring and exhaust jets on standalone bursts. */
@@ -1947,53 +1983,7 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
         }
         case ZoneKind::Vortex: {
             if (cls == ClassId::Ronin || cls == ClassId::Klinge) {
-                constexpr int PUFFS = 10, STREAKS = 6;
-                const float reach = std::max(def.radius, 2.0f);
-                const float tPos = std::max(zone.time, 0.0f);
-                const Vec3 steamTone{0.76f, 0.86f, 0.94f}, steamHot{0.96f, 0.99f, 1.0f};
-                // Twin staggered slow inward-collapsing suction rings (never strobing at tick rate)
-                for (int k = 0; k < 2; ++k) {
-                    const float inward = 1.0f - std::fmod(tPos * 0.92f + 0.5f * float(k), 1.0f);
-                    b.add(EffectKind::Shockwave, {}, reach, inward).alpha = std::clamp(0.62f * shown, 0.0f, 1.0f);
-                }
-                // Nested flaring cyclone funnels: roaring inner eye + sweeping outer suction skirt
-                EffectShape& coreFunnel = steady(EffectKind::Spiral, 1.15f, 0.88f);
-                coreFunnel.height = 3.4f, coreFunnel.span = -2.6f, coreFunnel.color = steamTone, coreFunnel.accent = steamHot;
-                EffectShape& outerFunnel = steady(EffectKind::Spiral, std::clamp(reach * 0.42f, 1.4f, 3.4f), 0.52f);
-                outerFunnel.height = 2.6f, outerFunnel.span = -1.7f, outerFunnel.color = steamTone, outerFunnel.accent = steamHot, outerFunnel.seed = 0.43f;
-                // Three sweeping wind-shear crescents orbiting the cyclone eye at staggered heights
-                for (int k = 0; k < 3; ++k) {
-                    const float rad = std::clamp(reach * (0.26f + 0.24f * float(k)), 0.8f, 24.0f);
-                    EffectShape& blade = b.slash(rad, 2.3f, 0.14f * float(k - 1), 0.62f + 0.62f * float(k), 0.34f);
-                    blade.yaw = tPos * (5.2f - 1.1f * float(k)) + TURN * float(k) / 3.0f;
-                    blade.color = steamTone, blade.accent = steamHot;
-                    blade.alpha = std::clamp((0.68f - 0.12f * float(k)) * shown, 0.0f, 1.0f);
-                }
-                // Six high-speed inward-spiraling suction air-streams racing from perimeter into the eye
-                for (int k = 0; k < STREAKS; ++k) {
-                    const float phase = tPos * 1.15f + float(k) / float(STREAKS);
-                    const float own = std::fmod(phase, 1.0f), left = 1.0f - own;
-                    const float r = reach * (0.16f + 0.82f * left * left);
-                    const float angle = TURN * float(k) / float(STREAKS) + 3.4f * own + tPos * 1.2f;
-                    const float lift = 0.22f + 1.65f * own * own;
-                    EffectShape& stream = b.add(EffectKind::Streak, around(angle, r, lift), 0.075f * (0.55f + 0.45f * left), std::clamp(0.15f + 0.7f * own, 0.0f, 1.0f));
-                    stream.yaw = angle + PI * 0.68f;  // spiral-inward tangent pointing toward the eye
-                    stream.height = std::clamp(1.2f + 1.8f * left, 0.6f, 4.0f);
-                    stream.color = steamTone, stream.accent = steamHot;
-                    stream.alpha = std::clamp(0.75f * shown * std::sin(PI * std::clamp(own, 0.02f, 0.98f)), 0.0f, 1.0f);
-                }
-                // Ten sunlit 3D volumetric steam billows spiraling faster as they tighten into the funnel
-                for (int k = 0; k < PUFFS; ++k) {
-                    const float phase = tPos * 0.72f + float(k) * 0.618f;
-                    const float own = std::fmod(phase, 1.0f), left = 1.0f - own;
-                    const int cycle = int(std::floor(phase));
-                    const float swirl = TURN * float(k) / float(PUFFS) + 4.4f * own * (0.45f + 0.55f * own) + tPos * 0.85f;
-                    const float r = reach * (0.12f + 0.84f * left);
-                    const float lift = 0.25f + 2.35f * own * own;
-                    const float puffSize = 0.58f + 0.78f * left;
-                    const float puffAlpha = 0.84f * shown * std::sin(PI * std::clamp(own, 0.02f, 0.98f));
-                    steamPuff(b, around(swirl, r, lift), puffSize, own, puffAlpha, stableSeed(k + 29, cycle));
-                }
+                appendSteamMaelstrom(b, std::max(def.radius, 2.0f), std::max(zone.time, 0.0f), shown);
                 break;
             }
             steady(b.seal, def.radius * 0.58f, 0.48f);

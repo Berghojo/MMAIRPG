@@ -3569,7 +3569,7 @@ TEST("Feldscher: jeder Pfad hat sein eigenes Element und seine eigene Farbe") {
     }
 }
 
-TEST("Ronin: Dampfpfad nutzt Dampf-Element, Dampfsog baut Zyklon ohne Flacker-Seeds") {
+TEST("Ronin: Dampfpfad nutzt Dampf-Element, Dampfsog ist dichter, dunkler Dampf ohne Baender und Ringe") {
     const SkillDef& steam = game::abilityDef(AbilityId::SkySeal, game::AbilityBuild{}.with(FLOW, 3));
     const SkillDef& heat = game::abilityDef(AbilityId::SkySeal, game::AbilityBuild{}.with(EMBER, 3));
     const SkillDef& cold = game::abilityDef(AbilityId::SkySeal, game::AbilityBuild{}.with(OATH, 3));
@@ -3589,24 +3589,27 @@ TEST("Ronin: Dampfpfad nutzt Dampf-Element, Dampfsog baut Zyklon ohne Flacker-Se
     vortex.time = 0.27f;
     game::appendZoneEffect(vortex, {}, frameB);
 
-    int funnels = 0, streaks = 0, slashes = 0;
+    int drawnLines = 0;
+    float darkest = 1, highest = 0;
     std::vector<float> seedsA, seedsB;
     for (const EffectShape& s : frameA) {
-        if (s.kind == EffectKind::Spiral && s.span < 0.0f) ++funnels;
-        if (s.kind == EffectKind::Streak) ++streaks;
-        if (s.kind == EffectKind::Slash) ++slashes;
-        if (s.kind == EffectKind::Smoke) seedsA.push_back(s.seed);
+        if (s.kind == EffectKind::Spiral || s.kind == EffectKind::Streak || s.kind == EffectKind::Slash || s.kind == EffectKind::Shockwave) ++drawnLines;
+        if (s.kind != EffectKind::Smoke) continue;
+        seedsA.push_back(s.seed);
+        darkest = std::min(darkest, s.color.y);
+        highest = std::max(highest, s.pos.y);
     }
     for (const EffectShape& s : frameB)
         if (s.kind == EffectKind::Smoke) seedsB.push_back(s.seed);
-    CHECK(funnels >= 2);
-    CHECK(streaks >= 4);
-    CHECK(slashes >= 2);
+    CHECK_EQ(drawnLines, 0);
+    CHECK(seedsA.size() >= 24);
+    CHECK(darkest < 0.35f);
+    CHECK(highest > 3.0f);
     CHECK_EQ(seedsA.size(), seedsB.size());
     int stable = 0;
     for (size_t i = 0; i < seedsA.size(); ++i)
         if (std::abs(seedsA[i] - seedsB[i]) < 1e-4f) ++stable;
-    CHECK(stable >= int(seedsA.size()) - 1);
+    CHECK(stable >= int(seedsA.size()) - 3);
 }
 
 TEST("Ronin: Susanoo oeffnet beide Arme symmetrisch und Kesselrad dreht den Koerper") {

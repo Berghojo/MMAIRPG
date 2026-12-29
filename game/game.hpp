@@ -158,6 +158,9 @@ struct GameOptions {
 class Crowd;  // NPC
 class Minimap;  // MINIMAP
 
+StrikeArea strikeAreaOf(const Telegraph& telegraph);
+float strikeSeed(const StrikeArea& area);
+
 /** Client: input -> simulation -> animation -> renderer -> HUD. */
 class Game {
 public:
@@ -476,6 +479,10 @@ private:
     void addGroundMarks();
     void addEnemyPreview();
     void updateEnemyEffects();
+    void loadFoeLooks();
+    void showFoeStrikes(float dt);
+    void landFoeStrike(const StrikeArea& area);
+    void showFoeGathering(const StrikeLook& strike, const TitanLook& look, const Actor& foe, float share);
     void curseEffects();
     void collectRewards(float dt);
     const Actor* focusedTarget() const;
@@ -623,6 +630,21 @@ private:
         std::vector<Landed> landed;
     };
     StrikeStage strikeStage_;
+    struct FoeStage {
+        struct Landed {
+            size_t faction = 0;
+            const StrikeLook* look = nullptr;
+            StrikeArea area;
+            std::vector<std::vector<StrikeSpot>> spots;
+            float age = 0;
+        };
+        std::vector<TitanLook> looks;
+        StrikeWatch watch;
+        std::vector<StrikeArea> areas;
+        std::vector<StrikeSpot> spots;
+        std::vector<Landed> landed;
+    };
+    FoeStage foeStage_;
     struct EntranceStage {
         struct Begun {
             const EntranceMoment* moment = nullptr;

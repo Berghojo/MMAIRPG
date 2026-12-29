@@ -55,7 +55,7 @@ struct EffectShape {
     Vec3 accent{1, 1, 1};
     float age = 0;     // 0 appears .. 1 gone
     float height = 1;  // Dome, Pillar, Spiral, Ghost: metres; Streak: length; Slash: tilt in radians; Brush: angle of the middle
-    float span = 2;    // Slash, Brush: radians swept (sign = direction); Spiral: turns (negative = flaring cyclone funnel); GroundRune: SealMotif; Orbit, Element: Element, + CLOSED_RIBBON for a whole ring
+    float span = 2;    // Slash, Brush: radians swept (sign = direction); Spiral: turns (negative = flaring cyclone funnel); GroundRune: SealMotif; Orbit, Element: Element, + CLOSED_RIBBON for a whole ring; Smoke: negative = burning inside, -1 = a fireball that cools to smoke
     float seed = 0;
 };
 constexpr float CLOSED_RIBBON = 16;

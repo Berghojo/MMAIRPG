@@ -1046,7 +1046,7 @@ TEST("Koloss: vorauslaufen und am naechsten Halt die Schilde brechen gilt nicht 
     arena.run(3.0f);
     arena.stand(arena.sim->colossalStop().field);
     const game::ObjectiveGuide guide = game::guideThroughTitanFight(*arena.sim, arena.sim->player());
-    CHECK(guide.instruction.find("Lauf voraus") == 0);
+    CHECK(guide.instruction.starts_with("Lauf voraus"));
     CHECK(guide.instruction.find(arena.sim->colossalStop().name) != std::string::npos);
     arena.holdGround(2.0f);
     CHECK_NEAR(arena.status().encounter.deserted, 0.0f, 1e-3f);
@@ -1064,13 +1064,13 @@ TEST("Koloss: der Hinweis nennt Schilde, dann den Titanen, beim Ritual das Gerae
     for (const int id : std::vector<int>(arena.sim->colossus().parts))
         if (id) arena.fell(id);
     arena.holdGround(1.0f);
-    CHECK(hint().find("Er kniet") == 0);
+    CHECK(hint().starts_with("Er kniet"));
     for (int s = 0; s < 90 && arena.sim->colossus().channel <= 0; ++s) {
         arena.world.encounter(HERE).route.halt = 60.0f;
         arena.holdGround(1.0f);
     }
     CHECK(arena.sim->colossus().channel > 0);
-    CHECK(hint().find("Unterbrich das Ritual") == 0 || hint().find("Druecke E") == 0);
+    CHECK(hint().starts_with("Unterbrich das Ritual") || hint().starts_with("Druecke E"));
 }
 
 TEST("Koloss: markiert ist nur, was sich gerade angreifen laesst") {
