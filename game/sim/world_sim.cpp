@@ -1359,7 +1359,7 @@ void WorldSim::update(float dt, const PlayerInput& in) {
         } else if (run_.active) {
             tryPurge(p);
         } else {
-            if (!turnValve(p)) useDevice(p);
+            if (!handleEvent(p)) useDevice(p);
         }
     }
     if (in.jump && !run_.active && p.alive() && !p.anim.airborne && !ropeInReach(p)) cheerJump(p);

@@ -151,6 +151,21 @@ vec4 blessed(vec2 at, float r, float R, float inside, float edge, float depthIn)
   float light = 0.95 * edge + inside * (0.45 * petals + 0.3 * ripple + 0.16 * mist + 0.1 * fill + 0.35 * smoothstep(0.03, 0.0, abs(depthIn - 0.18)));
   return vec4(u_m2.rgb * light, inside * (0.12 + 0.2 * edge));
 }
+vec4 workplace(vec2 at, float r, float R) {
+  const float BAND = 0.62, LINE = 0.055, TICKS = 72.0;
+  float soft = clamp(fwidth(r), 0.01, 0.25), inward = R - r;
+  float outer = smoothstep(LINE + soft, LINE, abs(inward - LINE)), inner = smoothstep(LINE * 0.6 + soft, LINE * 0.6, abs(inward - BAND));
+  float share = fract(atan(at.x, at.y) / 6.2831853 + 1.0);
+  float between = smoothstep(-soft, soft, inward) * smoothstep(BAND + soft, BAND - soft, inward);
+  float tick = smoothstep(0.62, 0.5, abs(fract(share * TICKS) - 0.5) * 2.0);
+  float filled = step(share, u_m2.w) * between;
+  float head = smoothstep(0.012, 0.0, abs(share - u_m2.w)) * between * step(0.001, u_m2.w);
+  float quarter = smoothstep(0.985, 1.0, abs(cos(share * 12.5663706))) * smoothstep(1.5 + soft, 1.5, inward) * step(BAND, inward);
+  float sheen = 0.10 * smoothstep(0.45 * R, 0.0, inward) * step(0.0, inward) * (0.8 + 0.2 * sin(u_time * 1.6));
+  float light = 0.85 * outer + 0.5 * inner + between * 0.10 * tick + filled * (0.55 + 0.35 * tick) + 1.2 * head + 0.6 * quarter + sheen;
+  float dark = max(max(0.55 * outer, 0.45 * inner), max(0.42 * between, 0.4 * quarter));
+  return vec4(u_m2.rgb * light * 1.6, dark);
+}
 vec4 threatening(vec2 at, float r, float R, float k, float inside, float edge, float depthIn, float run) {
   float ragged = (paintNoise(at * 2.3) - 0.5) * 0.05;
   float ahead = u_m2.w - (k + ragged * step(k, 0.97));
@@ -177,6 +192,10 @@ void main() {
   float ang = abs(mod(atan(v_local.x, v_local.y) - u_m1.w + 3.14159265, 6.2831853) - 3.14159265);
   float px = min(fwidth(r) * 1.5, 0.3);
   if (ground.y < u_m0.y - markerHalfHeight(R) || ground.y > u_m0.y + 0.5 * markerHalfHeight(R) || abs(facing.y) < LOWEST_FACING_UP * length(facing)) discard;
+  if (u_pattern > 7.5) {
+    o_color = workplace(v_local, r, R);
+    return;
+  }
   if (u_pattern > 5.5 && u_pattern < 6.5) {
     o_color = outlined(v_local, r, R);
     return;

@@ -194,6 +194,7 @@ add_library(mm_game_logic STATIC
   game/content/titan_motion.cpp
   game/content/titan_acting.cpp
   game/content/titan_effects.cpp
+  game/content/event_props.cpp
   game/content/titan_entrance.cpp
   game/sim/bots.cpp game/sim/footing.cpp
   game/ui/controls.cpp
@@ -290,7 +291,7 @@ if(MM_BUILD_CLIENT)
     target_link_libraries(mm_miniaudio PUBLIC Threads::Threads)
   endif()
 
-  add_executable(mmairpg game/main.cpp game/game.cpp game/audio_view.cpp game/world_sounds_view.cpp game/impact_view.cpp game/speech_view.cpp game/battle_speech.cpp game/atmosphere.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/action_bar.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/ui/loading_screen.cpp game/developer_view.cpp game/dungeon_view.cpp game/walker_view.cpp game/enemy_view.cpp game/enemy_hud.cpp game/enemy_scene.cpp game/event_view.cpp game/raid_boss_view.cpp game/hero_view.cpp game/appearance_view.cpp game/evolution_view.cpp game/crowd.cpp game/civilian_view.cpp game/ally_view.cpp game/battle_view.cpp game/battle_motes.cpp game/civilian_showcase.cpp game/minimap.cpp game/ui/brass_kit.cpp game/district_view.cpp game/titan_view.cpp game/titan_strikes.cpp game/foe_strikes.cpp game/titan_entrance_view.cpp game/street_goods_view.cpp game/district_hud.cpp game/legendary_view.cpp
+  add_executable(mmairpg game/main.cpp game/game.cpp game/audio_view.cpp game/world_sounds_view.cpp game/impact_view.cpp game/speech_view.cpp game/battle_speech.cpp game/atmosphere.cpp game/projectile_models.cpp game/pbr_assets.cpp game/world_stream.cpp game/hud.cpp game/action_bar.cpp game/raid_hud.cpp game/ui/hud_kit.cpp game/ui/loading_screen.cpp game/developer_view.cpp game/dungeon_view.cpp game/walker_view.cpp game/enemy_view.cpp game/enemy_hud.cpp game/enemy_scene.cpp game/event_view.cpp game/event_scene.cpp game/raid_boss_view.cpp game/hero_view.cpp game/appearance_view.cpp game/evolution_view.cpp game/crowd.cpp game/civilian_view.cpp game/ally_view.cpp game/battle_view.cpp game/battle_motes.cpp game/civilian_showcase.cpp game/minimap.cpp game/ui/brass_kit.cpp game/district_view.cpp game/titan_view.cpp game/titan_strikes.cpp game/foe_strikes.cpp game/titan_entrance_view.cpp game/street_goods_view.cpp game/district_hud.cpp game/legendary_view.cpp
                engine/audio/device.cpp)
   target_link_libraries(mmairpg PRIVATE mm_gfx mm_game_logic mm_miniaudio)
   target_compile_definitions(mmairpg PRIVATE MM_AUDIO_DIR="${MM_ASSETS}/audio" MM_MUSIC_DIR="${MM_ASSETS}/music"

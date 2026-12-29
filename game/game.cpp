@@ -3209,7 +3209,7 @@ void Game::render(float dt) {
         addEnemies();
         showFoeStrikes(dt);
         addGroundMarks();
-        submitEventProps();
+        showEvents(dt);
         submitDistrict(dt);
         submitStreetGoods();
         addTownLife(dt);

@@ -1,5 +1,7 @@
 #pragma once
 #include <cmath>
+#include <fstream>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -135,5 +137,13 @@ private:
     std::string where_;
     std::vector<std::string>& problems_;
 };
+
+inline bool readJsonFile(const std::string& path, mm::JsonVal& root, std::vector<std::string>& problems) {
+    std::ifstream file(path, std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(file)), {});
+    if (!text.empty() && mm::parseJson(text, root)) return true;
+    problems.push_back(path + ": nicht lesbar");
+    return false;
+}
 
 }

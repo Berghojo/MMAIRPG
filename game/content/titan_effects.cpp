@@ -106,13 +106,6 @@ StrikeLook readStrikeLayers(const JsonVal& value, const std::string& name, Eleme
     return strike;
 }
 
-bool readJsonFile(const std::string& path, JsonVal& root, std::vector<std::string>& problems) {
-    std::ifstream file(path, std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(file)), {});
-    if (!text.empty() && parseJson(text, root)) return true;
-    problems.push_back(path + ": nicht lesbar");
-    return false;
-}
 }
 
 StrikeSparks readStrikeSparks(const JsonReader& r) {

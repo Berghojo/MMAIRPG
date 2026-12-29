@@ -37,7 +37,7 @@ constexpr int ARRIVALS_PER_STEP = 1;
 constexpr float ESCORT_SPEED = 1.6f;
 constexpr float PICK_UP_REACH = 1.6f, FLEE_RANGE = 6.0f, FLEE_LEASH = 18.0f;
 constexpr float WORK_HELPER_SHARE = 0.5f;
-constexpr float DROP_OFF_REACH = 3.5f, CARRY_HEIGHT_BEHIND = 0.6f;
+constexpr float CARRY_HEIGHT_BEHIND = 0.6f;
 constexpr float HAZARD_RANGE = 26.0f, HAZARD_SPREAD = 3.0f;
 constexpr float CONTRIBUTION_PER_EVENT = 30.0f;
 constexpr float DISTRICT_ANNOUNCE_SECONDS = 2.0f;
@@ -46,6 +46,7 @@ constexpr float ZONE_RETRY = 6.0f, TRAVEL_TIME = 45.0f;
 constexpr std::array<float, size_t(EncounterZone::Count)> FIRST_ZONE_EVENTS{6.0f, 16.0f, 30.0f};
 constexpr float HERO_REST = 20.0f, NEAR_ENOUGH = 60.0f;
 constexpr float TRIAL_SECONDS = 160.0f;
+constexpr float HELPING_HAND = 2.0f;
 constexpr float DEED = 8.0f, KILL = 4.0f, STEADY = 1.0f, PARTIAL_REWARD = 0.5f;
 constexpr float REFORM_SOON = 2.0f;
 constexpr float OVERRUN_RANGE = 45.0f;
@@ -459,7 +460,7 @@ void WorldSim::updateCollect(WorldEvent& e, float dt) {
         if (!chaser) continue;
         const Vec2 away = e.items[i] - flatOf(chaser->anim.pos);
         const float distance = length(away);
-        if (distance < PICK_UP_REACH) {
+        if (distance < PICK_UP_REACH && (flee > 0 || chaser->bot)) {
             e.turned[i] = 1;
             contribute(e, chaser->id, ContributionKind::Interaction, DEED);
             continue;
@@ -482,11 +483,12 @@ bool WorldSim::raidersWithin(const WorldEvent& e, Vec2 at, float range) const {
     });
 }
 
+float WorldSim::paceWithin(const WorldEvent& e, Vec2 at, float radius) const { return raidersWithin(e, at, radius) ? CONTESTED_PACE : 1.0f; }
+
 void WorldSim::updateHold(WorldEvent& e, float dt) {
     const Vec2 post = eventFocus(e);
     if (partyMembersNear(post, HOLD_RADIUS) == 0) return;
-    if (raidersWithin(e, post, HOLD_RADIUS)) return;
-    e.count += dt;
+    e.count += dt * paceWithin(e, post, HOLD_RADIUS);
     e.presence = std::max(e.presence, std::min(e.count, PRESENCE_FOR_REWARD));
     for (const Actor& a : actors_)
         if (partyMember(a) && a.alive() && length(flatOf(a.anim.pos) - post) < HOLD_RADIUS) contribute(e, a.id, ContributionKind::Objective, STEADY * dt);
@@ -497,24 +499,39 @@ int WorldSim::easedObjectives(const EventDef& def) const {
     return std::max(0, districts_->status(map_->id).flag(def.easedBy));
 }
 
-void WorldSim::updateWork(WorldEvent& e, float dt) {
-    const EventDef& def = eventDefs_->events[size_t(e.def)];
-    const EventStage& stage = def.stages[size_t(e.stage)];
-    const float reach = stage.reach > 0 ? stage.reach : WORK_REACH;
+/** Circles overlap where work lies close together; everybody works on the nearest piece only. */
+std::optional<size_t> WorldSim::workPlaceOf(const WorldEvent& e, const Actor& a) const {
+    const float reach = workReach(eventDefs_->events[size_t(e.def)].stages[size_t(e.stage)]);
+    std::optional<size_t> best;
+    float nearest = reach;
     for (size_t i = 0; i < e.work.size(); ++i) {
-        if (e.turned[i]) continue;
-        e.items[i] = clearOfFeet(e.items[i]);
-        const int hands = partyMembersNear(e.items[i], reach);
-        if (hands == 0 || raidersWithin(e, e.items[i], std::max(reach, WORK_THREAT_RANGE))) continue;
-        const float worked = dt * (1.0f + WORK_HELPER_SHARE * float(hands - 1));
-        e.work[i] += worked;
-        e.presence = std::max(e.presence, std::min(e.presence + worked, PRESENCE_FOR_REWARD));
-        for (const Actor& a : actors_)
-            if (partyMember(a) && a.alive() && length(flatOf(a.anim.pos) - e.items[i]) < reach) contribute(e, a.id, ContributionKind::Repair, STEADY * dt);
-        if (e.work[i] < stageAmount(e)) continue;
-        e.turned[i] = 1;
-        e.presence = std::max(e.presence, PRESENCE_FOR_REWARD);
+        const float distance = length(flatOf(a.anim.pos) - e.items[i]);
+        if (!e.turned[i] && distance < nearest) best = i, nearest = distance;
     }
+    return best;
+}
+
+void WorldSim::advanceWork(WorldEvent& e, size_t item, float seconds) {
+    e.work[item] += seconds;
+    e.presence = std::max(e.presence, std::min(e.presence + seconds, PRESENCE_FOR_REWARD));
+    if (e.work[item] < stageAmount(e)) return;
+    e.turned[item] = 1;
+    e.presence = std::max(e.presence, PRESENCE_FOR_REWARD);
+}
+
+void WorldSim::updateWork(WorldEvent& e, float dt) {
+    const float reach = workReach(eventDefs_->events[size_t(e.def)].stages[size_t(e.stage)]);
+    std::vector<int> hands(e.work.size(), 0);
+    for (size_t i = 0; i < e.work.size(); ++i)
+        if (!e.turned[i]) e.items[i] = clearOfFeet(e.items[i]);
+    for (const Actor& a : actors_) {
+        const std::optional<size_t> place = partyMember(a) && a.alive() ? workPlaceOf(e, a) : std::nullopt;
+        if (!place) continue;
+        ++hands[*place];
+        contribute(e, a.id, ContributionKind::Repair, STEADY * dt);
+    }
+    for (size_t i = 0; i < hands.size(); ++i)
+        if (hands[i] > 0) advanceWork(e, i, dt * (1.0f + WORK_HELPER_SHARE * float(hands[i] - 1)) * paceWithin(e, e.items[i], reach));
 }
 
 void WorldSim::updateDeliver(WorldEvent& e) {
@@ -534,7 +551,7 @@ void WorldSim::updateDeliver(WorldEvent& e) {
         e.carriers[i] = 0;
         e.items[i] = clearOfFeet(e.items[i]);
         const Actor* near = nearestPartyMember(e.items[i]);
-        if (!near || length(flatOf(near->anim.pos) - e.items[i]) > PICK_UP_REACH) continue;
+        if (!near || !near->bot || length(flatOf(near->anim.pos) - e.items[i]) > PICK_UP_REACH) continue;
         if (std::find(e.carriers.begin(), e.carriers.end(), near->id) == e.carriers.end()) e.carriers[i] = near->id;
     }
 }
@@ -578,9 +595,8 @@ void WorldSim::updateEscort(WorldEvent& e, float dt) {
     if (partyMembersNear(wagon, ESCORT_REACH) == 0) return;
     for (const Actor& a : actors_)
         if (partyMember(a) && a.alive() && length(flatOf(a.anim.pos) - wagon) < ESCORT_REACH) contribute(e, a.id, ContributionKind::Escort, STEADY * dt);
-    if (raidersWithin(e, wagon, ESCORT_BLOCK_RANGE)) return;
     const float end = pathLength(eventSite(e).path);
-    e.travelled = std::min(end, e.travelled + ESCORT_SPEED * dt);
+    e.travelled = std::min(end, e.travelled + ESCORT_SPEED * paceWithin(e, wagon, ESCORT_REACH) * dt);
 }
 
 bool WorldSim::stageWon(const WorldEvent& e) const {
@@ -813,6 +829,7 @@ void WorldSim::updateEvent(WorldEvent& e, float dt) {
         return;
     }
     e.stageTime += dt;
+    e.handPause = std::max(0.0f, e.handPause - dt);
     if (distance < PRESENCE_RANGE) e.presence += dt;
     trackWaves(e);
     spawnWaves(e);
@@ -851,28 +868,77 @@ void WorldSim::creditRaider(const Actor& raider) {
         }
 }
 
-int WorldSim::nearbyValve(Vec3 at) const {
-    for (const WorldEvent& e : worldEvents_) {
-        const EventDef& def = eventDefs_->events[size_t(e.def)];
-        if (!e.engaged || def.stages[size_t(e.stage)].goal != EventGoal::Valves) continue;
-        for (size_t i = 0; i < e.turned.size(); ++i)
-            if (!e.turned[i] && length(flatOf(at) - eventObjective(e, i)) < VALVE_REACH) return e.id;
+std::optional<EventHandle> WorldSim::handleOf(const WorldEvent& e, Vec2 at) const {
+    if (!e.engaged || e.def < 0) return std::nullopt;
+    const EventStage& stage = eventDefs_->events[size_t(e.def)].stages[size_t(e.stage)];
+    std::optional<EventHandle> best;
+    float nearest = HAND_REACH;
+    auto offer = [&](HandWork kind, size_t item, Vec2 place) {
+        const float distance = length(at - place);
+        if (distance < nearest) best = EventHandle{e.id, kind, item, place}, nearest = distance;
+    };
+    const size_t objectives = eventSite(e).objectives.size();
+    switch (stage.goal) {
+        case EventGoal::Valves:
+            for (size_t i = 0; i < std::min(e.turned.size(), objectives); ++i)
+                if (!e.turned[i]) offer(HandWork::Turn, i, eventObjective(e, i));
+            break;
+        case EventGoal::Work:
+            for (size_t i = 0; i < e.items.size(); ++i)
+                if (!e.turned[i]) offer(HandWork::Help, i, e.items[i]);
+            break;
+        case EventGoal::Deliver:
+            for (size_t i = 0; i < e.items.size(); ++i)
+                if (!e.turned[i] && !e.carriers[i]) offer(HandWork::Lift, i, e.items[i]);
+            break;
+        case EventGoal::Collect:
+            for (size_t i = 0; i < e.items.size() && stage.flee <= 0; ++i)
+                if (!e.turned[i]) offer(HandWork::Gather, i, e.items[i]);
+            break;
+        case EventGoal::Hold: offer(HandWork::Help, 0, eventFocus(e)); break;
+        case EventGoal::Escort: offer(HandWork::Mend, 0, eventFocus(e)); break;
+        case EventGoal::Defend:
+            for (size_t i = 0; i < objectives; ++i) offer(HandWork::Mend, i, eventObjective(e, i));
+            break;
+        default: break;
     }
-    return 0;
+    if (best && best->kind == HandWork::Mend && e.integrity >= e.maxIntegrity) return std::nullopt;
+    return best;
 }
 
-bool WorldSim::turnValve(const Actor& a) {
-    const int id = a.alive() ? nearbyValve(a.anim.pos) : 0;
-    for (WorldEvent& e : worldEvents_) {
-        if (e.id != id) continue;
-        for (size_t i = 0; i < e.turned.size(); ++i) {
-            if (e.turned[i] || length(flatOf(a.anim.pos) - eventObjective(e, i)) >= VALVE_REACH) continue;
-            e.turned[i] = 1;
-            contribute(e, a.id, ContributionKind::Interaction, DEED);
-            return true;
-        }
+std::optional<EventHandle> WorldSim::nearbyHandle(Vec3 at) const {
+    for (const WorldEvent& e : worldEvents_)
+        if (const std::optional<EventHandle> handle = handleOf(e, flatOf(at))) return handle;
+    return std::nullopt;
+}
+
+bool WorldSim::carriesFor(const WorldEvent& e, int actor) const { return std::find(e.carriers.begin(), e.carriers.end(), actor) != e.carriers.end(); }
+
+bool WorldSim::handleEvent(Actor& a) {
+    const std::optional<EventHandle> handle = a.alive() ? nearbyHandle(a.anim.pos) : std::nullopt;
+    if (!handle) return false;
+    WorldEvent& e = *std::find_if(worldEvents_.begin(), worldEvents_.end(), [&](const WorldEvent& other) { return other.id == handle->event; });
+    const bool repeated = handle->kind == HandWork::Help || handle->kind == HandWork::Mend;
+    if (repeated && e.handPause > 0) return true;
+    switch (handle->kind) {
+        case HandWork::Turn:
+        case HandWork::Gather: e.turned[handle->item] = 1; break;
+        case HandWork::Lift:
+            if (carriesFor(e, a.id)) return true;
+            e.carriers[handle->item] = a.id;
+            break;
+        case HandWork::Mend: e.integrity = std::min(e.maxIntegrity, e.integrity + HAND_MENDS); break;
+        case HandWork::Help:
+            if (e.work.empty()) e.count += HAND_WORK_SECONDS;
+            else advanceWork(e, handle->item, HAND_WORK_SECONDS);
+            break;
     }
-    return false;
+    if (repeated) e.handPause = HAND_PAUSE;
+    if (a.anim.action == Action::None) startAction(a, Action::Cast);
+    ++e.handled;
+    e.handledAt = handle->at;
+    contribute(e, a.id, handle->kind == HandWork::Mend ? ContributionKind::Repair : ContributionKind::Interaction, repeated ? HELPING_HAND : DEED);
+    return true;
 }
 
 }

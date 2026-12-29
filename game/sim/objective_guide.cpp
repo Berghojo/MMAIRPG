@@ -73,7 +73,7 @@ struct EventGuideWriter {
         if (next == count) return {stage.text, "", sim.eventFocus(event)};
         const Vec2 at = sim.eventObjective(event, next);
         const std::string action = labelOr(stage.action, "Ventil schliessen");
-        const bool there = distanceTo(at) < VALVE_REACH;
+        const bool there = distanceTo(at) < HAND_REACH;
         return {there ? "Druecke E: " + action : "Geh zu jedem Marker und druecke dort E", labelOr(stage.marker, "VENTIL"), at};
     }
 
@@ -81,7 +81,7 @@ struct EventGuideWriter {
         const Vec2 wagon = sim.eventFocus(event);
         const std::string name = labelOr(stage.marker, "WAGEN");
         if (distanceTo(wagon) > ESCORT_REACH) return {"Geh in den Kreis, ohne dich geht es nicht voran", name, wagon, ESCORT_REACH};
-        if (sim.raidersWithin(event, wagon, ESCORT_BLOCK_RANGE)) return {"Besiege die Gegner, sie versperren den Weg", name, wagon, ESCORT_REACH, true};
+        if (sim.raidersWithin(event, wagon, ESCORT_REACH)) return {"Kaempf im Kreis! Mit Gegnern darin geht es nur halb so schnell voran", name, wagon, ESCORT_REACH, true};
         if (stage.gentle) return {"Geh langsam mit! Wenn du rennst, geht die Ladung kaputt", name, wagon, ESCORT_REACH};
         return {"Bleib im Kreis und geh mit bis zum Ziel", name, wagon, ESCORT_REACH};
     }
@@ -89,15 +89,18 @@ struct EventGuideWriter {
     ObjectiveGuide collect() const {
         const std::optional<size_t> item = nearestOpenItem();
         if (!item) return {stage.text, "", sim.eventFocus(event)};
-        return {stage.flee > 0 ? "Lauf den Markern nach und beruehre sie" : "Lauf zu jedem Marker und beruehre ihn", labelOr(stage.marker, "FANG MICH"), event.items[*item]};
+        const std::string name = labelOr(stage.marker, "FANG MICH");
+        if (stage.flee > 0) return {"Lauf den Markern nach und beruehre sie", name, event.items[*item]};
+        const bool there = distanceTo(event.items[*item]) < HAND_REACH;
+        return {there ? "Druecke E: " + labelOr(stage.action, "Mitnehmen") : "Geh zu jedem Marker und druecke dort E", name, event.items[*item]};
     }
 
     ObjectiveGuide hold() const {
         const Vec2 post = sim.eventFocus(event);
         const std::string name = labelOr(stage.marker, "BEWACHEN");
         if (distanceTo(post) > HOLD_RADIUS) return {"Stell dich in den Kreis", name, post, HOLD_RADIUS};
-        if (sim.raidersWithin(event, post, HOLD_RADIUS)) return {"Vertreibe die Gegner aus dem Kreis", name, post, HOLD_RADIUS, true};
-        return {"Bleib im Kreis, bis die Zeit voll ist", name, post, HOLD_RADIUS};
+        if (sim.raidersWithin(event, post, HOLD_RADIUS)) return {"Kaempf im Kreis! Mit Gegnern darin laeuft die Zeit nur halb so schnell", name, post, HOLD_RADIUS, true};
+        return {"Bleib im Kreis. Druecke E in der Mitte, dann geht es schneller", name, post, HOLD_RADIUS};
     }
 
     ObjectiveGuide jump() const {
@@ -109,21 +112,23 @@ struct EventGuideWriter {
         const std::optional<size_t> item = nearestOpenItem();
         if (!item) return {stage.text, "", sim.eventFocus(event)};
         const Vec2 at = event.items[*item];
-        const float reach = stage.reach > 0 ? stage.reach : WORK_REACH;
+        const float reach = workReach(stage);
         const std::string name = labelOr(stage.marker, "HILF MIT");
-        if (sim.raidersWithin(event, at, std::max(reach, WORK_THREAT_RANGE))) return {"Besiege erst die Gegner am Marker", name, at, reach, true};
-        if (distanceTo(at) > reach) return {"Stell dich in den Kreis, dann geht die Arbeit von selbst", name, at, reach};
-        return {"Bleib im Kreis stehen, bis 100 % erreicht sind", name, at, reach};
+        if (distanceTo(at) > reach) return {"Geh in den Kreis, dann geht die Arbeit voran", name, at, reach};
+        if (sim.raidersWithin(event, at, reach)) return {"Kaempf im Kreis! Mit Gegnern darin geht die Arbeit nur halb so schnell", name, at, reach, true};
+        if (distanceTo(at) > HAND_REACH) return {"Bleib im Kreis. Am Marker kannst du mit E anpacken", name, at, reach};
+        return {"Druecke E: " + labelOr(stage.action, "Anpacken") + ", dann geht es schneller", name, at, reach};
     }
 
     ObjectiveGuide deliver() const {
         const Vec2 home = sim.eventFocus(event);
-        if (std::find(event.carriers.begin(), event.carriers.end(), hero.id) != event.carriers.end()) return {"Trag die Last hierher", "HIERHER BRINGEN", home};
+        if (std::find(event.carriers.begin(), event.carriers.end(), hero.id) != event.carriers.end()) return {"Trag die Last in den Kreis", "HIERHER BRINGEN", home, DROP_OFF_REACH};
         std::optional<size_t> load;
         for (size_t i = 0; i < event.items.size(); ++i)
             if (!event.turned[i] && !event.carriers[i] && (!load || distanceTo(event.items[i]) < distanceTo(event.items[*load]))) load = i;
         if (!load) return {"Schuetze die Traeger", "HIERHER BRINGEN", home};
-        return {"Lauf zum Marker, um die Last aufzuheben", labelOr(stage.marker, "AUFNEHMEN"), event.items[*load]};
+        const bool there = distanceTo(event.items[*load]) < HAND_REACH;
+        return {there ? "Druecke E: Aufheben" : "Geh zum Marker und heb die Last mit E auf", labelOr(stage.marker, "AUFNEHMEN"), event.items[*load]};
     }
 
     ObjectiveGuide write() const {

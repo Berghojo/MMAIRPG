@@ -122,6 +122,23 @@ etwas zerstoert wurde (`reconstruction.cpp`).
 | ContributionTracker, ContributionRewardManager | `Contribution` in `district_world.*`, `EffortShare` in `event_orchestration.*` |
 | WorldStatePersistence | `DistrictWorld::write` / `read`, `event_store.cpp`, `save_game.*` |
 
+## Stationen des Titanen
+
+An einem Halt verliert der Titan hoechstens einen Teil seiner Lebenspunkte (`stationShare`), dann zieht er weiter. Kampf und Ereignis wechseln sich ab: An manchen Halten ist er unverwundbar, und nur das geloeste
+Ereignis kostet ihn Leben (`trialShare`, hoechstens `TRIAL_SECONDS`). Der letzte Halt ist immer ein Kampf. Sind seine Wachen gefallen, kniet er still am Platz und laesst sich auch im Nahkampf treffen (`openSeconds`).
+Was er beruehrt, stuerzt ein.
+
+## Was man bei Ereignissen sieht und anfasst
+
+- **Kreise** (`GroundMarker::Workplace`): Arbeit 9 m, Bewachen und Geleit 13 m, Tanzen 10 m (`event_reach.hpp`). Der Rand fuellt sich mit dem Fortschritt. Stehen Gegner darin, wird er rot, und es geht halb so schnell voran
+  (`CONTESTED_PACE`), aber es geht voran: Gekaempft wird im Kreis.
+- **Anfassen mit E** (`WorldSim::nearbyHandle`): Ventile und Hebel stellen, Lasten aufheben, Leute mitnehmen, bei der Arbeit anpacken (1,5 s Vorsprung je Druck), Wagen und Bewachtes flicken.
+  Mitspieler, die der Rechner fuehrt, heben Lasten von selbst auf.
+- **Dinge** (`assets/effects/event_props.json`, `event_props.*`, gezeichnet in `game/event_scene.cpp`): Das Wort am Marker bestimmt, was dort steht, wahlweise mit Aufgabe davor (`"defend:STUETZE"`). `stufen` sind Modelle vom
+  Anfang bis fertig (Schutt wird weniger, die Barrikade waechst), `teile` bewegen sich (Handrad, Hebel, Wagenrad), `leute` arbeiten, gehen mit oder ducken sich. Ein Ereignis kann ein Ding auch mit `prop` nennen;
+  alles andere in `prop` ist ein Modell ohne Zustand. Die Modelle baut `tools/blender/city/event_pieces.py`.
+- Ein neues Wort braucht einen Eintrag oder ein `prop` (Test 'jede Stufe zeigt etwas'), und kein Ort darf auf einem Dach liegen (Test 'keines steht auf einem Dach').
+
 ## Zahlen zum Kampf
 
 Eine Botgruppe aus fuenf unverwundbaren Helden braucht fuer einen ganzen Zug je nach Bezirk etwa 10 bis 20 Minuten. Das misst nur Weg und Dauer, nicht die Schwierigkeit fuer Menschen.

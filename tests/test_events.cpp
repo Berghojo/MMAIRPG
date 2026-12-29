@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "game/content/event_props.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/authored_map.hpp"
 #include "game/content/district_defs.hpp"
@@ -426,6 +427,90 @@ TEST("Ereignisse: drei Ventile schliessen den Rohrbruch") {
     CHECK(town.noticed(game::RewardNotice::EventDone));
 }
 
+namespace {
+int beginEventWith(Town& town, game::EventGoal goal) {
+    for (size_t d = 0; d < shippedEvents().events.size(); ++d) {
+        const game::EventDef& def = shippedEvents().events[d];
+        if (def.map != town.plan.info().key || def.sites.empty() || def.stages[0].goal != goal) continue;
+        town.prepareFor(def);
+        return town.sim->startEvent(int(d), 0);
+    }
+    return 0;
+}
+}
+
+TEST("Ereignisse: im Kreis wird auch gearbeitet, waehrend Gegner darin stehen") {
+    Town town(game::MapId::Innenstadt);
+    const int event = beginEventWith(town, game::EventGoal::Work);
+    town.stand(town.find(event)->items[0]);
+    town.step();
+    const float before = town.find(event)->work[0];
+    for (int i = 0; i < 60; ++i) town.stand(town.find(event)->items[0]), town.step();
+    CHECK(town.find(event)->work[0] > before + 0.45f);
+}
+
+TEST("Ereignisse: mit E packt man selbst an, die Arbeit springt voran") {
+    Town town(game::MapId::Innenstadt);
+    const int event = beginEventWith(town, game::EventGoal::Work);
+    town.stand(town.find(event)->items[0]);
+    town.step();
+    CHECK(town.sim->nearbyHandle(town.sim->player().anim.pos).has_value());
+    const float before = town.find(event)->work[0];
+    game::PlayerInput press;
+    press.interact = true;
+    town.sim->update(TICK, press);
+    CHECK_EQ(town.find(event)->handled, 1);
+    CHECK(town.find(event)->work[0] > before + 1.4f);
+    town.sim->update(TICK, press);
+    CHECK_EQ(town.find(event)->handled, 1);
+}
+
+TEST("Ereignisse: eine Last hebt der Held erst mit E auf") {
+    Town town(game::MapId::Innenstadt);
+    const int event = beginEventWith(town, game::EventGoal::Deliver);
+    town.stand(town.find(event)->items[0]);
+    town.step();
+    CHECK_EQ(town.find(event)->carriers[0], 0);
+    game::PlayerInput press;
+    press.interact = true;
+    town.stand(town.find(event)->items[0]);
+    town.sim->update(TICK, press);
+    CHECK_EQ(town.find(event)->carriers[0], town.sim->player().id);
+}
+
+TEST("Ereignisdinge: jede Stufe zeigt etwas, und jedes Modell ist da") {
+    std::vector<std::string> problems;
+    const game::EventPropBook book = game::readEventProps(game::resolveAssetDir("effects") + "/event_props.json", problems);
+    for (const std::string& problem : problems) std::cout << "        " << problem << "\n";
+    CHECK(problems.empty());
+    auto present = [](const std::string& model) {
+        const bool there = std::filesystem::exists(game::resolveAssetDir("models") + "/" + model + ".glb");
+        if (!there) std::cout << "        fehlt: " << model << "\n";
+        return there;
+    };
+    CHECK(present(book.destination));
+    for (const game::EventPropLook& look : book.looks) {
+        for (int stage = 0; stage < look.stages && !look.model.empty(); ++stage) CHECK(present(look.stages > 1 ? look.model + "_" + std::to_string(stage) : look.model));
+        for (const game::EventPropPart& part : look.parts) CHECK(present(part.model));
+    }
+    for (const game::EventDef& def : shippedEvents().events)
+        for (const game::EventStage& stage : def.stages) {
+            if (book.lookOf(def, stage)) continue;
+            const std::string own = def.prop.find('/') == std::string::npos ? "env/kit/any/" + def.prop : def.prop;
+            if (def.prop.empty()) std::cout << "        " << def.id << " zeigt nichts\n";
+            CHECK(!def.prop.empty() && present(own));
+        }
+}
+
+TEST("Ereignisdinge: die letzte Stufe kommt erst, wenn es geschafft ist") {
+    game::EventPropLook look;
+    look.model = "x", look.stages = 4;
+    CHECK_EQ(look.stageAt(0, false), 0);
+    CHECK_EQ(look.stageAt(0.5f, false), 1);
+    CHECK_EQ(look.stageAt(1, false), 2);
+    CHECK_EQ(look.stageAt(1, true), 3);
+}
+
 TEST("Ereignisse: ein verlorener Wagen fuehrt zur Jagd auf die Raeuber") {
     Town town(game::MapId::Aussenbezirk);
     const int def = shippedEvents().index("versorgungswagen");
@@ -621,7 +706,7 @@ void playStage(Town& town, int event) {
     town.sim->player().anim.velocity = {0, 0};
     town.sim->player().hp = town.sim->player().maxHp;
     game::PlayerInput input;
-    input.interact = goal == game::EventGoal::Valves;
+    input.interact = goal == game::EventGoal::Valves || goal == game::EventGoal::Deliver || goal == game::EventGoal::Collect;
     input.jump = goal == game::EventGoal::Jump;
     town.sim->update(TICK, input);
     for (const auto& n : town.sim->notices()) town.notices.push_back(n);
@@ -963,4 +1048,24 @@ TEST("Ereignisse: ein Dieb mit Thema wirft Rauch, waehrend er flieht") {
         chase.town.step();
     }
     CHECK(threwWhileFleeing);
+}
+
+TEST("Ereignisse: keines steht auf einem Dach") {
+    constexpr float STOREY = 2.5f;
+    for (int m = 0; m < int(game::MapId::Count); ++m) {
+        Town town(game::MapId{uint8_t(m)});
+        auto onRoof = [&](Vec2 at) {
+            const float floor = town.sim->floorAt(at);
+            float below = 0;
+            return town.data.collision.groundHeight(at.x, at.y, floor - STOREY, 0.0f, below) && floor - below > STOREY;
+        };
+        for (const game::EventDef& def : shippedEvents().events) {
+            if (def.map != town.plan.info().key) continue;
+            for (const game::EventSite& site : def.sites) {
+                const bool roofed = onRoof(site.at) || std::any_of(site.objectives.begin(), site.objectives.end(), [&](Vec2 o) { return onRoof(site.at + o); });
+                if (roofed) std::cout << "        " << def.id << " bei " << site.at.x << "/" << site.at.y << "\n";
+                CHECK(!roofed);
+            }
+        }
+    }
 }

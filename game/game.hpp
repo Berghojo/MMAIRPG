@@ -26,6 +26,8 @@
 #include "engine/world/camera_collision.hpp"
 #include "game/content/weather.hpp"
 #include "game/content/titan_figure.hpp"
+#include "game/content/event_props.hpp"
+#include "game/content/npc_appearance.hpp"
 #include "game/content/titan_effects.hpp"
 #include "game/content/titan_entrance.hpp"
 #include "game/content/titan_acting.hpp"
@@ -502,8 +504,27 @@ private:
     void drawGuidance(const hud::Kit& K, int w, int h);
     void drawInstruction(const hud::Kit& K, const Guidance& g, int w, int h);
     void drawWaypoint(const hud::Kit& K, const Guidance& g);
-    void drawGroundRing(const hud::Kit& K, mm::Vec2 at, float radius, uint32_t colour);
-    void submitEventProps();
+    std::string handOffer() const;
+    mm::Vec2 viewingSpot(mm::Vec2 at) const;
+    struct EventThing {
+        mm::Vec2 at;
+        float yaw = 0, progress = 0;
+        bool done = false;
+        float lift = 0;
+    };
+    struct EventMemory {
+        float known = 0, shown = 0;
+        bool done = false;
+    };
+    std::vector<EventThing> eventThings(const WorldEvent& e) const;
+    void showEvents(float dt);
+    void loadEventLooks();
+    void showEventThing(const WorldEvent& e, const EventPropLook& look, const EventThing& thing, int key, float dt);
+    void showEventCrew(const EventPropLook& look, const EventThing& thing, uint32_t seed, bool threatened, bool moving);
+    void showHelpingHand(const WorldEvent& e, const EventPropLook* look);
+    void leaveWorkTrace(WorkTrace trace, mm::Vec3 at, int count);
+    void addEventCircles(const WorldEvent& e, const std::vector<EventThing>& things);
+    void addEventCircle(mm::Vec2 at, float radius, float progress, bool contested);
     std::unique_ptr<DistrictWorld> districts_;
     SectorCollision sectors_;
     MapId dressedMap_ = MapId::Count;
@@ -630,6 +651,15 @@ private:
         std::vector<Landed> landed;
     };
     StrikeStage strikeStage_;
+    struct EventShow {
+        EventPropBook book;
+        bool loaded = false;
+        float clock = 0;
+        std::map<int, EventMemory> things;
+        std::map<int, int> handled;
+        std::map<int, float> travelled;
+        std::map<uint32_t, CivilianLook> crew;
+    } eventShow_;
     struct FoeStage {
         struct Landed {
             size_t faction = 0;

@@ -511,6 +511,16 @@ struct HordeTrial {
     int left() const { return alive + int(reserves.size()); }
 };
 
+enum class HandWork : uint8_t { Turn, Help, Lift, Gather, Mend };
+
+/** Something of an event within arm's reach that answers to the interaction key. */
+struct EventHandle {
+    int event = 0;
+    HandWork kind = HandWork::Turn;
+    size_t item = 0;
+    mm::Vec2 at;
+};
+
 struct WorldEvent {
     int id = 0;
     int def = -1, site = 0, stage = 0, structure = -1;
@@ -526,6 +536,9 @@ struct WorldEvent {
     std::vector<float> work;
     std::vector<int> carriers;
     float hazardTimer = 0;
+    float handPause = 0;
+    int handled = 0;  // how often somebody lent a hand, and where the last time
+    mm::Vec2 handledAt;
 
     /** Heroes have been at it: leaving no longer stops its clock. */
     bool begun() const { return presence > 0; }
@@ -1078,7 +1091,8 @@ public:
     mm::Vec2 eventFocus(const WorldEvent& e) const;
     mm::Vec2 eventObjective(const WorldEvent& e, size_t index) const;
     mm::Vec2 clearOfFeet(mm::Vec2 at) const;
-    int nearbyValve(mm::Vec3 at) const;
+    float stageShare(const WorldEvent& e) const;
+    std::optional<EventHandle> nearbyHandle(mm::Vec3 at) const;
     bool raidersWithin(const WorldEvent& e, mm::Vec2 at, float range) const;
     WorldPhase worldPhase() const;
     void forceWorldPhase(std::optional<WorldPhase> phase) { outfitState_.force(phase); }
@@ -1576,6 +1590,9 @@ private:
     void updateEscort(WorldEvent& e, float dt);
     void updateCollect(WorldEvent& e, float dt);
     void updateHold(WorldEvent& e, float dt);
+    float paceWithin(const WorldEvent& e, mm::Vec2 at, float radius) const;
+    std::optional<size_t> workPlaceOf(const WorldEvent& e, const Actor& a) const;
+    void advanceWork(WorldEvent& e, size_t item, float seconds);
     void updateWork(WorldEvent& e, float dt);
     void updateDeliver(WorldEvent& e);
     void updateHazard(WorldEvent& e, float dt);
@@ -1598,7 +1615,6 @@ private:
     bool startOne(std::vector<SiteChoice> open, bool quiet);
     float secondsUntilBoss(int node) const;
     int activeHeroes() const;
-    float stageShare(const WorldEvent& e) const;
     float stageAmount(const WorldEvent& e) const;
     float stageTimeLimit(const WorldEvent& e) const;
     std::string eventPlace(const WorldEvent& e) const;
@@ -1693,7 +1709,9 @@ private:
     void advanceEvent(WorldEvent& e, EventOutcome outcome);
     bool stageWon(const WorldEvent& e) const;
     bool stageLost(const WorldEvent& e) const;
-    bool turnValve(const Actor& a);
+    std::optional<EventHandle> handleOf(const WorldEvent& e, mm::Vec2 at) const;
+    bool carriesFor(const WorldEvent& e, int actor) const;
+    bool handleEvent(Actor& a);
     void razeAround(mm::Vec2 at, float radius);
     void creditRaider(const Actor& raider);
     bool siteBusy(mm::Vec2 at) const;

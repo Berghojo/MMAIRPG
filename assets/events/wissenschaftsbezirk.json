@@ -52,7 +52,7 @@
       "failure": {"progress": 0.06},
       "sites": [
         {"at": [-80, -54], "entries": [[-18, -18], [22, -12]], "objectives": [[-11, -7], [9, -9], [-13, 3]]},
-        {"at": [430, 55], "entries": [[12, 22], [-18, 18], [-22, -13]], "objectives": [[6, 0], [-3, 13], [-11, -7]]}
+        {"at": [434, 51], "entries": [[12, 22], [-18, 18], [-22, -13]], "objectives": [[6, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
         {"id": "jagd", "text": "Hol die Minute zurueck", "goal": "chase", "time": 112, "alias": "Minutendieb", "marker": "MINUTENDIEB", "waves": [{"delay": 0, "enemies": [{"enemy": "time_wisp", "count": 1}]}]}

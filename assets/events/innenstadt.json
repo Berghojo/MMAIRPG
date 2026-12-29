@@ -14,7 +14,7 @@
       "sites": [
         {"at": [-44, 80], "entries": [[24, 14], [-28, 16], [20, -18]], "objectives": [[-16, -6], [-4, -6], [-14, 10]]},
         {"at": [-28, 395], "entries": [[24, -16], [-30, 14], [6, 28]], "objectives": [[22, 14], [-9, -11], [-18, -4]]},
-        {"at": [420, -84], "entries": [[-26, 14], [24, -20], [0, 28]], "objectives": [[12, 16], [19, 8], [-8, -18]]}
+        {"at": [426, -82], "entries": [[-26, 14], [24, -20], [0, 28]], "objectives": [[12, 16], [19, 8], [-8, -18]]}
       ],
       "stages": [
         {"id": "halten", "text": "Schuetze die Marktstaende", "goal": "defend", "time": 360, "waves": [{"delay": 0, "enemies": [{"enemy": "junk_snatcher", "count": 3, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}, {"delay": 80, "enemies": [{"enemy": "boiler_bruiser", "count": 1}, {"enemy": "junk_snatcher", "count": 2}]}]}
@@ -25,16 +25,16 @@
       "name": "Geborstene Dampfleitung",
       "map": "innenstadt",
       "announce": "Eine Dampfleitung ist geborsten!",
-      "prop": "prop_water_pump_fountain",
+      "prop": "ventil",
       "patience": 400,
       "xp": 220,
       "coins": 40,
       "success": {"progress": -0.04},
       "failure": {"progress": 0.06},
       "sites": [
-        {"at": [16, 232], "entries": [[22, 8], [-22, -6], [4, -26]], "objectives": [[-9, 7], [12.0, 8.0], [0, -12]]},
+        {"at": [2, 246], "entries": [[22, 8], [-22, -6], [4, -26]], "objectives": [[-9, 7], [12.0, 8.0], [4, -5]]},
         {"at": [-92, 272], "entries": [[24, -10], [-20, -14], [7.2, 19.8]], "objectives": [[-12, 4], [10, 8], [2, -14]]},
-        {"at": [20, -505], "entries": [[26, 6], [-26, 10], [0.3, 25.0]], "objectives": [[-12, 0], [12, 0], [0, 14]]}
+        {"at": [20, -505], "entries": [[26, 6], [-26, 10], [0.3, 25.0]], "objectives": [[-12, 0], [12, 0], [0, 9]]}
       ],
       "stages": [
         {"id": "ventile", "text": "Schliesse die drei Ventile", "goal": "valves", "time": 225, "waves": [{"delay": 8, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}]}, {"delay": 45, "enemies": [{"enemy": "junk_snatcher", "count": 2, "perExtraMember": 0.5}, {"enemy": "lookout", "count": 1}]}]}
@@ -71,7 +71,7 @@
       "failure": {"progress": 0.06},
       "sites": [
         {"at": [-44, 80], "entries": [[24, 14], [-28, 16], [20, -18]], "objectives": [[-12, -6], [0, -6], [-10, 10], [12, 4]]},
-        {"at": [420, -84], "entries": [[24, 14], [-28, 16], [20, -18]], "objectives": [[12, 16], [19, 8], [-8, -18], [0, 4]]}
+        {"at": [426, -82], "entries": [[24, 14], [-28, 16], [20, -18]], "objectives": [[12, 16], [19, 8], [-8, -18], [0, 4]]}
       ],
       "stages": [
         {"id": "fangen", "text": "Fang die ausgebuexten Karren ein", "goal": "collect", "time": 150, "flee": 3.5}
@@ -89,7 +89,7 @@
       "success": {"progress": -0.04},
       "failure": {"progress": 0.06},
       "sites": [
-        {"at": [16, 232], "entries": [[24, 14], [-28, 16], [14.7, -16.6]]},
+        {"at": [21, 243], "entries": [[24, 14], [-28, 16], [14.7, -16.6]]},
         {"at": [-92, 272], "entries": [[24, -10], [-20, -14], [7.2, 19.8]]},
         {"at": [20, -505], "entries": [[26, 6], [-26, 10], [0.3, 25.0]]}
       ],
@@ -110,7 +110,7 @@
       "failure": {"progress": 0.06},
       "sites": [
         {"at": [-28, 395], "entries": [[24, 14], [-28, 16], [20, -18]]},
-        {"at": [420, -84], "entries": [[24, 14], [-28, 16], [20, -18]]}
+        {"at": [426, -82], "entries": [[24, 14], [-28, 16], [20, -18]]}
       ],
       "stages": [
         {"id": "ruehren", "text": "Halte die Pluenderer von der Suppe fern", "goal": "hold", "time": 225, "amount": 45, "waves": [{"delay": 5, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}, {"delay": 30, "enemies": [{"enemy": "junk_snatcher", "count": 3}]}]}

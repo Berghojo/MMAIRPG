@@ -221,7 +221,7 @@
       "name": "Land unter",
       "map": "aussenbezirk",
       "announce": "Die Graeben laufen ueber. Oeffnet die Schieber!",
-      "prop": "prop_water_pump_fountain",
+      "prop": "ventil",
       "phases": ["escalation"],
       "patience": 240,
       "xp": 300,

@@ -458,11 +458,13 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   height (`findSpawn` / `floorAt` measure from it); tests 'Angreifer erreichen ihre Ziele an jedem Ort' and 'jedes laesst sich gewinnen' check
   every site and play every event. Each map has its own themed set around its home faction, tied to district phases (`phases`, `needs`, `success`/`failure`); the finale is the titan of `assets/districts/<map>.json`. `prop` is a kit prop or, with a
   slash, a path under `assets/models/`; `marker`, `action`, `counter` are the on-screen words of a stage.
+- Things of an event: `assets/effects/event_props.json` -> `game/content/event_props.*` (marker word -> model with stages, moving parts, crew), drawn by `game/event_scene.cpp`, models from `tools/blender/city/event_pieces.py`. Every stage must show
+  something (tested). Circles are large on purpose (`event_reach.hpp`): heroes fight inside, raiders in it only halve the pace. Whatever can be touched answers to E through `WorldSim::nearbyHandle` / `handleEvent`; bots pick loads up by themselves.
 - Event waves are warbands of different enemies, not hordes (`warbandOf`, event_sim.cpp): 8 to 16 lighter bodies (`EnemyState::mass` < 1, `lesser()`), half of them the kinds of the wave,
   half other common and specialist enemies of the factions on that map, an elite from the second wave on. They emerge at the site's `entries`. Thieves and gentle loads keep the authored few.
   Raiders of an event are never removed by distance.
 - What to do on screen comes from `game/sim/objective_guide.*` (GPU-free, tested): one instruction and its target. `event_view.cpp` draws the
-  instruction, the waypoint and the ground ring. Keep markers sparse: the red mark (`Kit::attackMark`) means "can be damaged right now" and sits only on titan parts and the nearest open foot, never on ordinary enemies. A new `EventGoal` or titan state needs its sentence there.
+  instruction and the waypoint, `event_scene.cpp` the circle. Keep markers sparse: the red mark (`Kit::attackMark`) means "can be damaged right now" and sits only on titan parts and the nearest open foot, never on ordinary enemies. A new `EventGoal` or titan state needs its sentence there.
   On the ground (`game/sim/ground_marks.*`, drawn by `Game::addGroundMarks`): the current target, open titan parts and the open foot stand in a thin red ring
   (`GroundMarker::Outline`, like Guild Wars 2; orange filled shapes stay reserved for attacks), everything airborne casts a soft shade (`GroundMarker::Shade`) on the floor below it.
 - During `encounter` no district events run (`"events": 0` in `assets/districts/*.json`), running ones fail when it rises (`yieldToColossus`). The zone events stay in the files:
