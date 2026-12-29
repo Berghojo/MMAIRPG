@@ -452,6 +452,10 @@ verbraucht alle Punkte, jeder staerkt seine Hiebe um 12 %. Drei Lampen an der Kl
 *Schattenpfad*: Treffer hinterlassen verborgene Schnitte, die sich alle zusammen oeffnen, sobald man eine Sekunde innehaelt. *Naturpfad*: Blueten umkreisen den Helden (hoechstens 8), jede schwaecht einen Treffer ab, oder man schickt alle auf Gegner.
 Ansehen mit `--entwicklung 0/0/0/3/0/0` (Wind), `0/0/0/0/3/0` (Schatten), `0/0/0/0/0/3` (Natur).
 
+**Elementpfade des Schuetzen:** *Wind*: Ein Gegner wird zur Beute; jeder weitere Treffer auf sie macht dich staerker gegen sie (10 Stufen), bei 10 entlaedt sich der Pfad.
+*Gift*: Vergiftete leiden im Stehen wenig und mit jedem Meter Weg mehr; man jagt, stoesst und zieht sie. *Erde*: Eine Faehigkeit erschuettert Gegner, eine andere laesst sie bersten.
+Ansehen mit `--entwicklung 0/0/0/3/0/0` (Wind), `0/0/0/0/3/0` (Gift), `0/0/0/0/0/3` (Erde).
+
 **Pfade des Ronin:** Die Grundformen stossen niemanden zurueck, das bringt erst das Netz. *Dampfpfad*: Rueckstoss, mehr Schub und Tempo, Richtungswechsel.
 *Hitzepfad*: Verbrennung, Flammenauren, brennender Boden, Explosionen. *Kaeltepfad*: Eisflaechen, eingefrorene Gegner und Hilfe fuer die Verbuendeten.
 
