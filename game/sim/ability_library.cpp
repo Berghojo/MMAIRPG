@@ -68,7 +68,8 @@ const NameTable<ZoneKind> ZONE_KINDS{{"none", ZoneKind::None}, {"drone", ZoneKin
                                      {"aura", ZoneKind::Aura}, {"scout", ZoneKind::Scout}, {"relay", ZoneKind::Relay}, {"trail", ZoneKind::Trail},
                                      {"echo", ZoneKind::Echo}, {"vortex", ZoneKind::Vortex}, {"fire", ZoneKind::Fire}, {"ice", ZoneKind::Ice}, {"wall", ZoneKind::Wall}, {"stillness", ZoneKind::Stillness}, {"clones", ZoneKind::Clones}, {"steam", ZoneKind::Steam}, {"miasma", ZoneKind::Miasma}, {"rift", ZoneKind::Rift}, {"mine", ZoneKind::Mine}, {"airstrike", ZoneKind::Airstrike},
                                      {"wingman", ZoneKind::Wingman}, {"lens", ZoneKind::Lens}, {"storm", ZoneKind::Storm}, {"golem", ZoneKind::Golem}, {"screen", ZoneKind::Screen}, {"winch", ZoneKind::Winch}, {"charged", ZoneKind::Charged}, {"dud", ZoneKind::Dud}, {"spotter", ZoneKind::Spotter}, {"layer", ZoneKind::Layer}, {"hauler", ZoneKind::Hauler}, {"cage", ZoneKind::Cage},
-                                     {"blood", ZoneKind::Blood}, {"sanctum", ZoneKind::Sanctum}, {"judgement", ZoneKind::Judgement}, {"medic", ZoneKind::Medic}, {"coil", ZoneKind::Coil}};
+                                     {"blood", ZoneKind::Blood}, {"sanctum", ZoneKind::Sanctum}, {"judgement", ZoneKind::Judgement}, {"medic", ZoneKind::Medic}, {"coil", ZoneKind::Coil},
+                                     {"mushroom", ZoneKind::Mushroom}};
 const NameTable<TriggerEvent> TRIGGER_EVENTS{
     {"start", TriggerEvent::Start}, {"effect", TriggerEvent::Effect}, {"stage_end", TriggerEvent::StageEnd}, {"finale", TriggerEvent::Finale}, {"travel", TriggerEvent::Travel},
     {"release", TriggerEvent::Release}, {"impact", TriggerEvent::Impact}, {"strike", TriggerEvent::Strike}, {"hit", TriggerEvent::Hit}, {"kill", TriggerEvent::Kill}, {"mark_burst", TriggerEvent::MarkBurst},
@@ -79,7 +80,8 @@ const NameTable<TriggerEvent> TRIGGER_EVENTS{
     {"gale", TriggerEvent::Gale}, {"severed", TriggerEvent::Severed}, {"petal_lost", TriggerEvent::PetalLost},
     {"prey_full", TriggerEvent::PreyFull}, {"toxin_spent", TriggerEvent::ToxinSpent}, {"quaked", TriggerEvent::Quaked},
     {"shade_struck", TriggerEvent::ShadeStruck}, {"thread_cut", TriggerEvent::ThreadCut}, {"burnt_out", TriggerEvent::BurntOut},
-    {"clashed", TriggerEvent::Clashed}, {"undertow", TriggerEvent::Undertow}, {"thorn_struck", TriggerEvent::ThornStruck}};
+    {"clashed", TriggerEvent::Clashed}, {"undertow", TriggerEvent::Undertow}, {"thorn_struck", TriggerEvent::ThornStruck},
+    {"flooded", TriggerEvent::Flooded}, {"sprouted", TriggerEvent::Sprouted}, {"mushroom_eaten", TriggerEvent::MushroomEaten}, {"zephyr", TriggerEvent::Zephyr}};
 const NameTable<ImpactWeight> WEIGHTS{{"quick", ImpactWeight::Quick}, {"finisher", ImpactWeight::Finisher}, {"ultimate", ImpactWeight::Ultimate}};
 const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"burst", TriggerEffect::Burst}, {"volley", TriggerEffect::Volley}, {"chain", TriggerEffect::Chain}, {"mend", TriggerEffect::Mend}, {"shield", TriggerEffect::Shield},
@@ -94,7 +96,8 @@ const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"gust", TriggerEffect::Gust}, {"sever", TriggerEffect::Sever}, {"petal", TriggerEffect::Petal}, {"scatter", TriggerEffect::Scatter},
     {"prey", TriggerEffect::Prey}, {"toxin", TriggerEffect::Toxin}, {"shake", TriggerEffect::Shake},
     {"shade", TriggerEffect::Shade}, {"thread", TriggerEffect::Thread}, {"tighten", TriggerEffect::Tighten}, {"kindle", TriggerEffect::Kindle},
-    {"polarize", TriggerEffect::Polarize}, {"current", TriggerEffect::Current}, {"thorns", TriggerEffect::Thorns}, {"bristle", TriggerEffect::Bristle}};
+    {"polarize", TriggerEffect::Polarize}, {"current", TriggerEffect::Current}, {"thorns", TriggerEffect::Thorns}, {"bristle", TriggerEffect::Bristle},
+    {"tide", TriggerEffect::Tide}, {"spore", TriggerEffect::Spore}};
 const NameTable<ModifierCategory> CATEGORIES{
     {"movement", ModifierCategory::Movement}, {"targeting", ModifierCategory::Targeting}, {"projectile", ModifierCategory::Projectile}, {"geometry", ModifierCategory::Geometry},
     {"damage", ModifierCategory::Damage}, {"status", ModifierCategory::Status}, {"deployable", ModifierCategory::Deployable}, {"secondary", ModifierCategory::Secondary},
@@ -195,6 +198,8 @@ ZoneDef readZone(const JsonReader& in) {
     in.whole("venom", z.venom, 0, VENOM_LIMIT);
     in.flag("follows", z.follows);
     in.flag("atStart", z.atStart);
+    if (z.kind == ZoneKind::Mushroom && z.heal <= 0) in.complain("braucht 'heal'");
+    if (z.kind == ZoneKind::Mushroom) z.maxAlive = float(MOST_MUSHROOMS);
     if (z.kind == ZoneKind::Echo) z.tick = z.life;
     return z;
 }
@@ -348,7 +353,11 @@ AbilityTrigger readTrigger(const JsonReader& in) {
     if (t.on == TriggerEvent::Clashed && t.effect == TriggerEffect::Polarize) in.complain("ein Zusammenprall darf nicht neu aufladen");
     if (t.on == TriggerEvent::Undertow && t.effect == TriggerEffect::Current) in.complain("ein Sog darf keinen neuen Strom legen");
     if (t.on == TriggerEvent::ThornStruck && t.effect == TriggerEffect::Thorns) in.complain("stechende Dornen duerfen nicht nachwachsen");
-    if ((t.effect == TriggerEffect::Zone) != in.has("zone")) in.complain("'zone' gehoert genau zur Wirkung 'zone'");
+    if (t.effect == TriggerEffect::Tide && (t.amount <= 0 || t.amount > 1)) in.complain("braucht 'amount' als Anteil bis 1");
+    if (t.effect == TriggerEffect::Spore && (t.damage <= 0 || t.seconds <= 0 || t.radius <= 0)) in.complain("braucht 'damage', 'seconds' und 'radius'");
+    if (t.on == TriggerEvent::Flooded && t.effect == TriggerEffect::Tide) in.complain("eine grosse Flut darf keine neue Flut rufen");
+    if ((t.on == TriggerEvent::Sprouted || t.on == TriggerEvent::MushroomEaten) && t.effect == TriggerEffect::Spore) in.complain("Heilpilze duerfen keine neuen Sporen saeen");
+    if ((t.effect == TriggerEffect::Zone || t.effect == TriggerEffect::Spore) != in.has("zone")) in.complain("'zone' gehoert genau zu den Wirkungen 'zone' und 'spore'");
     return t;
 }
 
@@ -405,6 +414,7 @@ ModifierOperation readOperation(const JsonReader& in) {
         case ModifierOp::Trigger:
             o.trigger = readTrigger(in);
             if (in.has("zone")) o.zone = readZone(in.child("zone"));
+            if (o.trigger.effect == TriggerEffect::Spore && o.zone.kind != ZoneKind::Mushroom) in.complain("Sporen wachsen nur zu einer Zone 'mushroom'");
             break;
     }
     return o;
@@ -714,8 +724,7 @@ const std::vector<AbilityStat>& abilityStats() {
         STAT(cooldown), STAT(range), STAT(radius), STAT(halfAngle), STAT(falloff), STAT(behind), STAT(pathWidth), STAT(allyRadius), STAT(projectileSpeed), STAT(waveRange),
         STAT(evadeFrom), STAT(evadeTo), STAT(damage), STAT(heal), STAT(shield), STAT(dot), STAT(dotTime), STAT(markTime), STAT(regen), STAT(regenTime), STAT(guard), STAT(guardTime),
         STAT(allyGuard), STAT(threat), STAT(stun), STAT(slow), STAT(slowTime), STAT(knockback), STAT(taunt), STAT(leech), STAT(execute), STAT(threshold), STAT(revive),
-        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(travelTime), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STAT(gale), STAT(prey), STORE_STAT(share), STORE_STAT(most),
-        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(travelTime), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STAT(gale), STAT(thorn), STORE_STAT(share), STORE_STAT(most),
+        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(travelTime), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STAT(gale), STAT(prey), STAT(thorn), STAT(breeze), STORE_STAT(share), STORE_STAT(most),
         STAT(bounces), STAT(prism), STAT(chainPull), STAT(conducts), STAT(surgeTime), STAT(surgeReach), STAT(surgeCrit), STAT(surgeCritDamage), STAT(surgeTempo), STAT(surgeHaste), STAT(rideSpeed), STAT(rideRest), STAT(blastJump), STAT(fenceStun), STAT(fenceDamage), STAT(collapses), STAT(crash), STAT(reels), STAT(skewers), STAT(anchors), STAT(dangles), STAT(legacy),
         CHARGE_STAT(at), CHARGE_STAT(seconds), CHARGE_STAT(walk), CHARGE_STAT(damage), CHARGE_STAT(size), CHARGE_STAT(knockback), CHARGE_STAT(pierce), CHARGE_STAT(spread),
         MOTION_STAT(distance), MOTION_STAT(turnRate), MOTION_STAT(skew), MOTION_STAT(bend), MOTION_STAT(height),

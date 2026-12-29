@@ -117,6 +117,7 @@ inline bool evolvedZoneSound(const SkillDef& def, const AbilityTrigger& t, bool 
         case ZoneKind::Judgement: return false;
         case ZoneKind::Medic: out = mm::Sfx::TechDrone, gain = 0.7f; return true;
         case ZoneKind::Coil: out = mm::Sfx::TechCharge, gain = 0.8f; return true;
+        case ZoneKind::Mushroom: return false;
         default: out = zone.burn > 0 ? mm::Sfx::FireIgnite : def.impactSound, gain = zone.burn > 0 ? 0.7f : 0.35f; return true;
     }
 }
@@ -171,6 +172,8 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
         case TriggerEffect::Current: out = mm::Sfx::Suction, gain = 0.45f; return true;
         case TriggerEffect::Thorns: out = mm::Sfx::NatureBurst, gain = 0.2f; return t.on != TriggerEvent::ZoneTick && t.on != TriggerEvent::Hit;
         case TriggerEffect::Bristle: out = mm::Sfx::NatureBurst, gain = 0.9f; return true;
+        case TriggerEffect::Tide: out = mm::Sfx::Suction, gain = 0.45f; return t.on != TriggerEvent::ZoneTick;
+        case TriggerEffect::Spore: out = mm::Sfx::NatureBurst, gain = 0.2f; return t.on != TriggerEvent::Hit && t.on != TriggerEvent::ZoneTick;
         case TriggerEffect::Vent: out = mm::Sfx::SteamMarkBurst, gain = 0.95f; return true;
         case TriggerEffect::Chain:
             if (classOfAbility(def.look) == ClassId::Klinge) out = mm::Sfx::StormBurst, gain = 0.35f;
@@ -196,6 +199,10 @@ inline bool remedySound(BodyFlourish kind, mm::Sfx& out) {
         case BodyFlourish::CoilArc: out = mm::Sfx::TechArc; return true;
         case BodyFlourish::MendBeam:
         case BodyFlourish::NaniteHop: out = mm::Sfx::TechCharge; return true;
+        case BodyFlourish::TideReturned: out = mm::Sfx::Suction; return true;
+        case BodyFlourish::SporeJump:
+        case BodyFlourish::MushroomEaten: out = mm::Sfx::NatureBurst; return true;
+        case BodyFlourish::Zephyr: out = mm::Sfx::StormCut; return true;
         default: return false;
     }
 }

@@ -49,12 +49,15 @@ struct BodyCondition {
     int venom = 0, notches = 0, pressure = 0;
     int gusts = 0, cuts = 0, petals = 0;
     bool kindled = false, ripe = false;
-    EffectPalette shell;
     bool hunted = false, shaken = false;
     int huntedSteps = 0, toxin = 0;
     int thorns = 0;
     bool polarised = false, eddied = false;
-    bool any() const { return hunted || shaken || toxin > 0 || wound != AbilityId::None || chilled || dazed || shielded || untouchable || marked || frozen || molten || cowed || bonded || undying || pact || graced || hallowed || dazzled || overclocked || bound || nanites || heat > 0 || venom > 0 || notches > 0 || pressure > 0 || gusts > 0 || cuts > 0 || petals > 0 || kindled || ripe || thorns > 0 || polarised || eddied; }
+    float ebb = 0;
+    bool spored = false;
+    int breeze = 0;
+    EffectPalette shell;
+    bool any() const { return hunted || shaken || toxin > 0 || wound != AbilityId::None || chilled || dazed || shielded || untouchable || marked || frozen || molten || cowed || bonded || undying || pact || graced || hallowed || dazzled || overclocked || bound || nanites || heat > 0 || venom > 0 || notches > 0 || pressure > 0 || gusts > 0 || cuts > 0 || petals > 0 || kindled || ripe || thorns > 0 || polarised || eddied || ebb > 0 || spored || breeze > 0; }
 };
 BodyCondition bodyCondition(const Actor& a);
 /** One petal of energy in flight. */

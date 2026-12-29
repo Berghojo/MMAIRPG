@@ -213,6 +213,8 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
         case TriggerEffect::Current: layCurrent(owner, m, t); break;
         case TriggerEffect::Thorns: thornsGrow(owner, m, t.count); break;
         case TriggerEffect::Bristle: bristle(owner, m, t); break;
+        case TriggerEffect::Tide: returnTide(owner, m, t); break;
+        case TriggerEffect::Spore: sowSpore(owner, m, t); break;
         case TriggerEffect::Flash:
             if (const Actor* o = find(m.subject); o && hostileTo(owner, *o) && length(flat(o->anim.pos) - flat(owner.anim.pos)) <= t.radius) hopBehind(owner, *o, owner.anim.pos);
             break;
@@ -464,6 +466,7 @@ void WorldSim::evolvedHit(Actor& owner, Actor& victim, const EvolvedMoment& m, c
     const float amount = t.damage * outgoing(owner) * m.share;
     setOffShaken(owner.id, victim, m.slot);
     damageFrom(owner.id, m.where, victim, amount, m.def.threat, false);
+    shakeSpore(owner, victim);
     if (!victim.alive()) {
         raise(owner, TriggerEvent::Kill, {m.def, m.slot, victim.anim.pos, m.direction, victim.id, m.generation + 1, m.share});
         return;

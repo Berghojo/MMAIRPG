@@ -112,6 +112,7 @@ void TrainingArena::prepareConditions(SkillEffects& fx) {
     prepareMarksmanConditions(fx);
     if (answers(TriggerEvent::ThreadCut)) stretchThreadBefore(fx);
     if (answers(TriggerEvent::BurntOut) && report_.casts % 2 == 0) ripen(fx);
+    prepareRemedyElements(fx);
 }
 
 void TrainingArena::prepareMarksmanConditions(SkillEffects& fx) {
@@ -155,6 +156,43 @@ void TrainingArena::ripen(SkillEffects& dummy) {
     dummy.bleedTime = dummy.bleedTick = LONG_ENOUGH, dummy.bleed = 0, dummy.bleedFrom = ability().id, dummy.bleedBy = performer().id;
     dummy.kindle = 1, dummy.kindleBy = performer().id, dummy.kindleSlot = slot_, dummy.kindleFrom = ability().id, dummy.kindleBuild = ability().build;
     dummy.ripe = true;
+}
+
+bool TrainingArena::uses(TriggerEffect effect) const {
+    const SkillDef& sk = ability();
+    return std::any_of(sk.triggers.begin(), sk.triggers.begin() + sk.triggerCount, [&](const AbilityTrigger& t) { return t.effect == effect; });
+}
+
+void TrainingArena::prepareRemedyElements(SkillEffects& target) {
+    target.spore = {};
+    constexpr int GALE_ROUND = 3, FLOODED_ROUND = 4, ROUNDS_OF_EACH = 5;
+    const int turn = report_.casts % ROUNDS_OF_EACH;
+    if (uses(TriggerEffect::Tide) && turn == FLOODED_ROUND)
+        for (const int id : {performer().id, ally_}) {
+            Actor& wounded = *sim_->find(id);
+            wounded.fx.ebb = wounded.maxHp, wounded.fx.ebbFade = 0;
+        }
+    if (!answers(TriggerEvent::Zephyr) || turn != GALE_ROUND) return;
+    SkillEffects& own = performer().fx;
+    own.breezeLinks = BREEZE_LINKS - 1;
+    own.breezeTime = 8.0f;
+    for (int k = 0; k < own.breezeLinks; ++k) own.breezeSlot[size_t(k)] = (slot_ + 1 + k) % SKILL_SLOTS, own.breezePower[size_t(k)] = ability().breeze;
+}
+
+void TrainingArena::leadToMushrooms() {
+    constexpr float SEEN_FIRST = 1.0f;
+    if (!answers(TriggerEvent::MushroomEaten)) return;
+    for (const AbilityZone& z : sim_->zones())
+        if (z.kind == ZoneKind::Mushroom && z.time > SEEN_FIRST) {
+            Actor& hungry = *sim_->find(ally_);
+            hungry.anim.pos = z.pos;
+            hungry.hp = hungry.maxHp * WOUNDED_SHARE;
+            return;
+        }
+}
+
+bool TrainingArena::spreading() const {
+    return std::any_of(targets_.begin(), targets_.begin() + std::ptrdiff_t(targetCount_), [&](int id) { return sim_->find(id)->fx.spore.active(); });
 }
 
 void TrainingArena::resetDummy() {
@@ -289,13 +327,14 @@ void TrainingArena::update(float dt) {
     if (!lone_) sim_->externalAttack(targets_[ATTACKER]);
     else if ((answers(TriggerEvent::Warded) || answers(TriggerEvent::ArmorStruck)) && in.heldSkill < 0) sim_->externalAttack(targets_[0]);
     const bool endangered = awaitsRescue();
+    leadToMushrooms();
     sim_->update(dt, in);
     carryHurled(dt);
     watch();
     roundTime_ += dt;
     const bool bleedsInSecret = sim_->find(targets_[0])->fx.cuts > 0;
     const bool busy = heating || bleedsInSecret || performer().fx.undertowTime > 0 || endangered || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || performer().ride.active() || !sim_->projectiles().empty() || (std::any_of(sim_->zones().begin(), sim_->zones().end(), [](const AbilityZone& z) { return z.kind != ZoneKind::Wingman; }) && (waitForZones_ || roundTime_ < (answers(TriggerEvent::FieldCollapsed) ? 2 * LONGEST_ROUND : LONGEST_ROUND)));
-    if (busy) return;
+    if (busy || spreading()) return;
     rest_ += dt;
     if (rest_ >= PAUSE_BETWEEN_ROUNDS) beginRound();
 }

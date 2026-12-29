@@ -67,6 +67,10 @@ private:
     void actInArmor(PlayerInput& in);
     bool answers(TriggerEvent event) const;
     bool awaitsRescue();
+    bool uses(TriggerEffect effect) const;
+    void prepareRemedyElements(SkillEffects& target);
+    void leadToMushrooms();
+    bool spreading() const;
     void beginRound();
     void cast();
     void watch();

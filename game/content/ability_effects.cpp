@@ -1406,6 +1406,13 @@ void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, Ab
             b.add(EffectKind::Shockwave, {}, t.radius, progress).alpha = 0.9f;
             return;
         }
+        case TriggerEffect::Tide:
+            b.burst(Element::Water, {0, 0.35f * anchor.scale, 0}, std::max(t.radius * 0.45f, 1.2f), progress).alpha = 0.8f;
+            b.add(EffectKind::Shockwave, {0, 0.1f, 0}, std::max(t.radius, 2.0f), progress).alpha = 0.6f * (1.0f - progress);
+            return;
+        case TriggerEffect::Spore:
+            b.burst(Element::Nature, {0, CHEST * anchor.scale, 0}, 0.8f, progress).alpha = 0.7f;
+            return;
         case TriggerEffect::Flash:
             b.palette = LIGHTNING;
             b.add(EffectKind::Star, {0, CHEST * anchor.scale, 0}, 1.0f, progress).alpha = 0.8f;
@@ -1897,6 +1904,17 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
             b.add(EffectKind::Shockwave, {}, std::min(def.radius, 6.0f), pulse).alpha = 0.34f * shown;
             break;
         }
+        case ZoneKind::Mushroom: {
+            constexpr int BREATHS = 2;
+            const float tPos = std::max(zone.time, 0.0f), grown = std::min(1.0f, tPos / 0.6f);
+            for (int k = 0; k < 2; ++k) {
+                EffectShape& ring = steady(EffectKind::Orbit, def.radius * grown * (0.75f - 0.3f * float(k)), 0.85f);
+                ring.span = float(Element::Nature) + CLOSED_RIBBON, ring.height = 0.1f, ring.pos.y += 0.08f + 0.14f * float(k), ring.yaw = tPos * (1.1f - 2.0f * float(k));
+            }
+            for (int k = 0; k < BREATHS; ++k) b.burst(Element::Nature, {0, 0.3f, 0}, 0.6f * grown, std::fmod(tPos * 0.7f + 0.5f * float(k), 1.0f)).alpha = 0.7f * shown;
+            b.stream(Element::Nature, {0, 1.1f, 0}, {}, 0.14f * grown, STEADY_RUNE_AGE, 0.45f * shown);
+            break;
+        }
         case ZoneKind::Miasma: {
             constexpr int CLOUDS = 9, BUBBLES = 5;
             b.palette = VENOM;
@@ -2066,6 +2084,10 @@ BodyCondition bodyCondition(const Actor& a) {
     c.shaken = a.fx.quakeTime > 0;
     c.kindled = a.fx.kindle > 0 && a.fx.bleedTime > 0, c.ripe = a.fx.ripe;
     c.thorns = a.fx.thorns, c.polarised = a.fx.polarTime > 0, c.eddied = a.fx.currentTime > 0;
+    constexpr float WORTH_A_TIDE = 0.05f;
+    c.ebb = a.fx.ebb >= WORTH_A_TIDE * a.maxHp ? std::min(a.fx.ebb / a.maxHp, 1.0f) : 0.0f;
+    c.spored = a.fx.spore.active();
+    c.breeze = a.fx.breezeLinks;
     c.shielded = a.slot >= 0 && a.fx.armorTime <= 0 && (a.fx.shield > 0 || a.fx.guardTime > 0 || a.fx.parryBy != 0);
     c.untouchable = a.ability.active() && evading(a);
     if (c.shielded) c.shell = effectPalette(classDef(a.cls).skills[0].id);
@@ -2182,6 +2204,24 @@ void appendBulwarkElements(const BodyCondition& condition, float time, const Eff
     }
 }
 
+namespace {
+void appendRemedyElements(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
+    const float tall = anchor.scale;
+    const auto ribbon = [&](Element element, float height, float radius, float turn, float alpha) {
+        Brush b{elementPalette(element), anchor, out};
+        EffectShape& band = b.add(EffectKind::Orbit, {0, height * tall, 0}, radius * tall, 0.4f);
+        band.span = float(element), band.height = 0.1f * tall, band.alpha = alpha, band.yaw = turn;
+    };
+    if (condition.ebb > 0) {
+        const float filled = std::min(condition.ebb * 2.0f, 1.0f);
+        ribbon(Element::Water, 0.12f, 0.45f + 0.35f * filled, -time * 2.4f, 0.3f + 0.6f * filled);
+    }
+    if (condition.spored)
+        for (int k = 0; k < 2; ++k) ribbon(Element::Nature, 0.85f + 0.35f * float(k), 0.42f, time * (2.2f - 4.0f * float(k)) + 2.0f * float(k), 0.65f);
+    for (int k = 0; k < condition.breeze; ++k) ribbon(Element::Wind, 0.35f + 0.42f * float(k), 0.55f + 0.08f * float(k), time * (3.5f + 0.8f * float(k)) + 2.1f * float(k), 0.6f);
+}
+}
+
 void appendCondition(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
     constexpr float SHELL_AGE = 0.6f;
     const float tall = anchor.scale;
@@ -2189,6 +2229,7 @@ void appendCondition(const BodyCondition& condition, float time, const EffectAnc
     appendMarksmanCondition(condition, time, anchor, out);
     appendBladeElementCondition(condition, time, anchor, out);
     appendBulwarkElements(condition, time, anchor, out);
+    appendRemedyElements(condition, time, anchor, out);
     if (condition.wound != AbilityId::None) {
         Brush b{woundPalette(condition.wound), anchor, out};
         for (int k = 0; k < 4; ++k) {
@@ -2356,6 +2397,10 @@ float flourishLife(BodyFlourish kind) {
         case BodyFlourish::Ripple: return 0.45f;
         case BodyFlourish::Undertow: return 0.8f;
         case BodyFlourish::ThornStrike: return 0.35f;
+        case BodyFlourish::TideReturned: return 0.6f;
+        case BodyFlourish::SporeJump: return 0.5f;
+        case BodyFlourish::MushroomEaten: return 0.55f;
+        case BodyFlourish::Zephyr: return 0.8f;
         case BodyFlourish::Collapsed: return 0.7f;
         case BodyFlourish::Flashed: return 0.32f;
     }
@@ -2544,6 +2589,36 @@ void appendFlourish(BodyFlourish kind, const EffectAnchor& anchor, Vec3 by, floa
             b.burst(Element::Fire, {0, CHEST * anchor.scale, 0}, 2.2f, t);
             b.add(EffectKind::Shockwave, {}, 3.0f, t).alpha = 0.9f;
             b.smoke(0.8f, t, elementColours(Element::Fire).tone, 4, 0.5f);
+            return;
+        }
+        case BodyFlourish::TideReturned: {
+            Brush b{elementPalette(Element::Water), anchor, out};
+            EffectShape& swell = b.add(EffectKind::Orbit, {0, (0.15f + 1.5f * t) * anchor.scale, 0}, (0.85f - 0.35f * t) * anchor.scale, t);
+            swell.span = float(Element::Water), swell.height = 0.3f * anchor.scale, swell.alpha = 1.0f - t * t, swell.yaw = 7.0f * t;
+            b.burst(Element::Water, {0, CHEST * anchor.scale, 0}, 0.8f * anchor.scale, t).alpha = 0.7f;
+            return;
+        }
+        case BodyFlourish::SporeJump: {
+            Brush b{elementPalette(Element::Nature), anchor, out};
+            b.stream(Element::Nature, by - anchor.pos, {0, CHEST * anchor.scale, 0}, 0.2f, t);
+            b.burst(Element::Nature, {0, CHEST * anchor.scale, 0}, 0.55f * anchor.scale, t).alpha = 0.75f;
+            return;
+        }
+        case BodyFlourish::MushroomEaten: {
+            Brush b{elementPalette(Element::Nature), anchor, out};
+            b.burst(Element::Nature, {0, CHEST * anchor.scale, 0}, 1.3f * anchor.scale, t);
+            b.add(EffectKind::Shockwave, {0, 0.08f, 0}, 1.6f, t).alpha = 1.0f - t;
+            return;
+        }
+        case BodyFlourish::Zephyr: {
+            constexpr int BANDS = 4;
+            Brush b{elementPalette(Element::Wind), anchor, out};
+            const float spread = 1.0f - (1.0f - t) * (1.0f - t);
+            for (int k = 0; k < BANDS; ++k) {
+                EffectShape& gale = b.add(EffectKind::Orbit, {0, (0.25f + 0.4f * float(k)) * anchor.scale, 0}, 0.8f + (4.0f + 0.7f * float(k)) * spread, t);
+                gale.span = float(Element::Wind), gale.height = 0.25f * anchor.scale, gale.alpha = 1.0f - t, gale.yaw = 9.0f * t + 1.6f * float(k), gale.seed = 0.29f * float(k);
+            }
+            b.add(EffectKind::Shockwave, {0, 0.1f, 0}, 6.0f, t).alpha = 0.8f * (1.0f - t);
             return;
         }
         case BodyFlourish::Ruptured: {

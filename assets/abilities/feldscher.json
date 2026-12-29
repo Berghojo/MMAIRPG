@@ -153,6 +153,148 @@
               "visual": {"arcs": 1, "size": 0.12}
             }
           ]
+        },
+        {
+          "id": "water",
+          "name": "Wasserpfad",
+          "text": "Jeder Puls holt zurueck, was die Gruppe eben verloren hat.",
+          "colour": [0.25, 0.62, 1.0],
+          "ranks": [
+            {
+              "id": "lantern_pulse.water.1",
+              "name": "Flutlicht",
+              "text": "Der Puls ruft die Flut: Verbuendete im Umkreis von {trigger.radius} m bekommen {trigger.amount%} % des Lebens zurueck, das sie in den letzten 4 s verloren haben. Gegner dort erleiden {trigger.damage} Schaden. Warte den grossen Treffer ab.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "tide", "radius": 9, "amount": 0.5, "damage": 8}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "lantern_pulse.water.2",
+              "requires": "lantern_pulse.water.1",
+              "name": "Brandung",
+              "text": "Kommt viel Leben auf einmal zurueck, rollt eine Welle los: {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.knockback} m Rueckstoss.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "flooded", "effect": "burst", "damage": 35, "radius": 5, "knockback": 3}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "lantern_pulse.water.3",
+              "requires": "lantern_pulse.water.2",
+              "name": "Springflut",
+              "text": "Eine grosse Flut staerkt alle im Umkreis von {trigger.radius} m: {trigger.amount%} % mehr Schaden fuer {trigger.seconds} s. Der Laternenpuls ist sofort wieder bereit.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "flooded", "effect": "empower", "radius": 9, "amount": 0.25, "seconds": 6},
+                {"op": "trigger", "on": "flooded", "effect": "refund", "seconds": 2, "limit": 1}
+              ],
+              "visual": {"arcs": 1, "size": 0.12}
+            }
+          ]
+        },
+        {
+          "id": "nature",
+          "name": "Naturpfad",
+          "text": "Sporen springen durch die Gegner und lassen Heilpilze wachsen.",
+          "colour": [0.45, 0.92, 0.42],
+          "ranks": [
+            {
+              "id": "lantern_pulse.nature.1",
+              "name": "Sporenlicht",
+              "text": "Ein getroffener Gegner traegt eine Spore: {trigger.damage} Schaden je s. Triffst du ihn erneut oder stirbt er, springt sie weiter. Zuletzt waechst ein Heilpilz mit {ground.heal} Heilung. Hoechstens 6 stehen zugleich.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "sequence", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "hit", "effect": "spore", "damage": 6, "seconds": 6, "count": 2, "radius": 8, "limit": 1, "zone": {"kind": "mushroom", "life": 12, "radius": 1.4, "heal": 30}}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "lantern_pulse.nature.2",
+              "requires": "lantern_pulse.nature.1",
+              "name": "Aufbluehen",
+              "text": "Wo ein Heilpilz sprosst, platzt eine Wolke: {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.slow%} % Verlangsamung.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 450,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "sprouted", "effect": "burst", "damage": 22, "radius": 3.5, "slow": 0.5, "slowTime": 2}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "lantern_pulse.nature.3",
+              "requires": "lantern_pulse.nature.2",
+              "name": "Myzel",
+              "text": "Isst jemand einen Heilpilz, breitet sich das Geflecht aus: {trigger.heal} Heilung fuer alle im Umkreis von {trigger.radius} m, und Gegner dort erleiden Schaden.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 460,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "mushroom_eaten", "effect": "mend", "heal": 20, "radius": 7},
+                {"op": "trigger", "on": "mushroom_eaten", "effect": "burst", "damage": 45, "radius": 5}
+              ],
+              "visual": {"embers": 1, "size": 0.12}
+            }
+          ]
+        },
+        {
+          "id": "wind",
+          "name": "Windpfad",
+          "text": "Drei verschiedene Faehigkeiten hintereinander entfesseln den Heilsturm.",
+          "colour": [0.62, 0.96, 0.9],
+          "ranks": [
+            {
+              "id": "lantern_pulse.wind.1",
+              "name": "Erster Hauch",
+              "text": "Wirkst du drei verschiedene Windfaehigkeiten innerhalb von je 8 s, bricht als dritte dieser Puls den Heilsturm los: {trigger.heal} Heilung im Umkreis von {trigger.radius} m, Gegner werden fortgestossen.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "add", "stat": "breeze", "value": 1},
+                {"op": "trigger", "on": "zephyr", "effect": "mend", "heal": 30, "radius": 9},
+                {"op": "trigger", "on": "zephyr", "effect": "burst", "damage": 40, "radius": 7, "knockback": 4}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "lantern_pulse.wind.2",
+              "requires": "lantern_pulse.wind.1",
+              "name": "Rueckenwind",
+              "text": "Der Heilsturm macht alle im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schneller.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 480,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "zephyr", "effect": "haste", "radius": 9, "amount": 0.25, "seconds": 6}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "lantern_pulse.wind.3",
+              "requires": "lantern_pulse.wind.2",
+              "name": "Sturmkranz",
+              "text": "Nach dem Heilsturm kreist der Wind {ground.life} s um dich: {ground.heal} Heilung je s fuer Verbuendete im Umkreis von {ground.radius} m. Der Sturm ist staerker.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 490,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "add", "stat": "breeze", "value": 0.5},
+                {"op": "trigger", "on": "zephyr", "effect": "zone", "zone": {"kind": "aura", "life": 4, "radius": 7, "tick": 1, "heal": 10, "follows": true}}
+              ],
+              "visual": {"ghosts": 1, "size": 0.12}
+            }
+          ]
         }
       ],
       "facets": [
@@ -172,7 +314,25 @@
         {"id": "kniff2", "name": "Laternenkniff: Licht", "text": "+0,32 m Radius fuer Verbuendete, +0,73 Heilung.", "add": {"allyRadius": 0.32, "heal": 0.73}},
         {"id": "meister2", "name": "Meisterschaft: Licht", "text": "+1,47 Heilung, +0,4 s laenger verlangsamt.", "add": {"heal": 1.47, "slowTime": 0.4}},
         {"id": "wagnis2", "name": "Sparflamme", "text": "+2,93 Heilung, -0,96 Schaden.", "add": {"heal": 2.93, "damage": -0.96}},
-        {"id": "kniff0", "name": "Laternenkniff: Technik", "text": "+0,32 m Radius fuer Verbuendete, +0,01 m Weg.", "add": {"allyRadius": 0.32, "distance": 0.012}}
+        {"id": "kniff0", "name": "Laternenkniff: Technik", "text": "+0,32 m Radius fuer Verbuendete, +0,01 m Weg.", "add": {"allyRadius": 0.32, "distance": 0.012}},
+        {"id": "water_heal", "name": "Laternen-Tau", "text": "+0,73 Heilung.", "add": {"heal": 0.73}},
+        {"id": "water_allyRadius", "name": "Laternen-Woge", "text": "+0,16 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.16}},
+        {"id": "water_slowTime", "name": "Laternen-Quell", "text": "+0,2 s laenger verlangsamt.", "add": {"slowTime": 0.2}},
+        {"id": "water_kniff", "name": "Laternenkniff: Wasser", "text": "+1,46 Heilung, +0,16 m Radius fuer Verbuendete.", "add": {"heal": 1.46, "allyRadius": 0.16}},
+        {"id": "water_meister", "name": "Meisterschaft: Wasser", "text": "+0,32 m Radius fuer Verbuendete, +0,4 s laenger verlangsamt.", "add": {"allyRadius": 0.32, "slowTime": 0.4}},
+        {"id": "water_wagnis", "name": "Ebbezoll", "text": "+2,92 Heilung, -0,4 s laenger verlangsamt.", "add": {"heal": 2.92, "slowTime": -0.4}},
+        {"id": "nature_damage", "name": "Laternen-Knospe", "text": "+0,4 Schaden.", "add": {"damage": 0.4}},
+        {"id": "nature_radius", "name": "Laternen-Ranke", "text": "+0,1 m Wirkungsradius.", "add": {"radius": 0.1}},
+        {"id": "nature_slow", "name": "Laternen-Wurzel", "text": "+2 % Verlangsamung.", "add": {"slow": 0.02}},
+        {"id": "nature_kniff", "name": "Laternenkniff: Natur", "text": "+0,8 Schaden, +0,1 m Wirkungsradius.", "add": {"damage": 0.8, "radius": 0.1}},
+        {"id": "nature_meister", "name": "Meisterschaft: Natur", "text": "+0,2 m Wirkungsradius, +4 % Verlangsamung.", "add": {"radius": 0.2, "slow": 0.04}},
+        {"id": "nature_wagnis", "name": "Wildwuchs", "text": "+1,6 Schaden, -4 % Verlangsamung.", "add": {"damage": 1.6, "slow": -0.04}},
+        {"id": "wind_cooldown", "name": "Laternen-Brise", "text": "-0,05 s Abklingzeit.", "add": {"cooldown": -0.05}},
+        {"id": "wind_distance", "name": "Laternen-Sog", "text": "+0,01 m Weg.", "add": {"distance": 0.012}},
+        {"id": "wind_allyRadius", "name": "Laternen-Hauch", "text": "+0,16 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.16}},
+        {"id": "wind_kniff", "name": "Laternenkniff: Wind", "text": "-0,1 s Abklingzeit, +0,01 m Weg.", "add": {"cooldown": -0.1, "distance": 0.012}},
+        {"id": "wind_meister", "name": "Meisterschaft: Wind", "text": "+0,02 m Weg, +0,32 m Radius fuer Verbuendete.", "add": {"distance": 0.024, "allyRadius": 0.32}},
+        {"id": "wind_wagnis", "name": "Sturmbote", "text": "-0,2 s Abklingzeit, -0,32 m Radius fuer Verbuendete.", "add": {"cooldown": -0.2, "allyRadius": -0.32}}
       ],
       "web": [
         "slow radius damage slow radius damage slow radius kniff1",
@@ -183,7 +343,16 @@
         "slowTime heal allyRadius slowTime heal allyRadius slowTime heal wagnis2",
         "allyRadius cooldown distance allyRadius cooldown distance allyRadius cooldown kniff0",
         "distance * distance cooldown * cooldown allyRadius * meister0",
-        "cooldown distance allyRadius cooldown distance allyRadius cooldown distance wagnis0"
+        "cooldown distance allyRadius cooldown distance allyRadius cooldown distance wagnis0",
+        "water_heal water_allyRadius water_slowTime water_heal water_allyRadius water_slowTime water_heal water_allyRadius water_kniff",
+        "water_slowTime * water_slowTime water_allyRadius * water_allyRadius water_heal * water_meister",
+        "water_allyRadius water_slowTime water_heal water_allyRadius water_slowTime water_heal water_allyRadius water_slowTime water_wagnis",
+        "nature_damage nature_radius nature_slow nature_damage nature_radius nature_slow nature_damage nature_radius nature_kniff",
+        "nature_slow * nature_slow nature_radius * nature_radius nature_damage * nature_meister",
+        "nature_radius nature_slow nature_damage nature_radius nature_slow nature_damage nature_radius nature_slow nature_wagnis",
+        "wind_cooldown wind_distance wind_allyRadius wind_cooldown wind_distance wind_allyRadius wind_cooldown wind_distance wind_kniff",
+        "wind_allyRadius * wind_allyRadius wind_distance * wind_distance wind_cooldown * wind_meister",
+        "wind_distance wind_allyRadius wind_cooldown wind_distance wind_allyRadius wind_cooldown wind_distance wind_allyRadius wind_wagnis"
       ],
       "stats": [
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
@@ -192,6 +361,15 @@
         "healing armor healingPower healing armor healingPower healing armor healingPower",
         "armor armor healing armor healing healing armor healingPower healing",
         "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "healing armor healingPower healing armor healingPower healing armor healingPower",
+        "armor armor healing armor healing healing armor healingPower healing",
+        "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery"
@@ -353,6 +531,145 @@
               "visual": {"arcs": 1, "size": 0.12}
             }
           ]
+        },
+        {
+          "id": "water",
+          "name": "Wasserpfad",
+          "text": "Die Infusion fliesst zurueck, was der letzte Schlag gerissen hat.",
+          "colour": [0.25, 0.62, 1.0],
+          "ranks": [
+            {
+              "id": "aether_infusion.water.1",
+              "name": "Rueckstrom",
+              "text": "Dein Ziel und alle im Umkreis von {trigger.radius} m bekommen {trigger.amount%} % des Lebens zurueck, das sie in den letzten 4 s verloren haben. Gegner dort erleiden {trigger.damage} Schaden. Heile direkt nach dem grossen Treffer.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "tide", "radius": 6, "amount": 0.7, "damage": 20}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "aether_infusion.water.2",
+              "requires": "aether_infusion.water.1",
+              "name": "Aufwallen",
+              "text": "Kommt viel Leben auf einmal zurueck, erhalten alle im Umkreis von {trigger.radius} m {trigger.amount} Schild.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "flooded", "effect": "shield", "radius": 6, "amount": 40}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "aether_infusion.water.3",
+              "requires": "aether_infusion.water.2",
+              "name": "Zweite Welle",
+              "text": "Die Flut kommt {trigger.later} s spaeter noch einmal und bringt {trigger.amount%} % von dem, was bis dahin verloren ging. Gegner dort erleiden {trigger.damage} Schaden.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "tide", "radius": 8, "amount": 1.0, "damage": 45, "later": 3}],
+              "visual": {"arcs": 1, "size": 0.12}
+            }
+          ]
+        },
+        {
+          "id": "nature",
+          "name": "Naturpfad",
+          "text": "Die Infusion saet Sporen, wo immer sie heilt.",
+          "colour": [0.45, 0.92, 0.42],
+          "ranks": [
+            {
+              "id": "aether_infusion.nature.1",
+              "name": "Keimzelle",
+              "text": "Vom Geheilten aus befaellt eine Spore den naechsten Gegner: {trigger.damage} Schaden je s. Triffst du ihn oder stirbt er, springt sie weiter. Ist niemand nah, waechst sofort ein Heilpilz mit {ground.heal} Heilung.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "sequence", "needs": ["ally"]},
+              "operations": [{"op": "trigger", "on": "heal", "effect": "spore", "damage": 10, "seconds": 8, "count": 3, "radius": 10, "zone": {"kind": "mushroom", "life": 12, "radius": 1.4, "heal": 45}}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "aether_infusion.nature.2",
+              "requires": "aether_infusion.nature.1",
+              "name": "Nektar",
+              "text": "Wo ein Heilpilz sprosst, heilt er sofort {trigger.heal} Leben im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 450,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "sprouted", "effect": "mend", "heal": 16, "radius": 4}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "aether_infusion.nature.3",
+              "requires": "aether_infusion.nature.2",
+              "name": "Sporenrausch",
+              "text": "Wer einen Heilpilz isst, richtet {trigger.seconds} s lang {trigger.amount%} % mehr Schaden an und erhaelt einen Schild.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 460,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "mushroom_eaten", "effect": "empower", "amount": 0.3, "seconds": 6},
+                {"op": "trigger", "on": "mushroom_eaten", "effect": "shield", "amount": 35}
+              ],
+              "visual": {"embers": 1, "size": 0.12}
+            }
+          ]
+        },
+        {
+          "id": "wind",
+          "name": "Windpfad",
+          "text": "Die Infusion ist der Atem zwischen zwei anderen Faehigkeiten.",
+          "colour": [0.62, 0.96, 0.9],
+          "ranks": [
+            {
+              "id": "aether_infusion.wind.1",
+              "name": "Luftzug",
+              "text": "Wirkst du diese Infusion als dritte verschiedene Windfaehigkeit in Folge, bricht der Heilsturm los: {trigger.heal} Heilung im Umkreis von {trigger.radius} m, Gegner werden fortgestossen.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "add", "stat": "breeze", "value": 1},
+                {"op": "trigger", "on": "zephyr", "effect": "mend", "heal": 45, "radius": 9},
+                {"op": "trigger", "on": "zephyr", "effect": "burst", "damage": 30, "radius": 6, "knockback": 4}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "aether_infusion.wind.2",
+              "requires": "aether_infusion.wind.1",
+              "name": "Auftrieb",
+              "text": "Der Heilsturm staerkt alle im Umkreis von {trigger.radius} m: {trigger.amount%} % mehr Schaden fuer {trigger.seconds} s.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 480,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "zephyr", "effect": "empower", "radius": 9, "amount": 0.2, "seconds": 6}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "aether_infusion.wind.3",
+              "requires": "aether_infusion.wind.2",
+              "name": "Wetterwechsel",
+              "text": "Der Heilsturm verkuerzt die Abklingzeit deiner uebrigen Faehigkeiten um {trigger.seconds} s. Der Sturm ist staerker.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 490,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "add", "stat": "breeze", "value": 0.5},
+                {"op": "trigger", "on": "zephyr", "effect": "quicken", "seconds": 4}
+              ],
+              "visual": {"ghosts": 1, "size": 0.12}
+            }
+          ]
         }
       ],
       "facets": [
@@ -370,7 +687,25 @@
         {"id": "kniff2", "name": "Infusionskniff: Licht", "text": "-0,22 s Abklingzeit, +0,88 Heilung.", "add": {"cooldown": -0.22, "heal": 0.88}},
         {"id": "meister2", "name": "Meisterschaft: Licht", "text": "+1,75 Heilung, +0,43 s laengere Erholung.", "add": {"heal": 1.75, "regenTime": 0.43}},
         {"id": "wagnis2", "name": "Langsamer Tropf", "text": "+3,5 Heilung, -1,76 m Reichweite.", "add": {"heal": 3.5, "range": -1.76}},
-        {"id": "kniff0", "name": "Infusionskniff: Technik", "text": "+0,77 m Reichweite, +0,02 m Weg.", "add": {"range": 0.77, "distance": 0.018}}
+        {"id": "kniff0", "name": "Infusionskniff: Technik", "text": "+0,77 m Reichweite, +0,02 m Weg.", "add": {"range": 0.77, "distance": 0.018}},
+        {"id": "water_heal", "name": "Infusions-Tau", "text": "+0,88 Heilung.", "add": {"heal": 0.88}},
+        {"id": "water_regenTime", "name": "Infusions-Woge", "text": "+0,21 s laengere Erholung.", "add": {"regenTime": 0.21}},
+        {"id": "water_range", "name": "Infusions-Quell", "text": "+0,38 m Reichweite.", "add": {"range": 0.38}},
+        {"id": "water_kniff", "name": "Infusionskniff: Wasser", "text": "+1,76 Heilung, +0,21 s laengere Erholung.", "add": {"heal": 1.76, "regenTime": 0.21}},
+        {"id": "water_meister", "name": "Meisterschaft: Wasser", "text": "+0,42 s laengere Erholung, +0,76 m Reichweite.", "add": {"regenTime": 0.42, "range": 0.76}},
+        {"id": "water_wagnis", "name": "Ebbezoll", "text": "+3,52 Heilung, -0,76 m Reichweite.", "add": {"heal": 3.52, "range": -0.76}},
+        {"id": "nature_regen", "name": "Infusions-Knospe", "text": "+0,35 Erholung je s.", "add": {"regen": 0.35}},
+        {"id": "nature_heal", "name": "Infusions-Ranke", "text": "+0,88 Heilung.", "add": {"heal": 0.88}},
+        {"id": "nature_range", "name": "Infusions-Wurzel", "text": "+0,38 m Reichweite.", "add": {"range": 0.38}},
+        {"id": "nature_kniff", "name": "Infusionskniff: Natur", "text": "+0,7 Erholung je s, +0,88 Heilung.", "add": {"regen": 0.7, "heal": 0.88}},
+        {"id": "nature_meister", "name": "Meisterschaft: Natur", "text": "+1,76 Heilung, +0,76 m Reichweite.", "add": {"heal": 1.76, "range": 0.76}},
+        {"id": "nature_wagnis", "name": "Wildwuchs", "text": "+1,4 Erholung je s, -0,76 m Reichweite.", "add": {"regen": 1.4, "range": -0.76}},
+        {"id": "wind_cooldown", "name": "Infusions-Brise", "text": "-0,11 s Abklingzeit.", "add": {"cooldown": -0.11}},
+        {"id": "wind_distance", "name": "Infusions-Sog", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
+        {"id": "wind_range", "name": "Infusions-Hauch", "text": "+0,38 m Reichweite.", "add": {"range": 0.38}},
+        {"id": "wind_kniff", "name": "Infusionskniff: Wind", "text": "-0,22 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -0.22, "distance": 0.018}},
+        {"id": "wind_meister", "name": "Meisterschaft: Wind", "text": "+0,04 m Weg, +0,76 m Reichweite.", "add": {"distance": 0.036, "range": 0.76}},
+        {"id": "wind_wagnis", "name": "Sturmbote", "text": "-0,44 s Abklingzeit, -0,76 m Reichweite.", "add": {"cooldown": -0.44, "range": -0.76}}
       ],
       "web": [
         "range regen heal range regen heal range regen kniff1",
@@ -381,7 +716,16 @@
         "regenTime heal cooldown regenTime heal cooldown regenTime heal wagnis2",
         "range cooldown distance range cooldown distance range cooldown kniff0",
         "distance * distance cooldown * cooldown range * meister0",
-        "cooldown distance range cooldown distance range cooldown distance wagnis0"
+        "cooldown distance range cooldown distance range cooldown distance wagnis0",
+        "water_heal water_regenTime water_range water_heal water_regenTime water_range water_heal water_regenTime water_kniff",
+        "water_range * water_range water_regenTime * water_regenTime water_heal * water_meister",
+        "water_regenTime water_range water_heal water_regenTime water_range water_heal water_regenTime water_range water_wagnis",
+        "nature_regen nature_heal nature_range nature_regen nature_heal nature_range nature_regen nature_heal nature_kniff",
+        "nature_range * nature_range nature_heal * nature_heal nature_regen * nature_meister",
+        "nature_heal nature_range nature_regen nature_heal nature_range nature_regen nature_heal nature_range nature_wagnis",
+        "wind_cooldown wind_distance wind_range wind_cooldown wind_distance wind_range wind_cooldown wind_distance wind_kniff",
+        "wind_range * wind_range wind_distance * wind_distance wind_cooldown * wind_meister",
+        "wind_distance wind_range wind_cooldown wind_distance wind_range wind_cooldown wind_distance wind_range wind_wagnis"
       ],
       "stats": [
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
@@ -390,6 +734,15 @@
         "healing armor healingPower healing armor healingPower healing armor healingPower",
         "armor armor healing armor healing healing armor healingPower healing",
         "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "healing armor healingPower healing armor healingPower healing armor healingPower",
+        "armor armor healing armor healing healing armor healingPower healing",
+        "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery"
@@ -557,6 +910,142 @@
               "visual": {"arcs": 1, "size": 0.12}
             }
           ]
+        },
+        {
+          "id": "water",
+          "name": "Wasserpfad",
+          "text": "Die Bake wird zur Gezeitenmarke, die Takt fuer Takt Leben zurueckspuelt.",
+          "colour": [0.25, 0.62, 1.0],
+          "ranks": [
+            {
+              "id": "restoration_beacon.water.1",
+              "name": "Gezeitenmarke",
+              "text": "Jeder Takt der Bake bringt im Umkreis von {trigger.radius} m {trigger.amount%} % des eben verlorenen Lebens zurueck. Gegner dort erleiden {trigger.damage} Schaden.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "tide", "radius": 7, "amount": 0.5, "damage": 5}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "restoration_beacon.water.2",
+              "requires": "restoration_beacon.water.1",
+              "name": "Brecher",
+              "text": "Kommt viel Leben auf einmal zurueck, bricht an der Bake eine Welle: {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.knockback} m Rueckstoss.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "flooded", "effect": "burst", "damage": 40, "radius": 7, "knockback": 3}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "restoration_beacon.water.3",
+              "requires": "restoration_beacon.water.2",
+              "name": "Strudel",
+              "text": "Eine grosse Flut reisst einen Strudel auf: {ground.life} s lang zieht er Gegner aus {ground.radius} m zusammen.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "flooded", "effect": "zone", "zone": {"kind": "vortex", "life": 3, "radius": 7, "tick": 0.25, "pull": 1.2, "damage": 4}}],
+              "visual": {"arcs": 1, "size": 0.12}
+            }
+          ]
+        },
+        {
+          "id": "nature",
+          "name": "Naturpfad",
+          "text": "Um die Bake wuchert es: Sporen suchen Gegner, Pilze warten auf Verwundete.",
+          "colour": [0.45, 0.92, 0.42],
+          "ranks": [
+            {
+              "id": "restoration_beacon.nature.1",
+              "name": "Pilzring",
+              "text": "Die Bake wirft Sporen auf Gegner: {trigger.damage} Schaden je s. Triffst du den Befallenen oder stirbt er, springt die Spore weiter, zuletzt waechst ein Heilpilz mit {ground.heal} Heilung. Ohne Gegner sprosst er an der Bake.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "spore", "damage": 6, "seconds": 6, "count": 2, "radius": 8, "limit": 3, "zone": {"kind": "mushroom", "life": 12, "radius": 1.4, "heal": 28}}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "restoration_beacon.nature.2",
+              "requires": "restoration_beacon.nature.1",
+              "name": "Wurzelgriff",
+              "text": "Wo ein Heilpilz sprosst, brechen Wurzeln aus: {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.stun} s Betaeubung.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 450,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "sprouted", "effect": "burst", "damage": 16, "radius": 3.5, "stun": 0.6}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "restoration_beacon.nature.3",
+              "requires": "restoration_beacon.nature.2",
+              "name": "Sporenwolke",
+              "text": "Isst jemand einen Heilpilz, bleibt eine Sporenwolke: {ground.damage} Schaden je Takt, {ground.life} s lang im Umkreis von {ground.radius} m.",
+              "category": "deployable",
+              "phase": "aftermath",
+              "priority": 460,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "mushroom_eaten", "effect": "zone", "zone": {"kind": "miasma", "life": 4, "radius": 4, "tick": 0.5, "damage": 9, "slow": 0.3, "maxAlive": 2}}],
+              "visual": {"embers": 1, "size": 0.12}
+            }
+          ]
+        },
+        {
+          "id": "wind",
+          "name": "Windpfad",
+          "text": "Stelle die Bake als dritte Faehigkeit, und der Sturm steht ueber dem ganzen Platz.",
+          "colour": [0.62, 0.96, 0.9],
+          "ranks": [
+            {
+              "id": "restoration_beacon.wind.1",
+              "name": "Windfahne",
+              "text": "Stellst du die Bake als dritte verschiedene Windfaehigkeit in Folge, bricht der Heilsturm los: {trigger.heal} Heilung im Umkreis von {trigger.radius} m, Gegner werden fortgestossen.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "add", "stat": "breeze", "value": 1},
+                {"op": "trigger", "on": "zephyr", "effect": "mend", "heal": 40, "radius": 10},
+                {"op": "trigger", "on": "zephyr", "effect": "burst", "damage": 45, "radius": 8, "knockback": 5}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "restoration_beacon.wind.2",
+              "requires": "restoration_beacon.wind.1",
+              "name": "Aufbruch",
+              "text": "Der Heilsturm macht alle im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schneller.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 480,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "zephyr", "effect": "haste", "radius": 10, "amount": 0.3, "seconds": 6}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "restoration_beacon.wind.3",
+              "requires": "restoration_beacon.wind.2",
+              "name": "Windrose",
+              "text": "Nach dem Heilsturm kreist der Wind {ground.life} s um dich: {ground.heal} Heilung je s im Umkreis von {ground.radius} m. Der Sturm ist staerker.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 490,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "add", "stat": "breeze", "value": 0.5},
+                {"op": "trigger", "on": "zephyr", "effect": "zone", "zone": {"kind": "aura", "life": 6, "radius": 7, "tick": 1, "heal": 14, "follows": true}}
+              ],
+              "visual": {"ghosts": 1, "size": 0.12}
+            }
+          ]
         }
       ],
       "facets": [
@@ -576,7 +1065,25 @@
         {"id": "kniff2", "name": "Bakenkniff: Licht", "text": "+0,24 m Radius fuer Verbuendete, +0,26 Heilung der Zone.", "add": {"allyRadius": 0.24, "zone.heal": 0.26}},
         {"id": "meister2", "name": "Meisterschaft: Licht", "text": "+0,51 Heilung der Zone, +1,4 Heilung.", "add": {"zone.heal": 0.51, "heal": 1.4}},
         {"id": "wagnis2", "name": "Schwerer Sockel", "text": "+1,03 Heilung der Zone, -1,12 m Reichweite.", "add": {"zone.heal": 1.03, "range": -1.12}},
-        {"id": "kniff0", "name": "Bakenkniff: Technik", "text": "+0,98 m Reichweite, +0,02 m Weg.", "add": {"range": 0.98, "distance": 0.024}}
+        {"id": "kniff0", "name": "Bakenkniff: Technik", "text": "+0,98 m Reichweite, +0,02 m Weg.", "add": {"range": 0.98, "distance": 0.024}},
+        {"id": "water_zone_heal", "name": "Baken-Tau", "text": "+0,26 Heilung der Zone.", "add": {"zone.heal": 0.26}},
+        {"id": "water_allyRadius", "name": "Baken-Woge", "text": "+0,12 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.12}},
+        {"id": "water_heal", "name": "Baken-Quell", "text": "+0,7 Heilung.", "add": {"heal": 0.7}},
+        {"id": "water_kniff", "name": "Bakenkniff: Wasser", "text": "+0,52 Heilung der Zone, +0,12 m Radius fuer Verbuendete.", "add": {"zone.heal": 0.52, "allyRadius": 0.12}},
+        {"id": "water_meister", "name": "Meisterschaft: Wasser", "text": "+0,24 m Radius fuer Verbuendete, +1,4 Heilung.", "add": {"allyRadius": 0.24, "heal": 1.4}},
+        {"id": "water_wagnis", "name": "Ebbezoll", "text": "+1,04 Heilung der Zone, -1,4 Heilung.", "add": {"zone.heal": 1.04, "heal": -1.4}},
+        {"id": "nature_zone_radius", "name": "Baken-Knospe", "text": "+0,12 m groessere Zone.", "add": {"zone.radius": 0.12}},
+        {"id": "nature_zone_life", "name": "Baken-Ranke", "text": "+0,42 s laengere Dauer.", "add": {"zone.life": 0.42}},
+        {"id": "nature_zone_heal", "name": "Baken-Wurzel", "text": "+0,26 Heilung der Zone.", "add": {"zone.heal": 0.26}},
+        {"id": "nature_kniff", "name": "Bakenkniff: Natur", "text": "+0,24 m groessere Zone, +0,42 s laengere Dauer.", "add": {"zone.radius": 0.24, "zone.life": 0.42}},
+        {"id": "nature_meister", "name": "Meisterschaft: Natur", "text": "+0,84 s laengere Dauer, +0,52 Heilung der Zone.", "add": {"zone.life": 0.84, "zone.heal": 0.52}},
+        {"id": "nature_wagnis", "name": "Wildwuchs", "text": "+0,48 m groessere Zone, -0,52 Heilung der Zone.", "add": {"zone.radius": 0.48, "zone.heal": -0.52}},
+        {"id": "wind_cooldown", "name": "Baken-Brise", "text": "-0,5 s Abklingzeit.", "add": {"cooldown": -0.5}},
+        {"id": "wind_distance", "name": "Baken-Sog", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
+        {"id": "wind_range", "name": "Baken-Hauch", "text": "+0,49 m Reichweite.", "add": {"range": 0.49}},
+        {"id": "wind_kniff", "name": "Bakenkniff: Wind", "text": "-1 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -1.0, "distance": 0.024}},
+        {"id": "wind_meister", "name": "Meisterschaft: Wind", "text": "+0,05 m Weg, +0,98 m Reichweite.", "add": {"distance": 0.048, "range": 0.98}},
+        {"id": "wind_wagnis", "name": "Sturmbote", "text": "-2 s Abklingzeit, -0,98 m Reichweite.", "add": {"cooldown": -2.0, "range": -0.98}}
       ],
       "web": [
         "allyRadius zone_life zone_radius allyRadius zone_life zone_radius allyRadius zone_life kniff1",
@@ -587,7 +1094,16 @@
         "heal zone_heal allyRadius heal zone_heal allyRadius heal zone_heal wagnis2",
         "range cooldown distance range cooldown distance range cooldown kniff0",
         "distance * distance cooldown * cooldown range * meister0",
-        "cooldown distance range cooldown distance range cooldown distance wagnis0"
+        "cooldown distance range cooldown distance range cooldown distance wagnis0",
+        "water_zone_heal water_allyRadius water_heal water_zone_heal water_allyRadius water_heal water_zone_heal water_allyRadius water_kniff",
+        "water_heal * water_heal water_allyRadius * water_allyRadius water_zone_heal * water_meister",
+        "water_allyRadius water_heal water_zone_heal water_allyRadius water_heal water_zone_heal water_allyRadius water_heal water_wagnis",
+        "nature_zone_radius nature_zone_life nature_zone_heal nature_zone_radius nature_zone_life nature_zone_heal nature_zone_radius nature_zone_life nature_kniff",
+        "nature_zone_heal * nature_zone_heal nature_zone_life * nature_zone_life nature_zone_radius * nature_meister",
+        "nature_zone_life nature_zone_heal nature_zone_radius nature_zone_life nature_zone_heal nature_zone_radius nature_zone_life nature_zone_heal nature_wagnis",
+        "wind_cooldown wind_distance wind_range wind_cooldown wind_distance wind_range wind_cooldown wind_distance wind_kniff",
+        "wind_range * wind_range wind_distance * wind_distance wind_cooldown * wind_meister",
+        "wind_distance wind_range wind_cooldown wind_distance wind_range wind_cooldown wind_distance wind_range wind_wagnis"
       ],
       "stats": [
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
@@ -596,6 +1112,15 @@
         "healing armor healingPower healing armor healingPower healing armor healingPower",
         "armor armor healing armor healing healing armor healingPower healing",
         "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "healing armor healingPower healing armor healingPower healing armor healingPower",
+        "armor armor healing armor healing healing armor healingPower healing",
+        "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery"
@@ -760,6 +1285,145 @@
               "visual": {"arcs": 1, "size": 0.12}
             }
           ]
+        },
+        {
+          "id": "water",
+          "name": "Wasserpfad",
+          "text": "Die Barriere nimmt den Schlag, die Flut gibt ihn zurueck.",
+          "colour": [0.25, 0.62, 1.0],
+          "ranks": [
+            {
+              "id": "emergency_ward.water.1",
+              "name": "Brandungswall",
+              "text": "Du weichst zurueck und rufst die Flut: Im Umkreis von {trigger.radius} m kommen {trigger.amount%} % des eben verlorenen Lebens zurueck. Gegner dort erleiden {trigger.damage} Schaden.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "tide", "radius": 7, "amount": 0.6, "damage": 14}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "emergency_ward.water.2",
+              "requires": "emergency_ward.water.1",
+              "name": "Gischt",
+              "text": "Faengt die Barriere einen Angriff ab, kommt die Flut erneut: {trigger.amount%} % des verlorenen Lebens im Umkreis von {trigger.radius} m und {trigger.damage} Schaden an Gegnern.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence", "needs": ["guard"]},
+              "operations": [{"op": "trigger", "on": "warded", "effect": "tide", "radius": 7, "amount": 0.5, "damage": 18}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "emergency_ward.water.3",
+              "requires": "emergency_ward.water.2",
+              "name": "Flutbrecher",
+              "text": "Eine grosse Flut schlaegt ueber die Gegner: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, {trigger.stun} s Betaeubung und {trigger.knockback} m Rueckstoss.",
+              "category": "geometry",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "flooded", "effect": "burst", "damage": 65, "radius": 6, "stun": 0.8, "knockback": 4}],
+              "visual": {"arcs": 1, "size": 0.12}
+            }
+          ]
+        },
+        {
+          "id": "nature",
+          "name": "Naturpfad",
+          "text": "Die Barriere laesst Dornen und Pilze zurueck.",
+          "colour": [0.45, 0.92, 0.42],
+          "ranks": [
+            {
+              "id": "emergency_ward.nature.1",
+              "name": "Dornensporen",
+              "text": "Beim Zurueckweichen befaellt eine Spore den naechsten Gegner: {trigger.damage} Schaden je s. Triffst du ihn oder stirbt er, springt sie weiter. Ist niemand nah, waechst sofort ein Heilpilz mit {ground.heal} Heilung.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "spore", "damage": 8, "seconds": 7, "count": 3, "radius": 9, "zone": {"kind": "mushroom", "life": 12, "radius": 1.4, "heal": 35}}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "emergency_ward.nature.2",
+              "requires": "emergency_ward.nature.1",
+              "name": "Borke",
+              "text": "Wo ein Heilpilz sprosst, erhalten alle im Umkreis von {trigger.radius} m {trigger.amount} Schild.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 450,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "sprouted", "effect": "shield", "radius": 6, "amount": 25}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "emergency_ward.nature.3",
+              "requires": "emergency_ward.nature.2",
+              "name": "Stachelhut",
+              "text": "Isst jemand einen Heilpilz, ist er {trigger.seconds} s geschuetzt, und um ihn herum schlagen Dornen aus dem Boden.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 460,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "mushroom_eaten", "effect": "guard", "amount": 0.3, "seconds": 5},
+                {"op": "trigger", "on": "mushroom_eaten", "effect": "burst", "damage": 45, "radius": 5, "knockback": 3}
+              ],
+              "visual": {"embers": 1, "size": 0.12}
+            }
+          ]
+        },
+        {
+          "id": "wind",
+          "name": "Windpfad",
+          "text": "Die Barriere ist der Paukenschlag, mit dem der Sturm endet.",
+          "colour": [0.62, 0.96, 0.9],
+          "ranks": [
+            {
+              "id": "emergency_ward.wind.1",
+              "name": "Fallwind",
+              "text": "Wirkst du die Barriere als dritte verschiedene Windfaehigkeit in Folge, bricht der Heilsturm los: {trigger.damage} Schaden an Gegnern, die fortfliegen, und Heilung fuer Verbuendete.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "add", "stat": "breeze", "value": 1},
+                {"op": "trigger", "on": "zephyr", "effect": "burst", "damage": 55, "radius": 7, "knockback": 6},
+                {"op": "trigger", "on": "zephyr", "effect": "mend", "heal": 30, "radius": 8}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "emergency_ward.wind.2",
+              "requires": "emergency_ward.wind.1",
+              "name": "Windschutz",
+              "text": "Der Heilsturm schuetzt alle im Umkreis von {trigger.radius} m {trigger.seconds} s lang: {trigger.amount%} % weniger Schaden.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 480,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "zephyr", "effect": "guard", "radius": 8, "amount": 0.25, "seconds": 6}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "emergency_ward.wind.3",
+              "requires": "emergency_ward.wind.2",
+              "name": "Windmauer",
+              "text": "Nach dem Heilsturm steht {ground.life} s eine Mauer aus Wind um dich. Feindliche Geschosse zerschellen daran. Der Sturm ist staerker.",
+              "category": "deployable",
+              "phase": "effect",
+              "priority": 490,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "add", "stat": "breeze", "value": 0.5},
+                {"op": "trigger", "on": "zephyr", "effect": "zone", "zone": {"kind": "ward", "life": 5, "radius": 5, "tick": 0.5, "guard": 0.2, "repels": 1, "follows": true}}
+              ],
+              "visual": {"ghosts": 1, "size": 0.12}
+            }
+          ]
         }
       ],
       "facets": [
@@ -780,7 +1444,25 @@
         {"id": "kniff2", "name": "Barrierenkniff: Licht", "text": "+0,35 m Radius fuer Verbuendete, +1,5 Schild.", "add": {"allyRadius": 0.35, "shield": 1.5}},
         {"id": "meister2", "name": "Meisterschaft: Licht", "text": "+3 Schild, +0,42 s laengere Dauer.", "add": {"shield": 3.0, "zone.life": 0.42}},
         {"id": "wagnis2", "name": "Letzte Reserve", "text": "+6 Schild, -0,32 Schaden.", "add": {"shield": 6.0, "damage": -0.32}},
-        {"id": "kniff0", "name": "Barrierenkniff: Technik", "text": "+0,02 s laenger unverwundbar, +0,03 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.03}}
+        {"id": "kniff0", "name": "Barrierenkniff: Technik", "text": "+0,02 s laenger unverwundbar, +0,03 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.03}},
+        {"id": "water_shield", "name": "Barrieren-Tau", "text": "+1,5 Schild.", "add": {"shield": 1.5}},
+        {"id": "water_allyRadius", "name": "Barrieren-Woge", "text": "+0,17 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.17}},
+        {"id": "water_zone_life", "name": "Barrieren-Quell", "text": "+0,21 s laengere Dauer.", "add": {"zone.life": 0.21}},
+        {"id": "water_kniff", "name": "Barrierenkniff: Wasser", "text": "+3 Schild, +0,17 m Radius fuer Verbuendete.", "add": {"shield": 3.0, "allyRadius": 0.17}},
+        {"id": "water_meister", "name": "Meisterschaft: Wasser", "text": "+0,34 m Radius fuer Verbuendete, +0,42 s laengere Dauer.", "add": {"allyRadius": 0.34, "zone.life": 0.42}},
+        {"id": "water_wagnis", "name": "Ebbezoll", "text": "+6 Schild, -0,42 s laengere Dauer.", "add": {"shield": 6.0, "zone.life": -0.42}},
+        {"id": "nature_damage", "name": "Barrieren-Knospe", "text": "+0,13 Schaden.", "add": {"damage": 0.13}},
+        {"id": "nature_radius", "name": "Barrieren-Ranke", "text": "+0,17 m Wirkungsradius.", "add": {"radius": 0.17}},
+        {"id": "nature_knockback", "name": "Barrieren-Wurzel", "text": "+0,1 m Rueckstoss.", "add": {"knockback": 0.1}},
+        {"id": "nature_kniff", "name": "Barrierenkniff: Natur", "text": "+0,26 Schaden, +0,17 m Wirkungsradius.", "add": {"damage": 0.26, "radius": 0.17}},
+        {"id": "nature_meister", "name": "Meisterschaft: Natur", "text": "+0,34 m Wirkungsradius, +0,2 m Rueckstoss.", "add": {"radius": 0.34, "knockback": 0.2}},
+        {"id": "nature_wagnis", "name": "Wildwuchs", "text": "+0,52 Schaden, -0,2 m Rueckstoss.", "add": {"damage": 0.52, "knockback": -0.2}},
+        {"id": "wind_cooldown", "name": "Barrieren-Brise", "text": "-0,38 s Abklingzeit.", "add": {"cooldown": -0.38}},
+        {"id": "wind_distance", "name": "Barrieren-Sog", "text": "+0,03 m Weg.", "add": {"distance": 0.03}},
+        {"id": "wind_evadeTo", "name": "Barrieren-Hauch", "text": "+0,01 s laenger unverwundbar.", "add": {"evadeTo": 0.012}},
+        {"id": "wind_kniff", "name": "Barrierenkniff: Wind", "text": "-0,76 s Abklingzeit, +0,03 m Weg.", "add": {"cooldown": -0.76, "distance": 0.03}},
+        {"id": "wind_meister", "name": "Meisterschaft: Wind", "text": "+0,06 m Weg, +0,02 s laenger unverwundbar.", "add": {"distance": 0.06, "evadeTo": 0.024}},
+        {"id": "wind_wagnis", "name": "Sturmbote", "text": "-1,52 s Abklingzeit, -0,02 s laenger unverwundbar.", "add": {"cooldown": -1.52, "evadeTo": -0.024}}
       ],
       "web": [
         "radius knockback damage radius knockback damage radius knockback kniff1",
@@ -791,7 +1473,16 @@
         "zone_life shield allyRadius zone_life shield allyRadius zone_life shield wagnis2",
         "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0",
         "distance * distance cooldown * cooldown evadeTo * meister0",
-        "cooldown distance evadeTo cooldown distance evadeTo cooldown distance wagnis0"
+        "cooldown distance evadeTo cooldown distance evadeTo cooldown distance wagnis0",
+        "water_shield water_allyRadius water_zone_life water_shield water_allyRadius water_zone_life water_shield water_allyRadius water_kniff",
+        "water_zone_life * water_zone_life water_allyRadius * water_allyRadius water_shield * water_meister",
+        "water_allyRadius water_zone_life water_shield water_allyRadius water_zone_life water_shield water_allyRadius water_zone_life water_wagnis",
+        "nature_damage nature_radius nature_knockback nature_damage nature_radius nature_knockback nature_damage nature_radius nature_kniff",
+        "nature_knockback * nature_knockback nature_radius * nature_radius nature_damage * nature_meister",
+        "nature_radius nature_knockback nature_damage nature_radius nature_knockback nature_damage nature_radius nature_knockback nature_wagnis",
+        "wind_cooldown wind_distance wind_evadeTo wind_cooldown wind_distance wind_evadeTo wind_cooldown wind_distance wind_kniff",
+        "wind_evadeTo * wind_evadeTo wind_distance * wind_distance wind_cooldown * wind_meister",
+        "wind_distance wind_evadeTo wind_cooldown wind_distance wind_evadeTo wind_cooldown wind_distance wind_evadeTo wind_wagnis"
       ],
       "stats": [
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
@@ -800,6 +1491,15 @@
         "healing armor healingPower healing armor healingPower healing armor healingPower",
         "armor armor healing armor healing healing armor healingPower healing",
         "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "healing armor healingPower healing armor healingPower healing armor healingPower",
+        "armor armor healing armor healing healing armor healingPower healing",
+        "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery"
@@ -973,6 +1673,148 @@
               "visual": {"arcs": 1, "size": 0.12}
             }
           ]
+        },
+        {
+          "id": "water",
+          "name": "Wasserpfad",
+          "text": "Die Lebenslinie ist die grosse Flut fuer den schlimmsten Moment.",
+          "colour": [0.25, 0.62, 1.0],
+          "ranks": [
+            {
+              "id": "lifeline_protocol.water.1",
+              "name": "Grosse Flut",
+              "text": "Alle im Umkreis von {trigger.radius} m bekommen {trigger.amount%} % des Lebens zurueck, das sie in den letzten 4 s verloren haben. Gegner dort erleiden {trigger.damage} Schaden. Rufe sie direkt nach dem grossen Treffer.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "tide", "radius": 12, "amount": 1.0, "damage": 40}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "lifeline_protocol.water.2",
+              "requires": "lifeline_protocol.water.1",
+              "name": "Gezeiten",
+              "text": "Jeder Takt der Lebenslinie spuelt {trigger.amount%} % des neu verlorenen Lebens zurueck und trifft Gegner mit {trigger.damage} Schaden.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "tide", "radius": 8, "amount": 0.6, "damage": 6}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "lifeline_protocol.water.3",
+              "requires": "lifeline_protocol.water.2",
+              "name": "Sturzflut",
+              "text": "Eine grosse Flut laesst niemanden fallen: {trigger.seconds} s lang koennen Verbuendete im Umkreis von {trigger.radius} m nicht sterben, und eine Welle wirft Gegner zurueck.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "flooded", "effect": "undying", "radius": 12, "seconds": 3, "limit": 1},
+                {"op": "trigger", "on": "flooded", "effect": "burst", "damage": 80, "radius": 9, "knockback": 5, "limit": 1}
+              ],
+              "visual": {"arcs": 1, "size": 0.12}
+            }
+          ]
+        },
+        {
+          "id": "nature",
+          "name": "Naturpfad",
+          "text": "Die Lebenslinie saet einen ganzen Wald aus Sporen.",
+          "colour": [0.45, 0.92, 0.42],
+          "ranks": [
+            {
+              "id": "lifeline_protocol.nature.1",
+              "name": "Aussaat",
+              "text": "Jeder Takt befaellt einen Gegner mit einer Spore: {trigger.damage} Schaden je s. Triffst du ihn oder stirbt er, springt sie weiter, zuletzt waechst ein Heilpilz mit {ground.heal} Heilung.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "spore", "damage": 10, "seconds": 8, "count": 3, "radius": 12, "zone": {"kind": "mushroom", "life": 12, "radius": 1.4, "heal": 45}}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "lifeline_protocol.nature.2",
+              "requires": "lifeline_protocol.nature.1",
+              "name": "Lebenssaft",
+              "text": "Wo ein Heilpilz sprosst, heilt er sofort {trigger.heal} Leben im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 450,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "sprouted", "effect": "mend", "heal": 18, "radius": 5}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "lifeline_protocol.nature.3",
+              "requires": "lifeline_protocol.nature.2",
+              "name": "Urwald",
+              "text": "Isst jemand einen Heilpilz, bewahrt er ihn {trigger.seconds} s vor dem Tod, und Wurzeln schlagen um ihn herum zu.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 460,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "mushroom_eaten", "effect": "grace", "amount": 0.35, "seconds": 6},
+                {"op": "trigger", "on": "mushroom_eaten", "effect": "burst", "damage": 70, "radius": 6, "stun": 1}
+              ],
+              "visual": {"embers": 1, "size": 0.12}
+            }
+          ]
+        },
+        {
+          "id": "wind",
+          "name": "Windpfad",
+          "text": "Die Lebenslinie schliesst die Kette mit einem Orkan.",
+          "colour": [0.62, 0.96, 0.9],
+          "ranks": [
+            {
+              "id": "lifeline_protocol.wind.1",
+              "name": "Aufkommender Sturm",
+              "text": "Wirkst du die Lebenslinie als dritte verschiedene Windfaehigkeit in Folge, bricht der Heilsturm los: {trigger.heal} Heilung im Umkreis von {trigger.radius} m, Gegner werden weit fortgestossen.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "add", "stat": "breeze", "value": 1},
+                {"op": "trigger", "on": "zephyr", "effect": "mend", "heal": 60, "radius": 12},
+                {"op": "trigger", "on": "zephyr", "effect": "burst", "damage": 70, "radius": 10, "knockback": 6}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "lifeline_protocol.wind.2",
+              "requires": "lifeline_protocol.wind.1",
+              "name": "Sturmlauf",
+              "text": "Der Heilsturm macht alle im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schneller.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 480,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "zephyr", "effect": "haste", "radius": 12, "amount": 0.35, "seconds": 8}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "lifeline_protocol.wind.3",
+              "requires": "lifeline_protocol.wind.2",
+              "name": "Auge des Orkans",
+              "text": "Im Auge des Sturms faellt niemand: {trigger.seconds} s lang koennen Verbuendete im Umkreis von {trigger.radius} m nicht sterben. Der Sturm ist staerker.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 490,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "add", "stat": "breeze", "value": 0.5},
+                {"op": "trigger", "on": "zephyr", "effect": "undying", "radius": 12, "seconds": 4}
+              ],
+              "visual": {"ghosts": 1, "size": 0.12}
+            }
+          ]
         }
       ],
       "facets": [
@@ -992,7 +1834,25 @@
         {"id": "kniff2", "name": "Lebenskniff: Licht", "text": "+0,5 s laengere Dauer, +0,67 Heilung.", "add": {"zone.life": 0.5, "heal": 0.67}},
         {"id": "meister2", "name": "Meisterschaft: Licht", "text": "+1,33 Heilung, +0,8 Heilung der Zone.", "add": {"heal": 1.33, "zone.heal": 0.8}},
         {"id": "wagnis2", "name": "Schmaler Pfad", "text": "+2,67 Heilung, -0,96 m Reichweite.", "add": {"heal": 2.67, "range": -0.96}},
-        {"id": "kniff0", "name": "Lebenskniff: Technik", "text": "+0,42 m Radius fuer Verbuendete, +0,05 m Weg.", "add": {"allyRadius": 0.42, "distance": 0.048}}
+        {"id": "kniff0", "name": "Lebenskniff: Technik", "text": "+0,42 m Radius fuer Verbuendete, +0,05 m Weg.", "add": {"allyRadius": 0.42, "distance": 0.048}},
+        {"id": "water_heal", "name": "Lebens-Tau", "text": "+0,67 Heilung.", "add": {"heal": 0.67}},
+        {"id": "water_zone_heal", "name": "Lebens-Woge", "text": "+0,4 Heilung der Zone.", "add": {"zone.heal": 0.4}},
+        {"id": "water_zone_life", "name": "Lebens-Quell", "text": "+0,25 s laengere Dauer.", "add": {"zone.life": 0.25}},
+        {"id": "water_kniff", "name": "Lebenskniff: Wasser", "text": "+1,34 Heilung, +0,4 Heilung der Zone.", "add": {"heal": 1.34, "zone.heal": 0.4}},
+        {"id": "water_meister", "name": "Meisterschaft: Wasser", "text": "+0,8 Heilung der Zone, +0,5 s laengere Dauer.", "add": {"zone.heal": 0.8, "zone.life": 0.5}},
+        {"id": "water_wagnis", "name": "Ebbezoll", "text": "+2,68 Heilung, -0,5 s laengere Dauer.", "add": {"heal": 2.68, "zone.life": -0.5}},
+        {"id": "nature_zone_radius", "name": "Lebens-Knospe", "text": "+0,23 m groessere Zone.", "add": {"zone.radius": 0.23}},
+        {"id": "nature_guardTime", "name": "Lebens-Ranke", "text": "+0,06 s laengerer Schutz.", "add": {"guardTime": 0.057}},
+        {"id": "nature_heal", "name": "Lebens-Wurzel", "text": "+0,67 Heilung.", "add": {"heal": 0.67}},
+        {"id": "nature_kniff", "name": "Lebenskniff: Natur", "text": "+0,46 m groessere Zone, +0,06 s laengerer Schutz.", "add": {"zone.radius": 0.46, "guardTime": 0.057}},
+        {"id": "nature_meister", "name": "Meisterschaft: Natur", "text": "+0,11 s laengerer Schutz, +1,34 Heilung.", "add": {"guardTime": 0.114, "heal": 1.34}},
+        {"id": "nature_wagnis", "name": "Wildwuchs", "text": "+0,92 m groessere Zone, -1,34 Heilung.", "add": {"zone.radius": 0.92, "heal": -1.34}},
+        {"id": "wind_cooldown", "name": "Lebens-Brise", "text": "-2,25 s Abklingzeit.", "add": {"cooldown": -2.25}},
+        {"id": "wind_distance", "name": "Lebens-Sog", "text": "+0,05 m Weg.", "add": {"distance": 0.048}},
+        {"id": "wind_allyRadius", "name": "Lebens-Hauch", "text": "+0,21 m Radius fuer Verbuendete.", "add": {"allyRadius": 0.21}},
+        {"id": "wind_kniff", "name": "Lebenskniff: Wind", "text": "-4,5 s Abklingzeit, +0,05 m Weg.", "add": {"cooldown": -4.5, "distance": 0.048}},
+        {"id": "wind_meister", "name": "Meisterschaft: Wind", "text": "+0,1 m Weg, +0,42 m Radius fuer Verbuendete.", "add": {"distance": 0.096, "allyRadius": 0.42}},
+        {"id": "wind_wagnis", "name": "Sturmbote", "text": "-9 s Abklingzeit, -0,42 m Radius fuer Verbuendete.", "add": {"cooldown": -9.0, "allyRadius": -0.42}}
       ],
       "web": [
         "allyRadius zone_radius guardTime allyRadius zone_radius guardTime allyRadius zone_radius kniff1",
@@ -1003,7 +1863,16 @@
         "zone_heal heal zone_life zone_heal heal zone_life zone_heal heal wagnis2",
         "allyRadius cooldown distance allyRadius cooldown distance allyRadius cooldown kniff0",
         "distance * distance cooldown * cooldown allyRadius * meister0",
-        "cooldown distance allyRadius cooldown distance allyRadius cooldown distance wagnis0"
+        "cooldown distance allyRadius cooldown distance allyRadius cooldown distance wagnis0",
+        "water_heal water_zone_heal water_zone_life water_heal water_zone_heal water_zone_life water_heal water_zone_heal water_kniff",
+        "water_zone_life * water_zone_life water_zone_heal * water_zone_heal water_heal * water_meister",
+        "water_zone_heal water_zone_life water_heal water_zone_heal water_zone_life water_heal water_zone_heal water_zone_life water_wagnis",
+        "nature_zone_radius nature_guardTime nature_heal nature_zone_radius nature_guardTime nature_heal nature_zone_radius nature_guardTime nature_kniff",
+        "nature_heal * nature_heal nature_guardTime * nature_guardTime nature_zone_radius * nature_meister",
+        "nature_guardTime nature_heal nature_zone_radius nature_guardTime nature_heal nature_zone_radius nature_guardTime nature_heal nature_wagnis",
+        "wind_cooldown wind_distance wind_allyRadius wind_cooldown wind_distance wind_allyRadius wind_cooldown wind_distance wind_kniff",
+        "wind_allyRadius * wind_allyRadius wind_distance * wind_distance wind_cooldown * wind_meister",
+        "wind_distance wind_allyRadius wind_cooldown wind_distance wind_allyRadius wind_cooldown wind_distance wind_allyRadius wind_wagnis"
       ],
       "stats": [
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
@@ -1012,6 +1881,15 @@
         "healing armor healingPower healing armor healingPower healing armor healingPower",
         "armor armor healing armor healing healing armor healingPower healing",
         "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "healing armor healingPower healing armor healingPower healing armor healingPower",
+        "armor armor healing armor healing healing armor healingPower healing",
+        "healingPower healing armor healingPower healing armor healingPower healing armor",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery"
