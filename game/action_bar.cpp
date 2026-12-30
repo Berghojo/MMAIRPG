@@ -44,6 +44,12 @@ constexpr uint32_t EXPERIENCE = packColor(150, 118, 224);
 constexpr uint32_t BREATH = packColor(72, 236, 224);
 constexpr uint32_t BULWARK_PRESSURE = packColor(255, 152, 48);
 constexpr uint32_t PRESSURE = packColor(255, 206, 140);
+constexpr uint32_t GUSTS = packColor(166, 240, 226), PETALS = packColor(122, 226, 118);
+constexpr uint32_t PREY_STEPS = packColor(214, 250, 236);
+constexpr uint32_t THREADS = packColor(180, 228, 255);
+constexpr uint32_t THORNS = packColor(150, 204, 84);
+constexpr uint32_t GALE_LINKS = packColor(214, 255, 244);
+constexpr uint32_t EBBED_HEALTH = packColor(70, 172, 255, 170);
 constexpr float BREATH_WIDTH = 7.0f;
 constexpr float BREATH_HEIGHT = 12.0f;
 
@@ -60,6 +66,18 @@ bool usesPressure(const Actor& hero) {
         for (int k = 0; k < skill.triggerCount; ++k)
             if (skill.triggers[size_t(k)].effect == TriggerEffect::Pressure) return true;
     }
+    return false;
+}
+
+bool ridesTheWind(const Actor& hero) {
+    for (int slot = 0; slot < SKILL_SLOTS; ++slot)
+        if (skillOf(hero, slot).gale > 0) return true;
+    return false;
+}
+
+bool catchesTheBreeze(const Actor& hero) {
+    for (int slot = 0; slot < SKILL_SLOTS; ++slot)
+        if (skillOf(hero, slot).breeze > 0) return true;
     return false;
 }
 
@@ -181,6 +199,15 @@ void Game::drawSkillRow(const hud::Kit& K, const Actor& hero, float x, float y) 
     const float pipsX = x + smallSize + (SIDE_GAP - BREATH_WIDTH) * u / 2;
     if (usesBreath(hero)) drawPips(K, hero.breath, MAX_BREATH, hero.cls == ClassId::Bollwerk ? BULWARK_PRESSURE : BREATH, pipsX, smallY, smallSize);
     else if (usesPressure(hero)) drawPips(K, hero.fx.pressure, MAX_PRESSURE, PRESSURE, pipsX, smallY, smallSize);
+    constexpr float FURTHER_PIPS = 6.0f;
+    float further = x - (BREATH_WIDTH + FURTHER_PIPS) * u;
+    if (ridesTheWind(hero)) drawPips(K, hero.fx.gusts, MAX_GUSTS, GUSTS, further, smallY, smallSize), further -= (BREATH_WIDTH + FURTHER_PIPS) * u;
+    if (hero.fx.petals > 0) drawPips(K, hero.fx.petals, MAX_PETALS, PETALS, further, smallY, smallSize), further -= (BREATH_WIDTH + FURTHER_PIPS) * u;
+    if (hero.fx.preySteps > 0) drawPips(K, hero.fx.preySteps, MAX_PREY, PREY_STEPS, further, smallY, smallSize), further -= (BREATH_WIDTH + FURTHER_PIPS) * u;
+    if (hero.fx.threadCount > 0) drawPips(K, hero.fx.threadCount, MAX_THREAD_ANCHORS, THREADS, further, smallY, smallSize), further -= (BREATH_WIDTH + FURTHER_PIPS) * u;
+    if (hero.fx.petals > 0) drawPips(K, hero.fx.petals, MAX_PETALS, PETALS, further, smallY, smallSize), further -= (BREATH_WIDTH + FURTHER_PIPS) * u;
+    if (hero.fx.thorns > 0) drawPips(K, hero.fx.thorns, MAX_THORNS, THORNS, further, smallY, smallSize), further -= (BREATH_WIDTH + FURTHER_PIPS) * u;
+    if (catchesTheBreeze(hero)) drawPips(K, hero.fx.breezeLinks, BREEZE_LINKS, GALE_LINKS, further, smallY, smallSize);
     x += smallSize + SIDE_GAP * u;
     for (int s = 0; s < SKILL_SLOTS; ++s) {
         const size_t i = size_t(s);
@@ -214,6 +241,9 @@ void Game::drawSkillRow(const hud::Kit& K, const Actor& hero, float x, float y) 
 void Game::drawVitals(const hud::Kit& K, const Actor& hero, float x, float top, float width) {
     const float u = K.u, share = hero.hp / hero.maxHp, healthY = top + HEALTH_TOP * u;
     K.bar(x, healthY, width, HEALTH_HEIGHT * u, share, hud::BarStyle{hud::HP}, hpTrail(hero.id, share), hero.fx.shield / hero.maxHp);
+    const float fit = 1.0f / std::max(1.0f, share + hero.fx.shield / hero.maxHp), held = std::clamp(share * fit, 0.0f, 1.0f);
+    const float returnable = std::min(hero.fx.ebb / hero.maxHp * fit, 1.0f - held);
+    if (returnable > 0) K.b.shape(x + width * held, healthY, width * returnable, HEALTH_HEIGHT * u, mm::ShapeStyle{EBBED_HEALTH, 0, u});
     const std::string shield = hero.fx.shield >= 1 ? fmt(" +%.0f", double(hero.fx.shield)) : std::string();
     K.text(fmt("%.0f%s / %.0f", double(std::max(0.0f, hero.hp)), shield.c_str(), double(hero.maxHp)), x + width / 2, healthY + HEALTH_HEIGHT * u / 2,
            K.number(13).at(Align::Center, VAlign::Middle));

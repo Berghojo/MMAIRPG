@@ -52,15 +52,17 @@ Vec2 WorldSim::colossalField() const {
 }
 
 std::vector<int> WorldSim::colossalLegsTaken() const {
-    std::vector<int> taken;
-    if (!district() || !colossusFights()) return taken;
-    const BossRouteGraph& graph = district()->colossus.route;
-    const RouteProgress& route = colossalRoute();
-    for (size_t i = 1; i < route.visited.size(); ++i)
-        for (const int k : graph.leaving(route.visited[i - 1]))
-            if (graph.edges[size_t(k)].to == route.visited[i]) taken.push_back(k);
-    if (route.travelling()) taken.push_back(route.edge);
-    return taken;
+    if (!district() || !colossusFights()) return {};
+    return legsTaken(district()->colossus.route, colossalRoute());
+}
+
+void WorldSim::climbOnto(const MeshCollisionBvh& rubble) {
+    constexpr float DEEPEST_BURIED = 8.0f;
+    for (Actor& a : actors_) {
+        float down = 0;
+        const Vec3 above = a.anim.pos + Vec3{0, DEEPEST_BURIED, 0};
+        if (a.colossal == NOT_COLOSSAL && rubble.raycast(above, {0, -1, 0}, DEEPEST_BURIED, down)) a.anim.pos.y = above.y - down;
+    }
 }
 
 std::vector<std::pair<Vec2, Vec2>> WorldSim::colossalRifts() const {

@@ -47,10 +47,21 @@ struct BodyCondition {
     bool molten = false, cowed = false, bonded = false, undying = false;
     float heat = 0;
     int venom = 0, notches = 0, pressure = 0;
+    int gusts = 0, cuts = 0, petals = 0;
+    bool kindled = false, ripe = false;
+    bool hunted = false, shaken = false;
+    int huntedSteps = 0, toxin = 0;
+    int thorns = 0;
+    bool polarised = false, eddied = false;
+    float ebb = 0;
+    bool spored = false;
+    int breeze = 0;
     EffectPalette shell;
-    bool any() const { return wound != AbilityId::None || chilled || dazed || shielded || untouchable || marked || frozen || molten || cowed || bonded || undying || pact || graced || hallowed || dazzled || overclocked || bound || nanites || heat > 0 || venom > 0 || notches > 0 || pressure > 0; }
+    bool any() const { return hunted || shaken || toxin > 0 || wound != AbilityId::None || chilled || dazed || shielded || untouchable || marked || frozen || molten || cowed || bonded || undying || pact || graced || hallowed || dazzled || overclocked || bound || nanites || heat > 0 || venom > 0 || notches > 0 || pressure > 0 || gusts > 0 || cuts > 0 || petals > 0 || kindled || ripe || thorns > 0 || polarised || eddied || ebb > 0 || spored || breeze > 0; }
 };
 BodyCondition bodyCondition(const Actor& a);
+/** One petal of energy in flight. */
+void appendPetal(mm::Vec3 pos, float yaw, float flown, std::vector<mm::EffectShape>& out);
 void appendCondition(const BodyCondition& condition, float time, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
 
 /** Life drawn from a victim, dust under a thrown body, a finishing blow, a fallen ally rising. `by` is who caused it. */

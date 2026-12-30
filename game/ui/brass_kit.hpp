@@ -23,6 +23,7 @@ void drawWindow(const Kit& K, const HeroBox& box);
 struct TextColumn {
     const Kit& K;
     float x, y, w, bottom;
+    bool measuring = false;
 
     void heading(const std::string& text, uint32_t colour = GOLD_DEEP);
     void line(const std::string& text, uint32_t colour, float size = 15);

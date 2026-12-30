@@ -15,6 +15,7 @@ constexpr float SUNK_INTO_GROUND = 0.6f;
 constexpr float PATCH_LENGTH = 1.6f;
 constexpr float STUMP_HEIGHT = 0.5f;
 static_assert(STUMP_HEIGHT < Ground::STEP_UP);
+constexpr float TRAMPLING_STEP = 3.0f, SWATH_SHARE = 0.75f;
 constexpr float HEAP_HEIGHT = 1.0f, HEAP_FOOT = 1.4f, HEAP_RUN = 1.35f;
 
 MeshData unitBox() {
@@ -72,7 +73,56 @@ Vec2 structurePoint(const StructureDef& def, Vec2 local) {
 }
 
 bool SectorCollision::outdated(const DistrictWorld& world, MapId map) const {
-    return map != map_ || (world.def(map) && world.status(map).structureRevision != revision_);
+    const DistrictDef* def = world.def(map);
+    return map != map_ || (def && (world.status(map).structureRevision != revision_ || laidNow(*def, world.status(map)) != laid_));
+}
+
+void SectorCollision::planSwath(MeshCollisionBvh& ground, const DistrictDef& def, float referenceHeight) {
+    swath_.clear(), laid_.clear();
+    const BossRouteGraph& graph = def.colossus.route;
+    for (size_t edge = 0; edge < graph.edges.size(); ++edge) {
+        const std::vector<Vec2> line = graph.line(int(edge));
+        const float whole = polylineLength(line);
+        std::vector<RazedBuilding> fallen;
+        for (size_t i = 0; i < def.structures.size(); ++i) {
+            const StructureDef& s = def.structures[i];
+            bool hit = false;
+            for (float along = 0; buildings_[i] >= 0 && !hit && along <= whole; along += TRAMPLING_STEP) hit = touches(def.colossus, s, alongPolyline(line, along), std::nullopt);
+            if (hit) fallen.push_back({buildings_[i], s.base + STUMP_HEIGHT});
+        }
+        ground.setRazed(std::move(fallen));
+        for (SwathPiece& piece : swathAlong({ground, referenceHeight, SWATH_SHARE * def.colossus.girth}, graph, int(edge))) swath_.push_back(std::move(piece));
+    }
+    ground.setRazed({});
+}
+
+std::vector<uint8_t> SectorCollision::laidNow(const DistrictDef& def, const DistrictStatus& status) const {
+    std::vector<uint8_t> laid(swath_.size(), 0);
+    if (status.phase != DistrictPhase::Encounter && status.phase != DistrictPhase::Aftermath) return laid;
+    const RouteProgress& route = status.encounter.route;
+    const std::vector<int> taken = legsTaken(def.colossus.route, route);
+    for (size_t i = 0; i < swath_.size(); ++i) {
+        const bool passed = swath_[i].edge != route.edge || swath_[i].until < route.along - def.colossus.girth;
+        laid[i] = passed && std::find(taken.begin(), taken.end(), swath_[i].edge) != taken.end() ? 1 : 0;
+    }
+    return laid;
+}
+
+void SectorCollision::laySwath(const DistrictDef& def, const DistrictStatus& status, MeshCollisionBvh& overlay) {
+    const std::vector<uint8_t> now = laidNow(def, status);
+    auto fresh = std::make_shared<MeshCollisionBvh>();
+    bool any = false;
+    for (size_t i = 0; i < now.size(); ++i) {
+        if (!now[i]) continue;
+        const Mat4 place = Mat4::translate(swath_[i].middle);
+        overlay.addMesh(swath_[i].mesh, place, COL_WALKABLE, uint8_t(FloorKind::Stone));
+        if (lies(i)) continue;
+        fresh->addMesh(swath_[i].mesh, place, COL_WALKABLE | COL_SOLID);
+        any = true;
+    }
+    if (any) fresh->build();
+    freshRubble_ = any ? std::move(fresh) : nullptr;
+    laid_ = now;
 }
 
 void SectorCollision::noteChanges(const DistrictDef& def, const DistrictStatus& status) {
@@ -92,12 +142,13 @@ bool SectorCollision::refresh(MeshCollisionBvh& ground, const AuthoredScene& sce
         floors_.clear();
         obstacles_.clear();
         buildings_.clear();
+        swath_.clear(), laid_.clear(), freshRubble_ = nullptr;
         ground.setOverlay(nullptr);
         ground.setRazed({});
         return false;
     }
     const DistrictStatus& status = world.status(map);
-    if (map == map_ && status.structureRevision == revision_) return false;
+    if (!outdated(world, map)) return false;
     if (map != map_) {
         states_.clear();
         ground.setOverlay(nullptr);
@@ -110,6 +161,7 @@ bool SectorCollision::refresh(MeshCollisionBvh& ground, const AuthoredScene& sce
             if (def->structures[i].house()) floors_[i] = def->structures[i].base;
             else if (ground.groundHeight(at.x, at.y, referenceHeight, FLOOR_SEARCH, y)) floors_[i] = y;
         }
+        planSwath(ground, *def, referenceHeight);
     }
     map_ = map;
     revision_ = status.structureRevision;
@@ -133,6 +185,7 @@ bool SectorCollision::refresh(MeshCollisionBvh& ground, const AuthoredScene& sce
             addPatches(s, box, obstacles_);
         }
     }
+    laySwath(*def, status, *overlay);
     overlay->build();
     ground.setOverlay(std::move(overlay));
     ground.setRazed(razedBuildings(*def, status, buildings_));

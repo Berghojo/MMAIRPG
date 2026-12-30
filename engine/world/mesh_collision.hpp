@@ -100,8 +100,6 @@ private:
     bool pushOutOfInstance(const CollisionInstance& in, Vec3& p, float radius, float yMin, float yMax) const;
     bool pushOutOfColumn(Vec3& p, float radius, float yMin, float yMax, bool& moved) const;
     bool pushOutOfInstances(Vec3& p, float radius, float yMin, float yMax) const;
-    int buildRange(int begin, int end);
-    int buildInstanceRange(int begin, int end);
     bool fallen(const CollisionInstance& in) const;
     const RazedBuilding* ruinOf(const CollisionInstance& in) const;
     float floorLimit(const CollisionInstance& in, float ceilY) const;

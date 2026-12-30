@@ -74,6 +74,9 @@ ctest --test-dir build --output-on-failure
 Benötigt eine GPU mit **OpenGL 4.5** (Windows/Linux; macOS unterstützt nur 4.1). Getestet mit GCC 13 und
 Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC ungetestet.
 
+**Ruhiges Kampfbild:** Nur Titanen lassen die Kamera wackeln. Der eigene Held traegt einen hellen Rand, der auch durch Gegner und Waende zu sehen ist; in Haeusern bleibt
+die Kamera auf Abstand und die Wand oeffnet sich rund um ihn. Hinter einem Titanen liegt eine Schneise aus Schutt, ueber die man einfach laufen kann.
+
 **Steuerung (Action-Kamera):** Klick ins Spiel fängt die Maus, die Maus dreht die Kamera (Esc gibt sie frei) ·
 Fadenkreuz in der Bildmitte · WASD laufen · Shift sprinten · **rechte Maustaste halten: Ziel aufschalten** (der Gegner
 am nächsten zum Fadenkreuz; loslassen = freie Kamera) · Pfeiltasten links/rechts drehen · Mausrad Zoom (bis 30 m, im Titanenkampf bis 45 m) ·
@@ -363,7 +366,7 @@ Die Fähigkeiten im Einzelnen (Storyboards: `docs/concept/faehigkeiten_*.png`, R
 | Klinge | 1 Zwillingsbogen | Diagonal 2 m: zwei Schnitte mit je 15 Schaden und je 1 Kerbe, Blutung 3 s | 3 s |
 | Klinge | 2 Schattenschritt | Sprung durch die Schatten hinter das Ziel: 18 Schaden, 1 Kerbe, bremst 40 % | 8 s |
 | Klinge | 3 Wirbelsturm | 1,2 s Wirbel im freien Lauf: fuenf Treffer rundum mit je 8 Schaden (der letzte 12) und je 1 Kerbe | 10 s |
-| Klinge | 4 Phantomwacht | Ausweichschritt, dann 0,85 s Parade im Gehen: haelt einen Angriff ganz auf, der Held erscheint hinter dem Angreifer (bis 14 m) und schlaegt mit 26 Schaden, 0,8 s Betaeubung und 2 Kerben zu | 8 s |
+| Klinge | 4 Phantomwacht | Ausweichschritt, dann 0,85 s Parade im Gehen: haelt einen Angriff ganz auf, der Held erscheint hinter dem Angreifer (bis 14 m) und schlaegt mit 44 Schaden, 0,8 s Betaeubung und 2 Kerben zu | 8 s |
 | Klinge | 5 Finsternistanz | Unverwundbar acht Spruenge von Gegner zu Gegner (10 m weit) mit je 9 Schaden, das Finale erntet alle Kerben; stark unter 35 % Leben | 24 s |
 | Schuetze | 1 Aetherpuls | Halten laedt 1,1 s lang auf: 24 bis 72 Schaden, 30 m, das Geschoss waechst und stoppt beim ersten Gegner | 2,5 s |
 | Schuetze | 2 Springmine | wird nach 0,6 s scharf und geht unter dem ersten Gegner hoch: 48 Schaden, 3,5 m; 3 Aufladungen | 8 s je Mine |
@@ -386,6 +389,10 @@ Festungsprotokoll verbraucht alle Punkte, jeder staerkt Schild und Schaden um 25
 
 **Pfade des Bollwerks:** *Seismisch*: Beben, Bodenwellen, Wucht und Aufprall. *Hitze*: Feuer, aufgeweichte Panzer, Lava und Ausbrueche. *Heilig*:
 Segen, Schilde, ein Wall aus Licht und Schaden, den er fuer andere traegt.
+
+**Elementpfade des Bollwerks:** *Blitz*: Man laedt Gegner auf und waehlt dabei, welche zwei; sind beide in Reichweite, krachen sie zusammen. *Wasser*: Ein Strom verbindet Gegner, jeder Treffer auf einen trifft auch die anderen,
+und am Ende bricht ein Sog. *Natur*: Dornen wachsen am Helden (hoechstens 10, auch mit erhobenem Schild) und stechen jeden Angreifer; man stellt sich absichtlich in den Ansturm oder spart sie fuer den grossen Ausbruch.
+Ansehen mit `--entwicklung 0/0/0/3/0/0` (Blitz), `0/0/0/0/3/0` (Wasser), `0/0/0/0/0/3` (Natur).
 
 | Seismisch | Rang I | Rang II | Rang III |
 |---|---|---|---|
@@ -448,11 +455,26 @@ Segen, Schilde, ein Wall aus Licht und Schaden, den er fuer andere traegt.
 **Atem des Ronin:** Jede vollendete Faehigkeit 1 bis 4 gibt einen Punkt, eine Abwehr in der Eisenruhe einen weiteren (hoechstens drei). Das Himmelsiegel
 verbraucht alle Punkte, jeder staerkt seine Hiebe um 12 %. Drei Lampen an der Klinge und drei Felder in der Leiste zeigen den Vorrat.
 
+**Elementpfade des Ronin:** Neben Dampf, Hitze und Kaelte gibt es drei weitere Pfade. *Windpfad*: Laufen sammelt Boeen (hoechstens 5), der naechste Angriff verbraucht sie fuer mehr Schaden und Sturm; wer stehen bleibt, verliert sie.
+*Schattenpfad*: Treffer hinterlassen verborgene Schnitte, die sich alle zusammen oeffnen, sobald man eine Sekunde innehaelt. *Naturpfad*: Blueten umkreisen den Helden (hoechstens 8), jede schwaecht einen Treffer ab, oder man schickt alle auf Gegner.
+
+**Elementpfade des Feldschers:** Neben Blut, Licht und Technik gibt es drei weitere Pfade. *Wasserpfad*: Die Flut bringt zurueck, was die Gruppe in den letzten 4 s verloren hat; man wartet den grossen Treffer ab und antwortet sofort. Die Lebensleiste zeigt blau, was zurueckkommen kann.
+*Naturpfad*: Sporen springen zwischen Gegnern und wachsen zu Heilpilzen, die Verwundete beim Hineinlaufen essen. *Windpfad*: Drei verschiedene Faehigkeiten hintereinander entfesseln einen Heilsturm.
+Ansehen mit `--entwicklung 0/0/0/3/0/0` (Wind), `0/0/0/0/3/0` (Schatten), `0/0/0/0/0/3` (Natur).
+
+**Elementpfade des Schuetzen:** *Wind*: Ein Gegner wird zur Beute; jeder weitere Treffer auf sie macht dich staerker gegen sie (10 Stufen), bei 10 entlaedt sich der Pfad.
+*Gift*: Vergiftete leiden im Stehen wenig und mit jedem Meter Weg mehr; man jagt, stoesst und zieht sie. *Erde*: Eine Faehigkeit erschuettert Gegner, eine andere laesst sie bersten.
+Ansehen mit `--entwicklung 0/0/0/3/0/0` (Wind), `0/0/0/0/3/0` (Gift), `0/0/0/0/0/3` (Erde).
+**Elementpfade der Klinge:** Neben Blitz, Gift und Dampf gibt es drei weitere Pfade. *Schattenklinge*: Der eigene Schatten bleibt stehen und schlaegt jeden Treffer kurz darauf nach; man stellt ihn ins Rudel und kaempft woanders.
+*Eisklinge*: Zwischen bis zu 5 Ankern spannen sich Faeden aus Eis; wer sie kreuzt, wird geschnitten und friert an, manche Raenge ziehen das Netz auf einen Schlag straff.
+*Feuerklinge*: Feuer brennt heisser, je weniger Leben bleibt; unter 30 % glueht der Gegner als reif, und der letzte Hieb laesst das Feuer ueberspringen oder die Faehigkeit frueher zurueckkommen.
+Ansehen mit `--entwicklung 0/0/0/3/0/0` (Schatten), `0/0/0/0/3/0` (Eis), `0/0/0/0/0/3` (Feuer).
+
 **Pfade des Ronin:** Die Grundformen stossen niemanden zurueck, das bringt erst das Netz. *Dampfpfad*: Rueckstoss, mehr Schub und Tempo, Richtungswechsel.
 *Hitzepfad*: Verbrennung, Flammenauren, brennender Boden, Explosionen. *Kaeltepfad*: Eisflaechen, eingefrorene Gegner und Hilfe fuer die Verbuendeten.
 
 **Frost und Eis:** 3 Frost frieren einen Gegner 2,5 s ein. Der naechste Hieb einer Faehigkeit (kein Grundangriff) zersplittert ihn: 30 Schaden, bei Nachbarn in 3,5 m
-10 Schaden und 1 Frost, dazu 6 Schild fuer Verbuendete in 8 m. Danach ist er 4 s gegen Frost gefeit. Bosse und Kolosse kann das Eis nicht halten: an ihnen birst es beim dritten Frost sofort mit 80 Schaden.
+10 Schaden und 1 Frost, dazu 6 Schild fuer Verbuendete in 8 m. Danach ist er 4 s gegen Frost gefeit. Bosse und Kolosse kann das Eis nicht halten: an ihnen birst es beim dritten Frost sofort mit 110 Schaden.
 Auf eigenem Eis laufen Verbuendete 20 % schneller und laden Energie 60 % schneller. Eiswaende halten Geschosse und gewoehnliche Gegner auf.
 
 | Kaeltepfad | Rang I | Rang II | Rang III |
@@ -468,7 +490,7 @@ Auf eigenem Eis laufen Verbuendete 20 % schneller und laden Energie 60 % schnell
 | Sichelschlag | Rueckstoss waechst mit der Ladung | Rundumhieb, Umkreis waechst mit der Ladung | Dampfmal: platzt beim Tod des Gegners |
 | Susanoo | Ausweichen stoesst Gegner weg | regelmaessige Dampfwellen | Angriffe setzen das Dampfmal oder zuenden es |
 | Eisenruhe | staerkere Druckwelle mit Rueckstoss | Block halten und die Druckwelle aufladen | Dampfwolke haelt Geschosse auf und draengt Gegner weg |
-| Wolkenpfad | 4 m weiter, lenkbar | Rueckstoss und Dampfmal | 3 Aufladungen, je 5 s |
+| Wolkenpfad | 4 m weiter, lenkbar, 12 Schaden mehr | Rueckstoss und Dampfmal | 3 Aufladungen, je 5 s |
 | Himmelsiegel | 40 % schneller | je 2 getroffene Gegner ein Hieb mehr, hoechstens 6 | erster Druck Sog, zweiter Druck der Sturm |
 
 | Hitzepfad | Rang I | Rang II | Rang III |
@@ -490,7 +512,7 @@ die Abklingzeiten der Gruppe. Ansehen mit `--studio --bildfolge --showcase 2 --c
 **Ruestung nach Gewicht:** leicht = Klinge und Feldscher, mittel = Schuetze und Ronin, schwer = Bollwerk. Klassen eines Gewichts koennen dieselben
 Teile tragen; Waffen bleiben bei ihrer Klasse.
 
-**Entwicklung:** Jede Faehigkeit hat drei eigenstaendige Pfade zu je 27 Knoten, die sich nebeneinander ausbauen lassen; je weiter
+**Entwicklung:** Jede Faehigkeit hat drei eigenstaendige Pfade und drei Elementpfade zu je 27 Knoten, die sich nebeneinander ausbauen lassen; je weiter
 ausgebaut, desto praechtiger ihre Animationen.
 Punkte gibt es je Stufe. **K** oeffnet die Werkstatt mit Vorschau an einer Uebungspuppe im leeren Vorfuehrraum. Die Werte stehen in
 `assets/abilities/*.json`, Aufbau und Werkzeuge in `docs/FAEHIGKEITEN.md`.

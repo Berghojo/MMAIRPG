@@ -59,13 +59,14 @@ void drawWindow(const Kit& K, const HeroBox& box) {
 
 void TextColumn::heading(const std::string& text, uint32_t colour) {
     if (y > bottom) return;
-    K.text(text, x, y, K.label(12, colour));
+    if (!measuring) K.text(text, x, y, K.label(12, colour));
     y += 21 * K.u;
 }
 
 void TextColumn::line(const std::string& text, uint32_t colour, float size) {
     if (y + size * K.u > bottom) return;
-    y += K.font.drawWrapped(K.b, text, x, y, w, K.body(size, colour)) + 10 * K.u;
+    const TextStyle style = K.body(size, colour);
+    y += (measuring ? K.font.wrappedHeight(text, w, style) : K.font.drawWrapped(K.b, text, x, y, w, style)) + 10 * K.u;
 }
 
 void TextColumn::bullet(const std::string& text, uint32_t colour, uint32_t mark) {

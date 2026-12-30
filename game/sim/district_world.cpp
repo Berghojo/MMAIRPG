@@ -49,11 +49,6 @@ std::string quoted(const std::string& text) {
     return out + "\"";
 }
 
-bool touches(const ColossalDef& titan, const StructureDef& s, Vec2 at, std::optional<float> footing) {
-    if (!s.house()) return length(s.at - at) < titan.reachAt(SET_PIECE_HEIGHT);
-    return s.distanceToHouse(at) < titan.reachAt(s.roof - ROOF_MARGIN - footing.value_or(s.base));
-}
-
 float numberOf(const JsonVal& v, const char* key, float fallback) {
     const JsonVal* found = v.get(key);
     const float value = found ? found->asFloat(fallback) : fallback;
@@ -329,6 +324,11 @@ void DistrictWorld::arrive(MapId map) {
     for (const FlagWeight& delay : d->colossus.route.nodes[size_t(controller.heading())].delays) held += delay.per * float(status(map).flag(delay.flag));
     controller.arrive(held);
     beginStation(*d, status_[size_t(map)]);
+}
+
+bool touches(const ColossalDef& titan, const StructureDef& s, Vec2 at, std::optional<float> footing) {
+    if (!s.house()) return length(s.at - at) < titan.reachAt(SET_PIECE_HEIGHT);
+    return s.distanceToHouse(at) < titan.reachAt(s.roof - ROOF_MARGIN - footing.value_or(s.base));
 }
 
 int DistrictWorld::trample(MapId map, Vec2 at, std::optional<float> footing) {

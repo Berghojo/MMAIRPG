@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <future>
 #include <limits>
 #include <numeric>
 
@@ -294,13 +295,69 @@ void MeshCollisionBvh::setPresent(int prop, bool present) {
     for (const int tri : placed->second.looseTriangles) tris_[size_t(tri)].flags = flags;
 }
 
+namespace {
+constexpr int TRIANGLES_PER_LEAF = 8, INSTANCES_PER_LEAF = 4, SPLITS_IN_PARALLEL = 3, WORTH_A_THREAD = 20000;
+
+int longestAxis(Vec3 size) {
+    if (size.y > size.x && size.y >= size.z) return 1;
+    return size.z > size.x ? 2 : 0;
+}
+
+int longestLevelAxis(Vec3 size) { return size.z > size.x ? 2 : 0; }
+
+float along(Vec3 v, int axis) { return axis == 0 ? v.x : axis == 1 ? v.y : v.z; }
+
+void appendBranch(const std::vector<CollisionNode>& branch, std::vector<CollisionNode>& nodes) {
+    const int offset = int(nodes.size());
+    for (CollisionNode node : branch) {
+        if (node.count == 0) node.left += offset, node.right += offset;
+        nodes.push_back(node);
+    }
+}
+
+/** The nodes come out in the same order with and without helpers. */
+template <class Body>
+int buildBoxes(const std::vector<Body>& bodies, std::vector<int>& order, int begin, int end, int perLeaf, int (*axisOf)(Vec3), int splitsInParallel, std::vector<CollisionNode>& nodes) {
+    const int index = int(nodes.size());
+    CollisionNode box;
+    box.bmin = {FLT_BIG, FLT_BIG, FLT_BIG}, box.bmax = {-FLT_BIG, -FLT_BIG, -FLT_BIG};
+    for (int i = begin; i < end; ++i) {
+        const Body& body = bodies[size_t(order[size_t(i)])];
+        box.bmin = vMin(box.bmin, body.bmin), box.bmax = vMax(box.bmax, body.bmax);
+    }
+    const int count = end - begin;
+    if (count <= perLeaf) box.first = begin, box.count = count;
+    nodes.push_back(box);
+    if (count <= perLeaf) return index;
+
+    const int axis = axisOf(box.bmax - box.bmin), middle = begin + count / 2;
+    const auto centre = [&](int k) { return (along(bodies[size_t(k)].bmin, axis) + along(bodies[size_t(k)].bmax, axis)) * 0.5f; };
+    std::nth_element(order.begin() + begin, order.begin() + middle, order.begin() + end, [&](int a, int b) { return centre(a) < centre(b); });
+    int right = 0;
+    if (splitsInParallel > 0 && count >= WORTH_A_THREAD) {
+        std::vector<CollisionNode> branch;
+        std::future<int> helper = std::async(std::launch::async, [&] { return buildBoxes(bodies, order, middle, end, perLeaf, axisOf, splitsInParallel - 1, branch); });
+        buildBoxes(bodies, order, begin, middle, perLeaf, axisOf, splitsInParallel - 1, nodes);
+        helper.get();
+        right = int(nodes.size());
+        appendBranch(branch, nodes);
+    } else {
+        buildBoxes(bodies, order, begin, middle, perLeaf, axisOf, 0, nodes);
+        right = buildBoxes(bodies, order, middle, end, perLeaf, axisOf, 0, nodes);
+    }
+    nodes[size_t(index)].left = index + 1;
+    nodes[size_t(index)].right = right;
+    return index;
+}
+}  // namespace
+
 void MeshCollisionBvh::build() {
     nodes_.clear();
     indices_.resize(tris_.size());
     std::iota(indices_.begin(), indices_.end(), 0);
     if (!tris_.empty()) {
         nodes_.reserve(tris_.size() * 2);
-        buildRange(0, int(tris_.size()));
+        buildBoxes(tris_, indices_, 0, int(tris_.size()), TRIANGLES_PER_LEAF, longestAxis, SPLITS_IN_PARALLEL, nodes_);
         tris_ = arranged(tris_, indices_);
     }
     instanceNodes_.clear();
@@ -308,7 +365,7 @@ void MeshCollisionBvh::build() {
     std::iota(instanceIndices_.begin(), instanceIndices_.end(), 0);
     if (!instances_.empty()) {
         instanceNodes_.reserve(instances_.size() * 2);
-        buildInstanceRange(0, int(instances_.size()));
+        buildBoxes(instances_, instanceIndices_, 0, int(instances_.size()), INSTANCES_PER_LEAF, longestLevelAxis, SPLITS_IN_PARALLEL, instanceNodes_);
         instances_ = arranged(instances_, instanceIndices_);
     }
     columns_ = instances_.empty() ? nullptr : indexColumns(instances_, instanceVisitOrder());
@@ -336,81 +393,6 @@ void MeshCollisionBvh::build() {
     }
     bmin_ = any ? mn : Vec3{};
     bmax_ = any ? mx : Vec3{};
-}
-
-int MeshCollisionBvh::buildRange(int begin, int end) {
-    const int nodeIdx = int(nodes_.size());
-    nodes_.push_back({});
-    Vec3 mn{FLT_BIG, FLT_BIG, FLT_BIG};
-    Vec3 mx{-FLT_BIG, -FLT_BIG, -FLT_BIG};
-    for (int i = begin; i < end; ++i) {
-        const CollisionTri& t = tris_[size_t(indices_[size_t(i)])];
-        mn = vMin(mn, t.bmin);
-        mx = vMax(mx, t.bmax);
-    }
-    nodes_[size_t(nodeIdx)].bmin = mn;
-    nodes_[size_t(nodeIdx)].bmax = mx;
-
-    const int n = end - begin;
-    if (n <= 8) {
-        nodes_[size_t(nodeIdx)].first = begin;
-        nodes_[size_t(nodeIdx)].count = n;
-        return nodeIdx;
-    }
-
-    const Vec3 ext = mx - mn;
-    int axis = 0;
-    if (ext.y > ext.x && ext.y >= ext.z) axis = 1;
-    else if (ext.z > ext.x) axis = 2;
-
-    const int mid = begin + n / 2;
-    auto axisCenter = [&](int idx) {
-        const CollisionTri& t = tris_[size_t(idx)];
-        const float mnAxis = axis == 0 ? t.bmin.x : axis == 1 ? t.bmin.y : t.bmin.z;
-        const float mxAxis = axis == 0 ? t.bmax.x : axis == 1 ? t.bmax.y : t.bmax.z;
-        return (mnAxis + mxAxis) * 0.5f;
-    };
-    std::nth_element(indices_.begin() + begin, indices_.begin() + mid, indices_.begin() + end,
-                     [&](int a, int b) { return axisCenter(a) < axisCenter(b); });
-
-    const int left = buildRange(begin, mid);
-    const int right = buildRange(mid, end);
-    nodes_[size_t(nodeIdx)].left = left;
-    nodes_[size_t(nodeIdx)].right = right;
-    return nodeIdx;
-}
-
-int MeshCollisionBvh::buildInstanceRange(int begin, int end) {
-    const int nodeIdx = int(instanceNodes_.size());
-    instanceNodes_.push_back({});
-    Vec3 mn{FLT_BIG, FLT_BIG, FLT_BIG}, mx{-FLT_BIG, -FLT_BIG, -FLT_BIG};
-    for (int i = begin; i < end; ++i) {
-        const CollisionInstance& in = instances_[size_t(instanceIndices_[size_t(i)])];
-        mn = vMin(mn, in.bmin);
-        mx = vMax(mx, in.bmax);
-    }
-    instanceNodes_[size_t(nodeIdx)].bmin = mn;
-    instanceNodes_[size_t(nodeIdx)].bmax = mx;
-    const int n = end - begin;
-    if (n <= 4) {
-        instanceNodes_[size_t(nodeIdx)].first = begin;
-        instanceNodes_[size_t(nodeIdx)].count = n;
-        return nodeIdx;
-    }
-    const Vec3 ext = mx - mn;
-    const int axis = ext.z > ext.x ? 2 : 0;
-    const int mid = begin + n / 2;
-    auto centre = [&](int idx) {
-        const CollisionInstance& in = instances_[size_t(idx)];
-        return axis == 0 ? in.bmin.x + in.bmax.x : in.bmin.z + in.bmax.z;
-    };
-    std::nth_element(instanceIndices_.begin() + begin, instanceIndices_.begin() + mid, instanceIndices_.begin() + end,
-                     [&](int a, int b) { return centre(a) < centre(b); });
-    const int left = buildInstanceRange(begin, mid);
-    const int right = buildInstanceRange(mid, end);
-    instanceNodes_[size_t(nodeIdx)].left = left;
-    instanceNodes_[size_t(nodeIdx)].right = right;
-    return nodeIdx;
 }
 
 std::vector<int> MeshCollisionBvh::instanceVisitOrder() const {

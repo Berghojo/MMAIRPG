@@ -102,7 +102,11 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
     uint8_t& fired = owner.triggered[size_t(m.slot)][size_t(index)];
     if (t.limit > 0 && fired >= t.limit && !due) return;
     const bool lent = owner.fx.armorBy != 0 && owner.fx.armorBy != owner.id && m.def.id == owner.fx.armorFrom;
+    if (t.effect == TriggerEffect::Scatter && owner.fx.petals == 0) return;
     if (t.effect == TriggerEffect::Vent && owner.fx.pressure < std::max(1, int(t.amount))) return;
+    if (t.effect == TriggerEffect::Tighten && owner.fx.threadCount < 2) return;
+    if (t.effect == TriggerEffect::Bristle && owner.fx.thorns == 0) return;
+    if (t.effect == TriggerEffect::Polarize && !wouldCharge(owner, m)) return;
     if (fired < UINT8_MAX && !lent && !due) ++fired;
     if (t.later > 0 && !due) return postpone(owner, m, index, t.later);
     const Actor* burning = t.effect == TriggerEffect::Consume ? find(m.subject) : nullptr;
@@ -194,6 +198,23 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
         case TriggerEffect::Erupt: eruptVenom(owner, m, t); break;
         case TriggerEffect::Pressure: buildPressure(owner, t.count); break;
         case TriggerEffect::Vent: ventPressure(owner, m, t); break;
+        case TriggerEffect::Gust: owner.fx.gusts = std::min(MAX_GUSTS, owner.fx.gusts + t.count); break;
+        case TriggerEffect::Sever: sever(owner, m, t); break;
+        case TriggerEffect::Petal: growPetals(owner, m, t.count); break;
+        case TriggerEffect::Scatter: scatterPetals(owner, m, t); break;
+        case TriggerEffect::Prey: gatherPrey(owner, t.count); break;
+        case TriggerEffect::Toxin: poison(owner, m, t); break;
+        case TriggerEffect::Shake: shake(owner, m, t); break;
+        case TriggerEffect::Shade: castShade(owner, m, t); break;
+        case TriggerEffect::Thread: layThread(owner, m, t); break;
+        case TriggerEffect::Tighten: tightenThreads(owner, m, t); break;
+        case TriggerEffect::Kindle: kindle(owner, m, t); break;
+        case TriggerEffect::Polarize: polarize(owner, m, t); break;
+        case TriggerEffect::Current: layCurrent(owner, m, t); break;
+        case TriggerEffect::Thorns: thornsGrow(owner, m, t.count); break;
+        case TriggerEffect::Bristle: bristle(owner, m, t); break;
+        case TriggerEffect::Tide: returnTide(owner, m, t); break;
+        case TriggerEffect::Spore: sowSpore(owner, m, t); break;
         case TriggerEffect::Flash:
             if (const Actor* o = find(m.subject); o && hostileTo(owner, *o) && length(flat(o->anim.pos) - flat(owner.anim.pos)) <= t.radius) hopBehind(owner, *o, owner.anim.pos);
             break;
@@ -443,7 +464,9 @@ void WorldSim::raiseArmor(Actor& a, const SkillDef& sk, int slot) {
 
 void WorldSim::evolvedHit(Actor& owner, Actor& victim, const EvolvedMoment& m, const AbilityTrigger& t) {
     const float amount = t.damage * outgoing(owner) * m.share;
+    setOffShaken(owner.id, victim, m.slot);
     damageFrom(owner.id, m.where, victim, amount, m.def.threat, false);
+    shakeSpore(owner, victim);
     if (!victim.alive()) {
         raise(owner, TriggerEvent::Kill, {m.def, m.slot, victim.anim.pos, m.direction, victim.id, m.generation + 1, m.share});
         return;

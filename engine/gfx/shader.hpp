@@ -2,6 +2,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 #include "engine/gfx/gl.hpp"
 
@@ -12,7 +13,10 @@ struct ComputeSource {
     std::string src;
 };
 
-/** GLSL program (vertex+fragment or compute) with a uniform location cache. Non-copyable. */
+/**
+ * GLSL program (vertex+fragment or compute) with a uniform location cache. Non-copyable.
+ * The driver builds it in the background; errors are thrown on first use or by proveAll().
+ */
 class Shader {
 public:
     Shader(const std::string& vertexSrc, const std::string& fragmentSrc, std::string name = "shader");
@@ -34,12 +38,23 @@ public:
     Shader& setFloatArray(const char* name, const float* v, int count);
     /** Dispatch a compute program (must be bound). */
     void dispatch(unsigned x, unsigned y = 1, unsigned z = 1);
-    gl::GLuint program() const { return program_; }
+    /** Waits for every program not used yet and throws if one of them does not compile or link. */
+    static void proveAll();
 
 private:
+    struct Stage {
+        gl::GLenum type;
+        gl::GLuint id;
+        std::string source;
+    };
+    void addStage(gl::GLenum type, const std::string& source, int dump);
+    void startLinking();
+    void prove();
+    void releaseStages();
     gl::GLint loc(const char* name);
     gl::GLuint program_ = 0;
     std::string name_;
+    std::vector<Stage> unproven_;
     struct NameHash {  // heterogeneous lookup: set*("u_x") never builds a std::string
         using is_transparent = void;
         size_t operator()(std::string_view s) const { return std::hash<std::string_view>{}(s); }

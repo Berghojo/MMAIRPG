@@ -317,6 +317,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Tests: `tests/test.hpp` mini framework – `TEST("…") { CHECK(…); CHECK_EQ(a,b); CHECK_NEAR(a,b,eps); }`,
   registered automatically; put them in test_core / test_engine / test_game by layer.
 - No single frame may stall: long searches run over several ticks (`OpenWaySearch`, `NODES_SEARCHED_PER_TICK` in npc.cpp), long work goes to `JobSystem::runBackground` (half of the workers, low priority) and nobody waits for it.
+  `parallelFor` waits behind everything queued with `JobSystem::run`, so file reads and other work without a deadline in the running game belong into `runBackground`. Many models at once go through `PbrAssetBank::preloadGlbs` / `stock` (read in parallel), never one by one.
+  Shaders compile in the background: `Shader` reports errors on first use or in `Shader::proveAll()` (end of loading), so create them early and use them late.
   `--bildzeiten <csv>` writes the time of every frame and pass: look for spikes there, not at the average.
   Models a fight may need are loaded with the map (`preloadEventModels`, `openStreetGoods`, `prepareDistrictModels`), never on first sight; `MeshPool` keeps spare room so a late piece does not upload everything again.
 - Hot paths: no per-frame heap allocations in the renderer; prefer GPU-driven paths (compute
@@ -354,8 +356,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `combat_net.*` = authoritative server, predicting client, simulated link (no sockets). `predictPlayer` must not deal damage or spawn anything.
 - Weighty blows: a marker's `"weight"` (`finisher`, `ultimate`; default quick) in `assets/abilities/*.json` marks the blow an ability builds up to (so far Finsternistanz and Sichelschlag). `game/sim/impact_show.hpp` is the pure, tested
   course (darkness and quiet before, picture freeze after), `game/impact_view.cpp` carries it out for the own hero, `gatherDarkness` (TONEMAP_FS) draws it, `Mixer::setSilence` hushes the sound.
-  Only the picture stands still, the sim never does. The blow opens its impact frame through `BattleDrama` (`DramaCue::Finisher`), the only source of flashes, so its pause and the menu entry "KAMPFEFFEKTE" govern every flash
-  ("aus" also switches the darkness, silence and freeze off). A blow that hits nobody shows nothing. Hold the darkness with `--wuchtbild sammeln`.
+  Only the picture stands still, the sim never does. The menu entry "KAMPFEFFEKTE" governs it ("aus" switches the darkness, silence and freeze off). A blow that hits nobody shows nothing. Hold the darkness with `--wuchtbild sammeln`.
 - Fighting in flight: attacks, abilities and the dodge work in the air (not during an air drop's dive). `AbilityRun::aloft` = begun in flight: the body keeps its height, sinks by
   `AIR_ABILITY_SINK` or climbs with the jet (`burnSteam`, `settleInAir`); cuts reach `AIR_ATTACK_REACH` / `AIR_ABILITY_REACH` up and down, shots aim down (`climbTowards`), zones are
   set on the floor. Look at it with `--luftkampf`.
@@ -406,22 +407,40 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   enemy (`huntNext`, stat `huntRange`), cue `reap` harvests notches. Paths of every web: `storm` (chains, charges, `flash`), `venom` (`fx.venom`: slow from `VENOM_LAMES`, weaker from `VENOM_WEAKENS`, breakdown at `VENOM_COLLAPSE`,
   events `collapsed` and `poison_death`, effects `venom` and `erupt`, zone `miasma`) and `steam` (`fx.pressure`: haste and damage per point, let out by effect `vent`). Never let `ruptured` lay notches, it would feed itself.
   `flash` may not hang on events in the middle of a blow. `abilityElement` and `blastNature` map the paths to lightning, nature and steam. HUD: pips in `action_bar.cpp` and `drawWounds` (`enemy_hud.cpp`).
-- Larger-than-life picture of the player's own hero only (never bots, allies or enemies; `Game::dramatic`): `game/content/battle_drama.*` (pure, tested: which event opens an impact frame,
+- Larger-than-life picture of the player's own hero only (never bots, allies or enemies; `Game::dramatic`): `game/content/battle_drama.*` (pure, tested: which blow gets an accent,
   at most one per 0.8 s against flicker, speed lines, brush strokes, limb smear) and `game/battle_view.cpp` (afterimages = copies of bones and instances with `AFTERIMAGE_MATERIAL`, shared with
-  `AFTERIMAGE` in DYNAMIC_FS). Impact frame, speed lines and edge blur are drawn in `TONEMAP_FS` from `Renderer::drama`. The Escape menu entry "KAMPFEFFEKTE" (voll, ruhig = no flashes, aus) is saved.
+  `AFTERIMAGE` in DYNAMIC_FS). Speed lines and edge blur are drawn in `TONEMAP_FS` from `Renderer::drama`. The Escape menu entry "KAMPFEFFEKTE" (voll, ruhig = no flashes, aus) is saved.
   `game/battle_motes.cpp` scatters the hero's particles (circles, slashes, blade waves, dashes, wind-ups, hits; capped by `MOST_MOTES`, fewer at "ruhig", none at "aus"); a `Spark` can be a streak (`stretch`) or a `glint`.
-  The sim never reads any of it. Look at it with `--wuchtbild papier|tusche|tempo`, `--effekte`, or a fight: `--simulate gegner --gegner junk_snatcher --selbstkampf --party-size 1 --sequence 90`.
+  The sim never reads any of it. Look at it with `--wuchtbild tempo`, `--effekte`, or a fight: `--simulate gegner --gegner junk_snatcher --selbstkampf --party-size 1 --sequence 90`.
+- Calm fights (the user's decision): no black-and-white impact frames, and only a titan shakes the camera (`Game::tremble`, `shake_`): hits, abilities, explosions and hordes never do.
+- Finding the own hero: `Standing::Own` gives only the player's hero a bright rim (`OWN_RIM`), `drawOwnHeroThroughOthers` (`VEILED_FS`) draws their outline over whatever stands more than 0.75 m in front of them, walls included, a thin pale
+  ring lies under the feet while foes are near (`appendOwnRing`). In a crowd the camera steps back (`roomForTheCrowd`), effects between camera and hero turn glassy (`effectShareBefore`, clear_view.hpp).
+- In houses the camera keeps its distance: it passes walls (`CameraCollisionConfig::passesWalls`) from entering a house until nothing stands between it and the hero any more, and PBR_FS cuts a round opening around the hero (`cameraCutaway`). Look at it with `--inside <building>`.
+- An ability that blinks from body to body (more than one `hunt` cue) holds the camera where it began, a few metres farther back, until the last blink; then it glides there (`BlinkView`, `game/content/blink_view.hpp`, pure, tested).
 - The camera looks over the hero's right shoulder (`game/content/shoulder_view.hpp`): 2.9 m back, farther aside the closer it is; the wheel zooms out, a titan fight pulls it back by itself.
 - Clear picture of a fight (`game/content/clear_view.hpp`, `Game::clearView_`; on by default; arena menu "BILD" or `--alle-effekte` switch it off): danger areas as a plain edge with a flat fill (`GroundMarker::Plainly`), fainter the farther they are
   from the hero; no damage or healing numbers; bars over hurt enemies, names only for signature attacks; effects, sparks and smoke turned down; companions in front of the camera are left out. Every
   danger area on the floor goes through `Game::markDanger`.
+- Quality of the effects (`EFFECT_FS`): a hot, thin core over a deep, saturated body, torn by `ridged()` noise, never an even glow or an evenly braided band. On presets with `skinScatter` the air behind hot and heavy effects bends
+  (`overBentAir`, copy of the scene on texture unit 4). Ribbons around the body stay thin and low so that face and pose remain visible (`BELOW_THE_FACE`, element_effects.cpp). The hero's outline skips whatever lies within an arm's length of the hero (their own cape and weapon).
 - Pictures on the ground: seals, waves, cracks, slashes and flame walls are painted in `EFFECT_FS` (`shaders_effects.hpp`); every class has its own seal figure (`SealMotif`, chosen in
   `sealOfClass`, carried in `span`), but `embodyCircles` (`game/content/element_effects.*`, pure, tested) replaces every flat
   circle of an ability with ribbons of energy streaming around the body (`EffectKind::Orbit`) plus a closed ribbon at the true reach (`CLOSED_RIBBON`), in the class element (`elementOf`: Schuetze lightning,
   Bollwerk fire, Feldscher nature, Klinge shadow flame, Ronin frost; also as aura, and as one burst per hit, `EffectKind::Element`). `heat` colours them from dark over the main colour to white-hot. No floating symbols such as leaves or crystals, the user found them trashy. Call it wherever ability shapes are appended. Warnings, target ring, heal circles, scorch and shade are
   patterns in `MARKER_FS` (`GroundMarker`; `Blessing` = friendly circles). Ability effects belong to the player's own hero only: `Game::showsMagic` hides those of bots and other
   players, who are seen by their body animation, placed models and shots. Warnings of enemies are always drawn. New ability pictures must ask `showsMagic`.
-- Ability evolution (docs/FAEHIGKEITEN.md): three standalone paths per ability, skilled in parallel and never linked (the user's decision: no bridges, crown or mixed nodes); each has 27 nodes (3 spokes x 9 rings,
+- Elemental paths (every class): paths 4 to 6 of a class are elements, each with a way of playing of its own, not just numbers. `AbilityDefinition::paths` is 3 or 6: loop over `paths` / `nodeCount()`, never over `EVOLUTION_DIRECTIONS`. The element comes from
+  `elementalPath(cls, direction)`, colours from the JSON. The Ronin's mechanics live in `game/sim/element_sim.cpp`: wind (`fx.gusts`, stat `gale`), shadow (`fx.cuts`, effect `sever`, opened by a pause: `fx.calm`), nature (`fx.petals`, effects `petal`, `scatter`). Pips in `action_bar.cpp`, pictures in `appendElementalCondition`.
+  Their shouts are not recorded yet (`pathLine` falls back to the plain line). Look at a path with `--entwicklung 0/0/0/3/0/0`.
+- Elemental paths of the Schuetze (`game/sim/marksman_elements.cpp`, tested in `tests/test_marksman_elements.cpp`): wind (`fx.preySteps` / `preyBody` on the hero, stat `prey`, event `prey_full`, effect `prey`, hooked into `damageFrom` as `huntPrey`), poison
+  (`fx.toxin*` on the body, effect `toxin`, event `toxin_spent`; never mix it up with the Klinge's `venom`), earth (`fx.quake*`, effect `shake`, event `quaked`). Earth only bursts where a blow knows its ability slot: a new kind of ability hit needs a `setOffShaken` beside it.
+- Elemental paths of the Klinge (`game/sim/blade_elements.cpp`, state in `SkillEffects`): shadow (`fx.shadeTime`, effect `shade`; `shadeFollows` / `shadeRemembers` queue echoes, event `shade_struck`, drawn by `Game::addShade`), ice (`fx.threads`, effects `thread`,
+  `tighten`, event `thread_cut`, drawn by `Game::addThreads`), fire (`fx.kindle`, `fx.ripe`, effect `kindle`, stoked in the bleed tick by `fireStoked`; a ripe body felled by anything but that tick raises `burnt_out`). `shade_struck` may not call `shade` or `strike`,
+  `thread_cut` not `thread` or `tighten`.
+- Elemental paths of the Bollwerk (`game/sim/bulwark_elements.cpp`): lightning (effect `polarize`, `fx.polarTime`; two bodies charged by one hero crash once, event `clashed`; a lone `steadfast` one discharges), water (effect `current`, `fx.currentTime`; a share of the hardest
+  direct hit of a moment travels to the others, `feedCurrent`; at its end event `undertow`, never a new current there) and thorns (stat `thorn`, effects `thorns` / `bristle`, `fx.thorns`, event `thorn_struck`; a held shield grows them). Damage of a mechanic is passed as `seeping`, so it never feeds itself. Look at a path with `--entwicklung 0/0/0/3/0/0`.
+- Feldscher elemental paths (`game/sim/remedy_elements.cpp`, ids `water`, `nature`, `wind`): water (`fx.ebb`, effect `tide`, event `flooded`; ebb is only gathered near a hero whose build has a tide), nature (`fx.spore`, effect `spore` with a `mushroom` zone, events `sprouted`, `mushroom_eaten`; moves go through `looseSpores_`, never jump inside a hit loop), wind (stat `breeze`, `fx.breezeSlot`, event `zephyr` on the third different ability). Look at a path with `--entwicklung 0/0/0/3/0/0`.
+- Ability evolution (docs/FAEHIGKEITEN.md): three (with elemental paths six) standalone paths per ability, skilled in parallel and never linked (the user's decision: no bridges, crown or mixed nodes); each has 27 nodes (3 spokes x 9 rings,
   3 ranks on the middle spoke, small `facets` elsewhere, laid out in `web`) in `assets/abilities/<class>.json`, costs in `balance.json`. A node opens next to any owned
   neighbour of its own path (`AbilityDefinition::opens`; rank III needs rank II, `bound` rank II needs rank I); `AbilityBuild` is a node bitset.
   Every node also adds to `Actor::boosts` (laid out in `stats`; ranks give a multiple, `rankBoost`; `StatBoost`, stat_boost.hpp; values in `boosts` of `balance.json`, shared by all webs), which counts into
@@ -431,7 +450,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `ability_triggers`. Always go through `skillOf(actor, slot)` or `abilityDef(id, build)`, never the base definition, wherever a build is known.
   Never branch on a rank or ability in the executor: add an operation, trigger event or effect. `skill_points` is the only judge of requests
   (`WorldSim::requestEvolution`, `CombatClient::request`). `TrainingArena` runs an ability on its own `WorldSim` for tests, `mm_abilities` and the
-  evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`); while it is open the client draws `shownSim()`, not `sim_`.
+  evolution window (`ui/evolution_menu.*` state, `evolution_view.cpp`; `drawPointedNode` tells what the node under the pointer does, headless with `--ui entwicklung,<1-5>,0,0,1,<node>`); while it is open the client draws `shownSim()`, not `sim_`.
   Pictures on a body: lasting ones in `bodyCondition` / `appendCondition` (wound motes, frost, daze stars, shell, dodge veil), short ones as `CombatEvent::Flourish`
   (`BodyFlourish`: life steal, knockback dust, finisher, revival). Names, numbers and pictures of the ranks follow the user's animation catalogues.
   After editing a JSON run `mm_abilities --pruefen` and `mm_tests Entwicklung`.
@@ -494,6 +513,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   (`trialsAt`, `beginTrial`): there nothing hurts it directly, the event at the stop does (`trialShare`), won or not after at most `TRIAL_SECONDS`. The last stop (`LAST_STAND_SHARE`) is always a fight. When its guards are down it kneels in place for `openSeconds`.
 - What the titan touches falls: `outline` in `assets/districts/*.json` (`ColossalDef::reachAt(height)`) is measured from its models by `python tools/titan_outline.py --write`, which also appends every house and monument on its way to the END of `structures`
   (`gasse_NNN`, tests rely on the order). Rerun it after changing a titan's models, its route or a map. Only the 160 nearest ruins are cut by the shader, farther ones are not drawn (`nearestRuins`).
+- Behind a titan one simply walks: `game/sim/titan_swath.*` fills foundations, pits, ledges and low walls on its way with rubble no steeper than a walkable slope, planned per route edge when `SectorCollision` first sees the map, laid
+  piece by piece behind the titan (`laidNow`: only during Encounter and Aftermath, nothing is saved) and drawn from the same mesh (`Game::submitSwath`). `WorldSim::climbOnto` lifts whoever stands where it comes down. The tests 'Schneise: hinter dem Titanen
+  laeuft man frei' walk every edge of every map; rerun them after changing a map, a route or a titan's outline.
 - Titan attacks are huge (reach 85 to 95 m) and wreck what they cross: `destruction` hits every structure whose footprint the area touches (`sweeps`, `wreck`), `wake` ploughs a trench beyond the hit (`wakeBeyond`, shared by sim and picture; harmless to heroes).
   `titan_outline.py --write` lists every house within the longest `reach` of a stop: rerun it after raising a reach. Heroes run 6.6 m/s, so a warned radius needs its windup.
 - A titan's entrance: `assets/entrances/<titan>.json` -> `game/content/titan_entrance.*` (height over time, camera shots, moments with effects and sounds, title) plus the clip `auftritt` in its animation file. It fills the

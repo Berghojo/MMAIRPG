@@ -209,6 +209,21 @@ void Game::showHelpingHand(const WorldEvent& e, const EventPropLook* look) {
     playAt(soundOf(trace), at, 0.7f, float(fx_.range(0.94, 1.08)), TRACE_METRES);
 }
 
+void Game::stockStage() {
+    if (opts_.studio) return;
+    if (sim_->eventDefs()) {
+        if (!eventShow_.loaded) loadEventLooks();
+        if (eventShow_.stockedMap != map_.id) preloadEventModels();
+    }
+    if (foeStage_.looks.empty()) loadFoeLooks();
+    if (const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr) {
+        prepareDistrictModels(*def);
+        followBuildings();
+        stockSwath(*def);
+        prepareTitanLook(def->colossus);
+    }
+}
+
 void Game::loadEventLooks() {
     eventShow_.loaded = true;
     std::vector<std::string> problems;
@@ -216,11 +231,11 @@ void Game::loadEventLooks() {
     for (const std::string& problem : problems) std::fprintf(stderr, "Ereignisdinge: %s\n", problem.c_str());
 }
 
-/** All of them at once: a model that is only read when it comes into view would halt the fight. */
 void Game::preloadEventModels() {
     eventShow_.stockedMap = map_.id;
     const uint32_t generation = meshes_->generation();
-    auto load = [&](const std::string& path) { pbrBank_.findOrLoad(path, *meshes_, renderer_->pbrMaterials()); };
+    std::vector<std::string> models;
+    auto load = [&](const std::string& path) { models.push_back(path); };
     for (const EventPropLook& look : eventShow_.book.looks) {
         for (const std::string& model : look.models()) load(pathOf(model));
         for (const EventPropPart& part : look.parts) load(pathOf(part.model));
@@ -229,6 +244,7 @@ void Game::preloadEventModels() {
     load(std::string(KIT_DIRECTORY) + HAMMER + ".glb");
     for (const EventDef& def : sim_->eventDefs()->events)
         if (!def.prop.empty() && !eventShow_.book.named(def.prop)) load(ownPropPath(def.prop));
+    pbrBank_.stock(models, *meshes_, renderer_->pbrMaterials());
     if (meshes_->generation() != generation) renderer_->rebindMeshPool();
 }
 

@@ -848,7 +848,7 @@ void AnimationEventController::addAccent(SkillPose& pose, const SkillDef& evolve
     }
 }
 
-SkillPose skillPose(AbilityId id, float sec, float side, AbilityBuild build) {
+SkillPose skillPose(AbilityId id, float sec, float side, const AbilityBuild& build) {
     SkillPose p;
     const SkillDef& def = abilityDef(id, build);
     const SkillDef& clip = abilityDef(def.look);

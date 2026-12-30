@@ -32,6 +32,8 @@ MoteWays waysOf(Element element) {
         case Element::Tech: return {2.8f, 1.2f, 0.6f, 0.04f};
         case Element::Quake: return {2.4f, 2.6f, 7.0f, 0.02f};
         case Element::Holy: return {0.5f, 1.7f, -0.6f, 0.14f};
+        case Element::Wind: return {3.0f, 1.2f, -0.6f, 0.02f};
+        case Element::Water: return {1.6f, 1.4f, 4.5f, 0.0f};
         case Element::Frost: break;
     }
     return {0.9f, 0.7f, 1.8f, 0.12f};

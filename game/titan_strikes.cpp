@@ -46,9 +46,11 @@ void Game::prepareTitanLook(const ColossalDef& c) {
     strikeStage_.look = loadTitanLook(resolveAssetDir("effects/titans"), c, problems);
     for (const std::string& problem : problems) std::printf("Titaneffekt: %s\n", problem.c_str());
     const uint32_t generation = meshes_->generation();
+    std::vector<std::string> models;
     for (const StrikeLook& strike : strikeStage_.look.strikes)
         for (const std::string& model : {strike.carrier.model, strike.growth.model})
-            if (!model.empty()) pbrBank_.findOrLoad(carrierPath(model), *meshes_, renderer_->pbrMaterials());
+            if (!model.empty()) models.push_back(carrierPath(model));
+    pbrBank_.stock(models, *meshes_, renderer_->pbrMaterials());
     if (meshes_->generation() != generation) renderer_->rebindMeshPool();
 }
 

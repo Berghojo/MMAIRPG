@@ -16,6 +16,7 @@ constexpr int EXPORTED_LOD = 1;
 
 const game::CivilLods* lodsOf(const game::CivilShapeModel& shape, const game::CivilPiece& piece) {
     switch (piece.kind) {
+        // cppcheck-suppress CastIntegerToAddressAtReturn
         case game::CivilPieceKind::Body: return &shape.body;
         case game::CivilPieceKind::Head: return &shape.heads[size_t(piece.index)];
         case game::CivilPieceKind::Hair: return &shape.hair[size_t(piece.index)];

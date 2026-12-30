@@ -99,6 +99,100 @@ void TrainingArena::prepareConditions(SkillEffects& fx) {
     const bool vents = std::any_of(sk.triggers.begin(), sk.triggers.begin() + sk.triggerCount, [](const AbilityTrigger& t) { return t.effect == TriggerEffect::Vent; });
     performer().fx.pressure = vents ? MAX_PRESSURE : 0;
     performer().fx.pressureTime = LONG_ENOUGH;
+    if (answers(TriggerEvent::Severed)) fx.cuts = 1, fx.cutHarm = 1, fx.cutTime = LONG_ENOUGH, fx.cutBy = performer().id, fx.cutSlot = slot_, fx.cutFrom = sk.id, fx.cutBuild = sk.build;
+    const bool scatters = std::any_of(sk.triggers.begin(), sk.triggers.begin() + sk.triggerCount, [](const AbilityTrigger& t) { return t.effect == TriggerEffect::Scatter; });
+    SkillEffects& own = performer().fx;
+    own.petals = scatters || answers(TriggerEvent::PetalLost) ? MAX_PETALS : 0;
+    own.petalTime = LONG_ENOUGH, own.petalSlot = slot_, own.petalFrom = sk.id, own.petalBuild = sk.build;
+    performer().fx.gusts = sk.gale > 0 || answers(TriggerEvent::Gale) ? MAX_GUSTS : 0;
+    const bool bristles = std::any_of(sk.triggers.begin(), sk.triggers.begin() + sk.triggerCount, [](const AbilityTrigger& t) { return t.effect == TriggerEffect::Bristle; });
+    own.thorns = bristles || answers(TriggerEvent::ThornStruck) ? MAX_THORNS : 0;
+    own.thornTime = LONG_ENOUGH, own.thornSlot = slot_;
+    if (answers(TriggerEvent::Clashed) && targetCount_ > 2 && &fx == &sim_->find(targets_[2])->fx) fx.polarTime = LONG_ENOUGH, fx.polarBy = performer().id, fx.polarSlot = slot_, fx.polarRadius = LONG_ENOUGH, fx.polarDamage = 1;
+    prepareMarksmanConditions(fx);
+    if (answers(TriggerEvent::ThreadCut)) stretchThreadBefore(fx);
+    if (answers(TriggerEvent::BurntOut) && report_.casts % 2 == 0) ripen(fx);
+    prepareRemedyElements(fx);
+}
+
+void TrainingArena::prepareMarksmanConditions(SkillEffects& fx) {
+    constexpr float LONG_ENOUGH = 8.0f;
+    const SkillDef& sk = ability();
+    SkillEffects& own = performer().fx;
+    const bool hunts = answers(TriggerEvent::PreyFull);
+    own.preySteps = hunts ? MAX_PREY - 1 : 0;
+    own.preyBody = hunts ? targets_[0] : 0;
+    own.preyIdle = own.preyGap = 0, own.preyStray = -1, own.preyDue = false;
+    if (answers(TriggerEvent::ToxinSpent)) {
+        fx.toxinTime = LONG_ENOUGH, fx.toxinDoses = 1, fx.toxinStanding = 1, fx.toxinSpent = TOXIN_SPENT_METRES, fx.toxinPulse = LONG_ENOUGH;
+        fx.toxinBy = performer().id, fx.toxinSlot = slot_, fx.toxinFrom = sk.id, fx.toxinBuild = sk.build;
+    }
+    if (answers(TriggerEvent::Quaked)) {
+        fx.quakeTime = LONG_ENOUGH, fx.quakeDamage = 1, fx.quakeRadius = 3, fx.quakeSpentTime = 0;
+        fx.quakeBy = performer().id, fx.quakeSlot = (slot_ + 1) % SKILL_SLOTS, fx.quakeFrom = sk.id, fx.quakeBuild = sk.build;
+    }
+}
+
+void TrainingArena::stretchThreadBefore(SkillEffects& dummy) {
+    constexpr float BEFORE_THE_DUMMY = 0.7f, COMES_FROM = 1.4f, HALF_WIDTH = 2.5f;
+    constexpr float LONG_ENOUGH = 8.0f, BITE = 1.0f;
+    if (&dummy != &sim_->find(targets_[0])->fx) return;
+    const SkillDef& sk = ability();
+    SkillEffects& own = performer().fx;
+    own.threadCount = 2;
+    for (int k = 0; k < own.threadCount; ++k) {
+        const Vec2 at = onGround(DUMMY_AHEAD + BEFORE_THE_DUMMY, k == 0 ? -HALF_WIDTH : HALF_WIDTH);
+        own.threads[size_t(k)] = {{at.x, sim_->ground().height(at.x, at.y, height_), at.y}, LONG_ENOUGH, BITE, ++own.threadSerial, k > 0, slot_, sk.id, sk.build};
+    }
+    dummy.threadSeen = onGround(DUMMY_AHEAD + COMES_FROM, 0);
+    dummy.threadSeenValid = true;
+}
+
+void TrainingArena::ripen(SkillEffects& dummy) {
+    constexpr float LONG_ENOUGH = 8.0f;
+    Actor& victim = *sim_->find(targets_[0]);
+    if (&dummy != &victim.fx) return;
+    victim.hp = FRAIL;
+    dummy.bleedTime = dummy.bleedTick = LONG_ENOUGH, dummy.bleed = 0, dummy.bleedFrom = ability().id, dummy.bleedBy = performer().id;
+    dummy.kindle = 1, dummy.kindleBy = performer().id, dummy.kindleSlot = slot_, dummy.kindleFrom = ability().id, dummy.kindleBuild = ability().build;
+    dummy.ripe = true;
+}
+
+bool TrainingArena::uses(TriggerEffect effect) const {
+    const SkillDef& sk = ability();
+    return std::any_of(sk.triggers.begin(), sk.triggers.begin() + sk.triggerCount, [&](const AbilityTrigger& t) { return t.effect == effect; });
+}
+
+void TrainingArena::prepareRemedyElements(SkillEffects& target) {
+    target.spore = {};
+    constexpr int GALE_ROUND = 3, FLOODED_ROUND = 4, ROUNDS_OF_EACH = 5;
+    const int turn = report_.casts % ROUNDS_OF_EACH;
+    if (uses(TriggerEffect::Tide) && turn == FLOODED_ROUND)
+        for (const int id : {performer().id, ally_}) {
+            Actor& wounded = *sim_->find(id);
+            wounded.fx.ebb = wounded.maxHp, wounded.fx.ebbFade = 0;
+        }
+    if (!answers(TriggerEvent::Zephyr) || turn != GALE_ROUND) return;
+    SkillEffects& own = performer().fx;
+    own.breezeLinks = BREEZE_LINKS - 1;
+    own.breezeTime = 8.0f;
+    for (int k = 0; k < own.breezeLinks; ++k) own.breezeSlot[size_t(k)] = (slot_ + 1 + k) % SKILL_SLOTS, own.breezePower[size_t(k)] = ability().breeze;
+}
+
+void TrainingArena::leadToMushrooms() {
+    constexpr float SEEN_FIRST = 1.0f;
+    if (!answers(TriggerEvent::MushroomEaten)) return;
+    for (const AbilityZone& z : sim_->zones())
+        if (z.kind == ZoneKind::Mushroom && z.time > SEEN_FIRST) {
+            Actor& hungry = *sim_->find(ally_);
+            hungry.anim.pos = z.pos;
+            hungry.hp = hungry.maxHp * WOUNDED_SHARE;
+            return;
+        }
+}
+
+bool TrainingArena::spreading() const {
+    return std::any_of(targets_.begin(), targets_.begin() + std::ptrdiff_t(targetCount_), [&](int id) { return sim_->find(id)->fx.spore.active(); });
 }
 
 void TrainingArena::resetDummy() {
@@ -111,7 +205,7 @@ void TrainingArena::resetDummy() {
     p.hp = p.maxHp * WOUNDED_SHARE;
 }
 
-void TrainingArena::start(int slot, AbilityBuild build) {
+void TrainingArena::start(int slot, const AbilityBuild& build) {
     slot_ = slot;
     EvolutionProgress evolution;
     evolution.builds[abilityLibrary().find(classDef(performer().cls).skills[size_t(slot)].id)->id] = build;
@@ -233,12 +327,14 @@ void TrainingArena::update(float dt) {
     if (!lone_) sim_->externalAttack(targets_[ATTACKER]);
     else if ((answers(TriggerEvent::Warded) || answers(TriggerEvent::ArmorStruck)) && in.heldSkill < 0) sim_->externalAttack(targets_[0]);
     const bool endangered = awaitsRescue();
+    leadToMushrooms();
     sim_->update(dt, in);
     carryHurled(dt);
     watch();
     roundTime_ += dt;
-    const bool busy = heating || endangered || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || performer().ride.active() || !sim_->projectiles().empty() || (std::any_of(sim_->zones().begin(), sim_->zones().end(), [](const AbilityZone& z) { return z.kind != ZoneKind::Wingman; }) && (waitForZones_ || roundTime_ < (answers(TriggerEvent::FieldCollapsed) ? 2 * LONGEST_ROUND : LONGEST_ROUND)));
-    if (busy) return;
+    const bool bleedsInSecret = sim_->find(targets_[0])->fx.cuts > 0;
+    const bool busy = heating || bleedsInSecret || performer().fx.undertowTime > 0 || endangered || likeness || (showsArmor && (waitForZones_ || roundTime_ < longest)) || untilCast_ > 0 || performer().prelude[size_t(slot_)] > 0 || performer().ability.active() || performer().ride.active() || !sim_->projectiles().empty() || (std::any_of(sim_->zones().begin(), sim_->zones().end(), [](const AbilityZone& z) { return z.kind != ZoneKind::Wingman; }) && (waitForZones_ || roundTime_ < (answers(TriggerEvent::FieldCollapsed) ? 2 * LONGEST_ROUND : LONGEST_ROUND)));
+    if (busy || spreading()) return;
     rest_ += dt;
     if (rest_ >= PAUSE_BETWEEN_ROUNDS) beginRound();
 }

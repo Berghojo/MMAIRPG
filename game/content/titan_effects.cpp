@@ -21,7 +21,7 @@ const NameTable<EffectKind> FORMS{{"riss", EffectKind::GroundCrack}, {"welle", E
                                   {"strom", EffectKind::Stream},     {"blutlache", EffectKind::BloodPool}, {"lichtboden", EffectKind::HolyGround}, {"blitz", EffectKind::Bolt},
                                   {"siegel", EffectKind::GroundRune}, {"mond", EffectKind::MoonSeal}};
 const NameTable<Element> ELEMENTS{{"sturm", Element::Storm}, {"feuer", Element::Fire},  {"natur", Element::Nature}, {"schatten", Element::Shadow}, {"frost", Element::Frost},     {"dampf", Element::Steam},
-                                  {"beben", Element::Quake}, {"heilig", Element::Holy}, {"blut", Element::Blood},   {"licht", Element::Radiant},   {"technik", Element::Tech}};
+                                  {"beben", Element::Quake}, {"heilig", Element::Holy}, {"blut", Element::Blood},   {"licht", Element::Radiant},   {"technik", Element::Tech}, {"wind", Element::Wind}, {"wasser", Element::Water}};
 const NameTable<LayerPlace> PLACES{{"mitte", LayerPlace::Middle}, {"kreis", LayerPlace::Circle}, {"flaeche", LayerPlace::Area}, {"strahl", LayerPlace::Beam}, {"umfang", LayerPlace::Rim}};
 const NameTable<LayerTone> TONES{{"haupt", LayerTone::Main}, {"glut", LayerTone::Ember}, {"rauch", LayerTone::Smoke}, {"staub", LayerTone::Dust}};
 const NameTable<GroundFigure> FIGURES{{"arkan", GroundFigure::Arcane}, {"druckwelle", GroundFigure::Shock}, {"zahnrad", GroundFigure::Gears}, {"wind", GroundFigure::Wind},

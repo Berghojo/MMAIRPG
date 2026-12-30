@@ -149,8 +149,9 @@ Window::Window(const WindowConfig& cfg) {
         std::printf("Fenster: Plattform %s, Vollbild %s, Mausblick %s\n", platformName(), modeName(fsMode_), softLook_ ? "weich (ohne Zeigerfang)" : "gefangen");
     if (cfg.fullscreen && cfg.visible) setFullscreen(true);
     glfwSwapInterval(cfg.vsync ? 1 : 0);
-    if (const char* missing = gl::load([](const char* n) { return reinterpret_cast<void*>(glfwGetProcAddress(n)); }))
-        throw std::runtime_error(std::string("OpenGL-Funktion fehlt: ") + missing);
+    const gl::ProcLoader findFunction = [](const char* name) { return reinterpret_cast<void*>(glfwGetProcAddress(name)); };
+    if (const char* missing = gl::load(findFunction)) throw std::runtime_error(std::string("OpenGL-Funktion fehlt: ") + missing);
+    gl::compileShadersInParallel(findFunction);
     gl::PixelStorei(gl::UNPACK_ALIGNMENT, 1);
     gl::PixelStorei(gl::PACK_ALIGNMENT, 1);
     gl::Disable(gl::DEPTH_TEST);

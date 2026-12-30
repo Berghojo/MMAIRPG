@@ -29,11 +29,11 @@ class AbilityComposer {
 public:
     AbilityComposer(const AbilityDefinition& definition, const EvolutionBalance& balance) : definition_(definition), balance_(balance) {}
 
-    static std::vector<const EvolutionRank*> activeRanks(const AbilityDefinition& definition, AbilityBuild build);
+    static std::vector<const EvolutionRank*> activeRanks(const AbilityDefinition& definition, const AbilityBuild& build);
     static void sortByPriority(std::vector<const EvolutionRank*>& ranks);
 
-    ComposedAbility compose(AbilityBuild build) const;
-    ComposedAbility compose(AbilityBuild build, std::vector<const EvolutionRank*> ranks) const;
+    ComposedAbility compose(const AbilityBuild& build) const;
+    ComposedAbility compose(const AbilityBuild& build, std::vector<const EvolutionRank*> ranks) const;
 
 private:
     void applyStructure(ComposedAbility& out, ModifierTrace& trace, const ModifierOperation& o) const;

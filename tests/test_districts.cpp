@@ -84,7 +84,7 @@ struct Arena {
             for (game::Actor& a : sim->actors())
                 if (a.slot >= 0) a.hp = a.maxHp;
         world.advance(TICK);
-        sectors.refresh(data.collision, data.scene, world, plan.id, plan.spawnY);
+        if (sectors.refresh(data.collision, data.scene, world, plan.id, plan.spawnY) && sectors.freshRubble()) sim->climbOnto(*sectors.freshRubble());
         sim->update(TICK, input);
         for (const auto& n : sim->notices()) notices.push_back(n);
     }
@@ -1197,6 +1197,101 @@ TEST("Koloss: jedes Bauteil ist vom Kampfplatz aus zu Fuss erreichbar") {
                 CHECK(rest <= 3.0f);
             }
     }
+}
+
+namespace {
+
+struct Blocked {
+    Vec2 from, to;
+    float missing = 0;
+};
+
+/** Lets the titan pass along `edge` and looks where a hero cannot walk on behind it. */
+std::vector<Blocked> gapsBehindTitan(Arena& arena, size_t edge, int& asked) {
+    constexpr float PACE = 1.5f, STRETCH = 10.0f, REACHED = 3.0f, HIGHEST_CLIMB = 7.0f;
+    const MapId map = arena.plan.id;
+    const game::BossRouteGraph& graph = arena.def().colossus.route;
+    arena.world.enterPhase(map, DistrictPhase::Encounter);
+    const std::vector<Vec2> line = graph.line(int(edge));
+    const float whole = game::polylineLength(line), aside = 0.6f * arena.def().colossus.girth;
+    for (float along = 0; along < whole; along += PACE) arena.world.trample(map, game::alongPolyline(line, along), arena.sim->floorAt(game::alongPolyline(line, along)));
+    arena.world.encounter(map).route.visited = {graph.edges[edge].from, graph.edges[edge].to};
+    arena.sectors.refresh(arena.data.collision, arena.data.scene, arena.world, map, arena.plan.spawnY);
+    game::OpenWayLimits limits;
+    limits.margin = 7.0f;
+    std::vector<Blocked> gaps;
+    std::array<float, 3> floors;
+    floors.fill(arena.sim->floorAt(line.front()));
+    for (float along = 0; along + STRETCH < whole; along += STRETCH) {
+        const Vec2 here = game::alongPolyline(line, along), next = game::alongPolyline(line, along + STRETCH), way = normalize(next - here), side{way.y, -way.x};
+        for (size_t lane = 0; lane < floors.size(); ++lane) {
+            const float off = (float(lane) - 1.0f) * aside;
+            const Vec2 from = here + side * off, to = next + side * off;
+            if (!arena.data.collision.groundHeight(from.x, from.y, floors[lane], HIGHEST_CLIMB, floors[lane])) floors[lane] = arena.sim->floorAt(from);
+            const std::vector<Vec2> found = game::findOpenWay(arena.data.collision, {from.x, floors[lane], from.y}, to, limits);
+            const float missing = length((found.empty() ? from : found.back()) - to);
+            ++asked;
+            if (missing > REACHED) gaps.push_back({from, to, missing});
+        }
+    }
+    return gaps;
+}
+
+}  // namespace
+
+namespace {
+
+void swathIsWalkable(MapId map) {
+    constexpr float MOST_BLOCKED = 0.02f;
+    Arena arena(map);
+    int asked = 0, blocked = 0;
+    const std::vector<game::BossRouteEdge>& edges = arena.def().colossus.route.edges;
+    for (size_t edge = 0; edge < edges.size(); ++edge) {
+        if (edges[edge].via == game::Locomotion::Portal) continue;
+        for (const Blocked& gap : gapsBehindTitan(arena, edge, asked)) {
+            ++blocked;
+            std::cout << "        " << game::mapInfo(map).key << " Weg " << edge << ": " << gap.from.x << "," << gap.from.y << " -> " << gap.to.x << "," << gap.to.y << " fehlen " << gap.missing << "\n";
+        }
+    }
+    std::cout << "        " << game::mapInfo(map).key << ": " << blocked << " von " << asked << " Stuecken versperrt\n";
+    CHECK(float(blocked) <= MOST_BLOCKED * float(asked));
+}
+
+}  // namespace
+
+TEST("Schneise: hinter dem Titanen laeuft man frei, Innenstadt") { swathIsWalkable(MapId::Innenstadt); }
+TEST("Schneise: hinter dem Titanen laeuft man frei, Industriebezirk") { swathIsWalkable(MapId::Industriebezirk); }
+TEST("Schneise: hinter dem Titanen laeuft man frei, Hafenviertel") { swathIsWalkable(MapId::Hafenviertel); }
+TEST("Schneise: hinter dem Titanen laeuft man frei, Die Tiefe") { swathIsWalkable(MapId::DieTiefe); }
+TEST("Schneise: hinter dem Titanen laeuft man frei, Wissenschaftsbezirk") { swathIsWalkable(MapId::Wissenschaftsbezirk); }
+TEST("Schneise: hinter dem Titanen laeuft man frei, Aussenbezirk") { swathIsWalkable(MapId::Aussenbezirk); }
+TEST("Schneise: hinter dem Titanen laeuft man frei, Atoxic") { swathIsWalkable(MapId::Atoxic); }
+
+TEST("Schneise: der Schutt liegt erst hinter dem Titanen, hebt den Helden an und geht mit dem Wiederaufbau") {
+    Arena arena(MapId::Innenstadt);
+    arena.world.enterPhase(MapId::Innenstadt, DistrictPhase::Encounter);
+    arena.sectors.refresh(arena.data.collision, arena.data.scene, arena.world, MapId::Innenstadt, arena.plan.spawnY);
+    const auto lying = [&] {
+        size_t count = 0;
+        for (size_t i = 0; i < arena.sectors.swath().size(); ++i) count += arena.sectors.lies(i) ? 1 : 0;
+        return count;
+    };
+    CHECK(!arena.sectors.swath().empty());
+    CHECK_EQ(lying(), size_t(0));
+    const game::SwathPiece piece = arena.sectors.swath().front();
+    const game::BossRouteEdge& edge = arena.def().colossus.route.edges[size_t(piece.edge)];
+    const mm::MeshVertex top = *std::max_element(piece.mesh.vertices.begin(), piece.mesh.vertices.end(), [](const auto& a, const auto& b) { return a.py < b.py; });
+    const Vec3 buried = piece.middle + Vec3{top.px, top.py - 1.0f, top.pz};
+    arena.sim->player().anim.pos = buried;
+    arena.world.encounter(MapId::Innenstadt).route.visited = {edge.from, edge.to};
+    CHECK(arena.sectors.refresh(arena.data.collision, arena.data.scene, arena.world, MapId::Innenstadt, arena.plan.spawnY));
+    CHECK(lying() > 0);
+    CHECK(arena.sectors.freshRubble() != nullptr);
+    if (arena.sectors.freshRubble()) arena.sim->climbOnto(*arena.sectors.freshRubble());
+    CHECK(arena.sim->player().anim.pos.y > buried.y + 0.5f);
+    arena.world.enterPhase(MapId::Innenstadt, DistrictPhase::Reconstruction);
+    arena.sectors.refresh(arena.data.collision, arena.data.scene, arena.world, MapId::Innenstadt, arena.plan.spawnY);
+    CHECK_EQ(lying(), size_t(0));
 }
 
 TEST("Zerstoerung: eingestuerzte Haeuser lassen keinen Abgrund zurueck") {

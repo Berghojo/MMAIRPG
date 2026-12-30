@@ -419,13 +419,16 @@ void WorldSim::skillHit(Actor& a, Actor& o, const SkillDef& sk, float amount, Ve
     if (sk.markTime > 0) layMark(a, o, sk, moment.slot, sk.markTime);
     const bool splinters = breaksIce(a, o, sk);
     if (splinters) shatter(a.id, o);
+    setOffShaken(a.id, o, moment.slot);
     damage(a, o, dmg, sk.threat);
+    shakeSpore(a, o);
     const float hitHold = std::clamp(0.035f + dmg * 0.0007f + (sk.stun > 0 ? 0.025f : 0.0f) + (executed ? 0.03f : 0.0f), 0.035f, 0.09f);
     o.hitStop = std::max(o.hitStop, hitHold);
     if (const float dealt = hp0 - o.hp; dealt > 0 && sk.leech > 0) {
         heal(a, a, dealt * sk.leech);
         flourish(BodyFlourish::LifeSteal, a, o);
     }
+    shadeFollows(a, sk, moment, amount);
     raise(a, TriggerEvent::Hit, moment);
     if (constexpr float MOST_OF_IT = 0.6f; sk.falloff < 1 && amount >= MOST_OF_IT * sk.damage * outgoing(a)) raise(a, TriggerEvent::Riddled, moment);
     if (splinters) raise(a, TriggerEvent::Shattered, moment);
@@ -533,6 +536,11 @@ void WorldSim::tickSkills(Actor& a, float dt) {
     tickRemedies(a, dt);
     tickBulwark(a, dt);
     tickBlade(a, dt);
+    tickElements(a, dt);
+    tickMarksman(a, dt);
+    tickBladeElements(a, dt);
+    tickBulwarkElements(a, dt);
+    tickRemedyElements(a, dt);
     f.parried = false;
     if (f.heatTime > 0 && (f.heatTime -= dt) <= 0) f.heatTime = 0, queueBlast(a, 0);
     f.markTime = std::max(0.0f, f.markTime - dt);
@@ -560,7 +568,9 @@ void WorldSim::tickSkills(Actor& a, float dt) {
         if ((f.bleedTick -= dt) <= 0) {
             f.bleedTick += 1.0f;
             const Vec3 from = a.anim.pos;
-            damageFrom(f.bleedBy, from, a, f.bleed, 1.0f, false, true);
+            f.smouldering = true;
+            damageFrom(f.bleedBy, from, a, f.bleed * fireStoked(a), 1.0f, false, true);
+            f.smouldering = false;
         }
     }
 }

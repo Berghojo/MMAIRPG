@@ -152,7 +152,7 @@ void usage() {
         "  --alle-effekte            Kaempfe mit allen Zahlen, Namen und vollen Effekten zeigen statt uebersichtlich\n"
         "  --ohne-kopfbedeckung      den eigenen Helden ohne Hut, Helm, Kapuze oder Maske zeigen\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
-        "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|aussehen[,...]|entwicklung[,<1-5>[,<x>,<y>[,<zoom>]]]|legenden[,<0-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
+        "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|aussehen[,...]|entwicklung[,<1-5>[,<x>,<y>[,<zoom>[,<Knoten>]]]]|legenden[,<0-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "                            aussehen: dahinter Rasse (human|elf|dwarf|ratfolk|automaton), Ids aus assets/appearance,\n"
         "                            kopf (Nahansicht), hut (Kopfbedeckung zeigen), feld<n> (Zeile n oeffnen), wahl<n> (Wert n waehlen), z. B. aussehen,ratfolk,kopf\n"
         "  --entwicklung <a>/<b>/<c>  Raenge je Pfad (0-3) oder voll; fuer --faehigkeit, --bildfolge, --ui entwicklung, --simulate arena\n"
@@ -196,7 +196,7 @@ void usage() {
         "                            Tastendruck (Standard: der Ausloesemoment)\n"
         "  --bildfolge               Die --showcase-Figur in allen fuenf Faehigkeiten, je vier Phasen (mit --studio)\n"
         "  --effekte voll|ruhig|aus  Uebersteigerte Kampfeffekte des eigenen Helden (Standard voll; ruhig ohne Blitzbilder)\n"
-        "  --wuchtbild papier|tusche|tempo|sammeln|stille  Einschlagbild, Tempolinien, Dunkel vor dem Schlag oder Stillstand festhalten (fuer Bildschirmfotos)\n"
+        "  --wuchtbild tempo|sammeln|stille  Tempolinien, Dunkel vor dem Schlag oder Stillstand festhalten (fuer Bildschirmfotos)\n"
         "  --faehigkeiten-debug      Wege, Trefferflaechen, Wirkradien und Zeitmarken laufender Faehigkeiten anzeigen\n"
         "  --no-hud");
 }
@@ -430,7 +430,7 @@ Args parse(int argc, char** argv) {
             a.game.drama = level;
         } else if (k == "--wuchtbild") {
             const std::string held = val();
-            a.game.heldDrama = held == "papier" ? game::HeldDrama::Paper : held == "tusche" ? game::HeldDrama::Ink : held == "sammeln" ? game::HeldDrama::Gather : held == "stille" ? game::HeldDrama::Still : game::HeldDrama::Rush;
+            a.game.heldDrama = held == "sammeln" ? game::HeldDrama::Gather : held == "stille" ? game::HeldDrama::Still : game::HeldDrama::Rush;
         }
         else if (k == "--faehigkeiten-debug") a.game.abilityDebug = true;
         else if (k == "--entwicklung") {

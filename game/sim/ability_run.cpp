@@ -344,6 +344,9 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     a.anim.build = sk.build;
     a.anim.abilitySide = a.ability.side;
     events_.push_back({CombatEvent::Skill, a.id, a.ability.target, 0, a.anim.pos + Vec3{0, 1.3f, 0}, slot});
+    spendWind(a, sk, slot);
+    a.fx.quakeChain[size_t(slot)] = 0;
+    catchBreeze(a, sk, slot);
     return true;
 }
 
@@ -840,6 +843,11 @@ void WorldSim::updateZones(float dt) {
             if (!z.blasted && z.time >= def.fuse) judge(z, *owner, sk);
             continue;
         }
+        if (z.kind == ZoneKind::Mushroom) {
+            z.sinceTick = 0;
+            tendMushroom(z, *owner, sk, def);
+            continue;
+        }
         if (z.kind == ZoneKind::Medic) flyMedic(z, *owner, def, dt);
         if (z.kind == ZoneKind::Stillness) {
             z.sinceTick = 0;
@@ -1006,6 +1014,7 @@ void WorldSim::zoneBlast(Actor& owner, const SkillDef& sk, const AbilityZone& zo
         if (!hostileTo(owner, o) || length(out) > reach + reachOfBody(o)) continue;
         chargedStrike(owner, at, o);
         if (zone.kind == ZoneKind::Airstrike && zone.part > 0) sparkFromBomb(owner, sk, zone.slot, at, o);
+        setOffShaken(owner.id, o, zone.slot);
         damageFrom(owner.id, at, o, def.damage * strength * outgoing(owner), sk.threat, false);
         setAlight(owner, o, sk, def.burn, def.burnTime);
         if (def.stun > 0 || def.slow > 0 || def.knockback > 0) applyControl(owner.id, o, def.stun, def.slow, ECHO_SLOW_SECONDS, def.knockback, out);
@@ -1082,6 +1091,7 @@ void WorldSim::tickZone(AbilityZone& z, Actor& owner, const SkillDef& sk) {
             if (def.venom > 0 && o.fx.venomPause <= 0) o.fx.venomPause = VENOM_HELPING_SECONDS, addVenom(owner, o, def.venom, sk, z.slot);
             if (def.frost > 0 && o.fx.frostPause <= 0) o.fx.frostPause = FROST_HELPING_SECONDS, addFrost(owner, o, def.frost);
             const float before = o.hp;
+            if (harm > 0) setOffShaken(owner.id, o, z.slot);
             if (harm > 0) damageFrom(owner.id, z.pos, o, harm * outgoing(owner), 1.0f, false);
             taken += before - o.hp;
             dazzle(owner, o, def.dazzle, def.tick + ZONE_GUARD_OVERLAP);

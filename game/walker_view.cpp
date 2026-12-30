@@ -10,16 +10,10 @@ namespace {
 
 constexpr float DRAW_DISTANCE = 500.0f;
 constexpr float EFFECT_DISTANCE = 220.0f;
-constexpr float SHAKE_DISTANCE = 70.0f, SHAKE_STRENGTH = 0.55f;
 constexpr float THUD_DISTANCE = 220.0f;
 constexpr float FUNNEL_PUFFS_PER_SECOND = 7.0f;
 constexpr float LAMP_RADIUS = 34.0f;
 constexpr int DUST_PUFFS_PER_STEP = 12, STEAM_PUFFS_PER_STEP = 9;
-
-float fadeWithDistance(float distance, float reach) {
-    const float t = std::clamp(1.0f - distance / reach, 0.0f, 1.0f);
-    return t * t;
-}
 
 }  // namespace
 
@@ -70,9 +64,6 @@ void Game::updateWalkerEffects(float dt) {
 }
 
 void Game::walkerStepEffects(const StreetWalker& walker, const WalkerFootstep& step) {
-    const float distance = length(step.pos - camera_.eye);
-    const float fade = fadeWithDistance(distance, SHAKE_DISTANCE);
-    shake_ = std::min(1.0f, shake_ + SHAKE_STRENGTH * fade);
     for (int i = 0; i < DUST_PUFFS_PER_STEP; ++i) {
         const float angle = float(fx_.range(0, 2 * PI));
         const Vec3 velocity{std::cos(angle), float(fx_.range(0.1, 0.5)), std::sin(angle)};

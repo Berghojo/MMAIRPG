@@ -131,12 +131,12 @@
               "id": "twin_arc.steam.2",
               "requires": "twin_arc.steam.1",
               "name": "Kolbenhieb",
-              "text": "Dampf treibt die Klingen: 5 Schaden mehr je Schnitt und 1,2 m Rueckstoss.",
+              "text": "Dampf treibt die Klingen: 8 Schaden mehr je Schnitt und 1,2 m Rueckstoss.",
               "category": "damage",
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
-              "operations": [{"op": "add", "stat": "damage", "value": 5}, {"op": "add", "stat": "knockback", "value": 1.2}],
+              "operations": [{"op": "add", "stat": "damage", "value": 8}, {"op": "add", "stat": "knockback", "value": 1.2}],
               "animation": {"lean": 0.15},
               "visual": {"embers": 1}
             },
@@ -149,7 +149,145 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 5, "damage": 7, "radius": 4, "knockback": 0.7}],
+              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 5, "damage": 11, "radius": 4, "knockback": 0.7}],
+              "visual": {"embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "shadow",
+          "name": "Schattenklinge",
+          "text": "Stell deinen Schatten hin: Er schlaegt jeden deiner Treffer nach. Kaempf selbst woanders.",
+          "colour": [0.62, 0.3, 0.95],
+          "ranks": [
+            {
+              "id": "twin_arc.shadow.1",
+              "name": "Schattenwurf",
+              "text": "Beim ersten Schnitt bleibt dein Schatten {trigger.seconds} s stehen. Er schlaegt jeden deiner Treffer kurz darauf nach, mit {trigger.amount%} % Schaden. Stell ihn mitten in die Gegner.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "shade", "amount": 0.4, "radius": 3.8, "seconds": 6}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "twin_arc.shadow.2",
+              "requires": "twin_arc.shadow.1",
+              "name": "Echoschnitt",
+              "text": "Trifft dein Schatten, springt ein dunkler Schnitt auf {trigger.count} weitere Gegner ueber: je {trigger.damage} Schaden.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "shade_struck", "effect": "chain", "count": 2, "damage": 9, "radius": 6, "limit": 4}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "twin_arc.shadow.3",
+              "requires": "twin_arc.shadow.2",
+              "name": "Zwillingsschatten",
+              "text": "Dein Schatten schlaegt mit beiden Klingen aus: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, und die Gegner werden langsamer.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "shade_struck", "effect": "burst", "damage": 14, "radius": 4.5, "slow": 0.3, "slowTime": 1.5, "limit": 4}],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "ice",
+          "name": "Eisklinge",
+          "text": "Spann Faeden aus Eis, hoechstens zwischen 5 Ankern. Treib Gegner hindurch oder zieh sie straff.",
+          "colour": [0.6, 0.88, 1.0],
+          "ranks": [
+            {
+              "id": "twin_arc.ice.1",
+              "name": "Eisfaden",
+              "text": "Du setzt beim Start und am Ende einen Anker. Dazwischen spannt sich ein Faden aus Eis. Wer ihn kreuzt, nimmt {trigger.damage} Schaden und friert an.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "start", "effect": "thread", "damage": 12, "seconds": 8},
+                {"op": "trigger", "on": "finale", "effect": "thread", "damage": 12, "seconds": 8}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "twin_arc.ice.2",
+              "requires": "twin_arc.ice.1",
+              "name": "Splitterfaden",
+              "text": "Schneidet ein Faden, splittert das Eis: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 450,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "thread_cut", "effect": "burst", "damage": 10, "radius": 2.5, "limit": 6}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "twin_arc.ice.3",
+              "requires": "twin_arc.ice.2",
+              "name": "Reifgeflecht",
+              "text": "Schneidet ein Faden, friert alles im Umkreis von {trigger.radius} m mit an, und du bist {trigger.amount%} % schneller. Treib die Gegner durch dein Netz.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 460,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "thread_cut", "effect": "haste", "amount": 0.25, "seconds": 3},
+                {"op": "trigger", "on": "thread_cut", "effect": "frost", "count": 1, "radius": 3, "limit": 6}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "fire",
+          "name": "Feuerklinge",
+          "text": "Feuer brennt heisser, je weniger Leben bleibt. Gib dem Reifen den letzten Hieb.",
+          "colour": [1.0, 0.42, 0.1],
+          "ranks": [
+            {
+              "id": "twin_arc.fire.1",
+              "name": "Glutschneide",
+              "text": "Jeder Getroffene brennt {trigger.seconds} s mit {trigger.damage} Schaden je s. Je weniger Leben er hat, desto heisser, bis doppelt so stark. Unter 30 % Leben ist er reif.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "hit", "effect": "kindle", "damage": 5, "seconds": 4, "amount": 1.0}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "twin_arc.fire.2",
+              "requires": "twin_arc.fire.1",
+              "name": "Reife Ernte",
+              "text": "Erledigst du einen reifen Gegner mit einem Hieb, ist der Bogen {trigger.seconds} s frueher bereit.",
+              "category": "resource",
+              "phase": "aftermath",
+              "priority": 480,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "burnt_out", "effect": "refund", "seconds": 2, "limit": 3}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "twin_arc.fire.3",
+              "requires": "twin_arc.fire.2",
+              "name": "Funkensprung",
+              "text": "Faellt ein reifer Gegner durch deinen Hieb, platzt er: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, und das Feuer springt weiter.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 490,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "burnt_out", "effect": "burst", "damage": 30, "radius": 4},
+                {"op": "trigger", "on": "burnt_out", "effect": "kindle", "damage": 5, "seconds": 4, "amount": 1.0, "radius": 5}
+              ],
               "visual": {"embers": 1}
             }
           ]
@@ -178,7 +316,25 @@
         },
         {"id": "meister2", "name": "Meisterschaft: Dampf", "text": "+0,8 Schaden, +0,16 m Wirkungsradius.", "add": {"damage": 0.8, "radius": 0.16}},
         {"id": "wagnis2", "name": "Ueberhitzte Schneide", "text": "+1,6 Schaden, -0,48 m Reichweite.", "add": {"damage": 1.6, "range": -0.48}},
-        {"id": "kniff0", "name": "Klingenkniff: Blitz", "text": "-0,12 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -0.12, "distance": 0.024}}
+        {"id": "kniff0", "name": "Klingenkniff: Blitz", "text": "-0,12 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -0.12, "distance": 0.024}},
+        {"id": "shadow_cooldown", "name": "Schatten-Atem", "text": "-0,06 s Abklingzeit.", "add": {"cooldown": -0.06}},
+        {"id": "shadow_halfAngle", "name": "Schatten-Schwung", "text": "+0,04 breiterer Bogen.", "add": {"halfAngle": 0.037}},
+        {"id": "shadow_distance", "name": "Schatten-Schritt", "text": "+0,02 m Weg.", "add": {"distance": 0.024}},
+        {"id": "shadow_kniff0", "name": "Kniff: Schatten", "text": "-0,12 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -0.12, "distance": 0.024}},
+        {"id": "shadow_meister0", "name": "Meisterschaft: Schatten", "text": "+0,05 m Weg, +0,07 breiterer Bogen.", "add": {"distance": 0.048, "halfAngle": 0.075}},
+        {"id": "shadow_wagnis0", "name": "Finsterer Pakt", "text": "+0,1 m Weg, -0,96 Schaden.", "add": {"distance": 0.095, "damage": -0.96}},
+        {"id": "ice_toxin", "name": "Reif-Stich", "text": "+3 % staerkeres Gift.", "add": {"toxin": 0.03}},
+        {"id": "ice_dotTime", "name": "Reif-Narbe", "text": "+0,15 s laengere Blutung.", "add": {"dotTime": 0.15}},
+        {"id": "ice_dot", "name": "Reif-Wunde", "text": "+0,13 Blutung je s.", "add": {"dot": 0.13}},
+        {"id": "ice_kniff1", "name": "Kniff: Eis", "text": "+6 % staerkeres Gift, +0,13 Blutung je s.", "add": {"toxin": 0.06, "dot": 0.13}},
+        {"id": "ice_meister1", "name": "Meisterschaft: Eis", "text": "+0,27 Blutung je s, +0,3 s laengere Blutung.", "add": {"dot": 0.27, "dotTime": 0.3}},
+        {"id": "ice_wagnis1", "name": "Duennes Eis", "text": "+0,53 Blutung je s, -0,96 Schaden.", "add": {"dot": 0.53, "damage": -0.96}},
+        {"id": "fire_slow_slowTime", "name": "Glut-Griff", "text": "+2 % Verlangsamung, +0,15 s laenger verlangsamt.", "add": {"slow": 0.02, "slowTime": 0.15}},
+        {"id": "fire_radius", "name": "Glut-Weite", "text": "+0,08 m Wirkungsradius.", "add": {"radius": 0.079}},
+        {"id": "fire_damage", "name": "Glut-Biss", "text": "+0,4 Schaden.", "add": {"damage": 0.4}},
+        {"id": "fire_kniff2", "name": "Kniff: Feuer", "text": "+4 % Verlangsamung, +0,3 s laenger verlangsamt, +0,4 Schaden.", "add": {"slow": 0.04, "slowTime": 0.3, "damage": 0.4}},
+        {"id": "fire_meister2", "name": "Meisterschaft: Feuer", "text": "+0,8 Schaden, +0,16 m Wirkungsradius.", "add": {"damage": 0.8, "radius": 0.16}},
+        {"id": "fire_wagnis2", "name": "Wildfeuer", "text": "+1,6 Schaden, -0,48 m Reichweite.", "add": {"damage": 1.6, "range": -0.48}}
       ],
       "web": [
         "cooldown halfAngle distance cooldown halfAngle distance cooldown halfAngle kniff0",
@@ -189,9 +345,27 @@
         "dotTime dot toxin dotTime dot toxin dotTime dot wagnis1",
         "slow_slowTime radius damage slow_slowTime radius damage slow_slowTime radius kniff2",
         "damage * damage radius * radius slow_slowTime * meister2",
-        "radius damage slow_slowTime radius damage slow_slowTime radius damage wagnis2"
+        "radius damage slow_slowTime radius damage slow_slowTime radius damage wagnis2",
+        "shadow_cooldown shadow_halfAngle shadow_distance shadow_cooldown shadow_halfAngle shadow_distance shadow_cooldown shadow_halfAngle shadow_kniff0",
+        "shadow_distance * shadow_distance shadow_halfAngle * shadow_halfAngle shadow_cooldown * shadow_meister0",
+        "shadow_halfAngle shadow_distance shadow_cooldown shadow_halfAngle shadow_distance shadow_cooldown shadow_halfAngle shadow_distance shadow_wagnis0",
+        "ice_toxin ice_dotTime ice_dot ice_toxin ice_dotTime ice_dot ice_toxin ice_dotTime ice_kniff1",
+        "ice_dot * ice_dot ice_dotTime * ice_dotTime ice_toxin * ice_meister1",
+        "ice_dotTime ice_dot ice_toxin ice_dotTime ice_dot ice_toxin ice_dotTime ice_dot ice_wagnis1",
+        "fire_slow_slowTime fire_radius fire_damage fire_slow_slowTime fire_radius fire_damage fire_slow_slowTime fire_radius fire_kniff2",
+        "fire_damage * fire_damage fire_radius * fire_radius fire_slow_slowTime * fire_meister2",
+        "fire_radius fire_damage fire_slow_slowTime fire_radius fire_damage fire_slow_slowTime fire_radius fire_damage fire_wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -337,19 +511,19 @@
               "phase": "effect",
               "priority": 310,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "damage": 10, "radius": 3.4, "knockback": 2.5}],
+              "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "damage": 18, "radius": 3.4, "knockback": 2.5}],
               "visual": {"embers": 1}
             },
             {
               "id": "shadowstep.steam.2",
               "requires": "shadowstep.steam.1",
               "name": "Nachdruck",
-              "text": "Der Schritt baut {trigger.count} Druck auf und trifft um 4 Schaden haerter.",
+              "text": "Der Schritt baut {trigger.count} Druck auf und trifft um 8 Schaden haerter.",
               "category": "status",
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "stack"},
-              "operations": [{"op": "trigger", "on": "effect", "effect": "pressure", "count": 2}, {"op": "add", "stat": "damage", "value": 4}],
+              "operations": [{"op": "trigger", "on": "effect", "effect": "pressure", "count": 2}, {"op": "add", "stat": "damage", "value": 8}],
               "animation": {"lean": 0.12},
               "visual": {"embers": 1}
             },
@@ -362,7 +536,142 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 7, "radius": 3.6, "knockback": 0.4, "stun": 0.8}],
+              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 11, "radius": 3.6, "knockback": 0.4, "stun": 0.8}],
+              "visual": {"embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "shadow",
+          "name": "Schattenklinge",
+          "text": "Stell deinen Schatten hin: Er schlaegt jeden deiner Treffer nach. Kaempf selbst woanders.",
+          "colour": [0.62, 0.3, 0.95],
+          "ranks": [
+            {
+              "id": "shadowstep.shadow.1",
+              "name": "Zurueckgelassen",
+              "text": "Wo du auftauchst, bleibt dein Schatten {trigger.seconds} s stehen. Er schlaegt jeden deiner Treffer mit {trigger.amount%} % Schaden nach. Geh danach auf die andere Seite.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "shade", "amount": 0.5, "radius": 4.0, "seconds": 6}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "shadowstep.shadow.2",
+              "requires": "shadowstep.shadow.1",
+              "name": "Schattenpuls",
+              "text": "Jeder Schlag deines Schattens macht den Sprung {trigger.seconds} s frueher bereit, hoechstens {trigger.limit}-mal je Sprung.",
+              "category": "resource",
+              "phase": "aftermath",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "shade_struck", "effect": "refund", "seconds": 0.6, "limit": 5}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "shadowstep.shadow.3",
+              "requires": "shadowstep.shadow.2",
+              "name": "Zweites Ich",
+              "text": "Jeder Schlag deines Schattens reisst die Dunkelheit auf: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "shade_struck", "effect": "burst", "damage": 14, "radius": 4, "limit": 5}],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "ice",
+          "name": "Eisklinge",
+          "text": "Spann Faeden aus Eis, hoechstens zwischen 5 Ankern. Treib Gegner hindurch oder zieh sie straff.",
+          "colour": [0.6, 0.88, 1.0],
+          "ranks": [
+            {
+              "id": "shadowstep.ice.1",
+              "name": "Frostspur",
+              "text": "Du setzt beim Absprung und hinter dem Ziel einen Anker. Dazwischen spannt sich ein Faden, der mit {trigger.damage} Schaden schneidet.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "start", "effect": "thread", "damage": 16, "seconds": 8},
+                {"op": "trigger", "on": "effect", "effect": "thread", "damage": 16, "seconds": 8}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "shadowstep.ice.2",
+              "requires": "shadowstep.ice.1",
+              "name": "Kalter Zug",
+              "text": "Jeder Fadenschnitt macht den Sprung {trigger.seconds} s frueher bereit.",
+              "category": "resource",
+              "phase": "aftermath",
+              "priority": 450,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "thread_cut", "effect": "refund", "seconds": 1, "limit": 5}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "shadowstep.ice.3",
+              "requires": "shadowstep.ice.2",
+              "name": "Frostankunft",
+              "text": "Wo du auftauchst, friert alles im Umkreis von {trigger.radius} m {trigger.seconds} s lang ein. Der naechste Hieb bricht das Eis.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 460,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "freeze", "radius": 3.5, "seconds": 2}],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "fire",
+          "name": "Feuerklinge",
+          "text": "Feuer brennt heisser, je weniger Leben bleibt. Gib dem Reifen den letzten Hieb.",
+          "colour": [1.0, 0.42, 0.1],
+          "ranks": [
+            {
+              "id": "shadowstep.fire.1",
+              "name": "Brandstich",
+              "text": "Dein Ziel brennt {trigger.seconds} s mit {trigger.damage} Schaden je s. Je weniger Leben es hat, desto heisser. Unter 30 % Leben ist es reif.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "hit", "effect": "kindle", "damage": 9, "seconds": 5, "amount": 1.5}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "shadowstep.fire.2",
+              "requires": "shadowstep.fire.1",
+              "name": "Henkersfeuer",
+              "text": "Erledigst du einen reifen Gegner mit einem Hieb, ist der Sprung sofort wieder bereit.",
+              "category": "resource",
+              "phase": "aftermath",
+              "priority": 480,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "burnt_out", "effect": "refund", "seconds": 8, "limit": 2}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "shadowstep.fire.3",
+              "requires": "shadowstep.fire.2",
+              "name": "Lauffeuer",
+              "text": "Faellt ein reifer Gegner durch deinen Hieb, platzt er mit {trigger.damage} Schaden, und alle im Umkreis von 6 m fangen Feuer.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 490,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "burnt_out", "effect": "burst", "damage": 36, "radius": 4.5},
+                {"op": "trigger", "on": "burnt_out", "effect": "kindle", "damage": 9, "seconds": 5, "amount": 1.5, "radius": 6}
+              ],
               "visual": {"embers": 1}
             }
           ]
@@ -386,7 +695,25 @@
         {"id": "kniff2", "name": "Schattenkniff: Dampf", "text": "+0,12 m Breite im Weg, +0,1 m Rueckstoss.", "add": {"pathWidth": 0.12, "knockback": 0.1}},
         {"id": "meister2", "name": "Meisterschaft: Dampf", "text": "+0,2 m Rueckstoss, +0,13 m Wirkungsradius.", "add": {"knockback": 0.2, "radius": 0.13}},
         {"id": "wagnis2", "name": "Lautes Ventil", "text": "+0,4 m Rueckstoss, -1,28 Schaden.", "add": {"knockback": 0.4, "damage": -1.28}},
-        {"id": "kniff0", "name": "Schattenkniff: Blitz", "text": "+0,02 s laenger unverwundbar, +0,06 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.06}}
+        {"id": "kniff0", "name": "Schattenkniff: Blitz", "text": "+0,02 s laenger unverwundbar, +0,06 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.06}},
+        {"id": "shadow_evadeTo", "name": "Schatten-Schleier", "text": "+0,01 s laenger unverwundbar.", "add": {"evadeTo": 0.012}},
+        {"id": "shadow_cooldown", "name": "Schatten-Atem", "text": "-0,18 s Abklingzeit.", "add": {"cooldown": -0.18}},
+        {"id": "shadow_distance", "name": "Schatten-Schritt", "text": "+0,06 m Weg.", "add": {"distance": 0.06}},
+        {"id": "shadow_kniff0", "name": "Kniff: Schatten", "text": "+0,02 s laenger unverwundbar, +0,06 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.06}},
+        {"id": "shadow_meister0", "name": "Meisterschaft: Schatten", "text": "+0,12 m Weg, -0,35 s Abklingzeit.", "add": {"distance": 0.12, "cooldown": -0.35}},
+        {"id": "shadow_wagnis0", "name": "Finsterer Pakt", "text": "+0,24 m Weg, -1,28 Schaden.", "add": {"distance": 0.24, "damage": -1.28}},
+        {"id": "ice_slow", "name": "Reif-Fessel", "text": "+2 % Verlangsamung.", "add": {"slow": 0.02}},
+        {"id": "ice_toxin", "name": "Reif-Stich", "text": "+3 % staerkeres Gift.", "add": {"toxin": 0.03}},
+        {"id": "ice_damage", "name": "Reif-Biss", "text": "+0,53 Schaden.", "add": {"damage": 0.53}},
+        {"id": "ice_kniff1", "name": "Kniff: Eis", "text": "+4 % Verlangsamung, +0,53 Schaden.", "add": {"slow": 0.04, "damage": 0.53}},
+        {"id": "ice_meister1", "name": "Meisterschaft: Eis", "text": "+1,07 Schaden, +6 % staerkeres Gift.", "add": {"damage": 1.07, "toxin": 0.06}},
+        {"id": "ice_wagnis1", "name": "Duennes Eis", "text": "+2,13 Schaden, -0,18 m Wirkungsradius.", "add": {"damage": 2.13, "radius": -0.18}},
+        {"id": "fire_pathWidth", "name": "Glut-Bahn", "text": "+0,06 m Breite im Weg.", "add": {"pathWidth": 0.06}},
+        {"id": "fire_radius", "name": "Glut-Weite", "text": "+0,06 m Wirkungsradius.", "add": {"radius": 0.064}},
+        {"id": "fire_knockback", "name": "Glut-Stoss", "text": "+0,1 m Rueckstoss.", "add": {"knockback": 0.1}},
+        {"id": "fire_kniff2", "name": "Kniff: Feuer", "text": "+0,12 m Breite im Weg, +0,1 m Rueckstoss.", "add": {"pathWidth": 0.12, "knockback": 0.1}},
+        {"id": "fire_meister2", "name": "Meisterschaft: Feuer", "text": "+0,2 m Rueckstoss, +0,13 m Wirkungsradius.", "add": {"knockback": 0.2, "radius": 0.13}},
+        {"id": "fire_wagnis2", "name": "Wildfeuer", "text": "+0,4 m Rueckstoss, -1,28 Schaden.", "add": {"knockback": 0.4, "damage": -1.28}}
       ],
       "web": [
         "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0",
@@ -397,9 +724,27 @@
         "toxin damage slow toxin damage slow toxin damage wagnis1",
         "pathWidth radius knockback pathWidth radius knockback pathWidth radius kniff2",
         "knockback * knockback radius * radius pathWidth * meister2",
-        "radius knockback pathWidth radius knockback pathWidth radius knockback wagnis2"
+        "radius knockback pathWidth radius knockback pathWidth radius knockback wagnis2",
+        "shadow_evadeTo shadow_cooldown shadow_distance shadow_evadeTo shadow_cooldown shadow_distance shadow_evadeTo shadow_cooldown shadow_kniff0",
+        "shadow_distance * shadow_distance shadow_cooldown * shadow_cooldown shadow_evadeTo * shadow_meister0",
+        "shadow_cooldown shadow_distance shadow_evadeTo shadow_cooldown shadow_distance shadow_evadeTo shadow_cooldown shadow_distance shadow_wagnis0",
+        "ice_slow ice_toxin ice_damage ice_slow ice_toxin ice_damage ice_slow ice_toxin ice_kniff1",
+        "ice_damage * ice_damage ice_toxin * ice_toxin ice_slow * ice_meister1",
+        "ice_toxin ice_damage ice_slow ice_toxin ice_damage ice_slow ice_toxin ice_damage ice_wagnis1",
+        "fire_pathWidth fire_radius fire_knockback fire_pathWidth fire_radius fire_knockback fire_pathWidth fire_radius fire_kniff2",
+        "fire_knockback * fire_knockback fire_radius * fire_radius fire_pathWidth * fire_meister2",
+        "fire_radius fire_knockback fire_pathWidth fire_radius fire_knockback fire_pathWidth fire_radius fire_knockback fire_wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -560,7 +905,142 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 8, "radius": 5, "knockback": 0.7}],
+              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 13, "radius": 5, "knockback": 0.7}],
+              "visual": {"embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "shadow",
+          "name": "Schattenklinge",
+          "text": "Stell deinen Schatten hin: Er schlaegt jeden deiner Treffer nach. Kaempf selbst woanders.",
+          "colour": [0.62, 0.3, 0.95],
+          "ranks": [
+            {
+              "id": "whirlwind.shadow.1",
+              "name": "Schattentanz",
+              "text": "Beim Start bleibt dein Schatten {trigger.seconds} s stehen und wirbelt jeden deiner Treffer mit {trigger.amount%} % Schaden nach. Wirble weiter und nimm die Gegner von zwei Seiten.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "trigger", "on": "start", "effect": "shade", "amount": 0.35, "radius": 3.8, "seconds": 7}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "whirlwind.shadow.2",
+              "requires": "whirlwind.shadow.1",
+              "name": "Dunkler Sog",
+              "text": "Trifft dein Schatten, zieht er Gegner aus {trigger.radius} m zu sich.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "shade_struck", "effect": "pull", "amount": 1.2, "radius": 6, "limit": 6}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "whirlwind.shadow.3",
+              "requires": "whirlwind.shadow.2",
+              "name": "Schwarzer Wirbel",
+              "text": "Jeder Schlag deines Schattens wird selbst zum Wirbel: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "shade_struck", "effect": "burst", "damage": 7, "radius": 4.5, "limit": 8}],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "ice",
+          "name": "Eisklinge",
+          "text": "Spann Faeden aus Eis, hoechstens zwischen 5 Ankern. Treib Gegner hindurch oder zieh sie straff.",
+          "colour": [0.6, 0.88, 1.0],
+          "ranks": [
+            {
+              "id": "whirlwind.ice.1",
+              "name": "Eisiger Reigen",
+              "text": "Jeder Wirbelschlag setzt einen Anker. Lauf beim Wirbeln, dann spannt sich ein Netz, das mit {trigger.damage} Schaden schneidet.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "trigger", "on": "pulse", "effect": "thread", "damage": 10, "seconds": 7}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "whirlwind.ice.2",
+              "requires": "whirlwind.ice.1",
+              "name": "Reifschnitt",
+              "text": "Schneidet ein Faden, friert alles im Umkreis von {trigger.radius} m mit an.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 450,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "thread_cut", "effect": "frost", "count": 1, "radius": 2.5, "limit": 8}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "whirlwind.ice.3",
+              "requires": "whirlwind.ice.2",
+              "name": "Alles straff",
+              "text": "Zum Abschluss ziehst du alle Faeden straff: {trigger.damage} Schaden fuer jeden nah am Faden. Dann reissen sie.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 460,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "finale", "effect": "tighten", "damage": 26}],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "fire",
+          "name": "Feuerklinge",
+          "text": "Feuer brennt heisser, je weniger Leben bleibt. Gib dem Reifen den letzten Hieb.",
+          "colour": [1.0, 0.42, 0.1],
+          "ranks": [
+            {
+              "id": "whirlwind.fire.1",
+              "name": "Feuerwirbel",
+              "text": "Jeder Getroffene brennt {trigger.seconds} s mit {trigger.damage} Schaden je s, mit wenig Leben viel heisser. Unter 30 % Leben ist er reif.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "hit", "effect": "kindle", "damage": 4, "seconds": 4, "amount": 1.5}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "whirlwind.fire.2",
+              "requires": "whirlwind.fire.1",
+              "name": "Aschenflug",
+              "text": "Faellt ein reifer Gegner durch deinen Hieb, springt das Feuer auf alle im Umkreis von {trigger.radius} m, und du bist 1 s frueher bereit.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 480,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "burnt_out", "effect": "kindle", "damage": 6, "seconds": 4, "amount": 1.5, "radius": 5},
+                {"op": "trigger", "on": "burnt_out", "effect": "refund", "seconds": 1, "limit": 4}
+              ],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "whirlwind.fire.3",
+              "requires": "whirlwind.fire.2",
+              "name": "Flammensturm",
+              "text": "Zum Abschluss schlaegt ein Feuerring aus: {trigger.damage} Schaden, und {ground.life} s lang brennt der Boden.",
+              "category": "deployable",
+              "phase": "aftermath",
+              "priority": 490,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "burst", "damage": 24, "radius": 4.5},
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "fire", "life": 4, "radius": 3.5, "tick": 0.5, "damage": 5}}
+              ],
               "visual": {"embers": 1}
             }
           ]
@@ -589,7 +1069,25 @@
         },
         {"id": "meister2", "name": "Meisterschaft: Dampf", "text": "+0,12 m Rueckstoss, +0,4 s laengere Blutung.", "add": {"knockback": 0.12, "dotTime": 0.4}},
         {"id": "wagnis2", "name": "Enges Auge", "text": "+0,24 m Rueckstoss, -0,72 Schaden.", "add": {"knockback": 0.24, "damage": -0.72}},
-        {"id": "kniff0", "name": "Sturmkniff: Blitz", "text": "+0,2 m Wirkungsradius, +1,2 % schneller im Wirbel.", "add": {"radius": 0.2, "stanceWalk": 0.012}}
+        {"id": "kniff0", "name": "Sturmkniff: Blitz", "text": "+0,2 m Wirkungsradius, +1,2 % schneller im Wirbel.", "add": {"radius": 0.2, "stanceWalk": 0.012}},
+        {"id": "shadow_radius", "name": "Schatten-Weite", "text": "+0,1 m Wirkungsradius.", "add": {"radius": 0.1}},
+        {"id": "shadow_cooldown", "name": "Schatten-Atem", "text": "-0,25 s Abklingzeit.", "add": {"cooldown": -0.25}},
+        {"id": "shadow_stanceWalk", "name": "Schatten-Tanz", "text": "+1,2 % schneller im Wirbel.", "add": {"stanceWalk": 0.012}},
+        {"id": "shadow_kniff0", "name": "Kniff: Schatten", "text": "+0,2 m Wirkungsradius, +1,2 % schneller im Wirbel.", "add": {"radius": 0.2, "stanceWalk": 0.012}},
+        {"id": "shadow_meister0", "name": "Meisterschaft: Schatten", "text": "+2,4 % schneller im Wirbel, -0,5 s Abklingzeit.", "add": {"stanceWalk": 0.024, "cooldown": -0.5}},
+        {"id": "shadow_wagnis0", "name": "Finsterer Pakt", "text": "+4,8 % schneller im Wirbel, -0,72 Schaden.", "add": {"stanceWalk": 0.048, "damage": -0.72}},
+        {"id": "ice_dot", "name": "Reif-Wunde", "text": "+0,35 Blutung je s.", "add": {"dot": 0.35}},
+        {"id": "ice_toxin", "name": "Reif-Stich", "text": "+3 % staerkeres Gift.", "add": {"toxin": 0.03}},
+        {"id": "ice_damage", "name": "Reif-Biss", "text": "+0,3 Schaden.", "add": {"damage": 0.3}},
+        {"id": "ice_kniff1", "name": "Kniff: Eis", "text": "+0,7 Blutung je s, +0,3 Schaden.", "add": {"dot": 0.7, "damage": 0.3}},
+        {"id": "ice_meister1", "name": "Meisterschaft: Eis", "text": "+0,6 Schaden, +6 % staerkeres Gift.", "add": {"damage": 0.6, "toxin": 0.06}},
+        {"id": "ice_wagnis1", "name": "Duennes Eis", "text": "+1,2 Schaden, -0,23 m Wirkungsradius.", "add": {"damage": 1.2, "radius": -0.23}},
+        {"id": "fire_slow_slowTime", "name": "Glut-Griff", "text": "+2 % Verlangsamung, +0,15 s laenger verlangsamt.", "add": {"slow": 0.02, "slowTime": 0.15}},
+        {"id": "fire_dotTime", "name": "Glut-Narbe", "text": "+0,2 s laengere Blutung.", "add": {"dotTime": 0.2}},
+        {"id": "fire_knockback", "name": "Glut-Stoss", "text": "+0,06 m Rueckstoss.", "add": {"knockback": 0.06}},
+        {"id": "fire_kniff2", "name": "Kniff: Feuer", "text": "+4 % Verlangsamung, +0,3 s laenger verlangsamt, +0,06 m Rueckstoss.", "add": {"slow": 0.04, "slowTime": 0.3, "knockback": 0.06}},
+        {"id": "fire_meister2", "name": "Meisterschaft: Feuer", "text": "+0,12 m Rueckstoss, +0,4 s laengere Blutung.", "add": {"knockback": 0.12, "dotTime": 0.4}},
+        {"id": "fire_wagnis2", "name": "Wildfeuer", "text": "+0,24 m Rueckstoss, -0,72 Schaden.", "add": {"knockback": 0.24, "damage": -0.72}}
       ],
       "web": [
         "radius cooldown stanceWalk radius cooldown stanceWalk radius cooldown kniff0",
@@ -600,9 +1098,27 @@
         "toxin damage dot toxin damage dot toxin damage wagnis1",
         "slow_slowTime dotTime knockback slow_slowTime dotTime knockback slow_slowTime dotTime kniff2",
         "knockback * knockback dotTime * dotTime slow_slowTime * meister2",
-        "dotTime knockback slow_slowTime dotTime knockback slow_slowTime dotTime knockback wagnis2"
+        "dotTime knockback slow_slowTime dotTime knockback slow_slowTime dotTime knockback wagnis2",
+        "shadow_radius shadow_cooldown shadow_stanceWalk shadow_radius shadow_cooldown shadow_stanceWalk shadow_radius shadow_cooldown shadow_kniff0",
+        "shadow_stanceWalk * shadow_stanceWalk shadow_cooldown * shadow_cooldown shadow_radius * shadow_meister0",
+        "shadow_cooldown shadow_stanceWalk shadow_radius shadow_cooldown shadow_stanceWalk shadow_radius shadow_cooldown shadow_stanceWalk shadow_wagnis0",
+        "ice_dot ice_toxin ice_damage ice_dot ice_toxin ice_damage ice_dot ice_toxin ice_kniff1",
+        "ice_damage * ice_damage ice_toxin * ice_toxin ice_dot * ice_meister1",
+        "ice_toxin ice_damage ice_dot ice_toxin ice_damage ice_dot ice_toxin ice_damage ice_wagnis1",
+        "fire_slow_slowTime fire_dotTime fire_knockback fire_slow_slowTime fire_dotTime fire_knockback fire_slow_slowTime fire_dotTime fire_kniff2",
+        "fire_knockback * fire_knockback fire_dotTime * fire_dotTime fire_slow_slowTime * fire_meister2",
+        "fire_dotTime fire_knockback fire_slow_slowTime fire_dotTime fire_knockback fire_slow_slowTime fire_dotTime fire_knockback fire_wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -617,7 +1133,7 @@
     {
       "id": "phantom_guard",
       "name": "Phantomwacht",
-      "hint": "0,85 s Parade: hinter den Angreifer, 26 Schaden",
+      "hint": "0,85 s Parade: hinter den Angreifer, 44 Schaden",
       "motion": {"mode": "strafe", "distance": 1.5, "start": 0.06, "end": 0.26, "accelerate": 0.1, "decelerate": 0.4},
       "phases": {"impact": 0.3, "recovery": 0.88, "length": 1.1},
       "cancel": {"chainFrom": 0.89, "moveFrom": 0.88},
@@ -636,7 +1152,7 @@
         "halfAngle": 1.4,
         "evadeFrom": 0.04,
         "evadeTo": 0.26,
-        "damage": 26,
+        "damage": 44,
         "notches": 2,
         "guardTime": 0.85,
         "stun": 0.8,
@@ -784,7 +1300,136 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
-              "operations": [{"op": "trigger", "on": "warded", "effect": "vent", "amount": 1, "damage": 9, "radius": 4.5, "knockback": 0.9}],
+              "operations": [{"op": "trigger", "on": "warded", "effect": "vent", "amount": 1, "damage": 15, "radius": 4.5, "knockback": 0.9}],
+              "visual": {"embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "shadow",
+          "name": "Schattenklinge",
+          "text": "Stell deinen Schatten hin: Er schlaegt jeden deiner Treffer nach. Kaempf selbst woanders.",
+          "colour": [0.62, 0.3, 0.95],
+          "ranks": [
+            {
+              "id": "phantom_guard.shadow.1",
+              "name": "Trugbild",
+              "text": "Hebst du die Klinge, bleibt dein Schatten {trigger.seconds} s stehen. Wehrst du ab, bist du hinter dem Gegner, und der Schatten trifft von vorn mit {trigger.amount%} % Schaden.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "trigger", "on": "start", "effect": "shade", "amount": 0.6, "radius": 4.0, "seconds": 6}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "phantom_guard.shadow.2",
+              "requires": "phantom_guard.shadow.1",
+              "name": "Schattenschild",
+              "text": "Jeder Schlag deines Schattens gibt dir {trigger.amount} Schild.",
+              "category": "resource",
+              "phase": "aftermath",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "shade_struck", "effect": "shield", "amount": 8, "limit": 5}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "phantom_guard.shadow.3",
+              "requires": "phantom_guard.shadow.2",
+              "name": "Finstere Antwort",
+              "text": "Wehrst du ab, ersteht dein Schatten neu und schlaegt {trigger.seconds} s lang mit vollem Schaden nach.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "warded", "effect": "shade", "amount": 1.0, "radius": 5.0, "seconds": 10}],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "ice",
+          "name": "Eisklinge",
+          "text": "Spann Faeden aus Eis, hoechstens zwischen 5 Ankern. Treib Gegner hindurch oder zieh sie straff.",
+          "colour": [0.6, 0.88, 1.0],
+          "ranks": [
+            {
+              "id": "phantom_guard.ice.1",
+              "name": "Eiswacht",
+              "text": "Hebst du die Klinge, spannt sich quer vor dir ein Faden. Wer dich angreifen will, laeuft hinein: {trigger.damage} Schaden je Schnitt.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "trigger", "on": "start", "effect": "thread", "damage": 18, "seconds": 8, "radius": 3}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "phantom_guard.ice.2",
+              "requires": "phantom_guard.ice.1",
+              "name": "Frostpanzer",
+              "text": "Jeder Fadenschnitt gibt dir {trigger.amount} Schild.",
+              "category": "resource",
+              "phase": "aftermath",
+              "priority": 450,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "thread_cut", "effect": "shield", "amount": 8, "limit": 5}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "phantom_guard.ice.3",
+              "requires": "phantom_guard.ice.2",
+              "name": "Zuschnappen",
+              "text": "Wehrst du ab, schnappen alle Faeden zu: {trigger.damage} Schaden fuer jeden nah am Faden. Dann reissen sie.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 460,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "warded", "effect": "tighten", "damage": 40}],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "fire",
+          "name": "Feuerklinge",
+          "text": "Feuer brennt heisser, je weniger Leben bleibt. Gib dem Reifen den letzten Hieb.",
+          "colour": [1.0, 0.42, 0.1],
+          "ranks": [
+            {
+              "id": "phantom_guard.fire.1",
+              "name": "Brennende Antwort",
+              "text": "Dein Konter setzt das Ziel {trigger.seconds} s in Brand: {trigger.damage} Schaden je s, mit wenig Leben bis doppelt so viel. Unter 30 % Leben ist es reif.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "hit", "effect": "kindle", "damage": 10, "seconds": 5, "amount": 1.0}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "phantom_guard.fire.2",
+              "requires": "phantom_guard.fire.1",
+              "name": "Glutring",
+              "text": "Wehrst du ab, fangen alle im Umkreis von {trigger.radius} m Feuer.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 480,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "warded", "effect": "kindle", "damage": 8, "seconds": 5, "amount": 1.0, "radius": 4}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "phantom_guard.fire.3",
+              "requires": "phantom_guard.fire.2",
+              "name": "Vergeltung",
+              "text": "Wehrst du ab, schlaegt eine Flamme aus: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 490,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "damage": 36, "radius": 4}],
               "visual": {"embers": 1}
             }
           ]
@@ -808,7 +1453,25 @@
         {"id": "kniff2", "name": "Phantomkniff: Dampf", "text": "+0,09 breiterer Bogen, +0,1 m Rueckstoss.", "add": {"halfAngle": 0.09, "knockback": 0.1}},
         {"id": "meister2", "name": "Meisterschaft: Dampf", "text": "+0,2 m Rueckstoss, +0,1 s laengerer Schutz.", "add": {"knockback": 0.2, "guardTime": 0.1}},
         {"id": "wagnis2", "name": "Zaudernde Wacht", "text": "+0,4 m Rueckstoss, -1,44 Schaden.", "add": {"knockback": 0.4, "damage": -1.44}},
-        {"id": "kniff0", "name": "Phantomkniff: Blitz", "text": "+0,02 s laenger unverwundbar, +0,02 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.018}}
+        {"id": "kniff0", "name": "Phantomkniff: Blitz", "text": "+0,02 s laenger unverwundbar, +0,02 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.018}},
+        {"id": "shadow_evadeTo", "name": "Schatten-Schleier", "text": "+0,01 s laenger unverwundbar.", "add": {"evadeTo": 0.012}},
+        {"id": "shadow_cooldown", "name": "Schatten-Atem", "text": "-0,2 s Abklingzeit.", "add": {"cooldown": -0.2}},
+        {"id": "shadow_distance", "name": "Schatten-Schritt", "text": "+0,02 m Weg.", "add": {"distance": 0.018}},
+        {"id": "shadow_kniff0", "name": "Kniff: Schatten", "text": "+0,02 s laenger unverwundbar, +0,02 m Weg.", "add": {"evadeTo": 0.024, "distance": 0.018}},
+        {"id": "shadow_meister0", "name": "Meisterschaft: Schatten", "text": "+0,04 m Weg, -0,4 s Abklingzeit.", "add": {"distance": 0.036, "cooldown": -0.4}},
+        {"id": "shadow_wagnis0", "name": "Finsterer Pakt", "text": "+0,07 m Weg, -1,44 Schaden.", "add": {"distance": 0.071, "damage": -1.44}},
+        {"id": "ice_stun", "name": "Reif-Schock", "text": "+0,05 s Betaeubung.", "add": {"stun": 0.05}},
+        {"id": "ice_toxin", "name": "Reif-Stich", "text": "+3 % staerkeres Gift.", "add": {"toxin": 0.03}},
+        {"id": "ice_damage", "name": "Reif-Biss", "text": "+0,6 Schaden.", "add": {"damage": 0.6}},
+        {"id": "ice_kniff1", "name": "Kniff: Eis", "text": "+0,1 s Betaeubung, +0,6 Schaden.", "add": {"stun": 0.1, "damage": 0.6}},
+        {"id": "ice_meister1", "name": "Meisterschaft: Eis", "text": "+1,2 Schaden, +6 % staerkeres Gift.", "add": {"damage": 1.2, "toxin": 0.06}},
+        {"id": "ice_wagnis1", "name": "Duennes Eis", "text": "+2,4 Schaden, -0,22 m Wirkungsradius.", "add": {"damage": 2.4, "radius": -0.22}},
+        {"id": "fire_halfAngle", "name": "Glut-Schwung", "text": "+0,04 breiterer Bogen.", "add": {"halfAngle": 0.045}},
+        {"id": "fire_guardTime", "name": "Glut-Wacht", "text": "+0,05 s laengerer Schutz.", "add": {"guardTime": 0.05}},
+        {"id": "fire_knockback", "name": "Glut-Stoss", "text": "+0,1 m Rueckstoss.", "add": {"knockback": 0.1}},
+        {"id": "fire_kniff2", "name": "Kniff: Feuer", "text": "+0,09 breiterer Bogen, +0,1 m Rueckstoss.", "add": {"halfAngle": 0.09, "knockback": 0.1}},
+        {"id": "fire_meister2", "name": "Meisterschaft: Feuer", "text": "+0,2 m Rueckstoss, +0,1 s laengerer Schutz.", "add": {"knockback": 0.2, "guardTime": 0.1}},
+        {"id": "fire_wagnis2", "name": "Wildfeuer", "text": "+0,4 m Rueckstoss, -1,44 Schaden.", "add": {"knockback": 0.4, "damage": -1.44}}
       ],
       "web": [
         "evadeTo cooldown distance evadeTo cooldown distance evadeTo cooldown kniff0",
@@ -819,9 +1482,27 @@
         "toxin damage stun toxin damage stun toxin damage wagnis1",
         "halfAngle guardTime knockback halfAngle guardTime knockback halfAngle guardTime kniff2",
         "knockback * knockback guardTime * guardTime halfAngle * meister2",
-        "guardTime knockback halfAngle guardTime knockback halfAngle guardTime knockback wagnis2"
+        "guardTime knockback halfAngle guardTime knockback halfAngle guardTime knockback wagnis2",
+        "shadow_evadeTo shadow_cooldown shadow_distance shadow_evadeTo shadow_cooldown shadow_distance shadow_evadeTo shadow_cooldown shadow_kniff0",
+        "shadow_distance * shadow_distance shadow_cooldown * shadow_cooldown shadow_evadeTo * shadow_meister0",
+        "shadow_cooldown shadow_distance shadow_evadeTo shadow_cooldown shadow_distance shadow_evadeTo shadow_cooldown shadow_distance shadow_wagnis0",
+        "ice_stun ice_toxin ice_damage ice_stun ice_toxin ice_damage ice_stun ice_toxin ice_kniff1",
+        "ice_damage * ice_damage ice_toxin * ice_toxin ice_stun * ice_meister1",
+        "ice_toxin ice_damage ice_stun ice_toxin ice_damage ice_stun ice_toxin ice_damage ice_wagnis1",
+        "fire_halfAngle fire_guardTime fire_knockback fire_halfAngle fire_guardTime fire_knockback fire_halfAngle fire_guardTime fire_kniff2",
+        "fire_knockback * fire_knockback fire_guardTime * fire_guardTime fire_halfAngle * fire_meister2",
+        "fire_guardTime fire_knockback fire_halfAngle fire_guardTime fire_knockback fire_halfAngle fire_guardTime fire_knockback fire_wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -979,12 +1660,12 @@
               "id": "eclipse_dance.steam.2",
               "requires": "eclipse_dance.steam.1",
               "name": "Volldampf",
-              "text": "Der Tanz laeuft 30 % schneller, und jeder Hieb macht 3 Schaden mehr.",
+              "text": "Der Tanz laeuft 30 % schneller, und jeder Hieb macht 4 Schaden mehr.",
               "category": "damage",
               "phase": "effect",
               "priority": 320,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
-              "operations": [{"op": "add", "stat": "tempo", "value": 0.3}, {"op": "add", "stat": "damage", "value": 3}],
+              "operations": [{"op": "add", "stat": "tempo", "value": 0.3}, {"op": "add", "stat": "damage", "value": 4}],
               "animation": {"lean": 0.12},
               "visual": {"embers": 1}
             },
@@ -997,7 +1678,145 @@
               "phase": "aftermath",
               "priority": 330,
               "compatibility": {"overlap": "sequence"},
-              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 12, "radius": 6, "knockback": 0.9}],
+              "operations": [{"op": "trigger", "on": "finale", "effect": "vent", "amount": 1, "damage": 18, "radius": 6, "knockback": 0.9}],
+              "visual": {"embers": 1}
+            }
+          ]
+        },
+        {
+          "id": "shadow",
+          "name": "Schattenklinge",
+          "text": "Stell deinen Schatten hin: Er schlaegt jeden deiner Treffer nach. Kaempf selbst woanders.",
+          "colour": [0.62, 0.3, 0.95],
+          "ranks": [
+            {
+              "id": "eclipse_dance.shadow.1",
+              "name": "Nachtwache",
+              "text": "Beim ersten Sprung bleibt dein Schatten {trigger.seconds} s stehen und schlaegt jeden deiner Treffer mit {trigger.amount%} % Schaden nach.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "trigger", "on": "effect", "effect": "shade", "amount": 0.35, "radius": 5.0, "seconds": 9}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "eclipse_dance.shadow.2",
+              "requires": "eclipse_dance.shadow.1",
+              "name": "Mondschatten",
+              "text": "Jeder Schlag deines Schattens heilt dich um {trigger.heal}.",
+              "category": "resource",
+              "phase": "aftermath",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "shade_struck", "effect": "mend", "heal": 4, "limit": 10}],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "eclipse_dance.shadow.3",
+              "requires": "eclipse_dance.shadow.2",
+              "name": "Schattenfinsternis",
+              "text": "Die Jagd endet in Dunkelheit: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, und ein neuer Schatten schlaegt mit 80 % Schaden nach.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "burst", "damage": 32, "radius": 6},
+                {"op": "trigger", "on": "finale", "effect": "shade", "amount": 0.8, "radius": 6.0, "seconds": 10}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
+        },
+        {
+          "id": "ice",
+          "name": "Eisklinge",
+          "text": "Spann Faeden aus Eis, hoechstens zwischen 5 Ankern. Treib Gegner hindurch oder zieh sie straff.",
+          "colour": [0.6, 0.88, 1.0],
+          "ranks": [
+            {
+              "id": "eclipse_dance.ice.1",
+              "name": "Eisnetz",
+              "text": "Jeder Sprung setzt einen Anker: Deine Jagd spinnt ein Netz durch die Gegner, das mit {trigger.damage} Schaden schneidet.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 440,
+              "compatibility": {"overlap": "stack"},
+              "operations": [{"op": "trigger", "on": "pulse", "effect": "thread", "damage": 10, "seconds": 10}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "eclipse_dance.ice.2",
+              "requires": "eclipse_dance.ice.1",
+              "name": "Winterernte",
+              "text": "Jeder Fadenschnitt heilt dich um {trigger.heal}.",
+              "category": "resource",
+              "phase": "aftermath",
+              "priority": 450,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "thread_cut", "effect": "mend", "heal": 3, "limit": 10}],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "eclipse_dance.ice.3",
+              "requires": "eclipse_dance.ice.2",
+              "name": "Gefrorene Finsternis",
+              "text": "Am Ende ziehst du das Netz straff: {trigger.damage} Schaden fuer jeden nah am Faden, und alles im Umkreis von 6 m friert ein.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 460,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "tighten", "damage": 40},
+                {"op": "trigger", "on": "finale", "effect": "freeze", "radius": 6, "seconds": 1.5}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "fire",
+          "name": "Feuerklinge",
+          "text": "Feuer brennt heisser, je weniger Leben bleibt. Gib dem Reifen den letzten Hieb.",
+          "colour": [1.0, 0.42, 0.1],
+          "ranks": [
+            {
+              "id": "eclipse_dance.fire.1",
+              "name": "Finsterglut",
+              "text": "Jeder Getroffene brennt {trigger.seconds} s mit {trigger.damage} Schaden je s, mit wenig Leben viel heisser. Unter 30 % Leben ist er reif.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 470,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [{"op": "trigger", "on": "hit", "effect": "kindle", "damage": 4, "seconds": 6, "amount": 1.5}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "eclipse_dance.fire.2",
+              "requires": "eclipse_dance.fire.1",
+              "name": "Scheiterhaufen",
+              "text": "Erledigst du einen reifen Gegner mit einem Hieb, ist der Tanz {trigger.seconds} s frueher bereit.",
+              "category": "resource",
+              "phase": "aftermath",
+              "priority": 480,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [{"op": "trigger", "on": "burnt_out", "effect": "refund", "seconds": 2, "limit": 6}],
+              "visual": {"embers": 1}
+            },
+            {
+              "id": "eclipse_dance.fire.3",
+              "requires": "eclipse_dance.fire.2",
+              "name": "Sonnenfinsternis",
+              "text": "Die Jagd endet in Flammen: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, und alle Getroffenen brennen weiter.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 490,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "burst", "damage": 36, "radius": 6},
+                {"op": "trigger", "on": "finale", "effect": "kindle", "damage": 8, "seconds": 6, "amount": 1.5, "radius": 6}
+              ],
               "visual": {"embers": 1}
             }
           ]
@@ -1026,7 +1845,25 @@
         },
         {"id": "meister2", "name": "Meisterschaft: Dampf", "text": "+0,5 Schaden je geernteter Kerbe, +0,2 m Rueckstoss.", "add": {"reap": 0.5, "knockback": 0.2}},
         {"id": "wagnis2", "name": "Kurze Nacht", "text": "+1 Schaden je geernteter Kerbe, -1,28 Schaden.", "add": {"reap": 1.0, "damage": -1.28}},
-        {"id": "kniff0", "name": "Mondkniff: Blitz", "text": "+0,02 s laenger unverwundbar, +0,15 m Sprungweite.", "add": {"evadeTo": 0.024, "huntRange": 0.15}}
+        {"id": "kniff0", "name": "Mondkniff: Blitz", "text": "+0,02 s laenger unverwundbar, +0,15 m Sprungweite.", "add": {"evadeTo": 0.024, "huntRange": 0.15}},
+        {"id": "shadow_evadeTo", "name": "Schatten-Schleier", "text": "+0,01 s laenger unverwundbar.", "add": {"evadeTo": 0.012}},
+        {"id": "shadow_cooldown", "name": "Schatten-Atem", "text": "-0,6 s Abklingzeit.", "add": {"cooldown": -0.6}},
+        {"id": "shadow_huntRange", "name": "Schatten-Jagd", "text": "+0,15 m Sprungweite.", "add": {"huntRange": 0.15}},
+        {"id": "shadow_kniff0", "name": "Kniff: Schatten", "text": "+0,02 s laenger unverwundbar, +0,15 m Sprungweite.", "add": {"evadeTo": 0.024, "huntRange": 0.15}},
+        {"id": "shadow_meister0", "name": "Meisterschaft: Schatten", "text": "+0,3 m Sprungweite, -1,2 s Abklingzeit.", "add": {"huntRange": 0.3, "cooldown": -1.2}},
+        {"id": "shadow_wagnis0", "name": "Finsterer Pakt", "text": "+0,6 m Sprungweite, -1,28 Schaden.", "add": {"huntRange": 0.6, "damage": -1.28}},
+        {"id": "ice_radius", "name": "Reif-Weite", "text": "+0,12 m Wirkungsradius.", "add": {"radius": 0.12}},
+        {"id": "ice_toxin", "name": "Reif-Stich", "text": "+3 % staerkeres Gift.", "add": {"toxin": 0.03}},
+        {"id": "ice_damage", "name": "Reif-Biss", "text": "+0,53 Schaden.", "add": {"damage": 0.53}},
+        {"id": "ice_kniff1", "name": "Kniff: Eis", "text": "+0,24 m Wirkungsradius, +0,53 Schaden.", "add": {"radius": 0.24, "damage": 0.53}},
+        {"id": "ice_meister1", "name": "Meisterschaft: Eis", "text": "+1,07 Schaden, +6 % staerkeres Gift.", "add": {"damage": 1.07, "toxin": 0.06}},
+        {"id": "ice_wagnis1", "name": "Duennes Eis", "text": "+2,13 Schaden, -0,64 m Reichweite.", "add": {"damage": 2.13, "range": -0.64}},
+        {"id": "fire_slow_slowTime", "name": "Glut-Griff", "text": "+2 % Verlangsamung, +0,15 s laenger verlangsamt.", "add": {"slow": 0.02, "slowTime": 0.15}},
+        {"id": "fire_knockback", "name": "Glut-Stoss", "text": "+0,1 m Rueckstoss.", "add": {"knockback": 0.1}},
+        {"id": "fire_reap", "name": "Glut-Ernte", "text": "+0,25 Schaden je geernteter Kerbe.", "add": {"reap": 0.25}},
+        {"id": "fire_kniff2", "name": "Kniff: Feuer", "text": "+4 % Verlangsamung, +0,3 s laenger verlangsamt, +0,25 Schaden je geernteter Kerbe.", "add": {"slow": 0.04, "slowTime": 0.3, "reap": 0.25}},
+        {"id": "fire_meister2", "name": "Meisterschaft: Feuer", "text": "+0,5 Schaden je geernteter Kerbe, +0,2 m Rueckstoss.", "add": {"reap": 0.5, "knockback": 0.2}},
+        {"id": "fire_wagnis2", "name": "Wildfeuer", "text": "+1 Schaden je geernteter Kerbe, -1,28 Schaden.", "add": {"reap": 1.0, "damage": -1.28}}
       ],
       "web": [
         "evadeTo cooldown huntRange evadeTo cooldown huntRange evadeTo cooldown kniff0",
@@ -1037,9 +1874,27 @@
         "toxin damage radius toxin damage radius toxin damage wagnis1",
         "slow_slowTime knockback reap slow_slowTime knockback reap slow_slowTime knockback kniff2",
         "reap * reap knockback * knockback slow_slowTime * meister2",
-        "knockback reap slow_slowTime knockback reap slow_slowTime knockback reap wagnis2"
+        "knockback reap slow_slowTime knockback reap slow_slowTime knockback reap wagnis2",
+        "shadow_evadeTo shadow_cooldown shadow_huntRange shadow_evadeTo shadow_cooldown shadow_huntRange shadow_evadeTo shadow_cooldown shadow_kniff0",
+        "shadow_huntRange * shadow_huntRange shadow_cooldown * shadow_cooldown shadow_evadeTo * shadow_meister0",
+        "shadow_cooldown shadow_huntRange shadow_evadeTo shadow_cooldown shadow_huntRange shadow_evadeTo shadow_cooldown shadow_huntRange shadow_wagnis0",
+        "ice_radius ice_toxin ice_damage ice_radius ice_toxin ice_damage ice_radius ice_toxin ice_kniff1",
+        "ice_damage * ice_damage ice_toxin * ice_toxin ice_radius * ice_meister1",
+        "ice_toxin ice_damage ice_radius ice_toxin ice_damage ice_radius ice_toxin ice_damage ice_wagnis1",
+        "fire_slow_slowTime fire_knockback fire_reap fire_slow_slowTime fire_knockback fire_reap fire_slow_slowTime fire_knockback fire_kniff2",
+        "fire_reap * fire_reap fire_knockback * fire_knockback fire_slow_slowTime * fire_meister2",
+        "fire_knockback fire_reap fire_slow_slowTime fire_knockback fire_reap fire_slow_slowTime fire_knockback fire_reap fire_wagnis2"
       ],
       "stats": [
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "armor healing healing armor healing healing armor healing healing",
+        "healing healing armor healing armor armor healing healing armor",
+        "healing armor healing healing armor healing healing armor healing",
         "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
         "recovery speed recovery speed recovery speed recovery speed recovery",

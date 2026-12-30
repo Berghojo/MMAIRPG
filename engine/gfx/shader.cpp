@@ -29,61 +29,89 @@ int dumpIndex() {
     return std::getenv("MM_DUMP_SHADERS") ? counter++ : -1;
 }
 
-gl::GLuint compile(gl::GLenum type, const std::string& src, const std::string& name, int dump = -1) {
-    if (dump >= 0) dumpStage(std::getenv("MM_DUMP_SHADERS"), dump, type, src, name);
-    const gl::GLuint sh = gl::CreateShader(type);
-    const char* p = src.c_str();
-    gl::ShaderSource(sh, 1, &p, nullptr);
-    gl::CompileShader(sh);
-    gl::GLint ok = 0;
-    gl::GetShaderiv(sh, gl::COMPILE_STATUS, &ok);
-    if (!ok) {
-        gl::GLint len = 0;
-        gl::GetShaderiv(sh, gl::INFO_LOG_LENGTH, &len);
-        std::vector<char> infoLog(size_t(len) + 1, '\0');
-        gl::GetShaderInfoLog(sh, len, nullptr, infoLog.data());
-        std::ostringstream os;
-        os << "Shader \"" << name << "\" (" << stageName(type) << ") kompiliert nicht:\n" << infoLog.data() << "\n";
-        std::istringstream lines(src);
-        std::string line;
-        for (int n = 1; std::getline(lines, line); ++n) os << n << ": " << line << "\n";
-        gl::DeleteShader(sh);
-        throw std::runtime_error(os.str());
-    }
-    return sh;
+std::vector<Shader*>& unprovenShaders() {
+    static std::vector<Shader*> shaders;
+    return shaders;
 }
 
-gl::GLuint link(std::initializer_list<gl::GLuint> shaders, const std::string& name) {
-    const gl::GLuint p = gl::CreateProgram();
-    for (gl::GLuint s : shaders) gl::AttachShader(p, s);
-    gl::LinkProgram(p);
-    for (gl::GLuint s : shaders) gl::DeleteShader(s);
-    gl::GLint ok = 0;
-    gl::GetProgramiv(p, gl::LINK_STATUS, &ok);
-    if (!ok) {
-        char log[4096] = {};
-        gl::GetProgramInfoLog(p, sizeof(log) - 1, nullptr, log);
-        throw std::runtime_error("Shader \"" + name + "\" linkt nicht: " + log);
-    }
-    return p;
+std::string compileError(gl::GLenum type, gl::GLuint id, const std::string& src, const std::string& name) {
+    gl::GLint len = 0;
+    gl::GetShaderiv(id, gl::INFO_LOG_LENGTH, &len);
+    std::vector<char> infoLog(size_t(len) + 1, '\0');
+    gl::GetShaderInfoLog(id, len, nullptr, infoLog.data());
+    std::ostringstream os;
+    os << "Shader \"" << name << "\" (" << stageName(type) << ") kompiliert nicht:\n" << infoLog.data() << "\n";
+    std::istringstream lines(src);
+    std::string line;
+    for (int n = 1; std::getline(lines, line); ++n) os << n << ": " << line << "\n";
+    return os.str();
 }
 
 }  // namespace
 
 Shader::Shader(const std::string& vs, const std::string& fs, std::string name) : name_(std::move(name)) {
     const int dump = dumpIndex();
-    program_ = link({compile(gl::VERTEX_SHADER, vs, name_, dump), compile(gl::FRAGMENT_SHADER, fs, name_, dump)}, name_);
+    addStage(gl::VERTEX_SHADER, vs, dump);
+    addStage(gl::FRAGMENT_SHADER, fs, dump);
+    startLinking();
 }
 
 Shader::Shader(const ComputeSource& cs, std::string name) : name_(std::move(name)) {
-    program_ = link({compile(gl::COMPUTE_SHADER, cs.src, name_, dumpIndex())}, name_);
+    addStage(gl::COMPUTE_SHADER, cs.src, dumpIndex());
+    startLinking();
 }
 
 Shader::~Shader() {
+    releaseStages();
     if (program_) gl::DeleteProgram(program_);
 }
 
+void Shader::addStage(gl::GLenum type, const std::string& source, int dump) {
+    if (dump >= 0) dumpStage(std::getenv("MM_DUMP_SHADERS"), dump, type, source, name_);
+    const gl::GLuint id = gl::CreateShader(type);
+    const char* text = source.c_str();
+    gl::ShaderSource(id, 1, &text, nullptr);
+    gl::CompileShader(id);
+    unproven_.push_back({type, id, source});
+}
+
+void Shader::startLinking() {
+    program_ = gl::CreateProgram();
+    for (const Stage& stage : unproven_) gl::AttachShader(program_, stage.id);
+    gl::LinkProgram(program_);
+    unprovenShaders().push_back(this);
+}
+
+void Shader::prove() {
+    gl::GLint linked = 0;
+    gl::GetProgramiv(program_, gl::LINK_STATUS, &linked);
+    if (linked) {
+        releaseStages();
+        return;
+    }
+    for (const Stage& stage : unproven_) {
+        gl::GLint compiled = 0;
+        gl::GetShaderiv(stage.id, gl::COMPILE_STATUS, &compiled);
+        if (!compiled) throw std::runtime_error(compileError(stage.type, stage.id, stage.source, name_));
+    }
+    char log[4096] = {};
+    gl::GetProgramInfoLog(program_, sizeof(log) - 1, nullptr, log);
+    throw std::runtime_error("Shader \"" + name_ + "\" linkt nicht: " + log);
+}
+
+void Shader::releaseStages() {
+    if (unproven_.empty()) return;
+    for (const Stage& stage : unproven_) gl::DeleteShader(stage.id);
+    unproven_.clear();
+    std::erase(unprovenShaders(), this);
+}
+
+void Shader::proveAll() {
+    while (!unprovenShaders().empty()) unprovenShaders().back()->prove();
+}
+
 Shader& Shader::use() {
+    if (!unproven_.empty()) prove();
     gl::UseProgram(program_);
     return *this;
 }

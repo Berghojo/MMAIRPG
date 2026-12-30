@@ -24,7 +24,7 @@ struct Options {
     bool probe = false, all = false, check = false;
 };
 
-ArenaReport rehearsed(const AbilityDefinition& ability, AbilityBuild build) {
+ArenaReport rehearsed(const AbilityDefinition& ability, const AbilityBuild& build) {
     constexpr float LONGEST_SECONDS = 20;
     const mm::Heightfield ground = levelTrainingGround();
     TrainingArena arena(ground, [](float, float, float, std::vector<mm::Collider>&) {}, ClassId(ability.classIndex), Sex::Female, {{0, 0}, 0});
@@ -41,7 +41,7 @@ void listAbilities() {
     }
 }
 
-void printProbe(const AbilityDefinition& ability, AbilityBuild build) {
+void printProbe(const AbilityDefinition& ability, const AbilityBuild& build) {
     const ArenaReport report = rehearsed(ability, build);
     const SkillDef& def = abilityDef(ability.base.id, build);
     std::printf("\nUebungsplatz: %.2f m Weg, %.0f Schaden, %.0f Heilung, hoechstens %zu Geschosse und %zu Zonen\n", double(report.travelled), double(report.damage), double(report.healing),
@@ -55,7 +55,7 @@ void printProbe(const AbilityDefinition& ability, AbilityBuild build) {
         std::printf("  Weg %5.2f s: %+5.2f %+5.2f %+5.2f\n", double(float(k) / 60), double(report.path[k].x - start.x), double(report.path[k].y - start.y), double(report.path[k].z - start.z));
 }
 
-void printAbility(const AbilityDefinition& ability, AbilityBuild build, bool probe) {
+void printAbility(const AbilityDefinition& ability, const AbilityBuild& build, bool probe) {
     const ComposedAbility& composed = composedAbility(ability.base.id, build);
     std::printf("%s %s  Pruefsumme %016llx\n%s\n", ability.name.c_str(), buildName(build).c_str(), static_cast<unsigned long long>(abilityDigest(composed.def)),
                 movementSummary(composed.def).c_str());

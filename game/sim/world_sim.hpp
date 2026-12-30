@@ -102,6 +102,47 @@ struct Hurl {
     bool active() const { return by != 0; }
 };
 
+constexpr int MAX_GUSTS = 5, MAX_CUTS = 12, MAX_PETALS = 8;
+constexpr float GUST_HASTE = 0.03f, CALM_OPENS_CUTS = 0.9f, PETAL_SOFTENS = 0.35f;
+constexpr int MAX_PREY = 10, MAX_TOXIN_DOSES = 3;
+constexpr float TOXIN_SPENT_METRES = 12.0f;
+
+constexpr int MAX_THREAD_ANCHORS = 5, MAX_SHADE_ECHOES = 8, MAX_THREAD_SCARS = 8;
+
+struct ShadeEcho {
+    float left = 0, damage = 0;
+};
+
+struct ThreadAnchor {
+    mm::Vec3 at;
+    float left = 0, damage = 0;
+    int serial = 0;
+    bool tied = false;
+    int slot = 0;
+    AbilityId from = AbilityId::None;
+    AbilityBuild build;
+};
+
+struct ThreadScar {
+    int by = 0, serial = 0;
+    float pause = 0;
+};
+constexpr int MAX_THORNS = 10;
+
+struct Spore {
+    float damage = 0, seconds = 0, left = 0, tick = 0, settle = 0, reach = 0;
+    int jumps = 0, by = 0, slot = 0, part = 0;
+    AbilityId from = AbilityId::None;
+    AbilityBuild build;
+    bool active() const { return by != 0; }
+};
+
+struct LooseSpore {
+    Spore spore;
+    mm::Vec3 at;
+    int host = 0;
+};
+
 struct SkillEffects {
     float guardTime = 0, guard = 0;     // damage reduction 0..1 (Dampfschild)
     float shield = 0, shieldTime = 0;   // absorbs damage before health
@@ -206,13 +247,78 @@ struct SkillEffects {
     float bondTime = 0, bond = 0;
     int bondTo = 0;
     float undyingTime = 0;
+    int gusts = 0;                      // gathered while running, spent by the next ability with SkillDef::gale
+    float gustWay = 0, gustRest = 0;
+    mm::Vec2 gustFrom;
+    float galeTime = 0, galePower = 0;
+    int cuts = 0;                       // hidden cuts on the body and the harm they hold
+    float cutHarm = 0, cutTime = 0;
+    int cutBy = 0, cutSlot = 0;
+    AbilityId cutFrom = AbilityId::None;
+    AbilityBuild cutBuild;
+    float calm = 0;                     // seconds since the last blow of the hero's own
+    int petals = 0;
+    float petalTime = 0;
+    int petalSlot = 0;
+    AbilityId petalFrom = AbilityId::None;
+    AbilityBuild petalBuild;
+    int preySteps = 0, preyBody = 0;
+    float preyGap = 0, preyIdle = 0, preyStray = -1;
+    bool preyDue = false;
+    int preyDueBody = 0;
+    mm::Vec3 preyDueAt;
+    float huntedTime = 0;
+    int huntedSteps = 0;
+    float toxinTime = 0, toxinPerMetre = 0, toxinStanding = 0, toxinDue = 0, toxinSpent = 0, toxinPulse = 0, toxinDosePause = 0;
+    mm::Vec2 toxinLast;
+    int toxinDoses = 0, toxinBy = 0, toxinSlot = 0;
+    AbilityId toxinFrom = AbilityId::None;
+    AbilityBuild toxinBuild;
+    float quakeTime = 0, quakeDamage = 0, quakeRadius = 0, quakeSpentTime = 0;
+    bool quakeDue = false;
+    int quakeBy = 0, quakeSlot = 0, quakeSetOffBy = 0, quakeSpentSlot = 0;
+    AbilityId quakeFrom = AbilityId::None;
+    AbilityBuild quakeBuild;
+    std::array<int, SKILL_SLOTS> quakeChain{};
+    float shadeTime = 0, shadeShare = 0, shadeReach = 0, shadeYaw = 0;
+    mm::Vec3 shadePos;
+    int shadeSlot = 0;
+    AbilityId shadeFrom = AbilityId::None;
+    AbilityBuild shadeBuild;
+    std::array<ShadeEcho, MAX_SHADE_ECHOES> echoes{};
+    int shadeBlow = 0;
+    std::array<ThreadAnchor, MAX_THREAD_ANCHORS> threads{};
+    int threadCount = 0, threadSerial = 0;
+    std::array<ThreadScar, MAX_THREAD_SCARS> scars{};
+    mm::Vec2 threadSeen;
+    bool threadSeenValid = false;
+    float kindle = 0;
+    int kindleBy = 0, kindleSlot = 0;
+    AbilityId kindleFrom = AbilityId::None;
+    AbilityBuild kindleBuild;
+    bool ripe = false, smouldering = false;
+    float polarTime = 0, polarDamage = 0, polarRadius = 0;
+    int polarBy = 0, polarSlot = 0;
+    float currentTime = 0, currentShare = 0;
+    int currentBy = 0;
+    float undertowTime = 0, undertowCarried = 0, undertowShare = 0;
+    uint8_t undertowSlots = 0;
+    int thorns = 0, thornSlot = 0;
+    float thornTime = 0, thornGrow = 0;
+    float ebb = 0, ebbFade = 0;
+    float tideWatch = 0;
+    Spore spore;
+    std::array<int, BREEZE_LINKS> breezeSlot{};
+    std::array<float, BREEZE_LINKS> breezePower{};
+    int breezeLinks = 0;
+    float breezeTime = 0;
 
     float ice() const { return frozenTime > 0 || stillTime > 0 ? 1.0f : 0.22f * float(frost); }
     float weakness() const { return venom >= VENOM_WEAKENS ? 1.0f - VENOM_WEAKNESS : 1.0f; }
     float tempoFactor() const { return surgeTime > 0 ? 1.0f + surgeTempo : 1.0f; }
-    float damageFactor() const { return (powerTime > 0 ? 1.0f + power : 1.0f) + PRESSURE_POWER * float(pressure); }
+    float damageFactor() const { return (powerTime > 0 ? 1.0f + power : 1.0f) + PRESSURE_POWER * float(pressure) + (galeTime > 0 ? galePower : 0.0f); }
     float dodgeFactor() const { return 1.0f + (armorTime > 0 ? armorDodge : 0.0f) + (glideTime > 0 ? GLIDE_DODGE : 0.0f); }
-    float hasteFactor() const { return 1.0f + std::max(hasteTime > 0 ? haste : 0.0f, glideTime > 0 ? GLIDE_HASTE : 0.0f) + PRESSURE_HASTE * float(pressure); }
+    float hasteFactor() const { return 1.0f + std::max(hasteTime > 0 ? haste : 0.0f, glideTime > 0 ? GLIDE_HASTE : 0.0f) + PRESSURE_HASTE * float(pressure) + GUST_HASTE * float(gusts); }
     float meltFactor() const { return meltTime > 0 ? 1.0f + melt : 1.0f; }
     float weakFactor() const { return weakTime > 0 ? 1.0f - weak : 1.0f; }
     float slowFactor() const { return slowTime > 0 ? 1.0f - slow : 1.0f; }
@@ -807,6 +913,22 @@ enum class BodyFlourish : uint8_t { LifeSteal, Knocked, Finisher, Revival, Froze
     MendBeam,   // a medic drone at `from` mends the body
     CoilArc,    // lightning from `from`
     NaniteHop,  // the menders fly on from `from`
+    CutsOpen,
+    PetalGone,
+    PreyFull,
+    ToxinSpent,
+    Quaked,
+    ShadeStrikes,
+    ThreadSnaps,
+    BurntOut,
+    Clash,
+    Ripple,
+    Undertow,
+    ThornStrike,
+    TideReturned,
+    SporeJump,
+    MushroomEaten,
+    Zephyr,
 };
 
 struct CombatEvent {
@@ -852,6 +974,7 @@ struct Projectile {
     float tilt = 0;
     float flown = 0;
     float charge = 0;         // of the ability that sent it
+    bool petal = false;
     float hunts = 0;          // seconds it still looks for its own way from enemy to enemy, 0 = an ordinary shot
     bool drone = false;       // a pellet that has unfolded into a small drone
     int bounces = 0;          // enemies it still flies on to
@@ -1127,6 +1250,8 @@ public:
     mm::Vec2 colossalField() const;
     std::vector<std::pair<mm::Vec2, mm::Vec2>> colossalRifts() const;
     std::vector<int> colossalLegsTaken() const;
+    /** Whoever stands where rubble has just come down is lifted on top of it. */
+    void climbOnto(const mm::MeshCollisionBvh& rubble);
     const EventSite& eventSite(const WorldEvent& e) const;
     struct Impact {
         mm::Vec2 at;
@@ -1454,6 +1579,83 @@ private:
     void spreadOver(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     void eruptVenom(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     static void buildPressure(Actor& a, int points);
+    void tickElements(Actor& a, float dt);
+    static void gatherWind(Actor& a, float dt);
+    void spendWind(Actor& a, const SkillDef& sk, int slot);
+    void sever(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void openCuts(Actor& owner, Actor& victim);
+    static void growPetals(Actor& a, const EvolvedMoment& m, int count);
+    void scatterPetals(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    float softenedByPetal(Actor& target, int attacker, float amount);
+    void tickMarksman(Actor& a, float dt);
+    void tickPrey(Actor& a, float dt);
+    void gatherPrey(Actor& a, int count);
+    float huntPrey(int attackerId, const Actor& target, float amount);
+    void tickToxin(Actor& a, float dt);
+    void poison(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void tickQuakes(Actor& a);
+    void shake(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void setOffShaken(int attackerId, Actor& victim, int slot);
+    void burstShaken(Actor& owner, int victim);
+    static void loseMarksmanStates(Actor& a);
+    void tickBladeElements(Actor& a, float dt);
+    void castShade(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void shadeFollows(Actor& a, const SkillDef& sk, const EvolvedMoment& m, float amount);
+    static void shadeRemembers(Actor& a, float amount);
+    void strikeFromShade(Actor& owner, float amount);
+    void layThread(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void driveAnchor(SkillEffects& fx, ThreadAnchor anchor);
+    void walkIntoThreads(Actor& o, float dt);
+    void cutByThread(Actor& owner, Actor& victim, const ThreadAnchor& thread, float damage);
+    void tightenThreads(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void kindle(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    static float fireStoked(const Actor& a);
+    void loseBladeElements(Actor& o);
+    void updateBurntOut(float dt);
+    struct Clash {
+        int first, second, by;
+        float damage;
+        int slot, otherSlot;
+        mm::Vec3 at;
+        float fuse;
+    };
+    struct Ripple {
+        int owner, attacker, victim;
+        float amount;
+        mm::Vec3 from;
+    };
+    struct Prick {
+        int hero, attacker;
+    };
+    bool wouldCharge(const Actor& owner, const EvolvedMoment& m) const;
+    void polarize(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void drawTogether(Actor& a, Actor& b);
+    void pairCharged();
+    void resolveClash(const Clash& c);
+    void answerClash(const Clash& c, int slot);
+    void layCurrent(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void feedCurrent(int attackerId, const Actor& target, float amount);
+    void updateRipples();
+    void endCurrent(int ownerId);
+    static void thornsGrow(Actor& a, const EvolvedMoment& m, int count);
+    void bristle(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void prickBack(Actor& target, int attackerId);
+    void updatePricks();
+    void tickBulwarkElements(Actor& a, float dt);
+    void updateBulwarkElements(float dt);
+    void tickRemedyElements(Actor& a, float dt);
+    void noteLoss(Actor& target, float lost);
+    void endRemedyElements(Actor& target);
+    void returnTide(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void sowSpore(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    Actor* freeHost(const Actor& owner, mm::Vec3 at, float reach, int except);
+    void tickSpore(Actor& a, float dt);
+    void shakeSpore(const Actor& by, Actor& host);
+    void loosenSpore(Actor& host, bool mayJump);
+    void updateSpores();
+    void sproutMushroom(Actor& owner, const Spore& spore, mm::Vec3 at);
+    void tendMushroom(AbilityZone& z, Actor& owner, const SkillDef& sk, const ZoneDef& def);
+    void catchBreeze(Actor& a, const SkillDef& sk, int slot);
     void ventPressure(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     bool hopBehind(Actor& a, const Actor& o, mm::Vec3 comingFrom);
     void huntNext(Actor& a, const SkillDef& sk);
@@ -1963,6 +2165,7 @@ private:
         float fuse;
     };
     std::vector<FallenMark> fallenMarks_, burstingMarks_;
+    std::vector<LooseSpore> looseSpores_, settlingSpores_;
     struct Splinter {
         int victim, by;
         mm::Vec3 at;
@@ -1970,6 +2173,10 @@ private:
     };
     std::vector<Splinter> splinters_, flyingSplinters_;
     std::vector<Crash> crashes_;
+    std::vector<Clash> clashes_, ringingClashes_;
+    std::vector<Ripple> ripples_, flowingRipples_;
+    std::vector<Prick> pricks_, stinging_;
+    std::vector<int> undertows_;
     std::vector<PendingDecoy> pendingDecoys_;
     struct SavedBody {
         int body, by, slot;
@@ -1983,6 +2190,14 @@ private:
         float strength;
     };
     std::vector<BladeMoment> bladeMoments_, dueBladeMoments_;
+    struct BurntBody {
+        int victim = 0, by = 0, slot = 0;
+        AbilityId from = AbilityId::None;
+        AbilityBuild build;
+        mm::Vec3 at;
+        float fuse = 0;
+    };
+    std::vector<BurntBody> burntBodies_, dueBurntBodies_;
     struct FallenBlast {
         FallenMark body;
         float damage, share;

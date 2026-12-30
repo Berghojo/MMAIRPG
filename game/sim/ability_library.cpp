@@ -19,7 +19,6 @@ using mm::JsonVal;
 
 namespace {
 constexpr const char* CLASS_FILES[] = {"bollwerk", "feldscher", "klinge", "schuetze", "ronin"};
-constexpr const char* DIRECTION_WORDS = "drei";
 constexpr float LARGEST = 1000;
 constexpr float LONGEST_ABILITY = 6;
 
@@ -69,14 +68,20 @@ const NameTable<ZoneKind> ZONE_KINDS{{"none", ZoneKind::None}, {"drone", ZoneKin
                                      {"aura", ZoneKind::Aura}, {"scout", ZoneKind::Scout}, {"relay", ZoneKind::Relay}, {"trail", ZoneKind::Trail},
                                      {"echo", ZoneKind::Echo}, {"vortex", ZoneKind::Vortex}, {"fire", ZoneKind::Fire}, {"ice", ZoneKind::Ice}, {"wall", ZoneKind::Wall}, {"stillness", ZoneKind::Stillness}, {"clones", ZoneKind::Clones}, {"steam", ZoneKind::Steam}, {"miasma", ZoneKind::Miasma}, {"rift", ZoneKind::Rift}, {"mine", ZoneKind::Mine}, {"airstrike", ZoneKind::Airstrike},
                                      {"wingman", ZoneKind::Wingman}, {"lens", ZoneKind::Lens}, {"storm", ZoneKind::Storm}, {"golem", ZoneKind::Golem}, {"screen", ZoneKind::Screen}, {"winch", ZoneKind::Winch}, {"charged", ZoneKind::Charged}, {"dud", ZoneKind::Dud}, {"spotter", ZoneKind::Spotter}, {"layer", ZoneKind::Layer}, {"hauler", ZoneKind::Hauler}, {"cage", ZoneKind::Cage},
-                                     {"blood", ZoneKind::Blood}, {"sanctum", ZoneKind::Sanctum}, {"judgement", ZoneKind::Judgement}, {"medic", ZoneKind::Medic}, {"coil", ZoneKind::Coil}};
+                                     {"blood", ZoneKind::Blood}, {"sanctum", ZoneKind::Sanctum}, {"judgement", ZoneKind::Judgement}, {"medic", ZoneKind::Medic}, {"coil", ZoneKind::Coil},
+                                     {"mushroom", ZoneKind::Mushroom}};
 const NameTable<TriggerEvent> TRIGGER_EVENTS{
     {"start", TriggerEvent::Start}, {"effect", TriggerEvent::Effect}, {"stage_end", TriggerEvent::StageEnd}, {"finale", TriggerEvent::Finale}, {"travel", TriggerEvent::Travel},
     {"release", TriggerEvent::Release}, {"impact", TriggerEvent::Impact}, {"strike", TriggerEvent::Strike}, {"hit", TriggerEvent::Hit}, {"kill", TriggerEvent::Kill}, {"mark_burst", TriggerEvent::MarkBurst},
     {"prelude", TriggerEvent::Prelude}, {"armor_dodge", TriggerEvent::ArmorDodge}, {"armor_beat", TriggerEvent::ArmorBeat}, {"armor_hit", TriggerEvent::ArmorHit}, {"armor_end", TriggerEvent::ArmorEnd}, {"armor_struck", TriggerEvent::ArmorStruck}, {"shattered", TriggerEvent::Shattered}, {"decoy_end", TriggerEvent::DecoyEnd}, {"overheated", TriggerEvent::Overheated}, {"flight", TriggerEvent::Flight},
     {"heal", TriggerEvent::Heal}, {"zone_tick", TriggerEvent::ZoneTick}, {"zone_end", TriggerEvent::ZoneEnd}, {"warded", TriggerEvent::Warded}, {"saved", TriggerEvent::Saved}, {"pulse", TriggerEvent::Pulse},
     {"deployed", TriggerEvent::Deployed}, {"hooked", TriggerEvent::Hooked}, {"tether_beat", TriggerEvent::TetherBeat}, {"tether_end", TriggerEvent::TetherEnd}, {"ride_end", TriggerEvent::RideEnd}, {"spotted", TriggerEvent::Spotted}, {"laid", TriggerEvent::Laid}, {"passive", TriggerEvent::Passive}, {"riddled", TriggerEvent::Riddled}, {"crashed", TriggerEvent::Crashed}, {"blast_jump", TriggerEvent::BlastJump}, {"zone_strike", TriggerEvent::ZoneStrike}, {"field_collapsed", TriggerEvent::FieldCollapsed},
-    {"ruptured", TriggerEvent::Ruptured}, {"collapsed", TriggerEvent::Collapsed}, {"poison_death", TriggerEvent::PoisonDeath}, {"slammed", TriggerEvent::Slammed}};
+    {"ruptured", TriggerEvent::Ruptured}, {"collapsed", TriggerEvent::Collapsed}, {"poison_death", TriggerEvent::PoisonDeath}, {"slammed", TriggerEvent::Slammed},
+    {"gale", TriggerEvent::Gale}, {"severed", TriggerEvent::Severed}, {"petal_lost", TriggerEvent::PetalLost},
+    {"prey_full", TriggerEvent::PreyFull}, {"toxin_spent", TriggerEvent::ToxinSpent}, {"quaked", TriggerEvent::Quaked},
+    {"shade_struck", TriggerEvent::ShadeStruck}, {"thread_cut", TriggerEvent::ThreadCut}, {"burnt_out", TriggerEvent::BurntOut},
+    {"clashed", TriggerEvent::Clashed}, {"undertow", TriggerEvent::Undertow}, {"thorn_struck", TriggerEvent::ThornStruck},
+    {"flooded", TriggerEvent::Flooded}, {"sprouted", TriggerEvent::Sprouted}, {"mushroom_eaten", TriggerEvent::MushroomEaten}, {"zephyr", TriggerEvent::Zephyr}};
 const NameTable<ImpactWeight> WEIGHTS{{"quick", ImpactWeight::Quick}, {"finisher", ImpactWeight::Finisher}, {"ultimate", ImpactWeight::Ultimate}};
 const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"burst", TriggerEffect::Burst}, {"volley", TriggerEffect::Volley}, {"chain", TriggerEffect::Chain}, {"mend", TriggerEffect::Mend}, {"shield", TriggerEffect::Shield},
@@ -87,7 +92,12 @@ const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"drain", TriggerEffect::Drain}, {"harvest", TriggerEffect::Harvest}, {"pact", TriggerEffect::Pact}, {"grace", TriggerEffect::Grace}, {"dazzle", TriggerEffect::Dazzle},
     {"overclock", TriggerEffect::Overclock}, {"nanites", TriggerEffect::Nanites}, {"blood_bond", TriggerEffect::BloodBond},
     {"melt", TriggerEffect::Melt}, {"weaken", TriggerEffect::Weaken}, {"bond", TriggerEffect::Bond}, {"undying", TriggerEffect::Undying},
-    {"notch", TriggerEffect::Notch}, {"venom", TriggerEffect::Venom}, {"erupt", TriggerEffect::Erupt}, {"pressure", TriggerEffect::Pressure}, {"vent", TriggerEffect::Vent}, {"flash", TriggerEffect::Flash}};
+    {"notch", TriggerEffect::Notch}, {"venom", TriggerEffect::Venom}, {"erupt", TriggerEffect::Erupt}, {"pressure", TriggerEffect::Pressure}, {"vent", TriggerEffect::Vent}, {"flash", TriggerEffect::Flash},
+    {"gust", TriggerEffect::Gust}, {"sever", TriggerEffect::Sever}, {"petal", TriggerEffect::Petal}, {"scatter", TriggerEffect::Scatter},
+    {"prey", TriggerEffect::Prey}, {"toxin", TriggerEffect::Toxin}, {"shake", TriggerEffect::Shake},
+    {"shade", TriggerEffect::Shade}, {"thread", TriggerEffect::Thread}, {"tighten", TriggerEffect::Tighten}, {"kindle", TriggerEffect::Kindle},
+    {"polarize", TriggerEffect::Polarize}, {"current", TriggerEffect::Current}, {"thorns", TriggerEffect::Thorns}, {"bristle", TriggerEffect::Bristle},
+    {"tide", TriggerEffect::Tide}, {"spore", TriggerEffect::Spore}};
 const NameTable<ModifierCategory> CATEGORIES{
     {"movement", ModifierCategory::Movement}, {"targeting", ModifierCategory::Targeting}, {"projectile", ModifierCategory::Projectile}, {"geometry", ModifierCategory::Geometry},
     {"damage", ModifierCategory::Damage}, {"status", ModifierCategory::Status}, {"deployable", ModifierCategory::Deployable}, {"secondary", ModifierCategory::Secondary},
@@ -188,6 +198,8 @@ ZoneDef readZone(const JsonReader& in) {
     in.whole("venom", z.venom, 0, VENOM_LIMIT);
     in.flag("follows", z.follows);
     in.flag("atStart", z.atStart);
+    if (z.kind == ZoneKind::Mushroom && z.heal <= 0) in.complain("braucht 'heal'");
+    if (z.kind == ZoneKind::Mushroom) z.maxAlive = float(MOST_MUSHROOMS);
     if (z.kind == ZoneKind::Echo) z.tick = z.life;
     return z;
 }
@@ -321,7 +333,31 @@ AbilityTrigger readTrigger(const JsonReader& in) {
     const bool lessens = t.effect == TriggerEffect::Melt || t.effect == TriggerEffect::Weaken || t.effect == TriggerEffect::Bond;
     if (lessens && (t.amount <= 0 || t.amount > MOST_SHIFTED || t.seconds <= 0)) in.complain("braucht 'seconds' und 'amount' als Anteil");
     if ((t.effect == TriggerEffect::Bond || t.effect == TriggerEffect::Undying) && (t.radius <= 0 || t.seconds <= 0)) in.complain("braucht 'radius' und 'seconds'");
-    if ((t.effect == TriggerEffect::Zone) != in.has("zone")) in.complain("'zone' gehoert genau zur Wirkung 'zone'");
+    if ((t.effect == TriggerEffect::Sever || t.effect == TriggerEffect::Scatter) && t.damage <= 0) in.complain("braucht 'damage'");
+    if (t.effect == TriggerEffect::Scatter && t.seconds <= 0) in.complain("braucht 'seconds'");
+    if (t.on == TriggerEvent::Severed && t.effect == TriggerEffect::Sever) in.complain("verborgene Schnitte duerfen keine neuen legen");
+    if (t.effect == TriggerEffect::Toxin && (t.damage <= 0 || t.amount <= 0 || t.seconds <= 0)) in.complain("braucht 'damage', 'amount' und 'seconds'");
+    if (t.effect == TriggerEffect::Shake && (t.damage <= 0 || t.radius <= 0 || t.seconds <= 0)) in.complain("braucht 'damage', 'radius' und 'seconds'");
+    const bool feedsItself = (t.on == TriggerEvent::PreyFull && t.effect == TriggerEffect::Prey) || (t.on == TriggerEvent::ToxinSpent && t.effect == TriggerEffect::Toxin) ||
+                             (t.on == TriggerEvent::Quaked && t.effect == TriggerEffect::Shake);
+    if (feedsItself) in.complain("ein Ereignis darf seine eigene Wirkung nicht neu ausloesen");
+    if (t.effect == TriggerEffect::Shade && (t.amount <= 0 || t.amount > 1 || t.radius <= 0 || t.seconds <= 0)) in.complain("braucht 'radius', 'seconds' und 'amount' als Anteil bis 1");
+    if (t.effect == TriggerEffect::Thread && (t.damage <= 0 || t.seconds <= 0 || t.radius > 7)) in.complain("braucht 'damage' und 'seconds', 'radius' bis 7");
+    if (t.effect == TriggerEffect::Tighten && t.damage <= 0) in.complain("braucht 'damage'");
+    if (t.effect == TriggerEffect::Kindle && (t.damage <= 0 || t.seconds <= 0 || t.amount <= 0 || t.amount > 3)) in.complain("braucht 'damage', 'seconds' und 'amount' bis 3");
+    if (t.on == TriggerEvent::ShadeStruck && (t.effect == TriggerEffect::Shade || t.effect == TriggerEffect::Strike)) in.complain("der Schatten darf sich nicht selbst rufen");
+    if (t.on == TriggerEvent::ThreadCut && (t.effect == TriggerEffect::Thread || t.effect == TriggerEffect::Tighten)) in.complain("ein Fadenschnitt darf keine neuen Faeden ziehen oder reissen");
+    if ((t.effect == TriggerEffect::Polarize || t.effect == TriggerEffect::Bristle) && (t.damage <= 0 || t.radius <= 0)) in.complain("braucht 'damage' und 'radius'");
+    if (t.effect == TriggerEffect::Polarize && t.seconds <= 0) in.complain("braucht 'seconds'");
+    if (t.effect == TriggerEffect::Current && (t.radius <= 0 || t.seconds <= 0 || t.amount <= 0 || t.amount > 0.5f)) in.complain("braucht 'radius', 'seconds' und 'amount' als Anteil bis 0,5");
+    if (t.on == TriggerEvent::Clashed && t.effect == TriggerEffect::Polarize) in.complain("ein Zusammenprall darf nicht neu aufladen");
+    if (t.on == TriggerEvent::Undertow && t.effect == TriggerEffect::Current) in.complain("ein Sog darf keinen neuen Strom legen");
+    if (t.on == TriggerEvent::ThornStruck && t.effect == TriggerEffect::Thorns) in.complain("stechende Dornen duerfen nicht nachwachsen");
+    if (t.effect == TriggerEffect::Tide && (t.amount <= 0 || t.amount > 1)) in.complain("braucht 'amount' als Anteil bis 1");
+    if (t.effect == TriggerEffect::Spore && (t.damage <= 0 || t.seconds <= 0 || t.radius <= 0)) in.complain("braucht 'damage', 'seconds' und 'radius'");
+    if (t.on == TriggerEvent::Flooded && t.effect == TriggerEffect::Tide) in.complain("eine grosse Flut darf keine neue Flut rufen");
+    if ((t.on == TriggerEvent::Sprouted || t.on == TriggerEvent::MushroomEaten) && t.effect == TriggerEffect::Spore) in.complain("Heilpilze duerfen keine neuen Sporen saeen");
+    if ((t.effect == TriggerEffect::Zone || t.effect == TriggerEffect::Spore) != in.has("zone")) in.complain("'zone' gehoert genau zu den Wirkungen 'zone' und 'spore'");
     return t;
 }
 
@@ -378,6 +414,7 @@ ModifierOperation readOperation(const JsonReader& in) {
         case ModifierOp::Trigger:
             o.trigger = readTrigger(in);
             if (in.has("zone")) o.zone = readZone(in.child("zone"));
+            if (o.trigger.effect == TriggerEffect::Spore && o.zone.kind != ZoneKind::Mushroom) in.complain("Sporen wachsen nur zu einer Zone 'mushroom'");
             break;
     }
     return o;
@@ -516,12 +553,12 @@ EvolutionRank facetRank(const JsonReader& in) {
     return r;
 }
 
-std::vector<std::string> spokesOf(const JsonReader& in, const char* key) {
+std::vector<std::string> spokesOf(const JsonReader& in, const char* key, int count) {
     std::vector<std::string> spokes;
     if (const JsonVal* rows = in.json().get(key))
         for (const JsonVal& row : rows->arr) spokes.push_back(row.asStr());
-    if (spokes.size() != size_t(EVOLUTION_SPOKES)) in.complain(std::string("'") + key + "' braucht neun Speichen");
-    spokes.resize(size_t(EVOLUTION_SPOKES));
+    if (spokes.size() != size_t(count)) in.complain(std::string("'") + key + "' braucht drei Speichen je Pfad");
+    spokes.resize(size_t(count));
     return spokes;
 }
 
@@ -545,9 +582,9 @@ void readWeb(const JsonReader& in, const BoostKinds& boosts, const EvolutionBala
     std::map<std::string, EvolutionRank> facets;
     for (const JsonReader& f : in.list("facets")) facets[f.text("id", true)] = facetRank(f);
     a.web.assign(size_t(EVOLUTION_NODES), {});
-    const std::vector<std::string> improvements = spokesOf(in, "web"), stats = spokesOf(in, "stats");
+    const std::vector<std::string> improvements = spokesOf(in, "web", a.paths * SPOKES_PER_DIRECTION), stats = spokesOf(in, "stats", a.paths * SPOKES_PER_DIRECTION);
     std::map<std::string, int> used;
-    for (int spoke = 0; spoke < EVOLUTION_SPOKES; ++spoke) {
+    for (int spoke = 0; spoke < a.paths * SPOKES_PER_DIRECTION; ++spoke) {
         const std::vector<std::string> words = wordsOf(improvements[size_t(spoke)]), values = wordsOf(stats[size_t(spoke)]);
         if (words.size() != size_t(EVOLUTION_RINGS) || values.size() != size_t(EVOLUTION_RINGS)) return in.complain("jede Speiche braucht neun Eintraege");
         for (int ring = 0; ring < EVOLUTION_RINGS; ++ring) {
@@ -574,7 +611,7 @@ void readWeb(const JsonReader& in, const BoostKinds& boosts, const EvolutionBala
 void refuseClashingReplacements(const JsonReader& in, const AbilityDefinition& a) {
     std::map<std::string, float> replaced;
     size_t triggers = size_t(a.base.triggerCount), stages = 0, zones = 0;
-    for (int node = 0; node < EVOLUTION_NODES; ++node)
+    for (int node = 0; node < a.nodeCount(); ++node)
         for (const ModifierOperation& o : a.node(node).modifier.operations) {
             std::string property;
             if (o.op == ModifierOp::Set && o.stat >= 0) property = abilityStats()[size_t(o.stat)].name;
@@ -615,8 +652,9 @@ std::unique_ptr<AbilityDefinition> readAbility(const JsonReader& in, int classIn
     a->base.name = a->name.c_str();
     a->base.hint = a->hint.c_str();
     const std::vector<JsonReader> directions = in.list("directions");
-    if (directions.size() != size_t(EVOLUTION_DIRECTIONS)) in.complain(std::string("braucht genau ") + DIRECTION_WORDS + " Entwicklungsrichtungen");
-    for (size_t d = 0; d < std::min(directions.size(), size_t(EVOLUTION_DIRECTIONS)); ++d) a->directions[d] = readDirection(directions[d], a->id, int(d));
+    if (directions.size() != size_t(FIRST_DIRECTIONS) && directions.size() != size_t(EVOLUTION_DIRECTIONS)) in.complain("braucht drei oder sechs Entwicklungsrichtungen");
+    a->paths = directions.size() == size_t(EVOLUTION_DIRECTIONS) ? EVOLUTION_DIRECTIONS : FIRST_DIRECTIONS;
+    for (size_t d = 0; d < std::min(directions.size(), size_t(a->paths)); ++d) a->directions[d] = readDirection(directions[d], a->id, int(d));
     readWeb(in, boosts, balance, *a);
     refuseClashingReplacements(in, *a);
     return a;
@@ -667,7 +705,7 @@ void refuseDuplicates(const AbilityLibrary& library, std::vector<std::string>& p
     std::set<std::string> ids;
     for (const auto& a : library.abilities) {
         if (!ids.insert(a->id).second) problems.push_back(a->id + ": Faehigkeit doppelt vergeben");
-        for (int node = 0; node < EVOLUTION_NODES; ++node) {
+        for (int node = 0; node < a->nodeCount(); ++node) {
             const std::string& id = a->node(node).modifier.id;
             if (!id.empty() && !ids.insert(id).second) problems.push_back(id + ": Rang doppelt vergeben");
         }
@@ -686,7 +724,7 @@ const std::vector<AbilityStat>& abilityStats() {
         STAT(cooldown), STAT(range), STAT(radius), STAT(halfAngle), STAT(falloff), STAT(behind), STAT(pathWidth), STAT(allyRadius), STAT(projectileSpeed), STAT(waveRange),
         STAT(evadeFrom), STAT(evadeTo), STAT(damage), STAT(heal), STAT(shield), STAT(dot), STAT(dotTime), STAT(markTime), STAT(regen), STAT(regenTime), STAT(guard), STAT(guardTime),
         STAT(allyGuard), STAT(threat), STAT(stun), STAT(slow), STAT(slowTime), STAT(knockback), STAT(taunt), STAT(leech), STAT(execute), STAT(threshold), STAT(revive),
-        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(travelTime), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STORE_STAT(share), STORE_STAT(most),
+        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(travelTime), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STAT(gale), STAT(prey), STAT(thorn), STAT(breeze), STORE_STAT(share), STORE_STAT(most),
         STAT(bounces), STAT(prism), STAT(chainPull), STAT(conducts), STAT(surgeTime), STAT(surgeReach), STAT(surgeCrit), STAT(surgeCritDamage), STAT(surgeTempo), STAT(surgeHaste), STAT(rideSpeed), STAT(rideRest), STAT(blastJump), STAT(fenceStun), STAT(fenceDamage), STAT(collapses), STAT(crash), STAT(reels), STAT(skewers), STAT(anchors), STAT(dangles), STAT(legacy),
         CHARGE_STAT(at), CHARGE_STAT(seconds), CHARGE_STAT(walk), CHARGE_STAT(damage), CHARGE_STAT(size), CHARGE_STAT(knockback), CHARGE_STAT(pierce), CHARGE_STAT(spread),
         MOTION_STAT(distance), MOTION_STAT(turnRate), MOTION_STAT(skew), MOTION_STAT(bend), MOTION_STAT(height),
@@ -761,9 +799,15 @@ const EvolutionRank& AbilityDefinition::node(int index) const {
     return web[size_t(index)];
 }
 
-StatBoosts AbilityDefinition::boosts(AbilityBuild build) const {
+AbilityBuild AbilityDefinition::everyNode() const {
+    AbilityBuild all;
+    for (int n = 0; n < nodeCount(); ++n) all.nodes.set(size_t(n));
+    return all;
+}
+
+StatBoosts AbilityDefinition::boosts(const AbilityBuild& build) const {
     StatBoosts sum;
-    for (int n = 0; n < EVOLUTION_NODES; ++n) {
+    for (int n = 0; n < nodeCount(); ++n) {
         if (!build.has(n)) continue;
         for (const StatBoost& boost : node(n).boosts) sum.add(boost);
     }
@@ -784,8 +828,8 @@ int AbilityDefinition::requiredRank(int index) const {
     return rankOfNode(index) == EVOLUTION_RANKS || node(index).bound ? rankNode(directionOfNode(index), rankOfNode(index) - 1) : -1;
 }
 
-bool AbilityDefinition::opens(AbilityBuild owned, int index) const {
-    if (index < 0 || index >= EVOLUTION_NODES) return false;
+bool AbilityDefinition::opens(const AbilityBuild& owned, int index) const {
+    if (index < 0 || index >= nodeCount()) return false;
     if (const int needed = requiredRank(index); needed >= 0 && !owned.has(needed)) return false;
     if (isEntry(index)) return true;
     const int first = directionOfNode(index) * NODES_PER_DIRECTION;
@@ -794,7 +838,7 @@ bool AbilityDefinition::opens(AbilityBuild owned, int index) const {
     return false;
 }
 
-AbilityBuild AbilityDefinition::reachablePart(AbilityBuild build) const {
+AbilityBuild AbilityDefinition::reachablePart(const AbilityBuild& build) const {
     AbilityBuild reached;
     for (bool grew = true; grew;) {
         grew = false;
@@ -804,24 +848,35 @@ AbilityBuild AbilityDefinition::reachablePart(AbilityBuild build) const {
     return reached;
 }
 
-bool AbilityDefinition::reachable(AbilityBuild build) const { return reachablePart(build) == build; }
+bool AbilityDefinition::reachable(const AbilityBuild& build) const { return reachablePart(build) == build; }
 
 bool parseBuild(const std::string& text, AbilityBuild& out) {
     if (text == "voll") {
         out.nodes.set();
         return true;
     }
-    int a = 0, b = 0, c = 0, used = 0;
-    if (std::sscanf(text.c_str(), "%d/%d/%d%n", &a, &b, &c, &used) != 3 || size_t(used) != text.size()) return false;
-    for (const int rank : {a, b, c})
-        if (rank < 0 || rank > EVOLUTION_RANKS) return false;
-    out = buildOf(a, b, c);
+    std::istringstream in(text);
+    std::vector<int> ranks;
+    for (std::string word; std::getline(in, word, '/');) {
+        if (word.size() != 1 || word[0] < '0' || word[0] > '0' + EVOLUTION_RANKS) return false;
+        ranks.push_back(word[0] - '0');
+    }
+    if (ranks.size() != size_t(FIRST_DIRECTIONS) && ranks.size() != size_t(EVOLUTION_DIRECTIONS)) return false;
+    out = {};
+    for (size_t d = 0; d < ranks.size(); ++d) out = out.with(int(d), ranks[d]);
     return true;
 }
 
-std::string buildName(AbilityBuild build) {
-    return std::to_string(build.rank(0)) + "/" + std::to_string(build.rank(1)) + "/" + std::to_string(build.rank(2)) + " (" + std::to_string(build.invested()) + " Knoten)";
+std::string ranksText(const AbilityBuild& build, const char* between) {
+    int shown = FIRST_DIRECTIONS;
+    for (int d = FIRST_DIRECTIONS; d < EVOLUTION_DIRECTIONS; ++d)
+        if (build.rank(d) > 0) shown = EVOLUTION_DIRECTIONS;
+    std::string out;
+    for (int d = 0; d < shown; ++d) out += (d > 0 ? between : "") + std::to_string(build.rank(d));
+    return out;
 }
+
+std::string buildName(const AbilityBuild& build) { return ranksText(build, "/") + " (" + std::to_string(build.invested()) + " Knoten)"; }
 
 const char* phaseName(ExecutionPhase phase) { return nameIn(PHASES, phase); }
 const char* overlapName(OverlapRule rule) { return nameIn(OVERLAPS, rule); }

@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 
 #include "engine/core/math.hpp"
+#include "engine/gfx/image.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/items.hpp"
 #include "game/sim/character.hpp"
@@ -13,6 +16,8 @@ namespace game {
 using namespace mm;
 
 namespace {
+
+constexpr size_t MODELS_AT_ONCE = 64, PICTURES_AT_ONCE = 16;
 
 void remapSkin(const GlbAsset& asset, int skinIdx, MeshData& mesh, const Skeleton& canonical) {
     if (mesh.skin.empty()) {
@@ -113,26 +118,85 @@ std::string sharedImageKey(const GlbImageData& image) {
     return "file:" + image.uri;
 }
 
+std::string imageKey(const std::string& model, const std::vector<GlbImageData>& images, size_t index) {
+    const std::string shared = sharedImageKey(images[index]);
+    return shared.empty() ? model + "#img" + std::to_string(index) : shared;
+}
+
+bool readModel(const std::string& relPath, GlbAsset& asset) {
+    const std::string full = resolveAssetPath(relPath);
+    return !full.empty() && loadGlbAsset(full, asset, nullptr, GlbContent::LinkedImages);
+}
+
+DecodedImage decoded(const GlbImageData& image) {
+    DecodedImage picture;
+    std::vector<uint8_t> file;
+    if (image.bytes.empty()) {
+        std::ifstream in(image.uri, std::ios::binary);
+        file.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    const std::vector<uint8_t>& bytes = image.bytes.empty() ? file : image.bytes;
+    if (bytes.empty() || !decodePng(bytes.data(), bytes.size(), picture)) return {};
+    return picture;
+}
+
+std::vector<uint8_t> colourPictures(const UploadedGlb& model) {
+    const std::vector<GlbImageData>& images = model.parts[0].images;
+    std::vector<uint8_t> isColour(images.size(), 1);
+    for (const UploadedSubmesh& part : model.parts)
+        for (const int data : {part.material.normalTex, part.material.ormTex, part.material.dyeMaskTex})
+            if (data >= 0 && size_t(data) < isColour.size()) isColour[size_t(data)] = 0;
+    return isColour;
+}
+
 }  // namespace
 
 const UploadedGlb* PbrAssetBank::preloadGlb(const std::string& relPath, MeshPool& pool, GlbJoints joints) {
     if (relPath.empty()) return nullptr;
-    auto it = glbs_.find(relPath);
-    if (it != glbs_.end()) return &it->second;
-    const std::string full = resolveAssetPath(relPath);
-    if (full.empty()) return nullptr;
+    if (const auto it = glbs_.find(relPath); it != glbs_.end()) return &it->second;
     GlbAsset asset;
-    if (!loadGlbAsset(full, asset)) return nullptr;
-    for (GlbImageData& image : asset.images) {
-        const std::string key = sharedImageKey(image);
-        if (key.empty()) continue;
-        if (!sharedImagesLoaded_.insert(key).second) image.bytes.clear();
-    }
+    return readModel(relPath, asset) ? adopt(relPath, asset, pool, joints) : nullptr;
+}
 
+void PbrAssetBank::inParallel(int count, const std::function<void(int)>& work) const {
+    const auto each = [&](int begin, int end) {
+        for (int i = begin; i < end; ++i) work(i);
+    };
+    if (jobs_) jobs_->parallelFor(count, 1, each);
+    else each(0, count);
+}
+
+void PbrAssetBank::preloadGlbs(const std::vector<std::string>& relPaths, MeshPool& pool, GlbJoints joints, const std::function<void(float)>& progress) {
+    std::vector<std::string> wanted;
+    std::unordered_set<std::string> seen;
+    for (const std::string& path : relPaths)
+        if (!path.empty() && glbs_.count(path) == 0 && seen.insert(path).second) wanted.push_back(path);
+    for (size_t first = 0; first < wanted.size(); first += MODELS_AT_ONCE) {
+        if (progress) progress(float(first) / float(wanted.size()));
+        const size_t count = std::min(MODELS_AT_ONCE, wanted.size() - first);
+        std::vector<GlbAsset> assets(count);
+        std::vector<uint8_t> readable(count, 0);
+        inParallel(int(count), [&](int i) { readable[size_t(i)] = readModel(wanted[first + size_t(i)], assets[size_t(i)]) ? 1 : 0; });
+        for (size_t i = 0; i < count; ++i)
+            if (readable[i]) adopt(wanted[first + i], assets[i], pool, joints);
+    }
+}
+
+void PbrAssetBank::stock(const std::vector<std::string>& relPaths, MeshPool& pool, PbrMaterialLibrary& lib) {
+    const size_t before = order_.size();
+    preloadGlbs(relPaths, pool);
+    for (const std::string& path : relPaths)
+        if (!find(path)) missing_.insert(path);
+    if (order_.size() == before) return;
+    pool.upload();
+    registerMaterials(lib);
+}
+
+const UploadedGlb* PbrAssetBank::adopt(const std::string& relPath, GlbAsset& asset, MeshPool& pool, GlbJoints joints) {
     UploadedGlb up;
     const Skeleton& canonical = skeleton();
     for (size_t i = 0; i < asset.primitives.size(); ++i) {
-        GlbPrimitive gp = asset.primitives[i];
+        GlbPrimitive& gp = asset.primitives[i];
         if (joints == GlbJoints::Humanoid && !gp.mesh.skin.empty()) remapSkin(asset, gp.skinIndex, gp.mesh, canonical);
         UploadedSubmesh sub;
         sub.mesh = pool.add(gp.mesh);
@@ -192,10 +256,7 @@ void PbrAssetBank::preloadAllEnvAssets(MeshPool& pool, const std::function<void(
         rels.push_back(std::move(r));
     }
     std::sort(rels.begin(), rels.end());
-    for (size_t i = 0; i < rels.size(); ++i) {
-        progress(float(i) / float(rels.size()));
-        preloadGlb(rels[i], pool);
-    }
+    preloadGlbs(rels, pool, GlbJoints::Humanoid, progress);
 }
 
 void PbrAssetBank::forgetSince(size_t count) {
@@ -205,27 +266,43 @@ void PbrAssetBank::forgetSince(size_t count) {
     registered_ = std::min(registered_, count);
 }
 
+void PbrAssetBank::uploadNewTextures(PbrMaterialLibrary& lib) {
+    struct Picture {
+        const GlbImageData* image;
+        std::string key;
+        bool colour;
+    };
+    std::vector<Picture> pictures;
+    std::unordered_set<std::string> seen;
+    for (size_t k = registered_; k < order_.size(); ++k) {
+        const UploadedGlb& model = glbs_.at(order_[k]);
+        if (model.parts.empty()) continue;
+        const std::vector<GlbImageData>& images = model.parts[0].images;
+        const std::vector<uint8_t> isColour = colourPictures(model);
+        for (size_t i = 0; i < images.size(); ++i) {
+            std::string key = imageKey(order_[k], images, i);
+            if (!lib.hasTexture(key) && seen.insert(key).second) pictures.push_back({&images[i], std::move(key), isColour[i] != 0});
+        }
+    }
+    for (size_t first = 0; first < pictures.size(); first += PICTURES_AT_ONCE) {
+        const size_t count = std::min(PICTURES_AT_ONCE, pictures.size() - first);
+        std::vector<DecodedImage> pixels(count);
+        inParallel(int(count), [&](int i) { pixels[size_t(i)] = decoded(*pictures[first + size_t(i)].image); });
+        for (size_t i = 0; i < count; ++i)
+            if (!pixels[i].rgba.empty()) lib.uploadTextureRgba(pictures[first + i].key, pixels[i].width, pixels[i].height, pixels[i].rgba.data(), pictures[first + i].colour, true);
+    }
+}
+
 void PbrAssetBank::registerMaterials(PbrMaterialLibrary& lib) {
+    uploadNewTextures(lib);
     for (size_t oi = registered_; oi < order_.size(); ++oi) {
         const std::string& path = order_[oi];
         UploadedGlb& g = glbs_.at(path);
-        const UploadedGlb* src = &g;
-        if (src->parts.empty()) continue;
-        std::vector<uint32_t> imgTexIds;
-        if (!src->parts[0].images.empty()) {
-            const auto& imgs = src->parts[0].images;
-            std::vector<uint8_t> isSrgb(imgs.size(), 1);
-            for (const UploadedSubmesh& s : g.parts) {
-                if (s.material.normalTex >= 0 && size_t(s.material.normalTex) < isSrgb.size()) isSrgb[size_t(s.material.normalTex)] = 0;
-                if (s.material.ormTex >= 0 && size_t(s.material.ormTex) < isSrgb.size()) isSrgb[size_t(s.material.ormTex)] = 0;
-                if (s.material.dyeMaskTex >= 0 && size_t(s.material.dyeMaskTex) < isSrgb.size()) isSrgb[size_t(s.material.dyeMaskTex)] = 0;
-            }
-            imgTexIds.resize(imgs.size(), 0);
-            for (size_t ii = 0; ii < imgs.size(); ++ii) {
-                const std::string key = sharedImageKey(imgs[ii]).empty() ? path + "#img" + std::to_string(ii) : sharedImageKey(imgs[ii]);
-                imgTexIds[ii] = lib.uploadTextureFromMemory(key, imgs[ii].bytes, isSrgb[ii] != 0, true);
-            }
-        }
+        if (g.parts.empty()) continue;
+        const std::vector<GlbImageData>& images = g.parts[0].images;
+        const std::vector<uint8_t> isColour = colourPictures(g);
+        std::vector<uint32_t> imgTexIds(images.size(), 0);
+        for (size_t i = 0; i < images.size(); ++i) imgTexIds[i] = lib.uploadTextureFromMemory(imageKey(path, images, i), {}, isColour[i] != 0, true);
         for (UploadedSubmesh& s : g.parts) {
             s.materialId = lib.registerMaterial(s.material, imgTexIds);
             s.images.clear();
@@ -252,6 +329,19 @@ const UploadedGlb* PbrAssetBank::findOrLoad(const std::string& relPath, MeshPool
     pool.upload();
     registerMaterials(lib);
     return g;
+}
+
+void PbrAssetBank::addShape(const std::string& name, const MeshData& mesh, const std::string& dressedLike, const std::string& material, MeshPool& pool) {
+    const UploadedGlb* model = find(dressedLike);
+    if (!model || model->parts.empty() || glbs_.contains(name)) return;
+    const auto dressed = std::find_if(model->parts.begin(), model->parts.end(), [&](const UploadedSubmesh& part) { return part.material.name == material; });
+    UploadedSubmesh sub;
+    sub.materialId = (dressed == model->parts.end() ? model->parts.front() : *dressed).materialId;
+    sub.mesh = pool.add(mesh);
+    UploadedGlb shape;
+    shape.parts.push_back(std::move(sub));
+    order_.push_back(name);
+    glbs_.emplace(name, std::move(shape));
 }
 
 const Skeleton& PbrAssetBank::skeleton() const { return extendedHumanoidSkeleton(); }

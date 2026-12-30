@@ -48,7 +48,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 18, "radius": 8, "angle": 0.6, "slow": 0.35, "slowTime": 3}
+                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 28, "radius": 8, "angle": 0.6, "slow": 0.35, "slowTime": 3}
               ],
               "visual": {"ghosts": 1}
             },
@@ -83,14 +83,14 @@
             {
               "id": "piston_strike.ember.1",
               "name": "Gluehender Hammer",
-              "text": "Der Hammer trifft mit 14 Schaden mehr. Getroffene brennen {dotTime} s lang mit {dot} Schaden je s. Weitere Hitze schuert das Feuer.",
+              "text": "Der Hammer trifft mit 11 Schaden mehr. Getroffene brennen {dotTime} s lang mit {dot} Schaden je s. Weitere Hitze schuert das Feuer.",
               "category": "status",
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "stack", "needs": ["strike"]},
               "operations": [
-                {"op": "add", "stat": "damage", "value": 14},
-                {"op": "add", "stat": "dot", "value": 11},
+                {"op": "add", "stat": "damage", "value": 11},
+                {"op": "add", "stat": "dot", "value": 9},
                 {"op": "add", "stat": "dotTime", "value": 4}
               ],
               "visual": {"embers": 1}
@@ -119,7 +119,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "rift", "life": 2.6, "radius": 3.5, "ahead": 1.8, "tick": 0.6, "damage": 54, "fuse": 1.0, "fuel": 12, "burn": 9, "burnTime": 4}}
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "rift", "life": 2.6, "radius": 3.5, "ahead": 1.8, "tick": 0.6, "damage": 43, "fuse": 1.0, "fuel": 9, "burn": 9, "burnTime": 4}}
               ],
               "animation": {"crouch": 0.06},
               "visual": {"embers": 1}
@@ -168,6 +168,154 @@
               "visual": {"arcs": 1}
             }
           ]
+        },
+        {
+          "id": "lightning",
+          "name": "Blitz",
+          "text": "Lade Gegner auf: Zwei Geladene in Reichweite krachen zusammen. Du waehlst, welche zwei.",
+          "colour": [0.45, 0.72, 1.0],
+          "ranks": [
+            {
+              "id": "piston_strike.lightning.1",
+              "name": "Geladener Hieb",
+              "text": "Der Schlag laedt einen Gegner auf. Zwei Geladene im Abstand von hoechstens {trigger.radius} m krachen zusammen: je {trigger.damage} Schaden und kurz betaeubt. Die Ladung haelt {trigger.seconds} s.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "polarize", "damage": 30, "radius": 8, "seconds": 6, "limit": 1}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "piston_strike.lightning.2",
+              "requires": "piston_strike.lightning.1",
+              "name": "Donnerschlag",
+              "text": "Krachen Geladene zusammen, entlaedt sich dort ein Donnerschlag: {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "clashed", "effect": "burst", "damage": 28, "radius": 3.5}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "piston_strike.lightning.3",
+              "requires": "piston_strike.lightning.2",
+              "name": "Kugelblitz",
+              "text": "Nach dem Zusammenprall bleibt dort {ground.life} s lang ein Gewitter von {ground.radius} m: je Blitz {ground.damage} Schaden.",
+              "category": "deployable",
+              "phase": "aftermath",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "clashed", "effect": "zone", "zone": {"kind": "storm", "life": 3, "radius": 4, "tick": 0.6, "damage": 14, "maxAlive": 2}}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "water",
+          "name": "Wasser",
+          "text": "Ein Strom verbindet Gegner: Jeder direkte Treffer auf einen trifft auch die anderen. Schlag den, bei dem es sich lohnt.",
+          "colour": [0.18, 0.55, 0.95],
+          "ranks": [
+            {
+              "id": "piston_strike.water.1",
+              "name": "Strudelhieb",
+              "text": "Beim Ausholen verbindet ein Strom die Gegner im Umkreis von {trigger.radius} m fuer {trigger.seconds} s. {trigger.amount%} % jedes direkten Treffers auf einen trifft auch die anderen.",
+              "category": "status",
+              "phase": "cast",
+              "priority": 510,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "start", "effect": "current", "radius": 6, "amount": 0.3, "seconds": 5}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "piston_strike.water.2",
+              "requires": "piston_strike.water.1",
+              "name": "Rueckstrom",
+              "text": "Endet der Strom, bricht am naechsten Verbundenen eine Welle: bis zu {trigger.damage} Schaden im Umkreis von {trigger.radius} m. Je mehr der Strom getragen hat, desto staerker.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 520,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "undertow", "effect": "burst", "damage": 45, "radius": 4.5}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "piston_strike.water.3",
+              "requires": "piston_strike.water.2",
+              "name": "Sog der Tiefe",
+              "text": "Der endende Strom reisst einen Strudel auf, der Gegner aus {ground.radius} m {ground.life} s lang zusammenzieht und je Takt {ground.damage} Schaden macht.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 530,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "undertow", "effect": "zone", "zone": {"kind": "vortex", "life": 2.5, "radius": 6, "tick": 0.3, "pull": 1.2, "damage": 5}}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "thorns",
+          "name": "Natur",
+          "text": "Dornen wachsen an dir, hoechstens 10, auch solange du den Schild hoeltst. Jeder Treffer gegen dich verbraucht eine und verletzt den Angreifer.",
+          "colour": [0.42, 0.85, 0.3],
+          "ranks": [
+            {
+              "id": "piston_strike.thorns.1",
+              "name": "Dornenhieb",
+              "text": "Jeder Getroffene laesst dir eine Dorne wachsen, hoechstens {trigger.limit} je Schlag. Wer dich trifft, verbraucht eine und nimmt {thorn} Schaden.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 610,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [
+                {"op": "add", "stat": "thorn", "value": 10},
+                {"op": "trigger", "on": "hit", "effect": "thorns", "count": 1, "limit": 3}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "piston_strike.thorns.2",
+              "requires": "piston_strike.thorns.1",
+              "name": "Saftfluss",
+              "text": "Sticht eine Dorne zurueck, heilt dich das um {trigger.heal}.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 620,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "thorn_struck", "effect": "mend", "heal": 7, "radius": 1}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "piston_strike.thorns.3",
+              "requires": "piston_strike.thorns.2",
+              "name": "Dornenhecke",
+              "text": "Sticht eine Dorne zurueck, bricht rundum eine Ranke aus: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, und Gegner laufen langsamer.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 630,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "thorn_struck", "effect": "burst", "damage": 16, "radius": 3.5, "slow": 0.4, "slowTime": 2}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
         }
       ],
       "facets": [
@@ -188,7 +336,25 @@
         {"id": "kniff2", "name": "Kolbenkniff: Heilig", "text": "+0,09 breiterer Bogen, +0,07 Bedrohung.", "add": {"halfAngle": 0.09, "threat": 0.071}},
         {"id": "meister2", "name": "Meisterschaft: Heilig", "text": "+0,14 Bedrohung, -0,2 s Abklingzeit.", "add": {"threat": 0.14, "cooldown": -0.2}},
         {"id": "wagnis2", "name": "Gusseiserne Faust", "text": "+0,29 Bedrohung, -1,68 Schaden.", "add": {"threat": 0.29, "damage": -1.68}},
-        {"id": "kniff0", "name": "Kolbenkniff: Seismisch", "text": "+0,24 m Rueckstoss, +0,02 m Weg.", "add": {"knockback": 0.24, "distance": 0.018}}
+        {"id": "kniff0", "name": "Kolbenkniff: Seismisch", "text": "+0,24 m Rueckstoss, +0,02 m Weg.", "add": {"knockback": 0.24, "distance": 0.018}},
+        {"id": "lightning_small0", "name": "Hieb-Zuckung", "text": "-0,1 s Abklingzeit.", "add": {"cooldown": -0.1}},
+        {"id": "lightning_small1", "name": "Hieb-Spannung", "text": "+0,7 Schaden.", "add": {"damage": 0.7}},
+        {"id": "lightning_small2", "name": "Hieb-Weite", "text": "+0,082 m Wirkungsradius.", "add": {"radius": 0.082}},
+        {"id": "lightning_kniff", "name": "Hiebkniff: Blitz", "text": "-0,2 s Abklingzeit, +0,082 m Wirkungsradius.", "add": {"cooldown": -0.2, "radius": 0.082}},
+        {"id": "lightning_meister", "name": "Meisterschaft: Blitz", "text": "+1,4 Schaden, +0,164 m Wirkungsradius.", "add": {"damage": 1.4, "radius": 0.164}},
+        {"id": "lightning_wagnis", "name": "Geerdet: Hieb", "text": "-0,4 s Abklingzeit, -1,68 Schaden.", "add": {"cooldown": -0.4, "damage": -1.68}},
+        {"id": "water_small0", "name": "Hieb-Breite", "text": "+0,082 m Wirkungsradius.", "add": {"radius": 0.082}},
+        {"id": "water_small1", "name": "Hieb-Stroemung", "text": "-0,1 s Abklingzeit.", "add": {"cooldown": -0.1}},
+        {"id": "water_small2", "name": "Hieb-Druck", "text": "+0,7 Schaden.", "add": {"damage": 0.7}},
+        {"id": "water_kniff", "name": "Hiebkniff: Wasser", "text": "+0,164 m Wirkungsradius, +0,7 Schaden.", "add": {"radius": 0.164, "damage": 0.7}},
+        {"id": "water_meister", "name": "Meisterschaft: Wasser", "text": "-0,2 s Abklingzeit, +1,4 Schaden.", "add": {"cooldown": -0.2, "damage": 1.4}},
+        {"id": "water_wagnis", "name": "Hochwasser: Hieb", "text": "+0,328 m Wirkungsradius, -1,68 Schaden.", "add": {"radius": 0.328, "damage": -1.68}},
+        {"id": "thorns_small0", "name": "Hieb-Spitze", "text": "+0,2 Schaden je Dorne.", "add": {"thorn": 0.2}},
+        {"id": "thorns_small1", "name": "Hieb-Trotz", "text": "+0,07 Bedrohung.", "add": {"threat": 0.07}},
+        {"id": "thorns_small2", "name": "Hieb-Staerke", "text": "+0,7 Schaden.", "add": {"damage": 0.7}},
+        {"id": "thorns_kniff", "name": "Hiebkniff: Natur", "text": "+0,4 Schaden je Dorne, +0,7 Schaden.", "add": {"thorn": 0.4, "damage": 0.7}},
+        {"id": "thorns_meister", "name": "Meisterschaft: Natur", "text": "+0,14 Bedrohung, +1,4 Schaden.", "add": {"threat": 0.14, "damage": 1.4}},
+        {"id": "thorns_wagnis", "name": "Wildwuchs: Hieb", "text": "+0,8 Schaden je Dorne, -1,68 Schaden.", "add": {"thorn": 0.8, "damage": -1.68}}
       ],
       "web": [
         "knockback pathWidth distance knockback pathWidth distance knockback pathWidth kniff0",
@@ -199,7 +365,16 @@
         "radius damage stun radius damage stun radius damage wagnis1",
         "halfAngle cooldown threat halfAngle cooldown threat halfAngle cooldown kniff2",
         "threat * threat cooldown * cooldown halfAngle * meister2",
-        "cooldown threat halfAngle cooldown threat halfAngle cooldown threat wagnis2"
+        "cooldown threat halfAngle cooldown threat halfAngle cooldown threat wagnis2",
+        "lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_kniff",
+        "lightning_small2 * lightning_small2 lightning_small1 * lightning_small1 lightning_small0 * lightning_meister",
+        "lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_wagnis",
+        "water_small0 water_small1 water_small2 water_small0 water_small1 water_small2 water_small0 water_small1 water_kniff",
+        "water_small2 * water_small2 water_small1 * water_small1 water_small0 * water_meister",
+        "water_small1 water_small2 water_small0 water_small1 water_small2 water_small0 water_small1 water_small2 water_wagnis",
+        "thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_kniff",
+        "thorns_small2 * thorns_small2 thorns_small1 * thorns_small1 thorns_small0 * thorns_meister",
+        "thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_wagnis"
       ],
       "stats": [
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -208,6 +383,15 @@
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "healingPower armor healing armor healingPower armor healing armor healingPower",
+        "armor healing armor healingPower healingPower healing armor armor armor",
+        "healing armor healingPower armor healing armor healingPower armor healing",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "healingPower armor healing armor healingPower armor healing armor healingPower",
         "armor healing armor healingPower healingPower healing armor armor armor",
         "healing armor healingPower armor healing armor healingPower armor healing"
@@ -265,7 +449,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
                 {"op": "add", "stat": "charge.walk", "value": 0.35},
-                {"op": "trigger", "on": "warded", "effect": "burst", "vfx": "ground_crack", "damage": 8, "radius": 3.5, "slow": 0.3, "slowTime": 2}
+                {"op": "trigger", "on": "warded", "effect": "burst", "vfx": "ground_crack", "damage": 14, "radius": 3.5, "slow": 0.3, "slowTime": 2}
               ],
               "visual": {"ghosts": 1}
             },
@@ -294,7 +478,7 @@
               "priority": 130,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "echo", "life": 1.2, "radius": 6.5, "damage": 34, "stun": 1.0, "knockback": 1.5}}
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "echo", "life": 1.2, "radius": 6.5, "damage": 48, "stun": 1.0, "knockback": 1.5}}
               ],
               "animation": {"crouch": 0.06},
               "visual": {"ghosts": 1}
@@ -310,13 +494,13 @@
             {
               "id": "iron_bastion.ember.1",
               "name": "Gluthaut",
-              "text": "Wer deinen Schild trifft, brennt {trigger.burnTime} s lang mit {trigger.burn} Schaden je s. Die Druckwelle trifft mit 30 Schaden mehr.",
+              "text": "Wer deinen Schild trifft, brennt {trigger.burnTime} s lang mit {trigger.burn} Schaden je s. Die Druckwelle trifft mit 24 Schaden mehr.",
               "category": "status",
               "phase": "effect",
               "priority": 210,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
-                {"op": "add", "stat": "damage", "value": 30},
+                {"op": "add", "stat": "damage", "value": 24},
                 {"op": "trigger", "on": "warded", "effect": "ignite", "burn": 9, "burnTime": 4}
               ],
               "visual": {"embers": 1}
@@ -332,7 +516,7 @@
               "compatibility": {"overlap": "stack", "needs": ["guard"]},
               "operations": [
                 {"op": "add", "stat": "store.most", "value": 60},
-                {"op": "add", "stat": "dot", "value": 11},
+                {"op": "add", "stat": "dot", "value": 9},
                 {"op": "add", "stat": "dotTime", "value": 4}
               ],
               "visual": {"embers": 1}
@@ -347,7 +531,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "fire", "life": 5, "radius": 2.5, "tick": 0.5, "damage": 11, "burn": 9, "burnTime": 4, "growth": 2.5}}
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "fire", "life": 5, "radius": 2.5, "tick": 0.5, "damage": 8, "burn": 9, "burnTime": 4, "growth": 2.5}}
               ],
               "animation": {"crouch": 0.06},
               "visual": {"embers": 1}
@@ -381,7 +565,7 @@
               "priority": 320,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
-                {"op": "trigger", "on": "warded", "effect": "burst", "damage": 16, "amount": 0.6, "radius": 4.5},
+                {"op": "trigger", "on": "warded", "effect": "burst", "damage": 24, "amount": 0.6, "radius": 4.5},
                 {"op": "trigger", "on": "start", "effect": "bond", "amount": 0.4, "seconds": 6, "radius": 9}
               ],
               "visual": {"arcs": 1}
@@ -397,6 +581,155 @@
               "compatibility": {"overlap": "sequence"},
               "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "wall", "life": 6, "radius": 3, "ahead": 2.5}}],
               "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "lightning",
+          "name": "Blitz",
+          "text": "Lade Gegner auf: Zwei Geladene in Reichweite krachen zusammen. Du waehlst, welche zwei.",
+          "colour": [0.45, 0.72, 1.0],
+          "ranks": [
+            {
+              "id": "iron_bastion.lightning.1",
+              "name": "Spannungsschild",
+              "text": "Wer deinen Schild trifft, wird geladen, die Druckwelle laedt einen weiteren. Zwei Geladene im Abstand von hoechstens {trigger.radius} m krachen zusammen: je {trigger.damage} Schaden und kurz betaeubt. Die Ladung haelt {trigger.seconds} s.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack", "needs": ["guard"]},
+              "operations": [
+                {"op": "trigger", "on": "warded", "effect": "polarize", "damage": 30, "radius": 8, "seconds": 6},
+                {"op": "trigger", "on": "hit", "effect": "polarize", "damage": 30, "radius": 8, "seconds": 6, "limit": 1}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "iron_bastion.lightning.2",
+              "requires": "iron_bastion.lightning.1",
+              "name": "Blitzableiter",
+              "text": "Krachen Geladene zusammen, springt ein Blitz von dort auf {trigger.count} Gegner: je {trigger.damage} Schaden.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "clashed", "effect": "chain", "damage": 22, "count": 3, "radius": 8}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "iron_bastion.lightning.3",
+              "requires": "iron_bastion.lightning.2",
+              "name": "Gewitterfront",
+              "text": "Nach der Druckwelle werden die {trigger.count} naechsten Gegner geladen und krachen paarweise zusammen: je {trigger.damage} Schaden.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "polarize", "damage": 55, "radius": 9, "seconds": 6, "count": 6}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "water",
+          "name": "Wasser",
+          "text": "Ein Strom verbindet Gegner: Jeder direkte Treffer auf einen trifft auch die anderen. Schlag den, bei dem es sich lohnt.",
+          "colour": [0.18, 0.55, 0.95],
+          "ranks": [
+            {
+              "id": "iron_bastion.water.1",
+              "name": "Flutschild",
+              "text": "Beim Heben verbindet ein Strom die Gegner im Umkreis von {trigger.radius} m fuer {trigger.seconds} s. {trigger.amount%} % jedes direkten Treffers auf einen trifft auch die anderen.",
+              "category": "status",
+              "phase": "cast",
+              "priority": 510,
+              "compatibility": {"overlap": "stack", "needs": ["guard"]},
+              "operations": [
+                {"op": "trigger", "on": "start", "effect": "current", "radius": 7, "amount": 0.3, "seconds": 6}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "iron_bastion.water.2",
+              "requires": "iron_bastion.water.1",
+              "name": "Schutzflut",
+              "text": "Endet der Strom, gibt er dir und Verbuendeten im Umkreis von {trigger.radius} m bis zu {trigger.amount} Schild.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 520,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "undertow", "effect": "shield", "amount": 40, "radius": 8}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "iron_bastion.water.3",
+              "requires": "iron_bastion.water.2",
+              "name": "Springflut",
+              "text": "Endet der Strom, bricht eine Flut ueber die Verbundenen: bis zu {trigger.damage} Schaden im Umkreis von {trigger.radius} m, und Gegner fliegen {trigger.knockback} m weit.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 530,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "undertow", "effect": "burst", "damage": 90, "radius": 7, "knockback": 3}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "thorns",
+          "name": "Natur",
+          "text": "Dornen wachsen an dir, hoechstens 10, auch solange du den Schild hoeltst. Jeder Treffer gegen dich verbraucht eine und verletzt den Angreifer.",
+          "colour": [0.42, 0.85, 0.3],
+          "ranks": [
+            {
+              "id": "iron_bastion.thorns.1",
+              "name": "Dornenschild",
+              "text": "Beim Heben wachsen dir {trigger.count} Dornen, und solange du den Schild hoeltst, wachsen weitere. Wer dich trifft, verbraucht eine und nimmt {thorn} Schaden.",
+              "category": "resource",
+              "phase": "cast",
+              "priority": 610,
+              "compatibility": {"overlap": "stack", "needs": ["guard"]},
+              "operations": [
+                {"op": "add", "stat": "thorn", "value": 11},
+                {"op": "trigger", "on": "start", "effect": "thorns", "count": 2}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "iron_bastion.thorns.2",
+              "requires": "iron_bastion.thorns.1",
+              "name": "Widerhaken",
+              "text": "Wen eine Dorne sticht, der schlaegt {trigger.seconds} s lang {trigger.amount%} % schwaecher zu.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 620,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "thorn_struck", "effect": "weaken", "amount": 0.2, "seconds": 4}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "iron_bastion.thorns.3",
+              "requires": "iron_bastion.thorns.2",
+              "name": "Igelschlag",
+              "text": "Mit der Druckwelle schiessen alle Dornen hinaus: je Dorne {trigger.damage} Schaden im Umkreis von {trigger.radius} m. Halte den Schild lange, dann sind es viele.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 630,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "bristle", "damage": 11, "radius": 7}
+              ],
+              "visual": {"ghosts": 1}
             }
           ]
         }
@@ -419,7 +752,25 @@
         {"id": "kniff2", "name": "Eisenkniff: Heilig", "text": "+0,3 s laengerer Schutz, +1 Schild.", "add": {"guardTime": 0.3, "shield": 1.0}},
         {"id": "meister2", "name": "Meisterschaft: Heilig", "text": "+2 Schild, +1 % Schutz.", "add": {"shield": 2.0, "guard": 0.01}},
         {"id": "wagnis2", "name": "Schweres Tor", "text": "+4 Schild, -0,48 Schaden.", "add": {"shield": 4.0, "damage": -0.48}},
-        {"id": "kniff0", "name": "Eisenkniff: Seismisch", "text": "+0,28 m Radius fuer Verbuendete, +0,02 m Weg.", "add": {"allyRadius": 0.28, "distance": 0.024}}
+        {"id": "kniff0", "name": "Eisenkniff: Seismisch", "text": "+0,28 m Radius fuer Verbuendete, +0,02 m Weg.", "add": {"allyRadius": 0.28, "distance": 0.024}},
+        {"id": "lightning_small0", "name": "Schild-Zuckung", "text": "-0,3 s Abklingzeit.", "add": {"cooldown": -0.3}},
+        {"id": "lightning_small1", "name": "Schild-Spannung", "text": "+0,2 Schaden.", "add": {"damage": 0.2}},
+        {"id": "lightning_small2", "name": "Schild-Weite", "text": "+0,1 m Wirkungsradius.", "add": {"radius": 0.1}},
+        {"id": "lightning_kniff", "name": "Schildkniff: Blitz", "text": "-0,6 s Abklingzeit, +0,1 m Wirkungsradius.", "add": {"cooldown": -0.6, "radius": 0.1}},
+        {"id": "lightning_meister", "name": "Meisterschaft: Blitz", "text": "+0,4 Schaden, +0,2 m Wirkungsradius.", "add": {"damage": 0.4, "radius": 0.2}},
+        {"id": "lightning_wagnis", "name": "Geerdet: Schild", "text": "-1,2 s Abklingzeit, -0,48 Schaden.", "add": {"cooldown": -1.2, "damage": -0.48}},
+        {"id": "water_small0", "name": "Schild-Breite", "text": "+0,1 m Wirkungsradius.", "add": {"radius": 0.1}},
+        {"id": "water_small1", "name": "Schild-Stroemung", "text": "-0,3 s Abklingzeit.", "add": {"cooldown": -0.3}},
+        {"id": "water_small2", "name": "Schild-Druck", "text": "+0,2 Schaden.", "add": {"damage": 0.2}},
+        {"id": "water_kniff", "name": "Schildkniff: Wasser", "text": "+0,2 m Wirkungsradius, +0,2 Schaden.", "add": {"radius": 0.2, "damage": 0.2}},
+        {"id": "water_meister", "name": "Meisterschaft: Wasser", "text": "-0,6 s Abklingzeit, +0,4 Schaden.", "add": {"cooldown": -0.6, "damage": 0.4}},
+        {"id": "water_wagnis", "name": "Hochwasser: Schild", "text": "+0,4 m Wirkungsradius, -0,48 Schaden.", "add": {"radius": 0.4, "damage": -0.48}},
+        {"id": "thorns_small0", "name": "Schild-Spitze", "text": "+0,2 Schaden je Dorne.", "add": {"thorn": 0.2}},
+        {"id": "thorns_small1", "name": "Schild-Trotz", "text": "+0,07 Bedrohung.", "add": {"threat": 0.07}},
+        {"id": "thorns_small2", "name": "Schild-Staerke", "text": "+0,2 Schaden.", "add": {"damage": 0.2}},
+        {"id": "thorns_kniff", "name": "Schildkniff: Natur", "text": "+0,4 Schaden je Dorne, +0,2 Schaden.", "add": {"thorn": 0.4, "damage": 0.2}},
+        {"id": "thorns_meister", "name": "Meisterschaft: Natur", "text": "+0,14 Bedrohung, +0,4 Schaden.", "add": {"threat": 0.14, "damage": 0.4}},
+        {"id": "thorns_wagnis", "name": "Wildwuchs: Schild", "text": "+0,8 Schaden je Dorne, -0,48 Schaden.", "add": {"thorn": 0.8, "damage": -0.48}}
       ],
       "web": [
         "allyRadius cooldown distance allyRadius cooldown distance allyRadius cooldown kniff0",
@@ -430,7 +781,16 @@
         "radius damage knockback radius damage knockback radius damage wagnis1",
         "guardTime guard shield guardTime guard shield guardTime guard kniff2",
         "shield * shield guard * guard guardTime * meister2",
-        "guard shield guardTime guard shield guardTime guard shield wagnis2"
+        "guard shield guardTime guard shield guardTime guard shield wagnis2",
+        "lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_kniff",
+        "lightning_small2 * lightning_small2 lightning_small1 * lightning_small1 lightning_small0 * lightning_meister",
+        "lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_wagnis",
+        "water_small0 water_small1 water_small2 water_small0 water_small1 water_small2 water_small0 water_small1 water_kniff",
+        "water_small2 * water_small2 water_small1 * water_small1 water_small0 * water_meister",
+        "water_small1 water_small2 water_small0 water_small1 water_small2 water_small0 water_small1 water_small2 water_wagnis",
+        "thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_kniff",
+        "thorns_small2 * thorns_small2 thorns_small1 * thorns_small1 thorns_small0 * thorns_meister",
+        "thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_wagnis"
       ],
       "stats": [
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -439,6 +799,15 @@
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "healingPower armor healing armor healingPower armor healing armor healingPower",
+        "armor healing armor healingPower healingPower healing armor armor armor",
+        "healing armor healingPower armor healing armor healingPower armor healing",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "healingPower armor healing armor healingPower armor healing armor healingPower",
         "armor healing armor healingPower healingPower healing armor armor armor",
         "healing armor healingPower armor healing armor healingPower armor healing"
@@ -478,7 +847,7 @@
               "priority": 110,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {"op": "trigger", "on": "travel", "effect": "burst", "vfx": "ground_crack", "every": 2, "damage": 6, "radius": 3, "slow": 0.3, "slowTime": 2}
+                {"op": "trigger", "on": "travel", "effect": "burst", "vfx": "ground_crack", "every": 2, "damage": 9, "radius": 3, "slow": 0.3, "slowTime": 2}
               ],
               "visual": {"ghosts": 1}
             },
@@ -492,7 +861,7 @@
               "priority": 120,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 20, "radius": 7, "angle": 0.8, "knockback": 2.5}
+                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 32, "radius": 7, "angle": 0.8, "knockback": 2.5}
               ],
               "animation": {"reach": 0.2},
               "visual": {"ghosts": 1}
@@ -507,7 +876,7 @@
               "priority": 130,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {"op": "trigger", "on": "slammed", "effect": "burst", "damage": 16, "radius": 3, "stun": 0.5},
+                {"op": "trigger", "on": "slammed", "effect": "burst", "damage": 24, "radius": 3, "stun": 0.5},
                 {"op": "trigger", "on": "slammed", "effect": "refund", "seconds": 1, "limit": 4}
               ],
               "visual": {"ghosts": 1}
@@ -529,7 +898,7 @@
               "priority": 210,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "travel", "effect": "zone", "every": 1.6, "zone": {"kind": "fire", "life": 4, "radius": 1.5, "tick": 0.6, "damage": 8, "burn": 9, "burnTime": 4, "maxAlive": 10}}
+                {"op": "trigger", "on": "travel", "effect": "zone", "every": 1.6, "zone": {"kind": "fire", "life": 4, "radius": 1.5, "tick": 0.6, "damage": 6, "burn": 9, "burnTime": 4, "maxAlive": 10}}
               ],
               "visual": {"embers": 1}
             },
@@ -543,7 +912,7 @@
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {"op": "add", "stat": "dot", "value": 11},
+                {"op": "add", "stat": "dot", "value": 9},
                 {"op": "add", "stat": "dotTime", "value": 4},
                 {"op": "trigger", "on": "hit", "effect": "melt", "amount": 0.2, "seconds": 5}
               ],
@@ -559,7 +928,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 60, "radius": 7, "angle": 0.8, "burn": 9, "burnTime": 4}
+                {"op": "trigger", "on": "finale", "effect": "burst", "vfx": "ground_crack", "damage": 48, "radius": 7, "angle": 0.8, "burn": 9, "burnTime": 4}
               ],
               "animation": {"reach": 0.2},
               "visual": {"embers": 1}
@@ -610,6 +979,154 @@
               "visual": {"arcs": 1}
             }
           ]
+        },
+        {
+          "id": "lightning",
+          "name": "Blitz",
+          "text": "Lade Gegner auf: Zwei Geladene in Reichweite krachen zusammen. Du waehlst, welche zwei.",
+          "colour": [0.45, 0.72, 1.0],
+          "ranks": [
+            {
+              "id": "steam_charge.lightning.1",
+              "name": "Ladestoss",
+              "text": "Der erste Gerammte ist geladen. Zwei Geladene im Abstand von hoechstens {trigger.radius} m krachen zusammen: je {trigger.damage} Schaden und kurz betaeubt. Die Ladung haelt {trigger.seconds} s.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "polarize", "damage": 34, "radius": 8, "seconds": 6, "limit": 1}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "steam_charge.lightning.2",
+              "requires": "steam_charge.lightning.1",
+              "name": "Funkenlauf",
+              "text": "Jeder Zusammenprall verkuerzt die Abklingzeit um {trigger.seconds} s, hoechstens {trigger.limit}-mal je Ansturm.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "clashed", "effect": "refund", "seconds": 2, "limit": 3}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "steam_charge.lightning.3",
+              "requires": "steam_charge.lightning.2",
+              "name": "Blitzschneise",
+              "text": "Am Ziel werden die {trigger.count} naechsten Gegner geladen und krachen paarweise zusammen: je {trigger.damage} Schaden.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "polarize", "damage": 55, "radius": 9, "seconds": 6, "count": 6}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "water",
+          "name": "Wasser",
+          "text": "Ein Strom verbindet Gegner: Jeder direkte Treffer auf einen trifft auch die anderen. Schlag den, bei dem es sich lohnt.",
+          "colour": [0.18, 0.55, 0.95],
+          "ranks": [
+            {
+              "id": "steam_charge.water.1",
+              "name": "Wellenritt",
+              "text": "Wen du rammst, um den verbindet ein Strom die Gegner im Umkreis von {trigger.radius} m fuer {trigger.seconds} s. {trigger.amount%} % jedes direkten Treffers auf einen trifft auch die anderen.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 510,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "current", "radius": 6, "amount": 0.3, "seconds": 5, "limit": 1}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "steam_charge.water.2",
+              "requires": "steam_charge.water.1",
+              "name": "Gischt",
+              "text": "Endet der Strom, heilt er dich und Verbuendete im Umkreis von {trigger.radius} m um bis zu {trigger.heal}.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 520,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "undertow", "effect": "mend", "heal": 30, "radius": 8}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "steam_charge.water.3",
+              "requires": "steam_charge.water.2",
+              "name": "Brecher",
+              "text": "Endet der Strom, schlaegt ein Brecher auf die Verbundenen: bis zu {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.stun} s Betaeubung.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 530,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "undertow", "effect": "burst", "damage": 75, "radius": 6, "stun": 1.0}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "thorns",
+          "name": "Natur",
+          "text": "Dornen wachsen an dir, hoechstens 10, auch solange du den Schild hoeltst. Jeder Treffer gegen dich verbraucht eine und verletzt den Angreifer.",
+          "colour": [0.42, 0.85, 0.3],
+          "ranks": [
+            {
+              "id": "steam_charge.thorns.1",
+              "name": "Stachellauf",
+              "text": "Jeder Gerammte laesst dir eine Dorne wachsen, hoechstens {trigger.limit} je Ansturm. Wer dich trifft, verbraucht eine und nimmt {thorn} Schaden.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 610,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [
+                {"op": "add", "stat": "thorn", "value": 10},
+                {"op": "trigger", "on": "hit", "effect": "thorns", "count": 1, "limit": 4}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "steam_charge.thorns.2",
+              "requires": "steam_charge.thorns.1",
+              "name": "Zaehe Ranken",
+              "text": "Sticht eine Dorne zurueck, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.",
+              "category": "movement",
+              "phase": "effect",
+              "priority": 620,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "thorn_struck", "effect": "haste", "amount": 0.25, "seconds": 2}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "steam_charge.thorns.3",
+              "requires": "steam_charge.thorns.2",
+              "name": "Dornenschneise",
+              "text": "Unterwegs brechen Ranken aus dem Boden: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, und Gegner kommen kaum voran.",
+              "category": "geometry",
+              "phase": "travel",
+              "priority": 630,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "travel", "effect": "burst", "every": 2, "damage": 16, "radius": 3, "slow": 0.6, "slowTime": 2}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
         }
       ],
       "facets": [
@@ -630,7 +1147,25 @@
         {"id": "kniff2", "name": "Dampfkniff: Heilig", "text": "+0,1 s Betaeubung, +0,03 m Breite im Weg.", "add": {"stun": 0.1, "pathWidth": 0.031}},
         {"id": "meister2", "name": "Meisterschaft: Heilig", "text": "+0,06 m Breite im Weg, +0,2 m Rueckstoss.", "add": {"pathWidth": 0.062, "knockback": 0.2}},
         {"id": "wagnis2", "name": "Eisenschaedel", "text": "+0,12 m Breite im Weg, -1,36 Schaden.", "add": {"pathWidth": 0.12, "damage": -1.36}},
-        {"id": "kniff0", "name": "Dampfkniff: Seismisch", "text": "+1,6 Schaden beim Aufprall Geworfener, +0,07 m Weg.", "add": {"slam": 1.6, "distance": 0.071}}
+        {"id": "kniff0", "name": "Dampfkniff: Seismisch", "text": "+1,6 Schaden beim Aufprall Geworfener, +0,07 m Weg.", "add": {"slam": 1.6, "distance": 0.071}},
+        {"id": "lightning_small0", "name": "Sturm-Zuckung", "text": "-0,22 s Abklingzeit.", "add": {"cooldown": -0.22}},
+        {"id": "lightning_small1", "name": "Sturm-Spannung", "text": "+0,57 Schaden.", "add": {"damage": 0.57}},
+        {"id": "lightning_small2", "name": "Sturm-Weite", "text": "+0,064 m Wirkungsradius.", "add": {"radius": 0.064}},
+        {"id": "lightning_kniff", "name": "Sturmkniff: Blitz", "text": "-0,44 s Abklingzeit, +0,064 m Wirkungsradius.", "add": {"cooldown": -0.44, "radius": 0.064}},
+        {"id": "lightning_meister", "name": "Meisterschaft: Blitz", "text": "+1,14 Schaden, +0,128 m Wirkungsradius.", "add": {"damage": 1.14, "radius": 0.128}},
+        {"id": "lightning_wagnis", "name": "Geerdet: Sturm", "text": "-0,88 s Abklingzeit, -1,368 Schaden.", "add": {"cooldown": -0.88, "damage": -1.368}},
+        {"id": "water_small0", "name": "Sturm-Breite", "text": "+0,064 m Wirkungsradius.", "add": {"radius": 0.064}},
+        {"id": "water_small1", "name": "Sturm-Stroemung", "text": "-0,22 s Abklingzeit.", "add": {"cooldown": -0.22}},
+        {"id": "water_small2", "name": "Sturm-Druck", "text": "+0,57 Schaden.", "add": {"damage": 0.57}},
+        {"id": "water_kniff", "name": "Sturmkniff: Wasser", "text": "+0,128 m Wirkungsradius, +0,57 Schaden.", "add": {"radius": 0.128, "damage": 0.57}},
+        {"id": "water_meister", "name": "Meisterschaft: Wasser", "text": "-0,44 s Abklingzeit, +1,14 Schaden.", "add": {"cooldown": -0.44, "damage": 1.14}},
+        {"id": "water_wagnis", "name": "Hochwasser: Sturm", "text": "+0,256 m Wirkungsradius, -1,368 Schaden.", "add": {"radius": 0.256, "damage": -1.368}},
+        {"id": "thorns_small0", "name": "Sturm-Spitze", "text": "+0,2 Schaden je Dorne.", "add": {"thorn": 0.2}},
+        {"id": "thorns_small1", "name": "Sturm-Trotz", "text": "+0,07 Bedrohung.", "add": {"threat": 0.07}},
+        {"id": "thorns_small2", "name": "Sturm-Staerke", "text": "+0,57 Schaden.", "add": {"damage": 0.57}},
+        {"id": "thorns_kniff", "name": "Sturmkniff: Natur", "text": "+0,4 Schaden je Dorne, +0,57 Schaden.", "add": {"thorn": 0.4, "damage": 0.57}},
+        {"id": "thorns_meister", "name": "Meisterschaft: Natur", "text": "+0,14 Bedrohung, +1,14 Schaden.", "add": {"threat": 0.14, "damage": 1.14}},
+        {"id": "thorns_wagnis", "name": "Wildwuchs: Sturm", "text": "+0,8 Schaden je Dorne, -1,368 Schaden.", "add": {"thorn": 0.8, "damage": -1.368}}
       ],
       "web": [
         "guardTime cooldown distance guardTime cooldown distance guardTime cooldown kniff0",
@@ -641,7 +1176,16 @@
         "radius damage dot_dotTime radius damage dot_dotTime radius damage wagnis1",
         "stun knockback pathWidth stun knockback pathWidth stun knockback kniff2",
         "pathWidth * pathWidth knockback * knockback stun * meister2",
-        "knockback pathWidth stun knockback pathWidth stun knockback pathWidth wagnis2"
+        "knockback pathWidth stun knockback pathWidth stun knockback pathWidth wagnis2",
+        "lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_kniff",
+        "lightning_small2 * lightning_small2 lightning_small1 * lightning_small1 lightning_small0 * lightning_meister",
+        "lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_wagnis",
+        "water_small0 water_small1 water_small2 water_small0 water_small1 water_small2 water_small0 water_small1 water_kniff",
+        "water_small2 * water_small2 water_small1 * water_small1 water_small0 * water_meister",
+        "water_small1 water_small2 water_small0 water_small1 water_small2 water_small0 water_small1 water_small2 water_wagnis",
+        "thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_kniff",
+        "thorns_small2 * thorns_small2 thorns_small1 * thorns_small1 thorns_small0 * thorns_meister",
+        "thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_wagnis"
       ],
       "stats": [
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -650,6 +1194,15 @@
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "healingPower armor healing armor healingPower armor healing armor healingPower",
+        "armor healing armor healingPower healingPower healing armor armor armor",
+        "healing armor healingPower armor healing armor healingPower armor healing",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "healingPower armor healing armor healingPower armor healing armor healingPower",
         "armor healing armor healingPower healingPower healing armor armor armor",
         "healing armor healingPower armor healing armor healingPower armor healing"
@@ -741,7 +1294,7 @@
               "priority": 210,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "fire", "life": 5, "radius": 3, "tick": 0.5, "damage": 11, "burn": 9, "burnTime": 4, "growth": 1.5}}
+                {"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "fire", "life": 5, "radius": 3, "tick": 0.5, "damage": 8, "burn": 9, "burnTime": 4, "growth": 1.5}}
               ],
               "visual": {"embers": 1}
             },
@@ -755,7 +1308,7 @@
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["strike"]},
               "operations": [
-                {"op": "trigger", "on": "kill", "effect": "burst", "vfx": "ground_crack", "depth": 1, "damage": 48, "radius": 3.5, "burn": 9, "burnTime": 4}
+                {"op": "trigger", "on": "kill", "effect": "burst", "vfx": "ground_crack", "depth": 1, "damage": 38, "radius": 3.5, "burn": 9, "burnTime": 4}
               ],
               "visual": {"embers": 1}
             },
@@ -769,7 +1322,7 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence"},
               "operations": [
-                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "rift", "life": 4, "radius": 7, "tick": 0.6, "damage": 102, "fuse": 1.6, "fuel": 14, "burn": 9, "burnTime": 4}}
+                {"op": "trigger", "on": "finale", "effect": "zone", "zone": {"kind": "rift", "life": 4, "radius": 7, "tick": 0.6, "damage": 80, "fuse": 1.6, "fuel": 11, "burn": 9, "burnTime": 4}}
               ],
               "animation": {"crouch": 0.08},
               "visual": {"embers": 1}
@@ -823,6 +1376,154 @@
               "visual": {"arcs": 1}
             }
           ]
+        },
+        {
+          "id": "lightning",
+          "name": "Blitz",
+          "text": "Lade Gegner auf: Zwei Geladene in Reichweite krachen zusammen. Du waehlst, welche zwei.",
+          "colour": [0.45, 0.72, 1.0],
+          "ranks": [
+            {
+              "id": "seismic_hammer.lightning.1",
+              "name": "Donnerhammer",
+              "text": "Das Beben laedt einen Gegner auf. Zwei Geladene im Abstand von hoechstens {trigger.radius} m krachen zusammen: je {trigger.damage} Schaden und kurz betaeubt. Die Ladung haelt {trigger.seconds} s.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 410,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [
+                {"op": "trigger", "on": "hit", "effect": "polarize", "damage": 36, "radius": 8, "seconds": 6, "limit": 1}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "seismic_hammer.lightning.2",
+              "requires": "seismic_hammer.lightning.1",
+              "name": "Donnerrollen",
+              "text": "Krachen Geladene zusammen, donnert es: {trigger.damage} Schaden und {trigger.stun} s Betaeubung im Umkreis von {trigger.radius} m.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "clashed", "effect": "burst", "damage": 34, "radius": 4, "stun": 0.6}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "seismic_hammer.lightning.3",
+              "requires": "seismic_hammer.lightning.2",
+              "name": "Himmelszorn",
+              "text": "Vor dem Sprung werden die {trigger.count} naechsten Gegner geladen und krachen paarweise zusammen: je {trigger.damage} Schaden. So liegen sie unter deinem Hammer.",
+              "category": "geometry",
+              "phase": "cast",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "start", "effect": "polarize", "damage": 55, "radius": 10, "seconds": 6, "count": 6}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "water",
+          "name": "Wasser",
+          "text": "Ein Strom verbindet Gegner: Jeder direkte Treffer auf einen trifft auch die anderen. Schlag den, bei dem es sich lohnt.",
+          "colour": [0.18, 0.55, 0.95],
+          "ranks": [
+            {
+              "id": "seismic_hammer.water.1",
+              "name": "Flutruf",
+              "text": "Vor dem Sprung verbindet ein Strom die Gegner im Umkreis von {trigger.radius} m fuer {trigger.seconds} s. {trigger.amount%} % jedes direkten Treffers auf einen trifft auch die anderen.",
+              "category": "status",
+              "phase": "cast",
+              "priority": 510,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "start", "effect": "current", "radius": 9, "amount": 0.35, "seconds": 5}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "seismic_hammer.water.2",
+              "requires": "seismic_hammer.water.1",
+              "name": "Unterstroemung",
+              "text": "Endet der Strom, zieht er Gegner aus {trigger.radius} m bis zu {trigger.amount} m zusammen.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 520,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "undertow", "effect": "pull", "radius": 9, "amount": 5}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "seismic_hammer.water.3",
+              "requires": "seismic_hammer.water.2",
+              "name": "Sturmflut",
+              "text": "Endet der Strom, stuerzt eine Flut herab: bis zu {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 530,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "undertow", "effect": "burst", "damage": 120, "radius": 8}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "thorns",
+          "name": "Natur",
+          "text": "Dornen wachsen an dir, hoechstens 10, auch solange du den Schild hoeltst. Jeder Treffer gegen dich verbraucht eine und verletzt den Angreifer.",
+          "colour": [0.42, 0.85, 0.3],
+          "ranks": [
+            {
+              "id": "seismic_hammer.thorns.1",
+              "name": "Wurzelbeben",
+              "text": "Der Einschlag laesst dir {trigger.count} Dornen wachsen. Wer dich trifft, verbraucht eine und nimmt {thorn} Schaden.",
+              "category": "resource",
+              "phase": "effect",
+              "priority": 610,
+              "compatibility": {"overlap": "stack", "needs": ["strike"]},
+              "operations": [
+                {"op": "add", "stat": "thorn", "value": 11},
+                {"op": "trigger", "on": "effect", "effect": "thorns", "count": 4}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "seismic_hammer.thorns.2",
+              "requires": "seismic_hammer.thorns.1",
+              "name": "Rankengriff",
+              "text": "Sticht eine Dorne zurueck, greifen Wurzeln zu: {trigger.damage} Schaden im Umkreis von {trigger.radius} m, und Gegner kommen kaum voran.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 620,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "thorn_struck", "effect": "burst", "damage": 20, "radius": 3, "slow": 0.7, "slowTime": 2}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "seismic_hammer.thorns.3",
+              "requires": "seismic_hammer.thorns.2",
+              "name": "Dornenwald",
+              "text": "Nach dem Beben schiessen alle Dornen als Wald aus dem Boden: je Dorne {trigger.damage} Schaden im Umkreis von {trigger.radius} m.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 630,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "finale", "effect": "bristle", "damage": 13, "radius": 8}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
         }
       ],
       "facets": [
@@ -843,7 +1544,25 @@
         {"id": "kniff2", "name": "Bebenkniff: Heilig", "text": "+0,72 s laenger verlangsamt, +0,02 s Betaeubung.", "add": {"slowTime": 0.72, "stun": 0.024}},
         {"id": "meister2", "name": "Meisterschaft: Heilig", "text": "+0,05 s Betaeubung, +3,3 % Verlangsamung.", "add": {"stun": 0.048, "slow": 0.033}},
         {"id": "wagnis2", "name": "Tiefer Stein", "text": "+0,1 s Betaeubung, -2,4 Schaden.", "add": {"stun": 0.095, "damage": -2.4}},
-        {"id": "kniff0", "name": "Bebenkniff: Seismisch", "text": "+0,24 Bedrohung, +0,03 m Weg.", "add": {"threat": 0.24, "distance": 0.03}}
+        {"id": "kniff0", "name": "Bebenkniff: Seismisch", "text": "+0,24 Bedrohung, +0,03 m Weg.", "add": {"threat": 0.24, "distance": 0.03}},
+        {"id": "lightning_small0", "name": "Fall-Zuckung", "text": "-0,38 s Abklingzeit.", "add": {"cooldown": -0.38}},
+        {"id": "lightning_small1", "name": "Fall-Spannung", "text": "+1 Schaden.", "add": {"damage": 1.0}},
+        {"id": "lightning_small2", "name": "Fall-Weite", "text": "+0,12 m Wirkungsradius.", "add": {"radius": 0.12}},
+        {"id": "lightning_kniff", "name": "Fallkniff: Blitz", "text": "-0,76 s Abklingzeit, +0,12 m Wirkungsradius.", "add": {"cooldown": -0.76, "radius": 0.12}},
+        {"id": "lightning_meister", "name": "Meisterschaft: Blitz", "text": "+2 Schaden, +0,24 m Wirkungsradius.", "add": {"damage": 2.0, "radius": 0.24}},
+        {"id": "lightning_wagnis", "name": "Geerdet: Fall", "text": "-1,52 s Abklingzeit, -2,4 Schaden.", "add": {"cooldown": -1.52, "damage": -2.4}},
+        {"id": "water_small0", "name": "Fall-Breite", "text": "+0,12 m Wirkungsradius.", "add": {"radius": 0.12}},
+        {"id": "water_small1", "name": "Fall-Stroemung", "text": "-0,38 s Abklingzeit.", "add": {"cooldown": -0.38}},
+        {"id": "water_small2", "name": "Fall-Druck", "text": "+1 Schaden.", "add": {"damage": 1.0}},
+        {"id": "water_kniff", "name": "Fallkniff: Wasser", "text": "+0,24 m Wirkungsradius, +1 Schaden.", "add": {"radius": 0.24, "damage": 1.0}},
+        {"id": "water_meister", "name": "Meisterschaft: Wasser", "text": "-0,76 s Abklingzeit, +2 Schaden.", "add": {"cooldown": -0.76, "damage": 2.0}},
+        {"id": "water_wagnis", "name": "Hochwasser: Fall", "text": "+0,48 m Wirkungsradius, -2,4 Schaden.", "add": {"radius": 0.48, "damage": -2.4}},
+        {"id": "thorns_small0", "name": "Fall-Spitze", "text": "+0,2 Schaden je Dorne.", "add": {"thorn": 0.2}},
+        {"id": "thorns_small1", "name": "Fall-Trotz", "text": "+0,07 Bedrohung.", "add": {"threat": 0.07}},
+        {"id": "thorns_small2", "name": "Fall-Staerke", "text": "+1 Schaden.", "add": {"damage": 1.0}},
+        {"id": "thorns_kniff", "name": "Fallkniff: Natur", "text": "+0,4 Schaden je Dorne, +1 Schaden.", "add": {"thorn": 0.4, "damage": 1.0}},
+        {"id": "thorns_meister", "name": "Meisterschaft: Natur", "text": "+0,14 Bedrohung, +2 Schaden.", "add": {"threat": 0.14, "damage": 2.0}},
+        {"id": "thorns_wagnis", "name": "Wildwuchs: Fall", "text": "+0,8 Schaden je Dorne, -2,4 Schaden.", "add": {"thorn": 0.8, "damage": -2.4}}
       ],
       "web": [
         "threat cooldown distance threat cooldown distance threat cooldown kniff0",
@@ -854,7 +1573,16 @@
         "radius damage knockback radius damage knockback radius damage wagnis1",
         "slowTime slow stun slowTime slow stun slowTime slow kniff2",
         "stun * stun slow * slow slowTime * meister2",
-        "slow stun slowTime slow stun slowTime slow stun wagnis2"
+        "slow stun slowTime slow stun slowTime slow stun wagnis2",
+        "lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_kniff",
+        "lightning_small2 * lightning_small2 lightning_small1 * lightning_small1 lightning_small0 * lightning_meister",
+        "lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_wagnis",
+        "water_small0 water_small1 water_small2 water_small0 water_small1 water_small2 water_small0 water_small1 water_kniff",
+        "water_small2 * water_small2 water_small1 * water_small1 water_small0 * water_meister",
+        "water_small1 water_small2 water_small0 water_small1 water_small2 water_small0 water_small1 water_small2 water_wagnis",
+        "thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_kniff",
+        "thorns_small2 * thorns_small2 thorns_small1 * thorns_small1 thorns_small0 * thorns_meister",
+        "thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_wagnis"
       ],
       "stats": [
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -863,6 +1591,15 @@
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "healingPower armor healing armor healingPower armor healing armor healingPower",
+        "armor healing armor healingPower healingPower healing armor armor armor",
+        "healing armor healingPower armor healing armor healingPower armor healing",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "healingPower armor healing armor healingPower armor healing armor healingPower",
         "armor healing armor healingPower healingPower healing armor armor armor",
         "healing armor healingPower armor healing armor healingPower armor healing"
@@ -903,7 +1640,7 @@
               "phase": "aftermath",
               "priority": 110,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
-              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "burst", "damage": 4, "radius": 6, "slow": 0.3, "slowTime": 1}],
+              "operations": [{"op": "trigger", "on": "zone_tick", "effect": "burst", "damage": 8, "radius": 6, "slow": 0.3, "slowTime": 1}],
               "visual": {"ghosts": 1}
             },
             {
@@ -917,7 +1654,7 @@
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
                 {"op": "add", "stat": "slam", "value": 16},
-                {"op": "trigger", "on": "warded", "effect": "burst", "vfx": "ground_crack", "damage": 8, "radius": 3, "knockback": 3}
+                {"op": "trigger", "on": "warded", "effect": "burst", "vfx": "ground_crack", "damage": 14, "radius": 3, "knockback": 3}
               ],
               "visual": {"ghosts": 1}
             },
@@ -931,7 +1668,7 @@
               "priority": 130,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [
-                {"op": "trigger", "on": "zone_end", "effect": "burst", "vfx": "ground_crack", "damage": 60, "radius": 9, "stun": 1.5, "knockback": 2}
+                {"op": "trigger", "on": "zone_end", "effect": "burst", "vfx": "ground_crack", "damage": 80, "radius": 9, "stun": 1.5, "knockback": 2}
               ],
               "visual": {"ghosts": 1}
             }
@@ -952,8 +1689,8 @@
               "priority": 210,
               "compatibility": {"overlap": "stack", "needs": ["zone"]},
               "operations": [
-                {"op": "add", "stat": "zone.damage", "value": 10},
-                {"op": "add", "stat": "zone.burn", "value": 11},
+                {"op": "add", "stat": "zone.damage", "value": 7},
+                {"op": "add", "stat": "zone.burn", "value": 9},
                 {"op": "add", "stat": "zone.burnTime", "value": 4}
               ],
               "visual": {"embers": 1}
@@ -968,7 +1705,7 @@
               "priority": 220,
               "compatibility": {"overlap": "sequence", "needs": ["guard"]},
               "operations": [
-                {"op": "trigger", "on": "warded", "effect": "burst", "damage": 34, "radius": 3.5, "burn": 9, "burnTime": 4}
+                {"op": "trigger", "on": "warded", "effect": "burst", "damage": 26, "radius": 3.5, "burn": 9, "burnTime": 4}
               ],
               "visual": {"embers": 1}
             },
@@ -982,8 +1719,8 @@
               "priority": 230,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [
-                {"op": "trigger", "on": "zone_end", "effect": "overheat", "damage": 84, "seconds": 1.5, "radius": 9},
-                {"op": "trigger", "on": "overheated", "effect": "burst", "damage": 36, "radius": 3, "burn": 9, "burnTime": 4}
+                {"op": "trigger", "on": "zone_end", "effect": "overheat", "damage": 66, "seconds": 1.5, "radius": 9},
+                {"op": "trigger", "on": "overheated", "effect": "burst", "damage": 28, "radius": 3, "burn": 9, "burnTime": 4}
               ],
               "visual": {"embers": 1}
             }
@@ -1004,7 +1741,7 @@
               "priority": 310,
               "compatibility": {"overlap": "sequence", "needs": ["zone"]},
               "operations": [
-                {"op": "trigger", "on": "warded", "effect": "burst", "damage": 16, "amount": 0.6, "radius": 5},
+                {"op": "trigger", "on": "warded", "effect": "burst", "damage": 24, "amount": 0.6, "radius": 5},
                 {"op": "trigger", "on": "zone_tick", "effect": "mend", "heal": 2.5, "radius": 7}
               ],
               "visual": {"arcs": 1}
@@ -1034,6 +1771,155 @@
               "visual": {"arcs": 1}
             }
           ]
+        },
+        {
+          "id": "lightning",
+          "name": "Blitz",
+          "text": "Lade Gegner auf: Zwei Geladene in Reichweite krachen zusammen. Du waehlst, welche zwei.",
+          "colour": [0.45, 0.72, 1.0],
+          "ranks": [
+            {
+              "id": "fortress_protocol.lightning.1",
+              "name": "Gewitterwacht",
+              "text": "Wer dich trifft, wird geladen, und die Aura laedt bis zu {trigger.limit} weitere Gegner. Zwei Geladene im Abstand von hoechstens {trigger.radius} m krachen zusammen: je {trigger.damage} Schaden und kurz betaeubt. Die Ladung haelt {trigger.seconds} s.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 410,
+              "compatibility": {"overlap": "stack", "needs": ["zone"]},
+              "operations": [
+                {"op": "trigger", "on": "warded", "effect": "polarize", "damage": 30, "radius": 8, "seconds": 6},
+                {"op": "trigger", "on": "zone_tick", "effect": "polarize", "damage": 30, "radius": 8, "seconds": 6, "limit": 6}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "fortress_protocol.lightning.2",
+              "requires": "fortress_protocol.lightning.1",
+              "name": "Entladung",
+              "text": "Krachen Geladene zusammen, springt ein Blitz von dort auf {trigger.count} Gegner: je {trigger.damage} Schaden.",
+              "category": "secondary",
+              "phase": "effect",
+              "priority": 420,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "clashed", "effect": "chain", "damage": 26, "count": 4, "radius": 9}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "fortress_protocol.lightning.3",
+              "requires": "fortress_protocol.lightning.2",
+              "name": "Herz des Sturms",
+              "text": "Endet die Aura, werden die {trigger.count} naechsten Gegner geladen und krachen paarweise zusammen: je {trigger.damage} Schaden.",
+              "category": "geometry",
+              "phase": "aftermath",
+              "priority": 430,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [
+                {"op": "trigger", "on": "zone_end", "effect": "polarize", "damage": 90, "radius": 12, "seconds": 6, "count": 10}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "water",
+          "name": "Wasser",
+          "text": "Ein Strom verbindet Gegner: Jeder direkte Treffer auf einen trifft auch die anderen. Schlag den, bei dem es sich lohnt.",
+          "colour": [0.18, 0.55, 0.95],
+          "ranks": [
+            {
+              "id": "fortress_protocol.water.1",
+              "name": "Ringflut",
+              "text": "Ein Strom verbindet die Gegner im Umkreis von {trigger.radius} m fuer {trigger.seconds} s. {trigger.amount%} % jedes direkten Treffers auf einen trifft auch die anderen.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 510,
+              "compatibility": {"overlap": "stack"},
+              "operations": [
+                {"op": "trigger", "on": "effect", "effect": "current", "radius": 10, "amount": 0.3, "seconds": 8}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "fortress_protocol.water.2",
+              "requires": "fortress_protocol.water.1",
+              "name": "Gezeitenkraft",
+              "text": "Endet der Strom, machen du und Verbuendete im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.",
+              "category": "status",
+              "phase": "aftermath",
+              "priority": 520,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "undertow", "effect": "empower", "amount": 0.2, "seconds": 6, "radius": 9}
+              ],
+              "visual": {"arcs": 1}
+            },
+            {
+              "id": "fortress_protocol.water.3",
+              "requires": "fortress_protocol.water.2",
+              "name": "Weltenflut",
+              "text": "Endet der Strom, bricht eine Flutwelle herein: bis zu {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.stun} s Betaeubung.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 530,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "undertow", "effect": "burst", "damage": 130, "radius": 10, "stun": 1.2}
+              ],
+              "visual": {"arcs": 1}
+            }
+          ]
+        },
+        {
+          "id": "thorns",
+          "name": "Natur",
+          "text": "Dornen wachsen an dir, hoechstens 10, auch solange du den Schild hoeltst. Jeder Treffer gegen dich verbraucht eine und verletzt den Angreifer.",
+          "colour": [0.42, 0.85, 0.3],
+          "ranks": [
+            {
+              "id": "fortress_protocol.thorns.1",
+              "name": "Dornenkrone",
+              "text": "In der Aura wachsen dir bis zu {trigger.limit} Dornen. Wer dich trifft, verbraucht eine und nimmt {thorn} Schaden.",
+              "category": "resource",
+              "phase": "aftermath",
+              "priority": 610,
+              "compatibility": {"overlap": "stack", "needs": ["zone"]},
+              "operations": [
+                {"op": "add", "stat": "thorn", "value": 10},
+                {"op": "trigger", "on": "zone_tick", "effect": "thorns", "count": 1, "limit": 8}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "fortress_protocol.thorns.2",
+              "requires": "fortress_protocol.thorns.1",
+              "name": "Lebenssaft",
+              "text": "Sticht eine Dorne zurueck, heilt das dich und Verbuendete im Umkreis von {trigger.radius} m um {trigger.heal}.",
+              "category": "status",
+              "phase": "effect",
+              "priority": 620,
+              "compatibility": {"overlap": "sequence"},
+              "operations": [
+                {"op": "trigger", "on": "thorn_struck", "effect": "mend", "heal": 4, "radius": 7}
+              ],
+              "visual": {"ghosts": 1}
+            },
+            {
+              "id": "fortress_protocol.thorns.3",
+              "requires": "fortress_protocol.thorns.2",
+              "name": "Dornensturm",
+              "text": "Endet die Aura, schiessen alle Dornen hinaus: je Dorne {trigger.damage} Schaden im Umkreis von {trigger.radius} m. Spar sie dir dafuer auf.",
+              "category": "secondary",
+              "phase": "aftermath",
+              "priority": 630,
+              "compatibility": {"overlap": "sequence", "needs": ["zone"]},
+              "operations": [
+                {"op": "trigger", "on": "zone_end", "effect": "bristle", "damage": 16, "radius": 10}
+              ],
+              "visual": {"ghosts": 1}
+            }
+          ]
         }
       ],
       "facets": [
@@ -1054,7 +1940,25 @@
         {"id": "kniff2", "name": "Bollwerkkniff: Heilig", "text": "+1 s laengere Dauer, +1,5 Schild.", "add": {"zone.life": 1.0, "shield": 1.5}},
         {"id": "meister2", "name": "Meisterschaft: Heilig", "text": "+3 Schild, +1 s laengerer Schutz.", "add": {"shield": 3.0, "guardTime": 1.0}},
         {"id": "wagnis2", "name": "Versiegelte Tore", "text": "+6 Schild, -0,96 Schaden.", "add": {"shield": 6.0, "damage": -0.96}},
-        {"id": "kniff0", "name": "Bollwerkkniff: Seismisch", "text": "-1,6 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -1.6, "distance": 0.024}}
+        {"id": "kniff0", "name": "Bollwerkkniff: Seismisch", "text": "-1,6 s Abklingzeit, +0,02 m Weg.", "add": {"cooldown": -1.6, "distance": 0.024}},
+        {"id": "lightning_small0", "name": "Festung-Zuckung", "text": "-0,8 s Abklingzeit.", "add": {"cooldown": -0.8}},
+        {"id": "lightning_small1", "name": "Festung-Spannung", "text": "+0,4 Schaden.", "add": {"damage": 0.4}},
+        {"id": "lightning_small2", "name": "Festung-Weite", "text": "+0,2 m Wirkungsradius.", "add": {"radius": 0.2}},
+        {"id": "lightning_kniff", "name": "Festungkniff: Blitz", "text": "-1,6 s Abklingzeit, +0,2 m Wirkungsradius.", "add": {"cooldown": -1.6, "radius": 0.2}},
+        {"id": "lightning_meister", "name": "Meisterschaft: Blitz", "text": "+0,8 Schaden, +0,4 m Wirkungsradius.", "add": {"damage": 0.8, "radius": 0.4}},
+        {"id": "lightning_wagnis", "name": "Geerdet: Festung", "text": "-3,2 s Abklingzeit, -0,96 Schaden.", "add": {"cooldown": -3.2, "damage": -0.96}},
+        {"id": "water_small0", "name": "Festung-Breite", "text": "+0,2 m Wirkungsradius.", "add": {"radius": 0.2}},
+        {"id": "water_small1", "name": "Festung-Stroemung", "text": "-0,8 s Abklingzeit.", "add": {"cooldown": -0.8}},
+        {"id": "water_small2", "name": "Festung-Druck", "text": "+0,4 Schaden.", "add": {"damage": 0.4}},
+        {"id": "water_kniff", "name": "Festungkniff: Wasser", "text": "+0,4 m Wirkungsradius, +0,4 Schaden.", "add": {"radius": 0.4, "damage": 0.4}},
+        {"id": "water_meister", "name": "Meisterschaft: Wasser", "text": "-1,6 s Abklingzeit, +0,8 Schaden.", "add": {"cooldown": -1.6, "damage": 0.8}},
+        {"id": "water_wagnis", "name": "Hochwasser: Festung", "text": "+0,8 m Wirkungsradius, -0,96 Schaden.", "add": {"radius": 0.8, "damage": -0.96}},
+        {"id": "thorns_small0", "name": "Festung-Spitze", "text": "+0,2 Schaden je Dorne.", "add": {"thorn": 0.2}},
+        {"id": "thorns_small1", "name": "Festung-Trotz", "text": "+0,07 Bedrohung.", "add": {"threat": 0.07}},
+        {"id": "thorns_small2", "name": "Festung-Staerke", "text": "+0,4 Schaden.", "add": {"damage": 0.4}},
+        {"id": "thorns_kniff", "name": "Festungkniff: Natur", "text": "+0,4 Schaden je Dorne, +0,4 Schaden.", "add": {"thorn": 0.4, "damage": 0.4}},
+        {"id": "thorns_meister", "name": "Meisterschaft: Natur", "text": "+0,14 Bedrohung, +0,8 Schaden.", "add": {"threat": 0.14, "damage": 0.8}},
+        {"id": "thorns_wagnis", "name": "Wildwuchs: Festung", "text": "+0,8 Schaden je Dorne, -0,96 Schaden.", "add": {"thorn": 0.8, "damage": -0.96}}
       ],
       "web": [
         "cooldown allyRadius distance cooldown allyRadius distance cooldown allyRadius kniff0",
@@ -1065,7 +1969,16 @@
         "radius damage zone_radius radius damage zone_radius radius damage wagnis1",
         "zone_life guardTime shield zone_life guardTime shield zone_life guardTime kniff2",
         "shield * shield guardTime * guardTime zone_life * meister2",
-        "guardTime shield zone_life guardTime shield zone_life guardTime shield wagnis2"
+        "guardTime shield zone_life guardTime shield zone_life guardTime shield wagnis2",
+        "lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_kniff",
+        "lightning_small2 * lightning_small2 lightning_small1 * lightning_small1 lightning_small0 * lightning_meister",
+        "lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_small0 lightning_small1 lightning_small2 lightning_wagnis",
+        "water_small0 water_small1 water_small2 water_small0 water_small1 water_small2 water_small0 water_small1 water_kniff",
+        "water_small2 * water_small2 water_small1 * water_small1 water_small0 * water_meister",
+        "water_small1 water_small2 water_small0 water_small1 water_small2 water_small0 water_small1 water_small2 water_wagnis",
+        "thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_kniff",
+        "thorns_small2 * thorns_small2 thorns_small1 * thorns_small1 thorns_small0 * thorns_meister",
+        "thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_small0 thorns_small1 thorns_small2 thorns_wagnis"
       ],
       "stats": [
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -1074,6 +1987,15 @@
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "healingPower armor healing armor healingPower armor healing armor healingPower",
+        "armor healing armor healingPower healingPower healing armor armor armor",
+        "healing armor healingPower armor healing armor healingPower armor healing",
+        "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
+        "critChance critChance attack critChance critDamage attack critChance attack attack",
+        "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "speed recovery speed recovery speed recovery speed recovery speed",
+        "recovery speed recovery speed recovery speed recovery speed recovery",
         "healingPower armor healing armor healingPower armor healing armor healingPower",
         "armor healing armor healingPower healingPower healing armor armor armor",
         "healing armor healingPower armor healing armor healingPower armor healing"

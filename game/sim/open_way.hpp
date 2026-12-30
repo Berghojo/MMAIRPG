@@ -45,7 +45,7 @@ private:
         bool operator<(const Open& o) const { return estimate != o.estimate ? estimate > o.estimate : node > o.node; }
     };
     mm::Vec2 place(const Visited& v) const;
-    void visit(Visited next);
+    void visit(const Visited& next);
     void leapFrom(const mm::MeshCollisionBvh& world, int current, const std::array<int, 2>& step);
 
     OpenWayLimits limits_;

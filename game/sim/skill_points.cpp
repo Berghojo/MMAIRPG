@@ -51,7 +51,7 @@ int SkillPointManager::nodeCost(int node) const {
     return notable ? b.notableCost : b.minorCost;
 }
 
-int SkillPointManager::cost(AbilityBuild build) const {
+int SkillPointManager::cost(const AbilityBuild& build) const {
     int points = 0;
     for (int n = 0; n < EVOLUTION_NODES; ++n)
         if (build.has(n)) points += nodeCost(n);
@@ -114,7 +114,7 @@ EvolutionAnswer SkillPointManager::check(const EvolutionProgress& progress, cons
         if (build.invested() == 0) return EvolutionAnswer::NothingToReset;
         return coins >= resetCost() ? EvolutionAnswer::Granted : EvolutionAnswer::NoMoney;
     }
-    if (q.kind != EvolutionRequest::Kind::Invest || q.node >= EVOLUTION_NODES) return EvolutionAnswer::UnknownNode;
+    if (q.kind != EvolutionRequest::Kind::Invest || q.node >= a->nodeCount()) return EvolutionAnswer::UnknownNode;
     if (build.has(q.node)) return EvolutionAnswer::AlreadyOwned;
     if (!a->opens(build, q.node)) return EvolutionAnswer::MissingRank;
     return available(progress, q.cls, level) >= nodeCost(q.node) ? EvolutionAnswer::Granted : EvolutionAnswer::NoPoints;

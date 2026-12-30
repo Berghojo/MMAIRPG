@@ -313,18 +313,18 @@ vec3 styleRim(vec3 N, vec3 wp) {
   return style.rimColour * (style.rim * fresnel * g_styleRimMask * light);
 }
 
-const int STANDING_CALM = 1, STANDING_HERO = 2, STANDING_FOE = 3;
-const vec3 HERO_RIM = vec3(1.0, 0.84, 0.58), FOE_RIM = vec3(1.0, 0.36, 0.20);
+const int STANDING_CALM = 1, STANDING_HERO = 2, STANDING_FOE = 3, STANDING_OWN = 4;
+const vec3 OWN_RIM = vec3(1.9, 1.72, 1.3), FOE_RIM = vec3(1.0, 0.36, 0.20);
 const float DUSK_RIM = 0.16, NIGHT_RIM_NEAR = 0.95;
 const float CALM_GREY_SHARE = 0.30, CALM_LEVEL = 0.86;
 vec3 figureRim(int standing, vec3 N, vec3 wp) {
-  if (standing < STANDING_HERO || playtestLighting() || u_weather.w > 0.5) return vec3(0.0);
+  if (standing < STANDING_FOE || playtestLighting() || u_weather.w > 0.5) return vec3(0.0);
   vec3 toCamera = u_camPos.xyz - wp;
   float distance = length(toCamera);
   float grazing = 1.0 - clamp(dot(N, toCamera / distance), 0.0, 1.0);
-  float band = smoothstep(0.52, 0.90, grazing) * (0.45 + 0.55 * smoothstep(-0.4, 0.6, N.y));
+  float band = smoothstep(standing == STANDING_OWN ? 0.48 : 0.52, standing == STANDING_OWN ? 0.84 : 0.90, grazing) * (0.45 + 0.55 * smoothstep(-0.4, 0.6, N.y));
   float level = 0.10 + DUSK_RIM * u_misc.y + dot(skyRadiance(vec3(0.0, 1.0, 0.0), 5.0), vec3(0.2126, 0.7152, 0.0722)) * u_fog.w * 0.55 + dot(u_sunColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.05;
-  return (standing == STANDING_HERO ? HERO_RIM : FOE_RIM) * (band * level * mix(mix(0.55, NIGHT_RIM_NEAR, u_misc.y), 1.0, smoothstep(5.0, 22.0, distance)));
+  return (standing == STANDING_OWN ? OWN_RIM : FOE_RIM) * (band * level * mix(mix(0.55, NIGHT_RIM_NEAR, u_misc.y), 1.0, smoothstep(5.0, 22.0, distance)));
 }
 vec3 calmed(int standing, vec3 albedo) {
   if (standing != STANDING_CALM) return albedo;

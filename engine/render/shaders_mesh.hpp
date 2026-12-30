@@ -310,6 +310,32 @@ void main() {
 }
 )";
 
+inline const std::string VEILED_FS = glsl::HEADER + R"(
+in vec3 v_world;
+in vec3 v_normal;
+in vec3 v_tri;
+flat in vec4 v_albedoRough;
+flat in vec4 v_material;
+layout(binding = 2) uniform sampler2D u_exposure;
+layout(binding = 3) uniform sampler2D u_depth;
+layout(location = 0) out vec4 o_color;
+void main() {
+  const float OWN_BODY = 0.75, FULLY_HIDDEN = 1.1, LIGHT = 0.9;
+  const vec3 TONE = vec3(1.0, 0.9, 0.66);
+  float inFront = u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7);
+  float hidden = smoothstep(OWN_BODY, FULLY_HIDDEN, u_misc.w / gl_FragCoord.z - inFront);
+  if (hidden <= 0.0) discard;
+  vec4 before = u_invViewProj * vec4(gl_FragCoord.xy / vec2(textureSize(u_depth, 0)) * 2.0 - 1.0, texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1.0);
+  vec3 fromOwnBody = before.xyz / before.w - u_focus.xyz;
+  const float OWN_REACH = 1.05, OWN_HEIGHT = 2.3;
+  if (length(fromOwnBody.xz) < OWN_REACH && abs(fromOwnBody.y) < OWN_HEIGHT) discard;
+  float edge = 1.0 - clamp(abs(dot(normalize(v_normal), normalize(u_camPos.xyz - v_world))), 0.0, 1.0);
+  float eyeAdapted = texelFetch(u_exposure, ivec2(0), 0).r;
+  float cover = hidden * (0.08 + 0.6 * smoothstep(0.45, 0.9, edge));
+  o_color = vec4(TONE * (LIGHT / (eyeAdapted > 0.0 ? eyeAdapted : 1.0)) * cover, cover);
+}
+)";
+
 inline const std::string DYNAMIC_FS = glsl::HEADER + glsl::SKIN_MARK + Heightfield::glsl() + glsl::LIGHTING + glsl::BOUNCE + glsl::MATERIAL + COTANGENT + SURFACE_FRAME_GLSL + BEATEN_METAL_GLSL + LIVING_DETAIL_GLSL + R"(
 uniform float u_figureFill;
 const vec3 FIGURE_FILL = vec3(0.50, 0.43, 0.38);

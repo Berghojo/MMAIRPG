@@ -1,6 +1,8 @@
 # Entwicklung der Faehigkeiten
 
 Jede der 25 Klassenfaehigkeiten hat **drei eigenstaendige Pfade** zu je 27 Knoten: drei Speichen zu je neun Ringen.
+Klassen mit **Elementpfaden** (inzwischen alle) haben sechs: die ersten drei bleiben, dahinter kommen drei Elemente, jedes mit einer eigenen Spielweise.
+Eine Datei nennt entweder drei oder sechs `directions` (`AbilityDefinition::paths`), `web` und `stats` haben je Pfad drei Zeilen; das Element legt `elementalPath` (element_effects.cpp) fest.
 Kein Knoten verbindet zwei Pfade und keiner setzt einen anderen Pfad voraus. Punkte lassen sich frei verteilen, auch auf mehrere Pfade nebeneinander; keine Kombination steht als eigene Faehigkeit im Code, jede wird aus der Grundfaehigkeit
 und den gewaehlten Knoten zusammengesetzt.
 
@@ -103,6 +105,33 @@ Hitze: Ausloeser `flight` (entlang der fliegenden Klinge), `armor_end`, `overhea
 Ein `burst` mit `amount` gibt diesen Anteil des Schadens zurueck, den die eigene Abwehr seit der letzten Antwort geblockt hat (sinnvoll bei `on: warded`).
 Zonen `fire` und `rift` mit `growth`/`growSeconds` (Wachstum), `fuse` (Zuendzeit), `fuel` (Schaden je Brennendem). Den Klang waehlt `evolvedSound` nach der Wirkung.
 Zone `mine`: nach `fuse` scharf, geht unter dem ersten Gegner hoch, `maxAlive` zugleich. Zone `airstrike`: ab `fuse` alle `tick` s eine Bombe, `spacing` m auseinander; `atTarget` legt sie auf das Ziel, sonst `ahead` m voraus. Bewegung `grapple`: Haken zum Ziel, zur ersten Wand oder auf das Dach darueber. Wert `falloff`: Anteil des Schadens am Rand der Reichweite. `charge.pierce`: Gegner, die ein voll geladener Schuss durchschlaegt.
+Elementpfade (`element_sim.cpp`), fuer alle Klassen nutzbar:
+Wind: Wert `gale` (Anteil mehr Schaden je Boee). Wer ihn besitzt, sammelt alle 5 m eine Boee (hoechstens 5), im Stehen verfliegen sie; die naechste Faehigkeit mit `gale` verbraucht alle. Ausloeser `gale` (mit `full` nur bei 5 Boeen), Wirkung `gust` (`count`).
+Schatten: Wirkung `sever` (`damage`, `radius`; ohne Umkreis nur der Getroffene) legt verborgene Schnitte. Sie oeffnen sich alle zusammen, wenn ihr Held 0,9 s lang nicht angreift, spaetestens nach 8 s, und werden je weiterem Schnitt 8 % staerker. Ausloeser `severed` (darf kein `sever` ausloesen).
+Natur: Wirkung `petal` (`count`, hoechstens 8 Blueten): jede schwaecht einen Treffer um 35 % ab, Ausloeser `petal_lost`. Wirkung `scatter` (`damage`, `seconds`) schickt alle Blueten auf Gegner.
+Elementpfade des Schuetzen (`marksman_elements.cpp`):
+Wind: Wert `prey` (Anteil mehr Schaden je Stufe). Der zuletzt gejagte Gegner ist die Beute, jeder weitere Treffer auf sie bringt eine Stufe (hoechstens 10, hoechstens eine je 0,15 s). Wer 3 s lang nur andere trifft oder die Beute 6 s nicht trifft, verliert die Stufen; stirbt sie, geht die Haelfte auf den naechsten ueber. Bei 10 Stufen Ausloeser `prey_full`, danach 5 Stufen. Wirkung `prey` (`count` Stufen).
+Gift: Wirkung `toxin` (`damage` je Meter Weg, `amount` je Sekunde, `seconds`; `radius` = alle im Umkreis). Je Sekunde zaehlen hoechstens 8 m, ein Sprung zaehlt 3 m, bis zu drei Dosen. Ausloeser `toxin_spent` nach je 12 m.
+Erde: Ein erschuetterter Koerper behaelt seinen ersten Platz, bis er berstet oder die Zeit ablaeuft. Wirkung `shake` (`seconds`, `damage`, `radius` des Berstens; `amount` = erschuettert alle in diesem Umkreis, sonst nur den Getroffenen). Der erste Treffer eines anderen Faehigkeitsplatzes laesst den Koerper bersten (Ausloeser `quaked`); jedes weitere Bersten derselben Aktivierung ist 15 % staerker, bis zu fuenfmal.
+Elementpfade der Klinge (`blade_elements.cpp`):
+Schattenklinge: Wirkung `shade` (`seconds`, `amount` = Anteil des Schadens, `radius`) laesst den Schatten stehen, einer je Held, ein neuer ersetzt den alten. Jeder Grundangriff, der trifft, und jeder Hieb einer Faehigkeit wird 0,4 s spaeter
+vom Schatten aus nachgeschlagen. Ausloeser `shade_struck` (darf weder `shade` noch `strike` ausloesen); der Schatten selbst gibt keine Kerben und kein Gift.
+Eisklinge: Wirkung `thread` (`damage`, `seconds`) setzt einen Anker (hoechstens 5). Aufeinander folgende Anker bis 14 m Abstand verbindet ein Faden. Wer ihn kreuzt, nimmt Schaden und einen Punkt Frost, hoechstens einmal je Sekunde und Faden;
+Geschleuderte, Gezogene und Stuermende doppelt, Bosse auch im Stehen. Wirkung `tighten` (`damage`) trifft alle bis 1,5 m an einem Faden und zerreisst das Netz. Ausloeser `thread_cut` (darf weder `thread` noch `tighten` ausloesen).
+Feuerklinge: Wirkung `kindle` (`damage` je s, `seconds`, `amount`, mit `radius` auf alle) setzt in Brand; das Feuer wird mit fehlendem Leben bis um `amount` staerker. Unter 30 % Leben ist ein Brennender reif und glueht.
+Faellt er durch einen Hieb (nicht durch das Feuer allein), kommt der Ausloeser `burnt_out`.
+
+Elementpfade des Bollwerks (`bulwark_elements.cpp`), ebenfalls fuer alle Klassen nutzbar:
+Blitz: Wirkung `polarize` (`damage`, `radius`, `seconds`, `count`) laedt den Betroffenen auf, ohne Betroffenen die bis zu `count` naechsten Gegner im Umkreis. Zwei vom selben Helden Geladene in `radius` Abstand werden zusammengezogen und krachen einmal zusammen (`damage` fuer beide, kurz betaeubt, beide Ladungen weg). Feste Gegner (Bosse, Titanen) bleiben stehen; ein allein geladener entlaedt sich, wenn die Ladung endet. Ausloeser `clashed` (darf nicht wieder laden).
+Wasser: Wirkung `current` (`radius`, `seconds`, `amount` = Anteil bis 0,5) verbindet bis zu 6 Gegner. Ein Anteil jedes direkten Treffers auf einen trifft die anderen und wandert nicht weiter; von allem, was im selben Augenblick trifft, nur der haerteste. Ein neuer `current` nimmt weitere auf, verlaengert aber nicht. Am Ende Ausloeser `undertow` am Verbundenen, der dem Helden am naechsten steht, mit 40 bis 100 % Kraft, je nachdem wie viel der Strom getragen hat (voll bei 150 Schaden).
+Natur: Wert `thorn` (Schaden je Dorne), Wirkung `thorns` (`count`, hoechstens 10 Dornen, 20 s). Jeder direkte Treffer gegen den Helden verbraucht eine und verletzt den Angreifer, Ausloeser `thorn_struck` (darf keine neuen Dornen geben). Mit erhobenem Schild waechst alle 0,4 s eine weitere. Wirkung `bristle` (`damage` je Dorne, `radius`) schiesst alle auf einmal ab.
+Feldscher (`remedy_elements.cpp`), Pfade 4 bis 6:
+Wasser: Wirkung `tide` (`radius`, `amount` = Anteil, `damage`): Verbuendete bekommen zurueck, was sie in den letzten 4 s verloren haben (`fx.ebb`, verrinnt gleichmaessig; gemerkt wird nur, solange ein Held mit dieser Wirkung in der Naehe der Gruppe ist).
+Gegner im Umkreis erleiden `damage` und zusaetzlich die Haelfte des Zurueckgeflossenen (hoechstens 80). Die Erinnerung ist danach leer. Ab 45 Leben in einer Flut feuert `flooded` (darf keine `tide` ausloesen). Die Lebensleiste zeigt blau, was zurueckkommen kann.
+Natur: Wirkung `spore` (`damage` je s, `seconds`, `count` = Spruenge, `radius`, `zone` vom Typ `mushroom`): sitzt auf einem Gegner und springt, wenn er stirbt oder von einer Faehigkeit desselben Feldschers getroffen wird (fruehestens nach 0,8 s).
+Ohne Sprung oder ohne freien Gegner sprosst ein Heilpilz: der erste Verbuendete mit mindestens 10 % fehlendem Leben, der hineinlaeuft, isst ihn (`heal`); verwelkt er ungegessen, heilt er 30 % davon im Umkreis von 5 m. Hoechstens 6 je Held. Ausloeser `sprouted`, `mushroom_eaten` (duerfen kein `spore` ausloesen).
+Wind: Wert `breeze` (Staerke). Drei verschiedene Faehigkeiten mit `breeze`, jede hoechstens 8 s nach der vorigen, loesen an der dritten `zephyr` aus; Schaden und Heilung zaehlen mit (Summe der Staerken)/3. Eine Wiederholung beginnt die Kette neu bei dieser Faehigkeit. Drei Punkte neben der Leiste zeigen die Kette.
+
 Klinge: Werte `notches` (Kerben je Treffer), `reap` (Schaden je Kerbe, die eine Marke `reap` erntet), `toxin` (staerkeres Gift), `huntRange` (Reichweite einer Marke `hunt`, die zum naechsten Gegner springt);
 Ausloeser `ruptured`, `collapsed`, `poison_death`; Wirkungen `notch`, `venom` (`count`, `radius`), `erupt` (`damage` je Gift), `pressure` (`count`), `vent` (`damage` und `knockback` je Druck, erst ab `amount`),
 `flash` (hinter den Gegner, hoechstens `radius` weit); Zone `miasma`, Feld `venom` an Zonen und an `burst`/`chain`.

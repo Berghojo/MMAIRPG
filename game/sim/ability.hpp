@@ -45,7 +45,9 @@ enum class MotionMode : uint8_t { Lunge, Strafe, Backstep, Dash, Leap, Teleport,
     Grapple,  // a hook on a rope: pulls the body to whatever it bites into, up onto a roof if there is one
 };
 
-constexpr int EVOLUTION_DIRECTIONS = 3;
+constexpr int EVOLUTION_DIRECTIONS = 6;
+/** Every ability has at least these paths; the elemental ones behind them come class by class. */
+constexpr int FIRST_DIRECTIONS = 3;
 constexpr int EVOLUTION_RANKS = 3;
 
 constexpr int SPOKES_PER_DIRECTION = 3;
@@ -101,7 +103,7 @@ struct AbilityBuild {
 constexpr int MASTERY_TIERS = 4;
 constexpr std::array<int, MASTERY_TIERS> NODES_FOR_TIER{6, 14, 27, 50};
 
-inline int masteryTier(AbilityBuild build) {
+inline int masteryTier(const AbilityBuild& build) {
     int tier = 0;
     while (tier < MASTERY_TIERS && build.invested() >= NODES_FOR_TIER[size_t(tier)]) ++tier;
     return tier;
@@ -231,6 +233,7 @@ enum class ZoneKind : uint8_t {
     Judgement,  // a pillar of light that falls after `fuse` seconds, burns enemies and heals friends
     Medic,      // a hovering drone that flies to the most wounded friend, and zaps enemies when nobody needs it
     Coil,       // a tesla coil: strikes the nearest enemy and everyone between two coils of its owner
+    Mushroom,
 };
 
 struct ZoneDef {
@@ -273,6 +276,8 @@ struct ZoneDef {
 constexpr int MOST_RIFT_FUEL = 8;
 /** Share of the blast radius in which a mine notices a body. */
 constexpr float MINE_NOTICES = 0.45f;
+constexpr int MOST_MUSHROOMS = 6;
+constexpr int BREEZE_LINKS = 3;
 constexpr int MAX_EXTRA_ZONES = 9;
 
 /** Moments of an ability that evolved behaviour listens to. */
@@ -321,6 +326,22 @@ enum class TriggerEvent : uint8_t {
     Saved,     // the ability's grace kept somebody alive
     Pulse,
     Slammed,
+    Gale,       // the ability spends the gusts its hero has gathered; the more there were, the stronger the answer
+    Severed,    // the hidden cuts on a body open
+    PetalLost,  // a petal has softened a blow
+    PreyFull,
+    ToxinSpent,
+    Quaked,
+    ShadeStruck,
+    ThreadCut,
+    BurntOut,
+    Clashed,
+    Undertow,
+    ThornStruck,
+    Flooded,
+    Sprouted,
+    MushroomEaten,
+    Zephyr,
 };
 
 enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower, Strike, Advance, Quicken, Mark,
@@ -353,6 +374,23 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     Weaken,
     Bond,
     Undying,
+    Gust,     // `count` gusts of wind
+    Sever,    // a hidden cut on the subject or on everyone in `radius`; all open together once their hero pauses
+    Petal,    // `count` petals circle the hero
+    Scatter,  // every petal flies at an enemy for `damage`, for `seconds`
+    Prey,
+    Toxin,
+    Shake,
+    Shade,
+    Thread,
+    Tighten,
+    Kindle,
+    Polarize,
+    Current,
+    Thorns,
+    Bristle,
+    Tide,
+    Spore,
 };
 
 /** One evolved behaviour: what happens (`effect`) when (`on`). `depth` is how many generations of evolved effects it still
@@ -378,7 +416,7 @@ struct AbilityTrigger {
     int zone = -1;       // index into SkillDef::zones
     int source = -1;     // evolution direction that brought it
 };
-constexpr int MAX_TRIGGERS = 20;
+constexpr int MAX_TRIGGERS = 32;
 constexpr int DEEPEST_GENERATION = 2;
 
 /** Body language the evolution adds on top of the ability's own clip. */
@@ -492,6 +530,9 @@ struct SkillDef {
     ArmorRule armor;
     StoreRule store;
     float slam = 0;
+    float gale = 0;                      // share of further damage for every gust it spends; whoever owns such an ability gathers them
+    float thorn = 0;
+    float breeze = 0;
     bool burns = false;                  // its damage over time is fire, not a wound
     float stanceWalk = 0;                // share of the running speed the player keeps while holding still otherwise
 
@@ -531,6 +572,7 @@ struct SkillDef {
 
     mm::Sfx castSound = mm::Sfx::SkSpin;
     mm::Sfx impactSound = mm::Sfx::Land;
+    float prey = 0;
 
     float reapReach() const { return std::max(radius, REAP_SHARE * huntRange); }
     float firstEffect() const;

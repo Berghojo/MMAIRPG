@@ -61,7 +61,7 @@ OpenWaySearch::OpenWaySearch(Vec3 from, Vec2 to, const OpenWayLimits& limits)
 
 Vec2 OpenWaySearch::place(const Visited& v) const { return start_ + Vec2{float(v.x), float(v.z)} * limits_.cell; }
 
-void OpenWaySearch::visit(Visited next) {
+void OpenWaySearch::visit(const Visited& next) {
     const uint32_t key = cellKey(next.x, next.z);
     const auto [found, fresh] = known_.try_emplace(key, int(visited_.size()));
     const int index = found->second;

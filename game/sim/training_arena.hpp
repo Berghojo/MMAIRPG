@@ -34,7 +34,7 @@ class TrainingArena {
 public:
     TrainingArena(const mm::Heightfield& ground, WorldSim::ColliderQuery colliders, ClassId cls, Sex sex, const TrainingPlace& place);
 
-    void start(int slot, AbilityBuild build);
+    void start(int slot, const AbilityBuild& build);
     void update(float dt);
     /** Runs whole rounds until every effect of `rounds` uses has faded or `seconds` are over. */
     void rehearse(int rounds, float seconds, float dt = 1.0f / 60);
@@ -61,9 +61,16 @@ private:
     void resetDummy();
     void carryHurled(float dt);
     void prepareConditions(SkillEffects& fx);
+    void prepareMarksmanConditions(SkillEffects& fx);
+    void stretchThreadBefore(SkillEffects& dummy);
+    void ripen(SkillEffects& dummy);
     void actInArmor(PlayerInput& in);
     bool answers(TriggerEvent event) const;
     bool awaitsRescue();
+    bool uses(TriggerEffect effect) const;
+    void prepareRemedyElements(SkillEffects& target);
+    void leadToMushrooms();
+    bool spreading() const;
     void beginRound();
     void cast();
     void watch();

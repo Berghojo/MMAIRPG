@@ -24,6 +24,7 @@
 #include "engine/render/texture_stream.hpp"
 #include "engine/terrain/heightfield.hpp"
 #include "engine/world/camera_collision.hpp"
+#include "game/content/blink_view.hpp"
 #include "game/content/shoulder_view.hpp"
 #include "game/content/weather.hpp"
 #include "game/content/titan_figure.hpp"
@@ -83,7 +84,7 @@ namespace game {
 
 enum class HitMatter : uint8_t { Flesh, Metal, Shield };
 
-enum class HeldDrama : uint8_t { None, Paper, Ink, Rush, Gather, Still };
+enum class HeldDrama : uint8_t { None, Rush, Gather, Still };
 
 struct GameOptions {
     std::optional<DramaLevel> drama;
@@ -414,6 +415,7 @@ private:
     MapPins& pins() { return mapPins_[size_t(map_.id)]; }
     Rect districtExtent() const;
     void readEvolutionMouse(mm::Input& in);
+    void pointAtNode(EvolutionNode node);
     void askForEvolution(const std::vector<EvolutionRequest>& requests);
     void showPlannedAbility();
     void updateArena(float dt);
@@ -425,6 +427,7 @@ private:
     void drawEvolutionTree(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionPreview(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionDetails(const hud::Kit& K, const EvolutionLayout& L);
+    void drawPointedNode(const hud::Kit& K, const EvolutionLayout& L);
     void evolutionPips(const hud::Kit& K, const SkillDef& ability, float centreX, float y) const;
     void drawFloatingTexts(const hud::Kit& K);
     EvolutionMenu evolutionMenu_;
@@ -436,7 +439,7 @@ private:
     float previewDistance_ = 12.5f;
     float previewRoom_ = 0;  // metres the workshop camera stands back at least, for abilities that fill a wide field
     float evolutionTime_ = 0, evolutionHp_ = 0;
-    float evolutionMouseX_ = 0, evolutionMouseY_ = 0;
+    float evolutionMouseX_ = 0, evolutionMouseY_ = 0, lastPointerX_ = 0, lastPointerY_ = 0;
     void openLegendary();
     bool updateLegendary(mm::Input& in);
     void readLegendaryMouse(mm::Input& in);
@@ -550,6 +553,8 @@ private:
     void showEvents(float dt);
     void loadEventLooks();
     void preloadEventModels();
+    /** Everything the first picture of a district would otherwise have to wait for. */
+    void stockStage();
     void showEventThing(const WorldEvent& e, const EventPropLook& look, const EventThing& thing, int key, float dt);
     void showEventCrew(const EventPropLook& look, const EventThing& thing, uint32_t seed, bool threatened, bool moving);
     void showHelpingHand(const WorldEvent& e, const EventPropLook* look);
@@ -805,6 +810,9 @@ private:
     void updateRuins(float dt);
     float nearestRuins(const DistrictDef& def, mm::Vec2 eye) const;
     void collapse(const StructureDef& house, ShownHouse& shown, float target, float dt);
+    void followBuildings();
+    void stockSwath(const DistrictDef& def);
+    void submitSwath(const DistrictDef& def);
     void throwPieces(const StructureDef& house, float level);
     void updateFallingPieces(float dt);
     void submitHouse(const StructureDef& house, const StructureStatus& status, float level);
@@ -1071,6 +1079,8 @@ private:
     float stillness_ = 0;
     bool sheatheHeard_ = false;
     void addAirClones(const AbilityZone& zone);
+    void addShade(const Actor& hero);
+    void addThreads();
     void addGolem(const AbilityZone& zone);
     /** Bolts, charged bodies and live ropes of the gunner. */
     void addCurrents(float dt);
@@ -1101,12 +1111,15 @@ private:
     int lockTarget_ = 0;
     std::vector<GroundMark> groundMarks_;
     mm::Vec3 camFocus_;
+    BlinkView blinkView_;
     mm::CameraCollisionState camColState_;
     int activeIndoorBuilding_ = -1;
     int activeIndoorStorey_ = -1;
+    bool seesThroughWalls_ = false;  // from entering a house until nothing stands between camera and hero any more
     bool wasInside_ = false;
-    float shake_ = 0;
-    mm::Vec3 camKick_{0, 0, 0};
+    float shake_ = 0;  // the ground trembles under a titan, nothing else moves the camera
+    void tremble(float force);
+    float crowdView_ = 0;  // foes around the hero, followed slowly
     float fovKick_ = 0;
     struct ActorFx {
         float freeze = 0;

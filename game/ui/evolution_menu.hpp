@@ -62,7 +62,7 @@ public:
     void toggle(EvolutionNode node, const EvolutionProgress& progress, int level);
     bool affords(int index, const EvolutionProgress& progress, int level) const { return pointsLeft(progress, level) >= skillPoints().nodeCost(index); }
     /** Plans as much of `wanted` as the points allow. */
-    void plan(AbilityBuild wanted, const EvolutionProgress& progress, int level);
+    void plan(const AbilityBuild& wanted, const EvolutionProgress& progress, int level);
     std::vector<EvolutionRequest> press(EvolutionKey key, const EvolutionProgress& progress, int level);
     std::vector<EvolutionRequest> apply(const EvolutionProgress& progress);
     std::vector<EvolutionRequest> reset(const EvolutionProgress& progress);
@@ -119,6 +119,6 @@ struct EvolutionLayout {
     const EvolutionButton* buttonAt(float x, float y) const;
 };
 
-EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view = {});
+EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view = {}, int paths = FIRST_DIRECTIONS);
 
 }  // namespace game

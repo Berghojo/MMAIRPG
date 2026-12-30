@@ -549,6 +549,9 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         amount *= target.fx.guardFactor();
         if (target.fx.parryTime <= 0) raiseWarded(target, attackerId);
     }
+    if (!scripted && !seeping) prickBack(target, attackerId);
+    if (!scripted && !seeping) amount = softenedByPetal(target, attackerId, amount);
+    if (!scripted && !seeping) amount = huntPrey(attackerId, target, amount);
     if (target.enemy.barrier > 0 && (amount = barrierAbsorbs(target, amount, attackerId, mid)) <= 0) return;
     if (target.fx.shield > 0) {
         const float absorbed = std::min(target.fx.shield, amount);
@@ -563,6 +566,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
     amount = booked;
     if (!scripted && gathersInCracks(target, attackerId, amount, mid)) return;
     amount = carriedAlone(target, amount);
+    if (!scripted && !seeping) feedCurrent(attackerId, target, amount);
     harm(attackerId, from, target, amount, stagger, critical);
 }
 
@@ -577,6 +581,7 @@ void WorldSim::harm(int attackerId, Vec3 from, Actor& target, float amount, bool
     target.regenDelay = 6.0f;
     target.enemy.unharmed = 0;
     stealLife(attackerId, target, before - std::max(target.hp, 0.0f));
+    noteLoss(target, before - std::max(target.hp, 0.0f));
     if (target.hp <= 0) {
         target.hp = 0;
         target.fx.curse = {};
@@ -585,6 +590,9 @@ void WorldSim::harm(int attackerId, Vec3 from, Actor& target, float amount, bool
         queueBlast(target, MARK_FUSE);
         shatter(attackerId, target);
         loseVenom(target);
+        loseMarksmanStates(target);
+        loseBladeElements(target);
+        endRemedyElements(target);
         startAction(target, Action::Death);
         target.deadTime = 0;
         abandonSkill(target);
@@ -730,6 +738,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
         raiseArmored(a, TriggerEvent::ArmorHit, o);
         chargedStrike(a, a.anim.pos, o);
         damageFrom(a.id, s.pos, o, dmg, st.threat, st.stagger);
+        if (a.hitThisSwing.size() == 1) shadeRemembers(a, dmg);
         addNotches(a, o, st.notches, nullptr, -1);
         if (st.knockback > 0 && o.alive() && o.kind != EnemyKind::Boss && o.kind != EnemyKind::Brute && o.casting <= 0)
             shove(o, d, st.knockback, 0.2f);  // shield bash: shoved back
@@ -1422,9 +1431,12 @@ void WorldSim::update(float dt, const PlayerInput& in) {
     updateFallenBlasts(dt);
     updateSplinters(dt);
     updateHurled(dt);
+    updateBulwarkElements(dt);
     updateBladeMoments(dt);
+    updateBurntOut(dt);
     updateDecoys(dt);
     updateSavedBodies();
+    updateSpores();
     updateProjectiles(dt);
     updateStances(dt);
     updateTrial(dt);
@@ -1508,6 +1520,7 @@ void WorldSim::clearField() {
     pendingDecoys_.clear();
     splinters_.clear();
     bladeMoments_.clear();
+    burntBodies_.clear();
     std::erase_if(actors_, [](const Actor& a) { return a.decoy.active(); });
 }
 

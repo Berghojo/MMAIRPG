@@ -1417,6 +1417,13 @@ TEST("Kamera: Hausdach schnappt nicht hoch, Tuerdurchgang, Innenwand, Decke und 
         const Vec3 facingWall{2.0f, 1.55f, -1.6f};
         const CameraCollisionResult r1 = resolveAuthoredCamera(bvh, facingWall, facingWall, {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, 0.0f, 4.6f, 0.016f, st);
         CHECK(r1.reach < 1.1f);
+        CHECK(r1.wallBetween);
+        CameraCollisionState beyond;
+        CameraCollisionConfig throughWalls;
+        throughWalls.passesWalls = true;
+        const CameraCollisionResult far = resolveAuthoredCamera(bvh, facingWall, facingWall, {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, 0.0f, 4.6f, 0.016f, beyond, throughWalls);
+        CHECK_NEAR(far.reach, 4.6f, 1e-3);
+        CHECK(far.wallBetween);
         const CameraCollisionResult r2 = resolveAuthoredCamera(bvh, facingWall, facingWall, {0.0f, 0.0f, -1.0f}, {-1.0f, 0.0f, 0.0f}, 0.0f, 4.6f, 0.05f, st);
         CHECK(r2.reach > r1.reach);
         CHECK(r2.reach < 4.3f);

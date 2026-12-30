@@ -28,20 +28,9 @@ inline bool skillEventSound(ClassId cls, int slot, mm::Sfx& out) {
 }
 
 /** What an evolved blast is made of: the paths of Ronin, Bollwerk, Feldscher and Klinge, for everyone else the element of the class. */
-enum class BlastNature : uint8_t { Plain, Steam, Fire, Frost, Storm, Nature, Shadow, Quake, Holy, Blood, Radiant, Tech };
-inline BlastNature blastNature(const SkillDef& def, const AbilityTrigger& t) {
-    constexpr BlastNature PATHS[] = {BlastNature::Steam, BlastNature::Fire, BlastNature::Frost};
-    constexpr BlastNature REMEDIES[] = {BlastNature::Blood, BlastNature::Radiant, BlastNature::Tech};
-    const ClassId cls = classOfAbility(def.look);
-    if (cls == ClassId::Bollwerk && t.source == 0) return BlastNature::Quake;
-    if (cls == ClassId::Bollwerk && t.source == 2) return BlastNature::Holy;
-    constexpr BlastNature KLINGE_PATHS[] = {BlastNature::Storm, BlastNature::Nature, BlastNature::Steam};
-    if (cls == ClassId::Klinge && t.source >= 0 && t.source < int(std::size(KLINGE_PATHS))) return KLINGE_PATHS[t.source];
-    if (cls == ClassId::Ronin) return t.source >= 0 && t.source < int(std::size(PATHS)) ? PATHS[t.source] : BlastNature::Plain;
-    constexpr BlastNature WAYS[] = {BlastNature::Storm, BlastNature::Plain, BlastNature::Plain};
-    if (cls == ClassId::Schuetze && t.source >= 0 && t.source < int(std::size(WAYS))) return WAYS[t.source];
-    if (cls == ClassId::Feldscher) return t.source >= 0 && t.source < int(std::size(REMEDIES)) ? REMEDIES[t.source] : BlastNature::Nature;
-    switch (elementOf(cls)) {
+enum class BlastNature : uint8_t { Plain, Steam, Fire, Frost, Storm, Nature, Shadow, Quake, Holy, Blood, Radiant, Tech, Wind, Water };
+inline BlastNature natureOf(mm::Element element) {
+    switch (element) {
         case mm::Element::Storm: return BlastNature::Storm;
         case mm::Element::Fire: return BlastNature::Fire;
         case mm::Element::Nature: return BlastNature::Nature;
@@ -53,8 +42,25 @@ inline BlastNature blastNature(const SkillDef& def, const AbilityTrigger& t) {
         case mm::Element::Tech: return BlastNature::Tech;
         case mm::Element::Quake: return BlastNature::Quake;
         case mm::Element::Holy: return BlastNature::Holy;
+        case mm::Element::Wind: return BlastNature::Wind;
+        case mm::Element::Water: return BlastNature::Water;
     }
     return BlastNature::Plain;
+}
+inline BlastNature blastNature(const SkillDef& def, const AbilityTrigger& t) {
+    constexpr BlastNature PATHS[] = {BlastNature::Steam, BlastNature::Fire, BlastNature::Frost};
+    constexpr BlastNature REMEDIES[] = {BlastNature::Blood, BlastNature::Radiant, BlastNature::Tech};
+    const ClassId cls = classOfAbility(def.look);
+    if (t.source >= FIRST_DIRECTIONS) return natureOf(elementalPath(cls, t.source));
+    if (cls == ClassId::Bollwerk && t.source == 0) return BlastNature::Quake;
+    if (cls == ClassId::Bollwerk && t.source == 2) return BlastNature::Holy;
+    constexpr BlastNature KLINGE_PATHS[] = {BlastNature::Storm, BlastNature::Nature, BlastNature::Steam};
+    if (cls == ClassId::Klinge && t.source >= 0 && t.source < int(std::size(KLINGE_PATHS))) return KLINGE_PATHS[t.source];
+    if (cls == ClassId::Ronin) return t.source >= 0 && t.source < int(std::size(PATHS)) ? PATHS[t.source] : BlastNature::Plain;
+    constexpr BlastNature WAYS[] = {BlastNature::Storm, BlastNature::Plain, BlastNature::Plain};
+    if (cls == ClassId::Schuetze && t.source >= 0 && t.source < int(std::size(WAYS))) return WAYS[t.source];
+    if (cls == ClassId::Feldscher) return t.source >= 0 && t.source < int(std::size(REMEDIES)) ? REMEDIES[t.source] : BlastNature::Nature;
+    return natureOf(elementOf(cls));
 }
 inline mm::Sfx blastSound(BlastNature nature) {
     switch (nature) {
@@ -69,6 +75,8 @@ inline mm::Sfx blastSound(BlastNature nature) {
         case BlastNature::Tech: return mm::Sfx::TechArc;
         case BlastNature::Quake: return mm::Sfx::ImpactQuake;
         case BlastNature::Holy: return mm::Sfx::ImpactMending;
+        case BlastNature::Wind: return mm::Sfx::StormCut;
+        case BlastNature::Water: return mm::Sfx::Suction;
         case BlastNature::Plain: break;
     }
     return mm::Sfx::GrenadeBlast;
@@ -109,6 +117,7 @@ inline bool evolvedZoneSound(const SkillDef& def, const AbilityTrigger& t, bool 
         case ZoneKind::Judgement: return false;
         case ZoneKind::Medic: out = mm::Sfx::TechDrone, gain = 0.7f; return true;
         case ZoneKind::Coil: out = mm::Sfx::TechCharge, gain = 0.8f; return true;
+        case ZoneKind::Mushroom: return false;
         default: out = zone.burn > 0 ? mm::Sfx::FireIgnite : def.impactSound, gain = zone.burn > 0 ? 0.7f : 0.35f; return true;
     }
 }
@@ -148,6 +157,23 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
         case TriggerEffect::Notch: out = mm::Sfx::HitBlade; return true;
         case TriggerEffect::Venom: out = mm::Sfx::NatureBurst, gain = 0.4f; return t.radius > 0;
         case TriggerEffect::Erupt: out = mm::Sfx::NatureBurst, gain = 0.8f; return true;
+        case TriggerEffect::Gust: out = mm::Sfx::StormCut, gain = 0.3f; return t.on != TriggerEvent::Hit;
+        case TriggerEffect::Sever: out = mm::Sfx::ShadowBurst, gain = 0.35f; return t.radius > 0;
+        case TriggerEffect::Petal: out = mm::Sfx::NatureBurst, gain = 0.25f; return t.on != TriggerEvent::Pulse && t.on != TriggerEvent::Travel;
+        case TriggerEffect::Scatter: out = mm::Sfx::NatureBurst, gain = 0.8f; return true;
+        case TriggerEffect::Prey: out = mm::Sfx::StormCut, gain = 0.25f; return t.on != TriggerEvent::Hit && t.on != TriggerEvent::ZoneTick;
+        case TriggerEffect::Toxin: out = mm::Sfx::NatureBurst, gain = 0.3f; return t.radius > 0;
+        case TriggerEffect::Shake: out = mm::Sfx::ImpactQuake, gain = 0.35f; return t.amount > 0;
+        case TriggerEffect::Shade: out = mm::Sfx::ShadowBurst, gain = 0.45f; return true;
+        case TriggerEffect::Thread: out = mm::Sfx::IceFreeze, gain = 0.2f; return t.on != TriggerEvent::Pulse;
+        case TriggerEffect::Tighten: out = mm::Sfx::IceShatter, gain = 0.8f; return true;
+        case TriggerEffect::Kindle: out = mm::Sfx::FireIgnite, gain = 0.4f; return t.radius > 0;
+        case TriggerEffect::Polarize: out = mm::Sfx::StormBurst, gain = 0.25f; return t.on != TriggerEvent::ZoneTick;
+        case TriggerEffect::Current: out = mm::Sfx::Suction, gain = 0.45f; return true;
+        case TriggerEffect::Thorns: out = mm::Sfx::NatureBurst, gain = 0.2f; return t.on != TriggerEvent::ZoneTick && t.on != TriggerEvent::Hit;
+        case TriggerEffect::Bristle: out = mm::Sfx::NatureBurst, gain = 0.9f; return true;
+        case TriggerEffect::Tide: out = mm::Sfx::Suction, gain = 0.45f; return t.on != TriggerEvent::ZoneTick;
+        case TriggerEffect::Spore: out = mm::Sfx::NatureBurst, gain = 0.2f; return t.on != TriggerEvent::Hit && t.on != TriggerEvent::ZoneTick;
         case TriggerEffect::Vent: out = mm::Sfx::SteamMarkBurst, gain = 0.95f; return true;
         case TriggerEffect::Chain:
             if (classOfAbility(def.look) == ClassId::Klinge) out = mm::Sfx::StormBurst, gain = 0.35f;
@@ -173,6 +199,10 @@ inline bool remedySound(BodyFlourish kind, mm::Sfx& out) {
         case BodyFlourish::CoilArc: out = mm::Sfx::TechArc; return true;
         case BodyFlourish::MendBeam:
         case BodyFlourish::NaniteHop: out = mm::Sfx::TechCharge; return true;
+        case BodyFlourish::TideReturned: out = mm::Sfx::Suction; return true;
+        case BodyFlourish::SporeJump:
+        case BodyFlourish::MushroomEaten: out = mm::Sfx::NatureBurst; return true;
+        case BodyFlourish::Zephyr: out = mm::Sfx::StormCut; return true;
         default: return false;
     }
 }
