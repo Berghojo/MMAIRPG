@@ -132,9 +132,9 @@ class Fittings:
             self.add(self.trim, eyelets)
         self.add(self.dark, holes)
 
-    def hinge(self, side, a=1.52, y=0.056, radius=0.027, teeth=12):
+    def hinge(self, side, a=1.52, y=0.056, radius=0.027, teeth=12, lift=0.0):
         """The visor's pivot: a cog on a round plate, held by a hexagonal bolt."""
-        point, normal = self.spot(side * a, y, SKIN + 0.003)
+        point, normal = self.spot(side * a, y, SKIN + 0.003 + lift)
         place = frame(point, normal)
         rounds = 20 if self.near else 10
         self.add(self.metal, [lathe([(0, 0), (radius * 1.18, 0), (radius * 1.12, 0.006), (0, 0.006)], rounds, place, False)])

@@ -1124,19 +1124,26 @@ std::optional<DirectionalDepth> maskOnTheFace(const Sculptor& S, const std::vect
     return mask;
 }
 
+DirectionalDepth depthOf(const std::vector<MeshData>& pieces, Vec3 middle) {
+    DirectionalDepth depth(middle);
+    for (const MeshData& piece : pieces) depth.add(piece);
+    return depth;
+}
+
 std::optional<WornHeadgear> coveringHeadgear(const Sculptor& S) {
     if (!S.carvedHead || !goesOverTheHair(S)) return std::nullopt;
     std::vector<MeshData> pieces;
     for (const Sculptor::Modelled& part : S.modelled) {
         if (part.equip != EQ_HEAD || part.bone != S.r.head || part.soup.idx.empty()) continue;
         pieces.push_back(mm::hs::toMesh(part.soup, part.crease));
-        deepenHeadgear(S, pieces.back());
     }
     if (pieces.empty()) return std::nullopt;
     const DirectionalDepth skull = carvedSkull(S);
-    DirectionalDepth loose(skull.middle()), cover(skull.middle());
-    for (const MeshData& piece : pieces) loose.add(piece);
-    const bool closed = closesTheFace(loose);
+    const bool closed = closesTheFace(depthOf(pieces, skull.middle()));
+    if (!closed)
+        for (MeshData& piece : pieces) deepenHeadgear(S, piece);
+    const DirectionalDepth loose = depthOf(pieces, skull.middle());
+    DirectionalDepth cover(skull.middle());
     const HeadgearFit fit = closed ? inPlaceOfTheHead(skull, loose) : tightenedOnto(skull, loose);
     for (MeshData& piece : pieces) {
         fit.apply(piece);
@@ -1916,7 +1923,8 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                     s.weight[0] = uint8_t(255 - w2);
                 }
             }
-            deepenHeadgear(S, md);
+            const bool keepsItsShape = headgear && headgear->closed && part.equip == EQ_HEAD;
+            if (!keepsItsShape) deepenHeadgear(S, md);
             if (headgear && part.equip == EQ_HEAD) headgear->fit.apply(md);
             const Vec3 headC = S.P(S.r.head, {0.0f, 0.123f, -0.016f});
             for (MeshVertex& v : md.vertices) {

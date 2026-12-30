@@ -13,11 +13,13 @@ import mathutils
 
 import goggles as plain_goggles
 import hat_gunner as hat
-import helm_knight as knight
 import hood as plain_hood
-from helm_fittings import Fittings, rivet
+from heavy_helm import HALF_DEPTH, DiverHelm, HeavyHelm, HeavyParts, heavy_face
+from helm_fittings import SKIN, block, ring, rivet
+from mm_steam import hex_bolt
 from mm_export import export
-from mm_kit import closed_volume_report, ring
+from mm_kit import closed_volume_report
+from mm_kit import ring as chamfered_ring
 from plate_kit import Model, box, frame, lathe, lifted, new_scene, shell, smoothstep, surface_rim, sweep, translate, tube
 from relic_badges import badge, facing, horn, leaf_plate
 
@@ -27,10 +29,6 @@ CLOSE = (0, 1)
 
 # ---- helms
 
-HELM = [{"round": 24, "rows": 10, "trim": 6}, {"round": 20, "rows": 8, "trim": 4}, {"round": 12, "rows": 6, "trim": 0}]
-KEEL = knight.PROFILE
-BUCKET = [(-0.128, 0.86), (-0.060, 0.97), (0.000, 1.03), (0.080, 1.04), (0.150, 1.00), (0.200, 0.88), (0.232, 0.60), (0.248, 0.30), (0.252, 0.012)]
-MITRE = [(-0.118, 0.70), (-0.060, 0.92), (0.000, 1.01), (0.080, 1.02), (0.150, 0.98), (0.220, 0.86), (0.300, 0.58), (0.370, 0.26), (0.410, 0.012)]
 DOME = [(-0.120, 0.78), (-0.060, 0.96), (0.000, 1.03), (0.080, 1.05), (0.150, 0.98), (0.200, 0.78), (0.232, 0.48), (0.246, 0.24), (0.250, 0.012)]
 
 
@@ -48,7 +46,7 @@ class Helm:
                 break
         front = max(math.cos(a), 0.0)
         ridge = 0.026 * self.keel * front ** 7 * smoothstep(-0.13, 0.02, y) * (1.0 - smoothstep(0.16, 0.28, y))
-        return (knight.HALF_WIDTH * reach * math.sin(a), y, knight.Z + knight.FRONT * reach * math.cos(a) + ridge), (math.sin(a), 0.35 if y > 0.15 else 0.0, math.cos(a))
+        return (0.116 * reach * math.sin(a), y, -0.002 + 0.128 * reach * math.cos(a) + ridge), (math.sin(a), 0.35 if y > 0.15 else 0.0, math.cos(a))
 
     def surface(self, u, v):
         return self.at(2 * math.pi * u, self.profile[0][0] + (self.profile[-1][0] - self.profile[0][0]) * v)
@@ -71,41 +69,6 @@ class Helm:
     def spot(self, a, y, lift=0.0):
         point, normal = self.at(a, y)
         return lifted(point, normal, lift), normal
-
-
-def helm(model, lod, profile, keel=1.0, slits=True, slot="METAL", glow=False):
-    d, h = HELM[lod], Helm(profile, keel)
-    model.add("skull", slot, [shell(h.surface, d["round"], d["rows"] + (2 if profile is MITRE else 0), 0.006)])
-    if slits:
-        eyes = [shell(h.strip(side * 0.12, side * 0.80, lambda u: 0.046 + 0.010 * u, lambda u: 0.062 + 0.018 * u, 0.003), 8 if lod < 2 else 3, 1, 0.003) for side in (-1, 1)]
-        model.add("slits", "GLOW" if glow else "LEATHER", eyes)
-    if d["trim"]:
-        rims = [sweep(0.0055, h.line([(-math.pi, profile[0][0] + 0.010), (0.0, profile[0][0] + 0.010), (math.pi, profile[0][0] + 0.010)], 0.004, 28), d["trim"])]
-        if keel:
-            rims.append(sweep(0.0058, h.line([(0.0, y) for y in (profile[0][0] + 0.02, 0.02, 0.12, 0.20, profile[-1][0] - 0.01)], 0.004, 14), d["trim"]))
-        model.add("rims", "TRIM", rims)
-    return h
-
-
-def visor(model, h, lod, slits=True, low=-0.098, bars=4):
-    """The layers every closed helm shares: face plate, brow plate, guarded eyes and cog hinges."""
-    fit = Fittings(model, lod, h.at)
-    if slits:
-        fit.plate(-1.40, 1.40, lambda u: low + 0.018 * abs(2 * u - 1), lambda u: 0.040 + 0.014 * abs(2 * u - 1), 0.006, across=24, along=6)
-        fit.eyes(0.12, 0.80, lambda t: 0.046 + 0.010 * t, lambda t: 0.062 + 0.018 * t, bars, 0.010)
-    for side in (-1, 1):
-        fit.hinge(side)
-    return fit
-
-
-def brow(model, h, lod, low=0.092, high=0.104):
-    if lod in CLOSE:
-        model.add("brow", "TRIM", [shell(h.strip(-1.9, 1.9, lambda u: low - 0.018 * abs(2 * u - 1), lambda u: high + 0.012 - 0.010 * abs(2 * u - 1), 0.005), 20 if lod == 0 else 12, 1, 0.006)])
-
-
-def breaths(model, h, lod, slot="LEATHER"):
-    if lod in CLOSE:
-        model.add("breaths", slot, [shell(h.strip(side * (0.16 + 0.13 * k), side * (0.21 + 0.13 * k), lambda u: -0.066, lambda u: -0.008, 0.003), 1, 3, 0.003) for side in (-1, 1) for k in range(3)])
 
 
 def ear_discs(model, h, lod, radius=0.034, slot="TRIM", glow=False):
@@ -301,22 +264,18 @@ def erzbischof_schuetze(model, lod):
 
 
 def erzbischof_bollwerk(model, lod):
-    h = helm(model, lod, MITRE)
-    brow(model, h, lod)
+    h = HeavyHelm(top=0.372, swell=1.9, taper=1.25)
+    parts = heavy_face(model, lod, h, bars=4)
+    for side in (-1, 1):
+        parts.drum(side, hose=False)
     if lod in CLOSE:
-        point, normal = h.spot(0.0, 0.215, 0.010)
+        point, _ = h.spot(0.0, 0.215, 0.018)
         model.add("mitre_cross", "TRIM", badge("erzbischof", facing(point, (0, 0.25, 1)), 0.070, lod))
-        wings = [leaf_plate((s * 0.108, 0.080, -0.010), (s * (0.150 + 0.010 * k), 0.220 - 0.050 * k, -0.050 - 0.020 * k), 0.016, (s, 0, 0.3), 0.005) for s in (-1, 1) for k in range(3)]
-        model.add("wings", "TRIM", wings)
-        fit = visor(model, h, lod, low=-0.092)
         for side in (-1, 1):
-            fit.sieve(side, 0.16, 0.010, 4, 3)
-            fit.filter(side, 0.90, -0.046, 0.027)
-            fit.seam(side * 0.78, 0.130, 0.330, 0.085, 9)
+            parts.elbows(side)
             for k in range(3):
-                fit.pipe([(side * (1.95 + 0.26 * k), -0.070), (side * (1.95 + 0.26 * k), 0.120 + 0.050 * k)], 0.0095, 0.014)
-        fit.neck_ring(-0.112, 0.020)
-        fit.dial(math.pi, 0.215, 0.022)
+                parts.pipe([(side * (1.98 + 0.27 * k), -0.080), (side * (1.98 + 0.27 * k), 0.130 + 0.050 * k)], 0.0115, 0.016)
+        parts.neck_ring(-0.122, 0.022)
 
 
 def erzbischof_feldscher(model, lod):
@@ -337,28 +296,21 @@ def schmiedefuerst_schuetze(model, lod):
 
 
 def schmiedefuerst_bollwerk(model, lod):
-    h = helm(model, lod, BUCKET, keel=0.0, slits=False)
-    if lod < 2:
-        model.add("furnace", "GLOW", [shell(h.strip(-0.72, 0.72, lambda u: -0.060, lambda u: 0.072, 0.002), 14, 2, 0.003)])
-        bars = [shell(h.strip(a - 0.045, a + 0.045, lambda u: -0.068, lambda u: 0.080, 0.006), 1, 3, 0.006) for a in (-0.60, -0.36, -0.12, 0.12, 0.36, 0.60)]
-        bars += [shell(h.strip(-0.78, 0.78, lambda u, y=y: y, lambda u, y=y: y + 0.014, 0.007), 14, 1, 0.006) for y in (-0.078, 0.074)]
+    h = HeavyHelm()
+    parts = heavy_face(model, lod, h, glow_eyes=True, mouth=False)
+    model.add("furnace", "GLOW", [shell(h.strip(-0.46, 0.46, lambda u: -0.108, lambda u: -0.024, SKIN + 0.001), 8 if lod < 2 else 3, 2 if lod < 2 else 1, 0.002)])
+    for side in (-1, 1):
+        parts.drum(side, thick=0.018)
+        parts.far("TRIM", [sweep(0.016, [(side * 0.070, 0.150, -0.060), (side * 0.096, 0.235, -0.076), (side * 0.100, 0.300, -0.086)], 8 if lod < 2 else 5),
+                           tube(0.022, -0.008, 0.012, 9 if lod < 2 else 5, 0.0, frame((side * 0.100, 0.296, -0.086), (0, 1, -0.1)))])
+    if lod in CLOSE:
+        bars = [shell(h.strip(a - 0.036, a + 0.036, lambda u: -0.112, lambda u: -0.020, SKIN + 0.005), 1, 3, 0.007) for a in (-0.42, -0.21, 0.0, 0.21, 0.42)]
+        bars += [shell(h.strip(-0.52, 0.52, lambda u, y=y: y, lambda u, y=y: y + 0.013, SKIN + 0.006), 7, 1, 0.009) for y in (-0.120, -0.026)]
         model.add("furnace_bars", "TRIM", bars)
-        pipes = [sweep(0.014, [(s * 0.075, 0.170, -0.050), (s * 0.095, 0.235, -0.070), (s * 0.098, 0.295, -0.080)], 8) for s in (-1, 1)]
-        pipes += [tube(0.019, -0.006, 0.010, 8, 0.0, frame((s * 0.098, 0.292, -0.080), (0, 1, -0.1))) for s in (-1, 1)]
-        model.add("chimneys", "TRIM", pipes)
-        fit = visor(model, h, lod, slits=False)
-        fit.eyes(0.02, 0.78, lambda t: 0.088, lambda t: 0.112, 0, 0.010)
-        fit.rivets([(-1.20, 0.128), (0.0, 0.128), (1.20, 0.128)], 16)
-        fit.rivets([(-0.78, -0.098), (0.0, -0.098), (0.78, -0.098)], 10)
-        fit.neck_ring(-0.126, 0.020)
-        fit.dial(2.02, 0.120, 0.024)
-        fit.valve(-2.02, 0.120, 0.024)
-        for side in (-1, 1):
-            fit.seam(side * 1.05, 0.128, 0.215, 0.09, 5)
-            fit.hose([(side * 1.00, -0.050), (side * 1.60, -0.060), (side * 2.30, -0.020), (side * 2.60, 0.140)], 0.011)
-            fit.louvres(side * 2.62, 0.020, 4, 0.20)
-    else:
-        model.add("furnace", "GLOW", [shell(h.strip(-0.72, 0.72, lambda u: -0.050, lambda u: 0.062, 0.003), 4, 1, 0.003)])
+        parts.rivets([(-0.48, -0.020), (0.0, -0.020), (0.48, -0.020)], 7, SKIN + 0.015)
+        parts.dial(2.02, 0.090, 0.024)
+        parts.valve(-2.02, 0.090, 0.026)
+        parts.louvres(math.pi, -0.010, 4, 0.30)
 
 
 def schmiedefuerst_feldscher(model, lod):
@@ -380,28 +332,28 @@ def admiral_schuetze(model, lod):
 
 
 def admiral_bollwerk(model, lod):
-    h = helm(model, lod, DOME, keel=0.8)
-    brow(model, h, lod)
-    if lod in CLOSE:
-        point, _ = h.spot(0.0, 0.155, 0.006)
-        model.add("helm_anchor", "TRIM", badge("admiral", facing(point, (0, 0.5, 1)), 0.040, lod))
-        plume = []
-        for k in range(9 if lod == 0 else 5):
-            t = k / (8 if lod == 0 else 4)
-            root = (0, 0.246 - 0.10 * t * t, 0.050 - 0.170 * t)
-            plume.append(leaf_plate(root, (0, root[1] + 0.105 - 0.055 * t, root[2] - 0.075 - 0.040 * t), 0.026, (1, 0, 0), 0.016, 0.35))
-        model.add("plume", "CLOTH2", plume)
-        fit = visor(model, h, lod)
-        fit.neck_ring(-0.118, 0.026, 16)
-        fit.port(2.10, 0.085, 0.024)
-        fit.port(-2.10, 0.085, 0.024)
-        fit.dial(math.pi, 0.020, 0.024)
-        for side in (-1, 1):
-            fit.sieve(side, 0.16, 0.012, 4, 3)
-            fit.filter(side, 0.90, -0.044, 0.028)
-            fit.hose([(side * 1.14, -0.050), (side * 1.70, -0.058), (side * 2.30, -0.050), (side * 2.74, -0.030)])
-            fit.seam(side * 0.80, 0.126, 0.215, 0.085, 5)
-        model.add("plume_holder", "TRIM", [sweep(0.010, [(0, 0.250 - 0.10 * t * t, 0.055 - 0.175 * t) for t in (0.0, 0.25, 0.5, 0.75, 1.0)], 6)])
+    h = HeavyHelm()
+    parts = heavy_face(model, lod, h, crown=False, eyes=())
+    for side in (-1, 1):
+        parts.drum(side)
+    plume = []
+    count = (9, 5, 3)[lod]
+    for k in range(count):
+        t = k / (count - 1)
+        root = (0, 0.250 - 0.10 * t * t, 0.050 - 0.170 * t)
+        plume.append(leaf_plate(root, (0, root[1] + 0.105 - 0.055 * t, root[2] - 0.075 - 0.040 * t), 0.026, (1, 0, 0), 0.016, 0.35))
+    model.add("plume", "CLOTH2", plume)
+    if lod == 2:
+        parts.eyes(True)
+        return
+    for side in (-1, 1):
+        parts.port(side * 0.47, 0.056, 0.026)
+        parts.elbows(side)
+    point, _ = h.spot(0.0, 0.160, 0.012)
+    model.add("helm_anchor", "TRIM", badge("admiral", facing(point, (0, 0.5, 1)), 0.046, lod))
+    model.add("plume_holder", "TRIM", [sweep(0.011, [(0, 0.254 - 0.10 * t * t, 0.055 - 0.175 * t) for t in (0.0, 0.25, 0.5, 0.75, 1.0)], 6)])
+    parts.neck_ring(-0.122, 0.024, 16)
+    parts.dial(math.pi, 0.030, 0.024)
 
 
 def admiral_feldscher(model, lod):
@@ -436,29 +388,29 @@ def scrap(model, h, lod, spots):
 
 
 def schrottbaron_bollwerk(model, lod):
-    h = helm(model, lod, BUCKET, keel=0.0)
-    scrap(model, h, lod, [(-0.90, 0.130, 0.34, 0.040), (0.55, 0.150, 0.40, 0.036), (1.20, 0.010, 0.32, 0.052), (-1.35, -0.010, 0.30, 0.046), (2.40, 0.060, 0.45, 0.060)])
-    if lod in CLOSE:
-        point, _ = h.spot(1.45, 0.110, 0.010)
-        model.add("temple_gear", "TRIM", badge("schrottbaron", facing(point, (1, 0.1, 0.15)), 0.044, lod))
-        horns = [leaf_plate((x, 0.225, z), (x * 1.5, 0.305 + rise, z - 0.02), 0.018, (0, 0, 1), 0.006) for x, z, rise in ((-0.050, 0.030, 0.0), (0.005, 0.040, 0.025), (0.055, 0.025, -0.012))]
-        model.add("jags", "METAL", horns)
-        fit = visor(model, h, lod, slits=False)
-        fit.port(-0.42, 0.058, 0.033, bars=1)
-        fit.eyes(0.12, 0.80, lambda t: 0.046 + 0.010 * t, lambda t: 0.062 + 0.018 * t, 2, 0.008)
-        fit.filter(1, 0.46, -0.052, 0.034)
-        fit.filter(-1, 0.86, -0.066, 0.020, lift=0.006)
-        fit.hose([(0.84, -0.060), (1.50, -0.080), (2.30, -0.060), (2.90, 0.050), (3.05, 0.170)], 0.011)
-        fit.pipe([(-0.92, -0.020), (-1.05, 0.060), (-1.75, 0.100), (-2.30, 0.040), (-2.40, -0.090)], 0.0075, 0.014)
-        fit.valve(-2.55, 0.130, 0.024)
-        fit.dial(2.30, 0.150, 0.019, 0.010)
+    h = HeavyHelm()
+    parts = heavy_face(model, lod, h, crown=False, bars=2, eyes=(1,))
+    parts.drum(1, thick=0.019)
+    parts.drum(-1, radius=0.025, hose=False)
+    parts.lamp(-1, radius=0.031)
+    scrap(model, h, lod, [(-0.42, 0.170, 0.30, 0.030), (0.55, 0.150, 0.36, 0.034), (2.30, 0.080, 0.40, 0.060), (-2.45, 0.000, 0.36, 0.050), (1.05, 0.010, 0.20, 0.026)])
+    if lod == 2:
+        return
+    parts.port(-0.46, 0.056, 0.029, bars=1)
+    parts.elbows(-1)
+    parts.pipe([(-1.45, -0.020), (-1.75, 0.090), (-2.30, 0.110), (-2.60, -0.080)], 0.0085, 0.014)
+    parts.valve(-2.10, 0.150, 0.025)
+    point, _ = h.spot(1.40, 0.118, 0.010)
+    model.add("temple_gear", "TRIM", badge("schrottbaron", facing(point, (1, 0.1, 0.15)), 0.040, lod))
+    jags = [leaf_plate((x, 0.225, z), (x * 1.5, 0.305 + rise, z - 0.02), 0.018, (0, 0, 1), 0.006) for x, z, rise in ((-0.050, 0.030, 0.0), (0.005, 0.040, 0.025), (0.055, 0.025, -0.012))]
+    model.add("jags", "METAL", jags)
 
 
 def schrottbaron_feldscher(model, lod):
     head_band(model, lod, "LEATHER", 0.142, 0.020)
     places = goggles(model, lod, 0.023, 0.035)
     if lod in CLOSE:
-        extra = ring(0.022, 0.018, 0.0, 0.008, 14 if lod == 0 else 9, places[1] @ translate(0.012, 0.030, 0.024))
+        extra = chamfered_ring(0.022, 0.018, 0.0, 0.008, 14 if lod == 0 else 9, places[1] @ translate(0.012, 0.030, 0.024))
         model.add("loupe", "TRIM", [extra, sweep(0.0028, [tuple(places[1] @ mathutils.Vector(p)) for p in ((0.028, 0.0, 0.012), (0.034, 0.018, 0.022), (0.030, 0.030, 0.027))], 4)])
     side_canister(model, lod, 0.114, 0.080, "METAL")
 
@@ -482,28 +434,29 @@ def uhrwerkmonarch_schuetze(model, lod):
 
 
 def uhrwerkmonarch_bollwerk(model, lod):
-    h = helm(model, lod, KEEL)
-    brow(model, h, lod)
-    if lod in CLOSE:
-        point, _ = h.spot(0.0, 0.150, 0.010)
-        model.add("clock", "TRIM", badge("uhrwerkmonarch", facing(point, (0, 0.35, 1)), 0.040, lod))
-        crown = []
-        for k in range(9):
-            a = (k - 4) * 0.36
-            root, _ = h.spot(a, 0.110, 0.008)
-            tall = 0.150 - 0.018 * abs(k - 4)
-            crown.append(leaf_plate(root, (root[0] * 1.10, root[1] + tall, root[2] * 1.02 - 0.012), 0.012, (math.sin(a), 0, math.cos(a)), 0.005))
-        model.add("crown", "TRIM", crown)
-        fit = visor(model, h, lod)
-        for side in (-1, 1):
-            fit.sieve(side, 0.18, 0.006, 4, 3)
-            fit.hinge(side, 1.98, 0.092, 0.020, 10)
-            fit.hinge(side, 1.90, 0.018, 0.024, 12)
-            fit.hinge(side, 2.42, 0.040, 0.030, 16)
-            fit.pipe([(side * 0.86, -0.070), (side * 1.40, -0.052), (side * 1.95, -0.060), (side * 2.60, -0.040)])
-        fit.dial(0.92, -0.040, 0.019, 0.012, 0.4)
-        fit.dial(-0.92, -0.040, 0.019, 0.012, 2.2)
-        fit.nape(-0.020)
+    h = HeavyHelm()
+    parts = heavy_face(model, lod, h, bars=4, crown=False)
+    for side in (-1, 1):
+        parts.drum(side, hose=False, length=0.030)
+    crown = []
+    for k in range(9 if lod < 2 else 5):
+        middle = 4 if lod < 2 else 2
+        a = (k - middle) * 1.44 / middle
+        root, _ = h.spot(a, 0.108, 0.010)
+        tall = 0.150 - 0.072 * abs(k - middle) / middle
+        crown.append(leaf_plate(root, (root[0] * 1.10, root[1] + tall, root[2] * 1.02 - 0.012), 0.012 if lod < 2 else 0.020, (math.sin(a), 0, math.cos(a)), 0.006))
+    model.add("crown", "TRIM", crown)
+    if lod == 2:
+        return
+    parts.plate(-1.62, 1.62, 0.100, 0.122, SKIN + 0.001, "TRIM", 20, 2, 0.0)
+    point, _ = h.spot(0.0, 0.150, 0.014)
+    model.add("clock", "TRIM", badge("uhrwerkmonarch", facing(point, (0, 0.35, 1)), 0.042, lod))
+    for side in (-1, 1):
+        parts.elbows(side)
+        parts.hinge(side, 2.04, 0.100, 0.020, 10)
+        parts.hinge(side, 2.42, 0.046, 0.032, 14)
+        parts.dial(side * 2.06, 0.018, 0.020, SKIN + 0.004, 0.4 if side > 0 else 2.2)
+    parts.nape(-0.030)
 
 
 def uhrwerkmonarch_feldscher(model, lod):
@@ -544,28 +497,29 @@ def hueter_schuetze(model, lod):
 
 
 def hueter_bollwerk(model, lod):
-    h = helm(model, lod, DOME, keel=0.6, glow=True)
-    brow(model, h, lod)
-    if lod in CLOSE:
-        antlers = []
-        for s in (-1, 1):
-            antlers += horn([(s * 0.085, 0.160, 0.0), (s * 0.150, 0.225, -0.015), (s * 0.170, 0.310, -0.005), (s * 0.140, 0.390, 0.010)], 0.014, 7)
-            antlers += horn([(s * 0.155, 0.245, -0.012), (s * 0.205, 0.285, 0.010), (s * 0.225, 0.335, 0.020)], 0.010, 6)
-            antlers += horn([(s * 0.165, 0.320, -0.004), (s * 0.200, 0.360, -0.020), (s * 0.205, 0.405, -0.022)], 0.008, 5)
-        model.add("antlers", "LEATHER", antlers)
-        places = []
-        for k in range(12):
-            a = -2.4 + 4.8 * k / 11
-            point, normal = h.spot(a, 0.150 + 0.015 * (k % 2), 0.006)
-            places.append((point, (0.4 * math.sin(a), 0.15 - 0.8 * (k % 2), 0.4 * math.cos(a)), normal))
-        leaves(model, lod, places, 0.060)
-        fit = visor(model, h, lod, bars=3)
-        for side in (-1, 1):
-            fit.sieve(side, 0.16, 0.010, 4, 3)
-            fit.filter(side, 0.90, -0.046, 0.028, glow=True)
-            fit.pipe([(side * 1.14, -0.050), (side * 1.70, -0.030), (side * 2.05, 0.050), (side * 2.55, 0.090), (side * 2.85, 0.010)], 0.0072)
-            fit.seam(side * 2.30, 0.110, 0.215, 0.085, 5)
-        fit.nape(-0.010)
+    h = HeavyHelm(brow=0.019)
+    parts = heavy_face(model, lod, h, glow_eyes=True, glow_mouth=True, crown=False)
+    for side in (-1, 1):
+        parts.drum(side)
+    antlers = []
+    for s in (-1, 1):
+        antlers += horn([(s * 0.085, 0.160, 0.0), (s * 0.150, 0.225, -0.015), (s * 0.170, 0.310, -0.005), (s * 0.140, 0.390, 0.010)], 0.016, 7 if lod < 2 else 3)
+        if lod < 2:
+            antlers += horn([(s * 0.155, 0.245, -0.012), (s * 0.205, 0.285, 0.010), (s * 0.225, 0.335, 0.020)], 0.011, 6)
+            antlers += horn([(s * 0.165, 0.320, -0.004), (s * 0.200, 0.360, -0.020), (s * 0.205, 0.405, -0.022)], 0.009, 5)
+    model.add("antlers", "LEATHER", antlers)
+    if lod == 2:
+        return
+    places = []
+    for k in range(12):
+        a = -2.4 + 4.8 * k / 11
+        point, normal = h.spot(a, 0.150 + 0.015 * (k % 2), 0.008)
+        places.append((point, (0.4 * math.sin(a), 0.15 - 0.8 * (k % 2), 0.4 * math.cos(a)), normal))
+    leaves(model, lod, places, 0.060)
+    for side in (-1, 1):
+        parts.elbows(side)
+        parts.pipe([(side * 1.70, -0.040), (side * 2.05, 0.060), (side * 2.55, 0.100), (side * 2.85, 0.010)], 0.0080, 0.010)
+    parts.nape(-0.020)
 
 
 def hueter_feldscher(model, lod):
@@ -588,27 +542,34 @@ def reaktorkoloss_schuetze(model, lod):
 
 
 def reaktorkoloss_bollwerk(model, lod):
-    h = helm(model, lod, DOME, keel=0.0, slits=False)
+    h = DiverHelm()
+    parts = HeavyParts(model, lod, h)
+    parts.body()
+    parts.crown_plate()
     segments = (22, 14, 8)[lod]
-    port = frame((0, 0.045, knight.FRONT * 0.985), (0, 0.05, 1))
-    model.add("porthole", "GLOW", lathe([(0, -0.010), (0.062, -0.010), (0.060, 0.012), (0.040, 0.026), (0, 0.032)], segments, port))
-    model.add("porthole_ring", "TRIM", lathe([(0.060, -0.016), (0.080, -0.016), (0.080, 0.012), (0.070, 0.022), (0.058, 0.018)], segments, port))
-    if lod in CLOSE:
-        bars = [box((x, 0, 0.026), (0.0045, 0.062, 0.005), 0.0, 1, port) for x in (-0.024, 0.024)] + [rivet(tuple(port @ mathutils.Vector((0.071 * math.cos(2 * math.pi * k / 10), 0.071 * math.sin(2 * math.pi * k / 10), 0.019))), (0, 0, 1), 0.006, 6) for k in range(10)]
-        model.add("porthole_bars", "TRIM", bars)
-        hoses = [sweep(0.013, [(s * 0.080, 0.000, 0.095), (s * 0.125, -0.020, 0.055), (s * 0.130, -0.030, -0.020), (s * 0.095, -0.050, -0.090)], 7) for s in (-1, 1)]
-        model.add("helm_hoses", "LEATHER", hoses)
-        fit = Fittings(model, lod, h.at)
-        fit.neck_ring(-0.112, 0.030, 16)
-        for side in (-1, 1):
-            fit.port(side * 1.52, 0.082, 0.026)
-            fit.seam(side * 0.98, 0.128, 0.222, 0.085, 5)
-            fit.pipe([(side * 1.98, -0.070), (side * 2.05, 0.060), (side * 2.30, 0.150), (side * 2.80, 0.190)], 0.0085)
-        fit.rivets([(-0.60, 0.150), (0.0, 0.166), (0.60, 0.150)], 9)
-        fit.dial(2.62, 0.060, 0.024)
-        fit.valve(-2.62, 0.060, 0.025)
-        model.add("top_ring", "TRIM", lathe([(0, 0.236), (0.040, 0.240), (0.046, 0.252), (0.030, 0.268), (0, 0.270)], segments, frame((0, 0, knight.Z), (0, 1, 0))))
-        model.add("top_lamp", "GLOW", lathe([(0, 0.262), (0.026, 0.266), (0.018, 0.284), (0, 0.290)], 10, frame((0, 0, knight.Z), (0, 1, 0))))
+    port = frame((0, 0.040, HALF_DEPTH * 1.02), (0, 0.03, 1))
+    model.add("porthole", "GLOW", lathe([(0, -0.010), (0.062, -0.010), (0.060, 0.014), (0.040, 0.026), (0, 0.032)], segments, port, False))
+    if lod < 2:
+        parts.add("METAL", [ring(0.088, 0.058, -0.030, 0.006, 11, port)])
+        parts.add("TRIM", [ring(0.082, 0.058, 0.004, 0.026, 11, port)])
+        parts.add("METAL", [block((x, 0, 0.032), (0.0055, 0.066, 0.0055), port) for x in (-0.024, 0.024)] + [block((0, 0, 0.030), (0.066, 0.0050, 0.0050), port)])
+    for side in (-1, 1):
+        parts.drum(side, 1.02, -0.076, 0.030, thick=0.019, loop=1.15)
+        parts.lamp(side, 0.98, 0.158)
+        parts.temple(side)
+    if lod == 2:
+        return
+    bolts = []
+    for k in range(10):
+        a = 2 * math.pi * (k + 0.5) / 10
+        bolts += hex_bolt(tuple(port @ mathutils.Vector((0.070 * math.cos(a), 0.070 * math.sin(a), 0.026))), (0, 0.03, 1), 0.0070, 0.006, False)
+    parts.add("METAL", bolts)
+    parts.neck_ring(-0.122, 0.030, 16)
+    for side in (-1, 1):
+        parts.seam(side * 2.10, -0.050, 0.200, 0.080, 8)
+        parts.rivets([(side * 0.40, 0.140), (side * 0.52, 0.200)], 5)
+    parts.dial(2.62, 0.070, 0.024)
+    parts.valve(-2.62, 0.070, 0.026)
 
 
 def reaktorkoloss_feldscher(model, lod):
@@ -619,16 +580,16 @@ def reaktorkoloss_feldscher(model, lod):
 
 
 def reaktorkoloss_klinge(model, lod):
-    h = helm(model, lod, KEEL, glow=True)
-    brow(model, h, lod)
-    breaths(model, h, lod, "GLOW")
+    h = HeavyHelm()
+    parts = heavy_face(model, lod, h, glow_eyes=True, glow_mouth=True)
+    for side in (-1, 1):
+        parts.drum(side, radius=0.028, thick=0.0145, loop=0.8)
+    parts.sight(1)
     crest_fins(model, lod, (0.060, 0.075, 0.060), "TRIM", -0.010, 0.250, reach=0.050)
     if lod in CLOSE:
-        fit = visor(model, h, lod)
         for side in (-1, 1):
-            fit.filter(side, 0.86, -0.046, 0.028, glow=True)
-            fit.hose([(side * 1.12, -0.052), (side * 1.70, -0.050), (side * 2.30, 0.000), (side * 2.62, 0.090)])
-        fit.nape(-0.010)
+            parts.elbows(side)
+        parts.nape(-0.020)
 
 
 PIECES = {f"{t}_{c}": globals()[f"{t}_{c}"] for t in ("erzbischof", "schmiedefuerst", "admiral", "schrottbaron", "uhrwerkmonarch", "hueter", "reaktorkoloss") for c in ("schuetze", "bollwerk", "feldscher", "klinge")}
