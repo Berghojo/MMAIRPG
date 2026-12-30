@@ -237,7 +237,7 @@ EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view,
         const float path = (float(directionOfNode(node)) - float(paths - 1) / 2) * (crowded ? CROWDED_PATH_WIDTH : PATH_WIDTH);
         const float lane = float(spokeOfNode(node) % SPOKES_PER_DIRECTION - RANK_SPOKE) * (crowded ? CROWDED_LANE_WIDTH : LANE_WIDTH);
         const float below = FIRST_RING_BELOW - RING_STEP * float(ringOfNode(node));
-        const float size = isRankNode(node) ? RANK_SIZE : ringOfNode(node) == EVOLUTION_RINGS - 1 ? NOTABLE_SIZE : MINOR_SIZE;
+        const float size = isRankNode(node) ? RANK_SIZE : isEffectNode(node) ? NOTABLE_SIZE : MINOR_SIZE;
         place(node, (path + lane) * drawn, below * drawn, size);
     }
 

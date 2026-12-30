@@ -273,10 +273,14 @@ float WorldSim::surgeOn(Actor& a, const SkillDef& sk, int marker) {
     constexpr int BODIES_PER_CUT = 2, CUTS_AT_ONCE = 2;
     AbilityRun& run = a.ability;
     const auto ordinary = [&](int i) { return delivers(sk.markers[size_t(i)].cue) && !sk.markers[size_t(i)].recast && sk.markers[size_t(i)].scale <= 1; };
-    if (sk.surge <= 0 || !ordinary(marker)) return 0;
+    if ((sk.surge <= 0 && sk.pressureCuts <= 0) || !ordinary(marker)) return 0;
     for (int i = marker + 1; i < sk.markerCount; ++i)
         if (ordinary(i)) return 0;
-    const int owed = std::min({int(run.cutBodies.size()) / BODIES_PER_CUT, int(sk.surge)}) - run.surged;
+    if (run.pressureCuts < 0) {
+        run.pressureCuts = std::min(int(sk.pressureCuts), a.fx.pressure);
+        a.fx.pressure -= run.pressureCuts;
+    }
+    const int owed = std::min(int(run.cutBodies.size()) / BODIES_PER_CUT, int(sk.surge)) + run.pressureCuts - run.surged;
     if (owed <= 0) return 0;
     int back = marker, cuts = 0;
     for (int i = marker - 1; i >= 0 && cuts < std::min(owed, CUTS_AT_ONCE); --i)

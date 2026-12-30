@@ -45,6 +45,7 @@ struct BodyCondition {
     bool chilled = false, dazed = false, shielded = false, untouchable = false, marked = false, frozen = false;
     bool pact = false, graced = false, hallowed = false, dazzled = false, overclocked = false, bound = false, nanites = false;
     bool molten = false, cowed = false, bonded = false, undying = false;
+    mm::Element meltLook = mm::Element::Fire, weakLook = mm::Element::Holy;
     float heat = 0;
     int venom = 0, notches = 0, pressure = 0;
     int gusts = 0, cuts = 0, petals = 0;

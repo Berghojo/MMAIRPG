@@ -59,6 +59,12 @@ AbilityBuild everyNode() {
     return all;
 }
 
+AbilityBuild wholePath(int direction) {
+    AbilityBuild build;
+    for (int k = 0; k < NODES_PER_DIRECTION; ++k) build = build.withNode(direction * NODES_PER_DIRECTION + k);
+    return build;
+}
+
 AbilityBuild oneOfTheElements(int code) { return ranksOf(code).with(FIRST_DIRECTIONS + code % 3, 1 + code % EVOLUTION_RANKS); }
 
 AbilityBuild randomWalk(const AbilityDefinition& a, Rng& rng, int nodes) {
@@ -80,6 +86,7 @@ std::vector<AbilityBuild> sampleBuilds(const AbilityDefinition& a) {
         if (a.paths > FIRST_DIRECTIONS) builds.push_back(oneOfTheElements(code));
     }
     Rng rng(uint32_t(a.classIndex * SKILL_SLOTS + a.slot + 1));
+    for (int d = 0; d < a.paths; ++d) builds.push_back(wholePath(d));
     for (int size = 3; size < a.nodeCount(); size += 5) builds.push_back(randomWalk(a, rng, size));
     return builds;
 }
@@ -185,24 +192,28 @@ TEST("Entwicklung: Zeitplan, Weg, Kosten und Abklingzeit sind in jeder Kombinati
 }
 
 TEST("Entwicklung: jeder Ausloeser feuert auf dem Uebungsplatz, allein und mit allem zusammen") {
-    forEachDefinition([](const AbilityDefinition& a) {
+    int silent = 0;
+    forEachDefinition([&silent](const AbilityDefinition& a) {
         TrainingArena arena = arenaFor(a);
         std::vector<AbilityBuild> builds{buildOf(HIGHEST_RANK, HIGHEST_RANK, HIGHEST_RANK), everyNode()};
-        for (int d = 0; d < a.paths; ++d) builds.push_back(AbilityBuild{}.with(d, HIGHEST_RANK));
+        for (int d = 0; d < a.paths; ++d) builds.push_back(AbilityBuild{}.with(d, HIGHEST_RANK)), builds.push_back(wholePath(d));
         for (const AbilityBuild& build : builds) {
             arena.start(a.slot, build);
             arena.rehearse(5, 90, FRAME);
             const SkillDef& def = arena.ability();
             for (int k = 0; k < def.triggerCount; ++k) {
                 const AbilityTrigger& t = def.triggers[size_t(k)];
-                report(arena.report().triggered[size_t(k)] > 0, named(a, build) + ": " + triggerEventName(t.on) + " -> " + triggerEffectName(t.effect) + " bleibt stumm");
+                if (arena.report().triggered[size_t(k)] > 0) continue;
+                ++silent;
+                std::printf("    %s: %s -> %s bleibt stumm\n", named(a, build).c_str(), triggerEventName(t.on), triggerEffectName(t.effect));
             }
         }
     });
+    CHECK_EQ(silent, 0);
 }
 
 TEST("Entwicklung: keine Kombination loest endlos Folgen aus") {
-    constexpr size_t MOST_PROJECTILES = 96, MOST_ZONES = 24, MOST_EVENTS = 220;
+    constexpr size_t MOST_PROJECTILES = 96, MOST_ZONES = 24, MOST_EVENTS = 240;
     size_t projectiles = 0, zones = 0, events = 0;
     forEachBuild([&](const AbilityDefinition& a, const AbilityBuild& build) {
         TrainingArena arena = arenaFor(a);

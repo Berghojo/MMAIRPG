@@ -50,6 +50,7 @@ TEST("Menue: Kampfeffekte schalten weiter und lassen das Menue offen") {
     game::PauseMenu m;
     m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);
     CHECK(m.activate(int(game::MenuEntry::Drama), ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::NextDrama);
+    CHECK(m.activate(int(game::MenuEntry::Lens), ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::ToggleLens);
     CHECK(m.activate(int(game::MenuEntry::Voices), ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::NextVoiceLevel);
     CHECK(m.activate(int(game::MenuEntry::Tone), ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::NextVoiceTone);
     CHECK(m.page() == MenuPage::Main);

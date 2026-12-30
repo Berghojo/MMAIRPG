@@ -205,22 +205,33 @@ TEST("Entwicklung Feldscher: die Windkette verfliegt nach acht Sekunden") {
     CHECK_EQ(h.medic().fx.breezeLinks, 1);
 }
 
-TEST("Entwicklung Feldscher: der Heilsturm heilt die Gruppe und trifft die Gegner") {
+TEST("Entwicklung Feldscher: der Heilsturm der Barriere trifft alle Gegner ringsum") {
     const auto after = [](const AbilityBuild& gale) {
         FieldHospital h({{PULSE, gale}, {INFUSION, gale}, {WARD, gale}});
         CHECK(h.cast(PULSE));
         h.run(0.6f);
         CHECK(h.cast(INFUSION, h.ally));
         h.run(0.8f);
-        h.friendly().hp = h.friendly().maxHp * 0.2f;
         float foes = 0;
         for (const int id : h.foes) foes += h.sim().find(id)->hp;
         CHECK(h.cast(WARD));
         h.run(0.2f);
         for (const int id : h.foes) foes -= h.sim().find(id)->hp;
-        return std::pair{h.friendly().hp, foes};
+        return foes;
     };
     const auto storm = after(path(WIND, 1)), calm = after({});
-    CHECK(storm.first > calm.first + 15);
-    CHECK(storm.second > calm.second + 30);
+    CHECK(storm > calm + 30);
+}
+
+TEST("Entwicklung Feldscher: jede Faehigkeit bricht den Heilsturm auf ihre eigene Weise los") {
+    const AbilityBuild gale = path(WIND, 1);
+    FieldHospital h({{PULSE, gale}, {INFUSION, gale}, {WARD, gale}});
+    CHECK(h.cast(WARD));
+    h.run(0.8f);
+    CHECK(h.cast(PULSE));
+    h.run(0.8f);
+    h.friendly().hp = h.friendly().maxHp * 0.2f;
+    const float shield = h.friendly().fx.shield;
+    CHECK(h.cast(INFUSION, h.ally));
+    CHECK(h.friendly().fx.shield > shield + 30);
 }

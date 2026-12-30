@@ -1,4 +1,5 @@
 #include "game/enemy_view.hpp"
+#include "game/content/foe_attacks.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,12 +12,6 @@ namespace game {
 using namespace mm;
 
 namespace {
-constexpr float LOB_PEAK_PER_METRE = 0.2f, LOB_PEAK_MAX = 3.5f;
-
-Vec3 lobPoint(Vec3 from, Vec3 to, float t) {
-    const float peak = std::min(LOB_PEAK_MAX, length(Vec2{to.x - from.x, to.z - from.z}) * LOB_PEAK_PER_METRE);
-    return from + (to - from) * t + Vec3{0, 4.0f * peak * t * (1.0f - t), 0};
-}
 
 constexpr float PROP_DRAW_METRES = 140.0f, PROP_NEAR = 18.0f, PROP_MID = 45.0f;
 constexpr float PROP_RADIUS = 2.6f;

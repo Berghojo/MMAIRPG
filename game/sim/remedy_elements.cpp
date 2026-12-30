@@ -14,6 +14,7 @@ constexpr float SPORE_BEAT = 0.5f, SPORE_SETTLES = 0.8f;
 constexpr float MUSHROOM_RIPENS = 0.6f, MUSHROOM_NEED = 0.1f, MUSHROOM_REACHES_UP = 2.5f;
 constexpr float MUSHROOM_FADE_SHARE = 0.3f, MUSHROOM_FADE_REACH = 5.0f, MUSHROOM_SPACING = 1.2f, GOLDEN_ANGLE = 2.39996f;
 constexpr float BREEZE_WINDOW = 8.0f, BREEZE_OF_A_FULL_GALE = float(BREEZE_LINKS);
+constexpr float MUSHROOM_FULL_GROWN = 8.0f;
 constexpr float CHEST_HIGH = 1.1f;
 
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
@@ -142,6 +143,7 @@ void WorldSim::tickSpore(Actor& a, float dt) {
         spore = {};
         return;
     }
+    slowDown(a, abilityDef(spore.from, spore.build).sporeSlow);
     spore.settle = std::max(0.0f, spore.settle - dt);
     spore.left -= dt;
     if ((spore.tick -= dt) <= 0) {
@@ -183,11 +185,12 @@ void WorldSim::tendMushroom(AbilityZone& z, Actor& owner, const SkillDef& sk, co
         return;
     }
     if (z.time < MUSHROOM_RIPENS) return;
+    const float grown = 1.0f + sk.mushroomGrowth * std::min(1.0f, z.time / MUSHROOM_FULL_GROWN);
     for (Actor& o : actors_) {
         const bool needs = o.maxHp - o.hp >= MUSHROOM_NEED * o.maxHp;
         if (!needs || !stoodBy(owner, o) || gapBetween(z.pos, o) > def.radius || std::abs(o.anim.pos.y - z.pos.y) > MUSHROOM_REACHES_UP) continue;
         flow(BodyFlourish::MushroomEaten, owner, z.pos, o.anim.pos, o.id);
-        mend(owner, o, def.heal * healingOf(owner), sk);
+        mend(owner, o, def.heal * grown * healingOf(owner), sk);
         z.time = def.life;
         raise(owner, TriggerEvent::MushroomEaten, {sk, z.slot, o.anim.pos, headingOf(o.anim.yaw), o.id, 0, 1});
         return;

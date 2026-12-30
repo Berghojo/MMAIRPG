@@ -97,7 +97,8 @@ const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"prey", TriggerEffect::Prey}, {"toxin", TriggerEffect::Toxin}, {"shake", TriggerEffect::Shake},
     {"shade", TriggerEffect::Shade}, {"thread", TriggerEffect::Thread}, {"tighten", TriggerEffect::Tighten}, {"kindle", TriggerEffect::Kindle},
     {"polarize", TriggerEffect::Polarize}, {"current", TriggerEffect::Current}, {"thorns", TriggerEffect::Thorns}, {"bristle", TriggerEffect::Bristle},
-    {"tide", TriggerEffect::Tide}, {"spore", TriggerEffect::Spore}};
+    {"tide", TriggerEffect::Tide}, {"spore", TriggerEffect::Spore}, {"spend", TriggerEffect::Spend}};
+const NameTable<Resource> RESOURCES{{"pressure", Resource::Pressure}, {"petals", Resource::Petals}, {"gusts", Resource::Gusts}, {"thorns", Resource::Thorns}};
 const NameTable<ModifierCategory> CATEGORIES{
     {"movement", ModifierCategory::Movement}, {"targeting", ModifierCategory::Targeting}, {"projectile", ModifierCategory::Projectile}, {"geometry", ModifierCategory::Geometry},
     {"damage", ModifierCategory::Damage}, {"status", ModifierCategory::Status}, {"deployable", ModifierCategory::Deployable}, {"secondary", ModifierCategory::Secondary},
@@ -107,7 +108,7 @@ const NameTable<OverlapRule> OVERLAPS{{"stack", OverlapRule::Stack}, {"sequence"
 const NameTable<AbilityFeature> FEATURES{{"projectile", AbilityFeature::Projectile}, {"zone", AbilityFeature::Zone}, {"ally", AbilityFeature::Ally},
                                          {"strike", AbilityFeature::Strike}, {"guard", AbilityFeature::Guard}, {"node", AbilityFeature::Node}};
 const NameTable<ModifierOp> OPERATIONS{{"set", ModifierOp::Set}, {"add", ModifierOp::Add}, {"multiply", ModifierOp::Multiply}, {"enable", ModifierOp::Enable},
-                                       {"stage", ModifierOp::Stage}, {"reshape", ModifierOp::Reshape}, {"trigger", ModifierOp::Trigger}};
+                                       {"stage", ModifierOp::Stage}, {"reshape", ModifierOp::Reshape}, {"trigger", ModifierOp::Trigger}, {"tune", ModifierOp::Tune}};
 const NameTable<AbilityFlag> FLAGS{{"any_direction", AbilityFlag::AnyDirection}, {"through_bodies", AbilityFlag::ThroughBodies}, {"evasive", AbilityFlag::Evasive},
                                    {"pierce", AbilityFlag::Pierce}, {"zone_follows", AbilityFlag::ZoneFollows}, {"full_circle", AbilityFlag::FullCircle}};
 
@@ -279,7 +280,7 @@ constexpr float MOST_SHIFTED = 0.8f;
 
 AbilityTrigger readTrigger(const JsonReader& in) {
     refuseUnknownKeys(in, {"op", "on", "effect", "vfx", "depth", "limit", "count", "every", "delay", "damage", "heal", "amount", "radius", "angle", "seconds", "stun",
-                           "slow", "slowTime", "knockback", "burn", "burnTime", "iced", "charged", "zone", "later", "full", "venom"});
+                           "slow", "slowTime", "knockback", "burn", "burnTime", "iced", "charged", "zone", "later", "full", "venom", "resource"});
     AbilityTrigger t;
     in.choice("on", t.on, TRIGGER_EVENTS, true);
     in.choice("effect", t.effect, TRIGGER_EFFECTS, true);
@@ -306,6 +307,9 @@ AbilityTrigger readTrigger(const JsonReader& in) {
     in.number("charged", t.charged, 1, 5);
     in.number("later", t.later, 0, 20);
     in.flag("full", t.full);
+    in.choice("resource", t.resource, RESOURCES, t.effect == TriggerEffect::Spend);
+    if (t.effect == TriggerEffect::Spend && t.damage <= 0 && t.heal <= 0 && t.amount <= 0 && t.seconds <= 0) in.complain("braucht 'damage', 'heal', 'amount' oder 'seconds'");
+    if (t.effect == TriggerEffect::Spend && t.damage > 0 && t.radius <= 0) in.complain("braucht 'radius'");
     const bool harms = t.effect == TriggerEffect::Burst || t.effect == TriggerEffect::Volley || t.effect == TriggerEffect::Chain ||
                        t.effect == TriggerEffect::Tether || t.effect == TriggerEffect::Drain || t.effect == TriggerEffect::Harvest;
     if (harms && t.damage <= 0) in.complain("braucht 'damage'");
@@ -416,6 +420,17 @@ ModifierOperation readOperation(const JsonReader& in) {
             if (in.has("zone")) o.zone = readZone(in.child("zone"));
             if (o.trigger.effect == TriggerEffect::Spore && o.zone.kind != ZoneKind::Mushroom) in.complain("Sporen wachsen nur zu einer Zone 'mushroom'");
             break;
+        case ModifierOp::Tune: {
+            refuseUnknownKeys(in, {"op", "effect", "on", "field", "by"});
+            in.choice("effect", o.trigger.effect, TRIGGER_EFFECTS, true);
+            in.choice("on", o.trigger.on, TRIGGER_EVENTS);
+            o.anyMoment = !in.has("on");
+            const std::string name = in.text("field", true);
+            o.field = triggerFieldIndex(name);
+            if (o.field < 0) in.complain("unbekanntes Feld '" + name + "'");
+            in.number("by", o.value, -0.5f, 1, true);
+            break;
+        }
     }
     return o;
 }
@@ -535,8 +550,9 @@ std::string roman(int number) {
 }
 
 EvolutionRank facetRank(const JsonReader& in) {
-    refuseUnknownKeys(in, {"id", "name", "text", "add"});
+    refuseUnknownKeys(in, {"id", "name", "text", "add", "operations", "special"});
     EvolutionRank r;
+    in.flag("special", r.special);
     r.name = in.text("name", true);
     r.text = in.text("text", true);
     AbilityModifier& m = r.modifier;
@@ -549,7 +565,10 @@ EvolutionRank facetRank(const JsonReader& in) {
         if (o.stat < 0 || o.value == 0) in.complain("'add' nennt keinen bekannten Wert: " + stat);
         else m.operations.push_back(o);
     }
-    if (m.operations.empty()) in.complain("braucht mindestens einen Wert in 'add'");
+    for (const JsonReader& o : in.list("operations")) m.operations.push_back(readOperation(o));
+    const bool brings = std::any_of(m.operations.begin(), m.operations.end(), [](const ModifierOperation& o) { return o.op == ModifierOp::Trigger; });
+    if (brings && !r.special) in.complain("nur ein Knoten mit 'special' bringt einen Ausloeser");
+    if (m.operations.empty()) in.complain("braucht mindestens einen Wert in 'add' oder 'operations'");
     return r;
 }
 
@@ -599,11 +618,13 @@ void readWeb(const JsonReader& in, const BoostKinds& boosts, const EvolutionBala
             if (facet == facets.end()) return in.complain("unbekannte Facette '" + word + "'");
             EvolutionRank& r = a.web[size_t(node)];
             r = facet->second;
-            r.name += " " + roman(++used[word]);
+            if (r.special != isEffectNode(node)) return in.complain("'" + word + "' steht am falschen Platz: Knoten mit eigener Wirkung haben feste Plaetze");
+            if (!r.special) r.name += " " + roman(++used[word]);
             giveBoost(in, boosts, value, 1, ring == EVOLUTION_RINGS - 1, r);
             r.modifier.id = a.id + ".web." + std::to_string(spoke) + "." + std::to_string(ring);
             r.modifier.priority = 600 + node;
             r.modifier.direction = directionOfSpoke(spoke);
+            for (ModifierOperation& o : r.modifier.operations) o.trigger.source = r.modifier.direction;
         }
     }
 }
@@ -724,7 +745,9 @@ const std::vector<AbilityStat>& abilityStats() {
         STAT(cooldown), STAT(range), STAT(radius), STAT(halfAngle), STAT(falloff), STAT(behind), STAT(pathWidth), STAT(allyRadius), STAT(projectileSpeed), STAT(waveRange),
         STAT(evadeFrom), STAT(evadeTo), STAT(damage), STAT(heal), STAT(shield), STAT(dot), STAT(dotTime), STAT(markTime), STAT(regen), STAT(regenTime), STAT(guard), STAT(guardTime),
         STAT(allyGuard), STAT(threat), STAT(stun), STAT(slow), STAT(slowTime), STAT(knockback), STAT(taunt), STAT(leech), STAT(execute), STAT(threshold), STAT(revive),
-        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(travelTime), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STAT(gale), STAT(prey), STAT(thorn), STAT(breeze), STORE_STAT(share), STORE_STAT(most),
+        STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(travelTime), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STAT(gale), STAT(prey), STAT(thorn), STAT(breeze),
+        STAT(pressureCuts), STAT(threadSlow), STAT(threadHaste), STAT(flanking), STAT(toxinPush), STAT(toxinScare), STAT(quakeSlow), STAT(preyHaste), STAT(polarRest), STAT(polarStunned), STAT(currentSlow), STAT(thornGuard), STAT(mushroomGrowth), STAT(sporeSlow), STAT(gustDodge), STAT(gustOnDodge),
+        STORE_STAT(share), STORE_STAT(most),
         STAT(bounces), STAT(prism), STAT(chainPull), STAT(conducts), STAT(surgeTime), STAT(surgeReach), STAT(surgeCrit), STAT(surgeCritDamage), STAT(surgeTempo), STAT(surgeHaste), STAT(rideSpeed), STAT(rideRest), STAT(blastJump), STAT(fenceStun), STAT(fenceDamage), STAT(collapses), STAT(crash), STAT(reels), STAT(skewers), STAT(anchors), STAT(dangles), STAT(legacy),
         CHARGE_STAT(at), CHARGE_STAT(seconds), CHARGE_STAT(walk), CHARGE_STAT(damage), CHARGE_STAT(size), CHARGE_STAT(knockback), CHARGE_STAT(pierce), CHARGE_STAT(spread),
         MOTION_STAT(distance), MOTION_STAT(turnRate), MOTION_STAT(skew), MOTION_STAT(bend), MOTION_STAT(height),
@@ -738,6 +761,23 @@ const std::vector<AbilityStat>& abilityStats() {
 #undef ARMOR_STAT
 #undef STORE_STAT
     return stats;
+}
+
+const std::vector<TriggerField>& triggerFields() {
+#define OWN_FIELD(name) {#name, [](AbilityTrigger& t, ZoneDef&) -> float& { return t.name; }, false}
+#define GROUND_FIELD(name) {"zone." #name, [](AbilityTrigger&, ZoneDef& z) -> float& { return z.name; }, true}
+    static const std::vector<TriggerField> fields{
+        OWN_FIELD(damage), OWN_FIELD(heal), OWN_FIELD(amount), OWN_FIELD(radius), OWN_FIELD(seconds), OWN_FIELD(stun), OWN_FIELD(slow), OWN_FIELD(slowTime), OWN_FIELD(knockback), OWN_FIELD(burn), OWN_FIELD(burnTime), OWN_FIELD(every),
+        GROUND_FIELD(life), GROUND_FIELD(radius), GROUND_FIELD(damage), GROUND_FIELD(heal), GROUND_FIELD(slow), GROUND_FIELD(pull), GROUND_FIELD(guard), GROUND_FIELD(shield), GROUND_FIELD(burn), GROUND_FIELD(stun), GROUND_FIELD(knockback), GROUND_FIELD(fuel), GROUND_FIELD(drain), GROUND_FIELD(dazzle), GROUND_FIELD(expose), GROUND_FIELD(freeze)};
+#undef OWN_FIELD
+#undef GROUND_FIELD
+    return fields;
+}
+
+int triggerFieldIndex(const std::string& name) {
+    const std::vector<TriggerField>& all = triggerFields();
+    const auto found = std::find_if(all.begin(), all.end(), [&](const TriggerField& f) { return name == f.name; });
+    return found == all.end() ? -1 : int(found - all.begin());
 }
 
 int abilityStatIndex(const std::string& name) {
@@ -883,6 +923,7 @@ const char* overlapName(OverlapRule rule) { return nameIn(OVERLAPS, rule); }
 const char* categoryName(ModifierCategory category) { return nameIn(CATEGORIES, category); }
 const char* triggerEventName(TriggerEvent event) { return nameIn(TRIGGER_EVENTS, event); }
 const char* triggerEffectName(TriggerEffect effect) { return nameIn(TRIGGER_EFFECTS, effect); }
+const char* resourceName(Resource resource) { return nameIn(RESOURCES, resource); }
 const char* cueName(AbilityCue cue) { return nameIn(CUES, cue); }
 const char* motionModeName(MotionMode mode) { return nameIn(MOTION_MODES, mode); }
 const char* zoneKindName(ZoneKind kind) { return nameIn(ZONE_KINDS, kind); }

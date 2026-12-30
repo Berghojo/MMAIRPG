@@ -83,6 +83,7 @@ Telegraph WorldSim::enemyTelegraph(const Actor& a, const EnemyDef& def, const En
     t.pool = ability.pool;
     t.curse = curseOf(a, ability.curse);
     t.animStarted = true;
+    t.ability = int(&ability - def.abilities.data());
     return t;
 }
 

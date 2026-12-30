@@ -591,319 +591,80 @@
         }
       ],
       "facets": [
-        {
-          "id": "distance",
-          "name": "Aether-Sprungfeder",
-          "text": "+0,01 m Weg.",
-          "add": {
-            "distance": 0.014
-          }
-        },
-        {
-          "id": "cooldown",
-          "name": "Aether-Schmierung",
-          "text": "-0,01 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.014
-          }
-        },
-        {
-          "id": "projectileSpeed",
-          "name": "Aether-Treibladung",
-          "text": "+1,84 m/s Geschosstempo.",
-          "add": {
-            "projectileSpeed": 1.84
-          }
-        },
-        {
-          "id": "meister0",
-          "name": "Meisterschaft: Elektrizitaet",
-          "text": "+0,03 m Weg, -0,03 s Abklingzeit.",
-          "add": {
-            "distance": 0.029,
-            "cooldown": -0.027
-          }
-        },
-        {
-          "id": "wagnis0",
-          "name": "Ueberladene Spule",
-          "text": "+0,06 m Weg, -1,92 Schaden.",
-          "add": {
-            "distance": 0.057,
-            "damage": -1.92
-          }
-        },
-        {
-          "id": "damage",
-          "name": "Aether-Schliff",
-          "text": "+0,8 Schaden.",
-          "add": {
-            "damage": 0.8
-          }
-        },
-        {
-          "id": "knockback",
-          "name": "Aether-Rammstoss",
-          "text": "+0,09 m Rueckstoss.",
-          "add": {
-            "knockback": 0.086
-          }
-        },
-        {
-          "id": "range",
-          "name": "Aether-Fernsicht",
-          "text": "+1,05 m Reichweite.",
-          "add": {
-            "range": 1.05
-          }
-        },
-        {
-          "id": "kniff1",
-          "name": "Aetherkniff: Schwarzpulver",
-          "text": "+2,1 m Reichweite, +0,8 Schaden.",
-          "add": {
-            "range": 2.1,
-            "damage": 0.8
-          }
-        },
-        {
-          "id": "meister1",
-          "name": "Meisterschaft: Schwarzpulver",
-          "text": "+1,6 Schaden, +0,17 m Rueckstoss.",
-          "add": {
-            "damage": 1.6,
-            "knockback": 0.17
-          }
-        },
-        {
-          "id": "wagnis1",
-          "name": "Kurzer Lauf",
-          "text": "+3,2 Schaden, +0,17 m Rueckstoss.",
-          "add": {
-            "damage": 3.2,
-            "knockback": 0.17
-          }
-        },
-        {
-          "id": "slow_slowTime",
-          "name": "Aether-Bleigewicht",
-          "text": "+0,6 % Verlangsamung, +0,04 s laenger verlangsamt.",
-          "add": {
-            "slow": 0.006,
-            "slowTime": 0.045
-          }
-        },
-        {
-          "id": "kniff2",
-          "name": "Aetherkniff: Technologie",
-          "text": "-0,03 s Abklingzeit, +0,6 % Verlangsamung, +0,04 s laenger verlangsamt.",
-          "add": {
-            "cooldown": -0.027,
-            "slow": 0.006,
-            "slowTime": 0.045
-          }
-        },
-        {
-          "id": "meister2",
-          "name": "Meisterschaft: Technologie",
-          "text": "+2,4 % Verlangsamung, +0,18 s laenger verlangsamt.",
-          "add": {
-            "slow": 0.024,
-            "slowTime": 0.182
-          }
-        },
-        {
-          "id": "wagnis2",
-          "name": "Bleierner Kolben",
-          "text": "+2,4 % Verlangsamung, +0,18 s laenger verlangsamt, -1,92 Schaden.",
-          "add": {
-            "slow": 0.024,
-            "slowTime": 0.18,
-            "damage": -1.92
-          }
-        },
-        {
-          "id": "kniff0",
-          "name": "Aetherkniff: Elektrizitaet",
-          "text": "+3,68 m/s Geschosstempo, +0,01 m Weg.",
-          "add": {
-            "projectileSpeed": 3.68,
-            "distance": 0.014
-          }
-        },
-        {
-          "id": "wind_projectileSpeed",
-          "name": "Puls-Rueckenluft",
-          "text": "+1,84 m/s Geschosstempo.",
-          "add": {
-            "projectileSpeed": 1.84
-          }
-        },
-        {
-          "id": "wind_cooldown",
-          "name": "Puls-Zugwind",
-          "text": "-0,014 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.014
-          }
-        },
-        {
-          "id": "wind_range",
-          "name": "Puls-Weitblick",
-          "text": "+0,6 m Reichweite.",
-          "add": {
-            "range": 0.6
-          }
-        },
-        {
-          "id": "wind_kniff",
-          "name": "Puls-Windkniff",
-          "text": "+2,76 m/s Geschosstempo, -0,014 s Abklingzeit.",
-          "add": {
-            "projectileSpeed": 2.76,
-            "cooldown": -0.014
-          }
-        },
-        {
-          "id": "wind_meister",
-          "name": "Puls-Windmeister",
-          "text": "-0,028 s Abklingzeit, +1,2 m Reichweite.",
-          "add": {
-            "cooldown": -0.028,
-            "range": 1.2
-          }
-        },
-        {
-          "id": "wind_wagnis",
-          "name": "Puls-Sturmlauf",
-          "text": "+7,36 m/s Geschosstempo, -1,2 m Reichweite.",
-          "add": {
-            "projectileSpeed": 7.36,
-            "range": -1.2
-          }
-        },
-        {
-          "id": "poison_damage",
-          "name": "Puls-Giftbiss",
-          "text": "+0,8 Schaden.",
-          "add": {
-            "damage": 0.8
-          }
-        },
-        {
-          "id": "poison_knockback",
-          "name": "Puls-Giftdorn",
-          "text": "+0,086 m Rueckstoss.",
-          "add": {
-            "knockback": 0.086
-          }
-        },
-        {
-          "id": "poison_projectileSpeed",
-          "name": "Puls-Giftnebel",
-          "text": "+1,84 m/s Geschosstempo.",
-          "add": {
-            "projectileSpeed": 1.84
-          }
-        },
-        {
-          "id": "poison_kniff",
-          "name": "Puls-Giftkniff",
-          "text": "+1,2 Schaden, +0,086 m Rueckstoss.",
-          "add": {
-            "damage": 1.2,
-            "knockback": 0.086
-          }
-        },
-        {
-          "id": "poison_meister",
-          "name": "Puls-Giftmeister",
-          "text": "+0,172 m Rueckstoss, +3,68 m/s Geschosstempo.",
-          "add": {
-            "knockback": 0.172,
-            "projectileSpeed": 3.68
-          }
-        },
-        {
-          "id": "poison_wagnis",
-          "name": "Bitteres Los",
-          "text": "+3,2 Schaden, -3,68 m/s Geschosstempo.",
-          "add": {
-            "damage": 3.2,
-            "projectileSpeed": -3.68
-          }
-        },
-        {
-          "id": "earth_damage",
-          "name": "Puls-Gesteinskern",
-          "text": "+0,8 Schaden.",
-          "add": {
-            "damage": 0.8
-          }
-        },
-        {
-          "id": "earth_cooldown",
-          "name": "Puls-Erdader",
-          "text": "-0,014 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.014
-          }
-        },
-        {
-          "id": "earth_distance",
-          "name": "Puls-Bergruhe",
-          "text": "+0,014 m Weg.",
-          "add": {
-            "distance": 0.014
-          }
-        },
-        {
-          "id": "earth_kniff",
-          "name": "Puls-Erdkniff",
-          "text": "+1,2 Schaden, -0,014 s Abklingzeit.",
-          "add": {
-            "damage": 1.2,
-            "cooldown": -0.014
-          }
-        },
-        {
-          "id": "earth_meister",
-          "name": "Puls-Erdmeister",
-          "text": "-0,028 s Abklingzeit, +0,028 m Weg.",
-          "add": {
-            "cooldown": -0.028,
-            "distance": 0.028
-          }
-        },
-        {
-          "id": "earth_wagnis",
-          "name": "Schwerer Grund",
-          "text": "+3,2 Schaden, -0,028 m Weg.",
-          "add": {
-            "damage": 3.2,
-            "distance": -0.028
-          }
-        }
+        {"id": "electricity_a", "name": "Mehr Spannung", "text": "Ueberspringende Treffer sind 7 % haerter (ab Rang I). +2,76 m/s Geschosstempo.", "add": {"projectileSpeed": 2.76}, "operations": [{"op": "tune", "effect": "chain", "field": "damage", "by": 0.07}]},
+        {"id": "electricity_b", "name": "Lange Leitung", "text": "Blitze ziehen Gegner 5 % weiter zusammen (ab Rang III). -0,02 s Abklingzeit.", "add": {"cooldown": -0.021}, "operations": [{"op": "multiply", "stat": "chainPull", "value": 1.05}]},
+        {"id": "electricity_c", "name": "Geladener Lauf", "text": "Treffer springen 5 % weiter ueber (ab Rang I). +0,01 m Weg.", "add": {"distance": 0.014}, "operations": [{"op": "tune", "effect": "chain", "field": "radius", "by": 0.05}]},
+        {"id": "electricity_effekt1", "name": "Kriechstrom", "text": "Beim Einschlag trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.stun} s betaeubt.", "special": true, "operations": [{"op": "trigger", "on": "impact", "effect": "burst", "limit": 1, "damage": 6, "radius": 2.8, "stun": 0.35}]},
+        {"id": "electricity_effekt2", "name": "Nachladestrom", "text": "Faellt ein Gegner durch die Faehigkeit, ist die Faehigkeit {trigger.seconds} s schneller wieder bereit.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "depth": 1, "limit": 1, "seconds": 0.36}]},
+        {"id": "electricity_effekt3", "name": "Statische Huelle", "text": "Beim Einschlag bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "impact", "effect": "shield", "limit": 1, "amount": 6}]},
+        {"id": "electricity_effekt4", "name": "Kabelbrand", "text": "Beim Einschlag schlagen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schwaecher zu.", "special": true, "operations": [{"op": "trigger", "on": "impact", "effect": "weaken", "limit": 1, "amount": 0.12, "seconds": 3, "radius": 3.5}]},
+        {"id": "electricity_effekt5", "name": "Funkenlauf", "text": "Beim Einschlag laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "impact", "effect": "haste", "limit": 1, "amount": 0.2, "seconds": 3}]},
+        {"id": "electricity_effekt6", "name": "Restspannung", "text": "Faellt ein Gegner durch die Faehigkeit, springt ein Blitz auf {trigger.count} Gegner weiter und macht {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "chain", "depth": 1, "limit": 1, "count": 2, "damage": 7.5, "radius": 7}]},
+        {"id": "powder_a", "name": "Groebere Koernung", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang I). +1,05 m Reichweite.", "add": {"range": 1.05}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
+        {"id": "powder_b", "name": "Weiter Knall", "text": "Ueberhitzte platzen 7 % heftiger (ab Rang II). +0,13 m Rueckstoss.", "add": {"knockback": 0.129}, "operations": [{"op": "tune", "effect": "overheat", "field": "damage", "by": 0.07}]},
+        {"id": "powder_c", "name": "Feste Ladung", "text": "Geworfene Gegner treffen 5 % haerter (ab Rang II). +1,2 Schaden.", "add": {"damage": 1.2}, "operations": [{"op": "multiply", "stat": "crash", "value": 1.05}]},
+        {"id": "powder_effekt1", "name": "Rauchvorhang", "text": "Beim Einschlag bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "impact", "effect": "shield", "limit": 1, "amount": 6}]},
+        {"id": "powder_effekt2", "name": "Sprengrausch", "text": "Faellt ein Gegner durch die Faehigkeit, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "haste", "depth": 1, "limit": 1, "amount": 0.25, "seconds": 3}]},
+        {"id": "powder_effekt3", "name": "Pulverdampf", "text": "Beim Einschlag schlagen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schwaecher zu.", "special": true, "operations": [{"op": "trigger", "on": "impact", "effect": "weaken", "limit": 1, "amount": 0.12, "seconds": 3, "radius": 3.5}]},
+        {"id": "powder_effekt4", "name": "Zweite Zuendung", "text": "Faellt ein Gegner durch die Faehigkeit, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "burst", "depth": 1, "limit": 1, "damage": 13.5, "radius": 3}]},
+        {"id": "powder_effekt5", "name": "Volle Taschen", "text": "Faellt ein Gegner durch die Faehigkeit, ist die Faehigkeit {trigger.seconds} s schneller wieder bereit.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "depth": 1, "limit": 1, "seconds": 0.67}]},
+        {"id": "powder_effekt6", "name": "Panzerbrecher", "text": "Beim Einschlag nehmen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.", "special": true, "operations": [{"op": "trigger", "on": "impact", "effect": "melt", "limit": 1, "amount": 0.1, "seconds": 4, "radius": 3}]},
+        {"id": "technology_a", "name": "Feinmechanik", "text": "Zonen dieses Pfads machen 7 % mehr Schaden (ab Rang I). -0,02 s Abklingzeit.", "add": {"cooldown": -0.021}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.damage", "by": 0.07}]},
+        {"id": "technology_b", "name": "Bessere Zellen", "text": "Der Drohnenstrahl trifft 5 % haerter (ab Rang III). +0,9 % Verlangsamung, +0,07 s Verlangsamung.", "add": {"slow": 0.009, "slowTime": 0.0675}, "operations": [{"op": "multiply", "stat": "beam", "value": 1.05}]},
+        {"id": "technology_c", "name": "Praezisionslauf", "text": "Zonen dieses Pfads halten 6 % laenger (ab Rang I). -0,02 s Abklingzeit.", "add": {"cooldown": -0.0231}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.life", "by": 0.06}]},
+        {"id": "technology_effekt1", "name": "Feldgenerator", "text": "Beim Einschlag bekommen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "impact", "effect": "shield", "limit": 1, "amount": 5.0, "radius": 8}]},
+        {"id": "technology_effekt2", "name": "Uebertaktung", "text": "Beim Einschlag laden deine Faehigkeiten {trigger.seconds} s lang {trigger.amount%} % schneller nach.", "special": true, "operations": [{"op": "trigger", "on": "impact", "effect": "overclock", "limit": 1, "amount": 0.2, "seconds": 4}]},
+        {"id": "technology_effekt3", "name": "Zielmarke", "text": "Beim Einschlag nehmen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.", "special": true, "operations": [{"op": "trigger", "on": "impact", "effect": "melt", "limit": 1, "amount": 0.12, "seconds": 4, "radius": 3.5}]},
+        {"id": "technology_effekt4", "name": "Reparaturnaniten", "text": "Beim Einschlag bekommen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.heal} Leben zurueck.", "special": true, "operations": [{"op": "trigger", "on": "impact", "effect": "mend", "limit": 1, "heal": 6.5, "radius": 8}]},
+        {"id": "technology_effekt5", "name": "Lichtbogen", "text": "Beim Einschlag springt ein Schlag auf {trigger.count} Gegner weiter und macht {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "impact", "effect": "chain", "limit": 1, "count": 2, "damage": 6.5, "radius": 7}]},
+        {"id": "technology_effekt6", "name": "Ersatzteile", "text": "Faellt ein Gegner durch die Faehigkeit, ist die Faehigkeit {trigger.seconds} s schneller wieder bereit.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "depth": 1, "limit": 1, "seconds": 0.67}]},
+        {"id": "wind_a", "name": "Jagdfieber", "text": "Jede Beutestufe bringt 5 % mehr (ab Rang I). +2,76 m/s Geschosstempo.", "add": {"projectileSpeed": 2.76}, "operations": [{"op": "multiply", "stat": "prey", "value": 1.05}]},
+        {"id": "wind_b", "name": "Rueckenwind", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang II). -0,02 s Abklingzeit.", "add": {"cooldown": -0.021}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
+        {"id": "wind_c", "name": "Falkenauge", "text": "Weitere Geschosse treffen 7 % haerter (ab Rang III). +0,6 m Reichweite.", "add": {"range": 0.6}, "operations": [{"op": "tune", "effect": "volley", "field": "damage", "by": 0.07}]},
+        {"id": "wind_effekt1", "name": "Im Jagdfieber", "text": "Ab 5 Beutestufen laeufst du {preyHaste%} % schneller. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "preyHaste", "value": 0.07}]},
+        {"id": "wind_effekt2", "name": "Aufwind", "text": "Erreicht deine Beute 10 Stufen, bekommst du {trigger.amount} Schild. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "shield", "limit": 1, "amount": 8.5}]},
+        {"id": "wind_effekt3", "name": "Windkanal", "text": "Erreicht deine Beute 10 Stufen, laden deine Faehigkeiten {trigger.seconds} s lang {trigger.amount%} % schneller nach. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "overclock", "limit": 1, "amount": 0.3, "seconds": 4}]},
+        {"id": "wind_effekt4", "name": "Nachsetzen", "text": "Erreicht deine Beute 10 Stufen, machst du {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "empower", "limit": 1, "amount": 0.12, "seconds": 5}]},
+        {"id": "wind_effekt5", "name": "Zugluft", "text": "Erreicht deine Beute 10 Stufen, zieht es alle Gegner im Umkreis von {trigger.radius} m {trigger.amount} m heran. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "pull", "limit": 1, "amount": 2.5, "radius": 6}]},
+        {"id": "wind_effekt6", "name": "Frischer Atem", "text": "Erreicht deine Beute 10 Stufen, bekommst du {trigger.heal} Leben zurueck. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "mend", "limit": 1, "heal": 12.0}]},
+        {"id": "poison_a", "name": "Starkes Gift", "text": "Jeder Meter tut Vergifteten 7 % mehr weh (ab Rang I). +1,2 Schaden.", "add": {"damage": 1.2}, "operations": [{"op": "tune", "effect": "toxin", "field": "damage", "by": 0.07}]},
+        {"id": "poison_b", "name": "Langsamer Tod", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang II). +0,13 m Rueckstoss.", "add": {"knockback": 0.129}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
+        {"id": "poison_c", "name": "Giftige Kugeln", "text": "Zonen dieses Pfads machen 7 % mehr Schaden (ab Rang III). +2,76 m/s Geschosstempo.", "add": {"projectileSpeed": 2.76}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.damage", "by": 0.07}]},
+        {"id": "poison_effekt1", "name": "Todesangst", "text": "Frisch Vergiftete weichen {toxinScare} m vor dir zurueck. Jeder Meter tut ihnen weh. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "toxinScare", "value": 2.0}]},
+        {"id": "poison_effekt2", "name": "Giftschleuder", "text": "Stoesst man Vergiftete weg, zaehlt jeder Meter {toxinPush%} % mehr. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "toxinPush", "value": 0.6}]},
+        {"id": "poison_effekt3", "name": "Schwindel", "text": "Legt ein Vergifteter 12 m zurueck, schlaegt er {trigger.seconds} s lang {trigger.amount%} % schwaecher zu. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "weaken", "limit": 1, "amount": 0.18, "seconds": 4}]},
+        {"id": "poison_effekt4", "name": "Gegengift", "text": "Legt ein Vergifteter 12 m zurueck, bekommst du {trigger.heal} Leben zurueck. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "mend", "limit": 1, "heal": 6.5}]},
+        {"id": "poison_effekt5", "name": "Giftspur", "text": "Legt ein Vergifteter 12 m zurueck, bleibt eine Giftwolke stehen: {ground.life} s lang {ground.damage} Schaden je Takt im Umkreis von {ground.radius} m. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "zone", "limit": 1, "zone": {"kind": "miasma", "life": 3, "radius": 2.2, "tick": 0.5, "damage": 2.52, "slow": 0.15, "maxAlive": 3}}]},
+        {"id": "poison_effekt6", "name": "Offene Wunde", "text": "Legt ein Vergifteter 12 m zurueck, nimmt er {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "melt", "limit": 1, "amount": 0.12, "seconds": 5}]},
+        {"id": "earth_a", "name": "Schwere Erde", "text": "Berstende Gegner treffen 7 % haerter (ab Rang I). +1,2 Schaden.", "add": {"damage": 1.2}, "operations": [{"op": "tune", "effect": "shake", "field": "damage", "by": 0.07}]},
+        {"id": "earth_b", "name": "Weiter Riss", "text": "Ueberspringende Treffer sind 7 % haerter (ab Rang II). -0,02 s Abklingzeit.", "add": {"cooldown": -0.021}, "operations": [{"op": "tune", "effect": "chain", "field": "damage", "by": 0.07}]},
+        {"id": "earth_c", "name": "Fester Stand", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang III). +0,01 m Weg.", "add": {"distance": 0.014}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
+        {"id": "earth_effekt1", "name": "Zittriger Boden", "text": "Erschuetterte sind {quakeSlow%} % langsamer. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "quakeSlow", "value": 0.25}]},
+        {"id": "earth_effekt2", "name": "Steinhaut", "text": "Birst ein Erschuetterter, bekommst du {trigger.amount} Schild. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "shield", "limit": 1, "amount": 5.5}]},
+        {"id": "earth_effekt3", "name": "Aus der Tiefe", "text": "Birst ein Erschuetterter, bekommst du {trigger.heal} Leben zurueck. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "mend", "limit": 1, "heal": 4}]},
+        {"id": "earth_effekt4", "name": "Rissiger Panzer", "text": "Birst ein Erschuetterter, nehmen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "melt", "limit": 1, "amount": 0.12, "seconds": 5, "radius": 3}]},
+        {"id": "earth_effekt5", "name": "Bodenhaftung", "text": "Birst ein Erschuetterter, machst du {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "empower", "limit": 1, "amount": 0.1, "seconds": 4}]},
+        {"id": "earth_effekt6", "name": "Lockerer Fels", "text": "Birst ein Erschuetterter, sind deine anderen Faehigkeiten {trigger.seconds} s schneller bereit. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "quicken", "limit": 1, "seconds": 0.25}]}
       ],
       "web": [
-        "projectileSpeed cooldown distance projectileSpeed cooldown distance projectileSpeed cooldown kniff0",
-        "distance * distance cooldown * cooldown projectileSpeed * meister0",
-        "cooldown distance projectileSpeed cooldown distance projectileSpeed cooldown distance wagnis0",
-        "range knockback damage range knockback damage range knockback kniff1",
-        "damage * damage knockback * knockback range * meister1",
-        "knockback damage range knockback damage range knockback damage wagnis1",
-        "cooldown slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime cooldown slow_slowTime kniff2",
-        "slow_slowTime * slow_slowTime slow_slowTime * slow_slowTime cooldown * meister2",
-        "slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime cooldown slow_slowTime slow_slowTime wagnis2",
-        "wind_projectileSpeed wind_cooldown wind_range wind_projectileSpeed wind_cooldown wind_range wind_projectileSpeed wind_cooldown wind_kniff",
-        "wind_projectileSpeed * wind_projectileSpeed wind_cooldown * wind_cooldown wind_range * wind_meister",
-        "wind_cooldown wind_range wind_projectileSpeed wind_cooldown wind_range wind_projectileSpeed wind_cooldown wind_range wind_wagnis",
-        "poison_damage poison_knockback poison_projectileSpeed poison_damage poison_knockback poison_projectileSpeed poison_damage poison_knockback poison_kniff",
-        "poison_damage * poison_damage poison_knockback * poison_knockback poison_projectileSpeed * poison_meister",
-        "poison_knockback poison_projectileSpeed poison_damage poison_knockback poison_projectileSpeed poison_damage poison_knockback poison_projectileSpeed poison_wagnis",
-        "earth_damage earth_cooldown earth_distance earth_damage earth_cooldown earth_distance earth_damage earth_cooldown earth_kniff",
-        "earth_damage * earth_damage earth_cooldown * earth_cooldown earth_distance * earth_meister",
-        "earth_cooldown earth_distance earth_damage earth_cooldown earth_distance earth_damage earth_cooldown earth_distance earth_wagnis"
+        "electricity_b electricity_a electricity_a electricity_a electricity_effekt2 electricity_c electricity_c electricity_b electricity_effekt4",
+        "electricity_a * electricity_c electricity_c * electricity_effekt1 electricity_b * electricity_effekt5",
+        "electricity_c electricity_b electricity_b electricity_b electricity_effekt3 electricity_a electricity_a electricity_c electricity_effekt6",
+        "powder_b powder_a powder_a powder_a powder_effekt2 powder_c powder_c powder_b powder_effekt4",
+        "powder_a * powder_c powder_c * powder_effekt1 powder_b * powder_effekt5",
+        "powder_c powder_b powder_b powder_b powder_effekt3 powder_a powder_a powder_c powder_effekt6",
+        "technology_b technology_a technology_a technology_a technology_effekt2 technology_c technology_c technology_b technology_effekt4",
+        "technology_a * technology_c technology_c * technology_effekt1 technology_b * technology_effekt5",
+        "technology_c technology_b technology_b technology_b technology_effekt3 technology_a technology_a technology_c technology_effekt6",
+        "wind_b wind_a wind_a wind_a wind_effekt2 wind_c wind_c wind_b wind_effekt4",
+        "wind_a * wind_c wind_c * wind_effekt1 wind_b * wind_effekt5",
+        "wind_c wind_b wind_b wind_b wind_effekt3 wind_a wind_a wind_c wind_effekt6",
+        "poison_b poison_a poison_a poison_a poison_effekt2 poison_c poison_c poison_b poison_effekt4",
+        "poison_a * poison_c poison_c * poison_effekt1 poison_b * poison_effekt5",
+        "poison_c poison_b poison_b poison_b poison_effekt3 poison_a poison_a poison_c poison_effekt6",
+        "earth_b earth_a earth_a earth_a earth_effekt2 earth_c earth_c earth_b earth_effekt4",
+        "earth_a * earth_c earth_c * earth_effekt1 earth_b * earth_effekt5",
+        "earth_c earth_b earth_b earth_b earth_effekt3 earth_a earth_a earth_c earth_effekt6"
       ],
       "stats": [
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -1603,306 +1364,80 @@
         }
       ],
       "facets": [
-        {
-          "id": "distance",
-          "name": "Minen-Siebenmeile",
-          "text": "+0,02 m Weg.",
-          "add": {
-            "distance": 0.018
-          }
-        },
-        {
-          "id": "zone_life",
-          "name": "Minen-Bestand",
-          "text": "+0,72 s laengere Dauer.",
-          "add": {
-            "zone.life": 0.72
-          }
-        },
-        {
-          "id": "cooldown",
-          "name": "Minen-Schmierung",
-          "text": "-0,11 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.11
-          }
-        },
-        {
-          "id": "meister0",
-          "name": "Meisterschaft: Elektrizitaet",
-          "text": "+0,04 m Weg, +1,4 s laengere Dauer.",
-          "add": {
-            "distance": 0.036,
-            "zone.life": 1.4
-          }
-        },
-        {
-          "id": "wagnis0",
-          "name": "Ueberdrehte Feder",
-          "text": "+0,07 m Weg, -2,3 s laengere Dauer.",
-          "add": {
-            "distance": 0.071,
-            "zone.life": -2.3
-          }
-        },
-        {
-          "id": "zone_damage",
-          "name": "Minen-Funkensaat",
-          "text": "+0,66 Schaden der Zone.",
-          "add": {
-            "zone.damage": 0.66
-          }
-        },
-        {
-          "id": "zone_radius",
-          "name": "Minen-Bannweite",
-          "text": "+0,06 m groessere Zone.",
-          "add": {
-            "zone.radius": 0.058
-          }
-        },
-        {
-          "id": "zone_damage_b",
-          "name": "Minen-Treibladung",
-          "text": "+0,48 Schaden der Zone.",
-          "add": {
-            "zone.damage": 0.48
-          }
-        },
-        {
-          "id": "kniff1",
-          "name": "Uhrwerkkniff: Schwarzpulver",
-          "text": "+1,6 Schaden der Zone.",
-          "add": {
-            "zone.damage": 1.6
-          }
-        },
-        {
-          "id": "meister1",
-          "name": "Meisterschaft: Schwarzpulver",
-          "text": "+1,3 Schaden der Zone, +0,11 m groessere Zone.",
-          "add": {
-            "zone.damage": 1.3,
-            "zone.radius": 0.11
-          }
-        },
-        {
-          "id": "wagnis1",
-          "name": "Schwarzpulverkern",
-          "text": "+2,6 Schaden der Zone, -2,3 s laengere Dauer.",
-          "add": {
-            "zone.damage": 2.6,
-            "zone.life": -2.3
-          }
-        },
-        {
-          "id": "kniff2",
-          "name": "Uhrwerkkniff: Technologie",
-          "text": "+0,11 m groessere Zone, +0,72 s laengere Dauer.",
-          "add": {
-            "zone.radius": 0.11,
-            "zone.life": 0.72
-          }
-        },
-        {
-          "id": "meister2",
-          "name": "Meisterschaft: Technologie",
-          "text": "+1,4 s laengere Dauer, -0,22 s Abklingzeit.",
-          "add": {
-            "zone.life": 1.4,
-            "cooldown": -0.22
-          }
-        },
-        {
-          "id": "wagnis2",
-          "name": "Winzige Zahnraeder",
-          "text": "+0,62 s laengere Dauer.",
-          "add": {
-            "zone.life": 0.62
-          }
-        },
-        {
-          "id": "kniff0",
-          "name": "Uhrwerkkniff: Elektrizitaet",
-          "text": "-0,22 s Abklingzeit, +0,02 m Weg.",
-          "add": {
-            "cooldown": -0.22,
-            "distance": 0.018
-          }
-        },
-        {
-          "id": "wind_cooldown",
-          "name": "Minen-Rueckenluft",
-          "text": "-0,11 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.11
-          }
-        },
-        {
-          "id": "wind_zone_life",
-          "name": "Minen-Zugwind",
-          "text": "+0,72 s laengere Dauer.",
-          "add": {
-            "zone.life": 0.72
-          }
-        },
-        {
-          "id": "wind_zone_radius",
-          "name": "Minen-Weitblick",
-          "text": "+0,035 m groessere Zone.",
-          "add": {
-            "zone.radius": 0.035
-          }
-        },
-        {
-          "id": "wind_kniff",
-          "name": "Minen-Windkniff",
-          "text": "-0,165 s Abklingzeit, +0,72 s laengere Dauer.",
-          "add": {
-            "cooldown": -0.165,
-            "zone.life": 0.72
-          }
-        },
-        {
-          "id": "wind_meister",
-          "name": "Minen-Windmeister",
-          "text": "+1,44 s laengere Dauer, +0,07 m groessere Zone.",
-          "add": {
-            "zone.life": 1.44,
-            "zone.radius": 0.07
-          }
-        },
-        {
-          "id": "wind_wagnis",
-          "name": "Minen-Sturmlauf",
-          "text": "+2,88 s laengere Dauer, -0,07 m groessere Zone.",
-          "add": {
-            "zone.life": 2.88,
-            "zone.radius": -0.07
-          }
-        },
-        {
-          "id": "poison_zone_damage",
-          "name": "Minen-Giftbiss",
-          "text": "+0,66 Schaden der Zone.",
-          "add": {
-            "zone.damage": 0.66
-          }
-        },
-        {
-          "id": "poison_zone_radius",
-          "name": "Minen-Giftdorn",
-          "text": "+0,035 m groessere Zone.",
-          "add": {
-            "zone.radius": 0.035
-          }
-        },
-        {
-          "id": "poison_cooldown",
-          "name": "Minen-Giftnebel",
-          "text": "-0,11 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.11
-          }
-        },
-        {
-          "id": "poison_kniff",
-          "name": "Minen-Giftkniff",
-          "text": "+0,99 Schaden der Zone, +0,035 m groessere Zone.",
-          "add": {
-            "zone.damage": 0.99,
-            "zone.radius": 0.035
-          }
-        },
-        {
-          "id": "poison_meister",
-          "name": "Minen-Giftmeister",
-          "text": "+0,07 m groessere Zone, -0,22 s Abklingzeit.",
-          "add": {
-            "zone.radius": 0.07,
-            "cooldown": -0.22
-          }
-        },
-        {
-          "id": "poison_wagnis",
-          "name": "Bitteres Los",
-          "text": "+2,64 Schaden der Zone, -0,07 m groessere Zone.",
-          "add": {
-            "zone.damage": 2.64,
-            "zone.radius": -0.07
-          }
-        },
-        {
-          "id": "earth_zone_damage",
-          "name": "Minen-Gesteinskern",
-          "text": "+0,66 Schaden der Zone.",
-          "add": {
-            "zone.damage": 0.66
-          }
-        },
-        {
-          "id": "earth_cooldown",
-          "name": "Minen-Erdader",
-          "text": "-0,11 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.11
-          }
-        },
-        {
-          "id": "earth_zone_life",
-          "name": "Minen-Bergruhe",
-          "text": "+0,72 s laengere Dauer.",
-          "add": {
-            "zone.life": 0.72
-          }
-        },
-        {
-          "id": "earth_kniff",
-          "name": "Minen-Erdkniff",
-          "text": "+0,99 Schaden der Zone, -0,11 s Abklingzeit.",
-          "add": {
-            "zone.damage": 0.99,
-            "cooldown": -0.11
-          }
-        },
-        {
-          "id": "earth_meister",
-          "name": "Minen-Erdmeister",
-          "text": "-0,22 s Abklingzeit, +1,44 s laengere Dauer.",
-          "add": {
-            "cooldown": -0.22,
-            "zone.life": 1.44
-          }
-        },
-        {
-          "id": "earth_wagnis",
-          "name": "Schwerer Grund",
-          "text": "+2,64 Schaden der Zone, -1,44 s laengere Dauer.",
-          "add": {
-            "zone.damage": 2.64,
-            "zone.life": -1.44
-          }
-        }
+        {"id": "electricity_a", "name": "Mehr Spannung", "text": "Ueberspringende Treffer sind 7 % haerter (ab Rang I). -0,17 s Abklingzeit.", "add": {"cooldown": -0.165}, "operations": [{"op": "tune", "effect": "chain", "field": "damage", "by": 0.07}]},
+        {"id": "electricity_b", "name": "Lange Leitung", "text": "Geladene Verbuendete bleiben es 4 % laenger (ab Rang III). +1,08 s Dauer der Zone.", "add": {"zone.life": 1.08}, "operations": [{"op": "multiply", "stat": "surgeTime", "value": 1.04}]},
+        {"id": "electricity_c", "name": "Geladener Lauf", "text": "Geladene Verbuendete treffen 4 % oefter kritisch (ab Rang III). +0,02 m Weg.", "add": {"distance": 0.018}, "operations": [{"op": "multiply", "stat": "surgeCrit", "value": 1.04}]},
+        {"id": "electricity_effekt1", "name": "Statische Huelle", "text": "Geht eine Mine hoch, bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "shield", "limit": 1, "amount": 10}]},
+        {"id": "electricity_effekt2", "name": "Kabelbrand", "text": "Geht eine Mine hoch, schlagen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schwaecher zu.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "weaken", "limit": 1, "amount": 0.12, "seconds": 3, "radius": 3.5}]},
+        {"id": "electricity_effekt3", "name": "Funkenlauf", "text": "Geht eine Mine hoch, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "haste", "limit": 1, "amount": 0.2, "seconds": 3}]},
+        {"id": "electricity_effekt4", "name": "Taktgeber", "text": "Geht eine Mine hoch, sind deine anderen Faehigkeiten {trigger.seconds} s schneller bereit.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "quicken", "limit": 1, "seconds": 0.7}]},
+        {"id": "electricity_effekt5", "name": "Starkstrom", "text": "Geht eine Mine hoch, machst du {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "empower", "limit": 1, "amount": 0.1, "seconds": 4}]},
+        {"id": "electricity_effekt6", "name": "Kriechstrom", "text": "Geht eine Mine hoch, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.stun} s betaeubt.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "limit": 1, "damage": 14, "radius": 2.8, "stun": 0.35}]},
+        {"id": "powder_a", "name": "Groebere Koernung", "text": "Die eigene Zone macht 3 % mehr Schaden (ab Rang I). +0,72 Schaden der Zone.", "add": {"zone.damage": 0.72}, "operations": [{"op": "multiply", "stat": "zone.damage", "value": 1.03}]},
+        {"id": "powder_b", "name": "Weiter Knall", "text": "Zonen dieses Pfads machen 7 % mehr Schaden (ab Rang II). +0,09 m groessere Zone.", "add": {"zone.radius": 0.087}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.damage", "by": 0.07}]},
+        {"id": "powder_c", "name": "Feste Ladung", "text": "Zonen dieses Pfads halten 6 % laenger (ab Rang II). +0,99 Schaden der Zone.", "add": {"zone.damage": 0.99}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.life", "by": 0.06}]},
+        {"id": "powder_effekt1", "name": "Rauchvorhang", "text": "Geht eine Mine hoch, bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "shield", "limit": 1, "amount": 10}]},
+        {"id": "powder_effekt2", "name": "Sprengrausch", "text": "Geht eine Mine hoch, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "haste", "limit": 1, "amount": 0.25, "seconds": 3}]},
+        {"id": "powder_effekt3", "name": "Pulverdampf", "text": "Geht eine Mine hoch, schlagen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schwaecher zu.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "weaken", "limit": 1, "amount": 0.12, "seconds": 3, "radius": 3.5}]},
+        {"id": "powder_effekt4", "name": "Zweite Zuendung", "text": "Geht eine Mine hoch, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "limit": 1, "damage": 22, "radius": 3}]},
+        {"id": "powder_effekt5", "name": "Volle Taschen", "text": "Geht eine Mine hoch, ist die Faehigkeit {trigger.seconds} s schneller wieder bereit.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "refund", "limit": 1, "seconds": 1.12}]},
+        {"id": "powder_effekt6", "name": "Panzerbrecher", "text": "Geht eine Mine hoch, nehmen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "melt", "limit": 1, "amount": 0.1, "seconds": 4, "radius": 3}]},
+        {"id": "technology_a", "name": "Feinmechanik", "text": "Zonen dieses Pfads halten 6 % laenger (ab Rang I). +0,09 m groessere Zone.", "add": {"zone.radius": 0.087}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.life", "by": 0.06}]},
+        {"id": "technology_b", "name": "Bessere Zellen", "text": "Zonen dieses Pfads machen 7 % mehr Schaden (ab Rang I). -0,17 s Abklingzeit.", "add": {"cooldown": -0.165}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.damage", "by": 0.07}]},
+        {"id": "technology_c", "name": "Praezisionslauf", "text": "Schiessende Minen treffen 5 % haerter (ab Rang III). +1,08 s Dauer der Zone.", "add": {"zone.life": 1.08}, "operations": [{"op": "multiply", "stat": "zone.shots", "value": 1.05}]},
+        {"id": "technology_effekt1", "name": "Zielmarke", "text": "Geht eine Mine hoch, nehmen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "melt", "limit": 1, "amount": 0.12, "seconds": 4, "radius": 3.5}]},
+        {"id": "technology_effekt2", "name": "Reparaturnaniten", "text": "Geht eine Mine hoch, bekommen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.heal} Leben zurueck.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "mend", "limit": 1, "heal": 8, "radius": 8}]},
+        {"id": "technology_effekt3", "name": "Lichtbogen", "text": "Geht eine Mine hoch, springt ein Schlag auf {trigger.count} Gegner weiter und macht {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "chain", "limit": 1, "count": 2, "damage": 8, "radius": 7}]},
+        {"id": "technology_effekt4", "name": "Ersatzteile", "text": "Geht eine Mine hoch, ist die Faehigkeit {trigger.seconds} s schneller wieder bereit.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "refund", "limit": 1, "seconds": 1.12}]},
+        {"id": "technology_effekt5", "name": "Stoerimpuls", "text": "Geht eine Mine hoch, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.stun} s betaeubt.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "limit": 1, "damage": 8.5, "radius": 3.5, "stun": 0.5}]},
+        {"id": "technology_effekt6", "name": "Servomotoren", "text": "Geht eine Mine hoch, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "haste", "limit": 1, "amount": 0.2, "seconds": 3}]},
+        {"id": "wind_a", "name": "Jagdfieber", "text": "Jede Beutestufe bringt 5 % mehr (ab Rang I). -0,17 s Abklingzeit.", "add": {"cooldown": -0.165}, "operations": [{"op": "multiply", "stat": "prey", "value": 1.05}]},
+        {"id": "wind_b", "name": "Rueckenwind", "text": "Zonen dieses Pfads machen 7 % mehr Schaden (ab Rang II). +1,08 s Dauer der Zone.", "add": {"zone.life": 1.08}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.damage", "by": 0.07}]},
+        {"id": "wind_c", "name": "Falkenauge", "text": "Zonen dieses Pfads halten 6 % laenger (ab Rang II). +0,05 m groessere Zone.", "add": {"zone.radius": 0.0525}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.life", "by": 0.06}]},
+        {"id": "wind_effekt1", "name": "Windkanal", "text": "Erreicht deine Beute 10 Stufen, laden deine Faehigkeiten {trigger.seconds} s lang {trigger.amount%} % schneller nach. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "overclock", "amount": 0.3, "seconds": 4}]},
+        {"id": "wind_effekt2", "name": "Nachsetzen", "text": "Erreicht deine Beute 10 Stufen, machst du {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "empower", "amount": 0.12, "seconds": 5}]},
+        {"id": "wind_effekt3", "name": "Zugluft", "text": "Erreicht deine Beute 10 Stufen, zieht es alle Gegner im Umkreis von {trigger.radius} m {trigger.amount} m heran. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "pull", "amount": 2.5, "radius": 6}]},
+        {"id": "wind_effekt4", "name": "Festgenagelt", "text": "Erreicht deine Beute 10 Stufen, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.stun} s betaeubt. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "burst", "damage": 19.5, "radius": 2.5, "stun": 1}]},
+        {"id": "wind_effekt5", "name": "Frischer Atem", "text": "Erreicht deine Beute 10 Stufen, bekommst du {trigger.heal} Leben zurueck. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "mend", "heal": 19.5}]},
+        {"id": "wind_effekt6", "name": "Schwache Stelle", "text": "Erreicht deine Beute 10 Stufen, nimmt sie {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "melt", "amount": 0.15, "seconds": 5}]},
+        {"id": "poison_a", "name": "Starkes Gift", "text": "Jeder Meter tut Vergifteten 7 % mehr weh (ab Rang I). +0,99 Schaden der Zone.", "add": {"zone.damage": 0.99}, "operations": [{"op": "tune", "effect": "toxin", "field": "damage", "by": 0.07}]},
+        {"id": "poison_b", "name": "Langsamer Tod", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang II). +0,05 m groessere Zone.", "add": {"zone.radius": 0.0525}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
+        {"id": "poison_c", "name": "Giftige Kugeln", "text": "Das Gift wirkt 6 % laenger (ab Rang I). -0,17 s Abklingzeit.", "add": {"cooldown": -0.165}, "operations": [{"op": "tune", "effect": "toxin", "field": "seconds", "by": 0.06}]},
+        {"id": "poison_effekt1", "name": "Schwindel", "text": "Legt ein Vergifteter 12 m zurueck, schlaegt er {trigger.seconds} s lang {trigger.amount%} % schwaecher zu. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "weaken", "amount": 0.18, "seconds": 4}]},
+        {"id": "poison_effekt2", "name": "Gegengift", "text": "Legt ein Vergifteter 12 m zurueck, bekommst du {trigger.heal} Leben zurueck. Hoechstens 5-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "mend", "limit": 5, "heal": 8}]},
+        {"id": "poison_effekt3", "name": "Giftspur", "text": "Legt ein Vergifteter 12 m zurueck, bleibt eine Giftwolke stehen: {ground.life} s lang {ground.damage} Schaden je Takt im Umkreis von {ground.radius} m. Hoechstens 3-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "zone", "limit": 3, "zone": {"kind": "miasma", "life": 3, "radius": 2.2, "tick": 0.5, "damage": 3, "slow": 0.15, "maxAlive": 3}}]},
+        {"id": "poison_effekt4", "name": "Offene Wunde", "text": "Legt ein Vergifteter 12 m zurueck, nimmt er {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "melt", "amount": 0.12, "seconds": 5}]},
+        {"id": "poison_effekt5", "name": "Jagdlust", "text": "Legt ein Vergifteter 12 m zurueck, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "haste", "amount": 0.2, "seconds": 3}]},
+        {"id": "poison_effekt6", "name": "Todesangst", "text": "Frisch Vergiftete weichen {toxinScare} m vor dir zurueck. Jeder Meter tut ihnen weh. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "toxinScare", "value": 2.0}]},
+        {"id": "earth_a", "name": "Schwere Erde", "text": "Berstende Gegner treffen 7 % haerter (ab Rang I). +0,99 Schaden der Zone.", "add": {"zone.damage": 0.99}, "operations": [{"op": "tune", "effect": "shake", "field": "damage", "by": 0.07}]},
+        {"id": "earth_b", "name": "Weiter Riss", "text": "Zonen dieses Pfads machen 7 % mehr Schaden (ab Rang II). -0,17 s Abklingzeit.", "add": {"cooldown": -0.165}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.damage", "by": 0.07}]},
+        {"id": "earth_c", "name": "Fester Stand", "text": "Gegner werden 5 % weiter herangezogen (ab Rang III). +1,08 s Dauer der Zone.", "add": {"zone.life": 1.08}, "operations": [{"op": "tune", "effect": "pull", "field": "amount", "by": 0.05}]},
+        {"id": "earth_effekt1", "name": "Geroell", "text": "Birst ein Erschuetterter, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.slow%} % langsamer. Hoechstens 4-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "burst", "limit": 4, "damage": 11, "radius": 3.2, "slow": 0.3, "slowTime": 2}]},
+        {"id": "earth_effekt2", "name": "Aus der Tiefe", "text": "Birst ein Erschuetterter, bekommst du {trigger.heal} Leben zurueck. Hoechstens 4-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "mend", "limit": 4, "heal": 7}]},
+        {"id": "earth_effekt3", "name": "Nachbeben", "text": "Birst ein Erschuetterter, springt ein Schlag auf {trigger.count} Gegner weiter und macht {trigger.damage} Schaden. Hoechstens 3-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "chain", "limit": 3, "count": 2, "damage": 9, "radius": 6}]},
+        {"id": "earth_effekt4", "name": "Rissiger Panzer", "text": "Birst ein Erschuetterter, nehmen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "melt", "amount": 0.12, "seconds": 5, "radius": 3}]},
+        {"id": "earth_effekt5", "name": "Bodenhaftung", "text": "Birst ein Erschuetterter, machst du {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "empower", "amount": 0.1, "seconds": 4}]},
+        {"id": "earth_effekt6", "name": "Steinschlag", "text": "Birst ein Erschuetterter, sind deine anderen Faehigkeiten {trigger.seconds} s schneller bereit. Hoechstens 4-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "quicken", "limit": 4, "seconds": 0.42}]}
       ],
       "web": [
-        "cooldown zone_life distance cooldown zone_life distance cooldown zone_life kniff0",
-        "distance * distance zone_life * zone_life cooldown * meister0",
-        "zone_life distance cooldown zone_life distance cooldown zone_life distance wagnis0",
-        "zone_damage_b zone_radius zone_damage zone_damage_b zone_radius zone_damage zone_damage_b zone_radius kniff1",
-        "zone_damage * zone_damage zone_radius * zone_radius zone_damage_b * meister1",
-        "zone_radius zone_damage zone_damage_b zone_radius zone_damage zone_damage_b zone_radius zone_damage wagnis1",
-        "zone_radius cooldown zone_life zone_radius cooldown zone_life zone_radius cooldown kniff2",
-        "zone_life * zone_life cooldown * cooldown zone_radius * meister2",
-        "cooldown zone_life zone_radius cooldown zone_life zone_radius cooldown zone_life wagnis2",
-        "wind_cooldown wind_zone_life wind_zone_radius wind_cooldown wind_zone_life wind_zone_radius wind_cooldown wind_zone_life wind_kniff",
-        "wind_cooldown * wind_cooldown wind_zone_life * wind_zone_life wind_zone_radius * wind_meister",
-        "wind_zone_life wind_zone_radius wind_cooldown wind_zone_life wind_zone_radius wind_cooldown wind_zone_life wind_zone_radius wind_wagnis",
-        "poison_zone_damage poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_kniff",
-        "poison_zone_damage * poison_zone_damage poison_zone_radius * poison_zone_radius poison_cooldown * poison_meister",
-        "poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_cooldown poison_wagnis",
-        "earth_zone_damage earth_cooldown earth_zone_life earth_zone_damage earth_cooldown earth_zone_life earth_zone_damage earth_cooldown earth_kniff",
-        "earth_zone_damage * earth_zone_damage earth_cooldown * earth_cooldown earth_zone_life * earth_meister",
-        "earth_cooldown earth_zone_life earth_zone_damage earth_cooldown earth_zone_life earth_zone_damage earth_cooldown earth_zone_life earth_wagnis"
+        "electricity_b electricity_a electricity_a electricity_a electricity_effekt2 electricity_c electricity_c electricity_b electricity_effekt4",
+        "electricity_a * electricity_c electricity_c * electricity_effekt1 electricity_b * electricity_effekt5",
+        "electricity_c electricity_b electricity_b electricity_b electricity_effekt3 electricity_a electricity_a electricity_c electricity_effekt6",
+        "powder_b powder_a powder_a powder_a powder_effekt2 powder_c powder_c powder_b powder_effekt4",
+        "powder_a * powder_c powder_c * powder_effekt1 powder_b * powder_effekt5",
+        "powder_c powder_b powder_b powder_b powder_effekt3 powder_a powder_a powder_c powder_effekt6",
+        "technology_b technology_a technology_a technology_a technology_effekt2 technology_c technology_c technology_b technology_effekt4",
+        "technology_a * technology_c technology_c * technology_effekt1 technology_b * technology_effekt5",
+        "technology_c technology_b technology_b technology_b technology_effekt3 technology_a technology_a technology_c technology_effekt6",
+        "wind_b wind_a wind_a wind_a wind_effekt2 wind_c wind_c wind_b wind_effekt4",
+        "wind_a * wind_c wind_c * wind_effekt1 wind_b * wind_effekt5",
+        "wind_c wind_b wind_b wind_b wind_effekt3 wind_a wind_a wind_c wind_effekt6",
+        "poison_b poison_a poison_a poison_a poison_effekt2 poison_c poison_c poison_b poison_effekt4",
+        "poison_a * poison_c poison_c * poison_effekt1 poison_b * poison_effekt5",
+        "poison_c poison_b poison_b poison_b poison_effekt3 poison_a poison_a poison_c poison_effekt6",
+        "earth_b earth_a earth_a earth_a earth_effekt2 earth_c earth_c earth_b earth_effekt4",
+        "earth_a * earth_c earth_c * earth_effekt1 earth_b * earth_effekt5",
+        "earth_c earth_b earth_b earth_b earth_effekt3 earth_a earth_a earth_c earth_effekt6"
       ],
       "stats": [
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -2572,296 +2107,80 @@
         }
       ],
       "facets": [
-        {
-          "id": "distance",
-          "name": "Schrot-Siebenmeile",
-          "text": "+0,02 m Weg.",
-          "add": {
-            "distance": 0.023
-          }
-        },
-        {
-          "id": "cooldown",
-          "name": "Schrot-Schmierung",
-          "text": "-0,07 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.072
-          }
-        },
-        {
-          "id": "falloff",
-          "name": "Schrot-Nebelhaut",
-          "text": "+0,5 % Wucht auf Abstand.",
-          "add": {
-            "falloff": 0.005
-          }
-        },
-        {
-          "id": "meister0",
-          "name": "Meisterschaft: Elektrizitaet",
-          "text": "+0,05 m Weg, -0,14 s Abklingzeit.",
-          "add": {
-            "distance": 0.046,
-            "cooldown": -0.14
-          }
-        },
-        {
-          "id": "wagnis0",
-          "name": "Blinder Sturz",
-          "text": "+0,1 m Weg, +1 % Wucht auf Abstand.",
-          "add": {
-            "distance": 0.096,
-            "falloff": 0.01
-          }
-        },
-        {
-          "id": "damage_radius",
-          "name": "Schrot-Schliff",
-          "text": "+0,81 Schaden, +0,04 m Wirkungsradius.",
-          "add": {
-            "damage": 0.81,
-            "radius": 0.036
-          }
-        },
-        {
-          "id": "kniff1",
-          "name": "Schrotkniff: Schwarzpulver",
-          "text": "+0,05 m Weg, +0,81 Schaden, +0,04 m Wirkungsradius.",
-          "add": {
-            "distance": 0.046,
-            "damage": 0.81,
-            "radius": 0.036
-          }
-        },
-        {
-          "id": "meister1",
-          "name": "Meisterschaft: Schwarzpulver",
-          "text": "+3,3 Schaden, +0,14 m Wirkungsradius.",
-          "add": {
-            "damage": 3.3,
-            "radius": 0.14
-          }
-        },
-        {
-          "id": "wagnis1",
-          "name": "Zunderpfad",
-          "text": "+4,9 Schaden, +0,21 m Wirkungsradius.",
-          "add": {
-            "damage": 4.9,
-            "radius": 0.21
-          }
-        },
-        {
-          "id": "kniff2",
-          "name": "Schrotkniff: Technologie",
-          "text": "+0,05 m Weg, -0,07 s Abklingzeit.",
-          "add": {
-            "distance": 0.046,
-            "cooldown": -0.072
-          }
-        },
-        {
-          "id": "meister2",
-          "name": "Meisterschaft: Technologie",
-          "text": "-0,14 s Abklingzeit, +1,7 Schaden, +0,07 m Wirkungsradius.",
-          "add": {
-            "cooldown": -0.14,
-            "damage": 1.7,
-            "radius": 0.07
-          }
-        },
-        {
-          "id": "wagnis2",
-          "name": "Leeres Magazin",
-          "text": "+3,3 Schaden, +0,14 m Wirkungsradius, +0,05 m Weg.",
-          "add": {
-            "damage": 3.3,
-            "radius": 0.14,
-            "distance": 0.046
-          }
-        },
-        {
-          "id": "kniff0",
-          "name": "Schrotkniff: Elektrizitaet",
-          "text": "+1 % Wucht auf Abstand, +0,02 m Weg.",
-          "add": {
-            "falloff": 0.01,
-            "distance": 0.023
-          }
-        },
-        {
-          "id": "wind_distance",
-          "name": "Schrot-Rueckenluft",
-          "text": "+0,023 m Weg.",
-          "add": {
-            "distance": 0.023
-          }
-        },
-        {
-          "id": "wind_cooldown",
-          "name": "Schrot-Zugwind",
-          "text": "-0,072 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.072
-          }
-        },
-        {
-          "id": "wind_radius",
-          "name": "Schrot-Weitblick",
-          "text": "+0,036 m Wirkungsradius.",
-          "add": {
-            "radius": 0.036
-          }
-        },
-        {
-          "id": "wind_kniff",
-          "name": "Schrot-Windkniff",
-          "text": "+0,035 m Weg, -0,072 s Abklingzeit.",
-          "add": {
-            "distance": 0.0345,
-            "cooldown": -0.072
-          }
-        },
-        {
-          "id": "wind_meister",
-          "name": "Schrot-Windmeister",
-          "text": "-0,144 s Abklingzeit, +0,072 m Wirkungsradius.",
-          "add": {
-            "cooldown": -0.144,
-            "radius": 0.072
-          }
-        },
-        {
-          "id": "wind_wagnis",
-          "name": "Schrot-Sturmlauf",
-          "text": "+0,092 m Weg, -0,072 m Wirkungsradius.",
-          "add": {
-            "distance": 0.092,
-            "radius": -0.072
-          }
-        },
-        {
-          "id": "poison_damage",
-          "name": "Schrot-Giftbiss",
-          "text": "+0,81 Schaden.",
-          "add": {
-            "damage": 0.81
-          }
-        },
-        {
-          "id": "poison_knockback",
-          "name": "Schrot-Giftdorn",
-          "text": "+0,05 m Rueckstoss.",
-          "add": {
-            "knockback": 0.05
-          }
-        },
-        {
-          "id": "poison_distance",
-          "name": "Schrot-Giftnebel",
-          "text": "+0,023 m Weg.",
-          "add": {
-            "distance": 0.023
-          }
-        },
-        {
-          "id": "poison_kniff",
-          "name": "Schrot-Giftkniff",
-          "text": "+1,22 Schaden, +0,05 m Rueckstoss.",
-          "add": {
-            "damage": 1.215,
-            "knockback": 0.05
-          }
-        },
-        {
-          "id": "poison_meister",
-          "name": "Schrot-Giftmeister",
-          "text": "+0,1 m Rueckstoss, +0,046 m Weg.",
-          "add": {
-            "knockback": 0.1,
-            "distance": 0.046
-          }
-        },
-        {
-          "id": "poison_wagnis",
-          "name": "Bitteres Los",
-          "text": "+3,24 Schaden, -0,046 m Weg.",
-          "add": {
-            "damage": 3.24,
-            "distance": -0.046
-          }
-        },
-        {
-          "id": "earth_damage",
-          "name": "Schrot-Gesteinskern",
-          "text": "+0,81 Schaden.",
-          "add": {
-            "damage": 0.81
-          }
-        },
-        {
-          "id": "earth_cooldown",
-          "name": "Schrot-Erdader",
-          "text": "-0,072 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.072
-          }
-        },
-        {
-          "id": "earth_falloff",
-          "name": "Schrot-Bergruhe",
-          "text": "+0,5 % Wucht auf Abstand.",
-          "add": {
-            "falloff": 0.005
-          }
-        },
-        {
-          "id": "earth_kniff",
-          "name": "Schrot-Erdkniff",
-          "text": "+1,22 Schaden, -0,072 s Abklingzeit.",
-          "add": {
-            "damage": 1.215,
-            "cooldown": -0.072
-          }
-        },
-        {
-          "id": "earth_meister",
-          "name": "Schrot-Erdmeister",
-          "text": "-0,144 s Abklingzeit, +1 % Wucht auf Abstand.",
-          "add": {
-            "cooldown": -0.144,
-            "falloff": 0.01
-          }
-        },
-        {
-          "id": "earth_wagnis",
-          "name": "Schwerer Grund",
-          "text": "+3,24 Schaden, -1 % Wucht auf Abstand.",
-          "add": {
-            "damage": 3.24,
-            "falloff": -0.01
-          }
-        }
+        {"id": "electricity_a", "name": "Mehr Spannung", "text": "Ueberspringende Treffer sind 7 % haerter (ab Rang I). +0,75 % Schaden auf Entfernung.", "add": {"falloff": 0.0075}, "operations": [{"op": "tune", "effect": "chain", "field": "damage", "by": 0.07}]},
+        {"id": "electricity_b", "name": "Lange Leitung", "text": "Treffer springen 5 % weiter ueber (ab Rang I). -0,11 s Abklingzeit.", "add": {"cooldown": -0.108}, "operations": [{"op": "tune", "effect": "chain", "field": "radius", "by": 0.05}]},
+        {"id": "electricity_c", "name": "Geladener Lauf", "text": "+0,02 m Weg.", "add": {"distance": 0.023}},
+        {"id": "electricity_effekt1", "name": "Funkenlauf", "text": "Zum Abschluss laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "limit": 1, "amount": 0.2, "seconds": 3}]},
+        {"id": "electricity_effekt2", "name": "Restspannung", "text": "Faellt ein Gegner durch die Faehigkeit, springt ein Blitz auf {trigger.count} Gegner weiter und macht {trigger.damage} Schaden. Hoechstens 3-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "chain", "depth": 1, "limit": 3, "count": 2, "damage": 9, "radius": 7}]},
+        {"id": "electricity_effekt3", "name": "Taktgeber", "text": "Zum Abschluss sind deine anderen Faehigkeiten {trigger.seconds} s schneller bereit.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "quicken", "limit": 1, "seconds": 0.5}]},
+        {"id": "electricity_effekt4", "name": "Hochspannung", "text": "Zum Abschluss machst du {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "empower", "limit": 1, "amount": 0.1, "seconds": 4}]},
+        {"id": "electricity_effekt5", "name": "Kriechstrom", "text": "Zum Abschluss trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.stun} s betaeubt. Hoechstens 2-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "limit": 2, "damage": 14, "radius": 2.8, "stun": 0.35}]},
+        {"id": "electricity_effekt6", "name": "Nachladestrom", "text": "Faellt ein Gegner durch die Faehigkeit, ist die Faehigkeit {trigger.seconds} s schneller wieder bereit. Hoechstens 3-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "depth": 1, "limit": 3, "seconds": 0.84}]},
+        {"id": "powder_a", "name": "Groebere Koernung", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang I). +0,02 m Weg.", "add": {"distance": 0.023}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
+        {"id": "powder_b", "name": "Weiter Knall", "text": "Zonen dieses Pfads machen 7 % mehr Schaden (ab Rang II). +1,22 Schaden, +0,05 m Wirkungsradius.", "add": {"damage": 1.215, "radius": 0.054}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.damage", "by": 0.07}]},
+        {"id": "powder_c", "name": "Feste Ladung", "text": "Geworfene Gegner treffen 5 % haerter (ab Rang III). +0,03 m Weg.", "add": {"distance": 0.0253}, "operations": [{"op": "multiply", "stat": "crash", "value": 1.05}]},
+        {"id": "powder_effekt1", "name": "Pulverdampf", "text": "Zum Abschluss schlagen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schwaecher zu. Hoechstens 2-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "weaken", "limit": 2, "amount": 0.12, "seconds": 3, "radius": 3.5}]},
+        {"id": "powder_effekt2", "name": "Zweite Zuendung", "text": "Faellt ein Gegner durch die Faehigkeit, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden. Hoechstens 3-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "burst", "depth": 1, "limit": 3, "damage": 16, "radius": 3}]},
+        {"id": "powder_effekt3", "name": "Volle Taschen", "text": "Faellt ein Gegner durch die Faehigkeit, ist die Faehigkeit {trigger.seconds} s schneller wieder bereit. Hoechstens 3-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "depth": 1, "limit": 3, "seconds": 0.8}]},
+        {"id": "powder_effekt4", "name": "Panzerbrecher", "text": "Zum Abschluss nehmen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Hoechstens 2-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "melt", "limit": 2, "amount": 0.1, "seconds": 4, "radius": 3}]},
+        {"id": "powder_effekt5", "name": "Splitter", "text": "Zum Abschluss trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden. Hoechstens 2-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "limit": 2, "damage": 17.0, "radius": 3}]},
+        {"id": "powder_effekt6", "name": "Rauchvorhang", "text": "Zum Abschluss bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "shield", "limit": 1, "amount": 14}]},
+        {"id": "technology_a", "name": "Feinmechanik", "text": "Minidrohnen treffen 7 % haerter (ab Rang II). +0,02 m Weg.", "add": {"distance": 0.023}, "operations": [{"op": "tune", "effect": "swarm", "field": "damage", "by": 0.07}]},
+        {"id": "technology_b", "name": "Bessere Zellen", "text": "Zonen dieses Pfads halten 6 % laenger (ab Rang III). +1,22 Schaden, +0,05 m Wirkungsradius.", "add": {"damage": 1.215, "radius": 0.054}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.life", "by": 0.06}]},
+        {"id": "technology_c", "name": "Praezisionslauf", "text": "Minidrohnen fliegen 6 % laenger (ab Rang II). -0,11 s Abklingzeit.", "add": {"cooldown": -0.108}, "operations": [{"op": "tune", "effect": "swarm", "field": "seconds", "by": 0.06}]},
+        {"id": "technology_effekt1", "name": "Lichtbogen", "text": "Zum Abschluss springt ein Schlag auf {trigger.count} Gegner weiter und macht {trigger.damage} Schaden. Hoechstens 2-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "chain", "limit": 2, "count": 2, "damage": 8, "radius": 7}]},
+        {"id": "technology_effekt2", "name": "Ersatzteile", "text": "Faellt ein Gegner durch die Faehigkeit, ist die Faehigkeit {trigger.seconds} s schneller wieder bereit. Hoechstens 3-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "depth": 1, "limit": 3, "seconds": 0.8}]},
+        {"id": "technology_effekt3", "name": "Stoerimpuls", "text": "Zum Abschluss trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.stun} s betaeubt.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "limit": 1, "damage": 6, "radius": 3.5, "stun": 0.5}]},
+        {"id": "technology_effekt4", "name": "Servomotoren", "text": "Zum Abschluss laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "limit": 1, "amount": 0.2, "seconds": 3}]},
+        {"id": "technology_effekt5", "name": "Feldgenerator", "text": "Zum Abschluss bekommen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "shield", "limit": 1, "amount": 11, "radius": 8}]},
+        {"id": "technology_effekt6", "name": "Uebertaktung", "text": "Zum Abschluss laden deine Faehigkeiten {trigger.seconds} s lang {trigger.amount%} % schneller nach.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "overclock", "limit": 1, "amount": 0.2, "seconds": 4}]},
+        {"id": "wind_a", "name": "Jagdfieber", "text": "Jede Beutestufe bringt 5 % mehr (ab Rang I). +0,02 m Weg.", "add": {"distance": 0.023}, "operations": [{"op": "multiply", "stat": "prey", "value": 1.05}]},
+        {"id": "wind_b", "name": "Rueckenwind", "text": "Dieser Pfad verkuerzt die Abklingzeit um 6 % mehr (ab Rang II). -0,11 s Abklingzeit.", "add": {"cooldown": -0.108}, "operations": [{"op": "tune", "effect": "refund", "field": "seconds", "by": 0.06}]},
+        {"id": "wind_c", "name": "Falkenauge", "text": "Tempo aus diesem Pfad ist 6 % hoeher (ab Rang II). +0,05 m Wirkungsradius.", "add": {"radius": 0.054}, "operations": [{"op": "tune", "effect": "haste", "field": "amount", "by": 0.06}]},
+        {"id": "wind_effekt1", "name": "Zugluft", "text": "Erreicht deine Beute 10 Stufen, zieht es alle Gegner im Umkreis von {trigger.radius} m {trigger.amount} m heran. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "pull", "amount": 2.5, "radius": 6}]},
+        {"id": "wind_effekt2", "name": "Frischer Atem", "text": "Erreicht deine Beute 10 Stufen, bekommst du {trigger.heal} Leben zurueck. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "mend", "heal": 14}]},
+        {"id": "wind_effekt3", "name": "Schwache Stelle", "text": "Erreicht deine Beute 10 Stufen, nimmt sie {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "melt", "amount": 0.15, "seconds": 5}]},
+        {"id": "wind_effekt4", "name": "Im Jagdfieber", "text": "Ab 5 Beutestufen laeufst du {preyHaste%} % schneller. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "preyHaste", "value": 0.07}]},
+        {"id": "wind_effekt5", "name": "Aufwind", "text": "Erreicht deine Beute 10 Stufen, bekommst du {trigger.amount} Schild. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "shield", "amount": 19.5}]},
+        {"id": "wind_effekt6", "name": "Windkanal", "text": "Erreicht deine Beute 10 Stufen, laden deine Faehigkeiten {trigger.seconds} s lang {trigger.amount%} % schneller nach. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "overclock", "amount": 0.3, "seconds": 4}]},
+        {"id": "poison_a", "name": "Starkes Gift", "text": "Jeder Meter tut Vergifteten 7 % mehr weh (ab Rang I). +1,22 Schaden.", "add": {"damage": 1.215}, "operations": [{"op": "tune", "effect": "toxin", "field": "damage", "by": 0.07}]},
+        {"id": "poison_b", "name": "Langsamer Tod", "text": "Ueberspringende Treffer sind 7 % haerter (ab Rang II). +0,07 m Rueckstoss.", "add": {"knockback": 0.075}, "operations": [{"op": "tune", "effect": "chain", "field": "damage", "by": 0.07}]},
+        {"id": "poison_c", "name": "Giftige Kugeln", "text": "Geworfene Gegner treffen 5 % haerter (ab Rang III). +0,02 m Weg.", "add": {"distance": 0.023}, "operations": [{"op": "multiply", "stat": "crash", "value": 1.05}]},
+        {"id": "poison_effekt1", "name": "Zuckungen", "text": "Legt ein Vergifteter 12 m zurueck, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.stun} s betaeubt. Hoechstens 4-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "burst", "limit": 4, "damage": 12, "radius": 2.2, "stun": 0.6}]},
+        {"id": "poison_effekt2", "name": "Giftspur", "text": "Legt ein Vergifteter 12 m zurueck, bleibt eine Giftwolke stehen: {ground.life} s lang {ground.damage} Schaden je Takt im Umkreis von {ground.radius} m. Hoechstens 3-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "zone", "limit": 3, "zone": {"kind": "miasma", "life": 3, "radius": 2.2, "tick": 0.5, "damage": 3, "slow": 0.15, "maxAlive": 3}}]},
+        {"id": "poison_effekt3", "name": "Offene Wunde", "text": "Legt ein Vergifteter 12 m zurueck, nimmt er {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "melt", "amount": 0.12, "seconds": 5}]},
+        {"id": "poison_effekt4", "name": "Jagdlust", "text": "Legt ein Vergifteter 12 m zurueck, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "haste", "amount": 0.2, "seconds": 3}]},
+        {"id": "poison_effekt5", "name": "Todesangst", "text": "Frisch Vergiftete weichen {toxinScare} m vor dir zurueck. Jeder Meter tut ihnen weh. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "toxinScare", "value": 2.0}]},
+        {"id": "poison_effekt6", "name": "Giftschleuder", "text": "Stoesst man Vergiftete weg, zaehlt jeder Meter {toxinPush%} % mehr. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "toxinPush", "value": 0.6}]},
+        {"id": "earth_a", "name": "Schwere Erde", "text": "Berstende Gegner treffen 7 % haerter (ab Rang I). +1,22 Schaden.", "add": {"damage": 1.215}, "operations": [{"op": "tune", "effect": "shake", "field": "damage", "by": 0.07}]},
+        {"id": "earth_b", "name": "Weiter Riss", "text": "Weitere Geschosse treffen 7 % haerter (ab Rang II). -0,11 s Abklingzeit.", "add": {"cooldown": -0.108}, "operations": [{"op": "tune", "effect": "volley", "field": "damage", "by": 0.07}]},
+        {"id": "earth_c", "name": "Fester Stand", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang III). +0,75 % Schaden auf Entfernung.", "add": {"falloff": 0.0075}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
+        {"id": "earth_effekt1", "name": "Nachbeben", "text": "Birst ein Erschuetterter, springt ein Schlag auf {trigger.count} Gegner weiter und macht {trigger.damage} Schaden. Hoechstens 3-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "chain", "limit": 3, "count": 2, "damage": 9, "radius": 6}]},
+        {"id": "earth_effekt2", "name": "Rissiger Panzer", "text": "Birst ein Erschuetterter, nehmen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "melt", "amount": 0.12, "seconds": 5, "radius": 3}]},
+        {"id": "earth_effekt3", "name": "Bodenhaftung", "text": "Birst ein Erschuetterter, machst du {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "empower", "amount": 0.1, "seconds": 4}]},
+        {"id": "earth_effekt4", "name": "Steinschlag", "text": "Birst ein Erschuetterter, sind deine anderen Faehigkeiten {trigger.seconds} s schneller bereit. Hoechstens 4-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "quicken", "limit": 4, "seconds": 0.42}]},
+        {"id": "earth_effekt5", "name": "Zittriger Boden", "text": "Erschuetterte sind {quakeSlow%} % langsamer. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "quakeSlow", "value": 0.25}]},
+        {"id": "earth_effekt6", "name": "Steinhaut", "text": "Birst ein Erschuetterter, bekommst du {trigger.amount} Schild. Hoechstens 4-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "shield", "limit": 4, "amount": 12.5}]}
       ],
       "web": [
-        "falloff cooldown distance falloff cooldown distance falloff cooldown kniff0",
-        "distance * distance cooldown * cooldown falloff * meister0",
-        "cooldown distance falloff cooldown distance falloff cooldown distance wagnis0",
-        "distance damage_radius damage_radius distance damage_radius damage_radius distance damage_radius kniff1",
-        "damage_radius * damage_radius damage_radius * damage_radius distance * meister1",
-        "damage_radius damage_radius distance damage_radius damage_radius distance damage_radius damage_radius wagnis1",
-        "distance damage_radius cooldown distance damage_radius cooldown distance damage_radius kniff2",
-        "cooldown * cooldown damage_radius * damage_radius distance * meister2",
-        "damage_radius cooldown distance damage_radius cooldown distance damage_radius cooldown wagnis2",
-        "wind_distance wind_cooldown wind_radius wind_distance wind_cooldown wind_radius wind_distance wind_cooldown wind_kniff",
-        "wind_distance * wind_distance wind_cooldown * wind_cooldown wind_radius * wind_meister",
-        "wind_cooldown wind_radius wind_distance wind_cooldown wind_radius wind_distance wind_cooldown wind_radius wind_wagnis",
-        "poison_damage poison_knockback poison_distance poison_damage poison_knockback poison_distance poison_damage poison_knockback poison_kniff",
-        "poison_damage * poison_damage poison_knockback * poison_knockback poison_distance * poison_meister",
-        "poison_knockback poison_distance poison_damage poison_knockback poison_distance poison_damage poison_knockback poison_distance poison_wagnis",
-        "earth_damage earth_cooldown earth_falloff earth_damage earth_cooldown earth_falloff earth_damage earth_cooldown earth_kniff",
-        "earth_damage * earth_damage earth_cooldown * earth_cooldown earth_falloff * earth_meister",
-        "earth_cooldown earth_falloff earth_damage earth_cooldown earth_falloff earth_damage earth_cooldown earth_falloff earth_wagnis"
+        "electricity_b electricity_a electricity_a electricity_a electricity_effekt2 electricity_c electricity_c electricity_b electricity_effekt4",
+        "electricity_a * electricity_c electricity_c * electricity_effekt1 electricity_b * electricity_effekt5",
+        "electricity_c electricity_b electricity_b electricity_b electricity_effekt3 electricity_a electricity_a electricity_c electricity_effekt6",
+        "powder_b powder_a powder_a powder_a powder_effekt2 powder_c powder_c powder_b powder_effekt4",
+        "powder_a * powder_c powder_c * powder_effekt1 powder_b * powder_effekt5",
+        "powder_c powder_b powder_b powder_b powder_effekt3 powder_a powder_a powder_c powder_effekt6",
+        "technology_b technology_a technology_a technology_a technology_effekt2 technology_c technology_c technology_b technology_effekt4",
+        "technology_a * technology_c technology_c * technology_effekt1 technology_b * technology_effekt5",
+        "technology_c technology_b technology_b technology_b technology_effekt3 technology_a technology_a technology_c technology_effekt6",
+        "wind_b wind_a wind_a wind_a wind_effekt2 wind_c wind_c wind_b wind_effekt4",
+        "wind_a * wind_c wind_c * wind_effekt1 wind_b * wind_effekt5",
+        "wind_c wind_b wind_b wind_b wind_effekt3 wind_a wind_a wind_c wind_effekt6",
+        "poison_b poison_a poison_a poison_a poison_effekt2 poison_c poison_c poison_b poison_effekt4",
+        "poison_a * poison_c poison_c * poison_effekt1 poison_b * poison_effekt5",
+        "poison_c poison_b poison_b poison_b poison_effekt3 poison_a poison_a poison_c poison_effekt6",
+        "earth_b earth_a earth_a earth_a earth_effekt2 earth_c earth_c earth_b earth_effekt4",
+        "earth_a * earth_c earth_c * earth_effekt1 earth_b * earth_effekt5",
+        "earth_c earth_b earth_b earth_b earth_effekt3 earth_a earth_a earth_c earth_effekt6"
       ],
       "stats": [
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -3522,331 +2841,80 @@
         }
       ],
       "facets": [
-        {
-          "id": "distance",
-          "name": "Haken-Sprungfeder",
-          "text": "+0,04 m Weg.",
-          "add": {
-            "distance": 0.042
-          }
-        },
-        {
-          "id": "cooldown",
-          "name": "Haken-Taktfeder",
-          "text": "-0,21 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.21
-          }
-        },
-        {
-          "id": "radius",
-          "name": "Haken-Rammstoss",
-          "text": "+0,04 m Wirkungsradius.",
-          "add": {
-            "radius": 0.036
-          }
-        },
-        {
-          "id": "meister0",
-          "name": "Meisterschaft: Elektrizitaet",
-          "text": "+0,09 m Weg, -0,42 s Abklingzeit.",
-          "add": {
-            "distance": 0.087,
-            "cooldown": -0.42
-          }
-        },
-        {
-          "id": "wagnis0",
-          "name": "Berstventil",
-          "text": "+0,17 m Weg, -1,6 Schaden.",
-          "add": {
-            "distance": 0.171,
-            "damage": -1.6
-          }
-        },
-        {
-          "id": "damage",
-          "name": "Haken-Wucht",
-          "text": "+0,66 Schaden.",
-          "add": {
-            "damage": 0.66
-          }
-        },
-        {
-          "id": "radius_b",
-          "name": "Haken-Umkreis",
-          "text": "+0,04 m Wirkungsradius.",
-          "add": {
-            "radius": 0.035
-          }
-        },
-        {
-          "id": "range",
-          "name": "Haken-Schaedelklang",
-          "text": "+0,25 m Reichweite.",
-          "add": {
-            "range": 0.25
-          }
-        },
-        {
-          "id": "kniff1",
-          "name": "Hakenkniff: Schwarzpulver",
-          "text": "+0,5 m Reichweite, +0,66 Schaden.",
-          "add": {
-            "range": 0.5,
-            "damage": 0.66
-          }
-        },
-        {
-          "id": "meister1",
-          "name": "Meisterschaft: Schwarzpulver",
-          "text": "+1,3 Schaden, +0,07 m Wirkungsradius.",
-          "add": {
-            "damage": 1.3,
-            "radius": 0.07
-          }
-        },
-        {
-          "id": "wagnis1",
-          "name": "Schmaler Trichter",
-          "text": "+2,6 Schaden, -0,8 m Reichweite.",
-          "add": {
-            "damage": 2.6,
-            "range": -0.8
-          }
-        },
-        {
-          "id": "damage_b",
-          "name": "Haken-Uhrwerkherz",
-          "text": "+0,36 Schaden.",
-          "add": {
-            "damage": 0.36
-          }
-        },
-        {
-          "id": "radius_b_b",
-          "name": "Haken-Bannweite",
-          "text": "+0,04 m Wirkungsradius.",
-          "add": {
-            "radius": 0.04
-          }
-        },
-        {
-          "id": "distance_b",
-          "name": "Haken-Funkensaat",
-          "text": "+0,06 m Weg.",
-          "add": {
-            "distance": 0.06
-          }
-        },
-        {
-          "id": "kniff2",
-          "name": "Hakenkniff: Technologie",
-          "text": "+0,12 m Weg, +0,36 Schaden.",
-          "add": {
-            "distance": 0.117,
-            "damage": 0.36
-          }
-        },
-        {
-          "id": "meister2",
-          "name": "Meisterschaft: Technologie",
-          "text": "+0,72 Schaden, +0,08 m Wirkungsradius.",
-          "add": {
-            "damage": 0.72,
-            "radius": 0.08
-          }
-        },
-        {
-          "id": "wagnis2",
-          "name": "Traege Pumpe",
-          "text": "-0,14 Schaden.",
-          "add": {
-            "damage": -0.14
-          }
-        },
-        {
-          "id": "kniff0",
-          "name": "Hakenkniff: Elektrizitaet",
-          "text": "+0,07 m Wirkungsradius, +0,04 m Weg.",
-          "add": {
-            "radius": 0.072,
-            "distance": 0.042
-          }
-        },
-        {
-          "id": "wind_cooldown",
-          "name": "Haken-Rueckenluft",
-          "text": "-0,21 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.21
-          }
-        },
-        {
-          "id": "wind_range",
-          "name": "Haken-Zugwind",
-          "text": "+0,25 m Reichweite.",
-          "add": {
-            "range": 0.25
-          }
-        },
-        {
-          "id": "wind_distance",
-          "name": "Haken-Weitblick",
-          "text": "+0,042 m Weg.",
-          "add": {
-            "distance": 0.042
-          }
-        },
-        {
-          "id": "wind_kniff",
-          "name": "Haken-Windkniff",
-          "text": "-0,315 s Abklingzeit, +0,25 m Reichweite.",
-          "add": {
-            "cooldown": -0.315,
-            "range": 0.25
-          }
-        },
-        {
-          "id": "wind_meister",
-          "name": "Haken-Windmeister",
-          "text": "+0,5 m Reichweite, +0,084 m Weg.",
-          "add": {
-            "range": 0.5,
-            "distance": 0.084
-          }
-        },
-        {
-          "id": "wind_wagnis",
-          "name": "Haken-Sturmlauf",
-          "text": "+1 m Reichweite, -0,084 m Weg.",
-          "add": {
-            "range": 1.0,
-            "distance": -0.084
-          }
-        },
-        {
-          "id": "poison_damage",
-          "name": "Haken-Giftbiss",
-          "text": "+0,66 Schaden.",
-          "add": {
-            "damage": 0.66
-          }
-        },
-        {
-          "id": "poison_radius",
-          "name": "Haken-Giftdorn",
-          "text": "+0,036 m Wirkungsradius.",
-          "add": {
-            "radius": 0.036
-          }
-        },
-        {
-          "id": "poison_cooldown",
-          "name": "Haken-Giftnebel",
-          "text": "-0,21 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.21
-          }
-        },
-        {
-          "id": "poison_kniff",
-          "name": "Haken-Giftkniff",
-          "text": "+0,99 Schaden, +0,036 m Wirkungsradius.",
-          "add": {
-            "damage": 0.99,
-            "radius": 0.036
-          }
-        },
-        {
-          "id": "poison_meister",
-          "name": "Haken-Giftmeister",
-          "text": "+0,072 m Wirkungsradius, -0,42 s Abklingzeit.",
-          "add": {
-            "radius": 0.072,
-            "cooldown": -0.42
-          }
-        },
-        {
-          "id": "poison_wagnis",
-          "name": "Bitteres Los",
-          "text": "+2,64 Schaden, -0,072 m Wirkungsradius.",
-          "add": {
-            "damage": 2.64,
-            "radius": -0.072
-          }
-        },
-        {
-          "id": "earth_radius",
-          "name": "Haken-Gesteinskern",
-          "text": "+0,036 m Wirkungsradius.",
-          "add": {
-            "radius": 0.036
-          }
-        },
-        {
-          "id": "earth_damage",
-          "name": "Haken-Erdader",
-          "text": "+0,66 Schaden.",
-          "add": {
-            "damage": 0.66
-          }
-        },
-        {
-          "id": "earth_cooldown",
-          "name": "Haken-Bergruhe",
-          "text": "-0,21 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.21
-          }
-        },
-        {
-          "id": "earth_kniff",
-          "name": "Haken-Erdkniff",
-          "text": "+0,054 m Wirkungsradius, +0,66 Schaden.",
-          "add": {
-            "radius": 0.054,
-            "damage": 0.66
-          }
-        },
-        {
-          "id": "earth_meister",
-          "name": "Haken-Erdmeister",
-          "text": "+1,32 Schaden, -0,42 s Abklingzeit.",
-          "add": {
-            "damage": 1.32,
-            "cooldown": -0.42
-          }
-        },
-        {
-          "id": "earth_wagnis",
-          "name": "Schwerer Grund",
-          "text": "+0,144 m Wirkungsradius, -1,32 Schaden.",
-          "add": {
-            "radius": 0.144,
-            "damage": -1.32
-          }
-        }
+        {"id": "electricity_a", "name": "Mehr Spannung", "text": "Zonen dieses Pfads halten 6 % laenger (ab Rang I). +0,05 m Wirkungsradius.", "add": {"radius": 0.054}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.life", "by": 0.06}]},
+        {"id": "electricity_b", "name": "Lange Leitung", "text": "Geladene Verbuendete bleiben es 4 % laenger (ab Rang II). -0,32 s Abklingzeit.", "add": {"cooldown": -0.315}, "operations": [{"op": "multiply", "stat": "surgeTime", "value": 1.04}]},
+        {"id": "electricity_c", "name": "Geladener Lauf", "text": "Geladene Verbuendete treffen 4 % oefter kritisch (ab Rang II). +0,04 m Weg.", "add": {"distance": 0.042}, "operations": [{"op": "multiply", "stat": "surgeCrit", "value": 1.04}]},
+        {"id": "electricity_effekt1", "name": "Taktgeber", "text": "Bei der Ankunft sind deine anderen Faehigkeiten {trigger.seconds} s schneller bereit.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "quicken", "limit": 1, "seconds": 0.5}]},
+        {"id": "electricity_effekt2", "name": "Hochspannung", "text": "Bei der Ankunft machst du {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "empower", "limit": 1, "amount": 0.1, "seconds": 4}]},
+        {"id": "electricity_effekt3", "name": "Kriechstrom", "text": "Bei der Ankunft trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.stun} s betaeubt. Hoechstens 2-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "limit": 2, "damage": 10, "radius": 2.8, "stun": 0.35}]},
+        {"id": "electricity_effekt4", "name": "Nachladestrom", "text": "Faellt ein Gegner durch die Faehigkeit, ist die Faehigkeit {trigger.seconds} s schneller wieder bereit. Hoechstens 3-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "depth": 1, "limit": 3, "seconds": 0.84}]},
+        {"id": "electricity_effekt5", "name": "Statische Huelle", "text": "Bei der Ankunft bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "shield", "limit": 1, "amount": 14}]},
+        {"id": "electricity_effekt6", "name": "Kabelbrand", "text": "Bei der Ankunft schlagen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schwaecher zu. Hoechstens 2-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "weaken", "limit": 2, "amount": 0.12, "seconds": 3, "radius": 3.5}]},
+        {"id": "powder_a", "name": "Groebere Koernung", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang III). +0,25 m Reichweite.", "add": {"range": 0.25}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
+        {"id": "powder_b", "name": "Weiter Knall", "text": "Geworfene Gegner treffen 5 % haerter (ab Rang III). +0,05 m Wirkungsradius.", "add": {"radius": 0.0525}, "operations": [{"op": "multiply", "stat": "crash", "value": 1.05}]},
+        {"id": "powder_c", "name": "Feste Ladung", "text": "Wellen dieses Pfads reichen 4 % weiter (ab Rang III). +0,99 Schaden.", "add": {"damage": 0.99}, "operations": [{"op": "tune", "effect": "burst", "field": "radius", "by": 0.04}]},
+        {"id": "powder_effekt1", "name": "Volle Taschen", "text": "Faellt ein Gegner durch die Faehigkeit, ist die Faehigkeit {trigger.seconds} s schneller wieder bereit. Hoechstens 3-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "depth": 1, "limit": 3, "seconds": 0.8}]},
+        {"id": "powder_effekt2", "name": "Panzerbrecher", "text": "Bei der Ankunft nehmen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Hoechstens 2-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "melt", "limit": 2, "amount": 0.1, "seconds": 4, "radius": 3}]},
+        {"id": "powder_effekt3", "name": "Rauchvorhang", "text": "Bei der Ankunft bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "shield", "limit": 1, "amount": 10}]},
+        {"id": "powder_effekt4", "name": "Sprengrausch", "text": "Faellt ein Gegner durch die Faehigkeit, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "haste", "depth": 1, "amount": 0.25, "seconds": 3}]},
+        {"id": "powder_effekt5", "name": "Pulverdampf", "text": "Bei der Ankunft schlagen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schwaecher zu. Hoechstens 2-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "weaken", "limit": 2, "amount": 0.12, "seconds": 3, "radius": 3.5}]},
+        {"id": "powder_effekt6", "name": "Zweite Zuendung", "text": "Faellt ein Gegner durch die Faehigkeit, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden. Hoechstens 3-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "burst", "depth": 1, "limit": 3, "damage": 22, "radius": 3}]},
+        {"id": "technology_a", "name": "Feinmechanik", "text": "Zonen dieses Pfads machen 7 % mehr Schaden (ab Rang II). +0,06 m Weg.", "add": {"distance": 0.06}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.damage", "by": 0.07}]},
+        {"id": "technology_b", "name": "Bessere Zellen", "text": "Zonen dieses Pfads halten 6 % laenger (ab Rang II). +0,06 m Wirkungsradius.", "add": {"radius": 0.06}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.life", "by": 0.06}]},
+        {"id": "technology_c", "name": "Praezisionslauf", "text": "Zonen dieses Pfads sind 4 % groesser (ab Rang II). +0,54 Schaden.", "add": {"damage": 0.54}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.radius", "by": 0.04}]},
+        {"id": "technology_effekt1", "name": "Stoerimpuls", "text": "Bei der Ankunft trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.stun} s betaeubt.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "burst", "limit": 1, "damage": 6, "radius": 3.5, "stun": 0.5}]},
+        {"id": "technology_effekt2", "name": "Servomotoren", "text": "Bei der Ankunft laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "haste", "limit": 1, "amount": 0.2, "seconds": 3}]},
+        {"id": "technology_effekt3", "name": "Feldgenerator", "text": "Bei der Ankunft bekommen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "shield", "limit": 1, "amount": 8, "radius": 8}]},
+        {"id": "technology_effekt4", "name": "Uebertaktung", "text": "Bei der Ankunft laden deine Faehigkeiten {trigger.seconds} s lang {trigger.amount%} % schneller nach.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "overclock", "limit": 1, "amount": 0.2, "seconds": 4}]},
+        {"id": "technology_effekt5", "name": "Zielmarke", "text": "Bei der Ankunft nehmen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Hoechstens 2-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "melt", "limit": 2, "amount": 0.12, "seconds": 4, "radius": 3.5}]},
+        {"id": "technology_effekt6", "name": "Reparaturnaniten", "text": "Bei der Ankunft bekommen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.heal} Leben zurueck.", "special": true, "operations": [{"op": "trigger", "on": "stage_end", "effect": "mend", "limit": 1, "heal": 11, "radius": 8}]},
+        {"id": "wind_a", "name": "Faehrtensucher", "text": "Jede Beutestufe bringt 5 % mehr (ab Rang I). -0,32 s Abklingzeit.", "add": {"cooldown": -0.315}, "operations": [{"op": "multiply", "stat": "prey", "value": 1.05}]},
+        {"id": "wind_b", "name": "Rueckenwind", "text": "Tempo aus diesem Pfad ist 6 % hoeher (ab Rang II). +0,25 m Reichweite.", "add": {"range": 0.25}, "operations": [{"op": "tune", "effect": "haste", "field": "amount", "by": 0.06}]},
+        {"id": "wind_c", "name": "Falkenauge", "text": "Schilde dieses Pfads halten 7 % mehr (ab Rang II). +0,04 m Weg.", "add": {"distance": 0.042}, "operations": [{"op": "tune", "effect": "shield", "field": "amount", "by": 0.07}]},
+        {"id": "wind_effekt1", "name": "Frischer Atem", "text": "Erreicht deine Beute 10 Stufen, bekommst du {trigger.heal} Leben zurueck. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "mend", "heal": 14}]},
+        {"id": "wind_effekt2", "name": "Schwache Stelle", "text": "Erreicht deine Beute 10 Stufen, nimmt sie {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "melt", "amount": 0.15, "seconds": 5}]},
+        {"id": "wind_effekt3", "name": "Im Jagdfieber", "text": "Ab 5 Beutestufen laeufst du {preyHaste%} % schneller. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "preyHaste", "value": 0.07}]},
+        {"id": "wind_effekt4", "name": "Windkanal", "text": "Erreicht deine Beute 10 Stufen, laden deine Faehigkeiten {trigger.seconds} s lang {trigger.amount%} % schneller nach. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "overclock", "amount": 0.3, "seconds": 4}]},
+        {"id": "wind_effekt5", "name": "Nachsetzen", "text": "Erreicht deine Beute 10 Stufen, machst du {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "empower", "amount": 0.12, "seconds": 5}]},
+        {"id": "wind_effekt6", "name": "Zugluft", "text": "Erreicht deine Beute 10 Stufen, zieht es alle Gegner im Umkreis von {trigger.radius} m {trigger.amount} m heran. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "pull", "amount": 2.5, "radius": 6}]},
+        {"id": "poison_a", "name": "Starkes Gift", "text": "Jeder Meter tut Vergifteten 7 % mehr weh (ab Rang I). +0,99 Schaden.", "add": {"damage": 0.99}, "operations": [{"op": "tune", "effect": "toxin", "field": "damage", "by": 0.07}]},
+        {"id": "poison_b", "name": "Langsamer Tod", "text": "Dieser Pfad verkuerzt die Abklingzeit um 6 % mehr (ab Rang II). +0,05 m Wirkungsradius.", "add": {"radius": 0.054}, "operations": [{"op": "tune", "effect": "refund", "field": "seconds", "by": 0.06}]},
+        {"id": "poison_c", "name": "Giftige Kugeln", "text": "Gegner werden 5 % weiter herangezogen (ab Rang III). -0,32 s Abklingzeit.", "add": {"cooldown": -0.315}, "operations": [{"op": "tune", "effect": "pull", "field": "amount", "by": 0.05}]},
+        {"id": "poison_effekt1", "name": "Offene Wunde", "text": "Legt ein Vergifteter 12 m zurueck, nimmt er {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "melt", "amount": 0.12, "seconds": 5}]},
+        {"id": "poison_effekt2", "name": "Jagdlust", "text": "Legt ein Vergifteter 12 m zurueck, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "haste", "amount": 0.2, "seconds": 3}]},
+        {"id": "poison_effekt3", "name": "Todesangst", "text": "Frisch Vergiftete weichen {toxinScare} m vor dir zurueck. Jeder Meter tut ihnen weh. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "toxinScare", "value": 2.0}]},
+        {"id": "poison_effekt4", "name": "Giftschleuder", "text": "Stoesst man Vergiftete weg, zaehlt jeder Meter {toxinPush%} % mehr. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "toxinPush", "value": 0.6}]},
+        {"id": "poison_effekt5", "name": "Schwindel", "text": "Legt ein Vergifteter 12 m zurueck, schlaegt er {trigger.seconds} s lang {trigger.amount%} % schwaecher zu. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "weaken", "amount": 0.18, "seconds": 4}]},
+        {"id": "poison_effekt6", "name": "Gegengift", "text": "Legt ein Vergifteter 12 m zurueck, bekommst du {trigger.heal} Leben zurueck. Hoechstens 5-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "mend", "limit": 5, "heal": 11}]},
+        {"id": "earth_a", "name": "Schwere Erde", "text": "Berstende Gegner treffen 7 % haerter (ab Rang I). +0,05 m Wirkungsradius.", "add": {"radius": 0.054}, "operations": [{"op": "tune", "effect": "shake", "field": "damage", "by": 0.07}]},
+        {"id": "earth_b", "name": "Weiter Riss", "text": "Schilde dieses Pfads halten 7 % mehr (ab Rang II). +0,99 Schaden.", "add": {"damage": 0.99}, "operations": [{"op": "tune", "effect": "shield", "field": "amount", "by": 0.07}]},
+        {"id": "earth_c", "name": "Fester Stand", "text": "Berstende Gegner treffen 4 % weiter (ab Rang I). -0,32 s Abklingzeit.", "add": {"cooldown": -0.315}, "operations": [{"op": "tune", "effect": "shake", "field": "radius", "by": 0.04}]},
+        {"id": "earth_effekt1", "name": "Bodenhaftung", "text": "Birst ein Erschuetterter, machst du {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "empower", "amount": 0.1, "seconds": 4}]},
+        {"id": "earth_effekt2", "name": "Steinschlag", "text": "Birst ein Erschuetterter, sind deine anderen Faehigkeiten {trigger.seconds} s schneller bereit. Hoechstens 4-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "quicken", "limit": 4, "seconds": 0.3}]},
+        {"id": "earth_effekt3", "name": "Zittriger Boden", "text": "Erschuetterte sind {quakeSlow%} % langsamer. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "quakeSlow", "value": 0.25}]},
+        {"id": "earth_effekt4", "name": "Geroell", "text": "Birst ein Erschuetterter, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.slow%} % langsamer. Hoechstens 4-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "burst", "limit": 4, "damage": 15.5, "radius": 3.2, "slow": 0.3, "slowTime": 2}]},
+        {"id": "earth_effekt5", "name": "Aus der Tiefe", "text": "Birst ein Erschuetterter, bekommst du {trigger.heal} Leben zurueck. Hoechstens 4-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "mend", "limit": 4, "heal": 10.0}]},
+        {"id": "earth_effekt6", "name": "Nachbeben", "text": "Birst ein Erschuetterter, springt ein Schlag auf {trigger.count} Gegner weiter und macht {trigger.damage} Schaden. Hoechstens 3-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "chain", "limit": 3, "count": 2, "damage": 12.5, "radius": 6}]}
       ],
       "web": [
-        "radius cooldown distance radius cooldown distance radius cooldown kniff0",
-        "distance * distance cooldown * cooldown radius * meister0",
-        "cooldown distance radius cooldown distance radius cooldown distance wagnis0",
-        "range radius_b damage range radius_b damage range radius_b kniff1",
-        "damage * damage radius_b * radius_b range * meister1",
-        "radius_b damage range radius_b damage range radius_b damage wagnis1",
-        "distance_b radius_b_b damage_b distance_b radius_b_b damage_b distance_b radius_b_b kniff2",
-        "damage_b * damage_b radius_b_b * radius_b_b distance_b * meister2",
-        "radius_b_b damage_b distance_b radius_b_b damage_b distance_b radius_b_b damage_b wagnis2",
-        "wind_cooldown wind_range wind_distance wind_cooldown wind_range wind_distance wind_cooldown wind_range wind_kniff",
-        "wind_cooldown * wind_cooldown wind_range * wind_range wind_distance * wind_meister",
-        "wind_range wind_distance wind_cooldown wind_range wind_distance wind_cooldown wind_range wind_distance wind_wagnis",
-        "poison_damage poison_radius poison_cooldown poison_damage poison_radius poison_cooldown poison_damage poison_radius poison_kniff",
-        "poison_damage * poison_damage poison_radius * poison_radius poison_cooldown * poison_meister",
-        "poison_radius poison_cooldown poison_damage poison_radius poison_cooldown poison_damage poison_radius poison_cooldown poison_wagnis",
-        "earth_radius earth_damage earth_cooldown earth_radius earth_damage earth_cooldown earth_radius earth_damage earth_kniff",
-        "earth_radius * earth_radius earth_damage * earth_damage earth_cooldown * earth_meister",
-        "earth_damage earth_cooldown earth_radius earth_damage earth_cooldown earth_radius earth_damage earth_cooldown earth_wagnis"
+        "electricity_b electricity_a electricity_a electricity_a electricity_effekt2 electricity_c electricity_c electricity_b electricity_effekt4",
+        "electricity_a * electricity_c electricity_c * electricity_effekt1 electricity_b * electricity_effekt5",
+        "electricity_c electricity_b electricity_b electricity_b electricity_effekt3 electricity_a electricity_a electricity_c electricity_effekt6",
+        "powder_b powder_a powder_a powder_a powder_effekt2 powder_c powder_c powder_b powder_effekt4",
+        "powder_a * powder_c powder_c * powder_effekt1 powder_b * powder_effekt5",
+        "powder_c powder_b powder_b powder_b powder_effekt3 powder_a powder_a powder_c powder_effekt6",
+        "technology_b technology_a technology_a technology_a technology_effekt2 technology_c technology_c technology_b technology_effekt4",
+        "technology_a * technology_c technology_c * technology_effekt1 technology_b * technology_effekt5",
+        "technology_c technology_b technology_b technology_b technology_effekt3 technology_a technology_a technology_c technology_effekt6",
+        "wind_b wind_a wind_a wind_a wind_effekt2 wind_c wind_c wind_b wind_effekt4",
+        "wind_a * wind_c wind_c * wind_effekt1 wind_b * wind_effekt5",
+        "wind_c wind_b wind_b wind_b wind_effekt3 wind_a wind_a wind_c wind_effekt6",
+        "poison_b poison_a poison_a poison_a poison_effekt2 poison_c poison_c poison_b poison_effekt4",
+        "poison_a * poison_c poison_c * poison_effekt1 poison_b * poison_effekt5",
+        "poison_c poison_b poison_b poison_b poison_effekt3 poison_a poison_a poison_c poison_effekt6",
+        "earth_b earth_a earth_a earth_a earth_effekt2 earth_c earth_c earth_b earth_effekt4",
+        "earth_a * earth_c earth_c * earth_effekt1 earth_b * earth_effekt5",
+        "earth_c earth_b earth_b earth_b earth_effekt3 earth_a earth_a earth_c earth_effekt6"
       ],
       "stats": [
         "recovery speed recovery speed recovery speed recovery speed recovery",
@@ -4550,316 +3618,80 @@
         }
       ],
       "facets": [
-        {
-          "id": "zone_radius",
-          "name": "Bomben-Siebenmeile",
-          "text": "+0,03 m groessere Zone.",
-          "add": {
-            "zone.radius": 0.025
-          }
-        },
-        {
-          "id": "cooldown",
-          "name": "Bomben-Schwungrad",
-          "text": "-0,62 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.62
-          }
-        },
-        {
-          "id": "range",
-          "name": "Bomben-Langlauf",
-          "text": "+1,1 m Reichweite.",
-          "add": {
-            "range": 1.1
-          }
-        },
-        {
-          "id": "meister0",
-          "name": "Meisterschaft: Elektrizitaet",
-          "text": "+0,05 m groessere Zone, -1,2 s Abklingzeit.",
-          "add": {
-            "zone.radius": 0.05,
-            "cooldown": -1.2
-          }
-        },
-        {
-          "id": "wagnis0",
-          "name": "Rote Nadel",
-          "text": "+0,1 m groessere Zone, -2,9 Schaden der Zone.",
-          "add": {
-            "zone.radius": 0.098,
-            "zone.damage": -2.9
-          }
-        },
-        {
-          "id": "zone_damage",
-          "name": "Bomben-Biss",
-          "text": "+0,68 Schaden der Zone.",
-          "add": {
-            "zone.damage": 0.68
-          }
-        },
-        {
-          "id": "zone_radius_b",
-          "name": "Bomben-Spuerkompass",
-          "text": "+0,03 m groessere Zone.",
-          "add": {
-            "zone.radius": 0.033
-          }
-        },
-        {
-          "id": "range_b",
-          "name": "Bomben-Treibladung",
-          "text": "+0,93 m Reichweite.",
-          "add": {
-            "range": 0.93
-          }
-        },
-        {
-          "id": "kniff1",
-          "name": "Bombenkniff: Schwarzpulver",
-          "text": "+1,9 m Reichweite, +0,68 Schaden der Zone.",
-          "add": {
-            "range": 1.9,
-            "zone.damage": 0.68
-          }
-        },
-        {
-          "id": "meister1",
-          "name": "Meisterschaft: Schwarzpulver",
-          "text": "+1,4 Schaden der Zone, +0,07 m groessere Zone.",
-          "add": {
-            "zone.damage": 1.4,
-            "zone.radius": 0.068
-          }
-        },
-        {
-          "id": "wagnis1",
-          "name": "Offene Klappe",
-          "text": "+2,7 Schaden der Zone, -2,6 m Reichweite.",
-          "add": {
-            "zone.damage": 2.7,
-            "range": -2.6
-          }
-        },
-        {
-          "id": "zone_damage_b",
-          "name": "Bomben-Prellkraft",
-          "text": "+0,6 Schaden der Zone.",
-          "add": {
-            "zone.damage": 0.6
-          }
-        },
-        {
-          "id": "kniff2",
-          "name": "Bombenkniff: Technologie",
-          "text": "+1,2 Schaden der Zone, -0,62 s Abklingzeit.",
-          "add": {
-            "zone.damage": 1.2,
-            "cooldown": -0.62
-          }
-        },
-        {
-          "id": "meister2",
-          "name": "Meisterschaft: Technologie",
-          "text": "-1,2 s Abklingzeit, +1,4 Schaden der Zone.",
-          "add": {
-            "cooldown": -1.2,
-            "zone.damage": 1.4
-          }
-        },
-        {
-          "id": "wagnis2",
-          "name": "Verzogener Lauf",
-          "text": "+2,7 Schaden der Zone, -2,6 m Reichweite.",
-          "add": {
-            "zone.damage": 2.7,
-            "range": -2.6
-          }
-        },
-        {
-          "id": "kniff0",
-          "name": "Bombenkniff: Elektrizitaet",
-          "text": "+2,2 m Reichweite, +0,03 m groessere Zone.",
-          "add": {
-            "range": 2.2,
-            "zone.radius": 0.025
-          }
-        },
-        {
-          "id": "wind_cooldown",
-          "name": "Bomben-Rueckenluft",
-          "text": "-0,62 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.62
-          }
-        },
-        {
-          "id": "wind_range",
-          "name": "Bomben-Zugwind",
-          "text": "+1,1 m Reichweite.",
-          "add": {
-            "range": 1.1
-          }
-        },
-        {
-          "id": "wind_zone_radius",
-          "name": "Bomben-Weitblick",
-          "text": "+0,025 m groessere Zone.",
-          "add": {
-            "zone.radius": 0.025
-          }
-        },
-        {
-          "id": "wind_kniff",
-          "name": "Bomben-Windkniff",
-          "text": "-0,93 s Abklingzeit, +1,1 m Reichweite.",
-          "add": {
-            "cooldown": -0.93,
-            "range": 1.1
-          }
-        },
-        {
-          "id": "wind_meister",
-          "name": "Bomben-Windmeister",
-          "text": "+2,2 m Reichweite, +0,05 m groessere Zone.",
-          "add": {
-            "range": 2.2,
-            "zone.radius": 0.05
-          }
-        },
-        {
-          "id": "wind_wagnis",
-          "name": "Bomben-Sturmlauf",
-          "text": "+4,4 m Reichweite, -0,05 m groessere Zone.",
-          "add": {
-            "range": 4.4,
-            "zone.radius": -0.05
-          }
-        },
-        {
-          "id": "poison_zone_damage",
-          "name": "Bomben-Giftbiss",
-          "text": "+0,68 Schaden der Zone.",
-          "add": {
-            "zone.damage": 0.68
-          }
-        },
-        {
-          "id": "poison_zone_radius",
-          "name": "Bomben-Giftdorn",
-          "text": "+0,033 m groessere Zone.",
-          "add": {
-            "zone.radius": 0.033
-          }
-        },
-        {
-          "id": "poison_cooldown",
-          "name": "Bomben-Giftnebel",
-          "text": "-0,62 s Abklingzeit.",
-          "add": {
-            "cooldown": -0.62
-          }
-        },
-        {
-          "id": "poison_kniff",
-          "name": "Bomben-Giftkniff",
-          "text": "+1,02 Schaden der Zone, +0,033 m groessere Zone.",
-          "add": {
-            "zone.damage": 1.02,
-            "zone.radius": 0.033
-          }
-        },
-        {
-          "id": "poison_meister",
-          "name": "Bomben-Giftmeister",
-          "text": "+0,066 m groessere Zone, -1,24 s Abklingzeit.",
-          "add": {
-            "zone.radius": 0.066,
-            "cooldown": -1.24
-          }
-        },
-        {
-          "id": "poison_wagnis",
-          "name": "Bitteres Los",
-          "text": "+2,72 Schaden der Zone, -0,066 m groessere Zone.",
-          "add": {
-            "zone.damage": 2.72,
-            "zone.radius": -0.066
-          }
-        },
-        {
-          "id": "earth_zone_damage",
-          "name": "Bomben-Gesteinskern",
-          "text": "+0,68 Schaden der Zone.",
-          "add": {
-            "zone.damage": 0.68
-          }
-        },
-        {
-          "id": "earth_zone_radius",
-          "name": "Bomben-Erdader",
-          "text": "+0,033 m groessere Zone.",
-          "add": {
-            "zone.radius": 0.033
-          }
-        },
-        {
-          "id": "earth_range",
-          "name": "Bomben-Bergruhe",
-          "text": "+0,93 m Reichweite.",
-          "add": {
-            "range": 0.93
-          }
-        },
-        {
-          "id": "earth_kniff",
-          "name": "Bomben-Erdkniff",
-          "text": "+1,02 Schaden der Zone, +0,033 m groessere Zone.",
-          "add": {
-            "zone.damage": 1.02,
-            "zone.radius": 0.033
-          }
-        },
-        {
-          "id": "earth_meister",
-          "name": "Bomben-Erdmeister",
-          "text": "+0,066 m groessere Zone, +1,86 m Reichweite.",
-          "add": {
-            "zone.radius": 0.066,
-            "range": 1.86
-          }
-        },
-        {
-          "id": "earth_wagnis",
-          "name": "Schwerer Grund",
-          "text": "+2,72 Schaden der Zone, -1,86 m Reichweite.",
-          "add": {
-            "zone.damage": 2.72,
-            "range": -1.86
-          }
-        }
+        {"id": "electricity_a", "name": "Mehr Spannung", "text": "Zonen dieses Pfads halten 6 % laenger (ab Rang I). +1,1 m Reichweite.", "add": {"range": 1.1}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.life", "by": 0.06}]},
+        {"id": "electricity_b", "name": "Lange Leitung", "text": "Ueberspringende Treffer sind 7 % haerter (ab Rang I). -0,93 s Abklingzeit.", "add": {"cooldown": -0.93}, "operations": [{"op": "tune", "effect": "chain", "field": "damage", "by": 0.07}]},
+        {"id": "electricity_c", "name": "Geladener Lauf", "text": "Strom an Zaun und Haken trifft 5 % haerter (ab Rang II). +0,04 m groessere Zone.", "add": {"zone.radius": 0.0375}, "operations": [{"op": "multiply", "stat": "fenceDamage", "value": 1.05}]},
+        {"id": "electricity_effekt1", "name": "Kriechstrom", "text": "Ist der Luftschlag vorbei, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.stun} s betaeubt.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "limit": 1, "damage": 20, "radius": 2.8, "stun": 0.35}]},
+        {"id": "electricity_effekt2", "name": "Nachladestrom", "text": "Ist der Luftschlag vorbei, ist die Faehigkeit {trigger.seconds} s schneller wieder bereit.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "refund", "limit": 1, "seconds": 0.96}]},
+        {"id": "electricity_effekt3", "name": "Statische Huelle", "text": "Ist der Luftschlag vorbei, bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "shield", "limit": 1, "amount": 20}]},
+        {"id": "electricity_effekt4", "name": "Kabelbrand", "text": "Ist der Luftschlag vorbei, schlagen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schwaecher zu.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "weaken", "limit": 1, "amount": 0.12, "seconds": 3, "radius": 3.5}]},
+        {"id": "electricity_effekt5", "name": "Funkenlauf", "text": "Ist der Luftschlag vorbei, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "haste", "limit": 1, "amount": 0.2, "seconds": 3}]},
+        {"id": "electricity_effekt6", "name": "Restspannung", "text": "Ist der Luftschlag vorbei, springt ein Blitz auf {trigger.count} Gegner weiter und macht {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "chain", "limit": 1, "count": 2, "damage": 25, "radius": 7}]},
+        {"id": "powder_a", "name": "Groebere Koernung", "text": "Die eigene Zone macht 3 % mehr Schaden (ab Rang I). +0,93 m Reichweite.", "add": {"range": 0.93}, "operations": [{"op": "multiply", "stat": "zone.damage", "value": 1.03}]},
+        {"id": "powder_b", "name": "Weiter Knall", "text": "Zonen dieses Pfads machen 7 % mehr Schaden (ab Rang II). +0,05 m groessere Zone.", "add": {"zone.radius": 0.0495}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.damage", "by": 0.07}]},
+        {"id": "powder_c", "name": "Feste Ladung", "text": "Zonen dieses Pfads halten 6 % laenger (ab Rang II). +1,02 Schaden der Zone.", "add": {"zone.damage": 1.02}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.life", "by": 0.06}]},
+        {"id": "powder_effekt1", "name": "Splitter", "text": "Ist der Luftschlag vorbei, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "burst", "limit": 1, "damage": 24, "radius": 3}]},
+        {"id": "powder_effekt2", "name": "Rauchvorhang", "text": "Ist der Luftschlag vorbei, bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "shield", "limit": 1, "amount": 20}]},
+        {"id": "powder_effekt3", "name": "Sprengrausch", "text": "Ist der Luftschlag vorbei, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "haste", "limit": 1, "amount": 0.25, "seconds": 3}]},
+        {"id": "powder_effekt4", "name": "Pulverdampf", "text": "Ist der Luftschlag vorbei, schlagen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % schwaecher zu.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "weaken", "limit": 1, "amount": 0.12, "seconds": 3, "radius": 3.5}]},
+        {"id": "powder_effekt5", "name": "Volle Taschen", "text": "Ist der Luftschlag vorbei, ist die Faehigkeit {trigger.seconds} s schneller wieder bereit.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "refund", "limit": 1, "seconds": 1.28}]},
+        {"id": "powder_effekt6", "name": "Panzerbrecher", "text": "Ist der Luftschlag vorbei, nehmen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "melt", "limit": 1, "amount": 0.1, "seconds": 4, "radius": 3}]},
+        {"id": "technology_a", "name": "Feinmechanik", "text": "Zonen dieses Pfads halten 6 % laenger (ab Rang I). +0,9 Schaden der Zone.", "add": {"zone.damage": 0.9}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.life", "by": 0.06}]},
+        {"id": "technology_b", "name": "Bessere Zellen", "text": "Zonen dieses Pfads machen 7 % mehr Schaden (ab Rang I). +1,02 Schaden der Zone.", "add": {"zone.damage": 1.02}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.damage", "by": 0.07}]},
+        {"id": "technology_c", "name": "Praezisionslauf", "text": "Zonen dieses Pfads sind 4 % groesser (ab Rang I). -0,93 s Abklingzeit.", "add": {"cooldown": -0.93}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.radius", "by": 0.04}]},
+        {"id": "technology_effekt1", "name": "Feldgenerator", "text": "Ist der Luftschlag vorbei, bekommen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "shield", "limit": 1, "amount": 16, "radius": 8}]},
+        {"id": "technology_effekt2", "name": "Uebertaktung", "text": "Ist der Luftschlag vorbei, laden deine Faehigkeiten {trigger.seconds} s lang {trigger.amount%} % schneller nach.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "overclock", "limit": 1, "amount": 0.2, "seconds": 4}]},
+        {"id": "technology_effekt3", "name": "Zielmarke", "text": "Ist der Luftschlag vorbei, nehmen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "melt", "limit": 1, "amount": 0.12, "seconds": 4, "radius": 3.5}]},
+        {"id": "technology_effekt4", "name": "Reparaturnaniten", "text": "Ist der Luftschlag vorbei, bekommen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.heal} Leben zurueck.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "mend", "limit": 1, "heal": 22, "radius": 8}]},
+        {"id": "technology_effekt5", "name": "Lichtbogen", "text": "Ist der Luftschlag vorbei, springt ein Schlag auf {trigger.count} Gegner weiter und macht {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "chain", "limit": 1, "count": 2, "damage": 22, "radius": 7}]},
+        {"id": "technology_effekt6", "name": "Ersatzteile", "text": "Ist der Luftschlag vorbei, ist die Faehigkeit {trigger.seconds} s schneller wieder bereit.", "special": true, "operations": [{"op": "trigger", "on": "zone_end", "effect": "refund", "limit": 1, "seconds": 1.28}]},
+        {"id": "wind_a", "name": "Jagdfieber", "text": "Jede Beutestufe bringt 5 % mehr (ab Rang I). -0,93 s Abklingzeit.", "add": {"cooldown": -0.93}, "operations": [{"op": "multiply", "stat": "prey", "value": 1.05}]},
+        {"id": "wind_b", "name": "Rueckenwind", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang II). +1,1 m Reichweite.", "add": {"range": 1.1}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
+        {"id": "wind_c", "name": "Falkenauge", "text": "Zonen dieses Pfads machen 7 % mehr Schaden (ab Rang III). +0,04 m groessere Zone.", "add": {"zone.radius": 0.0375}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.damage", "by": 0.07}]},
+        {"id": "wind_effekt1", "name": "Im Jagdfieber", "text": "Ab 5 Beutestufen laeufst du {preyHaste%} % schneller. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "preyHaste", "value": 0.07}]},
+        {"id": "wind_effekt2", "name": "Aufwind", "text": "Erreicht deine Beute 10 Stufen, bekommst du {trigger.amount} Schild. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "shield", "amount": 28}]},
+        {"id": "wind_effekt3", "name": "Windkanal", "text": "Erreicht deine Beute 10 Stufen, laden deine Faehigkeiten {trigger.seconds} s lang {trigger.amount%} % schneller nach. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "overclock", "amount": 0.3, "seconds": 4}]},
+        {"id": "wind_effekt4", "name": "Nachsetzen", "text": "Erreicht deine Beute 10 Stufen, machst du {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "empower", "amount": 0.12, "seconds": 5}]},
+        {"id": "wind_effekt5", "name": "Zugluft", "text": "Erreicht deine Beute 10 Stufen, zieht es alle Gegner im Umkreis von {trigger.radius} m {trigger.amount} m heran. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "pull", "amount": 2.5, "radius": 6}]},
+        {"id": "wind_effekt6", "name": "Frischer Atem", "text": "Erreicht deine Beute 10 Stufen, bekommst du {trigger.heal} Leben zurueck. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "prey_full", "effect": "mend", "heal": 39}]},
+        {"id": "poison_a", "name": "Starkes Gift", "text": "Jeder Meter tut Vergifteten 7 % mehr weh (ab Rang I). +1,02 Schaden der Zone.", "add": {"zone.damage": 1.02}, "operations": [{"op": "tune", "effect": "toxin", "field": "damage", "by": 0.07}]},
+        {"id": "poison_b", "name": "Langsamer Tod", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang II). +0,05 m groessere Zone.", "add": {"zone.radius": 0.0495}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
+        {"id": "poison_c", "name": "Giftige Kugeln", "text": "Zonen dieses Pfads machen 7 % mehr Schaden (ab Rang III). -0,93 s Abklingzeit.", "add": {"cooldown": -0.93}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.damage", "by": 0.07}]},
+        {"id": "poison_effekt1", "name": "Todesangst", "text": "Frisch Vergiftete weichen {toxinScare} m vor dir zurueck. Jeder Meter tut ihnen weh. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "toxinScare", "value": 2.0}]},
+        {"id": "poison_effekt2", "name": "Giftschleuder", "text": "Stoesst man Vergiftete weg, zaehlt jeder Meter {toxinPush%} % mehr. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "toxinPush", "value": 0.6}]},
+        {"id": "poison_effekt3", "name": "Schwindel", "text": "Legt ein Vergifteter 12 m zurueck, schlaegt er {trigger.seconds} s lang {trigger.amount%} % schwaecher zu. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "weaken", "amount": 0.18, "seconds": 4}]},
+        {"id": "poison_effekt4", "name": "Gegengift", "text": "Legt ein Vergifteter 12 m zurueck, bekommst du {trigger.heal} Leben zurueck. Hoechstens 5-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "mend", "limit": 5, "heal": 22}]},
+        {"id": "poison_effekt5", "name": "Giftspur", "text": "Legt ein Vergifteter 12 m zurueck, bleibt eine Giftwolke stehen: {ground.life} s lang {ground.damage} Schaden je Takt im Umkreis von {ground.radius} m. Hoechstens 3-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "zone", "limit": 3, "zone": {"kind": "miasma", "life": 3, "radius": 2.2, "tick": 0.5, "damage": 8.5, "slow": 0.15, "maxAlive": 3}}]},
+        {"id": "poison_effekt6", "name": "Offene Wunde", "text": "Legt ein Vergifteter 12 m zurueck, nimmt er {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "toxin_spent", "effect": "melt", "amount": 0.12, "seconds": 5}]},
+        {"id": "earth_a", "name": "Schwere Erde", "text": "Berstende Gegner treffen 7 % haerter (ab Rang I). +1,02 Schaden der Zone.", "add": {"zone.damage": 1.02}, "operations": [{"op": "tune", "effect": "shake", "field": "damage", "by": 0.07}]},
+        {"id": "earth_b", "name": "Weiter Riss", "text": "Dieser Pfad verkuerzt die Abklingzeit um 6 % mehr (ab Rang II). +0,05 m groessere Zone.", "add": {"zone.radius": 0.0495}, "operations": [{"op": "tune", "effect": "refund", "field": "seconds", "by": 0.06}]},
+        {"id": "earth_c", "name": "Fester Stand", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang III). +0,93 m Reichweite.", "add": {"range": 0.93}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
+        {"id": "earth_effekt1", "name": "Zittriger Boden", "text": "Erschuetterte sind {quakeSlow%} % langsamer. Ab Rang I.", "special": true, "operations": [{"op": "add", "stat": "quakeSlow", "value": 0.25}]},
+        {"id": "earth_effekt2", "name": "Steinhaut", "text": "Birst ein Erschuetterter, bekommst du {trigger.amount} Schild. Hoechstens 4-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "shield", "limit": 4, "amount": 18}]},
+        {"id": "earth_effekt3", "name": "Geroell", "text": "Birst ein Erschuetterter, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.slow%} % langsamer. Hoechstens 4-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "burst", "limit": 4, "damage": 22, "radius": 3.2, "slow": 0.3, "slowTime": 2}]},
+        {"id": "earth_effekt4", "name": "Aus der Tiefe", "text": "Birst ein Erschuetterter, bekommst du {trigger.heal} Leben zurueck. Hoechstens 4-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "mend", "limit": 4, "heal": 19.5}]},
+        {"id": "earth_effekt5", "name": "Nachbeben", "text": "Birst ein Erschuetterter, springt ein Schlag auf {trigger.count} Gegner weiter und macht {trigger.damage} Schaden. Hoechstens 3-mal je Einsatz. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "chain", "limit": 3, "count": 2, "damage": 25, "radius": 6}]},
+        {"id": "earth_effekt6", "name": "Rissiger Panzer", "text": "Birst ein Erschuetterter, nehmen alle Gegner im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "quaked", "effect": "melt", "amount": 0.12, "seconds": 5, "radius": 3}]}
       ],
       "web": [
-        "range cooldown zone_radius range cooldown zone_radius range cooldown kniff0",
-        "zone_radius * zone_radius cooldown * cooldown range * meister0",
-        "cooldown zone_radius range cooldown zone_radius range cooldown zone_radius wagnis0",
-        "range_b zone_radius_b zone_damage range_b zone_radius_b zone_damage range_b zone_radius_b kniff1",
-        "zone_damage * zone_damage zone_radius_b * zone_radius_b range_b * meister1",
-        "zone_radius_b zone_damage range_b zone_radius_b zone_damage range_b zone_radius_b zone_damage wagnis1",
-        "zone_damage_b zone_damage cooldown zone_damage_b zone_damage cooldown zone_damage_b zone_damage kniff2",
-        "cooldown * cooldown zone_damage * zone_damage zone_damage_b * meister2",
-        "zone_damage cooldown zone_damage_b zone_damage cooldown zone_damage_b zone_damage cooldown wagnis2",
-        "wind_cooldown wind_range wind_zone_radius wind_cooldown wind_range wind_zone_radius wind_cooldown wind_range wind_kniff",
-        "wind_cooldown * wind_cooldown wind_range * wind_range wind_zone_radius * wind_meister",
-        "wind_range wind_zone_radius wind_cooldown wind_range wind_zone_radius wind_cooldown wind_range wind_zone_radius wind_wagnis",
-        "poison_zone_damage poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_kniff",
-        "poison_zone_damage * poison_zone_damage poison_zone_radius * poison_zone_radius poison_cooldown * poison_meister",
-        "poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_cooldown poison_zone_damage poison_zone_radius poison_cooldown poison_wagnis",
-        "earth_zone_damage earth_zone_radius earth_range earth_zone_damage earth_zone_radius earth_range earth_zone_damage earth_zone_radius earth_kniff",
-        "earth_zone_damage * earth_zone_damage earth_zone_radius * earth_zone_radius earth_range * earth_meister",
-        "earth_zone_radius earth_range earth_zone_damage earth_zone_radius earth_range earth_zone_damage earth_zone_radius earth_range earth_wagnis"
+        "electricity_b electricity_a electricity_a electricity_a electricity_effekt2 electricity_c electricity_c electricity_b electricity_effekt4",
+        "electricity_a * electricity_c electricity_c * electricity_effekt1 electricity_b * electricity_effekt5",
+        "electricity_c electricity_b electricity_b electricity_b electricity_effekt3 electricity_a electricity_a electricity_c electricity_effekt6",
+        "powder_b powder_a powder_a powder_a powder_effekt2 powder_c powder_c powder_b powder_effekt4",
+        "powder_a * powder_c powder_c * powder_effekt1 powder_b * powder_effekt5",
+        "powder_c powder_b powder_b powder_b powder_effekt3 powder_a powder_a powder_c powder_effekt6",
+        "technology_b technology_a technology_a technology_a technology_effekt2 technology_c technology_c technology_b technology_effekt4",
+        "technology_a * technology_c technology_c * technology_effekt1 technology_b * technology_effekt5",
+        "technology_c technology_b technology_b technology_b technology_effekt3 technology_a technology_a technology_c technology_effekt6",
+        "wind_b wind_a wind_a wind_a wind_effekt2 wind_c wind_c wind_b wind_effekt4",
+        "wind_a * wind_c wind_c * wind_effekt1 wind_b * wind_effekt5",
+        "wind_c wind_b wind_b wind_b wind_effekt3 wind_a wind_a wind_c wind_effekt6",
+        "poison_b poison_a poison_a poison_a poison_effekt2 poison_c poison_c poison_b poison_effekt4",
+        "poison_a * poison_c poison_c * poison_effekt1 poison_b * poison_effekt5",
+        "poison_c poison_b poison_b poison_b poison_effekt3 poison_a poison_a poison_c poison_effekt6",
+        "earth_b earth_a earth_a earth_a earth_effekt2 earth_c earth_c earth_b earth_effekt4",
+        "earth_a * earth_c earth_c * earth_effekt1 earth_b * earth_effekt5",
+        "earth_c earth_b earth_b earth_b earth_effekt3 earth_a earth_a earth_c earth_effekt6"
       ],
       "stats": [
         "recovery speed recovery speed recovery speed recovery speed recovery",

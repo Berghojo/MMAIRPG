@@ -70,6 +70,12 @@ constexpr int rankOfNode(int node) { return ringOfNode(node) / EVOLUTION_RANKS +
 constexpr bool isRankNode(int node) {
     return node >= 0 && node < EVOLUTION_NODES && spokeOfNode(node) % SPOKES_PER_DIRECTION == RANK_SPOKE && ringOfNode(node) % EVOLUTION_RANKS == 1;
 }
+/** Six small nodes of every path do something of their own instead of strengthening what the path already does. */
+constexpr bool isEffectNode(int node) {
+    constexpr int OUTER_SPOKES = 4, RANK_SPOKES = 5;
+    if (node < 0 || node >= EVOLUTION_NODES) return false;
+    return ringOfNode(node) == EVOLUTION_RINGS - 1 || ringOfNode(node) == (spokeOfNode(node) % SPOKES_PER_DIRECTION == RANK_SPOKE ? RANK_SPOKES : OUTER_SPOKES);
+}
 
 /** The nodes a hero owns of one ability. The only thing that is stored and sent: what the nodes do is
  *  looked up in the ability library on each side. */
@@ -190,7 +196,7 @@ struct AbilityMarker {
     bool recast = false;
     ImpactWeight weight = ImpactWeight::Quick;
 };
-constexpr size_t MAX_ABILITY_MARKERS = 40;
+constexpr size_t MAX_ABILITY_MARKERS = 72;
 constexpr float REAP_SHARE = 0.7f;
 constexpr float PARRY_RELEASE = 0.25f;  // a parry cuts the stance short to this last movement
 
@@ -278,7 +284,7 @@ constexpr int MOST_RIFT_FUEL = 8;
 constexpr float MINE_NOTICES = 0.45f;
 constexpr int MOST_MUSHROOMS = 6;
 constexpr int BREEZE_LINKS = 3;
-constexpr int MAX_EXTRA_ZONES = 9;
+constexpr int MAX_EXTRA_ZONES = 24;
 
 /** Moments of an ability that evolved behaviour listens to. */
 enum class TriggerEvent : uint8_t {
@@ -391,7 +397,11 @@ enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, 
     Bristle,
     Tide,
     Spore,
+    Spend,    // everything gathered of `resource` at once: damage, healing, shield and shorter cooldown for each point
 };
+
+/** What a hero gathers and an ability can spend. */
+enum class Resource : uint8_t { Pressure, Petals, Gusts, Thorns };
 
 /** One evolved behaviour: what happens (`effect`) when (`on`). `depth` is how many generations of evolved effects it still
  *  answers to: 0 = only the ability itself, so nothing can feed itself for ever. */
@@ -410,13 +420,14 @@ struct AbilityTrigger {
     float burn = 0, burnTime = 0;
     float charged = 1;   // heal grows up to this multiple with the charge
     int venom = 0;
+    Resource resource = Resource::Pressure;
     float iced = 1;      // Shield: times as much for who stands on friendly ice
     float later = 0;     // seconds until it happens, wherever the caster is by then
     bool full = false;   // only with a full charge
     int zone = -1;       // index into SkillDef::zones
     int source = -1;     // evolution direction that brought it
 };
-constexpr int MAX_TRIGGERS = 32;
+constexpr int MAX_TRIGGERS = 80;
 constexpr int DEEPEST_GENERATION = 2;
 
 /** Body language the evolution adds on top of the ability's own clip. */
@@ -573,6 +584,23 @@ struct SkillDef {
     mm::Sfx castSound = mm::Sfx::SkSpin;
     mm::Sfx impactSound = mm::Sfx::Land;
     float prey = 0;
+
+    float pressureCuts = 0;    // most further cuts a flurry draws from the gathered pressure, one per point
+    float threadSlow = 0;      // enemies close to a thread lose this share of their speed
+    float threadHaste = 0;     // its owner gains this share beside it
+    float flanking = 0;        // further damage to bodies between the hero and the shade
+    float toxinPush = 0;       // pushed metres count this share more
+    float toxinScare = 0;      // metres a freshly poisoned body backs away
+    float quakeSlow = 0;
+    float preyHaste = 0;       // speed of the hunter from half of the steps on
+    float polarRest = 0;       // share of the charge that stays on one of two bodies after they crashed
+    float polarStunned = 0;    // further damage of a crash to stunned bodies
+    float currentSlow = 0;
+    float thornGuard = 0;      // less harm for every thorn on the hero
+    float mushroomGrowth = 0;  // further healing of a mushroom that has stood its time
+    float sporeSlow = 0;
+    float gustDodge = 0;       // above 0: a full wind carries the hero out of one blow
+    float gustOnDodge = 0;     // gusts for every dodge
 
     float reapReach() const { return std::max(radius, REAP_SHARE * huntRange); }
     float firstEffect() const;

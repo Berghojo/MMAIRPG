@@ -7,7 +7,8 @@ Kein Knoten verbindet zwei Pfade und keiner setzt einen anderen Pfad voraus. Pun
 und den gewaehlten Knoten zusammengesetzt.
 
 - Auf der mittleren Speiche jedes Pfads liegen Rang I, II und III (Ring 1, 4, 7).
-- Alle uebrigen Knoten sind kleine Verbesserungen (`facets`); die aeussersten sind staerker.
+- 18 kleine Knoten (`facets`) sind **Verstaerker**: jeder macht staerker, was die Raenge desselben Pfads tun, und bringt dazu einen kleinen Wert.
+- 6 kleine Knoten sind **Effekt-Knoten** (`isEffectNode`, im Netz Rauten): Ring 4 der aeusseren Speichen, Ring 5 der mittleren und der ganze aeusserste Ring (von 0 gezaehlt). Jeder hat eine eigene Wirkung, die zur Spielweise des Pfads passt.
 - Jeder Knoten, ob klein oder gross, gibt dem ganzen Helden ausserdem dauerhaft einen **Heldenwert** (`stats`).
 
 ## Heldenwerte
@@ -86,7 +87,7 @@ Ein Rang nennt `id`, `requires` (Rang davor), `name`, `text` mit Platzhaltern (`
 (`cast`, `travel`, `effect`, `aftermath`), `priority`, `compatibility` (`overlap`: `stack`, `sequence`, `replace`;
 `needs`: was die Faehigkeit haben muss), `operations`, dazu `animation` und `visual`.
 
-`facets` sind kleine benannte Verbesserungen (`id`, `name`, `text`, `add`: Werte je `stat`), `boosts` in `balance.json` nennt je
+`facets` sind kleine benannte Verbesserungen (`id`, `name`, `text`, `add`: Werte je `stat`, dazu `operations` wie bei einem Rang). `special: true` macht daraus einen Effekt-Knoten: nur er darf Ausloeser haben, und er steht genau auf den sechs Plaetzen oben (der Lader prueft das). `boosts` in `balance.json` nennt je
 Heldenwert `id`, `small` und `large`. `web` (Verbesserung) und `stats` (Heldenwert) haben je neun Zeilen
 (Speichen, drei je Pfad, die mittlere mit den Raengen) zu je neun Eintraegen von innen nach aussen: die id, in `web` steht `*` fuer einen Rang. Jeder
 Knoten muss die Faehigkeit auch im vollen Netz noch aendern (Test).
@@ -98,6 +99,12 @@ Knoten muss die Faehigkeit auch im vollen Netz noch aendern (Test).
 | `reshape` | ersetzt die Art der Grundbewegung |
 | `stage` | haengt eine weitere Bewegung an, `recast` macht sie erneut ausloesbar |
 | `trigger` | bei `on` (z. B. `impact`, `hit`, `kill`, `travel`, `zone_end`) geschieht `effect` (z. B. `burst`, `volley`, `chain`, `zone`, `echo`) |
+| `tune` | verstaerkt eine Zahl (`field`) aller Ausloeser desselben Pfads mit dieser Wirkung (`effect`, wahlweise nur bei `on`) um den Anteil `by`; mehrere zaehlen zusammen. Steht dafuer kein Rang im Netz, geschieht nichts |
+
+Wirkung `spend` verbraucht alles Gesammelte auf einmal (`resource`: `pressure`, `petals`, `gusts`, `thorns`); `damage`, `heal`, `amount` (Schild) und `seconds` (kuerzere Abklingzeit) zaehlen je Punkt.
+Wert `pressureCuts`: so viele Druckpunkte werden waehrend der Faehigkeit zu weiteren Hieben.
+Eigene Regeln der Effekt-Knoten (`path_traits.cpp`): `threadSlow`, `threadHaste` (nah am Eisfaden), `flanking` (Gegner zwischen Held und Schatten), `toxinPush`, `toxinScare`, `quakeSlow`, `preyHaste`, `polarRest`, `polarStunned`, `currentSlow`,
+`thornGuard`, `mushroomGrowth`, `sporeSlow`, `gustDodge`, `gustOnDodge`.
 
 Besondere Zahlen: `charges` (Aufladungen, jede kommt einzeln nach einer Abklingzeit zurueck), `tempo` (schnellerer Ablauf, 1 = normal), `travelTime` (Sekunden, die der Weg laenger dauert, damit man einen weiten Weg mit `turnRate` lenken kann), `prelude` (zwei Teile: Sekunden,
 die der zweite Druck warten darf; der erste loest `on: prelude` am Ziel aus), `surge` (hoechstens so viele weitere Hiebe, einer je zwei getroffene Gegner), `markTime` (Dampfmal).

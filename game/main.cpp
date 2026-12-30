@@ -121,7 +121,7 @@ void usage() {
         "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
         "  --bildzeiten <datei>      zu jedem Bild Zeiten und laufende Faehigkeit mitschreiben (mit --screenshot)\n"
-        "  --simulate <combat|dungeon|boss|town|gegner|abwurf|arena|arena-held|arena-titan>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
+        "  --simulate <combat|dungeon|boss|town|gegner|abwurf|arena|arena-held|arena-titan|arena-angriffe>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
         "                            abwurf = der Held faellt ueber dem naechsten Abwurfpunkt vom Himmel\n"
         "                            gegner = Kampf gegen den mit --gegner genannten Gegner\n"
         "  --gegner <id|fraktion|all>  Gegner ansehen (assets/enemies/*.json, mit --camera), z. B. scrap_baron\n"
@@ -131,6 +131,7 @@ void usage() {
         "  --ereignis <id>           Ereignis (assets/events/*.json) am naechsten Ort starten und dorthin gehen\n"
         "  --verbuendete <0..3>      Verbuendete des Bezirks rufen, wie sie bei dieser Bereitschaft kaemen\n"
         "  --verbuendete-handeln     mit --showcase verbuendete: jede Figur zeigt ihre dritte Faehigkeit\n"
+        "  --linse <element>         Haelt die Linse und die Aura dieses Elements fest (blitz, eis, feuer, wasser, ...)\n"
         "  --selbstkampf             Der Held kaempft allein und kann nicht fallen\n"
         "  --luftkampf               Wie --selbstkampf, aber im Flug\n"
         "  --bezirksphase <phase>    Bezirk in diese Phase setzen: normal|escalation|encounter|aftermath|reconstruction|restored\n"
@@ -424,6 +425,11 @@ Args parse(int argc, char** argv) {
         }
         else if (k == "--waffe-legendaer") a.game.showcaseLegendaryWeapons = true;
         else if (k == "--bildfolge") a.game.abilityStoryboard = true;
+        else if (k == "--linse") {
+            const auto element = game::elementNamed(val());
+            if (!element) std::fprintf(stderr, "--linse erwartet blitz|feuer|natur|schatten|eis|dampf|beben|heilig|blut|licht|technik|wind|wasser\n"), std::exit(2);
+            a.game.heldElement = element;
+        }
         else if (k == "--effekte") {
             game::DramaLevel level = game::DramaLevel::Full;
             if (!game::parseDrama(val(), level)) std::fprintf(stderr, "--effekte erwartet voll|ruhig|aus\n"), std::exit(2);
@@ -575,8 +581,8 @@ int main(int argc, char** argv) {
         if (args.titanOf != game::MapId::Count) game.chooseArenaTitan(args.titanOf);
         if (args.simulate == "arena-titan") game.summonTitan();
         game.showcase(args.showcase);
-        const bool enemyFight = args.simulate == "gegner";
-        if (!args.enemy.empty() && !(enemyFight ? game.startEnemyFight(args.enemy) : game.previewEnemies(args.enemy, args.enemyMotion, args.enemySeconds))) {
+        const bool enemyFight = args.simulate == "gegner", foeRehearsal = args.simulate == "arena-angriffe";
+        if (!args.enemy.empty() && !(enemyFight ? game.startEnemyFight(args.enemy) : foeRehearsal ? game.rehearseFoe(args.enemy) : game.previewEnemies(args.enemy, args.enemyMotion, args.enemySeconds))) {
             std::fprintf(stderr, "Unbekannter Gegner '%s' oder Animation '%s'\n", args.enemy.c_str(), args.enemyMotion.c_str());
             return 2;
         }

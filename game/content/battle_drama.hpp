@@ -23,7 +23,7 @@ std::optional<DramaCue> dramaCueOf(const CombatEvent& event, const Actor& hero);
 
 mm::Vec3 heroInk(ClassId cls);
 
-/** Turns the hero's deeds into speed lines, afterimages and accented blows. Client picture only, the sim never reads it. */
+/** Turns the hero's deeds into a rush at the edge of the picture, afterimages and accented blows. Client picture only, the sim never reads it. */
 class BattleDrama {
 public:
     static constexpr float ACCENT_PAUSE = 0.8f;  // least seconds between two accented blows
@@ -44,7 +44,7 @@ public:
 
 private:
     DramaLevel level_ = DramaLevel::Full;
-    float accentPause_ = 0, pulse_ = 0, rush_ = 0, evade_ = 0, clock_ = 0;
+    float accentPause_ = 0, pulse_ = 0, rush_ = 0, evade_ = 0;
     mm::ScreenDrama picture_;
 };
 

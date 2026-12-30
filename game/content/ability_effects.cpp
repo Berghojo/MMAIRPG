@@ -668,6 +668,11 @@ constexpr EffectPalette DAZE{{1.0f, 0.75f, 0.2f}, {1.0f, 0.9f, 0.55f}, {1.0f, 0.
 constexpr EffectPalette LAVA{{1.0f, 0.3f, 0.05f}, {1.0f, 0.72f, 0.3f}, {1.0f, 0.45f, 0.1f}};
 constexpr EffectPalette BRASS{{0.95f, 0.66f, 0.2f}, {1.0f, 0.86f, 0.5f}, {1.0f, 0.74f, 0.32f}};
 constexpr EffectPalette HOLY{{1.0f, 0.8f, 0.38f}, {1.0f, 0.97f, 0.84f}, {1.0f, 0.89f, 0.6f}};
+
+EffectPalette elementPalette(Element element) {
+    const ElementColours colours = elementColours(element);
+    return {colours.tone, colours.light, colours.tone};
+}
 constexpr EffectPalette SLIP{{0.12f, 0.76f, 0.64f}, {0.45f, 1.0f, 0.9f}, {0.3f, 1.0f, 0.85f}};
 constexpr EffectPalette DUST{{0.5f, 0.45f, 0.4f}, {0.7f, 0.64f, 0.56f}, {0.6f, 0.55f, 0.48f}};
 constexpr EffectPalette SUNRISE{{0.35f, 1.0f, 0.5f}, {1.0f, 0.95f, 0.65f}, {0.6f, 1.0f, 0.6f}};
@@ -1399,6 +1404,11 @@ void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, Ab
             b.add(EffectKind::GroundCrack, {}, reach * 0.85f, progress).alpha = 1.0f - progress;
             b.add(EffectKind::Star, {0, 1.0f, 0}, 1.6f, progress).alpha = 0.9f;
             return;
+        case TriggerEffect::Spend:
+            if (t.resource == Resource::Pressure) steamWreath(b, std::max(reach, 1.6f), progress, 3, true);
+            else b.burst(t.resource == Resource::Gusts ? Element::Wind : Element::Nature, {0, CHEST * anchor.scale, 0}, 2.0f, progress).alpha = 0.9f;
+            b.add(EffectKind::Shockwave, {}, std::max(reach, 1.6f), progress).alpha = 0.8f;
+            return;
         case TriggerEffect::Gust:
             b.burst(Element::Wind, {0, CHEST * anchor.scale, 0}, 0.9f, progress).alpha = 0.75f;
             return;
@@ -1502,6 +1512,11 @@ void AbilityVisualController::appendTrigger(const SkillDef& def, int trigger, Ab
             if (t.radius > 0 && t.effect == TriggerEffect::Overclock) b.add(EffectKind::Shockwave, {}, reach, progress).alpha = 0.6f;
             return;
         case TriggerEffect::Melt:
+            if (const Element look = abilityElement(def, t.source); look != Element::Fire) {
+                b.palette = elementPalette(look);
+                b.burst(look, {0, CHEST * anchor.scale, 0}, 0.7f * anchor.scale, progress).alpha = 0.7f;
+                return;
+            }
             b.palette = LAVA;
             flameRing(b, 3, 0.3f * anchor.scale, 1.2f * anchor.scale, progress, 0.8f, progress);
             return;
@@ -2103,8 +2118,8 @@ BodyCondition bodyCondition(const Actor& a) {
     c.chilled = a.fx.slowTime > 0 && a.faction == Faction::Hostile && !c.frozen;
     c.dazed = a.fx.stunTime > 0 && !c.frozen;
     c.marked = a.fx.markTime > 0;
-    c.molten = a.fx.meltTime > 0;
-    c.cowed = a.fx.weakTime > 0;
+    c.molten = a.fx.meltTime > 0, c.meltLook = a.fx.meltLook;
+    c.cowed = a.fx.weakTime > 0, c.weakLook = a.fx.weakLook;
     c.bonded = a.fx.bondTime > 0;
     c.undying = a.fx.undyingTime > 0;
     c.heat = a.fx.glow();
@@ -2133,10 +2148,6 @@ BodyCondition bodyCondition(const Actor& a) {
 }
 
 namespace {
-EffectPalette elementPalette(Element element) {
-    const ElementColours colours = elementColours(element);
-    return {colours.tone, colours.light, colours.tone};
-}
 }
 
 void appendPetal(Vec3 pos, float yaw, float flown, std::vector<EffectShape>& out) {
@@ -2373,14 +2384,14 @@ void appendCondition(const BodyCondition& condition, float time, const EffectAnc
     }
     if (condition.molten) {
         constexpr int DROPS = 4;
-        Brush b{LAVA, anchor, out};
+        Brush b{condition.meltLook == Element::Fire ? LAVA : elementPalette(condition.meltLook), anchor, out};
         for (int k = 0; k < DROPS; ++k) {
             const float own = std::fmod(std::max(time, 0.0f) * 0.9f + float(k) / DROPS, 1.0f);
             b.add(EffectKind::Orb, around(TURN * float(k) / DROPS + 0.5f, 0.38f * tall, (1.5f - 1.4f * own * own) * tall), 0.1f * tall, 0.3f).alpha = 0.8f * (1.0f - own);
         }
     }
     if (condition.cowed) {
-        Brush b{HOLY, anchor, out};
+        Brush b{condition.weakLook == Element::Holy ? HOLY : elementPalette(condition.weakLook), anchor, out};
         EffectShape& weight = b.add(EffectKind::Spiral, {0, 1.45f * tall, 0}, 0.52f * tall, 1.0f - std::fmod(std::max(time, 0.0f) * 0.7f, 1.0f));
         weight.height = 0.45f * tall, weight.span = 1.4f, weight.alpha = 0.72f;
     }

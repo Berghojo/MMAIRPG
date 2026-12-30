@@ -44,7 +44,7 @@
     },
     {
       "id": "schichtflicker", "name": "Schichtflicker", "role": "support", "health": 0.95, "preferred": [4, 10],
-      "barks": ["Das haelt noch!", "Dampf raus!", "Weiter geht's!"],
+      "barks": ["Das haelt noch!", "Lasst den Dampf ab!", "Weiter geht's!"],
       "abilities": [
         {"id": "werkzeughieb", "name": "Werkzeughieb", "aim": "enemy", "icon": "chevron", "anim": "gauntlet_sweep", "windup": 0.5, "cooldown": 4, "reach": 2, "damage": 0.3},
         {"id": "nachziehen", "name": "Nachziehen", "aim": "friend", "icon": "latch", "anim": "trap_plant", "windup": 1.0, "cooldown": 14, "reach": 9, "shield": 0.18, "shieldCap": 0.1, "seconds": 5},

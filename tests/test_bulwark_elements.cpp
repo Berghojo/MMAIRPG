@@ -17,7 +17,7 @@ constexpr float TICK = 1.0f / 60;
 constexpr Vec2 AHEAD{0, -1};
 constexpr Vec2 RIGHT{1, 0};
 constexpr float STURDY = 100000.0f;
-constexpr int PISTON = 0, BASTION = 1;
+constexpr int PISTON = 0, BASTION = 1, HAMMER = 3;
 constexpr int LIGHTNING = 3, WATER = 4, THORNS = 5;
 
 struct Field {
@@ -134,11 +134,11 @@ TEST("Entwicklung Bollwerk: ein allein geladener Boss entlaedt sich mit vollem S
     CHECK(length(f.foe(boss).anim.pos - stood) < 0.3f);
 }
 
-TEST("Entwicklung Bollwerk: die Gewitterfront laedt mehrere und laesst sie paarweise zusammenkrachen") {
+TEST("Entwicklung Bollwerk: Himmelszorn laedt mehrere und laesst sie paarweise zusammenkrachen") {
     Field f;
-    f.learn(BASTION, LIGHTNING, 3);
+    f.learn(HAMMER, LIGHTNING, 3);
     for (const float aside : {-3.0f, -1.0f, 1.0f, 3.0f}) f.bring(3.0f, aside);
-    CHECK(f.cast(BASTION, 2.0f) >= 4);
+    CHECK(f.cast(HAMMER, 2.0f) >= 4);
 }
 
 TEST("Entwicklung Bollwerk: der Strom reicht einen Anteil jedes direkten Treffers weiter") {

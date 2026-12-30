@@ -671,7 +671,7 @@ bool readHeader(std::ifstream& f, const std::string& path, DdsTexture& t, std::s
         return false;
     }
     if (x.resourceDimension != 3 || h.width == 0 || h.height == 0 || h.width > 16384 || h.height > 16384 || x.arraySize == 0 ||
-        x.arraySize > 256 || h.mipCount == 0 || h.mipCount > 15) {
+        x.arraySize > 2048 || h.mipCount == 0 || h.mipCount > 15) {
         error = path + ": ungueltige Abmessungen";
         return false;
     }

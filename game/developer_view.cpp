@@ -43,6 +43,11 @@ const char* dramaLabel(DramaLevel level) {
 
 void Game::sayDeveloper(const std::string& text) { rewardToasts_.push_back({"Entwickler: " + text, hud::STEAM, 0}); }
 
+void Game::showLensEffects(bool shown) {
+    lensEffects_ = shown;
+    renderer_->settings.lensEffects = shown;
+}
+
 std::string Game::mainEntryText(MenuEntry entry) const {
     const std::string label = PauseMenu::entryLabel(entry);
     switch (entry) {
@@ -50,6 +55,7 @@ std::string Game::mainEntryText(MenuEntry entry) const {
         case MenuEntry::Voices: return label + ": " + inCapitals(VOICE_LEVEL_NAMES[size_t(voiceLevel_)]);
         case MenuEntry::Tone: return label + ": " + inCapitals(VOICE_TONE_NAMES[size_t(voiceTone_)]);
         case MenuEntry::Headwear: return label + (headwearShown_ ? ": AN" : ": AUS");
+        case MenuEntry::Lens: return label + (lensEffects_ ? ": AN" : ": AUS");
         default: return label;
     }
 }
@@ -89,6 +95,7 @@ void Game::obeyMenu(const MenuCommand& cmd) {
             chooseVoices(voiceLevel_, nextVoiceTone(voiceTone_));
             return letHeroSpeakUp();
         case Kind::ToggleHeadwear: return showHeadwear(!headwearShown_);
+        case Kind::ToggleLens: return showLensEffects(!lensEffects_);
         case Kind::SwapClass: return swapPlayerClass(cmd.cls, cmd.sex);
         case Kind::Look: openHeroMenu(); return setHeroPage(true);
         case Kind::NextLevel: return chooseNextLevel();

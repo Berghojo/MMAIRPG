@@ -3,6 +3,7 @@
 #include <string>
 
 #include "engine/render/glsl.hpp"
+#include "engine/render/shaders_lens.hpp"
 #include "engine/render/shaders_pbr.hpp"
 #include "engine/terrain/heightfield.hpp"
 
@@ -1260,18 +1261,21 @@ void main() {
 )";
 
 inline const std::string TONEMAP_FS = glsl::HEADER + R"(
+in vec2 v_uv;
+)" + ELEMENTAL_GLASS + R"(
 layout(binding = 0) uniform sampler2D u_hdr;
 layout(binding = 1) uniform sampler2D u_bloom;
 layout(binding = 2) uniform sampler2D u_exposure;
 layout(binding = 3) uniform sampler2D u_depth;
+layout(binding = 6) uniform sampler2D u_airShift;
+uniform float u_airShifted;
 uniform vec3 u_mood;
 uniform float u_blowDarkness;
 uniform vec3 u_blowAt;
 layout(binding = 4) uniform sampler2D u_normals;
-uniform vec4 u_drama;
-uniform vec4 u_dramaFocus;
+uniform float u_rush;
+uniform vec2 u_rushFocus;
 uniform float u_stillness;
-in vec2 v_uv;
 out vec4 o_color;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const int TONEMAP_FILMIC = 1;
@@ -1428,29 +1432,18 @@ vec3 sunShafts(ivec2 hi) {
   return u_sunColor.rgb * (open / max(total, 1e-4)) * reach * reach * style.shafts * STRENGTH;
 }
 
-vec2 fromFocus() { return (v_uv - u_dramaFocus.xy) * vec2(u_viewport.x * u_viewport.w, 1.0); }
+vec2 fromFocus() { return (v_uv - u_rushFocus) * vec2(u_viewport.x * u_viewport.w, 1.0); }
 
 vec3 rushBlur(vec3 hdr, float exposure) {
   const int TAPS = 12;
   const float REACH = 0.11;
-  float share = u_drama.z * smoothstep(0.38, 0.95, length(fromFocus()));
+  float share = u_rush * smoothstep(0.38, 0.95, length(fromFocus()));
   if (share < 0.01) return hdr;
-  vec2 stepUv = (u_dramaFocus.xy - v_uv) * REACH * share / float(TAPS);
+  vec2 stepUv = (u_rushFocus - v_uv) * REACH * share / float(TAPS);
   vec2 uv = v_uv + stepUv * ignTone(gl_FragCoord.xy);
   vec3 sum = vec3(0.0);
   for (int i = 0; i < TAPS; i++, uv += stepUv) sum += texture(u_hdr, uv).rgb;
   return mix(hdr, sum * exposure / float(TAPS), min(share * 2.0, 1.0));
-}
-float speedLines(float cells, float closest, float share, float drawing) {
-  vec2 q = fromFocus();
-  float r = length(q), turn = (atan(q.y, q.x) / 6.2831853 + 0.5) * cells;
-  uint line = uint(floor(turn)) * 1597334677u ^ (uint(drawing) + 1u) * 3812015801u;
-  line = (line ^ (line >> 15)) * 2246822519u;
-  line ^= line >> 13;
-  float pick = float(line & 0xffffu) / 65535.0, start = mix(closest, closest + 0.45, float(line >> 16) / 65535.0);
-  float halfWidth = 0.42 * smoothstep(start, start + 0.7, r);
-  float pixel = cells * u_viewport.w / (6.2831853 * max(r, 0.05));
-  return step(1.0 - share, pick) * (1.0 - smoothstep(halfWidth - pixel, halfWidth + pixel, abs(fract(turn) - 0.5))) * step(start, r);
 }
 vec3 pullTowardsUmber(vec3 c) {
   float l = luma(c);
@@ -1507,24 +1500,32 @@ void main() {
   ivec2 hi = textureSize(u_hdr, 0) - 1;
   vec2 rad = v_uv - 0.5;
   float ca = u_weather.w > 0.5 ? 0.0 : dot(rad, rad) * 0.0022;
+  Glass glass = Glass(vec2(0.0), vec3(0.0), vec3(0.0), 0.0);
+  if (u_glassShare > 0.01) glass = glassOf(u_glassElement, u_glassShare, u_viewport.x * u_viewport.w);
+  const float MOST_AIR_SHIFT = 0.012;
+  vec2 shift = u_airShifted > 0.5 ? texture(u_airShift, v_uv).rg : vec2(0.0);
+  shift *= min(1.0, MOST_AIR_SHIFT / max(length(shift), 1e-5));
+  vec2 seen = v_uv + glass.bend + shift;
+  ca += min(dot(glass.bend, glass.bend) * 6.0, 0.004);
   vec3 hdr;
   if (ca > 0.00015) {
-    hdr.r = texture(u_hdr, v_uv + rad * ca).r * exposure;
-    hdr.g = texture(u_hdr, v_uv).g * exposure;
-    hdr.b = texture(u_hdr, v_uv - rad * ca).b * exposure;
+    hdr.r = texture(u_hdr, seen + rad * ca).r * exposure;
+    hdr.g = texture(u_hdr, seen).g * exposure;
+    hdr.b = texture(u_hdr, seen - rad * ca).b * exposure;
   } else {
-    hdr = texture(u_hdr, v_uv).rgb * exposure;
+    hdr = texture(u_hdr, seen).rgb * exposure;
   }
-  if (u_drama.z > 0.01) hdr = rushBlur(hdr, exposure);
+  if (u_rush > 0.01) hdr = rushBlur(hdr, exposure);
   float ink = 0.0;
-  if (style.painterly > 0.0 || style.outline > 0.0 || style.silhouetteGlow > 0.0) hdr = stylise(hdr, px, hi, exposure, ink);
+  if (style.painterly > 0.0 || style.outline > 0.0 || style.silhouetteGlow > 0.0) hdr = stylise(hdr, clamp(px + ivec2(shift * vec2(hi)), ivec2(0), hi), hi, exposure, ink);
   if (style.shafts > 0.0) hdr += sunShafts(hi) * exposure;
+  if (u_flareShare > 0.0) bloom += texture(u_flare, v_uv).rgb * u_flareShare;
   hdr = (hdr + bloom) * u_mood;
+  hdr = mix(hdr, glass.veilTone, glass.veil) + glass.light;
   if (ink > 0.0) hdr *= 1.0 - ink;
   vec3 c = toSrgb(clamp(grade(tonemap(hdr), px), 0.0, 1.0));
   if (u_stillness > 0.0) c = stoodStill(c);
   if (u_blowDarkness > 0.0) c = gatherDarkness(c);
-  if (u_drama.y > 0.01) c = mix(c, vec3(1.0), 0.62 * u_drama.y * speedLines(110.0, 0.5, 0.42 * u_drama.y, u_dramaFocus.z));
   o_color = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
 }
 )";

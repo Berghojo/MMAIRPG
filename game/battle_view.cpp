@@ -418,11 +418,22 @@ void Game::advanceDrama(float dt) {
     drama_.advance(dt, plays ? heroRush() : 0.0f, chest);
     renderer_->drama = plays ? drama_.picture() : ScreenDrama{};
     renderer_->drama.stillness = plays ? stillness_ : 0.0f;
+    advanceElementalLens(dt, plays);
     if (opts_.heldDrama == HeldDrama::None) return;
     ScreenDrama& held = renderer_->drama;
     held.focus = chest;
-    held.streaks = held.blur = opts_.heldDrama == HeldDrama::Rush ? 1.0f : 0.0f;
+    held.blur = opts_.heldDrama == HeldDrama::Rush ? 1.0f : 0.0f;
     held.stillness = opts_.heldDrama == HeldDrama::Still ? 1.0f : 0.0f;
+}
+
+void Game::advanceElementalLens(float dt, bool plays) {
+    constexpr float CALM_SHARE = 0.55f;
+    const bool wanted = plays && drama_.level() != DramaLevel::Off;
+    elementalLens_.advance(dt, wanted ? surgeOf(shownSim().player()) : std::nullopt);
+    renderer_->elementalGlass = elementalLens_.glass();
+    if (opts_.heldElement) renderer_->elementalGlass = {*opts_.heldElement, 1.0f, 0.37f};
+    if (!renderer_->settings.lensEffects) renderer_->elementalGlass.share = 0;
+    if (drama_.level() == DramaLevel::Calm) renderer_->elementalGlass.share *= CALM_SHARE;
 }
 
 void Game::chooseDrama(DramaLevel level) {

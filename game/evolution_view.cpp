@@ -108,12 +108,13 @@ void drawNode(const hud::Kit& K, const HeroBox& box, const char* label, int cost
 
 std::string titleOfNode(const AbilityDefinition& ability, int node) {
     const std::string path = ability.directions[size_t(directionOfNode(node))].name + "  \xC2\xB7  ";
-    return isRankNode(node) ? path + "RANG " + NUMERALS[size_t(rankOfNode(node) - 1)] : path + "RING " + std::to_string(ringOfNode(node) + 1);
+    return isRankNode(node) ? path + "RANG " + NUMERALS[size_t(rankOfNode(node) - 1)] : isEffectNode(node) ? path + "EFFEKT" : path + "RING " + std::to_string(ringOfNode(node) + 1);
 }
 
 std::string aboutNode(const AbilityDefinition& ability, int node) {
     if (isRankNode(node)) return ability.directions[size_t(directionOfNode(node))].text;
-    return "Jeder Nachbarknoten dieses Pfads fuehrt hierher.";
+    if (isEffectNode(node)) return "Knoten mit eigener Wirkung. Jeder Nachbarknoten dieses Pfads fuehrt hierher.";
+    return "Verstaerkt, was der Pfad kann. Jeder Nachbarknoten dieses Pfads fuehrt hierher.";
 }
 
 std::string requirementText(const AbilityDefinition& ability, EvolutionNode node, NodeState state, int price, int pointsLeft, int routeNodes) {
@@ -353,7 +354,7 @@ void Game::drawEvolutionNodes(const hud::Kit& K, const EvolutionLayout& L) {
         if (owned || planned) drawGlow(K, x, y, box.w * 1.5f, hud::withAlpha(energy, 0.45f * breath), 7 * u);
         const uint32_t fill = owned || planned ? hud::withAlpha(energy, breath) : hud::mix(WELL, energy, open ? 0.3f : 0.1f);
         const uint32_t rim = focused ? hud::GOLD : open ? BRASS_LIGHT : BRASS_DARK;
-        if (ringOfNode(n) == EVOLUTION_RINGS - 1) K.diamond(x, y, box.w * 1.1f, fill, rim);
+        if (isEffectNode(n)) K.diamond(x, y, box.w * 1.1f, fill, rim);
         else drawDisc(K, x, y, box.w * 0.82f, fill, rim, std::max(1.0f, 1.3f * u));
         K.icon(statIcon(ability.node(n).boosts.front().stat), x, y, box.w * 0.55f, owned || planned ? packColor(255, 252, 240) : open ? hud::TEXT : hud::DIM);
     }

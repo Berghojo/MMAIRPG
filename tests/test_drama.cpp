@@ -6,6 +6,7 @@
 #include "game/content/blink_view.hpp"
 #include "game/content/shoulder_view.hpp"
 #include "game/content/element_effects.hpp"
+#include "game/content/elemental_surge.hpp"
 #include "game/sim/save_game.hpp"
 #include "tests/test.hpp"
 
@@ -30,6 +31,54 @@ Vec3 brushPoint(const EffectShape& stroke, float along) {
 }
 
 }  // namespace
+
+TEST("Elementarlinse: wer ein Element fuehrt, traegt es, Gefallene und Ruhende nicht") {
+    Actor hero;
+    CHECK(!surgeOf(hero));
+    hero.fx.surgeTime = 2;
+    CHECK(surgeOf(hero).has_value());
+    CHECK(surgeOf(hero)->element == Element::Storm);
+    hero.fx.surgeTime = 0, hero.fx.glideTime = 2;
+    CHECK(surgeOf(hero)->element == Element::Frost);
+    hero.hp = 0;
+    CHECK(!surgeOf(hero));
+}
+
+TEST("Elementarlinse: sie waechst langsam, weicht einem anderen Element und liegt jedes Mal anders") {
+    ElementalLens lens;
+    const ElementSurge ice{Element::Frost, 0.6f}, storm{Element::Storm, 0.6f};
+    lens.advance(FRAME, ice);
+    const float firstSeed = lens.glass().seed;
+    CHECK(lens.glass().share > 0 && lens.glass().share < 0.1f);
+    for (int k = 0; k < 120; ++k) lens.advance(FRAME, ice);
+    CHECK_NEAR(lens.glass().share, 0.6f, 1e-4f);
+    lens.advance(FRAME, storm);
+    CHECK(lens.glass().element == Element::Frost);
+    for (int k = 0; k < 120; ++k) lens.advance(FRAME, storm);
+    CHECK(lens.glass().element == Element::Storm);
+    CHECK(lens.glass().seed != firstSeed);
+    for (int k = 0; k < 120; ++k) lens.advance(FRAME, std::nullopt);
+    CHECK_NEAR(lens.glass().share, 0.0f, 1e-6f);
+}
+
+TEST("Elementarlinse: jedes Element zeigt sich am Koerper und bleibt unter dem Gesicht") {
+    constexpr float FACE = 1.55f;
+    for (const char* name : {"blitz", "feuer", "natur", "schatten", "eis", "dampf", "beben", "heilig", "blut", "licht", "technik", "wind", "wasser"}) {
+        const auto element = elementNamed(name);
+        CHECK(element.has_value());
+        if (!element) continue;
+        for (float time = 0; time < 3; time += 0.21f) {
+            std::vector<EffectShape> shapes;
+            appendElementalAura({*element, 1, 0.3f}, time, {}, shapes);
+            CHECK(!shapes.empty());
+            for (const EffectShape& shape : shapes) CHECK(shape.pos.y < FACE);
+        }
+    }
+    CHECK(!elementNamed("pudding"));
+    std::vector<EffectShape> calm;
+    appendElementalAura({Element::Fire, 0, 0}, 1, {}, calm);
+    CHECK(calm.empty());
+}
 
 TEST("Kampfwucht: nur die eigenen Taten uebersteigern das Bild") {
     Actor hero;
@@ -56,16 +105,18 @@ TEST("Kampfwucht: betonte Treffer folgen nicht dicht aufeinander und zeichnen ni
     CHECK(accented >= 11 && accented <= 13);
 }
 
-TEST("Kampfwucht: ruhig betont nichts, aus zeigt nichts") {
-    BattleDrama calm, off;
+TEST("Kampfwucht: ruhig betont nichts und verwischt weniger, aus zeigt nichts") {
+    BattleDrama loud, calm, off;
     calm.choose(DramaLevel::Calm);
     off.choose(DramaLevel::Off);
+    CHECK(loud.strike(DramaCue::Parry));
     CHECK(!calm.strike(DramaCue::Parry));
     CHECK(!off.strike(DramaCue::Parry));
+    loud.advance(FRAME, 1, {});
     calm.advance(FRAME, 1, {});
     off.advance(FRAME, 1, {});
-    CHECK(calm.picture().streaks > 0 && calm.picture().streaks < 0.5f);
-    CHECK_EQ(calm.picture().blur, 0.0f);
+    CHECK(calm.picture().blur > 0);
+    CHECK(calm.picture().blur < loud.picture().blur * 0.5f);
     CHECK(!off.picture().any());
 }
 
@@ -80,10 +131,10 @@ TEST("Kampfsicht: im Gedraenge weicht die Kamera zurueck, Effekte vor dem Helden
     CHECK_EQ(effectShareBefore({0, 1.1f, -6}, eye, hero), 1.0f);
 }
 
-TEST("Kampfwucht: Tempolinien vergehen nach dem Sprint") {
+TEST("Kampfwucht: die Unschaerfe am Rand vergeht nach dem Sprint") {
     BattleDrama drama;
     for (int frame = 0; frame < 30; ++frame) drama.advance(FRAME, 1, {});
-    CHECK(drama.picture().streaks > 0.6f);
+    CHECK(drama.picture().blur > 0.5f);
     for (int frame = 0; frame < 60; ++frame) drama.advance(FRAME, 0, {});
     CHECK(!drama.picture().any());
 }

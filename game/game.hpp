@@ -50,6 +50,8 @@
 #include "game/world_stream.hpp"
 #include "game/content/ability_effects.hpp"
 #include "game/content/battle_drama.hpp"
+#include "game/content/foe_attacks.hpp"
+#include "game/content/elemental_surge.hpp"
 #include "game/content/element_effects.hpp"
 #include "game/projectile_models.hpp"
 #include "game/sim/ground_marks.hpp"
@@ -90,6 +92,7 @@ enum class HeldDrama : uint8_t { None, Rush, Gather, Still };
 
 struct GameOptions {
     std::optional<DramaLevel> drama;
+    std::optional<mm::Element> heldElement;
     std::optional<bool> headwear;
     HeldDrama heldDrama = HeldDrama::None;
     std::optional<WeatherKind> weather;
@@ -209,6 +212,9 @@ public:
     static constexpr int SHOWCASE_ALLIES = int(Archetype::Count) + 4;
     bool previewEnemies(const std::string& which, const std::string& motion, float seconds);
     bool startEnemyFight(const std::string& id);
+    /** An enemy that shows all its attacks one after another to a hero who neither fights back nor gets hurt; test arena only. */
+    bool rehearseFoe(const std::string& id);
+    static constexpr float FOE_REHEARSAL_SECONDS = 3.0f;
     bool visitPatrol();
     /** Calls the district's defenders to the hero as they would come at `readiness` (0..3). */
     bool callAllies(int readiness);
@@ -393,7 +399,8 @@ private:
     PreviewView preview_;
     std::optional<SavedAppearance> heroStyle_;
     std::array<std::optional<SavedAppearance>, size_t(Species::Count)> styleMemory_{};
-    bool headwearShown_ = true;
+    bool headwearShown_ = true, lensEffects_ = true;
+    ElementalLens elementalLens_;
     bool previewDrag_ = false;
     std::optional<Appearance> heroRequested_;
     int heroRequestedLook_ = -1;
@@ -519,8 +526,14 @@ private:
     void updateEnemyEffects();
     void loadFoeLooks();
     void showFoeStrikes(float dt);
+    void watchFoeHands(const Actor& foe);
+    void showCaster(const Actor& foe, const EnemyDef& def, float dt);
+    void releaseFoeAbility(const Actor& foe, const EnemyDef& def, const EnemyAbility& ability);
+    void showFoeMissiles(float dt);
+    void continueFoeRehearsal(float dt);
     void landFoeStrike(const StrikeArea& area);
     void showFoeGathering(const StrikeLook& strike, const TitanLook& look, const Actor& foe, float share);
+    MissileLook missileLookOf(int prop, int faction) const;
     void curseEffects();
     void collectRewards(float dt);
     const Actor* focusedTarget() const;
@@ -721,13 +734,30 @@ private:
             std::vector<std::vector<StrikeSpot>> spots;
             float age = 0;
         };
+        struct Caster {
+            HandTrail hands;
+            mm::Vec3 feet;
+            int ability = -1, kind = -1;
+            bool released = false;
+            float dust = 0;
+        };
         std::vector<TitanLook> looks;
+        std::map<int, Caster> casters;
+        std::vector<PassingShape> passing;
+        std::vector<FlyingMissile> missiles;
+        MissileWatch missileWatch;
         StrikeWatch watch;
         std::vector<StrikeArea> areas;
         std::vector<StrikeSpot> spots;
         std::vector<Landed> landed;
     };
     FoeStage foeStage_;
+    struct FoeRehearsal {
+        int foe = 0, def = -1, next = 0;
+        float clock = 0;
+        mm::Vec3 hero, stand;
+    };
+    FoeRehearsal foeRehearsal_;
     struct DeathStage {
         struct Begun {
             const EntranceMoment* moment = nullptr;
@@ -901,7 +931,7 @@ private:
     struct LoadedTextures {
         mm::MaterialArrays terrain, vegetation, characters, city;  // city: layers == 0 when no set was found
         mm::MaterialArrays undercity;
-        mm::GpuTexture skin, skinNormal, skinMuscle, skinUnderwear, skinUnderwearNormal, facePaint, faceRelief, headPaint;
+        mm::GpuTexture skin, skinNormal, skinMuscle, skinUnderwear, skinUnderwearNormal, facePaint, faceRelief, headPaint, effectTakes, lensFrost;
         int skinLayers = 0, skinNormalLayers = 0, skinMuscleLayers = 0, skinUnderwearLayers = 0, facePaintLayers = 0, faceReliefLayers = 0, headPaintLayers = 0;
     };
     LoadedTextures loadTextures(const mm::RenderSettings& preset);
@@ -1040,6 +1070,8 @@ private:
     void burstMotes(mm::Vec3 where, mm::Vec3 direction, mm::Vec3 ink, float strength);
     void forgetDrama();
     void chooseDrama(DramaLevel level);
+    void advanceElementalLens(float dt, bool plays);
+    void showLensEffects(bool shown);
     void chooseVoices(VoiceLevel level, VoiceTone tone);
     void letHeroSpeakUp();
     float heroPitch(const Actor& hero) const;
