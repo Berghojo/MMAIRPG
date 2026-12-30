@@ -120,10 +120,13 @@ def pitch_of(samples, rate):
 class BattleCry:
     def __init__(self, reference):
         samples, rate = sf.read(reference)
-        self.effort, self.pitch = effort(samples, rate), max(pitch_of(samples, rate), VOICE_RANGE[0])
+        self.effort, self.pitch = effort(samples, rate), pitch_of(samples, rate)
+        self.pitch_known = self.pitch > 0
+        self.pitch = max(self.pitch, VOICE_RANGE[0])
 
     def matches(self, force, pitch):
-        return force >= self.effort - FORCE_SLACK and PITCH_SHARE * self.pitch <= pitch <= HIGHEST_AGAINST_CRY * self.pitch
+        fits = not self.pitch_known or PITCH_SHARE * self.pitch <= pitch <= HIGHEST_AGAINST_CRY * self.pitch
+        return force >= self.effort - FORCE_SLACK and fits
 
 
 def raised_reference(speaker, mood):
