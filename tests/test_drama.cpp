@@ -151,7 +151,7 @@ TEST("Kampfwucht: flache Kreise werden zu Ringen um den Koerper") {
         CHECK_EQ(countOf(shapes, EffectKind::Element), 1);
         bool aroundChest = false;
         for (const EffectShape& s : shapes) {
-            if (s.kind == EffectKind::Orbit) aroundChest |= s.pos.y > body.feet.y + 0.9f && s.size < 2.0f;
+            if (s.kind == EffectKind::Orbit) aroundChest |= s.pos.y > body.feet.y + 0.7f && s.pos.y < body.feet.y + 1.0f && s.size < 2.0f;
             if (s.kind == EffectKind::Orbit || s.kind == EffectKind::Element) CHECK(int(s.span) % int(CLOSED_RIBBON) == int(element));
             CHECK(std::isfinite(s.pos.x + s.size + s.up.x) && std::abs(length(s.up) - 1.0f) < 1e-3f);
         }

@@ -85,11 +85,11 @@ struct AbilityDefinition {
 
     const EvolutionRank& node(int index) const;
     mm::Vec3 nodeColour(int index) const;
-    bool opens(AbilityBuild owned, int index) const;
-    bool reachable(AbilityBuild build) const;
-    AbilityBuild reachablePart(AbilityBuild build) const;
+    bool opens(const AbilityBuild& owned, int index) const;
+    bool reachable(const AbilityBuild& build) const;
+    AbilityBuild reachablePart(const AbilityBuild& build) const;
     int requiredRank(int index) const;
-    StatBoosts boosts(AbilityBuild build) const;
+    StatBoosts boosts(const AbilityBuild& build) const;
     static bool adjacent(int node, int other);
     static bool isEntry(int node);
 };
@@ -120,9 +120,9 @@ AbilityLibrary loadAbilityLibrary(const std::string& directory, std::vector<std:
 const AbilityLibrary& abilityLibrary();
 
 bool parseBuild(const std::string& text, AbilityBuild& out);
-std::string buildName(AbilityBuild build);
+std::string buildName(const AbilityBuild& build);
 /** Ranks per path; the elemental paths are only named once one of them is begun. */
-std::string ranksText(AbilityBuild build, const char* between);
+std::string ranksText(const AbilityBuild& build, const char* between);
 
 const char* categoryName(ModifierCategory category);
 const char* phaseName(ExecutionPhase phase);

@@ -99,7 +99,7 @@ TEST("Entwicklung Feldscher: verlorenes Leben sammelt sich nur neben einem Wasse
 }
 
 TEST("Entwicklung Feldscher: die Flut bringt einen Anteil zurueck und leert die Erinnerung") {
-    const auto gained = [](AbilityBuild build) {
+    const auto gained = [](const AbilityBuild& build) {
         FieldHospital h({{INFUSION, build}});
         h.run(0.1f);
         h.wound(h.friendly(), 80);
@@ -206,7 +206,7 @@ TEST("Entwicklung Feldscher: die Windkette verfliegt nach acht Sekunden") {
 }
 
 TEST("Entwicklung Feldscher: der Heilsturm heilt die Gruppe und trifft die Gegner") {
-    const auto after = [](AbilityBuild gale) {
+    const auto after = [](const AbilityBuild& gale) {
         FieldHospital h({{PULSE, gale}, {INFUSION, gale}, {WARD, gale}});
         CHECK(h.cast(PULSE));
         h.run(0.6f);

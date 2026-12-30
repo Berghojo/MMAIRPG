@@ -40,7 +40,7 @@ public:
     int spent(const EvolutionProgress& progress, ClassId cls) const;
     int available(const EvolutionProgress& progress, ClassId cls, int level) const { return budget(level) - spent(progress, cls); }
     int nodeCost(int node) const;
-    int cost(AbilityBuild build) const;
+    int cost(const AbilityBuild& build) const;
     AbilityBuild route(const AbilityDefinition& ability, AbilityBuild owned, int node) const;
     int resetCost() const { return library_.balance.resetCost; }
 

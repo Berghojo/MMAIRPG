@@ -84,13 +84,13 @@ std::vector<AbilityBuild> sampleBuilds(const AbilityDefinition& a) {
     return builds;
 }
 
-void forEachBuild(const std::function<void(const AbilityDefinition&, AbilityBuild)>& visit) {
+void forEachBuild(const std::function<void(const AbilityDefinition&, const AbilityBuild&)>& visit) {
     forEachDefinition([&](const AbilityDefinition& ability) {
         for (const AbilityBuild& build : sampleBuilds(ability)) visit(ability, build);
     });
 }
 
-std::string named(const AbilityDefinition& ability, AbilityBuild build) { return ability.id + " " + buildName(build); }
+std::string named(const AbilityDefinition& ability, const AbilityBuild& build) { return ability.id + " " + buildName(build); }
 
 void report(bool fine, const std::string& what) {
     if (!fine) std::printf("    %s\n", what.c_str());
@@ -139,7 +139,7 @@ TEST("Entwicklung: ohne Raenge bleibt jede Faehigkeit genau ihre Grundform") {
 }
 
 TEST("Entwicklung: in jeder Kombination wirkt jeder gewaehlte Knoten") {
-    forEachBuild([](const AbilityDefinition& a, AbilityBuild build) {
+    forEachBuild([](const AbilityDefinition& a, const AbilityBuild& build) {
         report(a.reachable(build), named(a, build) + ": nicht erreichbar");
         const ComposedAbility& whole = composedAbility(a.base.id, build);
         CHECK_EQ(int(whole.trace.size()), build.invested());
@@ -163,7 +163,7 @@ TEST("Entwicklung: in jeder Kombination wirkt jeder gewaehlte Knoten") {
 }
 
 TEST("Entwicklung: Zeitplan, Weg, Kosten und Abklingzeit sind in jeder Kombination gueltig") {
-    forEachBuild([](const AbilityDefinition& a, AbilityBuild build) {
+    forEachBuild([](const AbilityDefinition& a, const AbilityBuild& build) {
         const SkillDef& def = abilityDef(a.base.id, build);
         const std::string name = named(a, build);
         report(totalDistance(def) >= std::min(1.0f, a.base.motion.distance) && totalDistance(def) < (a.base.motion.mode == MotionMode::Grapple ? 30.0f : 25.0f), name + ": Weg");
@@ -189,7 +189,7 @@ TEST("Entwicklung: jeder Ausloeser feuert auf dem Uebungsplatz, allein und mit a
         TrainingArena arena = arenaFor(a);
         std::vector<AbilityBuild> builds{buildOf(HIGHEST_RANK, HIGHEST_RANK, HIGHEST_RANK), everyNode()};
         for (int d = 0; d < a.paths; ++d) builds.push_back(AbilityBuild{}.with(d, HIGHEST_RANK));
-        for (const AbilityBuild build : builds) {
+        for (const AbilityBuild& build : builds) {
             arena.start(a.slot, build);
             arena.rehearse(5, 90, FRAME);
             const SkillDef& def = arena.ability();
@@ -204,7 +204,7 @@ TEST("Entwicklung: jeder Ausloeser feuert auf dem Uebungsplatz, allein und mit a
 TEST("Entwicklung: keine Kombination loest endlos Folgen aus") {
     constexpr size_t MOST_PROJECTILES = 96, MOST_ZONES = 24, MOST_EVENTS = 220;
     size_t projectiles = 0, zones = 0, events = 0;
-    forEachBuild([&](const AbilityDefinition& a, AbilityBuild build) {
+    forEachBuild([&](const AbilityDefinition& a, const AbilityBuild& build) {
         TrainingArena arena = arenaFor(a);
         arena.start(a.slot, build);
         arena.rehearse(1, 6, 1.0f / 30);
@@ -236,7 +236,7 @@ TEST("Entwicklung: keine Kombination verlaesst einen eingezaeunten Platz") {
             out.push_back(Collider{std::sin(angle) * (FENCE + POST), std::cos(angle) * (FENCE + POST), POST});
         }
     };
-    forEachBuild([&](const AbilityDefinition& a, AbilityBuild build) {
+    forEachBuild([&](const AbilityDefinition& a, const AbilityBuild& build) {
         TrainingArena arena(levelGround(), fence, ClassId(a.classIndex), Sex::Male, {{0, 0}, 0.7f});
         arena.start(a.slot, build);
         const float length = abilityDef(a.base.id, build).length;
@@ -283,7 +283,7 @@ TEST("Entwicklung: der Koerper legt jede Etappe zurueck, bei jeder Bildrate glei
 
 TEST("Entwicklung: Posen bleiben in jeder Kombination endlich und beginnen und enden in Ruhe") {
     constexpr float STEP = 1.0f / 60;
-    forEachBuild([&](const AbilityDefinition& a, AbilityBuild build) {
+    forEachBuild([&](const AbilityDefinition& a, const AbilityBuild& build) {
         const SkillDef& def = abilityDef(a.base.id, build);
         const SkillDef& clip = abilityDef(a.base.id);
         CHECK_NEAR(skillPose(def.id, 0, 1, build).weight, 0, 1e-5);
@@ -304,7 +304,7 @@ TEST("Entwicklung: Posen bleiben in jeder Kombination endlich und beginnen und e
 
 TEST("Entwicklung: jede Kombination zeichnet gueltige Bilder und nennt ihre Wirkung") {
     std::vector<EffectShape> shapes;
-    forEachBuild([&](const AbilityDefinition& a, AbilityBuild build) {
+    forEachBuild([&](const AbilityDefinition& a, const AbilityBuild& build) {
         const ComposedAbility& whole = composedAbility(a.base.id, build);
         const SkillDef& def = whole.def;
         shapes.clear();
@@ -524,7 +524,7 @@ TEST("Entwicklung: Client und Server setzen aus denselben Raengen dieselbe Faehi
     const AbilityLibrary other = loadAbilityLibrary(resolveAssetDir("abilities"), problems);
     CHECK(problems.empty());
     CHECK_EQ(other.fingerprint, abilityLibrary().fingerprint);
-    forEachBuild([&](const AbilityDefinition& a, AbilityBuild build) {
+    forEachBuild([&](const AbilityDefinition& a, const AbilityBuild& build) {
         const AbilityComposer remote(*other.find(a.id), other.balance);
         CHECK_EQ(abilityDigest(remote.compose(build).def), abilityDigest(abilityDef(a.base.id, build)));
     });

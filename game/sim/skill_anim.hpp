@@ -28,7 +28,7 @@ struct SkillPose {
 
 /** Pose of an ability `sec` seconds after its start; `side` +1 when it moves to the right. Every race wears it: angles and
  *  foot offsets are in the shared rig and scaled with the body. */
-SkillPose skillPose(AbilityId id, float sec, float side, AbilityBuild build = {});
+SkillPose skillPose(AbilityId id, float sec, float side, const AbilityBuild& build = {});
 
 /** Fits the hand-keyed clip of an ability to its evolved timeline. The clip plays once as it is; every further movement
  *  stage plays its travelling part again, so steps, shots and arrivals stay on their markers. */

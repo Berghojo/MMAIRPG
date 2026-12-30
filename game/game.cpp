@@ -481,7 +481,7 @@ Vec2 frozenDirection(const SkillDef& sk, float yaw) {
     if (sk.motion.mode == MotionMode::Strafe) return {-facing.y, facing.x};
     return sk.motion.mode == MotionMode::Backstep ? facing * -1.0f : facing;
 }
-void freezeInSkill(Actor& a, int slot, float sec, AbilityBuild build) {
+void freezeInSkill(Actor& a, int slot, float sec, const AbilityBuild& build) {
     a.cls = classOfLook(a.look);
     const SkillDef& sk = abilityDef(classDef(a.cls).skills[size_t(slot)].id, build);
     a.anim.build = build;

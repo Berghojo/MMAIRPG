@@ -34,7 +34,7 @@ class TrainingArena {
 public:
     TrainingArena(const mm::Heightfield& ground, WorldSim::ColliderQuery colliders, ClassId cls, Sex sex, const TrainingPlace& place);
 
-    void start(int slot, AbilityBuild build);
+    void start(int slot, const AbilityBuild& build);
     void update(float dt);
     /** Runs whole rounds until every effect of `rounds` uses has faded or `seconds` are over. */
     void rehearse(int rounds, float seconds, float dt = 1.0f / 60);

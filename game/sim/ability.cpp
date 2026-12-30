@@ -123,6 +123,6 @@ const ZoneDef& zoneDef(const SkillDef& def, int part) { return part <= 0 ? def.z
 
 const SkillDef& abilityDef(AbilityId id) { return abilityDef(id, {}); }
 
-const SkillDef& abilityDef(AbilityId id, AbilityBuild build) { return composedAbility(id, build).def; }
+const SkillDef& abilityDef(AbilityId id, const AbilityBuild& build) { return composedAbility(id, build).def; }
 
 }  // namespace game

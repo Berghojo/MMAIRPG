@@ -103,7 +103,7 @@ struct AbilityBuild {
 constexpr int MASTERY_TIERS = 4;
 constexpr std::array<int, MASTERY_TIERS> NODES_FOR_TIER{6, 14, 27, 50};
 
-inline int masteryTier(AbilityBuild build) {
+inline int masteryTier(const AbilityBuild& build) {
     int tier = 0;
     while (tier < MASTERY_TIERS && build.invested() >= NODES_FOR_TIER[size_t(tier)]) ++tier;
     return tier;
@@ -605,7 +605,7 @@ float brushShare(const SkillDef& def);
 /** The definition behind an id (a neutral one for None). */
 const SkillDef& abilityDef(AbilityId id);
 /** The same ability with the ranks of `build` composed into it (one shared, immutable instance per build). */
-const SkillDef& abilityDef(AbilityId id, AbilityBuild build);
+const SkillDef& abilityDef(AbilityId id, const AbilityBuild& build);
 /** Zone `part` of an ability: 0 its own, 1.. the evolved ones. */
 const ZoneDef& zoneDef(const SkillDef& def, int part);
 

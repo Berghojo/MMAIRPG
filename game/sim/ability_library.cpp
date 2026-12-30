@@ -805,7 +805,7 @@ AbilityBuild AbilityDefinition::everyNode() const {
     return all;
 }
 
-StatBoosts AbilityDefinition::boosts(AbilityBuild build) const {
+StatBoosts AbilityDefinition::boosts(const AbilityBuild& build) const {
     StatBoosts sum;
     for (int n = 0; n < nodeCount(); ++n) {
         if (!build.has(n)) continue;
@@ -828,7 +828,7 @@ int AbilityDefinition::requiredRank(int index) const {
     return rankOfNode(index) == EVOLUTION_RANKS || node(index).bound ? rankNode(directionOfNode(index), rankOfNode(index) - 1) : -1;
 }
 
-bool AbilityDefinition::opens(AbilityBuild owned, int index) const {
+bool AbilityDefinition::opens(const AbilityBuild& owned, int index) const {
     if (index < 0 || index >= nodeCount()) return false;
     if (const int needed = requiredRank(index); needed >= 0 && !owned.has(needed)) return false;
     if (isEntry(index)) return true;
@@ -838,7 +838,7 @@ bool AbilityDefinition::opens(AbilityBuild owned, int index) const {
     return false;
 }
 
-AbilityBuild AbilityDefinition::reachablePart(AbilityBuild build) const {
+AbilityBuild AbilityDefinition::reachablePart(const AbilityBuild& build) const {
     AbilityBuild reached;
     for (bool grew = true; grew;) {
         grew = false;
@@ -848,7 +848,7 @@ AbilityBuild AbilityDefinition::reachablePart(AbilityBuild build) const {
     return reached;
 }
 
-bool AbilityDefinition::reachable(AbilityBuild build) const { return reachablePart(build) == build; }
+bool AbilityDefinition::reachable(const AbilityBuild& build) const { return reachablePart(build) == build; }
 
 bool parseBuild(const std::string& text, AbilityBuild& out) {
     if (text == "voll") {
@@ -867,7 +867,7 @@ bool parseBuild(const std::string& text, AbilityBuild& out) {
     return true;
 }
 
-std::string ranksText(AbilityBuild build, const char* between) {
+std::string ranksText(const AbilityBuild& build, const char* between) {
     int shown = FIRST_DIRECTIONS;
     for (int d = FIRST_DIRECTIONS; d < EVOLUTION_DIRECTIONS; ++d)
         if (build.rank(d) > 0) shown = EVOLUTION_DIRECTIONS;
@@ -876,7 +876,7 @@ std::string ranksText(AbilityBuild build, const char* between) {
     return out;
 }
 
-std::string buildName(AbilityBuild build) { return ranksText(build, "/") + " (" + std::to_string(build.invested()) + " Knoten)"; }
+std::string buildName(const AbilityBuild& build) { return ranksText(build, "/") + " (" + std::to_string(build.invested()) + " Knoten)"; }
 
 const char* phaseName(ExecutionPhase phase) { return nameIn(PHASES, phase); }
 const char* overlapName(OverlapRule rule) { return nameIn(OVERLAPS, rule); }

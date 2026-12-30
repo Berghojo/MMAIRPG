@@ -205,7 +205,7 @@ void TrainingArena::resetDummy() {
     p.hp = p.maxHp * WOUNDED_SHARE;
 }
 
-void TrainingArena::start(int slot, AbilityBuild build) {
+void TrainingArena::start(int slot, const AbilityBuild& build) {
     slot_ = slot;
     EvolutionProgress evolution;
     evolution.builds[abilityLibrary().find(classDef(performer().cls).skills[size_t(slot)].id)->id] = build;

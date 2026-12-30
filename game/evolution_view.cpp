@@ -37,7 +37,7 @@ constexpr std::array<std::pair<Control, EvolutionKey>, 9> EVOLUTION_KEYS{{{Contr
                                                                           {Control::EvolutionReset, EvolutionKey::Reset},
                                                                           {Control::EvolutionNext, EvolutionKey::Next}}};
 
-std::string buildText(AbilityBuild build) {
+std::string buildText(const AbilityBuild& build) {
     return ranksText(build, " / ") + "  (" + std::to_string(build.invested()) + " Knoten)";
 }
 

@@ -54,7 +54,7 @@ std::vector<AbilityMarker> mainEffect(const SkillDef& def) {
     return found;
 }
 
-void addMarker(SkillDef& def, AbilityMarker marker) {
+void addMarker(SkillDef& def, const AbilityMarker& marker) {
     if (def.markerCount >= int(MAX_ABILITY_MARKERS)) throw std::length_error(std::string(def.key) + ": zu viele Marker");
     def.markers[size_t(def.markerCount++)] = marker;
 }
@@ -139,7 +139,7 @@ float lastMoment(const SkillDef& def) {
 std::string statName(int stat) { return abilityStats()[size_t(stat)].name; }
 }
 
-std::vector<const EvolutionRank*> AbilityComposer::activeRanks(const AbilityDefinition& definition, AbilityBuild build) {
+std::vector<const EvolutionRank*> AbilityComposer::activeRanks(const AbilityDefinition& definition, const AbilityBuild& build) {
     std::vector<const EvolutionRank*> active;
     for (int n = 0; n < definition.nodeCount(); ++n)
         if (build.has(n)) active.push_back(&definition.node(n));
@@ -152,9 +152,9 @@ void AbilityComposer::sortByPriority(std::vector<const EvolutionRank*>& ranks) {
     });
 }
 
-ComposedAbility AbilityComposer::compose(AbilityBuild build) const { return compose(build, activeRanks(definition_, build)); }
+ComposedAbility AbilityComposer::compose(const AbilityBuild& build) const { return compose(build, activeRanks(definition_, build)); }
 
-ComposedAbility AbilityComposer::compose(AbilityBuild build, std::vector<const EvolutionRank*> ranks) const {
+ComposedAbility AbilityComposer::compose(const AbilityBuild& build, std::vector<const EvolutionRank*> ranks) const {
     ComposedAbility out;
     out.source = &definition_;
     out.def = definition_.base;
@@ -451,7 +451,7 @@ private:
 };
 }
 
-const ComposedAbility& composedAbility(AbilityId id, AbilityBuild build) {
+const ComposedAbility& composedAbility(AbilityId id, const AbilityBuild& build) {
     static ComposedCache cache(abilityLibrary());
     static const ComposedAbility neutral;
     const ComposedAbility* found = cache.find(id, build);

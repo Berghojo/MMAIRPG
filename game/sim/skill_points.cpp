@@ -51,7 +51,7 @@ int SkillPointManager::nodeCost(int node) const {
     return notable ? b.notableCost : b.minorCost;
 }
 
-int SkillPointManager::cost(AbilityBuild build) const {
+int SkillPointManager::cost(const AbilityBuild& build) const {
     int points = 0;
     for (int n = 0; n < EVOLUTION_NODES; ++n)
         if (build.has(n)) points += nodeCost(n);
