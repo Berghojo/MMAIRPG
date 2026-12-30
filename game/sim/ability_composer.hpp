@@ -50,7 +50,7 @@ private:
     const EvolutionBalance& balance_;
 };
 
-const ComposedAbility& composedAbility(AbilityId id, const AbilityBuild& build);
+const ComposedAbility& composedAbility(AbilityId id, AbilityBuild build);
 
 bool offersFeature(const SkillDef& def, AbilityFeature feature);
 /** Ranks whose needs the ability does not meet, builds that do not fit: empty when the library is sound. */

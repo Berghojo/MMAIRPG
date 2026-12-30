@@ -451,7 +451,8 @@ private:
 };
 }
 
-const ComposedAbility& composedAbility(AbilityId id, const AbilityBuild& build) {
+// cppcheck-suppress passedByValue
+const ComposedAbility& composedAbility(AbilityId id, AbilityBuild build) {
     static ComposedCache cache(abilityLibrary());
     static const ComposedAbility neutral;
     const ComposedAbility* found = cache.find(id, build);

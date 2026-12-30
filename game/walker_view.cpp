@@ -15,11 +15,6 @@ constexpr float FUNNEL_PUFFS_PER_SECOND = 7.0f;
 constexpr float LAMP_RADIUS = 34.0f;
 constexpr int DUST_PUFFS_PER_STEP = 12, STEAM_PUFFS_PER_STEP = 9;
 
-float fadeWithDistance(float distance, float reach) {
-    const float t = std::clamp(1.0f - distance / reach, 0.0f, 1.0f);
-    return t * t;
-}
-
 }  // namespace
 
 void Game::buildWalkerMeshes() {
@@ -69,7 +64,6 @@ void Game::updateWalkerEffects(float dt) {
 }
 
 void Game::walkerStepEffects(const StreetWalker& walker, const WalkerFootstep& step) {
-    const float distance = length(step.pos - camera_.eye);
     for (int i = 0; i < DUST_PUFFS_PER_STEP; ++i) {
         const float angle = float(fx_.range(0, 2 * PI));
         const Vec3 velocity{std::cos(angle), float(fx_.range(0.1, 0.5)), std::sin(angle)};

@@ -605,7 +605,7 @@ float brushShare(const SkillDef& def);
 /** The definition behind an id (a neutral one for None). */
 const SkillDef& abilityDef(AbilityId id);
 /** The same ability with the ranks of `build` composed into it (one shared, immutable instance per build). */
-const SkillDef& abilityDef(AbilityId id, const AbilityBuild& build);
+const SkillDef& abilityDef(AbilityId id, AbilityBuild build);
 /** Zone `part` of an ability: 0 its own, 1.. the evolved ones. */
 const ZoneDef& zoneDef(const SkillDef& def, int part);
 
