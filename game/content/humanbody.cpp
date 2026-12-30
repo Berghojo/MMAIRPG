@@ -586,6 +586,7 @@ void applyConceptFit(std::vector<Vec3>& posed, const std::vector<uint32_t>& body
 
 constexpr float HAND_LENGTH_WOMAN = 0.93f, HAND_LENGTH_MAN = 0.91f;
 constexpr float LONGER_NECK_WOMAN = 0.004f, LONGER_NECK_MAN = 0.012f;
+constexpr float UPRIGHT_NECK_WOMAN = 0.018f, UPRIGHT_NECK_MAN = 0.030f;
 
 struct LimbSegment {
     Vec3 from, to;
@@ -618,11 +619,15 @@ Vec3 thickened(Vec3 p, const LimbSegment& limb, float amount) {
 
 struct FigureProportions {
     float headScale = 1, torsoLength = 1, girth = 1, depth = 1, waist = 1, waistDepth = 1;
-    float hipY = 0, neckY = 0, neckLonger = 0;
+    float hipY = 0, neckY = 0, neckLonger = 0, neckBack = 0;
     Vec3 headJoint;
 
     float torsoShift(float y) const { return (std::clamp(y, hipY, neckY) - hipY) * (torsoLength - 1.0f); }
     float neckRise(float y) const { return neckLonger * float(mm::smoothstep(neckY, headJoint.y, y)); }
+    Vec3 uprightNeck(float y, float headShare, float torsoShare) const {
+        constexpr float STARTS_BELOW = 0.035f;
+        return {0, 0, -neckBack * std::max(float(mm::smoothstep(neckY - STARTS_BELOW, headJoint.y, y)) * torsoShare, headShare)};
+    }
 
     Vec3 widened(Vec3 p, float bodyShare) const {
         const float across = 1.0f + (girth - 1.0f) * bodyShare;
@@ -648,7 +653,7 @@ struct FigureProportions {
         const float torsoShare = std::max(0.0f, 1.0f - legShare - armShare);
         const Vec3 onHead = headJoint + (p - headJoint) * headScale, filled = filledWaist(shallowerSeat(p), torsoShare);
         const Vec3 scaled = filled + (onHead - filled) * headShare;
-        return widened(scaled + Vec3{0, torsoShift(p.y) * torsoShare + torsoShift(shoulderY) * armShare + std::max(neckRise(p.y) * torsoShare, neckLonger * headShare), 0}, 1.0f - headShare);
+        return widened(scaled + Vec3{0, torsoShift(p.y) * torsoShare + torsoShift(shoulderY) * armShare + std::max(neckRise(p.y) * torsoShare, neckLonger * headShare), 0}, 1.0f - headShare) + uprightNeck(p.y, headShare, torsoShare);
     }
 
     Vec3 shoulderMoved(Vec3 shoulder) const { return widened(shoulder + Vec3{0, torsoShift(shoulder.y), 0}, 1.0f); }
@@ -929,6 +934,7 @@ HumanBody buildHumanBody(const Appearance& look) {
     figure.headScale = (fit[0].headScale * gw[0] + fit[1].headScale * gw[1]) * species.head;
     figure.torsoLength = (fit[0].torsoLength * gw[0] + fit[1].torsoLength * gw[1]) * species.torso;
     figure.neckLonger = sculptorsBodyShape() ? 0.0f : LONGER_NECK_WOMAN * gw[0] + LONGER_NECK_MAN * gw[1];
+    figure.neckBack = sculptorsBodyShape() ? 0.0f : UPRIGHT_NECK_WOMAN * gw[0] + UPRIGHT_NECK_MAN * gw[1];
     figure.hipY = 0.5f * (target[size_t(rig.thigh[0])].y + target[size_t(rig.thigh[1])].y);
     figure.neckY = target[size_t(rig.neck)].y;
     figure.headJoint = target[size_t(rig.head)];
@@ -947,6 +953,7 @@ HumanBody buildHumanBody(const Appearance& look) {
     for (int bone : {rig.spine, rig.chest, rig.neck, rig.head, rig.shoulder[0], rig.shoulder[1]})
         target[size_t(bone)].y += figure.torsoShift(target[size_t(bone)].y) + (bone == rig.head ? figure.neckLonger : 0.0f);
     for (Vec3& joint : target) joint = figure.widened(joint, 1.0f);
+    target[size_t(rig.head)].z -= figure.neckBack;
     for (size_t side = 0; side < 2; ++side) {
         const ArmFigure& arm = armFigures[side];
         const Vec3 shoulder = figure.shoulderMoved(arm.shoulder);

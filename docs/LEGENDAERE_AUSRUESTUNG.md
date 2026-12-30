@@ -1,7 +1,7 @@
 # Legendäres Aussehen der Weltbosse
 
-Sieben Weltbosse, je eine Sammlung: vier Klassensets aus fünf Rüstungsteilen und ein Waffensatz. Zusammen 28 Sets,
-140 Rüstungsteile und 28 Waffensätze. Fenster im Spiel: Taste **I**.
+Sieben Weltbosse mit je einer Sammlung und dazu die seltene Finsternis: vier Klassensets aus fünf Rüstungsteilen und ein Waffensatz.
+Zusammen 32 Sets, 160 Rüstungsteile und 32 Waffensätze. Fenster im Spiel: Taste **I**.
 
 ## Regeln
 
@@ -13,6 +13,8 @@ Sieben Weltbosse, je eine Sammlung: vier Klassensets aus fünf Rüstungsteilen u
 - **Lichterspiel:** Wer alle fünf Rüstungsteile einer Sammlung zeigt, bekommt die Lichterscheinung ihres Bosses. Die Waffe zählt nicht mit.
 - **Beute:** Wer am Kampf gegen einen Titanen beteiligt ist, bekommt eigene Beute nach Einsatzstufe (Bronze, Silber, Gold) und
   dazu Material des Bosses. Doppelte Stücke werden zu Material, fehlende lassen sich für Material eintauschen.
+- **Finsternis:** Sie gehört keinem Boss (`"map": "ueberall"`). Jeder gefallene Titan gibt allen Helfern etwas Sonnenasche und ab Silber
+  selten ein Stück (`rare` in `balance.json`). Fehlendes lässt sich wie sonst für das Material eintauschen.
 - **Entscheidung beim Server:** Das Fenster stellt nur Anfragen (`EquipmentRequest`); `EquipmentManager::check` antwortet.
 - **Alte Spielstände:** Früher hatten die Stücke Werte und Stufen. Beim Laden bleibt jedes erbeutete Stück als Aussehen erhalten,
   Getragenes wird weiter gezeigt; Stufen verfallen.
@@ -98,6 +100,19 @@ Material: Gedaempfter Spaltkern.
 | Feldscher | Kuehlmittelarchitekt (Coolant Architect) | Aetherkondensator (Aether Condenser Staff) |
 | Klinge | Waermephantom (Thermal Phantom) | Zwillings-Fusionsklingen (Twin Fusion Blades) |
 
+### Finsternis-Kollektion – selten bei jedem Titanen
+
+Material: Sonnenasche. Dunkle japanische Vorbilder, je Klasse ein eigener Entwurf: Bollwerk als Oni-General, Schütze als Tengu-Jäger, Feldscher als Schreinpriester,
+Klinge als Shinobi. Frauen zeigen viel Haut zwischen Riemen, Schenkelgurten und Stulpen und tragen eine Krone. Männer sind geschlossen gerüstet, nur die Arme sind frei und tätowiert.
+Lichterspiel: Eine schwarze Sonne mit dünnen Strahlen steht hinter dem Rücken, die Nähte pulsieren, dunkler Dunst kriecht um die Füße.
+
+| Klasse | Set (Kennung) | Waffe (Kennung) |
+|---|---|---|
+| Schütze | Sonnenloescher (Eclipse Marksman) | Sonnenstecher (Sunpiercer Rifle) |
+| Bollwerk | Schwarze Sonne (Eclipse Sovereign) | Sonnensturz und Letztes Licht (Sunfall Hammer) |
+| Feldscher | Lichttrauer (Eclipse Mourner) | Schwarzes Morgenrot (Black Dawn Staff) |
+| Klinge | Halbschatten (Eclipse Dancer) | Zwillings-Koronaklingen (Twin Corona Blades) |
+
 ## Aufbau
 
 | Aufgabe | Ort |
@@ -115,8 +130,8 @@ Modelle (Blender, kein `.blend` abgelegt, die Skripte sind die Quelle):
 
 | Teil | Skript | Ergebnis |
 |---|---|---|
-| Gewänder für Mann und Frau | `tools/blender/outfits/relic_sets.py` | `assets/models/outfits/<sammlung>_<klasse>_<teil>_{m,f}` |
-| Kopfbedeckungen | `tools/blender/armour/relic_heads.py` | `assets/models/armour/<sammlung>_<klasse>_head.mmm` |
+| Gewänder für Mann und Frau | `tools/blender/outfits/relic_sets.py`, Finsternis in `eclipse.py` und `eclipse_classes.py` | `assets/models/outfits/<sammlung>_<klasse>_<teil>_{m,f}` |
+| Kopfbedeckungen | `tools/blender/armour/relic_heads.py` | `assets/models/armour/<sammlung>_<klasse>_head.mmm`, Kronen `_crown.mmm` |
 | Waffen und Schilde | `tools/blender/weapons/relic_weapons.py` | `assets/models/weapons/<sammlung>_<waffe>.mmm` |
 | Bewegte Zierden | `tools/blender/relics/ornaments.py` | `assets/models/relics/` |
 | Bilder im Fenster | `python3 tools/bake_legendary_icons.py` (braucht `mm_charview`) | `assets/legendary/icons.png` |

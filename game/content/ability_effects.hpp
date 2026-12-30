@@ -75,8 +75,10 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
 /** A bomb too big for sparks alone: fire dome, blast wave and a rising head of smoke, `reach` metres wide. */
 constexpr float GREAT_BLAST_SECONDS = 1.5f;
 void appendGreatBlast(std::vector<mm::EffectShape>& out, mm::Vec3 at, float reach, float age);
-/** Whoever shows a whole legendary set breathes in the colours of its boss. */
-void appendFullLook(int collection, float time, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);
+/** Whoever shows a whole legendary set breathes in the colours of its boss; `chest` is the bone the ornament on the back hangs on. */
+void appendFullLook(int collection, float time, const EffectAnchor& anchor, const EffectAnchor& chest, std::vector<mm::EffectShape>& out);
+/** How bright the glowing seams of the armour of the black sun burn: a slow double heartbeat. */
+float eclipseSeamLight(float time);
 void appendProjectileEffect(AbilityId id, mm::Vec3 pos, float yaw, std::vector<mm::EffectShape>& out, float thick = 1);
 /** The energy gathering around a body that charges an ability: a preview of the blade growing with `charge` (0..1). */
 void appendChargeEffect(const SkillDef& def, float charge, float seconds, const EffectAnchor& anchor, std::vector<mm::EffectShape>& out);

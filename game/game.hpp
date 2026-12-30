@@ -1143,7 +1143,9 @@ private:
         size_t deathTold = 0;
         mm::Pose lastAlive;
         mm::Vec3 hem, hemVelocity;
+        EffectAnchor chest;
     };
+    void addFullLook(const Actor& a, int collection);
     void watchFoeDeath(const Actor& a, const EnemyDef& def, float scale, float since, ActorFx& fx);
     void swingHem(const Actor& a, ActorFx& fx) const;
     mm::Vec3 thrownOffset(const Actor& a, const ActorFx& fx) const;

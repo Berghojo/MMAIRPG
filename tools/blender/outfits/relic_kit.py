@@ -1,11 +1,11 @@
-"""Motifs of the seven world boss collections (docs/concept/legendaer_*.png): emblems, glowing grates, lanterns, chains,
+"""Motifs of the legendary collections (docs/concept/legendaer_*.png): emblems, glowing grates, lanterns, chains,
 vines and leaves, riveted patches. Everything sits on a place = (point, (across, along, outward))."""
 import math
 
 import numpy as np
 
 from mm_garment import panel
-from set_kit import FRONT, OUT, UP, border, box, cog, gem_plate, loft, merge, refined, unit
+from set_kit import FRONT, OUT, UP, border, both, box, cog, gem_plate, loft, merge, refined, unit
 from set_themes import disc, pointed_plate, smooth_path, tube_along
 
 TORSO = ("pelvis", "spine", "chest")
@@ -165,3 +165,18 @@ def vine(points, radius, turns=5):
             line.append(p + (side * math.cos(a) + up * math.sin(a)) * radius * 0.75)
         strands.append(tube_along(line, radius * 0.62, 5))
     return merge(*strands)
+
+
+def wide_sleeve(g, lod, fore):
+    """A bell sleeve that opens towards the hand, lined in violet."""
+    bell = [(0.02, 0.022), (0.34, 0.040), (0.62, 0.066), (0.84, 0.090)]
+    grid = [fore.ring(t, ease) for t, ease in bell]
+    g.soft(lod, "bell", "CLOTH", both(loft(grid, fore.outward)), ("forearm",))
+    inner = [fore.ring(t, ease - 0.004) for t, ease in bell[1:]]
+    g.soft(lod, "bell_lining", "CLOTH2", both(loft(inner, lambda p: -fore.outward(p))), ("forearm",))
+    if lod < 2:
+        g.soft(lod, "bell_trim", "TRIM", both(fore.tube([(0.805, 0.088), (0.812, 0.097), (0.850, 0.101), (0.856, 0.090)])), ("forearm",))
+
+
+def one_side(g, lod, name, slot, shape, bone, region, right):
+    g.add(lod, name, slot, g.at_distance(shape.mirrored() if right else shape, lod), region, anchor=bone + ("_r" if right else "_l"), anchor_curve=[(0.0, 1.0), (2.5, 1.0)])

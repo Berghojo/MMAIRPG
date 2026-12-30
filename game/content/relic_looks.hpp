@@ -9,9 +9,9 @@
 
 namespace game {
 
-/** The looks of the seven world boss collections. A relic look sits on top of an ordinary class piece in the same slot:
+/** The looks of the seven world boss collections and of the Finsternis, which every boss may leave behind. A relic look sits on top of an ordinary class piece in the same slot:
  * it swaps the model and the colours of that piece and leaves the item underneath untouched. */
-constexpr int RELIC_COLLECTIONS = 7;
+constexpr int RELIC_COLLECTIONS = 8;
 constexpr int RELIC_CLASSES = 4;  // in the order of ClassId: Bollwerk, Feldscher, Klinge, Schuetze
 constexpr int RELIC_LOOKS = RELIC_COLLECTIONS * RELIC_CLASSES;
 constexpr int RELIC_EMBELLISHMENTS = 2;
@@ -37,6 +37,13 @@ void wearRelicSet(Appearance& a, int collection, int embellishment);
 bool parseRelicSet(const std::string& text, int& collection, int& embellishment);
 
 std::string relicAssetName(const RelicLook& relic, const char* piece);
+/** The collection of which all five armour pieces are shown, -1 for none. */
+int wholeRelicLook(const Appearance& a);
+/** Women wear an open crown in some collections where men wear a closed helm. */
+bool wearsRelicCrown(const Appearance& a);
+/** The Finsternis hangs another piece on the back of every class. */
+std::string relicOrnamentName(const RelicLook& relic);
+std::string relicHeadName(const Appearance& a, const RelicLook& relic);
 std::string relicGarmentName(const RelicLook& relic, EquipSlot slot, bool feminine);
 /** Weapon files are shared by all looks of a collection: "<collection>_<weapon>". */
 const char* relicWeaponPrefix(const Appearance& a);

@@ -1105,7 +1105,7 @@ struct WornHeadgear {
 
 /** Goggles, circlets and masks sit on the hair or the face: only what goes over the hair is pulled tight. */
 bool goesOverTheHair(const Sculptor& S) {
-    if (relicIn(S.look, EQ_HEAD)) return true;
+    if (relicIn(S.look, EQ_HEAD)) return !wearsRelicCrown(S.look);
     switch (Headwear(itemInfo(S.look.equipment[EQ_HEAD]).piece)) {
         case Headwear::None:
         case Headwear::Goggles:

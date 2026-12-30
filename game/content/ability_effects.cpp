@@ -1145,10 +1145,48 @@ void appendBodyEffect(const SkillDef& def, float time, const EffectAnchor& ancho
     }
 }
 
-void appendFullLook(int collection, float time, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
+namespace {
+
+/** A black sun stands behind the shoulders, ink creeps round the feet and a few sparks climb past the figure. */
+void burnLikeAnEclipse(Brush& b, const EffectAnchor& chest, float time) {
+    constexpr float SUN_ABOVE = 0.30f, SUN_BEHIND = 0.155f, SUN_REACH = 0.80f, HEARTBEAT = 3.4f;
+    constexpr float INK_SECONDS = 4.5f, EMBER_SECONDS = 3.6f, EMBER_CLIMB = 1.9f;
+    constexpr int INK_CLOUDS = 7, EMBERS = 14;
+    constexpr Vec3 INK{0.012f, 0.007f, 0.012f}, EMBER{1.0f, 0.20f, 0.05f};
+    const float scale = b.at.scale, beat = 0.88f + 0.12f * std::sin(TURN * time / HEARTBEAT);
+    EffectShape& sun = b.add(EffectKind::Eclipse, {}, SUN_REACH * chest.scale, STEADY_RUNE_AGE);
+    const Vec3 back = normalize(chest.up * dot(ahead(chest.yaw), chest.up) - ahead(chest.yaw));
+    sun.pos = chest.pos + (chest.up * SUN_ABOVE + back * SUN_BEHIND) * chest.scale;
+    sun.alpha = beat, sun.yaw = chest.yaw, sun.up = chest.up;
+    const auto outward = [](float angle) { return Vec3{std::sin(angle), 0, std::cos(angle)}; };
+    for (int k = 0; k < INK_CLOUDS; ++k) {
+        const float life = time / INK_SECONDS + float(k) / float(INK_CLOUDS), age = std::fmod(life, 1.0f);
+        const float angle = 2.4f * float(k) + 1.7f * std::floor(life) + 0.5f * age;
+        EffectShape& ink = b.add(EffectKind::Smoke, outward(angle) * ((0.22f + 0.42f * age) * scale) + Vec3{0, (0.06f + 0.16f * age) * scale, 0}, (0.24f + 0.24f * age) * scale, 0.2f + 0.5f * age);
+        ink.color = INK, ink.alpha = 0.62f * std::sin(PI * age), ink.seed = stableSeed(k, int(std::floor(life)) % 7);
+    }
+    for (int k = 0; k < EMBERS; ++k) {
+        const float life = time / EMBER_SECONDS + float(k) / float(EMBERS), age = std::fmod(life, 1.0f), turn = std::floor(life);
+        const float angle = 2.4f * float(k) + 1.9f * turn + 1.1f * age, wide = 0.42f + 0.16f * std::sin(3.7f * float(k) + 2.3f * turn);
+        EffectShape& ember = b.add(EffectKind::Orb, outward(angle) * (wide * scale) + Vec3{0, (0.1f + EMBER_CLIMB * age) * scale, 0}, (0.022f - 0.010f * age) * scale, STEADY_RUNE_AGE);
+        ember.color = ember.accent = EMBER, ember.alpha = std::sin(PI * age) * (0.7f + 0.3f * std::sin(time * 9.0f + 2.0f * float(k)));
+    }
+}
+
+}  // namespace
+
+float eclipseSeamLight(float time) {
+    constexpr float SECONDS = 3.4f, SECOND_BEAT = 0.16f, SHARPNESS = 60.0f, REST = 0.55f, SWELL = 1.15f;
+    const float t = std::fmod(time / SECONDS, 1.0f);
+    const auto beat = [&](float at) { return std::exp(-SHARPNESS * (t - at) * (t - at)); };
+    return REST + SWELL * std::max(beat(0.3f), 0.7f * beat(0.3f + SECOND_BEAT));
+}
+
+void appendFullLook(int collection, float time, const EffectAnchor& anchor, const EffectAnchor& chest, std::vector<EffectShape>& out) {
     constexpr float BREATH = 2.6f, REACH = 1.0f, STRENGTH = 0.42f;
     const float beat = std::fmod(time / BREATH, 1.0f);
     Brush b{paletteOf(legendaryCatalog().collections[size_t(collection)].colour), anchor, out};
+    if (legendaryCatalog().collections[size_t(collection)].everywhere) return burnLikeAnEclipse(b, chest, time);
     const size_t first = out.size();
     sign(b, collection, REACH, beat);
     for (size_t k = first; k < out.size(); ++k) out[k].alpha *= STRENGTH * std::sin(PI * beat);

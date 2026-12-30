@@ -64,6 +64,16 @@ LegendaryLoot ContributionRewardManager::forEncounter(MapId map, const RewardSum
     return BossLootTable(collection).roll(owned, cls, help.rank, kindsOfHelp(help.contribution), titanFell(help.outcome), rng);
 }
 
+LegendaryLoot ContributionRewardManager::rareFind(const RewardSummary& help, const EquipmentState& owned, ClassId cls, mm::Rng& rng) {
+    const LegendaryCatalog& catalog = legendaryCatalog();
+    const auto rare = std::find_if(catalog.collections.begin(), catalog.collections.end(), [](const BossCollection& c) { return c.everywhere; });
+    if (rare == catalog.collections.end() || !titanFell(help.outcome) || help.rank == ContributionRank::None) return {};
+    LegendaryLoot loot{int(rare - catalog.collections.begin()), catalog.balance.rareMaterials, NO_ITEM};
+    const float chance = help.rank == ContributionRank::Gold ? catalog.balance.rareGold : help.rank == ContributionRank::Silver ? catalog.balance.rareSilver : 0.0f;
+    if (rng.chance(double(chance))) loot.item = BossLootTable(loot.collection).pick(owned, cls, rng);
+    return loot;
+}
+
 LegendaryLoot ContributionRewardManager::forEvent(MapId map, uint32_t phases, float share) {
     LegendaryLoot loot{collectionAt(map), 0, NO_ITEM};
     if (loot.collection < 0 || share <= 0) return loot;

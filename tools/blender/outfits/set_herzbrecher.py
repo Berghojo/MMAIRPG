@@ -577,7 +577,7 @@ def bollwerk_shoulder(g, fit):
     classes.bollwerk_pauldrons(g, varied(fit, pauldron=fit.pauldron * 1.10))
 
 
-def feather_shoulder(g, fit):
+def feather_shoulder(g, fit, strap=True):
     """Black steel feathers in four rows over the left shoulder."""
     upper = Limb(g.ref, "upperarm_l", "forearm_l")
     size = fit.pauldron
@@ -603,7 +603,8 @@ def feather_shoulder(g, fit):
                     quills.append(panel([[p - side * 0.0022, p + side * 0.0022] for p in run], 0.003, lambda q, o=normal: np.tile(o, (len(q), 1))))
             g.rigid(lod, "quills", "TRIM", merge(*quills), "upperarm", region)
         g.rigid(lod, "shoulder_cap", "LEATHER", upper.plate([(-0.10, 0.010, 0.3, 2.84), (0.05, 0.020, 0.2, 2.94), (0.24, 0.014, 0.3, 2.84)], 0.006, 0.004), "upperarm", region)
-        shoulder_strap(g, lod)
+        if strap:
+            shoulder_strap(g, lod)
 
 
 def trousers(g, fit):

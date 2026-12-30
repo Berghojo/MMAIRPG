@@ -15,7 +15,8 @@ namespace game {
 using mm::JsonVal;
 
 namespace {
-constexpr const char* COLLECTION_FILES[BOSS_COLLECTIONS] = {"erzbischof", "schmiedefuerst", "admiral", "schrottbaron", "uhrwerkmonarch", "hueter", "reaktorkoloss"};
+constexpr const char* COLLECTION_FILES[BOSS_COLLECTIONS] = {"erzbischof", "schmiedefuerst", "admiral", "schrottbaron", "uhrwerkmonarch", "hueter", "reaktorkoloss", "finsternis"};
+constexpr const char* EVERY_MAP = "ueberall";
 constexpr uint64_t FNV_OFFSET = 14695981039346656037ull;
 constexpr uint64_t FNV_PRIME = 1099511628211ull;
 
@@ -38,7 +39,7 @@ void addItem(LegendaryCatalog& catalog, EquipmentSetDefinition& set, const JsonR
     if (item.lore.empty()) item.lore = set.lore;
     item.offhand = in.text("offhand");
     item.description = std::string(gearSlotName(slot)) + " aus dem Satz " + set.name;
-    item.source = "Weltboss: " + collection.boss;
+    item.source = collection.everywhere ? collection.boss : "Weltboss: " + collection.boss;
     item.set = set.index;
     item.collection = set.collection;
     item.cls = set.cls;
@@ -93,7 +94,8 @@ void readCollection(const JsonReader& in, LegendaryCatalog& catalog, int index) 
     c.name = in.text("name", true);
     c.boss = in.text("boss", true);
     c.lore = in.text("lore", true);
-    c.map = mapOf(in);
+    c.everywhere = in.text("map") == EVERY_MAP;
+    if (!c.everywhere) c.map = mapOf(in);
     in.colour("colour", c.colour);
     in.colour("metal", c.metal);
     in.colour("cloth", c.cloth);
@@ -120,8 +122,8 @@ LootTier readTier(const JsonReader& in) {
 }
 
 void readLegendaryBalance(const JsonReader& in, LegendaryBalance& b) {
-    refuseOtherKeys(in, {"exchange", "duplicateMaterials", "loot", "variety", "ownClassShare", "event"});
-    const JsonReader exchange = in.child("exchange"), loot = in.child("loot"), variety = in.child("variety"), event = in.child("event");
+    refuseOtherKeys(in, {"exchange", "duplicateMaterials", "loot", "variety", "rare", "ownClassShare", "event"});
+    const JsonReader exchange = in.child("exchange"), loot = in.child("loot"), variety = in.child("variety"), rare = in.child("rare"), event = in.child("event");
     exchange.whole("armour", b.exchangeArmour, 1, 10000, true);
     exchange.whole("weapon", b.exchangeWeapon, 1, 10000, true);
     in.whole("duplicateMaterials", b.duplicateMaterials, 0, 10000, true);
@@ -131,6 +133,10 @@ void readLegendaryBalance(const JsonReader& in, LegendaryBalance& b) {
     b.gold = readTier(loot.child("gold"));
     variety.whole("kinds", b.varietyKinds, 1, CONTRIBUTION_KINDS, true);
     variety.whole("materials", b.varietyMaterials, 0, 1000, true);
+    refuseOtherKeys(rare, {"materials", "silver", "gold"});
+    rare.whole("materials", b.rareMaterials, 0, 1000, true);
+    rare.number("silver", b.rareSilver, 0, 1, true);
+    rare.number("gold", b.rareGold, 0, 1, true);
     in.number("ownClassShare", b.ownClassShare, 0, 1, true);
     event.whole("preparation", b.eventMaterials[size_t(DistrictPhase::Escalation)], 0, 100, true);
     event.whole("route", b.eventMaterials[size_t(DistrictPhase::Encounter)], 0, 100, true);
@@ -171,7 +177,7 @@ EquipSlot equipSlotOf(GearSlot slot) {
 const ItemDefinition* LegendaryCatalog::item(const std::string& id) const { return item(indexOfId(items, id)); }
 
 const BossCollection* LegendaryCatalog::collectionOf(MapId map) const {
-    const auto found = std::find_if(collections.begin(), collections.end(), [&](const BossCollection& c) { return c.map == map; });
+    const auto found = std::find_if(collections.begin(), collections.end(), [&](const BossCollection& c) { return !c.everywhere && c.map == map; });
     return found == collections.end() ? nullptr : &*found;
 }
 

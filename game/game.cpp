@@ -640,6 +640,7 @@ void Game::addShowcase() {
         a.anim.pos.y = opts_.studio ? p.anim.pos.y : sim_->ground().height(a.anim.pos.x, a.anim.pos.z);
         addCharacter(a, lookOf(a));
         if (a.anim.action == Action::Skill) showFrozenAbility(a);
+        if (const int collection = wholeRelicLook(appearanceOf(archetypeOf(a))); collection >= 0 && opts_.studio) addFullLook(a, collection);
     }
 }
 
@@ -729,6 +730,10 @@ EffectAnchor Game::effectAnchor(const Actor& a) const {
     return anchor;
 }
 
+void Game::addFullLook(const Actor& a, int collection) {
+    appendFullLook(collection, float(window_.time()), effectAnchor(a), actorFx_[a.id].chest, renderer_->effects);
+}
+
 Vec3 Game::groundUp(const Vec3& pos) const {
     constexpr float REACH = 0.6f;
     const Ground& ground = shownSim().ground();
@@ -781,7 +786,7 @@ void Game::addAbilityEffects(float dt) {
     for (const Actor& a : shown.actors()) {
         if (!showsMagic(a)) continue;
         if (length(a.anim.pos - camera_.eye) < EFFECT_DISTANCE) addBodyConditions(a);
-        if (a.alive() && a.fullLook >= 0 && length(a.anim.pos - camera_.eye) < EFFECT_DISTANCE) appendFullLook(a.fullLook, float(window_.time()), effectAnchor(a), out);
+        if (a.alive() && a.fullLook >= 0 && length(a.anim.pos - camera_.eye) < EFFECT_DISTANCE) addFullLook(a, a.fullLook);
         const SkillDef* sk = runningAbility(a);
         if (!sk || length(a.anim.pos - camera_.eye) > EFFECT_DISTANCE) continue;
         const size_t first = out.size();
@@ -2524,6 +2529,16 @@ FacePose Game::faceOf(const Actor& a) const {
     return livingFace(a.anim.time, a.anim.seed ? a.anim.seed : uint32_t(a.id) + 1u, mood, speaking);
 }
 
+static EffectAnchor anchorOf(const Mat4& bone) {
+    const Vec3 forward = bone.transformDir({0, 0, 1}), up = bone.transformDir({0, 1, 0});
+    EffectAnchor anchor;
+    anchor.pos = bone.transformPoint({0, 0, 0});
+    anchor.scale = length(up);
+    anchor.up = normalize(up);
+    anchor.yaw = std::atan2(forward.x, forward.z);
+    return anchor;
+}
+
 void Game::addCharacter(const Actor& a, const Look& look) {
     constexpr float CORPSE_DISSOLVED = -0.5f, DEATH_TAKES_OVER = 0.22f;
     static const HumanoidAnimator animator;
@@ -2634,6 +2649,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     const Model& model = modelOf(a);
     computeWorld(model.skel, pose, root, world);
     smearHero(a, anim.actionTime, model.skel, world);
+    fx.chest = anchorOf(world[size_t(humanoidRig().chest)]);
     const size_t firstInstance = dynamic_.size();
     if (lookMenu_.isOpen() && a.id == shownSim().player().id) heroHead_ = world[size_t(humanoidRig().head)].transformPoint({0, 0, 0});
     const auto& inv = model.inverseBind;
@@ -2651,6 +2667,8 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     const float flash = std::max(fx.hitFlash > 0 ? 0.72f * std::min(1.0f, fx.hitFlash / 0.11f) : 0.0f,
                                  a.anim.action == Action::Hit && a.anim.actionTime < 0.12f ? 0.45f : 0.0f);
     const float ice = iceShown(a), heat = ice > 0 ? 0.0f : heatShown(a), glare = heat * (0.75f + 0.25f * std::sin(float(window_.time()) * (7.0f + 19.0f * heat)));
+    const bool eclipsed = a.fullLook >= 0 && legendaryCatalog().collections[size_t(a.fullLook)].everywhere;
+    const float seamLight = eclipsed ? eclipseSeamLight(float(window_.time())) : 1.0f;
     auto instance = [&](const MeshHandle& mesh, int slot) {
         const SlotMaterial& s = look[size_t(slot)];
         DynamicInstance d;
@@ -2658,7 +2676,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         d.albedo = s.albedo;
         d.roughness = s.rough;
         d.metallic = s.metal;
-        d.emissive = s.emissive + flash;
+        d.emissive = s.emissive * (slot == GLOW ? seamLight : 1.0f) + flash;
         if (heat > 0) d.albedo = d.albedo * (1.0f - 0.85f * heat) + Vec3{1.0f, 0.035f, 0.012f} * (0.85f * heat), d.emissive += 1.1f * glare;
         if (ice > 0) {
             const Vec3 frost = Vec3{0.34f, 0.66f, 0.92f} * (0.7f + 0.5f * (d.albedo.x + d.albedo.y + d.albedo.z) / 3.0f);

@@ -34,6 +34,7 @@ enum class EffectKind : uint8_t {
     BloodPool,
     HolyGround,
     Bolt,  // lightning from `pos` along `up`, `height` metres long; `span` 0 = a straight, thick beam
+    Eclipse,  // a black sun facing `yaw`: dark disc, thin burning rim, long fine rays
     Count
 };
 

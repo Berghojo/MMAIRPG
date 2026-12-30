@@ -84,7 +84,7 @@ TEST("Relikte: Aussehen und Gegenstaende zaehlen Sammlungen und Klassen gleich")
     for (int c = 0; c < game::RELIC_COLLECTIONS; ++c) CHECK_EQ(std::string(game::relicCollectionName(c)), game::legendaryCatalog().collections[size_t(c)].id);
 }
 
-TEST("Relikte: alle 28 Gewaender sitzen an Mann und Frau mit eigenem Modell und je LOD sparsamer") {
+TEST("Relikte: alle 32 Gewaender sitzen an Mann und Frau mit eigenem Modell und je LOD sparsamer") {
     for (Archetype sex : {Archetype::Hero, Archetype::Gunslinger}) {
         const bool feminine = sex == Archetype::Gunslinger;
         const game::HumanBody body = game::buildHumanBody(game::archetypeAppearance(sex));
@@ -121,12 +121,15 @@ TEST("Relikte: ohne Kopfbedeckung verschwinden Hut, Farbe und Relikt vom Kopf, d
     CHECK_EQ(int(look.relics[game::EQ_TOP]), int(dressed.relics[game::EQ_TOP]));
 }
 
-TEST("Relikte: 28 Kopfbedeckungen, 35 Waffenteile und 21 Zierden vorhanden und im Budget jeder LOD-Stufe") {
+TEST("Relikte: 36 Kopfbedeckungen, 40 Waffenteile und 27 Zierden vorhanden und im Budget jeder LOD-Stufe") {
     const game::CharacterLodPolicy policy;
     for (int c = 0; c < game::RELIC_COLLECTIONS; ++c) {
         const std::string collection = game::relicCollectionName(c);
         for (int cls = 0; cls < game::RELIC_CLASSES; ++cls) trianglesOf("armour/" + game::relicAssetName({c, cls, 0}, "head"));
-        for (const char* ornament : {"ornament", "finials", "medal"}) trianglesOf("relics/" + collection + "_" + ornament);
+        if (collection == "finsternis")
+            for (int cls = 0; cls < game::RELIC_CLASSES; ++cls) trianglesOf("armour/" + game::relicAssetName({c, cls, 0}, "crown"));
+        for (int cls = 0; cls < game::RELIC_CLASSES; ++cls) trianglesOf("relics/" + game::relicOrnamentName({c, cls, 0}));
+        for (const char* ornament : {"finials", "medal"}) trianglesOf("relics/" + collection + "_" + ornament);
         std::array<size_t, game::CHARACTER_LODS> mostMain{};
         for (const char* weapon : {"rifle", "steam_hammer", "lantern_staff", "cleaver"}) {
             const auto triangles = trianglesOf("weapons/" + collection + "_" + weapon);
@@ -138,6 +141,19 @@ TEST("Relikte: 28 Kopfbedeckungen, 35 Waffenteile und 21 Zierden vorhanden und i
         }
         const auto shield = trianglesOf("weapons/" + collection + "_tower_shield");
         for (size_t lod = 0; lod < mostMain.size(); ++lod) CHECK(mostMain[lod] + shield[lod] <= policy.weaponTriangles(int(lod)) * 2 + 32);
+    }
+}
+
+TEST("Relikte: in der Finsternis tragen Frauen eine offene Krone, Maenner einen geschlossenen Helm") {
+    constexpr int ECLIPSE = game::RELIC_COLLECTIONS - 1;
+    for (const Archetype figure : {Archetype::Hero, Archetype::Vanguard, Archetype::Mender, Archetype::Striker}) {
+        Appearance man = inRelics(figure, ECLIPSE, 0), woman = man;
+        man.sliders[game::SL_BUILD] = 0;
+        woman.sliders[game::SL_BUILD] = 255;
+        CHECK_EQ(game::wearsRelicCrown(woman), true);
+        CHECK_EQ(game::wearsRelicCrown(man), false);
+        CHECK(game::relicHeadName(man, *game::relicIn(man, game::EQ_HEAD)) != game::relicHeadName(woman, *game::relicIn(woman, game::EQ_HEAD)));
+        CHECK_EQ(game::wearsRelicCrown(inRelics(figure, 0, 0)), false);
     }
 }
 
@@ -161,9 +177,11 @@ TEST("Relikte: das volle Set jeder Sammlung passt in den Speicherbereich der Hel
     if (!game::humanBodyAvailable()) return;
     constexpr Archetype FIGURES[] = {Archetype::Hero, Archetype::Vanguard, Archetype::Mender, Archetype::Striker, Archetype::Gunslinger};
     const game::HeroBankSize bank = game::heroBankSize(game::CharacterLodPolicy{});
-    for (int c = 0; c < game::RELIC_COLLECTIONS; ++c) {
-        const game::PackedHeroModel packed = game::packHeroModel(game::buildCharacter(inRelics(FIGURES[size_t(c) % std::size(FIGURES)], c, game::RELIC_EMBELLISHMENTS)));
+    const auto fits = [&](Archetype figure, int collection) {
+        const game::PackedHeroModel packed = game::packHeroModel(game::buildCharacter(inRelics(figure, collection, game::RELIC_EMBELLISHMENTS)));
         CHECK(packed.vertices.size() <= bank.vertices);
         CHECK(packed.indices.size() <= bank.indices);
-    }
+    };
+    for (int c = 0; c < game::RELIC_COLLECTIONS; ++c) fits(FIGURES[size_t(c) % std::size(FIGURES)], c);
+    for (const Archetype heaviest : {Archetype::Hero, Archetype::Vanguard}) fits(heaviest, game::RELIC_COLLECTIONS - 1);
 }

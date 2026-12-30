@@ -1,4 +1,4 @@
-"""The seven world boss collections, one set for every class, after docs/concept/legendaer_*.png:
+"""The eight legendary collections, one set for every class, after docs/concept/legendaer_*.png:
 erzbischof     - ivory vestments over violet, gold crosses, capes and tabards
 schmiedefuerst - blackened iron with copper edges and glowing furnace grates
 admiral        - navy coats with cream facings, gold anchors and chains
@@ -6,6 +6,7 @@ schrottbaron   - riveted scrap plates, red rags, a cog as badge
 uhrwerkmonarch - ivory plate and cloth with gold edges, clock faces, violet tabards
 hueter         - moss cloth, aged bronze, vines, leaves and lanterns
 reaktorkoloss  - dark plate with copper edges, tubes and cyan coolant
+finsternis     - black plate with rose gold edges: dark samurai, tengu, shrine priest and shinobi (eclipse_classes.py)
 
 Writes assets/models/outfits/<collection>_<class>_{coat,trousers,boots,pauldrons}_{m,f}.{mmm,mmb}. The scripts are the
 source of these pieces, no .blend is kept (MM_BLEND=1 writes them). Run: python -I relic_sets.py [out_dir]
@@ -20,14 +21,15 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import eclipse_classes
 import set_classes as classes
 import set_heroine as heroine
 import set_schuetze as pattern
 import set_themes as themes
 from mm_garment import panel
-from relic_kit import EMBLEMS, SHOULDER, SKIRT, TORSO, anchor, chain, clock, cross, diamond, grate, lantern, moss, moved, patches, turned, vine, wheel
+from relic_kit import EMBLEMS, SHOULDER, SKIRT, TORSO, anchor, chain, clock, cross, diamond, grate, lantern, moss, moved, one_side, patches, turned, vine, wheel, wide_sleeve
 from set_classes import LODS, cloth_strip, hexagon, skirt_binding, varied
-from set_kit import FRONT, OUT, UP, Limb, SetGarment, border, both, box, buckle, cog, gem_plate, loft, merge, rim, unit
+from set_kit import FRONT, OUT, UP, Limb, SetGarment, both, box, cog, loft, merge, rim, unit
 from set_themes import BELTS, FELDSCHER, KLINGE, LEGS, NO_BUCKLES, NO_COLLAR, PLATE, disc, pointed_plate, shawl, square_pauldrons, torn_strips, trunks, tube_along
 
 NEAR = (0, 1)
@@ -446,17 +448,6 @@ def hour_feldscher(g, fit):
         wide_sleeve(g, lod, fore)
 
 
-def wide_sleeve(g, lod, fore):
-    """A bell sleeve that opens towards the hand, lined in violet."""
-    bell = [(0.02, 0.022), (0.34, 0.040), (0.62, 0.066), (0.84, 0.090)]
-    grid = [fore.ring(t, ease) for t, ease in bell]
-    g.soft(lod, "bell", "CLOTH", both(loft(grid, fore.outward)), ("forearm",))
-    inner = [fore.ring(t, ease - 0.004) for t, ease in bell[1:]]
-    g.soft(lod, "bell_lining", "CLOTH2", both(loft(inner, lambda p: -fore.outward(p))), ("forearm",))
-    if lod < 2:
-        g.soft(lod, "bell_trim", "TRIM", both(fore.tube([(0.805, 0.088), (0.812, 0.097), (0.850, 0.101), (0.856, 0.090)])), ("forearm",))
-
-
 def hour_klinge(g, fit):
     classes.klinge_jacket(g, fit)
     hips, chest = trunks(g)
@@ -707,10 +698,6 @@ def tide_shoulders(g, fit):
             g.rigid(lod, "tassels", "TRIM", merge(*tassels), "upperarm", SHOULDER)
 
 
-def one_side(g, lod, name, slot, shape, bone, region, right):
-    g.add(lod, name, slot, g.at_distance(shape.mirrored() if right else shape, lod), region, anchor=bone + ("_r" if right else "_l"), anchor_curve=[(0.0, 1.0), (2.5, 1.0)])
-
-
 def salvage_shoulders(g, fit):
     """Scrap plates on the left, a mantle of red rags on the right."""
     ball = g.ref.joint("upperarm_l")
@@ -836,8 +823,21 @@ CLASSES = ("schuetze", "bollwerk", "feldscher", "klinge")
 PIECES = ("coat", "trousers", "boots", "pauldrons")
 
 
+def eclipse_piece(cls, piece, fit):
+    cut = eclipse_classes.CUTS[cls]
+    if piece == "coat":
+        return cut.coat, cut.look, fit
+    if piece == "pauldrons":
+        return cut.shoulders, {"lames": "METAL", "inlay": "LEATHER"}, varied(fit, pauldron=fit.pauldron * SHOULDER_SIZE[cls])
+    if piece == "boots":
+        return cut.boots, {**PLATED, "cord0": "CLOTH2", "cord1": "CLOTH2", "cord2": "CLOTH2", "cord3": "CLOTH2"}, fit
+    return cut.legs, {**LEGS, "wide_legs": "CLOTH"}, fit
+
+
 def piece_of(theme, cls, piece, fit):
     heavy = cls == "bollwerk"
+    if theme == "finsternis":
+        return eclipse_piece(cls, piece, fit)
     if piece == "coat":
         return (*COATS[theme][cls], fit)
     if piece == "pauldrons":
@@ -854,7 +854,7 @@ def piece_of(theme, cls, piece, fit):
 
 
 def main():
-    entries = [p for p in os.environ.get("MM_PIECES", "").split(",") if p] or [f"{t}.{c}.{p}" for t in COATS for c in CLASSES for p in PIECES]
+    entries = [p for p in os.environ.get("MM_PIECES", "").split(",") if p] or [f"{t}.{c}.{p}" for t in (*COATS, "finsternis") for c in CLASSES for p in PIECES]
     first, step = (int(x) for x in os.environ.get("MM_SHARE", "0/1").split("/"))
     for entry in entries[first::step]:
         theme, cls, piece = entry.split(".")

@@ -2508,7 +2508,7 @@ void dressOutfit(Sculptor& S) {
     const int km = head.material;
     const SetHeadgear own = classSetHeadgear(a);
     const std::optional<RelicLook> relicHead = relicIn(a, EQ_HEAD);
-    const bool relicModelled = relicHead && emitHeadArmourAsset(S, relicAssetName(*relicHead, "head"), {METAL, TRIM, LEATHER});
+    const bool relicModelled = relicHead && emitHeadArmourAsset(S, relicHeadName(a, *relicHead), {METAL, TRIM, LEATHER});
     const bool headModelled = relicModelled || (head.id && (own.asset ? emitHeadArmourAsset(S, own.asset, {own.material, TRIM, LEATHER}) : emitHeadwearAsset(S, Headwear(head.piece), km, TRIM, LEATHER)));
     if (own.ornament && !relicModelled) emitHeadArmourAsset(S, own.ornament, {CLOTH, TRIM, TRIM});
     const bool hatStandIn = headModelled && clipsHairUnderHat(head);
@@ -2739,7 +2739,7 @@ void attachWeapons(Sculptor& S) {
     const auto attachOrnament = [&](EquipSlot slot, uint8_t hand, const char* piece, int embellishment) {
         const std::optional<RelicLook> shown = relicIn(S.look, slot);
         if (!shown || shown->embellishment < embellishment) return;
-        const ModelParts ornament = modelRelicOrnament(std::string(relicCollectionName(shown->collection)) + "_" + piece);
+        const ModelParts ornament = modelRelicOrnament(embellishment == 0 ? relicOrnamentName(*shown) : std::string(relicCollectionName(shown->collection)) + "_" + piece);
         attachModel(r.chest, ornament, weld(ornament), hand);
     };
     if (S.look.item(EQ_BACKPACK) == ITEM_NONE) attachOrnament(EQ_SHOULDERS, RELIC_ORNAMENT_HAND, "ornament", 0);

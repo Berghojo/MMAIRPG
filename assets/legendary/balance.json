@@ -3,6 +3,7 @@
   "duplicateMaterials": 15,
   "loot": {"bronze": {"materials": 8, "chance": 0.0}, "silver": {"materials": 14, "chance": 0.5}, "gold": {"materials": 22, "chance": 1.0}},
   "variety": {"kinds": 3, "materials": 5},
+  "rare": {"materials": 6, "silver": 0.05, "gold": 0.12},
   "ownClassShare": 0.75,
   "event": {"preparation": 1, "route": 2, "aftermath": 2, "reconstruction": 2}
 }

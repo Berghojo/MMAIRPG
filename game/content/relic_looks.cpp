@@ -16,11 +16,11 @@ namespace {
 
 enum RelicClass { BULWARK, MEDIC, SHADE, MARKSMAN };
 
-constexpr int LOOK_BITS = 5;
+constexpr int LOOK_BITS = 6;
 constexpr int LOOK_MASK = (1 << LOOK_BITS) - 1;
 static_assert(RELIC_LOOKS <= LOOK_MASK);
 
-constexpr std::string_view COLLECTIONS[RELIC_COLLECTIONS] = {"erzbischof", "schmiedefuerst", "admiral", "schrottbaron", "uhrwerkmonarch", "hueter", "reaktorkoloss"};
+constexpr std::string_view COLLECTIONS[RELIC_COLLECTIONS] = {"erzbischof", "schmiedefuerst", "admiral", "schrottbaron", "uhrwerkmonarch", "hueter", "reaktorkoloss", "finsternis"};
 constexpr const char* CLASSES[RELIC_CLASSES] = {"bollwerk", "feldscher", "klinge", "schuetze"};
 
 struct RelicColours {
@@ -34,14 +34,16 @@ constexpr RelicColours COLOURS[RELIC_COLLECTIONS] = {
     {{0.14f, 0.12f, 0.11f}, {0.37f, 0.11f, 0.09f}, {0.18f, 0.13f, 0.09f}, {0.36f, 0.28f, 0.22f}, {0.64f, 0.45f, 0.23f}, {1.00f, 0.62f, 0.22f}},
     {{0.74f, 0.70f, 0.64f}, {0.25f, 0.17f, 0.35f}, {0.13f, 0.11f, 0.13f}, {0.76f, 0.72f, 0.66f}, {0.78f, 0.58f, 0.27f}, {0.66f, 0.50f, 1.00f}},
     {{0.18f, 0.24f, 0.10f}, {0.29f, 0.37f, 0.09f}, {0.25f, 0.18f, 0.12f}, {0.46f, 0.32f, 0.21f}, {0.64f, 0.40f, 0.22f}, {1.00f, 0.66f, 0.25f}},
-    {{0.15f, 0.13f, 0.13f}, {0.20f, 0.16f, 0.14f}, {0.15f, 0.13f, 0.12f}, {0.26f, 0.25f, 0.26f}, {0.66f, 0.44f, 0.23f}, {0.20f, 0.90f, 0.86f}}};
+    {{0.15f, 0.13f, 0.13f}, {0.20f, 0.16f, 0.14f}, {0.15f, 0.13f, 0.12f}, {0.26f, 0.25f, 0.26f}, {0.66f, 0.44f, 0.23f}, {0.20f, 0.90f, 0.86f}},
+    {{0.24f, 0.05f, 0.09f}, {0.42f, 0.05f, 0.09f}, {0.16f, 0.13f, 0.15f}, {0.34f, 0.31f, 0.36f}, {0.86f, 0.55f, 0.36f}, {0.64f, 0.10f, 0.05f}}};
 constexpr Vec3 MEDIC_CREAM{0.72f, 0.66f, 0.55f};
-enum Collection { ARCHBISHOP, FORGE_LORD, ADMIRAL, SCRAP_BARON, CLOCK_MONARCH, WARDEN, REACTOR };
+enum Collection { ARCHBISHOP, FORGE_LORD, ADMIRAL, SCRAP_BARON, CLOCK_MONARCH, WARDEN, REACTOR, ECLIPSE };
 
 constexpr uint8_t HEADGEAR[RELIC_COLLECTIONS][RELIC_CLASSES] = {
     {IT_DOME_HELM, IT_HOOD, IT_HOOD, IT_GUNNER_HAT},   {IT_DOME_HELM, IT_GOGGLES, IT_HOOD, IT_GOGGLES},      {IT_DOME_HELM, IT_GUNNER_HAT, IT_HOOD, IT_GUNNER_HAT},
     {IT_DOME_HELM, IT_GOGGLES, IT_HOOD, IT_GOGGLES},   {IT_DOME_HELM, IT_HOOD, IT_HOOD, IT_GOGGLES},         {IT_DOME_HELM, IT_HOOD, IT_HOOD, IT_HOOD},
-    {IT_DOME_HELM, IT_GOGGLES, IT_DOME_HELM, IT_GOGGLES}};
+    {IT_DOME_HELM, IT_GOGGLES, IT_DOME_HELM, IT_GOGGLES},
+    {IT_VALKYRIE_CIRCLET, IT_VALKYRIE_CIRCLET, IT_VALKYRIE_CIRCLET, IT_VALKYRIE_CIRCLET}};
 constexpr uint8_t MAIN_HANDS[RELIC_CLASSES] = {IT_HAMMER, IT_LANTERN_STAFF, IT_CLEAVER, IT_RIFLE};
 constexpr uint8_t OFF_HANDS[RELIC_CLASSES] = {IT_TOWER_SHIELD, ITEM_NONE, IT_OFF_CLEAVER, ITEM_NONE};
 constexpr uint8_t FIRST_CLASS_PIECE[RELIC_CLASSES] = {IT_BULWARK_COAT, IT_MEDIC_COAT, IT_SHADE_COAT, IT_MARKSMAN_COAT};
@@ -121,6 +123,25 @@ bool parseRelicSet(const std::string& text, int& collection, int& embellishment)
 std::string relicAssetName(const RelicLook& relic, const char* piece) {
     return std::string(COLLECTIONS[relic.collection]) + "_" + CLASSES[relic.cls] + "_" + piece;
 }
+
+int wholeRelicLook(const Appearance& a) {
+    const std::optional<RelicLook> first = relicIn(a, EQ_HEAD);
+    if (!first) return -1;
+    for (const EquipSlot slot : {EQ_SHOULDERS, EQ_TOP, EQ_TROUSERS, EQ_SHOES})
+        if (const std::optional<RelicLook> piece = relicIn(a, slot); !piece || piece->collection != first->collection) return -1;
+    return first->collection;
+}
+
+bool wearsRelicCrown(const Appearance& a) {
+    const std::optional<RelicLook> relic = relicIn(a, EQ_HEAD);
+    return relic && relic->collection == ECLIPSE && feminineSkin(a);
+}
+
+std::string relicOrnamentName(const RelicLook& relic) {
+    return relic.collection == ECLIPSE ? relicAssetName(relic, "ornament") : std::string(COLLECTIONS[relic.collection]) + "_ornament";
+}
+
+std::string relicHeadName(const Appearance& a, const RelicLook& relic) { return relicAssetName(relic, wearsRelicCrown(a) ? "crown" : "head"); }
 
 std::string relicGarmentName(const RelicLook& relic, EquipSlot slot, bool feminine) {
     const char* piece = garmentPiece(slot);

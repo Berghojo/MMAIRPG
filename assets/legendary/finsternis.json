@@ -1,0 +1,94 @@
+{
+  "id": "finsternis",
+  "name": "Finsternis-Kollektion",
+  "boss": "Selten bei jedem Titanen",
+  "map": "ueberall",
+  "colour": [1.0, 0.24, 0.32],
+  "metal": [0.17, 0.15, 0.18],
+  "cloth": [0.22, 0.04, 0.09],
+  "lore": "Kein Titan hat sie getragen und keiner hat sie geschmiedet. Trotzdem liegt sie manchmal in der Asche, wenn einer faellt.",
+  "material": {
+    "id": "sonnenasche",
+    "name": "Sonnenasche",
+    "lore": "Sie ist schwarz, wiegt nichts und ist seit Jahrhunderten noch warm."
+  },
+  "sets": [
+    {
+      "class": "schuetze",
+      "id": "eclipse_marksman",
+      "name": "Sonnenloescher",
+      "lore": "Er zielt nicht auf das Licht. Er zielt auf das, was es wirft.",
+      "visual": "Hinter dem Ruecken brennt der Rand einer schwarzen Sonne, duennes Licht bricht in langen Strahlen hervor und dunkler Dunst kriecht um die Fuesse.",
+      "pieces": {
+        "head": {"name": "Kranz des letzten Schusses"},
+        "shoulders": {"name": "Strahlenschultern"},
+        "top": {"name": "Harnisch der Daemmerung mit Handschuhen"},
+        "legs": {"name": "Schattenlaeufer-Beinzeug"},
+        "feet": {"name": "Aschestiefel"}
+      },
+      "weapon": {
+        "id": "sunpiercer_rifle",
+        "name": "Sonnenstecher",
+        "lore": "Jeder Schuss nimmt dem Tag eine Sekunde."
+      }
+    },
+    {
+      "class": "bollwerk",
+      "id": "eclipse_sovereign",
+      "name": "Schwarze Sonne",
+      "lore": "Wer hinter ihm steht, hat es warm. Wer vor ihm steht, sieht kein Morgen.",
+      "visual": "Hinter dem Ruecken brennt der Rand einer schwarzen Sonne, duennes Licht bricht in langen Strahlen hervor und dunkler Dunst kriecht um die Fuesse.",
+      "pieces": {
+        "head": {"name": "Krone der schwarzen Sonne"},
+        "shoulders": {"name": "Strahlenwall-Schultern"},
+        "top": {"name": "Harnisch der schwarzen Sonne mit Panzerfaeusten"},
+        "legs": {"name": "Glutnaht-Beinschienen"},
+        "feet": {"name": "Kraterstiefel"}
+      },
+      "weapon": {
+        "id": "sunfall_hammer",
+        "name": "Sonnensturz",
+        "offhand": "Letztes Licht",
+        "lore": "Er faellt nur einmal. Danach ist es dunkel."
+      }
+    },
+    {
+      "class": "feldscher",
+      "id": "eclipse_mourner",
+      "name": "Lichttrauer",
+      "lore": "Sie haelt die Toten fest, bis die Sonne wieder aufgeht.",
+      "visual": "Hinter dem Ruecken brennt der Rand einer schwarzen Sonne, duennes Licht bricht in langen Strahlen hervor und dunkler Dunst kriecht um die Fuesse.",
+      "pieces": {
+        "head": {"name": "Kranz der Lichttrauer"},
+        "shoulders": {"name": "Trauerstrahlen"},
+        "top": {"name": "Harnisch der Lichttrauer mit Handschuhen"},
+        "legs": {"name": "Beinzeug der Nachtwache"},
+        "feet": {"name": "Stiefel der Nachtwache"}
+      },
+      "weapon": {
+        "id": "black_dawn_staff",
+        "name": "Schwarzes Morgenrot",
+        "lore": "In der Mitte des Rings ist nichts. Genau dort kommt die Heilung her."
+      }
+    },
+    {
+      "class": "klinge",
+      "id": "eclipse_dancer",
+      "name": "Halbschatten",
+      "lore": "Zwischen Licht und Dunkel ist ein Spalt. Mehr Platz braucht die Klinge nicht.",
+      "visual": "Hinter dem Ruecken brennt der Rand einer schwarzen Sonne, duennes Licht bricht in langen Strahlen hervor und dunkler Dunst kriecht um die Fuesse.",
+      "pieces": {
+        "head": {"name": "Halbschattenkrone"},
+        "shoulders": {"name": "Sichelstrahlen"},
+        "top": {"name": "Harnisch des Halbschattens mit Handschuhen"},
+        "legs": {"name": "Beinzeug des Halbschattens"},
+        "feet": {"name": "Sohlen ohne Schatten"}
+      },
+      "weapon": {
+        "id": "twin_corona_blades",
+        "name": "Zwillings-Koronaklingen",
+        "lore": "Eine fuer den Aufgang, eine fuer den Untergang."
+      }
+    }
+  ]
+}

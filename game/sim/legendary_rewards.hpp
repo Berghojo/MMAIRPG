@@ -19,8 +19,9 @@ public:
     std::vector<int> items() const;
     LegendaryLoot roll(const EquipmentState& owned, ClassId cls, ContributionRank rank, int kindsOfHelp, bool fell, mm::Rng& rng) const;
 
-private:
     int pick(const EquipmentState& owned, ClassId cls, mm::Rng& rng) const;
+
+private:
     int collection_;
 };
 
@@ -28,6 +29,8 @@ private:
 class ContributionRewardManager {
 public:
     static LegendaryLoot forEncounter(MapId map, const RewardSummary& help, const EquipmentState& owned, ClassId cls, mm::Rng& rng);
+    /** What any fallen titan may leave on top: a little ash of the rare collection, now and then a piece of it. */
+    static LegendaryLoot rareFind(const RewardSummary& help, const EquipmentState& owned, ClassId cls, mm::Rng& rng);
     /** Materials for one event of the boss's cycle; `share` is the hero's part in it. */
     static LegendaryLoot forEvent(MapId map, uint32_t phases, float share);
     static int kindsOfHelp(const Contribution& help);

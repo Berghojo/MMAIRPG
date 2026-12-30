@@ -73,14 +73,14 @@ struct Proving {
 };
 }  // namespace
 
-TEST("Legendaer: sieben Boss-Sammlungen mit 28 Saetzen, 140 Ruestungsteilen und 28 Waffen sind vollstaendig beschrieben") {
+TEST("Legendaer: acht Sammlungen mit 32 Saetzen, 160 Ruestungsteilen und 32 Waffen sind vollstaendig beschrieben") {
     std::vector<std::string> problems;
     const game::LegendaryCatalog fresh = game::loadLegendaryCatalog(game::resolveAssetDir("legendary"), problems);
     for (const std::string& p : problems) std::cout << "        " << p << "\n";
     CHECK(problems.empty());
-    CHECK_EQ(int(fresh.collections.size()), 7);
-    CHECK_EQ(int(fresh.sets.size()), 28);
-    CHECK_EQ(int(fresh.items.size()), 168);
+    CHECK_EQ(int(fresh.collections.size()), 8);
+    CHECK_EQ(int(fresh.sets.size()), 32);
+    CHECK_EQ(int(fresh.items.size()), 192);
     int armour = 0, weapons = 0;
     std::set<std::string> names, models, materials;
     std::set<int> maps;
@@ -91,18 +91,20 @@ TEST("Legendaer: sieben Boss-Sammlungen mit 28 Saetzen, 140 Ruestungsteilen und 
         CHECK(models.insert(fresh.appearances[size_t(item.appearance)].model).second);
         CHECK((item.cls == ClassId::Bollwerk) == (item.slot == GearSlot::Weapon ? !item.offhand.empty() : item.cls == ClassId::Bollwerk));
     }
-    CHECK_EQ(armour, 140);
-    CHECK_EQ(weapons, 28);
+    CHECK_EQ(armour, 160);
+    CHECK_EQ(weapons, 32);
     for (const game::EquipmentSetDefinition& set : fresh.sets) CHECK(!set.visual.empty());
     for (const game::BossCollection& c : fresh.collections) {
-        CHECK(maps.insert(int(c.map)).second);
         CHECK(materials.insert(c.material).second);
+        if (c.everywhere) continue;
+        CHECK(maps.insert(int(c.map)).second);
         const game::DistrictDef* district = nullptr;
         for (const game::DistrictDef& d : game::districtCatalog().districts)
             if (d.map == c.map) district = &d;
         CHECK(district != nullptr);
         CHECK_EQ(c.boss, district->colossus.name);
     }
+    CHECK_EQ(maps.size(), fresh.collections.size() - 1);
 }
 
 TEST("Legendaer: fehlerhafte Dateien werden mit Pfad abgelehnt") {
@@ -128,7 +130,7 @@ TEST("Legendaer: fehlerhafte Dateien werden mit Pfad abgelehnt") {
     CHECK(!problemsAfter("hueter.json", "aussenbezirk", "nirgendwo").empty());
 }
 
-TEST("Legendaer: jedes der 168 Stuecke laesst sich einzeln erbeuten und zeigen") {
+TEST("Legendaer: jedes der 192 Stuecke laesst sich einzeln erbeuten und zeigen") {
     for (const ClassId cls : {ClassId::Bollwerk, ClassId::Feldscher, ClassId::Klinge, ClassId::Schuetze}) {
         Proving p(cls, false);
         for (const game::ItemDefinition& item : catalog().items) {
@@ -255,6 +257,33 @@ TEST("Legendaer: Beute richtet sich nach dem Einsatz, ist persoenlich und vervol
     CHECK_EQ(game::ContributionRewardManager::forEvent(game::MapId::Innenstadt, game::phaseBit(game::DistrictPhase::Normal), 1).materials, 0);
     for (const game::DistrictPhase phase : {game::DistrictPhase::Escalation, game::DistrictPhase::Encounter, game::DistrictPhase::Aftermath, game::DistrictPhase::Reconstruction})
         CHECK(game::ContributionRewardManager::forEvent(game::MapId::Innenstadt, game::phaseBit(phase), 1).materials > 0);
+}
+
+TEST("Legendaer: die Finsternis faellt selten bei jedem Titanen und nur, wer half, findet sie") {
+    Rng rng(9);
+    const auto rare = [&](game::ContributionRank rank, bool fell) {
+        game::RewardSummary help;
+        help.rank = rank;
+        help.outcome = fell ? game::EncounterOutcome::Won : game::EncounterOutcome::Lost;
+        return game::ContributionRewardManager::rareFind(help, {}, ClassId::Klinge, rng);
+    };
+    const game::LegendaryBalance& balance = catalog().balance;
+    CHECK(balance.rareMaterials > 0 && balance.rareSilver > 0 && balance.rareGold > balance.rareSilver && balance.rareGold < 0.5f);
+    CHECK_EQ(rare(game::ContributionRank::None, true).collection, -1);
+    CHECK_EQ(rare(game::ContributionRank::Gold, false).collection, -1);
+    constexpr int FIGHTS = 2000;
+    int bronze = 0, silver = 0, gold = 0;
+    for (int k = 0; k < FIGHTS; ++k) {
+        bronze += rare(game::ContributionRank::Bronze, true).item != game::NO_ITEM;
+        silver += rare(game::ContributionRank::Silver, true).item != game::NO_ITEM;
+        const game::LegendaryLoot found = rare(game::ContributionRank::Gold, true);
+        CHECK(catalog().collections[size_t(found.collection)].everywhere);
+        CHECK_EQ(found.materials, balance.rareMaterials);
+        gold += found.item != game::NO_ITEM;
+    }
+    CHECK_EQ(bronze, 0);
+    CHECK_NEAR(float(silver) / FIGHTS, balance.rareSilver, 0.03f);
+    CHECK_NEAR(float(gold) / FIGHTS, balance.rareGold, 0.03f);
 }
 
 TEST("Legendaer: Besitz, Material und Gezeigtes ueberstehen Speichern und Laden") {

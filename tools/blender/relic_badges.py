@@ -100,7 +100,18 @@ def sprig_badge(s, near):
     return parts
 
 
-BADGES = {"erzbischof": cross_badge, "schmiedefuerst": wheel_badge, "admiral": anchor_badge, "schrottbaron": wheel_badge, "uhrwerkmonarch": clock_badge, "hueter": sprig_badge, "reaktorkoloss": wheel_badge}
+def sun_badge(s, near):
+    """A black sun: a thin ring with four long and four short rays."""
+    parts = [ring(0.62 * s, 0.50 * s, 0.0, 0.009, 20 if near else 12), lathe([(0, 0), (0.40 * s, 0), (0.34 * s, 0.008), (0, 0.011)], 14 if near else 8)]
+    for k in range(8 if near else 4):
+        a = math.pi * k / 4 if near else math.pi * k / 2
+        reach = (1.30 if k % 4 == 0 else 1.02 if k % 2 == 0 else 0.86) if near else 1.15
+        way = (math.sin(a), math.cos(a))
+        parts.append(leaf_plate((0.60 * s * way[0], 0.60 * s * way[1], 0.004), (reach * s * way[0], reach * s * way[1], 0.004), 0.10 * s, (0, 0, 1), 0.007, 0.2))
+    return parts
+
+
+BADGES = {"finsternis": sun_badge, "erzbischof": cross_badge, "schmiedefuerst": wheel_badge, "admiral": anchor_badge, "schrottbaron": wheel_badge, "uhrwerkmonarch": clock_badge, "hueter": sprig_badge, "reaktorkoloss": wheel_badge}
 
 
 def badge(kind, place, size, lod=0):

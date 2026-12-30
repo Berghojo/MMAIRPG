@@ -9,7 +9,7 @@ constexpr int EFFECT_GRID_U = 32, EFFECT_GRID_V = 8;
 constexpr int EFFECT_VERTICES = EFFECT_GRID_U * EFFECT_GRID_V * 6;
 
 inline const std::string EFFECT_KINDS = R"(
-const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14, MOON = 15, BRUSH = 16, FLARE = 17, ORBIT = 18, ELEMENT = 19, MAGMA = 20, FLAME = 21, ICE_SHEET = 22, STREAM = 23, BLOOD_POOL = 24, HOLY_GROUND = 25, BOLT = 26;
+const int RUNE = 0, CRACK = 1, WAVE = 2, DOME = 3, SLASH = 4, PILLAR = 5, ORB = 6, GEAR = 7, SPIRAL = 8, SMOKE = 9, STAR = 10, STREAK = 11, GHOST = 12, RAYS = 13, CROSS = 14, MOON = 15, BRUSH = 16, FLARE = 17, ORBIT = 18, ELEMENT = 19, MAGMA = 20, FLAME = 21, ICE_SHEET = 22, STREAM = 23, BLOOD_POOL = 24, HOLY_GROUND = 25, BOLT = 26, ECLIPSE = 27;
 const int STORM = 0, FIRE = 1, NATURE = 2, SHADOW = 3, FROST = 4, STEAM = 5, QUAKE = 6, HOLY = 7, BLOOD = 8, RADIANT = 9, TECH = 10, WIND = 11, WATER = 12, CLOSED_RIBBON = 16;
 const float PI2 = 6.2831853;
 )";
@@ -88,7 +88,7 @@ void main() {
     float bow = sin(uv.y * PI2 * 0.5);
     float sway = swayOf(int(span + 0.5)) * bow * height * sin(i_form.w * 17.0);
     offset = up * uv.y * height + normalize(cross(up, toCamera)) * (c.x * size + sway) + vec3(0.0, abs(sway), 0.0);
-  } else if (kind == GEAR) {
+  } else if (kind == GEAR || kind == ECLIPSE) {
     offset = (side * c.x + up * c.y) * size;
     normal = forward;
   } else if (kind == RAYS) {
@@ -164,6 +164,26 @@ float ridged(vec2 p) {
     p = OCTAVE * p + 5.7;
   }
   return sum;
+}
+vec4 blackSun(vec2 c, float seed) {
+  const float LIMB = 0.27;
+  float r = length(c), beyond = r - LIMB, soft = max(fwidth(r), 0.002);
+  vec2 dir = c / max(r, 1e-4);
+  float slow = u_time * 0.07;
+  float reach = 0.16 + 0.75 * pow(fxNoise(dir * 1.7 + seed + slow), 2.0) + 0.12 * fxNoise(dir * 5.0 - slow * 2.0);
+  float fine = ridged(dir * 7.0 + r * 0.9 - slow * 1.4 + seed), hair = ridged(dir * 23.0 + r * 1.6 + slow * 2.2);
+  float ray = pow(clamp(0.35 * fine + 0.95 * fine * hair, 0.0, 1.0), 1.5);
+  float outside = smoothstep(-soft, soft, beyond), away = max(beyond, 0.0), rim = smoothstep(1.0, 0.72, r);
+  float falling = exp(-away / max(reach * 0.42, 0.02));
+  float corona = ray * falling * 3.4 + exp(-away * 24.0) * 0.45;
+  float limb = exp(-pow(beyond / (0.008 + soft), 2.0));
+  float bead = pow(max(dot(dir, vec2(sin(slow * 3.0 + 0.7), cos(slow * 3.0 + 0.7))), 0.0), 90.0);
+  vec3 cool = vec3(0.42, 0.012, 0.018), warm = vec3(1.0, 0.13, 0.035), white = vec3(1.0, 0.66, 0.36);
+  vec3 hue = mix(cool, warm, smoothstep(0.0, 0.55, corona * falling));
+  hue = mix(hue, white, smoothstep(0.7, 1.7, corona * falling + limb * 0.8));
+  vec3 light = hue * corona * outside * 2.1 + white * limb * (0.9 + 3.2 * bead) + warm * bead * exp(-abs(beyond) * 20.0) * 1.1;
+  float cover = max((1.0 - outside) * 0.97, 0.48 * falling * outside);
+  return vec4(light * rim, cover * rim);
 }
 float sceneDistance() { return u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7); }
 float line(float d, float width) {
@@ -685,6 +705,11 @@ void main() {
   if (kind == ICE_SHEET) {
     o_color = frozenGround(c, v_form.y, v_color.a, seed);
     if (o_color.a < 0.004) discard;
+    return;
+  }
+  if (kind == ECLIPSE) {
+    o_color = blackSun(c, seed) * v_color.a * clamp((sceneDistance() - v_z) * 12.0, 0.0, 1.0);
+    if (o_color.a + dot(o_color.rgb, vec3(1.0)) < 0.004) discard;
     return;
   }
   if (kind == FLAME) {

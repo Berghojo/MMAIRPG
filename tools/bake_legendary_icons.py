@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pictures of the 168 legendary items for the equipment window, taken from the real models.
+"""Pictures of the 192 legendary items for the equipment window, taken from the real models.
 Runs `mm_charview --symbol` for every collection, class and slot and packs the tiles in item order
 (collection, class, slot) into assets/legendary/icons.png, COLUMNS per row.
 
@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageFilter
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-COLLECTIONS = ("erzbischof", "schmiedefuerst", "admiral", "schrottbaron", "uhrwerkmonarch", "hueter", "reaktorkoloss")
+COLLECTIONS = ("erzbischof", "schmiedefuerst", "admiral", "schrottbaron", "uhrwerkmonarch", "hueter", "reaktorkoloss", "finsternis")
 FIGURE_OF_CLASS = (1, 2, 3, 0)  # showcase figures in the order of ClassId: Bollwerk, Feldscher, Klinge, Schuetze
 SLOTS = (0, 1, 2, 3, 4, 6)  # EquipSlot per GearSlot
 COLUMNS, TILE, SUPERSAMPLING = 24, 96, 4

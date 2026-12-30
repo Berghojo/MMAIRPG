@@ -11,7 +11,7 @@
 
 namespace game {
 
-constexpr int BOSS_COLLECTIONS = 7;
+constexpr int BOSS_COLLECTIONS = 8;
 /** Classes with legendary sets of their own, in the order of ClassId. The Ronin shares the Schuetze's wardrobe. */
 constexpr int CLASS_COUNT = 4;
 constexpr ClassId wardrobeOf(ClassId cls) { return cls == ClassId::Ronin ? ClassId::Schuetze : cls; }
@@ -55,6 +55,7 @@ struct BossCollection {
     std::string id, name, boss, lore;
     std::string material, materialName, materialLore;
     MapId map = MapId::Innenstadt;
+    bool everywhere = false;  // belongs to no boss: any of them may leave it behind
     mm::Vec3 colour{1, 1, 1}, metal{1, 1, 1}, cloth{1, 1, 1};
 };
 
@@ -66,6 +67,8 @@ struct LootTier {
 struct LegendaryBalance {
     int exchangeArmour = 0, exchangeWeapon = 0, duplicateMaterials = 0;
     LootTier bronze, silver, gold;
+    int rareMaterials = 0;
+    float rareSilver = 0, rareGold = 0;
     int varietyKinds = 0, varietyMaterials = 0;
     float ownClassShare = 1;
     std::array<int, size_t(DistrictPhase::Count)> eventMaterials{};

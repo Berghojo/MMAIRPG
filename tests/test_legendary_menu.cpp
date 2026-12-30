@@ -143,7 +143,7 @@ TEST("Legendenfenster: Felder liegen im Fenster und ueberschneiden sich nicht, a
     }
 }
 
-TEST("Legendenfenster: jedes der 168 Stuecke hat sein Bild im Atlas") {
+TEST("Legendenfenster: jedes der 192 Stuecke hat sein Bild im Atlas") {
     constexpr int COLUMNS = game::CLASS_COUNT * game::GEAR_SLOTS, ROWS = game::BOSS_COLLECTIONS;
     std::ifstream file(game::resolveAssetDir("legendary") + "/icons.png", std::ios::binary);
     std::array<unsigned char, 24> head{};

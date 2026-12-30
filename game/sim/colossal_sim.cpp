@@ -183,6 +183,7 @@ void WorldSim::claimDistrictRewards() {
             notices_.push_back({RewardNotice::Coins, d.colossus.name, reward->coins});
         }
         grantExperience(reward->xp);
+        gainLegendary(ContributionRewardManager::rareFind(*reward, equipment_.state(), actors_[0].cls, rng_));
         gainLegendary(ContributionRewardManager::forEncounter(d.map, *reward, equipment_.state(), actors_[0].cls, rng_));
     }
 }

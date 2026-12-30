@@ -1,4 +1,4 @@
-"""Weapons of the seven world boss collections (docs/concept/legendaer_*.png), five per collection, in the frames of the
+"""Weapons of the legendary collections (docs/concept/legendaer_*.png), five per collection, in the frames of the
 standard weapons (grip axis at y = -0.06 along +Z, edge towards -Y, shields facing +X).
 Writes assets/models/weapons/<collection>_<rifle|steam_hammer|tower_shield|lantern_staff|cleaver>.mmm; no .blend is kept.
 MM_PIECES=admiral_cleaver,... limits it, MM_SHARE=1/3 builds every third piece."""
@@ -28,12 +28,12 @@ PLAIN_STOCK = [(0.012, -0.024), (-0.10, -0.022), (-0.34, 0.004), (-0.36, -0.140)
 SWEPT_STOCK = [(0.012, -0.022), (-0.10, -0.018), (-0.24, -0.002), (-0.37, 0.030), (-0.345, -0.060), (-0.375, -0.150), (-0.26, -0.120), (-0.14, -0.082), (-0.080, -0.118), (-0.030, -0.112), (-0.018, -0.070), (0.012, -0.05)]
 CURLED_STOCK = [(0.012, -0.022), (-0.10, -0.020), (-0.22, -0.012), (-0.34, 0.020), (-0.385, -0.030), (-0.375, -0.110), (-0.330, -0.150), (-0.315, -0.105), (-0.24, -0.090), (-0.15, -0.080), (-0.085, -0.124), (-0.034, -0.112), (-0.018, -0.070), (0.012, -0.05)]
 SKELETON_STOCK = [(0.012, -0.022), (-0.10, -0.024), (-0.36, -0.006), (-0.38, -0.150), (-0.345, -0.150), (-0.325, -0.045), (-0.16, -0.062), (-0.085, -0.126), (-0.034, -0.112), (-0.018, -0.070), (0.012, -0.05)]
-STOCKS = {"erzbischof": SWEPT_STOCK, "schmiedefuerst": PLAIN_STOCK, "admiral": CURLED_STOCK, "schrottbaron": SKELETON_STOCK, "uhrwerkmonarch": SWEPT_STOCK, "hueter": CURLED_STOCK, "reaktorkoloss": SKELETON_STOCK}
-GLASS = {"erzbischof": [(0, 0.20), (0.030, 0.20), (0.042, 0.30), (0.030, 0.40), (0.042, 0.50), (0.030, 0.58), (0, 0.58)], "schmiedefuerst": [(0, 0.20), (0.046, 0.20), (0.050, 0.24), (0.050, 0.44), (0.046, 0.48), (0, 0.48)],
+STOCKS = {"finsternis": SWEPT_STOCK, "erzbischof": SWEPT_STOCK, "schmiedefuerst": PLAIN_STOCK, "admiral": CURLED_STOCK, "schrottbaron": SKELETON_STOCK, "uhrwerkmonarch": SWEPT_STOCK, "hueter": CURLED_STOCK, "reaktorkoloss": SKELETON_STOCK}
+GLASS = {"finsternis": [(0, 0.20), (0.034, 0.20), (0.046, 0.26), (0.026, 0.38), (0.040, 0.50), (0.026, 0.60), (0, 0.60)], "erzbischof": [(0, 0.20), (0.030, 0.20), (0.042, 0.30), (0.030, 0.40), (0.042, 0.50), (0.030, 0.58), (0, 0.58)], "schmiedefuerst": [(0, 0.20), (0.046, 0.20), (0.050, 0.24), (0.050, 0.44), (0.046, 0.48), (0, 0.48)],
          "admiral": [(0, 0.20), (0.030, 0.20), (0.036, 0.26), (0.036, 0.56), (0.030, 0.60), (0, 0.60)], "schrottbaron": [(0, 0.22), (0.052, 0.22), (0.058, 0.27), (0.058, 0.38), (0.040, 0.44), (0, 0.44)],
          "uhrwerkmonarch": [(0, 0.20), (0.044, 0.20), (0.046, 0.24), (0.020, 0.36), (0.046, 0.50), (0.044, 0.54), (0, 0.54)], "hueter": [(0, 0.20), (0.028, 0.20), (0.050, 0.30), (0.054, 0.38), (0.040, 0.50), (0.026, 0.56), (0, 0.56)],
          "reaktorkoloss": [(0, 0.20), (0.050, 0.20), (0.054, 0.23), (0.054, 0.55), (0.050, 0.58), (0, 0.58)]}
-CAGE = {"erzbischof": 4, "schmiedefuerst": 6, "admiral": 3, "schrottbaron": 3, "uhrwerkmonarch": 4, "hueter": 0, "reaktorkoloss": 0}
+CAGE = {"finsternis": 5, "erzbischof": 4, "schmiedefuerst": 6, "admiral": 3, "schrottbaron": 3, "uhrwerkmonarch": 4, "hueter": 0, "reaktorkoloss": 0}
 
 
 def rifle(model, theme, d):
@@ -121,7 +121,18 @@ def critical_coil(model, trim, d):
         gauge(model, "pressure", (-0.031, 0.022, 0.16), (-1, 0, 0), 0.024, 2.0, d["fine"], d["near"])
 
 
-RIFLE_PARTS = {"erzbischof": soulpiercer, "schmiedefuerst": embercoil, "admiral": horizon, "schrottbaron": junkstorm, "uhrwerkmonarch": secondhand, "hueter": rootcoil, "reaktorkoloss": critical_coil}
+def sunpiercer(model, trim, d):
+    trim.append(lathe([(0.018, 1.02), (0.034, 1.04), (0.034, 1.07), (0.022, 1.09), (0.030, 1.14), (0.018, 1.15)], d["fine"], along(0, BORE)))
+    if d["mid"]:
+        for k in range(5):
+            a = math.pi / 2 + 2 * math.pi * k / 5
+            c, s = math.cos(a), math.sin(a)
+            trim.append(leaf_plate((0.028 * c, BORE + 0.028 * s, 1.06), (0.058 * c, BORE + 0.058 * s, 1.24), 0.012, (c, s, 0), 0.007, 0.3))
+        trim += [feather((0.62 + 0.10 * k, 0.038), 0.62, 0.105 - 0.015 * k, 0.016, 0.0, 0.006) for k in range(3)]
+        model.add("ember_line", "GLOW", both_sides(lambda s: sweep(0.0034, [(s * 0.0305, 0.004, 0.02), (s * 0.0312, 0.016, 0.09), (s * 0.0305, 0.002, 0.17)], 4)))
+
+
+RIFLE_PARTS = {"finsternis": sunpiercer, "erzbischof": soulpiercer, "schmiedefuerst": embercoil, "admiral": horizon, "schrottbaron": junkstorm, "uhrwerkmonarch": secondhand, "hueter": rootcoil, "reaktorkoloss": critical_coil}
 
 
 # ---- hammers
@@ -231,7 +242,21 @@ def corebreaker(model, trim, d):
         trim += side
 
 
-HAMMER_HEADS = {"erzbischof": absolution, "schmiedefuerst": pistonbreaker, "admiral": anchorfall, "schrottbaron": gearcrusher, "uhrwerkmonarch": pendulum, "hueter": wildroot, "reaktorkoloss": corebreaker}
+def sunfall(model, trim, d):
+    """A black sun on a haft: two striking faces and a crown of rays round the burning edge."""
+    disc = frame((0, GRIP_Y, HEAD_Z + 0.02), (1, 0, 0))
+    n = d["round"] + 4
+    model.add("sun", "METAL", lathe([(0, -0.050), (0.108, -0.050), (0.132, -0.026), (0.132, 0.026), (0.108, 0.050), (0, 0.050)], n, disc))
+    model.add("corona", "GLOW", [ring(0.092, 0.076, s * 0.052 - 0.004, s * 0.052 + 0.004, n, disc) for s in (1, -1)])
+    model.add("faces", "METAL", [lathe([(0, 0), (0.070, 0), (0.092, 0.030), (0.092, 0.075), (0.074, 0.092), (0, 0.092)], 8, frame((0, GRIP_Y + s * 0.118, HEAD_Z + 0.02), (0, s, 0))) for s in (1, -1)])
+    trim += [ring(0.098, 0.060, 0.030, 0.048, 8, frame((0, GRIP_Y + s * 0.118, HEAD_Z + 0.02), (0, s, 0))) for s in (1, -1)]
+    if d["mid"]:
+        rays = [-1.05, -0.70, -0.35, 0.0, 0.35, 0.70, 1.05]
+        trim += [feather((HEAD_Z + 0.02 + 0.124 * math.cos(a), GRIP_Y + 0.124 * math.sin(a)), a, 0.135 if k % 2 else 0.090, 0.017, 0.0, 0.010) for k, a in enumerate(rays) if abs(a) < 0.9]
+        side_badges("finsternis", trim, d, 0.052, 0.040, z=HEAD_Z + 0.02)
+
+
+HAMMER_HEADS = {"finsternis": sunfall, "erzbischof": absolution, "schmiedefuerst": pistonbreaker, "admiral": anchorfall, "schrottbaron": gearcrusher, "uhrwerkmonarch": pendulum, "hueter": wildroot, "reaktorkoloss": corebreaker}
 
 
 # ---- shields: border (z, y) at angle a from the top, bulge and face
@@ -255,12 +280,14 @@ def outline(theme, a):
         return 0.405 * s, 0.405 * c - 0.12 * max(-c, 0.0) ** 12 + 0.07 * max(c, 0.0) ** 16
     if theme == "hueter":
         return 0.330 * power(s, 0.85) * (1.0 + 0.05 * math.cos(6 * a)), (0.420 if c > 0 else 0.640) * c
+    if theme == "finsternis":
+        return 0.330 * power(s, 0.80) * (1.0 - 0.35 * max(-c, 0.0) ** 1.8), 0.430 * c + 0.10 * max(c, 0.0) ** 12 if c > 0 else 0.680 * c
     corner = 0.400 / max(abs(math.cos((a + math.pi / 6) % (math.pi / 3) - math.pi / 6)), 0.5)
     return 0.86 * corner * s, 1.12 * corner * c
 
 
-BULGE = {"erzbischof": 0.065, "schmiedefuerst": 0.050, "admiral": 0.080, "schrottbaron": 0.045, "uhrwerkmonarch": 0.075, "hueter": 0.085, "reaktorkoloss": 0.055}
-BOARD = {"erzbischof": "CLOTH", "schmiedefuerst": "METAL", "admiral": "CLOTH", "schrottbaron": "METAL", "uhrwerkmonarch": "METAL", "hueter": "LEATHER", "reaktorkoloss": "METAL"}
+BULGE = {"finsternis": 0.070, "erzbischof": 0.065, "schmiedefuerst": 0.050, "admiral": 0.080, "schrottbaron": 0.045, "uhrwerkmonarch": 0.075, "hueter": 0.085, "reaktorkoloss": 0.055}
+BOARD = {"finsternis": "METAL", "erzbischof": "CLOTH", "schmiedefuerst": "METAL", "admiral": "CLOTH", "schrottbaron": "METAL", "uhrwerkmonarch": "METAL", "hueter": "LEATHER", "reaktorkoloss": "METAL"}
 
 
 def face_point(theme, a, r, lift=0.0):
@@ -398,7 +425,24 @@ def reactor_shield(model, trim, d, count):
         trim += [box((0, 0, 0.030), (0.110, 0.010, 0.008), 0.0, 1, middle("reaktorkoloss", -0.004) @ turn(math.pi / 3 * k)) for k in range(3)]
 
 
-SHIELD_FACES = {"erzbischof": sanctum, "schmiedefuerst": furnace_bulwark, "admiral": tidewall, "schrottbaron": salvaged_fortress, "uhrwerkmonarch": epoch, "hueter": copperbark, "reaktorkoloss": reactor_shield}
+def last_light(model, trim, d, count):
+    disc = middle("finsternis", -0.010)
+    model.add("corona", "GLOW", tube(0.148, 0.0, 0.010, d["round"] + 4, 0.0, disc))
+    model.add("sun", "METAL", lathe([(0, 0.004), (0.122, 0.004), (0.116, 0.024), (0.060, 0.040), (0, 0.044)], d["round"] + 4, disc))
+    trim.append(ring(0.166, 0.147, -0.004, 0.020, d["round"] + 4, disc))
+    rays = 8 if d["mid"] else 4
+    for k in range(rays):
+        a = 2 * math.pi * k / rays
+        reach = 0.90 if k % (rays // 4) == 0 else 0.70
+        z, y = outline("finsternis", a)
+        start = 0.172 / math.hypot(z, y)
+        trim.append(leaf_plate(face_point("finsternis", a, start, 0.012), face_point("finsternis", a, reach, 0.016), 0.024, (1, 0, 0), 0.012, 0.2))
+    if d["mid"]:
+        trim.append(sweep(0.009, face_ring("finsternis", 0.86, count, 0.004), 5, closed=True))
+        model.add("embers", "GLOW", [sweep(0.0055, [face_point("finsternis", a, r, 0.007) for r in (0.46, 0.62, 0.80)], 4) for a in (math.pi / 8 + math.pi / 4 * k for k in range(8))])
+
+
+SHIELD_FACES = {"finsternis": last_light, "erzbischof": sanctum, "schmiedefuerst": furnace_bulwark, "admiral": tidewall, "schrottbaron": salvaged_fortress, "uhrwerkmonarch": epoch, "hueter": copperbark, "reaktorkoloss": reactor_shield}
 
 
 # ---- staffs
@@ -499,12 +543,29 @@ def condenser(model, trim, d):
         gauge(model, "pressure", (0, GRIP_Y - 0.021, 0.70), (0, -1, 0), 0.030, 2.0, d["fine"], d["near"])
 
 
-STAFF_HEADS = {"erzbischof": redeemer, "schmiedefuerst": cooling_rod, "admiral": compass, "schrottbaron": life_engine, "uhrwerkmonarch": returning_hour, "hueter": evergrowth, "reaktorkoloss": condenser}
+def black_dawn(model, trim, d):
+    """A black sun floating in an open ring of rays."""
+    disc = frame((0, GRIP_Y, 1.10), (1, 0, 0))
+    n = d["round"] + 6
+    trim += [ring(0.150, 0.134, -0.009, 0.009, n, disc), lathe([(0, 0.84), (0.026, 0.84), (0.040, 0.90), (0.024, 0.962), (0, 0.962)], d["round"], along())]
+    model.add("corona", "GLOW", ring(0.094, 0.078, -0.007, 0.007, n, disc))
+    model.add("sun", "METAL", lathe([(0, -0.024), (0.050, -0.018), (0.078, -0.004), (0.078, 0.004), (0.050, 0.018), (0, 0.024)], n, disc))
+    rays = 10 if d["mid"] else 4
+    for k in range(rays):
+        a = -2.2 + 4.4 * k / (rays - 1)
+        trim.append(feather((1.10 + 0.142 * math.cos(a), GRIP_Y + 0.142 * math.sin(a)), a, 0.130 if k % 2 else 0.080, 0.016, 0.0, 0.008))
+    if d["mid"]:
+        trim += [sweep(0.0055, [(0, GRIP_Y + 0.090 * math.sin(a), 1.10 + 0.090 * math.cos(a)), (0, GRIP_Y + 0.140 * math.sin(a), 1.10 + 0.140 * math.cos(a))], 5) for a in (0.9, -0.9, 2.3, -2.3)]
+        model.add("shaft_embers", "GLOW", [collar(0.0195, z, 0.010, d["fine"]) for z in (0.56, 0.62, 0.68)])
+
+
+STAFF_HEADS = {"finsternis": black_dawn, "erzbischof": redeemer, "schmiedefuerst": cooling_rod, "admiral": compass, "schrottbaron": life_engine, "uhrwerkmonarch": returning_hour, "hueter": evergrowth, "reaktorkoloss": condenser}
 
 
 # ---- blades: edge from guard to tip, back from tip to guard
 
 BLADES = {
+    "finsternis": ([(0.07, -0.086), (0.18, -0.106), (0.34, -0.126), (0.50, -0.128), (0.66, -0.100), (0.80, -0.044), (0.92, 0.046)], [(0.74, 0.006), (0.56, -0.040), (0.38, -0.054), (0.20, -0.046), (0.07, -0.034)]),
     "erzbischof": ([(0.07, -0.086), (0.18, -0.094), (0.34, -0.104), (0.50, -0.112), (0.66, -0.096), (0.86, -0.030)], [(0.70, -0.024), (0.50, -0.034), (0.30, -0.032), (0.07, -0.034)]),
     "schmiedefuerst": ([(0.07, -0.090), (0.20, -0.118), (0.38, -0.140), (0.56, -0.156), (0.70, -0.146), (0.77, -0.060)], [(0.66, -0.040), (0.48, -0.048), (0.28, -0.038), (0.07, -0.034)]),
     "admiral": ([(0.07, -0.084), (0.20, -0.112), (0.38, -0.130), (0.56, -0.116), (0.72, -0.066), (0.86, 0.030)], [(0.72, -0.004), (0.54, -0.056), (0.36, -0.066), (0.20, -0.052), (0.07, -0.034)]),
@@ -514,7 +575,7 @@ BLADES = {
     "reaktorkoloss": ([(0.07, -0.096), (0.22, -0.128), (0.30, -0.112), (0.46, -0.134), (0.54, -0.118), (0.80, -0.070)], [(0.60, -0.026), (0.40, -0.020), (0.30, -0.036), (0.07, -0.034)]),
 }
 ANGULAR = ("schrottbaron", "reaktorkoloss", "uhrwerkmonarch")
-GLOWING_EDGE = ("schmiedefuerst", "reaktorkoloss", "erzbischof", "uhrwerkmonarch")
+GLOWING_EDGE = ("finsternis", "schmiedefuerst", "reaktorkoloss", "erzbischof", "uhrwerkmonarch")
 
 
 def cleaver(model, theme, d):
@@ -584,7 +645,12 @@ def fusion_hilt(model, trim, d):
         model.add("line", "GLOW", sweep(0.0045, [(0.0, GRIP_Y - 0.018, 0.062), (0.0, GRIP_Y - 0.052, 0.030), (0.0, GRIP_Y - 0.050, -0.050), (0.0, GRIP_Y - 0.012, -0.090)], 5))
 
 
-HILTS = {"erzbischof": penance_hilt, "schmiedefuerst": crucible_hilt, "admiral": cutlass_hilt, "schrottbaron": cogfang_hilt, "uhrwerkmonarch": meridian_hilt, "hueter": briar_hilt, "reaktorkoloss": fusion_hilt}
+def corona_hilt(model, trim, d):
+    trim += [feather((0.060, GRIP_Y - 0.014), -1.25, 0.100, 0.015, 0.0, 0.009), feather((0.060, GRIP_Y + 0.014), 1.25, 0.075, 0.014, 0.0, 0.009)]
+    trim += flat_badges("finsternis", d, 0.150, -0.066, 0.024)
+
+
+HILTS = {"finsternis": corona_hilt, "erzbischof": penance_hilt, "schmiedefuerst": crucible_hilt, "admiral": cutlass_hilt, "schrottbaron": cogfang_hilt, "uhrwerkmonarch": meridian_hilt, "hueter": briar_hilt, "reaktorkoloss": fusion_hilt}
 
 KINDS = {"rifle": rifle, "steam_hammer": hammer, "tower_shield": shield, "lantern_staff": staff, "cleaver": cleaver}
 

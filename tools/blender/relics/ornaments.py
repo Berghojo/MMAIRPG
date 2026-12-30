@@ -15,7 +15,7 @@ import bpy  # noqa: F401 (makes mathutils importable)
 
 from mm_export import export
 from mm_kit import Model, box, closed_volume_report, frame, lathe, new_scene, ring, sweep, tube
-from relic_badges import badge, cog, facing, horn, leaf_plate
+from relic_badges import badge, cog, facing, flat, horn, leaf_plate
 
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "assets", "models", "relics")
 ROUND = (32, 20, 10)
@@ -141,7 +141,119 @@ def coolant_tanks(model, lod):
         model.vent("valve", (0, 0.265, -0.150), (0, 1, -0.4), 0.06)
 
 
-ORNAMENTS = {"erzbischof": halo, "schmiedefuerst": chimneys, "admiral": helmsman, "schrottbaron": scrap_engine, "uhrwerkmonarch": armillary, "hueter": lanterns, "reaktorkoloss": coolant_tanks}
+def crescent_plate(centre, radius, thickest, thinnest, half_thick, count, turned=0.0):
+    """A flat moon round `centre` in the XY plane: thickest below, thin above."""
+    outer, inner = [], []
+    for k in range(count + 1):
+        a = -2.75 + 5.5 * k / count
+        wide = thinnest + (thickest - thinnest) * (0.5 + 0.5 * math.cos(a)) ** 1.5
+        s, c = math.sin(a + turned), -math.cos(a + turned)
+        outer.append((centre[0] + (radius + wide * 0.35) * s, centre[1] + (radius + wide * 0.35) * c))
+        inner.append((centre[0] + (radius - wide * 0.65) * s, centre[1] + (radius - wide * 0.65) * c))
+    piece = flat(outer + inner[::-1], half_thick)
+    for v in piece.verts:
+        v.co.z += centre[2]
+    return piece
+
+
+def eclipse_wings(model, lod):
+    """A black moon behind the shoulders with a burning edge, and long rays fanned out on both sides that slowly breathe."""
+    centre = (0, 0.300, -0.170)
+    count = (40, 20, 10)[lod]
+    model.add("moon", "METAL", crescent_plate(centre, 0.170, 0.075, 0.018, 0.006, count))
+    n = ROUND[lod]
+    model.add("corona", "GLOW", ring(0.150, 0.138, 0.007, 0.012, n, frame(centre, BACK)))
+    model.add("corona_front", "GLOW", ring(0.196, 0.189, -0.003, 0.003, n, frame(centre, BACK)))
+    teeth = 16 if lod == 0 else 8
+    small = [leaf_plate((centre[0] + 0.196 * math.sin(a), centre[1] + 0.196 * math.cos(a), centre[2]), (centre[0] + r * math.sin(a), centre[1] + r * math.cos(a), centre[2]), 0.010, (0, 0, -1), 0.005, 0.2)
+             for a, r in ((2 * math.pi * k / teeth, 0.245 if k % 2 else 0.225) for k in range(teeth))]
+    model.add("teeth", "TRIM", small, motion="spin", pivot=centre, axis=(0, 0, 1), amount=0.03)
+    for name, s in (("l", 1), ("r", -1)):
+        blades, embers = [], []
+        for k, (lean, long) in enumerate(((0.95, 0.36), (0.66, 0.43), (0.36, 0.45), (0.05, 0.40), (-0.26, 0.31))):
+            if lod == 2 and k % 2:
+                continue
+            way = (s * math.cos(lean), math.sin(lean))
+            root = (centre[0] + way[0] * 0.150, centre[1] + way[1] * 0.150, centre[2] - 0.008 - 0.004 * k)
+            tip = (centre[0] + way[0] * (0.150 + long), centre[1] + way[1] * (0.150 + long), root[2] - 0.075)
+            blades.append(leaf_plate(root, tip, 0.026, (0, 0, -1), 0.007, 0.30))
+            if lod < 2:
+                at = lambda t: tuple(a + (b - a) * t for a, b in zip(root, tip))
+                embers += [sweep(0.0032, [(x, y, z + side * 0.005) for x, y, z in (at(0.12), at(0.45), at(0.78))], 4) for side in (-1, 1)]
+        model.add(f"rays_{name}", "METAL", blades, motion="needle", pivot=centre, axis=(0, 0, 1), amount=0.05 * s)
+        if embers:
+            model.add(f"ray_embers_{name}", "GLOW", embers, motion="needle", pivot=centre, axis=(0, 0, 1), amount=0.05 * s)
+    if lod < 2:
+        model.add("mount", "TRIM", [box((0, 0.200, -0.135), (0.020, 0.040, 0.034)), box((0, 0.160, -0.108), (0.070, 0.013, 0.010))])
+
+
+def black_sun(model, lod, radius=0.110):
+    """The burning ring all Finsternis ornaments share, at the place where the light show sets its fire."""
+    centre, n = (0, 0.300, -0.170), ROUND[lod]
+    model.add("disc", "METAL", ring(radius, radius * 0.55, -0.006, 0.006, n, frame(centre, BACK)))
+    model.add("corona", "GLOW", [ring(radius * 0.86, radius * 0.76, 0.006, 0.010, n, frame(centre, BACK)), ring(radius * 1.06, radius, -0.003, 0.003, n, frame(centre, BACK))])
+    if lod < 2:
+        model.add("mount", "TRIM", [box((0, 0.200, -0.135), (0.018, 0.036, 0.034)), box((0, 0.160, -0.108), (0.060, 0.012, 0.010))])
+    return centre
+
+
+def way_from(centre, angle, reach, back=0.0):
+    return (centre[0] + reach * math.sin(angle), centre[1] + reach * math.cos(angle), centre[2] - back)
+
+
+def half_sun(model, lod):
+    """The hunter's: a sun rising behind the left shoulder only, its rays swept back out of the way of the rifle."""
+    centre = black_sun(model, lod)
+    blades, embers = [], []
+    for k, (angle, long) in enumerate(((0.20, 0.26), (0.52, 0.36), (0.84, 0.44), (1.16, 0.46), (1.48, 0.38), (1.80, 0.27))):
+        if lod == 2 and k % 2:
+            continue
+        root, tip = way_from(centre, angle, 0.118, 0.006), way_from(centre, angle, 0.118 + long * 0.85, 0.150 + 0.10 * long)
+        blades.append(leaf_plate(root, tip, 0.024, (0, 0, -1), 0.007, 0.35))
+        if lod < 2:
+            embers.append(sweep(0.0032, [tuple(a + (b - a) * t + (0, 0, -0.006)[i] for i, (a, b) in enumerate(zip(root, tip))) for t in (0.12, 0.45, 0.76)], 4))
+    model.add("rays", "METAL", blades, motion="needle", pivot=centre, axis=(0, 0, 1), amount=0.04)
+    if embers:
+        model.add("ray_embers", "GLOW", embers, motion="needle", pivot=centre, axis=(0, 0, 1), amount=0.04)
+
+
+def mourning_halo(model, lod):
+    """The mourner's: two great thin rings behind head and shoulders that turn against each other, set with fine rays."""
+    centre = black_sun(model, lod, 0.085)
+    n = (48, 28, 14)[lod]
+    rays = 18 if lod == 0 else 12 if lod == 1 else 6
+    model.add("halo", "TRIM", [ring(0.300, 0.288, -0.004, 0.004, n, frame(centre, BACK))]
+              + [leaf_plate(way_from(centre, a, 0.294), way_from(centre, a, 0.40 if k % 3 == 0 else 0.345), 0.009, (0, 0, -1), 0.005, 0.2) for k, a in ((k, 2 * math.pi * k / rays) for k in range(rays))],
+              motion="spin", pivot=centre, axis=(0, 0, 1), amount=0.05)
+    model.add("inner_halo", "METAL", [ring(0.232, 0.212, 0.008, 0.014, n, frame(centre, BACK))]
+              + [leaf_plate(way_from(centre, a, 0.224, 0.011), way_from(centre, a, 0.120, 0.011), 0.013, (0, 0, -1), 0.005, 0.2) for a in (2 * math.pi * k / 6 for k in range(6))],
+              motion="spin", pivot=centre, axis=(0, 0, 1), amount=-0.08)
+    model.add("halo_fire", "GLOW", ring(0.286, 0.281, -0.003, 0.003, n, frame(centre, BACK)))
+
+
+def crossed_crescents(model, lod):
+    """The shadow's: two sickle blades crossed behind the shoulders, points up and outwards."""
+    centre = black_sun(model, lod, 0.080)
+    count = (22, 11, 6)[lod]
+    for name, s in (("l", 1), ("r", -1)):
+        outer, inner, edge = [], [], []
+        for k in range(count + 1):
+            t = k / count
+            a = -0.55 + 1.95 * t
+            wide = 0.052 * math.sin(math.pi * min(t * 0.92 + 0.08, 1.0)) ** 0.8
+            middle = (s * (0.36 * math.cos(a) - 0.20), 0.30 + 0.40 * math.sin(a) - 0.02)
+            out = (s * math.cos(a), math.sin(a))
+            outer.append((middle[0] + out[0] * wide, middle[1] + out[1] * wide))
+            inner.append((middle[0] - out[0] * wide * 0.45, middle[1] - out[1] * wide * 0.45))
+            edge.append((outer[-1][0], outer[-1][1], centre[2] - 0.012 * (1 if s > 0 else 2)))
+        blade = flat(outer + inner[::-1], 0.0055)
+        for v in blade.verts:
+            v.co.z += centre[2] - 0.012 * (1 if s > 0 else 2)
+        model.add(f"sickle_{name}", "METAL", blade, motion="needle", pivot=centre, axis=(0, 0, 1), amount=0.05 * s)
+        model.add(f"sickle_edge_{name}", "GLOW", sweep(0.0036, edge[1:-1], 5 if lod < 2 else 3), motion="needle", pivot=centre, axis=(0, 0, 1), amount=0.05 * s)
+
+
+ORNAMENTS = {"finsternis_bollwerk": eclipse_wings, "finsternis_schuetze": half_sun, "finsternis_feldscher": mourning_halo, "finsternis_klinge": crossed_crescents, "erzbischof": halo, "schmiedefuerst": chimneys, "admiral": helmsman, "schrottbaron": scrap_engine, "uhrwerkmonarch": armillary, "hueter": lanterns, "reaktorkoloss": coolant_tanks}
 
 
 def finials(theme):

@@ -518,7 +518,7 @@ Punkte gibt es je Stufe. **K** oeffnet die Werkstatt mit Vorschau an einer Uebun
 `assets/abilities/*.json`, Aufbau und Werkzeuge in `docs/FAEHIGKEITEN.md`.
 
 **Legendäres Aussehen:** Jeder der sieben Weltbosse lässt eine eigene Sammlung fallen: je Klasse ein Set aus fünf Teilen und einen
-Waffensatz (28 Sets, 140 Rüstungsteile, 28 Waffen). Die Stücke ändern nur das Aussehen, nie Werte oder Fähigkeiten; wer alle fünf Teile
+Waffensatz. Selten liegt bei jedem gefallenen Titanen ein Stück der achten, der Finsternis (zusammen 32 Sets, 160 Rüstungsteile, 32 Waffen). Die Stücke ändern nur das Aussehen, nie Werte oder Fähigkeiten; wer alle fünf Teile
 eines Sets zeigt, bekommt dessen Lichterspiel. **I** öffnet das Fenster zum Anziehen und Eintauschen. Zum Ausprobieren:
 `--beute admiral`. Regeln, Namen und Aufbau in
 [docs/LEGENDAERE_AUSRUESTUNG.md](docs/LEGENDAERE_AUSRUESTUNG.md).
