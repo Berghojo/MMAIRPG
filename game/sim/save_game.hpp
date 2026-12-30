@@ -47,6 +47,7 @@ struct SaveGame {
     std::vector<SavedGear> worn;
     std::string world, events;
     DramaLevel drama = DramaLevel::Full;
+    bool headwearShown = true;
     double worldTime = 0;
 };
 

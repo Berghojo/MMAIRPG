@@ -94,7 +94,7 @@ README.md (German) describes features and architecture; this file covers how to 
   authored around a cylinder of radius `NOMINAL_LIMB_RADIUS` (0.05) on the bone's Y axis (`mm_kit.limb_point`);
   `emitWrappedArmourAsset` keeps each vertex's angle and height and moves it onto the real limb (`wrapAroundLimb`).
 - Body shapes of all races and both sexes follow `docs/concept/koerper_ruestungsbasis.png`: broad, strong men with thick arms and a narrow waist, athletic women with slim waist and round hips, very broad dwarves, slender elves, ratfolk with large paws. The figures
-  keep the game's underwear instead of the clothes in the picture, so armour sits close to the body. Legs are long, heads a little larger than life (the user found small ones wrong): `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
+  keep the game's underwear instead of the clothes in the picture, so armour sits close to the body. Legs are long: `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
   sculpt (`FigureProportions`, humanbody.cpp; also `LONGER_NECK_*`, and `speciesFigure`: stature, girth, head, torso length, thickness of the limbs, size of the feet); `heightScale()` makes up for the shorter torso.
   `SpeciesFigure` also holds arm length and thickness (`ArmFigure`: arms move rigidly with the shoulder, never widen their joints sideways), hand size, trunk depth,
   waist (men only) and foot length; `footSizeOf(Species)` must be asked by everything that wraps a foot (`emitFootArmourAsset`). Empty hands hang half closed (`RELAXED`, hand_grip.hpp). Judge outlines by measuring:
@@ -150,6 +150,11 @@ README.md (German) describes features and architecture; this file covers how to 
 - Close-up life of painted figures is in `engine/render/living_detail.hpp`: hair strands and their sheen, pores, skin gloss, lip creases, brows of single hairs, iris fibres. Everything fades by pixel size (`stillSeen`); the relief of clothes fades from `FINE_PIXEL` to
   `COARSE_PIXEL` (shaders_mesh.hpp), which must lie beyond the usual camera distance (about 3 to 5 mm per pixel) or figures look plain in the game. Carved hair and beards carry their strands in the UVs (metres across and along):
   after carving hair run `python3 -I tools/comb_carved_hair.py` (numpy, scipy, 5 s), or it stays without strands.
+- Proportions follow real people, a little heroic (head about 1/8 of the height without hair, arms about 0.33): `HEAD_SCALE`, `ARM_LENGTH` in `bodies/human.py`, hands apart from the arms (`HAND_LENGTH_*`, humanbody.cpp). The user found big heads (bobble heads) and short,
+  ballooned arms wrong; hair and hats already widen the head by 12 to 170 %, so judge a head without them. Measure limbs against the height before changing them.
+- Headgear can be hidden (Escape menu "KOPFBEDECKUNG", look page, saved as `headwearShown`; `--ohne-kopfbedeckung` headless): `Game::heroLook` takes it off the shown look only, equipment and legendary set stay.
+- Headgear sits tight (`game/content/headgear_fit.*`, tested): hats, hoods and helmets are pulled in round the carved skull (`tightenedOnto`, never wider than modelled, at most 20 % narrower), hair is pressed under them and not drawn where it would stick out
+  (`tuckHairUnder`), elf ears vanish under a hood, the ears of ratfolk stay visible on purpose (the user's wish). The face is pressed flat behind a half mask (`pressFaceBehind`). Goggles, circlets and respirators keep their size. Townsfolk have a fit of their own (`fitHeadgear`, civil_model.cpp).
 - Heroes stand `HERO_GROWTH` taller than townsfolk of the same build (`Appearance::heroicScale`, class figures and the own hero; doors are 2.35 m high); the camera pivot grows along.
 - Class sets: the target for races and classes is `docs/concept/rassen_klassen_uebersicht.png`. The eight class figures wear the hand-modelled sets
   `IT_MARKSMAN_*`, `IT_BULWARK_*`, `IT_MEDIC_*`, `IT_SHADE_*` (coat, trousers, boots, pauldrons), exported for both bodies by

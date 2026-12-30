@@ -166,6 +166,11 @@ struct Appearance {
     int prosthetic(ProstheticSlot p) const { return prosthetics[p]; }
     /** Editor "Alles ablegen": every equipment slot emptied (the look and prostheses stay). */
     void unequipAll() { equipment.fill(0); }
+    void takeOffHeadwear() {
+        equipment[EQ_HEAD] = 0;
+        pieceColours[EQ_HEAD].fill(0);
+        relics[EQ_HEAD] = 0;
+    }
 
     /** Body height multiplier for the animation rig (species base x height slider). */
     float heightScale() const;

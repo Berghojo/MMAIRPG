@@ -1,4 +1,5 @@
 #pragma once
+#include "game/content/headgear_fit.hpp"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -70,7 +71,9 @@ bool hasCarvedHead(const Appearance& look);
 /** Drops the triangles of the human body's own head above the seam; a sculpted body only gives up the texture space
  * that marks the painted head. */
 void cutOwnHead(const sculpt::Sculptor& S, mm::MeshData& skin);
-void appendCarvedHead(const sculpt::Sculptor& S, CharacterModel& model, int firstLod, int lastLod);
+void appendCarvedHead(const sculpt::Sculptor& S, CharacterModel& model, int firstLod, int lastLod, const HeadCover& worn = {});
+/** The bare skull of the carved head, seen from its middle. */
+DirectionalDepth carvedSkull(const sculpt::Sculptor& S);
 /** Hats, hoods and masks follow the depth of the carved head (as far as they hang on the head bone; without skin entirely). */
 void deepenHeadgear(const sculpt::Sculptor& S, mm::MeshData& gear);
 FaceRig carvedFaceRig(const sculpt::Sculptor& S);

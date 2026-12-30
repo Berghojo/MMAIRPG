@@ -264,6 +264,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         offhands_[size_t(i)] = uint8_t(look.offhand());
     }
     for (int i = 0; i < CLASS_LOOKS; ++i) heroLoadouts_.setBase(i, styledBase(i));
+    headwearShown_ = opts_.headwear.value_or(save_.data().headwearShown);
     applySavedOutfit();
     chooseDrama(opts_.drama.value_or(save_.data().drama));
     // ---- AUDIO: CC0 recordings where assets/audio has them, procedural for the rest; then the output device
@@ -411,6 +412,7 @@ Appearance Game::appearanceOf(Archetype a) const {
     wearClassSet(look, opts_.classSet);
     if (opts_.relicCollection >= 0) wearRelicSet(look, opts_.relicCollection, opts_.relicOrnaments);
     if (opts_.showcaseNaked) look.equipment = {};
+    if (opts_.studio && !opts_.headwear.value_or(true)) look.takeOffHeadwear();
     return look;
 }
 
@@ -1154,8 +1156,8 @@ void Game::openSave() {
 }
 
 void Game::applySavedOutfit() {
-    if (!save_.active()) return;
-    restoreOutfit(save_.data(), heroLoadouts_);
+    if (!save_.active() && headwearShown_) return;
+    if (save_.active()) restoreOutfit(save_.data(), heroLoadouts_);
     refreshHeroModel(playerLook());
     settleHeroModel();
 }
@@ -1168,6 +1170,7 @@ void Game::storeSave() {
     save.cls = opts_.playerClass;
     save.sex = opts_.playerSex;
     save.drama = drama_.level();
+    save.headwearShown = headwearShown_;
     save.appearance = heroStyle_;
     storeOutfit(heroLoadouts_, save);
     storePins(mapPins_, save);

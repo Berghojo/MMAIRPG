@@ -130,6 +130,7 @@ std::string writeSave(const SaveGame& save) {
     if (save.cls)
         out << ",\n  \"class\": " << quoted(nameOf(*save.cls, CLASS_NAMES)) << ",\n  \"sex\": " << quoted(nameOf(save.sex, SEX_NAMES));
     out << ",\n  \"drama\": " << quoted(nameOf(save.drama, DRAMA_NAMES));
+    out << ",\n  \"headwearShown\": " << (save.headwearShown ? "true" : "false");
     if (save.appearance) writeAppearance(out, *save.appearance);
     writeList(out, "items", save.items, [&](const auto& item) {
         out << "{\"id\": " << quoted(item.first) << ", \"count\": " << item.second << "}";
@@ -240,6 +241,7 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
     r.number("gear", save.gear, 1.0f, MAX_GEAR);
     if (r.has("drama")) r.choice("drama", save.drama, DRAMA_NAMES);
     else if (flashesWereSwitchedOff(r)) save.drama = DramaLevel::Calm;
+    r.flag("headwearShown", save.headwearShown);
     if (r.has("class")) {
         ClassId cls = ClassId::Klinge;
         r.choice("class", cls, CLASS_NAMES);

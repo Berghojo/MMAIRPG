@@ -629,7 +629,7 @@ Definitionen: `assets/districts/*.json` und `assets/events/*.json`, Aufbau und V
 waehlt Rasse, Geschlecht, Gesicht, Frisur bzw. Maehne, Bart, Haar-, Bart-, Haut-, Fell- und Augenfarbe sowie bei Automaten
 Kopf, Metall-Finish und Leuchtfarbe; angeboten wird nur, was zu Rasse und Geschlecht passt. Die eigene Figur ist die
 Vorschau: drehen mit `Q`/`E` oder Ziehen mit der Maus, zoomen mit `R`/`F` oder Mausrad bis zum Kopf, die Kopfbedeckung
-ist dabei ausblendbar. Die Wahl gilt fuer alle Klassen und steht im Spielstand. Headless:
+ist ausblendbar (auch im Esc-Menue unter KOPFBEDECKUNG); das gilt dann im ganzen Spiel. Die Wahl gilt fuer alle Klassen und steht im Spielstand. Headless:
 `--ui aussehen,ratfolk,mane_r_crest,kopf`.
 
 ## Spielstand

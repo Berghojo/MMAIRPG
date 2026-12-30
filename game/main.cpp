@@ -150,6 +150,7 @@ void usage() {
         "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
         "  --abwechselnd             Testarena: nur wenige Gegner greifen gleichzeitig an\n"
         "  --alle-effekte            Kaempfe mit allen Zahlen, Namen und vollen Effekten zeigen statt uebersichtlich\n"
+        "  --ohne-kopfbedeckung      den eigenen Helden ohne Hut, Helm, Kapuze oder Maske zeigen\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
         "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|aussehen[,...]|entwicklung[,<1-5>[,<x>,<y>[,<zoom>]]]|legenden[,<0-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "                            aussehen: dahinter Rasse (human|elf|dwarf|ratfolk|automaton), Ids aus assets/appearance,\n"
@@ -302,6 +303,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--profile") a.profiler = true;
         else if (k == "--bildzeiten") a.frameLog = val();
         else if (k == "--simulate") a.simulate = val();
+        else if (k == "--ohne-kopfbedeckung") a.game.headwear = false;
         else if (k == "--alle-effekte") a.clearView = false;
         else if (k == "--abwechselnd") a.takeTurns = true;
         else if (k == "--raid-boss") a.raidBoss = std::atoi(val().c_str());

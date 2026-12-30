@@ -18,12 +18,6 @@ constexpr const char* EMPTY_ITEM_LABEL = "Leer";
 constexpr float FULL_SLOT_HEIGHT = 62, STAT_NOTE_HEIGHT = 20;
 constexpr int STAT_ROWS = 5;
 
-void takeOffHeadwear(Appearance& look) {
-    look.equipment[EQ_HEAD] = ITEM_NONE;
-    look.pieceColours[EQ_HEAD].fill(0);
-    look.relics[EQ_HEAD] = 0;
-}
-
 constexpr std::array<std::pair<Control, HeroKey>, 6> HERO_KEYS{{{Control::MenuUp, HeroKey::Up},
                                                                 {Control::MenuDown, HeroKey::Down},
                                                                 {Control::MenuLeft, HeroKey::Left},
@@ -317,8 +311,14 @@ Appearance Game::heroLook(int look) const {
         const int relic = legendaryCatalog().appearances[size_t(item)].collection * RELIC_CLASSES + int(wardrobeOf(cls));
         wearRelic(shown, equipSlotOf(GearSlot(s)), relic, RELIC_EMBELLISHMENTS);
     }
-    if (lookMenu_.isOpen() && !headwearShown_) takeOffHeadwear(shown);
+    if (!headwearShown_) shown.takeOffHeadwear();
     return shown;
+}
+
+void Game::showHeadwear(bool shown) {
+    if (shown == headwearShown_) return;
+    headwearShown_ = shown;
+    refreshHeroModel(playerLook());
 }
 
 void Game::followRelics() {

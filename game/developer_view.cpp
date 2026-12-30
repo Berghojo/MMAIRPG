@@ -39,7 +39,12 @@ void Game::sayDeveloper(const std::string& text) { rewardToasts_.push_back({"Ent
 
 std::string Game::menuEntryText(int entry) const {
     switch (menu_.page()) {
-        case MenuPage::Main: return PauseMenu::entryLabel(MenuEntry(entry)) + (MenuEntry(entry) == MenuEntry::Drama ? std::string(": ") + dramaLabel(drama_.level()) : std::string());
+        case MenuPage::Main: {
+            const std::string label = PauseMenu::entryLabel(MenuEntry(entry));
+            if (MenuEntry(entry) == MenuEntry::Drama) return label + ": " + dramaLabel(drama_.level());
+            if (MenuEntry(entry) == MenuEntry::Headwear) return label + (headwearShown_ ? ": AN" : ": AUS");
+            return label;
+        }
         case MenuPage::Travel: return mapInfo(MapId(entry)).name + std::string(MapId(entry) == map_.id ? "  (HIER)" : "");
         case MenuPage::Titan: return PauseMenu::phaseLabel(DistrictPhase(entry));
         case MenuPage::Arena: return arenaEntryText(ArenaEntry(entry));
@@ -67,6 +72,7 @@ void Game::obeyMenu(const MenuCommand& cmd) {
         case Kind::None: return;
         case Kind::Quit: return window_.close();
         case Kind::NextDrama: return chooseDrama(nextDrama(drama_.level()));
+        case Kind::ToggleHeadwear: return showHeadwear(!headwearShown_);
         case Kind::SwapClass: return swapPlayerClass(cmd.cls, cmd.sex);
         case Kind::Look: openHeroMenu(); return setHeroPage(true);
         case Kind::NextLevel: return chooseNextLevel();

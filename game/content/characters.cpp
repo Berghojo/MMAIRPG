@@ -23,6 +23,7 @@
 #include "engine/render/simplify.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/items.hpp"
+#include "game/content/relic_looks.hpp"
 #include "game/content/sculpt.hpp"
 #include "game/sim/character.hpp"
 
@@ -1096,6 +1097,52 @@ void cullSkinUnderModelledHeadwear(const Sculptor& S, MeshData& skinMesh) {
     cullOccludedSkin(occluders, skinMesh, maxDistance, minY);
 }
 
+struct WornHeadgear {
+    HeadgearFit fit;
+    DirectionalDepth cover;
+};
+
+/** Goggles, circlets and masks sit on the hair or the face: only what goes over the hair is pulled tight. */
+bool goesOverTheHair(const Sculptor& S) {
+    if (relicIn(S.look, EQ_HEAD)) return true;
+    switch (Headwear(itemInfo(S.look.equipment[EQ_HEAD]).piece)) {
+        case Headwear::None:
+        case Headwear::Goggles:
+        case Headwear::Circlet:
+        case Headwear::Respirator:
+        case Headwear::HalfMask: return false;
+        default: return true;
+    }
+}
+
+std::optional<DirectionalDepth> maskOnTheFace(const Sculptor& S, const std::vector<LayerMeshes>& layers) {
+    if (!S.carvedHead || !S.faceMasked) return std::nullopt;
+    DirectionalDepth mask(carvedSkull(S).middle());
+    for (size_t i = 0; i < layers.size(); ++i)
+        if (S.layers[i].equip == EQ_HEAD && !S.layers[i].proxy) mask.add(layers[i].front());
+    return mask;
+}
+
+std::optional<WornHeadgear> coveringHeadgear(const Sculptor& S) {
+    if (!S.carvedHead || !goesOverTheHair(S)) return std::nullopt;
+    std::vector<MeshData> pieces;
+    for (const Sculptor::Modelled& part : S.modelled) {
+        if (part.equip != EQ_HEAD || part.bone != S.r.head || part.soup.idx.empty()) continue;
+        pieces.push_back(mm::hs::toMesh(part.soup, part.crease));
+        deepenHeadgear(S, pieces.back());
+    }
+    if (pieces.empty()) return std::nullopt;
+    const DirectionalDepth skull = carvedSkull(S);
+    DirectionalDepth loose(skull.middle()), cover(skull.middle());
+    for (const MeshData& piece : pieces) loose.add(piece);
+    const HeadgearFit fit = tightenedOnto(skull, loose);
+    for (MeshData& piece : pieces) {
+        fit.apply(piece);
+        cover.add(piece);
+    }
+    return WornHeadgear{fit, cover};
+}
+
 bool appendHeroGlbOutfit(const Sculptor& S, const char* relPath, CharacterModel& m) {
     const std::vector<mm::GlbPrimitive>& prims = cachedHeroGlb(relPath);
     if (prims.empty()) return false;
@@ -1782,6 +1829,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     const int n = int(S.layers.size());
     if (opts.jobs) opts.jobs->parallelFor(n, 1, work);
     else work(0, n);
+    const std::optional<DirectionalDepth> faceMask = maskOnTheFace(S, parts);
     for (size_t i = 0; i < parts.size(); ++i)
         for (int lod = 0; lod < m.lodCount; ++lod) appendMesh(m.lods[size_t(lod)].slots[size_t(S.layers[i].slot)], std::move(parts[i][size_t(lod)]));
     GarmentLods garments = fitGarments(S, m.lodCount);
@@ -1835,6 +1883,8 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     for (int lod = 0; lod < std::min(m.lodCount, PROXY_LOD); ++lod) appendGarments(garments[size_t(lod)], m.lods[size_t(lod)]);
     static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.0008f, 0.004f, 0.009f};
     std::array<MeshData, SLOT_COUNT> farHeadgear;
+    const std::optional<WornHeadgear> headgear = coveringHeadgear(S);
+    const HeadCover headCover{headgear ? &headgear->cover : nullptr, faceMask ? &*faceMask : nullptr};
     for (const Sculptor::Modelled& part : S.modelled)
         for (int lod = 0; lod < m.lodCount; ++lod) {
             const bool besideProxy = lod == CHARACTER_LODS - 1 && proxyCovers(part.slot);
@@ -1865,6 +1915,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
                 }
             }
             deepenHeadgear(S, md);
+            if (headgear && part.equip == EQ_HEAD) headgear->fit.apply(md);
             const Vec3 headC = S.P(S.r.head, {0.0f, 0.123f, -0.016f});
             for (MeshVertex& v : md.vertices) {
                 v.g = pieceTag(part.equip);
@@ -1889,7 +1940,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     if (S.carvedHead) {
         if (!S.mh)
             for (int lod = 0; lod < std::min(m.lodCount, PROXY_LOD); ++lod) cutOwnHead(S, m.lods[size_t(lod)].slots[SKIN]);
-        appendCarvedHead(S, m, 0, PROXY_LOD - 1);
+        appendCarvedHead(S, m, 0, PROXY_LOD - 1, headCover);
     }
     if (m.lodCount == CHARACTER_LODS && !glbLoaded) {
         size_t kept = 0, weapons2 = 0;
@@ -1902,7 +1953,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     }
     if (S.carvedHead && m.lodCount > PROXY_LOD) {
         cutOwnHead(S, m.lods[PROXY_LOD].slots[SKIN]);
-        appendCarvedHead(S, m, PROXY_LOD, PROXY_LOD);
+        appendCarvedHead(S, m, PROXY_LOD, PROXY_LOD, headCover);
         for (size_t slot = 0; slot < farHeadgear.size(); ++slot)
             if (!farHeadgear[slot].indices.empty()) appendMesh(m.lods[PROXY_LOD].slots[slot], std::move(farHeadgear[slot]));
     }

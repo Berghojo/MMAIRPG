@@ -87,6 +87,7 @@ enum class HeldDrama : uint8_t { None, Paper, Ink, Rush, Gather, Still };
 
 struct GameOptions {
     std::optional<DramaLevel> drama;
+    std::optional<bool> headwear;
     HeldDrama heldDrama = HeldDrama::None;
     std::optional<WeatherKind> weather;
     std::string loadingPicture;
@@ -388,7 +389,7 @@ private:
     PreviewView preview_;
     std::optional<SavedAppearance> heroStyle_;
     std::array<std::optional<SavedAppearance>, size_t(Species::Count)> styleMemory_{};
-    bool headwearShown_ = false;
+    bool headwearShown_ = true;
     bool previewDrag_ = false;
     std::optional<Appearance> heroRequested_;
     int heroRequestedLook_ = -1;
@@ -1028,6 +1029,7 @@ private:
     void burstMotes(mm::Vec3 where, mm::Vec3 direction, mm::Vec3 ink, float strength);
     void forgetDrama();
     void chooseDrama(DramaLevel level);
+    void showHeadwear(bool shown);
     BattleDrama drama_;
     struct ElementBurst {
         mm::Vec3 at;
