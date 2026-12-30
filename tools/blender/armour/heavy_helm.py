@@ -28,8 +28,25 @@ def bell(x, middle, width):
     return math.exp(-((x - middle) / width) ** 2)
 
 
+def of(value, t):
+    return value(t) if callable(value) else value
+
+
+def bevelled(t, steps, bevel):
+    """Moves the first and last row of a grid to the edge of the bevel."""
+    k = t * steps
+    if k <= 1.0:
+        return bevel * k
+    if k >= steps - 1:
+        return 1.0 - bevel * (steps - k)
+    return bevel + (1.0 - 2 * bevel) * (k - 1.0) / (steps - 2)
+
+
 class HeavyHelm:
-    """`top` is the height of the crown; `swell` and `taper` shape it (2, 2 = round dome). `snout` pushes the mouth forward."""
+    """`top` is the height of the crown; `swell` and `taper` shape it (2, 2 = dome). `snout` pushes the mouth forward.
+    The bowl is beaten out of `FACES` flat plates that meet in corners, with straight stretches up to the crown (`FOLDS`)."""
+
+    FACES, FOLDS, PLATED = 8, (0.0, 0.40, 0.74, 1.0), True
 
     def __init__(self, top=0.246, swell=2.0, taper=2.0, snout=0.012, brow=0.018):
         self.top, self.swell, self.taper, self.snout, self.brow = top, swell, taper, snout, brow
@@ -37,11 +54,22 @@ class HeavyHelm:
     def reach(self, y):
         if y >= SHOULDER:
             rise = min((y - SHOULDER) / (self.top - SHOULDER), 1.0)
-            return 1.04 * max(1.0 - rise ** self.swell, 1e-4) ** (1.0 / self.taper)
+            for low, high in zip(self.FOLDS, self.FOLDS[1:]):
+                if rise <= high:
+                    return self.dome(low) + (self.dome(high) - self.dome(low)) * (rise - low) / (high - low)
         for (y0, r0), (y1, r1) in zip(JAW, JAW[1:]):
             if y <= y1:
                 return r0 + (r1 - r0) * max(0.0, (y - y0) / (y1 - y0))
         return JAW[-1][1]
+
+    def dome(self, rise):
+        return 1.04 * max(1.0 - rise ** self.swell, 1e-4) ** (1.0 / self.taper)
+
+    def corner(self, a, y):
+        """How far the flat plates of the bowl and the back stand out at their corners; the face keeps its own shape."""
+        step = FULL_TURN / self.FACES
+        flat = max(smoothstep(0.088, 0.118, y), smoothstep(1.55, 1.95, abs(math.remainder(a, FULL_TURN))))
+        return 1.0 + (1.0 / math.cos(a % step - 0.5 * step) - 1.0) * flat
 
     @staticmethod
     def slant(a, y):
@@ -61,7 +89,7 @@ class HeavyHelm:
         return ledge + socket + nose + cheekbone + hollow + snout + jaw
 
     def place(self, a, y):
-        r, out = self.reach(y), self.relief(math.remainder(a, FULL_TURN), y)
+        r, out = self.reach(y) * self.corner(a, y), self.relief(math.remainder(a, FULL_TURN), y)
         return ((HALF_WIDTH * r + out) * math.sin(a), height(y), Z + (HALF_DEPTH * r + out) * math.cos(a))
 
     def at(self, a, y):
@@ -84,13 +112,12 @@ class HeavyHelm:
     def surface(self, lod):
         around = (52, 30, 14)[lod]
         rows = FAR_ROWS if lod else FACE_ROWS
-        dome = (8, 5, 3)[lod]
-        rows = rows + [SHOULDER + (self.top - SHOULDER) * math.sin(0.5 * math.pi * (k + 1) / dome) for k in range(dome - 1)]
+        rows = rows + [SHOULDER + (self.top - SHOULDER) * rise for rise in ((0.15, 0.37, 0.43, 0.58, 0.71, 0.77, 0.92), (0.20, 0.40, 0.74, 0.92), (0.40, 0.74))[lod]]
+        turns = self._turns(around)
         bm = bmesh.new()
-        loops = [[(0.90 * x, y + 0.004, Z + 0.90 * (z - Z)) for x, y, z in (self.place(self._turn(k, around), CHIN) for k in range(around))]]
+        loops = [[(0.90 * x, y + 0.004, Z + 0.90 * (z - Z)) for x, y, z in (self.place(a, CHIN) for a in turns)]]
         for y in rows:
-            angles = [self._turn(k, around) for k in range(around)]
-            loops.append([self.spot(a, y + self.slant(math.remainder(a, FULL_TURN), y), SKIN)[0] for a in angles])
+            loops.append([self.spot(a, y + self.slant(math.remainder(a, FULL_TURN), y), SKIN)[0] for a in turns])
         rings = [[bm.verts.new(p) for p in loop] for loop in loops]
         for lower, upper in zip(rings, rings[1:]):
             for k in range(around):
@@ -101,6 +128,16 @@ class HeavyHelm:
             bm.faces.new((rings[-1][k], rings[-1][(k + 1) % around], pole))
         return bm
 
+    def _turns(self, around):
+        """Angles of the vertices, one of them on every corner."""
+        turns = [self._turn(k, around) for k in range(around)]
+        if around > self.FACES * 2:
+            for k in range(self.FACES):
+                corner = math.remainder(k * FULL_TURN / self.FACES, FULL_TURN)
+                nearest = min(range(around), key=lambda i: abs(math.remainder(turns[i] - corner, FULL_TURN)))
+                turns[nearest] = corner
+        return turns
+
     @staticmethod
     def _turn(k, around):
         """Rows are closer together in the face than at the back."""
@@ -110,6 +147,8 @@ class HeavyHelm:
 
 class DiverHelm(HeavyHelm):
     """The plain riveted bowl of a diver: no face, the great window takes its place."""
+
+    FACES = 10
 
     @staticmethod
     def slant(a, y):
@@ -132,6 +171,40 @@ class HeavyParts(Fittings):
 
     def body(self):
         self.model.add("skull", self.metal, [self.helm.surface(self.lod)])
+        if self.helm.PLATED:
+            self.back_plates()
+
+    def _skin(self, a, y, lift=SKIN):
+        point, normal = self.helm.at(a, y)
+        return lifted(point, normal, lift), normal
+
+    def forged_plate(self, slot, left, right, low, high, lift=SKIN, rise=0.0055, bevel=0.16, grid=(5, 5), flare=0.0, everywhere=True):
+        """A plate with chamfered edges. left, right: angles by height; low, high: heights by the way across; `flare` pushes the lower edge out."""
+        nu, nv = (grid, (max(3, grid[0] - 1), 3), (2, 2))[self.lod]
+
+        def surface(u, v):
+            u, v = (bevelled(t, n, bevel) if self.lod < 2 else t for t, n in ((u, nu), (v, nv)))
+            y = of(low, u) + (of(high, u) - of(low, u)) * v
+            a = of(left, v) + (of(right, v) - of(left, v)) * u
+            inside = min(1.0, min(u, 1 - u, v, 1 - v) / bevel) if self.lod < 2 else 1.0
+            point, normal = self._skin(a, y, lift + rise * inside)
+            out = flare * (1.0 - v)
+            return (point[0] + out * math.sin(a), point[1], point[2] + out * math.cos(a)), normal
+
+        (self.far if everywhere else self.add)(slot, [shell(surface, nu, nv, 0.0035)])
+        return surface
+
+    def back_plates(self):
+        """Two rows of plates on the flat faces beside and behind the ears."""
+        faces, top = self.helm.FACES, self.helm.top
+        half = math.pi / faces - 0.05
+        self.add(self.trim, [sweep(0.0052, self.line([(1.60, 0.084), (math.pi, 0.084), (FULL_TURN - 1.60, 0.084)], SKIN + 0.003, 12), 5)])
+        for k in range(faces):
+            a = math.remainder((k + 0.5) * FULL_TURN / faces, FULL_TURN)
+            if abs(a) < 1.80:
+                continue
+            self.forged_plate(self.metal, a - half, a + half, lambda u: -0.138 - 0.010 * (1.0 - abs(2 * u - 1)), 0.076, SKIN - 0.001, 0.0075, 0.13, (3, 5), everywhere=False)
+            self.forged_plate(self.metal, a - half, a + half, 0.092, SHOULDER + 0.70 * (top - SHOULDER), SKIN - 0.001, 0.0080, 0.13, (3, 4), everywhere=False)
 
     def eyes(self, glow=False, bars=0, slot=None, sides=(-1, 1)):
         glass = []

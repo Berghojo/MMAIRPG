@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 
 from mm_kit import Model, arguments, blade, box, frame, lathe, new_scene, preview, reference_body, limb_normal, limb_point, rotate, save_and_export, scale, shell, sweep, translate, tube  # noqa: E402,F401
 
-OUT_DIR = os.path.join(HERE, "..", "..", "..", "assets", "models", "armour")
+OUT_DIR = os.environ.get("MM_OUT_DIR") or os.path.join(HERE, "..", "..", "..", "assets", "models", "armour")
 
 
 class Dome:

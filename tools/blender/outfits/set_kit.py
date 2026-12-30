@@ -302,6 +302,72 @@ def embroidery(grid, strokes, width, outward, lift=0.0045):
     return merge(*parts)
 
 
+def on_grid(grid, u, v):
+    """Point on a plate's grid, `u` across and `v` down it (0..1)."""
+    rows, cols = grid.shape[0] - 1, grid.shape[1] - 1
+    x, y = np.clip(u, 0, 1) * cols, np.clip(v, 0, 1) * rows
+    i, j = min(int(x), cols - 1), min(int(y), rows - 1)
+    s, t = x - i, y - j
+    return (grid[j, i] * (1 - s) + grid[j, i + 1] * s) * (1 - t) + (grid[j + 1, i] * (1 - s) + grid[j + 1, i + 1] * s) * t
+
+
+def fields(grid, cells, outward, rise=0.009, bevel=0.011, steps=4):
+    """Raised fields with chamfered edges, beaten out of a plate. cells: four corners (across, down) in 0..1 of its grid,
+    starting at the upper first corner and going across."""
+    g, parts = np.asarray(grid, float), []
+    for corners in cells:
+        c = np.asarray(corners, float)
+
+        def across_down(s, t, c=c):
+            return (c[0] * (1 - s) + c[1] * s) * (1 - t) + (c[3] * (1 - s) + c[2] * s) * t
+
+        ends = [on_grid(g, *p) for p in c]
+        wide = 0.5 * (np.linalg.norm(ends[1] - ends[0]) + np.linalg.norm(ends[2] - ends[3]))
+        tall = 0.5 * (np.linalg.norm(ends[3] - ends[0]) + np.linalg.norm(ends[2] - ends[1]))
+        ss, ts = (np.concatenate([[0.0], np.linspace(min(bevel / size, 0.4), 1.0 - min(bevel / size, 0.4), steps), [1.0]]) for size in (wide, tall))
+        flat = np.array([[on_grid(g, *across_down(s, t)) for s in ss] for t in ts])
+        away = outward(flat.reshape(-1, 3))
+        away = (away / np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-9)).reshape(flat.shape)
+        height = np.full(flat.shape[:2], rise)
+        height[0] = height[-1] = height[:, 0] = height[:, -1] = -0.002
+        parts.append(loft(list(flat + away * height[:, :, None]), outward, closed=False))
+    return merge(*parts)
+
+
+def mirrored_cells(cells):
+    """The cells of one half (across 0..0.5) and their mirror images."""
+    return list(cells) + [[(1.0 - u, v) for u, v in (c[1], c[0], c[3], c[2])] for c in cells]
+
+
+"""A gauntlet of three lames, each flaring over the next."""
+GAUNTLET = [(0.20, 0.014), (0.21, 0.046), (0.25, 0.044), (0.43, 0.032), (0.435, 0.041), (0.47, 0.039), (0.65, 0.026), (0.655, 0.035), (0.69, 0.032), (0.90, 0.022), (0.92, 0.010)]
+GAUNTLET_SIDES = 10
+
+
+FAR_GAUNTLET = [(0.20, 0.014), (0.22, 0.042), (0.90, 0.022), (0.92, 0.010)]
+
+
+def lamed_gauntlet(limb, lod):
+    """A forearm guard with flat sides, folded out of three lames instead of turned on a lathe."""
+    return loft([limb.ring(t, ease, limb.angles(GAUNTLET_SIDES)) for t, ease in (FAR_GAUNTLET if lod == 2 else GAUNTLET)], limb.outward)
+
+
+def lamed_tube(limb, start, end, count, ease, flare=0.011, sides=GAUNTLET_SIDES):
+    """Lames all the way round a limb, each flaring over the next; ease = (at the start, at the end)."""
+    stations, step = [(start, ease[0] - 0.010)], (end - start) / count
+    for k in range(count):
+        near, far = (ease[0] + (ease[1] - ease[0]) * (k + share) / count for share in (0.0, 1.0))
+        stations += [(start + step * (k + 0.03), near + flare), (start + step * (k + 0.22), near + flare * 0.85), (start + step * (k + 0.97), far)]
+    return loft([limb.ring(t, e, limb.angles(sides)) for t, e in stations + [(end, ease[1] - 0.010)]], limb.outward)
+
+
+def chevrons(count, top, bottom, edge=0.06, middle=0.475, slope=0.06, gap=0.045):
+    """Rows of fields on both sides of a middle ridge that slope towards it like the lames of a plate."""
+    step = (bottom - top) / count
+    rows = [(top + step * k, top + step * (k + 1) - gap) for k in range(count)]
+    return mirrored_cells([[(edge, a), (middle, a + slope), (middle, b + slope), (edge, b)] for a, b in rows])
+
+
 TORN = (0.00, 0.55, 0.15, 0.85, 0.30, 0.05, 0.70, 0.20, 1.00, 0.45, 0.10, 0.75, 0.25, 0.60, 0.00, 0.90, 0.35)
 
 

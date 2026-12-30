@@ -21,7 +21,7 @@ import set_ronin as ronin
 import set_schuetze as pattern
 from mm_garment import across, fitted, keep_above, panel
 from set_classes import SKIRT, TORSO, cloth_strip, hexagon, varied
-from set_kit import DENSITY, FRONT, UP, Limb, SetGarment, Trunk, border, both, buckle, embroidery, merge, reduced, refined, rim
+from set_kit import chevrons, fields, lamed_gauntlet, DENSITY, FRONT, UP, Limb, SetGarment, Trunk, border, both, buckle, embroidery, merge, reduced, refined, rim
 from set_themes import torn_strips
 
 LODS = pattern.LODS
@@ -61,6 +61,8 @@ def plate(g, lod, name, chest, stops, dip=0.0, point=0.0, middle=0.0, keel=0.010
     g.soft(lod, name, "METAL", panel(grid, PLATE_THICK, chest.outward), TORSO)
     if lod < 2:
         g.soft(lod, name + "_rim", "TRIM", rim(grid, 0.011, chest.outward, lift=0.004, thick=0.007), TORSO)
+    if not art and lod < 2:
+        g.soft(lod, name + "_fields", "METAL", fields(grid, chevrons(2, 0.14, 0.84, 0.10), chest.outward, 0.007), TORSO)
     if art and lod < 2:
         g.soft(lod, name + "_art", "TRIM", embroidery(grid, art, 0.0075, chest.outward, ART_LIFT), TORSO)
     return grid
@@ -115,7 +117,7 @@ def vest(g, fit, armoured=False):
             g.soft(lod, "glove", "LEATHER", reduced(glove, DENSITY * 760), ("forearm", "hand"))
         g.soft(lod, "belt", "LEATHER", hips.band(lambda a: fit.waist, 0.060, 0.028), ("pelvis", "spine"))
         if armoured:
-            g.rigid(lod, "gauntlet_plate", "METAL", fore.tube([(0.20, 0.014), (0.22, 0.040), (0.50, 0.030), (0.90, 0.020), (0.92, 0.010)]), "forearm")
+            g.rigid(lod, "gauntlet_plate", "METAL", lamed_gauntlet(fore, lod), "forearm")
         else:
             g.soft(lod, "gauntlet", "LEATHER", both(fore.tube([(0.30, 0.016), (0.34, 0.026), (0.84, 0.020), (0.87, 0.012)])), ("forearm",))
         if lod == 2:

@@ -86,6 +86,8 @@ class PotHelm(Smooth):
 class OniHelm(HeavyHelm):
     """The mask below the bowl: bulging brow, round cheeks, a wide open mouth and a jutting chin."""
 
+    PLATED = False
+
     def __init__(self):
         super().__init__(top=0.262, swell=2.0, taper=1.8, snout=0.0, brow=0.024)
 

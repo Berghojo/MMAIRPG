@@ -11,7 +11,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from set_kit import DENSITY, OUT, UP, FRONT, SCROLL, Limb, SetGarment, Trunk, border, both, box, buckle, cog, studs, embroidery, gem_plate, loft, merge, reduced, refined, rim, unit
+from set_kit import chevrons, fields, mirrored_cells, DENSITY, OUT, UP, FRONT, SCROLL, Limb, SetGarment, Trunk, border, both, box, buckle, cog, studs, embroidery, gem_plate, loft, merge, reduced, refined, rim, unit
 from mm_garment import Hole, across, fitted, keep_above, keep_below, panel
 import set_heroine as heroine
 
@@ -55,6 +55,8 @@ def forearm_armour(g, lod, fore, plates):
     g.soft(lod, "gauntlet", "LEATHER", both(fore.tube([(0.30, 0.016), (0.34, 0.026), (0.84, 0.020), (0.87, 0.012)])), ("forearm",))
     g.rigid(lod, "bracer", "TRIM", bracer(fore, plates), "forearm")
     g.rigid(lod, "bracer_rim", "TRIM", bracer_rims(fore, plates), "forearm")
+    if lod < 2 and g.look.get("bracer", "TRIM"):
+        g.rigid(lod, "bracer_fields", g.look.get("bracer", "TRIM"), merge(*[fields(fore.plate_grid(stations, ridge), chevrons(2, 0.12, 0.88, 0.13, 0.47, 0.03), fore.outward, 0.005, 0.007) for stations, ridge in plates]), "forearm")
 
 
 def slung_belt(g, lod, fit, hips):
@@ -283,13 +285,18 @@ def knee_plate(thigh, shin):
     base, (side, _, normal) = shin.frame(0.0, 0.0, 0.026)
     outline = [base + side * x + UP * y + normal * z for x, y, z in
                ((0.0, 0.100, 0.000), (0.056, 0.046, -0.010), (0.052, -0.036, -0.014), (0.0, -0.105, -0.008), (-0.052, -0.036, -0.014), (-0.056, 0.046, -0.010))]
-    return gem_plate(outline, normal, 0.024, 0.40)
+    upper = [p + normal * 0.008 for p in base + (np.array(outline) - base) * 0.66]
+    wings = []
+    for s in (-1.0, 1.0):
+        root = base + side * s * 0.046 - normal * 0.012
+        wings.append(gem_plate([root + side * s * x + UP * y - normal * z for x, y, z in ((0.0, 0.046, 0.0), (0.030, 0.030, 0.016), (0.044, 0.0, 0.024), (0.024, -0.034, 0.016), (0.0, -0.040, 0.0))], unit(normal * 0.75 + side * s * 0.66), 0.010, 0.55))
+    return merge(gem_plate(outline, normal, 0.018, 0.62), gem_plate(upper, normal, 0.030, 0.28), *wings)
 
 
 def boots(g, fit):
     ref = g.ref
     shin = Limb(ref, "shin_l", "foot_l")
-    shoe, sole, cap = shoe_shapes(ref)
+    shoe, sole, cap = shoe_shapes(ref, sabaton=g.look.get("toe_cap", "LEATHER") in ("METAL", "TRIM"))
     for lod in LODS:
         region = ("shin", "foot")
         g.soft(lod, "foot", "LEATHER", both(shoe), ("foot",))
@@ -304,7 +311,7 @@ def boots(g, fit):
             g.soft(lod, "strap_buckle_" + ("low" if t > 0.6 else "high"), "TRIM", both(buckle(shin.frame(t, 0.45, 0.029), 0.019, 0.019)), region)
 
 
-def shoe_shapes(ref):
+def shoe_shapes(ref, sabaton=False):
     """A broad work boot lofted heel to toe round the foot: upper, sole with heel block, raised toe cap."""
     foot = ref.p[ref.left & (ref.base == "foot")]
     heel, toe = foot[:, 2].min() - 0.012, foot[:, 2].max() + 0.020
@@ -323,6 +330,14 @@ def shoe_shapes(ref):
         shape = [(-1.0, 0.0), (-1.0, 0.45), (-0.62, 0.88), (-0.2, 1.0), (0.2, 1.0), (0.62, 0.88), (1.0, 0.45), (1.0, 0.0)]
         return np.array([(middle + x * half, floor + y * (top - floor), z + (grow if t > 0.5 else -grow)) for x, y in shape])
 
+    def keeled(t, width, top, grow):
+        """Flat sides that meet in a ridge which runs forward to a point."""
+        flat = ring(min(t, 1.0), width, top, grow)
+        low, high, floor = flat[0, 0], flat[-1, 0], flat[0, 1]
+        shape = [(0.0, 0.0, 0.0), (0.0, 0.42, 0.0), (0.18, 0.78, 0.006), (0.5, 1.06, 0.018), (0.82, 0.78, 0.006), (1.0, 0.42, 0.0), (1.0, 0.0, 0.0)]
+        ahead = flat[0, 2] + max(t - 1.0, 0.0) * length
+        return np.array([(low + (high - low) * x, floor + (top + grow - floor) * y, ahead + z) for x, y, z in shape])
+
     centre = np.array([foot[:, 0].mean(), 0.05, 0.0])
 
     def outward(p):
@@ -338,7 +353,22 @@ def shoe_shapes(ref):
         level[:, 1] = y
         rows.append(level)
     middle = outline.mean(axis=0)
+    if sabaton:
+        cap = merge(*[loft([keeled(*station) for station in lame], outward, closed=False, caps=(False, last)) for lame, last in ((SABATON[0], False), (SABATON[1], False), (SABATON[2], True))])
     return upper, loft(rows, lambda p: p - middle, caps=(True, True)), cap
+
+
+"""Lames over the foot: (along the sole, width, height, away from the shoe), each flaring over the next one."""
+SABATON = (((0.44, 1.00, 0.112, 0.006), (0.60, 1.04, 0.092, 0.014), (0.605, 1.04, 0.090, 0.004)),
+           ((0.57, 1.04, 0.094, 0.006), (0.73, 1.06, 0.080, 0.014), (0.735, 1.06, 0.078, 0.004)),
+           ((0.70, 1.06, 0.082, 0.006), (0.86, 1.00, 0.072, 0.012), (0.95, 0.84, 0.060, 0.012), (1.02, 0.50, 0.042, 0.012)))
+
+
+"""Rows of a shoulder lame, one on each of its folds."""
+FOLDS = (0.0, 0.16, 0.32, 0.50, 0.68, 0.86, 0.93, 1.0)
+FAR_LAME = {"cols": 8, "folds": (0.0, 0.32, 0.86, 1.0)}
+CAP_FIELDS = mirrored_cells([[(0.14, 0.14), (0.45, 0.11), (0.45, 0.29), (0.12, 0.29)], [(0.11, 0.35), (0.27, 0.35), (0.27, 0.80), (0.13, 0.80)], [(0.30, 0.35), (0.45, 0.35), (0.45, 0.80), (0.30, 0.80)]])
+LAME_FIELDS = mirrored_cells([[(0.08, 0.36), (0.26, 0.36), (0.26, 0.82), (0.10, 0.82)], [(0.29, 0.36), (0.485, 0.36), (0.485, 0.82), (0.29, 0.82)]])
 
 
 def pauldrons(g, fit):
@@ -347,34 +377,36 @@ def pauldrons(g, fit):
     size = fit.pauldron * 1.16
     centre = ball + np.array([-0.014, -0.014, 0.002])
 
-    def lame(t0, t1, r0, r1, spread, point, thick=0.010, cols=14, rows=7):
+    def lame(t0, t1, r0, r1, spread, point, thick=0.010, cols=16, folds=FOLDS):
+        """Flat faces that meet in a keel, folded outwards at a third of the way and again at the lip."""
         grid = []
         share = np.linspace(-1.0, 1.0, cols + 1)
-        for t in np.linspace(0.0, 1.0, rows + 1):
+        for t in folds:
             reach_down = t1 - t0 + point * (1.0 - np.abs(share))
             theta = t0 + reach_down * t
-            r = r0 + (r1 - r0) * t + 0.014 * math.sin(math.pi * t)
+            r = r0 + (r1 - r0) * t + float(np.interp(t, (0.0, 0.32, 0.86, 1.0), (0.0, 0.021, 0.010, 0.020)))
             phi = share * spread
-            keel = 0.022 * (1.0 - np.abs(share))
-            planes = np.linspace(-spread, spread, 6)
+            keel = 0.030 * (1.0 - np.abs(share))
+            planes = np.linspace(-spread, spread, 5)
             reach = (r * size + keel) * (0.16 + 0.84 * np.interp(phi, planes, np.cos(planes)))
             grid.append(np.stack([centre[0] + reach * np.sin(theta), centre[1] + reach * np.cos(theta), centre[2] + 0.112 * size * np.sin(phi) * (1.0 - 0.10 * t)], axis=1))
         return grid, panel(grid, thick, lambda p: p - centre)
 
-    specs = ((-0.62, 0.86, 0.104, 0.130, 1.30, 0.22), (0.84, 1.26, 0.108, 0.122, 1.16, 0.20), (1.22, 1.62, 0.100, 0.112, 1.04, 0.18))
+    specs = ((-0.62, 0.86, 0.104, 0.130, 1.30, 0.28), (0.84, 1.26, 0.108, 0.124, 1.16, 0.28), (1.22, 1.62, 0.100, 0.114, 1.04, 0.28))
     shoulder = ("shoulder", "upperarm")
     away = lambda p: p - centre
     for lod in LODS:
-        lames = [lame(*spec) for spec in specs]
+        lames = [lame(*spec, **(FAR_LAME if lod == 2 else {})) for spec in specs]
         g.rigid(lod, "lames", "TRIM", merge(*[shape for _, shape in lames]), "upperarm", shoulder)
         if lod == 2:
             continue
         frames = [rim(lames[0][0], 0.020, away, lift=0.004, thick=0.010)] + [rim(grid, 0.013, away, ("bottom", "first", "last"), 0.003, 0.007) for grid, _ in lames[1:]]
         g.rigid(lod, "rims", "TRIM", merge(*frames), "upperarm", shoulder)
         grid = np.asarray(lames[0][0])
-        field = grid[1:7, 2:13] + np.array([[unit(p - centre) for p in row] for row in grid[1:7, 2:13]]) * 0.004
-        g.rigid(lod, "inlay", "LEATHER", panel(field, 0.007, away), "upperarm", shoulder)
-        g.rigid(lod, "inlay_rim", "TRIM", rim(field, 0.008, away, lift=0.004, thick=0.006), "upperarm", shoulder)
+        metal = g.look.get("lames", "TRIM")
+        g.rigid(lod, "inlay" if g.look.get("inlay", "LEATHER") else "fields", "LEATHER" if g.look.get("inlay", "LEATHER") else metal, fields(grid, CAP_FIELDS, away, 0.0075), "upperarm", shoulder)
+        g.rigid(lod, "lame_fields", metal, merge(*[fields(lame_grid, LAME_FIELDS, away, 0.006) for lame_grid, _ in lames[1:]]), "upperarm", shoulder)
+        g.rigid(lod, "keel", "TRIM", fields(grid, [[(0.475, 0.06), (0.525, 0.06), (0.512, 0.95), (0.488, 0.95)]], away, 0.017, 0.007), "upperarm", shoulder)
         if lod:
             continue
         low, high = grid[2, 7], grid[5, 7]

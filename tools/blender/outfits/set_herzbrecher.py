@@ -24,7 +24,7 @@ import set_rubin as rubin
 import set_schuetze as pattern
 from mm_garment import Cut, across, fitted, keep_above, mm_export, panel
 from set_classes import SKIRT, TORSO, cloth_strip, hexagon, skirt_binding, varied
-from set_kit import DENSITY, FRONT, OUT, UP, Limb, SetGarment, Trunk, border, both, box, buckle, cog, loft, merge, pointed, reduced, refined, rim, unit
+from set_kit import lamed_gauntlet, DENSITY, FRONT, OUT, UP, Limb, SetGarment, Trunk, border, both, box, buckle, cog, loft, merge, pointed, reduced, refined, rim, unit
 from set_themes import torn_strips
 from skin_wear import Edge, OneSided, Opening, Skin, corded_edge, fur, ink, level, slung, through
 
@@ -376,7 +376,7 @@ def bollwerk_coat(g, fit):
         upper_arm_straps(g, lod, "right")
         loin = [(-0.21, 0.21, 0.60, 0.56, 0.008)] if womans(g) else [(-0.36, 0.02, 0.60, 0.52, 0.010), (-0.02, 0.36, 0.52, 0.60, 0.004)]
         torn_strips(g, lod, "loin", "CLOTH2", hips, fit.waist - 0.03, loin)
-        g.rigid(lod, "great_bracer", "METAL", fore.tube([(0.14, 0.018), (0.16, 0.042), (0.48, 0.034), (0.88, 0.022), (0.90, 0.012)]), "forearm")
+        g.rigid(lod, "great_bracer", "METAL", lamed_gauntlet(fore, lod), "forearm")
         if lod == 2:
             continue
         g.rigid(lod, "great_bracer_edges", "TRIM", merge(fore.band(0.165, 0.020, 0.042), fore.band(0.50, 0.014, 0.034), fore.band(0.875, 0.018, 0.023)), "forearm")

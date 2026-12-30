@@ -29,7 +29,7 @@ from cast_badges import shoulder_place
 from mm_garment import panel
 from relic_kit import EMBLEMS, SHOULDER, SKIRT, TORSO, anchor, chain, clock, cross, diamond, grate, lantern, moss, moved, one_side, patches, turned, vine, wheel, wide_sleeve
 from set_classes import LODS, cloth_strip, hexagon, skirt_binding, varied
-from set_kit import FRONT, OUT, UP, Limb, SetGarment, both, box, cog, loft, merge, rim, unit
+from set_kit import chevrons, fields, FRONT, OUT, UP, Limb, SetGarment, both, box, cog, loft, merge, rim, unit
 from set_themes import BELTS, FELDSCHER, KLINGE, LEGS, NO_BUCKLES, NO_COLLAR, PLATE, disc, pointed_plate, shawl, square_pauldrons, torn_strips, trunks, tube_along
 
 NEAR = (0, 1)
@@ -633,6 +633,7 @@ def boots_for(theme, heavy):
             ankle = [(0.86, 0.036, -1.7, 1.7), (0.95, 0.044, -1.8, 1.8)]
             g.rigid(lod, "ankle", "TRIM", shin.plate(ankle, 0.008, 0.008), "shin")
             if heavy:
+                g.rigid(lod, "greave_wing_fields", "METAL", fields(shin.plate_grid([(0.10, 0.052, 0.7, 2.3), (0.30, 0.056, 0.6, 2.5), (0.62, 0.044, 0.8, 2.3)], 0.010), chevrons(3, 0.12, 0.86, 0.13), shin.outward), "shin")
                 g.rigid(lod, "greave_wings", "METAL", shin.plate([(0.10, 0.052, 0.7, 2.3), (0.30, 0.056, 0.6, 2.5), (0.62, 0.044, 0.8, 2.3)], 0.010, 0.010), "shin")
                 g.rigid(lod, "greave_wing_rims", "TRIM", rim(shin.plate_grid([(0.10, 0.052, 0.7, 2.3), (0.30, 0.056, 0.6, 2.5), (0.62, 0.044, 0.8, 2.3)], 0.010), 0.012, shin.outward), "shin")
     return build
