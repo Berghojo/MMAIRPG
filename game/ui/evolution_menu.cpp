@@ -18,7 +18,7 @@ constexpr float FARTHEST_SHIFT = 300, LARGEST_ZOOM = 2.5f, ZOOM_PER_NOTCH = 1.15
 
 float pushInside(float low, float high, float from, float to) { return low < from ? from - low : high > to ? to - high : 0; }
 
-AbilityBuild pruned(const AbilityDefinition& ability, const AbilityBuild& owned, AbilityBuild wanted) {
+AbilityBuild pruned(const AbilityDefinition& ability, const AbilityBuild& owned, const AbilityBuild& wanted) {
     AbilityBuild kept = owned;
     for (bool grew = true; grew;) {
         grew = false;
