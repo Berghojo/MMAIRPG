@@ -347,6 +347,12 @@ GAUNTLET_SIDES = 10
 FAR_GAUNTLET = [(0.20, 0.014), (0.22, 0.042), (0.90, 0.022), (0.92, 0.010)]
 
 
+def hexagon(place, half_w, half_h, height, inset=0.5):
+    point, (side, up, normal) = place
+    outline = [point + side * x * half_w + up * y * half_h for x, y in ((0, 1), (1, 0.45), (1, -0.45), (0, -1), (-1, -0.45), (-1, 0.45))]
+    return gem_plate(outline, normal, height, inset)
+
+
 def lamed_gauntlet(limb, lod):
     """A forearm guard with flat sides, folded out of three lames instead of turned on a lathe."""
     return loft([limb.ring(t, ease, limb.angles(GAUNTLET_SIDES)) for t, ease in (FAR_GAUNTLET if lod == 2 else GAUNTLET)], limb.outward)

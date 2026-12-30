@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cast_badges as cast
 import set_heroine as heroine
 import set_schuetze as pattern
-from set_kit import chevrons, fields, lamed_gauntlet, lamed_tube, mirrored_cells, DENSITY, OUT, UP, FRONT, Limb, SetGarment, Trunk, border, both, box, buckle, cog, crystal, pointed, studs, torn, unit, reduced, gem_plate, loft, merge, refined, rim
+from set_kit import chevrons, fields, hexagon, lamed_gauntlet, lamed_tube, mirrored_cells, DENSITY, OUT, UP, FRONT, Limb, SetGarment, Trunk, border, both, box, buckle, cog, crystal, pointed, studs, torn, unit, reduced, gem_plate, loft, merge, refined, rim
 from mm_garment import Hole, across, fitted, keep_above, panel
 
 LODS = pattern.LODS
@@ -34,12 +34,6 @@ def skirt_binding(top, hem):
     return dict(region=SKIRT, region_y=(0.55, 1.2), anchor="pelvis", anchor_curve=[(top, 0.0), (0.8, 0.35), (hem, 0.6)])
 
 
-def hexagon(place, half_w, half_h, height, inset=0.5):
-    point, (side, up, normal) = place
-    outline = [point + side * x * half_w + up * y * half_h for x, y in ((0, 1), (1, 0.45), (1, -0.45), (0, -1), (-1, -0.45), (-1, 0.45))]
-    return gem_plate(outline, normal, height, inset)
-
-
 def cloth_strip(g, lod, name, slot, trim, hips, rows, point=0.06, ragged=False):
     """A narrow hanging cloth in front or at the back, with a trim round its free edges."""
     grid, _ = hips.tail(rows, 2)
@@ -52,7 +46,6 @@ def cloth_strip(g, lod, name, slot, trim, hips, rows, point=0.06, ragged=False):
 
 BREAST_FIELDS = mirrored_cells([[(0.11, 0.12), (0.47, 0.08), (0.47, 0.37), (0.09, 0.45)], [(0.09, 0.50), (0.47, 0.42), (0.47, 0.57), (0.11, 0.65)], [(0.11, 0.69), (0.47, 0.61), (0.47, 0.74), (0.14, 0.81)],
                                 [(0.14, 0.85), (0.47, 0.78), (0.47, 0.92), (0.17, 0.93)]])
-TOP_FIELDS = mirrored_cells([[(0.09, 0.16), (0.27, 0.15), (0.33, 0.84), (0.13, 0.84)], [(0.30, 0.15), (0.47, 0.18), (0.47, 0.84), (0.36, 0.84)]])
 BACK_FIELDS = mirrored_cells([[(0.10, 0.12), (0.46, 0.10), (0.46, 0.44), (0.12, 0.50)], [(0.12, 0.55), (0.46, 0.49), (0.46, 0.68), (0.13, 0.72)], [(0.13, 0.76), (0.46, 0.73), (0.46, 0.90), (0.15, 0.90)]])
 
 
@@ -62,14 +55,15 @@ def breastplate(g, lod, fit, chest):
     front = [(1.470, 0.60, 0.030), (1.40, 0.96, 0.036), (1.31, 1.22, 0.040), (1.22, 1.46, 0.036), (1.13, 1.48, 0.030), (fit.waist + 0.035, 1.46, 0.026)]
     back = [(1.475, 0.66, 0.026), (1.40, 1.02, 0.030), (1.30, 1.36, 0.030), (1.20, 1.76, 0.026), (1.12, 1.78, 0.022), (fit.waist + 0.035, 1.76, 0.018)]
     if open_cut:
-        front = [(1.405, 0.80, 0.030), (1.350, 1.04, 0.034), (1.290, 1.10, 0.034), (heroine.TOP_HEM - 0.004, 0.96, 0.026)]
         back = [(1.44, 0.62, 0.028), (1.34, 0.96, 0.030), (heroine.TOP_HEM - 0.004, 0.94, 0.026)]
-    for name, rows, middle, keel in (("breast", front, 0.0, 0.020), ("backplate", back, math.pi, 0.006)):
+    if open_cut:
+        pattern.bodice(g, lod, fit, chest)
+    for name, rows, middle, keel in (("breast", front, 0.0, 0.020), ("backplate", back, math.pi, 0.006))[open_cut:]:
         shares = np.linspace(-1.0, 1.0, 21)
         grid = [[chest.point(y, middle + s * half, ease + keel * (1.0 - abs(s)) ** 1.6) for s in shares] for y, half, ease in refined(rows, 4)]
         g.soft(lod, name, "METAL", panel(grid, 0.010, chest.outward), TORSO)
         if lod < 2:
-            cells = (TOP_FIELDS if open_cut else BREAST_FIELDS) if name == "breast" else BACK_FIELDS
+            cells = BREAST_FIELDS if name == "breast" else BACK_FIELDS
             g.soft(lod, name + "_fields", "METAL", fields(grid, cells, chest.outward), TORSO)
         if lod < 2:
             g.soft(lod, name + "_trim", "TRIM", merge(*[border(grid, edge, 0.016, chest.outward) for edge in ("first", "last", "top", "bottom")]), TORSO)
@@ -78,8 +72,8 @@ def breastplate(g, lod, fit, chest):
         both_ways = [strap, [[p * np.array([-1.0, 1.0, 1.0]) for p in row][::-1] for row in strap]]
         g.soft(lod, "cross_strap", "LEATHER", merge(*[panel(s, 0.008, chest.outward) for s in both_ways]), TORSO)
         g.soft(lod, "cross_strap_trim", "TRIM", merge(*[border(s, edge, 0.007, chest.outward) for s in both_ways for edge in ("first", "last")]), TORSO)
-    if lod == 0:
-        crest_y, crest_ease = (1.31, 0.054) if open_cut else (1.27, 0.078)
+    if lod == 0 and not open_cut:
+        crest_y, crest_ease = 1.27, 0.078
         g.rigid(lod, "crest", "TRIM", hexagon(chest.frame(crest_y, 0.0, crest_ease), 0.034, 0.048, 0.010), "chest", TORSO, mirrored=False)
         g.rigid(lod, "crest_stone", "GLOW", hexagon(chest.frame(crest_y, 0.0, crest_ease + 0.012), 0.012, 0.020, 0.006), "chest", TORSO, mirrored=False)
 

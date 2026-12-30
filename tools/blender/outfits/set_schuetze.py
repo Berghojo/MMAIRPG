@@ -11,7 +11,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from set_kit import chevrons, fields, mirrored_cells, DENSITY, OUT, UP, FRONT, SCROLL, Limb, SetGarment, Trunk, border, both, box, buckle, cog, studs, embroidery, gem_plate, loft, merge, reduced, refined, rim, unit
+from set_kit import chevrons, fields, lamed_tube, pointed, mirrored_cells, DENSITY, OUT, UP, FRONT, SCROLL, Limb, SetGarment, Trunk, border, both, box, buckle, cog, studs, embroidery, gem_plate, loft, merge, reduced, refined, rim, unit
 from mm_garment import Hole, across, fitted, keep_above, keep_below, panel
 import set_heroine as heroine
 
@@ -98,7 +98,27 @@ def closed_coat(g, fit):
         forearm_armour(g, lod, fore, (BRACER, ELBOW_GUARD))
         collar(g, lod, fit)
         front(g, lod, fit, hips, chest)
+        coat_armour(g, lod, fit, chest, upper)
         slung_belt(g, lod, fit, hips)
+
+
+COAT_PLATE = mirrored_cells([[(0.10, 0.08), (0.46, 0.06), (0.46, 0.34), (0.10, 0.40)], [(0.10, 0.47), (0.46, 0.41), (0.46, 0.64), (0.12, 0.70)], [(0.12, 0.76), (0.46, 0.70), (0.46, 0.92), (0.20, 0.92)]])
+
+
+def coat_armour(g, lod, fit, chest, upper):
+    """Steel over the coat: a breastplate, a plate between the shoulder blades and lames round the upper arms."""
+    region = ("pelvis", "spine", "chest")
+    low = fit.waist + 0.045
+    for name, stops, middle in (("chest_plate", [(1.462, 0.50, 0.026), (1.400, 0.94, 0.030), (1.310, 1.16, 0.032), (1.200, 1.20, 0.030), (low, 0.98, 0.026)], 0.0),
+                                ("back_plate", [(1.466, 0.56, 0.028), (1.400, 1.00, 0.032), (1.300, 1.30, 0.032), (1.200, 1.50, 0.028), (low, 1.40, 0.022)], math.pi)):
+        shares = np.linspace(-1.0, 1.0, 21)
+        point = 0.034 * np.maximum(1.0 - np.abs(shares) / 0.55, 0.0)
+        rows = refined(stops, 4)
+        grid = np.array([[chest.point(y - p * (1.0 - 2.2 * k / (len(rows) - 1)) ** 2, middle + s * half, ease + 0.010 * (1.0 - abs(s)) ** 1.5) for s, p in zip(shares, point)] for k, (y, half, ease) in enumerate(rows)])
+        g.soft(lod, name, "METAL", panel(grid, 0.009, chest.outward), region)
+        g.soft(lod, name + "_fields", "METAL", fields(grid, COAT_PLATE, chest.outward, 0.007), region)
+        g.soft(lod, name + "_rim", "TRIM", rim(grid, 0.010, chest.outward, lift=0.004, thick=0.007), region)
+    g.rigid(lod, "arm_lames", "METAL", lamed_tube(upper, 0.32, 0.86, 4, (0.026, 0.022)), "upperarm")
 
 
 def tails(g, lod, fit, hips, opening=0.0):
@@ -118,11 +138,13 @@ def tails(g, lod, fit, hips, opening=0.0):
     if lod == 0:
         along = np.asarray(grid)[2:-1:2, 1]
         g.soft(lod, "tail_studs", "TRIM", both(studs(along + hips.outward(along) / np.linalg.norm(hips.outward(along), axis=1, keepdims=True) * 0.004, hips.outward)), **binding)
-    apron = [(top, top, 0.0, 0.62, 0.026), (0.93, 0.95, 0.0, 0.66, 0.032), (0.82, 0.90, 0.02, 0.60, 0.040)]
-    apron_grid, apron_cloth = hips.tail(apron, 2)
-    g.soft(lod, "apron", "CLOTH", both(apron_cloth), **binding)
+    if g.look.get("apron", "METAL") and not heroine.wears_open_cut(g):
+        tasset, _ = hips.tail([(top, top, 0.03, 0.62, 0.028), (0.93, 0.93, 0.03, 0.66, 0.034), (0.84, 0.84, 0.06, 0.62, 0.042)], 2)
+        tasset = pointed(tasset, 0.050)
+        g.soft(lod, "tasset", "METAL", both(panel(tasset, 0.009, hips.outward)), **binding)
+        g.soft(lod, "tasset_fields", "METAL", both(fields(tasset, chevrons(2, 0.14, 0.84, 0.12, 0.47, 0.05), hips.outward, 0.007)), **binding)
+        g.soft(lod, "tasset_rim", "TRIM", both(rim(tasset, 0.009, hips.outward, ("first", "last", "bottom"), 0.003, 0.006)), **binding)
     if lod == 0:
-        g.soft(lod, "apron_trim", "TRIM", both(border(apron_grid, "bottom", 0.012, hips.outward)), **binding)
         g.soft(lod, "embroidery", "TRIM", both(embroidery(grid, SCROLL, 0.013, hips.outward)), **binding)
 
 
@@ -147,27 +169,23 @@ def collar(g, lod, fit):
 def front(g, lod, fit, hips, chest):
     region = ("pelvis", "spine", "chest")
     top = 1.455
-    seam = resampled([(top, 0.40), (1.34, 0.50), (1.24, 0.36), (fit.waist + 0.01, 0.30)], 10)
-    plastron = [[chest.point(y, a * s, 0.026) for s in (-1.0, -0.5, 0.0, 0.5, 1.0)] for y, a in seam]
-    g.soft(lod, "plastron", "CLOTH", panel(plastron, 0.006, chest.outward), region)
-    edge = [[chest.point(y, a + d, 0.032) for d in (0.0, 0.16)] for y, a in seam]
-    g.soft(lod, "lapel", "LEATHER", both(panel(edge, 0.008, chest.outward)), region)
-    g.soft(lod, "lapel_trim", "TRIM", both(border(edge, "first", 0.010, chest.outward)), region)
-    if lod == 0:
-        clasps = [box(chest.frame(y, 0.0, 0.033), (0.040, 0.0085, 0.004), 0.3) for y in np.linspace(fit.waist + 0.065, 1.36, 4)]
-        g.rigid(lod, "clasps", "TRIM", merge(*clasps), "spine", region, mirrored=False)
     g.soft(lod, "belt_buckle", "TRIM", buckle(hips.frame(fit.waist, 0.0, 0.040), 0.044, 0.038), ("pelvis", "spine"))
     strap = sash(chest, fit, top, 16)
     g.soft(lod, "sash", "CLOTH2", strap, ("spine", "chest", "shoulder"))
     bandolier(g, lod, chest)
-    point, axes = chest.frame(1.30, 0.06, 0.056)
+    point, axes = chest.frame(1.30, 0.06, 0.063)
     across_strap, along_strap = unit(axes[0] + axes[1]), unit(axes[1] - axes[0])
     g.rigid(lod, "sash_buckle", "TRIM", buckle((point, (across_strap, along_strap, axes[2])), 0.026, 0.026), "chest", ("spine", "chest"), mirrored=False)
 
 
+BODICE_FIELDS = mirrored_cells([[(0.05, 0.22), (0.17, 0.20), (0.24, 0.84), (0.10, 0.84)]])
+BODICE_SCROLLS = [[(abs(side - u), v) for u, v in line] for side in (0.0, 1.0) for line in
+                  ([(0.30, 0.30), (0.36, 0.18), (0.43, 0.24), (0.42, 0.36), (0.37, 0.36)], [(0.46, 0.94), (0.42, 0.80), (0.36, 0.76), (0.33, 0.84), (0.37, 0.89)])]
+
+
 def bodice(g, lod, fit, chest):
     """The women's fitted leather breastplate on the armoured top: a brass edge that dips in the middle, brass seams, a stone
-    between them and a lower edge that ends in a short point below the bust."""
+    between them and a lower edge that ends in a short point below the bust; the neckline is open."""
     region = ("pelvis", "spine", "chest")
     shares = np.linspace(-1.0, 1.0, 25)
     stops = refined([(1.398, 0.98, 0.030), (1.340, 1.16, 0.036), (1.290, 1.14, 0.035), (heroine.TOP_HEM, 1.04, 0.028)], 5)
@@ -175,11 +193,13 @@ def bodice(g, lod, fit, chest):
     for k, (y, half, ease) in enumerate(stops):
         high = (1.0 - k / (len(stops) - 1)) ** 2
         low = (k / (len(stops) - 1)) ** 2
-        dip = 0.026 * np.maximum(1.0 - np.abs(shares) / 0.45, 0.0) + 0.030 * np.maximum((np.abs(shares) - 0.6) / 0.4, 0.0)
+        dip = 0.058 * np.maximum(1.0 - np.abs(shares) / 0.42, 0.0) ** 1.2 + 0.030 * np.maximum((np.abs(shares) - 0.6) / 0.4, 0.0)
         grid.append([chest.point(y - high * d - low * 0.030 * max(1.0 - abs(s) / 0.35, 0.0), s * half, ease + 0.007 * max(1.0 - abs(s) / 0.12, 0.0)) for s, d in zip(shares, dip)])
-    g.soft(lod, "bodice", "LEATHER", panel(grid, 0.009, chest.outward), region)
+    g.soft(lod, "bodice", "METAL", panel(grid, 0.009, chest.outward), region)
     if lod == 2:
         return
+    g.soft(lod, "bodice_fields", "METAL", fields(grid, BODICE_FIELDS, chest.outward, 0.005, 0.008), region)
+    g.soft(lod, "bodice_scrolls", "TRIM", embroidery(grid, BODICE_SCROLLS, 0.007, chest.outward, 0.0105), region)
     g.soft(lod, "bodice_trim", "TRIM", rim(grid, 0.013, chest.outward, lift=0.004, thick=0.008), region)
     g.soft(lod, "bodice_seams", "TRIM", merge(*[embroidery(grid, [line], 0.006, chest.outward, 0.008) for u in (0.0, 1.0)
                                                 for line in ([(abs(u - 0.20), 0.05), (abs(u - 0.27), 0.45), (abs(u - 0.36), 1.0)], [(abs(u - 0.50), 0.42), (abs(u - 0.33), 0.60), (abs(u - 0.12), 0.52)])]), region)
@@ -197,7 +217,7 @@ def bandolier(g, lod, chest):
     """Three cartridge pouches with brass studs on the chest strap."""
     pouches, lids = [], []
     for y, a in ((1.375, 0.44), (1.225, -0.13), (1.165, -0.42)) :
-        point, axes = chest.frame(y, a, 0.050)
+        point, axes = chest.frame(y, a, 0.057)
         along, up = unit(axes[0] * 0.55 + axes[1]), unit(axes[1] * 0.55 - axes[0])
         pouches.append(box((point, (along, up, axes[2])), (0.022, 0.017, 0.012), 0.16))
         lids.append(box((point + axes[2] * 0.024, (along, up, axes[2])), (0.006, 0.006, 0.003), 0.3))
@@ -222,7 +242,7 @@ def sash(chest, fit, top, rows_wanted):
         before, after = stops[max(k - 1, 0)], stops[min(k + 1, len(stops) - 1)]
         run = np.array([0.17 * (after[1] - before[1]), after[0] - before[0]])
         side = np.array([-run[1], run[0]]) / np.linalg.norm(run) * width
-        rows.append([chest.point(y + s * side[1], a + s * side[0] / 0.17, 0.042) for s in (-1, 1)])
+        rows.append([chest.point(y + s * side[1], a + s * side[0] / 0.17, 0.050) for s in (-1, 1)])
     return panel(rows, 0.012, chest.outward)
 
 
@@ -265,6 +285,15 @@ def long_legs(g, fit, density=620):
         g.soft(lod, "legs", "LEATHER", reduced(legs, DENSITY * density), ("pelvis", "spine", "thigh", "shin"))
 
 
+def thigh_plates(g, thigh):
+    stations = [(0.36, 0.022, -0.9, 2.1), (0.60, 0.025, -1.0, 2.2), (0.86, 0.020, -0.9, 1.8)]
+    grid = thigh.plate_grid(stations, 0.012)
+    for lod in (0, 1):
+        g.rigid(lod, "thigh_plate", "METAL", panel(grid, 0.009, thigh.outward), "thigh")
+        g.rigid(lod, "thigh_plate_fields", "METAL", fields(grid, chevrons(3, 0.10, 0.88, 0.08), thigh.outward, 0.007), "thigh")
+        g.rigid(lod, "thigh_plate_rim", "TRIM", rim(grid, 0.009, thigh.outward, lift=0.003, thick=0.006), "thigh")
+
+
 def trousers(g, fit, legging_top=heroine.LEGGING_TOP):
     ref = g.ref
     if heroine.wears_open_cut(g):
@@ -272,6 +301,8 @@ def trousers(g, fit, legging_top=heroine.LEGGING_TOP):
     else:
         long_legs(g, fit)
     thigh, shin = Limb(ref, "thigh_l", "shin_l"), Limb(ref, "shin_l", "foot_l")
+    if not heroine.wears_open_cut(g) and legging_top == heroine.LEGGING_TOP:
+        thigh_plates(g, thigh)
     straps = (0.40, 0.54) if heroine.wears_open_cut(g) else (0.40, 0.54, 0.68)
     for lod in (0, 1):
         g.soft(lod, "thigh_strap", "CLOTH2", merge(*[thigh.band(t, 0.036, 0.014) for t in straps]), ("thigh",))
