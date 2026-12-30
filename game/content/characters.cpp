@@ -1100,6 +1100,7 @@ void cullSkinUnderModelledHeadwear(const Sculptor& S, MeshData& skinMesh) {
 struct WornHeadgear {
     HeadgearFit fit;
     DirectionalDepth cover;
+    bool closed;
 };
 
 /** Goggles, circlets and masks sit on the hair or the face: only what goes over the hair is pulled tight. */
@@ -1135,12 +1136,13 @@ std::optional<WornHeadgear> coveringHeadgear(const Sculptor& S) {
     const DirectionalDepth skull = carvedSkull(S);
     DirectionalDepth loose(skull.middle()), cover(skull.middle());
     for (const MeshData& piece : pieces) loose.add(piece);
-    const HeadgearFit fit = tightenedOnto(skull, loose);
+    const bool closed = closesTheFace(loose);
+    const HeadgearFit fit = closed ? inPlaceOfTheHead(skull, loose) : tightenedOnto(skull, loose);
     for (MeshData& piece : pieces) {
         fit.apply(piece);
         cover.add(piece);
     }
-    return WornHeadgear{fit, cover};
+    return WornHeadgear{fit, cover, closed};
 }
 
 bool appendHeroGlbOutfit(const Sculptor& S, const char* relPath, CharacterModel& m) {
@@ -1884,7 +1886,7 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.0008f, 0.004f, 0.009f};
     std::array<MeshData, SLOT_COUNT> farHeadgear;
     const std::optional<WornHeadgear> headgear = coveringHeadgear(S);
-    const HeadCover headCover{headgear ? &headgear->cover : nullptr, faceMask ? &*faceMask : nullptr};
+    const HeadCover headCover{headgear ? &headgear->cover : nullptr, faceMask ? &*faceMask : nullptr, headgear && headgear->closed};
     for (const Sculptor::Modelled& part : S.modelled)
         for (int lod = 0; lod < m.lodCount; ++lod) {
             const bool besideProxy = lod == CHARACTER_LODS - 1 && proxyCovers(part.slot);

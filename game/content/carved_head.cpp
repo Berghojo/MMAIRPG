@@ -364,9 +364,23 @@ CarvedMesh movedToChin(CarvedMesh mesh, const CarvedFace& carvedOn, const HeadPl
     return mesh;
 }
 
-constexpr float EARS_FROM = 62.0f;
+constexpr float EARS_FROM = 62.0f, RAT_EARS_FROM = 30.0f;
 
 enum class CarvedKind { Head, Hair, ShapedHair, Beard };
+
+void fitUnder(const Sculptor& S, const HeadCover& worn, CarvedKind kind, int slot, const HeadPlacement& place, MeshData& built) {
+    const bool rat = S.look.species == Species::Ratfolk;
+    if (worn.closed) {
+        hideHeadUnder(*worn.cover, rat && kind == CarvedKind::Head ? RAT_EARS_FROM * place.scale * MILLIMETRE : DirectionalDepth::NOTHING, built);
+        return;
+    }
+    if (worn.cover && slot == HAIR) tuckHairUnder(*worn.cover, built);
+    if (kind != CarvedKind::Head) return;
+    if (worn.mask) pressFaceBehind(*worn.mask, built);
+    if (!worn.cover || rat) return;
+    hideEarsUnder(*worn.cover, EARS_FROM * place.scale * MILLIMETRE, built);
+    pressFaceBehind(*worn.cover, built);
+}
 
 void appendAsset(const Sculptor& S, const HeadPlacement& place, const CarvedAsset& asset, const FaceRig& rig, CarvedKind kind, CharacterModel& model, int lod,
                  const HeadCover& worn = {}) {
@@ -378,12 +392,7 @@ void appendAsset(const Sculptor& S, const HeadPlacement& place, const CarvedAsse
         MeshData built = skin ? faceMesh(S, place, part, mesh, rig) : attachedMesh(S, place, part, mesh, rig, underHeadwear);
         if (kind == CarvedKind::Beard && part.slot == HAIR)
             for (MeshVertex& v : built.vertices) v.g = BEARD_PIECE_TAG;
-        if (worn.cover && part.slot == HAIR) tuckHairUnder(*worn.cover, built);
-        if (worn.mask && kind == CarvedKind::Head) pressFaceBehind(*worn.mask, built);
-        if (worn.cover && kind == CarvedKind::Head && S.look.species != Species::Ratfolk) {
-            hideEarsUnder(*worn.cover, EARS_FROM * place.scale * MILLIMETRE, built);
-            pressFaceBehind(*worn.cover, built);
-        }
+        fitUnder(S, worn, kind, part.slot, place, built);
         appendMesh(model.lods[size_t(lod)].slots[size_t(part.slot)], built);
     }
 }
@@ -558,7 +567,7 @@ void appendCarvedHead(const Sculptor& S, CharacterModel& model, int firstLod, in
         const CarvedKind hairKind = chosenHair(S.look) ? CarvedKind::ShapedHair : CarvedKind::Hair;
         if (const CarvedAsset* asset = hair.empty() ? nullptr : cachedCarvedAsset(hair)) appendAsset(S, place, *asset, rig, hairKind, model, lod, worn);
         const std::string beard = S.faceMasked ? std::string() : carvedBeardName(S.look);
-        if (const CarvedAsset* asset = beard.empty() ? nullptr : cachedCarvedAsset(beard)) appendAsset(S, place, *asset, rig, CarvedKind::Beard, model, lod);
+        if (const CarvedAsset* asset = beard.empty() ? nullptr : cachedCarvedAsset(beard)) appendAsset(S, place, *asset, rig, CarvedKind::Beard, model, lod, worn);
     }
 }
 

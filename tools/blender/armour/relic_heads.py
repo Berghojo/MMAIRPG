@@ -15,6 +15,7 @@ import goggles as plain_goggles
 import hat_gunner as hat
 import helm_knight as knight
 import hood as plain_hood
+from helm_fittings import Fittings
 from mm_export import export
 from mm_kit import closed_volume_report, ring
 from plate_kit import Model, box, frame, lathe, lifted, new_scene, rivet, shell, smoothstep, surface_rim, sweep, translate, tube
@@ -84,6 +85,17 @@ def helm(model, lod, profile, keel=1.0, slits=True, slot="METAL", glow=False):
             rims.append(sweep(0.0058, h.line([(0.0, y) for y in (profile[0][0] + 0.02, 0.02, 0.12, 0.20, profile[-1][0] - 0.01)], 0.004, 14), d["trim"]))
         model.add("rims", "TRIM", rims)
     return h
+
+
+def visor(model, h, lod, slits=True, low=-0.098, bars=4):
+    """The layers every closed helm shares: face plate, brow plate, guarded eyes and cog hinges."""
+    fit = Fittings(model, lod, h.at)
+    if slits:
+        fit.plate(-1.40, 1.40, lambda u: low + 0.018 * abs(2 * u - 1), lambda u: 0.040 + 0.014 * abs(2 * u - 1), 0.006, across=24, along=6)
+        fit.eyes(0.12, 0.80, lambda t: 0.046 + 0.010 * t, lambda t: 0.062 + 0.018 * t, bars, 0.010)
+    for side in (-1, 1):
+        fit.hinge(side)
+    return fit
 
 
 def brow(model, h, lod, low=0.092, high=0.104):
@@ -291,12 +303,20 @@ def erzbischof_schuetze(model, lod):
 def erzbischof_bollwerk(model, lod):
     h = helm(model, lod, MITRE)
     brow(model, h, lod)
-    breaths(model, h, lod)
     if lod in CLOSE:
         point, normal = h.spot(0.0, 0.215, 0.010)
         model.add("mitre_cross", "TRIM", badge("erzbischof", facing(point, (0, 0.25, 1)), 0.070, lod))
         wings = [leaf_plate((s * 0.108, 0.080, -0.010), (s * (0.150 + 0.010 * k), 0.220 - 0.050 * k, -0.050 - 0.020 * k), 0.016, (s, 0, 0.3), 0.005) for s in (-1, 1) for k in range(3)]
         model.add("wings", "TRIM", wings)
+        fit = visor(model, h, lod, low=-0.092)
+        for side in (-1, 1):
+            fit.sieve(side, 0.16, 0.010, 4, 3)
+            fit.filter(side, 0.90, -0.046, 0.027)
+            fit.seam(side * 0.78, 0.130, 0.330, 0.085, 9)
+            for k in range(3):
+                fit.pipe([(side * (1.95 + 0.26 * k), -0.070), (side * (1.95 + 0.26 * k), 0.120 + 0.050 * k)], 0.0095, 0.014)
+        fit.neck_ring(-0.112, 0.020)
+        fit.dial(math.pi, 0.215, 0.022)
 
 
 def erzbischof_feldscher(model, lod):
@@ -326,6 +346,17 @@ def schmiedefuerst_bollwerk(model, lod):
         pipes = [sweep(0.014, [(s * 0.075, 0.170, -0.050), (s * 0.095, 0.235, -0.070), (s * 0.098, 0.295, -0.080)], 8) for s in (-1, 1)]
         pipes += [tube(0.019, -0.006, 0.010, 8, 0.0, frame((s * 0.098, 0.292, -0.080), (0, 1, -0.1))) for s in (-1, 1)]
         model.add("chimneys", "TRIM", pipes)
+        fit = visor(model, h, lod, slits=False)
+        fit.eyes(0.02, 0.78, lambda t: 0.088, lambda t: 0.112, 0, 0.010)
+        fit.rivets([(-1.20, 0.128), (0.0, 0.128), (1.20, 0.128)], 16)
+        fit.rivets([(-0.78, -0.098), (0.0, -0.098), (0.78, -0.098)], 10)
+        fit.neck_ring(-0.126, 0.020)
+        fit.dial(2.02, 0.120, 0.024)
+        fit.valve(-2.02, 0.120, 0.024)
+        for side in (-1, 1):
+            fit.seam(side * 1.05, 0.128, 0.215, 0.09, 5)
+            fit.hose([(side * 1.00, -0.050), (side * 1.60, -0.060), (side * 2.30, -0.020), (side * 2.60, 0.140)], 0.011)
+            fit.louvres(side * 2.62, 0.020, 4, 0.20)
     else:
         model.add("furnace", "GLOW", [shell(h.strip(-0.72, 0.72, lambda u: -0.050, lambda u: 0.062, 0.003), 4, 1, 0.003)])
 
@@ -351,7 +382,6 @@ def admiral_schuetze(model, lod):
 def admiral_bollwerk(model, lod):
     h = helm(model, lod, DOME, keel=0.8)
     brow(model, h, lod)
-    breaths(model, h, lod)
     if lod in CLOSE:
         point, _ = h.spot(0.0, 0.155, 0.006)
         model.add("helm_anchor", "TRIM", badge("admiral", facing(point, (0, 0.5, 1)), 0.040, lod))
@@ -361,6 +391,16 @@ def admiral_bollwerk(model, lod):
             root = (0, 0.246 - 0.10 * t * t, 0.050 - 0.170 * t)
             plume.append(leaf_plate(root, (0, root[1] + 0.105 - 0.055 * t, root[2] - 0.075 - 0.040 * t), 0.026, (1, 0, 0), 0.016, 0.35))
         model.add("plume", "CLOTH2", plume)
+        fit = visor(model, h, lod)
+        fit.neck_ring(-0.118, 0.026, 16)
+        fit.port(2.10, 0.085, 0.024)
+        fit.port(-2.10, 0.085, 0.024)
+        fit.dial(math.pi, 0.020, 0.024)
+        for side in (-1, 1):
+            fit.sieve(side, 0.16, 0.012, 4, 3)
+            fit.filter(side, 0.90, -0.044, 0.028)
+            fit.hose([(side * 1.14, -0.050), (side * 1.70, -0.058), (side * 2.30, -0.050), (side * 2.74, -0.030)])
+            fit.seam(side * 0.80, 0.126, 0.215, 0.085, 5)
         model.add("plume_holder", "TRIM", [sweep(0.010, [(0, 0.250 - 0.10 * t * t, 0.055 - 0.175 * t) for t in (0.0, 0.25, 0.5, 0.75, 1.0)], 6)])
 
 
@@ -398,12 +438,20 @@ def scrap(model, h, lod, spots):
 def schrottbaron_bollwerk(model, lod):
     h = helm(model, lod, BUCKET, keel=0.0)
     scrap(model, h, lod, [(-0.90, 0.130, 0.34, 0.040), (0.55, 0.150, 0.40, 0.036), (1.20, 0.010, 0.32, 0.052), (-1.35, -0.010, 0.30, 0.046), (2.40, 0.060, 0.45, 0.060)])
-    breaths(model, h, lod)
     if lod in CLOSE:
         point, _ = h.spot(1.45, 0.110, 0.010)
         model.add("temple_gear", "TRIM", badge("schrottbaron", facing(point, (1, 0.1, 0.15)), 0.044, lod))
         horns = [leaf_plate((x, 0.225, z), (x * 1.5, 0.305 + rise, z - 0.02), 0.018, (0, 0, 1), 0.006) for x, z, rise in ((-0.050, 0.030, 0.0), (0.005, 0.040, 0.025), (0.055, 0.025, -0.012))]
         model.add("jags", "METAL", horns)
+        fit = visor(model, h, lod, slits=False)
+        fit.port(-0.42, 0.058, 0.033, bars=1)
+        fit.eyes(0.12, 0.80, lambda t: 0.046 + 0.010 * t, lambda t: 0.062 + 0.018 * t, 2, 0.008)
+        fit.filter(1, 0.46, -0.052, 0.034)
+        fit.filter(-1, 0.86, -0.066, 0.020, lift=0.006)
+        fit.hose([(0.84, -0.060), (1.50, -0.080), (2.30, -0.060), (2.90, 0.050), (3.05, 0.170)], 0.011)
+        fit.pipe([(-0.92, -0.020), (-1.05, 0.060), (-1.75, 0.100), (-2.30, 0.040), (-2.40, -0.090)], 0.0075, 0.014)
+        fit.valve(-2.55, 0.130, 0.024)
+        fit.dial(2.30, 0.150, 0.019, 0.010)
 
 
 def schrottbaron_feldscher(model, lod):
@@ -446,6 +494,16 @@ def uhrwerkmonarch_bollwerk(model, lod):
             tall = 0.150 - 0.018 * abs(k - 4)
             crown.append(leaf_plate(root, (root[0] * 1.10, root[1] + tall, root[2] * 1.02 - 0.012), 0.012, (math.sin(a), 0, math.cos(a)), 0.005))
         model.add("crown", "TRIM", crown)
+        fit = visor(model, h, lod)
+        for side in (-1, 1):
+            fit.sieve(side, 0.18, 0.006, 4, 3)
+            fit.hinge(side, 1.98, 0.092, 0.020, 10)
+            fit.hinge(side, 1.90, 0.018, 0.024, 12)
+            fit.hinge(side, 2.42, 0.040, 0.030, 16)
+            fit.pipe([(side * 0.86, -0.070), (side * 1.40, -0.052), (side * 1.95, -0.060), (side * 2.60, -0.040)])
+        fit.dial(0.92, -0.040, 0.019, 0.012, 0.4)
+        fit.dial(-0.92, -0.040, 0.019, 0.012, 2.2)
+        fit.nape(-0.020)
 
 
 def uhrwerkmonarch_feldscher(model, lod):
@@ -501,6 +559,13 @@ def hueter_bollwerk(model, lod):
             point, normal = h.spot(a, 0.150 + 0.015 * (k % 2), 0.006)
             places.append((point, (0.4 * math.sin(a), 0.15 - 0.8 * (k % 2), 0.4 * math.cos(a)), normal))
         leaves(model, lod, places, 0.060)
+        fit = visor(model, h, lod, bars=3)
+        for side in (-1, 1):
+            fit.sieve(side, 0.16, 0.010, 4, 3)
+            fit.filter(side, 0.90, -0.046, 0.028, glow=True)
+            fit.pipe([(side * 1.14, -0.050), (side * 1.70, -0.030), (side * 2.05, 0.050), (side * 2.55, 0.090), (side * 2.85, 0.010)], 0.0072)
+            fit.seam(side * 2.30, 0.110, 0.215, 0.085, 5)
+        fit.nape(-0.010)
 
 
 def hueter_feldscher(model, lod):
@@ -533,6 +598,15 @@ def reaktorkoloss_bollwerk(model, lod):
         model.add("porthole_bars", "TRIM", bars)
         hoses = [sweep(0.013, [(s * 0.080, 0.000, 0.095), (s * 0.125, -0.020, 0.055), (s * 0.130, -0.030, -0.020), (s * 0.095, -0.050, -0.090)], 7) for s in (-1, 1)]
         model.add("helm_hoses", "LEATHER", hoses)
+        fit = Fittings(model, lod, h.at)
+        fit.neck_ring(-0.112, 0.030, 16)
+        for side in (-1, 1):
+            fit.port(side * 1.52, 0.082, 0.026)
+            fit.seam(side * 0.98, 0.128, 0.222, 0.085, 5)
+            fit.pipe([(side * 1.98, -0.070), (side * 2.05, 0.060), (side * 2.30, 0.150), (side * 2.80, 0.190)], 0.0085)
+        fit.rivets([(-0.60, 0.150), (0.0, 0.166), (0.60, 0.150)], 9)
+        fit.dial(2.62, 0.060, 0.024)
+        fit.valve(-2.62, 0.060, 0.025)
         model.add("top_ring", "TRIM", lathe([(0, 0.236), (0.040, 0.240), (0.046, 0.252), (0.030, 0.268), (0, 0.270)], segments, frame((0, 0, knight.Z), (0, 1, 0))))
         model.add("top_lamp", "GLOW", lathe([(0, 0.262), (0.026, 0.266), (0.018, 0.284), (0, 0.290)], 10, frame((0, 0, knight.Z), (0, 1, 0))))
 
@@ -549,6 +623,12 @@ def reaktorkoloss_klinge(model, lod):
     brow(model, h, lod)
     breaths(model, h, lod, "GLOW")
     crest_fins(model, lod, (0.060, 0.075, 0.060), "TRIM", -0.010, 0.250, reach=0.050)
+    if lod in CLOSE:
+        fit = visor(model, h, lod)
+        for side in (-1, 1):
+            fit.filter(side, 0.86, -0.046, 0.028, glow=True)
+            fit.hose([(side * 1.12, -0.052), (side * 1.70, -0.050), (side * 2.30, 0.000), (side * 2.62, 0.090)])
+        fit.nape(-0.010)
 
 
 PIECES = {f"{t}_{c}": globals()[f"{t}_{c}"] for t in ("erzbischof", "schmiedefuerst", "admiral", "schrottbaron", "uhrwerkmonarch", "hueter", "reaktorkoloss") for c in ("schuetze", "bollwerk", "feldscher", "klinge")}

@@ -1,10 +1,12 @@
-"""The dark steel set's closed helm: keeled face, pointed skull, narrow eye slits, docs/concept/set_nachtstahl.png."""
+"""The dark steel set's closed helm: keeled face, pointed skull, guarded eye slits, visor on cog hinges, twin breathing
+filters and hoses, docs/concept/set_nachtstahl.png."""
 import math
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from helm_fittings import VISOR, Fittings
 from plate_kit import Model, finish, lifted, shell, smoothstep, sweep
 
 LODS = [{"round": 32, "rows": 14, "trim": 6}, {"round": 20, "rows": 8, "trim": 4}, {"round": 12, "rows": 6, "trim": 0}]
@@ -59,12 +61,24 @@ def build(lod):
     model.add("slits", "STRAP", slits)
     if not d["trim"]:
         return
-    breaths = [shell(strip(side * (0.16 + 0.13 * k), side * (0.20 + 0.13 * k), lambda u: -0.060, lambda u: -0.008, 0.003), 1, 3, 0.003) for side in (-1, 1) for k in range(3)]
-    model.add("breaths", "STRAP", breaths)
+    fit = Fittings(model, lod, skull, "PRIMARY", "ACCENT", "STRAP")
+    fit.plate(-1.40, 1.40, lambda u: -0.100 + 0.018 * abs(2 * u - 1), lambda u: 0.040 + 0.014 * abs(2 * u - 1), 0.006, across=24, along=6)
+    fit.plate(-1.40, 1.40, lambda u: 0.078 + 0.018 * abs(2 * u - 1), lambda u: 0.128 - 0.016 * abs(2 * u - 1), 0.006, across=24, along=3)
+    fit.eyes(0.10, 0.80, lambda t: 0.046 + 0.010 * t, lambda t: 0.060 + 0.020 * t, 4, 0.010)
+    fit.rivets([(-1.25, 0.094), (0.0, 0.088), (1.25, 0.094)], 14, VISOR)
+    for side in (-1, 1):
+        fit.hinge(side)
+        fit.sieve(side, 0.16, 0.012, 4, 3)
+        fit.filter(side, 0.88, -0.050, 0.029)
+        fit.hose([(side * 1.12, -0.056), (side * 1.70, -0.052), (side * 2.30, -0.010), (side * 2.62, 0.070)])
+        fit.seam(side * 2.10, 0.100, 0.215, 0.09, 6)
+        fit.rivets([(side * 0.12, 0.135), (side * 0.16, 0.235)], 6)
+    fit.dial(2.05, 0.066, 0.017)
+    fit.louvres(-2.10, 0.080)
+    fit.nape(-0.010)
     trims = [sweep(0.0058, line([(0.0, -0.100), (0.0, 0.020), (0.0, 0.120), (0.0, 0.200), (0.0, 0.280)], 0.004, 14), d["trim"]),
              sweep(0.0050, line([(math.pi, -0.080), (math.pi, 0.080), (math.pi, 0.200), (math.pi, 0.280)], 0.004, 12), d["trim"]),
              sweep(0.0055, line([(-math.pi, -0.108), (0.0, -0.108), (math.pi, -0.108)], 0.004, 28), d["trim"])]
-    trims += [sweep(0.0050, line([(side * 0.02, 0.066), (side * 0.40, 0.082), (side * 0.90, 0.098), (side * 1.45, 0.060), (side * 1.55, -0.040), (side * 1.45, -0.105)], 0.005, 18), d["trim"]) for side in (-1, 1)]
     model.add("trim", "ACCENT", trims)
 
 

@@ -6362,6 +6362,36 @@ TEST("Kopfbedeckung: sitzt eng am Schaedel, wird aber nie weiter und nie winzig"
     CHECK_NEAR(game::tightenedOnto(skull, huge).across, 0.8f, 1e-4f);
 }
 
+TEST("Kopfbedeckung: ein geschlossener Helm macht den Kopf nicht groesser, und nichts vom Kopf ragt heraus") {
+    const mm::Vec3 middle{0, 1.7f, 0};
+    game::DirectionalDepth skull(middle), helmet(middle);
+    mm::MeshData head = ballAround(middle, {0.08f, 0.11f, 0.10f}), shell = ballAround(middle, {0.11f, 0.15f, 0.13f});
+    skull.add(head);
+    helmet.add(shell);
+    CHECK(game::closesTheFace(helmet));
+    game::inPlaceOfTheHead(skull, helmet).apply(shell);
+    CHECK(farthestFrom(middle, shell) < 0.15f);
+    float width = 0, crown = 0;
+    for (const mm::MeshVertex& v : shell.vertices) width = std::max(width, std::abs(v.px)), crown = std::max(crown, v.py - middle.y);
+    CHECK(width < 0.082f);
+    CHECK(crown < 0.113f);
+    game::DirectionalDepth worn(middle);
+    worn.add(shell);
+    game::hideHeadUnder(worn, game::DirectionalDepth::NOTHING, head);
+    for (uint32_t i : head.indices) {
+        const mm::Vec3 position{head.vertices[i].px, head.vertices[i].py, head.vertices[i].pz};
+        CHECK(mm::length(position - middle) < worn.towards(position));
+    }
+    mm::MeshData hood = ballAround(middle, {0.11f, 0.15f, 0.13f});
+    std::vector<uint32_t> open;
+    for (size_t t = 0; t < hood.indices.size(); t += 3)
+        if (hood.vertices[hood.indices[t]].pz < 0.05f) open.insert(open.end(), hood.indices.begin() + long(t), hood.indices.begin() + long(t) + 3);
+    hood.indices = open;
+    game::DirectionalDepth openHood(middle);
+    openHood.add(hood);
+    CHECK(!game::closesTheFace(openHood));
+}
+
 TEST("Kopfbedeckung: Haar verschwindet darunter, was weit herausragt wird nicht gezeichnet") {
     const mm::Vec3 middle{0, 1.7f, 0};
     game::DirectionalDepth hat(middle);

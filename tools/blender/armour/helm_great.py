@@ -4,6 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from helm_fittings import Fittings
 from plate_kit import Model, finish, lathe, lifted, rivet, rotate, scale, shell, sweep, translate
 
 LODS = [
@@ -78,6 +79,40 @@ def crest_surface(u, v):
     return (x, y, z), (1.0, 0.0, 0.0)
 
 
+def rim_height(a):
+    return skull_surface(0.5 + a / (2.0 * math.pi), 0.0)[0][1]
+
+
+def skull(a, y):
+    a = math.remainder(a, 2.0 * math.pi)
+    low = rim_height(a)
+    share = max(0.0, min(1.0, (y - low) / (0.312 - low)))
+    point, normal = skull_surface(0.5 + a / (2.0 * math.pi), share ** (1.0 / 0.86))
+    return (point[0], min(point[1], y), point[2]), normal
+
+
+def boiler_fittings(model, lod):
+    fit = Fittings(model, lod, skull, "PRIMARY", "ACCENT", "STRAP")
+    for side in (-1, 1):
+        fit.hinge(side, 1.50, 0.186, 0.028)
+        fit.seam(side * 0.72, 0.200, 0.286, 0.085, 5)
+        fit.seam(side * 2.25, 0.090, 0.280, 0.080, 8)
+        fit.pipe([(side * 1.72, 0.200), (side * 1.95, 0.240), (side * 2.55, 0.250), (side * 2.80, 0.190), (side * 2.80, 0.075)])
+        cheek = cheek_surface(side)
+
+        def on_cheek(a, y, cheek=cheek, side=side):
+            v = max(0.0, min(1.0, (0.160 - y) / 0.140))
+            return cheek(max(0.0, min(1.0, (abs(a) - 0.55) / 1.10)), v)
+
+        jaw = Fittings(model, lod, on_cheek, "PRIMARY", "ACCENT", "STRAP", f"jaw_{'l' if side > 0 else 'r'}")
+        jaw.filter(side, 0.92, 0.070, 0.027, lift=0.005)
+        jaw.sieve(side, 1.30, 0.118, 4, 2, lift=0.007)
+    fit.dial(1.98, 0.150, 0.020)
+    fit.valve(-1.98, 0.150, 0.019)
+    fit.nape(0.062, 2, 0.032, 0.90)
+    fit.rivets([(-1.30, 0.232), (0.0, 0.232), (1.30, 0.232)], 14)
+
+
 def build(lod):
     d = LODS[lod]
     model = Model(lod)
@@ -91,6 +126,7 @@ def build(lod):
     model.add("shell", "PRIMARY", plates)
     if lod > 1:
         return
+    boiler_fittings(model, lod)
     trim = []
     brow_pts = [lifted(*skull_surface(k / d["u"], 0.03), 0.0065) for k in range(d["u"] + 1)]
     trim.append(sweep(0.0062, brow_pts, d["pipe"]))
