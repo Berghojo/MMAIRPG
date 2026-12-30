@@ -21,6 +21,16 @@ set(FILES
   game/content/weapons.cpp
   game/content/armour_kit.hpp
   game/content/armour_assets.cpp
+  game/content/carved_head.hpp
+  game/content/carved_head.cpp
+  game/content/carved_body.hpp
+  game/content/carved_body.cpp
+  game/content/headgear_fit.hpp
+  game/content/headgear_fit.cpp
+  game/content/class_sets.hpp
+  game/content/class_sets.cpp
+  game/content/relic_looks.hpp
+  game/content/relic_looks.cpp
   game/content/armour_heavy.cpp
   game/content/armour_light.cpp
   game/content/armour_gear.cpp

@@ -50,6 +50,7 @@ struct SaveGame {
     DramaLevel drama = DramaLevel::Full;
     VoiceLevel voices = VoiceLevel::Full;
     VoiceTone tone = VoiceTone::Natural;
+    bool headwearShown = true;
     double worldTime = 0;
 };
 

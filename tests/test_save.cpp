@@ -214,6 +214,22 @@ TEST("Spielstand: die Startstufe hebt an, senkt nie und gibt Punkte frei") {
     CHECK_EQ(sim->progress().level, game::MAX_HERO_LEVEL);
 }
 
+TEST("Spielstand: eine ausgeblendete Kopfbedeckung bleibt ausgeblendet, aeltere Staende zeigen sie") {
+    SaveGame save;
+    save.headwearShown = false;
+    std::string text = game::writeSave(save);
+    SaveGame loaded;
+    std::vector<std::string> problems;
+    CHECK(game::readSave(text, loaded, problems));
+    CHECK(!loaded.headwearShown);
+    const std::string entry = ",\n  \"headwearShown\": false";
+    CHECK(text.find(entry) != std::string::npos);
+    text.erase(text.find(entry), entry.size());
+    SaveGame older;
+    CHECK(game::readSave(text, older, problems));
+    CHECK(older.headwearShown);
+}
+
 TEST("Spielstand: abgeschaltete Trefferblitze eines aelteren Stands bleiben aus") {
     SaveGame save;
     save.drama = game::DramaLevel::Full;

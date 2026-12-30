@@ -235,6 +235,46 @@ constexpr GarmentEntry GARMENTS[] = {
     {IT_RUBY_RONIN_BOOTS, Fit::Feminine, "outfits/rubin_boots_f"},
     {IT_RUBY_RONIN_PAULDRONS, Fit::Masculine, "outfits/rubin_ronin_pauldrons_m"},
     {IT_RUBY_RONIN_PAULDRONS, Fit::Feminine, "outfits/rubin_ronin_pauldrons_f"},
+    {IT_HEART_MARKSMAN_COAT, Fit::Masculine, "outfits/herz_schuetze_coat_m"},
+    {IT_HEART_MARKSMAN_COAT, Fit::Feminine, "outfits/herz_schuetze_coat_f"},
+    {IT_HEART_MARKSMAN_TROUSERS, Fit::Masculine, "outfits/herz_trousers_m"},
+    {IT_HEART_MARKSMAN_TROUSERS, Fit::Feminine, "outfits/herz_trousers_f"},
+    {IT_HEART_MARKSMAN_BOOTS, Fit::Masculine, "outfits/herz_boots_m"},
+    {IT_HEART_MARKSMAN_BOOTS, Fit::Feminine, "outfits/herz_boots_f"},
+    {IT_HEART_MARKSMAN_PAULDRONS, Fit::Masculine, "outfits/herz_schuetze_pauldrons_m"},
+    {IT_HEART_MARKSMAN_PAULDRONS, Fit::Feminine, "outfits/herz_schuetze_pauldrons_f"},
+    {IT_HEART_BULWARK_COAT, Fit::Masculine, "outfits/herz_bollwerk_coat_m"},
+    {IT_HEART_BULWARK_COAT, Fit::Feminine, "outfits/herz_bollwerk_coat_f"},
+    {IT_HEART_BULWARK_TROUSERS, Fit::Masculine, "outfits/herz_bollwerk_trousers_m"},
+    {IT_HEART_BULWARK_TROUSERS, Fit::Feminine, "outfits/herz_bollwerk_trousers_f"},
+    {IT_HEART_BULWARK_BOOTS, Fit::Masculine, "outfits/herz_boots_m"},
+    {IT_HEART_BULWARK_BOOTS, Fit::Feminine, "outfits/herz_boots_f"},
+    {IT_HEART_BULWARK_PAULDRONS, Fit::Masculine, "outfits/herz_bollwerk_pauldrons_m"},
+    {IT_HEART_BULWARK_PAULDRONS, Fit::Feminine, "outfits/herz_bollwerk_pauldrons_f"},
+    {IT_HEART_MEDIC_COAT, Fit::Masculine, "outfits/herz_feldscher_coat_m"},
+    {IT_HEART_MEDIC_COAT, Fit::Feminine, "outfits/herz_feldscher_coat_f"},
+    {IT_HEART_MEDIC_TROUSERS, Fit::Masculine, "outfits/herz_trousers_m"},
+    {IT_HEART_MEDIC_TROUSERS, Fit::Feminine, "outfits/herz_trousers_f"},
+    {IT_HEART_MEDIC_BOOTS, Fit::Masculine, "outfits/herz_boots_m"},
+    {IT_HEART_MEDIC_BOOTS, Fit::Feminine, "outfits/herz_boots_f"},
+    {IT_HEART_MEDIC_PAULDRONS, Fit::Masculine, "outfits/herz_feldscher_pauldrons_m"},
+    {IT_HEART_MEDIC_PAULDRONS, Fit::Feminine, "outfits/herz_feldscher_pauldrons_f"},
+    {IT_HEART_SHADE_COAT, Fit::Masculine, "outfits/herz_klinge_coat_m"},
+    {IT_HEART_SHADE_COAT, Fit::Feminine, "outfits/herz_klinge_coat_f"},
+    {IT_HEART_SHADE_TROUSERS, Fit::Masculine, "outfits/herz_trousers_m"},
+    {IT_HEART_SHADE_TROUSERS, Fit::Feminine, "outfits/herz_trousers_f"},
+    {IT_HEART_SHADE_BOOTS, Fit::Masculine, "outfits/herz_boots_m"},
+    {IT_HEART_SHADE_BOOTS, Fit::Feminine, "outfits/herz_boots_f"},
+    {IT_HEART_SHADE_PAULDRONS, Fit::Masculine, "outfits/herz_klinge_pauldrons_m"},
+    {IT_HEART_SHADE_PAULDRONS, Fit::Feminine, "outfits/herz_klinge_pauldrons_f"},
+    {IT_HEART_RONIN_COAT, Fit::Masculine, "outfits/herz_ronin_coat_m"},
+    {IT_HEART_RONIN_COAT, Fit::Feminine, "outfits/herz_ronin_coat_f"},
+    {IT_HEART_RONIN_TROUSERS, Fit::Masculine, "outfits/herz_ronin_trousers_m"},
+    {IT_HEART_RONIN_TROUSERS, Fit::Feminine, "outfits/herz_ronin_trousers_f"},
+    {IT_HEART_RONIN_BOOTS, Fit::Masculine, "outfits/herz_boots_m"},
+    {IT_HEART_RONIN_BOOTS, Fit::Feminine, "outfits/herz_boots_f"},
+    {IT_HEART_RONIN_PAULDRONS, Fit::Masculine, "outfits/herz_ronin_pauldrons_m"},
+    {IT_HEART_RONIN_PAULDRONS, Fit::Feminine, "outfits/herz_ronin_pauldrons_f"},
 };
 
 bool fits(Fit fit, bool feminine) { return fit == Fit::Any || (fit == Fit::Feminine) == feminine; }
@@ -455,7 +495,8 @@ const GarmentAsset* cachedGarment(int item, bool feminine) {
 
 bool isModelledSetItem(int item) {
     return (item >= IT_MARKSMAN_COAT && item <= IT_NIGHT_SHADE_PAULDRONS) || (item >= IT_SICKLE_COAT && item <= IT_SICKLE_PAULDRONS) ||
-           (item >= IT_RUBY_MARKSMAN_COAT && item <= IT_RUBY_RONIN_PAULDRONS);
+           (item >= IT_RUBY_MARKSMAN_COAT && item <= IT_RUBY_RONIN_PAULDRONS) ||
+           (item >= IT_HEART_MARKSMAN_COAT && item <= IT_HEART_RONIN_PAULDRONS);
 }
 
 const GarmentAsset* garmentFor(int item, bool feminine, const HumanBody& body) { return ifMadeFor(body, cachedGarment(item, feminine)); }

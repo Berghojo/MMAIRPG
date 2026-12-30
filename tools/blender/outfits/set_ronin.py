@@ -58,6 +58,8 @@ def cuirass(g, lod, fit, chest):
     frame = lame(chest, collarbone, collarbone - 0.029, -0.60, 0.60, 0.034, lean=0.0)
     behind = lame(chest, 1.447, 1.418, math.pi - 0.62, math.pi + 0.62, 0.032, lean=0.0)
     g.soft(lod, "breast_frame", "TRIM", merge(panel(frame, 0.009, chest.outward), panel(behind, 0.009, chest.outward)), TORSO)
+    if open_cut:
+        return
     straps = [[[chest.point(y, a + s * 0.10, 0.044) for s in (-1, 0, 1)] for y in np.linspace(1.462, 1.350, 5)] for a in (0.46, math.pi - 0.46)]
     g.soft(lod, "shoulder_straps", "LEATHER", both(merge(*[panel(s, 0.008, chest.outward) for s in straps])), TORSO + ("shoulder",))
     if lod == 0:
@@ -168,7 +170,8 @@ def skirt_armour(g, lod, fit, hips, chest, fore):
     aether_tank(g, lod, chest)
     forearm_guard(g, lod, fore)
     if lod < 2:
-        pattern.collar(g, lod, varied(fit, collar_top=0.040))
+        if not heroine.wears_open_cut(g):
+            pattern.collar(g, lod, varied(fit, collar_top=0.040))
         g.soft(lod, "wrist_band", "TRIM", both(fore.band(0.90, 0.026, 0.017)), ("forearm",))
 
 

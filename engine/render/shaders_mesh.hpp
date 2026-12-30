@@ -5,6 +5,7 @@
 #include "engine/render/glsl.hpp"
 #include "engine/render/glsl_material.hpp"
 #include "engine/render/beaten_metal.hpp"
+#include "engine/render/living_detail.hpp"
 #include "engine/render/surface_frame.hpp"
 #include "engine/terrain/heightfield.hpp"
 
@@ -335,7 +336,7 @@ void main() {
 }
 )";
 
-inline const std::string DYNAMIC_FS = glsl::HEADER + glsl::SKIN_MARK + Heightfield::glsl() + glsl::LIGHTING + glsl::BOUNCE + glsl::MATERIAL + COTANGENT + SURFACE_FRAME_GLSL + BEATEN_METAL_GLSL + R"(
+inline const std::string DYNAMIC_FS = glsl::HEADER + glsl::SKIN_MARK + Heightfield::glsl() + glsl::LIGHTING + glsl::BOUNCE + glsl::MATERIAL + COTANGENT + SURFACE_FRAME_GLSL + BEATEN_METAL_GLSL + LIVING_DETAIL_GLSL + R"(
 uniform float u_figureFill;
 const vec3 FIGURE_FILL = vec3(0.50, 0.43, 0.38);
 const float SKIN_FILL = 0.35, MOST_FIGURE_BOUNCE = 0.8;
@@ -754,12 +755,15 @@ const float FAIR_BROW_DARKENING = 5.0;
 bool carvedHead(int type) { return (type == 4 || type == 11) && v_uv.x > CARVED_HEAD_UV; }
 /** A carved head brings its own painting: v_uv.x = 2 + 2 * layer + 0..1 across the front view. */
 const float MIDDLE_OF_FACE = 0.004;
-void paintCarvedHead(inout Surface s, int type) {
+void paintCarvedHead(inout Surface s, int type, inout float lips) {
   float layer = floor((v_uv.x - 2.0) * 0.5 + 0.001);
   if (int(layer) >= u_headPaintLayers) return;
   vec4 paint = texture(u_headPaint, vec3(max(v_uv.x - 2.0 - 2.0 * layer, MIDDLE_OF_FACE), v_uv.y, layer));
   s.albedo *= paint.rgb * 2.0;
-  if (type == 4) s.albedo = mix(s.albedo, v_browCol * BROW_COLOUR_SHARE / (1.0 + FAIR_BROW_DARKENING * v_browCol.g), paint.a);
+  if (type != 4) return;
+  lips = lipShare(paint.rgb);
+  creaseLips(s, lips, v_tri);
+  s.albedo = mix(s.albedo, v_browCol * BROW_COLOUR_SHARE / (1.0 + FAIR_BROW_DARKENING * v_browCol.g), browHairs(paint.a, v_tri));
 }
 const float CARVED_EDGE_LIGHT = 0.34;
 const float CARVED_CREASE = 0.60;
@@ -774,7 +778,7 @@ void shadeCarving(inout Surface s, float edgeLight) {
 }
 
 const float IRIS_SATURATION = 1.0;
-const float IRIS_BRIGHTNESS = 0.80;
+const float IRIS_BRIGHTNESS = 0.80, IRIS_EDGE = 0.555;
 const float STUBBLE_CELLS_PER_UV = 2300.0;
 const float MOUTH_INTERIOR_SHADE = 0.05;
 const float MOUTH_INTERIOR_OCCLUSION = 0.17;
@@ -923,10 +927,15 @@ HairStrand strandAt(vec2 uv, float pixel) {
   return nearest;
 }
 
-const float PAINTED_SKIN_MIP_BIAS = 2.5;
+const float PAINTED_SKIN_MIP_BIAS = 0.6;
+const float PHOTO_SKIN_RELIEF = 0.45;
 const vec3 SKIN_IN_SHADE = vec3(1.24, 0.98, 0.86);
 const float PAINTED_SKIN_SOFTNESS = 0.22;
-const float PAINTED_MUSCLE = 1.2, PAINTED_FEMININE_MUSCLE = 2.0;
+const float PAINTED_MUSCLE = 1.6, PAINTED_FEMININE_MUSCLE = 2.0;
+const float PAINTED_TRAINED_MUSCLE = 2.0, TRAINED_FROM = 0.92;
+float paintedMuscle(float muscle, bool feminine) {
+  return muscle * (feminine ? PAINTED_FEMININE_MUSCLE : mix(PAINTED_MUSCLE, PAINTED_TRAINED_MUSCLE, smoothstep(TRAINED_FROM, 1.0, muscle)));
+}
 const float PAINTED_GROOVE_POWER = 2.6;
 const vec3 PAINTED_GROOVE = vec3(0.72, 0.57, 0.52);
 const float SKIN_FACET_SHARE = 0.30;
@@ -934,7 +943,7 @@ const float HAIR_FACET_SHARE = 0.80;
 const float PAINTED_EDGE_LIGHT = 0.70;
 const float PAINTED_CREASE = 0.85;
 const float PAINTED_TOOLING = 0.85, WOVEN_RELIEF = 0.55, TOOLED_RELIEF = 0.75;
-const float FINE_PIXEL = 0.003, COARSE_PIXEL = 0.009;
+const float FINE_PIXEL = 0.008, COARSE_PIXEL = 0.022;
 const float PAINTED_SMALL_FORM = 1.6;
 const vec3 PAINTED_GRIME = vec3(0.50, 0.40, 0.36);
 const vec3 PAINTED_CLOTH_GRIME = vec3(0.86, 0.81, 0.77);
@@ -1094,8 +1103,9 @@ void main() {
   bool flowHair = type == 9 && v_detail.x < 0.0;
   bool uvRelief = (type == 4 && v_detail.x >= 0.0) || flowHair || carvedHead(type);
   vec3 skinNb = N;  // skin scatter normal (geometry + a little macro relief, no pores)
-  float underwear = 0.0;
-  vec3 hairTangent = vec3(0.0);
+  float underwear = 0.0, lips = 0.0;
+  vec3 hairTangent = vec3(0.0), skinRelief = vec3(0.0);
+  vec2 strand = vec2(0.5, 0.0);
   float hairShiftJitter = 0.0;
   if (v_surface.x >= 0.0 && !uvRelief && !painted) {
     vec3 nL = normalize(v_triN) * (gl_FrontFacing ? 1.0 : -1.0);
@@ -1118,7 +1128,8 @@ void main() {
   } else if (carvedHead(type)) {
     s.translucency = type == 4 ? 0.20 : 0.05;
     s.albedo *= brushTone(v_tri);
-    paintCarvedHead(s, type);
+    paintCarvedHead(s, type, lips);
+    if (type == 4 && painted) skinRelief = poredSkin(s, v_tri, v_triN, v_axisX, v_axisY);
     shadeCarving(s, type == 4 ? CARVED_SKIN_EDGE_LIGHT : CARVED_EDGE_LIGHT);
     if (type == 4) s.albedo *= carvedPlanes(normalize(v_normal));
     if (type == 4) s.albedo = mix(s.albedo, s.albedo * CARVED_STUBBLE, v_beard);
@@ -1154,7 +1165,7 @@ void main() {
         vec3 smoothNormal = N;
         N = muscledNormal(N, v_axisX, v_axisY, normalize(v_triN), muscleRelief);
         s.albedo *= skinReliefShade(N, smoothNormal);
-        paintedForm = muscledNormal(smoothNormal, v_axisX, v_axisY, normalize(v_triN), unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, muscle * (v_detail.x < 0.5 ? PAINTED_FEMININE_MUSCLE : PAINTED_MUSCLE)));
+        paintedForm = muscledNormal(smoothNormal, v_axisX, v_axisY, normalize(v_triN), unpackTangent(texture(u_skinMuscle, vec3(v_uv, v_detail.x)).xy, paintedMuscle(muscle, v_detail.x < 0.5) * softThroat(v_tri)));
         if (painted) s.albedo *= mix(PAINTED_GROOVE, vec3(1.0), pow(clamp(dot(normalize(paintedForm), smoothNormal), 0.0, 1.0), PAINTED_GROOVE_POWER));
       }
       if (v_surface.x >= 0.0) {
@@ -1166,7 +1177,9 @@ void main() {
         s.rough = clamp(s.rough + (pa.a - 0.5) * 0.6, 0.25, 1.0);
       }
       skinNb = perturb(N, v_world, v_uv, normalize(vec3(tn.xy * 0.35, tn.z)));
+      vec3 bareForm = N;
       N = perturb(N, v_world, v_uv, normalize(tn));
+      if (painted) skinRelief = (N - bareForm) * PHOTO_SKIN_RELIEF + poredSkin(s, v_tri, v_triN, v_axisX, v_axisY);
       float browInnerFade = 1.0 - 0.34 * smoothstep(0.65, 1.0, v_faceBlend.x);
       float brow = smoothstep(mix(0.06, 0.22, v_faceBlend.x), mix(0.36, 0.70, v_faceBlend.x), d.a) * clamp(v_detail.y * 1.18, 0.0, 1.0) * browInnerFade;
       s.albedo = mix(s.albedo, v_browCol * 0.72, clamp(brow, 0.0, 1.0));
@@ -1189,13 +1202,13 @@ void main() {
     s.translucency = 0.15;
   } else if (stripHair) {
     hairTangent = strandTangent(N, v_world, v_uv);
-    HairStrand strand = painted ? chunkyLock(v_uv) : strandAt(v_uv, stripPixel);
-    if (!strand.covered) discard;
-    N = normalize(N + cross(hairTangent, N) * (strand.across * STRAND_ROUNDNESS));
-    s.albedo *= strand.tone;
+    HairStrand hair = painted ? chunkyLock(v_uv) : strandAt(v_uv, stripPixel);
+    if (!hair.covered) discard;
+    N = normalize(N + cross(hairTangent, N) * (hair.across * STRAND_ROUNDNESS));
+    s.albedo *= hair.tone;
     s.ao *= mix(STRAND_ROOT_OCCLUSION, 1.0, smoothstep(0.0, 0.40, v_uv.y));
-    s.rough = clamp(s.rough + 0.10 * (strand.tone - 1.0), 0.28, 0.88);
-    hairShiftJitter = (strand.tone - 1.0) * 0.35;
+    s.rough = clamp(s.rough + 0.10 * (hair.tone - 1.0), 0.28, 0.88);
+    hairShiftJitter = (hair.tone - 1.0) * 0.35;
     s.translucency = 0.18;
   } else if (flowHair) {
     hairTangent = strandTangent(N, v_world, v_uv);
@@ -1210,7 +1223,10 @@ void main() {
       hairShiftJitter = (aux.y - 0.5) * 0.25;
     }
     s.translucency = 0.18;
-    if (painted) shadeCarving(s, CARVED_EDGE_LIGHT);
+    if (painted) {
+      shadeCarving(s, CARVED_EDGE_LIGHT);
+      strand = combedStrands(v_uv);
+    }
   } else if (type == 11 && v_detail.x >= 0.0) {
     paintFur(s, N, paintedForm);
     s.translucency = 0.1;
@@ -1233,17 +1249,18 @@ void main() {
   } else if (type == 10) {
     float r = length(v_uv);
     float ang = atan(v_uv.y, v_uv.x);
-    float iris = smoothstep(0.63, 0.53, r);
-    float pupil = smoothstep(0.22, 0.16, r);
-    float limbal = smoothstep(0.38, 0.58, r) * iris;
-    float fibers = 0.5 + 0.28 * sin(ang * 24.0 + r * 8.0) + 0.22 * sin(ang * 41.0 - r * 14.0);
+    float iris = smoothstep(IRIS_EDGE + 0.05, IRIS_EDGE - 0.05, r);
+    float pupil = smoothstep(0.215, 0.165, r);
+    float limbal = smoothstep(IRIS_EDGE - 0.19, IRIS_EDGE, r) * iris;
+    vec2 threads = irisThreads(ang, (r - 0.17) / (IRIS_EDGE - 0.17), abs(v_material.w));
+    float fibers = threads.x;
     float collarette = exp(-pow((r - 0.27) / 0.06, 2.0));
     float caustic = smoothstep(0.18, -0.34, v_uv.y) * smoothstep(0.16, 0.44, r) * (1.0 - limbal * 0.68);
     vec3 irisColour = max(mix(vec3(dot(v_albedoRough.rgb, vec3(0.2126, 0.7152, 0.0722))), v_albedoRough.rgb, IRIS_SATURATION), vec3(0.0)) * IRIS_BRIGHTNESS;
-    vec3 irisBase = irisColour * (0.34 + 0.62 * fibers) * (1.0 - 0.88 * limbal);
+    vec3 irisBase = irisColour * (0.22 + 0.80 * fibers) * (1.0 - 0.90 * limbal) * (1.0 - 0.45 * threads.y);
     vec3 irisCol = mix(irisBase, irisBase * 1.45 + vec3(0.04), collarette * 0.48);
     irisCol *= 1.0 + 0.50 * caustic;
-    float lidShadow = mix(0.34, 1.0, smoothstep(0.46, -0.04, v_uv.y));
+    float lidShadow = mix(0.30, 1.0, smoothstep(0.50, 0.02, v_uv.y));
     vec3 sclera = mix(vec3(0.62, 0.58, 0.55), vec3(0.38, 0.30, 0.28), smoothstep(0.52, 0.90, r));
     s.albedo = mix(sclera, irisCol, iris) * (1.0 - 0.96 * pupil) * lidShadow;
     float glint1 = smoothstep(0.085, 0.024, length(v_uv - vec2(-0.15, 0.16)));
@@ -1406,6 +1423,8 @@ void main() {
   s.N = !painted ? styleNormal(N) : (type == 4 || type == 11) && dot(paintedForm, paintedForm) > 0.0 ? normalize(paintedForm) : paintedNormal(type);
   if (painted && type == 2) s.N = dentedNormal(s.N, v_tri, v_triN, v_axisX, v_axisY, mix(STEEL_IS_SMOOTHER, 1.0, isBrass(v_albedoRough.rgb)));
   if (painted && type == 3) s.N = dentedNormal(s.N, v_tri, v_triN, v_axisX, v_axisY, LEATHER_DENTS);
+  if (painted && flowHair && !stripHair) combHair(s, s.N, hairTangent, strand);
+  if (type == 4) s.N = normalize(s.N + skinRelief * (1.0 - underwear));
   s.N = normalize(s.N + gearRelief);
   if (painted && type == 9) g_styleRimMask = PAINTED_HAIR_RIM;
   if (painted && (type == 4 || type == 10 || type == 11)) g_styleRimMask = 0.0;
@@ -1420,6 +1439,8 @@ void main() {
     shadePainted(s, v_world, type == 4 ? PAINTED_SKIN_SOFTNESS : 0.0, direct, ambient);
     if (type == 4 && underwear < 0.5) ambient *= SKIN_IN_SHADE;
     if (type == 4) livingSkin(s, v_world, direct, ambient);
+    if (type == 4 && underwear < 0.5) skinGloss(s, lips, v_world, direct, ambient);
+    if (flowHair && !stripHair) hairSheen(s, hairTangent, strand, v_world, direct, ambient);
   } else if (type == 4) shadeBody(s, skinNb, underwear, v_world, direct, ambient);
   else if (flowHair) shadeHair(s, hairTangent, hairShiftJitter, v_world, direct, ambient);
   else shadeDetailed(s, v_world, direct, ambient);

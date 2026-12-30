@@ -17,7 +17,7 @@ constexpr float TICK = 1.0f / 60;
 constexpr Vec2 AHEAD{0, -1};
 constexpr Vec2 RIGHT{1, 0};
 constexpr float STURDY = 100000.0f;
-constexpr int PISTON = 0, BASTION = 1, QUAKE = 3;
+constexpr int PISTON = 0, BASTION = 1;
 constexpr int LIGHTNING = 3, WATER = 4, THORNS = 5;
 
 struct Field {

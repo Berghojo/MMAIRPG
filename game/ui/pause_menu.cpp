@@ -95,6 +95,7 @@ MenuCommand PauseMenu::activate(int i, ClassId current, Sex currentSex) {
                 case MenuEntry::Drama: return {MenuCommand::Kind::NextDrama};
                 case MenuEntry::Voices: return {MenuCommand::Kind::NextVoiceLevel};
                 case MenuEntry::Tone: return {MenuCommand::Kind::NextVoiceTone};
+                case MenuEntry::Headwear: return {MenuCommand::Kind::ToggleHeadwear};
                 case MenuEntry::SwapClass:
                     openPage(MenuPage::SwapClass, int(current));
                     sex_ = currentSex;
@@ -145,6 +146,7 @@ const char* PauseMenu::entryLabel(MenuEntry e) {
         case MenuEntry::Drama: return "KAMPFEFFEKTE";
         case MenuEntry::Voices: return "STIMMEN";
         case MenuEntry::Tone: return "HELDENSTIMME";
+        case MenuEntry::Headwear: return "KOPFBEDECKUNG";
         case MenuEntry::SwapClass: return "KLASSE WECHSELN";
         case MenuEntry::Developer: return "ENTWICKLER";
         case MenuEntry::Quit: return "SPIEL BEENDEN";

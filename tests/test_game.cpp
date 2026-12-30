@@ -13,6 +13,7 @@
 #include "engine/render/surface_frame.hpp"
 #include "engine/render/texcodec.hpp"
 #include "game/content/carved_head.hpp"
+#include "game/content/headgear_fit.hpp"
 #include "game/content/carved_body.hpp"
 #include "game/content/curved_skin.hpp"
 #include "game/content/appearance.hpp"
@@ -1548,7 +1549,7 @@ TEST("Klassen: jedes modellierte Set sitzt an Mann und Frau, voll ausgearbeitet 
     constexpr size_t FEWEST_NEAR_TRIANGLES = 1000;
     for (game::Archetype archetype : {game::Archetype::Hero, game::Archetype::Gunslinger}) {
         const game::HumanBody body = game::buildHumanBody(game::archetypeAppearance(archetype));
-        for (int item = game::IT_MARKSMAN_COAT; item <= game::IT_RUBY_RONIN_PAULDRONS; ++item) {
+        for (int item = game::IT_MARKSMAN_COAT; item <= game::IT_HEART_RONIN_PAULDRONS; ++item) {
             if (!game::isModelledSetItem(item)) continue;
             const game::GarmentAsset* garment = game::garmentFor(item, archetype == game::Archetype::Gunslinger, body);
             CHECK(garment != nullptr);
@@ -1579,7 +1580,7 @@ TEST("Klassen: ein Ruestungsset tauscht jedes Stueck und bringt eigene Farben un
                 CHECK(!game::pieceAlbedo(plain, slot, game::METAL, colour));
                 CHECK(game::pieceAlbedo(dressed, slot, game::METAL, colour));
             }
-            CHECK(dressed.item(game::EQ_HEAD) != game::ITEM_NONE);
+            CHECK(dressed.item(game::EQ_HEAD) != game::ITEM_NONE || set == ClassSet::Herzbrecher);
             CHECK_EQ(dressed.item(game::EQ_WEAPON), plain.item(game::EQ_WEAPON));
             game::Appearance sane = dressed;
             sane.sanitize();
@@ -1615,6 +1616,13 @@ TEST("Klassen: der Ronin traegt das Sichelkessel-Set, das auch dem Schuetzen pas
             CHECK_EQ(game::standardPieceOf(item), game::IT_MARKSMAN_COAT + piece);
         }
         CHECK_EQ(ruby.item(game::EQ_HEAD), int(game::IT_HALF_MASK));
+        game::Appearance heart = ruby;
+        game::wearClassSet(heart, game::ClassSet::Herzbrecher);
+        for (int piece = 0; piece < 4; ++piece) {
+            const int item = game::IT_HEART_RONIN_COAT + piece;
+            CHECK_EQ(heart.item(game::itemInfo(item).slot), item);
+            CHECK_EQ(game::standardPieceOf(item), game::IT_MARKSMAN_COAT + piece);
+        }
         game::wearClassSet(ruby, game::ClassSet::Messing);
         CHECK_EQ(ruby.item(game::EQ_TOP), int(game::IT_SICKLE_COAT));
         int scabbard = 0;
@@ -5774,8 +5782,8 @@ TEST("Gesicht: Schuetze und Schuetzin halten Augenabstand, Mundlage und Kopfgroe
     };
     constexpr float HEAD_SIZE_TOLERANCE = 0.02f;
     const bool report = std::getenv("MM_FIT_REPORT") != nullptr;
-    const Band bands[] = {{game::Archetype::Hero, 0.40f, 0.44f, 0.36f, 0.395f, 0.24001f, 0.14131f},
-                          {game::Archetype::Gunslinger, 0.42f, 0.47f, 0.335f, 0.37f, 0.24970f, 0.15804f}};
+    const Band bands[] = {{game::Archetype::Hero, 0.40f, 0.44f, 0.36f, 0.395f, 0.21536f, 0.12812f},
+                          {game::Archetype::Gunslinger, 0.42f, 0.47f, 0.335f, 0.37f, 0.23185f, 0.14837f}};
     for (const Band& band : bands) {
         game::Appearance look = game::archetypeAppearance(band.archetype);
         look.equipment = {};
@@ -6310,6 +6318,80 @@ TEST("Kleidung: weibliche Klassengewaender werden geladen und auf den Koerper an
         for (const auto& [slot, md] : fitted) tris += md.indices.size() / 3;
         CHECK(tris > 500u);
     }
+}
+
+namespace {
+mm::MeshData ballAround(mm::Vec3 middle, mm::Vec3 radius) {
+    constexpr uint32_t ROUND = 48, RINGS = 24;
+    mm::MeshData ball;
+    for (uint32_t ring = 0; ring <= RINGS; ++ring)
+        for (uint32_t i = 0; i <= ROUND; ++i) {
+            const float up = mm::PI * (float(ring) / float(RINGS) - 0.5f), around = 2 * mm::PI * float(i) / float(ROUND);
+            const mm::Vec3 way{std::cos(up) * std::sin(around), std::sin(up), std::cos(up) * std::cos(around)};
+            mm::MeshVertex v{};
+            v.px = middle.x + way.x * radius.x, v.py = middle.y + way.y * radius.y, v.pz = middle.z + way.z * radius.z;
+            v.normal = mm::packNormal(way);
+            ball.vertices.push_back(v);
+        }
+    for (uint32_t ring = 0; ring < RINGS; ++ring)
+        for (uint32_t i = 0; i < ROUND; ++i) {
+            const uint32_t a = ring * (ROUND + 1) + i, b = a + ROUND + 1;
+            ball.indices.insert(ball.indices.end(), {a, a + 1, b, a + 1, b + 1, b});
+        }
+    return ball;
+}
+
+float farthestFrom(mm::Vec3 middle, const mm::MeshData& mesh) {
+    float farthest = 0;
+    for (uint32_t i : mesh.indices) farthest = std::max(farthest, mm::length(mm::Vec3{mesh.vertices[i].px, mesh.vertices[i].py, mesh.vertices[i].pz} - middle));
+    return farthest;
+}
+}  // namespace
+
+TEST("Kopfbedeckung: sitzt eng am Schaedel, wird aber nie weiter und nie winzig") {
+    const mm::Vec3 middle{0, 1.7f, 0};
+    game::DirectionalDepth skull(middle), loose(middle), tight(middle), huge(middle);
+    skull.add(ballAround(middle, {0.08f, 0.10f, 0.10f}));
+    loose.add(ballAround(middle, {0.10f, 0.12f, 0.12f}));
+    tight.add(ballAround(middle, {0.082f, 0.102f, 0.102f}));
+    huge.add(ballAround(middle, {0.30f, 0.30f, 0.30f}));
+    const game::HeadgearFit fit = game::tightenedOnto(skull, loose);
+    CHECK(fit.across > 0.82f && fit.across < 0.92f);
+    CHECK(fit.along > 0.84f && fit.along < 0.94f);
+    CHECK_EQ(game::tightenedOnto(skull, tight).across, 1.0f);
+    CHECK_NEAR(game::tightenedOnto(skull, huge).across, 0.8f, 1e-4f);
+}
+
+TEST("Kopfbedeckung: Haar verschwindet darunter, was weit herausragt wird nicht gezeichnet") {
+    const mm::Vec3 middle{0, 1.7f, 0};
+    game::DirectionalDepth hat(middle);
+    hat.add(ballAround(middle, {0.10f, 0.10f, 0.10f}));
+    mm::MeshData hair = ballAround(middle, {0.11f, 0.11f, 0.11f});
+    const size_t triangles = hair.indices.size();
+    game::tuckHairUnder(hat, hair);
+    CHECK_EQ(hair.indices.size(), triangles);
+    CHECK(farthestFrom(middle, hair) < 0.10f);
+    mm::MeshData mane = ballAround(middle, {0.20f, 0.20f, 0.20f});
+    game::tuckHairUnder(hat, mane);
+    CHECK(mane.indices.empty());
+}
+
+TEST("Kopfbedeckung: Elfenohren verschwinden unter der Kapuze, Rattenohren bleiben sichtbar") {
+    if (!game::humanBodyAvailable()) return;
+    const auto skinWidth = [](game::Species species, int hat) {
+        game::Appearance look = bareHeadedLook(game::Archetype::Striker);
+        look.species = species;
+        look.equipment = {};
+        look.equipment[game::EQ_HEAD] = decltype(look.equipment)::value_type(hat);
+        const mm::MeshData skin = game::buildCharacter(look, {1, &testJobs()}).lods[0].slots[game::SKIN];
+        float crown = 0, width = 0;
+        for (const mm::MeshVertex& v : skin.vertices) crown = std::max(crown, v.py);
+        for (uint32_t i : skin.indices)
+            if (skin.vertices[i].py > crown - 0.17f) width = std::max(width, std::abs(skin.vertices[i].px));
+        return width;
+    };
+    CHECK(skinWidth(game::Species::Elf, game::IT_HOOD) < skinWidth(game::Species::Elf, game::ITEM_NONE) - 0.005f);
+    CHECK_NEAR(skinWidth(game::Species::Ratfolk, game::IT_HOOD), skinWidth(game::Species::Ratfolk, game::ITEM_NONE), 1e-4f);
 }
 
 TEST("Haare: Hut und Kapuze verdecken das Haar, in der Kapuzenoeffnung bleibt der Ansatz sichtbar") {

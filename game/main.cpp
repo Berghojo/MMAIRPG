@@ -150,6 +150,7 @@ void usage() {
         "  --streife                 nach dem Vorlauf hinter die naechste umherziehende Gegnergruppe stellen\n"
         "  --abwechselnd             Testarena: nur wenige Gegner greifen gleichzeitig an\n"
         "  --alle-effekte            Kaempfe mit allen Zahlen, Namen und vollen Effekten zeigen statt uebersichtlich\n"
+        "  --ohne-kopfbedeckung      den eigenen Helden ohne Hut, Helm, Kapuze oder Maske zeigen\n"
         "  --raid-boss <0..2>        Ziel-Raidboss bei --simulate boss (0 Kernwaechter, 1 Dampfladung, 2 Geistermaschine)\n"
         "  --ui <menu|steuerung|klassen|gruppe|karte[,<markierungen>]|welt|held|farben|aussehen[,...]|entwicklung[,<1-5>[,<x>,<y>[,<zoom>[,<Knoten>]]]]|legenden[,<0-5>]>  Menue / Fenster geoeffnet zeigen (Screenshots der Oberflaeche)\n"
         "                            aussehen: dahinter Rasse (human|elf|dwarf|ratfolk|automaton), Ids aus assets/appearance,\n"
@@ -185,7 +186,7 @@ void usage() {
         "  --ellbogen <grad>         Turnaround-Pose: Ellbogen so weit gebeugt (Standard 0)\n"
         "  --neigung <grad>          Turnaround-Pose: ganze Figur um die Huefte nach vorn geneigt (Standard 0)\n"
         "  --schulter <grad>         Turnaround-Pose: Schultern so weit hochgezogen, Armwinkel bleibt (Standard 0)\n"
-        "  --set <name>              Klassenruestung: messing|kupfer|koenigsgold|nachtstahl|rubinglut\n"
+        "  --set <name>              Klassenruestung: messing|kupfer|koenigsgold|nachtstahl|rubinglut|herzbrecher\n"
         "  --atem <0-3>              Ronin beginnt mit so viel Atem, Bollwerk mit so viel Druck\n"
         "  --buffs <liste>           Werte neben der Leiste mit Buffs ansehen: kraft,dampf,tempo,heilung,schild,fluch oder alle\n"
         "  --beute <name>            Zum Ausprobieren: Start mit dem ganzen legendaeren Aussehen einer Boss-Sammlung\n"
@@ -302,6 +303,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--profile") a.profiler = true;
         else if (k == "--bildzeiten") a.frameLog = val();
         else if (k == "--simulate") a.simulate = val();
+        else if (k == "--ohne-kopfbedeckung") a.game.headwear = false;
         else if (k == "--alle-effekte") a.clearView = false;
         else if (k == "--abwechselnd") a.takeTurns = true;
         else if (k == "--raid-boss") a.raidBoss = std::atoi(val().c_str());

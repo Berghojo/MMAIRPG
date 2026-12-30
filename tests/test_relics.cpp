@@ -108,6 +108,19 @@ TEST("Relikte: alle 28 Gewaender sitzen an Mann und Frau mit eigenem Modell und 
     }
 }
 
+TEST("Relikte: ohne Kopfbedeckung verschwinden Hut, Farbe und Relikt vom Kopf, der Rest bleibt an") {
+    game::Appearance look = game::archetypeAppearance(game::Archetype(0));
+    game::wearRelicSet(look, 0, 0);
+    look.pieceColours[game::EQ_HEAD].fill(1);
+    const game::Appearance dressed = look;
+    look.takeOffHeadwear();
+    CHECK_EQ(look.item(game::EQ_HEAD), 0);
+    CHECK_EQ(int(look.relics[game::EQ_HEAD]), 0);
+    CHECK_EQ(int(look.pieceColours[game::EQ_HEAD][0]), 0);
+    CHECK_EQ(look.item(game::EQ_TOP), dressed.item(game::EQ_TOP));
+    CHECK_EQ(int(look.relics[game::EQ_TOP]), int(dressed.relics[game::EQ_TOP]));
+}
+
 TEST("Relikte: 28 Kopfbedeckungen, 35 Waffenteile und 21 Zierden vorhanden und im Budget jeder LOD-Stufe") {
     const game::CharacterLodPolicy policy;
     for (int c = 0; c < game::RELIC_COLLECTIONS; ++c) {

@@ -25,8 +25,8 @@ HUMAN_RENDER_VERTICES = 14517
 TORSO = ("pelvis", "spine", "chest")
 TORSO_AND_GIRDLE = TORSO + ("shoulder_l", "shoulder_r", "neck")
 SHOULDER_INSET = {"female": 0.026, "male": 0.020}
-ARM_LENGTH = {"female": 0.93, "male": 0.91}
-HEAD_SCALE = {"female": 1.11, "male": 1.06}
+ARM_LENGTH = {"female": 1.09, "male": 1.06}
+HEAD_SCALE = {"female": 1.03, "male": 0.95}
 TORSO_LENGTH = {"female": 0.86, "male": 0.87}
 ARMS = ("upperarm_l", "upperarm_r", "forearm_l", "forearm_r")
 PEC_LOWER_LINE = ((0.0, 0.02, 0.06, 0.10, 0.135, 0.17), (0.116, 0.108, 0.104, 0.116, 0.146, 0.182))
@@ -293,11 +293,11 @@ def abdominals(body, relief):
 def sculpt_male(body):
     borrow_form(body, "male")
     throat(body, 0.004)
-    shoulders(body, trapezius_lift=0.034, deltoid=0.040, neck_slimming=-0.014)
+    shoulders(body, trapezius_lift=0.034, deltoid=0.022, neck_slimming=-0.019)
     shoulder_line(body, lift=0.016, upper_chest=0.012)
-    limb(body, "upperarm_l", "forearm_l", [(0.08, 1.12, 1.20, 1.12, 1.10), (0.32, 1.48, 1.54, 1.46, 1.38), (0.55, 1.52, 1.52, 1.52, 1.40), (0.85, 1.18, 1.22, 1.18, 1.20)],
+    limb(body, "upperarm_l", "forearm_l", [(0.08, 1.06, 1.08, 1.06, 1.04), (0.32, 1.20, 1.20, 1.18, 1.12), (0.55, 1.24, 1.18, 1.22, 1.14), (0.85, 1.18, 1.18, 1.16, 1.16)],
          ("upperarm_l",))
-    limb(body, "forearm_l", "hand_l", [(0.05, 1.22, 1.26, 1.22, 1.24), (0.25, 1.44, 1.52, 1.40, 1.46), (0.6, 1.26, 1.28, 1.26, 1.26), (0.9, 1.16, 1.14, 1.16, 1.14)],
+    limb(body, "forearm_l", "hand_l", [(0.05, 1.18, 1.20, 1.16, 1.18), (0.25, 1.20, 1.22, 1.17, 1.18), (0.6, 1.18, 1.20, 1.17, 1.18), (0.9, 1.22, 1.24, 1.20, 1.22)],
          ("forearm_l",))
     torso(body, [(0.84, 1.08, 1.00, 1.10), (0.92, 1.08, 0.99, 1.12), (1.00, 1.08, 1.00, 1.12), (1.08, 1.08, 0.97, 1.13), (1.14, 1.08, 0.98, 1.14),
                  (1.22, 1.10, 1.05, 1.15), (1.30, 1.11, 1.08, 1.14), (1.38, 1.08, 1.06, 1.10), (1.43, 1.04, 1.04, 1.06)], TORSO, torso_centre(body, TORSO))

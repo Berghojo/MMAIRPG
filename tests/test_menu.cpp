@@ -39,6 +39,13 @@ TEST("Menue: Esc oeffnet und schliesst, Pfeile laufen im Kreis") {
     CHECK(!m.open());
 }
 
+TEST("Menue: die Kopfbedeckung laesst sich umschalten, ohne das Menue zu verlassen") {
+    game::PauseMenu m;
+    m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);
+    CHECK(m.activate(int(game::MenuEntry::Headwear), ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::ToggleHeadwear);
+    CHECK(m.page() == MenuPage::Main);
+}
+
 TEST("Menue: Kampfeffekte schalten weiter und lassen das Menue offen") {
     game::PauseMenu m;
     m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);

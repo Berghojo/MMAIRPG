@@ -49,6 +49,7 @@ std::string Game::mainEntryText(MenuEntry entry) const {
         case MenuEntry::Drama: return label + ": " + dramaLabel(drama_.level());
         case MenuEntry::Voices: return label + ": " + inCapitals(VOICE_LEVEL_NAMES[size_t(voiceLevel_)]);
         case MenuEntry::Tone: return label + ": " + inCapitals(VOICE_TONE_NAMES[size_t(voiceTone_)]);
+        case MenuEntry::Headwear: return label + (headwearShown_ ? ": AN" : ": AUS");
         default: return label;
     }
 }
@@ -87,6 +88,7 @@ void Game::obeyMenu(const MenuCommand& cmd) {
         case Kind::NextVoiceTone:
             chooseVoices(voiceLevel_, nextVoiceTone(voiceTone_));
             return letHeroSpeakUp();
+        case Kind::ToggleHeadwear: return showHeadwear(!headwearShown_);
         case Kind::SwapClass: return swapPlayerClass(cmd.cls, cmd.sex);
         case Kind::Look: openHeroMenu(); return setHeroPage(true);
         case Kind::NextLevel: return chooseNextLevel();

@@ -94,7 +94,7 @@ README.md (German) describes features and architecture; this file covers how to 
   authored around a cylinder of radius `NOMINAL_LIMB_RADIUS` (0.05) on the bone's Y axis (`mm_kit.limb_point`);
   `emitWrappedArmourAsset` keeps each vertex's angle and height and moves it onto the real limb (`wrapAroundLimb`).
 - Body shapes of all races and both sexes follow `docs/concept/koerper_ruestungsbasis.png`: broad, strong men with thick arms and a narrow waist, athletic women with slim waist and round hips, very broad dwarves, slender elves, ratfolk with large paws. The figures
-  keep the game's underwear instead of the clothes in the picture, so armour sits close to the body. Legs are long, heads a little larger than life (the user found small ones wrong): `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
+  keep the game's underwear instead of the clothes in the picture, so armour sits close to the body. Legs are long: `HEAD_SCALE` and `TORSO_LENGTH` per gender in `bodies/human.py` go into `human.mhc` (version 4) and are applied after the
   sculpt (`FigureProportions`, humanbody.cpp; also `LONGER_NECK_*`, and `speciesFigure`: stature, girth, head, torso length, thickness of the limbs, size of the feet); `heightScale()` makes up for the shorter torso.
   `SpeciesFigure` also holds arm length and thickness (`ArmFigure`: arms move rigidly with the shoulder, never widen their joints sideways), hand size, trunk depth,
   waist (men only) and foot length; `footSizeOf(Species)` must be asked by everything that wraps a foot (`emitFootArmourAsset`). Empty hands hang half closed (`RELAXED`, hand_grip.hpp). Judge outlines by measuring:
@@ -147,13 +147,22 @@ README.md (German) describes features and architecture; this file covers how to 
   (`wallTintOf`, weather.cpp) and light edges (`paintedEdge`, shaders_post.hpp). Heroes and enemies carry `Standing` / `PBR_FOE` for their rim (`figureRim`), townsfolk are `Calm`. Do not lower the triangle budgets of the outfits, automatic reduction tears them. Class hair is `hair_lowpoly.py`
   (`hair_choppy`, `hair_bob`, `hair_tied`: solid faceted locks without strips; `hair_bob` is the layered cut of the body reference
   `docs/concept/koerper_gesicht_referenz.png`, which is the target for the female base body, face and hair; brows are solid shapes, `paintedBrow`); under hats the strip hair stays, drawn as solid locks (`chunkyLock`).
+- Close-up life of painted figures is in `engine/render/living_detail.hpp`: hair strands and their sheen, pores, skin gloss, lip creases, brows of single hairs, iris fibres. Everything fades by pixel size (`stillSeen`); the relief of clothes fades from `FINE_PIXEL` to
+  `COARSE_PIXEL` (shaders_mesh.hpp), which must lie beyond the usual camera distance (about 3 to 5 mm per pixel) or figures look plain in the game. Carved hair and beards carry their strands in the UVs (metres across and along):
+  after carving hair run `python3 -I tools/comb_carved_hair.py` (numpy, scipy, 5 s), or it stays without strands.
+- Proportions follow real people, a little heroic (head about 1/8 of the height without hair, arms about 0.33): `HEAD_SCALE`, `ARM_LENGTH` in `bodies/human.py`, hands apart from the arms (`HAND_LENGTH_*`, humanbody.cpp). The user found big heads (bobble heads) and short,
+  ballooned arms wrong; hair and hats already widen the head by 12 to 170 %, so judge a head without them. Measure limbs against the height before changing them.
+- Headgear can be hidden (Escape menu "KOPFBEDECKUNG", look page, saved as `headwearShown`; `--ohne-kopfbedeckung` headless): `Game::heroLook` takes it off the shown look only, equipment and legendary set stay.
+- Headgear sits tight (`game/content/headgear_fit.*`, tested): hats, hoods and helmets are pulled in round the carved skull (`tightenedOnto`, never wider than modelled, at most 20 % narrower), hair is pressed under them and not drawn where it would stick out
+  (`tuckHairUnder`), elf ears vanish under a hood, the ears of ratfolk stay visible on purpose (the user's wish). The face is pressed flat behind half masks and helmets (`pressFaceBehind`). Goggles, circlets and respirators keep their size. Townsfolk have a fit of their own (`fitHeadgear`, civil_model.cpp).
+- Heroes stand `HERO_GROWTH` taller than townsfolk of the same build (`Appearance::heroicScale`, class figures and the own hero; doors are 2.35 m high); the camera pivot grows along.
 - Class sets: the target for races and classes is `docs/concept/rassen_klassen_uebersicht.png`. The eight class figures wear the hand-modelled sets
   `IT_MARKSMAN_*`, `IT_BULWARK_*`, `IT_MEDIC_*`, `IT_SHADE_*` (coat, trousers, boots, pauldrons), exported for both bodies by
   `tools/blender/outfits/set_classes.py` (`MM_PIECES=klinge.coat,...`, about 10 s per piece; patterns in `set_schuetze.py`, parts in `set_kit.py`).
   `isModelledSetItem` makes their garment replace every sculpted part of the slot, shoulders included. LOD 1 and 2 are reduced from LOD 0.
   Every race can wear them.
   Women's class armour of every set has an open cut (`outfits/set_heroine.py`): an armoured top that ends below the bust (`armoured_top`, the `bodice` on it), a belt low on the hips over short trousers, bare midriff, upper arms and thighs,
-  long gloves, leggings that end above the knee. Skin shows directly beside the plate (no undershirt): two narrow `shoulder_straps`, the `lining` stays hidden behind the plate and closes it. Chest plates lie close to the body (`chest_trunk`: distances x `CLOSE_FIT`), standing off they
+  long gloves, leggings that end above the knee. Skin shows directly beside the plate (no undershirt, and no thin shoulder straps: the user does not want them, they look like a bra); the `lining` stays hidden behind the plate and closes it. Chest plates lie close to the body (`chest_trunk`: distances x `CLOSE_FIT`), standing off they
   make the bust look huge. Nothing that needs cloth below it may sit on belly, elbow or bare thigh (ask `wears_open_cut`). The painted underwear vanishes half by half under a worn top or trousers (`SlotMaterial::hideTop`, `hideShorts`; `underwearHidden`, shaders_mesh.hpp).
   Townsfolk keep their own patterns (`civil_kit.py`). Pauldrons carry an `inlay` field with a rim.
   Under a hood the flat `hair_combed_back` shows, under a hat `hair_cropped` replaces it and the curls (`hairUnderHeadwear`, carved_head.cpp).
@@ -167,6 +176,9 @@ README.md (German) describes features and architecture; this file covers how to 
   Worn with a set top, weapons take the set's shape (`weapons/<prefix>_<name>.mmm`, `tools/blender/weapons/set_weapons.py`). Look at them with `--set kupfer|koenigsgold|nachtstahl|rubinglut`.
   The fourth set Rubinglut (`docs/concept/set_rubinglut.png`, `outfits/set_rubin.py`, `MM_PIECES=klinge.coat,trousers,...`, assets `rubin_*`, items `IT_RUBY_*`) is sleeveless and is the only one with a row of its
   own for the Ronin (`weapons/rubin_katana.py`); trousers and boots are shared by all classes. Item ids of the sets are not contiguous: go through `setPieceOf` / `itemOf` (class_sets.cpp).
+  The fifth set Herzbrecher (`outfits/set_herzbrecher.py`, `MM_PIECES=klinge.coat,trousers,...`, `MM_GENDERS=m|f`, assets and weapons `herz_*`, items `IT_HEART_*`, `--set herzbrecher`) wears its armour on bare skin, for the Ronin too: open coats and
+  harnesses over a bare chest for men, a shaped `bustier` and short trousers for women, each with a cut of their own. Its tools are in `outfits/skin_wear.py`: `Strap` (a band in any plane round the body), `Opening`, `Edge`, `ink` (tattoos), `fur`.
+  A man wearing it shows fully trained muscles whatever his sliders say (`shownMuscle`, appearance.cpp; `PAINTED_TRAINED_MUSCLE`, shaders_mesh.hpp). Straps need about 5 mm of lift or the skin of a moving body swallows them.
   Glow colours darker than 0.65 keep their hue in the core instead of burning out to white (`whiteCore`, shaders_mesh.hpp).
 - Beards (`tools/blender/hair/beard_styles.py`: short, groomed, full, goatee) are short strips rooted in the real face; export it first with
   `mm_charview --archetype 6 --naked --body-obj build/outfit_reference/face_m.obj` (archetype 4 for `face_f.obj`; the `.head` file holds the

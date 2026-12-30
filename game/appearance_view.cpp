@@ -59,8 +59,7 @@ void Game::chooseHeroLook(const LookChoice& choice) {
             return;
         }
         case LookField::Headwear:
-            headwearShown_ = choice.option == 1;
-            refreshHeroModel(playerLook());
+            showHeadwear(choice.option == 1);
             return;
         case LookField::Species: {
             const Species species = lookSpecies(choice.option);

@@ -266,13 +266,14 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     for (int i = 0; i < int(Archetype::Count); ++i) {
         const Appearance look = appearanceOf(Archetype(i));
         looks_[size_t(i)] = slotMaterials(look);
-        heights_[size_t(i)] = look.heightScale();
+        heights_[size_t(i)] = i <= int(Archetype::Duellist) ? look.heroicScale() : look.heightScale();
         weapons_[size_t(i)] = uint8_t(look.weapon());
         species_[size_t(i)] = look.species;
         feminine_[size_t(i)] = feminineSkin(look);
         offhands_[size_t(i)] = uint8_t(look.offhand());
     }
     for (int i = 0; i < CLASS_LOOKS; ++i) heroLoadouts_.setBase(i, styledBase(i));
+    headwearShown_ = opts_.headwear.value_or(save_.data().headwearShown);
     applySavedOutfit();
     chooseDrama(opts_.drama.value_or(save_.data().drama));
     chooseVoices(save_.data().voices, save_.data().tone);
@@ -421,6 +422,7 @@ Appearance Game::appearanceOf(Archetype a) const {
     wearClassSet(look, opts_.classSet);
     if (opts_.relicCollection >= 0) wearRelicSet(look, opts_.relicCollection, opts_.relicOrnaments);
     if (opts_.showcaseNaked) look.equipment = {};
+    if (opts_.studio && !opts_.headwear.value_or(true)) look.takeOffHeadwear();
     return look;
 }
 
@@ -1170,8 +1172,8 @@ void Game::openSave() {
 }
 
 void Game::applySavedOutfit() {
-    if (!save_.active()) return;
-    restoreOutfit(save_.data(), heroLoadouts_);
+    if (!save_.active() && headwearShown_) return;
+    if (save_.active()) restoreOutfit(save_.data(), heroLoadouts_);
     refreshHeroModel(playerLook());
     settleHeroModel();
 }
@@ -1186,6 +1188,7 @@ void Game::storeSave() {
     save.drama = drama_.level();
     save.voices = voiceLevel_;
     save.tone = voiceTone_;
+    save.headwearShown = headwearShown_;
     save.appearance = heroStyle_;
     storeOutfit(heroLoadouts_, save);
     storePins(mapPins_, save);
@@ -3022,7 +3025,7 @@ void Game::updateCamera(float dt) {
     const float civilFocus = camDist_ < 2.1f ? 1.45f : 0.95f;
     const float focusH = portrait ? (camDist_ < 1.2f ? 1.61f : (camDist_ < 2.1f ? 1.38f : 0.96f))
                          : showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? civilFocus
-                         : (flying ? 1.72f : 1.55f);
+                         : (flying ? 1.72f : 1.55f) * HERO_GROWTH;
     const Vec3 target = blinkView_.focus(portrait ? nullptr : runningAbility(p), p.ability.time, p.anim.pos + Vec3{0, focusH * tall, 0}, dt);
     const float k = portrait || showcase_ == SHOWCASE_CIVILIANS || showcase_ == SHOWCASE_ALLIES ? 1.0f : (1.0f - std::exp(-dt * blinkView_.rate(flying ? 22.0f : 12.0f)));
     constexpr float CUT_BEYOND = 25.0f;

@@ -584,6 +584,7 @@ void applyConceptFit(std::vector<Vec3>& posed, const std::vector<uint32_t>& body
         if (!moved[v]) posed[v] += head;
 }
 
+constexpr float HAND_LENGTH_WOMAN = 0.93f, HAND_LENGTH_MAN = 0.91f;
 constexpr float LONGER_NECK_WOMAN = 0.004f, LONGER_NECK_MAN = 0.012f;
 
 struct LimbSegment {
@@ -816,6 +817,7 @@ HumanBody buildHumanBody(const Appearance& look) {
     const auto& fit = humanConceptFit();
     const float shoulderInset = fit[0].shoulderInset * gw[0] + fit[1].shoulderInset * gw[1];
     const float armLength = fit[0].armLength * gw[0] + fit[1].armLength * gw[1];
+    const float handLength = HAND_LENGTH_WOMAN * gw[0] + HAND_LENGTH_MAN * gw[1];
     std::vector<Vec3> target(rig.skel.size());
     std::unordered_map<std::string, Segment> seg;  // pose group -> transform (torso: identity)
     target[size_t(rig.pelvis)] = Jf("root");
@@ -838,10 +840,11 @@ HumanBody buildHumanBody(const Appearance& look) {
         for (int k = 0; k < 3; ++k) {
             const Vec3 h = Jf(std::string(chain[k][0]) + S), t = Jf(std::string(chain[k + 1][0]) + S);
             q = fromTo(q.rotate(t - h), armDir) * q;
-            Segment sg{h, at, normalize(t - h), q, armLength};
+            const float stretch = armBones[k] == rig.hand[si] ? handLength : armLength;
+            Segment sg{h, at, normalize(t - h), q, stretch};
             target[size_t(armBones[k])] = at;
             seg[std::string(chain[k][1]) + s] = sg;
-            at = at + armDir * (length(t - h) * armLength);
+            at = at + armDir * (length(t - h) * stretch);
         }
         const Segment hand = seg[std::string("hand") + s];
         for (int f = 1; f <= FINGERS; ++f) {
