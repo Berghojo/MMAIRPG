@@ -409,6 +409,8 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
 - Clear picture of a fight (`game/content/clear_view.hpp`, `Game::clearView_`; on by default; arena menu "BILD" or `--alle-effekte` switch it off): danger areas as a plain edge with a flat fill (`GroundMarker::Plainly`), fainter the farther they are
   from the hero; no damage or healing numbers; bars over hurt enemies, names only for signature attacks; effects, sparks and smoke turned down; companions in front of the camera are left out. Every
   danger area on the floor goes through `Game::markDanger`.
+- Quality of the effects (`EFFECT_FS`): a hot, thin core over a deep, saturated body, torn by `ridged()` noise, never an even glow or an evenly braided band. On presets with `skinScatter` the air behind hot and heavy effects bends
+  (`overBentAir`, copy of the scene on texture unit 4). Ribbons around the body stay thin and low so that face and pose remain visible (`BELOW_THE_FACE`, element_effects.cpp). The hero's outline skips whatever lies within an arm's length of the hero (their own cape and weapon).
 - Pictures on the ground: seals, waves, cracks, slashes and flame walls are painted in `EFFECT_FS` (`shaders_effects.hpp`); every class has its own seal figure (`SealMotif`, chosen in
   `sealOfClass`, carried in `span`), but `embodyCircles` (`game/content/element_effects.*`, pure, tested) replaces every flat
   circle of an ability with ribbons of energy streaming around the body (`EffectKind::Orbit`) plus a closed ribbon at the true reach (`CLOSED_RIBBON`), in the class element (`elementOf`: Schuetze lightning,

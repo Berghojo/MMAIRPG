@@ -205,6 +205,12 @@ void main() {
     o_color = workplace(v_local, r, R);
     return;
   }
+  if (u_pattern > 9.5) {
+    float off = abs(r - R * 0.92), hair = max(fwidth(r) * 0.8, 0.008);
+    float ring = (1.0 - smoothstep(hair, hair * 2.2, off)) + 0.22 * exp(-off * 16.0);
+    o_color = vec4(u_m2.rgb * ring * u_m2.w * 0.62, 0.2 * ring * u_m2.w);
+    return;
+  }
   if (u_pattern > 5.5 && u_pattern < 6.5) {
     o_color = outlined(v_local, r, R);
     return;
@@ -1294,7 +1300,8 @@ void Renderer::drawEffects(const Camera& cam) {
     }
     gl::VertexArrayVertexBuffer(effectVao_, 0, ring_->id(), gl::GLintptr(ring_->push(effectData_)), EFFECT_FLOATS * 4);
     gl::DepthMask(gl::FALSE_);
-    effect_->use();
+    effect_->use().setFloat("u_bendsAir", bendsAir() ? 1.0f : 0.0f);
+    if (bendsAir()) sceneCopy_.bind(4);
     gl::BindVertexArray(effectVao_);
     gl::DrawArraysInstanced(gl::TRIANGLES, 0, shaders::EFFECT_VERTICES, gl::GLsizei(effects.size()));
     gpuStats.drawCalls++;
@@ -1337,7 +1344,7 @@ void Renderer::renderForward(const Camera& cam, const std::vector<Particle>& par
     const bool anyForward = hasWater || hasGlass || !markers.empty() || !effects.empty() || !particles.empty() || !spiritList_.cmds.empty() || !ownList_.cmds.empty();
     if (anyForward) {
         GpuScope g(timers_, "Wasser/Partikel");
-        if (hasWater) {
+        if (hasWater || (bendsAir() && !effects.empty())) {
             gl::BlitNamedFramebuffer(resolveFbo_->id(), sceneCopyFbo_->id(), 0, 0, f.w, f.h, 0, 0, f.w, f.h, gl::COLOR_BUFFER_BIT, gl::NEAREST);
             sceneCopy_.bind(4);
         }

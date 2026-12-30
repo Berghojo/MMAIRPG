@@ -127,7 +127,7 @@ void Game::addGroundMarks() {
         GroundMarker m;
         m.center = mark.at;
         m.radius = mark.radius;
-        m.pattern = mark.kind == GroundMark::Shade ? GroundMarker::Shade : GroundMarker::Outline;
+        m.pattern = mark.kind == GroundMark::Shade ? GroundMarker::Shade : mark.kind == GroundMark::Own ? GroundMarker::OwnRing : GroundMarker::Outline;
         m.color = mark.kind == GroundMark::Own ? OWN_RING_COLOUR : mark.kind == GroundMark::Boundary ? BOUNDARY_COLOUR : TARGET_RING_COLOUR;
         m.progress = mark.strength;
         renderer_->markers.push_back(m);

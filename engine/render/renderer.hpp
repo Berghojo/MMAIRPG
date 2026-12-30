@@ -157,7 +157,7 @@ struct ReflectionProbe {
 
 struct GroundMarker {
     enum Shape { Circle = 0, Ring = 1, Cone = 2, Lane = 3 };
-    enum Pattern { Plain = 0, Spokes = 1, Stripes = 2, Arcs = 3, Scorch = 4, Shade = 5, Outline = 6, Blessing = 7, Workplace = 8, Plainly = 9 };
+    enum Pattern { Plain = 0, Spokes = 1, Stripes = 2, Arcs = 3, Scorch = 4, Shade = 5, Outline = 6, Blessing = 7, Workplace = 8, Plainly = 9, OwnRing = 10 };
     Vec3 center;
     float radius = 3, inner = 0, halfAngle = 0.5f, yaw = 0;
     int shape = Circle;
@@ -380,6 +380,8 @@ private:
     enum class DynamicPass { Main, Shadow, Spirit, Own };
     static bool belongsTo(const DynamicInstance& d, DynamicPass pass);
     void buildDynamicList(DynamicList& list, DynamicPass pass);
+    /** Whether hot effects shiver what stands behind them; costs one copy of the picture. */
+    bool bendsAir() const { return settings.skinScatter; }
     void drawSpirits();
     void drawOwnHeroThroughOthers();
     void drawDynamic(const DynamicList& list, size_t first, size_t last, int64_t tris);

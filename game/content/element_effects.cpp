@@ -9,7 +9,7 @@ using namespace mm;
 
 namespace {
 
-constexpr float CHEST = 1.05f;
+constexpr float CHEST = 1.05f, BELOW_THE_FACE = 0.2f;
 constexpr float SHOWS_REACH_FROM = 1.8f;
 constexpr float BELONGS_TO_BODY = 1.6f;
 
@@ -70,10 +70,10 @@ struct Embodiment {
 
     void seal(const EffectShape& circle) {
         constexpr int RIBBONS = 3;
-        constexpr float TILT[RIBBONS] = {0.22f, 0.62f, -0.5f}, TURN[RIBBONS] = {4.6f, 5.8f, 5.2f}, BAND[RIBBONS] = {0.34f, 0.24f, 0.2f}, SHARE[RIBBONS] = {1.0f, 0.86f, 0.74f};
+        constexpr float TILT[RIBBONS] = {0.16f, 0.42f, -0.34f}, TURN[RIBBONS] = {4.6f, 5.8f, 5.2f}, BAND[RIBBONS] = {0.17f, 0.13f, 0.1f}, SHARE[RIBBONS] = {1.0f, 0.86f, 0.74f};
         const float radius = std::clamp(circle.size * 0.5f, 0.8f, 1.4f) * body.scale;
         for (int k = 0; k < RIBBONS; ++k)
-            stream(circle, ribbon(element, centreOf(circle), leaning(circle.seed * 3.0f + float(k) * 2.1f, TILT[k]), radius * SHARE[k], BAND[k]), seconds * TURN[k] + float(k) * 2.1f, 1, float(k) * 0.41f);
+            stream(circle, ribbon(element, centreOf(circle) - Vec3{0, BELOW_THE_FACE * body.scale, 0}, leaning(circle.seed * 3.0f + float(k) * 2.1f, TILT[k]), radius * SHARE[k], BAND[k]), seconds * TURN[k] + float(k) * 2.1f, 1, float(k) * 0.41f);
         if (circle.size >= SHOWS_REACH_FROM)
             stream(circle, closed(ribbon(element, circle.pos + Vec3{0, 0.16f, 0}, {0, 1, 0}, circle.size, 0.16f)), seconds * 0.4f, 0.7f);
     }

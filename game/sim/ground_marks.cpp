@@ -97,7 +97,7 @@ int foesAround(const WorldSim& sim, float metres) {
 }
 
 void appendOwnRing(const WorldSim& sim, std::vector<GroundMark>& marks) {
-    constexpr float FOES_NEAR = 16.0f, RING_RADIUS = 0.62f, RING_STRENGTH = 0.9f;
+    constexpr float FOES_NEAR = 16.0f, RING_RADIUS = 0.55f, RING_STRENGTH = 0.9f;
     const Actor& hero = sim.player();
     if (!hero.alive() || foesAround(sim, FOES_NEAR) == 0) return;
     marks.push_back({GroundMark::Own, {hero.anim.pos.x, sim.floorAt(Vec2{hero.anim.pos.x, hero.anim.pos.z}), hero.anim.pos.z}, RING_RADIUS * hero.anim.scale, RING_STRENGTH});

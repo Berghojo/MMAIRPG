@@ -1937,14 +1937,17 @@ void main() {
   float a = smoothstep(1.0, 0.2, r);
   if (v_glint > 0.5) {
     vec2 q = abs(v_uv - 0.5) * 2.0;
-    float rays = clamp(0.035 / (q.x * q.y * 6.0 + 0.03) - 0.12, 0.0, 1.0);
-    a = max(rays * (1.0 - r), smoothstep(0.3, 0.0, r)) * step(r, 1.0);
+    a = (exp(-r * r * 40.0) * 1.5 + exp(-q.y * 60.0) * pow(max(1.0 - q.x, 0.0), 3.0) * 0.5) * step(r, 1.0);
+  } else if (additive) {
+    a = exp(-r * r * 13.0) * 1.15 + 0.22 * a;
   }
   a *= abs(v_color.a);
   float sceneZ = u_misc.w / max(texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r, 1e-7);
   a *= clamp((sceneZ - v_z) * 2.0, 0.0, 1.0);   // soft particles
   if (a < 0.003) discard;
-  o_color = vec4(v_color.rgb * a, additive ? 0.0 : a);   // premultiplied; alpha 0 = additive
+  float brightest = max(v_color.r, max(v_color.g, v_color.b));
+  vec3 light = additive ? mix(v_color.rgb, vec3(brightest), 0.6 * exp(-r * r * 30.0)) : v_color.rgb;
+  o_color = vec4(light * a, additive ? 0.0 : a);   // premultiplied; alpha 0 = additive
 }
 )";
 
