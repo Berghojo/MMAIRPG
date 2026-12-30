@@ -13,7 +13,7 @@ LODS = range(3)
 def build(lod):
     parts = heavy_face(Model(lod), lod, HeavyHelm(), ("PRIMARY", "ACCENT", "STRAP"), bars=3)
     for side in (-1, 1):
-        parts.drum(side, hose=False, length=0.034)
+        parts.drum(side, hose=False)
         parts.handle(side)
     parts.lamp(1)
     if lod == 2:
@@ -22,7 +22,6 @@ def build(lod):
         parts.elbows(side)
     parts.dial(-1.98, 0.080, 0.019)
     parts.valve(1.98, 0.080, 0.020)
-    parts.nape(-0.020)
 
 
 if __name__ == "__main__":

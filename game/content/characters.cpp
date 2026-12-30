@@ -1893,6 +1893,8 @@ CharacterModel buildCharacter(const Appearance& a, const BuildOptions& opts) {
     static constexpr float MODELLED_ERR[CharacterModel::LODS] = {0.0008f, 0.004f, 0.009f};
     std::array<MeshData, SLOT_COUNT> farHeadgear;
     const std::optional<WornHeadgear> headgear = coveringHeadgear(S);
+    if (headgear && headgear->closed)
+        for (int lod = 0; lod < m.lodCount; ++lod) hideNapeUnder(headgear->cover, m.lods[size_t(lod)].slots[SKIN]);
     const HeadCover headCover{headgear ? &headgear->cover : nullptr, faceMask ? &*faceMask : nullptr, headgear && headgear->closed};
     for (const Sculptor::Modelled& part : S.modelled)
         for (int lod = 0; lod < m.lodCount; ++lod) {

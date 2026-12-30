@@ -15,9 +15,9 @@ constexpr float TIGHT_GAP = 0.006f, TIGHTEST = 0.80f, TOUCHING_SHARE = 0.04f, EA
 constexpr int FEWEST_CONTACTS = 12;
 constexpr float FIT_FROM_HEIGHT = 0.12f, FIT_TO_HEIGHT = 0.75f, MOSTLY_ONE_WAY = 0.75f;
 constexpr float FACE_FRONT = 0.72f, FACE_LOW = -0.45f, FACE_HIGH = 0.35f, CLOSED_SHARE = 0.85f;
-constexpr float NECK_BEGINS = 0.10f, NECK_TALL = 0.08f, WIDER_AT_THE_NECK = 0.48f;
 constexpr float PLATE_THICKNESS = 0.006f, SMALLEST_CLOSED = 0.6f;
 constexpr float HAIR_BELOW_GEAR = 0.004f, HAIR_GIVES_WAY = 0.030f, EAR_BELOW_GEAR = 0.003f, FACE_BEHIND_MASK = 0.003f;
+constexpr float NAPE_TALL = 0.15f, NAPE_WIDE = 0.12f;
 
 Vec3 positionOf(const mm::MeshVertex& v) { return {v.px, v.py, v.pz}; }
 
@@ -34,6 +34,8 @@ float middleShare(std::vector<float>& shares) {
     std::nth_element(shares.begin(), middle, shares.end());
     return std::clamp(*middle, SMALLEST_CLOSED, 1.0f);
 }
+
+bool mostlyOneWay(Vec3 way) { return std::max({std::abs(way.x), way.y, std::abs(way.z)}) > MOSTLY_ONE_WAY; }
 
 float pushedInside(const DirectionalDepth& cover, float gap, mm::MeshVertex& v) {
     const Vec3 fromMiddle = positionOf(v) - cover.middle();
@@ -87,10 +89,9 @@ void DirectionalDepth::add(const mm::MeshData& mesh) {
 void HeadgearFit::apply(mm::MeshData& gear) const {
     if (across == 1.0f && along == 1.0f && up == 1.0f) return;
     for (mm::MeshVertex& v : gear.vertices) {
-        const float opened = 1.0f + aroundTheNeck * std::clamp((middle.y - NECK_BEGINS - v.py) / NECK_TALL, 0.0f, 1.0f);
-        v.px = middle.x + (v.px - middle.x) * across * opened;
-        v.pz = middle.z + (v.pz - middle.z) * along * opened;
-        const float upright = v.py > middle.y ? up : 1.0f;
+        v.px = middle.x + (v.px - middle.x) * across;
+        v.pz = middle.z + (v.pz - middle.z) * along;
+        const float upright = v.py > middle.y || wholeHelmet ? up : 1.0f;
         v.py = middle.y + (v.py - middle.y) * upright;
         const Vec3 n = mm::unpackNormal10(v.normal);
         v.normal = mm::packNormal(mm::normalize(Vec3{n.x / across, n.y / upright, n.z / along}));
@@ -125,18 +126,16 @@ bool closesTheFace(const DirectionalDepth& gear) {
 }
 
 HeadgearFit inPlaceOfTheHead(const DirectionalDepth& skull, const DirectionalDepth& gear) {
-    std::vector<float> across, along, up;
+    std::vector<float> shares;
     for (int row = 0; row < DirectionalDepth::ROWS; ++row)
         for (int column = 0; column < DirectionalDepth::COLUMNS; ++column) {
             const float bone = skull.at(column, row), worn = gear.at(column, row);
             const Vec3 way = DirectionalDepth::direction(column, row);
             if (bone == DirectionalDepth::NOTHING || worn == DirectionalDepth::NOTHING || way.y < FACE_LOW) continue;
-            const float smaller = bone / (worn + PLATE_THICKNESS);
-            if (way.y > MOSTLY_ONE_WAY) up.push_back(smaller);
-            if (std::abs(way.x) > MOSTLY_ONE_WAY) across.push_back(smaller);
-            if (std::abs(way.z) > MOSTLY_ONE_WAY) along.push_back(smaller);
+            if (mostlyOneWay(way)) shares.push_back(bone / (worn + PLATE_THICKNESS));
         }
-    return {skull.middle(), middleShare(across), middleShare(along), middleShare(up), WIDER_AT_THE_NECK};
+    const float even = middleShare(shares);
+    return {skull.middle(), even, even, even, true};
 }
 
 void tuckHairUnder(const DirectionalDepth& gear, mm::MeshData& hair) {
@@ -157,6 +156,16 @@ void hideHeadUnder(const DirectionalDepth& helmet, float earsFrom, mm::MeshData&
         dropped[i] = !ear && length(fromMiddle) > helmet.towards(position) - FACE_BEHIND_MASK;
     }
     dropTrianglesTouching(dropped, head);
+}
+
+void hideNapeUnder(const DirectionalDepth& helmet, mm::MeshData& skin) {
+    std::vector<uint8_t> dropped(skin.vertices.size(), 0);
+    for (size_t i = 0; i < skin.vertices.size(); ++i) {
+        const Vec3 position = positionOf(skin.vertices[i]), fromMiddle = position - helmet.middle();
+        const bool nape = fromMiddle.z < 0 && fromMiddle.y > -NAPE_TALL && std::abs(fromMiddle.x) < NAPE_WIDE;
+        dropped[i] = nape && length(fromMiddle) > helmet.towards(position) - FACE_BEHIND_MASK;
+    }
+    dropTrianglesTouching(dropped, skin);
 }
 
 void hideEarsUnder(const DirectionalDepth& gear, float sideways, mm::MeshData& skin) {

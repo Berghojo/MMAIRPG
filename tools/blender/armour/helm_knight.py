@@ -23,7 +23,6 @@ def build(lod):
     parts.handle(1)
     parts.dial(2.05, 0.030, 0.019)
     parts.louvres(-2.00, 0.050, 4, 0.18)
-    parts.nape(-0.020)
 
 
 if __name__ == "__main__":

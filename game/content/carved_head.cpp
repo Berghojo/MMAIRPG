@@ -566,7 +566,7 @@ void appendCarvedHead(const Sculptor& S, CharacterModel& model, int firstLod, in
         const std::string hair = hairUnderHeadwear(S);
         const CarvedKind hairKind = chosenHair(S.look) ? CarvedKind::ShapedHair : CarvedKind::Hair;
         if (const CarvedAsset* asset = hair.empty() ? nullptr : cachedCarvedAsset(hair)) appendAsset(S, place, *asset, rig, hairKind, model, lod, worn);
-        const std::string beard = S.faceMasked ? std::string() : carvedBeardName(S.look);
+        const std::string beard = S.faceMasked || worn.closed ? std::string() : carvedBeardName(S.look);
         if (const CarvedAsset* asset = beard.empty() ? nullptr : cachedCarvedAsset(beard)) appendAsset(S, place, *asset, rig, CarvedKind::Beard, model, lod, worn);
     }
 }

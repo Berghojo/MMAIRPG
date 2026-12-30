@@ -6382,6 +6382,11 @@ TEST("Kopfbedeckung: ein geschlossener Helm macht den Kopf nicht groesser, und n
         const mm::Vec3 position{head.vertices[i].px, head.vertices[i].py, head.vertices[i].pz};
         CHECK(mm::length(position - middle) < worn.towards(position));
     }
+    mm::MeshData neck = ballAround(middle, {0.10f, 0.13f, 0.12f});
+    const size_t neckTriangles = neck.indices.size();
+    game::hideNapeUnder(worn, neck);
+    CHECK(neck.indices.size() < neckTriangles);
+    for (uint32_t i : neck.indices) CHECK(neck.vertices[i].pz > -0.001f);
     mm::MeshData hood = ballAround(middle, {0.11f, 0.15f, 0.13f});
     std::vector<uint32_t> open;
     for (size_t t = 0; t < hood.indices.size(); t += 3)

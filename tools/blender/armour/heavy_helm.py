@@ -9,13 +9,19 @@ from helm_fittings import FULL_TURN, SKIN, Fittings, block, ring, rivet
 from plate_kit import frame, lathe, lifted, shell, smoothstep, sweep, tube
 from mm_steam import hex_bolt  # noqa: E402, plate_kit adds its folder to the path
 
-HALF_WIDTH, HALF_DEPTH, Z = 0.116, 0.126, -0.002
+HALF_WIDTH, HALF_DEPTH, Z = 0.116, 0.146, 0.010
+FLATTENED, RAISED = 0.80, 0.048
 ENAMEL = "CLOTH2"
 CHIN, SHOULDER = -0.128, 0.112
 JAW = [(CHIN, 0.80), (-0.095, 0.93), (-0.040, 1.00), (0.040, 1.03), (SHOULDER, 1.04)]
 FACE_ROWS = [CHIN, -0.116, -0.100, -0.084, -0.066, -0.048, -0.030, -0.014, 0.002, 0.018, 0.030, 0.036, 0.044, 0.056, 0.068, 0.074, 0.079, 0.085, 0.098, SHOULDER]
 FAR_ROWS = [CHIN, -0.084, -0.040, 0.004, 0.030, 0.044, 0.070, 0.082, SHOULDER]
 EYE_INNER, EYE_OUTER, EYE_LOW, EYE_HIGH = 0.15, 0.80, 0.036, 0.074
+
+
+def height(y):
+    """From the drawing's heights to the real head: slits at the eyes, filter at the mouth, rim just under the chin."""
+    return FLATTENED * y + RAISED
 
 
 def bell(x, middle, width):
@@ -56,7 +62,7 @@ class HeavyHelm:
 
     def place(self, a, y):
         r, out = self.reach(y), self.relief(math.remainder(a, FULL_TURN), y)
-        return ((HALF_WIDTH * r + out) * math.sin(a), y, Z + (HALF_DEPTH * r + out) * math.cos(a))
+        return ((HALF_WIDTH * r + out) * math.sin(a), height(y), Z + (HALF_DEPTH * r + out) * math.cos(a))
 
     def at(self, a, y):
         step = 0.004
@@ -76,12 +82,12 @@ class HeavyHelm:
         return Fittings.patch(self, a0, a1, low, high, lift)
 
     def surface(self, lod):
-        around = (64, 30, 14)[lod]
+        around = (52, 30, 14)[lod]
         rows = FAR_ROWS if lod else FACE_ROWS
-        dome = (11, 5, 3)[lod]
+        dome = (8, 5, 3)[lod]
         rows = rows + [SHOULDER + (self.top - SHOULDER) * math.sin(0.5 * math.pi * (k + 1) / dome) for k in range(dome - 1)]
         bm = bmesh.new()
-        loops = [[(0.90 * x, y + 0.004, 0.90 * z) for x, y, z in (self.place(self._turn(k, around), CHIN) for k in range(around))]]
+        loops = [[(0.90 * x, y + 0.004, Z + 0.90 * (z - Z)) for x, y, z in (self.place(self._turn(k, around), CHIN) for k in range(around))]]
         for y in rows:
             angles = [self._turn(k, around) for k in range(around)]
             loops.append([self.spot(a, y + self.slant(math.remainder(a, FULL_TURN), y), SKIN)[0] for a in angles])
@@ -90,7 +96,7 @@ class HeavyHelm:
             for k in range(around):
                 n = (k + 1) % around
                 bm.faces.new((lower[k], lower[n], upper[n], upper[k]))
-        pole = bm.verts.new((0, self.top + SKIN, Z))
+        pole = bm.verts.new((0, height(self.top) + SKIN, Z))
         for k in range(around):
             bm.faces.new((rings[-1][k], rings[-1][(k + 1) % around], pole))
         return bm
@@ -117,7 +123,7 @@ class HeavyParts(Fittings):
     def __init__(self, model, lod, helm, metal="METAL", trim="TRIM", dark="LEATHER"):
         super().__init__(model, lod, helm.at, metal, trim, dark, "heavy")
         self.helm = helm
-        self.rounds = 20 if self.near else 9
+        self.rounds = 18 if self.near else 9
 
     def far(self, slot, pieces):
         """Whatever shapes the outline stays in the farthest level too."""
@@ -150,7 +156,7 @@ class HeavyParts(Fittings):
         if self.close:
             self.add(self.trim, [sweep(0.0062, self.line([(0.0, y) for y in (0.120, 0.090, 0.050, 0.010, -0.022)], SKIN, 8), 6)])
 
-    def crown_plate(self, half=0.030, back=0.020, studs=8):
+    def crown_plate(self, half=0.030, back=0.020, studs=6):
         """A thick bolted band from the brow over the crown to the nape, enamelled in the second colour of the set."""
         ys = [0.112, 0.135, 0.165, 0.195, 0.220, 0.238]
         ys = [SHOULDER + (y - SHOULDER) * (self.helm.top - SHOULDER) / (0.246 - SHOULDER) for y in ys]
@@ -184,7 +190,7 @@ class HeavyParts(Fittings):
                 for k in range(studs):
                     point, normal = raised(half, SKIN + 0.0068)(side, (k + 0.5) / studs)
                     bolts.append(rivet(point, normal, 0.0050))
-            for v in (0.035, 0.30, 0.60, 0.95):
+            for v in (0.035, 0.50, 0.95):
                 point, normal = raised(half * 0.52, SKIN + 0.0118)(0.5, v)
                 bolts += hex_bolt(point, normal, 0.0066, 0.0050, False)
             self.add(self.trim, bolts)
@@ -206,12 +212,12 @@ class HeavyParts(Fittings):
         fan.append(lathe([(0, 0.006), (radius * 0.27, 0.006), (radius * 0.25, 0.015), (radius * 0.12, 0.018), (0, 0.018)], 10, place, False))
         self.add(self.metal, fan)
         if self.near:
-            self.add(self.metal, [rivet(tuple(place @ mathutils.Vector((radius * 0.95 * math.cos(a), radius * 0.95 * math.sin(a), 0.0155))), normal, 0.0038) for a in (FULL_TURN * (k + 0.5) / 8 for k in range(8))])
+            self.add(self.metal, [rivet(tuple(place @ mathutils.Vector((radius * 0.95 * math.cos(a), radius * 0.95 * math.sin(a), 0.0155))), normal, 0.0038) for a in (FULL_TURN * (k + 0.5) / 6 for k in range(6))])
 
-    def drum(self, side, a=1.22, y=-0.058, radius=0.031, length=0.040, hose=True, loop=1.0, thick=0.0165):
-        """A stepped filter drum on the jaw; a thick ribbed hose loops from its end round to the nape."""
+    def drum(self, side, a=0.86, y=-0.078, radius=0.029, length=0.032, hose=True, loop=1.0, thick=0.0150):
+        """A stepped filter drum on the cheek; a thick ribbed hose loops from its end back up under the ear plate, clear of collar and shoulders."""
         point, _ = self.spot(side * a, y, 0.0)
-        way = mathutils.Vector((side * 0.90, -0.08, 0.42)).normalized()
+        way = mathutils.Vector((side * 0.74, -0.10, 0.66)).normalized()
         place = frame(point, way)
         n = self.rounds if self.lod < 2 else 6
         body = [(0, -0.010), (radius * 1.10, -0.010), (radius * 1.10, 0.012), (radius * 0.98, 0.014), (radius * 0.98, 0.024), (radius * 0.80, 0.030), (radius * 0.80, length), (0, length)]
@@ -219,20 +225,20 @@ class HeavyParts(Fittings):
         if self.close:
             self.add(self.trim, [ring(radius * 1.18, radius * 1.02, 0.002, 0.009, self.rounds, place), ring(radius * 0.90, radius * 0.70, length - 0.008, length + 0.002, self.rounds, place)])
         if self.near:
-            self.add(self.trim, [rivet(tuple(place @ mathutils.Vector((radius * 1.10 * math.cos(b), radius * 1.10 * math.sin(b), 0.0055))), tuple(place.to_3x3() @ mathutils.Vector((math.cos(b), math.sin(b), 0))), 0.0036) for b in (FULL_TURN * k / 10 for k in range(10))])
+            self.add(self.trim, [rivet(tuple(place @ mathutils.Vector((radius * 1.10 * math.cos(b), radius * 1.10 * math.sin(b), 0.0055))), tuple(place.to_3x3() @ mathutils.Vector((math.cos(b), math.sin(b), 0))), 0.0036) for b in (FULL_TURN * k / 8 for k in range(8))])
         if not hose:
             if self.close:
                 fan = [block((radius * 0.42, 0, length + 0.001), (radius * 0.26, radius * 0.07, 0.0014), place @ mathutils.Matrix.Rotation(FULL_TURN * k / 6, 4, "Z")) for k in range(6)]
                 self.add(self.dark, fan)
             return
         mouth = place @ mathutils.Vector((0, 0, length - 0.004))
-        nape = mathutils.Vector(self.spot(side * 2.62, -0.066, SKIN)[0])
-        out = side * 0.034 * loop
-        path = [mouth, mouth + way * 0.018, mouth + mathutils.Vector((out, -0.010, -0.010)), mouth + mathutils.Vector((out * 1.05, -0.020, -0.062)),
-                (mouth + nape) / 2 + mathutils.Vector((side * 0.040, -0.030, -0.050)), nape + mathutils.Vector((side * 0.020, -0.012, -0.020)), nape]
+        ear = mathutils.Vector(self.spot(side * 1.72, -0.022, SKIN)[0])
+        out = mathutils.Vector((side * 0.026 * loop, 0, 0))
+        path = [mouth, mouth + way * 0.016, mouth + way * 0.018 + out * 0.9 + mathutils.Vector((0, -0.004, -0.026)),
+                (mouth + ear) / 2 + out * 1.25 + mathutils.Vector((0, -0.016, 0)), ear + out * 1.0 + mathutils.Vector((0, -0.010, 0.006)), ear]
         self.loop_hose([tuple(p) for p in path], thick)
 
-    def loop_hose(self, path, radius, turns=20):
+    def loop_hose(self, path, radius, turns=11):
         """Free hanging hose whose outline is all ribs."""
         points = [mathutils.Vector(p) for p in path]
         dense = []
@@ -244,7 +250,7 @@ class HeavyParts(Fittings):
         dense.append(points[-1])
         far = {0: 1, 1: 3, 2: 6}[self.lod]
         core = dense[::far] + ([dense[-1]] if (len(dense) - 1) % far else [])
-        bm = _pipe(core, [radius * (0.86 if self.near else 1.0)] * len(core), 10 if self.near else 6 if self.close else 4)
+        bm = _pipe(core, [radius * (0.86 if self.near else 1.0)] * len(core), 8 if self.near else 6 if self.close else 4)
         self.far(self.dark, [bm])
         if self.near:
             ribs = []
@@ -256,7 +262,7 @@ class HeavyParts(Fittings):
                 i = max(j for j in range(len(lengths) - 1) if lengths[j] <= want)
                 share = (want - lengths[i]) / max(lengths[i + 1] - lengths[i], 1e-6)
                 place = frame(tuple(dense[i].lerp(dense[i + 1], share)), tuple(dense[i + 1] - dense[i]))
-                ribs.append(lathe([(radius * 0.80, -0.0030), (radius * 1.08, -0.0012), (radius * 1.08, 0.0012), (radius * 0.80, 0.0030)], 10, place, False))
+                ribs.append(lathe([(radius * 0.80, -0.0030), (radius * 1.08, -0.0012), (radius * 1.08, 0.0012), (radius * 0.80, 0.0030)], 8, place, False))
             self.add(self.dark, ribs)
         if self.close:
             self.add(self.trim, [tube(radius * 1.28, -0.004, 0.012, 9, 0.0, frame(tuple(dense[0]), tuple(dense[1] - dense[0]))),
@@ -319,17 +325,59 @@ class HeavyParts(Fittings):
         self.far(ENAMEL, [lathe([(0, 0), (0.044, 0), (0.044, 0.010), (0.038, 0.014), (0, 0.014)], self.rounds if self.lod < 2 else 6, frame(point, normal), False)])
         if self.near:
             place = frame(point, normal)
-            self.add(self.trim, [rivet(tuple(place @ mathutils.Vector((0.0395 * math.cos(b), 0.0395 * math.sin(b), 0.0115))), normal, 0.0040) for b in (FULL_TURN * k / 9 for k in range(9))])
-        self.hinge(side, 1.56, 0.040, 0.025, 11, 0.010)
+            self.add(self.trim, [rivet(tuple(place @ mathutils.Vector((0.0395 * math.cos(b), 0.0395 * math.sin(b), 0.0115))), normal, 0.0040) for b in (FULL_TURN * k / 7 for k in range(7))])
+        self.hinge(side, 1.56, 0.040, 0.025, 9, 0.010)
 
     def panel_seams(self):
         """Riveted joints between the beaten plates of the skull."""
         for side in (-1, 1):
             top = self.helm.top - 0.030
             self.rivets([(side * 0.42, 0.128), (side * 0.60, top - 0.030)], 5)
-            self.seam(side * 2.25, -0.030, top - 0.030, 0.075, 8)
+            self.seam(side * 2.25, -0.030, top - 0.030, 0.075, 6)
             self.rivets([(side * 0.20, 0.100), (side * 0.95, 0.104)], 6, SKIN)
             self.rivets([(side * 0.60, -0.108), (side * 1.60, -0.108)], 5)
+
+    def neck_guard(self):
+        """Three overlapping lames that flare from the rim over the neck like a gorget: a bare tube of neck would look too long."""
+        n = (18, 12, 8)[self.lod]
+        lames = []
+        for k, (start, end) in enumerate(((0.0, 0.40), (0.32, 0.72), (0.64, 1.0))):
+            def face(u, v, start=start, end=end, k=k):
+                a = FULL_TURN * (u - 0.5)
+                behind = 0.5 - 0.5 * math.cos(a)
+                drop = (start + (end - start) * v) * (0.088 + 0.018 * behind)
+                r = 0.86 + 1.9 * drop - 0.030 * k + 0.26 * behind ** 2 * min(drop / 0.03, 1.0)
+                x, z = math.sin(a), math.cos(a)
+                return (HALF_WIDTH * r * x, height(CHIN) + 0.006 - drop, Z + HALF_DEPTH * (r - 0.10 * max(z, 0.0)) * z), (x, 0.25, z)
+            lames.append(face)
+        self.far(self.metal, [shell(face, n, 1, 0.005) for face in lames])
+        if self.close:
+            self.add(self.trim, [sweep(0.0034, [lifted(*face(k / n, 1.0), 0.003) for k in range(n)], 5, closed=True) for face in lames])
+
+    def neck_seal(self):
+        """The ribbed leather bellows between helm and collar: no skin shows under the chin, whatever is worn below."""
+        ribs = (6, 4, 1)[self.lod]
+        top, low = height(CHIN) + 0.030, height(CHIN) - 0.165
+        rows = []
+
+        def round_the_neck(radius, y, z, turn, wider=1.0):
+            """A neck is deeper behind than in front of the ear line."""
+            ahead = math.cos(turn)
+            return (wider * radius * math.sin(turn), y, z + wider * radius * ahead * (1.06 if ahead > 0 else 1.50))
+
+        for k in range(2 * ribs + 1):
+            t = k / (2 * ribs)
+            rows.append((0.104 + 0.020 * t + (0.007 if k % 2 else 0.0), top + (low - top) * t, -0.012 - 0.018 * t))
+        n = (22, 14, 7)[self.lod]
+        bm = bmesh.new()
+        rings = [[bm.verts.new(round_the_neck(radius, y, z, FULL_TURN * k / n)) for k in range(n)] for radius, y, z in rows]
+        for upper, lower in zip(rings, rings[1:]):
+            for k in range(n):
+                bm.faces.new((lower[k], lower[(k + 1) % n], upper[(k + 1) % n], upper[k]))
+        self.far(self.dark, [bm])
+        if self.close:
+            radius, y, z = rows[-1]
+            self.add(self.trim, [sweep(0.0050, [round_the_neck(radius, y, z, FULL_TURN * k / n, 1.02) for k in range(n)], 5, closed=True)])
 
     def rim(self):
         if self.close:
@@ -363,6 +411,8 @@ def heavy_face(model, lod, helm, slots=("METAL", "TRIM", "LEATHER"), glow_eyes=F
     if eyes:
         parts.eyes(glow_eyes, bars, sides=eyes)
     parts.nose_guard()
+    parts.neck_guard()
+    parts.neck_seal()
     if crown:
         parts.crown_plate()
     if mouth:

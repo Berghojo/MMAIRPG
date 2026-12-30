@@ -182,7 +182,7 @@ class Fittings:
         """A bare brass pipe held down by clamps."""
         steps = 7
         path = self.line(stops, lift, steps)
-        self.add(self.trim, [sweep(radius, path, 8 if self.near else 5)])
+        self.add(self.trim, [sweep(radius, path, 6 if self.near else 5)])
         if self.near:
             points = [mathutils.Vector(p) for p in path]
             places = [round(steps * (k + 1) / (clamps + 1)) for k in range(clamps)]
