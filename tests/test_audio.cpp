@@ -431,8 +431,9 @@ TEST("Audio: die Pfade der Klinge klingen nach Blitz, Gift und Dampf") {
     for (const int slot : {0, 1, 2, 3, 4}) {
         CHECK(soundsOfPath(slot, storm, game::ClassId::Klinge).count(Sfx::StormBurst));
         CHECK(soundsOfPath(slot, venom, game::ClassId::Klinge).count(Sfx::NatureBurst));
-        CHECK(soundsOfPath(slot, steam, game::ClassId::Klinge).count(Sfx::SteamMarkBurst));
     }
+    for (const int slot : {0, 1, 3}) CHECK(soundsOfPath(slot, steam, game::ClassId::Klinge).count(Sfx::SteamMarkBurst));
+    CHECK(soundsOfPath(2, steam, game::ClassId::Klinge).count(Sfx::SteamBurst));
 }
 
 TEST("Audio: die Pfade des Ronin klingen nach Dampf, Feuer und Eis") {
@@ -456,7 +457,7 @@ TEST("Audio: die Pfade des Feldschers klingen nach Blut, Licht und Technik") {
     const game::AbilityBuild blood = game::buildOf(3, 0, 0), holy = game::buildOf(0, 3, 0), tech = game::buildOf(0, 0, 3);
     enum Slot { Lantern, Infusion, Beacon, Ward, Lifeline };
     CHECK(heard(Lantern, blood).count(Sfx::BloodDrain) && !heard(Lantern, blood).count(Sfx::SteamMarkBurst));
-    CHECK(heard(Beacon, blood).count(Sfx::BloodBurst) && heard(Ward, blood).count(Sfx::BloodPool));
+    CHECK(heard(Beacon, blood).count(Sfx::BloodDrain) && heard(Ward, blood).count(Sfx::BloodBurst) && heard(Ward, blood).count(Sfx::BloodPool));
     CHECK(heard(Lantern, holy).count(Sfx::HolyBeam) && heard(Beacon, holy).count(Sfx::HolyGround) && heard(Lifeline, holy).count(Sfx::HolyBless));
     CHECK(heard(Beacon, tech).count(Sfx::TechCharge) && heard(Lifeline, tech).count(Sfx::TechDrone) && heard(Ward, tech).count(Sfx::TechArc));
     const std::set<Sfx> strange{Sfx::FireBlast, Sfx::FireIgnite, Sfx::FrostBurst, Sfx::SteamBurst, Sfx::SteamMarkBurst};

@@ -12,6 +12,7 @@ using namespace mm;
 
 namespace {
 constexpr float CLASH_SECONDS = 0.22f, CLASH_STUN = 0.8f, CLASH_APART = 0.15f;
+constexpr float REST_CHARGE_SECONDS = 4.0f;
 constexpr float UNDERTOW_WEAKEST = 0.4f, FULL_UNDERTOW = 150.0f;
 constexpr float THORNS_LAST = 20.0f, SECONDS_PER_HELD_THORN = 0.4f;
 constexpr int MOST_IN_CURRENT = 6;
@@ -52,6 +53,7 @@ void WorldSim::polarize(const Actor& owner, const EvolvedMoment& m, const Abilit
         SkillEffects& fx = o.fx;
         fx.polarDamage = chargedBy(o, owner.id) ? std::max(fx.polarDamage, damage) : damage;
         fx.polarTime = t.seconds, fx.polarRadius = t.radius, fx.polarBy = owner.id, fx.polarSlot = m.slot;
+        fx.polarRested = false;
     };
     if (Actor* subject = find(m.subject); subject && hostileTo(owner, *subject)) return charge(*subject);
     std::vector<std::pair<float, int>> near;
@@ -71,7 +73,7 @@ void WorldSim::drawTogether(Actor& a, Actor& b) {
     if (wayOfA > 0) shove(a, towards, wayOfA, CLASH_SECONDS);
     if (wayOfB > 0) shove(b, towards * -1.0f, wayOfB, CLASH_SECONDS);
     const Vec3 meet = keepsA ? a.anim.pos : keepsB ? b.anim.pos : (a.anim.pos + b.anim.pos) * 0.5f;
-    clashes_.push_back({a.id, b.id, a.fx.polarBy, std::max(a.fx.polarDamage, b.fx.polarDamage), a.fx.polarSlot, b.fx.polarSlot, meet, CLASH_SECONDS});
+    clashes_.push_back({a.id, b.id, a.fx.polarBy, std::max(a.fx.polarDamage, b.fx.polarDamage), a.fx.polarSlot, b.fx.polarSlot, meet, CLASH_SECONDS, a.fx.polarRested || b.fx.polarRested});
     a.fx.polarTime = 0, b.fx.polarTime = 0;
 }
 
@@ -94,12 +96,24 @@ void WorldSim::resolveClash(const Clash& c) {
         Actor *by = find(c.by), *o = id ? find(id) : nullptr;
         if (!by || !o || !o->alive()) continue;
         const float threat = skillOf(*by, c.slot).threat;
+        const float harm = c.damage * (o->fx.stunTime > 0 ? 1.0f + skillOf(*by, c.slot).polarStunned : 1.0f);
         flow(BodyFlourish::Clash, *by, c.at, o->anim.pos, id);
-        damageFrom(c.by, c.at, *o, c.damage, threat, false);
+        damageFrom(c.by, c.at, *o, harm, threat, false);
         if (Actor* struck = find(id); struck && struck->alive()) applyControl(c.by, *struck, CLASH_STUN, 0, 0, 0, {});
     }
+    keepRestCharge(c);
     answerClash(c, c.slot);
     if (c.otherSlot != c.slot) answerClash(c, c.otherSlot);
+}
+
+void WorldSim::keepRestCharge(const Clash& c) {
+    const Actor* by = find(c.by);
+    Actor* o = find(c.first);
+    const float share = by && !c.rested ? skillOf(*by, c.slot).polarRest : 0.0f;
+    if (share <= 0 || !o || !o->alive()) return;
+    SkillEffects& fx = o->fx;
+    fx.polarDamage = c.damage * share, fx.polarTime = REST_CHARGE_SECONDS;
+    fx.polarBy = c.by, fx.polarSlot = c.slot, fx.polarRested = true;
 }
 
 void WorldSim::answerClash(const Clash& c, int slot) {
@@ -128,7 +142,7 @@ void WorldSim::layCurrent(Actor& owner, const EvolvedMoment& m, const AbilityTri
     own.undertowShare = std::max(own.undertowShare, t.amount);
     for (const auto& [distance, id] : near) find(id)->fx.currentBy = owner.id;
     for (Actor& o : actors_)
-        if (o.fx.currentBy == owner.id) o.fx.currentTime = own.undertowTime, o.fx.currentShare = own.undertowShare;
+        if (o.fx.currentBy == owner.id) o.fx.currentTime = own.undertowTime, o.fx.currentShare = own.undertowShare, o.fx.currentSlow = std::max(o.fx.currentSlow, m.def.currentSlow);
 }
 
 void WorldSim::feedCurrent(int attackerId, const Actor& target, float amount) {
@@ -224,9 +238,11 @@ void WorldSim::tickBulwarkElements(Actor& a, float dt) {
     }
     if (fx.polarTime > 0 && (fx.polarTime -= dt) <= 0) {
         fx.polarTime = 0;
-        if (steadfast(a) && !predicting_) clashes_.push_back({a.id, 0, fx.polarBy, fx.polarDamage, fx.polarSlot, fx.polarSlot, a.anim.pos, 0});
+        if (steadfast(a) && !predicting_) clashes_.push_back({a.id, 0, fx.polarBy, fx.polarDamage, fx.polarSlot, fx.polarSlot, a.anim.pos, 0, true});
     }
     fx.currentTime = std::max(0.0f, fx.currentTime - dt);
+    if (fx.currentTime > 0) slowDown(a, fx.currentSlow);
+    else fx.currentSlow = 0;
     if (fx.undertowTime > 0 && (fx.undertowTime -= dt) <= 0) {
         fx.undertowTime = 0;
         if (!predicting_) undertows_.push_back(a.id);

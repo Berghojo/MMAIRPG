@@ -61,6 +61,9 @@ private:
     void resetDummy();
     void carryHurled(float dt);
     void prepareConditions(SkillEffects& fx);
+    static void fillUp(SkillEffects& own, Resource resource);
+    bool sparesFullGusts();
+    void bringStriker();
     void prepareMarksmanConditions(SkillEffects& fx);
     void stretchThreadBefore(SkillEffects& dummy);
     void ripen(SkillEffects& dummy);

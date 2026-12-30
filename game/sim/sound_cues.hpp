@@ -151,7 +151,7 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
         case TriggerEffect::Dazzle: out = mm::Sfx::HolyBless, gain = 0.35f; return true;
         case TriggerEffect::Overclock:
         case TriggerEffect::Nanites: out = mm::Sfx::TechCharge, gain = 0.45f; return t.on != TriggerEvent::ZoneTick;
-        case TriggerEffect::Melt: out = mm::Sfx::FireIgnite, gain = 0.3f; return true;
+        case TriggerEffect::Melt: out = blastNature(def, t) == BlastNature::Fire ? mm::Sfx::FireIgnite : blastSound(blastNature(def, t)), gain = 0.25f; return true;
         case TriggerEffect::Weaken: out = mm::Sfx::FoeSlam, gain = 0.5f; return true;
         case TriggerEffect::Bond:
         case TriggerEffect::Undying: out = mm::Sfx::SpiritArmor, gain = 0.5f; return t.on != TriggerEvent::ZoneTick;
@@ -175,6 +175,7 @@ inline bool evolvedSound(const SkillDef& def, int trigger, mm::Sfx& out, float& 
         case TriggerEffect::Bristle: out = mm::Sfx::NatureBurst, gain = 0.9f; return true;
         case TriggerEffect::Tide: out = mm::Sfx::Suction, gain = 0.45f; return t.on != TriggerEvent::ZoneTick;
         case TriggerEffect::Spore: out = mm::Sfx::NatureBurst, gain = 0.2f; return t.on != TriggerEvent::Hit && t.on != TriggerEvent::ZoneTick;
+        case TriggerEffect::Spend: out = t.resource == Resource::Pressure ? mm::Sfx::SteamMarkBurst : t.resource == Resource::Gusts ? mm::Sfx::StormCut : mm::Sfx::NatureBurst, gain = 0.8f; return true;
         case TriggerEffect::Vent: out = mm::Sfx::SteamMarkBurst, gain = 0.95f; return true;
         case TriggerEffect::Chain:
             if (classOfAbility(def.look) == ClassId::Klinge) out = mm::Sfx::StormBurst, gain = 0.35f;

@@ -105,6 +105,7 @@ AbilityVfx pictureOf(const AbilityTrigger& t) {
         case TriggerEffect::Bristle: return AbilityVfx::Shockwave;
         case TriggerEffect::Tide: return AbilityVfx::HealRing;
         case TriggerEffect::Spore: return AbilityVfx::Smoke;
+        case TriggerEffect::Spend: return AbilityVfx::SteamBlast;
         case TriggerEffect::Erupt:
         case TriggerEffect::Consume:
         case TriggerEffect::Overheat:
@@ -172,6 +173,7 @@ ComposedAbility AbilityComposer::compose(const AbilityBuild& build, std::vector<
             applyStructure(out, t, o);
             if (o.op == ModifierOp::Stage) stages.push_back(o);
         }
+    tuneTriggers(out);
     layOutStages(out.def, stages);
     for (const ModifierOp op : {ModifierOp::Set, ModifierOp::Add, ModifierOp::Multiply})
         for (ModifierTrace& t : out.trace)
@@ -190,7 +192,8 @@ void AbilityComposer::applyStructure(ComposedAbility& out, ModifierTrace& trace,
     switch (o.op) {
         case ModifierOp::Set:
         case ModifierOp::Add:
-        case ModifierOp::Multiply: return;
+        case ModifierOp::Multiply:
+        case ModifierOp::Tune: return;
         case ModifierOp::Reshape:
             def.motion.mode = o.stage.mode;
             def.motion.height = o.stage.height;
@@ -237,6 +240,33 @@ void AbilityComposer::applyStructure(ComposedAbility& out, ModifierTrace& trace,
             return;
         }
     }
+}
+
+/** Shares add up: every node counts from the number the rank brought, whatever other nodes have made of it. */
+void AbilityComposer::tuneTriggers(ComposedAbility& out) const {
+    SkillDef& def = out.def;
+    const auto triggers = def.triggers;
+    const auto zones = def.zones;
+    for (ModifierTrace& trace : out.trace)
+        for (const ModifierOperation& o : trace.modifier->operations) {
+            if (o.op != ModifierOp::Tune) continue;
+            const TriggerField& field = triggerFields()[size_t(o.field)];
+            for (int k = 0; k < def.triggerCount; ++k) {
+                if (!tunes(o, trace.modifier->direction, def.triggers[size_t(k)])) continue;
+                AbilityTrigger& tuned = def.triggers[size_t(k)];
+                AbilityTrigger plain = triggers[size_t(k)];
+                ZoneDef none, plainGround = plain.zone >= 0 ? zones[size_t(plain.zone)] : none;
+                ZoneDef& ground = tuned.zone >= 0 ? def.zones[size_t(tuned.zone)] : none;
+                const float gain = field.of(plain, plainGround) * o.value;
+                if (gain == 0) continue;
+                field.of(tuned, ground) += gain;
+                trace.steps.push_back(std::string(triggerEffectName(tuned.effect)) + "." + field.name + " +" + exact(gain));
+            }
+        }
+}
+
+bool AbilityComposer::tunes(const ModifierOperation& o, int direction, const AbilityTrigger& t) {
+    return t.source == direction && t.effect == o.trigger.effect && (o.anyMoment || t.on == o.trigger.on);
 }
 
 void AbilityComposer::applyNumbers(ComposedAbility& out, ModifierTrace& trace, const ModifierOperation& o) const {
@@ -501,7 +531,11 @@ std::vector<std::string> compositionProblems(const AbilityLibrary& library) {
             }
         }
         try {
-            composer.compose(a->everyNode());
+            for (const ModifierTrace& t : composer.compose(a->everyNode()).trace) {
+                const auto tuned = std::count_if(t.modifier->operations.begin(), t.modifier->operations.end(), [](const ModifierOperation& o) { return o.op == ModifierOp::Tune; });
+                if (tuned > 0 && std::none_of(t.steps.begin(), t.steps.end(), [](const std::string& s) { return s.find(" +") != std::string::npos && s.find('.') != std::string::npos; }))
+                    problems.push_back(t.modifier->id + ": verstaerkt nichts, was der Pfad kann");
+            }
         } catch (const std::length_error& e) {
             problems.push_back(a->id + ": " + e.what());
         }
@@ -531,7 +565,7 @@ void describeTrigger(const std::string& name, const AbilityTrigger& t, std::vect
     out.push_back(name + "=" + triggerEventName(t.on) + ">" + triggerEffectName(t.effect));
     for (const auto& [key, value] : {std::pair{"depth", float(t.depth)}, {"limit", float(t.limit)}, {"count", float(t.count)}, {"every", t.every}, {"delay", t.delay}, {"damage", t.damage},
                                      {"heal", t.heal}, {"amount", t.amount}, {"radius", t.radius}, {"angle", t.angle}, {"seconds", t.seconds}, {"stun", t.stun}, {"slow", t.slow},
-                                     {"burn", t.burn}, {"burnTime", t.burnTime}, {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"iced", t.iced}, {"charged", t.charged}, {"venom", float(t.venom)}, {"later", t.later}, {"flags", float(int(t.full))}, {"zone", float(t.zone)}, {"source", float(t.source)}})
+                                     {"burn", t.burn}, {"burnTime", t.burnTime}, {"slowTime", t.slowTime}, {"knockback", t.knockback}, {"iced", t.iced}, {"charged", t.charged}, {"venom", float(t.venom)}, {"later", t.later}, {"resource", float(t.resource)}, {"flags", float(int(t.full))}, {"zone", float(t.zone)}, {"source", float(t.source)}})
         out.push_back(name + "." + key + "=" + exact(value));
 }
 }
@@ -769,6 +803,28 @@ std::string zoneWords(const ZoneDef& z, bool burns) {
     return words;
 }
 
+const char* pointOf(Resource resource) {
+    switch (resource) {
+        case Resource::Pressure: return "Druck";
+        case Resource::Petals: return "Bluete";
+        case Resource::Gusts: return "Boee";
+        case Resource::Thorns: return "Dorne";
+    }
+    return "";
+}
+
+std::string spendWords(const AbilityTrigger& t) {
+    std::string gains;
+    const auto add = [&](float value, const char* what) {
+        if (value > 0) gains += (gains.empty() ? "" : ", ") + number(value) + what;
+    };
+    add(t.damage, " Schaden");
+    add(t.heal, " Heilung");
+    add(t.amount, " Schild");
+    add(t.seconds, " s kuerzere Abklingzeit");
+    return std::string("verbraucht alles auf einmal, je ") + pointOf(t.resource) + " " + gains;
+}
+
 std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
     const auto within = [&] { return t.radius > 0 ? " im Umkreis " + number(t.radius) + " m" : std::string(); };
     std::string words = std::string(eventWords(t.on)) + (t.full ? " mit voller Ladung: " : ": ");
@@ -836,6 +892,7 @@ std::string triggerWords(const SkillDef& def, const AbilityTrigger& t) {
         case TriggerEffect::Spore:
             words += "Spore mit " + number(t.damage) + " Schaden je s fuer " + number(t.seconds) + " s, springt " + number(float(t.count)) + "-mal, dann " + zoneWords(def.zones[size_t(t.zone)], def.burns);
             break;
+        case TriggerEffect::Spend: words += spendWords(t) + within(); break;
         case TriggerEffect::Flash: words += "du blitzt hinter den Gegner"; break;
         case TriggerEffect::Polarize: words += "laedt " + (t.count > 1 ? "bis zu " + number(float(t.count)) + " Gegner" : std::string("einen Gegner")) + " " + number(t.seconds) + " s auf, Zusammenprall mit je " + number(t.damage) + " Schaden bis " + number(t.radius) + " m Abstand"; break;
         case TriggerEffect::Current: words += "ein Strom verbindet Gegner" + within() + " fuer " + number(t.seconds) + " s und reicht " + percent(t.amount) + " % jedes Treffers weiter"; break;
@@ -879,6 +936,32 @@ std::string movementSummary(const SkillDef& def) {
 }
 
 std::string breathWord(const SkillDef& def) { return classOfAbility(def.look) == ClassId::Bollwerk ? "Druck" : "Atem"; }
+
+namespace {
+std::vector<std::string> traitWords(const SkillDef& def) {
+    std::vector<std::string> lines;
+    const auto tell = [&](float value, const std::string& words) {
+        if (value > 0) lines.push_back(words);
+    };
+    tell(def.pressureCuts, "Verbraucht Druck fuer weitere Hiebe, einer je Druck, hoechstens " + number(def.pressureCuts));
+    tell(def.threadSlow, "Faeden bremsen Gegner in ihrer Naehe um " + percent(def.threadSlow) + " %");
+    tell(def.threadHaste, "Neben deinen Faeden laeufst du " + percent(def.threadHaste) + " % schneller");
+    tell(def.flanking, "Gegner zwischen dir und deinem Schatten nehmen " + percent(def.flanking) + " % mehr Schaden");
+    tell(def.toxinPush, "Weggestossene Vergiftete legen den Weg zu " + percent(1 + def.toxinPush) + " % zurueck");
+    tell(def.toxinScare, "Frisch Vergiftete weichen " + number(def.toxinScare) + " m vor dir zurueck");
+    tell(def.quakeSlow, "Erschuetterte sind " + percent(def.quakeSlow) + " % langsamer");
+    tell(def.preyHaste, "Ab 5 Beutestufen laeufst du " + percent(def.preyHaste) + " % schneller");
+    tell(def.polarRest, "Nach einem Zusammenprall bleibt einer mit " + percent(def.polarRest) + " % Ladung zurueck");
+    tell(def.polarStunned, "Betaeubte nehmen beim Zusammenprall " + percent(def.polarStunned) + " % mehr Schaden");
+    tell(def.currentSlow, "Der Strom bremst Gegner um " + percent(def.currentSlow) + " %");
+    tell(def.thornGuard, "Jede Dorne an dir haelt " + percent(def.thornGuard) + " % Schaden ab");
+    tell(def.mushroomGrowth, "Heilpilze wachsen: alt heilen sie " + percent(def.mushroomGrowth) + " % mehr");
+    tell(def.sporeSlow, "Sporen bremsen ihren Traeger um " + percent(def.sporeSlow) + " %");
+    tell(def.gustDodge, "Mit allen Boeen weichst du einem Treffer von selbst aus, das verbraucht sie");
+    tell(def.gustOnDodge, "Jedes Ausweichen bringt " + number(def.gustOnDodge) + (def.gustOnDodge > 1 ? " Boeen" : " Boee"));
+    return lines;
+}
+}
 
 std::vector<std::string> effectSummary(const SkillDef& def) {
     std::vector<std::string> lines;
@@ -925,6 +1008,7 @@ std::vector<std::string> effectSummary(const SkillDef& def) {
     if (def.guard > 0) lines.push_back(percent(def.guard) + " % Schutz fuer " + number(def.guardTime) + " s");
     if (def.dot > 0) lines.push_back((def.burns ? "Verbrennung " : "Blutung ") + number(def.dot) + " je s fuer " + number(def.dotTime) + " s");
     if (def.tempo > 1) lines.push_back(percent(def.tempo - 1) + " % schnellerer Ablauf");
+    for (const std::string& trait : traitWords(def)) lines.push_back(trait);
     if (def.surge > 0) lines.push_back("Ein Hieb mehr je 2 getroffene Gegner, hoechstens " + number(def.surge));
     if (def.anchors > 0) lines.push_back("Nach oben gezielt haelt eine Drohne den Haken in der Luft, bis " + number(def.anchors) + " m hoch");
     if (def.dangles > 0) lines.push_back("Am Seil wirken Faehigkeiten, in der Luft haengt ihr bis " + number(def.dangles) + " s daran");

@@ -2,6 +2,7 @@
 #include <cmath>
 #include <utility>
 
+#include "game/content/ability_effects.hpp"
 #include "game/sim/ability_movement.hpp"
 #include "game/sim/world_sim.hpp"
 
@@ -81,12 +82,13 @@ float WorldSim::releasedPressure(Actor& a, const SkillDef& sk) {
 }
 
 void WorldSim::lessen(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t) {
+    const mm::Element look = abilityElement(m.def, t.source);
     for (Actor& o : actors_) {
         const bool reached = t.radius > 0 ? length(flat(o.anim.pos) - flat(m.where)) <= t.radius + bodyRadius(o) : o.id == m.subject;
         if (!reached || !hostileTo(owner, o)) continue;
         const float amount = t.amount * (steadfast(o) ? STEADFAST_SHARE : 1.0f);
-        if (t.effect == TriggerEffect::Melt) strengthen(o.fx.melt, o.fx.meltTime, amount, t.seconds);
-        else strengthen(o.fx.weak, o.fx.weakTime, amount, t.seconds);
+        if (t.effect == TriggerEffect::Melt) strengthen(o.fx.melt, o.fx.meltTime, amount, t.seconds), o.fx.meltLook = look;
+        else strengthen(o.fx.weak, o.fx.weakTime, amount, t.seconds), o.fx.weakLook = look;
     }
 }
 

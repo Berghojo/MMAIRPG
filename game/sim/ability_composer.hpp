@@ -38,6 +38,8 @@ public:
 private:
     void applyStructure(ComposedAbility& out, ModifierTrace& trace, const ModifierOperation& o) const;
     void applyNumbers(ComposedAbility& out, ModifierTrace& trace, const ModifierOperation& o) const;
+    void tuneTriggers(ComposedAbility& out) const;
+    static bool tunes(const ModifierOperation& o, int direction, const AbilityTrigger& t);
     void layOutStages(SkillDef& def, const std::vector<ModifierOperation>& stages) const;
     void hasten(SkillDef& def) const;
     float prolongTravel(SkillDef& def, float baseEffect) const;

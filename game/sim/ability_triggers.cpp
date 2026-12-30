@@ -104,6 +104,7 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
     const bool lent = owner.fx.armorBy != 0 && owner.fx.armorBy != owner.id && m.def.id == owner.fx.armorFrom;
     if (t.effect == TriggerEffect::Scatter && owner.fx.petals == 0) return;
     if (t.effect == TriggerEffect::Vent && owner.fx.pressure < std::max(1, int(t.amount))) return;
+    if (t.effect == TriggerEffect::Spend && gathered(owner.fx, t.resource) == 0) return;
     if (t.effect == TriggerEffect::Tighten && owner.fx.threadCount < 2) return;
     if (t.effect == TriggerEffect::Bristle && owner.fx.thorns == 0) return;
     if (t.effect == TriggerEffect::Polarize && !wouldCharge(owner, m)) return;
@@ -198,6 +199,7 @@ void WorldSim::runTrigger(Actor& owner, const EvolvedMoment& m, int index, bool 
         case TriggerEffect::Erupt: eruptVenom(owner, m, t); break;
         case TriggerEffect::Pressure: buildPressure(owner, t.count); break;
         case TriggerEffect::Vent: ventPressure(owner, m, t); break;
+        case TriggerEffect::Spend: spendGathered(owner, m, t); break;
         case TriggerEffect::Gust: owner.fx.gusts = std::min(MAX_GUSTS, owner.fx.gusts + t.count); break;
         case TriggerEffect::Sever: sever(owner, m, t); break;
         case TriggerEffect::Petal: growPetals(owner, m, t.count); break;

@@ -18,7 +18,7 @@ enum class OverlapRule : uint8_t { Stack, Sequence, Replace };
 /** What the composed ability must offer for a modifier to mean anything. */
 enum class AbilityFeature : uint8_t { Projectile, Zone, Ally, Strike, Guard, Node };
 
-enum class ModifierOp : uint8_t { Set, Add, Multiply, Enable, Stage, Reshape, Trigger };
+enum class ModifierOp : uint8_t { Set, Add, Multiply, Enable, Stage, Reshape, Trigger, Tune };
 
 struct AbilityStat {
     const char* name;
@@ -39,7 +39,18 @@ struct ModifierOperation {
     int recasts = 1;
     AbilityTrigger trigger;
     ZoneDef zone;        // Trigger with TriggerEffect::Zone
+    int field = -1;      // Tune: index into triggerFields(); `trigger.effect` (and `trigger.on` unless `anyMoment`) name what is tuned by the share `value`
+    bool anyMoment = true;
 };
+
+/** A number of a trigger, or of the zone it opens, that a node may tune. */
+struct TriggerField {
+    const char* name;
+    float& (*of)(AbilityTrigger&, ZoneDef&);
+    bool ofZone;
+};
+const std::vector<TriggerField>& triggerFields();
+int triggerFieldIndex(const std::string& name);
 
 struct AbilityModifier {
     std::string id;       // unique across all abilities
@@ -62,6 +73,7 @@ struct EvolutionRank {
     AbilityModifier modifier;
     std::vector<StatBoost> boosts;
     bool bound = false;
+    bool special = false;  // a small node with an effect of its own
 };
 
 struct EvolutionDefinition {
@@ -129,6 +141,7 @@ const char* phaseName(ExecutionPhase phase);
 const char* overlapName(OverlapRule rule);
 const char* triggerEventName(TriggerEvent event);
 const char* triggerEffectName(TriggerEffect effect);
+const char* resourceName(Resource resource);
 const char* cueName(AbilityCue cue);
 const char* motionModeName(MotionMode mode);
 const char* zoneKindName(ZoneKind kind);

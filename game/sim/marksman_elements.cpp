@@ -88,6 +88,10 @@ void WorldSim::tickPrey(Actor& a, float dt) {
         } else if (prey) {
             prey->fx.huntedTime = PREY_SIGN_LASTS;
             prey->fx.huntedSteps = fx.preySteps;
+            if (const float haste = fx.preySteps >= MAX_PREY / 2 ? traitOf(a, &SkillDef::preyHaste) : 0.0f; haste > 0) {
+                fx.haste = fx.hasteTime > 0 ? std::max(fx.haste, haste) : haste;
+                fx.hasteTime = std::max(fx.hasteTime, PREY_SIGN_LASTS);
+            }
         }
     }
     if (!fx.preyDue || predicting_) return;
@@ -108,6 +112,7 @@ void WorldSim::poison(const Actor& owner, const EvolvedMoment& m, const AbilityT
             fx.toxinDoses = 0, fx.toxinSpent = 0, fx.toxinDue = 0;
             fx.toxinDosePause = 0, fx.toxinPulse = TOXIN_PULSE;
             fx.toxinLast = flat(o.anim.pos);
+            scareOff(owner, o, m.def);
         }
         if (fx.toxinDosePause <= 0) {
             fx.toxinDoses = std::min(MAX_TOXIN_DOSES, fx.toxinDoses + 1);
@@ -126,7 +131,8 @@ void WorldSim::tickToxin(Actor& a, float dt) {
     const float step = std::min(dt, fx.toxinTime);
     fx.toxinTime -= step;
     const float moved = length(flat(a.anim.pos) - std::exchange(fx.toxinLast, flat(a.anim.pos)));
-    const float counted = moved > TOXIN_BLINK_SEEN ? TOXIN_BLINK_METRES : std::min(moved, TOXIN_MOST_METRES_PER_SECOND * dt);
+    const bool pushed = a.dashTime > 0 && moved <= TOXIN_BLINK_SEEN;
+    const float counted = pushed ? moved * (1.0f + abilityDef(fx.toxinFrom, fx.toxinBuild).toxinPush) : moved > TOXIN_BLINK_SEEN ? TOXIN_BLINK_METRES : std::min(moved, TOXIN_MOST_METRES_PER_SECOND * dt);
     fx.toxinDue += float(fx.toxinDoses) * (fx.toxinStanding * step + fx.toxinPerMetre * counted);
     fx.toxinSpent += counted;
     const bool spent = fx.toxinSpent >= TOXIN_SPENT_METRES;
@@ -212,6 +218,7 @@ void WorldSim::tickMarksman(Actor& a, float dt) {
     fx.huntedTime = std::max(0.0f, fx.huntedTime - dt);
     fx.quakeSpentTime = std::max(0.0f, fx.quakeSpentTime - dt);
     if (!fx.quakeDue) fx.quakeTime = std::max(0.0f, fx.quakeTime - dt);
+    if (fx.quakeTime > 0) slowDown(a, abilityDef(fx.quakeFrom, fx.quakeBuild).quakeSlow);
     if (heroic(a) && a.alive()) {
         tickPrey(a, dt);
         tickQuakes(a);

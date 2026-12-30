@@ -104,15 +104,29 @@ void TrainingArena::prepareConditions(SkillEffects& fx) {
     SkillEffects& own = performer().fx;
     own.petals = scatters || answers(TriggerEvent::PetalLost) ? MAX_PETALS : 0;
     own.petalTime = LONG_ENOUGH, own.petalSlot = slot_, own.petalFrom = sk.id, own.petalBuild = sk.build;
-    performer().fx.gusts = sk.gale > 0 || answers(TriggerEvent::Gale) ? MAX_GUSTS : 0;
+    performer().fx.gusts = (sk.gale > 0 || answers(TriggerEvent::Gale)) && (sk.gustDodge <= 0 || report_.casts % 2 == 0) ? MAX_GUSTS : 0;
     const bool bristles = std::any_of(sk.triggers.begin(), sk.triggers.begin() + sk.triggerCount, [](const AbilityTrigger& t) { return t.effect == TriggerEffect::Bristle; });
     own.thorns = bristles || answers(TriggerEvent::ThornStruck) ? MAX_THORNS : 0;
     own.thornTime = LONG_ENOUGH, own.thornSlot = slot_;
     if (answers(TriggerEvent::Clashed) && targetCount_ > 2 && &fx == &sim_->find(targets_[2])->fx) fx.polarTime = LONG_ENOUGH, fx.polarBy = performer().id, fx.polarSlot = slot_, fx.polarRadius = LONG_ENOUGH, fx.polarDamage = 1;
+    for (int k = 0; k < sk.triggerCount; ++k)
+        if (sk.triggers[size_t(k)].effect == TriggerEffect::Spend) fillUp(own, sk.triggers[size_t(k)].resource);
     prepareMarksmanConditions(fx);
     if (answers(TriggerEvent::ThreadCut)) stretchThreadBefore(fx);
     if (answers(TriggerEvent::BurntOut) && report_.casts % 2 == 0) ripen(fx);
     prepareRemedyElements(fx);
+}
+
+/** Full gusts dodge the attacker, so every other round shows the gale unspent and the rounds between show what a hit sets off. */
+bool TrainingArena::sparesFullGusts() { return ability().gustDodge > 0 && performer().fx.gusts >= MAX_GUSTS; }
+
+void TrainingArena::fillUp(SkillEffects& own, Resource resource) {
+    switch (resource) {
+        case Resource::Pressure: own.pressure = MAX_PRESSURE; break;
+        case Resource::Petals: own.petals = MAX_PETALS; break;
+        case Resource::Gusts: own.gusts = MAX_GUSTS; break;
+        case Resource::Thorns: own.thorns = MAX_THORNS; break;
+    }
 }
 
 void TrainingArena::prepareMarksmanConditions(SkillEffects& fx) {
@@ -253,6 +267,15 @@ void TrainingArena::watch() {
     }
 }
 
+void TrainingArena::bringStriker() {
+    const Vec3 bearer = performer().anim.pos;
+    const Vec2 near{bearer.x + std::sin(yaw_) * DUMMY_IN_REACH, bearer.z + std::cos(yaw_) * DUMMY_IN_REACH};
+    Actor& striker = *sim_->find(targets_[lone_ ? 0 : ATTACKER]);
+    striker.anim.pos = {near.x, sim_->ground().height(near.x, near.y, height_), near.y};
+    striker.anim.yaw = yaw_ + PI;
+    striker.dashTime = 0;
+}
+
 /** The armour answers to what its bearer does, so the performer fights on in it: blows, and a step aside every now and then. */
 void TrainingArena::actInArmor(PlayerInput& in) {
     constexpr float DODGE_EVERY = 1.6f, DODGE_WINDOW = 0.05f;
@@ -260,14 +283,7 @@ void TrainingArena::actInArmor(PlayerInput& in) {
     in.target = targets_[0];
     const bool struck = answers(TriggerEvent::ArmorStruck), endures = struck && report_.casts % 2 == 0;
     in.attack = answers(TriggerEvent::ArmorHit) && !endures;
-    if (struck && std::abs(beat - 0.5f * DODGE_EVERY) <= DODGE_WINDOW) {
-        const Vec3 bearer = performer().anim.pos;
-        const Vec2 near{bearer.x + std::sin(yaw_) * DUMMY_IN_REACH, bearer.z + std::cos(yaw_) * DUMMY_IN_REACH};
-        Actor& striker = *sim_->find(targets_[lone_ ? 0 : ATTACKER]);
-        striker.anim.pos = {near.x, sim_->ground().height(near.x, near.y, height_), near.y};
-        striker.anim.yaw = yaw_ + PI;
-        striker.dashTime = 0;
-    }
+    if (struck && std::abs(beat - 0.5f * DODGE_EVERY) <= DODGE_WINDOW) bringStriker();
     if (endures || !answers(TriggerEvent::ArmorDodge) || beat > DODGE_WINDOW) return;
     in.dodge = true;
     in.move = Vec2{std::cos(yaw_), -std::sin(yaw_)} * (int(roundTime_ / DODGE_EVERY) % 2 ? 1.0f : -1.0f);
@@ -308,7 +324,7 @@ void TrainingArena::update(float dt) {
     const Vec2 facing{std::sin(yaw_), std::cos(yaw_)};
     in.aim = facing;
     if (p.ability.active() && !p.ability.released && p.ability.held < ability().charge.seconds + (ability().beam > 0 ? 1.0f + ability().beamSeconds : 0.0f)) in.heldSkill = slot_, in.target = targets_[0];
-    if (p.ability.active() && (p.ability.released || (ability().charge.spread >= 1 && ability().beam <= 0))) in.move = rotateOnGround(facing, SWAY * std::cos(SWAY_SPEED * p.ability.time));
+    if (p.ability.active() && (p.ability.released || (ability().charge.spread >= 1 && ability().beam <= 0)) && !answers(TriggerEvent::RideEnd)) in.move = rotateOnGround(facing, SWAY * std::cos(SWAY_SPEED * p.ability.time));
     constexpr float COLLAPSE_AFTER = 4.6f;
     if (const AbilityZone* field = sim_->fieldToCollapse(p, slot_); field && field->time > COLLAPSE_AFTER) sim_->useSkill(p, slot_, 0);
     if (p.fx.sparkTime > 0 && !p.ability.active()) in.attack = true, in.target = targets_[0];
@@ -324,7 +340,8 @@ void TrainingArena::update(float dt) {
     const bool showsArmor = p.fx.armorTime > 0 && !p.ability.active() && (answers(TriggerEvent::ArmorHit) || answers(TriggerEvent::ArmorDodge) || answers(TriggerEvent::ArmorBeat) || answers(TriggerEvent::ArmorEnd) || answers(TriggerEvent::ArmorStruck));
     if (showsArmor) actInArmor(in);
     for (Actor& a : sim_->actors()) a.regenDelay = NEVER_REGENERATE;
-    if (!lone_) sim_->externalAttack(targets_[ATTACKER]);
+    if (!lone_ && !p.ability.active() && p.fx.petals > 0 && answers(TriggerEvent::PetalLost)) bringStriker();
+    if (!lone_ && !sparesFullGusts()) sim_->externalAttack(targets_[ATTACKER]);
     else if ((answers(TriggerEvent::Warded) || answers(TriggerEvent::ArmorStruck)) && in.heldSkill < 0) sim_->externalAttack(targets_[0]);
     const bool endangered = awaitsRescue();
     leadToMushrooms();

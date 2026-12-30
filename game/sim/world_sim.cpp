@@ -453,6 +453,7 @@ void WorldSim::startAction(Actor& a, Action act) {
         a.energyDelay = ENERGY_REGEN_DELAY;
         a.perfectDodge = false;
         raiseArmored(a, TriggerEvent::ArmorDodge, a);
+        windOfDodge(a);
     }
 }
 
@@ -515,6 +516,7 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         return;
     }
     const bool scripted = threatMul <= 0;
+    if (!scripted && !seeping && blownAside(target, attackerId, amount)) return;
     const Actor* attacker = find(attackerId);
     if (!scripted && attacker) amount *= attacker->fx.dazzleFactor();
     if (!scripted && !seeping) answerFromArmor(target, attackerId);
@@ -549,6 +551,8 @@ void WorldSim::damageFrom(int attackerId, Vec3 from, Actor& target, float amount
         amount *= target.fx.guardFactor();
         if (target.fx.parryTime <= 0) raiseWarded(target, attackerId);
     }
+    if (!scripted) amount = flankedHarm(attacker, target, amount);
+    if (!scripted && !seeping) amount = thornsSoften(target, amount);
     if (!scripted && !seeping) prickBack(target, attackerId);
     if (!scripted && !seeping) amount = softenedByPetal(target, attackerId, amount);
     if (!scripted && !seeping) amount = huntPrey(attackerId, target, amount);

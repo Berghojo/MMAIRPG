@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "engine/core/rng.hpp"
+#include "engine/render/effect_shape.hpp"
 #include "engine/render/vegetation.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/event_defs.hpp"
@@ -244,6 +245,7 @@ struct SkillEffects {
     Hurl hurl;
     float meltTime = 0, melt = 0;
     float weakTime = 0, weak = 0;
+    mm::Element meltLook = mm::Element::Fire, weakLook = mm::Element::Holy;
     float bondTime = 0, bond = 0;
     int bondTo = 0;
     float undyingTime = 0;
@@ -299,7 +301,8 @@ struct SkillEffects {
     bool ripe = false, smouldering = false;
     float polarTime = 0, polarDamage = 0, polarRadius = 0;
     int polarBy = 0, polarSlot = 0;
-    float currentTime = 0, currentShare = 0;
+    bool polarRested = false;           // what stayed after a crash leaves nothing behind again
+    float currentTime = 0, currentShare = 0, currentSlow = 0;
     int currentBy = 0;
     float undertowTime = 0, undertowCarried = 0, undertowShare = 0;
     uint8_t undertowSlots = 0;
@@ -411,6 +414,7 @@ struct AbilityRun {
     std::vector<int> relieved;   // allies the way has already freed
     std::vector<int> cutBodies;  // everyone a surging flurry has reached
     int surged = 0;            // further cuts it has added
+    int pressureCuts = -1;     // of these paid with pressure, -1 = not asked yet
     int swings = 0;            // cuts done, so the waves of a flurry lean differently
     mm::Vec3 hook;             // Grapple: what the hook bit into
     mm::Vec3 landing;          // where it carries the body
@@ -864,6 +868,9 @@ inline float colossalGirth(const Actor& a) { return a.colossal == COLOSSAL_FOOT 
 
 /** The ability in `slot` with the ranks this actor has invested. */
 const SkillDef& skillOf(const Actor& a, int slot);
+/** The sum of one trait over all abilities of a hero. */
+float traitOf(const Actor& a, float SkillDef::*trait);
+int gathered(const SkillEffects& fx, Resource resource);
 /** The ability this actor is performing, nullptr when none. */
 const SkillDef* runningAbility(const Actor& a);
 /** The body is untouchable: the burst of a dodge or the evasive window of an ability. */
@@ -1618,6 +1625,7 @@ private:
         int slot, otherSlot;
         mm::Vec3 at;
         float fuse;
+        bool rested = false;
     };
     struct Ripple {
         int owner, attacker, victim;
@@ -1632,6 +1640,7 @@ private:
     void drawTogether(Actor& a, Actor& b);
     void pairCharged();
     void resolveClash(const Clash& c);
+    void keepRestCharge(const Clash& c);
     void answerClash(const Clash& c, int slot);
     void layCurrent(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
     void feedCurrent(int attackerId, const Actor& target, float amount);
@@ -1657,6 +1666,14 @@ private:
     void tendMushroom(AbilityZone& z, Actor& owner, const SkillDef& sk, const ZoneDef& def);
     void catchBreeze(Actor& a, const SkillDef& sk, int slot);
     void ventPressure(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void spendGathered(Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t);
+    void slowDown(Actor& o, float share);
+    void guardThreads(Actor& owner);
+    float flankedHarm(const Actor* attacker, const Actor& target, float amount) const;
+    float thornsSoften(const Actor& target, float amount) const;
+    bool blownAside(Actor& target, int attackerId, float amount);
+    void windOfDodge(Actor& a);
+    void scareOff(const Actor& owner, Actor& o, const SkillDef& sk);
     bool hopBehind(Actor& a, const Actor& o, mm::Vec3 comingFrom);
     void huntNext(Actor& a, const SkillDef& sk);
     float reapNotches(Actor& a, Actor& o, const SkillDef& sk);

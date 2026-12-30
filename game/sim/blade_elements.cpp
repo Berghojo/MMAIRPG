@@ -236,6 +236,7 @@ void WorldSim::tickBladeElements(Actor& a, float dt) {
         if ((fx.threads[size_t(k)].left -= dt) <= 0) forgetAnchors(fx, k);
     if (fx.kindle > 0 && fx.bleedTime <= 0) fx.kindle = 0;
     fx.ripe = fx.kindle > 0 && a.alive() && a.hp < RIPE_BELOW * a.maxHp;
+    if (heroic(a) && a.alive()) guardThreads(a);
     walkIntoThreads(a, dt);
     for (size_t k = 0; k < a.fx.echoes.size(); ++k) {
         ShadeEcho& echo = a.fx.echoes[k];
