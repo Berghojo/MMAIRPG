@@ -103,6 +103,7 @@ add_library(mm_game_logic STATIC
   game/content/civil_clothing.cpp
   game/content/npc_appearance.cpp
   game/sim/titan_speech.cpp
+  game/sim/boss_speech.cpp
   game/sim/appearance_persistence.cpp
   game/sim/outfit_phase.cpp
   game/content/characters.cpp

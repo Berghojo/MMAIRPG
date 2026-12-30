@@ -275,6 +275,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     for (int i = 0; i < CLASS_LOOKS; ++i) heroLoadouts_.setBase(i, styledBase(i));
     applySavedOutfit();
     chooseDrama(opts_.drama.value_or(save_.data().drama));
+    chooseVoices(save_.data().voices, save_.data().tone);
     // ---- AUDIO: CC0 recordings where assets/audio has them, procedural for the rest; then the output device
     //      (none or --no-audio: silent, one line)
     volume_ = std::clamp(opts_.volume, 0.0f, 1.0f);
@@ -1183,6 +1184,8 @@ void Game::storeSave() {
     save.cls = opts_.playerClass;
     save.sex = opts_.playerSex;
     save.drama = drama_.level();
+    save.voices = voiceLevel_;
+    save.tone = voiceTone_;
     save.appearance = heroStyle_;
     storeOutfit(heroLoadouts_, save);
     storePins(mapPins_, save);

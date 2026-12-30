@@ -17,6 +17,8 @@ constexpr float ENGAGE_REST = 14.0f, COMRADE_METRES = 14.0f;
 constexpr float ALLY_ABILITY_CHANCE = 0.65f, HURT_CHANCE = 0.6f, DODGE_CHANCE = 0.35f, FALLEN_CHANCE = 0.8f, LOW_HEALTH = 0.35f, HURT_REST = 20.0f;
 constexpr float SPREE_SECONDS = 6.0f, SPREE_REST = 18.0f, ANSWER_AFTER_WAKING = 6.5f, CHEER_AFTER_FALL = 5.0f;
 constexpr int SPREE_KILLS = 3;
+constexpr float TEASE_CHANCE = 0.3f, DEATH_CRY_CHANCE = 0.3f;
+constexpr float BOSS_HEARD_FROM = 45.0f, BOSS_NEAR = 9.0f, BOSS_FAR = 70.0f, BOSS_GAIN = 1.15f;
 constexpr float TITAN_MOUTH = 14.0f, TITAN_HEARD_FROM = 260.0f, TITAN_NEAR = 45.0f, TITAN_FAR = 320.0f, TITAN_GAIN = 1.25f, TITAN_DUCK = 0.55f, TITAN_PRIORITY = 12.0f;
 constexpr float TITAN_WORDS_LINGER = 1.4f, WORDS_FADE_IN = 5.0f, WORDS_FADE_OUT = 1.6f;
 
@@ -30,6 +32,7 @@ bool Game::castSpeaks(SpeechChannel channel, const Actor& speaker, const std::st
     const EnemyDef* def = sim_->enemyDef(speaker);
     PlayParams p;
     p.gain = def && def->towering() ? TOWERING_GAIN : CAST_GAIN;
+    p.bus = Bus::Voice;
     p.maxDist = CAST_METRES;
     p.priority = CAST_PRIORITY;
     voiceGate_.hush(speaker.id);
@@ -40,7 +43,9 @@ bool Game::castSpeaks(SpeechChannel channel, const Actor& speaker, const std::st
 
 bool Game::foeCallsAbility(const Actor& foe, const EnemyDef& def, int ability) {
     const bool great = def.rank == EnemyRank::Boss || def.towering();
-    return castSpeaks(SpeechChannel::Foe, foe, def.id + "." + def.abilities[size_t(ability)].id, great ? GREAT_FOE_ABILITY_CHANCE : FOE_ABILITY_CHANCE);
+    const std::string plain = def.id + "." + def.abilities[size_t(ability)].id, other = plain + "_2";
+    const bool changed = fx_.range(0, 1) < 0.5 && voices_.castLine(other, 0);
+    return castSpeaks(SpeechChannel::Foe, foe, changed ? other : plain, great ? GREAT_FOE_ABILITY_CHANCE : FOE_ABILITY_CHANCE);
 }
 
 bool Game::foeTaunts(const Actor& foe) {
@@ -70,6 +75,8 @@ const Actor* Game::comradeOf(const Actor& fallen) const {
 void Game::speakOfDeath(const Actor& fallen, const Actor* killer) {
     const std::string way = std::to_string(1 + int(fx_.range(0, 2)) % 2);
     const Actor& own = sim_->player();
+    const EnemyDef* felled = sim_->enemyDef(fallen);
+    if (felled && felled->rank == EnemyRank::Boss) bossSpeaks(fallen, {fx_.range(0, 1) < DEATH_CRY_CHANCE ? "death" : "dying", true});
     if (fallen.faction == Faction::Player && fallen.slot >= 0) {
         const EnemyDef* def = killer ? sim_->enemyDef(*killer) : nullptr;
         if (def) castSpeaks(SpeechChannel::Foe, *killer, factionId(*def) + ".triumph_" + way, 1.0f);
@@ -80,7 +87,10 @@ void Game::speakOfDeath(const Actor& fallen, const Actor* killer) {
     if (!killer || killer->id != own.id) return;
     battleSpeech_.kills = battleSpeech_.sinceKill < SPREE_SECONDS ? battleSpeech_.kills + 1 : 1;
     battleSpeech_.sinceKill = 0;
-    if (battleSpeech_.kills < SPREE_KILLS || battleSpeech_.spreeRest > 0 || !heroRemarks(own, HeroMoment::Spree, 1.0f)) return;
+    if (battleSpeech_.kills < SPREE_KILLS || battleSpeech_.spreeRest > 0 || !heroRemarks(own, HeroMoment::Spree, 1.0f)) {
+        heroTeases(own);
+        return;
+    }
     battleSpeech_.spreeRest = SPREE_REST;
     battleSpeech_.kills = 0;
 }
@@ -89,6 +99,58 @@ bool Game::heroRemarks(const Actor& hero, HeroMoment moment, float chance) {
     if (arena_ || hero.faction != Faction::Player || hero.slot < 0 || hero.cls >= ClassId::Count) return false;
     const int ways = momentLines(moment);
     return shout(hero, momentLine(hero.cls, moment, std::min(int(fx_.range(0, float(ways))), ways - 1)), chance, Urgency::Shout);
+}
+
+bool Game::heroTeases(const Actor& hero) {
+    if (arena_ || !hero.alive() || hero.cls >= ClassId::Count) return false;
+    const int number = std::min(int(fx_.range(0, float(TEASE_LINES))), TEASE_LINES - 1);
+    return shout(hero, teaseLine(hero.cls, lookSex(hero.look), number), TEASE_CHANCE, Urgency::Strike);
+}
+
+const Actor* Game::bossNearby() const {
+    const Vec3 hero = sim_->player().anim.pos;
+    const Actor* nearest = nullptr;
+    float best = BOSS_HEARD_FROM;
+    for (const Actor& a : sim_->actors()) {
+        const EnemyDef* def = a.alive() ? sim_->enemyDef(a) : nullptr;
+        const float away = length(a.anim.pos - hero);
+        if (def && def->rank == EnemyRank::Boss && away < best) best = away, nearest = &a;
+    }
+    return nearest;
+}
+
+void Game::bossSpeaks(const Actor& boss, const TitanWords& words) {
+    const EnemyDef* def = sim_->enemyDef(boss);
+    const std::optional<SpokenLine> line = def ? voices_.castLine(def->id + "." + words.moment, 0) : std::nullopt;
+    if (!line || length(boss.anim.pos - sim_->player().anim.pos) > BOSS_HEARD_FROM) return;
+    if (!speechFloor_.claim(words.decree ? Urgency::TitanDecree : Urgency::Titan, line->seconds)) return;
+    Speech& speech = speech_[size_t(SpeechChannel::Foe)];
+    mixer_.stop(speech.voice);
+    PlayParams p;
+    p.gain = BOSS_GAIN;
+    p.bus = Bus::Voice;
+    p.minDist = BOSS_NEAR;
+    p.maxDist = BOSS_FAR;
+    p.priority = TITAN_PRIORITY;
+    p.duck = TITAN_DUCK;
+    voiceGate_.hush(boss.id);
+    voiceGate_.speak(boss.id, line->seconds);
+    speech = {mixer_.play(line->sound, boss.anim.pos + Vec3{0, MOUTH_HEIGHT * boss.anim.scale, 0}, p), boss.id, line->text, 0, line->seconds};
+}
+
+void Game::updateBossSpeech(float dt) {
+    if (arena_) return;
+    const Actor* boss = bossNearby();
+    BossMoment now;
+    if (boss) {
+        now.body = boss->id;
+        now.presenting = boss->enemy.presenting > 0;
+        now.fighting = boss->enemy.mode == EnemyMode::Fight;
+        now.phase = boss->enemy.phase;
+        now.fallenHeroes = fallenHeroes();
+    }
+    const std::optional<TitanWords> words = bossSpeech_.hear(now, dt);
+    if (words) bossSpeaks(*boss, *words);
 }
 
 void Game::heroHurt(const Actor& hero) {
@@ -109,6 +171,10 @@ void Game::defendersSpeak() {
         if (bark) castSpeaks(SpeechChannel::Ally, *ally, unit->id + ".bark_" + std::to_string(cue.index + 1), 1.0f);
         if (!bark && size_t(cue.index) < unit->abilities.size()) castSpeaks(SpeechChannel::Ally, *ally, unit->id + "." + unit->abilities[size_t(cue.index)].id, ALLY_ABILITY_CHANCE);
     }
+}
+
+int Game::fallenHeroes() const {
+    return int(std::count_if(sim_->actors().begin(), sim_->actors().end(), [](const Actor& a) { return a.faction == Faction::Player && a.slot >= 0 && !a.alive(); }));
 }
 
 TitanMoment Game::titanMoment(const DistrictDef& def) const {
@@ -132,7 +198,7 @@ TitanMoment Game::titanMoment(const DistrictDef& def) const {
     if (fight.trialWon) now.trialResult = *fight.trialWon ? TitanTrial::HeroesPrevailed : TitanTrial::HeroesFailed;
     now.stage = status.encounter.stage;
     now.brokenParts = int(std::count_if(status.encounter.parts.begin(), status.encounter.parts.end(), [](const PartStatus& part) { return part.health <= 0; }));
-    now.fallenHeroes = int(std::count_if(sim_->actors().begin(), sim_->actors().end(), [](const Actor& a) { return a.faction == Faction::Player && a.slot >= 0 && !a.alive(); }));
+    now.fallenHeroes = fallenHeroes();
     now.attackShown = fight.moveTime;
     if (fight.lastAttack >= 0 && size_t(fight.lastAttack) < def.colossus.attacks.size()) {
         const ColossalAttackDef& attack = def.colossus.attacks[size_t(fight.lastAttack)];
@@ -153,6 +219,7 @@ void Game::titanSpeaks(const DistrictDef& def, const TitanWords& words) {
     mixer_.stop(speech.voice);
     PlayParams p;
     p.gain = TITAN_GAIN;
+    p.bus = Bus::Voice;
     p.minDist = TITAN_NEAR;
     p.maxDist = TITAN_FAR;
     p.spatial = present;
@@ -166,6 +233,7 @@ void Game::updateBattleSpeech(float dt) {
     battleSpeech_.sinceKill += dt;
     if (battleSpeech_.answerIn > 0 && (battleSpeech_.answerIn -= dt) <= 0) heroRemarks(sim_->player(), battleSpeech_.answer, 1.0f);
     defendersSpeak();
+    updateBossSpeech(dt);
     const DistrictDef* def = sim_->run().active || arena_ ? nullptr : sim_->district();
     if (!def || !districts_) return;
     const TitanMoment moment = titanMoment(*def);

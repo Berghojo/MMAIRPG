@@ -60,6 +60,8 @@ VoiceLine readLine(const JsonReader& r) {
     readBelonging(r, line);
     line.speakers = r.texts("speakers");
     r.flag("angry", line.angry);
+    line.cry = r.has("cry");
+    if (r.has("sex")) r.choice("sex", line.sex.emplace(), SEXES);
     return line;
 }
 
@@ -106,19 +108,36 @@ float longestSeconds(const std::vector<SoundBuffer>& takes) {
 
 }
 
+namespace {
+ClassId classWith(const std::string& ability) {
+    for (int c = 0; c < int(ClassId::Count); ++c) {
+        const auto& skills = classDef(ClassId(c)).skills;
+        if (std::any_of(skills.begin(), skills.end(), [&](const SkillDef& skill) { return ability == skill.key; })) return ClassId(c);
+    }
+    return ClassId::Count;
+}
+}
+
 std::string pathLine(const std::string& ability, int direction) {
-    using Paths = std::array<const char*, FIRST_DIRECTIONS>;
-    static constexpr Paths PATHS{"flow", "ember", "oath"}, REMEDY_PATHS{"blood", "holy", "tech"};
-    if (direction < 0 || direction >= FIRST_DIRECTIONS) return ability;
-    const auto& remedies = classDef(ClassId::Feldscher).skills;
-    const bool heals = std::any_of(remedies.begin(), remedies.end(), [&](const SkillDef& skill) { return ability == skill.key; });
-    return ability + "." + (heals ? REMEDY_PATHS : PATHS)[size_t(direction)];
+    using Paths = std::array<const char*, EVOLUTION_DIRECTIONS>;
+    static constexpr std::array<Paths, size_t(ClassId::Count)> PATHS{{{"flow", "ember", "oath", "lightning", "water", "thorns"},
+                                                                      {"blood", "holy", "tech", "water", "nature", "wind"},
+                                                                      {"flow", "ember", "oath", "shadow", "ice", "fire"},
+                                                                      {"flow", "ember", "oath", "wind", "poison", "earth"},
+                                                                      {"flow", "ember", "oath", "wind", "shade", "bloom"}}};
+    const ClassId cls = classWith(ability);
+    if (direction < 0 || direction >= EVOLUTION_DIRECTIONS || cls == ClassId::Count) return ability;
+    return ability + "." + PATHS[size_t(cls)][size_t(direction)];
 }
 
 namespace {
-std::string classLine(ClassId cls, const char* occasion, int number) {
+std::string className(ClassId cls) {
     static constexpr std::array<const char*, size_t(ClassId::Count)> SPOKEN_BY{"bollwerk", "feldscher", "klinge", "schuetze", "ronin"};
-    return cls >= ClassId::Count ? std::string{} : std::string(SPOKEN_BY[size_t(cls)]) + "_" + occasion + "_" + std::to_string(number + 1);
+    return cls >= ClassId::Count ? std::string{} : SPOKEN_BY[size_t(cls)];
+}
+
+std::string classLine(ClassId cls, const char* occasion, int number) {
+    return cls >= ClassId::Count ? std::string{} : className(cls) + "_" + occasion + "_" + std::to_string(number + 1);
 }
 }
 
@@ -131,6 +150,13 @@ int momentLines(HeroMoment moment) { return moment == HeroMoment::Hurt || moment
 std::string momentLine(ClassId cls, HeroMoment moment, int number) {
     static constexpr std::array<const char*, 6> OCCASIONS{"hurt", "spree", "dodge", "fallen", "titan", "victory"};
     return classLine(cls, OCCASIONS[size_t(moment)], number);
+}
+
+std::string teaseLine(ClassId cls, Sex sex, int number) { return classLine(cls, sex == Sex::Female ? "tease_f" : "tease_m", number); }
+
+std::string cryLine(ClassId cls, HeroVoice cry) {
+    static constexpr std::array<const char*, 4> CRIES{"cry_effort", "cry_roar", "cry_pain", "cry_death"};
+    return className(cls) + "_" + CRIES[size_t(cry)];
 }
 
 VoiceCast parseVoiceCast(const std::string& json, std::vector<std::string>& problems) {
@@ -172,7 +198,7 @@ void VoiceLibrary::load(const VoiceCast& cast, const std::string& directory, Sou
         const auto [speaker, line] = parts[i];
         if (recorded[i].empty()) continue;
         if (speaker->cast) cast_[line->id].push_back(int(recordings_.size()));
-        recordings_.push_back({*speaker, *line, {int(bank.sounds.size()), longestSeconds(recorded[i]), line->text, line->angry}});
+        recordings_.push_back({*speaker, *line, {int(bank.sounds.size()), longestSeconds(recorded[i]), line->cry ? std::string() : line->text, line->angry}});
         bank.sounds.push_back(std::move(recorded[i]));
     }
 }

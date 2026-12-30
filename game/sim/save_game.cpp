@@ -25,6 +25,14 @@ const NameTable<ClassId> CLASS_NAMES = {{"bollwerk", ClassId::Bollwerk}, {"felds
                                         {"ronin", ClassId::Ronin}};
 const NameTable<DramaLevel> DRAMA_NAMES = {
     {dramaName(DramaLevel::Full), DramaLevel::Full}, {dramaName(DramaLevel::Calm), DramaLevel::Calm}, {dramaName(DramaLevel::Off), DramaLevel::Off}};
+template <typename Value, size_t N>
+NameTable<Value> tableOf(const std::array<const char*, N>& names) {
+    NameTable<Value> table;
+    for (size_t i = 0; i < N; ++i) table.emplace_back(names[i], Value(i));
+    return table;
+}
+const NameTable<VoiceLevel> VOICE_LEVELS = tableOf<VoiceLevel>(VOICE_LEVEL_NAMES);
+const NameTable<VoiceTone> VOICE_TONES = tableOf<VoiceTone>(VOICE_TONE_NAMES);
 const NameTable<Sex> SEX_NAMES = {{"m", Sex::Male}, {"w", Sex::Female}};
 const NameTable<QuestProgress::State> QUEST_STATES = {
     {"gesperrt", QuestProgress::Locked}, {"offen", QuestProgress::Active}, {"erledigt", QuestProgress::Done}};
@@ -129,7 +137,7 @@ std::string writeSave(const SaveGame& save) {
         << ",\n  \"coins\": " << save.coins << ",\n  \"keyLevel\": " << save.keyLevel << ",\n  \"gear\": " << save.gear;
     if (save.cls)
         out << ",\n  \"class\": " << quoted(nameOf(*save.cls, CLASS_NAMES)) << ",\n  \"sex\": " << quoted(nameOf(save.sex, SEX_NAMES));
-    out << ",\n  \"drama\": " << quoted(nameOf(save.drama, DRAMA_NAMES));
+    out << ",\n  \"drama\": " << quoted(nameOf(save.drama, DRAMA_NAMES)) << ",\n  \"voices\": " << quoted(nameOf(save.voices, VOICE_LEVELS)) << ",\n  \"tone\": " << quoted(nameOf(save.tone, VOICE_TONES));
     if (save.appearance) writeAppearance(out, *save.appearance);
     writeList(out, "items", save.items, [&](const auto& item) {
         out << "{\"id\": " << quoted(item.first) << ", \"count\": " << item.second << "}";
@@ -240,6 +248,8 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
     r.number("gear", save.gear, 1.0f, MAX_GEAR);
     if (r.has("drama")) r.choice("drama", save.drama, DRAMA_NAMES);
     else if (flashesWereSwitchedOff(r)) save.drama = DramaLevel::Calm;
+    if (r.has("voices")) r.choice("voices", save.voices, VOICE_LEVELS);
+    if (r.has("tone")) r.choice("tone", save.tone, VOICE_TONES);
     if (r.has("class")) {
         ClassId cls = ClassId::Klinge;
         r.choice("class", cls, CLASS_NAMES);

@@ -226,3 +226,34 @@ TEST("Spielstand: abgeschaltete Trefferblitze eines aelteren Stands bleiben aus"
     CHECK(game::readSave(text, loaded, problems));
     CHECK(loaded.drama == game::DramaLevel::Calm);
 }
+
+TEST("Spielstand: Lautstaerke der Stimmen und Klang der Heldenstimme bleiben, alte Staende bekommen die uebliche Stimme") {
+    game::SaveGame save;
+    save.voices = game::VoiceLevel::Quiet;
+    save.tone = game::VoiceTone::Deep;
+    std::string text = game::writeSave(save);
+    game::SaveGame loaded;
+    std::vector<std::string> problems;
+    CHECK(game::readSave(text, loaded, problems));
+    CHECK(loaded.voices == game::VoiceLevel::Quiet);
+    CHECK(loaded.tone == game::VoiceTone::Deep);
+    for (const std::string gone : {",\n  \"voices\": \"leise\"", ",\n  \"tone\": \"tiefer\""}) {
+        CHECK(text.find(gone) != std::string::npos);
+        text.erase(text.find(gone), gone.size());
+    }
+    game::SaveGame old;
+    CHECK(game::readSave(text, old, problems));
+    CHECK(old.voices == game::VoiceLevel::Full);
+    CHECK(old.tone == game::VoiceTone::Natural);
+}
+
+TEST("Stimmeinstellung: jeder Druck geht eine Stufe weiter und kommt wieder am Anfang an, aus ist still") {
+    game::VoiceLevel level = game::VoiceLevel::Full;
+    for (int i = 0; i < int(game::VoiceLevel::Count); ++i) level = game::nextVoiceLevel(level);
+    CHECK(level == game::VoiceLevel::Full);
+    CHECK_EQ(game::voiceVolume(game::VoiceLevel::Off), 0.0f);
+    game::VoiceTone tone = game::VoiceTone::Natural;
+    for (int i = 0; i < int(game::VoiceTone::Count); ++i) tone = game::nextVoiceTone(tone);
+    CHECK(tone == game::VoiceTone::Natural);
+    CHECK(game::tonePitch(game::VoiceTone::Deep) < 1.0f && game::tonePitch(game::VoiceTone::Bright) > 1.0f);
+}

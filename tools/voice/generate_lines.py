@@ -27,7 +27,7 @@ PEAK = 0.89
 SECONDS_PER_LETTER = (0.03, 0.16)
 LONGEST_EXTRA = 0.6
 UNDERSTOOD, CLEAR = 0.8, 0.9
-FORCE_SLACK, PITCH_SHARE = 2.0, 0.8
+FORCE_SLACK, PITCH_SHARE = 5.0, 0.7
 PITCH_WEIGHT = 0.3
 VOICE_RANGE, PITCH_RATE = (60, 700), 16000
 NATIVE = 0.95
@@ -36,11 +36,34 @@ EFFORT_WEIGHT = 0.03
 MOST_EFFORT = 12.0
 LIKENESS_WEIGHT = 1.0
 CHEST_BAND, SHOUT_BAND = (100, 1000), (1000, 4000)
-SHOUTING = ('Shouting at the top of the lungs across a loud battlefield, a full-throated war cry with a strained, raised voice, '
-            'explosive attack on every word, furious energy, never calm, never whispering. ')
+SHOUTING = {'female': ('Commanding and passionate in the middle of a fight, raised voice from the chest, full, feminine and velvety, '
+                       'low in pitch, never screaming, never shrill. '),
+            'male': ('Commanding and heroic in the middle of a fight, powerful raised voice from the chest, staying very deep, '
+                     'never screaming, never thin. ')}
+RAGING = 'Roaring with monstrous rage, thunderous and terrifying, growling from the throat, staying extremely deep, never high, never comical. '
+CRYING = {'effort': 'A short explosive wordless grunt of effort while swinging a heavy weapon. ',
+          'roar': 'A powerful wordless battle cry at full force, triumphant and fierce. ',
+          'pain': 'A short wordless cry of pain after a hard blow in battle, through clenched teeth, angry. ',
+          'death': 'A wordless dying cry in battle, long, breaking off and fading. '}
+CRY_TAKES, CRY_TRIES = 4, 14
+CRY_SECONDS = {'effort': (0.2, 1.3), 'roar': (0.6, 2.8), 'pain': (0.25, 1.6), 'death': (0.7, 3.2)}
+CRY_FRAMES = 60
+CRY_EFFECT = 0.75
+MOST_PITCH = {'female': 240, 'male': 150}
+RAISED_PITCH = 1.45
+HIGHEST_AGAINST_CRY = 1.7
+HIGHEST_CRY, HIGHEST_ROAR = 2.0, 1.2
 SCOLDING = ('Furious and outraged, scolding someone in the street with a loud raised voice, exasperated, sharp stress on single words, '
             'never friendly, never calm. ')
-MOODS = {'shout': SHOUTING, 'scold': SCOLDING}
+MOODS = ('shout', 'scold', 'rage')
+
+
+def direction(speaker, mood):
+    return {'shout': SHOUTING[speaker['sex']], 'scold': SCOLDING, 'rage': RAGING}[mood]
+
+
+def too_high(speaker, pitch, share=1.0):
+    return 0.0 if speaker.get('child') else max(0.0, pitch / (MOST_PITCH[speaker['sex']] * share) - 1.0)
 
 
 def local_copy(name):
@@ -65,14 +88,15 @@ def design_missing_voices(speakers, listener, options):
     REFERENCES.mkdir(parents=True, exist_ok=True)
     model = load_model(DESIGNER, options.device)
     for speaker in missing:
-        best, best_share = None, -1.0
+        best, best_share = None, -np.inf
         for _ in range(options.designs):
             waves, rate = model.generate_voice_design(text=speaker['sample'], language='German', instruct=speaker['voice'])
             native, (share, _) = listener.sounds_german(waves[0], rate), listener.understood(waves[0], rate, speaker['sample'])
             print(f"{speaker['id']:14} Entwurf: klingt deutsch {native:.2f}, verstanden {share:.2f}", flush=True)
-            if native * share > best_share:
-                best, best_share = waves[0], native * share
-            if native >= NATIVE and share >= NATIVE:
+            high = too_high(speaker, pitch_of(waves[0], rate))
+            if native * share - high > best_share:
+                best, best_share = waves[0], native * share - high
+            if native >= NATIVE and share >= NATIVE and not high:
                 break
         sf.write(REFERENCES / f"{speaker['id']}.wav", best, rate, subtype='PCM_16')
     del model
@@ -96,10 +120,10 @@ def pitch_of(samples, rate):
 class BattleCry:
     def __init__(self, reference):
         samples, rate = sf.read(reference)
-        self.effort, self.pitch = effort(samples, rate), pitch_of(samples, rate)
+        self.effort, self.pitch = effort(samples, rate), max(pitch_of(samples, rate), VOICE_RANGE[0])
 
     def matches(self, force, pitch):
-        return force >= self.effort - FORCE_SLACK and pitch >= PITCH_SHARE * self.pitch
+        return force >= self.effort - FORCE_SLACK and PITCH_SHARE * self.pitch <= pitch <= HIGHEST_AGAINST_CRY * self.pitch
 
 
 def raised_reference(speaker, mood):
@@ -121,10 +145,10 @@ def design_missing_moods(speakers, model, listener, options):
         original = model.create_voice_clone_prompt(ref_audio=(calm.astype(np.float32), calm_rate), x_vector_only_mode=True)[0].ref_spk_embedding
         calm_effort, best, best_score = effort(calm, calm_rate), None, -np.inf
         for _ in range(options.designs):
-            waves, rate = designer.generate_voice_design(text=speaker[mood], language='German', instruct=MOODS[mood] + speaker['voice'])
+            waves, rate = designer.generate_voice_design(text=speaker[mood], language='German', instruct=direction(speaker, mood) + speaker['voice'])
             native, (share, _) = listener.sounds_german(waves[0], rate), listener.understood(waves[0], rate, speaker[mood])
             gained, alike = effort(waves[0], rate) - calm_effort, likeness(model, waves[0], rate, original)
-            score = native * share + LIKENESS_WEIGHT * alike + EFFORT_WEIGHT * min(gained, MOST_EFFORT)
+            score = native * share + LIKENESS_WEIGHT * alike + EFFORT_WEIGHT * min(gained, MOST_EFFORT) - too_high(speaker, pitch_of(waves[0], rate), RAISED_PITCH)
             print(f"{speaker['id']:14} Ruf: klingt deutsch {native:.2f}, verstanden {share:.2f}, aehnlich {alike:.2f}, Kraft {gained:+.1f} dB", flush=True)
             if score > best_score:
                 best, best_score = waves[0], score
@@ -198,7 +222,7 @@ def paced(samples, rate, text):
 def can_say(speaker, line):
     if 'speakers' in line or speaker.get('cast'):
         return speaker['id'] in line.get('speakers', ())
-    return speaker.get('class') == line.get('class')
+    return speaker.get('class') == line.get('class') and line.get('sex', speaker['sex']) == speaker['sex']
 
 
 def disguised(samples, rate, effect, spoken, listener):
@@ -216,6 +240,7 @@ def recorded(folder, line):
 
 def record(speaker, lines, model, listener, options):
     weak = []
+    lines = [line for line in lines if not line.get('cry')]
     for mood in (None, *MOODS):
         spoken_so = [line for line in lines if mood_of(speaker, line) == mood]
         if spoken_so:
@@ -224,6 +249,8 @@ def record(speaker, lines, model, listener, options):
 
 
 def mood_of(speaker, line):
+    if 'rage' in speaker:
+        return 'rage' if line.get('raging') else None
     if 'shout' in speaker:
         return 'shout'
     return 'scold' if line.get('angry') else None
@@ -264,6 +291,43 @@ def record_in_mood(speaker, mood, lines, model, listener, options):
         if not good:
             weak.append(f"{speaker['id']}/{line['id']}")
     return weak
+
+
+def record_cries(speakers, lines, model, options):
+    missing = [(s, line) for s in speakers for line in lines if line.get('cry') and can_say(s, line) and (options.again or not recorded(VOICES / s['id'], line))]
+    if not missing:
+        return
+    designer = load_model(DESIGNER, options.device)
+    for speaker, line in missing:
+        kind, folder = line['cry'], VOICES / speaker['id']
+        folder.mkdir(parents=True, exist_ok=True)
+        calm, calm_rate = sf.read(REFERENCES / f"{speaker['id']}.wav")
+        original = model.create_voice_clone_prompt(ref_audio=(calm.astype(np.float32), calm_rate), x_vector_only_mode=True)[0].ref_spk_embedding
+        waves, rate = designer.generate_voice_design(text=[line['spoken']] * CRY_TRIES, language=['German'] * CRY_TRIES,
+                                                     instruct=[(RAGING if 'rage' in speaker else '') + CRYING[kind] + speaker['voice']] * CRY_TRIES, max_new_tokens=CRY_FRAMES)
+        heard = [cry for cry in (judged_cry(wave, rate, kind, speaker, model, original) for wave in waves) if cry]
+        heard.sort(key=lambda cry: -cry['score'])
+        for take in recorded(folder, line):
+            take.unlink()
+        for number, cry in enumerate(heard[:CRY_TAKES]):
+            wave = with_effect(cry['wave'], rate, weakened(speaker['effect'], CRY_EFFECT)) if 'effect' in speaker else cry['wave']
+            sf.write(folder / f"{line['id']}_{number}.ogg", finished(wave, rate, LOUDNESS['cast' if speaker.get('cast') else 'hero']), GAME_RATE, format='OGG', subtype='VORBIS')
+        print(f"{speaker['id']:14} {line['id']:22} Schreie: {[(round(c['alike'], 2), round(c['pitch']), round(c['seconds'], 1)) for c in heard[:CRY_TAKES]]}", flush=True)
+    del designer
+    if options.device != 'cpu':
+        torch.cuda.empty_cache()
+
+
+def judged_cry(wave, rate, kind, speaker, model, original):
+    if len(wave) < rate // 8 or np.max(np.abs(wave)) < 0.01:
+        return None
+    wave = trimmed(np.asarray(wave, dtype=np.float64), rate)
+    seconds, (shortest, longest) = len(wave) / rate, CRY_SECONDS[kind]
+    if not shortest <= seconds <= longest:
+        return None
+    pitch, alike = pitch_of(wave, rate), likeness(model, wave, rate, original)
+    score = LIKENESS_WEIGHT * alike + EFFORT_WEIGHT * min(effort(wave, rate), MOST_EFFORT) - too_high(speaker, pitch, HIGHEST_ROAR if 'effect' in speaker else HIGHEST_CRY)
+    return dict(wave=wave, seconds=seconds, pitch=pitch, alike=alike, score=score)
 
 
 def judge(wave, rate, spoken, speaker, cry, listener):
@@ -313,6 +377,7 @@ def main():
     design_missing_voices(speakers, listener, options)
     model = load_model(SPEAKER, options.device)
     design_missing_moods(speakers, model, listener, options)
+    record_cries(speakers, lines, model, options)
     weak = []
     for speaker in speakers:
         weak += record(speaker, [line for line in lines if can_say(speaker, line)], model, listener, options)

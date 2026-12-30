@@ -30,6 +30,30 @@ void Game::loadVoices() {
     std::printf("Stimmen: %d gesprochene Zeilen\n", voices_.recordedLines());
 }
 
+void Game::chooseVoices(VoiceLevel level, VoiceTone tone) {
+    voiceLevel_ = level;
+    voiceTone_ = tone;
+    mixer_.setBusVolume(Bus::Voice, voiceVolume(level));
+}
+
+float Game::heroPitch(const Actor& hero) const { return voicePitch(speciesOf(hero)) * (hero.id == shownSim().player().id ? tonePitch(voiceTone_) : 1.0f); }
+
+/** The menu lets the hero say something in the voice just chosen. */
+void Game::letHeroSpeakUp() {
+    const Actor& hero = sim_->player();
+    const std::optional<SpokenLine> line = voices_.heroLine(hero.cls, lookSex(hero.look), teaseLine(hero.cls, lookSex(hero.look), 0));
+    if (!line) return;
+    mixer_.stop(toneSample_);
+    PlayParams p;
+    p.gain = SHOUT_GAIN;
+    p.pitch = heroPitch(hero);
+    p.bus = Bus::Voice;
+    p.spatial = false;
+    p.reverb = 0;
+    p.priority = SHOUT_PRIORITY;
+    toneSample_ = mixer_.play(line->sound, {}, p);
+}
+
 bool Game::shoutFor(const Actor& hero, int skill) {
     if (arena_ || hero.faction != Faction::Player || hero.slot < 0 || skill < 0 || skill >= SKILL_SLOTS) return false;
     const SkillDef& sk = skillOf(hero, skill);
@@ -70,7 +94,8 @@ bool Game::shout(const Actor& hero, const std::string& name, float chance, Urgen
     if (!line || float(fx_.range(0, 1)) >= chance || !speechFloor_.claim(urgency, line->seconds)) return false;
     PlayParams p;
     p.gain = own ? SHOUT_GAIN : COMPANION_GAIN;
-    p.pitch = voicePitch(speciesOf(hero));
+    p.pitch = heroPitch(hero);
+    p.bus = Bus::Voice;
     p.maxDist = SHOUT_METRES;
     p.priority = SHOUT_PRIORITY;
     p.duck = own ? SHOUT_DUCK : 0.0f;
@@ -113,6 +138,7 @@ void Game::speakInTown() {
         PlayParams p;
         p.gain = line->angry ? SCOLDING_GAIN : CHATTER_GAIN;
         p.pitch = voicePitch(voice->species);
+        p.bus = Bus::Voice;
         p.maxDist = CHATTER_METRES;
         p.priority = CHATTER_PRIORITY;
         mixer_.play(line->sound, bark.pos, p);

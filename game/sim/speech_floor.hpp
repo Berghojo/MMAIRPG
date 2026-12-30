@@ -9,7 +9,7 @@ enum class Urgency : uint8_t { Chatter, Scolding, Foe, Ally, Strike, Shout, Ulti
 /** Decides who may speak: titans before heroes, heroes before defenders and foes, all of them before townsfolk. */
 class SpeechFloor {
 public:
-    static constexpr float SHOUT_PAUSE = 3.0f, STRIKE_PAUSE = 7.0f, CHATTER_PAUSE = 2.5f, FOE_PAUSE = 4.5f, ALLY_PAUSE = 4.0f, TITAN_PAUSE = 9.0f;
+    static constexpr float SHOUT_PAUSE = 3.0f, STRIKE_PAUSE = 7.0f, CHATTER_PAUSE = 2.5f, FOE_PAUSE = 4.5f, ALLY_PAUSE = 4.0f, TITAN_PAUSE = 6.0f;
 
     void update(float dt) {
         for (float* left : {&heroSpeaks_, &titanSpeaks_, &nextShout_, &nextStrike_, &nextChatter_, &nextFoe_, &nextAlly_, &nextTitan_}) *left = std::max(0.0f, *left - dt);

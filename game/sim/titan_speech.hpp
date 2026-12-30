@@ -1,4 +1,5 @@
 #pragma once
+#include <map>
 #include <optional>
 #include <string>
 
@@ -27,7 +28,7 @@ struct TitanWords {
 /** Turns the course of a titan fight into the lines the titan speaks, the weightiest first. */
 class TitanSpeech {
 public:
-    static constexpr float TAUNT_AFTER = 20.0f;
+    static constexpr float TAUNT_AFTER = 13.0f;
     std::optional<TitanWords> hear(const TitanMoment& now, float dt);
 
 private:
@@ -38,7 +39,9 @@ private:
     TitanMoment before_;
     bool heard_ = false;
     float quiet_ = 0;
-    int taunts_ = 0, mournings_ = 0, kneels_ = 0, trials_ = 0, departures_ = 0;
+    int taunts_ = 0, threats_ = 0, mournings_ = 0, kneels_ = 0, rises_ = 0, trials_ = 0, trialsLost_ = 0, trialsWon_ = 0, departures_ = 0;
+    int staggers_ = 0, wounds_ = 0, marches_ = 0;
+    std::map<std::string, int> attacks_;
 };
 
 }  // namespace game

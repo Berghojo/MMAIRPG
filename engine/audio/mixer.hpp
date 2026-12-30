@@ -39,7 +39,7 @@ private:
     alignas(64) std::atomic<size_t> tail_{0};
 };
 
-enum class Bus : uint8_t { Sfx, Ambience, Ui, Music, Count };
+enum class Bus : uint8_t { Sfx, Ambience, Ui, Music, Voice, Count };
 
 /** A mono 16-bit PCM buffer at Mixer::RATE (immutable once the mixer runs). 16 bits halve the bank's
  * memory against float; the synthesis is normalised to <= 0.9, so the quantisation stays ~-90 dB down. */
@@ -173,7 +173,7 @@ private:
     // audio thread state
     std::array<Voice, VOICES> voices_{};
     Vec3 lPos_, lFocus_, lFwd_{0, 0, -1}, lRight_{1, 0, 0};
-    std::array<float, size_t(Bus::Count)> bus_{1, 1, 1, 1};
+    std::array<float, size_t(Bus::Count)> bus_{1, 1, 1, 1, 1};
     float master_ = 1, masterSmooth_ = 1, limEnv_ = 0;
     Reverb reverb_;
     std::array<float, BLOCK> send_{};

@@ -1,3 +1,4 @@
+#include <cctype>
 #include <algorithm>
 #include <array>
 
@@ -23,6 +24,11 @@ const char* weatherLabel(const std::optional<WeatherKind>& weather) {
     return "";
 }
 
+std::string inCapitals(std::string words) {
+    for (char& letter : words) letter = char(std::toupper(static_cast<unsigned char>(letter)));
+    return words;
+}
+
 const char* dramaLabel(DramaLevel level) {
     switch (level) {
         case DramaLevel::Full: return "VOLL";
@@ -37,9 +43,19 @@ const char* dramaLabel(DramaLevel level) {
 
 void Game::sayDeveloper(const std::string& text) { rewardToasts_.push_back({"Entwickler: " + text, hud::STEAM, 0}); }
 
+std::string Game::mainEntryText(MenuEntry entry) const {
+    const std::string label = PauseMenu::entryLabel(entry);
+    switch (entry) {
+        case MenuEntry::Drama: return label + ": " + dramaLabel(drama_.level());
+        case MenuEntry::Voices: return label + ": " + inCapitals(VOICE_LEVEL_NAMES[size_t(voiceLevel_)]);
+        case MenuEntry::Tone: return label + ": " + inCapitals(VOICE_TONE_NAMES[size_t(voiceTone_)]);
+        default: return label;
+    }
+}
+
 std::string Game::menuEntryText(int entry) const {
     switch (menu_.page()) {
-        case MenuPage::Main: return PauseMenu::entryLabel(MenuEntry(entry)) + (MenuEntry(entry) == MenuEntry::Drama ? std::string(": ") + dramaLabel(drama_.level()) : std::string());
+        case MenuPage::Main: return mainEntryText(MenuEntry(entry));
         case MenuPage::Travel: return mapInfo(MapId(entry)).name + std::string(MapId(entry) == map_.id ? "  (HIER)" : "");
         case MenuPage::Titan: return PauseMenu::phaseLabel(DistrictPhase(entry));
         case MenuPage::Arena: return arenaEntryText(ArenaEntry(entry));
@@ -67,6 +83,10 @@ void Game::obeyMenu(const MenuCommand& cmd) {
         case Kind::None: return;
         case Kind::Quit: return window_.close();
         case Kind::NextDrama: return chooseDrama(nextDrama(drama_.level()));
+        case Kind::NextVoiceLevel: return chooseVoices(nextVoiceLevel(voiceLevel_), voiceTone_);
+        case Kind::NextVoiceTone:
+            chooseVoices(voiceLevel_, nextVoiceTone(voiceTone_));
+            return letHeroSpeakUp();
         case Kind::SwapClass: return swapPlayerClass(cmd.cls, cmd.sex);
         case Kind::Look: openHeroMenu(); return setHeroPage(true);
         case Kind::NextLevel: return chooseNextLevel();

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "engine/audio/sounds.hpp"
+#include "game/sim/hero_voice.hpp"
 #include "game/sim/titan_speech.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/body_material.hpp"
@@ -398,7 +399,6 @@ inline std::vector<mm::Sfx> titanEventSounds(const TitanMoment& before, const Ti
 /** How far a blow pushes music and ambience back. */
 inline float blowDuck(bool critical, bool kill) { return critical ? 0.55f : kill ? 0.4f : 0.0f; }
 
-enum class HeroVoice : uint8_t { Effort, Shout, Pain, Death };
 inline mm::Sfx heroVoice(Sex sex, HeroVoice moment) {
     const mm::Sfx first = sex == Sex::Male ? mm::Sfx::VoiceMaleEffort : mm::Sfx::VoiceFemaleEffort;
     return mm::Sfx(int(first) + int(moment));

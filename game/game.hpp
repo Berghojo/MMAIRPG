@@ -65,7 +65,9 @@
 #include "game/sim/music_director.hpp"
 #include "game/content/voice_lines.hpp"
 #include "game/sim/speech_floor.hpp"
+#include "game/sim/boss_speech.hpp"
 #include "game/sim/titan_speech.hpp"
+#include "game/sim/voice_settings.hpp"
 #include "game/sim/world_sounds.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
 #include "game/sim/travel.hpp"
@@ -315,6 +317,7 @@ private:
     void drawPauseMenu(int w, int h);
     void swapPlayerClass(ClassId c, Sex sex);
     void obeyMenu(const MenuCommand& cmd);
+    std::string mainEntryText(MenuEntry entry) const;
     std::string menuEntryText(int entry) const;
     void chooseNextLevel();
     void chooseNextWeather();
@@ -1036,6 +1039,12 @@ private:
     void burstMotes(mm::Vec3 where, mm::Vec3 direction, mm::Vec3 ink, float strength);
     void forgetDrama();
     void chooseDrama(DramaLevel level);
+    void chooseVoices(VoiceLevel level, VoiceTone tone);
+    void letHeroSpeakUp();
+    float heroPitch(const Actor& hero) const;
+    VoiceLevel voiceLevel_ = VoiceLevel::Full;
+    VoiceTone voiceTone_ = VoiceTone::Natural;
+    mm::Mixer::Handle toneSample_ = 0;
     BattleDrama drama_;
     struct ElementBurst {
         mm::Vec3 at;
@@ -1272,6 +1281,11 @@ private:
     TitanMoment titanMoment(const DistrictDef& def) const;
     void titanSpeaks(const DistrictDef& def, const TitanWords& words);
     void updateBattleSpeech(float dt);
+    void updateBossSpeech(float dt);
+    const Actor* bossNearby() const;
+    int fallenHeroes() const;
+    void bossSpeaks(const Actor& boss, const TitanWords& words);
+    bool heroTeases(const Actor& hero);
     void drawTitanSpeech(const hud::Kit& K, int w, int h) const;
     void loadVoices();
     bool shoutFor(const Actor& hero, int skill);
@@ -1287,6 +1301,7 @@ private:
     std::array<Speech, size_t(SpeechChannel::Count)> speech_;
     BattleSpeech battleSpeech_;
     TitanSpeech titanSpeech_;
+    BossSpeech bossSpeech_;
     mm::MusicPlayer music_;
     MusicDirector musicDirector_;
     int musicPlaying_ = mm::MusicPlayer::SILENCE;

@@ -80,25 +80,31 @@ void Game::speakAs(const Actor& hero, HeroVoice moment, float chance) {
     if (!voiceGate_.speak(hero.id, VOICE_PAUSE)) return;
     PlayParams p;
     p.gain = VOICE_GAIN * (hero.id == shownSim().player().id ? 1.0f : COMPANION_VOICE);
-    p.pitch = voicePitch(speciesOf(hero));
+    p.pitch = heroPitch(hero);
+    p.bus = Bus::Voice;
     p.maxDist = VOICE_METRES;
     p.priority = 2;
-    mixer_.play(int(heroVoice(lookSex(hero.look), moment)), hero.anim.pos + Vec3{0, VOICE_HEIGHT, 0}, p);
+    const std::optional<SpokenLine> own = voices_.heroLine(hero.cls, lookSex(hero.look), cryLine(hero.cls, moment));
+    mixer_.play(own ? own->sound : int(heroVoice(lookSex(hero.look), moment)), hero.anim.pos + Vec3{0, VOICE_HEIGHT, 0}, p);
 }
 
 void Game::cryAs(const Actor& foe, FoeVoice moment, float chance) {
     const EnemyDef* def = shownSim().enemyDef(foe);
     Sfx sound;
     if (!def || float(fx_.range(0, 1)) >= chance || !foeVoice(enemyCatalog().factions[size_t(def->faction)].id, moment, sound)) return;
+    const bool leader = def->rank == EnemyRank::Boss;
+    if (leader && moment == FoeVoice::Death && voices_.castLine(def->id + ".dying", 0)) return;
     if (moment == FoeVoice::Death) voiceGate_.hush(foe.id);
     if (!voiceGate_.speak(foe.id, FOE_PAUSE)) return;
+    const std::optional<SpokenLine> own = leader ? voices_.castLine(def->id + (moment == FoeVoice::Pain ? ".pain" : ".effort"), 0) : std::nullopt;
     PlayParams p;
     p.gain = def->towering() ? TOWERING_GAIN : FOE_GAIN;
-    p.pitch = foeVoicePitch(def->rank);
+    p.pitch = own ? 1.0f : foeVoicePitch(def->rank);
+    if (own) p.bus = Bus::Voice;
     p.minDist = def->towering() ? 4.0f : 2.5f;
     p.maxDist = VOICE_METRES;
     p.priority = def->towering() ? 3.0f : 1.0f;
-    mixer_.play(int(sound), foe.anim.pos + Vec3{0, VOICE_HEIGHT * foe.anim.scale, 0}, p);
+    mixer_.play(own ? own->sound : int(sound), foe.anim.pos + Vec3{0, VOICE_HEIGHT * foe.anim.scale, 0}, p);
 }
 
 void Game::voiceEvent(const CombatEvent& e) {

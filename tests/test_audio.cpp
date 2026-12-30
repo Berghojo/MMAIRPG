@@ -28,6 +28,7 @@
 #include "game/content/voice_lines.hpp"
 #include "game/sim/npc.hpp"
 #include "game/sim/speech_floor.hpp"
+#include "game/sim/boss_speech.hpp"
 #include "game/sim/titan_speech.hpp"
 #include "engine/audio/ogg.hpp"
 #include "tests/test.hpp"
@@ -1246,7 +1247,7 @@ TEST("Stimmen: niemand redet dem Helden hinein, ein Ultimate darf frueher rufen"
 namespace {
 std::set<std::string> writtenIds(const std::vector<const char*>& endings, const std::string& stem) {
     std::set<std::string> ids;
-    for (const char* ending : endings) ids.insert(stem + "." + ending);
+    for (const char* ending : endings) ids.insert(*ending == '_' || !*ending ? stem + ending : stem + "." + ending);
     return ids;
 }
 }
@@ -1270,7 +1271,13 @@ TEST("Stimmen: Verteidiger, Gegner und Titanen haben fuer alles, was sie tun, Wo
     for (const game::EnemyFaction& faction : enemies.factions)
         needed.merge(writtenIds({"engage_1", "engage_2", "engage_3", "engage_4", "triumph_1", "triumph_2", "fear_1", "fear_2"}, faction.id));
     for (const game::EnemyDef& enemy : enemies.enemies)
-        for (size_t k = 1; k < enemy.abilities.size(); ++k) needed.insert(enemy.id + "." + enemy.abilities[k].id);
+        for (size_t k = 1; k < enemy.abilities.size(); ++k) {
+            needed.insert(enemy.id + "." + enemy.abilities[k].id);
+            if (enemy.rank == game::EnemyRank::Boss) needed.insert(enemy.id + "." + enemy.abilities[k].id + "_2");
+        }
+    for (const game::EnemyDef& enemy : enemies.enemies)
+        if (enemy.rank == game::EnemyRank::Boss)
+            needed.merge(writtenIds({"intro", "taunt_1", "taunt_2", "taunt_3", "taunt_4", "rage_1", "rage_2", "triumph_1", "triumph_2", "dying", "effort", "pain", "death"}, enemy.id));
     std::vector<std::string> problems;
     const game::DistrictCatalog districts = game::loadDistrictCatalog(game::resolveAssetDir("districts"), enemies, problems);
     CHECK(!districts.districts.empty());
@@ -1278,10 +1285,12 @@ TEST("Stimmen: Verteidiger, Gegner und Titanen haben fuer alles, was sie tun, Wo
         const std::string& titan = district.colossus.id;
         needed.merge(writtenIds({"omen", "wake", "stage_2", "stage_3", "ritual", "ritual_broken", "part", "stagger", "march", "taunt_1", "taunt_2", "taunt_3", "hero_down_1", "hero_down_2", "finale", "dying", "triumph",
                                 "kneel_1", "kneel_2", "rise_1", "trial_1", "trial_2", "trial_lost_1", "trial_won_1", "leave_1", "leave_2"}, titan));
+        needed.merge(writtenIds({"taunt_4", "taunt_5", "taunt_6", "taunt_7", "taunt_8", "hero_down_3", "hero_down_4", "kneel_3", "rise_2", "trial_3", "trial_lost_2", "trial_won_2", "leave_3",
+                                "part_2", "stagger_2", "march_2", "roar", "pain"}, titan));
         for (size_t k = 0; k < district.colossus.attacks.size(); ++k) {
             const game::ColossalAttackDef& attack = district.colossus.attacks[k];
             const bool footstep = attack.pattern == game::ColossalPattern::Stomp || int(k) == district.colossus.wake;
-            if (!footstep) needed.insert(titan + ".attack_" + attack.id);
+            if (!footstep) needed.merge(writtenIds({"", "_2"}, titan + ".attack_" + attack.id));
         }
     }
     int missing = 0;
@@ -1306,6 +1315,9 @@ TEST("Stimmen: Helden haben je Faehigkeit drei Ausrufe und Worte fuer jeden Auge
             for (int number = 0; number <= game::VARIANTS; ++number) CHECK(says(game::variantLine(skill.key, number)));
         for (const HeroMoment moment : {HeroMoment::Hurt, HeroMoment::Spree, HeroMoment::Dodge, HeroMoment::Fallen, HeroMoment::Titan, HeroMoment::Victory})
             for (int number = 0; number < game::momentLines(moment); ++number) CHECK(says(game::momentLine(cls, moment, number)));
+        for (const game::HeroVoice cry : {game::HeroVoice::Effort, game::HeroVoice::Shout, game::HeroVoice::Pain, game::HeroVoice::Death}) CHECK(says(game::cryLine(cls, cry)));
+        for (const game::Sex sex : {game::Sex::Female, game::Sex::Male})
+            for (int number = 0; number < game::TEASE_LINES; ++number) CHECK(says(game::teaseLine(cls, sex, number)));
     }
 }
 
@@ -1357,11 +1369,60 @@ TEST("Titanrede: vom Vorzeichen bis zum Sturz sagt er zu jedem Wendepunkt das Pa
     CHECK_EQ(hears(), std::string("hero_down_1"));
     CHECK_EQ(hears(game::TitanSpeech::TAUNT_AFTER), std::string("taunt_1"));
     CHECK_EQ(hears(game::TitanSpeech::TAUNT_AFTER), std::string("taunt_2"));
+    CHECK_EQ(hears(game::TitanSpeech::TAUNT_AFTER), std::string("roar"));
+    CHECK_EQ(hears(game::TitanSpeech::TAUNT_AFTER), std::string("taunt_3"));
+    now.attackShown = 4;
+    CHECK_EQ(hears(), std::string("attack_entladung_2"));
     now.finale = true;
     CHECK_EQ(hears(), std::string("finale"));
     now.dying = true;
     CHECK_EQ(hears(), std::string("dying"));
     CHECK_EQ(hears(game::TitanSpeech::TAUNT_AFTER), std::string());
+}
+
+TEST("Bossrede: Vorstellung, Wut, Triumph und Drohungen, jede zu ihrer Zeit") {
+    game::BossSpeech speech;
+    game::BossMoment now;
+    const auto hears = [&](float dt = 0.1f) {
+        const auto words = speech.hear(now, dt);
+        return words ? words->moment : std::string();
+    };
+    CHECK_EQ(hears(), std::string());
+    now.body = 5;
+    CHECK_EQ(hears(game::BossSpeech::TAUNT_AFTER), std::string());
+    now.presenting = true;
+    CHECK_EQ(hears(), std::string("intro"));
+    now.presenting = false, now.fighting = true;
+    CHECK_EQ(hears(), std::string());
+    now.phase = 1;
+    CHECK_EQ(hears(), std::string("rage_1"));
+    now.fallenHeroes = 1;
+    CHECK_EQ(hears(), std::string("triumph_1"));
+    CHECK_EQ(hears(game::BossSpeech::TAUNT_AFTER), std::string("taunt_1"));
+    CHECK_EQ(hears(), std::string());
+    CHECK_EQ(hears(game::BossSpeech::TAUNT_AFTER), std::string("taunt_2"));
+    now.body = 6, now.phase = 0;
+    CHECK_EQ(hears(), std::string("intro"));
+}
+
+TEST("Bossrede: wer mitten im Kampf dazukommt, hoert keine alten Worte") {
+    game::BossSpeech speech;
+    game::BossMoment now;
+    now.body = 5, now.phase = 2, now.fallenHeroes = 1;
+    CHECK(!speech.hear(now, 0.1f));
+}
+
+TEST("Stimmen: Sprueche sagt nur, zu wem sie geschrieben sind, Schreie haben keine Worte") {
+    game::VoiceSpeaker woman, man;
+    woman.cls = man.cls = game::ClassId::Klinge;
+    woman.sex = game::Sex::Female, man.sex = game::Sex::Male;
+    game::VoiceLine line;
+    line.cls = game::ClassId::Klinge;
+    CHECK(game::canSay(woman, line) && game::canSay(man, line));
+    line.sex = game::Sex::Female;
+    CHECK(game::canSay(woman, line) && !game::canSay(man, line));
+    CHECK_EQ(game::pathLine("shadowstep", 3), std::string("shadowstep.shadow"));
+    CHECK_EQ(game::pathLine("shadowstep", -1), std::string("shadowstep"));
 }
 
 TEST("Titanrede: Knien, Aufstehen, Pruefung und Aufbruch haben eigene Worte, abwechselnd und genau einmal") {
