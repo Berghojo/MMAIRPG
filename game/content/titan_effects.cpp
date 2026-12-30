@@ -184,6 +184,8 @@ TitanLook loadFoeLook(const std::string& directory, const std::string& faction, 
         if (const JsonVal* value = root.get(shape)) look.strikes.push_back(readStrikeLayers(*value, shape, look.element, path + "." + shape, problems));
         else problems.push_back(path + ": '" + shape + "' fehlt");
     }
+    if (const JsonVal* own = root.get("angriffe"))
+        for (const auto& [ability, value] : own->obj) look.strikes.push_back(readStrikeLayers(value, ability, look.element, path + "." + ability, problems));
     return look;
 }
 
@@ -211,7 +213,8 @@ StrikeSpot spotOf(const EffectLayer& layer, const StrikeArea& area, int item, in
     if (area.form == StrikeArea::Beam && layer.place != LayerPlace::Middle) {
         const Vec2 way = heading(area.yaw), aside{way.y, -way.x};
         const float along = area.inner + (area.radius - area.inner) * share;
-        const Vec2 at = area.centre + way * along + aside * (laneSway(along, area.inner, area.bend) + (scatter(item, 3.1f) - 0.5f) * area.width * layer.reach);
+        const float opened = area.fans ? along / area.radius : 1.0f;
+        const Vec2 at = area.centre + way * along + aside * (laneSway(along, area.inner, area.bend) + (scatter(item, 3.1f) - 0.5f) * area.width * layer.reach * opened);
         return {{at.x, 0, at.y}, way};
     }
     const Vec2 out = heading(layer.place == LayerPlace::Area ? float(item) * GOLDEN : (share + 0.03f * scatter(item, 1.7f)) * TURN);

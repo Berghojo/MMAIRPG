@@ -69,13 +69,15 @@ struct TitanLook {
 TitanLook readTitanLook(const mm::JsonVal& root, const std::string& where, const ColossalDef& titan, std::vector<std::string>& problems);
 TitanLook loadTitanLook(const std::string& directory, const ColossalDef& titan, std::vector<std::string>& problems);
 TitanLook loadFoeLook(const std::string& directory, const std::string& faction, std::vector<std::string>& problems);
+/** Any ability without a picture of its own falls back to the one of its shape. */
 constexpr const char* FOE_STRIKES[] = {"kreis", "ring", "kegel"};
 StrikeSparks readStrikeSparks(const JsonReader& r);
 bool readEffectLayers(const mm::JsonVal* list, mm::Element element, const std::string& where, std::vector<EffectLayer>& out, std::vector<std::string>& problems);
 
 struct StrikeArea {
     enum Form : uint8_t { Disc, Ring, Beam } form = Disc;
-    int attack = -1, echo = 0;
+    int attack = -1, echo = 0, caster = -1, ability = -1;
+    bool fans = false;  // a beam that starts at a point and widens
     mm::Vec2 centre;
     float radius = 5, inner = 0, yaw = 0, width = 2, bend = 0;
     float left = 0, whole = 1, arming = 0;

@@ -1073,6 +1073,7 @@ struct Telegraph {
     float width = 2, bend = 0;   // lanes: half width, how far they wind
     float destruction = 0;
     int attack = -1;
+    int ability = -1;  // of the enemy that announced it, for the picture only
 
     bool contains(mm::Vec2 p) const;
     float progress() const { return time / windup; }

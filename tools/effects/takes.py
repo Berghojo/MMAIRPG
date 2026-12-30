@@ -9,24 +9,38 @@ from gas import Gas, photographed
 FRAMES = 48
 
 
+def closer(picture, zoom):
+    """The middle of a picture enlarged, so that a cloud that never reaches the walls still fills its frame."""
+    size = picture.shape[-1]
+    inner = int(round(size / zoom))
+    begin = (size - inner) // 2
+    return F.interpolate(picture[None, :, begin:begin + inner, begin:begin + inner], size=(size, size), mode="bicubic", align_corners=False)[0].clamp(min=0)
+
+
 def fireball(n, size):
-    """A charge going off in the air: a torn ball of fire that rolls up and cools to black smoke."""
-    gas = Gas(n, 11)
+    """Several charges going off at once: fire bursts through a torn skin of soot, rolls up and cools to black smoke."""
+    gas = Gas(n, 23)
+    dice = torch.Generator().manual_seed(29)
+    seed = torch.zeros_like(gas.x)
+    for core in range(7):
+        place = (torch.rand(3, generator=dice) - 0.5) * (0.0 if core == 0 else 0.62) - torch.tensor([0.0, 0.16, 0.0])
+        away = torch.sqrt((gas.x - place[0]) ** 2 + (gas.y - place[1]) ** 2 + (gas.z - place[2]) ** 2)
+        seed = torch.maximum(seed, torch.clamp(((0.17 if core == 0 else 0.11) - away) * 16, 0, 1))
+    seed = seed * torch.clamp((gas.noise(11, 3) - 0.3) * 3.2, 0, 1)
+    gas.smoke, gas.heat = seed * 1.0, seed * (1.2 + 2.6 * gas.noise(9, 3))
     radius = torch.sqrt(gas.x ** 2 + gas.y ** 2 + gas.z ** 2)
-    lumps = gas.noise(5, 4)
-    seed = torch.clamp((0.2 + 0.34 * (lumps - 0.35) - radius) * 14, 0, 1)
-    gas.smoke, gas.heat = seed * 1.1, seed * 2.6
-    uneven = 0.35 + 1.3 * gas.noise(6, 3)
-    pulls = torch.stack([gas.noise(7, 3) - 0.5 for _ in range(3)])
-    gas.velocity = pulls * 5 * (radius < 0.4)
+    uneven = torch.clamp((gas.noise(8, 4) - 0.32) * 4.5, 0, 2.4)
+    gas.velocity = torch.stack([gas.noise(9, 3) - 0.5 for _ in range(3)]) * 9 * (radius < 0.45)
     pictures = []
     for frame in range(FRAMES):
+        age = frame / FRAMES
         for _ in range(2):
-            age = frame / FRAMES
-            burst = 25 * math.exp(-age * 17)
-            gas.step(0.02, rise=0.8, whirl=0.08, cooling=1.0 + 2.4 * age, thinning=0.1 + 3.2 * age, drag=2.4, swelling=torch.clamp(gas.heat, 0, 1) * burst * uneven)
-            gas.smoke += 0.03 * torch.clamp(gas.heat, 0, 1.2)
-        pictures.append(photographed(gas.smoke, gas.heat, size, thickness=13))
+            hot = torch.clamp(gas.heat, 0, 1)
+            shoves = torch.stack([gas.noise(14, 2) - 0.5 for _ in range(3)])
+            gas.velocity += shoves * 3.4 * math.exp(-age * 3) * torch.clamp(gas.smoke * 3, 0, 1)
+            gas.step(0.018, rise=0.7, whirl=0.17, cooling=0.9 + 2.0 * age, thinning=0.1 + 2.6 * age, drag=1.9, swelling=hot * 33 * math.exp(-age * 15) * uneven)
+            gas.smoke += 0.035 * torch.clamp(gas.heat, 0, 1.2)
+        pictures.append(closer(photographed(gas.smoke, gas.heat, size, thickness=17, glow_through=0.12), 1.04))
     return pictures
 
 

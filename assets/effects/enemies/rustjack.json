@@ -34,5 +34,241 @@
       {"form": "rauch", "ort": "strahl", "groesse": [0.18, 0.42], "hoehe": 1, "zeit": [0.04, 1.5], "anzahl": 9, "farbe": "rauch", "weite": 0.9, "treibt": 0.4, "steigt": 0.7, "deckung": 0.6}
     ],
     "funken": {"glut": 14, "splitter": 6, "staub": 0, "tempo": 6, "groesse": 0.35}
+  },
+  "angriffe": {
+    "krallenhieb": {
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.42], "zeit": [0, 1], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "hitze": 0, "takt": 0.6, "weite": 0.35, "treibt": -0.25, "deckung": 0.6}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "strahl", "groesse": [0.1, 0.2], "zeit": [0, 0.26], "element": "dampf", "anzahl": 2, "weite": 0.5, "treibt": 0.15, "versatz": 0.03, "hub": 0.5, "deckung": 0.7},
+        {"form": "rauch", "ort": "strahl", "groesse": [0.12, 0.26], "zeit": [0.04, 0.8], "hoehe": 1, "anzahl": 4, "farbe": "staub", "weite": 0.6, "treibt": 0.4, "steigt": 0.35, "deckung": 0.45}
+      ],
+      "funken": {"glut": 8, "splitter": 3, "staub": 0, "tempo": 7, "groesse": 0.22}
+    },
+    "sprungangriff": {
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.42], "zeit": [0, 1], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "hitze": 0, "takt": 0.6, "weite": 0.35, "treibt": -0.25, "deckung": 0.6}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.5, 0.95], "zeit": [0, 0.55], "element": "beben"},
+        {"form": "riss", "ort": "mitte", "groesse": 0.8, "zeit": [0, 1.8], "hoehe": 1},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.18, 0.44], "zeit": [0.02, 1.6], "hoehe": 1, "anzahl": 12, "farbe": "staub", "weite": 0.35, "treibt": 0.8, "steigt": 0.35, "deckung": 0.75}
+      ],
+      "funken": {"glut": 12, "splitter": 8, "staub": 0, "tempo": 7, "groesse": 0.3}
+    },
+    "schrottwurf": {
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.42], "zeit": [0, 1], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "hitze": 0, "takt": 0.6, "weite": 0.35, "treibt": -0.25, "deckung": 0.6}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.3, 0.75], "zeit": [0, 0.35], "element": "dampf", "hub": 1.1}
+      ],
+      "funken": {"glut": 6, "splitter": 0, "staub": 0, "tempo": 4, "groesse": 0.25}
+    },
+    "kristallsplitter": {
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.42], "zeit": [0, 1], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "hitze": 0, "takt": 0.6, "weite": 0.35, "treibt": -0.25, "deckung": 0.6}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.3, 0.75], "zeit": [0, 0.35], "element": "dampf", "hub": 1.1}
+      ],
+      "funken": {"glut": 6, "splitter": 0, "staub": 0, "tempo": 4, "groesse": 0.25}
+    },
+    "signalladung": {
+      "sammeln": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.275, 0.475], "zeit": [0, 1], "element": "sturm", "takt": 0.42},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.2, 0.35], "zeit": [0.2, 1], "element": "sturm", "takt": 0.33},
+        {"form": "kugel", "ort": "mitte", "groesse": [0.08399999999999999, 0.275], "zeit": [0, 1], "deckung": 0.85}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.55, 1.1], "zeit": [0, 0.7], "element": "feuer"},
+        {"form": "blitz", "ort": "kreis", "groesse": [0.07, 0.11], "zeit": [0, 0.4], "hoehe": [1.0, 2.0], "anzahl": 6, "weite": 0.45, "neigung": 0.4},
+        {"form": "riss", "ort": "mitte", "groesse": 0.8, "zeit": [0, 2.0], "hoehe": 1},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.18, 0.44], "zeit": [0.02, 1.6], "hoehe": 1, "anzahl": 9, "farbe": "staub", "weite": 0.45, "treibt": 0.7, "steigt": 0.35, "deckung": 0.75},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.6], "zeit": [0.15, 1.9], "hoehe": 1, "anzahl": 3, "farbe": "rauch", "weite": 0.2, "treibt": 0.2, "steigt": 2.0, "deckung": 0.7}
+      ],
+      "funken": {"glut": 18, "splitter": 12, "staub": 0, "tempo": 9, "groesse": 0.35}
+    },
+    "schnappfalle": {
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.42], "zeit": [0, 1], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "hitze": 0, "takt": 0.6, "weite": 0.35, "treibt": -0.25, "deckung": 0.6}
+      ],
+      "einschlag": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.18, 0.44], "zeit": [0.02, 1.6], "hoehe": 1, "anzahl": 7, "farbe": "staub", "weite": 0.25, "treibt": 0.6, "steigt": 0.35, "deckung": 0.75},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.35, 0.7], "zeit": [0, 0.4], "element": "beben"}
+      ],
+      "funken": {"glut": 6, "splitter": 4, "staub": 0, "tempo": 4, "groesse": 0.25}
+    },
+    "alarmsignal": {
+      "sammeln": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.275, 0.475], "zeit": [0, 1], "element": "sturm", "takt": 0.42},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.2, 0.35], "zeit": [0.2, 1], "element": "sturm", "takt": 0.33},
+        {"form": "kugel", "ort": "mitte", "groesse": [0.08399999999999999, 0.275], "zeit": [0, 1], "deckung": 0.85}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.8, 1.5], "zeit": [0, 0.6], "element": "sturm", "hub": 0.9},
+        {"form": "strom", "ort": "kreis", "groesse": [0.08, 0.12], "zeit": [0, 1.0], "element": "sturm", "hoehe": [1.2, 2.2], "anzahl": 5, "weite": 0.8, "steigt": 0.7},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.18, 0.44], "zeit": [0.02, 1.6], "hoehe": 1, "anzahl": 9, "farbe": "staub", "weite": 0.5, "treibt": 0.7, "steigt": 0.35, "deckung": 0.75}
+      ],
+      "funken": {"glut": 10, "splitter": 0, "staub": 0, "tempo": 4, "groesse": 0.35}
+    },
+    "dampffaust": {
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.42], "zeit": [0, 1], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "hitze": 0, "takt": 0.6, "weite": 0.35, "treibt": -0.25, "deckung": 0.6}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "strahl", "groesse": [0.1, 0.2], "zeit": [0, 0.26], "element": "dampf", "anzahl": 2, "weite": 0.5, "treibt": 0.15, "versatz": 0.03, "hub": 0.5, "deckung": 0.7},
+        {"form": "rauch", "ort": "strahl", "groesse": [0.12, 0.26], "zeit": [0.04, 0.8], "hoehe": 1, "anzahl": 4, "farbe": "staub", "weite": 0.6, "treibt": 0.4, "steigt": 0.35, "deckung": 0.45}
+      ],
+      "funken": {"glut": 8, "splitter": 3, "staub": 0, "tempo": 7, "groesse": 0.22}
+    },
+    "kesselschlag": {
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.42], "zeit": [0, 1], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "hitze": 0.7, "takt": 0.6, "weite": 0.35, "treibt": -0.25, "deckung": 0.6}
+      ],
+      "einschlag": [
+        {"form": "riss", "ort": "mitte", "groesse": 1.0, "zeit": [0, 2.8], "hoehe": 1},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.5, 1.0], "zeit": [0, 0.9], "element": "dampf"},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.25, 0.5], "zeit": [0, 0.45], "element": "feuer"},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.18, 0.44], "zeit": [0.02, 1.6], "hoehe": 1, "anzahl": 16, "farbe": "staub", "weite": 0.6, "treibt": 0.75, "steigt": 0.35, "deckung": 0.75},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.25, 0.5], "zeit": [0.15, 2.0], "hoehe": 1, "anzahl": 5, "farbe": "rauch", "weite": 0.35, "treibt": 0.3, "steigt": 1.8, "deckung": 0.7}
+      ],
+      "funken": {"glut": 24, "splitter": 22, "staub": 0, "tempo": 10, "groesse": 0.45}
+    },
+    "dampframme": {
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.42], "zeit": [0, 1], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "hitze": 0.5, "takt": 0.6, "weite": 0.35, "treibt": -0.25, "deckung": 0.6}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "strahl", "groesse": [0.4, 0.95], "zeit": [0, 0.8], "element": "dampf", "anzahl": 7, "weite": 0.4, "treibt": 0.0, "versatz": 0.02},
+        {"form": "rauch", "ort": "strahl", "groesse": [0.35, 0.75], "zeit": [0.02, 1.6], "hoehe": 1, "anzahl": 14, "farbe": "staub", "weite": 1.2, "treibt": 0.8, "steigt": 0.35, "deckung": 0.75},
+        {"form": "riss", "ort": "mitte", "groesse": 0.6, "zeit": [0, 1.6], "hoehe": 1}
+      ],
+      "funken": {"glut": 18, "splitter": 14, "staub": 0, "tempo": 8, "groesse": 0.35}
+    },
+    "abdampf": {
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.42], "zeit": [0, 1], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "hitze": 0, "takt": 0.6, "weite": 0.35, "treibt": -0.25, "deckung": 0.6}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "strahl", "groesse": [0.24, 0.66], "zeit": [0, 0.95], "element": "dampf", "anzahl": 10, "weite": 0.5, "treibt": 0.4, "versatz": 0.04, "hub": 0.8},
+        {"form": "rauch", "ort": "strahl", "groesse": [0.2, 0.5], "zeit": [0.15, 1.9], "hoehe": 1, "anzahl": 9, "farbe": "rauch", "weite": 0.9, "treibt": 0.4, "steigt": 1.0, "deckung": 0.7}
+      ],
+      "funken": {"glut": 12, "splitter": 2, "staub": 0, "tempo": 9, "groesse": 0.35}
+    },
+    "ueberdruckgebruell": {
+      "sammeln": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.275, 0.475], "zeit": [0, 1], "element": "dampf", "takt": 0.42},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.2, 0.35], "zeit": [0.2, 1], "element": "dampf", "takt": 0.33},
+        {"form": "kugel", "ort": "mitte", "groesse": [0.08399999999999999, 0.275], "zeit": [0, 1], "deckung": 0.85}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.8, 1.5], "zeit": [0, 0.6], "element": "dampf", "hub": 0.9},
+        {"form": "strom", "ort": "kreis", "groesse": [0.08, 0.12], "zeit": [0, 1.0], "element": "dampf", "hoehe": [1.2, 2.2], "anzahl": 8, "weite": 0.8, "steigt": 0.7},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.18, 0.44], "zeit": [0.02, 1.6], "hoehe": 1, "anzahl": 9, "farbe": "staub", "weite": 0.5, "treibt": 0.7, "steigt": 0.35, "deckung": 0.75}
+      ],
+      "funken": {"glut": 10, "splitter": 0, "staub": 0, "tempo": 4, "groesse": 0.35}
+    },
+    "kolbenschlag": {
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.42], "zeit": [0, 1], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "hitze": 0, "takt": 0.6, "weite": 0.35, "treibt": -0.25, "deckung": 0.6}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "strahl", "groesse": [0.1, 0.2], "zeit": [0, 0.26], "element": "dampf", "anzahl": 2, "weite": 0.5, "treibt": 0.15, "versatz": 0.03, "hub": 0.5, "deckung": 0.7},
+        {"form": "rauch", "ort": "strahl", "groesse": [0.12, 0.26], "zeit": [0.04, 0.8], "hoehe": 1, "anzahl": 4, "farbe": "staub", "weite": 0.6, "treibt": 0.4, "steigt": 0.35, "deckung": 0.45}
+      ],
+      "funken": {"glut": 8, "splitter": 3, "staub": 0, "tempo": 7, "groesse": 0.22}
+    },
+    "dampfkanone": {
+      "sammeln": [
+        {"form": "flamme", "ort": "kreis", "groesse": [0.17600000000000002, 0.336], "zeit": [0, 1], "hoehe": [0.6400000000000001, 1.36], "anzahl": 5, "weite": 0.12},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.24, 0.48], "zeit": [0, 1], "hoehe": 1, "anzahl": 3, "farbe": "rauch", "takt": 0.7, "weite": 0.2, "steigt": 0.9, "deckung": 0.5}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.6, 1.15], "zeit": [0, 0.8], "element": "feuer"},
+        {"form": "riss", "ort": "mitte", "groesse": 0.9, "zeit": [0, 2.4], "hoehe": 1},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.18, 0.44], "zeit": [0.02, 1.6], "hoehe": 1, "anzahl": 12, "farbe": "staub", "weite": 0.45, "treibt": 0.85, "steigt": 0.35, "deckung": 0.75},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.3, 0.65], "zeit": [0.12, 2.2], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "weite": 0.2, "treibt": 0.25, "steigt": 2.4, "deckung": 0.7}
+      ],
+      "funken": {"glut": 18, "splitter": 18, "staub": 0, "tempo": 10, "groesse": 0.45}
+    },
+    "schrottmagnet": {
+      "sammeln": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.6050000000000001, 1.045], "zeit": [0, 1], "element": "sturm", "takt": 0.42},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.44000000000000006, 0.77], "zeit": [0.2, 1], "element": "sturm", "takt": 0.33},
+        {"form": "kugel", "ort": "mitte", "groesse": [0.21, 0.6050000000000001], "zeit": [0, 1], "deckung": 0.85}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.3, 0.55], "zeit": [0, 0.5], "element": "sturm", "hub": 1.0},
+        {"form": "blitz", "ort": "kreis", "groesse": [0.02, 0.035], "zeit": [0, 0.6], "hoehe": [1.5, 3.5], "anzahl": 14, "weite": 0.6, "neigung": 0.4},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.12, 0.26], "zeit": [0, 1.6], "hoehe": 1, "anzahl": 24, "farbe": "staub", "weite": 0.8, "treibt": -0.5, "steigt": 0.35, "deckung": 0.75},
+        {"form": "blitz", "ort": "flaeche", "groesse": [0.02, 0.03], "zeit": [0.1, 0.6], "hoehe": [0.8, 1.8], "anzahl": 12, "weite": 0.9, "neigung": -0.8}
+      ],
+      "funken": {"glut": 40, "splitter": 40, "staub": 0, "tempo": 8, "groesse": 0.45}
+    },
+    "kesselbruch": {
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.42], "zeit": [0, 1], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "hitze": 1, "takt": 0.6, "weite": 0.35, "treibt": -0.25, "deckung": 0.6}
+      ],
+      "einschlag": [
+        {"form": "riss", "ort": "mitte", "groesse": 1.05, "zeit": [0, 3.2], "hoehe": 1},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.45, 0.85], "zeit": [0, 0.75], "element": "feuer"},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.6, 1.1], "zeit": [0.08, 1.3], "element": "dampf"},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.18, 0.44], "zeit": [0.02, 1.6], "hoehe": 1, "anzahl": 18, "farbe": "staub", "weite": 0.65, "treibt": 0.7, "steigt": 0.35, "deckung": 0.75},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.22, 0.5], "zeit": [0.2, 2.3], "hoehe": 1, "anzahl": 6, "farbe": "rauch", "weite": 0.3, "treibt": 0.25, "steigt": 2.4, "deckung": 0.7}
+      ],
+      "funken": {"glut": 36, "splitter": 30, "staub": 0, "tempo": 12, "groesse": 0.5}
+    },
+    "pluenderpfiff": {
+      "sammeln": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.275, 0.475], "zeit": [0, 1], "element": "dampf", "takt": 0.42},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.2, 0.35], "zeit": [0.2, 1], "element": "dampf", "takt": 0.33},
+        {"form": "kugel", "ort": "mitte", "groesse": [0.08399999999999999, 0.275], "zeit": [0, 1], "deckung": 0.85}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [1.0, 1.9], "zeit": [0, 0.7], "element": "dampf", "hub": 1.0},
+        {"form": "riss", "ort": "mitte", "groesse": 1.2, "zeit": [0, 2.0], "hoehe": 1},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.18, 0.44], "zeit": [0.02, 1.6], "hoehe": 1, "anzahl": 12, "farbe": "staub", "weite": 0.5, "treibt": 1.0, "steigt": 0.35, "deckung": 0.75},
+        {"form": "strom", "ort": "kreis", "groesse": [0.1, 0.16], "zeit": [0.05, 1.0], "element": "dampf", "hoehe": [1.6, 3.0], "anzahl": 6, "weite": 1.0, "steigt": 1.0}
+      ],
+      "funken": {"glut": 14, "splitter": 4, "staub": 0, "tempo": 6, "groesse": 0.35}
+    },
+    "fangeisen": {
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.42], "zeit": [0, 1], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "hitze": 0, "takt": 0.6, "weite": 0.35, "treibt": -0.25, "deckung": 0.6}
+      ],
+      "einschlag": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.18, 0.44], "zeit": [0.02, 1.6], "hoehe": 1, "anzahl": 7, "farbe": "staub", "weite": 0.25, "treibt": 0.6, "steigt": 0.35, "deckung": 0.75},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.35, 0.7], "zeit": [0, 0.4], "element": "beben"}
+      ],
+      "funken": {"glut": 6, "splitter": 4, "staub": 0, "tempo": 4, "groesse": 0.25}
+    },
+    "blechwache": {
+      "sammeln": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.275, 0.475], "zeit": [0, 1], "element": "dampf", "takt": 0.42},
+        {"form": "ausbruch", "ort": "mitte", "groesse": [0.2, 0.35], "zeit": [0.2, 1], "element": "dampf", "takt": 0.33},
+        {"form": "kugel", "ort": "mitte", "groesse": [0.08399999999999999, 0.275], "zeit": [0, 1], "deckung": 0.85}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "mitte", "groesse": [1.0, 1.9], "zeit": [0, 0.7], "element": "dampf", "hub": 1.0},
+        {"form": "riss", "ort": "mitte", "groesse": 1.2, "zeit": [0, 2.0], "hoehe": 1},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.18, 0.44], "zeit": [0.02, 1.6], "hoehe": 1, "anzahl": 12, "farbe": "staub", "weite": 0.5, "treibt": 1.0, "steigt": 0.35, "deckung": 0.75},
+        {"form": "strom", "ort": "kreis", "groesse": [0.1, 0.16], "zeit": [0.05, 1.0], "element": "dampf", "hoehe": [1.6, 3.0], "anzahl": 6, "weite": 1.0, "steigt": 1.0}
+      ],
+      "funken": {"glut": 14, "splitter": 4, "staub": 0, "tempo": 6, "groesse": 0.35}
+    },
+    "ueberdruck": {
+      "sammeln": [
+        {"form": "rauch", "ort": "kreis", "groesse": [0.2, 0.42], "zeit": [0, 1], "hoehe": 1, "anzahl": 4, "farbe": "rauch", "hitze": 1, "takt": 0.6, "weite": 0.35, "treibt": -0.25, "deckung": 0.6}
+      ],
+      "einschlag": [
+        {"form": "ausbruch", "ort": "kreis", "groesse": [0.28, 0.6], "zeit": [0, 1.1], "element": "dampf", "anzahl": 20, "weite": 0.6, "treibt": 0.25},
+        {"form": "ausbruch", "ort": "kreis", "groesse": [0.14, 0.3], "zeit": [0, 0.6], "element": "feuer", "anzahl": 10, "weite": 0.3, "treibt": 0.15},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.18, 0.44], "zeit": [0.02, 1.6], "hoehe": 1, "anzahl": 24, "farbe": "staub", "weite": 1.0, "treibt": 0.35, "steigt": 0.35, "deckung": 0.75},
+        {"form": "rauch", "ort": "kreis", "groesse": [0.22, 0.45], "zeit": [0.25, 2.3], "hoehe": 1, "anzahl": 12, "farbe": "rauch", "weite": 0.8, "treibt": 0.25, "steigt": 2.0, "deckung": 0.7}
+      ],
+      "funken": {"glut": 50, "splitter": 30, "staub": 0, "tempo": 12, "groesse": 0.5}
+    }
   }
 }

@@ -6,7 +6,7 @@
 namespace game {
 
 /** The clear picture of a fight: what threatens the hero comes first, then the hero, then everything else. */
-constexpr float FOE_EFFECT_SHARE = 0.2f, HERO_EFFECT_SHARE = 0.8f, CLEAR_SMOKE_SHARE = 0.4f, DEATH_EFFECT_SHARE = 0.6f;
+constexpr float FOE_EFFECT_SHARE = 0.85f, FOE_SMOKE_SHARE = 0.55f, HERO_EFFECT_SHARE = 0.8f, CLEAR_SMOKE_SHARE = 0.4f, DEATH_EFFECT_SHARE = 0.6f;
 constexpr float CLEAR_COMFORTABLE_SPARKS = 110.0f;
 constexpr float FAINTEST_WARNING = 0.3f, WARNING_FADES_OVER = 7.0f;
 constexpr float CLOSE_TO_CAMERA = 3.4f, NEARER_THAN_HERO = 0.85f, VIEW_CORRIDOR = 0.8f, BESIDE_HERO = 1.0f, CLEAR_PLATE_METRES = 12.0f;

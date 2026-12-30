@@ -121,7 +121,7 @@ void usage() {
         "  --dump-shaders <verz.>    alle Shader bauen, Quelltexte nach <verz.> schreiben, beenden (tools/check.sh --static)\n"
         "  --profile                 Profiler-Overlay einblenden und Zeiten ausgeben\n"
         "  --bildzeiten <datei>      zu jedem Bild Zeiten und laufende Faehigkeit mitschreiben (mit --screenshot)\n"
-        "  --simulate <combat|dungeon|boss|town|gegner|abwurf|arena|arena-held|arena-titan>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
+        "  --simulate <combat|dungeon|boss|town|gegner|abwurf|arena|arena-held|arena-titan|arena-angriffe>  Kampfdemo / Instanz / Bosskampf / Angriff auf dem Marktplatz\n"
         "                            abwurf = der Held faellt ueber dem naechsten Abwurfpunkt vom Himmel\n"
         "                            gegner = Kampf gegen den mit --gegner genannten Gegner\n"
         "  --gegner <id|fraktion|all>  Gegner ansehen (assets/enemies/*.json, mit --camera), z. B. scrap_baron\n"
@@ -581,8 +581,8 @@ int main(int argc, char** argv) {
         if (args.titanOf != game::MapId::Count) game.chooseArenaTitan(args.titanOf);
         if (args.simulate == "arena-titan") game.summonTitan();
         game.showcase(args.showcase);
-        const bool enemyFight = args.simulate == "gegner";
-        if (!args.enemy.empty() && !(enemyFight ? game.startEnemyFight(args.enemy) : game.previewEnemies(args.enemy, args.enemyMotion, args.enemySeconds))) {
+        const bool enemyFight = args.simulate == "gegner", foeRehearsal = args.simulate == "arena-angriffe";
+        if (!args.enemy.empty() && !(enemyFight ? game.startEnemyFight(args.enemy) : foeRehearsal ? game.rehearseFoe(args.enemy) : game.previewEnemies(args.enemy, args.enemyMotion, args.enemySeconds))) {
             std::fprintf(stderr, "Unbekannter Gegner '%s' oder Animation '%s'\n", args.enemy.c_str(), args.enemyMotion.c_str());
             return 2;
         }

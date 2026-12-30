@@ -527,6 +527,7 @@ void Renderer::createTargets(int w, int h, int postW, int postH) {
     ssgiBlur_ = makeTarget(w / 2, h / 2, gl::R11F_G11F_B10F);
     resolved_ = makeTarget(w, h, gl::RGBA16F);
     sceneCopy_ = makeTarget(w, h, gl::RGBA16F);
+    airShift_ = makeTarget(w, h, gl::RG16F);
     for (int i = 0; i < 2; ++i) {
         taaHistory_[size_t(i)] = makeTarget(postW, postH, gl::RGBA16F);
         taaFbo_[size_t(i)] = std::make_unique<FrameTarget>();
@@ -576,6 +577,11 @@ void Renderer::createTargets(int w, int h, int postW, int postH) {
     sceneCopyFbo_ = std::make_unique<FrameTarget>();
     sceneCopyFbo_->attachColor(0, sceneCopy_);
     sceneCopyFbo_->setDrawBuffer(true);
+    effectFbo_ = std::make_unique<FrameTarget>();
+    effectFbo_->attachColor(0, resolved_);
+    effectFbo_->attachColor(1, airShift_);
+    effectFbo_->attachDepth(depth_);
+    effectFbo_->setDrawBuffers(2);
     lumFbo_ = std::make_unique<FrameTarget>();
     lumFbo_->attachColor(0, lum_);
     lumFbo_->setDrawBuffer(true);
@@ -1283,7 +1289,16 @@ Vec3 effectSortCenter(const EffectShape& e) {
 }
 }  // namespace
 
-void Renderer::drawEffects(const Camera& cam) {
+/** Lets the effects also note how far the hot air in front of a pixel bends the picture; the tonemap looks it up. */
+void Renderer::gatherAirShift(const FrameState& f) {
+    constexpr int SHIFT_SLOT = 1;
+    effectFbo_->bind(f.w, f.h);
+    effectFbo_->clearColor(SHIFT_SLOT, 0, 0, 0, 0);
+    gl::BlendFunci(SHIFT_SLOT, gl::ONE, gl::ONE);
+}
+
+void Renderer::drawEffects(const Camera& cam, const FrameState& f) {
+    airShifted_ = bendsAir() && !effects.empty();
     if (effects.empty()) return;
     effectOrder_.resize(effects.size());
     for (size_t i = 0; i < effects.size(); ++i) effectOrder_[i] = uint32_t(i);
@@ -1306,11 +1321,14 @@ void Renderer::drawEffects(const Camera& cam) {
     gl::VertexArrayVertexBuffer(effectVao_, 0, ring_->id(), gl::GLintptr(ring_->push(effectData_)), EFFECT_FLOATS * 4);
     gl::DepthMask(gl::FALSE_);
     effect_->use().setFloat("u_bendsAir", bendsAir() ? 1.0f : 0.0f);
-    if (bendsAir()) sceneCopy_.bind(4);
+    if (airShifted_) gatherAirShift(f);
     effectTakes_.bind(33);
     gl::BindVertexArray(effectVao_);
     gl::DrawArraysInstanced(gl::TRIANGLES, 0, shaders::EFFECT_VERTICES, gl::GLsizei(effects.size()));
     gpuStats.drawCalls++;
+    if (!airShifted_) return;
+    resolveFbo_->bind(f.w, f.h);
+    gl::BlendFunc(gl::ONE, gl::ONE_MINUS_SRC_ALPHA);
 }
 
 /** Only the nearest surface of the spirit glows, so its many layers of cloth and plate do not add up to a white blot. */
@@ -1348,9 +1366,10 @@ void Renderer::renderForward(const Camera& cam, const std::vector<Particle>& par
     const bool hasWater = !settings.studio && !settings.authoredScene;
     const bool hasGlass = !pbrGlassList_.commands.empty();
     const bool anyForward = hasWater || hasGlass || !markers.empty() || !effects.empty() || !particles.empty() || !spiritList_.cmds.empty() || !ownList_.cmds.empty();
+    airShifted_ = false;
     if (anyForward) {
         GpuScope g(timers_, "Wasser/Partikel");
-        if (hasWater || (bendsAir() && !effects.empty())) {
+        if (hasWater) {
             gl::BlitNamedFramebuffer(resolveFbo_->id(), sceneCopyFbo_->id(), 0, 0, f.w, f.h, 0, 0, f.w, f.h, gl::COLOR_BUFFER_BIT, gl::NEAREST);
             sceneCopy_.bind(4);
         }
@@ -1383,7 +1402,7 @@ void Renderer::renderForward(const Camera& cam, const std::vector<Particle>& par
             gl::Disable(gl::CULL_FACE);
             gl::Enable(gl::DEPTH_TEST);
         }
-        drawEffects(cam);
+        drawEffects(cam, f);
         if (!particles.empty()) {
             constexpr size_t PARTICLE_FLOATS = 12;
             particleData_.clear();
@@ -1521,6 +1540,8 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
     gbuf_.bind(4);
     uploadDrama(cam);
     flare_.bind(5);
+    airShift_.bind(6);
+    tonemap_->setFloat("u_airShifted", airShifted_ ? 1.0f : 0.0f);
     effectTakes_.bind(33);
     lensFrost_.bind(34);
     tonemap_->setFloat("u_flareShare", settings.lensFlareOn() ? 1.0f : 0.0f).setFloat("u_glassShare", elementalGlass.share).setInt("u_glassElement", int(elementalGlass.element)).setFloat("u_glassSeed", elementalGlass.seed);

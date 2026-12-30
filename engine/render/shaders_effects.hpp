@@ -148,10 +148,10 @@ flat in vec4 v_form;
 flat in vec3 v_side;
 flat in vec3 v_forward;
 flat in float v_length;
-layout(binding = 4) uniform sampler2D u_behind;
 uniform float u_bendsAir;
 layout(binding = 33) uniform sampler2DArray u_takes;
-out vec4 o_color;
+layout(location = 0) out vec4 o_color;
+layout(location = 1) out vec2 o_shift;
 float fxHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float fxNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -309,9 +309,11 @@ Lit burstOf(int element, vec2 c, float age, float seed) {
   vec2 upright = vec2(c.x * mirror, c.y) * 0.5 + 0.5, free = turned(c, seed * PI2) * 0.5 + 0.5;
   vec4 sparks = taken(TAKE_SPARKS, upright, age * 0.95);
   if (element == FIRE) {
-    vec4 fire = taken(TAKE_FIREBALL, upright, age);
+    vec4 fire = taken(TAKE_FIREBALL, upright, 0.07 + 0.93 * age);
     Lit smoke = cloudy(fire, vec3(0.085, 0.072, 0.066), mirror, 1.0);
-    smoke.light += furnace(pow(fire.b, 0.6)) * smoothstep(0.0, 0.16, fire.b) * 1.5;
+    float burning = smoothstep(0.0, 0.16, fire.b);
+    smoke.light += furnace(pow(fire.b, 0.6)) * burning * 1.5;
+    smoke.cover = max(smoke.cover, 0.9 * burning * smoothstep(0.0, 0.3, fire.a));
     return over(glowing(FIRE, sparks.b, 1.6), smoke);
   }
   if (element == STORM || element == TECH) {
@@ -320,10 +322,10 @@ Lit burstOf(int element, vec2 c, float age, float seed) {
   }
   if (element == WATER || element == BLOOD) return liquid(taken(TAKE_SPLASH, upright, age), element, mirror);
   vec4 puff = taken(TAKE_PUFF, upright, 0.06 + 0.94 * age), force = taken(TAKE_ENERGY, free, 0.26 + 0.74 * age);
-  if (element == STEAM) return cloudy(puff, vec3(0.80, 0.84, 0.88), mirror, 0.8);
+  if (element == STEAM) return cloudy(puff, vec3(0.74, 0.77, 0.80), mirror, 0.62 * (1.0 - 0.6 * smoothstep(0.35, 1.0, age)));
   if (element == WIND) return over(glowing(WIND, force.b, 0.8), cloudy(puff, vec3(0.70, 0.80, 0.80), mirror, 0.3));
   if (element == QUAKE) return over(glowing(QUAKE, sparks.b, 1.0), cloudy(puff, vec3(0.42, 0.33, 0.24), mirror, 1.0));
-  if (element == SHADOW) return over(glowing(SHADOW, force.b, 1.2), cloudy(puff, vec3(0.035, 0.022, 0.06), mirror, 0.95));
+  if (element == SHADOW) return over(glowing(SHADOW, force.b, 1.2), cloudy(puff, vec3(0.035, 0.022, 0.06), mirror, 0.78 * (1.0 - 0.5 * smoothstep(0.3, 0.9, age))));
   Lit light = over(glowing(element, sparks.b, 1.4), glowing(element, force.b, 1.25));
   return element == FROST ? over(light, cloudy(puff, vec3(0.70, 0.84, 0.96), mirror, 0.55)) : light;
 }
@@ -453,16 +455,14 @@ vec4 ovenGround(vec2 c, float size, float torn, float shown, float seed) {
   return vec4(light, 0.94) * mask * shown;
 }
 )"
-R"(/** Lays the light over what stands behind it, seen through hot, shivering air. `pixels` = how far it is pushed at 1080 lines. */
-vec4 overBentAir(vec4 lit, float pixels, vec2 c) {
-  vec2 screen = vec2(textureSize(u_behind, 0));
+R"(/** How far the picture is pushed by hot, shivering air. `pixels` = distance at 1080 lines. */
+vec2 airShift(float pixels, vec2 c) {
   vec2 shiver = vec2(fxNoise(v_world.xz * 3.1 + vec2(v_world.y * 2.3, -u_time * 3.0)), fxNoise(v_world.zx * 2.7 + vec2(u_time * 2.6, v_world.y * 3.3))) - 0.5;
   vec2 away = normalize(c + vec2(1e-3)) * 0.5 + shiver * 1.6;
-  vec3 seen = textureLod(u_behind, (gl_FragCoord.xy + away * pixels * screen.y / 1080.0 * clamp(9.0 / v_z, 0.35, 1.6)) / screen, 0.0).rgb;
-  float through = smoothstep(0.2, 1.4, pixels) * (1.0 - lit.a);
-  return vec4(lit.rgb + seen * through, lit.a + through);
+  return away * pixels * 0.5 * clamp(9.0 / v_z, 0.35, 1.2) / vec2(1920.0, 1080.0);
 }
 void main() {
+  o_shift = vec2(0.0);
   int kind = int(v_form.x + 0.5), element = int(v_form.z + 0.5) % CLOSED_RIBBON;
   float age = v_accentAge.w, seed = v_form.w;
   vec2 c = v_uv * 2.0 - 1.0;
@@ -535,20 +535,23 @@ void main() {
     body = (0.42 + 0.2 * crescent) * shown * within;
   } else if (kind == CRACK) {
     float grown = smoothstep(0.0, 0.1, age), fading = 1.0 - smoothstep(0.55, 1.0, age);
-    float bent = angle + (fxNoise(vec2(r * 4.5 + seed, floor(angle / PI2 * 11.0))) - 0.5) * 0.38 * r;
-    float rays = 11.0, ray = floor(bent / PI2 * rays), offAxis = (fract(bent / PI2 * rays) - 0.5) / rays * PI2 * r;
-    float reach = 0.55 + 0.45 * fxHash(vec2(ray, seed));
-    float width = 0.05 * (1.0 - r / reach) + 0.004;
-    float fork = (fract(bent / PI2 * rays * 2.0 + r * 2.2) - 0.5) / rays * PI2 * r * 0.5;
-    float gap = line(offAxis, width) * step(r, reach * grown) + line(fork, width * 0.45) * step(0.3, r) * step(r, reach * grown * 0.8) * 0.7;
-    float rim = line(offAxis, width + 0.02) * step(r, reach * grown);
+    float bent = angle + ((fxNoise(vec2(r * 4.5 + seed, floor(angle / PI2 * 9.0))) - 0.5) * 0.5 + (fxNoise(vec2(r * 19.0 + seed, floor(angle / PI2 * 9.0) + 31.0)) - 0.5) * 0.22) * r;
+    float rays = 9.0, ray = floor(bent / PI2 * rays), offAxis = (fract(bent / PI2 * rays) - 0.5) / rays * PI2 * r;
+    float reach = 0.45 + 0.55 * fxHash(vec2(ray, seed));
+    float width = (0.020 + 0.012 * fxNoise(c * 13.0 + seed)) * (1.0 - r / reach) + 0.002;
+    float shattered = smoothstep(0.62, 0.12, r + 0.35 * (fxNoise(c * 5.0 + seed * 3.0) - 0.5)) * step(r, grown);
+    vec2 broken = c * 6.5 + seed * 7.0 + 0.5 * vec2(fxNoise(c * 9.0), fxNoise(c * 9.0 + 17.0));
+    float plate = plateEdge(broken);
+    float seams = smoothstep(0.075 * shattered + 0.001, 0.0, plate) * shattered;
+    float gap = clamp(line(offAxis, width) * step(r, reach * grown) + seams, 0.0, 1.0);
+    float rim = max(line(offAxis, width + 0.016) * step(r, reach * grown), smoothstep(0.16 * shattered + 0.001, 0.0, plate) * shattered);
     float cooling = 1.0 - smoothstep(0.15, 0.8, age);
     vec2 deep = sunkenPoint(c, 0.5);
     float magma = smoothstep(0.3, 0.75, fxCloud(deep * 7.0 + vec2(seed, -u_time * 0.8)));
-    float crater = smoothstep(0.32, 0.0, r + 0.12 * fxNoise(c * 9.0 + seed));
-    core = (gap * (0.45 + 0.55 * magma) + crater * magma * 0.8) * cooling;
-    glow = (gap * 0.7 + (rim - gap) * 0.25 + crater * 0.6 + 0.25 * exp(-r * 4.0) * cooling) * fading;
-    body = clamp(rim * 1.3 + crater, 0.0, 1.2) * fading;
+    float crater = smoothstep(0.24, 0.0, r + 0.12 * fxNoise(c * 9.0 + seed));
+    core = (gap * (0.25 + 0.75 * magma) * smoothstep(0.95, 0.15, r) + crater * magma * 0.5) * cooling * cooling;
+    glow = (gap * 0.6 + (rim - gap) * 0.12 + crater * 0.3 + 0.18 * exp(-r * 4.0)) * cooling * fading;
+    body = clamp(rim * 1.3 + crater * 0.7 + 0.35 * shattered, 0.0, 1.2) * fading;
   } else if (kind == WAVE) {
     float spread = 1.0 - pow(1.0 - clamp(age, 0.0, 1.0), 3.0);
     float front = mix(0.12, 0.96, spread), fading = 1.0 - smoothstep(0.45, 1.0, age);
@@ -574,7 +577,7 @@ R"(  } else if (kind == DOME) {
     float contact = exp(-max(sceneDistance() - v_z, 0.0) * 5.5) * shown;
     core += contact * contact * 0.9;
     glow += contact * 0.55;
-    bend = rim * rim * shown * 5.0;
+    bend = rim * rim * shown * 2.5;
   } else if (kind == SLASH) {
     float along = v_form.z < 0.0 ? 1.0 - v_uv.x : v_uv.x;
     float head = 1.0 - pow(1.0 - clamp(age / 0.45, 0.0, 1.0), 2.0), tail = smoothstep(0.2, 1.0, age);
@@ -597,17 +600,15 @@ R"(  } else if (kind == DOME) {
   } else if (kind == BRUSH) {
     float along = v_form.z < 0.0 ? 1.0 - v_uv.x : v_uv.x;
     float head = 1.0 - pow(1.0 - clamp(age / 0.22, 0.0, 1.0), 2.0);
-    float drying = smoothstep(0.3, 1.0, age);
-    float bristle = fxNoise(vec2(v_uv.y * 26.0 + seed * 5.0, along * 2.2 + seed)) * 0.6 + fxNoise(vec2(v_uv.y * 61.0 + seed, along * 5.0)) * 0.4;
-    float wet = 1.0 - along * 0.35 - 0.5 * abs(v_uv.y * 1.5 - 1.0);
-    float laid = smoothstep(-0.03, 0.05, bristle * 0.55 + wet - 0.42 - drying * 1.35);
-    float seen = laid * (1.0 - smoothstep(head - 0.02, head + 0.005, along));
-    float rim = smoothstep(0.8, 0.86, v_uv.y) * (1.0 - smoothstep(0.93, 0.96, v_uv.y));
-    float paint = smoothstep(0.16, 0.24, v_uv.y) * (1.0 - smoothstep(0.96, 0.985, v_uv.y));
-    float blaze = paint * smoothstep(0.2, 0.8, bristle + 0.35 * v_uv.y) * pow(v_uv.y, 1.5);
-    core = (rim * 0.8 + 0.3 * blaze * step(0.72, bristle)) * seen;
-    glow = blaze * seen;
-    body = (blaze * 0.3 + rim * 0.3) * seen;
+    float metres = along * abs(v_form.z) * 1.4, across = v_uv.y;
+    vec4 torn = looped(TAKE_WISPS, vec2(metres * 0.32 - u_time * 0.5 + seed, across * 0.62 + 0.1), u_time * 0.35 + seed);
+    vec4 fine = looped(TAKE_WISPS, vec2(metres * 0.7 - u_time * 0.8 + seed * 3.0, 0.9 - across * 0.55), u_time * 0.5 + seed + 0.4);
+    float gone = smoothstep(0.25, 1.0, age);
+    float seen = (1.0 - smoothstep(head - 0.03, head + 0.005, along)) * smoothstep(0.0, 0.3, along) * smoothstep(gone * 1.1 - 0.35, gone * 1.1, along + 0.25 * torn.b);
+    float edge = exp(-pow((across - 0.93) * 24.0, 2.0)), sheet = pow(across, 2.6) * (1.0 - smoothstep(0.94, 1.0, across));
+    core = (edge * (0.7 + 0.6 * fine.b) + sheet * (0.55 * torn.b + 0.35 * fine.b)) * seen;
+    glow = sheet * (0.25 + 0.75 * torn.b) * seen;
+    body = (sheet * 0.18 + edge * 0.25) * seen;
   } else if (kind == PILLAR) {
     float shown = smoothstep(0.0, 0.1, age - v_uv.y * 0.12) * (1.0 - smoothstep(0.55, 1.0, age));
     vec4 climbing = looped(TAKE_WISPS, vec2(v_uv.y * 0.55 - u_time * 0.55 + seed * 3.0, c.x * 0.42 + 0.5), u_time * 0.25 + seed);
@@ -769,7 +770,7 @@ R"(  } else if (kind == DOME) {
   bend *= u_bendsAir * opacity;
   if (max(max(cover, glow) * opacity, bend * 0.05) < 0.004) discard;
   o_color = vec4(light * opacity, cover * opacity);
-  if (bend > 0.2) o_color = overBentAir(o_color, bend, c);
+  o_shift = airShift(bend, c);
 }
 )";
 

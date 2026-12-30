@@ -531,10 +531,10 @@ private:
     int width_ = 0, height_ = 0, postWidth_ = 0, postHeight_ = 0;
     int shadowSize_ = 0, activeCascades_ = 0, hizLevels_ = 1;
     bool aoCleared_ = false;
-    GpuTexture direct_, ambient_, gbuf_, velocity_, depth_, depthCopy_, hiz_, ao_, aoBlur_, ssgi_, ssgiBlur_, resolved_, sceneCopy_, lum_, exposure_, lens_, flare_, ldr_;
+    GpuTexture direct_, ambient_, gbuf_, velocity_, depth_, depthCopy_, hiz_, ao_, aoBlur_, ssgi_, ssgiBlur_, resolved_, sceneCopy_, airShift_, lum_, exposure_, lens_, flare_, ldr_;
     std::array<GpuTexture, 2> taaHistory_;
     std::vector<GpuTexture> bloom_;
-    std::unique_ptr<FrameTarget> mainFbo_, depthCopyFbo_, aoFbo_, aoBlurFbo_, ssgiFbo_, ssgiBlurFbo_, resolveFbo_, sceneCopyFbo_, lumFbo_, lensFbo_, flareFbo_, ldrFbo_;
+    std::unique_ptr<FrameTarget> mainFbo_, depthCopyFbo_, aoFbo_, aoBlurFbo_, ssgiFbo_, ssgiBlurFbo_, resolveFbo_, sceneCopyFbo_, effectFbo_, lumFbo_, lensFbo_, flareFbo_, ldrFbo_;
     std::array<std::unique_ptr<FrameTarget>, 2> taaFbo_;
     std::vector<std::unique_ptr<FrameTarget>> bloomFbo_;
     Mat4 prevViewProj_;
@@ -548,7 +548,9 @@ private:
     gl::GLuint effectVao_ = 0;
     std::vector<float> effectData_;
     std::vector<uint32_t> effectOrder_;
-    void drawEffects(const Camera& cam);
+    bool airShifted_ = false;
+    void drawEffects(const Camera& cam, const FrameState& f);
+    void gatherAirShift(const FrameState& f);
     std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, hizCopy_, hizDown_, ssgi_s_, ssgiBlur_s_, ssr_, taa_, dof_, skinScatter_, luminance_, exposureCs_, prefilter_, down_, up_, lensFlare_, tonemap_, fxaa_, water_,
         particle_, vegMain_, vegShadow_, dynMain_, dynShadow_, spirit_, veiled_;
     // per-frame scratch, kept to avoid reallocating every frame

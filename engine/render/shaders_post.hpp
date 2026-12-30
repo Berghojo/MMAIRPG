@@ -1267,6 +1267,8 @@ layout(binding = 0) uniform sampler2D u_hdr;
 layout(binding = 1) uniform sampler2D u_bloom;
 layout(binding = 2) uniform sampler2D u_exposure;
 layout(binding = 3) uniform sampler2D u_depth;
+layout(binding = 6) uniform sampler2D u_airShift;
+uniform float u_airShifted;
 uniform vec3 u_mood;
 uniform float u_blowDarkness;
 uniform vec3 u_blowAt;
@@ -1500,7 +1502,10 @@ void main() {
   float ca = u_weather.w > 0.5 ? 0.0 : dot(rad, rad) * 0.0022;
   Glass glass = Glass(vec2(0.0), vec3(0.0), vec3(0.0), 0.0);
   if (u_glassShare > 0.01) glass = glassOf(u_glassElement, u_glassShare, u_viewport.x * u_viewport.w);
-  vec2 seen = v_uv + glass.bend;
+  const float MOST_AIR_SHIFT = 0.012;
+  vec2 shift = u_airShifted > 0.5 ? texture(u_airShift, v_uv).rg : vec2(0.0);
+  shift *= min(1.0, MOST_AIR_SHIFT / max(length(shift), 1e-5));
+  vec2 seen = v_uv + glass.bend + shift;
   ca += min(dot(glass.bend, glass.bend) * 6.0, 0.004);
   vec3 hdr;
   if (ca > 0.00015) {
@@ -1512,7 +1517,7 @@ void main() {
   }
   if (u_rush > 0.01) hdr = rushBlur(hdr, exposure);
   float ink = 0.0;
-  if (style.painterly > 0.0 || style.outline > 0.0 || style.silhouetteGlow > 0.0) hdr = stylise(hdr, px, hi, exposure, ink);
+  if (style.painterly > 0.0 || style.outline > 0.0 || style.silhouetteGlow > 0.0) hdr = stylise(hdr, clamp(px + ivec2(shift * vec2(hi)), ivec2(0), hi), hi, exposure, ink);
   if (style.shafts > 0.0) hdr += sunShafts(hi) * exposure;
   if (u_flareShare > 0.0) bloom += texture(u_flare, v_uv).rgb * u_flareShare;
   hdr = (hdr + bloom) * u_mood;

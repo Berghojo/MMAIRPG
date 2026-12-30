@@ -1910,6 +1910,7 @@ void Game::update(float dt) {
     }
     doors_.update(dt);
     updateDistricts(dt);
+    continueFoeRehearsal(dt);
     sim_->update(dt, pin);
     updateStreetGoods(dt);
     updateArena(dt);
@@ -2619,6 +2620,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         ++charStats_.perLod[size_t(fx.lod)];
         charStats_.nearestPixels = std::max(charStats_.nearestPixels, pixels);
         charStats_.triangles += enemyView_.draw(a, bodyDef(a.enemy.def), anim, pose, root, fx.lod, fx.hitFlash, heatShown(a), iceShown(a), *renderer_);
+        watchFoeHands(a);
         if (ownDeath) watchFoeDeath(a, bodyDef(a.enemy.def), anim.scale, anim.actionTime, fx);
         return;
     }

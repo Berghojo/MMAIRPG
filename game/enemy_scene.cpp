@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "game/content/clear_view.hpp"
 #include "game/content/companion_bodies.hpp"
 #include "game/game.hpp"
 #include "game/sim/skill_anim.hpp"
@@ -111,6 +112,12 @@ void Game::addEnemies() {
         m.color = poolColour(pool) * std::max(fade, 0.0f);
         m.progress = 1.0f;
         markDanger(m);
+        if (length(pool.pos - camera_.eye) > EFFECT_METRES || size_t(pool.faction) >= foeStage_.looks.size()) continue;
+        const TitanLook& look = foeStage_.looks[size_t(pool.faction)];
+        const MissileLook matter = pool.theme >= 0 ? MissileLook{Element::Nature, poolColour(pool), poolColour(pool)} : MissileLook{look.element, look.main, look.ember};
+        const size_t first = renderer_->effects.size();
+        appendPoolSurface(pool.pos, m.radius, std::max(fade, 0.0f), sim_->player().anim.time, matter, renderer_->effects);
+        for (size_t i = first; i < renderer_->effects.size(); ++i) renderer_->effects[i].alpha *= effectShareBefore(renderer_->effects[i].pos, camera_.eye, sim_->player().anim.pos);
     }
 }
 
@@ -309,6 +316,38 @@ bool Game::visitPatrol() {
     sim_->player().anim.pos = camFocus_ = behind;
     camYaw_ = std::atan2(-toward.x, -toward.y);
     return true;
+}
+
+bool Game::rehearseFoe(const std::string& id) {
+    constexpr float AHEAD = 5.0f;
+    foeRehearsal_ = {};
+    foeRehearsal_.def = enemyCatalog().enemyIndex(id);
+    if (foeRehearsal_.def < 0 || !enterArena(arenaTitan(), 1)) return false;
+    const CharacterState& hero = sim_->player().anim;
+    foeRehearsal_.hero = hero.pos;
+    foeRehearsal_.stand = hero.pos + Vec3{std::sin(hero.yaw), 0, std::cos(hero.yaw)} * AHEAD;
+    sim_->keepHeroUnharmed(true);
+    sim_->spawnEnemy(foeRehearsal_.def, {foeRehearsal_.stand.x, foeRehearsal_.stand.z});
+    foeRehearsal_.foe = sim_->actors().back().id;
+    sim_->find(foeRehearsal_.foe)->enemy.presented = true;
+    foeRehearsal_.clock = FOE_REHEARSAL_SECONDS;
+    return true;
+}
+
+void Game::continueFoeRehearsal(float dt) {
+    Actor* foe = foeRehearsal_.def >= 0 ? sim_->find(foeRehearsal_.foe) : nullptr;
+    if (!foe) return;
+    foeRehearsal_.clock -= dt;
+    if (foe->enemy.ability < 0 && foe->enemy.forced < 0) foe->attackCooldown = FOE_REHEARSAL_SECONDS;
+    if (foeRehearsal_.clock > 0) return;
+    foeRehearsal_.clock = FOE_REHEARSAL_SECONDS;
+    const EnemyDef& def = enemyCatalog().enemies[size_t(foeRehearsal_.def)];
+    const int ability = foeRehearsal_.next++ % int(def.abilities.size());
+    foe->hp = foe->maxHp, foe->anim.pos = foeRehearsal_.stand;
+    foe->attackCooldown = 0, foe->enemy.presented = true;
+    sim_->player().anim.pos = foeRehearsal_.hero;
+    sim_->commandEnemy(foe->id, ability);
+    std::printf("Angriff: %s %s\n", def.id.c_str(), def.abilities[size_t(ability)].id.c_str());
 }
 
 bool Game::startEnemyFight(const std::string& id) {

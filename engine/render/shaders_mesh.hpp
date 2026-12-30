@@ -1029,11 +1029,13 @@ const int AFTERIMAGE = 12;
 void paintAfterimage(vec3 N) {
   vec3 toEye = normalize(u_camPos.xyz - v_world);
   float outline = pow(1.0 - clamp(abs(dot(N, toEye)), 0.0, 1.0), 1.5);
-  float edge = smoothstep(0.2, 0.55, outline);
-  float bristle = 0.5 + 0.35 * th_noised(vec2(v_world.y * 3.0, (v_world.x + v_world.z) * 22.0)).x + 0.15 * th_noised(v_world.xz * 60.0 + v_world.y * 9.0).x;
-  if (bristle > v_material.y * mix(0.85, 1.7, edge)) discard;
+  float edge = smoothstep(0.35, 0.8, outline), dark = 1.0 - smoothstep(0.25, 0.5, max(v_albedoRough.r, max(v_albedoRough.g, v_albedoRough.b)));
+  float drift = 0.5 + 0.5 * th_noised(vec2(v_world.y * 2.2 - u_time * 1.3, (v_world.x + v_world.z) * 5.0)).x;
+  float cover = v_material.y * mix(mix(0.05, 0.62, dark), mix(0.6, 0.95, dark), edge) * mix(1.0, 0.35 + drift, 0.7 * (1.0 - edge));
+  const float TOO_THIN = 0.14;
+  if (ign(gl_FragCoord.xy) > (cover - TOO_THIN) / (1.0 - TOO_THIN)) discard;
   vec3 ink = v_albedoRough.rgb * v_albedoRough.rgb;
-  o_direct = vec4(mix(ink * 0.7, v_albedoRough.rgb * 2.6, edge), 1.0);
+  o_direct = vec4(mix(ink * 0.7, v_albedoRough.rgb * 1.7, edge), 1.0);
   o_ambient = vec4(0.0, 0.0, 0.0, 1.0);
   o_gbuf = vec4(N, 1.0);
   o_vel = vec2(0.0);

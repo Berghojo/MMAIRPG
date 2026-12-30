@@ -100,6 +100,7 @@ constexpr GLenum DEBUG_OUTPUT = 0x92E0, DEBUG_OUTPUT_SYNCHRONOUS = 0x8242, DEBUG
     X(void, Enable, (GLenum cap))                                                                                            \
     X(void, Disable, (GLenum cap))                                                                                           \
     X(void, BlendFunc, (GLenum s, GLenum d))                                                                                 \
+    X(void, BlendFunci, (GLuint slot, GLenum s, GLenum d))                                                                   \
     X(void, BlendFuncSeparate, (GLenum sRgb, GLenum dRgb, GLenum sA, GLenum dA))                                             \
     X(void, ColorMask, (GLboolean r, GLboolean g, GLboolean b, GLboolean a))                                                 \
     X(void, DepthFunc, (GLenum f))                                                                                           \
