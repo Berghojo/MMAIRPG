@@ -74,6 +74,9 @@ ctest --test-dir build --output-on-failure
 Benötigt eine GPU mit **OpenGL 4.5** (Windows/Linux; macOS unterstützt nur 4.1). Getestet mit GCC 13 und
 Clang unter Linux (warnungsfrei mit `-Wall -Wextra -Wpedantic -Wshadow`), MSVC ungetestet.
 
+**Ruhiges Kampfbild:** Nur Titanen lassen die Kamera wackeln. Der eigene Held traegt einen hellen Rand, der auch durch Gegner und Waende zu sehen ist; in Haeusern bleibt
+die Kamera auf Abstand und die Wand oeffnet sich rund um ihn. Hinter einem Titanen liegt eine Schneise aus Schutt, ueber die man einfach laufen kann.
+
 **Steuerung (Action-Kamera):** Klick ins Spiel fängt die Maus, die Maus dreht die Kamera (Esc gibt sie frei) ·
 Fadenkreuz in der Bildmitte · WASD laufen · Shift sprinten · **rechte Maustaste halten: Ziel aufschalten** (der Gegner
 am nächsten zum Fadenkreuz; loslassen = freie Kamera) · Pfeiltasten links/rechts drehen · Mausrad Zoom (bis 30 m, im Titanenkampf bis 45 m) ·

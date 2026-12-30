@@ -45,40 +45,39 @@ TEST("Kampfwucht: nur die eigenen Taten uebersteigern das Bild") {
     CHECK(!dramaCueOf(dodge, hero));
 }
 
-TEST("Kampfwucht: Einschlagbilder sind kurz und blitzen nie oefter als dreimal je Sekunde") {
+TEST("Kampfwucht: betonte Treffer folgen nicht dicht aufeinander und zeichnen nichts ins Bild") {
     BattleDrama drama;
-    int opened = 0, shown = 0;
+    int accented = 0;
     for (int frame = 0; frame < 600; ++frame) {
-        opened += drama.strike(DramaCue::Critical, {}, {1, 1, 1}) ? 1 : 0;
+        accented += drama.strike(DramaCue::Critical) ? 1 : 0;
         drama.advance(FRAME, 0, {});
-        shown += drama.picture().impact != ImpactFrame::None ? 1 : 0;
+        CHECK(!drama.picture().any());
     }
-    CHECK(opened >= 11 && opened <= 13);
-    CHECK(shown <= opened * 5);
-    CHECK(shown >= opened * 3);
+    CHECK(accented >= 11 && accented <= 13);
 }
 
-TEST("Kampfwucht: auch bei langsamem Bildlauf erscheint jedes Einschlagbild") {
-    BattleDrama drama;
-    CHECK(drama.strike(DramaCue::Finisher, {}, {1, 1, 1}));
-    drama.advance(0.2f, 0, {});
-    CHECK(drama.picture().impact == ImpactFrame::Paper);
-    drama.advance(0.2f, 0, {});
-    CHECK(drama.picture().impact == ImpactFrame::None);
-}
-
-TEST("Kampfwucht: ruhig zeigt keine Blitze, aus zeigt nichts") {
+TEST("Kampfwucht: ruhig betont nichts, aus zeigt nichts") {
     BattleDrama calm, off;
     calm.choose(DramaLevel::Calm);
     off.choose(DramaLevel::Off);
-    CHECK(!calm.strike(DramaCue::Parry, {}, {1, 1, 1}));
-    CHECK(!off.strike(DramaCue::Parry, {}, {1, 1, 1}));
+    CHECK(!calm.strike(DramaCue::Parry));
+    CHECK(!off.strike(DramaCue::Parry));
     calm.advance(FRAME, 1, {});
     off.advance(FRAME, 1, {});
-    CHECK(calm.picture().impact == ImpactFrame::None);
     CHECK(calm.picture().streaks > 0 && calm.picture().streaks < 0.5f);
     CHECK_EQ(calm.picture().blur, 0.0f);
     CHECK(!off.picture().any());
+}
+
+TEST("Kampfsicht: im Gedraenge weicht die Kamera zurueck, Effekte vor dem Helden werden durchsichtig") {
+    CHECK_EQ(roomForTheCrowd(2), 0.0f);
+    CHECK(roomForTheCrowd(12) > 1.0f && roomForTheCrowd(12) == roomForTheCrowd(30));
+    const Vec3 eye{0, 1.1f, -4}, hero{0, 0, 0};
+    CHECK(effectShareBefore({0, 1.1f, -2}, eye, hero) < 0.4f);
+    CHECK_EQ(effectShareBefore({3, 1.1f, -2}, eye, hero), 1.0f);
+    CHECK_EQ(effectShareBefore({0, 1.1f, 0}, eye, hero), 1.0f);
+    CHECK_EQ(effectShareBefore({0, 1.1f, 5}, eye, hero), 1.0f);
+    CHECK_EQ(effectShareBefore({0, 1.1f, -6}, eye, hero), 1.0f);
 }
 
 TEST("Kampfwucht: Tempolinien vergehen nach dem Sprint") {

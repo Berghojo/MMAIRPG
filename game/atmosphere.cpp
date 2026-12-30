@@ -14,8 +14,6 @@ constexpr Vec3 RAIN_LIGHT{0.86f, 0.93f, 1.03f}, FOG_LIGHT{0.95f, 0.98f, 1.02f};
 
 constexpr float DUST_METRES = 42.0f, DUST_SPEED = 1.6f, DUST_PER_SECOND = 2.6f;
 constexpr size_t MOST_SPARKS = 900;
-constexpr float RUMBLE_METRES = 48.0f, RUMBLE_FULL_TREAD = 18.0f, RUMBLE_SHAKE = 0.30f;
-constexpr int FEWEST_RUMBLING = 8;
 
 constexpr size_t MOST_SCORCHES = 20;
 constexpr float SAME_BLOW_SECONDS = 3.0f;
@@ -127,15 +125,10 @@ void Game::kickUpDust(const Actor& a, float dt) {
 }
 
 void Game::stirGround(float dt) {
-    float tread = 0;
-    int running = 0;
     for (const Actor& a : sim_->actors()) {
         if (a.faction != Faction::Hostile || !a.alive() || a.colossal != NOT_COLOSSAL) continue;
-        const float distance = length(a.anim.pos - camera_.eye);
-        if (distance < DUST_METRES) kickUpDust(a, dt);
-        if (distance < RUMBLE_METRES && length(a.anim.velocity) > DUST_SPEED && !a.anim.airborne) ++running, tread += 1.0f - distance / RUMBLE_METRES;
+        if (length(a.anim.pos - camera_.eye) < DUST_METRES) kickUpDust(a, dt);
     }
-    if (running >= FEWEST_RUMBLING) shake_ = std::max(shake_, RUMBLE_SHAKE * std::min(1.0f, tread / RUMBLE_FULL_TREAD));
 }
 
 void Game::collectChimneys() {

@@ -91,7 +91,7 @@ void Game::landWeightyBlows(const Actor& hero) {
     if (!struck || weight == ImpactWeight::Quick) return;
     const float freeze = blowStyle(weight).freeze;
     impactShow_.land(weight);
-    drama_.strike(DramaCue::Finisher, at, inkOf(hero));
+    drama_.strike(DramaCue::Finisher);
     hitStop(hero.id, freeze);
     for (const CombatEvent& e : shownSim().events())
         if (e.attacker == hero.id && (e.type == CombatEvent::Hit || e.type == CombatEvent::Kill)) hitStop(e.target, freeze);

@@ -30,6 +30,7 @@ constexpr float COLLAPSE_PUFFS_PER_SECOND = 150.0f;
 constexpr int PIECES_PER_COLLAPSE = 9;
 constexpr size_t MOST_FALLING_PIECES = 180, MOST_SPARKS = 2600;
 constexpr float PIECE_GRAVITY = 11.0f, PIECE_SINK = 2.0f;
+constexpr const char* RUBBLE_DRESS = "env/kit/any/prop_wreck_stone";
 constexpr float LEAN_WHILE_STANDING = 3.6f, LEAN_AS_STUMP = 1.2f, STUMP = 0.7f, RUIN_RESERVE_METRES = 0.01f;
 constexpr float REBUILT_ROUGHNESS = 0.12f, SCAFFOLD_STOREY = 3.6f, SCAFFOLD_AHEAD = 2.0f;
 constexpr float BREACH_MARGIN = 1.25f, FOOTPRINT_MARGIN = 1.1f;
@@ -116,13 +117,18 @@ void Game::restoreEvents() {
     if (save_.active() && parseJson(save_.data().events, stored)) sim_->readEvents(stored);
 }
 
+/** The first call on a map also plans the rubble of its titan, which takes a moment: it belongs into loading. */
+void Game::followBuildings() {
+    if (!districts_ || proving_ || !authoredMap_.loaded || !sectors_.outdated(*districts_, map_.id) || !renderer_->bounceField().release()) return;
+    sectors_.refresh(authoredMap_.collision, authoredMap_.scene, *districts_, map_.id, map_.spawnY);
+    for (const Vec2 place : sectors_.changed()) renderer_->bounceField().forgetAround(place, LIGHT_CHANGES_WITHIN);
+    if (sectors_.freshRubble()) sim_->climbOnto(*sectors_.freshRubble());
+}
+
 void Game::updateDistricts(float dt) {
     if (!districts_) return;
     districts_->advance(dt);
-    if (!proving_ && authoredMap_.loaded && sectors_.outdated(*districts_, map_.id) && renderer_->bounceField().release()) {
-        sectors_.refresh(authoredMap_.collision, authoredMap_.scene, *districts_, map_.id, map_.spawnY);
-        for (const Vec2 place : sectors_.changed()) renderer_->bounceField().forgetAround(place, LIGHT_CHANGES_WITHIN);
-    }
+    followBuildings();
     if (sim_->districtReward() && (!rewardShown_ || rewardAge_ < 0)) {
         rewardShown_ = sim_->districtReward();
         rewardAge_ = 0;
@@ -249,7 +255,7 @@ void Game::prepareDistrictModels(const DistrictDef& def) {
     breaches_.clear();
     breachedBody_ = 0;
     for (const char* piece : FALLING_MODELS) load(modelPath(piece));
-    for (const char* torn : {"structures/titan_breach", "structures/house_rubble_wall", "structures/house_rubble_roof"}) load(modelPath(torn));
+    for (const char* torn : {"structures/titan_breach", "structures/house_rubble_wall", "structures/house_rubble_roof", RUBBLE_DRESS}) load(modelPath(torn));
     for (const StructureDef& s : def.structures) {
         for (int v = Intact; v <= Frame && !s.house(); ++v) load(structurePath(s.model, Variant(v)));
         for (const auto* pieces : {&s.rubble, &s.scaffold})
@@ -265,6 +271,28 @@ void Game::prepareDistrictModels(const DistrictDef& def) {
         for (const PhaseDressing& d : phase.dressing) load(modelPath(d.model));
     pbrBank_.stock(models, *meshes_, renderer_->pbrMaterials());
     if (meshes_->generation() != generation) renderer_->rebindMeshPool();
+}
+
+std::string swathName(MapId map, size_t piece) { return "schneise/" + std::to_string(int(map)) + "/" + std::to_string(piece); }
+
+void Game::stockSwath(const DistrictDef& def) {
+    if (sectors_.swath().empty() || pbrBank_.find(swathName(def.map, 0))) return;
+    const uint32_t generation = meshes_->generation();
+    for (size_t i = 0; i < sectors_.swath().size(); ++i) pbrBank_.addShape(swathName(def.map, i), sectors_.swath()[i].mesh, modelPath(RUBBLE_DRESS), "dirt", *meshes_);
+    meshes_->upload();
+    if (meshes_->generation() != generation) renderer_->rebindMeshPool();
+}
+
+void Game::submitSwath(const DistrictDef& def) {
+    if (proving_ || portraysTitan() || sectors_.swath().empty()) return;
+    stockSwath(def);
+    for (size_t i = 0; i < sectors_.swath().size(); ++i) {
+        if (!sectors_.lies(i)) continue;
+        const SwathPiece& piece = sectors_.swath()[i];
+        submitModel(swathName(def.map, i), Mat4::translate(piece.middle), 1.0f);
+        if (length(piece.middle - camera_.eye) > RUBBLE_DRAW_METRES) continue;
+        for (const SwathPiece::Heap& heap : piece.heaps) submitModel(modelPath(heap.roof ? "structures/house_rubble_roof" : "structures/house_rubble_wall"), heap.at, heap.yaw, heap.scale);
+    }
 }
 
 void Game::throwPieces(const StructureDef& house, float level) {
@@ -284,6 +312,11 @@ void Game::throwPieces(const StructureDef& house, float level) {
     }
 }
 
+/** Only a titan shakes the camera; what falls without one falls quietly. */
+void Game::tremble(float force) {
+    if (sim_->colossus().body != 0) shake_ = std::min(1.0f, shake_ + force);
+}
+
 void Game::updateFallingPieces(float dt) {
     for (FallingPiece& p : fallingPieces_) {
         p.age += dt;
@@ -294,7 +327,7 @@ void Game::updateFallingPieces(float dt) {
             if (p.pos.y <= p.floor && p.vel.y < 0) {
                 p.rests = true;
                 p.pos.y = p.floor;
-                shake_ = std::min(1.0f, shake_ + 0.12f * p.heft * std::max(0.0f, 1.0f - length(p.pos - camera_.eye) / DUST_METRES));
+                tremble(0.12f * p.heft * std::max(0.0f, 1.0f - length(p.pos - camera_.eye) / DUST_METRES));
                 for (int k = 0; k < 5 && p.heft >= 1 && sparks_.size() < MOST_SPARKS; ++k)
                     sparks_.push_back({p.pos + Vec3{float(fx_.range(-1, 1)), 0.4f, float(fx_.range(-1, 1))}, Vec3{float(fx_.range(-2, 2)), float(fx_.range(0.5, 1.6)), float(fx_.range(-2, 2))},
                                        float(fx_.range(1.2, 2.4)), 0, float(fx_.range(0.7, 1.4)), {0.44f, 0.40f, 0.35f}, false, 0.1f});
@@ -322,7 +355,7 @@ void Game::collapse(const StructureDef& house, ShownHouse& shown, float target, 
     }
     shown.speed += FALL_ACCELERATION * dt;
     shown.level = std::max(target, shown.level - shown.speed * dt);
-    shake_ = std::min(1.0f, shake_ + dt * 1.6f * std::max(0.0f, 1.0f - distance / COLLAPSE_SHAKE_METRES));
+    tremble(dt * 1.6f * std::max(0.0f, 1.0f - distance / COLLAPSE_SHAKE_METRES));
     const Quat turn = Quat::axisAngle({0, 1, 0}, house.yaw);
     const int puffs = distance < COLLAPSE_METRES ? int(COLLAPSE_PUFFS_PER_SECOND * std::min(dt, 0.1f) + float(fx_.range(0, 1))) : 0;
     for (int i = 0; i < puffs && sparks_.size() < MOST_SPARKS; ++i) {
@@ -417,7 +450,7 @@ void Game::crumble(const StructureDef& def, float floor, StructureState now) {
         sparks_.push_back({at + Vec3{0, float(fx_.range(0.8, 3.0)), 0}, Vec3{std::sin(angle) * 3.4f, float(fx_.range(1.5, 5.0)), std::cos(angle) * 3.4f},
                            float(fx_.range(0.7, 1.3)), 0, float(fx_.range(0.06, 0.16)), {0.34f, 0.31f, 0.27f}, false, 9.0f});
     }
-    shake_ = std::min(1.0f, shake_ + 0.7f * force * (1.0f - distance / DUST_METRES));
+    tremble(0.7f * force * (1.0f - distance / DUST_METRES));
 }
 
 void Game::submitSetPieces(const DistrictDef& def, float dt) {
@@ -453,6 +486,7 @@ void Game::submitDistrict(float dt) {
     if (status.phase != DistrictPhase::Encounter && status.phase != DistrictPhase::Aftermath) breaches_.clear(), breachedBody_ = 0;
     if (portraysTitan()) breaches_.clear();
     for (const Breach& b : breaches_) submitModel(modelPath(b.model), {b.at.x, sim_->floorAt(b.at), b.at.y}, b.at.x, b.size);
+    submitSwath(*def);
     updateFallingPieces(dt);
     submitColossus(*def, dt);
 }
@@ -473,7 +507,7 @@ void Game::tendFootfalls(const ColossalDef& c, const ColossalFight& fight) {
         breaches_.push_back({foot.at, c.legs.foot * FOOTPRINT_MARGIN});
         const Vec3 at{foot.at.x, foot.floor, foot.at.y};
         const float distance = length(at - camera_.eye);
-        shake_ = std::min(1.0f, shake_ + FOOTFALL_SHAKE * std::max(0.0f, 1.0f - distance / FOOTFALL_METRES));
+        tremble(FOOTFALL_SHAKE * std::max(0.0f, 1.0f - distance / FOOTFALL_METRES));
         playTitan(Sfx::TitanStep, at, 0.9f, 1.0f);
         for (int k = 0; k < FOOTFALL_PUFFS && distance < FOOTFALL_DUST_METRES && sparks_.size() < MOST_SPARKS; ++k) {
             const float angle = 2 * PI * (float(k) + float(fx_.range(0, 1))) / float(FOOTFALL_PUFFS);

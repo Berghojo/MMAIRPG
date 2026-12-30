@@ -331,6 +331,19 @@ const UploadedGlb* PbrAssetBank::findOrLoad(const std::string& relPath, MeshPool
     return g;
 }
 
+void PbrAssetBank::addShape(const std::string& name, const MeshData& mesh, const std::string& dressedLike, const std::string& material, MeshPool& pool) {
+    const UploadedGlb* model = find(dressedLike);
+    if (!model || model->parts.empty() || glbs_.contains(name)) return;
+    const auto dressed = std::find_if(model->parts.begin(), model->parts.end(), [&](const UploadedSubmesh& part) { return part.material.name == material; });
+    UploadedSubmesh sub;
+    sub.materialId = (dressed == model->parts.end() ? model->parts.front() : *dressed).materialId;
+    sub.mesh = pool.add(mesh);
+    UploadedGlb shape;
+    shape.parts.push_back(std::move(sub));
+    order_.push_back(name);
+    glbs_.emplace(name, std::move(shape));
+}
+
 const Skeleton& PbrAssetBank::skeleton() const { return extendedHumanoidSkeleton(); }
 
 const std::vector<Mat4>& PbrAssetBank::inverseBind() const {

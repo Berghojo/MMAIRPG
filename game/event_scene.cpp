@@ -218,6 +218,8 @@ void Game::stockStage() {
     if (foeStage_.looks.empty()) loadFoeLooks();
     if (const DistrictDef* def = districts_ ? districts_->def(map_.id) : nullptr) {
         prepareDistrictModels(*def);
+        followBuildings();
+        stockSwath(*def);
         prepareTitanLook(def->colossus);
     }
 }

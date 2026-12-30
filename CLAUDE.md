@@ -344,8 +344,7 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   `combat_net.*` = authoritative server, predicting client, simulated link (no sockets). `predictPlayer` must not deal damage or spawn anything.
 - Weighty blows: a marker's `"weight"` (`finisher`, `ultimate`; default quick) in `assets/abilities/*.json` marks the blow an ability builds up to (so far Finsternistanz and Sichelschlag). `game/sim/impact_show.hpp` is the pure, tested
   course (darkness and quiet before, picture freeze after), `game/impact_view.cpp` carries it out for the own hero, `gatherDarkness` (TONEMAP_FS) draws it, `Mixer::setSilence` hushes the sound.
-  Only the picture stands still, the sim never does. The blow opens its impact frame through `BattleDrama` (`DramaCue::Finisher`), the only source of flashes, so its pause and the menu entry "KAMPFEFFEKTE" govern every flash
-  ("aus" also switches the darkness, silence and freeze off). A blow that hits nobody shows nothing. Hold the darkness with `--wuchtbild sammeln`.
+  Only the picture stands still, the sim never does. The menu entry "KAMPFEFFEKTE" governs it ("aus" switches the darkness, silence and freeze off). A blow that hits nobody shows nothing. Hold the darkness with `--wuchtbild sammeln`.
 - Fighting in flight: attacks, abilities and the dodge work in the air (not during an air drop's dive). `AbilityRun::aloft` = begun in flight: the body keeps its height, sinks by
   `AIR_ABILITY_SINK` or climbs with the jet (`burnSteam`, `settleInAir`); cuts reach `AIR_ATTACK_REACH` / `AIR_ABILITY_REACH` up and down, shots aim down (`climbTowards`), zones are
   set on the floor. Look at it with `--luftkampf`.
@@ -396,11 +395,15 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   enemy (`huntNext`, stat `huntRange`), cue `reap` harvests notches. Paths of every web: `storm` (chains, charges, `flash`), `venom` (`fx.venom`: slow from `VENOM_LAMES`, weaker from `VENOM_WEAKENS`, breakdown at `VENOM_COLLAPSE`,
   events `collapsed` and `poison_death`, effects `venom` and `erupt`, zone `miasma`) and `steam` (`fx.pressure`: haste and damage per point, let out by effect `vent`). Never let `ruptured` lay notches, it would feed itself.
   `flash` may not hang on events in the middle of a blow. `abilityElement` and `blastNature` map the paths to lightning, nature and steam. HUD: pips in `action_bar.cpp` and `drawWounds` (`enemy_hud.cpp`).
-- Larger-than-life picture of the player's own hero only (never bots, allies or enemies; `Game::dramatic`): `game/content/battle_drama.*` (pure, tested: which event opens an impact frame,
+- Larger-than-life picture of the player's own hero only (never bots, allies or enemies; `Game::dramatic`): `game/content/battle_drama.*` (pure, tested: which blow gets an accent,
   at most one per 0.8 s against flicker, speed lines, brush strokes, limb smear) and `game/battle_view.cpp` (afterimages = copies of bones and instances with `AFTERIMAGE_MATERIAL`, shared with
-  `AFTERIMAGE` in DYNAMIC_FS). Impact frame, speed lines and edge blur are drawn in `TONEMAP_FS` from `Renderer::drama`. The Escape menu entry "KAMPFEFFEKTE" (voll, ruhig = no flashes, aus) is saved.
+  `AFTERIMAGE` in DYNAMIC_FS). Speed lines and edge blur are drawn in `TONEMAP_FS` from `Renderer::drama`. The Escape menu entry "KAMPFEFFEKTE" (voll, ruhig = no flashes, aus) is saved.
   `game/battle_motes.cpp` scatters the hero's particles (circles, slashes, blade waves, dashes, wind-ups, hits; capped by `MOST_MOTES`, fewer at "ruhig", none at "aus"); a `Spark` can be a streak (`stretch`) or a `glint`.
-  The sim never reads any of it. Look at it with `--wuchtbild papier|tusche|tempo`, `--effekte`, or a fight: `--simulate gegner --gegner junk_snatcher --selbstkampf --party-size 1 --sequence 90`.
+  The sim never reads any of it. Look at it with `--wuchtbild tempo`, `--effekte`, or a fight: `--simulate gegner --gegner junk_snatcher --selbstkampf --party-size 1 --sequence 90`.
+- Calm fights (the user's decision): no black-and-white impact frames, and only a titan shakes the camera (`Game::tremble`, `shake_`): hits, abilities, explosions and hordes never do.
+- Finding the own hero: `Standing::Own` gives only the player's hero a bright rim (`OWN_RIM`), `drawOwnHeroThroughOthers` (`VEILED_FS`) draws their outline over whatever stands more than 0.75 m in front of them, walls included, a thin pale
+  ring lies under the feet while foes are near (`appendOwnRing`). In a crowd the camera steps back (`roomForTheCrowd`), effects between camera and hero turn glassy (`effectShareBefore`, clear_view.hpp).
+- In houses the camera keeps its distance: it passes walls (`CameraCollisionConfig::passesWalls`) from entering a house until nothing stands between it and the hero any more, and PBR_FS cuts a round opening around the hero (`cameraCutaway`). Look at it with `--inside <building>`.
 - An ability that blinks from body to body (more than one `hunt` cue) holds the camera where it began, a few metres farther back, until the last blink; then it glides there (`BlinkView`, `game/content/blink_view.hpp`, pure, tested).
 - The camera looks over the hero's right shoulder (`game/content/shoulder_view.hpp`): 2.9 m back, farther aside the closer it is; the wheel zooms out, a titan fight pulls it back by itself.
 - Clear picture of a fight (`game/content/clear_view.hpp`, `Game::clearView_`; on by default; arena menu "BILD" or `--alle-effekte` switch it off): danger areas as a plain edge with a flat fill (`GroundMarker::Plainly`), fainter the farther they are
@@ -496,6 +499,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   (`trialsAt`, `beginTrial`): there nothing hurts it directly, the event at the stop does (`trialShare`), won or not after at most `TRIAL_SECONDS`. The last stop (`LAST_STAND_SHARE`) is always a fight. When its guards are down it kneels in place for `openSeconds`.
 - What the titan touches falls: `outline` in `assets/districts/*.json` (`ColossalDef::reachAt(height)`) is measured from its models by `python tools/titan_outline.py --write`, which also appends every house and monument on its way to the END of `structures`
   (`gasse_NNN`, tests rely on the order). Rerun it after changing a titan's models, its route or a map. Only the 160 nearest ruins are cut by the shader, farther ones are not drawn (`nearestRuins`).
+- Behind a titan one simply walks: `game/sim/titan_swath.*` fills foundations, pits, ledges and low walls on its way with rubble no steeper than a walkable slope, planned per route edge when `SectorCollision` first sees the map, laid
+  piece by piece behind the titan (`laidNow`: only during Encounter and Aftermath, nothing is saved) and drawn from the same mesh (`Game::submitSwath`). `WorldSim::climbOnto` lifts whoever stands where it comes down. The tests 'Schneise: hinter dem Titanen
+  laeuft man frei' walk every edge of every map; rerun them after changing a map, a route or a titan's outline.
 - Titan attacks are huge (reach 85 to 95 m) and wreck what they cross: `destruction` hits every structure whose footprint the area touches (`sweeps`, `wreck`), `wake` ploughs a trench beyond the hit (`wakeBeyond`, shared by sim and picture; harmless to heroes).
   `titan_outline.py --write` lists every house within the longest `reach` of a stop: rerun it after raising a reach. Heroes run 6.6 m/s, so a warned radius needs its windup.
 - A titan's entrance: `assets/entrances/<titan>.json` -> `game/content/titan_entrance.*` (height over time, camera shots, moments with effects and sounds, title) plus the clip `auftritt` in its animation file. It fills the

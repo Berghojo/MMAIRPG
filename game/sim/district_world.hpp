@@ -97,6 +97,9 @@ struct DistrictStatus {
     int flag(const std::string& name) const;
 };
 
+/** Whether a titan standing at `at` knocks this building down. */
+bool touches(const ColossalDef& titan, const StructureDef& s, mm::Vec2 at, std::optional<float> footing);
+
 class DistrictWorld {
 public:
     DistrictWorld(const DistrictCatalog& catalog, uint32_t seed);

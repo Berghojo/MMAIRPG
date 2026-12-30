@@ -194,6 +194,7 @@ add_library(mm_game_logic STATIC
   game/sim/district_world.cpp
   game/sim/colossal_sim.cpp game/sim/colossal_walk.cpp game/sim/titan_trial.cpp game/sim/boss_navigation.cpp game/sim/open_way.cpp game/sim/reconstruction.cpp game/sim/event_store.cpp game/sim/event_orchestration.cpp game/content/boss_route.cpp
   game/sim/sector_collision.cpp
+  game/sim/titan_swath.cpp
   game/content/companion_bodies.cpp
   game/content/enemy_rig.cpp
   game/content/titan_legs.cpp game/content/titan_figure.cpp

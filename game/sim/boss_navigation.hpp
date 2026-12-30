@@ -20,6 +20,9 @@ struct RouteProgress {
     bool passed(int node) const;
 };
 
+/** The edges a titan has already travelled, the one it is on included. */
+std::vector<int> legsTaken(const BossRouteGraph& graph, const RouteProgress& route);
+
 struct RouteConditions {
     std::function<bool(const std::vector<DistrictNeed>&)> allows;
     std::function<int(const std::string&)> flag;

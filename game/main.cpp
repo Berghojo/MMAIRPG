@@ -195,7 +195,7 @@ void usage() {
         "                            Tastendruck (Standard: der Ausloesemoment)\n"
         "  --bildfolge               Die --showcase-Figur in allen fuenf Faehigkeiten, je vier Phasen (mit --studio)\n"
         "  --effekte voll|ruhig|aus  Uebersteigerte Kampfeffekte des eigenen Helden (Standard voll; ruhig ohne Blitzbilder)\n"
-        "  --wuchtbild papier|tusche|tempo|sammeln|stille  Einschlagbild, Tempolinien, Dunkel vor dem Schlag oder Stillstand festhalten (fuer Bildschirmfotos)\n"
+        "  --wuchtbild tempo|sammeln|stille  Tempolinien, Dunkel vor dem Schlag oder Stillstand festhalten (fuer Bildschirmfotos)\n"
         "  --faehigkeiten-debug      Wege, Trefferflaechen, Wirkradien und Zeitmarken laufender Faehigkeiten anzeigen\n"
         "  --no-hud");
 }
@@ -428,7 +428,7 @@ Args parse(int argc, char** argv) {
             a.game.drama = level;
         } else if (k == "--wuchtbild") {
             const std::string held = val();
-            a.game.heldDrama = held == "papier" ? game::HeldDrama::Paper : held == "tusche" ? game::HeldDrama::Ink : held == "sammeln" ? game::HeldDrama::Gather : held == "stille" ? game::HeldDrama::Still : game::HeldDrama::Rush;
+            a.game.heldDrama = held == "sammeln" ? game::HeldDrama::Gather : held == "stille" ? game::HeldDrama::Still : game::HeldDrama::Rush;
         }
         else if (k == "--faehigkeiten-debug") a.game.abilityDebug = true;
         else if (k == "--entwicklung") {

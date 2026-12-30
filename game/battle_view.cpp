@@ -229,7 +229,7 @@ void Game::hearDrama(const CombatEvent& e) {
     if (!dramatic(hero)) return;
     if (e.type == CombatEvent::Swing && e.attacker == hero.id && e.style != AttackStyle::Rifle) prepareStroke(hero);
     const std::optional<DramaCue> cue = dramaCueOf(e, hero);
-    if (!cue || !drama_.strike(*cue, e.where, inkOf(hero))) return;
+    if (!cue || !drama_.strike(*cue)) return;
     constexpr float IMPACT_HOLD = 0.1f;
     hitStop(hero.id, IMPACT_HOLD);
     hitStop(e.type == CombatEvent::PerfectDodge ? e.attacker : e.target, IMPACT_HOLD);
@@ -420,8 +420,7 @@ void Game::advanceDrama(float dt) {
     renderer_->drama.stillness = plays ? stillness_ : 0.0f;
     if (opts_.heldDrama == HeldDrama::None) return;
     ScreenDrama& held = renderer_->drama;
-    held.focus = chest, held.accent = inkOf(hero), held.slashAngle = 0.52f;
-    held.impact = opts_.heldDrama == HeldDrama::Paper ? ImpactFrame::Paper : opts_.heldDrama == HeldDrama::Ink ? ImpactFrame::Ink : ImpactFrame::None;
+    held.focus = chest;
     held.streaks = held.blur = opts_.heldDrama == HeldDrama::Rush ? 1.0f : 0.0f;
     held.stillness = opts_.heldDrama == HeldDrama::Still ? 1.0f : 0.0f;
 }

@@ -1270,7 +1270,6 @@ uniform vec3 u_blowAt;
 layout(binding = 4) uniform sampler2D u_normals;
 uniform vec4 u_drama;
 uniform vec4 u_dramaFocus;
-uniform vec3 u_dramaAccent;
 uniform float u_stillness;
 in vec2 v_uv;
 out vec4 o_color;
@@ -1453,41 +1452,6 @@ float speedLines(float cells, float closest, float share, float drawing) {
   float pixel = cells * u_viewport.w / (6.2831853 * max(r, 0.05));
   return step(1.0 - share, pick) * (1.0 - smoothstep(halfWidth - pixel, halfWidth + pixel, abs(fract(turn) - 0.5))) * step(start, r);
 }
-float paperTone(vec3 hdr) { float l = luma(hdr); return sqrt(l / (1.0 + l)); }
-float softTone(ivec2 px, ivec2 hi, float exposure) {
-  float sum = 0.0;
-  for (int j = -1; j <= 1; j++)
-    for (int i = -1; i <= 1; i++) sum += paperTone(texelFetch(u_hdr, clamp(px + ivec2(i, j) * 2, ivec2(0), hi), 0).rgb * exposure);
-  return sum / 9.0;
-}
-vec3 impactDrawing(ivec2 px, ivec2 hi, float exposure) {
-  const vec3 PAPER = vec3(0.97, 0.955, 0.91), INK = vec3(0.02, 0.014, 0.03);
-  const float WIDE = 0.055, NEUTRAL = 0.43;
-  float around = 0.0;
-  for (int i = 0; i < 12; i++) {
-    float a = float(i) * 2.399963, d = WIDE * sqrt((float(i) + 0.5) / 12.0);
-    around += paperTone(texture(u_hdr, v_uv + d * vec2(cos(a) / (u_viewport.x * u_viewport.w), sin(a))).rgb * exposure);
-  }
-  around /= 12.0;
-  float light = smoothstep(-0.018, 0.018, softTone(px, hi, exposure) - mix(around, NEUTRAL, 0.6));
-  float ground = smoothstep(0.86, 0.95, texelFetch(u_normals, scenePixel(px, hi), 0).y);
-  float figure = (1.0 - ground) * step(viewDepth(rawDepth(px, hi)), u_dramaFocus.w + 3.0);
-  light = mix(light, smoothstep(-0.02, 0.02, softTone(px, hi, exposure) - 0.52), figure);
-  light = max(light, ground);
-  light *= 1.0 - silhouette(px, hi).ink;
-  light = min(light, 1.0 - speedLines(72.0, 0.36, 0.75, u_dramaFocus.z));
-  if (u_drama.x > 1.5) light = 1.0 - light;
-  vec2 q = fromFocus();
-  vec2 cut = vec2(cos(u_drama.w), sin(u_drama.w));
-  float along = dot(q, cut), off = abs(dot(q, vec2(-cut.y, cut.x)));
-  float blade = 0.02 * max(1.0 - abs(along) / 0.95, 0.0);
-  vec3 drawn = mix(INK, PAPER, light);
-  float behind = step(0.0005, blade) * (1.0 - figure);
-  drawn = mix(drawn, INK, (1.0 - smoothstep(blade * 2.1, blade * 2.1 + 0.004, off)) * behind);
-  drawn = mix(drawn, u_dramaAccent, (1.0 - smoothstep(blade * 1.5, blade * 1.5 + 0.004, off)) * behind);
-  return mix(drawn, vec3(1.0), (1.0 - smoothstep(blade, blade + 0.003, off)) * behind);
-}
-
 vec3 pullTowardsUmber(vec3 c) {
   float l = luma(c);
   vec3 sepia = vec3(dot(c, vec3(0.393, 0.769, 0.189)), dot(c, vec3(0.349, 0.686, 0.168)), dot(c, vec3(0.272, 0.534, 0.131)));
@@ -1561,7 +1525,6 @@ void main() {
   if (u_stillness > 0.0) c = stoodStill(c);
   if (u_blowDarkness > 0.0) c = gatherDarkness(c);
   if (u_drama.y > 0.01) c = mix(c, vec3(1.0), 0.62 * u_drama.y * speedLines(110.0, 0.5, 0.42 * u_drama.y, u_dramaFocus.z));
-  if (u_drama.x > 0.5) c = impactDrawing(px, hi, exposure);
   o_color = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
 }
 )";

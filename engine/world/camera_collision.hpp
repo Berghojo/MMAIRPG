@@ -23,6 +23,7 @@ struct CameraCollisionConfig {
     float reachEaseOutRate = 7.0f;
     float shoulderEaseOutRate = 10.0f;
     float snapJumpDistance = 4.0f;
+    bool passesWalls = false;
 };
 
 struct CameraCollisionState {
@@ -39,6 +40,7 @@ struct CameraCollisionResult {
     float reach = 0.0f;
     float shoulder = 0.0f;
     bool obstructed = false;
+    bool wallBetween = false;
 };
 
 namespace camera_collision_detail {
@@ -159,7 +161,7 @@ inline CameraCollisionResult resolveAuthoredCamera(const MeshCollisionBvh& colli
     float hitT = 0.0f;
     const bool hit = camera_collision_detail::castCameraBundle(collision, pivot, backDir, rightDir, upDir,
                                                                clampedWantedDist + cfg.hitPullback, cfg, hitT);
-    const float clearReach = hit ? camera_collision_detail::pulledDistance(hitT, clampedWantedDist, cfg) : clampedWantedDist;
+    const float clearReach = hit && !cfg.passesWalls ? camera_collision_detail::pulledDistance(hitT, clampedWantedDist, cfg) : clampedWantedDist;
     state.reach = camera_collision_detail::smoothSnapInEaseOut(state.reach, clearReach, dt, cfg.reachEaseOutRate, snap);
 
     Vec3 eye = pivot + backDir * state.reach;
@@ -169,7 +171,7 @@ inline CameraCollisionResult resolveAuthoredCamera(const MeshCollisionBvh& colli
     state.initialized = true;
 
     const bool shoulderPulled = clearShoulder < clampedWantedShoulder - 1e-3f;
-    return {safeFocus, pivot, eye, state.reach, state.shoulder, hit || shoulderPulled};
+    return {safeFocus, pivot, eye, state.reach, state.shoulder, hit || shoulderPulled, hit};
 }
 
 }

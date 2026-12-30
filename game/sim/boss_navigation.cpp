@@ -13,6 +13,15 @@ constexpr float LOOK_AHEAD = 6.0f;
 
 bool RouteProgress::passed(int node) const { return std::find(visited.begin(), visited.end(), node) != visited.end(); }
 
+std::vector<int> legsTaken(const BossRouteGraph& graph, const RouteProgress& route) {
+    std::vector<int> taken;
+    for (size_t i = 1; i < route.visited.size(); ++i)
+        for (const int k : graph.leaving(route.visited[i - 1]))
+            if (graph.edges[size_t(k)].to == route.visited[i]) taken.push_back(k);
+    if (route.travelling()) taken.push_back(route.edge);
+    return taken;
+}
+
 float DynamicRouteEvaluator::weightOf(const BossRouteEdge& edge) const {
     float factor = 1;
     for (const FlagWeight& i : edge.influences) factor += i.per * float(conditions_.flag(i.flag));

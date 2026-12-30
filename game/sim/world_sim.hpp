@@ -1250,6 +1250,8 @@ public:
     mm::Vec2 colossalField() const;
     std::vector<std::pair<mm::Vec2, mm::Vec2>> colossalRifts() const;
     std::vector<int> colossalLegsTaken() const;
+    /** Whoever stands where rubble has just come down is lifted on top of it. */
+    void climbOnto(const mm::MeshCollisionBvh& rubble);
     const EventSite& eventSite(const WorldEvent& e) const;
     struct Impact {
         mm::Vec2 at;

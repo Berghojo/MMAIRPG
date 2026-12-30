@@ -52,7 +52,7 @@ struct BlowPicture {
     Vec3 at;
 };
 
-enum class Standing : uint8_t { Neutral, Calm, Hero, Foe };
+enum class Standing : uint8_t { Neutral, Calm, Hero, Foe, Own };
 
 /** A dynamic mesh instance (characters, weapons, props) with a simple PBR material. */
 /** Dynamic material of a figure's afterimage: albedo = ink, emissive = 1 fresh .. 0 gone (`AFTERIMAGE`, DYNAMIC_FS). */
@@ -377,9 +377,11 @@ private:
         int64_t tris = 0;
     };
     void prepareDynamic(const std::vector<DynamicInstance>& dynamic);
-    enum class DynamicPass { Main, Shadow, Spirit };
+    enum class DynamicPass { Main, Shadow, Spirit, Own };
+    static bool belongsTo(const DynamicInstance& d, DynamicPass pass);
     void buildDynamicList(DynamicList& list, DynamicPass pass);
     void drawSpirits();
+    void drawOwnHeroThroughOthers();
     void drawDynamic(const DynamicList& list, size_t first, size_t last, int64_t tris);
     void runCompute(const Camera& cam, const Environment& env, const FrameState& f);
     void renderShadows(const FrameState& f);
@@ -538,10 +540,10 @@ private:
     std::vector<uint32_t> effectOrder_;
     void drawEffects(const Camera& cam);
     std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, hizCopy_, hizDown_, ssgi_s_, ssgiBlur_s_, ssr_, taa_, dof_, skinScatter_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
-        particle_, vegMain_, vegShadow_, dynMain_, dynShadow_, spirit_;
+        particle_, vegMain_, vegShadow_, dynMain_, dynShadow_, spirit_, veiled_;
     // per-frame scratch, kept to avoid reallocating every frame
     const std::vector<DynamicInstance>* dynamic_ = nullptr;
-    DynamicList dynMainList_, dynShadowList_, spiritList_;
+    DynamicList dynMainList_, dynShadowList_, spiritList_, ownList_;
     std::vector<float> particleData_;
     gl::GLuint emptyVao_ = 0, dynVao_ = 0, particleVao_ = 0, waterVao_ = 0, quad_ = 0;
     Buffer waterVbo_, waterIbo_;

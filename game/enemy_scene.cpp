@@ -24,7 +24,7 @@ constexpr float POOL_FADE_SECONDS = 1.2f;
 constexpr float POOL_BUBBLES = 0.12f;
 constexpr int VANISH_SPARKS = 5;
 constexpr float CORE_HOVER_METRES = 0.8f;
-const Vec3 TARGET_RING_COLOUR{2.4f, 0.16f, 0.08f};
+const Vec3 TARGET_RING_COLOUR{2.4f, 0.16f, 0.08f}, OWN_RING_COLOUR{1.7f, 1.5f, 1.05f};
 const Vec3 BOUNDARY_COLOUR{0.85f, 0.62f, 0.24f};
 
 constexpr double CURSE_WISPS = 0.08;
@@ -120,6 +120,7 @@ void Game::addGroundMarks() {
     appendFlightShades(*sim_, groundMarks_);
     for (const Actor& a : sim_->actors())
         if (a.alive() && !a.enemy.hidden() && a.enemy.lift <= 0 && enemyView_.hovers(a)) groundMarks_.push_back(hoverShade(a.anim.pos, a.anim.scale, CORE_HOVER_METRES * a.anim.scale));
+    appendOwnRing(*sim_, groundMarks_);
     appendTargetRings(*sim_, focusedTarget(), groundMarks_);
     appendBossBoundaries(*sim_, groundMarks_);
     for (const GroundMark& mark : groundMarks_) {
@@ -127,7 +128,7 @@ void Game::addGroundMarks() {
         m.center = mark.at;
         m.radius = mark.radius;
         m.pattern = mark.kind == GroundMark::Shade ? GroundMarker::Shade : GroundMarker::Outline;
-        m.color = mark.kind == GroundMark::Boundary ? BOUNDARY_COLOUR : TARGET_RING_COLOUR;
+        m.color = mark.kind == GroundMark::Own ? OWN_RING_COLOUR : mark.kind == GroundMark::Boundary ? BOUNDARY_COLOUR : TARGET_RING_COLOUR;
         m.progress = mark.strength;
         renderer_->markers.push_back(m);
     }

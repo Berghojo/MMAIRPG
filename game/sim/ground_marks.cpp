@@ -89,4 +89,18 @@ void appendTargetRings(const WorldSim& sim, const Actor* focus, std::vector<Grou
     appendTitanTargets(sim, marks);
 }
 
+int foesAround(const WorldSim& sim, float metres) {
+    const Vec3 hero = sim.player().anim.pos;
+    return int(std::count_if(sim.actors().begin(), sim.actors().end(), [&](const Actor& a) {
+        return a.faction == Faction::Hostile && a.alive() && a.colossal == NOT_COLOSSAL && !a.enemy.hidden() && length(Vec2{a.anim.pos.x - hero.x, a.anim.pos.z - hero.z}) < metres;
+    }));
+}
+
+void appendOwnRing(const WorldSim& sim, std::vector<GroundMark>& marks) {
+    constexpr float FOES_NEAR = 16.0f, RING_RADIUS = 0.62f, RING_STRENGTH = 0.9f;
+    const Actor& hero = sim.player();
+    if (!hero.alive() || foesAround(sim, FOES_NEAR) == 0) return;
+    marks.push_back({GroundMark::Own, {hero.anim.pos.x, sim.floorAt(Vec2{hero.anim.pos.x, hero.anim.pos.z}), hero.anim.pos.z}, RING_RADIUS * hero.anim.scale, RING_STRENGTH});
+}
+
 }

@@ -28,4 +28,25 @@ inline bool blocksView(mm::Vec3 body, mm::Vec3 eye, mm::Vec3 hero) {
 /** Bars only over enemies that matter right now. */
 inline bool showsPlate(bool focused, bool towering, bool hurt, float metres) { return focused || towering || (hurt && metres < CLEAR_PLATE_METRES); }
 
+constexpr float PRESSING_METRES = 9.0f, CROWD_VIEW_RATE = 1.2f;
+
+/** Metres the camera steps back while many foes press around the hero. */
+inline float roomForTheCrowd(float foes) {
+    constexpr float A_FEW = 3.0f, A_CROWD = 9.0f, FARTHER = 1.8f;
+    return FARTHER * std::clamp((foes - A_FEW) / (A_CROWD - A_FEW), 0.0f, 1.0f);
+}
+
+/** Effects that hang between the camera and the hero turn glassy, so that the hero stays in sight. */
+inline float effectShareBefore(mm::Vec3 effect, mm::Vec3 eye, mm::Vec3 heroFeet) {
+    constexpr float CHEST = 1.1f, BODY_REACH = 0.8f, IN_THE_WAY = 1.2f, GLASSY = 0.3f;
+    const mm::Vec3 toHero = heroFeet + mm::Vec3{0, CHEST, 0} - eye, toEffect = effect - eye;
+    const float span = mm::length(toHero);
+    if (span < 1e-3f) return 1;
+    const mm::Vec3 ahead = toHero * (1.0f / span);
+    const float along = mm::dot(toEffect, ahead);
+    if (along <= 0 || along > span - BODY_REACH) return 1;
+    const float aside = mm::length(toEffect - ahead * along);
+    return aside >= IN_THE_WAY ? 1.0f : GLASSY + (1.0f - GLASSY) * aside / IN_THE_WAY;
+}
+
 }  // namespace game

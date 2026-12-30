@@ -59,6 +59,8 @@ public:
 
     const UploadedGlb* find(const std::string& relPath) const;
     const UploadedGlb* findOrLoad(const std::string& relPath, mm::MeshPool& pool, mm::PbrMaterialLibrary& lib);
+    /** A mesh made at load time that wears the named material of a loaded model. */
+    void addShape(const std::string& name, const mm::MeshData& mesh, const std::string& dressedLike, const std::string& material, mm::MeshPool& pool);
     const mm::Skeleton& skeleton() const;
     const std::vector<mm::Mat4>& inverseBind() const;
 

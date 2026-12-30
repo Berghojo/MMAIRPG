@@ -23,17 +23,16 @@ std::optional<DramaCue> dramaCueOf(const CombatEvent& event, const Actor& hero);
 
 mm::Vec3 heroInk(ClassId cls);
 
-/** Turns the hero's deeds into impact frames, speed lines and afterimages. Client picture only, the sim never reads it. */
+/** Turns the hero's deeds into speed lines, afterimages and accented blows. Client picture only, the sim never reads it. */
 class BattleDrama {
 public:
-    static constexpr float IMPACT_PAUSE = 0.8f;  // least seconds between two impact frames, keeps flashes below three a second
-    static constexpr float PAPER_SECONDS = 0.034f, INK_SECONDS = 0.034f;
+    static constexpr float ACCENT_PAUSE = 0.8f;  // least seconds between two accented blows
     static constexpr float EVADE_SECONDS = 0.45f;
 
     void choose(DramaLevel level);
     DramaLevel level() const { return level_; }
-    /** True when the cue opens an impact frame. */
-    bool strike(DramaCue cue, mm::Vec3 where, mm::Vec3 accent);
+    /** True when the cue deserves an accent: a held pose and a deep sound. */
+    bool strike(DramaCue cue);
     /** `rush` 0..1: how fast the hero shoots through the world right now. */
     void advance(float dt, float rush, mm::Vec3 heroChest);
     const mm::ScreenDrama& picture() const { return picture_; }
@@ -45,10 +44,7 @@ public:
 
 private:
     DramaLevel level_ = DramaLevel::Full;
-    float impactAge_ = -1, impactPause_ = 0, pulse_ = 0, rush_ = 0, evade_ = 0, clock_ = 0;
-    bool impactRuns_ = false;
-    int cuts_ = 0;
-    mm::Vec3 impactAt_;
+    float accentPause_ = 0, pulse_ = 0, rush_ = 0, evade_ = 0, clock_ = 0;
     mm::ScreenDrama picture_;
 };
 

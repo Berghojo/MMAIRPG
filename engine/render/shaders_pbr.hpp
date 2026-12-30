@@ -549,7 +549,8 @@ void main() {
       if (t > 0.02 && t < 0.92) {
         vec3 closest = u_camPos.xyz + seg * t;
         float dist = length(v_world - closest);
-        float cut = 1.0 - smoothstep(u_cameraCutaway.w * 0.45, u_cameraCutaway.w, dist);
+        float opening = u_cameraCutaway.w * t;
+        float cut = 1.0 - smoothstep(opening * 0.88, opening, dist);
         if (cut > bayer4x4(ivec2(gl_FragCoord.xy))) discard;
       }
     }

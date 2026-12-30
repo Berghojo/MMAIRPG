@@ -9,14 +9,13 @@ using namespace mm;
 namespace {
 
 constexpr std::array<const char*, size_t(DramaLevel::Count)> LEVEL_NAMES{"voll", "ruhig", "aus"};
-constexpr std::array<float, 5> CUT_ANGLES{0.52f, -0.68f, 0.18f, -0.33f, 0.95f};
 constexpr float DRAWINGS_PER_SECOND = 24.0f;
 constexpr float HEAVY_DAMAGE = 25.0f;
 
 float pulseOf(DramaCue cue) {
     switch (cue) {
-        case DramaCue::Heavy: return 0.3f;
-        case DramaCue::Critical: return 0.8f;
+        case DramaCue::Heavy:
+        case DramaCue::Critical: return 0.0f;
         case DramaCue::Finisher:
         case DramaCue::Parry:
         case DramaCue::Evade: return 1.0f;
@@ -24,7 +23,7 @@ float pulseOf(DramaCue cue) {
     return 0;
 }
 
-bool opensImpact(DramaCue cue) { return cue == DramaCue::Critical || cue == DramaCue::Finisher || cue == DramaCue::Parry; }
+bool deservesAccent(DramaCue cue) { return cue == DramaCue::Critical || cue == DramaCue::Finisher || cue == DramaCue::Parry; }
 
 struct SwingPlane {
     Vec3 up, forward, side;
@@ -111,17 +110,12 @@ void BattleDrama::choose(DramaLevel level) {
     level_ = level;
 }
 
-bool BattleDrama::strike(DramaCue cue, Vec3 where, Vec3 accent) {
+bool BattleDrama::strike(DramaCue cue) {
     if (level_ == DramaLevel::Off) return false;
     pulse_ = std::max(pulse_, pulseOf(cue));
-    picture_.accent = accent;
     if (cue == DramaCue::Evade || cue == DramaCue::Parry) evade_ = EVADE_SECONDS;
-    if (level_ != DramaLevel::Full || !opensImpact(cue) || impactPause_ > 0) return false;
-    impactRuns_ = true;
-    impactAge_ = -1;
-    impactPause_ = IMPACT_PAUSE;
-    impactAt_ = where;
-    picture_.slashAngle = CUT_ANGLES[size_t(cuts_++) % CUT_ANGLES.size()];
+    if (level_ != DramaLevel::Full || !deservesAccent(cue) || accentPause_ > 0) return false;
+    accentPause_ = ACCENT_PAUSE;
     return true;
 }
 
@@ -129,17 +123,14 @@ void BattleDrama::advance(float dt, float rush, Vec3 heroChest) {
     constexpr float PULSE_FADE = 7.0f, RUSH_FOLLOW = 14.0f, RUSH_STREAKS = 0.75f, CALM_SHARE = 0.4f;
     clock_ += dt;
     evade_ = std::max(0.0f, evade_ - dt);
-    impactPause_ = std::max(0.0f, impactPause_ - dt);
+    accentPause_ = std::max(0.0f, accentPause_ - dt);
     pulse_ *= std::exp(-dt * PULSE_FADE);
     rush_ += (std::clamp(rush, 0.0f, 1.0f) - rush_) * (1.0f - std::exp(-dt * RUSH_FOLLOW));
-    if (impactRuns_) impactAge_ = impactAge_ < 0 ? 0 : impactAge_ + dt;
-    if (impactAge_ >= PAPER_SECONDS + INK_SECONDS) impactRuns_ = false, impactAge_ = -1;
 
     const float drive = level_ == DramaLevel::Off ? 0.0f : std::max(pulse_, rush_ * RUSH_STREAKS);
-    picture_.impact = !impactRuns_ ? ImpactFrame::None : impactAge_ < PAPER_SECONDS ? ImpactFrame::Paper : ImpactFrame::Ink;
     picture_.streaks = level_ == DramaLevel::Full ? drive : drive * CALM_SHARE;
     picture_.blur = level_ == DramaLevel::Full ? drive * drive : 0.0f;
-    picture_.focus = impactRuns_ ? impactAt_ : heroChest;
+    picture_.focus = heroChest;
     picture_.drawing = std::floor(std::fmod(clock_, 60.0f) * DRAWINGS_PER_SECOND);
 }
 

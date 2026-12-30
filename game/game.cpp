@@ -2020,7 +2020,6 @@ void Game::spawnEffects() {
     auto flash = [&](Vec3 at, float radius, Vec3 color, float life) {
         if (flashLights_.size() < 24) flashLights_.push_back({at, radius, color, 0, life});
     };
-    auto addTrauma = [&](float amount) { shake_ = std::min(1.0f, shake_ + amount); };
     const auto fireball = [&](Vec3 where, float reach) {
         ring(where + Vec3{0, 0.3f, 0}, 22, {1.0f, 0.5f, 0.14f}, true, 3.2f * reach, 0.075f, 6.0f, 0.42f, 0.7f);
         burst(where + Vec3{0, 0.4f, 0}, 20, {1.0f, 0.72f, 0.3f}, true, 2.8f * reach, 0.07f, 11.0f, 2.2f, 0.4f, 0.9f);
@@ -2042,7 +2041,6 @@ void Game::spawnEffects() {
         bolts_.push_back({e.where, e.damage, 0.0f});
         burst(e.where + Vec3{0, 0.2f, 0}, 8, CURRENT_LIGHT, true, 4.5f * e.damage, 0.045f, 6.0f, 1.2f);
         flash(e.where + Vec3{0, 1.5f, 0}, 7.0f * e.damage, CURRENT_LIGHT * 6.0f, 0.14f);
-        addTrauma(0.1f * e.damage);
     };
     const auto noteLanding = [&](const CombatEvent& e) {
         const Actor* by = shown.find(e.attacker);
@@ -2054,7 +2052,6 @@ void Game::spawnEffects() {
         if (body) return;
         ring(e.where + Vec3{0, 0.2f, 0}, 24, {0.55f, 0.5f, 0.44f}, false, 3.4f * reach, 0.26f, -0.4f, 0.8f, 0.4f);
         noteScorch(e.where, 0.5f * reach);
-        addTrauma(0.4f);
     };
     const int playerId = shown.player().id;
     constexpr float FLURRY_WEIGHT = 0.25f;
@@ -2070,7 +2067,6 @@ void Game::spawnEffects() {
                 const Vec3 blowDir = by && t && length(t->anim.pos - by->anim.pos) > 1e-3f
                                          ? normalize(Vec3{t->anim.pos.x - by->anim.pos.x, 0.25f, t->anim.pos.z - by->anim.pos.z})
                                          : Vec3{0, 0.5f, 0};
-                if (e.damage >= 20 || e.target == playerId) addTrauma(e.damage >= 20 ? 0.55f : 0.4f);
                 if (by) {
                     const bool meleeBasic = animStrikeTime(by->anim) >= 0 && by->anim.attackStyle != AttackStyle::Rifle;
                     const bool heavyHit = isKill || e.damage >= 18.0f || by->anim.action == Action::Skill;
@@ -2081,11 +2077,6 @@ void Game::spawnEffects() {
                         const float hold = ((isKill ? 0.075f : 0.045f) + 0.04f * heavy) * weight;
                         if (meleeBasic || by->anim.action == Action::Skill) hitStop(e.attacker, hold * 0.85f);
                         hitStop(e.target, hold);
-                        if (e.attacker == playerId) {
-                            addTrauma(((isKill ? 0.45f : 0.24f) + 0.26f * heavy) * weight);
-                            camKick_ = camKick_ + blowDir * (weight * (isKill ? 0.14f : 0.07f) * (0.6f + 0.5f * heavy));
-                            if (isKill || e.damage >= 25.0f) fovKick_ += isKill ? 2.4f : 1.1f;
-                        }
                     }
                 }
                 const HitMatter matter = t ? matterOf(*t) : HitMatter::Flesh;
@@ -2133,10 +2124,6 @@ void Game::spawnEffects() {
                 cone(e.where, f, 9, {1.0f, 0.78f, 0.34f}, true, 6.2f, 0.35f, 0.045f, 1.5f, 0.16f);
                 cone(e.where, f, 4, {0.72f, 0.72f, 0.7f}, false, 1.4f, 0.55f, 0.16f, -0.4f, 0.45f);
                 flash(e.where, 5.2f, {4.5f, 2.8f, 1.0f}, 0.07f);
-                if (e.attacker == playerId) {
-                    addTrauma(0.14f);
-                    camKick_ = camKick_ - f * 0.055f + Vec3{0, 0.02f, 0};
-                }
                 break;
             }
             case CombatEvent::Impact: {
@@ -2151,8 +2138,6 @@ void Game::spawnEffects() {
                 flash(e.where, 6.5f, {2.8f, 4.6f, 5.5f}, 0.16f);
                 hitStop(e.attacker, 0.09f);
                 if (e.target == playerId) {
-                    addTrauma(0.22f);
-                    fovKick_ += 3.2f;
                 }
                 if (!clearView_ || e.target == playerId) texts_.push_back({e.where + Vec3{0, 0.9f, 0}, "Ausgewichen!", packColor(150, 240, 255), 0, FloatText::Big, 0});
                 break;
@@ -2185,7 +2170,6 @@ void Game::spawnEffects() {
                 anchor.pos = m.cue == AbilityCue::Infuse ? anchor.pos : e.where;
                 if (m.cue == AbilityCue::Evolve && explodes(sk, sk.triggers[size_t(m.trigger)], false)) {
                     fireball(e.where, EVOLVED_BLAST * sk.triggers[size_t(m.trigger)].radius);
-                    if (a->id == playerId) addTrauma(0.15f);
                     break;
                 }
                 if (markerEffectLife(m.vfx) > 0) liveEffects_.push_back({sk.id, sk.build, e.step, -1, 0, anchor, a->anim.pos, dramatic(*a), a->id}), liveEffects_.back().charge = e.charge;
@@ -2224,11 +2208,6 @@ void Game::spawnEffects() {
                         flash(chest, 5.5f, ember * 3.0f, 0.13f);
                         break;
                 }
-                if (a->id == playerId && m.shake > 0) {
-                    addTrauma(m.shake);
-                    camKick_ = camKick_ + (m.cue == AbilityCue::Shot ? f * -0.12f : Vec3{0, -0.12f * m.shake, 0});
-                    fovKick_ += 2.6f * m.shake;
-                }
                 break;
             }
             case CombatEvent::Evolved:
@@ -2245,21 +2224,18 @@ void Game::spawnEffects() {
                     flash(e.where + Vec3{0, 2.0f, 0}, 26.0f, fire * 14.0f, 0.55f);
                     ring(e.where + Vec3{0, 0.4f, 0}, 40, fire, true, 15.0f, 0.07f, 5.0f, 0.9f, 0.6f);
                     burst(e.where + Vec3{0, 0.8f, 0}, 60, fire, true, 12.0f, 0.075f, 9.0f, 1.8f);
-                    if (a->id == playerId) addTrauma(1.0f), fovKick_ += 5.0f;
                     break;
                 }
                 if (e.type == CombatEvent::EchoBlast && t.zone >= 0 && sk.zones[size_t(t.zone)].kind == ZoneKind::Judgement) {
                     const Vec3 dawn{1.0f, 0.82f, 0.45f};
                     flash(e.where + Vec3{0, 1.6f, 0}, 12.0f, dawn * 5.0f, 0.3f);
                     ring(e.where + Vec3{0, 0.4f, 0}, 16, dawn, true, 7.0f, 0.05f, 1.5f, 0.6f);
-                    if (a->id == playerId) addTrauma(0.25f);
                     break;
                 }
                 if (e.type == CombatEvent::EchoBlast && t.zone >= 0 && sk.zones[size_t(t.zone)].kind == ZoneKind::Stillness) {
                     const Vec3 ice{0.45f, 0.8f, 1.0f};
                     flash(e.where + Vec3{0, 2.0f, 0}, 22.0f, ice * 9.0f, 0.35f);
                     ring(e.where + Vec3{0, 0.4f, 0}, 40, ice, true, 16.0f, 0.06f, 4.0f, 0.8f, 0.5f);
-                    if (a->id == playerId) addTrauma(0.7f), fovKick_ += 4.0f;
                     break;
                 }
                 if (e.type == CombatEvent::EchoBlast && t.effect == TriggerEffect::Chain) {
@@ -2273,7 +2249,6 @@ void Game::spawnEffects() {
                 const bool blast = e.type == CombatEvent::EchoBlast || t.effect == TriggerEffect::Burst;
                 if (explodes(sk, t, e.type == CombatEvent::EchoBlast)) {
                     fireball(e.where, EVOLVED_BLAST * (t.zone >= 0 ? sk.zones[size_t(t.zone)].radius : t.radius));
-                    if (a->id == playerId) addTrauma(0.15f);
                     break;
                 }
                 if (blast) ring(e.where + Vec3{0, 0.4f, 0}, 7, ember, true, 4.0f, 0.044f, 1.8f, 0.28f);
@@ -2335,7 +2310,6 @@ void Game::spawnEffects() {
                 burst(e.where, 16, {1.0f, 0.92f, 0.45f}, true, 3.0f, 0.048f, 4.0f);
                 flash(e.where, 8.0f, {7.5f, 5.8f, 1.6f}, 0.18f);
                 hitStop(e.target, 0.09f);
-                if (e.attacker == playerId) addTrauma(0.42f);
                 texts_.push_back({e.where + Vec3{0, 0.3f, 0}, "Unterbrochen", packColor(255, 210, 90), 0, FloatText::Big, 0});
                 break;
             case CombatEvent::SkyBolt: noteBolt(e); break;
@@ -2351,12 +2325,10 @@ void Game::spawnEffects() {
                 burst(e.where + Vec3{0, 0.3f, 0}, 12, {1.0f, 0.65f, 0.22f}, true, 3.2f, 0.06f, 5.0f, 1.6f);
                 burst(e.where + Vec3{0, 0.2f, 0}, 6, {0.3f, 0.27f, 0.24f}, false, 1.6f, 0.32f, -0.5f, 1.4f);
                 flash(e.where + Vec3{0, 0.5f, 0}, 8.5f, {7.0f, 3.4f, 0.9f}, 0.16f);
-                addTrauma(0.22f);
                 if (e.skill >= 0) fireball(e.where, e.damage);
                 if (constexpr float GREAT = 6.0f; e.skill >= 0 && e.damage >= GREAT && greatBlasts_.size() < 4) {
                     greatBlasts_.push_back({e.where, e.damage, 0.0f});
                     flash(e.where + Vec3{0, 3.0f, 0}, 5.0f * e.damage, {16.0f, 7.0f, 2.0f}, 0.45f);
-                    addTrauma(0.5f);
                 }
                 break;
             default: break;
@@ -2578,7 +2550,6 @@ void Game::addCharacter(const Actor& a, const Look& look) {
                 sparks_.push_back({at, Vec3{std::cos(ang), float(fx_.range(0.1, 0.6)), std::sin(ang)} * float(fx_.range(1.0, 2.6)), float(fx_.range(0.5, 1.1)), 0,
                                    float(fx_.range(0.12, 0.26)), {0.3f, 0.27f, 0.23f}, false, 1.0f});
             }
-            if (camDist0 < 14) shake_ = std::min(1.0f, shake_ + 0.4f * (1.0f - camDist0 / 14.0f));
             if (mixer_.enabled()) {
                 PlayParams pp;
                 pp.gain = 0.9f, pp.pitch = 0.6f, pp.maxDist = 35;
@@ -2689,7 +2660,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
         }
         d.material = ice >= 1 ? ICE_MATERIAL : s.type;
         if (ice >= 1) d.emissive = 0.5f * flash;
-        d.standing = a.faction == Faction::Hostile ? Standing::Foe : a.faction == Faction::Player ? Standing::Hero : Standing::Neutral;
+        d.standing = a.faction == Faction::Hostile ? Standing::Foe : a.id == shownSim().player().id ? Standing::Own : a.faction == Faction::Player ? Standing::Hero : Standing::Neutral;
         d.seed = float(std::abs(a.id) % 17);
         d.detailLayer = s.detailLayer;
         d.hideTop = s.hideTop;
@@ -2993,8 +2964,8 @@ void Game::addLightsDemo(const Vec3& cam) {
 
 namespace {
 constexpr float CAMERA_WALL_GAP = 0.25f, CAMERA_CEILING_GAP = 0.3f;
-constexpr float INDOOR_CAMERA_DISTANCE = 3.6f, INDOOR_EYE_ABOVE_FLOOR = 0.55f;
-constexpr float CUTAWAY_HEIGHT = 1.15f, INDOOR_CUTAWAY_RADIUS = 0.95f, OCCLUDED_CUTAWAY_RADIUS = 0.70f, CUTAWAY_OCCLUSION_MARGIN = 0.15f;
+constexpr float INDOOR_EYE_ABOVE_FLOOR = 0.55f;
+constexpr float CUTAWAY_HEIGHT = 1.15f, CUTAWAY_RADIUS = 1.75f;
 
 bool cameraBlockedByBuilding(const CityPlan& city, const Vec3& player, const Vec3& eye) {
     const BuildingInterior* room = city.interiorAt(player.x, player.z);
@@ -3054,8 +3025,9 @@ void Game::updateCamera(float dt) {
     constexpr float CUT_BEYOND = 25.0f;
     if (p.anim.diving && length(target - camFocus_) > CUT_BEYOND) camFocus_ = target, camColState_ = {};
     camFocus_ = camFocus_ + (target - camFocus_) * k;
+    crowdView_ += (float(foesAround(*sim_, PRESSING_METRES)) - crowdView_) * (1.0f - std::exp(-dt * CROWD_VIEW_RATE));
     const float fightDist = colossusHudShown() ? std::max(camDist_, COLOSSUS_CAMERA_DISTANCE) : std::min(camDist_, camDistMax_);
-    const float targetDist = (flying ? fightDist + 1.4f : fightDist) + blinkView_.further();
+    const float targetDist = (flying ? fightDist + 1.4f : fightDist) + blinkView_.further() + (portrait || colossusHudShown() ? 0.0f : roomForTheCrowd(crowdView_));
     camDistSmooth_ += (targetDist - camDistSmooth_) * (1.0f - std::exp(-dt * (flying ? 6.0f : 8.0f)));
     titanView_ += ((colossusHudShown() ? 1.0f : 0.0f) - titanView_) * (1.0f - std::exp(-dt * COLOSSUS_VIEW_RATE));
     const float pitch = camPitch_ - titanView_ * COLOSSUS_LOOK_UP;
@@ -3073,22 +3045,16 @@ void Game::updateCamera(float dt) {
         activeIndoorBuilding_ = authoredMap_.scene.buildingContaining(p.anim.pos + Vec3{0, 0.5f, 0}, storey, floorY, ceilY);
         activeIndoorStorey_ = storey;
         const bool indoors = activeIndoorBuilding_ >= 0 && !flying;
-        const float wantedDist = indoors ? std::min(camDistSmooth_, INDOOR_CAMERA_DISTANCE) : camDistSmooth_;
+        CameraCollisionConfig rules;
+        rules.passesWalls = seesThroughWalls_ = indoors || (seesThroughWalls_ && !flying);
         const CameraCollisionResult resolved =
-            resolveAuthoredCamera(authoredMap_.collision, target, camFocus_, back, right, wantedShoulder, wantedDist, dt, camColState_);
+            resolveAuthoredCamera(authoredMap_.collision, target, camFocus_, back, right, wantedShoulder, camDistSmooth_, dt, camColState_, rules);
+        seesThroughWalls_ = indoors || (seesThroughWalls_ && resolved.wallBetween);
         camFocus_ = resolved.focus;
         pivot = resolved.pivot;
         eye = resolved.eye;
         if (indoors) eye.y = std::max(eye.y, floorY + INDOOR_EYE_ABOVE_FLOOR);
-        if (renderer_) {
-            const Vec4 cutawayAtPlayer{p.anim.pos.x, p.anim.pos.y + CUTAWAY_HEIGHT, p.anim.pos.z, 0.0f};
-            float occT = resolved.reach;
-            if (indoors) {
-                renderer_->cameraCutaway = {cutawayAtPlayer.x, cutawayAtPlayer.y, cutawayAtPlayer.z, INDOOR_CUTAWAY_RADIUS};
-            } else if (authoredMap_.collision.raycast(pivot, back, resolved.reach - CUTAWAY_OCCLUSION_MARGIN, occT)) {
-                renderer_->cameraCutaway = {cutawayAtPlayer.x, cutawayAtPlayer.y, cutawayAtPlayer.z, OCCLUDED_CUTAWAY_RADIUS};
-            }
-        }
+        if (seesThroughWalls_) renderer_->cameraCutaway = {p.anim.pos.x, p.anim.pos.y + CUTAWAY_HEIGHT, p.anim.pos.z, CUTAWAY_RADIUS};
     } else {
         camColState_ = {};
         float dist = camDistSmooth_;
@@ -3111,9 +3077,7 @@ void Game::updateCamera(float dt) {
             }
         eye.y = std::max(eye.y, ground.height(eye.x, eye.z, floorRefY) + 0.4f);
     }
-    const float shakeTime = impactShow_.pictureTime(dt);
-    shake_ = std::max(0.0f, shake_ - shakeTime * 1.9f);
-    camKick_ = camKick_ * std::exp(-shakeTime * 14.0f);
+    shake_ = std::max(0.0f, shake_ - impactShow_.pictureTime(dt) * 1.9f);
     float fovTarget = 2.4f * p.momentum;
     const SkillDef* ability = runningAbility(p);
     const MotionDef* travel = ability ? movingStage(*ability, p.ability.time) : nullptr;
@@ -3126,8 +3090,8 @@ void Game::updateCamera(float dt) {
     const float tt = p.anim.time;
     const float amp = impactShow_.frozen() ? 0.0f : shake_ * shake_ * 0.14f;
     const Vec3 jolt = Vec3{std::sin(tt * 83.0f), std::sin(tt * 61.0f + 1.3f), std::cos(tt * 47.0f + 0.7f)} * amp;
-    camera_.eye = eye + jolt + camKick_;
-    camera_.target = pivot + Vec3{0, -0.1f, 0} + jolt * 0.55f + camKick_ * 0.35f;
+    camera_.eye = eye + jolt;
+    camera_.target = pivot + Vec3{0, -0.1f, 0} + jolt * 0.55f;
     const float wide = CAMERA_FOV + titanView_ * COLOSSUS_WIDER * DEG_TO_RAD;
     camera_.fovY = std::clamp(wide + fovKick_ * DEG_TO_RAD, wide - 7.0f * DEG_TO_RAD, wide + (wider ? 15.0f : 10.0f) * DEG_TO_RAD);
     camera_.zNear = 0.08f;
@@ -3245,7 +3209,7 @@ void Game::render(float dt) {
     addShowcase();
     if (!opts_.studio) addAbilityEffects(dt);
     if (clearView_)
-        for (EffectShape& shape : renderer_->effects) shape.alpha *= HERO_EFFECT_SHARE;
+        for (EffectShape& shape : renderer_->effects) shape.alpha *= HERO_EFFECT_SHARE * effectShareBefore(shape.pos, camera_.eye, shown.player().anim.pos);
     if (civilians_ && !arena_ && !portraysTitan() && showcase_ < 0 && !lookMenu_.isOpen() && !sim_->run().active) {
         allyView_.draw(*sim_, *civilians_, camera_, opts_.characterLod, std::clamp(renderer_->settings.vegetationLod, 0.4f, 1.0f), renderer_->bones, dynamic_);
         charStats_.triangles += allyView_.triangles();

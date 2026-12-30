@@ -84,7 +84,7 @@ namespace game {
 
 enum class HitMatter : uint8_t { Flesh, Metal, Shield };
 
-enum class HeldDrama : uint8_t { None, Paper, Ink, Rush, Gather, Still };
+enum class HeldDrama : uint8_t { None, Rush, Gather, Still };
 
 struct GameOptions {
     std::optional<DramaLevel> drama;
@@ -809,6 +809,9 @@ private:
     void updateRuins(float dt);
     float nearestRuins(const DistrictDef& def, mm::Vec2 eye) const;
     void collapse(const StructureDef& house, ShownHouse& shown, float target, float dt);
+    void followBuildings();
+    void stockSwath(const DistrictDef& def);
+    void submitSwath(const DistrictDef& def);
     void throwPieces(const StructureDef& house, float level);
     void updateFallingPieces(float dt);
     void submitHouse(const StructureDef& house, const StructureStatus& status, float level);
@@ -1110,9 +1113,11 @@ private:
     mm::CameraCollisionState camColState_;
     int activeIndoorBuilding_ = -1;
     int activeIndoorStorey_ = -1;
+    bool seesThroughWalls_ = false;  // from entering a house until nothing stands between camera and hero any more
     bool wasInside_ = false;
-    float shake_ = 0;
-    mm::Vec3 camKick_{0, 0, 0};
+    float shake_ = 0;  // the ground trembles under a titan, nothing else moves the camera
+    void tremble(float force);
+    float crowdView_ = 0;  // foes around the hero, followed slowly
     float fovKick_ = 0;
     struct ActorFx {
         float freeze = 0;
