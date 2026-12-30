@@ -139,6 +139,7 @@ std::string writeSave(const SaveGame& save) {
         out << ",\n  \"class\": " << quoted(nameOf(*save.cls, CLASS_NAMES)) << ",\n  \"sex\": " << quoted(nameOf(save.sex, SEX_NAMES));
     out << ",\n  \"drama\": " << quoted(nameOf(save.drama, DRAMA_NAMES)) << ",\n  \"voices\": " << quoted(nameOf(save.voices, VOICE_LEVELS)) << ",\n  \"tone\": " << quoted(nameOf(save.tone, VOICE_TONES));
     out << ",\n  \"headwearShown\": " << (save.headwearShown ? "true" : "false");
+    out << ",\n  \"lensEffects\": " << (save.lensEffects ? "true" : "false");
     if (save.appearance) writeAppearance(out, *save.appearance);
     writeList(out, "items", save.items, [&](const auto& item) {
         out << "{\"id\": " << quoted(item.first) << ", \"count\": " << item.second << "}";
@@ -252,6 +253,7 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
     if (r.has("voices")) r.choice("voices", save.voices, VOICE_LEVELS);
     if (r.has("tone")) r.choice("tone", save.tone, VOICE_TONES);
     r.flag("headwearShown", save.headwearShown);
+    r.flag("lensEffects", save.lensEffects);
     if (r.has("class")) {
         ClassId cls = ClassId::Klinge;
         r.choice("class", cls, CLASS_NAMES);

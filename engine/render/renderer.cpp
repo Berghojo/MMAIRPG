@@ -288,6 +288,7 @@ Renderer::Renderer(JobSystem& jobs, const Heightfield& hf, MeshPool& meshes, Mat
     prefilter_ = std::make_unique<Shader>(FULLSCREEN_VS, BLOOM_PREFILTER_FS, "bloom-prefilter");
     down_ = std::make_unique<Shader>(FULLSCREEN_VS, BLOOM_DOWN_FS, "bloom-down");
     up_ = std::make_unique<Shader>(FULLSCREEN_VS, BLOOM_UP_FS, "bloom-up");
+    lensFlare_ = std::make_unique<Shader>(FULLSCREEN_VS, LENS_FLARE_FS, "lens-flare");
     tonemap_ = std::make_unique<Shader>(FULLSCREEN_VS, TONEMAP_FS, "tonemap");
     fxaa_ = std::make_unique<Shader>(FULLSCREEN_VS, FXAA_FS, "fxaa");
     water_ = std::make_unique<Shader>(WATER_VS, WATER_FS, "water");
@@ -536,6 +537,7 @@ void Renderer::createTargets(int w, int h, int postW, int postH) {
     lum_ = makeTarget(LUM_SIZE, LUM_SIZE, gl::R16F, gl::LINEAR, 9);
     ldr_ = makeTarget(postW, postH, gl::RGBA16F);
     lens_ = makeTarget(postW, postH, gl::RGBA16F);
+    flare_ = makeTarget(postW / 4, postH / 4, gl::R11F_G11F_B10F);
     bloom_.clear();
     bloomFbo_.clear();
     for (int i = 0; i < BLOOM_LEVELS; ++i) {
@@ -580,6 +582,9 @@ void Renderer::createTargets(int w, int h, int postW, int postH) {
     lensFbo_ = std::make_unique<FrameTarget>();
     lensFbo_->attachColor(0, lens_);
     lensFbo_->setDrawBuffer(true);
+    flareFbo_ = std::make_unique<FrameTarget>();
+    flareFbo_->attachColor(0, flare_);
+    flareFbo_->setDrawBuffer(true);
     ldrFbo_ = std::make_unique<FrameTarget>();
     ldrFbo_->attachColor(0, ldr_);
     ldrFbo_->setDrawBuffer(true);
@@ -1302,6 +1307,7 @@ void Renderer::drawEffects(const Camera& cam) {
     gl::DepthMask(gl::FALSE_);
     effect_->use().setFloat("u_bendsAir", bendsAir() ? 1.0f : 0.0f);
     if (bendsAir()) sceneCopy_.bind(4);
+    effectTakes_.bind(33);
     gl::BindVertexArray(effectVao_);
     gl::DrawArraysInstanced(gl::TRIANGLES, 0, shaders::EFFECT_VERTICES, gl::GLsizei(effects.size()));
     gpuStats.drawCalls++;
@@ -1408,9 +1414,20 @@ void Renderer::uploadDrama(const Camera& cam) const {
     const Vec4 clip = cam.viewProj * Vec4{drama.focus.x, drama.focus.y, drama.focus.z, 1};
     const bool ahead = clip.w > 0.01f;
     const float u = ahead ? std::clamp(clip.x / clip.w * 0.5f + 0.5f, 0.1f, 0.9f) : 0.5f, v = ahead ? std::clamp(clip.y / clip.w * 0.5f + 0.5f, 0.1f, 0.9f) : 0.5f;
-    tonemap_->setVec4("u_drama", 0.0f, drama.streaks, drama.blur, 0.0f)
-        .setVec4("u_dramaFocus", u, v, drama.drawing, std::max(clip.w, 0.0f))
+    tonemap_->setFloat("u_rush", drama.blur)
+        .setVec2("u_rushFocus", u, v)
         .setFloat("u_stillness", drama.stillness);
+}
+
+/** Reads the halved bright levels before the glow is gathered back into them. */
+void Renderer::drawLensFlare() {
+    constexpr int FINE = 1, SOFT = 3, BROAD = 5;
+    flareFbo_->bind(flare_.desc().width, flare_.desc().height);
+    bloom_[FINE].bind(0);
+    bloom_[SOFT].bind(1);
+    bloom_[BROAD].bind(2);
+    lensFlare_->use().setFloat("u_aspect", float(flare_.desc().width) / float(std::max(flare_.desc().height, 1)));
+    drawFullscreen();
 }
 
 void Renderer::renderPost(const Camera& cam, const FrameState& f) {
@@ -1483,6 +1500,7 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
             bloom_[size_t(i - 1)].bind(0);
             drawFullscreen();
         }
+        if (settings.lensFlareOn()) drawLensFlare();
         gl::Enable(gl::BLEND);
         gl::BlendFunc(gl::ONE, gl::ONE);
         up_->use();
@@ -1502,6 +1520,10 @@ void Renderer::renderPost(const Camera& cam, const FrameState& f) {
     tonemap_->setFloat("u_blowDarkness", blow.darkness).setVec3("u_blowAt", blow.at.x, blow.at.y, blow.at.z);
     gbuf_.bind(4);
     uploadDrama(cam);
+    flare_.bind(5);
+    effectTakes_.bind(33);
+    lensFrost_.bind(34);
+    tonemap_->setFloat("u_flareShare", settings.lensFlareOn() ? 1.0f : 0.0f).setFloat("u_glassShare", elementalGlass.share).setInt("u_glassElement", int(elementalGlass.element)).setFloat("u_glassSeed", elementalGlass.seed);
     drawFullscreen();
 
     gl::BindFramebuffer(gl::FRAMEBUFFER, 0);
@@ -1541,7 +1563,7 @@ RenderSettings RenderSettings::preset(Quality q) {
             s.shadowPcfTaps = 4;
             s.vegetationShadowCascades = 1;
             s.shadowDistance = 70.0f;
-            s.skinScatter = false;
+            s.skinScatter = s.lensFlare = false;
             s.ssao = false;
             s.ssr = false;
             s.bloom = false;

@@ -531,7 +531,8 @@ std::vector<std::string> compositionProblems(const AbilityLibrary& library) {
             }
         }
         try {
-            for (const ModifierTrace& t : composer.compose(a->everyNode()).trace) {
+            const auto whole = composer.compose(a->everyNode());
+            for (const ModifierTrace& t : whole.trace) {
                 const auto tuned = std::count_if(t.modifier->operations.begin(), t.modifier->operations.end(), [](const ModifierOperation& o) { return o.op == ModifierOp::Tune; });
                 if (tuned > 0 && std::none_of(t.steps.begin(), t.steps.end(), [](const std::string& s) { return s.find(" +") != std::string::npos && s.find('.') != std::string::npos; }))
                     problems.push_back(t.modifier->id + ": verstaerkt nichts, was der Pfad kann");

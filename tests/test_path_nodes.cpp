@@ -33,8 +33,7 @@ struct Meadow {
     std::unique_ptr<WorldSim> sim;
     ClassId cls;
 
-    explicit Meadow(ClassId c) : cls(c) {
-        sim = std::make_unique<WorldSim>(meadow(), 1, [](float, float, float, std::vector<Collider>&) {});
+    explicit Meadow(ClassId c) : sim(std::make_unique<WorldSim>(meadow(), 1, [](float, float, float, std::vector<Collider>&) {})), cls(c) {
         sim->setCriticalHits(false);
         sim->enemyGroupsTarget = 0;
         sim->spawnPlayer("P", {0, 0}, cls);

@@ -210,6 +210,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
         if (tex.skinUnderwearLayers > 0) renderer_->setSkinUnderwear(std::move(tex.skinUnderwear), std::move(tex.skinUnderwearNormal), tex.skinUnderwearLayers);
         if (tex.facePaintLayers > 0) renderer_->setFacePaint(std::move(tex.facePaint), tex.facePaintLayers);
         if (tex.headPaintLayers > 0) renderer_->setHeadPaint(std::move(tex.headPaint), tex.headPaintLayers);
+        renderer_->setEffectTakes(std::move(tex.effectTakes));
+        renderer_->setLensFrost(std::move(tex.lensFrost));
         if (tex.faceReliefLayers > 0) renderer_->setFaceRelief(std::move(tex.faceRelief), tex.faceReliefLayers);
         rememberScannedCharacterTiles(tex.characters);
         renderer_->setCharacterMaterials(std::move(tex.characters));
@@ -274,6 +276,7 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     }
     for (int i = 0; i < CLASS_LOOKS; ++i) heroLoadouts_.setBase(i, styledBase(i));
     headwearShown_ = opts_.headwear.value_or(save_.data().headwearShown);
+    lensEffects_ = save_.data().lensEffects;
     applySavedOutfit();
     chooseDrama(opts_.drama.value_or(save_.data().drama));
     chooseVoices(save_.data().voices, save_.data().tone);
@@ -322,11 +325,11 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
         err = e.empty() ? "keine CC0-Fotoscans gefunden" : e;
         return false;
     };
-    enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, SKIN_MUSCLE, SKIN_UNDERWEAR, SKIN_UNDERWEAR_NORMAL, FACE_PAINT, FACE_RELIEF, HEAD_PAINT, CITY, UNDERCITY, SETS };
+    enum { TERRAIN, VEGETATION, CHARACTER, SKIN_DETAIL, SKIN_NORMAL, SKIN_MUSCLE, SKIN_UNDERWEAR, SKIN_UNDERWEAR_NORMAL, FACE_PAINT, FACE_RELIEF, HEAD_PAINT, CITY, UNDERCITY, EFFECT_TAKES, LENS_FROST, SETS };
     std::array<TextureSet, SETS> sets;
     std::array<bool, SETS> found{};
     std::array<std::string, SETS> errors;
-    const int priority[SETS] = {3, 2, 3, 4, 4, 4, 1, 4, 4, 4, 4, 2, 2};
+    const int priority[SETS] = {3, 2, 3, 4, 4, 4, 1, 4, 4, 4, 4, 2, 2, 4, 4};
     found[TERRAIN] = probeSet("terrain", TERRAIN_LAYERS, sets[TERRAIN], errors[TERRAIN]);
     found[VEGETATION] = probeSet("vegetation", VEGETATION_LAYERS, sets[VEGETATION], errors[VEGETATION]);
     found[CHARACTER] = probeSet("character", CHARACTER_LAYERS, sets[CHARACTER], errors[CHARACTER]);
@@ -339,6 +342,8 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     found[FACE_RELIEF] = probeTextureArray(humanAssetDir() + "/face_relief.dds", true, sets[FACE_RELIEF], errors[FACE_RELIEF]);
     found[HEAD_PAINT] = probeTextureArray(modelAssetDir() + "/heads/head_paint.dds", false, sets[HEAD_PAINT], errors[HEAD_PAINT]);
     found[CITY] = probeSet("city", CITY_LAYERS, sets[CITY], errors[CITY]);
+    found[EFFECT_TAKES] = probeTextureArray(resolveAssetDir("effects") + "/flipbooks.dds", false, sets[EFFECT_TAKES], errors[EFFECT_TAKES]);
+    found[LENS_FROST] = probeTextureArray(resolveAssetDir("effects") + "/lens_frost.dds", false, sets[LENS_FROST], errors[LENS_FROST]);
     found[UNDERCITY] = probeSet("undercity", UNDERCITY_LAYERS, sets[UNDERCITY], errors[UNDERCITY]);
 
     std::vector<texbudget::SetInfo> infos;
@@ -390,13 +395,18 @@ Game::LoadedTextures Game::loadTextures(const RenderSettings& preset) {
     if (!(found[HEAD_PAINT] && openTextureArray(*streamer_, sets[HEAD_PAINT], skip[HEAD_PAINT], priority[HEAD_PAINT], out.headPaint,
                                                 out.headPaintLayers, errors[HEAD_PAINT])))
         std::printf("Hinweis: keine Kopfbemalung (%s)\n", errors[HEAD_PAINT].c_str()), out.headPaintLayers = 0;
+    int frames = 0, panes = 0;
+    if (!found[EFFECT_TAKES] || !openTextureArray(*streamer_, sets[EFFECT_TAKES], skip[EFFECT_TAKES], priority[EFFECT_TAKES], out.effectTakes, frames, errors[EFFECT_TAKES]))
+        throw std::runtime_error(fmt("Bildfolgen der Effekte fehlen (%s)", errors[EFFECT_TAKES].c_str()));
+    if (!found[LENS_FROST] || !openTextureArray(*streamer_, sets[LENS_FROST], skip[LENS_FROST], priority[LENS_FROST], out.lensFrost, panes, errors[LENS_FROST]))
+        throw std::runtime_error(fmt("Linsenfrost fehlt (%s)", errors[LENS_FROST].c_str()));
     if (!openSet(CITY, out.city))
         throw std::runtime_error(fmt("CC0-Fotoscans fuer Stadttexturen fehlen (%s)", errors[CITY].c_str()));
     if (!openSet(UNDERCITY, out.undercity))
         throw std::runtime_error(fmt("CC0-Fotoscans fuer Unterstadt fehlen (%s)", errors[UNDERCITY].c_str()));
 
     constexpr std::array<const char*, SETS> names = {"Gelaende", "Vegetation", "Figuren", "Haut", "Hautrelief", "Muskelrelief", "Waesche", "Waescherelief",
-                                                     "Gesicht",  "Gesichtsrelief", "Kopf",    "Stadt", "Unterstadt"};
+                                                     "Gesicht",  "Gesichtsrelief", "Kopf",    "Stadt", "Unterstadt", "Effekte", "Linsenfrost"};
     for (int i = 0; i < SETS; ++i)
         if (found[size_t(i)])
             std::printf("  Texturen %-10s %-22s %4d px (Datei %d px), %6.1f MB\n", names[size_t(i)], sets[size_t(i)].name.c_str(),
@@ -740,6 +750,7 @@ Vec3 Game::groundUp(const Vec3& pos) const {
 }
 
 void Game::addBodyConditions(const Actor& a) {
+    if (a.id == shownSim().player().id) appendElementalAura(renderer_->elementalGlass, float(window_.time()), effectAnchor(a), renderer_->effects);
     if (const BodyCondition condition = bodyCondition(a); condition.any()) appendCondition(condition, float(window_.time()) + float(a.id % 7) * 0.31f, effectAnchor(a), renderer_->effects);
 }
 
@@ -1189,6 +1200,7 @@ void Game::storeSave() {
     save.voices = voiceLevel_;
     save.tone = voiceTone_;
     save.headwearShown = headwearShown_;
+    save.lensEffects = lensEffects_;
     save.appearance = heroStyle_;
     storeOutfit(heroLoadouts_, save);
     storePins(mapPins_, save);

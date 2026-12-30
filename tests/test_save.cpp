@@ -230,6 +230,16 @@ TEST("Spielstand: eine ausgeblendete Kopfbedeckung bleibt ausgeblendet, aeltere 
     CHECK(older.headwearShown);
 }
 
+TEST("Spielstand: abgeschaltete Linseneffekte bleiben aus") {
+    SaveGame save;
+    CHECK(save.lensEffects);
+    save.lensEffects = false;
+    SaveGame loaded;
+    std::vector<std::string> problems;
+    CHECK(game::readSave(game::writeSave(save), loaded, problems));
+    CHECK(!loaded.lensEffects);
+}
+
 TEST("Spielstand: abgeschaltete Trefferblitze eines aelteren Stands bleiben aus") {
     SaveGame save;
     save.drama = game::DramaLevel::Full;

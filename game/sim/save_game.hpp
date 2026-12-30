@@ -51,6 +51,7 @@ struct SaveGame {
     VoiceLevel voices = VoiceLevel::Full;
     VoiceTone tone = VoiceTone::Natural;
     bool headwearShown = true;
+    bool lensEffects = true;
     double worldTime = 0;
 };
 

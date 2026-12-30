@@ -184,10 +184,10 @@ const char* qualityName(Quality q);
 bool parseQuality(const std::string& s, Quality& q);
 
 struct RenderSettings {
-    bool shadows = true, ssao = true, ssr = true, bloom = true, fxaa = true, taa = true, sharpen = true, grass = true, vegetation = true;
+    bool shadows = true, ssao = true, ssr = true, bloom = true, lensEffects = true, fxaa = true, taa = true, sharpen = true, grass = true, vegetation = true;
     bool city = true;
     bool authoredScene = false;
-    bool skinScatter = true;
+    bool skinScatter = true, lensFlare = true;
     float shadowDistance = 280.0f;
     float exposureBias = 1.0f;
     float fixedExposure = 0.0f;
@@ -233,6 +233,7 @@ struct RenderSettings {
     bool ssaoOn() const { return ssao && !playtestLighting; }
     bool ssrOn() const { return ssr && !playtestLighting && !studio; }
     bool bloomOn() const { return bloom && !playtestLighting; }
+    bool lensFlareOn() const { return lensEffects && lensFlare && bloomOn() && !studio; }
     bool taaOn() const { return taa && fxaa && !studio && !playtestLighting; }
 
     /** Potato/Low target ~60 fps at 720p on 2015-era iGPUs (Intel HD 520 class). */
@@ -266,6 +267,7 @@ public:
     std::vector<GroundMarker> markers;
     std::vector<EffectShape> effects;
     ScreenDrama drama;
+    ElementalGlass elementalGlass;
     /** Skinning matrices (animated world * inverse bind) of this frame, see DynamicInstance::boneBase. */
     std::vector<Mat4> bones;
 
@@ -323,6 +325,11 @@ public:
         headPaint_ = std::move(paint);
         headPaint_.clampToEdge();
         headPaintLayers_ = layers;
+    }
+    void setEffectTakes(GpuTexture takes) { effectTakes_ = std::move(takes); }
+    void setLensFrost(GpuTexture frost) {
+        lensFrost_ = std::move(frost);
+        lensFrost_.clampToEdge();
     }
     void setFaceRelief(GpuTexture relief, int layers) {
         faceRelief_ = std::move(relief);
@@ -393,6 +400,7 @@ private:
     void renderForward(const Camera& cam, const std::vector<Particle>& particles, const FrameState& f);
     void renderPost(const Camera& cam, const FrameState& f);
     void uploadDrama(const Camera& cam) const;
+    void drawLensFlare();
     void createTargets(int w, int h, int postW, int postH);
     static uint32_t jitterPhases(const FrameState& f);
     float textureMipBias() const;
@@ -498,7 +506,7 @@ private:
     RenderStats stats_;
 
     MaterialArrays vegMaterials_;
-    GpuTexture skinDetail_, skinNormal_, skinMuscle_, skinUnderwear_, skinUnderwearNormal_, facePaint_, faceRelief_, headPaint_;
+    GpuTexture skinDetail_, skinNormal_, skinMuscle_, skinUnderwear_, skinUnderwearNormal_, facePaint_, faceRelief_, headPaint_, effectTakes_, lensFrost_;
     int skinLayers_ = 0, skinNormalLayers_ = 0, skinMuscleLayers_ = 0, skinUnderwearLayers_ = 0, facePaintLayers_ = 0, faceReliefLayers_ = 0, headPaintLayers_ = 0;
     MaterialArrays charMaterials_;
     MaterialArrays underMaterials_;
@@ -523,10 +531,10 @@ private:
     int width_ = 0, height_ = 0, postWidth_ = 0, postHeight_ = 0;
     int shadowSize_ = 0, activeCascades_ = 0, hizLevels_ = 1;
     bool aoCleared_ = false;
-    GpuTexture direct_, ambient_, gbuf_, velocity_, depth_, depthCopy_, hiz_, ao_, aoBlur_, ssgi_, ssgiBlur_, resolved_, sceneCopy_, lum_, exposure_, lens_, ldr_;
+    GpuTexture direct_, ambient_, gbuf_, velocity_, depth_, depthCopy_, hiz_, ao_, aoBlur_, ssgi_, ssgiBlur_, resolved_, sceneCopy_, lum_, exposure_, lens_, flare_, ldr_;
     std::array<GpuTexture, 2> taaHistory_;
     std::vector<GpuTexture> bloom_;
-    std::unique_ptr<FrameTarget> mainFbo_, depthCopyFbo_, aoFbo_, aoBlurFbo_, ssgiFbo_, ssgiBlurFbo_, resolveFbo_, sceneCopyFbo_, lumFbo_, lensFbo_, ldrFbo_;
+    std::unique_ptr<FrameTarget> mainFbo_, depthCopyFbo_, aoFbo_, aoBlurFbo_, ssgiFbo_, ssgiBlurFbo_, resolveFbo_, sceneCopyFbo_, lumFbo_, lensFbo_, flareFbo_, ldrFbo_;
     std::array<std::unique_ptr<FrameTarget>, 2> taaFbo_;
     std::vector<std::unique_ptr<FrameTarget>> bloomFbo_;
     Mat4 prevViewProj_;
@@ -541,7 +549,7 @@ private:
     std::vector<float> effectData_;
     std::vector<uint32_t> effectOrder_;
     void drawEffects(const Camera& cam);
-    std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, hizCopy_, hizDown_, ssgi_s_, ssgiBlur_s_, ssr_, taa_, dof_, skinScatter_, luminance_, exposureCs_, prefilter_, down_, up_, tonemap_, fxaa_, water_,
+    std::unique_ptr<Shader> resolve_, ssao_, aoBlur_s_, hizCopy_, hizDown_, ssgi_s_, ssgiBlur_s_, ssr_, taa_, dof_, skinScatter_, luminance_, exposureCs_, prefilter_, down_, up_, lensFlare_, tonemap_, fxaa_, water_,
         particle_, vegMain_, vegShadow_, dynMain_, dynShadow_, spirit_, veiled_;
     // per-frame scratch, kept to avoid reallocating every frame
     const std::vector<DynamicInstance>* dynamic_ = nullptr;

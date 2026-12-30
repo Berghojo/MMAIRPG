@@ -93,6 +93,7 @@ MenuCommand PauseMenu::activate(int i, ClassId current, Sex currentSex) {
                 case MenuEntry::Resume: close(); break;
                 case MenuEntry::Controls: openPage(MenuPage::Controls, 0); break;
                 case MenuEntry::Drama: return {MenuCommand::Kind::NextDrama};
+                case MenuEntry::Lens: return {MenuCommand::Kind::ToggleLens};
                 case MenuEntry::Voices: return {MenuCommand::Kind::NextVoiceLevel};
                 case MenuEntry::Tone: return {MenuCommand::Kind::NextVoiceTone};
                 case MenuEntry::Headwear: return {MenuCommand::Kind::ToggleHeadwear};
@@ -144,6 +145,7 @@ const char* PauseMenu::entryLabel(MenuEntry e) {
         case MenuEntry::Resume: return "WEITERSPIELEN";
         case MenuEntry::Controls: return "STEUERUNG";
         case MenuEntry::Drama: return "KAMPFEFFEKTE";
+        case MenuEntry::Lens: return "LINSENEFFEKTE";
         case MenuEntry::Voices: return "STIMMEN";
         case MenuEntry::Tone: return "HELDENSTIMME";
         case MenuEntry::Headwear: return "KOPFBEDECKUNG";

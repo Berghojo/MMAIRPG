@@ -9,7 +9,6 @@ using namespace mm;
 namespace {
 
 constexpr std::array<const char*, size_t(DramaLevel::Count)> LEVEL_NAMES{"voll", "ruhig", "aus"};
-constexpr float DRAWINGS_PER_SECOND = 24.0f;
 constexpr float HEAVY_DAMAGE = 25.0f;
 
 float pulseOf(DramaCue cue) {
@@ -121,17 +120,14 @@ bool BattleDrama::strike(DramaCue cue) {
 
 void BattleDrama::advance(float dt, float rush, Vec3 heroChest) {
     constexpr float PULSE_FADE = 7.0f, RUSH_FOLLOW = 14.0f, RUSH_STREAKS = 0.75f, CALM_SHARE = 0.4f;
-    clock_ += dt;
     evade_ = std::max(0.0f, evade_ - dt);
     accentPause_ = std::max(0.0f, accentPause_ - dt);
     pulse_ *= std::exp(-dt * PULSE_FADE);
     rush_ += (std::clamp(rush, 0.0f, 1.0f) - rush_) * (1.0f - std::exp(-dt * RUSH_FOLLOW));
 
     const float drive = level_ == DramaLevel::Off ? 0.0f : std::max(pulse_, rush_ * RUSH_STREAKS);
-    picture_.streaks = level_ == DramaLevel::Full ? drive : drive * CALM_SHARE;
-    picture_.blur = level_ == DramaLevel::Full ? drive * drive : 0.0f;
+    picture_.blur = drive * drive * (level_ == DramaLevel::Full ? 1.0f : CALM_SHARE);
     picture_.focus = heroChest;
-    picture_.drawing = std::floor(std::fmod(clock_, 60.0f) * DRAWINGS_PER_SECOND);
 }
 
 std::optional<EffectShape> brushStroke(const SwingPath& path, Vec3 ink) {

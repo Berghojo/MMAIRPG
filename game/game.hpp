@@ -50,6 +50,7 @@
 #include "game/world_stream.hpp"
 #include "game/content/ability_effects.hpp"
 #include "game/content/battle_drama.hpp"
+#include "game/content/elemental_surge.hpp"
 #include "game/content/element_effects.hpp"
 #include "game/projectile_models.hpp"
 #include "game/sim/ground_marks.hpp"
@@ -90,6 +91,7 @@ enum class HeldDrama : uint8_t { None, Rush, Gather, Still };
 
 struct GameOptions {
     std::optional<DramaLevel> drama;
+    std::optional<mm::Element> heldElement;
     std::optional<bool> headwear;
     HeldDrama heldDrama = HeldDrama::None;
     std::optional<WeatherKind> weather;
@@ -393,7 +395,8 @@ private:
     PreviewView preview_;
     std::optional<SavedAppearance> heroStyle_;
     std::array<std::optional<SavedAppearance>, size_t(Species::Count)> styleMemory_{};
-    bool headwearShown_ = true;
+    bool headwearShown_ = true, lensEffects_ = true;
+    ElementalLens elementalLens_;
     bool previewDrag_ = false;
     std::optional<Appearance> heroRequested_;
     int heroRequestedLook_ = -1;
@@ -901,7 +904,7 @@ private:
     struct LoadedTextures {
         mm::MaterialArrays terrain, vegetation, characters, city;  // city: layers == 0 when no set was found
         mm::MaterialArrays undercity;
-        mm::GpuTexture skin, skinNormal, skinMuscle, skinUnderwear, skinUnderwearNormal, facePaint, faceRelief, headPaint;
+        mm::GpuTexture skin, skinNormal, skinMuscle, skinUnderwear, skinUnderwearNormal, facePaint, faceRelief, headPaint, effectTakes, lensFrost;
         int skinLayers = 0, skinNormalLayers = 0, skinMuscleLayers = 0, skinUnderwearLayers = 0, facePaintLayers = 0, faceReliefLayers = 0, headPaintLayers = 0;
     };
     LoadedTextures loadTextures(const mm::RenderSettings& preset);
@@ -1040,6 +1043,8 @@ private:
     void burstMotes(mm::Vec3 where, mm::Vec3 direction, mm::Vec3 ink, float strength);
     void forgetDrama();
     void chooseDrama(DramaLevel level);
+    void advanceElementalLens(float dt, bool plays);
+    void showLensEffects(bool shown);
     void chooseVoices(VoiceLevel level, VoiceTone tone);
     void letHeroSpeakUp();
     float heroPitch(const Actor& hero) const;

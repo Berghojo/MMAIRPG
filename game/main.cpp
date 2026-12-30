@@ -131,6 +131,7 @@ void usage() {
         "  --ereignis <id>           Ereignis (assets/events/*.json) am naechsten Ort starten und dorthin gehen\n"
         "  --verbuendete <0..3>      Verbuendete des Bezirks rufen, wie sie bei dieser Bereitschaft kaemen\n"
         "  --verbuendete-handeln     mit --showcase verbuendete: jede Figur zeigt ihre dritte Faehigkeit\n"
+        "  --linse <element>         Haelt die Linse und die Aura dieses Elements fest (blitz, eis, feuer, wasser, ...)\n"
         "  --selbstkampf             Der Held kaempft allein und kann nicht fallen\n"
         "  --luftkampf               Wie --selbstkampf, aber im Flug\n"
         "  --bezirksphase <phase>    Bezirk in diese Phase setzen: normal|escalation|encounter|aftermath|reconstruction|restored\n"
@@ -424,6 +425,11 @@ Args parse(int argc, char** argv) {
         }
         else if (k == "--waffe-legendaer") a.game.showcaseLegendaryWeapons = true;
         else if (k == "--bildfolge") a.game.abilityStoryboard = true;
+        else if (k == "--linse") {
+            const auto element = game::elementNamed(val());
+            if (!element) std::fprintf(stderr, "--linse erwartet blitz|feuer|natur|schatten|eis|dampf|beben|heilig|blut|licht|technik|wind|wasser\n"), std::exit(2);
+            a.game.heldElement = element;
+        }
         else if (k == "--effekte") {
             game::DramaLevel level = game::DramaLevel::Full;
             if (!game::parseDrama(val(), level)) std::fprintf(stderr, "--effekte erwartet voll|ruhig|aus\n"), std::exit(2);

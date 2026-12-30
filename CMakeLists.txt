@@ -123,7 +123,7 @@ add_library(mm_game_logic STATIC
   game/content/carved_body.cpp
   game/content/garment_asset.cpp
   game/content/weapons.cpp
-  game/content/projectile_props.cpp game/content/ability_effects.cpp game/content/current_effects.cpp game/content/battle_drama.cpp game/content/element_effects.cpp
+  game/content/projectile_props.cpp game/content/ability_effects.cpp game/content/current_effects.cpp game/content/battle_drama.cpp game/content/element_effects.cpp game/content/elemental_surge.cpp
   game/content/armour_heavy.cpp
   game/content/armour_light.cpp
   game/content/armour_assets.cpp

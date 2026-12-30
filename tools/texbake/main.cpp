@@ -48,6 +48,8 @@ void usage() {
               "mm_texbake --scans <verzeichnis> --out <verzeichnis> [--size <px>] [--set terrain|vegetation|character|city|undercity]   (Fotoscans)");
 }
 
+constexpr uint32_t MOST_LAYERS = 2048;  // every OpenGL 4.5 driver takes an array this deep
+
 enum class RawLayers { Colour, Normals, Masks };
 
 mm::tex::DdsTexture bakeRawLayers(RawLayers kind, const uint8_t* px, int size, int layers, mm::JobSystem& jobs) {
@@ -64,7 +66,7 @@ int convertRgba(const std::string& in, const std::string& out, RawLayers kind) {
     f.read(reinterpret_cast<char*>(hdr), sizeof(hdr));
     const uint32_t size = hdr[0];
     if (!f || std::string(magic, 4) != "MMRA" || size != hdr[1] || size < 4 || size > 8192 || (size & (size - 1)) != 0 || hdr[2] == 0 ||
-        hdr[2] > 64) {
+        hdr[2] > MOST_LAYERS) {
         std::fprintf(stderr, "Fehler: %s ist keine gueltige MMRA-Datei\n", in.c_str());
         return 1;
     }
