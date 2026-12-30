@@ -268,7 +268,6 @@ def furnace_bollwerk(g, fit):
     classes.bollwerk_plate(g, fit)
     hips, chest = trunks(g)
     for lod in LODS:
-        neck_ring(g, lod, fit)
         tabard(g, lod, fit, hips, "schmiedefuerst", "METAL", 0.70, half=0.24, ease=0.040, size=0)
         bracer_window(g, lod, (0.034, 0.052))
         if lod < 2:
@@ -544,7 +543,6 @@ def reactor_bollwerk(g, fit):
     classes.bollwerk_plate(g, fit)
     hips, chest = trunks(g)
     for lod in LODS:
-        neck_ring(g, lod, fit)
         coolant_tube(g, lod, chest)
         chest_emblem(g, lod, chest, "reaktorkoloss", 1.345, 0.0, 0.074, 0.050)
         if lod < 2:

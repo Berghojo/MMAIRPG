@@ -74,6 +74,43 @@ def breastplate(g, lod, fit, chest):
         g.rigid(lod, "crest_stone", "GLOW", hexagon(chest.frame(crest_y, 0.0, crest_ease + 0.012), 0.012, 0.020, 0.006), "chest", TORSO, mirrored=False)
 
 
+def gorget(g, lod, chest):
+    """The men's breastplate goes on as a wide steel bowl that stands on the shoulders, well clear of the neck. The helmet sinks into it and turns freely."""
+    n = 44 if lod == 0 else 26
+    centre = np.array([0.0, GORGET_FOOT, GORGET_MIDDLE])
+    region = ("neck", "chest", "shoulder")
+    whole = np.arange(n) * 2 * math.pi / n
+
+    def outward(p):
+        return (p - centre) * np.array([1.0, 0.25, 1.0])
+
+    def around(y, wide, deep, angles):
+        ahead = np.cos(angles)
+        rise = (y - GORGET_FOOT) / (GORGET_TOP - GORGET_FOOT)
+        prow = 0.016 * np.clip(ahead, 0.0, 1.0) ** 10
+        dip = 0.030 * np.clip(ahead, 0.0, 1.0) ** 2 * rise + 0.050 * np.abs(ahead) ** 1.5 * (1.0 - rise)
+        return np.stack([wide * np.sin(angles), y - dip, GORGET_MIDDLE + 0.016 * rise + (deep + prow) * ahead], axis=1)
+
+    lames, edges = [], []
+    for low, high in zip(GORGET_LAMES[::2], GORGET_LAMES[1::2]):
+        middle = tuple(0.5 * (a + b) + bulge for a, b, bulge in zip(low, high, (0.0, 0.004, 0.004)))
+        rows = [(high[0], high[1] - 0.012, high[2] - 0.012), high, middle, low, (low[0], low[1] - 0.012, low[2] - 0.012)]
+        lames.append(loft([around(*row, whole) for row in rows], outward))
+        edges.append((low[0] + 0.006, low[1], low[2]))
+    top, wide, deep = GORGET_LAMES[-1]
+    edges.append((top, wide, deep))
+    roll = [(-0.009, 0.001), (-0.005, 0.009), (0.005, 0.009), (0.009, -0.002), (0.005, -0.014)]
+    inside = [(y, wide - 0.012, deep - 0.012) for y, wide, deep in GORGET_LAMES]
+    g.rigid(lod, "gorget_lames", "METAL", merge(*lames), "chest", region, mirrored=False)
+    g.rigid(lod, "gorget_inside", "LEATHER", loft([around(*row, whole) for row in inside], lambda p: -outward(p)), "chest", region, mirrored=False)
+    if lod < 2:
+        g.rigid(lod, "gorget_edges", "TRIM", merge(*[loft([around(y + dy, wide + grow, deep + grow, whole) for dy, grow in roll], outward) for y, wide, deep in edges]), "chest", region, mirrored=False)
+    if lod == 0:
+        spots = np.array([-2.6, -2.0, -1.45, -0.95, -0.45, 0.45, 0.95, 1.45, 2.0, 2.6])
+        bolts = np.concatenate([around(y + 0.024, wide + 0.0045, deep + 0.0045, spots) for y, wide, deep in GORGET_LAMES[::2]])
+        g.rigid(lod, "gorget_bolts", "TRIM", studs(bolts, outward, 0.0065, 0.006), "chest", region, mirrored=False)
+
+
 def crossing(chest, side):
     """A strap from the left collarbone to the right waist, over the keeled breastplate."""
     rows = []
@@ -84,6 +121,8 @@ def crossing(chest, side):
     return rows
 
 
+GORGET_FOOT, GORGET_TOP, GORGET_MIDDLE = 1.445, 1.585, 0.080
+GORGET_LAMES = [(GORGET_FOOT, 0.158, 0.122), (1.510, 0.146, 0.124), (1.500, 0.153, 0.131), (GORGET_TOP, 0.150, 0.140)]
 ARM_PLATE = [(0.36, 0.030, -0.5, 3.5), (0.62, 0.032, -0.6, 3.6), (0.90, 0.026, -0.3, 3.3)]
 
 
@@ -116,6 +155,8 @@ def bollwerk_plate(g, fit):
     upper, fore = Limb(ref, "upperarm_l", "forearm_l"), Limb(ref, "forearm_l", "hand_l")
     for lod in LODS:
         breastplate(g, lod, fit, chest)
+        if not open_cut:
+            gorget(g, lod, chest)
         g.soft(lod, "belt", "LEATHER", hips.band(lambda a: fit.waist, 0.070, 0.030), ("pelvis", "spine"))
         g.rigid(lod, "gauntlet", "METAL", fore.tube([(0.20, 0.014), (0.22, 0.040), (0.50, 0.030), (0.90, 0.020), (0.92, 0.010)]), "forearm")
         hip_plates(g, lod, fit, hips)
@@ -128,7 +169,6 @@ def bollwerk_plate(g, fit):
             upper_arm_plates(g, lod, upper, fore)
         g.rigid(lod, "gauntlet_trim", "TRIM", merge(fore.band(0.22, 0.026, 0.040), fore.band(0.89, 0.024, 0.021)), "forearm")
         g.rigid(lod, "bracer", "TRIM", fore.plate([(0.30, 0.046, 1.0, 2.1), (0.52, 0.040, 1.0, 2.1), (0.80, 0.032, 1.3, 1.8)], 0.008, 0.012), "forearm")
-        pattern.collar(g, lod, fit)
         g.rigid(lod, "belt_plate", "TRIM", hexagon(hips.frame(fit.waist, 0.0, 0.044), 0.052, 0.050, 0.014), "pelvis", ("pelvis", "spine"), mirrored=False)
         cloth_strip(g, lod, "tabard", "CLOTH", "TRIM", hips, [(fit.waist - 0.02, fit.waist - 0.02, -0.34, 0.34, 0.030), (0.80, 0.80, -0.36, 0.36, 0.050), (0.62, 0.62, -0.34, 0.34, 0.070)], 0.10)
         if lod == 0:
@@ -337,7 +377,7 @@ GREAVES_LOOK = {"shin_plate": None, "shin_trim": None, "turned_cuff": None, "str
 STEEL_SHOULDERS = {"lames": "METAL", "inlay": None}
 SETS = {
     "bollwerk": {
-        "coat": (bollwerk_plate, {"collar": "METAL"}),
+        "coat": (bollwerk_plate, {}),
         "trousers": (bollwerk_greaves, {"legs": "LEATHER", "thigh_strap": None, "thigh_buckle": None, "knee_strap": "LEATHER"}),
         "boots": (plated_boots, {"turned_cuff": None, "strap_high": None, "strap_low": None, "strap_buckle_high": None, "strap_buckle_low": None}),
         "pauldrons": (bollwerk_pauldrons, STEEL_SHOULDERS),

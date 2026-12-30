@@ -537,8 +537,6 @@ def reaktorkoloss_bollwerk(model, lod):
     h = DiverHelm()
     parts = HeavyParts(model, lod, h)
     parts.body()
-    parts.neck_guard()
-    parts.neck_seal()
     parts.crown_plate()
     segments = (22, 14, 8)[lod]
     port = frame((0, height(0.040), HALF_DEPTH * 1.02 + 0.010), (0, 0.03, 1))

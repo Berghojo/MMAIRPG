@@ -193,6 +193,7 @@ def bollwerk_coat(g, fit):
             plate(g, lod, "warplate", chest, [(1.415, 0.70, 0.036), (1.355, 1.06, 0.042), (1.300, 1.14, 0.042), (heroine.TOP_HEM, 1.00, 0.034)], 0.03, 0.045, keel=0.014, art=FILIGREE)
             ruby(g, lod, chest, 1.300, 0.062)
         else:
+            classes.gorget(g, lod, chest)
             belly = plate(g, lod, "bellyplate", chest, [(1.150, 1.10, 0.044), (1.100, 1.08, 0.044), (waist + 0.035, 1.05, 0.040)], 0.0, 0.012)
             seam(g, lod, "bellyseam", belly, SEAM_CHEVRON, chest, 0.010)
             plate(g, lod, "warplate", chest, [(1.430, 0.62, 0.046), (1.350, 1.02, 0.056), (1.250, 1.16, 0.060), (1.150, 1.00, 0.052)], 0.02, 0.06, keel=0.020, art=FILIGREE)

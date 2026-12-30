@@ -218,7 +218,7 @@ def spiked_pauldrons(g, fit):
     size = fit.pauldron
     for lod in LODS:
         plates, edges = [], []
-        for lean, lift, length, width in ((0.24, 0.122, 0.200, 0.098), (-0.14, 0.094, 0.190, 0.094), (-0.58, 0.056, 0.170, 0.082)):
+        for lean, lift, length, width in ((0.24, 0.122, 0.200, 0.098), (-0.14, 0.094, 0.190, 0.094), (-0.58, 0.056, 0.170, 0.046 if heroine.wears_open_cut(g) else 0.082)):
             direction = np.array([math.cos(lean), math.sin(lean), 0.0])
             up = np.array([-math.sin(lean), math.cos(lean), 0.0])
             root = ball + np.array([-0.045, lift, 0.0]) * size

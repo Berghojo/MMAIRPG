@@ -12,15 +12,15 @@ from mm_steam import hex_bolt  # noqa: E402, plate_kit adds its folder to the pa
 HALF_WIDTH, HALF_DEPTH, Z = 0.116, 0.146, 0.010
 FLATTENED, RAISED = 0.80, 0.048
 ENAMEL = "CLOTH2"
-CHIN, SHOULDER = -0.128, 0.112
-JAW = [(CHIN, 0.80), (-0.095, 0.93), (-0.040, 1.00), (0.040, 1.03), (SHOULDER, 1.04)]
-FACE_ROWS = [CHIN, -0.116, -0.100, -0.084, -0.066, -0.048, -0.030, -0.014, 0.002, 0.018, 0.030, 0.036, 0.044, 0.056, 0.068, 0.074, 0.079, 0.085, 0.098, SHOULDER]
-FAR_ROWS = [CHIN, -0.084, -0.040, 0.004, 0.030, 0.044, 0.070, 0.082, SHOULDER]
+CHIN, SHOULDER = -0.172, 0.112
+JAW = [(CHIN, 0.90), (-0.128, 0.90), (-0.095, 0.94), (-0.040, 1.00), (0.040, 1.03), (SHOULDER, 1.04)]
+FACE_ROWS = [CHIN, -0.146, -0.120, -0.100, -0.084, -0.066, -0.048, -0.030, -0.014, 0.002, 0.018, 0.030, 0.036, 0.044, 0.056, 0.068, 0.074, 0.079, 0.085, 0.098, SHOULDER]
+FAR_ROWS = [CHIN, -0.110, -0.075, -0.040, 0.004, 0.030, 0.044, 0.070, 0.082, SHOULDER]
 EYE_INNER, EYE_OUTER, EYE_LOW, EYE_HIGH = 0.15, 0.80, 0.036, 0.074
 
 
 def height(y):
-    """From the drawing's heights to the real head: slits at the eyes, filter at the mouth, rim just under the chin."""
+    """From the drawing's heights to the real head: slits at the eyes, filter at the mouth, rim a finger's breadth below the chin."""
     return FLATTENED * y + RAISED
 
 
@@ -56,7 +56,7 @@ class HeavyHelm:
         nose = 0.015 * (1.0 - smoothstep(0.045, 0.125, a)) * smoothstep(-0.040, 0.010, y) * (1.0 - smoothstep(0.090, 0.135, y))
         cheekbone = 0.013 * bell(a, 0.66, 0.26) * bell(y, 0.012, 0.019)
         hollow = -0.013 * bell(a, 0.62, 0.17) * bell(y, -0.040, 0.026)
-        snout = self.snout * (1.0 - smoothstep(0.28, 0.58, a)) * smoothstep(-0.130, -0.100, y) * (1.0 - smoothstep(-0.034, 0.004, y))
+        snout = self.snout * (1.0 - smoothstep(0.28, 0.58, a)) * (0.55 + 0.45 * smoothstep(-0.150, -0.100, y)) * (1.0 - smoothstep(-0.034, 0.004, y))
         jaw = 0.010 * bell(a, 1.15, 0.32) * bell(y, -0.062, 0.040)
         return ledge + socket + nose + cheekbone + hollow + snout + jaw
 
@@ -337,48 +337,6 @@ class HeavyParts(Fittings):
             self.rivets([(side * 0.20, 0.100), (side * 0.95, 0.104)], 6, SKIN)
             self.rivets([(side * 0.60, -0.108), (side * 1.60, -0.108)], 5)
 
-    def neck_guard(self):
-        """Three overlapping lames that flare from the rim over the neck like a gorget: a bare tube of neck would look too long."""
-        n = (18, 12, 8)[self.lod]
-        lames = []
-        for k, (start, end) in enumerate(((0.0, 0.40), (0.32, 0.72), (0.64, 1.0))):
-            def face(u, v, start=start, end=end, k=k):
-                a = FULL_TURN * (u - 0.5)
-                behind = 0.5 - 0.5 * math.cos(a)
-                drop = (start + (end - start) * v) * (0.088 + 0.018 * behind)
-                r = 0.86 + 1.9 * drop - 0.030 * k + 0.26 * behind ** 2 * min(drop / 0.03, 1.0)
-                x, z = math.sin(a), math.cos(a)
-                return (HALF_WIDTH * r * x, height(CHIN) + 0.006 - drop, Z + HALF_DEPTH * (r - 0.10 * max(z, 0.0)) * z), (x, 0.25, z)
-            lames.append(face)
-        self.far(self.metal, [shell(face, n, 1, 0.005) for face in lames])
-        if self.close:
-            self.add(self.trim, [sweep(0.0034, [lifted(*face(k / n, 1.0), 0.003) for k in range(n)], 5, closed=True) for face in lames])
-
-    def neck_seal(self):
-        """The ribbed leather bellows between helm and collar: no skin shows under the chin, whatever is worn below."""
-        ribs = (6, 4, 1)[self.lod]
-        top, low = height(CHIN) + 0.030, height(CHIN) - 0.165
-        rows = []
-
-        def round_the_neck(radius, y, z, turn, wider=1.0):
-            """A neck is deeper behind than in front of the ear line."""
-            ahead = math.cos(turn)
-            return (wider * radius * math.sin(turn), y, z + wider * radius * ahead * (1.06 if ahead > 0 else 1.50))
-
-        for k in range(2 * ribs + 1):
-            t = k / (2 * ribs)
-            rows.append((0.104 + 0.020 * t + (0.007 if k % 2 else 0.0), top + (low - top) * t, -0.012 - 0.018 * t))
-        n = (22, 14, 7)[self.lod]
-        bm = bmesh.new()
-        rings = [[bm.verts.new(round_the_neck(radius, y, z, FULL_TURN * k / n)) for k in range(n)] for radius, y, z in rows]
-        for upper, lower in zip(rings, rings[1:]):
-            for k in range(n):
-                bm.faces.new((lower[k], lower[(k + 1) % n], upper[(k + 1) % n], upper[k]))
-        self.far(self.dark, [bm])
-        if self.close:
-            radius, y, z = rows[-1]
-            self.add(self.trim, [sweep(0.0050, [round_the_neck(radius, y, z, FULL_TURN * k / n, 1.02) for k in range(n)], 5, closed=True)])
-
     def rim(self):
         if self.close:
             self.add(self.trim, [sweep(0.0062, self.line([(-math.pi, CHIN + 0.004), (0.0, CHIN + 0.004), (math.pi, CHIN + 0.004)], SKIN, 26 if self.near else 16), 5)])
@@ -411,8 +369,6 @@ def heavy_face(model, lod, helm, slots=("METAL", "TRIM", "LEATHER"), glow_eyes=F
     if eyes:
         parts.eyes(glow_eyes, bars, sides=eyes)
     parts.nose_guard()
-    parts.neck_guard()
-    parts.neck_seal()
     if crown:
         parts.crown_plate()
     if mouth:
