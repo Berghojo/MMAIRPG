@@ -184,6 +184,19 @@ vec3 cloudLight(vec4 cloud, vec3 tone, float mirror) {
   float gain = mix(1.15, max(iceLight() * 1.95, 0.65), smoothstep(0.25, 0.75, pale));
   return tone * (vec3(0.26, 0.29, 0.34) * (0.55 + 0.6 * cloud.g) + vec3(1.0, 0.97, 0.92) * 1.05 * direct * direct) * gain;
 }
+const mat2 OCTAVE = mat2(1.6, 1.2, -1.2, 1.6);
+float ridged(vec2 p) {
+  float sum = 0.0, share = 0.5, last = 1.0;
+  for (int k = 0; k < 4; k++) {
+    float crest = 1.0 - abs(2.0 * fxNoise(p) - 1.0);
+    crest *= crest * last;
+    sum += crest * share;
+    last = clamp(crest * 1.6, 0.0, 1.0);
+    share *= 0.55;
+    p = OCTAVE * p + 5.7;
+  }
+  return sum;
+}
 vec4 blackSun(vec2 c, float seed) {
   const float LIMB = 0.27;
   float r = length(c), beyond = r - LIMB, soft = max(fwidth(r), 0.002);
