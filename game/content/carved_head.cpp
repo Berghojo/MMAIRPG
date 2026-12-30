@@ -380,7 +380,10 @@ void appendAsset(const Sculptor& S, const HeadPlacement& place, const CarvedAsse
             for (MeshVertex& v : built.vertices) v.g = BEARD_PIECE_TAG;
         if (worn.cover && part.slot == HAIR) tuckHairUnder(*worn.cover, built);
         if (worn.mask && kind == CarvedKind::Head) pressFaceBehind(*worn.mask, built);
-        if (worn.cover && kind == CarvedKind::Head && S.look.species != Species::Ratfolk) hideEarsUnder(*worn.cover, EARS_FROM * place.scale * MILLIMETRE, built);
+        if (worn.cover && kind == CarvedKind::Head && S.look.species != Species::Ratfolk) {
+            hideEarsUnder(*worn.cover, EARS_FROM * place.scale * MILLIMETRE, built);
+            pressFaceBehind(*worn.cover, built);
+        }
         appendMesh(model.lods[size_t(lod)].slots[size_t(part.slot)], built);
     }
 }

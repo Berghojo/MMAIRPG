@@ -105,8 +105,8 @@ void tuckHairUnder(const DirectionalDepth& gear, mm::MeshData& hair) {
     dropTrianglesTouching(dropped, hair);
 }
 
-void pressFaceBehind(const DirectionalDepth& mask, mm::MeshData& face) {
-    for (mm::MeshVertex& v : face.vertices) pushedInside(mask, FACE_BEHIND_MASK, v);
+void pressFaceBehind(const DirectionalDepth& gear, mm::MeshData& face) {
+    for (mm::MeshVertex& v : face.vertices) pushedInside(gear, FACE_BEHIND_MASK, v);
 }
 
 void hideEarsUnder(const DirectionalDepth& gear, float sideways, mm::MeshData& skin) {

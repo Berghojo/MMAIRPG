@@ -44,8 +44,8 @@ HeadgearFit tightenedOnto(const DirectionalDepth& skull, const DirectionalDepth&
 /** Presses hair that would poke through the headgear back under it and drops what sticks out too far. */
 void tuckHairUnder(const DirectionalDepth& gear, mm::MeshData& hair);
 
-/** Presses the face flat behind a mask that lies on it. */
-void pressFaceBehind(const DirectionalDepth& mask, mm::MeshData& face);
+/** Presses the face flat behind a mask or helmet that lies on it. */
+void pressFaceBehind(const DirectionalDepth& gear, mm::MeshData& face);
 
 /** Drops ears (skin farther than `sideways` from the middle line) where they would poke through the headgear. */
 void hideEarsUnder(const DirectionalDepth& gear, float sideways, mm::MeshData& skin);
