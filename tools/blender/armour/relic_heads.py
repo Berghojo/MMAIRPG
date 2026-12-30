@@ -15,10 +15,10 @@ import goggles as plain_goggles
 import hat_gunner as hat
 import helm_knight as knight
 import hood as plain_hood
-from helm_fittings import Fittings
+from helm_fittings import Fittings, rivet
 from mm_export import export
 from mm_kit import closed_volume_report, ring
-from plate_kit import Model, box, frame, lathe, lifted, new_scene, rivet, shell, smoothstep, surface_rim, sweep, translate, tube
+from plate_kit import Model, box, frame, lathe, lifted, new_scene, shell, smoothstep, surface_rim, sweep, translate, tube
 from relic_badges import badge, facing, horn, leaf_plate
 
 OUT_DIR = os.path.join(HERE, "..", "..", "..", "assets", "models", "armour")
@@ -27,7 +27,7 @@ CLOSE = (0, 1)
 
 # ---- helms
 
-HELM = [{"round": 32, "rows": 14, "trim": 6}, {"round": 20, "rows": 8, "trim": 4}, {"round": 12, "rows": 6, "trim": 0}]
+HELM = [{"round": 24, "rows": 10, "trim": 6}, {"round": 20, "rows": 8, "trim": 4}, {"round": 12, "rows": 6, "trim": 0}]
 KEEL = knight.PROFILE
 BUCKET = [(-0.128, 0.86), (-0.060, 0.97), (0.000, 1.03), (0.080, 1.04), (0.150, 1.00), (0.200, 0.88), (0.232, 0.60), (0.248, 0.30), (0.252, 0.012)]
 MITRE = [(-0.118, 0.70), (-0.060, 0.92), (0.000, 1.01), (0.080, 1.02), (0.150, 0.98), (0.220, 0.86), (0.300, 0.58), (0.370, 0.26), (0.410, 0.012)]

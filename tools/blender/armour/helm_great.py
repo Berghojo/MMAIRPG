@@ -4,8 +4,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from helm_fittings import Fittings
-from plate_kit import Model, finish, lathe, lifted, rivet, rotate, scale, shell, sweep, translate
+from helm_fittings import Fittings, rivet
+from plate_kit import Model, finish, lathe, lifted, rotate, scale, shell, sweep, translate
 
 LODS = [
     {"u": 22, "v": 10, "pipe": 6, "rivets": 4, "cheek_u": 8, "cheek_v": 6},

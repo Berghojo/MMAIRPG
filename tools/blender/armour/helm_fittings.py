@@ -6,8 +6,7 @@ import bpy  # noqa: F401 (makes bmesh and mathutils importable)
 import bmesh
 import mathutils
 from plate_kit import frame, lathe, lifted, shell, sweep, tube
-from mm_kit import ring  # noqa: E402, plate_kit adds its folder to the path
-from mm_steam import hex_bolt, valve_wheel  # noqa: E402
+from mm_steam import hex_bolt, valve_wheel  # noqa: E402, plate_kit adds its folder to the path
 
 SKIN, PLATE = 0.006, 0.006
 VISOR = SKIN + PLATE
@@ -17,6 +16,20 @@ FULL_TURN = 2 * math.pi
 def rivet(position, normal, radius, segments=6):
     """Hundreds sit on a helm, so a stud is a plain faceted dome."""
     return lathe([(0, 0), (radius, 0), (radius * 0.72, radius * 0.62), (0, radius * 0.88)], segments, frame(position, normal), False)
+
+
+def ring(outer, inner, z0, z1, segments, matrix):
+    """A square band without chamfers, a little rounder up close."""
+    count = segments * 2 if segments > 8 else segments
+    bm = bmesh.new()
+    loops = []
+    for radius, z in ((outer, z0), (outer, z1), (inner, z1), (inner, z0)):
+        loops.append([bm.verts.new((radius * math.cos(FULL_TURN * k / count), radius * math.sin(FULL_TURN * k / count), z)) for k in range(count)])
+    for lower, upper in zip(loops, loops[1:] + loops[:1]):
+        for k in range(count):
+            bm.faces.new((lower[k], lower[(k + 1) % count], upper[(k + 1) % count], upper[k]))
+    bm.transform(matrix)
+    return bm
 
 
 def block(centre, half, matrix):
@@ -123,9 +136,9 @@ class Fittings:
         """The visor's pivot: a cog on a round plate, held by a hexagonal bolt."""
         point, normal = self.spot(side * a, y, SKIN + 0.003)
         place = frame(point, normal)
-        rounds = 10
-        self.add(self.metal, [lathe([(0, 0), (radius * 1.18, 0), (radius * 1.12, 0.006), (0, 0.006)], rounds, place)])
-        cog = [lathe([(0, 0.005), (radius * 0.80, 0.005), (radius * 0.80, 0.011), (radius * 0.52, 0.011), (radius * 0.46, 0.008), (0, 0.008)], rounds, place)]
+        rounds = 20 if self.near else 10
+        self.add(self.metal, [lathe([(0, 0), (radius * 1.18, 0), (radius * 1.12, 0.006), (0, 0.006)], rounds, place, False)])
+        cog = [lathe([(0, 0.005), (radius * 0.80, 0.005), (radius * 0.80, 0.011), (radius * 0.52, 0.011), (radius * 0.46, 0.008), (0, 0.008)], rounds, place, False)]
         if self.near:
             for k in range(teeth):
                 turn = place @ mathutils.Matrix.Rotation(FULL_TURN * k / teeth, 4, "Z")
@@ -138,9 +151,9 @@ class Fittings:
         point, normal = self.spot(side * a, y, lift)
         normal = (normal[0], normal[1] - 0.25, normal[2])
         place = frame(point, normal)
-        rounds = 10
-        self.add(self.metal, [lathe([(0, -0.012), (radius, -0.012), (radius, 0.013), (radius * 0.90, 0.018), (0, 0.018)], rounds, place)])
-        self.add(self.trim, [ring(radius * 1.10, radius * 0.96, z, z + 0.005, rounds, place) for z in (0.001, 0.011)])
+        rounds = 20 if self.near else 10
+        self.add(self.metal, [lathe([(0, -0.012), (radius, -0.012), (radius, 0.013), (radius * 0.90, 0.018), (0, 0.018)], rounds, place, False)])
+        self.add(self.trim, [ring(radius * 1.10, radius * 0.96, z, z + 0.005, 10, place) for z in (0.001, 0.011)])
         if self.near:
             slots = []
             for k in range(8):

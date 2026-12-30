@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from helm_fittings import VISOR, Fittings
 from plate_kit import Model, finish, lifted, shell, smoothstep, sweep
 
-LODS = [{"round": 32, "rows": 14, "trim": 6}, {"round": 20, "rows": 8, "trim": 4}, {"round": 12, "rows": 6, "trim": 0}]
+LODS = [{"round": 24, "rows": 10, "trim": 6}, {"round": 20, "rows": 8, "trim": 4}, {"round": 12, "rows": 6, "trim": 0}]
 PROFILE = [(-0.118, 0.60), (-0.070, 0.86), (0.000, 0.99), (0.070, 1.02), (0.130, 0.96), (0.180, 0.74), (0.225, 0.40), (0.262, 0.12), (0.290, 0.012)]
 HALF_WIDTH, FRONT, BACK, Z = 0.116, 0.128, 0.128, -0.002
 

@@ -7,9 +7,8 @@ import mathutils
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from helm_fittings import Fittings
-from plate_kit import Dome, Model, finish, frame, lathe, rivet, rotate, shell, sweep, translate
-from mm_kit import ring  # noqa: E402, plate_kit adds its folder to the path
+from helm_fittings import Fittings, ring, rivet
+from plate_kit import Dome, Model, finish, frame, lathe, rotate, shell, sweep, translate
 
 LODS = [{"round": 20, "strap": 24, "across": 14, "along": 10}, {"round": 12, "strap": 12, "across": 8, "along": 6}, {"round": 8, "strap": 0, "across": 6, "along": 4}]
 
@@ -57,7 +56,7 @@ def beak_fittings(model, lod):
                 a, z = side + (row - 1) * 0.42, 0.066 + 0.010 * k
                 r = beak_radius(z)
                 way = mathutils.Vector((math.cos(a), math.sin(a), 0.25))
-                holes.append(lathe([(0, -0.001), (0.0030, -0.001), (0.0030, 0.0012), (0, 0.0012)], 8, frame(tuple(BEAK @ mathutils.Vector((r * math.cos(a), r * math.sin(a), z))), tuple(BEAK.to_3x3() @ way))))
+                holes.append(lathe([(0, 0.0002), (0.0030, 0.0002), (0, 0.0014)], 6, frame(tuple(BEAK @ mathutils.Vector((r * math.cos(a), r * math.sin(a), z))), tuple(BEAK.to_3x3() @ way))))
     for k in range(11):
         z = 0.012 + 0.012 * k
         r = beak_radius(z) + 0.0006
