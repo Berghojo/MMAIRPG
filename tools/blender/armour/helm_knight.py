@@ -13,6 +13,7 @@ LODS = range(3)
 def build(lod):
     model = Model(lod)
     parts = heavy_face(model, lod, HeavyHelm(), ("PRIMARY", "ACCENT", "STRAP"))
+    parts.throat_guard(3, 0.066, 0.042, lambda a: 0.80 + 0.35 * max(0.0, 1.0 - abs(a) / 0.7))
     for side in (-1, 1):
         parts.drum(side)
         parts.elbows(side)

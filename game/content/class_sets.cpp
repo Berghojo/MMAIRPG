@@ -2,6 +2,7 @@
 
 #include "game/content/garment_asset.hpp"
 #include "game/content/items.hpp"
+#include "game/content/relic_looks.hpp"
 
 namespace game {
 
@@ -137,6 +138,11 @@ std::optional<int> classSetColour(int item, CharSlot slot) {
     }
 }
 
+bool wearsOpenHelm(const Appearance& a) {
+    if (relicIn(a, EQ_HEAD)) return wearsOpenWarHelm(a);
+    return a.item(EQ_HEAD) && Headwear(itemInfo(a.item(EQ_HEAD)).piece) == Headwear::DomeHelm && feminineSkin(a);
+}
+
 SetHeadgear classSetHeadgear(const Appearance& a) {
     if (a.item(EQ_HEAD) == IT_SICKLE_HELM) return {"helm_crescent", nullptr, METAL};
     const std::optional<ClassSet> set = classSetOf(a.item(EQ_TOP));
@@ -145,7 +151,7 @@ SetHeadgear classSetHeadgear(const Appearance& a) {
     if (*set == ClassSet::Messing && worn == Headwear::Hood) return {"hood", nullptr, CLOTH2};
     if (*set == ClassSet::Kupfer && worn == Headwear::FlatCap) return {"cap_worker", nullptr, LEATHER};
     if (*set == ClassSet::Koenigsgold && worn == Headwear::GunnerHat) return {"hat_gunner", "hat_plume", CLOTH2};
-    if (*set == ClassSet::Nachtstahl && worn == Headwear::DomeHelm) return {"helm_knight", nullptr, METAL};
+    if (*set == ClassSet::Nachtstahl && worn == Headwear::DomeHelm) return {wearsOpenHelm(a) ? "helm_knight_open" : "helm_knight", nullptr, METAL};
     return {};
 }
 

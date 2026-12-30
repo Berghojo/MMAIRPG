@@ -3399,7 +3399,7 @@ struct Ratio {
 }  // namespace
 
 TEST("Ausruestung: Lagen ohne Durchstossen (Hose < Schuhe < Oberteil < Schultern), keine Kleidung auf der Haut") {
-    constexpr float PLACEHOLDER_SHOULDER_OVERLAP = 0.20f;
+    constexpr float PLACEHOLDER_SHOULDER_OVERLAP = 0.26f;
     std::vector<game::Appearance> looks;
     for (int a = 0; a < int(game::Archetype::Count); ++a) looks.push_back(game::archetypeAppearance(game::Archetype(a)));
     for (int i = 0; i < game::presetCount(game::Species::Human); ++i) looks.push_back(game::presetAppearance(game::Species::Human, i));

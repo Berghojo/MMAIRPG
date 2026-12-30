@@ -169,7 +169,7 @@ def corded_edge(shell, radius=0.004, spacing=0.010, sides=6):
     parts = []
     for line in boundary_loops(shell):
         p = shell.v[line]
-        for _ in range(3):
+        for _ in range(8):
             p = 0.25 * np.roll(p, 1, axis=0) + 0.5 * p + 0.25 * np.roll(p, -1, axis=0)
         closed = np.concatenate([p, p[:1]])
         run = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(closed, axis=0), axis=1))])

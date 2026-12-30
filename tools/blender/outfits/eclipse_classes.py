@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+import cast_badges as cast
 import set_classes as classes
 import set_heroine as heroine
 import set_herzbrecher as herz
@@ -72,14 +73,13 @@ def oni_coat(g, fit):
     hips, chest = trunks(g)
     for lod in LODS:
         ronin.cuirass(g, lod, fit, chest)
-        classes.gorget(g, lod, chest)
         lacquered_skirt(g, lod, fit, hips, ((0.06, 0.72, 0.70), (0.84, 1.52, 0.67), (1.66, 2.34, 0.66), (2.46, 3.08, 0.69)), 5, 0.052)
         torn_strips(g, lod, "loin_cloth", "CLOTH2", hips, fit.waist - 0.03, [(-0.24, 0.24, 0.46, 0.46, 0.056)], "TRIM")
         obi(g, lod, fit, hips, "CLOTH", 0.080, bow=0)
         g.soft(lod, "rope", "TRIM", twisted_rope(hips, lambda a: fit.waist - 0.012 - 0.018 * math.cos(a), 0.062, 0.020), WAIST)
         paper_row(g, lod, hips, [(a, fit.waist - 0.040, 0.082) for a in (-0.78, 0.78, 2.3, -2.3)], 0.017, 0.150)
         black_sun(g, lod, "breast_sun", chest.frame(1.315, 0.0, 0.066), 0.062, "chest", TORSO)
-        black_sun(g, lod, "belt_sun", hips.frame(fit.waist - 0.02, 0.0, 0.088), 0.046, "pelvis", WAIST)
+        cast.on_belt(g, lod, fit, hips, "skull", 0.105, 0.078)
         tattoo(g, lod, WAVES)
 
 

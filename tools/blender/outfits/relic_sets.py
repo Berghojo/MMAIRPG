@@ -15,17 +15,17 @@ import math
 import os
 import sys
 
-import bpy  # noqa: F401 (makes mathutils importable)
-import mathutils
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import cast_badges as cast
 import eclipse_classes
 import set_classes as classes
 import set_heroine as heroine
 import set_schuetze as pattern
 import set_themes as themes
+from cast_badges import shoulder_place
 from mm_garment import panel
 from relic_kit import EMBLEMS, SHOULDER, SKIRT, TORSO, anchor, chain, clock, cross, diamond, grate, lantern, moss, moved, one_side, patches, turned, vine, wheel, wide_sleeve
 from set_classes import LODS, cloth_strip, hexagon, skirt_binding, varied
@@ -259,7 +259,7 @@ def furnace_schuetze(g, fit):
     hips, chest = trunks(g)
     for lod in LODS:
         classes.scarf(g, lod, fit)
-        belt_emblem(g, lod, fit, hips, "schmiedefuerst")
+        cast.on_belt(g, lod, fit, hips, "bull", 0.080)
         belt_lantern(g, lod, fit, hips, -0.72, 0.150)
         bracer_window(g, lod)
         if lod < 2:
@@ -282,7 +282,7 @@ def furnace_feldscher(g, fit):
     hips, chest = trunks(g)
     for lod in LODS:
         neck_ring(g, lod, fit, "LEATHER")
-        belt_emblem(g, lod, fit, hips, "schmiedefuerst")
+        cast.on_belt(g, lod, fit, hips, "bull", 0.080)
         if lod < 2:
             themes.hoses(g, lod, chest)
             grate(g, lod, "chest_grate", chest.frame(1.27, 0.0, 0.056), 0.038, 0.050, 2, "chest", TORSO, False)
@@ -294,7 +294,7 @@ def furnace_klinge(g, fit):
     for lod in LODS:
         torn_strips(g, lod, "iron_skirt", "LEATHER", hips, fit.waist - 0.02, [(0.34, 0.94, 0.74, 0.60, 0.034), (0.90, 1.60, 0.66, 0.54, 0.042), (1.56, 2.40, 0.60, 0.50, 0.040), (-0.94, -0.34, 0.60, 0.74, 0.034), (-1.60, -0.90, 0.54, 0.66, 0.042), (-2.40, -1.56, 0.50, 0.60, 0.040)], "TRIM")
         tabard(g, lod, fit, hips, "schmiedefuerst", "LEATHER", 0.74, half=0.20, ease=0.050, size=0)
-        belt_emblem(g, lod, fit, hips, "schmiedefuerst")
+        cast.on_belt(g, lod, fit, hips, "bull", 0.080)
         bracer_window(g, lod)
         if lod < 2:
             grate(g, lod, "tabard_grate", hips.frame(0.84, 0.0, 0.082), 0.026, 0.040, 2, "pelvis", SKIRT, False)
@@ -640,28 +640,6 @@ def boots_for(theme, heavy):
 
 # ---- shoulders
 
-def cap_height(origin, direction, fallback):
-    """How far the modelled shoulder cap reaches from the joint in this direction."""
-    reach = []
-    for mesh in bpy.data.meshes:
-        if mesh.name.split("@")[0] not in ("lames", "inlay") or not mesh.name.endswith("@0"):
-            continue
-        mesh.calc_loop_triangles()
-        for t in mesh.loop_triangles:
-            hit = mathutils.geometry.intersect_ray_tri(*(mesh.vertices[k].co for k in t.vertices), mathutils.Vector(direction), mathutils.Vector(origin), True)
-            if hit is not None and np.dot(np.array(hit) - origin, direction) > 0:
-                reach.append(np.linalg.norm(np.array(hit) - origin))
-    return max(reach, default=fallback)
-
-
-def shoulder_place(g, fit, up=0.60, lift=0.0, forward=0.0):
-    """A place on the modelled shoulder cap, `lift` above it; `up` is the angle from the outside to the top."""
-    ball = g.ref.joint("upperarm_l")
-    normal = unit(OUT * math.cos(up) + UP * math.sin(up) + FRONT * forward)
-    across = unit(np.cross(UP, normal))
-    return ball + normal * (cap_height(ball, normal, 0.130 * fit.pauldron) + lift), (across, unit(np.cross(normal, across)), normal)
-
-
 def vesper_shoulders(g, fit):
     pattern.pauldrons(g, varied(fit, pauldron=fit.pauldron * 1.08))
     for lod in NEAR:
@@ -818,6 +796,8 @@ SHOULDERS = {
     "schrottbaron": (salvage_shoulders, {"lames": "LEATHER", "rims": None, "inlay": None, "inlay_rim": None, "crest": None}), "uhrwerkmonarch": (hour_shoulders, IRON),
     "hueter": (verdant_shoulders, IRON), "reaktorkoloss": (reactor_shoulders, IRON)}
 SHOULDER_SIZE = {"schuetze": 0.92, "bollwerk": 1.24, "feldscher": 0.82, "klinge": 0.86}
+"""The Bollwerk's shoulder caps: casting, size, angle to the top, forwards."""
+SHOULDER_BADGES = {"erzbischof": ("lion", 0.190, 0.42, 0.45), "uhrwerkmonarch": ("lion", 0.150, 0.20, 0.70)}
 PLATED = {**NO_BUCKLES, "toe_cap": "METAL"}
 CLASSES = ("schuetze", "bollwerk", "feldscher", "klinge")
 PIECES = ("coat", "trousers", "boots", "pauldrons")
@@ -842,7 +822,9 @@ def piece_of(theme, cls, piece, fit):
         return (*COATS[theme][cls], fit)
     if piece == "pauldrons":
         make, look = SHOULDERS[theme]
-        return make, look, varied(fit, pauldron=fit.pauldron * SHOULDER_SIZE[cls])
+        if heavy and theme in SHOULDER_BADGES:
+            make = cast.with_badge(make, *SHOULDER_BADGES[theme])
+        return make, {**look, "cap_cross": None} if heavy else look, varied(fit, pauldron=fit.pauldron * SHOULDER_SIZE[cls])
     if piece == "boots":
         return boots_for(theme, heavy), {**PLATED, "foot": "METAL" if heavy else "LEATHER", "toe_cap": "TRIM" if theme in ("erzbischof", "uhrwerkmonarch") else "METAL"}, fit
     look = {**LEGS, "knee": "METAL", "knee_wing": "METAL"}

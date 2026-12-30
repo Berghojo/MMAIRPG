@@ -211,8 +211,12 @@ class Trunk:
         return np.array(grid), panel(grid, thick, self.outward)
 
 
-def border(grid, edge, width, outward, lift=0.004, thick=0.003):
-    """A trim strip along one border of a tail's grid, on its outer side."""
+CALM_TRIM = 1.25
+
+
+def border(grid, edge, width, outward, lift=0.0055, thick=0.004):
+    """A trim strip along one border of a tail's grid, on its outer side: broad, and clear of the folds below it."""
+    width *= CALM_TRIM
     g = np.asarray(grid, float)
     if edge in ("first", "last"):
         g = np.transpose(g, (1, 0, 2))

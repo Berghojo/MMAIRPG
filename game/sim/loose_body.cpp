@@ -103,7 +103,7 @@ BodyLife readyLife(uint32_t seed, float time, float weight, float free) {
     life.headPitch = 0.018f * breath(0.25f);
     life.hipShift = 0.022f * sway, life.hipRoll = 0.030f * sway, life.spineRoll = -0.034f * sway;
     life.chestYaw = 0.050f * turn, life.headYaw = -0.035f * turn;
-    life.crouch = 0.010f * (1.0f + std::sin(time * 3.8f + phase)) * weight;
+    life.crouch = 0.007f * (1.0f + std::sin(time * 3.8f + phase)) * weight;
     for (size_t side = 0; side < 2; ++side) {
         const float late = side == 0 ? 0.32f : 0.20f, own = wander(seed, 2 + int(side), time, 1.15f) * weight * free;
         life.shoulderUp[side] = 0.030f * breath(0.12f);

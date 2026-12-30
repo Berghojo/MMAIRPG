@@ -96,6 +96,27 @@ class FrontPaint:
         light(self.spot((44, eye_height - 24), (18, 10)), 0.13)
         light(self.spot((0, -chin + 11), (13, 9)), 0.10)
 
+    def enliven(self, lids, eye_height, woman):
+        """Colour over the light and shade: lash line and lid shadow along the real lids, blood in cheeks and nose."""
+        upper = sorted(lids[0])
+        inner, outer = upper[0], upper[-1]
+        above = lambda lift: [(x, y + lift) for x, y in upper]
+        blood = (1.02, 0.915, 0.925)
+        if woman:
+            self.tint(self.stroke([*above(5.5), (outer[0] + 9, outer[1] + 7)], [4.0, *[10.0] * (len(upper) - 1), 3.0], 2.6), (0.60, 0.47, 0.50))
+            self.tint(self.stroke([*above(1.8), (outer[0] + 5, outer[1] + 3.5)], [2.0, *[4.5] * (len(upper) - 1), 1.0], 1.0), (0.56, 0.44, 0.46))
+            self.paint(self.stroke([*above(0.5), (outer[0] + 3.5, outer[1] + 1.8), (outer[0] + 8, outer[1] + 4.6)], [0.8, *[2.0] * (len(upper) - 1), 2.0, 0.3], 0.3) * 0.92, (0.09, 0.06, 0.06))
+            self.tint(self.spot((outer[0], outer[1] - 4), (13, 7)), (0.80, 0.68, 0.68))
+            self.tint(self.spot((47, eye_height - 27), (30, 19)), blood)
+            self.tint(self.spot((55, eye_height - 21), (20, 12)), (1.01, 0.93, 0.94))
+            self.tint(self.spot((0, 0), (13, 10)), (1.02, 0.94, 0.93))
+            return
+        self.tint(self.stroke(above(4.0), [3.0, *[8.0] * (len(upper) - 2), 4.0], 2.4), (0.70, 0.58, 0.56))
+        self.paint(self.stroke(above(0.3), [0.5, *[1.3] * (len(upper) - 2), 0.8], 0.35) * 0.75, (0.16, 0.11, 0.10))
+        self.tint(self.spot((inner[0] + 8, eye_height - 13), (15, 7)), (0.86, 0.78, 0.80))
+        self.tint(self.spot((40, eye_height - 26), (28, 17)), blood)
+        self.tint(self.spot((0, 4), (16, 17)), (1.02, 0.91, 0.90))
+
     def clear_edge(self, width=6.0):
         """The outer edge stays bare skin: the sides of the head are drawn with it."""
         bare = np.clip((self.x - (WIDTH - 1.5 - width)) / width, 0, 1)[..., None]

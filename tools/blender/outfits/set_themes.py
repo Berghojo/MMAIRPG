@@ -13,6 +13,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import cast_badges as cast
 import set_classes as classes
 import set_heroine as heroine
 import set_schuetze as pattern
@@ -279,7 +280,7 @@ def koenig_schuetze(g, fit):
     for lod in LODS:
         court_tails(g, lod, fit, hips)
         if lod < 2:
-            belt_gear(g, lod, fit, hips)
+            cast.on_belt(g, lod, fit, hips, "lion", ease=0.050)
 
 
 def koenig_bollwerk(g, fit):
@@ -288,7 +289,7 @@ def koenig_bollwerk(g, fit):
     for lod in LODS:
         torn_strips(g, lod, "court_cloth", "CLOTH", hips, fit.waist - 0.02, [(0.34, 1.20, 0.62, 0.46, -0.024), (-1.20, -0.34, 0.46, 0.62, -0.024)], "TRIM")
         if lod < 2:
-            belt_gear(g, lod, fit, hips, 0.060)
+            cast.on_belt(g, lod, fit, hips, "lion", 0.115, 0.052)
 
 
 def koenig_feldscher(g, fit):
@@ -297,7 +298,7 @@ def koenig_feldscher(g, fit):
     for lod in LODS:
         shawl(g, lod, fit, "CLOTH2", 0.090, trim="TRIM")
         if lod < 2:
-            belt_gear(g, lod, fit, hips)
+            cast.on_belt(g, lod, fit, hips, "lion", ease=0.050)
 
 
 def koenig_klinge(g, fit):
@@ -307,7 +308,7 @@ def koenig_klinge(g, fit):
         court_tails(g, lod, fit, hips)
         torn_strips(g, lod, "over_cloth", "CLOTH", hips, fit.waist - 0.02, [(0.36, 1.10, 0.74, 0.56, 0.040), (-1.10, -0.36, 0.56, 0.74, 0.040)], "TRIM")
         if lod < 2:
-            belt_gear(g, lod, fit, hips)
+            cast.on_belt(g, lod, fit, hips, "lion", ease=0.050)
 
 
 def nacht_tabard(g, lod, fit, hips):
@@ -320,6 +321,7 @@ def nacht_schuetze(g, fit):
     hips, _ = trunks(g)
     for lod in LODS:
         nacht_tabard(g, lod, fit, hips)
+        cast.on_belt(g, lod, fit, hips, "skull", 0.080)
         if lod < 2:
             belt_vials(g, lod, fit, hips, (-0.72, -0.52, 0.72, 0.96, 1.20))
 
@@ -328,6 +330,7 @@ def nacht_bollwerk(g, fit):
     classes.bollwerk_plate(g, fit)
     hips, _ = trunks(g)
     for lod in LODS:
+        cast.on_belt(g, lod, fit, hips, "skull", 0.100)
         torn_strips(g, lod, "long_cloth", "CLOTH", hips, fit.waist - 0.02, [(0.30, 0.92, 0.46, 0.38, -0.022), (-0.92, -0.30, 0.38, 0.46, -0.022)], "TRIM")
         torn_strips(g, lod, "side_cloth", "CLOTH2", hips, fit.waist - 0.02, [(1.00, 2.00, 0.42, 0.34, -0.022), (-2.00, -1.00, 0.34, 0.42, -0.022)])
 
@@ -346,6 +349,7 @@ def nacht_klinge(g, fit):
     hips, _ = trunks(g)
     for lod in LODS:
         nacht_tabard(g, lod, fit, hips)
+        cast.on_belt(g, lod, fit, hips, "skull", 0.080)
         torn_strips(g, lod, "dark_rags", "CLOTH", hips, fit.waist - 0.02, [(0.40, 1.20, 0.60, 0.40, 0.022), (1.30, 2.20, 0.44, 0.34, 0.026), (-1.20, -0.40, 0.40, 0.60, 0.022), (-2.20, -1.30, 0.34, 0.44, 0.026)])
 
 
@@ -401,6 +405,8 @@ COATS = {
     },
 }
 SHOULDERS = {"kupfer": (square_pauldrons, COPPER_SHOULDERS), "koenig": (winged_pauldrons, GOLD_SHOULDERS), "nacht": (spiked_pauldrons, SILVER_SHOULDERS)}
+"""Casting, size, angle to the top, forwards."""
+SHOULDER_BADGES = {("koenig", "bollwerk"): ("lion", 0.180, 0.36, 0.75), ("nacht", "bollwerk"): ("skull", 0.140, 0.24, 0.90)}
 SHOULDER_SIZE = {"schuetze": 0.90, "bollwerk": 1.22, "feldscher": 0.82, "klinge": 0.86}
 BOOTS = {"kupfer": (copper_boots, COPPER_BOOTS), "koenig": (classes.plated_boots, {**STEEL_BOOTS, "foot": "METAL", "shaft": "METAL"}), "nacht": (pointed_greaves, {**STEEL_BOOTS, "foot": "METAL", "shaft": "METAL"})}
 
@@ -409,7 +415,10 @@ def piece_of(theme, cls, piece, fit):
     if piece == "coat":
         return (*COATS[theme][cls], fit)
     if piece == "pauldrons":
-        return (*SHOULDERS[theme], varied(fit, pauldron=fit.pauldron * SHOULDER_SIZE[cls]))
+        make, look = SHOULDERS[theme]
+        if (theme, cls) in SHOULDER_BADGES:
+            make = cast.with_badge(make, *SHOULDER_BADGES[theme, cls])
+        return make, look, varied(fit, pauldron=fit.pauldron * SHOULDER_SIZE[cls])
     if piece == "boots":
         return (*BOOTS[theme], fit)
     knee = {"knee": "METAL"}

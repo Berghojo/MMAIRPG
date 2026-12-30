@@ -318,6 +318,36 @@ class HeavyParts(Fittings):
             path = [self.spot(side * a, low, 0.002)[0], self.spot(side * a, low + 0.003, 0.018)[0], self.spot(side * a, high - 0.003, 0.018)[0], self.spot(side * a, high, 0.002)[0]]
             self.add(self.trim, [sweep(0.0052, path, 6)])
 
+    def throat_guard(self, lames=2, drop=0.062, flare=0.044, edge=lambda a: 1.0):
+        """Lames that hang from the rim and flare away from the neck: they hide the gap from the front and never touch the skin.
+        `edge` gives the length of the lames round the head, which makes every guard its own."""
+        around, overlap = (32 if lames < 3 else 20, 22, 10)[self.lod], 0.010
+        rims, plates = [], []
+
+        def hanging(a, down):
+            x, y, z = self.helm.place(a, CHIN)
+            down *= edge(math.remainder(a, FULL_TURN))
+            out = 0.004 + flare * (down / drop) ** 0.8
+            return (x + out * math.sin(a), y + 0.006 - down * (1.0 - 0.22 * abs(math.sin(a))), z + out * math.cos(a))
+
+        for k in range(lames):
+            high, low = max(0.0, drop * k / lames - overlap), drop * (k + 1) / lames
+
+            def plate(u, v, high=high, low=low, k=k):
+                a = FULL_TURN * u
+                x, y, z = hanging(a, high + (low - high) * v)
+                inward = 0.0035 * k * (1.0 - v)
+                return (x - inward * math.sin(a), y, z - inward * math.cos(a)), (math.sin(a), 0.5, math.cos(a))
+
+            plates.append(shell(plate, around, 1, 0.004))
+            rims.append(sweep(0.0048, [plate(i / around, 1.0)[0] for i in range(around)], 5 if self.near and lames < 3 else 4, closed=True))
+        self.far(self.metal, plates)
+        if self.close:
+            self.add(self.trim, rims)
+        if self.near and lames < 3:
+            studs = [(hanging(FULL_TURN * (i + 0.5) / 16, drop * 0.36), (math.sin(FULL_TURN * (i + 0.5) / 16), 0.4, math.cos(FULL_TURN * (i + 0.5) / 16))) for i in range(16)]
+            self.add(self.trim, [rivet(lifted(point, normal, 0.003), normal, 0.0040) for point, normal in studs])
+
     def temple(self, side):
         """The heavy ear plate: a thick disc under the cog hinge."""
         point, normal = self.spot(side * 1.56, 0.040, 0.002)

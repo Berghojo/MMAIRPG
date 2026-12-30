@@ -38,7 +38,8 @@ IMPORTED = ("hair_tousled",)
 CAST_STEPS = (1, 3, 6)
 EDGE_REACH = 2.5
 LID_SHADE = (71.0, 127.0)
-HUMAN_IRIS, RAT_IRIS = 0.80, 0.74
+LID_TONE, LID_TONE_WOMAN = (0.60, 0.46, 0.43), (0.40, 0.27, 0.28)
+HUMAN_IRIS, WOMAN_IRIS, RAT_IRIS = 0.80, 1.04, 0.74
 
 HEADS = {
     "human_f": dict(chin=b.HUMAN_WOMAN.chin(), look=b.HUMAN_WOMAN, skin=c.human_woman, paint=c.paint_human_woman, eye=b.HUMAN_WOMAN.ball(), lids=c.WOMAN_LIDS, mouth=b.HUMAN_WOMAN.mouth()),
@@ -457,6 +458,11 @@ def paint_place(name):
     return PAINT_LAYERS.index(name), 0.0, 1.0
 
 
+def iris_of(head):
+    """Higher is smaller: a woman's larger eyeball carries an iris of ordinary size, with white around it."""
+    return head.get("iris", WOMAN_IRIS if "look" in head and head["look"].gentle else HUMAN_IRIS)
+
+
 def export_head(name):
     head = HEADS[name]
     painted = "paint" in head
@@ -473,7 +479,7 @@ def export_head(name):
     skin, report = modelled_part(SKIN, FACE, head["skin"](), head.get("budgets", SKIN_TRIANGLES), on_canvas if painted else None, head, civil.blurs(name))
     parts = [skin]
     if "lids" in head:
-        parts.append(eye_part(head["eye"], head.get("iris", HUMAN_IRIS), eye_warp(head)))
+        parts.append(eye_part(head["eye"], iris_of(head), eye_warp(head)))
         parts += lid_parts(head, *on_canvas(np.array([(0.0, 0.0, -150.0), (*head.get("inked", head["lids"])[0][2], 0.0), (*LID_SHADE, 0.0)])))
         if head.get("on_body", True):
             parts.append(mouth_part(head))
@@ -500,9 +506,10 @@ def painted_canvas(name, size):
     canvas.lay_toned_brows()
     if not name.startswith("rat"):
         man = "_m" in name
-        canvas.deepen(HEADS[name]["eye"][0][1], -HEADS[name]["look"].painted[0], 0.8 if man else 0.30)
+        canvas.deepen(HEADS[name]["eye"][0][1], -HEADS[name]["look"].painted[0], 0.8 if man else 0.45)
+        canvas.enliven(HEADS[name]["lids"], HEADS[name]["eye"][0][1], not man)
         canvas.clear_edge()
-    canvas.tint(canvas.shape([(66, 122), (76, 122), (76, 131), (66, 131)], 0.3), (0.74, 0.60, 0.56))
+    canvas.tint(canvas.shape([(66, 122), (76, 122), (76, 131), (66, 131)], 0.3), LID_TONE_WOMAN if name in ("human_f", "elf_f", "dwarf_f") or name[:-2] in ("human_f", "elf_f", "dwarf_f") else LID_TONE)
     colour = np.clip(canvas.colour * 0.5, 0, 1) ** (1 / 2.2)
     layer = np.dstack([colour, np.clip(canvas.hair, 0, 1)])
     return np.dstack([np.asarray(Image.fromarray(layer[..., k].astype(np.float32)).resize(size, Image.BICUBIC)) for k in range(4)])

@@ -4,6 +4,7 @@
 // and handed to buildCharacter through Sculptor::modelled (per-LOD reduction, skinned 100 % to the bone).
 #include <cmath>
 
+#include "game/content/class_sets.hpp"
 #include "game/content/sculpt.hpp"
 
 namespace game::sculpt {
@@ -187,7 +188,7 @@ void heavyArms(Sculptor& S, int slot, int trimSlot, float inflate) {
 }
 
 void greatHelm(Sculptor& S, int slot, int trimSlot, bool crested) {
-    if (emitHeadArmourAsset(S, "helm_great", {slot, trimSlot, trimSlot})) {
+    if (emitHeadArmourAsset(S, wearsOpenHelm(S.look) ? "helm_great_open" : "helm_great", {slot, trimSlot, trimSlot})) {
         if (crested) emitHeadArmourAsset(S, "helm_crest", {slot, trimSlot, trimSlot});
         return;
     }

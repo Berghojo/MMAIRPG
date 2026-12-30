@@ -14,6 +14,7 @@ import mathutils
 import goggles as plain_goggles
 import hat_gunner as hat
 import hood as plain_hood
+import open_helms
 from face_helms import BarredHelm, CrossHelm, FaceParts, LeafHelm, OniHelm, PotHelm, ProwHelm, WelderHelm, crescent
 from heavy_helm import HALF_DEPTH, DiverHelm, HeavyHelm, HeavyParts, heavy_face, height
 from helm_fittings import SKIN, block, ring, rivet
@@ -124,15 +125,16 @@ def hood_badge(model, lod, surface, kind, size, slot="TRIM", v=0.02, lift=0.006,
 
 
 def face_mask(model, lod, slot="LEATHER", trim="TRIM", glow=False):
-    """A stiff mask over nose and mouth, with breathing slots."""
+    """A stiff mask with breathing slots: its edge crosses the bridge of the nose, it ends just below the chin."""
     rows = {0: (18, 6), 1: (12, 4), 2: (8, 2)}[lod]
 
     def surface(u, v):
         a = (2 * u - 1) * 1.42
-        y = -0.072 + 0.098 * v
+        y = -0.052 + 0.105 * v
         front = max(math.cos(a), 0.0)
         r = 0.094 + 0.010 * math.sin(math.pi * v) - 0.012 * (1 - v)
-        return (r * 0.90 * math.sin(a), y + 0.012 * front ** 6 * v, 0.004 + r * 1.14 * math.cos(a) + 0.020 * front ** 6 * (0.4 + 0.6 * v)), (math.sin(a), 0.0, math.cos(a))
+        nose = 0.016 * front ** 22 * math.exp(-((v - 0.80) / 0.26) ** 2)
+        return (r * 0.90 * math.sin(a), y + 0.022 * front ** 8 * v, 0.004 + r * 1.14 * math.cos(a) + 0.018 * front ** 6 * (0.6 + 0.4 * v) + nose), (math.sin(a), 0.0, math.cos(a))
 
     model.add("mask", slot, [shell(surface, rows[0], rows[1], 0.005)])
     if lod in CLOSE:
@@ -269,6 +271,7 @@ def erzbischof_bollwerk(model, lod):
     h = CrossHelm()
     parts = FaceParts(model, lod, h)
     parts.body()
+    parts.throat_guard(1, 0.052, 0.034, lambda a: 1.0 + 0.45 * max(0.0, 1.0 - abs(a) / 0.45))
     for side in (-1, 1):
         parts.slit(side * 0.10, side * 0.86, 0.050, 0.064, "GLOW")
     parts.far("TRIM", [shell(h.strip(-0.085, 0.085, lambda u: -0.160, lambda u: 0.200, SKIN + 0.003), 2, 8 if lod < 2 else 3, 0.007),
@@ -307,6 +310,7 @@ def schmiedefuerst_bollwerk(model, lod):
     h = WelderHelm()
     parts = FaceParts(model, lod, h)
     parts.body()
+    parts.throat_guard(1, 0.070, 0.050, lambda a: 1.0 if abs(a) < 0.62 else 0.62)
     parts.crown_plate(0.022)
     parts.slit(-0.42, 0.42, 0.040, 0.070, "GLOW", frame_radius=0.0060)
     parts.far("GLOW", [shell(h.strip(-0.34, 0.34, lambda u: -0.128, lambda u: -0.040, SKIN + 0.001), 6 if lod < 2 else 2, 2 if lod < 2 else 1, 0.002)])
@@ -351,6 +355,7 @@ def admiral_bollwerk(model, lod):
     h = ProwHelm()
     parts = FaceParts(model, lod, h)
     parts.body()
+    parts.throat_guard(2, 0.060, 0.040, lambda a: 0.72 + 0.50 * max(0.0, 1.0 - abs(a) / 1.1))
     for side in (-1, 1):
         parts.slit(side * 0.08, side * 0.74, lambda u: 0.054 + 0.006 * u, lambda u: 0.066 + 0.006 * u)
     plume = []
@@ -412,6 +417,7 @@ def schrottbaron_bollwerk(model, lod):
     h = PotHelm()
     parts = FaceParts(model, lod, h)
     parts.body()
+    parts.throat_guard(2, 0.056, 0.046, lambda a: 0.92 + 0.12 * math.sin(3 * a + 1.0) + 0.08 * math.sin(7 * a))
     parts.slit(-0.72, 0.10, lambda u: 0.034 + 0.014 * u, lambda u: 0.068 - 0.006 * u, "GLOW", frame_radius=0.0065)
     parts.lamp(-1, radius=0.031)
     scrap(model, h, lod, [(-0.30, 0.140, 0.40, 0.032), (0.55, 0.010, 0.34, 0.060), (2.30, 0.080, 0.40, 0.060), (-2.45, 0.000, 0.36, 0.050), (-0.62, -0.090, 0.30, 0.040)])
@@ -460,6 +466,7 @@ def uhrwerkmonarch_bollwerk(model, lod):
     h = BarredHelm()
     parts = FaceParts(model, lod, h)
     parts.body()
+    parts.throat_guard(3, 0.064, 0.040)
     parts.far("LEATHER", [shell(h.strip(-0.74, 0.74, lambda u: -0.098, lambda u: 0.088, SKIN + 0.001), 12 if lod < 2 else 4, 4 if lod < 2 else 2, 0.002)])
     for side in (-1, 1):
         parts.slit(side * 0.18, side * 0.46, lambda u: 0.044 + 0.006 * u, lambda u: 0.058 + 0.008 * u, "GLOW", SKIN + 0.004, 6, 0.0)
@@ -531,6 +538,7 @@ def hueter_bollwerk(model, lod):
     h = LeafHelm()
     parts = FaceParts(model, lod, h)
     parts.body()
+    parts.throat_guard(2, 0.066, 0.044, lambda a: 0.74 + 0.30 * abs(math.sin(4 * a)))
     for side in (-1, 1):
         parts.slit(side * 0.13, side * 0.74, lambda u: 0.036 + 0.016 * u, lambda u: 0.070 - 0.004 * u)
     parts.slit(-0.10, 0.10, -0.165, -0.022, "LEATHER", across=6)
@@ -581,6 +589,7 @@ def reaktorkoloss_bollwerk(model, lod):
     parts = HeavyParts(model, lod, h)
     parts.body()
     parts.crown_plate()
+    parts.throat_guard()
     segments = (22, 14, 8)[lod]
     port = frame((0, height(0.040), HALF_DEPTH * 1.02 + 0.010), (0, 0.03, 1))
     model.add("porthole", "GLOW", lathe([(0, -0.010), (0.062, -0.010), (0.060, 0.014), (0.040, 0.026), (0, 0.032)], segments, port, False))
@@ -647,6 +656,11 @@ def ray_crown(h, lod, rays, y, spread, tallest, drop, width=0.013, lean=0.03):
 HALF_WIDTH_BRIM = 0.130
 
 
+def cone(root, tip, radius):
+    way = mathutils.Vector(tip) - mathutils.Vector(root)
+    return lathe([(0, 0), (radius, 0), (radius * 0.72, way.length * 0.55), (0, way.length)], 8, frame(root, tuple(way)), False)
+
+
 def finsternis_bollwerk(model, lod):
     """The oni general: a ribbed samurai bowl with a great lying moon over a grinning demon mask."""
     h = OniHelm()
@@ -655,6 +669,7 @@ def finsternis_bollwerk(model, lod):
     parts.eyes(True)
     parts.slit(-0.46, 0.46, lambda u: -0.092 + 0.010 * abs(2 * u - 1), lambda u: -0.052 + 0.012 * abs(2 * u - 1), "GLOW", SKIN + 0.0005, 14, 0.0)
     parts.neck_lames(3 if lod < 2 else 2)
+    parts.throat_guard(2, 0.066, 0.046, lambda a: 0.86 + 0.22 * abs(math.cos(1.5 * a)))
 
     def brim(u, v):
         a = (2 * u - 1) * 1.25
@@ -669,7 +684,7 @@ def finsternis_bollwerk(model, lod):
     model.add("brow_sun", "TRIM", badge("finsternis", facing((moon[0], moon[1] + 0.022, moon[2] + 0.006), (0, 0.25, 1)), 0.040, lod))
     model.add("brow_fire", "GLOW", lathe([(0, 0), (0.015, 0.0), (0.012, 0.004), (0, 0.006)], 12, facing((moon[0], moon[1] + 0.022, moon[2] + 0.002), (0, 0.25, 1))))
     model.add("brim_edge", "TRIM", [sweep(0.0045, [brim(k / 10, 1.0)[0] for k in range(11)], 5)])
-    parts.ribs(8, 0.118, 0.248)
+    parts.ribs(6, 0.118, 0.248)
     teeth = []
     for k in range(9):
         a = -0.40 + 0.10 * k
@@ -678,7 +693,7 @@ def finsternis_bollwerk(model, lod):
             y = -0.090 if low else -0.054
             root, normal = h.spot(a, y, SKIN + 0.004)
             tip, _ = h.spot(a, y + (rise if low else -rise), SKIN + 0.006)
-            teeth.append(leaf_plate(root, tip, 0.0068, normal, 0.006, 0.05))
+            teeth.append(cone(root, tip, 0.0062))
     model.add("teeth", "TRIM", teeth)
     lips = [sweep(0.0060, h.line([(-0.50, -0.070), (-0.30, y), (0.0, y - 0.002), (0.30, y), (0.50, -0.070)], SKIN + 0.002, 8), 5) for y in (-0.044, -0.101)]
     model.add("lips", "CLOTH2", lips)
@@ -707,7 +722,7 @@ def finsternis_schuetze(model, lod):
         front = max(math.cos(a), 0.0)
         reach = 0.120 * front ** 26 * (((1.0 - v) / 0.70) ** 0.75 if v > 0.30 else 0.30 + 0.70 * (v / 0.30) ** 2)
         r = 0.094 + 0.010 * math.sin(math.pi * v)
-        y = -0.076 + 0.112 * v + 0.016 * front ** 5 * v
+        y = -0.050 + 0.106 * v + 0.020 * front ** 6 * v
         return (r * 0.92 * math.sin(a), y - reach * 0.42 * (1.0 - v), 0.006 + r * 1.16 * math.cos(a) + reach), (math.sin(a), 0.15, math.cos(a))
 
     model.add("beak", "METAL", [shell(beak, rows[0], rows[1], 0.005)])
@@ -866,6 +881,8 @@ def finsternis_klinge_crown(model, lod):
 
 ECLIPSE = {f"finsternis_{c}{kind}": globals()[f"finsternis_{c}{kind}"] for c in ("schuetze", "bollwerk", "feldscher", "klinge") for kind in ("", "_crown")}
 PIECES = {f"{t}_{c}": globals()[f"{t}_{c}"] for t in ("erzbischof", "schmiedefuerst", "admiral", "schrottbaron", "uhrwerkmonarch", "hueter", "reaktorkoloss") for c in ("schuetze", "bollwerk", "feldscher", "klinge")} | ECLIPSE
+PIECES |= {f"{t}_bollwerk_open": build for t, build in open_helms.RELICS.items()} | open_helms.CLASSIC
+NAMED_IN_FULL = ("_crown", "_open")
 
 
 def write(build, path):
@@ -879,10 +896,11 @@ def write(build, path):
 
 
 def main():
+    out_dir = os.environ.get("MM_OUT_DIR", OUT_DIR)
     wanted = [p for p in os.environ.get("MM_PIECES", "").split(",") if p] or list(PIECES)
     first, step = (int(x) for x in os.environ.get("MM_SHARE", "0/1").split("/"))
     for name in wanted[first::step]:
-        write(PIECES[name], os.path.join(OUT_DIR, name + ("" if name.endswith("_crown") else "_head") + ".mmm"))
+        write(PIECES[name], os.path.join(out_dir, name + ("" if name.endswith(NAMED_IN_FULL) else "_head") + ".mmm"))
 
 
 if __name__ == "__main__":

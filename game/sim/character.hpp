@@ -185,7 +185,9 @@ struct LegPose {
  * joint (bone offset + Pose::rootOffset). The sole stays level in root space, then pitched by `footPitch`
  * (+ = toes down / heel up).
  */
-LegPose solveLeg(const HumanoidRig& r, int side, const mm::Quat& pelvis, mm::Vec3 pelvisPos, mm::Vec3 ankle, float footPitch);
+constexpr float STRIDING_KNEE_EASES_FROM = 0.92f, STANDING_KNEE_EASES_FROM = 0.955f, STRAIGHTEST_LEG = 0.995f;
+/** `easesFrom`: share of the leg length from which the knee is kept from snapping straight. */
+LegPose solveLeg(const HumanoidRig& r, int side, const mm::Quat& pelvis, mm::Vec3 pelvisPos, mm::Vec3 ankle, float footPitch, float easesFrom = STRIDING_KNEE_EASES_FROM);
 
 /**
  * Procedural humanoid animation: locomotion from foot targets (two-bone IK onto the real terrain,

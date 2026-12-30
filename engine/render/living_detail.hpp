@@ -10,7 +10,7 @@ const float STRAND_LENGTH = 26.0, STRAND_TILT = 0.55, STRAND_DARK = 0.34, STRAND
 const vec3 HAIR_NEVER_BLACK = vec3(0.0300, 0.0245, 0.0235);
 const float HAIR_SHEEN = 0.26, HAIR_SKY_SHEEN = 0.55;
 const float PORE = 0.0009, SKIN_GRAIN = 0.0021, PORE_DEPTH = 0.13, GRAIN_DEPTH = 0.045;
-const float SKIN_GLOSS = 0.050, LIP_GLOSS = 0.055, SKIN_EDGE_GLOSS = 0.10;
+const float SKIN_GLOSS = 0.050, LIP_GLOSS = 0.028, SKIN_EDGE_GLOSS = 0.10;
 
 float stillSeen(float size, float pixel) { return 1.0 - smoothstep(0.35, 0.85, pixel / size); }
 
@@ -92,7 +92,8 @@ void skinGloss(Surface s, float lips, vec3 wp, inout vec3 direct, inout vec3 amb
   float depth = dot(wp - u_camPos.xyz, -vec3(u_view[0][2], u_view[1][2], u_view[2][2]));
   float towards = max(dot(s.N, normalize(V + u_sunDir.xyz)), 0.0);
   float shine = SKIN_GLOSS * pow(towards, 18.0) + (0.5 * SKIN_GLOSS + LIP_GLOSS * lips) * pow(towards, 90.0);
-  float edge = pow(1.0 - max(dot(s.N, V), 0.0), 4.0);
+  float facing = dot(s.N, V);
+  float edge = pow(1.0 - max(facing, 0.0), 4.0) * smoothstep(-0.20, 0.05, facing) * smoothstep(0.02, 0.14, dot(s.albedo, LUMINANCE));
   direct += u_sunColor.rgb * (shine * smoothstep(0.0, 0.3, dot(s.N, u_sunDir.xyz)) * shadowFactor(wp, s.N, depth));
   ambient += skyRadiance(reflect(-V, s.N), 4.0) * (u_fog.w * s.ao * (SKIN_EDGE_GLOSS * edge + 0.012));
 }

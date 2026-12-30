@@ -775,7 +775,7 @@ std::array<SlotMaterial, SLOT_COUNT> slotMaterials(const Appearance& a) {
     relief(CLOTH2, CM_CANVAS, 0.09f, 0.84f);
     relief(LEATHER, CM_QUILTED, 0.085f, 0.66f);
     relief(METAL, metalK == 0 ? CM_PLATE : CM_HAMMERED, 0.22f, 0.96f);
-    relief(TRIM, CM_FILIGREE, 0.08f, 0.86f);
+    relief(TRIM, CM_HAMMERED, 0.22f, 0.45f);
     // piece colours: only the garment and armour materials (skin, hair and eyes are the wearer's)
     for (CharSlot slot : {CLOTH, CLOTH2, LEATHER, METAL, TRIM, GLOW})
         for (int e = 0; e < EQ_ARMOUR_SLOTS; ++e)

@@ -27,6 +27,8 @@ struct SetHeadgear {
     int material = CLOTH;
 };
 SetHeadgear classSetHeadgear(const Appearance& a);
+/** A heavy helm on a woman: bowl and cheek plates, the face and the hair below it stay free. */
+bool wearsOpenHelm(const Appearance& a);
 /** Swaps the class pieces a figure wears for the same pieces of `set`, with matching headgear and colours. */
 void wearClassSet(Appearance& a, ClassSet set);
 

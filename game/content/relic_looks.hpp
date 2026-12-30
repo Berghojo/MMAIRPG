@@ -43,6 +43,8 @@ int wholeRelicLook(const Appearance& a);
 bool wearsRelicCrown(const Appearance& a);
 /** The Finsternis hangs another piece on the back of every class. */
 std::string relicOrnamentName(const RelicLook& relic);
+/** Women's heavy helms leave the face open, like the rest of their armour. */
+bool wearsOpenWarHelm(const Appearance& a);
 std::string relicHeadName(const Appearance& a, const RelicLook& relic);
 std::string relicGarmentName(const RelicLook& relic, EquipSlot slot, bool feminine);
 /** Weapon files are shared by all looks of a collection: "<collection>_<weapon>". */

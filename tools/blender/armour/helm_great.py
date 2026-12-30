@@ -14,6 +14,7 @@ LODS = range(3)
 def build(lod):
     parts = FaceParts(Model(lod), lod, CrossHelm(), "PRIMARY", "ACCENT", "STRAP")
     parts.body()
+    parts.throat_guard(1, 0.054, 0.038)
     parts.slit(-0.80, 0.80, 0.044, 0.070, "STRAP", frame_radius=0.0060)
     parts.lamp(1)
     if lod == 2:

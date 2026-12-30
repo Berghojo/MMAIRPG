@@ -158,17 +158,15 @@ float heavyInHand(const CharacterState& s) {
     return loadoutHeaviness(s.weapon, s.offhand) * smoothRange(0.5f, 1.0f, s.weaponDrawn);
 }
 
-LegPose solveLeg(const HumanoidRig& r, int side, const Quat& pelvis, Vec3 pelvisPos, Vec3 ankle, float footPitch) {
+LegPose solveLeg(const HumanoidRig& r, int side, const Quat& pelvis, Vec3 pelvisPos, Vec3 ankle, float footPitch, float easesFrom) {
     const size_t si = size_t(side);
     const Vec3 hip = pelvisPos + pelvis.rotate(r.skel.bones()[size_t(r.thigh[si])].offset);
     const Vec3 l = pelvis.conjugate().rotate(ankle - hip);  // pelvis frame: +Z forward, -Y down, +X left
     const float down = std::max(-l.y, 0.05f);
     const float roll = std::atan2(l.x, down);  // sideways: swing the leg out of the sagittal plane
-    // soft reach limit: past 92 % of the leg length the target distance is eased in (tanh), so the knee never
-    // snaps through the straight-leg singularity of the IK (that showed as pops when a stride overreached)
     Vec2 tgt{l.z, std::sqrt(down * down + l.x * l.x)};
-    const float full = r.thighLen + r.shinLen, knee0 = 0.92f * full, dist = length(tgt);
-    if (dist > knee0) tgt = tgt * ((knee0 + 0.075f * full * std::tanh((dist - knee0) / (0.075f * full))) / dist);
+    const float full = r.thighLen + r.shinLen, knee0 = easesFrom * full, room = (STRAIGHTEST_LEG - easesFrom) * full, dist = length(tgt);
+    if (dist > knee0) tgt = tgt * ((knee0 + room * std::tanh((dist - knee0) / room)) / dist);
     float hipA, knee;
     twoBoneIK(r.thighLen, r.shinLen, tgt, hipA, knee);
     LegPose o;
@@ -1146,7 +1144,13 @@ constexpr float TOE_ROLL_RISE = 0.13f;
 constexpr float NO_FADE = 10.0f;
 constexpr float DRAW_REACH_RISE = 0.15f;
 constexpr float DRAW_REACH_FALL_FROM = 0.85f;
-constexpr float HEAVY_SWING_DROP = 0.07f;
+constexpr float HEAVY_SWING_DROP = 0.07f, STANDING_LEG_REACH = 0.993f, STRIDING_LEG_REACH = 0.97f;
+constexpr float STANDING_HIP_EASE = 0.010f, STRIDING_HIP_EASE = 0.04f;
+/** Blends two leg lengths (shares of the straight leg) so that the knee angle changes evenly: it goes with the root of what is missing to the full length. */
+float evenlyBending(float straighter, float softer, float amount) {
+    const float missing = lerpf(std::sqrt(1.0f - straighter), std::sqrt(1.0f - softer), amount);
+    return 1.0f - missing * missing;
+}
 constexpr float HEAVY_LUNGE_STEP = 0.2f;
 constexpr float TRANSITION_HANDOVER_FROM = 0.5f;
 constexpr float START_SPEED = 0.3f;
@@ -2042,7 +2046,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     float pelvisDrop = gaitHeight - 0.025f * runDrive - 0.035f * heavyHeld * moveK - 0.07f * heave + (d.init ? d.land : 0.0f) - life.crouch;
     pelvisDrop += skill.weight * (skill.hop - skill.drop * (1.0f - 0.6f * moveK));
     if (clip.active) pelvisDrop -= HEAVY_SWING_DROP * heavyHeld * stepK;
-    const float reachR = 0.97f * (r.thighLen + r.shinLen);  // keep a little knee bend: IK is steep near straight
+    const float striding = std::max({1.0f - ii.weight, airW, dashLegW, deathW});
+    const float reachR = evenlyBending(STANDING_LEG_REACH, STRIDING_LEG_REACH, striding) * (r.thighLen + r.shinLen);
     Vec3 rootShift{id.hipShift, 0, 0};
     // swing: lunge into the hit (less while running: the legs keep their stride); hit: knocked back
     if (isSwing(s.action) && strike == Strike::ShieldBash)  // the charge starts inside the wind-up (shoulder step)
@@ -2108,7 +2113,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         const float h2 = std::min(dx * dx + dz * dz, reachR * reachR * 0.9f);
         // drop at which the leg is at full reach; a swinging foot barely counts (its knee bends instead)
         const float limit = lerpf(pelvisDrop, ankle[side].y + std::sqrt(reachR * reachR - h2) - hip.y, support[side]);
-        const float k = 0.04f, hdiff = std::max(k - std::abs(groundDrop - limit), 0.0f) / k;
+        const float k = lerpf(STANDING_HIP_EASE, STRIDING_HIP_EASE, striding), hdiff = std::max(k - std::abs(groundDrop - limit), 0.0f) / k;
         groundDrop = std::min(groundDrop, limit) - hdiff * hdiff * k * 0.25f;
     }
     groundDrop = std::max(groundDrop, pelvisDrop - 0.4f);
@@ -2260,7 +2265,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     // ---- legs: ground IK under the rotated pelvis, blended with the airborne / roll / death leg poses
     const Vec3 pelvisPos = r.skel.bones()[size_t(r.pelvis)].offset + p.rootOffset;
     for (int side = 0; side < 2; ++side) {
-        LegPose leg = solveLeg(r, side, pelvisQ, pelvisPos, ankle[side], footPitch[side]);
+        LegPose leg = solveLeg(r, side, pelvisQ, pelvisPos, ankle[side], footPitch[side], evenlyBending(STANDING_KNEE_EASES_FROM, STRIDING_KNEE_EASES_FROM, striding));
         auto mix = [&](float hipA, float knee, float w) {
             if (w <= 0) return;
             leg.thigh = Quat::slerp(leg.thigh, fwd(hipA), w);

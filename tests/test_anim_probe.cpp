@@ -495,11 +495,11 @@ TEST("Bewegung: Waffenarm pumpt im Lauf mit statt starr zu stehen") {
 TEST("Idle: wippt auf stehenden Fuessen, mit Waffe tiefer als ohne") {
     if (!game::humanoidClips().hasLocomotion()) return;
     const auto& rig = game::humanoidRig();
-    constexpr float LOOP_SECONDS = 2.4f;
+    constexpr float LOOP_SECONDS = 2.4f, STANDING_TALL_STILL_BREATHES = 0.010f, READY_FOR_A_FIGHT = 0.018f;
     const auto ready = steadyCycle(0.0f, 0, LOOP_SECONDS), combat = steadyCycle(0.0f, uint8_t(game::Weapon::Sabre), LOOP_SECONDS);
     const Range readyHips = heightOf(ready, rig.pelvis), combatHips = heightOf(combat, rig.pelvis);
-    CHECK(readyHips.span() > 0.015f);
-    CHECK(combatHips.span() > 0.025f);
+    CHECK(readyHips.span() > STANDING_TALL_STILL_BREATHES);
+    CHECK(combatHips.span() > READY_FOR_A_FIGHT);
     CHECK(combatHips.high < readyHips.low - 0.03f);
     for (const auto* loop : {&ready, &combat})
         for (const int foot : rig.foot) CHECK(forwardOf(*loop, foot).span() < 0.01f);

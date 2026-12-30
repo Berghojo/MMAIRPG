@@ -74,7 +74,7 @@ void wearMetal(inout Surface s, vec3 at, vec3 bindNormal, float edge, float crea
   float broad = wearNoise(p * 9.0 + at.yz * 3.0).x, fine = wearNoise(p * 41.0 + 5.0).x;
   float tarnish = clamp(smoothstep(-0.55, 0.50, broad + 0.45 * fine + 0.7 * crease) - 0.6 * edge, 0.0, 1.0);
   s.albedo *= mix(AGED_STEEL, AGED_BRASS, warm);
-  s.albedo *= mix(vec3(1.0), mix(TARNISH_COLD, TARNISH_WARM, warm), 0.62 * tarnish);
+  s.albedo *= mix(vec3(1.0), mix(TARNISH_COLD, TARNISH_WARM, warm), mix(0.30, 0.55, warm) * tarnish);
   s.albedo = mix(s.albedo, VERDIGRIS, warm * 0.55 * smoothstep(0.35, 0.85, crease + 0.35 * fine));
   s.albedo = mix(s.albedo, s.albedo * 2.1 + 0.030, scratches(p, length(fwidth(at))) * SCRATCH_LIGHT);
   s.rough = clamp(mix(mix(WORN_METAL_ROUGH, TARNISHED_ROUGH, tarnish), RUBBED_ROUGH, clamp(edge, 0.0, 1.0)) + 0.10 * fine, 0.35, 0.95);

@@ -5,7 +5,7 @@
 // Used to judge silhouettes, armour stand-off and anatomy without a GPU (agents share one GPU; this runs
 // anywhere, also in CI).
 //
-//   mm_charview [--legendaer <collection>[,<0..2>]] [--archetype <0..9> | --look <hex|{mensch,elf,zwerg}-{w,m}|ratte[-w]|automat[-w]> | --npc <role>,<variant>]
+//   mm_charview [--set <class set>] [--legendaer <collection>[,<0..2>]] [--archetype <0..9> | --look <hex|{mensch,elf,zwerg}-{w,m}|ratte[-w]|automat[-w]> | --npc <role>,<variant>]
 //               [--facial 0..4] [--naked] [--slider <k>,<0..255>] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>]
 //               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--symbol <slot> (one piece alone, transparent)] [--motion <m/s>,<drawn 0|1>,<yaw deg>,<from s>,<step s>[,<speed before>]] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space, .frames: bone bind matrices as 3x4 rows)] --out <file.png>
 #include <algorithm>
@@ -23,6 +23,7 @@
 #include "engine/gfx/image.hpp"
 #include "game/content/appearance.hpp"
 #include "game/content/characters.hpp"
+#include "game/content/class_sets.hpp"
 #include "game/content/face_rig.hpp"
 #include "game/content/humanbody.hpp"
 #include "game/content/maps.hpp"
@@ -310,6 +311,10 @@ int main(int argc, char** argv) {
             int collection = 0, ornaments = 0;
             if (!game::parseRelicSet(val(), collection, ornaments)) return std::fprintf(stderr, "Unbekannte Sammlung\n"), 2;
             game::wearRelicSet(look, collection, ornaments);
+        } else if (k == "--set") {
+            game::ClassSet set{};
+            if (!game::parseClassSet(val(), set)) return std::fprintf(stderr, "Unbekanntes Set\n"), 2;
+            game::wearClassSet(look, set);
         } else if (k == "--look") {
             if (!game::parseLook(val(), look)) return std::fprintf(stderr, "unbekanntes Aussehen\n"), 2;
         } else if (k == "--npc") {

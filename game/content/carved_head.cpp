@@ -7,6 +7,7 @@
 
 #include "engine/core/bytes.hpp"
 #include "game/content/civil_defs.hpp"
+#include "game/content/class_sets.hpp"
 #include "game/content/items.hpp"
 #include "game/content/model_asset.hpp"
 #include "game/content/sculpt.hpp"
@@ -484,7 +485,9 @@ std::string carvedHairName(const Appearance& look) {
 
 std::string hairUnderHeadwear(const Sculptor& S) {
     const std::string own = carvedHairName(S.look);
-    if (own.empty() || S.headwearRim < 0) return {};
+    if (own.empty()) return {};
+    if (wearsOpenHelm(S.look) && hasHumanBody(S.look.species)) return "hair_bob";
+    if (S.headwearRim < 0) return {};
     if (const HairstyleDefinition* hair = chosenHair(S.look))
         return S.openHood || S.headwearRim < sculpt::NO_HEADWEAR_RIM ? hairUnderHatAsset(*hair) : own;
     if (S.openHood) return hasHumanBody(S.look.species) ? "hair_combed_back" : "";
@@ -564,7 +567,7 @@ void appendCarvedHead(const Sculptor& S, CharacterModel& model, int firstLod, in
         const FaceRig rig = lod < PROXY_LOD ? carvedFaceRig(S) : FaceRig{};
         appendAsset(S, place, *head, rig, CarvedKind::Head, model, lod, worn);
         const std::string hair = hairUnderHeadwear(S);
-        const CarvedKind hairKind = chosenHair(S.look) ? CarvedKind::ShapedHair : CarvedKind::Hair;
+        const CarvedKind hairKind = chosenHair(S.look) || wearsOpenHelm(S.look) ? CarvedKind::ShapedHair : CarvedKind::Hair;
         if (const CarvedAsset* asset = hair.empty() ? nullptr : cachedCarvedAsset(hair)) appendAsset(S, place, *asset, rig, hairKind, model, lod, worn);
         const std::string beard = S.faceMasked || worn.closed ? std::string() : carvedBeardName(S.look);
         if (const CarvedAsset* asset = beard.empty() ? nullptr : cachedCarvedAsset(beard)) appendAsset(S, place, *asset, rig, CarvedKind::Beard, model, lod, worn);

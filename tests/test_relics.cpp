@@ -157,6 +157,21 @@ TEST("Relikte: in der Finsternis tragen Frauen eine offene Krone, Maenner einen 
     }
 }
 
+TEST("Relikte: der schwere Helm einer Frau laesst das Gesicht frei, der eines Mannes nicht") {
+    constexpr int WITH_WAR_HELM = game::RELIC_COLLECTIONS - 1;
+    for (int collection = 0; collection < WITH_WAR_HELM; ++collection) {
+        Appearance man = inRelics(Archetype::Vanguard, collection, 0), woman = man;
+        man.sliders[game::SL_BUILD] = 0;
+        woman.sliders[game::SL_BUILD] = 255;
+        CHECK_EQ(game::wearsOpenWarHelm(woman), true);
+        CHECK_EQ(game::wearsOpenWarHelm(man), false);
+        const auto open = trianglesOf("armour/" + game::relicHeadName(woman, *game::relicIn(woman, game::EQ_HEAD)));
+        CHECK(open[0] > 0 && open[0] <= 32000);
+        CHECK(open[2] < open[1] && open[1] < open[0]);
+        CHECK_EQ(game::wearsOpenWarHelm(inRelics(Archetype::Mender, collection, 0)), false);
+    }
+}
+
 TEST("Relikte: alle fuenf Voelker tragen sie, mit gueltigem Netz, Waffe und Zierden") {
     if (!game::humanBodyAvailable()) return;
     constexpr Archetype CLASSES[] = {Archetype::Hero, Archetype::Vanguard, Archetype::Mender, Archetype::Striker};

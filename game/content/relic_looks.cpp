@@ -141,7 +141,15 @@ std::string relicOrnamentName(const RelicLook& relic) {
     return relic.collection == ECLIPSE ? relicAssetName(relic, "ornament") : std::string(COLLECTIONS[relic.collection]) + "_ornament";
 }
 
-std::string relicHeadName(const Appearance& a, const RelicLook& relic) { return relicAssetName(relic, wearsRelicCrown(a) ? "crown" : "head"); }
+bool wearsOpenWarHelm(const Appearance& a) {
+    const std::optional<RelicLook> relic = relicIn(a, EQ_HEAD);
+    return relic && relic->collection != ECLIPSE && relic->cls == BULWARK && feminineSkin(a);
+}
+
+std::string relicHeadName(const Appearance& a, const RelicLook& relic) {
+    if (wearsRelicCrown(a)) return relicAssetName(relic, "crown");
+    return relicAssetName(relic, wearsOpenWarHelm(a) ? "open" : "head");
+}
 
 std::string relicGarmentName(const RelicLook& relic, EquipSlot slot, bool feminine) {
     const char* piece = garmentPiece(slot);

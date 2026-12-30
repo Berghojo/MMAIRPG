@@ -755,13 +755,14 @@ const float FAIR_BROW_DARKENING = 5.0;
 bool carvedHead(int type) { return (type == 4 || type == 11) && v_uv.x > CARVED_HEAD_UV; }
 /** A carved head brings its own painting: v_uv.x = 2 + 2 * layer + 0..1 across the front view. */
 const float MIDDLE_OF_FACE = 0.004;
+const float NOSE_ON_CANVAS = 0.61, LIPS_ON_CANVAS = 0.65;
 void paintCarvedHead(inout Surface s, int type, inout float lips) {
   float layer = floor((v_uv.x - 2.0) * 0.5 + 0.001);
   if (int(layer) >= u_headPaintLayers) return;
   vec4 paint = texture(u_headPaint, vec3(max(v_uv.x - 2.0 - 2.0 * layer, MIDDLE_OF_FACE), v_uv.y, layer));
   s.albedo *= paint.rgb * 2.0;
   if (type != 4) return;
-  lips = lipShare(paint.rgb);
+  lips = lipShare(paint.rgb) * smoothstep(NOSE_ON_CANVAS, LIPS_ON_CANVAS, v_uv.y);
   creaseLips(s, lips, v_tri);
   s.albedo = mix(s.albedo, v_browCol * BROW_COLOUR_SHARE / (1.0 + FAIR_BROW_DARKENING * v_browCol.g), browHairs(paint.a, v_tri));
 }
@@ -778,7 +779,7 @@ void shadeCarving(inout Surface s, float edgeLight) {
 }
 
 const float IRIS_SATURATION = 1.0;
-const float IRIS_BRIGHTNESS = 0.80, IRIS_EDGE = 0.555;
+const float IRIS_BRIGHTNESS = 0.58, IRIS_EDGE = 0.555;
 const float STUBBLE_CELLS_PER_UV = 2300.0;
 const float MOUTH_INTERIOR_SHADE = 0.05;
 const float MOUTH_INTERIOR_OCCLUSION = 0.17;
@@ -964,6 +965,32 @@ vec3 paintTooling(inout Surface s, bool woven) {
   s.rough = mix(s.rough, tooled.rough, seen);
   return (relief - smoothNormal) * (seen * (woven ? WOVEN_RELIEF : TOOLED_RELIEF));
 }
+const float DARKEST_GEAR = 0.034, DARK_GEAR_FADES = 0.050;
+/** Black gear keeps enough tone to show its own folds and edges. */
+vec3 readableDark(vec3 albedo) {
+  float level = dot(albedo, LUMINANCE);
+  return albedo * (1.0 + DARKEST_GEAR * exp(-level / DARK_GEAR_FADES) / max(level, 0.006));
+}
+const float LACQUER_IS_SMOOTH = 0.35;
+const vec3 LACQUER_SKY = vec3(0.72, 0.86, 1.08), LEATHER_SHEEN = vec3(1.0, 0.84, 0.66);
+const float LACQUER_BAND = 0.17, LACQUER_EDGE = 0.34, LEATHER_SHINE = 0.13, CLOTH_FUZZ = 0.30;
+/** What tells lacquer, leather and cloth apart in any light: a crisp cool band, a broad warm shine, a soft glow of the own dye. */
+void tellMaterialsApart(Surface s, int type, vec3 wp, inout vec3 ambient) {
+  vec3 V = normalize(u_camPos.xyz - wp), R = reflect(-V, s.N);
+  float sky = dot(skyRadiance(vec3(0.0, 1.0, 0.0), 5.0), LUMINANCE) * u_fog.w + 0.4 * dot(PAINT_MOONLIGHT, LUMINANCE) * u_misc.y;
+  float level = dot(s.albedo, LUMINANCE), turned = 1.0 - clamp(dot(s.N, V), 0.0, 1.0);
+  if (type == 2) {
+    float dark = 1.0 - smoothstep(0.06, 0.32, level);
+    float band = smoothstep(-0.05, 0.40, R.y) * (1.0 - smoothstep(0.45, 0.95, R.y));
+    ambient += LACQUER_SKY * (sky * s.ao * dark * (LACQUER_BAND * band + LACQUER_EDGE * pow(turned, 3.5)));
+  } else if (type == 3) {
+    float shine = pow(max(dot(s.N, normalize(V + vec3(0.0, 1.1, 0.0))), 0.0), 9.0);
+    ambient += LEATHER_SHEEN * (sky * s.ao * LEATHER_SHINE * shine * (0.35 + 0.65 * smoothstep(0.02, 0.20, level)));
+  } else if (type == 1) {
+    vec3 dye = s.albedo / max(level, 0.02);
+    ambient += min(dye, vec3(3.0)) * (sky * s.ao * CLOTH_FUZZ * min(level + 0.03, 0.16) * turned * turned);
+  }
+}
 /** Blood under painted skin: a warm edge where light turns to shade and a soft bloom towards the outline. */
 void livingSkin(Surface s, vec3 wp, inout vec3 direct, inout vec3 ambient) {
   float towards = dot(s.N, u_sunDir.xyz);
@@ -980,6 +1007,7 @@ vec3 paintMaterial(inout Surface s, int type) {
   float worn = 0.5 + 0.5 * th_noised(v_tri.zy * 34.0 + v_tri.x * 27.0).x;
   float edge = smoothstep(0.30, 0.75, v_curv) * mix(0.45, 1.25, worn);
   float crease = clamp((1.0 - v_ao) * 1.5, 0.0, 1.0);
+  s.albedo = readableDark(s.albedo);
   if (type == 2) wearMetal(s, v_tri, v_triN, edge, crease);
   if (type == 3) s.rough = max(s.rough, mix(0.62, 0.85, worn));
   s.albedo *= brushTone(v_tri) * mix(type < 2 ? PAINTED_CLOTH_GRIME : PAINTED_GRIME, vec3(1.0), smoothstep(-0.75, 0.25, blotch - 0.35 * crease));
@@ -1250,7 +1278,7 @@ void main() {
     float r = length(v_uv);
     float ang = atan(v_uv.y, v_uv.x);
     float iris = smoothstep(IRIS_EDGE + 0.05, IRIS_EDGE - 0.05, r);
-    float pupil = smoothstep(0.215, 0.165, r);
+    float pupil = smoothstep(0.180, 0.140, r);
     float limbal = smoothstep(IRIS_EDGE - 0.19, IRIS_EDGE, r) * iris;
     vec2 threads = irisThreads(ang, (r - 0.17) / (IRIS_EDGE - 0.17), abs(v_material.w));
     float fibers = threads.x;
@@ -1260,7 +1288,7 @@ void main() {
     vec3 irisBase = irisColour * (0.22 + 0.80 * fibers) * (1.0 - 0.90 * limbal) * (1.0 - 0.45 * threads.y);
     vec3 irisCol = mix(irisBase, irisBase * 1.45 + vec3(0.04), collarette * 0.48);
     irisCol *= 1.0 + 0.50 * caustic;
-    float lidShadow = mix(0.30, 1.0, smoothstep(0.50, 0.02, v_uv.y));
+    float lidShadow = mix(0.16, 1.0, smoothstep(0.52, -0.06, v_uv.y));
     vec3 sclera = mix(vec3(0.62, 0.58, 0.55), vec3(0.38, 0.30, 0.28), smoothstep(0.52, 0.90, r));
     s.albedo = mix(sclera, irisCol, iris) * (1.0 - 0.96 * pupil) * lidShadow;
     float glint1 = smoothstep(0.085, 0.024, length(v_uv - vec2(-0.15, 0.16)));
@@ -1421,7 +1449,7 @@ void main() {
   if (type >= 1 && type <= 3 && !painted) conceptWear(s, type, curv, N);
   vec3 gearRelief = type <= 3 && painted ? paintMaterial(s, type) : vec3(0.0);
   s.N = !painted ? styleNormal(N) : (type == 4 || type == 11) && dot(paintedForm, paintedForm) > 0.0 ? normalize(paintedForm) : paintedNormal(type);
-  if (painted && type == 2) s.N = dentedNormal(s.N, v_tri, v_triN, v_axisX, v_axisY, mix(STEEL_IS_SMOOTHER, 1.0, isBrass(v_albedoRough.rgb)));
+  if (painted && type == 2) s.N = dentedNormal(s.N, v_tri, v_triN, v_axisX, v_axisY, mix(STEEL_IS_SMOOTHER, 1.0, isBrass(v_albedoRough.rgb)) * mix(LACQUER_IS_SMOOTH, 1.0, smoothstep(0.03, 0.20, dot(s.albedo, LUMINANCE))));
   if (painted && type == 3) s.N = dentedNormal(s.N, v_tri, v_triN, v_axisX, v_axisY, LEATHER_DENTS);
   if (painted && flowHair && !stripHair) combHair(s, s.N, hairTangent, strand);
   if (type == 4) s.N = normalize(s.N + skinRelief * (1.0 - underwear));
@@ -1437,6 +1465,7 @@ void main() {
   if (painted) {
     s.rough = max(s.rough, type == 4 ? 0.8 : 0.0);
     shadePainted(s, v_world, type == 4 ? PAINTED_SKIN_SOFTNESS : 0.0, direct, ambient);
+    if (type >= 1 && type <= 3) tellMaterialsApart(s, type, v_world, ambient);
     if (type == 4 && underwear < 0.5) ambient *= SKIN_IN_SHADE;
     if (type == 4) livingSkin(s, v_world, direct, ambient);
     if (type == 4 && underwear < 0.5) skinGloss(s, lips, v_world, direct, ambient);
