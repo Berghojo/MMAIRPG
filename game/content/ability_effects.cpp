@@ -250,7 +250,7 @@ void appendThemeMarkerExtension(const SkillDef& def, const EffectAnchor& anchor,
         appendSingleThemeExtension(def, d, weight, anchor, progress, out);
         ++shown;
     }
-    const int tier = masteryTier(def.build);
+    const int tier = def.mastery;
     if (tier < 3) return;
     const ClassId cls = classOfAbility(def.look);
     const float reach = std::clamp(std::max(def.radius, 1.8f) * 0.9f, 1.6f, 4.0f);
@@ -272,7 +272,7 @@ void appendThemeMarkerExtension(const SkillDef& def, const EffectAnchor& anchor,
 }
 
 void appendClassMastery(const SkillDef& def, float time, float shown, const EffectAnchor& anchor, std::vector<EffectShape>& out) {
-    const int tier = masteryTier(def.build);
+    const int tier = def.mastery;
     if (tier <= 0) return;
     const ClassId cls = classOfAbility(def.look);
     const float tall = anchor.scale;
@@ -453,7 +453,8 @@ MaelstromPuff carriedUpwards(float reach, float own, float start, float time) {
     return {start - 5.0f * own - time * 1.9f, reach * open, MAELSTROM_HEIGHT * own, reach * (0.11f + 0.13f * own), mixed(MAELSTROM_GREY, MAELSTROM_STEAM, own)};
 }
 
-void appendSteamMaelstrom(Brush& b, float reach, float time, float shown) {
+/** Around a hero only a low, thin wreath, so that they stay in sight. */
+void appendSteamMaelstrom(Brush& b, float reach, float time, float shown, bool aroundHero = false) {
     constexpr int ON_FLOOR = 16, IN_COLUMN = 18;
     constexpr float FLOOR_PACE = 0.62f, COLUMN_PACE = 0.8f;
     const auto layer = [&](int puffs, float pace, float strength, int family, auto&& place) {
@@ -466,7 +467,9 @@ void appendSteamMaelstrom(Brush& b, float reach, float time, float shown) {
             s.seed = stableSeed(k + family, int(std::floor(phase)));
         }
     };
-    layer(ON_FLOOR, FLOOR_PACE, 0.8f, 29, draggedAlongFloor);
+    constexpr float WREATH = 0.22f;
+    layer(ON_FLOOR, FLOOR_PACE, aroundHero ? WREATH : 0.8f, 29, draggedAlongFloor);
+    if (aroundHero) return;
     layer(IN_COLUMN, COLUMN_PACE, 0.9f, 61, carriedUpwards);
 }
 
@@ -2091,7 +2094,7 @@ void appendZoneEffect(const AbilityZone& zone, const EffectAnchor& anchor, std::
         }
         case ZoneKind::Vortex: {
             if (cls == ClassId::Ronin || cls == ClassId::Klinge) {
-                appendSteamMaelstrom(b, std::max(def.radius, 2.0f), std::max(zone.time, 0.0f), shown);
+                appendSteamMaelstrom(b, std::max(def.radius, 2.0f), std::max(zone.time, 0.0f), shown, def.follows);
                 break;
             }
             steady(b.seal, def.radius * 0.58f, 0.48f);

@@ -59,10 +59,12 @@ AbilityBuild everyNode() {
     return all;
 }
 
-AbilityBuild wholePath(int direction) {
-    AbilityBuild build;
-    for (int k = 0; k < NODES_PER_DIRECTION; ++k) build = build.withNode(direction * NODES_PER_DIRECTION + k);
-    return build;
+AbilityBuild wholePath(const AbilityDefinition& a, int direction) { return a.everyNode().onPath(direction); }
+
+int coresOf(const AbilityDefinition& a, const AbilityBuild& build) {
+    int cores = 0;
+    for (int d = 0; d < a.paths; ++d) cores += a.directions[size_t(d)].tiered && build.onPath(d).invested() > 0;
+    return cores;
 }
 
 AbilityBuild oneOfTheElements(int code) { return ranksOf(code).with(FIRST_DIRECTIONS + code % 3, 1 + code % EVOLUTION_RANKS); }
@@ -79,6 +81,20 @@ AbilityBuild randomWalk(const AbilityDefinition& a, Rng& rng, int nodes) {
     return build;
 }
 
+bool hasTiers(const AbilityDefinition& a) {
+    return std::any_of(a.directions.begin(), a.directions.begin() + a.paths, [](const EvolutionDefinition& d) { return d.tiered; });
+}
+
+/** A hero walks one path at a time; only the webs are still tried in every mixture. */
+std::vector<AbilityBuild> apart(const AbilityDefinition& a, const std::vector<AbilityBuild>& mixed) {
+    if (!hasTiers(a)) return mixed;
+    std::vector<AbilityBuild> single;
+    for (const AbilityBuild& build : mixed)
+        for (int d = 0; d < a.paths; ++d)
+            if (const AbilityBuild part = build.onPath(d); part.invested() > 0 && std::find(single.begin(), single.end(), part) == single.end()) single.push_back(part);
+    return single;
+}
+
 std::vector<AbilityBuild> sampleBuilds(const AbilityDefinition& a) {
     std::vector<AbilityBuild> builds{a.everyNode()};
     for (int code = 0; code < RANK_BUILDS; code += 3) {
@@ -86,9 +102,9 @@ std::vector<AbilityBuild> sampleBuilds(const AbilityDefinition& a) {
         if (a.paths > FIRST_DIRECTIONS) builds.push_back(oneOfTheElements(code));
     }
     Rng rng(uint32_t(a.classIndex * SKILL_SLOTS + a.slot + 1));
-    for (int d = 0; d < a.paths; ++d) builds.push_back(wholePath(d));
+    for (int d = 0; d < a.paths; ++d) builds.push_back(wholePath(a, d));
     for (int size = 3; size < a.nodeCount(); size += 5) builds.push_back(randomWalk(a, rng, size));
-    return builds;
+    return apart(a, builds);
 }
 
 void forEachBuild(const std::function<void(const AbilityDefinition&, const AbilityBuild&)>& visit) {
@@ -125,7 +141,7 @@ TEST("Entwicklung: jede Faehigkeit hat drei oder sechs Pfade zu je 27 Knoten, al
             CHECK(!rank.text.empty());
             report(!rank.modifier.operations.empty(), rank.modifier.id + ": aendert die Faehigkeit nicht");
             report(rank.boosts.size() == 1u && std::all_of(rank.boosts.begin(), rank.boosts.end(), [](const StatBoost& b) { return b.active() && b.amount > 0; }), rank.modifier.id + ": gibt keinen Heldenwert");
-            if (isRankNode(n)) CHECK_EQ(rank.previous, rankOfNode(n) == 1 ? std::string() : a.node(rankNode(directionOfNode(n), rankOfNode(n) - 1)).modifier.id);
+            if (isRankNode(n) && !a.tiered(n)) CHECK_EQ(rank.previous, rankOfNode(n) == 1 ? std::string() : a.node(rankNode(directionOfNode(n), rankOfNode(n) - 1)).modifier.id);
         }
         CHECK(a.reachable(a.everyNode()));
     });
@@ -149,7 +165,7 @@ TEST("Entwicklung: in jeder Kombination wirkt jeder gewaehlte Knoten") {
     forEachBuild([](const AbilityDefinition& a, const AbilityBuild& build) {
         report(a.reachable(build), named(a, build) + ": nicht erreichbar");
         const ComposedAbility& whole = composedAbility(a.base.id, build);
-        CHECK_EQ(int(whole.trace.size()), build.invested());
+        CHECK_EQ(int(whole.trace.size()), build.invested() + coresOf(a, build));
         for (size_t k = 0; k < whole.trace.size(); ++k) {
             CHECK(!whole.trace[k].steps.empty());
             if (k > 0) CHECK(whole.trace[k - 1].modifier->priority <= whole.trace[k].modifier->priority);
@@ -159,12 +175,12 @@ TEST("Entwicklung: in jeder Kombination wirkt jeder gewaehlte Knoten") {
     });
     forEachDefinition([](const AbilityDefinition& a) {
         const AbilityComposer composer(a, abilityLibrary().balance);
-        const std::vector<const EvolutionRank*> ranks = AbilityComposer::activeRanks(a, everyNode());
-        const uint64_t whole = behaviourDigest(composedAbility(a.base.id, everyNode()).def);
+        const std::vector<const EvolutionRank*> ranks = AbilityComposer::activeRanks(a, a.everyNode());
+        const uint64_t whole = behaviourDigest(composedAbility(a.base.id, a.everyNode()).def);
         for (const EvolutionRank* left : ranks) {
             std::vector<const EvolutionRank*> others = ranks;
             std::erase(others, left);
-            report(behaviourDigest(composer.compose(everyNode(), others).def) != whole, a.id + ": " + left->modifier.id + " aendert im vollen Netz nichts");
+            report(behaviourDigest(composer.compose(a.everyNode(), others).def) != whole, a.id + ": " + left->modifier.id + " aendert im vollen Netz nichts");
         }
     });
 }
@@ -195,9 +211,9 @@ TEST("Entwicklung: jeder Ausloeser feuert auf dem Uebungsplatz, allein und mit a
     int silent = 0;
     forEachDefinition([&silent](const AbilityDefinition& a) {
         TrainingArena arena = arenaFor(a);
-        std::vector<AbilityBuild> builds{buildOf(HIGHEST_RANK, HIGHEST_RANK, HIGHEST_RANK), everyNode()};
-        for (int d = 0; d < a.paths; ++d) builds.push_back(AbilityBuild{}.with(d, HIGHEST_RANK)), builds.push_back(wholePath(d));
-        for (const AbilityBuild& build : builds) {
+        std::vector<AbilityBuild> builds{buildOf(HIGHEST_RANK, HIGHEST_RANK, HIGHEST_RANK), a.everyNode()};
+        for (int d = 0; d < a.paths; ++d) builds.push_back(AbilityBuild{}.with(d, HIGHEST_RANK)), builds.push_back(wholePath(a, d));
+        for (const AbilityBuild& build : apart(a, builds)) {
             arena.start(a.slot, build);
             arena.rehearse(5, 90, FRAME);
             const SkillDef& def = arena.ability();
@@ -430,13 +446,11 @@ TEST("Entwicklung: die Pfade sind getrennt und jeder ist fuer sich zu Ende auszu
     const SkillPointManager& points = skillPoints();
     forEachDefinition([&](const AbilityDefinition& a) {
         for (int d = 0; d < a.paths; ++d) {
-            AbilityBuild whole;
-            for (int n = 0; n < a.nodeCount(); ++n)
-                if (directionOfNode(n) == d) whole = whole.withNode(n);
+            const AbilityBuild whole = wholePath(a, d);
             report(a.reachable(whole), a.id + ": Pfad braucht einen anderen");
             for (int n = 0; n < a.nodeCount(); ++n) {
                 if (directionOfNode(n) == d) CHECK_EQ(a.node(n).modifier.direction, d);
-                else report(a.opens(whole, n) == AbilityDefinition::isEntry(n), a.id + ": Uebergang zwischen Pfaden bei " + a.node(n).modifier.id);
+                else report(a.opens(whole, n) == (a.tiered(n) ? ringOfNode(n) == 0 : AbilityDefinition::isEntry(n)), a.id + ": Uebergang zwischen Pfaden bei " + a.node(n).modifier.id);
             }
         }
         for (int node = 0; node < a.nodeCount(); ++node) {
@@ -523,12 +537,12 @@ TEST("Entwicklung: ein Held geht einen Pfad, der Ausbau der anderen wartet auf i
     CHECK_EQ(next.progress().evolution.path(ClassId::Klinge), 1);
 }
 
-TEST("Entwicklung: auf Stufe 60 reicht es fuer mehr als die Haelfte eines Pfads, nie fuer alles") {
+TEST("Entwicklung: auf Stufe 60 reicht es fuer jede Ebene eines Pfads oder fuer mehr als die Haelfte eines Netzes") {
     const SkillPointManager& points = skillPoints();
     forEachDefinition([&](const AbilityDefinition& a) {
         for (int d = 0; d < a.paths; ++d) {
-            const float share = float(points.budget(MAX_HERO_LEVEL)) / float(points.cost(everyNode().onPath(d)) * SKILL_SLOTS);
-            report(share > 0.6f && share < 0.85f, a.id);
+            const float share = float(points.budget(MAX_HERO_LEVEL)) / float(points.cost(a, wholePath(a, d)) * SKILL_SLOTS);
+            report(a.directions[size_t(d)].tiered ? share >= 1.0f && share < 1.1f : share > 0.6f && share < 0.85f, a.id);
         }
     });
 }
@@ -858,7 +872,7 @@ TEST("Entwicklung: das Mausrad vergroessert das Netz um den Mauszeiger") {
 TEST("Entwicklung: Meisterschaft laesst jede Faehigkeit sichtbar wachsen und am Ende glaenzen") {
     for (const auto& entry : abilityLibrary().abilities) {
         const AbilityDefinition& a = *entry;
-        const SkillDef full = abilityDef(a.base.id, everyNode());
+        const SkillDef full = abilityDef(a.base.id, a.everyNode());
         const SkillDef plain = abilityDef(a.base.id, AbilityBuild{});
         report(masteryTier(full.build) == MASTERY_TIERS && full.accent.spins == std::floor(full.accent.spins), a.base.key);
         report(full.accent.reach > plain.accent.reach || full.accent.reach >= 1.0f, a.base.key);
@@ -890,7 +904,7 @@ TEST("Entwicklung: Bilder und Haltungen passen zur Klasse und bleiben aufgeraeum
     };
     forEachDefinition([&](const AbilityDefinition& a) {
         const ClassId cls = ClassId(a.classIndex);
-        const SkillDef full = abilityDef(a.base.id, everyNode());
+        const SkillDef full = abilityDef(a.base.id, a.everyNode());
         if (cls != ClassId::Klinge) report(full.accent.spins == 0, a.id + ": unpassende Drehung fuer diese Klasse");
         std::vector<EffectShape> layers;
         AbilityVisualController::appendLayers(full, std::min(0.7f, full.length * 0.5f), {}, {0, 1}, layers);
@@ -943,11 +957,11 @@ TEST("Entwicklung: der Ronin zeichnet Mondsiegel statt Zahnraeder, und der Rauch
     };
     forEachDefinition([&](const AbilityDefinition& a) {
         const bool ronin = ClassId(a.classIndex) == ClassId::Ronin;
-        for (const AbilityBuild& build : {AbilityBuild{}, buildOf(3, 0, 0), buildOf(0, 3, 0), buildOf(0, 0, 3), everyNode()}) {
+        for (const AbilityBuild& build : {AbilityBuild{}, buildOf(3, 0, 0), buildOf(0, 3, 0), buildOf(0, 0, 3), a.everyNode()}) {
             const std::vector<EffectShape> shapes = shapesOf(abilityDef(a.base.id, build));
             if (!ronin) report(count(shapes, EffectKind::MoonSeal) == 0, a.id + ": Mondsiegel gehoert dem Ronin");
             if (ronin) report(count(shapes, EffectKind::GroundRune) == 0 && count(shapes, EffectKind::GearRing) == 0, a.id + ": Zahnrad beim Ronin");
-            if (ronin && build == everyNode()) report(count(shapes, EffectKind::MoonSeal) > 0, a.id + ": kein Mondsiegel");
+            if (ronin && build == a.everyNode()) report(count(shapes, EffectKind::MoonSeal) > 0, a.id + ": kein Mondsiegel");
             if (ClassId(a.classIndex) != ClassId::Feldscher) continue;
             for (const EffectShape& s : shapes)
                 if (s.kind == EffectKind::Smoke) report(s.color.y >= s.color.z, a.id + ": violetter Rauch beim Feldscher");
@@ -982,7 +996,7 @@ TEST("Entwicklung: Themen praegen jede Klasse und mischen sich bei Mehrfachentwi
         for (const EffectKind k : k1) report(kmix.contains(k), std::string(mix01.key) + ": Mischung verliert Thema 1");
         CHECK(themeSummary(mix01).find(" + ") != std::string::npos);
 
-        const SkillDef full = abilityDef(id, everyNode());
+        const SkillDef full = abilityDef(id, abilityLibrary().find(id)->everyNode());
         for (int d = 0; d < abilityLibrary().find(id)->paths; ++d) CHECK(full.evolution.theme[size_t(d)] > 0.9f);
     }
 }
@@ -993,10 +1007,11 @@ TEST("Entwicklung: jeder Knoten staerkt den Helden, Raenge am meisten") {
         StatBoosts byHand;
         for (const auto& a : abilityLibrary().abilities) {
             if (a->classIndex != c) continue;
-            progress.builds[a->id] = everyNode();
+            progress.builds[a->id] = a->everyNode();
             for (int n = 0; n < a->nodeCount(); ++n)
+                if (a->everyNode().has(n))
                 for (const StatBoost& boost : a->node(n).boosts) byHand.add(boost);
-            const StatBoosts own = a->boosts(everyNode());
+            const StatBoosts own = a->boosts(a->everyNode());
             for (const HeroStat stat : {HeroStat::Attack, HeroStat::Armor, HeroStat::CritChance, HeroStat::CritDamage, HeroStat::Healing, HeroStat::Speed, HeroStat::Recovery})
                 report(own.at(stat) > 0, a->id + " staerkt nicht: " + heroStatName(stat));
         }
@@ -1010,8 +1025,8 @@ TEST("Entwicklung: jeder Knoten staerkt den Helden, Raenge am meisten") {
     forEachDefinition([&](const AbilityDefinition& a) {
         for (int n = 0; n < a.nodeCount(); ++n)
             for (const StatBoost& b : a.node(n).boosts) {
-                float& bound = isRankNode(n) ? smallestRank[size_t(b.stat)] : largestSmall[size_t(b.stat)];
-                bound = isRankNode(n) ? std::min(bound, b.amount) : std::max(bound, b.amount);
+                float& bound = a.isKey(n) ? smallestRank[size_t(b.stat)] : largestSmall[size_t(b.stat)];
+                bound = a.isKey(n) ? std::min(bound, b.amount) : std::max(bound, b.amount);
             }
     });
     for (size_t i = 0; i < HERO_STATS; ++i) CHECK(smallestRank[i] >= largestSmall[i] * 0.999f);
@@ -1064,7 +1079,7 @@ TEST("Entwicklung: Lebensraub, Rueckstoss, Gnadenstoss und Wiederbelebung melden
     const auto seen = [](const char* ability, BodyFlourish kind, bool wounded) {
         const AbilityDefinition& a = *abilityLibrary().find(ability);
         TrainingArena arena = arenaFor(a);
-        arena.start(a.slot, everyNode());
+        arena.start(a.slot, a.everyNode());
         for (int i = 0; i < 60 * 8; ++i) {
             if (wounded)
                 for (const Actor& other : arena.sim().actors())

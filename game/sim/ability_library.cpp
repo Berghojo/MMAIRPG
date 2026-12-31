@@ -82,7 +82,7 @@ const NameTable<TriggerEvent> TRIGGER_EVENTS{
     {"prey_full", TriggerEvent::PreyFull}, {"toxin_spent", TriggerEvent::ToxinSpent}, {"quaked", TriggerEvent::Quaked},
     {"shade_struck", TriggerEvent::ShadeStruck}, {"thread_cut", TriggerEvent::ThreadCut}, {"burnt_out", TriggerEvent::BurntOut},
     {"clashed", TriggerEvent::Clashed}, {"undertow", TriggerEvent::Undertow}, {"thorn_struck", TriggerEvent::ThornStruck},
-    {"flooded", TriggerEvent::Flooded}, {"sprouted", TriggerEvent::Sprouted}, {"mushroom_eaten", TriggerEvent::MushroomEaten}, {"zephyr", TriggerEvent::Zephyr}};
+    {"flooded", TriggerEvent::Flooded}, {"sprouted", TriggerEvent::Sprouted}, {"mushroom_eaten", TriggerEvent::MushroomEaten}, {"zephyr", TriggerEvent::Zephyr}, {"caught", TriggerEvent::Caught}};
 const NameTable<ImpactWeight> WEIGHTS{{"quick", ImpactWeight::Quick}, {"finisher", ImpactWeight::Finisher}, {"ultimate", ImpactWeight::Ultimate}};
 const NameTable<TriggerEffect> TRIGGER_EFFECTS{
     {"burst", TriggerEffect::Burst}, {"volley", TriggerEffect::Volley}, {"chain", TriggerEffect::Chain}, {"mend", TriggerEffect::Mend}, {"shield", TriggerEffect::Shield},
@@ -156,7 +156,7 @@ constexpr int FROST_LIMIT = 3, VENOM_LIMIT = 10;
 
 ZoneDef readZone(const JsonReader& in) {
     refuseUnknownKeys(in, {"kind", "life", "radius", "tick", "heal", "damage", "slow", "burn", "burnTime", "guard", "ahead", "follows", "atStart", "pull", "stun", "knockback", "shield", "maxAlive", "growth", "growSeconds", "fuse", "fuel", "frost", "freeze", "shatters", "atTarget", "spacing",
-                           "toss", "crash", "domino", "crawl", "shots", "last", "turn", "expose", "heir", "venom", "drain", "dazzle", "seeks", "repels"});
+                           "toss", "crash", "domino", "crawl", "shots", "last", "turn", "expose", "heir", "venom", "drain", "dazzle", "seeks", "repels", "batted"});
     ZoneDef z;
     in.choice("kind", z.kind, ZONE_KINDS, true);
     in.number("life", z.life, 0.1f, 60, true);
@@ -193,6 +193,7 @@ ZoneDef readZone(const JsonReader& in) {
     in.number("dazzle", z.dazzle, 0, 0.9f);
     in.number("seeks", z.seeks, 0, 20);
     in.number("repels", z.repels, 0, 1);
+    in.number("batted", z.batted, 0, 25);
     if (z.kind == ZoneKind::Judgement && z.fuse >= z.life) in.complain("'fuse' muss vor dem Ende von 'life' liegen");
     in.whole("frost", z.frost, 0, FROST_LIMIT);
     in.number("freeze", z.freeze, 0, 5);
@@ -490,12 +491,20 @@ EvolutionRank readRank(const JsonReader& in, const std::string& ability, const s
 }
 
 EvolutionDefinition readDirection(const JsonReader& in, const std::string& ability, int index) {
-    refuseUnknownKeys(in, {"id", "name", "text", "colour", "ranks"});
+    refuseUnknownKeys(in, {"id", "name", "text", "colour", "ranks", "core", "ways"});
     EvolutionDefinition d;
     d.id = in.text("id", true);
     d.name = in.text("name", true);
     d.text = in.text("text", true);
     in.colour("colour", d.colour);
+    if (in.has("ways")) {
+        d.tiered = true;
+        d.ranks[0] = readRank(in.child("core"), ability, d.id, index, 1);
+        const std::vector<JsonReader> ways = in.list("ways");
+        if (ways.size() != d.ways.size()) in.complain("braucht genau drei Richtungen in 'ways'");
+        for (size_t w = 0; w < std::min(ways.size(), d.ways.size()); ++w) d.ways[w] = {ways[w].text("name", true), ways[w].text("text", true)};
+        return d;
+    }
     const std::vector<JsonReader> ranks = in.list("ranks");
     if (ranks.size() != size_t(EVOLUTION_RANKS)) in.complain("braucht genau drei Raenge");
     for (size_t r = 0; r < std::min(ranks.size(), size_t(EVOLUTION_RANKS)); ++r) d.ranks[r] = readRank(ranks[r], ability, d.id, index, int(r) + 1);
@@ -551,7 +560,7 @@ std::string roman(int number) {
 }
 
 EvolutionRank facetRank(const JsonReader& in) {
-    refuseUnknownKeys(in, {"id", "name", "text", "add", "operations", "special"});
+    refuseUnknownKeys(in, {"id", "name", "text", "add", "operations", "special", "visual"});
     EvolutionRank r;
     in.flag("special", r.special);
     r.name = in.text("name", true);
@@ -570,6 +579,7 @@ EvolutionRank facetRank(const JsonReader& in) {
     const bool brings = std::any_of(m.operations.begin(), m.operations.end(), [](const ModifierOperation& o) { return o.op == ModifierOp::Trigger; });
     if (brings && !r.special) in.complain("nur ein Knoten mit 'special' bringt einen Ausloeser");
     if (m.operations.empty()) in.complain("braucht mindestens einen Wert in 'add' oder 'operations'");
+    if (in.has("visual")) in.child("visual").whole("ghosts", m.ghosts, 0, 4);
     return r;
 }
 
@@ -584,6 +594,13 @@ std::vector<std::string> spokesOf(const JsonReader& in, const char* key, int cou
 
 float boostWeight(const EvolutionBalance& balance, int node) {
     return isRankNode(node) ? balance.rankBoost[size_t(rankOfNode(node) - 1)] : 1.0f;
+}
+
+/** Only a third of a path in tiers can be taken, so each of its nodes gives more. */
+float tieredWeight(const EvolutionBalance& balance, const AbilityDefinition& a, int node) {
+    constexpr float SMALL_NODE = 3, KEY_NODE = 1.5f;
+    if (!a.tiered(node)) return 1;
+    return a.isKey(node) ? KEY_NODE * balance.rankBoost[size_t(a.keyNumber(node) - 1)] : SMALL_NODE;
 }
 
 void giveBoost(const JsonReader& in, const BoostKinds& kinds, const std::string& value, float weight, bool large, EvolutionRank& r) {
@@ -610,7 +627,8 @@ void readWeb(const JsonReader& in, const BoostKinds& boosts, const EvolutionBala
         for (int ring = 0; ring < EVOLUTION_RINGS; ++ring) {
             const int node = webNode(spoke, ring);
             const std::string &word = words[size_t(ring)], &value = values[size_t(ring)];
-            if (isRankNode(node) != (word == "*")) return in.complain("'*' gehoert genau an die Raenge");
+            const bool ranked = isRankNode(node) && !a.tiered(node);
+            if (ranked != (word == "*")) return in.complain("'*' gehoert genau an die Raenge");
             if (word == "*") {
                 giveBoost(in, boosts, value, boostWeight(balance, node), false, rankAt(a, node));
                 continue;
@@ -619,9 +637,10 @@ void readWeb(const JsonReader& in, const BoostKinds& boosts, const EvolutionBala
             if (facet == facets.end()) return in.complain("unbekannte Facette '" + word + "'");
             EvolutionRank& r = a.web[size_t(node)];
             r = facet->second;
-            if (r.special != isEffectNode(node)) return in.complain("'" + word + "' steht am falschen Platz: Knoten mit eigener Wirkung haben feste Plaetze");
+            if (r.special != ((a.tiered(node) && a.isKey(node)) || a.isAnswer(node))) return in.complain("'" + word + "' steht am falschen Platz: Knoten mit eigener Wirkung haben feste Plaetze");
             if (!r.special) r.name += " " + roman(++used[word]);
-            giveBoost(in, boosts, value, 1, ring == EVOLUTION_RINGS - 1, r);
+            const bool key = a.tiered(node);
+            giveBoost(in, boosts, value, tieredWeight(balance, a, node), !key && ring == EVOLUTION_RINGS - 1, r);
             r.modifier.id = a.id + ".web." + std::to_string(spoke) + "." + std::to_string(ring);
             r.modifier.priority = 600 + node;
             r.modifier.direction = directionOfSpoke(spoke);
@@ -633,7 +652,8 @@ void readWeb(const JsonReader& in, const BoostKinds& boosts, const EvolutionBala
 void refuseClashingReplacements(const JsonReader& in, const AbilityDefinition& a) {
     std::map<std::string, float> replaced;
     size_t triggers = size_t(a.base.triggerCount), stages = 0, zones = 0;
-    for (int node = 0; node < a.nodeCount(); ++node)
+    for (int node = 0; node < a.nodeCount(); ++node) {
+        if (a.tiered(node)) continue;
         for (const ModifierOperation& o : a.node(node).modifier.operations) {
             std::string property;
             if (o.op == ModifierOp::Set && o.stat >= 0) property = abilityStats()[size_t(o.stat)].name;
@@ -643,6 +663,7 @@ void refuseClashingReplacements(const JsonReader& in, const AbilityDefinition& a
             stages += o.op == ModifierOp::Stage;
             zones += o.op == ModifierOp::Trigger && o.trigger.effect == TriggerEffect::Zone;
         }
+    }
     if (triggers > size_t(MAX_TRIGGERS)) in.complain("zu viele Ausloeser zusammen");
     if (stages > size_t(MAX_EXTRA_STAGES)) in.complain("zu viele Bewegungsstufen zusammen");
     if (zones > size_t(MAX_EXTRA_ZONES)) in.complain("zu viele Zonen zusammen");
@@ -704,7 +725,7 @@ bool parseFile(const std::string& path, AbilityLibrary& library, JsonVal& out, s
 }
 
 void readBalance(const JsonReader& in, EvolutionBalance& b) {
-    refuseUnknownKeys(in, {"startPoints", "pointsPerLevel", "rankCost", "minorCost", "notableCost", "resetCost", "evolvedDamage", "evolvedHealing", "boosts", "rankBoost"});
+    refuseUnknownKeys(in, {"startPoints", "pointsPerLevel", "rankCost", "minorCost", "notableCost", "tierKeyCost", "tierCost", "resetCost", "evolvedDamage", "evolvedHealing", "boosts", "rankBoost"});
     if (const JsonVal* weights = in.json().get("rankBoost"); weights && weights->arr.size() == size_t(EVOLUTION_RANKS))
         for (size_t r = 0; r < weights->arr.size(); ++r) b.rankBoost[r] = std::clamp(weights->arr[r].asFloat(), 1.0f, 50.0f);
     else in.complain("'rankBoost' braucht drei Zahlen");
@@ -713,6 +734,11 @@ void readBalance(const JsonReader& in, EvolutionBalance& b) {
     in.whole("resetCost", b.resetCost, 0, 1000000);
     in.whole("minorCost", b.minorCost, 1, 100, true);
     in.whole("notableCost", b.notableCost, 1, 100, true);
+    in.whole("tierCost", b.tierCost, 1, 100, true);
+    const JsonVal* keys = in.json().get("tierKeyCost");
+    if (!keys || keys->arr.size() != b.tierKeyCost.size()) in.complain("'tierKeyCost' braucht drei Zahlen");
+    else
+        for (size_t k = 0; k < b.tierKeyCost.size(); ++k) b.tierKeyCost[k] = std::clamp(keys->arr[k].asInt(), 1, 100);
     in.number("evolvedDamage", b.evolvedDamage, 0.01f, 10);
     in.number("evolvedHealing", b.evolvedHealing, 0.01f, 10);
     const JsonVal* cost = in.json().get("rankCost");
@@ -904,7 +930,7 @@ const std::vector<AbilityStat>& abilityStats() {
         STAT(evadeFrom), STAT(evadeTo), STAT(damage), STAT(heal), STAT(shield), STAT(dot), STAT(dotTime), STAT(markTime), STAT(regen), STAT(regenTime), STAT(guard), STAT(guardTime),
         STAT(allyGuard), STAT(threat), STAT(stun), STAT(slow), STAT(slowTime), STAT(knockback), STAT(taunt), STAT(leech), STAT(execute), STAT(threshold), STAT(revive),
         STAT(volley), STAT(volleyAngle), STAT(volleyShare), STAT(pierceBodies), STAT(homing), STAT(seeks), STAT(beam), STAT(beamSeconds), STAT(ricochet), STAT(echoShare), STAT(echoRadius), STAT(stanceWalk), STAT(charges), STAT(between), STAT(tempo), STAT(travelTime), STAT(prelude), STAT(surge), STAT(shelter), STAT(swaps), STAT(notches), STAT(reap), STAT(toxin), STAT(huntRange), STAT(price), STAT(overflow), STAT(slam), STAT(gale), STAT(prey), STAT(thorn), STAT(breeze),
-        STAT(pressureCuts), STAT(threadSlow), STAT(threadHaste), STAT(flanking), STAT(toxinPush), STAT(toxinScare), STAT(quakeSlow), STAT(preyHaste), STAT(polarRest), STAT(polarStunned), STAT(currentSlow), STAT(thornGuard), STAT(mushroomGrowth), STAT(sporeSlow), STAT(gustDodge), STAT(gustOnDodge),
+        STAT(pressureCuts), STAT(threadSlow), STAT(threadHaste), STAT(flanking), STAT(toxinPush), STAT(toxinScare), STAT(quakeSlow), STAT(preyHaste), STAT(polarRest), STAT(polarStunned), STAT(currentSlow), STAT(thornGuard), STAT(mushroomGrowth), STAT(sporeSlow), STAT(gustDodge), STAT(gustOnDodge), STAT(gustKeep), STAT(returns),
         STORE_STAT(share), STORE_STAT(most),
         STAT(bounces), STAT(prism), STAT(chainPull), STAT(conducts), STAT(surgeTime), STAT(surgeReach), STAT(surgeCrit), STAT(surgeCritDamage), STAT(surgeTempo), STAT(surgeHaste), STAT(rideSpeed), STAT(rideRest), STAT(blastJump), STAT(fenceStun), STAT(fenceDamage), STAT(collapses), STAT(crash), STAT(reels), STAT(skewers), STAT(anchors), STAT(dangles), STAT(legacy),
         CHARGE_STAT(at), CHARGE_STAT(seconds), CHARGE_STAT(walk), CHARGE_STAT(damage), CHARGE_STAT(size), CHARGE_STAT(knockback), CHARGE_STAT(pierce), CHARGE_STAT(spread),
@@ -1000,14 +1026,58 @@ const AbilityLibrary& abilityLibrary() {
 }
 
 const EvolutionRank& AbilityDefinition::node(int index) const {
-    if (isRankNode(index)) return directions[size_t(directionOfNode(index))].ranks[size_t(rankOfNode(index) - 1)];
+    if (isRankNode(index) && !tiered(index)) return directions[size_t(directionOfNode(index))].ranks[size_t(rankOfNode(index) - 1)];
     return web[size_t(index)];
 }
 
 AbilityBuild AbilityDefinition::everyNode() const {
     AbilityBuild all;
-    for (int n = 0; n < nodeCount(); ++n) all.nodes.set(size_t(n));
+    for (int n = 0; n < nodeCount(); ++n)
+        if (!tiered(n) || spokeOfNode(n) % SPOKES_PER_DIRECTION == RANK_SPOKE) all.nodes.set(size_t(n));
     return all;
+}
+
+int AbilityDefinition::chosenOnTier(const AbilityBuild& build, int node) const {
+    const int first = directionOfNode(node) * SPOKES_PER_DIRECTION;
+    for (int spoke = first; spoke < first + SPOKES_PER_DIRECTION; ++spoke)
+        if (const int n = webNode(spoke, ringOfNode(node)); build.has(n)) return n;
+    return -1;
+}
+
+bool AbilityDefinition::swaps(const AbilityBuild& owned, int node) const {
+    if (node < 0 || node >= nodeCount() || !tiered(node)) return false;
+    const int taken = chosenOnTier(owned, node);
+    return taken >= 0 && taken != node;
+}
+
+AbilityBuild AbilityDefinition::choose(const AbilityBuild& build, int node) const {
+    AbilityBuild out = build;
+    if (tiered(node))
+        for (int taken = chosenOnTier(out, node); taken >= 0; taken = chosenOnTier(out, node)) out = out.withoutNode(taken);
+    return out.withNode(node);
+}
+
+AbilityBuild AbilityDefinition::merged(const AbilityBuild& owned, const AbilityBuild& wanted) const {
+    AbilityBuild kept = owned;
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (int n = 0; n < nodeCount(); ++n) {
+            if (!wanted.has(n) || kept.has(n)) continue;
+            const bool alsoWanted = swaps(kept, n) && wanted.has(chosenOnTier(kept, n)) && !owned.has(chosenOnTier(kept, n));
+            if (!alsoWanted && (opens(kept, n) || swaps(kept, n))) kept = choose(kept, n), grew = true;
+        }
+    }
+    return kept;
+}
+
+int AbilityDefinition::mastery(const AbilityBuild& build) const {
+    int tier = masteryTier(build);
+    for (int d = 0; d < paths; ++d) {
+        if (!directions[size_t(d)].tiered) continue;
+        const int taken = build.onPath(d).invested();
+        tier = std::max(tier, int(std::count_if(TIERS_FOR_MASTERY.begin(), TIERS_FOR_MASTERY.end(), [&](int needed) { return taken >= needed; })));
+    }
+    return tier;
 }
 
 StatBoosts AbilityDefinition::boosts(const AbilityBuild& build) const {
@@ -1029,13 +1099,17 @@ bool AbilityDefinition::adjacent(int node, int other) {
 bool AbilityDefinition::isEntry(int node) { return node >= 0 && node < EVOLUTION_NODES && node == entryNode(directionOfNode(node)); }
 
 int AbilityDefinition::requiredRank(int index) const {
-    if (!isRankNode(index) || rankOfNode(index) == 1) return -1;
+    if (tiered(index) || !isRankNode(index) || rankOfNode(index) == 1) return -1;
     return rankOfNode(index) == EVOLUTION_RANKS || node(index).bound ? rankNode(directionOfNode(index), rankOfNode(index) - 1) : -1;
 }
 
 bool AbilityDefinition::opens(const AbilityBuild& owned, int index) const {
     if (index < 0 || index >= nodeCount()) return false;
     if (const int needed = requiredRank(index); needed >= 0 && !owned.has(needed)) return false;
+    if (tiered(index)) {
+        const int ring = ringOfNode(index);
+        return chosenOnTier(owned, index) < 0 && (ring == 0 || chosenOnTier(owned, index - 1) >= 0);
+    }
     if (isEntry(index)) return true;
     const int first = directionOfNode(index) * NODES_PER_DIRECTION;
     for (int n = first; n < first + NODES_PER_DIRECTION; ++n)
@@ -1058,6 +1132,17 @@ bool AbilityDefinition::reachable(const AbilityBuild& build) const { return reac
 bool parseBuild(const std::string& text, AbilityBuild& out) {
     if (text == "voll") {
         out.nodes.set();
+        return true;
+    }
+    if (const size_t colon = text.find(':'); colon == 1 && text.size() == colon + 1 + size_t(EVOLUTION_RINGS)) {
+        const int path = text[0] - '1';
+        if (path < 0 || path >= EVOLUTION_DIRECTIONS) return false;
+        out = {};
+        for (int ring = 0; ring < EVOLUTION_RINGS; ++ring) {
+            const int choice = text[colon + 1 + size_t(ring)] - '0';
+            if (choice < 0 || choice > SPOKES_PER_DIRECTION) return false;
+            if (choice > 0) out.nodes.set(size_t(webNode(path * SPOKES_PER_DIRECTION + choice - 1, ring)));
+        }
         return true;
     }
     std::istringstream in(text);

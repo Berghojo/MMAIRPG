@@ -789,7 +789,7 @@ void WorldSim::classAttackHits(Actor& a, const BasicAttack& ba) {
     if (s.actionTime >= st.windup + st.active || a.shotFired) return;
     const float kineticMul = 1.0f + 0.15f * a.momentum;
     const float reach = st.range * s.scale, dmg = st.damage * outgoing(a) * kineticMul;
-    if (a.faction == Faction::Player && !predicting_) igniteDuds(a.instance, s.pos, reach, s.yaw, st.arc);
+    if (a.faction == Faction::Player && !predicting_) igniteDuds(a.instance, s.pos, reach, s.yaw, st.arc), batWhirls(a, reach);
     for (size_t i = 0; i < actors_.size(); ++i) {
         Actor& o = actors_[i];
         if (o.id == a.id || o.faction == a.faction || !o.reachable()) continue;

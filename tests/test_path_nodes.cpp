@@ -97,11 +97,18 @@ float triggerValue(bool withStrongerNodes, int direction, TriggerEffect effect, 
         if (def.triggers[size_t(k)].effect == effect) return def.triggers[size_t(k)].*field;
     return 0;
 }
+
+bool anyNodeGives(const AbilityDefinition& a, const float SkillDef::*trait) {
+    for (int node = 0; node < a.nodeCount(); ++node)
+        if (abilityDef(a.base.id, AbilityBuild{}.withNode(node)).*trait > 0) return true;
+    return false;
+}
 }  // namespace
 
-TEST("Pfadknoten: jeder Pfad hat achtzehn Verstaerker und sechs Knoten mit eigener Wirkung") {
+TEST("Pfadknoten: jeder Pfad als Netz hat achtzehn Verstaerker und sechs Knoten mit eigener Wirkung") {
     for (const auto& a : abilityLibrary().abilities)
         for (int d = 0; d < a->paths; ++d) {
+            if (a->directions[size_t(d)].tiered) continue;
             int values = 0, effects = 0;
             for (int k = 0; k < NODES_PER_DIRECTION; ++k) {
                 const int node = d * NODES_PER_DIRECTION + k;
@@ -196,16 +203,17 @@ TEST("Pfadknoten: am eigenen Faden laeuft die Klinge schneller und Gegner langsa
 }
 
 TEST("Pfadknoten: volle Boeen weichen genau einem Treffer aus, ohne den Knoten nicht") {
+    const AbilityBuild airy = AbilityBuild{}.withNode(webNode(FOURTH * SPOKES_PER_DIRECTION, 6));
     for (const bool learned : {false, true}) {
         TrainingArena arena(meadow(), [](float, float, float, std::vector<Collider>&) {}, ClassId::Ronin, Sex::Male, {{0, 0}, 0});
-        arena.start(0, learned ? wholePath(FOURTH) : AbilityBuild{});
+        arena.start(0, learned ? airy : AbilityBuild{});
         CHECK_EQ(skillOf(arena.performer(), 0).gustDodge > 0, learned);
         WorldSim sim(meadow(), 7, [](float, float, float, std::vector<Collider>&) {});
         sim.enemyGroupsTarget = 1;
         sim.spawnPlayer("P", {0, 0}, ClassId::Ronin);
         if (learned) {
             EvolutionProgress evolution;
-            evolution.builds[abilityLibrary().find(classDef(ClassId::Ronin).skills[0].id)->id] = wholePath(FOURTH);
+            evolution.builds[abilityLibrary().find(classDef(ClassId::Ronin).skills[0].id)->id] = airy;
             sim.adoptEvolution(evolution);
         }
         sim.player().fx.gusts = MAX_GUSTS;
@@ -233,7 +241,8 @@ TEST("Pfadknoten: jede eigene Regel eines Pfads ist auch auf einem Knoten zu hab
                                        &SkillDef::polarStunned, &SkillDef::currentSlow, &SkillDef::thornGuard, &SkillDef::mushroomGrowth, &SkillDef::sporeSlow, &SkillDef::gustDodge, &SkillDef::gustOnDodge};
     for (const auto trait : traits) {
         const auto& all = abilityLibrary().abilities;
-        CHECK(std::any_of(all.begin(), all.end(), [&](const auto& a) { return abilityDef(a->base.id, a->everyNode()).*trait > 0; }));
+        CHECK(std::any_of(all.begin(), all.end(), [&](const auto& a) { return abilityDef(a->base.id, a->everyNode()).*trait > 0; }) ||
+              std::any_of(all.begin(), all.end(), [&](const auto& a) { return anyNodeGives(*a, trait); }));
     }
 }
 

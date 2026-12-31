@@ -178,48 +178,11 @@
           "name": "Windpfad",
           "text": "Bleib in Bewegung: Alle 5 m sammelst du eine Boee, hoechstens 5. Dein naechster Angriff verbraucht sie alle.",
           "colour": [0.5, 0.95, 0.88],
-          "ranks": [
-            {
-              "id": "ronin_great_arc.wind.1",
-              "name": "Windklinge",
-              "text": "Jede Boee macht den Hieb 10 % staerker. Boeen sammelst du im Laufen, im Stehen verfliegen sie.",
-              "category": "damage",
-              "phase": "effect",
-              "priority": 410,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "add", "stat": "gale", "value": 0.1}
-              ],
-              "visual": {"ghosts": 1}
-            },
-            {
-              "id": "ronin_great_arc.wind.2",
-              "requires": "ronin_great_arc.wind.1",
-              "name": "Aufwind",
-              "text": "Beim Ausholen entladen sich deine Boeen: mit 5 Boeen {trigger.damage} Schaden im Umkreis von {trigger.radius} m und {trigger.knockback} m Rueckstoss.",
-              "category": "geometry",
-              "phase": "effect",
-              "priority": 420,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "trigger", "on": "gale", "effect": "burst", "damage": 40, "radius": 4.5, "knockback": 3}
-              ],
-              "visual": {"ghosts": 1}
-            },
-            {
-              "id": "ronin_great_arc.wind.3",
-              "requires": "ronin_great_arc.wind.2",
-              "name": "Auge des Sturms",
-              "text": "Mit 5 Boeen reisst der Hieb einen Wirbel auf, der Gegner aus {ground.radius} m {ground.life} s lang zusammenzieht.",
-              "category": "deployable",
-              "phase": "effect",
-              "priority": 430,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "trigger", "on": "gale", "effect": "zone", "full": true, "zone": {"kind": "vortex", "life": 2.5, "radius": 6, "tick": 0.25, "pull": 1.2, "damage": 3}}
-              ],
-              "visual": {"ghosts": 1}
-            }
+          "core": {"id": "ronin_great_arc.wind.1", "name": "Windklinge", "text": "Jede Boee macht den Hieb 10 % staerker. Boeen sammelst du im Laufen, im Stehen verfliegen sie.", "category": "damage", "phase": "effect", "priority": 410, "compatibility": {"overlap": "stack"}, "operations": [{"op": "add", "stat": "gale", "value": 0.1}], "visual": {"ghosts": 1}},
+          "ways": [
+            {"name": "Sturmreiter", "text": "Du selbst bist der Wind: weite Saetze, mitten durch die Gegner, und nie lange an einem Ort."},
+            {"name": "Wirbelrufer", "text": "Du laesst Wirbel stehen, die Gegner festhalten. Triffst du einen Wirbel mit einem Hieb, fliegt er in deine Blickrichtung davon."},
+            {"name": "Klingentaenzer", "text": "Deine Klingen fliegen allein weiter, kehren zu dir zurueck oder schwaermen in alle Richtungen aus."}
           ]
         },
         {
@@ -322,6 +285,27 @@
         }
       ],
       "facets": [
+        {"id": "wind_key1a", "name": "Klingenritt", "text": "Du reitest auf deiner Klinge 10 m weit durch alle Gegner hindurch. Am Ziel fliegt sie ohne dich weiter. +8 Schaden.", "special": true, "operations": [{"op": "reshape", "mode": "dash"}, {"op": "add", "stat": "distance", "value": 7}, {"op": "enable", "flag": "through_bodies"}, {"op": "add", "stat": "damage", "value": 8}], "visual": {"ghosts": 1}},
+        {"id": "wind_key1b", "name": "Stehender Wirbel", "text": "Der Hieb laesst 5 m vor dir einen Wirbel stehen, der Gegner aus {ground.radius} m heranzieht. Schlaegst du ihn, fliegt er davon und reisst alle mit.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "limit": 1, "zone": {"kind": "vortex", "life": 5, "radius": 4, "tick": 0.25, "pull": 0.8, "maxAlive": 3, "damage": 2.5, "ahead": 5, "batted": 14}}], "visual": {"ghosts": 1}},
+        {"id": "wind_key1c", "name": "Heimkehr", "text": "Am Ende ihres Flugs dreht die Klinge um und trifft auf dem Rueckweg noch einmal mit {returns%} % Schaden. Sie folgt dir, also lauf so, dass Gegner dazwischen stehen.", "special": true, "operations": [{"op": "add", "stat": "returns", "value": 0.5}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2a", "name": "Kehrtwind", "text": "Nach dem Hieb reisst dich der Wind bis zu {stage.distance} m zurueck an deinen Startplatz. Dort schlaegst du noch einmal mit 80 % der Kraft zu.", "special": true, "operations": [{"op": "stage", "mode": "dash", "aim": "origin", "distance": 11, "seconds": 0.28, "pause": 0.1, "through": true, "recast": 0.8}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2b", "name": "Wirbelsaat", "text": "Wo ein Gegner faellt, waechst ein Wirbel und kriecht zum naechsten Gegner. Hoechstens 3 auf einmal.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "zone", "depth": 1, "limit": 3, "zone": {"kind": "vortex", "life": 5, "radius": 3.5, "tick": 0.25, "pull": 0.7, "maxAlive": 3, "damage": 3.5, "crawl": 4, "batted": 14}}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2c", "name": "Dreiklang", "text": "Drei Klingen statt einer fliegen aufgefaechert los. Die beiden aeusseren treffen mit {volleyShare%} % der Kraft.", "special": true, "operations": [{"op": "add", "stat": "volley", "value": 2}, {"op": "add", "stat": "volleyAngle", "value": 0.3}, {"op": "set", "stat": "volleyShare", "value": 0.4}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3a", "name": "Endloser Sturm", "text": "Du hast {charges} Ladungen, und der Hieb laesst dir die Haelfte deiner Boeen.", "special": true, "operations": [{"op": "set", "stat": "charges", "value": 2}, {"op": "add", "stat": "gustKeep", "value": 0.5}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3b", "name": "Auge des Sturms", "text": "Mit 5 Boeen reisst der Hieb einen Riesenwirbel auf, der alles aus {ground.radius} m verschluckt. Nach {ground.life} s bricht er zusammen: 55 Schaden in 6 m.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "zone", "full": true, "zone": {"kind": "vortex", "life": 3, "radius": 8, "tick": 0.25, "pull": 1.4, "maxAlive": 1, "damage": 3, "ahead": 5, "batted": 14, "heir": true}}, {"op": "trigger", "on": "zone_end", "effect": "burst", "depth": 1, "damage": 55, "radius": 6, "knockback": 2}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3c", "name": "Klingensturm", "text": "Aus dem Hieb wird ein Rundumschlag, der acht Klingen in alle Richtungen schickt.", "special": true, "operations": [{"op": "enable", "flag": "full_circle"}, {"op": "set", "stat": "waveRange", "value": 15}, {"op": "set", "stat": "range", "value": 15}], "visual": {"ghosts": 1}},
+        {"id": "wind_answer1a", "name": "Windschritt", "text": "Stehst du nach dem Hieb, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "limit": 1, "amount": 0.3, "seconds": 3}]},
+        {"id": "wind_answer1b", "name": "Windzug", "text": "Entladen sich deine Boeen, zieht es alle Gegner aus {trigger.radius} m bis zu {trigger.amount} m heran.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "pull", "amount": 4, "radius": 7}]},
+        {"id": "wind_answer1c", "name": "Aufwind", "text": "Entladen sich deine Boeen, fliegen {trigger.count} kleine Klingen in alle Richtungen, je {trigger.damage} Schaden mit 5 Boeen.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "volley", "count": 6, "damage": 9, "radius": 8}]},
+        {"id": "wind_answer2a", "name": "Windleib", "text": "Hast du 5 Boeen, weht dich der Wind an einem Treffer vorbei. Das verbraucht sie alle.", "special": true, "operations": [{"op": "add", "stat": "gustDodge", "value": 1}]},
+        {"id": "wind_answer2b", "name": "Unter den Fluegeln", "text": "Entladen sich deine Boeen, bekommst du bis zu {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "shield", "amount": 28}]},
+        {"id": "wind_answer2c", "name": "Boeenfang", "text": "Jeder besiegte Gegner bringt dir {trigger.count} Boeen, hoechstens 3-mal je Hieb.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "gust", "depth": 1, "limit": 3, "count": 2}]},
+        {"id": "wind_a", "name": "Freie Bahn", "text": "Die Faehigkeit ist 0,5 s frueher wieder bereit.", "add": {"cooldown": -0.5}},
+        {"id": "wind_b", "name": "Weiter Satz", "text": "Der Hieb traegt dich 1 m weiter.", "add": {"distance": 1}},
+        {"id": "wind_c", "name": "Starker Wind", "text": "Jede Boee staerkt den Hieb um 2,5 Prozentpunkte mehr.", "add": {"gale": 0.025}},
+        {"id": "wind_d", "name": "Weiter Bogen", "text": "Der Hieb reicht 0,5 m weiter.", "add": {"radius": 0.5}},
+        {"id": "wind_e", "name": "Scharfe Luft", "text": "Der Hieb macht 3 Schaden mehr.", "add": {"damage": 3}},
+        {"id": "wind_f", "name": "Langer Flug", "text": "Die Klinge fliegt 3 m weiter.", "add": {"waveRange": 3}},
         {"id": "flow_a", "name": "Voller Kessel", "text": "Male halten 4 % laenger (ab Rang III). +0,07 m Rueckstoss.", "add": {"knockback": 0.075}, "operations": [{"op": "multiply", "stat": "markTime", "value": 1.04}]},
         {"id": "flow_b", "name": "Dampfdruck", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang III). -0,12 s Abklingzeit.", "add": {"cooldown": -0.12}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
         {"id": "flow_c", "name": "Schwerer Hieb", "text": "Wellen dieses Pfads reichen 4 % weiter (ab Rang III). +0,04 m Weg.", "add": {"distance": 0.036}, "operations": [{"op": "tune", "effect": "burst", "field": "radius", "by": 0.04}]},
@@ -349,15 +333,6 @@
         {"id": "oath_effekt4", "name": "Wintertau", "text": "Zum Abschluss bekommen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.heal} Leben zurueck.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "limit": 1, "heal": 11, "radius": 7}]},
         {"id": "oath_effekt5", "name": "Eissplitter", "text": "Faellt ein Gegner durch die Faehigkeit, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.slow%} % langsamer. Hoechstens 3-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "burst", "depth": 1, "limit": 3, "damage": 19.5, "radius": 3.2, "slow": 0.3, "slowTime": 2}]},
         {"id": "oath_effekt6", "name": "Ruhiger Puls", "text": "Zum Abschluss nehmen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % weniger Schaden.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "guard", "limit": 1, "amount": 0.1, "seconds": 4, "radius": 6}]},
-        {"id": "wind_a", "name": "Starker Wind", "text": "Entladene Boeen staerken dich 5 % mehr (ab Rang I). +0,07 m Rueckstoss.", "add": {"knockback": 0.075}, "operations": [{"op": "multiply", "stat": "gale", "value": 1.05}]},
-        {"id": "wind_b", "name": "Freie Bahn", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang II). -0,12 s Abklingzeit.", "add": {"cooldown": -0.12}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
-        {"id": "wind_c", "name": "Scharfe Luft", "text": "Zonen dieses Pfads machen 7 % mehr Schaden (ab Rang III). +0,04 m Weg.", "add": {"distance": 0.036}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.damage", "by": 0.07}]},
-        {"id": "wind_effekt1", "name": "Windschritt", "text": "Traegst du alle Boeen, weichst du dem naechsten Treffer von selbst aus. Das verbraucht sie.", "special": true, "operations": [{"op": "add", "stat": "gustDodge", "value": 1}]},
-        {"id": "wind_effekt2", "name": "Wirbelnder Rock", "text": "Jedes Ausweichen bringt {gustOnDodge} Boee.", "special": true, "operations": [{"op": "add", "stat": "gustOnDodge", "value": 1}]},
-        {"id": "wind_effekt3", "name": "Unter den Fluegeln", "text": "Entladen sich deine Boeen, bekommst du {trigger.amount} Schild. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "shield", "amount": 12}]},
-        {"id": "wind_effekt4", "name": "Sturmschritt", "text": "Entladen sich deine Boeen, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "haste", "amount": 0.2, "seconds": 3}]},
-        {"id": "wind_effekt5", "name": "Windzug", "text": "Entladen sich deine Boeen, zieht es alle Gegner im Umkreis von {trigger.radius} m {trigger.amount} m heran. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "pull", "amount": 2, "radius": 5}]},
-        {"id": "wind_effekt6", "name": "Boeenfang", "text": "Faellt ein Gegner durch die Faehigkeit, bekommst du {trigger.count} Boee. Hoechstens 4-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "gust", "depth": 1, "limit": 4, "count": 1}]},
         {"id": "shade_a", "name": "Tiefer Schnitt", "text": "Verborgene Schnitte reissen 7 % tiefer (ab Rang I). +0,6 Schaden.", "add": {"damage": 0.6}, "operations": [{"op": "tune", "effect": "sever", "field": "damage", "by": 0.07}]},
         {"id": "shade_b", "name": "Lange Nacht", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang II). +0,06 m Wirkungsradius.", "add": {"radius": 0.06}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
         {"id": "shade_c", "name": "Stille Klinge", "text": "Verborgene Schnitte reichen 4 % weiter (ab Rang III). +0,69 Schaden.", "add": {"damage": 0.69}, "operations": [{"op": "tune", "effect": "sever", "field": "radius", "by": 0.04}]},
@@ -387,9 +362,9 @@
         "oath_b oath_a oath_a oath_a oath_effekt2 oath_c oath_c oath_b oath_effekt4",
         "oath_a * oath_c oath_c * oath_effekt1 oath_b * oath_effekt5",
         "oath_c oath_b oath_b oath_b oath_effekt3 oath_a oath_a oath_c oath_effekt6",
-        "wind_b wind_a wind_a wind_a wind_effekt2 wind_c wind_c wind_b wind_effekt4",
-        "wind_a * wind_c wind_c * wind_effekt1 wind_b * wind_effekt5",
-        "wind_c wind_b wind_b wind_b wind_effekt3 wind_a wind_a wind_c wind_effekt6",
+        "wind_key1a wind_a wind_answer1a wind_b wind_key2a wind_a wind_answer2a wind_b wind_key3a",
+        "wind_key1b wind_c wind_answer1b wind_d wind_key2b wind_c wind_answer2b wind_d wind_key3b",
+        "wind_key1c wind_e wind_answer1c wind_f wind_key2c wind_e wind_answer2c wind_f wind_key3c",
         "shade_b shade_a shade_a shade_a shade_effekt2 shade_c shade_c shade_b shade_effekt4",
         "shade_a * shade_c shade_c * shade_effekt1 shade_b * shade_effekt5",
         "shade_c shade_b shade_b shade_b shade_effekt3 shade_a shade_a shade_c shade_effekt6",
@@ -407,9 +382,9 @@
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
         "healing armor healing healing armor healing healing armor healing",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "armor healing armor healing armor healing armor healing armor",
+        "attack critChance attack critChance attack critChance attack critChance attack",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
@@ -591,48 +566,11 @@
           "name": "Windpfad",
           "text": "Bleib in Bewegung: Alle 5 m sammelst du eine Boee, hoechstens 5. Dein naechster Angriff verbraucht sie alle.",
           "colour": [0.5, 0.95, 0.88],
-          "ranks": [
-            {
-              "id": "ronin_steam_moon.wind.1",
-              "name": "Windgeist",
-              "text": "Die Ruestung bringt {trigger.count} Boeen mit.",
-              "category": "resource",
-              "phase": "effect",
-              "priority": 410,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "trigger", "on": "effect", "effect": "gust", "count": 3}
-              ],
-              "visual": {"ghosts": 1}
-            },
-            {
-              "id": "ronin_steam_moon.wind.2",
-              "requires": "ronin_steam_moon.wind.1",
-              "name": "Ewiger Wind",
-              "text": "In der Ruestung waechst jede Sekunde eine Boee nach, auch im Stehen.",
-              "category": "resource",
-              "phase": "effect",
-              "priority": 420,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "trigger", "on": "armor_beat", "effect": "gust", "count": 1, "every": 1}
-              ],
-              "visual": {"ghosts": 1}
-            },
-            {
-              "id": "ronin_steam_moon.wind.3",
-              "requires": "ronin_steam_moon.wind.2",
-              "name": "Windschnitte",
-              "text": "Weichst du in der Ruestung aus, fliegen {trigger.count} Windklingen in alle Richtungen, je {trigger.damage} Schaden.",
-              "category": "projectile",
-              "phase": "effect",
-              "priority": 430,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "trigger", "on": "armor_dodge", "effect": "volley", "count": 6, "damage": 14, "radius": 9}
-              ],
-              "visual": {"ghosts": 1}
-            }
+          "core": {"id": "ronin_steam_moon.wind.1", "name": "Windgeist", "text": "Die Ruestung bringt {trigger.count} Boeen mit.", "category": "resource", "phase": "effect", "priority": 410, "compatibility": {"overlap": "stack"}, "operations": [{"op": "trigger", "on": "effect", "effect": "gust", "count": 3}], "visual": {"ghosts": 1}},
+          "ways": [
+            {"name": "Sturmreiter", "text": "Du selbst bist der Wind: weite Saetze, mitten durch die Gegner, und nie lange an einem Ort."},
+            {"name": "Wirbelrufer", "text": "Du laesst Wirbel stehen, die Gegner festhalten. Triffst du einen Wirbel mit einem Hieb, fliegt er in deine Blickrichtung davon."},
+            {"name": "Klingentaenzer", "text": "Deine Klingen fliegen allein weiter, kehren zu dir zurueck oder schwaermen in alle Richtungen aus."}
           ]
         },
         {
@@ -733,6 +671,27 @@
         }
       ],
       "facets": [
+        {"id": "wind_key1a", "name": "Im Schlepptau", "text": "Weichst du in der Ruestung aus, reisst du alle Gegner aus {trigger.radius} m bis zu {trigger.amount} m hinter dir her.", "special": true, "operations": [{"op": "trigger", "on": "armor_dodge", "effect": "pull", "amount": 5, "radius": 7}, {"op": "add", "stat": "armor.dodge", "value": 0.5}], "visual": {"ghosts": 1}},
+        {"id": "wind_key1b", "name": "Sturmmantel", "text": "Solange du die Ruestung rufst, dreht sich {ground.life} s lang ein Wirbel um dich. Er laeuft mit dir und zieht Gegner aus {ground.radius} m heran.", "special": true, "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "vortex", "life": 6, "radius": 5, "tick": 0.25, "pull": 0.6, "maxAlive": 1, "damage": 2.5, "follows": true}}], "visual": {"ghosts": 1}},
+        {"id": "wind_key1c", "name": "Tanzende Klingen", "text": "Der Geist wirft alle {trigger.every} s {trigger.count} Klingen, je {trigger.damage} Schaden. Du kannst dabei weiterkaempfen.", "special": true, "operations": [{"op": "trigger", "on": "armor_beat", "effect": "volley", "every": 1.5, "count": 4, "damage": 7, "radius": 9}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2a", "name": "Ewiger Wind", "text": "In der Ruestung waechst jede Sekunde eine Boee nach, auch im Stehen, und du laeufst {armor.haste%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "armor_beat", "effect": "gust", "every": 1, "count": 1}, {"op": "add", "stat": "armor.haste", "value": 0.15}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2b", "name": "Geteilter Sturm", "text": "Deine ersten 3 Treffer in der Ruestung reissen je einen Wirbel auf. Dein naechster Hieb schlaegt sie weiter.", "special": true, "operations": [{"op": "trigger", "on": "armor_hit", "effect": "zone", "limit": 3, "zone": {"kind": "vortex", "life": 3.5, "radius": 3.5, "tick": 0.25, "pull": 0.8, "maxAlive": 3, "damage": 3, "batted": 14}}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2c", "name": "Windschnitte", "text": "Weichst du in der Ruestung aus, fliegen {trigger.count} Windklingen in alle Richtungen, je {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "armor_dodge", "effect": "volley", "count": 6, "damage": 11, "radius": 10}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3a", "name": "Sturmgestalt", "text": "Beim Rufen wirst du selbst zum Wind: ein Satz von 9 m durch alle Gegner, in dem dich nichts trifft. Wo du ankommst, trifft eine Boee alle in {trigger.radius} m: {trigger.damage} Schaden. Die Ruestung haelt {armor.seconds} s.", "special": true, "operations": [{"op": "reshape", "mode": "dash"}, {"op": "add", "stat": "distance", "value": 9}, {"op": "enable", "flag": "through_bodies"}, {"op": "enable", "flag": "evasive"}, {"op": "enable", "flag": "any_direction"}, {"op": "add", "stat": "armor.seconds", "value": 3}, {"op": "trigger", "on": "finale", "effect": "burst", "limit": 1, "damage": 45, "radius": 5, "knockback": 2}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3b", "name": "Der Geist geht um", "text": "Faellt die Ruestung, bleibt sie {ground.life} s lang als grosser Wirbel zurueck und jagt von allein Gegner.", "special": true, "operations": [{"op": "trigger", "on": "armor_end", "effect": "zone", "zone": {"kind": "vortex", "life": 7, "radius": 6, "tick": 0.25, "pull": 1.1, "maxAlive": 1, "damage": 5, "crawl": 4, "batted": 14}}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3c", "name": "Letzter Tanz", "text": "Faellt die Ruestung, zerspringt sie in {trigger.count} Klingen, je {trigger.damage} Schaden, und ist 4 s frueher wieder bereit.", "special": true, "operations": [{"op": "trigger", "on": "armor_end", "effect": "volley", "count": 12, "damage": 18, "radius": 13}, {"op": "trigger", "on": "armor_end", "effect": "refund", "seconds": 4}], "visual": {"ghosts": 1}},
+        {"id": "wind_answer1a", "name": "Rueckenwind", "text": "Beim Rufen laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "effect", "effect": "haste", "limit": 1, "amount": 0.25, "seconds": 4}]},
+        {"id": "wind_answer1b", "name": "Fallende Blaetter", "text": "Beim Rufen wirft eine Welle alle in {trigger.radius} m zurueck: {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "limit": 1, "damage": 26, "radius": 5, "knockback": 3}]},
+        {"id": "wind_answer1c", "name": "Offene Flanke", "text": "Wen du in der Ruestung triffst, der nimmt {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.", "special": true, "operations": [{"op": "trigger", "on": "armor_hit", "effect": "melt", "limit": 6, "amount": 0.15, "seconds": 4}]},
+        {"id": "wind_answer2a", "name": "Freier Atem", "text": "Beim Rufen bekommst du {trigger.heal} Leben zurueck.", "special": true, "operations": [{"op": "trigger", "on": "effect", "effect": "mend", "limit": 1, "heal": 20}]},
+        {"id": "wind_answer2b", "name": "Windschirm", "text": "Beim Rufen bekommst du zusaetzlich {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "effect", "effect": "shield", "limit": 1, "amount": 28}]},
+        {"id": "wind_answer2c", "name": "Boeenfang", "text": "Deine Treffer in der Ruestung bringen Boeen, hoechstens {trigger.limit} je Ruestung.", "special": true, "operations": [{"op": "trigger", "on": "armor_hit", "effect": "gust", "limit": 8, "count": 1}]},
+        {"id": "wind_a", "name": "Freie Bahn", "text": "Die Ruestung ist 0,8 s frueher wieder bereit.", "add": {"cooldown": -0.8}},
+        {"id": "wind_b", "name": "Leichte Fuesse", "text": "In der Ruestung laeufst du 5 Prozentpunkte schneller.", "add": {"armor.haste": 0.05}},
+        {"id": "wind_c", "name": "Dichter Geist", "text": "Die Ruestung bringt 8 Schild mehr.", "add": {"armor.shield": 8}},
+        {"id": "wind_d", "name": "Langer Atem", "text": "Die Ruestung haelt 0,6 s laenger.", "add": {"armor.seconds": 0.6}},
+        {"id": "wind_e", "name": "Schneller Schritt", "text": "Ausweichen laedt in der Ruestung schneller nach.", "add": {"armor.dodge": 0.25}},
+        {"id": "wind_f", "name": "Zaeher Geist", "text": "Die Ruestung bringt 5 Schild mehr und haelt 0,3 s laenger.", "add": {"armor.shield": 5, "armor.seconds": 0.3}},
         {"id": "flow_a", "name": "Voller Kessel", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang I). +4,5 % schnelleres Ausweichen.", "add": {"armor.dodge": 0.045}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
         {"id": "flow_b", "name": "Dampfdruck", "text": "Male halten 6 % laenger (ab Rang III). -0,15 s Abklingzeit.", "add": {"cooldown": -0.15}, "operations": [{"op": "tune", "effect": "mark", "field": "seconds", "by": 0.06}]},
         {"id": "flow_c", "name": "Schwerer Hieb", "text": "Wellen dieses Pfads reichen 4 % weiter (ab Rang I). +0,45 % Tempo in der Ruestung.", "add": {"armor.haste": 0.0045}, "operations": [{"op": "tune", "effect": "burst", "field": "radius", "by": 0.04}]},
@@ -760,15 +719,6 @@
         {"id": "oath_effekt4", "name": "Ruhiger Puls", "text": "Bei der Wirkung nehmen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % weniger Schaden.", "special": true, "operations": [{"op": "trigger", "on": "effect", "effect": "guard", "limit": 1, "amount": 0.1, "seconds": 4, "radius": 6}]},
         {"id": "oath_effekt5", "name": "Sproedes Eisen", "text": "Triffst du in der Geisterruestung, nimmt er {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Hoechstens 4-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "armor_hit", "effect": "melt", "limit": 4, "amount": 0.1, "seconds": 4}]},
         {"id": "oath_effekt6", "name": "Klarer Geist", "text": "Bei der Wirkung sind deine anderen Faehigkeiten {trigger.seconds} s schneller bereit.", "special": true, "operations": [{"op": "trigger", "on": "effect", "effect": "quicken", "limit": 1, "seconds": 0.7}]},
-        {"id": "wind_a", "name": "Starker Wind", "text": "Weitere Geschosse treffen 7 % haerter (ab Rang III). +4,5 % schnelleres Ausweichen.", "add": {"armor.dodge": 0.045}, "operations": [{"op": "tune", "effect": "volley", "field": "damage", "by": 0.07}]},
-        {"id": "wind_b", "name": "Freie Bahn", "text": "-0,24 s Abklingzeit.", "add": {"cooldown": -0.24}},
-        {"id": "wind_c", "name": "Scharfe Luft", "text": "+0,72 % Tempo in der Ruestung.", "add": {"armor.haste": 0.0072}},
-        {"id": "wind_effekt1", "name": "Boeenfang", "text": "Triffst du in der Geisterruestung, bekommst du {trigger.count} Boee. Hoechstens 4-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "armor_hit", "effect": "gust", "limit": 4, "count": 1}]},
-        {"id": "wind_effekt2", "name": "Freier Atem", "text": "Bei der Wirkung bekommst du {trigger.heal} Leben zurueck.", "special": true, "operations": [{"op": "trigger", "on": "effect", "effect": "mend", "limit": 1, "heal": 7}]},
-        {"id": "wind_effekt3", "name": "Offene Flanke", "text": "Triffst du in der Geisterruestung, nimmt er {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Hoechstens 4-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "armor_hit", "effect": "melt", "limit": 4, "amount": 0.1, "seconds": 4}]},
-        {"id": "wind_effekt4", "name": "Fallende Blaetter", "text": "Bei der Wirkung trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.knockback} m Rueckstoss.", "special": true, "operations": [{"op": "trigger", "on": "effect", "effect": "burst", "limit": 1, "damage": 11, "radius": 3.5, "knockback": 1.5}]},
-        {"id": "wind_effekt5", "name": "Rueckenwind", "text": "Bei der Wirkung laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "effect", "effect": "haste", "limit": 1, "amount": 0.18, "seconds": 3}]},
-        {"id": "wind_effekt6", "name": "Windschirm", "text": "Bei der Wirkung bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "effect", "effect": "shield", "limit": 1, "amount": 12.5}]},
         {"id": "shade_a", "name": "Tiefer Schnitt", "text": "Verborgene Schnitte reissen 7 % tiefer (ab Rang I). +0,06 s Ruestung.", "add": {"armor.seconds": 0.06}, "operations": [{"op": "tune", "effect": "sever", "field": "damage", "by": 0.07}]},
         {"id": "shade_b", "name": "Lange Nacht", "text": "Verborgene Schnitte reichen 4 % weiter (ab Rang II). +0,3 % Tempo in der Ruestung, +3 % schnelleres Ausweichen.", "add": {"armor.haste": 0.003, "armor.dodge": 0.03}, "operations": [{"op": "tune", "effect": "sever", "field": "radius", "by": 0.04}]},
         {"id": "shade_c", "name": "Stille Klinge", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang III). +0,75 Schild der Ruestung.", "add": {"armor.shield": 0.75}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
@@ -798,9 +748,9 @@
         "oath_b oath_a oath_a oath_a oath_effekt2 oath_c oath_c oath_b oath_effekt4",
         "oath_a * oath_c oath_c * oath_effekt1 oath_b * oath_effekt5",
         "oath_c oath_b oath_b oath_b oath_effekt3 oath_a oath_a oath_c oath_effekt6",
-        "wind_b wind_a wind_a wind_a wind_effekt2 wind_c wind_c wind_b wind_effekt4",
-        "wind_a * wind_c wind_c * wind_effekt1 wind_b * wind_effekt5",
-        "wind_c wind_b wind_b wind_b wind_effekt3 wind_a wind_a wind_c wind_effekt6",
+        "wind_key1a wind_a wind_answer1a wind_b wind_key2a wind_a wind_answer2a wind_b wind_key3a",
+        "wind_key1b wind_c wind_answer1b wind_d wind_key2b wind_c wind_answer2b wind_d wind_key3b",
+        "wind_key1c wind_e wind_answer1c wind_f wind_key2c wind_e wind_answer2c wind_f wind_key3c",
         "shade_b shade_a shade_a shade_a shade_effekt2 shade_c shade_c shade_b shade_effekt4",
         "shade_a * shade_c shade_c * shade_effekt1 shade_b * shade_effekt5",
         "shade_c shade_b shade_b shade_b shade_effekt3 shade_a shade_a shade_c shade_effekt6",
@@ -818,9 +768,9 @@
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
         "healing armor healing healing armor healing healing armor healing",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "armor healing armor healing armor healing armor healing armor",
+        "attack critChance attack critChance attack critChance attack critChance attack",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
@@ -1014,49 +964,11 @@
           "name": "Windpfad",
           "text": "Bleib in Bewegung: Alle 5 m sammelst du eine Boee, hoechstens 5. Dein naechster Angriff verbraucht sie alle.",
           "colour": [0.5, 0.95, 0.88],
-          "ranks": [
-            {
-              "id": "ronin_iron_stance.wind.1",
-              "name": "Gegenwind",
-              "text": "Eine Parade fuellt deine Boeen auf.",
-              "category": "resource",
-              "phase": "effect",
-              "priority": 410,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "trigger", "on": "warded", "effect": "gust", "count": 5}
-              ],
-              "visual": {"ghosts": 1}
-            },
-            {
-              "id": "ronin_iron_stance.wind.2",
-              "requires": "ronin_iron_stance.wind.1",
-              "name": "Ruhe vor dem Sturm",
-              "text": "Gesammelte Boeen staerken die Druckwelle: 8 % mehr Schaden je Boee.",
-              "category": "damage",
-              "phase": "effect",
-              "priority": 420,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "add", "stat": "gale", "value": 0.08}
-              ],
-              "visual": {"ghosts": 1}
-            },
-            {
-              "id": "ronin_iron_stance.wind.3",
-              "requires": "ronin_iron_stance.wind.2",
-              "name": "Rueckenwind",
-              "text": "Nach einer Parade laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller, und die uebrigen Faehigkeiten sind 1,5 s frueher bereit.",
-              "category": "movement",
-              "phase": "effect",
-              "priority": 430,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "trigger", "on": "warded", "effect": "haste", "amount": 0.35, "seconds": 4},
-                {"op": "trigger", "on": "warded", "effect": "quicken", "seconds": 1.5}
-              ],
-              "visual": {"ghosts": 1}
-            }
+          "core": {"id": "ronin_iron_stance.wind.1", "name": "Gegenwind", "text": "Eine Parade fuellt deine Boeen auf. Jede Boee macht die Druckwelle 6 % staerker.", "category": "resource", "phase": "effect", "priority": 410, "compatibility": {"overlap": "stack"}, "operations": [{"op": "trigger", "on": "warded", "effect": "gust", "count": 5}, {"op": "add", "stat": "gale", "value": 0.06}], "visual": {"ghosts": 1}},
+          "ways": [
+            {"name": "Sturmreiter", "text": "Du selbst bist der Wind: weite Saetze, mitten durch die Gegner, und nie lange an einem Ort."},
+            {"name": "Wirbelrufer", "text": "Du laesst Wirbel stehen, die Gegner festhalten. Triffst du einen Wirbel mit einem Hieb, fliegt er in deine Blickrichtung davon."},
+            {"name": "Klingentaenzer", "text": "Deine Klingen fliegen allein weiter, kehren zu dir zurueck oder schwaermen in alle Richtungen aus."}
           ]
         },
         {
@@ -1157,6 +1069,27 @@
         }
       ],
       "facets": [
+        {"id": "wind_key1a", "name": "Im Wind stehen", "text": "Die Haltung haelt dich nicht mehr fest: Du laeufst dabei mit vollem Tempo, und jede Parade macht dich {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "warded", "effect": "haste", "amount": 0.35, "seconds": 4}, {"op": "add", "stat": "stanceWalk", "value": 0.45}], "visual": {"ghosts": 1}},
+        {"id": "wind_key1b", "name": "Sog der Ruhe", "text": "In der Haltung zieht dich umkreisender Wind alle Gegner aus {ground.radius} m heran, direkt vor deine Klinge.", "special": true, "operations": [{"op": "trigger", "on": "effect", "effect": "zone", "zone": {"kind": "vortex", "life": 2, "radius": 6, "tick": 0.25, "pull": 0.6, "maxAlive": 1, "follows": true}}], "visual": {"ghosts": 1}},
+        {"id": "wind_key1c", "name": "Gezogene Klinge", "text": "Schon beim Einnehmen der Haltung fliegen {trigger.count} Klingen los, je {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "start", "effect": "volley", "count": 6, "damage": 10, "radius": 9}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2a", "name": "Rueckenwind", "text": "Nach einer Parade sind alle anderen Faehigkeiten {trigger.seconds} s frueher bereit.", "special": true, "operations": [{"op": "trigger", "on": "warded", "effect": "quicken", "seconds": 2}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2b", "name": "Wirbel der Parade", "text": "Wo du parierst, bleibt ein Wirbel stehen und haelt den Angreifer fest. Dein naechster Hieb schlaegt ihn davon.", "special": true, "operations": [{"op": "trigger", "on": "warded", "effect": "zone", "zone": {"kind": "vortex", "life": 4, "radius": 5, "tick": 0.25, "pull": 1, "maxAlive": 3, "damage": 3, "batted": 14}}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2c", "name": "Klingenkranz", "text": "Die Druckwelle der Parade schickt acht Klingen los, die zu dir zurueckkehren und noch einmal treffen.", "special": true, "operations": [{"op": "add", "stat": "waveRange", "value": 11}, {"op": "add", "stat": "projectileSpeed", "value": 24}, {"op": "add", "stat": "returns", "value": 0.4}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3a", "name": "Zweiter Atem", "text": "Du hast {charges} Ladungen und kannst nach einer Parade gleich die naechste Haltung einnehmen. Die Druckwelle macht 14 Schaden mehr.", "special": true, "operations": [{"op": "set", "stat": "charges", "value": 2}, {"op": "add", "stat": "damage", "value": 14}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3b", "name": "Auge des Sturms", "text": "Im Auge des Sturms ist es still: Jeder Verbuendete in {shelter} m pariert ebenfalls einen Angriff, und jede Parade wirft Gegner {trigger.knockback} m zurueck.", "special": true, "operations": [{"op": "set", "stat": "shelter", "value": 6}, {"op": "trigger", "on": "warded", "effect": "burst", "damage": 30, "radius": 6, "knockback": 4}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3c", "name": "Tausend Schnitte", "text": "Jede Parade schickt {trigger.count} Klingen in alle Richtungen, je {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "warded", "effect": "volley", "count": 12, "damage": 14, "radius": 12}], "visual": {"ghosts": 1}},
+        {"id": "wind_answer1a", "name": "Sturmschritt", "text": "Entladen sich deine Boeen, laeufst du {trigger.seconds} s lang bis zu {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "haste", "amount": 0.3, "seconds": 4}]},
+        {"id": "wind_answer1b", "name": "Windzug", "text": "Entladen sich deine Boeen, zieht es alle Gegner aus {trigger.radius} m bis zu {trigger.amount} m heran.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "pull", "amount": 4, "radius": 7}]},
+        {"id": "wind_answer1c", "name": "Offene Flanke", "text": "Wen die Druckwelle trifft, der nimmt {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.", "special": true, "operations": [{"op": "trigger", "on": "hit", "effect": "melt", "limit": 6, "amount": 0.15, "seconds": 4}]},
+        {"id": "wind_answer2a", "name": "Freier Atem", "text": "Jede Parade gibt dir {trigger.heal} Leben zurueck.", "special": true, "operations": [{"op": "trigger", "on": "warded", "effect": "mend", "limit": 2, "heal": 20}]},
+        {"id": "wind_answer2b", "name": "Fallende Blaetter", "text": "Beim Einnehmen der Haltung schiebt eine Welle alle in {trigger.radius} m weg: {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "start", "effect": "burst", "limit": 1, "damage": 20, "radius": 4.5, "knockback": 3}]},
+        {"id": "wind_answer2c", "name": "Boeenfang", "text": "Jeder besiegte Gegner bringt dir {trigger.count} Boeen, hoechstens 3-mal je Haltung.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "gust", "depth": 1, "limit": 3, "count": 2}]},
+        {"id": "wind_a", "name": "Freie Bahn", "text": "Die Haltung ist 0,7 s frueher wieder bereit.", "add": {"cooldown": -0.7}},
+        {"id": "wind_b", "name": "Leichte Fuesse", "text": "In der Haltung laeufst du 8 Prozentpunkte schneller.", "add": {"stanceWalk": 0.08}},
+        {"id": "wind_c", "name": "Weiter Kreis", "text": "Die Druckwelle reicht 0,6 m weiter.", "add": {"radius": 0.6}},
+        {"id": "wind_d", "name": "Kraeftiger Stoss", "text": "Die Druckwelle stoesst Gegner 0,5 m weiter weg.", "add": {"knockback": 0.5}},
+        {"id": "wind_e", "name": "Scharfe Luft", "text": "Die Druckwelle macht 5 Schaden mehr.", "add": {"damage": 5}},
+        {"id": "wind_f", "name": "Harter Konter", "text": "Die Druckwelle macht 3 Schaden mehr und reicht 0,3 m weiter.", "add": {"damage": 3, "radius": 0.3}},
         {"id": "flow_a", "name": "Voller Kessel", "text": "Zonen dieses Pfads halten 6 % laenger (ab Rang III). +1,5 % Lauftempo dabei.", "add": {"stanceWalk": 0.015}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.life", "by": 0.06}]},
         {"id": "flow_b", "name": "Dampfdruck", "text": "Zonen dieses Pfads sind 4 % groesser (ab Rang III). +0,09 m Rueckstoss.", "add": {"knockback": 0.09}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.radius", "by": 0.04}]},
         {"id": "flow_c", "name": "Schwerer Hieb", "text": "-0,29 s Abklingzeit.", "add": {"cooldown": -0.288}},
@@ -1184,15 +1117,6 @@
         {"id": "oath_effekt4", "name": "Klarer Geist", "text": "Wehrst du einen Angriff ab, sind deine anderen Faehigkeiten {trigger.seconds} s schneller bereit.", "special": true, "operations": [{"op": "trigger", "on": "warded", "effect": "quicken", "limit": 1, "seconds": 0.7}]},
         {"id": "oath_effekt5", "name": "Kalter Hauch", "text": "Triffst du einen Gegner, schlaegt er {trigger.seconds} s lang {trigger.amount%} % schwaecher zu. Hoechstens 4-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "hit", "effect": "weaken", "limit": 4, "amount": 0.12, "seconds": 4}]},
         {"id": "oath_effekt6", "name": "Eiszapfen", "text": "Wehrst du einen Angriff ab, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.slow%} % langsamer.", "special": true, "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "limit": 1, "damage": 14, "radius": 3.5, "slow": 0.35, "slowTime": 2.5}]},
-        {"id": "wind_a", "name": "Starker Wind", "text": "Entladene Boeen staerken dich 5 % mehr (ab Rang II). +1,5 % Lauftempo dabei.", "add": {"stanceWalk": 0.015}, "operations": [{"op": "multiply", "stat": "gale", "value": 1.05}]},
-        {"id": "wind_b", "name": "Freie Bahn", "text": "Tempo aus diesem Pfad ist 6 % hoeher (ab Rang III). +0,09 m Rueckstoss.", "add": {"knockback": 0.09}, "operations": [{"op": "tune", "effect": "haste", "field": "amount", "by": 0.06}]},
-        {"id": "wind_c", "name": "Scharfe Luft", "text": "Deine anderen Faehigkeiten sind durch diesen Pfad 6 % frueher bereit (ab Rang III). -0,18 s Abklingzeit.", "add": {"cooldown": -0.18}, "operations": [{"op": "tune", "effect": "quicken", "field": "seconds", "by": 0.06}]},
-        {"id": "wind_effekt1", "name": "Sturmschritt", "text": "Entladen sich deine Boeen, laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller. Ab Rang II.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "haste", "amount": 0.2, "seconds": 3}]},
-        {"id": "wind_effekt2", "name": "Windzug", "text": "Entladen sich deine Boeen, zieht es alle Gegner im Umkreis von {trigger.radius} m {trigger.amount} m heran. Ab Rang II.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "pull", "amount": 2, "radius": 5}]},
-        {"id": "wind_effekt3", "name": "Boeenfang", "text": "Faellt ein Gegner durch die Faehigkeit, bekommst du {trigger.count} Boee. Hoechstens 4-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "gust", "depth": 1, "limit": 4, "count": 1}]},
-        {"id": "wind_effekt4", "name": "Freier Atem", "text": "Wehrst du einen Angriff ab, bekommst du {trigger.heal} Leben zurueck.", "special": true, "operations": [{"op": "trigger", "on": "warded", "effect": "mend", "limit": 1, "heal": 10.0}]},
-        {"id": "wind_effekt5", "name": "Offene Flanke", "text": "Triffst du einen Gegner, nimmt er {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Hoechstens 4-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "hit", "effect": "melt", "limit": 4, "amount": 0.1, "seconds": 4}]},
-        {"id": "wind_effekt6", "name": "Fallende Blaetter", "text": "Wehrst du einen Angriff ab, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.knockback} m Rueckstoss.", "special": true, "operations": [{"op": "trigger", "on": "warded", "effect": "burst", "limit": 1, "damage": 11, "radius": 3.5, "knockback": 1.5}]},
         {"id": "shade_a", "name": "Tiefer Schnitt", "text": "Verborgene Schnitte reissen 7 % tiefer (ab Rang I). +0,84 Schaden.", "add": {"damage": 0.84}, "operations": [{"op": "tune", "effect": "sever", "field": "damage", "by": 0.07}]},
         {"id": "shade_b", "name": "Lange Nacht", "text": "Dieser Pfad verkuerzt die Abklingzeit um 6 % mehr (ab Rang II). +0,04 m Wirkungsradius.", "add": {"radius": 0.045}, "operations": [{"op": "tune", "effect": "refund", "field": "seconds", "by": 0.06}]},
         {"id": "shade_c", "name": "Lautlose Klinge", "text": "Staerke aus diesem Pfad ist 6 % hoeher (ab Rang III). +0,45 Schaden.", "add": {"damage": 0.45}, "operations": [{"op": "tune", "effect": "empower", "field": "amount", "by": 0.06}]},
@@ -1222,9 +1146,9 @@
         "oath_b oath_a oath_a oath_a oath_effekt2 oath_c oath_c oath_b oath_effekt4",
         "oath_a * oath_c oath_c * oath_effekt1 oath_b * oath_effekt5",
         "oath_c oath_b oath_b oath_b oath_effekt3 oath_a oath_a oath_c oath_effekt6",
-        "wind_b wind_a wind_a wind_a wind_effekt2 wind_c wind_c wind_b wind_effekt4",
-        "wind_a * wind_c wind_c * wind_effekt1 wind_b * wind_effekt5",
-        "wind_c wind_b wind_b wind_b wind_effekt3 wind_a wind_a wind_c wind_effekt6",
+        "wind_key1a wind_a wind_answer1a wind_b wind_key2a wind_a wind_answer2a wind_b wind_key3a",
+        "wind_key1b wind_c wind_answer1b wind_d wind_key2b wind_c wind_answer2b wind_d wind_key3b",
+        "wind_key1c wind_e wind_answer1c wind_f wind_key2c wind_e wind_answer2c wind_f wind_key3c",
         "shade_b shade_a shade_a shade_a shade_effekt2 shade_c shade_c shade_b shade_effekt4",
         "shade_a * shade_c shade_c * shade_effekt1 shade_b * shade_effekt5",
         "shade_c shade_b shade_b shade_b shade_effekt3 shade_a shade_a shade_c shade_effekt6",
@@ -1242,9 +1166,9 @@
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
         "healing armor healing healing armor healing healing armor healing",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "armor healing armor healing armor healing armor healing armor",
+        "attack critChance attack critChance attack critChance attack critChance attack",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
@@ -1437,48 +1361,11 @@
           "name": "Windpfad",
           "text": "Bleib in Bewegung: Alle 5 m sammelst du eine Boee, hoechstens 5. Dein naechster Angriff verbraucht sie alle.",
           "colour": [0.5, 0.95, 0.88],
-          "ranks": [
-            {
-              "id": "ronin_cloud_path.wind.1",
-              "name": "Boeenschnitt",
-              "text": "Jede Boee macht den Sturmschnitt 12 % staerker.",
-              "category": "damage",
-              "phase": "effect",
-              "priority": 410,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "add", "stat": "gale", "value": 0.12}
-              ],
-              "visual": {"ghosts": 1}
-            },
-            {
-              "id": "ronin_cloud_path.wind.2",
-              "requires": "ronin_cloud_path.wind.1",
-              "name": "Im Wind reiten",
-              "text": "Jeder Gegner im Weg gibt dir eine Boee zurueck, hoechstens 5.",
-              "category": "resource",
-              "phase": "effect",
-              "priority": 420,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "trigger", "on": "hit", "effect": "gust", "count": 1, "limit": 5}
-              ],
-              "visual": {"ghosts": 1}
-            },
-            {
-              "id": "ronin_cloud_path.wind.3",
-              "requires": "ronin_cloud_path.wind.2",
-              "name": "Orkan",
-              "text": "Mit 5 Boeen ist der Sturmschnitt {trigger.seconds} s frueher wieder bereit.",
-              "category": "resource",
-              "phase": "effect",
-              "priority": 430,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "trigger", "on": "gale", "effect": "refund", "full": true, "seconds": 4}
-              ],
-              "visual": {"ghosts": 1}
-            }
+          "core": {"id": "ronin_cloud_path.wind.1", "name": "Boeenschnitt", "text": "Jede Boee macht den Sturmschnitt 12 % staerker.", "category": "damage", "phase": "effect", "priority": 410, "compatibility": {"overlap": "stack"}, "operations": [{"op": "add", "stat": "gale", "value": 0.12}], "visual": {"ghosts": 1}},
+          "ways": [
+            {"name": "Sturmreiter", "text": "Du selbst bist der Wind: weite Saetze, mitten durch die Gegner, und nie lange an einem Ort."},
+            {"name": "Wirbelrufer", "text": "Du laesst Wirbel stehen, die Gegner festhalten. Triffst du einen Wirbel mit einem Hieb, fliegt er in deine Blickrichtung davon."},
+            {"name": "Klingentaenzer", "text": "Deine Klingen fliegen allein weiter, kehren zu dir zurueck oder schwaermen in alle Richtungen aus."}
           ]
         },
         {
@@ -1579,6 +1466,27 @@
         }
       ],
       "facets": [
+        {"id": "wind_key1a", "name": "Im Wind reiten", "text": "Du fliegst 4 m weiter, und jeder Gegner im Weg gibt dir eine Boee zurueck, hoechstens {trigger.limit}. +10 Schaden.", "special": true, "operations": [{"op": "trigger", "on": "hit", "effect": "gust", "count": 1, "limit": 5}, {"op": "add", "stat": "distance", "value": 4}, {"op": "add", "stat": "damage", "value": 10}], "visual": {"ghosts": 1}},
+        {"id": "wind_key1b", "name": "Sogspur", "text": "Wo du losstuermst, bleibt {ground.life} s lang ein Wirbel zurueck und haelt deine Verfolger fest.", "special": true, "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "vortex", "life": 4, "radius": 5, "tick": 0.25, "pull": 1.1, "maxAlive": 3, "damage": 3, "atStart": true, "batted": 14}}], "visual": {"ghosts": 1}},
+        {"id": "wind_key1c", "name": "Klinge voraus", "text": "Am Ziel schleuderst du {trigger.count} Klingen im Faecher nach vorn, je {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "volley", "limit": 1, "count": 5, "damage": 12, "radius": 12, "angle": 0.22}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2a", "name": "Windgleiter", "text": "Du gleitest 6 m weiter und lenkst dabei frei um Ecken und durch Gruppen. +14 Schaden.", "special": true, "operations": [{"op": "add", "stat": "distance", "value": 6}, {"op": "add", "stat": "travelTime", "value": 0.45}, {"op": "add", "stat": "turnRate", "value": 6}, {"op": "add", "stat": "damage", "value": 14}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2b", "name": "Mitreissen", "text": "Am Ziel reisst dein Sog alle Gegner aus {trigger.radius} m bis zu {trigger.amount} m zu dir.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "pull", "limit": 1, "amount": 7, "radius": 10}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2c", "name": "Doppelschnitt", "text": "Wie eine geworfene Klinge kehrst du {stage.distance} m weit um und schneidest noch einmal durch alle hindurch.", "special": true, "operations": [{"op": "stage", "mode": "dash", "aim": "origin", "distance": 9, "seconds": 0.26, "pause": 0.12, "through": true, "evasive": true}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3a", "name": "Orkan", "text": "Du hast {charges} Ladungen, und mit 5 Boeen ist eine {trigger.seconds} s frueher zurueck.", "special": true, "operations": [{"op": "add", "stat": "charges", "value": 2}, {"op": "trigger", "on": "gale", "effect": "refund", "full": true, "seconds": 4}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3b", "name": "Windhose", "text": "Am Ziel springt eine Windhose von dir ab und jagt {ground.life} s lang allein weiter. Dein naechster Hieb schleudert sie quer ueber das Feld.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "limit": 1, "zone": {"kind": "vortex", "life": 6, "radius": 5, "tick": 0.25, "pull": 1.1, "maxAlive": 2, "damage": 5.5, "crawl": 4.5, "batted": 18}}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3c", "name": "Klingenweg", "text": "Mit 5 Boeen stiebt dein Weg auseinander: {trigger.count} Klingen in alle Richtungen, je {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "volley", "full": true, "count": 12, "damage": 17, "radius": 13}], "visual": {"ghosts": 1}},
+        {"id": "wind_answer1a", "name": "Rueckenwind", "text": "Am Ziel laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "limit": 1, "amount": 0.3, "seconds": 3}]},
+        {"id": "wind_answer1b", "name": "Fallende Blaetter", "text": "Am Ziel wirft eine Welle alle in {trigger.radius} m zurueck: {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "limit": 1, "damage": 24, "radius": 4.5, "knockback": 2.5}]},
+        {"id": "wind_answer1c", "name": "Offene Flanke", "text": "Wen du durchschneidest, der nimmt {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.", "special": true, "operations": [{"op": "trigger", "on": "hit", "effect": "melt", "limit": 6, "amount": 0.15, "seconds": 4}]},
+        {"id": "wind_answer2a", "name": "Freier Atem", "text": "Am Ziel bekommst du {trigger.heal} Leben zurueck.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "limit": 1, "heal": 16}]},
+        {"id": "wind_answer2b", "name": "Windschirm", "text": "Am Ziel bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "shield", "limit": 1, "amount": 24}]},
+        {"id": "wind_answer2c", "name": "Blutige Boee", "text": "Jeder besiegte Gegner bringt den Wolkenpfad {trigger.seconds} s frueher zurueck, hoechstens 3-mal.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "depth": 1, "limit": 3, "seconds": 1.5}]},
+        {"id": "wind_a", "name": "Freie Bahn", "text": "Der Wolkenpfad ist 0,5 s frueher wieder bereit.", "add": {"cooldown": -0.5}},
+        {"id": "wind_b", "name": "Weiter Satz", "text": "Du fliegst 1 m weiter.", "add": {"distance": 1}},
+        {"id": "wind_c", "name": "Starker Wind", "text": "Jede Boee staerkt den Schnitt um 3 Prozentpunkte mehr.", "add": {"gale": 0.03}},
+        {"id": "wind_d", "name": "Breite Schneise", "text": "Der Schnitt ist 0,3 m breiter.", "add": {"pathWidth": 0.3}},
+        {"id": "wind_e", "name": "Scharfe Luft", "text": "Der Schnitt macht 4 Schaden mehr.", "add": {"damage": 4}},
+        {"id": "wind_f", "name": "Harter Schnitt", "text": "Der Schnitt macht 3 Schaden mehr und stoesst Gegner 0,4 m weg.", "add": {"damage": 3, "knockback": 0.4}},
         {"id": "flow_a", "name": "Voller Kessel", "text": "Male halten 4 % laenger (ab Rang II). +0,07 m Rueckstoss.", "add": {"knockback": 0.075}, "operations": [{"op": "multiply", "stat": "markTime", "value": 1.04}]},
         {"id": "flow_b", "name": "Dampfdruck", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang II). -0,12 s Abklingzeit.", "add": {"cooldown": -0.12}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
         {"id": "flow_c", "name": "Schwerer Hieb", "text": "Wellen dieses Pfads reichen 4 % weiter (ab Rang II). +0,06 m Weg.", "add": {"distance": 0.06}, "operations": [{"op": "tune", "effect": "burst", "field": "radius", "by": 0.04}]},
@@ -1606,15 +1514,6 @@
         {"id": "oath_effekt4", "name": "Kalter Hauch", "text": "Triffst du einen Gegner, schlaegt er {trigger.seconds} s lang {trigger.amount%} % schwaecher zu. Hoechstens 4-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "hit", "effect": "weaken", "limit": 4, "amount": 0.12, "seconds": 4}]},
         {"id": "oath_effekt5", "name": "Eiszapfen", "text": "Zum Abschluss trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.slow%} % langsamer.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "limit": 1, "damage": 14, "radius": 3.5, "slow": 0.35, "slowTime": 2.5}]},
         {"id": "oath_effekt6", "name": "Wintertau", "text": "Zum Abschluss bekommen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.heal} Leben zurueck.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "limit": 1, "heal": 11, "radius": 7}]},
-        {"id": "wind_a", "name": "Starker Wind", "text": "Entladene Boeen staerken dich 5 % mehr (ab Rang I). +0,07 m Rueckstoss.", "add": {"knockback": 0.075}, "operations": [{"op": "multiply", "stat": "gale", "value": 1.05}]},
-        {"id": "wind_b", "name": "Freie Bahn", "text": "Dieser Pfad verkuerzt die Abklingzeit um 6 % mehr (ab Rang III). -0,12 s Abklingzeit.", "add": {"cooldown": -0.12}, "operations": [{"op": "tune", "effect": "refund", "field": "seconds", "by": 0.06}]},
-        {"id": "wind_c", "name": "Scharfe Luft", "text": "+0,72 Schaden.", "add": {"damage": 0.72}},
-        {"id": "wind_effekt1", "name": "Boeenfang", "text": "Faellt ein Gegner durch die Faehigkeit, bekommst du {trigger.count} Boee. Hoechstens 4-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "gust", "depth": 1, "limit": 4, "count": 1}]},
-        {"id": "wind_effekt2", "name": "Freier Atem", "text": "Zum Abschluss bekommst du {trigger.heal} Leben zurueck.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "limit": 1, "heal": 7}]},
-        {"id": "wind_effekt3", "name": "Offene Flanke", "text": "Triffst du einen Gegner, nimmt er {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Hoechstens 4-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "hit", "effect": "melt", "limit": 4, "amount": 0.1, "seconds": 4}]},
-        {"id": "wind_effekt4", "name": "Fallende Blaetter", "text": "Zum Abschluss trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.knockback} m Rueckstoss.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "limit": 1, "damage": 11, "radius": 3.5, "knockback": 1.5}]},
-        {"id": "wind_effekt5", "name": "Rueckenwind", "text": "Zum Abschluss laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "limit": 1, "amount": 0.18, "seconds": 3}]},
-        {"id": "wind_effekt6", "name": "Windschirm", "text": "Zum Abschluss bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "shield", "limit": 1, "amount": 12.5}]},
         {"id": "shade_a", "name": "Tiefer Schnitt", "text": "Verborgene Schnitte reissen 7 % tiefer (ab Rang I). +0,72 Schaden.", "add": {"damage": 0.72}, "operations": [{"op": "tune", "effect": "sever", "field": "damage", "by": 0.07}]},
         {"id": "shade_b", "name": "Lange Nacht", "text": "Verborgene Schnitte reichen 4 % weiter (ab Rang II). +0,03 m Breite im Weg.", "add": {"pathWidth": 0.03}, "operations": [{"op": "tune", "effect": "sever", "field": "radius", "by": 0.04}]},
         {"id": "shade_c", "name": "Stille Klinge", "text": "Deine anderen Faehigkeiten sind durch diesen Pfad 6 % frueher bereit (ab Rang III). +0,3 Schaden.", "add": {"damage": 0.3}, "operations": [{"op": "tune", "effect": "quicken", "field": "seconds", "by": 0.06}]},
@@ -1644,9 +1543,9 @@
         "oath_b oath_a oath_a oath_a oath_effekt2 oath_c oath_c oath_b oath_effekt4",
         "oath_a * oath_c oath_c * oath_effekt1 oath_b * oath_effekt5",
         "oath_c oath_b oath_b oath_b oath_effekt3 oath_a oath_a oath_c oath_effekt6",
-        "wind_b wind_a wind_a wind_a wind_effekt2 wind_c wind_c wind_b wind_effekt4",
-        "wind_a * wind_c wind_c * wind_effekt1 wind_b * wind_effekt5",
-        "wind_c wind_b wind_b wind_b wind_effekt3 wind_a wind_a wind_c wind_effekt6",
+        "wind_key1a wind_a wind_answer1a wind_b wind_key2a wind_a wind_answer2a wind_b wind_key3a",
+        "wind_key1b wind_c wind_answer1b wind_d wind_key2b wind_c wind_answer2b wind_d wind_key3b",
+        "wind_key1c wind_e wind_answer1c wind_f wind_key2c wind_e wind_answer2c wind_f wind_key3c",
         "shade_b shade_a shade_a shade_a shade_effekt2 shade_c shade_c shade_b shade_effekt4",
         "shade_a * shade_c shade_c * shade_effekt1 shade_b * shade_effekt5",
         "shade_c shade_b shade_b shade_b shade_effekt3 shade_a shade_a shade_c shade_effekt6",
@@ -1664,9 +1563,9 @@
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
         "healing armor healing healing armor healing healing armor healing",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "armor healing armor healing armor healing armor healing armor",
+        "attack critChance attack critChance attack critChance attack critChance attack",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",
@@ -1858,48 +1757,11 @@
           "name": "Windpfad",
           "text": "Bleib in Bewegung: Alle 5 m sammelst du eine Boee, hoechstens 5. Dein naechster Angriff verbraucht sie alle.",
           "colour": [0.5, 0.95, 0.88],
-          "ranks": [
-            {
-              "id": "ronin_sky_seal.wind.1",
-              "name": "Himmelswind",
-              "text": "Jede Boee macht alle Hiebe 12 % staerker.",
-              "category": "damage",
-              "phase": "effect",
-              "priority": 410,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "add", "stat": "gale", "value": 0.12}
-              ],
-              "visual": {"ghosts": 1}
-            },
-            {
-              "id": "ronin_sky_seal.wind.2",
-              "requires": "ronin_sky_seal.wind.1",
-              "name": "Sog der Hoehe",
-              "text": "Beim Absprung ziehen deine Boeen Gegner aus {trigger.radius} m unter dich.",
-              "category": "geometry",
-              "phase": "effect",
-              "priority": 420,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "trigger", "on": "gale", "effect": "pull", "amount": 5, "radius": 9}
-              ],
-              "visual": {"ghosts": 1}
-            },
-            {
-              "id": "ronin_sky_seal.wind.3",
-              "requires": "ronin_sky_seal.wind.2",
-              "name": "Tausend Klingen",
-              "text": "Mit 5 Boeen fliegen am Ende {trigger.count} Windklingen in alle Richtungen, je {trigger.damage} Schaden.",
-              "category": "projectile",
-              "phase": "effect",
-              "priority": 430,
-              "compatibility": {"overlap": "stack"},
-              "operations": [
-                {"op": "trigger", "on": "gale", "effect": "volley", "full": true, "count": 12, "damage": 24, "radius": 12, "later": 2}
-              ],
-              "visual": {"ghosts": 1}
-            }
+          "core": {"id": "ronin_sky_seal.wind.1", "name": "Himmelswind", "text": "Jede Boee macht alle Hiebe 12 % staerker.", "category": "damage", "phase": "effect", "priority": 410, "compatibility": {"overlap": "stack"}, "operations": [{"op": "add", "stat": "gale", "value": 0.12}], "visual": {"ghosts": 1}},
+          "ways": [
+            {"name": "Sturmreiter", "text": "Du selbst bist der Wind: weite Saetze, mitten durch die Gegner, und nie lange an einem Ort."},
+            {"name": "Wirbelrufer", "text": "Du laesst Wirbel stehen, die Gegner festhalten. Triffst du einen Wirbel mit einem Hieb, fliegt er in deine Blickrichtung davon."},
+            {"name": "Klingentaenzer", "text": "Deine Klingen fliegen allein weiter, kehren zu dir zurueck oder schwaermen in alle Richtungen aus."}
           ]
         },
         {
@@ -2002,6 +1864,27 @@
         }
       ],
       "facets": [
+        {"id": "wind_key1a", "name": "Sturmflug", "text": "Waehrend der Hiebe fliegst du 9 m weit ueber das Feld und lenkst selbst, wohin. Jeder Hieb macht 1,5 Schaden mehr.", "special": true, "operations": [{"op": "add", "stat": "distance", "value": 6}, {"op": "add", "stat": "turnRate", "value": 5}, {"op": "enable", "flag": "through_bodies"}, {"op": "add", "stat": "damage", "value": 1.5}], "visual": {"ghosts": 1}},
+        {"id": "wind_key1b", "name": "Sog der Hoehe", "text": "Beim Absprung dreht sich unter dir ein Wirbel und haelt alle aus {ground.radius} m in der Reichweite deiner Hiebe.", "special": true, "operations": [{"op": "trigger", "on": "start", "effect": "zone", "zone": {"kind": "vortex", "life": 2.6, "radius": 9, "tick": 0.25, "pull": 1, "maxAlive": 1, "damage": 2, "follows": true}}], "visual": {"ghosts": 1}},
+        {"id": "wind_key1c", "name": "Heimkehrende Klingen", "text": "Jede Klinge deiner Hiebe kehrt um und trifft auf dem Rueckweg mit {returns%} % Schaden noch einmal.", "special": true, "operations": [{"op": "add", "stat": "returns", "value": 0.3}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2a", "name": "Boeensturm", "text": "Sprung und Hiebe laufen 35 % schneller ab, und jeder der ersten {trigger.limit} Treffer bringt eine Boee.", "special": true, "operations": [{"op": "trigger", "on": "hit", "effect": "gust", "count": 1, "limit": 5}, {"op": "add", "stat": "tempo", "value": 0.35}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2b", "name": "Zwei Wetter", "text": "Zwei Teile: Der erste Druck setzt einen grossen Wirbel, den du mit Hieben umherschlagen kannst. Der zweite binnen {prelude} s startet den Sturm.", "special": true, "operations": [{"op": "add", "stat": "prelude", "value": 4}, {"op": "trigger", "on": "prelude", "effect": "zone", "zone": {"kind": "vortex", "life": 4.5, "radius": 7, "tick": 0.25, "pull": 1, "maxAlive": 1, "slow": 0.3, "batted": 14}}], "visual": {"ghosts": 1}},
+        {"id": "wind_key2c", "name": "Klingenregen", "text": "Jeder Hieb schickt drei Klingen statt einer. Die beiden aeusseren treffen mit 15 % der Kraft.", "special": true, "operations": [{"op": "add", "stat": "volley", "value": 2}, {"op": "add", "stat": "volleyAngle", "value": 0.35}, {"op": "set", "stat": "volleyShare", "value": 0.15}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3a", "name": "Nie am Boden", "text": "Nach dem Schlusshieb springst du sofort noch einmal {stage.distance} m weit, wohin du willst, und schlaegst mit halber Kraft ein zweites Mal ein.", "special": true, "operations": [{"op": "stage", "mode": "leap", "aim": "wish", "distance": 8, "seconds": 0.55, "pause": 0.1, "height": 2.5, "evasive": true, "recast": 0.5}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3b", "name": "Himmelsauge", "text": "Der Schlusshieb hinterlaesst {ground.life} s lang einen Riesenwirbel, der Gegner jagt und am Ende platzt: 60 Schaden in 7 m.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "zone", "limit": 1, "zone": {"kind": "vortex", "life": 6, "radius": 8, "tick": 0.25, "pull": 1.4, "maxAlive": 1, "damage": 6, "crawl": 3, "batted": 14, "heir": true}}, {"op": "trigger", "on": "zone_end", "effect": "burst", "depth": 1, "damage": 60, "radius": 7, "knockback": 3}], "visual": {"ghosts": 1}},
+        {"id": "wind_key3c", "name": "Tausend Klingen", "text": "Mit 5 Boeen fliegen am Ende {trigger.count} Windklingen in alle Richtungen, je {trigger.damage} Schaden.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "volley", "full": true, "count": 12, "damage": 26, "radius": 14, "later": 2}], "visual": {"ghosts": 1}},
+        {"id": "wind_answer1a", "name": "Rueckenwind", "text": "Nach der Landung laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "limit": 1, "amount": 0.35, "seconds": 5}]},
+        {"id": "wind_answer1b", "name": "Windzug", "text": "Entladen sich deine Boeen, zieht es alle Gegner aus {trigger.radius} m bis zu {trigger.amount} m unter dich.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "pull", "amount": 6, "radius": 10}]},
+        {"id": "wind_answer1c", "name": "Offene Flanke", "text": "Wen du triffst, der nimmt {trigger.seconds} s lang {trigger.amount%} % mehr Schaden.", "special": true, "operations": [{"op": "trigger", "on": "hit", "effect": "melt", "limit": 8, "amount": 0.15, "seconds": 5}]},
+        {"id": "wind_answer2a", "name": "Wirbelnder Rock", "text": "Jedes Ausweichen bringt {gustOnDodge} Boeen.", "special": true, "operations": [{"op": "add", "stat": "gustOnDodge", "value": 2}]},
+        {"id": "wind_answer2b", "name": "Windschirm", "text": "Nach der Landung bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "shield", "limit": 1, "amount": 45}]},
+        {"id": "wind_answer2c", "name": "Blutige Boee", "text": "Jeder besiegte Gegner bringt das Himmelsiegel {trigger.seconds} s frueher zurueck, hoechstens 4-mal.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "refund", "depth": 1, "limit": 4, "seconds": 1.5}]},
+        {"id": "wind_a", "name": "Freie Bahn", "text": "Das Himmelsiegel ist 1,2 s frueher wieder bereit.", "add": {"cooldown": -1.2}},
+        {"id": "wind_b", "name": "Weiter Satz", "text": "Der Sprung traegt dich 1 m weiter.", "add": {"distance": 1}},
+        {"id": "wind_c", "name": "Starker Wind", "text": "Jede Boee staerkt die Hiebe um 3 Prozentpunkte mehr.", "add": {"gale": 0.03}},
+        {"id": "wind_d", "name": "Weiter Kreis", "text": "Die Hiebe reichen 0,5 m weiter.", "add": {"radius": 0.5}},
+        {"id": "wind_e", "name": "Scharfe Luft", "text": "Jeder Hieb macht 0,8 Schaden mehr.", "add": {"damage": 0.8}},
+        {"id": "wind_f", "name": "Langer Flug", "text": "Die Klingen fliegen 3 m weiter, und jeder Hieb macht 0,3 Schaden mehr.", "add": {"waveRange": 3, "damage": 0.3}},
         {"id": "flow_a", "name": "Voller Kessel", "text": "Die Faehigkeit laeuft 4 % schneller ab (ab Rang I). +0,01 m Rueckstoss.", "add": {"knockback": 0.015}, "operations": [{"op": "multiply", "stat": "tempo", "value": 1.04}]},
         {"id": "flow_b", "name": "Dampfdruck", "text": "Zonen dieses Pfads halten 6 % laenger (ab Rang III). +0,06 m Wirkungsradius.", "add": {"radius": 0.06}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.life", "by": 0.06}]},
         {"id": "flow_c", "name": "Schwerer Hieb", "text": "Zonen dieses Pfads sind 4 % groesser (ab Rang III). -0,38 s Abklingzeit.", "add": {"cooldown": -0.375}, "operations": [{"op": "tune", "effect": "zone", "field": "zone.radius", "by": 0.04}]},
@@ -2029,15 +1912,6 @@
         {"id": "oath_effekt4", "name": "Wintertau", "text": "Zum Abschluss bekommen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.heal} Leben zurueck.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "mend", "limit": 1, "heal": 17.0, "radius": 7}]},
         {"id": "oath_effekt5", "name": "Eissplitter", "text": "Faellt ein Gegner durch die Faehigkeit, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.slow%} % langsamer. Hoechstens 3-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "kill", "effect": "burst", "depth": 1, "limit": 3, "damage": 29, "radius": 3.2, "slow": 0.3, "slowTime": 2}]},
         {"id": "oath_effekt6", "name": "Ruhiger Puls", "text": "Zum Abschluss nehmen alle Verbuendeten im Umkreis von {trigger.radius} m {trigger.seconds} s lang {trigger.amount%} % weniger Schaden.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "guard", "limit": 1, "amount": 0.1, "seconds": 4, "radius": 6}]},
-        {"id": "wind_a", "name": "Starker Wind", "text": "Entladene Boeen staerken dich 5 % mehr (ab Rang I). +0,01 m Rueckstoss.", "add": {"knockback": 0.015}, "operations": [{"op": "multiply", "stat": "gale", "value": 1.05}]},
-        {"id": "wind_b", "name": "Freie Bahn", "text": "Gegner werden 5 % weiter herangezogen (ab Rang II). +0,06 m Wirkungsradius.", "add": {"radius": 0.06}, "operations": [{"op": "tune", "effect": "pull", "field": "amount", "by": 0.05}]},
-        {"id": "wind_c", "name": "Scharfe Luft", "text": "Weitere Geschosse treffen 7 % haerter (ab Rang III). -0,38 s Abklingzeit.", "add": {"cooldown": -0.375}, "operations": [{"op": "tune", "effect": "volley", "field": "damage", "by": 0.07}]},
-        {"id": "wind_effekt1", "name": "Offene Flanke", "text": "Triffst du einen Gegner, nimmt er {trigger.seconds} s lang {trigger.amount%} % mehr Schaden. Hoechstens 4-mal je Einsatz.", "special": true, "operations": [{"op": "trigger", "on": "hit", "effect": "melt", "limit": 4, "amount": 0.1, "seconds": 4}]},
-        {"id": "wind_effekt2", "name": "Fallende Blaetter", "text": "Zum Abschluss trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden, {trigger.knockback} m Rueckstoss.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "burst", "limit": 1, "damage": 12, "radius": 3.5, "knockback": 1.5}]},
-        {"id": "wind_effekt3", "name": "Rueckenwind", "text": "Zum Abschluss laeufst du {trigger.seconds} s lang {trigger.amount%} % schneller.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "haste", "limit": 1, "amount": 0.18, "seconds": 3}]},
-        {"id": "wind_effekt4", "name": "Windschirm", "text": "Zum Abschluss bekommst du {trigger.amount} Schild.", "special": true, "operations": [{"op": "trigger", "on": "finale", "effect": "shield", "limit": 1, "amount": 19.0}]},
-        {"id": "wind_effekt5", "name": "Wirbelnder Rock", "text": "Jedes Ausweichen bringt {gustOnDodge} Boee.", "special": true, "operations": [{"op": "add", "stat": "gustOnDodge", "value": 1}]},
-        {"id": "wind_effekt6", "name": "Schneidende Luft", "text": "Entladen sich deine Boeen, trifft eine Welle alle Gegner im Umkreis von {trigger.radius} m: {trigger.damage} Schaden. Ab Rang I.", "special": true, "operations": [{"op": "trigger", "on": "gale", "effect": "burst", "damage": 25, "radius": 4}]},
         {"id": "shade_a", "name": "Tiefer Schnitt", "text": "Verborgene Schnitte reissen 7 % tiefer (ab Rang I). +0,15 Schaden.", "add": {"damage": 0.15}, "operations": [{"op": "tune", "effect": "sever", "field": "damage", "by": 0.07}]},
         {"id": "shade_b", "name": "Lange Nacht", "text": "Wellen dieses Pfads treffen 7 % haerter (ab Rang II). +3 % mehr gegen Schwache, +2,25 % hoehere Schwelle dafuer.", "add": {"execute": 0.03, "threshold": 0.0225}, "operations": [{"op": "tune", "effect": "burst", "field": "damage", "by": 0.07}]},
         {"id": "shade_c", "name": "Stille Klinge", "text": "Verborgene Schnitte reichen 4 % weiter (ab Rang III). +0,07 Schaden.", "add": {"damage": 0.075}, "operations": [{"op": "tune", "effect": "sever", "field": "radius", "by": 0.04}]},
@@ -2067,9 +1941,9 @@
         "oath_b oath_a oath_a oath_a oath_effekt2 oath_c oath_c oath_b oath_effekt4",
         "oath_a * oath_c oath_c * oath_effekt1 oath_b * oath_effekt5",
         "oath_c oath_b oath_b oath_b oath_effekt3 oath_a oath_a oath_c oath_effekt6",
-        "wind_b wind_a wind_a wind_a wind_effekt2 wind_c wind_c wind_b wind_effekt4",
-        "wind_a * wind_c wind_c * wind_effekt1 wind_b * wind_effekt5",
-        "wind_c wind_b wind_b wind_b wind_effekt3 wind_a wind_a wind_c wind_effekt6",
+        "wind_key1a wind_a wind_answer1a wind_b wind_key2a wind_a wind_answer2a wind_b wind_key3a",
+        "wind_key1b wind_c wind_answer1b wind_d wind_key2b wind_c wind_answer2b wind_d wind_key3b",
+        "wind_key1c wind_e wind_answer1c wind_f wind_key2c wind_e wind_answer2c wind_f wind_key3c",
         "shade_b shade_a shade_a shade_a shade_effekt2 shade_c shade_c shade_b shade_effekt4",
         "shade_a * shade_c shade_c * shade_effekt1 shade_b * shade_effekt5",
         "shade_c shade_b shade_b shade_b shade_effekt3 shade_a shade_a shade_c shade_effekt6",
@@ -2087,9 +1961,9 @@
         "armor healing healing armor healing healing armor healing healing",
         "healing healing armor healing armor armor healing healing armor",
         "healing armor healing healing armor healing healing armor healing",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
         "speed recovery speed recovery speed recovery speed recovery speed",
-        "recovery speed recovery speed recovery speed recovery speed recovery",
+        "armor healing armor healing armor healing armor healing armor",
+        "attack critChance attack critChance attack critChance attack critChance attack",
         "attack critChance critDamage attack critChance critDamage attack critChance critDamage",
         "critChance critChance attack critChance critDamage attack critChance attack attack",
         "critDamage attack critChance critDamage attack critChance critDamage attack critChance",

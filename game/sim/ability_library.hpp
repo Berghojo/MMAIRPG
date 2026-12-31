@@ -78,12 +78,18 @@ struct EvolutionRank {
     bool special = false;  // a small node with an effect of its own
 };
 
+struct EvolutionWay {
+    std::string name, text;
+};
+
 struct EvolutionDefinition {
     std::string id;
     std::string name;
     std::string text;
     mm::Vec3 colour{1, 1, 1};
     std::array<EvolutionRank, EVOLUTION_RANKS> ranks;
+    bool tiered = false;  // built tier by tier; ranks[0] is its core and works as soon as anything on it is chosen
+    std::array<EvolutionWay, SPOKES_PER_DIRECTION> ways;
 };
 
 struct AbilityDefinition {
@@ -99,6 +105,19 @@ struct AbilityDefinition {
 
     const EvolutionRank& node(int index) const;
     mm::Vec3 nodeColour(int index) const;
+    bool tiered(int node) const { return directions[size_t(directionOfNode(node))].tiered; }
+    /** The nodes that change how the ability works: the ranks of a web, the key tiers of a path in tiers. */
+    bool isKey(int node) const { return tiered(node) ? isKeyTier(ringOfNode(node)) : isRankNode(node); }
+    int keyNumber(int node) const { return tiered(node) ? keyOfTier(ringOfNode(node)) : rankOfNode(node); }
+    bool isAnswer(int node) const { return tiered(node) ? isAnswerTier(ringOfNode(node)) : isEffectNode(node); }
+    /** What is taken on the tier of this node, -1 for nothing. */
+    int chosenOnTier(const AbilityBuild& build, int node) const;
+    /** Takes a node; on a path in tiers it replaces the other choice of its tier. */
+    AbilityBuild choose(const AbilityBuild& build, int node) const;
+    bool swaps(const AbilityBuild& owned, int node) const;
+    /** `owned` with everything reachable of `wanted`, whose choices win on every tier. */
+    AbilityBuild merged(const AbilityBuild& owned, const AbilityBuild& wanted) const;
+    int mastery(const AbilityBuild& build) const;
     bool opens(const AbilityBuild& owned, int index) const;
     bool reachable(const AbilityBuild& build) const;
     AbilityBuild reachablePart(const AbilityBuild& build) const;
@@ -114,6 +133,8 @@ struct EvolutionBalance {
     std::array<int, EVOLUTION_RANKS> rankCost{1, 2, 3};
     int resetCost = 0;       // Kronen per ability
     int minorCost = 1, notableCost = 2;
+    std::array<int, EVOLUTION_RANKS> tierKeyCost{1, 1, 1};
+    int tierCost = 1;
     std::array<float, EVOLUTION_RANKS> rankBoost{1, 1, 1};
     float evolvedDamage = 1; // applied to everything triggers deal and heal
     float evolvedHealing = 1;

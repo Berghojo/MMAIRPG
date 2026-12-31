@@ -43,10 +43,67 @@ void WorldSim::gatherWind(Actor& a, float dt) {
 
 void WorldSim::spendWind(Actor& a, const SkillDef& sk, int slot) {
     if (sk.gale <= 0 || a.fx.gusts == 0) return;
-    const float share = float(std::exchange(a.fx.gusts, 0)) / float(MAX_GUSTS);
+    const float share = float(a.fx.gusts) / float(MAX_GUSTS);
+    a.fx.gusts = int(float(a.fx.gusts) * std::clamp(sk.gustKeep, 0.0f, 1.0f));
     a.fx.galePower = sk.gale * share * float(MAX_GUSTS);
     a.fx.galeTime = sk.length + GALE_LINGERS;
     raise(a, TriggerEvent::Gale, {sk, slot, a.anim.pos, a.ability.aim, a.ability.target, 0, share, share});
+}
+
+/** At the end of its way the blade turns round and may cut everybody once more. */
+void WorldSim::turnRound(Projectile& blade) const {
+    constexpr float LONGEST_WAY_BACK = 40.0f;
+    blade.damage *= blade.returns, blade.share *= blade.returns;
+    blade.returns = 0;
+    blade.homeward = true;
+    blade.hits.clear();
+    blade.homing = 0, blade.hunts = 0, blade.bounces = 0;
+    blade.pierces = MAX_WAVE_BODIES;
+    blade.left = LONGEST_WAY_BACK;
+}
+
+/** Follows its hero wherever they have gone meanwhile; true once it is caught or has lost them. */
+bool WorldSim::flyHome(Projectile& blade) {
+    constexpr float CAUGHT_WITHIN = 1.0f, HAND = 1.35f;
+    Actor* owner = find(blade.owner);
+    if (!owner || !owner->alive()) return blade.left = 0, true;
+    const Vec2 way = flat(owner->anim.pos) - flat(blade.pos);
+    const float far = length(way);
+    if (far <= CAUGHT_WITHIN) {
+        blade.left = 0;
+        raise(*owner, TriggerEvent::Caught, {abilityDef(blade.ability, blade.build), blade.skill, owner->anim.pos, blade.dir, 0, blade.generation, 1});
+        return true;
+    }
+    blade.dir = way * (1.0f / far);
+    blade.climb = (owner->anim.pos.y + HAND * owner->anim.scale - blade.pos.y) / far;
+    return false;
+}
+
+/** A blow of the hero sends their whirlwinds on the way they are facing. */
+void WorldSim::batWhirls(const Actor& a, float reach) {
+    if (predicting_ || !heroic(a)) return;
+    for (AbilityZone& z : zones_) {
+        if (z.kind != ZoneKind::Vortex || z.owner != a.id || z.battedBy == a.swingId) continue;
+        const ZoneDef& def = zoneDef(abilityDef(z.ability, z.build), z.part);
+        if (def.batted <= 0 || def.follows || length(flat(z.pos) - flat(a.anim.pos)) > reach + def.radius) continue;
+        z.battedBy = a.swingId;
+        z.drift = Vec2{std::sin(a.anim.yaw), std::cos(a.anim.yaw)} * def.batted;
+    }
+}
+
+void WorldSim::driftWhirl(AbilityZone& z, const Actor& owner, const ZoneDef& def, float dt) {
+    constexpr float CALMS_DOWN = 1.6f, SEES = 14.0f, STILL = 0.5f;
+    Vec2 speed = z.drift;
+    z.drift = z.drift * std::exp(-CALMS_DOWN * dt);
+    if (length(speed) < STILL && def.crawl > 0)
+        if (const Actor* prey = nearestEnemy(owner, z.pos, SEES, 0)) {
+            const Vec2 way = flat(prey->anim.pos) - flat(z.pos);
+            speed = length(way) > STILL ? unitOr(way, {0, 1}) * def.crawl : Vec2{};
+        }
+    const Vec2 next = flat(z.pos) + speed * dt;
+    if (length(speed) <= 0) return;
+    if (!walkable(owner, next.x, next.y)) return void(z.drift = {});
+    z.pos = {next.x, ground_.height(next.x, next.y, z.pos.y), next.y};
 }
 
 void WorldSim::sever(const Actor& owner, const EvolvedMoment& m, const AbilityTrigger& t) {

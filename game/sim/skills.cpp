@@ -205,8 +205,10 @@ float heroMight(const Actor& a) {
     const ClassDef& cls = classDef(a.cls);
     const float critical = (1.0f + critChanceOf(a) * (critDamageOf(a) - 1.0f)) / (1.0f + cls.critChance * (cls.critDamage - 1.0f));
     int majors = 0;
-    for (const AbilityBuild& build : a.evolution)
-        for (int node = 0; node < EVOLUTION_NODES; ++node) majors += isRankNode(node) && build.nodes[size_t(node)] ? 1 : 0;
+    for (size_t slot = 0; slot < a.evolution.size(); ++slot) {
+        const AbilityDefinition* ability = abilityLibrary().find(cls.skills[slot].id);
+        for (int node = 0; ability && node < ability->nodeCount(); ++node) majors += a.evolution[slot].has(node) && ability->isKey(node) ? 1 : 0;
+    }
     return a.damageMul * a.boosts.factor(HeroStat::Attack) * critical * (1.0f + EVOLVED_RANK_POWER * float(majors));
 }
 float healingPowerOf(const Actor& a) { return classDef(a.cls).healingPower + a.boosts.share(HeroStat::HealingPower); }
@@ -660,6 +662,8 @@ void WorldSim::updateProjectiles(float dt) {
         pr.pos.y += pr.climb * step;
         pr.left -= step;
         raiseFlight(pr, std::exchange(pr.flown, pr.flown + step));
+        if (pr.left <= 0 && pr.returns > 0) turnRound(pr);
+        if (pr.homeward && flyHome(pr)) continue;
         if (pr.skill >= 0 && !pr.split) passLens(pr, p0);
         Actor* hit = nullptr;
         float hitT = 2;
@@ -701,6 +705,11 @@ void WorldSim::updateProjectiles(float dt) {
             wall = false;
         }
         wall = wall || stoppedByZone(pr, p0) || strikesDud(pr, p0);
+        if (wall && (pr.returns > 0 || pr.homeward)) {
+            pr.pos = {p0.x, fromY, p0.y};
+            if (pr.returns > 0) turnRound(pr);
+            wall = false;
+        }
         if (wall) {
             pr.left = -1;
             events_.push_back({CombatEvent::Impact, pr.owner, 0, 0, pr.pos, pr.skill});

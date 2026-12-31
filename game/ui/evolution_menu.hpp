@@ -29,7 +29,7 @@ struct ScreenPoint {
 
 struct EvolutionLayout;
 
-enum class NodeState : uint8_t { Owned, Planned, Open, Unaffordable, Locked };
+enum class NodeState : uint8_t { Owned, Planned, Open, Swap, Unaffordable, Locked };
 
 /** State of the evolution window: which ability and node are looked at and which ranks are planned but not yet asked for.
  *  Nothing here changes the hero: apply() and reset() hand out requests, the simulation decides. */
@@ -64,10 +64,12 @@ public:
     void selectSlot(int slot);
     void focusOn(EvolutionNode node) { focus_ = node; }
     AbilityBuild routeTo(EvolutionNode node, const EvolutionProgress& progress) const { return skillPoints().route(ability(), planned(progress), node.index); }
-    int routeCost(EvolutionNode node, const EvolutionProgress& progress) const { return skillPoints().cost(routeTo(node, progress)) - skillPoints().cost(planned(progress)); }
+    int routeCost(EvolutionNode node, const EvolutionProgress& progress) const { return skillPoints().cost(ability(), routeTo(node, progress)) - skillPoints().cost(ability(), planned(progress)); }
     /** Plans the node when it is the next rank, takes it back when it is planned, else says why not. */
     void toggle(EvolutionNode node, const EvolutionProgress& progress, int level);
-    bool affords(int index, const EvolutionProgress& progress, int level) const { return pointsLeft(progress, level) >= skillPoints().nodeCost(index); }
+    /** Whether the path looked at is built tier by tier, with one of three choices on each. */
+    bool tiered() const { return ability().directions[size_t(path())].tiered; }
+    bool affords(int index, const EvolutionProgress& progress, int level) const { return pointsLeft(progress, level) >= (ability().swaps(planned(progress), index) ? 0 : skillPoints().nodeCost(ability(), index)); }
     /** Plans as much of `wanted` as the points allow. */
     void plan(const AbilityBuild& wanted, const EvolutionProgress& progress, int level);
     std::vector<EvolutionRequest> press(EvolutionKey key, const EvolutionProgress& progress, int level);
@@ -128,6 +130,6 @@ struct EvolutionLayout {
     const EvolutionButton* buttonAt(float x, float y) const;
 };
 
-EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view = {}, int paths = FIRST_DIRECTIONS, int shownPath = 0);
+EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view = {}, int paths = FIRST_DIRECTIONS, int shownPath = 0, bool tiers = false);
 
 }  // namespace game

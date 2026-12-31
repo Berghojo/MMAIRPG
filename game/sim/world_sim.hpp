@@ -1008,6 +1008,8 @@ struct Projectile {
     bool drone = false;       // a pellet that has unfolded into a small drone
     int bounces = 0;          // enemies it still flies on to
     bool split = false;       // has passed a lens
+    float returns = 0;        // share of its strength it keeps when it turns round at the end of its way
+    bool homeward = false;    // on its way back to its owner
     bool blade() const { return width > 0; }
 };
 /** Something an ability left in the world: drone, pressure field, healing beacon, barrier or aura. */
@@ -1032,6 +1034,8 @@ struct AbilityZone {
     bool settled = false;  // Winch: the rope is taut and can be ridden
     bool hangs = false;    // Winch: a drone holds the far end in the air
     bool blasted = false;  // Rift: its blast is over
+    mm::Vec2 drift;        // Vortex: metres per second it still flies after a blow
+    int battedBy = 0;      // Vortex: the swing that struck it last
     std::vector<int> shielded;
     std::array<float, AIR_CLONES> cloneYaw{};
     int cloneSwings = 0;
@@ -1464,6 +1468,10 @@ private:
     void strike(Actor& a, const SkillDef& sk, int slot, float reach, float halfAngle, float scale);
     void sendWaves(Actor& a, const SkillDef& sk, int slot, float reach, float halfAngle, float scale, const std::vector<int>& struck);
     void sendBasicWave(Actor& a, const AttackStep& step, float speed);
+    void turnRound(Projectile& blade) const;
+    bool flyHome(Projectile& blade);
+    void batWhirls(const Actor& a, float reach);
+    void driftWhirl(AbilityZone& z, const Actor& owner, const ZoneDef& def, float dt);
     void supportAllies(Actor& a, const SkillDef& sk, float scale);
     void castHook(Actor& a, const SkillDef& sk, AbilityRun& run);
     bool standsAt(Actor& a, mm::Vec3 at) const;

@@ -127,7 +127,7 @@ void Game::scatterZoneMotes(const AbilityZone& z, float dt) {
     const float reach = def.reachAt(z.time);
     const Vec3 mistTint{0.82f, 0.90f, 0.96f}, GRIT{0.22f, 0.19f, 0.16f};
     if (z.kind == ZoneKind::Vortex) {
-        for (int k = motesDue(70.0f, dt); k > 0; --k) {
+        for (int k = motesDue(def.follows ? 24.0f : 70.0f, dt); k > 0; --k) {
             const float angle = float(fx_.range(0, 2 * PI)), r = reach * float(fx_.range(0.32, 1.02));
             const Vec3 radial{std::sin(angle), 0.0f, std::cos(angle)}, tangent{radial.z, 0.0f, -radial.x};
             const Vec3 pos = z.pos + radial * r + Vec3{0, float(fx_.range(0.15, 1.15)), 0};

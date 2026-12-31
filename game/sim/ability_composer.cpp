@@ -147,6 +147,8 @@ std::vector<const EvolutionRank*> AbilityComposer::activeRanks(const AbilityDefi
     std::vector<const EvolutionRank*> active;
     for (int n = 0; n < definition.nodeCount(); ++n)
         if (build.has(n)) active.push_back(&definition.node(n));
+    for (int d = 0; d < definition.paths; ++d)
+        if (const EvolutionDefinition& path = definition.directions[size_t(d)]; path.tiered && build.onPath(d).invested() > 0) active.push_back(&path.ranks[0]);
     return active;
 }
 
@@ -163,6 +165,7 @@ ComposedAbility AbilityComposer::compose(const AbilityBuild& build, std::vector<
     out.source = &definition_;
     out.def = definition_.base;
     out.def.build = build;
+    out.def.mastery = definition_.mastery(build);
     if (ranks.empty()) return out;
     sortByPriority(ranks);
     for (const EvolutionRank* r : ranks) {
@@ -384,7 +387,7 @@ void AbilityComposer::settleTimeline(SkillDef& def) const {
 
 void AbilityComposer::growWithMastery(SkillDef& def) const {
     constexpr float SHAKE_PER_TIER = 0.03f, MAX_MASTERY_SHAKE = 0.14f;
-    const int tier = masteryTier(def.build);
+    const int tier = def.mastery;
     if (tier == 0) return;
     const float tiers = float(tier);
     switch (classOfAbility(def.look)) {
@@ -423,12 +426,14 @@ void AbilityComposer::growWithMastery(SkillDef& def) const {
 void AbilityComposer::present(ComposedAbility& out) const {
     constexpr float RANK_WEIGHT = 0.28f, FACET_WEIGHT = 0.06f;
     EvolutionLook& look = out.def.evolution;
+    int tiers = 0;
     for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) look.colour[size_t(d)] = definition_.directions[size_t(d)].colour;
     for (int node = 0; node < definition_.nodeCount(); ++node) {
         if (!out.def.build.has(node)) continue;
         const size_t direction = size_t(directionOfNode(node));
-        look.rank[direction] += isRankNode(node) ? 1 : 0;
-        look.theme[direction] += isRankNode(node) ? RANK_WEIGHT : FACET_WEIGHT;
+        look.rank[direction] += definition_.isKey(node) ? 1 : 0;
+        look.theme[direction] += definition_.isKey(node) ? RANK_WEIGHT : FACET_WEIGHT;
+        tiers += definition_.tiered(node) ? 1 : 0;
     }
     Vec3 sum{};
     float weight = 0;
@@ -453,7 +458,7 @@ void AbilityComposer::present(ComposedAbility& out) const {
     growWithMastery(out.def);
     if (weight > 0) look.blend = sum * (1.0f / weight);
     constexpr float NODES_FOR_FULL_TINT = 30;
-    look.strength = std::min(1.0f, float(out.def.build.invested()) / NODES_FOR_FULL_TINT);
+    look.strength = std::min(1.0f, float(out.def.build.invested()) / (tiers > 0 ? float(EVOLUTION_RINGS) : NODES_FOR_FULL_TINT));
 }
 
 namespace {
@@ -511,6 +516,12 @@ bool offersFeature(const SkillDef& def, AbilityFeature feature) {
 }
 
 namespace {
+bool strengthensNothing(const ModifierTrace& t) {
+    const auto& all = t.modifier->operations;
+    return std::any_of(all.begin(), all.end(), [](const ModifierOperation& o) { return o.op == ModifierOp::Tune; }) &&
+           std::none_of(t.steps.begin(), t.steps.end(), [](const std::string& s) { return s.find(" +") != std::string::npos && s.find('.') != std::string::npos; });
+}
+
 AbilityBuild bareBuild(const AbilityDefinition& a, int node) {
     AbilityBuild build = AbilityBuild{}.withNode(node);
     for (int needed = a.requiredRank(node); needed >= 0; needed = a.requiredRank(needed)) build = build.withNode(needed);
@@ -526,7 +537,10 @@ std::vector<std::string> compositionProblems(const AbilityLibrary& library) {
         for (int node = 0; node < a->nodeCount(); ++node) {
             const AbilityModifier& m = a->node(node).modifier;
             try {
-                const SkillDef def = composer.compose(bareBuild(*a, node)).def;
+                const ComposedAbility bare = composer.compose(bareBuild(*a, node));
+                const SkillDef& def = bare.def;
+                for (const ModifierTrace& t : bare.trace)
+                    if (a->tiered(node) && t.modifier == &m && strengthensNothing(t)) problems.push_back(m.id + " (" + a->node(node).name + "): verstaerkt nichts, was ohne andere Knoten wirkt");
                 for (const AbilityFeature f : m.needs)
                     if (!offersFeature(def, f)) problems.push_back(m.id + ": die Faehigkeit bietet nicht, was der Rang braucht");
             } catch (const std::length_error& e) {
@@ -535,11 +549,8 @@ std::vector<std::string> compositionProblems(const AbilityLibrary& library) {
         }
         try {
             const auto whole = composer.compose(a->everyNode());
-            for (const ModifierTrace& t : whole.trace) {
-                const auto tuned = std::count_if(t.modifier->operations.begin(), t.modifier->operations.end(), [](const ModifierOperation& o) { return o.op == ModifierOp::Tune; });
-                if (tuned > 0 && std::none_of(t.steps.begin(), t.steps.end(), [](const std::string& s) { return s.find(" +") != std::string::npos && s.find('.') != std::string::npos; }))
-                    problems.push_back(t.modifier->id + ": verstaerkt nichts, was der Pfad kann");
-            }
+            for (const ModifierTrace& t : whole.trace)
+                if (strengthensNothing(t)) problems.push_back(t.modifier->id + ": verstaerkt nichts, was der Pfad kann");
         } catch (const std::length_error& e) {
             problems.push_back(a->id + ": " + e.what());
         }
@@ -560,7 +571,7 @@ void describeZone(const std::string& name, const ZoneDef& z, std::vector<std::st
     out.push_back(name + ".kind=" + zoneKindName(z.kind));
     for (const auto& [key, value] : {std::pair{"life", z.life}, {"radius", z.radius}, {"tick", z.tick}, {"heal", z.heal}, {"damage", z.damage}, {"slow", z.slow}, {"guard", z.guard}, {"burn", z.burn}, {"burnTime", z.burnTime},
                                      {"ahead", z.ahead}, {"pull", z.pull}, {"stun", z.stun}, {"knockback", z.knockback}, {"shield", z.shield}, {"growth", z.growth}, {"growSeconds", z.growSeconds}, {"fuse", z.fuse}, {"fuel", z.fuel}, {"frost", float(z.frost)}, {"freeze", z.freeze}, {"venom", float(z.venom)}, {"maxAlive", z.maxAlive},
-                                     {"toss", z.toss}, {"crash", z.crash}, {"domino", z.domino}, {"crawl", z.crawl}, {"shots", z.shots}, {"solo", z.solo}, {"last", z.last}, {"turn", z.turn}, {"drain", z.drain}, {"dazzle", z.dazzle}, {"seeks", z.seeks}, {"repels", z.repels}})
+                                     {"toss", z.toss}, {"crash", z.crash}, {"domino", z.domino}, {"crawl", z.crawl}, {"shots", z.shots}, {"solo", z.solo}, {"last", z.last}, {"turn", z.turn}, {"drain", z.drain}, {"dazzle", z.dazzle}, {"seeks", z.seeks}, {"repels", z.repels}, {"batted", z.batted}})
         out.push_back(name + "." + key + "=" + exact(value));
     out.push_back(name + ".flags=" + std::to_string(int(z.follows) + 2 * int(z.atStart) + 4 * int(z.shatters) + 8 * int(z.heir)));
 }
@@ -735,6 +746,7 @@ const char* eventWords(TriggerEvent on) {
         case TriggerEvent::Sprouted: return "Sprosst ein Heilpilz";
         case TriggerEvent::MushroomEaten: return "Isst jemand einen Heilpilz";
         case TriggerEvent::Zephyr: return "Bei einem Heilsturm";
+        case TriggerEvent::Caught: return "Kehrt die Klinge zu dir zurueck";
     }
     return "";
 }
@@ -947,6 +959,8 @@ std::vector<std::string> traitWords(const SkillDef& def) {
     const auto tell = [&](float value, const std::string& words) {
         if (value > 0) lines.push_back(words);
     };
+    tell(def.returns, "Fliegende Klingen kehren zurueck und treffen noch einmal mit " + percent(def.returns) + " % Schaden");
+    tell(def.gustKeep, "Behaelt " + percent(def.gustKeep) + " % der entladenen Boeen");
     tell(def.pressureCuts, "Verbraucht Druck fuer weitere Hiebe, einer je Druck, hoechstens " + number(def.pressureCuts));
     tell(def.threadSlow, "Faeden bremsen Gegner in ihrer Naehe um " + percent(def.threadSlow) + " %");
     tell(def.threadHaste, "Neben deinen Faeden laeufst du " + percent(def.threadHaste) + " % schneller");

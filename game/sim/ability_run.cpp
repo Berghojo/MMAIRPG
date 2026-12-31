@@ -455,6 +455,7 @@ void WorldSim::strike(Actor& a, const SkillDef& sk, int slot, float reach, float
     bool inReach = false, landed = false;
     std::vector<int> struck;
     igniteDuds(a.instance, a.anim.pos, reach, a.anim.yaw, halfAngle);
+    batWhirls(a, reach);
     struct Body { Vec2 at; float away, wide; };
     std::vector<Body> bodies;
     if (sk.behind < 1)
@@ -496,15 +497,18 @@ void WorldSim::sendWaves(Actor& a, const SkillDef& sk, int slot, float reach, fl
     if (mark && !hostileTo(a, *mark)) mark = nullptr;
     const Vec2 ahead = mark ? unitOr(flat(mark->anim.pos) - flat(a.anim.pos), headingOf(a.anim.yaw)) : headingOf(a.anim.yaw);
     const float amount = sk.damage * WAVE_SHARE * scale * outgoing(a) * (1.0f + MOMENTUM_POWER * a.ability.momentum);
-    const int blades = ring ? RING_BLADES : 1;
+    const int siblings = int(std::lround(sk.volley)), blades = (ring ? RING_BLADES : 1) + siblings;
     for (int k = 0; k < blades; ++k) {
-        Projectile wave = abilityShot(a, sk, slot, rotateOnGround(ahead, 2 * PI * float(k) / float(blades)), amount);
+        const bool beside = !ring && k > 0;
+        const float side = float((k + 1) / 2) * (k % 2 ? 1.0f : -1.0f), turn = ring ? 2 * PI * float(k) / float(blades) : beside ? side * sk.volleyAngle : 0.0f;
+        Projectile wave = abilityShot(a, sk, slot, rotateOnGround(ahead, turn), amount * (beside ? sk.volleyShare : 1.0f));
         wave.left = sk.waveRange;
-        wave.share = std::min(scale, 1.0f) * WAVE_SHARE;
+        wave.share = std::min(scale, 1.0f) * WAVE_SHARE * (beside ? sk.volleyShare : 1.0f);
         wave.width = ring ? RING_WIDTH_SHARE * reach : CONE_WIDTH_SHARE * reach * std::sin(std::min(halfAngle, 0.5f * PI));
         wave.tilt = ring ? 0.0f : FLURRY_TILTS[size_t(std::max(a.ability.swings - 1, 0)) % FLURRY_TILTS.size()];
         wave.charge = a.ability.charge;
         wave.pierces = MAX_WAVE_BODIES;
+        wave.returns = sk.returns;
         wave.hits = struck;
         if ((ring || !mark) && a.anim.airborne) wave.climb = std::max(-STEEPEST, (ground_.height(wave.pos.x, wave.pos.z, wave.pos.y) - a.anim.pos.y) / (LANDS_AT * sk.waveRange));
         if (k == 0 && mark) wave.climb = climbTowards(mark, wave.pos, a.anim.airborne || std::abs(mark->anim.pos.y - a.anim.pos.y) > OTHER_LEVEL);
@@ -854,6 +858,7 @@ void WorldSim::updateZones(float dt) {
             tendMushroom(z, *owner, sk, def);
             continue;
         }
+        if (z.kind == ZoneKind::Vortex) driftWhirl(z, *owner, def, dt);
         if (z.kind == ZoneKind::Medic) flyMedic(z, *owner, def, dt);
         if (z.kind == ZoneKind::Stillness) {
             z.sinceTick = 0;
@@ -870,7 +875,7 @@ void WorldSim::updateZones(float dt) {
             if (z.part == 0) raise(*owner, TriggerEvent::ZoneTick, {sk, z.slot, z.pos, headingOf(z.yaw), z.mark, 0, 1});
         }
         if (def.freeze > 0 && z.time >= def.life) freezeAtEnd(z, *owner, sk);
-        if (z.part == 0 && z.time >= def.life) raise(*owner, TriggerEvent::ZoneEnd, {sk, z.slot, z.pos, headingOf(z.yaw), 0, 0, 1});
+        if ((z.part == 0 || (z.kind == ZoneKind::Vortex && def.heir)) && z.time >= def.life) raise(*owner, TriggerEvent::ZoneEnd, {sk, z.slot, z.pos, headingOf(z.yaw), 0, z.part == 0 ? 0 : 1, 1});
     }
     std::erase_if(zones_, [](const AbilityZone& z) { return z.time >= zoneDef(abilityDef(z.ability, z.build), z.part).life; });
     for (AbilityZone& z : bornZones_) {
@@ -1100,6 +1105,7 @@ void WorldSim::tickZone(AbilityZone& z, Actor& owner, const SkillDef& sk) {
             if (harm > 0) setOffShaken(owner.id, o, z.slot);
             if (harm > 0) damageFrom(owner.id, z.pos, o, harm * outgoing(owner), 1.0f, false);
             taken += before - o.hp;
+            if (z.kind == ZoneKind::Vortex && before > 0 && !o.alive()) raise(owner, TriggerEvent::Kill, {sk, z.slot, o.anim.pos, headingOf(z.yaw), o.id, 1, 1});
             dazzle(owner, o, def.dazzle, def.tick + ZONE_GUARD_OVERLAP);
             setAlight(owner, o, sk, def.burn, def.burnTime, false);
             const float dragged = def.pull > 0 ? std::min(def.pull, std::max(0.0f, length(inward) - PULL_STOPS_AT)) : 0;

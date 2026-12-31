@@ -13,6 +13,47 @@ und den gewaehlten Knoten zusammengesetzt.
 - 6 kleine Knoten sind **Effekt-Knoten** (`isEffectNode`, im Netz Rauten): Ring 4 der aeusseren Speichen, Ring 5 der mittleren und der ganze aeusserste Ring (von 0 gezaehlt). Jeder hat eine eigene Wirkung, die zur Spielweise des Pfads passt.
 - Jeder Knoten, ob klein oder gross, gibt dem ganzen Helden ausserdem dauerhaft einen **Heldenwert** (`stats`).
 
+## Ebenen mit drei Moeglichkeiten
+
+Ein Pfad mit `ways` statt `ranks` ist in neun **Ebenen** gebaut (`EvolutionDefinition::tiered`); bisher ist das der Windpfad des Ronin, die uebrigen
+Pfade sind noch Netze. Jede Ebene bietet drei Moeglichkeiten, eine je Richtung, und genau eine davon laesst sich nehmen. Die naechste Ebene
+oeffnet sich, egal welche es war: Die Richtungen lassen sich also Ebene fuer Ebene mischen. Ausserhalb des Kampfs tauscht ein Klick die Wahl
+kostenlos aus, die Ebenen darueber bleiben (`AbilityDefinition::choose`, `swaps`).
+
+- Ebene 1, 5 und 9 (I, II, III) sind **Schluesselwahlen**: Sie aendern Bewegung, Ziel, Ablauf oder Form der Faehigkeit. Kosten: 2, 4 und 6 Punkte.
+- Ebene 3 und 7 (Rauten) antworten auf etwas, was im Kampf passiert.
+- Ebene 2, 4, 6 und 8 machen die Faehigkeit selbst staerker, auch ohne einen anderen Knoten. Alle kleinen Ebenen kosten 2 Punkte.
+- `core` ist die Regel des Pfads fuer diese Faehigkeit. Sie wirkt, sobald auf dem Pfad irgendetwas gewaehlt ist.
+- Alle fuenf Faehigkeiten ganz ausgebaut kosten 120 Punkte, auf Stufe 60 hat man 126.
+
+Der Windpfad des Ronin:
+
+- **Sturmreiter**: Du selbst bist der Wind: weite Saetze, mitten durch die Gegner, und nie lange an einem Ort.
+- **Wirbelrufer**: Du laesst Wirbel stehen, die Gegner festhalten. Triffst du einen Wirbel mit einem Hieb, fliegt er in deine Blickrichtung davon.
+- **Klingentaenzer**: Deine Klingen fliegen allein weiter, kehren zu dir zurueck oder schwaermen in alle Richtungen aus.
+
+| Faehigkeit | Ebene | Sturmreiter | Wirbelrufer | Klingentaenzer |
+|---|---|---|---|---|
+| Sichelschlag | I | Klingenritt | Stehender Wirbel | Heimkehr |
+|  | II | Kehrtwind | Wirbelsaat | Dreiklang |
+|  | III | Endloser Sturm | Auge des Sturms | Klingensturm |
+| Susanoo | I | Im Schlepptau | Sturmmantel | Tanzende Klingen |
+|  | II | Ewiger Wind | Geteilter Sturm | Windschnitte |
+|  | III | Sturmgestalt | Der Geist geht um | Letzter Tanz |
+| Eisenruhe | I | Im Wind stehen | Sog der Ruhe | Gezogene Klinge |
+|  | II | Rueckenwind | Wirbel der Parade | Klingenkranz |
+|  | III | Zweiter Atem | Auge des Sturms | Tausend Schnitte |
+| Wolkenpfad | I | Im Wind reiten | Sogspur | Klinge voraus |
+|  | II | Windgleiter | Mitreissen | Doppelschnitt |
+|  | III | Orkan | Windhose | Klingenweg |
+| Himmelsiegel | I | Sturmflug | Sog der Hoehe | Heimkehrende Klingen |
+|  | II | Boeensturm | Zwei Wetter | Klingenregen |
+|  | III | Nie am Boden | Himmelsauge | Tausend Klingen |
+
+Eigene Bausteine: `returns` laesst fliegende Klingen am Ende umkehren (sie folgen dem Helden, Ereignis `caught`), `batted` laesst einen Wirbel
+davonfliegen, wenn ihn ein Hieb trifft, `crawl` laesst ihn Gegner jagen, `gustKeep` behaelt einen Teil der entladenen Boeen.
+Kurzschreibweise fuer Werkzeuge und Bilder: `--entwicklung 4:123123123` = Pfad 4 und je Ebene die gewaehlte Richtung (0 = nichts).
+
 ## Heldenwerte
 
 Alle Netze teilen sich dieselben acht Werte, dieselben, die links in der Leiste stehen (`boosts` in `balance.json`):

@@ -38,6 +38,8 @@ Heightfield flatGround() {
     return hf;
 }
 
+int favouredWay = 1;
+
 /** The points of `level` spent the way a player would: one path of all five abilities first, then whatever opens next. */
 EvolutionProgress spentPoints(ClassId cls, int direction, int level, int nodes = EVOLUTION_NODES) {
     EvolutionProgress progress;
@@ -53,6 +55,11 @@ EvolutionProgress spentPoints(ClassId cls, int direction, int level, int nodes =
             if (!any) return;
         }
     };
+    if (abilityLibrary().find(classDef(cls).skills[0].id)->tiered(entryNode(direction))) {
+        for (int ring = 0; ring < EVOLUTION_RINGS; ++ring)
+            for (int slot = 0; slot < SKILL_SLOTS; ++slot) take(slot, webNode(direction * SPOKES_PER_DIRECTION + favouredWay, ring));
+        return progress;
+    }
     for (int rank = 1; rank <= EVOLUTION_RANKS; ++rank)
         for (int slot = 0; slot < SKILL_SLOTS; ++slot) take(slot, rankNode(direction, rank));
     for (int k = 0; k < nodes; ++k)
@@ -283,12 +290,15 @@ TEST("Testarena: auch wer beim Auftauchen getroffen wird, hat schon sein volles 
     CHECK(seen > 0);
 }
 
-TEST("Testarena: Messprotokoll Zeit je Horde (nur mit MM_HORDE_PROBE=<Klasse 0..4>)") {
+TEST("Testarena: Messprotokoll Zeit je Horde (nur mit MM_HORDE_PROBE=<Klasse 0..4>[,<Pfad>[,<Richtung 0..2>]])") {
     const char* wanted = std::getenv("MM_HORDE_PROBE");
     if (!wanted) return;
-    const ClassId cls = ClassId(std::atoi(wanted));
+    int classIndex = 0, only = -2;
+    std::sscanf(wanted, "%d,%d,%d", &classIndex, &only, &favouredWay);
+    const ClassId cls = ClassId(classIndex);
     for (const int level : {1, 60})
         for (int direction = -1; direction < abilityLibrary().find(classDef(cls).skills[0].id)->paths; ++direction) {
+            if (only > -2 && (direction != only || level == 1)) continue;
             const Bout b = clearHorde(cls, level, direction);
             std::printf("MESSUNG %s Stufe %d Pfad %d: %.1f s, %.0f Schaden, %.0f je s, Macht %.2f, Angriff %.2f\n", classDef(cls).name, level, direction, b.seconds, b.health, b.health / b.seconds, b.might, b.stats);
         }

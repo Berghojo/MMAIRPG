@@ -71,6 +71,18 @@ int SkillPointManager::nodeCost(int node) const {
     return notable ? b.notableCost : b.minorCost;
 }
 
+int SkillPointManager::nodeCost(const AbilityDefinition& ability, int node) const {
+    if (node < 0 || node >= EVOLUTION_NODES || !ability.tiered(node)) return nodeCost(node);
+    return ability.isKey(node) ? library_.balance.tierKeyCost[size_t(ability.keyNumber(node) - 1)] : library_.balance.tierCost;
+}
+
+int SkillPointManager::cost(const AbilityDefinition& ability, const AbilityBuild& build) const {
+    int points = 0;
+    for (int n = 0; n < EVOLUTION_NODES; ++n)
+        if (build.has(n)) points += nodeCost(ability, n);
+    return points;
+}
+
 int SkillPointManager::cost(const AbilityBuild& build) const {
     int points = 0;
     for (int n = 0; n < EVOLUTION_NODES; ++n)
@@ -80,6 +92,11 @@ int SkillPointManager::cost(const AbilityBuild& build) const {
 
 AbilityBuild SkillPointManager::route(const AbilityDefinition& ability, AbilityBuild owned, int node) const {
     if (owned.has(node)) return owned;
+    if (ability.tiered(node)) {
+        for (int below = webNode(spokeOfNode(node), 0); below < node; ++below)
+            if (ability.chosenOnTier(owned, below) < 0) owned = owned.withNode(below);
+        return ability.choose(owned, node);
+    }
     if (const int needed = ability.requiredRank(node); needed >= 0) owned = route(ability, owned, needed);
     constexpr int UNREACHED = 1 << 20;
     std::array<int, EVOLUTION_NODES> price{}, from{};
@@ -120,14 +137,14 @@ std::string nameOfPath(ClassId cls, int path) { return path == NO_PATH ? std::st
 int SkillPointManager::spent(const EvolutionProgress& progress, ClassId cls) const {
     int points = 0;
     for (const auto& a : library_.abilities)
-        if (a->classIndex == int(cls)) points += cost(progress.of(*a));
+        if (a->classIndex == int(cls)) points += cost(*a, progress.of(*a));
     return points;
 }
 
 int SkillPointManager::spentOn(const EvolutionProgress& progress, ClassId cls, int path) const {
     int points = 0;
     for (const auto& a : library_.abilities)
-        if (a->classIndex == int(cls)) points += cost(progress.stored(*a, path));
+        if (a->classIndex == int(cls)) points += cost(*a, progress.stored(*a, path));
     return points;
 }
 
@@ -158,8 +175,9 @@ EvolutionAnswer SkillPointManager::check(const EvolutionProgress& progress, cons
     if (q.kind != EvolutionRequest::Kind::Invest || q.node >= a->nodeCount()) return EvolutionAnswer::UnknownNode;
     if (build.has(q.node)) return EvolutionAnswer::AlreadyOwned;
     if (chosen != NO_PATH && directionOfNode(q.node) != chosen) return EvolutionAnswer::OtherPath;
+    if (a->swaps(build, q.node)) return EvolutionAnswer::Granted;
     if (!a->opens(build, q.node)) return EvolutionAnswer::MissingRank;
-    return available(progress, q.cls, level) >= nodeCost(q.node) ? EvolutionAnswer::Granted : EvolutionAnswer::NoPoints;
+    return available(progress, q.cls, level) >= nodeCost(*a, q.node) ? EvolutionAnswer::Granted : EvolutionAnswer::NoPoints;
 }
 
 EvolutionAnswer SkillPointManager::apply(EvolutionProgress& progress, const EvolutionRequest& q, int level, int& coins) const {
@@ -169,8 +187,9 @@ EvolutionAnswer SkillPointManager::apply(EvolutionProgress& progress, const Evol
     if (q.kind == EvolutionRequest::Kind::ChoosePath) return chosen = q.node, answer;
     if (q.kind == EvolutionRequest::Kind::Invest) {
         if (chosen == NO_PATH) chosen = directionOfNode(q.node);
-        AbilityBuild& build = progress.builds[ability(q.cls, q.slot)->id];
-        build = build.withNode(q.node);
+        const AbilityDefinition& a = *ability(q.cls, q.slot);
+        AbilityBuild& build = progress.builds[a.id];
+        build = a.choose(build, q.node);
         return answer;
     }
     coins -= resetCost();
@@ -191,7 +210,7 @@ int SkillPointManager::repair(EvolutionProgress& progress, int level) const {
         for (int d = 0; d < a->paths; ++d) {
             int& points = left[size_t(a->classIndex)][size_t(d)];
             const AbilityBuild part = affordable(*a, a->reachablePart(stored->second.onPath(d)), points);
-            points -= cost(part);
+            points -= cost(*a, part);
             built[size_t(a->classIndex)][size_t(d)] += part.invested();
             kept.nodes |= part.nodes;
         }
@@ -208,13 +227,13 @@ int SkillPointManager::repair(EvolutionProgress& progress, int level) const {
 }
 
 AbilityBuild SkillPointManager::affordable(const AbilityDefinition& ability, const AbilityBuild& wanted, int points) const {
-    if (cost(wanted) <= points) return wanted;
+    if (cost(ability, wanted) <= points) return wanted;
     AbilityBuild kept;
     for (bool grew = true; grew;) {
         grew = false;
         for (int n = 0; n < EVOLUTION_NODES; ++n) {
-            if (!wanted.has(n) || kept.has(n) || !ability.opens(kept, n) || nodeCost(n) > points) continue;
-            kept = kept.withNode(n), points -= nodeCost(n), grew = true;
+            if (!wanted.has(n) || kept.has(n) || !ability.opens(kept, n) || nodeCost(ability, n) > points) continue;
+            kept = kept.withNode(n), points -= nodeCost(ability, n), grew = true;
         }
     }
     return kept;

@@ -77,6 +77,13 @@ constexpr bool isEffectNode(int node) {
     return ringOfNode(node) == EVOLUTION_RINGS - 1 || ringOfNode(node) == (spokeOfNode(node) % SPOKES_PER_DIRECTION == RANK_SPOKE ? RANK_SPOKES : OUTER_SPOKES);
 }
 
+/** A path in tiers: every ring offers three choices, one of each way through the path, and exactly one of them can be taken.
+ *  Every fourth tier changes how the ability works, the others strengthen it or answer to something. */
+constexpr int KEY_TIER_EVERY = 4;
+constexpr bool isKeyTier(int ring) { return ring % KEY_TIER_EVERY == 0; }
+constexpr bool isAnswerTier(int ring) { return ring % KEY_TIER_EVERY == 2; }
+constexpr int keyOfTier(int ring) { return ring / KEY_TIER_EVERY + 1; }
+
 /** The nodes a hero owns of one ability. The only thing that is stored and sent: what the nodes do is
  *  looked up in the ability library on each side. */
 struct AbilityBuild {
@@ -114,7 +121,7 @@ struct AbilityBuild {
     bool operator==(const AbilityBuild&) const = default;
 };
 constexpr int MASTERY_TIERS = 4;
-constexpr std::array<int, MASTERY_TIERS> NODES_FOR_TIER{4, 9, 16, 24};
+constexpr std::array<int, MASTERY_TIERS> NODES_FOR_TIER{4, 9, 16, 24}, TIERS_FOR_MASTERY{2, 4, 7, 9};
 
 inline int masteryTier(const AbilityBuild& build) {
     int tier = 0;
@@ -278,6 +285,7 @@ struct ZoneDef {
     float expose = 0;            // Cage: share of further damage for bodies too heavy to be held
     bool heir = false;           // takes over what ranks gave the ability's own zone and answers like it
     int bombs() const { return tick > 0 && life > fuse ? int((life - fuse) / tick + 1e-3f) : 0; }
+    float batted = 0;            // Vortex: metres per second it flies on when a blow of its owner strikes it
     float maxAlive = 1;            // of one owner; the oldest gives way
     float drain = 0;             // share of the damage dealt that flows back to the wounded
     float dazzle = 0;            // enemies in it deal this share less damage
@@ -355,6 +363,7 @@ enum class TriggerEvent : uint8_t {
     Sprouted,
     MushroomEaten,
     Zephyr,
+    Caught,     // a blade that has turned round is back in the hand of its hero
 };
 
 enum class TriggerEffect : uint8_t { Burst, Volley, Chain, Mend, Shield, Guard, Pull, Zone, Echo, Refund, Haste, Empower, Strike, Advance, Quicken, Mark,
@@ -608,6 +617,9 @@ struct SkillDef {
     float sporeSlow = 0;
     float gustDodge = 0;       // above 0: a full wind carries the hero out of one blow
     float gustOnDodge = 0;     // gusts for every dodge
+    float returns = 0;         // share of its strength a blade wave keeps on its way back to the hero, 0 = it does not turn round
+    float gustKeep = 0;        // share of the gusts that stay when they are let out
+    int mastery = 0;           // how far it is evolved, 0 to MASTERY_TIERS
 
     float reapReach() const { return std::max(radius, REAP_SHARE * huntRange); }
     float firstEffect() const;

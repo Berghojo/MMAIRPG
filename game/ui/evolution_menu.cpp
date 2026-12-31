@@ -19,15 +19,6 @@ constexpr float FARTHEST_SHIFT = 240, LARGEST_ZOOM = 2.5f, ZOOM_PER_NOTCH = 1.15
 
 float pushInside(float low, float high, float from, float to) { return low < from ? from - low : high > to ? to - high : 0; }
 
-AbilityBuild pruned(const AbilityDefinition& ability, const AbilityBuild& owned, const AbilityBuild& wanted) {
-    AbilityBuild kept = owned;
-    for (bool grew = true; grew;) {
-        grew = false;
-        for (int n = 0; n < EVOLUTION_NODES; ++n)
-            if (wanted.has(n) && !kept.has(n) && ability.opens(kept, n)) kept = kept.withNode(n), grew = true;
-    }
-    return kept;
-}
 }  // namespace
 
 void EvolutionMenu::open(ClassId cls) {
@@ -46,23 +37,25 @@ const AbilityDefinition& EvolutionMenu::ability() const { return *abilityLibrary
 AbilityBuild EvolutionMenu::planned(const EvolutionProgress& progress) const {
     const AbilityBuild base = owned(progress);
     if (!plan_) return base;
-    return pruned(ability(), base, {base.nodes | plan_->onPath(path()).nodes});
+    return ability().merged(base, plan_->onPath(path()));
 }
 
 AbilityBuild EvolutionMenu::previewed(const EvolutionProgress& progress) const {
     const AbilityBuild build = planned(progress);
-    return !build.has(focus_.index) && ability().opens(build, focus_.index) ? build.withNode(focus_.index) : build;
+    const bool ready = ability().opens(build, focus_.index) || ability().swaps(build, focus_.index);
+    return !build.has(focus_.index) && ready ? ability().choose(build, focus_.index) : build;
 }
 
 int EvolutionMenu::pointsLeft(const EvolutionProgress& progress, int level) const {
     const SkillPointManager& points = skillPoints();
-    return points.budget(level) - points.spentOn(progress, cls_, path()) - points.cost(planned(progress)) + points.cost(owned(progress));
+    return points.budget(level) - points.spentOn(progress, cls_, path()) - points.cost(ability(), planned(progress)) + points.cost(ability(), owned(progress));
 }
 
 NodeState EvolutionMenu::state(EvolutionNode node, const EvolutionProgress& progress, int level) const {
     if (owned(progress).has(node.index)) return NodeState::Owned;
     const AbilityBuild build = planned(progress);
     if (build.has(node.index)) return NodeState::Planned;
+    if (ability().swaps(build, node.index)) return NodeState::Swap;
     if (!ability().opens(build, node.index)) return NodeState::Locked;
     return affords(node.index, progress, level) ? NodeState::Open : NodeState::Unaffordable;
 }
@@ -121,8 +114,9 @@ void EvolutionMenu::toggle(EvolutionNode node, const EvolutionProgress& progress
     const AbilityBuild build = planned(progress);
     switch (state(node, progress, level)) {
         case NodeState::Owned: notice_ = evolutionAnswerText(EvolutionAnswer::AlreadyOwned); break;
-        case NodeState::Planned: plan_ = pruned(ability(), owned(progress), build.withoutNode(node.index)); break;
-        case NodeState::Open: plan_ = build.withNode(node.index); break;
+        case NodeState::Planned: plan_ = ability().merged(owned(progress), build.withoutNode(node.index)); break;
+        case NodeState::Open:
+        case NodeState::Swap: plan_ = ability().choose(build, node.index); break;
         case NodeState::Unaffordable: notice_ = evolutionAnswerText(EvolutionAnswer::NoPoints); break;
         case NodeState::Locked: planRoute(node, progress, level); break;
     }
@@ -144,8 +138,8 @@ std::vector<EvolutionRequest> EvolutionMenu::apply(const EvolutionProgress& prog
     for (bool grew = true; grew;) {
         grew = false;
         for (int n = 0; n < EVOLUTION_NODES; ++n)
-            if (to.has(n) && !reached.has(n) && ability().opens(reached, n)) {
-                reached = reached.withNode(n), grew = true;
+            if (to.has(n) && !reached.has(n) && (ability().opens(reached, n) || ability().swaps(reached, n))) {
+                reached = ability().choose(reached, n), grew = true;
                 requests.push_back({EvolutionRequest::Kind::Invest, cls_, uint8_t(slot_), uint8_t(n)});
             }
     }
@@ -216,14 +210,16 @@ const EvolutionButton* EvolutionLayout::buttonAt(float x, float y) const {
 }
 
 void EvolutionMenu::plan(const AbilityBuild& wanted, const EvolutionProgress& progress, int level) {
+    if (onlyLooks(progress)) return;
+    const AbilityBuild here = wanted.onPath(path());
     for (bool grew = true; grew;) {
         grew = false;
         for (int n = 0; n < EVOLUTION_NODES; ++n)
-            if (wanted.has(n) && state({n}, progress, level) == NodeState::Open) toggle({n}, progress, level), grew = true;
+            if (here.has(n) && state({n}, progress, level) == NodeState::Open) toggle({n}, progress, level), grew = true;
     }
 }
 
-EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view, int paths, int shownPath) {
+EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view, int paths, int shownPath, bool tiers) {
     const float w = float(width), h = float(height), margin = MARGIN * unit, gap = COLUMN_GAP * unit, pad = PADDING * unit;
     const float innerW = w - 2 * margin, innerH = h - 2 * margin;
     EvolutionLayout L;
@@ -257,7 +253,8 @@ EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view,
     for (int node = shownPath * NODES_PER_DIRECTION; node < (shownPath + 1) * NODES_PER_DIRECTION; ++node) {
         const float lane = float(spokeOfNode(node) % SPOKES_PER_DIRECTION - RANK_SPOKE) * LANE_WIDTH;
         const float below = FIRST_RING_BELOW - RING_STEP * float(ringOfNode(node));
-        const float size = isRankNode(node) ? RANK_SIZE : isEffectNode(node) ? NOTABLE_SIZE : MINOR_SIZE;
+        const bool key = tiers ? isKeyTier(ringOfNode(node)) : isRankNode(node), answer = tiers ? isAnswerTier(ringOfNode(node)) : isEffectNode(node);
+        const float size = key ? RANK_SIZE : answer ? NOTABLE_SIZE : MINOR_SIZE;
         place(node, lane * drawn, below * drawn, size);
     }
 
