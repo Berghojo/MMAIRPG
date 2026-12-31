@@ -1,7 +1,7 @@
 # MMAIRPG – notes for Claude
 
 Third-person action RPG on a custom C++20 / OpenGL 4.5 engine. External dependencies: GLFW, stb_truetype (vendored in
-`third_party/stb/`, reads the OFL UI fonts in `assets/fonts/`), and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are CC0 recordings in `assets/audio/` with procedural synthesis in `engine/audio/` as fallback (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis); music is CC0 Ogg Vorbis in `assets/music/` (the titans' themes `titan_*.ogg` are AI-composed), decoded by stb_vorbis in `third_party/stb/`).
+`third_party/stb/`, reads the OFL UI fonts in `assets/fonts/`), and miniaudio (vendored single header in `third_party/miniaudio/`, audio device only; sounds are CC0 recordings in `assets/audio/` with procedural synthesis in `engine/audio/` as fallback (rules and sources in `assets/audio/LICENSES.md`; a missing file falls back to synthesis); music is CC0 Ogg Vorbis in `assets/music/` (`titan_*.ogg` and the district pieces `bezirk_*.ogg` are AI-composed), decoded by stb_vorbis in `third_party/stb/`).
 README.md (German) describes features and architecture; this file covers how to work on it.
 
 ## Art direction: hand-modelled, not procedural
@@ -675,9 +675,11 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   6 voices per one-shot and lets `PlayParams::duck` push music and ambience back. The audio thread must not lock or allocate.
 - Which sound an event makes is pure and tested in `game/sim/sound_cues.hpp`; voices, titan and music are triggered in `game/audio_view.cpp`, the rest in
   `Game::updateAudio`. `MusicDirector` (`game/sim/music_director.hpp`) picks the mood, `MusicPlayer` (`engine/audio/music.*`) crossfades.
+- Every district has a piece for the day and one for the night (`districtMusic`, `bezirk_<map>[_nacht].ogg`, the Undercity `bezirk_unterstadt.ogg`), in the key of its titan's theme: quiet chamber score, tempo and scene per district in `tools/music/district_themes.py`.
+  Both scripts share `tools/music/composing.py`; run them with `<drafts>` for the drafts.
 - Every titan has its own theme and a fiercer one for the finale (`titanTheme`, by map; `standInFor` = the shared track while a file is missing). They are composed by `tools/music/titan_themes.py <drafts>` (ACE-Step 1.5 XL, MIT, about 9 GB of
   graphics memory; the slow SFT model, the fast one sounds like a synthesizer; `THEMES` holds key and scene per district, written as film score, never as game music). An orchestral piece does not repeat itself, so the script has a bridge from its end back to its
-  beginning composed (`bridged`) and keeps the draft and bridge it measures best; `--piece titan_innenstadt --pick titan_innenstadt=2` takes another draft.
+  beginning composed (`bridged`) and keeps the draft and bridge it measures best (`faintness` rejects drafts with passages too quiet to hear); `--piece titan_innenstadt --pick titan_innenstadt=2` takes another draft.
 - A new sound: append to `Sfx` before the loops, add its name in `sfxName` and a stand-in in `synthesisOf`, a layered recipe in
   `tools/audio_prep/remaster.py` (at least 3 takes, CC0 only) and the table rows in `assets/audio/LICENSES.md`. Ability sounds are named in `assets/abilities/*.json`
   (`sounds`: cast and impact; every cast is unique, tested). Listen with `mm_audiorender --out <dir>` (`mix_gefecht.wav`: a skirmish with music; `mix_umgebung.wav`: floors, rain, enemy warnings, rewards). `remaster.py <downloads> <out> <rows.json> [names]` renders only the named sounds.

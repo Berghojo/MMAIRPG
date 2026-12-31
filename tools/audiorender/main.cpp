@@ -133,7 +133,7 @@ void renderSkirmish(const mm::SoundBank& bank, const std::string& music, const s
     enum { Street, Fight };
     mm::MusicPlayer player;
     std::string error;
-    if (auto track = mm::MusicTrack::load(music + "/music_city.ogg", error)) player.setTrack(Street, std::move(track), true);
+    if (auto track = mm::MusicTrack::load(music + "/bezirk_innenstadt.ogg", error)) player.setTrack(Street, std::move(track), true);
     if (auto track = mm::MusicTrack::load(music + "/music_combat.ogg", error)) player.setTrack(Fight, std::move(track), false);
     mm::Mixer mixer(&bank);
     mixer.setMusic(&player);

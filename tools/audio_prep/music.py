@@ -13,15 +13,6 @@ SEAM_SECONDS = 3.0
 QUALITY = '4'
 
 TRACKS = {
-    'music_city': ('steampunk-music/allin.flac', False),
-    'music_industry': ('factorio-clone-music/alex.mp3', False),
-    'music_harbour': ('merchants-and-sea-salt/merchants_and_sea_salt.wav', False),
-    'music_depths': ('dungeon-ambience/dungeon002_0.ogg', False),
-    'music_toxic': ('horror-atmosphere/Juhani Junkala - Post Apocalyptic Wastelands _Loop Ready_.ogg', True),
-    'music_science': ('the-relic-under-the-ice/the_relic_under_the_ice_0.wav', False),
-    'music_night': ('fantasy-rising-moon/Rising_Moon.mp3', False),
-    'music_wild': ('ruined-city-theme/Ruined City Theme.wav', True),
-    'music_undercity': ('factory-ambiance/Factory.ogg', False),
     'music_combat': ('determined-pursuit-epic-orchestra-loop/determined_pursuit_loop.wav', True),
     'music_boss': ('boss-battle-music/Juhani Junkala - Epic Boss Battle [Seamlessly Looping].wav', True),
     'music_titan': ('qazijamjam-orchestral-battle-theme/QaziJamJam.wav', False),

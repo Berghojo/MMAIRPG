@@ -30,7 +30,7 @@ private:
 /** Crossfades between tracks. `play` belongs to the game thread, `mix` to the audio thread. */
 class MusicPlayer : public MusicSource {
 public:
-    static constexpr int TRACKS = 26;
+    static constexpr int TRACKS = 32;
     static constexpr int SILENCE = -1;
 
     /** `resumes`: the track goes on where it was left instead of starting over. Only before the first `mix`. */

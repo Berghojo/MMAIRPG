@@ -807,7 +807,7 @@ TEST("Audio: jede Gegnerfraktion hat eigene Stimmen, Helden je Geschlecht") {
     CHECK(game::foeVoicePitch(game::EnemyRank::Boss) < game::foeVoicePitch(game::EnemyRank::Common));
 }
 
-TEST("Musik: jeder Bezirk hat sein Stueck, nachts wird es ueberall ueber der Erde stiller") {
+TEST("Musik: jeder Bezirk hat sein Stueck, bei Nacht ein anderes als am Tag") {
     using game::MapId;
     using game::MusicMood;
     const auto moodIn = [](MapId map, bool night) {
@@ -817,14 +817,16 @@ TEST("Musik: jeder Bezirk hat sein Stueck, nachts wird es ueberall ueber der Erd
         director.update(now, 0.1f);
         return director.mood();
     };
-    std::set<MusicMood> byDay;
+    std::set<MusicMood> byDay, byNight;
     for (int map = 0; map < game::MAP_COUNT; ++map) {
         byDay.insert(moodIn(MapId(map), false));
+        byNight.insert(moodIn(MapId(map), true));
         CHECK(game::explores(moodIn(MapId(map), true)));
+        CHECK_EQ(std::string(game::musicFile(moodIn(MapId(map), true))), std::string(game::musicFile(moodIn(MapId(map), false))) + "_nacht");
+        CHECK(game::standInFor(moodIn(MapId(map), true)) == moodIn(MapId(map), false));
     }
     CHECK_EQ(int(byDay.size()), game::MAP_COUNT);
-    CHECK(moodIn(MapId::Hafenviertel, true) == MusicMood::Night);
-    CHECK(moodIn(MapId::Atoxic, true) == MusicMood::Toxic);
+    CHECK_EQ(int(byNight.size()), game::MAP_COUNT);
     CHECK(int(MusicMood::Count) <= MusicPlayer::TRACKS);
 }
 
@@ -1023,9 +1025,9 @@ TEST("Musik: Stimmung folgt der Lage, kurze Kaempfe und Pausen wechseln sie nich
         for (float t = 0; t < seconds; t += 0.05f) d.update(s, 0.05f);
         return d.mood();
     };
-    CHECK(run(calm, 0.1f) == MusicMood::City);
-    CHECK(run(fight, 1.0f) == MusicMood::City);
-    CHECK(run(calm, 0.5f) == MusicMood::City);
+    CHECK(run(calm, 0.1f) == MusicMood::DayInnenstadt);
+    CHECK(run(fight, 1.0f) == MusicMood::DayInnenstadt);
+    CHECK(run(calm, 0.5f) == MusicMood::DayInnenstadt);
     CHECK(run(fight, 2.0f) == MusicMood::Combat);
     CHECK(d.fadeSeconds() < 2.0f);
     CHECK(run(calm, 4.0f) == MusicMood::Combat);
@@ -1035,7 +1037,7 @@ TEST("Musik: Stimmung folgt der Lage, kurze Kaempfe und Pausen wechseln sie nich
     titan.titanFinale = true;
     CHECK(run(titan, 0.1f) == MusicMood::FinaleInnenstadt);
     CHECK(run(calm, 6.0f) == MusicMood::FinaleInnenstadt);
-    CHECK(run(calm, 2.0f) == MusicMood::City);
+    CHECK(run(calm, 2.0f) == MusicMood::DayInnenstadt);
 }
 
 TEST("Musik: jeder Titan hat sein eigenes Thema und eins fuer den letzten Abschnitt, notfalls spielt das gemeinsame") {
@@ -1083,7 +1085,7 @@ TEST("Musik: Ueberblendung, Fortsetzung der Erkundung, Neubeginn des Kampfes, Bu
         return MusicTrack::load(std::string(MM_MUSIC_DIR) + "/" + name + ".ogg", error);
     };
     MusicPlayer player;
-    player.setTrack(0, load("music_wild"), true);
+    player.setTrack(0, load("bezirk_aussenbezirk"), true);
     player.setTrack(1, load("music_combat"), false);
     std::vector<float> second(2 * size_t(Mixer::RATE)), firstFight, secondFight;
     player.mix(second.data(), Mixer::RATE);
