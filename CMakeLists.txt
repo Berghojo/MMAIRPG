@@ -162,6 +162,7 @@ add_library(mm_game_logic STATIC
   game/sim/npc.cpp game/sim/npc_battle.cpp game/sim/npc_repair.cpp game/sim/street_goods.cpp
   game/sim/stuck_probe.cpp
   game/sim/npc_anim.cpp
+  game/sim/npc_body.cpp
   game/sim/clip_anim.cpp
   game/sim/ability.cpp game/sim/classes.cpp
   game/sim/ability_run.cpp game/sim/ability_movement.cpp game/sim/ability_triggers.cpp game/sim/ability_machines.cpp game/sim/rope_ride.cpp
@@ -236,6 +237,9 @@ target_compile_options(mm_charview PRIVATE ${MM_WARNINGS})
 add_executable(mm_icons tools/iconview/main.cpp)
 target_link_libraries(mm_icons PRIVATE mm_game_logic)
 target_compile_options(mm_icons PRIVATE ${MM_WARNINGS})
+add_executable(mm_eventsites tools/eventsites/main.cpp)
+target_link_libraries(mm_eventsites PRIVATE mm_game_logic)
+target_compile_options(mm_eventsites PRIVATE ${MM_WARNINGS})
 add_executable(mm_abilities tools/abilityview/main.cpp)
 target_link_libraries(mm_abilities PRIVATE mm_game_logic)
 target_compile_options(mm_abilities PRIVATE ${MM_WARNINGS})

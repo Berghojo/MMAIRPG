@@ -1261,6 +1261,8 @@ public:
     /** Whoever stands where rubble has just come down is lifted on top of it. */
     void climbOnto(const mm::MeshCollisionBvh& rubble);
     const EventSite& eventSite(const WorldEvent& e) const;
+    /** Where the titan stands and has been, while the district suffers from it; empty in quiet times. */
+    std::vector<mm::Vec2> troubledPlaces() const;
     struct Impact {
         mm::Vec2 at;
         float radius = 0;
@@ -1849,6 +1851,8 @@ private:
     void updateHazard(WorldEvent& e, float dt);
     int easedObjectives(const EventDef& def) const;
     bool eventFits(const EventDef& def, const std::string& place) const;
+    bool farFromTrouble(mm::Vec2 at) const;
+    bool ordinaryDayAt(const EventDef& def, mm::Vec2 at) const;
     std::vector<SiteChoice> openSites(mm::Vec2 hero) const;
     void restSite(const WorldEvent& e);
     void restoreParts();

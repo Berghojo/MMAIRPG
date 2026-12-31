@@ -135,6 +135,13 @@ Consequence usualPrice(const EventDef& e) {
     return c;
 }
 
+std::vector<std::string> namesIn(const JsonReader& r, const char* key) {
+    std::vector<std::string> names;
+    if (const JsonVal* list = r.json().get(key))
+        for (const JsonVal& name : list->arr) names.push_back(name.str);
+    return names;
+}
+
 EventDef readEvent(const JsonReader& r, const EnemyCatalog& enemies) {
     EventDef e;
     e.id = r.text("id", true);
@@ -168,8 +175,9 @@ EventDef readEvent(const JsonReader& r, const EnemyCatalog& enemies) {
     }
     for (const JsonReader& f : r.list("followUps")) e.followUps.push_back(readFollowUp(f));
     for (const JsonReader& s : r.list("sites")) e.sites.push_back(readSite(s));
-    if (const JsonVal* kinds = r.json().get("ruins"))
-        for (const JsonVal& kind : kinds->arr) e.ruins.push_back(kind.str);
+    e.ruins = namesIn(r, "ruins");
+    e.things = namesIn(r, "things");
+    e.towards = namesIn(r, "towards");
     if (e.sites.empty() == e.ruins.empty()) r.complain("genau eines von 'sites' und 'ruins' gehoert hierher");
     readStages(r, enemies, e);
     checkStages(r, e);

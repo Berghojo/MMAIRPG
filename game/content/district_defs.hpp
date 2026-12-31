@@ -81,6 +81,8 @@ struct StructurePiece {
 struct EventSite {
     mm::Vec2 at;
     std::vector<mm::Vec2> entries, objectives, path;
+    /** The real things of the map this place belongs to: one per objective, then the goal of a haul; start and end of a trip. */
+    std::vector<mm::Vec2> fixtures;
     std::string node;
 };
 

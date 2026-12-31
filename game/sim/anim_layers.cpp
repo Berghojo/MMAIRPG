@@ -78,7 +78,7 @@ std::array<WeaponAnimProfile, size_t(Weapon::Count)> PROFILES = {{  // mutable o
     {"Dampfgewehr", 0.45f, true, BACK, 1.3f, 0.6f, WeaponRest::Shouldered, 0.20f, -0.14f, 1.44f,
      {-0.28f, 0.53f, 0.02f, 0.0f, 0.0f}, {0.9f, -0.3f, 0.3f, -0.2f, 0.05f}, 0.30f},
     {"Grosskatana", 0.7f, true, BACK, 1.75f, 0.65f, WeaponRest::TwoHandLow, 0.5f, 0.12f, 0.85f,
-     {2.7f, -0.54f, 2.21f, 0.0f, 0.0f}, {0.2f, 0.25f, 0.2f, -0.1f, 0.05f}, -0.28f},
+     {2.7f, -0.54f, 2.21f, 0.0f, 0.0f}, {0.2f, 0.25f, 0.2f, -0.1f, 0.05f}, -0.24f},
 }};
 static_assert(PROFILES.size() == size_t(Weapon::Count), "one WeaponAnimProfile row per game::Weapon");
 }

@@ -51,7 +51,11 @@ void Game::addCivilianShowcase() {
             NpcPoseInput in;
             in.pos = pos;
             in.species = look.identity.species;
+            in.feminine = look.identity.sex == Sex::Female;
             in.seed = request.seed;
+            in.time = p.anim.time;
+            in.speed = opts_.civilianSpeed;
+            in.walkPhase = std::fmod(in.time * in.speed / (2.0f * npcStepLength(in.speed)) + 0.13f * float(k), 1.0f);
             evaluateNpcPose(in, pose, root);
         }
         const float distance = length(pos - camera_.eye);

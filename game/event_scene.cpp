@@ -20,7 +20,7 @@ constexpr float CIRCLE_METRES = 90.0f, CREW_METRES = 48.0f, TRACE_METRES = 45.0f
 constexpr float SETTLES_PER_SECOND = 1.1f, WALKING_SPEED = 1.6f;
 constexpr float STACKED_REACH = 0.75f, STACKED_LIFT = 0.19f, CARRIED_LIFT = 0.95f;
 constexpr float CROUCH_RANGE = 14.0f, WAVE_PAUSE = 4.5f;
-constexpr float WORKING_TRACES = 5.0f, LEAKING_TRACES = 9.0f;
+constexpr float WORKING_TRACES = 5.0f, LEAKING_TRACES = 9.0f, BATTERED_TRACES = 6.0f, FIXTURE_TRACE_HEIGHT = 1.3f;
 constexpr size_t MOST_TRACES = 1800;
 constexpr int THINGS_PER_EVENT = 64;
 constexpr Vec3 CIRCLE_CALM{0.30f, 0.78f, 0.72f}, CIRCLE_CONTESTED{0.95f, 0.16f, 0.12f}, LANTERN_LIGHT{2.6f, 1.7f, 0.8f};
@@ -41,6 +41,21 @@ Sfx soundOf(WorkTrace trace) {
     return Sfx::HitEarth;
 }
 
+const EventPropLook& onlyTheRealThing() {
+    static const EventPropLook look = [] {
+        EventPropLook bare;
+        bare.trace = WorkTrace::Sparks;
+        return bare;
+    }();
+    return look;
+}
+
+/** A haul lists one real thing per load and then its goal, a trip its start and its end. */
+bool endsAtRealThing(const EventStage& stage, const EventSite& site) {
+    const size_t before = stage.goal == EventGoal::Escort ? 1 : site.objectives.size();
+    return site.fixtures.size() > before;
+}
+
 float yawTowards(Vec2 from, Vec2 to) {
     const Vec2 way = to - from;
     return length(way) < 0.5f ? 0.0f : std::atan2(way.x, way.y);
@@ -54,7 +69,10 @@ std::vector<Game::EventThing> Game::eventThings(const WorldEvent& e) const {
     const Vec2 focus = sim_->eventFocus(e);
     const float amount = std::max(0.01f, stage.amount);
     std::vector<EventThing> out;
-    auto stand = [&](Vec2 at, float progress, bool done) { out.push_back({at, yawTowards(at, focus), progress, done, 0}); };
+    auto stand = [&](Vec2 at, float progress, bool done) {
+        const std::optional<Vec2> fixture = out.size() < site.fixtures.size() ? std::optional(site.at + site.fixtures[out.size()]) : std::nullopt;
+        out.push_back({at, fixture ? yawTowards(*fixture, at) : yawTowards(at, focus), progress, done, 0, fixture});
+    };
     switch (stage.goal) {
         case EventGoal::Valves:
             for (size_t i = 0; i < site.objectives.size(); ++i) stand(sim_->eventObjective(e, i), e.turned[i] ? 1.0f : 0.0f, e.turned[i]);
@@ -66,22 +84,22 @@ std::vector<Game::EventThing> Game::eventThings(const WorldEvent& e) const {
         case EventGoal::Deliver:
             for (size_t i = 0; i < e.items.size(); ++i) {
                 const float around = float(i) * 2.1f;
-                if (e.turned[i]) out.push_back({focus + Vec2{std::sin(around), std::cos(around)} * STACKED_REACH, around, 1, true, STACKED_LIFT});
-                else out.push_back({e.items[i], around, 0, false, e.carriers[i] ? CARRIED_LIFT : 0.0f});
+                if (e.turned[i]) out.push_back({focus + Vec2{std::sin(around), std::cos(around)} * STACKED_REACH, around, 1, true, STACKED_LIFT, std::nullopt});
+                else out.push_back({e.items[i], around, 0, false, e.carriers[i] ? CARRIED_LIFT : 0.0f, std::nullopt});
             }
             break;
         case EventGoal::Escort: {
             const Vec2 end = site.at + site.path.back();
-            out.push_back({focus, yawTowards(focus, end), std::clamp(e.integrity / std::max(1.0f, e.maxIntegrity), 0.0f, 1.0f), false, 0});
+            out.push_back({focus, yawTowards(focus, end), std::clamp(e.integrity / std::max(1.0f, e.maxIntegrity), 0.0f, 1.0f), false, 0, std::nullopt});
             break;
         }
         case EventGoal::Defend:
             for (size_t i = 0; i < site.objectives.size(); ++i) stand(sim_->eventObjective(e, i), e.integrity / std::max(1.0f, e.maxIntegrity), e.integrity >= e.maxIntegrity);
             break;
         case EventGoal::Hold:
-        case EventGoal::Jump: out.push_back({focus, 0, std::min(1.0f, e.count / amount), false, 0}); break;
+        case EventGoal::Jump: stand(focus, std::min(1.0f, e.count / amount), false); break;
         case EventGoal::Hunt:
-        case EventGoal::Chase: out.push_back({site.at, 0, 0, false, 0}); break;
+        case EventGoal::Chase: stand(site.at, 0, false); break;
     }
     return out;
 }
@@ -126,6 +144,7 @@ void Game::showEventCrew(const EventPropLook& look, const EventThing& thing, uin
         if (!camera_.frustum.sphereVisible(in.pos + Vec3{0, 1, 0}, 1.6f)) continue;
         in.yaw = crew.walks ? thing.yaw : crew.posture == NpcPosture::Hammer ? around + PI : around;
         in.species = known->second.identity.species;
+        in.feminine = known->second.identity.sex == Sex::Female;
         in.seed = person;
         in.time = eventShow_.clock + float(k) * 1.7f;
         in.ground = &sim_->ground();
@@ -147,12 +166,14 @@ void Game::showEventCrew(const EventPropLook& look, const EventThing& thing, uin
     }
 }
 
-void Game::showEventThing(const WorldEvent& e, const EventPropLook& look, const EventThing& thing, int key, float dt) {
+void Game::showEventThing(const WorldEvent& e, const EventPropLook& look, const EventThing& thing, int key, bool shownByMap, float dt) {
     const auto [memory, isNew] = eventShow_.things.try_emplace(key);
     EventMemory& seen = memory->second;
     if (isNew) seen = {thing.progress, thing.progress, thing.done};
     const Vec3 at{thing.at.x, sim_->floorAt(thing.at) + thing.lift, thing.at.y};
-    const Vec3 middle = at + Vec3{0, 0.9f, 0};
+    const Vec2 body = shownByMap ? *thing.fixture : thing.at;
+    const Vec3 middle = Vec3{body.x, at.y + (shownByMap ? FIXTURE_TRACE_HEIGHT : 0.9f), body.y};
+    if (shownByMap && e.maxIntegrity > 0 && fx_.range(0, 1) < double(BATTERED_TRACES * (1 - thing.progress) * dt)) leaveWorkTrace(WorkTrace::Dust, middle, 3);
     if (thing.done && !seen.done) leaveWorkTrace(look.trace, middle, 26), playAt(soundOf(look.trace), middle, 0.8f, 0.85f, TRACE_METRES);
     if (thing.progress > seen.known + 1e-5f && fx_.range(0, 1) < double(WORKING_TRACES * dt)) leaveWorkTrace(look.trace, middle, 4);
     if (!thing.done && look.trace == WorkTrace::Steam && fx_.range(0, 1) < double(LEAKING_TRACES * dt)) leaveWorkTrace(look.trace, middle + Vec3{0, 0.4f, 0}, 1);
@@ -162,7 +183,7 @@ void Game::showEventThing(const WorldEvent& e, const EventPropLook& look, const 
     if (thing.done && look.leaves) return;
     const bool moving = e.travelled > eventShow_.travelled[e.id];
     showEventCrew(look, thing, uint32_t(key) * 31u + uint32_t(e.def), sim_->raidersWithin(e, thing.at, CROUCH_RANGE), moving);
-    if (look.model.empty()) return;
+    if (look.model.empty() || shownByMap) return;
     const Mat4 stand = Mat4::translate(at) * turnedBy({0, 1, 0}, thing.yaw / RAD + look.across);
     submitModel(pathOf(look.modelAt(seen.shown, thing.done)), stand, 1.0f);
     for (const EventPropPart& part : look.parts)
@@ -263,14 +284,15 @@ void Game::showEvents(float dt) {
         showHelpingHand(e, look);
         for (size_t i = 0; i < things.size(); ++i) {
             const EventThing& thing = things[i];
-            if (look) showEventThing(e, *look, thing, (e.id * int(def.stages.size()) + e.stage) * THINGS_PER_EVENT + int(i), dt);
+            const bool shownByMap = thing.fixture && mapShowsIt(def, stage, look);
+            if (look || shownByMap) showEventThing(e, look ? *look : onlyTheRealThing(), thing, (e.id * int(def.stages.size()) + e.stage) * THINGS_PER_EVENT + int(i), shownByMap, dt);
             else if (!def.prop.empty() && !(thing.done && stage.goal != EventGoal::Valves && stage.goal != EventGoal::Deliver && stage.goal != EventGoal::Defend))
                 submitModel(ownPropPath(def.prop), {thing.at.x, sim_->floorAt(thing.at) + thing.lift, thing.at.y}, thing.yaw, 1.0f);
         }
         const std::optional<Vec2> destination = stage.goal == EventGoal::Deliver ? std::optional(sim_->eventFocus(e))
                                                 : stage.goal == EventGoal::Escort ? std::optional(sim_->eventSite(e).at + sim_->eventSite(e).path.back())
                                                                                   : std::nullopt;
-        if (destination) submitModel(pathOf(eventShow_.book.destination), {destination->x, sim_->floorAt(*destination), destination->y}, 0.0f, 1.0f);
+        if (destination && !endsAtRealThing(stage, sim_->eventSite(e))) submitModel(pathOf(eventShow_.book.destination), {destination->x, sim_->floorAt(*destination), destination->y}, 0.0f, 1.0f);
         eventShow_.travelled[e.id] = e.travelled;
     }
 }

@@ -371,6 +371,9 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   write their own NPC and read the per-tick snapshot. AI LOD is by distance to the nearest player
   (`nearRadius`/`midRadius`). Guards fight through `WorldSim::addExternal` actors (`Actor::external`).
   Crowd models must be added before `MeshPool::upload()` (the pool is static after that).
+- Bodies of townsfolk: `npc_body.*` lays the heroes' keyed idle, walk and run clips (men and women) under the postures of `npc_anim.cpp`, with tempo, swing, lean and mirroring per seed; the feet stay with `npcStepLength`. Who stands about changes between
+  `CivilStance`s (hand on hip, arms crossed, hands clasped ...), hands placed by `reachWithArm`. Look at them with `--studio --showcase zivil --zivil <seed>,4 [--zivil-tempo 1.4]`.
+- A two-handed sword has a guard of its own (`SwordGuard`, character.cpp: before the body, at the shoulder while running); `keepBothHandsOnHilt` brings the left hand back onto the hilt on the real body.
 - Class abilities: definitions in `assets/abilities/*.json` (loaded into `SkillDef`, `MotionDef` curve, `AbilityMarker` timeline, `CancelRules`, `ZoneDef`), run by
   `game/sim/ability_run.cpp` in 1/120 s slices (same way and effect time at every frame rate), poses per `AbilityId` in `skill_anim.cpp` (in place: only the
   sim moves the body). All effects hang on markers (`CombatEvent::AbilityMark`): the picture is a pure function (`game/content/ability_effects.*`) of marker and
@@ -576,6 +579,10 @@ real driver, `[GL FEHLER]` debug output fails the check). Run it before claiming
   slash, a path under `assets/models/`; `marker`, `action`, `counter` are the on-screen words of a stage.
 - Things of an event: `assets/effects/event_props.json` -> `game/content/event_props.*` (marker word -> model with stages, moving parts, crew), drawn by `game/event_scene.cpp`, models from `tools/blender/city/event_pieces.py`. Every stage must show
   something (tested). Circles are large on purpose (`event_reach.hpp`): heroes fight inside, raiders in it only halve the pace. Whatever can be touched answers to E through `WorldSim::nearbyHandle` / `handleEvent`; bots pick loads up by themselves.
+- Events happen at real things of the map: `things` (kinds of kit props) and `towards` (where a haul or trip leads) in `assets/events/<map>.json`, places are found by `mm_eventsites` (`tools/eventsites/`) and written by
+  `python -I tools/place_events.py build/mm_eventsites.exe [district]` (about 40 s for all; events with fewer than 2 places keep their authored ones). A place lists its `fixtures`: one real thing per objective, then the goal of a haul; start and end of a trip.
+  Where a fixture is what the event would put there (`mapShowsIt`; `statt` in `event_props.json`), no model is drawn, only crew, sparks and dust. After a map rebuild run the tool again; `stages.py` does not clear places with fixtures.
+- The titan disturbs only its surroundings: `WorldSim::troubledPlaces` (titan and visited route nodes). Farther than `CITY_LIFE_GOES_ON` ordinary events of the normal phase go on (`ordinaryDayAt`), and `NpcSim::residentsAt` empties the streets only there.
 - Event waves are warbands of different enemies, not hordes (`warbandOf`, event_sim.cpp): 8 to 16 lighter bodies (`EnemyState::mass` < 1, `lesser()`), half of them the kinds of the wave,
   half other common and specialist enemies of the factions on that map, an elite from the second wave on. They emerge at the site's `entries`. Thieves and gentle loads keep the authored few.
   Raiders of an event are never removed by distance.

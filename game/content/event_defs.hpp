@@ -82,6 +82,7 @@ struct EventDef {
     std::vector<EventFollowUp> followUps;
     EncounterZone zone = EncounterZone::Count;
     std::vector<std::string> ruins;
+    std::vector<std::string> things, towards;  // kinds of map props the event happens at, and where a haul or trip leads
     std::vector<EventSite> sites;
     std::vector<EventStage> stages;
 };

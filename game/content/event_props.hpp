@@ -35,6 +35,7 @@ struct EventPropLook {
     float across = 0;
     bool leaves = false;  // is gone once it is done
     bool lit = false;     // sheds light once it is done
+    std::vector<std::string> standsFor;  // kinds of map props that take the place of this model
     WorkTrace trace = WorkTrace::Dust;
     std::vector<EventPropPart> parts;
     EventPropCrew crew;
@@ -52,6 +53,9 @@ struct EventPropBook {
     /** What stands where heroes have something to do; nullptr = the event's own `prop` without states. */
     const EventPropLook* lookOf(const EventDef& def, const EventStage& stage) const;
 };
+
+/** True when the real things of the map this event happens at already are what its model would show. */
+bool mapShowsIt(const EventDef& def, const EventStage& stage, const EventPropLook* look);
 
 const char* eventGoalName(EventGoal goal);
 EventPropBook readEventProps(const std::string& path, std::vector<std::string>& problems);

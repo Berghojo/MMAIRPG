@@ -93,7 +93,8 @@ was in `girth` Metern an der Linie steht, stuerzt ein, wenn er vorbeikommt.
 
 ## Die drei Kampfzonen
 
-Erhebt sich der Titan, scheitern alle laufenden Ereignisse (`yieldToColossus`, event_sim.cpp), und bis zum Ende des Kampfes beginnt kein neues: `events` der Phase
+Erhebt sich der Titan, scheitern alle laufenden Ereignisse in seiner Naehe (`yieldToColossus`, event_sim.cpp), und dort beginnt bis zum Ende des Kampfes kein neues. Mehr als 300 m von ihm und
+seinem bisherigen Weg entfernt (`troubledPlaces`, `CITY_LIFE_GOES_ON`) geht der Alltag weiter: Leute auf der Strasse und die Ereignisse der normalen Phase. `events` der Phase
 `encounter` steht in allen Bezirken auf 0. Die Kampfereignisse selbst sind noch da und lassen sich mit einem Wert ueber 0 wieder zuschalten; der Rest dieses Abschnitts
 beschreibt sie.
 
@@ -107,6 +108,9 @@ Entfernung zum naechsten offenen Ziel, auch am Bildrand, und ein Kreis am Boden,
 Ein kleines rotes Zeichen steht nur ueber dem, was sich gerade beschaedigen laesst: stehende Bauteile und der naechste Fuss des ungeschuetzten Titanen (`titanPartAttackable`, `attackableTitanFoot`). Gewoehnliche Gegner tragen keines. Dazu liegt ein duenner roter Ring um den Boden des Ziels, ebenso um den gerade anvisierten Gegner. Fliegende Gegner und schwebende Titanen werfen einen dunklen Schatten auf den Boden unter sich (`ground_marks.*`).
 Ist kein Ereignis nah, zeigt eine Wegmarke zum naechsten in `ANNOUNCE_RANGE`. Eine neue Art von Aufgabe (`EventGoal`) braucht dort ihren Satz.
 
+Jedes Ereignis spielt an echten Dingen der Karte: `things` nennt die Arten (Kessel, Brunnen, Laternen, Kisten ...), `towards` das Ziel von Fuhren und Lieferungen. `mm_eventsites` sucht dafuer freie, erreichbare Plaetze im
+ganzen Bezirk, `tools/place_events.py` schreibt sie mit den gefundenen Dingen (`fixtures`) in die Datei. Steht das Ding schon da, stellt das Ereignis kein zweites daneben (`statt` in `event_props.json`).
+
 Gefochten wird gegen gemischte Trupps: Aus einer Welle (`waves`) werden 8 bis 16 leichtere Gegner (hoechstens 24 je Ereignis, 48 je Karte zugleich). Die Haelfte sind die
 Gegner der Welle, die andere Haelfte gewoehnliche und besondere Gegner aller Fraktionen, die auf der Karte zu Hause sind; ab der zweiten Welle fuehrt ein Elitegegner mit.
 Sie tauchen an den Zugaengen des Ortes auf (`entries`). Zusammen bedrohen sie das Ziel und zahlen so viel wie die wenigen, fuer die sie stehen (`EnemyState::mass`); nach dem
@@ -116,7 +120,7 @@ Jedes ungeloeste Ereignis hat einen Preis. Nennt die Datei keinen (`failure`, `t
 waechst der Druck, im Alltag und in der Eskalation die Gefahr, Nachwehen und Wiederaufbau dauern laenger (hoechstens die laengste Dauer der Phase), das Fest endet
 frueher. Weggehen haelt die Uhr eines begonnenen Ereignisses nicht an, und wer die Karte wechselt, gibt es verloren.
 
-`townsfolk` je Phase ist der Anteil der Bewohner, der in der Stadt bleibt (`TownMood::residents`); die uebrigen gehen nach Hause. Bewohner fliehen vor dem Titanen und koennen sterben, Stadtwachen ruecken in Trupps an und fallen (`npc_battle.cpp`). Im Wiederaufbau entstehen Baustellen nur dort, wo wirklich
+`townsfolk` je Phase ist der Anteil der Bewohner, der in der Stadt bleibt (`TownMood::residents`); die uebrigen gehen nach Hause. Das gilt nur rund um den Titanen und seinen Weg, weiter weg bleiben alle (`NpcSim::residentsAt`). Bewohner fliehen vor dem Titanen und koennen sterben, Stadtwachen ruecken in Trupps an und fallen (`npc_battle.cpp`). Im Wiederaufbau entstehen Baustellen nur dort, wo wirklich
 etwas zerstoert wurde (`reconstruction.cpp`).
 
 | Begriff aus dem Auftrag | im Code |

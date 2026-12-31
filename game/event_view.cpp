@@ -96,9 +96,11 @@ bool Game::startEventNearby(const std::string& id) {
     const EventDef& event = catalog->events[size_t(def)];
     if (event.sites.empty() && !district) return false;
     const Vec2 at = event.sites.empty() ? district->structures[size_t(site)].yard.at : event.sites[size_t(site)].at;
-    const Vec2 spot = viewingSpot(at);
+    const bool hasTask = !event.sites.empty() && !event.sites[size_t(site)].objectives.empty();
+    const Vec2 task = hasTask ? at + event.sites[size_t(site)].objectives.front() : at;
+    const Vec2 spot = viewingSpot(task);
     p.anim.pos = {spot.x, sim_->floorAt(spot), spot.y};
-    p.anim.yaw = std::atan2(at.x - spot.x, at.y - spot.y);
+    p.anim.yaw = std::atan2(task.x - spot.x, task.y - spot.y);
     camFocus_ = p.anim.pos;
     camYaw_ = p.anim.yaw + PI;
     return sim_->startEvent(def, site) != 0;

@@ -541,8 +541,13 @@ TEST("Bezirke: der Direktor startet nur Ereignisse der laufenden Phase") {
         arena.world.enterPhase(HERE, phase);
         arena.run(25.0f);
         CHECK(arena.status().phase == phase || phase == DistrictPhase::Reconstruction);
-        for (const game::WorldEvent& e : arena.sim->worldEvents())
-            if (!e.engaged) CHECK((game::eventCatalog().events[size_t(e.def)].phases & game::phaseBit(arena.status().phase)) != 0);
+        const std::vector<Vec2> troubled = arena.sim->troubledPlaces();
+        for (const game::WorldEvent& e : arena.sim->worldEvents()) {
+            const uint8_t phases = game::eventCatalog().events[size_t(e.def)].phases;
+            const bool farAway = !troubled.empty() && std::all_of(troubled.begin(), troubled.end(), [&](Vec2 p) { return length(p - arena.sim->eventSite(e).at) > 300.0f; });
+            const bool everyday = farAway && (phases & game::phaseBit(DistrictPhase::Normal)) != 0;
+            if (!e.engaged && !everyday) CHECK((phases & game::phaseBit(arena.status().phase)) != 0);
+        }
     }
 }
 
@@ -1542,6 +1547,33 @@ TEST("Kampfzonen: erhebt sich der Koloss, scheitern alle anderen Ereignisse und 
     }
 }
 
+TEST("Kampfzonen: weit weg vom Koloss geht das Stadtleben mit seinen Ereignissen weiter") {
+    for (const MapId map : {MapId::Innenstadt, MapId::Hafenviertel}) {
+        Arena arena(map);
+        arena.startEncounter();
+        const auto distance = [&](Vec2 at) {
+            float nearest = 1e9f;
+            for (const Vec2 place : arena.sim->troubledPlaces()) nearest = std::min(nearest, length(place - at));
+            return nearest;
+        };
+        Vec2 remote = arena.sim->colossalField();
+        for (const game::EventDef& def : game::eventCatalog().events)
+            if (def.map == game::mapInfo(map).key && (def.phases & game::phaseBit(DistrictPhase::Normal)) != 0)
+                for (const game::EventSite& site : def.sites)
+                    if (distance(site.at) > distance(remote)) remote = site.at;
+        CHECK(distance(remote) > 500.0f);
+        size_t most = 0;
+        for (int second = 0; second < 60; ++second) {
+            arena.stand(remote + Vec2{40, 0});
+            arena.run(1.0f);
+            most = std::max(most, arena.sim->worldEvents().size());
+        }
+        CHECK(arena.world.status(map).phase == DistrictPhase::Encounter);
+        CHECK(most > 0);
+        for (const game::WorldEvent& e : arena.sim->worldEvents()) CHECK(distance(arena.sim->eventFocus(e)) > 250.0f);
+    }
+}
+
 TEST("Wiederaufbau: Baustellen entstehen nur dort, wo wirklich etwas zerstoert wurde") {
     Arena arena;
     std::vector<int> houses;
@@ -1932,7 +1964,7 @@ StreetLife watchStreet(game::MapId id, float hour, game::DistrictPhase phase) {
     game::NpcWorld nw;
     nw.blocked = [&](float x, float z) {
         float y = 0;
-        return !map.data.collision.groundHeight(x, z, 20.0f, 25.0f, y);
+        return !map.data.collision.groundHeight(x, z, game::NO_HEIGHT, 0.0f, y);
     };
     game::NpcSim npcs(map.data.cityNav, 1337u, std::move(nw));
     const float residents = def->phase(phase).townsfolk, folk = game::mapInfo(id).townsfolk;

@@ -7016,3 +7016,53 @@ TEST("Kampf: Ausweichsprint bricht jede Faehigkeit ab, auch mitten im Sprung") {
     }
     CHECK(leaps > 0);
 }
+
+#include "game/content/hand_grip.hpp"
+
+namespace {
+struct HeldSword {
+    float handOffHilt, tipAboveHand, handBeforeChest;
+};
+
+HeldSword heldSwordOf(game::Archetype archetype, float speed) {
+    constexpr float TICK = 1.0f / 60.0f;
+    constexpr int SETTLED_AFTER = 120;
+    const game::Appearance look = game::archetypeAppearance(archetype);
+    const mm::Skeleton skel = game::buildHumanBody(look).skel;
+    game::CharacterState s;
+    s.weapon = uint8_t(look.weapon()), s.feminine = game::feminineSkin(look), s.weaponDrawn = 1, s.velocity = {0, speed};
+    for (int i = 0; i < SETTLED_AFTER; ++i) {
+        s.walkPhase = std::fmod(s.walkPhase + speed * TICK / (2.0f * game::actorStepLength(speed, game::heavyInHand(s))), 1.0f);
+        s.time += TICK;
+        game::stepAnimation(s, TICK);
+    }
+    mm::Pose pose;
+    mm::Mat4 root;
+    game::HumanoidAnimator().evaluate(s, game::Ground{}, pose, root);
+    pose.rotation.resize(skel.size());
+    game::keepBothHandsOnHilt(skel, s, pose);
+    std::vector<mm::Mat4> world;
+    mm::computeWorld(skel, pose, mm::Mat4{}, world);
+    const game::HumanoidRig& rig = game::humanoidRig();
+    const mm::Mat4 &right = world[size_t(rig.hand[1])], &left = world[size_t(rig.hand[0])];
+    const float below = game::weaponAnimProfile(s.weapon).offGrip;
+    const mm::Vec3 hilt = right.transformPoint(game::gripInPalm(1) + mm::Vec3{0, 0, below});
+    const mm::Vec3 upperPalm = right.transformPoint(game::gripInPalm(1));
+    const mm::Vec3 tip = right.transformPoint(game::gripInPalm(1) + mm::Vec3{0, 0, 1});
+    return {mm::length(left.transformPoint(game::gripInPalm(0)) - hilt), tip.y - upperPalm.y, upperPalm.z - world[size_t(rig.chest)].transformPoint({0, 0, 0}).z};
+}
+}  // namespace
+
+TEST("Grosskatana: beide Haende liegen am Griff, im Stand, im Gehen und im Lauf, bei Mann und Frau") {
+    if (!game::humanBodyAvailable()) return;
+    constexpr float ON_THE_HILT = 0.03f;
+    for (const game::Archetype ronin : {game::Archetype::Wanderer, game::Archetype::Duellist})
+        for (const float speed : {0.0f, 1.6f, 4.2f, 6.6f, 9.0f}) {
+            const HeldSword held = heldSwordOf(ronin, speed);
+            std::printf("    %.1f m/s: linke Hand %.3f m neben dem Griff, Spitze %.2f, Haende %.2f vor der Brust\n", double(speed), double(held.handOffHilt),
+                        double(held.tipAboveHand), double(held.handBeforeChest));
+            CHECK(held.handOffHilt < ON_THE_HILT);
+            CHECK(held.tipAboveHand > 0.4f);
+            CHECK(held.handBeforeChest > 0.1f);
+        }
+}

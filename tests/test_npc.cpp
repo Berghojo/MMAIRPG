@@ -22,6 +22,7 @@
 #include "game/sim/npc.hpp"
 #include "game/sim/stuck_probe.hpp"
 #include "game/sim/world_sim.hpp"
+#include "tests/shared_map.hpp"
 #include "tests/test.hpp"
 
 using namespace mm;
@@ -950,4 +951,95 @@ TEST("Tueren: geschlossene Tuer blockiert, E oeffnet, Nachbar oeffnet sie kurz")
     for (int i = 0; i < 60; ++i) doors.update(0.05f);
     CHECK(!doors.doors()[0].open);
     CHECK(doors.doors()[0].openFrac < 0.01f);
+}
+
+namespace {
+struct LivelyTown {
+    game::MapPlan plan;
+    game::AuthoredMapData data;
+    std::unique_ptr<game::WorldSim> world;
+    std::unique_ptr<game::NpcSim> npcs;
+
+    explicit LivelyTown(game::MapId id) {
+        CHECK(mmtest::copyMap(id, plan, data));
+        world = std::make_unique<game::WorldSim>(plan.hf, 7, [](float, float, float, std::vector<Collider>&) {});
+        world->setMap(&plan);
+        world->setAuthoredCollision(&data.collision);
+        world->enemyGroupsTarget = 0;
+        world->spawnPlayer("Held", world->findSpawn(plan.spawn.x, plan.spawn.y));
+        game::NpcWorld surroundings;
+        surroundings.colliders = [](float, float, float, std::vector<Collider>&) {};
+        surroundings.blocked = [this](float x, float z) {
+            float y = 0;
+            return !data.collision.groundHeight(x, z, game::NO_HEIGHT, 0.0f, y);
+        };
+        surroundings.reachable = [](float, float) { return true; };
+        surroundings.height = [this](float x, float z) {
+            float y = data.scene.groundY;
+            data.collision.groundHeight(x, z, game::NO_HEIGHT, 0.0f, y);
+            return y;
+        };
+        surroundings.city = plan.city.interiors.empty() ? nullptr : &plan.city;
+        npcs = std::make_unique<game::NpcSim>(data.cityNav, 11, std::move(surroundings));
+        npcs->populate(game::NPC_DEFAULT_COUNT, 12.0f, game::districtRoleMix(id));
+        npcs->bubbleTarget = game::NPC_BUBBLE_TARGET;
+        npcs->bubbleNearTarget = game::NPC_BUBBLE_NEAR_TARGET;
+    }
+    void visit(Vec2 at, float seconds) {
+        constexpr float TICK = 1.0f / 30.0f;
+        game::Actor& hero = world->player();
+        hero.anim.pos = {at.x, data.scene.groundY, at.y};
+        npcs->bubbleTarget = int(float(game::NPC_BUBBLE_TARGET) * npcs->residentsAt(at));
+        npcs->bubbleNearTarget = int(float(game::NPC_BUBBLE_NEAR_TARGET) * npcs->residentsAt(at));
+        for (float t = 0; t < seconds; t += TICK) npcs->update(TICK, 12.0f, world.get());
+    }
+    int outdoorsWithin(Vec2 at, float radius) const {
+        return int(std::count_if(npcs->npcs().begin(), npcs->npcs().end(), [&](const game::Npc& n) { return !n.hidden && !n.indoors && length(n.pos - at) < radius; }));
+    }
+    std::vector<Vec2> placesAcrossTheMap() const {
+        constexpr float APART = 380.0f;
+        std::vector<Vec2> places{plan.spawn};
+        for (const auto& node : data.cityNav.nodes) {
+            if (node.kind != game::CityNav::NodeKind::Sidewalk && node.kind != game::CityNav::NodeKind::Street) continue;
+            if (std::all_of(places.begin(), places.end(), [&](Vec2 p) { return length(p - node.pos) > APART; })) places.push_back(node.pos);
+        }
+        return places;
+    }
+    int streetNodesNear(Vec2 at) const {
+        return int(std::count_if(data.cityNav.nodes.begin(), data.cityNav.nodes.end(), [&](const auto& node) {
+            return node.kind != game::CityNav::NodeKind::Indoor && node.kind != game::CityNav::NodeKind::Door && length(node.pos - at) < game::NPC_BUBBLE_RADIUS;
+        }));
+    }
+};
+}  // namespace
+
+TEST("Stadtleben: auch weit weg vom Startplatz sind Leute auf der Strasse") {
+    for (const game::MapId id : {game::MapId::Innenstadt, game::MapId::Hafenviertel}) {
+        LivelyTown town(id);
+        for (const Vec2 place : town.placesAcrossTheMap()) {
+            town.visit(place, 12.0f);
+            const int around = town.outdoorsWithin(place, game::NPC_BUBBLE_RADIUS), close = town.outdoorsWithin(place, 40.0f);
+            const int nodes = town.streetNodesNear(place);
+            if (around <= 40) std::printf("    %5.0f m vom Start: %3d Leute in 80 m, %3d in 40 m, %d Wegpunkte\n", double(length(place - town.plan.spawn)), around, close, nodes);
+            CHECK(around > std::min(40, nodes / 3));
+        }
+    }
+}
+
+TEST("Stadtleben: der Titan leert nur die Strassen um sich herum") {
+    LivelyTown town(game::MapId::Innenstadt);
+    const Vec2 titan = town.plan.spawn;
+    game::NpcSim::TownMood mood;
+    mood.residents = 0.15f;
+    mood.troubled = {titan};
+    town.npcs->setMood(mood);
+    const std::vector<Vec2> places = town.placesAcrossTheMap();
+    const Vec2 far = *std::max_element(places.begin(), places.end(), [&](Vec2 a, Vec2 b) { return length(a - titan) < length(b - titan); });
+    town.visit(titan, 20.0f);
+    const int near = town.outdoorsWithin(titan, game::NPC_BUBBLE_RADIUS);
+    town.visit(far, 20.0f);
+    const int afar = town.outdoorsWithin(far, game::NPC_BUBBLE_RADIUS);
+    std::printf("    beim Titanen %d Leute, weit weg %d\n", near, afar);
+    CHECK(near < 40);
+    CHECK(afar > 60);
 }

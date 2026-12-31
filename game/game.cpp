@@ -882,7 +882,7 @@ void Game::rebuildNpcsForMap() {
         nw.colliders = [](float, float, float, std::vector<Collider>&) {};
         nw.blocked = [this](float x, float z) {
             float hy = 0.0f;
-            return !authoredMap_.collision.groundHeight(x, z, 20.0f, 25.0f, hy);
+            return !authoredMap_.collision.groundHeight(x, z, NO_HEIGHT, 0.0f, hy);
         };
         nw.reachable = [](float, float) { return true; };
         nw.height = [this](float x, float z) {
@@ -2663,6 +2663,7 @@ void Game::addCharacter(const Actor& a, const Look& look) {
     }
     std::vector<Mat4>& world = boneScratch_;
     const Model& model = modelOf(a);
+    if (!inTurnaroundPose(a)) keepBothHandsOnHilt(model.skel, anim, pose);
     computeWorld(model.skel, pose, root, world);
     smearHero(a, anim.actionTime, model.skel, world);
     fx.chest = anchorOf(world[size_t(humanoidRig().chest)]);

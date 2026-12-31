@@ -1,4 +1,5 @@
 #include "game/sim/npc.hpp"
+#include "game/sim/anim_layers.hpp"
 
 
 #include <algorithm>
@@ -34,6 +35,7 @@ constexpr float SHORTEST_WALK = 0.35f;
 constexpr int NODE_TRIES = 12;
 constexpr int NODES_SEARCHED_PER_TICK = 8000;
 constexpr float LEAVES_UNSEEN = 60.0f;
+constexpr float DESERTED_WITHIN = 180.0f, CALM_AGAIN = 320.0f;
 constexpr float SHORT_REST = 20.0f;
 constexpr float CLOSE_BY = 12.0f;
 constexpr float MOVING_OBSTACLE_REACH = 3.0f;
@@ -1474,8 +1476,15 @@ void NpcSim::syncGuard(Npc& n, WorldSim& world, float dt) {
 
 // ------------------------------------------------------------------ tick
 
+float NpcSim::residentsAt(Vec2 at) const {
+    if (mood_.troubled.empty()) return mood_.residents;
+    float nearest = CALM_AGAIN;
+    for (const Vec2 place : mood_.troubled) nearest = std::min(nearest, length(place - at));
+    return mood_.residents + (1.0f - mood_.residents) * smoothRange(DESERTED_WITHIN, CALM_AGAIN, nearest);
+}
+
 bool NpcSim::movedOut(const Npc& n) const {
-    return mood_.residents < 1 && n.role != NpcRole::Guard && hash01(hashU32(n.seed ^ 5u)) >= mood_.residents;
+    return mood_.residents < 1 && n.role != NpcRole::Guard && hash01(hashU32(n.seed ^ 5u)) >= residentsAt(n.pos);
 }
 
 void NpcSim::emptyStreets() {
@@ -1556,8 +1565,6 @@ bool NpcSim::bubbleSpot(const Npc& n, const Observer& p, bool preferInner, Vec2&
     for (int t = 0; t < NPC_BUBBLE_SPOT_TRIES; ++t) {
         const size_t pool = preferInner && t < NPC_BUBBLE_BEHIND_TRIES && bubbleInner_ > 0 ? bubbleInner_ : scratchNodes_.size();
         const int node = scratchNodes_[hash3(seed_, int32_t(tick_), n.id, t) % pool];
-        const auto kind = nav_.data().nodes[size_t(node)].kind;
-        if (kind == CityNav::NodeKind::Indoor || kind == CityNav::NodeKind::Door) continue;
         const Vec2 at = nav_.nodePos(node);
         const Vec2 to = at - p.pos;
         const float d = length(to);
@@ -1593,6 +1600,10 @@ void NpcSim::recycleAroundPlayers(float dt, float hour) {
         if (need <= 0) continue;
         scratchNodes_.clear();
         nav_.nodesNear(p.pos, bubbleRadius, scratchNodes_);
+        std::erase_if(scratchNodes_, [&](int node) {
+            const auto kind = nav_.data().nodes[size_t(node)].kind;
+            return kind == CityNav::NodeKind::Indoor || kind == CityNav::NodeKind::Door;
+        });
         bubbleInner_ = 0;
         while (bubbleInner_ < scratchNodes_.size() && length(nav_.nodePos(scratchNodes_[bubbleInner_]) - p.pos) < NPC_BUBBLE_NEAR_RING) ++bubbleInner_;
         const size_t first = hash3(seed_, int32_t(tick_), p.id, 5) % count;

@@ -165,6 +165,7 @@ struct GameOptions {
     bool alliesCasting = false;
     int civilianFirst = 1;
     int civilianCount = 8;
+    float civilianSpeed = 0;
     bool civilianNamed = false;
 };
 
@@ -563,6 +564,7 @@ private:
         float yaw = 0, progress = 0;
         bool done = false;
         float lift = 0;
+        std::optional<mm::Vec2> fixture;  // the real thing of the map it belongs to
     };
     struct EventMemory {
         float known = 0, shown = 0;
@@ -574,7 +576,7 @@ private:
     void preloadEventModels();
     /** Everything the first picture of a district would otherwise have to wait for. */
     void stockStage();
-    void showEventThing(const WorldEvent& e, const EventPropLook& look, const EventThing& thing, int key, float dt);
+    void showEventThing(const WorldEvent& e, const EventPropLook& look, const EventThing& thing, int key, bool shownByMap, float dt);
     void showEventCrew(const EventPropLook& look, const EventThing& thing, uint32_t seed, bool threatened, bool moving);
     void showHelpingHand(const WorldEvent& e, const EventPropLook* look);
     void leaveWorkTrace(WorkTrace trace, mm::Vec3 at, int count);

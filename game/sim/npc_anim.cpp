@@ -7,6 +7,7 @@
 #include "engine/core/rng.hpp"
 #include "game/sim/anim_layers.hpp"
 #include "game/sim/loose_body.hpp"
+#include "game/sim/npc_body.hpp"
 
 namespace game {
 using namespace mm;
@@ -58,6 +59,7 @@ void evaluateNpcPose(const NpcPoseInput& s, Pose& p, Mat4& root) {
         default: ii.weight *= 0.8f; break;
     }
     const IdlePose id = idleLayer(ii);
+    const TownBody body = townBodyOf(s, moveK, runK);
     const float headFree = 1.0f - smooth(0.05f, 0.3f, std::abs(s.headYaw));  // the sim turns the head: no glances
 
     // ---- legs: planted feet. The sim advances walkPhase by speed / (2 * step), so during the stance
@@ -80,9 +82,13 @@ void evaluateNpcPose(const NpcPoseInput& s, Pose& p, Mat4& root) {
             up = std::sin(k * PI) * lift;
             pitch = 0.4f * (1.0f - smooth(0.0f, 0.35f, k)) - 0.2f * bump(0.5f, 0.85f, 0.95f, 1.0f, k);
         }
-        const float lx = (side == 0 ? 0.1f : -0.1f) + (sideFeet ? id.footSide[side] : 0.0f);
+        float lx = (side == 0 ? 0.1f : -0.1f) + (sideFeet ? id.footSide[side] : 0.0f);
         f += sideFeet ? id.footFwd[side] : 0.0f;
+        const float stands = body.active ? 1.0f - moveK : 0.0f;
+        const ClipFoot& keyed = body.feet[size_t(side)];
         up += sideFeet ? id.footLift[side] : 0.0f;
+        lx += (keyed.x - (side == 0 ? 0.1f : -0.1f)) * stands;
+        f += keyed.z * stands;
         if (s.ground) {
             const float wf = f * s.scale, wl = lx * s.scale;
             const float wx = s.pos.x + wl * cy + wf * sy, wz = s.pos.z - wl * sy + wf * cy;
@@ -252,6 +258,13 @@ void evaluateNpcPose(const NpcPoseInput& s, Pose& p, Mat4& root) {
     p.rotation[size_t(r.hand[0])] = fwd(wrist[0]);
     p.rotation[size_t(r.hand[1])] = fwd(wrist[1] - 0.2f);
 
+    if (body.active) {
+        p.rootOffset.x += body.pose->rootOffset.x;
+        p.rootOffset.z += body.pose->rootOffset.z * still;
+        p.rootOffset.y += std::min(0.0f, body.pose->rootOffset.y) * still;
+        layTownBody(s, body, moveK, p);
+    }
+    const Quat pelvisNow = p.rotation[size_t(r.pelvis)];
     const Vec3 pelvisPos = r.skel.bones()[size_t(r.pelvis)].offset + p.rootOffset;
     for (int side = 0; side < 2; ++side) {
         const size_t si = size_t(side);
@@ -267,7 +280,7 @@ void evaluateNpcPose(const NpcPoseInput& s, Pose& p, Mat4& root) {
             p.rotation[size_t(r.foot[si])] = rx(-0.05f);
         } else {
             const Vec3 ankle{footSide[side], footGround[side] + footLift[side] + 0.08f, footFwd[side] + crouch * 0.35f};
-            const LegPose leg = solveLeg(r, side, pelvisQ, pelvisPos, ankle, footPitch[side]);
+            const LegPose leg = solveLeg(r, side, pelvisNow, pelvisPos, ankle, footPitch[side]);
             p.rotation[size_t(r.thigh[si])] = leg.thigh;
             p.rotation[size_t(r.shin[si])] = leg.shin;
             p.rotation[size_t(r.foot[si])] = leg.foot;

@@ -30,9 +30,12 @@ def _site_spots(site):
 
 
 def stage_spots(district):
-    """(x, z, radius) of every spot at which something happens."""
+    """(x, z, radius) of every spot at which something happens. Event places with fixtures were chosen after the finished map
+    (tools/place_events.py) and may not push away the very things they belong to."""
     for event in _load("events", district).get("events", ()):
         for site in event.get("sites", ()):
+            if "fixtures" in site:
+                continue
             yield from _site_spots(site)
     plan = _load("districts", district)
     for structure in plan.get("structures", ()):

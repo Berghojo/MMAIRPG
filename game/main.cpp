@@ -168,6 +168,7 @@ void usage() {
         "  --look <hex|name>         Aussehen der Grundfigur (15): Hex-Code oder {mensch,elf,zwerg}-{w,m}, ratte, ratte-w, automat, automat-w\n"
         "                            (nackt); dahinter beliebig /FRISUR, /BART, /<Gesicht|Frisur|Bart|Kopf aus assets/appearance>,\n"
         "                            /bartfarbe=<n>, /haarfarbe=<n>, /haut=<n>\n"
+        "  --zivil-tempo <m/s>       Zivilisten bei --showcase zivil gehen oder laufen auf der Stelle\n"
         "  --zivil <ab>[,<zahl>]     Zivilisten des Startbezirks bei --showcase zivil ab dieser Saat (oder 'benannt')\n"
         "  --lage <lage>             Weltlage festhalten: normal|awakening|encounter|aftermath|reconstruction|restored\n"
         "  --gezogen                 Figuren der Schau halten ihre Waffen in der Hand\n"
@@ -380,6 +381,7 @@ Args parse(int argc, char** argv) {
             if (!a.game.civilianNamed) std::sscanf(v.c_str(), "%d,%d", &a.game.civilianFirst, &a.game.civilianCount);
             a.game.civilianCount = std::clamp(a.game.civilianCount, 1, 24);
         }
+        else if (k == "--zivil-tempo") a.game.civilianSpeed = std::clamp(float(std::atof(val().c_str())), 0.0f, 5.0f);
         else if (k == "--look") a.game.showcaseLook = val();
         else if (k == "--gezogen") a.game.showcaseDrawn = true;
         else if (k == "--volk") a.game.showcasePeople = val();

@@ -10,6 +10,7 @@ using namespace mm;
 
 namespace {
 constexpr float MOST_DEGREES = 3600;
+constexpr const char* KIT_PROP = "prop_";
 
 const NameTable<EventGoal> GOALS{{"defend", EventGoal::Defend}, {"valves", EventGoal::Valves}, {"escort", EventGoal::Escort}, {"hunt", EventGoal::Hunt}, {"collect", EventGoal::Collect},
                                  {"hold", EventGoal::Hold},     {"chase", EventGoal::Chase},   {"jump", EventGoal::Jump},     {"work", EventGoal::Work}, {"deliver", EventGoal::Deliver}};
@@ -50,6 +51,8 @@ EventPropLook readLook(const std::string& id, const JsonVal& value, const std::s
     r.flag("verschwindet", look.leaves);
     r.flag("leuchtet", look.lit);
     r.choice("arbeit", look.trace, TRACES, true);
+    if (const JsonVal* kinds = value.get("statt"))
+        for (const JsonVal& kind : kinds->arr) look.standsFor.push_back(kind.str);
     if (const JsonVal* parts = value.get("teile"))
         for (const JsonVal& part : parts->arr) look.parts.push_back(readPart(JsonReader(part, where + ".teile", problems)));
     if (const JsonVal* crew = value.get("leute")) look.crew = readCrew(JsonReader(*crew, where + ".leute", problems));
@@ -116,6 +119,14 @@ const EventPropLook* EventPropBook::lookOf(const EventDef& def, const EventStage
     if (!def.prop.empty() && !ignoresOwnProp(stage.goal)) return nullptr;
     const auto usual = goals.find(goal);
     return usual == goals.end() ? nullptr : &looks[size_t(usual->second)];
+}
+
+bool mapShowsIt(const EventDef& def, const EventStage& stage, const EventPropLook* look) {
+    const bool stays = stage.goal == EventGoal::Valves || stage.goal == EventGoal::Work || stage.goal == EventGoal::Defend || stage.goal == EventGoal::Hold;
+    if (!stays || def.things.empty()) return false;
+    const auto among = [](const std::vector<std::string>& kinds, const std::string& kind) { return std::find(kinds.begin(), kinds.end(), kind) != kinds.end(); };
+    if (look) return std::all_of(def.things.begin(), def.things.end(), [&](const std::string& kind) { return among(look->standsFor, kind); });
+    return def.prop.rfind(KIT_PROP, 0) == 0 && among(def.things, def.prop.substr(std::string(KIT_PROP).size()));
 }
 
 EventPropBook readEventProps(const std::string& path, std::vector<std::string>& problems) {

@@ -326,6 +326,7 @@ void Crowd::draw(const NpcSim& sim, WorldSim& world, const Camera& cam, float pi
                 in.postureTime = n.postureTime;
                 in.seed = n.seed;
                 in.species = v.species;
+                in.feminine = v.sex == Sex::Female;
                 in.ground = d.lod == 0 ? &ground : nullptr;
                 Mat4 root;
                 evaluateNpcPose(in, pose, root);
@@ -478,6 +479,7 @@ void Crowd::drawPbr(const NpcSim& sim, WorldSim& world, const Camera& cam, float
                 in.postureTime = n.postureTime;
                 in.seed = n.seed;
                 in.species = v.species;
+                in.feminine = v.sex == Sex::Female;
                 in.ground = d.lod == 0 ? &ground : nullptr;
                 Mat4 root;
                 evaluateNpcPose(in, pose, root);

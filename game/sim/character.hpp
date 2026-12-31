@@ -193,9 +193,18 @@ LegPose solveLeg(const HumanoidRig& r, int side, const mm::Quat& pelvis, mm::Vec
  * Procedural humanoid animation: locomotion from foot targets (two-bone IK onto the real terrain,
  * pelvis drops for the lower foot), sword guard, three-hit combo, skill cast, dodge roll, hit reaction, death.
  */
+struct ArmPose {
+    mm::Quat upper, fore, hand;
+};
+/** Two-bone reach of an arm (0 left, 1 right) for a wrist and a turn of the hand given in the frame of the chest. */
+ArmPose reachWithArm(size_t side, const mm::Quat& collarbone, mm::Vec3 wrist, const mm::Quat& handTurn);
+
 class HumanoidAnimator {
 public:
     void evaluate(const CharacterState& s, const Ground& ground, mm::Pose& out, mm::Mat4& root) const;
 };
+/** Bodies differ from the rig in the length of their arms and the width of their shoulders: brings the off hand of a
+ * two-handed weapon back onto the hilt of this body. */
+void keepBothHandsOnHilt(const mm::Skeleton& body, const CharacterState& s, mm::Pose& pose);
 
 }  // namespace game

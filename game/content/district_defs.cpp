@@ -545,6 +545,7 @@ EventSite readSite(const JsonReader& r) {
     s.entries = readPoints(r, "entries");
     s.objectives = readPoints(r, "objectives");
     s.path = readPoints(r, "path");
+    s.fixtures = readPoints(r, "fixtures");
     s.node = r.text("node");
     if (s.entries.empty()) r.complain("'entries' fehlt");
     return s;

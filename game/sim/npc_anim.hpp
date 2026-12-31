@@ -24,6 +24,7 @@ struct NpcPoseInput {
     float postureTime = 0;
     uint32_t seed = 0;
     Species species = Species::Human;  // movement style (hunched ratfolk, stiff automatons)
+    bool feminine = false;             // women stand and walk with clips of their own
     /** Foot IK onto the ground (near NPCs only; far ones assume flat ground under the root). */
     const Ground* ground = nullptr;
 };

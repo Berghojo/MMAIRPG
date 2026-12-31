@@ -44,6 +44,8 @@ constexpr float DISTRICT_ANNOUNCE_SECONDS = 2.0f;
 constexpr float FRONT_FROM_COLOSSUS = 110.0f, EVENT_SPACING = 70.0f;
 constexpr float ZONE_RETRY = 6.0f, TRAVEL_TIME = 45.0f;
 constexpr std::array<float, size_t(EncounterZone::Count)> FIRST_ZONE_EVENTS{6.0f, 16.0f, 30.0f};
+constexpr float CITY_LIFE_GOES_ON = 300.0f;
+constexpr int MOST_EVENTS_AFAR = 6;
 constexpr float HERO_REST = 20.0f, NEAR_ENOUGH = 60.0f;
 constexpr float TRIAL_SECONDS = 160.0f;
 constexpr float HELPING_HAND = 2.0f;
@@ -197,24 +199,48 @@ void WorldSim::openZone(EncounterZone zone, const DistrictPhaseDef& phase) {
     if (!startOne(std::move(open), false)) zoneTimer_[size_t(zone)] = std::min(zoneTimer_[size_t(zone)], ZONE_RETRY);
 }
 
+std::vector<Vec2> WorldSim::troubledPlaces() const {
+    if (!district()) return {};
+    const DistrictPhase phase = districts_->status(map_->id).phase;
+    if (phase != DistrictPhase::Encounter && phase != DistrictPhase::Aftermath && phase != DistrictPhase::Reconstruction) return {};
+    const BossRouteGraph& graph = district()->colossus.route;
+    std::vector<Vec2> places;
+    if (colossusFights()) places.push_back(colossus_.at);
+    for (const int node : colossalRoute().visited) places.push_back(graph.nodes[size_t(node)].at);
+    if (places.empty()) places.push_back(graph.nodes.empty() ? district()->heart : graph.nodes[size_t(graph.start)].at);
+    return places;
+}
+
+/** The titan shakes only the part of the city it walks through: elsewhere people go on living and go on needing help. */
+bool WorldSim::farFromTrouble(Vec2 at) const {
+    const std::vector<Vec2> places = troubledPlaces();
+    return !places.empty() && std::all_of(places.begin(), places.end(), [&](Vec2 p) { return length(p - at) > CITY_LIFE_GOES_ON; });
+}
+
+bool WorldSim::ordinaryDayAt(const EventDef& def, Vec2 at) const {
+    return def.zone == EncounterZone::Count && (def.phases & phaseBit(DistrictPhase::Normal)) != 0 && farFromTrouble(at);
+}
+
 void WorldSim::updateDirector(float dt) {
     const DistrictPhaseDef* phase = districtPhase();
-    if (phase && phase->events == 0) return;
-    if (encounterZones()) {
+    const bool cityLife = farFromTrouble(flatOf(actors_[0].anim.pos));
+    if (phase && phase->events == 0 && !cityLife) return;
+    if (encounterZones() && !cityLife) {
         for (const EncounterZone zone : {EncounterZone::Front, EncounterZone::Active, EncounterZone::Rear})
             if ((zoneTimer_[size_t(zone)] -= dt) <= 0) openZone(zone, *phase);
         return;
     }
     zoneTimer_ = FIRST_ZONE_EVENTS;
     const Vec2 hero = flatOf(actors_[0].anim.pos);
-    const bool quiet = std::none_of(worldEvents_.begin(), worldEvents_.end(),
-                                    [&](const WorldEvent& e) { return length(eventFocus(e) - hero) < NEARBY_EVENT_RANGE; });
+    const int nearby = int(std::count_if(worldEvents_.begin(), worldEvents_.end(), [&](const WorldEvent& e) { return length(eventFocus(e) - hero) < NEARBY_EVENT_RANGE; }));
+    const bool quiet = nearby == 0;
     if (quiet) directorTimer_ = std::min(directorTimer_, NEARBY_EVENT_DELAY);
     directorTimer_ -= dt;
     if (directorTimer_ > 0) return;
     const ValueRange gap = phase ? phase->eventGap : ValueRange{EVENT_GAP_MIN, EVENT_GAP_MAX};
     directorTimer_ = float(eventRng_.range(double(gap.min), double(gap.max) + 0.01));
-    if (phase && phase->events > 0 && int(worldEvents_.size()) >= phase->events) return;
+    if (phase && phase->events > 0 && nearby >= phase->events) return;
+    if (!quiet && int(worldEvents_.size()) - nearby >= MOST_EVENTS_AFAR) return;
     startOne(openSites(hero), quiet);
 }
 
@@ -255,10 +281,12 @@ std::vector<SiteChoice> WorldSim::openSites(Vec2 hero) const {
         const EventDef& def = eventDefs_->events[size_t(d)];
         const float distance = length(place.at - hero);
         if (const auto rest = siteRestUntil_.find(restKey(d, site, structure)); rest != siteRestUntil_.end() && time_ < rest->second) return;
-        if (distance < SITE_NOT_ON_TOP || siteBusy(place.at) || !eventFits(def, name)) return;
+        if (distance < SITE_NOT_ON_TOP || siteBusy(place.at)) return;
+        const bool ordinary = ordinaryDayAt(def, place.at);
+        if (!ordinary && !eventFits(def, name)) return;
         const int node = zones ? district()->colossus.route.node(place.node) : -1;
         if (zones && def.zone != EncounterZone::Count && !zones->holds(def.zone, place.at, node)) return;
-        if (zones && def.zone == EncounterZone::Count && length(place.at - zones->boss()) < FRONT_FROM_COLOSSUS) return;
+        if (zones && def.zone == EncounterZone::Count && !ordinary && length(place.at - zones->boss()) < FRONT_FROM_COLOSSUS) return;
         if (zones && def.zone == EncounterZone::Front && secondsUntilBoss(node) < TRAVEL_TIME) return;
         const float weight = def.weight * eventChain_.urge(d, name, time_) * (scene ? EventTriggerEvaluator::freshness(districts_->status(map_->id), def) : 1.0f);
         open.push_back({d, site, structure, def.zone, place.at, distance, weight});
@@ -745,7 +773,8 @@ void WorldSim::settleEvent(const WorldEvent& e, EventOutcome outcome) {
     districts_->remember(map_->id, def.id, outcome);
     const Consequence* const results[] = {&def.success, &def.partial, &def.failure, &def.timeout};
     const Consequence consequence = consequenceAt(*results[size_t(outcome)], place);
-    districts_->apply(map_->id, consequence);
+    const bool ofThisPhase = (def.phases & phaseBit(districts_->status(map_->id).phase)) != 0;
+    if (ofThisPhase || !ordinaryDayAt(def, eventSite(e).at)) districts_->apply(map_->id, consequence);
     if (consequence.stagger > 0 && colossusFights()) colossus_.stagger = std::max(colossus_.stagger, consequence.stagger);
     if (consequence.reform && colossusFights()) restoreParts();
     if (consequence.raze > 0) razeAround(eventFocus(e), consequence.raze);
@@ -791,17 +820,18 @@ void WorldSim::forfeitBegunEvents() {
 
 void WorldSim::yieldToColossus() {
     for (WorldEvent& e : worldEvents_) {
+        if (ordinaryDayAt(eventDefs_->events[size_t(e.def)], eventSite(e).at)) continue;
         disengage(e);
         forfeit(e, false);
     }
-    worldEvents_.clear();
+    std::erase_if(worldEvents_, [](const WorldEvent& e) { return e.def < 0; });
 }
 
 void WorldSim::leavePastPhase() {
     if (district()) noticePhase();
     for (WorldEvent& e : worldEvents_) {
         const EventDef& def = eventDefs_->events[size_t(e.def)];
-        if (e.engaged || (eventFits(def, eventPlace(e)) && !outOfZone(e))) continue;
+        if (e.engaged || ordinaryDayAt(def, eventSite(e).at) || (eventFits(def, eventPlace(e)) && !outOfZone(e))) continue;
         const bool samePhase = !district() || (def.phases & phaseBit(districts_->status(map_->id).phase)) != 0;
         const bool titanBeaten = district() && !samePhase && titanFell(districts_->status(map_->id).outcome);
         if (e.begun() && !titanBeaten) forfeit(e, samePhase);

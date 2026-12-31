@@ -1750,8 +1750,7 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
 
 namespace {
 /** Right hand position and orientation in chest space (rig offsets). */
-void rightHand(const HumanoidRig& r, const Quat& sh, const Quat& ua, const Quat& fa, const Quat& hd, Vec3& pos, Quat& rot) {
-    const auto& b = r.skel.bones();
+void rightHand(const HumanoidRig& r, const std::vector<Bone>& b, const Quat& sh, const Quat& ua, const Quat& fa, const Quat& hd, Vec3& pos, Quat& rot) {
     const Quat q1 = sh * ua, q2 = q1 * fa;
     pos = b[size_t(r.shoulder[1])].offset + sh.rotate(b[size_t(r.upperArm[1])].offset) + q1.rotate(b[size_t(r.foreArm[1])].offset) +
           q2.rotate(b[size_t(r.hand[1])].offset);
@@ -1759,8 +1758,7 @@ void rightHand(const HumanoidRig& r, const Quat& sh, const Quat& ua, const Quat&
 }
 
 /** Two-bone IK of an arm (0 left, 1 right) in chest space onto `target`, the hand matching `handRot`; elbow points out and down. */
-void armIK(const HumanoidRig& r, size_t side, const Quat& sh, Vec3 target, const Quat& handRot, Quat& ua, Quat& fa, Quat& hd) {
-    const auto& b = r.skel.bones();
+void armIK(const HumanoidRig& r, const std::vector<Bone>& b, size_t side, const Quat& sh, Vec3 target, const Quat& handRot, Quat& ua, Quat& fa, Quat& hd) {
     const float l1 = -b[size_t(r.foreArm[side])].offset.y, l2 = -b[size_t(r.hand[side])].offset.y;
     const Vec3 a = b[size_t(r.shoulder[side])].offset + sh.rotate(b[size_t(r.upperArm[side])].offset);
     Vec3 to = sh.conjugate().rotate(target - a);  // shoulder frame
@@ -1788,6 +1786,9 @@ void armIK(const HumanoidRig& r, size_t side, const Quat& sh, Vec3 target, const
     hd = (sh * ua * fa).conjugate() * handRot;
 }
 
+/** Way from the wrist of the right hand to that of the left, both closed around the same shaft. */
+Vec3 offHandAlongHilt(float offGrip) { return Vec3{0, 0, offGrip} + gripInPalm(1) - gripInPalm(0); }
+
 const Quat PALM_UNDER_FORE_END = ry(0.93f) * rz(-0.5f * PI);
 constexpr Vec3 WRIST_UNDER_FORE_END{0.05f, -0.075f, -0.065f};
 constexpr Vec3 AIMING_EYE{-0.031f, 0.102f, 0.085f};
@@ -1799,7 +1800,79 @@ Vec3 gripBehindScope(const HumanoidRig& r, const Pose& p, const Quat& rifle, flo
     const Vec3 eye = b[size_t(r.neck)].offset + p.rotation[size_t(r.neck)].rotate(b[size_t(r.head)].offset + p.rotation[size_t(r.head)].rotate(AIMING_EYE));
     return eye - rifle.rotate({0, SCOPE_HEIGHT, -EYEPIECE_BEHIND_GRIP - EYE_RELIEF + SCOPE_KICKBACK * kick});
 }
+
+/** How a long sword is held in both hands: the upper hand in chest space, the blade against the heading of the body. */
+struct SwordGuard {
+    Vec3 hand;
+    float pitch, lean;
+};
+constexpr SwordGuard SWORD_BEFORE_THE_BODY{{-0.03f, 0.03f, 0.37f}, 0.98f, 0.10f};
+constexpr SwordGuard SWORD_AT_THE_SHOULDER{{-0.11f, 0.05f, 0.21f}, 1.75f, 0.32f};
+constexpr float SWORD_SWAY = 0.02f;
+constexpr Quat WRIST_ON_GUARD{0.33f, -0.37f, -0.22f, 0.84f};
+
+/** The same turn written so that a blend towards it always goes round the same way, also when it is nearly half a circle off. */
+Quat onTheSideOf(const Quat& usual, const Quat& q) { return q.x * usual.x + q.y * usual.y + q.z * usual.z + q.w * usual.w < 0 ? Quat{-q.x, -q.y, -q.z, -q.w} : q; }
+constexpr float HILT_OUT_OF_REACH_FROM = 1.02f, HILT_OUT_OF_REACH = 1.2f;
+
+SwordGuard swordGuardAt(float runK, float sway) {
+    const SwordGuard &still = SWORD_BEFORE_THE_BODY, &running = SWORD_AT_THE_SHOULDER;
+    return {still.hand + (running.hand - still.hand) * runK, lerpf(still.pitch, running.pitch, runK) + SWORD_SWAY * sway, lerpf(still.lean, running.lean, runK)};
+}
+
+Quat bladeOf(const SwordGuard& guard) { return rz(guard.lean) * rx(-guard.pitch); }
+
+float offHandNotCasting(const CharacterState& s) {
+    if (s.action != Action::Cast) return 1.0f;
+    const float length = animActionLength(s);
+    return 1.0f - bump(0.0f, 0.12f, 0.85f, 1.0f, length > 0 ? std::clamp(s.actionTime / length, 0.0f, 1.0f) : 0.0f);
+}
+
+/** A long blade leaves its guard at once and swings back into it without haste. */
+float backOnGuard(const CharacterState& s) {
+    constexpr float LEAVES = 0.13f, RETURNS = 0.22f;
+    if (!isSwing(s.action)) return 1.0f;
+    const float length = animActionLength(s);
+    return 1.0f - smooth(0.0f, LEAVES, s.actionTime) * (1.0f - smooth(length - RETURNS, length, s.actionTime));
+}
+
+/** 0..1: how firmly the off hand holds a two-handed weapon in the current action. */
+float holdOfBothHands(const CharacterState& s) {
+    const WeaponAnimProfile& wp = weaponAnimProfile(s.weapon);
+    if (!gripsWithBothHands(wp, s.offhand) || wp.rest == WeaponRest::Shouldered) return 0.0f;
+    const SkillPose skill = currentSkillPose(s);
+    return smooth(0.72f, 0.98f, std::clamp(s.weaponDrawn, 0.0f, 1.0f)) * offHandNotCasting(s) * (1.0f - std::clamp(skill.weight * skill.offhandFree, 0.0f, 1.0f));
+}
 }  // namespace
+
+void keepBothHandsOnHilt(const Skeleton& body, const CharacterState& s, Pose& pose) {
+    const float hold = s.action == Action::Death ? 0.0f : holdOfBothHands(s);
+    if (hold <= 0.001f) return;
+    const HumanoidRig& r = humanoidRig();
+    const std::vector<Bone>& bones = body.bones();
+    const auto turned = [&](int bone) -> Quat& { return pose.rotation[size_t(bone)]; };
+    Vec3 hand;
+    Quat handRot;
+    rightHand(r, bones, turned(r.shoulder[1]), turned(r.upperArm[1]), turned(r.foreArm[1]), turned(r.hand[1]), hand, handRot);
+    const Vec3 onHilt = hand + handRot.rotate(offHandAlongHilt(weaponAnimProfile(s.weapon).offGrip));
+    const Quat collarbone = turned(r.shoulder[0]);
+    const Vec3 joint = bones[size_t(r.shoulder[0])].offset + collarbone.rotate(bones[size_t(r.upperArm[0])].offset);
+    const float armLength = length(bones[size_t(r.foreArm[0])].offset) + length(bones[size_t(r.hand[0])].offset);
+    const float w = hold * (1.0f - smooth(HILT_OUT_OF_REACH_FROM, HILT_OUT_OF_REACH, length(onHilt - joint) / armLength));
+    if (w <= 0.001f) return;
+    Quat ua, fa, hd;
+    armIK(r, bones, 0, collarbone, onHilt, handRot, ua, fa, hd);
+    turned(r.upperArm[0]) = Quat::slerp(turned(r.upperArm[0]), ua, w);
+    turned(r.foreArm[0]) = Quat::slerp(turned(r.foreArm[0]), fa, w);
+    turned(r.hand[0]) = Quat::slerp(turned(r.hand[0]), hd, w);
+}
+
+ArmPose reachWithArm(size_t side, const Quat& collarbone, Vec3 wrist, const Quat& handTurn) {
+    const HumanoidRig& r = humanoidRig();
+    ArmPose arm;
+    armIK(r, r.skel.bones(), side, collarbone, wrist, handTurn, arm.upper, arm.fore, arm.hand);
+    return arm;
+}
 
 void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, Pose& p, Mat4& root) const {
     const HumanoidRig& r = humanoidRig();
@@ -2201,12 +2274,23 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         if (scopeW > 0.001f) {
             const Quat steady = chestQ.conjugate() * ry(yaw) * rx(-steadyPitch) * rz(roll);
             Quat uaS, faS, hdS;
-            armIK(r, 1, shR, gripBehindScope(r, p, steady, kick), chestQ.conjugate() * targetWorld, uaS, faS, hdS);
+            armIK(r, r.skel.bones(), 1, shR, gripBehindScope(r, p, steady, kick), chestQ.conjugate() * targetWorld, uaS, faS, hdS);
             uaR = Quat::slerp(uaR, uaS, scopeW * rifleOrient);
             faR = Quat::slerp(faR, faS, scopeW * rifleOrient);
         }
         const Quat faWorld = chestQ * shR * uaR * faR;
         hdR = Quat::slerp(hdR, faWorld.conjugate() * targetWorld, rifleOrient);
+    }
+    const float castFree = offHandNotCasting(s);
+    const float guarding = s.weapon == uint8_t(Weapon::GreatKatana) ? smooth(0.55f, 0.95f, drawn) * backOnGuard(s) * (1.0f - skill.weight) * (1.0f - deathW) * (1.0f - dashLegW) * (1.0f - diveW) * castFree : 0.0f;
+    if (guarding > 0.001f) {
+        const SwordGuard guard = swordGuardAt(runK, std::sin(s.time * 1.3f + phase0));
+        const Quat chestQ = p.rotation[size_t(r.pelvis)] * p.rotation[size_t(r.spine)] * p.rotation[size_t(r.chest)];
+        Quat uaS, faS, hdS;
+        armIK(r, r.skel.bones(), 1, shR, guard.hand, Quat::slerp(Quat{}, chestQ.conjugate(), guarding * guarding) * bladeOf(guard), uaS, faS, hdS);
+        uaR = Quat::slerp(uaR, uaS, guarding);
+        faR = Quat::slerp(faR, faS, guarding);
+        hdR = Quat::slerpAsGiven(hdR, onTheSideOf(WRIST_ON_GUARD, hdS * trailingWrist(trailing, 1) * fwd(life.wrist[1])), guarding);
     }
     const bool hasShield = s.offhand == uint8_t(Offhand::TowerShield) || s.offhand == uint8_t(Offhand::RiotShield);
     float shieldTwist = 0.0f;
@@ -2216,24 +2300,22 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     }
     Quat uaL = collarL.conjugate() * rz(u[L_OUT] + id.lOut + drop) * fwd(u[L_FWD] + id.lFwd) * ry(shieldTwist);
     Quat faL = fwd(u[L_ELBOW] + id.lElbow), hdL = trailingWrist(trailing, 0) * fwd(life.wrist[0]) * rz(life.wristSide[0]);
-    const float castFree = s.action == Action::Cast ? 1.0f - bump(0.0f, 0.12f, 0.85f, 1.0f, t) : 1.0f;
     const float skillGrip = s.action == Action::Skill && !skill.rifleGrip ? 0.0f : 1.0f;
     const float readyRifleGrip = wp.rest == WeaponRest::Shouldered ? smooth(0.55f, 0.98f, drawn) * (1.0f - vent) * skillGrip * (1.0f - dashLegW) : 0.0f;
     const float rifleGrip = (d.init ? d.grip : std::max(readyRifleGrip, smooth(0.85f, 1.0f, aim) * (1.0f - vent) * skillGrip)) * castFree * (1.0f - deathW);
     const bool twoGrip = gripsWithBothHands(wp, s.offhand) && wp.rest != WeaponRest::Shouldered;
-    const float twoFree = s.action == Action::Skill ? 1.0f - std::clamp(skill.weight * skill.offhandFree, 0.0f, 1.0f) : 1.0f;
-    const float gripW = std::max(twoGrip ? smooth(0.72f, 0.98f, drawn) * castFree * twoFree * (1.0f - deathW) : 0.0f, rifleGrip);
+    const float gripW = std::max(twoGrip ? holdOfBothHands(s) * (1.0f - deathW) : 0.0f, rifleGrip);
     if (gripW > 0.001f) {
         Vec3 hand;
         Quat handRot;
-        rightHand(r, shR, uaR, faR, hdR, hand, handRot);
+        rightHand(r, r.skel.bones(), shR, uaR, faR, hdR, hand, handRot);
         Quat ua, fa, hd;
         const float offGrip = lerpf(twoGrip ? wp.offGrip : RIFLE_PROFILE.offGrip, RIFLE_PROFILE.offGrip, aim);
         const float rifleHand = twoGrip ? std::min(1.0f, rifleGrip) : (rifleGrip > 0 ? 1.0f : 0.0f);
-        if (rifleHand < 1.0f) armIK(r, 0, shL, hand + handRot.rotate(Vec3{0, 0, offGrip} + gripInPalm(1) - gripInPalm(0)), handRot, ua, fa, hd);
+        if (rifleHand < 1.0f) armIK(r, r.skel.bones(), 0, shL, hand + handRot.rotate(offHandAlongHilt(offGrip)), handRot, ua, fa, hd);
         if (rifleHand > 0.0f) {
             Quat uaR2, faR2, hdR2;
-            armIK(r, 0, shL, hand + handRot.rotate(Vec3{0, 0, offGrip} + WRIST_UNDER_FORE_END), handRot * PALM_UNDER_FORE_END, uaR2, faR2, hdR2);
+            armIK(r, r.skel.bones(), 0, shL, hand + handRot.rotate(Vec3{0, 0, offGrip} + WRIST_UNDER_FORE_END), handRot * PALM_UNDER_FORE_END, uaR2, faR2, hdR2);
             if (rifleHand >= 1.0f) ua = uaR2, fa = faR2, hd = hdR2;
             else hd = Quat::slerp(hd, hdR2, rifleHand);
         }
@@ -2257,7 +2339,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
                                             {r.hand[side], clip.body->rotation[size_t(r.hand[side])] * trailingWrist(trailing, side) * fwd(life.wrist[side])}};
         for (const auto& [bone, target] : arm) {
             const Quat driven = p.rotation[size_t(bone)];
-            p.rotation[size_t(bone)] = bone == r.upperArm[side] ? armWithClip(driven, target, w) : withClip(driven, target, w);
+            const float followsClip = bone == r.hand[0] && twoGrip ? w * (1.0f - gripW) : w;
+            p.rotation[size_t(bone)] = bone == r.upperArm[side] ? armWithClip(driven, target, w) : withClip(driven, target, followsClip);
         }
     }
     applyHitClip(s, p);

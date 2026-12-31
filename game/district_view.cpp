@@ -187,13 +187,16 @@ void Game::tendTownMood() {
     mood.gathering = phase.gathering;
     if (sim_->colossusFights()) mood.front = sim_->colossusMarches() ? sim_->colossus().at : sim_->colossalField(), mood.soldiers = allyCatalog().of(map_.id) ? 0 : SOLDIERS_IN_BATTLE;
     mood.residents = std::min(1.0f, phase.townsfolk);
+    mood.troubled = sim_->troubledPlaces();
     npcs_->setMood(mood);
     std::vector<int> lost;
     const DistrictStatus& status = districts_->status(map_.id);
     for (size_t i = 0; i < sectors_.buildings().size(); ++i)
         if (sectors_.buildings()[i] >= 0 && status.structures[i].standingShare() < 1) lost.push_back(sectors_.buildings()[i]);
     npcs_->closeBuildings(std::move(lost));
-    const float share = map_.info().townsfolk * phase.townsfolk * float(opts_.npcs) / float(NPC_DEFAULT_COUNT);
+    const Vec3 hero = sim_->player().anim.pos;
+    const float outside = phase.townsfolk < 1 ? npcs_->residentsAt({hero.x, hero.z}) : phase.townsfolk;
+    const float share = map_.info().townsfolk * outside * float(opts_.npcs) / float(NPC_DEFAULT_COUNT);
     npcs_->bubbleTarget = std::max(1, int(std::lround(float(NPC_BUBBLE_TARGET) * share)));
     npcs_->bubbleNearTarget = std::max(1, int(std::lround(float(NPC_BUBBLE_NEAR_TARGET) * share)));
 }

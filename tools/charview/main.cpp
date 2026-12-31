@@ -281,6 +281,7 @@ std::vector<std::vector<Mat4>> motionFrames(const game::Appearance& look, const 
         Mat4 root;
         game::HumanoidAnimator().evaluate(s, game::Ground{}, pose, root);
         pose.rotation.resize(skel.size());
+        game::keepBothHandsOnHilt(skel, s, pose);
         frames.emplace_back();
         computeWorld(skel, pose, Mat4{}, frames.back());
     }

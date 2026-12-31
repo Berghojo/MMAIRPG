@@ -239,8 +239,11 @@ public:
         mm::Vec2 front;
         int soldiers = 0;
         float residents = 1;
+        std::vector<mm::Vec2> troubled;  // `residents` counts around these places only; none = everywhere
     };
     void setMood(const TownMood& mood) { mood_ = mood; }
+    /** Share of the townsfolk who dare to go out at a place. */
+    float residentsAt(mm::Vec2 at) const;
     void closeBuildings(std::vector<int> buildings);
     static constexpr float REPAIR_SECONDS = 9.0f;
     /** What waits for repair; handy townsfolk nearby take one site each, scold and hammer until it stands again. */
