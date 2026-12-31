@@ -116,6 +116,7 @@ struct CharacterState {
     float actionTime = 0;   // seconds since the action started
     bool airborne = false;  // jumping or falling (feet off the ground, no foot IK)
     float vertVel = 0;      // vertical m/s while airborne (+ = up)
+    float aimDown = 0;      // SIM -> ANIM: radians weapon and gaze point down at an enemy below the flying hero
     bool boosting = false;  // SIM -> ANIM: steam boost flight (airborne with the jet burning)
     bool diving = false;    // SIM -> ANIM: skydive after an air drop, belly to the ground until the jet ignites
     float wings = 0;

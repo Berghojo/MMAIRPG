@@ -91,8 +91,10 @@ mm::Element zoneElement(const AbilityZone& zone);
 float zoneReach(const AbilityZone& zone);
 
 /** A blade wave in flight: a crescent leading, two fainter echoes behind it, thinning out over the last metres. */
-void appendBladeWave(const SkillDef& def, mm::Vec3 pos, float yaw, float width, float tilt, float metresLeft, std::vector<mm::EffectShape>& out);
-void appendProjectileEffect(const SkillDef& def, int generation, mm::Vec3 pos, float yaw, std::vector<mm::EffectShape>& out, float thick = 1);
+void appendBladeWave(const SkillDef& def, mm::Vec3 pos, float yaw, float width, float tilt, float metresLeft, std::vector<mm::EffectShape>& out, float climb = 0);
+/** What points up on a picture that flies along `forward`. */
+mm::Vec3 aboveTheWay(mm::Vec3 forward);
+void appendProjectileEffect(const SkillDef& def, int generation, mm::Vec3 pos, float yaw, std::vector<mm::EffectShape>& out, float thick = 1, float climb = 0);
 
 /** Debug view: planned path of every movement stage, reach and cones, evasive window, markers and evolved radii of a running ability. */
 void appendAbilityDebug(const Actor& a, std::vector<mm::EffectShape>& out);

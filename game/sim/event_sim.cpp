@@ -112,6 +112,7 @@ WorldPhase WorldSim::worldPhase() const {
 
 void WorldSim::clearEvents() {
     worldEvents_.clear();
+    traces_.clear();
     outfitState_.reset();
     siteRestUntil_.clear();
     eventRestUntil_.clear();
@@ -762,6 +763,7 @@ void WorldSim::settleEvent(const WorldEvent& e, EventOutcome outcome) {
     if (district() && outcome == EventOutcome::Success) districts_->changeReadiness(map_->id, 1);
     else if (district() && outcome != EventOutcome::Partial && e.begun()) districts_->changeReadiness(map_->id, -1);
     const EventDef& def = eventDefs_->events[size_t(e.def)];
+    leaveTrace(e, outcome);
     const size_t index = size_t(e.def);
     if (def.cooldown > 0) {
         if (eventRestUntil_.size() <= index) eventRestUntil_.resize(index + 1, 0.0f);
@@ -884,6 +886,7 @@ void WorldSim::updateEvents(float dt) {
         if (e.def >= 0) overrun(e);
     }
     std::erase_if(worldEvents_, [](const WorldEvent& e) { return e.def < 0; });
+    updateTraces(dt);
     const bool fighting = std::any_of(worldEvents_.begin(), worldEvents_.end(), [](const WorldEvent& e) { return e.engaged; });
     outfitState_.update(dt, fighting, phaseTimings(civilCatalog()));
 }

@@ -1,4 +1,5 @@
 #include "game/content/district_defs.hpp"
+#include "game/content/event_traces.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -563,6 +564,8 @@ Consequence readConsequence(const JsonReader& r) {
     r.flag("reform", c.reform);
     c.guard = readNames(r, "guard");
     c.text = r.text("text");
+    c.trace = r.text("trace");
+    if (TraceKind kind = TraceKind::None; !c.trace.empty() && !parseTraceKind(c.trace, kind)) r.complain("unbekannte Spur '" + c.trace + "'");
     return c;
 }
 

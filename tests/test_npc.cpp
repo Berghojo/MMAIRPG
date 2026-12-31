@@ -1043,3 +1043,44 @@ TEST("Stadtleben: der Titan leert nur die Strassen um sich herum") {
     CHECK(near < 40);
     CHECK(afar > 60);
 }
+
+TEST("Besatzung: Bewohner muessen arbeiten, ducken sich vor Aufsehern und jubeln, wenn sie frei sind") {
+    Town town(9);
+    for (int i = 0; i < 8; ++i) town.npcs->spawn(NpcRole::Worker, town.spawn + Vec2{float(i % 4) * 3, 6.0f + float(i / 4) * 3}, 12);
+    const game::LabourPost post{1, town.spawn, 1.6f, false};
+    town.npcs->setLabour({post});
+    town.step(12, 60 * 25);
+    CHECK_EQ(town.npcs->toilersAtWork(), game::NpcSim::TOILERS_PER_POST);
+    auto toilers = [&](game::NpcPosture posture) {
+        return std::count_if(town.npcs->npcs().begin(), town.npcs->npcs().end(), [&](const game::Npc& n) { return n.activity == NpcActivity::Toil && n.posture == posture; });
+    };
+    CHECK_EQ(toilers(game::NpcPosture::Cower), 0);
+    const int overseer = town.addDraugr(town.spawn + Vec2{0, 2.6f});
+    for (int tick = 0; tick < 60; ++tick) {
+        town.world->find(overseer)->enemy.garrison = 1;
+        town.world->find(overseer)->enemy.mode = game::EnemyMode::Calm;
+        town.world->find(overseer)->anim.pos = {town.spawn.x, 0, town.spawn.y + 2.6f};
+        town.npcs->update(1.0f / 60, 12, town.world.get());
+    }
+    CHECK_EQ(toilers(game::NpcPosture::Cower), game::NpcSim::TOILERS_PER_POST);
+    town.world->removeActor(overseer);
+    game::LabourPost freed = post;
+    freed.freed = true;
+    town.npcs->setLabour({freed});
+    town.npcs->update(1.0f / 60, 12, nullptr);
+    CHECK_EQ(toilers(game::NpcPosture::Wave), game::NpcSim::TOILERS_PER_POST);
+    town.npcs->setLabour({});
+    town.step(12, 60 * 10);
+    CHECK_EQ(town.npcs->toilersAtWork(), 0);
+}
+
+TEST("Besatzung: vor friedlichen Besatzern flieht niemand") {
+    Town town(9);
+    const int walker = town.npcs->spawn(NpcRole::Worker, town.spawn, 12);
+    const int overseer = town.addDraugr(town.spawn + Vec2{0, 3});
+    for (int tick = 0; tick < 120; ++tick) {
+        town.world->find(overseer)->enemy.garrison = 1;
+        town.npcs->update(1.0f / 60, 12, town.world.get());
+        CHECK(town.npcs->find(walker)->activity != NpcActivity::Flee);
+    }
+}

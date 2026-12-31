@@ -1,0 +1,31 @@
+{
+  "fest": {"element": "heilig", "haupt": [1.0, 0.78, 0.42], "glut": [1.0, 0.62, 0.25], "rauch": [0.6, 0.55, 0.5], "ding": "festplatz", "leute": "festplatz", "licht": [2.6, 1.7, 0.8]},
+  "instandgesetzt": {"element": "dampf", "haupt": [0.85, 0.92, 1.0], "glut": [1.0, 0.72, 0.35], "rauch": [0.72, 0.74, 0.76], "bleibt": true, "licht": [2.2, 1.5, 0.75],
+    "schichten": [{"form": "rauch", "ort": "mitte", "groesse": [0.1, 0.32], "hub": 1.7, "steigt": 1.5, "takt": 2.6, "deckung": 0.35}]},
+  "gesichert": {"element": "heilig", "haupt": [1.0, 0.8, 0.45], "glut": [1.0, 0.7, 0.3], "rauch": [0.6, 0.6, 0.6], "ding": "barrikade", "leute": "wache", "licht": [2.4, 1.6, 0.8]},
+  "feuer": {"element": "feuer", "haupt": [1.0, 0.45, 0.12], "glut": [1.0, 0.7, 0.25], "rauch": [0.16, 0.14, 0.13], "licht": [5.0, 2.1, 0.6], "funken": 9,
+    "schichten": [
+      {"form": "glutboden", "ort": "mitte", "groesse": 0.95},
+      {"form": "flamme", "ort": "flaeche", "anzahl": 7, "weite": 0.75, "groesse": [0.24, 0.34], "hoehe": [1.1, 1.9], "takt": 1.1, "deckung": 0.95},
+      {"form": "rauch", "ort": "flaeche", "anzahl": 5, "weite": 0.45, "groesse": [0.3, 0.95], "hub": 1.4, "steigt": 4.2, "takt": 3.4, "treibt": 0.2, "deckung": 0.5, "farbe": "rauch", "hitze": 0.35}]},
+  "dampf": {"element": "dampf", "haupt": [0.85, 0.9, 0.95], "glut": [1.0, 0.8, 0.5], "rauch": [0.8, 0.82, 0.84], "ding": "leitung",
+    "schichten": [
+      {"form": "riss", "ort": "mitte", "groesse": 0.8, "deckung": 0.8},
+      {"form": "rauch", "ort": "kreis", "anzahl": 4, "weite": 0.25, "groesse": [0.12, 0.7], "hub": 0.2, "steigt": 3.4, "takt": 1.2, "treibt": 0.25, "deckung": 0.6}]},
+  "sporen": {"element": "natur", "haupt": [0.55, 0.9, 0.3], "glut": [0.75, 1.0, 0.45], "rauch": [0.3, 0.42, 0.16], "ding": "wurzeln",
+    "schichten": [
+      {"form": "rauch", "ort": "flaeche", "anzahl": 7, "weite": 0.85, "groesse": [0.35, 0.65], "hub": 0.1, "steigt": 0.5, "takt": 4.5, "treibt": 0.12, "deckung": 0.4}]},
+  "fluch": {"element": "schatten", "haupt": [0.6, 0.35, 0.95], "glut": [0.85, 0.5, 1.0], "rauch": [0.16, 0.1, 0.22], "licht": [1.2, 0.6, 2.2],
+    "schichten": [
+      {"form": "siegel", "ort": "mitte", "groesse": 0.95, "deckung": 0.55, "windungen": 0},
+      {"form": "rauch", "ort": "kreis", "anzahl": 6, "weite": 0.75, "groesse": [0.25, 0.5], "steigt": 0.8, "takt": 3.6, "treibt": -0.3, "deckung": 0.5}]},
+  "zeitriss": {"element": "technik", "haupt": [0.4, 0.8, 1.0], "glut": [0.75, 0.95, 1.0], "rauch": [0.35, 0.5, 0.6], "licht": [0.8, 1.8, 2.6],
+    "schichten": [
+      {"form": "riss", "ort": "mitte", "groesse": 0.9, "deckung": 0.9},
+      {"form": "band", "ort": "mitte", "groesse": [0.9, 0.35], "hoehe": 0.1, "hub": 0.4, "steigt": 1.6, "takt": 3.0, "deckung": 0.5},
+      {"form": "blitz", "ort": "kreis", "anzahl": 3, "weite": 0.6, "groesse": 0.05, "hoehe": [0.6, 1.4], "takt": 1.3, "deckung": 0.7}]},
+  "lager": {"element": "feuer", "haupt": [1.0, 0.5, 0.2], "glut": [1.0, 0.7, 0.3], "rauch": [0.2, 0.18, 0.16], "ding": "bande", "licht": [3.0, 1.4, 0.5],
+    "schichten": [{"form": "rauch", "ort": "mitte", "groesse": [0.08, 0.3], "hub": 1.0, "steigt": 5.0, "takt": 4.0, "deckung": 0.4, "hitze": 0.2}]},
+  "truemmer": {"element": "beben", "haupt": [0.7, 0.62, 0.5], "glut": [0.9, 0.7, 0.45], "rauch": [0.45, 0.4, 0.34], "ding": "truemmer",
+    "schichten": [{"form": "rauch", "ort": "flaeche", "anzahl": 3, "weite": 0.15, "groesse": [0.05, 0.16], "steigt": 0.7, "takt": 6.0, "farbe": "staub", "deckung": 0.3}]}
+}

@@ -188,7 +188,15 @@ void Game::tendTownMood() {
     if (sim_->colossusFights()) mood.front = sim_->colossusMarches() ? sim_->colossus().at : sim_->colossalField(), mood.soldiers = allyCatalog().of(map_.id) ? 0 : SOLDIERS_IN_BATTLE;
     mood.residents = std::min(1.0f, phase.townsfolk);
     mood.troubled = sim_->troubledPlaces();
+    for (const EventTrace& trace : sim_->eventTraces()) {
+        if (trace.kind == TraceKind::Feast) mood.feasts.push_back(trace.at);
+        else if (traceHarms(trace.kind) && trace.kind != TraceKind::Camp && trace.kind != TraceKind::Wreck) mood.hazards.insert(mood.hazards.end(), trace.spots.begin(), trace.spots.end());
+    }
     npcs_->setMood(mood);
+    std::vector<LabourPost> labour;
+    for (const EventTrace& trace : sim_->eventTraces())
+        for (size_t k = 0; k < trace.posts.size() && (trace.freed || !trace.actors.empty()); ++k) labour.push_back({trace.id * 8 + int(k), trace.posts[k], 1.6f, trace.freed});
+    npcs_->setLabour(labour);
     std::vector<int> lost;
     const DistrictStatus& status = districts_->status(map_.id);
     for (size_t i = 0; i < sectors_.buildings().size(); ++i)

@@ -72,6 +72,7 @@ TitanLook loadFoeLook(const std::string& directory, const std::string& faction, 
 /** Any ability without a picture of its own falls back to the one of its shape. */
 constexpr const char* FOE_STRIKES[] = {"kreis", "ring", "kegel"};
 StrikeSparks readStrikeSparks(const JsonReader& r);
+void readLayerTones(const JsonReader& r, TitanLook& look);
 bool readEffectLayers(const mm::JsonVal* list, mm::Element element, const std::string& where, std::vector<EffectLayer>& out, std::vector<std::string>& problems);
 
 struct StrikeArea {

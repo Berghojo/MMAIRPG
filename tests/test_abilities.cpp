@@ -4289,3 +4289,53 @@ TEST("Schuetze: beim Aufladen des Aetherpulses bleiben die Beine frei zum Gehen"
     CHECK_NEAR(game::skillPose(pulse.id, pulse.charge.at, 1.0f).legOverride, 0, 1e-4);
     CHECK(game::skillPose(pulse.id, (pulse.motion.start + pulse.motion.end) * 0.5f, 1.0f).legOverride > 0.9f);
 }
+
+namespace {
+/** A hero in the air with one enemy far below, behind and beside the crosshair. */
+void liftAbove(AbilityWorld& w, float height, float ahead) {
+    w.sim->setCriticalHits(false);
+    w.bringFoe(ahead);
+    w.player().ability = {};
+    w.player().anim.pos.y += height;
+    w.player().anim.airborne = true;
+    w.player().anim.vertVel = 0;
+}
+}  // namespace
+
+TEST("Luftkampf: der Grundangriff jeder Klasse trifft einen Gegner weit unter dem Helden, auch senkrecht darunter und hinter dem Fadenkreuz") {
+    for (int c = 0; c < int(ClassId::Count); ++c)
+        for (const float ahead : {0.4f, 5.0f, -5.0f}) {
+            AbilityWorld w{ClassId(c)};
+            liftAbove(w, 11.0f, ahead);
+            game::PlayerInput attack;
+            attack.attack = true, attack.jumpHeld = true;
+            attack.aim = AHEAD;
+            w.run(1.2f, attack, TICK, [&] { w.holdFoe(); });
+            if (healthLost(w) <= 0) std::printf("        Klasse %d trifft nicht bei %.1f m, Hoehe %.1f, Ziel %d\n", c, double(ahead), double(w.player().anim.pos.y - w.start.y), w.player().aimTarget);
+            CHECK(healthLost(w) > 0);
+        }
+}
+
+TEST("Luftkampf: Faehigkeiten mit Ziel treffen den Gegner elf Meter unter dem Helden") {
+    forEachAbility([&](ClassId cls, int slot, const SkillDef& sk) {
+        if (sk.damage <= 0 || sk.guardTime > 0 || sk.targeting != game::Targeting::SoftEnemy) return;
+        AbilityWorld w(cls);
+        liftAbove(w, 11.0f, 3.0f);
+        const game::Actor* below = w.sim->aimAssist(w.player(), AHEAD, sk.range, false);
+        CHECK(below && below->id == w.enemy);
+        CHECK(w.sim->useSkill(w.player(), slot, w.enemy));
+        w.run(sk.length + 2.0f, {}, TICK, [&] { w.holdFoe(); });
+        if (healthLost(w) <= 0) std::printf("        %s trifft nicht nach unten\n", sk.key);
+        CHECK(healthLost(w) > 0);
+    });
+}
+
+TEST("Luftkampf: ein Schuss ohne Ziel fliegt dorthin, wohin der fliegende Held blickt") {
+    AbilityWorld w(ClassId::Schuetze);
+    liftAbove(w, 8.0f, -30.0f);
+    game::PlayerInput attack;
+    attack.attack = true, attack.jumpHeld = true, attack.aim = AHEAD, attack.aimRise = -1.0f;
+    w.run(0.25f, attack);
+    CHECK(!w.sim->projectiles().empty());
+    for (const auto& shot : w.sim->projectiles()) CHECK_NEAR(shot.climb, -1.0f, 1e-3f);
+}

@@ -240,6 +240,20 @@ void Renderer::applyRuins(Shader& shader) const {
     shader.setVec4Array("u_ruinTurn", &turn[0].x, count);
 }
 
+void Renderer::applyHeldGround(Shader& shader) const {
+    const int count = std::min(int(heldGrounds.size()), MAX_HELD_GROUNDS);
+    shader.setInt("u_heldCount", count);
+    if (count == 0) return;
+    std::array<Vec4, MAX_HELD_GROUNDS> area, tone;
+    for (int i = 0; i < count; ++i) {
+        const HeldGround& held = heldGrounds[size_t(i)];
+        area[size_t(i)] = {held.at.x, held.at.y, held.radius, held.share};
+        tone[size_t(i)] = {held.tone.x, held.tone.y, held.tone.z, float(held.motif)};
+    }
+    shader.setVec4Array("u_heldArea", &area[0].x, count);
+    shader.setVec4Array("u_heldTone", &tone[0].x, count);
+}
+
 void Renderer::drawPbrShadow(const PbrList& list, const float* lightViewProj) {
     if (list.commands.empty()) return;
     bindPbrInstances(list);
@@ -341,6 +355,7 @@ void Renderer::drawPbrMain(const Camera& cam, int hasPrevBones, const FrameState
     pbrMain_->use();
     setBounceUniforms(*pbrMain_, f.lampLevel);
     applyRuins(*pbrMain_);
+    applyHeldGround(*pbrMain_);
     if (!settings.occlusion || list.instances.size() < FEWEST_CULLED_INSTANCES) {
         occludersKnown_ = false;
         useMain();

@@ -34,8 +34,9 @@ struct Consequence {
     float progress = 0, pressure = 0, raze = 0, stagger = 0;
     bool reform = false;
     std::string text;
+    std::string trace;  // what an event leaves behind instead of what follows from its theme and task
 
-    bool empty() const { return flags.empty() && guard.empty() && repair.empty() && damage.empty() && progress == 0 && pressure == 0 && raze == 0 && stagger == 0 && !reform && text.empty(); }
+    bool empty() const { return trace.empty() && flags.empty() && guard.empty() && repair.empty() && damage.empty() && progress == 0 && pressure == 0 && raze == 0 && stagger == 0 && !reform && text.empty(); }
 };
 
 struct DistrictNeed {

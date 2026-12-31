@@ -12,6 +12,7 @@
 #include "engine/render/vegetation.hpp"
 #include "game/content/enemy_defs.hpp"
 #include "game/content/event_defs.hpp"
+#include "game/content/event_traces.hpp"
 #include "game/sim/open_way.hpp"
 #include "game/sim/ally_roster.hpp"
 #include "game/sim/outfit_phase.hpp"
@@ -359,6 +360,7 @@ constexpr float STEAM_BOOST_MIN = 12.0f;
  *  attack can start (one pressed during the burst swings as the dash ends). */
 // Fallen enemies lie for CORPSE_TIME seconds and are then removed; the client sinks them into the ground (and lets
 // steam off them) over the last CORPSE_SINK seconds, so they never pop out of sight.
+constexpr float GRAVITY = 22.0f;
 constexpr float ACTOR_RADIUS = 0.38f;
 constexpr float CORPSE_TIME = 14.0f;
 constexpr float CORPSE_SINK = 3.0f;
@@ -527,11 +529,13 @@ struct EnemyState {
     float presenting = 0;
     bool presented = false;
     bool trial = false;  // belongs to the test arena
+    int garrison = 0;    // the trace whose ground it occupies: attacks nobody until somebody attacks it
 
     bool lesser() const { return mass < 1; }
     float health() const { return lesser() ? LESSER_HEALTH : 1.0f; }
     float damage() const { return lesser() ? LESSER_DAMAGE : 1.0f; }
     bool active() const { return def >= 0; }
+    bool peaceful() const { return garrison != 0 && mode == EnemyMode::Calm; }
     bool hidden() const { return mode == EnemyMode::Hidden; }
 };
 
@@ -643,6 +647,20 @@ struct EventHandle {
     HandWork kind = HandWork::Turn;
     size_t item = 0;
     mm::Vec2 at;
+};
+
+/** What an event has left behind: a place that harms, helps or is held by enemies until its time is over. */
+struct EventTrace {
+    int id = 0, def = -1;
+    int faction = -1;  // who has taken the place, -1 = nobody
+    TraceKind kind = TraceKind::None;
+    mm::Vec2 at;
+    float age = 0, life = 0, sinceTick = 0;
+    std::vector<mm::Vec2> spots;
+    std::vector<mm::Vec2> posts;  // where the occupiers make people work
+    std::vector<int> actors;
+    bool manned = false, freed = false;
+    bool held() const { return faction >= 0 && !freed; }
 };
 
 struct WorldEvent {
@@ -833,7 +851,8 @@ struct Actor {
     // class basic attack (party members): rifle heat and aim
     int heat = 0;                 // Rifle: shots since the last vent
     bool shotFired = false;       // Rifle: this step's shot is out
-    int aimTarget = 0;            // Rifle: who the current shot aims at (0 = straight ahead)
+    int aimTarget = 0;            // who the current shot or blow aims at (0 = straight ahead)
+    float swoopTime = 0;          // seconds the hero has been diving onto an enemy with a blow in the hand, 0 = not
     float rad = 0;
     int encounter = -1;
     int colossal = NOT_COLOSSAL;
@@ -1224,6 +1243,7 @@ public:
     /** The body the aim assist settles on along `aim` within `range`: enemies (or hurt party members) close to the
      * crosshair line, a cone that widens with distance and never exceeds AIM_ASSIST_MAX_ANGLE; nullptr when none. */
     const Actor* aimAssist(const Actor& p, mm::Vec2 aim, float range, bool allies) const;
+    const Actor* preyBelow(const Actor& p, mm::Vec2 aim, float range) const;
     void aimShot(Actor& p, const PlayerInput& in, const BasicAttack& ba);
     /** Who a skill turns to: the intent's target when it fits the skill (lock-on, a bot's pick), else the aim assist. */
     int skillAimTarget(const Actor& p, const PlayerInput& in, const SkillDef& sk) const;
@@ -1232,6 +1252,8 @@ public:
     const EventCatalog* eventDefs() const { return eventDefs_; }
     const std::vector<WorldEvent>& worldEvents() const { return worldEvents_; }
     int startEvent(int def, int site);
+    const std::vector<EventTrace>& eventTraces() const { return traces_; }
+    void layTrace(int def, TraceKind kind, mm::Vec2 at);
     float eventProgress(const WorldEvent& e) const { return stageShare(e); }
     float eventAmount(const WorldEvent& e) const { return stageAmount(e); }
     float eventTimeLimit(const WorldEvent& e) const { return stageTimeLimit(e); }
@@ -1979,6 +2001,22 @@ private:
     mm::Vec2 raidGoal(const WorldEvent& e, int member) const;
     mm::Vec2 raidCourse(Actor& a, float dt);
     void raidObjective(Actor& a, const EnemyDef& def, float dt);
+    void leaveTrace(const WorldEvent& e, EventOutcome outcome);
+    std::vector<mm::Vec2> traceSpots(mm::Vec2 at) const;
+    std::vector<int> occupantsOf(int def) const;
+    std::vector<mm::Vec2> labourPosts(mm::Vec2 at) const;
+    void occupy(EventTrace& trace);
+    void overseeLabour(Actor& a, const EnemyDef& def, float dt);
+    int occupierOf(int def) const;
+    void freePlace(EventTrace& trace);
+    std::string newsOf(const EventTrace& trace) const;
+    bool keptClear(mm::Vec2 at) const;
+    void blessHeroes(const EventTrace& trace, float dt);
+    void plagueWalkers(const EventTrace& trace);
+    void manCamp(EventTrace& trace);
+    void dismissCamp(EventTrace& trace);
+    bool holdsCamp(EventTrace& trace);
+    void updateTraces(float dt);
     std::vector<int> warbandOf(const EventWave& wave, int raiders, int waveNumber) const;
     void updateEnemyWorld(float dt);
     // ally_sim.cpp
@@ -2105,6 +2143,12 @@ private:
     float burnSteam(Actor& p, const PlayerInput& in, float dt);
     float roomAbove(const Actor& a, float floor) const;
     void settleInAir(Actor& p, float fromY, float boostAccel, float dt);
+    bool canSee(const Actor& from, const Actor& to) const;
+    const Actor* airborneMark(const Actor& a) const;
+    void lookDown(Actor& a, float dt);
+    bool swoop(Actor& a, float reachDown, float dt);
+    bool swoopWithAbility(Actor& a, float dt);
+    float climbOfView(const Actor& a) const;
     int helpersNear(const Actor& a, int def, float radius) const;
     void tendBarrier(Actor& a, const EnemyDef& def, float dt);
     float enemyDamageTaken(Actor& target, mm::Vec2 from);
@@ -2145,6 +2189,8 @@ private:
     int nextGroup_ = 1;
     const EventCatalog* eventDefs_ = nullptr;
     std::vector<WorldEvent> worldEvents_;
+    std::vector<EventTrace> traces_;
+    int nextTrace_ = 1;
     HordeTrial trial_;
     FightRules fightRules_;
     float sinceWindup_ = 1e3f;

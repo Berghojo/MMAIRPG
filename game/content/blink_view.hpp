@@ -30,12 +30,13 @@ inline BlinkSpan blinkSpan(const SkillDef& def) {
 /** The camera stays where a dance of blinks began and steps back to show it, then glides to where the last blink ended. */
 class BlinkView {
 public:
-    static constexpr float STEPS_BACK = 4.5f, GLIDE_SECONDS = 0.6f, GLIDE_RATE = 6.0f;
+    static constexpr float STEPS_BACK = 4.5f, GLIDE_SECONDS = 0.6f, GLIDE_RATE = 6.0f, FARTHEST_STAGE = 40.0f;
 
     mm::Vec3 focus(const SkillDef* running, float time, mm::Vec3 hero, float dt) {
         const bool dancing = running && blinkSpan(*running).holds(time);
         if (dancing) glide_ = GLIDE_SECONDS;
-        else glide_ = std::max(0.0f, glide_ - dt), stage_ = hero;
+        else glide_ = std::max(0.0f, glide_ - dt);
+        if (!dancing || length(stage_ - hero) > FARTHEST_STAGE) stage_ = hero;
         holding_ = dancing;
         return stage_;
     }

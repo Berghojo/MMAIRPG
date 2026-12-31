@@ -505,6 +505,56 @@ void weatherTown(inout vec3 albedo, inout float rough, vec3 N, float metal, floa
     rough = mix(rough, rough * 0.72, polished * (1.0 - mud) * street * near);
   }
 }
+const int MAX_HELD = 8;
+uniform int u_heldCount;
+uniform vec4 u_heldArea[MAX_HELD];
+uniform vec4 u_heldTone[MAX_HELD];
+const float PAINTED_UP_TO = 6.4, BAND_FROM = 2.9, BAND_TO = 4.1;
+/** How far a house has been taken over by an enemy faction; their paint spreads outwards with a torn edge. */
+float heldBy(vec3 p, out int slot) {
+  slot = -1;
+  float most = 0.0;
+  for (int i = 0; i < u_heldCount; ++i) {
+    float reach = u_heldArea[i].z * u_heldArea[i].w, away = length(p.xz - u_heldArea[i].xy);
+    if (away > reach + 1.0) continue;
+    float share = 1.0 - smoothstep(reach - 7.0, reach, away + 5.0 * gasNoise(p.xz * 0.31 + p.y * 0.23));
+    if (share > most) most = share, slot = i;
+  }
+  return most;
+}
+float bandMotif(int motif, float along, float up) {
+  along *= 0.55;
+  if (motif == 0) return step(0.5, fract(along * 1.1 + up * 1.2));
+  if (motif == 1) return smoothstep(0.35, 0.10, abs(up - 0.5 - 0.32 * sin(along * 5.0)));
+  if (motif == 2) { vec2 eye = vec2(fract(along * 0.7) - 0.5, up - 0.5); return step(abs(eye.y), 0.36 - 1.7 * eye.x * eye.x) * (1.0 - step(length(eye * vec2(1.4, 1.0)), 0.16)); }
+  if (motif == 3) return step(fract(along * 2.4), mix(0.16, 0.34, step(3.5, mod(floor(along * 2.4), 4.0)))) * step(up, 0.86);
+  if (motif == 4) { float lean = abs(fract(along * 1.3) - 0.5); return step(abs(up - 0.45 - lean), 0.13); }
+  return step(0.30, abs(up - 0.5));
+}
+void takenOver(inout vec3 albedo, inout float rough, inout vec3 glow, vec3 N, float metal, float height, float share, vec4 tone) {
+  float wall = (1.0 - smoothstep(0.55, 0.85, abs(N.y))) * (1.0 - 0.75 * metal) * share;
+  int motif = int(tone.w + 0.5);
+  if (wall <= 0.0) return;
+  float along = dot(v_world.xz, normalize(vec2(-N.z, N.x) + 1e-5)), level = dot(albedo, LUMINANCE);
+  float brushed = gasNoise(vec2(along * 1.9, v_world.y * 0.35)), blotch = gasNoise(vec2(along * 0.45, v_world.y * 0.5) + 7.0);
+  float painted = 1.0 - smoothstep(-0.25, 0.25, height - PAINTED_UP_TO - 1.8 * brushed + 1.2);
+  float covering = mix(0.55, 0.92 - 0.30 * smoothstep(0.58, 0.80, blotch), painted);
+  vec3 paint = tone.rgb * (0.22 + 1.15 * level);
+  if (motif == 4) paint = mix(paint, vec3(0.10, 0.17, 0.06) * (0.6 + 1.6 * brushed), smoothstep(0.40, 0.65, blotch));
+  albedo = mix(albedo, paint, covering * wall);
+  float up = (height - BAND_FROM) / (BAND_TO - BAND_FROM);
+  if (up > 0.0 && up < 1.0) {
+    float worn = smoothstep(0.80, 0.60, brushed);
+    vec3 mark = motif == 1 ? vec3(0.95, 0.38, 0.08) : motif == 2 ? vec3(0.40, 0.85, 0.95) : vec3(0.82, 0.77, 0.64);
+    albedo = mix(albedo, mark * (0.35 + level), bandMotif(motif, along, up) * worn * 0.85 * wall);
+  }
+  if (motif == 1) {
+    float vein = abs(gasNoise(vec2(along * 1.3, v_world.y * 1.1)) - gasNoise(vec2(along * 2.6 + 4.0, v_world.y * 2.3)) * 0.4 - 0.32);
+    float crack = (1.0 - smoothstep(0.004, 0.028, vein)) * smoothstep(5.5, 1.0, height);
+    glow += vec3(1.0, 0.30, 0.05) * (crack * wall * (0.55 + 0.25 * sin(u_time * 1.7 + along)));
+  }
+  rough = mix(rough, 0.86, 0.5 * wall);
+}
 const vec3 LUSH = vec3(0.70, 0.86, 0.68), PARCHED = vec3(1.24, 1.10, 0.82);
 const float BUMP_REACH = 110.0, BUMP_STEP = 0.18;
 float clodHeight(vec2 at) { return gasNoise(at * 0.75) * 0.60 + gasNoise(at * 2.3 + 5.1) * 0.27 + gasNoise(at * 6.1 + 2.7) * 0.13; }
@@ -617,6 +667,9 @@ void main() {
 
   vec3 emissive = mat.emissiveCutoff.rgb;
   if ((mat.flags & 2u) != 0u) emissive *= texture(u_pbrEmissive, v_uv).rgb;
+  int heldSlot = -1;
+  float heldShare = u_heldCount > 0 && paintedTown && inst.meta.x <= -2 && mat.alphaMode != 2u && mat.shadingModel == 0u ? heldBy(v_world, heldSlot) : 0.0;
+  if (heldShare > 0.0) takenOver(albedo, rough, emissive, N, metal, bounce.height, heldShare, u_heldTone[heldSlot]);
 
   if (mat.shadingModel == 3u) {
     vec2 wp = v_world.xz;
@@ -749,6 +802,7 @@ void main() {
         winGain *= 1.08;
       }
       s.emissive *= winTint * (winGain * vGrad * band * curtain);
+      if (heldShare > 0.0) s.emissive = mix(s.emissive, u_heldTone[heldSlot].rgb * (1.5 * dot(s.emissive, LUMINANCE)), heldShare * 0.85);
     }
     if (u_sunColor.w >= 6.0 && !paintedTown) {
       float camD = length(u_camPos.xyz - v_world);

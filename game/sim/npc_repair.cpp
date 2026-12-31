@@ -35,7 +35,7 @@ NpcSim::Repair* NpcSim::repairOf(const Npc& n) {
 
 bool NpcSim::canRepair(const Npc& n) const {
     if (!handy(n.role) || n.hidden || n.indoors || n.fallen || n.actorId != 0 || n.threatAge < CALM_FOR || movedOut(n)) return false;
-    return n.activity != NpcActivity::Repair && n.activity != NpcActivity::Flee && n.activity != NpcActivity::Engage && n.activity != NpcActivity::Investigate &&
+    return n.activity != NpcActivity::Repair && n.activity != NpcActivity::Toil && n.activity != NpcActivity::Flee && n.activity != NpcActivity::Engage && n.activity != NpcActivity::Investigate &&
            n.activity != NpcActivity::Down;
 }
 

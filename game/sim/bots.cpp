@@ -26,6 +26,7 @@ constexpr float ESCAPE_TURNS[] = {0.0f, 0.785f, -0.785f, 1.571f, -1.571f, 2.356f
 constexpr float EDGE_LOOK = 1.6f, EDGE_DROP = 4.0f;
 constexpr int COMPANION_WAY_CELLS = 9000, WAY_CELLS_PER_TICK = 300, LEAP_CELLS_PER_TICK = 100;
 constexpr float LEAP_WAY_MARGIN = 90.0f, LEAP_WAY_DROP = 30.0f, LANDED_WITHIN = 0.35f, LEAP_SECONDS = 4.0f, LEAP_REACH = 9.0f, STRIDE_PATIENCE = 1.0f, REPLAN_SOON = 0.5f, LEAP_WORTH = 4.0f;
+constexpr float LEDGE_SECONDS = 3.0f;
 constexpr float COLOSSAL_FIGHT_RANGE = 60.0f, COLOSSAL_SELF_DEFENCE = 5.0f;
 float dist2d(const Actor& a, const Actor& b) { return length(flat(a.anim.pos) - flat(b.anim.pos)); }
 Vec2 norm(Vec2 v) {
@@ -206,6 +207,9 @@ void WorldSim::leapLedge(Actor& a, Intent& in) const {
         c.leap = stuck ? escapeCourse(a, course) : course;
         c.ledge = (targetAbove || waiting || stuck) && a.steam > LEAP_STEAM && ledgeTowards(a, c.leap, top) ? top : NO_LEDGE;
         in.jump = c.ledge > NO_LEDGE;
+        c.leapt = a.anim.time;
+    } else if (a.anim.time - c.leapt > LEDGE_SECONDS) {
+        c.ledge = NO_LEDGE;
     }
     if (c.ledge <= NO_LEDGE && !stuck) return;
     in.move = c.leap;

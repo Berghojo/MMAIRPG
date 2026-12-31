@@ -36,6 +36,7 @@ void WorldSim::clearRoamers() {
         if (a.enemy.active()) removeActor(a.id);
     enemyGroups_.clear();
     worldEvents_.clear();
+    traces_.clear();
     pendingSpawns_.clear();
     std::erase_if(telegraphs_, [](const Telegraph& t) { return t.from != Faction::Player; });
 }

@@ -837,14 +837,14 @@ void Game::addAbilityEffects(float dt) {
     }
     for (const Projectile& pr : shown.projectiles()) {
         const Actor* owner = shown.find(pr.owner);
-        if (pr.blade() && length(pr.pos - camera_.eye) <= EFFECT_DISTANCE) appendBladeWave(waveLook(pr), pr.pos, std::atan2(pr.dir.x, pr.dir.y), pr.width, pr.tilt, pr.left, out);
+        if (pr.blade() && length(pr.pos - camera_.eye) <= EFFECT_DISTANCE) appendBladeWave(waveLook(pr), pr.pos, std::atan2(pr.dir.x, pr.dir.y), pr.width, pr.tilt, pr.left, out, pr.climb);
         if (pr.blade() && owner && dramatic(*owner)) scatterWaveMotes(pr, dt);
         if (pr.blade() || !owner || owner->slot < 0 || pr.skill < 0 || pr.skill >= SKILL_SLOTS || length(pr.pos - camera_.eye) > EFFECT_DISTANCE) continue;
         if (pr.petal) {
             appendPetal(pr.pos, std::atan2(pr.dir.x, pr.dir.y), pr.flown, out);
             continue;
         }
-        appendProjectileEffect(abilityDef(pr.ability, pr.build), pr.generation, pr.pos, std::atan2(pr.dir.x, pr.dir.y), out, shotThickness(pr));
+        appendProjectileEffect(abilityDef(pr.ability, pr.build), pr.generation, pr.pos, std::atan2(pr.dir.x, pr.dir.y), out, shotThickness(pr), pr.climb);
         if (opts_.abilityDebug) appendProjectileDebug(pr, out);
     }
 }
@@ -1865,7 +1865,7 @@ void Game::update(float dt) {
         pin.attack = frame_ % 22 == 5;
     }
     if (flyingAutoplay_) {
-        constexpr float FIGHTING_HEIGHT = 3.0f;
+        constexpr float FIGHTING_HEIGHT = 8.0f;
         const Vec3 at = sim_->player().anim.pos;
         const float height = at.y - sim_->ground().height(at.x, at.z, at.y);
         pin.jump = !sim_->player().anim.airborne;

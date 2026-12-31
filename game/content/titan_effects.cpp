@@ -93,13 +93,6 @@ bool pieceOf(const ColossalDef& titan, const std::string& name) {
     return std::any_of(titan.figure.begin(), titan.figure.end(), [&](const FigurePiece& piece) { return piece.id == name; });
 }
 
-void readTones(const JsonReader& r, TitanLook& look) {
-    r.choice("element", look.element, ELEMENTS, true);
-    r.colour("haupt", look.main);
-    r.colour("glut", look.ember);
-    r.colour("rauch", look.smoke);
-}
-
 StrikeGrowth readGrowth(const JsonReader& r) {
     StrikeGrowth g;
     g.model = r.text("modell", true);
@@ -119,6 +112,13 @@ StrikeLook readStrikeLayers(const JsonVal& value, const std::string& name, Eleme
     return strike;
 }
 
+}
+
+void readLayerTones(const JsonReader& r, TitanLook& look) {
+    r.choice("element", look.element, ELEMENTS, true);
+    r.colour("haupt", look.main);
+    r.colour("glut", look.ember);
+    r.colour("rauch", look.smoke);
 }
 
 StrikeSparks readStrikeSparks(const JsonReader& r) {
@@ -146,7 +146,7 @@ bool readEffectLayers(const JsonVal* list, Element element, const std::string& w
 TitanLook readTitanLook(const JsonVal& root, const std::string& where, const ColossalDef& titan, std::vector<std::string>& problems) {
     TitanLook look;
     const JsonReader top(root, where, problems);
-    readTones(top, look);
+    readLayerTones(top, look);
     const JsonVal* strikes = root.get("angriffe");
     if (!strikes) {
         top.complain("'angriffe' fehlt");
@@ -179,7 +179,7 @@ TitanLook loadFoeLook(const std::string& directory, const std::string& faction, 
     JsonVal root;
     TitanLook look;
     if (!readJsonFile(path, root, problems)) return look;
-    readTones(JsonReader(root, path, problems), look);
+    readLayerTones(JsonReader(root, path, problems), look);
     for (const char* shape : FOE_STRIKES) {
         if (const JsonVal* value = root.get(shape)) look.strikes.push_back(readStrikeLayers(*value, shape, look.element, path + "." + shape, problems));
         else problems.push_back(path + ": '" + shape + "' fehlt");

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -132,4 +133,30 @@ TEST("Leere Arena: Messprotokoll der Probekaempfe (nur mit MM_FIGHT_PROBE=<horde
             }
             std::printf("MESSUNG %s gegen %s: %.1f s, gewinnt %d von %d\n", classDef(ClassId(a)).name, classDef(ClassId(b)).name, double(seconds), won, BOUTS);
         }
+}
+
+TEST("Leere Arena: wer im Flug kaempft, stuerzt auf Gegner hinab und faellt nie durch den Boden") {
+    constexpr float FIGHTING_HEIGHT = 8.0f;
+    std::array<float, size_t(ClassId::Count)> dealt{};
+    for (int k = 0; k < 3 * int(ClassId::Count); ++k) {
+        const int c = k % int(ClassId::Count);
+        Fight f(ClassId(c), MapId::Innenstadt, uint32_t(5 + k));
+        f.sim().setTrialRules({.faction = -1, .size = 2, .waves = false});
+        f.sim().enterTrial();
+        f.sim().callHorde();
+        float lowest = 1e9f;
+        for (float t = 0; t < 20; t += TICK) {
+            Actor& hero = f.sim().player();
+            hero.hp = hero.maxHp;
+            Intent in = f.sim().botIntent(hero, TICK);
+            in.jump = !hero.anim.airborne, in.jumpHeld = hero.anim.pos.y - ProvingGround::HEIGHT < FIGHTING_HEIGHT;
+            f.field.districts().advance(TICK);
+            f.sim().update(TICK, in);
+            for (const CombatEvent& e : f.sim().events()) dealt[size_t(c)] += e.type == CombatEvent::Hit && e.attacker == f.sim().player().id ? e.damage : 0.0f;
+            const CharacterState& s = f.sim().player().anim;
+            lowest = std::min(lowest, s.pos.y);
+        }
+        CHECK(lowest > ProvingGround::HEIGHT - 0.5f);
+    }
+    for (const float harm : dealt) CHECK(harm > 0);
 }

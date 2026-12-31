@@ -49,6 +49,8 @@ void play(Actor& a, SkillAnim anim) {
     a.anim.skillAnim = anim;
     a.enemy.rate = 1;
 }
+constexpr float OVERSEER_STANDS = 2.7f, STRUTS = 11.0f;
+constexpr double WATCHES_LEAST = 3.5, WATCHES_MOST = 7.0, MENACES = 0.6;
 constexpr float SHORE_PROBE = 0.8f, SHORE_DROP = 0.5f;
 
 }  // namespace
@@ -221,6 +223,9 @@ void WorldSim::enemyNotices(Actor& a, const EnemyDef& def, const Actor& target) 
     if (def.rank == EnemyRank::Boss && !a.enemy.presented && !a.enemy.event && !a.enemy.trial) a.enemy.presenting = BOSS_INTRO_SECONDS, a.enemy.presented = true;
     events_.push_back({CombatEvent::Telegraph, a.id, target.id, 0, a.anim.pos});
     if (def.assist > 0) callAllies(a, def.assist, target);
+    if (a.enemy.garrison)
+        for (Actor& o : actors_)
+            if (o.enemy.garrison == a.enemy.garrison && o.alive() && o.threat.empty()) o.threat.add(target.id, 1.0f);
 }
 
 void WorldSim::enemyGoHome(Actor& a, const EnemyDef& def, float dt) {
@@ -279,6 +284,42 @@ void WorldSim::enemyPatrol(Actor& a, const EnemyDef& def, float dt) {
         return;
     }
     moveActor(a, way, def.walk, dt, true);
+}
+
+/** Occupiers leave heroes alone. They stroll from one group of workers to the next, plant themselves before them and threaten them. */
+void WorldSim::overseeLabour(Actor& a, const EnemyDef& def, float dt) {
+    const auto ground = std::find_if(traces_.begin(), traces_.end(), [&](const EventTrace& t) { return t.id == a.enemy.garrison; });
+    if (ground == traces_.end() || ground->posts.empty()) return enemyPatrol(a, def, dt);
+    const Vec2 here = flat(a.anim.pos);
+    a.aiTimer -= dt;
+    if (a.ai != Actor::Ai::Wander) {
+        a.ai = Actor::Ai::Idle;
+        const Vec2 watched = ground->posts[size_t(a.enemy.routeStop) % ground->posts.size()];
+        if (length(watched - here) < 2 * OVERSEER_STANDS) face(a.anim, watched - here, dt, 6.0f);
+        if (a.aiTimer <= 0) {
+            a.enemy.routeStop = int(rng_.range(0, 1000)) % int(ground->posts.size());
+            const float around = float(rng_.range(0, 2 * PI));
+            const bool struts = rng_.range(0, 1) < 0.25;
+            const Vec2 want = (struts ? ground->at : ground->posts[size_t(a.enemy.routeStop)]) + Vec2{std::sin(around), std::cos(around)} * (struts ? STRUTS : OVERSEER_STANDS);
+            a.ai = Actor::Ai::Wander;
+            a.wanderTarget = findSpawn(want.x, want.y);
+            a.aiTimer = length(a.wanderTarget - here) / std::max(def.walk, 0.1f) * 1.5f + 2.0f;
+        }
+        moveActor(a, {0, 0}, def.walk, dt, false);
+        return;
+    }
+    if (length(a.wanderTarget - here) < 0.7f || a.aiTimer <= 0) {
+        a.ai = Actor::Ai::Idle;
+        a.aiTimer = float(rng_.range(WATCHES_LEAST, WATCHES_MOST));
+        const Vec2 watched = ground->posts[size_t(a.enemy.routeStop) % ground->posts.size()];
+        if (length(watched - here) < 2 * OVERSEER_STANDS && rng_.range(0, 1) < MENACES) {
+            face(a.anim, watched - here, 1.0f, 12.0f);
+            play(a, SkillAnim::EnemyAlert);
+            if (def.motions) a.anim.clip = &def.motions->alarm;
+        }
+        return;
+    }
+    moveActor(a, steer(a, a.wanderTarget), def.walk, dt, true);
 }
 
 void WorldSim::regenerateEnemy(Actor& a, const EnemyDef& def, float dt) {
@@ -408,7 +449,7 @@ void WorldSim::thinkRoamingEnemy(Actor& a, float dt) {
         runAway(a, def, dt);
         return;
     }
-    Actor* target = pickEnemyTarget(a, !a.threat.empty() ? def.leash : a.calm > 0 ? 0.0f : def.aggro);
+    Actor* target = pickEnemyTarget(a, !a.threat.empty() ? def.leash : a.calm > 0 || e.garrison ? 0.0f : def.aggro);
     if (!target) {
         const bool wasFighting = e.mode == EnemyMode::Fight || e.mode == EnemyMode::Alert;
         e.mode = EnemyMode::Calm;
@@ -421,6 +462,10 @@ void WorldSim::thinkRoamingEnemy(Actor& a, float dt) {
         if (wasFighting) {
             evade(a);
             restoreEnemy(a);
+            return;
+        }
+        if (e.garrison) {
+            overseeLabour(a, def, dt);
             return;
         }
         const EnemyGroup* group = groupOf(a);

@@ -30,6 +30,7 @@ double msSince(std::chrono::steady_clock::time_point t0) {  // profiling only, n
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 }
 
+constexpr float FEAST_DRAWS = 90.0f, FEAST_GUESTS = 0.55f, FEAST_INNER = 3.5f, FEAST_RING = 5.0f, HAZARD_SCARES = 6.5f;
 constexpr float RADIUS = 0.32f;
 constexpr float SHORTEST_WALK = 0.35f;
 constexpr int NODE_TRIES = 12;
@@ -217,7 +218,7 @@ const char* npcRoleName(NpcRole r) {
 
 const char* npcActivityName(NpcActivity a) {
     static constexpr const char* N[] = {"ZUHAUSE", "ARBEIT", "ESSEN", "BUMMELN", "SITZEN", "VERKAUFEN", "LATERNEN", "STREIFE", "POSTEN",
-                                        "BETTELN", "SPIELEN", "TRAGEN", "NACHSEHEN", "KAMPF", "FLUCHT", "AM BODEN", "REPARIEREN"};
+                                        "BETTELN", "SPIELEN", "TRAGEN", "NACHSEHEN", "KAMPF", "FLUCHT", "AM BODEN", "REPARIEREN", "ZWANGSARBEIT"};
     return a < NpcActivity::Count ? N[int(a)] : "?";
 }
 
@@ -816,6 +817,15 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
             [[fallthrough]];
         case A::Stroll: {
             const uint32_t r = roll(n, 43) % 100;
+            const auto feast = std::find_if(mood_.feasts.begin(), mood_.feasts.end(), [&](Vec2 at) { return length(at - n.pos) < FEAST_DRAWS; });
+            if (feast != mood_.feasts.end() && hash01(roll(n, 53)) < FEAST_GUESTS) {
+                const float angle = 2 * PI * hash01(roll(n, 50)), reach = FEAST_INNER + FEAST_RING * hash01(roll(n, 51));
+                const Vec2 want = *feast + Vec2{std::sin(angle), std::cos(angle)} * reach;
+                n.goal = clearGoal(want, nav_.nodePos(nav_.nearestNode(want)));
+                n.goalYaw = std::atan2(feast->x - n.goal.x, feast->y - n.goal.y);
+                n.idle = 10.0f + float(roll(n, 48) % 20);
+                break;
+            }
             if (hash01(roll(n, 49)) < mood_.gathering) {
                 const float angle = 2 * PI * hash01(roll(n, 50)), reach = mood_.gatherRadius * (0.35f + 0.65f * hash01(roll(n, 51)));
                 const Vec2 want = mood_.centre + Vec2{std::sin(angle), std::cos(angle)} * reach;
@@ -949,6 +959,10 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
             if (const Repair* job = repairOf(n)) n.goal = repairStand(n, job->site);
             n.idle = 1e9f;
             break;
+        case A::Toil:
+            n.goal = toilStand(n);
+            n.idle = 1e9f;
+            break;
         case A::Engage:
         case A::Down:
             n.wantPath = false;
@@ -958,7 +972,7 @@ void NpcSim::chooseDestination(Npc& n, float hour) {
     }
     // a goal must be standable: node jitter, stand points and free points can land in a building's margin
     // or a sealed yard, and an NPC that can never come within arrival distance walks on the spot forever
-    if (n.wantPath && n.activity != A::Repair && !inside(n.activity, n.role)) {
+    if (n.wantPath && n.activity != A::Repair && n.activity != A::Toil && !inside(n.activity, n.role)) {
         const int anchor = n.poi >= 0 && pois[size_t(n.poi)].node >= 0 ? pois[size_t(n.poi)].node : nav_.nearestNode(n.goal);
         if (anchor >= 0) n.goal = clearGoal(n.goal, nav_.nodePos(anchor));
     }
@@ -1055,6 +1069,9 @@ void NpcSim::perceive(Npc& n) {
         n.threatActor = 0;
         n.threatAge = 0.55f;
     }
+    if (!guard && n.threatAge > 0.5f)
+        for (const Vec2 hazard : mood_.hazards)
+            if (length(n.pos - hazard) < HAZARD_SCARES) n.threat = hazard, n.threatActor = 0, n.threatAge = 0.55f;
     // hearing: combat noise carries further than sight, in every direction
     const float hear = guard ? 42.0f : 22.0f;
     for (const Noise& z : noise_)
@@ -1251,6 +1268,7 @@ void NpcSim::move(size_t i, float dt) {
         case A::Carry: maxSpeed = 1.05f; break;
         case A::Patrol: maxSpeed = 1.25f; break;
         case A::Repair: maxSpeed = 2.1f; break;
+        case A::Toil: maxSpeed = 1.5f; break;
         case A::Work:
         case A::Home: maxSpeed += 0.15f; break;
         default: break;
@@ -1554,6 +1572,7 @@ bool NpcSim::recyclable(const Npc& n) const {
         case NpcActivity::Engage:
         case NpcActivity::Flee:
         case NpcActivity::Repair:
+        case NpcActivity::Toil:
         case NpcActivity::Down: return false;
         default: return true;
     }
@@ -1639,6 +1658,7 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
     // ---- observe the world: players, hostiles, combat noise
     players_.clear();
     hostiles_.clear();
+    overseers_.clear();
     for (Noise& z : noise_) z.age += dt;
     std::erase_if(noise_, [](const Noise& z) { return z.age > 3.0f; });
     if (world) {
@@ -1646,6 +1666,7 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
             if (a.colossal == COLOSSAL_BODY) continue;
             const Observer o{a.id, {a.anim.pos.x, a.anim.pos.z}, a.anim.velocity, a.anim.yaw, a.alive(), colossalGirth(a)};
             if (a.slot >= 0 && !a.bot && !a.external) players_.push_back(o);  // INTEGRATION: classes replaced Role::Hero
+            else if (a.enemy.peaceful() && a.alive()) overseers_.push_back(o);
             else if (a.faction == Faction::Draugr && !a.instance && a.alive() && !a.enemy.hidden()) hostiles_.push_back(o);
         }
         for (const CombatEvent& e : world->events())
@@ -1656,6 +1677,7 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
     freeTrapped();
     recycleAroundPlayers(dt, hour);
     assignRepairs(dt, hour);
+    assignToilers(dt, hour);
     // ---- AI LOD from the distance to the nearest player (things behind a player count as further away)
     const size_t count = npcs_.size();
     positions_.resize(count);
@@ -1770,6 +1792,7 @@ void NpcSim::update(float dt, float hour, WorldSim* world, JobSystem* jobs) {
         n.stuck = stuck, n.unstick = stage;  // the spell goes on: a wedged NPC still reaches the nudge
     }
     tendRepairs(dt);
+    tendToilers(dt);
     int barkBudget = 3;  // a crowd should not all talk at once
     for (Npc& n : npcs_) {
         if (n.pending == NpcTrigger::Count) continue;

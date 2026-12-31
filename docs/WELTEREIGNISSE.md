@@ -221,3 +221,19 @@ Im laufenden Spiel (nur fuer Entwickler, kein Eintrag in der Steuerung):
 Beides wird gespeichert wie jeder andere Fortschritt; mit `--spielstand test.json` bleibt der eigene Spielstand unberuehrt.
 
 `--weltzeit <x>` laesst die Bezirke schneller laufen. Im Spiel oeffnet **O** die Weltlage. Tests: `mm_tests "Bezirke: "`, `"Koloss: "`, `"Wegenetz: "`, `"Kampfzonen: "`, `"Ereignisse: "`.
+
+## Was ein Ereignis hinterlaesst
+
+Jedes Ereignis veraendert die Welt fuer einige Minuten, ob gewonnen, halb geschafft oder verloren.
+
+| Ausgang | Spur | Wirkung |
+| --- | --- | --- |
+| gewonnen (Wagen, Lasten, Einfangen) | `fest` | Leute feiern, wer dort steht, heilt langsam |
+| gewonnen (Ventile, Arbeiten) | `instandgesetzt` | Anlage laeuft, Dampf und Energie fuellen sich schneller |
+| gewonnen (Verteidigen, Jagen) | `gesichert` | Wachen stehen dort, in 45 m Umkreis lagern keine Gegner |
+| verloren, je nach Thema und Aufgabe | `feuer`, `dampf`, `sporen`, `fluch`, `zeitriss`, `truemmer`, `lager` | Schaden, Bremse oder Energieverlust, aber nie toedlich |
+
+Gab es Angreifer, nimmt ihre Fraktion den Platz ein: Banner und Umbauten haengen an den Haeusern, die Fassaden tragen ihre Farbe. Ihre Leute laufen dort
+Streife und zwingen Bewohner zur Arbeit. Sie greifen erst an, wenn man einen von ihnen angreift. Sind sie geschlagen, fallen die Zeichen, die Bewohner jubeln
+und es gibt Kronen und Erfahrung. Ein eigener Schluessel `"trace"` in `success`, `partial`, `failure` oder `timeout` waehlt eine andere Spur.
+Ansehen: `--ereignisspur <art> --vorlauf 20 --camera 200,16,16`.

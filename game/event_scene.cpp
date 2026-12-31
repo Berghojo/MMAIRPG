@@ -132,7 +132,7 @@ void Game::showEventCrew(const EventPropLook& look, const EventThing& thing, uin
             NpcAppearanceRequest request;
             request.seed = person;
             request.district = map_.id;
-            request.role = NpcRole::Worker;
+            request.role = crew.guards ? NpcRole::Guard : NpcRole::Worker;
             request.phase = sim_->worldPhase();
             request.environment = civilEnvironment();
             known->second = generator.generate(request);
@@ -262,6 +262,9 @@ void Game::preloadEventModels() {
         for (const EventPropPart& part : look.parts) load(pathOf(part.model));
     }
     load(pathOf(eventShow_.book.destination));
+    for (const EnemyFaction& faction : enemyCatalog().factions)
+        for (const char* piece : FACTION_SIGNS) load("models/" + factionSign(faction.id, piece));
+    for (const char* piece : FACTION_SIGNS) load("models/" + factionSign("city", piece));
     load(std::string(KIT_DIRECTORY) + HAMMER + ".glb");
     for (const EventDef& def : sim_->eventDefs()->events)
         if (!def.prop.empty() && !eventShow_.book.named(def.prop)) load(ownPropPath(def.prop));
@@ -295,6 +298,7 @@ void Game::showEvents(float dt) {
         if (destination && !endsAtRealThing(stage, sim_->eventSite(e))) submitModel(pathOf(eventShow_.book.destination), {destination->x, sim_->floorAt(*destination), destination->y}, 0.0f, 1.0f);
         eventShow_.travelled[e.id] = e.travelled;
     }
+    showEventTraces(dt);
 }
 
 }

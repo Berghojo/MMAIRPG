@@ -24,7 +24,7 @@ struct EventPropCrew {
     int count = 0;
     NpcPosture posture = NpcPosture::Stand;
     float distance = 1.7f;
-    bool walks = false, onlyAfterwards = false;
+    bool walks = false, onlyAfterwards = false, guards = false;
 };
 
 enum class WorkTrace : uint8_t { Sparks, Steam, Dust, Wood, Stone, Earth };

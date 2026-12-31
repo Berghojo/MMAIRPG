@@ -304,6 +304,7 @@ const Actor* WorldSim::aimAssist(const Actor& p, Vec2 aim, float range, bool all
         if (allies) score -= 1.5f * (1.0f - o.hp / o.maxHp);
         if (score < bestScore) bestScore = score, best = &o;
     }
+    if (const Actor* below = allies ? nullptr : preyBelow(p, aim, range); below && (!best || length(below->anim.pos - p.anim.pos) < length(best->anim.pos - p.anim.pos))) return below;
     return best;
 }
 
@@ -326,7 +327,7 @@ void WorldSim::launchProjectile(Actor& a, const SkillDef& sk, float scale) {
     pr.share = std::min(scale, 1.0f);
     constexpr float UPHILL = 0.6f;
     const Actor* mark = find(run.target);
-    pr.climb = climbTowards(mark, pr.pos, a.anim.airborne || (mark && std::abs(mark->anim.pos.y - a.anim.pos.y) > UPHILL));
+    pr.climb = mark ? climbTowards(mark, pr.pos, a.anim.airborne || std::abs(mark->anim.pos.y - a.anim.pos.y) > UPHILL) : climbOfView(a);
     if (sk.charge.active()) {
         constexpr float GIRTH = 0.3f;
         pr.charge = run.charge;
@@ -642,7 +643,7 @@ void WorldSim::updateProjectiles(float dt) {
             huntOn(pr, dt);
         }
         else if (pr.homing > 0) steerHoming(pr, dt);
-        const float step = pr.speed * dt;
+        const float step = pr.speed * dt / std::sqrt(1.0f + pr.climb * pr.climb);
         const Vec2 p0{pr.pos.x, pr.pos.z};
         pr.pos.x += pr.dir.x * step;
         pr.pos.z += pr.dir.y * step;
@@ -658,9 +659,9 @@ void WorldSim::updateProjectiles(float dt) {
             const bool enemy = o.faction != pr.from;
             if (!enemy && !(pr.hitsAllies && o.slot >= 0)) continue;
             if (std::find(pr.hits.begin(), pr.hits.end(), o.id) != pr.hits.end()) continue;
-            if (std::abs(o.anim.pos.y + 1.0f * o.anim.scale - pr.pos.y) > 1.4f * o.anim.scale) continue;
             const Vec2 c = flat(o.anim.pos) - p0;
             const float along = std::clamp(dot(c, pr.dir), 0.0f, step);
+            if (std::abs(o.anim.pos.y + 1.0f * o.anim.scale - (fromY + pr.climb * along)) > 1.4f * o.anim.scale) continue;
             if (length(c - pr.dir * along) > std::max(0.45f * o.anim.scale, colossalGirth(o)) + PROJECTILE_HIT_MARGIN + pr.width + pr.girth) continue;
             if (along / std::max(step, 1e-4f) < hitT) hitT = along / std::max(step, 1e-4f), hit = &o;
         }

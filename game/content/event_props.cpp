@@ -38,6 +38,7 @@ EventPropCrew readCrew(const JsonReader& r) {
     crew.walks = r.text("haltung") == "gehen";
     r.number("abstand", crew.distance, 0, 6);
     r.flag("danach", crew.onlyAfterwards);
+    r.flag("wache", crew.guards);
     return crew;
 }
 

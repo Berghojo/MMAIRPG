@@ -920,22 +920,27 @@ std::vector<PackFight> packFightsOfARun(DungeonFixture& f) {
 
 TEST("Meuten: gegen eine volle Gruppe dauert eine normale Meute im Mittel 8 bis 12 s") {
     constexpr float SHORTEST = 4.0f, LONGEST = 20.0f;
-    DungeonFixture f;
-    f.sim->enterInstance();
-    const std::vector<PackFight> fights = packFightsOfARun(f);
     float total = 0;
-    bool withinLimits = true;
-    for (size_t i = 0; i < fights.size(); ++i) {
-        const float seconds = fights[i].seconds();
-        std::printf("    (Meute %zu: %d Gegner, %.1f s ab %.0f s)\n", i, fights[i].members, double(seconds), double(fights[i].engagedAt));
-        withinLimits &= fights[i].clearedAt >= 0 && seconds > SHORTEST && seconds < LONGEST;
-        total += seconds;
+    int counted = 0;
+    for (const uint32_t seed : {7u, 8u, 9u}) {
+        DungeonFixture f(seed);
+        f.sim->enterInstance();
+        const std::vector<PackFight> fights = packFightsOfARun(f);
+        float inThisRun = 0;
+        for (const PackFight& fight : fights) {
+            CHECK(fight.clearedAt >= 0);
+            CHECK(fight.seconds() > SHORTEST);
+            CHECK(fight.seconds() < LONGEST);
+            inThisRun += fight.seconds();
+        }
+        std::printf("    (Verlies %u: %zu Meuten, Mittel %.1f s, %d Tode)\n", seed, fights.size(), double(inThisRun / float(fights.size())), f.sim->run().deaths);
+        CHECK_EQ(f.sim->run().deaths, 0);
+        total += inThisRun;
+        counted += int(fights.size());
     }
-    const float mean = total / float(fights.size());
-    std::printf("    (Mittel %.1f s, %d Tode)\n", double(mean), f.sim->run().deaths);
-    CHECK(withinLimits);
-    CHECK(mean > 8.0f && mean < 12.0f);
-    CHECK_EQ(f.sim->run().deaths, 0);
+    const float mean = total / float(counted);
+    CHECK(mean > 8.0f);
+    CHECK(mean < 12.0f);
 }
 
 TEST("Raid: Sprung zum letzten Boss legt die ersten beiden nieder und der Endkampf beginnt") {

@@ -233,6 +233,7 @@ constexpr float CARRY_SPREAD = 0.27f;
 constexpr float CARRY_ELBOW = 0.95f;
 constexpr float CARRY_PUMP = 0.7f;
 constexpr float FLIGHT_BLEND_OMEGA = 12.0f;
+constexpr float LOOKS_DOWN_WITH_BODY = 0.4f, LOOKS_DOWN_WITH_CHEST = 0.4f;
 constexpr float FLIGHT_PITCH_MAX = 0.55f;
 constexpr float FLIGHT_PITCH_SPEED_FROM = 1.0f;
 constexpr float FLIGHT_PITCH_SPEED_TO = 9.0f;
@@ -2151,7 +2152,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float leanX = d.init ? d.lean.x : 0.0f, leanY = d.init ? d.lean.y : 0.0f;
     const float hitP = d.init ? d.hitPitch : 0.0f, hitR = d.init ? d.hitRoll : 0.0f, hitY = d.init ? d.hitYaw : 0.0f;
     const float hitHP = d.init ? d.hitHeadPitch : 0.0f, hitHY = d.init ? d.hitHeadYaw : 0.0f;
-    float spinePitch = u[SPINE_PITCH] + leanY + 0.07f * runDrive - 0.014f * breath * breathW + st.hunch + id.spinePitch -
+    float spinePitch = u[SPINE_PITCH] + LOOKS_DOWN_WITH_CHEST * s.aimDown + leanY + 0.07f * runDrive - 0.014f * breath * breathW + st.hunch + id.spinePitch -
                        (d.init ? d.land : 0.0f) * 1.6f + 0.18f * heave + hitP;
     const float spineRoll = u[SPINE_ROLL] - leanX * 0.5f + id.spineRoll + hitR + pivotW * d.pivotSign * 0.16f;
     const float chestYaw = u[CHEST_YAW] + id.chestYaw + hitY + pivotW * d.pivotSign * 0.22f;
@@ -2159,7 +2160,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const float shoulderA = (0.1f + 0.1f * runK) * moveK * st.sway;
     const float follow = lerpf(0.5f + 0.15f * H, 0.2f, moveK);
     float pelvisYaw = -std::cos(ph) * hipYawA + (chestYaw - drawYaw) * follow + pelvisTwist;
-    float rootPitch = leanY * 0.25f + skill.weight * skill.pelvisPitch;
+    float rootPitch = leanY * 0.25f + skill.weight * skill.pelvisPitch + LOOKS_DOWN_WITH_BODY * s.aimDown;
     float rootRoll = 0.05f * (1.0f - 0.5f * runK) * stanceSway - leanX * 0.5f + id.hipRoll;
     if (dodging) {  // the whole body leans into the dash (heavy weapons: further, the weapon drags)
         rootPitch += dashLegW * dfeet.lean.y;
@@ -2266,8 +2267,8 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         const float lowered = BARREL_SWAY * (1.0f - aim) * (1.0f - skill.weight);
         aimDir = ry(sweepYaw + lowered * std::sin(s.time * 0.9f + phase0)).rotate(rx(lowered * std::sin(s.time * 1.9f + phase0)).rotate(aimDir));
         const float yaw = std::atan2(aimDir.x, aimDir.z);
-        const float steadyPitch = std::asin(std::clamp(aimDir.y, -0.95f, 0.95f)) + skill.weight * skill.riflePitch - 0.35f * vent;
-        const float pitch = std::clamp(steadyPitch + 0.22f * kick, -1.2f, 1.2f);
+        const float steadyPitch = std::asin(std::clamp(aimDir.y, -0.95f, 0.95f)) + skill.weight * skill.riflePitch - 0.35f * vent - aim * s.aimDown;
+        const float pitch = std::clamp(steadyPitch + 0.22f * kick, -1.3f, 1.2f);
         const float roll = 0.65f * vent - 0.08f * (1.0f - aim);
         const Quat chestQ = p.rotation[size_t(r.pelvis)] * p.rotation[size_t(r.spine)] * p.rotation[size_t(r.chest)];
         const Quat targetWorld = ry(yaw) * rx(-pitch) * rz(roll);

@@ -2745,10 +2745,12 @@ void appendChargeEffect(const SkillDef& def, float charge, float seconds, const 
     if (charge >= 1) b.add(EffectKind::Star, {0, CHEST * anchor.scale, 0}, 0.9f + 0.3f * pulse, 0.25f).alpha = 0.6f + 0.3f * pulse;
 }
 
-void appendBladeWave(const SkillDef& def, Vec3 pos, float yaw, float width, float tilt, float metresLeft, std::vector<EffectShape>& out) {
+Vec3 aboveTheWay(Vec3 forward) { return normalize(Vec3{0, 1, 0} - forward * forward.y); }
+
+void appendBladeWave(const SkillDef& def, Vec3 pos, float yaw, float width, float tilt, float metresLeft, std::vector<EffectShape>& out, float climb) {
     constexpr int CRESCENTS = 3;
     constexpr float CURVE = 1.55f, SWEEP = 2.3f, FULLY_DRAWN = 0.36f, FADE_METRES = 2.0f, SPACING = 0.3f;
-    const Vec3 forward{std::sin(yaw), 0, std::cos(yaw)};
+    const Vec3 forward = normalize(Vec3{std::sin(yaw), climb, std::cos(yaw)}), above = aboveTheWay(forward);
     const float strength = std::clamp(metresLeft / FADE_METRES, 0.0f, 1.0f);
     EffectAnchor anchor;
     anchor.yaw = yaw;
@@ -2758,16 +2760,16 @@ void appendBladeWave(const SkillDef& def, Vec3 pos, float yaw, float width, floa
         anchor.pos = pos - forward * (reach + SPACING * float(k));
         EffectShape& crescent = b.slash(reach, SWEEP, tilt, 0, FULLY_DRAWN + 0.05f * float(k));
         crescent.alpha = strength * (k == 0 ? 1.5f : 1.0f - 0.3f * float(k));
-        crescent.seed = 0.17f * float(k);
+        crescent.seed = 0.17f * float(k), crescent.up = above;
     }
     anchor.pos = pos - forward * 0.2f;
     EffectShape& wake = b.add(EffectKind::Streak, {}, 0.09f, 0.1f);
-    wake.height = 1.8f * width, wake.alpha = 0.8f * strength;
+    wake.height = 1.8f * width, wake.alpha = 0.8f * strength, wake.up = above;
 }
 
-void appendProjectileEffect(const SkillDef& def, int generation, Vec3 pos, float yaw, std::vector<EffectShape>& out, float thick) {
+void appendProjectileEffect(const SkillDef& def, int generation, Vec3 pos, float yaw, std::vector<EffectShape>& out, float thick, float climb) {
     constexpr float SMALL_WAVE = 0.55f, STEADY = 10.0f;
-    if (def.waveRange > 0 || classOfAbility(def.look) == ClassId::Ronin) return appendBladeWave(def, pos, yaw, SMALL_WAVE, 0.0f, STEADY, out);
+    if (def.waveRange > 0 || classOfAbility(def.look) == ClassId::Ronin) return appendBladeWave(def, pos, yaw, SMALL_WAVE, 0.0f, STEADY, out, climb);
     if (def.build.invested() == 0) return appendProjectileEffect(def.look, pos, yaw, out, thick);
     EffectAnchor anchor;
     anchor.pos = pos, anchor.yaw = yaw;
@@ -2778,6 +2780,7 @@ void appendProjectileEffect(const SkillDef& def, int generation, Vec3 pos, float
     b.add(EffectKind::Orb, {}, 0.25f * size, 0.2f);
     Brush wake{theme[0] >= THEME_MARKER_MIN ? AbilityVisualController::palette(def, 0) : b.palette, anchor, out, sealOfClass(classOfAbility(def.look))};
     wake.add(EffectKind::Streak, {}, 0.11f * size, 0.1f).height = (1.55f + 0.45f * theme[0]) * size;
+    out.back().up = aboveTheWay(normalize(Vec3{std::sin(yaw), climb, std::cos(yaw)}));
     if (generation > 0) return;
     if (theme[1] >= THEME_MARKER_MIN || def.homing > 0) {
         Brush edge{AbilityVisualController::palette(def, 1), anchor, out, sealOfClass(classOfAbility(def.look))};

@@ -138,6 +138,15 @@ struct PbrSceneRef {
 
 constexpr uint8_t RUIN_ANY = 255;
 constexpr int MAX_RUINS = 160;
+constexpr int MAX_HELD_GROUNDS = 8;
+
+/** Ground an enemy faction has taken: the houses in it wear its paint. */
+struct HeldGround {
+    Vec2 at;
+    float radius = 0, share = 1;
+    Vec3 tone;
+    int motif = 0;
+};
 
 struct RuinCut {
     Vec2 at, half;
@@ -343,6 +352,7 @@ public:
     std::vector<PbrDrawItem> pbrItems;
     std::vector<PbrSceneRef> staticPbrScene;
     std::vector<RuinCut> ruins;
+    std::vector<HeldGround> heldGrounds;
     Vec4 cameraCutaway{0.0f, 0.0f, 0.0f, 0.0f};
     std::function<float(float, float, float)> groundHeightFn;
     void setReflectionProbes(const std::vector<ReflectionProbe>& probes);
@@ -456,6 +466,7 @@ private:
     void preparePbr();
     void bindPbrInstances(const PbrList& list);
     void applyRuins(Shader& shader) const;
+    void applyHeldGround(Shader& shader) const;
     void drawPbrShadow(const PbrList& list, const float* lightViewProj);
     void drawPbrGroups(Shader& shader, const PbrList& list, gl::GLuint commands, size_t commandOffset, PbrPass pass);
     void drawPbrDirect(Shader& shader, const PbrList& list, PbrPass pass);

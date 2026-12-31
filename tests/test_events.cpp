@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <set>
@@ -1072,4 +1073,125 @@ TEST("Ereignisse: keines steht auf einem Dach") {
             }
         }
     }
+}
+
+namespace {
+
+struct Aftermath {
+    Town town{game::MapId::Innenstadt};
+    int def = shippedEvents().index("marktueberfall");
+    Vec2 at = shippedEvents().events[size_t(def)].sites[0].at;
+
+    explicit Aftermath(game::TraceKind kind) {
+        town.sim->enemyGroupsTarget = 0;
+        town.stand(at + Vec2{0, 30});
+        town.sim->layTrace(def, kind, at);
+    }
+    const game::EventTrace* trace() const { return town.sim->eventTraces().empty() ? nullptr : &town.sim->eventTraces().front(); }
+};
+
+}  // namespace
+
+TEST("Ereignisspuren: jedes Ereignis veraendert die Welt, ob gewonnen, halb geschafft oder verloren") {
+    for (const game::EventDef& def : shippedEvents().events) {
+        const game::EnemyTheme* theme = foes().theme(def.theme);
+        const std::string themed = theme ? theme->id : std::string();
+        for (const game::EventOutcome outcome : {game::EventOutcome::Success, game::EventOutcome::Partial, game::EventOutcome::Failure, game::EventOutcome::Timeout}) {
+            const game::TraceKind kind = game::traceOf(def, themed, outcome);
+            const bool lost = outcome == game::EventOutcome::Failure || outcome == game::EventOutcome::Timeout;
+            if (kind == game::TraceKind::None) std::cout << "        " << def.id << " hinterlaesst nichts\n";
+            CHECK(kind != game::TraceKind::None);
+            CHECK_EQ(game::traceHarms(kind), lost);
+        }
+    }
+}
+
+TEST("Ereignisspuren: jede Fraktion und die Stadt haben eigene Zeichen") {
+    std::vector<std::string> owners{"city"};
+    for (const game::EnemyFaction& faction : foes().factions) owners.push_back(faction.id);
+    for (const std::string& owner : owners)
+        for (const char* piece : game::FACTION_SIGNS) CHECK(std::filesystem::exists(game::resolveAssetDir("models") + "/" + game::factionSign(owner, piece)));
+}
+
+TEST("Ereignisspuren: ein ungeloester Ueberfall laesst eine Besatzung zurueck") {
+    Town town(game::MapId::Innenstadt);
+    const int def = shippedEvents().index("marktueberfall");
+    town.sim->startEvent(def, 2);
+    town.run(shippedEvents().events[size_t(def)].patience + 1.0f);
+    const auto& traces = town.sim->eventTraces();
+    const auto left = std::find_if(traces.begin(), traces.end(), [&](const game::EventTrace& t) { return t.def == def; });
+    CHECK(left != traces.end());
+    if (left == traces.end()) return;
+    CHECK(left->held());
+    CHECK(!left->posts.empty());
+}
+
+TEST("Ereignisspuren: Besatzer greifen niemanden an, bis man einen von ihnen angreift") {
+    Aftermath scene(game::TraceKind::Camp);
+    Town& town = scene.town;
+    town.run(3.0f);
+    CHECK(scene.trace() && scene.trace()->actors.size() >= 4);
+    if (!scene.trace()) return;
+    const std::vector<int> band = scene.trace()->actors;
+    town.stand(scene.at);
+    town.run(12.0f);
+    for (const int id : band) CHECK(town.sim->find(id) && town.sim->find(id)->enemy.peaceful());
+    town.sim->find(band[0])->threat.add(town.sim->player().id, 50.0f);
+    town.run(1.0f);
+    int roused = 0;
+    for (const int id : band) roused += town.sim->find(id) && !town.sim->find(id)->enemy.peaceful() ? 1 : 0;
+    CHECK_EQ(roused, int(band.size()));
+}
+
+TEST("Ereignisspuren: Besatzer gehen von einer Arbeitsstelle zur naechsten") {
+    Aftermath scene(game::TraceKind::Camp);
+    Town& town = scene.town;
+    town.run(3.0f);
+    std::set<size_t> watched;
+    for (int second = 0; second < 80; ++second) {
+        town.run(1.0f);
+        for (const int id : scene.trace()->actors)
+            for (size_t k = 0; k < scene.trace()->posts.size(); ++k) {
+                const Vec3 pos = town.sim->find(id)->anim.pos;
+                if (length(Vec2{pos.x, pos.z} - scene.trace()->posts[k]) < 4.2f) watched.insert(k);
+            }
+    }
+    for (size_t k = 0; k < scene.trace()->posts.size(); ++k)
+        if (!watched.contains(k)) std::cout << "        niemand an " << scene.trace()->posts[k].x << "/" << scene.trace()->posts[k].y << " (Platz " << scene.at.x << "/" << scene.at.y << ")\n";
+    CHECK_EQ(watched.size(), scene.trace()->posts.size());
+}
+
+TEST("Ereignisspuren: wer die Besatzer schlaegt, befreit den Platz und bekommt Kronen") {
+    Aftermath scene(game::TraceKind::Camp);
+    Town& town = scene.town;
+    town.run(3.0f);
+    const int coins = town.sim->progress().coins;
+    for (const int id : std::vector<int>(scene.trace()->actors)) {
+        game::Actor* a = town.sim->find(id);
+        a->hp = 0.0f;
+    }
+    town.run(0.5f);
+    CHECK(scene.trace() && scene.trace()->freed);
+    CHECK(town.sim->progress().coins > coins);
+    town.run(5.0f);
+    CHECK(scene.trace() == nullptr);
+}
+
+TEST("Ereignisspuren: Feuer schadet, toetet aber nicht, ein Fest heilt") {
+    Aftermath fire(game::TraceKind::Fire);
+    const Vec2 flame = fire.trace()->spots.front();
+    auto burnt = [&]() -> game::Actor& { return fire.town.sim->player(); };
+    fire.town.stand(flame);
+    for (int i = 0; i < 60 * 60; ++i) {
+        burnt().anim.pos = {flame.x, burnt().anim.pos.y, flame.y};
+        fire.town.sim->update(TICK, {});
+        if (i == 120) CHECK(burnt().hp < burnt().maxHp);
+    }
+    CHECK(burnt().alive());
+    Aftermath feast(game::TraceKind::Feast);
+    auto guest = [&]() -> game::Actor& { return feast.town.sim->player(); };
+    feast.town.stand(feast.at);
+    guest().hp = 0.3f * guest().maxHp;
+    for (int i = 0; i < 60 * 10; ++i) feast.town.sim->update(TICK, {});
+    CHECK(guest().hp > 0.45f * guest().maxHp);
 }

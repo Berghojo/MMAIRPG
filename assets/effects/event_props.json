@@ -17,6 +17,8 @@
     "wurzeln": {"modell": "events/roots", "stufen": 3, "arbeit": "erde"},
     "kessel": {"modell": "events/kettle", "statt": ["noodle_stall"], "stufen": 2, "arbeit": "dampf", "teile": [{"modell": "events/kettle_ladle", "ort": [0, 1.05, 0], "achse": [0, 1, 0], "grad": 0, "staendig": 110}]},
     "werkstatt": {"modell": "events/workbench", "statt": ["tool_rack_workbench", "scrap_heap_shrine", "cargo_crate_stack", "crates"], "arbeit": "stein", "leute": {"zahl": 3, "haltung": "haemmern", "abstand": 1.6}},
+    "wache": {"arbeit": "staub", "leute": {"zahl": 3, "haltung": "stehen", "abstand": 1.8, "wache": true}},
+    "festplatz": {"modell": "env/kit/any/prop_flower_cart", "arbeit": "holz", "leute": {"zahl": 4, "haltung": "winken", "abstand": 3.0}},
     "notlager": {"modell": "events/shelter", "arbeit": "staub", "leute": {"zahl": 4, "haltung": "ducken", "abstand": 1.4}},
     "stand": {"modell": "env/kit/any/prop_stall", "statt": ["noodle_stall", "cafe_table_set", "flower_cart", "newspaper_kiosk", "market_stall_cluster"], "arbeit": "holz", "leute": {"zahl": 2, "haltung": "ducken", "abstand": 1.7}},
     "ladeplatz": {"modell": "env/kit/any/prop_cargo_crate_stack", "statt": ["cargo_crate_stack", "tool_rack_workbench"], "arbeit": "holz", "leute": {"zahl": 3, "haltung": "ducken", "abstand": 2.0}},

@@ -451,7 +451,7 @@ void WorldSim::strike(Actor& a, const SkillDef& sk, int slot, float reach, float
     if (predicting_) return;
     const float amount = sk.damage * scale * outgoing(a) * (1.0f + MOMENTUM_POWER * a.ability.momentum);
     constexpr float COVERS = 0.45f;
-    const float share = std::min(scale, 1.0f);
+    const float share = std::min(scale, 1.0f), reachDown = classDef(a.cls).attackStyle == AttackStyle::Rifle ? AIR_ABILITY_REACH + reach : AIR_ABILITY_REACH;
     bool inReach = false, landed = false;
     std::vector<int> struck;
     igniteDuds(a.instance, a.anim.pos, reach, a.anim.yaw, halfAngle);
@@ -468,8 +468,8 @@ void WorldSim::strike(Actor& a, const SkillDef& sk, int slot, float reach, float
         if (!hostileTo(a, o)) continue;
         const Vec2 d = flat(o.anim.pos) - flat(a.anim.pos);
         const float distance = length(d);
-        if (distance > reach + reachOfBody(o) || std::abs(o.anim.pos.y - a.anim.pos.y) > (a.anim.airborne ? AIR_ABILITY_REACH : REACH_HEIGHT * o.anim.scale)) continue;
-        if (halfAngle < FULL_CIRCLE_CONE && distance > STRIKE_POINT_BLANK && std::abs(angleDiff(a.anim.yaw, yawOf(d))) > halfAngle) continue;
+        if (distance > reach + reachOfBody(o) || std::abs(o.anim.pos.y - a.anim.pos.y) > (a.anim.airborne ? reachDown : REACH_HEIGHT * o.anim.scale)) continue;
+        if (halfAngle < FULL_CIRCLE_CONE && distance > std::max(STRIKE_POINT_BLANK, a.anim.airborne ? 0.5f * (a.anim.pos.y - o.anim.pos.y) : 0.0f) && std::abs(angleDiff(a.anim.yaw, yawOf(d))) > halfAngle) continue;
         inReach = true;
         if (brushIsItsBlow(sk) && std::find(a.ability.brushed.begin(), a.ability.brushed.end(), o.id) != a.ability.brushed.end()) continue;
         struck.push_back(o.id);
@@ -755,6 +755,8 @@ void WorldSim::deployZone(Actor& a, const SkillDef& sk) {
         const Vec2 ahead = flat(a.anim.pos) + headingOf(a.anim.yaw) * sk.zone.ahead;
         if (walkable(a, ahead.x, ahead.y)) pos = {ahead.x, ground_.height(ahead.x, ahead.y, a.anim.pos.y), ahead.y};
     }
+    const bool harms = sk.targeting != Targeting::Self && sk.targeting != Targeting::SoftAlly && (sk.damage > 0 || sk.zone.damage > 0) && !sk.zone.follows && !sk.zone.atStart;
+    if (const Actor* prey = harms ? preyBelow(a, a.ability.aim, std::max(sk.range, sk.zone.radius)) : nullptr) pos = prey->anim.pos;
     if (a.anim.airborne) pos.y = ground_.height(pos.x, pos.z, pos.y);
     placeZone(a, sk, a.ability.slot, 0, pos, a.anim.yaw, zones_);
     raise(a, TriggerEvent::Deployed, {sk, a.ability.slot, pos, headingOf(a.anim.yaw), 0, 0, 1});

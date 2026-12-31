@@ -191,6 +191,7 @@ public:
     void setHud(bool visible) { hudVisible_ = visible; }
     void showProfiler(bool on) { profiler_ = on; }
     bool startEventNearby(const std::string& id);
+    bool leaveTraceNearby(const std::string& name);
     bool showDistrictPhase(const std::string& phase);
     void setWorldTempo(float tempo) { if (districts_) districts_->tempo = tempo; }
     void setStructureDamage(float share);
@@ -572,6 +573,13 @@ private:
     };
     std::vector<EventThing> eventThings(const WorldEvent& e) const;
     void showEvents(float dt);
+    void loadTraceLooks();
+    void markStreetAfterEvent(const EventTrace& trace);
+    void showTraceSpot(const EventTrace& trace, mm::Vec2 spot, size_t index, float dt);
+    void showEventTraces(float dt);
+    void hangSigns(const EventTrace& trace);
+    void showHeldGround(const EventTrace& trace);
+    void showSigns(const EventTrace& trace, const std::string& owner);
     void loadEventLooks();
     void preloadEventModels();
     /** Everything the first picture of a district would otherwise have to wait for. */
@@ -731,6 +739,35 @@ private:
         std::map<int, float> travelled;
         std::map<uint32_t, CivilianLook> crew;
     } eventShow_;
+    struct TraceStage {
+        struct Look {
+            TitanLook tones;
+            std::vector<EffectLayer> layers;
+            std::string thing, crew;
+            mm::Vec3 light;
+            float sparks = 0;
+            bool keepsTheThing = false;
+        };
+        std::array<Look, size_t(TraceKind::Count)> looks;
+        std::vector<StrikeSpot> spots;
+        bool loaded = false;
+        int lastMarked = 0;
+        struct Sign {
+            mm::Vec3 at;
+            float yaw = 0, begins = 0, size = 1;
+            const char* piece = "";
+        };
+        struct Wall {
+            mm::Vec3 at, out;
+            float away = 0, size = 1;
+        };
+        struct Search {
+            int next = 0;
+            std::vector<Wall> walls;
+        };
+        std::map<int, std::vector<Sign>> signs;
+        std::map<int, Search> searches;
+    } traceStage_;
     struct FoeStage {
         struct Landed {
             size_t faction = 0;

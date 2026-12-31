@@ -83,7 +83,7 @@ void ProjectileModels::append(const WorldSim& sim, const mm::Vec3& camera, std::
         const PropSpec spec = shotProp(pr.skill);
         if (spec.prop == ProjectileProp::None || distance > DRAW_METRES) continue;
         const float yaw = std::atan2(pr.dir.x, pr.dir.y);
-        draw(spec.prop, propTransform(spec, pr.pos, yaw, 0.0f, -spec.spin * pr.left), distance, out);
+        draw(spec.prop, propTransform(spec, pr.pos, yaw, std::atan(pr.climb), -spec.spin * pr.left), distance, out);
     }
     for (const AbilityZone& z : sim.zones())
         if (const float distance = length((z.pos + z.far) * 0.5f - camera); z.kind == ZoneKind::Winch && distance <= DRAW_METRES) appendWinch(sim, z, distance, out);

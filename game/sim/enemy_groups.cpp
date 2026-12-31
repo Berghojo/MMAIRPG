@@ -307,7 +307,7 @@ void WorldSim::spawnRoamingGroup(int index, Vec2 at, float floor) {
 bool WorldSim::settleGroup(Vec2 at, float floor) {
     const Vec3 hero = actors_[0].anim.pos;
     const float away = length(at - flat(hero));
-    if (away < SETTLE_COVERED || liftDistance(at) < LIFT_CALM) return false;
+    if (away < SETTLE_COVERED || liftDistance(at) < LIFT_CALM || keptClear(at)) return false;
     for (const EnemyGroup& g : enemyGroups_)
         if (length(g.at - at) < GROUP_SPACING) return false;
     if (away < SETTLE_OPEN) {

@@ -41,7 +41,7 @@ struct Args {
     bool takeTurns = false, clearView = true;
     std::string enemy;
     std::string enemyMotion;
-    std::string event;
+    std::string event, trace;
     float enemySeconds = -1;
     float warmUpSeconds = 0;
     bool visitPatrol = false;
@@ -128,6 +128,7 @@ void usage() {
         "  --gegner-animation <name>[,<sekunde>]  idle, walk, run, hit, death, streifen, todesstreifen, alert, spawn oder eine Faehigkeit des Gegners;\n"
         "                            alle = jede Bewegung nebeneinander, ohne Sekunde laeuft sie ab;\n"
         "                            streifen = jede Bewegung nacheinander, neun Augenblicke nebeneinander\n"
+        "  --ereignisspur <art>      Was ein Ereignis hinterlaesst, neben den Helden legen (fest, feuer, lager, sporen ...)\n"
         "  --ereignis <id>           Ereignis (assets/events/*.json) am naechsten Ort starten und dorthin gehen\n"
         "  --verbuendete <0..3>      Verbuendete des Bezirks rufen, wie sie bei dieser Bereitschaft kaemen\n"
         "  --verbuendete-handeln     mit --showcase verbuendete: jede Figur zeigt ihre dritte Faehigkeit\n"
@@ -323,6 +324,7 @@ Args parse(int argc, char** argv) {
         else if (k == "--gegner") a.enemy = val();
         else if (k == "--streife") a.visitPatrol = true;
         else if (k == "--ereignis") a.event = val();
+        else if (k == "--ereignisspur") a.trace = val();
         else if (k == "--selbstkampf") a.selfPlay = true;
         else if (k == "--luftkampf") a.selfPlay = a.fightInFlight = true;
         else if (k == "--verbuendete") a.allyReadiness = std::clamp(std::atoi(val().c_str()), 0, 3);
@@ -601,6 +603,10 @@ int main(int argc, char** argv) {
         }
         if (!args.event.empty() && !game.startEventNearby(args.event)) {
             std::fprintf(stderr, "Unbekanntes Ereignis '%s' auf dieser Karte\n", args.event.c_str());
+            return 2;
+        }
+        if (!args.trace.empty() && !game.leaveTraceNearby(args.trace)) {
+            std::fprintf(stderr, "Unbekannte Ereignisspur '%s'\n", args.trace.c_str());
             return 2;
         }
         if (args.selfPlay) game.sim().keepHeroUnharmed(true), game.autoplay(true), game.fightInFlight(args.fightInFlight);

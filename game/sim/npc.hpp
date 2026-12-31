@@ -46,6 +46,7 @@ enum class NpcActivity : uint8_t {
     Home, Work, Eat, Stroll, Sit, Vend, LightLamps, Patrol, Post, Beg, Play, Carry,  // scheduled
     Investigate, Engage, Flee, Down,                                                 // reactions
     Repair,
+    Toil,  // forced labour under an occupying faction
     Count
 };
 const char* npcActivityName(NpcActivity a);
@@ -62,6 +63,7 @@ struct NpcNeeds {
 };
 
 struct Npc {
+    float cowed = 0;  // seconds it still ducks before an occupier
     int id = 0;
     NpcRole role = NpcRole::Worker;
     uint32_t seed = 0;
@@ -211,6 +213,14 @@ struct RepairSite {
     bool obstructed = false;
 };
 
+/** Where occupiers make townsfolk work. Once `freed` they cheer. */
+struct LabourPost {
+    int id = 0;
+    mm::Vec2 at;
+    float radius = 1.6f;
+    bool freed = false;
+};
+
 struct NpcProfile {
     double totalMs = 0, thinkMs = 0, pathMs = 0, moveMs = 0, syncMs = 0;
     int near = 0, mid = 0, far = 0, hidden = 0, thinks = 0, paths = 0;
@@ -239,6 +249,8 @@ public:
         mm::Vec2 front;
         int soldiers = 0;
         float residents = 1;
+        std::vector<mm::Vec2> feasts;   // where people gather after an event went well
+        std::vector<mm::Vec2> hazards;  // fire, steam and the like: people run from them
         std::vector<mm::Vec2> troubled;  // `residents` counts around these places only; none = everywhere
     };
     void setMood(const TownMood& mood) { mood_ = mood; }
@@ -248,6 +260,9 @@ public:
     static constexpr float REPAIR_SECONDS = 9.0f;
     /** What waits for repair; handy townsfolk nearby take one site each, scold and hammer until it stands again. */
     void setRepairs(const std::vector<RepairSite>& sites);
+    static constexpr int TOILERS_PER_POST = 3;
+    void setLabour(const std::vector<LabourPost>& posts);
+    int toilersAtWork() const;
     float repairShare(int site) const;
     /** Sites finished during the last update. */
     const std::vector<int>& repaired() const { return repaired_; }
@@ -301,6 +316,16 @@ private:
         int worker = 0, gaveUp = 0, scolds = 0;
         float worked = 0, waits = 0;
     };
+    struct Labour {
+        LabourPost post;
+        std::array<int, TOILERS_PER_POST> toilers{};
+        float waits = 0;
+    };
+    const Labour* labourOf(const Npc& n) const;
+    mm::Vec2 toilStand(const Npc& n) const;
+    void releaseToilers(const Labour& labour);
+    void assignToilers(float dt, float hour);
+    void tendToilers(float dt);
     Repair* repairOf(const Npc& n);
     bool canRepair(const Npc& n) const;
     Npc* fetchRepairer(mm::Vec2 site);
@@ -355,7 +380,7 @@ private:
     NpcWorld world_;
     std::vector<Npc> npcs_;
     std::vector<NpcBark> barks_;
-    std::vector<Observer> players_, hostiles_;
+    std::vector<Observer> players_, hostiles_, overseers_;
     std::vector<Noise> noise_;
     std::vector<uint8_t> lampLit_;
     std::vector<std::array<int, 2>> seats_;
@@ -372,6 +397,8 @@ private:
     std::vector<Repair> repairs_;
     std::vector<int> repaired_;
     float repairClock_ = 0;
+    std::vector<Labour> labour_;
+    float labourClock_ = 0;
     std::vector<int> closed_;
     void pushOutOfMovingObstacles(Npc& n) const;
     std::vector<std::vector<mm::Collider>> statics_;  // per NPC, near tier only (refreshed serially)
