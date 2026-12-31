@@ -546,7 +546,7 @@
       "success": {"guard": ["@"], "text": "Die Haeuser hier sind abgesichert."},
       "followUps": [{"event": "ruine_stuetzen_atoxic", "after": ["failure", "timeout"], "weight": 8}],
       "sites": [
-        {"at": [22, 216], "entries": [[6, -24], [24, 0]], "objectives": [[13, 0], [-8, -5], [9, -9]], "node": "kuehlwerk"},
+        {"at": [22, 216], "entries": [[6, -24], [24, 0]], "objectives": [[13, 0], [-8, -2], [9, -9]], "node": "kuehlwerk"},
         {"at": [-190, 88], "entries": [[-22, 12], [-6, -24], [22, -12]], "objectives": [[-2, 9], [-11, -7], [9, -9]], "node": "westschacht"},
         {"at": [123, 25], "entries": [[-6, 24], [-24, -6], [0, -25]], "objectives": [[-11, -7], [-9, 2], [0, -13]], "node": "ostschacht"},
         {"at": [-101, -268], "entries": [[-18, 18], [22, -12]], "objectives": [[6, 0], [-2, 6], [-13, 3]], "node": "knoten"},
@@ -691,7 +691,7 @@
         {"at": [37, 217], "entries": [[-18, -18], [24, -6]], "objectives": [[-11, -7], [9, -9], [0, -13]], "node": "kuehlwerk"},
         {"at": [-181, 87], "entries": [[-24, 6], [6, -24]], "objectives": [[-5, -3], [9, -9], [-13, 3]], "node": "westschacht"},
         {"at": [137, 54], "entries": [[25, 0], [0, 25]], "objectives": [[13, 0], [-3, 13], [4, -4]], "node": "ostschacht"},
-        {"at": [-107, -259], "entries": [[-22, 12], [17, -17]], "objectives": [[-8, -5], [9, -9], [0, -6]], "node": "knoten"},
+        {"at": [-107, -259], "entries": [[-22, 12], [17, -17]], "objectives": [[-8, -5], [9, -10], [0, -6]], "node": "knoten"},
         {"at": [63, -336], "entries": [[25, 0], [6, 24], [-22, 6]], "objectives": [[13, 0], [-3, 13], [-5, -3]], "node": "verteiler"}
       ],
       "stages": [

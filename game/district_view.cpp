@@ -79,10 +79,6 @@ std::string modelPath(const std::string& model) {
 
 double wallClock() { return double(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count()); }
 
-float levelOf(const StructureDef& house, const StructureStatus& status) {
-    return status.standingShare() >= 1.0f ? house.roof : house.base + std::max(STUMP, status.standingShare() * (house.roof - house.base));
-}
-
 int severity(StructureState s) { return s == StructureState::Damaged ? 1 : s == StructureState::Heavy ? 2 : s == StructureState::Destroyed ? 3 : 0; }
 
 constexpr float LIGHT_CHANGES_WITHIN = 24;
@@ -394,7 +390,7 @@ void Game::updateRuins(float dt) {
         const StructureDef& house = def->structures[i];
         if (!house.house() || sectors_.buildings()[i] < 0) continue;
         ShownHouse& shown = shownHouses_[i];
-        const float target = levelOf(house, status.structures[i]);
+        const float target = standingLevel(house, status.structures[i]);
         if (!shown.known || house.id == def->colossus.vessel) shown = {target, 0, true};
         else if (target < shown.level) collapse(house, shown, target, dt);
         else shown = {std::min(target, shown.level + REBUILD_CLIMB * dt), 0, true};

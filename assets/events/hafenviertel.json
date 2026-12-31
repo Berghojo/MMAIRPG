@@ -113,8 +113,8 @@
       "failure": {"progress": 0.07},
       "sites": [
         {"at": [-621, 142], "entries": [[25, 0], [-18, -18]], "objectives": [[13, 0], [-8, -5], [9, -9]]},
-        {"at": [701, 185], "entries": [[-12, -22], [18, -18], [-16, 9]], "objectives": [[-11, -7], [9, -9], [0, -13]]},
-        {"at": [101, 250], "entries": [[25, 0], [-25, 0], [0, -25]], "objectives": [[13, 0], [-11, -7], [9, -9]]}
+        {"at": [701, 185], "entries": [[-12, -22], [18, -18], [-16, 9]], "objectives": [[-11, -7], [7, -9], [0, -13]]},
+        {"at": [101, 250], "entries": [[25, 0], [-25, 0], [0, -25]], "objectives": [[13, 0], [-12, -9], [9, -9]]}
       ],
       "stages": [
         {"id": "ketten", "text": "Loese die drei Ankerketten", "goal": "valves", "time": 270, "marker": "ANKERKETTE", "action": "Ankerkette loesen", "waves": [{"delay": 0, "enemies": [{"enemy": "sky_deckhand", "count": 2, "perExtraMember": 0.5}]}, {"delay": 40, "enemies": [{"enemy": "sky_deckhand", "count": 2}, {"enemy": "glider_scout", "count": 1}]}]}
@@ -699,7 +699,7 @@
         {"at": [417, 205], "entries": [[-24, 6], [6, -24], [13, 13]], "objectives": [[9, 0], [9, -9], [-13, 3]], "node": "mole"},
         {"at": [193, 210], "entries": [[0, 25], [0, -25]], "objectives": [[2.0, 0.0], [-3, 13], [-5, -3]], "node": "frachtkai"},
         {"at": [339, 18], "entries": [[25, 0], [-25, 0], [0, 17]], "objectives": [[13, 0], [-2, 6], [-5, -3]], "node": "werft"},
-        {"at": [170, 61], "entries": [[25, 0], [-24, -6]], "objectives": [[13, 0], [-11, -7], [4, -4]], "node": "speicher"},
+        {"at": [170, 61], "entries": [[25, 0], [-24, -6]], "objectives": [[11, 0], [-11, -7], [4, -4]], "node": "speicher"},
         {"at": [45, 199], "entries": [[-18, 18], [8, 15]], "objectives": [[6, 0], [-3, 13], [6, 11]], "node": "fischmarkt"},
         {"at": [-16, 216], "entries": [[0, 25], [6, -24]], "objectives": [[-3, 13], [-8, -5], [9, -9]], "node": "zollturm"}
       ],

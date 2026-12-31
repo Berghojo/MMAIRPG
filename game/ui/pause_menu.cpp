@@ -6,6 +6,7 @@ int PauseMenu::entries() const {
     switch (page_) {
         case MenuPage::Main: return int(MenuEntry::Count);
         case MenuPage::Controls: return 1;                         // Back
+        case MenuPage::Sound: return TONE_ENTRY + 2;
         case MenuPage::SwapClass: return SEX_ENTRY + 2;
         case MenuPage::Developer: return int(DeveloperEntry::Count) + 1;
         case MenuPage::Travel: return MAP_COUNT + 1;
@@ -28,14 +29,25 @@ MenuCommand PauseMenu::press(MenuKey k, ClassId current, Sex currentSex) {
             if (n > 0) cursor_ = (cursor_ + (k == MenuKey::Up ? n - 1 : 1)) % n;
             return {};
         }
+        case MenuKey::Left: return changeVolume(-1);
+        case MenuKey::Right: return changeVolume(1);
         case MenuKey::Confirm: return open() ? activate(cursor_, current, currentSex) : MenuCommand{};
     }
     return {};
 }
 
+MenuCommand PauseMenu::changeVolume(int steps) const {
+    if (page_ != MenuPage::Sound || cursor_ >= MIX_GROUPS) return {};
+    MenuCommand louder{MenuCommand::Kind::ChangeVolume};
+    louder.group = MixGroup(cursor_);
+    louder.steps = steps;
+    return louder;
+}
+
 void PauseMenu::leavePage() {
     switch (page_) {
         case MenuPage::Controls: return openPage(MenuPage::Main, int(MenuEntry::Controls));
+        case MenuPage::Sound: return openPage(MenuPage::Main, int(MenuEntry::Sound));
         case MenuPage::SwapClass: return openPage(MenuPage::Main, int(MenuEntry::SwapClass));
         case MenuPage::Developer: return openPage(MenuPage::Main, int(MenuEntry::Developer));
         case MenuPage::Travel: return openPage(MenuPage::Developer, int(DeveloperEntry::Travel));
@@ -94,8 +106,7 @@ MenuCommand PauseMenu::activate(int i, ClassId current, Sex currentSex) {
                 case MenuEntry::Controls: openPage(MenuPage::Controls, 0); break;
                 case MenuEntry::Drama: return {MenuCommand::Kind::NextDrama};
                 case MenuEntry::Lens: return {MenuCommand::Kind::ToggleLens};
-                case MenuEntry::Voices: return {MenuCommand::Kind::NextVoiceLevel};
-                case MenuEntry::Tone: return {MenuCommand::Kind::NextVoiceTone};
+                case MenuEntry::Sound: openPage(MenuPage::Sound, 0); break;
                 case MenuEntry::Headwear: return {MenuCommand::Kind::ToggleHeadwear};
                 case MenuEntry::SwapClass:
                     openPage(MenuPage::SwapClass, int(current));
@@ -116,6 +127,7 @@ MenuCommand PauseMenu::activate(int i, ClassId current, Sex currentSex) {
             if (c == current && sex_ == currentSex) return {};
             return {MenuCommand::Kind::SwapClass, c, sex_};
         }
+        case MenuPage::Sound: return i == TONE_ENTRY ? MenuCommand{MenuCommand::Kind::NextVoiceTone} : MenuCommand{};
         case MenuPage::Developer: return activateDeveloper(DeveloperEntry(i));
         case MenuPage::Arena: return activateArena(ArenaEntry(i));
         case MenuPage::Travel: {
@@ -146,8 +158,7 @@ const char* PauseMenu::entryLabel(MenuEntry e) {
         case MenuEntry::Controls: return "STEUERUNG";
         case MenuEntry::Drama: return "KAMPFEFFEKTE";
         case MenuEntry::Lens: return "LINSENEFFEKTE";
-        case MenuEntry::Voices: return "STIMMEN";
-        case MenuEntry::Tone: return "HELDENSTIMME";
+        case MenuEntry::Sound: return "TON UND LAUTSTAERKE";
         case MenuEntry::Headwear: return "KOPFBEDECKUNG";
         case MenuEntry::SwapClass: return "KLASSE WECHSELN";
         case MenuEntry::Developer: return "ENTWICKLER";

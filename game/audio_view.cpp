@@ -10,7 +10,6 @@ using namespace mm;
 namespace game {
 
 namespace {
-constexpr float MUSIC_LEVEL = 0.5f;
 constexpr float BOSS_MUSIC_METRES = 45.0f, IN_COMBAT_SECONDS = 1.0f, STREETS_FROM = 0.5f;
 constexpr float VOICE_HEIGHT = 1.6f, VOICE_GAIN = 0.8f, COMPANION_VOICE = 0.6f, VOICE_METRES = 35.0f;
 constexpr float SWING_VOICE_CHANCE = 0.3f, SKILL_VOICE_CHANCE = 0.7f, PAIN_VOICE_CHANCE = 0.6f, VOICE_PAUSE = 1.1f;
@@ -57,7 +56,6 @@ void Game::updateMusic(float dt) {
     now.titanFinale = sim_->colossus().finale;
     musicDirector_.update(now, dt);
     if (int(musicDirector_.mood()) == musicPlaying_) return;
-    if (musicPlaying_ == MusicPlayer::SILENCE) mixer_.setBusVolume(Bus::Music, MUSIC_LEVEL);
     musicPlaying_ = int(musicDirector_.mood());
     MusicMood heard = musicDirector_.mood();
     while (!music_.has(int(heard)) && standInFor(heard) != heard) heard = standInFor(heard);

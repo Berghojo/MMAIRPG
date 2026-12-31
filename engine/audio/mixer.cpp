@@ -107,9 +107,10 @@ void Mixer::setListener(Vec3 pos, Vec3 fwd, Vec3 up, Vec3 focus) {
 
 void Mixer::setBusVolume(Bus b, float v) {
     Command c;
+    constexpr float LOUDEST_BUS = 2.0f;
     c.type = Command::BusVol;
     c.sound = int(b);
-    c.value = std::clamp(v, 0.0f, 1.0f);
+    c.value = std::clamp(v, 0.0f, LOUDEST_BUS);
     push(c);
 }
 

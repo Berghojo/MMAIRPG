@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "game/content/battle_drama.hpp"
+#include "game/sim/sound_mix.hpp"
 #include "game/sim/voice_settings.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/minimap_map.hpp"
@@ -48,7 +49,7 @@ struct SaveGame {
     std::vector<SavedGear> worn;
     std::string world, events;
     DramaLevel drama = DramaLevel::Full;
-    VoiceLevel voices = VoiceLevel::Full;
+    SoundMix mix;
     VoiceTone tone = VoiceTone::Natural;
     bool headwearShown = true;
     bool lensEffects = true;

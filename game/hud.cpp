@@ -38,6 +38,7 @@ const char* menuTitle(MenuPage p) {
     switch (p) {
         case MenuPage::Main: return "Pause";
         case MenuPage::Controls: return "Steuerung";
+        case MenuPage::Sound: return "Ton";
         case MenuPage::SwapClass: return "Klasse wechseln";
         case MenuPage::Developer: return "Entwickler";
         case MenuPage::Travel: return "Bezirk wechseln";
@@ -101,6 +102,7 @@ void Game::showUi(const std::string& which) {
     }
     menu_.press(MenuKey::Escape, c, sex);
     if (which == "steuerung") menu_.activate(int(MenuEntry::Controls), c, sex);
+    if (which == "ton") menu_.activate(int(MenuEntry::Sound), c, sex);
     if (which == "klassen") menu_.activate(int(MenuEntry::SwapClass), c, sex);
     if (which != "entwickler" && which != "bezirke" && which != "titan" && which != "arena") return;
     menu_.activate(int(MenuEntry::Developer), c, sex);
@@ -174,7 +176,7 @@ void Game::drawHud(int w, int h) {
 
         // ---- AUDIO: mute / volume toast (bottom right)
         if (muted_ || volumeShown_ > 0) {
-            const std::string t = muted_ ? std::string("Ton aus") : fmt("Lautstaerke %.0f %%", double(volume_ * 100));
+            const std::string t = muted_ ? std::string("Ton aus") : fmt("Lautstaerke %.0f %%", double(mix_.of(MixGroup::Master)));
             const TextStyle st = K.label(14, hud::TEXT);
             const float tw = K.measure(t, st) + 28 * u, th = 30 * u;
             K.pill(float(w) - tw - 24 * u, float(h) - 96 * u, tw, th, muted_ ? 1 : std::min(1.0f, volumeShown_ * 3));
@@ -636,6 +638,7 @@ Game::MenuLayout Game::menuLayout(int w, int h) const {
     const int n = menu_.entries();
     switch (menu_.page()) {
         case MenuPage::Main: ph = pad + title + float(n) * (entryH + gap) - gap + pad; break;
+        case MenuPage::Sound:
         case MenuPage::Developer:
         case MenuPage::Travel:
         case MenuPage::Arena:
@@ -678,6 +681,24 @@ Game::MenuLayout Game::menuLayout(int w, int h) const {
     return L;
 }
 
+Game::MenuBox Game::volumeSlider(const MenuBox& entry) const {
+    const float u = hudKit().u;
+    return {entry.x + 150 * u, entry.y + entry.h / 2 - 4 * u, entry.w - 224 * u, 8 * u};
+}
+
+void Game::drawVolume(const MenuBox& box, MixGroup group, bool chosen) const {
+    const hud::Kit K = hudKit();
+    const float u = K.u, middle = box.y + box.h / 2, share = float(mix_.of(group)) / float(SoundMix::most(group));
+    const uint32_t ink = chosen ? hud::GOLD : hud::TEXT;
+    const MenuBox bar = volumeSlider(box);
+    K.text(MIX_LABELS[size_t(group)], box.x + 16 * u, middle, K.label(15, ink).at(Align::Left, VAlign::Middle));
+    K.b.shape(bar.x, bar.y, bar.w, bar.h, ShapeStyle{packColor(12, 12, 15, 230), packColor(255, 255, 255, 40), 4 * u, std::max(1.0f, u)});
+    if (share > 0) K.b.shape(bar.x, bar.y, bar.w * share, bar.h, ShapeStyle{hud::GOLD_DEEP, 0, 4 * u});
+    if (group != MixGroup::Master) K.b.rect(bar.x + bar.w * 100.0f / float(SoundMix::most(group)), bar.y - 4 * u, std::max(1.0f, u), bar.h + 8 * u, hud::withAlpha(hud::DIM, 0.8f));
+    K.b.shape(bar.x + bar.w * share - 7 * u, middle - 7 * u, 14 * u, 14 * u, ShapeStyle{ink, 0, 7 * u});
+    K.text(fmt("%d %%", mix_.of(group)), box.x + box.w - 14 * u, middle, K.label(14, ink).at(Align::Right, VAlign::Middle));
+}
+
 void Game::drawPauseMenu(int w, int h) {
     const MenuLayout L = menuLayout(w, h);
     const hud::Kit K = hudKit();
@@ -702,6 +723,7 @@ void Game::drawPauseMenu(int w, int h) {
     const int cursor = menu_.cursor();
     switch (menu_.page()) {
         case MenuPage::Main:
+        case MenuPage::Sound:
         case MenuPage::Developer:
         case MenuPage::Travel:
         case MenuPage::Arena:
@@ -710,6 +732,10 @@ void Game::drawPauseMenu(int w, int h) {
                 if (i == menu_.backEntry()) continue;
                 const MenuBox& b = L.entry[size_t(i)];
                 button(b, i == cursor);
+                if (menu_.page() == MenuPage::Sound && i < MIX_GROUPS) {
+                    drawVolume(b, MixGroup(i), i == cursor);
+                    continue;
+                }
                 TextStyle st = K.label(16, i == cursor ? hud::GOLD : hud::TEXT);
                 st.tracking = 0.12f;
                 K.text(menuEntryText(i), b.x + b.w / 2, b.y + b.h / 2, st.at(Align::Center, VAlign::Middle));
@@ -776,7 +802,7 @@ void Game::drawPauseMenu(int w, int h) {
     // key help under the panel (labels from the controls table)
     const float kh = 22 * u, fy = std::min(float(h) - kh - 8 * u, P.y + P.h + 16 * u);
     const std::pair<const char*, const char*> keys[] = {{controlBinding(Control::MenuUp).keyLabel, "Waehlen"},
-                                                        {controlBinding(Control::MenuConfirm).keyLabel, "Bestaetigen"},
+                                                        {menu_.page() == MenuPage::Sound ? "LINKS / RECHTS" : controlBinding(Control::MenuConfirm).keyLabel, menu_.page() == MenuPage::Sound ? "Aendern" : "Bestaetigen"},
                                                         {controlBinding(Control::Menu).keyLabel, menu_.page() == MenuPage::Main ? "Schliessen" : "Zurueck"}};
     const TextStyle fs = K.body(14, hud::TEXT);
     float fw = 0;

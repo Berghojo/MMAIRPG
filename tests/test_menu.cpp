@@ -51,9 +51,26 @@ TEST("Menue: Kampfeffekte schalten weiter und lassen das Menue offen") {
     m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);
     CHECK(m.activate(int(game::MenuEntry::Drama), ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::NextDrama);
     CHECK(m.activate(int(game::MenuEntry::Lens), ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::ToggleLens);
-    CHECK(m.activate(int(game::MenuEntry::Voices), ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::NextVoiceLevel);
-    CHECK(m.activate(int(game::MenuEntry::Tone), ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::NextVoiceTone);
     CHECK(m.page() == MenuPage::Main);
+}
+
+TEST("Menue: die Tonseite regelt jede Gruppe mit links und rechts") {
+    game::PauseMenu m;
+    m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);
+    CHECK(m.press(MenuKey::Right, ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::None);
+    m.activate(int(game::MenuEntry::Sound), ClassId::Klinge, game::Sex::Female);
+    CHECK(m.page() == MenuPage::Sound);
+    for (int k = 0; k < game::MIX_GROUPS; ++k) {
+        m.hover(k);
+        const MenuCommand quieter = m.press(MenuKey::Left, ClassId::Klinge, game::Sex::Female);
+        CHECK(quieter.kind == MenuCommand::Kind::ChangeVolume);
+        CHECK(quieter.group == game::MixGroup(k) && quieter.steps == -1);
+        CHECK_EQ(m.press(MenuKey::Right, ClassId::Klinge, game::Sex::Female).steps, 1);
+    }
+    CHECK(m.activate(game::TONE_ENTRY, ClassId::Klinge, game::Sex::Female).kind == MenuCommand::Kind::NextVoiceTone);
+    CHECK(m.page() == MenuPage::Sound);
+    m.press(MenuKey::Escape, ClassId::Klinge, game::Sex::Female);
+    CHECK_EQ(m.cursor(), int(game::MenuEntry::Sound));
 }
 
 TEST("Menue: Untermenues, Esc fuehrt zurueck, Beenden") {

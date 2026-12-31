@@ -253,31 +253,40 @@ TEST("Spielstand: abgeschaltete Trefferblitze eines aelteren Stands bleiben aus"
     CHECK(loaded.drama == game::DramaLevel::Calm);
 }
 
-TEST("Spielstand: Lautstaerke der Stimmen und Klang der Heldenstimme bleiben, alte Staende bekommen die uebliche Stimme") {
+TEST("Spielstand: das Mischpult und der Klang der Heldenstimme bleiben") {
     game::SaveGame save;
-    save.voices = game::VoiceLevel::Quiet;
+    save.mix.set(game::MixGroup::Music, 30);
+    save.mix.set(game::MixGroup::Voices, 150);
     save.tone = game::VoiceTone::Deep;
-    std::string text = game::writeSave(save);
     game::SaveGame loaded;
     std::vector<std::string> problems;
-    CHECK(game::readSave(text, loaded, problems));
-    CHECK(loaded.voices == game::VoiceLevel::Quiet);
+    CHECK(game::readSave(game::writeSave(save), loaded, problems));
+    CHECK(loaded.mix == save.mix);
     CHECK(loaded.tone == game::VoiceTone::Deep);
-    for (const std::string gone : {",\n  \"voices\": \"leise\"", ",\n  \"tone\": \"tiefer\""}) {
-        CHECK(text.find(gone) != std::string::npos);
-        text.erase(text.find(gone), gone.size());
-    }
-    game::SaveGame old;
-    CHECK(game::readSave(text, old, problems));
-    CHECK(old.voices == game::VoiceLevel::Full);
-    CHECK(old.tone == game::VoiceTone::Natural);
 }
 
-TEST("Stimmeinstellung: jeder Druck geht eine Stufe weiter und kommt wieder am Anfang an, aus ist still") {
-    game::VoiceLevel level = game::VoiceLevel::Full;
-    for (int i = 0; i < int(game::VoiceLevel::Count); ++i) level = game::nextVoiceLevel(level);
-    CHECK(level == game::VoiceLevel::Full);
-    CHECK_EQ(game::voiceVolume(game::VoiceLevel::Off), 0.0f);
+TEST("Spielstand: alte Staende behalten ihre leisen Stimmen, der Rest ist wie gemischt") {
+    game::SaveGame loaded;
+    std::vector<std::string> problems;
+    CHECK(game::readSave("{\"version\": 1, \"level\": 3, \"voices\": \"aus\"}", loaded, problems));
+    CHECK_EQ(loaded.mix.of(game::MixGroup::Voices), 0);
+    CHECK_EQ(loaded.mix.of(game::MixGroup::Music), 100);
+    game::SaveGame older;
+    CHECK(game::readSave("{\"version\": 1, \"level\": 3}", older, problems));
+    CHECK(older.mix == game::SoundMix{});
+}
+
+TEST("Mischpult: Regler rasten ein und bleiben in ihren Grenzen") {
+    game::SoundMix mix;
+    mix.slide(game::MixGroup::Music, 0.52f);
+    CHECK_EQ(mix.of(game::MixGroup::Music), 100);
+    mix.step(game::MixGroup::Master, 9);
+    CHECK_EQ(mix.of(game::MixGroup::Master), 100);
+    mix.step(game::MixGroup::Effects, -99);
+    CHECK_EQ(mix.of(game::MixGroup::Effects), 0);
+}
+
+TEST("Stimmeinstellung: jeder Druck geht eine Stufe weiter und kommt wieder am Anfang an") {
     game::VoiceTone tone = game::VoiceTone::Natural;
     for (int i = 0; i < int(game::VoiceTone::Count); ++i) tone = game::nextVoiceTone(tone);
     CHECK(tone == game::VoiceTone::Natural);

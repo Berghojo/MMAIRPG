@@ -539,22 +539,26 @@ float loomingCover() {
   if (along > 0.0 && along < far) cover = min(cover, smoothstep(1.6, 4.0, length(off - dir * along)));
   return cover;
 }
+
+const float HERO_MIDDLE = 1.15, FLOOR_MARGIN = 0.15;
+const float WALL_AT_THE_HERO = 0.3, OPENING_ON_SCREEN = 0.3, OPENING_EDGE = 0.9;
+
+bool cutAway() {
+  if (u_cameraCutaway.w <= 0.0) return false;
+  float floorLevel = u_cameraCutaway.y - HERO_MIDDLE + FLOOR_MARGIN;
+  if (v_world.y < floorLevel && u_camPos.y > floorLevel) return false;
+  vec3 toHero = u_cameraCutaway.xyz - u_camPos.xyz;
+  float far = length(toHero);
+  vec3 dir = toHero / max(far, 1e-3);
+  float along = dot(v_world - u_camPos.xyz, dir);
+  if (along <= 0.0 || along > far - WALL_AT_THE_HERO) return false;
+  float opening = max(u_cameraCutaway.w / far, OPENING_ON_SCREEN) * along;
+  float aside = length(v_world - u_camPos.xyz - dir * along);
+  return 1.0 - smoothstep(opening * OPENING_EDGE, opening, aside) > bayer4x4(ivec2(gl_FragCoord.xy));
+}
 )" + R"(
 void main() {
-  if (u_isCharacterPass == 0 && u_cameraCutaway.w > 0.0 && v_world.y > u_cameraCutaway.y - 0.95) {
-    vec3 seg = u_cameraCutaway.xyz - u_camPos.xyz;
-    float segLen2 = dot(seg, seg);
-    if (segLen2 > 0.04) {
-      float t = dot(v_world - u_camPos.xyz, seg) / segLen2;
-      if (t > 0.02 && t < 0.92) {
-        vec3 closest = u_camPos.xyz + seg * t;
-        float dist = length(v_world - closest);
-        float opening = u_cameraCutaway.w * t;
-        float cut = 1.0 - smoothstep(opening * 0.88, opening, dist);
-        if (cut > bayer4x4(ivec2(gl_FragCoord.xy))) discard;
-      }
-    }
-  }
+  if (u_isCharacterPass == 0 && cutAway()) discard;
 
   PbrInstance inst = u_pbrInst[v_inst];
   if (fadedAway(inst.meta.z)) discard;

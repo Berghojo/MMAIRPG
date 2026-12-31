@@ -507,7 +507,7 @@
         {"at": [-153, 44], "entries": [[6, 24], [-24, -6]], "objectives": [[-3, 13], [-11, -7], [6, 11]], "node": "laternenstollen"},
         {"at": [-107, -102], "entries": [[12, 22], [-12, -22]], "objectives": [[-2, 6], [6, 11], [0, -6]], "node": "bergemarkt"},
         {"at": [45, 13], "entries": [[12, 22], [-6, -24], [21.3, -11.2]], "objectives": [[6, 11], [0, -13], [6, 2]], "node": "haengebruecken"},
-        {"at": [-60, -56], "entries": [[22, 13], [13, -22]], "objectives": [[13, 0], [9, -9], [6, 11]], "node": "siedlung"}
+        {"at": [-60, -56], "entries": [[22, 13], [13, -22]], "objectives": [[13, 0], [9, -8], [6, 11]], "node": "siedlung"}
       ],
       "stages": [
         {"id": "s_work", "text": "Bau die Barrikade fertig", "goal": "work", "time": 315, "waves": [{"delay": 25, "enemies": [{"enemy": "junk_snatcher", "count": 2}]}], "marker": "BARRIKADE", "counter": "Erledigt", "amount": 9}
@@ -641,7 +641,7 @@
       "followUps": [{"event": "strasse_dietiefe", "after": ["success", "partial"], "weight": 5}],
       "sites": [
         {"at": [-125, 163], "entries": [[-13, 22], [-18, -18]], "objectives": [[-3, 13], [-11, -7], [-13, 3]], "node": "thronhalle"},
-        {"at": [-156, 31], "entries": [[6, 24], [-25, 0]], "objectives": [[-3, 13], [-11, -7], [-13, 3]], "node": "laternenstollen"},
+        {"at": [-156, 31], "entries": [[6, 24], [-25, 0]], "objectives": [[-3, 13], [-11, -7], [-12, 4]], "node": "laternenstollen"},
         {"at": [-106, -102], "entries": [[22, 13], [-12, -22]], "objectives": [[-2, 9], [6, 11], [0, -6]], "node": "bergemarkt"},
         {"at": [71, 11], "entries": [[-6, -24], [16, 16], [15, -8]], "objectives": [[6, -6], [6, 11], [0, -13]], "node": "haengebruecken"}
       ],
@@ -695,7 +695,7 @@
       "followUps": [{"event": "rettung_dietiefe", "after": ["failure", "timeout"], "weight": 6}],
       "sites": [
         {"at": [-141, 143], "entries": [[12, 22], [-6, -24], [16, -9]], "objectives": [[13, 0], [-2, 9], [9, -9]], "node": "thronhalle"},
-        {"at": [-175, -6], "entries": [[12, 22], [-22, -13], [-17, 17]], "objectives": [[-3, 13], [-11, -7], [4, -4]], "node": "laternenstollen"},
+        {"at": [-175, -6], "entries": [[12, 22], [-22, -13], [-17, 17]], "objectives": [[-3, 14], [-11, -7], [4, -4]], "node": "laternenstollen"},
         {"at": [-111, -157], "entries": [[16, 4], [0, 17]], "objectives": [[9, 0], [3, -13], [0, 13]], "node": "bergemarkt"},
         {"at": [91, -16], "entries": [[-12, -22], [11, 20]], "objectives": [[-11, -7], [6, 11], [-6, 0]], "node": "haengebruecken"},
         {"at": [-18, -41], "entries": [[-24, 6], [-6, -23], [14, 14]], "objectives": [[6, 11], [-13, 3], [0, -9]], "node": "siedlung"}
@@ -773,7 +773,7 @@
       "followUps": [{"event": "rettung_dietiefe", "after": ["failure", "timeout"], "weight": 6}],
       "sites": [
         {"at": [-123, 146], "entries": [[0, 25], [-22, -13]], "objectives": [[-3, 13], [-11, -7], [-4, 4]], "node": "thronhalle"},
-        {"at": [-165, 12], "entries": [[6, 24], [-24, -6]], "objectives": [[-3, 13], [-11, -7], [6, -6]], "node": "laternenstollen"},
+        {"at": [-165, 12], "entries": [[6, 24], [-24, -6]], "objectives": [[-3, 13], [-11, -8], [6, -6]], "node": "laternenstollen"},
         {"at": [-115, -135], "entries": [[-25, 0], [0, 19]], "objectives": [[-2, 9], [-11, -7], [-13, 3]], "node": "bergemarkt"},
         {"at": [83, 9], "entries": [[-18, -18], [-4, 16]], "objectives": [[-3, 13], [-11, -7], [0, -6]], "node": "haengebruecken"},
         {"at": [-45, -36], "entries": [[18, 18], [-12, -22]], "objectives": [[13, 0], [6, -6], [6, 11]], "node": "siedlung"}
@@ -800,7 +800,7 @@
       "followUps": [{"event": "ruine_stuetzen_dietiefe", "after": ["success", "partial"], "weight": 4}],
       "sites": [
         {"at": [-136, 192], "entries": [[25, 0], [-24, 6], [-6, -24]], "objectives": [[13, 0], [-13, 3], [0, -13]], "node": "thronhalle"},
-        {"at": [-178, 42], "entries": [[-6, -24], [25, 0]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "laternenstollen"},
+        {"at": [-178, 42], "entries": [[-6, -24], [25, 0]], "objectives": [[13, 0], [-11, -7], [10, -10]], "node": "laternenstollen"},
         {"at": [-162, -110], "entries": [[12, 22], [-12, -22]], "objectives": [[-2, 6], [-5, -3], [6, 11]], "node": "bergemarkt"},
         {"at": [32, -25], "entries": [[12, 22], [-12, -22]], "objectives": [[-2, 6], [-5, -3], [6, 11]], "node": "haengebruecken"}
       ],

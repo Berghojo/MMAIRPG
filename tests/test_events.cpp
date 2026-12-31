@@ -345,12 +345,16 @@ TEST("Ereignisse: im Wiederaufbau wirft ein ungeloestes die Baustellen zurueck, 
     const auto& structures = world.def(map)->structures;
     for (size_t i = 0; i < structures.size(); ++i) world.strike(map, int(i), structures[i].integrity);
     world.enterPhase(map, game::DistrictPhase::Reconstruction);
-    world.advance(600.0f);
-    const float before = world.status(map).structures[0].repair;
+    world.advance(300.0f);
+    const auto& sites = world.status(map).structures;
+    const auto begun = std::find_if(sites.begin(), sites.end(), [](const game::StructureStatus& s) { return s.rebuilding && s.repair > 0.05f; });
+    CHECK(begun != sites.end());
+    const size_t site = size_t(begun - sites.begin());
+    const float before = begun->repair;
     game::Consequence price;
     price.progress = -0.05f;
     world.apply(map, price);
-    CHECK_NEAR(world.status(map).structures[0].repair, before - 0.05f, 1e-4);
+    CHECK_NEAR(world.status(map).structures[site].repair, before - 0.05f, 1e-4);
     const float longest = world.def(map)->phase(game::DistrictPhase::Reconstruction).minutes.max * 60.0f;
     for (float t = 0; t < longest; t += 10.0f) {
         world.advance(10.0f);

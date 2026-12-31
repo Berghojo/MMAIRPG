@@ -124,6 +124,12 @@ void readLegendary(const JsonReader& r, SaveGame& save) {
     }
 }
 
+std::string mixText(const SoundMix& mix) {
+    std::string text = "{";
+    for (int k = 0; k < MIX_GROUPS; ++k) text += std::string(k ? ", " : "") + "\"" + MIX_KEYS[size_t(k)] + "\": " + std::to_string(mix.percent[size_t(k)]);
+    return text + "}";
+}
+
 std::filesystem::path fromEnvironment(const char* name) {
     const char* value = std::getenv(name);
     return value && *value ? std::filesystem::path(value) : std::filesystem::path();
@@ -137,7 +143,7 @@ std::string writeSave(const SaveGame& save) {
         << ",\n  \"coins\": " << save.coins << ",\n  \"keyLevel\": " << save.keyLevel << ",\n  \"gear\": " << save.gear;
     if (save.cls)
         out << ",\n  \"class\": " << quoted(nameOf(*save.cls, CLASS_NAMES)) << ",\n  \"sex\": " << quoted(nameOf(save.sex, SEX_NAMES));
-    out << ",\n  \"drama\": " << quoted(nameOf(save.drama, DRAMA_NAMES)) << ",\n  \"voices\": " << quoted(nameOf(save.voices, VOICE_LEVELS)) << ",\n  \"tone\": " << quoted(nameOf(save.tone, VOICE_TONES));
+    out << ",\n  \"drama\": " << quoted(nameOf(save.drama, DRAMA_NAMES)) << ",\n  \"mix\": " << mixText(save.mix) << ",\n  \"tone\": " << quoted(nameOf(save.tone, VOICE_TONES));
     out << ",\n  \"headwearShown\": " << (save.headwearShown ? "true" : "false");
     out << ",\n  \"lensEffects\": " << (save.lensEffects ? "true" : "false");
     if (save.appearance) writeAppearance(out, *save.appearance);
@@ -230,6 +236,17 @@ bool flashesWereSwitchedOff(const JsonReader& r) {
     r.flag("impactFrames", flashes);
     return !flashes;
 }
+/** Saves from before the mixing desk only knew how loud people speak. */
+void readMix(const JsonReader& r, SoundMix& mix) {
+    if (r.has("voices")) {
+        VoiceLevel level = VoiceLevel::Full;
+        r.choice("voices", level, VOICE_LEVELS);
+        mix.slide(MixGroup::Voices, voiceVolume(level) * 100.0f / float(SoundMix::most(MixGroup::Voices)));
+    }
+    if (!r.has("mix")) return;
+    const JsonReader stored = r.child("mix");
+    for (int k = 0; k < MIX_GROUPS; ++k) stored.whole(MIX_KEYS[size_t(k)], mix.percent[size_t(k)], 0, SoundMix::most(MixGroup(k)));
+}
 }  // namespace
 
 bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& problems) {
@@ -250,7 +267,7 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
     r.number("gear", save.gear, 1.0f, MAX_GEAR);
     if (r.has("drama")) r.choice("drama", save.drama, DRAMA_NAMES);
     else if (flashesWereSwitchedOff(r)) save.drama = DramaLevel::Calm;
-    if (r.has("voices")) r.choice("voices", save.voices, VOICE_LEVELS);
+    readMix(r, save.mix);
     if (r.has("tone")) r.choice("tone", save.tone, VOICE_TONES);
     r.flag("headwearShown", save.headwearShown);
     r.flag("lensEffects", save.lensEffects);

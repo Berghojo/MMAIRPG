@@ -11,6 +11,7 @@
 #include "engine/render/glb_loader.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/floor_kind.hpp"
+#include "game/content/prop_body.hpp"
 
 namespace game {
 using namespace mm;
@@ -66,7 +67,8 @@ CollisionShapes collisionShapes(const std::vector<AuthoredProp>& props) {
     CollisionShapes shapes;
     std::vector<std::string> unread;
     for (const AuthoredProp& prop : props) {
-        if (!blocksOrCarries(prop)) continue;
+        const std::optional<PropBody> body = bodyOfDecoration(prop);
+        if (!blocksOrCarries(prop) && !(body && body->shape == PropBody::Shape::Whole)) continue;
         const auto [entry, isNew] = shapes.try_emplace(prop.glb);
         if (!isNew) continue;
         if (const auto known = cache.find(prop.glb); known != cache.end()) entry->second = known->second.lock();
@@ -82,6 +84,75 @@ CollisionShapes collisionShapes(const std::vector<AuthoredProp>& props) {
         if (read[i]) cache[unread[i]] = read[i];
     }
     return shapes;
+}
+
+std::shared_ptr<const MeshCollisionBvh> poleShape(FloorKind kind) {
+    MeshData pole;
+    for (int k = 0; k < 8; ++k) pole.vertex({k & 1 ? 1.0f : -1.0f, k & 2 ? 1.0f : 0.0f, k & 4 ? 1.0f : -1.0f}, {0, 1, 0}, 0, 0);
+    pole.indices = {0, 3, 1, 0, 2, 3, 4, 7, 6, 4, 5, 7, 0, 5, 4, 0, 1, 5, 2, 6, 7, 2, 7, 3, 0, 6, 2, 0, 4, 6, 1, 7, 5, 1, 3, 7};
+    auto shape = std::make_shared<MeshCollisionBvh>();
+    shape->addMesh(pole, Mat4{}, COL_SOLID, uint8_t(kind));
+    shape->build();
+    return shape;
+}
+
+struct PoleShapes {
+    std::shared_ptr<const MeshCollisionBvh> trunk = poleShape(FloorKind::Wood), post = poleShape(FloorKind::Metal);
+};
+
+/** A leaning piece is put upright here: only instances that merely turn share their triangles. */
+Mat4 uprightTransform(const AuthoredProp& p) {
+    return Mat4::translate(p.pos) * Mat4::rotate(Quat::euler(0, p.rotEuler.y, 0));
+}
+
+/** The steps in front of every house door, which decoration may stand on but not block. */
+class Doorsteps {
+public:
+    explicit Doorsteps(const AuthoredScene& scene) {
+        for (const AuthoredBuilding& b : scene.buildings)
+            for (const AuthoredDoor& door : b.doors) cells_[keyOf(cellOf(door.outside.x), cellOf(door.outside.z))].push_back(door.outside);
+    }
+    bool touchedBy(Vec3 at, float radius) const {
+        const int reach = 1 + int(radius / CELL);
+        for (int z = cellOf(at.z) - reach; z <= cellOf(at.z) + reach; ++z)
+            for (int x = cellOf(at.x) - reach; x <= cellOf(at.x) + reach; ++x) {
+                const auto cell = cells_.find(keyOf(x, z));
+                if (cell == cells_.end()) continue;
+                for (const Vec3& step : cell->second)
+                    if (std::abs(step.y - at.y) < STOREY && std::hypot(step.x - at.x, step.z - at.z) < radius) return true;
+            }
+        return false;
+    }
+
+private:
+    static constexpr float CELL = 4.0f, STOREY = 3.0f;
+    static int cellOf(float v) { return int(std::floor(v / CELL)); }
+    static int64_t keyOf(int x, int z) { return (int64_t(x) << 32) ^ int64_t(uint32_t(z)); }
+    std::unordered_map<int64_t, std::vector<Vec3>> cells_;
+};
+
+constexpr float ROOM_AT_DOOR = 1.1f, ROOM_UNDER_ARCH = 2.6f;
+
+float footprintOf(const MeshCollisionBvh& shape) {
+    const Vec3 low = shape.boundsMin(), high = shape.boundsMax();
+    return std::max({std::abs(low.x), std::abs(high.x), std::abs(low.z), std::abs(high.z)});
+}
+
+void addDecoration(const AuthoredProp& prop, const PropBody& body, const MeshCollisionBvh* whole, const PoleShapes& poles, const Doorsteps& doors, int breakable, MeshCollisionBvh& out) {
+    const Mat4 at = uprightTransform(prop);
+    const bool freeStanding = prop.building < 0;
+    if (body.shape == PropBody::Shape::Whole) {
+        const float broad = std::max(prop.scale.x, prop.scale.z);
+        if (!whole || (freeStanding && doors.touchedBy(prop.pos, footprintOf(*whole) * broad + ROOM_AT_DOOR))) return;
+        out.addInstance(whole, at * Mat4::scale({broad, prop.scale.y, broad}), COL_WALKABLE | COL_SOLID, prop.building, breakable);
+        return;
+    }
+    const MeshCollisionBvh* pole = (body.trunk ? poles.trunk : poles.post).get();
+    for (int k = 0; k < body.poles(); ++k) {
+        const Vec3 foot{body.aside * prop.scale.x * float(k == 0 ? -1 : 1), 0, 0};
+        if (freeStanding && doors.touchedBy(at.transformPoint(foot), body.poles() > 1 ? ROOM_UNDER_ARCH : body.radius + ROOM_AT_DOOR)) continue;
+        out.addInstance(pole, at * Mat4::translate(foot) * Mat4::scale({body.radius * prop.scale.z, body.height * prop.scale.y, body.radius * prop.scale.z}), COL_SOLID, prop.building, breakable);
+    }
 }
 
 CityNav::PoiKind parsePoiKind(const std::string& k);
@@ -302,14 +373,21 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
         }
     }
     const CollisionShapes used = collisionShapes(sc.props);
+    const PoleShapes poles;
+    const Doorsteps doors(sc);
     for (size_t index = 0; index < sc.props.size(); ++index) {
         const AuthoredProp& prop = sc.props[index];
+        const int breakable = prop.building < 0 && breakableKind(prop.glb) ? int(index) : -1;
+        if (const std::optional<PropBody> body = bodyOfDecoration(prop)) {
+            const auto whole = used.find(prop.glb);
+            addDecoration(prop, *body, whole == used.end() ? nullptr : whole->second.get(), poles, doors, breakable, outData.collision);
+            continue;
+        }
         if (!blocksOrCarries(prop)) continue;
         const Mat4 xf = propTransform(prop);
         const uint8_t flags = uint8_t((prop.walkable ? COL_WALKABLE : 0) | (prop.collides ? COL_SOLID : 0));
         const auto it = used.find(prop.glb);
         if (!it->second) continue;
-        const int breakable = prop.building < 0 && breakableKind(prop.glb) ? int(index) : -1;
         if (!outData.collision.addInstance(it->second.get(), xf, flags, prop.building, breakable)) {
             const GlbAsset* asset = cachedEnvGlb(prop.glb);
             if (!asset) continue;
@@ -318,6 +396,8 @@ bool loadAuthoredMap(MapId id, uint32_t worldSeed, MapPlan& outPlan, AuthoredMap
     }
     for (auto& [path, shape] : used)
         if (shape) outData.shapes.push_back(shape);
+    outData.shapes.push_back(poles.trunk);
+    outData.shapes.push_back(poles.post);
     outData.collision.build();
 
     bool navOk = !sc.navNodes.empty();

@@ -543,7 +543,7 @@
       "success": {"text": "Die Barrikade steht. Hier laeuft der Erzbischof in die Falle!", "flags": {"barrikade_@": 1}},
       "followUps": [{"event": "schutz_innenstadt", "after": ["success"], "weight": 4}],
       "sites": [
-        {"at": [1, 106], "entries": [[25, 0], [-6, -24]], "objectives": [[13, 0], [9, -9], [0, -13]], "node": "markt"},
+        {"at": [1, 106], "entries": [[25, 0], [-6, -24]], "objectives": [[13, 0], [9, -9], [-1, -13]], "node": "markt"},
         {"at": [110, 122], "entries": [[-22, -13], [6, -24], [18, 0]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "ostring"},
         {"at": [-7, 297], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [6, -6], [6, 11]], "node": "triumph"},
         {"at": [-164, 268], "entries": [[-18, 18], [13, -22]], "objectives": [[-8, -5], [9, -9], [0, -13]], "node": "kolonnaden"},
@@ -656,7 +656,7 @@
       "sites": [
         {"at": [-90, -61], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "dom"},
         {"at": [-41, 69], "entries": [[24, 6], [-6, 24], [13, -22]], "objectives": [[13, 0], [-3, 13], [-8, -5]], "node": "markt"},
-        {"at": [104, 72], "entries": [[24, 6], [0, 25], [-24, 6]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "ostring"},
+        {"at": [104, 72], "entries": [[24, 6], [0, 25], [-24, 6]], "objectives": [[13, 0], [-3, 13], [-12, -7]], "node": "ostring"},
         {"at": [19, 242], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [6, 11]], "node": "triumph"},
         {"at": [-102, 255], "entries": [[25, 0], [-22, 12], [-12, -21]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "kolonnaden"},
         {"at": [74, 494], "entries": [[24, 6], [-13, 22]], "objectives": [[13, 0], [-3, 13], [6, 11]], "node": "senat"}
@@ -825,7 +825,7 @@
       "followUps": [{"event": "ruine_stuetzen_innenstadt", "after": ["success", "partial"], "weight": 4}],
       "sites": [
         {"at": [-47, -83], "entries": [[6, 24], [-22, 12], [-18, -18]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "dom"},
-        {"at": [7, 84], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[13, 0], [-3, 13], [6, 11]], "node": "markt"},
+        {"at": [7, 84], "entries": [[25, 0], [6, 24], [-22, 12]], "objectives": [[12, 0], [-3, 13], [6, 11]], "node": "markt"},
         {"at": [120, 103], "entries": [[-18, 18], [-22, -13], [12, -21]], "objectives": [[-3, 13], [-11, -7], [9, -9]], "node": "ostring"},
         {"at": [16, 270], "entries": [[25, 0], [-25, 0], [-6, -24]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "triumph"},
         {"at": [-134, 275], "entries": [[24, 6], [-22, -13], [13, -22]], "objectives": [[9, 0], [-11, -7], [9, -9]], "node": "kolonnaden"}

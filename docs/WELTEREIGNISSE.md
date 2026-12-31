@@ -10,8 +10,8 @@ dort ist und auch zwischen zwei Sitzungen (Spielstand).
 | `normal` | 180 bis 360 | Alltag, kleine Ereignisse, deren Ausgang Folgen hinterlaesst |
 | `escalation` | 5 bis 10 | Vorzeichen, mehr Gegner, Bewohner bleiben weg, die Folgen verkuerzen oder verlaengern die Phase |
 | `encounter` | 34 bis 36 | Der Titan zieht durch die Stadt zu seinem Ziel |
-| `aftermath` | 15 bis 30 | Truemmer, Verletzte, je nach Sieg oder Niederlage andere Ereignisse |
-| `reconstruction` | 45 bis 90 | Bauwerke wachsen sichtbar zurueck, Spieler helfen und beschleunigen |
+| `aftermath` | 3 bis 6 | Truemmer, Verletzte, je nach Sieg oder Niederlage andere Ereignisse |
+| `reconstruction` | 12 bis 20 | Bauwerke wachsen sichtbar zurueck, Spieler helfen und beschleunigen |
 | `restored` | 15 bis 30 | Fest, Haendler, danach wieder Alltag |
 
 Alle Werte stehen in `assets/districts/<karte>.json` (`phases`), ein Fehler in der Datei wird beim Laden mit Pfad gemeldet.

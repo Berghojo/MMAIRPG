@@ -15,6 +15,9 @@ constexpr float SUNK_INTO_GROUND = 0.6f;
 constexpr float PATCH_LENGTH = 1.6f;
 constexpr float STUMP_HEIGHT = 0.5f;
 static_assert(STUMP_HEIGHT < Ground::STEP_UP);
+constexpr float WALLS_BEHIND_SCAFFOLD = 4.0f;
+constexpr float SCAFFOLD_POLE_X = 2.0f, SCAFFOLD_POLE_Z = 0.7f, SCAFFOLD_POLE = 0.09f, SCAFFOLD_DECK = 3.38f, SCAFFOLD_PLANKS = 0.08f;
+constexpr float SCAFFOLD_DECK_X = 2.1f, SCAFFOLD_DECK_Z = 0.65f;
 constexpr float TRAMPLING_STEP = 3.0f, SWATH_SHARE = 0.75f;
 constexpr float HEAP_HEIGHT = 1.0f, HEAP_FOOT = 1.4f, HEAP_RUN = 1.35f;
 
@@ -58,13 +61,39 @@ void addPatches(const StructureDef& def, const SolidBox& box, std::vector<Collid
 std::vector<RazedBuilding> razedBuildings(const DistrictDef& def, const DistrictStatus& status, const std::vector<int>& buildings) {
     std::vector<RazedBuilding> out;
     for (size_t i = 0; i < def.structures.size(); ++i) {
-        const float share = status.structures[i].standingShare();
-        if (buildings[i] < 0 || share >= 1) continue;
-        const StructureDef& s = def.structures[i];
-        out.push_back({buildings[i], s.base + std::max(STUMP_HEIGHT, share * (s.roof - s.base))});
+        if (buildings[i] < 0 || status.structures[i].standingShare() >= 1) continue;
+        out.push_back({buildings[i], standingLevel(def.structures[i], status.structures[i])});
     }
     return out;
 }
+
+bool hasScaffold(const StructureStatus& status) { return status.rebuilding && status.buildStage() > 0; }
+
+const std::vector<SolidBox>& solidBoxes(const StructureDef& def, const StructureStatus& status) {
+    const bool stillRubble = status.rebuilding && !hasScaffold(status);
+    return def.solid[size_t(stillRubble ? StructureState::Destroyed : status.state())];
+}
+
+void addScaffold(const StructureDef& house, const StructurePiece& piece, const MeshData& box, MeshCollisionBvh& overlay, std::vector<Collider>& obstacles) {
+    const Vec2 at = structurePoint(house, piece.at);
+    const Mat4 bay = Mat4::translate({at.x, house.base, at.y}) * Mat4::rotate(Quat::axisAngle({0, 1, 0}, house.yaw + piece.yaw)) * Mat4::scale({piece.scale, piece.scale, piece.scale});
+    for (const float x : {-SCAFFOLD_POLE_X, SCAFFOLD_POLE_X})
+        for (const float z : {-SCAFFOLD_POLE_Z, SCAFFOLD_POLE_Z}) {
+            overlay.addMesh(box, bay * Mat4::translate({x, -SUNK_INTO_GROUND, z}) * Mat4::scale({SCAFFOLD_POLE, SCAFFOLD_DECK + SUNK_INTO_GROUND, SCAFFOLD_POLE}), COL_SOLID, uint8_t(FloorKind::Wood));
+            const Vec3 foot = bay.transformPoint({x, 0, z});
+            Collider pole{};
+            pole.x = foot.x, pole.z = foot.z, pole.radius = SCAFFOLD_POLE * piece.scale;
+            obstacles.push_back(pole);
+        }
+    overlay.addMesh(box, bay * Mat4::translate({0, SCAFFOLD_DECK, 0}) * Mat4::scale({SCAFFOLD_DECK_X, SCAFFOLD_PLANKS, SCAFFOLD_DECK_Z}), COL_WALKABLE | COL_SOLID, uint8_t(FloorKind::Wood));
+}
+}
+
+float standingLevel(const StructureDef& house, const StructureStatus& status) {
+    const float whole = house.roof - house.base, share = status.standingShare();
+    if (share >= 1) return house.roof;
+    const float least = hasScaffold(status) ? std::min(WALLS_BEHIND_SCAFFOLD, whole) : STUMP_HEIGHT;
+    return house.base + std::max(least, share * whole);
 }
 
 Vec2 structurePoint(const StructureDef& def, Vec2 local) {
@@ -171,7 +200,9 @@ bool SectorCollision::refresh(MeshCollisionBvh& ground, const AuthoredScene& sce
     auto overlay = std::make_shared<MeshCollisionBvh>();
     for (size_t i = 0; i < def->structures.size(); ++i) {
         const StructureDef& s = def->structures[i];
-        for (const SolidBox& box : s.solid[size_t(status.structures[i].state())]) {
+        if (s.house() && hasScaffold(status.structures[i]))
+            for (const StructurePiece& piece : s.scaffold) addScaffold(s, piece, BOX, *overlay, obstacles_);
+        for (const SolidBox& box : solidBoxes(s, status.structures[i])) {
             const Vec2 at = structurePoint(s, box.at);
             const Mat4 turn = Mat4::rotate(Quat::axisAngle({0, 1, 0}, s.yaw));
             if (s.house() && box.height < HEAP_HEIGHT) {

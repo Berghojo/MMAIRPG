@@ -155,7 +155,10 @@ private:
     void step(const DistrictDef& def, DistrictStatus& s, float seconds);
     void begin(const DistrictDef& def, DistrictStatus& s, DistrictPhase phase);
     void startEncounter(const DistrictDef& def, DistrictStatus& s) const;
-    static void startRebuilding(DistrictStatus& s);
+    static void startRebuilding(const DistrictDef& def, DistrictStatus& s);
+    /** Hands `houses` worth of work to the crews; they finish the sites nearest to the heart first and never start more than a few. */
+    void rebuild(const DistrictDef& def, DistrictStatus& s, float houses);
+    static void abandonSites(DistrictStatus& s);
     static void finishRebuilding(DistrictStatus& s);
     static void setBack(DistrictStatus& s, float share);
     static void startNextCycle(DistrictStatus& s);

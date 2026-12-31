@@ -69,6 +69,7 @@
 #include "game/sim/speech_floor.hpp"
 #include "game/sim/boss_speech.hpp"
 #include "game/sim/titan_speech.hpp"
+#include "game/sim/sound_mix.hpp"
 #include "game/sim/voice_settings.hpp"
 #include "game/sim/world_sounds.hpp"
 #include "game/sim/sound_cues.hpp"  // AUDIO
@@ -157,7 +158,7 @@ struct GameOptions {
     // ---- AUDIO
     bool audio = true;    // false: --no-audio (and headless screenshots)
     bool music = true;
-    float volume = 0.8f;  // master volume 0..1 (--volume)
+    std::optional<float> volume;  // master volume 0..1 (--volume)
     // ---- /AUDIO
     std::optional<WorldPhase> forcedPhase;
     bool civilianShowcase = false;
@@ -320,6 +321,8 @@ private:
     };
     /** Handles Escape / navigation / clicks; true if the menu was open at the start of the frame or is now. */
     bool updateMenu(mm::Input& in);
+    MenuBox volumeSlider(const MenuBox& entry) const;
+    void drawVolume(const MenuBox& box, MixGroup group, bool chosen) const;
     MenuLayout menuLayout(int w, int h) const;  // framebuffer pixels; shared by drawing and mouse hit tests (game/hud.cpp)
     void drawPauseMenu(int w, int h);
     void swapPlayerClass(ClassId c, Sex sex);
@@ -1072,10 +1075,14 @@ private:
     void chooseDrama(DramaLevel level);
     void advanceElementalLens(float dt, bool plays);
     void showLensEffects(bool shown);
-    void chooseVoices(VoiceLevel level, VoiceTone tone);
+    static constexpr float MUSIC_LEVEL = 0.5f;
+    void applyMix();
+    void letMixBeHeard(MixGroup group);
+    void dragVolume(int entry, float share, bool held);
     void letHeroSpeakUp();
     float heroPitch(const Actor& hero) const;
-    VoiceLevel voiceLevel_ = VoiceLevel::Full;
+    SoundMix mix_;
+    MixGroup dragged_ = MixGroup::Count;
     VoiceTone voiceTone_ = VoiceTone::Natural;
     mm::Mixer::Handle toneSample_ = 0;
     void showHeadwear(bool shown);
@@ -1356,7 +1363,7 @@ private:
     std::vector<int> staffHitByScratch_;
     std::vector<int> doorScratch_;
     bool muted_ = false;
-    float volume_ = 0.8f, volumeShown_ = 0;  // volumeShown_: seconds left of the volume HUD hint
+    float volumeShown_ = 0;  // volumeShown_: seconds left of the volume HUD hint
     float artStyleShown_ = 0;
     void updateAmbience(float dt);           // beds, reverb, vent loops, scattered accents
     mm::BedFader beds_;

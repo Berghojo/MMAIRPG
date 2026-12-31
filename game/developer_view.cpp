@@ -52,8 +52,6 @@ std::string Game::mainEntryText(MenuEntry entry) const {
     const std::string label = PauseMenu::entryLabel(entry);
     switch (entry) {
         case MenuEntry::Drama: return label + ": " + dramaLabel(drama_.level());
-        case MenuEntry::Voices: return label + ": " + inCapitals(VOICE_LEVEL_NAMES[size_t(voiceLevel_)]);
-        case MenuEntry::Tone: return label + ": " + inCapitals(VOICE_TONE_NAMES[size_t(voiceTone_)]);
         case MenuEntry::Headwear: return label + (headwearShown_ ? ": AN" : ": AUS");
         case MenuEntry::Lens: return label + (lensEffects_ ? ": AN" : ": AUS");
         default: return label;
@@ -63,6 +61,7 @@ std::string Game::mainEntryText(MenuEntry entry) const {
 std::string Game::menuEntryText(int entry) const {
     switch (menu_.page()) {
         case MenuPage::Main: return mainEntryText(MenuEntry(entry));
+        case MenuPage::Sound: return entry == TONE_ENTRY ? "HELDENSTIMME: " + inCapitals(VOICE_TONE_NAMES[size_t(voiceTone_)]) : MIX_LABELS[size_t(entry)];
         case MenuPage::Travel: return mapInfo(MapId(entry)).name + std::string(MapId(entry) == map_.id ? "  (HIER)" : "");
         case MenuPage::Titan: return PauseMenu::phaseLabel(DistrictPhase(entry));
         case MenuPage::Arena: return arenaEntryText(ArenaEntry(entry));
@@ -90,9 +89,12 @@ void Game::obeyMenu(const MenuCommand& cmd) {
         case Kind::None: return;
         case Kind::Quit: return window_.close();
         case Kind::NextDrama: return chooseDrama(nextDrama(drama_.level()));
-        case Kind::NextVoiceLevel: return chooseVoices(nextVoiceLevel(voiceLevel_), voiceTone_);
+        case Kind::ChangeVolume:
+            mix_.step(cmd.group, cmd.steps);
+            applyMix();
+            return letMixBeHeard(cmd.group);
         case Kind::NextVoiceTone:
-            chooseVoices(voiceLevel_, nextVoiceTone(voiceTone_));
+            voiceTone_ = nextVoiceTone(voiceTone_);
             return letHeroSpeakUp();
         case Kind::ToggleHeadwear: return showHeadwear(!headwearShown_);
         case Kind::ToggleLens: return showLensEffects(!lensEffects_);

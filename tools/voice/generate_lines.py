@@ -11,6 +11,7 @@ import soundfile as sf
 import torch
 from scipy.signal import butter, resample_poly, sosfiltfilt
 
+import same_voice
 from voice_effects import weakened, with_effect
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,29 +24,31 @@ GAME_RATE = 48000
 LOUDNESS = {'hero': -14.0, 'cast': -14.0, 'townsfolk': -18.0, 'scolding': -15.0}
 CAST_TRIES, CAST_TAKES = 4, 1
 EFFECT_STRENGTHS = (1.0, 0.75, 0.5, 0.3)
+STRENGTHS = Path(__file__).resolve().parent / 'effect_strengths.json'
+LINES_TO_SETTLE_STRENGTH, CLEAR_LINES = 10, 0.8
+UNDERSTOOD_THROUGH_EFFECT = 0.1
+SAME_VOICE, SAME_MOOD, SHORT_SECONDS, SHORT_BONUS = 0.88, 0.8, 0.9, 0.06
+SAME_WEIGHT = 3.0
+STEADY, LIVELY = 0.6, 0.95
+LINES_AT_ONCE = 2
+WEAKEST_CRY = 0.65
 PEAK = 0.89
 SECONDS_PER_LETTER = (0.03, 0.16)
 LONGEST_EXTRA = 0.6
 UNDERSTOOD, CLEAR = 0.8, 0.9
 FORCE_SLACK, PITCH_SHARE = 5.0, 0.7
-PITCH_WEIGHT = 0.3
 VOICE_RANGE, PITCH_RATE = (60, 700), 16000
 NATIVE = 0.95
 ACCENT_WEIGHT = 0.3
 EFFORT_WEIGHT = 0.03
 MOST_EFFORT = 12.0
-LIKENESS_WEIGHT = 1.0
 CHEST_BAND, SHOUT_BAND = (100, 1000), (1000, 4000)
 SHOUTING = {'female': ('Commanding and passionate in the middle of a fight, raised voice from the chest, full, feminine and velvety, '
                        'low in pitch, never screaming, never shrill. '),
             'male': ('Commanding and heroic in the middle of a fight, powerful raised voice from the chest, staying very deep, '
                      'never screaming, never thin. ')}
 RAGING = 'Roaring with monstrous rage, thunderous and terrifying, growling from the throat, staying extremely deep, never high, never comical. '
-CRYING = {'effort': 'A short explosive wordless grunt of effort while swinging a heavy weapon. ',
-          'roar': 'A powerful wordless battle cry at full force, triumphant and fierce. ',
-          'pain': 'A short wordless cry of pain after a hard blow in battle, through clenched teeth, angry. ',
-          'death': 'A wordless dying cry in battle, long, breaking off and fading. '}
-CRY_TAKES, CRY_TRIES = 4, 14
+CRY_TAKES, CRY_TRIES, CRY_ROUNDS = 4, 8, 5
 CRY_SECONDS = {'effort': (0.2, 1.3), 'roar': (0.6, 2.8), 'pain': (0.25, 1.6), 'death': (0.7, 3.2)}
 CRY_FRAMES = 60
 CRY_EFFECT = 0.75
@@ -133,30 +136,51 @@ def raised_reference(speaker, mood):
     return REFERENCES / f"{speaker['id']}_{mood}.wav"
 
 
-def likeness(model, samples, rate, original):
-    heard = model.create_voice_clone_prompt(ref_audio=(np.asarray(samples, dtype=np.float32), rate), x_vector_only_mode=True)[0].ref_spk_embedding
-    return float(torch.nn.functional.cosine_similarity(heard.float().flatten(), original.float().flatten(), dim=0))
+def anchors_of(speaker, mood, ear):
+    """The voice a speaker has to keep: who only ever shouts is known by the shout, everybody else by the calm voice."""
+    known = [REFERENCES / f"{speaker['id']}.wav"] if 'shout' not in speaker else []
+    if mood:
+        known.append(raised_reference(speaker, mood))
+    return [ear.print_of(*sf.read(file)) for file in known]
 
 
-def design_missing_moods(speakers, model, listener, options):
-    missing = [(s, mood) for s in speakers for mood in MOODS if mood in s and (options.redesign or not raised_reference(s, mood).exists())]
+def sounds_like_somebody_else(speaker, mood, ear):
+    return mood != 'shout' and ear.alike(*sf.read(raised_reference(speaker, mood)), anchors_of(speaker, None, ear)) < SAME_VOICE
+
+
+def design_missing_moods(speakers, model, listener, ear, options):
+    missing = [(s, mood) for s in speakers for mood in MOODS if mood in s and (options.redesign or not raised_reference(s, mood).exists()
+                                                                              or (options.same_moods and sounds_like_somebody_else(s, mood, ear)))]
     if not missing:
         return
+    cloned = {(s['id'], mood): raised_clones(s, mood, model, options) for s, mood in missing}
     designer = load_model(DESIGNER, options.device)
     for speaker, mood in missing:
         calm, calm_rate = sf.read(REFERENCES / f"{speaker['id']}.wav")
-        original = model.create_voice_clone_prompt(ref_audio=(calm.astype(np.float32), calm_rate), x_vector_only_mode=True)[0].ref_spk_embedding
-        calm_effort, best, best_score = effort(calm, calm_rate), None, -np.inf
-        for _ in range(options.designs):
-            waves, rate = designer.generate_voice_design(text=speaker[mood], language='German', instruct=direction(speaker, mood) + speaker['voice'])
-            native, (share, _) = listener.sounds_german(waves[0], rate), listener.understood(waves[0], rate, speaker[mood])
-            gained, alike = effort(waves[0], rate) - calm_effort, likeness(model, waves[0], rate, original)
-            score = native * share + LIKENESS_WEIGHT * alike + EFFORT_WEIGHT * min(gained, MOST_EFFORT) - too_high(speaker, pitch_of(waves[0], rate), RAISED_PITCH)
-            print(f"{speaker['id']:14} Ruf: klingt deutsch {native:.2f}, verstanden {share:.2f}, aehnlich {alike:.2f}, Kraft {gained:+.1f} dB", flush=True)
+        known, calm_effort = [ear.print_of(calm, calm_rate)], effort(calm, calm_rate)
+        waves, rate = cloned[speaker['id'], mood]
+        designed, _ = designer.generate_voice_design(text=[speaker[mood]] * options.designs, language=['German'] * options.designs,
+                                                     instruct=[direction(speaker, mood) + speaker['voice']] * options.designs)
+        best, best_score = None, -np.inf
+        for origin, wave in [('geklont', w) for w in waves] + [('entworfen', w) for w in designed]:
+            native, (share, _) = listener.sounds_german(wave, rate), listener.understood(wave, rate, speaker[mood])
+            gained, alike = effort(wave, rate) - calm_effort, ear.alike(wave, rate, known)
+            score = native * share + SAME_WEIGHT * min(alike, SAME_VOICE + 0.04) + EFFORT_WEIGHT * min(gained, MOST_EFFORT) - too_high(speaker, pitch_of(wave, rate), RAISED_PITCH)
+            print(f"{speaker['id']:14} {mood} {origin}: klingt deutsch {native:.2f}, verstanden {share:.2f}, gleiche Stimme {alike:.2f}, Kraft {gained:+.1f} dB", flush=True)
             if score > best_score:
-                best, best_score = waves[0], score
+                best, best_score = wave, score
         sf.write(raised_reference(speaker, mood), best, rate, subtype='PCM_16')
     del designer
+    give_back_memory(options)
+
+
+def raised_clones(speaker, mood, model, options):
+    prompt = model.create_voice_clone_prompt(ref_audio=str(REFERENCES / f"{speaker['id']}.wav"), ref_text=speaker['sample'])
+    return model.generate_voice_clone(text=[speaker[mood]] * options.designs, language=['German'] * options.designs, voice_clone_prompt=prompt * options.designs,
+                                      temperature=LIVELY, subtalker_temperature=LIVELY, max_new_tokens=200)
+
+
+def give_back_memory(options):
     if options.device != 'cpu':
         torch.cuda.empty_cache()
 
@@ -228,26 +252,35 @@ def can_say(speaker, line):
     return speaker.get('class') == line.get('class') and line.get('sex', speaker['sex']) == speaker['sex']
 
 
-def disguised(samples, rate, effect, spoken, listener):
-    for strength in EFFECT_STRENGTHS:
-        changed = with_effect(samples, rate, weakened(effect, strength))
-        share = listener.understood(changed, rate, spoken)[0]
-        if share >= CLEAR:
-            return changed, share
-    return samples, listener.understood(samples, rate, spoken)[0]
+def disguised(samples, rate, effect, strength):
+    return with_effect(samples, rate, weakened(effect, strength))
+
+
+def settled_strength(speaker, waves, rate, lines, listener):
+    """One strength for every line of a speaker, the strongest at which most of them are still understood."""
+    known = json.loads(STRENGTHS.read_text(encoding='utf-8')) if STRENGTHS.exists() else {}
+    if speaker['id'] not in known:
+        for strength in EFFECT_STRENGTHS:
+            heard = [listener.understood(disguised(trimmed(np.asarray(w, dtype=np.float64), rate), rate, speaker['effect'], strength), rate, line['spoken'])[0]
+                     for w, line in list(zip(waves, lines))[:LINES_TO_SETTLE_STRENGTH]]
+            if np.mean(np.array(heard) >= CLEAR) >= CLEAR_LINES:
+                break
+        known[speaker['id']] = strength
+        STRENGTHS.write_text(json.dumps(known, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+    return known[speaker['id']]
 
 
 def recorded(folder, line):
     return [take for kind in ('wav', 'ogg') for take in folder.glob(f"{line['id']}_[0-9].{kind}")]
 
 
-def record(speaker, lines, model, listener, options):
+def record(speaker, lines, model, listener, ear, options):
     weak = []
     lines = [line for line in lines if not line.get('cry')]
     for mood in (None, *MOODS):
         spoken_so = [line for line in lines if mood_of(speaker, line) == mood]
         if spoken_so:
-            weak += record_in_mood(speaker, mood, spoken_so, model, listener, options)
+            weak += record_in_mood(speaker, mood, spoken_so, model, listener, ear, options)
     return weak
 
 
@@ -259,7 +292,7 @@ def mood_of(speaker, line):
     return 'scold' if line.get('angry') else None
 
 
-def record_in_mood(speaker, mood, lines, model, listener, options):
+def record_in_mood(speaker, mood, lines, model, listener, ear, options):
     raised = mood is not None
     reference = raised_reference(speaker, mood) if raised else REFERENCES / f"{speaker['id']}.wav"
     prompt = model.create_voice_clone_prompt(ref_audio=str(reference), ref_text=speaker[mood or 'sample'])
@@ -269,90 +302,133 @@ def record_in_mood(speaker, mood, lines, model, listener, options):
     loudness = LOUDNESS['cast' if cast else 'hero' if not speaker.get('townsfolk') else 'scolding' if raised else 'townsfolk']
     tries, takes = (min(options.tries, CAST_TRIES), min(options.takes, CAST_TAKES)) if cast else (options.tries, options.takes)
     cry = BattleCry(reference) if raised else None
-    weak = []
-    for line in lines:
-        old = recorded(folder, line)
-        if old and not options.again and not (options.improve and not all(still_good(take, line, speaker, cry, listener) for take in old)):
-            continue
-        judged = []
-        for _ in range(options.rounds):
-            waves, rate = model.generate_voice_clone(text=[line['spoken']] * tries, language=['German'] * tries,
-                                                     voice_clone_prompt=prompt * tries, max_new_tokens=options.longest * 13)
-            judged += [take for take in (judge(wave, rate, line['spoken'], speaker, cry, listener) for wave in waves) if take]
-            if sum(take['good'] for take in judged) >= takes:
-                break
-        judged.sort(key=lambda take: (-take['good'], -take['score']))
-        kept = [take for take in judged if take['share'] >= UNDERSTOOD][:takes]
-        good = [take for take in kept if take['good']]
-        kept = good or kept[:1]
-        for take in old:
-            take.unlink()
-        for number, take in enumerate(kept):
-            sf.write(folder / f"{line['id']}_{number}.ogg", finished(take['wave'], rate, loudness), GAME_RATE, format='OGG', subtype='VORBIS')
-        told = [(round(take['share'], 2), round(take['native'], 2), round(take['force'], 1), round(take['pitch']), take['heard']) for take in kept]
-        print(f"{speaker['id']:14} {line['id']:22} {len(good)} gut von {len(judged)}, verstanden, klingt deutsch, Kraft, Hoehe: {told}", flush=True)
-        if not good:
-            weak.append(f"{speaker['id']}/{line['id']}")
+    known = anchors_of(speaker, mood, ear)
+    done = finished_lines(options)
+    waiting = [line for line in lines if f"{speaker['id']}/{line['id']}" not in done and wanted(line, folder, speaker, cry, listener, ear, known, options)]
+    judged = {line['id']: [] for line in waiting}
+    strength, weak = 1.0, []
+    for turn in range(options.rounds):
+        open_lines = [line for line in waiting if sum(take['good'] for take in judged[line['id']]) < takes]
+        for first in range(0, len(open_lines), LINES_AT_ONCE):
+            batch = [line for line in open_lines[first:first + LINES_AT_ONCE] for _ in range(tries)]
+            waves, rate = model.generate_voice_clone(text=[line['spoken'] for line in batch], language=['German'] * len(batch), voice_clone_prompt=prompt * len(batch),
+                                                     temperature=STEADY, subtalker_temperature=STEADY, max_new_tokens=options.longest * 13)
+            give_back_memory(options)
+            if 'effect' in speaker:
+                strength = settled_strength(speaker, waves[::tries] + waves[1::tries], rate, batch[::tries] * 2, listener)
+            for wave, line in zip(waves, batch):
+                judged[line['id']] += [take for take in [judge(wave, rate, line['spoken'], speaker, cry, listener, ear, known, strength)] if take]
+            for line in open_lines[first:first + LINES_AT_ONCE]:
+                if sum(take['good'] for take in judged[line['id']]) >= takes or turn + 1 == options.rounds:
+                    weak += keep_best(speaker, line, judged[line['id']], takes, folder, rate, loudness, options)
+                    judged[line['id']] = [dict(take, wave=None) for take in judged[line['id']]]
     return weak
 
 
-def record_cries(speakers, lines, model, options):
-    missing = [(s, line) for s in speakers for line in lines if line.get('cry') and can_say(s, line) and (options.again or not recorded(VOICES / s['id'], line))]
-    if not missing:
-        return
-    designer = load_model(DESIGNER, options.device)
-    for speaker, line in missing:
-        kind, folder = line['cry'], VOICES / speaker['id']
-        folder.mkdir(parents=True, exist_ok=True)
-        calm, calm_rate = sf.read(REFERENCES / f"{speaker['id']}.wav")
-        original = model.create_voice_clone_prompt(ref_audio=(calm.astype(np.float32), calm_rate), x_vector_only_mode=True)[0].ref_spk_embedding
-        waves, rate = designer.generate_voice_design(text=[line['spoken']] * CRY_TRIES, language=['German'] * CRY_TRIES,
-                                                     instruct=[(RAGING if 'rage' in speaker else '') + CRYING[kind] + speaker['voice']] * CRY_TRIES, max_new_tokens=CRY_FRAMES)
-        heard = [cry for cry in (judged_cry(wave, rate, kind, speaker, model, original) for wave in waves) if cry]
-        heard.sort(key=lambda cry: -cry['score'])
+def finished_lines(options):
+    return set(options.journal.read_text(encoding='utf-8').split()) if options.journal and options.journal.exists() else set()
+
+
+def wanted(line, folder, speaker, cry, listener, ear, known, options):
+    old = recorded(folder, line)
+    return not old or options.again or (options.improve and not all(still_good(take, line, speaker, cry, listener, ear, known) for take in old))
+
+
+def keep_best(speaker, line, judged, takes, folder, rate, loudness, options):
+    judged = sorted(judged, key=lambda take: (-take['good'], -take['score']))
+    clear = [take for take in judged if take['share'] >= UNDERSTOOD]
+    good = [take for take in clear if take['good']][:takes]
+    kept = good or clear[:1]
+    if kept:
         for take in recorded(folder, line):
             take.unlink()
-        for number, cry in enumerate(heard[:CRY_TAKES]):
-            wave = with_effect(cry['wave'], rate, weakened(speaker['effect'], CRY_EFFECT)) if 'effect' in speaker else cry['wave']
-            sf.write(folder / f"{line['id']}_{number}.ogg", finished(wave, rate, LOUDNESS['cast' if speaker.get('cast') else 'hero']), GAME_RATE, format='OGG', subtype='VORBIS')
-        print(f"{speaker['id']:14} {line['id']:22} Schreie: {[(round(c['alike'], 2), round(c['pitch']), round(c['seconds'], 1)) for c in heard[:CRY_TAKES]]}", flush=True)
-    del designer
-    if options.device != 'cpu':
-        torch.cuda.empty_cache()
+    for number, take in enumerate(kept):
+        sf.write(folder / f"{line['id']}_{number}.ogg", finished(take['wave'], rate, loudness), GAME_RATE, format='OGG', subtype='VORBIS')
+    told = [(round(take['alike'], 2), round(take['share'], 2), round(take['native'], 2), round(take['force'], 1), round(take['pitch']), take['heard']) for take in kept]
+    print(f"{speaker['id']:14} {line['id']:22} {len(good)} gut von {len(judged)}, gleiche Stimme, verstanden, klingt deutsch, Kraft, Hoehe: {told}", flush=True)
+    if options.journal:
+        with options.journal.open('a', encoding='utf-8') as journal:
+            journal.write(f"{speaker['id']}/{line['id']}\n")
+    return [] if good else [f"{speaker['id']}/{line['id']}"]
 
 
-def judged_cry(wave, rate, kind, speaker, model, original):
+def record_cries(speakers, lines, model, ear, options):
+    done = finished_lines(options)
+    for speaker in speakers:
+        mood = next((mood for mood in ('rage', 'shout') if mood in speaker), None)
+        cries = [line for line in lines if line.get('cry') and can_say(speaker, line) and f"{speaker['id']}/{line['id']}" not in done
+                 and (options.again or not recorded(VOICES / speaker['id'], line))]
+        if not cries:
+            continue
+        folder = VOICES / speaker['id']
+        folder.mkdir(parents=True, exist_ok=True)
+        reference = raised_reference(speaker, mood) if mood else REFERENCES / f"{speaker['id']}.wav"
+        prompt, known = model.create_voice_clone_prompt(ref_audio=str(reference), ref_text=speaker[mood or 'sample']), anchors_of(speaker, mood, ear)
+        for line in cries:
+            heard = []
+            for _ in range(CRY_ROUNDS):
+                waves, rate = model.generate_voice_clone(text=[line['spoken']] * CRY_TRIES, language=['German'] * CRY_TRIES, voice_clone_prompt=prompt * CRY_TRIES,
+                                                         temperature=LIVELY, subtalker_temperature=LIVELY, max_new_tokens=CRY_FRAMES)
+                heard += [cry for cry in (judged_cry(wave, rate, line['cry'], speaker, ear, known) for wave in waves) if cry]
+                if sum(cry['alike'] >= SAME_MOOD and not cry['shrill'] for cry in heard) >= CRY_TAKES:
+                    break
+            heard.sort(key=lambda cry: -cry['score'])
+            if not heard:
+                print(f"{speaker['id']:14} {line['id']:22} kein brauchbarer Schrei, der alte bleibt", flush=True)
+                continue
+            kept = ([cry for cry in heard if cry['alike'] >= WEAKEST_CRY and not cry['shrill']] or heard[:1])[:CRY_TAKES]
+            for take in recorded(folder, line):
+                take.unlink()
+            for number, cry in enumerate(kept):
+                wave = with_effect(cry['wave'], rate, weakened(speaker['effect'], CRY_EFFECT)) if 'effect' in speaker else cry['wave']
+                sf.write(folder / f"{line['id']}_{number}.ogg", finished(wave, rate, LOUDNESS['cast' if speaker.get('cast') else 'hero']), GAME_RATE, format='OGG', subtype='VORBIS')
+            print(f"{speaker['id']:14} {line['id']:22} Schreie: {[(round(c['alike'], 2), round(c['pitch']), round(c['seconds'], 1)) for c in kept]}", flush=True)
+            if options.journal:
+                with options.journal.open('a', encoding='utf-8') as journal:
+                    journal.write(f"{speaker['id']}/{line['id']}\n")
+
+
+def judged_cry(wave, rate, kind, speaker, ear, known):
     if len(wave) < rate // 8 or np.max(np.abs(wave)) < 0.01:
         return None
     wave = trimmed(np.asarray(wave, dtype=np.float64), rate)
     seconds, (shortest, longest) = len(wave) / rate, CRY_SECONDS[kind]
     if not shortest <= seconds <= longest:
         return None
-    pitch, alike = pitch_of(wave, rate), likeness(model, wave, rate, original)
-    score = LIKENESS_WEIGHT * alike + EFFORT_WEIGHT * min(effort(wave, rate), MOST_EFFORT) - too_high(speaker, pitch, HIGHEST_ROAR if 'effect' in speaker else HIGHEST_CRY)
-    return dict(wave=wave, seconds=seconds, pitch=pitch, alike=alike, score=score)
+    pitch, alike = pitch_of(wave, rate), ear.alike(wave, rate, known)
+    shrill = too_high(speaker, pitch, HIGHEST_ROAR if 'effect' in speaker else HIGHEST_CRY)
+    return dict(wave=wave, seconds=seconds, pitch=pitch, alike=alike, shrill=shrill > 0, score=SAME_WEIGHT * alike + EFFORT_WEIGHT * min(effort(wave, rate), MOST_EFFORT) - shrill)
 
 
-def judge(wave, rate, spoken, speaker, cry, listener):
+def judge(wave, rate, spoken, speaker, cry, listener, ear, known, strength):
     if len(wave) < rate // 10 or np.max(np.abs(wave)) < 0.01:
         return None
+    alike = ear.alike(trimmed(np.asarray(wave, dtype=np.float64), rate), rate, known)
     share, heard = listener.understood(wave, rate, spoken)
     native, force = listener.sounds_german(wave, rate), float(effort(wave, rate))
     pitch = pitch_of(wave, rate) if cry else 0.0
+    seconds = len(trimmed(np.asarray(wave, dtype=np.float64), rate)) / rate
     if not paced(wave, rate, spoken):
         share -= 1
     elif 'effect' in speaker and share >= UNDERSTOOD:
-        wave, share = disguised(trimmed(wave, rate), rate, speaker['effect'], spoken, listener)
-    good = bool(share >= CLEAR and (cry is None or cry.matches(force, pitch)))
-    strain = EFFORT_WEIGHT * min(force, MOST_EFFORT) + PITCH_WEIGHT * min(pitch / cry.pitch, 1.0) if cry else 0.0
-    return dict(wave=wave, share=share, native=native, heard=heard, force=force, pitch=pitch, good=good, score=share + ACCENT_WEIGHT * native + strain)
+        wave = disguised(trimmed(wave, rate), rate, speaker['effect'], strength)
+        share = min(share, listener.understood(wave, rate, spoken)[0] + UNDERSTOOD_THROUGH_EFFECT)
+    good = bool(share >= CLEAR and alike >= likeness_asked(seconds, known) and (cry is None or cry.matches(force, pitch)))
+    return dict(wave=wave, share=share, native=native, heard=heard, force=force, pitch=pitch, alike=alike, good=good, score=share + ACCENT_WEIGHT * native + SAME_WEIGHT * alike)
 
 
-def still_good(take, line, speaker, cry, listener):
+def likeness_asked(seconds, known):
+    """Short calls give the listener less to go by, and a raised voice is compared with the calm one as well."""
+    return (SAME_VOICE if len(known) == 1 else SAME_MOOD + 0.05) - (SHORT_BONUS if seconds < SHORT_SECONDS else 0.0)
+
+
+def still_good(take, line, speaker, cry, listener, ear, known):
     samples, rate = sf.read(take)
     if listener.understood(samples, rate, line['spoken'])[0] < CLEAR:
         return False
-    return cry is None or 'effect' in speaker or cry.matches(effort(samples, rate), pitch_of(samples, rate))
+    if 'effect' in speaker:
+        return True
+    return ear.alike(samples, rate, known) >= likeness_asked(len(samples) / rate, known) and (cry is None or cry.matches(effort(samples, rate), pitch_of(samples, rate)))
 
 
 def options_from_command_line():
@@ -367,6 +443,8 @@ def options_from_command_line():
     parser.add_argument('--redesign', action='store_true', help='Stimmen neu entwerfen, auch wenn es sie schon gibt')
     parser.add_argument('--rounds', type=int, default=8, help='so oft neu sprechen, bis eine Aufnahme klar ist und nach Kampf klingt')
     parser.add_argument('--improve', action='store_true', help='vorhandene Aufnahmen pruefen und nur die schwachen ersetzen')
+    parser.add_argument('--same-moods', action='store_true', help='Schimpfen und Toben neu entwerfen, wo sie wie jemand anderes klingen')
+    parser.add_argument('--journal', type=Path, help='merkt fertige Zeilen in dieser Datei, damit ein Abbruch nichts kostet')
     parser.add_argument('--again', action='store_true', help='vorhandene Aufnahmen ersetzen')
     return parser.parse_args()
 
@@ -377,13 +455,14 @@ def main():
     speakers = [s for s in cast['speakers'] if not options.speaker or s['id'] in options.speaker]
     lines = [line for line in cast['lines'] if not options.line or line['id'] in options.line]
     listener = Listener(options.device)
+    ear = same_voice.SameVoice(local_copy(same_voice.LISTENER), options.device)
     design_missing_voices(speakers, listener, options)
     model = load_model(SPEAKER, options.device)
-    design_missing_moods(speakers, model, listener, options)
-    record_cries(speakers, lines, model, options)
+    design_missing_moods(speakers, model, listener, ear, options)
+    record_cries(speakers, lines, model, ear, options)
     weak = []
     for speaker in speakers:
-        weak += record(speaker, [line for line in lines if can_say(speaker, line)], model, listener, options)
+        weak += record(speaker, [line for line in lines if can_say(speaker, line)], model, listener, ear, options)
     print('Fertig.' if not weak else 'Keine gute Aufnahme, bitte Text oder Stimme aendern: ' + ', '.join(weak))
 
 

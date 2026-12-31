@@ -152,7 +152,7 @@
       "success": {"progress": -0.05},
       "failure": {"progress": 0.05},
       "sites": [
-        {"at": [-160, 70], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -3], [-13, 3]]},
+        {"at": [-160, 70], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -2], [-13, 3]]},
         {"at": [320, 120], "entries": [[25, 0], [0, 25], [-25, 0]], "objectives": [[13, 0], [-3, 13], [-11, -7]]}
       ],
       "stages": [
@@ -173,7 +173,7 @@
       "failure": {"flags": {"riss_offen": 1}, "progress": 0.08},
       "sites": [
         {"at": [-78, -62], "entries": [[6, 24], [-22, -13], [13, -22]], "objectives": [[13, 0], [-2, 6], [-11, -7]]},
-        {"at": [-160, 70], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -3], [-13, 3]]}
+        {"at": [-160, 70], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -2], [-13, 3]]}
       ],
       "stages": [
         {"id": "schliessen", "text": "Schliesse die kleinen Risse", "goal": "valves", "time": 225, "marker": "RISS", "action": "Riss schliessen", "counter": "Geschlossen", "waves": [{"delay": 0, "enemies": [{"enemy": "time_wisp", "count": 2, "perExtraMember": 0.5}]}, {"delay": 35, "enemies": [{"enemy": "time_wisp", "count": 2}]}]}
@@ -272,7 +272,7 @@
       "success": {"progress": 0.12},
       "sites": [
         {"at": [-78, -62], "entries": [[6, 24], [-22, -13], [13, -22]], "objectives": [[13, 0], [-2, 6], [-11, -7]]},
-        {"at": [-160, 70], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -3], [-13, 3]]}
+        {"at": [-160, 70], "entries": [[25, 0], [-25, 0]], "objectives": [[13, 0], [-5, -2], [-13, 3]]}
       ],
       "stages": [
         {"id": "naehen", "text": "Naehe die Risse zu", "goal": "work", "time": 330, "amount": 12, "marker": "RESTRISS", "counter": "Vernaeht", "waves": [{"delay": 10, "enemies": [{"enemy": "time_wisp", "count": 2}]}, {"delay": 60, "enemies": [{"enemy": "time_wisp", "count": 2, "perExtraMember": 0.5}]}]}
@@ -531,8 +531,8 @@
       "followUps": [{"event": "versorgung_wissenschaftsbezirk", "after": ["success"], "weight": 4}, {"event": "rettung_wissenschaftsbezirk", "after": ["failure", "timeout", "partial"], "weight": 8}],
       "sites": [
         {"at": [48, 73], "entries": [[25, 0], [6, 24], [0, -25]], "objectives": [[13, 0], [-2, 9], [9, -9]], "node": "campus"},
-        {"at": [-92, 86], "entries": [[24, 6], [0, 25], [-16, 4]], "objectives": [[6, 0], [-3, 13], [6, 11]], "node": "labore"},
-        {"at": [52, -281], "entries": [[22, 13], [-24, 6]], "objectives": [[9, 0], [-3, 13], [-11, -7]], "node": "uhrengarten"},
+        {"at": [-92, 86], "entries": [[24, 6], [0, 25], [-16, 4]], "objectives": [[6, 0], [-4, 14], [6, 11]], "node": "labore"},
+        {"at": [52, -281], "entries": [[22, 13], [-24, 6]], "objectives": [[9, 0], [-3, 14], [-11, -7]], "node": "uhrengarten"},
         {"at": [175, -32], "entries": [[6, 24], [-6, -22]], "objectives": [[6, 11], [0, -13], [-9, -9]], "node": "kristallallee"},
         {"at": [356, -126], "entries": [[-18, 18], [-16, -16], [18, 11]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "uhrturm"}
       ],
@@ -585,10 +585,10 @@
       "success": {"guard": ["@"], "text": "Die Haeuser hier sind abgesichert."},
       "followUps": [{"event": "ruine_stuetzen_wissenschaftsbezirk", "after": ["failure", "timeout"], "weight": 8}],
       "sites": [
-        {"at": [67, 102], "entries": [[25, 0], [6, 24], [-18, -18]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "campus"},
+        {"at": [67, 102], "entries": [[25, 0], [6, 24], [-18, -18]], "objectives": [[13, 0], [-3, 14], [-11, -7]], "node": "campus"},
         {"at": [-88, 126], "entries": [[25, 0], [-18, -18]], "objectives": [[13, 0], [-11, -7], [9, -9]], "node": "labore"},
         {"at": [40, -270], "entries": [[25, 0], [-24, -6], [0, -24]], "objectives": [[13, 0], [-8, -5], [9, -9]], "node": "uhrengarten"},
-        {"at": [141, -12], "entries": [[24, 6], [0, 25], [-24, 6]], "objectives": [[13, 0], [-3, 13], [-8, -5]], "node": "kristallallee"},
+        {"at": [141, -12], "entries": [[24, 6], [0, 25], [-24, 6]], "objectives": [[13, 0], [-2, 12], [-8, -5]], "node": "kristallallee"},
         {"at": [318, -156], "entries": [[-22, 12], [-12, -22], [15, -8]], "objectives": [[-8, -5], [9, -9], [-6, 6]], "node": "uhrturm"}
       ],
       "stages": [
@@ -671,7 +671,7 @@
       "partial": {"repair": {"@": 0.05}, "text": "Immerhin einen Teil haben wir geschafft."},
       "followUps": [{"event": "ruine_stuetzen_wissenschaftsbezirk", "after": ["success", "partial"], "weight": 6}],
       "sites": [
-        {"at": [-86, -9], "entries": [[25, 0], [-6, 24], [-12, -22]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "sternwarte"},
+        {"at": [-86, -9], "entries": [[25, 0], [-6, 24], [-12, -22]], "objectives": [[13, 0], [-3, 13], [-11, -8]], "node": "sternwarte"},
         {"at": [48, 89], "entries": [[25, 0], [6, 24], [0, -25]], "objectives": [[13, 0], [-2, 9], [9, -9]], "node": "campus"},
         {"at": [-98, 101], "entries": [[25, 0], [-22, -13], [0, 20]], "objectives": [[13, 0], [-3, 13], [-11, -7]], "node": "labore"},
         {"at": [43, -287], "entries": [[22, 13], [-24, 6]], "objectives": [[6, 0], [-3, 13], [-11, -7]], "node": "uhrengarten"},

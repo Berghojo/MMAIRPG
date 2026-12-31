@@ -279,10 +279,11 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
     lensEffects_ = save_.data().lensEffects;
     applySavedOutfit();
     chooseDrama(opts_.drama.value_or(save_.data().drama));
-    chooseVoices(save_.data().voices, save_.data().tone);
+    mix_ = save_.data().mix;
+    voiceTone_ = save_.data().tone;
     // ---- AUDIO: CC0 recordings where assets/audio has them, procedural for the rest; then the output device
     //      (none or --no-audio: silent, one line)
-    volume_ = std::clamp(opts_.volume, 0.0f, 1.0f);
+    if (opts_.volume) mix_.set(MixGroup::Master, int(std::lround(*opts_.volume * 100.0f)));
     if (opts_.audio) {
         const auto a0 = clock::now();
         std::error_code ec;
@@ -297,7 +298,8 @@ Game::Game(Window& window, GameOptions opts) : window_(window), opts_(std::move(
                     audioDevice_ ? audioDevice_->name().c_str() : ("aus - " + err).c_str(), sounds_->sounds.size(),
                     sounds_->recordedCount(), double(sounds_->bytes()) / 1e6,
                     std::chrono::duration<double, std::milli>(clock::now() - a0).count());
-        mixer_.setMasterVolume(volume_);
+        mixer_.setMasterVolume(mix_.gain(MixGroup::Master));
+        applyMix();
     } else {
         std::printf("Ton: aus (--no-audio)\n");
     }
@@ -1202,7 +1204,7 @@ void Game::storeSave() {
     save.cls = opts_.playerClass;
     save.sex = opts_.playerSex;
     save.drama = drama_.level();
-    save.voices = voiceLevel_;
+    save.mix = mix_;
     save.tone = voiceTone_;
     save.headwearShown = headwearShown_;
     save.lensEffects = lensEffects_;
@@ -1220,7 +1222,7 @@ void Game::updateAudio(float dt) {
     const bool up = keys && pressed(in, Control::VolumeUp);      // "+" on US and QWERTZ
     const bool down = keys && pressed(in, Control::VolumeDown);  // "-" on US and QWERTZ
     if (up || down) {
-        volume_ = std::clamp(std::round((volume_ + (up ? 0.1f : -0.1f)) * 10) / 10, 0.0f, 1.0f);
+        mix_.step(MixGroup::Master, up ? 1 : -1);
         volumeShown_ = 1.5f;
     }
     volumeShown_ = std::max(0.0f, volumeShown_ - dt);
@@ -1228,7 +1230,7 @@ void Game::updateAudio(float dt) {
     GLFWwindow* win = glfwGetCurrentContext();
     const bool focused = !win || glfwGetWindowAttrib(win, GLFW_FOCUSED);
     static float lastMaster = -1;
-    const float master = muted_ ? 0.0f : volume_ * (focused ? 1.0f : 0.25f);  // quieter in the background
+    const float master = muted_ ? 0.0f : mix_.gain(MixGroup::Master) * (focused ? 1.0f : 0.25f);  // quieter in the background
     if (master != lastMaster) mixer_.setMasterVolume(master), lastMaster = master;
     mixer_.setListener(camera_.eye, normalize(camera_.target - camera_.eye), {0, 1, 0}, sim_->player().anim.pos + Vec3{0, 1.2f, 0});
 
@@ -3003,7 +3005,7 @@ void Game::addLightsDemo(const Vec3& cam) {
 namespace {
 constexpr float CAMERA_WALL_GAP = 0.25f, CAMERA_CEILING_GAP = 0.3f;
 constexpr float INDOOR_EYE_ABOVE_FLOOR = 0.55f;
-constexpr float CUTAWAY_HEIGHT = 1.15f, CUTAWAY_RADIUS = 1.75f;
+constexpr float CUTAWAY_HEIGHT = 1.15f, CUTAWAY_RADIUS = 2.2f;
 
 bool cameraBlockedByBuilding(const CityPlan& city, const Vec3& player, const Vec3& eye) {
     const BuildingInterior* room = city.interiorAt(player.x, player.z);
@@ -3359,7 +3361,7 @@ bool Game::updateMenu(Input& in) {
     const ClassId current = sim_->player().cls;
     const Sex currentSex = lookSex(sim_->player().look);
     MenuCommand cmd;
-    auto take = [&](MenuCommand c) {
+    auto take = [&](const MenuCommand& c) {
         if (c.kind != MenuCommand::Kind::None) cmd = c;
     };
     const float ratio = float(window_.pixelRatio());
@@ -3369,6 +3371,8 @@ bool Game::updateMenu(Input& in) {
     } else if (menu_.open()) {
         if (pressed(in, Control::MenuUp)) take(menu_.press(MenuKey::Up, current, currentSex));
         if (pressed(in, Control::MenuDown)) take(menu_.press(MenuKey::Down, current, currentSex));
+        if (pressed(in, Control::MenuLeft)) take(menu_.press(MenuKey::Left, current, currentSex));
+        if (pressed(in, Control::MenuRight)) take(menu_.press(MenuKey::Right, current, currentSex));
         if (pressed(in, Control::MenuConfirm)) take(menu_.press(MenuKey::Confirm, current, currentSex));
         if (menu_.open() && cmd.kind == MenuCommand::Kind::None) {  // mouse: hover moves the cursor, a click activates
             const MenuLayout L = menuLayout(window_.framebufferWidth(), window_.framebufferHeight());
@@ -3376,6 +3380,11 @@ bool Game::updateMenu(Input& in) {
             for (int i = 0; i < menu_.entries() && i < int(L.entry.size()); ++i)
                 if (L.entry[size_t(i)].contains(mx, my)) over = i;
             if (over >= 0 && (mx != menuMouseX_ || my != menuMouseY_)) menu_.hover(over);
+            if (menu_.page() == MenuPage::Sound) {
+                const MenuBox slider = volumeSlider(L.entry[0]);
+                const bool held = in.mouseDown(key::MOUSE_LEFT);
+                dragVolume(in.mousePressed(key::MOUSE_LEFT) ? over : -1, (mx - slider.x) / slider.w, held);
+            }
             if (over >= 0 && in.mousePressed(key::MOUSE_LEFT)) take(menu_.activate(over, current, currentSex));
         }
     }

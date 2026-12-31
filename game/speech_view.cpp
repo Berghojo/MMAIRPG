@@ -30,10 +30,30 @@ void Game::loadVoices() {
     std::printf("Stimmen: %d gesprochene Zeilen\n", voices_.recordedLines());
 }
 
-void Game::chooseVoices(VoiceLevel level, VoiceTone tone) {
-    voiceLevel_ = level;
-    voiceTone_ = tone;
-    mixer_.setBusVolume(Bus::Voice, voiceVolume(level));
+void Game::applyMix() {
+    mixer_.setBusVolume(Bus::Sfx, mix_.gain(MixGroup::Effects));
+    mixer_.setBusVolume(Bus::Ui, mix_.gain(MixGroup::Effects));
+    mixer_.setBusVolume(Bus::Ambience, mix_.gain(MixGroup::Ambience));
+    mixer_.setBusVolume(Bus::Music, MUSIC_LEVEL * mix_.gain(MixGroup::Music));
+    mixer_.setBusVolume(Bus::Voice, mix_.gain(MixGroup::Voices));
+}
+
+void Game::letMixBeHeard(MixGroup group) {
+    if (group == MixGroup::Voices) return letHeroSpeakUp();
+    if (group == MixGroup::Effects || group == MixGroup::Master) playInterface(Sfx::UiTarget, 1.0f);
+}
+
+/** While the button is held the slider follows the pointer; what was changed is heard once it is let go. */
+void Game::dragVolume(int entry, float share, bool held) {
+    if (held && entry >= 0 && entry < MIX_GROUPS) dragged_ = MixGroup(entry);
+    if (dragged_ == MixGroup::Count) return;
+    if (!held) {
+        letMixBeHeard(dragged_);
+        dragged_ = MixGroup::Count;
+        return;
+    }
+    mix_.slide(dragged_, share);
+    applyMix();
 }
 
 float Game::heroPitch(const Actor& hero) const { return voicePitch(speciesOf(hero)) * (hero.id == shownSim().player().id ? tonePitch(voiceTone_) : 1.0f); }

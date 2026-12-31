@@ -134,7 +134,7 @@ add_library(mm_game_logic STATIC
   game/content/city_layouts.cpp
   game/content/maps.cpp game/content/weather.cpp
   game/content/water_map.cpp
-  game/content/authored_map.cpp
+  game/content/authored_map.cpp game/content/prop_body.cpp
   game/content/floor_kind.cpp
   game/content/ground_cover.cpp
   game/sim/world_sounds.cpp

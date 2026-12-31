@@ -4,7 +4,7 @@
 
 namespace game {
 
-/** How loud people speak. */
+/** How loud people speak, as saves from before the mixing desk (`sound_mix.hpp`) put it. */
 enum class VoiceLevel : uint8_t { Full, Half, Quiet, Off, Count };
 /** How the own hero sounds. */
 enum class VoiceTone : uint8_t { Deep, Natural, Bright, Count };
@@ -20,7 +20,6 @@ constexpr float tonePitch(VoiceTone tone) {
     constexpr std::array<float, size_t(VoiceTone::Count)> PITCHES{0.92f, 1.0f, 1.07f};
     return PITCHES[size_t(tone)];
 }
-constexpr VoiceLevel nextVoiceLevel(VoiceLevel level) { return VoiceLevel((int(level) + 1) % int(VoiceLevel::Count)); }
 constexpr VoiceTone nextVoiceTone(VoiceTone tone) { return VoiceTone((int(tone) + 1) % int(VoiceTone::Count)); }
 
 }

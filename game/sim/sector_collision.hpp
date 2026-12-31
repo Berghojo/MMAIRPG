@@ -46,5 +46,7 @@ private:
 };
 
 mm::Vec2 structurePoint(const StructureDef& def, mm::Vec2 local);
+/** Height up to which the walls of a house stand, for the picture and for whoever runs into them. */
+float standingLevel(const StructureDef& house, const StructureStatus& status);
 
 }

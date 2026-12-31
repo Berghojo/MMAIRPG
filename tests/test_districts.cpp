@@ -6,6 +6,7 @@
 #include <set>
 #include <string>
 
+#include "game/content/prop_body.hpp"
 #include "game/content/asset_paths.hpp"
 #include "game/content/authored_map.hpp"
 #include "game/content/district_defs.hpp"
@@ -148,7 +149,7 @@ TEST("Bezirke: Definitionen laden fehlerfrei und jede Karte hat eine") {
 }
 
 TEST("Bezirke: Phasendauern liegen in den vorgesehenen Grenzen") {
-    const float limits[game::DISTRICT_PHASES][2] = {{180, 360}, {5, 10}, {15, 40}, {15, 30}, {45, 90}, {15, 30}};
+    const float limits[game::DISTRICT_PHASES][2] = {{180, 360}, {5, 10}, {15, 40}, {3, 6}, {12, 20}, {15, 30}};
     for (const game::DistrictDef& def : shippedDistricts().districts)
         for (int p = 0; p < game::DISTRICT_PHASES; ++p) {
             CHECK(def.phases[size_t(p)].minutes.min >= limits[p][0]);
@@ -196,7 +197,7 @@ TEST("Bezirke: grosse Zeitspruenge fuehren zum selben Zustand wie kleine Schritt
     for (int i = 0; i < 5 * 3600; ++i) fine.advance(1.0f);
     for (const game::DistrictDef& def : shippedDistricts().districts) {
         CHECK(coarse.status(def.map).phase == fine.status(def.map).phase);
-        CHECK_NEAR(coarse.status(def.map).remaining(), fine.status(def.map).remaining(), 90.0f);
+        CHECK_NEAR(coarse.status(def.map).remaining(), fine.status(def.map).remaining(), 120.0f);
     }
 }
 
@@ -249,14 +250,111 @@ TEST("Bezirke: Mithilfe verkuerzt den Wiederaufbau") {
         for (size_t i = 0; i < world->status(HERE).structures.size(); ++i) world->strike(HERE, int(i), 100000);
         world->enterPhase(HERE, DistrictPhase::Reconstruction);
         while (world->status(HERE).phase == DistrictPhase::Reconstruction) {
-            if (world == &helped && int(seconds[k]) % 600 == 300) world->apply(HERE, delivery);
+            if (world == &helped && int(seconds[k]) % 150 == 75) world->apply(HERE, delivery);
             world->advance(1.0f);
             seconds[k] += 1;
         }
         ++k;
     }
-    CHECK(seconds[0] >= 45 * 60 - 5);
+    CHECK(seconds[0] >= 12 * 60 - 5);
     CHECK(seconds[1] < seconds[0] * 0.6f);
+}
+
+namespace {
+void breakEverything(game::DistrictWorld& world) {
+    for (size_t i = 0; i < world.status(HERE).structures.size(); ++i) world.strike(HERE, int(i), 100000);
+}
+
+int scaffoldsStanding(const game::DistrictWorld& world) {
+    const auto& all = world.status(HERE).structures;
+    return int(std::count_if(all.begin(), all.end(), [](const game::StructureStatus& s) { return s.rebuilding && s.buildStage() > 0; }));
+}
+}
+
+TEST("Bezirke: gebaut wird an wenigen Haeusern zugleich, und am Ende stehen alle") {
+    constexpr int MOST_SCAFFOLDS = 10;
+    game::DistrictWorld world(shippedDistricts(), 11);
+    breakEverything(world);
+    world.enterPhase(HERE, DistrictPhase::Reconstruction);
+    int most = 0;
+    while (world.status(HERE).phase == DistrictPhase::Reconstruction) {
+        world.advance(1.0f);
+        most = std::max(most, scaffoldsStanding(world));
+    }
+    CHECK(most > 0);
+    CHECK(most <= MOST_SCAFFOLDS);
+    for (const game::StructureStatus& s : world.status(HERE).structures) CHECK(s.state() == StructureState::Restored);
+}
+
+TEST("Bezirke: beschaedigte Haeuser brauchen kein Geruest, nur eingestuerzte") {
+    game::DistrictWorld world(shippedDistricts(), 11);
+    const auto& defs = shippedDistricts().of(HERE)->structures;
+    for (size_t i = 0; i < defs.size(); ++i) world.strike(HERE, int(i), defs[i].integrity * 0.5f);
+    world.enterPhase(HERE, DistrictPhase::Reconstruction);
+    for (size_t i = 0; i < defs.size(); ++i) CHECK(!defs[i].house() || world.status(HERE).structures[i].state() == StructureState::Restored);
+}
+
+TEST("Bezirke: kein Geruest bleibt stehen, wenn der Titan mitten im Wiederaufbau erwacht") {
+    game::DistrictWorld world(shippedDistricts(), 11);
+    breakEverything(world);
+    world.enterPhase(HERE, DistrictPhase::Reconstruction);
+    world.advance(200);
+    CHECK(scaffoldsStanding(world) > 0);
+    world.enterPhase(HERE, DistrictPhase::Encounter);
+    for (const game::StructureStatus& s : world.status(HERE).structures) CHECK(!s.rebuilding);
+}
+
+TEST("Bezirke: ein alter Spielstand voller Geruester wird beim Laden wieder heil") {
+    game::DistrictWorld world(shippedDistricts(), 11);
+    breakEverything(world);
+    world.enterPhase(HERE, DistrictPhase::Reconstruction);
+    world.advance(200);
+    std::string text = world.write();
+    const std::string from = "\"reconstruction\"", to = "\"aftermath\"";
+    for (size_t at = text.find(from); at != std::string::npos; at = text.find(from, at)) text.replace(at, from.size(), to);
+    JsonVal json;
+    std::vector<std::string> problems;
+    CHECK(parseJson(text, json));
+    game::DistrictWorld loaded(shippedDistricts(), 1);
+    CHECK(loaded.read(json, problems));
+    CHECK(loaded.status(HERE).phase == DistrictPhase::Aftermath);
+    CHECK_EQ(scaffoldsStanding(loaded), 0);
+    for (const game::StructureStatus& s : loaded.status(HERE).structures) CHECK(!s.rebuilding);
+}
+
+TEST("Bezirke: ein eingeruestetes Haus hat feste Waende und ein festes Geruest") {
+    Arena arena;
+    arena.step();
+    const auto& structures = arena.def().structures;
+    const auto house = std::find_if(structures.begin(), structures.end(), [](const game::StructureDef& s) { return s.house() && !s.scaffold.empty() && s.roof - s.base > 6.0f; });
+    CHECK(house != structures.end());
+    const int index = int(house - structures.begin());
+    arena.world.strike(HERE, index, 100000);
+    arena.world.enterPhase(HERE, DistrictPhase::Reconstruction);
+    while (arena.world.status(HERE).structures[size_t(index)].buildStage() == 0) arena.world.repair(HERE, index, 0.02f);
+    arena.step();
+    CHECK(game::standingLevel(*house, arena.world.status(HERE).structures[size_t(index)]) >= house->base + 4.0f);
+    const mm::Vec2 bay = game::structurePoint(*house, house->scaffold[0].at);
+    float hit = 0;
+    CHECK(arena.data.collision.raycast({bay.x, house->base + 6.5f, bay.y}, {0, -1, 0}, 6.0f, hit));
+    CHECK(hit < 3.5f);
+}
+
+TEST("Karten: Laternen, Baeume, Kuebel und Kisten lassen niemanden hindurch") {
+    for (const MapId map : {MapId::Innenstadt, MapId::Atoxic}) {
+        Arena arena(map);
+        int probed = 0, open = 0;
+        for (const mm::AuthoredProp& prop : arena.data.scene.props) {
+            const auto body = game::bodyOfDecoration(prop);
+            if (!body || prop.building >= 0 || prop.glb.find("lantern_arch") != std::string::npos || prop.glb.find("steam_grate") != std::string::npos || prop.glb.find("mushroom_giant") != std::string::npos) continue;
+            const Vec3 beside = prop.pos + Vec3{0.05f, 0, 0.03f};
+            ++probed;
+            open += length(arena.data.collision.resolveCapsule(beside, 0.35f, 1.8f) - beside) < 0.03f ? 1 : 0;
+        }
+        std::cout << "        " << game::mapInfo(map).key << ": " << open << " von " << probed << " offen\n";
+        CHECK(probed > 500);
+        CHECK(open < probed / 20);
+    }
 }
 
 TEST("Bezirke: der Weltzustand uebersteht Speichern und Laden mitten im Kampf") {

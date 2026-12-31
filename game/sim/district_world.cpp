@@ -23,6 +23,8 @@ constexpr float MAX_POINTS = 1.0e6f;
 constexpr const char* ALL_STRUCTURES = "*";
 constexpr float ROAMING_STEP = 6.0f, SET_PIECE_HEIGHT = 6.0f, ROOF_MARGIN = 3.5f;
 constexpr float PREPARED_REPAIR = 0.35f;
+constexpr size_t SITES_AT_ONCE = 10;
+constexpr float FINISHED = 1.0f - 1e-4f;
 
 float hash01(uint32_t h) { return float(h >> 8) * (1.0f / 16777216.0f); }
 float clamped(float v) { return std::clamp(v, 0.0f, 1.0f); }
@@ -224,13 +226,47 @@ void DistrictWorld::beginStation(const DistrictDef& def, DistrictStatus& s) cons
 
 void DistrictWorld::skipTrial(MapId map) { encounter(map).trial = false; }
 
-void DistrictWorld::startRebuilding(DistrictStatus& s) {
-    for (StructureStatus& b : s.structures) {
+/** Only fallen houses need a building site; one that merely lost its top is patched up while the rubble is cleared. */
+void DistrictWorld::startRebuilding(const DistrictDef& def, DistrictStatus& s) {
+    for (size_t i = 0; i < s.structures.size(); ++i) {
+        StructureStatus& b = s.structures[i];
         b.warded = false;
         if (standsWhole(b)) continue;
         b.ruined = b.integrity <= 0;
+        if (def.structures[i].house() && !b.ruined) {
+            b = {};
+            b.restored = true;
+            continue;
+        }
         b.rebuilding = true;
         b.repair = std::max(b.repair, b.integrity);
+    }
+}
+
+/** Nobody builds while a titan is about: what already had a scaffold counts as finished instead of standing half built for hours. */
+void DistrictWorld::abandonSites(DistrictStatus& s) {
+    for (StructureStatus& b : s.structures)
+        if (b.rebuilding) b = {};
+}
+
+void DistrictWorld::rebuild(const DistrictDef& def, DistrictStatus& s, float houses) {
+    std::vector<int> open;
+    for (size_t i = 0; i < s.structures.size(); ++i)
+        if (s.structures[i].rebuilding) open.push_back(int(i));
+    const auto sooner = [&](int a, int b) {
+        const bool begunA = s.structures[size_t(a)].repair >= SCAFFOLD_FROM, begunB = s.structures[size_t(b)].repair >= SCAFFOLD_FROM;
+        if (begunA != begunB) return begunA;
+        const float awayA = length(def.structures[size_t(a)].at - def.heart), awayB = length(def.structures[size_t(b)].at - def.heart);
+        return awayA != awayB ? awayA < awayB : a < b;
+    };
+    while (houses > 1e-6f && !open.empty()) {
+        const size_t sites = std::min(open.size(), SITES_AT_ONCE);
+        std::partial_sort(open.begin(), open.begin() + std::ptrdiff_t(sites), open.end(), sooner);
+        float share = houses / float(sites);
+        for (size_t k = 0; k < sites; ++k) share = std::min(share, std::max(1e-4f, 1.0f - s.structures[size_t(open[k])].repair));
+        for (size_t k = 0; k < sites; ++k) repair(def.map, open[k], share);
+        houses -= share * float(sites);
+        std::erase_if(open, [&](int i) { return !s.structures[size_t(i)].rebuilding; });
     }
 }
 
@@ -263,7 +299,8 @@ void DistrictWorld::startNextCycle(DistrictStatus& s) {
 
 void DistrictWorld::begin(const DistrictDef& def, DistrictStatus& s, DistrictPhase phase) {
     if (s.encounter.active && phase != DistrictPhase::Encounter) s.encounter.active = false;
-    if (phase == DistrictPhase::Reconstruction) startRebuilding(s);
+    if (phase != DistrictPhase::Reconstruction && phase != DistrictPhase::Restored) abandonSites(s);
+    if (phase == DistrictPhase::Reconstruction) startRebuilding(def, s);
     if (phase == DistrictPhase::Restored) finishRebuilding(s);
     if (phase == DistrictPhase::Normal && s.phase == DistrictPhase::Restored) startNextCycle(s);
     if (phase == DistrictPhase::Encounter) startEncounter(def, s);
@@ -366,12 +403,9 @@ void DistrictWorld::step(const DistrictDef& def, DistrictStatus& s, float second
     s.progress = clamped(s.progress + seconds / s.duration);
     if (s.phase != DistrictPhase::Encounter && s.elapsed >= def.phase(s.phase).minutes.max * 60.0f) s.progress = 1;
     if (s.phase == DistrictPhase::Reconstruction) {
-        bool open = false;
-        for (size_t i = 0; i < s.structures.size(); ++i) {
-            repair(def.map, int(i), seconds / s.duration);
-            open |= s.structures[i].rebuilding;
-        }
-        if (!open) s.progress = 1;
+        const auto touched = std::count_if(s.structures.begin(), s.structures.end(), [](const StructureStatus& b) { return b.rebuilding || b.restored; });
+        rebuild(def, s, float(touched) * seconds / s.duration);
+        if (std::none_of(s.structures.begin(), s.structures.end(), [](const StructureStatus& b) { return b.rebuilding; })) s.progress = 1;
     }
     const DistrictPhase before = s.phase;
     if (s.phase == DistrictPhase::Encounter && s.encounter.active && attended_[size_t(def.map)] <= 0) roam(def, s, seconds);
@@ -429,7 +463,12 @@ void DistrictWorld::apply(MapId map, const Consequence& c) {
             StructureStatus& b = s.structures[size_t(i)];
             if (b.integrity > 0 && !b.rebuilding) b.warded = true;
         });
-    for (const auto& [id, share] : c.repair) eachStructure(*d, id, [&](int i) { repair(map, i, share); });
+    for (const auto& [id, share] : c.repair) {
+        if (id == ALL_STRUCTURES && s.phase == DistrictPhase::Reconstruction)
+            rebuild(*d, s, share * float(std::count_if(s.structures.begin(), s.structures.end(), [](const StructureStatus& b) { return b.rebuilding; })));
+        else
+            eachStructure(*d, id, [&, part = share](int i) { repair(map, i, part); });
+    }
     for (const auto& [id, amount] : c.damage) eachStructure(*d, id, [&](int i) { strike(map, i, amount); });
     if (s.phase != DistrictPhase::Encounter) s.progress = clamped(s.progress + c.progress);
     if (s.phase == DistrictPhase::Reconstruction && c.progress < 0) setBack(s, -c.progress);
@@ -461,7 +500,7 @@ bool DistrictWorld::repair(MapId map, int structure, float share) {
     }
     const int stage = b.buildStage();
     b.repair = clamped(b.repair + share);
-    if (b.repair >= 1.0f - 1e-4f) {
+    if (b.repair >= FINISHED) {
         b = {};
         b.restored = true;
         ++s.structureRevision;
@@ -560,6 +599,7 @@ bool DistrictWorld::readStatus(const JsonVal& v, const DistrictDef& def, Distric
             stored.restored = flagOf(b, "restored");
             stored.ruined = flagOf(b, "ruined");
             stored.warded = flagOf(b, "warded");
+            if (flagOf(b, "rebuilding") && !stored.rebuilding) stored = {};
         }
     s.encounter = {};
     s.encounter.parts.assign(def.colossus.parts.size(), {});
