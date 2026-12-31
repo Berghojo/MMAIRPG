@@ -437,6 +437,8 @@ private:
     void aimPreviewCamera(float dt);
     EvolutionLayout shownEvolutionLayout() const;
     void drawEvolution(int w, int h);
+    void drawPathTabs(const hud::Kit& K, const EvolutionLayout& L);
+    void drawAboutPath(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionPaths(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionNodes(const hud::Kit& K, const EvolutionLayout& L);
     void drawEvolutionTree(const hud::Kit& K, const EvolutionLayout& L);

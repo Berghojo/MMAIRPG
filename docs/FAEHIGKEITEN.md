@@ -3,7 +3,9 @@
 Jede der 25 Klassenfaehigkeiten hat **drei eigenstaendige Pfade** zu je 27 Knoten: drei Speichen zu je neun Ringen.
 Klassen mit **Elementpfaden** (inzwischen alle) haben sechs: die ersten drei bleiben, dahinter kommen drei Elemente, jedes mit einer eigenen Spielweise.
 Eine Datei nennt entweder drei oder sechs `directions` (`AbilityDefinition::paths`), `web` und `stats` haben je Pfad drei Zeilen; das Element legt `elementalPath` (element_effects.cpp) fest.
-Kein Knoten verbindet zwei Pfade und keiner setzt einen anderen Pfad voraus. Punkte lassen sich frei verteilen, auch auf mehrere Pfade nebeneinander; keine Kombination steht als eigene Faehigkeit im Code, jede wird aus der Grundfaehigkeit
+Kein Knoten verbindet zwei Pfade und keiner setzt einen anderen Pfad voraus. **Ein Held geht immer nur einen Pfad**, und zwar mit allen fuenf Faehigkeiten: nur dessen Knoten wirken, er bestimmt auch Grundangriff, Ausweichen und Flug
+(`EvolutionProgress::paths`, Wunsch `ChoosePath`). Was auf den anderen Pfaden gebaut ist, bleibt gespeichert; jeder Pfad hat sein eigenes Punktebudget. Gewechselt wird frei, aber nicht im Kampf (4 s Ruhe).
+Der erste Knoten ohne gewaehlten Pfad waehlt ihn. Alte Spielstaende gehen den Pfad mit den meisten Knoten. Keine Kombination steht als eigene Faehigkeit im Code, jede wird aus der Grundfaehigkeit
 und den gewaehlten Knoten zusammengesetzt.
 
 - Auf der mittleren Speiche jedes Pfads liegen Rang I, II und III (Ring 1, 4, 7).
@@ -38,7 +40,7 @@ auf dem Ring. In einen anderen Pfad fuehrt nur dessen eigener Einstieg.
 | Rang III | Rang II desselben Pfads | 4 |
 
 Ein Klick auf einen entfernten Knoten plant den billigsten Weg dorthin. Ein Zuruecknehmen im Plan nimmt alles mit, was
-danach keinen Weg mehr hat. Punkte: 8 zu Beginn und 4 je Stufe; ein voller Pfad kostet 36, alle drei 108.
+danach keinen Weg mehr hat. Punkte: 8 zu Beginn und 2 je Stufe, also 126 auf Stufe 60; das reicht fuer gut zwei Drittel eines Pfads ueber alle fuenf Faehigkeiten.
 
 ## Meisterschaft
 

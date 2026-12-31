@@ -665,7 +665,9 @@ void WorldSim::steerHoming(Projectile& shot, float dt) {
 
 EvolutionAnswer WorldSim::requestEvolution(const EvolutionRequest& request) {
     if (actors_.empty() || request.cls != actors_[0].cls) return EvolutionAnswer::WrongClass;
-    if (actors_[0].ability.active()) return EvolutionAnswer::InCombat;
+    constexpr float CALM_BEFORE_A_NEW_PATH = 4.0f;
+    const bool turns = request.kind == EvolutionRequest::Kind::ChoosePath && actors_[0].combatTime < CALM_BEFORE_A_NEW_PATH;
+    if (actors_[0].ability.active() || turns) return EvolutionAnswer::InCombat;
     const EvolutionAnswer answer = skillPoints().apply(progress_.evolution, request, progress_.level, progress_.coins);
     if (answer == EvolutionAnswer::Granted) adoptEvolution(EvolutionProgress(progress_.evolution));
     return answer;
@@ -683,7 +685,8 @@ void WorldSim::adoptEvolution(const EvolutionProgress& evolution) {
     Actor& p = actors_[0];
     for (int slot = 0; slot < SKILL_SLOTS; ++slot) p.evolution[size_t(slot)] = progress_.evolution.of(p.cls, slot);
     p.boosts = progress_.evolution.boosts(p.cls);
-    p.anim.attackForm = uint8_t(attackFormOf(p.evolution));
+    const int path = progress_.evolution.path(p.cls);
+    p.anim.attackForm = uint8_t(path == NO_PATH ? attackFormOf(p.evolution) : path + 1);
 }
 
 }  // namespace game

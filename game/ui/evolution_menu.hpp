@@ -46,7 +46,14 @@ public:
     const std::string& notice() const { return notice_; }
     void say(const std::string& notice) { notice_ = notice; }
 
-    AbilityBuild owned(const EvolutionProgress& progress) const { return progress.of(cls_, slot_); }
+    /** The path the window shows; the focused node lies on it. */
+    int path() const { return directionOfNode(focus_.index); }
+    void showPath(int path) { focus_.index = entryNode(path), notice_.clear(); }
+    /** The hero walks another path: this one can be looked at, but not built. */
+    bool onlyLooks(const EvolutionProgress& progress) const { return progress.path(cls_) != NO_PATH && progress.path(cls_) != path(); }
+    /** The apply button chooses the shown path instead of building a plan. */
+    bool offersPath(const EvolutionProgress& progress) const { return progress.path(cls_) != path() && !hasPlan(progress); }
+    AbilityBuild owned(const EvolutionProgress& progress) const { return progress.stored(ability(), path()); }
     AbilityBuild planned(const EvolutionProgress& progress) const;
     /** What the preview performs: the plan, and the focused rank too when it is the next one. */
     AbilityBuild previewed(const EvolutionProgress& progress) const;
@@ -108,17 +115,19 @@ struct EvolutionButton {
 };
 
 struct EvolutionLayout {
-    HeroBox tree, web, preview, details;
+    HeroBox tree, web, about, preview, details;
     std::array<HeroBox, SKILL_SLOTS> tabs{};
+    std::array<HeroBox, EVOLUTION_DIRECTIONS> paths{};
     std::array<EvolutionButton, 3> buttons{};
     float centreX = 0, centreY = 0, coreY = 0, scale = 1, coreSize = 0, nodeSize = 0;
     std::array<HeroBox, EVOLUTION_NODES> nodes{};
 
     std::optional<EvolutionNode> nodeAt(float x, float y) const;
     int tabAt(float x, float y) const;
+    int pathAt(float x, float y) const;
     const EvolutionButton* buttonAt(float x, float y) const;
 };
 
-EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view = {}, int paths = FIRST_DIRECTIONS);
+EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view = {}, int paths = FIRST_DIRECTIONS, int shownPath = 0);
 
 }  // namespace game

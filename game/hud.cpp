@@ -11,6 +11,15 @@
 #include "game/ui/controls.hpp"
 
 namespace game {
+
+namespace {
+int deepestPath(const AbilityBuild& build) {
+    int deepest = 0;
+    for (int d = 1; d < EVOLUTION_DIRECTIONS; ++d)
+        if (build.onPath(d).invested() > build.onPath(deepest).invested()) deepest = d;
+    return deepest;
+}
+}  // namespace
 using namespace mm;
 
 namespace {
@@ -81,6 +90,8 @@ void Game::showUi(const std::string& which) {
         std::sscanf(which.c_str(), "entwicklung,%d,%f,%f,%f,%d", &slot, &view.x, &view.y, &view.zoom, &pointed);
         evolutionMenu_.selectSlot(slot - 1);
         evolutionMenu_.moveWeb(view);
+        if (opts_.evolution.invested() > 0) evolutionMenu_.showPath(deepestPath(opts_.evolution));
+        if (pointed >= 0 && pointed < EVOLUTION_NODES) evolutionMenu_.showPath(directionOfNode(pointed));
         evolutionMenu_.plan(opts_.evolution, sim_->progress().evolution, sim_->progress().level);
         if (pointed >= 0 && pointed < EVOLUTION_NODES) pointAtNode({pointed});
         showPlannedAbility();

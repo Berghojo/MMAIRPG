@@ -161,6 +161,7 @@ std::string writeSave(const SaveGame& save) {
             if (ability.second.has(n)) out << std::exchange(separator, ", ") << n;
         out << "]}";
     });
+    writeList(out, "paths", save.paths, [&](const auto& walked) { out << "{\"class\": " << quoted(nameOf(walked.first, CLASS_NAMES)) << ", \"path\": " << quoted(walked.second) << "}"; });
     const auto counted = [&](const char* count) {
         return [&out, count](const auto& entry) { out << "{\"id\": " << quoted(entry.first) << ", " << quoted(count) << ": " << entry.second << "}"; };
     };
@@ -290,6 +291,11 @@ bool readSave(const std::string& text, SaveGame& out, std::vector<std::string>& 
         save.quests[entry.text("id", true)] = quest;
     }
     for (const JsonReader& entry : r.list("abilities")) save.abilities[entry.text("id", true)] = readNodes(entry, version);
+    for (const JsonReader& entry : r.list("paths")) {
+        ClassId cls = ClassId::Klinge;
+        entry.choice("class", cls, CLASS_NAMES, true);
+        save.paths[cls] = entry.text("path", true);
+    }
     readLegendary(r, save);
     if (r.has("world")) {
         const mm::JsonVal* written = root.get("worldTime");

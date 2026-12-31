@@ -10,11 +10,12 @@ namespace {
 constexpr float MARGIN = 28, COLUMN_GAP = 18, PADDING = 22;
 constexpr float TREE_SHARE = 0.47f, PREVIEW_SHARE = 0.46f;
 constexpr float HEADER_HEIGHT = 66, TAB_SIZE = 62, TAB_GAP = 14, FOOTER_HEIGHT = 56;
-constexpr float CORE_SIZE = 76, MINOR_SIZE = 30, NOTABLE_SIZE = 33, RANK_SIZE = 46;
-constexpr float FIRST_RING_BELOW = 156, RING_STEP = 62, LANE_WIDTH = 62, PATH_WIDTH = 262, CROWDED_LANE_WIDTH = 42, CROWDED_PATH_WIDTH = 140, CORE_BELOW = 290;
-constexpr float NEEDED_ABOVE = 402, NEEDED_BELOW = 376, NEEDED_BESIDE = 378, CROWDED_BESIDE = 414;
+constexpr float CORE_SIZE = 76, MINOR_SIZE = 36, NOTABLE_SIZE = 40, RANK_SIZE = 50;
+constexpr float FIRST_RING_BELOW = 156, RING_STEP = 62, LANE_WIDTH = 140, CORE_BELOW = 290;
+constexpr float NEEDED_ABOVE = 402, NEEDED_BELOW = 376, NEEDED_BESIDE = 190;
+constexpr float PATH_TAB_HEIGHT = 28, PATH_TAB_GAP = 6, PATH_TABS_BELOW = 24, ABOUT_WIDTH = 262;
 constexpr float BUTTON_HEIGHT = 34, BUTTON_GAP = 10;
-constexpr float FARTHEST_SHIFT = 300, LARGEST_ZOOM = 2.5f, ZOOM_PER_NOTCH = 1.15f, DRAG_THRESHOLD = 5, FOCUS_MARGIN = 6, WEB_INSET = 8, TAB_COUNT_HEIGHT = 21;
+constexpr float FARTHEST_SHIFT = 240, LARGEST_ZOOM = 2.5f, ZOOM_PER_NOTCH = 1.15f, DRAG_THRESHOLD = 5, FOCUS_MARGIN = 6, WEB_INSET = 8;
 
 float pushInside(float low, float high, float from, float to) { return low < from ? from - low : high > to ? to - high : 0; }
 
@@ -45,7 +46,7 @@ const AbilityDefinition& EvolutionMenu::ability() const { return *abilityLibrary
 AbilityBuild EvolutionMenu::planned(const EvolutionProgress& progress) const {
     const AbilityBuild base = owned(progress);
     if (!plan_) return base;
-    return pruned(ability(), base, {base.nodes | plan_->nodes});
+    return pruned(ability(), base, {base.nodes | plan_->onPath(path()).nodes});
 }
 
 AbilityBuild EvolutionMenu::previewed(const EvolutionProgress& progress) const {
@@ -55,7 +56,7 @@ AbilityBuild EvolutionMenu::previewed(const EvolutionProgress& progress) const {
 
 int EvolutionMenu::pointsLeft(const EvolutionProgress& progress, int level) const {
     const SkillPointManager& points = skillPoints();
-    return points.available(progress, cls_, level) - points.cost(planned(progress)) + points.cost(owned(progress));
+    return points.budget(level) - points.spentOn(progress, cls_, path()) - points.cost(planned(progress)) + points.cost(owned(progress));
 }
 
 NodeState EvolutionMenu::state(EvolutionNode node, const EvolutionProgress& progress, int level) const {
@@ -69,7 +70,7 @@ NodeState EvolutionMenu::state(EvolutionNode node, const EvolutionProgress& prog
 void EvolutionMenu::selectSlot(int slot) {
     if (slot < 0 || slot >= SKILL_SLOTS || slot == slot_) return;
     slot_ = slot;
-    focus_ = {};
+    focus_ = {entryNode(path())};
     grip_.reset();
     plan_.reset();
     notice_.clear();
@@ -113,6 +114,10 @@ void EvolutionMenu::showFocus(const EvolutionLayout& layout) {
 void EvolutionMenu::toggle(EvolutionNode node, const EvolutionProgress& progress, int level) {
     focus_ = node;
     notice_.clear();
+    if (onlyLooks(progress)) {
+        notice_ = evolutionAnswerText(EvolutionAnswer::OtherPath);
+        return;
+    }
     const AbilityBuild build = planned(progress);
     switch (state(node, progress, level)) {
         case NodeState::Owned: notice_ = evolutionAnswerText(EvolutionAnswer::AlreadyOwned); break;
@@ -132,6 +137,7 @@ void EvolutionMenu::planRoute(EvolutionNode node, const EvolutionProgress& progr
 }
 
 std::vector<EvolutionRequest> EvolutionMenu::apply(const EvolutionProgress& progress) {
+    if (offersPath(progress)) return {{EvolutionRequest::Kind::ChoosePath, cls_, uint8_t(slot_), uint8_t(path())}};
     std::vector<EvolutionRequest> requests;
     const AbilityBuild to = planned(progress);
     AbilityBuild reached = owned(progress);
@@ -152,13 +158,18 @@ std::vector<EvolutionRequest> EvolutionMenu::reset(const EvolutionProgress& prog
         undo();
         return {};
     }
+    if (onlyLooks(progress)) {
+        notice_ = evolutionAnswerText(EvolutionAnswer::OtherPath);
+        return {};
+    }
     return {{EvolutionRequest::Kind::Reset, cls_, uint8_t(slot_), 0}};
 }
 
 void EvolutionMenu::step(EvolutionKey key) {
-    const int spokes = ability().paths * SPOKES_PER_DIRECTION, spoke = spokeOfNode(focus_.index), ring = ringOfNode(focus_.index);
-    if (key == EvolutionKey::Left) focus_.index = webNode((spoke + spokes - 1) % spokes, ring);
-    if (key == EvolutionKey::Right) focus_.index = webNode((spoke + 1) % spokes, ring);
+    const int spoke = spokeOfNode(focus_.index), ring = ringOfNode(focus_.index);
+    const int first = path() * SPOKES_PER_DIRECTION, last = first + SPOKES_PER_DIRECTION - 1;
+    if (key == EvolutionKey::Left) focus_.index = webNode(std::max(first, spoke - 1), ring);
+    if (key == EvolutionKey::Right) focus_.index = webNode(std::min(last, spoke + 1), ring);
     if (key == EvolutionKey::Down && ring > 0) focus_.index = webNode(spoke, ring - 1);
     if (key == EvolutionKey::Up && ring + 1 < EVOLUTION_RINGS) focus_.index = webNode(spoke, ring + 1);
 }
@@ -192,6 +203,12 @@ int EvolutionLayout::tabAt(float x, float y) const {
     return -1;
 }
 
+int EvolutionLayout::pathAt(float x, float y) const {
+    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d)
+        if (paths[size_t(d)].contains(x, y)) return d;
+    return -1;
+}
+
 const EvolutionButton* EvolutionLayout::buttonAt(float x, float y) const {
     for (const EvolutionButton& b : buttons)
         if (b.box.contains(x, y)) return &b;
@@ -206,8 +223,7 @@ void EvolutionMenu::plan(const AbilityBuild& wanted, const EvolutionProgress& pr
     }
 }
 
-EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view, int paths) {
-    const bool crowded = paths > FIRST_DIRECTIONS;
+EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view, int paths, int shownPath) {
     const float w = float(width), h = float(height), margin = MARGIN * unit, gap = COLUMN_GAP * unit, pad = PADDING * unit;
     const float innerW = w - 2 * margin, innerH = h - 2 * margin;
     EvolutionLayout L;
@@ -221,24 +237,28 @@ EvolutionLayout evolutionLayout(int width, int height, float unit, WebView view,
     const float tabY = L.tree.y + pad + HEADER_HEIGHT * unit;
     for (int k = 0; k < SKILL_SLOTS; ++k) L.tabs[size_t(k)] = {L.tree.x + (L.tree.w - tabsW) / 2 + float(k) * (tab + tabGap), tabY, tab, tab};
 
-    const float top = tabY + tab + pad, bottom = L.tree.y + L.tree.h - FOOTER_HEIGHT * unit - pad;
-    const float fit = std::min({unit, (bottom - top) / (NEEDED_ABOVE + NEEDED_BELOW), L.tree.w / (2 * (crowded ? CROWDED_BESIDE : NEEDED_BESIDE))});
-    const float inset = WEB_INSET * unit, webTop = tabY + tab + TAB_COUNT_HEIGHT * unit;
-    L.web = {L.tree.x + inset, webTop, L.tree.w - 2 * inset, bottom - webTop};
+    const float pathTabY = tabY + tab + PATH_TABS_BELOW * unit, pathGap = PATH_TAB_GAP * unit, pathW = (L.tree.w - 2 * pad - float(paths - 1) * pathGap) / float(paths);
+    for (int d = 0; d < paths; ++d) L.paths[size_t(d)] = {L.tree.x + pad + float(d) * (pathW + pathGap), pathTabY, pathW, PATH_TAB_HEIGHT * unit};
+
+    const float inset = WEB_INSET * unit, webTop = pathTabY + PATH_TAB_HEIGHT * unit + inset;
+    const float top = webTop, bottom = L.tree.y + L.tree.h - FOOTER_HEIGHT * unit - pad;
+    const float fit = std::min({unit, (bottom - top) / (NEEDED_ABOVE + NEEDED_BELOW), (L.tree.w - pad - ABOUT_WIDTH * unit) / (2 * NEEDED_BESIDE)});
+    L.about = {L.tree.x + pad, webTop + pad / 2, ABOUT_WIDTH * unit, bottom - webTop - pad / 2};
+    const float webX = L.about.x + L.about.w + inset;
+    L.web = {webX, webTop, L.tree.x + L.tree.w - inset - webX, bottom - webTop};
     L.scale = fit;
-    L.centreX = L.tree.x + L.tree.w / 2 + view.x * fit;
+    L.centreX = L.web.x + L.web.w / 2 + view.x * fit;
     L.centreY = top + (bottom - top) * NEEDED_ABOVE / (NEEDED_ABOVE + NEEDED_BELOW) + view.y * fit;
     const float drawn = fit * view.zoom;
     L.coreSize = CORE_SIZE * drawn;
     L.coreY = L.centreY + CORE_BELOW * drawn;
     L.nodeSize = MINOR_SIZE * drawn;
     const auto place = [&](int node, float dx, float dy, float size) { L.nodes[size_t(node)] = {L.centreX + dx - size * drawn / 2, L.centreY + dy - size * drawn / 2, size * drawn, size * drawn}; };
-    for (int node = 0; node < paths * NODES_PER_DIRECTION; ++node) {
-        const float path = (float(directionOfNode(node)) - float(paths - 1) / 2) * (crowded ? CROWDED_PATH_WIDTH : PATH_WIDTH);
-        const float lane = float(spokeOfNode(node) % SPOKES_PER_DIRECTION - RANK_SPOKE) * (crowded ? CROWDED_LANE_WIDTH : LANE_WIDTH);
+    for (int node = shownPath * NODES_PER_DIRECTION; node < (shownPath + 1) * NODES_PER_DIRECTION; ++node) {
+        const float lane = float(spokeOfNode(node) % SPOKES_PER_DIRECTION - RANK_SPOKE) * LANE_WIDTH;
         const float below = FIRST_RING_BELOW - RING_STEP * float(ringOfNode(node));
         const float size = isRankNode(node) ? RANK_SIZE : isEffectNode(node) ? NOTABLE_SIZE : MINOR_SIZE;
-        place(node, (path + lane) * drawn, below * drawn, size);
+        place(node, lane * drawn, below * drawn, size);
     }
 
     constexpr std::array<EvolutionButton, 3> BUTTONS{{{{}, EvolutionKey::Apply, "R", "Einbauen"}, {{}, EvolutionKey::Undo, "Q", "Plan verwerfen"}, {{}, EvolutionKey::Reset, "X", "Zuruecksetzen"}}};

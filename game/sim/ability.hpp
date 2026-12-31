@@ -103,11 +103,18 @@ struct AbilityBuild {
         for (int ring = 0; rank > 0 && ring <= ringOfRank(rank); ++ring) out.nodes.set(size_t(webNode(rankSpoke(direction), ring)));
         return out;
     }
+    /** Only the nodes of one path. */
+    AbilityBuild onPath(int direction) const {
+        AbilityBuild out;
+        for (int node = direction * NODES_PER_DIRECTION; node < (direction + 1) * NODES_PER_DIRECTION; ++node) out.nodes.set(size_t(node), has(node));
+        return out;
+    }
+    AbilityBuild withoutPath(int direction) const { return {nodes & ~onPath(direction).nodes}; }
     int invested() const { return int(nodes.count()); }
     bool operator==(const AbilityBuild&) const = default;
 };
 constexpr int MASTERY_TIERS = 4;
-constexpr std::array<int, MASTERY_TIERS> NODES_FOR_TIER{6, 14, 27, 50};
+constexpr std::array<int, MASTERY_TIERS> NODES_FOR_TIER{4, 9, 16, 24};
 
 inline int masteryTier(const AbilityBuild& build) {
     int tier = 0;

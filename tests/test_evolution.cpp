@@ -407,10 +407,16 @@ TEST("Entwicklung: Punkte, Reihenfolge und Klasse entscheidet nur der Server") {
     CHECK(sim.progress().evolution.builds.empty());
     int granted = 0;
     for (int slot = 0; slot < SKILL_SLOTS; ++slot)
-        for (int d = 0; d < FIRST_DIRECTIONS; ++d) granted += sim.requestEvolution(buyEntry(ClassId::Schuetze, slot, d)) == EvolutionAnswer::Granted ? 1 : 0;
-    CHECK_EQ(granted, budget / points.nodeCost(entryNode(0)));
+        for (int ring = 0; ring < 2; ++ring) {
+            EvolutionRequest q = buyEntry(ClassId::Schuetze, slot, 0);
+            q.node = uint8_t(webNode(rankSpoke(0), ring));
+            granted += sim.requestEvolution(q) == EvolutionAnswer::Granted ? points.nodeCost(q.node) : 0;
+        }
+    CHECK_EQ(granted, budget);
+    CHECK_EQ(sim.progress().evolution.path(ClassId::Schuetze), 0);
     CHECK_EQ(int(sim.requestEvolution(buyEntry(ClassId::Schuetze, 0, 0))), int(EvolutionAnswer::AlreadyOwned));
-    CHECK_EQ(int(sim.requestEvolution(buyEntry(ClassId::Schuetze, 3, 2))), int(EvolutionAnswer::NoPoints));
+    CHECK_EQ(int(sim.requestEvolution(buyEntry(ClassId::Schuetze, 4, 0))), int(EvolutionAnswer::NoPoints));
+    CHECK_EQ(int(sim.requestEvolution(buyEntry(ClassId::Schuetze, 4, 2))), int(EvolutionAnswer::OtherPath));
     CHECK(skillOf(sim.player(), 0).build.has(entryNode(0)));
     EvolutionRequest reset;
     reset.kind = EvolutionRequest::Kind::ResetClass, reset.cls = ClassId::Schuetze;
@@ -420,7 +426,7 @@ TEST("Entwicklung: Punkte, Reihenfolge und Klasse entscheidet nur der Server") {
     CHECK_EQ(skillOf(sim.player(), 0).build.invested(), 0);
 }
 
-TEST("Entwicklung: die drei Pfade sind getrennt und lassen sich nebeneinander ausbauen") {
+TEST("Entwicklung: die Pfade sind getrennt und jeder ist fuer sich zu Ende auszubauen") {
     const SkillPointManager& points = skillPoints();
     forEachDefinition([&](const AbilityDefinition& a) {
         for (int d = 0; d < a.paths; ++d) {
@@ -452,10 +458,10 @@ TEST("Entwicklung: die drei Pfade sind getrennt und lassen sich nebeneinander au
     CHECK_EQ(int(buy(beside)), int(EvolutionAnswer::MissingRank));
     CHECK_EQ(int(buy(entry)), int(EvolutionAnswer::Granted));
     CHECK_EQ(int(buy(beside)), int(EvolutionAnswer::Granted));
-    CHECK_EQ(int(buy(beside + EVOLUTION_RINGS)), int(EvolutionAnswer::MissingRank));
+    CHECK_EQ(int(buy(beside + EVOLUTION_RINGS)), int(EvolutionAnswer::OtherPath));
     CHECK_EQ(int(buy(beside + 1)), int(EvolutionAnswer::Granted));
     CHECK(a.opens(progress.of(a), rankNode(0, 1)) && !a.opens(progress.of(a), rankNode(0, 3)));
-    for (int d = 1; d < a.paths; ++d) CHECK_EQ(int(buy(entryNode(d))), int(EvolutionAnswer::Granted));
+    for (int d = 1; d < a.paths; ++d) CHECK_EQ(int(buy(entryNode(d))), int(EvolutionAnswer::OtherPath));
     CHECK(a.reachable(progress.of(a)));
 }
 
@@ -473,6 +479,58 @@ TEST("Entwicklung: alte Spielstaende behalten ihre Pfade, Bruecken und Krone kom
     progress.builds["aether_pulse"] = moved.withNode(webNode(7, 8));
     CHECK_EQ(skillPoints().repair(progress, MAX_HERO_LEVEL), 1);
     CHECK(progress.builds["aether_pulse"] == moved);
+    CHECK_EQ(progress.path(ClassId::Schuetze), moved.onPath(0).invested() >= moved.onPath(1).invested() ? 0 : 1);
+}
+
+EvolutionRequest walk(ClassId cls, int path) { return {EvolutionRequest::Kind::ChoosePath, cls, 0, uint8_t(path)}; }
+
+TEST("Entwicklung: ein Held geht einen Pfad, der Ausbau der anderen wartet auf ihn") {
+    WorldSim sim(levelGround(), 1, openField());
+    sim.enemyGroupsTarget = 0;
+    sim.spawnPlayer("P", {0, 0}, ClassId::Klinge);
+    const SkillPointManager& points = skillPoints();
+    const int budget = points.budget(1);
+    CHECK_EQ(sim.progress().evolution.path(ClassId::Klinge), NO_PATH);
+    CHECK_EQ(int(sim.requestEvolution(buyEntry(ClassId::Klinge, 0, 1))), int(EvolutionAnswer::Granted));
+    CHECK_EQ(sim.progress().evolution.path(ClassId::Klinge), 1);
+    CHECK_EQ(int(sim.player().anim.attackForm), 2);
+    CHECK_EQ(int(sim.requestEvolution(walk(ClassId::Klinge, 1))), int(EvolutionAnswer::SamePath));
+    CHECK_EQ(int(sim.requestEvolution(walk(ClassId::Klinge, EVOLUTION_DIRECTIONS))), int(EvolutionAnswer::UnknownNode));
+
+    CHECK_EQ(int(sim.requestEvolution(walk(ClassId::Klinge, 4))), int(EvolutionAnswer::Granted));
+    CHECK_EQ(int(sim.player().anim.attackForm), 5);
+    CHECK_EQ(skillOf(sim.player(), 0).build.invested(), 0);
+    CHECK_EQ(points.available(sim.progress().evolution, ClassId::Klinge, 1), budget);
+    CHECK_EQ(int(sim.requestEvolution(buyEntry(ClassId::Klinge, 0, 4))), int(EvolutionAnswer::Granted));
+    EvolutionRequest reset;
+    reset.kind = EvolutionRequest::Kind::ResetClass, reset.cls = ClassId::Klinge;
+    CHECK_EQ(int(sim.requestEvolution(reset)), int(EvolutionAnswer::Granted));
+
+    SaveGame save, loaded;
+    std::vector<std::string> problems;
+    sim.saveProgress(save);
+    CHECK(readSave(writeSave(save), loaded, problems));
+    WorldSim next(levelGround(), 1, openField());
+    next.enemyGroupsTarget = 0;
+    next.restoreProgress(loaded);
+    next.spawnPlayer("P", {0, 0}, ClassId::Klinge);
+    CHECK_EQ(next.progress().evolution.path(ClassId::Klinge), 4);
+    CHECK_EQ(int(next.requestEvolution(walk(ClassId::Klinge, 1))), int(EvolutionAnswer::Granted));
+    CHECK(skillOf(next.player(), 0).build == AbilityBuild{}.withNode(entryNode(1)));
+
+    next.player().combatTime = 0;
+    CHECK_EQ(int(next.requestEvolution(walk(ClassId::Klinge, 4))), int(EvolutionAnswer::InCombat));
+    CHECK_EQ(next.progress().evolution.path(ClassId::Klinge), 1);
+}
+
+TEST("Entwicklung: auf Stufe 60 reicht es fuer mehr als die Haelfte eines Pfads, nie fuer alles") {
+    const SkillPointManager& points = skillPoints();
+    forEachDefinition([&](const AbilityDefinition& a) {
+        for (int d = 0; d < a.paths; ++d) {
+            const float share = float(points.budget(MAX_HERO_LEVEL)) / float(points.cost(everyNode().onPath(d)) * SKILL_SLOTS);
+            report(share > 0.6f && share < 0.85f, a.id);
+        }
+    });
 }
 
 TEST("Entwicklung: jede Kombination laesst sich in jeder Reihenfolge erreichen, Raenge kosten nie doppelt") {
@@ -484,14 +542,19 @@ TEST("Entwicklung: jede Kombination laesst sich in jeder Reihenfolge erreichen, 
             int coins = 0;
             for (int k = 0; k < FIRST_DIRECTIONS; ++k) {
                 const int d = backwards ? FIRST_DIRECTIONS - 1 - k : k;
+                if (goal.rank(d) == 0) continue;
+                points.apply(progress, walk(ClassId::Klinge, d), MAX_HERO_LEVEL, coins);
                 for (int r = 1; r <= goal.rank(d); ++r) for (int ring = r == 1 ? 0 : ringOfRank(r - 1) + 1; ring <= ringOfRank(r); ++ring) {
                     EvolutionRequest q = invest(ClassId::Klinge, 0, d, r);
                     q.node = uint8_t(webNode(rankSpoke(d), ring));
                     CHECK_EQ(int(points.apply(progress, q, MAX_HERO_LEVEL, coins)), int(EvolutionAnswer::Granted));
                 }
             }
-            CHECK(progress.of(ClassId::Klinge, 0) == goal);
-            CHECK_EQ(points.spent(progress, ClassId::Klinge), points.cost(goal));
+            const AbilityDefinition& a = *abilityLibrary().find(classDef(ClassId::Klinge).skills[0].id);
+            for (int d = 0; d < FIRST_DIRECTIONS; ++d) {
+                CHECK(progress.stored(a, d) == goal.onPath(d));
+                CHECK_EQ(points.spentOn(progress, ClassId::Klinge, d), points.cost(goal.onPath(d)));
+            }
         }
     }
 }
@@ -522,7 +585,8 @@ TEST("Entwicklung: Raenge ueberstehen Speichern, Laden und Klassenwechsel; Unmoe
 
     loaded.abilities["aether_pulse"] = everyNode();
     next.restoreProgress(loaded);
-    CHECK_EQ(skillOf(next.player(), 0).build.invested(), 0);
+    CHECK(skillOf(next.player(), 0).build.invested() > 0);
+    for (int d = 0; d < EVOLUTION_DIRECTIONS; ++d) CHECK(skillPoints().spentOn(next.progress().evolution, ClassId::Schuetze, d) <= skillPoints().budget(1));
     CHECK(!readSave(R"({"version": 1, "abilities": [{"id": "aether_pulse", "ranks": [4, 0, 0]}]})", again, problems));
     SaveGame old;
     std::vector<std::string> none;
@@ -563,7 +627,7 @@ TEST("Entwicklung: Raenge kommen ueber das Netz an, geschummelte nicht, Mitspiel
     CHECK_EQ(int(client.answers().size()), 3);
     CHECK_EQ(int(client.answers()[0]), int(EvolutionAnswer::Granted));
     CHECK_EQ(int(client.answers()[1]), int(EvolutionAnswer::Granted));
-    CHECK_EQ(int(client.answers()[2]), int(EvolutionAnswer::MissingRank));
+    CHECK_EQ(int(client.answers()[2]), int(EvolutionAnswer::OtherPath));
     CHECK(client.sameAbilities());
     CHECK(clientSim.progress().evolution == serverSim.progress().evolution);
     CHECK_EQ(abilityDigest(skillOf(clientSim.player(), 0)), abilityDigest(skillOf(serverSim.player(), 0)));
@@ -633,10 +697,11 @@ TEST("Entwicklung: Werkstatt plant Wege und bittet erst beim Einbauen darum") {
     menu.toggle({rankNode(0, 2)}, progress, LEVEL);
     CHECK(menu.planned(progress).has(rankNode(0, 2)));
     menu.press(EvolutionKey::Undo, progress, LEVEL);
+    menu.showPath(2);
     menu.plan(buildOf(2, 1, 3), progress, LEVEL);
-    CHECK(menu.planned(progress) == buildOf(2, 1, 3));
+    CHECK(menu.planned(progress) == buildOf(0, 0, 3));
     CHECK(menu.owned(progress) == AbilityBuild{});
-    CHECK_EQ(menu.pointsLeft(progress, LEVEL), budget - skillPoints().cost(buildOf(2, 1, 3)));
+    CHECK_EQ(menu.pointsLeft(progress, LEVEL), budget - skillPoints().cost(buildOf(0, 0, 3)));
     menu.toggle({rankNode(2, 2)}, progress, LEVEL);
     const AbilityBuild trimmed = menu.planned(progress);
     CHECK_EQ(trimmed.rank(2), 1);
@@ -648,6 +713,17 @@ TEST("Entwicklung: Werkstatt plant Wege und bittet erst beim Einbauen darum") {
     CHECK(menu.owned(progress) == trimmed);
     CHECK(!menu.hasPlan(progress));
     menu.toggle({rankNode(1, 2)}, progress, LEVEL);
+    CHECK(!menu.hasPlan(progress));
+    CHECK(menu.notice() == evolutionAnswerText(EvolutionAnswer::OtherPath));
+    CHECK(menu.press(EvolutionKey::Reset, progress, LEVEL).empty());
+    const std::vector<EvolutionRequest> turn = menu.press(EvolutionKey::Apply, progress, LEVEL);
+    CHECK(turn.size() == 1 && turn[0].kind == EvolutionRequest::Kind::ChoosePath && turn[0].node == 1);
+    menu.showPath(2);
+    menu.press(EvolutionKey::Left, progress, LEVEL);
+    menu.press(EvolutionKey::Left, progress, LEVEL);
+    menu.press(EvolutionKey::Left, progress, LEVEL);
+    CHECK_EQ(menu.path(), 2);
+    menu.toggle({rankNode(2, 2)}, progress, LEVEL);
     CHECK(menu.hasPlan(progress));
     CHECK(menu.press(EvolutionKey::Reset, progress, LEVEL).empty());
     CHECK(!menu.hasPlan(progress));
@@ -672,24 +748,29 @@ TEST("Entwicklung: Werkstatt plant nie mehr als die Punkte hergeben") {
 TEST("Entwicklung: Werkstatt passt auf jeden Schirm und jeder Knoten ist einzeln zu treffen") {
     for (const auto& [w, h] : {std::pair{1280, 720}, std::pair{1920, 1080}, std::pair{2560, 1080}, std::pair{1600, 1200}, std::pair{3840, 2160}}) {
         for (const int paths : {FIRST_DIRECTIONS, EVOLUTION_DIRECTIONS}) {
-        const EvolutionLayout L = evolutionLayout(w, h, float(h) / 1080, {}, paths);
+        for (int shown = 0; shown < paths; ++shown) {
+        const EvolutionLayout L = evolutionLayout(w, h, float(h) / 1080, {}, paths, shown);
         const auto inside = [](const HeroBox& in, const HeroBox& out) { return in.x >= out.x && in.y >= out.y && in.x + in.w <= out.x + out.w && in.y + in.h <= out.y + out.h; };
         const HeroBox screen{0, 0, float(w), float(h)};
         for (const HeroBox& panel : {L.tree, L.preview, L.details}) CHECK(inside(panel, screen));
+        CHECK(inside(L.about, L.tree) && L.about.x + L.about.w <= L.web.x);
+        for (int d = 0; d < paths; ++d) CHECK_EQ(L.pathAt(L.paths[size_t(d)].x + 2, L.paths[size_t(d)].y + 2), d);
         CHECK(L.details.y >= L.preview.y + L.preview.h);
         CHECK(L.preview.x >= L.tree.x + L.tree.w);
-        for (int n = 0; n < paths * NODES_PER_DIRECTION; ++n) {
+        for (int n = shown * NODES_PER_DIRECTION; n < (shown + 1) * NODES_PER_DIRECTION; ++n) {
             const HeroBox& node = L.nodes[size_t(n)];
             CHECK(inside(node, L.tree));
+            CHECK(node.x >= L.about.x + L.about.w && node.y > L.paths[0].y + L.paths[0].h);
             CHECK(L.nodeAt(node.x + node.w / 2, node.y + node.h / 2) == (EvolutionNode{n}));
             CHECK(node.y > L.tabs[0].y + L.tabs[0].h && node.y + node.h < L.buttons[0].box.y);
-            for (int m = n + 1; m < paths * NODES_PER_DIRECTION; ++m) {
+            for (int m = n + 1; m < (shown + 1) * NODES_PER_DIRECTION; ++m) {
                 const HeroBox& other = L.nodes[size_t(m)];
                 CHECK(node.x + node.w <= other.x || other.x + other.w <= node.x || node.y + node.h <= other.y || other.y + other.h <= node.y);
             }
         }
         for (int k = 0; k < SKILL_SLOTS; ++k) CHECK_EQ(L.tabAt(L.tabs[size_t(k)].x + 2, L.tabs[size_t(k)].y + 2), k);
         for (const EvolutionButton& b : L.buttons) CHECK(L.buttonAt(b.box.x + 2, b.box.y + 2)->action == b.action);
+        }
         }
     }
 }
@@ -699,27 +780,27 @@ TEST("Entwicklung: das Netz laesst sich ziehen, ein Klick ohne Ziehen trifft wei
     EvolutionMenu menu;
     const EvolutionProgress progress;
     menu.open(ClassId::Klinge);
-    const auto layout = [&] { return evolutionLayout(WIDTH, HEIGHT, float(HEIGHT) / 1080, menu.view()); };
+    const auto layout = [&] { return evolutionLayout(WIDTH, HEIGHT, float(HEIGHT) / 1080, menu.view(), FIRST_DIRECTIONS, menu.path()); };
     const EvolutionLayout rest = layout();
-    const HeroBox start = rest.nodes[size_t(webNode(3, 4))];
+    const HeroBox start = rest.nodes[size_t(webNode(1, 4))];
     const float x = start.x + start.w / 2, y = start.y + start.h / 2;
 
     menu.grabWeb(x, y);
     menu.dragWeb(x + 1, y + 1, layout());
     CHECK(!menu.dragsWeb());
     const std::optional<ScreenPoint> click = menu.releaseWeb();
-    CHECK(click && rest.nodeAt(click->x, click->y) == (EvolutionNode{webNode(3, 4)}));
+    CHECK(click && rest.nodeAt(click->x, click->y) == (EvolutionNode{webNode(1, 4)}));
     CHECK(menu.view() == WebView{});
 
     menu.grabWeb(x, y);
     menu.dragWeb(x + 60, y - 40, layout());
     CHECK(menu.dragsWeb());
-    CHECK_NEAR(layout().nodes[size_t(webNode(3, 4))].x, start.x + 60, 0.1f);
-    CHECK_NEAR(layout().nodes[size_t(webNode(3, 4))].y, start.y - 40, 0.1f);
+    CHECK_NEAR(layout().nodes[size_t(webNode(1, 4))].x, start.x + 60, 0.1f);
+    CHECK_NEAR(layout().nodes[size_t(webNode(1, 4))].y, start.y - 40, 0.1f);
     CHECK(!menu.releaseWeb());
     CHECK(!menu.holdsWeb());
     menu.dragWeb(x + 200, y, layout());
-    CHECK_NEAR(layout().nodes[size_t(webNode(3, 4))].x, start.x + 60, 0.1f);
+    CHECK_NEAR(layout().nodes[size_t(webNode(1, 4))].x, start.x + 60, 0.1f);
 
     menu.grabWeb(x, y);
     menu.dragWeb(x + 10000, y + 10000, layout());
@@ -744,9 +825,9 @@ TEST("Entwicklung: das Netz laesst sich ziehen, ein Klick ohne Ziehen trifft wei
 TEST("Entwicklung: das Mausrad vergroessert das Netz um den Mauszeiger") {
     EvolutionMenu menu;
     menu.open(ClassId::Klinge);
-    const auto layout = [&] { return evolutionLayout(1280, 720, 720.0f / 1080, menu.view()); };
+    const auto layout = [&] { return evolutionLayout(1280, 720, 720.0f / 1080, menu.view(), FIRST_DIRECTIONS, menu.path()); };
     const auto middle = [&](int n) { const HeroBox node = layout().nodes[size_t(n)]; return ScreenPoint{node.x + node.w / 2, node.y + node.h / 2}; };
-    const int node = webNode(4, 5);
+    const int node = webNode(1, 5);
     const ScreenPoint pointer = middle(node);
     const float size = layout().nodes[size_t(node)].w;
     menu.zoomWeb(3, pointer.x, pointer.y, layout());

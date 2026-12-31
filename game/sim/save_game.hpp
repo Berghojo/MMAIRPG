@@ -43,6 +43,7 @@ struct SaveGame {
     std::vector<SavedPiece> outfit;
     std::optional<SavedAppearance> appearance;
     std::map<std::string, AbilityBuild> abilities;
+    std::map<ClassId, std::string> paths;  // the path each class walks
     std::map<std::string, std::vector<MapPin>> pins;  // the player's map markers by map key
     std::map<std::string, int> materials;  // what world bosses leave behind
     std::set<std::string> looks;           // unlocked legendary looks
