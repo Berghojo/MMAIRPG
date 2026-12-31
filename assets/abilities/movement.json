@@ -1,0 +1,152 @@
+{
+  "ronin": {
+    "plain": {
+      "dodge": {"name": "Ausweichsprung", "text": "Ein kurzer Satz zur Seite. Solange er dauert, trifft dich nichts.", "move": "sprung", "distance": 3.6, "burst": 0.2, "energy": 30},
+      "flight": {"name": "Dampfschub", "text": "Der Dampf traegt dich nach oben und nach vorn.", "move": "schub", "speed": 11.5, "climb": 1, "drain": 1, "turn": 1}
+    },
+    "flow": {
+      "dodge": {"name": "Kolbenstoss", "text": "Du rammst dich mit Dampfdruck vorwaerts und wirfst Gegner am Ziel zurueck.", "move": "stoss", "distance": 3.4, "burst": 0.18, "energy": 30, "triggers": [{"on": "strike", "effect": "burst", "damage": 8, "radius": 2.6, "knockback": 2.2}]},
+      "flight": {"name": "Druckstrahl", "text": "Ein harter Strahl: du steigst schnell, verbrauchst aber mehr Dampf.", "move": "schub", "speed": 12.5, "climb": 1.3, "drain": 1.25, "turn": 0.8}
+    },
+    "ember": {
+      "dodge": {"name": "Glutrolle", "text": "Du rollst durch die Glut. Wo du losrollst, brennt der Boden.", "move": "rolle", "distance": 3.8, "burst": 0.22, "energy": 30, "triggers": [{"on": "effect", "effect": "zone", "zone": {"kind": "fire", "life": 2, "radius": 1.3, "tick": 0.5, "damage": 2, "burn": 2, "burnTime": 2, "maxAlive": 3}}]},
+      "flight": {"name": "Feuersturm", "text": "Du schiesst wie ein Feuerball geradeaus und lenkst schwerer.", "move": "sturm", "speed": 13.5, "climb": 0.9, "drain": 1.25, "turn": 0.6}
+    },
+    "oath": {
+      "dodge": {"name": "Stiller Schritt", "text": "Du gleitest auf Eis davon und laesst einen Schild aus Frost auf dir zurueck.", "move": "rutschen", "distance": 4.0, "burst": 0.24, "energy": 28, "triggers": [{"on": "strike", "effect": "shield", "amount": 8, "radius": 0.5, "seconds": 3}]},
+      "flight": {"name": "Frostgleiten", "text": "Ruhig und weit: du verbrauchst wenig Dampf.", "move": "gleiten", "speed": 10.5, "climb": 0.9, "drain": 0.65, "turn": 1}
+    },
+    "wind": {
+      "dodge": {"name": "Windsatz", "text": "Ein weiter Satz mit dem Wind. Er bringt dir eine Boee.", "move": "satz", "distance": 4.8, "burst": 0.26, "energy": 26, "triggers": [{"on": "effect", "effect": "gust", "count": 1}]},
+      "flight": {"name": "Falkenflug", "text": "Der schnellste Flug, wendig wie ein Falke.", "move": "spirale", "speed": 14.5, "climb": 1.1, "drain": 1, "turn": 1.6}
+    },
+    "shade": {
+      "dodge": {"name": "Schattenschritt", "text": "Du bist sofort woanders und laeufst kurz schneller.", "move": "blitzschritt", "distance": 4.4, "burst": 0.1, "energy": 34, "triggers": [{"on": "strike", "effect": "haste", "amount": 0.15, "seconds": 1.5, "radius": 0.5}]},
+      "flight": {"name": "Schattenflug", "text": "Flach und lautlos wie ein Schatten.", "move": "gleiten", "speed": 12.5, "climb": 0.9, "drain": 0.85, "turn": 1.2}
+    },
+    "bloom": {
+      "dodge": {"name": "Bluetendrehung", "text": "Du drehst dich aus dem Weg und laesst eine Bluete wachsen.", "move": "drehung", "distance": 3.2, "burst": 0.22, "energy": 30, "triggers": [{"on": "effect", "effect": "petal", "count": 1}]},
+      "flight": {"name": "Bluetentanz", "text": "Du laesst dich in weiten Kreisen tragen.", "move": "spirale", "speed": 10.5, "climb": 1, "drain": 0.75, "turn": 1.8}
+    }
+  },
+  "klinge": {
+    "plain": {
+      "dodge": {"name": "Ausweichsprung", "text": "Ein kurzer Satz zur Seite. Solange er dauert, trifft dich nichts.", "move": "sprung", "distance": 3.6, "burst": 0.2, "energy": 30},
+      "flight": {"name": "Dampfschub", "text": "Der Dampf traegt dich nach oben und nach vorn.", "move": "schub", "speed": 11.5, "climb": 1, "drain": 1, "turn": 1}
+    },
+    "storm": {
+      "dodge": {"name": "Blitzschritt", "text": "Ein Blitz, und du bist da. Der Donner trifft alle am Ziel.", "move": "blitzschritt", "distance": 5.0, "burst": 0.1, "energy": 32, "triggers": [{"on": "strike", "effect": "burst", "damage": 7, "radius": 2.4}]},
+      "flight": {"name": "Blitzflug", "text": "Schnell und geradeaus, eine Faust voraus.", "move": "sturm", "speed": 14.5, "climb": 1, "drain": 1.25, "turn": 0.7}
+    },
+    "venom": {
+      "dodge": {"name": "Schlangenrutsch", "text": "Du rutschst tief weg und hinterlaesst Giftnebel.", "move": "rutschen", "distance": 3.8, "burst": 0.22, "energy": 28, "triggers": [{"on": "effect", "effect": "zone", "zone": {"kind": "miasma", "life": 2.5, "radius": 1.6, "tick": 0.5, "damage": 1, "maxAlive": 2}}]},
+      "flight": {"name": "Giftschwinge", "text": "Tief geduckt durch die Luft, sparsam im Dampf.", "move": "gleiten", "speed": 11, "climb": 0.9, "drain": 0.7, "turn": 1.3}
+    },
+    "steam": {
+      "dodge": {"name": "Kesselstoss", "text": "Du laesst Druck ab, stoesst dich davon und wirfst Gegner zurueck.", "move": "stoss", "distance": 3.6, "burst": 0.18, "energy": 30, "triggers": [{"on": "effect", "effect": "burst", "damage": 6, "radius": 2.4, "knockback": 2}]},
+      "flight": {"name": "Ueberdruck", "text": "Volle Kraft nach oben, mit hohem Verbrauch.", "move": "schub", "speed": 12.5, "climb": 1.35, "drain": 1.3, "turn": 0.9}
+    },
+    "shadow": {
+      "dodge": {"name": "Schattentausch", "text": "Du verschwindest. An deiner Stelle bleibt kurz dein Schatten.", "move": "blitzschritt", "distance": 4.2, "burst": 0.1, "energy": 34, "triggers": [{"on": "effect", "effect": "shade", "amount": 0.2, "radius": 3, "seconds": 2}]},
+      "flight": {"name": "Schattenflug", "text": "Flach und lautlos wie ein Schatten.", "move": "gleiten", "speed": 12.5, "climb": 0.9, "drain": 0.85, "turn": 1.2}
+    },
+    "ice": {
+      "dodge": {"name": "Eisbahn", "text": "Du gleitest ueber Eis und setzt einen Anker fuer deine Faeden.", "move": "rutschen", "distance": 4.4, "burst": 0.26, "energy": 28, "triggers": [{"on": "effect", "effect": "thread", "damage": 5, "seconds": 5}]},
+      "flight": {"name": "Eisgleiter", "text": "Du stehst seitlich in der Luft wie auf einem Brett aus Eis.", "move": "surfen", "speed": 12, "climb": 0.95, "drain": 0.85, "turn": 1.3}
+    },
+    "fire": {
+      "dodge": {"name": "Flammendrehung", "text": "Du wirbelst davon und laesst Flammen zurueck.", "move": "drehung", "distance": 3.6, "burst": 0.22, "energy": 30, "triggers": [{"on": "effect", "effect": "zone", "zone": {"kind": "fire", "life": 2, "radius": 1.3, "tick": 0.5, "damage": 2, "burn": 2, "burnTime": 2, "maxAlive": 3}}]},
+      "flight": {"name": "Feuerkreisel", "text": "Du schraubst dich brennend durch die Luft.", "move": "spirale", "speed": 12.5, "climb": 1.1, "drain": 1.15, "turn": 1.2}
+    }
+  },
+  "schuetze": {
+    "plain": {
+      "dodge": {"name": "Ausweichsprung", "text": "Ein kurzer Satz zur Seite. Solange er dauert, trifft dich nichts.", "move": "sprung", "distance": 3.6, "burst": 0.2, "energy": 30},
+      "flight": {"name": "Dampfschub", "text": "Der Dampf traegt dich nach oben und nach vorn.", "move": "schub", "speed": 11.5, "climb": 1, "drain": 1, "turn": 1}
+    },
+    "electricity": {
+      "dodge": {"name": "Kurzer Funke", "text": "Du springst als Funke weiter. Am Ziel knistert es.", "move": "blitzschritt", "distance": 4.0, "burst": 0.1, "energy": 32, "triggers": [{"on": "strike", "effect": "burst", "damage": 6, "radius": 2.4}]},
+      "flight": {"name": "Magnetschweben", "text": "Du schwebst aufrecht und hast die Haende frei zum Zielen.", "move": "schweben", "speed": 11, "climb": 1, "drain": 0.8, "turn": 1.4}
+    },
+    "powder": {
+      "dodge": {"name": "Sprengsatz", "text": "Eine kleine Ladung schleudert dich weg und trifft alle neben dir.", "move": "satz", "distance": 4.6, "burst": 0.24, "energy": 34, "triggers": [{"on": "effect", "effect": "burst", "damage": 12, "radius": 2.6, "knockback": 1.8}]},
+      "flight": {"name": "Raketenritt", "text": "Eine Rakete mit dir vorne dran. Lenken ist Gluecksache.", "move": "sturm", "speed": 14, "climb": 1.25, "drain": 1.4, "turn": 0.5}
+    },
+    "technology": {
+      "dodge": {"name": "Dueseneinsatz", "text": "Kleine Duesen bringen dich zur Seite, ein Schild faengt den Rest ab.", "move": "sprung", "distance": 4.2, "burst": 0.18, "energy": 28, "triggers": [{"on": "effect", "effect": "shield", "amount": 8, "radius": 0.5, "seconds": 3}]},
+      "flight": {"name": "Ruhige Lage", "text": "Der Rechner haelt dich ruhig in der Luft und spart Dampf.", "move": "schweben", "speed": 10.5, "climb": 1, "drain": 0.6, "turn": 1.5}
+    },
+    "wind": {
+      "dodge": {"name": "Haken schlagen", "text": "Du drehst dich im Laufen weg und wirst danach schneller.", "move": "drehung", "distance": 4.4, "burst": 0.2, "energy": 24, "triggers": [{"on": "strike", "effect": "haste", "amount": 0.18, "seconds": 1.5, "radius": 0.5}]},
+      "flight": {"name": "Seglerflug", "text": "Weit und schnell mit dem Wind.", "move": "gleiten", "speed": 14, "climb": 0.9, "drain": 0.75, "turn": 1.2}
+    },
+    "poison": {
+      "dodge": {"name": "Giftwolke", "text": "Du tauchst weg und laesst eine Giftwolke stehen.", "move": "rutschen", "distance": 3.8, "burst": 0.22, "energy": 30, "triggers": [{"on": "effect", "effect": "zone", "zone": {"kind": "miasma", "life": 3, "radius": 1.8, "tick": 0.5, "damage": 1, "maxAlive": 2}}]},
+      "flight": {"name": "Lauerflug", "text": "Leise und sparsam, immer auf der Lauer.", "move": "gleiten", "speed": 11, "climb": 0.9, "drain": 0.7, "turn": 1.2}
+    },
+    "earth": {
+      "dodge": {"name": "Schwere Rolle", "text": "Du rollst ab, und der Boden bebt unter dir.", "move": "rolle", "distance": 3.4, "burst": 0.24, "energy": 30, "triggers": [{"on": "strike", "effect": "burst", "damage": 9, "radius": 2.8, "slow": 0.25, "slowTime": 1.5}]},
+      "flight": {"name": "Schwerer Schub", "text": "Schwer, aber kraftvoll nach oben.", "move": "schub", "speed": 10.5, "climb": 1.4, "drain": 1.1, "turn": 0.7}
+    }
+  },
+  "bollwerk": {
+    "plain": {
+      "dodge": {"name": "Ausweichsprung", "text": "Ein kurzer Satz zur Seite. Solange er dauert, trifft dich nichts.", "move": "sprung", "distance": 3.6, "burst": 0.2, "energy": 30},
+      "flight": {"name": "Dampfschub", "text": "Der Dampf traegt dich nach oben und nach vorn.", "move": "schub", "speed": 11.5, "climb": 1, "drain": 1, "turn": 1}
+    },
+    "flow": {
+      "dodge": {"name": "Bebenramme", "text": "Du rammst mit dem Schild voran und laesst den Boden beben.", "move": "stoss", "distance": 3.4, "burst": 0.2, "energy": 30, "triggers": [{"on": "strike", "effect": "burst", "damage": 9, "radius": 3, "slow": 0.25, "slowTime": 1.5}]},
+      "flight": {"name": "Schwerer Schub", "text": "Schwer, aber kraftvoll nach oben.", "move": "schub", "speed": 10.5, "climb": 1.4, "drain": 1.1, "turn": 0.7}
+    },
+    "ember": {
+      "dodge": {"name": "Kesselsprung", "text": "Du springst mit heissem Dampf weg, wo du standest brennt es.", "move": "satz", "distance": 3.8, "burst": 0.24, "energy": 32, "triggers": [{"on": "effect", "effect": "zone", "zone": {"kind": "fire", "life": 2, "radius": 1.3, "tick": 0.5, "damage": 2, "burn": 2, "burnTime": 2, "maxAlive": 3}}]},
+      "flight": {"name": "Hochofen", "text": "Ein brennendes Geschoss aus Messing.", "move": "sturm", "speed": 12.5, "climb": 1.1, "drain": 1.3, "turn": 0.6}
+    },
+    "oath": {
+      "dodge": {"name": "Lichtschritt", "text": "Du trittst zur Seite und schuetzt dich und deine Nachbarn mit Licht.", "move": "sprung", "distance": 3.6, "burst": 0.2, "energy": 30, "triggers": [{"on": "strike", "effect": "shield", "amount": 7, "radius": 4, "seconds": 3}]},
+      "flight": {"name": "Himmelfahrt", "text": "Aufrecht und ruhig, vom Licht getragen.", "move": "schweben", "speed": 10, "climb": 1.1, "drain": 0.65, "turn": 1.2}
+    },
+    "lightning": {
+      "dodge": {"name": "Blitzramme", "text": "Du schlaegst wie ein Blitz ein und triffst alle am Ziel.", "move": "blitzschritt", "distance": 4.2, "burst": 0.1, "energy": 34, "triggers": [{"on": "strike", "effect": "burst", "damage": 9, "radius": 2.6}]},
+      "flight": {"name": "Gewitterflug", "text": "Geradeaus durch die Wolken.", "move": "sturm", "speed": 13.5, "climb": 1.1, "drain": 1.25, "turn": 0.7}
+    },
+    "water": {
+      "dodge": {"name": "Wellenritt", "text": "Eine Welle traegt dich davon und verbindet die Gegner mit einem Strom.", "move": "rutschen", "distance": 4.2, "burst": 0.26, "energy": 28, "triggers": [{"on": "effect", "effect": "current", "radius": 3.5, "amount": 0.15, "seconds": 2.5}]},
+      "flight": {"name": "Wellenreiter", "text": "Du stehst auf deiner eigenen Welle.", "move": "surfen", "speed": 11.5, "climb": 1, "drain": 0.8, "turn": 1.3}
+    },
+    "thorns": {
+      "dodge": {"name": "Dornenrolle", "text": "Du rollst dich ein, dabei waechst dir eine Dorne.", "move": "rolle", "distance": 3.2, "burst": 0.22, "energy": 30, "triggers": [{"on": "effect", "effect": "thorns", "count": 1}]},
+      "flight": {"name": "Samenflug", "text": "Du treibst wie ein Samen und brauchst kaum Dampf.", "move": "schweben", "speed": 9.5, "climb": 0.9, "drain": 0.5, "turn": 1.3}
+    }
+  },
+  "feldscher": {
+    "plain": {
+      "dodge": {"name": "Ausweichsprung", "text": "Ein kurzer Satz zur Seite. Solange er dauert, trifft dich nichts.", "move": "sprung", "distance": 3.6, "burst": 0.2, "energy": 30},
+      "flight": {"name": "Dampfschub", "text": "Der Dampf traegt dich nach oben und nach vorn.", "move": "schub", "speed": 11.5, "climb": 1, "drain": 1, "turn": 1}
+    },
+    "blood": {
+      "dodge": {"name": "Aderlass", "text": "Du gleitest an deinen Gegnern vorbei und nimmst ihnen etwas Leben.", "move": "rutschen", "distance": 3.8, "burst": 0.2, "energy": 30, "triggers": [{"on": "strike", "effect": "drain", "damage": 5, "amount": 0.5, "radius": 2.8}]},
+      "flight": {"name": "Blutschwinge", "text": "Mit weiten Armen, schnell und tief.", "move": "gleiten", "speed": 12, "climb": 0.95, "drain": 0.9, "turn": 1.2}
+    },
+    "holy": {
+      "dodge": {"name": "Lichtschritt", "text": "Ein Lichtblitz, und wer neben dir steht, wird geheilt.", "move": "blitzschritt", "distance": 3.8, "burst": 0.12, "energy": 32, "triggers": [{"on": "strike", "effect": "mend", "heal": 5, "radius": 5}]},
+      "flight": {"name": "Heiligenschein", "text": "Aufrecht und ruhig, vom Licht getragen.", "move": "schweben", "speed": 10, "climb": 1.1, "drain": 0.6, "turn": 1.3}
+    },
+    "tech": {
+      "dodge": {"name": "Notduese", "text": "Eine Duese reisst dich weg, eine Entladung haelt Gegner fern.", "move": "sprung", "distance": 4.4, "burst": 0.16, "energy": 28, "triggers": [{"on": "effect", "effect": "burst", "damage": 5, "radius": 2.4, "knockback": 1.4}]},
+      "flight": {"name": "Schwebegurt", "text": "Der Gurt haelt dich in der Luft, du hast die Haende frei.", "move": "schweben", "speed": 11.5, "climb": 1, "drain": 0.75, "turn": 1.4}
+    },
+    "water": {
+      "dodge": {"name": "Rueckstroemung", "text": "Du laesst dich davontragen und holst etwas verlorenes Leben zurueck.", "move": "rutschen", "distance": 4.0, "burst": 0.24, "energy": 28, "triggers": [{"on": "strike", "effect": "tide", "radius": 5, "amount": 0.08, "damage": 2}]},
+      "flight": {"name": "Wellenreiter", "text": "Du stehst auf deiner eigenen Welle.", "move": "surfen", "speed": 11.5, "climb": 1, "drain": 0.8, "turn": 1.3}
+    },
+    "nature": {
+      "dodge": {"name": "Sporensprung", "text": "Du springst weg, und wo du standest waechst ein Heilpilz.", "move": "satz", "distance": 3.8, "burst": 0.24, "energy": 30, "triggers": [{"on": "effect", "effect": "zone", "zone": {"kind": "mushroom", "life": 6, "radius": 1.2, "heal": 6, "maxAlive": 1}}]},
+      "flight": {"name": "Samenflug", "text": "Du treibst wie ein Samen und brauchst kaum Dampf.", "move": "schweben", "speed": 9.5, "climb": 0.9, "drain": 0.5, "turn": 1.3}
+    },
+    "wind": {
+      "dodge": {"name": "Leichter Schritt", "text": "Du drehst dich davon, und alle um dich werden schneller.", "move": "drehung", "distance": 4.6, "burst": 0.2, "energy": 24, "triggers": [{"on": "strike", "effect": "haste", "amount": 0.1, "seconds": 2, "radius": 6}]},
+      "flight": {"name": "Vogelflug", "text": "Weit und leicht mit dem Wind.", "move": "gleiten", "speed": 13.5, "climb": 1, "drain": 0.7, "turn": 1.4}
+    }
+  }
+}

@@ -25,7 +25,6 @@ constexpr float AIR_CONTROL = 0.2f;
 constexpr float AIR_BOOST_CONTROL = 0.6f;
 constexpr float AIR_TURN_RATE = 5.0f;
 constexpr float BOOST_TURN_RATE = 8.0f;
-constexpr float BOOST_FLIGHT_SPEED = 11.5f;
 constexpr float DIVE_ENTRY_SPEED = 12.0f, DIVE_TERMINAL_SPEED = 34.0f, DIVE_STEER_SPEED = 17.0f, DIVE_TURN_RATE = 4.0f, DIVE_CONTROL = 3.0f;
 constexpr float DIVE_IGNITION_DELAY = 0.8f;
 constexpr float FLARE_MARGIN = 8.0f, FLARE_SPEED = 5.0f;
@@ -45,7 +44,6 @@ bool skillRecovery(const Actor& a) {
     const SkillDef* sk = runningAbility(a);
     return sk && a.anim.action == Action::Skill && a.ability.time >= sk->cancel.chainFrom;
 }
-bool dodgeBursting(const CharacterState& s) { return s.action == Action::Dodge && s.actionTime < DODGE_BURST; }
 constexpr float COMBO_CHAIN_RECOVERY_SHARE = 0.5f;
 constexpr float SWING_MOVE_SPEED_SHARE = 0.6f;
 bool comboChainable(const CharacterState& s, const BasicAttack& ba) {
@@ -449,11 +447,15 @@ void WorldSim::startAction(Actor& a, Action act) {
         a.anim.attackStep = uint8_t(act == Action::Attack1 ? 0 : act == Action::Attack2 ? 1 : 2);
         events_.push_back({CombatEvent::Swing, a.id, 0, 0, a.anim.pos, -1, AttackStyle::Sword, a.anim.attackStep});
     } else if (act == Action::Dodge) {
-        a.energy = std::max(0.0f, a.energy - DODGE_ENERGY);
+        const DodgeForm& form = movesOf(a).dodge;
+        a.anim.dodgeMove = uint8_t(form.move), a.anim.dodgeBurst = form.burst;
+        a.dodgeLanded = false, a.triggered[BASIC_SLOT] = {};
+        a.energy = std::max(0.0f, a.energy - form.energy);
         a.energyDelay = ENERGY_REGEN_DELAY;
         a.perfectDodge = false;
         raiseArmored(a, TriggerEvent::ArmorDodge, a);
         windOfDodge(a);
+        raiseDodge(a, TriggerEvent::Effect);
     }
 }
 
@@ -661,6 +663,23 @@ void WorldSim::heal(Actor& healer, Actor& target, float amount, float shield, fl
 
 // ---- class basic attacks (party members); enemies and guards keep the sword combo below
 
+const MoveForm& WorldSim::movesOf(const Actor& a) {
+    static const MoveForm PLAIN;
+    if (!heroic(a) || a.slot < 0 || a.external) return PLAIN;
+    return abilityLibrary().moves[size_t(a.cls)][size_t(a.anim.attackForm)];
+}
+
+void WorldSim::raiseDodge(Actor& a, TriggerEvent on) {
+    const AbilityId carrier = movesOf(a).dodge.carrier;
+    if (predicting_ || carrier == AbilityId::None) return;
+    raise(a, on, {abilityDef(carrier), BASIC_SLOT, a.anim.pos, a.dodgeWorld, 0, 0, 1.0f});
+}
+
+void WorldSim::landDodge(Actor& a) {
+    if (a.anim.action != Action::Dodge || inDodgeBurst(a.anim)) return;
+    if (!std::exchange(a.dodgeLanded, true)) raiseDodge(a, TriggerEvent::Strike);
+}
+
 const BasicAttack* WorldSim::classAttack(const Actor& a) const {
     if (!heroic(a) || a.slot < 0 || a.external) return nullptr;
     const AttackStyle st = classDef(a.cls).attackStyle;
@@ -669,7 +688,7 @@ const BasicAttack* WorldSim::classAttack(const Actor& a) const {
 
 float WorldSim::actionLength(const Actor& a) const {
     const CharacterState& s = a.anim;
-    if (s.action == Action::Dodge) return DODGE_TIME;
+    if (s.action == Action::Dodge) return dodgeLength(s);
     if (s.action == Action::Skill) return std::max(skillLength(s), 1e-3f);
     if (isAttack(s.action))
         if (const BasicAttack* ba = classAttack(a)) return ba->at(s.attackStep).duration();
@@ -1098,6 +1117,8 @@ void WorldSim::castQueued(Actor& p, const PlayerInput& in, float dt) {
 void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     if (!p.alive()) return;
     CharacterState& s = p.anim;
+    landDodge(p);
+    s.flightMove = uint8_t(movesOf(p).flight.move);
     if (s.diving) return skydive(p, in, dt);
     if (rideRope(p, in, dt)) return;
     const bool moving = length(in.move) > 0.1f;
@@ -1120,7 +1141,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
     const BasicAttack* ba = classAttack(p);
     if (in.attack && p.dashTime <= 0) {
         const bool chaining = ba && comboChainable(s, *ba);
-        const bool free = s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && !dodgeBursting(s)) || skillRecovery(p);
+        const bool free = s.action == Action::None || s.action == Action::Cast || (s.action == Action::Dodge && !inDodgeBurst(s)) || skillRecovery(p);
         if (chaining) {
             if (ba->sendsWaves() || s.airborne) aimShot(p, in, *ba);
             startClassStep(p, (s.attackStep + 1) % ba->steps);
@@ -1132,7 +1153,7 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
             else p.combo = 1, startAction(p, Action::Attack1);
         }
     }
-    if (in.dodge && !dodgeBursting(s) && p.energy >= DODGE_ENERGY) {
+    if (in.dodge && !inDodgeBurst(s) && p.energy >= movesOf(p).dodge.energy) {
         Vec2 dir = moving ? in.move * (1.0f / length(in.move)) : Vec2{-std::sin(s.yaw), -std::cos(s.yaw)};
         if (moving && in.sprint && in.target == 0 && !aimAssist(p, dir, 8.0f, false)) s.yaw = std::atan2(dir.x, dir.y);
         const Vec2 fwd{std::sin(s.yaw), std::cos(s.yaw)}, right{-fwd.y, fwd.x};
@@ -1232,9 +1253,9 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
         const float airControl = p.steamBoosting ? AIR_BOOST_CONTROL : AIR_CONTROL;
         if (turn && length(desired) > 0.1f) {
             const float want = std::atan2(desired.x, desired.y);
-            s.yaw += angleDiff(s.yaw, want) * (1.0f - std::exp(-dt * (p.steamBoosting ? BOOST_TURN_RATE : AIR_TURN_RATE)));
+            s.yaw += angleDiff(s.yaw, want) * (1.0f - std::exp(-dt * (p.steamBoosting ? BOOST_TURN_RATE * movesOf(p).flight.turn : AIR_TURN_RATE)));
         }
-        if (p.steamBoosting) maxSpeed = std::max(maxSpeed, BOOST_FLIGHT_SPEED);
+        if (p.steamBoosting) maxSpeed = std::max(maxSpeed, movesOf(p).flight.speed);
         const Vec2 target = s.velocity + (desired * maxSpeed - s.velocity) * airControl;
         maxSpeed = length(target);
         desired = maxSpeed > 1e-4f ? target * (1.0f / maxSpeed) : Vec2{0, 0};
@@ -1256,11 +1277,11 @@ void WorldSim::updatePlayer(Actor& p, const PlayerInput& in, float dt) {
 float WorldSim::burnSteam(Actor& p, const PlayerInput& in, float dt) {
     if (!p.steamBoosting) return 0;
     const float rising = p.anim.vertVel;
-    p.steam = std::max(0.0f, p.steam - STEAM_DRAIN * dt);
+    p.steam = std::max(0.0f, p.steam - STEAM_DRAIN * movesOf(p).flight.drain * dt);
     p.steamDelay = STEAM_REGEN_DELAY;
     if (p.steam <= 0.0f) p.steamBoosting = false;
     if (p.flare && rising >= -FLARE_SPEED) return GRAVITY;
-    return in.gentleThrust ? STEAM_GENTLE_ACCEL : rising < 0 ? STEAM_BRAKE_ACCEL : STEAM_BOOST_ACCEL;
+    return in.gentleThrust ? STEAM_GENTLE_ACCEL : rising < 0 ? STEAM_BRAKE_ACCEL : STEAM_BOOST_ACCEL * movesOf(p).flight.climb;
 }
 
 void WorldSim::settleInAir(Actor& p, float fromY, float boostAccel, float dt) {
@@ -1314,11 +1335,12 @@ bool WorldSim::busyMove(Actor& a, Vec2& desired, float& maxSpeed, bool& turn) co
     if (s.action == Action::Skill) return false;
     if (s.action == Action::Dodge) {
         turn = false;  // the facing is kept for the whole dash
-        if (s.actionTime >= DODGE_BURST) return false;  // recovery: movement input blends back in
-        // burst with ease-out: linear fall from the peak to DODGE_END_SPEED covers DODGE_DIST in DODGE_BURST
-        const float peak = 2.0f * (DODGE_DIST / DODGE_BURST - DODGE_END_SPEED) + DODGE_END_SPEED;
+        const float burst = s.dodgeBurst, distance = movesOf(a).dodge.distance;
+        if (!inDodgeBurst(s)) return false;  // recovery: movement input blends back in
+        // burst with ease-out: linear fall from the peak to DODGE_END_SPEED covers the distance in the burst
+        const float peak = 2.0f * (distance / burst - DODGE_END_SPEED) + DODGE_END_SPEED;
         desired = a.dodgeWorld;
-        maxSpeed = DODGE_END_SPEED + (peak - DODGE_END_SPEED) * (1.0f - s.actionTime / DODGE_BURST);
+        maxSpeed = DODGE_END_SPEED + (peak - DODGE_END_SPEED) * (1.0f - s.actionTime / burst);
         a.anim.velocity = desired * maxSpeed;  // no acceleration ramp
         return true;
     }

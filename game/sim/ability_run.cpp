@@ -320,7 +320,7 @@ bool WorldSim::useSkill(Actor& a, int slot, int targetId) {
     if (!a.anim.diving && collapseField(a, slot)) return true;
     if ((a.ride.active() && !castsOnRope(a)) || !skillReady(a, slot) || a.dashTime > 0 || a.anim.diving) return false;
     if (const SkillDef* current = runningAbility(a); current && a.ability.time < current->cancel.chainFrom) return false;
-    if (a.anim.action == Action::Dodge && a.anim.actionTime < DODGE_BURST) return false;
+    if (inDodgeBurst(a.anim)) return false;
     const SkillDef& sk = skillOf(a, slot);
     const Actor* t = targetId ? find(targetId) : nullptr;
     if (t && (t == &a || t->instance != a.instance || !t->alive())) t = nullptr;

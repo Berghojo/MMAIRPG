@@ -259,7 +259,7 @@ void WorldSim::enemyStrike(Actor& a, const EnemyDef& def, const EnemyAbility& ab
         const float distance = length(d);
         if (distance > ability.radius + HIT_BODY_RADIUS || std::abs(o.anim.pos.y - a.anim.pos.y) > 1.6f * a.anim.scale) continue;
         if (distance > 0.4f && std::abs(angleDiff(a.anim.yaw, std::atan2(d.x, d.y))) > ability.halfAngle) continue;
-        const bool dodged = o.anim.action == Action::Dodge && o.anim.actionTime < DODGE_BURST;
+        const bool dodged = inDodgeBurst(o.anim);
         damageFrom(a.id, a.anim.pos, o, amount);
         if (dodged) continue;
         afflict(o, ability.slow, ability.slowTime, ability.knockback, flat(a.anim.pos));
@@ -408,7 +408,7 @@ void WorldSim::updateTraps(float dt) {
             Actor& o = actors_[i];
             if (o.faction != Faction::Player || !o.alive() || o.anim.airborne) continue;
             if (length(flat(o.anim.pos) - flat(trap.pos)) > trap.radius + TRAP_REACH || std::abs(o.anim.pos.y - trap.pos.y) > 1.5f) continue;
-            if (o.anim.action == Action::Dodge && o.anim.actionTime < DODGE_BURST) continue;
+            if (inDodgeBurst(o.anim)) continue;
             damageFrom(trap.owner, trap.pos, o, trap.damage * o.fx.exposure(ReliefFrom::Hazard));
             afflict(o, trap.slow, trap.slowTime, 0, flat(trap.pos));
             layCurse(o, trap.curse, trap.owner);

@@ -16,6 +16,7 @@
 
 #include "engine/audio/sounds.hpp"  // AUDIO
 #include "engine/core/math.hpp"
+#include "game/content/movement_trail.hpp"
 #include "game/content/clear_view.hpp"
 #include "game/content/spark_budget.hpp"
 #include "game/content/companion_bodies.hpp"
@@ -1878,6 +1879,8 @@ void Game::update(float dt) {
         pin.jumpHeld = true;
         constexpr int DEBUG_FLIGHT_TURN_START = 40;
         constexpr float DEBUG_FLIGHT_TURN_RATE = 0.025f;
+        constexpr int DEBUG_DODGE_EVERY = 60;
+        pin.dodge = frame_ % DEBUG_DODGE_EVERY == DEBUG_DODGE_EVERY / 2;
         if (frame_ > DEBUG_FLIGHT_TURN_START) {
             const float heading = float(frame_ - DEBUG_FLIGHT_TURN_START) * DEBUG_FLIGHT_TURN_RATE;
             pin.move = {std::sin(heading), std::cos(heading)};
@@ -1897,7 +1900,7 @@ void Game::update(float dt) {
         readyKnown_ = true;
         if (pin.skill >= 0 && pin.skill < SKILL_SLOTS && !skillReady(p, pin.skill) && !sim_->canSwap(p, pin.skill) && !sim_->fieldToCollapse(p, pin.skill)) skillDenied_[size_t(pin.skill)] = 0.45f;
         dodgeDenied_ = std::max(0.0f, dodgeDenied_ - dt);
-        if (pin.dodge && p.alive() && p.energy < DODGE_ENERGY) dodgeDenied_ = 0.45f;
+        if (pin.dodge && p.alive() && p.energy < WorldSim::movesOf(p).dodge.energy) dodgeDenied_ = 0.45f;
     }
     travel_.update(dt);
     if (travel_.swapNow()) {
@@ -2391,13 +2394,26 @@ void Game::spawnEffects() {
             const Vec3 past{float(fx_.range(-1.4, 1.4)), float(fx_.range(-2.5, -0.5)), float(fx_.range(-1.4, 1.4))};
             sparks_.push_back({a.anim.pos + past, Vec3{0, 6.0f, 0}, 0.22f, 0, 0.035f, {0.86f, 0.90f, 0.95f}, false, 0.0f});
         }
-        if (!a.steamBoosting) continue;
-        const Vec3 back{-std::sin(a.anim.yaw), 0.0f, -std::cos(a.anim.yaw)};
-        const Vec3 origin = a.anim.pos + Vec3{0.0f, 1.05f * a.anim.scale, 0.0f} + back * 0.22f;
-        for (int k = 0; k < 2; ++k) {
-            const Vec3 jitter{float(fx_.range(-0.6, 0.6)), float(fx_.range(-3.5, -1.6)), float(fx_.range(-0.6, 0.6))};
-            sparks_.push_back({origin, back * 0.8f + jitter, float(fx_.range(0.32, 0.58)), 0, float(fx_.range(0.18, 0.34)), {0.86f, 0.90f, 0.92f}, false, -0.4f});
-        }
+        addMovementTrail(a);
+    }
+}
+
+void Game::addMovementTrail(const Actor& a) {
+    const bool dodges = inDodgeBurst(a.anim);
+    if (!a.steamBoosting && !dodges) return;
+    const Element element = movementElement(a.cls, a.anim.attackForm);
+    const std::array<TrailLook, 2> looks{trailHaze(element), trailLook(element)};
+    const auto leave = [&](int k, Vec3 from, Vec3 velocity) {
+        const TrailLook& look = looks[size_t(k) % looks.size()];
+        sparks_.push_back({from, velocity, look.seconds * float(fx_.range(0.75, 1.25)), 0, look.size * float(fx_.range(0.7, 1.3)), look.colour, look.glows, look.gravity});
+    };
+    const Vec3 back{-std::sin(a.anim.yaw), 0.0f, -std::cos(a.anim.yaw)};
+    const Vec3 jet = a.anim.pos + Vec3{0.0f, 1.05f * a.anim.scale, 0.0f} + back * 0.22f;
+    constexpr int PUFFS = 2, DODGE_PUFFS = 4;
+    for (int k = 0; a.steamBoosting && k < PUFFS; ++k) leave(k, jet, back * 0.8f + Vec3{float(fx_.range(-0.6, 0.6)), float(fx_.range(-3.5, -1.6)), float(fx_.range(-0.6, 0.6))});
+    for (int k = 0; dodges && k < DODGE_PUFFS; ++k) {
+        const Vec3 beside{float(fx_.range(-0.25, 0.25)), float(fx_.range(0.05, 0.9)), float(fx_.range(-0.25, 0.25))};
+        leave(k, a.anim.pos + beside, {-1.2f * a.dodgeWorld.x, float(fx_.range(0.1, 0.7)), -1.2f * a.dodgeWorld.y});
     }
 }
 

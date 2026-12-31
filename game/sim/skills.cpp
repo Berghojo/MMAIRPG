@@ -225,7 +225,7 @@ const SkillDef* runningAbility(const Actor& a) {
 }
 
 bool evading(const Actor& a) {
-    if (a.anim.action == Action::Dodge && a.anim.actionTime < DODGE_BURST) return true;
+    if (inDodgeBurst(a.anim)) return true;
     const SkillDef* sk = runningAbility(a);
     if (!sk) return false;
     if (a.ability.time >= sk->evadeFrom && a.ability.time < sk->evadeTo) return true;

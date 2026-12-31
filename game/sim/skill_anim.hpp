@@ -23,6 +23,7 @@ struct SkillPose {
     float pelvisPitch = 0;
     float spin = 0;
     float hop = 0;
+    float tumble = 0;  // radians head over heels, towards where the body dodges
     float footFwd[2] = {0, 0}, footSide[2] = {0, 0}, footLift[2] = {0, 0}, footPitch[2] = {0, 0};
     float legOverride = 0;
 };

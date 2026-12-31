@@ -822,6 +822,64 @@ void readAttacks(const JsonReader& root, AbilityLibrary& library, int& newcomers
     }
 }
 
+DodgeForm readDodge(const JsonReader& in, const AbilityDefinition& kin, const std::string& id, int path, AbilityLibrary& library, int& newcomers) {
+    refuseUnknownKeys(in, {"name", "text", "move", "distance", "burst", "energy", "triggers"});
+    DodgeForm f;
+    f.name = in.text("name", true), f.text = in.text("text", true);
+    if (const std::string move = in.text("move", true); !parseDodgeMove(move, f.move)) in.complain("unbekannte Bewegung '" + move + "'");
+    in.number("distance", f.distance, 1, 9, true);
+    in.number("burst", f.burst, 0.08f, 0.4f, true);
+    in.number("energy", f.energy, 10, 60, true);
+    if (in.has("triggers")) {
+        if (path < 0) in.complain("die Grundform hat keine Ausloeser");
+        else library.carriers.push_back(readCarrier(in, kin, id, path, newcomers)), f.carrier = library.carriers.back()->base.id;
+    }
+    return f;
+}
+
+FlightForm readFlight(const JsonReader& in) {
+    refuseUnknownKeys(in, {"name", "text", "move", "speed", "climb", "drain", "turn"});
+    FlightForm f;
+    f.name = in.text("name", true), f.text = in.text("text", true);
+    if (const std::string move = in.text("move", true); !parseFlightMove(move, f.move)) in.complain("unbekannte Bewegung '" + move + "'");
+    in.number("speed", f.speed, 6, 20, true);
+    in.number("climb", f.climb, 0.5f, 2);
+    in.number("drain", f.drain, 0.4f, 2.5f);
+    in.number("turn", f.turn, 0.3f, 3);
+    return f;
+}
+
+MoveForm readMovement(const JsonReader& in, const AbilityDefinition& kin, const std::string& id, int path, AbilityLibrary& library, int& newcomers) {
+    refuseUnknownKeys(in, {"dodge", "flight"});
+    MoveForm m;
+    if (in.has("dodge")) m.dodge = readDodge(in.child("dodge"), kin, id, path, library, newcomers);
+    else in.complain("'dodge' fehlt");
+    if (in.has("flight")) m.flight = readFlight(in.child("flight"));
+    else in.complain("'flight' fehlt");
+    return m;
+}
+
+void readMovements(const JsonReader& root, AbilityLibrary& library, int& newcomers) {
+    for (int c = 0; c < int(ClassId::Count); ++c) {
+        const auto kin = std::find_if(library.abilities.begin(), library.abilities.end(), [&](const auto& a) { return a->classIndex == c; });
+        if (kin == library.abilities.end()) continue;
+        const std::string cls = CLASS_FILES[c];
+        if (!root.has(cls.c_str())) {
+            root.complain("Bewegungsformen fuer '" + cls + "' fehlen");
+            continue;
+        }
+        const JsonReader forms = root.child(cls.c_str());
+        std::set<std::string> known{"plain"};
+        for (int form = PLAIN_FORM; form <= (*kin)->paths; ++form) {
+            const std::string path = form == PLAIN_FORM ? "plain" : (*kin)->directions[size_t(form - 1)].id;
+            known.insert(path);
+            if (forms.has(path.c_str())) library.moves[size_t(c)][size_t(form)] = readMovement(forms.child(path.c_str()), **kin, "dodge." + cls + "." + path, form - 1, library, newcomers);
+            else forms.complain("die Bewegungsformen '" + path + "' fehlen");
+        }
+        refuseUnknownKeys(forms, known);
+    }
+}
+
 void refuseDuplicates(const AbilityLibrary& library, std::vector<std::string>& problems) {
     std::set<std::string> ids;
     for (const auto& a : library.abilities) {
@@ -923,6 +981,8 @@ AbilityLibrary loadAbilityLibrary(const std::string& directory, std::vector<std:
     }
     const std::string attackPath = directory + "/attacks.json";
     if (JsonVal attacks; parseFile(attackPath, library, attacks, problems)) readAttacks(JsonReader(attacks, attackPath, problems), library, newcomers);
+    const std::string movePath = directory + "/movement.json";
+    if (JsonVal moves; parseFile(movePath, library, moves, problems)) readMovements(JsonReader(moves, movePath, problems), library, newcomers);
     refuseDuplicates(library, problems);
     return library;
 }

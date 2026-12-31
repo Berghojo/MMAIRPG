@@ -7,6 +7,7 @@
 //
 //   mm_charview [--set <class set>] [--legendaer <collection>[,<0..2>]] [--archetype <0..9> | --look <hex|{mensch,elf,zwerg}-{w,m}|ratte[-w]|automat[-w]> | --npc <role>,<variant>]
 //               [--facial 0..4] [--naked] [--slider <k>,<0..255>] [--lod 0..2] [--size <px>] [--zoom <y0>,<y1>] [--wire] [--slots] [--obj <file>]
+//               [--angriff <yaw>] [--bewegungen <yaw>] (sheets of attacks, or of dodges and flights, into the folder --out)
 //               [--turnaround <arm deg>,<leg deg>[,<arm forward deg>,<elbow deg>[,<lean deg>[,<shrug deg>]]]] [--yaws <deg>,<deg>,<deg>,<deg>] [--mask] [--symbol <slot> (one piece alone, transparent)] [--motion <m/s>,<drawn 0|1>,<yaw deg>,<from s>,<step s>[,<speed before>]] [--angriff <yaw deg> (one sheet per form of the basic attack, a row per blow: wind-up, blow, follow-through, recovery; --out names the folder)] [--body-obj <file> (posed with --turnaround; .skin: linear skinning per vertex, .parts: body part shares, .weights: bone influences, .bones: rig joints in bind space, .frames: bone bind matrices as 3x4 rows)] --out <file.png>
 #include <algorithm>
 #include <chrono>
@@ -28,6 +29,7 @@
 #include "game/content/humanbody.hpp"
 #include "game/content/maps.hpp"
 #include "game/content/npc_wardrobe.hpp"
+#include "game/sim/move_forms.hpp"
 #include "game/content/relic_looks.hpp"
 #include "game/sim/anim_layers.hpp"
 #include "game/sim/character.hpp"
@@ -326,6 +328,45 @@ std::vector<std::vector<Mat4>> attackFrames(const game::Appearance& look, const 
     return frames;
 }
 
+std::vector<Mat4> shownBones(const Skeleton& skel, const game::CharacterState& s) {
+    Pose pose;
+    Mat4 root;
+    std::vector<Mat4> bones;
+    game::HumanoidAnimator().evaluate(s, game::Ground{}, pose, root);
+    pose.rotation.resize(skel.size());
+    game::keepBothHandsOnHilt(skel, s, pose);
+    computeWorld(skel, pose, root, bones);
+    return bones;
+}
+
+/** Four moments of one dodge towards `way` (x right, y ahead). */
+std::vector<std::vector<Mat4>> dodgeFrames(const game::Appearance& look, const Skeleton& skel, int move, Vec2 way) {
+    game::CharacterState s = motionStart(look, {0, 1, 0, 0, 0});
+    for (float t = 0; t < 1.0f; t += MOTION_STEP) stepMotion(s, 0);
+    s.action = game::Action::Dodge, s.actionTime = 0, s.dodgeMove = uint8_t(move), s.dodgeDir = way;
+    std::vector<std::vector<Mat4>> frames;
+    for (const float share : {0.2f, 0.42f, 0.62f, 0.9f}) {
+        while (s.actionTime < share * game::dodgeLength(s)) s.actionTime += MOTION_STEP, stepMotion(s, 0);
+        frames.push_back(shownBones(skel, s));
+    }
+    return frames;
+}
+
+/** A flight: standing in the air, setting out, at full speed, a moment later. */
+std::vector<std::vector<Mat4>> flightFrames(const game::Appearance& look, const Skeleton& skel, int move) {
+    constexpr float FULL_SPEED = 12.0f;
+    game::CharacterState s = motionStart(look, {0, 0, 0, 0, 0});
+    s.airborne = s.boosting = true, s.flightMove = uint8_t(move);
+    std::vector<std::vector<Mat4>> frames;
+    float time = 0;
+    for (const float moment : {1.0f, 1.5f, 2.9f, 3.05f}) {
+        for (; time < moment; time += MOTION_STEP) stepMotion(s, FULL_SPEED * std::clamp((time - 1.0f) / 0.8f, 0.0f, 1.0f));
+        s.pos = {};
+        frames.push_back(shownBones(skel, s));
+    }
+    return frames;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -336,7 +377,7 @@ int main(int argc, char** argv) {
     bool wire = false, slots = false, posed = false, maskOnly = false, authored = false;
     float armDegrees = 0, legDegrees = 0, armForwardDegrees = 0, elbowDegrees = 0, leanDegrees = 0, shrugDegrees = 0;
     MotionView motion;
-    float attackYaw = -1000;
+    float attackYaw = -1000, movesYaw = -1000;
     bool moving = false;
     int iconSlot = -1;
     float yaws[4] = {0, 0.7f, 1.5708f, 3.14159f};
@@ -385,7 +426,8 @@ int main(int argc, char** argv) {
         } else if (k == "--motion") {
             moving = motion.parse(val());
             if (!moving) return std::fprintf(stderr, "--motion braucht mindestens 5 Werte\n"), 2;
-        } else if (k == "--angriff") attackYaw = float(std::atof(val().c_str()));
+        } else if (k == "--bewegungen") movesYaw = float(std::atof(val().c_str()));
+        else if (k == "--angriff") attackYaw = float(std::atof(val().c_str()));
         else if (k == "--mask") maskOnly = true;
         else if (k == "--wire") wire = true;
         else if (k == "--glb") authored = true;
@@ -511,25 +553,37 @@ int main(int argc, char** argv) {
             tint = nullptr;
         }
     };
-    if (attackYaw > -999) {
-        moving = true, motion.drawn = 1;
+    const auto writeSheet = [&](const std::string& file, const std::vector<std::vector<std::vector<Mat4>>>& rows, float yawDegrees) {
         const int H = size, W = size * 6 / 5;
         const float scale = float(H) / 2.9f;
+        Canvas sheet(W * MOTION_VIEWS, H * int(rows.size()));
+        for (size_t row = 0; row < rows.size(); ++row) {
+            Canvas strip(W * MOTION_VIEWS, H);
+            for (int v = 0; v < MOTION_VIEWS; ++v) setPose(rows[row][size_t(v)]), addCharacter(), raster(strip, v * W, W, tris, yawDegrees * PI / 180.0f, scale, 1.15f, false);
+            std::copy(strip.c.begin(), strip.c.end(), sheet.c.begin() + std::ptrdiff_t(row * size_t(W * MOTION_VIEWS * H)));
+        }
+        std::vector<uint8_t> px(sheet.c.size() * 4, 255);
+        for (size_t i = 0; i < sheet.c.size(); ++i)
+            px[i * 4] = uint8_t(std::clamp(sheet.c[i].x, 0.0f, 1.0f) * 255), px[i * 4 + 1] = uint8_t(std::clamp(sheet.c[i].y, 0.0f, 1.0f) * 255), px[i * 4 + 2] = uint8_t(std::clamp(sheet.c[i].z, 0.0f, 1.0f) * 255);
+        return writePng(out + "/" + file + ".png", sheet.w, sheet.h, px);
+    };
+    if (movesYaw > -999) {
+        moving = true, motion.drawn = 1;
+        std::vector<std::vector<std::vector<Mat4>>> ahead, aside, flights;
+        for (int move = 0; move < int(game::DodgeMove::Count); ++move) ahead.push_back(dodgeFrames(look, m.skel, move, {0, 1})), aside.push_back(dodgeFrames(look, m.skel, move, {1, 0}));
+        for (int move = 0; move < int(game::FlightMove::Count); ++move) flights.push_back(flightFrames(look, m.skel, move));
+        const bool written = writeSheet("dodge_ahead", ahead, movesYaw) && writeSheet("dodge_aside", aside, movesYaw) && writeSheet("flight", flights, movesYaw);
+        return written ? 0 : 1;
+    }
+    if (attackYaw > -999) {
+        moving = true, motion.drawn = 1;
         bool written = true;
         for (int form = 0; form < game::ATTACK_FORMS; ++form) {
             const game::BasicAttack& attack = game::basicAttack(styleOf(look.weapon()), form);
-            const int rows = attack.lastBeforeCooling() ? game::RIFLE_LAST_SHOT + 1 : int(attack.steps);
-            Canvas sheet(W * MOTION_VIEWS, H * rows);
-            for (int row = 0; row < rows; ++row) {
-                Canvas strip(W * MOTION_VIEWS, H);
-                const auto blow = attackFrames(look, m.skel, form, row);
-                for (int v = 0; v < MOTION_VIEWS; ++v) setPose(blow[size_t(v)]), addCharacter(), raster(strip, v * W, W, tris, attackYaw * PI / 180.0f, scale, 1.15f, false);
-                std::copy(strip.c.begin(), strip.c.end(), sheet.c.begin() + std::ptrdiff_t(size_t(row) * size_t(W * MOTION_VIEWS * H)));
-            }
-            std::vector<uint8_t> px(sheet.c.size() * 4, 255);
-            for (size_t i = 0; i < sheet.c.size(); ++i)
-                px[i * 4] = uint8_t(std::clamp(sheet.c[i].x, 0.0f, 1.0f) * 255), px[i * 4 + 1] = uint8_t(std::clamp(sheet.c[i].y, 0.0f, 1.0f) * 255), px[i * 4 + 2] = uint8_t(std::clamp(sheet.c[i].z, 0.0f, 1.0f) * 255);
-            written = writePng(out + "/form_" + std::to_string(form) + ".png", sheet.w, sheet.h, px) && written;
+            const int steps = attack.lastBeforeCooling() ? game::RIFLE_LAST_SHOT + 1 : int(attack.steps);
+            std::vector<std::vector<std::vector<Mat4>>> rows;
+            for (int step = 0; step < steps; ++step) rows.push_back(attackFrames(look, m.skel, form, step));
+            written = writeSheet("form_" + std::to_string(form), rows, attackYaw) && written;
         }
         return written ? 0 : 1;
     }

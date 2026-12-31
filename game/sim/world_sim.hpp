@@ -335,7 +335,7 @@ struct SkillEffects {
 /** Energie: the only resource outside skills, and only a dodge spends it. Attacks, combos, jumps and
  *  sprinting are free, so low Energie never locks you out of fighting, only out of rolling. */
 constexpr float MAX_ENERGY = 100;
-constexpr float DODGE_ENERGY = 30;
+constexpr float DODGE_ENERGY = 30;       // of the plain dodge, like the numbers below (MoveForm holds those of the paths)
 constexpr float ENERGY_REGEN = 20;
 constexpr float ENERGY_REGEN_DELAY = 1.0f;
 constexpr float STEAM_MAX = 320.0f;
@@ -852,6 +852,7 @@ struct Actor {
     int heat = 0;                 // Rifle: shots since the last vent
     bool shotFired = false;       // Rifle: this step's shot is out
     bool blowRaised = false;      // this step has set off what it does whether it hits or not
+    bool dodgeLanded = false;     // the running dodge has set off what it does at its end
     int aimTarget = 0;            // who the current shot or blow aims at (0 = straight ahead)
     float swoopTime = 0;          // seconds the hero has been diving onto an enemy with a blow in the hand, 0 = not
     float rad = 0;
@@ -1157,6 +1158,8 @@ struct InstanceRun {
  */
 class WorldSim {
 public:
+    /** How a hero dodges and flies: the form of their path. */
+    static const MoveForm& movesOf(const Actor& a);
     using ColliderQuery = std::function<void(float x, float z, float r, std::vector<mm::Collider>&)>;
 
     WorldSim(const mm::Heightfield& hf, uint32_t seed, ColliderQuery colliders);
@@ -1426,6 +1429,8 @@ private:
     const BasicAttack* classAttack(const Actor& a) const;
     int openingStep(const Actor& a, const BasicAttack& attack) const;
     float strideOfBlow(const Actor& a, const AttackStep& step) const;
+    void raiseDodge(Actor& a, TriggerEvent on);
+    void landDodge(Actor& a);
     void raiseBlow(Actor& a, const AttackStep& step, TriggerEvent on, const Actor* struck, float share = 1);
     void fireBasicShot(Actor& a, const BasicAttack& attack, const AttackStep& step);
     /** Starts step `step` of the actor's class basic attack (Attack1..3 by step, style/step on the pose). */

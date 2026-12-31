@@ -195,6 +195,51 @@ Ansehen: `mm_charview --archetype <0|1|2|3|8> --lod 1 --angriff 35 --out <ordner
 | Ronin | `shade` | Schattenschritt | Tief geduckte Schnitte. Der letzte legt einen verborgenen Schnitt, der aufgeht, wenn du innehaeltst. |
 | Ronin | `bloom` | Bluetenreigen | Runde, fliessende Drehungen, die alles um dich treffen. Der zweite Dreher laesst eine Bluete wachsen. |
 
+## Ausweichen und Fliegen je Pfad
+
+Derselbe Pfad, der den Grundangriff bestimmt (`CharacterState::attackForm`), bestimmt auch Ausweichen und Flug. Alles steht in `assets/abilities/movement.json`, gelesen in
+`MoveForm` (`game/sim/move_forms.*`), abgefragt nur ueber `WorldSim::movesOf(actor)`:
+
+- `dodge`: Figur (`move`: sprung, rutschen, drehung, rolle, satz, blitzschritt, stoss), `distance`, `burst` (so lange trifft nichts), `energy` und `triggers` wie beim Grundangriff:
+  `effect` wirkt beim Losspringen, `strike` am Ende des Satzes (`raiseDodge`, `landDodge`).
+- `flight`: Haltung (`move`: schub, gleiten, schweben, spirale, surfen, sturm), `speed`, `climb` (Steigkraft), `drain` (Dampfverbrauch), `turn` (Wendigkeit).
+
+Die Haltungen stehen in `game/sim/move_poses.*`, die Spur in der Farbe des Pfads in `game/content/movement_trail.*`. Ansehen: `mm_charview --archetype <0|1|2|3|8> --lod 1 --bewegungen 60 --out <ordner>`,
+im Spiel `--simulate flight --class <klasse> --entwicklung 0/0/0/3/0/0`. Tests: "Bewegung der Pfade".
+
+| Klasse | Pfad | Ausweichen | Flug |
+|---|---|---|---|
+| Ronin | `flow` | Kolbenstoss: Du rammst dich mit Dampfdruck vorwaerts und wirfst Gegner am Ziel zurueck. | Druckstrahl: Ein harter Strahl: du steigst schnell, verbrauchst aber mehr Dampf. |
+| Ronin | `ember` | Glutrolle: Du rollst durch die Glut. Wo du losrollst, brennt der Boden. | Feuersturm: Du schiesst wie ein Feuerball geradeaus und lenkst schwerer. |
+| Ronin | `oath` | Stiller Schritt: Du gleitest auf Eis davon und laesst einen Schild aus Frost auf dir zurueck. | Frostgleiten: Ruhig und weit: du verbrauchst wenig Dampf. |
+| Ronin | `wind` | Windsatz: Ein weiter Satz mit dem Wind. Er bringt dir eine Boee. | Falkenflug: Der schnellste Flug, wendig wie ein Falke. |
+| Ronin | `shade` | Schattenschritt: Du bist sofort woanders und laeufst kurz schneller. | Schattenflug: Flach und lautlos wie ein Schatten. |
+| Ronin | `bloom` | Bluetendrehung: Du drehst dich aus dem Weg und laesst eine Bluete wachsen. | Bluetentanz: Du laesst dich in weiten Kreisen tragen. |
+| Klinge | `storm` | Blitzschritt: Ein Blitz, und du bist da. Der Donner trifft alle am Ziel. | Blitzflug: Schnell und geradeaus, eine Faust voraus. |
+| Klinge | `venom` | Schlangenrutsch: Du rutschst tief weg und hinterlaesst Giftnebel. | Giftschwinge: Tief geduckt durch die Luft, sparsam im Dampf. |
+| Klinge | `steam` | Kesselstoss: Du laesst Druck ab, stoesst dich davon und wirfst Gegner zurueck. | Ueberdruck: Volle Kraft nach oben, mit hohem Verbrauch. |
+| Klinge | `shadow` | Schattentausch: Du verschwindest. An deiner Stelle bleibt kurz dein Schatten. | Schattenflug: Flach und lautlos wie ein Schatten. |
+| Klinge | `ice` | Eisbahn: Du gleitest ueber Eis und setzt einen Anker fuer deine Faeden. | Eisgleiter: Du stehst seitlich in der Luft wie auf einem Brett aus Eis. |
+| Klinge | `fire` | Flammendrehung: Du wirbelst davon und laesst Flammen zurueck. | Feuerkreisel: Du schraubst dich brennend durch die Luft. |
+| Schuetze | `electricity` | Kurzer Funke: Du springst als Funke weiter. Am Ziel knistert es. | Magnetschweben: Du schwebst aufrecht und hast die Haende frei zum Zielen. |
+| Schuetze | `powder` | Sprengsatz: Eine kleine Ladung schleudert dich weg und trifft alle neben dir. | Raketenritt: Eine Rakete mit dir vorne dran. Lenken ist Gluecksache. |
+| Schuetze | `technology` | Dueseneinsatz: Kleine Duesen bringen dich zur Seite, ein Schild faengt den Rest ab. | Ruhige Lage: Der Rechner haelt dich ruhig in der Luft und spart Dampf. |
+| Schuetze | `wind` | Haken schlagen: Du drehst dich im Laufen weg und wirst danach schneller. | Seglerflug: Weit und schnell mit dem Wind. |
+| Schuetze | `poison` | Giftwolke: Du tauchst weg und laesst eine Giftwolke stehen. | Lauerflug: Leise und sparsam, immer auf der Lauer. |
+| Schuetze | `earth` | Schwere Rolle: Du rollst ab, und der Boden bebt unter dir. | Schwerer Schub: Schwer, aber kraftvoll nach oben. |
+| Bollwerk | `flow` | Bebenramme: Du rammst mit dem Schild voran und laesst den Boden beben. | Schwerer Schub: Schwer, aber kraftvoll nach oben. |
+| Bollwerk | `ember` | Kesselsprung: Du springst mit heissem Dampf weg, wo du standest brennt es. | Hochofen: Ein brennendes Geschoss aus Messing. |
+| Bollwerk | `oath` | Lichtschritt: Du trittst zur Seite und schuetzt dich und deine Nachbarn mit Licht. | Himmelfahrt: Aufrecht und ruhig, vom Licht getragen. |
+| Bollwerk | `lightning` | Blitzramme: Du schlaegst wie ein Blitz ein und triffst alle am Ziel. | Gewitterflug: Geradeaus durch die Wolken. |
+| Bollwerk | `water` | Wellenritt: Eine Welle traegt dich davon und verbindet die Gegner mit einem Strom. | Wellenreiter: Du stehst auf deiner eigenen Welle. |
+| Bollwerk | `thorns` | Dornenrolle: Du rollst dich ein, dabei waechst dir eine Dorne. | Samenflug: Du treibst wie ein Samen und brauchst kaum Dampf. |
+| Feldscher | `blood` | Aderlass: Du gleitest an deinen Gegnern vorbei und nimmst ihnen etwas Leben. | Blutschwinge: Mit weiten Armen, schnell und tief. |
+| Feldscher | `holy` | Lichtschritt: Ein Lichtblitz, und wer neben dir steht, wird geheilt. | Heiligenschein: Aufrecht und ruhig, vom Licht getragen. |
+| Feldscher | `tech` | Notduese: Eine Duese reisst dich weg, eine Entladung haelt Gegner fern. | Schwebegurt: Der Gurt haelt dich in der Luft, du hast die Haende frei. |
+| Feldscher | `water` | Rueckstroemung: Du laesst dich davontragen und holst etwas verlorenes Leben zurueck. | Wellenreiter: Du stehst auf deiner eigenen Welle. |
+| Feldscher | `nature` | Sporensprung: Du springst weg, und wo du standest waechst ein Heilpilz. | Samenflug: Du treibst wie ein Samen und brauchst kaum Dampf. |
+| Feldscher | `wind` | Leichter Schritt: Du drehst dich davon, und alle um dich werden schneller. | Vogelflug: Weit und leicht mit dem Wind. |
+
 ## Ablauf
 
 1. `AbilityLibrary` liest die Dateien und kennt die Wege (`AbilityDefinition::opens`), `EvolutionProgress` haelt die Knoten des

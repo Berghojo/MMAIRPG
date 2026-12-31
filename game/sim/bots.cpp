@@ -287,7 +287,7 @@ Intent WorldSim::decide(Actor& a, float /*dt*/) {
             }
         }
         in.move = norm(dir);
-        if (t.windup - t.time < 0.5f && a.energy >= DODGE_ENERGY) in.dodge = true;  // too late to walk: dash out (Energie is kept for this)
+        if (t.windup - t.time < 0.5f && a.energy >= WorldSim::movesOf(a).dodge.energy) in.dodge = true;  // too late to walk: dash out (Energie is kept for this)
         fleeing = true;
         break;
     }

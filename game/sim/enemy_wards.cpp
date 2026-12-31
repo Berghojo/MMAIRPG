@@ -12,7 +12,7 @@ constexpr float CURSE_BURST_SLOW = 0.5f, CURSE_BURST_SLOW_SECONDS = 1.6f;
 constexpr float WARD_AFTER_CAST = 0.5f;
 
 Vec2 flat(Vec3 p) { return {p.x, p.z}; }
-bool rolling(const Actor& a) { return a.anim.action == Action::Dodge && a.anim.actionTime < DODGE_BURST; }
+bool rolling(const Actor& a) { return inDodgeBurst(a.anim); }
 }  // namespace
 
 EnemyCurse WorldSim::curseOf(const Actor& caster, const EnemyCurse& spec) const {

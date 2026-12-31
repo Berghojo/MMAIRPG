@@ -29,7 +29,7 @@ enum class Action { None, Attack1, Attack2, Attack3, Dodge, Hit, Death, Cast, Sk
  * sim step: deterministic from the sim state, cheap (a few dozen floats per actor).
  */
 /** Hips, feet and turn of a blow that draws a figure with the whole body. */
-enum LowerPart { LOW_DROP, LOW_LUNGE, LOW_SIDE, LOW_PITCH, LOW_SPIN, LOW_HOP, LOW_HEAD, LOW_WRIST, LOW_FOOT_FWD = LOW_WRIST + 2, LOW_FOOT_SIDE = LOW_FOOT_FWD + 2, LOW_FOOT_LIFT = LOW_FOOT_SIDE + 2, LOW_FOOT_PITCH = LOW_FOOT_LIFT + 2, LOWER_PARTS = LOW_FOOT_PITCH + 2 };
+enum LowerPart { LOW_DROP, LOW_LUNGE, LOW_SIDE, LOW_PITCH, LOW_SPIN, LOW_HOP, LOW_HEAD, LOW_TUMBLE, LOW_WRIST, LOW_FOOT_FWD = LOW_WRIST + 2, LOW_FOOT_SIDE = LOW_FOOT_FWD + 2, LOW_FOOT_LIFT = LOW_FOOT_SIDE + 2, LOW_FOOT_PITCH = LOW_FOOT_LIFT + 2, LOWER_PARTS = LOW_FOOT_PITCH + 2 };
 using LowerBody = std::array<float, LOWER_PARTS>;
 
 struct AnimDynamics {
@@ -46,6 +46,7 @@ struct AnimDynamics {
     float tuck = 0;                   // airborne leg tuck, held after landing while the air pose fades out
     float airW = 0, airWVel = 0;      // 0 feet on the ground (IK) .. 1 airborne leg pose: no pop at take-off / landing
     float flightW = 0, flightWVel = 0;  // 0 jump / fall pose .. 1 steam boost flight pose (springs: no pop at ignition / cut-out)
+    float airtime = 0;                // seconds of the running flight
     float flightClock = 0;            // leg paddling phase of the hover
     float diveW = 0, diveWVel = 0;    // 0 .. 1 skydive pose; fades slower than flightW rises: the body swings upright under the jet
     float idleW = 0;                 // 0 moving / acting .. 1 standing still (fades the idle layer in and out)
@@ -145,6 +146,9 @@ struct CharacterState {
     float abilitySide = 1;  // SIM -> ANIM: +1 the ability moves to the right, -1 to the left
     uint8_t attackStep = 0;  // SIM -> ANIM: step of that attack (0-based; Klinge 3 = finisher, Rifle 1 = vent), timing attackStepDuration
     uint8_t attackForm = 0;  // SIM -> ANIM: form of that attack (basicAttack), 0 = the plain one of the class
+    uint8_t dodgeMove = 0;   // SIM -> ANIM: DodgeMove of the running dodge
+    float dodgeBurst = 0.2f;
+    uint8_t flightMove = 0;  // SIM -> ANIM: FlightMove
     mm::Vec3 lookAt;        // head look-at target (world), valid while lookW > 0
     float lookW = 0;
     AnimDynamics dyn;
@@ -158,6 +162,10 @@ float actionDuration(Action a);
  *  (attackStepDuration), everything else (Sword combo, dodge, hit, ...) actionDuration. */
 float skillLength(const CharacterState& s);
 float animActionLength(const CharacterState& s);
+constexpr float DODGE_RECOVERY = 0.08f;
+/** The fast, untouchable part of a dodge. */
+bool inDodgeBurst(const CharacterState& s);
+float dodgeLength(const CharacterState& s);
 /** Seconds into the current attack step at which the animated strike lands (blade impact, shield contact,
  *  muzzle flash): always inside the step's active window. Negative when no attack is running. */
 float animStrikeTime(const CharacterState& s);

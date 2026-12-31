@@ -6,6 +6,7 @@
 
 #include "game/sim/clip_anim.hpp"
 #include "game/sim/enemy_motion.hpp"
+#include "game/sim/move_poses.hpp"
 #include "game/sim/skill_anim.hpp"
 #include "game/content/hand_grip.hpp"
 
@@ -124,13 +125,16 @@ float actionDuration(Action a) {
         case Action::Attack1: return 0.62f;
         case Action::Attack2: return 0.62f;
         case Action::Attack3: return 0.9f;
-        case Action::Dodge: return 0.28f;  // = DODGE_TIME (world_sim.hpp): 0.2 s burst + recovery
+        case Action::Dodge: return 0.28f;  // = DODGE_TIME (world_sim.hpp)
         case Action::Hit: return 0.30f;
         case Action::Death: return 1.5f;
         case Action::Cast: return 0.42f;
         default: return 0;
     }
 }
+
+bool inDodgeBurst(const CharacterState& s) { return s.action == Action::Dodge && s.actionTime < s.dodgeBurst; }
+float dodgeLength(const CharacterState& s) { return s.dodgeBurst + DODGE_RECOVERY; }
 
 namespace {
 bool classSwing(const CharacterState& s) {
@@ -140,8 +144,9 @@ bool classSwing(const CharacterState& s) {
 const AttackStep& swingStep(const CharacterState& s) { return basicAttack(s.attackStyle, s.attackForm).at(s.attackStep); }
 AttackMove swingMove(const CharacterState& s) { return classSwing(s) ? swingStep(s).move : AttackMove::None; }
 bool ventsSteam(const CharacterState& s) { return swingMove(s) == AttackMove::Vent; }
+bool dodgesInFigure(const CharacterState& s) { return s.action == Action::Dodge && DodgeMove(s.dodgeMove) != DodgeMove::Dash; }
 /** The whole body draws the figure of the blow, instead of a clip or a strike of the arms alone. */
-bool drawsFigure(const CharacterState& s) { return swingMove(s) != AttackMove::None && !ventsSteam(s); }
+bool drawsFigure(const CharacterState& s) { return dodgesInFigure(s) || (swingMove(s) != AttackMove::None && !ventsSteam(s)); }
 }  // namespace
 
 float skillLength(const CharacterState& s) {
@@ -149,6 +154,7 @@ float skillLength(const CharacterState& s) {
 }
 
 float animActionLength(const CharacterState& s) {
+    if (s.action == Action::Dodge) return dodgeLength(s);
     if (s.action == Action::Skill) return skillLength(s);
     return classSwing(s) ? swingStep(s).duration() : actionDuration(s.action);
 }
@@ -248,10 +254,6 @@ constexpr float FLIGHT_LEAN_OMEGA = 9.0f;
 constexpr float FLIGHT_LEAN_ZETA = 0.9f;
 constexpr float FLIGHT_PADDLE_RATE = 7.0f;
 constexpr float FLIGHT_ARM_BANK = 0.9f;
-constexpr float FLIGHT_TRAIL_HIP = -0.3f;
-constexpr float FLIGHT_HOVER_HIP = 0.12f;
-constexpr float FLIGHT_TRAIL_KNEE = 0.75f;
-constexpr float FLIGHT_HOVER_KNEE = 0.45f;
 constexpr float FLIGHT_PADDLE_HIP = 0.28f;
 constexpr float FLIGHT_PADDLE_KNEE = 0.22f;
 constexpr float FLIGHT_SECOND_LEG_LAG = 0.35f;
@@ -269,6 +271,7 @@ constexpr float BRAKE_PITCH = -0.42f, BRAKE_HIP = 0.6f, BRAKE_KNEE = 0.35f;
 /** How hard the jet works against the fall: legs swing forward, the chest leans back. */
 float brakeK(const CharacterState& s) { return smooth(3.0f, 18.0f, -s.vertVel); }
 float flightSpeedK(const CharacterState& s) { return smooth(FLIGHT_PITCH_SPEED_FROM, FLIGHT_PITCH_SPEED_TO, length(s.velocity)); }
+FlightPosture postureOf(const CharacterState& s) { return flightPosture(FlightMove(s.flightMove), flightSpeedK(s), s.dyn.airtime); }
 /** Directional dash: weights of the four dash animations (diagonals blend two; rig space, +X = left). */
 struct Dash {
     float fwd = 0, back = 0, left = 0, right = 0;
@@ -450,12 +453,22 @@ bool travellingInSkill(const CharacterState& s) {
 }
 
 SkillPose currentSkillPose(const CharacterState& s) {
+    if (dodgesInFigure(s)) return dodgePose(DodgeMove(s.dodgeMove), s.dodgeDir, s.actionTime, s.dodgeBurst, dodgeLength(s));
     if (drawsFigure(s)) return attackPose(swingMove(s), s.actionTime, swingBeats(swingStep(s)));
     if (s.action != Action::Skill) return {};
     return s.skillAnim == SkillAnim::None ? skillPose(s.ability, s.actionTime, s.abilitySide, s.build) : enemySkillPose(s);
 }
 
 float backOnGuard(const CharacterState& s);
+
+/** Turns the crouching body over its middle, towards where it rolls. */
+Mat4 headOverHeels(float angle, Vec2 dodgeDir, float scale) {
+    constexpr float MIDDLE_OF_A_BALL = 0.68f;
+    if (std::abs(angle) < 1e-4f) return Mat4{};
+    const Vec2 way = wayInTheRig(dodgeDir);
+    const Vec3 middle{0, MIDDLE_OF_A_BALL * scale, 0};
+    return Mat4::translate(middle) * Mat4::rotate(Quat::axisAngle({way.y, 0, -way.x}, angle)) * Mat4::translate(middle * -1.0f);
+}
 
 /** 0..1: how far the forearm turns the shield flat against the enemy in a bash. */
 float shieldThrust(const CharacterState& s) {
@@ -467,7 +480,7 @@ float shieldThrust(const CharacterState& s) {
 LowerBody lowerBodyOf(const CharacterState& s) {
     if (!drawsFigure(s)) return {};
     const SkillPose p = currentSkillPose(s);
-    LowerBody low{p.drop, p.lunge, p.side, p.pelvisPitch, p.spin, p.hop, p.headPitch, p.lWrist, p.rWrist};
+    LowerBody low{p.drop, p.lunge, p.side, p.pelvisPitch, p.spin, p.hop, p.headPitch, p.tumble, p.lWrist, p.rWrist};
     for (size_t side = 0; side < 2; ++side)
         low[LOW_FOOT_FWD + side] = p.footFwd[side], low[LOW_FOOT_SIDE + side] = p.footSide[side], low[LOW_FOOT_LIFT + side] = p.footLift[side], low[LOW_FOOT_PITCH + side] = p.footPitch[side];
     return low;
@@ -488,7 +501,7 @@ void carryBlowOver(AnimDynamics& d, const CharacterState& s, bool actionChanged,
     if (actionChanged) {
         const LowerBody still = leftOfBlow(d);
         for (size_t k = 0; k < now.size(); ++k) d.blowLeft[k] = d.blowShown[k] + still[k] - now[k];
-        d.blowLeft[LOW_SPIN] = std::remainder(d.blowLeft[LOW_SPIN], 2 * PI);
+        for (const LowerPart turned : {LOW_SPIN, LOW_TUMBLE}) d.blowLeft[turned] = std::remainder(d.blowLeft[turned], 2 * PI);
         d.blowLeftTime = 0;
     }
     d.blowShown = now;
@@ -716,6 +729,7 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     }
     else if (!isSwing(s.action)) switch (s.action) {
         case Action::Dodge: {
+            if (dodgesInFigure(s)) break;
             const Dash dd = dashOf(s.dodgeDir);
             const float b = dashBurst(t, s.species), lean = 1.0f + 0.4f * H;
             const float side = dd.left - dd.right;
@@ -817,21 +831,22 @@ Upper upperTarget(const CharacterState& s, const Gait& g) {
     }
     const float flightW = s.dyn.init ? s.dyn.flightW : 0.0f;
     if (flightW > 0.001f) {
-        const float speedK = flightSpeedK(s);
+        const FlightPosture posture = postureOf(s);
         const float bank = s.dyn.init ? s.dyn.lean.x * FLIGHT_ARM_BANK : 0.0f;
-        const float armFwd = lerpf(lerpf(0.35f, -0.25f, speedK), 0.55f, brakeK(s));
+        const float armFwd = lerpf(posture.armFwd, 0.55f, brakeK(s));
         if (!gripsWithBothHands(wp, s.offhand) || drawn < 0.5f) {
             u[L_FWD] = lerpf(u[L_FWD], armFwd, flightW);
-            u[L_OUT] = lerpf(u[L_OUT], 1.05f + bank, flightW);
-            u[L_ELBOW] = lerpf(u[L_ELBOW], 0.25f, flightW);
+            u[L_OUT] = lerpf(u[L_OUT], posture.armOut + bank, flightW);
+            u[L_ELBOW] = lerpf(u[L_ELBOW], posture.elbow, flightW);
         }
         if (s.action == Action::None) {
             const float free = flightW * (1 - drawn);
             u[R_FWD] = lerpf(u[R_FWD], armFwd, free);
-            u[R_OUT] = lerpf(u[R_OUT], -1.05f + bank, free);
-            u[R_ELBOW] = lerpf(u[R_ELBOW], 0.25f, free);
+            u[R_OUT] = lerpf(u[R_OUT], -posture.armOut + bank, free);
+            u[R_ELBOW] = lerpf(u[R_ELBOW], posture.elbow, free);
         }
-        u[SPINE_PITCH] -= 0.12f * flightW;
+        u[SPINE_PITCH] += posture.chestPitch * flightW;
+        u[CHEST_YAW] += posture.chestYaw * flightW;
     }
     const float diveW = s.dyn.init ? s.dyn.diveW : 0.0f;
     if (diveW > 0.001f) {  // arms spread against the wind, swept back when tracking forward
@@ -1719,6 +1734,8 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
     spring(d.lean.y, d.leanVel.y, lean.y, flying ? FLIGHT_LEAN_OMEGA : LEAN_OMEGA, flying ? FLIGHT_LEAN_ZETA : 0.5f, dt);
     spring(d.flightW, d.flightWVel, flying ? 1.0f : 0.0f, FLIGHT_BLEND_OMEGA, 1.0f, dt);
     d.flightW = std::clamp(d.flightW, 0.0f, 1.0f);
+    if (flying) d.airtime += dt;
+    else if (d.flightW < 0.01f) d.airtime = 0;
     d.flightClock = std::fmod(d.flightClock + dt * FLIGHT_PADDLE_RATE, 2.0f * PI);
     d.breathPhase = std::fmod(d.breathPhase + dt * (1.55f + 0.85f * std::clamp(s.momentum, 0.0f, 1.0f)), 2.0f * PI);
     d.momentumSmooth += (std::clamp(s.momentum, 0.0f, 1.0f) - d.momentumSmooth) * (1.0f - std::exp(-dt * 7.5f));
@@ -1760,7 +1777,7 @@ void stepAnimation(CharacterState& s, float dt, const Ground* ground) {
         d.grip = std::clamp(d.grip, 0.0f, 1.0f);
         if (gripT == 0 && d.grip < 0.002f) d.grip = d.gripVel = 0;
     }
-    spring(d.dashW, d.dashWVel, s.action == Action::Dodge ? dashLegEnvelope(d.dashT) : 0.0f, 45.0f, 1.0f, dt);
+    spring(d.dashW, d.dashWVel, s.action == Action::Dodge && !dodgesInFigure(s) ? dashLegEnvelope(d.dashT) : 0.0f, 45.0f, 1.0f, dt);
     d.dashW = std::clamp(d.dashW, 0.0f, 1.0f);
     {
         const DashFeet df = dashFeet(d.dashDir, d.dashT, loadoutHeaviness(s.weapon, s.offhand), s.species);
@@ -1884,10 +1901,11 @@ float offHandNotCasting(const CharacterState& s) {
 
 /** A long blade leaves its guard at once and swings back into it without haste. */
 float backOnGuard(const CharacterState& s) {
-    constexpr float LEAVES = 0.13f, RETURNS = 0.22f;
-    if (!isSwing(s.action)) return 1.0f;
+    const bool dodges = dodgesInFigure(s);
+    if (!isSwing(s.action) && !dodges) return 1.0f;
+    const float leaves = dodges ? 0.05f : 0.13f, returns = dodges ? DODGE_RECOVERY : 0.22f;
     const float length = animActionLength(s);
-    return 1.0f - smooth(0.0f, LEAVES, s.actionTime) * (1.0f - smooth(length - RETURNS, length, s.actionTime));
+    return 1.0f - smooth(0.0f, leaves, s.actionTime) * (1.0f - smooth(length - returns, length, s.actionTime));
 }
 
 /** 0..1: how firmly the off hand holds a two-handed weapon in the current action. */
@@ -1960,7 +1978,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
     const Strike strike = strikeOf(s).kind;
     const StrikeBody body = isSwing(s.action) && !drawsFigure(s) ? strikeBody(strike) : StrikeBody{0, 0};
     const float airW = d.init ? d.airW : (g.jump ? 1.0f : 0.0f);
-    const bool dodgeNow = s.action == Action::Dodge;
+    const bool dodgeNow = s.action == Action::Dodge && !dodgesInFigure(s);
     const float dashLegW = d.init ? d.dashW : (dodgeNow ? dashLegEnvelope(t) : 0.0f);
     const bool dodging = dashLegW > 1e-4f;
     const float dt0 = d.init ? d.dashT : t;  // dash time (held while the dash blends out)
@@ -2228,10 +2246,13 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         rootRoll = -side * 0.3f * f;
         pelvisYaw -= side * 0.5f * f;
     }
+    const float postureW = d.init && s.action != Action::Death ? d.flightW * (1.0f - brakeK(s)) : 0.0f;
+    const FlightPosture posture = postureOf(s);
+    rootPitch += postureW * posture.bodyPitch, rootRoll += postureW * posture.bodyRoll;
     const float diveW = d.init && s.action != Action::Death ? d.diveW : 0.0f;
     rootPitch += diveW * (DIVE_PITCH + DIVE_TRACK_PITCH * flightSpeedK(s));
     const Quat leanQ = ry(pelvisTwist) * rx(leanY * 0.25f) * rz(-leanX * 0.5f);
-    const Quat drivenQ = withClip(ry(pelvisYaw) * rx(rootPitch) * rz(rootRoll), clip.active ? leanQ * clip.body->rotation[size_t(r.pelvis)] : Quat{}, clip.torsoW);
+    const Quat drivenQ = withClip(ry(pelvisYaw) * rx(rootPitch) * rz(rootRoll) * ry(postureW * posture.bodyTurn), clip.active ? leanQ * clip.body->rotation[size_t(r.pelvis)] : Quat{}, clip.torsoW);
     const Quat pelvisQ = ry(trailing.hipLead * (1.0f - deathW)) * drivenQ * rz(life.hipRoll);
     const Quat standQ = s.action == Action::Death ? ry(pelvisYaw) : pelvisQ;  // reach test without the fall
 
@@ -2418,10 +2439,11 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         const float kneeJump = 0.3f + (side == 0 ? 1.6f : 1.15f) * tuck;
         const float flightW = d.init ? d.flightW : 0.0f;
         const float hoverK = 1.0f - flightSpeedK(s);
-        const float paddle = std::sin(d.flightClock + float(side) * PI) * hoverK;
-        const float lag = side == 0 ? 0.0f : FLIGHT_SECOND_LEG_LAG * (1.0f - hoverK);
-        const float hipFlight = lerpf(FLIGHT_TRAIL_HIP, FLIGHT_HOVER_HIP, hoverK) + FLIGHT_PADDLE_HIP * paddle;
-        const float kneeFlight = lerpf(FLIGHT_TRAIL_KNEE, FLIGHT_HOVER_KNEE, hoverK) + FLIGHT_PADDLE_KNEE * (1.0f + paddle) + lag;
+        const float paddles = FlightMove(s.flightMove) == FlightMove::Jet ? 1.0f : 0.0f;
+        const float paddle = paddles * std::sin(d.flightClock + float(side) * PI) * hoverK;
+        const float lag = side == 0 ? 0.0f : paddles * FLIGHT_SECOND_LEG_LAG * (1.0f - hoverK);
+        const float hipFlight = posture.hip[size_t(side)] + FLIGHT_PADDLE_HIP * paddle;
+        const float kneeFlight = posture.knee[size_t(side)] + FLIGHT_PADDLE_KNEE * (paddles + paddle) + lag;
         const float braking = brakeK(s);
         const float flutter = DIVE_FLUTTER * std::sin(d.flightClock * DIVE_FLUTTER_RATE + float(side) * 2.0f);
         const float hipAir = lerpf(lerpf(hipJump, hipFlight + BRAKE_HIP * braking, flightW), DIVE_HIP + flutter, diveW);
@@ -2448,7 +2470,7 @@ void HumanoidAnimator::evaluate(const CharacterState& s, const Ground& ground, P
         p.rotation[size_t(r.shin[size_t(side)])] = leg.shin;
         p.rotation[size_t(r.foot[size_t(side)])] = leg.foot;
     }
-    root = Mat4::translate(s.pos) * Mat4::rotate(ry(s.yaw + skill.spin + left[LOW_SPIN])) * Mat4::scale({s.scale, s.scale, s.scale});
+    root = Mat4::translate(s.pos) * Mat4::rotate(ry(s.yaw + skill.spin + left[LOW_SPIN])) * headOverHeels(skill.tumble + left[LOW_TUMBLE], s.dodgeDir, s.scale) * Mat4::scale({s.scale, s.scale, s.scale});
 }
 
 float animStrikeTime(const CharacterState& s) {

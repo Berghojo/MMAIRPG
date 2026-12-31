@@ -232,9 +232,10 @@ void Game::drawSkillRow(const hud::Kit& K, const Actor& hero, float x, float y) 
         x += slotSize + SLOT_GAP * u;
     }
     x += (SIDE_GAP - SLOT_GAP) * u;
+    const float dodgeCost = WorldSim::movesOf(hero).dodge.energy;
     ActionSlot dodge;
-    dodge.glyph = HudIcon::Dodge, dodge.tint = hud::ENERGY, dodge.ready = hero.energy >= DODGE_ENERGY;
-    dodge.count = int(hero.energy / DODGE_ENERGY), dodge.denied = dodgeDenied_;
+    dodge.glyph = HudIcon::Dodge, dodge.tint = hud::ENERGY, dodge.ready = hero.energy >= dodgeCost;
+    dodge.count = int(hero.energy / dodgeCost), dodge.denied = dodgeDenied_;
     drawSlot(K, x, smallY, smallSize, "V", dodge);
 }
 
@@ -247,11 +248,12 @@ void Game::drawVitals(const hud::Kit& K, const Actor& hero, float x, float top, 
     const std::string shield = hero.fx.shield >= 1 ? fmt(" +%.0f", double(hero.fx.shield)) : std::string();
     K.text(fmt("%.0f%s / %.0f", double(std::max(0.0f, hero.hp)), shield.c_str(), double(hero.maxHp)), x + width / 2, healthY + HEALTH_HEIGHT * u / 2,
            K.number(13).at(Align::Center, VAlign::Middle));
-    const bool canDodge = hero.energy >= DODGE_ENERGY, denied = dodgeDenied_ > 0;
+    const float dodgeCost = WorldSim::movesOf(hero).dodge.energy;
+    const bool canDodge = hero.energy >= dodgeCost, denied = dodgeDenied_ > 0;
     hud::BarStyle energy;
     energy.fill = denied ? hud::HOSTILE : canDodge ? hud::ENERGY : hud::mix(hud::ENERGY, hud::FAINT, 0.6f);
     energy.back = denied ? packColor(70, 14, 10, 220) : packColor(26, 20, 10, 210);
-    energy.radius = 1, energy.segments = int(std::lround(hero.maxEnergy / DODGE_ENERGY));
+    energy.radius = 1, energy.segments = int(std::lround(hero.maxEnergy / dodgeCost));
     K.bar(x, top + ENERGY_TOP * u, width, ENERGY_HEIGHT * u, hero.energy / hero.maxEnergy, energy);
 }
 
